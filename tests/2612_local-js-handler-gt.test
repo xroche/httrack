@@ -101,6 +101,10 @@ cat >"$tmp/sloppy" <<'EOF'
 <div class="x></div> 5" wide href=/n121.html>
 <a onclick="x()>t</a>< img src=@k122.gif> 2"
 <a onclick="x()>< a href=@k123.html> 5" href=/n124.html>x</a>
+<a onclick="x> < img  src=@k128.gif> y" href=/n129.html>a</a>
+<a onclick="x> <% src=@k130.gif %> y" href=/n131.html>a</a>
+<a onclick="x> <1 src=@k132.gif> y" href=/n133.html>a</a>
+<a onclick="x>y < a	 href=@k134.html>z" href=/n135.html>a</a>
 </body></html>
 EOF
 

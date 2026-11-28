@@ -1786,10 +1786,14 @@ static hts_boolean starts_attribute(const hts_span v, const size_t i) {
   return j < v.len && v.p[j] == '=';
 }
 
-/* Does the '<' at I in V open a tag, as "<b", "</", "<!" or "< a href=" do? */
-static hts_boolean opens_tag(const hts_span v, const size_t i) {
+/* Does the '<' at I in V open a tag, as "<b", "</", "<!" or "< a href=" do?
+   In CODE, any '<' not followed by a space does, as on master. */
+static hts_boolean opens_tag(const hts_span v, const size_t i,
+                             const hts_boolean code) {
   size_t j = i + 1;
 
+  if (code && !is_realspace(v.p[j]))
+    return HTS_TRUE;
   if (v.p[j] == '/' || v.p[j] == '!' || hts_isalpha((unsigned char) v.p[j]))
     return HTS_TRUE;
   // the tag scan skips spaces after '<', but "a < b" in a script is no tag
@@ -1799,8 +1803,13 @@ static hts_boolean opens_tag(const hts_span v, const size_t i) {
     return HTS_FALSE;
   while (j < v.len && hts_isalnum((unsigned char) v.p[j]))
     j++;
-  return j < v.len &&
-         (v.p[j] == '>' || (is_space(v.p[j]) && starts_attribute(v, j)));
+  if (j < v.len && v.p[j] == '>')
+    return HTS_TRUE;
+  if (j >= v.len || !is_space(v.p[j]))
+    return HTS_FALSE;
+  while (j + 1 < v.len && is_realspace(v.p[j + 1]))
+    j++;
+  return starts_attribute(v, j);
 }
 
 /* Does V hold a tag, or in plain text (not CODE) a name and '=' after a space
@@ -1810,7 +1819,7 @@ static hts_boolean value_holds_markup(const hts_span v,
   size_t i;
 
   for (i = 0; i + 1 < v.len; i++) {
-    if (v.p[i] == '<' && opens_tag(v, i))
+    if (v.p[i] == '<' && opens_tag(v, i, code))
       return HTS_TRUE;
     if (!code && is_space(v.p[i]) && starts_attribute(v, i))
       return HTS_TRUE;
