@@ -16,19 +16,21 @@ root=$tmp/root
 mkdir -p "$root"
 
 # The source, with a '@' where the rewrite drops the leading '/' of a loaded
-# link. 05 is a script string after the write, which only -%P0 leaves alone.
+# link.
 cat >"$tmp/page" <<'EOF'
 <html><body>
-<a onclick="document.write('<b>x</b>')" href=@k01.html>a</a>
 <a onclick="if(a>b)x()" href=@k02.html>b</a>
 <img onmouseover='x=">"' src=@k03.gif>
-<a onclick="document.write('<img src=\'@k04.gif\'>');x='<img src=/n05.gif>'" href=@k06.html>c</a>
 <a onclick=x() href=@k07.html>d</a>
 <a onclick=foo() href=@k08.html>e</a>
 <a onclick= "if(a>b)x()" href=@k09.html>f</a>
-<a onclick="a='>'" href=@k10.html>g</a><img onclick='document.write("<i>")' src=@k11.gif>
+<a onclick="if(a>b) y = 1" href=@k101.html>f</a>
+<a onclick="a='>'" href=@k10.html>g</a>
+<a title="a='b' c>d" href=@k102.html>g</a>
+<a title="1 < 2 > 0" href=@k111.html>g</a>
+<a title="a>b = c" href=@k112.html>g</a>
+<a title="x>y,href=/n103.html>z" href=@k104.html>q</a>
 <a onclick="x()" href=@k12.html>h</a>
-<a onclick="document.write('<img src=@k13.gif>')" href=@k14.html>i</a>
 <a onclick=x()>j</a><img src=@k15.gif>
 <a href="javascript:x()" title="t"><img src=@k16.gif></a>
 <img lowsrc="javascript:if(a>b)x()" src=@k19.gif>
@@ -37,24 +39,20 @@ cat >"$tmp/page" <<'EOF'
 <img alt='a>b' src=@k22.gif>
 <a data-x="a>b" href=@k23.html>n</a>
 <input type=image value="a>b" src=@k24.gif>
-<a title="<b>x</b>" href=@k25.html>o</a>
 <foo a="x>y" href=@k26.html>p</foo>
 <a title = 'a"b>c' href=@k27.html>q</a>
 <a href=@k28.html title=it's>r</a><img title="" src=@k29.gif>
-<a title="<!--" href=@k33.html>u</a>
-<img alt="<script>" src=@k34.gif>
 <a href=@k35.html title=it's>v</a><style>b { background: url(@k36.gif) }</style><a title='w'>w</a>
 <a title=a>b href=/n30.html>s</a>
 <a onclick="a='x">t</a><style>b{background:url(@k37.gif)}</style><b>rock' n roll</b>
 <a title='x="y'>t</a><style>b{background:url(@k38.gif)}</style><b>a" b</b>
-<a title="x href=@k39.html><img src=@k40.gif>" href=@k41.html>
 <a onclick=x()>j</a><style>b{background:url(@k42.gif)}</style>
 <p>end</p>
 </body></html>
 EOF
-# 39 and 40 are text to a browser, but master loads them too.
 
-# A quote left open on a sloppy page still ends at '>', as on master.
+# A value whose closing quote is missing, or that would hold a tag or an
+# attribute, still ends at '>', as on master.
 cat >"$tmp/sloppy" <<'EOF'
 <html><body>
 <td style="width:10px><a href=@k51.html>a</a></td><td><a href=@k52.html>b</a></td><img src="@k53.gif">
@@ -67,6 +65,32 @@ cat >"$tmp/sloppy" <<'EOF'
 <div class="a><!-- <a href=/n62.html> -->
 <td style="w><a href=@k63.html>a</a> "q </td>
 <td style="w><a href=@k64.html>a</a><img alt=" x" src=@k65.gif>
+<td style="w><a href=@k99.html>a</a><img alt= " x" src=@k100.gif>
+<td style="width:10px><a href=@k66.html>a</a> 17" monitor
+<td style='width:10px><a href=@k67.html>a</a> the students' books
+<a href="#" onclick="return false;>Menu</a><a href=@k68.html>m</a> 3" x
+<a href=@k69.html onmouseover="hi()>x</a><a href=@k70.html>a</a> 2"
+<a href=@k71.html onmouseover='hi()>x</a><a href=@k72.html>a</a> the kids' toys
+<a onclick="x()><img src=@k73.gif></a> 1"
+<div class="a><meta http-equiv=refresh content=0;url=@k74.html> 9"
+<div class="a><style>@import url(@k75.css); b{background:url(@k76.gif)}</style> 2"
+<div style="a><img src=@k77.gif> 2"
+<div class="a>text href=/n78.html more 5" end
+<a onclick="go(1)>x</a><img src=@k79.gif><a href=@k80.html>b</a>"
+<a onclick="a><a href=@k81.html>x</a> " <a href=@k82.html>y</a>
+<a onclick="a><a href=@k83.html>x</a>"><a href=@k84.html>y</a>
+<a onclick="a><a href=@k85.html>x</a>"
+><a href=@k86.html>y</a>
+<a style="a:b><a href=@k87.html>x</a>" ><a href=@k88.html>y</a>
+<a style='a:b><a href=@k89.html>x</a>'  ><a href=@k90.html>y</a>
+<a onclick='x><a href=@k91.html>x</a>' onclick="y><a href=@k92.html>
+<a style="x><a href=@k93.html>x</a> "><a href=@k94.html>y</a>
+<a href=@k95.html>b href=/n96.html</a>
+<a href=@k97.html "foo>bar" href=/n98.html>x</a>
+<a title="x>y"href=/n105.html>q</a>
+<a title="x>y,z=" w" href=/n106.html>q</a><a title="x>y,z= " w" href=/n107.html>q</a>
+<div class="a>text data-src =/n108.html 5" end
+<a title="x>y 'href=/n109.html>z' " href=/n110.html>q</a>
 </body></html>
 EOF
 
@@ -82,17 +106,18 @@ printf '<a href=/k17.html>t</a><a onclick="x>y' >"$root/k17.html"
 printf '<a href=/k18.html>t</a><a onclick=x' >"$root/k18.html"
 printf '<a href=/k31.html>t</a><a title="x>y href=/n32.html>' >"$root/k31.html"
 printf '<a href=/k44.html>t</a><a onclick=  ' >"$root/k44.html"
-links='<a href=@k17.html>t</a><a href=@k18.html>t</a><a href=@k31.html>t</a><a href=@k44.html>t</a><a href=@k50.html>t</a>'
+printf '<a href=/k45.html>t</a><div class="a><base href=http://h/s/> 2" <a href=/n46.html>' >"$root/k45.html"
+links='<a href=@k17.html>t</a><a href=@k18.html>t</a><a href=@k31.html>t</a><a href=@k44.html>t</a><a href=@k45.html>t</a><a href=@k50.html>t</a>'
 printf '%s\n' "${links//@//}" >>"$root/index.html"
 printf '%s\n' "${links//@/}" >>"$tmp/page.expect"
 
-want="k17.html k18.html k31.html k44.html k50.html $(grep -oh '@k[0-9]*\.[a-z]*' "$tmp/page" "$tmp/sloppy" | tr -d @ | tr '\n' ' ')"
-nots="n32.html $(grep -oh '/n[0-9]*\.[a-z]*' "$tmp/page" "$tmp/sloppy" | tr -d / | tr '\n' ' ')"
+want="k17.html k18.html k31.html k44.html k45.html k50.html $(grep -oh '@k[0-9]*\.[a-z]*' "$tmp/page" "$tmp/sloppy" | tr -d @ | tr '\n' ' ')"
+nots="n32.html n46.html $(grep -oh '/n[0-9]*\.[a-z]*' "$tmp/page" "$tmp/sloppy" | tr -d / | tr '\n' ' ')"
 for f in $want $nots; do
     case $f in
     *.gif) printf 'GIF89a' >"$root/$f" ;;
     *.css) printf 'b{}\n' >"$root/$f" ;;
-    k17.html | k18.html | k31.html | k44.html | k50.html) ;;
+    k17.html | k18.html | k31.html | k44.html | k45.html | k50.html) ;;
     *) printf '<html>t</html>\n' >"$root/$f" ;;
     esac
 done

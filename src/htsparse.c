@@ -1770,13 +1770,40 @@ static hts_boolean quote_closes_value(const char *const s, const char *const e,
     return HTS_FALSE;
   while (p > s && is_realspace(p[-1]))
     p--;
-  return p == s || p[-1] != '=';
+  return p[-1] != '=';
+}
+
+/* Does V hold a tag, or in plain text (not CODE) a name and '=' after a space
+   or quote? Then the quote that seems to close V is a stray one. */
+static hts_boolean value_holds_markup(const hts_span v,
+                                      const hts_boolean code) {
+  size_t i;
+
+  for (i = 0; i + 1 < v.len; i++) {
+    if (v.p[i] == '<' && hts_isalpha((unsigned char) v.p[i + 1]))
+      return HTS_TRUE;
+    if (!code && is_space(v.p[i])) {
+      size_t j = i + 1;
+
+      while (j < v.len && !is_space(v.p[j]) && v.p[j] != '=')
+        j++;
+      if (j == i + 1)
+        continue;
+      while (j < v.len && is_realspace(v.p[j]))
+        j++;
+      if (j < v.len && v.p[j] == '=')
+        return HTS_TRUE;
+    }
+  }
+  return HTS_FALSE;
 }
 
 /* Return the closing QUOTE of a value starting at S, or NULL when none looks
    like one, so '>' ends the tag as it always did. An unquoted value ('\0')
-   ends at the first space or '>', or at the end of the page. */
+   ends at the first space or '>', or at the end of the page. CODE marks a
+   script, where "x = 1" is no attribute. */
 static const char *attr_value_end(const char *const s, const char quote,
+                                  const hts_boolean code,
                                   const htsblk *const r) {
   const char *const end = r->adr + r->size;
   const char *e;
@@ -1787,22 +1814,25 @@ static const char *attr_value_end(const char *const s, const char quote,
     return e;
   }
   e = memchr(s, quote, (size_t) (end - s));
-  return e != NULL && quote_closes_value(s, e, end) ? e : NULL;
+  return e != NULL && quote_closes_value(s, e, end) &&
+                 !value_holds_markup(hts_span_between(s, e), code)
+             ? e
+             : NULL;
 }
 
-/* Return where a handler value starting at S ends: QUOTE is the one that
-   opened it, '\0' for none, or another byte (a newline) when nothing ends it
-   but the legacy rule. */
+/* Return where a handler value starting at S ends, QUOTE being the one that
+   opened it or '\0' for none. Return NULL for any other QUOTE (a newline), or
+   when the value does not look closed, so the old rule applies. */
 static const char *handler_end_at(const char *const s, const char quote,
                                   const htsblk *const r) {
   return quote == '"' || quote == '\'' || quote == '\0'
-             ? attr_value_end(s, quote, r)
+             ? attr_value_end(s, quote, HTS_TRUE, r)
              : NULL;
 }
 
 /* Is the cursor inside a quoted attribute value, where '<' and '>' are text? */
 static hts_boolean in_quoted_value(const parse_state *const ps) {
-  return ps->tag.intag && ps->tag.quoted_value_end != NULL &&
+  return ps->tag.quoted_value_end != NULL &&
          ps->html < ps->tag.quoted_value_end;
 }
 
@@ -1817,6 +1847,7 @@ static hts_boolean quote_opens_value(const parse_state *const ps) {
 
 /* Is the cursor inside an event handler whose known end is still ahead? */
 static hts_boolean handler_holds_gt(const parse_state *const ps) {
+  // inscript_tag drops an end left by a handler that closed another way
   return ps->script.inscript_tag && ps->script.handler_value_end != NULL &&
          ps->html < ps->script.handler_value_end;
 }
@@ -1824,7 +1855,7 @@ static hts_boolean handler_holds_gt(const parse_state *const ps) {
 /* Is the cursor at or past the end of the event handler it is in? */
 static hts_boolean handler_ends_here(const parse_state *const ps) {
   if (ps->script.handler_value_end != NULL)
-    return !handler_holds_gt(ps);
+    return ps->html >= ps->script.handler_value_end;
   return ps->script.inscript_tag_lastc != '\0' &&
          *ps->html == ps->script.inscript_tag_lastc;
 }
@@ -1836,7 +1867,7 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
                            char *const codebase) {
   ps->tag.intag = 1;
   ps->tag.intag_ctype = 0;
-  ps->tag.quoted_value_end = NULL;
+  ps->tag.quoted_value_end = NULL; // no value of an earlier tag holds this one
   ps->tag.intag_start = ps->html;
   for (ps->tag.intag_name = ps->html + 1; is_realspace(*ps->tag.intag_name);
        ps->tag.intag_name++)
@@ -1918,7 +1949,6 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
     }
   } else if (!ps->script.incomment) {
     ps->tag.intag = 0;
-    ps->tag.quoted_value_end = NULL;
 
     // enter the script or style body only now, once its src= is parsed
     if ((ps->tag.intag_start_valid) &&
@@ -3182,10 +3212,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
           switch (*eadr) {
           case '>':
             if (!quote) {
-              // a '>' inside another quoted value leaves the tag open
-              if (!ps->script.inscript && !ps->page.in_media &&
-                  (ps->tag.quoted_value_end == NULL ||
-                   eadr >= ps->tag.quoted_value_end)) {
+              if (!ps->script.inscript && !ps->page.in_media) {
                 ps->tag.intag = 0; // no longer in a tag
                 ps->tag.intag_start_valid = 0;
                 ps->tag.intag_name = NULL;
@@ -3852,12 +3879,13 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
           int add_class_dots_to_patch = 0;      // number of '.' in code="x.y.z<realname>"
           const char *p_flush = NULL;
 
-          // a quoted value ends only at its own quote, as in a browser
+          // a quoted value ends only at its own quote, as in a browser; a
+          // string in a script is not a value
           if ((*ps->html == '"' || *ps->html == '\'') && ps->tag.intag &&
               !ps->script.inscript && !in_quoted_value(ps) &&
               quote_opens_value(ps))
             ps->tag.quoted_value_end =
-                attr_value_end(ps->html + 1, *ps->html, r);
+                attr_value_end(ps->html + 1, *ps->html, HTS_FALSE, r);
 
           // ------------------------------------------------------------
           // link and script detection
@@ -3869,7 +3897,6 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
             /* leave a handler or javascript: URL at its end, as in
                <a href="javascript:()" action="foo"> */
             if (ps->script.inscript_tag && handler_ends_here(ps)) {
-              ps->script.handler_value_end = NULL;
               ps->script.inscript_tag = ps->script.inscript = 0;
               ps->script.inscriptgen = 0;
               ps->script.inscript_state_pos = INSCRIPT_START;
@@ -4013,9 +4040,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
               if (hts_starts_with_ci(ps->html, "javascript:") &&
                   !ps->script.inscript) {
                 ok = -1;
-                /*
-                   On est désormais dans du code javascript
-                 */
+                /* now inside JavaScript code */
                 ps->script.inscript_name = "";
                 /* A javascript: URL is JavaScript, whatever an earlier
                    <style> left in incss. */
