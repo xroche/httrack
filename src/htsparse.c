@@ -1773,6 +1773,36 @@ static hts_boolean quote_closes_value(const char *const s, const char *const e,
   return p[-1] != '=';
 }
 
+/* Does a name and '=' follow the space or quote at I in V? */
+static hts_boolean starts_attribute(const hts_span v, const size_t i) {
+  size_t j = i + 1;
+
+  while (j < v.len && !is_space(v.p[j]) && v.p[j] != '=')
+    j++;
+  if (j == i + 1)
+    return HTS_FALSE;
+  while (j < v.len && is_realspace(v.p[j]))
+    j++;
+  return j < v.len && v.p[j] == '=';
+}
+
+/* Does the '<' at I in V open a tag, as "<b", "</", "<!" or "< a href=" do? */
+static hts_boolean opens_tag(const hts_span v, const size_t i) {
+  size_t j = i + 1;
+
+  if (v.p[j] == '/' || v.p[j] == '!' || hts_isalpha((unsigned char) v.p[j]))
+    return HTS_TRUE;
+  // the tag scan skips spaces after '<', but "a < b" in a script is no tag
+  while (j < v.len && is_realspace(v.p[j]))
+    j++;
+  if (j >= v.len || !hts_isalpha((unsigned char) v.p[j]))
+    return HTS_FALSE;
+  while (j < v.len && hts_isalnum((unsigned char) v.p[j]))
+    j++;
+  return j < v.len &&
+         (v.p[j] == '>' || (is_space(v.p[j]) && starts_attribute(v, j)));
+}
+
 /* Does V hold a tag, or in plain text (not CODE) a name and '=' after a space
    or quote? Then the quote that seems to close V is a stray one. */
 static hts_boolean value_holds_markup(const hts_span v,
@@ -1780,20 +1810,10 @@ static hts_boolean value_holds_markup(const hts_span v,
   size_t i;
 
   for (i = 0; i + 1 < v.len; i++) {
-    if (v.p[i] == '<' && hts_isalpha((unsigned char) v.p[i + 1]))
+    if (v.p[i] == '<' && opens_tag(v, i))
       return HTS_TRUE;
-    if (!code && is_space(v.p[i])) {
-      size_t j = i + 1;
-
-      while (j < v.len && !is_space(v.p[j]) && v.p[j] != '=')
-        j++;
-      if (j == i + 1)
-        continue;
-      while (j < v.len && is_realspace(v.p[j]))
-        j++;
-      if (j < v.len && v.p[j] == '=')
-        return HTS_TRUE;
-    }
+    if (!code && is_space(v.p[i]) && starts_attribute(v, i))
+      return HTS_TRUE;
   }
   return HTS_FALSE;
 }
@@ -3879,8 +3899,8 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
           int add_class_dots_to_patch = 0;      // number of '.' in code="x.y.z<realname>"
           const char *p_flush = NULL;
 
-          // a quoted value ends only at its own quote, as in a browser; a
-          // string in a script is not a value
+          // a quoted value ends only at its own quote, as in a browser, but a
+          // string in a script is no value
           if ((*ps->html == '"' || *ps->html == '\'') && ps->tag.intag &&
               !ps->script.inscript && !in_quoted_value(ps) &&
               quote_opens_value(ps))

@@ -47,6 +47,7 @@ cat >"$tmp/page" <<'EOF'
 <a onclick="a='x">t</a><style>b{background:url(@k37.gif)}</style><b>rock' n roll</b>
 <a title='x="y'>t</a><style>b{background:url(@k38.gif)}</style><b>a" b</b>
 <a onclick=x()>j</a><style>b{background:url(@k42.gif)}</style>
+<a onclick=y='a>b' href=/n113.html>q</a>
 <p>end</p>
 </body></html>
 EOF
@@ -91,6 +92,15 @@ cat >"$tmp/sloppy" <<'EOF'
 <a title="x>y,z=" w" href=/n106.html>q</a><a title="x>y,z= " w" href=/n107.html>q</a>
 <div class="a>text data-src =/n108.html 5" end
 <a title="x>y 'href=/n109.html>z' " href=/n110.html>q</a>
+<style media="all>b{background:url(@k114.gif)}</style> 2" <a href=@k115.html>x</a>
+<style type="text/css>b{background:url(@k116.gif)}</style></head> 2"
+<div class="a><!-- x" <a href=/n117.html> -->
+<div class="x></div><!-- 5" <img src=/n118.gif> -->
+<a onclick="x()>t</a><!--5" <a href=/n119.html> -->
+<td style="w></td></tr> 12" text src=/n120.gif>
+<div class="x></div> 5" wide href=/n121.html>
+<a onclick="x()>t</a>< img src=@k122.gif> 2"
+<a onclick="x()>< a href=@k123.html> 5" href=/n124.html>x</a>
 </body></html>
 EOF
 
@@ -107,17 +117,18 @@ printf '<a href=/k18.html>t</a><a onclick=x' >"$root/k18.html"
 printf '<a href=/k31.html>t</a><a title="x>y href=/n32.html>' >"$root/k31.html"
 printf '<a href=/k44.html>t</a><a onclick=  ' >"$root/k44.html"
 printf '<a href=/k45.html>t</a><div class="a><base href=http://h/s/> 2" <a href=/n46.html>' >"$root/k45.html"
-links='<a href=@k17.html>t</a><a href=@k18.html>t</a><a href=@k31.html>t</a><a href=@k44.html>t</a><a href=@k45.html>t</a><a href=@k50.html>t</a>'
+printf '<a href=/k125.html>t</a><a onclick="x()>< style>b{background:url(/k126.gif)} 5" href=/n127.html>' >"$root/k125.html"
+links='<a href=@k17.html>t</a><a href=@k18.html>t</a><a href=@k31.html>t</a><a href=@k44.html>t</a><a href=@k45.html>t</a><a href=@k50.html>t</a><a href=@k125.html>t</a>'
 printf '%s\n' "${links//@//}" >>"$root/index.html"
 printf '%s\n' "${links//@/}" >>"$tmp/page.expect"
 
-want="k17.html k18.html k31.html k44.html k45.html k50.html $(grep -oh '@k[0-9]*\.[a-z]*' "$tmp/page" "$tmp/sloppy" | tr -d @ | tr '\n' ' ')"
-nots="n32.html n46.html $(grep -oh '/n[0-9]*\.[a-z]*' "$tmp/page" "$tmp/sloppy" | tr -d / | tr '\n' ' ')"
+want="k17.html k18.html k31.html k44.html k45.html k50.html k125.html k126.gif $(grep -oh '@k[0-9]*\.[a-z]*' "$tmp/page" "$tmp/sloppy" | tr -d @ | tr '\n' ' ')"
+nots="n32.html n46.html n127.html $(grep -oh '/n[0-9]*\.[a-z]*' "$tmp/page" "$tmp/sloppy" | tr -d / | tr '\n' ' ')"
 for f in $want $nots; do
     case $f in
     *.gif) printf 'GIF89a' >"$root/$f" ;;
     *.css) printf 'b{}\n' >"$root/$f" ;;
-    k17.html | k18.html | k31.html | k44.html | k45.html | k50.html) ;;
+    k17.html | k18.html | k31.html | k44.html | k45.html | k50.html | k125.html) ;;
     *) printf '<html>t</html>\n' >"$root/$f" ;;
     esac
 done
