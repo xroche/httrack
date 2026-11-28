@@ -1,0 +1,168 @@
+#!/bin/bash
+#
+# A browser ends a quoted attribute value, event handler or javascript: URL
+# only at its closing quote, and an unquoted one at a space or '>', so a '>'
+# inside leaves the tag open and the attributes after it are links. Each kNN
+# is loaded, each nNN not.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_jshandler.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+root=$tmp/root
+mkdir -p "$root"
+
+# The source, with a '@' where the rewrite drops the leading '/' of a loaded
+# link.
+cat >"$tmp/page" <<'EOF'
+<html><body>
+<a onclick="if(a>b)x()" href=@k02.html>b</a>
+<img onmouseover='x=">"' src=@k03.gif>
+<a onclick=x() href=@k07.html>d</a>
+<a onclick=foo() href=@k08.html>e</a>
+<a onclick= "if(a>b)x()" href=@k09.html>f</a>
+<a onclick="if(a>b) y = 1" href=@k101.html>f</a>
+<a onclick="a='>'" href=@k10.html>g</a>
+<a title="a='b' c>d" href=@k102.html>g</a>
+<a title="1 < 2 > 0" href=@k111.html>g</a>
+<a title="a>b = c" href=@k112.html>g</a>
+<a title="x>y,href=/n103.html>z" href=@k104.html>q</a>
+<a onclick="x()" href=@k12.html>h</a>
+<a onclick=x()>j</a><img src=@k15.gif>
+<a href="javascript:x()" title="t"><img src=@k16.gif></a>
+<img lowsrc="javascript:if(a>b)x()" src=@k19.gif>
+<img lowsrc=javascript:x() src=@k20.gif>
+<a title="a>b" href=@k21.html>m</a>
+<img alt='a>b' src=@k22.gif>
+<a data-x="a>b" href=@k23.html>n</a>
+<input type=image value="a>b" src=@k24.gif>
+<foo a="x>y" href=@k26.html>p</foo>
+<a title = 'a"b>c' href=@k27.html>q</a>
+<a href=@k28.html title=it's>r</a><img title="" src=@k29.gif>
+<a href=@k35.html title=it's>v</a><style>b { background: url(@k36.gif) }</style><a title='w'>w</a>
+<a title=a>b href=/n30.html>s</a>
+<a onclick="a='x">t</a><style>b{background:url(@k37.gif)}</style><b>rock' n roll</b>
+<a title='x="y'>t</a><style>b{background:url(@k38.gif)}</style><b>a" b</b>
+<a onclick=x()>j</a><style>b{background:url(@k42.gif)}</style>
+<a onclick=y='a>b' href=/n113.html>q</a>
+<p>end</p>
+</body></html>
+EOF
+
+# A value whose closing quote is missing, or that would hold a tag or an
+# attribute, still ends at '>', as on master.
+cat >"$tmp/sloppy" <<'EOF'
+<html><body>
+<td style="width:10px><a href=@k51.html>a</a></td><td><a href=@k52.html>b</a></td><img src="@k53.gif">
+<a href="@k54.html" style="color:red>A</a> <img src="@k55.gif">
+<a href="#" onclick="return false;>Menu</a><ul><li><a href=@k56.html>a</a><li><a href=@k57.html>b</a></ul>
+<a onclick="go(1)>x</a><a href=@k58.html>b</a>
+<div class="a><style>@import url(@k59.css);</style>
+<title x="1>t</title><meta http-equiv=refresh content="0;url=@k60.html">
+<div class="a>text href=/n61.html more</div>
+<div class="a><!-- <a href=/n62.html> -->
+<td style="w><a href=@k63.html>a</a> "q </td>
+<td style="w><a href=@k64.html>a</a><img alt=" x" src=@k65.gif>
+<td style="w><a href=@k99.html>a</a><img alt= " x" src=@k100.gif>
+<td style="width:10px><a href=@k66.html>a</a> 17" monitor
+<td style='width:10px><a href=@k67.html>a</a> the students' books
+<a href="#" onclick="return false;>Menu</a><a href=@k68.html>m</a> 3" x
+<a href=@k69.html onmouseover="hi()>x</a><a href=@k70.html>a</a> 2"
+<a href=@k71.html onmouseover='hi()>x</a><a href=@k72.html>a</a> the kids' toys
+<a onclick="x()><img src=@k73.gif></a> 1"
+<div class="a><meta http-equiv=refresh content=0;url=@k74.html> 9"
+<div class="a><style>@import url(@k75.css); b{background:url(@k76.gif)}</style> 2"
+<div style="a><img src=@k77.gif> 2"
+<div class="a>text href=/n78.html more 5" end
+<a onclick="go(1)>x</a><img src=@k79.gif><a href=@k80.html>b</a>"
+<a onclick="a><a href=@k81.html>x</a> " <a href=@k82.html>y</a>
+<a onclick="a><a href=@k83.html>x</a>"><a href=@k84.html>y</a>
+<a onclick="a><a href=@k85.html>x</a>"
+><a href=@k86.html>y</a>
+<a style="a:b><a href=@k87.html>x</a>" ><a href=@k88.html>y</a>
+<a style='a:b><a href=@k89.html>x</a>'  ><a href=@k90.html>y</a>
+<a onclick='x><a href=@k91.html>x</a>' onclick="y><a href=@k92.html>
+<a style="x><a href=@k93.html>x</a> "><a href=@k94.html>y</a>
+<a href=@k95.html>b href=/n96.html</a>
+<a href=@k97.html "foo>bar" href=/n98.html>x</a>
+<a title="x>y"href=/n105.html>q</a>
+<a title="x>y,z=" w" href=/n106.html>q</a><a title="x>y,z= " w" href=/n107.html>q</a>
+<div class="a>text data-src =/n108.html 5" end
+<a title="x>y 'href=/n109.html>z' " href=/n110.html>q</a>
+<style media="all>b{background:url(@k114.gif)}</style> 2" <a href=@k115.html>x</a>
+<style type="text/css>b{background:url(@k116.gif)}</style></head> 2"
+<div class="a><!-- x" <a href=/n117.html> -->
+<div class="x></div><!-- 5" <img src=/n118.gif> -->
+<a onclick="x()>t</a><!--5" <a href=/n119.html> -->
+<td style="w></td></tr> 12" text src=/n120.gif>
+<div class="x></div> 5" wide href=/n121.html>
+<a onclick="x()>t</a>< img src=@k122.gif> 2"
+<a onclick="x()>< a href=@k123.html> 5" href=/n124.html>x</a>
+<a onclick="x> < img  src=@k128.gif> y" href=/n129.html>a</a>
+<a onclick="x> <% src=@k130.gif %> y" href=/n131.html>a</a>
+<a onclick="x> <1 src=@k132.gif> y" href=/n133.html>a</a>
+<a onclick="x>y < a	 href=@k134.html>z" href=/n135.html>a</a>
+</body></html>
+EOF
+
+for f in page sloppy; do
+    sed 's|@\([kn][0-9]\)|/\1|g' "$tmp/$f" >"$tmp/$f.src"
+    sed 's|@\([kn][0-9]\)|\1|g' "$tmp/$f" >"$tmp/$f.expect"
+done
+cp "$tmp/page.src" "$root/index.html"
+cp "$tmp/sloppy.src" "$root/k50.html"
+
+# Pages cut inside a handler or a value: no closing quote, nothing past the end.
+printf '<a href=/k17.html>t</a><a onclick="x>y' >"$root/k17.html"
+printf '<a href=/k18.html>t</a><a onclick=x' >"$root/k18.html"
+printf '<a href=/k31.html>t</a><a title="x>y href=/n32.html>' >"$root/k31.html"
+printf '<a href=/k44.html>t</a><a onclick=  ' >"$root/k44.html"
+printf '<a href=/k45.html>t</a><div class="a><base href=http://h/s/> 2" <a href=/n46.html>' >"$root/k45.html"
+printf '<a href=/k125.html>t</a><a onclick="x()>< style>b{background:url(/k126.gif)} 5" href=/n127.html>' >"$root/k125.html"
+links='<a href=@k17.html>t</a><a href=@k18.html>t</a><a href=@k31.html>t</a><a href=@k44.html>t</a><a href=@k45.html>t</a><a href=@k50.html>t</a><a href=@k125.html>t</a>'
+printf '%s\n' "${links//@//}" >>"$root/index.html"
+printf '%s\n' "${links//@/}" >>"$tmp/page.expect"
+
+want="k17.html k18.html k31.html k44.html k45.html k50.html k125.html k126.gif $(grep -oh '@k[0-9]*\.[a-z]*' "$tmp/page" "$tmp/sloppy" | tr -d @ | tr '\n' ' ')"
+nots="n32.html n46.html n127.html $(grep -oh '/n[0-9]*\.[a-z]*' "$tmp/page" "$tmp/sloppy" | tr -d / | tr '\n' ' ')"
+for f in $want $nots; do
+    case $f in
+    *.gif) printf 'GIF89a' >"$root/$f" ;;
+    *.css) printf 'b{}\n' >"$root/$f" ;;
+    k17.html | k18.html | k31.html | k44.html | k45.html | k50.html | k125.html) ;;
+    *) printf '<html>t</html>\n' >"$root/$f" ;;
+    esac
+done
+
+local_server_start --root "$root" --log "$tmp/server.log"
+
+# check MODE [httrack args]: crawl, then assert each link and the page bytes
+check() {
+    local mode=$1 out site f bad=
+    shift
+    out=$tmp/out-$mode
+    local_crawl --log "$tmp/$mode.log" "$BASEURL/index.html" -O "$out" \
+        -r3 -c4 --robots=0 --quiet -%F '' "$@" || true
+    site=$out/127.0.0.1_$SRV_PORT
+    test -f "$site/index.html" || fail_dump "$mode: no index.html" "$tmp/$mode.log"
+    # name every wrong link, so a failure lists each pattern it breaks
+    for f in $want; do
+        test -f "$site/$f" || bad="$bad $f"
+    done
+    for f in $nots; do
+        test ! -e "$site/$f" || bad="$bad $f(captured)"
+    done
+    test -z "$bad" || fail "$mode: wrong:$bad"
+    for f in index.html:page k50.html:sloppy; do
+        cmp -s "$tmp/${f#*:}.expect" "$site/${f%:*}" || {
+            diff "$tmp/${f#*:}.expect" "$site/${f%:*}" | cut -c1-200 >&2 || true
+            fail "$mode: ${f%:*} changed beyond its rewritten links"
+        }
+    done
+}
+
+check P0 -%P0
+check default
