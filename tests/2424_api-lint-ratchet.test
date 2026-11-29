@@ -23,8 +23,11 @@ grep -qF "only 0 sources" <<<"${out}" || fail "no source-count error: ${out}"
 
 cp -R "${srcdir}/src" "${work}/src"
 # The callers outside src/ that the local rule counts.
-(cd "${srcdir}" && find fuzz libtest tests tools -name '*.c' | tar -cf - -T -) |
-    tar -xf - -C "${work}"
+# Through a file: in a pipe, bsdtar -x can exit at the end marker before the writer's last write.
+(cd "${srcdir}" && find fuzz libtest tests tools -name '*.c' | tar -cf "${work}/callers.tar" -T -)
+subshell_ok $?
+tar -xf "${work}/callers.tar" -C "${work}"
+rm -f "${work}/callers.tar"
 cp -R "${srcdir}/tools/api-lint" "${work}/baseline"
 chmod -R u+w "${work}"
 run() {
