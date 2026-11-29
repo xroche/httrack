@@ -28,20 +28,21 @@ page ta-end '<html><head></head><body><textarea><html><head></head></html></text
 page ta-head '<html><textarea><head></head></textarea><body>x</body></html>\n'
 page ta-upper '<html><head></head><body><TEXTAREA name=a><meta></html></TEXTAREA>x</body></html>\n'
 page ta-meta '<html><head><title>t</title></head><body><textarea><meta></textarea>x</body></html>\n'
-page title-empty '<html><svg><title/></svg><head></head><body>x</body></html>\n'
-# a <title> or <textarea> in an attribute value opens nothing
-page attr '<html data-a="<title>"><head></head><body>x</body></html>\n'
-page metadesc '<html><head><meta name="description" content="Learn <title> tags"></head><body>x</body></html>\n'
-page alt '<html><head></head><body><img alt="<textarea>" src="a.gif">x</body></html>\n'
-page value '<html><head></head><body><input value="<textarea>">x</body></html>\n'
-page class '<html><head></head><body><p class="a <title>">x</p></body></html>\n'
-page squote "<html><head></head><body><p title='<title>'>x</p></body></html>\n"
-page unquoted '<html><head></head><body><img alt=<title> src=a.gif>x</body></html>\n'
-page svg-space '<html><svg><title /></svg><head></head><body>x</body></html>\n'
-page svg-id '<html><svg><title id="a"/></svg><head></head><body>x</body></html>\n'
+page title-empty '<html><svg><title/></svg><head></head><body>x</body></html><title>t</title><textarea>t</textarea>\n'
+# a <title> or <textarea> in an attribute value opens nothing, so the real
+# ones after </html> cannot end it
+page attr '<html data-a="<title>"><head></head><body>x</body></html><title>t</title><textarea>t</textarea>\n'
+page metadesc '<html><head><meta name="description" content="Learn <title> tags"></head><body>x</body></html><title>t</title><textarea>t</textarea>\n'
+page alt '<html><head></head><body><img alt="<textarea>" src="a.gif">x</body></html><title>t</title><textarea>t</textarea>\n'
+page value '<html><head></head><body><input value="<textarea>">x</body></html><title>t</title><textarea>t</textarea>\n'
+page class '<html><head></head><body><p class="a <title>">x</p></body></html><title>t</title><textarea>t</textarea>\n'
+page squote "<html><head></head><body><p title='<title>'>x</p></body></html><title>t</title><textarea>t</textarea>\n"
+page unquoted '<html><head></head><body><img alt=<title> src=a.gif>x</body></html><title>t</title><textarea>t</textarea>\n'
+page svg-space '<html><svg><title /></svg><head></head><body>x</body></html><title>t</title><textarea>t</textarea>\n'
+page svg-id '<html><svg><title id="a"/></svg><head></head><body>x</body></html><title>t</title><textarea>t</textarea>\n'
 # a comment or CDATA cannot hide the end
 page comment '<html><title>a <!-- b</title><head></head><body>x</body></html>\n'
-page cdata '<html><svg><![CDATA[<title>]]></svg><head></head><body>x</body></html>\n'
+page cdata '<html><svg><![CDATA[<title>]]></svg><head></head><body>x</body></html><title>t</title><textarea>t</textarea>\n'
 page ta-comment '<html><head></head><body><textarea><!--</textarea>-->x</body></html>\n'
 page close-space '<html><title>a <head> b</title ><head></head><body>x</body></html>\n'
 page upper '<html><TITLE>a <head> b</TITLE><head></head><body>x</body></html>\n'
@@ -69,18 +70,18 @@ expect ta-end "<html>$F<head></head><body><textarea><html><head></head></html></
 expect ta-head "<html><textarea><head></head></textarea>$F<body>x</body>$F</html>\n"
 expect ta-upper "<html>$F<head></head><body><TEXTAREA name=a><meta></html></TEXTAREA>x</body>$F</html>\n"
 expect ta-meta "<html>$F<head><title>t</title></head><body><textarea><meta></textarea>x</body>$F</html>\n"
-expect title-empty "<html><svg><title/></svg>$F<head></head><body>x</body>$F</html>\n"
-expect attr "<html data-a=\"<title>\">$F<head></head><body>x</body>$F</html>\n"
-expect metadesc "<html>$F<head><meta name=\"description\" content=\"Learn <title> tags\"></head><body>x</body>$F</html>\n"
-expect alt "<html>$F<head></head><body><img alt=\"<textarea>\" src=\"a.gif\">x</body>$F</html>\n"
-expect value "<html>$F<head></head><body><input value=\"<textarea>\">x</body>$F</html>\n"
-expect class "<html>$F<head></head><body><p class=\"a <title>\">x</p></body>$F</html>\n"
-expect squote "<html>$F<head></head><body><p title='<title>'>x</p></body>$F</html>\n"
-expect unquoted "<html>$F<head></head><body><img alt=<title> src=a.gif>x</body>$F</html>\n"
-expect svg-space "<html><svg><title /></svg>$F<head></head><body>x</body>$F</html>\n"
-expect svg-id "<html><svg><title id=\"a\"/></svg>$F<head></head><body>x</body>$F</html>\n"
+expect title-empty "<html><svg><title/></svg>$F<head></head><body>x</body>$F</html><title>t</title><textarea>t</textarea>\n"
+expect attr "<html data-a=\"<title>\">$F<head></head><body>x</body>$F</html><title>t</title><textarea>t</textarea>\n"
+expect metadesc "<html>$F<head><meta name=\"description\" content=\"Learn <title> tags\"></head><body>x</body>$F</html><title>t</title><textarea>t</textarea>\n"
+expect alt "<html>$F<head></head><body><img alt=\"<textarea>\" src=\"a.gif\">x</body>$F</html><title>t</title><textarea>t</textarea>\n"
+expect value "<html>$F<head></head><body><input value=\"<textarea>\">x</body>$F</html><title>t</title><textarea>t</textarea>\n"
+expect class "<html>$F<head></head><body><p class=\"a <title>\">x</p></body>$F</html><title>t</title><textarea>t</textarea>\n"
+expect squote "<html>$F<head></head><body><p title='<title>'>x</p></body>$F</html><title>t</title><textarea>t</textarea>\n"
+expect unquoted "<html>$F<head></head><body><img alt=<title> src=a.gif>x</body>$F</html><title>t</title><textarea>t</textarea>\n"
+expect svg-space "<html><svg><title /></svg>$F<head></head><body>x</body>$F</html><title>t</title><textarea>t</textarea>\n"
+expect svg-id "<html><svg><title id=\"a\"/></svg>$F<head></head><body>x</body>$F</html><title>t</title><textarea>t</textarea>\n"
 expect comment "<html><title>a <!-- b</title>$F<head></head><body>x</body>$F</html>\n"
-expect cdata "<html><svg><![CDATA[<title>]]></svg>$F<head></head><body>x</body>$F</html>\n"
+expect cdata "<html><svg><![CDATA[<title>]]></svg>$F<head></head><body>x</body>$F</html><title>t</title><textarea>t</textarea>\n"
 expect ta-comment "<html>$F<head></head><body><textarea><!--</textarea>-->x</body>$F</html>\n"
 expect close-space "<html><title>a <head> b</title >$F<head></head><body>x</body>$F</html>\n"
 expect upper "<html><TITLE>a <head> b</TITLE>$F<head></head><body>x</body>$F</html>\n"
