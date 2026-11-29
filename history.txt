@@ -6,8 +6,8 @@ This file lists all changes and fixes that have been made for HTTrack
 
 3.52-0
 + New: --check-cert (-@c) checks the certificate of each https server and the host name it names. A failed check refuses the connection and logs why. It is off by default (#2084)
-+ New: httrack follows the links in m3u and HLS playlists, whatever content type the server sends (#2256, #2257)
-+ New: httrack follows the link attributes of RSS and Atom feeds, such as enclosure url= and href. An xml:base attribute sets the base for later relative links (#2232, #2231)
++ New: httrack follows the links in m3u and HLS playlists, under each content type that servers use for them (#2231)
++ New: httrack follows the link attributes of RSS and Atom feeds, such as enclosure url= and href. An xml:base attribute sets the base for later relative links (#2232, #2256, #2257)
 + New: the parser reads the HTML inside a document.write() string and captures its links (#2526)
 + New: a page with a UTF-16 byte order mark is converted to UTF-8 (#2085, #2071)
 + New: host names are resolved in the background, so a host whose DNS does not answer no longer stops the other downloads (#2332)
@@ -57,7 +57,7 @@ This file lists all changes and fixes that have been made for HTTrack
 + Changed: crawls use less CPU. Headers are read in blocks, waiting pages stay in memory, and the parser skips repeated work (#2241, #2266, #2278, #2421)
 + Changed: libhttrack no longer exports 76 functions that only the engine uses (#2338)
 + Changed: Windows: the build uses zlib 1.4 (#2397)
-+ Changed: the bundled minizip is updated to the one of zlib 1.4 (#2270)
++ Changed: the bundled minizip is updated to the minizip of zlib 1.4 (#2270)
 + Changed: many internal cleanups and test improvements
 
 3.51-0
