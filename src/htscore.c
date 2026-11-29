@@ -1633,7 +1633,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
           }
         }
 
-        /* Only a failed load in back_finalize() reaches this disk read. */
+        /* Reached by a binary body, or by a failed load in back_finalize(). */
         /* clang-format off: an edit realigns all backslashes, churning the macro. */
         /* clang-format off */
 #define LOAD_IN_MEMORY_IF_NECESSARY() do { \
@@ -1672,16 +1672,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
           if ((r.adr) && (r.size)) {
             unsigned int map[256];
             int i;
-            unsigned int nspec = 0;
 
             map_characters(hts_blk_body(&r), &map[0]);
-            for(i = 1; i < 32; i++) {   //  null chars ignored..
-              if (!is_realspace(i)
-                  && i != 27    /* Damn you ISO2022-xx! */
-                ) {
-                nspec += map[i];
-              }
-            }
             const hts_boolean ucs2_bom =
                 (r.size >= 2 && ((((unsigned char) r.adr[0]) == 0xff &&
                                   ((unsigned char) r.adr[1]) == 0xfe) ||
@@ -1723,7 +1715,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
               }
               /* NULs also count with no server type, or the blanking below
                  corrupts an untyped binary (#1415). */
-            } else if (((nspec > r.size / 100) && (nspec > 10)) ||
+            } else if (map_looks_binary(map, (size_t) r.size) ||
                        ((map[0] > r.size / 100) && (map[0] > 10) &&
                         hts_streq_ci(r.contenttype, HTS_UNKNOWN_MIME))) {
               is_binary = 1;

@@ -1140,6 +1140,18 @@ hts_boolean back_set_decoded_size(htsblk *r, LLint size) {
   return HTS_TRUE;
 }
 
+/* Do the first bytes of the SZ-byte file fp read as text? Rewinds fp. */
+static hts_boolean back_file_looks_text(FILE *fp, LLint sz) {
+  char head[4096];
+  const size_t n = sz < (LLint) sizeof(head) ? (size_t) sz : sizeof(head);
+  unsigned int map[256];
+
+  if (!hts_fread_exact(head, n, fp) || fseek(fp, 0, SEEK_SET) != 0)
+    return HTS_FALSE;
+  map_characters(hts_span_at(head, n), map);
+  return map[0] == 0 && !map_looks_binary(map, n) ? HTS_TRUE : HTS_FALSE;
+}
+
 // objet (lien) téléchargé ou transféré depuis le cache
 //
 // fermer les paramètres de transfert,
@@ -1411,10 +1423,16 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 
               sz = fsize_utf8(back[p].url_sav);
               if (sz > 0) {     // ok, exists!
-                /* The cache must hold the body the parser rewrites on disk. */
+                /* The cache must hold the text the parser rewrites on disk,
+                   but a big binary body stays there. */
                 if (sz < INT_MAX) {
                   FILE *fp = FOPEN(back[p].url_sav, "rb");
 
+                  if (fp != NULL && sz >= 8192 &&
+                      !back_file_looks_text(fp, sz)) {
+                    fclose(fp);
+                    fp = NULL;
+                  }
                   if (fp) {
                     back[p].r.adr = malloct((size_t) sz + 1);
                     if (back[p].r.adr) {

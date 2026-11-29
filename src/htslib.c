@@ -3541,6 +3541,17 @@ void map_characters(hts_span s, unsigned int *map) {
     map[(unsigned char) s.p[i]]++;
 }
 
+hts_boolean map_looks_binary(const unsigned int *map, size_t size) {
+  unsigned int nspec = 0;
+  int i;
+
+  for (i = 1; i < 32; i++) {
+    if (!is_realspace(i) && i != 27) /* ESC: ISO-2022 */
+      nspec += map[i];
+  }
+  return nspec > size / 100 && nspec > 10 ? HTS_TRUE : HTS_FALSE;
+}
+
 // le fichier est-il un fichier html?
 //  0 : non
 //  1 : oui

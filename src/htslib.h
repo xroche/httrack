@@ -727,6 +727,9 @@ HTS_CHECK_RESULT int ident_url_absolute(const char *url, lien_adrfil *adrfil);
 void fil_simplifie(char *f);
 /* Count each byte value of S into map[256]. */
 void map_characters(hts_span s, unsigned int *map);
+/* Are over 1% (and over 10) of the SIZE bytes counted in map control bytes
+   other than spaces and ESC? NULs do not count. */
+hts_boolean map_looks_binary(const unsigned int *map, size_t size);
 HTS_CHECK_RESULT int ishtml(httrackp *opt, const char *urlfil);
 /* Return 1 if EXT is an HTML extension such as "htm", else -1. */
 int ishtml_ext(hts_span ext);

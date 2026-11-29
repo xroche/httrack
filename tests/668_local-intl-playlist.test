@@ -1,7 +1,6 @@
 #!/bin/bash
 #
-# A big RealAudio list is loaded in memory to be parsed, from a non-ASCII -O. On
-# Windows that read once went through the ANSI codepage.
+# A big RealAudio list is loaded in memory from a non-ASCII -O path.
 
 set -euo pipefail
 

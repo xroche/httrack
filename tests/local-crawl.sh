@@ -17,6 +17,7 @@
 #       --file-matches PATH REGEX ... --file-not-matches PATH REGEX ... \
 #       --files-identical PATH PATH ... \
 #       --cache-found URLTAIL ... --cache-not-found URLTAIL ... \
+#       --cache-headers-only URLTAIL ... \
 #       --file-min-bytes PATH N --file-bytes PATH N --file-mode PATH OCTAL \
 #       --max-mirror-bytes N \
 #       httrack BASEURL/some/path [httrack-args...]
@@ -31,7 +32,8 @@
 # when PATH is not a readable regular file.
 # --cache-found/--cache-not-found assert whether hts-cache/new.zip holds an
 # entry whose URL ends with URLTAIL, e.g. /dir/page.html; being mirrored and
-# being cached are separate outcomes (#840).
+# being cached are separate outcomes (#840). --cache-headers-only asserts the
+# entry exists and stores no body.
 # --files-identical compares two mirrored files byte for byte, e.g. a scanned
 # copy against one served under a type nothing scans.
 # --file-min-bytes asserts a mirrored file (PATH) is at least N bytes, and
@@ -124,17 +126,20 @@ function find_hostroot {
 # Does the cache hold an entry whose URL ends with $1? An unreadable index is a
 # hard failure, else --cache-not-found would pass on a cache that never existed.
 # Suffix match over the whole key, so a URL with a query string needs the query
-# spelled out; a bare path would silently match nothing.
+# spelled out; a bare path would silently match nothing. With $2 set, the entry
+# must also store no body.
 function cache_has {
     local rc
     "$python" -c '
 import sys, zipfile
 try:
-    names = zipfile.ZipFile(sys.argv[1]).namelist()
+    infos = zipfile.ZipFile(sys.argv[1]).infolist()
 except Exception:
     sys.exit(2)
-sys.exit(0 if any(n.endswith(sys.argv[2]) for n in names) else 1)
-' "$(nativepath "${logroot}/hts-cache/new.zip")" "$1"
+empty = len(sys.argv) > 3
+sys.exit(0 if any(i.filename.endswith(sys.argv[2]) and (not empty or i.file_size == 0)
+                  for i in infos) else 1)
+' "$(nativepath "${logroot}/hts-cache/new.zip")" "$@"
     rc=$?
     test "$rc" -le 1 || die "cannot read cache index ${logroot}/hts-cache/new.zip"
     return "$rc"
@@ -237,7 +242,7 @@ while test "$pos" -lt "$nargs"; do
         audit+=("${args[$pos]}" "${args[$((pos + 1))]}")
         pos=$((pos + 1))
         ;;
-    --found | --not-found | --directory | --log-found | --log-not-found | --stdout-found | --stdout-not-found | --max-mirror-bytes | --min-mirror-bytes | --cache-found | --cache-not-found)
+    --found | --not-found | --directory | --log-found | --log-not-found | --stdout-found | --stdout-not-found | --max-mirror-bytes | --min-mirror-bytes | --cache-found | --cache-not-found | --cache-headers-only)
         audit+=("${args[$pos]}" "${args[$((pos + 1))]}")
         pos=$((pos + 1))
         ;;
@@ -670,6 +675,14 @@ while test "$i" -lt "${#audit[@]}"; do
         info "checking cache holds ${audit[$i]}"
         if cache_has "${audit[$i]}"; then result "OK"; else
             result "not cached"
+            exit 1
+        fi
+        ;;
+    --cache-headers-only)
+        i=$((i + 1))
+        info "checking cache holds ${audit[$i]} without its body"
+        if cache_has "${audit[$i]}" empty; then result "OK"; else
+            result "not cached, or cached with its body"
             exit 1
         fi
         ;;
