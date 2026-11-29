@@ -1411,10 +1411,8 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 
               sz = fsize_utf8(back[p].url_sav);
               if (sz > 0) {     // ok, exists!
-                /* The cache must hold a playlist's original body. */
-                if (sz < 8192 || (sz < INT_MAX &&
-                                  is_playlist_mime(opt, back[p].r.contenttype,
-                                                   back[p].url_fil))) {
+                /* The cache must hold the body the parser rewrites on disk. */
+                if (sz < INT_MAX) {
                   FILE *fp = FOPEN(back[p].url_sav, "rb");
 
                   if (fp) {

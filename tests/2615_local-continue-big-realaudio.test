@@ -1,0 +1,17 @@
+#!/bin/bash
+#
+# --continue must not fetch the links the first pass rewrote in a large RealAudio list.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+# blankram.cgi is saved as blankram.mp3, a rewrite that keeps the size.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 2 \
+    --rerun-args '--continue' \
+    --file-bytes playlistmime/blankram.ram 2097165 \
+    --file-bytes playlistmime/blankram.mp3 3 \
+    --file-matches playlistmime/blankram.ram 'blankram\.mp3' \
+    --file-not-matches playlistmime/blankram.ram 'blankram\.cgi' \
+    --log-not-found 'blankram\.mp3 \(from' \
+    httrack 'BASEURL/playlistmime/blankram.ram'

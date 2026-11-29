@@ -67,11 +67,12 @@ args+=(--found 'playlistmime/twotok.cgi twotok2.mp3' --not-found playlistmime/tw
 args+=(--file-matches playlistmime/twotok.m3u '^twotok\.cgi twotok2\.mp3$')
 # A long run of blanks before a link is read in one pass.
 args+=(--file-bytes playlistmime/blankrun.m3u 2097173 --found playlistmime/blankrun.mp3)
+args+=(--file-bytes playlistmime/blankram.ram 2097165 --found playlistmime/blankram.mp3)
 # Not a playlist: an octet stream with no playlist extension is not scanned.
 args+=(--file-bytes playlistmime/octet.bin 13 --not-found playlistmime/octetbin.mp3)
 
-# 14 playlists, their 31 songs and the index; a fetched # line or key.bin adds
+# 15 playlists, their 32 songs and the index; a fetched # line or key.bin adds
 # a file or a 404.
-bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 46 "${args[@]}" \
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 48 "${args[@]}" \
     --not-found 'playlistmime/c.mp3' --not-found 'playlistmime/c4.mp3' \
     httrack 'BASEURL/playlistmime/index.html'

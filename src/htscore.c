@@ -1633,7 +1633,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
           }
         }
 
-        /* Load file if necessary and decode. */
+        /* Only a failed load in back_finalize() reaches this disk read. */
         /* clang-format off: an edit realigns all backslashes, churning the macro. */
         /* clang-format off */
 #define LOAD_IN_MEMORY_IF_NECESSARY() do { \

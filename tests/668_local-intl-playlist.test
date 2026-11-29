@@ -1,13 +1,14 @@
 #!/bin/bash
 #
-# A big RealAudio list is read back from disk to be parsed. On Windows that read
-# went through the ANSI codepage under a non-ASCII -O.
+# A big RealAudio list is loaded in memory to be parsed, from a non-ASCII -O. On
+# Windows that read once went through the ANSI codepage.
 
 set -euo pipefail
 
 : "${top_srcdir:=..}"
 
+# The disk read in htscore.c is a fallback that would hide a failed load.
 bash "$top_srcdir/tests/local-crawl.sh" --outdir-intl 'café' --errors 0 --files 3 \
     --found 'bigm3u/song.mp3' \
-    --log-found 'File successfully loaded for parsing' \
+    --log-not-found 'File (successfully|could not be) loaded for parsing' \
     httrack 'BASEURL/bigm3u/index.html' -z

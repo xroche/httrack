@@ -3166,7 +3166,7 @@ class Handler(SimpleHTTPRequestHandler):
     def route_cssparen_png(self):
         self.send_raw(b"\x89PNG\r\n\x1a\n", "image/png")
 
-    # A RealAudio list over the 8 KB httrack keeps in memory, so it is read from disk.
+    # A RealAudio list over the 8 KB that older versions loaded in memory.
     def route_bigm3u_index(self):
         self.send_html('<a href="list.ram">playlist</a>')
 
@@ -3203,6 +3203,10 @@ class Handler(SimpleHTTPRequestHandler):
         "blankrun.m3u": (
             "audio/x-mpegurl",
             b"#EXTM3U\n" + b" \t" * (1 << 20) + b"blankrun.cgi\n",
+        ),
+        "blankram.ram": (
+            "audio/x-pn-realaudio",
+            b" \t" * (1 << 20) + b"blankram.cgi\n",
         ),
     }
 
