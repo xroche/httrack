@@ -1,0 +1,17 @@
+#!/bin/bash
+#
+# --continue must not fetch the links the first pass rewrote in a large playlist.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+# blankrun.cgi is saved as blankrun.mp3, a rewrite that keeps the size.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 2 \
+    --rerun-args '--continue' \
+    --file-bytes playlistmime/blankrun.m3u 2097173 \
+    --file-bytes playlistmime/blankrun.mp3 3 \
+    --file-matches playlistmime/blankrun.m3u 'blankrun\.mp3' \
+    --file-not-matches playlistmime/blankrun.m3u 'blankrun\.cgi' \
+    --log-not-found 'blankrun\.mp3 \(from' \
+    httrack 'BASEURL/playlistmime/blankrun.m3u'

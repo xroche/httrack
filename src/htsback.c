@@ -1404,14 +1404,17 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
            REAL MEDIA HACK
            Check if we have to load locally the file
            ************************************************************************ */
-        if (back[p].r.statuscode == HTTP_OK) {  // OK (ou 304 en backing)
+        if (back[p].r.statuscode == HTTP_OK) { // OK (or 304 when backing)
           if (back[p].r.is_write) {     // Written file
             if (may_be_hypertext_mime(opt, back[p].r.contenttype, back[p].url_fil)) {   // to parse!
               LLint sz;
 
               sz = fsize_utf8(back[p].url_sav);
               if (sz > 0) {     // ok, exists!
-                if (sz < 8192) {        // ok, small file --> to parse!
+                /* The cache must hold a playlist's original body. */
+                if (sz < 8192 || (sz < INT_MAX &&
+                                  is_playlist_mime(opt, back[p].r.contenttype,
+                                                   back[p].url_fil))) {
                   FILE *fp = FOPEN(back[p].url_sav, "rb");
 
                   if (fp) {
@@ -1441,7 +1444,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
             }
           }
         }
-        /* EN OF REAL MEDIA HACK */
+        /* END OF REAL MEDIA HACK */
 
         /* Stats */
         if (cache->txt) {
