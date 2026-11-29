@@ -1633,7 +1633,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
           }
         }
 
-        /* Reached by a binary body, or by a failed load in back_finalize(). */
+        /* Read here a binary body, or one back_finalize() failed to load. */
         /* clang-format off: an edit realigns all backslashes, churning the macro. */
         /* clang-format off */
 #define LOAD_IN_MEMORY_IF_NECESSARY() do { \

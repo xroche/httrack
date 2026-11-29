@@ -1423,8 +1423,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 
               sz = fsize_utf8(back[p].url_sav);
               if (sz > 0) {     // ok, exists!
-                /* The cache must hold the text the parser rewrites on disk,
-                   but a big binary body stays there. */
+                /* Cache the text the parser rewrites, never a big binary. */
                 if (sz < INT_MAX) {
                   FILE *fp = FOPEN(back[p].url_sav, "rb");
 
