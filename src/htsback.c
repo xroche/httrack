@@ -1411,7 +1411,11 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 
               sz = fsize_utf8(back[p].url_sav);
               if (sz > 0) {     // ok, exists!
-                if (sz < 8192) {        // ok, small file --> to parse!
+                /* A playlist is text, so keep all of it: the cache then holds
+                   the body the parser rewrites on disk. */
+                if (sz < 8192 || (sz < INT_MAX &&
+                                  is_playlist_mime(opt, back[p].r.contenttype,
+                                                   back[p].url_fil))) {
                   FILE *fp = FOPEN(back[p].url_sav, "rb");
 
                   if (fp) {

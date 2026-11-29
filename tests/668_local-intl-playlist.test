@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# A playlist too big to keep in memory is read back from disk to be parsed. On
-# Windows that read went through the ANSI codepage under a non-ASCII -O.
+# A big RealAudio list is read back from disk to be parsed. On Windows that read
+# went through the ANSI codepage under a non-ASCII -O.
 
 set -euo pipefail
 

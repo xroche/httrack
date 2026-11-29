@@ -1,0 +1,16 @@
+#!/bin/bash
+#
+# --continue re-parses a large playlist from the cache, not from its rewritten
+# copy on disk, so a link renamed by the first pass is not fetched again.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+# blankrun.cgi is saved as blankrun.mp3, a rewrite that keeps the size.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 2 \
+    --rerun-args '--continue' \
+    --file-bytes playlistmime/blankrun.m3u 2097173 \
+    --file-bytes playlistmime/blankrun.mp3 3 \
+    --log-not-found 'blankrun\.mp3 \(from' \
+    httrack 'BASEURL/playlistmime/blankrun.m3u'
