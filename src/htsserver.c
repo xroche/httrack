@@ -970,11 +970,9 @@ static char *list_themes(const char *path) {
       if (name != NULL && theme_in(dir, name)) {
         char *copy;
 
-        if (!TypedArrayReserve(names, 1)) {
+        if ((copy = strdupt(name)) != NULL && !TypedArrayPush(names, copy)) {
+          freet(copy);
           break;
-        }
-        if ((copy = strdupt(name)) != NULL) {
-          TypedArrayAdd(names, copy);
         }
       }
     } while (hts_findnext(h));

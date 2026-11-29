@@ -2766,7 +2766,9 @@ int filters_init(char ***ptrfilters, int maxfilter, int filterinc) {
   // Slot filter_max is the guard.
   for (i = 0; i <= filter_max; i++)
     filters[i] = filters[0] + (size_t) i * HTS_FILTER_SLOT_SIZE;
-  for (i = filterinc == 0 ? 0 : filter_max - filterinc; i <= filter_max; i++)
+  for (i = filterinc == 0 || filterinc > filter_max ? 0
+                                                    : filter_max - filterinc;
+       i <= filter_max; i++)
     filters[i][0] = '\0';
   *ptrfilters = filters;
   return filter_max;
