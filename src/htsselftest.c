@@ -74,7 +74,7 @@ static char *st_batch_slurp(size_t *size) {
   }
   TypedArrayTail(buff) = '\0';
   *size = TypedArraySize(buff);
-  return TypedArrayElts(buff);
+  return (char *) TypedArrayPtr(buff);
 }
 
 /* Case argument count, or -1 if the field is not one: atoi() would read a name
