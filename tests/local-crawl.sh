@@ -19,6 +19,7 @@
 #       --cache-found URLTAIL ... --cache-not-found URLTAIL ... \
 #       --cache-headers-only URLTAIL ... \
 #       --file-min-bytes PATH N --file-bytes PATH N --file-mode PATH OCTAL \
+#       --file-mtime PATH EPOCH \
 #       --max-mirror-bytes N \
 #       httrack BASEURL/some/path [httrack-args...]
 # --errors counts every "Error:" log line; --errors-content drops transient
@@ -39,6 +40,7 @@
 # --file-min-bytes asserts a mirrored file (PATH) is at least N bytes, and
 # --file-bytes that it is exactly N bytes.
 # --file-mode asserts its octal permissions (e.g. 644); POSIX hosts only.
+# --file-mtime asserts its modification time in seconds since the epoch.
 # --rerun-args runs a second pass (same server and mirror dir) with the given
 # extra httrack args appended, e.g. an --update run under a cap.
 # --cookie writes a Netscape cookies.txt (scoped to the bare host, the way a
@@ -246,7 +248,7 @@ while test "$pos" -lt "$nargs"; do
         audit+=("${args[$pos]}" "${args[$((pos + 1))]}")
         pos=$((pos + 1))
         ;;
-    --file-matches | --file-not-matches | --file-min-bytes | --file-bytes | --file-mode | --files-identical)
+    --file-matches | --file-not-matches | --file-min-bytes | --file-bytes | --file-mode | --file-mtime | --files-identical)
         audit+=("${args[$pos]}" "${args[$((pos + 1))]}" "${args[$((pos + 2))]}")
         pos=$((pos + 2))
         ;;
@@ -637,7 +639,7 @@ i=0
 while test "$i" -lt "${#audit[@]}"; do
     case "${audit[$i]}" in
     --found | --not-found | --directory | --max-mirror-bytes | --min-mirror-bytes | \
-        --file-matches | --file-not-matches | --files-identical | --file-min-bytes | --file-bytes | --file-mode)
+        --file-matches | --file-not-matches | --files-identical | --file-min-bytes | --file-bytes | --file-mode | --file-mtime)
         test -n "$hostroot" || find_hostroot
         ;;
     esac
@@ -829,6 +831,17 @@ while test "$i" -lt "${#audit[@]}"; do
         info "checking ${path} size ${sz:-0} >= ${audit[$i]} bytes"
         if test -n "$sz" && test "$sz" -ge "${audit[$i]}"; then result "OK"; else
             result "file too small (or missing)"
+            exit 1
+        fi
+        ;;
+    --file-mtime)
+        path="${audit[$((i + 1))]}"
+        i=$((i + 2))
+        mtime=$("$python" -c 'import os, sys; print(int(os.stat(sys.argv[1]).st_mtime))' \
+            "$(nativepath "${hostroot}/${path}")" 2>/dev/null)
+        info "checking ${path} mtime ${mtime:-none} is ${audit[$i]}"
+        if test "$mtime" = "${audit[$i]}"; then result "OK"; else
+            result "wrong mtime (or missing)"
             exit 1
         fi
         ;;

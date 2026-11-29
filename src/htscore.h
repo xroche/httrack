@@ -503,6 +503,11 @@ HTS_OWNED char *hts_ucs2_to_utf8(hts_span src, hts_boolean swap,
    surrogates, private-use, noncharacters or C0 controls? */
 hts_boolean hts_utf16_looks_like_text(hts_span src, hts_boolean swap);
 
+/* Does src open with a UTF-16 byte order mark and convert as UTF-16? map
+   counts its bytes, and *swap is set for a little-endian mark. */
+hts_boolean hts_utf16_bom_converts(hts_span src, const unsigned int *map,
+                                   hts_boolean *swap);
+
 // Flush html to save on disk; *fp closed+NULLed on write.
 // Precondition: html.len>0.
 void hts_finish_html_file(httrackp *opt, cache_back *cache, htsblk *r,

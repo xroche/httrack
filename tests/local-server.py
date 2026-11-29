@@ -3189,6 +3189,27 @@ class Handler(SimpleHTTPRequestHandler):
     def route_binram_copy(self):
         self.send_raw(self.BINRAM_BODY, "application/octet-stream")
 
+    # Media lists and a clip that carry a Last-Modified time.
+    LMRAM = (("Last-Modified", BIG_LASTMOD),)
+
+    def route_lmram_index(self):
+        self.send_html('<a href="clip.ra">clip</a> <a href="list.ram">list</a>')
+
+    def route_lmram_clip(self):
+        body = b".RMF\x00\x00\x00\x12" + bytes(range(256)) * 8
+        self.send_raw(body, "audio/x-pn-realaudio", self.LMRAM)
+
+    def route_lmram_list(self):
+        self.send_raw(b"song.mp3\n", "audio/x-pn-realaudio", self.LMRAM)
+
+    def route_lmram_empty(self):
+        self.send_raw(b"", "audio/x-pn-realaudio", self.LMRAM)
+
+    # A UTF-16 list over 8 KB, whose link is saved under another name.
+    def route_lmram_wide(self):
+        body = ("\n" * 9000 + "wide.cgi\n").encode("utf-16-le")
+        self.send_raw(b"\xff\xfe" + body, "audio/x-pn-realaudio")
+
     # One playlist per m3u content type and line ending, each naming its own songs.
     PLAYLIST_MIMES = {
         "xmpegurl.m3u": ("audio/x-mpegurl", b"\n"),
@@ -4975,6 +4996,13 @@ class Handler(SimpleHTTPRequestHandler):
         "/bigm3u/index.html": route_bigm3u_index,
         "/bigm3u/list.ram": route_bigm3u_list,
         "/bigm3u/song.mp3": route_bigm3u_song,
+        "/lmram/index.html": route_lmram_index,
+        "/lmram/clip.ra": route_lmram_clip,
+        "/lmram/list.ram": route_lmram_list,
+        "/lmram/empty.ram": route_lmram_empty,
+        "/lmram/wide.ram": route_lmram_wide,
+        "/lmram/song.mp3": route_bigm3u_song,
+        "/lmram/wide.cgi": route_bigm3u_song,
         "/binram/index.html": route_binram_index,
         "/binram/clip.ra": route_binram_clip,
         "/binram/clip.bin": route_binram_copy,

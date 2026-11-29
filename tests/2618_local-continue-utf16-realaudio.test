@@ -1,0 +1,15 @@
+#!/bin/bash
+#
+# --continue reuses a large UTF-16 list from the cache, rather than refetching it
+# because its UTF-8 copy on disk has another size.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 2 \
+    --rerun-args '--continue' \
+    --file-matches lmram/wide.ram 'wide\.mp3' \
+    --log-not-found 'does not have the expected size' \
+    --log-not-found 'wide\.mp3 \(from' \
+    httrack 'BASEURL/lmram/wide.ram'

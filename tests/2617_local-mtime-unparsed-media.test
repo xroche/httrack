@@ -1,0 +1,14 @@
+#!/bin/bash
+#
+# A media file held in memory and saved unparsed keeps its Last-Modified time.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+# clip.ra is binary, so it is saved unchanged; list.ram is parsed.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 4 \
+    --log-found 'looks like binary: .*lmram/clip\.ra' \
+    --file-bytes lmram/clip.ra 2056 --file-mtime lmram/clip.ra 1704067200 \
+    --file-mtime lmram/list.ram 1704067200 \
+    httrack 'BASEURL/lmram/index.html'
