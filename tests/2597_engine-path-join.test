@@ -45,6 +45,9 @@ test -s "${tmpdir}/short/short-00000.warc.gz" ||
     fail "a short WARC name produced no archive"
 ok "a short WARC name produces its archive"
 
+# TODO: find why this crawl never ends on GNU/Hurd, #2540
+skip_on_hurd "the crawl under a 1900-byte HOME never ends"
+
 # Rotation names segments after the archive, so a dropped name left a
 # "-00000.warc" in the output directory.
 rc=0
