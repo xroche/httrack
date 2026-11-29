@@ -3272,7 +3272,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
           case '\\':
             if (ps->script.inscript) {
               ok = 0;
-              escaped_slash = eadr[1] == '/';
+              escaped_slash = eadr[1] == '/' && eadr[2] != '>'; // not \/>
             }
             break;  // \" or \' ends it
           case '?': /*quote_adr=adr; */
