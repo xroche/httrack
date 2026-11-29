@@ -1,3 +1,11 @@
+httrack (3.52.0-1) unstable; urgency=medium
+
+  * New upstream release.  It follows links in HLS playlists and feeds, and
+    resolves host names without blocking the crawl.  See history.txt for the
+    full list.  No packaging change.
+
+ -- Xavier Roche <xavier@debian.org>  Sun, 29 Nov 2026 13:57:47 +0100
+
 httrack (3.51.0-1) unstable; urgency=medium
 
   * New upstream release.  Its main feature is logging in to a site before a

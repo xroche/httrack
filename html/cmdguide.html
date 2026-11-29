@@ -290,7 +290,10 @@ ones it kept so the local copy browses offline. These options tune both halves.<
   <tr><td><tt>--index (-I), --build-top-index (-%i), --search-index (-%I)</tt></td><td>Build a per-mirror index, a top index across projects, and a searchable keyword index.</td></tr>
 </table>
 
-<p>HTTrack finds links by parsing HTML and CSS. It does not run JavaScript, so any
+<p>HTTrack finds links by parsing HTML and CSS. It also follows the links in m3u and HLS
+(<tt>.m3u8</tt>) playlists, and the link attributes, such as <tt>href</tt>, of RSS and
+Atom feeds served as <tt>application/rss+xml</tt> or <tt>application/atom+xml</tt>.
+It also reads the HTML inside a <tt>document.write("...")</tt> string. It does not run JavaScript, so any
 URL a page builds at runtime in script (a lazy-loaded image, a
 JavaScript-assembled path) is invisible to the crawler and will be missing from
 the mirror. There is no flag that fixes this; the asset has to appear in the
@@ -367,7 +370,7 @@ away and you lose the ability to continue or update the mirror.</p>
 
 <table class="tblRegular tableWidth" border="0">
   <tr class="head"><td><b>Option</b></td><td><b>What it controls</b></td></tr>
-  <tr><td><tt>--continue</tt></td><td>Carry on an interrupted mirror, trusting the cache: it does not re-check pages already stored.</td></tr>
+  <tr><td><tt>--continue</tt></td><td>Carry on an interrupted mirror, trusting the cache: it does not re-check pages already stored. It reads the playlists and RealAudio lists fetched before the stop from the cache, so it follows their original links.</td></tr>
   <tr><td><tt>--update</tt></td><td>Re-run the mirror, revalidating each page with the server (If-Modified-Since / If-None-Match) and downloading only what changed.</td></tr>
   <tr><td><tt>--purge-old=0 (-X0)</tt></td><td>Do not purge. By default an update deletes local files that are no longer part of the mirror; <tt>--purge-old=0</tt> keeps them.</td></tr>
   <tr><td><tt>--cache (-C)</tt></td><td>Cache mode. The default already does the right thing and switches to update-checking when it detects an existing mirror.</td></tr>
