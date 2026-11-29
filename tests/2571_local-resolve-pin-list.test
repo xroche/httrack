@@ -50,9 +50,10 @@ crawl trailing "pinhost:127.0.0.1,"
 fetched trailing || fail_dump "a trailing comma lost the list" "$tmpdir/trailing/hts-log.txt"
 
 # the server is on 127.0.0.1 only, so ::1 is dialled and refused, not unknown
+# (FreeBSD refuses inside connect() and logs "Connect error: <reason>")
 crawl v6only "pinhost:::1"
 v6log=$(cat "$tmpdir/v6only/hts-log.txt")
-grep -qF '"Connect Error"' <<<"$v6log" ||
+grep -qiF '"Connect error' <<<"$v6log" ||
     fail_dump "the IPv6 item was not read as an address" "$tmpdir/v6only/hts-log.txt"
 
 crawl v6 "pinhost:::1,127.0.0.1"

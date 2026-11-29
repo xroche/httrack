@@ -1762,6 +1762,10 @@ static int st_hashkey_bounds(httrackp *opt, int argc, char **argv) {
       hash_init(opt, &hash, opt->urlhack);
       (void) hash_savename_next(&hash, 'k', adr);
       printf("hashkey-bounds: overlong save name was accepted\n");
+      freet(adr);
+      freet(fil);
+      freet(cat);
+      freet(arena);
       return 1;
     }
   }

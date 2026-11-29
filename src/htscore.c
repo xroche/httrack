@@ -528,6 +528,19 @@ hts_boolean hts_utf16_looks_like_text(hts_span src, hts_boolean swap) {
   return ascii >= 4 && suspicious <= src.len / 200 ? HTS_TRUE : HTS_FALSE;
 }
 
+hts_boolean hts_utf16_bom_converts(hts_span src, const unsigned int *map,
+                                   hts_boolean *swap) {
+  const unsigned char *const u = (const unsigned char *) src.p;
+  const hts_boolean bom = src.len >= 2 && ((u[0] == 0xff && u[1] == 0xfe) ||
+                                           (u[0] == 0xfe && u[1] == 0xff));
+
+  *swap = bom && u[0] == 0xff ? HTS_TRUE : HTS_FALSE;
+  /* A NUL-heavy body converts as before, any other must read as text. */
+  return bom && (map[0] > src.len / 10 || hts_utf16_looks_like_text(src, *swap))
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
 char *hts_ucs2_to_utf8(hts_span src, hts_boolean swap, size_t *outsize) {
   /* Signed and wide, because three bytes per unit overflows a 32-bit size_t. */
   LLint total = 0;
@@ -1633,7 +1646,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
           }
         }
 
-        /* Load file if necessary and decode. */
+        /* Read here a binary body, or one back_finalize() failed to load. */
         /* clang-format off: an edit realigns all backslashes, churning the macro. */
         /* clang-format off */
 #define LOAD_IN_MEMORY_IF_NECESSARY() do { \
@@ -1641,6 +1654,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
           may_be_hypertext_mime(opt,r.contenttype, urlfil())   /* Is HTML or Js, .. */ \
           && (heap(ptr)->depth>0)            /* Depth > 0 (recurse depth) */ \
           && (r.adr==NULL)        /* HTML Data exists */ \
+          && (r.size>0)           /* An empty body is not on disk */ \
           && (!store_errpage)     /* Not an html error page */ \
           && (savename()[0]!='\0')  /* Output filename exists */ \
           )  \
@@ -1672,32 +1686,11 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
           if ((r.adr) && (r.size)) {
             unsigned int map[256];
             int i;
-            unsigned int nspec = 0;
 
             map_characters(hts_blk_body(&r), &map[0]);
-            for(i = 1; i < 32; i++) {   //  null chars ignored..
-              if (!is_realspace(i)
-                  && i != 27    /* Damn you ISO2022-xx! */
-                ) {
-                nspec += map[i];
-              }
-            }
-            const hts_boolean ucs2_bom =
-                (r.size >= 2 && ((((unsigned char) r.adr[0]) == 0xff &&
-                                  ((unsigned char) r.adr[1]) == 0xfe) ||
-                                 (((unsigned char) r.adr[0]) == 0xfe &&
-                                  ((unsigned char) r.adr[1]) == 0xff)))
-                    ? HTS_TRUE
-                    : HTS_FALSE;
-            const hts_boolean ucs2_swap =
-                ucs2_bom && ((unsigned char) r.adr[0]) == 0xff ? HTS_TRUE
-                                                               : HTS_FALSE;
+            hts_boolean ucs2_swap;
 
-            /* A NUL-heavy body converts as before, any other must read as text.
-             */
-            if (ucs2_bom &&
-                (map[0] > r.size / 10 ||
-                 hts_utf16_looks_like_text(hts_blk_body(&r), ucs2_swap))) {
+            if (hts_utf16_bom_converts(hts_blk_body(&r), map, &ucs2_swap)) {
               size_t new_size = 0;
               char *const new_adr =
                   hts_ucs2_to_utf8(hts_blk_body(&r), ucs2_swap, &new_size);
@@ -1723,7 +1716,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
               }
               /* NULs also count with no server type, or the blanking below
                  corrupts an untyped binary (#1415). */
-            } else if (((nspec > r.size / 100) && (nspec > 10)) ||
+            } else if (map_looks_binary(map, (size_t) r.size) ||
                        ((map[0] > r.size / 100) && (map[0] > 10) &&
                         hts_streq_ci(r.contenttype, HTS_UNKNOWN_MIME))) {
               is_binary = 1;
@@ -1997,6 +1990,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
               }
               hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
                             "Unable to save file %s", savename());
+            } else if (strnotempty(r.lastmodified)) {
+              hts_stamp_filetime(opt, savename(), r.lastmodified);
             }
           }
         }
@@ -2774,7 +2769,9 @@ int filters_init(char ***ptrfilters, int maxfilter, int filterinc) {
   // Slot filter_max is the guard.
   for (i = 0; i <= filter_max; i++)
     filters[i] = filters[0] + (size_t) i * HTS_FILTER_SLOT_SIZE;
-  for (i = filterinc == 0 ? 0 : filter_max - filterinc; i <= filter_max; i++)
+  for (i = filterinc == 0 || filterinc > filter_max ? 0
+                                                    : filter_max - filterinc;
+       i <= filter_max; i++)
     filters[i][0] = '\0';
   *ptrfilters = filters;
   return filter_max;

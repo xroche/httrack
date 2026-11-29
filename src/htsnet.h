@@ -112,7 +112,8 @@ static HTS_INLINE HTS_UNUSED hts_boolean hts_closesocket(T_SOC soc) {
 #ifdef _WIN32
   return closesocket(soc) == 0 ? HTS_TRUE : HTS_FALSE;
 #else
-  return close(soc) == 0 ? HTS_TRUE : HTS_FALSE;
+  /* close(-1) fails with EBADF, as any other negative descriptor should */
+  return close(soc < 0 ? -1 : soc) == 0 ? HTS_TRUE : HTS_FALSE;
 #endif
 }
 

@@ -252,7 +252,7 @@ void hts_changes_notify(httrackp *opt, const char *adr, const char *fil,
   if (changes != NULL) {
     slot = changes_slot(changes, file, &is_new);
     if (slot >= 0 && !is_new) {
-      changes_entry *const entry = &TypedArrayNth(changes->entries, slot);
+      changes_entry *const entry = &TypedArrayAt(changes->entries, slot);
 
       /* Keep the first sample, because only it saw the pre-run copy. */
       entry->rewritten = entry->rewritten || rewritten;

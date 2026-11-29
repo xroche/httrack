@@ -1,0 +1,12 @@
+#!/bin/bash
+#
+# An empty RealAudio list is saved with no load error.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 1 \
+    --file-bytes lmram/empty.ram 0 \
+    --file-mtime lmram/empty.ram 1704067200 \
+    httrack 'BASEURL/lmram/empty.ram'

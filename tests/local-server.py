@@ -3166,7 +3166,7 @@ class Handler(SimpleHTTPRequestHandler):
     def route_cssparen_png(self):
         self.send_raw(b"\x89PNG\r\n\x1a\n", "image/png")
 
-    # A RealAudio list over the 8 KB httrack keeps in memory, so it is read from disk.
+    # A RealAudio list over 8 KB.
     def route_bigm3u_index(self):
         self.send_html('<a href="list.ram">playlist</a>')
 
@@ -3176,6 +3176,39 @@ class Handler(SimpleHTTPRequestHandler):
 
     def route_bigm3u_song(self):
         self.send_raw(b"ID3", "audio/mpeg")
+
+    # A RealMedia clip over 8 KB, and its bytes under a type nothing parses.
+    BINRAM_BODY = b".RMF\x00\x00\x00\x12" + bytes(range(256)) * 64
+
+    def route_binram_index(self):
+        self.send_html('<a href="clip.ra">clip</a> <a href="clip.bin">copy</a>')
+
+    def route_binram_clip(self):
+        self.send_raw(self.BINRAM_BODY, "audio/x-pn-realaudio")
+
+    def route_binram_copy(self):
+        self.send_raw(self.BINRAM_BODY, "application/octet-stream")
+
+    # Media lists and a clip that carry a Last-Modified time.
+    LMRAM = (("Last-Modified", BIG_LASTMOD),)
+
+    def route_lmram_index(self):
+        self.send_html('<a href="clip.ra">clip</a> <a href="list.ram">list</a>')
+
+    def route_lmram_clip(self):
+        body = b".RMF\x00\x00\x00\x12" + bytes(range(256)) * 8
+        self.send_raw(body, "audio/x-pn-realaudio", self.LMRAM)
+
+    def route_lmram_list(self):
+        self.send_raw(b"song.mp3\n", "audio/x-pn-realaudio", self.LMRAM)
+
+    def route_lmram_empty(self):
+        self.send_raw(b"", "audio/x-pn-realaudio", self.LMRAM)
+
+    # A UTF-16 list over 8 KB, whose link is saved under another name.
+    def route_lmram_wide(self):
+        body = ("\n" * 9000 + "wide.cgi\n").encode("utf-16-le")
+        self.send_raw(b"\xff\xfe" + body, "audio/x-pn-realaudio")
 
     # One playlist per m3u content type and line ending, each naming its own songs.
     PLAYLIST_MIMES = {
@@ -3203,6 +3236,10 @@ class Handler(SimpleHTTPRequestHandler):
         "blankrun.m3u": (
             "audio/x-mpegurl",
             b"#EXTM3U\n" + b" \t" * (1 << 20) + b"blankrun.cgi\n",
+        ),
+        "blankram.ram": (
+            "audio/x-pn-realaudio",
+            b" \t" * (1 << 20) + b"blankram.cgi\n",
         ),
     }
 
@@ -4959,6 +4996,16 @@ class Handler(SimpleHTTPRequestHandler):
         "/bigm3u/index.html": route_bigm3u_index,
         "/bigm3u/list.ram": route_bigm3u_list,
         "/bigm3u/song.mp3": route_bigm3u_song,
+        "/lmram/index.html": route_lmram_index,
+        "/lmram/clip.ra": route_lmram_clip,
+        "/lmram/list.ram": route_lmram_list,
+        "/lmram/empty.ram": route_lmram_empty,
+        "/lmram/wide.ram": route_lmram_wide,
+        "/lmram/song.mp3": route_bigm3u_song,
+        "/lmram/wide.cgi": route_bigm3u_song,
+        "/binram/index.html": route_binram_index,
+        "/binram/clip.ra": route_binram_clip,
+        "/binram/clip.bin": route_binram_copy,
         "/longcsp/index.html": route_longcsp_index,
         "/longcsp/page.html": route_longcsp_page,
         "/longloc/index.html": route_longloc_index,

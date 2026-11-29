@@ -1,0 +1,13 @@
+#!/bin/bash
+#
+# A big binary RealAudio clip stays on disk, byte for byte, and out of the cache.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 3 \
+    --file-bytes binram/clip.ra 16392 \
+    --files-identical binram/clip.ra binram/clip.bin \
+    --cache-headers-only /binram/clip.ra \
+    httrack 'BASEURL/binram/index.html'
