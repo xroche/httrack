@@ -8,7 +8,8 @@ set -euo pipefail
 : "${top_srcdir:=..}"
 
 bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 2 \
-    --rerun-args '--continue' \
+    --rerun-args '--continue -Z' \
+    --log-found 'File immediately loaded from cache: .*lmram/wide\.ram' \
     --file-matches lmram/wide.ram 'wide\.mp3' \
     --log-not-found 'does not have the expected size' \
     --log-not-found 'wide\.mp3 \(from' \

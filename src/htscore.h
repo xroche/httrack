@@ -503,8 +503,7 @@ HTS_OWNED char *hts_ucs2_to_utf8(hts_span src, hts_boolean swap,
    surrogates, private-use, noncharacters or C0 controls? */
 hts_boolean hts_utf16_looks_like_text(hts_span src, hts_boolean swap);
 
-/* Does src open with a UTF-16 byte order mark and convert as UTF-16? map
-   counts its bytes, and *swap is set for a little-endian mark. */
+/* Is src UTF-16 text with a byte order mark? map counts its bytes. */
 hts_boolean hts_utf16_bom_converts(hts_span src, const unsigned int *map,
                                    hts_boolean *swap);
 

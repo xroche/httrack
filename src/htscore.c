@@ -1654,7 +1654,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
           may_be_hypertext_mime(opt,r.contenttype, urlfil())   /* Is HTML or Js, .. */ \
           && (heap(ptr)->depth>0)            /* Depth > 0 (recurse depth) */ \
           && (r.adr==NULL)        /* HTML Data exists */ \
-          && (r.size>0)           /* An empty body was never written */ \
+          && (r.size>0)           /* An empty body is not on disk */ \
           && (!store_errpage)     /* Not an html error page */ \
           && (savename()[0]!='\0')  /* Output filename exists */ \
           )  \

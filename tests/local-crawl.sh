@@ -838,7 +838,7 @@ while test "$i" -lt "${#audit[@]}"; do
         path="${audit[$((i + 1))]}"
         i=$((i + 2))
         mtime=$("$python" -c 'import os, sys; print(int(os.stat(sys.argv[1]).st_mtime))' \
-            "$(nativepath "${hostroot}/${path}")" 2>/dev/null)
+            "$(nativepath "${hostroot}/${path}")" 2>/dev/null || true)
         info "checking ${path} mtime ${mtime:-none} is ${audit[$i]}"
         if test "$mtime" = "${audit[$i]}"; then result "OK"; else
             result "wrong mtime (or missing)"
