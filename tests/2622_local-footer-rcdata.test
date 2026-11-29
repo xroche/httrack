@@ -29,6 +29,22 @@ page ta-head '<html><textarea><head></head></textarea><body>x</body></html>\n'
 page ta-upper '<html><head></head><body><TEXTAREA name=a><meta></html></TEXTAREA>x</body></html>\n'
 page ta-meta '<html><head><title>t</title></head><body><textarea><meta></textarea>x</body></html>\n'
 page title-empty '<html><svg><title/></svg><head></head><body>x</body></html>\n'
+# a <title> or <textarea> in an attribute value opens nothing
+page attr '<html data-a="<title>"><head></head><body>x</body></html>\n'
+page metadesc '<html><head><meta name="description" content="Learn <title> tags"></head><body>x</body></html>\n'
+page alt '<html><head></head><body><img alt="<textarea>" src="a.gif">x</body></html>\n'
+page value '<html><head></head><body><input value="<textarea>">x</body></html>\n'
+page class '<html><head></head><body><p class="a <title>">x</p></body></html>\n'
+page squote "<html><head></head><body><p title='<title>'>x</p></body></html>\n"
+page unquoted '<html><head></head><body><img alt=<title> src=a.gif>x</body></html>\n'
+page svg-space '<html><svg><title /></svg><head></head><body>x</body></html>\n'
+page svg-id '<html><svg><title id="a"/></svg><head></head><body>x</body></html>\n'
+# a comment or CDATA cannot hide the end
+page comment '<html><title>a <!-- b</title><head></head><body>x</body></html>\n'
+page cdata '<html><svg><![CDATA[<title>]]></svg><head></head><body>x</body></html>\n'
+page ta-comment '<html><head></head><body><textarea><!--</textarea>-->x</body></html>\n'
+page close-space '<html><title>a <head> b</title ><head></head><body>x</body></html>\n'
+page upper '<html><TITLE>a <head> b</TITLE><head></head><body>x</body></html>\n'
 page script '<html><head></head><body><script>"<head></html>"</script><style>/*</html>*/</style>x</body></html>\n'
 for p in "${pages[@]}"; do
     printf '<a href="%s.html">%s</a>\n' "$p" "$p"
@@ -40,10 +56,13 @@ local_crawl --log "$tmpdir/log" -O "$tmpdir/out" --quiet --robots=0 \
     fail "crawl failed"
 
 F='\n<!--F-->\n'
+bad=
 expect() { # expect NAME BODY: the mirrored NAME.html is BODY
     printf '%b' "$2" >"$tmpdir/want"
-    cmp -s "$tmpdir/want" "$mir/$1.html" ||
-        fail "$1: got $(od -An -c "$mir/$1.html"), want $(od -An -c "$tmpdir/want")"
+    if ! cmp -s "$tmpdir/want" "$mir/$1.html"; then
+        echo "$1: got $(od -An -c "$mir/$1.html"), want $(od -An -c "$tmpdir/want")"
+        bad="$bad $1"
+    fi
 }
 expect title "<html><title>About <head> tags</title>$F<head></head><body>x</body>$F</html>\n"
 expect ta-end "<html>$F<head></head><body><textarea><html><head></head></html></textarea>x</body>$F</html>\n"
@@ -51,4 +70,19 @@ expect ta-head "<html><textarea><head></head></textarea>$F<body>x</body>$F</html
 expect ta-upper "<html>$F<head></head><body><TEXTAREA name=a><meta></html></TEXTAREA>x</body>$F</html>\n"
 expect ta-meta "<html>$F<head><title>t</title></head><body><textarea><meta></textarea>x</body>$F</html>\n"
 expect title-empty "<html><svg><title/></svg>$F<head></head><body>x</body>$F</html>\n"
+expect attr "<html data-a=\"<title>\">$F<head></head><body>x</body>$F</html>\n"
+expect metadesc "<html>$F<head><meta name=\"description\" content=\"Learn <title> tags\"></head><body>x</body>$F</html>\n"
+expect alt "<html>$F<head></head><body><img alt=\"<textarea>\" src=\"a.gif\">x</body>$F</html>\n"
+expect value "<html>$F<head></head><body><input value=\"<textarea>\">x</body>$F</html>\n"
+expect class "<html>$F<head></head><body><p class=\"a <title>\">x</p></body>$F</html>\n"
+expect squote "<html>$F<head></head><body><p title='<title>'>x</p></body>$F</html>\n"
+expect unquoted "<html>$F<head></head><body><img alt=<title> src=a.gif>x</body>$F</html>\n"
+expect svg-space "<html><svg><title /></svg>$F<head></head><body>x</body>$F</html>\n"
+expect svg-id "<html><svg><title id=\"a\"/></svg>$F<head></head><body>x</body>$F</html>\n"
+expect comment "<html><title>a <!-- b</title>$F<head></head><body>x</body>$F</html>\n"
+expect cdata "<html><svg><![CDATA[<title>]]></svg>$F<head></head><body>x</body>$F</html>\n"
+expect ta-comment "<html>$F<head></head><body><textarea><!--</textarea>-->x</body>$F</html>\n"
+expect close-space "<html><title>a <head> b</title >$F<head></head><body>x</body>$F</html>\n"
+expect upper "<html><TITLE>a <head> b</TITLE>$F<head></head><body>x</body>$F</html>\n"
 expect script "<html>$F<head></head><body><script>\"<head></html>\"</script><style>/*</html>*/</style>x</body>$F</html>\n"
+test -z "$bad" || fail "wrong footer on:$bad"

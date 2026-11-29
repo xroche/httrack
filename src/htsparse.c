@@ -1658,7 +1658,8 @@ typedef struct parse_state {
     int detect_title;               /* this page entered the index */
     int emited_footer;              /* footer comment tags emitted */
     hts_boolean bare_html_end;      /* </html> seen before any footer */
-    const char *rcdata_end;         /* "</title" or "</textarea" while in one */
+    const char *rcdata_close;       /* end of the <title> or <textarea> */
+    hts_boolean rcdata_unclosed[2]; /* a <title>, <textarea> found no end */
     int parseall_lastc;             /* last byte seen by the parseall scan */
     hts_boolean sf_may_mark;        /* --single-file: mark this one? */
     time_t user_interact_timestamp; /* last user-interaction poll */
@@ -1902,25 +1903,38 @@ static hts_boolean handler_ends_here(const parse_state *const ps) {
          *ps->html == ps->script.inscript_tag_lastc;
 }
 
-/* Is the tag at ps->html a <title> or <textarea>, its end, or text inside it?
-   Tracks which one the cursor is in. */
-static hts_boolean in_rcdata_element(parse_state *const ps) {
+/* The first whole close tag at or after s, or NULL. */
+static const char *find_close_tag(const char *s, const char *close) {
+  while ((s = strstrcase(s, close)) != NULL && !tag_opens_whole(s, close))
+    s++;
+  return s;
+}
+
+/* Is ps->html inside <title> or <textarea>? Updates ps->page.rcdata_close. */
+static hts_boolean in_rcdata_element(parse_state *const ps,
+                                     const hts_boolean in_tag) {
   static const char *const tags[][2] = {{"<title", "</title"},
                                         {"<textarea", "</textarea"}};
   size_t i;
 
-  if (ps->page.rcdata_end != NULL) {
-    if (tag_opens_whole(ps->html, ps->page.rcdata_end))
-      ps->page.rcdata_end = NULL;
-    return HTS_TRUE;
-  }
-  for (i = 0; i < sizeof(tags) / sizeof(tags[0]); i++) {
-    const char *after = ps->html;
-    // <title/> holds no text
-    if (tag_opens_whole(ps->html, tags[i][0]) &&
-        hts_skip_prefix_ci(&after, tags[i][0]) && *after != '/') {
-      ps->page.rcdata_end = tags[i][1];
+  if (ps->page.rcdata_close != NULL) {
+    if (ps->html < ps->page.rcdata_close)
       return HTS_TRUE;
+    ps->page.rcdata_close = NULL;
+  }
+  if (in_tag) // a '<' in an attribute value
+    return HTS_FALSE;
+  for (i = 0; i < sizeof(tags) / sizeof(tags[0]); i++) {
+    if (tag_opens_whole(ps->html, tags[i][0]) && !ps->page.rcdata_unclosed[i]) {
+      const char *const gt = strchr(ps->html, '>');
+
+      if (gt == NULL || gt[-1] == '/') // <title /> holds no text
+        return HTS_FALSE;
+      // by position, so a comment or CDATA inside cannot hide the end
+      ps->page.rcdata_close = find_close_tag(gt + 1, tags[i][1]);
+      // no later one can find an end either
+      ps->page.rcdata_unclosed[i] = ps->page.rcdata_close == NULL;
+      return ps->page.rcdata_close != NULL;
     }
   }
   return HTS_FALSE;
@@ -1931,6 +1945,8 @@ static hts_boolean in_rcdata_element(parse_state *const ps) {
 static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
                            const htsblk *const r, const int ptr,
                            char *const codebase) {
+  const hts_boolean in_tag = ps->tag.intag;
+
   ps->tag.intag = 1;
   ps->tag.intag_ctype = 0;
   ps->tag.quoted_value_end = NULL; // no value of an earlier tag holds this one
@@ -1961,7 +1977,7 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
   }
 
   // a footer inside <title> or <textarea> would show as text
-  if ((opt->getmode & HTS_GETMODE_HTML) && !in_rcdata_element(ps)) {
+  if ((opt->getmode & HTS_GETMODE_HTML) && !in_rcdata_element(ps, in_tag)) {
     int p = 0;
     switch (ps->page.emited_footer) {
     case 0:
