@@ -1,7 +1,6 @@
 #!/bin/bash
 #
-# --continue re-parses a large playlist from the cache, not from its rewritten
-# copy on disk, so a link renamed by the first pass is not fetched again.
+# --continue must not fetch the links the first pass rewrote in a large playlist.
 
 set -euo pipefail
 
@@ -12,5 +11,7 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 2 \
     --rerun-args '--continue' \
     --file-bytes playlistmime/blankrun.m3u 2097173 \
     --file-bytes playlistmime/blankrun.mp3 3 \
+    --file-matches playlistmime/blankrun.m3u 'blankrun\.mp3' \
+    --file-not-matches playlistmime/blankrun.m3u 'blankrun\.cgi' \
     --log-not-found 'blankrun\.mp3 \(from' \
     httrack 'BASEURL/playlistmime/blankrun.m3u'
