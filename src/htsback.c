@@ -1145,10 +1145,13 @@ static hts_boolean back_file_looks_text(FILE *fp, LLint sz) {
   char head[4096];
   const size_t n = sz < (LLint) sizeof(head) ? (size_t) sz : sizeof(head);
   unsigned int map[256];
+  hts_boolean swap;
 
   if (!hts_fread_exact(head, n, fp) || fseek(fp, 0, SEEK_SET) != 0)
     return HTS_FALSE;
   map_characters(hts_span_at(head, n), map);
+  if (hts_utf16_bom_converts(hts_span_at(head, n), map, &swap))
+    return HTS_TRUE;
   return map[0] == 0 && !map_looks_binary(map, n) ? HTS_TRUE : HTS_FALSE;
 }
 
