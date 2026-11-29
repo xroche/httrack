@@ -1,0 +1,79 @@
+#!/bin/bash
+#
+# A script string written with escaped slashes, as JSON encoders emit it, is
+# left as it is rather than cut at its first '\'. The k links are loaded: any
+# other escape, such as \" or a \/> self-close, still ends the link.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_jsslash.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+root=$tmp/root
+mkdir -p "$root/img"
+for f in k1 k2 k3 k5 k6 k7; do
+    echo "$f" >"$root/$f.html"
+done
+for f in img/k4 w1 w3; do
+    printf 'GIF89a' >"$root/$f.gif"
+done
+
+cat >"$root/index.html" <<'EOF2'
+<html><body>
+<script>
+var a = "\/img\/n1.png";
+load("\/img\/n2.png");
+var b = "https:\/\/ext.invalid\/n3.png";
+var c = "img\/n4.png";
+var d = "k1.html";
+document.write("<img src=\"img/k4.gif\">");
+document.write("<a href=k5.html\'>");
+document.write("<a href=k6.html\n>");
+document.write("<a href=k7.html\\/x>");
+document.write("<img src=w1.gif\/>");
+document.write('<img src=w3.gif\/>');
+</script>
+<a href="" onclick="go('\/img\/n5.png')">e</a>
+<a href="k2.html" onclick="go('k3.html')">f</a>
+</body></html>
+EOF2
+
+cat >"$tmp/expect" <<'EOF2'
+<html><body>
+<script>
+var a = "\/img\/n1.png";
+load("\/img\/n2.png");
+var b = "https:\/\/ext.invalid\/n3.png";
+var c = "img\/n4.png";
+var d = "k1.html";
+document.write("<img src=\"img/k4.gif\">");
+document.write("<a href=k5.html\'>");
+document.write("<a href=k6.html\n>");
+document.write("<a href=k7.html\\/x>");
+document.write("<img src=w1.gif\/>");
+document.write('<img src=w3.gif\/>');
+</script>
+<a href="#" onclick="go('\/img\/n5.png')">e</a>
+<a href="k2.html" onclick="go('k3.html')">f</a>
+</body></html>
+EOF2
+
+local_server_start --root "$root" --log "$tmp/server.log"
+
+out=$tmp/out
+local_crawl --log "$tmp/crawl.log" "$BASEURL/index.html" -O "$out" \
+    -r2 --robots=0 --quiet -%F '' || true
+site=$out/127.0.0.1_$SRV_PORT
+test -f "$site/index.html" || fail_dump "no index.html" "$tmp/crawl.log"
+cmp -s "$tmp/expect" "$site/index.html" || {
+    diff "$tmp/expect" "$site/index.html" | cut -c1-200 >&2 || true
+    fail "index.html differs"
+}
+for f in k1.html k2.html k3.html img/k4.gif k5.html k6.html k7.html w1.gif w3.gif; do
+    test -f "$site/$f" || fail "$f not loaded"
+done
+if [ -e "$site/img/index.html" ]; then
+    fail "the img\\/ prefix was loaded as a directory"
+fi

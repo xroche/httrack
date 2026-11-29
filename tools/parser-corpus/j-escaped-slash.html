@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html><head><title>j-escaped-slash</title></head>
+<body>
+<script>
+var a = "\/img\/j-es1.png";
+var b = "https:\/\/ext.invalid\/j-es2.png";
+var c = "img\/j-es3.png";
+var d = "j-es-plain.html";
+document.write("<img src=\"j-es-gen.gif\">");
+document.write("<img src=j-es-self.gif\/>");
+</script>
+<a href="" onclick="go('\/img\/j-es4.png')">handler</a>
+</body></html>

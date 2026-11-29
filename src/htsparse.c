@@ -3237,6 +3237,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
   const char *eadr = NULL; /* end of the URL */
   hts_boolean not_url = HTS_FALSE;
   hts_boolean gen_cut = HTS_FALSE; /* stopped at a write string's end */
+  hts_boolean escaped_slash = HTS_FALSE; /* stopped at a script's \/ */
 
   /* srcset: skip leading whitespace/commas before each candidate;
      the skipped bytes flush verbatim below */
@@ -3311,9 +3312,11 @@ capture_link(parse_state *const ps, const parse_link *const lk,
             break;
             // case '?': non!
           case '\\':
-            if (ps->script.inscript)
+            if (ps->script.inscript) {
               ok = 0;
-            break;  // \" ou \' point d'arrêt
+              escaped_slash = eadr[1] == '/' && eadr[2] != '>'; // not \/>
+            }
+            break;  // \" or \' ends it
           case '?': /*quote_adr=adr; */
             break;  // noter position query
           case ',':
@@ -3332,11 +3335,15 @@ capture_link(parse_state *const ps, const parse_link *const lk,
       eadr++;
     } while (ok == 1);
 
+    // a prefix of an escaped URL such as "https:\/\/host\/a.png": keep it
+    if (escaped_slash)
+      ok = -1;
+
     // Empty link detected
     if (eadr - ps->html <= 1) { // link empty
       ok = -1;                  // No
       // "#" would land before an unflushed base's name
-      if (*ps->html != '#' && quote && !gen_cut &&
+      if (*ps->html != '#' && quote && !gen_cut && !escaped_slash &&
           !link_role_is_base(lk->p_type)) {
         HT_ADD("#"); // We add this for a <href="">
       }
