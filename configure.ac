@@ -41,8 +41,8 @@ AC_CONFIG_HEADERS(config.h)
 # header we can install without handing a consumer our PACKAGE_* and HAVE_*.
 AC_CONFIG_HEADERS([htsfeatures.h:src/htsfeatures.h.in])
 AM_INIT_AUTOMAKE([subdir-objects])
-# 3:29:0: revision-only bump for 3.52.0. #2338 hid exports on purpose, some
-# declared in installed headers. The maintainer chose to keep the soname.
+# 3:29:0: revision-only bump for 3.52.0. #2338 hid exports on purpose.
+# Installed headers still declare some. The maintainer chose to keep the soname.
 # 3:28:0: revision-only bump for 3.51.0, measured against 3.50.5 (3:26:0; the
 # interim 3:27:0 never shipped). httrack-library.h gained 17 HTSEXT_API calls
 # and none went away or changed signature. httrackp gained ten tail fields

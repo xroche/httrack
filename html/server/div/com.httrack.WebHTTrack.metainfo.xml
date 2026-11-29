@@ -56,8 +56,8 @@
     <release version="3.52.0" date="2026-11-29">
       <description>
         <ul>
-          <li>Links in RSS and Atom feeds, in m3u and HLS playlists and in document.write strings are followed</li>
-          <li>A host whose name does not resolve no longer stops the other downloads</li>
+          <li>HTTrack follows the links in m3u and HLS playlists, in document.write strings, and in RSS and Atom feed attributes</li>
+          <li>A host that does not answer DNS no longer stops the other downloads</li>
           <li>An optional check of https certificates refuses a server whose certificate is not valid</li>
           <li>Aborting a mirror stops it at once, and continuing it later fetches the links it left</li>
           <li>Several security fixes for hostile pages and servers</li>

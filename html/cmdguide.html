@@ -290,10 +290,10 @@ ones it kept so the local copy browses offline. These options tune both halves.<
   <tr><td><tt>--index (-I), --build-top-index (-%i), --search-index (-%I)</tt></td><td>Build a per-mirror index, a top index across projects, and a searchable keyword index.</td></tr>
 </table>
 
-<p>HTTrack finds links by parsing HTML and CSS. It also follows the links in RSS
-and Atom feeds (served as <tt>application/rss+xml</tt> or
-<tt>application/atom+xml</tt>), and in m3u and HLS (<tt>.m3u8</tt>) playlists.
-It reads the HTML inside a <tt>document.write("...")</tt> string too. It does not run JavaScript, so any
+<p>HTTrack finds links by parsing HTML and CSS. It also follows the links in m3u and HLS
+(<tt>.m3u8</tt>) playlists, and the link attributes, such as <tt>href</tt>, of RSS and
+Atom feeds served as <tt>application/rss+xml</tt> or <tt>application/atom+xml</tt>.
+It also reads the HTML inside a <tt>document.write("...")</tt> string. It does not run JavaScript, so any
 URL a page builds at runtime in script (a lazy-loaded image, a
 JavaScript-assembled path) is invisible to the crawler and will be missing from
 the mirror. There is no flag that fixes this; the asset has to appear in the
