@@ -1,0 +1,54 @@
+#!/bin/bash
+#
+# The -%F footer is never placed inside a <title> or <textarea>, whose text the
+# browser shows as is, even when that text looks like <head> or </html>.
+
+set -e
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_2622.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+trap 'set +e; cleanup' EXIT
+
+root="$tmpdir/docroot"
+mkdir -p "$root/rc"
+local_server_start --root "$root"
+require_httrack
+
+pages=()
+page() { # page NAME BODY
+    printf '%b' "$2" >"$root/rc/$1.html"
+    pages+=("$1")
+}
+page title '<html><title>About <head> tags</title><head></head><body>x</body></html>\n'
+page ta-end '<html><head></head><body><textarea><html><head></head></html></textarea>x</body></html>\n'
+page ta-head '<html><textarea><head></head></textarea><body>x</body></html>\n'
+page ta-upper '<html><head></head><body><TEXTAREA name=a><meta></html></TEXTAREA>x</body></html>\n'
+page ta-meta '<html><head><title>t</title></head><body><textarea><meta></textarea>x</body></html>\n'
+page title-empty '<html><svg><title/></svg><head></head><body>x</body></html>\n'
+page script '<html><head></head><body><script>"<head></html>"</script><style>/*</html>*/</style>x</body></html>\n'
+for p in "${pages[@]}"; do
+    printf '<a href="%s.html">%s</a>\n' "$p" "$p"
+done >"$root/rc/index.html"
+
+mir="$tmpdir/out/127.0.0.1_$SRV_PORT/rc"
+local_crawl --log "$tmpdir/log" -O "$tmpdir/out" --quiet --robots=0 \
+    --timeout=30 --retries=0 -%F '<!--F-->' "$BASEURL/rc/index.html" ||
+    fail "crawl failed"
+
+F='\n<!--F-->\n'
+expect() { # expect NAME BODY: the mirrored NAME.html is BODY
+    printf '%b' "$2" >"$tmpdir/want"
+    cmp -s "$tmpdir/want" "$mir/$1.html" ||
+        fail "$1: got $(od -An -c "$mir/$1.html"), want $(od -An -c "$tmpdir/want")"
+}
+expect title "<html><title>About <head> tags</title>$F<head></head><body>x</body>$F</html>\n"
+expect ta-end "<html>$F<head></head><body><textarea><html><head></head></html></textarea>x</body>$F</html>\n"
+expect ta-head "<html><textarea><head></head></textarea>$F<body>x</body>$F</html>\n"
+expect ta-upper "<html>$F<head></head><body><TEXTAREA name=a><meta></html></TEXTAREA>x</body>$F</html>\n"
+expect ta-meta "<html>$F<head><title>t</title></head><body><textarea><meta></textarea>x</body>$F</html>\n"
+expect title-empty "<html><svg><title/></svg>$F<head></head><body>x</body>$F</html>\n"
+expect script "<html>$F<head></head><body><script>\"<head></html>\"</script><style>/*</html>*/</style>x</body>$F</html>\n"

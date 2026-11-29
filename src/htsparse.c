@@ -1658,6 +1658,7 @@ typedef struct parse_state {
     int detect_title;               /* this page entered the index */
     int emited_footer;              /* footer comment tags emitted */
     hts_boolean bare_html_end;      /* </html> seen before any footer */
+    const char *rcdata_end;         /* "</title" or "</textarea" while in one */
     int parseall_lastc;             /* last byte seen by the parseall scan */
     hts_boolean sf_may_mark;        /* --single-file: mark this one? */
     time_t user_interact_timestamp; /* last user-interaction poll */
@@ -1901,6 +1902,30 @@ static hts_boolean handler_ends_here(const parse_state *const ps) {
          *ps->html == ps->script.inscript_tag_lastc;
 }
 
+/* Is the tag at ps->html a <title> or <textarea>, its end, or text inside it?
+   Tracks which one the cursor is in. */
+static hts_boolean in_rcdata_element(parse_state *const ps) {
+  static const char *const tags[][2] = {{"<title", "</title"},
+                                        {"<textarea", "</textarea"}};
+  size_t i;
+
+  if (ps->page.rcdata_end != NULL) {
+    if (tag_opens_whole(ps->html, ps->page.rcdata_end))
+      ps->page.rcdata_end = NULL;
+    return HTS_TRUE;
+  }
+  for (i = 0; i < sizeof(tags) / sizeof(tags[0]); i++) {
+    const char *after = ps->html;
+    // <title/> holds no text
+    if (tag_opens_whole(ps->html, tags[i][0]) &&
+        hts_skip_prefix_ci(&after, tags[i][0]) && *after != '/') {
+      ps->page.rcdata_end = tags[i][1];
+      return HTS_TRUE;
+    }
+  }
+  return HTS_FALSE;
+}
+
 /* Start the tag this '<' opens, or the comment a '<!--' opens, and emit the
    footer at the first <head>, <body> or <meta>, and at </html>. */
 static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
@@ -1935,7 +1960,8 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
     }
   }
 
-  if (opt->getmode & HTS_GETMODE_HTML) {
+  // a footer inside <title> or <textarea> would show as text
+  if ((opt->getmode & HTS_GETMODE_HTML) && !in_rcdata_element(ps)) {
     int p = 0;
     switch (ps->page.emited_footer) {
     case 0:
