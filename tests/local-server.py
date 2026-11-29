@@ -3166,7 +3166,7 @@ class Handler(SimpleHTTPRequestHandler):
     def route_cssparen_png(self):
         self.send_raw(b"\x89PNG\r\n\x1a\n", "image/png")
 
-    # A RealAudio list over the 8 KB httrack keeps in memory, so it is read from disk.
+    # A RealAudio list over 8 KB.
     def route_bigm3u_index(self):
         self.send_html('<a href="list.ram">playlist</a>')
 
@@ -3176,6 +3176,18 @@ class Handler(SimpleHTTPRequestHandler):
 
     def route_bigm3u_song(self):
         self.send_raw(b"ID3", "audio/mpeg")
+
+    # A RealMedia clip over 8 KB, and its bytes under a type nothing parses.
+    BINRAM_BODY = b".RMF\x00\x00\x00\x12" + bytes(range(256)) * 64
+
+    def route_binram_index(self):
+        self.send_html('<a href="clip.ra">clip</a> <a href="clip.bin">copy</a>')
+
+    def route_binram_clip(self):
+        self.send_raw(self.BINRAM_BODY, "audio/x-pn-realaudio")
+
+    def route_binram_copy(self):
+        self.send_raw(self.BINRAM_BODY, "application/octet-stream")
 
     # One playlist per m3u content type and line ending, each naming its own songs.
     PLAYLIST_MIMES = {
@@ -3203,6 +3215,10 @@ class Handler(SimpleHTTPRequestHandler):
         "blankrun.m3u": (
             "audio/x-mpegurl",
             b"#EXTM3U\n" + b" \t" * (1 << 20) + b"blankrun.cgi\n",
+        ),
+        "blankram.ram": (
+            "audio/x-pn-realaudio",
+            b" \t" * (1 << 20) + b"blankram.cgi\n",
         ),
     }
 
@@ -4959,6 +4975,9 @@ class Handler(SimpleHTTPRequestHandler):
         "/bigm3u/index.html": route_bigm3u_index,
         "/bigm3u/list.ram": route_bigm3u_list,
         "/bigm3u/song.mp3": route_bigm3u_song,
+        "/binram/index.html": route_binram_index,
+        "/binram/clip.ra": route_binram_clip,
+        "/binram/clip.bin": route_binram_copy,
         "/longcsp/index.html": route_longcsp_index,
         "/longcsp/page.html": route_longcsp_page,
         "/longloc/index.html": route_longloc_index,
