@@ -2091,7 +2091,6 @@ typedef struct smallserver_reply {
   hts_boolean willexit;
   String *headers;
   String *output;
-  String *tmpbuff;
 } smallserver_reply;
 
 /* The page a request maps to, and the file on disk that holds it. */
@@ -2136,7 +2135,6 @@ typedef struct template_ctx {
   const char *path;
   const char *fspath;
   String *output;
-  String *tmpbuff;
   template_mode mode;
 } template_ctx;
 
@@ -2162,13 +2160,15 @@ typedef struct template_tag {
   char iso[1024];
 } template_tag;
 
-/* Map the request target to a page; HTS_FALSE when it is not a path. */
+/* Map the request target to a page; HTS_FALSE when it is not a path. Sets
+   req->meth to SMALLSERVER_POST for "/" and for an error redirect. */
 static hts_boolean choose_page(smallserver_request *req,
                                const smallserver_reply *reply,
                                smallserver_page *page) {
   char *url = strchr(req->line1, ' ');
   char *pos;
   const char *file;
+  hts_boolean overridden;
 
   if (url == NULL || *++url != '/' || (pos = strchr(url, ' ')) == NULL)
     return HTS_FALSE;
@@ -2209,10 +2209,11 @@ static hts_boolean choose_page(smallserver_request *req,
   page->file = file;
 
   /* user.css and the user's themes override the shipped files */
-  if (!page->virtualpath &&
-      !(strcmp(file, "/server/user.css") == 0
-            ? find_user_stylesheet(HTS_BUF(page->fsfile))
-            : find_user_theme_file(HTS_BUF(page->fsfile), file))) {
+  overridden = !page->virtualpath &&
+               (strcmp(file, "/server/user.css") == 0
+                    ? find_user_stylesheet(HTS_BUF(page->fsfile))
+                    : find_user_theme_file(HTS_BUF(page->fsfile), file));
+  if (!page->virtualpath && !overridden) {
     /* the URL is client text, so a long one fails rather than aborts */
     if (!hts_buf_printf(HTS_BUF(page->fsfile), "%shtml%s", reply->path, file)) {
       page->fsfile[0] = '\0';
@@ -2655,7 +2656,8 @@ static void emit_text(const template_ctx *ctx, const template_tag *tag) {
       /* appended as an entity */
     } else if (ctx->mode == TPL_MODE_URL && a[0] == ' ') {
       StringCat(*output, "%20");
-    } else if (ctx->mode >= TPL_MODE_INIFILE && ((unsigned char) a[0]) < 32) {
+    } else if ((ctx->mode == TPL_MODE_INIFILE || ctx->mode == TPL_MODE_URL) &&
+               ((unsigned char) a[0]) < 32) {
       char tmp[32];
 
       hts_buf_printf_clip(HTS_BUF(tmp), "%%%02x", (unsigned char) a[0]);
@@ -2674,7 +2676,8 @@ static void emit_text(const template_ctx *ctx, const template_tag *tag) {
 /* Write a multi-line value: <br> lines, or one <option> per line. */
 static void emit_list(const template_ctx *ctx, template_tag *tag) {
   String *const output = ctx->output;
-  String *const tmpbuff = ctx->tmpbuff;
+  /* one entry as it is built, never NULL so it can always be appended */
+  String entry = STRING_EMPTY;
   hts_boolean in_label = HTS_FALSE;
   int id = 1;
   size_t used;
@@ -2682,7 +2685,7 @@ static void emit_list(const template_ctx *ctx, template_tag *tag) {
 
   if (!*tag->langstr)
     return;
-  StringClear(*tmpbuff);
+  StringCat(entry, "");
   if (tag->format == TPL_LISTSTR) {
     StringCat(*output, "<option value=\"");
   }
@@ -2692,62 +2695,62 @@ static void emit_list(const template_ctx *ctx, template_tag *tag) {
       break;
     case 10:
       if (tag->format == TPL_HTML) {
-        StringCat(*output, StringBuff(*tmpbuff));
+        StringCat(*output, StringBuff(entry));
         StringCat(*output, "<br>\r\n");
       } else if (tag->format == TPL_LISTSTR) {
-        StringCat(*output, StringBuff(*tmpbuff));
+        StringCat(*output, StringBuff(entry));
         if (!in_label) {
-          cat_liststr_close(output, tmpbuff, &tag->listSelected);
-          StringCat(*output, StringBuff(*tmpbuff));
+          cat_liststr_close(output, &entry, &tag->listSelected);
+          StringCat(*output, StringBuff(entry));
         }
         in_label = HTS_FALSE;
         StringCat(*output, "</option>\r\n");
         StringCat(*output, "<option value=\"");
       } else {
-        cat_list_option(output, StringBuff(*tmpbuff), id++, tag->listDefault,
+        cat_list_option(output, StringBuff(entry), id++, tag->listDefault,
                         tag->listHidden);
       }
-      StringClear(*tmpbuff);
+      StringClear(entry);
       break;
     case 9:
       if (tag->pairs && !in_label) {
-        StringCat(*output, StringBuff(*tmpbuff));
-        cat_liststr_close(output, tmpbuff, &tag->listSelected);
-        StringClear(*tmpbuff);
+        StringCat(*output, StringBuff(entry));
+        cat_liststr_close(output, &entry, &tag->listSelected);
+        StringClear(entry);
         in_label = HTS_TRUE;
         break;
       }
       HTS_FALLTHROUGH;
     default:
-      if (tag->needs_ncr && (used = cat_html_ncr(tmpbuff, fstr)) != 0) {
+      if (tag->needs_ncr && (used = cat_html_ncr(&entry, fstr)) != 0) {
         /* the loop's own fstr++ takes the last byte */
         fstr += used - 1;
         break;
       }
       /* format -2 writes its value into the option's value="" as well, so
          the quote must go too */
-      if (!(tag->format == TPL_LISTSTR ? cat_attr_escaped_char(tmpbuff, *fstr)
-                                       : cat_html_escaped(tmpbuff, *fstr))) {
-        StringMemcat(*tmpbuff, fstr, 1);
+      if (!(tag->format == TPL_LISTSTR ? cat_attr_escaped_char(&entry, *fstr)
+                                       : cat_html_escaped(&entry, *fstr))) {
+        StringMemcat(entry, fstr, 1);
       }
       break;
     }
     fstr++;
   }
   if (tag->format == TPL_LIST) {
-    cat_list_option(output, StringBuff(*tmpbuff), id, tag->listDefault,
+    cat_list_option(output, StringBuff(entry), id, tag->listDefault,
                     tag->listHidden);
   } else if (tag->format == TPL_LISTSTR) {
-    StringCat(*output, StringBuff(*tmpbuff));
+    StringCat(*output, StringBuff(entry));
     if (!in_label) {
-      cat_liststr_close(output, tmpbuff, &tag->listSelected);
-      StringCat(*output, StringBuff(*tmpbuff));
+      cat_liststr_close(output, &entry, &tag->listSelected);
+      StringCat(*output, StringBuff(entry));
     }
     StringCat(*output, "</option>");
   } else {
-    StringCat(*output, StringBuff(*tmpbuff));
+    StringCat(*output, StringBuff(entry));
   }
-  StringClear(*tmpbuff);
+  StringFree(entry);
 }
 
 /* Expand one ${...} tag, given the text between its braces. */
@@ -2796,7 +2799,6 @@ static void serve_template(FILE *fp, const smallserver_reply *reply) {
   template_ctx ctx = {.path = reply->path,
                       .fspath = StringBuff(*reply->fspath),
                       .output = reply->output,
-                      .tmpbuff = reply->tmpbuff,
                       .mode = TPL_MODE_RAW};
 
   ini_publish_gated_values();
@@ -2874,8 +2876,8 @@ static void serve_file(FILE *fp, const smallserver_reply *reply,
   }
 }
 
-/* An import keeps the theme's relative URLs relative to its own folder. Not
-   cached, so a switch shows on the next page. */
+/* Send theme.css, which imports the chosen theme's stylesheet. The import keeps
+   the theme's relative URLs working, and no caching shows a switch at once. */
 static void serve_theme_css(const smallserver_reply *reply) {
   const char *const theme = effective_theme(reply->path);
 
@@ -2888,8 +2890,8 @@ static void serve_theme_css(const smallserver_reply *reply) {
   }
 }
 
-/* A cached heartbeat would never reach us again, and silence is what the
-   watchdog reads as a dead window. */
+/* Answer a window's heartbeat, uncached: a cached one never reaches us again,
+   and the watchdog reads silence as a dead window. */
 static void serve_ping(const smallserver_request *req, String *headers,
                        const char *query) {
   char window[SMALLSERVER_WINDOW_ID_MAX + 1];
@@ -2956,7 +2958,6 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
   char *buffer = (char *) malloct(buffer_size);
   String headers = STRING_EMPTY;
   String output = STRING_EMPTY;
-  String tmpbuff = STRING_EMPTY;
   String fspath = STRING_EMPTY;
   /* /website/ serves only from this project directory, kept across requests. */
   String website = STRING_EMPTY;
@@ -2999,11 +3000,9 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
     buffer[0] = '\0';
     StringClear(headers);
     StringClear(output);
-    StringClear(tmpbuff);
     StringClear(fspath);
     StringCat(headers, "");
     StringCat(output, "");
-    StringCat(tmpbuff, "");
     StringCat(fspath, "");
 
     /* UnLock */
@@ -3043,8 +3042,7 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
                                          .error_redirect = error_redirect,
                                          .willexit = willexit,
                                          .headers = &headers,
-                                         .output = &output,
-                                         .tmpbuff = &tmpbuff};
+                                         .output = &output};
 
         build_reply(&req, &reply);
       } else if (req.denied != NULL) {
@@ -3070,7 +3068,6 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
 
   StringFree(headers);
   StringFree(output);
-  StringFree(tmpbuff);
   StringFree(fspath);
   StringFree(website);
 
