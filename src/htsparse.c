@@ -1503,8 +1503,8 @@ static void makeindex_add_entry(htsmoduleStruct *str,
         b--;
         while (is_space(*b))
           b--;
-        strncpy(s, a, b - a + 1);
-        *(s + (b - a) + 1) = '\0';
+        (void) !hts_buf_put_span(
+            HTS_BUF(s), hts_span_at(a, b - a + 1)); // b - a is under 256
       }
 
       // Decode title with encoding
@@ -2329,8 +2329,8 @@ static void detect_media(parse_state *const ps, parse_link *const lk,
       if (ok && dot > 0) {
         char BIGSTK tmp[HTS_URLMAXSIZE / 2 + 2];
 
-        tmp[0] = '\0';
-        strncat(tmp, a + dot + 1, n - dot - 1);
+        (void) !hts_buf_put_span(
+            HTS_BUF(tmp), hts_span_at(a + dot + 1, n - dot - 1)); // n is capped
         if (is_knowntype(opt, tmp) || ishtml_ext(hts_span_of(tmp)) != -1) {
           ps->html++;
           lk->valid_p = 1;
@@ -3364,15 +3364,12 @@ capture_link(parse_state *const ps, const parse_link *const lk,
     char BIGSTK lien[HTS_URLMAXSIZE * 2];
     int meme_adresse = 0; // 0 par défaut pour primary
 
-    // construire lien (découpage)
-    if (eadr - ps->html - 1 < HTS_URLMAXSIZE) { // not too long?
-      strncpy(lien, ps->html, eadr - ps->html - 1);
-      lien[eadr - ps->html - 1] = '\0';
+    // an over-long link is left empty
+    if (hts_buf_put_span(HTS_BUF_N(lien, HTS_URLMAXSIZE),
+                         hts_span_at(ps->html, eadr - ps->html - 1))) {
       while (hts_striplastchar(lien, ' ')) {
       }
-
-    } else
-      lien[0] = '\0'; // erreur
+    }
 
     // ------------------------------------------------------
     // Lien repéré et extrait

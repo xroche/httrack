@@ -657,10 +657,16 @@ static int st_crashannounce(httrackp *opt, int argc, char **argv) {
 }
 #endif
 
+/* One optalias_check() run: its short form, warning and words consumed. */
+typedef struct st_alias {
+  char got[HTS_CDLMAXSIZE * 2];
+  char warn[256];
+  int used;
+} st_alias;
+
 /* Returns the short form optalias_check() emits, or NULL on refusal. */
-static const char *st_optalias_expand(hts_buf dest, const char *word,
-                                      const char *next, int *used,
-                                      hts_buf warn) {
+static const char *st_optalias_expand(st_alias *t, const char *word,
+                                      const char *next) {
   char BIGSTK out[2][HTS_CDLMAXSIZE];
   char *outv[2] = {out[0], out[1]};
   const char *argv[2];
@@ -670,27 +676,54 @@ static const char *st_optalias_expand(hts_buf dest, const char *word,
 
   argv[0] = word;
   argv[1] = next;
-  out[0][0] = out[1][0] = dest.p[0] = warn.p[0] = '\0';
-  *used = optalias_check(argc, argv, 0, &outc, outv, sizeof(out[0]),
-                         HTS_BUF(error));
-  if (*used == 0) {
+  out[0][0] = out[1][0] = t->got[0] = t->warn[0] = '\0';
+  t->used = optalias_check(argc, argv, 0, &outc, outv, sizeof(out[0]),
+                           HTS_BUF(error));
+  if (t->used == 0) {
     assertf(error[0] != '\0'); /* a refusal has to say why */
     return NULL;
   }
-  hts_buf_cpy(warn, error);
+  hts_buf_cpy(HTS_BUF(t->warn), error);
   assertf(outc >= 1 && outc <= 2);
-  hts_buf_cpy(dest, out[0]);
+  hts_buf_cpy(HTS_BUF(t->got), out[0]);
   if (outc == 2) {
-    hts_buf_cat(dest, " ");
-    hts_buf_cat(dest, out[1]);
+    hts_buf_cat(HTS_BUF(t->got), " ");
+    hts_buf_cat(HTS_BUF(t->got), out[1]);
   }
-  return dest.p;
+  return t->got;
+}
+
+/* Does WORD [NEXT] expand to WANT, with a warning only if WARNED? */
+static hts_boolean st_alias_gives(st_alias *t, const char *want,
+                                  const char *word, const char *next,
+                                  hts_boolean warned) {
+  const char *const out = st_optalias_expand(t, word, next);
+
+  return out != NULL && strcmp(out, want) == 0 &&
+         (t->warn[0] != '\0') == warned;
+}
+
+/* Does WORD [NEXT] expand to WANT without a warning? */
+static hts_boolean st_expands(st_alias *t, const char *want, const char *word,
+                              const char *next) {
+  return st_alias_gives(t, want, word, next, HTS_FALSE);
+}
+
+/* Does WORD [NEXT] expand to WANT with a warning? */
+static hts_boolean st_warns(st_alias *t, const char *want, const char *word,
+                            const char *next) {
+  return st_alias_gives(t, want, word, next, HTS_TRUE);
+}
+
+/* Is WORD [NEXT] refused? */
+static hts_boolean st_refuses(st_alias *t, const char *word, const char *next) {
+  return st_optalias_expand(t, word, next) == NULL;
 }
 
 /* --index=0 must not read back as a bare --index (#1195). */
 static int st_optalias(httrackp *opt, int argc, char **argv) {
-  char got[HTS_CDLMAXSIZE * 2], warn[256];
-  int i, used, params = 0;
+  st_alias t;
+  int i, params = 0;
 
   /* -list gives 282 the whole table: the rows to try against the engine's
      own parser, and the class of every name the wizard writes a value to */
@@ -701,112 +734,99 @@ static int st_optalias(httrackp *opt, int argc, char **argv) {
   }
   if (argc >= 1) {
     const char *const out =
-        st_optalias_expand(HTS_BUF(got), argv[0], argc >= 2 ? argv[1] : NULL,
-                           &used, HTS_BUF(warn));
+        st_optalias_expand(&t, argv[0], argc >= 2 ? argv[1] : NULL);
 
     printf("%s\n", out != NULL ? out : "(refused)");
     return out != NULL ? 0 : 1;
   }
-#define EXPANDS(want, word, next)                                              \
-  do {                                                                         \
-    const char *const out__ = st_optalias_expand(HTS_BUF(got), (word), (next), \
-                                                 &used, HTS_BUF(warn));        \
-    assertf(out__ != NULL && strcmp(out__, (want)) == 0);                      \
-    assertf(warn[0] == '\0');                                                  \
-  } while (0)
-/* WORD expands to WANT but draws a warning */
-#define WARNS(want, word, next)                                                \
-  do {                                                                         \
-    const char *const out__ = st_optalias_expand(HTS_BUF(got), (word), (next), \
-                                                 &used, HTS_BUF(warn));        \
-    assertf(out__ != NULL && strcmp(out__, (want)) == 0);                      \
-    assertf(warn[0] != '\0');                                                  \
-  } while (0)
-#define REFUSES(word, next)                                                    \
-  assertf(st_optalias_expand(HTS_BUF(got), (word), (next), &used,              \
-                             HTS_BUF(warn)) == NULL)
 
   /* the long form can disable the index like -I0 */
-  EXPANDS("-I0", "--index=0", NULL);
-  EXPANDS("-I0", "--index=off", NULL);
-  EXPANDS("-I0", "--noindex", NULL);
-  EXPANDS("-I", "--index=1", NULL);
-  EXPANDS("-I", "--index=on", NULL);
+  assertf(st_expands(&t, "-I0", "--index=0", NULL));
+  assertf(st_expands(&t, "-I0", "--index=off", NULL));
+  assertf(st_expands(&t, "-I0", "--noindex", NULL));
+  assertf(st_expands(&t, "-I", "--index=1", NULL));
+  assertf(st_expands(&t, "-I", "--index=on", NULL));
   /* detached, as a config file writes it ("index off"), and never a URL */
-  EXPANDS("-I0", "--index", "off");
-  assertf(used == 2);
-  EXPANDS("-I", "--index", "http://foo/");
-  assertf(used == 1);
-  EXPANDS("-I", "--index", NULL);
-  assertf(used == 1);
+  assertf(st_expands(&t, "-I0", "--index", "off"));
+  assertf(t.used == 2);
+  assertf(st_expands(&t, "-I", "--index", "http://foo/"));
+  assertf(t.used == 1);
+  assertf(st_expands(&t, "-I", "--index", NULL));
+  assertf(t.used == 1);
   /* -I takes only 0, and any other value is an error */
-  REFUSES("--index=2", NULL);
-  REFUSES("--index=yes", NULL);
+  assertf(st_refuses(&t, "--index=2", NULL));
+  assertf(st_refuses(&t, "--index=yes", NULL));
 
   /* a numeric level reaches the short form whole */
-  EXPANDS("-%I0", "--search-index=0", NULL);
-  EXPANDS("-%I2", "--search-index=2", NULL);
-  EXPANDS("-%v2", "--display=2", NULL);
-  EXPANDS("-%N0", "--delayed-type-check=0", NULL);
-  EXPANDS("-o0", "--generate-errors=0", NULL);
-  REFUSES("--display=full", NULL);
-  REFUSES("--display=99999999999999999999", NULL);
+  assertf(st_expands(&t, "-%I0", "--search-index=0", NULL));
+  assertf(st_expands(&t, "-%I2", "--search-index=2", NULL));
+  assertf(st_expands(&t, "-%v2", "--display=2", NULL));
+  assertf(st_expands(&t, "-%N0", "--delayed-type-check=0", NULL));
+  assertf(st_expands(&t, "-o0", "--generate-errors=0", NULL));
+  assertf(st_refuses(&t, "--display=full", NULL));
+  assertf(st_refuses(&t, "--display=99999999999999999999", NULL));
 
   /* these rows take no following token, so =1 and a next URL both work */
-  EXPANDS("-X", "--purge-old", NULL);
-  EXPANDS("-X", "--purge-old", "http://foo/");
-  assertf(used == 1);
-  EXPANDS("-X0", "--purge-old=0", NULL);
-  EXPANDS("-X", "--purge-old=1", NULL);
-  EXPANDS("-X0", "--purge-old", "0");
-  assertf(used == 2);
-  EXPANDS("-X", "--purge-old", "1");
-  EXPANDS("-X0", "--nopurge-old", NULL);
-  EXPANDS("-%f0", "--httpproxy-ftp=0", NULL);
-  EXPANDS("-%f", "--httpproxy-ftp=1", NULL);
-  EXPANDS("-%P0", "--extended-parsing=0", NULL);
-  EXPANDS("-%P", "--extended-parsing=1", NULL);
+  assertf(st_expands(&t, "-X", "--purge-old", NULL));
+  assertf(st_expands(&t, "-X", "--purge-old", "http://foo/"));
+  assertf(t.used == 1);
+  assertf(st_expands(&t, "-X0", "--purge-old=0", NULL));
+  assertf(st_expands(&t, "-X", "--purge-old=1", NULL));
+  assertf(st_expands(&t, "-X0", "--purge-old", "0"));
+  assertf(t.used == 2);
+  assertf(st_expands(&t, "-X", "--purge-old", "1"));
+  assertf(st_expands(&t, "-X0", "--nopurge-old", NULL));
+  assertf(st_expands(&t, "-%f0", "--httpproxy-ftp=0", NULL));
+  assertf(st_expands(&t, "-%f", "--httpproxy-ftp=1", NULL));
+  assertf(st_expands(&t, "-%P0", "--extended-parsing=0", NULL));
+  assertf(st_expands(&t, "-%P", "--extended-parsing=1", NULL));
 
   /* a flag that takes no value refuses one rather than dropping it */
-  REFUSES("--mirror=0", NULL);
-  REFUSES("--nomirror", NULL);
-  REFUSES("--warc=0", NULL);
-  REFUSES("--single-file=s", NULL);
+  assertf(st_refuses(&t, "--mirror=0", NULL));
+  assertf(st_refuses(&t, "--nomirror", NULL));
+  assertf(st_refuses(&t, "--warc=0", NULL));
+  assertf(st_refuses(&t, "--single-file=s", NULL));
   /* ...and so does a compound alias, whose value would land in the cluster */
-  REFUSES("--spider=0", NULL);
+  assertf(st_refuses(&t, "--spider=0", NULL));
 
   /* an alias whose own name begins with "no" is not a negation */
-  EXPANDS("-%T0", "--no-utf8-conversion", NULL);
-  EXPANDS("-y0", "--no-background-on-suspend", NULL);
-  EXPANDS("-%T", "--utf8-conversion", NULL);
+  assertf(st_expands(&t, "-%T0", "--no-utf8-conversion", NULL));
+  assertf(st_expands(&t, "-y0", "--no-background-on-suspend", NULL));
+  assertf(st_expands(&t, "-%T", "--utf8-conversion", NULL));
 
   /* the --wide-/--tiny- prefix glues the --wide/--tiny connection count onto
      the plain clusters, and is refused wherever the glue would be misread */
-  EXPANDS("-wc32", "--wide-mirror", NULL);
-  assertf(used == 1);
-  EXPANDS("-wc1", "--tiny-mirror", NULL);
-  EXPANDS("-p0C0I0tc32", "--wide-spider", NULL);
-  EXPANDS("-qgc1", "--tiny-get", NULL);
-  EXPANDS("-Xc32", "--wide-purge-old", NULL);
-  EXPANDS("-o2c1", "--tiny-generate-errors", "2");
-  assertf(used == 2);
+  assertf(st_expands(&t, "-wc32", "--wide-mirror", NULL));
+  assertf(t.used == 1);
+  assertf(st_expands(&t, "-wc1", "--tiny-mirror", NULL));
+  assertf(st_expands(&t, "-p0C0I0tc32", "--wide-spider", NULL));
+  assertf(st_expands(&t, "-qgc1", "--tiny-get", NULL));
+  assertf(st_expands(&t, "-Xc32", "--wide-purge-old", NULL));
+  assertf(st_expands(&t, "-o2c1", "--tiny-generate-errors", "2"));
+  assertf(t.used == 2);
   /* elsewhere the alias applies without the count, and says so */
-  WARNS("-O /tmp", "--wide-path", "/tmp"); /* the value is a word of its own */
-  WARNS("+*.gif", "--tiny-allow", "*.gif");
-  WARNS("--clean", "--wide-clean", NULL); /* a long form */
-  WARNS("-c8", "--wide-sockets", "8");    /* -c8 already: 8 or 32? */
-  WARNS("-c32", "--tiny-wide", NULL);     /* -c32 already: 32 or 1? */
-  WARNS("-N1", "--wide-structure", "1");  /* -N takes a template */
-  WARNS("-%r", "--wide-warc", NULL);      /* -%rc is --warc-cdx, not -%r -c */
-  WARNS("-#h", "--wide-version", NULL);   /* -#h is matched as a whole word */
-  WARNS("-h", "--tiny-help", NULL);
+  assertf(st_warns(&t, "-O /tmp", "--wide-path",
+                   "/tmp")); /* the value is a word of its own */
+  assertf(st_warns(&t, "+*.gif", "--tiny-allow", "*.gif"));
+  assertf(st_warns(&t, "--clean", "--wide-clean", NULL)); /* a long form */
+  assertf(
+      st_warns(&t, "-c8", "--wide-sockets", "8")); /* -c8 already: 8 or 32? */
+  assertf(
+      st_warns(&t, "-c32", "--tiny-wide", NULL)); /* -c32 already: 32 or 1? */
+  assertf(
+      st_warns(&t, "-N1", "--wide-structure", "1")); /* -N takes a template */
+  assertf(st_warns(&t, "-%r", "--wide-warc",
+                   NULL)); /* -%rc is --warc-cdx, not -%r -c */
+  assertf(st_warns(&t, "-#h", "--wide-version",
+                   NULL)); /* -#h is matched as a whole word */
+  assertf(st_warns(&t, "-h", "--tiny-help", NULL));
 
   /* the value-taking classes are untouched */
-  EXPANDS("-C0", "--cache=0", NULL);
-  EXPANDS("-C0", "--nocache", NULL);
-  EXPANDS("-C2", "--cache", "2");
-  EXPANDS("-P proxy:8080", "--proxy", "proxy:8080");
-  EXPANDS("+*.gif", "--allow", "*.gif");
+  assertf(st_expands(&t, "-C0", "--cache=0", NULL));
+  assertf(st_expands(&t, "-C0", "--nocache", NULL));
+  assertf(st_expands(&t, "-C2", "--cache", "2"));
+  assertf(st_expands(&t, "-P proxy:8080", "--proxy", "proxy:8080"));
+  assertf(st_expands(&t, "+*.gif", "--allow", "*.gif"));
 
   /* #1426, both directions and table-wide over the "param" rows */
   for (i = 0; optalias_value(i)[0] != '\0'; i++) {
@@ -817,98 +837,99 @@ static int st_optalias(httrackp *opt, int argc, char **argv) {
       continue;
     params++;
     snprintf(word, sizeof(word), "--%s=yes", optalias_value(i));
-    REFUSES(word, NULL);
+    assertf(st_refuses(&t, word, NULL));
     snprintf(word, sizeof(word), "--%s=none", optalias_value(i));
-    REFUSES(word, NULL);
+    assertf(st_refuses(&t, word, NULL));
     snprintf(word, sizeof(word), "--%s=OFF", optalias_value(i));
-    REFUSES(word, NULL);
+    assertf(st_refuses(&t, word, NULL));
     snprintf(word, sizeof(word), "--%s", optalias_value(i));
-    REFUSES(word, "http://foo/");
+    assertf(st_refuses(&t, word, "http://foo/"));
     /* control: a number, and the on/off mapping, still pass in silence */
     snprintf(word, sizeof(word), "--%s=2", optalias_value(i));
     snprintf(want, sizeof(want), "%s2", optreal_value(p));
-    EXPANDS(want, word, NULL);
+    assertf(st_expands(&t, want, word, NULL));
     snprintf(word, sizeof(word), "--%s=off", optalias_value(i));
     snprintf(want, sizeof(want), "%s0", optreal_value(p));
-    EXPANDS(want, word, NULL);
+    assertf(st_expands(&t, want, word, NULL));
     snprintf(word, sizeof(word), "--%s=on", optalias_value(i));
-    EXPANDS(optreal_value(p), word, NULL);
+    assertf(st_expands(&t, optreal_value(p), word, NULL));
     /* the bound is on magnitude, so zero padding passes (#1437) */
     snprintf(word, sizeof(word), "--%s=00000000000000000002",
              optalias_value(i));
     snprintf(want, sizeof(want), "%s00000000000000000002", optreal_value(p));
-    EXPANDS(want, word, NULL);
+    assertf(st_expands(&t, want, word, NULL));
     snprintf(word, sizeof(word), "--%s=2147483647", optalias_value(i));
     snprintf(want, sizeof(want), "%s2147483647", optreal_value(p));
-    EXPANDS(want, word, NULL);
+    assertf(st_expands(&t, want, word, NULL));
     snprintf(word, sizeof(word), "--%s=99999999999999999999",
              optalias_value(i));
-    REFUSES(word, NULL);
+    assertf(st_refuses(&t, word, NULL));
     /* a sign is not a digit run: -2 would spill into the cluster loop */
     snprintf(word, sizeof(word), "--%s=-2", optalias_value(i));
-    REFUSES(word, NULL);
+    assertf(st_refuses(&t, word, NULL));
     snprintf(word, sizeof(word), "--%s=+2", optalias_value(i));
-    REFUSES(word, NULL);
+    assertf(st_refuses(&t, word, NULL));
   }
   assertf(params >= 27); /* the rows the issue enumerates were all walked */
 
   /* the separator -m and -%c read besides digits, anchored to one occurrence
      with a digit after it: 1.2.3 otherwise reached maxconn as 1.2 */
-  EXPANDS("-m,5000", "--max-files=,5000", NULL);
-  EXPANDS("-m100,5000", "--max-files=100,5000", NULL);
-  EXPANDS("-%c0.5", "--connection-per-second=0.5", NULL);
-  EXPANDS("-%c.5", "--connection-per-second=.5", NULL);
-  REFUSES("--connection-per-second=1.2.3", NULL);
-  REFUSES("--connection-per-second=0.", NULL);
-  REFUSES("--max-files=,", NULL);
-  REFUSES("--max-files=100,", NULL);
-  REFUSES("--max-files=,,,5", NULL);
-  REFUSES("--max-files=1,2,3", NULL);
-  REFUSES("--sockets=8,4", NULL);
-  REFUSES("--sockets=0.5", NULL);
-  REFUSES("--advanced-maxlinks=99999999999999999999", NULL);
+  assertf(st_expands(&t, "-m,5000", "--max-files=,5000", NULL));
+  assertf(st_expands(&t, "-m100,5000", "--max-files=100,5000", NULL));
+  assertf(st_expands(&t, "-%c0.5", "--connection-per-second=0.5", NULL));
+  assertf(st_expands(&t, "-%c.5", "--connection-per-second=.5", NULL));
+  assertf(st_refuses(&t, "--connection-per-second=1.2.3", NULL));
+  assertf(st_refuses(&t, "--connection-per-second=0.", NULL));
+  assertf(st_refuses(&t, "--max-files=,", NULL));
+  assertf(st_refuses(&t, "--max-files=100,", NULL));
+  assertf(st_refuses(&t, "--max-files=,,,5", NULL));
+  assertf(st_refuses(&t, "--max-files=1,2,3", NULL));
+  assertf(st_refuses(&t, "--sockets=8,4", NULL));
+  assertf(st_refuses(&t, "--sockets=0.5", NULL));
+  assertf(st_refuses(&t, "--advanced-maxlinks=99999999999999999999", NULL));
   /* --sockets=8I0 mirrored without a top index: the tail reached -I0 */
-  REFUSES("--sockets=8I0", NULL);
+  assertf(st_refuses(&t, "--sockets=8I0", NULL));
   /* an empty value is the bare short form, as it has always been */
-  EXPANDS("-c", "--sockets=", NULL);
+  assertf(st_expands(&t, "-c", "--sockets=", NULL));
 
   /* --structure glues a preset and detaches a template (#1380): the engine
      reads a detached -N value as a user template whatever it holds */
-  EXPANDS("-N1", "--structure=1", NULL);
-  EXPANDS("-N100", "--structure=100", NULL);
-  EXPANDS("-N1", "--structure", "1");
-  assertf(used == 2);
-  EXPANDS("-N %h%p/%n%q.%t", "--structure=%h%p/%n%q.%t", NULL);
-  assertf(used == 1);
-  EXPANDS("-N %h%p/%n%q.%t", "--structure", "%h%p/%n%q.%t");
-  assertf(used == 2);
-  EXPANDS("-N %h%p/%n%q.%t", "--user-structure", "%h%p/%n%q.%t");
+  assertf(st_expands(&t, "-N1", "--structure=1", NULL));
+  assertf(st_expands(&t, "-N100", "--structure=100", NULL));
+  assertf(st_expands(&t, "-N1", "--structure", "1"));
+  assertf(t.used == 2);
+  assertf(st_expands(&t, "-N %h%p/%n%q.%t", "--structure=%h%p/%n%q.%t", NULL));
+  assertf(t.used == 1);
+  assertf(st_expands(&t, "-N %h%p/%n%q.%t", "--structure", "%h%p/%n%q.%t"));
+  assertf(t.used == 2);
+  assertf(
+      st_expands(&t, "-N %h%p/%n%q.%t", "--user-structure", "%h%p/%n%q.%t"));
   /* an empty value is -N "", which the engine reads as "back to the default" */
-  EXPANDS("-N ", "--structure=", NULL);
+  assertf(st_expands(&t, "-N ", "--structure=", NULL));
   /* a preset trailed by more short options is refused, even with a % */
-  REFUSES("--structure=1L0", NULL);
-  REFUSES("--structure", "1L0");
-  REFUSES("--structure=1c8", NULL);
-  REFUSES("--structure=1%c8", NULL);
-  REFUSES("--structure=8I0", NULL);
+  assertf(st_refuses(&t, "--structure=1L0", NULL));
+  assertf(st_refuses(&t, "--structure", "1L0"));
+  assertf(st_refuses(&t, "--structure=1c8", NULL));
+  assertf(st_refuses(&t, "--structure=1%c8", NULL));
+  assertf(st_refuses(&t, "--structure=8I0", NULL));
   /* on/off are whole values rather than tails, and still map onto the preset */
-  EXPANDS("-N0", "--structure=off", NULL);
+  assertf(st_expands(&t, "-N0", "--structure=off", NULL));
   /* both name the default preset: a bare -N would take the next word, and
      with a URL there it mirrored nothing (#1434) */
-  EXPANDS("-N0", "--structure=on", NULL);
-  EXPANDS("-N0", "--structure", "on");
-  assertf(used == 2);
+  assertf(st_expands(&t, "-N0", "--structure=on", NULL));
+  assertf(st_expands(&t, "-N0", "--structure", "on"));
+  assertf(t.used == 2);
   /* a template may open with a digit, so the leading digits do not decide it */
-  EXPANDS("-N 2col/%n.%t", "--structure=2col/%n.%t", NULL);
-  EXPANDS("-N 2col/%n.%t", "--structure", "2col/%n.%t");
+  assertf(st_expands(&t, "-N 2col/%n.%t", "--structure=2col/%n.%t", NULL));
+  assertf(st_expands(&t, "-N 2col/%n.%t", "--structure", "2col/%n.%t"));
   /* past 9 digits sscanf("%d") wraps onto -1, and with no % to make it a
      template either the value has nowhere left to go */
-  EXPANDS("-N999999999", "--structure=999999999", NULL);
-  REFUSES("--structure=4294967295", NULL);
+  assertf(st_expands(&t, "-N999999999", "--structure=999999999", NULL));
+  assertf(st_refuses(&t, "--structure=4294967295", NULL));
   /* leading zeros are not part of the number: this is the preset 1 */
-  EXPANDS("-N0000000001", "--structure=0000000001", NULL);
-  EXPANDS("-N0000000001", "-N", "0000000001");
-  assertf(used == 2);
+  assertf(st_expands(&t, "-N0000000001", "--structure=0000000001", NULL));
+  assertf(st_expands(&t, "-N0000000001", "-N", "0000000001"));
+  assertf(t.used == 2);
   /* a padded run glues while "-N" plus it fits the output, else stays apart */
   {
     char run[HTS_CDLMAXSIZE], want[HTS_CDLMAXSIZE + 4];
@@ -920,48 +941,48 @@ static int st_optalias(httrackp *opt, int argc, char **argv) {
       run[len] = '\0';
       snprintf(want, sizeof(want), "-N%s%s",
                len < HTS_CDLMAXSIZE - 2 ? "" : " ", run);
-      EXPANDS(want, "-N", run);
+      assertf(st_expands(&t, want, "-N", run));
     }
   }
   /* a %-free value would map every URL onto one name, so it is a typo */
-  REFUSES("--structure=OFF", NULL);
-  REFUSES("--structure=flat", NULL);
-  REFUSES("--structure", "none");
-  REFUSES("--structure=-1", NULL);
+  assertf(st_refuses(&t, "--structure=OFF", NULL));
+  assertf(st_refuses(&t, "--structure=flat", NULL));
+  assertf(st_refuses(&t, "--structure", "none"));
+  assertf(st_refuses(&t, "--structure=-1", NULL));
   /* --user-structure is how to ask for such a value on purpose */
-  EXPANDS("-N flat", "--user-structure", "flat");
+  assertf(st_expands(&t, "-N flat", "--user-structure", "flat"));
   /* the short form agrees, rather than reading -N 1 as a template named 1 */
-  EXPANDS("-N1", "-N", "1");
-  assertf(used == 2);
-  EXPANDS("-N %h%p/%n%q.%t", "-N", "%h%p/%n%q.%t");
-  assertf(used == 2);
+  assertf(st_expands(&t, "-N1", "-N", "1"));
+  assertf(t.used == 2);
+  assertf(st_expands(&t, "-N %h%p/%n%q.%t", "-N", "%h%p/%n%q.%t"));
+  assertf(t.used == 2);
   /* there only a bare digit run glues, and anything else stays a template */
-  EXPANDS("-N 2col/%n.%t", "-N", "2col/%n.%t");
-  assertf(used == 2);
-  EXPANDS("-N 4294967295", "-N", "4294967295");
-  assertf(used == 2);
-  EXPANDS("-N 1L0", "-N", "1L0");
-  assertf(used == 2);
+  assertf(st_expands(&t, "-N 2col/%n.%t", "-N", "2col/%n.%t"));
+  assertf(t.used == 2);
+  assertf(st_expands(&t, "-N 4294967295", "-N", "4294967295"));
+  assertf(t.used == 2);
+  assertf(st_expands(&t, "-N 1L0", "-N", "1L0"));
+  assertf(t.used == 2);
   /* an empty word is still the template, not a URL */
-  EXPANDS("-N ", "-N", "");
-  assertf(used == 2);
+  assertf(st_expands(&t, "-N ", "-N", ""));
+  assertf(t.used == 2);
   /* a template may open with '-', but not name an option or be missing */
-  EXPANDS("-N -my%n", "-N", "-my%n");
-  assertf(used == 2);
-  EXPANDS("-N", "-N", "-q");
-  assertf(used == 1);
-  EXPANDS("-N", "-N", "-r1");
-  assertf(used == 1);
-  EXPANDS("-N", "-N", NULL);
-  assertf(used == 1);
+  assertf(st_expands(&t, "-N -my%n", "-N", "-my%n"));
+  assertf(t.used == 2);
+  assertf(st_expands(&t, "-N", "-N", "-q"));
+  assertf(t.used == 1);
+  assertf(st_expands(&t, "-N", "-N", "-r1"));
+  assertf(t.used == 1);
+  assertf(st_expands(&t, "-N", "-N", NULL));
+  assertf(t.used == 1);
 
   /* each -# row maps to the arm its name describes (#427) */
-  EXPANDS("-#E", "--extract-cache", NULL);
-  EXPANDS("-#C *.gif", "--debug-cache", "*.gif");
-  EXPANDS("-#t", "--autotest", NULL);
-  EXPANDS("-#T", "--debug-xfrstats", NULL);
-  REFUSES("--debug-testfilters", NULL);
-  REFUSES("--extract-cache=1", NULL);
+  assertf(st_expands(&t, "-#E", "--extract-cache", NULL));
+  assertf(st_expands(&t, "-#C *.gif", "--debug-cache", "*.gif"));
+  assertf(st_expands(&t, "-#t", "--autotest", NULL));
+  assertf(st_expands(&t, "-#T", "--debug-xfrstats", NULL));
+  assertf(st_refuses(&t, "--debug-testfilters", NULL));
+  assertf(st_refuses(&t, "--extract-cache=1", NULL));
   /* and the reverse lookup the generated help prints takes the first row */
   assertf(strcmp(optalias_value(optreal_find("-#E")), "extract-cache") == 0);
   assertf(strcmp(optalias_value(optreal_find("-#C")), "debug-cache") == 0);
@@ -981,16 +1002,13 @@ static int st_optalias(httrackp *opt, int argc, char **argv) {
     assertf(strcmp(optclass_name(optclass_of(i)), hts_optalias[i][2]) == 0);
     snprintf(word, sizeof(word), "--%s", optalias_value(i));
     if (optclass_takes_param(optclass_of(p))) {
-      REFUSES(word, NULL);
+      assertf(st_refuses(&t, word, NULL));
     } else {
-      EXPANDS(optreal_value(p), word, NULL);
-      assertf(used == 1);
+      assertf(st_expands(&t, optreal_value(p), word, NULL));
+      assertf(t.used == 1);
     }
   }
   assertf(i > 100); /* the table was walked, not skipped */
-#undef EXPANDS
-#undef WARNS
-#undef REFUSES
 
   printf("optalias self-test OK\n");
   return 0;

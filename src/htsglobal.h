@@ -395,9 +395,6 @@ typedef int hts_tristate;
 
 #define minimum(A, B) ((A) < (B) ? (A) : (B))
 
-/* True when @p A is a non-NULL, non-empty string. @p A is evaluated twice. */
-#define strnotempty(A) (((A) != NULL && (A)[0] != '\0'))
-
 /* Compile-time check, usable as an expression. */
 #define HTS_COMPILE_ASSERT(cond) ((void) sizeof(char[(cond) ? 1 : -1]))
 
@@ -413,6 +410,11 @@ typedef int hts_tristate;
 #else
 #define HTS_INLINE
 #endif
+
+/* Is @p s a non-NULL, non-empty string? */
+static HTS_INLINE HTS_UNUSED hts_boolean strnotempty(const char *s) {
+  return s != NULL && s[0] != '\0';
+}
 
 /* Marks a symbol as part of the library's public ABI, so a consumer may link
    against it. A symbol without it is internal and may change or vanish. It

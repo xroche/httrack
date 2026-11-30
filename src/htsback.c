@@ -1155,6 +1155,12 @@ static hts_boolean back_file_looks_text(FILE *fp, LLint sz) {
   return map[0] == 0 && !map_looks_binary(map, n) ? HTS_TRUE : HTS_FALSE;
 }
 
+/* Escape s for a cache txt index field, into a ring slot of opt. */
+static HTS_RING char *esc_url(httrackp *opt, const char *s) {
+  return escape_check_url_addr(
+      s, hts_buf_at(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt)));
+}
+
 // objet (lien) téléchargé ou transféré depuis le cache
 //
 // fermer les paramètres de transfert,
@@ -1549,29 +1555,29 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
           }
         }
         if (cache->txt) {
-#undef ESC_URL
-#define ESC_URL(S)                                                             \
-  escape_check_url_addr(S,                                                     \
-                        hts_buf_at(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt)))
           fprintf(cache->txt,
-                  "%d\t" "%s ('%s')\t" "%s\t" "%s%s\t" "%s%s%s\t%s\t"
-                  "(from %s%s%s)" LF, back[p].r.statuscode, state,
-                  ESC_URL(back[p].r.msg),
-                  ESC_URL(back[p].r.contenttype),
-                  ((back[p].r.etag[0]) ? "etag:" : ((back[p].r.
-                                           lastmodified[0]) ? "date:" : "")),
-                  ESC_URL((back[p].r.etag[0]) ? back[p].r.
-                                        etag : (back[p].r.lastmodified)),
+                  "%d\t"
+                  "%s ('%s')\t"
+                  "%s\t"
+                  "%s%s\t"
+                  "%s%s%s\t%s\t"
+                  "(from %s%s%s)" LF,
+                  back[p].r.statuscode, state, esc_url(opt, back[p].r.msg),
+                  esc_url(opt, back[p].r.contenttype),
+                  ((back[p].r.etag[0])
+                       ? "etag:"
+                       : ((back[p].r.lastmodified[0]) ? "date:" : "")),
+                  esc_url(opt, (back[p].r.etag[0]) ? back[p].r.etag
+                                                   : (back[p].r.lastmodified)),
                   (link_has_authority(back[p].url_adr) ? "" : "http://"),
-                  ESC_URL(back[p].url_adr),
-                  ESC_URL(back[p].url_fil),
-                  ESC_URL(back[p].url_sav),
-                  (link_has_authority(back[p].referer_adr)
-                   || !back[p].referer_adr[0]) ? "" : "http://",
-                  ESC_URL(back[p].referer_adr),
-                  ESC_URL(back[p].referer_fil)
-            );
-#undef ESC_URL
+                  esc_url(opt, back[p].url_adr), esc_url(opt, back[p].url_fil),
+                  esc_url(opt, back[p].url_sav),
+                  (link_has_authority(back[p].referer_adr) ||
+                   !back[p].referer_adr[0])
+                      ? ""
+                      : "http://",
+                  esc_url(opt, back[p].referer_adr),
+                  esc_url(opt, back[p].referer_fil));
           if (opt->flush)
             fflush(cache->txt);
         }

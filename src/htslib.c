@@ -3404,28 +3404,34 @@ HTSEXT_API char *int2bytessec(strc_int2bytes2 * strc, long int n) {
   (ToLLintKiB * ToLLintKiB * ToLLintKiB * ToLLintKiB * ToLLintKiB)
 
 static char **int2bytes2(strc_int2bytes2 *strc, LLint n) {
+  const hts_buf num = HTS_BUF(strc->buff1);
+
   if (n < ToLLintKiB) {
-    sprintf(strc->buff1, "%d", (int) (LLint) n);
+    hts_buf_printf_clip(num, "%d", (int) (LLint) n);
     strcpybuff(strc->buff2, "B");
   } else if (n < ToLLintMiB) {
-    sprintf(strc->buff1, "%d,%02d", (int) ((LLint) (n / ToLLintKiB)),
-            (int) ((LLint) ((n % ToLLintKiB) * 100) / ToLLintKiB));
+    hts_buf_printf_clip(num, "%d,%02d", (int) ((LLint) (n / ToLLintKiB)),
+                        (int) ((LLint) ((n % ToLLintKiB) * 100) / ToLLintKiB));
     strcpybuff(strc->buff2, "KiB");
   } else if (n < ToLLintGiB) {
-    sprintf(strc->buff1, "%d,%02d", (int) ((LLint) (n / (ToLLintMiB))),
-            (int) ((LLint) (((n % (ToLLintMiB)) * 100) / (ToLLintMiB))));
+    hts_buf_printf_clip(
+        num, "%d,%02d", (int) ((LLint) (n / (ToLLintMiB))),
+        (int) ((LLint) (((n % (ToLLintMiB)) * 100) / (ToLLintMiB))));
     strcpybuff(strc->buff2, "MiB");
   } else if (n < ToLLintTiB) {
-    sprintf(strc->buff1, "%d,%02d", (int) ((LLint) (n / (ToLLintGiB))),
-            (int) ((LLint) (((n % (ToLLintGiB)) * 100) / (ToLLintGiB))));
+    hts_buf_printf_clip(
+        num, "%d,%02d", (int) ((LLint) (n / (ToLLintGiB))),
+        (int) ((LLint) (((n % (ToLLintGiB)) * 100) / (ToLLintGiB))));
     strcpybuff(strc->buff2, "GiB");
   } else if (n < ToLLintPiB) {
-    sprintf(strc->buff1, "%d,%02d", (int) ((LLint) (n / (ToLLintTiB))),
-            (int) ((LLint) (((n % (ToLLintTiB)) * 100) / (ToLLintTiB))));
+    hts_buf_printf_clip(
+        num, "%d,%02d", (int) ((LLint) (n / (ToLLintTiB))),
+        (int) ((LLint) (((n % (ToLLintTiB)) * 100) / (ToLLintTiB))));
     strcpybuff(strc->buff2, "TiB");
   } else {
-    sprintf(strc->buff1, "%d,%02d", (int) ((LLint) (n / (ToLLintPiB))),
-            (int) ((LLint) (((n % (ToLLintPiB)) * 100) / (ToLLintPiB))));
+    hts_buf_printf_clip(
+        num, "%d,%02d", (int) ((LLint) (n / (ToLLintPiB))),
+        (int) ((LLint) (((n % (ToLLintPiB)) * 100) / (ToLLintPiB))));
     strcpybuff(strc->buff2, "PiB");
   }
   strc->buffadr[0] = strc->buff1;
@@ -6198,7 +6204,7 @@ typedef struct dirent dirent;
 DIR *opendir(const char *name) {
   WIN32_FILE_ATTRIBUTE_DATA st;
   DIR *dir;
-  size_t len;
+  size_t size;
   int i;
   LPWSTR wname;
 
@@ -6221,16 +6227,16 @@ DIR *opendir(const char *name) {
     errno = ENOMEM;
     return NULL;
   }
-  len = strlen(name);
+  size = strlen(name) + 3; /* the name, "\\*" and the NUL */
   dir->h = INVALID_HANDLE_VALUE;
-  dir->name = malloct(len + 2 + 1);
-  strcpy(dir->name, name);
+  dir->name = malloct(size);
+  strlcpybuff(dir->name, name, size);
   for(i = 0; dir->name[i] != '\0'; i++) {
     if (dir->name[i] == '/') {
       dir->name[i] = '\\';
     }
   }
-  strcat(dir->name, "\\*");
+  strlcatbuff(dir->name, "\\*", size);
   return dir;
 }
 
@@ -6255,7 +6261,7 @@ struct dirent *readdir(DIR * dir) {
 
     dir->entry.d_name[0] = 0;
     if (u != NULL) {
-      strncat(dir->entry.d_name, u, HTS_DIRENT_SIZE - 1);
+      (void) hts_buf_cpy_clip(HTS_BUF(dir->entry.d_name), u);
       freet(u);
     }
     return &dir->entry;
