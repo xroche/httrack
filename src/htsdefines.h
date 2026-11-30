@@ -407,10 +407,6 @@ extern const t_hts_htmlcheck_callbacks default_callbacks;
 }
 #endif
 
-/** Append A to the message being built in opt->state.HTbuff, so opt must be in
-    scope. The buffer holds 2048 bytes and aborts on overflow. */
-#define HT_PRINT(A) strcatbuff(opt->state.HTbuff, A);
-
 /** Start a fresh message in opt->state.HTbuff, which is what the query2 hook is
     later asked about. */
 #define HT_REQUEST_START opt->state.HTbuff[0] = '\0';
@@ -420,9 +416,6 @@ extern const t_hts_htmlcheck_callbacks default_callbacks;
 
 #define HTT_REQUEST_START opt->state.HTbuff[0] = '\0';
 #define HTT_REQUEST_END
-/** Record S as the engine's error message, which hts_errmsg() returns. Needs
-    opt in scope, and aborts when S does not fit. */
-#define HTS_PANIC_PRINTF(S) strcpybuff(opt->state._hts_errmsg, S);
 
 #endif
 
