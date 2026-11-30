@@ -853,6 +853,27 @@ static void mirror_module_stre(htsmoduleStructExtended *stre,
   stre->store_errpage_ = store_errpage;
 }
 
+/* Read back a body back_finalize() left on disk, so it can be parsed.
+   Returns HTS_TRUE when a load was attempted, even a failed one. */
+static hts_boolean load_body_from_file(httrackp *opt, int ptr, htsblk *r,
+                                       int store_errpage) {
+  if (!may_be_hypertext_mime(opt, r->contenttype, urlfil()) ||
+      heap(ptr)->depth <= 0 || r->adr != NULL || r->size <= 0 ||
+      store_errpage || savename()[0] == '\0') {
+    return HTS_FALSE;
+  }
+  r->adr = readfile2_inmem(savename(), &r->size);
+  if (r->adr != NULL) {
+    hts_log_print(opt, LOG_INFO,
+                  "File successfully loaded for parsing: %s%s (%d bytes)",
+                  adr_nologin(opt, urladr()), urlfil(), (int) r->size);
+  } else {
+    hts_log_print(opt, LOG_ERROR, "File could not be loaded for parsing: %s%s",
+                  adr_nologin(opt, urladr()), urlfil());
+  }
+  return HTS_TRUE;
+}
+
 int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   char *primary = NULL;         // première page, contenant les liens à scanner
   hash_struct hash;             // système de hachage, accélère la recherche dans les liens
@@ -1493,7 +1514,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     int error = 0;              // si error alors sauter
     int store_errpage = 0;      // c'est une erreur mais on enregistre le html
     int is_binary = 0;          // is a binary file
-    int is_loaded_from_file = 0;        // has been loaded from a file (implies is_write=1)
+    /* has been loaded from a file (implies is_write=1) */
+    hts_boolean is_loaded_from_file = HTS_FALSE;
     char BIGSTK loc[HTS_LOCATION_SIZE]; // redirect target
 
     // Ici on charge le fichier (html, gif..) en mémoire
@@ -1646,31 +1668,9 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
           }
         }
 
-        /* Read here a binary body, or one back_finalize() failed to load. */
-        /* clang-format off: an edit realigns all backslashes, churning the macro. */
-        /* clang-format off */
-#define LOAD_IN_MEMORY_IF_NECESSARY() do { \
-        if (  \
-          may_be_hypertext_mime(opt,r.contenttype, urlfil())   /* Is HTML or Js, .. */ \
-          && (heap(ptr)->depth>0)            /* Depth > 0 (recurse depth) */ \
-          && (r.adr==NULL)        /* HTML Data exists */ \
-          && (r.size>0)           /* An empty body is not on disk */ \
-          && (!store_errpage)     /* Not an html error page */ \
-          && (savename()[0]!='\0')  /* Output filename exists */ \
-          )  \
-        { \
-          is_loaded_from_file = 1; \
-          r.adr = readfile2_inmem(savename(), &r.size); \
-          if (r.adr != NULL) { \
-            hts_log_print(opt, LOG_INFO, "File successfully loaded for parsing: %s%s (%d bytes)",adr_nologin(opt, urladr()),urlfil(),(int)r.size); \
-          } else { \
-            hts_log_print(opt, LOG_ERROR, "File could not be loaded for parsing: %s%s",adr_nologin(opt, urladr()),urlfil()); \
-          } \
-        } \
-} while(0)
         /* Load file and decode if necessary, before content-binary check. (3.43) */
-        LOAD_IN_MEMORY_IF_NECESSARY();
-        /* clang-format on */
+        if (load_body_from_file(opt, ptr, &r, store_errpage))
+          is_loaded_from_file = HTS_TRUE;
 
         // ------------------------------------
         // BOGUS MIME TYPE HACK II (the revenge)
@@ -1774,7 +1774,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     if (!error) {
 
       /* Load file and decode if necessary, after redirect check. */
-      LOAD_IN_MEMORY_IF_NECESSARY();
+      if (load_body_from_file(opt, ptr, &r, store_errpage))
+        is_loaded_from_file = HTS_TRUE;
 
       /* Seed a sitemap's <loc> URLs at top level with a full depth budget. */
       if (opt->sitemap_state != NULL &&
@@ -1838,7 +1839,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
           if (is_loaded_from_file) {
             (void) UNLINK(
                 fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), savename()));
-            is_loaded_from_file = 0;
+            is_loaded_from_file = HTS_FALSE;
           }
 
           /* Detect charset to convert links into proper UTF8 filenames */

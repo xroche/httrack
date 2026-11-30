@@ -3174,6 +3174,11 @@ class Handler(SimpleHTTPRequestHandler):
         body = b"\n" * 9000 + b"song.mp3\n"
         self.send_raw(body, "audio/x-pn-realaudio")
 
+    # The same list with a NUL in its head, so htsback leaves it on disk.
+    def route_bigm3u_zero(self):
+        body = b"\0" + b"\n" * 9000 + b"song.mp3\n"
+        self.send_raw(body, "audio/x-pn-realaudio")
+
     def route_bigm3u_song(self):
         self.send_raw(b"ID3", "audio/mpeg")
 
@@ -4996,6 +5001,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/bigm3u/index.html": route_bigm3u_index,
         "/bigm3u/list.ram": route_bigm3u_list,
         "/bigm3u/song.mp3": route_bigm3u_song,
+        "/bigm3u/zero.ram": route_bigm3u_zero,
         "/lmram/index.html": route_lmram_index,
         "/lmram/clip.ra": route_lmram_clip,
         "/lmram/list.ram": route_lmram_list,

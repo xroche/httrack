@@ -15,11 +15,6 @@ src/htsbundle.c: BUNDLE_FAIL: uses free name err
 src/htsbundle.c: PASTE_FAIL: uses free name done
 src/htsbundle.c: PASTE_FAIL: uses free name ok
 src/htsbundle.c: PASTE_FAIL: uses free name result
-src/htscore.c: LOAD_IN_MEMORY_IF_NECESSARY: uses free name is_loaded_from_file
-src/htscore.c: LOAD_IN_MEMORY_IF_NECESSARY: uses free name opt
-src/htscore.c: LOAD_IN_MEMORY_IF_NECESSARY: uses free name ptr
-src/htscore.c: LOAD_IN_MEMORY_IF_NECESSARY: uses free name r
-src/htscore.c: LOAD_IN_MEMORY_IF_NECESSARY: uses free name store_errpage
 src/htscore.h: heap: uses free name opt
 src/htscore.h: heap_top_index: uses free name opt
 src/htscore.h: parentsavename: uses free name ptr
