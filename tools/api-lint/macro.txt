@@ -11,9 +11,6 @@ src/htsarrays.h: TypedArrayRoom: evaluates A twice
 src/htsarrays.h: TypedArrayTail: evaluates A twice
 src/htsback.c: BACK_FOR_EACH_BUSY: holds statements outside do { } while (0)
 src/htsback.c: BACK_FOR_EACH_BUSY_FROM: holds statements outside do { } while (0)
-src/htsback.c: ESC_URL: uses free name opt
-src/htsbase.h: Sleep: evaluates a twice
-src/htsbase.h: Sleep: holds statements outside do { } while (0)
 src/htsbundle.c: BUNDLE_FAIL: uses free name err
 src/htsbundle.c: PASTE_FAIL: uses free name done
 src/htsbundle.c: PASTE_FAIL: uses free name ok
@@ -24,8 +21,6 @@ src/htscache_selftest.c: CHECK_STR: uses free name fil
 src/htscache_selftest.c: CHECK_STR: uses free name selftest_tag
 src/htscache_selftest.c: JSON_IS: uses free name err
 src/htscache_selftest.c: JSON_IS: uses free name out
-src/htscharset.c: ADD_BYTE: uses free name dest
-src/htscharset.c: FREE_BUFFER: uses free name dest
 src/htscookie_selftest.c: HC_FAIL: uses free name err
 src/htscore.c: LOAD_IN_MEMORY_IF_NECESSARY: uses free name is_loaded_from_file
 src/htscore.c: LOAD_IN_MEMORY_IF_NECESSARY: uses free name opt
@@ -74,8 +69,6 @@ src/htsfilters_selftest.c: TRY: uses free name subject
 src/htsfilters_selftest.c: TRY: uses free name taken
 src/htsfilters_selftest.c: TRY: uses free name verdict
 src/htsfilters_selftest.c: TRY: uses free name warned
-src/htsftp.c: _T_SOC_close: evaluates soc twice
-src/htsftp.c: ftp_fail: evaluates R twice
 src/htsglobal.h: maximum: evaluates A twice
 src/htsglobal.h: maximum: evaluates B twice
 src/htsglobal.h: minimum: evaluates A twice
@@ -182,8 +175,6 @@ src/htssafe.h: strcpybuff: evaluates B twice
 src/htssafe.h: strncatbuff: evaluates A twice
 src/htssafe.h: strncatbuff: evaluates B twice
 src/htssafe.h: strncatbuff: evaluates N twice
-src/htsserver.c: SET_ERROR: uses free name NewLangList
-src/htsserver.c: SET_ERROR: uses free name error_redirect
 src/htssniff.c: SNIFF_RULE: uses free name op
 src/htsstrings.h: StringClear: evaluates BLK twice
 src/htsstrings.h: StringCopy: evaluates BLK twice
@@ -201,8 +192,6 @@ src/htsstrings.h: StringRoomTotal: evaluates BLK twice
 src/htsstrings.h: StringSetBuffer: evaluates BLK twice
 src/htsstrings.h: StringSetBuffer: evaluates STR twice
 src/htsstrings.h: StringSetLength: evaluates BLK twice
-src/htstools.c: FPUTC: uses free name buf
-src/htstools.c: FPUTS: uses free name buf
 src/htstools.h: rech_tageq: evaluates adr twice
 src/htstools.h: rech_tageq_at: evaluates adr twice
 src/htstools.h: rech_tageq_at: evaluates prevc twice
@@ -242,5 +231,3 @@ src/htswizard_selftest.c: WARNS: uses free name line
 src/htswizard_selftest.c: WARNS: uses free name log
 src/htswizard_selftest.c: WARNS: uses free name opt
 src/htswizard_selftest.c: WARNS: uses free name url
-src/md5.c: byteSwap: evaluates a twice
-src/md5.c: byteSwap: evaluates b twice
