@@ -126,6 +126,16 @@ static void store_entry(httrackp *opt, cache_back *cache, const char *adr,
   }
 }
 
+/* Report a read-back field that differs from `want`. Returns 1 if so. */
+static int field_differs(const char *adr, const char *fil, const char *name,
+                         const char *got, const char *want) {
+  if (strcmp(got, want) == 0)
+    return 0;
+  fprintf(stderr, "%s: %s%s: %s is '%s', expected '%s'\n", selftest_tag, adr,
+          fil, name, got, want);
+  return 1;
+}
+
 /* Read one entry back and check every field. Returns the mismatch count. */
 static int check_entry(httrackp *opt, cache_back *cache, const char *adr,
                        const char *fil, int statuscode, const char *msg,
@@ -142,27 +152,19 @@ static int check_entry(httrackp *opt, cache_back *cache, const char *adr,
   r = cache_read_ro(opt, cache, adr, fil, "",
                     hts_buf_at(locbuf, HTS_LOCATION_SIZE));
 
-#define CHECK_STR(field, want)                                                 \
-  do {                                                                         \
-    if (strcmp((field), (want)) != 0) {                                        \
-      fprintf(stderr, "%s: %s%s: " #field " is '%s', expected '%s'\n",         \
-              selftest_tag, adr, fil, (field), (want));                        \
-      fail++;                                                                  \
-    }                                                                          \
-  } while (0)
-
   if (r.statuscode != statuscode) {
     fprintf(stderr, "%s: %s%s: statuscode is %d, expected %d\n", selftest_tag,
             adr, fil, r.statuscode, statuscode);
     fail++;
   }
-  CHECK_STR(r.msg, msg);
-  CHECK_STR(r.contenttype, contenttype);
-  CHECK_STR(r.charset, charset);
-  CHECK_STR(r.lastmodified, lastmodified);
-  CHECK_STR(r.etag, etag);
-  CHECK_STR(locbuf, location);
-  CHECK_STR(r.cdispo, cdispo);
+  fail += field_differs(adr, fil, "r.msg", r.msg, msg);
+  fail += field_differs(adr, fil, "r.contenttype", r.contenttype, contenttype);
+  fail += field_differs(adr, fil, "r.charset", r.charset, charset);
+  fail +=
+      field_differs(adr, fil, "r.lastmodified", r.lastmodified, lastmodified);
+  fail += field_differs(adr, fil, "r.etag", r.etag, etag);
+  fail += field_differs(adr, fil, "locbuf", locbuf, location);
+  fail += field_differs(adr, fil, "r.cdispo", r.cdispo, cdispo);
 
   if (r.size != (LLint) body.len) {
     fprintf(stderr, "%s: %s%s: size is " LLintP ", expected %d\n", selftest_tag,
@@ -181,8 +183,6 @@ static int check_entry(httrackp *opt, cache_back *cache, const char *adr,
             selftest_tag, adr, fil);
     fail++;
   }
-
-#undef CHECK_STR
 
   if (r.adr != NULL) {
     freet(r.adr);
@@ -4654,6 +4654,17 @@ static int st_reconcile(httrackp *opt, int argc, char **argv) {
   return st_verdict("cache-reconcile", err);
 }
 
+/* Report when `src` escaped as JSON is not `want`. Returns 1 if so. */
+static int json_differs(String *out, const char *src, const char *want) {
+  StringClear(*out);
+  hts_json_string(out, src);
+  if (strcmp(StringBuff(*out), want) == 0)
+    return 0;
+  fprintf(stderr, "changes: %s -> %s, expected %s\n", src, StringBuff(*out),
+          want);
+  return 1;
+}
+
 /* --changes bucket accounting and JSON escaping (#714). */
 static int st_changes(httrackp *opt, int argc, char **argv) {
   String out = STRING_EMPTY;
@@ -4678,30 +4689,18 @@ static int st_changes(httrackp *opt, int argc, char **argv) {
   assertf(hts_changes_classify(HTS_TRUE, HTS_TRUE, HTS_FALSE, HTS_FALSE,
                                HTS_FALSE) == HTS_CHANGE_CHANGED);
 
-#define JSON_IS(SRC, WANT)                                                     \
-  do {                                                                         \
-    StringClear(out);                                                          \
-    hts_json_string(&out, SRC);                                                \
-    if (strcmp(StringBuff(out), WANT) != 0) {                                  \
-      fprintf(stderr, "changes: %s -> %s, expected %s\n", #SRC,                \
-              StringBuff(out), WANT);                                          \
-      err = 1;                                                                 \
-    }                                                                          \
-  } while (0)
-
-  JSON_IS("/a/b.html", "\"/a/b.html\"");
-  JSON_IS("a\"b\\c", "\"a\\\"b\\\\c\"");
-  JSON_IS("tab\there", "\"tab\\u0009here\"");
+  err |= json_differs(&out, "/a/b.html", "\"/a/b.html\"");
+  err |= json_differs(&out, "a\"b\\c", "\"a\\\"b\\\\c\"");
+  err |= json_differs(&out, "tab\there", "\"tab\\u0009here\"");
   /* Valid UTF-8 rides through; a lone Latin-1 byte, a truncated sequence and
      an overlong encoding of '/' each become U+FFFD rather than invalid JSON. */
-  JSON_IS("caf\xc3\xa9", "\"caf\xc3\xa9\"");
-  JSON_IS("caf\xe9", "\"caf\\ufffd\"");
-  JSON_IS("\xc3", "\"\\ufffd\"");
-  JSON_IS("\xc0\xaf", "\"\\ufffd\\ufffd\"");
+  err |= json_differs(&out, "caf\xc3\xa9", "\"caf\xc3\xa9\"");
+  err |= json_differs(&out, "caf\xe9", "\"caf\\ufffd\"");
+  err |= json_differs(&out, "\xc3", "\"\\ufffd\"");
+  err |= json_differs(&out, "\xc0\xaf", "\"\\ufffd\\ufffd\"");
   /* A UTF-16 surrogate half is well-formed UTF-8 by shape only. */
-  JSON_IS("\xed\xa0\x80", "\"\\ufffd\\ufffd\\ufffd\"");
+  err |= json_differs(&out, "\xed\xa0\x80", "\"\\ufffd\\ufffd\\ufffd\"");
 
-#undef JSON_IS
   StringFree(out);
   return st_verdict("changes self-test", err);
 }

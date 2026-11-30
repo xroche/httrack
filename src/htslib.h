@@ -278,7 +278,7 @@ HTS_STATIC HTS_RING char *getHtsOptBuff_(httrackp *opt) {
 }
 
 #define OPT_GET_BUFF(OPT)      ( getHtsOptBuff_(OPT) )
-#define OPT_GET_BUFF_SIZE(OPT) ( sizeof(opt->state.concat.buff[0]) )
+#define OPT_GET_BUFF_SIZE(OPT) (sizeof((OPT)->state.concat.buff[0]))
 #define OPT_GET_HTS_BUF(OPT)                                                   \
   hts_buf_at(OPT_GET_BUFF(OPT), OPT_GET_BUFF_SIZE(OPT))
 
@@ -1068,16 +1068,7 @@ void *hts_get_callback(t_hts_htmlcheck_callbacks * callbacks,
 #define PATH_SEPARATOR '/'
 #endif
 
-     /* clang-format off */
-/* One byte per column, so the four classes read side by side. Nothing down
-   to the next marker survives clang-format either. */
-#define  is_space(c)      ( ((c)==' ') || ((c)=='\"') || ((c)==10) || ((c)==13) || ((c)==9) || ((c)==12) || ((c)==11) || ((c)=='\'') )
-#define  is_realspace(c)  hts_isspace(c)
-#define  is_taborspace(c) ( ((c)==' ')                                          || ((c)==9)                             )
-#define  is_retorsep(c)   (                              ((c)==10) || ((c)==13) || ((c)==9)                                          )
-//HTS_INLINE int is_space(char);
-//HTS_INLINE int is_realspace(char);
-
+/* clang-format off */
 #define HTTP_IS_REDIRECT(code) ( \
      (code) == HTTP_MOVED_PERMANENTLY \
   || (code) == HTTP_FOUND               \
@@ -1105,6 +1096,34 @@ static HTS_INLINE HTS_UNUSED hts_boolean statuscode_is_internal(int code) {
   return code < 0;
 }
 
+/* Forces inlining of per-byte parser helpers, which gcc otherwise keeps out of
+   line (+0.4% instructions). */
+#if defined(__GNUC__)
+#define HTS_ALWAYS_INLINE inline __attribute__((always_inline))
+#elif defined(_MSC_VER)
+#define HTS_ALWAYS_INLINE __forceinline
+#else
+#define HTS_ALWAYS_INLINE inline
+#endif
+
+/* Does c end a word: blank, line break or quote? */
+static HTS_ALWAYS_INLINE HTS_UNUSED hts_boolean is_space(int c) {
+  return c == ' ' || c == '"' || c == '\n' || c == '\r' || c == '\t' ||
+         c == '\f' || c == '\v' || c == '\'';
+}
+
+#define is_realspace(c) hts_isspace(c)
+
+/* Is c a space or a tab? */
+static HTS_ALWAYS_INLINE HTS_UNUSED hts_boolean is_taborspace(int c) {
+  return c == ' ' || c == '\t';
+}
+
+/* Is c a line break or a tab? */
+static HTS_ALWAYS_INLINE HTS_UNUSED hts_boolean is_retorsep(int c) {
+  return c == '\n' || c == '\r' || c == '\t';
+}
+
 /* MSVC ships these POSIX functions under other names. Kept out of the installed
    headers: they would rewrite the same identifiers in a consumer's own code. */
 #ifdef _MSC_VER
@@ -1120,37 +1139,50 @@ static HTS_INLINE HTS_UNUSED hts_boolean statuscode_is_internal(int code) {
 /* Map the no-declared-type sentinel back to a real type for any header or
    record we EMIT or PERSIST, so "unknown/unknown" never reaches a consumer
    (a served Content-Type, a ProxyTrack .arc record, ...). */
-#define hts_effective_mime(m)                                                  \
-  (hts_streq_ci((m), HTS_UNKNOWN_MIME) ? HTS_HYPERTEXT_DEFAULT_MIME : (m))
+static HTS_INLINE HTS_UNUSED const char *hts_effective_mime(const char *m) {
+  return hts_streq_ci(m, HTS_UNKNOWN_MIME) ? HTS_HYPERTEXT_DEFAULT_MIME : m;
+}
 
-#define is_html_mime_type(a)                                                   \
-  (hts_streq_ci((a), "text/html") ||                                           \
-   hts_streq_ci((a), "application/xhtml+xml") ||                               \
-   hts_streq_ci((a), HTS_UNKNOWN_MIME) /* no declared type: treat as html */)
+static HTS_INLINE HTS_UNUSED hts_boolean is_html_mime_type(const char *a) {
+  return hts_streq_ci(a, "text/html") ||
+         hts_streq_ci(a, "application/xhtml+xml") ||
+         /* no declared type: treat as html */
+         hts_streq_ci(a, HTS_UNKNOWN_MIME);
+}
+
 /* Every JavaScript type we link-scan: IANA's text/javascript, which is what
    servers send and what our own table emits for .mjs, plus the legacy
    application spellings .js still maps to. */
-#define is_javascript_mime_type(a)                                             \
-  (hts_streq_ci((a), "text/javascript") ||                                     \
-   hts_streq_ci((a), "application/javascript") ||                              \
-   hts_streq_ci((a), "application/x-javascript") ||                            \
-   hts_streq_ci((a), "application/ecmascript"))
-#define is_hypertext_mime__(a)                                                 \
-  (is_html_mime_type(a) || is_javascript_mime_type(a) ||                       \
-   hts_streq_ci((a), "text/css") || hts_streq_ci((a), "image/svg+xml") ||      \
-   hts_streq_ci((a), "image/svg-xml") ||                                       \
-   hts_streq_ci((a), "application/x-authorware-map") ||                        \
-   hts_streq_ci((a), "application/rss+xml") ||                                 \
-   hts_streq_ci((a), "application/atom+xml"))
+static HTS_INLINE HTS_UNUSED hts_boolean
+is_javascript_mime_type(const char *a) {
+  return hts_streq_ci(a, "text/javascript") ||
+         hts_streq_ci(a, "application/javascript") ||
+         hts_streq_ci(a, "application/x-javascript") ||
+         hts_streq_ci(a, "application/ecmascript");
+}
+
+static HTS_INLINE HTS_UNUSED hts_boolean is_hypertext_mime__(const char *a) {
+  return is_html_mime_type(a) || is_javascript_mime_type(a) ||
+         hts_streq_ci(a, "text/css") || hts_streq_ci(a, "image/svg+xml") ||
+         hts_streq_ci(a, "image/svg-xml") ||
+         hts_streq_ci(a, "application/x-authorware-map") ||
+         hts_streq_ci(a, "application/rss+xml") ||
+         hts_streq_ci(a, "application/atom+xml");
+}
+
 /* Every spelling servers use for an m3u playlist, HLS's included. */
-#define is_playlist_mime_type(a)                                               \
-  (hts_streq_ci((a), "audio/x-mpegurl") ||                                     \
-   hts_streq_ci((a), "audio/mpegurl") ||                                       \
-   hts_streq_ci((a), "application/x-mpegurl") ||                               \
-   hts_streq_ci((a), "application/vnd.apple.mpegurl"))
+static HTS_INLINE HTS_UNUSED hts_boolean is_playlist_mime_type(const char *a) {
+  return hts_streq_ci(a, "audio/x-mpegurl") ||
+         hts_streq_ci(a, "audio/mpegurl") ||
+         hts_streq_ci(a, "application/x-mpegurl") ||
+         hts_streq_ci(a, "application/vnd.apple.mpegurl");
+}
+
 /* TODO: text/xml and application/xml, once their content is checked. */
-#define may_be_hypertext_mime__(a)                                             \
-  (hts_streq_ci((a), "audio/x-pn-realaudio") || is_playlist_mime_type(a))
+static HTS_INLINE HTS_UNUSED hts_boolean
+may_be_hypertext_mime__(const char *a) {
+  return hts_streq_ci(a, "audio/x-pn-realaudio") || is_playlist_mime_type(a);
+}
 
 /* Library internal definictions */
 #ifdef HTS_INTERNAL_BYTECODE

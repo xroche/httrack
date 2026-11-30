@@ -36,6 +36,14 @@ Please visit our Website: http://www.httrack.com
 #include <limits.h>
 #include <stdint.h>
 
+/* Flag `err`, and print the line, when a gate check does not hold. */
+static void gate_expect(int *err, hts_boolean ok, int line) {
+  if (!ok) {
+    printf("retry-after: FAIL line %d\n", line);
+    *err = 1;
+  }
+}
+
 /* The launch gate: a hold withholds launches, the cap decides how long, and a
    stop outranks both. 77 to skip when no slot table could be allocated. */
 static int st_retryafter_gate(httrackp *opt) {
@@ -55,48 +63,44 @@ static int st_retryafter_gate(httrackp *opt) {
   opt->max_retry_after = 60;
   opt->state.stop = 0;
 
-#define GATE_CHECK(cond)                                                       \
-  do {                                                                         \
-    if (!(cond)) {                                                             \
-      printf("retry-after: FAIL line %d: %s\n", __LINE__, #cond);              \
-      err = 1;                                                                 \
-    }                                                                          \
-  } while (0)
-
-  GATE_CHECK(back_pluggable_sockets_strict(sback, opt) > 0);
+  gate_expect(&err, back_pluggable_sockets_strict(sback, opt) > 0, __LINE__);
 
   back_set_retry_after(sback, opt, 30);
-  GATE_CHECK(sback->retry_after_until != 0);
+  gate_expect(&err, sback->retry_after_until != 0, __LINE__);
   /* the ask is in seconds: a hold scaled in milliseconds would be up already */
-  GATE_CHECK(sback->retry_after_until - mtime_local() > 25 * 1000);
-  GATE_CHECK(back_pluggable_sockets_strict(sback, opt) == 0);
+  gate_expect(&err, sback->retry_after_until - mtime_local() > 25 * 1000,
+              __LINE__);
+  gate_expect(&err, back_pluggable_sockets_strict(sback, opt) == 0, __LINE__);
 
   /* a shorter delay must not cut a hold already running */
   {
     const TStamp held = sback->retry_after_until;
 
     back_set_retry_after(sback, opt, 1);
-    GATE_CHECK(sback->retry_after_until == held);
+    gate_expect(&err, sback->retry_after_until == held, __LINE__);
   }
 
   /* 100000s clips to opt->max_retry_after. Loose bounds allow clock drift. */
-  GATE_CHECK(sback->retry_after_until - mtime_local() <= 45 * 1000);
+  gate_expect(&err, sback->retry_after_until - mtime_local() <= 45 * 1000,
+              __LINE__);
   back_set_retry_after(sback, opt, 100000);
-  GATE_CHECK(sback->retry_after_until - mtime_local() > 55 * 1000);
-  GATE_CHECK(sback->retry_after_until - mtime_local() <= 90 * 1000);
+  gate_expect(&err, sback->retry_after_until - mtime_local() > 55 * 1000,
+              __LINE__);
+  gate_expect(&err, sback->retry_after_until - mtime_local() <= 90 * 1000,
+              __LINE__);
 
   /* a stop outranks the hold, or the user's Ctrl-C waits out the delay */
   opt->state.stop = 1;
-  GATE_CHECK(back_pluggable_sockets_strict(sback, opt) > 0);
+  gate_expect(&err, back_pluggable_sockets_strict(sback, opt) > 0, __LINE__);
   opt->state.stop = 0;
-  GATE_CHECK(back_pluggable_sockets_strict(sback, opt) == 0);
+  gate_expect(&err, back_pluggable_sockets_strict(sback, opt) == 0, __LINE__);
 
   /* a cap of zero waives the wait entirely */
   sback->retry_after_until = 0;
   opt->max_retry_after = 0;
   back_set_retry_after(sback, opt, 30);
-  GATE_CHECK(sback->retry_after_until == 0);
-  GATE_CHECK(back_pluggable_sockets_strict(sback, opt) > 0);
+  gate_expect(&err, sback->retry_after_until == 0, __LINE__);
+  gate_expect(&err, back_pluggable_sockets_strict(sback, opt) > 0, __LINE__);
 
   /* --pause is the gate's other delay, and a stop outranks it the same way */
   {
@@ -107,18 +111,17 @@ static int st_retryafter_gate(httrackp *opt) {
     opt->pause_min_ms = opt->pause_max_ms = 60 * 1000;
     HTS_STAT.last_connect = mtime_local();
     HTS_STAT.last_request = 0;
-    GATE_CHECK(back_pluggable_sockets_strict(sback, opt) == 0);
+    gate_expect(&err, back_pluggable_sockets_strict(sback, opt) == 0, __LINE__);
     opt->state.stop = 1;
-    GATE_CHECK(back_pluggable_sockets_strict(sback, opt) > 0);
+    gate_expect(&err, back_pluggable_sockets_strict(sback, opt) > 0, __LINE__);
     opt->state.stop = 0;
-    GATE_CHECK(back_pluggable_sockets_strict(sback, opt) == 0);
+    gate_expect(&err, back_pluggable_sockets_strict(sback, opt) == 0, __LINE__);
     opt->pause_min_ms = pause_min_was;
     opt->pause_max_ms = 0;
     HTS_STAT.last_connect = connect_was;
     HTS_STAT.last_request = request_was;
   }
 
-#undef GATE_CHECK
   opt->debug = quiet;
   back_free(&sback);
   return err;

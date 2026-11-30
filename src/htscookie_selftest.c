@@ -758,11 +758,11 @@ static void cookie_fill_jar(t_cookie *jar) {
   }
 }
 
-#define HC_FAIL(msg)                                                           \
-  do {                                                                         \
-    printf("cookie-cap: FAIL (%s)\n", msg);                                    \
-    err = 1;                                                                   \
-  } while (0)
+/* Report one cookie-cap failure. Returns 1, the caller's new error state. */
+static int hc_fail(const char *msg) {
+  printf("cookie-cap: FAIL (%s)\n", msg);
+  return 1;
+}
 
 /* Rows for cookie_set_capped: it evicts only when the record does not fit and
    its host is at 50 records or 8 KB. */
@@ -784,50 +784,50 @@ static int cookie_hostcap_rows(void) {
   if (cookie_load_host(&jar, H, 80, "v") ||
       cookie_set_capped(&jar, "new", "v", H, "/", NULL) != 0 ||
       cookie_count_host(jar.data, H) != 81)
-    HC_FAIL("a cookie with room evicted records");
+    err = hc_fail("a cookie with room evicted records");
 
   /* Full jar, host with k records: at 49 the host is under its share. */
   for (k = 49; k <= 51; k++) {
     jar.data[0] = '\0';
     if (cookie_load_host(&jar, H, k, "v"))
-      HC_FAIL("setup");
+      err = hc_fail("setup");
     cookie_fill_jar(&jar);
     if (cookie_set_capped(&jar, "new", "v", H, "/", NULL) == 0) {
       if (k == 49 || cookie_find_exact(jar.data, "c000", H, "/") != NULL ||
           cookie_count_host(jar.data, H) != k)
-        HC_FAIL("a host at its count share lost the wrong records");
+        err = hc_fail("a host at its count share lost the wrong records");
     } else if (k != 49 || cookie_count_host(jar.data, H) != 49) {
-      HC_FAIL("a host at 50 records was refused or lost records");
+      err = hc_fail("a host at 50 records was refused or lost records");
     }
   }
 
   /* Several evictions for a bigger record; nothing of another host goes. */
   jar.data[0] = '\0';
   if (cookie_load_host(&jar, H, 60, "v") || cookie_load_host(&jar, G, 60, "v"))
-    HC_FAIL("setup");
+    err = hc_fail("setup");
   cookie_fill_jar(&jar);
   if (cookie_set_capped(&jar, "big", mid, H, "/", NULL) != 0 ||
       cookie_find_exact(jar.data, "c000", H, "/") != NULL ||
       cookie_count_host(jar.data, G) != 60 ||
       cookie_count_host(jar.data, H) >= 60)
-    HC_FAIL("a big record did not evict several of its own host only");
+    err = hc_fail("a big record did not evict several of its own host only");
 
   /* Re-setting the oldest name at the cap never evicts itself. */
   jar.data[0] = '\0';
   if (cookie_load_host(&jar, H, 60, "v"))
-    HC_FAIL("setup");
+    err = hc_fail("setup");
   cookie_fill_jar(&jar);
   if (cookie_set_capped(&jar, "c000", "v", H, "/", NULL) != 0 ||
       cookie_count_host(jar.data, H) != 60)
-    HC_FAIL("a same-size re-set at the cap lost records");
+    err = hc_fail("a same-size re-set at the cap lost records");
   if (cookie_set_capped(&jar, "c000", mid, H, "/", NULL) != 0 ||
       cookie_find_exact(jar.data, "c000", H, "/") == NULL)
-    HC_FAIL("a bigger re-set evicted the record it replaces");
+    err = hc_fail("a bigger re-set evicted the record it replaces");
 
   /* Eviction spares the first of two c000 cookies, so the set is stored. */
   jar.data[0] = '\0';
   if (cookie_load_host(&jar, H, 60, "v"))
-    HC_FAIL("setup");
+    err = hc_fail("setup");
   {
     const size_t end = strlen(jar.data);
 
@@ -837,13 +837,13 @@ static int cookie_hostcap_rows(void) {
   cookie_fill_jar(&jar);
   if (cookie_set_capped(&jar, "c000", mid, H, "/", NULL) != 0 ||
       cookie_find_exact(jar.data, "c000", H, "/") == NULL)
-    HC_FAIL("a jar with a duplicate record refused the re-set");
+    err = hc_fail("a jar with a duplicate record refused the re-set");
 
   /* A growing re-set at 50 records is stored, like a new 51st would be: the
      replaced record counts in its host, so the host evicts its oldest. */
   jar.data[0] = '\0';
   if (cookie_load_host(&jar, H, 50, "v"))
-    HC_FAIL("setup");
+    err = hc_fail("setup");
   cookie_fill_jar(&jar);
   {
     char *rec;
@@ -854,19 +854,20 @@ static int cookie_hostcap_rows(void) {
         (rec = cookie_find_exact(jar.data, "c000", H, "/")) == NULL ||
         strcmp(cookie_get(buf, sizeof(buf), rec, 6), grow) != 0 ||
         cookie_find_exact(jar.data, "c001", H, "/") != NULL)
-      HC_FAIL("a growing re-set at the cap was refused or evicted itself");
+      err =
+          hc_fail("a growing re-set at the cap was refused or evicted itself");
   }
 
   /* A flooding host cannot starve another: A fills the jar, B still stores. */
   jar.data[0] = '\0';
   if (cookie_load_host(&jar, H, 400, "v"))
-    HC_FAIL("setup");
+    err = hc_fail("setup");
   cookie_fill_jar(&jar);
   if (cookie_set_capped(&jar, "bnew", "v", G, "/", NULL) != 0 ||
       cookie_find_exact(jar.data, "bnew", G, "/") == NULL ||
       cookie_find_exact(jar.data, "c000", H, "/") != NULL ||
       cookie_find_exact(jar.data, "c001", H, "/") == NULL)
-    HC_FAIL("a host over its share did not make room for another host");
+    err = hc_fail("a host over its share did not make room for another host");
 
   /* A longer host that starts with another is a different host. */
   jar.data[0] = '\0';
@@ -876,7 +877,7 @@ static int cookie_hostcap_rows(void) {
       cookie_count_host(jar.data, "google.com") != 1 ||
       cookie_count_host(jar.data, "google.com.au") != 1 ||
       strstr(jar.data, "\tn\tmine") == NULL)
-    HC_FAIL("a host that extends another overwrote its cookie");
+    err = hc_fail("a host that extends another overwrote its cookie");
   {
     char name[16];
 
@@ -887,7 +888,7 @@ static int cookie_hostcap_rows(void) {
     }
     jar.max_len = 20000;
     if (cookie_find_exact(jar.data, "b", "bank.com", "/") == NULL)
-      HC_FAIL("a flood from bank.com.evil.net evicted bank.com");
+      err = hc_fail("a flood from bank.com.evil.net evicted bank.com");
   }
 
   /* A refused set leaves the jar byte for byte as it was. */
@@ -901,12 +902,12 @@ static int cookie_hostcap_rows(void) {
     huge[sizeof(huge) - 1] = '\0';
     jar.data[0] = '\0';
     if (cookie_load_host(&jar, H, 51, val))
-      HC_FAIL("setup");
+      err = hc_fail("setup");
     cookie_fill_jar(&jar);
     snap = strdupt(jar.data);
     if (cookie_set_capped(&jar, "huge", huge, H, "/", NULL) == 0 ||
         strcmp(jar.data, snap) != 0)
-      HC_FAIL("a refused set changed the jar");
+      err = hc_fail("a refused set changed the jar");
     freet(snap);
   }
 
@@ -919,12 +920,12 @@ static int cookie_hostcap_rows(void) {
     val[sizeof(val) - 1] = '\0';
     if (cookie_load_host(&jar, G, 55, "v") ||
         cookie_load_host(&jar, H, 60, val))
-      HC_FAIL("setup");
+      err = hc_fail("setup");
     cookie_fill_jar(&jar);
     if (cookie_set_capped(&jar, "x", "v", "c.example.org", "/", NULL) != 0 ||
         cookie_find_exact(jar.data, "c000", H, "/") != NULL ||
         cookie_find_exact(jar.data, "c000", G, "/") == NULL)
-      HC_FAIL("the largest host over its share did not lose first");
+      err = hc_fail("the largest host over its share did not lose first");
   }
 
   /* Two hosts over their share both give up room when one is not enough. */
@@ -935,7 +936,7 @@ static int cookie_hostcap_rows(void) {
     jar.data[0] = '\0';
     if (cookie_load_host(&jar, G, 52, "v") ||
         cookie_load_host(&jar, H, 52, "v"))
-      HC_FAIL("setup");
+      err = hc_fail("setup");
     cookie_fill_jar(&jar);
     slack = jar.max_len - strlen(jar.data);
     vlen = slack + 100 > 271 ? slack + 100 - 271 : 0;
@@ -944,7 +945,7 @@ static int cookie_hostcap_rows(void) {
     if (cookie_set_capped(&jar, "x", val, "c.example.org", "/", NULL) != 0 ||
         cookie_count_host(jar.data, G) >= 52 ||
         cookie_count_host(jar.data, H) >= 52)
-      HC_FAIL("one host over its share was asked for all the room");
+      err = hc_fail("one host over its share was asked for all the room");
   }
 
   /* Many hosts a little over their share: a set finishes, and keeps max_len. */
@@ -966,7 +967,7 @@ static int cookie_hostcap_rows(void) {
     big[sizeof(big) - 1] = '\0';
     (void) cookie_set_capped(&jar, "big", big, "h00.t", "/", NULL);
     if (strlen(jar.data) > jar.max_len)
-      HC_FAIL("a set past many hosts overran the jar");
+      err = hc_fail("a set past many hosts overran the jar");
     jar.max_len = 20000;
   }
 
@@ -975,12 +976,12 @@ static int cookie_hostcap_rows(void) {
   if (cookie_add(&jar, "p0", "v", H, "/a/b") != 0 ||
       cookie_add(&jar, "p1", "v", H, "/a/b") != 0 ||
       cookie_load_host(&jar, H, 48, "v"))
-    HC_FAIL("setup");
+    err = hc_fail("setup");
   cookie_fill_jar(&jar);
   if (cookie_set_capped(&jar, "new", "v", H, "/", NULL) != 0 ||
       cookie_find_exact(jar.data, "c000", H, "/") != NULL ||
       cookie_find_exact(jar.data, "p0", H, "/a/b") == NULL)
-    HC_FAIL("the shortest-path record was not evicted first");
+    err = hc_fail("the shortest-path record was not evicted first");
 
   /* A leading dot names the same host, so 50 such records put H at its share.
    */
@@ -994,7 +995,7 @@ static int cookie_hostcap_rows(void) {
   cookie_fill_jar(&jar);
   if (cookie_set_capped(&jar, "new", "v", H, "/", NULL) != 0 ||
       cookie_find_exact(jar.data, "d00", H, "/") != NULL)
-    HC_FAIL("a dotted host was not counted as the setter's host");
+    err = hc_fail("a dotted host was not counted as the setter's host");
 
   /* Byte share: one 2.9 KB record leaves the host under 8 KB, three do not. */
   for (k = 1; k <= 3; k++) {
@@ -1006,14 +1007,15 @@ static int cookie_hostcap_rows(void) {
 
       snprintf(name, sizeof(name), "b%d", i);
       if (cookie_add(&jar, name, fat, H, "/") != 0)
-        HC_FAIL("setup");
+        err = hc_fail("setup");
     }
     cookie_fill_jar(&jar);
     if (cookie_set_capped(&jar, "bnew", fat, H, "/", NULL) == 0) {
       if (k < 2 || cookie_find_exact(jar.data, "b0", H, "/") != NULL)
-        HC_FAIL("a host over its byte share lost the wrong record");
+        err = hc_fail("a host over its byte share lost the wrong record");
     } else if (k >= 2 || cookie_find_exact(jar.data, "b0", H, "/") == NULL) {
-      HC_FAIL("a host under its byte share was evicted or a fit was refused");
+      err = hc_fail(
+          "a host under its byte share was evicted or a fit was refused");
     }
   }
   return err;
