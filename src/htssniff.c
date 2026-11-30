@@ -227,102 +227,86 @@ static hts_boolean sniff_eval(sniff_op op, hts_span s, const char *name) {
   const hts_span mime = hts_span_of(name);
   const unsigned char *const d = (const unsigned char *) s.p;
   const size_t n = s.len;
+  /* KNOWN only asks whether a rule names this MIME, so it skips the bytes */
+  const hts_boolean known = op == SNIFF_QUERY_KNOWN;
   size_t i;
 
-/* KNOWN short-circuits; MATCH tests the magic */
-#define SNIFF_RULE(cond)                                                       \
-  do {                                                                         \
-    if (op == SNIFF_QUERY_KNOWN)                                               \
-      return HTS_TRUE;                                                         \
-    if (cond)                                                                  \
-      return HTS_TRUE;                                                         \
-  } while (0)
-
   for (i = 0; sniff_table[i].mime != NULL; i++) {
-    if (mime_is(mime, sniff_table[i].mime)) {
-      SNIFF_RULE(has_bytes(s, sniff_table[i].off, sniff_table[i].bytes,
-                           sniff_table[i].len));
-    }
+    if (mime_is(mime, sniff_table[i].mime) &&
+        (known || has_bytes(s, sniff_table[i].off, sniff_table[i].bytes,
+                            sniff_table[i].len)))
+      return HTS_TRUE;
   }
-  if (mime_in(zip_mimes, mime) || mime_in_prefix(zip_mime_prefixes, mime)) {
-    SNIFF_RULE(has_bytes(s, 0, "PK\3\4", 4) || has_bytes(s, 0, "PK\5\6", 4));
-  }
-  if (mime_in(ole_mimes, mime)) {
-    SNIFF_RULE(has_bytes(s, 0, "\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", 8));
-  }
-  if (mime_in(tar_mimes, mime)) {
-    SNIFF_RULE(has_bytes(s, 257, "ustar", 5));
-  }
-  if (mime_in(ogg_mimes, mime)) {
-    SNIFF_RULE(has_bytes(s, 0, "OggS\0", 5));
-  }
-  if (mime_in(ebml_mimes, mime)) {
-    SNIFF_RULE(has_bytes(s, 0, "\x1a\x45\xdf\xa3", 4));
-  }
-  if (mime_in(bmff_mimes, mime)) {
-    SNIFF_RULE(has_bytes(s, 4, "ftyp", 4));
-  }
-  if (mime_in(avif_mimes, mime)) {
-    SNIFF_RULE(has_bytes(s, 4, "ftypavif", 8) ||
-               has_bytes(s, 4, "ftypavis", 8));
-  }
-  if (mime_in(heic_mimes, mime)) {
-    SNIFF_RULE(has_bytes(s, 4, "ftyphei", 7) || has_bytes(s, 4, "ftyphev", 7) ||
-               has_bytes(s, 4, "ftypmif1", 8) ||
-               has_bytes(s, 4, "ftypmsf1", 8));
-  }
-  if (mime_in(asf_mimes, mime)) {
-    SNIFF_RULE(has_bytes(s, 0, "\x30\x26\xb2\x75\x8e\x66\xcf\x11", 8));
-  }
-  if (mime_is(mime, "audio/x-wav")) {
-    SNIFF_RULE(has_bytes(s, 0, "RIFF", 4) && has_bytes(s, 8, "WAVE", 4));
-  }
-  if (mime_is(mime, "video/x-msvideo")) {
-    SNIFF_RULE(has_bytes(s, 0, "RIFF", 4) && has_bytes(s, 8, "AVI ", 4));
-  }
-  if (mime_is(mime, "image/webp")) {
-    SNIFF_RULE(has_bytes(s, 0, "RIFF", 4) && has_bytes(s, 8, "WEBPVP", 6));
-  }
-  if (mime_is(mime, "image/x-portable-anymap")) {
-    SNIFF_RULE(n >= 2 && d[0] == 'P' && d[1] >= '1' && d[1] <= '6');
-  }
-  if (mime_is(mime, "audio/x-aiff")) {
-    SNIFF_RULE(has_bytes(s, 0, "FORM", 4) &&
-               (has_bytes(s, 8, "AIFF", 4) || has_bytes(s, 8, "AIFC", 4)));
-  }
-  if (mime_is(mime, "audio/mpeg")) {
-    /* MPEG audio frame sync (11 bits), valid layer and bitrate fields */
-    SNIFF_RULE(n >= 2 && d[0] == 0xff && (d[1] & 0xe0) == 0xe0 &&
-               (d[1] & 0x06) != 0);
-  }
-  if (mime_is(mime, "audio/aac")) {
-    /* ADTS sync */
-    SNIFF_RULE(n >= 2 && d[0] == 0xff && (d[1] & 0xf6) == 0xf0);
-  }
-  if (mime_is(mime, "video/mp2t")) {
-    SNIFF_RULE(n >= 1 && d[0] == 0x47 && (n <= 188 || d[188] == 0x47));
-  }
-  if (mime_in(xml_mimes, mime)) {
-    SNIFF_RULE(has_text_prefix(s, "<?xml"));
-  }
-  if (mime_in(svg_mimes, mime)) {
-    SNIFF_RULE(has_text_prefix(s, "<svg") ||
-               has_text_prefix(s, "<!DOCTYPE svg"));
-  }
-  if (mime_in(html_mimes, mime)) {
-    SNIFF_RULE(has_text_prefix(s, "<!DOCTYPE") || has_text_prefix(s, "<html") ||
-               has_text_prefix(s, "<head"));
-  }
-  if (mime_in(pem_mimes, mime)) {
-    SNIFF_RULE(has_text_prefix(s, "-----BEGIN"));
-  }
-  if (is_playlist_mime_type(name)) {
-    SNIFF_RULE(has_text_prefix(s, "#EXTM3U"));
-  }
-  if (mime_is(mime, "text/x-vcard")) {
-    SNIFF_RULE(has_text_prefix(s, "BEGIN:VCARD"));
-  }
-#undef SNIFF_RULE
+  if ((mime_in(zip_mimes, mime) || mime_in_prefix(zip_mime_prefixes, mime)) &&
+      (known || has_bytes(s, 0, "PK\3\4", 4) || has_bytes(s, 0, "PK\5\6", 4)))
+    return HTS_TRUE;
+  if (mime_in(ole_mimes, mime) &&
+      (known || has_bytes(s, 0, "\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", 8)))
+    return HTS_TRUE;
+  if (mime_in(tar_mimes, mime) && (known || has_bytes(s, 257, "ustar", 5)))
+    return HTS_TRUE;
+  if (mime_in(ogg_mimes, mime) && (known || has_bytes(s, 0, "OggS\0", 5)))
+    return HTS_TRUE;
+  if (mime_in(ebml_mimes, mime) &&
+      (known || has_bytes(s, 0, "\x1a\x45\xdf\xa3", 4)))
+    return HTS_TRUE;
+  if (mime_in(bmff_mimes, mime) && (known || has_bytes(s, 4, "ftyp", 4)))
+    return HTS_TRUE;
+  if (mime_in(avif_mimes, mime) && (known || has_bytes(s, 4, "ftypavif", 8) ||
+                                    has_bytes(s, 4, "ftypavis", 8)))
+    return HTS_TRUE;
+  if (mime_in(heic_mimes, mime) &&
+      (known || has_bytes(s, 4, "ftyphei", 7) ||
+       has_bytes(s, 4, "ftyphev", 7) || has_bytes(s, 4, "ftypmif1", 8) ||
+       has_bytes(s, 4, "ftypmsf1", 8)))
+    return HTS_TRUE;
+  if (mime_in(asf_mimes, mime) &&
+      (known || has_bytes(s, 0, "\x30\x26\xb2\x75\x8e\x66\xcf\x11", 8)))
+    return HTS_TRUE;
+  if (mime_is(mime, "audio/x-wav") &&
+      (known || (has_bytes(s, 0, "RIFF", 4) && has_bytes(s, 8, "WAVE", 4))))
+    return HTS_TRUE;
+  if (mime_is(mime, "video/x-msvideo") &&
+      (known || (has_bytes(s, 0, "RIFF", 4) && has_bytes(s, 8, "AVI ", 4))))
+    return HTS_TRUE;
+  if (mime_is(mime, "image/webp") &&
+      (known || (has_bytes(s, 0, "RIFF", 4) && has_bytes(s, 8, "WEBPVP", 6))))
+    return HTS_TRUE;
+  if (mime_is(mime, "image/x-portable-anymap") &&
+      (known || (n >= 2 && d[0] == 'P' && d[1] >= '1' && d[1] <= '6')))
+    return HTS_TRUE;
+  if (mime_is(mime, "audio/x-aiff") &&
+      (known || (has_bytes(s, 0, "FORM", 4) &&
+                 (has_bytes(s, 8, "AIFF", 4) || has_bytes(s, 8, "AIFC", 4)))))
+    return HTS_TRUE;
+  /* MPEG audio frame sync (11 bits), valid layer and bitrate fields */
+  if (mime_is(mime, "audio/mpeg") &&
+      (known ||
+       (n >= 2 && d[0] == 0xff && (d[1] & 0xe0) == 0xe0 && (d[1] & 0x06) != 0)))
+    return HTS_TRUE;
+  /* ADTS sync */
+  if (mime_is(mime, "audio/aac") &&
+      (known || (n >= 2 && d[0] == 0xff && (d[1] & 0xf6) == 0xf0)))
+    return HTS_TRUE;
+  if (mime_is(mime, "video/mp2t") &&
+      (known || (n >= 1 && d[0] == 0x47 && (n <= 188 || d[188] == 0x47))))
+    return HTS_TRUE;
+  if (mime_in(xml_mimes, mime) && (known || has_text_prefix(s, "<?xml")))
+    return HTS_TRUE;
+  if (mime_in(svg_mimes, mime) && (known || has_text_prefix(s, "<svg") ||
+                                   has_text_prefix(s, "<!DOCTYPE svg")))
+    return HTS_TRUE;
+  if (mime_in(html_mimes, mime) &&
+      (known || has_text_prefix(s, "<!DOCTYPE") ||
+       has_text_prefix(s, "<html") || has_text_prefix(s, "<head")))
+    return HTS_TRUE;
+  if (mime_in(pem_mimes, mime) && (known || has_text_prefix(s, "-----BEGIN")))
+    return HTS_TRUE;
+  if (is_playlist_mime_type(name) && (known || has_text_prefix(s, "#EXTM3U")))
+    return HTS_TRUE;
+  if (mime_is(mime, "text/x-vcard") &&
+      (known || has_text_prefix(s, "BEGIN:VCARD")))
+    return HTS_TRUE;
   return HTS_FALSE;
 }
 

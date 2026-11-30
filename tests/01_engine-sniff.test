@@ -52,6 +52,7 @@ chk video/x-ms-wmv hex:3026B2758E66CF11 "$yes"
 
 # archives; zip magic covers the office-container families
 chk application/zip hex:504B0304 "$yes"
+chk application/zip hex:D0CF11E0A1B11AE1 "$no" # OLE bytes are not a zip
 chk application/vnd.openxmlformats-officedocument.wordprocessingml.document hex:504B0304 "$yes"
 chk application/vnd.oasis.opendocument.text hex:504B0304 "$yes"
 chk application/msword hex:D0CF11E0A1B11AE1 "$yes"
