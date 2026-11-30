@@ -407,14 +407,6 @@ static hts_boolean tmpl_catn(hts_buf d, const char *s, size_t n) {
 
 static void tmpl_cat(hts_buf d, const char *s) { tmpl_catn(d, s, SIZE_MAX); }
 
-static void tmpl_catc(hts_buf d, char c) {
-  char s[2];
-
-  s[0] = c;
-  s[1] = '\0';
-  tmpl_catn(d, s, 1);
-}
-
 hts_boolean url_query_value(const char *url, const char *name, hts_buf dst) {
   const char *const query = strchr(url, '?');
   hts_query_field f;
@@ -800,6 +792,21 @@ static void tmpl_addn(tmpl_out *t, const char *s, size_t n) {
 }
 
 static void tmpl_add(tmpl_out *t, const char *s) { tmpl_addn(t, s, SIZE_MAX); }
+
+/* Template text goes to the tail, so a later cut keeps it. */
+static void tmpl_tailn(tmpl_out *t, const char *s, size_t n) {
+  tmpl_catn(t->tail, s, n);
+}
+
+static void tmpl_tail(tmpl_out *t, const char *s) {
+  tmpl_tailn(t, s, SIZE_MAX);
+}
+
+static void tmpl_tailc(tmpl_out *t, char c) {
+  const char s[2] = {c, '\0'};
+
+  tmpl_tailn(t, s, 1);
+}
 
 /* Indexes protocol_str[] in url_savename(). */
 typedef enum save_protocol {
@@ -1485,23 +1492,23 @@ int url_savename(lien_adrfilsave *const afs,
               a++;
             }
             if (url_query_value(fil_complete, name[0], HTS_BUF(value))) {
-              tmpl_cat(t.tail, name[1]); /* prefix */
+              tmpl_tail(&t, name[1]); /* prefix */
               d = value[0] != '\0'
                       ? unescape_http(catbuff, sizeof(catbuff), value)
                       : NULL;
               if (d && *d) {
                 tmpl_add(&t, d); /* value */
               } else {
-                tmpl_cat(t.tail, name[3]); /* empty replacement if any */
+                tmpl_tail(&t, name[3]); /* empty replacement if any */
               }
-              tmpl_cat(t.tail, name[2]); /* suffix */
+              tmpl_tail(&t, name[2]); /* suffix */
             } else {
-              tmpl_cat(t.tail, name[4]); /* not found replacement if any */
+              tmpl_tail(&t, name[4]); /* not found replacement if any */
             }
           }
           break;
         case '%':
-          tmpl_catc(t.tail, '%');
+          tmpl_tailc(&t, '%');
           break;
         case 'n': // name without extension
         case 'N': // name with extension
@@ -1521,19 +1528,19 @@ int url_savename(lien_adrfilsave *const afs,
             save_keep_clipped_name(HTS_BUF(afs->save), nom_pos);
           if (tok == 'n')
             break;
-          tmpl_catc(t.tail, '.');
+          tmpl_tailc(&t, '.');
           HTS_FALLTHROUGH;
         case 't': // extension
           if (dot_pos) {
             if (!short_ver)
-              tmpl_cat(t.tail, dot_pos + 1);
+              tmpl_tail(&t, dot_pos + 1);
             else
-              tmpl_catn(t.tail, dot_pos + 1, 3);
+              tmpl_tailn(&t, dot_pos + 1, 3);
           } else {
             if (!short_ver)
-              tmpl_cat(t.tail, &DEFAULT_EXT[1]); // skip the leading dot
+              tmpl_tail(&t, &DEFAULT_EXT[1]); // skip the leading dot
             else
-              tmpl_cat(t.tail, &DEFAULT_EXT_SHORT[1]); // skip the leading dot
+              tmpl_tail(&t, &DEFAULT_EXT_SHORT[1]); // skip the leading dot
           }
           break;
         case 'p': // path without trailing /
@@ -1584,7 +1591,7 @@ int url_savename(lien_adrfilsave *const afs,
           tmpl_cat(HTS_BUF(buff), adr);
           tmpl_cat(HTS_BUF(buff), fil_complete);
           domd5mem(hts_span_of(buff), HTS_BUF(digest), HTS_TRUE);
-          tmpl_cat(t.tail, digest);
+          tmpl_tail(&t, digest);
         } break;
         case 'Q':
         case 'q': /* query MD5 (128-bits/16-bits)
@@ -1592,12 +1599,12 @@ int url_savename(lien_adrfilsave *const afs,
         {
           char md5[32 + 2];
 
-          tmpl_catn(t.tail, url_md5(HTS_BUF(md5), fil_complete),
-                    (tok == 'Q') ? 32 : 4);
+          tmpl_tailn(&t, url_md5(HTS_BUF(md5), fil_complete),
+                     (tok == 'Q') ? 32 : 4);
         } break;
         case 'r':
         case 'R':              // protocol
-          tmpl_cat(t.tail, protocol_str[protocol]);
+          tmpl_tail(&t, protocol_str[protocol]);
           break;
 
           /* Patch by Juan Fco Rodriguez to get the full query string */
@@ -1613,7 +1620,7 @@ int url_savename(lien_adrfilsave *const afs,
 
         }
       } else
-        tmpl_catc(t.tail, *a++);
+        tmpl_tailc(&t, *a++);
     }
     tmpl_flush(&t);
     /* %n of a dotfile like ".y" is empty: keep a file name (#2249) */
@@ -1663,7 +1670,7 @@ int url_savename(lien_adrfilsave *const afs,
         strcatbuff(afs->save, "/");
         freet(idna);
       } else {
-        strcatbuff(afs->save, "web/");       // répertoire général
+        strcatbuff(afs->save, "web/");
       }
     }
     // si un html à coup sûr
@@ -1680,7 +1687,7 @@ int url_savename(lien_adrfilsave *const afs,
 
     switch (opt->savename_type % 100) {
     case 4:
-    case 5:{                   // séparer par types
+    case 5: { // one directory per file type
       const char *a = hts_lastcharptr(fil);
 
       // passer structures
@@ -1704,10 +1711,8 @@ int url_savename(lien_adrfilsave *const afs,
                               a + 1);
         strcatbuff(afs->save, "/");
       }
-        /*strcatbuff(save,a); */
       add_standard_name(afs, dot_pos, nom_pos, fil_complete);
-      }
-      break;
+    } break;
     case 99:{                  // 'codé' .. c'est un gadget
         size_t i;
         size_t j;
@@ -1739,12 +1744,9 @@ int url_savename(lien_adrfilsave *const afs,
         if (a != NULL) {
           save_append_tail(HTS_BUF(afs->save), a);
         }
-      }
-      break;
-    default:{                  // noms sans les noms des répertoires
-      // ne garder que le nom, pas la structure
+    } break;
+    default: // the file name alone, without its directories
       add_standard_name(afs, dot_pos, nom_pos, fil_complete);
-      }
       break;
     }
 

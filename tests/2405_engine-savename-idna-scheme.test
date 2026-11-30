@@ -6,15 +6,29 @@ set -euo pipefail
 . "${0%"${0##*/}"}./testlib.sh"
 
 # Decode a punycode host even when a scheme or a login precedes it.
-idna() { selftest_queue "savename: /dev/null/$2/p.html" savename /p.html text/html "adr=$1"; }
+# The default layout and an -N %h template must name the host alike.
+idna() {
+    selftest_queue "savename: /dev/null/$2/p.html" savename /p.html text/html \
+        "adr=$1"
+    selftest_queue "savename: /dev/null/$2/p.html" savename /p.html text/html \
+        "adr=$1" 'userdef=%h/%n.%t'
+}
+rep() { printf "%0${2}d" 0 | sed "s/0/$1/g"; } # rep STR COUNT
 
 idna 'www.example.xn--p1ai' 'www.example.рф'
 idna 'http://www.example.xn--p1ai' 'www.example.рф'
 idna 'https://www.example.xn--p1ai' 'www.example.рф'
 idna 'https://user:pw@xn--bcher-kva.ch' 'bücher.ch'
 idna 'https://www.example.com' 'www.example.com'
-# A decode too long for the host bound keeps the ASCII form.
-long=xn--$(printf '%0600d' 0 | tr '0' a)
+idna 'ftp://xn--bcher-kva.ch' 'xn--bcher-kva.ch' # only HTTP(S) decodes
+
+# A decode of HTS_URLMAXSIZE bytes or more keeps the ASCII form.
+long=xn--$(rep a 600)
 idna "$long" "$long"
+# Five labels of 100 'ü' (200 bytes each) and a padding label: 1023 bytes, then 1024.
+a5="$(rep "xn--td$(rep a 100)." 5)"
+u5="$(rep "$(rep ü 100)." 5)"
+idna "${a5}$(rep x 18)" "${u5}$(rep x 18)"
+idna "${a5}$(rep x 19)" "${a5}$(rep x 19)"
 
 selftest_run_queued
