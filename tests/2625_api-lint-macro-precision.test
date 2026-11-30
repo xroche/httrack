@@ -25,6 +25,7 @@ files = {
 extern int hook_count;
 extern int shadowed;
 extern int pshadow;
+extern int g_comma, g_struct;
 #define QUIET(x) (sizeof(x) + sizeof(__typeof__(x)))
 #define LOUD(x) lint_f(x)
 #define FmtP "%" PRId64
@@ -44,6 +45,9 @@ extern int pshadow;
 #define hook_ok(v) lint_f(hook_count, v)
 #define shadow_bad(v) lint_f(shadowed, v)
 #define pshadow_bad(v) lint_f(pshadow, v)
+#define comma_bad(v) lint_f(g_comma, v)
+#define struct_bad(v) lint_f(g_struct, v)
+#define twice_t(n_t) lint_f((n_t) + (n_t))
 #define DECL_OK(N, T) struct N { T *fun; } N
 #define DECL_BAD(N) struct N { int fun; } N; lint_f(N)
 #define INIT_OK(f) {offsetof(lint_t, f), sizeof(f)}
@@ -55,6 +59,8 @@ static int counter;
 enum { delimiter = 0x2D, other };
 int lint_fn(void) { int local_n = 0; return local_n; }
 int lint_sh(int pshadow) { int shadowed = pshadow; return shadowed; }
+int lint_c1(void) { int a = 0, g_comma = a; return g_comma; }
+int lint_c2(void) { struct lint_s g_struct; return g_struct.a; }
 #define enum_ok(c) ((c) == delimiter + other)
 #define global_ok(c) ((c) + counter)
 #define local_bad(c) ((c) + local_n)
@@ -74,12 +80,15 @@ want='a.h: DECL_BAD: holds statements outside do { } while (0)
 a.h: INIT_BAD: holds statements outside do { } while (0)
 a.h: INIT_FREE: uses free name back
 a.h: cast_bad: evaluates x twice
+a.h: comma_bad: uses free name g_comma
 a.h: drop_bad: evaluates x twice
 a.h: fmt_bad: uses free name Var
 a.h: loud_bad: evaluates x twice
 a.h: paste_bad: evaluates x twice
 a.h: pshadow_bad: uses free name pshadow
 a.h: shadow_bad: uses free name shadowed
+a.h: struct_bad: uses free name g_struct
+a.h: twice_t: evaluates n_t twice
 b.c: local_bad: uses free name local_n
 c.c: elsewhere_bad: uses free name counter'
 test "${out}" = "${want}" || fail "wrong macro findings:

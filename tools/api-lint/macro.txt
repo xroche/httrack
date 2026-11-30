@@ -38,6 +38,7 @@ src/htsbundle.c: PASTE_FAIL: uses free name result
 src/htscache_selftest.c: CHECK_STR: uses free name adr
 src/htscache_selftest.c: CHECK_STR: uses free name fail
 src/htscache_selftest.c: CHECK_STR: uses free name fil
+src/htscache_selftest.c: CHECK_STR: uses free name selftest_tag
 src/htscache_selftest.c: JSON_IS: uses free name err
 src/htscache_selftest.c: JSON_IS: uses free name out
 src/htscharset.c: ADD_BYTE: uses free name dest
@@ -145,6 +146,7 @@ src/htslib.h: is_space: evaluates c twice
 src/htslib.h: is_taborspace: evaluates c twice
 src/htslib.h: may_be_hypertext_mime__: evaluates a twice
 src/htslib_selftest.c: CHAIN_PREV: uses free name carg
+src/htslib_selftest.c: CHAIN_PREV: uses free name chain_hits
 src/htslib_selftest.c: CHECK: uses free name err
 src/htslib_selftest.c: CHECK: uses free name err
 src/htslib_selftest.c: FMT: holds statements outside do { } while (0)
@@ -226,6 +228,7 @@ src/htssafe.h: strcpybuff: evaluates B twice
 src/htssafe.h: strncatbuff: evaluates A twice
 src/htssafe.h: strncatbuff: evaluates B twice
 src/htssafe.h: strncatbuff: evaluates N twice
+src/htsserver.c: SET_ERROR: uses free name NewLangList
 src/htsserver.c: SET_ERROR: uses free name error_redirect
 src/htssniff.c: SNIFF_RULE: uses free name op
 src/htsstrings.h: StringClear: evaluates BLK twice

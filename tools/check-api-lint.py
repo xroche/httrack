@@ -355,14 +355,14 @@ def generic_uses(text, named, types, declared, quiet=()):
 CAST_HEAD = re.compile(r"\(\s*((?:(?:const|volatile|struct|union|enum)\s+)*)(\w+)")
 
 
-def cast_spans(body, types):
+def cast_spans(body, types, named=()):
     """Return the spans of the parenthesized types of casts, which evaluate
     nothing."""
     found = []
     for m in CAST_HEAD.finditer(body):
         if re.search(r"[\w\]]\s*$", body[: m.start()]):
             continue  # a call's arguments
-        if not (
+        if m.group(2) in named or not (
             re.search(r"struct|union|enum", m.group(1)) or is_type(m.group(2), types)
         ):
             continue
@@ -376,7 +376,7 @@ def idents(body, named, types, declared, quiet=()):
     """Return (evaluated parameter uses, free names) of a macro body, where
     quiet names the macros that evaluate none of their arguments."""
     unevaluated = list(spans(body, UNEVALUATED + tuple(quiet)))
-    unevaluated += cast_spans(body, types)
+    unevaluated += cast_spans(body, types, named)
     attributes = list(spans(body, ("__attribute__", "__declspec")))
     generics = []
     for a, b in spans(body, ("_Generic",)):
@@ -548,31 +548,40 @@ def quiet_macros(defs, types):
         hint = re.compile(r"\b(%s)\s*\(" % "|".join(sorted(new)))
 
 
-def tree_locals(files, types, names):
-    """Find which of names a function of the tree declares as a local or a
-    parameter, since such a local shadows the global."""
+def declarator_at(code, at):
+    """Tell whether the name at code[at] may be declared there, as after a type
+    word, a *, a comma or a parenthesis, which a macro may also expand to."""
+    if re.match(r"[\w.>]", code[at - 1 : at]):
+        return False
+    before = code[max(0, at - 64) : at].rstrip()
+    word = re.search(r"(?<![.>])\b(\w+)$", before)
+    if word:
+        return word.group(1) not in ("return", "case", "sizeof", "else", "goto")
+    return before.endswith(("*", ",", "(", ")"))
+
+
+def tree_locals(files, names):
+    """Find which of names a function of the tree may declare as a local or a
+    parameter, since such a local shadows the global. A doubt counts as one."""
     found = set()
     for code in files.values():
-        here = sorted(n for n in names if n in code)
+        here = [n for n in names - found if n in code]
         if not here:
             continue
         starts, ends = [], []
         for start, head, body in top_level(code):
-            if body is not None:
+            if body is not None or "(" in head:  # a K&R head ends with a ;
+                body = body or ""
                 starts.append(start)
                 ends.append(start + len(head) + len(body))
         # A literal-first pattern per name searches far faster than \b(a|b).
         for name in here:
-            for m in re.finditer(re.escape(name) + r"\b\s*[=;,\[)]", code):
+            tail = r"\b\s*(?:__attribute__\s*\(\(.*?\)\)\s*)?[=;,\[)]"
+            for m in re.finditer(re.escape(name) + tail, code):
                 k = bisect.bisect_right(starts, m.start()) - 1
-                if k < 0 or m.start() >= ends[k]:
-                    continue  # a file-scope declaration
-                decl = re.search(
-                    r"(?<!\w)(\w+)[\s*]+(?:const\s+)?$",
-                    code[max(0, m.start() - 64) : m.start()],
-                )
-                if decl and is_type(decl.group(1), types):
+                if k >= 0 and m.start() < ends[k] and declarator_at(code, m.start()):
                     found.add(name)
+                    break
     return found
 
 
@@ -589,7 +598,7 @@ def macro_bound_names(files, defs, types):
     read = {
         w for versions in defs.values() for _, b in versions for w in IDENT.findall(b)
     }
-    shadowed = tree_locals(files, types, read & shared.union(*scoped.values()))
+    shadowed = tree_locals(files, read & shared.union(*scoped.values()))
     closed = closed_macros(defs, types)
     return {
         path: frozenset((names | shared) - shadowed | closed)
