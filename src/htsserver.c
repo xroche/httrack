@@ -1405,14 +1405,22 @@ static hts_boolean grow_buffer(char **buf, size_t *size, size_t len) {
   return HTS_TRUE;
 }
 
+/* A request's method; NONE once refused, and a POST is answered with a
+   redirect. */
+typedef enum smallserver_method {
+  SMALLSERVER_NONE = 0,
+  SMALLSERVER_GET = 1,
+  SMALLSERVER_POST = 2,
+  SMALLSERVER_HEAD = 10
+} smallserver_method;
+
 /* One request, as read and checked; zeroed for each connection. */
 typedef struct smallserver_request {
   T_SOC soc;
   /* When reads on this request give up. */
   time_t deadline;
   char line1[1024];
-  /* 1 GET, 2 POST, 10 HEAD; 0 once refused or for any other method. */
-  int meth;
+  smallserver_method meth;
   /* meth is rewritten later, so HEAD needs its own flag */
   hts_boolean is_head;
   /* The request proved it holds the session id. */
@@ -1517,25 +1525,25 @@ static void read_post_body(smallserver_request *req, LLint length,
   hts_boolean too_large = length > (LLint) SMALLSERVER_BODY_MAX;
 
   if (bad_length) {
-    req->meth = 0;
+    req->meth = SMALLSERVER_NONE;
     req->denied_status = "400 Bad Request";
     req->denied = "Invalid Content-length.";
   } else if (too_large || !grow_buffer(body, body_size, want)) {
     too_large = HTS_TRUE;
   } else if (want > 0 &&
              (sz = recv_bl(req->soc, *body, want, req->deadline)) < 0) {
-    req->meth = 0;
+    req->meth = SMALLSERVER_NONE;
   } else if ((size_t) sz > SMALLSERVER_BODY_MAX) {
     too_large = HTS_TRUE;
   } else if (length >= 0 && (LLint) sz != length) {
-    req->meth = 0;
+    req->meth = SMALLSERVER_NONE;
     req->denied_status = "400 Bad Request";
     req->denied = "Incomplete request body.";
   } else {
     (*body)[sz] = '\0';
   }
   if (too_large) {
-    req->meth = 0;
+    req->meth = SMALLSERVER_NONE;
     req->denied_status = "413 Payload Too Large";
     req->denied = "Request body too large.";
   }
@@ -1558,11 +1566,11 @@ static hts_boolean read_request(smallserver_request *req, char **body,
                            req->deadline, &cut) <= 0)
     return HTS_FALSE;
   if (hts_starts_with_ci(req->line1, "get ")) {
-    req->meth = 1;
+    req->meth = SMALLSERVER_GET;
   } else if (hts_starts_with_ci(req->line1, "post ")) {
-    req->meth = 2;
+    req->meth = SMALLSERVER_POST;
   } else if (hts_starts_with_ci(req->line1, "head ")) {
-    req->meth = 10;
+    req->meth = SMALLSERVER_HEAD;
     req->is_head = HTS_TRUE;
   }
   if (!req->meth)
@@ -1588,7 +1596,7 @@ static hts_boolean read_request(smallserver_request *req, char **body,
       copy_header_value(HTS_BUF(req->host), value);
     }
   }
-  if (req->meth == 2)
+  if (req->meth == SMALLSERVER_POST)
     read_post_body(req, length, bad_length, body, body_size);
   return HTS_TRUE;
 }
@@ -1602,8 +1610,7 @@ static void publish_generated_values(void) {
 
       hts_buf_printf_clip(HTS_BUF(tmp), "%d", commandReturn);
       coucal_write(NewLangList, "commandReturn", (intptr_t) strdupt(tmp));
-      /* copies: the table frees its values, the crawl thread the originals
-       */
+      /* copies: the table and the crawl thread each free their own */
       coucal_write(
           NewLangList, "commandReturnMsg",
           (intptr_t) (commandReturnMsg ? strdupt(commandReturnMsg) : NULL));
@@ -1629,22 +1636,20 @@ static void publish_generated_values(void) {
 }
 
 /* Refuse a foreign Host or Origin, and a body without the session id. */
-static void check_request(smallserver_request *req, char *body) {
+static void check_request(smallserver_request *req, const char *body) {
   /* Every method, not just POST: a GET hands out the session id. An absent
      Host is allowed, since only a non-browser client omits it. */
   if (req->meth && req->host[0] != '\0' &&
       !host_is_self(req->host, server_bound_addr)) {
-    body[0] = '\0';
-    req->meth = 0;
+    req->meth = SMALLSERVER_NONE;
     req->denied = "Foreign Host header.";
   }
 
   /* CSP cannot stop a blind no-cors POST, but script cannot forge Origin.
      Non-browser clients often send none, so an absent Origin passes. */
-  if (req->meth == 2 && req->origin[0] != '\0' &&
+  if (req->meth == SMALLSERVER_POST && req->origin[0] != '\0' &&
       !origin_is_self(req->origin, req->host)) {
-    body[0] = '\0';
-    req->meth = 0;
+    req->meth = SMALLSERVER_NONE;
     req->denied = "Foreign origin.";
   }
 
@@ -1656,8 +1661,7 @@ static void check_request(smallserver_request *req, char *body) {
 
     if (!coucal_readptr(NewLangList, "_sid", &expected) ||
         !body_sid_is_valid(body, (const char *) expected)) {
-      body[0] = '\0';
-      req->meth = 0;
+      req->meth = SMALLSERVER_NONE;
       req->denied = "Missing or invalid session id.";
     } else {
       req->authed = HTS_TRUE;
@@ -1833,7 +1837,6 @@ static void apply_posted_settings(const char *path, const char *posted_theme,
 
     if (coucal_readptr(NewLangList, "path", &adrpath) &&
         coucal_readptr(NewLangList, "projname", &adrprojname)) {
-      StringClear(*fspath);
       StringCat(*fspath, (char *) adrpath);
       StringCat(*fspath, "/");
       StringCat(*fspath, (char *) adrprojname);
@@ -1958,7 +1961,7 @@ static const char *start_mirror(const char *arg, const String *fspath,
 
 /* Run the posted command, if any. Returns the error page, or NULL. */
 static const char *run_command(const String *fspath, String *website,
-                               int *willexit) {
+                               hts_boolean *willexit) {
   const char *error_redirect = NULL;
   intptr_t adr = 0;
 
@@ -2018,7 +2021,7 @@ static const char *run_command(const String *fspath, String *website,
       if (!commandRunning)
         error_redirect = start_mirror(arg, fspath, website);
     } else if (strcmp((char *) adr, "quit") == 0) {
-      *willexit = 1;
+      *willexit = HTS_TRUE;
     }
     coucal_write(NewLangList, "command", (intptr_t) NULL);
   }
@@ -2079,7 +2082,7 @@ static void shrink_buffer(char **buf, size_t *size) {
 int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
   int timeout = 30;
   int retour = 0;
-  int willexit = 0;
+  hts_boolean willexit = HTS_FALSE;
   size_t buffer_size = SMALLSERVER_BUFFER_SIZE;
   char *buffer = (char *) malloct(buffer_size);
   String headers = STRING_EMPTY;
@@ -2160,7 +2163,8 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
       publish_generated_values();
       check_request(&req, buffer);
       if (req.meth && buffer[0])
-        store_form_fields(buffer, req.meth == 2, HTS_BUF(posted_theme));
+        store_form_fields(buffer, req.meth == SMALLSERVER_POST,
+                          HTS_BUF(posted_theme));
       if (req.meth)
         apply_posted_settings(path, posted_theme, path_from_cmdline, &fspath);
       error_redirect = run_command(&fspath, &website, &willexit);
@@ -2188,13 +2192,14 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
             }
             if (strcmp(url, "/") == 0) {
               file = "/server/index.html";
-              req.meth = 2;
+              /* answered with a redirect, as a POST is */
+              req.meth = SMALLSERVER_POST;
             } else {
               file = url;
             }
           } else {
             file = error_redirect;
-            req.meth = 2;
+            req.meth = SMALLSERVER_POST;
           }
 
           virtualpath = strncmp(file, "/website/", 9) == 0;
@@ -2246,12 +2251,12 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
             coucal_write(NewLangList, "thisfile", (intptr_t) strdupt(file));
 
             /* Force GET for the last request */
-            if (req.meth == 2 && willexit) {
-              req.meth = 1;
+            if (req.meth == SMALLSERVER_POST && willexit) {
+              req.meth = SMALLSERVER_GET;
             }
 
             /* posted data are redirected to get protocol */
-            if (req.meth == 2) {
+            if (req.meth == SMALLSERVER_POST) {
               intptr_t adr = 0;
               const char *newfile = file;
 

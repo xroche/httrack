@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # A form post longer than 32 KiB reaches the saved profile whole, and a body
-# over the server's cap is refused rather than cut.
+# over the server's cap, or shorter than its Content-length, is refused.
 
 set -euo pipefail
 
@@ -27,7 +27,8 @@ s, port, work = Session(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
 
 
 def raw(head, body, page="step3.html"):
-    """Send HEAD and BODY as one raw POST to PAGE, and return the status code."""
+    """Send HEAD and BODY as one raw POST to PAGE, and return the status code.
+    The whole reply is left in raw.reply."""
     c = socket.create_connection(("127.0.0.1", port), 10)
     c.settimeout(60)
     c.sendall(("POST /server/%s HTTP/1.0\r\nHost: 127.0.0.1\r\n"
@@ -41,6 +42,7 @@ def raw(head, body, page="step3.html"):
             break
         out += chunk
     c.close()
+    raw.reply = out
     return out.split(b"\r\n", 1)[0].decode("latin-1").split(" ")[1:2]
 
 
@@ -93,6 +95,11 @@ for bad in ("-5", "abc", "", "+5", "9" * 20):
         wrong.append((bad, status))
 if wrong:
     sys.exit("unreadable Content-length values got %r" % wrong)
+
+short = sid + "&projname=shortbody"
+status = raw("Content-length: %d\r\n" % (len(short) + 100), short)
+if status != ["400"] or b"Incomplete request body." not in raw.reply:
+    sys.exit("a body shorter than its Content-length got %r" % status)
 
 if projname() != "atcap":
     sys.exit("a refused post changed projname to %r" % projname())
