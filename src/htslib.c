@@ -6204,7 +6204,7 @@ typedef struct dirent dirent;
 DIR *opendir(const char *name) {
   WIN32_FILE_ATTRIBUTE_DATA st;
   DIR *dir;
-  size_t len;
+  size_t size;
   int i;
   LPWSTR wname;
 
@@ -6227,16 +6227,16 @@ DIR *opendir(const char *name) {
     errno = ENOMEM;
     return NULL;
   }
-  len = strlen(name);
+  size = strlen(name) + 3; /* the name, "\\*" and the NUL */
   dir->h = INVALID_HANDLE_VALUE;
-  dir->name = malloct(len + 2 + 1);
-  strlcpybuff(dir->name, name, len + 2 + 1);
+  dir->name = malloct(size);
+  strlcpybuff(dir->name, name, size);
   for(i = 0; dir->name[i] != '\0'; i++) {
     if (dir->name[i] == '/') {
       dir->name[i] = '\\';
     }
   }
-  strlcatbuff(dir->name, "\\*", len + 2 + 1);
+  strlcatbuff(dir->name, "\\*", size);
   return dir;
 }
 

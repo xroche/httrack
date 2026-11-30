@@ -1503,8 +1503,8 @@ static void makeindex_add_entry(htsmoduleStruct *str,
         b--;
         while (is_space(*b))
           b--;
-        (void) !hts_buf_put_span(HTS_BUF(s),
-                                 hts_span_at(a, b - a + 1)); // under 256
+        (void) !hts_buf_put_span(
+            HTS_BUF(s), hts_span_at(a, b - a + 1)); // b - a is under 256
       }
 
       // Decode title with encoding
@@ -3373,7 +3373,6 @@ capture_link(parse_state *const ps, const parse_link *const lk,
     char BIGSTK lien[HTS_URLMAXSIZE * 2];
     int meme_adresse = 0; // 0 par défaut pour primary
 
-    // construire lien (découpage)
     // an over-long link is left empty
     if (hts_buf_put_span(HTS_BUF_N(lien, HTS_URLMAXSIZE),
                          hts_span_at(ps->html, eadr - ps->html - 1))) {

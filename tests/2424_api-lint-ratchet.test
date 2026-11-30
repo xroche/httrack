@@ -369,3 +369,16 @@ for want in "ctype.txt: ctype: stale baseline entry, delete it: src/htslib.c: is
     grep -qF "${want}" <<<"${out}" || fail "missed ${want}: ${out}"
 done
 test "$(wc -l <<<"${out}")" -eq 5 || fail "unexpected output: ${out}"
+
+# The libc rule has no baseline, so --update still reports a raw call and fails.
+small="${work}/small"
+mkdir -p "${small}/src" "${small}/fresh"
+for i in $(seq 100); do
+    echo "int lint_small_${i}(void) { return ${i}; }" >"${small}/src/small${i}.c"
+done
+echo 'void lint_hide(char *d) { strcpy(d, "x"); }' >"${small}/src/hide.c"
+out=$("${python}" "${lint}" --root "${small}" --baseline-dir "${small}/fresh" --update) &&
+    fail "--update hid a raw libc call: ${out}"
+grep -qF "src/hide.c:1: libc: new violation: strcpy(d) in lint_hide is unbounded" <<<"${out}" ||
+    fail "--update did not report the raw call: ${out}"
+test ! -e "${small}/fresh/libc.txt" || fail "--update wrote a libc baseline"

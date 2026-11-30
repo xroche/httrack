@@ -105,19 +105,20 @@ void *openFunctionLib(const char *file_) {
   void *handle;
   const size_t size = strlen(file_) + 32;
   char *file = malloct(size);
+  const hts_buf fb = hts_buf_at(file, size);
 
   if (file == NULL)
     return NULL; /* no module, which the caller already reports */
 #ifdef _WIN32
   handle = LoadLibraryA(file_);
   if (handle == NULL) {
-    hts_buf_printf_clip(hts_buf_at(file, size), "%s.dll", file_);
+    hts_buf_printf_clip(fb, "%s.dll", file_);
     handle = LoadLibraryA(file);
   }
 #else
   handle = dlopen(file_, RTLD_LAZY);
   if (handle == NULL) {
-    hts_buf_printf_clip(hts_buf_at(file, size), "lib%s.so", file_);
+    hts_buf_printf_clip(fb, "lib%s.so", file_);
     handle = dlopen(file, RTLD_LAZY);
   }
 #endif

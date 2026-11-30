@@ -72,6 +72,9 @@ static void sig_brpipe(int code) {
 }
 #endif
 
+/* A listen host must be shorter than this. */
+enum { HOST_SIZE = 256 };
+
 // Split a "host:port" listen argument, rejecting an out-of-range port (#614).
 static hts_boolean scanHostPort(const char *str, hts_buf host, int *port) {
   const char *pos = strrchr(str, ':');
@@ -127,7 +130,7 @@ int main(int argc, char *argv[]) {
   int i;
   int ret = 0;
   int proxyPort = 0, icpPort = 0;
-  char proxyAddr[256 + 1], icpAddr[256 + 1];
+  char proxyAddr[HOST_SIZE + 1], icpAddr[HOST_SIZE + 1];
   PT_Indexes index;
 
   if (argc >= 2 &&
@@ -173,8 +176,8 @@ int main(int argc, char *argv[]) {
   printf("\n");
   if (argc < 3 ||
       (strcmp(argv[1], "--convert") != 0 &&
-       (!scanHostPort(argv[1], HTS_BUF_N(proxyAddr, 256), &proxyPort) ||
-        !scanHostPort(argv[2], HTS_BUF_N(icpAddr, 256), &icpPort)))) {
+       (!scanHostPort(argv[1], HTS_BUF_N(proxyAddr, HOST_SIZE), &proxyPort) ||
+        !scanHostPort(argv[2], HTS_BUF_N(icpAddr, HOST_SIZE), &icpPort)))) {
     usage(stderr, argv[0]);
     return 1;
   }
