@@ -37,25 +37,8 @@ src/htscore.h: relative_to_parent: uses free name parent_relative
 src/htscore.h: savename: uses free name ptr
 src/htscore.h: urladr: uses free name ptr
 src/htscore.h: urlfil: uses free name ptr
-src/htscoremain.c: ensureUrlCapacity: evaluates size twice
-src/htscoremain.c: ensureUrlCapacity: evaluates url twice
-src/htscoremain.c: ensureUrlCapacity: evaluates urlsize twice
-src/htscoremain.c: readGluedEnum: evaluates field twice
-src/htscoremain.c: readGluedInt: uses free name cmdl_glued_int
-src/htscoremain.c: readGluedLLint: uses free name cmdl_glued_llint
-src/htscoremain.c: readGluedOnOff: evaluates field twice
-src/htscoremain.c: readGluedOnOff: uses free name com
-src/htscoremain.c: readGluedOnOffInv: evaluates field twice
-src/htscoremain.c: readGluedOnOffInv: uses free name com
-src/htscoremain.c: readGluedOpt_: uses free name argv
-src/htscoremain.c: readGluedOpt_: uses free name com
-src/htscoremain.c: readGluedOpt_: uses free name na
 src/htsdefines.h: DEFCALLBACK: holds statements outside do { } while (0)
 src/htsdefines.h: DEFCALLBACK: uses free name fun
-src/htsdefines.h: HTS_PANIC_PRINTF: holds statements outside do { } while (0)
-src/htsdefines.h: HTS_PANIC_PRINTF: uses free name opt
-src/htsdefines.h: HT_PRINT: holds statements outside do { } while (0)
-src/htsdefines.h: HT_PRINT: uses free name opt
 src/htsglobal.h: maximum: evaluates A twice
 src/htsglobal.h: maximum: evaluates B twice
 src/htsglobal.h: minimum: evaluates A twice
