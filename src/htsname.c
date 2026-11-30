@@ -64,27 +64,6 @@ Please visit our Website: http://www.httrack.com
     url_savename_addstr(HTS_BUF(afs->save), buff);                             \
   }
 
-#define ADD_STANDARD_NAME(shortname)                                           \
-  { /* add name */                                                             \
-    char BIGSTK buff[HTS_URLMAXSIZE * 2];                                      \
-    char BIGSTK tail[HTS_URLMAXSIZE * 2];                                      \
-    size_t len, need;                                                          \
-    standard_name(HTS_BUF(buff), dot_pos, nom_pos, fil_complete, (shortname)); \
-    strcpybuff(tail, buff + save_tail_offset(buff));                           \
-    len = strlen(afs->save);                                                   \
-    need = save_name_keep(buff) + strlen(tail) + 1;                            \
-    /* the name head a cut keeps and the tail must fit: shorten the dirs */    \
-    if (len + need > sizeof(afs->save))                                        \
-      save_trim_dirs(afs->save, len, len + need - sizeof(afs->save));          \
-    if (tail[0] != '\0')                                                       \
-      buff[strlen(buff) - strlen(tail)] = '\0';                                \
-    else /* sized: a long extension is dropped before the name */              \
-      standard_name(hts_buf_at(buff, sizeof(afs->save) - strlen(afs->save)),   \
-                    dot_pos, nom_pos, fil_complete, (shortname));              \
-    url_savename_addstr(HTS_BUF(afs->save), buff);                             \
-    save_append_tail(HTS_BUF(afs->save), tail);                                \
-  }
-
 /* Avoid stupid DOS system folders/file such as 'nul' */
 /* Based on linux/fs/umsdos/mangle.c */
 /* Hand-grouped rows; clang-format reflows the table into a blob. */
@@ -426,6 +405,8 @@ static hts_boolean tmpl_catn(hts_buf d, const char *s, size_t n) {
   return *s == '\0' || n == 0 ? HTS_TRUE : HTS_FALSE;
 }
 
+static void tmpl_cat(hts_buf d, const char *s) { tmpl_catn(d, s, SIZE_MAX); }
+
 static void tmpl_catc(hts_buf d, char c) {
   char s[2];
 
@@ -433,27 +414,6 @@ static void tmpl_catc(hts_buf d, char c) {
   s[1] = '\0';
   tmpl_catn(d, s, 1);
 }
-
-/* These appends clip a savename_type -1 name, never abort (#1295). Template
-   parts go in through tmpltail and save_append_tail() in one run, so ".html"
-   keeps its dot. */
-#define TMPL_FLUSH()                                                           \
-  do {                                                                         \
-    if (tmpltail[0] != '\0') {                                                 \
-      save_append_tail(HTS_BUF(afs->save), tmpltail);                          \
-      tmpltail[0] = '\0';                                                      \
-    }                                                                          \
-  } while (0)
-#define TMPL_CATN(S, N)                                                        \
-  do {                                                                         \
-    TMPL_FLUSH();                                                              \
-    if (!tmpl_catn(HTS_BUF(afs->save), (S), (size_t) (N)))                     \
-      tmpl_clipped = HTS_TRUE;                                                 \
-  } while (0)
-#define TMPL_CAT(S) TMPL_CATN((S), (size_t) -1)
-#define TMPL_TAILN(S, N) tmpl_catn(HTS_BUF(tmpltail), (S), (size_t) (N))
-#define TMPL_TAIL(S) TMPL_TAILN((S), (size_t) -1)
-#define TMPL_TAILC(C) tmpl_catc(HTS_BUF(tmpltail), (C))
 
 hts_boolean url_query_value(const char *url, const char *name, hts_buf dst) {
   const char *const query = strchr(url, '?');
@@ -816,6 +776,78 @@ static void add_host_dir(lien_adrfilsave *const afs, const httrackp *opt,
   }
 }
 
+/* A savename_type -1 template run: its appends clip, never abort (#1295).
+   Template parts go in through tail and save_append_tail() in one run, so
+   ".html" keeps its dot. */
+typedef struct tmpl_out {
+  hts_buf save;
+  hts_buf tail;
+  hts_boolean clipped; /* set when a tmpl_addn() was cut short */
+} tmpl_out;
+
+static void tmpl_flush(tmpl_out *t) {
+  if (t->tail.p[0] != '\0') {
+    save_append_tail(t->save, t->tail.p);
+    t->tail.p[0] = '\0';
+  }
+}
+
+/* Append at most n characters of s to the name, after the pending tail. */
+static void tmpl_addn(tmpl_out *t, const char *s, size_t n) {
+  tmpl_flush(t);
+  if (!tmpl_catn(t->save, s, n))
+    t->clipped = HTS_TRUE;
+}
+
+static void tmpl_add(tmpl_out *t, const char *s) { tmpl_addn(t, s, SIZE_MAX); }
+
+/* Indexes protocol_str[] in url_savename(). */
+typedef enum save_protocol {
+  PROTOCOL_HTTP,
+  PROTOCOL_HTTPS,
+  PROTOCOL_FTP,
+  PROTOCOL_FILE,
+  PROTOCOL_UNKNOWN
+} save_protocol;
+
+/* The host to save under, IDNA-decoded when it fits. Free *idna after use. */
+static const char *save_host(save_protocol protocol, const char *print_adr,
+                             char **idna) {
+  *idna = (protocol == PROTOCOL_HTTP || protocol == PROTOCOL_HTTPS) &&
+                  hts_isStringIDNA(hts_span_of(print_adr))
+              ? hts_convertStringIDNAToUTF8(hts_span_of(print_adr))
+              : NULL;
+  /* Punycode can quadruple the host, and a clipped one names another host,
+     so an over-long decode keeps the ASCII form. The bound is the pre-IDNA
+     one and not the save buffer, which still has a path to append. */
+  if (*idna != NULL && strlen(*idna) < HTS_URLMAXSIZE)
+    return *idna;
+  return protocol == PROTOCOL_FILE ? "file" : print_adr;
+}
+
+/* Append the standard file name of nom_pos, shortening the directories. */
+static void add_standard_name(lien_adrfilsave *const afs, const char *dot_pos,
+                              const char *nom_pos, const char *fil_complete) {
+  char BIGSTK buff[HTS_URLMAXSIZE * 2];
+  char BIGSTK tail[HTS_URLMAXSIZE * 2];
+  size_t len, need;
+
+  standard_name(HTS_BUF(buff), dot_pos, nom_pos, fil_complete, 0);
+  strcpybuff(tail, buff + save_tail_offset(buff));
+  len = strlen(afs->save);
+  need = save_name_keep(buff) + strlen(tail) + 1;
+  /* the name head a cut keeps and the tail must fit: shorten the dirs */
+  if (len + need > sizeof(afs->save))
+    save_trim_dirs(afs->save, len, len + need - sizeof(afs->save));
+  if (tail[0] != '\0')
+    buff[strlen(buff) - strlen(tail)] = '\0';
+  else /* sized: a long extension is dropped before the name */
+    standard_name(hts_buf_at(buff, sizeof(afs->save) - strlen(afs->save)),
+                  dot_pos, nom_pos, fil_complete, 0);
+  url_savename_addstr(HTS_BUF(afs->save), buff);
+  save_append_tail(HTS_BUF(afs->save), tail);
+}
+
 // Build the local save name (save) from adr/fil; renames on collision
 // (e.g. INDEX.HTML vs index.html).
 int url_savename(lien_adrfilsave *const afs,
@@ -839,17 +871,9 @@ int url_savename(lien_adrfilsave *const afs,
   /*char BIGSTK normadr_[HTS_URLMAXSIZE*2]; */
   char BIGSTK normadr_[HTS_URLMAXSIZE * 2], normfil_[HTS_URLMAXSIZE * 2];
 
-  enum {
-    PROTOCOL_HTTP,
-    PROTOCOL_HTTPS,
-    PROTOCOL_FTP,
-    PROTOCOL_FILE,
-    PROTOCOL_UNKNOWN
-  };
-
   static const char *const protocol_str[] = {"http", "https", "ftp", "file",
                                              "unknown"};
-  int protocol = PROTOCOL_HTTP;
+  save_protocol protocol = PROTOCOL_HTTP;
   const char *const adr = jump_identification_const(adr_complete);
   // copy of fil, used for lookups (see urlhack)
   const char *normadr = adr;
@@ -938,34 +962,6 @@ int url_savename(lien_adrfilsave *const afs,
       return 0;
     }
   }
-
-  /* Declare adr (IDNA-decoded if necessary) */
-  /* clang-format off: an edit realigns all backslashes, churning the macro. */
-  /* clang-format off */
-#define DECLARE_ADR(FINAL_ADR) \
-  char *idna_adr =\
-    /* http or https */\
-    (\
-    protocol == PROTOCOL_HTTP\
-    || protocol == PROTOCOL_HTTPS \
-    )\
-    /* and contains IDNA */\
-    && hts_isStringIDNA(hts_span_of(print_adr))\
-    ? hts_convertStringIDNAToUTF8(hts_span_of(print_adr))\
-    : NULL;\
-  /* Punycode can quadruple the host, and a clipped one names another host,\
-     so an over-long decode keeps the ASCII form. The bound is the pre-IDNA\
-     one and not the save buffer, which still has a path to append. */\
-  const char *const FINAL_ADR = \
-    (idna_adr != NULL && strlen(idna_adr) < HTS_URLMAXSIZE) \
-    ? idna_adr : ( protocol == PROTOCOL_FILE ? "file" : print_adr )
-  /* clang-format on */
-
-  /* Release adr */
-#define RELEASE_ADR()                                                          \
-  do {                                                                         \
-    freet(idna_adr);                                                           \
-  } while (0)
 
   // vérifier que le nom n'a pas déja été calculé (si oui le renvoyer tel que)
   // vérifier que le nom n'est pas déja pris...
@@ -1443,10 +1439,11 @@ int url_savename(lien_adrfilsave *const afs,
   if (opt->savename_type == -1) {       // utiliser savename_userdef! (%h%p/%n%q.%t)
     const char *a = StringBuff(opt->savename_userdef);
     char BIGSTK tmpltail[HTS_URLMAXSIZE * 2];
-    hts_boolean tmpl_clipped = HTS_FALSE;
+    tmpl_out t = {.save = HTS_BUF(afs->save),
+                  .tail = HTS_BUF(tmpltail),
+                  .clipped = HTS_FALSE};
     char tok;
 
-    // build the name
     tmpltail[0] = '\0';
     /* parse to the end, or the extension the appends protect never arrives */
     while (*a != '\0') {
@@ -1488,95 +1485,93 @@ int url_savename(lien_adrfilsave *const afs,
               a++;
             }
             if (url_query_value(fil_complete, name[0], HTS_BUF(value))) {
-              TMPL_TAIL(name[1]); /* prefix */
+              tmpl_cat(t.tail, name[1]); /* prefix */
               d = value[0] != '\0'
                       ? unescape_http(catbuff, sizeof(catbuff), value)
                       : NULL;
               if (d && *d) {
-                TMPL_CAT(d); /* value */
+                tmpl_add(&t, d); /* value */
               } else {
-                TMPL_TAIL(name[3]); /* empty replacement if any */
+                tmpl_cat(t.tail, name[3]); /* empty replacement if any */
               }
-              TMPL_TAIL(name[2]); /* suffix */
+              tmpl_cat(t.tail, name[2]); /* suffix */
             } else {
-              TMPL_TAIL(name[4]); /* not found replacement if any */
+              tmpl_cat(t.tail, name[4]); /* not found replacement if any */
             }
           }
           break;
         case '%':
-          TMPL_TAILC('%');
+          tmpl_catc(t.tail, '%');
           break;
         case 'n': // name without extension
         case 'N': // name with extension
-          tmpl_clipped = HTS_FALSE;
+          t.clipped = HTS_FALSE;
           if (dot_pos) {
             if (!short_ver)
-              TMPL_CATN(nom_pos, (int) (dot_pos - nom_pos));
+              tmpl_addn(&t, nom_pos, (int) (dot_pos - nom_pos));
             else
-              TMPL_CATN(nom_pos, hts_min_int((int) (dot_pos - nom_pos), 8));
+              tmpl_addn(&t, nom_pos, hts_min_int((int) (dot_pos - nom_pos), 8));
           } else {
             if (!short_ver)
-              TMPL_CAT(nom_pos);
+              tmpl_add(&t, nom_pos);
             else
-              TMPL_CATN(nom_pos, 8);
+              tmpl_addn(&t, nom_pos, 8);
           }
-          if (tmpl_clipped)
+          if (t.clipped)
             save_keep_clipped_name(HTS_BUF(afs->save), nom_pos);
           if (tok == 'n')
             break;
-          TMPL_TAILC('.');
+          tmpl_catc(t.tail, '.');
           HTS_FALLTHROUGH;
         case 't': // extension
           if (dot_pos) {
             if (!short_ver)
-              TMPL_TAIL(dot_pos + 1);
+              tmpl_cat(t.tail, dot_pos + 1);
             else
-              TMPL_TAILN(dot_pos + 1, 3);
+              tmpl_catn(t.tail, dot_pos + 1, 3);
           } else {
             if (!short_ver)
-              TMPL_TAIL(&DEFAULT_EXT[1]); // skip the leading dot
+              tmpl_cat(t.tail, &DEFAULT_EXT[1]); // skip the leading dot
             else
-              TMPL_TAIL(&DEFAULT_EXT_SHORT[1]); // skip the leading dot
+              tmpl_cat(t.tail, &DEFAULT_EXT_SHORT[1]); // skip the leading dot
           }
           break;
         case 'p': // path without trailing /
           if (nom_pos !=
               fil + 1) { // skip when the path is empty (e.g. /index.html)
             if (!short_ver) {
-              TMPL_CATN(fil, (int) (nom_pos - fil) - 1);
+              tmpl_addn(&t, fil, (int) (nom_pos - fil) - 1);
             } else {
               char BIGSTK pth[HTS_URLMAXSIZE * 2], n83[HTS_URLMAXSIZE * 2];
 
               pth[0] = n83[0] = '\0';
               strncatbuff(pth, fil, (int) (nom_pos - fil) - 1);
               long_to_83(opt->savename_83, HTS_BUF(n83), pth);
-              TMPL_CAT(n83);
+              tmpl_add(&t, n83);
             }
           }
           break;
         case 'h':              // host (IDNA decoded if suitable)
           // IDNA / RFC 3492 (Punycode) handling for HTTP(s)
           {
-            DECLARE_ADR(final_adr);
+            char *idna;
 
-            /* Copy address (8.3 mode does not shorten a host name) */
-            TMPL_CAT(final_adr);
-
-            /* release */
-            RELEASE_ADR();
+            /* 8.3 mode does not shorten a host name */
+            tmpl_add(&t, save_host(protocol, print_adr, &idna));
+            freet(idna);
           }
           break;
         case 'H': // host, raw (old mode)
           if (protocol == PROTOCOL_FILE) {
             if (!short_ver)
-              TMPL_CAT("localhost");
+              tmpl_add(&t, "localhost");
             else
-              TMPL_CAT("local");
+              tmpl_add(&t, "local");
           } else {
             if (!short_ver)
-              TMPL_CAT(print_adr);
+              tmpl_add(&t, print_adr);
             else
-              TMPL_CATN(print_adr, 8);
+              tmpl_addn(&t, print_adr, 8);
           }
           break;
         case 'M': /* host/address?query MD5 (128-bits) */
@@ -1586,10 +1581,10 @@ int url_savename(lien_adrfilsave *const afs,
           char BIGSTK buff[sizeof(afs->af.adr) + sizeof(afs->af.fil)];
 
           digest[0] = buff[0] = '\0';
-          tmpl_catn(HTS_BUF(buff), adr, (size_t) -1);
-          tmpl_catn(HTS_BUF(buff), fil_complete, (size_t) -1);
+          tmpl_cat(HTS_BUF(buff), adr);
+          tmpl_cat(HTS_BUF(buff), fil_complete);
           domd5mem(hts_span_of(buff), HTS_BUF(digest), HTS_TRUE);
-          TMPL_TAIL(digest);
+          tmpl_cat(t.tail, digest);
         } break;
         case 'Q':
         case 'q': /* query MD5 (128-bits/16-bits)
@@ -1597,12 +1592,12 @@ int url_savename(lien_adrfilsave *const afs,
         {
           char md5[32 + 2];
 
-          TMPL_TAILN(url_md5(HTS_BUF(md5), fil_complete),
-                     (tok == 'Q') ? 32 : 4);
+          tmpl_catn(t.tail, url_md5(HTS_BUF(md5), fil_complete),
+                    (tok == 'Q') ? 32 : 4);
         } break;
         case 'r':
         case 'R':              // protocol
-          TMPL_TAIL(protocol_str[protocol]);
+          tmpl_cat(t.tail, protocol_str[protocol]);
           break;
 
           /* Patch by Juan Fco Rodriguez to get the full query string */
@@ -1611,21 +1606,21 @@ int url_savename(lien_adrfilsave *const afs,
             char *d = strchr(fil_complete, '?');
 
             if (d != NULL) {
-              TMPL_CAT(d);
+              tmpl_add(&t, d);
             }
           }
           break;
 
         }
       } else
-        TMPL_TAILC(*a++);
+        tmpl_catc(t.tail, *a++);
     }
-    TMPL_FLUSH();
+    tmpl_flush(&t);
     /* %n of a dotfile like ".y" is empty: keep a file name (#2249) */
     if (afs->save[0] == '\0' || hts_lastchar(afs->save) == '/') {
-      tmpl_clipped = HTS_FALSE;
-      TMPL_CAT(nom_pos);
-      if (tmpl_clipped)
+      t.clipped = HTS_FALSE;
+      tmpl_add(&t, nom_pos);
+      if (t.clipped)
         save_keep_clipped_name(HTS_BUF(afs->save), nom_pos);
     }
     //
@@ -1639,12 +1634,12 @@ int url_savename(lien_adrfilsave *const afs,
     if (opt->savename_type != 100) {
       // an odd thousands digit drops the host directory
       if (((opt->savename_type / 1000) % 2) == 0) {
-        DECLARE_ADR(final_adr);
+        char *idna;
 
-        add_host_dir(afs, opt, final_adr, max_char);
+        add_host_dir(afs, opt, save_host(protocol, print_adr, &idna), max_char);
         if (*fil != '/')
           strcatbuff(afs->save, "/");
-        RELEASE_ADR();
+        freet(idna);
       }
     }
 
@@ -1652,7 +1647,7 @@ int url_savename(lien_adrfilsave *const afs,
 
     /* add name */
     ADD_STANDARD_PATH;
-    ADD_STANDARD_NAME(0);
+    add_standard_name(afs, dot_pos, nom_pos, fil_complete);
 
   }
   //
@@ -1662,11 +1657,11 @@ int url_savename(lien_adrfilsave *const afs,
     if (((opt->savename_type / 1000) % 2) == 0) {
       // an odd hundreds digit names it after the host rather than "web"
       if ((opt->savename_type / 100) % 2) {
-        DECLARE_ADR(final_adr);
+        char *idna;
 
-        add_host_dir(afs, opt, final_adr, max_char);
+        add_host_dir(afs, opt, save_host(protocol, print_adr, &idna), max_char);
         strcatbuff(afs->save, "/");
-        RELEASE_ADR();
+        freet(idna);
       } else {
         strcatbuff(afs->save, "web/");       // répertoire général
       }
@@ -1710,8 +1705,7 @@ int url_savename(lien_adrfilsave *const afs,
         strcatbuff(afs->save, "/");
       }
         /*strcatbuff(save,a); */
-        /* add name */
-        ADD_STANDARD_NAME(0);
+      add_standard_name(afs, dot_pos, nom_pos, fil_complete);
       }
       break;
     case 99:{                  // 'codé' .. c'est un gadget
@@ -1749,8 +1743,7 @@ int url_savename(lien_adrfilsave *const afs,
       break;
     default:{                  // noms sans les noms des répertoires
       // ne garder que le nom, pas la structure
-      /* add name */
-      ADD_STANDARD_NAME(0);
+      add_standard_name(afs, dot_pos, nom_pos, fil_complete);
       }
       break;
     }

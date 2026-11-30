@@ -13,5 +13,8 @@ idna 'http://www.example.xn--p1ai' 'www.example.рф'
 idna 'https://www.example.xn--p1ai' 'www.example.рф'
 idna 'https://user:pw@xn--bcher-kva.ch' 'bücher.ch'
 idna 'https://www.example.com' 'www.example.com'
+# A decode too long for the host bound keeps the ASCII form.
+long=xn--$(printf '%0600d' 0 | tr '0' a)
+idna "$long" "$long"
 
 selftest_run_queued

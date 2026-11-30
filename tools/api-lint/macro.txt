@@ -69,24 +69,6 @@ src/htslib.c: HDR_CLOSE: uses free name hdr
 src/htslib.c: HDR_CLOSE: uses free name slots
 src/htslib.c: HDR_OPEN: uses free name hdr
 src/htslib.c: HDR_OPEN: uses free name slots
-src/htsname.c: ADD_STANDARD_NAME: holds statements outside do { } while (0)
-src/htsname.c: ADD_STANDARD_NAME: uses free name afs
-src/htsname.c: ADD_STANDARD_NAME: uses free name buff
-src/htsname.c: ADD_STANDARD_NAME: uses free name dot_pos
-src/htsname.c: ADD_STANDARD_NAME: uses free name fil_complete
-src/htsname.c: ADD_STANDARD_NAME: uses free name need
-src/htsname.c: ADD_STANDARD_NAME: uses free name nom_pos
-src/htsname.c: ADD_STANDARD_NAME: uses free name tail
-src/htsname.c: DECLARE_ADR: holds statements outside do { } while (0)
-src/htsname.c: DECLARE_ADR: uses free name print_adr
-src/htsname.c: DECLARE_ADR: uses free name protocol
-src/htsname.c: RELEASE_ADR: uses free name idna_adr
-src/htsname.c: TMPL_CATN: uses free name afs
-src/htsname.c: TMPL_CATN: uses free name tmpl_clipped
-src/htsname.c: TMPL_FLUSH: uses free name afs
-src/htsname.c: TMPL_FLUSH: uses free name tmpltail
-src/htsname.c: TMPL_TAILC: uses free name tmpltail
-src/htsname.c: TMPL_TAILN: uses free name tmpltail
 src/htsparse.c: HT_ADD: uses free name ps
 src/htsparse.c: HT_ADD_HTMLESCAPED: uses free name ps
 src/htsparse.c: HT_ADD_HTMLESCAPED_FULL: uses free name ps
