@@ -72,20 +72,15 @@ static void sig_brpipe(int code) {
 }
 #endif
 
+/* A listen host must be shorter than this. */
+enum { HOST_SIZE = 256 };
+
 // Split a "host:port" listen argument, rejecting an out-of-range port (#614).
-static hts_boolean scanHostPort(const char *str, char *host, int *port) {
-  char *pos = strrchr(str, ':');
+static hts_boolean scanHostPort(const char *str, hts_buf host, int *port) {
+  const char *pos = strrchr(str, ':');
 
-  if (pos != NULL) {
-    int n = (int) (pos - str);
-
-    if (n < 256) {
-      host[0] = '\0';
-      strncat(host, str, n);
-      return hts_parse_url_port(pos + 1, port);
-    }
-  }
-  return HTS_FALSE;
+  return pos != NULL && hts_buf_put_span(host, hts_span_at(str, pos - str)) &&
+         hts_parse_url_port(pos + 1, port);
 }
 
 #ifdef _WIN32
@@ -135,7 +130,7 @@ int main(int argc, char *argv[]) {
   int i;
   int ret = 0;
   int proxyPort = 0, icpPort = 0;
-  char proxyAddr[256 + 1], icpAddr[256 + 1];
+  char proxyAddr[HOST_SIZE + 1], icpAddr[HOST_SIZE + 1];
   PT_Indexes index;
 
   if (argc >= 2 &&
@@ -179,13 +174,10 @@ int main(int argc, char *argv[]) {
   printf("\n");
   printf("*** This version is a development release ***\n");
   printf("\n");
-  if (argc < 3
-      || (strcmp(argv[1], "--convert") != 0
-          && (!scanHostPort(argv[1], proxyAddr, &proxyPort)
-              || !scanHostPort(argv[2], icpAddr, &icpPort)
-          )
-      )
-    ) {
+  if (argc < 3 ||
+      (strcmp(argv[1], "--convert") != 0 &&
+       (!scanHostPort(argv[1], HTS_BUF_N(proxyAddr, HOST_SIZE), &proxyPort) ||
+        !scanHostPort(argv[2], HTS_BUF_N(icpAddr, HOST_SIZE), &icpPort)))) {
     usage(stderr, argv[0]);
     return 1;
   }

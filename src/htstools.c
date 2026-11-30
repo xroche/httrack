@@ -181,9 +181,10 @@ int ident_url_relatif(const char *lien, const char *origin_adr,
             a--;
           if (*a == '/') {      // ok on a un '/'
             if ((((int) (a - origin_fil)) + 1 + strlen(lien)) < HTS_URLMAXSIZE) {
-              // copier chemin
-              strncpy(adrfil->fil, origin_fil, ((int) (a - origin_fil)) + 1);
-              *(adrfil->fil + ((int) (a - origin_fil)) + 1) = '\0';
+              // copy the directory, which fits as checked above
+              (void) !hts_buf_put_span(
+                  HTS_BUF(adrfil->fil),
+                  hts_span_at(origin_fil, a - origin_fil + 1));
 
               // append the relative path
               if (hts_buf_try_cat(HTS_BUF_N(adrfil->fil, HTS_URLMAXSIZE),
@@ -728,14 +729,14 @@ static int hts_template_formatv(hts_template_format_buf *buf,
                                 const char *format, va_list args) {
 #undef FPUTC
 #undef FPUTS
-#define FPUTC(C)                                                               \
+#define FPUTC(B, C)                                                            \
   do {                                                                         \
-    if (htsfmt_putc(buf, (C)) < 0)                                             \
+    if (htsfmt_putc((B), (C)) < 0)                                             \
       return -1;                                                               \
   } while (0)
-#define FPUTS(S)                                                               \
+#define FPUTS(B, S)                                                            \
   do {                                                                         \
-    if (htsfmt_puts(buf, (S)) < 0)                                             \
+    if (htsfmt_puts((B), (S)) < 0)                                             \
       return -1;                                                               \
   } while (0)
 
@@ -755,28 +756,28 @@ static int hts_template_formatv(hts_template_format_buf *buf,
         const unsigned char cFormat = format[++i];
         switch(cFormat) {
         case '\0': /* trailing %: back up, or the loop reads past the NUL */
-          FPUTC('%');
+          FPUTC(buf, '%');
           i--;
           break;
         case '%':
-          FPUTC('%');
+          FPUTC(buf, '%');
           break;
         case 's':
           if (posArgs < nbArgs) {
             assertf(arg_expanded[posArgs] != NULL);
-            FPUTS(arg_expanded[posArgs]);
+            FPUTS(buf, arg_expanded[posArgs]);
             posArgs++;
           } else {
-            FPUTS("???");  /* error (args overflow) */
+            FPUTS(buf, "???"); /* error (args overflow) */
           }
           break;
         default:  /* ignored */
-          FPUTC('%');
-          FPUTC(cFormat);
+          FPUTC(buf, '%');
+          FPUTC(buf, cFormat);
           break;
         }
       } else {
-        FPUTC(c);
+        FPUTC(buf, c);
       }
     }
     /* Terminating NULL. */

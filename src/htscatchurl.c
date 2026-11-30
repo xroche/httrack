@@ -250,8 +250,8 @@ catch_url_status catch_url_capture(T_SOC soc, hts_buf url, hts_buf method,
                 }
               }
               // Envoyer page
-              sprintf(line, CATCH_RESPONSE);
-              hts_send_nosignal(soc, line, strlen(line));
+              hts_send_nosignal(soc, CATCH_RESPONSE,
+                                sizeof(CATCH_RESPONSE) - 1);
             } else {
               data.p[0] = '\0'; // no prefix handed back
             }

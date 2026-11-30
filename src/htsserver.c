@@ -333,7 +333,8 @@ static void add_self_name(const char *name) {
       return;
     }
   }
-  strcpybuff(server_self_names[server_self_names_count++], name);
+  strcpybuff(server_self_names[server_self_names_count], name);
+  server_self_names_count++;
 }
 
 /** Add the canonical name our own hostname resolves to. */
@@ -485,23 +486,20 @@ typedef struct {
   const char *value;
 } initStrElt;
 
-#define SET_ERROR(err)                                                         \
-  do {                                                                         \
-    coucal_write(NewLangList, "error", (intptr_t) strdupt(err));               \
-    error_redirect = "/server/error.html";                                     \
-  } while (0)
-
 /* Longest error message shown on the error page; the rest is clipped. */
 #define ERROR_MESSAGE_MAX 1024
 
-/* SET_ERROR() with a printf format. Clips: these messages quote posted fields,
-   whose length the client picks. */
-#define SET_ERRORF(...)                                                        \
-  do {                                                                         \
-    char errbuf[ERROR_MESSAGE_MAX];                                            \
-    slprintfbuff_clip(errbuf, sizeof(errbuf), __VA_ARGS__);                    \
-    SET_ERROR(errbuf);                                                         \
-  } while (0)
+/* Queue a clipped message for the error page and return that page. */
+static HTS_PRINTF_FUN(1, 2) const char *error_pagef(const char *fmt, ...) {
+  char errbuf[ERROR_MESSAGE_MAX];
+  va_list args;
+
+  va_start(args, fmt);
+  (void) vslprintfbuff(errbuf, sizeof(errbuf), fmt, args);
+  va_end(args);
+  coucal_write(NewLangList, "error", (intptr_t) strdupt(errbuf));
+  return "/server/error.html";
+}
 
 /* Longest "sid" value worth unescaping: the expected one is an md5 hex digest,
    so anything near this is already invalid and is rejected unread. */
@@ -1482,7 +1480,7 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
     for(i = 0; initInt[i].name; i++) {
       char tmp[32];
 
-      sprintf(tmp, "%d", initInt[i].value);
+      hts_buf_printf_clip(HTS_BUF(tmp), "%d", initInt[i].value);
       coucal_write(NewLangList, initInt[i].name, (intptr_t) strdupt(tmp));
     }
     for(i = 0; initOn[i]; i++) {
@@ -1656,7 +1654,7 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
         if (commandReturn) {
           char tmp[32];
 
-          sprintf(tmp, "%d", commandReturn);
+          hts_buf_printf_clip(HTS_BUF(tmp), "%d", commandReturn);
           coucal_write(NewLangList, "commandReturn", (intptr_t) strdupt(tmp));
           /* copies: the table frees its values, the crawl thread the originals
            */
@@ -1998,8 +1996,9 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
                   /* Create the structure, unless a ".." component in either
                      posted half would put it outside the named directory. */
                   if (!hts_path_is_contained(StringBuff(fspath))) {
-                    SET_ERRORF("Project path escapes its parent directory: %s",
-                               StringBuff(fspath));
+                    error_redirect = error_pagef(
+                        "Project path escapes its parent directory: %s",
+                        StringBuff(fspath));
                   } else if (!structcheck(StringBuff(tmpbuff))) {
                     FILE *fp;
 
@@ -2038,23 +2037,25 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
                           commandEnd = 1;
                         }
                       } else {
-                        SET_ERRORF(
+                        error_redirect = error_pagef(
                             "Unable to write %d bytes in the the init file %s",
                             count, StringBuff(fspath));
                       }
                       fclose(fp);
                     } else {
-                      SET_ERRORF("Unable to create the init file %s",
-                                 StringBuff(fspath));
+                      error_redirect =
+                          error_pagef("Unable to create the init file %s",
+                                      StringBuff(fspath));
                     }
                   } else {
-                    SET_ERRORF("Unable to create the directory structure in %s",
-                               StringBuff(fspath));
+                    error_redirect = error_pagef(
+                        "Unable to create the directory structure in %s",
+                        StringBuff(fspath));
                   }
 
                 } else {
-                  SET_ERROR
-                    ("Internal server error: unable to fetch project name or path");
+                  error_redirect = error_pagef("Internal server error: unable "
+                                               "to fetch project name or path");
                 }
               }
             }
@@ -2614,7 +2615,8 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
                                        ((unsigned char) a[0]) < 32) {
                               char tmp[32];
 
-                              sprintf(tmp, "%%%02x", (unsigned char) a[0]);
+                              hts_buf_printf_clip(HTS_BUF(tmp), "%%%02x",
+                                                  (unsigned char) a[0]);
                               StringCat(output, tmp);
                             } else if (outputmode == 2 && a[0] == '%') {
                               StringCat(output, "%%");
@@ -2817,7 +2819,8 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
       {
         char tmp[256];
 
-        sprintf(tmp, "Content-length: %d\r\n", (int) StringLength(output));
+        hts_buf_printf_clip(HTS_BUF(tmp), "Content-length: %d\r\n",
+                            (int) StringLength(output));
         StringCat(headers, tmp);
       }
       StringCat(headers, "\r\n");
@@ -3049,7 +3052,8 @@ static hts_boolean htslang_load(hts_buf limit_to, const char *path) {
 
             do {
               increment++;
-              sprintf(key + pos, "%d", increment);
+              hts_buf_printf_clip(hts_buf_skip(HTS_BUF(key), pos), "%d",
+                                  increment);
               test = LANGINTKEY(key);
             } while(strnotempty(test));
           }
@@ -3075,7 +3079,7 @@ static hts_boolean htslang_load(hts_buf limit_to, const char *path) {
   {
     char name[256];
 
-    sprintf(name, "LANGUAGE_%d", selected_lang + 1);
+    hts_buf_printf_clip(HTS_BUF(name), "LANGUAGE_%d", selected_lang + 1);
     hashname = LANGINTKEY(name);
   }
 
@@ -3134,7 +3138,8 @@ static hts_boolean htslang_load(hts_buf limit_to, const char *path) {
       {
         char name[256];
 
-        sprintf(name, "LANGUAGE_%d", (loops == 0) ? (selected_lang + 1) : 1);
+        hts_buf_printf_clip(HTS_BUF(name), "LANGUAGE_%d",
+                            (loops == 0) ? (selected_lang + 1) : 1);
         hashname = LANGINTKEY(name);
       }
       if (!lang_catalog_path(HTS_BUF(lbasename), hashname)) {

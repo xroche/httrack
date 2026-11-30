@@ -574,7 +574,7 @@ static int st_makeindex(httrackp *opt, int argc, char **argv) {
       p += strlen(link);
       memset(p, 'a', 1200);
       p += 1200;
-      strcpy(p, "/end.html");
+      strlcpybuff(p, "/end.html", sizeof(link) - (p - link));
 
       makeindex_run(opt, path, footer, 1, link, HTS_BUF(buf));
       /* the closing quote proves the URL was not clipped mid-way */

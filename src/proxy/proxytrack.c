@@ -987,7 +987,7 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
           dataSize = element_body_size(element);
         }
       }
-      sprintf(tmp, "%d", (int) dataSize);
+      hts_buf_printf_clip(HTS_BUF(tmp), "%d", (int) dataSize);
       StringCat(headers, "Content-length: ");
       StringCat(headers, tmp);
       StringCat(headers, "\r\n");
@@ -1334,7 +1334,9 @@ static int proxytrack_start_ICP(PT_Indexes indexes, T_SOC soc) {
                       char *UrlRedirect = malloct(UrlRequestSize + 1 + 1);
 
                       if (UrlRedirect != NULL) {
-                        sprintf(UrlRedirect, "%s/", UrlRequest);
+                        hts_buf_printf_clip(
+                            hts_buf_at(UrlRedirect, UrlRequestSize + 2), "%s/",
+                            UrlRequest);
                         if (PT_LookupIndex(indexes, UrlRedirect)) {     /* We'll generate a redirect */
                           ICP_reply(&SOCaddr_sockaddr(clientAddr), clientAddrLen, soc, ICP_OP_HIT,
                                     Version, 0, Request_Number, 0, 0, 0,

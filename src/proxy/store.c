@@ -1022,8 +1022,8 @@ static void PT_resolve_previous_save(hts_buf dst, const char *root,
         char piece[128 + 2];
         const char *where;
 
-        piece[0] = '\0';
-        strncat(piece, start, len);
+        (void) !hts_buf_put_span(HTS_BUF(piece),
+                                 hts_span_at(start, len)); // len is capped
         if ((where = save_find_host(save, piece)) != NULL) {
           *fixedPath = (int) (where - save);
         }
@@ -2662,7 +2662,7 @@ static int PT_SaveCache__Arc(PT_Indexes indexes, const char *filename) {
                          "URL IP-address Archive-Date Content-Type Result-code "
                          "Checksum Location Offset Filename Archive-length"
                          "\n";
-    sprintf(st.filename, "httrack_%d.arc", (int) t);
+    hts_buf_printf_clip(HTS_BUF(st.filename), "httrack_%d.arc", (int) t);
     fprintf(fp,
             "filedesc://%s 0.0.0.0 %04d%02d%02d%02d%02d%02d text/plain 200 - - 0 %s %d"
             "\n" "%s", st.filename, tm.tm_year + 1900, tm.tm_mon + 1,
