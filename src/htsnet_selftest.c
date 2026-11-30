@@ -1858,6 +1858,19 @@ static int st_socaddr(httrackp *opt, int argc, char **argv) {
   SOCaddr_copyaddr(addr, len, raw4, 0);
   assertf(!SOCaddr_is_valid(addr));
 
+  /* SOCaddr_copy_SOCaddr evaluates each argument once */
+  {
+    SOCaddr pair[2];
+    int d = 0, s = 0;
+
+    SOCaddr_clear(pair[0]);
+    SOCaddr_copyaddr2(pair[1], raw4, sizeof(raw4));
+    SOCaddr_copy_SOCaddr(pair[(d++, 0)], pair[(s++, 1)]);
+    assertf(d == 1 && s == 1);
+    SOCaddr_inetntoa(host, sizeof(host), pair[0]);
+    assertf(strcmp(host, "198.51.100.9") == 0);
+  }
+
   printf("socaddr self-test OK\n");
   return 0;
 }

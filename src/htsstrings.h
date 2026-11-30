@@ -33,8 +33,8 @@ Please visit our Website: http://www.httrack.com
 /**
  * @file htsstrings.h
  * A growable String owns its buffer. Release it with StringFree(), or hand the
- * buffer over with StringAcquire(). Macros take the String itself and may
- * evaluate it several times, so pass a plain variable.
+ * buffer over with StringAcquire(). Macros take the String itself as an
+ * lvalue and evaluate each argument once.
  */
 
 #ifndef HTS_STRINGS_DEFSTATIC
@@ -113,20 +113,29 @@ struct String {
 
 /** Byte POS positions from the end (read). POS==1 is the last byte, and POS
     must not exceed StringLength. **/
-#define StringRight(BLK, POS) (StringBuff(BLK)[StringLength(BLK) - POS])
+#define StringRight(BLK, POS) (*StringRight_(&(BLK), POS))
+
+HTS_STATIC const char *StringRight_(const String *blk, size_t pos) {
+  return &blk->buffer_[blk->length_ - pos];
+}
 
 /** Byte POS positions from the end (read/write). POS==1 is the last byte, and
     POS must not exceed StringLength. **/
-#define StringRightRW(BLK, POS) (StringBuffRW(BLK)[StringLength(BLK) - POS])
+#define StringRightRW(BLK, POS) (*StringRightRW_(&(BLK), POS))
+
+HTS_STATIC char *StringRightRW_(String *blk, size_t pos) {
+  return &blk->buffer_[blk->length_ - pos];
+}
 
 /** Drop the last byte and re-terminate. It does nothing to a String that holds
     no byte. **/
-#define StringPopRight(BLK)                                                    \
-  do {                                                                         \
-    if (StringLength(BLK) > 0) {                                               \
-      StringBuffRW(BLK)[--StringLength(BLK)] = '\0';                           \
-    }                                                                          \
-  } while (0)
+#define StringPopRight(BLK) StringPopRight_(&(BLK))
+
+HTS_STATIC void StringPopRight_(String *blk) {
+  if (blk->length_ > 0) {
+    blk->buffer_[--blk->length_] = '\0';
+  }
+}
 
 /** Report a failed allocation of @p size bytes and kill the process. The String
     operations return no status, so a caller cannot be told about the
@@ -149,31 +158,35 @@ HTS_STATIC void StringOom_(size_t size) {
     included. It never shrinks, it may move the buffer, it writes no terminator,
     and it aborts when the allocation fails. **/
 #define StringRoomTotal(BLK, CAPACITY)                                         \
-  do {                                                                         \
-    const size_t capacity_ = (size_t) (CAPACITY);                              \
-    while ((BLK).buffer_ == NULL || (BLK).capacity_ < capacity_) {             \
-      const size_t maxcap_ = (size_t) -1;                                      \
-      const size_t mincap_ = 16;                                               \
-      const size_t cur_ = (BLK).capacity_;                                     \
-      /* Past the halfway point cur_*2 wraps below cur_, which no further      \
-         doubling climbs back out of; ask for the requested total instead. */  \
-      const size_t newcap_ = cur_ < mincap_       ? mincap_                    \
-                             : cur_ > maxcap_ / 2 ? capacity_                  \
-                                                  : cur_ * 2;                  \
-      char *const buff_ = STRING_REALLOC((BLK).buffer_, newcap_);              \
-                                                                               \
-      if (buff_ == NULL) {                                                     \
-        STRING_OOM(newcap_);                                                   \
-      }                                                                        \
-      (BLK).buffer_ = buff_;                                                   \
-      (BLK).capacity_ = newcap_;                                               \
-    }                                                                          \
-  } while (0)
+  StringRoomTotal_(&(BLK), (size_t) (CAPACITY))
+
+HTS_STATIC void StringRoomTotal_(String *blk, const size_t capacity) {
+  while (blk->buffer_ == NULL || blk->capacity_ < capacity) {
+    const size_t maxcap = (size_t) -1;
+    const size_t mincap = 16;
+    const size_t cur = blk->capacity_;
+    /* Past the halfway point cur*2 wraps below cur, which no further doubling
+       climbs back out of; ask for the requested total instead. */
+    const size_t newcap = cur < mincap       ? mincap
+                          : cur > maxcap / 2 ? capacity
+                                             : cur * 2;
+    char *const buff = STRING_REALLOC(blk->buffer_, newcap);
+
+    if (buff == NULL) {
+      STRING_OOM(newcap);
+    }
+    blk->buffer_ = buff;
+    blk->capacity_ = newcap;
+  }
+}
 
 /** Reserve room for SIZE more content bytes after the current length, plus the
     terminating NUL. It may move the buffer. **/
-#define StringRoom(BLK, SIZE)                                                  \
-  StringRoomTotal(BLK, StringLength(BLK) + (SIZE) + 1)
+#define StringRoom(BLK, SIZE) StringRoom_(&(BLK), (size_t) (SIZE))
+
+HTS_STATIC void StringRoom_(String *blk, const size_t size) {
+  StringRoomTotal_(blk, blk->length_ + size + 1);
+}
 
 /** Reserve room for SIZE more bytes and return the buffer start, so write at
     offset StringLength and then set the new length with StringSetLength. **/
@@ -227,83 +240,87 @@ HTS_STATIC HTS_PRINTF_FUN(2, 3) void StringSprintf_(
 
 /** Set BLK to the empty state, with no buffer and no allocation. It frees
     nothing, so calling it on a String that owns a buffer leaks that buffer. **/
-#define StringInit(BLK)                                                        \
-  do {                                                                         \
-    (BLK).buffer_ = NULL;                                                      \
-    (BLK).capacity_ = 0;                                                       \
-    (BLK).length_ = 0;                                                         \
-  } while (0)
+#define StringInit(BLK) StringInit_(&(BLK))
+
+HTS_STATIC void StringInit_(String *blk) {
+  blk->buffer_ = NULL;
+  blk->capacity_ = 0;
+  blk->length_ = 0;
+}
 
 /** Truncate the content to nothing, keeping the allocation. It allocates a
     buffer if the String has none, so StringBuff then returns "" and not
     NULL. **/
-#define StringClear(BLK)                                                       \
-  do {                                                                         \
-    (BLK).length_ = 0;                                                         \
-    StringRoom(BLK, 0);                                                        \
-    (BLK).buffer_[0] = '\0';                                                   \
-  } while (0)
+#define StringClear(BLK) StringClear_(&(BLK))
+
+HTS_STATIC void StringClear_(String *blk) {
+  blk->length_ = 0;
+  StringRoom_(blk, 0);
+  blk->buffer_[0] = '\0';
+}
 
 /** Set the content length to SIZE bytes, or to the strlen of the buffer when
     SIZE is negative, which needs a buffer to exist. It neither reallocates nor
     writes a terminator, so SIZE must fit the bytes already there. **/
-#define StringSetLength(BLK, SIZE)                                             \
-  do {                                                                         \
-    const int len__ = (SIZE); /* signed: negative means strlen(buffer_) */     \
-    if (len__ >= 0) {                                                          \
-      (BLK).length_ = len__;                                                   \
-    } else {                                                                   \
-      (BLK).length_ = strlen((BLK).buffer_);                                   \
-    }                                                                          \
-  } while (0)
+#define StringSetLength(BLK, SIZE) StringSetLength_(&(BLK), SIZE)
+
+HTS_STATIC void StringSetLength_(String *blk, const int size) {
+  if (size >= 0) { /* signed: negative means strlen(buffer_) */
+    blk->length_ = size;
+  } else {
+    blk->length_ = strlen(blk->buffer_);
+  }
+}
 
 /** Free the owned buffer and reset BLK to the empty state. Safe to call on a
     String that owns nothing, and safe to call twice. **/
-#define StringFree(BLK)                                                        \
-  do {                                                                         \
-    if ((BLK).buffer_ != NULL) {                                               \
-      STRING_FREE((BLK).buffer_);                                              \
-      (BLK).buffer_ = NULL;                                                    \
-    }                                                                          \
-    (BLK).capacity_ = 0;                                                       \
-    (BLK).length_ = 0;                                                         \
-  } while (0)
+#define StringFree(BLK) StringFree_(&(BLK))
+
+HTS_STATIC void StringFree_(String *blk) {
+  if (blk->buffer_ != NULL) {
+    STRING_FREE(blk->buffer_);
+    blk->buffer_ = NULL;
+  }
+  blk->capacity_ = 0;
+  blk->length_ = 0;
+}
 
 /** Take ownership of the NUL-terminated heap string STR, freeing BLK's current
     buffer first. STR must not be NULL, must come from the STRING_REALLOC
-    allocator, and must not be used by the caller afterwards. STR is evaluated
-    twice. The recorded capacity leaves out the NUL, so the next append
-    reallocates. **/
-#define StringSetBuffer(BLK, STR)                                              \
-  do {                                                                         \
-    size_t len__ = strlen(STR);                                                \
-    StringFree(BLK);                                                           \
-    (BLK).buffer_ = (STR);                                                     \
-    (BLK).capacity_ = len__;                                                   \
-    (BLK).length_ = len__;                                                     \
-  } while (0)
+    allocator, and must not be used by the caller afterwards. The recorded
+    capacity leaves out the NUL, so the next append reallocates. **/
+#define StringSetBuffer(BLK, STR) StringSetBuffer_(&(BLK), STR)
+
+HTS_STATIC void StringSetBuffer_(String *blk, char *str) {
+  const size_t len = strlen(str);
+
+  StringFree_(blk);
+  blk->buffer_ = str;
+  blk->capacity_ = len;
+  blk->length_ = len;
+}
 
 /** Append SIZE bytes from STR, NUL bytes included as data, and re-terminate.
     STR must not point into BLK's own buffer, which may move. **/
-#define StringMemcat(BLK, STR, SIZE)                                           \
-  do {                                                                         \
-    const char *str_mc_ = (STR);                                               \
-    const size_t size_mc_ = (size_t) (SIZE);                                   \
-    StringRoom(BLK, size_mc_);                                                 \
-    if (size_mc_ > 0) {                                                        \
-      memcpy((BLK).buffer_ + (BLK).length_, str_mc_, size_mc_);                \
-      (BLK).length_ += size_mc_;                                               \
-    }                                                                          \
-    *((BLK).buffer_ + (BLK).length_) = '\0';                                   \
-  } while (0)
+#define StringMemcat(BLK, STR, SIZE) StringMemcat_(&(BLK), STR, (size_t) (SIZE))
+
+HTS_STATIC void StringMemcat_(String *blk, const char *str, const size_t size) {
+  StringRoom_(blk, size);
+  if (size > 0) {
+    memcpy(blk->buffer_ + blk->length_, str, size);
+    blk->length_ += size;
+  }
+  blk->buffer_[blk->length_] = '\0';
+}
 
 /** Replace the content with SIZE bytes from STR, NUL bytes included as data.
     STR must not point into BLK's own buffer. **/
-#define StringMemcpy(BLK, STR, SIZE)                                           \
-  do {                                                                         \
-    (BLK).length_ = 0;                                                         \
-    StringMemcat(BLK, STR, SIZE);                                              \
-  } while (0)
+#define StringMemcpy(BLK, STR, SIZE) StringMemcpy_(&(BLK), STR, (size_t) (SIZE))
+
+HTS_STATIC void StringMemcpy_(String *blk, const char *str, const size_t size) {
+  blk->length_ = 0;
+  StringMemcat_(blk, str, size);
+}
 
 /** Append the byte c and re-terminate. **/
 #define StringAddchar(BLK, c)                                                  \
@@ -378,40 +395,42 @@ HTS_STATIC void StringAttach(String *blk, char **str) {
 
 /** Replace the content with at most SIZE leading bytes of the C string STR, or
     with "" when STR is NULL. STR must not point into BLK's own buffer. **/
-#define StringCopyN(BLK, STR, SIZE)                                            \
-  do {                                                                         \
-    const char *str__ = (STR);                                                 \
-    const size_t usize__ = (SIZE);                                             \
-    (BLK).length_ = 0;                                                         \
-    if (str__ != NULL) {                                                       \
-      size_t size__ = strlen(str__);                                           \
-      if (size__ > usize__) {                                                  \
-        size__ = usize__;                                                      \
-      }                                                                        \
-      StringMemcat(BLK, str__, size__);                                        \
-    } else {                                                                   \
-      StringClear(BLK);                                                        \
-    }                                                                          \
-  } while (0)
+#define StringCopyN(BLK, STR, SIZE) StringCopyN_(&(BLK), STR, SIZE)
+
+HTS_STATIC void StringCopyN_(String *blk, const char *str, const size_t usize) {
+  blk->length_ = 0;
+  if (str != NULL) {
+    size_t size = strlen(str);
+    if (size > usize) {
+      size = usize;
+    }
+    StringMemcat_(blk, str, size);
+  } else {
+    StringClear_(blk);
+  }
+}
 
 /** Replace blk's content with a copy of the String blk2, which must be a
     different String from blk. The copy stops at the first NUL in blk2, so
-    content holding NUL bytes needs StringMemcpy. blk2 is evaluated twice. **/
-#define StringCopyS(blk, blk2) StringCopyN(blk, (blk2).buffer_, (blk2).length_)
+    content holding NUL bytes needs StringMemcpy. **/
+#define StringCopyS(blk, blk2) StringCopyS_(&(blk), &(blk2))
+
+HTS_STATIC void StringCopyS_(String *blk, const String *blk2) {
+  StringCopyN_(blk, blk2->buffer_, blk2->length_);
+}
 
 /** Replace the content with a copy of the C string STR, or with "" when STR is
     NULL. STR must not point into BLK's own buffer (use StringCopyOverlapped
     when it might). **/
-#define StringCopy(BLK, STR)                                                   \
-  do {                                                                         \
-    const char *str__ = (STR);                                                 \
-    if (str__ != NULL) {                                                       \
-      size_t size__ = strlen(str__);                                           \
-      StringMemcpy(BLK, str__, size__);                                        \
-    } else {                                                                   \
-      StringClear(BLK);                                                        \
-    }                                                                          \
-  } while (0)
+#define StringCopy(BLK, STR) StringCopy_(&(BLK), STR)
+
+HTS_STATIC void StringCopy_(String *blk, const char *str) {
+  if (str != NULL) {
+    StringMemcpy_(blk, str, strlen(str));
+  } else {
+    StringClear_(blk);
+  }
+}
 
 /** Like StringCopy, but STR may point into BLK's own buffer. **/
 #define StringCopyOverlapped(BLK, STR)                                         \

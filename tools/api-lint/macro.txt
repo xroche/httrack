@@ -199,7 +199,6 @@ src/htsname.c: TMPL_TAILN: uses free name tmpltail
 src/htsname_selftest.c: EQ: uses free name opt
 src/htsname_selftest.c: EQ: uses free name opt
 src/htsname_selftest.c: SAME: uses free name opt
-src/htsnet.h: SOCaddr_copy_SOCaddr: evaluates src twice
 src/htsopt_selftest.c: EXPANDS: uses free name got
 src/htsopt_selftest.c: EXPANDS: uses free name used
 src/htsopt_selftest.c: EXPANDS: uses free name warn
@@ -252,22 +251,6 @@ src/htssafe.h: strncatbuff: evaluates N twice
 src/htsserver.c: SET_ERROR: uses free name NewLangList
 src/htsserver.c: SET_ERROR: uses free name error_redirect
 src/htssniff.c: SNIFF_RULE: uses free name op
-src/htsstrings.h: StringClear: evaluates BLK twice
-src/htsstrings.h: StringCopy: evaluates BLK twice
-src/htsstrings.h: StringCopyN: evaluates BLK twice
-src/htsstrings.h: StringCopyS: evaluates blk2 twice
-src/htsstrings.h: StringFree: evaluates BLK twice
-src/htsstrings.h: StringInit: evaluates BLK twice
-src/htsstrings.h: StringMemcat: evaluates BLK twice
-src/htsstrings.h: StringMemcpy: evaluates BLK twice
-src/htsstrings.h: StringPopRight: evaluates BLK twice
-src/htsstrings.h: StringRight: evaluates BLK twice
-src/htsstrings.h: StringRightRW: evaluates BLK twice
-src/htsstrings.h: StringRoom: evaluates BLK twice
-src/htsstrings.h: StringRoomTotal: evaluates BLK twice
-src/htsstrings.h: StringSetBuffer: evaluates BLK twice
-src/htsstrings.h: StringSetBuffer: evaluates STR twice
-src/htsstrings.h: StringSetLength: evaluates BLK twice
 src/htstools.c: FPUTC: uses free name buf
 src/htstools.c: FPUTS: uses free name buf
 src/htstools.h: rech_tageq: evaluates adr twice

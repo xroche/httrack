@@ -345,13 +345,16 @@ static HTS_UNUSED socklen_t SOCaddr_copyaddr_(SOCaddr *const server,
     (void) SOCaddr_copyaddr_(&(server), hpaddr, hpsize, __FILE__, __LINE__);   \
   } while (0)
 
-/** Copy the endpoint src into dest, family and port included. src is
-    evaluated twice. */
+/** Copy the endpoint src into dest, family and port included. */
 #define SOCaddr_copy_SOCaddr(dest, src)                                        \
-  do {                                                                         \
-    SOCaddr_copyaddr_(&(dest), &(src).m_addr.sa, SOCaddr_size(src), __FILE__,  \
-                      __LINE__);                                               \
-  } while (0)
+  SOCaddr_copy_SOCaddr_(&(dest), &(src), __FILE__, __LINE__)
+
+static HTS_UNUSED void SOCaddr_copy_SOCaddr_(SOCaddr *const dest,
+                                             const SOCaddr *const src,
+                                             const char *file, const int line) {
+  SOCaddr_copyaddr_(dest, &src->m_addr.sa, SOCaddr_size_(src, file, line), file,
+                    line);
+}
 
 /* Export marker for the helpers below. proxytrack compiles htsnet.c in and sets
    HTS_NO_LIBHTTRACK, because MSVC rejects a dllimport definition. */

@@ -865,6 +865,36 @@ static int string_safety_selftests(void) {
     StringFree(s);
   }
 
+  /* Each String macro evaluates its String arguments once: every s[(i++, N)]
+     counts one evaluation. */
+  {
+    String s[2] = {STRING_EMPTY, STRING_EMPTY};
+    int i = 0, j = 0, bad;
+
+    StringInit(s[(i++, 0)]);
+    StringRoomTotal(s[(i++, 0)], 8);
+    StringRoom(s[(i++, 0)], 8);
+    StringClear(s[(i++, 0)]);
+    StringMemcpy(s[(i++, 0)], "ab", 2);
+    StringMemcat(s[(i++, 0)], "cd", 2);
+    StringCopyN(s[(i++, 0)], "abcd", 3);
+    StringCopy(s[(i++, 0)], "wxyz");
+    StringCopyS(s[(i++, 1)], s[(j++, 0)]);
+    StringSetLength(s[(i++, 1)], 3);
+    StringPopRight(s[(i++, 1)]);
+    bad = StringRight(s[(i++, 1)], 1) != 'x';
+    StringRightRW(s[(i++, 1)], 1) = 'X';
+    StringSetBuffer(s[(i++, 0)], StringAcquire(&s[(j++, 1)]));
+    bad |= strcmp(StringBuff(s[0]), "wX") != 0 || StringBuff(s[1]) != NULL;
+    StringFree(s[(i++, 0)]);
+    bad |= StringBuff(s[0]) != NULL;
+    if (bad || i != 15 || j != 2) {
+      printf("  FAIL: a String macro evaluated its String %d/15 %d/2 times\n",
+             i, j);
+      return 1;
+    }
+  }
+
   /* StringSubRW still reads/writes after dropping its duplicate definition. */
   {
     String s = STRING_EMPTY;
