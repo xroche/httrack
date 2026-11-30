@@ -526,6 +526,18 @@ static void basic_selftests(void) {
   }
 }
 
+/* Poison dst, then empty it, so a write-nothing implementation cannot pass. */
+static void reset_dst(hts_buf dst, size_t *used) {
+  memset(dst.p, '#', dst.size);
+  dst.p[0] = '\0';
+  *used = 0;
+}
+
+/* contenttype abuts msg and is poisoned to catch an off-by-one NUL. */
+static hts_boolean blk_neighbours_intact(const htsblk *r) {
+  return r->contenttype[0] == '#' && r->statuscode == 1234;
+}
+
 /* Self-tests for the htssafe.h bounded string ops.
    Returns 0 if every bounded operation behaved correctly, 1 otherwise.
    The abort-on-overflow guarantee is checked separately by the "overflow"
@@ -649,22 +661,20 @@ static int string_safety_selftests(void) {
 
     /* repoison before every call, or an implementation that measures first and
        writes nothing "passes" the truncating cases on the previous content */
-#define POISON_DST() memset(s.dst, '#', sizeof(s.dst))
-
     memset(&s, '#', sizeof(s));
     if (!sprintfbuff(s.dst, "%s-%d", "ab", 42) || strcmp(s.dst, "ab-42") != 0)
       return 1;
 
     /* exact fit: 7 characters plus the NUL */
-    POISON_DST();
+    memset(s.dst, '#', sizeof(s.dst));
     if (!sprintfbuff(s.dst, "%s", "1234567") || strcmp(s.dst, "1234567") != 0)
       return 1;
 
     /* one over, then far over: truncated to the prefix, terminated, reported */
-    POISON_DST();
+    memset(s.dst, '#', sizeof(s.dst));
     if (sprintfbuff(s.dst, "%s", "12345678") || strcmp(s.dst, "1234567") != 0)
       return 1;
-    POISON_DST();
+    memset(s.dst, '#', sizeof(s.dst));
     if (sprintfbuff(s.dst, "%s", big) || strcmp(s.dst, "0123456") != 0)
       return 1;
 
@@ -672,14 +682,13 @@ static int string_safety_selftests(void) {
     {
       char *const p = s.dst;
 
-      POISON_DST();
+      memset(s.dst, '#', sizeof(s.dst));
       if (slprintfbuff(p, 1, "%s", "x") || p[0] != '\0')
         return 1;
-      POISON_DST();
+      memset(s.dst, '#', sizeof(s.dst));
       if (!slprintfbuff(p, sizeof(s.dst), "%s", "ok") || strcmp(p, "ok") != 0)
         return 1;
     }
-#undef POISON_DST
 
     if (memcmp(s.canary, "########", sizeof(s.canary)) != 0)
       return 1;
@@ -696,15 +705,9 @@ static int string_safety_selftests(void) {
     size_t used;
 
     memset(&s, '#', sizeof(s));
-#define RESET_DST()                                                            \
-  do {                                                                         \
-    memset(s.dst, '#', sizeof(s.dst));                                         \
-    s.dst[0] = '\0';                                                           \
-    used = 0;                                                                  \
-  } while (0)
 
     /* well under capacity: the cursor lands on the new end */
-    RESET_DST();
+    reset_dst(HTS_BUF(s.dst), &used);
     slcatprintfbuff_clip(s.dst, sizeof(s.dst), &used, "%s-%d", "ab", 42);
     if (strcmp(s.dst, "ab-42") != 0 || used != 5)
       return 1;
@@ -715,7 +718,7 @@ static int string_safety_selftests(void) {
       return 1;
 
     /* exact fit: capacity - 1 characters plus the NUL */
-    RESET_DST();
+    reset_dst(HTS_BUF(s.dst), &used);
     slcatprintfbuff_clip(s.dst, sizeof(s.dst), &used, "%s", "1234567");
     if (strcmp(s.dst, "1234567") != 0 || used != 7)
       return 1;
@@ -723,11 +726,11 @@ static int string_safety_selftests(void) {
     /* one over, then far over: clipped to the prefix and terminated. The
        expected bytes differ between the two, so a write-nothing implementation
        cannot pass on the leftovers. */
-    RESET_DST();
+    reset_dst(HTS_BUF(s.dst), &used);
     slcatprintfbuff_clip(s.dst, sizeof(s.dst), &used, "%s", "12345678");
     if (strcmp(s.dst, "1234567") != 0 || used != 7)
       return 1;
-    RESET_DST();
+    reset_dst(HTS_BUF(s.dst), &used);
     slcatprintfbuff_clip(s.dst, sizeof(s.dst), &used, "%s", big);
     if (strcmp(s.dst, "0123456") != 0 || used != 7)
       return 1;
@@ -736,7 +739,6 @@ static int string_safety_selftests(void) {
     slcatprintfbuff_clip(s.dst, sizeof(s.dst), &used, "%s", "zz");
     if (strcmp(s.dst, "0123456") != 0 || used != 7)
       return 1;
-#undef RESET_DST
 
     if (memcmp(s.canary, "########", sizeof(s.canary)) != 0)
       return 1;
@@ -752,49 +754,46 @@ static int string_safety_selftests(void) {
     } s;
 
     memset(&s, '#', sizeof(s));
-#define POISON_DST() memset(s.dst, '#', sizeof(s.dst))
-
     /* well under capacity: no padding, nothing eaten off the end */
-    POISON_DST();
+    memset(s.dst, '#', sizeof(s.dst));
     if (!strclipbuff(s.dst, sizeof(s.dst), "abc") || strcmp(s.dst, "abc") != 0)
       return 1;
 
     /* exact fit: capacity - 1 characters plus the NUL */
-    POISON_DST();
+    memset(s.dst, '#', sizeof(s.dst));
     if (!strclipbuff(s.dst, sizeof(s.dst), "1234567") ||
         strcmp(s.dst, "1234567") != 0)
       return 1;
 
     /* These expected bytes differ from the case above, so leftovers fail. */
-    POISON_DST();
+    memset(s.dst, '#', sizeof(s.dst));
     if (strclipbuff(s.dst, sizeof(s.dst), "abcdefgh") ||
         strcmp(s.dst, "abcdefg") != 0)
       return 1;
-    POISON_DST();
+    memset(s.dst, '#', sizeof(s.dst));
     if (strclipbuff(s.dst, sizeof(s.dst), "0123456789abcdef") ||
         strcmp(s.dst, "0123456") != 0)
       return 1;
 
     /* degenerate capacity 1: only the NUL fits. Capacity 2 pins the boundary
        between that and the sizes above: one character plus the NUL. */
-    POISON_DST();
+    memset(s.dst, '#', sizeof(s.dst));
     if (strclipbuff(s.dst, 1, "x") || s.dst[0] != '\0')
       return 1;
-    POISON_DST();
+    memset(s.dst, '#', sizeof(s.dst));
     if (strclipbuff(s.dst, 2, "yz") || strcmp(s.dst, "y") != 0)
       return 1;
 
     /* the empty string fits any non-zero capacity */
-    POISON_DST();
+    memset(s.dst, '#', sizeof(s.dst));
     if (!strclipbuff(s.dst, sizeof(s.dst), "") || s.dst[0] != '\0')
       return 1;
 
     /* a byte over 0x7f must not end the copy early */
-    POISON_DST();
+    memset(s.dst, '#', sizeof(s.dst));
     if (!strclipbuff(s.dst, sizeof(s.dst), "\xff\xfe") ||
         strcmp(s.dst, "\xff\xfe") != 0)
       return 1;
-#undef POISON_DST
 
     if (memcmp(s.canary, "########", sizeof(s.canary)) != 0)
       return 1;
@@ -807,16 +806,14 @@ static int string_safety_selftests(void) {
     char expect[sizeof(r.msg)];
     char big[4 * sizeof(r.msg)];
 
-    /* contenttype abuts msg and is poisoned to catch an off-by-one NUL. */
-#define NEIGHBOURS_INTACT() (r.contenttype[0] == '#' && r.statuscode == 1234)
-
     memset(&r, 0, sizeof(r));
     memset(r.contenttype, '#', sizeof(r.contenttype));
     r.statuscode = 1234;
 
     memset(r.msg, '#', sizeof(r.msg));
     htsblk_failf(&r, "PASV incorrect: %s", "220 ok");
-    if (strcmp(r.msg, "PASV incorrect: 220 ok") != 0 || !NEIGHBOURS_INTACT())
+    if (strcmp(r.msg, "PASV incorrect: 220 ok") != 0 ||
+        !blk_neighbours_intact(&r))
       return 1;
 
     /* exact fit: capacity - 1 characters plus the NUL */
@@ -825,7 +822,7 @@ static int string_safety_selftests(void) {
     memcpy(expect, "Bad password: ", sizeof("Bad password: ") - 1);
     memset(r.msg, '#', sizeof(r.msg));
     htsblk_failf(&r, "%s", expect);
-    if (strcmp(r.msg, expect) != 0 || !NEIGHBOURS_INTACT())
+    if (strcmp(r.msg, expect) != 0 || !blk_neighbours_intact(&r))
       return 1;
 
     /* far over: the expected bytes differ from the cases above, so writing
@@ -838,9 +835,8 @@ static int string_safety_selftests(void) {
 
     memset(r.msg, '#', sizeof(r.msg));
     htsblk_failf(&r, "Bad user name: %s", big);
-    if (strcmp(r.msg, expect) != 0 || !NEIGHBOURS_INTACT())
+    if (strcmp(r.msg, expect) != 0 || !blk_neighbours_intact(&r))
       return 1;
-#undef NEIGHBOURS_INTACT
   }
 
   /* StringCatN/StringSetLength must eval SIZE once: (n_eval++, V) leaves
@@ -879,6 +875,23 @@ static int string_safety_selftests(void) {
   }
 
   return 0;
+}
+
+/* The value stored under key #i. */
+static long hashtable_value(size_t i) {
+  return (long) i * 1664525 + 1013904223;
+}
+
+/* Key #i: line i of the file, or a generated URL when there is no file. */
+static const char *hashtable_key(hts_buf buffer, const char **strings, size_t i,
+                                 long expected) {
+  if (strings != NULL)
+    return strings[i];
+  snprintf(buffer.p, buffer.size,
+           "http://www.example.com/website/sample/for/hashtable/"
+           "%ld/index.html?foo=%ld&bar",
+           (long) i, expected);
+  return buffer.p;
 }
 
 static int st_hashtable(httrackp *opt, int argc, char **argv) {
@@ -946,23 +959,6 @@ static int st_hashtable(httrackp *opt, int argc, char **argv) {
   }
   snum = strdupt(argv[0]);
 
-  /* produce key #i */
-#define FMT()                                                                  \
-  char buffer[256];                                                            \
-  const char *name;                                                            \
-  const long expected = (long) i * 1664525 + 1013904223;                       \
-  do {                                                                         \
-    if (strings == NULL) {                                                     \
-      snprintf(buffer, sizeof(buffer),                                         \
-               "http://www.example.com/website/sample/for/hashtable/"          \
-               "%ld/index.html?foo=%ld&bar",                                   \
-               (long) i, (long) (expected));                                   \
-      name = buffer;                                                           \
-    } else {                                                                   \
-      name = strings[i];                                                       \
-    }                                                                          \
-  } while (0)
-
   /* produce random patterns, or read from a file */
   if (sscanf(snum, "%lu", &count) != 1) {
     const LLint fs = fsize(snum);
@@ -1006,7 +1002,10 @@ static int st_hashtable(httrackp *opt, int argc, char **argv) {
       for (i = bench[loop].offset; i < (size_t) count;
            i += bench[loop].modulus) {
         int result = 0; /* no final else: an unknown type reports failure */
-        FMT();
+        char buffer[256];
+        const long expected = hashtable_value(i);
+        const char *const name =
+            hashtable_key(HTS_BUF(buffer), strings, i, expected);
         if (bench[loop].type == DO_ADD || bench[loop].type == DO_DRY_ADD) {
           size_t k;
           result = coucal_write(hashtable, name, (uintptr_t) expected);
@@ -1058,7 +1057,6 @@ static int st_hashtable(httrackp *opt, int argc, char **argv) {
     fprintf(stderr, "Malformed number\n");
     exit(EXIT_FAILURE);
   }
-#undef FMT
   freet(buff);
   freet(strings);
   freet(snum);
@@ -2635,6 +2633,12 @@ static int st_y2038(httrackp *opt, int argc, char **argv) {
   return st_verdict("y2038", err);
 }
 
+/* Poison the whole arena, then copy str to its offset off. */
+static void repoison(hts_buf arena, size_t off, const char *str) {
+  memset(arena.p, '#', arena.size);
+  strlcpybuff(arena.p + off, str, arena.size - off);
+}
+
 /* The x[strlen(x) - 1] class is tested here (#770, #781, #821). The byte
    below the string holds '#' because a stray NUL would look untouched. */
 static int st_lastchar(httrackp *opt, int argc, char **argv) {
@@ -2645,131 +2649,121 @@ static int st_lastchar(httrackp *opt, int argc, char **argv) {
   const int guard = off - 1; /* what the old idiom clobbers */
   int err = 0;
 
-#define REPOISON(str)                                                          \
-  do {                                                                         \
-    memset(arena, '#', sizeof(arena));                                         \
-    strlcpybuff(s, (str), sizeof(arena) - off);                                \
-  } while (0)
-#define CHECK(cond) ST_CHECK(err, cond)
-
   /* the empty string: every helper must report "nothing" and touch nothing */
-  REPOISON("");
-  CHECK(hts_lastchar(s) == '\0');
-  CHECK(arena[guard] == '#');
-  REPOISON("");
-  CHECK(hts_striplastchar(s, '/') == HTS_FALSE);
-  CHECK(arena[guard] == '#');
-  CHECK(s[0] == '\0');
-  REPOISON("");
-  CHECK(hts_choplastchar(s) == HTS_FALSE);
-  CHECK(arena[guard] == '#');
-  CHECK(s[0] == '\0');
+  repoison(HTS_BUF(arena), off, "");
+  ST_CHECK(err, hts_lastchar(s) == '\0');
+  ST_CHECK(err, arena[guard] == '#');
+  repoison(HTS_BUF(arena), off, "");
+  ST_CHECK(err, hts_striplastchar(s, '/') == HTS_FALSE);
+  ST_CHECK(err, arena[guard] == '#');
+  ST_CHECK(err, s[0] == '\0');
+  repoison(HTS_BUF(arena), off, "");
+  ST_CHECK(err, hts_choplastchar(s) == HTS_FALSE);
+  ST_CHECK(err, arena[guard] == '#');
+  ST_CHECK(err, s[0] == '\0');
 
   /* a '/' at the underflow spot must not pass for the last byte (#768) */
-  REPOISON("");
+  repoison(HTS_BUF(arena), off, "");
   arena[guard] = '/';
-  CHECK(hts_lastchar(s) == '\0');
-  CHECK(hts_striplastchar(s, '/') == HTS_FALSE);
-  CHECK(arena[guard] == '/');
+  ST_CHECK(err, hts_lastchar(s) == '\0');
+  ST_CHECK(err, hts_striplastchar(s, '/') == HTS_FALSE);
+  ST_CHECK(err, arena[guard] == '/');
 
   /* non-empty: ordinary behaviour */
-  REPOISON("ab/");
-  CHECK(hts_lastchar(s) == '/');
-  CHECK(hts_striplastchar(s, '/') == HTS_TRUE);
-  CHECK(strcmp(s, "ab") == 0);
-  CHECK(hts_striplastchar(s, '/') == HTS_FALSE);
-  CHECK(strcmp(s, "ab") == 0);
-  CHECK(hts_choplastchar(s) == HTS_TRUE);
-  CHECK(strcmp(s, "a") == 0);
-  CHECK(hts_choplastchar(s) == HTS_TRUE);
-  CHECK(s[0] == '\0');
-  CHECK(arena[guard] == '#');
+  repoison(HTS_BUF(arena), off, "ab/");
+  ST_CHECK(err, hts_lastchar(s) == '/');
+  ST_CHECK(err, hts_striplastchar(s, '/') == HTS_TRUE);
+  ST_CHECK(err, strcmp(s, "ab") == 0);
+  ST_CHECK(err, hts_striplastchar(s, '/') == HTS_FALSE);
+  ST_CHECK(err, strcmp(s, "ab") == 0);
+  ST_CHECK(err, hts_choplastchar(s) == HTS_TRUE);
+  ST_CHECK(err, strcmp(s, "a") == 0);
+  ST_CHECK(err, hts_choplastchar(s) == HTS_TRUE);
+  ST_CHECK(err, s[0] == '\0');
+  ST_CHECK(err, arena[guard] == '#');
 
   /* one-character string: the boundary the guards get wrong */
-  REPOISON("/");
-  CHECK(hts_lastchar(s) == '/');
-  CHECK(hts_striplastchar(s, '/') == HTS_TRUE);
-  CHECK(s[0] == '\0');
-  CHECK(arena[guard] == '#');
+  repoison(HTS_BUF(arena), off, "/");
+  ST_CHECK(err, hts_lastchar(s) == '/');
+  ST_CHECK(err, hts_striplastchar(s, '/') == HTS_TRUE);
+  ST_CHECK(err, s[0] == '\0');
+  ST_CHECK(err, arena[guard] == '#');
 
   /* the pointer spelling (#781): on an empty string the address must be the
      terminating NUL, never the byte before it */
-  REPOISON("");
-  CHECK(hts_lastcharoffset(s) == 0);
-  CHECK(hts_lastcharptr(s) == s);
-  CHECK(*hts_lastcharptr(s) == '\0');
+  repoison(HTS_BUF(arena), off, "");
+  ST_CHECK(err, hts_lastcharoffset(s) == 0);
+  ST_CHECK(err, hts_lastcharptr(s) == s);
+  ST_CHECK(err, *hts_lastcharptr(s) == '\0');
   *hts_lastcharptr(s) = 'Z'; /* a write through it must stay inside s */
-  CHECK(arena[guard] == '#');
-  CHECK(s[0] == 'Z');
+  ST_CHECK(err, arena[guard] == '#');
+  ST_CHECK(err, s[0] == 'Z');
 
   /* the neighbour must not be mistaken for the string's own last byte */
-  REPOISON("");
+  repoison(HTS_BUF(arena), off, "");
   arena[guard] = '/';
-  CHECK(hts_lastcharptr(s) == s);
-  CHECK(*hts_lastcharptr(s) != '/');
-  CHECK(arena[guard] == '/');
+  ST_CHECK(err, hts_lastcharptr(s) == s);
+  ST_CHECK(err, *hts_lastcharptr(s) != '/');
+  ST_CHECK(err, arena[guard] == '/');
 
   /* the walk-back loops the sites use must stop at once on an empty string */
-  REPOISON("");
+  repoison(HTS_BUF(arena), off, "");
   {
     const char *p = hts_lastcharptr(s);
     int steps = 0;
 
     while (p > s && *p != '/')
       p--, steps++;
-    CHECK(steps == 0);
-    CHECK(p == s);
+    ST_CHECK(err, steps == 0);
+    ST_CHECK(err, p == s);
   }
 
-  REPOISON("ab/");
-  CHECK(hts_lastcharoffset(s) == 2);
-  CHECK(hts_lastcharptr(s) == s + 2);
-  CHECK(*hts_lastcharptr(s) == '/');
-  REPOISON("/");
-  CHECK(hts_lastcharptr(s) == s);
-  CHECK(*hts_lastcharptr(s) == '/');
-  CHECK(arena[guard] == '#');
+  repoison(HTS_BUF(arena), off, "ab/");
+  ST_CHECK(err, hts_lastcharoffset(s) == 2);
+  ST_CHECK(err, hts_lastcharptr(s) == s + 2);
+  ST_CHECK(err, *hts_lastcharptr(s) == '/');
+  repoison(HTS_BUF(arena), off, "/");
+  ST_CHECK(err, hts_lastcharptr(s) == s);
+  ST_CHECK(err, *hts_lastcharptr(s) == '/');
+  ST_CHECK(err, arena[guard] == '#');
 
   /* the size_t index spelling (#821): (i > 0) cannot reject SIZE_MAX, so only
      a safe seed stops the sites' walk-back */
-  REPOISON("");
+  repoison(HTS_BUF(arena), off, "");
   {
     const size_t vacuous = strlen(s) - 1;
     size_t i = hts_lastcharoffset(s);
     int steps = 0;
 
-    CHECK(vacuous > 0);
-    CHECK(i == 0);
+    ST_CHECK(err, vacuous > 0);
+    ST_CHECK(err, i == 0);
     /* step-capped so a bad seed fails the count instead of running off */
     while ((i > 0) && (steps < 8) && (s[i] != '/'))
       i--, steps++;
-    CHECK(steps == 0);
-    CHECK(s[i] != '/');
-    CHECK(arena[guard] == '#');
+    ST_CHECK(err, steps == 0);
+    ST_CHECK(err, s[i] != '/');
+    ST_CHECK(err, arena[guard] == '#');
   }
 
   /* and the same loop must still find the real byte on a non-empty string */
-  REPOISON("a/b");
+  repoison(HTS_BUF(arena), off, "a/b");
   {
     size_t i = hts_lastcharoffset(s);
     int steps = 0;
 
     while ((i > 0) && (steps < 8) && (s[i] != '/'))
       i--, steps++;
-    CHECK(i == 1);
-    CHECK(arena[guard] == '#');
+    ST_CHECK(err, i == 1);
+    ST_CHECK(err, arena[guard] == '#');
   }
 
   /* control: the canary must catch the unguarded idiom's write */
-  REPOISON("");
+  repoison(HTS_BUF(arena), off, "");
   s[-1] = '\0';
-  CHECK(arena[guard] != '#');
-  REPOISON("");
+  ST_CHECK(err, arena[guard] != '#');
+  repoison(HTS_BUF(arena), off, "");
   *(s + strlen(s) - 1) = 'X';
-  CHECK(arena[guard] != '#');
-
-#undef REPOISON
-#undef CHECK
+  ST_CHECK(err, arena[guard] != '#');
 
   return st_verdict("lastchar self-test", err);
 }
@@ -2932,47 +2926,40 @@ static int st_rtrim(httrackp *opt, int argc, char **argv) {
   int c;
   size_t cls;
 
-#define REPOISON(str)                                                          \
-  do {                                                                         \
-    memset(arena, '#', sizeof(arena));                                         \
-    strlcpybuff(s, (str), sizeof(arena) - off);                                \
-  } while (0)
-#define CHECK(cond) ST_CHECK(err, cond)
-
   /* nothing but spaces: the case that ran the old loop off the front */
-  REPOISON("   ");
+  repoison(HTS_BUF(arena), off, "   ");
   hts_rtrim(s, HTS_REALSPACES);
-  CHECK(s[0] == '\0');
-  CHECK(arena[guard] == '#');
+  ST_CHECK(err, s[0] == '\0');
+  ST_CHECK(err, arena[guard] == '#');
 
   /* a space below the string must not be trimmed as part of it */
-  REPOISON("   ");
+  repoison(HTS_BUF(arena), off, "   ");
   arena[guard] = ' ';
   hts_rtrim(s, HTS_REALSPACES);
-  CHECK(s[0] == '\0');
-  CHECK(arena[guard] == ' ');
+  ST_CHECK(err, s[0] == '\0');
+  ST_CHECK(err, arena[guard] == ' ');
 
-  REPOISON("");
+  repoison(HTS_BUF(arena), off, "");
   hts_rtrim(s, HTS_REALSPACES);
-  CHECK(s[0] == '\0');
-  CHECK(arena[guard] == '#');
+  ST_CHECK(err, s[0] == '\0');
+  ST_CHECK(err, arena[guard] == '#');
 
-  REPOISON("a b \t\r\n");
+  repoison(HTS_BUF(arena), off, "a b \t\r\n");
   hts_rtrim(s, HTS_REALSPACES);
-  CHECK(strcmp(s, "a b") == 0);
-  CHECK(arena[guard] == '#');
+  ST_CHECK(err, strcmp(s, "a b") == 0);
+  ST_CHECK(err, arena[guard] == '#');
 
-  REPOISON("ab");
+  repoison(HTS_BUF(arena), off, "ab");
   hts_rtrim(s, HTS_REALSPACES);
-  CHECK(strcmp(s, "ab") == 0);
+  ST_CHECK(err, strcmp(s, "ab") == 0);
 
   /* quotes count as space for is_space() but not for is_realspace() */
-  REPOISON("v\" ");
+  repoison(HTS_BUF(arena), off, "v\" ");
   hts_rtrim(s, HTS_REALSPACES);
-  CHECK(strcmp(s, "v\"") == 0);
-  REPOISON("v\" ");
+  ST_CHECK(err, strcmp(s, "v\"") == 0);
+  repoison(HTS_BUF(arena), off, "v\" ");
   hts_rtrim(s, HTS_SPACES);
-  CHECK(strcmp(s, "v") == 0);
+  ST_CHECK(err, strcmp(s, "v") == 0);
 
   /* Each set string must hold exactly the bytes its macro accepts, or a
      strspn()/strcspn() skip stops somewhere the old loop did not. */
@@ -2984,7 +2971,7 @@ static int st_rtrim(httrackp *opt, int argc, char **argv) {
       const hts_boolean in_set =
           c != 0 && strchr(cc_classes[cls].set, b) != NULL;
 
-      CHECK(in_set == cc_classes[cls].pred((unsigned char) c));
+      ST_CHECK(err, in_set == cc_classes[cls].pred((unsigned char) c));
     }
   }
 
@@ -2992,7 +2979,7 @@ static int st_rtrim(httrackp *opt, int argc, char **argv) {
      because the terminator is one, and the first takes every byte value. */
   for (cls = 0; cls < sizeof(cc_classes) / sizeof(cc_classes[0]); cls++) {
     /* 'x' is in no class, so the alphabet always holds a non-member */
-    CHECK(!cc_classes[cls].pred((unsigned char) 'x'));
+    ST_CHECK(err, !cc_classes[cls].pred((unsigned char) 'x'));
     for (c = 1; c < 256; c++) {
       const char alpha[3] = {(char) c, 'x', '\0'};
       int i, j, k;
@@ -3002,7 +2989,7 @@ static int st_rtrim(httrackp *opt, int argc, char **argv) {
           for (k = 0; k < 3; k++) {
             const char word[4] = {alpha[i], alpha[j], alpha[k], '\0'};
 
-            CHECK(cc_span_agrees(cls, word));
+            ST_CHECK(err, cc_span_agrees(cls, word));
           }
         }
       }
@@ -3010,12 +2997,9 @@ static int st_rtrim(httrackp *opt, int argc, char **argv) {
   }
 
   /* control: the canary must be able to fail */
-  REPOISON("   ");
+  repoison(HTS_BUF(arena), off, "   ");
   s[-1] = '\0';
-  CHECK(arena[guard] != '#');
-
-#undef REPOISON
-#undef CHECK
+  ST_CHECK(err, arena[guard] != '#');
 
   return st_verdict("rtrim self-test", err);
 }
@@ -5149,125 +5133,128 @@ static int cid_unescape(const char *cid, hts_buf dest) {
 
 /* A plug-in hook that forwards to prev, which the defaults always fill. */
 static int chain_hits = 0;
-#define CHAIN_PREV(NAME)                                                       \
-  (chain_hits++, assertf(CALLBACKARG_PREV_FUN(carg, NAME) != NULL),            \
-   CALLBACKARG_PREV_FUN(carg, NAME))
+
+static void chain_hit(void) { chain_hits++; }
+
+#define CHAIN_PREV(CARG, NAME)                                                 \
+  (chain_hit(), assertf(CALLBACKARG_PREV_FUN(CARG, NAME) != NULL),             \
+   CALLBACKARG_PREV_FUN(CARG, NAME))
 #define CHAIN_PCARG CALLBACKARG_PREV_CARG(carg)
 
 static void __cdecl cp_init(t_hts_callbackarg *carg) {
-  CHAIN_PREV(init)(CHAIN_PCARG);
+  CHAIN_PREV(carg, init)(CHAIN_PCARG);
 }
 
 static void __cdecl cp_uninit(t_hts_callbackarg *carg) {
-  CHAIN_PREV(uninit)(CHAIN_PCARG);
+  CHAIN_PREV(carg, uninit)(CHAIN_PCARG);
 }
 
 static int __cdecl cp_start(t_hts_callbackarg *carg, httrackp *opt) {
-  return CHAIN_PREV(start)(CHAIN_PCARG, opt);
+  return CHAIN_PREV(carg, start)(CHAIN_PCARG, opt);
 }
 
 static int __cdecl cp_end(t_hts_callbackarg *carg, httrackp *opt) {
-  return CHAIN_PREV(end)(CHAIN_PCARG, opt);
+  return CHAIN_PREV(carg, end)(CHAIN_PCARG, opt);
 }
 
 static int __cdecl cp_chopt(t_hts_callbackarg *carg, httrackp *opt) {
-  return CHAIN_PREV(chopt)(CHAIN_PCARG, opt);
+  return CHAIN_PREV(carg, chopt)(CHAIN_PCARG, opt);
 }
 
 static int __cdecl cp_preprocess(t_hts_callbackarg *carg, httrackp *opt,
                                  char **html, int *len, const char *adr,
                                  const char *fil) {
-  return CHAIN_PREV(preprocess)(CHAIN_PCARG, opt, html, len, adr, fil);
+  return CHAIN_PREV(carg, preprocess)(CHAIN_PCARG, opt, html, len, adr, fil);
 }
 
 static int __cdecl cp_postprocess(t_hts_callbackarg *carg, httrackp *opt,
                                   char **html, int *len, const char *adr,
                                   const char *fil) {
-  return CHAIN_PREV(postprocess)(CHAIN_PCARG, opt, html, len, adr, fil);
+  return CHAIN_PREV(carg, postprocess)(CHAIN_PCARG, opt, html, len, adr, fil);
 }
 
 static int __cdecl cp_check_html(t_hts_callbackarg *carg, httrackp *opt,
                                  char *html, int len, const char *adr,
                                  const char *fil) {
-  return CHAIN_PREV(check_html)(CHAIN_PCARG, opt, html, len, adr, fil);
+  return CHAIN_PREV(carg, check_html)(CHAIN_PCARG, opt, html, len, adr, fil);
 }
 
 static const char *__cdecl cp_query(t_hts_callbackarg *carg, httrackp *opt,
                                     const char *question) {
-  return CHAIN_PREV(query)(CHAIN_PCARG, opt, question);
+  return CHAIN_PREV(carg, query)(CHAIN_PCARG, opt, question);
 }
 
 static const char *__cdecl cp_query2(t_hts_callbackarg *carg, httrackp *opt,
                                      const char *question) {
-  return CHAIN_PREV(query2)(CHAIN_PCARG, opt, question);
+  return CHAIN_PREV(carg, query2)(CHAIN_PCARG, opt, question);
 }
 
 static const char *__cdecl cp_query3(t_hts_callbackarg *carg, httrackp *opt,
                                      const char *question) {
-  return CHAIN_PREV(query3)(CHAIN_PCARG, opt, question);
+  return CHAIN_PREV(carg, query3)(CHAIN_PCARG, opt, question);
 }
 
 static int __cdecl cp_check_link(t_hts_callbackarg *carg, httrackp *opt,
                                  const char *adr, const char *fil, int status) {
-  return CHAIN_PREV(check_link)(CHAIN_PCARG, opt, adr, fil, status);
+  return CHAIN_PREV(carg, check_link)(CHAIN_PCARG, opt, adr, fil, status);
 }
 
 static int __cdecl cp_check_mime(t_hts_callbackarg *carg, httrackp *opt,
                                  const char *adr, const char *fil,
                                  const char *mime, int status) {
-  return CHAIN_PREV(check_mime)(CHAIN_PCARG, opt, adr, fil, mime, status);
+  return CHAIN_PREV(carg, check_mime)(CHAIN_PCARG, opt, adr, fil, mime, status);
 }
 
 static void __cdecl cp_filesave(t_hts_callbackarg *carg, httrackp *opt,
                                 const char *file) {
-  CHAIN_PREV(filesave)(CHAIN_PCARG, opt, file);
+  CHAIN_PREV(carg, filesave)(CHAIN_PCARG, opt, file);
 }
 
 static void __cdecl cp_filesave2(t_hts_callbackarg *carg, httrackp *opt,
                                  const char *adr, const char *fil,
                                  const char *sav, int is_new, int is_modified,
                                  int not_updated) {
-  CHAIN_PREV(filesave2)(CHAIN_PCARG, opt, adr, fil, sav, is_new, is_modified,
-                        not_updated);
+  CHAIN_PREV(carg, filesave2)(CHAIN_PCARG, opt, adr, fil, sav, is_new,
+                              is_modified, not_updated);
 }
 
 static int __cdecl cp_linkdetected(t_hts_callbackarg *carg, httrackp *opt,
                                    char *link) {
-  return CHAIN_PREV(linkdetected)(CHAIN_PCARG, opt, link);
+  return CHAIN_PREV(carg, linkdetected)(CHAIN_PCARG, opt, link);
 }
 
 static int __cdecl cp_linkdetected2(t_hts_callbackarg *carg, httrackp *opt,
                                     char *link, const char *tag) {
-  return CHAIN_PREV(linkdetected2)(CHAIN_PCARG, opt, link, tag);
+  return CHAIN_PREV(carg, linkdetected2)(CHAIN_PCARG, opt, link, tag);
 }
 
 static int __cdecl cp_xfrstatus(t_hts_callbackarg *carg, httrackp *opt,
                                 lien_back *back) {
-  return CHAIN_PREV(xfrstatus)(CHAIN_PCARG, opt, back);
+  return CHAIN_PREV(carg, xfrstatus)(CHAIN_PCARG, opt, back);
 }
 
 static int __cdecl cp_savename(t_hts_callbackarg *carg, httrackp *opt,
                                const char *adr, const char *fil,
                                const char *ref_adr, const char *ref_fil,
                                char *save) {
-  return CHAIN_PREV(savename)(CHAIN_PCARG, opt, adr, fil, ref_adr, ref_fil,
-                              save);
+  return CHAIN_PREV(carg, savename)(CHAIN_PCARG, opt, adr, fil, ref_adr,
+                                    ref_fil, save);
 }
 
 static int __cdecl cp_sendhead(t_hts_callbackarg *carg, httrackp *opt,
                                char *buff, const char *adr, const char *fil,
                                const char *ref_adr, const char *ref_fil,
                                htsblk *outgoing) {
-  return CHAIN_PREV(sendhead)(CHAIN_PCARG, opt, buff, adr, fil, ref_adr,
-                              ref_fil, outgoing);
+  return CHAIN_PREV(carg, sendhead)(CHAIN_PCARG, opt, buff, adr, fil, ref_adr,
+                                    ref_fil, outgoing);
 }
 
 static int __cdecl cp_receivehead(t_hts_callbackarg *carg, httrackp *opt,
                                   char *buff, const char *adr, const char *fil,
                                   const char *ref_adr, const char *ref_fil,
                                   htsblk *incoming) {
-  return CHAIN_PREV(receivehead)(CHAIN_PCARG, opt, buff, adr, fil, ref_adr,
-                                 ref_fil, incoming);
+  return CHAIN_PREV(carg, receivehead)(CHAIN_PCARG, opt, buff, adr, fil,
+                                       ref_adr, ref_fil, incoming);
 }
 
 /* A hook chained onto an unset slot gets the engine default as prev. */
