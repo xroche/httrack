@@ -952,6 +952,26 @@ static hts_boolean st_is(const hts_dns_result *res, hts_dns_status st,
              : HTS_FALSE;
 }
 
+/* Does host fail with gai code and msg, then again from the negative cache with
+   msg plus " (cached)"? */
+static hts_boolean st_fails_twice(httrackp *opt, const char *host, int gai,
+                                  const char *msg) {
+  const size_t n = strlen(msg);
+  hts_dns_result res;
+  const char *text;
+
+  (void) hts_dns_resolve(opt, host, 0, NULL, &res);
+  if (!st_is(&res, HTS_DNS_TEMPFAIL, HTS_FALSE, gai, msg))
+    return HTS_FALSE;
+  (void) hts_dns_resolve(opt, host, 0, NULL, &res);
+  text = hts_dns_strerror(&res);
+  return res.status == HTS_DNS_TEMPFAIL && res.cached &&
+                 strncmp(text, msg, n) == 0 &&
+                 strcmp(text + n, " (cached)") == 0
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
 /* Poll job until it answers, then drop it; returns the poll's count. */
 static int st_poll(httrackp *opt, hts_dns_job *job, hts_dns_result *res) {
   const TStamp give_up = mtime_monotonic() + MOCK_GATE_MAX_MS;
@@ -1005,34 +1025,34 @@ static int dns_status_selftests(httrackp *opt) {
   ST_CHECK(failures, st_is(&res, HTS_DNS_TEMPFAIL, HTS_TRUE, EAI_AGAIN,
                            "temporary DNS failure (cached)"));
   ST_CHECK(failures, mock_read_calls("st-again.test") == 1);
-  (void) hts_dns_resolve(opt, "st-fail.test", 0, NULL, &res);
-  ST_CHECK(failures, st_is(&res, HTS_DNS_TEMPFAIL, HTS_FALSE, EAI_FAIL,
-                           "permanent DNS failure"));
+  ST_CHECK(failures, st_fails_twice(opt, "st-fail.test", EAI_FAIL,
+                                    "permanent DNS failure"));
 /* Windows defines EAI_NODATA as EAI_NONAME */
 #if defined(EAI_NODATA) && EAI_NODATA != EAI_NONAME
-  (void) hts_dns_resolve(opt, "st-nodata.test", 0, NULL, &res);
-  ST_CHECK(failures, st_is(&res, HTS_DNS_TEMPFAIL, HTS_FALSE, EAI_NODATA,
-                           "no address for host name"));
+  ST_CHECK(failures, st_fails_twice(opt, "st-nodata.test", EAI_NODATA,
+                                    "no address for host name"));
 #endif
 #ifdef EAI_ADDRFAMILY
-  (void) hts_dns_resolve(opt, "st-family.test", 0, NULL, &res);
-  ST_CHECK(failures, st_is(&res, HTS_DNS_TEMPFAIL, HTS_FALSE, EAI_ADDRFAMILY,
-                           "no address in this family"));
+  ST_CHECK(failures, st_fails_twice(opt, "st-family.test", EAI_ADDRFAMILY,
+                                    "no address in this family"));
 #endif
 #ifdef EAI_MEMORY
-  (void) hts_dns_resolve(opt, "st-memory.test", 0, NULL, &res);
-  ST_CHECK(failures, st_is(&res, HTS_DNS_TEMPFAIL, HTS_FALSE, EAI_MEMORY,
-                           "resolver out of memory"));
+  ST_CHECK(failures, st_fails_twice(opt, "st-memory.test", EAI_MEMORY,
+                                    "resolver out of memory"));
 #endif
 #ifdef EAI_SYSTEM
-  (void) hts_dns_resolve(opt, "st-system.test", 0, NULL, &res);
-  ST_CHECK(failures, st_is(&res, HTS_DNS_TEMPFAIL, HTS_FALSE, EAI_SYSTEM,
-                           "resolver system error"));
+  ST_CHECK(failures, st_fails_twice(opt, "st-system.test", EAI_SYSTEM,
+                                    "resolver system error"));
 #endif
   /* a code with no text of its own */
+  res.status = HTS_DNS_TEMPFAIL;
   res.gai_code = -12345;
+  res.cached = HTS_FALSE;
   ST_CHECK(failures,
            strcmp(hts_dns_strerror(&res), "host name resolution failed") == 0);
+  res.cached = HTS_TRUE;
+  ST_CHECK(failures, strcmp(hts_dns_strerror(&res),
+                            "host name resolution failed (cached)") == 0);
   ST_CHECK(failures, st_texts_fit());
 
   /* the async job reports the worker's status, and caches it */
