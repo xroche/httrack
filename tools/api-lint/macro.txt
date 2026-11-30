@@ -200,15 +200,6 @@ src/htsname_selftest.c: EQ: uses free name opt
 src/htsname_selftest.c: EQ: uses free name opt
 src/htsname_selftest.c: SAME: uses free name opt
 src/htsnet.h: SOCaddr_copy_SOCaddr: evaluates src twice
-src/htsopt_selftest.c: EXPANDS: uses free name got
-src/htsopt_selftest.c: EXPANDS: uses free name used
-src/htsopt_selftest.c: EXPANDS: uses free name warn
-src/htsopt_selftest.c: REFUSES: uses free name got
-src/htsopt_selftest.c: REFUSES: uses free name used
-src/htsopt_selftest.c: REFUSES: uses free name warn
-src/htsopt_selftest.c: WARNS: uses free name got
-src/htsopt_selftest.c: WARNS: uses free name used
-src/htsopt_selftest.c: WARNS: uses free name warn
 src/htsparse.c: HT_ADD: uses free name ps
 src/htsparse.c: HT_ADD_HTMLESCAPED: uses free name ps
 src/htsparse.c: HT_ADD_HTMLESCAPED_FULL: uses free name ps
