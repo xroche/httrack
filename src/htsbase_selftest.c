@@ -23,7 +23,7 @@ Please visit our Website: http://www.httrack.com
 
 /* ------------------------------------------------------------ */
 /* File: htsbase_selftest.c subroutines:                        */
-/*       self-tests for the typed min/max helpers               */
+/*       self-tests for the typed min/max and string helpers    */
 /* ------------------------------------------------------------ */
 
 #include "htsselftest_int.h"
@@ -40,6 +40,12 @@ static int minmax_calls;
 static int64_t counted(int64_t v) {
   minmax_calls++;
   return v;
+}
+
+/* The same for a string argument. */
+static const char *counted_str(const char *s) {
+  minmax_calls++;
+  return s;
 }
 
 /* Prints and counts a mismatch at the self-test's line. */
@@ -85,9 +91,23 @@ static int st_minmax(httrackp *opt, int argc, char **argv) {
       minmax_fail(__LINE__, hts_max_int((int) counted(9), (int) counted(2)), 9);
   errors += minmax_fail(
       __LINE__, hts_min_size((size_t) counted(9), (size_t) counted(2)), 2);
-  if (minmax_calls != 8) {
-    printf("FAIL %d argument evaluations, want 8\n", minmax_calls);
+  if (!strnotempty(counted_str("x")) || strnotempty(counted_str(""))) {
+    printf("FAIL strnotempty value through a call\n");
     errors++;
+  }
+  if (minmax_calls != 10) {
+    printf("FAIL %d argument evaluations, want 10\n", minmax_calls);
+    errors++;
+  }
+  {
+    const char nul_first[] = {'\0', 'x', '\0'};
+    const char *const none = NULL;
+
+    if (strnotempty(none) || strnotempty("") || strnotempty(nul_first) ||
+        !strnotempty("a") || !strnotempty(" ")) {
+      printf("FAIL strnotempty value\n");
+      errors++;
+    }
   }
 
   printf("%s\n", errors == 0 ? "ok" : "FAIL");
@@ -95,7 +115,8 @@ static int st_minmax(httrackp *opt, int argc, char **argv) {
 }
 
 const struct selftest_entry selftests_base[] = {
-    {"minmax", "", "typed min/max at their bounds, each argument once",
+    {"minmax", "",
+     "typed min/max at their bounds, strnotempty, each argument once",
      st_minmax},
     {NULL, NULL, NULL, NULL},
 };

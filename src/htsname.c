@@ -1130,7 +1130,8 @@ int url_savename(lien_adrfilsave *const afs,
               }
             } else {
               /* Avoid collisions (no collisionning detection) */
-              sprintf(ext, "%x.%s", opt->state.delayedId++, DELAYED_EXT);
+              hts_buf_printf_clip(HTS_BUF(ext), "%x.%s", opt->state.delayedId++,
+                                  DELAYED_EXT);
               ext_chg = 1;
               ext_chg_delayed = 1;      /* due to naming system */
             }

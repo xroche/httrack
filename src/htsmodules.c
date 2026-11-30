@@ -60,7 +60,7 @@ const char *hts_get_version_info(httrackp *opt) {
   size_t size;
   int i;
 
-  strcpy(opt->state.HTbuff, WHAT_is_available);
+  strcpybuff(opt->state.HTbuff, WHAT_is_available);
   size = strlen(opt->state.HTbuff);
   for(i = 0; i < opt->libHandles.count; i++) {
     const char *name = opt->libHandles.handles[i].moduleName;
@@ -71,8 +71,8 @@ const char *hts_get_version_info(httrackp *opt) {
       size += nsize;
       if (size + 1 >= sizeof(opt->state.HTbuff))
         break;
-      strcat(opt->state.HTbuff, "+");
-      strcat(opt->state.HTbuff, name);
+      strcatbuff(opt->state.HTbuff, "+");
+      strcatbuff(opt->state.HTbuff, name);
     }
   }
   return opt->state.HTbuff;
@@ -103,21 +103,22 @@ int hts_parse_externals(htsmoduleStruct * str) {
 
 void *openFunctionLib(const char *file_) {
   void *handle;
-  char *file = malloct(strlen(file_) + 32);
+  const size_t size = strlen(file_) + 32;
+  char *file = malloct(size);
+  const hts_buf fb = hts_buf_at(file, size);
 
   if (file == NULL)
     return NULL; /* no module, which the caller already reports */
-  strcpy(file, file_);
 #ifdef _WIN32
-  handle = LoadLibraryA(file);
+  handle = LoadLibraryA(file_);
   if (handle == NULL) {
-    sprintf(file, "%s.dll", file_);
+    hts_buf_printf_clip(fb, "%s.dll", file_);
     handle = LoadLibraryA(file);
   }
 #else
-  handle = dlopen(file, RTLD_LAZY);
+  handle = dlopen(file_, RTLD_LAZY);
   if (handle == NULL) {
-    sprintf(file, "lib%s.so", file_);
+    hts_buf_printf_clip(fb, "lib%s.so", file_);
     handle = dlopen(file, RTLD_LAZY);
   }
 #endif
@@ -175,14 +176,14 @@ void htspe_init(void) {
 #endif
 
     /* Options availability */
-    sprintf(WHAT_is_available, "%s%s%s", V6_is_available ? "" : "-noV6",
-            "",
+    hts_buf_printf_clip(HTS_BUF(WHAT_is_available), "%s%s%s",
+                        V6_is_available ? "" : "-noV6", "",
 #if HTS_USEOPENSSL
-            ""
+                        ""
 #else
-            "-nossl"
+                        "-nossl"
 #endif
-            );
+    );
   }
 }
 

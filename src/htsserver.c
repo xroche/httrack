@@ -1482,7 +1482,7 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
     for(i = 0; initInt[i].name; i++) {
       char tmp[32];
 
-      sprintf(tmp, "%d", initInt[i].value);
+      hts_buf_printf_clip(HTS_BUF(tmp), "%d", initInt[i].value);
       coucal_write(NewLangList, initInt[i].name, (intptr_t) strdupt(tmp));
     }
     for(i = 0; initOn[i]; i++) {
@@ -1656,7 +1656,7 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
         if (commandReturn) {
           char tmp[32];
 
-          sprintf(tmp, "%d", commandReturn);
+          hts_buf_printf_clip(HTS_BUF(tmp), "%d", commandReturn);
           coucal_write(NewLangList, "commandReturn", (intptr_t) strdupt(tmp));
           /* copies: the table frees its values, the crawl thread the originals
            */
@@ -2614,7 +2614,8 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
                                        ((unsigned char) a[0]) < 32) {
                               char tmp[32];
 
-                              sprintf(tmp, "%%%02x", (unsigned char) a[0]);
+                              hts_buf_printf_clip(HTS_BUF(tmp), "%%%02x",
+                                                  (unsigned char) a[0]);
                               StringCat(output, tmp);
                             } else if (outputmode == 2 && a[0] == '%') {
                               StringCat(output, "%%");
@@ -2817,7 +2818,8 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
       {
         char tmp[256];
 
-        sprintf(tmp, "Content-length: %d\r\n", (int) StringLength(output));
+        hts_buf_printf_clip(HTS_BUF(tmp), "Content-length: %d\r\n",
+                            (int) StringLength(output));
         StringCat(headers, tmp);
       }
       StringCat(headers, "\r\n");
@@ -3049,7 +3051,8 @@ static hts_boolean htslang_load(hts_buf limit_to, const char *path) {
 
             do {
               increment++;
-              sprintf(key + pos, "%d", increment);
+              hts_buf_printf_clip(hts_buf_skip(HTS_BUF(key), pos), "%d",
+                                  increment);
               test = LANGINTKEY(key);
             } while(strnotempty(test));
           }
@@ -3075,7 +3078,7 @@ static hts_boolean htslang_load(hts_buf limit_to, const char *path) {
   {
     char name[256];
 
-    sprintf(name, "LANGUAGE_%d", selected_lang + 1);
+    hts_buf_printf_clip(HTS_BUF(name), "LANGUAGE_%d", selected_lang + 1);
     hashname = LANGINTKEY(name);
   }
 
@@ -3134,7 +3137,8 @@ static hts_boolean htslang_load(hts_buf limit_to, const char *path) {
       {
         char name[256];
 
-        sprintf(name, "LANGUAGE_%d", (loops == 0) ? (selected_lang + 1) : 1);
+        hts_buf_printf_clip(HTS_BUF(name), "LANGUAGE_%d",
+                            (loops == 0) ? (selected_lang + 1) : 1);
         hashname = LANGINTKEY(name);
       }
       if (!lang_catalog_path(HTS_BUF(lbasename), hashname)) {

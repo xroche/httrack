@@ -59,7 +59,6 @@ src/htsdefines.h: HTS_PANIC_PRINTF: holds statements outside do { } while (0)
 src/htsdefines.h: HTS_PANIC_PRINTF: uses free name opt
 src/htsdefines.h: HT_PRINT: holds statements outside do { } while (0)
 src/htsdefines.h: HT_PRINT: uses free name opt
-src/htsdns_selftest.c: CHECK: uses free name failures
 src/htsfilters_selftest.c: ADDURL_CHECK: uses free name failed
 src/htsfilters_selftest.c: REFUSED: uses free name atcap
 src/htsfilters_selftest.c: REFUSED: uses free name filptr
@@ -81,7 +80,6 @@ src/htsglobal.h: maximum: evaluates A twice
 src/htsglobal.h: maximum: evaluates B twice
 src/htsglobal.h: minimum: evaluates A twice
 src/htsglobal.h: minimum: evaluates B twice
-src/htsglobal.h: strnotempty: evaluates A twice
 src/htsheader_selftest.c: GATE_CHECK: uses free name err
 src/htslib.c: ADD_CHAR: uses free name dest
 src/htslib.c: ADD_CHAR: uses free name j
