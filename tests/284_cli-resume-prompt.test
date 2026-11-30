@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # The resume prompt quotes the command line it would run (#1204), and must clip
-# it to the 2 KB HT_PRINT buffer, whose helper aborts on overflow.
+# it to the 2 KB HTbuff buffer, whose ht_print() helper aborts on overflow.
 
 set -eu
 
