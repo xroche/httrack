@@ -352,8 +352,6 @@ static void dns_cut_runner(void (*fun)(void *arg), void *arg) {
 
 static int failures = 0;
 
-#define CHECK(cond) ST_CHECK(failures, cond)
-
 /* Resolve via the uncached entry point; return the address family, or
    AF_UNSPEC if the host did not resolve. */
 static int resolve_family_nocache(const char *host) {
@@ -390,23 +388,25 @@ static int dns_selftests(httrackp *opt) {
 
   /* IPv4-only / IPv6-only hosts map to the right family. */
   IPV6_resolver = 0;
-  CHECK(resolve_family_nocache("v4only.test") == AF_INET);
-  CHECK(resolve_family_nocache("v6only.test") == AF_INET6);
+  ST_CHECK(failures, resolve_family_nocache("v4only.test") == AF_INET);
+  ST_CHECK(failures, resolve_family_nocache("v6only.test") == AF_INET6);
 
   /* Dual-stack: the single-address API returns the *first* resolved address.
      Both orderings pin selection by position, not a family preference. The
      multi-address API (resolve_all, below) exposes the whole list. */
-  CHECK(resolve_family_nocache("dual.test") == AF_INET6); /* v6 listed first */
-  CHECK(resolve_family_nocache("dual4.test") == AF_INET); /* v4 listed first */
+  ST_CHECK(failures, resolve_family_nocache("dual.test") ==
+                         AF_INET6); /* v6 listed first */
+  ST_CHECK(failures, resolve_family_nocache("dual4.test") ==
+                         AF_INET); /* v4 listed first */
 
   /* Unknown host does not resolve. */
-  CHECK(resolve_family_nocache("nodns.test") == AF_UNSPEC);
+  ST_CHECK(failures, resolve_family_nocache("nodns.test") == AF_UNSPEC);
 
   /* Family filter (-@i4 / -@i6) selects v4 / v6 out of the dual-stack host. */
   IPV6_resolver = 1;
-  CHECK(resolve_family_nocache("dual.test") == AF_INET);
+  ST_CHECK(failures, resolve_family_nocache("dual.test") == AF_INET);
   IPV6_resolver = 2;
-  CHECK(resolve_family_nocache("dual.test") == AF_INET6);
+  ST_CHECK(failures, resolve_family_nocache("dual.test") == AF_INET6);
   IPV6_resolver = 0;
 
   /* Cached driver resolves a host once and reuses the *same* address. */
@@ -415,23 +415,24 @@ static int dns_selftests(httrackp *opt) {
     SOCaddr a1, a2;
     char ip1[64], ip2[64];
 
-    CHECK(hts_dns_resolve_all(opt, "v4only.test", &a1, 1) > 0);
-    CHECK(hts_dns_resolve_all(opt, "v4only.test", &a2, 1) > 0);
-    CHECK(mock_find("v4only.test")->calls == 1);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "v4only.test", &a1, 1) > 0);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "v4only.test", &a2, 1) > 0);
+    ST_CHECK(failures, mock_find("v4only.test")->calls == 1);
     /* the cache returns the right address, not merely a hit for the key */
     SOCaddr_inetntoa(ip1, sizeof(ip1), a1);
     SOCaddr_inetntoa(ip2, sizeof(ip2), a2);
-    CHECK(strcmp(ip1, "1.2.3.4") == 0);
-    CHECK(strcmp(ip1, ip2) == 0);
+    ST_CHECK(failures, strcmp(ip1, "1.2.3.4") == 0);
+    ST_CHECK(failures, strcmp(ip1, ip2) == 0);
   }
 
   /* A negative result is cached too: a second lookup does not re-resolve. */
   {
     SOCaddr a1, a2;
 
-    CHECK(hts_dns_resolve_all(opt, "nodns.test", &a1, 1) == 0);
-    CHECK(hts_dns_resolve_all(opt, "nodns.test", &a2, 1) == 0);
-    CHECK(mock_find("nodns.test")->calls == 1); /* resolved once, then cached */
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "nodns.test", &a1, 1) == 0);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "nodns.test", &a2, 1) == 0);
+    ST_CHECK(failures, mock_find("nodns.test")->calls ==
+                           1); /* resolved once, then cached */
   }
 
   /* An unanswered failure expires, so one outage cannot kill the crawl. */
@@ -440,27 +441,29 @@ static int dns_selftests(httrackp *opt) {
   {
     SOCaddr a;
 
-    CHECK(hts_dns_resolve_all(opt, "flaky.test", &a, 1) == 0);
-    CHECK(hts_dns_negative_failures(opt, "flaky.test") == 1);
-    CHECK(hts_dns_resolve_all(opt, "flaky.test", &a, 1) == 0);
-    CHECK(mock_read_calls("flaky.test") == 1); /* still inside the wait */
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "flaky.test", &a, 1) == 0);
+    ST_CHECK(failures, hts_dns_negative_failures(opt, "flaky.test") == 1);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "flaky.test", &a, 1) == 0);
+    ST_CHECK(failures,
+             mock_read_calls("flaky.test") == 1); /* still inside the wait */
     hts_dns_test_move_clock(opt, "flaky.test", 150000);
     /* asking again after the wait counts, and lengthens the next one */
-    CHECK(hts_dns_resolve_all(opt, "flaky.test", &a, 1) == 0);
-    CHECK(mock_read_calls("flaky.test") == 2);
-    CHECK(hts_dns_negative_failures(opt, "flaky.test") == 2);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "flaky.test", &a, 1) == 0);
+    ST_CHECK(failures, mock_read_calls("flaky.test") == 2);
+    ST_CHECK(failures, hts_dns_negative_failures(opt, "flaky.test") == 2);
     /* that next one is twice as long, so the same move no longer reaches it */
     hts_dns_test_move_clock(opt, "flaky.test", 150000);
-    CHECK(hts_dns_resolve_all(opt, "flaky.test", &a, 1) == 0);
-    CHECK(mock_read_calls("flaky.test") == 2);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "flaky.test", &a, 1) == 0);
+    ST_CHECK(failures, mock_read_calls("flaky.test") == 2);
     mock_find("flaky.test")->gai_err = 0; /* the network is back */
     hts_dns_test_move_clock(opt, "flaky.test", 100000); /* now past it */
-    CHECK(hts_dns_resolve_all(opt, "flaky.test", &a, 1) > 0);
-    CHECK(mock_read_calls("flaky.test") == 3);
-    CHECK(hts_dns_negative_failures(opt, "flaky.test") == 0);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "flaky.test", &a, 1) > 0);
+    ST_CHECK(failures, mock_read_calls("flaky.test") == 3);
+    ST_CHECK(failures, hts_dns_negative_failures(opt, "flaky.test") == 0);
     hts_dns_test_move_clock(opt, "flaky.test", 1000000);
-    CHECK(hts_dns_resolve_all(opt, "flaky.test", &a, 1) > 0);
-    CHECK(mock_read_calls("flaky.test") == 3); /* the answer does not expire */
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "flaky.test", &a, 1) > 0);
+    ST_CHECK(failures, mock_read_calls("flaky.test") ==
+                           3); /* the answer does not expire */
   }
 
   /* A backward clock step must expire the wall-clock stamps too. */
@@ -468,13 +471,14 @@ static int dns_selftests(httrackp *opt) {
   {
     SOCaddr a;
 
-    CHECK(hts_dns_resolve_all(opt, "stepped.test", &a, 1) == 0);
-    CHECK(hts_dns_resolve_all(opt, "stepped.test", &a, 1) == 0);
-    CHECK(mock_read_calls("stepped.test") == 1); /* still inside the wait */
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "stepped.test", &a, 1) == 0);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "stepped.test", &a, 1) == 0);
+    ST_CHECK(failures,
+             mock_read_calls("stepped.test") == 1); /* still inside the wait */
     mock_find("stepped.test")->gai_err = 0;      /* the network is back */
     hts_dns_test_move_clock(opt, "stepped.test", -600000); /* NTP steps back */
-    CHECK(hts_dns_resolve_all(opt, "stepped.test", &a, 1) > 0);
-    CHECK(mock_read_calls("stepped.test") == 2);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "stepped.test", &a, 1) > 0);
+    ST_CHECK(failures, mock_read_calls("stepped.test") == 2);
     mock_find("stepped.test")->gai_err = EAI_AGAIN; /* leave the row as found */
   }
 
@@ -483,10 +487,11 @@ static int dns_selftests(httrackp *opt) {
     const int first = 1000;
 
     hts_dns_set_negative_ttl_ms(first);
-    CHECK(hts_dns_negative_wait_ms(1) == first);
-    CHECK(hts_dns_negative_wait_ms(2) == 2 * first);
-    CHECK(hts_dns_negative_wait_ms(3) == 4 * first);
-    CHECK(hts_dns_negative_wait_ms(99) == HTS_DNS_NEGATIVE_TTL_MAX_MS);
+    ST_CHECK(failures, hts_dns_negative_wait_ms(1) == first);
+    ST_CHECK(failures, hts_dns_negative_wait_ms(2) == 2 * first);
+    ST_CHECK(failures, hts_dns_negative_wait_ms(3) == 4 * first);
+    ST_CHECK(failures,
+             hts_dns_negative_wait_ms(99) == HTS_DNS_NEGATIVE_TTL_MAX_MS);
     hts_dns_set_negative_ttl_ms(500);
   }
 
@@ -495,10 +500,10 @@ static int dns_selftests(httrackp *opt) {
     SOCaddr a;
 
     hts_dns_set_negative_ttl_ms(200);
-    CHECK(hts_dns_resolve_all(opt, "dead.test", &a, 1) == 0);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "dead.test", &a, 1) == 0);
     Sleep(300);
-    CHECK(hts_dns_resolve_all(opt, "dead.test", &a, 1) == 0);
-    CHECK(mock_read_calls("dead.test") == 1);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "dead.test", &a, 1) == 0);
+    ST_CHECK(failures, mock_read_calls("dead.test") == 1);
   }
   hts_dns_set_negative_ttl_ms(HTS_DNS_NEGATIVE_TTL_MS);
   mock_find("flaky.test")->gai_err = EAI_AGAIN; /* leave the row as found */
@@ -512,35 +517,39 @@ static int dns_selftests(httrackp *opt) {
     char ip[64];
 
     /* dual-stack, in resolver order: [0]=v6, [1]=v4 */
-    CHECK(hts_dns_resolve_all(opt, "dual.test", addrs, HTS_MAXADDRNUM) == 2);
-    CHECK(SOCaddr_sinfamily(addrs[0]) == AF_INET6);
-    CHECK(SOCaddr_sinfamily(addrs[1]) == AF_INET);
+    ST_CHECK(failures,
+             hts_dns_resolve_all(opt, "dual.test", addrs, HTS_MAXADDRNUM) == 2);
+    ST_CHECK(failures, SOCaddr_sinfamily(addrs[0]) == AF_INET6);
+    ST_CHECK(failures, SOCaddr_sinfamily(addrs[1]) == AF_INET);
     SOCaddr_inetntoa(ip, sizeof(ip), addrs[1]);
-    CHECK(strcmp(ip, "5.6.7.8") == 0);
-    CHECK(mock_find("dual.test")->calls ==
-          1); /* one backend hit for the list */
+    ST_CHECK(failures, strcmp(ip, "5.6.7.8") == 0);
+    ST_CHECK(failures, mock_find("dual.test")->calls ==
+                           1); /* one backend hit for the list */
 
     /* single-address host: count 1 */
-    CHECK(hts_dns_resolve_all(opt, "v4only.test", addrs, HTS_MAXADDRNUM) == 1);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "v4only.test", addrs,
+                                           HTS_MAXADDRNUM) == 1);
     SOCaddr_inetntoa(ip, sizeof(ip), addrs[0]);
-    CHECK(strcmp(ip, "1.2.3.4") == 0);
+    ST_CHECK(failures, strcmp(ip, "1.2.3.4") == 0);
 
     /* does-not-resolve: count 0 (negative), no addresses */
-    CHECK(hts_dns_resolve_all(opt, "nodns.test", addrs, HTS_MAXADDRNUM) == 0);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "nodns.test", addrs,
+                                           HTS_MAXADDRNUM) == 0);
 
     /* more than the cap: the kept list is clamped to HTS_MAXADDRNUM, keeping
        the FIRST addresses in resolver order (not some other window) */
-    CHECK(hts_dns_resolve_all(opt, "many.test", addrs, HTS_MAXADDRNUM) ==
-          HTS_MAXADDRNUM);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "many.test", addrs,
+                                           HTS_MAXADDRNUM) == HTS_MAXADDRNUM);
     SOCaddr_inetntoa(ip, sizeof(ip), addrs[0]);
-    CHECK(strcmp(ip, "10.0.0.1") == 0);
+    ST_CHECK(failures, strcmp(ip, "10.0.0.1") == 0);
     SOCaddr_inetntoa(ip, sizeof(ip), addrs[HTS_MAXADDRNUM - 1]);
-    CHECK(strcmp(ip, "10.0.0.4") == 0);
+    ST_CHECK(failures, strcmp(ip, "10.0.0.4") == 0);
 
     /* family filter still applies through the list path */
     IPV6_resolver = 1;
-    CHECK(hts_dns_resolve_all(opt, "dual4.test", addrs, HTS_MAXADDRNUM) == 1);
-    CHECK(SOCaddr_sinfamily(addrs[0]) == AF_INET);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "dual4.test", addrs,
+                                           HTS_MAXADDRNUM) == 1);
+    ST_CHECK(failures, SOCaddr_sinfamily(addrs[0]) == AF_INET);
     IPV6_resolver = 0;
   }
 
@@ -552,15 +561,15 @@ static int dns_selftests(httrackp *opt) {
     char ip[64];
 
     /* cache miss: the backend is hit with the stripped host, not "host:port" */
-    CHECK(hts_dns_resolve_all(opt, "v6only.test:8080", &a, 1) > 0);
-    CHECK(mock_find("v6only.test")->calls == 1);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "v6only.test:8080", &a, 1) > 0);
+    ST_CHECK(failures, mock_find("v6only.test")->calls == 1);
     /* the bare host shares that one cache entry (stripped key) */
-    CHECK(hts_dns_resolve_all(opt, "v6only.test", &a, 1) > 0);
-    CHECK(mock_find("v6only.test")->calls == 1);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "v6only.test", &a, 1) > 0);
+    ST_CHECK(failures, mock_find("v6only.test")->calls == 1);
     /* a port variant of an already-cached host also hits, right address */
-    CHECK(hts_dns_resolve_all(opt, "v4only.test:1234", &a, 1) > 0);
+    ST_CHECK(failures, hts_dns_resolve_all(opt, "v4only.test:1234", &a, 1) > 0);
     SOCaddr_inetntoa(ip, sizeof(ip), a);
-    CHECK(strcmp(ip, "1.2.3.4") == 0);
+    ST_CHECK(failures, strcmp(ip, "1.2.3.4") == 0);
   }
 
   /* back_connect_next needs newhttp_addr() to use the addr_index-th one. */
@@ -571,23 +580,25 @@ static int dns_selftests(httrackp *opt) {
 
     hts_init_htsblk(&r);
     s = newhttp_addr(opt, "dual.test", &r, 80, 0, &count);
-    CHECK(count == 2);
-    CHECK(SOCaddr_sinfamily(r.address) == AF_INET6); /* index 0 = v6 */
+    ST_CHECK(failures, count == 2);
+    ST_CHECK(failures,
+             SOCaddr_sinfamily(r.address) == AF_INET6); /* index 0 = v6 */
     if (s != INVALID_SOCKET)
       deletesoc(s);
 
     hts_init_htsblk(&r);
     count = -1;
     s = newhttp_addr(opt, "dual.test", &r, 80, 1, &count);
-    CHECK(count == 2);
-    CHECK(SOCaddr_sinfamily(r.address) == AF_INET); /* index 1 = v4 */
+    ST_CHECK(failures, count == 2);
+    ST_CHECK(failures,
+             SOCaddr_sinfamily(r.address) == AF_INET); /* index 1 = v4 */
     if (s != INVALID_SOCKET)
       deletesoc(s);
 
     /* out-of-range index: no address selected (address stays unset) */
     hts_init_htsblk(&r);
     s = newhttp_addr(opt, "dual.test", &r, 80, 2, NULL);
-    CHECK(s == INVALID_SOCKET);
+    ST_CHECK(failures, s == INVALID_SOCKET);
     if (s != INVALID_SOCKET)
       deletesoc(s);
   }
@@ -614,7 +625,7 @@ static int dns_selftests(httrackp *opt) {
 
       hts_init_htsblk(&r);
       s = newhttp_addr(opt, good[k], &r, -1, 0, &count);
-      CHECK(count == 2); /* accepted: reached the resolve */
+      ST_CHECK(failures, count == 2); /* accepted: reached the resolve */
       if (s != INVALID_SOCKET)
         deletesoc(s);
     }
@@ -626,9 +637,10 @@ static int dns_selftests(httrackp *opt) {
 
       hts_init_htsblk(&r);
       s = newhttp_addr(opt, bad[k], &r, -1, 0, &count);
-      CHECK(s == INVALID_SOCKET);
-      CHECK(count == 0); /* refused before resolving, not a failed connect */
-      CHECK(strstr(r.msg, "Invalid port") != NULL);
+      ST_CHECK(failures, s == INVALID_SOCKET);
+      ST_CHECK(failures,
+               count == 0); /* refused before resolving, not a failed connect */
+      ST_CHECK(failures, strstr(r.msg, "Invalid port") != NULL);
       if (s != INVALID_SOCKET)
         deletesoc(s);
     }
@@ -638,18 +650,18 @@ static int dns_selftests(httrackp *opt) {
      stuck connect should abandon the current address for the next one. */
   {
     /* no fallback for the last/only candidate, whatever the elapsed time */
-    CHECK(fallback_due(0, 1, 9999000, 120) == 0);
-    CHECK(fallback_due(1, 2, 9999000, 120) == 0);
-    CHECK(fallback_due(3, 4, 9999000, 120) == 0);
+    ST_CHECK(failures, fallback_due(0, 1, 9999000, 120) == 0);
+    ST_CHECK(failures, fallback_due(1, 2, 9999000, 120) == 0);
+    ST_CHECK(failures, fallback_due(3, 4, 9999000, 120) == 0);
     /* fallback available: wait the per-candidate deadline (cap 10s here) */
-    CHECK(fallback_due(0, 2, 9999, 120) == 0);
-    CHECK(fallback_due(0, 2, 10000, 120) == 1);
-    CHECK(fallback_due(2, 4, 10000, 120) == 1);
+    ST_CHECK(failures, fallback_due(0, 2, 9999, 120) == 0);
+    ST_CHECK(failures, fallback_due(0, 2, 10000, 120) == 1);
+    ST_CHECK(failures, fallback_due(2, 4, 10000, 120) == 1);
     /* a shorter slot timeout shortens the deadline (min(timeout, cap)) */
-    CHECK(fallback_due(0, 2, 4999, 5) == 0);
-    CHECK(fallback_due(0, 2, 5000, 5) == 1);
+    ST_CHECK(failures, fallback_due(0, 2, 4999, 5) == 0);
+    ST_CHECK(failures, fallback_due(0, 2, 5000, 5) == 1);
     /* no timeout management: never force a fallback */
-    CHECK(fallback_due(0, 2, 9999000, 0) == 0);
+    ST_CHECK(failures, fallback_due(0, 2, 9999000, 0) == 0);
   }
 
   hts_dns_set_resolver_backend(NULL);
@@ -694,25 +706,27 @@ static int dns_timeout_selftests(httrackp *opt) {
   finished = mock_read_finished();
 
   /* the resolve returns on opt->timeout, so --max-time fires (#606) */
-  CHECK(finished == 0);
-  CHECK(elapsed >= (TStamp) opt->timeout * 1000);
-  CHECK(count == 0); /* a timeout is reported as "does not resolve" */
+  ST_CHECK(failures, finished == 0);
+  ST_CHECK(failures, elapsed >= (TStamp) opt->timeout * 1000);
+  ST_CHECK(failures,
+           count == 0); /* a timeout is reported as "does not resolve" */
 
   /* a timeout is not an answer, so it must not be negative-cached: the host is
      resolved again rather than written off for the rest of the crawl */
-  CHECK(mock_read_calls("slow.test") == 1);
+  ST_CHECK(failures, mock_read_calls("slow.test") == 1);
   count = hts_dns_resolve_all(opt, "slow.test", addrs, HTS_MAXADDRNUM);
-  CHECK(count == 0);
-  CHECK(mock_read_calls("slow.test") == 2); /* re-resolved, not cached */
+  ST_CHECK(failures, count == 0);
+  ST_CHECK(failures,
+           mock_read_calls("slow.test") == 2); /* re-resolved, not cached */
 
   /* A stop query, which the mirror API keeps live, takes state.lock and cancels
      this unbounded resolve. If the resolve held the lock, the gate would answer
      instead. */
   memset(&probe, 0, sizeof(probe));
   probe.opt = opt;
-  CHECK(hts_newthread_checked(lock_probe_thread, &probe) == 0);
+  ST_CHECK(failures, hts_newthread_checked(lock_probe_thread, &probe) == 0);
   count = resolve_count(opt, "slow.test", 0, &probe.got_lock);
-  CHECK(count == 0);
+  ST_CHECK(failures, count == 0);
   {
     const TStamp give_up = mtime_monotonic() + MOCK_GATE_MAX_MS;
 
@@ -720,7 +734,7 @@ static int dns_timeout_selftests(httrackp *opt) {
     while (!hts_load_acquire_int(&probe.got_lock) &&
            mtime_monotonic() < give_up)
       Sleep(10);
-    CHECK(hts_load_acquire_int(&probe.got_lock));
+    ST_CHECK(failures, hts_load_acquire_int(&probe.got_lock));
     if (failures != 0)
       return failures;
   }
@@ -730,7 +744,7 @@ static int dns_timeout_selftests(httrackp *opt) {
     hts_boolean cancel = HTS_TRUE;
 
     count = resolve_count(opt, "slow.test", 0, &cancel);
-    CHECK(count == 0);
+    ST_CHECK(failures, count == 0);
   }
 
   /* And an unbounded resolve nobody cancels still waits for its answer: a
@@ -741,8 +755,8 @@ static int dns_timeout_selftests(httrackp *opt) {
     start = mtime_monotonic();
     count = resolve_count(opt, "slow2.test", 0, &cancel);
     elapsed = mtime_monotonic() - start;
-    CHECK(count == 1);
-    CHECK(elapsed >= MOCK_SLOW_MS / 2);
+    ST_CHECK(failures, count == 1);
+    ST_CHECK(failures, elapsed >= MOCK_SLOW_MS / 2);
   }
 
   /* The cached entry point takes the mirror's own stop flag as its cancel, so
@@ -754,19 +768,19 @@ static int dns_timeout_selftests(httrackp *opt) {
     start = mtime_monotonic();
     count = hts_dns_resolve_all(opt, "slow3.test", addrs, HTS_MAXADDRNUM);
     elapsed = mtime_monotonic() - start;
-    CHECK(count == 1);
-    CHECK(elapsed >= MOCK_SLOW_MS / 2);
+    ST_CHECK(failures, count == 1);
+    ST_CHECK(failures, elapsed >= MOCK_SLOW_MS / 2);
 
     opt->state.stop = 1; /* the flag, not hts_request_stop's log line */
     count = hts_dns_resolve_all(opt, "slow4.test", addrs, HTS_MAXADDRNUM);
     opt->state.stop = 0;
-    CHECK(count == 0);
+    ST_CHECK(failures, count == 0);
   }
 
   /* Seven resolves reached the backend: slow.test four times, slow2-4 once
      each. Wait for all of them to leave it before swapping it. */
   mock_open_gate();
-  CHECK(mock_wait_released(7));
+  ST_CHECK(failures, mock_wait_released(7));
   if (failures != 0)
     return failures; /* a worker may still be in the backend */
 
@@ -778,27 +792,27 @@ static int dns_timeout_selftests(httrackp *opt) {
 
     mock_reset_calls();
     hts_dns_set_resolver_backend(&cut_backend);
-    CHECK(hts_set_thread_runner(dns_cut_runner) == NULL);
+    ST_CHECK(failures, hts_set_thread_runner(dns_cut_runner) == NULL);
     start = mtime_monotonic();
     count = resolve_count(opt, "cut.test", MOCK_GATE_MAX_MS / 1000, &cancel);
     elapsed = mtime_monotonic() - start;
     /* the cut worker longjmps out of the backend after freeing its answer, so
        it too has to be out before the swaps below */
-    CHECK(mock_wait_released(1));
+    ST_CHECK(failures, mock_wait_released(1));
     if (failures != 0)
       return failures;
     hts_set_thread_runner(NULL);
     hts_dns_set_resolver_backend(&mock_backend);
-    CHECK(count == 0);
+    ST_CHECK(failures, count == 0);
     /* the tail answered first */
-    CHECK(elapsed < MOCK_GATE_MAX_MS / 2);
-    CHECK(mock_read_calls("cut.test") == 1);
+    ST_CHECK(failures, elapsed < MOCK_GATE_MAX_MS / 2);
+    ST_CHECK(failures, mock_read_calls("cut.test") == 1);
     /* no answer was had, so nothing may be cached in its place */
     count = resolve_count(opt, "cut.test", 0, &cancel);
-    CHECK(count == 1);
-    CHECK(mock_read_calls("cut.test") == 2);
+    ST_CHECK(failures, count == 1);
+    ST_CHECK(failures, mock_read_calls("cut.test") == 2);
     /* and the mirror gives up on it, see back_checkmirror() */
-    CHECK(hts_worker_faulted());
+    ST_CHECK(failures, hts_worker_faulted());
     hts_worker_fault_clear();
   }
   return failures;
@@ -817,50 +831,55 @@ static int dns_addr_selftests(httrackp *opt) {
   hts_dns_set_resolver_backend(&mock_backend);
   IPV6_resolver = 0;
 
-  CHECK(hts_dns_resolve(opt, "gone.test", 0, NULL, &res) == HTS_DNS_NONAME);
-  CHECK(!res.cached);
-  CHECK(hts_dns_resolve(opt, "gone.test", 0, NULL, &res) == HTS_DNS_NONAME);
-  CHECK(mock_find("gone.test")->calls == 1);
-  CHECK(strstr(hts_dns_strerror(&res), "cached") != NULL);
+  ST_CHECK(failures,
+           hts_dns_resolve(opt, "gone.test", 0, NULL, &res) == HTS_DNS_NONAME);
+  ST_CHECK(failures, !res.cached);
+  ST_CHECK(failures,
+           hts_dns_resolve(opt, "gone.test", 0, NULL, &res) == HTS_DNS_NONAME);
+  ST_CHECK(failures, mock_find("gone.test")->calls == 1);
+  ST_CHECK(failures, strstr(hts_dns_strerror(&res), "cached") != NULL);
 
   count = hts_dns_resolve_all(opt, "pref.test:8080", addrs, HTS_MAXADDRNUM);
-  CHECK(count == 3);
+  ST_CHECK(failures, count == 3);
   if (count != 3)
     return failures;
-  CHECK(hts_dns_preferred(opt, "pref.test") == 0);
-  CHECK(hts_dns_addr_index(addrs, count, &addrs[2]) == 2);
+  ST_CHECK(failures, hts_dns_preferred(opt, "pref.test") == 0);
+  ST_CHECK(failures, hts_dns_addr_index(addrs, count, &addrs[2]) == 2);
   /* the port and the login are not part of the key */
   hts_dns_set_preferred(opt, "user@pref.test:81", &addrs[2]);
-  CHECK(hts_dns_preferred(opt, "pref.test") == 2);
+  ST_CHECK(failures, hts_dns_preferred(opt, "pref.test") == 2);
   /* an address the list does not hold changes nothing */
   SOCaddr_copy_SOCaddr(other, addrs[1]);
   SOCaddr_initport(other, 1);
-  CHECK(hts_dns_addr_index(addrs, count, &other) == -1);
+  ST_CHECK(failures, hts_dns_addr_index(addrs, count, &other) == -1);
   hts_dns_set_preferred(opt, "pref.test", &other);
-  CHECK(hts_dns_preferred(opt, "pref.test") == 2);
+  ST_CHECK(failures, hts_dns_preferred(opt, "pref.test") == 2);
   /* the order the resolver gave is kept, so a fallback in flight keeps its
      sequence */
-  CHECK(hts_dns_resolve_all(opt, "pref.test", addrs, HTS_MAXADDRNUM) == 3);
+  ST_CHECK(failures,
+           hts_dns_resolve_all(opt, "pref.test", addrs, HTS_MAXADDRNUM) == 3);
   {
     char ip[64];
 
     SOCaddr_inetntoa(ip, sizeof(ip), addrs[0]);
-    CHECK(strcmp(ip, "127.0.0.20") == 0);
+    ST_CHECK(failures, strcmp(ip, "127.0.0.20") == 0);
   }
 
   /* a fresh connect takes the preferred address, an explicit index its own */
   hts_init_htsblk(&r);
   s = newhttp(opt, "pref.test:9", &r, -1);
   /* where every address fails at once (FreeBSD), the walk ends one before */
-  CHECK(hts_dns_addr_index(addrs, 3, &r.address) ==
-        (s == INVALID_SOCKET && strncmp(r.msg, "Connect error", 13) == 0 ? 1
-                                                                         : 2));
+  ST_CHECK(failures,
+           hts_dns_addr_index(addrs, 3, &r.address) ==
+               (s == INVALID_SOCKET && strncmp(r.msg, "Connect error", 13) == 0
+                    ? 1
+                    : 2));
   if (s != INVALID_SOCKET)
     deletesoc(s);
   hts_init_htsblk(&r);
   s = newhttp_addr(opt, "pref.test:9", &r, -1, 1, &count);
-  CHECK(count == 3);
-  CHECK(hts_dns_addr_index(addrs, 3, &r.address) == 1);
+  ST_CHECK(failures, count == 3);
+  ST_CHECK(failures, hts_dns_addr_index(addrs, 3, &r.address) == 1);
   if (s != INVALID_SOCKET)
     deletesoc(s);
   return failures;
@@ -933,6 +952,29 @@ static hts_boolean st_is(const hts_dns_result *res, hts_dns_status st,
              : HTS_FALSE;
 }
 
+/* Check that host fails with gai code and msg, then again from the negative
+   cache with msg plus " (cached)"; set *failures and name the case if not. */
+static void st_fails_twice(httrackp *opt, const char *host, int gai,
+                           const char *msg, int *failures) {
+  const size_t n = strlen(msg);
+  hts_dns_result res;
+  const char *text;
+
+  (void) hts_dns_resolve(opt, host, 0, NULL, &res);
+  if (!st_is(&res, HTS_DNS_TEMPFAIL, HTS_FALSE, gai, msg)) {
+    printf("  FAIL %s (gai %d): fresh text is not \"%s\"\n", host, gai, msg);
+    *failures = 1;
+    return;
+  }
+  (void) hts_dns_resolve(opt, host, 0, NULL, &res);
+  text = hts_dns_strerror(&res);
+  if (res.status != HTS_DNS_TEMPFAIL || !res.cached ||
+      strncmp(text, msg, n) != 0 || strcmp(text + n, " (cached)") != 0) {
+    printf("  FAIL %s (gai %d): cached text is \"%s\"\n", host, gai, text);
+    *failures = 1;
+  }
+}
+
 /* Poll job until it answers, then drop it; returns the poll's count. */
 static int st_poll(httrackp *opt, hts_dns_job *job, hts_dns_result *res) {
   const TStamp give_up = mtime_monotonic() + MOCK_GATE_MAX_MS;
@@ -957,109 +999,113 @@ static int dns_status_selftests(httrackp *opt) {
   IPV6_resolver = 0;
   mock_reset_calls();
 
-  CHECK(hts_dns_resolve(opt, "st-ok.test:81", 0, NULL, &res) == HTS_DNS_OK);
-  CHECK(res.count == 1 && !res.cached && res.gai_code == 0);
-  CHECK(strcmp(hts_dns_strerror(&res), "no error") == 0);
-  CHECK(hts_dns_resolve(opt, "st-ok.test", 0, NULL, &res) == HTS_DNS_OK);
-  CHECK(res.count == 1 && res.cached);
-  CHECK(hts_dns_resolve_all(opt, "st-ok.test", res.addr, 0) == 0);
+  ST_CHECK(failures,
+           hts_dns_resolve(opt, "st-ok.test:81", 0, NULL, &res) == HTS_DNS_OK);
+  ST_CHECK(failures, res.count == 1 && !res.cached && res.gai_code == 0);
+  ST_CHECK(failures, strcmp(hts_dns_strerror(&res), "no error") == 0);
+  ST_CHECK(failures,
+           hts_dns_resolve(opt, "st-ok.test", 0, NULL, &res) == HTS_DNS_OK);
+  ST_CHECK(failures, res.count == 1 && res.cached);
+  ST_CHECK(failures, hts_dns_resolve_all(opt, "st-ok.test", res.addr, 0) == 0);
 
   (void) hts_dns_resolve(opt, "", 0, NULL, &res);
-  CHECK(st_is(&res, HTS_DNS_NONAME, HTS_FALSE, 0, "host name does not exist"));
+  ST_CHECK(failures, st_is(&res, HTS_DNS_NONAME, HTS_FALSE, 0,
+                           "host name does not exist"));
 
   (void) hts_dns_resolve(opt, "st-noname.test", 0, NULL, &res);
-  CHECK(st_is(&res, HTS_DNS_NONAME, HTS_FALSE, EAI_NONAME,
-              "host name does not exist"));
+  ST_CHECK(failures, st_is(&res, HTS_DNS_NONAME, HTS_FALSE, EAI_NONAME,
+                           "host name does not exist"));
   (void) hts_dns_resolve(opt, "st-noname.test", 0, NULL, &res);
-  CHECK(st_is(&res, HTS_DNS_NONAME, HTS_TRUE, EAI_NONAME,
-              "host name does not exist (cached)"));
-  CHECK(mock_read_calls("st-noname.test") == 1);
+  ST_CHECK(failures, st_is(&res, HTS_DNS_NONAME, HTS_TRUE, EAI_NONAME,
+                           "host name does not exist (cached)"));
+  ST_CHECK(failures, mock_read_calls("st-noname.test") == 1);
 
   /* a resolver failure keeps its own reason, fresh and cached */
   (void) hts_dns_resolve(opt, "st-again.test", 0, NULL, &res);
-  CHECK(st_is(&res, HTS_DNS_TEMPFAIL, HTS_FALSE, EAI_AGAIN,
-              "temporary DNS failure"));
+  ST_CHECK(failures, st_is(&res, HTS_DNS_TEMPFAIL, HTS_FALSE, EAI_AGAIN,
+                           "temporary DNS failure"));
   (void) hts_dns_resolve(opt, "st-again.test", 0, NULL, &res);
-  CHECK(st_is(&res, HTS_DNS_TEMPFAIL, HTS_TRUE, EAI_AGAIN,
-              "temporary DNS failure (cached)"));
-  CHECK(mock_read_calls("st-again.test") == 1);
-  (void) hts_dns_resolve(opt, "st-fail.test", 0, NULL, &res);
-  CHECK(st_is(&res, HTS_DNS_TEMPFAIL, HTS_FALSE, EAI_FAIL,
-              "permanent DNS failure"));
+  ST_CHECK(failures, st_is(&res, HTS_DNS_TEMPFAIL, HTS_TRUE, EAI_AGAIN,
+                           "temporary DNS failure (cached)"));
+  ST_CHECK(failures, mock_read_calls("st-again.test") == 1);
+  st_fails_twice(opt, "st-fail.test", EAI_FAIL, "permanent DNS failure",
+                 &failures);
 /* Windows defines EAI_NODATA as EAI_NONAME */
 #if defined(EAI_NODATA) && EAI_NODATA != EAI_NONAME
-  (void) hts_dns_resolve(opt, "st-nodata.test", 0, NULL, &res);
-  CHECK(st_is(&res, HTS_DNS_TEMPFAIL, HTS_FALSE, EAI_NODATA,
-              "no address for host name"));
+  st_fails_twice(opt, "st-nodata.test", EAI_NODATA, "no address for host name",
+                 &failures);
 #endif
 #ifdef EAI_ADDRFAMILY
-  (void) hts_dns_resolve(opt, "st-family.test", 0, NULL, &res);
-  CHECK(st_is(&res, HTS_DNS_TEMPFAIL, HTS_FALSE, EAI_ADDRFAMILY,
-              "no address in this family"));
+  st_fails_twice(opt, "st-family.test", EAI_ADDRFAMILY,
+                 "no address in this family", &failures);
 #endif
 #ifdef EAI_MEMORY
-  (void) hts_dns_resolve(opt, "st-memory.test", 0, NULL, &res);
-  CHECK(st_is(&res, HTS_DNS_TEMPFAIL, HTS_FALSE, EAI_MEMORY,
-              "resolver out of memory"));
+  st_fails_twice(opt, "st-memory.test", EAI_MEMORY, "resolver out of memory",
+                 &failures);
 #endif
 #ifdef EAI_SYSTEM
-  (void) hts_dns_resolve(opt, "st-system.test", 0, NULL, &res);
-  CHECK(st_is(&res, HTS_DNS_TEMPFAIL, HTS_FALSE, EAI_SYSTEM,
-              "resolver system error"));
+  st_fails_twice(opt, "st-system.test", EAI_SYSTEM, "resolver system error",
+                 &failures);
 #endif
   /* a code with no text of its own */
+  res.status = HTS_DNS_TEMPFAIL;
   res.gai_code = -12345;
-  CHECK(strcmp(hts_dns_strerror(&res), "host name resolution failed") == 0);
-  CHECK(st_texts_fit());
+  res.cached = HTS_FALSE;
+  ST_CHECK(failures,
+           strcmp(hts_dns_strerror(&res), "host name resolution failed") == 0);
+  res.cached = HTS_TRUE;
+  ST_CHECK(failures, strcmp(hts_dns_strerror(&res),
+                            "host name resolution failed (cached)") == 0);
+  ST_CHECK(failures, st_texts_fit());
 
   /* the async job reports the worker's status, and caches it */
   job = hts_dns_start(opt, "st-job.test");
-  CHECK(job != NULL);
+  ST_CHECK(failures, job != NULL);
   if (job == NULL)
     return failures;
-  CHECK(st_poll(opt, job, &res) == 0);
-  CHECK(st_is(&res, HTS_DNS_NONAME, HTS_FALSE, EAI_NONAME,
-              "host name does not exist"));
+  ST_CHECK(failures, st_poll(opt, job, &res) == 0);
+  ST_CHECK(failures, st_is(&res, HTS_DNS_NONAME, HTS_FALSE, EAI_NONAME,
+                           "host name does not exist"));
   (void) hts_dns_resolve(opt, "st-job.test", 0, NULL, &res);
-  CHECK(res.status == HTS_DNS_NONAME && res.cached);
+  ST_CHECK(failures, res.status == HTS_DNS_NONAME && res.cached);
 
   /* a cancel and a deadline are not answers: neither is cached */
   {
     const hts_boolean cancel = HTS_TRUE;
 
     (void) hts_dns_resolve(opt, "st-slow.test", 0, &cancel, &res);
-    CHECK(st_is(&res, HTS_DNS_CANCELLED, HTS_FALSE, 0,
-                "host name resolution cancelled"));
+    ST_CHECK(failures, st_is(&res, HTS_DNS_CANCELLED, HTS_FALSE, 0,
+                             "host name resolution cancelled"));
   }
   (void) hts_dns_resolve(opt, "st-slow.test", 1, NULL, &res);
-  CHECK(st_is(&res, HTS_DNS_TIMEOUT, HTS_FALSE, 0,
-              "host name resolution timed out"));
-  CHECK(!hts_dns_cached(opt, "st-slow.test"));
+  ST_CHECK(failures, st_is(&res, HTS_DNS_TIMEOUT, HTS_FALSE, 0,
+                           "host name resolution timed out"));
+  ST_CHECK(failures, !hts_dns_cached(opt, "st-slow.test"));
 
   /* every backend call, the two abandoned ones included, must be out of the
      backend before it is swapped */
   mock_open_gate();
   calls = mock_total_calls();
-  CHECK(mock_wait_released(calls));
-  CHECK(mock_read_calls("st-slow.test") == 2);
+  ST_CHECK(failures, mock_wait_released(calls));
+  ST_CHECK(failures, mock_read_calls("st-slow.test") == 2);
   if (failures != 0)
     return failures;
 
   /* a job whose worker was cut short polls -1, with an empty uncached answer */
   hts_dns_set_resolver_backend(&cut_backend);
-  CHECK(hts_set_thread_runner(dns_cut_runner) == NULL);
+  ST_CHECK(failures, hts_set_thread_runner(dns_cut_runner) == NULL);
   job = hts_dns_start(opt, "st-cut.test");
-  CHECK(job != NULL);
+  ST_CHECK(failures, job != NULL);
   if (job != NULL) {
-    CHECK(st_poll(opt, job, &res) == -1);
-    CHECK(st_is(&res, HTS_DNS_TEMPFAIL, HTS_FALSE, 0,
-                "host name resolution failed"));
+    ST_CHECK(failures, st_poll(opt, job, &res) == -1);
+    ST_CHECK(failures, st_is(&res, HTS_DNS_TEMPFAIL, HTS_FALSE, 0,
+                             "host name resolution failed"));
   }
-  CHECK(mock_wait_released(calls + 1));
+  ST_CHECK(failures, mock_wait_released(calls + 1));
   hts_set_thread_runner(NULL);
   hts_dns_set_resolver_backend(&mock_backend);
-  CHECK(!hts_dns_cached(opt, "st-cut.test"));
-  CHECK(hts_worker_faulted());
+  ST_CHECK(failures, !hts_dns_cached(opt, "st-cut.test"));
+  ST_CHECK(failures, hts_worker_faulted());
   hts_worker_fault_clear();
   return failures;
 }
