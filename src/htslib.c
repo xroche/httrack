@@ -6098,7 +6098,7 @@ const t_hts_htmlcheck_callbacks default_callbacks = {
   {htsdefault_parse, NULL}
 };
 
-/* The string name of each slot, see htsdefines.h. */
+/* Each named slot has the string name htsdefines.h gives it. */
 static const struct {
   const char *name;
   size_t offset;
@@ -6127,36 +6127,39 @@ static const struct {
     {"send-header", offsetof(t_hts_htmlcheck_callbacks, sendhead)},
     {"receive-header", offsetof(t_hts_htmlcheck_callbacks, receivehead)}};
 
-/* NAME's index in the flat slot array, or -1 when no slot has that name. */
-static int callback_index(const char *name) {
+/* Returns the byte offset of NAME's function pointer, or -1 if no slot has
+   that name. Callers memcpy through it, because each slot has its own type. */
+static ptrdiff_t callback_offset(const char *name) {
   size_t i;
 
   for (i = 0; i < sizeof(callback_names) / sizeof(callback_names[0]); i++)
     if (strcmp(name, callback_names[i].name) == 0)
-      return (int) (callback_names[i].offset /
-                    sizeof(t_hts_htmlcheck_callbacks_item));
+      return (ptrdiff_t) (callback_names[i].offset +
+                          offsetof(t_hts_htmlcheck_callbacks_item, fun));
   return -1;
 }
 
 static void *callback_slot(const t_hts_htmlcheck_callbacks *callbacks,
                            const char *name) {
-  const int i = callback_index(name);
+  const ptrdiff_t off = callback_offset(name);
+  void *fun = NULL;
 
-  return i >= 0 ? ((const t_hts_htmlcheck_callbacks_item *) callbacks)[i].fun
-                : NULL;
+  if (off >= 0)
+    memcpy(&fun, (const char *) callbacks + off, sizeof(fun));
+  return fun;
 }
 
 int hts_set_callback(t_hts_htmlcheck_callbacks * callbacks, const char *name,
                      void *function) {
-  const int i = callback_index(name);
+  const ptrdiff_t off = callback_offset(name);
 
   /* NULL restores the engine default, so a later chain never gets a NULL prev.
    */
   if (function == NULL)
     function = callback_slot(&default_callbacks, name);
-  if (i >= 0)
-    ((t_hts_htmlcheck_callbacks_item *) callbacks)[i].fun = function;
-  return i < 0;
+  if (off >= 0)
+    memcpy((char *) callbacks + off, &function, sizeof(function));
+  return off < 0;
 }
 
 void *hts_get_callback(t_hts_htmlcheck_callbacks *callbacks, const char *name) {
