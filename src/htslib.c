@@ -4835,21 +4835,26 @@ void escape_remove_control(char *const s) {
   s[j] = '\0';
 }
 
-#undef ADD_CHAR
-#define ADD_CHAR(C) do {   \
-      assertf(j < size);    \
-      if (j + 1 == size) { \
-        dest[j] = '\0';    \
-        return size;       \
-      }                    \
-      dest[j++] = (C);     \
-  } while(0)
+/* Append S at *J in OUT. On overflow, terminate OUT and return HTS_FALSE. */
+static HTS_INLINE hts_boolean esc_put(hts_buf out, size_t *j, hts_span s) {
+  size_t k;
+
+  for (k = 0; k < s.len; k++) {
+    assertf(*j < out.size);
+    if (*j + 1 == out.size) {
+      out.p[*j] = '\0';
+      return HTS_FALSE;
+    }
+    out.p[(*j)++] = s.p[k];
+  }
+  return HTS_TRUE;
+}
 
 /* Returns the number of characters written (not taking in account the terminating \0), or 'size' upon overflow. */
 static size_t x_escape_http(const char *const s, hts_buf out,
                             const hts_escape_class mode) {
   static const char hex[] = "0123456789abcdef";
-  char *const dest = out.p; // ADD_CHAR writes through dest and size
+  char *const dest = out.p;
   const size_t size = out.size;
   size_t i, j;
 
@@ -4888,13 +4893,10 @@ static size_t x_escape_http(const char *const s, hts_buf out,
       break;
     }
 
-    if (!test) {
-      ADD_CHAR(c);
-    } else {
-      ADD_CHAR('%');
-      ADD_CHAR(hex[c / 16]);
-      ADD_CHAR(hex[c % 16]);
-    }
+    const char pct[] = {'%', hex[c / 16], hex[c % 16]};
+    if (!esc_put(out, &j,
+                 test ? hts_span_at(pct, sizeof(pct)) : hts_span_at(&s[i], 1)))
+      return size;
   }
 
   assertf(j < size);
@@ -4904,21 +4906,15 @@ static size_t x_escape_http(const char *const s, hts_buf out,
 
 size_t escape_for_html_print(const char *const s, char *const dest,
                              const size_t size) {
+  const hts_buf out = hts_buf_at(dest, size);
   size_t i, j;
 
   RUNTIME_TIME_CHECK_SIZE(size);
 
   for(i = 0, j = 0 ; s[i] != '\0' ; i++) {
-    const unsigned char c = (unsigned char) s[i];
-    if (c == '&') {
-      ADD_CHAR('&');
-      ADD_CHAR('a');
-      ADD_CHAR('m');
-      ADD_CHAR('p');
-      ADD_CHAR(';');
-    } else {
-      ADD_CHAR(c);
-    }
+    if (!esc_put(out, &j,
+                 s[i] == '&' ? hts_span_of("&amp;") : hts_span_at(&s[i], 1)))
+      return size;
   }
   assertf(j < size);
   dest[j] = '\0';
@@ -4928,35 +4924,25 @@ size_t escape_for_html_print(const char *const s, char *const dest,
 size_t escape_for_html_print_full(const char *const s, char *const dest,
                                   const size_t size) {
   static const char hex[] = "0123456789abcdef";
+  const hts_buf out = hts_buf_at(dest, size);
   size_t i, j;
 
   RUNTIME_TIME_CHECK_SIZE(size);
 
   for(i = 0, j = 0 ; s[i] != '\0' ; i++) {
     const unsigned char c = (unsigned char) s[i];
-    if (c == '&') {
-      ADD_CHAR('&');
-      ADD_CHAR('a');
-      ADD_CHAR('m');
-      ADD_CHAR('p');
-      ADD_CHAR(';');
-    } else if (CHAR_HIG(c)) {
-      ADD_CHAR('&');
-      ADD_CHAR('#');
-      ADD_CHAR('x');
-      ADD_CHAR(hex[c / 16]);
-      ADD_CHAR(hex[c % 16]);
-      ADD_CHAR(';');
-    } else {
-      ADD_CHAR(c);
-    }
+    const char ent[] = {'&', '#', 'x', hex[c / 16], hex[c % 16], ';'};
+    const hts_span rep = c == '&'      ? hts_span_of("&amp;")
+                         : CHAR_HIG(c) ? hts_span_at(ent, sizeof(ent))
+                                       : hts_span_at(&s[i], 1);
+
+    if (!esc_put(out, &j, rep))
+      return size;
   }
   assertf(j < size);
   dest[j] = '\0';
   return j;
 }
-
-#undef ADD_CHAR
 
 // -- Utils fichiers
 
