@@ -55,6 +55,9 @@ typedef struct lien_adrfilsave lien_adrfilsave;
 
 /* Library internal definictions */
 #ifdef HTS_INTERNAL_BYTECODE
+
+#include "htslib.h"
+
 HTS_CHECK_RESULT int ident_url_relatif(const char *lien, const char *origin_adr,
                                        const char *origin_fil,
                                        lien_adrfil *const adrfil);

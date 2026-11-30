@@ -1096,8 +1096,8 @@ static HTS_INLINE HTS_UNUSED hts_boolean statuscode_is_internal(int code) {
   return code < 0;
 }
 
-/* For a per-byte parser helper: gcc keeps it out of line otherwise (+0.4%
-   instructions). */
+/* Forces inlining of per-byte parser helpers, which gcc otherwise keeps out of
+   line (+0.4% instructions). */
 #if defined(__GNUC__)
 #define HTS_ALWAYS_INLINE inline __attribute__((always_inline))
 #elif defined(_MSC_VER)
@@ -1108,20 +1108,20 @@ static HTS_INLINE HTS_UNUSED hts_boolean statuscode_is_internal(int code) {
 
 /* Does c end a word: blank, line break or quote? */
 static HTS_ALWAYS_INLINE HTS_UNUSED hts_boolean is_space(int c) {
-  return c == ' ' || c == '"' || c == 10 || c == 13 || c == 9 || c == 12 ||
-         c == 11 || c == '\'';
+  return c == ' ' || c == '"' || c == '\n' || c == '\r' || c == '\t' ||
+         c == '\f' || c == '\v' || c == '\'';
 }
 
 #define is_realspace(c) hts_isspace(c)
 
 /* Is c a space or a tab? */
 static HTS_ALWAYS_INLINE HTS_UNUSED hts_boolean is_taborspace(int c) {
-  return c == ' ' || c == 9;
+  return c == ' ' || c == '\t';
 }
 
 /* Is c a line break or a tab? */
 static HTS_ALWAYS_INLINE HTS_UNUSED hts_boolean is_retorsep(int c) {
-  return c == 10 || c == 13 || c == 9;
+  return c == '\n' || c == '\r' || c == '\t';
 }
 
 /* MSVC ships these POSIX functions under other names. Kept out of the installed
