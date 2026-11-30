@@ -88,6 +88,13 @@ static size_t wizardfilter_emits(htsbuff *f, char *expect, const char *adr,
   return longest;
 }
 
+/* Asserts answer `n` in `slot` emits `expect` for (adr, fil). */
+static void emits(htsbuff *f, int slot, int n, const char *adr, const char *fil,
+                  hts_boolean up, const char *expect, int line) {
+  hts_wizard_answer_filter(f, slot, n, adr, fil, up);
+  assertf_(strcmp(f->buf, expect) == 0, __FILE__, line);
+}
+
 /* Prints the filter answer <n> emits for (adr, fil) [up] in [slot]; with no
    arguments, asserts every answer against its expected pattern (#1119). */
 static int st_wizardfilter(httrackp *opt, int argc, char **argv) {
@@ -101,25 +108,19 @@ static int st_wizardfilter(httrackp *opt, int argc, char **argv) {
     printf("%s\n", pattern);
     return 0;
   }
-#define EMITS_SLOT(slot, n, adr, fil, up, expect)                              \
-  do {                                                                         \
-    hts_wizard_answer_filter(&f, (slot), (n), (adr), (fil), (up));             \
-    assertf(strcmp(pattern, (expect)) == 0);                                   \
-  } while (0)
-#define EMITS(n, adr, fil, up, expect)                                         \
-  EMITS_SLOT(0, (n), (adr), (fil), (up), (expect))
-
   /* the host-wide answers: 2 forbids, 5 (allowed to go up) and 6 authorize */
-  EMITS(2, "foo.com", "/index.html", HTS_FALSE, "-foo.com/*");
-  EMITS(5, "foo.com", "/dir/page.html", HTS_TRUE, "+foo.com/*");
-  EMITS(6, "foo.com", "/dir/page.html", HTS_FALSE, "+foo.com/*");
+  emits(&f, 0, 2, "foo.com", "/index.html", HTS_FALSE, "-foo.com/*", __LINE__);
+  emits(&f, 0, 5, "foo.com", "/dir/page.html", HTS_TRUE, "+foo.com/*",
+        __LINE__);
+  emits(&f, 0, 6, "foo.com", "/dir/page.html", HTS_FALSE, "+foo.com/*",
+        __LINE__);
   /* the port is part of the host, the credentials are not */
-  EMITS(2, "foo.com:8080", "/x", HTS_FALSE, "-foo.com:8080/*");
-  EMITS(2, "user:pass@foo.com", "/x", HTS_FALSE, "-foo.com/*");
-  EMITS(5, "foo.com:8080", "/x", HTS_TRUE, "+foo.com:8080/*");
-  EMITS(5, "user:pass@foo.com", "/x", HTS_TRUE, "+foo.com/*");
-  EMITS(6, "foo.com:8080", "/x", HTS_FALSE, "+foo.com:8080/*");
-  EMITS(6, "user:pass@foo.com", "/x", HTS_FALSE, "+foo.com/*");
+  emits(&f, 0, 2, "foo.com:8080", "/x", HTS_FALSE, "-foo.com:8080/*", __LINE__);
+  emits(&f, 0, 2, "user:pass@foo.com", "/x", HTS_FALSE, "-foo.com/*", __LINE__);
+  emits(&f, 0, 5, "foo.com:8080", "/x", HTS_TRUE, "+foo.com:8080/*", __LINE__);
+  emits(&f, 0, 5, "user:pass@foo.com", "/x", HTS_TRUE, "+foo.com/*", __LINE__);
+  emits(&f, 0, 6, "foo.com:8080", "/x", HTS_FALSE, "+foo.com:8080/*", __LINE__);
+  emits(&f, 0, 6, "user:pass@foo.com", "/x", HTS_FALSE, "+foo.com/*", __LINE__);
 
   /* the trailing slash is what keeps a longer host out */
   assertf(strjoker("foo.com/index.html", pattern + 1, NULL, NULL) != NULL);
@@ -128,24 +129,34 @@ static int st_wizardfilter(httrackp *opt, int argc, char **argv) {
   assertf(strjoker("foo.com:8080/x", pattern + 1, NULL, NULL) == NULL);
 
   /* the link and directory answers */
-  EMITS(0, "foo.com", "/dir/page.html", HTS_FALSE, "-foo.com/dir/page.html");
-  EMITS(0, "foo.com", "index.html", HTS_FALSE, "-foo.com/index.html");
+  emits(&f, 0, 0, "foo.com", "/dir/page.html", HTS_FALSE,
+        "-foo.com/dir/page.html", __LINE__);
+  emits(&f, 0, 0, "foo.com", "index.html", HTS_FALSE, "-foo.com/index.html",
+        __LINE__);
   /* #1251: an answer we could not read records that same default, separator
      included */
-  EMITS(-999, "foo.com", "/dir/page.html", HTS_FALSE, "-foo.com/dir/page.html");
-  EMITS(-999, "foo.com", "index.html", HTS_FALSE, "-foo.com/index.html");
-  EMITS(1, "foo.com", "/dir/page.html", HTS_FALSE, "-foo.com/dir/*");
-  EMITS(1, "foo.com", "/page.html", HTS_FALSE, "-foo.com/*");
-  EMITS(5, "foo.com", "/dir/page.html", HTS_FALSE, "+foo.com/dir/*");
-  EMITS(7, "foo.com", "/dir/page.html", HTS_FALSE, "+foo.com/dir/*[file]");
+  emits(&f, 0, -999, "foo.com", "/dir/page.html", HTS_FALSE,
+        "-foo.com/dir/page.html", __LINE__);
+  emits(&f, 0, -999, "foo.com", "index.html", HTS_FALSE, "-foo.com/index.html",
+        __LINE__);
+  emits(&f, 0, 1, "foo.com", "/dir/page.html", HTS_FALSE, "-foo.com/dir/*",
+        __LINE__);
+  emits(&f, 0, 1, "foo.com", "/page.html", HTS_FALSE, "-foo.com/*", __LINE__);
+  emits(&f, 0, 5, "foo.com", "/dir/page.html", HTS_FALSE, "+foo.com/dir/*",
+        __LINE__);
+  emits(&f, 0, 7, "foo.com", "/dir/page.html", HTS_FALSE,
+        "+foo.com/dir/*[file]", __LINE__);
   /* answer 1 collapses a doubled trailing slash, answers 5 and 7 keep it */
-  EMITS(1, "foo.com", "/dir//page.html", HTS_FALSE, "-foo.com/dir/*");
-  EMITS(5, "foo.com", "/dir//page.html", HTS_FALSE, "+foo.com/dir//*");
-  EMITS(7, "foo.com", "/dir//page.html", HTS_FALSE, "+foo.com/dir//*[file]");
+  emits(&f, 0, 1, "foo.com", "/dir//page.html", HTS_FALSE, "-foo.com/dir/*",
+        __LINE__);
+  emits(&f, 0, 5, "foo.com", "/dir//page.html", HTS_FALSE, "+foo.com/dir//*",
+        __LINE__);
+  emits(&f, 0, 7, "foo.com", "/dir//page.html", HTS_FALSE,
+        "+foo.com/dir//*[file]", __LINE__);
   /* no directory to anchor on, so answers 1, 5 and 7 emit nothing */
-  EMITS(1, "foo.com", "page.html", HTS_FALSE, "");
-  EMITS(5, "foo.com", "page.html", HTS_FALSE, "");
-  EMITS(7, "foo.com", "page.html", HTS_FALSE, "");
+  emits(&f, 0, 1, "foo.com", "page.html", HTS_FALSE, "", __LINE__);
+  emits(&f, 0, 5, "foo.com", "page.html", HTS_FALSE, "", __LINE__);
+  emits(&f, 0, 7, "foo.com", "page.html", HTS_FALSE, "", __LINE__);
 
   /* A long link must emit its full pattern, because clipping would widen it. */
   {
@@ -173,67 +184,92 @@ static int st_wizardfilter(httrackp *opt, int argc, char **argv) {
   }
 
   /* the answers that add no filter at all */
-  EMITS(-1, "foo.com", "/x", HTS_FALSE, "");
-  EMITS(3, "foo.com", "/x", HTS_FALSE, "");
-  EMITS(4, "foo.com", "/x", HTS_FALSE, "");
-  EMITS(50, "foo.com", "/x", HTS_FALSE, "");
+  emits(&f, 0, -1, "foo.com", "/x", HTS_FALSE, "", __LINE__);
+  emits(&f, 0, 3, "foo.com", "/x", HTS_FALSE, "", __LINE__);
+  emits(&f, 0, 4, "foo.com", "/x", HTS_FALSE, "", __LINE__);
+  emits(&f, 0, 50, "foo.com", "/x", HTS_FALSE, "", __LINE__);
   /* only slot 0 is ever filled outside the host-scope answers */
-  EMITS_SLOT(1, 2, "foo.com", "/x", HTS_FALSE, "");
-  EMITS_SLOT(1, 6, "foo.com", "/x", HTS_FALSE, "");
+  emits(&f, 1, 2, "foo.com", "/x", HTS_FALSE, "", __LINE__);
+  emits(&f, 1, 6, "foo.com", "/x", HTS_FALSE, "", __LINE__);
 
   /* the host-scope answers (#1117): both slots, the starred one missing the
      apex is why the second exists */
 #define SCOPE_IN HTS_WIZARD_SCOPE_INCLUDE
 #define SCOPE_EX HTS_WIZARD_SCOPE_EXCLUDE
-  EMITS_SLOT(0, SCOPE_IN, "www.example.co.uk", "/x", HTS_FALSE,
-             "+*.www.example.co.uk/*");
-  EMITS_SLOT(1, SCOPE_IN, "www.example.co.uk", "/x", HTS_FALSE,
-             "+www.example.co.uk/*");
-  EMITS_SLOT(0, SCOPE_IN + 1, "www.example.co.uk", "/x", HTS_FALSE,
-             "+*.example.co.uk/*");
-  EMITS_SLOT(1, SCOPE_IN + 1, "www.example.co.uk", "/x", HTS_FALSE,
-             "+example.co.uk/*");
-  EMITS_SLOT(0, SCOPE_EX + 1, "www.example.co.uk", "/x", HTS_FALSE,
-             "-*.example.co.uk/*");
-  EMITS_SLOT(1, SCOPE_EX + 1, "www.example.co.uk", "/x", HTS_FALSE,
-             "-example.co.uk/*");
+  emits(&f, 0, SCOPE_IN, "www.example.co.uk", "/x", HTS_FALSE,
+        "+*.www.example.co.uk/*", __LINE__);
+  emits(&f, 1, SCOPE_IN, "www.example.co.uk", "/x", HTS_FALSE,
+        "+www.example.co.uk/*", __LINE__);
+  emits(&f, 0, SCOPE_IN + 1, "www.example.co.uk", "/x", HTS_FALSE,
+        "+*.example.co.uk/*", __LINE__);
+  emits(&f, 1, SCOPE_IN + 1, "www.example.co.uk", "/x", HTS_FALSE,
+        "+example.co.uk/*", __LINE__);
+  emits(&f, 0, SCOPE_EX + 1, "www.example.co.uk", "/x", HTS_FALSE,
+        "-*.example.co.uk/*", __LINE__);
+  emits(&f, 1, SCOPE_EX + 1, "www.example.co.uk", "/x", HTS_FALSE,
+        "-example.co.uk/*", __LINE__);
   /* the port rides along, the credentials do not */
-  EMITS_SLOT(0, SCOPE_IN + 1, "www.foo.com:8080", "/x", HTS_FALSE,
-             "+*.foo.com:8080/*");
-  EMITS_SLOT(1, SCOPE_IN, "user:pass@www.foo.com", "/x", HTS_FALSE,
-             "+www.foo.com/*");
+  emits(&f, 0, SCOPE_IN + 1, "www.foo.com:8080", "/x", HTS_FALSE,
+        "+*.foo.com:8080/*", __LINE__);
+  emits(&f, 1, SCOPE_IN, "user:pass@www.foo.com", "/x", HTS_FALSE,
+        "+www.foo.com/*", __LINE__);
   /* #1251: a host with no domain below takes the answer on the host itself */
-  EMITS_SLOT(0, SCOPE_IN + 2, "www.foo.com", "/x", HTS_FALSE, "+www.foo.com/*");
-  EMITS_SLOT(1, SCOPE_IN + 2, "www.foo.com", "/x", HTS_FALSE, "");
-  EMITS_SLOT(0, SCOPE_IN, "127.0.0.1:8080", "/x", HTS_FALSE,
-             "+127.0.0.1:8080/*");
-  EMITS_SLOT(0, SCOPE_IN, "user:pass@127.0.0.1", "/x", HTS_FALSE,
-             "+127.0.0.1/*");
-  EMITS_SLOT(1, SCOPE_IN, "127.0.0.1:8080", "/x", HTS_FALSE, "");
-  EMITS_SLOT(0, SCOPE_EX, "localhost", "/x", HTS_FALSE, "-localhost/*");
-  EMITS_SLOT(0, SCOPE_EX, "[::1]", "/x", HTS_FALSE, "-[::1]/*");
+  emits(&f, 0, SCOPE_IN + 2, "www.foo.com", "/x", HTS_FALSE, "+www.foo.com/*",
+        __LINE__);
+  emits(&f, 1, SCOPE_IN + 2, "www.foo.com", "/x", HTS_FALSE, "", __LINE__);
+  emits(&f, 0, SCOPE_IN, "127.0.0.1:8080", "/x", HTS_FALSE, "+127.0.0.1:8080/*",
+        __LINE__);
+  emits(&f, 0, SCOPE_IN, "user:pass@127.0.0.1", "/x", HTS_FALSE, "+127.0.0.1/*",
+        __LINE__);
+  emits(&f, 1, SCOPE_IN, "127.0.0.1:8080", "/x", HTS_FALSE, "", __LINE__);
+  emits(&f, 0, SCOPE_EX, "localhost", "/x", HTS_FALSE, "-localhost/*",
+        __LINE__);
+  emits(&f, 0, SCOPE_EX, "[::1]", "/x", HTS_FALSE, "-[::1]/*", __LINE__);
   /* slot 2 is past the pair either way */
-  EMITS_SLOT(2, SCOPE_IN, "www.foo.com", "/x", HTS_FALSE, "");
-  EMITS_SLOT(2, SCOPE_IN, "127.0.0.1", "/x", HTS_FALSE, "");
+  emits(&f, 2, SCOPE_IN, "www.foo.com", "/x", HTS_FALSE, "", __LINE__);
+  emits(&f, 2, SCOPE_IN, "127.0.0.1", "/x", HTS_FALSE, "", __LINE__);
 
   /* what the pair must and must not catch */
-  EMITS_SLOT(0, SCOPE_IN + 1, "www.example.co.uk", "/x", HTS_FALSE,
-             "+*.example.co.uk/*");
+  emits(&f, 0, SCOPE_IN + 1, "www.example.co.uk", "/x", HTS_FALSE,
+        "+*.example.co.uk/*", __LINE__);
   assertf(strjoker("a.b.example.co.uk/x", pattern + 1, NULL, NULL) != NULL);
   assertf(strjoker("example.co.uk/x", pattern + 1, NULL, NULL) == NULL);
   assertf(strjoker("notexample.co.uk/x", pattern + 1, NULL, NULL) == NULL);
   assertf(strjoker("example.co.uk.evil.com/x", pattern + 1, NULL, NULL) ==
           NULL);
-  EMITS_SLOT(1, SCOPE_IN + 1, "www.example.co.uk", "/x", HTS_FALSE,
-             "+example.co.uk/*");
+  emits(&f, 1, SCOPE_IN + 1, "www.example.co.uk", "/x", HTS_FALSE,
+        "+example.co.uk/*", __LINE__);
   assertf(strjoker("example.co.uk/x", pattern + 1, NULL, NULL) != NULL);
   assertf(strjoker("notexample.co.uk/x", pattern + 1, NULL, NULL) == NULL);
 #undef SCOPE_IN
 #undef SCOPE_EX
-#undef EMITS_SLOT
-#undef EMITS
   printf("wizardfilter self-test OK\n");
   return 0;
+}
+
+/* Asserts scope `k` of `question` is `expect`. */
+static void scope_is(const char *question, int k, const char *expect,
+                     int line) {
+  char scope[HTS_URLMAXSIZE];
+
+  assertf_(hts_wizard_host_scope(question, k, scope, sizeof(scope)), __FILE__,
+           line);
+  assertf_(strcmp(scope, expect) == 0, __FILE__, line);
+}
+
+/* Asserts `question` has no scope `k` in `size` bytes. Poisoned first, because
+   comparing against '\0' cannot see a clear that never ran. */
+static void no_scope_sized(const char *question, int k, size_t size, int line) {
+  char scope[HTS_URLMAXSIZE];
+
+  assertf(size <= sizeof(scope));
+  memset(scope, 'X', sizeof(scope));
+  assertf_(!hts_wizard_host_scope(question, k, scope, size), __FILE__, line);
+  assertf_(scope[0] == '\0', __FILE__, line);
+}
+
+static void no_scope(const char *question, int k, int line) {
+  no_scope_sized(question, k, HTS_URLMAXSIZE, line);
 }
 
 /* Prints the domain scopes offered for <question>; with no argument, asserts
@@ -247,38 +283,25 @@ static int st_wizardscope(httrackp *opt, int argc, char **argv) {
       printf("%d %s\n", k, scope);
     return 0;
   }
-#define SCOPE(question, k, expect)                                             \
-  do {                                                                         \
-    assertf(hts_wizard_host_scope((question), (k), scope, sizeof(scope)));     \
-    assertf(strcmp(scope, (expect)) == 0);                                     \
-  } while (0)
-/* poisoned first: comparing against '\0' cannot see a clear that never ran */
-#define NOSCOPE_SIZED(question, k, size)                                       \
-  do {                                                                         \
-    memset(scope, 'X', sizeof(scope));                                         \
-    assertf(!hts_wizard_host_scope((question), (k), scope, (size)));           \
-    assertf(scope[0] == '\0');                                                 \
-  } while (0)
-#define NOSCOPE(question, k) NOSCOPE_SIZED((question), (k), sizeof(scope))
-
   /* k widens by one label at a time, starting at the host itself */
-  SCOPE("download.example.co.uk/x", 0, "download.example.co.uk");
-  SCOPE("download.example.co.uk/x", 1, "example.co.uk");
-  SCOPE("download.example.co.uk/x", 2, "co.uk");
-  NOSCOPE("download.example.co.uk/x", 3); /* "uk" is a bare TLD */
-  SCOPE("example.com", 0, "example.com"); /* an adr with no fil works */
-  NOSCOPE("example.com", 1);
-  NOSCOPE("localhost/x", 0); /* nothing to widen into */
-  NOSCOPE("download.example.co.uk/x", -1);
+  scope_is("download.example.co.uk/x", 0, "download.example.co.uk", __LINE__);
+  scope_is("download.example.co.uk/x", 1, "example.co.uk", __LINE__);
+  scope_is("download.example.co.uk/x", 2, "co.uk", __LINE__);
+  no_scope("download.example.co.uk/x", 3, __LINE__); /* "uk" is a bare TLD */
+  scope_is("example.com", 0, "example.com",
+           __LINE__); /* an adr with no fil works */
+  no_scope("example.com", 1, __LINE__);
+  no_scope("localhost/x", 0, __LINE__); /* nothing to widen into */
+  no_scope("download.example.co.uk/x", -1, __LINE__);
 
   /* protocol and credentials are stripped, the port kept */
-  SCOPE("ftp://user:pass@www.foo.com/x", 1, "foo.com");
-  SCOPE("www.foo.com:8080/x", 0, "www.foo.com:8080");
-  SCOPE("www.foo.com:8080/x", 1, "foo.com:8080");
-  NOSCOPE("www.foo.com:8080/x", 2);
+  scope_is("ftp://user:pass@www.foo.com/x", 1, "foo.com", __LINE__);
+  scope_is("www.foo.com:8080/x", 0, "www.foo.com:8080", __LINE__);
+  scope_is("www.foo.com:8080/x", 1, "foo.com:8080", __LINE__);
+  no_scope("www.foo.com:8080/x", 2, __LINE__);
   /* a path that carries dots or a colon must not be read as host labels */
-  SCOPE("foo.com/a.b.c/d:e", 0, "foo.com");
-  NOSCOPE("foo.com/a.b.c/d:e", 1);
+  scope_is("foo.com/a.b.c/d:e", 0, "foo.com", __LINE__);
+  no_scope("foo.com/a.b.c/d:e", 1, __LINE__);
 
   /* the shared predicate: a dotless run of digits is a hostname, not an IP */
   assertf(hts_host_is_ipv4(hts_span_of("1.2.3.4")));
@@ -286,18 +309,18 @@ static int st_wizardscope(httrackp *opt, int argc, char **argv) {
   assertf(!hts_host_is_ipv4(hts_span_of("foo.com")));
 
   /* an IP literal splits on dots without being a domain */
-  NOSCOPE("192.168.1.1/x", 0);
-  NOSCOPE("192.168.1.1:8080/x", 0);
-  NOSCOPE("[3ffe:b80:1234::1]/x", 0);
+  no_scope("192.168.1.1/x", 0, __LINE__);
+  no_scope("192.168.1.1:8080/x", 0, __LINE__);
+  no_scope("[3ffe:b80:1234::1]/x", 0, __LINE__);
   /* the dots inside this one reach the label walk unless brackets are refused
    */
-  NOSCOPE("[::ffff:1.2.3.4]/x", 0);
+  no_scope("[::ffff:1.2.3.4]/x", 0, __LINE__);
 
   /* the root label of a fully-qualified host is not a label */
-  SCOPE("www.foo.com./x", 0, "www.foo.com.");
-  SCOPE("www.foo.com./x", 1, "foo.com.");
-  NOSCOPE("www.foo.com./x", 2); /* "com." is still a bare TLD */
-  NOSCOPE(".", 0);
+  scope_is("www.foo.com./x", 0, "www.foo.com.", __LINE__);
+  scope_is("www.foo.com./x", 1, "foo.com.", __LINE__);
+  no_scope("www.foo.com./x", 2, __LINE__); /* "com." is still a bare TLD */
+  no_scope(".", 0, __LINE__);
 
   /* the destination must fit the scope and its terminator, and never truncate
    */
@@ -308,13 +331,10 @@ static int st_wizardscope(httrackp *opt, int argc, char **argv) {
     memset(scope, 'X', sizeof(scope));
     assertf(hts_wizard_host_scope(q, 0, scope, need + 1));
     assertf(strcmp(scope, "www.example.com") == 0);
-    NOSCOPE_SIZED(q, 0, need);
-    NOSCOPE_SIZED(q, 0, 4);
-    NOSCOPE_SIZED(q, 0, 1);
+    no_scope_sized(q, 0, need, __LINE__);
+    no_scope_sized(q, 0, 4, __LINE__);
+    no_scope_sized(q, 0, 1, __LINE__);
   }
-#undef SCOPE
-#undef NOSCOPE
-#undef NOSCOPE_SIZED
   printf("wizardscope self-test OK\n");
   return 0;
 }
@@ -343,13 +363,45 @@ static int st_wizardscopeanswer(httrackp *opt, int argc, char **argv) {
    the level the crawl uses. */
 #define PRIO_UNSET 42
 
+/* Answers `n` over a link left at `in`, then checks the verdict. */
+static void applies(httrackp *opt, int n, int in, int forbidden, int stop,
+                    int prio, int line) {
+  int url = in, depth = PRIO_UNSET;
+
+  opt->wizard = HTS_WIZARD_ASK;
+  hts_wizard_apply_verdict(opt, n, "foo.com", "/a/b.html", &url, &depth);
+  assertf_(url == forbidden, __FILE__, line);
+  assertf_(opt->wizard == (stop ? HTS_WIZARD_AUTO : HTS_WIZARD_ASK), __FILE__,
+           line);
+  assertf_(depth == prio, __FILE__, line);
+}
+
+/* Asserts the one log line answer `n` leaves for `adr`, "" for none. */
+static void warns(httrackp *opt, int n, const char *adr, const char *expect,
+                  int line) {
+  char text[HTS_URLMAXSIZE];
+  FILE *const log = tmpfile();
+  int url = 0, depth = PRIO_UNSET;
+
+  assertf_(log != NULL, __FILE__, line);
+  opt->log = log;
+  hts_wizard_apply_verdict(opt, n, adr, "/a/b.html", &url, &depth);
+  rewind(log);
+  if (fgets(text, (int) sizeof(text), log) == NULL)
+    text[0] = '\0';
+  /* the wanted text, an empty log where there is none, nothing after it */
+  assertf_(strstr(text, expect) != NULL &&
+               (expect[0] != '\0') == (text[0] != '\0') &&
+               fgets(text, (int) sizeof(text), log) == NULL,
+           __FILE__, line);
+  fclose(log);
+}
+
 /* Prints what answer `n` does to the crawl; with no arguments, asserts every
    answer, on an undecided, an allowed and an already refused link. */
 static int st_wizardverdict(httrackp *opt, int argc, char **argv) {
   const hts_wizard asked = opt->wizard;
   FILE *const projectlog = opt->log;
-  char line[HTS_URLMAXSIZE];
-  FILE *log;
   int url, depth;
 
   url = -1; /* the undecided verdict the wizard is asked about */
@@ -364,94 +416,65 @@ static int st_wizardverdict(httrackp *opt, int argc, char **argv) {
     return 0;
   }
   opt->log = NULL; /* the battery walks the answers that warn */
-/* APPLIES answers `n` over a link left at `in`, then checks the verdict. */
-#define APPLIES(n, in, forbidden, stop, prio)                                  \
-  do {                                                                         \
-    url = (in);                                                                \
-    depth = PRIO_UNSET;                                                        \
-    opt->wizard = HTS_WIZARD_ASK;                                              \
-    hts_wizard_apply_verdict(opt, (n), "foo.com", "/a/b.html", &url, &depth);  \
-    assertf(url == (forbidden));                                               \
-    assertf(opt->wizard == ((stop) ? HTS_WIZARD_AUTO : HTS_WIZARD_ASK));       \
-    assertf(depth == (prio));                                                  \
-  } while (0)
   /* '*' refuses and stops the questions */
-  APPLIES(-1, 0, 1, 1, PRIO_UNSET);
-  APPLIES(-1, 1, 1, 1, PRIO_UNSET);
+  applies(opt, -1, 0, 1, 1, PRIO_UNSET, __LINE__);
+  applies(opt, -1, 1, 1, 1, PRIO_UNSET, __LINE__);
   /* the refusing answers, 3 included although it emits no filter yet */
-  APPLIES(0, 0, 1, 0, PRIO_UNSET);
-  APPLIES(1, 0, 1, 0, PRIO_UNSET);
-  APPLIES(2, 0, 1, 0, PRIO_UNSET);
-  APPLIES(3, 0, 1, 0, PRIO_UNSET);
+  applies(opt, 0, 0, 1, 0, PRIO_UNSET, __LINE__);
+  applies(opt, 1, 0, 1, 0, PRIO_UNSET, __LINE__);
+  applies(opt, 2, 0, 1, 0, PRIO_UNSET, __LINE__);
+  applies(opt, 3, 0, 1, 0, PRIO_UNSET, __LINE__);
   /* 4 caps the recursion, and takes the link like any accepting answer */
-  APPLIES(4, 0, 0, 0, 1);
-  APPLIES(4, 1, 1, 0, 1);
+  applies(opt, 4, 0, 0, 0, 1, __LINE__);
+  applies(opt, 4, 1, 1, 0, 1, __LINE__);
   /* an accepting answer never clears a refusal the crawl already computed */
-  APPLIES(5, 1, 1, 0, PRIO_UNSET);
-  APPLIES(6, 1, 1, 0, PRIO_UNSET);
-  APPLIES(7, 1, 1, 0, PRIO_UNSET);
-  APPLIES(50, 1, 1, 0, PRIO_UNSET);
-  APPLIES(6, 0, 0, 0, PRIO_UNSET);
+  applies(opt, 5, 1, 1, 0, PRIO_UNSET, __LINE__);
+  applies(opt, 6, 1, 1, 0, PRIO_UNSET, __LINE__);
+  applies(opt, 7, 1, 1, 0, PRIO_UNSET, __LINE__);
+  applies(opt, 50, 1, 1, 0, PRIO_UNSET, __LINE__);
+  applies(opt, 6, 0, 0, 0, PRIO_UNSET, __LINE__);
   /* #1251: an answer we could not read refuses, like the empty one */
-  APPLIES(-999, 0, 1, 0, PRIO_UNSET);
-  APPLIES(-999, 1, 1, 0, PRIO_UNSET);
+  applies(opt, -999, 0, 1, 0, PRIO_UNSET, __LINE__);
+  applies(opt, -999, 1, 1, 0, PRIO_UNSET, __LINE__);
   /* both ends of each scope range: include allows, exclude forbids */
-  APPLIES(HTS_WIZARD_SCOPE_INCLUDE, 0, 0, 0, PRIO_UNSET);
-  APPLIES(HTS_WIZARD_SCOPE_EXCLUDE - 1, 0, 0, 0, PRIO_UNSET);
-  APPLIES(HTS_WIZARD_SCOPE_EXCLUDE, 0, 1, 0, PRIO_UNSET);
-  APPLIES(INT_MAX, 0, 1, 0, PRIO_UNSET);
+  applies(opt, HTS_WIZARD_SCOPE_INCLUDE, 0, 0, 0, PRIO_UNSET, __LINE__);
+  applies(opt, HTS_WIZARD_SCOPE_EXCLUDE - 1, 0, 0, 0, PRIO_UNSET, __LINE__);
+  applies(opt, HTS_WIZARD_SCOPE_EXCLUDE, 0, 1, 0, PRIO_UNSET, __LINE__);
+  applies(opt, INT_MAX, 0, 1, 0, PRIO_UNSET, __LINE__);
   /* an answer in no range never overturns an accept or a refusal */
-  APPLIES(8, 0, 0, 0, PRIO_UNSET);
-  APPLIES(8, 1, 1, 0, PRIO_UNSET);
-  APPLIES(999, 0, 0, 0, PRIO_UNSET);
-  APPLIES(-2, 0, 0, 0, PRIO_UNSET);
-  APPLIES(-1000, 0, 0, 0, PRIO_UNSET);
-  APPLIES(INT_MIN, 0, 0, 0, PRIO_UNSET);
-  APPLIES(HTS_WIZARD_SCOPE_INCLUDE - 1, 0, 0, 0, PRIO_UNSET);
+  applies(opt, 8, 0, 0, 0, PRIO_UNSET, __LINE__);
+  applies(opt, 8, 1, 1, 0, PRIO_UNSET, __LINE__);
+  applies(opt, 999, 0, 0, 0, PRIO_UNSET, __LINE__);
+  applies(opt, -2, 0, 0, 0, PRIO_UNSET, __LINE__);
+  applies(opt, -1000, 0, 0, 0, PRIO_UNSET, __LINE__);
+  applies(opt, INT_MIN, 0, 0, 0, PRIO_UNSET, __LINE__);
+  applies(opt, HTS_WIZARD_SCOPE_INCLUDE - 1, 0, 0, 0, PRIO_UNSET, __LINE__);
   /* an answer that does not refuse leaves the link allowed, never undecided */
-  APPLIES(4, -1, 0, 0, 1);
-  APPLIES(5, -1, 0, 0, PRIO_UNSET);
-  APPLIES(6, -1, 0, 0, PRIO_UNSET);
-  APPLIES(7, -1, 0, 0, PRIO_UNSET);
-  APPLIES(50, -1, 0, 0, PRIO_UNSET);
-  APPLIES(8, -1, 0, 0, PRIO_UNSET); /* -999 is #1259's, not asserted here */
-  APPLIES(HTS_WIZARD_SCOPE_INCLUDE, -1, 0, 0, PRIO_UNSET);
+  applies(opt, 4, -1, 0, 0, 1, __LINE__);
+  applies(opt, 5, -1, 0, 0, PRIO_UNSET, __LINE__);
+  applies(opt, 6, -1, 0, 0, PRIO_UNSET, __LINE__);
+  applies(opt, 7, -1, 0, 0, PRIO_UNSET, __LINE__);
+  applies(opt, 50, -1, 0, 0, PRIO_UNSET, __LINE__);
+  applies(opt, 8, -1, 0, 0, PRIO_UNSET,
+          __LINE__); /* -999 is #1259's, not asserted here */
+  applies(opt, HTS_WIZARD_SCOPE_INCLUDE, -1, 0, 0, PRIO_UNSET, __LINE__);
   /* and one that does refuse must still refuse it */
-  APPLIES(-1, -1, 1, 1, PRIO_UNSET);
-  APPLIES(0, -1, 1, 0, PRIO_UNSET);
-  APPLIES(1, -1, 1, 0, PRIO_UNSET);
-  APPLIES(2, -1, 1, 0, PRIO_UNSET);
-  APPLIES(3, -1, 1, 0, PRIO_UNSET);
-  APPLIES(HTS_WIZARD_SCOPE_EXCLUDE, -1, 1, 0, PRIO_UNSET);
-#undef APPLIES
-
-/* the one log line answer `n` leaves for `adr`, "" for none */
-#define WARNS(n, adr, expect)                                                  \
-  do {                                                                         \
-    log = tmpfile();                                                           \
-    assertf(log != NULL);                                                      \
-    opt->log = log;                                                            \
-    url = 0;                                                                   \
-    depth = PRIO_UNSET;                                                        \
-    hts_wizard_apply_verdict(opt, (n), (adr), "/a/b.html", &url, &depth);      \
-    rewind(log);                                                               \
-    if (fgets(line, (int) sizeof(line), log) == NULL)                          \
-      line[0] = '\0';                                                          \
-    /* the wanted text, an empty log where there is none, nothing after it */  \
-    assertf(strstr(line, (expect)) != NULL &&                                  \
-            ((expect)[0] != '\0') == (line[0] != '\0') &&                      \
-            fgets(line, (int) sizeof(line), log) == NULL);                     \
-    fclose(log);                                                               \
-  } while (0)
+  applies(opt, -1, -1, 1, 1, PRIO_UNSET, __LINE__);
+  applies(opt, 0, -1, 1, 0, PRIO_UNSET, __LINE__);
+  applies(opt, 1, -1, 1, 0, PRIO_UNSET, __LINE__);
+  applies(opt, 2, -1, 1, 0, PRIO_UNSET, __LINE__);
+  applies(opt, 3, -1, 1, 0, PRIO_UNSET, __LINE__);
+  applies(opt, HTS_WIZARD_SCOPE_EXCLUDE, -1, 1, 0, PRIO_UNSET, __LINE__);
   /* an answer the engine can honour in full says nothing */
-  WARNS(6, "foo.com", "");
-  WARNS(8, "foo.com", "unknown answer 8");
-  WARNS(HTS_WIZARD_SCOPE_INCLUDE, "www.foo.com", "");
+  warns(opt, 6, "foo.com", "", __LINE__);
+  warns(opt, 8, "foo.com", "unknown answer 8", __LINE__);
+  warns(opt, HTS_WIZARD_SCOPE_INCLUDE, "www.foo.com", "", __LINE__);
   /* #1251: the answers the engine cannot honour as asked */
-  WARNS(-999, "foo.com", "could not read your answer");
-  WARNS(HTS_WIZARD_SCOPE_INCLUDE, "127.0.0.1", "has no domain above it");
-  WARNS(HTS_WIZARD_SCOPE_EXCLUDE + 5, "www.foo.com", "has no domain above it");
-#undef WARNS
+  warns(opt, -999, "foo.com", "could not read your answer", __LINE__);
+  warns(opt, HTS_WIZARD_SCOPE_INCLUDE, "127.0.0.1", "has no domain above it",
+        __LINE__);
+  warns(opt, HTS_WIZARD_SCOPE_EXCLUDE + 5, "www.foo.com",
+        "has no domain above it", __LINE__);
 
   opt->log = projectlog;
   opt->wizard = asked;
@@ -474,6 +497,15 @@ static int st_wizardreply(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* Asserts the prompt asked about (adr, fil) is `expect`. */
+static void asks(const char *adr, const char *fil, const char *expect,
+                 int line) {
+  char prompt[HTS_URLMAXSIZE * 2];
+
+  hts_wizard_prompt_url(HTS_BUF(prompt), adr, fil);
+  assertf_(strcmp(prompt, expect) == 0, __FILE__, line);
+}
+
 /* Prints the prompt the wizard asks about <adr> <fil>; with no argument,
    asserts it. */
 static int st_wizardprompt(httrackp *opt, int argc, char **argv) {
@@ -485,18 +517,12 @@ static int st_wizardprompt(httrackp *opt, int argc, char **argv) {
     printf("%s\n", prompt);
     return 0;
   }
-#define ASKS(adr_, fil_, expect)                                               \
-  do {                                                                         \
-    hts_wizard_prompt_url(HTS_BUF(prompt), (adr_), (fil_));                    \
-    assertf(strcmp(prompt, (expect)) == 0);                                    \
-  } while (0)
-  ASKS("foo.com", "/dir/page.html", "foo.com/dir/page.html");
-  ASKS("foo.com:8080", "/", "foo.com:8080/");
-  ASKS("user:pass@foo.com", "/x", "user:pass@foo.com/x");
+  asks("foo.com", "/dir/page.html", "foo.com/dir/page.html", __LINE__);
+  asks("foo.com:8080", "/", "foo.com:8080/", __LINE__);
+  asks("user:pass@foo.com", "/x", "user:pass@foo.com/x", __LINE__);
   /* the separator, for the slash-less forms the parser does not emit today */
-  ASKS("foo.com", "index.html", "foo.com/index.html");
-  ASKS("foo.com", "", "foo.com/");
-#undef ASKS
+  asks("foo.com", "index.html", "foo.com/index.html", __LINE__);
+  asks("foo.com", "", "foo.com/", __LINE__);
 
   /* #1251: a clipped link still names its host in the prompt */
   memset(adr, 'a', sizeof(adr) - 1);
@@ -540,20 +566,26 @@ static void wz_seed(httrackp *opt, char **filters, int *filptr,
 
 /* Asserts the array holds exactly `want`, in order, naming the slot that
    differs. */
-static void wz_holds(char **filters, int filptr, const char *const *want) {
+static void wz_holds(char **filters, int filptr, const char *const *want,
+                     int line) {
   int i;
 
   for (i = 0; want[i] != NULL; i++) {
     if (i >= filptr || strcmp(filters[i], want[i]) != 0)
       fprintf(stderr, "filter %d: got [%s], want [%s]\n", i,
               i < filptr ? filters[i] : "<past the end>", want[i]);
-    assertf(i < filptr);
-    assertf(strcmp(filters[i], want[i]) == 0);
+    assertf_(i < filptr, __FILE__, line);
+    assertf_(strcmp(filters[i], want[i]) == 0, __FILE__, line);
   }
   if (filptr != i)
     fprintf(stderr, "filter %d: got [%s], want nothing\n", i,
             i < filptr ? filters[i] : "<past the end>");
-  assertf(filptr == i);
+  assertf_(filptr == i, __FILE__, line);
+}
+
+/* The verdict the array as it stands gives `url`. */
+static int wz_verdict(char **filters, int filptr, const char *url) {
+  return fa_strjoker(HTS_JOKER_URL, filters, filptr, url, NULL, NULL, NULL);
 }
 
 /* Drives hts_wizard_insert_filters(): prints the array the given answers build
@@ -572,22 +604,16 @@ static int st_wizardinsert(httrackp *opt, int argc, char **argv) {
   opt->wizard_filters = 0;
   /* Answers are httrack.c's query3 codes; seeker_up is pinned off, so answer 5
      takes its directory branch (tests/264 covers the host one). */
-#define INSERT(n, adr, fil)                                                    \
-  hts_wizard_insert_filters(opt, (n), (adr), (fil), HTS_FALSE)
-#define HOLDS(...)                                                             \
+#define HOLDS(filters, filptr, ...)                                            \
   do {                                                                         \
     const char *const want[] = {__VA_ARGS__, NULL};                            \
-    wz_holds(filters, filptr, want);                                           \
+    wz_holds((filters), (filptr), want, __LINE__);                             \
   } while (0)
-#define SEED(...)                                                              \
+#define SEED(opt, filters, filptr, ...)                                        \
   do {                                                                         \
     const char *const cmd[] = {__VA_ARGS__, NULL};                             \
-    wz_seed(opt, filters, &filptr, cmd);                                       \
+    wz_seed((opt), (filters), (filptr), cmd);                                  \
   } while (0)
-#define RESET() wz_seed(opt, filters, &filptr, NULL)
-/* asks the array as it stands about `url` */
-#define VERDICT(url)                                                           \
-  fa_strjoker(HTS_JOKER_URL, filters, filptr, (url), NULL, NULL, NULL)
 
   if (argc >= 2) {
     int sep = argc;
@@ -602,7 +628,8 @@ static int st_wizardinsert(httrackp *opt, int argc, char **argv) {
          i < argc && filptr + HTS_WIZARD_MAX_FILTERS < opt->maxfilter; i++)
       strlcpybuff(filters[filptr++], argv[i], HTS_FILTER_SLOT_SIZE);
     for (i = 2; i < sep; i++)
-      INSERT(atoi(argv[i]), argv[0], argv[1]);
+      hts_wizard_insert_filters(opt, atoi(argv[i]), argv[0], argv[1],
+                                HTS_FALSE);
     for (i = 0; i < filptr; i++)
       printf("%s%s", i != 0 ? " " : "", filters[i]);
     printf("\n");
@@ -622,75 +649,77 @@ static int st_wizardinsert(httrackp *opt, int argc, char **argv) {
   }
 
   /* a counter that outlived its array still cannot index past the end */
-  SEED("-*.zip");
+  SEED(opt, filters, &filptr, "-*.zip");
   opt->wizard_filters = 99;
-  INSERT(6, "h", "/dir/two.html");
+  hts_wizard_insert_filters(opt, 6, "h", "/dir/two.html", HTS_FALSE);
   assertf(opt->wizard_filters <= filptr);
 
   /* the user corrects "ignore this link" to "mirror the whole host" */
-  RESET();
-  assertf(INSERT(0, "h", "/dir/one.html") == 1);
-  HOLDS("-h/dir/one.html");
+  wz_seed(opt, filters, &filptr, NULL);
+  assertf(hts_wizard_insert_filters(opt, 0, "h", "/dir/one.html", HTS_FALSE) ==
+          1);
+  HOLDS(filters, filptr, "-h/dir/one.html");
   assertf(opt->wizard_filters == 1);
-  assertf(VERDICT("h/dir/one.html") == -1);
-  INSERT(6, "h", "/dir/two.html");
-  HOLDS("-h/dir/one.html", "+h/*");
+  assertf(wz_verdict(filters, filptr, "h/dir/one.html") == -1);
+  hts_wizard_insert_filters(opt, 6, "h", "/dir/two.html", HTS_FALSE);
+  HOLDS(filters, filptr, "-h/dir/one.html", "+h/*");
   assertf(opt->wizard_filters == 2);
-  assertf(VERDICT("h/dir/one.html") == 1);
+  assertf(wz_verdict(filters, filptr, "h/dir/one.html") == 1);
 
   /* reversing the answers reverses the outcome, or the block is not ordered */
-  RESET();
-  INSERT(6, "h", "/dir/two.html");
-  INSERT(0, "h", "/dir/one.html");
-  HOLDS("+h/*", "-h/dir/one.html");
-  assertf(VERDICT("h/dir/one.html") == -1);
-  assertf(VERDICT("h/dir/two.html") == 1);
+  wz_seed(opt, filters, &filptr, NULL);
+  hts_wizard_insert_filters(opt, 6, "h", "/dir/two.html", HTS_FALSE);
+  hts_wizard_insert_filters(opt, 0, "h", "/dir/one.html", HTS_FALSE);
+  HOLDS(filters, filptr, "+h/*", "-h/dir/one.html");
+  assertf(wz_verdict(filters, filptr, "h/dir/one.html") == -1);
+  assertf(wz_verdict(filters, filptr, "h/dir/two.html") == 1);
 
   /* no answer reaches above the command line */
-  SEED("-h/*.zip", "+h/keep/*");
-  INSERT(6, "h", "/dir/two.html");
-  HOLDS("+h/*", "-h/*.zip", "+h/keep/*");
+  SEED(opt, filters, &filptr, "-h/*.zip", "+h/keep/*");
+  hts_wizard_insert_filters(opt, 6, "h", "/dir/two.html", HTS_FALSE);
+  HOLDS(filters, filptr, "+h/*", "-h/*.zip", "+h/keep/*");
   assertf(opt->wizard_filters == 1);
-  assertf(VERDICT("h/a.zip") == -1);
-  assertf(VERDICT("h/dir/two.html") == 1);
+  assertf(wz_verdict(filters, filptr, "h/a.zip") == -1);
+  assertf(wz_verdict(filters, filptr, "h/dir/two.html") == 1);
 
   /* the primary link records its scope first, so a later answer overrides it */
-  RESET();
-  INSERT(7, "h", "/dir/index.html");
-  INSERT(0, "h", "/dir/one.html");
-  HOLDS("+h/dir/*[file]", "-h/dir/one.html");
-  assertf(VERDICT("h/dir/one.html") == -1);
+  wz_seed(opt, filters, &filptr, NULL);
+  hts_wizard_insert_filters(opt, 7, "h", "/dir/index.html", HTS_FALSE);
+  hts_wizard_insert_filters(opt, 0, "h", "/dir/one.html", HTS_FALSE);
+  HOLDS(filters, filptr, "+h/dir/*[file]", "-h/dir/one.html");
+  assertf(wz_verdict(filters, filptr, "h/dir/one.html") == -1);
 
   /* both halves of a host-scope answer land in the block, in emission order.
      The count returned is what the caller slices the block by, so assert it. */
-  SEED("-*.zip");
-  assertf(INSERT(HTS_WIZARD_SCOPE_INCLUDE + 1, "www.example.co.uk",
-                 "/x.html") == 2);
-  HOLDS("+*.example.co.uk/*", "+example.co.uk/*", "-*.zip");
+  SEED(opt, filters, &filptr, "-*.zip");
+  assertf(hts_wizard_insert_filters(opt, HTS_WIZARD_SCOPE_INCLUDE + 1,
+                                    "www.example.co.uk", "/x.html",
+                                    HTS_FALSE) == 2);
+  HOLDS(filters, filptr, "+*.example.co.uk/*", "+example.co.uk/*", "-*.zip");
   assertf(opt->wizard_filters == 2);
 
   /* an answer that emits nothing leaves the block and the array unchanged */
-  SEED("-*.zip");
-  assertf(INSERT(4, "h", "/dir/one.html") == 0);
-  assertf(INSERT(50, "h", "/dir/one.html") == 0);
-  assertf(INSERT(3, "h", "/dir/one.html") == 0);
-  HOLDS("-*.zip");
+  SEED(opt, filters, &filptr, "-*.zip");
+  assertf(hts_wizard_insert_filters(opt, 4, "h", "/dir/one.html", HTS_FALSE) ==
+          0);
+  assertf(hts_wizard_insert_filters(opt, 50, "h", "/dir/one.html", HTS_FALSE) ==
+          0);
+  assertf(hts_wizard_insert_filters(opt, 3, "h", "/dir/one.html", HTS_FALSE) ==
+          0);
+  HOLDS(filters, filptr, "-*.zip");
   assertf(opt->wizard_filters == 0);
 
   /* answers 1, 5 and 7 emit nothing when the file part has no directory */
-  RESET();
-  INSERT(1, "h", "one.html");
-  INSERT(5, "h", "one.html");
-  INSERT(7, "h", "one.html");
+  wz_seed(opt, filters, &filptr, NULL);
+  hts_wizard_insert_filters(opt, 1, "h", "one.html", HTS_FALSE);
+  hts_wizard_insert_filters(opt, 5, "h", "one.html", HTS_FALSE);
+  hts_wizard_insert_filters(opt, 7, "h", "one.html", HTS_FALSE);
   assertf(filptr == 0 && opt->wizard_filters == 0);
 
   printf("wizardinsert self-test OK\n");
 done:
-#undef INSERT
 #undef HOLDS
 #undef SEED
-#undef RESET
-#undef VERDICT
   freet(filters[0]);
   freet(filters);
   opt->filters = saved;
