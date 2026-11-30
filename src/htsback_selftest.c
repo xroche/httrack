@@ -404,48 +404,50 @@ static int st_slotfail(httrackp *opt, int argc, char **argv) {
   return err;
 }
 
+/* Does the slot's disk cacheability match want? Reports a mismatch. */
+static int st_swappable(const lien_back *back, hts_boolean want,
+                        const char *why) {
+  if (slot_can_be_cached_on_disk(back) == want)
+    return 0;
+  fprintf(stderr, "backswap: expected %d for %s\n", want, why);
+  return 1;
+}
+
 static int st_backswap(httrackp *opt, int argc, char **argv) {
   lien_back back;
   int err = 0;
 
-#define CHECK(want, why)                                                       \
-  do {                                                                         \
-    if (slot_can_be_cached_on_disk(&back) != (want)) {                         \
-      fprintf(stderr, "backswap: expected %d for %s\n", (want), (why));        \
-      err = 1;                                                                 \
-    }                                                                          \
-  } while (0)
-
   memset(&back, 0, sizeof(back));
   back.status = STATUS_READY;
   strcpybuff(back.url_sav, "/tmp/httrack-selftest.bin");
-  CHECK(1, "a plain ready slot");
+  err |= st_swappable(&back, HTS_TRUE, "a plain ready slot");
 
   back.tmpfile = back.tmpfile_buffer;
   strcpybuff(back.tmpfile_buffer, "/tmp/httrack-selftest.bin.bak");
-  CHECK(0, "a slot still holding a re-fetch backup");
+  err |=
+      st_swappable(&back, HTS_FALSE, "a slot still holding a re-fetch backup");
 
   /* Callers clear a spent temporary by emptying the name, not the pointer. */
   back.tmpfile_buffer[0] = '\0';
-  CHECK(1, "a slot whose temporary was already dropped");
+  err |= st_swappable(&back, HTS_TRUE,
+                      "a slot whose temporary was already dropped");
 
   back.tmpfile = NULL;
   back.locked = 1;
-  CHECK(0, "a locked slot");
+  err |= st_swappable(&back, HTS_FALSE, "a locked slot");
   back.locked = BACK_PINNED;
-  CHECK(0, "a pinned slot");
+  err |= st_swappable(&back, HTS_FALSE, "a pinned slot");
   back.locked = 0;
 
   back.status = STATUS_TRANSFER;
-  CHECK(0, "a slot still transferring");
+  err |= st_swappable(&back, HTS_FALSE, "a slot still transferring");
   back.status = STATUS_READY;
 
   back.url_sav[0] = '\0';
-  CHECK(0, "a slot with no save name");
+  err |= st_swappable(&back, HTS_FALSE, "a slot with no save name");
 
   strcpybuff(back.url_sav, BACK_ADD_TEST);
-  CHECK(0, "the dummy test slot");
-#undef CHECK
+  err |= st_swappable(&back, HTS_FALSE, "the dummy test slot");
 
   /* The swap round-trip must not lose the size of a slot whose body is already
      at url_sav, or the link writer blanks the file (#797). */
@@ -708,6 +710,15 @@ static lien_back *st_spool_read(hts_span rec) {
     (field)[(len)] = '\0';                                                     \
   } while (0)
 
+/* One string field of a slot, by address, capacity and name. */
+typedef struct st_spool_field {
+  char *field;
+  size_t size;
+  const char *name;
+} st_spool_field;
+
+#define ST_FIELD(b, f) ((st_spool_field) {(b)->f, sizeof((b)->f), #f})
+
 /* The spool record carries only the used part of each string field, and gives
    back the slot byte for byte. */
 static int st_spoolrecord(httrackp *opt, int argc, char **argv) {
@@ -743,22 +754,16 @@ static int st_spoolrecord(httrackp *opt, int argc, char **argv) {
   freet(rec);
   /* One more byte in any string field must cost one byte. */
   {
-#define ST_FIELD(f) {back->f, sizeof(back->f), #f}
+    const st_spool_field fields[] = {
+        ST_FIELD(back, url_adr),        ST_FIELD(back, url_fil),
+        ST_FIELD(back, url_sav),        ST_FIELD(back, referer_adr),
+        ST_FIELD(back, referer_fil),    ST_FIELD(back, location_buffer),
+        ST_FIELD(back, tmpfile_buffer), ST_FIELD(back, send_too),
+        ST_FIELD(back, r.msg),          ST_FIELD(back, r.contenttype),
+        ST_FIELD(back, r.charset),      ST_FIELD(back, r.contentencoding),
+        ST_FIELD(back, r.lastmodified), ST_FIELD(back, r.etag),
+        ST_FIELD(back, r.cdispo),       ST_FIELD(back, info)};
 
-    const struct {
-      char *field;
-      size_t size;
-      const char *name;
-    } fields[] = {ST_FIELD(url_adr),        ST_FIELD(url_fil),
-                  ST_FIELD(url_sav),        ST_FIELD(referer_adr),
-                  ST_FIELD(referer_fil),    ST_FIELD(location_buffer),
-                  ST_FIELD(tmpfile_buffer), ST_FIELD(send_too),
-                  ST_FIELD(r.msg),          ST_FIELD(r.contenttype),
-                  ST_FIELD(r.charset),      ST_FIELD(r.contentencoding),
-                  ST_FIELD(r.lastmodified), ST_FIELD(r.etag),
-                  ST_FIELD(r.cdispo),       ST_FIELD(info)};
-
-#undef ST_FIELD
     size_t i;
 
     for (i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
@@ -1075,7 +1080,6 @@ static int st_spooldir_round(httrackp *opt, const char *dir,
   int err = 0;
   int i;
 
-#define CHECK(cond) ST_CHECK(err, cond)
   if (sback == NULL)
     return 1;
   sback->ready_mem_max = 0; /* this test is about the disk spool */
@@ -1084,28 +1088,28 @@ static int st_spooldir_round(httrackp *opt, const char *dir,
   snprintf(sava, sizeof(sava), "%s/a.html", dir);
   snprintf(savb, sizeof(savb), "%s/b.html", dir);
   memset(&cache, 0, sizeof(cache));
-  CHECK(st_spooldir_slot(&sback->lnk[0], dir, "a.html") &&
-        st_spooldir_slot(&sback->lnk[1], dir, "b.html"));
-  CHECK(back_cleanup_background(opt, &cache, sback) == 2);
-  CHECK(dir_exists(tmpdir));
+  ST_CHECK(err, st_spooldir_slot(&sback->lnk[0], dir, "a.html") &&
+                    st_spooldir_slot(&sback->lnk[1], dir, "b.html"));
+  ST_CHECK(err, back_cleanup_background(opt, &cache, sback) == 2);
+  ST_CHECK(err, dir_exists(tmpdir));
   if (vanish) {
-    CHECK(coucal_read_pvoid(sback->ready, savb, &spooled) && spooled != NULL);
+    ST_CHECK(err, coucal_read_pvoid(sback->ready, savb, &spooled) &&
+                      spooled != NULL);
     if (back_spooled_file(spooled) != NULL)
       (void) UNLINK(back_spooled_file(spooled));
   }
-  CHECK(back_index(opt, sback, "example.com", "/a.html", sava) >= 0);
-  CHECK(dir_exists(tmpdir));
+  ST_CHECK(err, back_index(opt, sback, "example.com", "/a.html", sava) >= 0);
+  ST_CHECK(err, dir_exists(tmpdir));
   opt->log = NULL; /* so a vanished file logs nothing */
   /* a vanished b is not found, but its lookup still removes the directory */
-  CHECK((back_index(opt, sback, "example.com", "/b.html", savb) >= 0) ==
-        !vanish);
+  ST_CHECK(err, (back_index(opt, sback, "example.com", "/b.html", savb) >= 0) ==
+                    !vanish);
   opt->log = saved_log;
-  CHECK(!dir_exists(tmpdir));
+  ST_CHECK(err, !dir_exists(tmpdir));
 
   for (i = 0; i < sback->count; i++)
     back_clear_entry(&sback->lnk[i]);
   back_free(&sback);
-#undef CHECK
   return err;
 }
 
@@ -1139,7 +1143,6 @@ static int st_spoolfull(httrackp *opt, int argc, char **argv) {
   int err = 0;
   int i, b;
 
-#define CHECK(cond) ST_CHECK(err, cond)
   if (argc < 1) {
     fprintf(stderr, "usage: -#test=spoolfull <writable directory>\n");
     return 1;
@@ -1152,46 +1155,48 @@ static int st_spoolfull(httrackp *opt, int argc, char **argv) {
   if ((sback = back_new(opt, 4)) == NULL)
     return 1;
   sback->ready_mem_max = 0; /* the wait must keep a spool file whole */
-  CHECK(st_spooldir_slot(&sback->lnk[0], argv[0], "a.html"));
+  ST_CHECK(err, st_spooldir_slot(&sback->lnk[0], argv[0], "a.html"));
   if (sback->lnk[0].r.adr != NULL)
     memcpy(sback->lnk[0].r.adr, body, sizeof(body));
-  CHECK(back_cleanup_background(opt, &cache, sback) == 1);
-  CHECK(coucal_read_pvoid(sback->ready, sav, &spooled) && spooled != NULL);
+  ST_CHECK(err, back_cleanup_background(opt, &cache, sback) == 1);
+  ST_CHECK(err,
+           coucal_read_pvoid(sback->ready, sav, &spooled) && spooled != NULL);
   /* every slot busy: the wake-up must fail and keep the spool file */
   while ((i = back_search_quick(sback)) != -1)
     sback->lnk[i].status = STATUS_CONNECTING;
-  CHECK(back_index(opt, sback, "example.com", "/a.html", sav) < 0);
-  CHECK(back_spooled_file(spooled) != NULL &&
-        fexist_utf8(back_spooled_file(spooled)));
+  ST_CHECK(err, back_index(opt, sback, "example.com", "/a.html", sav) < 0);
+  ST_CHECK(err, back_spooled_file(spooled) != NULL &&
+                    fexist_utf8(back_spooled_file(spooled)));
   /* a duplicate of it must stay in memory rather than replace it */
   back_clear_entry(&sback->lnk[2]);
-  CHECK(st_spooldir_slot(&sback->lnk[2], argv[0], "a.html"));
-  CHECK(back_cleanup_background(opt, &cache, sback) == 0);
-  CHECK(coucal_nitems(sback->ready) == 1 &&
-        coucal_read_pvoid(sback->ready, sav, &again) && again == spooled);
+  ST_CHECK(err, st_spooldir_slot(&sback->lnk[2], argv[0], "a.html"));
+  ST_CHECK(err, back_cleanup_background(opt, &cache, sback) == 0);
+  ST_CHECK(err, coucal_nitems(sback->ready) == 1 &&
+                    coucal_read_pvoid(sback->ready, sav, &again) &&
+                    again == spooled);
   back_clear_entry(&sback->lnk[2]);
   sback->lnk[2].status = STATUS_CONNECTING;
   sback->lnk[1].status = STATUS_FREE;
   b = back_index(opt, sback, "example.com", "/a.html", sav);
-  CHECK(b == 1);
-  CHECK(b >= 0 && sback->lnk[b].r.adr != NULL && sback->lnk[b].r.size == 100 &&
-        strcmp(sback->lnk[b].r.adr, body) == 0);
+  ST_CHECK(err, b == 1);
+  ST_CHECK(err, b >= 0 && sback->lnk[b].r.adr != NULL &&
+                    sback->lnk[b].r.size == 100 &&
+                    strcmp(sback->lnk[b].r.adr, body) == 0);
   /* an unreadable spool file drops its entry, so nothing waits on it */
   back_clear_entry(&sback->lnk[3]);
-  CHECK(st_spooldir_slot(&sback->lnk[3], argv[0], "c.html"));
-  CHECK(back_cleanup_background(opt, &cache, sback) == 1);
-  CHECK(coucal_read_pvoid(sback->ready, savc, &again) && again != NULL);
+  ST_CHECK(err, st_spooldir_slot(&sback->lnk[3], argv[0], "c.html"));
+  ST_CHECK(err, back_cleanup_background(opt, &cache, sback) == 1);
+  ST_CHECK(err, coucal_read_pvoid(sback->ready, savc, &again) && again != NULL);
   if (back_spooled_file(again) != NULL)
     (void) UNLINK(back_spooled_file(again));
   opt->log = NULL; /* the vanished file logs a warning */
-  CHECK(back_index(opt, sback, "example.com", "/c.html", savc) < 0);
+  ST_CHECK(err, back_index(opt, sback, "example.com", "/c.html", savc) < 0);
   opt->log = saved_log;
-  CHECK(coucal_nitems(sback->ready) == 0);
+  ST_CHECK(err, coucal_nitems(sback->ready) == 0);
 
   for (i = 0; i < sback->count; i++)
     back_clear_entry(&sback->lnk[i]);
   back_free(&sback);
-#undef CHECK
   return st_verdict("spoolfull", err);
 }
 
@@ -1219,26 +1224,29 @@ static int st_spoolmem_wake(httrackp *opt, struct_back *sback, const char *dir,
   int err = 0;
   int q;
 
-#define CHECK(cond) ST_CHECK(err, cond)
   snprintf(fil, sizeof(fil), "/s%d.html", k);
   snprintf(sav, sizeof(sav), "%s%s", dir, fil);
   memset(body, 'a' + k, sizeof(body));
   memset(&zero, 0, sizeof(zero));
   q = back_index(opt, sback, "example.com", fil, sav);
-  CHECK(q >= 0);
+  ST_CHECK(err, q >= 0);
   if (q >= 0) {
     const lien_back *const b = &sback->lnk[q];
 
-    CHECK(strcmp(b->url_sav, sav) == 0 && b->r.statuscode == 200);
-    CHECK(b->r.adr != NULL && b->r.size == 100 &&
-          memcmp(b->r.adr, body, sizeof(body)) == 0);
-    CHECK(b->r.headers != NULL &&
-          strcmp(b->r.headers, "HTTP/1.1 200 OK\r\n") == 0);
-    CHECK(memcmp(&b->r.req, &zero, sizeof(zero)) == 0);
+    ST_CHECK(err, strcmp(b->url_sav, sav) == 0 && b->r.statuscode == 200);
+    ST_CHECK(err, b->r.adr != NULL && b->r.size == 100 &&
+                      memcmp(b->r.adr, body, sizeof(body)) == 0);
+    ST_CHECK(err, b->r.headers != NULL &&
+                      strcmp(b->r.headers, "HTTP/1.1 200 OK\r\n") == 0);
+    ST_CHECK(err, memcmp(&b->r.req, &zero, sizeof(zero)) == 0);
     back_clear_entry(&sback->lnk[q]);
   }
-#undef CHECK
   return err;
+}
+
+/* Is slot k's bit set in the in_memory mask? */
+static hts_boolean st_in_memory(int in_memory, int k) {
+  return ((in_memory >> k) & 1) != 0;
 }
 
 /* Spools s0..s2 under a budget of max bytes, expecting in memory those whose
@@ -1255,68 +1263,67 @@ static int st_spoolmem_round(httrackp *opt, const char *dir, LLint max,
   int err = 0;
   int k;
 
-#define CHECK(cond) ST_CHECK(err, cond)
-#define IN_MEMORY(k) (((in_memory >> (k)) & 1) != 0)
   if (sback == NULL)
     return 1;
   sback->ready_mem_max = max;
   snprintf(tmpdir, sizeof(tmpdir), "%s/~hts-tmp/x", dir);
   memset(&cache, 0, sizeof(cache));
   for (k = 0; k < 3; k++)
-    CHECK(st_spoolmem_slot(&sback->lnk[k], dir, k));
-  CHECK(back_cleanup_background(opt, &cache, sback) == 3);
-  CHECK(coucal_nitems(sback->ready) == 3);
-  CHECK(sback->ready_mem_bytes == (size_t) held * unit);
-  CHECK(sback->ready_files == 3 - held);
-  CHECK(dir_exists(tmpdir) == (held < 3));
+    ST_CHECK(err, st_spoolmem_slot(&sback->lnk[k], dir, k));
+  ST_CHECK(err, back_cleanup_background(opt, &cache, sback) == 3);
+  ST_CHECK(err, coucal_nitems(sback->ready) == 3);
+  ST_CHECK(err, sback->ready_mem_bytes == (size_t) held * unit);
+  ST_CHECK(err, sback->ready_files == 3 - held);
+  ST_CHECK(err, dir_exists(tmpdir) == (held < 3));
   for (k = 0; k < 3; k++) {
     void *spooled = NULL;
 
     snprintf(sav, sizeof(sav), "%s/s%d.html", dir, k);
-    CHECK(coucal_read_pvoid(sback->ready, sav, &spooled) && spooled != NULL);
-    CHECK((back_spooled_file(spooled) == NULL) == IN_MEMORY(k));
-    CHECK(IN_MEMORY(k) || fexist_utf8(back_spooled_file(spooled)));
+    ST_CHECK(err,
+             coucal_read_pvoid(sback->ready, sav, &spooled) && spooled != NULL);
+    ST_CHECK(err, (back_spooled_file(spooled) == NULL) ==
+                      st_in_memory(in_memory, k));
+    ST_CHECK(err, st_in_memory(in_memory, k) ||
+                      fexist_utf8(back_spooled_file(spooled)));
   }
   for (k = 0; k < 3; k++)
     err += st_spoolmem_wake(opt, sback, dir, k);
-  CHECK(coucal_nitems(sback->ready) == 0);
-  CHECK(sback->ready_mem_bytes == 0 && sback->ready_files == 0);
-  CHECK(!dir_exists(tmpdir));
-  if (IN_MEMORY(0)) {
+  ST_CHECK(err, coucal_nitems(sback->ready) == 0);
+  ST_CHECK(err, sback->ready_mem_bytes == 0 && sback->ready_files == 0);
+  ST_CHECK(err, !dir_exists(tmpdir));
+  if (st_in_memory(in_memory, 0)) {
     /* the room a woken entry left takes the next one */
     for (k = 0; k < 3; k++)
-      CHECK(st_spoolmem_slot(&sback->lnk[k], dir, k));
-    CHECK(back_cleanup_background(opt, &cache, sback) == 3);
+      ST_CHECK(err, st_spoolmem_slot(&sback->lnk[k], dir, k));
+    ST_CHECK(err, back_cleanup_background(opt, &cache, sback) == 3);
     err += st_spoolmem_wake(opt, sback, dir, 0);
-    CHECK(st_spoolmem_slot(&sback->lnk[0], dir, 3));
-    CHECK(back_cleanup_background(opt, &cache, sback) == 1);
-    CHECK(sback->ready_mem_bytes == (size_t) held * unit);
-    CHECK(sback->ready_files == 3 - held);
+    ST_CHECK(err, st_spoolmem_slot(&sback->lnk[0], dir, 3));
+    ST_CHECK(err, back_cleanup_background(opt, &cache, sback) == 1);
+    ST_CHECK(err, sback->ready_mem_bytes == (size_t) held * unit);
+    ST_CHECK(err, sback->ready_files == 3 - held);
     /* the last file empties ~hts-tmp while entries wait in memory */
     for (k = 1; k < 3; k++)
-      if (!IN_MEMORY(k))
+      if (!st_in_memory(in_memory, k))
         err += st_spoolmem_wake(opt, sback, dir, k);
-    CHECK(coucal_nitems(sback->ready) == (size_t) held);
-    CHECK(!dir_exists(tmpdir));
+    ST_CHECK(err, coucal_nitems(sback->ready) == (size_t) held);
+    ST_CHECK(err, !dir_exists(tmpdir));
   }
   /* the end of the mirror frees both kinds */
   for (k = 1; k < 3; k++)
-    if (!IN_MEMORY(k) || !IN_MEMORY(0))
-      CHECK(st_spoolmem_slot(&sback->lnk[k], dir, k));
-  if (!IN_MEMORY(0))
-    CHECK(st_spoolmem_slot(&sback->lnk[0], dir, 0));
+    if (!st_in_memory(in_memory, k) || !st_in_memory(in_memory, 0))
+      ST_CHECK(err, st_spoolmem_slot(&sback->lnk[k], dir, k));
+  if (!st_in_memory(in_memory, 0))
+    ST_CHECK(err, st_spoolmem_slot(&sback->lnk[0], dir, 0));
   (void) back_cleanup_background(opt, &cache, sback);
-  CHECK(sback->ready_files > 0 || held == 3);
+  ST_CHECK(err, sback->ready_files > 0 || held == 3);
   back_delete_all(opt, &cache, sback);
-  CHECK(sback->ready == NULL || coucal_nitems(sback->ready) == 0);
-  CHECK(sback->ready_mem_bytes == 0 && sback->ready_files == 0);
-  CHECK(!dir_exists(tmpdir));
+  ST_CHECK(err, sback->ready == NULL || coucal_nitems(sback->ready) == 0);
+  ST_CHECK(err, sback->ready_mem_bytes == 0 && sback->ready_files == 0);
+  ST_CHECK(err, !dir_exists(tmpdir));
 
   for (k = 0; k < sback->count; k++)
     back_clear_entry(&sback->lnk[k]);
   back_free(&sback);
-#undef IN_MEMORY
-#undef CHECK
   return err;
 }
 
@@ -1328,22 +1335,20 @@ static int st_spoolmem_tiny(httrackp *opt, const char *dir, LLint room) {
   char sav[HTS_URLMAXSIZE * 2];
   int err = 0;
 
-#define CHECK(cond) ST_CHECK(err, cond)
   if (sback == NULL)
     return 1;
   sback->ready_mem_max = room;
   memset(&cache, 0, sizeof(cache));
-  CHECK(st_spoolmem_slot(&sback->lnk[0], dir, 0));
+  ST_CHECK(err, st_spoolmem_slot(&sback->lnk[0], dir, 0));
   freet(sback->lnk[0].r.adr);
   sback->lnk[0].r.size = 0;
-  CHECK(back_cleanup_background(opt, &cache, sback) == 1);
+  ST_CHECK(err, back_cleanup_background(opt, &cache, sback) == 1);
   snprintf(sav, sizeof(sav), "%s/s0.html", dir);
-  CHECK(coucal_read_pvoid(sback->ready, sav, &spooled) &&
-        back_spooled_file(spooled) != NULL);
-  CHECK(sback->ready_mem_bytes == 0);
+  ST_CHECK(err, coucal_read_pvoid(sback->ready, sav, &spooled) &&
+                    back_spooled_file(spooled) != NULL);
+  ST_CHECK(err, sback->ready_mem_bytes == 0);
   back_delete_all(opt, &cache, sback);
   back_free(&sback);
-#undef CHECK
   return err;
 }
 
@@ -1355,26 +1360,24 @@ static int st_spoolmem_grown(httrackp *opt, const char *dir, size_t unit) {
   int err = 0;
   int k;
 
-#define CHECK(cond) ST_CHECK(err, cond)
   if (sback == NULL)
     return 1;
   sback->ready_mem_max = (LLint) unit + 150;
   memset(&cache, 0, sizeof(cache));
-  CHECK(st_spoolmem_slot(&sback->lnk[0], dir, 0));
-  CHECK(back_cleanup_background(opt, &cache, sback) == 1);
-  CHECK(sback->ready_mem_bytes == unit && sback->ready_files == 0);
-  CHECK(st_spoolmem_slot(&sback->lnk[1], dir, 1));
-  CHECK(st_spoolmem_slot(&sback->lnk[2], dir, 2));
+  ST_CHECK(err, st_spoolmem_slot(&sback->lnk[0], dir, 0));
+  ST_CHECK(err, back_cleanup_background(opt, &cache, sback) == 1);
+  ST_CHECK(err, sback->ready_mem_bytes == unit && sback->ready_files == 0);
+  ST_CHECK(err, st_spoolmem_slot(&sback->lnk[1], dir, 1));
+  ST_CHECK(err, st_spoolmem_slot(&sback->lnk[2], dir, 2));
   sback->lnk[2].status = STATUS_TRANSFER;
   sback->lnk[2].r.totalsize = 200;
-  CHECK(back_cleanup_background(opt, &cache, sback) == 1);
-  CHECK(sback->ready_mem_bytes == unit && sback->ready_files == 1);
+  ST_CHECK(err, back_cleanup_background(opt, &cache, sback) == 1);
+  ST_CHECK(err, sback->ready_mem_bytes == unit && sback->ready_files == 1);
   back_clear_entry(&sback->lnk[2]);
   back_delete_all(opt, &cache, sback);
   for (k = 0; k < sback->count; k++)
     back_clear_entry(&sback->lnk[k]);
   back_free(&sback);
-#undef CHECK
   return err;
 }
 
@@ -1387,7 +1390,6 @@ static int st_spoolmem(httrackp *opt, int argc, char **argv) {
   LLint u;
   int err = 0;
 
-#define CHECK(cond) ST_CHECK(err, cond)
   if (argc < 1) {
     fprintf(stderr, "usage: -#test=spoolmem <writable directory>\n");
     return 1;
@@ -1398,10 +1400,10 @@ static int st_spoolmem(httrackp *opt, int argc, char **argv) {
   /* one entry's cost, under opt->maxcache */
   if ((sback = back_new(opt, 4)) == NULL)
     return 1;
-  CHECK(st_spoolmem_slot(&sback->lnk[0], argv[0], 0));
-  CHECK(back_cleanup_background(opt, &cache, sback) == 1);
+  ST_CHECK(err, st_spoolmem_slot(&sback->lnk[0], argv[0], 0));
+  ST_CHECK(err, back_cleanup_background(opt, &cache, sback) == 1);
   unit = sback->ready_mem_bytes;
-  CHECK(unit > 200 && sback->ready_files == 0);
+  ST_CHECK(err, unit > 200 && sback->ready_files == 0);
   err += st_spoolmem_wake(opt, sback, argv[0], 0);
   back_free(&sback);
   if (unit <= 200)
@@ -1428,7 +1430,6 @@ static int st_spoolmem(httrackp *opt, int argc, char **argv) {
     for (room = 1; room < (LLint) sizeof(size_t); room++)
       err += st_spoolmem_tiny(opt, argv[0], room);
   }
-#undef CHECK
   return st_verdict("spoolmem", err);
 }
 
@@ -1723,8 +1724,6 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
 
   memset(&cache, 0, sizeof(cache));
 
-#define CHECK(cond) ST_CHECK(err, cond)
-
   /* before the cleanup label has anything to free */
   sback = back_new(opt, SLOTS);
   if (sback == NULL)
@@ -1739,14 +1738,14 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
   /* Control: with the mirror running, back_wait ends nothing. Only states it
      does not advance by itself are checked. */
   back_wait(sback, opt, &cache, 0);
-  CHECK(back[SLOT_CONNECT].status == STATUS_CONNECTING);
+  ST_CHECK(err, back[SLOT_CONNECT].status == STATUS_CONNECTING);
   for (i = SLOT_HEADERS; i < SLOTS; i++)
-    CHECK(back[i].status == status[i]);
+    ST_CHECK(err, back[i].status == status[i]);
   for (i = SLOT_CONNECT; i < SLOTS; i++) {
     if (i == SLOT_SSL)
       continue;
-    CHECK(back[i].r.statuscode == STATUSCODE_TIMEOUT);
-    CHECK(strcmp(back[i].r.msg, "untouched") == 0);
+    ST_CHECK(err, back[i].r.statuscode == STATUSCODE_TIMEOUT);
+    ST_CHECK(err, strcmp(back[i].r.msg, "untouched") == 0);
   }
 
   /* Wait twice, re-arming between. The flag goes up after the slots are in
@@ -1765,20 +1764,20 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
 
     /* every slot but FTP is closed and fatal, so its link is not requeued */
     for (i = SLOT_CONNECT; i < SLOT_FTP; i++) {
-      CHECK(back[i].status == STATUS_READY);
-      CHECK(back[i].r.soc == INVALID_SOCKET);
-      CHECK(back[i].r.statuscode == STATUSCODE_INVALID);
-      CHECK(strcmp(back[i].r.msg, "mirror stopped by user") == 0);
+      ST_CHECK(err, back[i].status == STATUS_READY);
+      ST_CHECK(err, back[i].r.soc == INVALID_SOCKET);
+      ST_CHECK(err, back[i].r.statuscode == STATUSCODE_INVALID);
+      ST_CHECK(err, strcmp(back[i].r.msg, "mirror stopped by user") == 0);
       if (swept[i] != INVALID_SOCKET)
-        CHECK(!st_backstop_soc_open(swept[i]));
+        ST_CHECK(err, !st_backstop_soc_open(swept[i]));
     }
     /* control: an FTP worker is still writing through this slot, so a sweep
        reaching it frees a socket and a buffer under a live thread */
-    CHECK(back[SLOT_FTP].status == status[SLOT_FTP]);
-    CHECK(back[SLOT_FTP].r.soc == swept[SLOT_FTP]);
-    CHECK(st_backstop_soc_open(back[SLOT_FTP].r.soc));
-    CHECK(back[SLOT_FTP].r.statuscode == STATUSCODE_TIMEOUT);
-    CHECK(strcmp(back[SLOT_FTP].r.msg, "untouched") == 0);
+    ST_CHECK(err, back[SLOT_FTP].status == status[SLOT_FTP]);
+    ST_CHECK(err, back[SLOT_FTP].r.soc == swept[SLOT_FTP]);
+    ST_CHECK(err, st_backstop_soc_open(back[SLOT_FTP].r.soc));
+    ST_CHECK(err, back[SLOT_FTP].r.statuscode == STATUSCODE_TIMEOUT);
+    ST_CHECK(err, strcmp(back[SLOT_FTP].r.msg, "untouched") == 0);
   }
 
   /* A cap gives running transfers a grace (#77, #481), so the sweep takes
@@ -1803,17 +1802,17 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
     back_wait(sback, opt, &cache, 0);
 
     /* nothing it swept was writing, so there is no partial to describe */
-    CHECK(!opt->abort_left_partial);
+    ST_CHECK(err, !opt->abort_left_partial);
     for (i = SLOT_CONNECT; i < SLOT_HEADERS; i++) {
-      CHECK(back[i].status == STATUS_READY);
-      CHECK(back[i].r.statuscode == STATUSCODE_INVALID);
+      ST_CHECK(err, back[i].status == STATUS_READY);
+      ST_CHECK(err, back[i].r.statuscode == STATUSCODE_INVALID);
     }
     for (i = SLOT_HEADERS; i < SLOTS; i++) {
-      CHECK(back[i].status == status[i]);
-      CHECK(back[i].r.soc == swept[i]);
-      CHECK(st_backstop_soc_open(back[i].r.soc));
-      CHECK(back[i].r.statuscode == STATUSCODE_TIMEOUT);
-      CHECK(strcmp(back[i].r.msg, "untouched") == 0);
+      ST_CHECK(err, back[i].status == status[i]);
+      ST_CHECK(err, back[i].r.soc == swept[i]);
+      ST_CHECK(err, st_backstop_soc_open(back[i].r.soc));
+      ST_CHECK(err, back[i].r.statuscode == STATUSCODE_TIMEOUT);
+      ST_CHECK(err, strcmp(back[i].r.msg, "untouched") == 0);
     }
     opt->maxsite = 0;
     hts_stat_recv_set(recv_was);
@@ -1878,10 +1877,10 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
 
     back_wait(sback, opt, &cache, 0);
 
-    CHECK(back[SLOT_XFER].status == STATUS_READY);
+    ST_CHECK(err, back[SLOT_XFER].status == STATUS_READY);
     /* the arming poison is STATUSCODE_TIMEOUT too, so check the message */
-    CHECK(strcmp(back[SLOT_XFER].r.msg, "Mirror Size Limit") == 0);
-    CHECK(opt->abort_left_partial);
+    ST_CHECK(err, strcmp(back[SLOT_XFER].r.msg, "Mirror Size Limit") == 0);
+    ST_CHECK(err, opt->abort_left_partial);
     back[SLOT_XFER].r.is_write = 0;
     back[SLOT_XFER].url_sav[0] = '\0';
     opt->maxsite = 0;
@@ -1896,7 +1895,6 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
     }
     err = rc;
   }
-#undef CHECK
 
 cleanup:
   opt->maxsite = 0;
@@ -3030,7 +3028,6 @@ static int st_busyslots(httrackp *opt, int argc, char **argv) {
   int err = 0;
   int i, k, round;
 
-#define CHECK(cond) ST_CHECK(err, cond)
   if (sback == NULL)
     return 77;
   opt->maxtime = 0;
@@ -3045,10 +3042,10 @@ static int st_busyslots(httrackp *opt, int argc, char **argv) {
   hash_init(opt, &hash, opt->urlhack);
   opt->hash = &hash;
 
-  CHECK(back_busy_consistent(sback, HTS_FALSE));
+  ST_CHECK(err, back_busy_consistent(sback, HTS_FALSE));
   back_clean(opt, &cache, sback);
-  CHECK(back_busy_consistent(sback, HTS_TRUE));
-  CHECK(back_available(sback) == SLOTS);
+  ST_CHECK(err, back_busy_consistent(sback, HTS_TRUE));
+  ST_CHECK(err, back_available(sback) == SLOTS);
 
   for (round = 0; round < 4 && !err; round++) {
     /* take every slot, by search or by attach, then free the probes */
@@ -3056,46 +3053,46 @@ static int st_busyslots(httrackp *opt, int argc, char **argv) {
       if ((i + round) % 2 == 0) {
         const int p = back_search_quick(sback);
 
-        CHECK(p == i);
+        ST_CHECK(err, p == i);
         sback->lnk[p].status = STATUS_WAIT_HEADERS;
       } else {
         back_slot_attach(sback, i, STATUS_CONNECTING, &r, "example.com", "/");
       }
-      CHECK(back_busy_consistent(sback, HTS_FALSE));
+      ST_CHECK(err, back_busy_consistent(sback, HTS_FALSE));
     }
-    CHECK(back_search_quick(sback) == -1);
-    CHECK(back_available(sback) == 0);
+    ST_CHECK(err, back_search_quick(sback) == -1);
+    ST_CHECK(err, back_available(sback) == 0);
     for (i = 0; i < SLOTS; i++)
       back_clear_entry(&sback->lnk[i]);
     /* freed slots keep their bit until the next prune, and count as free */
-    CHECK(back_available(sback) == SLOTS);
+    ST_CHECK(err, back_available(sback) == SLOTS);
     back_clean(opt, &cache, sback);
-    CHECK(back_busy_consistent(sback, HTS_TRUE));
-    CHECK(back_available(sback) == SLOTS);
-    CHECK(back_nsoc(sback) == 0);
+    ST_CHECK(err, back_busy_consistent(sback, HTS_TRUE));
+    ST_CHECK(err, back_available(sback) == SLOTS);
+    ST_CHECK(err, back_nsoc(sback) == 0);
 
     /* receiving slots with no socket: back_wait() must end each one */
     for (k = 0; k < nprobe; k++) {
       back_slot_attach(sback, probe[k], STATUS_TRANSFER, &r, "example.com",
                        "/");
     }
-    CHECK(back_busy_consistent(sback, HTS_FALSE));
-    CHECK(back_nsoc(sback) == nprobe);
-    CHECK(back_available(sback) == SLOTS - nprobe);
+    ST_CHECK(err, back_busy_consistent(sback, HTS_FALSE));
+    ST_CHECK(err, back_nsoc(sback) == nprobe);
+    ST_CHECK(err, back_available(sback) == SLOTS - nprobe);
     back_wait(sback, opt, &cache, 0);
     for (k = 0; k < nprobe; k++)
-      CHECK(sback->lnk[probe[k]].status == STATUS_READY);
-    CHECK(back_busy_consistent(sback, HTS_FALSE));
+      ST_CHECK(err, sback->lnk[probe[k]].status == STATUS_READY);
+    ST_CHECK(err, back_busy_consistent(sback, HTS_FALSE));
     for (k = 0; k < nprobe; k++)
       st_busy_finalizable(&sback->lnk[probe[k]], probe[k]);
     back_clean(opt, &cache, sback);
-    CHECK(back_available(sback) == SLOTS);
-    CHECK(back_busy_consistent(sback, HTS_TRUE));
+    ST_CHECK(err, back_available(sback) == SLOTS);
+    ST_CHECK(err, back_busy_consistent(sback, HTS_TRUE));
 
     /* past an empty first word, the scan lands on the first slot of the next */
     back_slot_attach(sback, 64, STATUS_TRANSFER, &r, "example.com", "/");
     back_slot_attach(sback, 128, STATUS_TRANSFER, &r, "example.com", "/");
-    CHECK(back_nsoc(sback) == 2);
+    ST_CHECK(err, back_nsoc(sback) == 2);
     back_clear_entry(&sback->lnk[64]);
     back_clear_entry(&sback->lnk[128]);
     back_clean(opt, &cache, sback);
@@ -3115,10 +3112,13 @@ static int st_busyslots(httrackp *opt, int argc, char **argv) {
     }
     for (k = 0; k < nprobe; k++) {
       snprintf(fil, sizeof(fil), "/p%d", probe[k]);
-      CHECK(back_index_peek(opt, sback, "example.com", fil, "") == probe[k]);
-      CHECK(st_busy_rescan_index(sback, "example.com", fil) == probe[k]);
+      ST_CHECK(err,
+               back_index_peek(opt, sback, "example.com", fil, "") == probe[k]);
+      ST_CHECK(err,
+               st_busy_rescan_index(sback, "example.com", fil) == probe[k]);
     }
-    CHECK(back_index_peek(opt, sback, "example.com", "/none", "") == -1);
+    ST_CHECK(err,
+             back_index_peek(opt, sback, "example.com", "/none", "") == -1);
 
     /* back_wait() times out each expired connect, and arms that check from
        the last slot alone */
@@ -3132,23 +3132,24 @@ static int st_busyslots(httrackp *opt, int argc, char **argv) {
     }
     back_wait(sback, opt, &cache, 0);
     for (k = 0; k < nprobe; k++) {
-      CHECK(sback->lnk[probe[k]].status ==
-            (probe[k] == SLOTS - 1 ? STATUS_READY : STATUS_CONNECTING));
+      ST_CHECK(err,
+               sback->lnk[probe[k]].status ==
+                   (probe[k] == SLOTS - 1 ? STATUS_READY : STATUS_CONNECTING));
       sback->lnk[probe[k]].timeout = 1;
     }
     back_wait(sback, opt, &cache, 0);
     for (k = 0; k < nprobe; k++) {
-      CHECK(sback->lnk[probe[k]].status == STATUS_READY);
-      CHECK(sback->lnk[probe[k]].r.statuscode == STATUSCODE_TIMEOUT);
+      ST_CHECK(err, sback->lnk[probe[k]].status == STATUS_READY);
+      ST_CHECK(err, sback->lnk[probe[k]].r.statuscode == STATUSCODE_TIMEOUT);
     }
 
     /* back_clean() finalizes every finished slot */
     for (k = 0; k < nprobe; k++)
       st_busy_finalizable(&sback->lnk[probe[k]], probe[k]);
     back_clean(opt, &cache, sback);
-    CHECK(HTS_STAT.stat_background == background + nprobe);
-    CHECK(back_available(sback) == SLOTS);
-    CHECK(back_busy_consistent(sback, HTS_TRUE));
+    ST_CHECK(err, HTS_STAT.stat_background == background + nprobe);
+    ST_CHECK(err, back_available(sback) == SLOTS);
+    ST_CHECK(err, back_busy_consistent(sback, HTS_TRUE));
 
     /* back_clean() ends every keep-alive slot with no connection */
     opt->maxsoc = 0;
@@ -3157,25 +3158,25 @@ static int st_busyslots(httrackp *opt, int argc, char **argv) {
       sback->lnk[probe[k]].finalized = 1; /* nothing to store */
     }
     back_clean(opt, &cache, sback);
-    CHECK(back_available(sback) == SLOTS);
+    ST_CHECK(err, back_available(sback) == SLOTS);
 
     /* back_clean() closes the connection of every ready slot */
     for (k = 0; k < nprobe; k++) {
       htsblk live = r;
 
       live.soc = (T_SOC) socket(AF_INET, SOCK_STREAM, 0);
-      CHECK(live.soc != INVALID_SOCKET);
+      ST_CHECK(err, live.soc != INVALID_SOCKET);
       back_slot_attach(sback, probe[k], STATUS_READY, &live, "example.com",
                        "/");
     }
     back_clean(opt, &cache, sback);
     for (k = 0; k < nprobe; k++) {
-      CHECK(sback->lnk[probe[k]].status == STATUS_READY);
-      CHECK(sback->lnk[probe[k]].r.soc == INVALID_SOCKET);
+      ST_CHECK(err, sback->lnk[probe[k]].status == STATUS_READY);
+      ST_CHECK(err, sback->lnk[probe[k]].r.soc == INVALID_SOCKET);
       st_busy_finalizable(&sback->lnk[probe[k]], probe[k]);
     }
     back_clean(opt, &cache, sback);
-    CHECK(back_available(sback) == SLOTS);
+    ST_CHECK(err, back_available(sback) == SLOTS);
 
     /* Past -c2, back_clean() drops keep-alive slots, here only the last two,
        until two connections are left: back_nsoc_overall() must count all
@@ -3188,7 +3189,7 @@ static int st_busyslots(httrackp *opt, int argc, char **argv) {
       lien_back *const slot = &sback->lnk[i];
 
       live.soc = (T_SOC) socket(AF_INET, SOCK_STREAM, 0);
-      CHECK(live.soc != INVALID_SOCKET);
+      ST_CHECK(err, live.soc != INVALID_SOCKET);
       live.keep_alive = 1;
       live.keep_alive_max = 10;
       live.keep_alive_t = 1000;
@@ -3197,17 +3198,16 @@ static int st_busyslots(httrackp *opt, int argc, char **argv) {
       slot->finalized = 1;
     }
     back_clean(opt, &cache, sback);
-    CHECK(sback->lnk[SLOTS - 2].status == STATUS_FREE);
-    CHECK(sback->lnk[SLOTS - 1].status == STATUS_FREE);
-    CHECK(back_nsoc(sback) == 2);
+    ST_CHECK(err, sback->lnk[SLOTS - 2].status == STATUS_FREE);
+    ST_CHECK(err, sback->lnk[SLOTS - 1].status == STATUS_FREE);
+    ST_CHECK(err, back_nsoc(sback) == 2);
     st_busy_finalizable(&sback->lnk[0], 0);
     st_busy_finalizable(&sback->lnk[64], 64);
     back_clean(opt, &cache, sback);
-    CHECK(back_available(sback) == SLOTS);
-    CHECK(back_busy_consistent(sback, HTS_TRUE));
+    ST_CHECK(err, back_available(sback) == SLOTS);
+    ST_CHECK(err, back_busy_consistent(sback, HTS_TRUE));
     opt->maxsoc = maxsoc;
   }
-#undef CHECK
   back_free(&sback);
   hash_free(&hash);
   opt->hash = NULL;
@@ -3271,7 +3271,6 @@ static int st_busyscans(httrackp *opt, int argc, char **argv) {
   int err = 0;
   int i, k;
 
-#define CHECK(cond) ST_CHECK(err, cond)
   if (argc < 1)
     return 1;
   snprintf(base, sizeof(base), "%s/", argv[0]);
@@ -3300,16 +3299,16 @@ static int st_busyscans(httrackp *opt, int argc, char **argv) {
     slot->r.size = probe[k] + 1;
     want += probe[k] + 1;
   }
-  CHECK(back_done_incache(sback) == nprobe);
-  CHECK(back_incache(sback) == want);
-  CHECK(back_transferred(0, sback) == 0);
+  ST_CHECK(err, back_done_incache(sback) == nprobe);
+  ST_CHECK(err, back_incache(sback) == want);
+  ST_CHECK(err, back_transferred(0, sback) == 0);
   for (k = 0; k < nprobe; k++)
     sback->lnk[probe[k]].status = STATUS_TRANSFER;
-  CHECK(back_done_incache(sback) == 0);
-  CHECK(back_transferred(0, sback) == want);
+  ST_CHECK(err, back_done_incache(sback) == 0);
+  ST_CHECK(err, back_transferred(0, sback) == want);
   for (k = 0; k < nprobe; k++)
     sback->lnk[probe[k]].r.adr = NULL;
-  CHECK(back_incache(sback) == 0);
+  ST_CHECK(err, back_incache(sback) == 0);
   st_busyscans_reset(opt, &cache, sback);
 
   /* back_searchlive() finds the keep-alive slot of each host */
@@ -3321,9 +3320,9 @@ static int st_busyscans(httrackp *opt, int argc, char **argv) {
       STATUS_TRANSFER;
   for (k = 0; k < nprobe; k++) {
     snprintf(host, sizeof(host), "h%d.example", probe[k]);
-    CHECK(back_searchlive(opt, sback, host) == probe[k]);
+    ST_CHECK(err, back_searchlive(opt, sback, host) == probe[k]);
   }
-  CHECK(back_searchlive(opt, sback, "none.example") == -1);
+  ST_CHECK(err, back_searchlive(opt, sback, "none.example") == -1);
   st_busyscans_reset(opt, &cache, sback);
 
   /* back_clean() spools every finished page it may not finalize */
@@ -3331,18 +3330,18 @@ static int st_busyscans(httrackp *opt, int argc, char **argv) {
     (void) st_busyscans_attach(sback, probe[k], STATUS_READY, &r);
   }
   back_clean(opt, &cache, sback);
-  CHECK(coucal_nitems(sback->ready) == (size_t) nprobe);
-  CHECK(back_done_incache(sback) == nprobe);
+  ST_CHECK(err, coucal_nitems(sback->ready) == (size_t) nprobe);
+  ST_CHECK(err, back_done_incache(sback) == nprobe);
 
   /* When every slot is busy, back_index() takes the keep-alive slot at the end
    */
   for (i = 0; i < SLOTS - 1; i++) {
-    CHECK(back_search_quick(sback) == i);
+    ST_CHECK(err, back_search_quick(sback) == i);
     sback->lnk[i].status = STATUS_WAIT_HEADERS;
   }
   st_busyscans_attach(sback, SLOTS - 1, STATUS_ALIVE, &r);
-  CHECK(back_index(opt, sback, "example.com", "/s0.html",
-                   "busyscans/s0.html") == SLOTS - 1);
+  ST_CHECK(err, back_index(opt, sback, "example.com", "/s0.html",
+                           "busyscans/s0.html") == SLOTS - 1);
   st_busyscans_reset(opt, &cache, sback);
 
   /* a user stop aborts every transfer */
@@ -3353,8 +3352,9 @@ static int st_busyscans(httrackp *opt, int argc, char **argv) {
   back_wait(sback, opt, &cache, 0);
   opt->state.stop = 0;
   for (k = 0; k < nprobe; k++)
-    CHECK(strcmp(sback->lnk[probe[k]].r.msg, "mirror stopped by user") == 0);
-  CHECK(sback->lnk[BYSTANDER].r.msg[0] == '\0');
+    ST_CHECK(err,
+             strcmp(sback->lnk[probe[k]].r.msg, "mirror stopped by user") == 0);
+  ST_CHECK(err, sback->lnk[BYSTANDER].r.msg[0] == '\0');
   st_busyscans_reset(opt, &cache, sback);
 
   /* a size cap past its grace aborts every transfer */
@@ -3371,8 +3371,9 @@ static int st_busyscans(httrackp *opt, int argc, char **argv) {
     hts_stat_recv_set(recv_was);
     opt->state.stop = 0;
     for (k = 0; k < nprobe; k++)
-      CHECK(strcmp(sback->lnk[probe[k]].r.msg, "Mirror Size Limit") == 0);
-    CHECK(sback->lnk[BYSTANDER].r.msg[0] == '\0');
+      ST_CHECK(err,
+               strcmp(sback->lnk[probe[k]].r.msg, "Mirror Size Limit") == 0);
+    ST_CHECK(err, sback->lnk[BYSTANDER].r.msg[0] == '\0');
     st_busyscans_reset(opt, &cache, sback);
   }
 
@@ -3384,10 +3385,9 @@ static int st_busyscans(httrackp *opt, int argc, char **argv) {
     slot->r.is_write = 1;
     opt->abort_left_partial = HTS_FALSE;
     back_delete_all(opt, &cache, sback);
-    CHECK(opt->abort_left_partial);
+    ST_CHECK(err, opt->abort_left_partial);
     opt->abort_left_partial = HTS_FALSE;
   }
-#undef CHECK
   back_free(&sback);
   hash_free(&hash);
   opt->hash = NULL;
@@ -3416,17 +3416,16 @@ static int st_delayedstale(httrackp *opt, int argc, char **argv) {
   lien_back *back = calloct(1, sizeof(lien_back));
   int err = 0;
 
-#define CHECK(cond) ST_CHECK(err, cond)
   assertf(argc >= 1 && back != NULL);
   errno = ENOENT;
-  CHECK(!hts_path_absent(argv[0]));
+  ST_CHECK(err, !hts_path_absent(argv[0]));
   snprintf(path, sizeof(path), "%s/", argv[0]);
-  CHECK(!hts_path_absent(path));
-  CHECK(!hts_path_absent(""));
+  ST_CHECK(err, !hts_path_absent(path));
+  ST_CHECK(err, !hts_path_absent(""));
   snprintf(path, sizeof(path), "%s/none/", argv[0]);
-  CHECK(hts_path_absent(path));
+  ST_CHECK(err, hts_path_absent(path));
   snprintf(path, sizeof(path), "%s/none", argv[0]);
-  CHECK(hts_path_absent(path));
+  ST_CHECK(err, hts_path_absent(path));
 #ifndef _WIN32
   /* ENOTDIR is a doubt, not an absence (Windows answers ENOENT) */
   snprintf(path, sizeof(path), "%s/reg", argv[0]);
@@ -3434,21 +3433,20 @@ static int st_delayedstale(httrackp *opt, int argc, char **argv) {
   assertf(fp != NULL);
   (void) fclose(fp);
   snprintf(path, sizeof(path), "%s/reg/sub", argv[0]);
-  CHECK(!hts_path_absent(path));
+  ST_CHECK(err, !hts_path_absent(path));
 #endif
 
   snprintf(back->url_sav, sizeof(back->url_sav), "%s/p.html.3.delayed",
            argv[0]);
   opt->html_tree_new = HTS_FALSE;
-  CHECK(stale_removed(opt, back, argv[0]));
+  ST_CHECK(err, stale_removed(opt, back, argv[0]));
   back->finalized = 1;
   opt->html_tree_new = HTS_TRUE;
-  CHECK(stale_removed(opt, back, argv[0]));
+  ST_CHECK(err, stale_removed(opt, back, argv[0]));
   back->finalized = 0;
-  CHECK(!stale_removed(opt, back, argv[0]));
+  ST_CHECK(err, !stale_removed(opt, back, argv[0]));
   opt->html_tree_new = HTS_FALSE;
   (void) UNLINK(back->url_sav);
-#undef CHECK
   freet(back);
   printf("delayedstale self-test: %s\n", err ? "FAILED" : "OK");
   return err ? 1 : 0;
@@ -3471,7 +3469,6 @@ static int st_delayedsettled(httrackp *opt, int argc, char **argv) {
   int b, k;
   int err = 0;
 
-#define CHECK(cond) ST_CHECK(err, cond)
   (void) argc;
   (void) argv;
   sback = back_new(opt, SLOTS);
@@ -3489,55 +3486,56 @@ static int st_delayedsettled(httrackp *opt, int argc, char **argv) {
   /* a reused socket: the slot waits for its reply, which is no cache hit */
   memset(&live, 0, sizeof(live));
   live.soc = (T_SOC) socket(AF_INET, SOCK_STREAM, 0);
-  CHECK(live.soc != INVALID_SOCKET);
+  ST_CHECK(err, live.soc != INVALID_SOCKET);
   live.keep_alive = 1;
   live.keep_alive_max = 10;
   live.keep_alive_t = 1000;
   back_slot_attach(sback, LIVE, STATUS_ALIVE, &live, "example.com", "/");
   sback->lnk[LIVE].ka_time_start = time_local();
   sback->lnk[LIVE].finalized = 1;
-  CHECK(back_add(sback, opt, &cache, "example.com", "/ka.png",
-                 "ka.png.1.delayed", NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+  ST_CHECK(err,
+           back_add(sback, opt, &cache, "example.com", "/ka.png",
+                    "ka.png.1.delayed", NULL, NULL, 0, HTS_FALSE, NULL) == 0);
   b = back_index(opt, sback, "example.com", "/ka.png", "ka.png.1.delayed");
-  CHECK(b >= 0 && b != LIVE);
+  ST_CHECK(err, b >= 0 && b != LIVE);
   if (b >= 0) {
     slot = &sback->lnk[b];
-    CHECK(back_status(&sback->lnk[LIVE]) == STATUS_FREE);
-    CHECK(slot->status == STATUS_CONNECTING);
-    CHECK(slot->r.soc != INVALID_SOCKET);
-    CHECK(slot->r.statuscode == STATUSCODE_INVALID);
-    CHECK(!back_delayed_settled_empty(slot));
+    ST_CHECK(err, back_status(&sback->lnk[LIVE]) == STATUS_FREE);
+    ST_CHECK(err, slot->status == STATUS_CONNECTING);
+    ST_CHECK(err, slot->r.soc != INVALID_SOCKET);
+    ST_CHECK(err, slot->r.statuscode == STATUSCODE_INVALID);
+    ST_CHECK(err, !back_delayed_settled_empty(slot));
     back_delete(opt, &cache, sback, b);
   }
 
   /* a slot back_add() settled with no reply and no body */
   hts_request_stop(opt, 0);
-  CHECK(back_add(sback, opt, &cache, "example.com", "/st.png",
-                 "st.png.2.delayed", NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+  ST_CHECK(err,
+           back_add(sback, opt, &cache, "example.com", "/st.png",
+                    "st.png.2.delayed", NULL, NULL, 0, HTS_FALSE, NULL) == 0);
   opt->state.stop = 0;
   b = back_index(opt, sback, "example.com", "/st.png", "st.png.2.delayed");
-  CHECK(b >= 0);
+  ST_CHECK(err, b >= 0);
   if (b >= 0) {
     static char body[] = "x";
 
     slot = &sback->lnk[b];
-    CHECK(slot->status == STATUS_READY);
-    CHECK(back_delayed_settled_empty(slot));
+    ST_CHECK(err, slot->status == STATUS_READY);
+    ST_CHECK(err, back_delayed_settled_empty(slot));
 
     slot->r.adr = body;
-    CHECK(!back_delayed_settled_empty(slot));
+    ST_CHECK(err, !back_delayed_settled_empty(slot));
     slot->r.adr = NULL;
     slot->r.statuscode = HTTP_OK;
-    CHECK(!back_delayed_settled_empty(slot));
+    ST_CHECK(err, !back_delayed_settled_empty(slot));
     slot->r.statuscode = STATUSCODE_INVALID;
     for (k = 0; k < (int) (sizeof(busy) / sizeof(busy[0])); k++) {
       slot->status = busy[k];
-      CHECK(!back_delayed_settled_empty(slot));
+      ST_CHECK(err, !back_delayed_settled_empty(slot));
     }
     slot->status = STATUS_READY;
     back_delete(opt, &cache, sback, b);
   }
-#undef CHECK
   back_free(&sback);
   hash_free(&hash);
   opt->hash = NULL;
@@ -3562,7 +3560,6 @@ static int st_reqstrings(httrackp *opt, int argc, char **argv) {
   int b, b2 = -1;
   int err = 0;
 
-#define CHECK(cond) ST_CHECK(err, cond)
   (void) argc;
   (void) argv;
   if (sback == NULL || from == NULL || big == NULL) {
@@ -3584,15 +3581,15 @@ static int st_reqstrings(httrackp *opt, int argc, char **argv) {
   cache.hashtable = coucal_new(0);
   hash_init(opt, &hash, opt->urlhack);
   opt->hash = &hash;
-  CHECK(hash.strip_query != StringBuff(opt->strip_query));
-  CHECK(hash.host_alias != StringBuff(opt->host_alias));
+  ST_CHECK(err, hash.strip_query != StringBuff(opt->strip_query));
+  ST_CHECK(err, hash.host_alias != StringBuff(opt->host_alias));
 
 #ifndef _WIN32
-  CHECK(socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
+  ST_CHECK(err, socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
 #else
   sv[0] = (T_SOC) socket(AF_INET, SOCK_STREAM, 0);
 #endif
-  CHECK(sv[0] != INVALID_SOCKET);
+  ST_CHECK(err, sv[0] != INVALID_SOCKET);
   memset(&live, 0, sizeof(live));
   live.soc = sv[0];
   live.keep_alive = 1;
@@ -3601,16 +3598,16 @@ static int st_reqstrings(httrackp *opt, int argc, char **argv) {
   back_slot_attach(sback, 2, STATUS_ALIVE, &live, "example.com", "/");
   sback->lnk[2].ka_time_start = time_local();
   sback->lnk[2].finalized = 1;
-  CHECK(back_add(sback, opt, &cache, "example.com", "/ua.png", "ua.png", NULL,
-                 NULL, 0, HTS_FALSE, NULL) == 0);
+  ST_CHECK(err, back_add(sback, opt, &cache, "example.com", "/ua.png", "ua.png",
+                         NULL, NULL, 0, HTS_FALSE, NULL) == 0);
   b = back_index(opt, sback, "example.com", "/ua.png", "ua.png");
-  CHECK(b >= 0);
+  ST_CHECK(err, b >= 0);
   if (b >= 0) {
     htsblk *const r = &sback->lnk[b].r;
 
-    CHECK(r->req.user_agent != StringBuff(opt->user_agent));
-    CHECK(r->req.accept != StringBuff(opt->accept));
-    CHECK(r->req.lang_iso != StringBuff(opt->lang_iso));
+    ST_CHECK(err, r->req.user_agent != StringBuff(opt->user_agent));
+    ST_CHECK(err, r->req.accept != StringBuff(opt->accept));
+    ST_CHECK(err, r->req.lang_iso != StringBuff(opt->lang_iso));
 
     /* longer values move every buffer the slot could still point into */
     memset(big, 'z', LONG);
@@ -3623,21 +3620,21 @@ static int st_reqstrings(httrackp *opt, int argc, char **argv) {
     StringCopy(from->strip_query, big);
     StringCopy(from->host_alias, big);
     copy_htsopt(from, opt);
-    CHECK(strcmp(StringBuff(opt->user_agent), big) == 0);
+    ST_CHECK(err, strcmp(StringBuff(opt->user_agent), big) == 0);
 
-    CHECK(http_sendhead(opt, NULL, 0, NULL, "example.com", "/ua.png", NULL,
-                        NULL, NULL, r) == 0);
-    CHECK(strcmp(r->req.user_agent, "Old/1.0") == 0);
-    CHECK(strcmp(r->req.accept, "old/accept") == 0);
-    CHECK(strcmp(r->req.lang_iso, "xx") == 0);
+    ST_CHECK(err, http_sendhead(opt, NULL, 0, NULL, "example.com", "/ua.png",
+                                NULL, NULL, NULL, r) == 0);
+    ST_CHECK(err, strcmp(r->req.user_agent, "Old/1.0") == 0);
+    ST_CHECK(err, strcmp(r->req.accept, "old/accept") == 0);
+    ST_CHECK(err, strcmp(r->req.lang_iso, "xx") == 0);
 #ifndef _WIN32
     {
       char head[8192];
       const ssize_t n = recv(sv[1], head, sizeof(head) - 1, MSG_DONTWAIT);
 
-      CHECK(n > 0);
+      ST_CHECK(err, n > 0);
       head[n > 0 ? n : 0] = '\0';
-      CHECK(strstr(head, "User-Agent: Old/1.0\r\n") != NULL);
+      ST_CHECK(err, strstr(head, "User-Agent: Old/1.0\r\n") != NULL);
     }
 #endif
 
@@ -3650,28 +3647,27 @@ static int st_reqstrings(httrackp *opt, int argc, char **argv) {
     back_slot_attach(sback, 3, STATUS_ALIVE, &live, "example.com", "/");
     sback->lnk[3].ka_time_start = time_local();
     sback->lnk[3].finalized = 1;
-    CHECK(back_add(sback, opt, &cache, "example.com", "/ua2.png", "ua2.png",
-                   NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+    ST_CHECK(err, back_add(sback, opt, &cache, "example.com", "/ua2.png",
+                           "ua2.png", NULL, NULL, 0, HTS_FALSE, NULL) == 0);
     b2 = back_index(opt, sback, "example.com", "/ua2.png", "ua2.png");
-    CHECK(b2 >= 0 && b2 != b);
+    ST_CHECK(err, b2 >= 0 && b2 != b);
     if (b2 >= 0) {
-      CHECK(strcmp(sback->lnk[b2].r.req.user_agent, big) == 0);
-      CHECK(strcmp(sback->lnk[b2].r.req.accept, big) == 0);
-      CHECK(strcmp(sback->lnk[b2].r.req.lang_iso, big) == 0);
+      ST_CHECK(err, strcmp(sback->lnk[b2].r.req.user_agent, big) == 0);
+      ST_CHECK(err, strcmp(sback->lnk[b2].r.req.accept, big) == 0);
+      ST_CHECK(err, strcmp(sback->lnk[b2].r.req.lang_iso, big) == 0);
     }
-    CHECK(strcmp(r->req.user_agent, "Old/1.0") == 0);
-    CHECK(strcmp(r->req.accept, "old/accept") == 0);
-    CHECK(strcmp(r->req.lang_iso, "xx") == 0);
+    ST_CHECK(err, strcmp(r->req.user_agent, "Old/1.0") == 0);
+    ST_CHECK(err, strcmp(r->req.accept, "old/accept") == 0);
+    ST_CHECK(err, strcmp(r->req.lang_iso, "xx") == 0);
     if (b2 >= 0)
       back_delete(opt, &cache, sback, b2);
     back_delete(opt, &cache, sback, b);
   }
   /* save names read the hash's snapshot, so they agree with its keys */
-  CHECK(strcmp(hash.strip_query, "utm") == 0);
-  CHECK(strcmp(hash.host_alias, "b.com=a.com") == 0);
-  CHECK(hts_strip_query_rules(opt) == hash.strip_query);
-  CHECK(hts_host_alias_rules(opt) == hash.host_alias);
-#undef CHECK
+  ST_CHECK(err, strcmp(hash.strip_query, "utm") == 0);
+  ST_CHECK(err, strcmp(hash.host_alias, "b.com=a.com") == 0);
+  ST_CHECK(err, hts_strip_query_rules(opt) == hash.strip_query);
+  ST_CHECK(err, hts_host_alias_rules(opt) == hash.host_alias);
 #ifndef _WIN32
   if (sv[1] != INVALID_SOCKET)
     close(sv[1]);
