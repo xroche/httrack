@@ -92,7 +92,12 @@ static HTS_INLINE HTS_UNUSED int64_t hts_max_i64(int64_t a, int64_t b) {
 #ifndef _WIN32
 #undef Sleep
 /* Win32 Sleep() shim for POSIX; argument is milliseconds. */
-#define Sleep(a) { if (((a)*1000)%1000000) usleep(((a)*1000)%1000000); if (((a)*1000)/1000000) sleep(((a)*1000)/1000000); }
+static HTS_INLINE HTS_UNUSED void Sleep(int ms) {
+  if ((ms * 1000) % 1000000)
+    usleep((ms * 1000) % 1000000);
+  if ((ms * 1000) / 1000000)
+    sleep((ms * 1000) / 1000000);
+}
 #endif
 
 /* Older names for the htsctype.h helpers. streql: case-insensitive equality of

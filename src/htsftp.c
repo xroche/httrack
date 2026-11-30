@@ -440,16 +440,17 @@ void launch_ftp(FTPDownloadStruct * params) {
 }
 
 // closes and invalidates, for run_launch_ftp's single cleanup
-#define _T_SOC_close(soc)                                                      \
-  do {                                                                         \
-    hts_closesocket(soc);                                                      \
-    soc = INVALID_SOCKET;                                                      \
-  } while (0)
+static void soc_close(T_SOC *soc) {
+  hts_closesocket(*soc);
+  *soc = INVALID_SOCKET;
+}
+
 /* htsblk_failf() for a permanent failure. */
 #define ftp_fail(R, ...)                                                       \
   do {                                                                         \
-    htsblk_failf((R), __VA_ARGS__);                                            \
-    (R)->statuscode = STATUSCODE_INVALID;                                      \
+    htsblk *const ftp_fail_r = (R);                                            \
+    htsblk_failf(ftp_fail_r, __VA_ARGS__);                                     \
+    ftp_fail_r->statuscode = STATUSCODE_INVALID;                               \
   } while (0)
 
 /* Read a reply. A read failure fails the transfer, never reaching a parser. */
@@ -1318,11 +1319,11 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
   }
 done:
   if (soc_ctl != INVALID_SOCKET)
-    _T_SOC_close(soc_ctl);
+    soc_close(&soc_ctl);
   if (soc_servdat != INVALID_SOCKET)
-    _T_SOC_close(soc_servdat);
+    soc_close(&soc_servdat);
   if (soc_dat != INVALID_SOCKET)
-    _T_SOC_close(soc_dat);
+    soc_close(&soc_dat);
 }
 
 /* Listen on this host's own address for an active-mode data connection, and

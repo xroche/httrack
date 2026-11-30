@@ -940,8 +940,7 @@ static size_t utf8_encode(hts_UCS4 uc, unsigned char *out) {
     if (!(OK))                                                                 \
       abortLog("charset output cannot grow");                                  \
   } while (0)
-#define ADD_BYTE(C) GROWN(TypedArrayPush(dest, (C)))
-#define FREE_BUFFER() TypedArrayFree(dest)
+#define ADD_BYTE(D, C) GROWN(TypedArrayPush(D, (C)))
 
 char *hts_convertStringUTF8ToIDNA(hts_span s) {
   TypedArray(char) dest = EMPTY_TYPED_ARRAY;
@@ -965,15 +964,15 @@ char *hts_convertStringUTF8ToIDNA(hts_span s) {
           punycode_status status;
 
           /* IDNA prefix */
-          ADD_BYTE('x');
-          ADD_BYTE('n');
-          ADD_BYTE('-');
-          ADD_BYTE('-');
-          
+          ADD_BYTE(dest, 'x');
+          ADD_BYTE(dest, 'n');
+          ADD_BYTE(dest, '-');
+          ADD_BYTE(dest, '-');
+
           /* copy utf-8 to integers. note: buffer is sufficient! */
           segInt = (punycode_uint *) calloct(segSize, sizeof(punycode_uint));
           if (segInt == NULL) {
-            FREE_BUFFER();
+            TypedArrayFree(dest);
             return NULL;
           }
           for (segOutputSize = 0; seg.len != 0;) {
@@ -982,7 +981,7 @@ char *hts_convertStringUTF8ToIDNA(hts_span s) {
 
             if (utfSeq == 0) {
               freet(segInt);
-              FREE_BUFFER();
+              TypedArrayFree(dest);
               return NULL;
             }
             segInt[segOutputSize++] = uc;
@@ -1006,7 +1005,7 @@ char *hts_convertStringUTF8ToIDNA(hts_span s) {
           if (status == punycode_success) {
             TypedArraySize(dest) += output_length;
           } else {
-            FREE_BUFFER();
+            TypedArrayFree(dest);
             return NULL;
           }
         }
@@ -1015,7 +1014,7 @@ char *hts_convertStringUTF8ToIDNA(hts_span s) {
           size_t j;
           for(j = startSeg ; j < i ; j++) {
             const char c = s.p[j];
-            ADD_BYTE(c);
+            ADD_BYTE(dest, c);
           }
         }
       }
@@ -1025,7 +1024,7 @@ char *hts_convertStringUTF8ToIDNA(hts_span s) {
       nonAsciiFound = 0;
 
       /* add separator (including terminating \0) */
-      ADD_BYTE(c);
+      ADD_BYTE(dest, c);
     }
     /* found non-ascii */
     else if (c >= 0x80) {
@@ -1089,12 +1088,12 @@ char *hts_convertStringIDNAToUTF8(hts_span s) {
 
         /* a 1 GB label would wrap the 32-bit lengths */
         if (segSize > ((punycode_uint) -1) / 4) {
-          FREE_BUFFER();
+          TypedArrayFree(dest);
           return NULL;
         }
         /* decode, into room for one code point per input byte */
         if (!TypedArrayReserve(output, segSize)) {
-          FREE_BUFFER();
+          TypedArrayFree(dest);
           return NULL;
         }
         for (output_length = (punycode_uint) TypedArrayCapa(output);
@@ -1119,7 +1118,7 @@ char *hts_convertStringIDNAToUTF8(hts_span s) {
               break;
             }
             for (k = 0; k < n; k++) {
-              ADD_BYTE((char) seq[k]);
+              ADD_BYTE(dest, (char) seq[k]);
             }
           }
         }
@@ -1129,20 +1128,20 @@ char *hts_convertStringIDNAToUTF8(hts_span s) {
 
         /* error ? */
         if (status != punycode_success) {
-          FREE_BUFFER();
+          TypedArrayFree(dest);
           return NULL;
         }
       } else {
         size_t j;
         for(j = startSeg ; j < i ; j++) {
           const char c = s.p[j];
-          ADD_BYTE(c);
+          ADD_BYTE(dest, c);
         }
       }
       /* next segment start */
       startSeg = i + 1;
       /* add separator (including terminating \0) */
-      ADD_BYTE(c);
+      ADD_BYTE(dest, c);
     }
   }
 
@@ -1167,12 +1166,12 @@ hts_UCS4 *hts_convertUTF8StringToUCS4(hts_span s, size_t *nChars) {
     s = hts_span_skip(s, n);
 
     /* Emit char */
-    ADD_BYTE(uc);
+    ADD_BYTE(dest, uc);
     if (nChars != NULL) {
       (*nChars)++;
     }
   }
-  ADD_BYTE('\0');
+  ADD_BYTE(dest, '\0');
 
   return TypedArrayElts(dest);
 }
@@ -1203,10 +1202,10 @@ char *hts_convertUCS4StringToUTF8(const hts_UCS4 *s, size_t nChars) {
       n = utf8_encode(0xfffd, seq);
     }
     for (k = 0; k < n; k++) {
-      ADD_BYTE((char) seq[k]);
+      ADD_BYTE(dest, (char) seq[k]);
     }
   }
-  ADD_BYTE('\0');
+  ADD_BYTE(dest, '\0');
 
   return TypedArrayElts(dest);
 }
@@ -1277,4 +1276,3 @@ void hts_json_string(String *out, const char *s) {
 
 #undef ADD_BYTE
 #undef GROWN
-#undef FREE_BUFFER
