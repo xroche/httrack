@@ -1405,17 +1405,690 @@ static hts_boolean grow_buffer(char **buf, size_t *size, size_t len) {
   return HTS_TRUE;
 }
 
+/* A request's method; NONE once refused, and a POST is answered with a
+   redirect. */
+typedef enum smallserver_method {
+  SMALLSERVER_NONE = 0,
+  SMALLSERVER_GET = 1,
+  SMALLSERVER_POST = 2,
+  SMALLSERVER_HEAD = 10
+} smallserver_method;
+
+/* One request, as read and checked; zeroed for each connection. */
+typedef struct smallserver_request {
+  T_SOC soc;
+  /* When reads on this request give up. */
+  time_t deadline;
+  char line1[1024];
+  smallserver_method meth;
+  /* meth is rewritten later, so HEAD needs its own flag */
+  hts_boolean is_head;
+  /* The request proved it holds the session id. */
+  hts_boolean authed;
+  /* Why the request was refused, for the error page; NULL until it is. */
+  const char *denied;
+  const char *denied_status;
+  char origin[256];
+  char host[256];
+} smallserver_request;
+
+/* Store the form defaults. A command-line path keeps its own value. */
+static void seed_default_values(hts_boolean path_from_cmdline) {
+  char pth[1024];
+
+  /* Field names only: a profile-key seed here is copied back over a box the
+     user cleared, by step2.html's ${do:copy}. */
+  const char *initOn[] = {"cache",   "ka",        "cookies", "logf",
+                          "ftpprox", "parsejava", "testall", "updhack",
+                          "urlhack", "index",     NULL};
+  const initIntElt initInt[] = {{"filter", 4},
+                                {"travel", 2},
+                                {"travel2", 1},
+                                {"travel3", 1},
+                                /* */
+                                {"connexion", 4},
+                                /* */
+                                {"maxrate", 100000},
+                                /* */
+                                {"build", 1},
+                                /* */
+                                {"checktype", 2},
+                                {"robots", 3},
+
+                                {NULL, 0}};
+  initStrElt initStr[] = {{"user", HTS_DEFAULT_USER_AGENT},
+                          {"footer", HTS_DEFAULT_FOOTER},
+                          {"url2",
+                           "+*.png +*.gif +*.jpg +*.jpeg +*.webp +*.avif "
+                           "+*.svg +*.css +*.js +*.woff2 +*.woff +*.ttf "
+                           "+*.otf +*.mp4 +*.webm "
+                           "-ad.doubleclick.net/* -mime:application/foobar"},
+                          {NULL, NULL}};
+  int i = 0;
+
+  for (i = 0; initInt[i].name; i++) {
+    char tmp[32];
+
+    hts_buf_printf_clip(HTS_BUF(tmp), "%d", initInt[i].value);
+    coucal_write(NewLangList, initInt[i].name, (intptr_t) strdupt(tmp));
+  }
+  for (i = 0; initOn[i]; i++) {
+    coucal_write(NewLangList, initOn[i], (intptr_t) strdupt("1")); /* "on" */
+  }
+  for (i = 0; initStr[i].name; i++) {
+    coucal_write(NewLangList, initStr[i].name,
+                 (intptr_t) strdupt(initStr[i].value));
+  }
+  /* a HOME too long for pth leaves no default base path */
+  if (!path_from_cmdline &&
+      hts_buf_printf(HTS_BUF(pth), "%s/websites", gethomedir())) {
+    coucal_write(NewLangList, "path", (intptr_t) strdupt(pth));
+  }
+}
+
+/* Wait for the next client, then bound its reads. */
+static T_SOC accept_client(T_SOC soc, int timeout) {
+  T_SOC soc_c;
+
+  while ((soc_c = (T_SOC) accept(soc, NULL, NULL)) == INVALID_SOCKET) {
+  }
+
+  /* A stalled client must not wedge the single-threaded server */
+#ifdef _WIN32
+  {
+    DWORD tv = (DWORD) timeout * 1000;
+
+    (void) setsockopt(soc_c, SOL_SOCKET, SO_RCVTIMEO, (const char *) &tv,
+                      sizeof(tv));
+  }
+#else
+  {
+    struct timeval tv;
+
+    tv.tv_sec = timeout;
+    tv.tv_usec = 0;
+    (void) setsockopt(soc_c, SOL_SOCKET, SO_RCVTIMEO, (const void *) &tv,
+                      sizeof(tv));
+  }
+#endif
+
+  return soc_c;
+}
+
+/* Read a POST body of the announced length into *body, or refuse it. */
+static void read_post_body(smallserver_request *req, LLint length,
+                           hts_boolean bad_length, char **body,
+                           size_t *body_size) {
+  /* With no length, one byte read past the cap shows an overrun. */
+  const size_t want = length < 0 ? SMALLSERVER_BODY_MAX + 1 : (size_t) length;
+  int sz = 0;
+  hts_boolean too_large = length > (LLint) SMALLSERVER_BODY_MAX;
+
+  if (bad_length) {
+    req->meth = SMALLSERVER_NONE;
+    req->denied_status = "400 Bad Request";
+    req->denied = "Invalid Content-length.";
+  } else if (too_large || !grow_buffer(body, body_size, want)) {
+    too_large = HTS_TRUE;
+  } else if (want > 0 &&
+             (sz = recv_bl(req->soc, *body, want, req->deadline)) < 0) {
+    req->meth = SMALLSERVER_NONE;
+  } else if ((size_t) sz > SMALLSERVER_BODY_MAX) {
+    too_large = HTS_TRUE;
+  } else if (length >= 0 && (LLint) sz != length) {
+    req->meth = SMALLSERVER_NONE;
+    req->denied_status = "400 Bad Request";
+    req->denied = "Incomplete request body.";
+  } else {
+    (*body)[sz] = '\0';
+  }
+  if (too_large) {
+    req->meth = SMALLSERVER_NONE;
+    req->denied_status = "413 Payload Too Large";
+    req->denied = "Request body too large.";
+  }
+}
+
+/* Read the request line, the headers and a POST body. FALSE when no request
+   line arrived. */
+static hts_boolean read_request(smallserver_request *req, char **body,
+                                size_t *body_size) {
+  char line[8192];
+  LLint length = -1;
+  /* A Content-length we cannot read as a size refuses the body. */
+  hts_boolean bad_length = HTS_FALSE;
+  hts_boolean cut;
+
+  line[0] = '\0';
+  /* A request line too long for line1 is served clipped. */
+  if (hts_shared_linputsoc(req->soc,
+                           HTS_BUF_N(req->line1, sizeof(req->line1) - 2),
+                           req->deadline, &cut) <= 0)
+    return HTS_FALSE;
+  if (hts_starts_with_ci(req->line1, "get ")) {
+    req->meth = SMALLSERVER_GET;
+  } else if (hts_starts_with_ci(req->line1, "post ")) {
+    req->meth = SMALLSERVER_POST;
+  } else if (hts_starts_with_ci(req->line1, "head ")) {
+    req->meth = SMALLSERVER_HEAD;
+    req->is_head = HTS_TRUE;
+  }
+  if (!req->meth)
+    return HTS_TRUE;
+  /* Flush headers */
+  while (hts_shared_linputsoc(req->soc, HTS_BUF_N(line, sizeof(line) - 2),
+                              req->deadline, &cut) > 0) {
+    const char *value = line;
+
+    if (cut) {
+      /* A clipped header is not the one the client sent. */
+    } else if (hts_skip_prefix_ci(&value, "Content-length:")) {
+      if (hts_scan_llint(&value, 0, INT64_MAX, &length) != HTS_SCAN_OK) {
+        length = -1;
+        bad_length = HTS_TRUE;
+      }
+    } else if (hts_skip_prefix_ci(&value, "Origin:")) {
+      copy_header_value(HTS_BUF(req->origin), value);
+    } else if (hts_skip_prefix_ci(&value, "Host:")) {
+      /* A repeated header keeps the last value. Safe only because we are
+         loopback-direct: behind a proxy honouring the first, the two
+         would disagree. */
+      copy_header_value(HTS_BUF(req->host), value);
+    }
+  }
+  if (req->meth == SMALLSERVER_POST)
+    read_post_body(req, length, bad_length, body, body_size);
+  return HTS_TRUE;
+}
+
+/* Publish the finished command's result and the session id to the pages. */
+static void publish_generated_values(void) {
+  if (commandEnd && !commandReturnSet) {
+    commandReturnSet = 1;
+    if (commandReturn) {
+      char tmp[32];
+
+      hts_buf_printf_clip(HTS_BUF(tmp), "%d", commandReturn);
+      coucal_write(NewLangList, "commandReturn", (intptr_t) strdupt(tmp));
+      /* copies: the table and the crawl thread each free their own */
+      coucal_write(
+          NewLangList, "commandReturnMsg",
+          (intptr_t) (commandReturnMsg ? strdupt(commandReturnMsg) : NULL));
+      coucal_write(
+          NewLangList, "commandReturnCmdl",
+          (intptr_t) (commandReturnCmdl ? strdupt(commandReturnCmdl) : NULL));
+    } else {
+      coucal_write(NewLangList, "commandReturn", (intptr_t) NULL);
+      coucal_write(NewLangList, "commandReturnMsg", (intptr_t) NULL);
+      coucal_write(NewLangList, "commandReturnCmdl", (intptr_t) NULL);
+    }
+  }
+
+  /* SID check */
+  {
+    intptr_t adr = 0;
+
+    if (coucal_readptr(NewLangList, "_sid", &adr)) {
+      if (coucal_write(NewLangList, "sid", (intptr_t) strdupt((char *) adr))) {
+      }
+    }
+  }
+}
+
+/* Refuse a foreign Host or Origin, and a body without the session id. */
+static void check_request(smallserver_request *req, const char *body) {
+  /* Every method, not just POST: a GET hands out the session id. An absent
+     Host is allowed, since only a non-browser client omits it. */
+  if (req->meth && req->host[0] != '\0' &&
+      !host_is_self(req->host, server_bound_addr)) {
+    req->meth = SMALLSERVER_NONE;
+    req->denied = "Foreign Host header.";
+  }
+
+  /* CSP cannot stop a blind no-cors POST, but script cannot forge Origin.
+     Non-browser clients often send none, so an absent Origin passes. */
+  if (req->meth == SMALLSERVER_POST && req->origin[0] != '\0' &&
+      !origin_is_self(req->origin, req->host)) {
+    req->meth = SMALLSERVER_NONE;
+    req->denied = "Foreign origin.";
+  }
+
+  /* Authenticate the body before parsing it, because every field goes
+     straight into the global key store, and a request omitting "sid"
+     would then compare the pre-seeded value with itself. */
+  if (req->meth && body[0]) {
+    intptr_t expected = 0;
+
+    if (!coucal_readptr(NewLangList, "_sid", &expected) ||
+        !body_sid_is_valid(body, (const char *) expected)) {
+      req->meth = SMALLSERVER_NONE;
+      req->denied = "Missing or invalid session id.";
+    } else {
+      req->authed = HTS_TRUE;
+    }
+  }
+}
+
+/* Store each posted field; the theme goes to posted_theme instead. */
+static void store_form_fields(char *body, hts_boolean is_post,
+                              hts_buf posted_theme) {
+  const char *cur = body;
+  hts_query_field f;
+  browserlogin_post login;
+
+  memset(&login, 0, sizeof(login));
+  /* A field without '=' has no value to store, so it is skipped. */
+  while (hts_query_next(&cur, &f)) {
+    if (hts_span_present(f.val)) {
+      char *const key = body + (f.key.p - body);
+      const char *ua = key + f.key.len + 1;
+      String sua = STRING_EMPTY;
+
+      /* Both ends are a separator or the NUL, already walked past. */
+      key[f.key.len] = '\0';
+      key[f.whole.len] = '\0';
+      if (hts_streq_ci(ua, "on")) /* hack : "on" == 1 */
+        ua = "1";
+      hts_unescapehttp(ua, &sua);
+      /* Not stored: ini files fill the same table. */
+      if (strcmp(key, "uitheme") == 0) {
+        posted_theme.p[0] = '\0';
+        if (StringNotEmpty(sua) && StringLength(sua) <= THEME_NAME_MAX) {
+          hts_buf_cpy(posted_theme, StringBuff(sua));
+        }
+        StringFree(sua);
+      } else if (!browserlogin_field(&login, key, &sua)) {
+        coucal_write(NewLangList, key, (intptr_t) StringAcquire(&sua));
+      }
+    }
+  }
+  if (is_post && login.action[0] != '\0')
+    browserlogin_run(&login);
+  browserlogin_free(&login);
+}
+
+/* Load winprofile.ini of the project at *fspath, or ~/.httrack.ini when
+   user_ini is set, into the settings. */
+static void load_settings_file(String *fspath, hts_boolean user_ini,
+                               hts_boolean path_from_cmdline) {
+  FILE *fp;
+
+  if (!user_ini) {
+    StringCat(*fspath, "/hts-cache/winprofile.ini");
+  } else {
+    StringCopy(*fspath, gethomedir());
+#ifdef _WIN32
+    StringCat(*fspath, "/httrack.ini");
+#else
+    StringCat(*fspath, "/.httrack.ini");
+#endif
+  }
+  /* fspath is two posted fields: a ".." would read a file outside the
+     mirror into the form. */
+  if (hts_path_is_contained(StringBuff(*fspath))) {
+    fp = fopen(StringBuff(*fspath), "rb");
+  } else {
+    fp = NULL;
+  }
+  if (fp) {
+    String sline = STRING_EMPTY;
+
+    /* Read file */
+    while (!feof(fp) && !ferror(fp)) {
+      char *entry;
+      char *pos;
+
+      /* a clipped value is not the saved one: keep the default */
+      if (hts_readline_alloc(fp, &sline, HTS_READLINE_ALLOC_MAX,
+                             HTS_LINES_SERVER)) {
+        fprintf(stderr, "%s: line too long, ignored\n", StringBuff(*fspath));
+        continue;
+      }
+      entry = StringBuffRW(sline);
+      pos = strchr(entry, '=');
+      if (pos) {
+        String escline = STRING_EMPTY;
+        char listid[16];
+
+        *pos++ = '\0';
+        /* Keep the command-line path over the saved one. */
+        if (user_ini && path_from_cmdline && strcmp(entry, "path") == 0)
+          continue;
+        /* Only a checkbox: elsewhere zero is the user's value, and
+           emptying it silently restores the wizard default (#1177). */
+        if (pos[0] == '0' && pos[1] == '\0' && ini_key_is_checkbox(entry))
+          *pos = '\0';
+        if (ini_key_is_list(entry)) {
+          const int id = ini_list_shift(hts_span_of(pos), 1);
+
+          if (id >= 0) {
+            snprintf(listid, sizeof(listid), "%d", id);
+            pos = listid;
+          }
+        }
+        /* A key in the file overwrites the default even when it is
+           empty, and an acquired NULL reads back as absent (#1186). */
+        StringClear(escline);
+        hts_unescapeini(pos, &escline);
+        coucal_write(NewLangList, entry, (intptr_t) StringAcquire(&escline));
+      }
+    }
+
+    StringFree(sline);
+    fclose(fp);
+  }
+}
+
+/* Apply the language, theme and project a request selected, and point fspath
+   at the project directory. */
+static void apply_posted_settings(const char *path, const char *posted_theme,
+                                  hts_boolean path_from_cmdline,
+                                  String *fspath) {
+  int doLoad = 0;
+  intptr_t adr = 0;
+
+  if (coucal_readptr(NewLangList, "lang", &adr)) {
+    int n = 0;
+
+    if (sscanf((char *) adr, "%d", &n) == 1 && n > 0 &&
+        n - 1 != LANG_T(path, -1)) {
+      LANG_T(path, n - 1);
+      /* make a backup, because the GUI will override it */
+      coucal_write(NewLangList, "lang_", (intptr_t) strdupt((char *) adr));
+    }
+  }
+
+  /* Only a change counts: the menu shows Classic while the chosen theme
+     is missing, and posting that back must not forget the choice. */
+  if (posted_theme[0] != '\0' &&
+      strcmp(posted_theme, effective_theme(path)) != 0 &&
+      (strcmp(posted_theme, THEME_CLASSIC) == 0 ||
+       theme_exists(path, posted_theme))) {
+    set_ui_theme(posted_theme);
+  }
+
+  /* Load existing project settings */
+  if (coucal_readptr(NewLangList, "loadprojname", &adr)) {
+    char *pname = (char *) adr;
+
+    if (*pname) {
+      coucal_write(NewLangList, "projname", (intptr_t) strdupt(pname));
+    }
+    coucal_write(NewLangList, "loadprojname", (intptr_t) NULL);
+    doLoad = 1;
+  } else if (coucal_readptr(NewLangList, "loadprojcateg", &adr)) {
+    char *pname = (char *) adr;
+
+    if (*pname) {
+      coucal_write(NewLangList, "projcateg", (intptr_t) strdupt(pname));
+    }
+    coucal_write(NewLangList, "loadprojcateg", (intptr_t) NULL);
+  }
+
+  /* intial configuration */
+  if (!coucal_read(NewLangList, "conf_file_loaded", NULL)) {
+    coucal_write(NewLangList, "conf_file_loaded", (intptr_t) strdupt("true"));
+    doLoad = 2;
+  }
+
+  /* path : <path>/<project> */
+  if (!commandRunning) {
+    intptr_t adrpath = 0, adrprojname = 0;
+
+    if (coucal_readptr(NewLangList, "path", &adrpath) &&
+        coucal_readptr(NewLangList, "projname", &adrprojname)) {
+      StringCat(*fspath, (char *) adrpath);
+      StringCat(*fspath, "/");
+      StringCat(*fspath, (char *) adrprojname);
+    }
+  }
+
+  /* Load existing project settings */
+  if (doLoad)
+    load_settings_file(fspath, doLoad == 2, path_from_cmdline);
+}
+
+/* Write the posted user profile to ~/.httrack.ini. */
+static void save_user_profile(void) {
+  intptr_t adruserprofile = 0;
+
+  if (coucal_readptr(NewLangList, "userprofile", &adruserprofile) &&
+      adruserprofile != 0) {
+    int count = (int) strlen((char *) adruserprofile);
+
+    if (count > 0) {
+      FILE *fp;
+      String inifile = STRING_EMPTY;
+
+      StringCopy(inifile, gethomedir());
+#ifdef _WIN32
+      StringCat(inifile, "/httrack.ini");
+#else
+      StringCat(inifile, "/.httrack.ini");
+#endif
+      fp = fopen(StringBuff(inifile), "wb");
+      if (fp != NULL) {
+        (void) hts_fwrite_exact((const char *) adruserprofile, (size_t) count,
+                                fp);
+        fclose(fp);
+      }
+      StringFree(inifile);
+    }
+  }
+}
+
+/* Save the profiles of the project at *fspath, then start the crawl when
+   command_do is "start". Returns the error page, or NULL. */
+static const char *start_mirror(const char *arg, const String *fspath,
+                                String *website) {
+  const char *error_redirect = NULL;
+  String tmpbuff = STRING_EMPTY;
+  String profile = STRING_EMPTY;
+  intptr_t adrcd = 0;
+  intptr_t adrw = 0;
+
+  if (!coucal_readptr(NewLangList, "command_do", &adrcd))
+    return NULL;
+  if (!coucal_readptr(NewLangList, "winprofile", &adrw))
+    return error_pagef("Internal server error: unable "
+                       "to fetch project name or path");
+  save_user_profile();
+
+  /* Profile */
+  StringClear(tmpbuff);
+  StringCat(tmpbuff, StringBuff(*fspath));
+  StringCat(tmpbuff, "/hts-cache/");
+
+  /* Create the structure, unless a ".." component in either
+     posted half would put it outside the named directory. */
+  if (!hts_path_is_contained(StringBuff(*fspath))) {
+    error_redirect = error_pagef(
+        "Project path escapes its parent directory: %s", StringBuff(*fspath));
+  } else if (!structcheck(StringBuff(tmpbuff))) {
+    FILE *fp;
+
+    StringCopy(*website, StringBuff(*fspath));
+    StringCat(tmpbuff, "winprofile.ini");
+    /* owner-only: the profile may hold proxy credentials */
+    fp = hts_fopen_private(StringBuff(tmpbuff), "wb");
+    if (fp != NULL) {
+      int count;
+
+      /* The ids leave 0-based, matching how WinHTTrack stores
+         them and this server reads them back (#1314). */
+      ini_rebase_lists((char *) adrw, -1, &profile);
+      count = (int) StringLength(profile);
+      if (hts_fwrite_exact(StringBuff(profile), (size_t) count, fp)) {
+
+        /* Wipe the doit.log file, useless here (all options are replicated) and
+           even a bit annoying (duplicate/ghost options)
+           The behaviour is exactly the same as in WinHTTrack
+         */
+        StringClear(tmpbuff);
+        StringCat(tmpbuff, StringBuff(*fspath));
+        StringCat(tmpbuff, "/hts-cache/doit.log");
+        remove(StringBuff(tmpbuff));
+
+        /*
+           RUN THE SERVER
+         */
+        if (strcmp((char *) adrcd, "start") == 0) {
+          /* The pages declare utf-8, so the POST body is
+             already the utf-8 argv the engine wants (#629). */
+          webhttrack_main(arg);
+        } else {
+          hts_store_release_int(&commandRunning, 0);
+          commandEnd = 1;
+        }
+      } else {
+        error_redirect =
+            error_pagef("Unable to write %d bytes in the the init file %s",
+                        count, StringBuff(*fspath));
+      }
+      fclose(fp);
+    } else {
+      error_redirect =
+          error_pagef("Unable to create the init file %s", StringBuff(*fspath));
+    }
+  } else {
+    error_redirect = error_pagef(
+        "Unable to create the directory structure in %s", StringBuff(*fspath));
+  }
+  StringFree(tmpbuff);
+  StringFree(profile);
+  return error_redirect;
+}
+
+/* Run the posted command, if any. Returns the error page, or NULL. */
+static const char *run_command(const String *fspath, String *website,
+                               hts_boolean *willexit) {
+  const char *error_redirect = NULL;
+  intptr_t adr = 0;
+
+  if (coucal_readptr(NewLangList, "command", &adr)) {
+    const char *arg = (const char *) adr;
+
+    if (strcmp((char *) adr, "cancel") == 0) {
+      if (global_opt != NULL) {
+        if (!commandEndRequested) {
+          commandEndRequested = 1;
+          hts_request_stop(global_opt, 0);
+        } else {
+          /* a second press stops now, keeping the resume data */
+          hts_request_stop(global_opt, 1);
+          commandEndRequested = 2; /* will break the loop() callback */
+        }
+      }
+    } else if (hts_skip_prefix_ci(&arg, "cancel-file=")) {
+      if (global_opt != NULL) {
+        hts_cancel_file_push(global_opt, arg);
+      }
+    } else if (strcmp((char *) adr, "cancel-parsing") == 0) {
+      if (global_opt != NULL) {
+        hts_cancel_parsing(global_opt);
+      }
+    } else if (hts_starts_with_ci(arg, "pause=")) {
+      if (global_opt != NULL) {
+        hts_setpause(global_opt, 1);
+      }
+    } else if (hts_starts_with_ci(arg, "unpause")) {
+      if (global_opt != NULL) {
+        hts_setpause(global_opt, 0);
+      }
+    } else if (strcmp((char *) adr, "abort") == 0) {
+      if (global_opt != NULL) {
+        hts_request_stop(global_opt, 1);
+        commandEndRequested = 2; /* will break the loop() callback */
+      }
+    } else if (hts_skip_prefix_ci(&arg, "add-url=")) {
+      if (global_opt != NULL) {
+        char *ptraddr[2];
+
+        /* the exported hts_addurl takes char **, but only reads */
+        ptraddr[0] = (char *) (uintptr_t) arg;
+        ptraddr[1] = NULL;
+        if (!hts_addurl(global_opt, ptraddr))
+          hts_log_print(global_opt, LOG_WARNING, "No memory to add the URL");
+      }
+    } else if (hts_skip_prefix_ci(&arg, "set-filters=")) {
+      if (global_opt != NULL) {
+        setfilters_from_text(global_opt, arg);
+      }
+    } else if (hts_skip_prefix_ci(&arg, "add-filter=")) {
+      if (global_opt != NULL && !hts_addfilter(global_opt, arg))
+        hts_log_print(global_opt, LOG_WARNING, "Scan rule refused: %s", arg);
+    } else if (hts_skip_prefix_ci(&arg, "httrack")) {
+      if (!commandRunning)
+        error_redirect = start_mirror(arg, fspath, website);
+    } else if (strcmp((char *) adr, "quit") == 0) {
+      *willexit = HTS_TRUE;
+    }
+    coucal_write(NewLangList, "command", (intptr_t) NULL);
+  }
+  return error_redirect;
+}
+
+/* Send the reply, a 404 page when nothing built one. HEAD gets no body. */
+static void send_reply(T_SOC soc, hts_boolean is_head, String *headers,
+                       String *output) {
+  /* Nothing matched: an unknown page or method, or a target not a path. */
+  if (StringLength(*headers) == 0) {
+    smallserver_head(headers, "404 Not Found", "Content-type: text/html\r\n");
+    StringCat(*output, "Page not found.\r\n");
+  }
+  {
+    char tmp[256];
+
+    hts_buf_printf_clip(HTS_BUF(tmp), "Content-length: %d\r\n",
+                        (int) StringLength(*output));
+    StringCat(*headers, tmp);
+  }
+  StringCat(*headers, "\r\n");
+  /* Only HEAD omits the body that Content-length announces. */
+  if (send_all(soc, StringBuff(*headers), StringLength(*headers)) && !is_head) {
+    (void) send_all(soc, StringBuff(*output), StringLength(*output));
+  }
+}
+
+/* Shut the client down, drain what it still sends, and close it. */
+static void close_client(T_SOC soc_c, time_t deadline) {
+  char c[1024];
+
+#ifdef _WIN32
+  shutdown(soc_c, SD_SEND);
+#else
+  shutdown(soc_c, 1);
+#endif
+  /* IE may send a CRLF after the POST data, and a refused body is unread */
+  while (hts_shared_readable(soc_c, deadline) &&
+         recv(soc_c, c, sizeof(c), 0) > 0)
+    ;
+
+  hts_closesocket(soc_c);
+}
+
+/* One large post must not pin its buffer for the life of the server. */
+static void shrink_buffer(char **buf, size_t *size) {
+  if (*size > SMALLSERVER_BUFFER_SIZE) {
+    char *const small = (char *) realloct(*buf, SMALLSERVER_BUFFER_SIZE);
+
+    if (small != NULL) {
+      *buf = small;
+      *size = SMALLSERVER_BUFFER_SIZE;
+    }
+  }
+}
+
 int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
   int timeout = 30;
   int retour = 0;
-  int willexit = 0;
+  hts_boolean willexit = HTS_FALSE;
   size_t buffer_size = SMALLSERVER_BUFFER_SIZE;
   char *buffer = (char *) malloct(buffer_size);
   String headers = STRING_EMPTY;
   String output = STRING_EMPTY;
   String tmpbuff = STRING_EMPTY;
   String fspath = STRING_EMPTY;
-  String profile = STRING_EMPTY;
   /* /website/ serves only from this project directory, kept across requests. */
   String website = STRING_EMPTY;
   hts_boolean path_from_cmdline;
@@ -1441,93 +2114,23 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
   }
   LANG_T(path, 0);
 
-  /* Init various values */
-  {
-    char pth[1024];
-
-    /* Field names only: a profile-key seed here is copied back over a box the
-       user cleared, by step2.html's ${do:copy}. */
-    const char *initOn[] = {"cache",   "ka",        "cookies", "logf",
-                            "ftpprox", "parsejava", "testall", "updhack",
-                            "urlhack", "index",     NULL};
-    const initIntElt initInt[] = {
-      {"filter", 4},
-      {"travel", 2},
-      {"travel2", 1},
-      {"travel3", 1},
-      /* */
-      {"connexion", 4},
-      /* */
-      {"maxrate", 100000},
-      /* */
-      {"build", 1},
-      /* */
-      {"checktype", 2},
-      {"robots", 3},
-
-      {NULL, 0}
-    };
-    initStrElt initStr[] = {{"user", HTS_DEFAULT_USER_AGENT},
-                            {"footer", HTS_DEFAULT_FOOTER},
-                            {"url2",
-                             "+*.png +*.gif +*.jpg +*.jpeg +*.webp +*.avif "
-                             "+*.svg +*.css +*.js +*.woff2 +*.woff +*.ttf "
-                             "+*.otf +*.mp4 +*.webm "
-                             "-ad.doubleclick.net/* -mime:application/foobar"},
-                            {NULL, NULL}};
-    int i = 0;
-
-    for(i = 0; initInt[i].name; i++) {
-      char tmp[32];
-
-      hts_buf_printf_clip(HTS_BUF(tmp), "%d", initInt[i].value);
-      coucal_write(NewLangList, initInt[i].name, (intptr_t) strdupt(tmp));
-    }
-    for(i = 0; initOn[i]; i++) {
-      coucal_write(NewLangList, initOn[i], (intptr_t) strdupt("1")); /* "on" */
-    }
-    for(i = 0; initStr[i].name; i++) {
-      coucal_write(NewLangList, initStr[i].name,
-                   (intptr_t) strdupt(initStr[i].value));
-    }
-    /* a HOME too long for pth leaves no default base path */
-    if (!path_from_cmdline &&
-        hts_buf_printf(HTS_BUF(pth), "%s/websites", gethomedir())) {
-      coucal_write(NewLangList, "path", (intptr_t) strdupt(pth));
-    }
-  }
+  seed_default_values(path_from_cmdline);
   load_ui_settings();
 
   /* Lock */
   webhttrack_lock();
 
   // connexion (accept)
-  while(!willexit && buffer != NULL && soc != INVALID_SOCKET) {
-    char line1[1024];
+  while (!willexit && buffer != NULL && soc != INVALID_SOCKET) {
     char line[8192];
     char line2[1024];
-    T_SOC soc_c;
-    LLint length = 0;
+    smallserver_request req = {.denied_status = "403 Forbidden"};
     const char *error_redirect = NULL;
-    /* Why the request was refused, for the error page; NULL until it is. */
-    const char *denied = NULL;
     /* The theme an authenticated body posted, or empty. */
     char posted_theme[THEME_NAME_MAX + 1] = "";
-    const char *denied_status = "403 Forbidden";
-    /* A Content-length we cannot read as a size refuses the body. */
-    hts_boolean bad_length = HTS_FALSE;
-    /* The request proved it holds the session id. */
-    hts_boolean authed = HTS_FALSE;
-    char origin[256];
-    char host[256];
-    /* When reads on this request give up. */
-    time_t deadline;
-    hts_boolean cut;
 
     line[0] = '\0';
     buffer[0] = '\0';
-    origin[0] = '\0';
-    host[0] = '\0';
     StringClear(headers);
     StringClear(output);
     StringClear(tmpbuff);
@@ -1545,28 +2148,7 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
     signal(SIGPIPE, sig_brpipe);
 #endif
 
-    /* Accept */
-    while ((soc_c = (T_SOC) accept(soc, NULL, NULL)) == INVALID_SOCKET) {
-    }
-
-    /* A stalled client must not wedge the single-threaded server */
-#ifdef _WIN32
-    {
-      DWORD tv = (DWORD) timeout * 1000;
-
-      (void) setsockopt(soc_c, SOL_SOCKET, SO_RCVTIMEO, (const char *) &tv,
-                        sizeof(tv));
-    }
-#else
-    {
-      struct timeval tv;
-
-      tv.tv_sec = timeout;
-      tv.tv_usec = 0;
-      (void) setsockopt(soc_c, SOL_SOCKET, SO_RCVTIMEO, (const void *) &tv,
-                        sizeof(tv));
-    }
-#endif
+    req.soc = accept_client(soc, timeout);
 
     /* Ping */
     client_event(SMALLSERVER_CLIENT_REQUEST, NULL);
@@ -1575,503 +2157,24 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
     webhttrack_lock();
 
     /* One total deadline for the whole request, against a slow drip */
-    deadline = time(NULL) + timeout;
+    req.deadline = time(NULL) + timeout;
 
-    /* A request line too long for line1 is served clipped. */
-    if (hts_shared_linputsoc(soc_c, HTS_BUF_N(line1, sizeof(line1) - 2),
-                             deadline, &cut) > 0) {
-      int meth = 0;
-      /* meth is rewritten later, so HEAD needs its own flag */
-      hts_boolean is_head = HTS_FALSE;
-
-      if (hts_starts_with_ci(line1, "get ")) {
-        meth = 1;
-      } else if (hts_starts_with_ci(line1, "post ")) {
-        meth = 2;
-      } else if (hts_starts_with_ci(line1, "head ")) { /* yes, we can do that */
-        meth = 10;
-        is_head = HTS_TRUE;
-      }
-      if (meth) {
-        /* Flush headers */
-        length = -1;
-        while (hts_shared_linputsoc(soc_c, HTS_BUF_N(line, sizeof(line) - 2),
-                                    deadline, &cut) > 0) {
-          const char *value = line;
-
-          if (cut) {
-            /* A clipped header is not the one the client sent. */
-          } else if (hts_skip_prefix_ci(&value, "Content-length:")) {
-            if (hts_scan_llint(&value, 0, INT64_MAX, &length) != HTS_SCAN_OK) {
-              length = -1;
-              bad_length = HTS_TRUE;
-            }
-          } else if (hts_skip_prefix_ci(&value, "Origin:")) {
-            copy_header_value(HTS_BUF(origin), value);
-          } else if (hts_skip_prefix_ci(&value, "Host:")) {
-            /* A repeated header keeps the last value. Safe only because we are
-               loopback-direct: behind a proxy honouring the first, the two
-               would disagree. */
-            copy_header_value(HTS_BUF(host), value);
-          }
-        }
-        if (meth == 2) {
-          /* With no length, one byte read past the cap shows an overrun. */
-          const size_t want =
-              length < 0 ? SMALLSERVER_BODY_MAX + 1 : (size_t) length;
-          int sz = 0;
-          hts_boolean too_large = length > (LLint) SMALLSERVER_BODY_MAX;
-
-          if (bad_length) {
-            meth = 0;
-            denied_status = "400 Bad Request";
-            denied = "Invalid Content-length.";
-          } else if (too_large || !grow_buffer(&buffer, &buffer_size, want)) {
-            too_large = HTS_TRUE;
-          } else if (want > 0 &&
-                     (sz = recv_bl(soc_c, buffer, want, deadline)) < 0) {
-            meth = 0;
-          } else if ((size_t) sz > SMALLSERVER_BODY_MAX) {
-            too_large = HTS_TRUE;
-          } else if (length >= 0 && (LLint) sz != length) {
-            meth = 0;
-            denied_status = "400 Bad Request";
-            denied = "Incomplete request body.";
-          } else {
-            buffer[sz] = '\0';
-          }
-          if (too_large) {
-            meth = 0;
-            denied_status = "413 Payload Too Large";
-            denied = "Request body too large.";
-          }
-        }
-      }
-
-      /* Generated variables */
-      if (commandEnd && !commandReturnSet) {
-        commandReturnSet = 1;
-        if (commandReturn) {
-          char tmp[32];
-
-          hts_buf_printf_clip(HTS_BUF(tmp), "%d", commandReturn);
-          coucal_write(NewLangList, "commandReturn", (intptr_t) strdupt(tmp));
-          /* copies: the table frees its values, the crawl thread the originals
-           */
-          coucal_write(
-              NewLangList, "commandReturnMsg",
-              (intptr_t) (commandReturnMsg ? strdupt(commandReturnMsg) : NULL));
-          coucal_write(NewLangList, "commandReturnCmdl",
-                       (intptr_t) (commandReturnCmdl
-                                       ? strdupt(commandReturnCmdl)
-                                       : NULL));
-        } else {
-          coucal_write(NewLangList, "commandReturn", (intptr_t) NULL);
-          coucal_write(NewLangList, "commandReturnMsg", (intptr_t) NULL);
-          coucal_write(NewLangList, "commandReturnCmdl", (intptr_t) NULL);
-        }
-      }
-
-      /* SID check */
-      {
-        intptr_t adr = 0;
-
-        if (coucal_readptr(NewLangList, "_sid", &adr)) {
-          if (coucal_write(NewLangList, "sid",
-                           (intptr_t) strdupt((char *) adr))) {
-          }
-        }
-      }
-
-      /* Every method, not just POST: a GET hands out the session id. An absent
-         Host is allowed, since only a non-browser client omits it. */
-      if (meth && host[0] != '\0' && !host_is_self(host, server_bound_addr)) {
-        buffer[0] = '\0';
-        meth = 0;
-        denied = "Foreign Host header.";
-      }
-
-      /* CSP cannot stop a blind no-cors POST, but script cannot forge Origin.
-         Non-browser clients often send none, so an absent Origin passes. */
-      if (meth == 2 && origin[0] != '\0' && !origin_is_self(origin, host)) {
-        buffer[0] = '\0';
-        meth = 0;
-        denied = "Foreign origin.";
-      }
-
-      /* Authenticate the body before parsing it, because every field goes
-         straight into the global key store, and a request omitting "sid"
-         would then compare the pre-seeded value with itself. */
-      if (meth && buffer[0]) {
-        intptr_t expected = 0;
-
-        if (!coucal_readptr(NewLangList, "_sid", &expected) ||
-            !body_sid_is_valid(buffer, (const char *) expected)) {
-          buffer[0] = '\0';
-          meth = 0;
-          denied = "Missing or invalid session id.";
-        } else {
-          authed = HTS_TRUE;
-        }
-      }
-
-      /* check variables */
-      if (meth && buffer[0]) {
-        const char *cur = buffer;
-        hts_query_field f;
-        browserlogin_post login;
-
-        memset(&login, 0, sizeof(login));
-        /* A field without '=' has no value to store, so it is skipped. */
-        while (hts_query_next(&cur, &f)) {
-          if (hts_span_present(f.val)) {
-            char *const key = buffer + (f.key.p - buffer);
-            const char *ua = key + f.key.len + 1;
-            String sua = STRING_EMPTY;
-
-            /* Both ends are a separator or the NUL, already walked past. */
-            key[f.key.len] = '\0';
-            key[f.whole.len] = '\0';
-            if (hts_streq_ci(ua, "on")) /* hack : "on" == 1 */
-              ua = "1";
-            hts_unescapehttp(ua, &sua);
-            /* Not stored: ini files fill the same table. */
-            if (strcmp(key, "uitheme") == 0) {
-              posted_theme[0] = '\0';
-              if (StringNotEmpty(sua) && StringLength(sua) <= THEME_NAME_MAX) {
-                strcpybuff(posted_theme, StringBuff(sua));
-              }
-              StringFree(sua);
-            } else if (!browserlogin_field(&login, key, &sua)) {
-              coucal_write(NewLangList, key, (intptr_t) StringAcquire(&sua));
-            }
-          }
-        }
-        if (meth == 2 && login.action[0] != '\0')
-          browserlogin_run(&login);
-        browserlogin_free(&login);
-      }
-
-      /* Check variables (internal) */
-      if (meth) {
-        int doLoad = 0;
-        intptr_t adr = 0;
-
-        if (coucal_readptr(NewLangList, "lang", &adr)) {
-          int n = 0;
-
-          if (sscanf((char *) adr, "%d", &n) == 1 && n > 0
-              && n - 1 != LANG_T(path, -1)) {
-            LANG_T(path, n - 1);
-            /* make a backup, because the GUI will override it */
-            coucal_write(NewLangList, "lang_",
-                         (intptr_t) strdupt((char *) adr));
-          }
-        }
-
-        /* Only a change counts: the menu shows Classic while the chosen theme
-           is missing, and posting that back must not forget the choice. */
-        if (posted_theme[0] != '\0' &&
-            strcmp(posted_theme, effective_theme(path)) != 0 &&
-            (strcmp(posted_theme, THEME_CLASSIC) == 0 ||
-             theme_exists(path, posted_theme))) {
-          set_ui_theme(posted_theme);
-        }
-
-        /* Load existing project settings */
-        if (coucal_readptr(NewLangList, "loadprojname", &adr)) {
-          char *pname = (char *) adr;
-
-          if (*pname) {
-            coucal_write(NewLangList, "projname", (intptr_t) strdupt(pname));
-          }
-          coucal_write(NewLangList, "loadprojname", (intptr_t) NULL);
-          doLoad = 1;
-        } else if (coucal_readptr(NewLangList, "loadprojcateg", &adr)) {
-          char *pname = (char *) adr;
-
-          if (*pname) {
-            coucal_write(NewLangList, "projcateg", (intptr_t) strdupt(pname));
-          }
-          coucal_write(NewLangList, "loadprojcateg", (intptr_t) NULL);
-        }
-
-        /* intial configuration */
-        {
-          if (!coucal_read(NewLangList, "conf_file_loaded", NULL)) {
-            coucal_write(NewLangList, "conf_file_loaded",
-                         (intptr_t) strdupt("true"));
-            doLoad = 2;
-          }
-        }
-
-        /* path : <path>/<project> */
-        if (!commandRunning) {
-          intptr_t adrpath = 0, adrprojname = 0;
-
-          if (coucal_readptr(NewLangList, "path", &adrpath)
-              && coucal_readptr(NewLangList, "projname", &adrprojname)) {
-            StringClear(fspath);
-            StringCat(fspath, (char *) adrpath);
-            StringCat(fspath, "/");
-            StringCat(fspath, (char *) adrprojname);
-          }
-        }
-
-        /* Load existing project settings */
-        if (doLoad) {
-          FILE *fp;
-
-          if (doLoad == 1) {
-            StringCat(fspath, "/hts-cache/winprofile.ini");
-          } else if (doLoad == 2) {
-            StringCopy(fspath, gethomedir());
-#ifdef _WIN32
-            StringCat(fspath, "/httrack.ini");
-#else
-            StringCat(fspath, "/.httrack.ini");
-#endif
-          }
-          /* fspath is two posted fields: a ".." would read a file outside the
-             mirror into the form. */
-          if (hts_path_is_contained(StringBuff(fspath))) {
-            fp = fopen(StringBuff(fspath), "rb");
-          } else {
-            fp = NULL;
-          }
-          if (fp) {
-            String sline = STRING_EMPTY;
-
-            /* Read file */
-            while (!feof(fp) && !ferror(fp)) {
-              char *entry;
-              char *pos;
-
-              /* a clipped value is not the saved one: keep the default */
-              if (hts_readline_alloc(fp, &sline, HTS_READLINE_ALLOC_MAX,
-                                     HTS_LINES_SERVER)) {
-                fprintf(stderr, "%s: line too long, ignored\n",
-                        StringBuff(fspath));
-                continue;
-              }
-              entry = StringBuffRW(sline);
-              pos = strchr(entry, '=');
-              if (pos) {
-                String escline = STRING_EMPTY;
-                char listid[16];
-
-                *pos++ = '\0';
-                /* Keep the command-line path over the saved one. */
-                if (doLoad == 2 && path_from_cmdline &&
-                    strcmp(entry, "path") == 0)
-                  continue;
-                /* Only a checkbox: elsewhere zero is the user's value, and
-                   emptying it silently restores the wizard default (#1177). */
-                if (pos[0] == '0' && pos[1] == '\0' &&
-                    ini_key_is_checkbox(entry))
-                  *pos = '\0';
-                if (ini_key_is_list(entry)) {
-                  const int id = ini_list_shift(hts_span_of(pos), 1);
-
-                  if (id >= 0) {
-                    snprintf(listid, sizeof(listid), "%d", id);
-                    pos = listid;
-                  }
-                }
-                /* A key in the file overwrites the default even when it is
-                   empty, and an acquired NULL reads back as absent (#1186). */
-                StringClear(escline);
-                hts_unescapeini(pos, &escline);
-                coucal_write(NewLangList, entry,
-                             (intptr_t) StringAcquire(&escline));
-              }
-            }
-
-            StringFree(sline);
-            fclose(fp);
-          }
-        }
-
-      }
-
-      /* Execute command */
-      {
-        intptr_t adr = 0;
-
-        if (coucal_readptr(NewLangList, "command", &adr)) {
-          const char *arg = (const char *) adr;
-
-          if (strcmp((char *) adr, "cancel") == 0) {
-            if (global_opt != NULL) {
-              if (!commandEndRequested) {
-                commandEndRequested = 1;
-                hts_request_stop(global_opt, 0);
-              } else {
-                /* a second press stops now, keeping the resume data */
-                hts_request_stop(global_opt, 1);
-                commandEndRequested = 2;        /* will break the loop() callback */
-              }
-            }
-          } else if (hts_skip_prefix_ci(&arg, "cancel-file=")) {
-            if (global_opt != NULL) {
-              hts_cancel_file_push(global_opt, arg);
-            }
-          } else if (strcmp((char *) adr, "cancel-parsing") == 0) {
-            if (global_opt != NULL) {
-              hts_cancel_parsing(global_opt);
-            }
-          } else if (hts_starts_with_ci(arg, "pause=")) {
-            if (global_opt != NULL) {
-              hts_setpause(global_opt, 1);
-            }
-          } else if (hts_starts_with_ci(arg, "unpause")) {
-            if (global_opt != NULL) {
-              hts_setpause(global_opt, 0);
-            }
-          } else if (strcmp((char *) adr, "abort") == 0) {
-            if (global_opt != NULL) {
-              hts_request_stop(global_opt, 1);
-              commandEndRequested = 2;  /* will break the loop() callback */
-            }
-          } else if (hts_skip_prefix_ci(&arg, "add-url=")) {
-            if (global_opt != NULL) {
-              char *ptraddr[2];
-
-              /* the exported hts_addurl takes char **, but only reads */
-              ptraddr[0] = (char *) (uintptr_t) arg;
-              ptraddr[1] = NULL;
-              if (!hts_addurl(global_opt, ptraddr))
-                hts_log_print(global_opt, LOG_WARNING,
-                              "No memory to add the URL");
-            }
-          } else if (hts_skip_prefix_ci(&arg, "set-filters=")) {
-            if (global_opt != NULL) {
-              setfilters_from_text(global_opt, arg);
-            }
-          } else if (hts_skip_prefix_ci(&arg, "add-filter=")) {
-            if (global_opt != NULL && !hts_addfilter(global_opt, arg))
-              hts_log_print(global_opt, LOG_WARNING, "Scan rule refused: %s",
-                            arg);
-          } else if (hts_skip_prefix_ci(&arg, "httrack")) {
-            if (!commandRunning) {
-              intptr_t adrcd = 0;
-
-              if (coucal_readptr(NewLangList, "command_do", &adrcd)) {
-                intptr_t adrw = 0;
-
-                if (coucal_readptr(NewLangList, "winprofile", &adrw)) {
-
-                  /* User general profile */
-                  intptr_t adruserprofile = 0;
-
-                  if (coucal_readptr
-                      (NewLangList, "userprofile", &adruserprofile)
-                      && adruserprofile != 0) {
-                    int count = (int) strlen((char *) adruserprofile);
-
-                    if (count > 0) {
-                      FILE *fp;
-
-                      StringClear(tmpbuff);
-                      StringCopy(tmpbuff, gethomedir());
-#ifdef _WIN32
-                      StringCat(tmpbuff, "/httrack.ini");
-#else
-                      StringCat(tmpbuff, "/.httrack.ini");
-#endif
-                      fp = fopen(StringBuff(tmpbuff), "wb");
-                      if (fp != NULL) {
-                        (void) hts_fwrite_exact((const char *) adruserprofile,
-                                                (size_t) count, fp);
-                        fclose(fp);
-                      }
-                    }
-                  }
-
-                  /* Profile */
-                  StringClear(tmpbuff);
-                  StringCat(tmpbuff, StringBuff(fspath));
-                  StringCat(tmpbuff, "/hts-cache/");
-
-                  /* Create the structure, unless a ".." component in either
-                     posted half would put it outside the named directory. */
-                  if (!hts_path_is_contained(StringBuff(fspath))) {
-                    error_redirect = error_pagef(
-                        "Project path escapes its parent directory: %s",
-                        StringBuff(fspath));
-                  } else if (!structcheck(StringBuff(tmpbuff))) {
-                    FILE *fp;
-
-                    StringCopy(website, StringBuff(fspath));
-                    StringCat(tmpbuff, "winprofile.ini");
-                    /* owner-only: the profile may hold proxy credentials */
-                    fp = hts_fopen_private(StringBuff(tmpbuff), "wb");
-                    if (fp != NULL) {
-                      int count;
-
-                      /* The ids leave 0-based, matching how WinHTTrack stores
-                         them and this server reads them back (#1314). */
-                      ini_rebase_lists((char *) adrw, -1, &profile);
-                      count = (int) StringLength(profile);
-                      if (hts_fwrite_exact(StringBuff(profile), (size_t) count,
-                                           fp)) {
-
-                        /* Wipe the doit.log file, useless here (all options are replicated) and
-                           even a bit annoying (duplicate/ghost options)
-                           The behaviour is exactly the same as in WinHTTrack
-                         */
-                        StringClear(tmpbuff);
-                        StringCat(tmpbuff, StringBuff(fspath));
-                        StringCat(tmpbuff, "/hts-cache/doit.log");
-                        remove(StringBuff(tmpbuff));
-
-                        /*
-                           RUN THE SERVER
-                         */
-                        if (strcmp((char *) adrcd, "start") == 0) {
-                          /* The pages declare utf-8, so the POST body is
-                             already the utf-8 argv the engine wants (#629). */
-                          webhttrack_main(arg);
-                        } else {
-                          hts_store_release_int(&commandRunning, 0);
-                          commandEnd = 1;
-                        }
-                      } else {
-                        error_redirect = error_pagef(
-                            "Unable to write %d bytes in the the init file %s",
-                            count, StringBuff(fspath));
-                      }
-                      fclose(fp);
-                    } else {
-                      error_redirect =
-                          error_pagef("Unable to create the init file %s",
-                                      StringBuff(fspath));
-                    }
-                  } else {
-                    error_redirect = error_pagef(
-                        "Unable to create the directory structure in %s",
-                        StringBuff(fspath));
-                  }
-
-                } else {
-                  error_redirect = error_pagef("Internal server error: unable "
-                                               "to fetch project name or path");
-                }
-              }
-            }
-          } else if (strcmp((char *) adr, "quit") == 0) {
-            willexit = 1;
-          }
-          coucal_write(NewLangList, "command", (intptr_t) NULL);
-        }
-      }
+    if (read_request(&req, &buffer, &buffer_size)) {
+      publish_generated_values();
+      check_request(&req, buffer);
+      if (req.meth && buffer[0])
+        store_form_fields(buffer, req.meth == SMALLSERVER_POST,
+                          HTS_BUF(posted_theme));
+      if (req.meth)
+        apply_posted_settings(path, posted_theme, path_from_cmdline, &fspath);
+      error_redirect = run_command(&fspath, &website, &willexit);
 
       /* Response */
-      if (meth) {
+      if (req.meth) {
         hts_boolean virtualpath = HTS_FALSE;
         hts_boolean overridden;
         char *pos;
-        char *url = strchr(line1, ' ');
+        char *url = strchr(req.line1, ' ');
 
         if (url && *++url == '/' && (pos = strchr(url, ' ')) && !(*pos = '\0')) {
           char fsfile[1024];
@@ -2089,13 +2192,14 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
             }
             if (strcmp(url, "/") == 0) {
               file = "/server/index.html";
-              meth = 2;
+              /* answered with a redirect, as a POST is */
+              req.meth = SMALLSERVER_POST;
             } else {
               file = url;
             }
           } else {
             file = error_redirect;
-            meth = 2;
+            req.meth = SMALLSERVER_POST;
           }
 
           virtualpath = strncmp(file, "/website/", 9) == 0;
@@ -2147,12 +2251,12 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
             coucal_write(NewLangList, "thisfile", (intptr_t) strdupt(file));
 
             /* Force GET for the last request */
-            if (meth == 2 && willexit) {
-              meth = 1;
+            if (req.meth == SMALLSERVER_POST && willexit) {
+              req.meth = SMALLSERVER_GET;
             }
 
             /* posted data are redirected to get protocol */
-            if (meth == 2) {
+            if (req.meth == SMALLSERVER_POST) {
               intptr_t adr = 0;
               const char *newfile = file;
 
@@ -2796,7 +2900,7 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
                  like every other one. A heartbeat can only extend a life, and
                  any local peer or visited page can send one of those. */
               client_event(
-                  authed && query_alnum_value(HTS_BUF(verb), query, "e") &&
+                  req.authed && query_alnum_value(HTS_BUF(verb), query, "e") &&
                           strcmp(verb, "bye") == 0
                       ? SMALLSERVER_CLIENT_LEAVING
                       : SMALLSERVER_CLIENT_PING,
@@ -2804,59 +2908,17 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
             }
           }
         }
-      } else if (denied != NULL) {
-        smallserver_head(&headers, denied_status,
+      } else if (req.denied != NULL) {
+        smallserver_head(&headers, req.denied_status,
                          "Content-type: text/html\r\n");
-        StringCat(output, denied);
+        StringCat(output, req.denied);
         StringCat(output, "\r\n");
       }
-      /* Nothing matched: an unknown page or method, or a target not a path. */
-      if (StringLength(headers) == 0) {
-        smallserver_head(&headers, "404 Not Found",
-                         "Content-type: text/html\r\n");
-        StringCat(output, "Page not found.\r\n");
-      }
-      {
-        char tmp[256];
-
-        hts_buf_printf_clip(HTS_BUF(tmp), "Content-length: %d\r\n",
-                            (int) StringLength(output));
-        StringCat(headers, tmp);
-      }
-      StringCat(headers, "\r\n");
-      /* Only HEAD omits the body that Content-length announces. */
-      if (send_all(soc_c, StringBuff(headers), StringLength(headers)) &&
-          !is_head) {
-        (void) send_all(soc_c, StringBuff(output), StringLength(output));
-      }
+      send_reply(req.soc, req.is_head, &headers, &output);
     }
 
-    /* Shutdown (FIN) and wait until confirmed */
-    {
-      char c[1024];
-
-#ifdef _WIN32
-      shutdown(soc_c, SD_SEND);
-#else
-      shutdown(soc_c, 1);
-#endif
-      /* IE may send a CRLF after the POST data, and a refused body is unread */
-      while (hts_shared_readable(soc_c, deadline) &&
-             recv(soc_c, c, sizeof(c), 0) > 0)
-        ;
-    }
-
-    hts_closesocket(soc_c);
-
-    /* One large post must not pin its buffer for the life of the server. */
-    if (buffer_size > SMALLSERVER_BUFFER_SIZE) {
-      char *const small = (char *) realloct(buffer, SMALLSERVER_BUFFER_SIZE);
-
-      if (small != NULL) {
-        buffer = small;
-        buffer_size = SMALLSERVER_BUFFER_SIZE;
-      }
-    }
+    close_client(req.soc, req.deadline);
+    shrink_buffer(&buffer, &buffer_size);
   }
 
   if (soc != INVALID_SOCKET) {
@@ -2871,7 +2933,6 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
   StringFree(output);
   StringFree(tmpbuff);
   StringFree(fspath);
-  StringFree(profile);
   StringFree(website);
 
   freet(buffer);
