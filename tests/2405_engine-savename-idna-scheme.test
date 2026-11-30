@@ -13,6 +13,13 @@ idna() {
     selftest_queue "savename: /dev/null/$2/p.html" savename /p.html text/html \
         "adr=$1" 'userdef=%h/%n.%t'
 }
+# As idna, for a host past Windows' 48-byte segment cap: only its start is kept.
+idna_head() {
+    selftest_queue_head "savename: /dev/null/$2" savename /p.html text/html \
+        "adr=$1"
+    selftest_queue_head "savename: /dev/null/$2" savename /p.html text/html \
+        "adr=$1" 'userdef=%h/%n.%t'
+}
 rep() { printf "%0${2}d" 0 | sed "s/0/$1/g"; } # rep STR COUNT
 
 idna 'www.example.xn--p1ai' 'www.example.рф'
@@ -24,11 +31,10 @@ idna 'ftp://xn--bcher-kva.ch' 'xn--bcher-kva.ch' # only HTTP(S) decodes
 
 # A decode of HTS_URLMAXSIZE bytes or more keeps the ASCII form.
 long=xn--$(rep a 600)
-idna "$long" "$long"
-# Five labels of 100 'ü' (200 bytes each) and a padding label: 1023 bytes, then 1024.
+idna_head "$long" "xn--$(rep a 20)"
+# Five labels of 100 'ü' and padding decode to 1023, then 1024 bytes.
 a5="$(rep "xn--td$(rep a 100)." 5)"
-u5="$(rep "$(rep ü 100)." 5)"
-idna "${a5}$(rep x 18)" "${u5}$(rep x 18)"
-idna "${a5}$(rep x 19)" "${a5}$(rep x 19)"
+idna_head "${a5}$(rep x 18)" "$(rep ü 20)"
+idna_head "${a5}$(rep x 19)" "xn--td$(rep a 20)"
 
 selftest_run_queued
