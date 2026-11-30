@@ -11,6 +11,7 @@ function returning a fresh char or void pointer without HTS_OWNED, and a slot
 of the rotating buffer of opt returned without HTS_RING or taken off the crawl
 thread.
 Known cases live in tools/api-lint/, and --update rewrites those baselines.
+The libc rule has no baseline, so every case fails.
 Known limits: a failure delegated through two calls or to a static function,
 free names inside _Generic, and a function defined only in a later branch of an
 unbalanced #if group go unreported. A span is seen only as a local, a parameter
@@ -53,6 +54,8 @@ RULES = (
     "owned",
     "ring",
 )
+# Rules the tree satisfies outright, so --update cannot hide a new case.
+NO_BASELINE = ("libc",)
 HEADER = "# Known %s violations. Regenerate: tools/check-api-lint.py --update\n"
 
 # Vendored trees follow their upstream's conventions.
@@ -1160,12 +1163,15 @@ def main():
             "%s: %s" % (p, key) for p, _, key, _ in found[rule]
         )
         bpath = baseline_path(args.baseline_dir, rule)
-        if args.update:
+        if rule in NO_BASELINE:
+            known = collections.Counter()
+        elif args.update:
             with open(bpath, "w", encoding="utf-8") as f:
                 f.write(HEADER % rule)
                 f.writelines(e + "\n" for e in sorted(current.elements()))
             continue
-        known = read_baseline(bpath)
+        else:
+            known = read_baseline(bpath)
         new = current - known
         for path, line, key, msg in found[rule]:
             entry = "%s: %s" % (path, key)
