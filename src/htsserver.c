@@ -489,10 +489,8 @@ typedef struct {
 /* Longest error message shown on the error page; the rest is clipped. */
 #define ERROR_MESSAGE_MAX 1024
 
-/* Queue a message for the error page and point *redirect at it. Clips: these
-   messages quote posted fields, whose length the client picks. */
-static HTS_PRINTF_FUN(2, 3) void set_errorf(const char **redirect,
-                                            const char *fmt, ...) {
+/* Queue a clipped message for the error page and return that page. */
+static HTS_PRINTF_FUN(1, 2) const char *error_pagef(const char *fmt, ...) {
   char errbuf[ERROR_MESSAGE_MAX];
   va_list args;
 
@@ -500,7 +498,7 @@ static HTS_PRINTF_FUN(2, 3) void set_errorf(const char **redirect,
   (void) vslprintfbuff(errbuf, sizeof(errbuf), fmt, args);
   va_end(args);
   coucal_write(NewLangList, "error", (intptr_t) strdupt(errbuf));
-  *redirect = "/server/error.html";
+  return "/server/error.html";
 }
 
 /* Longest "sid" value worth unescaping: the expected one is an md5 hex digest,
@@ -1998,9 +1996,9 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
                   /* Create the structure, unless a ".." component in either
                      posted half would put it outside the named directory. */
                   if (!hts_path_is_contained(StringBuff(fspath))) {
-                    set_errorf(&error_redirect,
-                               "Project path escapes its parent directory: %s",
-                               StringBuff(fspath));
+                    error_redirect = error_pagef(
+                        "Project path escapes its parent directory: %s",
+                        StringBuff(fspath));
                   } else if (!structcheck(StringBuff(tmpbuff))) {
                     FILE *fp;
 
@@ -2039,26 +2037,25 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
                           commandEnd = 1;
                         }
                       } else {
-                        set_errorf(
-                            &error_redirect,
+                        error_redirect = error_pagef(
                             "Unable to write %d bytes in the the init file %s",
                             count, StringBuff(fspath));
                       }
                       fclose(fp);
                     } else {
-                      set_errorf(&error_redirect,
-                                 "Unable to create the init file %s",
-                                 StringBuff(fspath));
+                      error_redirect =
+                          error_pagef("Unable to create the init file %s",
+                                      StringBuff(fspath));
                     }
                   } else {
-                    set_errorf(&error_redirect,
-                               "Unable to create the directory structure in %s",
-                               StringBuff(fspath));
+                    error_redirect = error_pagef(
+                        "Unable to create the directory structure in %s",
+                        StringBuff(fspath));
                   }
 
                 } else {
-                  set_errorf(&error_redirect, "Internal server error: unable "
-                                              "to fetch project name or path");
+                  error_redirect = error_pagef("Internal server error: unable "
+                                               "to fetch project name or path");
                 }
               }
             }

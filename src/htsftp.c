@@ -445,6 +445,12 @@ static void soc_close(T_SOC *soc) {
   *soc = INVALID_SOCKET;
 }
 
+/* deletesoc() that also invalidates, so the cleanup at done: skips it. */
+static void deletesoc_invalidate(T_SOC *soc) {
+  deletesoc(*soc);
+  *soc = INVALID_SOCKET;
+}
+
 /* htsblk_failf() for a permanent failure. */
 #define ftp_fail(R, ...)                                                       \
   do {                                                                         \
@@ -1129,8 +1135,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
               if (line[0] == '1') {
                 // OK
               } else {
-                deletesoc(soc_dat);
-                soc_dat = INVALID_SOCKET;
+                deletesoc_invalidate(&soc_dat);
                 //
                 ftp_fail(&back->r, "RETR command error: %s", linejmp(line));
               }
@@ -1138,8 +1143,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
 #if FTP_DEBUG
               printf("Data: unable to connect\n");
 #endif
-              deletesoc(soc_dat);
-              soc_dat = INVALID_SOCKET;
+              deletesoc_invalidate(&soc_dat);
               //
               ftp_fail(&back->r, "Unable to connect");
             }
@@ -1178,9 +1182,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
           } else {
             ftp_fail(&back->r, "PORT command error: %s", linejmp(line));
           }
-          /* invalidate, or the cleanup at done: re-closes a stale fd */
-          deletesoc(soc_servdat);
-          soc_servdat = INVALID_SOCKET;
+          deletesoc_invalidate(&soc_servdat);
         } else {
           ftp_fail(&back->r, "Unable to listen to a port");
         }
@@ -1273,9 +1275,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
           } else {
             ftp_fail(&back->r, "Unable to write file");
           }
-          /* invalidate, or the cleanup at done: re-closes a stale fd */
-          deletesoc(soc_dat);
-          soc_dat = INVALID_SOCKET;
+          deletesoc_invalidate(&soc_dat);
 
           // 226 Transfer complete?
           if (back->r.statuscode != -1) {

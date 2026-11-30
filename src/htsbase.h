@@ -91,12 +91,13 @@ static HTS_INLINE HTS_UNUSED int64_t hts_max_i64(int64_t a, int64_t b) {
 
 #ifndef _WIN32
 #undef Sleep
-/* Win32 Sleep() shim for POSIX; argument is milliseconds. */
+
+/* Win32 Sleep() for POSIX, in milliseconds. */
 static HTS_INLINE HTS_UNUSED void Sleep(int ms) {
-  if ((ms * 1000) % 1000000)
-    usleep((ms * 1000) % 1000000);
-  if ((ms * 1000) / 1000000)
-    sleep((ms * 1000) / 1000000);
+  if (ms % 1000 != 0)
+    usleep((ms % 1000) * 1000);
+  if (ms / 1000 != 0)
+    sleep(ms / 1000);
 }
 #endif
 

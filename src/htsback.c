@@ -1155,7 +1155,7 @@ static hts_boolean back_file_looks_text(FILE *fp, LLint sz) {
   return map[0] == 0 && !map_looks_binary(map, n) ? HTS_TRUE : HTS_FALSE;
 }
 
-/* s escaped for a cache txt index field, in a ring slot of opt. */
+/* Escape s for a cache txt index field, into a ring slot of opt. */
 static HTS_RING char *esc_url(httrackp *opt, const char *s) {
   return escape_check_url_addr(
       s, hts_buf_at(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt)));
