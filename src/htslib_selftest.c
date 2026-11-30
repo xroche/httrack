@@ -5224,6 +5224,19 @@ static const char *__cdecl cp_query3(t_hts_callbackarg *carg, httrackp *opt,
   return CHAIN_PREV(carg, query3)(CHAIN_PCARG, opt, question);
 }
 
+static int __cdecl cp_loop(t_hts_callbackarg *carg, httrackp *opt,
+                           lien_back *back, int back_max, int back_index,
+                           int lien_tot, int lien_ntot, int stat_time,
+                           hts_stat_struct *stats) {
+  return CHAIN_PREV(carg, loop)(CHAIN_PCARG, opt, back, back_max, back_index,
+                                lien_tot, lien_ntot, stat_time, stats);
+}
+
+static void __cdecl cp_pause(t_hts_callbackarg *carg, httrackp *opt,
+                             const char *lockfile) {
+  CHAIN_PREV(carg, pause)(CHAIN_PCARG, opt, lockfile);
+}
+
 static int __cdecl cp_check_link(t_hts_callbackarg *carg, httrackp *opt,
                                  const char *adr, const char *fil, int status) {
   return CHAIN_PREV(carg, check_link)(CHAIN_PCARG, opt, adr, fil, status);
@@ -5293,29 +5306,34 @@ static int st_chainprev(httrackp *unused, int argc, char **argv) {
   char html[] = "<html></html>", link[] = "x.html", save[] = "x.html";
   char *page = html;
   int len = (int) strlen(html);
-  static const char *const names[] = {"init",
-                                      "free",
-                                      "start",
-                                      "end",
-                                      "change-options",
-                                      "preprocess-html",
-                                      "postprocess-html",
-                                      "check-html",
-                                      "query",
-                                      "query2",
-                                      "query3",
-                                      "loop",
-                                      "check-link",
-                                      "check-mime",
-                                      "pause",
-                                      "save-file",
-                                      "save-file2",
-                                      "link-detected",
-                                      "link-detected2",
-                                      "transfer-status",
-                                      "save-name",
-                                      "send-header",
-                                      "receive-header"};
+
+  /* Each named slot gets the hook that is chained below onto its field. */
+  const struct {
+    const char *name;
+    uintptr_t fun;
+  } hooks[] = {{"init", (uintptr_t) cp_init},
+               {"free", (uintptr_t) cp_uninit},
+               {"start", (uintptr_t) cp_start},
+               {"end", (uintptr_t) cp_end},
+               {"change-options", (uintptr_t) cp_chopt},
+               {"preprocess-html", (uintptr_t) cp_preprocess},
+               {"postprocess-html", (uintptr_t) cp_postprocess},
+               {"check-html", (uintptr_t) cp_check_html},
+               {"query", (uintptr_t) cp_query},
+               {"query2", (uintptr_t) cp_query2},
+               {"query3", (uintptr_t) cp_query3},
+               {"loop", (uintptr_t) cp_loop},
+               {"check-link", (uintptr_t) cp_check_link},
+               {"check-mime", (uintptr_t) cp_check_mime},
+               {"pause", (uintptr_t) cp_pause},
+               {"save-file", (uintptr_t) cp_filesave},
+               {"save-file2", (uintptr_t) cp_filesave2},
+               {"link-detected", (uintptr_t) cp_linkdetected},
+               {"link-detected2", (uintptr_t) cp_linkdetected2},
+               {"transfer-status", (uintptr_t) cp_xfrstatus},
+               {"save-name", (uintptr_t) cp_savename},
+               {"send-header", (uintptr_t) cp_sendhead},
+               {"receive-header", (uintptr_t) cp_receivehead}};
   size_t i;
 
   (void) unused;
@@ -5323,8 +5341,8 @@ static int st_chainprev(httrackp *unused, int argc, char **argv) {
   (void) argv;
   assertf(opt != NULL);
   assertf(!HAS_CALLBACK(opt, query2) && !HAS_CALLBACK(opt, query3));
-  for (i = 0; i < sizeof(names) / sizeof(names[0]); i++)
-    assertf(htswrap_read(opt, names[i]) == 0);
+  for (i = 0; i < sizeof(hooks) / sizeof(hooks[0]); i++)
+    assertf(htswrap_read(opt, hooks[i].name) == 0);
 
   CHAIN_FUNCTION(opt, init, cp_init, NULL);
   CHAIN_FUNCTION(opt, uninit, cp_uninit, NULL);
@@ -5337,8 +5355,10 @@ static int st_chainprev(httrackp *unused, int argc, char **argv) {
   CHAIN_FUNCTION(opt, query, cp_query, NULL);
   CHAIN_FUNCTION(opt, query2, cp_query2, NULL);
   CHAIN_FUNCTION(opt, query3, cp_query3, NULL);
+  CHAIN_FUNCTION(opt, loop, cp_loop, NULL);
   CHAIN_FUNCTION(opt, check_link, cp_check_link, NULL);
   CHAIN_FUNCTION(opt, check_mime, cp_check_mime, NULL);
+  CHAIN_FUNCTION(opt, pause, cp_pause, NULL);
   CHAIN_FUNCTION(opt, filesave, cp_filesave, NULL);
   CHAIN_FUNCTION(opt, filesave2, cp_filesave2, NULL);
   CHAIN_FUNCTION(opt, linkdetected, cp_linkdetected, NULL);
@@ -5348,7 +5368,12 @@ static int st_chainprev(httrackp *unused, int argc, char **argv) {
   CHAIN_FUNCTION(opt, sendhead, cp_sendhead, NULL);
   CHAIN_FUNCTION(opt, receivehead, cp_receivehead, NULL);
   assertf(HAS_CALLBACK(opt, query2) && HAS_CALLBACK(opt, query3));
-  assertf(htswrap_read(opt, "check-link") == (uintptr_t) cp_check_link);
+  for (i = 0; i < sizeof(hooks) / sizeof(hooks[0]); i++)
+    assertf(htswrap_read(opt, hooks[i].name) == hooks[i].fun);
+  /* These slots have no string name. */
+  assertf(htswrap_add(opt, "detect", (void *) cp_check_link) != 0);
+  assertf(htswrap_add(opt, "parse", (void *) cp_check_link) != 0);
+  assertf(htswrap_add(opt, "extsavename", (void *) cp_check_link) != 0);
 
   RUN_CALLBACK_NOARG(opt, init);
   assertf(RUN_CALLBACK0(opt, start) == 1);
