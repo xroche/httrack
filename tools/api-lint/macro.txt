@@ -86,7 +86,6 @@ src/htsdefines.h: HTS_PANIC_PRINTF: holds statements outside do { } while (0)
 src/htsdefines.h: HTS_PANIC_PRINTF: uses free name opt
 src/htsdefines.h: HT_PRINT: holds statements outside do { } while (0)
 src/htsdefines.h: HT_PRINT: uses free name opt
-src/htsdns_selftest.c: CHECK: uses free name failures
 src/htsfilters_selftest.c: ADDURL_CHECK: uses free name failed
 src/htsfilters_selftest.c: REFUSED: uses free name atcap
 src/htsfilters_selftest.c: REFUSED: uses free name filptr
