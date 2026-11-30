@@ -962,8 +962,6 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
   char BIGSTK buffer_headers[16384];
   buff_struct hdr = {buffer_headers, sizeof(buffer_headers), 0};
   http_header_span slots[HDR_COUNT];
-#define HDR_OPEN(h) (slots[h].start = hdr.pos)
-#define HDR_CLOSE(h) (slots[h].end = hdr.pos)
 
   int direct_url = 0;           // ne pas analyser l'url (exemple: ftp://)
   const char *search_tag = NULL;
@@ -1129,21 +1127,21 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
                                                      : "http://";
 
         /* one escape per piece, so neither can outgrow its own source buffer */
-        HDR_OPEN(HDR_REFERER);
+        slots[HDR_REFERER].start = hdr.pos;
         print_buffer(&hdr, "Referer: %s%s", scheme,
                      escape_check_url_addr(
                          jump_identification_const(referer_adr), HTS_BUF(esc)));
         print_buffer(&hdr, "%s" H_CRLF,
                      escape_check_url_addr(referer_fil, HTS_BUF(esc)));
-        HDR_CLOSE(HDR_REFERER);
+        slots[HDR_REFERER].end = hdr.pos;
       }
     }
     // HTTP field: referer
     else if (strnotempty(retour->req.referer) &&
              !http_headers_have_field(custom, "Referer")) {
-      HDR_OPEN(HDR_REFERER);
+      slots[HDR_REFERER].start = hdr.pos;
       print_buffer(&hdr, "Referer: %s" H_CRLF, retour->req.referer);
-      HDR_CLOSE(HDR_REFERER);
+      slots[HDR_REFERER].end = hdr.pos;
     }
     // POST?
     if (mode == 0) {            // GET!
@@ -1151,19 +1149,19 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
         body_len =
             strlen(unescape_http(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
                                  search_tag + strlen(POSTTOK) + 1));
-        HDR_OPEN(HDR_CONTENT_LENGTH);
+        slots[HDR_CONTENT_LENGTH].start = hdr.pos;
         print_buffer(&hdr, "Content-length: %d" H_CRLF, (int) body_len);
-        HDR_CLOSE(HDR_CONTENT_LENGTH);
+        slots[HDR_CONTENT_LENGTH].end = hdr.pos;
       }
     }
     // keep-alive reuses the socket
-    HDR_OPEN(HDR_CONNECTION);
+    slots[HDR_CONNECTION].start = hdr.pos;
     if (retour->req.http11 && !retour->req.nokeepalive) {
       print_buffer(&hdr, "Connection: keep-alive" H_CRLF);
     } else {
       print_buffer(&hdr, "Connection: close" H_CRLF);
     }
-    HDR_CLOSE(HDR_CONNECTION);
+    slots[HDR_CONNECTION].end = hdr.pos;
 
     {
       const char *real_adr = jump_identification_const(adr);
@@ -1171,18 +1169,18 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
       // Mandatory per RFC2616
       if (!direct_url &&
           !http_headers_have_field(custom, "Host")) { // not ftp:// for example
-        HDR_OPEN(HDR_HOST);
+        slots[HDR_HOST].start = hdr.pos;
         print_buffer(&hdr, "Host: %s" H_CRLF,
                      escape_check_url_addr(real_adr, HTS_BUF(esc)));
-        HDR_CLOSE(HDR_HOST);
+        slots[HDR_HOST].end = hdr.pos;
       }
 
       // HTTP field: from
       if (strnotempty(retour->req.from) &&
           !http_headers_have_field(custom, "From")) { // HTTP from
-        HDR_OPEN(HDR_FROM);
+        slots[HDR_FROM].start = hdr.pos;
         print_buffer(&hdr, "From: %s" H_CRLF, retour->req.from);
-        HDR_CLOSE(HDR_FROM);
+        slots[HDR_FROM].end = hdr.pos;
       }
 
       /* HTTPS only, and only beside the User-Agent the hints come from. */
@@ -1193,20 +1191,20 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
 
         if (hts_client_hints_of(retour->req.user_agent, &ch)) {
           if (!http_headers_have_field(custom, "Sec-CH-UA")) {
-            HDR_OPEN(HDR_CH_UA);
+            slots[HDR_CH_UA].start = hdr.pos;
             print_buffer(&hdr, "sec-ch-ua: %s" H_CRLF, ch.ua);
-            HDR_CLOSE(HDR_CH_UA);
+            slots[HDR_CH_UA].end = hdr.pos;
           }
           if (!http_headers_have_field(custom, "Sec-CH-UA-Mobile")) {
-            HDR_OPEN(HDR_CH_UA_MOBILE);
+            slots[HDR_CH_UA_MOBILE].start = hdr.pos;
             print_buffer(&hdr, "sec-ch-ua-mobile: ?%d" H_CRLF,
                          ch.mobile ? 1 : 0);
-            HDR_CLOSE(HDR_CH_UA_MOBILE);
+            slots[HDR_CH_UA_MOBILE].end = hdr.pos;
           }
           if (!http_headers_have_field(custom, "Sec-CH-UA-Platform")) {
-            HDR_OPEN(HDR_CH_UA_PLATFORM);
+            slots[HDR_CH_UA_PLATFORM].start = hdr.pos;
             print_buffer(&hdr, "sec-ch-ua-platform: %s" H_CRLF, ch.platform);
-            HDR_CLOSE(HDR_CH_UA_PLATFORM);
+            slots[HDR_CH_UA_PLATFORM].end = hdr.pos;
           }
         }
       }
@@ -1216,16 +1214,16 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
       if (sent_fetch != NULL && hts_fetch_is_navigation(sent_fetch->dest) &&
           hts_request_is_secure(retour) &&
           !http_headers_have_field(custom, "Upgrade-Insecure-Requests")) {
-        HDR_OPEN(HDR_UPGRADE_INSECURE);
+        slots[HDR_UPGRADE_INSECURE].start = hdr.pos;
         print_buffer(&hdr, "Upgrade-Insecure-Requests: 1" H_CRLF);
-        HDR_CLOSE(HDR_UPGRADE_INSECURE);
+        slots[HDR_UPGRADE_INSECURE].end = hdr.pos;
       }
 
       if (retour->req.user_agent_send && strnotempty(retour->req.user_agent) &&
           !http_headers_have_field(custom, "User-Agent")) {
-        HDR_OPEN(HDR_USER_AGENT);
+        slots[HDR_USER_AGENT].start = hdr.pos;
         print_buffer(&hdr, "User-Agent: %s" H_CRLF, retour->req.user_agent);
-        HDR_CLOSE(HDR_USER_AGENT);
+        slots[HDR_USER_AGENT].end = hdr.pos;
       }
 
       /* dest comes from fetch, so a KIND= entry applies without Sec-Fetch-*. */
@@ -1241,37 +1239,37 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
                                                  : HTS_FETCH_DEST_UNKNOWN,
                                    family, HTS_BUF(accept_buf));
         if (strnotempty(accept) && !http_headers_have_field(custom, "Accept")) {
-          HDR_OPEN(HDR_ACCEPT);
+          slots[HDR_ACCEPT].start = hdr.pos;
           print_buffer(&hdr, "Accept: %s" H_CRLF, accept);
-          HDR_CLOSE(HDR_ACCEPT);
+          slots[HDR_ACCEPT].end = hdr.pos;
         }
         hts_mutexrelease(&opt->state.lock);
       }
 
       if (sent_fetch != NULL) {
         if (!http_headers_have_field(custom, "Sec-Fetch-Site")) {
-          HDR_OPEN(HDR_FETCH_SITE);
+          slots[HDR_FETCH_SITE].start = hdr.pos;
           print_buffer(&hdr, "Sec-Fetch-Site: %s" H_CRLF,
                        hts_fetch_site_name(sent_fetch->site));
-          HDR_CLOSE(HDR_FETCH_SITE);
+          slots[HDR_FETCH_SITE].end = hdr.pos;
         }
         if (!http_headers_have_field(custom, "Sec-Fetch-Mode")) {
-          HDR_OPEN(HDR_FETCH_MODE);
+          slots[HDR_FETCH_MODE].start = hdr.pos;
           print_buffer(&hdr, "Sec-Fetch-Mode: %s" H_CRLF,
                        hts_fetch_mode_name(sent_fetch));
-          HDR_CLOSE(HDR_FETCH_MODE);
+          slots[HDR_FETCH_MODE].end = hdr.pos;
         }
         if (sent_fetch->user &&
             !http_headers_have_field(custom, "Sec-Fetch-User")) {
-          HDR_OPEN(HDR_FETCH_USER);
+          slots[HDR_FETCH_USER].start = hdr.pos;
           print_buffer(&hdr, "Sec-Fetch-User: ?1" H_CRLF);
-          HDR_CLOSE(HDR_FETCH_USER);
+          slots[HDR_FETCH_USER].end = hdr.pos;
         }
         if (!http_headers_have_field(custom, "Sec-Fetch-Dest")) {
-          HDR_OPEN(HDR_FETCH_DEST);
+          slots[HDR_FETCH_DEST].start = hdr.pos;
           print_buffer(&hdr, "Sec-Fetch-Dest: %s" H_CRLF,
                        hts_fetch_dest_name(sent_fetch->dest));
-          HDR_CLOSE(HDR_FETCH_DEST);
+          slots[HDR_FETCH_DEST].end = hdr.pos;
         }
       }
 
@@ -1282,9 +1280,9 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
 
         if (family != HTS_BROWSER_NONE && !opt->lang_given)
           lang = HTS_ACCEPT_LANGUAGE_BROWSER;
-        HDR_OPEN(HDR_ACCEPT_LANGUAGE);
+        slots[HDR_ACCEPT_LANGUAGE].start = hdr.pos;
         print_buffer(&hdr, "Accept-Language: %s" H_CRLF, lang);
-        HDR_CLOSE(HDR_ACCEPT_LANGUAGE);
+        slots[HDR_ACCEPT_LANGUAGE].end = hdr.pos;
       }
 
       // Compression accepted ?
@@ -1293,11 +1291,11 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
         hts_boolean compressible =
             (!retour->req.range_used && !retour->req.nocompression);
 
-        HDR_OPEN(HDR_ACCEPT_ENCODING);
+        slots[HDR_ACCEPT_ENCODING].start = hdr.pos;
         print_buffer(
             &hdr, "Accept-Encoding: %s" H_CRLF,
             hts_acceptencoding(compressible, hts_request_is_secure(retour)));
-        HDR_CLOSE(HDR_ACCEPT_ENCODING);
+        slots[HDR_ACCEPT_ENCODING].end = hdr.pos;
       }
 
       /* Chrome sends a cors request's Origin even same-origin, Firefox only
@@ -1314,9 +1312,9 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
         if (from != NULL && hts_fetch_origin(from, HTS_BUF(origin)) &&
             (family == HTS_BROWSER_CHROME ||
              hts_fetch_site_of(from, adr) != HTS_FETCH_SITE_SAME_ORIGIN)) {
-          HDR_OPEN(HDR_ORIGIN);
+          slots[HDR_ORIGIN].start = hdr.pos;
           print_buffer(&hdr, "Origin: %s" H_CRLF, origin);
-          HDR_CLOSE(HDR_ORIGIN);
+          slots[HDR_ORIGIN].end = hdr.pos;
         }
       }
 
@@ -1338,8 +1336,6 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
                          hdr.buffer + h->start);
         }
       }
-#undef HDR_OPEN
-#undef HDR_CLOSE
       /* Authentification */
       {
         char autorisation[1100];
@@ -6102,66 +6098,65 @@ const t_hts_htmlcheck_callbacks default_callbacks = {
   {htsdefault_parse, NULL}
 };
 
-#define CALLBACK_OP(CB, NAME, OPERATION, S, FUN) do {   \
-  if (strcmp(NAME, S) == 0) {                           \
-    OPERATION(t_hts_htmlcheck_ ##FUN, (CB)->FUN.fun);   \
-  }                                                     \
-} while(0)
+/* The string name of each slot, see htsdefines.h. */
+static const struct {
+  const char *name;
+  size_t offset;
+} callback_names[] = {
+    {"init", offsetof(t_hts_htmlcheck_callbacks, init)},
+    {"free", offsetof(t_hts_htmlcheck_callbacks, uninit)},
+    {"start", offsetof(t_hts_htmlcheck_callbacks, start)},
+    {"end", offsetof(t_hts_htmlcheck_callbacks, end)},
+    {"change-options", offsetof(t_hts_htmlcheck_callbacks, chopt)},
+    {"preprocess-html", offsetof(t_hts_htmlcheck_callbacks, preprocess)},
+    {"postprocess-html", offsetof(t_hts_htmlcheck_callbacks, postprocess)},
+    {"check-html", offsetof(t_hts_htmlcheck_callbacks, check_html)},
+    {"query", offsetof(t_hts_htmlcheck_callbacks, query)},
+    {"query2", offsetof(t_hts_htmlcheck_callbacks, query2)},
+    {"query3", offsetof(t_hts_htmlcheck_callbacks, query3)},
+    {"loop", offsetof(t_hts_htmlcheck_callbacks, loop)},
+    {"check-link", offsetof(t_hts_htmlcheck_callbacks, check_link)},
+    {"check-mime", offsetof(t_hts_htmlcheck_callbacks, check_mime)},
+    {"pause", offsetof(t_hts_htmlcheck_callbacks, pause)},
+    {"save-file", offsetof(t_hts_htmlcheck_callbacks, filesave)},
+    {"save-file2", offsetof(t_hts_htmlcheck_callbacks, filesave2)},
+    {"link-detected", offsetof(t_hts_htmlcheck_callbacks, linkdetected)},
+    {"link-detected2", offsetof(t_hts_htmlcheck_callbacks, linkdetected2)},
+    {"transfer-status", offsetof(t_hts_htmlcheck_callbacks, xfrstatus)},
+    {"save-name", offsetof(t_hts_htmlcheck_callbacks, savename)},
+    {"send-header", offsetof(t_hts_htmlcheck_callbacks, sendhead)},
+    {"receive-header", offsetof(t_hts_htmlcheck_callbacks, receivehead)}};
 
-#define DISPATCH_CALLBACK(CB, NAME, OPERATION) do { \
-  CALLBACK_OP(CB, NAME, OPERATION, "init", init); \
-  CALLBACK_OP(CB, NAME, OPERATION, "free", uninit); \
-  CALLBACK_OP(CB, NAME, OPERATION, "start", start); \
-  CALLBACK_OP(CB, NAME, OPERATION, "end", end); \
-  CALLBACK_OP(CB, NAME, OPERATION, "change-options", chopt); \
-  CALLBACK_OP(CB, NAME, OPERATION, "preprocess-html", preprocess); \
-  CALLBACK_OP(CB, NAME, OPERATION, "postprocess-html", postprocess); \
-  CALLBACK_OP(CB, NAME, OPERATION, "check-html", check_html); \
-  CALLBACK_OP(CB, NAME, OPERATION, "query", query); \
-  CALLBACK_OP(CB, NAME, OPERATION, "query2", query2); \
-  CALLBACK_OP(CB, NAME, OPERATION, "query3", query3); \
-  CALLBACK_OP(CB, NAME, OPERATION, "loop", loop); \
-  CALLBACK_OP(CB, NAME, OPERATION, "check-link", check_link); \
-  CALLBACK_OP(CB, NAME, OPERATION, "check-mime", check_mime); \
-  CALLBACK_OP(CB, NAME, OPERATION, "pause", pause); \
-  CALLBACK_OP(CB, NAME, OPERATION, "save-file", filesave); \
-  CALLBACK_OP(CB, NAME, OPERATION, "save-file2", filesave2); \
-  CALLBACK_OP(CB, NAME, OPERATION, "link-detected", linkdetected); \
-  CALLBACK_OP(CB, NAME, OPERATION, "link-detected2", linkdetected2); \
-  CALLBACK_OP(CB, NAME, OPERATION, "transfer-status", xfrstatus); \
-  CALLBACK_OP(CB, NAME, OPERATION, "save-name", savename); \
-  CALLBACK_OP(CB, NAME, OPERATION, "send-header", sendhead); \
-  CALLBACK_OP(CB, NAME, OPERATION, "receive-header", receivehead); \
-} while(0)
+/* NAME's index in the flat slot array, or -1 when no slot has that name. */
+static int callback_index(const char *name) {
+  size_t i;
+
+  for (i = 0; i < sizeof(callback_names) / sizeof(callback_names[0]); i++)
+    if (strcmp(name, callback_names[i].name) == 0)
+      return (int) (callback_names[i].offset /
+                    sizeof(t_hts_htmlcheck_callbacks_item));
+  return -1;
+}
 
 static void *callback_slot(const t_hts_htmlcheck_callbacks *callbacks,
-                           const char *name);
+                           const char *name) {
+  const int i = callback_index(name);
+
+  return i >= 0 ? ((const t_hts_htmlcheck_callbacks_item *) callbacks)[i].fun
+                : NULL;
+}
 
 int hts_set_callback(t_hts_htmlcheck_callbacks * callbacks, const char *name,
                      void *function) {
-  int error = 1;
+  const int i = callback_index(name);
 
   /* NULL restores the engine default, so a later chain never gets a NULL prev.
    */
   if (function == NULL)
     function = callback_slot(&default_callbacks, name);
-#define CALLBACK_OPERATION(TYPE, FUNCTION) do { \
-    FUNCTION = (TYPE) function;                 \
-    error = 0;                                  \
-  } while(0)
-  DISPATCH_CALLBACK(callbacks, name, CALLBACK_OPERATION);
-#undef CALLBACK_OPERATION
-  return error;
-}
-
-static void *callback_slot(const t_hts_htmlcheck_callbacks *callbacks,
-                           const char *name) {
-#define CALLBACK_OPERATION(TYPE, FUNCTION) do { \
-    return (void*) FUNCTION;                    \
-  } while(0)
-  DISPATCH_CALLBACK(callbacks, name, CALLBACK_OPERATION);
-#undef CALLBACK_OPERATION
-  return NULL;
+  if (i >= 0)
+    ((t_hts_htmlcheck_callbacks_item *) callbacks)[i].fun = function;
+  return i < 0;
 }
 
 void *hts_get_callback(t_hts_htmlcheck_callbacks *callbacks, const char *name) {

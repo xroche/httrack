@@ -37,38 +37,9 @@ src/htsglobal.h: minimum: evaluates B twice
 src/htslib.c: ADD_CHAR: uses free name dest
 src/htslib.c: ADD_CHAR: uses free name j
 src/htslib.c: ADD_CHAR: uses free name size
-src/htslib.c: CALLBACK_OPERATION: uses free name error
-src/htslib.c: CALLBACK_OPERATION: uses free name function
 src/htslib.c: DECLARE_APPEND_ESCAPE_VERSION: holds statements outside do { } while (0)
 src/htslib.c: DECLARE_INPLACE_ESCAPE_VERSION: holds statements outside do { } while (0)
 src/htslib.c: DECLARE_NON_CONST_VERSION: holds statements outside do { } while (0)
-src/htslib.c: DISPATCH_CALLBACK: uses free name check_html
-src/htslib.c: DISPATCH_CALLBACK: uses free name check_link
-src/htslib.c: DISPATCH_CALLBACK: uses free name check_mime
-src/htslib.c: DISPATCH_CALLBACK: uses free name chopt
-src/htslib.c: DISPATCH_CALLBACK: uses free name end
-src/htslib.c: DISPATCH_CALLBACK: uses free name filesave
-src/htslib.c: DISPATCH_CALLBACK: uses free name filesave2
-src/htslib.c: DISPATCH_CALLBACK: uses free name init
-src/htslib.c: DISPATCH_CALLBACK: uses free name linkdetected
-src/htslib.c: DISPATCH_CALLBACK: uses free name linkdetected2
-src/htslib.c: DISPATCH_CALLBACK: uses free name loop
-src/htslib.c: DISPATCH_CALLBACK: uses free name pause
-src/htslib.c: DISPATCH_CALLBACK: uses free name postprocess
-src/htslib.c: DISPATCH_CALLBACK: uses free name preprocess
-src/htslib.c: DISPATCH_CALLBACK: uses free name query
-src/htslib.c: DISPATCH_CALLBACK: uses free name query2
-src/htslib.c: DISPATCH_CALLBACK: uses free name query3
-src/htslib.c: DISPATCH_CALLBACK: uses free name receivehead
-src/htslib.c: DISPATCH_CALLBACK: uses free name savename
-src/htslib.c: DISPATCH_CALLBACK: uses free name sendhead
-src/htslib.c: DISPATCH_CALLBACK: uses free name start
-src/htslib.c: DISPATCH_CALLBACK: uses free name uninit
-src/htslib.c: DISPATCH_CALLBACK: uses free name xfrstatus
-src/htslib.c: HDR_CLOSE: uses free name hdr
-src/htslib.c: HDR_CLOSE: uses free name slots
-src/htslib.c: HDR_OPEN: uses free name hdr
-src/htslib.c: HDR_OPEN: uses free name slots
 src/htsname.c: ADD_STANDARD_NAME: holds statements outside do { } while (0)
 src/htsname.c: ADD_STANDARD_NAME: uses free name afs
 src/htsname.c: ADD_STANDARD_NAME: uses free name buff
