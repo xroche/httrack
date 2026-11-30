@@ -40,17 +40,10 @@ src/htsbundle.c: BUNDLE_FAIL: uses free name err
 src/htsbundle.c: PASTE_FAIL: uses free name done
 src/htsbundle.c: PASTE_FAIL: uses free name ok
 src/htsbundle.c: PASTE_FAIL: uses free name result
-src/htscache_selftest.c: CHECK_STR: uses free name adr
-src/htscache_selftest.c: CHECK_STR: uses free name fail
-src/htscache_selftest.c: CHECK_STR: uses free name fil
-src/htscache_selftest.c: CHECK_STR: uses free name selftest_tag
-src/htscache_selftest.c: JSON_IS: uses free name err
-src/htscache_selftest.c: JSON_IS: uses free name out
 src/htscachecodec.h: ZIP_FIELD_INT: uses free name LLintP
 src/htscachecodec.h: ZIP_FIELD_INT_FORCE: uses free name LLintP
 src/htscharset.c: ADD_BYTE: uses free name dest
 src/htscharset.c: FREE_BUFFER: uses free name dest
-src/htscookie_selftest.c: HC_FAIL: uses free name err
 src/htscookie_selftest.c: ROWS: holds statements outside do { } while (0)
 src/htscore.c: LOAD_IN_MEMORY_IF_NECESSARY: uses free name is_loaded_from_file
 src/htscore.c: LOAD_IN_MEMORY_IF_NECESSARY: uses free name opt
@@ -87,21 +80,6 @@ src/htsdefines.h: HTS_PANIC_PRINTF: uses free name opt
 src/htsdefines.h: HT_PRINT: holds statements outside do { } while (0)
 src/htsdefines.h: HT_PRINT: uses free name opt
 src/htsdns_selftest.c: CHECK: uses free name failures
-src/htsfilters_selftest.c: ADDURL_CHECK: uses free name failed
-src/htsfilters_selftest.c: REFUSED: uses free name atcap
-src/htsfilters_selftest.c: REFUSED: uses free name filptr
-src/htsfilters_selftest.c: REFUSED: uses free name filters
-src/htsfilters_selftest.c: REFUSED: uses free name taken
-src/htsfilters_selftest.c: REFUSED: uses free name verdict
-src/htsfilters_selftest.c: REFUSED: uses free name warned
-src/htsfilters_selftest.c: TRY: uses free name filptr
-src/htsfilters_selftest.c: TRY: uses free name filters
-src/htsfilters_selftest.c: TRY: uses free name line
-src/htsfilters_selftest.c: TRY: uses free name opt
-src/htsfilters_selftest.c: TRY: uses free name subject
-src/htsfilters_selftest.c: TRY: uses free name taken
-src/htsfilters_selftest.c: TRY: uses free name verdict
-src/htsfilters_selftest.c: TRY: uses free name warned
 src/htsftp.c: _T_SOC_close: evaluates soc twice
 src/htsftp.c: ftp_fail: evaluates R twice
 src/htsglobal.h: maximum: evaluates A twice
@@ -109,7 +87,6 @@ src/htsglobal.h: maximum: evaluates B twice
 src/htsglobal.h: minimum: evaluates A twice
 src/htsglobal.h: minimum: evaluates B twice
 src/htsglobal.h: strnotempty: evaluates A twice
-src/htsheader_selftest.c: GATE_CHECK: uses free name err
 src/htslib.c: ADD_CHAR: uses free name dest
 src/htslib.c: ADD_CHAR: uses free name j
 src/htslib.c: ADD_CHAR: uses free name size
@@ -196,9 +173,6 @@ src/htsname.c: TMPL_FLUSH: uses free name afs
 src/htsname.c: TMPL_FLUSH: uses free name tmpltail
 src/htsname.c: TMPL_TAILC: uses free name tmpltail
 src/htsname.c: TMPL_TAILN: uses free name tmpltail
-src/htsname_selftest.c: EQ: uses free name opt
-src/htsname_selftest.c: EQ: uses free name opt
-src/htsname_selftest.c: SAME: uses free name opt
 src/htsnet.h: SOCaddr_copy_SOCaddr: evaluates src twice
 src/htsopt_selftest.c: EXPANDS: uses free name got
 src/htsopt_selftest.c: EXPANDS: uses free name used
