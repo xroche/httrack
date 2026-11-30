@@ -440,16 +440,23 @@ void launch_ftp(FTPDownloadStruct * params) {
 }
 
 // closes and invalidates, for run_launch_ftp's single cleanup
-#define _T_SOC_close(soc)                                                      \
-  do {                                                                         \
-    hts_closesocket(soc);                                                      \
-    soc = INVALID_SOCKET;                                                      \
-  } while (0)
+static void soc_close(T_SOC *soc) {
+  hts_closesocket(*soc);
+  *soc = INVALID_SOCKET;
+}
+
+/* deletesoc() that also invalidates, so the cleanup at done: skips it. */
+static void deletesoc_invalidate(T_SOC *soc) {
+  deletesoc(*soc);
+  *soc = INVALID_SOCKET;
+}
+
 /* htsblk_failf() for a permanent failure. */
 #define ftp_fail(R, ...)                                                       \
   do {                                                                         \
-    htsblk_failf((R), __VA_ARGS__);                                            \
-    (R)->statuscode = STATUSCODE_INVALID;                                      \
+    htsblk *const ftp_fail_r = (R);                                            \
+    htsblk_failf(ftp_fail_r, __VA_ARGS__);                                     \
+    ftp_fail_r->statuscode = STATUSCODE_INVALID;                               \
   } while (0)
 
 /* Read a reply. A read failure fails the transfer, never reaching a parser. */
@@ -1128,8 +1135,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
               if (line[0] == '1') {
                 // OK
               } else {
-                deletesoc(soc_dat);
-                soc_dat = INVALID_SOCKET;
+                deletesoc_invalidate(&soc_dat);
                 //
                 ftp_fail(&back->r, "RETR command error: %s", linejmp(line));
               }
@@ -1137,8 +1143,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
 #if FTP_DEBUG
               printf("Data: unable to connect\n");
 #endif
-              deletesoc(soc_dat);
-              soc_dat = INVALID_SOCKET;
+              deletesoc_invalidate(&soc_dat);
               //
               ftp_fail(&back->r, "Unable to connect");
             }
@@ -1177,9 +1182,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
           } else {
             ftp_fail(&back->r, "PORT command error: %s", linejmp(line));
           }
-          /* invalidate, or the cleanup at done: re-closes a stale fd */
-          deletesoc(soc_servdat);
-          soc_servdat = INVALID_SOCKET;
+          deletesoc_invalidate(&soc_servdat);
         } else {
           ftp_fail(&back->r, "Unable to listen to a port");
         }
@@ -1272,9 +1275,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
           } else {
             ftp_fail(&back->r, "Unable to write file");
           }
-          /* invalidate, or the cleanup at done: re-closes a stale fd */
-          deletesoc(soc_dat);
-          soc_dat = INVALID_SOCKET;
+          deletesoc_invalidate(&soc_dat);
 
           // 226 Transfer complete?
           if (back->r.statuscode != -1) {
@@ -1318,11 +1319,11 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
   }
 done:
   if (soc_ctl != INVALID_SOCKET)
-    _T_SOC_close(soc_ctl);
+    soc_close(&soc_ctl);
   if (soc_servdat != INVALID_SOCKET)
-    _T_SOC_close(soc_servdat);
+    soc_close(&soc_servdat);
   if (soc_dat != INVALID_SOCKET)
-    _T_SOC_close(soc_dat);
+    soc_close(&soc_dat);
 }
 
 /* Listen on this host's own address for an active-mode data connection, and

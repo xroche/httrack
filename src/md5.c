@@ -26,11 +26,13 @@ static void MD5Transform(uint32 buf[4], uint32 const in[16]);
 /*
 * Note: this code is harmless on little-endian machines.
 */
-#define byteSwap(a, b) do { \
-  a ^= b; \
-  b ^= a; \
-  a ^= b; \
-} while(0)
+static void byteSwap(unsigned char *a, unsigned char *b) {
+  const unsigned char t = *a;
+
+  *a = *b;
+  *b = t;
+}
+
 static void byteReverse(unsigned char *buf, unsigned longs) {
   /*uint32 t; */
   do {
@@ -39,8 +41,8 @@ static void byteReverse(unsigned char *buf, unsigned longs) {
        ((unsigned) buf[1] << 8 | buf[0]);
        *(uint32 *) buf = t;
      */
-    byteSwap(buf[0], buf[3]);
-    byteSwap(buf[1], buf[2]);
+    byteSwap(&buf[0], &buf[3]);
+    byteSwap(&buf[1], &buf[2]);
     buf += 4;
   } while(--longs);
 }
