@@ -853,9 +853,9 @@ static void mirror_module_stre(htsmoduleStructExtended *stre,
   stre->store_errpage_ = store_errpage;
 }
 
-/* Read back a body back_finalize() left on disk, so it can be parsed.
-   Returns HTS_TRUE when a load was attempted, even a failed one. */
-static hts_boolean load_body_from_file(httrackp *opt, int ptr, htsblk *r,
+/* Load a body that was saved straight to disk, so it can be parsed.
+   Returns HTS_TRUE when r holds the file. */
+static hts_boolean load_body_from_disk(httrackp *opt, int ptr, htsblk *r,
                                        int store_errpage) {
   if (!may_be_hypertext_mime(opt, r->contenttype, urlfil()) ||
       heap(ptr)->depth <= 0 || r->adr != NULL || r->size <= 0 ||
@@ -871,7 +871,7 @@ static hts_boolean load_body_from_file(httrackp *opt, int ptr, htsblk *r,
     hts_log_print(opt, LOG_ERROR, "File could not be loaded for parsing: %s%s",
                   adr_nologin(opt, urladr()), urlfil());
   }
-  return HTS_TRUE;
+  return r->adr != NULL;
 }
 
 int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
@@ -1514,7 +1514,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     int error = 0;              // si error alors sauter
     int store_errpage = 0;      // c'est une erreur mais on enregistre le html
     int is_binary = 0;          // is a binary file
-    /* has been loaded from a file (implies is_write=1) */
+    /* body read back from disk (implies is_write=1) */
     hts_boolean is_loaded_from_file = HTS_FALSE;
     char BIGSTK loc[HTS_LOCATION_SIZE]; // redirect target
 
@@ -1669,7 +1669,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
         }
 
         /* Load file and decode if necessary, before content-binary check. (3.43) */
-        if (load_body_from_file(opt, ptr, &r, store_errpage))
+        if (load_body_from_disk(opt, ptr, &r, store_errpage))
           is_loaded_from_file = HTS_TRUE;
 
         // ------------------------------------
@@ -1774,7 +1774,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     if (!error) {
 
       /* Load file and decode if necessary, after redirect check. */
-      if (load_body_from_file(opt, ptr, &r, store_errpage))
+      if (load_body_from_disk(opt, ptr, &r, store_errpage))
         is_loaded_from_file = HTS_TRUE;
 
       /* Seed a sitemap's <loc> URLs at top level with a full depth budget. */
