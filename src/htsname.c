@@ -44,6 +44,7 @@ Please visit our Website: http://www.httrack.com
 #include "htszlib.h"
 #include "htsmirror.h"
 #include <limits.h>
+#include <stdint.h>
 
 #define MAX_EXT_LEN 12 /* longest tail kept across a cut, sans the dot */
 #define DELAYED_ID_MAX_DIGITS 8 /* a delayedId in hex */
