@@ -293,11 +293,12 @@ typedef struct {
   hts_boolean warned;
 } filter_offer;
 
-/* Offer `pattern` to opt's filters, match `subject`, and print the outcome. */
+/* Offer `pattern` and match `subject`. An abort reports the caller's line. */
 static filter_offer offer_rule(httrackp *opt, const char *subject,
-                               const char *label, const char *pattern) {
+                               const char *label, const char *pattern,
+                               int line) {
   FILE *const log = tmpfile();
-  char BIGSTK line[STRJOKER_MAXLEN + 256]; /* room for a warning quoting one */
+  char BIGSTK logged[STRJOKER_MAXLEN + 256]; /* a warning quotes the rule */
   char want[64];
   filter_offer r;
 
@@ -307,13 +308,14 @@ static filter_offer offer_rule(httrackp *opt, const char *subject,
   r.verdict = fa_strjoker(HTS_JOKER_URL, *opt->filters.filters,
                           *opt->filters.filptr, subject, NULL, NULL, NULL);
   rewind(log);
-  if (fgets(line, (int) sizeof(line), log) == NULL)
-    line[0] = '\0';
+  if (fgets(logged, (int) sizeof(logged), log) == NULL)
+    logged[0] = '\0';
   /* the reason, this rule's own length, and the rule itself */
   snprintf(want, sizeof(want), "%d bytes", (int) strlen(pattern));
-  r.warned = strstr(line, "could never match") != NULL &&
-             strstr(line, want) != NULL && strstr(line, pattern) != NULL;
-  assertf(line[0] == '\0' || r.warned); /* nothing else may be logged */
+  r.warned = strstr(logged, "could never match") != NULL &&
+             strstr(logged, want) != NULL && strstr(logged, pattern) != NULL;
+  /* nothing else may be logged */
+  assertf_(logged[0] == '\0' || r.warned, __FILE__, line);
   fclose(log);
   printf("%s: stored=%d rules=%d verdict=%d warned=%d\n", label, r.taken != 0,
          *opt->filters.filptr, r.verdict, r.warned);
@@ -322,12 +324,13 @@ static filter_offer offer_rule(httrackp *opt, const char *subject,
 
 /* A refusal leaves the count, the verdict and the slot above it untouched. */
 static void assert_refused(const httrackp *opt, filter_offer r,
-                           const char *kept) {
+                           const char *kept, int line) {
   char **const filters = *opt->filters.filters;
 
-  assertf(!r.taken && *opt->filters.filptr == 1 && r.verdict == 1 && r.warned);
-  assertf(strcmp(filters[0], kept) == 0);
-  assertf(strcmp(filters[1], POISON) == 0);
+  assertf_(!r.taken && *opt->filters.filptr == 1 && r.verdict == 1 && r.warned,
+           __FILE__, line);
+  assertf_(strcmp(filters[0], kept) == 0, __FILE__, line);
+  assertf_(strcmp(filters[1], POISON) == 0, __FILE__, line);
 }
 
 /* #1270: filters_insert() refuses a rule the matcher would never read, and
@@ -371,17 +374,17 @@ static int st_filtercap(httrackp *opt, int argc, char **argv) {
   opt->wizard_filters = 0;
   opt->debug = LOG_NOTICE;
   /* a rule at the cap is stored and still matches */
-  r = offer_rule(opt, subject, "at the cap", atcap);
+  r = offer_rule(opt, subject, "at the cap", atcap, __LINE__);
   assertf(r.taken && filptr == 1 && r.verdict == 1 && !r.warned);
   assertf(strcmp(filters[0], atcap) == 0);
 
   /* the last match wins, so a stored overcap rule would forbid what the first
      rule allows */
   strlcpybuff(filters[1], POISON, HTS_FILTER_SLOT_SIZE);
-  r = offer_rule(opt, subject, "one past the cap", overcap);
-  assert_refused(opt, r, atcap);
-  r = offer_rule(opt, subject, "past the matcher", toolong);
-  assert_refused(opt, r, atcap);
+  r = offer_rule(opt, subject, "one past the cap", overcap, __LINE__);
+  assert_refused(opt, r, atcap, __LINE__);
+  r = offer_rule(opt, subject, "past the matcher", toolong, __LINE__);
+  assert_refused(opt, r, atcap, __LINE__);
   opt->log = projectlog;
   opt->debug = saveddebug;
   freet(filters[0]);
@@ -526,10 +529,10 @@ static int st_addfilter(httrackp *opt, int argc, char **argv) {
   return failed;
 }
 
-/* Print one addurl check. Returns 1 when it failed. */
-static int addurl_failed(const char *name, hts_boolean ok) {
+/* Print one addurl check, and flag `failed` when it does not hold. */
+static void addurl_expect(int *failed, const char *name, hts_boolean ok) {
   printf("%s: %s\n", name, ok ? "ok" : "FAILED");
-  return !ok;
+  *failed |= !ok;
 }
 
 /* hts_addurl() appends a deep copy to the pending list, and a NULL or empty
@@ -547,24 +550,22 @@ static int st_addurl(httrackp *opt, int argc, char **argv) {
   int failed = 0;
   size_t i, n;
 
-  failed |= addurl_failed("idle", !hts_addurl(opt, NULL));
-  failed |= addurl_failed("empty list when idle", !hts_addurl(opt, none));
-  failed |=
-      addurl_failed("empty list queues nothing",
-                    !hts_addurl(opt, NULL) && hts_addurl_take(opt) == NULL);
-  failed |= addurl_failed("first", hts_addurl(opt, one));
-  failed |= addurl_failed("pending", hts_addurl(opt, NULL));
-  failed |= addurl_failed("empty list when pending", hts_addurl(opt, none));
-  failed |= addurl_failed("second", hts_addurl(opt, two));
+  addurl_expect(&failed, "idle", !hts_addurl(opt, NULL));
+  addurl_expect(&failed, "empty list when idle", !hts_addurl(opt, none));
+  addurl_expect(&failed, "empty list queues nothing",
+                !hts_addurl(opt, NULL) && hts_addurl_take(opt) == NULL);
+  addurl_expect(&failed, "first", hts_addurl(opt, one));
+  addurl_expect(&failed, "pending", hts_addurl(opt, NULL));
+  addurl_expect(&failed, "empty list when pending", hts_addurl(opt, none));
+  addurl_expect(&failed, "second", hts_addurl(opt, two));
   taken = hts_addurl_take(opt);
-  failed |=
-      addurl_failed("ordered, empty append kept the list",
-                    taken != NULL && taken[0] != NULL &&
-                        strcmp(taken[0], "a.com/1") == 0 && taken[1] != NULL &&
-                        strcmp(taken[1], "b.com/2") == 0 && taken[2] != NULL &&
-                        strcmp(taken[2], "c.com/3") == 0 && taken[3] == NULL);
+  addurl_expect(&failed, "ordered, empty append kept the list",
+                taken != NULL && taken[0] != NULL &&
+                    strcmp(taken[0], "a.com/1") == 0 && taken[1] != NULL &&
+                    strcmp(taken[1], "b.com/2") == 0 && taken[2] != NULL &&
+                    strcmp(taken[2], "c.com/3") == 0 && taken[3] == NULL);
   hts_addurl_free(taken);
-  failed |= addurl_failed("drained", !hts_addurl(opt, NULL));
+  addurl_expect(&failed, "drained", !hts_addurl(opt, NULL));
 
   /* the caller's strings are free to change once the call returns */
   big = (char **) calloct(2, sizeof(char *));
@@ -572,14 +573,14 @@ static int st_addurl(httrackp *opt, int argc, char **argv) {
   big[0] = strdupt("keep.com/x");
   assertf(big[0] != NULL);
   mut = big[0];
-  failed |= addurl_failed("copy queued", hts_addurl(opt, big));
+  addurl_expect(&failed, "copy queued", hts_addurl(opt, big));
   memset(mut, 'Z', strlen(mut));
   freet(big[0]);
   freet(big);
   taken = hts_addurl_take(opt);
-  failed |= addurl_failed(
-      "deep copy", taken != NULL && taken[0] != NULL &&
-                       strcmp(taken[0], "keep.com/x") == 0 && taken[1] == NULL);
+  addurl_expect(&failed, "deep copy",
+                taken != NULL && taken[0] != NULL &&
+                    strcmp(taken[0], "keep.com/x") == 0 && taken[1] == NULL);
   hts_addurl_free(taken);
 
   big = (char **) calloct(LONG_N + 1, sizeof(char *));
@@ -591,22 +592,22 @@ static int st_addurl(httrackp *opt, int argc, char **argv) {
     big[i] = strdupt(buf);
     assertf(big[i] != NULL);
   }
-  failed |= addurl_failed("long list queued", hts_addurl(opt, big));
-  failed |= addurl_failed("append onto long list", hts_addurl(opt, one));
+  addurl_expect(&failed, "long list queued", hts_addurl(opt, big));
+  addurl_expect(&failed, "append onto long list", hts_addurl(opt, one));
   hts_addurl_free(big);
   taken = hts_addurl_take(opt);
   for (n = 0; taken != NULL && taken[n] != NULL; n++)
     ;
-  failed |= addurl_failed("long list intact",
-                          n == LONG_N + 1 && strcmp(taken[0], "h.com/0") == 0 &&
-                              strcmp(taken[LONG_N - 1], "h.com/9999") == 0 &&
-                              strcmp(taken[LONG_N], "a.com/1") == 0);
+  addurl_expect(&failed, "long list intact",
+                n == LONG_N + 1 && strcmp(taken[0], "h.com/0") == 0 &&
+                    strcmp(taken[LONG_N - 1], "h.com/9999") == 0 &&
+                    strcmp(taken[LONG_N], "a.com/1") == 0);
   hts_addurl_free(taken);
 
   assertf(hts_addurl(opt, one));
   hts_resetaddurl(opt);
-  failed |= addurl_failed("reset", !hts_addurl(opt, NULL) &&
-                                       hts_addurl_take(opt) == NULL);
+  addurl_expect(&failed, "reset",
+                !hts_addurl(opt, NULL) && hts_addurl_take(opt) == NULL);
   printf("addurl self-test %s\n", failed ? "FAILED" : "OK");
   return failed;
 }

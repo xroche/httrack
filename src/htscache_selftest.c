@@ -126,8 +126,7 @@ static void store_entry(httrackp *opt, cache_back *cache, const char *adr,
   }
 }
 
-/* Report a field of a read-back entry that does not hold the wanted string.
-   Returns 1 when it differs. */
+/* Report a read-back field that differs from `want`. Returns 1 if so. */
 static int field_differs(const char *adr, const char *fil, const char *name,
                          const char *got, const char *want) {
   if (strcmp(got, want) == 0)
@@ -4655,8 +4654,7 @@ static int st_reconcile(httrackp *opt, int argc, char **argv) {
   return st_verdict("cache-reconcile", err);
 }
 
-/* Escape `src` into `out` as JSON. Returns 1, and says so, when it is not
-   `want`. */
+/* Report when `src` escaped as JSON is not `want`. Returns 1 if so. */
 static int json_differs(String *out, const char *src, const char *want) {
   StringClear(*out);
   hts_json_string(out, src);
