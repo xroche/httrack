@@ -370,7 +370,7 @@ static const char *bundle_note_url(bundle *b, const char *url) {
   return bundle_scope_add(b, entry);
 }
 
-/* Write the reason into err. Returns HTS_FALSE, for the caller to return. */
+/* Clip the reason into err. Returns HTS_FALSE, for the caller to return. */
 static HTS_PRINTF_FUN(2, 3) hts_boolean
     bundle_fail(hts_buf err, HTS_FORMAT_STRING const char *fmt, ...) {
   va_list args;

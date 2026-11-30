@@ -88,6 +88,11 @@ for ws in 0B 1F 00; do
 done
 chk text/html 'plain text, no markup' "$no"
 chk text/xml '<?xml version="1.0"?>' "$yes"
+chk text/x-vcard $'BEGIN:VCARD\n' "$yes"
+chk application/x-x509-ca-cert '-----BEGIN CERTIFICATE-----' "$yes"
+chk video/mp2t hex:47400011 "$yes"
+chk image/x-portable-anymap 'P6 1 1 255' "$yes"
+chk audio/x-aiff 'FORMxxxxAIFF' "$yes"
 for m in audio/x-mpegurl audio/mpegurl application/x-mpegurl application/vnd.apple.mpegurl; do
     chk "$m" $'#EXTM3U\n' "$yes"
     chk "$m" 'song.mp3' "$no"
@@ -96,6 +101,7 @@ done
 # no magic rule at all: never confirmed, never blocks the wire type
 chk text/css 'body { }' "$unk"
 chk text/plain 'hello' "$unk"
+chk text/plain '<?xml version="1.0"?>' "$unk" # magic bytes, but no rule
 chk application/x-javascript 'var x;' "$unk"
 
 selftest_run_queued
