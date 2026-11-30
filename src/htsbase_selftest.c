@@ -23,7 +23,7 @@ Please visit our Website: http://www.httrack.com
 
 /* ------------------------------------------------------------ */
 /* File: htsbase_selftest.c subroutines:                        */
-/*       self-tests for the typed min/max helpers               */
+/*       self-tests for the typed min/max and string helpers    */
 /* ------------------------------------------------------------ */
 
 #include "htsselftest_int.h"
@@ -94,8 +94,42 @@ static int st_minmax(httrackp *opt, int argc, char **argv) {
   return errors == 0 ? 0 : 1;
 }
 
+static int notempty_calls;
+
+/* Returns s and counts the call, to prove one evaluation. */
+static const char *counted_str(const char *s) {
+  notempty_calls++;
+  return s;
+}
+
+/* -#test=strnotempty: NULL and "" are empty, and the argument is read once. */
+static int st_strnotempty(httrackp *opt, int argc, char **argv) {
+  const char nul_first[] = {'\0', 'x', '\0'};
+  const char *const none = NULL;
+  int errors = 0;
+
+  if (strnotempty(none) || strnotempty("") || strnotempty(nul_first) ||
+      !strnotempty("a") || !strnotempty(" ")) {
+    printf("FAIL strnotempty value\n");
+    errors++;
+  }
+  notempty_calls = 0;
+  if (!strnotempty(counted_str("x")) || strnotempty(counted_str(""))) {
+    printf("FAIL strnotempty value through a call\n");
+    errors++;
+  }
+  if (notempty_calls != 2) {
+    printf("FAIL %d argument evaluations, want 2\n", notempty_calls);
+    errors++;
+  }
+  printf("%s\n", errors == 0 ? "ok" : "FAIL");
+  return errors == 0 ? 0 : 1;
+}
+
 const struct selftest_entry selftests_base[] = {
     {"minmax", "", "typed min/max at their bounds, each argument once",
      st_minmax},
+    {"strnotempty", "", "strnotempty on NULL, empty and set strings, once",
+     st_strnotempty},
     {NULL, NULL, NULL, NULL},
 };
