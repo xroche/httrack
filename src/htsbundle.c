@@ -44,6 +44,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsarrays.h"
 
 #include <limits.h>
+#include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -369,12 +370,16 @@ static const char *bundle_note_url(bundle *b, const char *url) {
   return bundle_scope_add(b, entry);
 }
 
-/* Write the reason into err and return HTS_FALSE. The caller needs err. */
-#define BUNDLE_FAIL(...)                                                       \
-  do {                                                                         \
-    hts_buf_printf_clip(err, __VA_ARGS__);                                     \
-    return HTS_FALSE;                                                          \
-  } while (0)
+/* Clip the reason into err. Returns HTS_FALSE, for the caller to return. */
+static HTS_PRINTF_FUN(2, 3) hts_boolean
+    bundle_fail(hts_buf err, HTS_FORMAT_STRING const char *fmt, ...) {
+  va_list args;
+
+  va_start(args, fmt);
+  (void) vslprintfbuff(err.p, err.size, fmt, args);
+  va_end(args);
+  return HTS_FALSE;
+}
 
 /* Copy into entry the scope entry of a scope line naming value. NULL, or why
    the line is refused. */
@@ -408,7 +413,7 @@ static hts_boolean bundle_scope_line(bundle *b, const char *value, int lineno,
   if (why == NULL)
     why = bundle_scope_add(b, entry);
   if (why != NULL)
-    BUNDLE_FAIL("%s, line %d: %s", b->file, lineno, why);
+    return bundle_fail(err, "%s, line %d: %s", b->file, lineno, why);
   return HTS_TRUE;
 }
 
@@ -425,15 +430,17 @@ static hts_boolean bundle_parse(httrackp *opt, bundle *b, text_src *src,
   const char *why = bundle_readline(src, line);
 
   if (why != NULL)
-    BUNDLE_FAIL("%s, line 1: %s", b->file, why);
+    return bundle_fail(err, "%s, line 1: %s", b->file, why);
   version = bundle_version_of(
       strncmp(line, bom, sizeof(bom) - 1) == 0 ? line + sizeof(bom) - 1 : line);
   if (version < 0)
-    BUNDLE_FAIL("%s: not an HTTrack bundle, the first line must be "
-                "\"# HTTrack bundle 1\"",
-                b->file);
+    return bundle_fail(err,
+                       "%s: not an HTTrack bundle, the first line must be "
+                       "\"# HTTrack bundle 1\"",
+                       b->file);
   if (version != 1)
-    BUNDLE_FAIL("%s: bundle version %d is not supported", b->file, version);
+    return bundle_fail(err, "%s: bundle version %d is not supported", b->file,
+                       version);
   *cookies_line = 0;
   while (!src->eof) {
     const char *value;
@@ -442,7 +449,7 @@ static hts_boolean bundle_parse(httrackp *opt, bundle *b, text_src *src,
     lineno++;
     why = bundle_readline(src, line);
     if (why != NULL)
-      BUNDLE_FAIL("%s, line %d: %s", b->file, lineno, why);
+      return bundle_fail(err, "%s, line %d: %s", b->file, lineno, why);
     if (line[0] == '\0' || line[0] == '#')
       continue;
     key = hts_span_at(line, strcspn(line, " \t"));
@@ -450,7 +457,8 @@ static hts_boolean bundle_parse(httrackp *opt, bundle *b, text_src *src,
     value += strspn(value, " \t");
     if (hts_span_eq(key, hts_span_of("cookies"))) {
       if (*value != '\0')
-        BUNDLE_FAIL("%s, line %d: \"cookies\" takes no value", b->file, lineno);
+        return bundle_fail(err, "%s, line %d: \"cookies\" takes no value",
+                           b->file, lineno);
       *cookies_line = lineno;
       return HTS_TRUE;
     }
@@ -466,7 +474,7 @@ static hts_boolean bundle_parse(httrackp *opt, bundle *b, text_src *src,
       continue;
     }
     if (*value == '\0')
-      BUNDLE_FAIL("%s, line %d: no value", b->file, lineno);
+      return bundle_fail(err, "%s, line %d: no value", b->file, lineno);
     if (hts_span_eq(key, hts_span_of("url"))) {
       char host[COOKIE_MAX_DOMAIN];
       char BIGSTK typed[HTS_URLMAXSIZE * 3];
@@ -477,25 +485,26 @@ static hts_boolean bundle_parse(httrackp *opt, bundle *b, text_src *src,
           strlen(typed) >= HTS_URLMAXSIZE ||
           strstr(typed, HTS_BUNDLE_SUFFIX) != NULL ||
           !cookie_url_host(typed, HTS_BUF(host)))
-        BUNDLE_FAIL("%s, line %d: invalid url", b->file, lineno);
+        return bundle_fail(err, "%s, line %d: invalid url", b->file, lineno);
       if (TypedArraySize(b->urls) >= BUNDLE_LIST_MAX)
-        BUNDLE_FAIL("%s, line %d: more than %d url lines", b->file, lineno,
-                    BUNDLE_LIST_MAX);
+        return bundle_fail(err, "%s, line %d: more than %d url lines", b->file,
+                           lineno, BUNDLE_LIST_MAX);
       if (!strlist_add(&b->urls, typed))
-        BUNDLE_FAIL("%s: out of memory", b->file);
+        return bundle_fail(err, "%s: out of memory", b->file);
     } else if (hts_span_eq(key, hts_span_of("ua"))) {
       if (b->ua != NULL)
-        BUNDLE_FAIL("%s, line %d: ua given twice", b->file, lineno);
+        return bundle_fail(err, "%s, line %d: ua given twice", b->file, lineno);
       b->ua = strdupt(value);
       if (b->ua == NULL)
-        BUNDLE_FAIL("%s: out of memory", b->file);
+        return bundle_fail(err, "%s: out of memory", b->file);
     } else if (hts_span_eq(key, hts_span_of("header"))) {
       why = http_bundle_header_refusal(StringBuff(b->headers), value);
       if (why != NULL)
-        BUNDLE_FAIL("%s, line %d: refused header: %s", b->file, lineno, why);
+        return bundle_fail(err, "%s, line %d: refused header: %s", b->file,
+                           lineno, why);
       if (strlen(value) + 2 > BUNDLE_HEADERS_MAX - StringLength(b->headers))
-        BUNDLE_FAIL("%s, line %d: the header lines pass %d bytes", b->file,
-                    lineno, BUNDLE_HEADERS_MAX);
+        return bundle_fail(err, "%s, line %d: the header lines pass %d bytes",
+                           b->file, lineno, BUNDLE_HEADERS_MAX);
       StringCat(b->headers, value);
       StringCat(b->headers, "\r\n");
     } else {
@@ -628,7 +637,7 @@ static hts_boolean bundle_load_src(httrackp *opt, bundle *b, text_src *src,
   for (i = 0; i < TypedArraySize(b->urls) && why == NULL; i++)
     why = bundle_note_url(b, TypedArrayNth(b->urls, i));
   if (why != NULL)
-    BUNDLE_FAIL("%s: %s", b->file, why);
+    return bundle_fail(err, "%s: %s", b->file, why);
   memset(&ctx, 0, sizeof(ctx));
   ctx.b = b;
   ctx.all_bundles = all_bundles;
@@ -639,7 +648,7 @@ static hts_boolean bundle_load_src(httrackp *opt, bundle *b, text_src *src,
   if (clashes != NULL) {
     ctx.mine = calloct(1, sizeof(t_cookie));
     if (ctx.mine == NULL)
-      BUNDLE_FAIL("%s: out of memory", b->file);
+      return bundle_fail(err, "%s: out of memory", b->file);
     ctx.mine->max_len = sizeof(ctx.mine->data);
   }
   memset(&filter, 0, sizeof(filter));
@@ -656,7 +665,7 @@ static hts_boolean bundle_load_src(httrackp *opt, bundle *b, text_src *src,
     scratch = calloct(1, sizeof(t_cookie));
     if (scratch == NULL) {
       freet(ctx.mine);
-      BUNDLE_FAIL("%s: out of memory", b->file);
+      return bundle_fail(err, "%s: out of memory", b->file);
     }
     scratch->max_len = sizeof(scratch->data);
   }
@@ -677,7 +686,8 @@ static hts_boolean bundle_load_src(httrackp *opt, bundle *b, text_src *src,
         "them another value",
         b->file, ctx.clashed);
   if (filter.why != NULL)
-    BUNDLE_FAIL("%s, line %d: %s", b->file, filter.line, filter.why);
+    return bundle_fail(err, "%s, line %d: %s", b->file, filter.line,
+                       filter.why);
   return HTS_TRUE;
 }
 
@@ -694,11 +704,11 @@ static hts_boolean bundle_load(httrackp *opt, bundle *b, const char *jar_file,
   FILE *fp;
 
   if (!bundle_path(HTS_BUF(b->file), dir, b->name))
-    BUNDLE_FAIL("bundle %s: the folder path is too long", b->name);
+    return bundle_fail(err, "bundle %s: the folder path is too long", b->name);
   fp = FOPEN(b->file, "rb");
   if (fp == NULL)
-    BUNDLE_FAIL("%s: cannot read the login bundle: %s", b->file,
-                strerror(errno));
+    return bundle_fail(err, "%s: cannot read the login bundle: %s", b->file,
+                       strerror(errno));
   src = text_src_file(fp);
   ok =
       bundle_load_src(opt, b, &src, jar_file, all_bundles, clashes, alone, err);
@@ -772,7 +782,7 @@ hts_boolean hts_bundle_load_all(httrackp *opt, const char *jar_file,
     freet(all_bundles);
     freet(group);
     freet(alone);
-    BUNDLE_FAIL("login bundles: out of memory");
+    return bundle_fail(err, "login bundles: out of memory");
   }
   all_bundles->max_len = sizeof(all_bundles->data);
   if (alone != NULL)
