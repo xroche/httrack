@@ -1,7 +1,4 @@
 # Known macro violations. Regenerate: tools/check-api-lint.py --update
-src/htsarrays.h: TypedArray: holds statements outside do { } while (0)
-src/htsarrays.h: TypedArray: uses free name data
-src/htsarrays.h: TypedArray: uses free name elts
 src/htsarrays.h: TypedArrayAdd: evaluates A twice
 src/htsarrays.h: TypedArrayAppend: evaluates A twice
 src/htsarrays.h: TypedArrayAppend: evaluates PTR twice
@@ -14,14 +11,10 @@ src/htsarrays.h: TypedArrayRoom: evaluates A twice
 src/htsarrays.h: TypedArrayTail: evaluates A twice
 src/htsback.c: BACK_FOR_EACH_BUSY: holds statements outside do { } while (0)
 src/htsback.c: BACK_FOR_EACH_BUSY_FROM: holds statements outside do { } while (0)
-src/htsback.c: BACK_SPOOL_STR: holds statements outside do { } while (0)
 src/htsbundle.c: BUNDLE_FAIL: uses free name err
 src/htsbundle.c: PASTE_FAIL: uses free name done
 src/htsbundle.c: PASTE_FAIL: uses free name ok
 src/htsbundle.c: PASTE_FAIL: uses free name result
-src/htscachecodec.h: ZIP_FIELD_INT: uses free name LLintP
-src/htscachecodec.h: ZIP_FIELD_INT_FORCE: uses free name LLintP
-src/htscookie_selftest.c: ROWS: holds statements outside do { } while (0)
 src/htscore.c: LOAD_IN_MEMORY_IF_NECESSARY: uses free name is_loaded_from_file
 src/htscore.c: LOAD_IN_MEMORY_IF_NECESSARY: uses free name opt
 src/htscore.c: LOAD_IN_MEMORY_IF_NECESSARY: uses free name ptr
@@ -37,8 +30,6 @@ src/htscore.h: relative_to_parent: uses free name parent_relative
 src/htscore.h: savename: uses free name ptr
 src/htscore.h: urladr: uses free name ptr
 src/htscore.h: urlfil: uses free name ptr
-src/htsdefines.h: DEFCALLBACK: holds statements outside do { } while (0)
-src/htsdefines.h: DEFCALLBACK: uses free name fun
 src/htsglobal.h: maximum: evaluates A twice
 src/htsglobal.h: maximum: evaluates B twice
 src/htsglobal.h: minimum: evaluates A twice
@@ -78,11 +69,6 @@ src/htslib.c: HDR_CLOSE: uses free name hdr
 src/htslib.c: HDR_CLOSE: uses free name slots
 src/htslib.c: HDR_OPEN: uses free name hdr
 src/htslib.c: HDR_OPEN: uses free name slots
-src/htslib.c: endwith: holds statements outside do { } while (0)
-src/htslib.c: endwith: uses free name dest
-src/htslib.c: endwith: uses free name len
-src/htslib.h: GET_CALLBACK: uses free name default_callbacks
-src/htslib.h: HAS_CALLBACK: uses free name default_callbacks
 src/htsname.c: ADD_STANDARD_NAME: holds statements outside do { } while (0)
 src/htsname.c: ADD_STANDARD_NAME: uses free name afs
 src/htsname.c: ADD_STANDARD_NAME: uses free name buff
@@ -128,16 +114,10 @@ src/htsparse.h: ENGINE_LOAD_CONTEXT_BASE: uses free name sback
 src/htsparse.h: ENGINE_LOAD_CONTEXT_BASE: uses free name str
 src/htssafe.h: freet: evaluates A twice
 src/htssafe.h: hts_lastcharptr: evaluates S twice
-src/htssafe.h: htsbuff_array: evaluates ARR twice
-src/htssafe.h: realloct: uses free name hts_realloct_fault_selftest
-src/htssafe.h: sprintfbuff: evaluates ARR twice
-src/htssafe.h: strcatbuff: evaluates A twice
 src/htssafe.h: strcatbuff: evaluates A twice
 src/htssafe.h: strcatbuff: evaluates B twice
 src/htssafe.h: strcpybuff: evaluates A twice
-src/htssafe.h: strcpybuff: evaluates A twice
 src/htssafe.h: strcpybuff: evaluates B twice
-src/htssafe.h: strncatbuff: evaluates A twice
 src/htssafe.h: strncatbuff: evaluates A twice
 src/htssafe.h: strncatbuff: evaluates B twice
 src/htssafe.h: strncatbuff: evaluates N twice
@@ -175,7 +155,3 @@ src/htswizard_selftest.c: WARNS: uses free name line
 src/htswizard_selftest.c: WARNS: uses free name log
 src/htswizard_selftest.c: WARNS: uses free name opt
 src/htswizard_selftest.c: WARNS: uses free name url
-src/httrack-library.h: concat: evaluates B twice
-src/httrack-library.h: fconcat: evaluates B twice
-src/httrack-library.h: fconv: evaluates B twice
-src/punycode.c: delim: uses free name delimiter

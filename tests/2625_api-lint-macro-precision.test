@@ -1,0 +1,95 @@
+#!/bin/bash
+#
+# Test that the macro lint skips safe macros and still flags their unsafe twins.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+srcdir="${abs_top_srcdir:?not run under make check}"
+lint="${srcdir}/tools/check-api-lint.py"
+python=$(find_python) || skip "python3 not found"
+test -r "${lint}" || fail "missing ${lint}"
+
+out=$(
+    "${python}" - "${lint}" <<'PY'
+import importlib.util
+import sys
+
+spec = importlib.util.spec_from_file_location("lint", sys.argv[1])
+lint = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(lint)
+files = {
+    "a.h": r"""
+extern int hook_count;
+extern int shadowed;
+extern int pshadow;
+extern int g_comma, g_struct;
+#define QUIET(x) (sizeof(x) + sizeof(__typeof__(x)))
+#define LOUD(x) lint_f(x)
+#define FmtP "%" PRId64
+#define Var some_var
+#define QUIET2(x) QUIET(x)
+#define quiet_ok(x) lint_f((x), QUIET(x), #x)
+#define quiet2_ok(x) lint_f((x), QUIET2(x))
+#define CAT(a, b) a##b
+#define paste_bad(x) (CAT(x,) + CAT(x,))
+#define loud_bad(x) lint_f((x), LOUD(x))
+#define DROP(x) ((void) sizeof(int))
+#define drop_bad(x) lint_f((x), DROP(x))
+#define cast_ok(x) ((void) (void (*)(char[x])) 0, lint_f(x))
+#define cast_bad(x) ((size_t) (x) + (x))
+#define fmt_ok(v) lint_f(FmtP, v)
+#define fmt_bad(v) lint_f(Var, v)
+#define hook_ok(v) lint_f(hook_count, v)
+#define shadow_bad(v) lint_f(shadowed, v)
+#define pshadow_bad(v) lint_f(pshadow, v)
+#define comma_bad(v) lint_f(g_comma, v)
+#define struct_bad(v) lint_f(g_struct, v)
+#define twice_t(n_t) lint_f((n_t) + (n_t))
+#define DECL_OK(N, T) struct N { T *fun; } N
+#define DECL_BAD(N) struct N { int fun; } N; lint_f(N)
+#define INIT_OK(f) {offsetof(lint_t, f), sizeof(f)}
+#define INIT_FREE(f) {back->f}
+#define INIT_BAD(f) {f(); }
+""",
+    "b.c": r"""
+static int counter;
+enum { delimiter = 0x2D, other };
+int lint_fn(void) { int local_n = 0; return local_n; }
+int lint_sh(int pshadow) { int shadowed = pshadow; return shadowed; }
+int lint_c1(void) { int a = 0, g_comma = a; return g_comma; }
+int lint_c2(void) { struct lint_s g_struct; return g_struct.a; }
+#define enum_ok(c) ((c) == delimiter + other)
+#define global_ok(c) ((c) + counter)
+#define local_bad(c) ((c) + local_n)
+#define hook_ok2(v) lint_f(hook_count, v)
+""",
+    "c.c": r"""
+#define elsewhere_bad(c) ((c) + counter)
+""",
+}
+files = {p: lint.strip_comments(t) for p, t in files.items()}
+types = lint.collect_types(files.values())
+print("\n".join(sorted("%s: %s" % (p, k) for p, _, k, _ in lint.check_macros(files, types))))
+PY
+) || fail "the probe failed: ${out}"
+
+want='a.h: DECL_BAD: holds statements outside do { } while (0)
+a.h: INIT_BAD: holds statements outside do { } while (0)
+a.h: INIT_FREE: uses free name back
+a.h: cast_bad: evaluates x twice
+a.h: comma_bad: uses free name g_comma
+a.h: drop_bad: evaluates x twice
+a.h: fmt_bad: uses free name Var
+a.h: loud_bad: evaluates x twice
+a.h: paste_bad: evaluates x twice
+a.h: pshadow_bad: uses free name pshadow
+a.h: shadow_bad: uses free name shadowed
+a.h: struct_bad: uses free name g_struct
+a.h: twice_t: evaluates n_t twice
+b.c: local_bad: uses free name local_n
+c.c: elsewhere_bad: uses free name counter'
+test "${out}" = "${want}" || fail "wrong macro findings:
+${out}"

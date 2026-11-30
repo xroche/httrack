@@ -357,9 +357,9 @@ cmp -s "${work}/baseline/check-result.txt" "${srcdir}/tools/api-lint/check-resul
     fail "no known entry to drop: ${known}"
 echo 'src/htsname.h: url_savename_refname_remove' >>"${work}/baseline/check-result.txt"
 echo 'src/htslib.c: isdigit(gone)' >>"${work}/baseline/ctype.txt"
-dup='src/htssafe.h: strcatbuff: evaluates A twice'
-test "$(grep -cxF "${dup}" "${work}/baseline/macro.txt")" -eq 2 || fail "no duplicate entry to test: ${dup}"
-echo "${dup}" >>"${work}/baseline/macro.txt"
+dup='src/htslib.h: lint_dup: evaluates x twice'
+printf '%s\n' '#define lint_dup(x) ((x) + (x))' '#define lint_dup(x) ((x) + (x))' >>"${work}/src/htslib.h"
+printf '%s\n' "${dup}" "${dup}" "${dup}" >>"${work}/baseline/macro.txt"
 out=$(run) && fail "stale entries passed"
 for want in "ctype.txt: ctype: stale baseline entry, delete it: src/htslib.c: isdigit(gone)" \
     "macro.txt: macro: stale baseline entry, delete it: src/htscore.h: heap: uses free name opt" \

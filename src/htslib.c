@@ -4259,7 +4259,6 @@ const char *hts_host_alias_looping(const char *rules, hts_boolean collapse_www,
   return NULL;
 }
 
-#define endwith(a) ( (len >= (sizeof(a)-1)) ? ( strncmp(dest, a+len-(sizeof(a)-1), sizeof(a)-1) == 0 ) : 0 );
 HTSEXT_API char *adr_normalized_sized(const char *source, char *dest,
                                       size_t destsize) {
   /* not yet too aggressive (no com<->net<->org checkings) */
@@ -4272,8 +4271,6 @@ HTSEXT_API char *adr_normalized_sized(const char *source, char *dest,
 HTSEXT_API char *adr_normalized(const char *source, char *dest) {
   return adr_normalized_sized(source, dest, HTS_URLMAXSIZE * 2);
 }
-
-#undef endwith
 
 int hts_basic_auth_value(httrackp *opt, const char *url, hts_buf out) {
   hts_url_view v;
