@@ -160,24 +160,6 @@ src/htslib.h: is_retorsep: evaluates c twice
 src/htslib.h: is_space: evaluates c twice
 src/htslib.h: is_taborspace: evaluates c twice
 src/htslib.h: may_be_hypertext_mime__: evaluates a twice
-src/htslib_selftest.c: CHAIN_PREV: uses free name carg
-src/htslib_selftest.c: CHAIN_PREV: uses free name chain_hits
-src/htslib_selftest.c: CHECK: uses free name err
-src/htslib_selftest.c: CHECK: uses free name err
-src/htslib_selftest.c: FMT: holds statements outside do { } while (0)
-src/htslib_selftest.c: FMT: uses free name i
-src/htslib_selftest.c: FMT: uses free name strings
-src/htslib_selftest.c: NEIGHBOURS_INTACT: uses free name r
-src/htslib_selftest.c: POISON_DST: uses free name s
-src/htslib_selftest.c: POISON_DST: uses free name s
-src/htslib_selftest.c: REPOISON: uses free name arena
-src/htslib_selftest.c: REPOISON: uses free name arena
-src/htslib_selftest.c: REPOISON: uses free name off
-src/htslib_selftest.c: REPOISON: uses free name off
-src/htslib_selftest.c: REPOISON: uses free name s
-src/htslib_selftest.c: REPOISON: uses free name s
-src/htslib_selftest.c: RESET_DST: uses free name s
-src/htslib_selftest.c: RESET_DST: uses free name used
 src/htsname.c: ADD_STANDARD_NAME: holds statements outside do { } while (0)
 src/htsname.c: ADD_STANDARD_NAME: uses free name afs
 src/htsname.c: ADD_STANDARD_NAME: uses free name buff
