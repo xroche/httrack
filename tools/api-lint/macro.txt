@@ -89,7 +89,6 @@ src/htsglobal.h: maximum: evaluates A twice
 src/htsglobal.h: maximum: evaluates B twice
 src/htsglobal.h: minimum: evaluates A twice
 src/htsglobal.h: minimum: evaluates B twice
-src/htsglobal.h: strnotempty: evaluates A twice
 src/htsheader_selftest.c: GATE_CHECK: uses free name err
 src/htslib.c: ADD_CHAR: uses free name dest
 src/htslib.c: ADD_CHAR: uses free name j
