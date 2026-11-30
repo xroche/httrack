@@ -125,22 +125,24 @@ hts_footer_format(hts_buf buffer, const char *footer,
                   const char *const values[HTS_FOOTER_FIELD_COUNT]);
 
 /* prevc is the byte before adr, normally from html_prevc. */
-#define rech_tageq_at(adr, prevc, s)                                           \
-  ((((prevc) == '<') || (is_space(prevc)))                                     \
-       ? ((streql(*(adr), *(s))) ? (__rech_tageq((adr), (s))) : 0)             \
-       : 0)
-#define rech_tageq(adr, s) rech_tageq_at((adr), *((adr) - 1), (s))
-#define rech_tageqbegdigits(adr,s) \
-  ( \
-    ( (*((adr)-1)=='<') || (is_space(*((adr)-1))) ) ? \
-    ( \
-      (streql(*(adr),*(s))) ?   \
-      (__rech_tageqbegdigits((adr),(s))) \
-      : 0                       \
-    ) \
-    : 0\
-  )
-// HTS_INLINE int rech_tageq(const char* adr,const char* s);
+static HTS_ALWAYS_INLINE HTS_UNUSED int
+rech_tageq_at(const char *adr, char prevc, const char *s) {
+  return (prevc == '<' || is_space(prevc)) && streql(*adr, *s)
+             ? __rech_tageq(adr, s)
+             : 0;
+}
+
+static HTS_ALWAYS_INLINE HTS_UNUSED int rech_tageq(const char *adr,
+                                                   const char *s) {
+  return rech_tageq_at(adr, adr[-1], s);
+}
+
+static HTS_ALWAYS_INLINE HTS_UNUSED int rech_tageqbegdigits(const char *adr,
+                                                            const char *s) {
+  return (adr[-1] == '<' || is_space(adr[-1])) && streql(*adr, *s)
+             ? __rech_tageqbegdigits(adr, s)
+             : 0;
+}
 HTS_INLINE int rech_endtoken(const char *adr, const char **start);
 HTS_INLINE HTS_CHECK_RESULT int check_tag(const char *from, const char *tag);
 int verif_backblue(httrackp * opt, const char *base);

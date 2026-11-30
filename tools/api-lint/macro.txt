@@ -150,16 +150,6 @@ src/htslib.c: endwith: uses free name dest
 src/htslib.c: endwith: uses free name len
 src/htslib.h: GET_CALLBACK: uses free name default_callbacks
 src/htslib.h: HAS_CALLBACK: uses free name default_callbacks
-src/htslib.h: OPT_GET_BUFF_SIZE: uses free name opt
-src/htslib.h: hts_effective_mime: evaluates m twice
-src/htslib.h: is_html_mime_type: evaluates a twice
-src/htslib.h: is_hypertext_mime__: evaluates a twice
-src/htslib.h: is_javascript_mime_type: evaluates a twice
-src/htslib.h: is_playlist_mime_type: evaluates a twice
-src/htslib.h: is_retorsep: evaluates c twice
-src/htslib.h: is_space: evaluates c twice
-src/htslib.h: is_taborspace: evaluates c twice
-src/htslib.h: may_be_hypertext_mime__: evaluates a twice
 src/htslib_selftest.c: CHAIN_PREV: uses free name carg
 src/htslib_selftest.c: CHAIN_PREV: uses free name chain_hits
 src/htslib_selftest.c: CHECK: uses free name err
@@ -270,12 +260,6 @@ src/htsstrings.h: StringSetBuffer: evaluates STR twice
 src/htsstrings.h: StringSetLength: evaluates BLK twice
 src/htstools.c: FPUTC: uses free name buf
 src/htstools.c: FPUTS: uses free name buf
-src/htstools.h: rech_tageq: evaluates adr twice
-src/htstools.h: rech_tageq_at: evaluates adr twice
-src/htstools.h: rech_tageq_at: evaluates prevc twice
-src/htstools.h: rech_tageq_at: evaluates s twice
-src/htstools.h: rech_tageqbegdigits: evaluates adr twice
-src/htstools.h: rech_tageqbegdigits: evaluates s twice
 src/htswizard.c: ACCEPT_LINK: uses free name forbidden_url
 src/htswizard.c: ACCEPT_LINK: uses free name upper_refused
 src/htswizard.c: ACCEPT_UNLESS_MOVED: uses free name adr
