@@ -101,7 +101,6 @@ src/htsname.c: TMPL_FLUSH: uses free name afs
 src/htsname.c: TMPL_FLUSH: uses free name tmpltail
 src/htsname.c: TMPL_TAILC: uses free name tmpltail
 src/htsname.c: TMPL_TAILN: uses free name tmpltail
-src/htsnet.h: SOCaddr_copy_SOCaddr: evaluates src twice
 src/htsparse.c: HT_ADD: uses free name ps
 src/htsparse.c: HT_ADD_HTMLESCAPED: uses free name ps
 src/htsparse.c: HT_ADD_HTMLESCAPED_FULL: uses free name ps
@@ -143,22 +142,6 @@ src/htssafe.h: strncatbuff: evaluates A twice
 src/htssafe.h: strncatbuff: evaluates B twice
 src/htssafe.h: strncatbuff: evaluates N twice
 src/htssniff.c: SNIFF_RULE: uses free name op
-src/htsstrings.h: StringClear: evaluates BLK twice
-src/htsstrings.h: StringCopy: evaluates BLK twice
-src/htsstrings.h: StringCopyN: evaluates BLK twice
-src/htsstrings.h: StringCopyS: evaluates blk2 twice
-src/htsstrings.h: StringFree: evaluates BLK twice
-src/htsstrings.h: StringInit: evaluates BLK twice
-src/htsstrings.h: StringMemcat: evaluates BLK twice
-src/htsstrings.h: StringMemcpy: evaluates BLK twice
-src/htsstrings.h: StringPopRight: evaluates BLK twice
-src/htsstrings.h: StringRight: evaluates BLK twice
-src/htsstrings.h: StringRightRW: evaluates BLK twice
-src/htsstrings.h: StringRoom: evaluates BLK twice
-src/htsstrings.h: StringRoomTotal: evaluates BLK twice
-src/htsstrings.h: StringSetBuffer: evaluates BLK twice
-src/htsstrings.h: StringSetBuffer: evaluates STR twice
-src/htsstrings.h: StringSetLength: evaluates BLK twice
 src/htswizard.c: ACCEPT_LINK: uses free name forbidden_url
 src/htswizard.c: ACCEPT_LINK: uses free name upper_refused
 src/htswizard.c: ACCEPT_UNLESS_MOVED: uses free name adr

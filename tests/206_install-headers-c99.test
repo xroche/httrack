@@ -135,6 +135,39 @@ for std in "${stds[@]}"; do
 done
 [ "$bad" -eq 0 ] || fail "htssafe.h macros do not compile in strict-ISO mode"
 
+# The String and SOCaddr macros wrap static functions that only an expansion
+# reaches. The C++ leg below compiles this unit too.
+cat >"$tmp/macros.c" <<'EOF'
+#include <httrack/htsstrings.h>
+#include <httrack/htsnet.h>
+void g(String *a, String *b, SOCaddr *x, const SOCaddr *y);
+void g(String *a, String *b, SOCaddr *x, const SOCaddr *y) {
+  StringInit(*b);
+  StringRoomTotal(*a, 8);
+  StringRoom(*a, 8);
+  StringClear(*a);
+  StringMemcpy(*a, "ab", 2);
+  StringMemcat(*a, "cd", 2);
+  StringCopyN(*a, "abc", 2);
+  StringCopy(*a, "abc");
+  StringCopyS(*b, *a);
+  StringSetLength(*a, 2);
+  StringPopRight(*a);
+  StringRightRW(*a, 1) = StringRight(*b, 1);
+  StringSetBuffer(*b, StringAcquire(a));
+  StringFree(*b);
+  SOCaddr_copy_SOCaddr(*x, *y);
+}
+EOF
+for std in "${stds[@]}"; do
+    if ! "${cc_argv[@]}" "${cpp_argv[@]}" "-std=$std" -Wall -Wextra -Werror -fsyntax-only "$tmp/macros.c" 2>"$tmp/cc.log"; then
+        echo "String and SOCaddr macros do not expand under -std=$std:" >&2
+        head -5 "$tmp/cc.log" >&2
+        bad=1
+    fi
+done
+[ "$bad" -eq 0 ] || fail "String and SOCaddr macros do not compile in strict-ISO mode"
+
 # Strict-ISO mode is the only one that selects htssafe_strnlen_'s byte loop, and
 # -fsyntax-only never runs a byte of it: differential it against memchr.
 cat >"$tmp/strnlen.c" <<'EOF'
@@ -252,8 +285,13 @@ else
             done
         done
     done
+    cp "$tmp/macros.c" "$tmp/tu.cpp"
+    for std in ${cxx_stds[@]+"${cxx_stds[@]}"}; do
+        cxx_compile "String and SOCaddr macros do not expand as C++ under -std=$std" \
+            "${base_cpp_argv[@]}" -Wall -Wextra -Werror "-std=$std"
+    done
     echo "compiled ${#headers[@]} headers x ${#cxx_stds[@]} C++ std x 2 bytecode modes x $exc_modes exception modes = $cxx_count units with $cxx" >&2
-    [ "$cxx_count" -eq $((${#headers[@]} * ${#cxx_stds[@]} * 2 * exc_modes)) ] ||
+    [ "$cxx_count" -eq $((${#headers[@]} * ${#cxx_stds[@]} * 2 * exc_modes + ${#cxx_stds[@]})) ] ||
         fail "the C++ compile loop skipped units"
 fi
 [ "$bad" -eq 0 ] || fail "installed headers do not compile as C++"
