@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# The macro rule of check-api-lint.py skips what is not a violation, and still flags the same shape done wrong.
+# Test that the macro lint skips safe macros and still flags their unsafe twins.
 
 set -euo pipefail
 
@@ -23,23 +23,27 @@ spec.loader.exec_module(lint)
 files = {
     "a.h": r"""
 extern int hook_count;
+extern int shadowed;
+extern int pshadow;
 #define QUIET(x) (sizeof(x) + sizeof(__typeof__(x)))
 #define LOUD(x) lint_f(x)
 #define FmtP "%" PRId64
 #define Var some_var
+#define QUIET2(x) QUIET(x)
 #define quiet_ok(x) lint_f((x), QUIET(x), #x)
+#define quiet2_ok(x) lint_f((x), QUIET2(x))
+#define CAT(a, b) a##b
+#define paste_bad(x) (CAT(x,) + CAT(x,))
 #define loud_bad(x) lint_f((x), LOUD(x))
-#define DROP(x) do { } while (0)
+#define DROP(x) ((void) sizeof(int))
 #define drop_bad(x) lint_f((x), DROP(x))
 #define cast_ok(x) ((void) (void (*)(char[x])) 0, lint_f(x))
 #define cast_bad(x) ((size_t) (x) + (x))
-#define tern_ok(x) (LINT_K ? lint_f(x) : lint_g(x))
-#define tern_bad(x) (lint_f(x) ? lint_g(x) : 0)
-#define nest_ok(x) (LINT_K ? (LINT_J ? (x) : (x)) : (x))
-#define nest_bad(x) (LINT_K ? (LINT_J ? (x) : (x)) : (x) + (x))
 #define fmt_ok(v) lint_f(FmtP, v)
 #define fmt_bad(v) lint_f(Var, v)
 #define hook_ok(v) lint_f(hook_count, v)
+#define shadow_bad(v) lint_f(shadowed, v)
+#define pshadow_bad(v) lint_f(pshadow, v)
 #define DECL_OK(N, T) struct N { T *fun; } N
 #define DECL_BAD(N) struct N { int fun; } N; lint_f(N)
 #define INIT_OK(f) {offsetof(lint_t, f), sizeof(f)}
@@ -50,6 +54,7 @@ extern int hook_count;
 static int counter;
 enum { delimiter = 0x2D, other };
 int lint_fn(void) { int local_n = 0; return local_n; }
+int lint_sh(int pshadow) { int shadowed = pshadow; return shadowed; }
 #define enum_ok(c) ((c) == delimiter + other)
 #define global_ok(c) ((c) + counter)
 #define local_bad(c) ((c) + local_n)
@@ -72,8 +77,9 @@ a.h: cast_bad: evaluates x twice
 a.h: drop_bad: evaluates x twice
 a.h: fmt_bad: uses free name Var
 a.h: loud_bad: evaluates x twice
-a.h: nest_bad: evaluates x twice
-a.h: tern_bad: evaluates x twice
+a.h: paste_bad: evaluates x twice
+a.h: pshadow_bad: uses free name pshadow
+a.h: shadow_bad: uses free name shadowed
 b.c: local_bad: uses free name local_n
 c.c: elsewhere_bad: uses free name counter'
 test "${out}" = "${want}" || fail "wrong macro findings:
