@@ -92,8 +92,7 @@ Please visit our Website: http://www.httrack.com
 /* Resolver */
 extern int IPV6_resolver;
 
-/* Record msg as the engine's error message, which hts_errmsg() returns. Aborts
-   when msg does not fit. */
+/* Set the error hts_errmsg() returns; aborts when msg does not fit. */
 static void cmdl_panic(httrackp *opt, const char *msg) {
   strcpybuff(opt->state._hts_errmsg, msg);
 }
@@ -255,29 +254,14 @@ static hts_boolean ensure_url_capacity(httrackp *opt, char **url,
   return HTS_TRUE;
 }
 
-/* Read the glued digits of the option at com into field, or refuse the
-   command line argument arg when they are above max. With no digits, nothing
-   changes. A refusal panics and returns -1 from hts_main_run. */
-#define readGluedOpt_(opt, scan, arg)                                          \
-  do {                                                                         \
-    if ((scan) == HTS_SCAN_REFUSED) {                                          \
-      char s_[256];                                                            \
-                                                                               \
-      snprintf(s_, sizeof(s_), "Value out of range in option %s", (arg));      \
-      cmdl_panic((opt), s_);                                                   \
-      return -1;                                                               \
-    }                                                                          \
-  } while (0)
-#define readGluedInt(opt, com, arg, field, max)                                \
-  readGluedOpt_(opt, cmdl_glued_int(&(com), 0, (max), &(field)), arg)
-#define readGluedLLint(opt, com, arg, field, max)                              \
-  readGluedOpt_(opt, cmdl_glued_llint(&(com), 0, (max), &(field)), arg)
-/* readGluedInt() for an enum, narrower than an int under -fshort-enums. */
-#define readGluedEnum(opt, com, arg, field, max)                               \
+/* glued_int() for an enum, narrower than an int under -fshort-enums. A read
+   level is >= 0, so -1 means no digits. A refusal returns -1. */
+#define readGluedEnum(at, field, max)                                          \
   do {                                                                         \
     int level_ = -1;                                                           \
                                                                                \
-    readGluedInt(opt, com, arg, level_, max);                                  \
+    if (!glued_int((at), &level_, (max)))                                      \
+      return -1;                                                               \
     if (level_ >= 0)                                                           \
       (field) = level_;                                                        \
   } while (0)
@@ -300,6 +284,36 @@ hts_scan_result cmdl_glued_int(char **com, int min, int max, int *out) {
   if (got == HTS_SCAN_OK)
     *out = (int) value;
   return got;
+}
+
+/* The option being read: its argument argv[*na] and the cursor *com in it. */
+typedef struct cmdl_at {
+  httrackp *opt;
+  char **com;
+  char **argv;
+  const int *na;
+} cmdl_at;
+
+/* Panic on a glued value above its maximum, and return HTS_FALSE. */
+static hts_boolean glued_refuse(const cmdl_at *at) {
+  char s[256];
+
+  snprintf(s, sizeof(s), "Value out of range in option %s", at->argv[*at->na]);
+  cmdl_panic(at->opt, s);
+  return HTS_FALSE;
+}
+
+/* Read the glued digits at the cursor into *out, up to max. With no digits,
+ *out is unchanged. Returns HTS_FALSE after a panic when above max. */
+static hts_boolean glued_int(const cmdl_at *at, int *out, int max) {
+  return cmdl_glued_int(at->com, 0, max, out) != HTS_SCAN_REFUSED ||
+         glued_refuse(at);
+}
+
+/* glued_int() for a 64-bit field. */
+static hts_boolean glued_llint(const cmdl_at *at, LLint *out, LLint max) {
+  return cmdl_glued_llint(at->com, 0, max, out) != HTS_SCAN_REFUSED ||
+         glued_refuse(at);
 }
 
 /* Is the on/off option at com on? A glued 0 turns it off and is consumed. */
@@ -1387,8 +1401,9 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
         continue;
       }
       if (hts_rule_would_be_read_as_opt(argv[na])) { // option
-        com = argv[na] + 1;
+        const cmdl_at at = {opt, &com, argv, &na};
 
+        com = argv[na] + 1;
         while(*com) {
           switch (*com) {
           case ' ':
@@ -1424,7 +1439,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
           case 'r':            // n'est plus le recurse get bestial mais wizard itou!
             if (hts_isdigit((unsigned char) *(com + 1))) {
               // One short of INT_MAX, as the seed is queued at depth + 1.
-              readGluedInt(opt, com, argv[na], opt->depth, INT_MAX - 1);
+              if (!glued_int(&at, &opt->depth, INT_MAX - 1))
+                return -1;
             } else
               opt->depth = 3;
             break;
@@ -1496,8 +1512,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
           case 'K':
             opt->urlmode = HTS_URLMODE_ABSOLUTE;
             if (hts_isdigit((unsigned char) *(com + 1))) {
-              readGluedEnum(opt, com, argv[na], opt->urlmode,
-                            HTS_URLMODE_TRANSPARENT_PROXY);
+              readGluedEnum(&at, opt->urlmode, HTS_URLMODE_TRANSPARENT_PROXY);
               if (opt->urlmode == HTS_URLMODE_ABSOLUTE) { // in fact K0 ==> K2
                 // and K ==> K0
                 opt->urlmode = HTS_URLMODE_RELATIVE;
@@ -1506,7 +1521,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             break;
           case 'c':
             if (hts_isdigit((unsigned char) *(com + 1))) {
-              readGluedInt(opt, com, argv[na], opt->maxsoc, INT_MAX);
+              if (!glued_int(&at, &opt->maxsoc, INT_MAX))
+                return -1;
               opt->maxsoc = hts_max_int(opt->maxsoc, 1); // At least one socket.
             } else
               opt->maxsoc = 4;
@@ -1514,50 +1530,61 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             break;
             //
           case 'p':
-            readGluedInt(opt, com, argv[na], opt->getmode, INT_MAX);
+            if (!glued_int(&at, &opt->getmode, INT_MAX))
+              return -1;
             break;
             //        
           case 'G':
-            readGluedLLint(opt, com, argv[na], opt->fragment, INT64_MAX);
+            if (!glued_llint(&at, &opt->fragment, INT64_MAX))
+              return -1;
             break;
           case 'M':
-            readGluedLLint(opt, com, argv[na], opt->maxsite, INT64_MAX);
+            if (!glued_llint(&at, &opt->maxsite, INT64_MAX))
+              return -1;
             break;
           case 'm':
             // -m,10000 variant
             if (*(com + 1) != ',') {
-              readGluedLLint(opt, com, argv[na], opt->maxfile_nonhtml,
-                             INT64_MAX);
+              if (!glued_llint(&at, &opt->maxfile_nonhtml, INT64_MAX))
+                return -1;
             }
             if (*(com + 1) == ',' && hts_isdigit((unsigned char) *(com + 2))) {
               com++;
-              readGluedLLint(opt, com, argv[na], opt->maxfile_html, INT64_MAX);
+              if (!glued_llint(&at, &opt->maxfile_html, INT64_MAX))
+                return -1;
             } else
               opt->maxfile_html = -1;
             break;
             //
           case 'T':
-            readGluedInt(opt, com, argv[na], opt->timeout, INT_MAX);
+            if (!glued_int(&at, &opt->timeout, INT_MAX))
+              return -1;
             break;
           case 'J':
-            readGluedInt(opt, com, argv[na], opt->rateout, INT_MAX);
+            if (!glued_int(&at, &opt->rateout, INT_MAX))
+              return -1;
             break;
           case 'R':
-            readGluedInt(opt, com, argv[na], opt->retry, INT_MAX);
+            if (!glued_int(&at, &opt->retry, INT_MAX))
+              return -1;
             break;
           case 'E':
-            readGluedInt(opt, com, argv[na], opt->maxtime, INT_MAX);
+            if (!glued_int(&at, &opt->maxtime, INT_MAX))
+              return -1;
             break;
           case 'H':
-            readGluedInt(opt, com, argv[na], opt->hostcontrol, INT_MAX);
+            if (!glued_int(&at, &opt->hostcontrol, INT_MAX))
+              return -1;
             break;
           case 'A':
-            readGluedInt(opt, com, argv[na], opt->maxrate, INT_MAX);
+            if (!glued_int(&at, &opt->maxrate, INT_MAX))
+              return -1;
             break;
 
           case 'j':
             opt->parsejava = HTSPARSE_DEFAULT;
-            readGluedInt(opt, com, argv[na], opt->parsejava, INT_MAX);
+            if (!glued_int(&at, &opt->parsejava, INT_MAX))
+              return -1;
             break;
             //
           case 'I':
@@ -1573,7 +1600,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             break;
             //
           case 'b':
-            readGluedInt(opt, com, argv[na], opt->accept_cookie, HTS_TRUE);
+            if (!glued_int(&at, &opt->accept_cookie, HTS_TRUE))
+              return -1;
             break;
             //
           case 'N':
@@ -1636,22 +1664,22 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
           } break;
           case 's':
             if (hts_isdigit((unsigned char) *(com + 1))) {
-              readGluedEnum(opt, com, argv[na], opt->robots,
-                            HTS_ROBOTS_ALWAYS_STRICT);
+              readGluedEnum(&at, opt->robots, HTS_ROBOTS_ALWAYS_STRICT);
             } else
               opt->robots = HTS_ROBOTS_SOMETIMES;
             break;
           case 'o':
-            readGluedInt(opt, com, argv[na], opt->errpage, HTS_TRUE);
+            if (!glued_int(&at, &opt->errpage, HTS_TRUE))
+              return -1;
             break;
           case 'u':
-            readGluedInt(opt, com, argv[na], opt->check_type, 2);
+            if (!glued_int(&at, &opt->check_type, 2))
+              return -1;
             break;
             //
           case 'C':
             if (hts_isdigit((unsigned char) *(com + 1))) {
-              readGluedEnum(opt, com, argv[na], opt->cache,
-                            HTS_CACHE_TEST_UPDATE);
+              readGluedEnum(&at, opt->cache, HTS_CACHE_TEST_UPDATE);
             } else
               opt->cache = HTS_CACHE_PRIORITY;
             break;
@@ -1706,8 +1734,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
               case 'I':
                 opt->kindex = HTS_KINDEX_TEXT;
                 if (hts_isdigit((unsigned char) *(com + 1))) {
-                  readGluedEnum(opt, com, argv[na], opt->kindex,
-                                HTS_KINDEX_HTML);
+                  readGluedEnum(&at, opt->kindex, HTS_KINDEX_HTML);
                 }
                 break;          // Keyword Index
               case 'c': {
@@ -1733,7 +1760,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 com += span;
               } break;
               case 'e':
-                readGluedInt(opt, com, argv[na], opt->extdepth, INT_MAX);
+                if (!glued_int(&at, &opt->extdepth, INT_MAX))
+                  return -1;
                 break;
               case 'B':
                 opt->tolerant = glued_onoff(&com);
@@ -1771,8 +1799,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
               case 'v':
                 opt->verbosedisplay = HTS_VERBOSE_FULL;
                 if (hts_isdigit((unsigned char) *(com + 1))) {
-                  readGluedEnum(opt, com, argv[na], opt->verbosedisplay,
-                                HTS_VERBOSE_FULL);
+                  readGluedEnum(&at, opt->verbosedisplay, HTS_VERBOSE_FULL);
                 }
                 break;
               case 'i':
@@ -1781,7 +1808,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
               case 'N':
                 opt->savename_delayed = HTS_SAVENAME_DELAYED_HARD;
                 if (hts_isdigit((unsigned char) *(com + 1))) {
-                  readGluedEnum(opt, com, argv[na], opt->savename_delayed,
+                  readGluedEnum(&at, opt->savename_delayed,
                                 HTS_SAVENAME_DELAYED_HARD);
                 }
                 break;
@@ -1865,8 +1892,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                         cmdl_panic(opt, "File url list too large");
                         return -1;
                       }
-                      if (!ensure_url_capacity(opt, url, &url_sz, capa))
+                      if (!ensure_url_capacity(opt, url, &url_sz, capa)) {
+                        fclose(fp);
                         return -1;
+                      }
                       if (cl > 0) {     /* don't stick! (3.43) */
                         (*url)[cl] = ' ';
                         cl++;
@@ -2391,7 +2420,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 {
                   int res = 0;
 
-                  readGluedInt(opt, com, argv[na], res, INT_MAX);
+                  if (!glued_int(&at, &res, INT_MAX))
+                    return -1;
                   switch (res) {
                   case 1:
                   case 4:
@@ -2419,7 +2449,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
               case 'm': { // --mptcp: Multipath TCP where the system has it
                 int on = 1;
 
-                readGluedInt(opt, com, argv[na], on, INT_MAX);
+                if (!glued_int(&at, &on, INT_MAX))
+                  return -1;
                 if (on != 0 && on != 1) {
                   char s[64];
 
@@ -2436,7 +2467,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
               case 'c': { // --check-cert: verify https certificates
                 int on = 1;
 
-                readGluedInt(opt, com, argv[na], on, INT_MAX);
+                if (!glued_int(&at, &on, INT_MAX))
+                  return -1;
                 if (on != 0 && on != 1) {
                   char s[64];
 
@@ -2491,7 +2523,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   coucal cache_hashtable = coucal_new(0);
                   int sendb = 0;
 
-                  readGluedInt(opt, com, argv[na], sendb, INT_MAX);
+                  if (!glued_int(&at, &sendb, INT_MAX))
+                    return -1;
                   if (!((na + 1 >= argc) || (argv[na + 1][0] == '-' &&
                                              !optparam_dash_ok(x_cmd, na)))) {
                     na++;
@@ -2618,11 +2651,12 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 break;          // vérifier stdin
                 //
               case 'L':
-                readGluedInt(opt, com, argv[na], opt->maxlink, INT_MAX);
+                if (!glued_int(&at, &opt->maxlink, INT_MAX))
+                  return -1;
                 break;
               case 'F':
-                readGluedInt(opt, com, argv[na], opt->maxfilter,
-                             HTS_FILTERS_MAX);
+                if (!glued_int(&at, &opt->maxfilter, HTS_FILTERS_MAX))
+                  return -1;
                 break;
               case 'Z':
                 opt->makestat = HTS_TRUE;
@@ -2631,7 +2665,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 opt->maketrack = HTS_TRUE;
                 break;
               case 'u':
-                readGluedInt(opt, com, argv[na], opt->waittime, INT_MAX);
+                if (!glued_int(&at, &opt->waittime, INT_MAX))
+                  return -1;
                 break;
 
               case 'P':{       // catchurl
