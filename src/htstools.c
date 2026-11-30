@@ -181,9 +181,10 @@ int ident_url_relatif(const char *lien, const char *origin_adr,
             a--;
           if (*a == '/') {      // ok on a un '/'
             if ((((int) (a - origin_fil)) + 1 + strlen(lien)) < HTS_URLMAXSIZE) {
-              // copier chemin
-              strncpy(adrfil->fil, origin_fil, ((int) (a - origin_fil)) + 1);
-              *(adrfil->fil + ((int) (a - origin_fil)) + 1) = '\0';
+              // copy the directory, which fits as checked above
+              (void) !hts_buf_put_span(
+                  HTS_BUF(adrfil->fil),
+                  hts_span_at(origin_fil, a - origin_fil + 1));
 
               // append the relative path
               if (hts_buf_try_cat(HTS_BUF_N(adrfil->fil, HTS_URLMAXSIZE),

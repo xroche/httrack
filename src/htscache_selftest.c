@@ -912,9 +912,9 @@ static int cache_selftests(httrackp *opt, const char *dir) {
   for (i = 0; i < SELFTEST_VOLUME; i++) {
     char fil[64], save[128], body[64];
 
-    sprintf(fil, "/v/%05d", i);
-    sprintf(save, "example.com/v/%05d.html", i);
-    sprintf(body, "<html>volume entry %d</html>", i);
+    hts_buf_printf_clip(HTS_BUF(fil), "/v/%05d", i);
+    hts_buf_printf_clip(HTS_BUF(save), "example.com/v/%05d.html", i);
+    hts_buf_printf_clip(HTS_BUF(body), "<html>volume entry %d</html>", i);
     store_entry(opt, &cache, "example.com", fil, save, 200, "OK", "text/html",
                 "utf-8", "", "", "", "", hts_span_of(body));
   }
@@ -923,8 +923,8 @@ static int cache_selftests(httrackp *opt, const char *dir) {
   for (i = 0; i < large_count; i++) {
     char fil[64], save[128];
 
-    sprintf(fil, "/big/%d.bin", i);
-    sprintf(save, "example.com/big/%d.bin", i);
+    hts_buf_printf_clip(HTS_BUF(fil), "/big/%d.bin", i);
+    hts_buf_printf_clip(HTS_BUF(save), "example.com/big/%d.bin", i);
     store_entry(opt, &cache, "example.com", fil, save, 200, "OK",
                 "application/octet-stream", "", "", "", "", "",
                 hts_span_at(large_body[i], large_size[i]));
@@ -957,8 +957,8 @@ static int cache_selftests(httrackp *opt, const char *dir) {
   for (i = 0; i < SELFTEST_VOLUME; i++) {
     char fil[64], body[64];
 
-    sprintf(fil, "/v/%05d", i);
-    sprintf(body, "<html>volume entry %d</html>", i);
+    hts_buf_printf_clip(HTS_BUF(fil), "/v/%05d", i);
+    hts_buf_printf_clip(HTS_BUF(body), "<html>volume entry %d</html>", i);
     failures +=
         check_entry(opt, &cache, "example.com", fil, 200, "OK", "text/html",
                     "utf-8", "", "", "", "", hts_span_of(body));
@@ -967,7 +967,7 @@ static int cache_selftests(httrackp *opt, const char *dir) {
   for (i = 0; i < large_count; i++) {
     char fil[64];
 
-    sprintf(fil, "/big/%d.bin", i);
+    hts_buf_printf_clip(HTS_BUF(fil), "/big/%d.bin", i);
     failures += check_entry(opt, &cache, "example.com", fil, 200, "OK",
                             "application/octet-stream", "", "", "", "", "",
                             hts_span_at(large_body[i], large_size[i]));
