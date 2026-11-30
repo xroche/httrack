@@ -1118,45 +1118,48 @@ static int st_stripquery(httrackp *opt, int argc, char **argv) {
 
 /* -%u url-hack split (#271): each sub-flag must toggle independently. */
 static int st_urlhack(httrackp *opt, int argc, char **argv) {
-#define EQ(aa, fa, ab, fb) hash_url_equals(opt, aa, fa, ab, fb)
   /* urlhack on, no opt-outs: www, // and query order all collapse */
   opt->urlhack = HTS_TRUE;
   opt->no_www_dedup = opt->no_slash_dedup = opt->no_query_dedup = HTS_FALSE;
-  assertf(EQ("www.foo.com", "/a", "foo.com", "/a"));
-  assertf(EQ("foo.com", "/a//b", "foo.com", "/a/b"));
-  assertf(EQ("foo.com", "/p?b=2&a=1", "foo.com", "/p?a=1&b=2"));
+  assertf(hash_url_equals(opt, "www.foo.com", "/a", "foo.com", "/a"));
+  assertf(hash_url_equals(opt, "foo.com", "/a//b", "foo.com", "/a/b"));
+  assertf(
+      hash_url_equals(opt, "foo.com", "/p?b=2&a=1", "foo.com", "/p?a=1&b=2"));
 
   /* keep-www-prefix: host off; // and query still collapse */
   opt->no_www_dedup = HTS_TRUE;
-  assertf(!EQ("www.foo.com", "/a", "foo.com", "/a"));
-  assertf(EQ("foo.com", "/a//b", "foo.com", "/a/b"));
-  assertf(EQ("foo.com", "/p?b=2&a=1", "foo.com", "/p?a=1&b=2"));
+  assertf(!hash_url_equals(opt, "www.foo.com", "/a", "foo.com", "/a"));
+  assertf(hash_url_equals(opt, "foo.com", "/a//b", "foo.com", "/a/b"));
+  assertf(
+      hash_url_equals(opt, "foo.com", "/p?b=2&a=1", "foo.com", "/p?a=1&b=2"));
   opt->no_www_dedup = HTS_FALSE;
 
   /* keep-double-slashes: // significant; www, query order still collapse */
   opt->no_slash_dedup = HTS_TRUE;
-  assertf(!EQ("foo.com", "/a//b", "foo.com", "/a/b"));
-  assertf(EQ("www.foo.com", "/a", "foo.com", "/a"));
-  assertf(EQ("foo.com", "/p?b=2&a=1", "foo.com", "/p?a=1&b=2"));
+  assertf(!hash_url_equals(opt, "foo.com", "/a//b", "foo.com", "/a/b"));
+  assertf(hash_url_equals(opt, "www.foo.com", "/a", "foo.com", "/a"));
+  assertf(
+      hash_url_equals(opt, "foo.com", "/p?b=2&a=1", "foo.com", "/p?a=1&b=2"));
   opt->no_slash_dedup = HTS_FALSE;
 
   /* keep-query-order: query order significant; www and // still collapse */
   opt->no_query_dedup = HTS_TRUE;
-  assertf(!EQ("foo.com", "/p?b=2&a=1", "foo.com", "/p?a=1&b=2"));
-  assertf(EQ("www.foo.com", "/a", "foo.com", "/a"));
-  assertf(EQ("foo.com", "/a//b", "foo.com", "/a/b"));
+  assertf(
+      !hash_url_equals(opt, "foo.com", "/p?b=2&a=1", "foo.com", "/p?a=1&b=2"));
+  assertf(hash_url_equals(opt, "www.foo.com", "/a", "foo.com", "/a"));
+  assertf(hash_url_equals(opt, "foo.com", "/a//b", "foo.com", "/a/b"));
   opt->no_query_dedup = HTS_FALSE;
 
   /* all opt-outs == urlhack off entirely */
   opt->no_www_dedup = opt->no_slash_dedup = opt->no_query_dedup = HTS_TRUE;
-  assertf(!EQ("www.foo.com", "/a", "foo.com", "/a"));
-  assertf(!EQ("foo.com", "/a//b", "foo.com", "/a/b"));
-  assertf(!EQ("foo.com", "/p?b=2&a=1", "foo.com", "/p?a=1&b=2"));
+  assertf(!hash_url_equals(opt, "www.foo.com", "/a", "foo.com", "/a"));
+  assertf(!hash_url_equals(opt, "foo.com", "/a//b", "foo.com", "/a/b"));
+  assertf(
+      !hash_url_equals(opt, "foo.com", "/p?b=2&a=1", "foo.com", "/p?a=1&b=2"));
   opt->urlhack = HTS_FALSE;
   opt->no_www_dedup = opt->no_slash_dedup = opt->no_query_dedup = HTS_FALSE;
-  assertf(!EQ("www.foo.com", "/a", "foo.com", "/a"));
-  assertf(!EQ("foo.com", "/a//b", "foo.com", "/a/b"));
-#undef EQ
+  assertf(!hash_url_equals(opt, "www.foo.com", "/a", "foo.com", "/a"));
+  assertf(!hash_url_equals(opt, "foo.com", "/a//b", "foo.com", "/a/b"));
   printf("urlhack self-test OK\n");
   return 0;
 }
@@ -1455,26 +1458,24 @@ static int st_hostalias(httrackp *opt, int argc, char **argv) {
 
   /* The dedup key itself: aliases collapse whatever the url hacks say, so
      --host-alias never silently no-ops under -%u0. */
-#define EQ(aa, fa, ab, fb) hash_url_equals(opt, aa, fa, ab, fb)
   opt->urlhack = HTS_TRUE;
   opt->no_www_dedup = opt->no_slash_dedup = opt->no_query_dedup = HTS_FALSE;
-  assertf(EQ("b.com", "/x", "a.com", "/x"));
-  assertf(EQ("b.com", "/x", "d.com", "/x"));
-  assertf(EQ("www.b.com", "/x", "a.com", "/x"));
-  assertf(!EQ("b.com", "/x", "a.com", "/y"));
-  assertf(!EQ("other.com", "/x", "a.com", "/x"));
+  assertf(hash_url_equals(opt, "b.com", "/x", "a.com", "/x"));
+  assertf(hash_url_equals(opt, "b.com", "/x", "d.com", "/x"));
+  assertf(hash_url_equals(opt, "www.b.com", "/x", "a.com", "/x"));
+  assertf(!hash_url_equals(opt, "b.com", "/x", "a.com", "/y"));
+  assertf(!hash_url_equals(opt, "other.com", "/x", "a.com", "/x"));
   /* with the url hacks off the alias still fires, but it stops covering the
      www. forms: -%u0 asked for those to stay distinct */
   opt->urlhack = HTS_FALSE;
-  assertf(EQ("b.com", "/x", "a.com", "/x"));
-  assertf(!EQ("www.b.com", "/x", "a.com", "/x"));
-  assertf(!EQ("other.com", "/x", "a.com", "/x"));
+  assertf(hash_url_equals(opt, "b.com", "/x", "a.com", "/x"));
+  assertf(!hash_url_equals(opt, "www.b.com", "/x", "a.com", "/x"));
+  assertf(!hash_url_equals(opt, "other.com", "/x", "a.com", "/x"));
   opt->urlhack = HTS_TRUE;
   opt->no_www_dedup = HTS_TRUE;
-  assertf(EQ("b.com", "/x", "a.com", "/x"));
-  assertf(!EQ("www.b.com", "/x", "a.com", "/x"));
+  assertf(hash_url_equals(opt, "b.com", "/x", "a.com", "/x"));
+  assertf(!hash_url_equals(opt, "www.b.com", "/x", "a.com", "/x"));
   opt->no_www_dedup = HTS_FALSE;
-#undef EQ
   StringCopy(opt->host_alias, "");
 
   printf("host-alias self-test OK\n");
@@ -1860,27 +1861,32 @@ static int st_hashkey_bounds(httrackp *opt, int argc, char **argv) {
 /* #159: hts_redirect_same_savefile decides whether a redirect is a same-file
  * alias. */
 static int st_redirect_samefile(httrackp *opt, int argc, char **argv) {
-#define SAME(aa, fa, ab, fb) hts_redirect_same_savefile(opt, aa, fa, ab, fb)
   /* scheme and userinfo collapse (the #159 case); a different path does not */
-  assertf(SAME("http://foo.com", "/a/b", "https://foo.com", "/a/b"));
-  assertf(SAME("http://user@foo.com", "/a", "http://foo.com", "/a"));
-  assertf(!SAME("http://foo.com", "/a", "http://foo.com", "/b"));
+  assertf(hts_redirect_same_savefile(opt, "http://foo.com", "/a/b",
+                                     "https://foo.com", "/a/b"));
+  assertf(hts_redirect_same_savefile(opt, "http://user@foo.com", "/a",
+                                     "http://foo.com", "/a"));
+  assertf(!hts_redirect_same_savefile(opt, "http://foo.com", "/a",
+                                      "http://foo.com", "/b"));
   /* www stays distinct here because the crawl's dedup layer folds it */
   opt->urlhack = HTS_TRUE;
   opt->no_www_dedup = opt->no_slash_dedup = opt->no_query_dedup = HTS_FALSE;
-  assertf(!SAME("http://www.foo.com", "/a", "http://foo.com", "/a"));
+  assertf(!hts_redirect_same_savefile(opt, "http://www.foo.com", "/a",
+                                      "http://foo.com", "/a"));
   /* slash/query fold only when the dedup flag is on */
-  assertf(SAME("https://foo.com", "/a//b", "http://foo.com", "/a/b"));
-  assertf(
-      SAME("https://foo.com", "/p?b=2&a=1", "http://foo.com", "/p?a=1&b=2"));
+  assertf(hts_redirect_same_savefile(opt, "https://foo.com", "/a//b",
+                                     "http://foo.com", "/a/b"));
+  assertf(hts_redirect_same_savefile(opt, "https://foo.com", "/p?b=2&a=1",
+                                     "http://foo.com", "/p?a=1&b=2"));
   opt->no_slash_dedup = opt->no_query_dedup = HTS_TRUE;
-  assertf(!SAME("https://foo.com", "/a//b", "http://foo.com", "/a/b"));
-  assertf(
-      !SAME("https://foo.com", "/p?b=2&a=1", "http://foo.com", "/p?a=1&b=2"));
+  assertf(!hts_redirect_same_savefile(opt, "https://foo.com", "/a//b",
+                                      "http://foo.com", "/a/b"));
+  assertf(!hts_redirect_same_savefile(opt, "https://foo.com", "/p?b=2&a=1",
+                                      "http://foo.com", "/p?a=1&b=2"));
   /* but a pure scheme alias still collapses regardless of dedup opt-outs */
-  assertf(SAME("http://foo.com", "/a/b", "https://foo.com", "/a/b"));
+  assertf(hts_redirect_same_savefile(opt, "http://foo.com", "/a/b",
+                                     "https://foo.com", "/a/b"));
   opt->no_slash_dedup = opt->no_query_dedup = HTS_FALSE;
-#undef SAME
   printf("redirect-samefile self-test OK\n");
   return 0;
 }

@@ -19,15 +19,8 @@ src/htsbundle.c: BUNDLE_FAIL: uses free name err
 src/htsbundle.c: PASTE_FAIL: uses free name done
 src/htsbundle.c: PASTE_FAIL: uses free name ok
 src/htsbundle.c: PASTE_FAIL: uses free name result
-src/htscache_selftest.c: CHECK_STR: uses free name adr
-src/htscache_selftest.c: CHECK_STR: uses free name fail
-src/htscache_selftest.c: CHECK_STR: uses free name fil
-src/htscache_selftest.c: CHECK_STR: uses free name selftest_tag
-src/htscache_selftest.c: JSON_IS: uses free name err
-src/htscache_selftest.c: JSON_IS: uses free name out
 src/htscachecodec.h: ZIP_FIELD_INT: uses free name LLintP
 src/htscachecodec.h: ZIP_FIELD_INT_FORCE: uses free name LLintP
-src/htscookie_selftest.c: HC_FAIL: uses free name err
 src/htscookie_selftest.c: ROWS: holds statements outside do { } while (0)
 src/htscore.c: LOAD_IN_MEMORY_IF_NECESSARY: uses free name is_loaded_from_file
 src/htscore.c: LOAD_IN_MEMORY_IF_NECESSARY: uses free name opt
@@ -44,45 +37,12 @@ src/htscore.h: relative_to_parent: uses free name parent_relative
 src/htscore.h: savename: uses free name ptr
 src/htscore.h: urladr: uses free name ptr
 src/htscore.h: urlfil: uses free name ptr
-src/htscoremain.c: ensureUrlCapacity: evaluates size twice
-src/htscoremain.c: ensureUrlCapacity: evaluates url twice
-src/htscoremain.c: ensureUrlCapacity: evaluates urlsize twice
-src/htscoremain.c: readGluedEnum: evaluates field twice
-src/htscoremain.c: readGluedInt: uses free name cmdl_glued_int
-src/htscoremain.c: readGluedLLint: uses free name cmdl_glued_llint
-src/htscoremain.c: readGluedOnOff: evaluates field twice
-src/htscoremain.c: readGluedOnOff: uses free name com
-src/htscoremain.c: readGluedOnOffInv: evaluates field twice
-src/htscoremain.c: readGluedOnOffInv: uses free name com
-src/htscoremain.c: readGluedOpt_: uses free name argv
-src/htscoremain.c: readGluedOpt_: uses free name com
-src/htscoremain.c: readGluedOpt_: uses free name na
 src/htsdefines.h: DEFCALLBACK: holds statements outside do { } while (0)
 src/htsdefines.h: DEFCALLBACK: uses free name fun
-src/htsdefines.h: HTS_PANIC_PRINTF: holds statements outside do { } while (0)
-src/htsdefines.h: HTS_PANIC_PRINTF: uses free name opt
-src/htsdefines.h: HT_PRINT: holds statements outside do { } while (0)
-src/htsdefines.h: HT_PRINT: uses free name opt
-src/htsfilters_selftest.c: ADDURL_CHECK: uses free name failed
-src/htsfilters_selftest.c: REFUSED: uses free name atcap
-src/htsfilters_selftest.c: REFUSED: uses free name filptr
-src/htsfilters_selftest.c: REFUSED: uses free name filters
-src/htsfilters_selftest.c: REFUSED: uses free name taken
-src/htsfilters_selftest.c: REFUSED: uses free name verdict
-src/htsfilters_selftest.c: REFUSED: uses free name warned
-src/htsfilters_selftest.c: TRY: uses free name filptr
-src/htsfilters_selftest.c: TRY: uses free name filters
-src/htsfilters_selftest.c: TRY: uses free name line
-src/htsfilters_selftest.c: TRY: uses free name opt
-src/htsfilters_selftest.c: TRY: uses free name subject
-src/htsfilters_selftest.c: TRY: uses free name taken
-src/htsfilters_selftest.c: TRY: uses free name verdict
-src/htsfilters_selftest.c: TRY: uses free name warned
 src/htsglobal.h: maximum: evaluates A twice
 src/htsglobal.h: maximum: evaluates B twice
 src/htsglobal.h: minimum: evaluates A twice
 src/htsglobal.h: minimum: evaluates B twice
-src/htsheader_selftest.c: GATE_CHECK: uses free name err
 src/htslib.c: ADD_CHAR: uses free name dest
 src/htslib.c: ADD_CHAR: uses free name j
 src/htslib.c: ADD_CHAR: uses free name size
@@ -123,16 +83,6 @@ src/htslib.c: endwith: uses free name dest
 src/htslib.c: endwith: uses free name len
 src/htslib.h: GET_CALLBACK: uses free name default_callbacks
 src/htslib.h: HAS_CALLBACK: uses free name default_callbacks
-src/htslib.h: OPT_GET_BUFF_SIZE: uses free name opt
-src/htslib.h: hts_effective_mime: evaluates m twice
-src/htslib.h: is_html_mime_type: evaluates a twice
-src/htslib.h: is_hypertext_mime__: evaluates a twice
-src/htslib.h: is_javascript_mime_type: evaluates a twice
-src/htslib.h: is_playlist_mime_type: evaluates a twice
-src/htslib.h: is_retorsep: evaluates c twice
-src/htslib.h: is_space: evaluates c twice
-src/htslib.h: is_taborspace: evaluates c twice
-src/htslib.h: may_be_hypertext_mime__: evaluates a twice
 src/htsname.c: ADD_STANDARD_NAME: holds statements outside do { } while (0)
 src/htsname.c: ADD_STANDARD_NAME: uses free name afs
 src/htsname.c: ADD_STANDARD_NAME: uses free name buff
@@ -151,9 +101,6 @@ src/htsname.c: TMPL_FLUSH: uses free name afs
 src/htsname.c: TMPL_FLUSH: uses free name tmpltail
 src/htsname.c: TMPL_TAILC: uses free name tmpltail
 src/htsname.c: TMPL_TAILN: uses free name tmpltail
-src/htsname_selftest.c: EQ: uses free name opt
-src/htsname_selftest.c: EQ: uses free name opt
-src/htsname_selftest.c: SAME: uses free name opt
 src/htsparse.c: HT_ADD: uses free name ps
 src/htsparse.c: HT_ADD_HTMLESCAPED: uses free name ps
 src/htsparse.c: HT_ADD_HTMLESCAPED_FULL: uses free name ps
@@ -195,12 +142,6 @@ src/htssafe.h: strncatbuff: evaluates A twice
 src/htssafe.h: strncatbuff: evaluates B twice
 src/htssafe.h: strncatbuff: evaluates N twice
 src/htssniff.c: SNIFF_RULE: uses free name op
-src/htstools.h: rech_tageq: evaluates adr twice
-src/htstools.h: rech_tageq_at: evaluates adr twice
-src/htstools.h: rech_tageq_at: evaluates prevc twice
-src/htstools.h: rech_tageq_at: evaluates s twice
-src/htstools.h: rech_tageqbegdigits: evaluates adr twice
-src/htstools.h: rech_tageqbegdigits: evaluates s twice
 src/htswizard.c: ACCEPT_LINK: uses free name forbidden_url
 src/htswizard.c: ACCEPT_LINK: uses free name upper_refused
 src/htswizard.c: ACCEPT_UNLESS_MOVED: uses free name adr

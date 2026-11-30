@@ -1,0 +1,35 @@
+#!/bin/bash
+#
+# -%S: a rule file larger than the 64 KiB first url buffer is read whole, so
+# its last rule applies. The sanitizer legs see a buffer that failed to grow.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+require_httrack
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_bigrules.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+
+echo '<html><body><a href="keep.html">k</a><a href="drop.html">d</a></body></html>' >"$tmp/page.html"
+echo '<html><body>keep</body></html>' >"$tmp/keep.html"
+echo '<html><body>drop</body></html>' >"$tmp/drop.html"
+{
+    for _ in $(seq 1 1000); do
+        repeat_chars 70 ' '
+        echo
+    done
+    echo '-*drop.html'
+} >"$tmp/rules.txt"
+size=$(wc -c <"$tmp/rules.txt")
+test "$size" -gt 65536 || fail "rule file is only $size bytes"
+
+rc=0
+httrack "file://$tmp/page.html" -%S "$tmp/rules.txt" -O "$tmp/out" -q \
+    >"$tmp/log" 2>&1 || rc=$?
+assert_eq 0 "$rc" "httrack exit status"
+mirrored() { find "$tmp/out" -type f -path '*/file/*' -name "$1" -print -quit; }
+test -n "$(mirrored keep.html)" || fail "keep.html was not fetched: $(<"$tmp/log")"
+test -z "$(mirrored drop.html)" || fail "the last rule of the file was lost"
