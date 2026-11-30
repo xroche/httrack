@@ -1,0 +1,11 @@
+#!/bin/bash
+#
+# A media list the back end left on disk is read back and parsed.
+set -euo pipefail
+: "${top_srcdir:=..}"
+# A NUL in its head keeps htsback.c from loading it, so htscore.c reads it.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 2 \
+    --log-found 'File successfully loaded for parsing: .*bigm3u/zero\.ram' \
+    --found 'bigm3u/song.mp3' \
+    --file-matches bigm3u/zero.ram 'song\.mp3' \
+    httrack 'BASEURL/bigm3u/zero.ram' -z
