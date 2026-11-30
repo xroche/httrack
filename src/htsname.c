@@ -536,6 +536,21 @@ static void utf8_keep_char(char *s, const size_t *pos, size_t k, size_t *out) {
   *out += len;
 }
 
+/* Is the '/'-separated segment starting at s longer than max bytes? */
+static hts_boolean seg_too_long(const char *s, size_t max) {
+  return strcspn(s, "/") > max ? HTS_TRUE : HTS_FALSE;
+}
+
+/* Is any segment of s longer than max bytes? */
+static hts_boolean has_long_segment(const char *s, size_t max) {
+  for (; !seg_too_long(s, max); s++) {
+    s += strcspn(s, "/");
+    if (*s == '\0')
+      return HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
+
 /* Where the tail a cut keeps starts: ".<hexid>.delayed" or a short ext. */
 static size_t save_tail_offset(const char *save) {
   const size_t len = strlen(save);
@@ -1886,6 +1901,8 @@ int url_savename(lien_adrfilsave *const afs,
   // needs the engine to "\\?\"-prefix its paths, which is separate work.
 #define HTS_MAX_PATH_LEN (260 - 12 - 12)
 #define MAX_SEG_LEN 48
+// Windows counts a name in UTF-16 units, which MAX_SEG_LEN already bounds.
+#define HTS_SEG_BYTES_MAX ((size_t) -1)
 #else
   // #133: use the platform's own PATH_MAX/NAME_MAX (Linux/Android 4096, macOS
   // 1024) rather than the far smaller Windows MAX_PATH.
@@ -1905,12 +1922,15 @@ int url_savename(lien_adrfilsave *const afs,
        ? (HTS_PATH_MAX_ - HTS_PATH_TAIL_RESERVE)                               \
        : (HTS_SAVE_BUFSIZE - HTS_PATH_TAIL_RESERVE))
 #define MAX_SEG_LEN (HTS_NAME_MAX_ > 64 ? HTS_NAME_MAX_ - 16 : HTS_NAME_MAX_)
+// A segment over NAME_MAX bytes cannot be created, however short the path.
+#define HTS_SEG_BYTES_MAX ((size_t) HTS_NAME_MAX_)
 #endif
 #define MIN_LAST_SEG_RESERVE 12
 #define MAX_LAST_SEG_RESERVE 24
   if (hts_stringLengthUTF8(afs->save) +
-      hts_stringLengthUTF8(StringBuff(opt->path_html_utf8)) >=
-      HTS_MAX_PATH_LEN) {
+              hts_stringLengthUTF8(StringBuff(opt->path_html_utf8)) >=
+          HTS_MAX_PATH_LEN ||
+      has_long_segment(afs->save, HTS_SEG_BYTES_MAX)) {
     // Cut by character but keep the original bytes, so the name cannot grow.
     size_t nChars;
     size_t *charByte = utf8_char_offsets(afs->save, &nChars);
@@ -1923,7 +1943,9 @@ int url_savename(lien_adrfilsave *const afs,
         parentLen <
         HTS_MAX_PATH_LEN - HTS_MAX_PATH_LEN / 4
         ? HTS_MAX_PATH_LEN - parentLen : HTS_MAX_PATH_LEN;
-      size_t i, j, lastSeg, lastSegSize, dirSize;
+      size_t i, j, lastSeg, lastSegSize, dirSize, dirBytes;
+      // an unwritable segment is also cut to MAX_SEG_LEN bytes
+      hts_boolean longSeg = seg_too_long(afs->save, HTS_SEG_BYTES_MAX);
       size_t outByte = 0;
       // byte where the kept tail starts, read before the cut moves bytes
       const size_t markByte = save_tail_offset(afs->save);
@@ -1943,19 +1965,26 @@ int url_savename(lien_adrfilsave *const afs,
       }
 
       // add as much pathes as we can (i and j count characters)
-      for(i = 0, j = 0, dirSize = 0
-        ; i + 1 < lastSeg && j + lastSegSize < maxLen; i++) {
-          // reset segment counting
-          if (afs->save[charByte[i]] == '/') {
-            dirSize = 0;
-          }
+      for (i = 0, j = 0, dirSize = 0, dirBytes = 0;
+           i + 1 < lastSeg && j + lastSegSize < maxLen; i++) {
+        const size_t charLen = charByte[i + 1] - charByte[i];
 
-          // copy if not too long
-          if (dirSize < MAX_SEG_LEN) {
-            utf8_keep_char(afs->save, charByte, i, &outByte);
-            j++;
-            dirSize++;
-          }
+        // reset segment counting
+        if (afs->save[charByte[i]] == '/') {
+          dirSize = 0;
+          dirBytes = 0;
+          longSeg =
+              seg_too_long(afs->save + charByte[i] + 1, HTS_SEG_BYTES_MAX);
+        }
+
+        // copy if not too long
+        if (dirSize < MAX_SEG_LEN &&
+            (!longSeg || charLen <= MAX_SEG_LEN - dirBytes)) {
+          utf8_keep_char(afs->save, charByte, i, &outByte);
+          j++;
+          dirSize++;
+          dirBytes += charLen;
+        }
       }
 
       // last segment, after its separator if the name has a directory part
@@ -1971,7 +2000,7 @@ int url_savename(lien_adrfilsave *const afs,
         size_t markStart;
         // #852: clamp the name like any directory segment; it was bounded by
         // the whole path alone, so one component could run to maxLen.
-        size_t tailLen, headLen;
+        size_t tailLen, headLen, tailBytes, headBytes = (size_t) -1;
 
         // the same tail start as a character index
         for (markStart = nChars;
@@ -1979,9 +2008,13 @@ int url_savename(lien_adrfilsave *const afs,
           ;
         tailLen = nChars - markStart;
         headLen = tailLen < MAX_SEG_LEN ? MAX_SEG_LEN - tailLen : 0;
+        tailBytes = charByte[nChars] - charByte[markStart];
+        if (seg_too_long(afs->save + charByte[lastSeg], HTS_SEG_BYTES_MAX))
+          headBytes = tailBytes < MAX_SEG_LEN ? MAX_SEG_LEN - tailBytes : 0;
 
         // head, bounded so the reserved tail still fits, then the tail itself
         for (i = lastSeg; i < markStart && i - lastSeg < headLen &&
+                          charByte[i + 1] - charByte[lastSeg] <= headBytes &&
                           j < maxLen && tailLen < maxLen - j;
              i++, j++)
           utf8_keep_char(afs->save, charByte, i, &outByte);
@@ -2032,6 +2065,7 @@ int url_savename(lien_adrfilsave *const afs,
 #undef MIN_LAST_SEG_RESERVE
 #undef MAX_LAST_SEG_RESERVE
 #undef MAX_SEG_LEN
+#undef HTS_SEG_BYTES_MAX
 #undef HTS_MAX_PATH_LEN
 #undef HTS_PATH_TAIL_RESERVE
 #undef HTS_SAVE_BUFSIZE

@@ -185,10 +185,10 @@ if ! target_is_windows; then
         "/$(rep a 320)/$(rep b 320)/$(rep c 320).$(rep '\200' 3)h" 'application/octet-stream')
     assert_eq "/$(rep a 238)/$(rep b 238)/$(rep c 234).$(rep '\200' 3)h" \
         "${out#*www.example.com}" 'cut keeps a malformed extension'
-    # A 2-byte character counts once, not twice.
+    # A 2-byte character counts once, not twice, in a segment within NAME_MAX.
     out=$(LC_ALL=C "$HTTRACK_PATH" -O "${outdir}tttttt" -#test=savename \
-        "/$(rep '\303\251' 70)$(rep a 200)/$(rep b 670)/x.html" 'text/html')
-    assert_eq "/$(rep '\303\251' 70)$(rep a 168)/$(rep b 238)/x.html" \
+        "/$(rep '\303\251' 10)$(rep a 230)/$(rep b 700)/x.html" 'text/html')
+    assert_eq "/$(rep '\303\251' 10)$(rep a 228)/$(rep b 238)/x.html" \
         "${out#*www.example.com}" 'cut counts UTF-8 characters'
 fi
 full '/x.php' 'application/pdf' '/dev/null/www.example.com/evil.exe' 'cdispo=../../evil.exe'
@@ -199,13 +199,12 @@ assert_eq 15 "${#fil}" 'the shell kept both control bytes'
 out=$("$HTTRACK_PATH" -O /dev/null -#test=savename "$fil" 'text/html')
 assert_eq 'evil name .html' "${out##*/}" 'control bytes in a fil'
 
-# #133: oversized names are capped only on Windows, where the name takes the
-# same 48-char clamp as a directory segment and keeps its extension across the
-# cut (#852); elsewhere the platform PATH_MAX leaves a 300-char name whole.
+# #133: an oversized name takes the directory segment clamp, 48 chars on
+# Windows and NAME_MAX - 16 bytes elsewhere, and keeps its extension (#852).
 if target_is_windows; then
     name "/$(printf 'a%.0s' {1..300}).php" 'text/html' "$(printf 'a%.0s' {1..43}).html"
 else
-    name "/$(printf 'a%.0s' {1..300}).php" 'text/html' "$(printf 'a%.0s' {1..300}).html"
+    name "/$(printf 'a%.0s' {1..300}).php" 'text/html' "$(printf 'a%.0s' {1..234}).html"
 fi
 
 # #774: the engine owns hts-cache/ and hts-tmp/ inside the mirror, so a URL must
