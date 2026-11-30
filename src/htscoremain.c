@@ -92,6 +92,17 @@ Please visit our Website: http://www.httrack.com
 /* Resolver */
 extern int IPV6_resolver;
 
+/* Record msg as the engine's error message, which hts_errmsg() returns. Aborts
+   when msg does not fit. */
+static void cmdl_panic(httrackp *opt, const char *msg) {
+  strcpybuff(opt->state._hts_errmsg, msg);
+}
+
+/* Append s to the request in opt->state.HTbuff. Aborts on overflow. */
+static void ht_print(httrackp *opt, const char *s) {
+  strcatbuff(opt->state.HTbuff, s);
+}
+
 /* A data directory is one that carries the templates path_bin is read for. */
 static int datadir_has_templates(const char *dir) {
   char catbuff[CATBUFF_SIZE];
@@ -202,7 +213,7 @@ void hts_resolve_datadir(hts_buf dst, const char *selfpath,
 
 /* Append CMD's arguments to the pending request, each behind a space, ending
    in " ..." if they do not all fit. Clipped rather than bounded because
-   HT_PRINT aborts on overflow and a command line outgrows HTbuff easily. */
+   ht_print() aborts on overflow and a command line outgrows HTbuff easily. */
 static void cmdl_print_args(httrackp *opt, const cmdl_argv *cmd) {
   /* what the caller still has to append: "?", the line break, the NUL */
   static const size_t tail = sizeof("?" LF);
@@ -213,75 +224,62 @@ static void cmdl_print_args(httrackp *opt, const cmdl_argv *cmd) {
     const size_t used = strlen(opt->state.HTbuff);
 
     if (used >= spare || strlen(cmd->argv[i]) >= spare - used) {
-      /* clipped rather than HT_PRINT'd, so the mark fits whatever the caller
+      /* clipped rather than ht_print()ed, so the mark fits whatever the caller
          wrote before it */
       strlncatbuff(opt->state.HTbuff, " ...", sizeof(opt->state.HTbuff),
                    sizeof(opt->state.HTbuff) - 1 - used);
       return;
     }
-    HT_PRINT(" ");
-    HT_PRINT(cmd->argv[i]);
+    ht_print(opt, " ");
+    ht_print(opt, cmd->argv[i]);
   }
 }
 
-#define ensureUrlCapacity(url, urlsize, size)                                  \
-  do {                                                                         \
-    if ((urlsize) < (size) || (url) == NULL) {                                 \
-      (urlsize) = (size);                                                      \
-      if ((url) == NULL) {                                                     \
-        (url) = (char *) malloct(urlsize);                                     \
-        if ((url) != NULL)                                                     \
-          (url)[0] = '\0';                                                     \
-      } else {                                                                 \
-        (url) = (char *) realloct(url, urlsize);                               \
-      }                                                                        \
-      if ((url) == NULL) {                                                     \
-        HTS_PANIC_PRINTF("* memory exhausted");                                \
-        return -1;                                                             \
-      }                                                                        \
-    }                                                                          \
-  } while (0)
+/* Grow the url buffer to at least size, or panic and return HTS_FALSE. */
+static hts_boolean ensure_url_capacity(httrackp *opt, char **url,
+                                       size_t *urlsize, size_t size) {
+  if (*urlsize < size || *url == NULL) {
+    *urlsize = size;
+    if (*url == NULL) {
+      *url = (char *) malloct(*urlsize);
+      if (*url != NULL)
+        (*url)[0] = '\0';
+    } else {
+      *url = (char *) realloct(*url, *urlsize);
+    }
+    if (*url == NULL) {
+      cmdl_panic(opt, "* memory exhausted");
+      return HTS_FALSE;
+    }
+  }
+  return HTS_TRUE;
+}
 
 /* Read the glued digits of the option at com into field, or refuse the
-   command line when they are above max. With no digits, nothing changes.
-   A refusal panics and returns -1 from hts_main_run. */
-#define readGluedOpt_(reader, field, max)                                      \
+   command line argument arg when they are above max. With no digits, nothing
+   changes. A refusal panics and returns -1 from hts_main_run. */
+#define readGluedOpt_(opt, scan, arg)                                          \
   do {                                                                         \
-    if (reader(&com, 0, (max), &(field)) == HTS_SCAN_REFUSED) {                \
+    if ((scan) == HTS_SCAN_REFUSED) {                                          \
       char s_[256];                                                            \
                                                                                \
-      snprintf(s_, sizeof(s_), "Value out of range in option %s", argv[na]);   \
-      HTS_PANIC_PRINTF(s_);                                                    \
+      snprintf(s_, sizeof(s_), "Value out of range in option %s", (arg));      \
+      cmdl_panic((opt), s_);                                                   \
       return -1;                                                               \
     }                                                                          \
   } while (0)
-#define readGluedInt(field, max) readGluedOpt_(cmdl_glued_int, field, max)
-#define readGluedLLint(field, max) readGluedOpt_(cmdl_glued_llint, field, max)
-/* Set the on/off option at com, or clear it when a glued 0 follows. */
-#define readGluedOnOff(field)                                                  \
-  do {                                                                         \
-    (field) = HTS_TRUE;                                                        \
-    if (*(com + 1) == '0') {                                                   \
-      (field) = HTS_FALSE;                                                     \
-      com++;                                                                   \
-    }                                                                          \
-  } while (0)
-/* readGluedOnOff() for an option that the 0 turns on. */
-#define readGluedOnOffInv(field)                                               \
-  do {                                                                         \
-    (field) = HTS_FALSE;                                                       \
-    if (*(com + 1) == '0') {                                                   \
-      (field) = HTS_TRUE;                                                      \
-      com++;                                                                   \
-    }                                                                          \
-  } while (0)
+#define readGluedInt(opt, com, arg, field, max)                                \
+  readGluedOpt_(opt, cmdl_glued_int(&(com), 0, (max), &(field)), arg)
+#define readGluedLLint(opt, com, arg, field, max)                              \
+  readGluedOpt_(opt, cmdl_glued_llint(&(com), 0, (max), &(field)), arg)
 /* readGluedInt() for an enum, narrower than an int under -fshort-enums. */
-#define readGluedEnum(field, max)                                              \
+#define readGluedEnum(opt, com, arg, field, max)                               \
   do {                                                                         \
-    int level_ = (field);                                                      \
+    int level_ = -1;                                                           \
                                                                                \
-    readGluedInt(level_, max);                                                 \
-    (field) = level_;                                                          \
+    readGluedInt(opt, com, arg, level_, max);                                  \
+    if (level_ >= 0)                                                           \
+      (field) = level_;                                                        \
   } while (0)
 
 hts_scan_result cmdl_glued_llint(char **com, LLint min, LLint max, LLint *out) {
@@ -304,6 +302,14 @@ hts_scan_result cmdl_glued_int(char **com, int min, int max, int *out) {
   return got;
 }
 
+/* Is the on/off option at com on? A glued 0 turns it off and is consumed. */
+static hts_boolean glued_onoff(char **com) {
+  if ((*com)[1] != '0')
+    return HTS_TRUE;
+  (*com)++;
+  return HTS_FALSE;
+}
+
 /* Panic with msg, and ask to remove the quotes of value if it has any. */
 static void cmdl_panic_value(httrackp *opt, const char *msg,
                              const char *value) {
@@ -316,7 +322,7 @@ static void cmdl_panic_value(httrackp *opt, const char *msg,
              adr_nologin_r(HTS_BUF(shown), value + 1));
   else
     snprintf(s, sizeof(s), "%s", msg);
-  HTS_PANIC_PRINTF(s);
+  cmdl_panic(opt, s);
 }
 
 /* Prints a --host-alias rule with the login of each of its names masked. */
@@ -349,7 +355,7 @@ static void cmdl_bad_option(httrackp *opt, const char *arg, const char *prefix,
              (int) (com - arg), arg, com);
   else
     snprintf(s, sizeof(s), "invalid option %s%c\n", prefix, *com);
-  HTS_PANIC_PRINTF(s);
+  cmdl_panic(opt, s);
 }
 
 HTSEXT_API int hts_main(int argc, char **argv) {
@@ -533,7 +539,7 @@ static hts_boolean cmdl_take_value(httrackp *opt, const cmdl_argv *cmd, int *na,
                                    const char *msg, const char *example) {
   if (*na + 1 >= cmd->argc ||
       (cmd->argv[*na + 1][0] == '-' && !optparam_dash_ok(cmd, *na))) {
-    HTS_PANIC_PRINTF(msg);
+    cmdl_panic(opt, msg);
     if (example != NULL)
       printf("Example: %s\n", example);
     return HTS_FALSE;
@@ -557,7 +563,7 @@ static hts_boolean bundle_dir_set(httrackp *opt, cmdl_argv *cmd, int na) {
       !slprintfbuff(abs, sizeof(abs), "%s%s%s", cwd, relative ? "/" : "",
                     dir) ||
       (copy = hts_arena_strdup(&cmd->tokens, abs)) == NULL) {
-    HTS_PANIC_PRINTF("Option bundle-dir needs a blank space and a folder");
+    cmdl_panic(opt, "Option bundle-dir needs a blank space and a folder");
     return HTS_FALSE;
   }
   cmd->argv[na + 1] = copy;
@@ -723,7 +729,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
   // the parametres
   int httrack_logmode = 3;      // ONE log file
 
-  ensureUrlCapacity(*url, url_sz, 65536);
+  if (!ensure_url_capacity(opt, url, &url_sz, 65536))
+    return -1;
   /* a library caller may run twice on one opt */
   hts_bundle_free(opt);
   StringCopy(opt->bundle_dir, "");
@@ -737,7 +744,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
     for(i = 0; i < argc; i++) {
       if (strlen(argv[i]) >= HTS_CDLMAXSIZE) {
-        HTS_PANIC_PRINTF("argument too long");
+        cmdl_panic(opt, "argument too long");
         return -1;
       }
     }
@@ -803,7 +810,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
   /* create the token block for the transformed command line */
   if (!cmdl_init(x_cmd, argc)) {
-    HTS_PANIC_PRINTF("Error, not enough memory");
+    cmdl_panic(opt, "Error, not enough memory");
     return -1;
   }
 
@@ -821,7 +828,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     argv_url = 0;               /* pour comptage */
     //
     if (!cmdl_add(x_cmd, argv[0])) {
-      HTS_PANIC_PRINTF("Error, not enough memory");
+      cmdl_panic(opt, "Error, not enough memory");
       return -1;
     }
     na = 1;                     /* commencer après nom_prg */
@@ -838,7 +845,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                                 (char **) tmp_argv, sizeof(_tmp_argv[0]),
                                 HTS_BUF(tmp_error));
         if (!result) {
-          HTS_PANIC_PRINTF(tmp_error);
+          cmdl_panic(opt, tmp_error);
           return -1;
         }
         /* an option that parsed, but not as asked (a --wide-/--tiny- prefix
@@ -849,7 +856,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
         /* Copier */
         if (!cmdl_add(x_cmd, tmp_argv[0]) ||
             (tmp_argc > 1 && !cmdl_add(x_cmd, tmp_argv[1]))) {
-          HTS_PANIC_PRINTF("Error, not enough memory");
+          cmdl_panic(opt, "Error, not enough memory");
           return -1;
         }
         if (tmp_argc > 1)
@@ -882,7 +889,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                       x_cmd, tmp_argv[0], argc, argv, na + result, &argv_url);
 
                   if (taken < 0) {
-                    HTS_PANIC_PRINTF("Error, not enough memory");
+                    cmdl_panic(opt, "Error, not enough memory");
                     return -1;
                   }
                   result += taken;
@@ -934,8 +941,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                                    x_cmd->param, &next, &value)) {
             if (strcmp(name, "-O") == 0) {
               if (value < 0) {
-                HTS_PANIC_PRINTF
-                  ("Option O needs to be followed by a blank space, and a path (or path,path)");
+                cmdl_panic(opt, "Option O needs to be followed by a blank "
+                                "space, and a path (or path,path)");
                 printf("Example: -O /binary/\n");
                 printf("Example: -O /binary/,/log/\n");
                 return -1;
@@ -989,7 +996,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                  /* not counting the slash check_path() appended */
                  (int) StringLength(opt->path_html_utf8) - 1,
                  HTS_SAVENAME_CAP - 2);
-        HTS_PANIC_PRINTF(msg);
+        cmdl_panic(opt, msg);
         return -1;
       }
 
@@ -1021,7 +1028,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             res = optinclude_file(HTS_HTTRACKCNF, x_cmd);
 #endif
           if (res == CMDL_FILE_NOMEM) {
-            HTS_PANIC_PRINTF("Error, not enough memory");
+            cmdl_panic(opt, "Error, not enough memory");
             return -1;
           }
           /* the array may have been grown and moved */
@@ -1056,8 +1063,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
       /* any argument dropped would resume a different mirror */
       if (cut) {
         StringFree(buff);
-        HTS_PANIC_PRINTF("Error, hts-cache/doit.log is too long to resume "
-                         "the mirror");
+        cmdl_panic(opt, "Error, hts-cache/doit.log is too long to resume "
+                        "the mirror");
         return -1;
       }
       /* "" unquotes to empty but is still a real token (#106) */
@@ -1075,7 +1082,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
       freet(tokens);
       StringFree(buff);
       if (!ok) {
-        HTS_PANIC_PRINTF("Error, not enough memory");
+        cmdl_panic(opt, "Error, not enough memory");
         return -1;
       }
       /* the array may have been grown and moved */
@@ -1156,7 +1163,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             char s[HTS_CDLMAXSIZE + 256];
 
             slprintfbuff_clip(s, sizeof(s), "%s is not implemented", argv[i]);
-            HTS_PANIC_PRINTF(s);
+            cmdl_panic(opt, s);
             return -1;
           } else if (hts_streq_ci(argv[i] + 2, "bundle-dir")) {
             i++; /* The option parser reads its value. */
@@ -1166,7 +1173,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             char s[HTS_CDLMAXSIZE + 256];
 
             slprintfbuff_clip(s, sizeof(s), "%s not recognized", argv[i]);
-            HTS_PANIC_PRINTF(s);
+            cmdl_panic(opt, s);
             return -1;
           }
         }
@@ -1218,7 +1225,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
           snprintf(s, sizeof(s), "Option #c expects one of: %s",
                    hts_crash_test_kinds());
-          HTS_PANIC_PRINTF(s);
+          cmdl_panic(opt, s);
           return -1;
         }
         if (done == HTS_CRASH_RAN) {
@@ -1253,20 +1260,22 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
           if (opt->quiet == 0) {        // sinon on continue automatiquement
             HT_REQUEST_START;
-            HT_PRINT("A cache (hts-cache/) has been found in the directory ");
-            HT_PRINT(StringBuff(opt->path_log));
-            HT_PRINT(LF);
+            ht_print(opt,
+                     "A cache (hts-cache/) has been found in the directory ");
+            ht_print(opt, StringBuff(opt->path_log));
+            ht_print(opt, LF);
             if (m == 1) {
-              HT_PRINT("That means that a transfer has been aborted" LF);
-              HT_PRINT("OK to Continue ");
+              ht_print(opt, "That means that a transfer has been aborted" LF);
+              ht_print(opt, "OK to Continue ");
             } else {
-              HT_PRINT("That means you can update faster the remote site(s)"
-                       LF);
-              HT_PRINT("OK to Update ");
+              ht_print(
+                  opt,
+                  "That means you can update faster the remote site(s)" LF);
+              ht_print(opt, "OK to Update ");
             }
-            HT_PRINT("httrack");
+            ht_print(opt, "httrack");
             cmdl_print_args(opt, x_cmd);
-            HT_PRINT("?" LF);
+            ht_print(opt, "?" LF);
             HT_REQUEST_END;
             if (!ask_continue(opt)) {
               return 0;
@@ -1274,18 +1283,18 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
           }
 
         } else {
-          HTS_PANIC_PRINTF("Error, not enough memory");
+          cmdl_panic(opt, "Error, not enough memory");
           return -1;
         }
       } else { // log existe pas
-        HTS_PANIC_PRINTF("A cache has been found, but no command line");
+        cmdl_panic(opt, "A cache has been found, but no command line");
         printf("Please launch httrack with proper parameters to reuse the "
                "cache\n");
         return -1;
       }
 
     } else { // no URL given and no cache to resume
-      HTS_PANIC_PRINTF("No URL to mirror, and no cache to resume from");
+      cmdl_panic(opt, "No URL to mirror, and no cache to resume from");
       if (opt->quiet) {
         help(argv[0], !opt->quiet);
         return -1;
@@ -1305,11 +1314,13 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             (fexist_utf8(hts_logpath(opt, "hts-cache/new.dat")) &&
              fexist_utf8(hts_logpath(opt, "hts-cache/new.ndx")))) {
           HT_REQUEST_START;
-          HT_PRINT("There is a lock-file in the directory ");
-          HT_PRINT(StringBuff(opt->path_log));
-          HT_PRINT(LF "That means that a mirror has not been terminated" LF);
-          HT_PRINT("Be sure you call httrack with proper parameters" LF);
-          HT_PRINT("(The cache allows you to restart faster the transfer)" LF);
+          ht_print(opt, "There is a lock-file in the directory ");
+          ht_print(opt, StringBuff(opt->path_log));
+          ht_print(opt,
+                   LF "That means that a mirror has not been terminated" LF);
+          ht_print(opt, "Be sure you call httrack with proper parameters" LF);
+          ht_print(opt,
+                   "(The cache allows you to restart faster the transfer)" LF);
           HT_REQUEST_END;
           if (!ask_continue(opt)) {
             return 0;
@@ -1324,25 +1335,25 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             (fexist_utf8(hts_logpath(opt, "hts-cache/new.dat")) &&
              fexist_utf8(hts_logpath(opt, "hts-cache/new.ndx")))) {
           HT_REQUEST_START;
-          HT_PRINT
-            ("There is an index.html and a hts-cache folder in the directory ");
-          HT_PRINT(StringBuff(opt->path_log));
-          HT_PRINT(LF
-                   "A site may have been mirrored here, that could mean that you want to update it"
-                   LF);
-          HT_PRINT("Be sure parameters are ok" LF);
+          ht_print(opt, "There is an index.html and a hts-cache folder in the "
+                        "directory ");
+          ht_print(opt, StringBuff(opt->path_log));
+          ht_print(opt, LF "A site may have been mirrored here, that could "
+                           "mean that you want to update it" LF);
+          ht_print(opt, "Be sure parameters are ok" LF);
           HT_REQUEST_END;
           if (!ask_continue(opt)) {
             return 0;
           }
         } else {
           HT_REQUEST_START;
-          HT_PRINT("There is an index.html in the directory ");
-          HT_PRINT(StringBuff(opt->path_log));
-          HT_PRINT(" but no cache" LF);
-          HT_PRINT("There is an index.html in the directory, but no cache" LF);
-          HT_PRINT("A site may have been mirrored here, and erased.." LF);
-          HT_PRINT("Be sure parameters are ok" LF);
+          ht_print(opt, "There is an index.html in the directory ");
+          ht_print(opt, StringBuff(opt->path_log));
+          ht_print(opt, " but no cache" LF);
+          ht_print(opt,
+                   "There is an index.html in the directory, but no cache" LF);
+          ht_print(opt, "A site may have been mirrored here, and erased.." LF);
+          ht_print(opt, "Be sure parameters are ok" LF);
           HT_REQUEST_END;
           if (!ask_continue(opt)) {
             return 0;
@@ -1413,7 +1424,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
           case 'r':            // n'est plus le recurse get bestial mais wizard itou!
             if (hts_isdigit((unsigned char) *(com + 1))) {
               // One short of INT_MAX, as the seed is queued at depth + 1.
-              readGluedInt(opt->depth, INT_MAX - 1);
+              readGluedInt(opt, com, argv[na], opt->depth, INT_MAX - 1);
             } else
               opt->depth = 3;
             break;
@@ -1485,7 +1496,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
           case 'K':
             opt->urlmode = HTS_URLMODE_ABSOLUTE;
             if (hts_isdigit((unsigned char) *(com + 1))) {
-              readGluedEnum(opt->urlmode, HTS_URLMODE_TRANSPARENT_PROXY);
+              readGluedEnum(opt, com, argv[na], opt->urlmode,
+                            HTS_URLMODE_TRANSPARENT_PROXY);
               if (opt->urlmode == HTS_URLMODE_ABSOLUTE) { // in fact K0 ==> K2
                 // and K ==> K0
                 opt->urlmode = HTS_URLMODE_RELATIVE;
@@ -1494,7 +1506,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             break;
           case 'c':
             if (hts_isdigit((unsigned char) *(com + 1))) {
-              readGluedInt(opt->maxsoc, INT_MAX);
+              readGluedInt(opt, com, argv[na], opt->maxsoc, INT_MAX);
               opt->maxsoc = hts_max_int(opt->maxsoc, 1); // At least one socket.
             } else
               opt->maxsoc = 4;
@@ -1502,65 +1514,66 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             break;
             //
           case 'p':
-            readGluedInt(opt->getmode, INT_MAX);
+            readGluedInt(opt, com, argv[na], opt->getmode, INT_MAX);
             break;
             //        
           case 'G':
-            readGluedLLint(opt->fragment, INT64_MAX);
+            readGluedLLint(opt, com, argv[na], opt->fragment, INT64_MAX);
             break;
           case 'M':
-            readGluedLLint(opt->maxsite, INT64_MAX);
+            readGluedLLint(opt, com, argv[na], opt->maxsite, INT64_MAX);
             break;
           case 'm':
             // -m,10000 variant
             if (*(com + 1) != ',') {
-              readGluedLLint(opt->maxfile_nonhtml, INT64_MAX);
+              readGluedLLint(opt, com, argv[na], opt->maxfile_nonhtml,
+                             INT64_MAX);
             }
             if (*(com + 1) == ',' && hts_isdigit((unsigned char) *(com + 2))) {
               com++;
-              readGluedLLint(opt->maxfile_html, INT64_MAX);
+              readGluedLLint(opt, com, argv[na], opt->maxfile_html, INT64_MAX);
             } else
               opt->maxfile_html = -1;
             break;
             //
           case 'T':
-            readGluedInt(opt->timeout, INT_MAX);
+            readGluedInt(opt, com, argv[na], opt->timeout, INT_MAX);
             break;
           case 'J':
-            readGluedInt(opt->rateout, INT_MAX);
+            readGluedInt(opt, com, argv[na], opt->rateout, INT_MAX);
             break;
           case 'R':
-            readGluedInt(opt->retry, INT_MAX);
+            readGluedInt(opt, com, argv[na], opt->retry, INT_MAX);
             break;
           case 'E':
-            readGluedInt(opt->maxtime, INT_MAX);
+            readGluedInt(opt, com, argv[na], opt->maxtime, INT_MAX);
             break;
           case 'H':
-            readGluedInt(opt->hostcontrol, INT_MAX);
+            readGluedInt(opt, com, argv[na], opt->hostcontrol, INT_MAX);
             break;
           case 'A':
-            readGluedInt(opt->maxrate, INT_MAX);
+            readGluedInt(opt, com, argv[na], opt->maxrate, INT_MAX);
             break;
 
           case 'j':
             opt->parsejava = HTSPARSE_DEFAULT;
-            readGluedInt(opt->parsejava, INT_MAX);
+            readGluedInt(opt, com, argv[na], opt->parsejava, INT_MAX);
             break;
             //
           case 'I':
-            readGluedOnOff(opt->makeindex);
+            opt->makeindex = glued_onoff(&com);
             break;
             //
           case 'X':
-            readGluedOnOff(opt->delete_old);
+            opt->delete_old = glued_onoff(&com);
             break;
             //
           case 'y':
-            readGluedOnOff(opt->background_on_suspend);
+            opt->background_on_suspend = glued_onoff(&com);
             break;
             //
           case 'b':
-            readGluedInt(opt->accept_cookie, HTS_TRUE);
+            readGluedInt(opt, com, argv[na], opt->accept_cookie, HTS_TRUE);
             break;
             //
           case 'N':
@@ -1572,7 +1585,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 return -1;
               } else {
                 if (strlen(argv[na]) >= 127) {
-                  HTS_PANIC_PRINTF("Userdef structure string too long");
+                  cmdl_panic(opt, "Userdef structure string too long");
                   return -1;
                 }
                 StringCopy(opt->savename_userdef, argv[na]);
@@ -1623,20 +1636,22 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
           } break;
           case 's':
             if (hts_isdigit((unsigned char) *(com + 1))) {
-              readGluedEnum(opt->robots, HTS_ROBOTS_ALWAYS_STRICT);
+              readGluedEnum(opt, com, argv[na], opt->robots,
+                            HTS_ROBOTS_ALWAYS_STRICT);
             } else
               opt->robots = HTS_ROBOTS_SOMETIMES;
             break;
           case 'o':
-            readGluedInt(opt->errpage, HTS_TRUE);
+            readGluedInt(opt, com, argv[na], opt->errpage, HTS_TRUE);
             break;
           case 'u':
-            readGluedInt(opt->check_type, 2);
+            readGluedInt(opt, com, argv[na], opt->check_type, 2);
             break;
             //
           case 'C':
             if (hts_isdigit((unsigned char) *(com + 1))) {
-              readGluedEnum(opt->cache, HTS_CACHE_TEST_UPDATE);
+              readGluedEnum(opt, com, argv[na], opt->cache,
+                            HTS_CACHE_TEST_UPDATE);
             } else
               opt->cache = HTS_CACHE_PRIORITY;
             break;
@@ -1664,9 +1679,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
               com++;
               switch (*com) {
               case 'M':
-                readGluedOnOff(opt->mimehtml);
+                opt->mimehtml = glued_onoff(&com);
                 if (opt->mimehtml && opt->single_file) {
-                  HTS_PANIC_PRINTF(
+                  cmdl_panic(
+                      opt,
                       "-%M and --single-file are two ways to make one "
                       "self-contained file, so pick one: MIME (-%M) carries "
                       "text parts without the base64 tax and stores a shared "
@@ -1676,21 +1692,22 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 }
                 break;
               case 'k':
-                readGluedOnOffInv(opt->nokeepalive);
+                opt->nokeepalive = !glued_onoff(&com);
                 break;
               case 'x':
-                readGluedOnOff(opt->passprivacy);
+                opt->passprivacy = glued_onoff(&com);
                 break;          // No passwords in html files
               case 'q':
-                readGluedOnOff(opt->includequery);
+                opt->includequery = glued_onoff(&com);
                 break;          // No passwords in html files
               case 'Q':
-                readGluedOnOff(opt->browser_headers);
+                opt->browser_headers = glued_onoff(&com);
                 break;
               case 'I':
                 opt->kindex = HTS_KINDEX_TEXT;
                 if (hts_isdigit((unsigned char) *(com + 1))) {
-                  readGluedEnum(opt->kindex, HTS_KINDEX_HTML);
+                  readGluedEnum(opt, com, argv[na], opt->kindex,
+                                HTS_KINDEX_HTML);
                 }
                 break;          // Keyword Index
               case 'c': {
@@ -1716,65 +1733,66 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 com += span;
               } break;
               case 'e':
-                readGluedInt(opt->extdepth, INT_MAX);
+                readGluedInt(opt, com, argv[na], opt->extdepth, INT_MAX);
                 break;
               case 'B':
-                readGluedOnOff(opt->tolerant);
+                opt->tolerant = glued_onoff(&com);
                 break;          // HTTP/1.0 notamment
               case 'h':
-                readGluedOnOff(opt->http10);
+                opt->http10 = glued_onoff(&com);
                 break;          // HTTP/1.0
               case 'z':
-                readGluedOnOff(opt->nocompression);
+                opt->nocompression = glued_onoff(&com);
                 break;          // pas de compression
               case 'f':
-                readGluedOnOff(opt->ftp_proxy);
+                opt->ftp_proxy = glued_onoff(&com);
                 break;          // proxy http pour ftp
               case 'P':
-                readGluedOnOff(opt->parseall);
+                opt->parseall = glued_onoff(&com);
                 break;          // tout parser
               case 'n':
-                readGluedOnOff(opt->norecatch);
+                opt->norecatch = glued_onoff(&com);
                 break;          // ne pas reprendre fichiers effacés localement
               case 's':
-                readGluedOnOff(opt->sizehack);
+                opt->sizehack = glued_onoff(&com);
                 break;          // hack sur content-length
               case 'u':
-                readGluedOnOff(opt->urlhack);
+                opt->urlhack = glued_onoff(&com);
                 break;          // url hack
               case 'j':         // --keep-www-prefix: keep www.X != X
-                readGluedOnOff(opt->no_www_dedup);
+                opt->no_www_dedup = glued_onoff(&com);
                 break;
               case 'o': // --keep-double-slashes: keep //
-                readGluedOnOff(opt->no_slash_dedup);
+                opt->no_slash_dedup = glued_onoff(&com);
                 break;
               case 'y': // --keep-query-order: keep ?b&a order
-                readGluedOnOff(opt->no_query_dedup);
+                opt->no_query_dedup = glued_onoff(&com);
                 break;
               case 'v':
                 opt->verbosedisplay = HTS_VERBOSE_FULL;
                 if (hts_isdigit((unsigned char) *(com + 1))) {
-                  readGluedEnum(opt->verbosedisplay, HTS_VERBOSE_FULL);
+                  readGluedEnum(opt, com, argv[na], opt->verbosedisplay,
+                                HTS_VERBOSE_FULL);
                 }
                 break;
               case 'i':
-                readGluedOnOff(opt->dir_topindex);
+                opt->dir_topindex = glued_onoff(&com);
                 break;
               case 'N':
                 opt->savename_delayed = HTS_SAVENAME_DELAYED_HARD;
                 if (hts_isdigit((unsigned char) *(com + 1))) {
-                  readGluedEnum(opt->savename_delayed,
+                  readGluedEnum(opt, com, argv[na], opt->savename_delayed,
                                 HTS_SAVENAME_DELAYED_HARD);
                 }
                 break;
               case 'D':
-                readGluedOnOff(opt->delayed_cached);
+                opt->delayed_cached = glued_onoff(&com);
                 break;          // url hack
               case 'T':
-                readGluedOnOff(opt->convert_utf8);
+                opt->convert_utf8 = glued_onoff(&com);
                 break;          // convert to utf-8
               case '!':
-                readGluedOnOff(opt->bypass_limits);
+                opt->bypass_limits = glued_onoff(&com);
                 break;
               case 'w':        // disable specific plugin
                 if (!cmdl_take_value(opt, x_cmd, &na,
@@ -1801,7 +1819,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   return -1;
                 } else {
                   if (strlen(argv[na]) >= HTS_FILELIST_MAXSIZE) {
-                    HTS_PANIC_PRINTF("File list string too long");
+                    cmdl_panic(opt, "File list string too long");
                     return -1;
                   }
                   StringCopy(opt->filelist, argv[na]);
@@ -1815,7 +1833,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   return -1;
                 } else {
                   if (strlen(argv[na]) >= HTS_BINDHOST_MAXSIZE) {
-                    HTS_PANIC_PRINTF("Hostname string too long");
+                    cmdl_panic(opt, "Hostname string too long");
                     return -1;
                   }
                   StringCopy(opt->proxy.bindhost, argv[na]);
@@ -1832,7 +1850,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
                   fz = fsize_utf8(argv[na]);
                   if (fz < 0) {
-                    HTS_PANIC_PRINTF("File url list could not be opened");
+                    cmdl_panic(opt, "File url list could not be opened");
                     return -1;
                   } else {
                     FILE *fp = FOPEN(argv[na], "rb");
@@ -1844,17 +1862,18 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
                       if (capa == (size_t) -1) {
                         fclose(fp);
-                        HTS_PANIC_PRINTF("File url list too large");
+                        cmdl_panic(opt, "File url list too large");
                         return -1;
                       }
-                      ensureUrlCapacity(*url, url_sz, capa);
+                      if (!ensure_url_capacity(opt, url, &url_sz, capa))
+                        return -1;
                       if (cl > 0) {     /* don't stick! (3.43) */
                         (*url)[cl] = ' ';
                         cl++;
                       }
                       if (!hts_fread_exact(*url + cl, (size_t) fzs, fp)) {
                         fclose(fp);
-                        HTS_PANIC_PRINTF("File url list could not be read");
+                        cmdl_panic(opt, "File url list could not be read");
                         return -1;
                       }
                       fclose(fp);
@@ -1902,7 +1921,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   return -1;
                 } else {
                   if (strlen(argv[na]) >= HTS_LANGISO_MAXSIZE) {
-                    HTS_PANIC_PRINTF("Lang list string too long");
+                    cmdl_panic(opt, "Lang list string too long");
                     return -1;
                   }
                   StringCopy(opt->lang_iso, argv[na]);
@@ -1922,7 +1941,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                       kind >= 0 ? strchr(argv[na], '=') + 1 : argv[na];
 
                   if (strlen(value) >= HTS_ACCEPT_MAXSIZE) {
-                    HTS_PANIC_PRINTF("Accept list string too long");
+                    cmdl_panic(opt, "Accept list string too long");
                     return -1;
                   }
                   if (kind < 0) {
@@ -1944,7 +1963,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   return -1;
                 } else {
                   if (argv[na][0] == '\0') {
-                    HTS_PANIC_PRINTF("Empty string given");
+                    cmdl_panic(opt, "Empty string given");
                     return -1;
                   }
                   {
@@ -1980,7 +1999,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   return -1;
                 } else {
                   if (strlen(argv[na]) >= HTS_FOOTER_MAXSIZE) {
-                    HTS_PANIC_PRINTF("Footer string too long");
+                    cmdl_panic(opt, "Footer string too long");
                     return -1;
                   }
                   StringCopy(opt->footer, argv[na]);
@@ -1994,7 +2013,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   ("Warning option -%%O is no longer supported\n");
                 break;
               case 'U':        // setuid ; removed because insane
-                HTS_PANIC_PRINTF("Option %U is no longer supported");
+                cmdl_panic(opt, "Option %U is no longer supported");
                 return -1;
                 break;
 
@@ -2019,7 +2038,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
                     moduleName = hts_span_dup(hts_span_between(argv[na], pos));
                     if (moduleName == NULL) {
-                      HTS_PANIC_PRINTF("option %%W : out of memory");
+                      cmdl_panic(opt, "option %%W : out of memory");
                       return -1;
                     }
                     if (*pos != '\0')
@@ -2033,7 +2052,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                                         "option %%W : unable to plug the "
                                         "module %s (returncode != 1)",
                                         argv[na]);
-                      HTS_PANIC_PRINTF(tmp);
+                      cmdl_panic(opt, tmp);
                       return -1;
                     } else if (ret == -1) {
                       char BIGSTK tmp[1024 * 2];
@@ -2045,7 +2064,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                           "option %%W : unable to load the module %s: %s "
                           "(check the library path ?)",
                           argv[na], hts_strerror(last_errno, HTS_BUF(errbuf)));
-                      HTS_PANIC_PRINTF(tmp);
+                      cmdl_panic(opt, tmp);
                       return -1;
                     }
                   }
@@ -2054,13 +2073,15 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   else if (*pos == '=') {
                     fprintf(stderr,
                             "Syntax error in option %%W : the old (<3.41) API is no more supported!\n");
-                    HTS_PANIC_PRINTF
-                      ("Syntax error in option %W : the old (<3.41) API is no more supported!");
+                    cmdl_panic(opt, "Syntax error in option %W : the old "
+                                    "(<3.41) API is no more supported!");
                     printf("Example: -%%W check-link=checklink.so:check\n");
                     return -1;
                   } else {
-                    HTS_PANIC_PRINTF
-                      ("Syntax error in option %W : this function needs to be followed by a blank space, and a module name");
+                    cmdl_panic(
+                        opt,
+                        "Syntax error in option %W : this function needs to be "
+                        "followed by a blank space, and a module name");
                     printf("Example: -%%W check-link=checklink.so:check\n");
                     return -1;
                   }
@@ -2075,7 +2096,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   return -1;
                 } else {
                   if (strlen(argv[na]) >= HTS_REFERER_MAXSIZE) {
-                    HTS_PANIC_PRINTF("Referer URL too long");
+                    cmdl_panic(opt, "Referer URL too long");
                     return -1;
                   }
                   StringCopy(opt->referer, argv[na]);
@@ -2089,7 +2110,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   return -1;
                 } else {
                   if (strlen(argv[na]) >= HTS_FROMEMAIL_MAXSIZE) {
-                    HTS_PANIC_PRINTF("From email too long");
+                    cmdl_panic(opt, "From email too long");
                     return -1;
                   }
                   StringCopy(opt->from, argv[na]);
@@ -2124,8 +2145,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   return -1;
                 } else {
                   if (!hts_host_alias_rule_ok(argv[na])) {
-                    HTS_PANIC_PRINTF("Invalid host-alias rule: expected "
-                                     "alias[,alias...]=canonical-host");
+                    cmdl_panic(opt, "Invalid host-alias rule: expected "
+                                    "alias[,alias...]=canonical-host");
                     printf("Rejected: ");
                     print_rule_nologin(argv[na]);
                     printf("Each side names a host, optionally behind its "
@@ -2146,14 +2167,14 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   return -1;
                 } else {
                   if (strlen(argv[na]) >= 1024) {
-                    HTS_PANIC_PRINTF("Cookie file path too long");
+                    cmdl_panic(opt, "Cookie file path too long");
                     return -1;
                   }
                   StringCopy(opt->cookies_file, argv[na]);
                 }
                 break;
               case 'd': // --changes: report what this crawl changed
-                readGluedOnOff(opt->changes);
+                opt->changes = glued_onoff(&com);
                 break;
               case 'r': // warc / warc-file: write an ISO-28500 WARC archive
                 if (*(com + 1) == 'f') { // --warc-file NAME: explicit basename
@@ -2164,7 +2185,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                                        NULL))
                     return -1;
                   if (strlen(argv[na]) >= 1024) {
-                    HTS_PANIC_PRINTF("WARC file name too long");
+                    cmdl_panic(opt, "WARC file name too long");
                     return -1;
                   }
                   StringCopy(opt->warc_file, argv[na]);
@@ -2196,7 +2217,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                         errno != ERANGE) {
                       opt->warc_max_size = v;
                     } else {
-                      HTS_PANIC_PRINTF(
+                      cmdl_panic(
+                          opt,
                           "Option warc-max-size needs a non-negative number");
                       return -1;
                     }
@@ -2241,10 +2263,11 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   }
                   opt->single_file = HTS_TRUE;
                 } else {
-                  readGluedOnOff(opt->single_file);
+                  opt->single_file = glued_onoff(&com);
                 }
                 if (opt->single_file && opt->mimehtml) {
-                  HTS_PANIC_PRINTF(
+                  cmdl_panic(
+                      opt,
                       "-%M and --single-file are two ways to make one "
                       "self-contained file, so pick one: MIME (-%M) carries "
                       "text parts without the base64 tax and stores a shared "
@@ -2262,7 +2285,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                           NULL))
                     return -1;
                   if (strlen(argv[na]) >= HTS_URLMAXSIZE) {
-                    HTS_PANIC_PRINTF("Sitemap URL too long");
+                    cmdl_panic(opt, "Sitemap URL too long");
                     return -1;
                   }
                   StringCopy(opt->sitemap_url, argv[na]);
@@ -2278,7 +2301,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   return -1;
                 } else {
                   if (strlen(argv[na]) >= HTS_URLMAXSIZE) {
-                    HTS_PANIC_PRINTF("why URL too long");
+                    cmdl_panic(opt, "why URL too long");
                     return -1;
                   }
                   StringCopy(opt->why_url, argv[na]);
@@ -2341,7 +2364,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 }
                 break;
               case 't':        /* do not change type (ending) of filenames according to the MIME type */
-                readGluedOnOff(opt->no_type_change);
+                opt->no_type_change = glued_onoff(&com);
                 break;
 
               default:{
@@ -2368,7 +2391,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 {
                   int res = 0;
 
-                  readGluedInt(res, INT_MAX);
+                  readGluedInt(opt, com, argv[na], res, INT_MAX);
                   switch (res) {
                   case 1:
                   case 4:
@@ -2385,7 +2408,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                     char s[64];
 
                     snprintf(s, sizeof(s), "Unknown value for -@i: %d", res);
-                    HTS_PANIC_PRINTF(s);
+                    cmdl_panic(opt, s);
                     return -1;
                   } break;
                   }
@@ -2396,12 +2419,12 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
               case 'm': { // --mptcp: Multipath TCP where the system has it
                 int on = 1;
 
-                readGluedInt(on, INT_MAX);
+                readGluedInt(opt, com, argv[na], on, INT_MAX);
                 if (on != 0 && on != 1) {
                   char s[64];
 
                   snprintf(s, sizeof(s), "Unknown value for -@m: %d", on);
-                  HTS_PANIC_PRINTF(s);
+                  cmdl_panic(opt, s);
                   return -1;
                 }
                 opt->mptcp = on != 0 ? HTS_TRUE : HTS_FALSE;
@@ -2413,19 +2436,19 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
               case 'c': { // --check-cert: verify https certificates
                 int on = 1;
 
-                readGluedInt(on, INT_MAX);
+                readGluedInt(opt, com, argv[na], on, INT_MAX);
                 if (on != 0 && on != 1) {
                   char s[64];
 
                   snprintf(s, sizeof(s), "Unknown value for -@c: %d", on);
-                  HTS_PANIC_PRINTF(s);
+                  cmdl_panic(opt, s);
                   return -1;
                 }
 #ifdef _WIN32
                 // no system CA store is wired up for OpenSSL here yet
                 if (on != 0) {
-                  HTS_PANIC_PRINTF("--check-cert is not supported on Windows "
-                                   "yet");
+                  cmdl_panic(opt, "--check-cert is not supported on Windows "
+                                  "yet");
                   return -1;
                 }
 #endif
@@ -2468,7 +2491,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   coucal cache_hashtable = coucal_new(0);
                   int sendb = 0;
 
-                  readGluedInt(sendb, INT_MAX);
+                  readGluedInt(opt, com, argv[na], sendb, INT_MAX);
                   if (!((na + 1 >= argc) || (argv[na + 1][0] == '-' &&
                                              !optparam_dash_ok(x_cmd, na)))) {
                     na++;
@@ -2575,7 +2598,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 return 0;
                 break;
               case '~':        /* internal lib test */
-                HTS_PANIC_PRINTF("Option #~ is disabled for security reasons");
+                cmdl_panic(opt, "Option #~ is disabled for security reasons");
                 break;
               case 'f':
                 opt->flush = HTS_TRUE;
@@ -2595,10 +2618,11 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 break;          // vérifier stdin
                 //
               case 'L':
-                readGluedInt(opt->maxlink, INT_MAX);
+                readGluedInt(opt, com, argv[na], opt->maxlink, INT_MAX);
                 break;
               case 'F':
-                readGluedInt(opt->maxfilter, HTS_FILTERS_MAX);
+                readGluedInt(opt, com, argv[na], opt->maxfilter,
+                             HTS_FILTERS_MAX);
                 break;
               case 'Z':
                 opt->makestat = HTS_TRUE;
@@ -2607,7 +2631,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 opt->maketrack = HTS_TRUE;
                 break;
               case 'u':
-                readGluedInt(opt->waittime, INT_MAX);
+                readGluedInt(opt, com, argv[na], opt->waittime, INT_MAX);
                 break;
 
               case 'P':{       // catchurl
@@ -2617,7 +2641,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 break;
 
               case '!':
-                HTS_PANIC_PRINTF("Option #! is disabled for security reasons");
+                cmdl_panic(opt, "Option #! is disabled for security reasons");
                 return -1;
                 break;
               case 'd':
@@ -2680,7 +2704,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
               return -1;
             } else {
               if (strlen(argv[na]) >= 2048) {
-                HTS_PANIC_PRINTF("System-command length too long");
+                cmdl_panic(opt, "System-command length too long");
                 return -1;
               }
               StringCopy(opt->sys_com, argv[na]);
@@ -2727,7 +2751,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
           }
         }
         if (urlSize < HTS_URLMAXSIZE) {
-          ensureUrlCapacity(*url, url_sz, capa);
+          if (!ensure_url_capacity(opt, url, &url_sz, capa))
+            return -1;
           if (strnotempty(*url))
             strlcatbuff(*url, " ", url_sz); // separator space
           /* a rule is decoded once, where the engine splits the rules */
@@ -2745,7 +2770,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
   }
   // a typed login reads up to the last '@' before the first '/'
   if (!hts_escape_start_logins(url, &url_sz)) {
-    HTS_PANIC_PRINTF("Not enough memory");
+    cmdl_panic(opt, "Not enough memory");
     return -1;
   }
 
@@ -2804,14 +2829,14 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
         snprintf(s, sizeof(s), "Unable to create log file %s",
                  hts_logpath(opt, "hts-log.txt"));
-        HTS_PANIC_PRINTF(s);
+        cmdl_panic(opt, s);
         return -1;
       } else if (opt->errlog == NULL) {
         char s[HTS_CDLMAXSIZE + 256];
 
         snprintf(s, sizeof(s), "Unable to create log file %s",
                  hts_logpath(opt, "hts-err.txt"));
-        HTS_PANIC_PRINTF(s);
+        cmdl_panic(opt, s);
         return -1;
       }
 
@@ -3054,7 +3079,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
       } else if (opt->shell) {
         /* Inert: TRANSFER DONE goes to the scratch buffer, never to stdout. */
         HTT_REQUEST_START;
-        HT_PRINT("TRANSFER DONE" LF);
+        ht_print(opt, "TRANSFER DONE" LF);
         HTT_REQUEST_END
       } else if (completed) {
         printf("Done.\n");
@@ -3093,12 +3118,12 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     if (hts_load_acquire_int(&opt->state.exit_xh) == -1 ||
         hts_worker_faulted()) {
       exit_code = HTS_EXIT_MIRROR_ABORTED;
-      HTS_PANIC_PRINTF("mirror aborted before completion, see the log file");
+      cmdl_panic(opt, "mirror aborted before completion, see the log file");
     }
     if (exit_code == 0 && warc_lost_opt(opt)) {
       exit_code = HTS_EXIT_WARC_INCOMPLETE;
-      HTS_PANIC_PRINTF(
-          "the WARC archive is incomplete or missing, see the log file");
+      cmdl_panic(opt,
+                 "the WARC archive is incomplete or missing, see the log file");
     }
 
     /* Not after a fault: that mirror is not resumable. */
