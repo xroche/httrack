@@ -86,36 +86,3 @@ src/htssafe.h: strcpybuff: evaluates B twice
 src/htssafe.h: strncatbuff: evaluates A twice
 src/htssafe.h: strncatbuff: evaluates B twice
 src/htssafe.h: strncatbuff: evaluates N twice
-src/htswizard.c: ACCEPT_LINK: uses free name forbidden_url
-src/htswizard.c: ACCEPT_LINK: uses free name upper_refused
-src/htswizard.c: ACCEPT_UNLESS_MOVED: uses free name adr
-src/htswizard.c: ACCEPT_UNLESS_MOVED: uses free name fil
-src/htswizard.c: ACCEPT_UNLESS_MOVED: uses free name opt
-src/htswizard.c: ACCEPT_UNLESS_MOVED: uses free name ptr
-src/htswizard.c: REFUSE_LINK: uses free name forbidden_url
-src/htswizard.c: REFUSE_LINK: uses free name upper_refused
-src/htswizard_selftest.c: APPLIES: uses free name depth
-src/htswizard_selftest.c: APPLIES: uses free name opt
-src/htswizard_selftest.c: APPLIES: uses free name url
-src/htswizard_selftest.c: ASKS: uses free name prompt
-src/htswizard_selftest.c: EMITS_SLOT: uses free name f
-src/htswizard_selftest.c: EMITS_SLOT: uses free name pattern
-src/htswizard_selftest.c: HOLDS: uses free name filptr
-src/htswizard_selftest.c: HOLDS: uses free name filters
-src/htswizard_selftest.c: INSERT: uses free name opt
-src/htswizard_selftest.c: NOSCOPE: uses free name scope
-src/htswizard_selftest.c: NOSCOPE_SIZED: uses free name scope
-src/htswizard_selftest.c: RESET: uses free name filptr
-src/htswizard_selftest.c: RESET: uses free name filters
-src/htswizard_selftest.c: RESET: uses free name opt
-src/htswizard_selftest.c: SCOPE: uses free name scope
-src/htswizard_selftest.c: SEED: uses free name filptr
-src/htswizard_selftest.c: SEED: uses free name filters
-src/htswizard_selftest.c: SEED: uses free name opt
-src/htswizard_selftest.c: VERDICT: uses free name filptr
-src/htswizard_selftest.c: VERDICT: uses free name filters
-src/htswizard_selftest.c: WARNS: uses free name depth
-src/htswizard_selftest.c: WARNS: uses free name line
-src/htswizard_selftest.c: WARNS: uses free name log
-src/htswizard_selftest.c: WARNS: uses free name opt
-src/htswizard_selftest.c: WARNS: uses free name url

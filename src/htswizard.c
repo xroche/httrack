@@ -61,6 +61,16 @@ static const htspair_t hts_detect_embed_html5[] = {
     {NULL, NULL}};
 
 /* Internal */
+/* Should this travel rule accept? Logs when it does. */
+static hts_boolean travel_accepts(httrackp *opt, int ptr, const char *adr,
+                                  const char *fil, const char *level) {
+  if (heap(ptr)->link_import)
+    return HTS_FALSE;
+  hts_log_print(opt, LOG_DEBUG, "%s link authorized: %s%s", level,
+                adr_nologin(opt, adr), fil);
+  return HTS_TRUE;
+}
+
 static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
                            const char *fil, const char *tag,
                            const char *attribute, hts_boolean in_css_file,
@@ -507,20 +517,9 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
   int forbidden_url = -1;
   int meme_adresse;
   int embedded_triggered = 0;
+  /* Each ruling clears it, since check_link may still refuse an accept. */
   int upper_refused = 0;
 
-/* A ruling below drops the reason, acceptances included, because the caller's
-   check_link callback can still refuse a link this function accepted. */
-#define ACCEPT_LINK() (upper_refused = 0, forbidden_url = 0)
-#define REFUSE_LINK() (upper_refused = 0, forbidden_url = 1)
-/* A travel rule accepts unless the link was imported after a move. */
-#define ACCEPT_UNLESS_MOVED(msg)                                               \
-  do {                                                                         \
-    if (!heap(ptr)->link_import) {                                             \
-      ACCEPT_LINK();                                                           \
-      hts_log_print(opt, LOG_DEBUG, msg, adr_nologin(opt, adr), fil);          \
-    }                                                                          \
-  } while (0)
 #define _FILTERS     (*opt->filters.filters)
 #define _FILTERS_PTR (opt->filters.filptr)
 #define _ROBOTS      ((robots_wizard*)opt->robotsptr)
@@ -628,7 +627,8 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
               || (tempo2[0] != '\0' && tempo2[1] != '\0'
                   && strchr(tempo2 + 1, '/') == 0)
             ) {
-            ACCEPT_UNLESS_MOVED("same level link authorized: %s%s");
+            if (travel_accepts(opt, ptr, adr, fil, "same level"))
+              forbidden_url = upper_refused = 0;
           }
           // down
           if ((strncmp(tempo, "../", 3)) || (strncmp(tempo2, "../", 3))) {      // pas montée sinon ne nbous concerne pas
@@ -649,11 +649,13 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
                 hts_log_print(opt, LOG_DEBUG, "lower link canceled: %s%s",
                               adr_nologin(opt, adr), fil);
               } else {                         // autorisé à priori - NEW
-                ACCEPT_UNLESS_MOVED("lower link authorized: %s%s");
+                if (travel_accepts(opt, ptr, adr, fil, "lower"))
+                  forbidden_url = upper_refused = 0;
               }
             } else if ((test1) || (test2)) {    // on peut descendre pour accéder au lien
               if ((opt->seeker & HTS_SEEKER_DOWN) != 0) {
-                ACCEPT_UNLESS_MOVED("lower link authorized: %s%s");
+                if (travel_accepts(opt, ptr, adr, fil, "lower"))
+                  forbidden_url = upper_refused = 0;
               }
             }
           }
@@ -666,11 +668,13 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
               hts_log_print(opt, LOG_DEBUG, "upper link canceled: %s%s",
                             adr_nologin(opt, adr), fil);
             } else {                           // autorisé à monter - NEW
-              ACCEPT_UNLESS_MOVED("upper link authorized: %s%s");
+              if (travel_accepts(opt, ptr, adr, fil, "upper"))
+                forbidden_url = upper_refused = 0;
             }
           } else if ((!strncmp(tempo, "../", 3)) || (!strncmp(tempo2, "../", 3))) {     // Possible en montant
             if ((opt->seeker & HTS_SEEKER_UP) != 0) {
-              ACCEPT_UNLESS_MOVED("upper link authorized: %s%s");
+              if (travel_accepts(opt, ptr, adr, fil, "upper"))
+                forbidden_url = upper_refused = 0;
             } // sinon autorisé en descente
           }
 
@@ -705,7 +709,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
         }
       } else if (same > 0) {
         if (opt->wizard) { // mode wizard
-          ACCEPT_LINK();
+          forbidden_url = upper_refused = 0;
           hts_log_print(opt, LOG_DEBUG, "same domain link authorized: %s%s",
                         adr_nologin(opt, adr), fil);
         }
@@ -730,7 +734,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
           }
         } else {
           if (opt->wizard) {   // mode wizard
-            ACCEPT_LINK();     // same domain
+            forbidden_url = upper_refused = 0; // same domain
             hts_log_print(opt, LOG_DEBUG, "same location link authorized: %s%s",
                           adr_nologin(opt, adr), fil);
           }
@@ -740,7 +744,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
     } break;
     case HTS_TRAVEL_EVERYWHERE:
       if (opt->wizard) {        // mode wizard
-        ACCEPT_LINK();
+        forbidden_url = upper_refused = 0;
         break;
       }
     } // switch
@@ -754,7 +758,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
   // récupérer les liens à côtés d'un lien (nearlink) (nvelle pos)
   if (forbidden_url != 0 && opt->nearlink) {
     if (!ishtml(opt, fil)) {    // non html
-      ACCEPT_LINK();            // authorize
+      forbidden_url = upper_refused = 0; // authorize
       may_set_prio_to = 1 + 1;  // set prio to 1 (parse but skip urls) if near is the winner
       hts_log_print(opt, LOG_DEBUG, "near link authorized: %s%s",
                     adr_nologin(opt, adr), fil);
@@ -764,7 +768,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
 
   /* Built-in known tags (<img src=..>, ..) */
   if (forbidden_url != 0 && embedded_triggered) {
-    ACCEPT_LINK();              // authorize
+    forbidden_url = upper_refused = 0; // authorize
     may_set_prio_to = 1 + 1;    // set prio to 1 (parse but skip urls) if near is the winner
     hts_log_print(opt, LOG_DEBUG, "near link authorized (friendly tag): %s%s",
                   adr_nologin(opt, adr), fil);
@@ -781,7 +785,8 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
     hts_log_print(opt, LOG_DEBUG,
                   "(wizard) link too long, forbidden: %s (%d bytes)",
                   adr_nologin(opt, adr), (int) strlen(fil));
-    REFUSE_LINK();          // URL forbidden
+    forbidden_url = 1; // URL forbidden
+    upper_refused = 0;
   } else if (opt->wizard) { // le wizard entre en action..
     //
     int question = 1;           // poser une question                            
@@ -802,7 +807,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
     // si lien primaire on saute le joker, on est pas lémur
     if (ptr == 0) {             // lien primaire, autoriser
       question = 1;             // la question sera résolue automatiquement
-      ACCEPT_LINK();
+      forbidden_url = upper_refused = 0;
       may_set_prio_to = 0;      // clear may-set flag
     } else {
       // eternal depth first
@@ -818,7 +823,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
             // *set_prio_to = opt->extdepth + 1;
             *set_prio_to = 1 + (opt->extdepth);
             may_set_prio_to = 0;        // clear may-set flag
-            ACCEPT_LINK();              // authorized
+            forbidden_url = upper_refused = 0; // authorized
             question = 0;               // auto-resolved
             hts_log_print(opt, LOG_DEBUG,
                           "(wizard) forced to accept link (external depth): "
@@ -844,7 +849,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
         if (jok == 1) {         // autorisé
           filters_answer = 1;   // décision prise par les filtres
           question = 0;         // ne pas poser de question, autorisé
-          ACCEPT_LINK();        // URL authorized
+          forbidden_url = upper_refused = 0; // URL authorized
           may_set_prio_to = 0;  // clear may-set flag
           hts_log_print(
               opt, LOG_DEBUG,
@@ -853,7 +858,8 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
         } else if (jok == -1) { // forbidden
           filters_answer = 1;   // décision prise par les filtres
           question = 0;         // ne pas poser de question:
-          REFUSE_LINK();        // URL forbidden
+          forbidden_url = 1;    // URL forbidden
+          upper_refused = 0;
           hts_log_print(
               opt, LOG_DEBUG,
               "(wizard) explicit forbidden (%s) link: link %s at %s%s", mdepth,
@@ -866,7 +872,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
     if (question) {
       if (opt->mirror_first_page) {     // mode mirror links
         if (heap(ptr)->precedent == 0) {       // parent=primary!
-          ACCEPT_LINK();                       // authorized
+          forbidden_url = upper_refused = 0;   // authorized
           may_set_prio_to = 0;  // clear may-set flag
           question = 1;         // résolution auto
           force_mirror = 5;     // mirror (5)
@@ -881,7 +887,8 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
     if ((question) && (ptr > 0) && (!force_mirror)) {
       if (opt->wizard == HTS_WIZARD_AUTO) {
         question = 0;
-        REFUSE_LINK();
+        forbidden_url = 1;
+        upper_refused = 0;
         hts_log_print(opt, LOG_DEBUG,
                       "(wizard) ambiguous forbidden link: link %s at %s%s", l,
                       adr_nologin(opt, urladr()), urlfil());
@@ -900,7 +907,8 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
               adr_nologin(opt, adr), fil);
         }
       } else {
-        REFUSE_LINK();
+        forbidden_url = 1;
+        upper_refused = 0;
         question = 0;
         hts_log_print(opt, LOG_DEBUG,
                       "(robots.txt) forbidden link: link %s at %s%s", l,
@@ -1000,9 +1008,6 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
   *upper_refused_out = upper_refused;
 
   return forbidden_url;
-#undef ACCEPT_LINK
-#undef REFUSE_LINK
-#undef ACCEPT_UNLESS_MOVED
 #undef _FILTERS
 #undef _FILTERS_PTR
 #undef _ROBOTS
