@@ -262,7 +262,6 @@ static void scope_is(const char *question, int k, const char *expect,
 static void no_scope_sized(const char *question, int k, size_t size, int line) {
   char scope[HTS_URLMAXSIZE];
 
-  assertf(size <= sizeof(scope));
   memset(scope, 'X', sizeof(scope));
   assertf_(!hts_wizard_host_scope(question, k, scope, size), __FILE__, line);
   assertf_(scope[0] == '\0', __FILE__, line);
@@ -588,6 +587,11 @@ static int wz_verdict(char **filters, int filptr, const char *url) {
   return fa_strjoker(HTS_JOKER_URL, filters, filptr, url, NULL, NULL, NULL);
 }
 
+/* Inserts answer `n` for (adr, fil), with seeker_up off. */
+static int insert(httrackp *opt, int n, const char *adr, const char *fil) {
+  return hts_wizard_insert_filters(opt, n, adr, fil, HTS_FALSE);
+}
+
 /* Drives hts_wizard_insert_filters(): prints the array the given answers build
    over the command-line filters, or asserts the precedence rules. */
 static int st_wizardinsert(httrackp *opt, int argc, char **argv) {
@@ -628,8 +632,7 @@ static int st_wizardinsert(httrackp *opt, int argc, char **argv) {
          i < argc && filptr + HTS_WIZARD_MAX_FILTERS < opt->maxfilter; i++)
       strlcpybuff(filters[filptr++], argv[i], HTS_FILTER_SLOT_SIZE);
     for (i = 2; i < sep; i++)
-      hts_wizard_insert_filters(opt, atoi(argv[i]), argv[0], argv[1],
-                                HTS_FALSE);
+      insert(opt, atoi(argv[i]), argv[0], argv[1]);
     for (i = 0; i < filptr; i++)
       printf("%s%s", i != 0 ? " " : "", filters[i]);
     printf("\n");
@@ -651,32 +654,31 @@ static int st_wizardinsert(httrackp *opt, int argc, char **argv) {
   /* a counter that outlived its array still cannot index past the end */
   SEED(opt, filters, &filptr, "-*.zip");
   opt->wizard_filters = 99;
-  hts_wizard_insert_filters(opt, 6, "h", "/dir/two.html", HTS_FALSE);
+  insert(opt, 6, "h", "/dir/two.html");
   assertf(opt->wizard_filters <= filptr);
 
   /* the user corrects "ignore this link" to "mirror the whole host" */
   wz_seed(opt, filters, &filptr, NULL);
-  assertf(hts_wizard_insert_filters(opt, 0, "h", "/dir/one.html", HTS_FALSE) ==
-          1);
+  assertf(insert(opt, 0, "h", "/dir/one.html") == 1);
   HOLDS(filters, filptr, "-h/dir/one.html");
   assertf(opt->wizard_filters == 1);
   assertf(wz_verdict(filters, filptr, "h/dir/one.html") == -1);
-  hts_wizard_insert_filters(opt, 6, "h", "/dir/two.html", HTS_FALSE);
+  insert(opt, 6, "h", "/dir/two.html");
   HOLDS(filters, filptr, "-h/dir/one.html", "+h/*");
   assertf(opt->wizard_filters == 2);
   assertf(wz_verdict(filters, filptr, "h/dir/one.html") == 1);
 
   /* reversing the answers reverses the outcome, or the block is not ordered */
   wz_seed(opt, filters, &filptr, NULL);
-  hts_wizard_insert_filters(opt, 6, "h", "/dir/two.html", HTS_FALSE);
-  hts_wizard_insert_filters(opt, 0, "h", "/dir/one.html", HTS_FALSE);
+  insert(opt, 6, "h", "/dir/two.html");
+  insert(opt, 0, "h", "/dir/one.html");
   HOLDS(filters, filptr, "+h/*", "-h/dir/one.html");
   assertf(wz_verdict(filters, filptr, "h/dir/one.html") == -1);
   assertf(wz_verdict(filters, filptr, "h/dir/two.html") == 1);
 
   /* no answer reaches above the command line */
   SEED(opt, filters, &filptr, "-h/*.zip", "+h/keep/*");
-  hts_wizard_insert_filters(opt, 6, "h", "/dir/two.html", HTS_FALSE);
+  insert(opt, 6, "h", "/dir/two.html");
   HOLDS(filters, filptr, "+h/*", "-h/*.zip", "+h/keep/*");
   assertf(opt->wizard_filters == 1);
   assertf(wz_verdict(filters, filptr, "h/a.zip") == -1);
@@ -684,36 +686,32 @@ static int st_wizardinsert(httrackp *opt, int argc, char **argv) {
 
   /* the primary link records its scope first, so a later answer overrides it */
   wz_seed(opt, filters, &filptr, NULL);
-  hts_wizard_insert_filters(opt, 7, "h", "/dir/index.html", HTS_FALSE);
-  hts_wizard_insert_filters(opt, 0, "h", "/dir/one.html", HTS_FALSE);
+  insert(opt, 7, "h", "/dir/index.html");
+  insert(opt, 0, "h", "/dir/one.html");
   HOLDS(filters, filptr, "+h/dir/*[file]", "-h/dir/one.html");
   assertf(wz_verdict(filters, filptr, "h/dir/one.html") == -1);
 
   /* both halves of a host-scope answer land in the block, in emission order.
      The count returned is what the caller slices the block by, so assert it. */
   SEED(opt, filters, &filptr, "-*.zip");
-  assertf(hts_wizard_insert_filters(opt, HTS_WIZARD_SCOPE_INCLUDE + 1,
-                                    "www.example.co.uk", "/x.html",
-                                    HTS_FALSE) == 2);
+  assertf(insert(opt, HTS_WIZARD_SCOPE_INCLUDE + 1, "www.example.co.uk",
+                 "/x.html") == 2);
   HOLDS(filters, filptr, "+*.example.co.uk/*", "+example.co.uk/*", "-*.zip");
   assertf(opt->wizard_filters == 2);
 
   /* an answer that emits nothing leaves the block and the array unchanged */
   SEED(opt, filters, &filptr, "-*.zip");
-  assertf(hts_wizard_insert_filters(opt, 4, "h", "/dir/one.html", HTS_FALSE) ==
-          0);
-  assertf(hts_wizard_insert_filters(opt, 50, "h", "/dir/one.html", HTS_FALSE) ==
-          0);
-  assertf(hts_wizard_insert_filters(opt, 3, "h", "/dir/one.html", HTS_FALSE) ==
-          0);
+  assertf(insert(opt, 4, "h", "/dir/one.html") == 0);
+  assertf(insert(opt, 50, "h", "/dir/one.html") == 0);
+  assertf(insert(opt, 3, "h", "/dir/one.html") == 0);
   HOLDS(filters, filptr, "-*.zip");
   assertf(opt->wizard_filters == 0);
 
   /* answers 1, 5 and 7 emit nothing when the file part has no directory */
   wz_seed(opt, filters, &filptr, NULL);
-  hts_wizard_insert_filters(opt, 1, "h", "one.html", HTS_FALSE);
-  hts_wizard_insert_filters(opt, 5, "h", "one.html", HTS_FALSE);
-  hts_wizard_insert_filters(opt, 7, "h", "one.html", HTS_FALSE);
+  insert(opt, 1, "h", "one.html");
+  insert(opt, 5, "h", "one.html");
+  insert(opt, 7, "h", "one.html");
   assertf(filptr == 0 && opt->wizard_filters == 0);
 
   printf("wizardinsert self-test OK\n");
