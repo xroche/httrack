@@ -24,6 +24,8 @@ with a macro, and it scans only src/.
 The local rule counts names, so a function sharing its name with a field or a
 macro stays unreported. It never sees a function whose prototype is not in a
 header, nor one whose definition a macro builds.
+The macro rule takes a global or an enum constant as bound, even where a
+caller shadows it, and a name in a cast type as unevaluated, even in a VLA cast.
 The owned rule follows a return only into a call, or into a local whose every
 assignment is a call or NULL, so a buffer a macro or a String builds goes
 unreported.
@@ -96,10 +98,16 @@ UNEVALUATED = (
     "_Alignof",
     "__builtin_types_compatible_p",
     "__builtin_constant_p",
-    "HTS_SIZEOF_SRC_",  # htssafe.h reads its operand through sizeof only
 )
 # Library types a cast may name without a typedef in the tree.
 LIBC_TYPES = {"va_list", "FILE", "DIR", "jmp_buf", "fd_set"}
+# <inttypes.h> conversions a constant format macro may paste.
+LIBC_FORMATS = {
+    p + c + w
+    for p in ("PRI", "SCN")
+    for c in "diouxX"
+    for w in ("8", "16", "32", "64", "MAX", "PTR")
+}
 # Process-wide names every C file may use.
 LIBC_GLOBALS = {"errno", "stderr", "stdout", "stdin"}
 STATEMENT_START = re.compile(
@@ -279,8 +287,8 @@ def check_ctype(path, code, types):
         yield line_of(code, m.start()), call, call + " needs an (unsigned char) cast"
 
 
-def macros(code):
-    """Yield (line, name, params, body) for each function-like #define."""
+def joined_lines(code):
+    """Yield (line, text) per logical line, continuations joined."""
     lines = code.split("\n")
     k = 0
     while k < len(lines):
@@ -290,10 +298,16 @@ def macros(code):
             k += 1
             text = text[:-1] + " " + lines[k]
         k += 1
+        yield first + 1, text
+
+
+def macros(code):
+    """Yield (line, name, params, body) for each function-like #define."""
+    for line, text in joined_lines(code):
         m = DEFINE.match(text)
         if m:
             params = [p.strip() for p in m.group(2).split(",") if p.strip()]
-            yield first + 1, m.group(1), params, m.group(3).strip()
+            yield line, m.group(1), params, m.group(3).strip()
 
 
 def spans(body, words):
@@ -331,27 +345,112 @@ def split_top(text, sep):
     return parts + [text[last:]]
 
 
-def generic_uses(text, named, types, declared):
+def generic_uses(text, named, types, declared, quiet=()):
     """Parameter uses of a _Generic( ... ) body: only one association runs."""
     uses = collections.Counter()
     for assoc in split_top(text, ",")[1:]:
         expr = ":".join(split_top(assoc, ":")[1:]) or assoc
-        uses |= idents(expr, named, types, declared)[0]
+        uses |= idents(expr, named, types, declared, quiet)[0]
     return uses
 
 
-def idents(body, named, types, declared):
-    """(evaluated parameter uses, free names) of a macro body."""
-    unevaluated = list(spans(body, UNEVALUATED))
+CAST_HEAD = re.compile(r"\(\s*((?:(?:const|volatile|struct|union|enum)\s+)*)(\w+)")
+
+
+def cast_spans(body, types):
+    """Spans of the parenthesized types of casts, which evaluate nothing."""
+    found = []
+    for m in CAST_HEAD.finditer(body):
+        if re.search(r"[\w\]]\s*$", body[: m.start()]):
+            continue  # a call's arguments
+        if not (
+            re.search(r"struct|union|enum", m.group(1)) or is_type(m.group(2), types)
+        ):
+            continue
+        end = matching(body, m.start())
+        if re.match(r"\s*[\w(\"'*&!~+-]", body[end:]):
+            found.append((m.start(), end))
+    return found
+
+
+def ternary_end(body, k, colon):
+    """Index of the first : (when colon) or of the end of the operand from k."""
+    depth = nest = 0
+    for k in range(k, len(body)):
+        c = body[k]
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            if depth == 0:
+                return None if colon else k
+            depth -= 1
+        elif depth == 0 and c == "?":
+            nest += 1
+        elif depth == 0 and c == ":":
+            if nest == 0:
+                return k
+            nest -= 1
+        elif depth == 0 and c in ",;":
+            return None if colon else k
+    return None if colon else len(body)
+
+
+def ternaries(body):
+    """(start, ?, :, end) of each conditional operator in body."""
+    found = []
+    for q in (k for k, c in enumerate(body) if c == "?"):
+        s, depth = q, 0
+        while s > 0:
+            c = body[s - 1]
+            if c in ")]}":
+                depth += 1
+            elif c in "([{":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif depth == 0 and c in ",;?:":
+                break
+            s -= 1
+        colon = ternary_end(body, q + 1, True)
+        if colon is not None:
+            found.append((s, q, colon, ternary_end(body, colon + 1, False)))
+    return found
+
+
+def branch_uses(uses, lo, hi, conds):
+    """Count the (at, name) uses in [lo, hi), taking one branch of each ?:."""
+    inner = [t for t in conds if lo <= t[0] and t[3] <= hi]
+    outer = [
+        t
+        for t in inner
+        if not any(u != t and u[0] <= t[0] and t[3] <= u[3] for u in inner)
+    ]
+    total = collections.Counter(
+        n
+        for at, n in uses
+        if lo <= at < hi and not any(t[0] <= at < t[3] for t in outer)
+    )
+    for s, q, c, e in outer:
+        total += branch_uses(uses, s, q, conds)
+        total += branch_uses(uses, q + 1, c, conds) | branch_uses(uses, c + 1, e, conds)
+    return total
+
+
+def idents(body, named, types, declared, quiet=()):
+    """(evaluated parameter uses, free names) of a macro body. quiet names the
+    macros that evaluate none of their arguments."""
+    unevaluated = list(spans(body, UNEVALUATED + tuple(quiet)))
+    unevaluated += cast_spans(body, types)
     attributes = list(spans(body, ("__attribute__", "__declspec")))
     generics = []
     for a, b in spans(body, ("_Generic",)):
         if not any(x <= a < y for x, y in generics):
             generics.append((a, b))
-    uses = collections.Counter()
+    uses = []
     free = set()
     for a, b in generics:
-        uses.update(generic_uses(body[a + 1 : b - 1], named, types, declared))
+        found = generic_uses(body[a + 1 : b - 1], named, types, declared, quiet)
+        uses += [(a, p) for p in found.elements()]
     for m in IDENT.finditer(body):
         ident, at = m.group(0), m.start()
         if any(a <= at < b for a, b in generics):
@@ -362,7 +461,7 @@ def idents(body, named, types, declared):
             continue
         if ident in named or ident == "__VA_ARGS__":
             if not any(a <= at < b for a, b in unevaluated):
-                uses[ident] += 1
+                uses.append((at, ident))
             continue
         if (
             before.endswith((".", "->"))
@@ -379,14 +478,19 @@ def idents(body, named, types, declared):
         ):
             continue
         free.add(ident)
-    return uses, free
+    return branch_uses(uses, 0, len(body), ternaries(body)), free
 
 
-def macro_problems(name, params, body, types):
-    """List the rule-6 problems of one macro, each a stable phrase."""
+def macro_problems(name, params, body, types, quiet=(), bound=frozenset()):
+    """List the rule-6 problems of one macro, each a stable phrase. bound names
+    the globals and constants the macro may read."""
     problems = []
     named = [p for p in params if p != "..."]
-    uses, free = idents(body, named, types, locals_of(body, types))
+    uses, free = idents(body, named, types, locals_of(body, types), quiet)
+    shape = declaration_shape(body)
+    if shape:
+        free = idents(shape, named, types, locals_of(body, types), quiet)[1]
+    free -= bound
     upper = re.fullmatch(r"[A-Z0-9_]+", name) is not None
     if not upper and "__builtin_choose_expr" not in body:
         for p in sorted(p for p in uses if uses[p] > 1):
@@ -394,9 +498,114 @@ def macro_problems(name, params, body, types):
     for ident in sorted(free):
         problems.append("uses free name %s" % ident)
     statements = STATEMENT_START.match(body) or depth0_semicolon(body)
-    if statements and not DO_WHILE0.match(body):
+    if statements and not DO_WHILE0.match(body) and not shape:
         problems.append("holds statements outside do { } while (0)")
     return problems
+
+
+def declaration_shape(body):
+    """body for a brace initializer, or with its braces blanked for a struct,
+    union or enum type, whose members are not free names. Else None."""
+    m = re.match(r"(?:(?:struct|union|enum)\b[^{;]*)?\{", body)
+    if not m:
+        return None
+    end = matching(body, m.end() - 1, "{}")
+    rest = body[end:]
+    if m.group(0) == "{":
+        return None if rest.strip() or ";" in body else body
+    if not re.fullmatch(r"[\w\s,*]*", rest):
+        return None
+    return body[: m.end()] + blank(body, m.end(), end - 1) + body[end - 1 :]
+
+
+def file_scope_names(code):
+    """Variables and enum constants declared at file scope in code."""
+    names = set()
+    for _, head, body in top_level(code):
+        if body is not None:
+            continue
+        for m in re.finditer(r"\benum\b[^{;]*\{", head):
+            end = matching(head, m.end() - 1, "{}")
+            for item in split_top(head[m.end() : end - 1], ","):
+                names.update(re.findall(r"^\s*([A-Za-z_]\w*)", item))
+        if re.search(r"\btypedef\b", head) or function_head(head):
+            continue
+        decl, n = head, 1
+        while n:
+            decl, n = re.subn(r"\{[^{}]*\}", " ", decl)
+        for part in split_top(decl, ","):
+            part = part.split("=")[0]
+            if re.search(r"\b(struct|union|enum)\s+\w+\s*$", part):
+                continue
+            names.update(re.findall(r"([A-Za-z_]\w*)\s*(?:\[[^]]*\]\s*)*$", part))
+    return names
+
+
+def closed_macros(files, types):
+    """Object-like macros whose every definition reads no free name."""
+    defs = collections.defaultdict(list)
+    for code in files.values():
+        for _, text in joined_lines(code):
+            m = re.match(r"[ \t]*#[ \t]*define[ \t]+(\w+)(\(?)(.*)$", text)
+            if m:
+                defs[m.group(1)].append(None if m.group(2) else m.group(3))
+    return {
+        name
+        for name, bodies in defs.items()
+        if all(
+            b is not None and idents(b, [], types, set())[1] <= LIBC_FORMATS
+            for b in bodies
+        )
+    }
+
+
+def quiet_macros(files, types):
+    """Function-like macros whose every definition reads each argument, but
+    evaluates none, such as through sizeof only."""
+    defs = collections.defaultdict(list)
+    for code in files.values():
+        for _, name, params, body in macros(code):
+            defs[name].append((params, body))
+    quiet = set()
+    while True:
+        found = {
+            name
+            for name, versions in defs.items()
+            if all(
+                params
+                and all(re.search(r"\b%s\b" % re.escape(p), body) for p in params)
+                and not idents(body, params, types, locals_of(body, types), quiet)[0]
+                for params, body in versions
+            )
+        }
+        if found <= quiet:
+            return tuple(sorted(quiet))
+        quiet |= found
+
+
+def macro_bound_names(files, types):
+    """Per file, the names a macro may read without taking them: file-scope
+    variables and enum constants of that file or of any header, and closed
+    object-like macros."""
+    scoped = {path: file_scope_names(code) for path, code in files.items()}
+    shared = closed_macros(files, types)
+    for path, names in scoped.items():
+        if path.endswith(".h"):
+            shared |= names
+    return {path: frozenset(names | shared) for path, names in scoped.items()}
+
+
+def check_macros(files, types):
+    """Yield (path, line, key, message) per problem of each function-like macro."""
+    quiet = quiet_macros(files, types)
+    bound = macro_bound_names(files, types)
+    for path, code in files.items():
+        for line, name, params, body in macros(code):
+            for problem in macro_problems(
+                name, params, body, types, quiet, bound[path]
+            ):
+                key = "%s: %s" % (name, problem)
+                yield path, line, key, "macro " + key
 
 
 def depth0_semicolon(body):
@@ -1101,11 +1310,7 @@ def scan(root):
     for path, code in files.items():
         for line, key, msg in check_ctype(path, code, types):
             found["ctype"].append((path, line, key, msg))
-    for path, code in files.items():
-        for line, name, params, body in macros(code):
-            for problem in macro_problems(name, params, body, types):
-                key = "%s: %s" % (name, problem)
-                found["macro"].append((path, line, key, "macro " + key))
+    found["macro"] = list(check_macros(files, types))
     found["check-result"] = list(check_result(files))
     others = {}
     for d in USERS:
