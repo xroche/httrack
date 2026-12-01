@@ -1,0 +1,61 @@
+#!/bin/bash
+#
+# A path segment or file name over NAME_MAX bytes is cut so the file can be
+# created, even when the whole path is short.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+python=$(find_python) || skip "python3 not found"
+httrack_bin=$(httrack_path)
+
+work=$(mktemp -d)
+cleanup_push rm -rf "$work"
+mkdir -p "$work/root" "$work/proj"
+
+# /asset/<anything> answers with a small PNG.
+dir=$(repeat_chars 300 d)
+file=$(repeat_chars 290 f)
+zh=$(printf '%%E4%%B8%%AD%.0s' $(seq 100))
+want=5
+# Windows keeps 100 CJK characters whole, which WSL cannot list (300 bytes).
+if target_is_windows; then
+    zh=
+    want=3
+fi
+{
+    echo "<html><body>"
+    echo "<img src=\"/asset/$dir/x.png\"><img src=\"/asset/$file.png\">"
+    test -z "$zh" || echo "<img src=\"/asset/$zh.png\"><img src=\"/asset/$zh/x.png\">"
+    echo '<img src="/asset/short.png"></body></html>'
+} >"$work/root/index.html"
+
+"$python" "$top_srcdir/tests/local-server.py" --root "$work/root" \
+    >"$work/server.out" 2>"$work/server.err" &
+spid=$!
+cleanup_push stop_server "$spid"
+port=$(discover_server_port "$work/server.out" "$spid") || exit 1
+
+cd "$work/proj"
+"$httrack_bin" "http://127.0.0.1:$port/index.html" -O "$work/proj" -q -%v0 \
+    >"$work/crawl.log" 2>&1 || true
+
+log=$work/proj/hts-log.txt
+assert_file "$log"
+if command grep -q "Unable to save file" "$log"; then
+    fail_dump "a long name could not be saved" "$log"
+fi
+asset=$work/proj/127.0.0.1_$port/asset
+pngs=$(find "$asset" -name '*.png' | wc -l)
+assert_eq "$want" "$((pngs))" "saved images"
+# The exact cut, NAME_MAX - 16 bytes, holds where NAME_MAX is 255.
+if ! target_is_windows; then
+    zh() { printf '\344\270\255%.0s' $(seq "$1"); }
+    assert_file "$asset/$(repeat_chars 238 d)/x.png" "directory"
+    assert_file "$asset/$(repeat_chars 235 f).png" "file name"
+    assert_file "$asset/$(zh 79)/x.png" "multibyte directory"
+    assert_file "$asset/$(zh 78).png" "multibyte file name"
+fi
+ok "every long name was saved"

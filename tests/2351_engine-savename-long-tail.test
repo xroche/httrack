@@ -34,8 +34,7 @@ name_is "/dev/null/x/x/$(a 231).delayed" '/x/*.php' text/html 2030 \
     'userdef=%p/%p/%n' statuscode=301
 name_is "$host/$(a 234).html" '/*' application/x-unknown 2030 delayed=1
 # A long extension is dropped, as when it fits, and the name keeps a byte.
-name_is "$host/$(a 1900)/x" '/x.*' application/x-unknown 1900 type=105
-for pad in 2030 2035; do
+for pad in 1900 2030 2035; do
     name_is "$host/$(a 238)/x" '/x.*' application/x-unknown "$pad" type=105
 done
 name_is "/dev/null/web/_r8furq.$(a 231)" '/x.*' application/x-unknown 2035 \
@@ -53,7 +52,7 @@ for pad in 1015 1018; do
         statuscode=301
 done
 # The byte cap and an all-hex extension keep the marker (#2248).
-name_is "$host/$(zh 297)/$(zh 276)/$(zh 75)/x.delayed" "/$(zh 300)/x.html" \
+name_is "$host/$(zh 79)/$(zh 79)/$(zh 75)/x.delayed" "/$(zh 300)/x.html" \
     text/html 0 'userdef=%h%p/%p/%p/%n.%t' statuscode=301
 name_is "$host/x.$(a 227).0.delayed" '/x.*' text/html 2025 statuscode=301
 name_is "/dev/null/x.$(a 229).delayed" '/x.*.delayed' application/x-unknown \
