@@ -6,12 +6,35 @@ set -euo pipefail
 . "${0%"${0##*/}"}./testlib.sh"
 
 # Decode a punycode host even when a scheme or a login precedes it.
-idna() { selftest_queue "savename: /dev/null/$2/p.html" savename /p.html text/html "adr=$1"; }
+# The default layout and an -N %h template must name the host alike.
+idna() {
+    selftest_queue "savename: /dev/null/$2/p.html" savename /p.html text/html \
+        "adr=$1"
+    selftest_queue "savename: /dev/null/$2/p.html" savename /p.html text/html \
+        "adr=$1" 'userdef=%h/%n.%t'
+}
+# As idna, for a host past Windows' 48-byte segment cap: only its start is kept.
+idna_head() {
+    selftest_queue_head "savename: /dev/null/$2" savename /p.html text/html \
+        "adr=$1"
+    selftest_queue_head "savename: /dev/null/$2" savename /p.html text/html \
+        "adr=$1" 'userdef=%h/%n.%t'
+}
+rep() { printf "%0${2}d" 0 | sed "s/0/$1/g"; } # rep STR COUNT
 
 idna 'www.example.xn--p1ai' 'www.example.рф'
 idna 'http://www.example.xn--p1ai' 'www.example.рф'
 idna 'https://www.example.xn--p1ai' 'www.example.рф'
 idna 'https://user:pw@xn--bcher-kva.ch' 'bücher.ch'
 idna 'https://www.example.com' 'www.example.com'
+idna 'ftp://xn--bcher-kva.ch' 'xn--bcher-kva.ch' # only HTTP(S) decodes
+
+# A decode of HTS_URLMAXSIZE bytes or more keeps the ASCII form.
+long=xn--$(rep a 600)
+idna_head "$long" "xn--$(rep a 20)"
+# Five labels of 100 'ü' and padding decode to 1023, then 1024 bytes.
+a5="$(rep "xn--td$(rep a 100)." 5)"
+idna_head "${a5}$(rep x 18)" "$(rep ü 20)"
+idna_head "${a5}$(rep x 19)" "xn--td$(rep a 20)"
 
 selftest_run_queued
