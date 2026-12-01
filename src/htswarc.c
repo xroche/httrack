@@ -1063,7 +1063,11 @@ static void warc_wacz_package(warc_writer *w) {
   wbuf_free(&dp);
   wbuf_free(&resources);
 
-  zipClose(zf, NULL);
+  if (zipClose(zf, NULL) != ZIP_OK && !err) {
+    err = 1;
+    hts_log_print(w->opt, LOG_ERROR | LOG_ERRNO, "WACZ: could not write %s",
+                  tmppath);
+  }
   if (err) {
     (void) UNLINK(fconv(catbuff, sizeof(catbuff), tmppath));
     hts_log_print(w->opt, LOG_WARNING,

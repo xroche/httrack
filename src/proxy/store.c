@@ -1454,9 +1454,12 @@ static int PT_SaveCache__New(PT_Indexes indexes, const char *filename) {
   if (zFileOut != NULL) {
     int ret = PT_EnumCache(indexes, PT_SaveCache__New_Fun, (void *) zFileOut);
 
-    zipClose(zFileOut,
-             "Created by HTTrack Website Copier/ProxyTrack "
-             PROXYTRACK_VERSION);
+    if (zipClose(zFileOut, "Created by HTTrack Website "
+                           "Copier/ProxyTrack " PROXYTRACK_VERSION) != ZIP_OK &&
+        ret == 0) {
+      proxytrack_print_log(CRITICAL, "could not write %s", filename);
+      ret = -1;
+    }
     zFileOut = NULL;
     if (ret != 0)
       (void) unlink(filename);
