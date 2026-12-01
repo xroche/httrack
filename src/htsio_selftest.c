@@ -1169,14 +1169,14 @@ static hts_boolean st_fill_path(hts_buf path, size_t want_len,
   return HTS_TRUE;
 }
 
-/* The join half passed, but this system refuses a 2047-byte path. */
+/* The concat() half passed, but this system refuses a 2047-byte path. */
 static int st_fullpath_skip(void) {
-  printf("fullpath: join OK, path too long for this system\n");
+  printf("fullpath: concat OK, path too long for this system\n");
   return 0;
 }
 
-/* -#test=fullpath <dir>: hts_path_join() keeps a string that fills its buffer,
-   and filecreate()/fileappend() keep a save path that fills theirs and refuse,
+/* -#test=fullpath <dir>: concat() keeps a string that fills its buffer, and
+   filecreate()/fileappend() keep a save path that fills theirs and refuse,
    without aborting, one byte more. */
 static int st_fullpath(httrackp *opt, int argc, char **argv) {
   static const char payload[] = "fullpath";
@@ -1186,19 +1186,18 @@ static int st_fullpath(httrackp *opt, int argc, char **argv) {
   char canary[13];
   FILE *fp;
 
-  assertf(hts_path_join(HTS_BUF(small), "abcdefghijk", NULL));
-  assertf(strcmp(small, "abcdefghijk") == 0);
-  assertf(hts_path_join(HTS_BUF(small), "abcde/", "fghij"));
-  assertf(strcmp(small, "abcde/fghij") == 0);
+  assertf(strcmp(concat(small, sizeof(small), "abcdefghijk", NULL),
+                 "abcdefghijk") == 0);
+  assertf(strcmp(concat(small, sizeof(small), "abcde", "fghijk"),
+                 "abcdefghijk") == 0);
   assertf(strcmp(fconv(small, sizeof(small), "abcdefghijk"), "abcdefghijk") ==
           0);
-  assertf(!hts_path_join(HTS_BUF(small), "abcdefghijkl", NULL));
-  assertf(small[0] == '\0');
-  /* one byte over: the whole join is refused, canary[12] stays poisoned */
+  assertf(concat(small, sizeof(small), "abcdefghijkl", NULL)[0] == '\0');
+  /* a fits and b is one byte over: b is refused, canary[12] stays poisoned */
   memset(canary, 'X', sizeof(canary));
-  assertf(!hts_path_join(hts_buf_at(canary, sizeof(canary) - 1), "abcde/",
-                         "fghijk"));
-  assertf(canary[0] == '\0' && canary[sizeof(canary) - 1] == 'X');
+  assertf(strcmp(concat(canary, sizeof(canary) - 1, "abcde", "fghijkl"),
+                 "abcde") == 0);
+  assertf(canary[sizeof(canary) - 1] == 'X');
 
   if (!st_fill_path(HTS_BUF(path), HTS_URLMAXSIZE * 2 - 1, argv[0])) {
 #ifdef __GNU__
@@ -1553,8 +1552,7 @@ static int st_refetchbackup(httrackp *opt, int argc, char **argv) {
     fprintf(stderr, "refetchbackup: out of memory\n");
     return 1;
   }
-  /* explicit separator: fconcat() joins without one, which would put the
-     temporary in the parent of the directory under test */
+  /* Add the separator by hand so the temporary lands inside the directory. */
   snprintf(back->url_sav, sizeof(back->url_sav), "%s/refetch.bin", argv[0]);
   snprintf(want, sizeof(want), "%s/~hts-tmp/refetch.bin.bak", argv[0]);
 
@@ -1609,8 +1607,7 @@ static int st_refetchbackup(httrackp *opt, int argc, char **argv) {
     String saved = STRING_EMPTY;
 
     StringCopy(saved, StringBuff(opt->path_log));
-    /* explicit separator, as above: fconcat() joins without one, which would
-       put the reference in a sibling of the directory under test */
+    /* Add the separator by hand so the reference lands inside the directory. */
     StringCopy(opt->path_log, argv[0]);
     StringCat(opt->path_log, "/");
     strcpybuff(back->url_adr, "127.0.0.1");
@@ -1969,7 +1966,7 @@ const struct selftest_entry selftests_io[] = {
     {"filesave", "<doomed-save> <control-save>",
      "filesave() reports a failing close, errno intact", st_filesave},
     {"fullpath", "<dir>",
-     "hts_path_join() and filecreate() keep a string that fills the buffer",
+     "concat() and filecreate() keep a string that fills the buffer",
      st_fullpath},
     {"topindex", "[dir]",
      "hts_buildtopindex charset handling of a non-ASCII project dir",

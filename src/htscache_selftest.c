@@ -2641,7 +2641,7 @@ static int cache_savename_bounds_selftest(httrackp *opt, const char *dir) {
   char BIGSTK writepath[HTS_URLMAXSIZE * 2];
   char BIGSTK save[HTS_URLMAXSIZE * 2];
   char BIGSTK flat_save[HTS_URLMAXSIZE * 2];
-  /* room past the longest expected name, SAVEBOUNDS_CAP - 1 bytes */
+  /* The longest expected name is SAVEBOUNDS_CAP - 1 bytes. */
   char BIGSTK expected[SAVEBOUNDS_CAP + 8];
 
   selftest_tag = "cache-savebounds";

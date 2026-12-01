@@ -1,8 +1,7 @@
 #!/bin/bash
 #
-# hts_path_join() and the save-file openers keep a string that exactly fills
-# their buffer, a 2047-byte save path in a 2048-byte name, and refuse a longer
-# one.
+# concat() and the save-file openers keep a string that exactly fills their
+# buffer, a 2047-byte save path in a 2048-byte name, and refuse a longer one.
 
 set -euo pipefail
 # shellcheck source=tests/testlib.sh
@@ -11,7 +10,7 @@ set -euo pipefail
 dir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_fullpath.XXXXXX")
 cleanup_push rm -rf "$dir"
 
-too_long="fullpath: join OK, path too long for this system"
+too_long="fullpath: concat OK, path too long for this system"
 got=$(httrack -O /dev/null "-#test=fullpath" "$dir") ||
     fail "-#test=fullpath exited $?, output: $got"
 strip_trailing_eol "$got"
