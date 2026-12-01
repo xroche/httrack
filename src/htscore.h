@@ -273,22 +273,30 @@ struct filecreate_params {
 /* Convenience accessors over the link heap; assume `opt` (and where used,
    `ptr`) are in scope. heap(N) is the Nth link;
    heap_top_index() is the last recorded link's index. */
+/* api-lint: macro ok: the crawl code reads every link through opt this way */
 #define heap(N)            (opt->liens[N])
 
+/* api-lint: macro ok: the last link index of the opt every caller holds */
 #define heap_top_index()   (opt->lien_tot - 1)
 
 #define heap_top()         (heap(heap_top_index()))
 
+/* api-lint: macro ok: host of link ptr, the index the crawl loop holds */
 #define urladr()           (heap(ptr)->adr)
 
+/* api-lint: macro ok: path of link ptr, the index the crawl loop holds */
 #define urlfil()           (heap(ptr)->fil)
 
+/* api-lint: macro ok: save name of link ptr, the crawl loop index */
 #define savename()         (heap(ptr)->sav)
 
+/* api-lint: macro ok: host of the parent of link ptr, the loop index */
 #define parenturladr()     (heap(heap(ptr)->precedent)->adr)
 
+/* api-lint: macro ok: path of the parent of link ptr, the loop index */
 #define parenturlfil()     (heap(heap(ptr)->precedent)->fil)
 
+/* api-lint: macro ok: save name of the parent of link ptr, the loop index */
 #define parentsavename()   (heap(heap(ptr)->precedent)->sav)
 
 /* Links of the page, or of its parent when FROM_PARENT. */

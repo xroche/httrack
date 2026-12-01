@@ -10,8 +10,9 @@ prototype of a function that only its defining file uses, a header
 function returning a fresh char or void pointer without HTS_OWNED, and a slot
 of the rotating buffer of opt returned without HTS_RING or taken off the crawl
 thread.
-Known cases live in tools/api-lint/, and --update rewrites those baselines.
-The libc rule has no baseline, so every case fails.
+A kept case carries a /* api-lint: <rule> ok: <reason> */ comment, on its own
+line above the flagged line or at the end of it. An annotation with no reason,
+or on a line the rule does not flag, fails too. The libc rule takes none.
 Known limits: a failure delegated through two calls or to a static function,
 free names inside _Generic, and a function defined only in a later branch of an
 unbalanced #if group go unreported. A span is seen only as a local, a parameter
@@ -57,9 +58,12 @@ RULES = (
     "owned",
     "ring",
 )
-# Rules the tree satisfies outright, so --update cannot hide a new case.
-NO_BASELINE = ("libc",)
-HEADER = "# Known %s violations. Regenerate: tools/check-api-lint.py --update\n"
+# Rules the tree satisfies outright, so no annotation may hide a case.
+NO_ANNOTATION = ("libc",)
+ANNOTATION = re.compile(r"/\*\s*api-lint:(.*?)\*/", re.S)
+ANNOTATION_BODY = re.compile(r"\s*([\w-]+)\s+ok\s*:(.*)", re.S)
+# Fewer words than this is a label, not a reason.
+MIN_REASON_WORDS = 3
 
 # Vendored trees follow their upstream's conventions.
 VENDORED = ("src/coucal", "src/minizip")
@@ -1389,54 +1393,57 @@ def scan(root):
             found["libc"].append((path, line, key, msg))
         for line, key, msg in check_table(code):
             found["table"].append((path, line, key, msg))
-    return found
+    return found, raws
 
 
-def baseline_path(bdir, rule):
-    return os.path.join(bdir, rule + ".txt")
-
-
-def read_baseline(path):
-    with open(path, encoding="utf-8") as f:
-        return collections.Counter(
-            line.rstrip("\n") for line in f if line.strip() and not line.startswith("#")
-        )
+def annotations(raw):
+    """Yield (line, target line, rule, reason) for each api-lint comment."""
+    for m in ANNOTATION.finditer(raw):
+        line = raw.count("\n", 0, m.start()) + 1
+        bol = raw.rfind("\n", 0, m.start()) + 1
+        # A comment after code covers its own line, else the line below it.
+        if raw[bol : m.start()].strip():
+            target = line
+        else:
+            target = raw.count("\n", 0, m.end()) + 2
+        body = ANNOTATION_BODY.match(m.group(1))
+        if body is None:
+            yield line, target, None, ""
+        else:
+            yield line, target, body.group(1), " ".join(body.group(2).split())
 
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=os.path.dirname(here), help="tree to scan")
-    ap.add_argument("--baseline-dir", default=os.path.join(here, "api-lint"))
-    ap.add_argument("--update", action="store_true", help="rewrite the baselines")
     args = ap.parse_args()
 
-    found = scan(args.root)
+    found, raws = scan(args.root)
     status = 0
-    for rule in RULES:
-        current = collections.Counter(
-            "%s: %s" % (p, key) for p, _, key, _ in found[rule]
-        )
-        bpath = baseline_path(args.baseline_dir, rule)
-        if rule in NO_BASELINE:
-            known = collections.Counter()
-        elif args.update:
-            with open(bpath, "w", encoding="utf-8") as f:
-                f.write(HEADER % rule)
-                f.writelines(e + "\n" for e in sorted(current.elements()))
-            continue
-        else:
-            known = read_baseline(bpath)
-        new = current - known
-        for path, line, key, msg in found[rule]:
-            entry = "%s: %s" % (path, key)
-            if new[entry] > 0:
-                new[entry] -= 1
-                print("%s:%d: %s: new violation: %s" % (path, line, rule, msg))
-                status = 1
-        for entry in sorted((known - current).elements()):
-            print("%s: %s: stale baseline entry, delete it: %s" % (bpath, rule, entry))
+    covered = collections.defaultdict(set)
+    for path, raw in sorted(raws.items()):
+        for line, target, rule, reason in annotations(raw):
+            where = "%s:%d: api-lint annotation" % (path, line)
+            if rule not in RULES:
+                print("%s: names no rule, write <rule> ok: <reason>" % where)
+            elif rule in NO_ANNOTATION:
+                print("%s: the %s rule takes no annotation" % (where, rule))
+            elif len(reason.split()) < MIN_REASON_WORDS:
+                print("%s: %s: give the reason the case is kept" % (where, rule))
+            elif not any(p == path and n == target for p, n, _, _ in found[rule]):
+                print(
+                    "%s: %s: line %d is not flagged, delete it" % (where, rule, target)
+                )
+            else:
+                covered[rule].add((path, target))
+                continue
             status = 1
+    for rule in RULES:
+        for path, line, _, msg in found[rule]:
+            if (path, line) not in covered[rule]:
+                print("%s:%d: %s: violation: %s" % (path, line, rule, msg))
+                status = 1
     return status
 
 

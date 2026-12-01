@@ -76,6 +76,7 @@ static HTS_UNUSED void hts_record_assert_memory_failed(const size_t size) {
 #define TypedArrayCapa(A) ((A).capa)
 
 /** Remaining free space, in elements. **/
+/* api-lint: macro ok: reads the capacity and size of an array of any type */
 #define TypedArrayRoom(A) (TypedArrayCapa(A) - TypedArraySize(A))
 
 /** Array elements, of type T*. A grow can move the store, so do not keep this
@@ -95,6 +96,7 @@ static HTS_UNUSED void hts_record_assert_memory_failed(const size_t size) {
 /** First free slot past the end, as an lvalue of the element type. It starts a
     run of TypedArrayRoom(A) free elements, so it is unusable when that room is
     0. **/
+/* api-lint: macro ok: an lvalue of the array's own element type */
 #define TypedArrayTail(A) (TypedArrayNth(A, TypedArraySize(A)))
 
 /**
@@ -138,12 +140,14 @@ hts_array_reserve_(void **const ptr, size_t *const capa, const size_t size,
 
 /** Make room for 'ROOM' more elements. Returns HTS_TRUE when there is room,
     HTS_FALSE with the array unchanged when there is not, overflow included. **/
+/* api-lint: macro ok: passes an array's fields by address, any element type */
 #define TypedArrayReserve(A, ROOM)                                             \
   hts_array_reserve_(&TypedArrayPtr(A), &TypedArrayCapa(A), TypedArraySize(A), \
                      (ROOM), TypedArrayWidth(A))
 
 /** Add element 'E' at the end. Returns HTS_TRUE, or HTS_FALSE with the array
     unchanged when the store cannot grow. 'E' is read after any grow. **/
+/* api-lint: macro ok: stores E as the array's element type */
 #define TypedArrayPush(A, E)                                                   \
   (TypedArrayReserve(A, 1)                                                     \
        ? (TypedArrayTail(A) = (E), TypedArraySize(A)++, HTS_TRUE)              \
@@ -156,6 +160,7 @@ static HTS_UNUSED size_t hts_array_index_(const size_t n, const size_t size) {
 }
 
 /** Nth element of the array, as an lvalue. Aborts unless N < size. **/
+/* api-lint: macro ok: a bounds-checked lvalue of the array's element type */
 #define TypedArrayAt(A, N)                                                     \
   TypedArrayNth(A, hts_array_index_((N), TypedArraySize(A)))
 
@@ -164,6 +169,7 @@ static HTS_UNUSED size_t hts_array_index_(const size_t n, const size_t size) {
  * A failed allocation leaves the array unchanged (check TypedArrayHasRoom()).
  * A byte-count overflow aborts.
  **/
+/* api-lint: macro ok: needs sizeof the element, which a function cannot take */
 #define TypedArrayEnsureRoom(A, ROOM)                                          \
   do {                                                                         \
     const size_t room_ = (ROOM);                                               \
@@ -177,6 +183,7 @@ static HTS_UNUSED size_t hts_array_index_(const size_t n, const size_t size) {
 
 /** Add element 'E' at the end. The array is left untouched when the store
     cannot grow. **/
+/* api-lint: macro ok: assigns E to a slot of the array's element type */
 #define TypedArrayAdd(A, E)                                                    \
   do {                                                                         \
     TypedArrayEnsureRoom(A, 1);                                                \
@@ -193,6 +200,7 @@ static HTS_UNUSED size_t hts_array_index_(const size_t n, const size_t size) {
  * old store. A 'COUNT' the array could never address aborts, see
  * TypedArrayEnsureRoom().
  **/
+/* api-lint: macro ok: PTR is read in one branch only, A is any array type */
 #define TypedArrayAppend(A, PTR, COUNT)                                        \
   do {                                                                         \
     const size_t count_ = (COUNT);                                             \
@@ -215,6 +223,7 @@ static HTS_UNUSED size_t hts_array_index_(const size_t n, const size_t size) {
   } while (0)
 
 /** Free the store and set size and capacity back to 0. **/
+/* api-lint: macro ok: frees and zeroes an array of any element type */
 #define TypedArrayFree(A)                                                      \
   do {                                                                         \
     if (TypedArrayPtr(A) != NULL) {                                            \

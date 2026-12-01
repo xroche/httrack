@@ -1,0 +1,102 @@
+#!/bin/bash
+#
+# check-api-lint.py keeps a flagged case only under an api-lint annotation that gives a reason.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+srcdir="${abs_top_srcdir:?not run under make check}"
+lint="${srcdir}/tools/check-api-lint.py"
+python=$(find_python) || skip "python3 not found"
+test -r "${lint}" || fail "missing ${lint}"
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/apinote.XXXXXX") || fail "no tmpdir"
+cleanup_push rm -rf "${work}"
+mkdir "${work}/src"
+# The lint refuses a tree of fewer than 100 sources.
+for i in $(seq 100); do
+    echo "int lint_note_${i}(void) { return ${i}; }" >"${work}/src/note${i}.c"
+done
+
+# expect NAME STATUS OUTPUT: lint src/case.h, written from stdin.
+expect() {
+    local got=0
+    cat >"${work}/src/case.h"
+    out=$("${python}" "${lint}" --root "${work}") || got=$?
+    test "${got}" -eq "$2" || fail "$1: exit ${got}, not $2: ${out}"
+    test "${out}" = "$3" || fail "$1: got
+${out}
+wanted
+$3"
+}
+
+expect "an unannotated violation" 1 \
+    "src/case.h:1: macro: violation: macro lint_twice: evaluates x twice" <<'C'
+#define lint_twice(x) ((x) + (x))
+C
+
+expect "annotations above and after the flagged line" 0 "" <<'C'
+/* api-lint: macro ok: the caller passes a plain name */
+#define lint_above(x, y) ((x) + (x) + (y) + (y))
+#define lint_after(x) ((x) + (x)) /* api-lint: macro ok: x is always a constant */
+/* api-lint: macro ok: a reason that wraps
+   onto a second line */
+#define lint_wrapped(x) ((x) + (x))
+C
+
+expect "a missing or one-word reason" 1 "src/case.h:1: api-lint annotation: macro: give the reason the case is kept
+src/case.h:3: api-lint annotation: macro: give the reason the case is kept
+src/case.h:2: macro: violation: macro lint_short: evaluates x twice
+src/case.h:4: macro: violation: macro lint_none: evaluates x twice" <<'C'
+/* api-lint: macro ok: legacy */
+#define lint_short(x) ((x) + (x))
+/* api-lint: macro ok:   */
+#define lint_none(x) ((x) + (x))
+C
+
+expect "stale annotations" 1 "src/case.h:1: api-lint annotation: macro: line 2 is not flagged, delete it
+src/case.h:3: api-lint annotation: ctype: line 4 is not flagged, delete it
+src/case.h:5: api-lint annotation: macro: line 6 is not flagged, delete it
+src/case.h:4: macro: violation: macro lint_rule: evaluates x twice
+src/case.h:7: macro: violation: macro lint_gap: evaluates x twice" <<'C'
+/* api-lint: macro ok: the caller passes a plain name */
+#define lint_once(x) ((x) + 1)
+/* api-lint: ctype ok: the wrong rule for this line */
+#define lint_rule(x) ((x) + (x))
+/* api-lint: macro ok: a blank line breaks the link */
+
+#define lint_gap(x) ((x) + (x))
+C
+
+expect "a libc annotation and one naming no rule" 1 "src/case.h:1: api-lint annotation: the libc rule takes no annotation
+src/case.h:3: api-lint annotation: names no rule, write <rule> ok: <reason>
+src/case.h:4: macro: violation: macro lint_bare: evaluates x twice
+src/case.h:2: libc: violation: strcpy(d) in LINT_CPY is unbounded, use an hts_buf or htssafe.h helper" <<'C'
+/* api-lint: libc ok: the destination is always large enough */
+#define LINT_CPY(d, s) strcpy(d, s)
+/* api-lint: the caller passes a plain name */
+#define lint_bare(x) ((x) + (x))
+C
+
+# An annotation covers a line of its own file only.
+echo '/* api-lint: macro ok: the caller passes a plain name */' >"${work}/src/other.h"
+expect "an annotation in another file" 1 "src/other.h:1: api-lint annotation: macro: line 2 is not flagged, delete it
+src/case.h:2: macro: violation: macro lint_far: evaluates x twice" <<'C'
+
+#define lint_far(x) ((x) + (x))
+C
+rm "${work}/src/other.h"
+
+expect "a stale annotation alone" 1 "src/case.h:1: api-lint annotation: macro: line 2 is not flagged, delete it" <<'C'
+/* api-lint: macro ok: the caller passes a plain name */
+#define lint_clean(x) ((x) + 1)
+C
+
+expect "one line and one rule per annotation" 1 "src/case.h:2: ctype: violation: isdigit(c) needs an (unsigned char) cast
+src/case.h:3: macro: violation: macro lint_next: evaluates x twice" <<'C'
+/* api-lint: macro ok: the caller passes a plain name */
+#define lint_both(c) (isdigit(c) + (c))
+#define lint_next(x) ((x) + (x))
+C
