@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# concat() and fconcat() drop the part that does not fit, so no engine code
-# outside the self-tests calls them.
+# concat() and fconcat() drop the part that does not fit, so only the
+# self-test of the exported functions calls them.
 
 set -euo pipefail
 
@@ -11,77 +11,94 @@ set -euo pipefail
 src="${top_srcdir}/src"
 test -r "${src}/htsconcat.c" || skip "no source tree at ${src}"
 
-allowed=''
+allowed='htsio_selftest.c: st_fullpath'
 
-# Print every call in the C files under $1 as "file: call(args)", one line
-# each, leaving out the definitions, the self-tests and a bare "concat()".
+# Print "file: function" for each use of concat or fconcat in the C files
+# under $1, outside comments and strings: a call, (concat)() or a pointer.
 calls() {
     local f
     shopt -s nullglob
-    for f in "$1"/*.c "$1"/*/*.c; do
-        case $f in */htsconcat.c | *_selftest.c) continue ;; esac
+    for f in "$1"/*.[ch] "$1"/*/*.[ch]; do
+        case $f in */htsconcat.c | */httrack-library.h) continue ;; esac
         LC_ALL=C awk '
-        function flush() {
-            gsub(/[[:space:]]+/, " ", buf)
-            print name ": " buf
-            buf = ""
-            depth = -1
-        }
-        BEGIN { depth = -1 }
         {
-            line = $0
-            if (depth < 0) {
-                if (!match(line, /(^|[^A-Za-z0-9_])f?concat[[:space:]]*\(/))
-                    next
-                if (substr(line, RSTART, 1) !~ /[fc]/) {
-                    RSTART++
-                }
-                line = substr(line, RSTART)
-                if (line ~ /^f?concat[[:space:]]*\([[:space:]]*\)/)
-                    next
-                depth = 0
-                buf = ""
-                n = split(FILENAME, parts, "/")
-                name = parts[n]
-            }
-            for (i = 1; i <= length(line); i++) {
-                c = substr(line, i, 1)
-                buf = buf c
-                if (c == "(") {
-                    depth++
-                } else if (c == ")") {
-                    depth--
-                    if (depth == 0) {
-                        flush()
-                        break
+            s = $0
+            out = ""
+            q = ""
+            for (i = 1; i <= length(s); i++) {
+                c = substr(s, i, 1)
+                d = substr(s, i, 2)
+                if (com) {
+                    if (d == "*/") {
+                        com = 0
+                        i++
                     }
+                } else if (q != "") {
+                    if (c == "\\")
+                        i++
+                    else if (c == q)
+                        q = ""
+                } else if (d == "/*") {
+                    com = 1
+                    i++
+                } else if (d == "//") {
+                    break
+                } else {
+                    if (c == "\"" || c == "\047")
+                        q = c
+                    out = out c
                 }
             }
-            if (depth > 0)
-                buf = buf " "
+            if (out ~ /^[A-Za-z_].*[A-Za-z0-9_][[:space:]]*\(/ &&
+                out !~ /;[[:space:]]*$/) {
+                fn = out
+                sub(/[[:space:]]*\(.*/, "", fn)
+                sub(/.*[^A-Za-z0-9_]/, "", fn)
+            }
+            # The use must follow punctuation, so "s.concat" and a
+            # "concat_strc concat;" member declaration do not count.
+            if (out ~ /(^|[^A-Za-z0-9_.>[:space:]])[[:space:]]*f?concat([^A-Za-z0-9_]|$)/) {
+                n = split(FILENAME, parts, "/")
+                print parts[n] ": " fn
+            }
         }' "$f"
-    done
+    done | sort -u
 }
 
 got=$(calls "$src")
 test "$got" = "$allowed" ||
     fail "concat callers changed: got
 ${got}"
-ok "no concat caller remains"
+ok "only st_fullpath calls concat"
 
-# Each control adds one call that the scan must find.
+# Each control appends one line to a copy of one file and checks that the
+# scan changes, or for the comment control that it does not.
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_concat.XXXXXX")
 cleanup_push rm -rf "$tmp"
-mkdir "${tmp}/plain" "${tmp}/space"
-cp "$src"/*.c "${tmp}/plain"/
-cp "$src"/*.c "${tmp}/space"/
-chmod -R u+w "$tmp" # distcheck sources are read-only
-printf '%s\n' 'void g(void) { concat(buf, sizeof(buf), adr, fil); }' \
-    >>"${tmp}/plain/htscache.c"
-printf '%s\n' 'void f(void) { fconcat (buf, sizeof(buf), dir, "x"); }' \
-    >>"${tmp}/space/htsindex.c"
-for c in plain space; do
-    test "$(calls "${tmp}/${c}")" != "$allowed" ||
-        fail "the ${c} control was not seen"
-done
-ok "a plain concat() and a spaced fconcat () call are both caught"
+control() {
+    local name=$1 file=$2 line=$3
+    local dir="${tmp}/${name}" before
+    mkdir "$dir"
+    cp "${src}/${file}" "$dir"/
+    chmod u+w "${dir}/${file}" # distcheck sources are read-only
+    before=$(calls "$dir")
+    printf '%s\n' "$line" >>"${dir}/${file}"
+    test "$(calls "$dir")" != "$before"
+}
+control plain htscache.c 'void g(void) { concat(b, sizeof(b), a, f); }' ||
+    fail "the plain control was not seen"
+control space htsindex.c 'void g(void) { fconcat (b, sizeof(b), d, "x"); }' ||
+    fail "the space control was not seen"
+control selftest htsio_selftest.c 'void g(void) { concat(b, 8, "a", 0); }' ||
+    fail "the self-test control was not seen"
+control header htslib.h '#define G(b) fconcat(b, sizeof(b), "a", 0)' ||
+    fail "the header control was not seen"
+control paren htsname.c 'void g(void) { (concat)(b, sizeof(b), a, f); }' ||
+    fail "the parenthesised control was not seen"
+control assign htsback.c 'static void *const g = concat;' ||
+    fail "the assigned pointer control was not seen"
+control address htsparse.c 'static void *const g = &fconcat;' ||
+    fail "the address control was not seen"
+! control comment htsbase.h '/* concat(a, b) */ // (fconcat)(x) = concat' ||
+    fail "the comment control was counted as a call"
+ok "calls in self-tests and headers, (concat)() and pointers are caught"
