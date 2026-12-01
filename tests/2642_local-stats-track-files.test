@@ -34,10 +34,21 @@ check_report "${tmpdir}/logs/hts-track.txt" \
 test ! -e "${tmpdir}/m/hts-stats.txt" ||
     fail "hts-stats.txt went to the mirror directory, not the log one"
 
-# Neither report is created unless asked for.
-local_crawl --log "${tmpdir}/out2" --quiet --robots=0 -c1 \
-    -O "${tmpdir}/m2" "${BASEURL}/simple/basic.html"
-for f in hts-stats.txt hts-track.txt; do
-    test ! -e "${tmpdir}/m2/${f}" || fail "${f} written without its option"
-done
+# Each report is created by its own option only.
+crawl_without() {
+    local dir=$1 absent=$2
+    shift 2
+    local_crawl --log "${dir}.out" --quiet --robots=0 -c1 "$@" \
+        -O "$dir" "${BASEURL}/simple/basic.html"
+    for f in $absent; do
+        test ! -e "${dir}/${f}" || fail "${f} written without its option ($*)"
+    done
+}
+crawl_without "${tmpdir}/none" "hts-stats.txt hts-track.txt"
+crawl_without "${tmpdir}/z" hts-track.txt "-#Z"
+check_report "${tmpdir}/z/hts-stats.txt" \
+    "HTTrack statistics report, every minutes"
+crawl_without "${tmpdir}/t" hts-stats.txt "-#T"
+check_report "${tmpdir}/t/hts-track.txt" \
+    "HTTrack tracking report, every minutes"
 ok "-#Z and -#T write titled reports to the log directory, and only when asked"

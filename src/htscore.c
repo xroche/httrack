@@ -1701,7 +1701,8 @@ static void mirror_log_summary(httrackp *opt, hts_boolean aborted,
 }
 
 /* Clear the state that belongs to one mirror, not to the opt: an embedder
-   reusing one opt would otherwise carry the last run's verdict. */
+   reusing one opt would otherwise carry the last run's verdict and never purge
+   again. */
 static void mirror_run_reset(httrackp *opt) {
   opt->links_unqueued = HTS_FALSE;
   opt->abort_left_partial = HTS_FALSE;
@@ -1728,8 +1729,8 @@ static void mirror_stats_start(const httrackp *opt, TStamp *last_info_shell,
   mirror_stat_timers_start(opt, last_info_shell, makestat_time);
 }
 
-/* Attach the cookie jar and load cookies.txt. Returns the jar's cookie_load
-   result, which decides at cleanup whether the jar is written back. */
+/* Attach the cookie jar and load cookies.txt. Returns 0 when cookies are off,
+   COOKIE_LOAD_KEEP when --cookies-file is loaded later, else cookie_load's. */
 static int mirror_cookies_start(httrackp *opt, t_cookie *cookie) {
   int refused;
 
@@ -1766,9 +1767,9 @@ static char *mirror_template_load(const httrackp *opt, const char *name,
 
 /* Clear the cache block and create its hash tables. On HTS_FALSE the caller
    still owns, and frees, any table already created. */
-static hts_boolean mirror_cache_start(httrackp *opt, cache_back *cache,
-                                      coucal *hashtable, coucal *tests,
-                                      coucal *kept) {
+static hts_boolean mirror_cache_tables_new(httrackp *opt, cache_back *cache,
+                                           coucal *hashtable, coucal *tests,
+                                           coucal *kept) {
   memset(cache, 0, sizeof(cache_back));
   cache->type = opt->cache;
   cache->errlog = cache->log = opt->log;
@@ -1808,8 +1809,9 @@ static size_t seed_page_size(const httrackp *opt, const char *url1) {
                                  : (size_t) -1;
 }
 
-/* Open the previous mirror's cache, once the loop callback had a say. */
-static void mirror_cache_load(httrackp *opt, cache_back *cache) {
+/* Run the loop callback, then open the previous mirror's cache even if the
+   callback asked to stop. */
+static void mirror_cache_open_previous(httrackp *opt, cache_back *cache) {
   opt->state._hts_in_html_parsing = 4;
   if (!RUN_CALLBACK7(opt, loop, NULL, 0, 0, 0, opt->lien_tot, 0, NULL)) {
     hts_store_release_int(&opt->state.exit_xh, 1); // exit requested
@@ -1818,8 +1820,9 @@ static void mirror_cache_load(httrackp *opt, cache_back *cache) {
   opt->state._hts_in_html_parsing = 0;
 }
 
-/* Allocate the backing slots, or return NULL after logging why. */
-static struct_back *mirror_back_new(httrackp *opt) {
+/* Raise maxsoc to at least 1, allocate the backing slots and sweep a killed
+   run's spool. Returns NULL after logging why when memory runs out. */
+static struct_back *mirror_back_setup(httrackp *opt) {
   /* at least one socket, or nothing is ever fetched */
   if (opt->maxsoc <= 0)
     opt->maxsoc = 1;
@@ -1952,18 +1955,16 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   template_footer = mirror_template_load(opt, "templates/index-footer.html",
                                          HTS_INDEX_FOOTER);
 
-  // Initialiser indexation
   if (opt->kindex != HTS_KINDEX_OFF)
     index_init(StringBuff(opt->path_html));
 
-  if (!mirror_cache_start(opt, &cache, &cache_hashtable, &cache_tests,
-                          &cache_kept)) {
+  if (!mirror_cache_tables_new(opt, &cache, &cache_hashtable, &cache_tests,
+                               &cache_kept)) {
     printf("PANIC! : Not enough memory [%d]\n", __LINE__);
     XH_extuninit;
     return 0;
   }
 
-  // effacer filters
   opt->maxfilter = hts_max_int(opt->maxfilter, 128);
   if (filters_init(&filters, opt->maxfilter, 0) == 0) {
     printf("PANIC! : Not enough memory [%d]\n", __LINE__);
@@ -1993,13 +1994,10 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   // note: we need a cast because of the const
   hash.liens = (const lien_url *const*const*) &opt->liens;
 
-  // copier adresse(s) dans liste des adresses
   {
     const size_t primary_len = seed_page_size(opt, url1);
 
-    // création de la première page, qui contient les liens de base à scanner
-    // c'est plus propre et plus logique que d'entrer à la main les liens dans la pile
-    // on bénéficie ainsi des vérifications et des tests du robot pour les liens "primaires"
+    // a seed page linking the start URLs, so they pass the same robot checks
     primary = primary_len != (size_t) -1 ? (char *) malloct(primary_len) : NULL;
     if (!primary) {
       printf("PANIC! : Not enough memory [%d]\n", __LINE__);
@@ -2073,10 +2071,10 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     if (opt->sitemap || StringNotEmpty(opt->sitemap_url))
       seed_sitemap(opt, primary);
 
-    mirror_cache_load(opt, &cache);
+    mirror_cache_open_previous(opt, &cache);
   }
 
-  sback = mirror_back_new(opt);
+  sback = mirror_back_setup(opt);
   if (sback == NULL) {
     freet(primary);
     XH_extuninit;
@@ -2088,7 +2086,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   if (opt->maketrack)
     maketrack_fp =
         mirror_report_open(opt, "hts-track.txt", "HTTrack tracking report");
-  // on n'a pas de liens!! (exemple: httrack www.* impossible sans départ..)
+  // no start link, e.g. "httrack www.*" with wildcards only
   if (opt->lien_tot <= 0) {
     hts_log_print(opt, LOG_ERROR,
                   "You MUST specify at least one complete URL, and not only wildcards!");
@@ -2108,7 +2106,6 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   }
   // ------------------------------------------------------------
 
-  /* None of these change once the loop starts. */
   const htsmoduleStruct str_base = {.addLink = htsAddLink,
                                     .opt = opt,
                                     .sback = sback,
