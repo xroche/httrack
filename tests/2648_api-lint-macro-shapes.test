@@ -36,6 +36,13 @@ static size_t get_ ##N(const char *s) { \
 #define FOR_BODY_BAD(i) for ((i) = 0; (i) < 3; (i)++) lint_f(i)
 #define WHILE_BODY_BAD(x) while ((x) > 0) { lint_f(x); }
 #define CALL_BAD(x) lint_f(x) { lint_g(x); }
+#define IF_HEAD_BAD(x) if (x)
+#define ELSE_BAD(x) else lint_f(x);
+#define FOR_OPEN_BAD(i) for ((i) = 0; (i) < 3; (i)++
+#define FN_OPEN_BAD(N) int N(int v) { return v;
+#define PROTO_BAD(N) int N(int v);
+#define ARROW_BAD(x) x->call(x) { lint_g(x); }
+#define RETURN_BAD(x) return lint_f(x) { lint_g(x); }
 """,
 }
 files = {p: lint.strip_comments(t) for p, t in files.items()}
@@ -44,11 +51,18 @@ print("\n".join(sorted("%s: %s" % (p, k) for p, _, k, _ in lint.check_macros(fil
 PY
 ) || fail "the probe failed: ${out}"
 
-want='a.c: CALL_BAD: holds statements outside do { } while (0)
+want='a.c: ARROW_BAD: holds statements outside do { } while (0)
+a.c: CALL_BAD: holds statements outside do { } while (0)
+a.c: ELSE_BAD: holds statements outside do { } while (0)
 a.c: ELSE_IF_BAD: holds statements outside do { } while (0)
+a.c: FN_OPEN_BAD: holds statements outside do { } while (0)
 a.c: FN_TAIL_BAD: holds statements outside do { } while (0)
 a.c: FOR_BODY_BAD: holds statements outside do { } while (0)
+a.c: FOR_OPEN_BAD: holds statements outside do { } while (0)
 a.c: IF_BAD: holds statements outside do { } while (0)
+a.c: IF_HEAD_BAD: holds statements outside do { } while (0)
+a.c: PROTO_BAD: holds statements outside do { } while (0)
+a.c: RETURN_BAD: holds statements outside do { } while (0)
 a.c: WHILE_BODY_BAD: holds statements outside do { } while (0)'
 test "${out}" = "${want}" || fail "wrong macro findings:
 ${out}"

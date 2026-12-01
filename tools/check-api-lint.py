@@ -445,11 +445,22 @@ def macro_problems(name, params, body, types, quiet=(), bound=frozenset()):
     return problems
 
 
+def closes_at_end(text, open_at, pair="()"):
+    """Tell whether the bracket at open_at is closed by the last character."""
+    depth = 0
+    for k in range(open_at, len(text)):
+        depth += text[k] == pair[0]
+        depth -= text[k] == pair[1]
+        if depth == 0:
+            return k == len(text) - 1
+    return False
+
+
 def loop_header(body):
     """Tell whether body is a bare for or while head, whose body the caller
     writes after it."""
     m = re.match(r"(?:for|while)\s*\(", body)
-    return m is not None and matching(body, m.end() - 1) == len(body)
+    return m is not None and closes_at_end(body, m.end() - 1)
 
 
 def function_definition(body):
@@ -464,7 +475,7 @@ def function_definition(body):
         return False
     rest = body[matching(body, open_at) :].lstrip()
     end = len(body) - len(rest)
-    return rest.startswith("{") and matching(body, end, "{}") == len(body)
+    return rest.startswith("{") and closes_at_end(body, end, "{}")
 
 
 def brace_initializer(body):

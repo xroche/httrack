@@ -3377,8 +3377,8 @@ capture_link(parse_state *const ps, const parse_link *const lk,
     // an over-long link is left empty
     if (hts_buf_put_span(HTS_BUF_N(lien, HTS_URLMAXSIZE),
                          hts_span_at(ps->html, eadr - ps->html - 1))) {
-      while (hts_lastchar(lien) == ' ')
-        hts_striplastchar(lien, ' ');
+      while (hts_striplastchar(lien, ' ')) {
+      }
     }
 
     // ------------------------------------------------------
@@ -4051,8 +4051,8 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
           // ------------------------------------------------------------
           //
           if ((lk.p > 0) || (lk.valid_p)) { // on a repéré un lien
-            const hts_boolean from_parent =
-                relative_to_parent(parent_relative, lk.module_base);
+            // a module specifier takes the script's own base even in a .js
+            const hts_boolean from_parent = parent_relative && !lk.module_base;
 
             int ok = 1;
             char quote = '\0';

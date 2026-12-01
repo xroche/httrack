@@ -291,10 +291,6 @@ struct filecreate_params {
 
 #define parentsavename()   (heap(heap(ptr)->precedent)->sav)
 
-/* A module specifier takes the script's own base even in a .js document. */
-#define relative_to_parent(PARENT_RELATIVE, MODULE_BASE)                       \
-  ((PARENT_RELATIVE) && !(MODULE_BASE))
-
 /* Links of the page, or of its parent when FROM_PARENT. */
 #define relativeurladr(FROM_PARENT)                                            \
   ((!(FROM_PARENT)) ? urladr() : parenturladr())

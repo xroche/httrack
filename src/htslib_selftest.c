@@ -2691,7 +2691,7 @@ static int st_lastchar(httrackp *opt, int argc, char **argv) {
   ST_CHECK(err, hts_lastchar(s) == '\0');
   ST_CHECK(err, arena[guard] == '#');
   repoison(HTS_BUF(arena), off, "");
-  hts_striplastchar(s, '/');
+  ST_CHECK(err, hts_striplastchar(s, '/') == HTS_FALSE);
   ST_CHECK(err, arena[guard] == '#');
   ST_CHECK(err, s[0] == '\0');
   repoison(HTS_BUF(arena), off, "");
@@ -2703,15 +2703,15 @@ static int st_lastchar(httrackp *opt, int argc, char **argv) {
   repoison(HTS_BUF(arena), off, "");
   arena[guard] = '/';
   ST_CHECK(err, hts_lastchar(s) == '\0');
-  hts_striplastchar(s, '/');
+  ST_CHECK(err, hts_striplastchar(s, '/') == HTS_FALSE);
   ST_CHECK(err, arena[guard] == '/');
 
   /* non-empty: ordinary behaviour */
   repoison(HTS_BUF(arena), off, "ab/");
   ST_CHECK(err, hts_lastchar(s) == '/');
-  hts_striplastchar(s, '/');
+  ST_CHECK(err, hts_striplastchar(s, '/') == HTS_TRUE);
   ST_CHECK(err, strcmp(s, "ab") == 0);
-  hts_striplastchar(s, '/');
+  ST_CHECK(err, hts_striplastchar(s, '/') == HTS_FALSE);
   ST_CHECK(err, strcmp(s, "ab") == 0);
   ST_CHECK(err, hts_choplastchar(s) == HTS_TRUE);
   ST_CHECK(err, strcmp(s, "a") == 0);
@@ -2722,7 +2722,7 @@ static int st_lastchar(httrackp *opt, int argc, char **argv) {
   /* one-character string: the boundary the guards get wrong */
   repoison(HTS_BUF(arena), off, "/");
   ST_CHECK(err, hts_lastchar(s) == '/');
-  hts_striplastchar(s, '/');
+  ST_CHECK(err, hts_striplastchar(s, '/') == HTS_TRUE);
   ST_CHECK(err, s[0] == '\0');
   ST_CHECK(err, arena[guard] == '#');
 
