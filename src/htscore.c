@@ -1700,6 +1700,161 @@ static void mirror_log_summary(httrackp *opt, hts_boolean aborted,
   }
 }
 
+/* Clear the state that belongs to one mirror, not to the opt: an embedder
+   reusing one opt would otherwise carry the last run's verdict and never purge
+   again. */
+static void mirror_run_reset(httrackp *opt) {
+  opt->links_unqueued = HTS_FALSE;
+  opt->abort_left_partial = HTS_FALSE;
+  url_savename_refnames_start(opt);
+  opt->abort_lock_polled_at = 0;
+  opt->pause_lock_polled_at = 0;
+  opt->transport_failures = 0;
+  opt->mptcp_connections = 0;
+  opt->mptcp_fallbacks = 0;
+  opt->upper_links_refused = HTS_FALSE;
+  /* left over from a previous run */
+  hts_addurl_free(hts_addfilter_take(opt));
+  hts_addurl_free(hts_setfilters_take(opt));
+}
+
+/* Zero the transfer statistics and start the mirror clocks. */
+static void mirror_stats_start(const httrackp *opt, TStamp *last_info_shell,
+                               TStamp *makestat_time) {
+  memset(&HTS_STAT, 0, sizeof(HTS_STAT));
+  hts_mirror_clock_start();
+  HTS_STAT.istat_timestart[0] = HTS_STAT.istat_timestart[1] = mtime_monotonic();
+  hts_stat_recv_set(0);
+  HTS_STAT.istat_bytes[0] = HTS_STAT.istat_bytes[1] = 0;
+  mirror_stat_timers_start(opt, last_info_shell, makestat_time);
+}
+
+/* Attach the cookie jar and load cookies.txt. Returns 0 when cookies are off,
+   COOKIE_LOAD_KEEP when --cookies-file is loaded later, else cookie_load's. */
+static int mirror_cookies_start(httrackp *opt, t_cookie *cookie) {
+  int refused;
+
+  if (!opt->accept_cookie) {
+    opt->cookie = NULL;
+    if (strnotempty(StringBuff(opt->cookies_file)))
+      hts_log_print(opt, LOG_WARNING,
+                    "Cookies are disabled, so the cookies file %s is not read",
+                    StringBuff(opt->cookies_file));
+    return 0;
+  }
+  opt->cookie = cookie;
+  cookie->max_len = COOKIE_MAX_JAR;
+  strcpybuff(cookie->data, "");
+  // loaded once the start URLs are known, and left alone until then
+  if (strnotempty(StringBuff(opt->cookies_file)))
+    return COOKIE_LOAD_KEEP;
+  refused =
+      cookie_load(opt, opt->cookie, StringBuff(opt->path_log), "cookies.txt");
+  cookie_load(opt, opt->cookie, "", "cookies.txt");
+  return refused;
+}
+
+/* Read an index template from path_bin, or fall back to the built-in one. */
+static char *mirror_template_load(const httrackp *opt, const char *name,
+                                  const char *fallback) {
+  char path[CATBUFF_SIZE];
+  /* an overlong path_bin reads name as if no data directory were found */
+  const hts_boolean joined =
+      hts_fpath_join(HTS_BUF(path), StringBuff(opt->path_bin), name);
+
+  return readfile_or(joined ? path : name, fallback);
+}
+
+/* Clear the cache block and create its hash tables. On HTS_FALSE the caller
+   still owns, and frees, any table already created. */
+static hts_boolean mirror_cache_tables_new(httrackp *opt, cache_back *cache,
+                                           coucal *hashtable, coucal *tests,
+                                           coucal *kept) {
+  memset(cache, 0, sizeof(cache_back));
+  cache->type = opt->cache;
+  cache->errlog = cache->log = opt->log;
+  cache->ptr_ant = cache->ptr_last = 0;
+
+  *hashtable = coucal_new(0);
+  *tests = coucal_new(0);
+  *kept = coucal_new(0);
+  if (*hashtable == NULL || *tests == NULL || *kept == NULL)
+    return HTS_FALSE;
+  hts_set_hash_handler(*hashtable, opt);
+  hts_set_hash_handler(*tests, opt);
+  hts_set_hash_handler(*kept, opt);
+  coucal_set_name(*hashtable, "cache_hashtable");
+  coucal_set_name(*tests, "cache_tests");
+  coucal_set_name(*kept, "cache_kept");
+  coucal_value_is_malloc(*tests, 1);
+  cache->hashtable = (void *) *hashtable;
+  cache->cached_tests = (void *) *tests;
+  cache->kept = *kept;
+  return HTS_TRUE;
+}
+
+/* Size the seed page for url1 and the -%L list, or (size_t) -1 on overflow. */
+static size_t seed_page_size(const httrackp *opt, const char *url1) {
+  const size_t url_len = strlen(url1);
+  const LLint list_sz =
+      StringNotEmpty(opt->filelist) ? fsize_utf8(StringBuff(opt->filelist)) : 0;
+  /* A one-byte token becomes "http://a\n", so reserve five bytes per input
+     byte. -1 refuses a size that would overflow. */
+  const LLint list_room =
+      list_sz > 0 ? (list_sz <= INT64_MAX / 5 ? list_sz * 5 : -1) : 0;
+  const size_t url_room =
+      url_len <= (((size_t) -2) - 8192) / 5 ? 8192 + url_len * 5 : (size_t) -1;
+
+  return url_room != (size_t) -1 ? llint_grow_size_t(url_room, list_room, 0)
+                                 : (size_t) -1;
+}
+
+/* Run the loop callback, then open the previous mirror's cache even if the
+   callback asked to stop. */
+static void mirror_cache_open_previous(httrackp *opt, cache_back *cache) {
+  opt->state._hts_in_html_parsing = 4;
+  if (!RUN_CALLBACK7(opt, loop, NULL, 0, 0, 0, opt->lien_tot, 0, NULL)) {
+    hts_store_release_int(&opt->state.exit_xh, 1); // exit requested
+  }
+  cache_init(cache, opt);
+  opt->state._hts_in_html_parsing = 0;
+}
+
+/* Raise maxsoc to at least 1, allocate the backing slots and sweep a killed
+   run's spool. Returns NULL after logging why when memory runs out. */
+static struct_back *mirror_back_setup(httrackp *opt) {
+  /* at least one socket, or nothing is ever fetched */
+  if (opt->maxsoc <= 0)
+    opt->maxsoc = 1;
+  /* How many HTML files may sit in memory at once. Sized generously: HTML
+     takes little room and everything else is written straight to disk. */
+  const int back_max = back_max_slots(opt->maxsoc);
+  struct_back *const sback = back_new(opt, back_max);
+
+  if (sback == NULL) {
+    hts_log_print(opt, LOG_PANIC,
+                  "Not enough memory, can not allocate %d backing slots",
+                  back_max);
+    return NULL;
+  }
+  /* a killed run cannot clean up its own spool */
+  back_spool_sweep(opt);
+  return sback;
+}
+
+/* Create a -#Z or -#T report in the log directory, headed by title. */
+static FILE *mirror_report_open(httrackp *opt, const char *name,
+                                const char *title) {
+  const char *const path = hts_logpath(opt, name);
+  FILE *const fp = FOPEN(path, "wb");
+
+  if (fp != NULL) {
+    fprintf(fp, "%s, every minutes" LF LF, title);
+    fflush(fp);
+  }
+  return fp;
+}
+
 int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   char *primary = NULL;         // première page, contenant les liens à scanner
   hash_struct hash;             // système de hachage, accélère la recherche dans les liens
@@ -1755,8 +1910,6 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
   //
   char *template_header = NULL, *template_body = NULL, *template_footer = NULL;
-  htsmoduleStruct BIGSTK str_base;          // see mirror_module_str()
-  htsmoduleStructExtended BIGSTK stre_base; // see mirror_module_stre()
 
   //
   codebase[0] = '\0';
@@ -1773,55 +1926,16 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   memset(&hash, 0, sizeof(hash));
   //
 
-  /* per mirror, not per opt: an embedder reusing one opt would otherwise
-     carry the last run's verdict and never purge again */
-  opt->links_unqueued = HTS_FALSE;
-  opt->abort_left_partial = HTS_FALSE;
-  url_savename_refnames_start(opt);
-  opt->abort_lock_polled_at = 0;
-  opt->pause_lock_polled_at = 0;
-  opt->transport_failures = 0;
-  opt->mptcp_connections = 0;
-  opt->mptcp_fallbacks = 0;
-  opt->upper_links_refused = HTS_FALSE;
-  /* left over from a previous run */
-  hts_addurl_free(hts_addfilter_take(opt));
-  hts_addurl_free(hts_setfilters_take(opt));
+  mirror_run_reset(opt);
 
   /* before the first bailout below, each of which leaves it false */
   set_mirror_completed(opt, completed_out, HTS_FALSE);
 
-  // noter heure actuelle de départ en secondes
-  memset(&HTS_STAT, 0, sizeof(HTS_STAT));
-  hts_mirror_clock_start();
-  HTS_STAT.istat_timestart[0] = HTS_STAT.istat_timestart[1] = mtime_monotonic();
-  /* reset stats */
-  hts_stat_recv_set(0);
-  HTS_STAT.istat_bytes[0] = HTS_STAT.istat_bytes[1] = 0;
-  mirror_stat_timers_start(opt, &last_info_shell, &makestat_time);
+  mirror_stats_start(opt, &last_info_shell, &makestat_time);
   // init external modules
   htspe_init();
 
-  // initialiser cookie
-  if (opt->accept_cookie) {
-    opt->cookie = &cookie;
-    cookie.max_len = COOKIE_MAX_JAR; // max len
-    strcpybuff(cookie.data, "");
-    if (strnotempty(StringBuff(opt->cookies_file))) {
-      // loaded once the start URLs are known, and left alone until then
-      cookies_file_refused = COOKIE_LOAD_KEEP;
-    } else {
-      cookies_file_refused = cookie_load(
-          opt, opt->cookie, StringBuff(opt->path_log), "cookies.txt");
-      cookie_load(opt, opt->cookie, "", "cookies.txt");
-    }
-  } else {
-    opt->cookie = NULL;
-    if (strnotempty(StringBuff(opt->cookies_file)))
-      hts_log_print(opt, LOG_WARNING,
-                    "Cookies are disabled, so the cookies file %s is not read",
-                    StringBuff(opt->cookies_file));
-  }
+  cookies_file_refused = mirror_cookies_start(opt, &cookie);
 
   hts_store_release_int(&opt->state.exit_xh, 0);
   /* a fault a previous mirror recovered from must not abort this one */
@@ -1834,51 +1948,23 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   verif_backblue(opt, NULL);
   opt->state.verif_external_status = 0;
 
-  // et templates html
-  template_header =
-    readfile_or(fconcat
-                (OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), StringBuff(opt->path_bin),
-                 "templates/index-header.html"), HTS_INDEX_HEADER);
+  template_header = mirror_template_load(opt, "templates/index-header.html",
+                                         HTS_INDEX_HEADER);
   template_body =
-    readfile_or(fconcat
-                (OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), StringBuff(opt->path_bin),
-                 "templates/index-body.html"), HTS_INDEX_BODY);
-  template_footer =
-    readfile_or(fconcat
-                (OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), StringBuff(opt->path_bin),
-                 "templates/index-footer.html"), HTS_INDEX_FOOTER);
+      mirror_template_load(opt, "templates/index-body.html", HTS_INDEX_BODY);
+  template_footer = mirror_template_load(opt, "templates/index-footer.html",
+                                         HTS_INDEX_FOOTER);
 
-  // Initialiser indexation
   if (opt->kindex != HTS_KINDEX_OFF)
     index_init(StringBuff(opt->path_html));
 
-  // effacer bloc cache
-  memset(&cache, 0, sizeof(cache_back));
-  cache.type = opt->cache;      // cache?
-  cache.errlog = cache.log = opt->log;  // err log?
-  cache.ptr_ant = cache.ptr_last = 0;   // pointeur pour anticiper
-
-  // initialiser hash cache
-  cache_hashtable = coucal_new(0);
-  cache_tests = coucal_new(0);
-  cache_kept = coucal_new(0);
-  if (cache_hashtable == NULL || cache_tests == NULL || cache_kept == NULL) {
+  if (!mirror_cache_tables_new(opt, &cache, &cache_hashtable, &cache_tests,
+                               &cache_kept)) {
     printf("PANIC! : Not enough memory [%d]\n", __LINE__);
     XH_extuninit;
     return 0;
   }
-  hts_set_hash_handler(cache_hashtable, opt);
-  hts_set_hash_handler(cache_tests, opt);
-  hts_set_hash_handler(cache_kept, opt);
-  coucal_set_name(cache_hashtable, "cache_hashtable");
-  coucal_set_name(cache_tests, "cache_tests");
-  coucal_set_name(cache_kept, "cache_kept");
-  coucal_value_is_malloc(cache_tests, 1);      /* malloc */
-  cache.hashtable = (void *) cache_hashtable;   /* copy backcache hash */
-  cache.cached_tests = (void *) cache_tests;    /* copy of cache_tests */
-  cache.kept = cache_kept;
 
-  // effacer filters
   opt->maxfilter = hts_max_int(opt->maxfilter, 128);
   if (filters_init(&filters, opt->maxfilter, 0) == 0) {
     printf("PANIC! : Not enough memory [%d]\n", __LINE__);
@@ -1908,26 +1994,10 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   // note: we need a cast because of the const
   hash.liens = (const lien_url *const*const*) &opt->liens;
 
-  // copier adresse(s) dans liste des adresses
   {
-    const size_t url_len = strlen(url1);
-    const LLint list_sz = StringNotEmpty(opt->filelist)
-                              ? fsize_utf8(StringBuff(opt->filelist))
-                              : 0;
-    /* A one-byte token becomes "http://a\n", so reserve five bytes per input
-       byte. -1 refuses a size that would overflow. */
-    const LLint list_room =
-        list_sz > 0 ? (list_sz <= INT64_MAX / 5 ? list_sz * 5 : -1) : 0;
-    const size_t url_room = url_len <= (((size_t) -2) - 8192) / 5
-                                ? 8192 + url_len * 5
-                                : (size_t) -1;
-    const size_t primary_len = url_room != (size_t) -1
-                                   ? llint_grow_size_t(url_room, list_room, 0)
-                                   : (size_t) -1;
+    const size_t primary_len = seed_page_size(opt, url1);
 
-    // création de la première page, qui contient les liens de base à scanner
-    // c'est plus propre et plus logique que d'entrer à la main les liens dans la pile
-    // on bénéficie ainsi des vérifications et des tests du robot pour les liens "primaires"
+    // a seed page linking the start URLs, so they pass the same robot checks
     primary = primary_len != (size_t) -1 ? (char *) malloct(primary_len) : NULL;
     if (!primary) {
       printf("PANIC! : Not enough memory [%d]\n", __LINE__);
@@ -2001,54 +2071,22 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     if (opt->sitemap || StringNotEmpty(opt->sitemap_url))
       seed_sitemap(opt, primary);
 
-    // Initialiser cache
-    {
-      opt->state._hts_in_html_parsing = 4;
-      if (!RUN_CALLBACK7(opt, loop, NULL, 0, 0, 0, opt->lien_tot, 0, NULL)) {
-        hts_store_release_int(&opt->state.exit_xh, 1); // exit requested
-      }
-      cache_init(&cache, opt);
-      opt->state._hts_in_html_parsing = 0;
-    }
+    mirror_cache_open_previous(opt, &cache);
   }
 
-  /* backing: at least one socket, or nothing is ever fetched */
-  if (opt->maxsoc <= 0)
-    opt->maxsoc = 1;
-  {
-    /* How many HTML files may sit in memory at once. Sized generously: HTML
-       takes little room and everything else is written straight to disk. */
-    const int back_max = back_max_slots(opt->maxsoc);
-
-    sback = back_new(opt, back_max);
-    if (sback == NULL) {
-      hts_log_print(opt, LOG_PANIC,
-                    "Not enough memory, can not allocate %d backing slots",
-                    back_max);
-      freet(primary);
-      XH_extuninit;
-      return 0;
-    }
-    /* a killed run cannot clean up its own spool */
-    back_spool_sweep(opt);
+  sback = mirror_back_setup(opt);
+  if (sback == NULL) {
+    freet(primary);
+    XH_extuninit;
+    return 0;
   }
-  // statistiques
-  if (opt->makestat) {
-    makestat_fp = FOPEN(hts_logpath(opt, "hts-stats.txt"), "wb");
-    if (makestat_fp != NULL) {
-      fprintf(makestat_fp, "HTTrack statistics report, every minutes" LF LF);
-      fflush(makestat_fp);
-    }
-  }
-  // tracking -- débuggage
-  if (opt->maketrack) {
-    maketrack_fp = FOPEN(hts_logpath(opt, "hts-track.txt"), "wb");
-    if (maketrack_fp != NULL) {
-      fprintf(maketrack_fp, "HTTrack tracking report, every minutes" LF LF);
-      fflush(maketrack_fp);
-    }
-  }
-  // on n'a pas de liens!! (exemple: httrack www.* impossible sans départ..)
+  if (opt->makestat)
+    makestat_fp =
+        mirror_report_open(opt, "hts-stats.txt", "HTTrack statistics report");
+  if (opt->maketrack)
+    maketrack_fp =
+        mirror_report_open(opt, "hts-track.txt", "HTTrack tracking report");
+  // no start link, e.g. "httrack www.*" with wildcards only
   if (opt->lien_tot <= 0) {
     hts_log_print(opt, LOG_ERROR,
                   "You MUST specify at least one complete URL, and not only wildcards!");
@@ -2068,35 +2106,33 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   }
   // ------------------------------------------------------------
 
-  /* None of these change once the loop starts. */
-  memset(&str_base, 0, sizeof(str_base));
-  str_base.addLink = htsAddLink;
-  str_base.opt = opt;
-  str_base.sback = sback;
-  str_base.cache = &cache;
-  str_base.hashptr = hashptr;
-  str_base.ptr_ = &ptr;
-  memset(&stre_base, 0, sizeof(stre_base));
-  stre_base.exit_xh_ = &opt->state.exit_xh;
-  stre_base.base = base;
-  stre_base.codebase = codebase;
-  stre_base.filters_ = &filters;
-  stre_base.filptr_ = &filptr;
-  stre_base.robots_ = &robots;
-  stre_base.hash_ = &hash;
-  stre_base.makeindex_done_ = &makeindex_done;
-  stre_base.makeindex_fp_ = &makeindex_fp;
-  stre_base.makeindex_links_ = &makeindex_links;
-  stre_base.makeindex_firstlink_ = makeindex_firstlink;
-  stre_base.template_header_ = template_header;
-  stre_base.template_body_ = template_body;
-  stre_base.template_footer_ = template_footer;
-  stre_base.stat_fragment_ = &stat_fragment;
-  stre_base.makestat_time_ = &makestat_time;
-  stre_base.makestat_fp = makestat_fp;
-  stre_base.makestat_total_ = &makestat_total;
-  stre_base.makestat_lnk_ = &makestat_lnk;
-  stre_base.maketrack_fp = maketrack_fp;
+  const htsmoduleStruct str_base = {.addLink = htsAddLink,
+                                    .opt = opt,
+                                    .sback = sback,
+                                    .cache = &cache,
+                                    .hashptr = hashptr,
+                                    .ptr_ = &ptr};
+  const htsmoduleStructExtended stre_base = {
+      .exit_xh_ = &opt->state.exit_xh,
+      .base = base,
+      .codebase = codebase,
+      .filters_ = &filters,
+      .filptr_ = &filptr,
+      .robots_ = &robots,
+      .hash_ = &hash,
+      .makeindex_done_ = &makeindex_done,
+      .makeindex_fp_ = &makeindex_fp,
+      .makeindex_links_ = &makeindex_links,
+      .makeindex_firstlink_ = makeindex_firstlink,
+      .template_header_ = template_header,
+      .template_body_ = template_body,
+      .template_footer_ = template_footer,
+      .stat_fragment_ = &stat_fragment,
+      .makestat_time_ = &makestat_time,
+      .makestat_fp = makestat_fp,
+      .makestat_total_ = &makestat_total,
+      .makestat_lnk_ = &makestat_lnk,
+      .maketrack_fp = maketrack_fp};
 
   // ------------------------------------------------------------
   // Boucle générale de parcours des liens

@@ -1,6 +1,7 @@
 #!/bin/bash
 #
 # -#Z keeps its statistics timer across links, so it writes no line per link.
+# -#T rides the same timer, so the crawl also gives it a periodic line.
 
 set -euo pipefail
 
@@ -17,7 +18,7 @@ local_server_start --log "${tmpdir}/server.log"
 
 # The pages answer after a second each, so the crawl outlasts one period.
 SECONDS=0
-local_crawl --log "${tmpdir}/out" --quiet --robots=0 -c1 --timeout=20 "-#Z" \
+local_crawl --log "${tmpdir}/out" --quiet --robots=0 -c1 --timeout=20 "-#Z" "-#T" \
     -O "${tmpdir}/m" "${BASEURL}/statperiod/index.html"
 elapsed=$SECONDS
 
@@ -28,4 +29,7 @@ test "$elapsed" -ge 61 ||
 test "$lines" -ge 1 || fail "no statistics line in ${elapsed}s: ${stats}"
 test "$lines" -le $((elapsed / 60)) ||
     fail "${lines} statistics lines in ${elapsed}s: ${stats}"
+track=$(<"${tmpdir}/m/hts-track.txt")
+test "$(grep -c 'Info:' <<<"$track" || true)" -ge 1 ||
+    fail "no periodic line in hts-track.txt: ${track}"
 ok "hts-stats.txt got ${lines} line(s) in ${elapsed}s, not one per link"
