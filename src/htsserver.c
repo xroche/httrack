@@ -2079,6 +2079,877 @@ static void shrink_buffer(char **buf, size_t *size) {
   }
 }
 
+/* What the reply side reads and writes for one accepted request. */
+typedef struct smallserver_reply {
+  /* the installed root holding html/ and lang/ */
+  const char *path;
+  const String *fspath;
+  /* the mirror /website/ serves from */
+  const String *website;
+  /* the page a failed command shows, or NULL */
+  const char *error_redirect;
+  hts_boolean willexit;
+  String *headers;
+  String *output;
+} smallserver_reply;
+
+/* The page a request maps to, and the file on disk that holds it. */
+typedef struct smallserver_page {
+  const char *file;
+  const char *query;
+  /* empty when nothing on disk may be served */
+  char fsfile[1024];
+  /* under /website/, the project's mirror */
+  hts_boolean virtualpath;
+} smallserver_page;
+
+static const char smallserver_ok_html[] =
+    "Connection: close\r\n"
+    "Content-type: text/html\r\n" SMALLSERVER_NO_CACHE;
+
+/* How a template tag's value is written out. */
+typedef enum template_format {
+  /* ${liststr:} and ${listlabel:} <option value=""> entries */
+  TPL_LISTSTR = -2,
+  TPL_TEXT = 0,
+  TPL_HTML = 1,
+  TPL_LIST = 2,
+  TPL_CHECKED = 3,
+  TPL_CHOICE = 4, /* one of a ${test:} tag's choices */
+  TPL_ARG = 5,
+  TPL_JS = 6,
+  TPL_ATTR = 7
+} template_format;
+
+/* How ${do:output-mode} escapes plain values; SKIP while a ${do:if-} fails. */
+typedef enum template_mode {
+  TPL_MODE_SKIP = -1,
+  TPL_MODE_RAW = 0,
+  TPL_MODE_HTML = 1,
+  TPL_MODE_INIFILE = 2,
+  TPL_MODE_URL = 3
+} template_mode;
+
+/* One GUI template being expanded. */
+typedef struct template_ctx {
+  const char *path;
+  const char *fspath;
+  String *output;
+  template_mode mode;
+} template_ctx;
+
+/* One ${...} tag. The family parsers cut text in place and point into it. */
+typedef struct template_tag {
+  char text[1024 + 2];
+  const char *name;
+  /* the value, or NULL to look name up */
+  const char *langstr;
+  template_format format;
+  int listDefault;
+  int listHidden; /* ids start at 1, so 0 hides none */
+  /* ${liststr:} entry to mark selected, attribute-escaped */
+  String listSelected;
+  hts_boolean unquoted;
+  /* value comes from the template, not from the settings */
+  hts_boolean literal;
+  /* value is UTF-8, so emit it as character references */
+  hts_boolean needs_ncr;
+  /* ${listlabel:} entries are "value<TAB>label" */
+  hts_boolean pairs;
+  char datebuff[16];
+  char iso[1024];
+} template_tag;
+
+/* Map the request target to a page; HTS_FALSE when it is not a path. Sets
+   req->meth to SMALLSERVER_POST for "/" and for an error redirect. */
+static hts_boolean choose_page(smallserver_request *req,
+                               const smallserver_reply *reply,
+                               smallserver_page *page) {
+  char *url = strchr(req->line1, ' ');
+  char *pos;
+  const char *file;
+  hts_boolean overridden;
+
+  if (url == NULL || *++url != '/' || (pos = strchr(url, ' ')) == NULL)
+    return HTS_FALSE;
+  *pos = '\0';
+
+  page->fsfile[0] = '\0';
+  page->query = "";
+  if (reply->error_redirect == NULL) {
+    char *const qpos = strchr(url, '?');
+
+    if (qpos != NULL) {
+      *qpos = '\0';
+      page->query = qpos + 1;
+    }
+    if (strcmp(url, "/") == 0) {
+      file = "/server/index.html";
+      /* answered with a redirect, as a POST is */
+      req->meth = SMALLSERVER_POST;
+    } else {
+      file = url;
+    }
+  } else {
+    file = reply->error_redirect;
+    req->meth = SMALLSERVER_POST;
+  }
+
+  page->virtualpath = strncmp(file, "/website/", 9) == 0;
+
+  /* The documentation, the About box and the mirror stay reachable
+     throughout a run; only the wizard panes follow it (#1444). */
+  if (is_html(file) && is_wizard_pane(file)) {
+    if (commandRunning) {
+      file = "/server/refresh.html";
+    } else if (commandEnd && !reply->willexit) {
+      file = "/server/finished.html";
+    }
+  }
+  page->file = file;
+
+  /* user.css and the user's themes override the shipped files */
+  overridden = !page->virtualpath &&
+               (strcmp(file, "/server/user.css") == 0
+                    ? find_user_stylesheet(HTS_BUF(page->fsfile))
+                    : find_user_theme_file(HTS_BUF(page->fsfile), file));
+  if (!page->virtualpath && !overridden) {
+    /* the URL is client text, so a long one fails rather than aborts */
+    if (!hts_buf_printf(HTS_BUF(page->fsfile), "%shtml%s", reply->path, file)) {
+      page->fsfile[0] = '\0';
+    }
+  } else if (page->virtualpath && StringNotEmpty(*reply->website)) {
+    /* Never the posted "projpath": a client root reads any file. */
+    if (!hts_buf_printf(HTS_BUF(page->fsfile), "%s/%s",
+                        StringBuff(*reply->website), file + 9)) {
+      page->fsfile[0] = '\0';
+    }
+  }
+
+  /* theme.css is generated below. A theme holds styles and assets, so
+     HTML in one is refused, not expanded with the session id. */
+  if (!page->virtualpath && (strcmp(file, "/server/theme.css") == 0 ||
+                             (is_theme_url(file) && is_html(file)))) {
+    page->fsfile[0] = '\0';
+  }
+  return HTS_TRUE;
+}
+
+/* Answer a POST with a redirect, to the posted "redirect" page if any. */
+static void redirect_post(String *headers, const char *file) {
+  intptr_t adr = 0;
+  const char *newfile = file;
+
+  if (coucal_readptr(NewLangList, "redirect", &adr) && adr != 0) {
+    const char *newadr = (char *) adr;
+
+    if (*newadr) {
+      newfile = newadr;
+    }
+  }
+  smallserver_head(headers, "302 Redirect", "Connection: close\r\n");
+  /* client-supplied: a CR/LF here would split the response */
+  if (newfile[strcspn(newfile, "\r\n")] == '\0') {
+    StringCat(*headers, "Location: ");
+    StringCat(*headers, newfile);
+    StringCat(*headers, "\r\n");
+  }
+  coucal_write(NewLangList, "redirect", (intptr_t) NULL);
+}
+
+/* ${attr:acceptpreset:<browser>:<kind>} expands to the engine's Accept
+   value, or to nothing. */
+static void tag_acceptpreset(template_tag *tag) {
+  char *const colon = strchr(tag->name, ':');
+  const char *v;
+
+  tag->langstr = "";
+  if (colon != NULL) {
+    *colon = '\0';
+    if ((v = hts_accept_preset(tag->name, colon + 1)) != NULL)
+      tag->langstr = v;
+  }
+}
+
+/* ${liststr:<var>:<key>} and ${listlabel:<var>:<key>} select the entry
+   equal to <var>, as ${listid:} does. */
+static void tag_liststr(template_tag *tag) {
+  char *colon;
+
+  tag->pairs = hts_skip_prefix_ci(&tag->name, "listlabel:");
+  colon = strchr(tag->name, ':');
+  tag->format = TPL_LISTSTR;
+  if (colon != NULL) {
+    intptr_t adr = 0;
+
+    *colon = '\0';
+    if (coucal_readptr(NewLangList, tag->name, &adr)) {
+      cat_attr_escaped(&tag->listSelected, (const char *) adr);
+    }
+    tag->name = colon + 1;
+  }
+}
+
+/* ${date:year}: the year follows the calendar (#1165), and
+   SOURCE_DATE_EPOCH pins it for tests. */
+static void tag_date(template_tag *tag) {
+  const char *epoch = getenv("SOURCE_DATE_EPOCH");
+  struct tm tmv;
+  hts_boolean ok = HTS_FALSE;
+
+  tag->format = TPL_TEXT;
+  tag->langstr = "";
+  if (strcmp(tag->name, "year") != 0)
+    return;
+  if (epoch != NULL && *epoch) {
+    char *end;
+    const long long secs = strtoll(epoch, &end, 10);
+
+    /* UTC, as the variable is defined; one that does not fit time_t would
+       narrow into an unrelated date */
+    if (*end == '\0' && secs >= 0 && secs == (long long) (time_t) secs)
+      ok = hts_gmtime((time_t) secs, &tmv) && tm_year_is_printable(&tmv);
+  }
+  /* an override we cannot use falls back to the clock: a footer reading
+     1998-1970 is worse than an ignored override */
+  if (!ok)
+    ok = hts_localtime(time(NULL), &tmv) && tm_year_is_printable(&tmv);
+  if (ok) {
+    /* four digits, as test 185 exempts date: from the escaping it demands
+       of runtime data */
+    snprintf(tag->datebuff, sizeof(tag->datebuff), "%04d", tmv.tm_year + 1900);
+    tag->langstr = tag->datebuff;
+  }
+}
+
+/* ${file-exists:<file>:<text>} expands to <text> when <file> is installed. */
+static void tag_file_exists(const template_ctx *ctx, template_tag *tag) {
+  char *const pos2 = strchr(tag->name, ':');
+
+  tag->format = TPL_TEXT;
+  tag->literal = HTS_TRUE;
+  tag->langstr = "";
+  if (pos2 != NULL) {
+    *pos2 = '\0';
+    if (strstr(tag->name, "..") == NULL) {
+      if (file_exists_in(ctx->path, tag->name)) {
+        tag->langstr = pos2 + 1;
+      }
+    }
+  }
+}
+
+/* ${do:<verb>:<arg>} changes the output mode or the settings, and expands
+   to nothing. */
+static void run_directive(template_ctx *ctx, template_tag *tag) {
+  char *pos2 = strchr(tag->name, ':');
+  char empty[2] = "";
+  const char *const name = tag->name;
+
+  tag->format = TPL_HTML;
+  tag->langstr = "";
+  if (pos2 != NULL) {
+    *pos2 = '\0';
+    pos2++;
+  } else {
+    pos2 = empty;
+  }
+  if (strcmp(name, "output-mode") == 0) {
+    if (strcmp(pos2, "html") == 0) {
+      ctx->mode = TPL_MODE_HTML;
+    } else if (strcmp(pos2, "inifile") == 0) {
+      ctx->mode = TPL_MODE_INIFILE;
+    } else if (strcmp(pos2, "html-urlescaped") == 0) {
+      ctx->mode = TPL_MODE_URL;
+    } else {
+      ctx->mode = TPL_MODE_RAW;
+    }
+  } else if (strcmp(name, "if-file-exists") == 0) {
+    if (strstr(pos2, "..") == NULL) {
+      if (!file_exists_in(ctx->path, pos2)) {
+        ctx->mode = TPL_MODE_SKIP;
+      }
+    }
+  } else if (strcmp(name, "if-project-file-exists") == 0) {
+    if (strstr(pos2, "..") == NULL) {
+      if (!file_exists_in(ctx->fspath, pos2)) {
+        ctx->mode = TPL_MODE_SKIP;
+      }
+    }
+  } else if (strcmp(name, "if-file-do-not-exists") == 0) {
+    if (strstr(pos2, "..") == NULL) {
+      if (file_exists_in(ctx->path, pos2)) {
+        ctx->mode = TPL_MODE_SKIP;
+      }
+    }
+  } else if (strcmp(name, "if-not-empty") == 0) {
+    intptr_t adr = 0;
+
+    if (!coucal_readptr(NewLangList, pos2, &adr) || *((char *) adr) == 0) {
+      ctx->mode = TPL_MODE_SKIP;
+    }
+  } else if (strcmp(name, "if-empty") == 0) {
+    intptr_t adr = 0;
+
+    if (coucal_readptr(NewLangList, pos2, &adr) && *((char *) adr) != 0) {
+      ctx->mode = TPL_MODE_SKIP;
+    }
+  } else if (strcmp(name, "if-not-accept-kind") == 0) {
+    intptr_t adr = 0;
+
+    if (coucal_readptr(NewLangList, pos2, &adr) && adr != 0 &&
+        names_accept_kind((char *) adr)) {
+      ctx->mode = TPL_MODE_SKIP;
+    }
+  } else if (strcmp(name, "end-if") == 0) {
+    ctx->mode = TPL_MODE_RAW;
+  } else if (strcmp(name, "loadthemes") == 0) {
+    coucal_write(NewLangList, "uithemes", (intptr_t) list_themes(ctx->path));
+    coucal_write(NewLangList, "uitheme_shown",
+                 (intptr_t) strdupt(effective_theme(ctx->path)));
+  } else if (strcmp(name, "loadhash") == 0) {
+    intptr_t adr = 0;
+
+    if (coucal_readptr(NewLangList, "path", &adr)) {
+      char *rpath = (char *) adr;
+
+      /* note: patching stored (inhash) value */
+      hts_striplastchar(rpath, '/');
+      {
+        const char *profiles = hts_getcategories(rpath, 0);
+        const char *categ = hts_getcategories(rpath, 1);
+
+        coucal_write(NewLangList, "winprofile", (intptr_t) profiles);
+        coucal_write(NewLangList, "wincateg", (intptr_t) categ);
+      }
+    }
+  } else if (strcmp(name, "copy") == 0) {
+    if (*pos2) {
+      char *pos3 = strchr(pos2, ':');
+
+      if (pos3 && *(pos3 + 1)) {
+        intptr_t adr = 0;
+
+        *pos3++ = '\0';
+        if (coucal_readptr(NewLangList, pos2, &adr)) {
+          coucal_write(NewLangList, pos3, (intptr_t) strdupt((char *) adr));
+          coucal_write(NewLangList, pos2, (intptr_t) NULL);
+        }
+      }
+    }
+  } else if (strcmp(name, "set") == 0) {
+    if (*pos2) {
+      char *pos3 = strchr(pos2, ':');
+
+      if (pos3) {
+        *pos3++ = '\0';
+        coucal_write(NewLangList, pos2, (intptr_t) strdupt(pos3));
+      } else {
+        coucal_write(NewLangList, pos2, (intptr_t) NULL);
+      }
+    }
+  }
+}
+
+/* ${arglist:<field>:<flag>}: one "<flag> "rule"" per non-empty line of the
+   field. */
+static void tag_arglist(const template_ctx *ctx, template_tag *tag) {
+  char *const pos2 = strchr(tag->name, ':');
+
+  tag->langstr = "";
+  tag->literal = HTS_TRUE;
+  if (pos2 != NULL && ctx->mode != TPL_MODE_SKIP) {
+    intptr_t adr = 0;
+
+    *pos2 = '\0';
+    if (coucal_readptr(NewLangList, tag->name, &adr) && adr != 0) {
+      cat_cmdline_arglist(ctx->output, (const char *) adr, pos2 + 1);
+    }
+  }
+}
+
+/*
+   test:<if exist>
+   test:<if ==0>:<if ==1>:<if == 2>..
+   ztest:<if == 0 || !exist>:<if == 1>:<if == 2>..
+ */
+static void tag_test(template_tag *tag) {
+  intptr_t adr = 0;
+  char *pos2;
+  const int ztest = (tag->name[0] == 'z');
+
+  tag->langstr = "";
+  tag->literal = HTS_TRUE;
+  tag->name = strchr(tag->name, ':') + 1; /* past test: or ztest: */
+  pos2 = strchr(tag->name, ':');
+  if (pos2 != NULL) {
+    *pos2 = '\0';
+    if (coucal_readptr(NewLangList, tag->name, &adr) || ztest) {
+      const char *newadr = (char *) adr;
+
+      if (!newadr)
+        newadr = "";
+      if (*newadr || ztest) {
+        int npos = 0;
+
+        char *opt = pos2 + 1;
+
+        tag->format = TPL_CHOICE;
+        if (strchr(opt, ':') == NULL) {
+          npos = 0; /* first is good if only one : */
+          tag->format = TPL_TEXT;
+        } else {
+          if (sscanf(newadr, "%d", &npos) != 1) {
+            if (hts_starts_with_ci(newadr, "on")) {
+              npos = 1;
+            } else {
+              npos = 0; /* first one will be ok */
+              tag->format = TPL_TEXT;
+            }
+          }
+        }
+        while (*opt && *opt != '}' && npos >= 0) {
+          int end = 0;
+          char *fpos = strchr(opt, ':');
+          int n2;
+
+          if (fpos == NULL) {
+            fpos = opt + strlen(opt);
+            end = 1;
+          }
+          n2 = (int) (fpos - opt);
+          if (npos == 0) {
+            tag->langstr = opt;
+            *fpos = '\0';
+          } else if (end) {
+            npos = 0;
+          }
+          opt += n2 + 1;
+          npos--;
+        }
+        tag->name = opt;
+      }
+    }
+  }
+}
+
+/* ${listid:<var>:<key>[:<id>]}: an option list selecting entry <var>.
+   <id> is an entry this front end cannot serve and must not offer. */
+static void tag_listid(template_tag *tag) {
+  char *pos2;
+
+  tag->format = TPL_LIST;
+  pos2 = strchr(tag->name, ':');
+  if (pos2) {
+    char dname[32];
+    int n2 = (int) (pos2 - tag->name);
+
+    if (n2 > 0 && hts_buf_put_span(HTS_BUF_N(dname, sizeof(dname) - 2),
+                                   hts_span_at(tag->name, (size_t) n2))) {
+      intptr_t adr = 0;
+
+      if (coucal_readptr(NewLangList, dname, &adr)) {
+        int n = 0;
+
+        if (sscanf((char *) adr, "%d", &n) == 1) {
+          tag->listDefault = n;
+        }
+      }
+      tag->name += n2 + 1;
+    }
+  }
+  pos2 = strrchr(tag->name, ':');
+  if (pos2 != NULL && pos2[1] != '\0' &&
+      strspn(pos2 + 1, "0123456789") == strlen(pos2 + 1)) {
+    LLint id;
+
+    /* past INT_MAX, listHidden stays 0 and hides none */
+    if (hts_parse_llint(pos2 + 1, NULL, 0, INT_MAX, &id))
+      tag->listHidden = (int) id;
+    *pos2 = '\0';
+  }
+}
+
+/* Read the tag's prefix, which sets its format and may set its value. */
+static void parse_tag(template_ctx *ctx, template_tag *tag) {
+  if (strncmp(tag->name, "/*", 2) == 0) {
+    /* comments */
+  } else if (hts_skip_prefix_ci(&tag->name, "html:")) {
+    tag->format = TPL_HTML;
+  } else if (hts_skip_prefix_ci(&tag->name, "attr:")) {
+    tag->format = TPL_ATTR;
+    if (hts_skip_prefix_ci(&tag->name, "acceptpreset:"))
+      tag_acceptpreset(tag);
+  } else if (hts_skip_prefix_ci(&tag->name, "js:")) {
+    tag->format = TPL_JS;
+  } else if (hts_skip_prefix_ci(&tag->name, "unquoted:")) {
+    tag->unquoted = HTS_TRUE;
+  } else if (hts_skip_prefix_ci(&tag->name, "arg:")) {
+    tag->format = TPL_ARG;
+  } else if (hts_skip_prefix_ci(&tag->name, "list:")) {
+    tag->format = TPL_LIST;
+  } else if (hts_skip_prefix_ci(&tag->name, "liststr:") ||
+             hts_starts_with_ci(tag->name, "listlabel:")) {
+    tag_liststr(tag);
+  } else if (hts_skip_prefix_ci(&tag->name, "date:")) {
+    tag_date(tag);
+  } else if (hts_skip_prefix_ci(&tag->name, "file-exists:")) {
+    tag_file_exists(ctx, tag);
+  } else if (hts_skip_prefix_ci(&tag->name, "do:")) {
+    run_directive(ctx, tag);
+  } else if (hts_skip_prefix_ci(&tag->name, "arglist:")) {
+    tag_arglist(ctx, tag);
+  } else if (hts_starts_with_ci(tag->name, "test:") ||
+             hts_starts_with_ci(tag->name, "ztest:")) {
+    tag_test(tag);
+  } else if (hts_skip_prefix_ci(&tag->name, "listid:")) {
+    tag_listid(tag);
+  } else if (hts_skip_prefix_ci(&tag->name, "checked:")) {
+    tag->format = TPL_CHECKED;
+  }
+}
+
+/* Look up a tag with no value yet: a translation, then a setting. */
+static void lookup_tag(const template_ctx *ctx, template_tag *tag) {
+  if (hts_streq_ci(tag->name, "#iso")) {
+    tag->langstr = tag->iso;
+    tag->iso[0] = '\0';
+    LANG_LIST(ctx->path, HTS_BUF(tag->iso));
+    assertf(strlen(tag->langstr) < sizeof(tag->iso) - 2);
+    tag->needs_ncr = HTS_TRUE;
+  } else {
+    tag->langstr = LANGSEL(tag->name);
+    if (tag->langstr == NULL || *tag->langstr == '\0') {
+      intptr_t adr = 0;
+
+      if (coucal_readptr(NewLangList, tag->name, &adr)) {
+        tag->langstr = (char *) adr;
+      }
+    }
+  }
+}
+
+/* Write a plain value, escaped as the output mode says. */
+static void emit_text(const template_ctx *ctx, const template_tag *tag) {
+  String *const output = ctx->output;
+  const char *a = tag->langstr;
+
+  while (*a) {
+    /* the ini writer has no inverse for it, so a lone backslash in a
+       settings value must stay one */
+    if (tag->literal && a[0] == '\\' && hts_isxdigit((unsigned char) a[1]) &&
+        hts_isxdigit((unsigned char) a[2])) {
+      int n;
+      char c;
+
+      if (sscanf(a + 1, "%x", &n) == 1) {
+        c = (char) n;
+        StringMemcat(*output, &c, 1);
+      }
+      a += 2;
+    } else if ((tag->unquoted || ctx->mode == TPL_MODE_URL) && a[0] == '\"') {
+      /* an entity decodes back to a quote, which opens a quoted run in the
+         argv splitter or ends the attribute the URL sits in; no URI holds
+         one */
+      StringCat(*output, "%22");
+    } else if (ctx->mode != TPL_MODE_RAW && cat_html_escaped(output, a[0])) {
+      /* appended as an entity */
+    } else if (ctx->mode == TPL_MODE_URL && a[0] == ' ') {
+      StringCat(*output, "%20");
+    } else if ((ctx->mode == TPL_MODE_INIFILE || ctx->mode == TPL_MODE_URL) &&
+               ((unsigned char) a[0]) < 32) {
+      char tmp[32];
+
+      hts_buf_printf_clip(HTS_BUF(tmp), "%%%02x", (unsigned char) a[0]);
+      StringCat(*output, tmp);
+    } else if (ctx->mode == TPL_MODE_INIFILE && a[0] == '%') {
+      StringCat(*output, "%%");
+    } else if (ctx->mode == TPL_MODE_URL && a[0] == '%') {
+      StringCat(*output, "%25");
+    } else {
+      StringMemcat(*output, a, 1);
+    }
+    a++;
+  }
+}
+
+/* Write a multi-line value: <br> lines, or one <option> per line. */
+static void emit_list(const template_ctx *ctx, template_tag *tag) {
+  String *const output = ctx->output;
+  /* one entry as it is built, never NULL so it can always be appended */
+  String entry = STRING_EMPTY;
+  hts_boolean in_label = HTS_FALSE;
+  int id = 1;
+  size_t used;
+  const char *fstr = tag->langstr;
+
+  if (!*tag->langstr)
+    return;
+  StringCat(entry, "");
+  if (tag->format == TPL_LISTSTR) {
+    StringCat(*output, "<option value=\"");
+  }
+  while (*fstr) {
+    switch (*fstr) {
+    case 13:
+      break;
+    case 10:
+      if (tag->format == TPL_HTML) {
+        StringCat(*output, StringBuff(entry));
+        StringCat(*output, "<br>\r\n");
+      } else if (tag->format == TPL_LISTSTR) {
+        StringCat(*output, StringBuff(entry));
+        if (!in_label) {
+          cat_liststr_close(output, &entry, &tag->listSelected);
+          StringCat(*output, StringBuff(entry));
+        }
+        in_label = HTS_FALSE;
+        StringCat(*output, "</option>\r\n");
+        StringCat(*output, "<option value=\"");
+      } else {
+        cat_list_option(output, StringBuff(entry), id++, tag->listDefault,
+                        tag->listHidden);
+      }
+      StringClear(entry);
+      break;
+    case 9:
+      if (tag->pairs && !in_label) {
+        StringCat(*output, StringBuff(entry));
+        cat_liststr_close(output, &entry, &tag->listSelected);
+        StringClear(entry);
+        in_label = HTS_TRUE;
+        break;
+      }
+      HTS_FALLTHROUGH;
+    default:
+      if (tag->needs_ncr && (used = cat_html_ncr(&entry, fstr)) != 0) {
+        /* the loop's own fstr++ takes the last byte */
+        fstr += used - 1;
+        break;
+      }
+      /* format -2 writes its value into the option's value="" as well, so
+         the quote must go too */
+      if (!(tag->format == TPL_LISTSTR ? cat_attr_escaped_char(&entry, *fstr)
+                                       : cat_html_escaped(&entry, *fstr))) {
+        StringMemcat(entry, fstr, 1);
+      }
+      break;
+    }
+    fstr++;
+  }
+  if (tag->format == TPL_LIST) {
+    cat_list_option(output, StringBuff(entry), id, tag->listDefault,
+                    tag->listHidden);
+  } else if (tag->format == TPL_LISTSTR) {
+    StringCat(*output, StringBuff(entry));
+    if (!in_label) {
+      cat_liststr_close(output, &entry, &tag->listSelected);
+      StringCat(*output, StringBuff(entry));
+    }
+    StringCat(*output, "</option>");
+  } else {
+    StringCat(*output, StringBuff(entry));
+  }
+  StringFree(entry);
+}
+
+/* Expand one ${...} tag, given the text between its braces. */
+static void expand_tag(template_ctx *ctx, hts_span text) {
+  template_tag tag = {.listSelected = STRING_EMPTY};
+
+  tag.name = tag.text;
+  if (!hts_buf_put_span(HTS_BUF(tag.text), text))
+    return;
+  parse_tag(ctx, &tag);
+  if (tag.langstr == NULL)
+    lookup_tag(ctx, &tag);
+  if (tag.langstr != NULL && ctx->mode != TPL_MODE_SKIP) {
+    switch (tag.format) {
+    case TPL_TEXT:
+      emit_text(ctx, &tag);
+      break;
+    case TPL_CHECKED:
+      if (*tag.langstr) {
+        StringCat(*ctx->output, "checked");
+      }
+      break;
+    case TPL_ARG:
+      cat_cmdline_argn(ctx->output, hts_span_of(tag.langstr));
+      break;
+    case TPL_JS:
+      cat_js_escaped(ctx->output, tag.langstr);
+      break;
+    case TPL_ATTR:
+      cat_attr_escaped(ctx->output, tag.langstr);
+      break;
+    case TPL_LISTSTR:
+    case TPL_HTML:
+    case TPL_LIST:
+    case TPL_CHOICE:
+      emit_list(ctx, &tag);
+      break;
+    }
+  }
+  StringFree(tag.listSelected);
+}
+
+/* Expand a GUI template into the reply. */
+static void serve_template(FILE *fp, const smallserver_reply *reply) {
+  char line[8192];
+  template_ctx ctx = {.path = reply->path,
+                      .fspath = StringBuff(*reply->fspath),
+                      .output = reply->output,
+                      .mode = TPL_MODE_RAW};
+
+  ini_publish_gated_values();
+  smallserver_head(reply->headers, "200 OK", smallserver_ok_html);
+  while (!feof(fp) && !ferror(fp)) {
+    char *str = line;
+    size_t prevlen = StringLength(*ctx.output);
+    int nocr = 0;
+
+    if (!hts_shared_linput(fp, HTS_BUF_N(line, sizeof(line) - 2),
+                           HTS_LINPUT_SKIP_NUL | HTS_LINPUT_DROP_TAIL)) {
+      *str = '\0';
+    }
+    if (hts_lastchar(str) == '\\') {
+      nocr = 1;
+      hts_striplastchar(str, '\\');
+    }
+    while (*str) {
+      char *pos;
+      size_t n;
+
+      if (*str == '$' && *++str == '{' && (pos = strchr(++str, '}')) &&
+          (n = (pos - str)) && n < 1024) {
+        expand_tag(&ctx, hts_span_at(str, n));
+        str = pos;
+      } else {
+        if (ctx.mode != TPL_MODE_SKIP) {
+          StringMemcat(*ctx.output, str, 1);
+        }
+      }
+      str++;
+    }
+    if (!nocr && prevlen != StringLength(*ctx.output)) {
+      StringCat(*ctx.output, "\r\n");
+    }
+  }
+#ifdef _DEBUG
+  {
+    int len = (int) strlen((char *) StringBuff(*ctx.output));
+
+    assert(len == (int) StringLength(*ctx.output));
+  }
+#endif
+}
+
+/* Send a file as it is, with its content type. */
+static void serve_file(FILE *fp, const smallserver_reply *reply,
+                       const smallserver_page *page) {
+  String *const headers = reply->headers;
+  char line[8192];
+
+  if (is_html(page->file)) {
+    smallserver_head(headers, "200 OK", smallserver_ok_html);
+  } else {
+    const char *const type = server_content_type(page->file);
+
+    smallserver_head(headers, "200 OK", "Connection: close\r\nContent-type: ");
+    StringCat(*headers, type != NULL ? type : "application/octet-stream");
+    StringCat(*headers, "\r\n");
+  }
+  if (page->virtualpath) {
+    /* No allow-same-origin: an opaque origin keeps script in a crawled page
+       from reading the session id out of /server/ */
+    StringCat(*headers, "Content-Security-Policy: sandbox "
+                        "allow-scripts allow-forms allow-popups "
+                        "allow-downloads\r\n");
+  }
+  while (!feof(fp)) {
+    int n = (int) fread(line, 1, sizeof(line) - 2, fp);
+
+    if (n <= 0) {
+      break; /* short read: EOF or error, never a retry */
+    }
+    StringMemcat(*reply->output, line, n);
+  }
+}
+
+/* Send theme.css, which imports the chosen theme's stylesheet. The import keeps
+   the theme's relative URLs working, and no caching shows a switch at once. */
+static void serve_theme_css(const smallserver_reply *reply) {
+  const char *const theme = effective_theme(reply->path);
+
+  smallserver_head(reply->headers, "200 OK",
+                   "Content-type: text/css\r\n" SMALLSERVER_NO_CACHE);
+  if (strcmp(theme, THEME_CLASSIC) != 0) {
+    StringCat(*reply->output, "@import url(themes/");
+    StringCat(*reply->output, theme);
+    StringCat(*reply->output, "/theme.css);\n");
+  }
+}
+
+/* Answer a window's heartbeat, uncached: a cached one never reaches us again,
+   and the watchdog reads silence as a dead window. */
+static void serve_ping(const smallserver_request *req, String *headers,
+                       const char *query) {
+  char window[SMALLSERVER_WINDOW_ID_MAX + 1];
+
+  smallserver_head(headers, "200 Pong",
+                   "Content-type: text/html\r\n" SMALLSERVER_NO_CACHE);
+  if (query_alnum_value(HTS_BUF(window), query, "w")) {
+    char verb[SMALLSERVER_WINDOW_ID_MAX + 1];
+
+    /* Ending a session is a command, so it carries the session id like
+       every other one. A heartbeat can only extend a life, and any local
+       peer or visited page can send one of those. */
+    client_event(req->authed && query_alnum_value(HTS_BUF(verb), query, "e") &&
+                         strcmp(verb, "bye") == 0
+                     ? SMALLSERVER_CLIENT_LEAVING
+                     : SMALLSERVER_CLIENT_PING,
+                 window);
+  }
+}
+
+/* Build the reply to an accepted request; empty headers mean a 404. */
+static void build_reply(smallserver_request *req,
+                        const smallserver_reply *reply) {
+  smallserver_page page;
+  FILE *fp;
+
+  if (!choose_page(req, reply, &page))
+    return;
+  /* Regular files only: reading a directory or FIFO never ends, and
+     "path" may hold "..", so only the untrusted halves are checked. */
+  if (page.fsfile[0] && strstr(page.file, "..") == NULL &&
+      hts_shared_fexist(page.fsfile) && (fp = fopen(page.fsfile, "rb"))) {
+    /* register current page */
+    coucal_write(NewLangList, "thisfile", (intptr_t) strdupt(page.file));
+
+    /* Force GET for the last request */
+    if (req->meth == SMALLSERVER_POST && reply->willexit) {
+      req->meth = SMALLSERVER_GET;
+    }
+
+    /* posted data are redirected to get protocol */
+    if (req->meth == SMALLSERVER_POST) {
+      redirect_post(reply->headers, page.file);
+    } else if (!page.virtualpath && is_html(page.file)) {
+      /* GUI templates only: ${_sid} in a mirrored page would hand the
+         crawled site the session id that authenticates commands */
+      serve_template(fp, reply);
+    } else {
+      serve_file(fp, reply, &page);
+    }
+    fclose(fp);
+  } else if (!page.virtualpath && strcmp(page.file, "/server/theme.css") == 0) {
+    serve_theme_css(reply);
+  } else if (strcmp(page.file, "/ping") == 0) {
+    serve_ping(req, reply->headers, page.query);
+  }
+}
+
 int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
   int timeout = 30;
   int retour = 0;
@@ -2087,7 +2958,6 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
   char *buffer = (char *) malloct(buffer_size);
   String headers = STRING_EMPTY;
   String output = STRING_EMPTY;
-  String tmpbuff = STRING_EMPTY;
   String fspath = STRING_EMPTY;
   /* /website/ serves only from this project directory, kept across requests. */
   String website = STRING_EMPTY;
@@ -2122,22 +2992,17 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
 
   // connexion (accept)
   while (!willexit && buffer != NULL && soc != INVALID_SOCKET) {
-    char line[8192];
-    char line2[1024];
     smallserver_request req = {.denied_status = "403 Forbidden"};
     const char *error_redirect = NULL;
     /* The theme an authenticated body posted, or empty. */
     char posted_theme[THEME_NAME_MAX + 1] = "";
 
-    line[0] = '\0';
     buffer[0] = '\0';
     StringClear(headers);
     StringClear(output);
-    StringClear(tmpbuff);
     StringClear(fspath);
     StringCat(headers, "");
     StringCat(output, "");
-    StringCat(tmpbuff, "");
     StringCat(fspath, "");
 
     /* UnLock */
@@ -2171,743 +3036,15 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
 
       /* Response */
       if (req.meth) {
-        hts_boolean virtualpath = HTS_FALSE;
-        hts_boolean overridden;
-        char *pos;
-        char *url = strchr(req.line1, ' ');
+        const smallserver_reply reply = {.path = path,
+                                         .fspath = &fspath,
+                                         .website = &website,
+                                         .error_redirect = error_redirect,
+                                         .willexit = willexit,
+                                         .headers = &headers,
+                                         .output = &output};
 
-        if (url && *++url == '/' && (pos = strchr(url, ' ')) && !(*pos = '\0')) {
-          char fsfile[1024];
-          const char *file;
-          const char *query = "";
-          FILE *fp;
-          char *qpos;
-
-          /* get the URL */
-          fsfile[0] = '\0';
-          if (error_redirect == NULL) {
-            if ((qpos = strchr(url, '?'))) {
-              *qpos = '\0';
-              query = qpos + 1;
-            }
-            if (strcmp(url, "/") == 0) {
-              file = "/server/index.html";
-              /* answered with a redirect, as a POST is */
-              req.meth = SMALLSERVER_POST;
-            } else {
-              file = url;
-            }
-          } else {
-            file = error_redirect;
-            req.meth = SMALLSERVER_POST;
-          }
-
-          virtualpath = strncmp(file, "/website/", 9) == 0;
-
-          /* The documentation, the About box and the mirror stay reachable
-             throughout a run; only the wizard panes follow it (#1444). */
-          if (is_html(file) && is_wizard_pane(file)) {
-            if (commandRunning) {
-              file = "/server/refresh.html";
-            } else if (commandEnd && !willexit) {
-              file = "/server/finished.html";
-            }
-          }
-
-          /* user.css and the user's themes override the shipped files */
-          overridden = !virtualpath &&
-                       (strcmp(file, "/server/user.css") == 0
-                            ? find_user_stylesheet(HTS_BUF(fsfile))
-                            : find_user_theme_file(HTS_BUF(fsfile), file));
-          /* the URL is client text, so a long one fails rather than aborts */
-          if (!virtualpath && !overridden) {
-            if (!hts_buf_printf(HTS_BUF(fsfile), "%shtml%s", path, file)) {
-              fsfile[0] = '\0';
-            }
-          } else if (virtualpath && StringNotEmpty(website)) {
-            /* Never the posted "projpath": a client root reads any file. */
-            if (!hts_buf_printf(HTS_BUF(fsfile), "%s/%s", StringBuff(website),
-                                file + 9)) {
-              fsfile[0] = '\0';
-            }
-          }
-
-          /* theme.css is generated below. A theme holds styles and assets, so
-             HTML in one is refused, not expanded with the session id. */
-          if (!virtualpath && (strcmp(file, "/server/theme.css") == 0 ||
-                               (is_theme_url(file) && is_html(file)))) {
-            fsfile[0] = '\0';
-          }
-
-          /* Regular files only: reading a directory or FIFO never ends, and
-             "path" may hold "..", so only the untrusted halves are checked. */
-          if (fsfile[0] && strstr(file, "..") == NULL &&
-              hts_shared_fexist(fsfile) && (fp = fopen(fsfile, "rb"))) {
-            static const char ok_html[] =
-                "Connection: close\r\n"
-                "Content-type: text/html\r\n" SMALLSERVER_NO_CACHE;
-
-            /* register current page */
-            coucal_write(NewLangList, "thisfile", (intptr_t) strdupt(file));
-
-            /* Force GET for the last request */
-            if (req.meth == SMALLSERVER_POST && willexit) {
-              req.meth = SMALLSERVER_GET;
-            }
-
-            /* posted data are redirected to get protocol */
-            if (req.meth == SMALLSERVER_POST) {
-              intptr_t adr = 0;
-              const char *newfile = file;
-
-              if (coucal_readptr(NewLangList, "redirect", &adr) && adr != 0) {
-                const char *newadr = (char *) adr;
-
-                if (*newadr) {
-                  newfile = newadr;
-                }
-              }
-              smallserver_head(&headers, "302 Redirect",
-                               "Connection: close\r\n");
-              /* client-supplied: a CR/LF here would split the response */
-              if (newfile[strcspn(newfile, "\r\n")] == '\0') {
-                StringCat(headers, "Location: ");
-                StringCat(headers, newfile);
-                StringCat(headers, "\r\n");
-              }
-              coucal_write(NewLangList, "redirect", (intptr_t) NULL);
-            } else if (!virtualpath && is_html(file)) {
-              /* GUI templates only: ${_sid} in a mirrored page would hand the
-                 crawled site the session id that authenticates commands */
-              int outputmode = 0;
-
-              ini_publish_gated_values();
-              smallserver_head(&headers, "200 OK", ok_html);
-              while (!feof(fp) && !ferror(fp)) {
-                char *str = line;
-                size_t prevlen = StringLength(output);
-                int nocr = 0;
-
-                if (!hts_shared_linput(fp, HTS_BUF_N(line, sizeof(line) - 2),
-                                       HTS_LINPUT_SKIP_NUL |
-                                           HTS_LINPUT_DROP_TAIL)) {
-                  *str = '\0';
-                }
-                if (hts_lastchar(str) == '\\') {
-                  nocr = 1;
-                  hts_striplastchar(str, '\\');
-                }
-                while(*str) {
-                  char *pos;
-                  size_t n;
-
-                  if (*str == '$' && *++str == '{' && (pos = strchr(++str, '}'))
-                      && (n = (pos - str)) && n < 1024) {
-                    char name_[1024 + 2];
-                    const char *name = name_;
-                    const char *langstr = NULL;
-                    int format = 0;
-                    int listDefault = 0;
-                    int listHidden = 0; /* ids start at 1, so 0 hides none */
-                    /* ${liststr:} entry to mark selected, attribute-escaped */
-                    String listSelected = STRING_EMPTY;
-                    hts_boolean unquoted = HTS_FALSE;
-                    /* value comes from the template, not from the settings */
-                    hts_boolean literal = HTS_FALSE;
-                    /* value is UTF-8, so emit it as character references */
-                    hts_boolean needs_ncr = HTS_FALSE;
-                    /* ${listlabel:} entries are "value<TAB>label" */
-                    hts_boolean pairs = HTS_FALSE;
-                    hts_boolean in_label = HTS_FALSE;
-                    char datebuff[16];
-
-                    name_[0] = '\0';
-                    strlncatbuff(name_, str, sizeof(name_), n);
-
-                    if (strncmp(name, "/*", 2) == 0) {
-                      /* comments */
-                    } else if (hts_skip_prefix_ci(&name, "html:")) {
-                      format = 1;
-                    } else if (hts_skip_prefix_ci(&name, "attr:")) {
-                      format = 7;
-                      /* ${attr:acceptpreset:<browser>:<kind>} expands to the
-                         engine's Accept value, or to nothing. */
-                      if (hts_skip_prefix_ci(&name, "acceptpreset:")) {
-                        char *const colon = strchr(name, ':');
-                        const char *v;
-
-                        langstr = "";
-                        if (colon != NULL) {
-                          *colon = '\0';
-                          if ((v = hts_accept_preset(name, colon + 1)) != NULL)
-                            langstr = v;
-                        }
-                      }
-                    } else if (hts_skip_prefix_ci(&name, "js:")) {
-                      format = 6;
-                    } else if (hts_skip_prefix_ci(&name, "unquoted:")) {
-                      unquoted = HTS_TRUE;
-                    } else if (hts_skip_prefix_ci(&name, "arg:")) {
-                      format = 5;
-                    } else if (hts_skip_prefix_ci(&name, "list:")) {
-                      format = 2;
-                    } else if (hts_skip_prefix_ci(&name, "liststr:") ||
-                               hts_starts_with_ci(name, "listlabel:")) {
-                      /* ${liststr:<var>:<key>} and ${listlabel:<var>:<key>}
-                         select the entry equal to <var>, as ${listid:} does */
-                      char *colon;
-
-                      pairs = hts_skip_prefix_ci(&name, "listlabel:");
-                      colon = strchr(name, ':');
-                      format = -2;
-                      if (colon != NULL) {
-                        intptr_t adr = 0;
-
-                        *colon = '\0';
-                        if (coucal_readptr(NewLangList, name, &adr)) {
-                          cat_attr_escaped(&listSelected, (const char *) adr);
-                        }
-                        name = colon + 1;
-                      }
-                    } else if (hts_skip_prefix_ci(&name, "date:")) {
-                      /* The year follows the calendar (#1165), and
-                         SOURCE_DATE_EPOCH pins it for tests. */
-                      const char *epoch = getenv("SOURCE_DATE_EPOCH");
-                      struct tm tmv;
-                      hts_boolean ok = HTS_FALSE;
-
-                      format = 0;
-                      langstr = "";
-                      if (strcmp(name, "year") == 0) {
-                        if (epoch != NULL && *epoch) {
-                          char *end;
-                          const long long secs = strtoll(epoch, &end, 10);
-
-                          /* UTC, as the variable is defined; one that does not
-                             fit time_t would narrow into an unrelated date */
-                          if (*end == '\0' && secs >= 0 &&
-                              secs == (long long) (time_t) secs)
-                            ok = hts_gmtime((time_t) secs, &tmv) &&
-                                 tm_year_is_printable(&tmv);
-                        }
-                        /* an override we cannot use falls back to the clock: a
-                           footer reading 1998-1970 is worse than an ignored
-                           override */
-                        if (!ok)
-                          ok = hts_localtime(time(NULL), &tmv) &&
-                               tm_year_is_printable(&tmv);
-                        if (ok) {
-                          /* four digits, as test 185 exempts date: from the
-                             escaping it demands of runtime data */
-                          snprintf(datebuff, sizeof(datebuff), "%04d",
-                                   tmv.tm_year + 1900);
-                          langstr = datebuff;
-                        }
-                      }
-                    } else if (hts_skip_prefix_ci(&name, "file-exists:")) {
-                      char *pos2;
-
-                      format = 0;
-                      literal = HTS_TRUE;
-                      pos2 = strchr(name, ':');
-                      langstr = "";
-                      if (pos2 != NULL) {
-                        *pos2 = '\0';
-                        if (strstr(name, "..") == NULL) {
-                          if (file_exists_in(path, name)) {
-                            langstr = pos2 + 1;
-                          }
-                        }
-                      }
-                    } else if (hts_skip_prefix_ci(&name, "do:")) {
-                      char *pos2;
-                      char empty[2] = "";
-
-                      format = 1;
-                      pos2 = strchr(name, ':');
-                      langstr = "";
-                      if (pos2 != NULL) {
-                        *pos2 = '\0';
-                        pos2++;
-                      } else {
-                        pos2 = empty;
-                      }
-                      if (strcmp(name, "output-mode") == 0) {
-                        if (strcmp(pos2, "html") == 0) {
-                          outputmode = 1;
-                        } else if (strcmp(pos2, "inifile") == 0) {
-                          outputmode = 2;
-                        } else if (strcmp(pos2, "html-urlescaped") == 0) {
-                          outputmode = 3;
-                        } else {
-                          outputmode = 0;
-                        }
-                      } else if (strcmp(name, "if-file-exists") == 0) {
-                        if (strstr(pos2, "..") == NULL) {
-                          if (!file_exists_in(path, pos2)) {
-                            outputmode = -1;
-                          }
-                        }
-                      } else if (strcmp(name, "if-project-file-exists") == 0) {
-                        if (strstr(pos2, "..") == NULL) {
-                          if (!file_exists_in(StringBuff(fspath), pos2)) {
-                            outputmode = -1;
-                          }
-                        }
-                      } else if (strcmp(name, "if-file-do-not-exists") == 0) {
-                        if (strstr(pos2, "..") == NULL) {
-                          if (file_exists_in(path, pos2)) {
-                            outputmode = -1;
-                          }
-                        }
-                      } else if (strcmp(name, "if-not-empty") == 0) {
-                        intptr_t adr = 0;
-
-                        if (!coucal_readptr(NewLangList, pos2, &adr)
-                            || *((char *) adr) == 0) {
-                          outputmode = -1;
-                        }
-                      } else if (strcmp(name, "if-empty") == 0) {
-                        intptr_t adr = 0;
-
-                        if (coucal_readptr(NewLangList, pos2, &adr)
-                            && *((char *) adr) != 0) {
-                          outputmode = -1;
-                        }
-                      } else if (strcmp(name, "if-not-accept-kind") == 0) {
-                        intptr_t adr = 0;
-
-                        if (coucal_readptr(NewLangList, pos2, &adr) &&
-                            adr != 0 && names_accept_kind((char *) adr)) {
-                          outputmode = -1;
-                        }
-                      } else if (strcmp(name, "end-if") == 0) {
-                        outputmode = 0;
-                      } else if (strcmp(name, "loadthemes") == 0) {
-                        coucal_write(NewLangList, "uithemes",
-                                     (intptr_t) list_themes(path));
-                        coucal_write(NewLangList, "uitheme_shown",
-                                     (intptr_t) strdupt(effective_theme(path)));
-                      } else if (strcmp(name, "loadhash") == 0) {
-                        intptr_t adr = 0;
-
-                        if (coucal_readptr(NewLangList, "path", &adr)) {
-                          char *rpath = (char *) adr;
-
-                          //find_handle h;
-                          /* note: patching stored (inhash) value */
-                          hts_striplastchar(rpath, '/');
-                          {
-                            const char *profiles = hts_getcategories(rpath, 0);
-                            const char *categ = hts_getcategories(rpath, 1);
-
-                            coucal_write(NewLangList, "winprofile",
-                                          (intptr_t) profiles);
-                            coucal_write(NewLangList, "wincateg",
-                                          (intptr_t) categ);
-                          }
-                        }
-                      } else if (strcmp(name, "copy") == 0) {
-                        if (*pos2) {
-                          char *pos3 = strchr(pos2, ':');
-
-                          if (pos3 && *(pos3 + 1)) {
-                            intptr_t adr = 0;
-
-                            *pos3++ = '\0';
-                            if (coucal_readptr(NewLangList, pos2, &adr)) {
-                              coucal_write(NewLangList, pos3,
-                                           (intptr_t) strdupt((char *) adr));
-                              coucal_write(NewLangList, pos2, (intptr_t) NULL);
-                            }
-                          }
-                        }
-                      } else if (strcmp(name, "set") == 0) {
-                        if (*pos2) {
-                          char *pos3 = strchr(pos2, ':');
-
-                          if (pos3) {
-                            *pos3++ = '\0';
-                            coucal_write(NewLangList, pos2,
-                                         (intptr_t) strdupt(pos3));
-                          } else {
-                            coucal_write(NewLangList, pos2, (intptr_t) NULL);
-                          }
-                        }
-                      }
-                    }
-                    /* arglist:<field>:<flag>
-                       one "<flag> "rule"" per non-empty line of the field */
-                    else if (hts_skip_prefix_ci(&name, "arglist:")) {
-                      char *pos2;
-
-                      langstr = "";
-                      literal = HTS_TRUE;
-                      pos2 = strchr(name, ':');
-                      if (pos2 != NULL && outputmode != -1) {
-                        intptr_t adr = 0;
-
-                        *pos2 = '\0';
-                        if (coucal_readptr(NewLangList, name, &adr) &&
-                            adr != 0) {
-                          cat_cmdline_arglist(&output, (const char *) adr,
-                                              pos2 + 1);
-                        }
-                      }
-                    }
-                    /*
-                       test:<if exist>
-                       test:<if ==0>:<if ==1>:<if == 2>..
-                       ztest:<if == 0 || !exist>:<if == 1>:<if == 2>..
-                     */
-                    else if (hts_starts_with_ci(name, "test:") ||
-                             hts_starts_with_ci(name, "ztest:")) {
-                      intptr_t adr = 0;
-                      char *pos2;
-                      int ztest = (name[0] == 'z');
-
-                      langstr = "";
-                      literal = HTS_TRUE;
-                      name = strchr(name, ':') + 1; /* past test: or ztest: */
-                      pos2 = strchr(name, ':');
-                      if (pos2 != NULL) {
-                        *pos2 = '\0';
-                        if (coucal_readptr(NewLangList, name, &adr) || ztest) {
-                          const char *newadr = (char *) adr;
-
-                          if (!newadr)
-                            newadr = "";
-                          if (*newadr || ztest) {
-                            int npos = 0;
-
-                            char *opt = pos2 + 1;
-
-                            format = 4;
-                            if (strchr(opt, ':') == NULL) {
-                              npos = 0; /* first is good if only one : */
-                              format = 0;
-                            } else {
-                              if (sscanf(newadr, "%d", &npos) != 1) {
-                                if (hts_starts_with_ci(newadr, "on")) {
-                                  npos = 1;
-                                } else {
-                                  npos = 0;     /* first one will be ok */
-                                  format = 0;
-                                }
-                              }
-                            }
-                            while (*opt && *opt != '}' && npos >= 0) {
-                              int end = 0;
-                              char *fpos = strchr(opt, ':');
-                              int n2;
-
-                              if (fpos == NULL) {
-                                fpos = opt + strlen(opt);
-                                end = 1;
-                              }
-                              n2 = (int) (fpos - opt);
-                              if (npos == 0) {
-                                langstr = opt;
-                                *fpos = '\0';
-                              } else if (end) {
-                                npos = 0;
-                              }
-                              opt += n2 + 1;
-                              npos--;
-                            }
-                            name = opt;
-                          }
-                        }
-                      }
-                    } else if (hts_skip_prefix_ci(&name, "listid:")) {
-                      char *pos2;
-
-                      format = 2;
-                      pos2 = strchr(name, ':');
-                      if (pos2) {
-                        char dname[32];
-                        int n2 = (int) (pos2 - name);
-
-                        if (n2 > 0 && hts_buf_put_span(
-                                          HTS_BUF_N(dname, sizeof(dname) - 2),
-                                          hts_span_at(name, (size_t) n2))) {
-                          intptr_t adr = 0;
-
-                          if (coucal_readptr(NewLangList, dname, &adr)) {
-                            int n = 0;
-
-                            if (sscanf((char *) adr, "%d", &n) == 1) {
-                              listDefault = n;
-                            }
-                          }
-                          name += n2 + 1;
-                        }
-                      }
-                      /* ${listid:<var>:<key>:<id>}: <id> is an entry this front
-                         end cannot serve and must not offer. */
-                      pos2 = strrchr(name, ':');
-                      if (pos2 != NULL && pos2[1] != '\0' &&
-                          strspn(pos2 + 1, "0123456789") == strlen(pos2 + 1)) {
-                        LLint id;
-
-                        /* past INT_MAX, listHidden stays 0 and hides none */
-                        if (hts_parse_llint(pos2 + 1, NULL, 0, INT_MAX, &id))
-                          listHidden = (int) id;
-                        *pos2 = '\0';
-                      }
-                    } else if (hts_skip_prefix_ci(&name, "checked:")) {
-                      format = 3;
-                    }
-                    if (langstr == NULL) {
-                      if (hts_streq_ci(name, "#iso")) {
-                        langstr = line2;
-                        line2[0] = '\0';
-                        LANG_LIST(path, HTS_BUF(line2));
-                        assertf(strlen(langstr) < sizeof(line2) - 2);
-                        needs_ncr = HTS_TRUE;
-                      } else {
-                        langstr = LANGSEL(name);
-                        if (langstr == NULL || *langstr == '\0') {
-                          intptr_t adr = 0;
-
-                          if (coucal_readptr(NewLangList, name, &adr)) {
-                            char *newadr = (char *) adr;
-
-                            langstr = newadr;
-                          }
-                        }
-                      }
-                    }
-                    /* consumed here: it shares nothing with the list and
-                       option formats below */
-                    if (format == 5 && langstr != NULL && outputmode != -1) {
-                      cat_cmdline_argn(&output, hts_span_of(langstr));
-                      langstr = NULL;
-                    }
-                    if (langstr && outputmode != -1) {
-                      switch (format) {
-                      case 0:
-                        {
-                          const char *a = langstr;
-
-                          while(*a) {
-                            /* the ini writer has no inverse for it, so a lone
-                               backslash in a settings value must stay one */
-                            if (literal && a[0] == '\\' &&
-                                hts_isxdigit((unsigned char) a[1]) &&
-                                hts_isxdigit((unsigned char) a[2])) {
-                              int n;
-                              char c;
-
-                              if (sscanf(a + 1, "%x", &n) == 1) {
-                                c = (char) n;
-                                StringMemcat(output, &c, 1);
-                              }
-                              a += 2;
-                            } else if ((unquoted || outputmode == 3) &&
-                                       a[0] == '\"') {
-                              /* an entity decodes back to a quote, which opens
-                                 a quoted run in the argv splitter or ends the
-                                 attribute the URL sits in; no URI holds one */
-                              StringCat(output, "%22");
-                            } else if (outputmode &&
-                                       cat_html_escaped(&output, a[0])) {
-                              /* appended as an entity */
-                            } else if (outputmode == 3 && a[0] == ' ') {
-                              StringCat(output, "%20");
-                            } else if (outputmode >= 2 &&
-                                       ((unsigned char) a[0]) < 32) {
-                              char tmp[32];
-
-                              hts_buf_printf_clip(HTS_BUF(tmp), "%%%02x",
-                                                  (unsigned char) a[0]);
-                              StringCat(output, tmp);
-                            } else if (outputmode == 2 && a[0] == '%') {
-                              StringCat(output, "%%");
-                            } else if (outputmode == 3 && a[0] == '%') {
-                              StringCat(output, "%25");
-                            } else {
-                              StringMemcat(output, a, 1);
-                            }
-                            a++;
-                          }
-                        }
-                        break;
-                      case 3:
-                        if (*langstr) {
-                          StringCat(output, "checked");
-                        }
-                        break;
-                      case 6:
-                        cat_js_escaped(&output, langstr);
-                        break;
-                      case 7:
-                        cat_attr_escaped(&output, langstr);
-                        break;
-                      default:
-                        if (*langstr) {
-                          int id = 1;
-                          size_t used;
-                          const char *fstr = langstr;
-
-                          StringClear(tmpbuff);
-                          if (format == -2) {
-                            StringCat(output, "<option value=\"");
-                          }
-                          while(*fstr) {
-                            switch (*fstr) {
-                            case 13:
-                              break;
-                            case 10:
-                              if (format == 1) {
-                                StringCat(output, StringBuff(tmpbuff));
-                                StringCat(output, "<br>\r\n");
-                              } else if (format == -2) {
-                                StringCat(output, StringBuff(tmpbuff));
-                                if (!in_label) {
-                                  cat_liststr_close(&output, &tmpbuff,
-                                                    &listSelected);
-                                  StringCat(output, StringBuff(tmpbuff));
-                                }
-                                in_label = HTS_FALSE;
-                                StringCat(output, "</option>\r\n");
-                                StringCat(output, "<option value=\"");
-                              } else {
-                                cat_list_option(&output, StringBuff(tmpbuff),
-                                                id++, listDefault, listHidden);
-                              }
-                              StringClear(tmpbuff);
-                              break;
-                            case 9:
-                              if (pairs && !in_label) {
-                                StringCat(output, StringBuff(tmpbuff));
-                                cat_liststr_close(&output, &tmpbuff,
-                                                  &listSelected);
-                                StringClear(tmpbuff);
-                                in_label = HTS_TRUE;
-                                break;
-                              }
-                              HTS_FALLTHROUGH;
-                            default:
-                              if (needs_ncr &&
-                                  (used = cat_html_ncr(&tmpbuff, fstr)) != 0) {
-                                /* the loop's own fstr++ takes the last byte */
-                                fstr += used - 1;
-                                break;
-                              }
-                              /* format -2 writes its value into the option's
-                                 value="" as well, so the quote must go too */
-                              if (!(format == -2
-                                        ? cat_attr_escaped_char(&tmpbuff, *fstr)
-                                        : cat_html_escaped(&tmpbuff, *fstr))) {
-                                StringMemcat(tmpbuff, fstr, 1);
-                              }
-                              break;
-                            }
-                            fstr++;
-                          }
-                          if (format == 2) {
-                            cat_list_option(&output, StringBuff(tmpbuff), id,
-                                            listDefault, listHidden);
-                          } else if (format == -2) {
-                            StringCat(output, StringBuff(tmpbuff));
-                            if (!in_label) {
-                              cat_liststr_close(&output, &tmpbuff,
-                                                &listSelected);
-                              StringCat(output, StringBuff(tmpbuff));
-                            }
-                            StringCat(output, "</option>");
-                          } else {
-                            StringCat(output, StringBuff(tmpbuff));
-                          }
-                          StringClear(tmpbuff);
-                        }
-                      }
-                    }
-                    StringFree(listSelected);
-                    str = pos;
-                  } else {
-                    if (outputmode != -1) {
-                      StringMemcat(output, str, 1);
-                    }
-                  }
-                  str++;
-                }
-                if (!nocr && prevlen != StringLength(output)) {
-                  StringCat(output, "\r\n");
-                }
-              }
-#ifdef _DEBUG
-              {
-                int len = (int) strlen((char *) StringBuff(output));
-
-                assert(len == (int) StringLength(output));
-              }
-#endif
-            } else {
-              if (is_html(file)) {
-                smallserver_head(&headers, "200 OK", ok_html);
-              } else {
-                const char *const type = server_content_type(file);
-
-                smallserver_head(&headers, "200 OK",
-                                 "Connection: close\r\nContent-type: ");
-                StringCat(headers,
-                          type != NULL ? type : "application/octet-stream");
-                StringCat(headers, "\r\n");
-              }
-              if (virtualpath) {
-                /* No allow-same-origin: an opaque origin keeps script in a
-                   crawled page from reading the session id out of /server/ */
-                StringCat(headers, "Content-Security-Policy: sandbox "
-                                   "allow-scripts allow-forms allow-popups "
-                                   "allow-downloads\r\n");
-              }
-              while(!feof(fp)) {
-                int n = (int) fread(line, 1, sizeof(line) - 2, fp);
-
-                if (n <= 0) {
-                  break; /* short read: EOF or error, never a retry */
-                }
-                StringMemcat(output, line, n);
-              }
-            }
-            fclose(fp);
-          } else if (!virtualpath && strcmp(file, "/server/theme.css") == 0) {
-            /* An import keeps the theme's relative URLs relative to its own
-               folder. Not cached, so a switch shows on the next page. */
-            const char *const theme = effective_theme(path);
-
-            smallserver_head(&headers, "200 OK",
-                             "Content-type: text/css\r\n" SMALLSERVER_NO_CACHE);
-            if (strcmp(theme, THEME_CLASSIC) != 0) {
-              StringCat(output, "@import url(themes/");
-              StringCat(output, theme);
-              StringCat(output, "/theme.css);\n");
-            }
-          } else if (strcmp(file, "/ping") == 0) {
-            /* A cached heartbeat would never reach us again, and silence is
-               what the watchdog reads as a dead window. */
-            char window[SMALLSERVER_WINDOW_ID_MAX + 1];
-
-            smallserver_head(
-                &headers, "200 Pong",
-                "Content-type: text/html\r\n" SMALLSERVER_NO_CACHE);
-            if (query_alnum_value(HTS_BUF(window), query, "w")) {
-              char verb[SMALLSERVER_WINDOW_ID_MAX + 1];
-
-              /* Ending a session is a command, so it carries the session id
-                 like every other one. A heartbeat can only extend a life, and
-                 any local peer or visited page can send one of those. */
-              client_event(
-                  req.authed && query_alnum_value(HTS_BUF(verb), query, "e") &&
-                          strcmp(verb, "bye") == 0
-                      ? SMALLSERVER_CLIENT_LEAVING
-                      : SMALLSERVER_CLIENT_PING,
-                  window);
-            }
-          }
-        }
+        build_reply(&req, &reply);
       } else if (req.denied != NULL) {
         smallserver_head(&headers, req.denied_status,
                          "Content-type: text/html\r\n");
@@ -2931,7 +3068,6 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
 
   StringFree(headers);
   StringFree(output);
-  StringFree(tmpbuff);
   StringFree(fspath);
   StringFree(website);
 

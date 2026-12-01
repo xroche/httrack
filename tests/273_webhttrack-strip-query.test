@@ -99,6 +99,17 @@ for value, want in [(" ".join(RULES), RULES),
 emit = [lines[lines.index('--strip-query "%s"' % rule)] for rule in RULES]
 open(emitted, "w").write("\n".join(w for e in emit for w in shlex.split(e))
                          + "\n")
+
+# The ini writer doubles a '%', and an unquoted URL percent-encodes a quote:
+# either one left raw could break out of its ini line or its argv word.
+page = s.post("step4.html", [("stripquery", 'a%b"c=sid'),
+                             ("urls", 'http://x.example/"y')])
+ini, cmd = textarea(page, "winprofile"), textarea(page, "command")
+for where, text, want in [("winprofile", ini, 'StripQuery=a%%b"c=sid'),
+                          ("command", cmd, '--strip-query "a%b\\"c=sid"'),
+                          ("command", cmd, "http://x.example/%22y")]:
+    if want not in text:
+        sys.exit("%s lacks %r:\n%s" % (where, want, text))
 PY
 echo OK
 
