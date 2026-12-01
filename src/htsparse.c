@@ -817,7 +817,7 @@ static void parse_fetch_meta(httrackp *opt, int ptr, hts_fetch_meta *fm,
                              const parse_fetch_flags *flags, int link_frame,
                              hts_fetch_tag *tag_cache, const char *tag_name,
                              const char *attr, const char *fil) {
-  const hts_fetch_meta *const page = &heap(ptr)->fetch;
+  const hts_fetch_meta *const page = &heap_at(opt, ptr)->fetch;
 
   memset(fm, 0, sizeof(*fm));
   if (ptr == 0) { /* a start URL, as if typed in */
@@ -829,7 +829,7 @@ static void parse_fetch_meta(httrackp *opt, int ptr, hts_fetch_meta *fm,
   /* The page written in place of a redirect continues its chain. */
   if (flags->redirect_stub) {
     *fm = *page;
-    hts_fetch_through(opt, fm, heap(ptr)->adr);
+    hts_fetch_through(opt, fm, heap_at(opt, ptr)->adr);
     return;
   }
   /* A refresh navigates whatever frame holds the page. */
@@ -1326,7 +1326,8 @@ static void resolve_link_base(htsmoduleStruct *str,
     if (!link_has_authority(lien)) {
       lien_adrfil af2;
 
-      if (ident_url_relatif(lien, urladr(), urlfil(), &af2) < 0) {
+      if (ident_url_relatif(lien, heap_adr(opt, ptr), heap_fil(opt, ptr),
+                            &af2) < 0) {
         *stre->error_ = 1;
       } else if (strlen(af2.adr) + strlen(af2.fil) >=
                  link.size - HTS_LINK_TAIL_ROOM - sizeof("http:///")) {
@@ -1403,7 +1404,8 @@ static void resolve_link_base(htsmoduleStruct *str,
             lien_adrfil af;
 
             // mailto: and co: do NOT add base
-            if (ident_url_relatif(lien, urladr(), urlfil(), &af) >= 0) {
+            if (ident_url_relatif(lien, heap_adr(opt, ptr), heap_fil(opt, ptr),
+                                  &af) >= 0) {
               char BIGSTK tempo[HTS_URLMAXSIZE * 2];
 
               strcpybuff(tempo, _base);
@@ -1501,7 +1503,8 @@ static void makeindex_add_entry(htsmoduleStruct *str,
     /* the output path is capped well under the buffer */
     assertf(hts_path_join(index_path, StringBuff(opt->path_html_utf8),
                           "index.html"));
-    if (lienrelatif(HTS_BUF(tempo), heap(ptr)->sav, index_path.p) == 0) {
+    if (lienrelatif(HTS_BUF(tempo), heap_at(opt, ptr)->sav, index_path.p) ==
+        0) {
       *detect_title = 1; // indexed for this page
       (*stre->makeindex_links_)++;
       strlcpybuff(makeindex_firstlink, tempo, HTS_URLMAXSIZE * 2);
@@ -1559,7 +1562,8 @@ static void makeindex_add_page(htsmoduleStruct *str,
   char *const makeindex_firstlink = stre->makeindex_firstlink_;
   int p = 0; // > 0: a title tag at html, -1: index the page with no title
 
-  if (opt->depth == heap(ptr)->depth) { // always index the first-level pages
+  if (opt->depth ==
+      heap_at(opt, ptr)->depth) { // always index the first-level pages
     if (!in_media) {
       if (opt->makeindex && (ptr > 0)) {
         if (opt->getmode & HTS_GETMODE_HTML) {
@@ -1585,7 +1589,8 @@ static void makeindex_add_page(htsmoduleStruct *str,
       }
     }
 
-  } else if (heap(ptr)->depth < opt->depth) { // deeper page: close the index
+  } else if (heap_at(opt, ptr)->depth <
+             opt->depth) { // deeper page: close the index
     hts_finish_makeindex(opt, stre->makeindex_done_, stre->makeindex_fp_,
                          *stre->makeindex_links_, makeindex_firstlink,
                          template_footer, "primary", "primary");
@@ -1621,7 +1626,7 @@ static hts_boolean meta_robots_nofollow(htsmoduleStruct *str,
     hts_log_print(opt, LOG_WARNING,
                   "Link %s%s not scanned "
                   "(follow robots meta tag)",
-                  adr_nologin(opt, urladr()), urlfil());
+                  adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
     return HTS_TRUE;
   }
   return HTS_FALSE;
@@ -1722,17 +1727,18 @@ static void parse_emit_footer(parse_state *const ps, const httrackp *const opt,
       char size_str[32];
       // {url} scheme: jump_identification_const strips it for
       // http/https/ftp, so re-add it (http for a bare host).
-      const char *const url_host = jump_identification_const(urladr());
+      const char *const url_host =
+          jump_identification_const(heap_adr(opt, ptr));
       const char *const url_scheme =
-          strstr(url_host, "://") != NULL            ? ""
-          : hts_starts_with_ci(urladr(), "https://") ? "https://"
-          : hts_starts_with_ci(urladr(), "ftp://")   ? "ftp://"
-                                                     : "http://";
+          strstr(url_host, "://") != NULL                      ? ""
+          : hts_starts_with_ci(heap_adr(opt, ptr), "https://") ? "https://"
+          : hts_starts_with_ci(heap_adr(opt, ptr), "ftp://")   ? "ftp://"
+                                                               : "http://";
 
       // credentials are already stripped and the scheme is a literal, so no
       // re-escaping
       html_inline_safe(url_host, HTS_BUF(safe_adr));
-      html_inline_safe(urlfil(), HTS_BUF(safe_fil));
+      html_inline_safe(heap_fil(opt, ptr), HTS_BUF(safe_fil));
       snprintf(safe_url, sizeof(safe_url), "%s%s%s", url_scheme, safe_adr,
                safe_fil);
       snprintf(status_str, sizeof(status_str), "%d", r->statuscode);
@@ -2678,8 +2684,7 @@ static HTS_ALWAYS_INLINE void detect_script(parse_state *const ps,
 
 /* Write the captured link into the output as opt->urlmode asks. Writes
    ps->sink and ps->lastsaved, and updates *ADD_CLASS_DOTS_TO_PATCH_IO.
-   Returns EADR, moved past the attribute for a <base>. PTR is read by the
-   relativesavename() macro. */
+   Returns EADR, moved past the attribute for a <base>. */
 static const char *
 capture_rewrite(parse_state *const ps, const parse_link *const lk,
                 httrackp *const opt, const htsblk *const r, const int ptr,
@@ -2787,7 +2792,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
           strcpybuff(save, StringBuff(opt->path_html_utf8));
           strcatbuff(save, cat_name);
           if (lienrelatif(HTS_BUF(tempo), save,
-                          relativesavename(from_parent)) == 0) {
+                          heap_relative_sav(opt, ptr, from_parent)) == 0) {
             /* Never escape high-chars (we don't know the
              * encoding!!) */
             inplace_escape_uri_utf(HTS_SIZED(tempo)); // escape with %xx
@@ -2947,8 +2952,8 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
     tempo[0] = '\0';
     // compute the relative link
 
-    if (lienrelatif(HTS_BUF(tempo), afs->save, relativesavename(from_parent)) ==
-        0) {
+    if (lienrelatif(HTS_BUF(tempo), afs->save,
+                    heap_relative_sav(opt, ptr, from_parent)) == 0) {
       if (!ps->page.in_media) { // In media (such as real
                                 // audio): don't patch
         /* Never escape high-chars (we don't know the
@@ -2962,7 +2967,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
       hts_log_print(opt, LOG_DEBUG,
                     "relative link at %s build with %s and %s: %s",
                     adr_nologin(opt, afs->af.adr), afs->save,
-                    relativesavename(from_parent), tempo);
+                    heap_relative_sav(opt, ptr, from_parent), tempo);
 
       // an applet code link needs a codebase first
       if (lk->p_type == HTS_LINK_APPLET_CODE) {
@@ -3069,7 +3074,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
       ps->lastsaved = eadr - 1;
     } else {
       hts_log_print(opt, LOG_WARNING, "Error building relative link %s and %s",
-                    afs->save, relativesavename(from_parent));
+                    afs->save, heap_relative_sav(opt, ptr, from_parent));
     }
   }
   *add_class_dots_to_patch_io = add_class_dots_to_patch;
@@ -3121,15 +3126,16 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
 
         if (i >= 0) {
           if ((opt->debug > 1) && (opt->log != NULL)) {
-            if (strcmp(afs->af.adr, heap(i)->adr) != 0 ||
-                strcmp(afs->af.fil, heap(i)->fil) != 0) {
-              hts_log_print(opt, LOG_DEBUG,
-                            "merging similar links %s%s and %s%s",
-                            adr_nologin(opt, afs->af.adr), afs->af.fil,
-                            adr_nologin(opt, heap(i)->adr), heap(i)->fil);
+            if (strcmp(afs->af.adr, heap_at(opt, i)->adr) != 0 ||
+                strcmp(afs->af.fil, heap_at(opt, i)->fil) != 0) {
+              hts_log_print(
+                  opt, LOG_DEBUG, "merging similar links %s%s and %s%s",
+                  adr_nologin(opt, afs->af.adr), afs->af.fil,
+                  adr_nologin(opt, heap_at(opt, i)->adr), heap_at(opt, i)->fil);
             }
           }
-          heap(i)->depth = hts_max_int(heap(i)->depth, heap(ptr)->depth - 1);
+          heap_at(opt, i)->depth =
+              hts_max_int(heap_at(opt, i)->depth, heap_at(opt, ptr)->depth - 1);
           dejafait = 1;
         }
       }
@@ -3152,12 +3158,12 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
                                          "", "", NULL)) {
                       return HTS_FALSE;
                     }
-                    heap_top()->testmode = 0; // not test mode
-                    heap_top()->premier = heap_top_index();
-                    heap_top()->precedent = ptr;
-                    heap_top()->depth = 0;
-                    heap_top()->pass2 = hts_max_int(0, numero_passe);
-                    heap_top()->retry = 0;
+                    heap_top(opt)->testmode = 0; // not test mode
+                    heap_top(opt)->premier = heap_top_index(opt);
+                    heap_top(opt)->precedent = ptr;
+                    heap_top(opt)->depth = 0;
+                    heap_top(opt)->pass2 = hts_max_int(0, numero_passe);
+                    heap_top(opt)->retry = 0;
                     hts_log_print(opt, LOG_DEBUG, "robots.txt added at %s",
                                   adr_nologin(opt, afs->af.adr));
                   } else {
@@ -3176,33 +3182,34 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
                              former->adr, former->fil, codebase)) {
           return HTS_FALSE;
         }
-        heap_top()->fetch = *link_fetch;
+        heap_top(opt)->fetch = *link_fetch;
         if (!just_test_it)
-          heap_top()->testmode = 0; // not test mode
+          heap_top(opt)->testmode = 0; // not test mode
         else
-          heap_top()->testmode = 1; // test mode
-        if ((meme_adresse) && (heap(ptr)->premier != 0))
-          heap_top()->premier = heap(ptr)->premier;
+          heap_top(opt)->testmode = 1; // test mode
+        if ((meme_adresse) && (heap_at(opt, ptr)->premier != 0))
+          heap_top(opt)->premier = heap_at(opt, ptr)->premier;
         else // else the new link starts its own chain
-          heap_top()->premier = heap_top_index();
+          heap_top(opt)->premier = heap_top_index(opt);
 
-        heap_top()->precedent = ptr;
+        heap_top(opt)->precedent = ptr;
         if (!set_prio_to)
-          heap_top()->depth = heap(ptr)->depth - 1;
+          heap_top(opt)->depth = heap_at(opt, ptr)->depth - 1;
         else
           /* lowest priority (catch page) */
-          heap_top()->depth = hts_max_int(
-              0, hts_min_int(heap(ptr)->depth - 1, set_prio_to - 1));
-        heap_top()->pass2 = pass_fix;
-        heap_top()->retry = opt->retry;
+          heap_top(opt)->depth = hts_max_int(
+              0, hts_min_int(heap_at(opt, ptr)->depth - 1, set_prio_to - 1));
+        heap_top(opt)->pass2 = pass_fix;
+        heap_top(opt)->retry = opt->retry;
 
         if (!just_test_it) {
           hts_log_print(opt, LOG_DEBUG, "OK, NOTE: %s%s -> %s",
-                        adr_nologin(opt, heap_top()->adr), heap_top()->fil,
-                        heap_top()->sav);
+                        adr_nologin(opt, heap_top(opt)->adr),
+                        heap_top(opt)->fil, heap_top(opt)->sav);
         } else {
           hts_log_print(opt, LOG_DEBUG, "OK, TEST: %s%s",
-                        adr_nologin(opt, heap_top()->adr), heap_top()->fil);
+                        adr_nologin(opt, heap_top(opt)->adr),
+                        heap_top(opt)->fil);
         }
 
       } else { // if !dejafait
@@ -3227,8 +3234,7 @@ typedef enum {
    state OK. Moves ps->html through SAUT, writes ps->sink, ps->lastsaved
    and ps->page, and updates *LINK_FETCH, *ADD_CLASS_DOTS_TO_PATCH and
    *P_FLUSH. Leaves the tag when the cut reaches its '>', and sets
-   *stre->error_ when a callback refuses the link. OPT and PTR keep their names
-   because the heap() and relativeurladr() macros read them. */
+   *stre->error_ when a callback refuses the link. */
 static capture_link_status
 capture_link(parse_state *const ps, const parse_link *const lk,
              httrackp *const opt, htsmoduleStruct *const str,
@@ -3511,13 +3517,14 @@ capture_link(parse_state *const ps, const parse_link *const lk,
       if (!*stre->error_) {
         int reponse;
 
-        hts_log_print(opt, LOG_DEBUG, "build relative link %s with %s%s",
-                      url_nologin(opt, lien),
-                      adr_nologin(opt, relativeurladr(from_parent)),
-                      relativeurlfil(from_parent));
-        if ((reponse =
-                 ident_url_relatif(lien, relativeurladr(from_parent),
-                                   relativeurlfil(from_parent), &afs.af)) < 0) {
+        hts_log_print(
+            opt, LOG_DEBUG, "build relative link %s with %s%s",
+            url_nologin(opt, lien),
+            adr_nologin(opt, heap_relative_adr(opt, ptr, from_parent)),
+            heap_relative_fil(opt, ptr, from_parent));
+        if ((reponse = ident_url_relatif(
+                 lien, heap_relative_adr(opt, ptr, from_parent),
+                 heap_relative_fil(opt, ptr, from_parent), &afs.af)) < 0) {
           afs.af.adr[0] = '\0'; // erreur
           if (reponse == -2) {
             hts_log_print(opt, LOG_WARNING,
@@ -3525,19 +3532,19 @@ capture_link(parse_state *const ps, const parse_link *const lk,
                           "supported by this build)",
                           url_nologin(opt, lien));
           } else {
-            hts_log_print(opt, LOG_DEBUG,
-                          "ident_url_relatif failed for %s with %s%s",
-                          url_nologin(opt, lien),
-                          adr_nologin(opt, relativeurladr(from_parent)),
-                          relativeurlfil(from_parent));
+            hts_log_print(
+                opt, LOG_DEBUG, "ident_url_relatif failed for %s with %s%s",
+                url_nologin(opt, lien),
+                adr_nologin(opt, heap_relative_adr(opt, ptr, from_parent)),
+                heap_relative_fil(opt, ptr, from_parent));
           }
         } else {
-          hts_log_print(opt, LOG_DEBUG,
-                        "built relative link %s with %s%s -> %s%s",
-                        url_nologin(opt, lien),
-                        adr_nologin(opt, relativeurladr(from_parent)),
-                        relativeurlfil(from_parent),
-                        adr_nologin(opt, afs.af.adr), afs.af.fil);
+          hts_log_print(
+              opt, LOG_DEBUG, "built relative link %s with %s%s -> %s%s",
+              url_nologin(opt, lien),
+              adr_nologin(opt, heap_relative_adr(opt, ptr, from_parent)),
+              heap_relative_fil(opt, ptr, from_parent),
+              adr_nologin(opt, afs.af.adr), afs.af.fil);
         }
       } else {
         hts_log_print(opt, LOG_DEBUG,
@@ -3575,15 +3582,16 @@ capture_link(parse_state *const ps, const parse_link *const lk,
         const char *const host = jump_identification_const(afs.af.adr);
 
         // two empty hosts are not the same address
-        meme_adresse = *host != '\0' &&
-                       hts_streq_ci(host, jump_identification_const(urladr()));
+        meme_adresse =
+            *host != '\0' &&
+            hts_streq_ci(host, jump_identification_const(heap_adr(opt, ptr)));
       }
 
       // Début partie sauvegarde
 
       // ici on forme le nom du fichier à sauver, et on patche l'URL
       if (afs.af.adr[0] != '\0') {
-        // savename(): simplifier les ../ et autres joyeusetés
+        // heap_sav(opt, ptr): simplifier les ../ et autres joyeusetés
         int r_sv = 0;
 
         // En cas de moved, adresse première
@@ -3608,9 +3616,9 @@ capture_link(parse_state *const ps, const parse_link *const lk,
             /* Calc */
             last_adr[0] = '\0';
             strcpybuff(last_adr, afs.af.adr); // ancienne adresse
-            r_sv =
-                url_savename(&afs, &former, heap(ptr)->adr, heap(ptr)->fil, opt,
-                             sback, cache, hash, ptr, numero_passe, NULL);
+            r_sv = url_savename(&afs, &former, heap_at(opt, ptr)->adr,
+                                heap_at(opt, ptr)->fil, opt, sback, cache, hash,
+                                ptr, numero_passe, NULL);
             if (strcmp(jump_identification_const(last_adr),
                        jump_identification_const(afs.af.adr)) !=
                 0) { // the address moved, so retest it against the filters
@@ -3638,7 +3646,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
           ps->page.link_frame =
               hts_fetch_has_base_target(r->adr)
                   ? HTS_FETCH_DEST_UNKNOWN
-                  : hts_fetch_same_frame(heap(ptr)->fetch.dest);
+                  : hts_fetch_same_frame(heap_at(opt, ptr)->fetch.dest);
         {
           const parse_fetch_flags flags = {
               .redirect_stub = HTTP_IS_REDIRECT(r->statuscode),
@@ -3662,8 +3670,9 @@ capture_link(parse_state *const ps, const parse_link *const lk,
           time_t t;
 
           // pas d'erreur, on continue
-          r_sv = hts_wait_delayed(str, &afs, heap(ptr)->adr, heap(ptr)->fil,
-                                  &former, &forbidden_url, link_fetch);
+          r_sv = hts_wait_delayed(str, &afs, heap_at(opt, ptr)->adr,
+                                  heap_at(opt, ptr)->fil, &former,
+                                  &forbidden_url, link_fetch);
 
           /* User interaction, because hts_wait_delayed can be slow.. (3.43) */
           t = time(NULL);
@@ -3773,20 +3782,23 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
     int took;
 
     hts_log_print(opt, LOG_DEBUG, "engine: preprocess-html: %s%s",
-                  adr_nologin(opt, urladr()), urlfil());
-    took = RUN_CALLBACK4(opt, preprocess, &cAddr, &cSize, urladr(), urlfil());
+                  adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
+    took = RUN_CALLBACK4(opt, preprocess, &cAddr, &cSize, heap_adr(opt, ptr),
+                         heap_fil(opt, ptr));
     if (took == 1 && cAddr != NULL) { // a plug-in answering no page keeps ours
       r->adr = cAddr;
       r->size = cSize;
     }
   }
   assertf(r->adr != NULL); // for the analyzer: the caller always holds a page
-  if (RUN_CALLBACK4(opt, check_html, r->adr, (int) r->size, urladr(), urlfil())) {
+  if (RUN_CALLBACK4(opt, check_html, r->adr, (int) r->size, heap_adr(opt, ptr),
+                    heap_fil(opt, ptr))) {
     FILE *fp = NULL; // file written locally
     hts_boolean sf_may_mark = HTS_FALSE;
 
     hts_log_print(opt, LOG_DEBUG, "scanning file %s%s (%s)..",
-                  adr_nologin(opt, urladr()), urlfil(), savename());
+                  adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr),
+                  heap_sav(opt, ptr));
 
     /* Hack to avoid NULL char problems with C syntax */
     /* Yes, some bogus HTML pages can embed null chars
@@ -3808,7 +3820,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
     // Indexing!
     if (opt->kindex != HTS_KINDEX_OFF) {
       if (index_keyword(hts_span_at(r->adr, (size_t) r->size), r->contenttype,
-                        savename(), StringBuff(opt->path_html_utf8))) {
+                        heap_sav(opt, ptr), StringBuff(opt->path_html_utf8))) {
         hts_log_print(opt, LOG_DEBUG, "indexing file..done");
       } else {
         hts_log_print(opt, LOG_DEBUG, "indexing file..error!");
@@ -3889,7 +3901,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         // for javascript only
         if (is_javascript_mime(opt, r->contenttype, str->url_file) != 0) {
           // a script's links take the page's base, bar a module specifier
-          if (heap(ptr)->precedent != 0) {
+          if (heap_at(opt, ptr)->precedent != 0) {
             ps->page.parent_relative = 1;
           }
         }
@@ -3953,7 +3965,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
 
         // inline pre-test: the out-of-line helper would run on every byte
         if (!*stre->makeindex_done_ && !ps->page.detect_title &&
-            (opt->makeindex || heap(ptr)->depth < opt->depth))
+            (opt->makeindex || heap_at(opt, ptr)->depth < opt->depth))
           makeindex_add_page(str, stre, ps->html, &ps->page.detect_title,
                              ps->page.in_media);
 
@@ -4207,8 +4219,10 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
           int cSize = (int) TypedArraySize(ps->sink.buf);
 
           hts_log_print(opt, LOG_DEBUG, "engine: postprocess-html: %s%s",
-                        adr_nologin(opt, urladr()), urlfil());
-          if (RUN_CALLBACK4(opt, postprocess, &cAddr, &cSize, urladr(), urlfil()) == 1) {
+                        adr_nologin(opt, heap_adr(opt, ptr)),
+                        heap_fil(opt, ptr));
+          if (RUN_CALLBACK4(opt, postprocess, &cAddr, &cSize,
+                            heap_adr(opt, ptr), heap_fil(opt, ptr)) == 1) {
             hts_log_print(opt, LOG_DEBUG,
               "engine: postprocess-html: callback modified data, applying %d bytes", cSize);
             /* A reply inside sink.buf was edited in place. Move it down, since
@@ -4220,7 +4234,8 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
               hts_log_print(opt, LOG_ERROR,
                             "engine: postprocess-html: callback returned %d "
                             "bytes for %s%s, page skipped",
-                            cSize, adr_nologin(opt, urladr()), urlfil());
+                            cSize, adr_nologin(opt, heap_adr(opt, ptr)),
+                            heap_fil(opt, ptr));
               HT_SET_SIZE(0);
               *stre->error_ = 1;
             } else if (hts_postprocess_reply_inplace(
@@ -4237,15 +4252,16 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
 
         /* Flush and save to disk */
         if (ps->sink.oom) {
-          hts_log_print(opt, LOG_ERROR,
-                        "Not enough memory to rewrite %s%s, page skipped",
-                        adr_nologin(opt, urladr()), urlfil());
+          hts_log_print(
+              opt, LOG_ERROR, "Not enough memory to rewrite %s%s, page skipped",
+              adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
           *stre->error_ = 1;
         } else if (TypedArraySize(ps->sink.buf) != 0) {
           hts_finish_html_file(opt, cache, r, &fp,
                                hts_span_at(TypedArrayElts(ps->sink.buf),
                                            TypedArraySize(ps->sink.buf)),
-                               urladr(), urlfil(), savename());
+                               heap_adr(opt, ptr), heap_fil(opt, ptr),
+                               heap_sav(opt, ptr));
         }
       }
       /* outside the write: mimehtml appends whatever the output mode is */
@@ -4255,7 +4271,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       //
     } // if !error
 
-  }                             // analyse OK
+  } // analyse OK
 
   return 0;
 }

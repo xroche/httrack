@@ -270,44 +270,61 @@ struct filecreate_params {
   char path[HTS_URLMAXSIZE * 2];
 };
 
-/* Convenience accessors over the link heap; assume `opt` (and where used,
-   `ptr`) are in scope. heap(N) is the Nth link;
-   heap_top_index() is the last recorded link's index. */
-/* api-lint: macro heap ok(opt): every crawl function holds opt */
-#define heap(N)            (opt->liens[N])
+/* Accessors over the link heap: link N, the last link, and the address,
+   path and save name of link PTR, of its parent, or of either. */
+static HTS_INLINE HTS_UNUSED lien_url *heap_at(const httrackp *opt, int n) {
+  return opt->liens[n];
+}
 
-/* api-lint: macro heap_top_index ok(opt): every crawl function holds opt */
-#define heap_top_index()   (opt->lien_tot - 1)
+static HTS_INLINE HTS_UNUSED int heap_top_index(const httrackp *opt) {
+  return opt->lien_tot - 1;
+}
 
-#define heap_top()         (heap(heap_top_index()))
+static HTS_INLINE HTS_UNUSED lien_url *heap_top(const httrackp *opt) {
+  return heap_at(opt, heap_top_index(opt));
+}
 
-/* api-lint: macro urladr ok(ptr): crawl loop code, ptr is its link */
-#define urladr()           (heap(ptr)->adr)
+static HTS_INLINE HTS_UNUSED char *heap_adr(const httrackp *opt, int ptr) {
+  return heap_at(opt, ptr)->adr;
+}
 
-/* api-lint: macro urlfil ok(ptr): crawl loop code, ptr is its link */
-#define urlfil()           (heap(ptr)->fil)
+static HTS_INLINE HTS_UNUSED char *heap_fil(const httrackp *opt, int ptr) {
+  return heap_at(opt, ptr)->fil;
+}
 
-/* api-lint: macro savename ok(ptr): crawl loop code, ptr is its link */
-#define savename()         (heap(ptr)->sav)
+static HTS_INLINE HTS_UNUSED char *heap_sav(const httrackp *opt, int ptr) {
+  return heap_at(opt, ptr)->sav;
+}
 
-/* api-lint: macro parenturladr ok(ptr): FROM_PARENT helper, ptr in scope */
-#define parenturladr()     (heap(heap(ptr)->precedent)->adr)
+static HTS_INLINE HTS_UNUSED char *heap_parent_adr(const httrackp *opt,
+                                                   int ptr) {
+  return heap_adr(opt, heap_at(opt, ptr)->precedent);
+}
 
-/* api-lint: macro parenturlfil ok(ptr): FROM_PARENT helper, ptr in scope */
-#define parenturlfil()     (heap(heap(ptr)->precedent)->fil)
+static HTS_INLINE HTS_UNUSED char *heap_parent_fil(const httrackp *opt,
+                                                   int ptr) {
+  return heap_fil(opt, heap_at(opt, ptr)->precedent);
+}
 
-/* api-lint: macro parentsavename ok(ptr): FROM_PARENT helper, ptr in scope */
-#define parentsavename()   (heap(heap(ptr)->precedent)->sav)
+static HTS_INLINE HTS_UNUSED char *heap_parent_sav(const httrackp *opt,
+                                                   int ptr) {
+  return heap_sav(opt, heap_at(opt, ptr)->precedent);
+}
 
-/* Links of the page, or of its parent when FROM_PARENT. */
-#define relativeurladr(FROM_PARENT)                                            \
-  ((!(FROM_PARENT)) ? urladr() : parenturladr())
+static HTS_INLINE HTS_UNUSED char *
+heap_relative_adr(const httrackp *opt, int ptr, hts_boolean from_parent) {
+  return from_parent ? heap_parent_adr(opt, ptr) : heap_adr(opt, ptr);
+}
 
-#define relativeurlfil(FROM_PARENT)                                            \
-  ((!(FROM_PARENT)) ? urlfil() : parenturlfil())
+static HTS_INLINE HTS_UNUSED char *
+heap_relative_fil(const httrackp *opt, int ptr, hts_boolean from_parent) {
+  return from_parent ? heap_parent_fil(opt, ptr) : heap_fil(opt, ptr);
+}
 
-#define relativesavename(FROM_PARENT)                                          \
-  ((!(FROM_PARENT)) ? savename() : parentsavename())
+static HTS_INLINE HTS_UNUSED char *
+heap_relative_sav(const httrackp *opt, int ptr, hts_boolean from_parent) {
+  return from_parent ? heap_parent_sav(opt, ptr) : heap_sav(opt, ptr);
+}
 
 /* Library-internal helpers (engine-only, HTS_INTERNAL_BYTECODE). */
 #ifdef HTS_INTERNAL_BYTECODE

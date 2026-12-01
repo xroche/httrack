@@ -32,7 +32,7 @@ NOT_ADDRESS = re.compile(
     r"\w*fil|\w*_sav\w*|lien_n|lien_tot|maxlink|\w*forbidden_url|urlmode"
     r"|catch_url_strerror|shown_url"
 )
-NULL_TEST = re.compile(NAME + r"\s*(\(\s*\))?\s*[!=]=\s*NULL")
+NULL_TEST = re.compile(NAME + r"\s*(\([^()]*\))?\s*[!=]=\s*NULL")
 SIZEOF = re.compile(r"\bsizeof\s*\(\s*\w+\s*\)")
 DEBUG_IF = re.compile(r"\s*#\s*if(def)?\s+(0|\w*DEBUG\w*(\s*==\s*\d+)?)\s*(/[/*].*)?$")
 # Calls whose address argument is not printed as text, with the reason.

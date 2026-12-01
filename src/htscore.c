@@ -347,8 +347,8 @@ hts_boolean hts_record_link(httrackp *opt, const char *address,
   success = hts_record_link_(opt, address, file, save, ref_address, ref_file,
                              codebase);
   if (!success && opt->maxlink > 0 && opt->lien_tot >= opt->maxlink) {
-    hts_log_print(opt, LOG_PANIC, "Too many links (links=%ld, limit=%ld)", 
-                  (long int) heap_top_index(), (long int) opt->maxlink);
+    hts_log_print(opt, LOG_PANIC, "Too many links (links=%ld, limit=%ld)",
+                  (long int) heap_top_index(opt), (long int) opt->maxlink);
     hts_log_print(opt, LOG_INFO,
       "To avoid that: use #L option for more links (example: -#L1000000, or -#L0 to disable)");
   } else if (!success) {
@@ -358,15 +358,15 @@ hts_boolean hts_record_link(httrackp *opt, const char *address,
 }
 
 void hts_link_set_self_parented(httrackp *opt, int depth, int pass2) {
-  lien_url *const link = heap_top();
+  lien_url *const link = heap_top(opt);
 
   link->testmode = 0;
   link->link_import = 0;
   link->depth = depth;
   link->pass2 = pass2;
   link->retry = opt->retry;
-  link->premier = heap_top_index();
-  link->precedent = heap_top_index();
+  link->premier = heap_top_index(opt);
+  link->precedent = heap_top_index(opt);
 }
 
 void hts_invalidate_link(httrackp * opt, int lpos) {
@@ -865,19 +865,20 @@ static void mirror_module_stre(htsmoduleStructExtended *stre,
    Returns HTS_TRUE when r holds the file. */
 static hts_boolean load_body_from_disk(httrackp *opt, int ptr, htsblk *r,
                                        int store_errpage) {
-  if (!may_be_hypertext_mime(opt, r->contenttype, urlfil()) ||
-      heap(ptr)->depth <= 0 || r->adr != NULL || r->size <= 0 ||
-      store_errpage || savename()[0] == '\0') {
+  if (!may_be_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)) ||
+      heap_at(opt, ptr)->depth <= 0 || r->adr != NULL || r->size <= 0 ||
+      store_errpage || heap_sav(opt, ptr)[0] == '\0') {
     return HTS_FALSE;
   }
-  r->adr = readfile2_inmem(savename(), &r->size);
+  r->adr = readfile2_inmem(heap_sav(opt, ptr), &r->size);
   if (r->adr != NULL) {
     hts_log_print(opt, LOG_INFO,
                   "File successfully loaded for parsing: %s%s (%d bytes)",
-                  adr_nologin(opt, urladr()), urlfil(), (int) r->size);
+                  adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr),
+                  (int) r->size);
   } else {
     hts_log_print(opt, LOG_ERROR, "File could not be loaded for parsing: %s%s",
-                  adr_nologin(opt, urladr()), urlfil());
+                  adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
   }
   return r->adr != NULL;
 }
@@ -1165,22 +1166,27 @@ static void mirror_request_init(httrackp *opt, htsblk *r, char *loc) {
 /* Skip the cancelled links, and those done in the background, from ptr on.
    Returns the first link left to fetch, or lien_tot. */
 static int mirror_skip_ready(httrackp *opt, int ptr) {
-  while (ptr < opt->lien_tot && (heap(ptr)) &&
-         ((((urladr() != NULL) ? (urladr()) : (" "))[0] == '!') ||
-          (((urlfil() != NULL) ? (urlfil()) : (" "))[0] == '\0') ||
-          ((heap(ptr)->pass2 == -1)))) { // cancelled, or empty path
-    if (heap(ptr) != NULL && heap(ptr)->pass2 == -1) {
-      hts_log_print(opt, LOG_DEBUG, "link #%d is ready, skipping: %s%s..", ptr,
-                    ((urladr() != NULL) ? adr_nologin(opt, urladr()) : (" ")),
-                    ((urlfil() != NULL) ? (urlfil()) : (" ")));
+  while (ptr < opt->lien_tot && (heap_at(opt, ptr)) &&
+         ((((heap_adr(opt, ptr) != NULL) ? (heap_adr(opt, ptr)) : (" "))[0] ==
+           '!') ||
+          (((heap_fil(opt, ptr) != NULL) ? (heap_fil(opt, ptr)) : (" "))[0] ==
+           '\0') ||
+          ((heap_at(opt, ptr)->pass2 == -1)))) { // cancelled, or empty path
+    if (heap_at(opt, ptr) != NULL && heap_at(opt, ptr)->pass2 == -1) {
+      hts_log_print(
+          opt, LOG_DEBUG, "link #%d is ready, skipping: %s%s..", ptr,
+          ((heap_adr(opt, ptr) != NULL) ? adr_nologin(opt, heap_adr(opt, ptr))
+                                        : (" ")),
+          ((heap_fil(opt, ptr) != NULL) ? (heap_fil(opt, ptr)) : (" ")));
     } else {
-      hts_log_print(opt, LOG_DEBUG, "link #%d seems ready, skipping: %s%s..",
-                    ptr,
-                    ((urladr() != NULL) ? adr_nologin(opt, urladr()) : (" ")),
-                    ((urlfil() != NULL) ? (urlfil()) : (" ")));
+      hts_log_print(
+          opt, LOG_DEBUG, "link #%d seems ready, skipping: %s%s..", ptr,
+          ((heap_adr(opt, ptr) != NULL) ? adr_nologin(opt, heap_adr(opt, ptr))
+                                        : (" ")),
+          ((heap_fil(opt, ptr) != NULL) ? (heap_fil(opt, ptr)) : (" ")));
     }
     // remove from stats
-    if (heap(ptr)->pass2 == -1) {
+    if (heap_at(opt, ptr)->pass2 == -1) {
       HTS_STAT.stat_background--;
     }
     ptr++;
@@ -1200,15 +1206,15 @@ static hts_boolean fix_bogus_mime(httrackp *opt, int ptr, htsblk *r) {
         // patch it
         strcpybuff(r->contenttype, "application/octet-stream");
         return HTS_TRUE;
-      } else if ((is_hypertext_mime(opt, r->contenttype, urlfil()))
+      } else if ((is_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)))
                  /* Is HTML or Js, .. */
                  /* NO - real media is real media, not HTML */
-                 /*|| (may_be_hypertext_mime(r->contenttype, urlfil()) &&
-                    (r->adr) ) */
+                 /*|| (may_be_hypertext_mime(r->contenttype, heap_fil(opt, ptr))
+                    && (r->adr) ) */
                  /* Is real media, .. */
       ) {
         if (strnotempty(r->cdispo)) {         // Content-disposition set!
-          if (ishtml(opt, savename()) == 0) { // not HTML
+          if (ishtml(opt, heap_sav(opt, ptr)) == 0) { // not HTML
             // patch it!
             strcpybuff(r->contenttype, "application/octet-stream");
           }
@@ -1225,9 +1231,10 @@ static hts_boolean fix_bogus_mime(httrackp *opt, int ptr, htsblk *r) {
 static hts_boolean normalize_body_chars(httrackp *opt, int ptr, htsblk *r,
                                         hts_boolean is_binary, int *error) {
   if (HTTP_IS_OK(r->statuscode) &&
-      (is_hypertext_mime(opt, r->contenttype, urlfil()) /* Is HTML or Js, .. */
+      (is_hypertext_mime(opt, r->contenttype,
+                         heap_fil(opt, ptr)) /* Is HTML or Js, .. */
        || may_be_hypertext_mime(opt, r->contenttype,
-                                urlfil())) /* Is real media, .. */
+                                heap_fil(opt, ptr))) /* Is real media, .. */
   ) {
 
     /* Convert charset to UTF-8 - NOT! (what about links ? remote server
@@ -1251,7 +1258,7 @@ static hts_boolean normalize_body_chars(httrackp *opt, int ptr, htsblk *r,
           hts_log_print(
               opt, LOG_ERROR,
               "Not enough memory to convert %s%s from UTF-16 to UTF-8",
-              adr_nologin(opt, urladr()), urlfil());
+              adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
           r->statuscode = STATUSCODE_INVALID;
           strcpybuff(r->msg, "Not enough memory");
           *error = 1;
@@ -1259,8 +1266,8 @@ static hts_boolean normalize_body_chars(httrackp *opt, int ptr, htsblk *r,
           hts_log_print(opt, LOG_WARNING,
                         "File %s%s converted from UTF-16 to UTF-8 (old "
                         "size: %d bytes, new size: %d bytes)",
-                        adr_nologin(opt, urladr()), urlfil(), (int) r->size,
-                        (int) new_size);
+                        adr_nologin(opt, heap_adr(opt, ptr)),
+                        heap_fil(opt, ptr), (int) r->size, (int) new_size);
           freet(r->adr);
           r->adr = new_adr;
           r->size = (LLint) new_size;
@@ -1274,7 +1281,7 @@ static hts_boolean normalize_body_chars(httrackp *opt, int ptr, htsblk *r,
         strcpybuff(r->contenttype, "application/octet-stream");
         hts_log_print(opt, LOG_WARNING,
                       "File not parsed, looks like binary: %s%s",
-                      adr_nologin(opt, urladr()), urlfil());
+                      adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
       }
 
       /* This hack allows you to avoid problems with parsing '\0' characters  */
@@ -1299,25 +1306,29 @@ static void mirror_sitemap_ingest(httrackp *opt, int ptr,
   smstr = *str_base;
   smstr.numero_passe = numero_passe;
   smstr.ptr_ = &smptr; /* scratch: the ingester retargets the wizard */
-  smstr.url_host = urladr();
-  smstr.url_file = urlfil();
+  smstr.url_host = heap_adr(opt, ptr);
+  smstr.url_file = heap_fil(opt, ptr);
   smstr.mime = r->contenttype;
-  hts_sitemap_ingest(opt, &smstr, urladr(), urlfil(), hts_blk_body(r));
+  hts_sitemap_ingest(opt, &smstr, heap_adr(opt, ptr), heap_fil(opt, ptr),
+                     hts_blk_body(r));
 }
 
 /* An asset URL on a foreign host that answers an HTML page gets no depth:
    its links are same-host, and would mirror that whole site (#121). */
 static void drop_foreign_asset_depth(httrackp *opt, int ptr, const htsblk *r,
                                      hts_boolean is_binary) {
-  if (!is_binary && heap(ptr)->depth > 0 && is_html_mime_type(r->contenttype) &&
+  if (!is_binary && heap_at(opt, ptr)->depth > 0 &&
+      is_html_mime_type(r->contenttype) &&
       hts_link_is_foreign_asset(opt, ptr)) {
     hts_log_print(opt, LOG_INFO,
                   "Note: not scanning %s%s, an HTML page on a host foreign "
                   "to %s; mirror it by adding it as a starting URL",
                   /* normalized: a page-supplied link can carry credentials */
-                  jump_identification_const(urladr()), urlfil(),
-                  jump_identification_const(heap(heap(ptr)->precedent)->adr));
-    heap(ptr)->depth = 0;
+                  jump_identification_const(heap_adr(opt, ptr)),
+                  heap_fil(opt, ptr),
+                  jump_identification_const(
+                      heap_at(opt, heap_at(opt, ptr)->precedent)->adr));
+    heap_at(opt, ptr)->depth = 0;
   }
 }
 
@@ -1327,15 +1338,15 @@ static hts_boolean mirror_should_parse(httrackp *opt, int ptr, const htsblk *r,
                                        int store_errpage) {
   return !is_binary &&
          ((is_hypertext_mime(opt, r->contenttype,
-                             urlfil())) /* Is HTML or Js, .. */
-          || (may_be_hypertext_mime(opt, r->contenttype, urlfil()) &&
+                             heap_fil(opt, ptr))) /* Is HTML or Js, .. */
+          || (may_be_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)) &&
               r->adr != NULL) /* Is real media, .. */
           ) &&
-         (heap(ptr)->depth > 0)      /* Depth > 0 (recurse depth) */
-         && (r->adr != NULL)         /* HTML Data exists */
-         && (r->size > 0)            /* And not empty */
-         && (!store_errpage)         /* Not an html error page */
-         && (savename()[0] != '\0'); /* Output filename exists */
+         (heap_at(opt, ptr)->depth > 0)      /* Depth > 0 (recurse depth) */
+         && (r->adr != NULL)                 /* HTML Data exists */
+         && (r->size > 0)                    /* And not empty */
+         && (!store_errpage)                 /* Not an html error page */
+         && (heap_sav(opt, ptr)[0] != '\0'); /* Output filename exists */
 }
 
 /* With -%T, store the page charset in page_charset: the HTTP one, else the
@@ -1362,7 +1373,7 @@ static void detect_page_charset(httrackp *opt, int ptr, const htsblk *r,
     if (page_charset.p[0] == '\0') {
       hts_log_print(opt, LOG_INFO,
                     "Warning: could not detect encoding for: %s%s",
-                    adr_nologin(opt, urladr()), urlfil());
+                    adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
     }
   }
 }
@@ -1382,22 +1393,22 @@ static void mirror_robots_txt(httrackp *opt, int ptr, robots_wizard *robots,
     hts_boolean keep_root = HTS_TRUE;
 #endif
 
-    robots_parse(opt, robots, urladr(), hts_blk_body(r), HTS_BUF(infobuff),
-                 keep_root, HTS_BUF(sitemaps));
+    robots_parse(opt, robots, heap_adr(opt, ptr), hts_blk_body(r),
+                 HTS_BUF(infobuff), keep_root, HTS_BUF(sitemaps));
     if (strnotempty(infobuff)) {
       hts_log_print(opt, LOG_INFO,
                     "Note: robots.txt forbidden links for %s are: %s",
-                    adr_nologin(opt, urladr()), infobuff);
+                    adr_nologin(opt, heap_adr(opt, ptr)), infobuff);
       hts_log_print(opt, LOG_NOTICE,
                     "Note: due to %s remote robots.txt rules, links "
                     "beginning with these path will be forbidden: %s "
                     "(see in the options to disable this)",
-                    adr_nologin(opt, urladr()), infobuff);
+                    adr_nologin(opt, heap_adr(opt, ptr)), infobuff);
     }
   }
   /* robots_parse ran, so this body's rules gate the sitemap fetch.
      A failed probe still falls back to the well-known location. */
-  hts_sitemap_robots(opt, urladr(), sitemaps);
+  hts_sitemap_robots(opt, heap_adr(opt, ptr), sitemaps);
 }
 
 /* Write a readme beside an HTML page stored without being scanned. */
@@ -1406,7 +1417,7 @@ static void write_unscanned_readme(httrackp *opt, int ptr, const htsblk *r) {
   FILE *fp;
 
   tempo[0] = '\0';
-  strcpybuff(tempo, savename());
+  strcpybuff(tempo, heap_sav(opt, ptr));
   strcatbuff(tempo, ".readme");
 
   /* filecreate() makes the directory, as the page is not saved yet */
@@ -1415,7 +1426,8 @@ static void write_unscanned_readme(httrackp *opt, int ptr, const htsblk *r) {
             "Info-file generated by HTTrack Website Copier " HTTRACK_VERSION
             "%s" CRLF "" CRLF,
             hts_get_version_info(opt));
-    fprintf(fp, "The file %s has not been scanned by HTS" CRLF, savename());
+    fprintf(fp, "The file %s has not been scanned by HTS" CRLF,
+            heap_sav(opt, ptr));
     fprintf(fp, "Some links contained in it may be unreachable locally." CRLF);
     fprintf(fp, "If you want to get these files, you have to set an upper "
                 "recurse level, ");
@@ -1427,22 +1439,23 @@ static void write_unscanned_readme(httrackp *opt, int ptr, const htsblk *r) {
   }
 
   hts_log_print(opt, LOG_WARNING, "Warning: store %s without scan: %s",
-                r->contenttype, savename());
+                r->contenttype, heap_sav(opt, ptr));
 }
 
 /* Save a body that is not on disk yet. */
 static void mirror_save_file(httrackp *opt, int ptr, htsblk *r,
                              int store_errpage) {
-  if ((is_hypertext_mime(opt, r->contenttype, urlfil())) && (!store_errpage) &&
-      (r->size > 0)) { // HTML
+  if ((is_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr))) &&
+      (!store_errpage) && (r->size > 0)) { // HTML
     write_unscanned_readme(opt, ptr, r);
   } else {
     if ((opt->getmode & HTS_GETMODE_NONHTML) != 0) {
-      hts_log_print(opt, LOG_DEBUG, "Store %s: %s", r->contenttype, savename());
+      hts_log_print(opt, LOG_DEBUG, "Store %s: %s", r->contenttype,
+                    heap_sav(opt, ptr));
     } else { // not allowed, such as a cgi-bin answering HTML
       hts_log_print(opt, LOG_DEBUG,
                     "non-html file ignored after upload at %s : %s",
-                    adr_nologin(opt, urladr()), urlfil());
+                    adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
       if (r->adr) {
         freet(r->adr);
         r->adr = NULL;
@@ -1453,18 +1466,19 @@ static void mirror_save_file(httrackp *opt, int ptr, htsblk *r,
   // A failed transfer has no body: r->adr holds debris from the aborted
   // read, which would destroy the copy being re-fetched (#748).
   if (statuscode_is_http(r->statuscode) && (r->adr != NULL || r->size == 0)) {
-    file_notify(opt, urladr(), urlfil(), savename(), 1, 1, r->notmodified);
-    if (r->size < 0 ||
-        filesave(opt, hts_blk_body(r), savename(), urladr(), urlfil()) != 0) {
+    file_notify(opt, heap_adr(opt, ptr), heap_fil(opt, ptr), heap_sav(opt, ptr),
+                1, 1, r->notmodified);
+    if (r->size < 0 || filesave(opt, hts_blk_body(r), heap_sav(opt, ptr),
+                                heap_adr(opt, ptr), heap_fil(opt, ptr)) != 0) {
       int fcheck;
 
       if ((fcheck = check_fatal_io_errno())) {
         hts_io_fatal_abort(opt);
       }
       hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "Unable to save file %s",
-                    savename());
+                    heap_sav(opt, ptr));
     } else if (strnotempty(r->lastmodified)) {
-      hts_stamp_filetime(opt, savename(), r->lastmodified);
+      hts_stamp_filetime(opt, heap_sav(opt, ptr), r->lastmodified);
     }
   }
 }
@@ -1474,7 +1488,7 @@ static void mirror_parse_externals(httrackp *opt, int ptr,
                                    const htsmoduleStruct *str_base,
                                    int numero_passe, htsblk *r) {
   if (opt->parsejava && (opt->parsejava & HTSPARSE_NO_CLASS) == 0 &&
-      fexist_utf8(savename())) {
+      fexist_utf8(heap_sav(opt, ptr))) {
     char BIGSTK buff_err_msg[1024];
     htsmoduleStruct BIGSTK str;
 
@@ -1484,12 +1498,12 @@ static void mirror_parse_externals(httrackp *opt, int ptr,
     switch (hts_parse_externals(&str)) {
     case 1:
       hts_log_print(opt, LOG_DEBUG, "(External module): parsed successfully %s",
-                    savename());
+                    heap_sav(opt, ptr));
       break;
     case 0:
       hts_log_print(opt, LOG_DEBUG,
                     "(External module): couldn't parse successfully %s : %s",
-                    savename(), str.err_msg);
+                    heap_sav(opt, ptr), str.err_msg);
       break;
     }
   }
@@ -1503,10 +1517,10 @@ static int mirror_next_link(httrackp *opt, int ptr, int *numero_passe) {
   // with -p7, HTML first, then the other files in a second pass
   if (opt->getmode & HTS_GETMODE_HTML_FIRST) {
     if (!*numero_passe) {
-      while ((ptr < opt->lien_tot) ? (heap(ptr)->pass2) : 0)
+      while ((ptr < opt->lien_tot) ? (heap_at(opt, ptr)->pass2) : 0)
         ptr++;
     } else {
-      while ((ptr < opt->lien_tot) ? (!heap(ptr)->pass2) : 0)
+      while ((ptr < opt->lien_tot) ? (!heap_at(opt, ptr)->pass2) : 0)
         ptr++;
     }
     if (ptr >= opt->lien_tot) { // end of this pass
@@ -1514,7 +1528,7 @@ static int mirror_next_link(httrackp *opt, int ptr, int *numero_passe) {
         hts_log_print(opt, LOG_DEBUG, "Now getting non-html files...");
         *numero_passe = 1; // second pass
         ptr = 0;
-        while ((ptr < opt->lien_tot) ? (!heap(ptr)->pass2) : 0)
+        while ((ptr < opt->lien_tot) ? (!heap_at(opt, ptr)->pass2) : 0)
           ptr++;
       }
     }
@@ -2158,17 +2172,17 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     if (!error) {
 
       // Skip empty/invalid/done in background
-      if (heap(ptr)) {
+      if (heap_at(opt, ptr)) {
         ptr = mirror_skip_ready(opt, ptr);
         // We're done!
         if (ptr == opt->lien_tot) {
           goto jump_if_done;
         }
       }
-      if (heap(ptr) != NULL) { // on a qq chose à récupérer?
+      if (heap_at(opt, ptr) != NULL) { // on a qq chose à récupérer?
 
         hts_log_print(opt, LOG_DEBUG, "Wait get: %s%s",
-                      adr_nologin(opt, urladr()), urlfil());
+                      adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
         if (ptr == 0) {         // premier lien à parcourir: lien primaire construit avant
           r.adr = primary;
           primary = NULL;
@@ -2200,11 +2214,11 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
           }
         }
 
-      } else {                  // lien vide..
+      } else { // lien vide..
         hts_log_print(opt, LOG_WARNING, "Warning, link #%d empty", ptr);
         error = 1;
         goto jump_if_done;
-      }                         // test si url existe (non vide!)
+      } // test si url existe (non vide!)
 
       // check the size after the fact
       if (!error) {
@@ -2216,7 +2230,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
             hts_log_print(
                 opt, LOG_WARNING,
                 "Big file cancelled according to user's preferences: %s%s",
-                adr_nologin(opt, urladr()), urlfil());
+                adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
           }
         }
       }
@@ -2263,9 +2277,10 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
           /* A redirect re-queues the target as a fresh link; without carrying
              the marking over, a moved sitemap is fetched and then ignored. */
           if (opt->sitemap_state != NULL && opt->lien_tot > nlinks &&
-              hts_sitemap_pending(opt, urladr(), urlfil())) {
-            hts_sitemap_redirect(opt, urladr(), urlfil(), heap_top()->adr,
-                                 heap_top()->fil);
+              hts_sitemap_pending(opt, heap_adr(opt, ptr),
+                                  heap_fil(opt, ptr))) {
+            hts_sitemap_redirect(opt, heap_adr(opt, ptr), heap_fil(opt, ptr),
+                                 heap_top(opt)->adr, heap_top(opt)->fil);
           }
         }
       }
@@ -2279,7 +2294,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
         is_loaded_from_file = HTS_TRUE;
 
       if (opt->sitemap_state != NULL &&
-          hts_sitemap_pending(opt, urladr(), urlfil()))
+          hts_sitemap_pending(opt, heap_adr(opt, ptr), heap_fil(opt, ptr)))
         mirror_sitemap_ingest(opt, ptr, &str_base, numero_passe, &r);
 
       drop_foreign_asset_depth(opt, ptr, &r, is_binary);
@@ -2289,8 +2304,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
         /* Remove file if being processed */
         if (is_loaded_from_file) {
-          (void) UNLINK(
-              fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), savename()));
+          (void) UNLINK(fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
+                              heap_sav(opt, ptr)));
           is_loaded_from_file = HTS_FALSE;
         }
 
@@ -2299,7 +2314,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
         /* Info for wrappers */
         hts_log_print(opt, LOG_INFO, "engine: check-html: %s%s",
-                      adr_nologin(opt, urladr()), urlfil());
+                      adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
         {
           char BIGSTK buff_err_msg[1024];
           htsmoduleStruct BIGSTK str;
@@ -2318,8 +2333,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
           }
         }
       } else {                              // not parsed: save it as it is
-        if (strnotempty(savename()) == 0) { // no save path
-          if (strcmp(urlfil(), "/robots.txt") == 0) // robots.txt
+        if (strnotempty(heap_sav(opt, ptr)) == 0) {           // no save path
+          if (strcmp(heap_fil(opt, ptr), "/robots.txt") == 0) // robots.txt
             mirror_robots_txt(opt, ptr, &robots, &r);
         } else if (!r.is_write) {
           // Not on disk yet: save it, with a readme beside unscanned HTML.
@@ -2331,8 +2346,9 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       }
 
       /* Post-processing */
-      if (fexist_utf8(savename())) {
-        usercommand(opt, 0, NULL, savename(), urladr(), urlfil());
+      if (fexist_utf8(heap_sav(opt, ptr))) {
+        usercommand(opt, 0, NULL, heap_sav(opt, ptr), heap_adr(opt, ptr),
+                    heap_fil(opt, ptr));
       }
 
     } // if !error
@@ -2587,9 +2603,10 @@ void host_ban(httrackp * opt, int ptr,
 
   // cancel the host's links, whatever their address length
   for (i = 0; i < opt->lien_tot; i++) {
-    if (hts_streq_ci(jump_identification_const(heap(i)->adr), host)) {
+    if (hts_streq_ci(jump_identification_const(heap_at(opt, i)->adr), host)) {
       hts_log_print(opt, LOG_DEBUG, "Cancel: %s%s",
-                    adr_nologin(opt, heap(i)->adr), heap(i)->fil);
+                    adr_nologin(opt, heap_at(opt, i)->adr),
+                    heap_at(opt, i)->fil);
       // keep the hash entry, so meeting the link again re-checks its save name
       hts_invalidate_link(opt, i);
     }
@@ -2652,7 +2669,7 @@ int filters_match_url(char **filters, int nfil, const char *adr,
 /* Does the whole rule array refuse queued link lpos? Sets *rule, if not NULL,
    to the index of the rule that decides. */
 static hts_boolean queued_link_refused_(httrackp *opt, int lpos, int *rule) {
-  const lien_url *const link = heap(lpos);
+  const lien_url *const link = heap_at(opt, lpos);
 
   /* robots.txt is never filtered, as at startup */
   return link->pass2 != -1 && strcmp(link->fil, "/robots.txt") != 0 &&
@@ -2672,26 +2689,28 @@ static hts_boolean filters_append_user_(httrackp *opt, const char *rule) {
 /* Cancel queued link i, unless its transfer has started or it is written to
    disk already. Returns HTS_TRUE if it was cancelled. */
 static hts_boolean live_cancel_link_(httrackp *opt, struct_back *sback, int i) {
-  int b = back_index_peek(opt, sback, heap(i)->adr, heap(i)->fil, heap(i)->sav);
+  int b = back_index_peek(opt, sback, heap_at(opt, i)->adr,
+                          heap_at(opt, i)->fil, heap_at(opt, i)->sav);
 
   /* load a stored result only if a slot is free */
   if (b == sback->count) {
     if (back_search_quick(sback) < 0)
       return HTS_FALSE;
-    b = back_index(opt, sback, heap(i)->adr, heap(i)->fil, heap(i)->sav);
+    b = back_index(opt, sback, heap_at(opt, i)->adr, heap_at(opt, i)->fil,
+                   heap_at(opt, i)->sav);
   }
   if (b >= 0) {
     const lien_back *const slot = &sback->lnk[b];
 
     /* the sav test rejects a slot matched on adr and fil alone */
     if (back_status(slot) != STATUS_READY || slot->r.is_write ||
-        slot->testmode || strcmp(slot->url_sav, heap(i)->sav) != 0)
+        slot->testmode || strcmp(slot->url_sav, heap_at(opt, i)->sav) != 0)
       return HTS_FALSE;
     /* no cache: a dropped page must not be recorded as fetched */
     back_delete(opt, NULL, sback, b);
   }
-  hts_log_print(opt, LOG_DEBUG, "Cancel: %s%s", adr_nologin(opt, heap(i)->adr),
-                heap(i)->fil);
+  hts_log_print(opt, LOG_DEBUG, "Cancel: %s%s",
+                adr_nologin(opt, heap_at(opt, i)->adr), heap_at(opt, i)->fil);
   hts_invalidate_link(opt, i);
   /* the main loop takes every cancelled link out of this count */
   HTS_STAT.stat_background++;
@@ -3518,7 +3537,7 @@ static void back_fill(struct_back *sback, httrackp *opt, cache_back *cache,
       int ok = 1;
 
       // on ne met pas le fichier en backing si il doit être traité après ou s'il a déja été traité
-      if (heap(p)->pass2) {    // 2è passe
+      if (heap_at(opt, p)->pass2) { // 2è passe
         if (numero_passe != 1)
           ok = 0;
       } else {
@@ -3526,19 +3545,23 @@ static void back_fill(struct_back *sback, httrackp *opt, cache_back *cache,
           ok = 0;
       }
 
-      if (heap(p)->sav == NULL || heap(p)->sav[0] == '\0'
-          || hash_read(opt->hash, heap(p)->sav, NULL, HASH_STRUCT_FILENAME ) < 0) {
+      if (heap_at(opt, p)->sav == NULL || heap_at(opt, p)->sav[0] == '\0' ||
+          hash_read(opt->hash, heap_at(opt, p)->sav, NULL,
+                    HASH_STRUCT_FILENAME) < 0) {
         ok = 0;
       }
       // note: si un backing est fini, il reste en mémoire jusqu'à ce que
       // le ptr l'atteigne
       if (ok) {
-        if (!back_exist
-            (sback, opt, heap(p)->adr, heap(p)->fil, heap(p)->sav)) {
-          if (back_add(sback, opt, cache, heap(p)->adr, heap(p)->fil,
-                       heap(p)->sav, heap(heap(p)->precedent)->adr,
-                       heap(heap(p)->precedent)->fil, heap(p)->testmode,
-                       heap(p)->refetch_whole, &heap(p)->fetch) == -1) {
+        if (!back_exist(sback, opt, heap_at(opt, p)->adr, heap_at(opt, p)->fil,
+                        heap_at(opt, p)->sav)) {
+          if (back_add(sback, opt, cache, heap_at(opt, p)->adr,
+                       heap_at(opt, p)->fil, heap_at(opt, p)->sav,
+                       heap_at(opt, heap_at(opt, p)->precedent)->adr,
+                       heap_at(opt, heap_at(opt, p)->precedent)->fil,
+                       heap_at(opt, p)->testmode,
+                       heap_at(opt, p)->refetch_whole,
+                       &heap_at(opt, p)->fetch) == -1) {
             hts_log_print(opt, LOG_DEBUG,
                           "error: unable to add more links through back_add "
                           "for back_fill");
@@ -4120,17 +4143,18 @@ int htsAddLink(htsmoduleStruct * str, char *link) {
     }
     // adr = c'est la même
     // fil et save: save2 et fil2
-    prio_fix = hts_max_int(heap(ptr)->depth - 1, 0);
-    pass_fix = hts_max_int(heap(ptr)->pass2, numero_passe);
-    if (heap(ptr)->cod)
-      strcpybuff(codebase, heap(ptr)->cod);    // codebase valable pour tt les classes descendantes
+    prio_fix = hts_max_int(heap_at(opt, ptr)->depth - 1, 0);
+    pass_fix = hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
+    if (heap_at(opt, ptr)->cod)
+      strcpybuff(codebase, heap_at(opt, ptr)->cod); // codebase valable pour tt
+                                                    // les classes descendantes
     if (strnotempty(codebase) == 0) {   // pas de codebase, construire
       char *a;
 
       if (str->relativeToHtmlLink == 0)
-        strcpybuff(codebase, heap(ptr)->fil);
+        strcpybuff(codebase, heap_at(opt, ptr)->fil);
       else
-        strcpybuff(codebase, heap(heap(ptr)->precedent)->fil);
+        strcpybuff(codebase, heap_at(opt, heap_at(opt, ptr)->precedent)->fil);
       a = hts_lastcharptr(codebase);
       while((*a) && (*a != '/') && (a > codebase))
         a--;
@@ -4168,7 +4192,8 @@ int htsAddLink(htsmoduleStruct * str, char *link) {
       if (strnotempty(lien) && strlen(lien) < HTS_URLMAXSIZE) {
 
         // calculer les chemins et noms de sauvegarde
-        if (ident_url_relatif(lien, urladr(), codebase, &afs.af) >= 0) { // reformage selon chemin
+        if (ident_url_relatif(lien, heap_adr(opt, ptr), codebase, &afs.af) >=
+            0) { // reformage selon chemin
           int r;
           int set_prio_to = 0;
           int just_test_it = 0;
@@ -4207,13 +4232,14 @@ int htsAddLink(htsmoduleStruct * str, char *link) {
             opt->savename_type = a;
             opt->savename_83 = b;
             if (r != -1 && !forbidden_url) {
-              if (savename()) {
-                if (lienrelatif(HTS_BUF(tempo), afs.save, savename()) == 0) {
+              if (heap_sav(opt, ptr)) {
+                if (lienrelatif(HTS_BUF(tempo), afs.save, heap_sav(opt, ptr)) ==
+                    0) {
                   hts_log_print(
                       opt, LOG_DEBUG,
                       "(module): relative link at %s build with %s and %s: %s",
-                      adr_nologin(opt, afs.af.adr), afs.save, savename(),
-                      tempo);
+                      adr_nologin(opt, afs.af.adr), afs.save,
+                      heap_sav(opt, ptr), tempo);
                   if (str->localLink
                       && str->localLinkSize > (int) strlen(tempo) + 1) {
                     strlcpybuff(str->localLink, tempo, str->localLinkSize);
@@ -4253,7 +4279,8 @@ int htsAddLink(htsmoduleStruct * str, char *link) {
               int i = hash_read(hashptr, afs.save, NULL, HASH_STRUCT_FILENAME );    // lecture type 0 (sav)
 
               if (i >= 0) {
-                heap(i)->depth = hts_max_int(heap(i)->depth, prio_fix);
+                heap_at(opt, i)->depth =
+                    hts_max_int(heap_at(opt, i)->depth, prio_fix);
                 dejafait = 1;
               }
             }
@@ -4268,27 +4295,28 @@ int htsAddLink(htsmoduleStruct * str, char *link) {
                 hts_store_release_int(&opt->state.exit_xh, -1);
                 return 0;
               }
-              // mode test?                          
-              heap_top()->testmode = 0;    // pas mode test
-              heap_top()->link_import = 0; // pas mode import
+              // mode test?
+              heap_top(opt)->testmode = 0;    // pas mode test
+              heap_top(opt)->link_import = 0; // pas mode import
 
               // écrire autres paramètres de la structure-lien
-              heap_top()->premier = heap(ptr)->premier;
+              heap_top(opt)->premier = heap_at(opt, ptr)->premier;
 
-              heap_top()->precedent = ptr;
+              heap_top(opt)->precedent = ptr;
               // noter la priorité
               if (!set_prio_to)
-                heap_top()->depth = prio_fix;
+                heap_top(opt)->depth = prio_fix;
               else
                 /* lowest priority (catch page) */
-                heap_top()->depth = hts_max_int(
-                    0, hts_min_int(heap(ptr)->depth - 1, set_prio_to - 1));
-              heap_top()->pass2 = hts_max_int(pass_fix, numero_passe);
-              heap_top()->retry = opt->retry;
+                heap_top(opt)->depth =
+                    hts_max_int(0, hts_min_int(heap_at(opt, ptr)->depth - 1,
+                                               set_prio_to - 1));
+              heap_top(opt)->pass2 = hts_max_int(pass_fix, numero_passe);
+              heap_top(opt)->retry = opt->retry;
 
               hts_log_print(opt, LOG_DEBUG, "(module): OK, NOTE: %s%s -> %s",
-                            adr_nologin(opt, heap_top()->adr), heap_top()->fil,
-                            heap_top()->sav);
+                            adr_nologin(opt, heap_top(opt)->adr),
+                            heap_top(opt)->fil, heap_top(opt)->sav);
             }
           }
         }

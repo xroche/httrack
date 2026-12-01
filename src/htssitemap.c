@@ -481,7 +481,7 @@ static hts_boolean sitemap_seed_url(void *arg, const char *url) {
   if (htsAddLink(c->str, buff))
     c->accepted++;
   if (opt->lien_tot > before)
-    heap_top()->premier = heap_top_index(); /* a seed anchors on itself */
+    heap_top(opt)->premier = heap_top_index(opt); /* a seed anchors on itself */
   return HTS_TRUE;
 }
 
@@ -537,8 +537,8 @@ void hts_sitemap_ingest(httrackp *opt, htsmoduleStruct *str, const char *adr,
   }
   *str->ptr_ = anchor;
   /* Borrow the anchor's position but keep a seed's full depth budget. */
-  saved_depth = heap(anchor)->depth;
-  heap(anchor)->depth = opt->depth + 1;
+  saved_depth = heap_at(opt, anchor)->depth;
+  heap_at(opt, anchor)->depth = opt->depth + 1;
   ctx.opt = opt;
   ctx.str = str;
   ctx.adr = adr;
@@ -548,7 +548,7 @@ void hts_sitemap_ingest(httrackp *opt, htsmoduleStruct *str, const char *adr,
 
   n = hts_sitemap_scan(body, HTS_SITEMAP_MAX_URLS_DOC, &ctx.is_index,
                        sitemap_seed_any, &ctx);
-  heap(anchor)->depth = saved_depth;
+  heap_at(opt, anchor)->depth = saved_depth;
   if (n < 0) {
     hts_log_print(opt, LOG_ERROR, "Sitemap: could not decompress %s%s",
                   adr_nologin(opt, adr), fil);

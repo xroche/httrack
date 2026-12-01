@@ -146,7 +146,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
     if (HTTP_IS_REDIRECT(r->statuscode)) {
 
       hts_log_print(opt, LOG_WARNING, "%s for %s%s", r->msg,
-                    adr_nologin(opt, urladr()), urlfil());
+                    adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
 
       {
         /* room for the -%M cid: form, which escaping makes longer */
@@ -167,24 +167,26 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
         url_drop_fragment(mov_url);
 
         // any url -> address+file
-        if ((reponse = ident_url_relatif(mov_url, urladr(), urlfil(), moved)) >=
-            0) {
+        if ((reponse = ident_url_relatif(mov_url, heap_adr(opt, ptr),
+                                         heap_fil(opt, ptr), moved)) >= 0) {
           int set_prio_to = 0; // no priority set by the wizard
           // A same-file alias redirect must be followed, not stubbed (#159).
           const hts_boolean same_savefile = hts_redirect_same_savefile(
-              opt, urladr(), urlfil(), moved->adr, moved->fil);
+              opt, heap_adr(opt, ptr), heap_fil(opt, ptr), moved->adr,
+              moved->fil);
           // this is (roughly) the same URL..
           // a case problem in the host means the server is buggy
           // ("RFC says.." : host name IS case insensitive)
           // identical up to case, so we are going in circles
-          if (hts_streq_ci(moved->adr, urladr()) &&
-              hts_streq_ci(moved->fil, urlfil())) {
-            if (strcmp(moved->fil, urlfil()) == 0) {
+          if (hts_streq_ci(moved->adr, heap_adr(opt, ptr)) &&
+              hts_streq_ci(moved->fil, heap_fil(opt, ptr))) {
+            if (strcmp(moved->fil, heap_fil(opt, ptr)) == 0) {
               *stre->error_ = 1;
               get_it = -1; // do nothing
               hts_log_print(opt, LOG_WARNING,
                             "Can not bear crazy server (%s) for %s%s", r->msg,
-                            adr_nologin(opt, urladr()), urlfil());
+                            adr_nologin(opt, heap_adr(opt, ptr)),
+                            heap_fil(opt, ptr));
             } else { // wrong case: erase the entry in the stack and replay once
               get_it = 1;
             }
@@ -211,8 +213,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                 hts_log_print(opt, LOG_WARNING,
                               "Redirect to a same-file alias, fetching real "
                               "content: %s%s -> %s%s",
-                              adr_nologin(opt, urladr()), urlfil(),
-                              adr_nologin(opt, moved->adr), moved->fil);
+                              adr_nologin(opt, heap_adr(opt, ptr)),
+                              heap_fil(opt, ptr), adr_nologin(opt, moved->adr),
+                              moved->fil);
               }
             } /* sinon traité normalement */
           }
@@ -222,8 +225,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             // et reculer pour mieux sauter
             hts_log_print(opt, LOG_WARNING,
                           "Warning moved treated for %s%s (real one is %s%s)",
-                          adr_nologin(opt, urladr()), urlfil(),
-                          adr_nologin(opt, moved->adr), moved->fil);
+                          adr_nologin(opt, heap_adr(opt, ptr)),
+                          heap_fil(opt, ptr), adr_nologin(opt, moved->adr),
+                          moved->fil);
             // canceller lien actuel
             *stre->error_ = 1;
             hts_invalidate_link(opt, ptr); // invalidate hashtable entry
@@ -231,9 +235,10 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             {
               // calculer lien et éventuellement modifier addresse/fichier
               if (url_savename(&savedmoved, NULL,
-                               heap(heap(ptr)->precedent)->adr,
-                               heap(heap(ptr)->precedent)->fil, opt, sback,
-                               cache, hash, ptr, numero_passe, NULL) != -1) {
+                               heap_at(opt, heap_at(opt, ptr)->precedent)->adr,
+                               heap_at(opt, heap_at(opt, ptr)->precedent)->fil,
+                               opt, sback, cache, hash, ptr, numero_passe,
+                               NULL) != -1) {
                 // Same-file alias: the reserved name is the invalidated source,
                 // so record anyway.
                 if (same_savefile ||
@@ -241,36 +246,38 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                               HASH_STRUCT_FILENAME) < 0) { // n'existe pas déja
                   // enregistrer lien avec SAV IDENTIQUE
                   if (hts_record_link(opt, moved->adr, moved->fil,
-                                      heap(ptr)->sav, "", "", NULL)) {
+                                      heap_at(opt, ptr)->sav, "", "", NULL)) {
                     // mode test?
-                    heap_top()->testmode = heap(ptr)->testmode;
-                    heap_top()->link_import = 0; // mode normal
+                    heap_top(opt)->testmode = heap_at(opt, ptr)->testmode;
+                    heap_top(opt)->link_import = 0; // mode normal
                     if (!set_prio_to)
-                      heap_top()->depth = heap(ptr)->depth;
+                      heap_top(opt)->depth = heap_at(opt, ptr)->depth;
                     else
-                      heap_top()->depth = hts_max_int(
-                          0,
-                          hts_min_int(
-                              set_prio_to - 1,
-                              heap(ptr)->depth)); // PRIORITE NULLE (catch page)
-                    heap_top()->pass2 =
-                        hts_max_int(heap(ptr)->pass2, numero_passe);
-                    heap_top()->retry = heap(ptr)->retry;
+                      heap_top(opt)->depth = hts_max_int(
+                          0, hts_min_int(
+                                 set_prio_to - 1,
+                                 heap_at(opt, ptr)
+                                     ->depth)); // PRIORITE NULLE (catch page)
+                    heap_top(opt)->pass2 =
+                        hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
+                    heap_top(opt)->retry = heap_at(opt, ptr)->retry;
                     // same transfer under another name: carry the restart latch
                     // too, else a 206/alias alternation restarts for free
-                    heap_top()->refetch_whole = heap(ptr)->refetch_whole;
+                    heap_top(opt)->refetch_whole =
+                        heap_at(opt, ptr)->refetch_whole;
                     // Sec-Fetch-Site takes the worst hop of the chain
-                    heap_top()->fetch = heap(ptr)->fetch;
-                    hts_fetch_through(opt, &heap_top()->fetch, heap(ptr)->adr);
-                    heap_top()->premier = heap(ptr)->premier;
-                    heap_top()->precedent = heap(ptr)->precedent;
+                    heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
+                    hts_fetch_through(opt, &heap_top(opt)->fetch,
+                                      heap_at(opt, ptr)->adr);
+                    heap_top(opt)->premier = heap_at(opt, ptr)->premier;
+                    heap_top(opt)->precedent = heap_at(opt, ptr)->precedent;
                   } else { // link table full (-#L) or out of memory
                     return 0;
                   }
                 } else {
                   hts_log_print(opt, LOG_INFO,
                                 "moving %s to an existing file %s",
-                                heap(ptr)->fil, urlfil());
+                                heap_at(opt, ptr)->fil, heap_fil(opt, ptr));
                 }
               }
             }
@@ -288,8 +295,8 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           char *const rn = (char *) malloct(rn_size);
           if (rn != NULL) {
             hts_log_print(opt, LOG_WARNING, "File has moved from %s%s to %s",
-                          adr_nologin(opt, urladr()), urlfil(),
-                          url_nologin(opt, mov_url));
+                          adr_nologin(opt, heap_adr(opt, ptr)),
+                          heap_fil(opt, ptr), url_nologin(opt, mov_url));
             if (!opt->mimehtml) {
               inplace_escape_uri(HTS_SIZED(mov_url));
             } else {
@@ -337,8 +344,8 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
 
       // Drop the temp-ref, its partial, and heap->sav so the re-get carries no
       // Range; else back_add rebuilds the same Range and loops.
-      if (back_unserialize_ref(opt, heap(ptr)->adr, heap(ptr)->fil,
-                               &itemback) == 0) {
+      if (back_unserialize_ref(opt, heap_at(opt, ptr)->adr,
+                               heap_at(opt, ptr)->fil, &itemback) == 0) {
         had_partial = 1;
         // best-effort: an orphaned partial cannot re-Range once the ref is gone
         if (fexist_utf8(itemback->url_sav))
@@ -348,29 +355,31 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
         freet(itemback);
       }
       // don't re-record if the ref survived (it would re-Range and loop)
-      ref_gone =
-          url_savename_refname_remove(opt, heap(ptr)->adr, heap(ptr)->fil);
-      if (fexist_utf8(heap(ptr)->sav)) {
+      ref_gone = url_savename_refname_remove(opt, heap_at(opt, ptr)->adr,
+                                             heap_at(opt, ptr)->fil);
+      if (fexist_utf8(heap_at(opt, ptr)->sav)) {
         had_partial = 1;
-        UNLINK(heap(ptr)->sav);
+        UNLINK(heap_at(opt, ptr)->sav);
       }
 
       // Re-get once, only if a partial existed and both Range triggers are
       // gone; a failed removal gives up rather than looping.
-      if (had_partial && ref_gone && !fexist_utf8(heap(ptr)->sav)) {
+      if (had_partial && ref_gone && !fexist_utf8(heap_at(opt, ptr)->sav)) {
         hts_log_print(opt, LOG_DEBUG, "Partial file reget (%s) for %s%s",
-                      r->msg, adr_nologin(opt, urladr()), urlfil());
-        if (hts_record_link(opt, heap(ptr)->adr, heap(ptr)->fil, heap(ptr)->sav,
-                            "", "", NULL)) {
-          heap_top()->testmode = heap(ptr)->testmode;
-          heap_top()->link_import = 0;
-          heap_top()->depth = heap(ptr)->depth;
-          heap_top()->pass2 = hts_max_int(heap(ptr)->pass2, numero_passe);
-          heap_top()->retry = heap(ptr)->retry;
-          heap_top()->refetch_whole = heap(ptr)->refetch_whole;
-          heap_top()->fetch = heap(ptr)->fetch;
-          heap_top()->premier = heap(ptr)->premier;
-          heap_top()->precedent = heap(ptr)->precedent;
+                      r->msg, adr_nologin(opt, heap_adr(opt, ptr)),
+                      heap_fil(opt, ptr));
+        if (hts_record_link(opt, heap_at(opt, ptr)->adr, heap_at(opt, ptr)->fil,
+                            heap_at(opt, ptr)->sav, "", "", NULL)) {
+          heap_top(opt)->testmode = heap_at(opt, ptr)->testmode;
+          heap_top(opt)->link_import = 0;
+          heap_top(opt)->depth = heap_at(opt, ptr)->depth;
+          heap_top(opt)->pass2 =
+              hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
+          heap_top(opt)->retry = heap_at(opt, ptr)->retry;
+          heap_top(opt)->refetch_whole = heap_at(opt, ptr)->refetch_whole;
+          heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
+          heap_top(opt)->premier = heap_at(opt, ptr)->premier;
+          heap_top(opt)->precedent = heap_at(opt, ptr)->precedent;
           *stre->error_ = 1;
           hts_invalidate_link(opt, ptr); // invalidate hashtable entry
         } else {                         // out of memory
@@ -379,7 +388,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
       } else {
         hts_log_print(opt, LOG_WARNING,
                       "Giving up on partial reget (%s) for %s%s", r->msg,
-                      adr_nologin(opt, urladr()), urlfil());
+                      adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
         *stre->error_ = 1;
       }
 
@@ -400,27 +409,31 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
       case STATUSCODE_TIMEOUT:
         if (opt->hostcontrol) { // timeout et retry épuisés
           if ((opt->hostcontrol & HTS_HOSTCONTROL_BAN_TIMEOUT) &&
-              (heap(ptr)->retry <= 0)) {
+              (heap_at(opt, ptr)->retry <= 0)) {
             hts_log_print(opt, LOG_DEBUG, "Link banned: %s%s",
-                          adr_nologin(opt, urladr()), urlfil());
-            host_ban(opt, ptr, sback, jump_identification_const(urladr()));
-            hts_log_print(opt, LOG_DEBUG,
-                          "Info: previous log - link banned: %s%s",
-                          adr_nologin(opt, urladr()), urlfil());
+                          adr_nologin(opt, heap_adr(opt, ptr)),
+                          heap_fil(opt, ptr));
+            host_ban(opt, ptr, sback,
+                     jump_identification_const(heap_adr(opt, ptr)));
+            hts_log_print(
+                opt, LOG_DEBUG, "Info: previous log - link banned: %s%s",
+                adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
           } else
             can_retry = 1;
         } else
           can_retry = 1;
         break;
       case STATUSCODE_SLOW:
-        if ((opt->hostcontrol) && (heap(ptr)->retry <= 0)) { // too slow
+        if ((opt->hostcontrol) && (heap_at(opt, ptr)->retry <= 0)) { // too slow
           if (opt->hostcontrol & HTS_HOSTCONTROL_BAN_SLOW) {
             hts_log_print(opt, LOG_DEBUG, "Link banned: %s%s",
-                          adr_nologin(opt, urladr()), urlfil());
-            host_ban(opt, ptr, sback, jump_identification_const(urladr()));
-            hts_log_print(opt, LOG_DEBUG,
-                          "Info: previous log - link banned: %s%s",
-                          adr_nologin(opt, urladr()), urlfil());
+                          adr_nologin(opt, heap_adr(opt, ptr)),
+                          heap_fil(opt, ptr));
+            host_ban(opt, ptr, sback,
+                     jump_identification_const(heap_adr(opt, ptr)));
+            hts_log_print(
+                opt, LOG_DEBUG, "Info: previous log - link banned: %s%s",
+                adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
           } else
             can_retry = 1;
         } else
@@ -455,37 +468,44 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
          transfer: free, but latched to one per link so an always-unusable
          server cannot loop (#1052). */
       const hts_boolean restart_whole =
-          r->refetch_wholefile && !heap(ptr)->refetch_whole;
+          r->refetch_wholefile && !heap_at(opt, ptr)->refetch_whole;
 
-      if (strcmp(heap(ptr)->fil, "/primary") !=
+      if (strcmp(heap_at(opt, ptr)->fil, "/primary") !=
           0) { // no primary (internal page 0)
         // give up: no free restart left, and no budget (or nothing to retry)
-        if (!restart_whole && ((heap(ptr)->retry <= 0) || (!can_retry))) {
+        if (!restart_whole &&
+            ((heap_at(opt, ptr)->retry <= 0) || (!can_retry))) {
           if ((opt->retry > 0) && (can_retry)) {
             hts_log_print(
                 opt, LOG_ERROR,
                 "\"%s\" (%d) after %d retries at link %s%s (from %s%s)", r->msg,
-                r->statuscode, opt->retry, adr_nologin(opt, urladr()), urlfil(),
-                adr_nologin(opt, heap(heap(ptr)->precedent)->adr),
-                heap(heap(ptr)->precedent)->fil);
+                r->statuscode, opt->retry, adr_nologin(opt, heap_adr(opt, ptr)),
+                heap_fil(opt, ptr),
+                adr_nologin(opt,
+                            heap_at(opt, heap_at(opt, ptr)->precedent)->adr),
+                heap_at(opt, heap_at(opt, ptr)->precedent)->fil);
           } else {
             if (r->statuscode == STATUSCODE_TEST_OK) { // test OK
-              hts_log_print(opt, LOG_INFO, "Test OK at link %s%s (from %s%s)",
-                            adr_nologin(opt, urladr()), urlfil(),
-                            adr_nologin(opt, heap(heap(ptr)->precedent)->adr),
-                            heap(heap(ptr)->precedent)->fil);
+              hts_log_print(
+                  opt, LOG_INFO, "Test OK at link %s%s (from %s%s)",
+                  adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr),
+                  adr_nologin(opt,
+                              heap_at(opt, heap_at(opt, ptr)->precedent)->adr),
+                  heap_at(opt, heap_at(opt, ptr)->precedent)->fil);
             } else {
-              if (strcmp(urlfil(),
+              if (strcmp(heap_fil(opt, ptr),
                          "/robots.txt")) { // ne pas afficher d'infos sur
                                            // robots.txt par défaut
                 hts_log_print(
                     opt, LOG_ERROR, "\"%s\" (%d) at link %s%s (from %s%s)",
-                    r->msg, r->statuscode, adr_nologin(opt, urladr()), urlfil(),
-                    adr_nologin(opt, heap(heap(ptr)->precedent)->adr),
-                    heap(heap(ptr)->precedent)->fil);
+                    r->msg, r->statuscode, adr_nologin(opt, heap_adr(opt, ptr)),
+                    heap_fil(opt, ptr),
+                    adr_nologin(
+                        opt, heap_at(opt, heap_at(opt, ptr)->precedent)->adr),
+                    heap_at(opt, heap_at(opt, ptr)->precedent)->fil);
               } else {
                 hts_log_print(opt, LOG_DEBUG, "No robots.txt rules at %s",
-                              adr_nologin(opt, urladr()));
+                              adr_nologin(opt, heap_adr(opt, ptr)));
               }
             }
           }
@@ -494,13 +514,13 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           // due to the "no connection -> previous restored" hack
           // This prevent the engine from wiping all data if the website has
           // been deleted (or moved) since last time (which is quite annoying)
-          if (heap(ptr)->precedent != 0) {
+          if (heap_at(opt, ptr)->precedent != 0) {
             // ici on teste si on doit enregistrer la page tout de même
             if (opt->errpage) {
               *stre->store_errpage_ = 1;
             }
           } else {
-            if (strcmp(urlfil(), "/robots.txt") != 0) {
+            if (strcmp(heap_fil(opt, ptr), "/robots.txt") != 0) {
               /*
                  This is an error caused by a link entered by the user
                  That is, link(s) entered by user are invalid (404, 500, connect
@@ -518,16 +538,19 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           /* A failed transfer leaves a hole in the mirror where an answered
              error does not, a body cut off after its headers included, and
              robots.txt carries no content to lose. */
-          if (back_transfer_failed(r->statuscode) && !heap(ptr)->testmode &&
-              strcmp(urlfil(), "/robots.txt") != 0) {
+          if (back_transfer_failed(r->statuscode) &&
+              !heap_at(opt, ptr)->testmode &&
+              strcmp(heap_fil(opt, ptr), "/robots.txt") != 0) {
             opt->transport_failures++;
           }
 
           /* No response does not mean the links are gone. Keep this test equal
              to the one that keeps the previous copy (#746). */
-          if (back_transfer_failed(r->statuscode) && !heap(ptr)->testmode &&
-              hts_link_may_carry_links(opt, cache, urladr(), urlfil(),
-                                       savename())) {
+          if (back_transfer_failed(r->statuscode) &&
+              !heap_at(opt, ptr)->testmode &&
+              hts_link_may_carry_links(opt, cache, heap_adr(opt, ptr),
+                                       heap_fil(opt, ptr),
+                                       heap_sav(opt, ptr))) {
             opt->links_unqueued = HTS_TRUE;
           }
 
@@ -538,42 +561,47 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             back_set_retry_after(sback, opt, r->retry_after);
           }
           if (restart_whole) {
-            hts_log_print(opt, LOG_NOTICE,
-                          "Restarting whole file after error %d (%s) at link "
-                          "%s%s (from %s%s)",
-                          r->statuscode, r->msg, adr_nologin(opt, urladr()),
-                          urlfil(),
-                          adr_nologin(opt, heap(heap(ptr)->precedent)->adr),
-                          heap(heap(ptr)->precedent)->fil);
+            hts_log_print(
+                opt, LOG_NOTICE,
+                "Restarting whole file after error %d (%s) at link "
+                "%s%s (from %s%s)",
+                r->statuscode, r->msg, adr_nologin(opt, heap_adr(opt, ptr)),
+                heap_fil(opt, ptr),
+                adr_nologin(opt,
+                            heap_at(opt, heap_at(opt, ptr)->precedent)->adr),
+                heap_at(opt, heap_at(opt, ptr)->precedent)->fil);
           } else {
-            hts_log_print(opt, LOG_NOTICE,
-                          "Retry after error %d (%s) at link %s%s (from %s%s)",
-                          r->statuscode, r->msg, adr_nologin(opt, urladr()),
-                          urlfil(),
-                          adr_nologin(opt, heap(heap(ptr)->precedent)->adr),
-                          heap(heap(ptr)->precedent)->fil);
+            hts_log_print(
+                opt, LOG_NOTICE,
+                "Retry after error %d (%s) at link %s%s (from %s%s)",
+                r->statuscode, r->msg, adr_nologin(opt, heap_adr(opt, ptr)),
+                heap_fil(opt, ptr),
+                adr_nologin(opt,
+                            heap_at(opt, heap_at(opt, ptr)->precedent)->adr),
+                heap_at(opt, heap_at(opt, ptr)->precedent)->fil);
           }
           // re-request the file
-          if (hts_record_link(opt, urladr(), urlfil(), savename(), "", "",
-                              codebase)) {
-            heap_top()->testmode = heap(ptr)->testmode; // mode test?
-            heap_top()->link_import = 0;                // pas mode import
-            heap_top()->depth = heap(ptr)->depth;
-            heap_top()->pass2 = hts_max_int(heap(ptr)->pass2, numero_passe);
-            heap_top()->retry =
-                restart_whole ? heap(ptr)->retry : heap(ptr)->retry - 1;
-            heap_top()->fetch = heap(ptr)->fetch;
-            heap_top()->premier = heap(ptr)->premier;
-            heap_top()->precedent = heap(ptr)->precedent;
+          if (hts_record_link(opt, heap_adr(opt, ptr), heap_fil(opt, ptr),
+                              heap_sav(opt, ptr), "", "", codebase)) {
+            heap_top(opt)->testmode = heap_at(opt, ptr)->testmode; // mode test?
+            heap_top(opt)->link_import = 0; // pas mode import
+            heap_top(opt)->depth = heap_at(opt, ptr)->depth;
+            heap_top(opt)->pass2 =
+                hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
+            heap_top(opt)->retry = restart_whole ? heap_at(opt, ptr)->retry
+                                                 : heap_at(opt, ptr)->retry - 1;
+            heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
+            heap_top(opt)->premier = heap_at(opt, ptr)->premier;
+            heap_top(opt)->precedent = heap_at(opt, ptr)->precedent;
             // refetch whole with no Range, and latch out a second free restart
-            heap_top()->refetch_whole = r->refetch_wholefile;
+            heap_top(opt)->refetch_whole = r->refetch_wholefile;
           } else { // oups erreur, plus de mémoire!!
             return 0;
           }
         }
       } else {
         hts_log_print(opt, LOG_DEBUG, "Info: no robots.txt at %s%s",
-                      adr_nologin(opt, urladr()), urlfil());
+                      adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
       }
       if (!*stre->store_errpage_) {
         if (r->adr) { // désalloc
@@ -798,7 +826,8 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
   hts_apply_live_filters(opt, sback, ptr);
   if (hts_must_wait_socket(opt, sback)) {
     // slot of the current link
-    int b = back_index(opt, sback, urladr(), urlfil(), savename());
+    int b = back_index(opt, sback, heap_adr(opt, ptr), heap_fil(opt, ptr),
+                       heap_sav(opt, ptr));
     int prev = opt->state._hts_in_html_parsing;
 
     if (b < 0)
@@ -852,31 +881,34 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
   int n;
 
   /* This is not supposed to hapen. */
-  if (heap(ptr)->pass2 == -1) {
+  if (heap_at(opt, ptr)->pass2 == -1) {
     hts_log_print(opt, LOG_WARNING, "Link is already ready %s%s",
-                  adr_nologin(opt, urladr()), urlfil());
+                  adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
   }
 
   /* User interaction */
   hts_mirror_process_user_interaction(str, stre);
 
   /* Done while processing user interactions ? */
-  if (heap(ptr)->pass2 == -1) {
+  if (heap_at(opt, ptr)->pass2 == -1) {
     hts_log_print(opt, LOG_DEBUG, "Link is now ready %s%s",
-                  adr_nologin(opt, urladr()), urlfil());
+                  adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
     // We are ready
     return HTS_NEXT_FILE_DONE;
   }
   // si le fichier n'est pas en backing, le mettre..
-  if (!back_exist(str->sback, str->opt, urladr(), urlfil(), savename())) {
-    if (back_add(sback, opt, cache, urladr(), urlfil(), savename(),
-                 heap(heap(ptr)->precedent)->adr,
-                 heap(heap(ptr)->precedent)->fil, heap(ptr)->testmode,
-                 heap(ptr)->refetch_whole, &heap(ptr)->fetch) == -1) {
+  if (!back_exist(str->sback, str->opt, heap_adr(opt, ptr), heap_fil(opt, ptr),
+                  heap_sav(opt, ptr))) {
+    if (back_add(sback, opt, cache, heap_adr(opt, ptr), heap_fil(opt, ptr),
+                 heap_sav(opt, ptr),
+                 heap_at(opt, heap_at(opt, ptr)->precedent)->adr,
+                 heap_at(opt, heap_at(opt, ptr)->precedent)->fil,
+                 heap_at(opt, ptr)->testmode, heap_at(opt, ptr)->refetch_whole,
+                 &heap_at(opt, ptr)->fetch) == -1) {
       printf("PANIC! : Crash adding error, unexpected error found.. [%d]\n",
              __LINE__);
       hts_log_print(opt, LOG_ERROR, "Unexpected backing error for %s%s",
-                    adr_nologin(opt, urladr()), urlfil());
+                    adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
     }
   }
 
@@ -898,7 +930,8 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
       hts_mirror_process_user_interaction(str, stre);
 
       // index du lien actuel
-      b = back_index(opt, sback, urladr(), urlfil(), savename());
+      b = back_index(opt, sback, heap_adr(opt, ptr), heap_fil(opt, ptr),
+                     heap_sav(opt, ptr));
       // Continue to the loop if link still present
       if (b < 0)
         break;
@@ -908,7 +941,8 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
         back_wait(sback, opt, cache, HTS_STAT.stat_timestart);
 
       // Continue to the loop if link still present
-      b = back_index(opt, sback, urladr(), urlfil(), savename());
+      b = back_index(opt, sback, heap_adr(opt, ptr), heap_fil(opt, ptr),
+                     heap_sav(opt, ptr));
       if (b < 0)
         break;
 
@@ -928,7 +962,8 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
         back_fillmax(sback, opt, cache, ptr, numero_passe);
 
       // Continue to the loop if link still present
-      b = back_index(opt, sback, urladr(), urlfil(), savename());
+      b = back_index(opt, sback, heap_adr(opt, ptr), heap_fil(opt, ptr),
+                     heap_sav(opt, ptr));
       if (b < 0)
         break;
 
@@ -949,7 +984,7 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
                     (int) opt->lien_tot);
             fflush(makestat_fp);
             *stre->makestat_total_ = recv;
-            *stre->makestat_lnk_ = heap_top_index();
+            *stre->makestat_lnk_ = heap_top_index(opt);
           }
           if (stre->maketrack_fp != NULL) {
             int i;
@@ -1105,7 +1140,8 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
     if (b < 0) {
       hts_log_print(opt, LOG_DEBUG,
                     "link #%d is ready, no more on the stack, skipping: %s%s..",
-                    ptr, adr_nologin(opt, urladr()), urlfil());
+                    ptr, adr_nologin(opt, heap_adr(opt, ptr)),
+                    heap_fil(opt, ptr));
 
       return HTS_NEXT_FILE_DONE;
     }
@@ -1238,8 +1274,9 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
           /* Recompute filename with MIME type */
           afs->save[0] = '\0';
           /* -1 is an abort, which leaves no name to save under */
-          if (url_savename(afs, former, heap(ptr)->adr, heap(ptr)->fil, opt,
-                           sback, cache, hash, ptr, numero_passe, &back) < 0)
+          if (url_savename(afs, former, heap_at(opt, ptr)->adr,
+                           heap_at(opt, ptr)->fil, opt, sback, cache, hash, ptr,
+                           numero_passe, &back) < 0)
             return -1;
 
           /* Recompute authorization with MIME type */
@@ -1302,9 +1339,9 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
 
           /* Recompute filename with MIME type */
           afs->save[0] = '\0';
-          if (url_savename(afs, former, heap(ptr)->adr, heap(ptr)->fil, opt,
-                           sback, cache, hash, ptr, numero_passe,
-                           &delayed_back) < 0)
+          if (url_savename(afs, former, heap_at(opt, ptr)->adr,
+                           heap_at(opt, ptr)->fil, opt, sback, cache, hash, ptr,
+                           numero_passe, &delayed_back) < 0)
             return -1;
 
           /* Recompute authorization with MIME type */
@@ -1488,9 +1525,9 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
 
                   /* Recompute filename for hash lookup */
                   afs->save[0] = '\0';
-                  if (url_savename(afs, former, heap(ptr)->adr, heap(ptr)->fil,
-                                   opt, sback, cache, hash, ptr, numero_passe,
-                                   &delayed_back) < 0)
+                  if (url_savename(afs, former, heap_at(opt, ptr)->adr,
+                                   heap_at(opt, ptr)->fil, opt, sback, cache,
+                                   hash, ptr, numero_passe, &delayed_back) < 0)
                     return -1;
                 } else if (cookies_changed) {
                   // #15: cookie-wall self-redirect; evict the cached
@@ -1502,9 +1539,9 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                       coucal_remove(cache->cached_tests, key.p);
                   }
                   afs->save[0] = '\0';
-                  if (url_savename(afs, former, heap(ptr)->adr, heap(ptr)->fil,
-                                   opt, sback, cache, hash, ptr, numero_passe,
-                                   &delayed_back) < 0)
+                  if (url_savename(afs, former, heap_at(opt, ptr)->adr,
+                                   heap_at(opt, ptr)->fil, opt, sback, cache,
+                                   hash, ptr, numero_passe, &delayed_back) < 0)
                     return -1;
                   continue_loop = 1;
                 } else {
@@ -1531,9 +1568,9 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
             afs->save[0] = '\0';
             if (pin)
               back_set_pinned(sback, b);
-            named = url_savename(afs, former, heap(ptr)->adr, heap(ptr)->fil,
-                                 opt, sback, cache, hash, ptr, numero_passe,
-                                 &delayed_back);
+            named = url_savename(afs, former, heap_at(opt, ptr)->adr,
+                                 heap_at(opt, ptr)->fil, opt, sback, cache,
+                                 hash, ptr, numero_passe, &delayed_back);
             if (pin)
               back_set_unlocked(sback, b);
             if (named < 0)

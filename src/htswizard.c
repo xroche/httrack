@@ -561,8 +561,8 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
 
   /* Niveau 1: ne pas parser suivant! */
   if (ptr > 0) {
-    if ((heap(ptr)->depth <= 0)
-        || (heap(ptr)->depth <= 1 && !embedded_triggered)) {
+    if ((heap_at(opt, ptr)->depth <= 0) ||
+        (heap_at(opt, ptr)->depth <= 1 && !embedded_triggered)) {
       forbidden_url = 1;        // interdire récupération du lien
       hts_log_print(opt, LOG_DEBUG,
                     "file from too far level ignored at %s : %s",
@@ -580,22 +580,24 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
   // doit-on traiter ce lien?.. vérifier droits de déplacement
   /* --host-alias makes the declared names one address, so a link to another
      name of the same site travels under the same-address rules */
-  meme_adresse = hts_streq_ci(adr, urladr()) ||
-                 hts_host_same_alias(hts_host_alias_rules(opt), adr, urladr(),
-                                     hts_host_alias_collapse_www(opt));
+  meme_adresse =
+      hts_streq_ci(adr, heap_adr(opt, ptr)) ||
+      hts_host_same_alias(hts_host_alias_rules(opt), adr, heap_adr(opt, ptr),
+                          hts_host_alias_collapse_www(opt));
   if (meme_adresse)
     hts_log_print(opt, LOG_DEBUG, "Compare addresses: %s=%s",
-                  adr_nologin(opt, adr), adr_nologin(opt, urladr()));
+                  adr_nologin(opt, adr), adr_nologin(opt, heap_adr(opt, ptr)));
   else
     hts_log_print(opt, LOG_DEBUG, "Compare addresses: %s!=%s",
-                  adr_nologin(opt, adr), adr_nologin(opt, urladr()));
+                  adr_nologin(opt, adr), adr_nologin(opt, heap_adr(opt, ptr)));
   if (meme_adresse) {           // même adresse 
     {                           // tester interdiction de descendre
       // MODIFIE : en cas de remontée puis de redescente, il se pouvait qu'on ne puisse pas atteindre certains fichiers
       // problème: si un fichier est virtuellement accessible via une page mais dont le lien est sur une autre *uniquement*..
       char BIGSTK tempo[HTS_URLMAXSIZE * 2];
       char BIGSTK tempo2[HTS_URLMAXSIZE * 2];
-      const char *const primary_fil = heap(heap(ptr)->premier)->fil;
+      const char *const primary_fil =
+          heap_at(opt, heap_at(opt, ptr)->premier)->fil;
 
       tempo[0] = tempo2[0] = '\0';
 
@@ -603,14 +605,16 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
       // ex: si on descend 2 fois on peut remonter 1 fois
 
       if (lienrelatif(HTS_BUF(tempo), fil, primary_fil) == 0) {
-        if (lienrelatif(HTS_BUF(tempo2), fil, heap(ptr)->fil) == 0) {
+        if (lienrelatif(HTS_BUF(tempo2), fil, heap_at(opt, ptr)->fil) == 0) {
           hts_log_print(opt, LOG_DEBUG,
                         "build relative links to test: %s %s (with %s and %s)",
                         url_nologin(opt, tempo), url_nologin(opt, tempo2),
-                        heap(heap(ptr)->premier)->fil, heap(ptr)->fil);
+                        heap_at(opt, heap_at(opt, ptr)->premier)->fil,
+                        heap_at(opt, ptr)->fil);
 
           // si vient de primary, ne pas tester lienrelatif avec (car host "différent")
-          /*if (heap(heap(ptr)->premier) == 0) {   // vient de primary
+          /*if (heap_at(opt, heap_at(opt, ptr)->premier) == 0) {   // vient de
+             primary
              }
            */
 
@@ -675,11 +679,11 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
         } else {
           hts_log_print(opt, LOG_ERROR,
                         "Error building relative link %s and %s", fil,
-                        heap(ptr)->fil);
+                        heap_at(opt, ptr)->fil);
         }
       } else {
         hts_log_print(opt, LOG_ERROR, "Error building relative link %s and %s",
-                      fil, heap(heap(ptr)->premier)->fil);
+                      fil, heap_at(opt, heap_at(opt, ptr)->premier)->fil);
       }
 
     }                           // tester interdiction de descendre?
@@ -693,7 +697,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
         forbidden_url = 1;
       break;                    // interdicton de sortir au dela de l'adresse
     case HTS_TRAVEL_SAME_DOMAIN: {
-      const int same = travel_same_domain(adr, urladr());
+      const int same = travel_same_domain(adr, heap_adr(opt, ptr));
 
       if (same == 0) {
         if (!opt->wizard) { // mode non wizard
@@ -712,14 +716,14 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
     } break;
     case HTS_TRAVEL_SAME_TLD: {
       size_t i = hts_lastcharoffset(adr);
-      size_t j = hts_lastcharoffset(urladr());
+      size_t j = hts_lastcharoffset(heap_adr(opt, ptr));
 
       while ((i > 0) && (adr[i] != '.'))
         i--;
-      while ((j > 0) && (urladr()[j] != '.'))
+      while ((j > 0) && (heap_adr(opt, ptr)[j] != '.'))
         j--;
       if ((i > 0) && (j > 0)) {
-        if (!hts_streq_ci(adr + i, urladr() + j)) { // !-
+        if (!hts_streq_ci(adr + i, heap_adr(opt, ptr) + j)) { // !-
           if (!opt->wizard) {                    // mode non wizard
             forbidden_url = 1; // pas même .xx
             hts_log_print(opt, LOG_DEBUG,
@@ -813,7 +817,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
           // there is no way yet to tag "external" links, and therefore links that are
           // "weak" (authorized depth < external depth) are just not considered for external
           // hack
-          if (heap(ptr)->depth > opt->extdepth) {
+          if (heap_at(opt, ptr)->depth > opt->extdepth) {
             // *set_prio_to = opt->extdepth + 1;
             *set_prio_to = 1 + (opt->extdepth);
             may_set_prio_to = 0;        // clear may-set flag
@@ -822,7 +826,8 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
             hts_log_print(opt, LOG_DEBUG,
                           "(wizard) forced to accept link (external depth): "
                           "link %s at %s%s",
-                          l, adr_nologin(opt, urladr()), urlfil());
+                          l, adr_nologin(opt, heap_adr(opt, ptr)),
+                          heap_fil(opt, ptr));
           }
         }
       }
@@ -848,7 +853,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
           hts_log_print(
               opt, LOG_DEBUG,
               "(wizard) explicit authorized (%s) link: link %s at %s%s", mdepth,
-              l, adr_nologin(opt, urladr()), urlfil());
+              l, adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
         } else if (jok == -1) { // forbidden
           filters_answer = 1;   // décision prise par les filtres
           question = 0;         // ne pas poser de question:
@@ -857,7 +862,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
           hts_log_print(
               opt, LOG_DEBUG,
               "(wizard) explicit forbidden (%s) link: link %s at %s%s", mdepth,
-              l, adr_nologin(opt, urladr()), urlfil());
+              l, adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
         }                       // sinon on touche à rien
       }
     }
@@ -865,14 +870,14 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
     // vérifier mode mirror links
     if (question) {
       if (opt->mirror_first_page) {     // mode mirror links
-        if (heap(ptr)->precedent == 0) {       // parent=primary!
+        if (heap_at(opt, ptr)->precedent == 0) { // parent=primary!
           forbidden_url = upper_refused = 0;   // authorized
           may_set_prio_to = 0;  // clear may-set flag
           question = 1;         // résolution auto
           force_mirror = 5;     // mirror (5)
-          hts_log_print(opt, LOG_DEBUG,
-                        "(wizard) explicit mirror link: link %s at %s%s", l,
-                        adr_nologin(opt, urladr()), urlfil());
+          hts_log_print(
+              opt, LOG_DEBUG, "(wizard) explicit mirror link: link %s at %s%s",
+              l, adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
         }
       }
     }
@@ -885,7 +890,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
         upper_refused = 0;
         hts_log_print(opt, LOG_DEBUG,
                       "(wizard) ambiguous forbidden link: link %s at %s%s", l,
-                      adr_nologin(opt, urladr()), urlfil());
+                      adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
       }
     }
     // vérifier robots.txt
@@ -914,11 +919,12 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
       if (!forbidden_url) {
         hts_log_print(opt, LOG_DEBUG,
                       "(wizard) shared foreign domain link: link %s at %s%s", l,
-                      adr_nologin(opt, urladr()), urlfil());
+                      adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
       } else {
         hts_log_print(opt, LOG_DEBUG,
                       "(wizard) cancelled foreign domain link: link %s at %s%s",
-                      l, adr_nologin(opt, urladr()), urlfil());
+                      l, adr_nologin(opt, heap_adr(opt, ptr)),
+                      heap_fil(opt, ptr));
       }
     }
 
@@ -1054,17 +1060,17 @@ hts_boolean hts_link_is_foreign_asset(httrackp *opt, int ptr) {
 
   if (ptr <= 0)
     return HTS_FALSE;
-  parent = heap(ptr)->precedent;
+  parent = heap_at(opt, ptr)->precedent;
   /* Seeds hang off the synthetic primary link 0: the user asked for those. */
   if (parent <= 0 || parent >= opt->lien_tot)
     return HTS_FALSE;
-  if (ishtml(opt, heap(ptr)->fil) != 0) /* hypertext, or no telling */
+  if (ishtml(opt, heap_at(opt, ptr)->fil) != 0) /* hypertext, or no telling */
     return HTS_FALSE;
   /* adr carries the scheme and any user:pw@, so compare bare authorities. */
-  host = jump_identification_const(heap(ptr)->adr);
+  host = jump_identification_const(heap_at(opt, ptr)->adr);
   /* an empty host matches no parent, not even an empty one */
-  return *host == '\0' ||
-         !hts_streq_ci(host, jump_identification_const(heap(parent)->adr));
+  return *host == '\0' || !hts_streq_ci(host, jump_identification_const(
+                                                  heap_at(opt, parent)->adr));
 }
 
 // tester taille

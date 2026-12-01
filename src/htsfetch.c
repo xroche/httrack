@@ -454,7 +454,7 @@ void hts_fetch_through(httrackp *opt, hts_fetch_meta *fm, const char *adr) {
     fm->dest = HTS_FETCH_DEST_UNKNOWN;
     return;
   }
-  site = hts_fetch_site_of(heap(fm->initiator)->adr, adr);
+  site = hts_fetch_site_of(heap_at(opt, fm->initiator)->adr, adr);
   if (site > fm->site)
     fm->site = (unsigned char) site;
 }

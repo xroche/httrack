@@ -704,8 +704,8 @@ static int savename_collision_next(hts_buf save, const httrackp *opt,
 static hts_boolean savename_same_link(const httrackp *opt, int i,
                                       const char *normadr,
                                       const char *normfil) {
-  return normadr[0] != '\0' && hts_streq_ci(heap(i)->adr, normadr) &&
-         strcmp(heap(i)->fil, normfil) == 0;
+  return normadr[0] != '\0' && hts_streq_ci(heap_at(opt, i)->adr, normadr) &&
+         strcmp(heap_at(opt, i)->fil, normfil) == 0;
 }
 
 /* Walk the collision names from SAVE until one is free or already this link's,
@@ -728,8 +728,8 @@ static int savename_walk(hts_buf save, const httrackp *opt, hash_struct *hash,
       break;
     if (savename_same_link(opt, i, normadr, normfil)) {
       /* keep its name, whatever its case */
-      if (strcmp(heap(i)->sav, save.p) != 0)
-        strlcpybuff(save.p, heap(i)->sav, save.size);
+      if (strcmp(heap_at(opt, i)->sav, save.p) != 0)
+        strlcpybuff(save.p, heap_at(opt, i)->sav, save.size);
       *same = HTS_TRUE;
       break;
     }
@@ -994,16 +994,18 @@ int url_savename(lien_adrfilsave *const afs,
 
     i = hash_read(hash, normadr, normfil, HASH_STRUCT_ADR_PATH);     // recherche table 1 (adr+fil)
     if (i >= 0) {               // ok, trouvé
-      strcpybuff(afs->save, heap(i)->sav);
+      strcpybuff(afs->save, heap_at(opt, i)->sav);
       return 0;
     }
     i = hash_read(hash, normadr, normfil, HASH_STRUCT_ORIGINAL_ADR_PATH);     // recherche table 2 (former->adr+former->fil)
     if (i >= 0) {               // ok, trouvé
       // copier location moved!
-      strcpybuff(afs->af.adr, heap(i)->adr);
-      strcpybuff(afs->af.fil, heap(i)->fil);
+      strcpybuff(afs->af.adr, heap_at(opt, i)->adr);
+      strcpybuff(afs->af.fil, heap_at(opt, i)->fil);
       // et save
-      strcpybuff(afs->save, heap(i)->sav);  // copier (formé à partir du nouveau lien!)
+      strcpybuff(
+          afs->save,
+          heap_at(opt, i)->sav); // copier (formé à partir du nouveau lien!)
       return 0;
     }
     // look up the other form, with or without the trailing /, in former
@@ -1018,10 +1020,10 @@ int url_savename(lien_adrfilsave *const afs,
                     HASH_STRUCT_ORIGINAL_ADR_PATH); // table 2: former adr+fil
       if (i >= 0) {
         // écraser fil et adr (pas former->fil?????)
-        strcpybuff(afs->af.adr, heap(i)->adr);
-        strcpybuff(afs->af.fil, heap(i)->fil);
+        strcpybuff(afs->af.adr, heap_at(opt, i)->adr);
+        strcpybuff(afs->af.fil, heap_at(opt, i)->fil);
         // écrire save
-        strcpybuff(afs->save, heap(i)->sav);
+        strcpybuff(afs->save, heap_at(opt, i)->sav);
         return 0;
       }
     }
@@ -2095,8 +2097,8 @@ int url_savename(lien_adrfilsave *const afs,
 
     if (i >= 0 && savename_same_link(opt, i, normadr, normfil)) {
       /* the same link: keep its name, whatever its case */
-      if (strcmp(heap(i)->sav, afs->save) != 0)
-        strcpybuff(afs->save, heap(i)->sav);
+      if (strcmp(heap_at(opt, i)->sav, afs->save) != 0)
+        strcpybuff(afs->save, heap_at(opt, i)->sav);
     } else if (i >= 0) {
       /* the naming mode, which decides each name the walk tries */
       const char kind = (char) ('0' + opt->savename_83);
@@ -2113,7 +2115,7 @@ int url_savename(lien_adrfilsave *const afs,
       steps = savename_walk(HTS_BUF(afs->save), opt, hash, normadr, normfil,
                             max_char, kind, jump, &last, &same, &regular);
       if (owner >= 0 && !same) {
-        const char *const name = heap(owner)->sav;
+        const char *const name = heap_at(opt, owner)->sav;
         const int j = hash_read(hash, name, NULL, HASH_STRUCT_FILENAME);
 
         if (!regular) {
@@ -2126,7 +2128,7 @@ int url_savename(lien_adrfilsave *const afs,
         } else if (j >= 0 && savename_same_link(opt, j, normadr, normfil) &&
                    savename_walk_skipped(opt, max_char, first, last, name)) {
           /* a walk name by name would have stopped there */
-          strcpybuff(afs->save, heap(j)->sav);
+          strcpybuff(afs->save, heap_at(opt, j)->sav);
         }
       }
       /* every name this walk passed leads to LAST: let later walks jump */
