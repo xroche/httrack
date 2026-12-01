@@ -1155,6 +1155,21 @@ static hts_boolean back_file_looks_text(FILE *fp, LLint sz) {
   return map[0] == 0 && !map_looks_binary(map, n) ? HTS_TRUE : HTS_FALSE;
 }
 
+/* Does the saved file read as text, so httrack may have rewritten it? */
+static hts_boolean back_saved_looks_text(const char *path) {
+  char catbuff[CATBUFF_SIZE];
+  const LLint sz = fsize_utf8(path);
+  FILE *const fp =
+      sz >= 0 ? FOPEN(fconv(catbuff, sizeof(catbuff), path), "rb") : NULL;
+  hts_boolean text;
+
+  if (fp == NULL)
+    return HTS_FALSE;
+  text = back_file_looks_text(fp, sz);
+  fclose(fp);
+  return text;
+}
+
 /* Escape s for a cache txt index field, into a ring slot of opt. */
 static HTS_RING char *esc_url(httrackp *opt, const char *s) {
   return escape_check_url_addr(
@@ -4905,11 +4920,16 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
         (back[i].r.totalsize < 0 ||
          back[i].r.totalsize == back[i].r.crange_end - resume + 1);
 
+    /* a media list saved as text may be our rewritten or converted copy */
+    const hts_boolean rewritten =
+        is_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav) ||
+        (may_be_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav) &&
+         back_saved_looks_text(back[i].url_sav));
+
     if (sz >= 0 && range_ok) {
       char catbuff[CATBUFF_SIZE];
 
-      if (!is_hypertext_mime(opt, back[i].r.contenttype,
-                             back[i].url_sav)) { // not HTML
+      if (!rewritten) {
         if (opt->getmode & HTS_GETMODE_NONHTML) {
           filenote(&opt->state.strc, back[i].url_sav,
                    NULL); // mark the file as known
@@ -4976,7 +4996,7 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
                     (LLint) sz, back[i].r.crange_start, back[i].r.crange_end,
                     back[i].r.crange);
       /* keep a saved page: the refetch sends no Range and may fail (#581) */
-      if (!is_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav)) {
+      if (!rewritten) {
         (void) !url_savename_refname_remove(opt, back[i].url_adr,
                                             back[i].url_fil);
         UNLINK(back[i].url_sav);
