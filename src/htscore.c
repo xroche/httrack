@@ -1007,10 +1007,10 @@ static void mirror_why(httrackp *opt, char **filters, int filptr) {
   }
 }
 
-/* Append the URLs of the -%L list to primarybuff. HTS_TRUE when a line named
+/* Append the URLs of the -%L list to primarybuff. HTS_FALSE when a line named
    a login bundle that was refused. */
 static hts_boolean seed_append_filelist(httrackp *opt, htsbuff *primarybuff) {
-  hts_boolean bundle_refused = HTS_FALSE;
+  hts_boolean bundles_ok = HTS_TRUE;
   char *filelist_buff = NULL;
   size_t filelist_sz = 0;
   char filelist_errbuf[HTS_STRERROR_SIZE];
@@ -1054,7 +1054,7 @@ static hts_boolean seed_append_filelist(httrackp *opt, htsbuff *primarybuff) {
                       StringBuff(opt->filelist), lineno, bundle_why);
         fprintf(stderr, "\"%s\", line %d: %s\n", StringBuff(opt->filelist),
                 lineno, bundle_why);
-        bundle_refused = HTS_TRUE;
+        bundles_ok = HTS_FALSE;
         continue;
       }
       if (line[0]) {
@@ -1075,7 +1075,7 @@ static hts_boolean seed_append_filelist(httrackp *opt, htsbuff *primarybuff) {
     hts_log_print(opt, LOG_ERROR, "Could not include URL list \"%s\": %s",
                   StringBuff(opt->filelist), filelist_err);
   }
-  return bundle_refused;
+  return bundles_ok;
 }
 
 /* Queue the --sitemap probe for the first start URL in primary. */
@@ -1211,10 +1211,11 @@ static hts_boolean fix_bogus_mime(httrackp *opt, int ptr, htsblk *r) {
   return HTS_FALSE;
 }
 
-/* Check the bytes of a hypertext body: convert UTF-16 to UTF-8, retype a
-   binary one, and blank the NULs the parser cannot handle. */
-static void check_body_chars(httrackp *opt, int ptr, htsblk *r, int *is_binary,
-                             int *error) {
+/* Normalize the bytes of a hypertext body: convert UTF-16 to UTF-8, retype a
+   binary one, and blank the NULs the parser cannot handle. Returns is_binary,
+   or HTS_TRUE when the body turns out binary. */
+static hts_boolean normalize_body_chars(httrackp *opt, int ptr, htsblk *r,
+                                        hts_boolean is_binary, int *error) {
   if (HTTP_IS_OK(r->statuscode) &&
       (is_hypertext_mime(opt, r->contenttype, urlfil()) /* Is HTML or Js, .. */
        || may_be_hypertext_mime(opt, r->contenttype,
@@ -1261,7 +1262,7 @@ static void check_body_chars(httrackp *opt, int ptr, htsblk *r, int *is_binary,
       } else if (map_looks_binary(map, (size_t) r->size) ||
                  ((map[0] > r->size / 100) && (map[0] > 10) &&
                   hts_streq_ci(r->contenttype, HTS_UNKNOWN_MIME))) {
-        *is_binary = 1;
+        is_binary = HTS_TRUE;
         strcpybuff(r->contenttype, "application/octet-stream");
         hts_log_print(opt, LOG_WARNING,
                       "File not parsed, looks like binary: %s%s",
@@ -1269,7 +1270,7 @@ static void check_body_chars(httrackp *opt, int ptr, htsblk *r, int *is_binary,
       }
 
       /* This hack allows you to avoid problems with parsing '\0' characters  */
-      if (!*is_binary && !*error) {
+      if (!is_binary && !*error) {
         for (i = 0; i < r->size; i++) {
           if (r->adr[i] == '\0')
             r->adr[i] = ' ';
@@ -1277,6 +1278,7 @@ static void check_body_chars(httrackp *opt, int ptr, htsblk *r, int *is_binary,
       }
     }
   }
+  return is_binary;
 }
 
 /* Seed a sitemap's <loc> URLs at top level with a full depth budget. */
@@ -1298,7 +1300,7 @@ static void mirror_sitemap_ingest(httrackp *opt, int ptr,
 /* An asset URL on a foreign host that answers an HTML page gets no depth:
    its links are same-host, and would mirror that whole site (#121). */
 static void drop_foreign_asset_depth(httrackp *opt, int ptr, const htsblk *r,
-                                     int is_binary) {
+                                     hts_boolean is_binary) {
   if (!is_binary && heap(ptr)->depth > 0 && is_html_mime_type(r->contenttype) &&
       hts_link_is_foreign_asset(opt, ptr)) {
     hts_log_print(opt, LOG_INFO,
@@ -1313,7 +1315,8 @@ static void drop_foreign_asset_depth(httrackp *opt, int ptr, const htsblk *r,
 
 /* Should the body in r be parsed for links? */
 static hts_boolean mirror_should_parse(httrackp *opt, int ptr, const htsblk *r,
-                                       int is_binary, int store_errpage) {
+                                       hts_boolean is_binary,
+                                       int store_errpage) {
   return !is_binary &&
          ((is_hypertext_mime(opt, r->contenttype,
                              urlfil())) /* Is HTML or Js, .. */
@@ -1953,9 +1956,9 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
     /* load URL file list */
     /* OPTIMIZED for fast load */
-    /* a -%L line named a bad one */
+    /* set when a -%L line named a login bundle that was refused */
     const hts_boolean bundle_refused = StringNotEmpty(opt->filelist) &&
-                                       seed_append_filelist(opt, &primarybuff);
+                                       !seed_append_filelist(opt, &primarybuff);
 
     // the --cookies-file is the whole jar, because the crawl writes it back
     if (opt->accept_cookie && strnotempty(StringBuff(opt->cookies_file))) {
@@ -2054,7 +2057,6 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   /* Send options to callback functions */
   RUN_CALLBACK0(opt, chopt);
 
-  // attendre une certaine heure..
   if (opt->waittime > 0)
     mirror_wait_start_time(opt, sback, &last_info_shell, &makestat_time);
   /* Info for wrappers */
@@ -2102,7 +2104,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   do {
     int error = 0;              // si error alors sauter
     int store_errpage = 0;      // c'est une erreur mais on enregistre le html
-    int is_binary = 0;          // is a binary file
+    hts_boolean is_binary = HTS_FALSE;
     /* body read back from disk (implies is_write=1) */
     hts_boolean is_loaded_from_file = HTS_FALSE;
     char BIGSTK loc[HTS_LOCATION_SIZE]; // redirect target
@@ -2127,8 +2129,6 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
         hts_log_print(opt, LOG_DEBUG, "Wait get: %s%s",
                       adr_nologin(opt, urladr()), urlfil());
-        // ------------------------------------------------------------
-        // DEBUT --RECUPERATION LIEN---
         if (ptr == 0) {         // premier lien à parcourir: lien primaire construit avant
           r.adr = primary;
           primary = NULL;
@@ -2158,10 +2158,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
                 HTS_NEXT_FILE_DONE)
               goto jump_if_done;
           }
-
         }
-        // FIN --RECUPERATION LIEN--- 
-        // ------------------------------------------------------------
 
       } else {                  // lien vide..
         hts_log_print(opt, LOG_WARNING, "Warning, link #%d empty", ptr);
@@ -2193,17 +2190,13 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       // Content-disposition="foo.jpg"
       // --------------------
       if (!error) {
-        if (fix_bogus_mime(opt, ptr, &r))
-          is_binary = 1;
+        is_binary = fix_bogus_mime(opt, ptr, &r);
 
         /* Load file and decode if necessary, before content-binary check. (3.43) */
         if (load_body_from_disk(opt, ptr, &r, store_errpage))
           is_loaded_from_file = HTS_TRUE;
 
-        // ------------------------------------
-        // BOGUS MIME TYPE HACK II (the revenge)
-        // Check if we have a bogus MIME type
-        check_body_chars(opt, ptr, &r, &is_binary, &error);
+        is_binary = normalize_body_chars(opt, ptr, &r, is_binary, &error);
       }
 
       /*
@@ -2249,64 +2242,43 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
           hts_sitemap_pending(opt, urladr(), urlfil()))
         mirror_sitemap_ingest(opt, ptr, &str_base, numero_passe, &r);
 
-      // ------------------------------------------------------
-      // ok, fichier chargé localement
-      // ------------------------------------------------------
-
-      // ------------------------------------------------------
-      // traitement (parsing)
-      // ------------------------------------------------------
-
       drop_foreign_asset_depth(opt, ptr, &r, is_binary);
 
-      // traiter
       if (mirror_should_parse(opt, ptr, &r, is_binary, store_errpage)) {
-        // -- -- -- --
-        // Parsing HTML
-        if (!error) {
-          char page_charset[32];
+        char page_charset[32];
 
-          /* Remove file if being processed */
-          if (is_loaded_from_file) {
-            (void) UNLINK(
-                fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), savename()));
-            is_loaded_from_file = HTS_FALSE;
-          }
+        /* Remove file if being processed */
+        if (is_loaded_from_file) {
+          (void) UNLINK(
+              fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), savename()));
+          is_loaded_from_file = HTS_FALSE;
+        }
 
-          /* Detect charset to convert links into proper UTF8 filenames */
-          detect_page_charset(opt, ptr, &r, HTS_BUF(page_charset));
+        /* Detect charset to convert links into proper UTF8 filenames */
+        detect_page_charset(opt, ptr, &r, HTS_BUF(page_charset));
 
-          /* Info for wrappers */
-          hts_log_print(opt, LOG_INFO, "engine: check-html: %s%s",
-                        adr_nologin(opt, urladr()), urlfil());
-          {
-            char BIGSTK buff_err_msg[1024];
-            htsmoduleStruct BIGSTK str;
-            htsmoduleStructExtended BIGSTK stre;
+        /* Info for wrappers */
+        hts_log_print(opt, LOG_INFO, "engine: check-html: %s%s",
+                      adr_nologin(opt, urladr()), urlfil());
+        {
+          char BIGSTK buff_err_msg[1024];
+          htsmoduleStruct BIGSTK str;
+          htsmoduleStructExtended BIGSTK stre;
 
-            mirror_module_str(&str, &str_base, buff_err_msg, numero_passe, &r);
-            /* NULL when conversion is off, empty when the document declared no
-               charset; the parser tells the two apart */
-            str.page_charset_ = opt->convert_utf8 ? page_charset : NULL;
-            mirror_module_stre(&stre, &stre_base, &r, &error, &store_errpage);
+          mirror_module_str(&str, &str_base, buff_err_msg, numero_passe, &r);
+          /* NULL when conversion is off, empty when the document declared no
+             charset; the parser tells the two apart */
+          str.page_charset_ = opt->convert_utf8 ? page_charset : NULL;
+          mirror_module_stre(&stre, &stre_base, &r, &error, &store_errpage);
 
-            /* Parse */
-            if (htsparse(&str, &stre) != 0) {
-              retcode = -1;
-              goto cleanup;
-            }
+          /* Parse */
+          if (htsparse(&str, &stre) != 0) {
+            retcode = -1;
+            goto cleanup;
           }
         }
-        // Fin parsing HTML
-        // -- -- -- --
-
-      } // si text/html
-      // -- -- --
-      else { // sauver fichier quelconque
-        // -- -- --
-        // sauver fichier
-
-        if (strnotempty(savename()) == 0) {       // pas de chemin de sauvegarde
+      } else {                              // not parsed: save it as it is
+        if (strnotempty(savename()) == 0) { // no save path
           if (strcmp(urlfil(), "/robots.txt") == 0) // robots.txt
             mirror_robots_txt(opt, ptr, &robots, &r);
         } else if (!r.is_write) {
@@ -2316,8 +2288,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
         /* External modules */
         mirror_parse_externals(opt, ptr, &str_base, numero_passe, &r);
-
-      } // text/html ou autre
+      }
 
       /* Post-processing */
       if (fexist_utf8(savename())) {
@@ -2410,10 +2381,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   if (opt->kindex != HTS_KINDEX_OFF)
     index_finish(StringBuff(opt->path_html), opt->kindex);
 
-  // afficher résumé dans log
   if (opt->log != NULL)
     mirror_log_summary(opt, aborted, &cache);
-  // fin afficher résumé dans log
 
   // ending
   usercommand(opt, 0, NULL, NULL, NULL, NULL);

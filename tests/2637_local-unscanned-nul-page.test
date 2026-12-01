@@ -1,0 +1,19 @@
+#!/bin/bash
+# An HTML page stored without a scan, here a -n neighbour past the depth limit,
+# has its NUL bytes saved as spaces, as a scanned page has.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_unscannednul.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+
+printf '<html><body><img src="zero.html"></body></html>\n' >"$tmp/index.html"
+printf '<html><body>left\0right</body></html>\n' >"$tmp/zero.html"
+
+bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
+    --errors 0 \
+    --found zero.html --found zero.html.readme \
+    --file-matches zero.html 'left right' \
+    httrack 'BASEURL/index.html' -r1 -n
