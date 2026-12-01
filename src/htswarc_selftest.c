@@ -1772,6 +1772,7 @@ static int st_warc_wacz(httrackp *opt, int argc, char **argv) {
   return err;
 }
 
+#ifndef _WIN32
 /* Write a one-record WARC with a WACZ package at wpath. */
 static void wacz_close_write(httrackp *opt, const char *wpath) {
   warc_writer *const w = warc_open(opt, wpath);
@@ -1785,6 +1786,7 @@ static void wacz_close_write(httrackp *opt, const char *wpath) {
               0, 0) == 0);
   warc_close(w);
 }
+#endif
 
 /* A re-package whose zipClose fails must leave the previous .wacz in place. */
 static int st_warc_wacz_close(httrackp *opt, int argc, char **argv) {
