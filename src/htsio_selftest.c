@@ -47,8 +47,8 @@ static int st_fsize(httrackp *opt, int argc, char **argv) {
   LLint got, got_utf8, gotp, gone;
   int rc = 0;
 
-  concat(path, sizeof(path), argv[0], "/sparse-5g.bin");
-  concat(absent, sizeof(absent), argv[0], "/no-such-file.bin");
+  assertf(hts_path_join(HTS_BUF(path), argv[0], "/sparse-5g.bin"));
+  assertf(hts_path_join(HTS_BUF(absent), argv[0], "/no-such-file.bin"));
 
   /* sparse: seek past 4GB and write the last byte */
   fp = FOPEN(path, "wb");
@@ -191,9 +191,9 @@ static int st_findsize(httrackp *opt, int argc, char **argv) {
   find_handle h;
   int rc;
 
-  concat(big, sizeof(big), argv[0], "/find-5g.bin");
-  concat(sign, sizeof(sign), argv[0], "/find-6g.bin");
-  concat(small, sizeof(small), argv[0], "/find-small.bin");
+  assertf(hts_path_join(HTS_BUF(big), argv[0], "/find-5g.bin"));
+  assertf(hts_path_join(HTS_BUF(sign), argv[0], "/find-6g.bin"));
+  assertf(hts_path_join(HTS_BUF(small), argv[0], "/find-small.bin"));
 
   rc = st_findsize_make(big, big_expected);
   if (rc == 0)
@@ -1372,8 +1372,8 @@ static int st_renameover(httrackp *opt, int argc, char **argv) {
   char src[HTS_URLMAXSIZE * 2], dst[HTS_URLMAXSIZE * 2];
   int err = 0;
 
-  fconcat(src, sizeof(src), argv[0], "renameover-src.bin");
-  fconcat(dst, sizeof(dst), argv[0], "renameover-dst.bin");
+  assertf(hts_fpath_join(HTS_BUF(src), argv[0], "renameover-src.bin"));
+  assertf(hts_fpath_join(HTS_BUF(dst), argv[0], "renameover-dst.bin"));
 
   (void) UNLINK(src);
   (void) UNLINK(dst);
@@ -1552,8 +1552,7 @@ static int st_refetchbackup(httrackp *opt, int argc, char **argv) {
     fprintf(stderr, "refetchbackup: out of memory\n");
     return 1;
   }
-  /* explicit separator: fconcat() joins without one, which would put the
-     temporary in the parent of the directory under test */
+  /* Add the separator by hand so the temporary lands inside the directory. */
   snprintf(back->url_sav, sizeof(back->url_sav), "%s/refetch.bin", argv[0]);
   snprintf(want, sizeof(want), "%s/~hts-tmp/refetch.bin.bak", argv[0]);
 
@@ -1608,8 +1607,7 @@ static int st_refetchbackup(httrackp *opt, int argc, char **argv) {
     String saved = STRING_EMPTY;
 
     StringCopy(saved, StringBuff(opt->path_log));
-    /* explicit separator, as above: fconcat() joins without one, which would
-       put the reference in a sibling of the directory under test */
+    /* Add the separator by hand so the reference lands inside the directory. */
     StringCopy(opt->path_log, argv[0]);
     StringCat(opt->path_log, "/");
     strcpybuff(back->url_adr, "127.0.0.1");
@@ -1897,7 +1895,7 @@ static int st_findall(httrackp *opt, int argc, char **argv) {
   int rc = 0;
 
   for (i = 0; i < nnames; i++) {
-    concat(path, sizeof(path), argv[0], "/");
+    assertf(hts_path_join(HTS_BUF(path), argv[0], "/"));
     strcatbuff(path, ents[i].name);
 #ifdef _WIN32
     if (mkdir(path) != 0) {

@@ -105,7 +105,7 @@ static int st_warc(httrackp *opt, int argc, char **argv) {
   int seen_a_body = 0, body_occurrences = 0, a2_bodyless = 0, nm_cl_ok = 0;
   static const char a_body[] = "Hello, WARC!\n";
 
-  fconcat(path, sizeof(path), argv[0], "warc-selftest.warc.gz");
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "warc-selftest.warc.gz"));
 
   w = warc_open(opt, path);
   assertf(w != NULL);
@@ -309,7 +309,7 @@ static int st_warc_trunc(httrackp *opt, int argc, char **argv) {
       0x50, 0xc8, 0x2a, 0xcd, 0x2d, 0x28, 0xd6, 0xe3, 0x02, 0x00, 0x5e, 0xb8,
       0xe7, 0x66, 0x3a, 0x00, 0x00, 0x00};
 
-  fconcat(path, sizeof(path), argv[0], "warc-trunc.warc.gz");
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "warc-trunc.warc.gz"));
   w = warc_open(opt, path);
   assertf(w != NULL);
   assertf(
@@ -387,7 +387,7 @@ static int st_warc_ftp(httrackp *opt, int argc, char **argv) {
                              "FTP payload"
                              "\x02\x03";
 
-  fconcat(path, sizeof(path), argv[0], "warc-ftp.warc.gz");
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "warc-ftp.warc.gz"));
   w = warc_open(opt, path);
   assertf(w != NULL);
   assertf(warc_write_resource(
@@ -472,8 +472,8 @@ static int st_warc_fields(httrackp *opt, int argc, char **argv) {
   const hts_boolean saved_cdx = opt->warc_cdx;
   int err = 0, nresource = 0, nrevisit = 0;
 
-  fconcat(path, sizeof(path), argv[0], "warc-fields.warc.gz");
-  fconcat(cpath, sizeof(cpath), argv[0], "warc-fields.cdx");
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "warc-fields.warc.gz"));
+  assertf(hts_fpath_join(HTS_BUF(cpath), argv[0], "warc-fields.cdx"));
   opt->warc_cdx = 1;
   w = warc_open(opt, path);
   assertf(w != NULL);
@@ -566,7 +566,7 @@ static int st_warc_rotate(httrackp *opt, int argc, char **argv) {
     rng ^= rng << 5;
     body[j] = (unsigned char) (rng >> 24);
   }
-  fconcat(path, sizeof(path), argv[0], "warc-rot.warc.gz");
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "warc-rot.warc.gz"));
   saved_max = opt->warc_max_size;
   opt->warc_max_size =
       1000; /* a couple records per segment => several segments */
@@ -592,7 +592,7 @@ static int st_warc_rotate(httrackp *opt, int argc, char **argv) {
     const unsigned char *p, *pend;
     int first = 1;
     snprintf(fname, sizeof(fname), "warc-rot-%05d.warc.gz", i);
-    fconcat(seg, sizeof(seg), argv[0], fname);
+    assertf(hts_fpath_join(HTS_BUF(seg), argv[0], fname));
     data = (unsigned char *) st_slurp(seg, &data_len);
     if (data == NULL)
       break; /* past the last segment */
@@ -645,7 +645,7 @@ static int st_warc_verbatim(httrackp *opt, int argc, char **argv) {
       0x50, 0xc8, 0x2a, 0xcd, 0x2d, 0x28, 0xd6, 0xe3, 0x02, 0x00, 0x5e, 0xb8,
       0xe7, 0x66, 0x3a, 0x00, 0x00, 0x00};
 
-  fconcat(path, sizeof(path), argv[0], "warc-verbatim.warc.gz");
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "warc-verbatim.warc.gz"));
 
   w = warc_open(opt, path);
   assertf(w != NULL);
@@ -811,7 +811,7 @@ static int st_warc_offset(httrackp *opt, int argc, char **argv) {
   size_t i;
   size_t wide = 0; /* offsets measured past what a 32-bit tell could hold */
 
-  fconcat(path, sizeof(path), argv[0], "warc-offset.bin");
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "warc-offset.bin"));
   fp = FOPEN(fconv(catbuff, sizeof(catbuff), path), "wb");
   if (fp == NULL) {
     fprintf(stderr, "warc-offset: cannot create '%s': %s\n", path,
@@ -1016,8 +1016,8 @@ static int st_warc_cdx(httrackp *opt, int argc, char **argv) {
   const char *lp, *cend;
   char prev[2048];
 
-  fconcat(wpath, sizeof(wpath), argv[0], "warc-cdx.warc.gz");
-  fconcat(cpath, sizeof(cpath), argv[0], "warc-cdx.cdx");
+  assertf(hts_fpath_join(HTS_BUF(wpath), argv[0], "warc-cdx.warc.gz"));
+  assertf(hts_fpath_join(HTS_BUF(cpath), argv[0], "warc-cdx.cdx"));
   saved_cdx = opt->warc_cdx;
   opt->warc_cdx = 1;
   w = warc_open(opt, wpath);
@@ -1152,8 +1152,8 @@ static int st_warc_cdx_utf8(httrackp *opt, int argc, char **argv) {
   int err = 0, nlines = 0, nescaped = 0, nverbatim = 0;
   const char *lp, *cend;
 
-  fconcat(wpath, sizeof(wpath), argv[0], "warc-cdx-utf8.warc.gz");
-  fconcat(cpath, sizeof(cpath), argv[0], "warc-cdx-utf8.cdx");
+  assertf(hts_fpath_join(HTS_BUF(wpath), argv[0], "warc-cdx-utf8.warc.gz"));
+  assertf(hts_fpath_join(HTS_BUF(cpath), argv[0], "warc-cdx-utf8.cdx"));
   saved_cdx = opt->warc_cdx;
   opt->warc_cdx = HTS_TRUE;
   w = warc_open(opt, wpath);
@@ -1276,15 +1276,15 @@ static int st_warc_cdx_errors(httrackp *opt, int argc, char **argv) {
   hts_set_log_vprint_callback(st_cdx_log_cb);
 
   /* No previous archive and nothing indexed: nothing on disk went stale. */
-  fconcat(path, sizeof(path), argv[0], "cdxerr-first.warc.gz");
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "cdxerr-first.warc.gz"));
   w = warc_open(opt, path);
   assertf(w != NULL);
   warc_close(w);
   err |= st_cdx_logged("first run", NULL);
 
   /* This run replaced an archive, so the old index is stale. */
-  fconcat(path, sizeof(path), argv[0], "cdxerr-prev.warc.gz");
-  fconcat(cdx, sizeof(cdx), argv[0], "cdxerr-prev.cdx");
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "cdxerr-prev.warc.gz"));
+  assertf(hts_fpath_join(HTS_BUF(cdx), argv[0], "cdxerr-prev.cdx"));
   st_cdx_leave(path, "previous archive");
   st_cdx_leave(cdx, "com,example)/ 20240101000000 {}\n");
   w = warc_open(opt, path);
@@ -1293,8 +1293,8 @@ static int st_warc_cdx_errors(httrackp *opt, int argc, char **argv) {
   err |= st_cdx_logged("swap over a previous archive", stale);
 
   /* The mirror case clobbers the archive in place, so its index is stale. */
-  fconcat(path, sizeof(path), argv[0], "cdxerr-abort.warc.gz");
-  fconcat(cdx, sizeof(cdx), argv[0], "cdxerr-abort.cdx");
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "cdxerr-abort.warc.gz"));
+  assertf(hts_fpath_join(HTS_BUF(cdx), argv[0], "cdxerr-abort.cdx"));
   st_cdx_leave(cdx, "com,example)/ 20240101000000 {}\n");
   w = warc_open(opt, path);
   assertf(w != NULL);
@@ -1303,7 +1303,7 @@ static int st_warc_cdx_errors(httrackp *opt, int argc, char **argv) {
   err |= st_cdx_logged("abandoned in-place run", stale);
 
   /* With no index left behind, no message may name it. */
-  fconcat(path, sizeof(path), argv[0], "cdxerr-abort-noidx.warc.gz");
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "cdxerr-abort-noidx.warc.gz"));
   w = warc_open(opt, path);
   assertf(w != NULL);
   opt->state.warc = w;
@@ -1311,8 +1311,8 @@ static int st_warc_cdx_errors(httrackp *opt, int argc, char **argv) {
   err |= st_cdx_logged("abandoned run with no index", NULL);
 
   /* An archive that never opened leaves its index valid. */
-  fconcat(path, sizeof(path), argv[0], "cdxerr-noopen.warc.gz");
-  fconcat(cdx, sizeof(cdx), argv[0], "cdxerr-noopen.cdx");
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "cdxerr-noopen.warc.gz"));
+  assertf(hts_fpath_join(HTS_BUF(cdx), argv[0], "cdxerr-noopen.cdx"));
   st_cdx_leave(cdx, "com,example)/ 20240101000000 {}\n");
   if (MKDIR(path) != 0 && errno != EEXIST) {
     fprintf(stderr, "warc-cdx-errors: mkdir %s failed: %s\n", path,
@@ -1324,8 +1324,8 @@ static int st_warc_cdx_errors(httrackp *opt, int argc, char **argv) {
   }
 
   /* The index path cannot be opened at all. */
-  fconcat(path, sizeof(path), argv[0], "cdxerr-fopen.warc.gz");
-  fconcat(cdx, sizeof(cdx), argv[0], "cdxerr-fopen.cdx");
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "cdxerr-fopen.warc.gz"));
+  assertf(hts_fpath_join(HTS_BUF(cdx), argv[0], "cdxerr-fopen.cdx"));
   if (MKDIR(cdx) != 0 && errno != EEXIST) {
     fprintf(stderr, "warc-cdx-errors: mkdir %s failed: %s\n", cdx,
             strerror(errno));
@@ -1341,8 +1341,8 @@ static int st_warc_cdx_errors(httrackp *opt, int argc, char **argv) {
 #ifndef _WIN32
   /* /dev/full fails a small index at fclose and a large one earlier. */
   if (access("/dev/full", W_OK) == 0) {
-    fconcat(path, sizeof(path), argv[0], "cdxerr-short.warc.gz");
-    fconcat(cdx, sizeof(cdx), argv[0], "cdxerr-short.cdx");
+    assertf(hts_fpath_join(HTS_BUF(path), argv[0], "cdxerr-short.warc.gz"));
+    assertf(hts_fpath_join(HTS_BUF(cdx), argv[0], "cdxerr-short.cdx"));
     (void) UNLINK(cdx);
     if (symlink("/dev/full", cdx) != 0) {
       fprintf(stderr, "warc-cdx-errors: symlink %s failed: %s\n", cdx,
@@ -1355,8 +1355,8 @@ static int st_warc_cdx_errors(httrackp *opt, int argc, char **argv) {
       warc_close(w);
       err |= st_cdx_logged("index lost at fclose", unwritable);
 
-      fconcat(path, sizeof(path), argv[0], "cdxerr-partial.warc.gz");
-      fconcat(cdx, sizeof(cdx), argv[0], "cdxerr-partial.cdx");
+      assertf(hts_fpath_join(HTS_BUF(path), argv[0], "cdxerr-partial.warc.gz"));
+      assertf(hts_fpath_join(HTS_BUF(cdx), argv[0], "cdxerr-partial.cdx"));
       (void) UNLINK(cdx);
       if (symlink("/dev/full", cdx) != 0) {
         fprintf(stderr, "warc-cdx-errors: symlink %s failed: %s\n", cdx,
@@ -1493,10 +1493,10 @@ static int st_warc_disk_case(httrackp *opt, const char *dir) {
   int err = 0;
 
   assertf(back != NULL);
-  fconcat(path, sizeof(path), dir, "teardown-disk.warc");
+  assertf(hts_fpath_join(HTS_BUF(path), dir, "teardown-disk.warc"));
   (void) UNLINK(fconv(catbuff, sizeof(catbuff), path));
   StringCopy(opt->warc_file, path);
-  fconcat(back->url_sav, sizeof(back->url_sav), dir, "teardown-disk.html");
+  assertf(hts_fpath_join(HTS_BUF(back->url_sav), dir, "teardown-disk.html"));
   fp = FOPEN(fconv(catbuff, sizeof(catbuff), back->url_sav), "wb");
   assertf(fp != NULL);
   assertf(fwrite(body, 1, sizeof(body) - 1, fp) == sizeof(body) - 1);
@@ -1532,9 +1532,9 @@ static int st_warc_teardown(httrackp *opt, int argc, char **argv) {
   saved_state = opt->state.warc;
   strlcpybuff(saved_file, StringBuff(opt->warc_file), sizeof(saved_file));
 
-  fconcat(path, sizeof(path), argv[0], "teardown-close.warc");
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "teardown-close.warc"));
   err += st_warc_teardown_case(opt, "close", path, HTS_FALSE);
-  fconcat(path, sizeof(path), argv[0], "teardown-abort.warc");
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "teardown-abort.warc"));
   err += st_warc_teardown_case(opt, "abort", path, HTS_TRUE);
   err += st_warc_disk_case(opt, argv[0]);
 
@@ -1589,9 +1589,9 @@ static int st_warc_wacz(httrackp *opt, int argc, char **argv) {
   int have_archive = 0, have_index = 0, all_store = 1;
   LLint good_size;
 
-  fconcat(wpath, sizeof(wpath), argv[0], "warc-wacz.warc.gz");
-  fconcat(waczpath, sizeof(waczpath), argv[0], "warc-wacz.wacz");
-  fconcat(cdxpath, sizeof(cdxpath), argv[0], "warc-wacz.cdx");
+  assertf(hts_fpath_join(HTS_BUF(wpath), argv[0], "warc-wacz.warc.gz"));
+  assertf(hts_fpath_join(HTS_BUF(waczpath), argv[0], "warc-wacz.wacz"));
+  assertf(hts_fpath_join(HTS_BUF(cdxpath), argv[0], "warc-wacz.cdx"));
   saved_cdx = opt->warc_cdx;
   saved_wacz = opt->warc_wacz;
   opt->warc_cdx = 1;
@@ -1796,7 +1796,7 @@ static hts_boolean sf_try_put(const char *dir, const char *rel, hts_span data) {
   char catbuff[CATBUFF_SIZE];
   FILE *fp;
 
-  fconcat(path, sizeof(path), dir, rel);
+  assertf(hts_fpath_join(HTS_BUF(path), dir, rel));
   structcheck_utf8(path);
   fp = FOPEN(fconv(catbuff, sizeof(catbuff), path), "wb");
   if (fp == NULL)
@@ -2123,9 +2123,9 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
   sf_err = 0;
   /* just outside the mirror */
   sf_put(argv[0], "escape.png", hts_span_at(sf_png, SF_PNG_LEN));
-  fconcat(root, sizeof(root), argv[0], "mirror/");
+  assertf(hts_fpath_join(HTS_BUF(root), argv[0], "mirror/"));
   sf_fixture(opt, root);
-  fconcat(page, sizeof(page), root, "page.html");
+  assertf(hts_fpath_join(HTS_BUF(page), root, "page.html"));
 
   /* Cap between the small assets and big.png. */
   opt->single_file_max_size = 1024;
@@ -2262,7 +2262,7 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
     char BIGSTK wide[HTS_URLMAXSIZE * 2];
     char *before, *after;
 
-    fconcat(wide, sizeof(wide), root, "wide.html");
+    assertf(hts_fpath_join(HTS_BUF(wide), root, "wide.html"));
     before = readfile_utf8(wide);
     assertf(before != NULL);
     sf_check(!singlefile_rewrite_file(opt, root, wide),
@@ -2280,7 +2280,7 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
     char BIGSTK deep[HTS_URLMAXSIZE * 2];
     char *dout, *dcss;
 
-    fconcat(deep, sizeof(deep), root, "deep/sub/page.html");
+    assertf(hts_fpath_join(HTS_BUF(deep), root, "deep/sub/page.html"));
     sf_check(singlefile_rewrite_file(opt, root, deep),
              "deep page not rewritten");
     dout = readfile_utf8(deep);
@@ -2304,9 +2304,9 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
   freet(out);
 
   /* Same page, a cap above big.png: it now inlines. */
-  fconcat(root, sizeof(root), argv[0], "mirror2/");
+  assertf(hts_fpath_join(HTS_BUF(root), argv[0], "mirror2/"));
   sf_fixture(opt, root);
-  fconcat(page, sizeof(page), root, "page.html");
+  assertf(hts_fpath_join(HTS_BUF(page), root, "page.html"));
   opt->single_file_max_size = 1024 * 1024;
   sf_check(singlefile_rewrite_file(opt, root, page),
            "raised-cap pass changed nothing");
@@ -2317,9 +2317,9 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
   freet(out);
 
   /* Nothing inlines, so the rewriter's output must be byte transparent. */
-  fconcat(root, sizeof(root), argv[0], "mirror3/");
+  assertf(hts_fpath_join(HTS_BUF(root), argv[0], "mirror3/"));
   sf_fixture(opt, root);
-  fconcat(page, sizeof(page), root, "page.html");
+  assertf(hts_fpath_join(HTS_BUF(page), root, "page.html"));
   opt->single_file_max_size = 1;
   /* The page is still rewritten: nothing inlines, but the marks must go. */
   sf_check(singlefile_rewrite_file(opt, root, page),
@@ -2486,10 +2486,10 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
     size_t css_len;
     String small = STRING_EMPTY, large = STRING_EMPTY, bomb = STRING_EMPTY;
 
-    fconcat(root, sizeof(root), argv[0], "bomb/");
+    assertf(hts_fpath_join(HTS_BUF(root), argv[0], "bomb/"));
     css_len = sf_put_marked(opt, root, "b.css",
                             hts_span_at(bomb_css, sizeof(bomb_css) - 1));
-    fconcat(page, sizeof(page), root, "page.html");
+    assertf(hts_fpath_join(HTS_BUF(page), root, "page.html"));
     opt->single_file_max_size = 1024 * 1024;
     StringClear(small);
     StringClear(large);
