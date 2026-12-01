@@ -2959,10 +2959,11 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
     }
     // test "fast header" cache ; that is, tests we did that lead to 3XX/4XX/5XX response codes
     if (cache->cached_tests != NULL) {
+      const hts_buf key = OPT_GET_HTS_BUF(opt);
       intptr_t ptr = 0;
 
-      if (coucal_read(cache->cached_tests,
-        concat(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), adr, fil), &ptr)) {       // gotcha
+      if (cache_url_key(key, adr, fil) &&
+          coucal_read(cache->cached_tests, key.p, &ptr)) {
         if (ptr != 0) {
           char *text = (char *) ptr;
           char *lf = strchr(text, '\n');
