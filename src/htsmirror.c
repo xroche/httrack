@@ -1473,11 +1473,12 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                 } else if (cookies_changed) {
                   // #15: cookie-wall self-redirect; evict the cached
                   // fast-header so the re-issue refetches with the cookie.
-                  if (cache->cached_tests != NULL)
-                    coucal_remove(cache->cached_tests,
-                                  concat(OPT_GET_BUFF(opt),
-                                         OPT_GET_BUFF_SIZE(opt), afs->af.adr,
-                                         afs->af.fil));
+                  if (cache->cached_tests != NULL) {
+                    const hts_buf key = OPT_GET_HTS_BUF(opt);
+
+                    if (cache_url_key(key, afs->af.adr, afs->af.fil))
+                      coucal_remove(cache->cached_tests, key.p);
+                  }
                   afs->save[0] = '\0';
                   if (url_savename(afs, former, heap(ptr)->adr, heap(ptr)->fil,
                                    opt, sback, cache, hash, ptr, numero_passe,

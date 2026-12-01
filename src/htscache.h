@@ -63,6 +63,11 @@ typedef struct cache_back cache_back;
 typedef struct htsblk htsblk;
 #endif
 
+/* Writes adr then fil into key, adding no '/'. Returns FALSE and empties key
+   if they do not fit. */
+HTS_CHECK_RESULT hts_boolean cache_url_key(hts_buf key, const char *adr,
+                                           const char *fil);
+
 // cache
 void cache_mayadd(httrackp * opt, cache_back * cache, htsblk * r,
                   const char *url_adr, const char *url_fil,
