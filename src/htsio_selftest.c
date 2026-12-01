@@ -47,8 +47,8 @@ static int st_fsize(httrackp *opt, int argc, char **argv) {
   LLint got, got_utf8, gotp, gone;
   int rc = 0;
 
-  concat(path, sizeof(path), argv[0], "/sparse-5g.bin");
-  concat(absent, sizeof(absent), argv[0], "/no-such-file.bin");
+  assertf(hts_path_join(HTS_BUF(path), argv[0], "/sparse-5g.bin"));
+  assertf(hts_path_join(HTS_BUF(absent), argv[0], "/no-such-file.bin"));
 
   /* sparse: seek past 4GB and write the last byte */
   fp = FOPEN(path, "wb");
@@ -191,9 +191,9 @@ static int st_findsize(httrackp *opt, int argc, char **argv) {
   find_handle h;
   int rc;
 
-  concat(big, sizeof(big), argv[0], "/find-5g.bin");
-  concat(sign, sizeof(sign), argv[0], "/find-6g.bin");
-  concat(small, sizeof(small), argv[0], "/find-small.bin");
+  assertf(hts_path_join(HTS_BUF(big), argv[0], "/find-5g.bin"));
+  assertf(hts_path_join(HTS_BUF(sign), argv[0], "/find-6g.bin"));
+  assertf(hts_path_join(HTS_BUF(small), argv[0], "/find-small.bin"));
 
   rc = st_findsize_make(big, big_expected);
   if (rc == 0)
@@ -1169,14 +1169,14 @@ static hts_boolean st_fill_path(hts_buf path, size_t want_len,
   return HTS_TRUE;
 }
 
-/* The concat() half passed, but this system refuses a 2047-byte path. */
+/* The join half passed, but this system refuses a 2047-byte path. */
 static int st_fullpath_skip(void) {
-  printf("fullpath: concat OK, path too long for this system\n");
+  printf("fullpath: join OK, path too long for this system\n");
   return 0;
 }
 
-/* -#test=fullpath <dir>: concat() keeps a string that fills its buffer, and
-   filecreate()/fileappend() keep a save path that fills theirs and refuse,
+/* -#test=fullpath <dir>: hts_path_join() keeps a string that fills its buffer,
+   and filecreate()/fileappend() keep a save path that fills theirs and refuse,
    without aborting, one byte more. */
 static int st_fullpath(httrackp *opt, int argc, char **argv) {
   static const char payload[] = "fullpath";
@@ -1186,18 +1186,19 @@ static int st_fullpath(httrackp *opt, int argc, char **argv) {
   char canary[13];
   FILE *fp;
 
-  assertf(strcmp(concat(small, sizeof(small), "abcdefghijk", NULL),
-                 "abcdefghijk") == 0);
-  assertf(strcmp(concat(small, sizeof(small), "abcde", "fghijk"),
-                 "abcdefghijk") == 0);
+  assertf(hts_path_join(HTS_BUF(small), "abcdefghijk", NULL));
+  assertf(strcmp(small, "abcdefghijk") == 0);
+  assertf(hts_path_join(HTS_BUF(small), "abcde/", "fghij"));
+  assertf(strcmp(small, "abcde/fghij") == 0);
   assertf(strcmp(fconv(small, sizeof(small), "abcdefghijk"), "abcdefghijk") ==
           0);
-  assertf(concat(small, sizeof(small), "abcdefghijkl", NULL)[0] == '\0');
-  /* a fits and b is one byte over: b is refused, canary[12] stays poisoned */
+  assertf(!hts_path_join(HTS_BUF(small), "abcdefghijkl", NULL));
+  assertf(small[0] == '\0');
+  /* one byte over: the whole join is refused, canary[12] stays poisoned */
   memset(canary, 'X', sizeof(canary));
-  assertf(strcmp(concat(canary, sizeof(canary) - 1, "abcde", "fghijkl"),
-                 "abcde") == 0);
-  assertf(canary[sizeof(canary) - 1] == 'X');
+  assertf(!hts_path_join(hts_buf_at(canary, sizeof(canary) - 1), "abcde/",
+                         "fghijk"));
+  assertf(canary[0] == '\0' && canary[sizeof(canary) - 1] == 'X');
 
   if (!st_fill_path(HTS_BUF(path), HTS_URLMAXSIZE * 2 - 1, argv[0])) {
 #ifdef __GNU__
@@ -1372,8 +1373,8 @@ static int st_renameover(httrackp *opt, int argc, char **argv) {
   char src[HTS_URLMAXSIZE * 2], dst[HTS_URLMAXSIZE * 2];
   int err = 0;
 
-  fconcat(src, sizeof(src), argv[0], "renameover-src.bin");
-  fconcat(dst, sizeof(dst), argv[0], "renameover-dst.bin");
+  assertf(hts_fpath_join(HTS_BUF(src), argv[0], "renameover-src.bin"));
+  assertf(hts_fpath_join(HTS_BUF(dst), argv[0], "renameover-dst.bin"));
 
   (void) UNLINK(src);
   (void) UNLINK(dst);
@@ -1897,7 +1898,7 @@ static int st_findall(httrackp *opt, int argc, char **argv) {
   int rc = 0;
 
   for (i = 0; i < nnames; i++) {
-    concat(path, sizeof(path), argv[0], "/");
+    assertf(hts_path_join(HTS_BUF(path), argv[0], "/"));
     strcatbuff(path, ents[i].name);
 #ifdef _WIN32
     if (mkdir(path) != 0) {
@@ -1968,7 +1969,7 @@ const struct selftest_entry selftests_io[] = {
     {"filesave", "<doomed-save> <control-save>",
      "filesave() reports a failing close, errno intact", st_filesave},
     {"fullpath", "<dir>",
-     "concat() and filecreate() keep a string that fills the buffer",
+     "hts_path_join() and filecreate() keep a string that fills the buffer",
      st_fullpath},
     {"topindex", "[dir]",
      "hts_buildtopindex charset handling of a non-ASCII project dir",

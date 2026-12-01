@@ -227,8 +227,8 @@ static int disk_fallback_selftest(httrackp *opt) {
 
   /* a DOS-ified X-Save loses the path_html_utf8 prefix the reader matches on,
      and gets re-rooted as a pre-3.40 relative path; fconv() only on access */
-  concat(save, sizeof(save), StringBuff(opt->path_html_utf8),
-         "example.com/blob.bin");
+  assertf(hts_path_join(HTS_BUF(save), StringBuff(opt->path_html_utf8),
+                        "example.com/blob.bin"));
 
   /* write only the header (X-In-Cache: 0); the body stays on disk */
   selftest_open_for_write(&cache, opt);
@@ -321,8 +321,9 @@ static int broken_ref_selftest(httrackp *opt) {
   entry = calloct(1, sizeof(lien_back));
   strcpybuff(entry->url_adr, adr);
   strcpybuff(entry->url_fil, fil);
-  concat(entry->url_sav, sizeof(entry->url_sav),
-         StringBuff(opt->path_html_utf8), "example.com/interrupted.html");
+  assertf(hts_path_join(HTS_BUF(entry->url_sav),
+                        StringBuff(opt->path_html_utf8),
+                        "example.com/interrupted.html"));
   hts_init_htsblk(&entry->r);
   entry->r.statuscode = 200;
   entry->r.size = (LLint) (sizeof(body) - 1);
@@ -498,7 +499,7 @@ static int cache_write_failure_selftest(httrackp *opt, const char *dir) {
   int phase;
 
   gen_body(hts_buf_at(body, body_len), 1 /* incompressible */);
-  fconcat(path, sizeof(path), dir, "/wfail.zip");
+  assertf(hts_fpath_join(HTS_BUF(path), dir, "/wfail.zip"));
 
   /* phase 0: fatal errno (ENOSPC) aborts at once; phase 1: persistent EIO
      drops entries until the streak caps out, then aborts. */
@@ -787,6 +788,7 @@ static int fast_header_selftest(httrackp *opt, const char *location) {
   const char *const adr = "example.com";
   const char *const fil = "/moved-fast";
   cache_back cache;
+  char key[64];
   htsblk r;
   char *locbuf = malloct(HTS_LOCATION_SIZE);
   char *want = malloct(HTS_LOCATION_SIZE + 32);
@@ -810,9 +812,8 @@ static int fast_header_selftest(httrackp *opt, const char *location) {
 
   snprintf(want, HTS_LOCATION_SIZE + 32, "%d\n%s", (int) r.statuscode,
            location);
-  if (!coucal_read(cache.cached_tests,
-                   concat(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), adr, fil),
-                   &stored)) {
+  assertf(hts_buf_printf(HTS_BUF(key), "%s%s", adr, fil));
+  if (!coucal_read(cache.cached_tests, key, &stored)) {
     fprintf(stderr, "%s: fast-header: nothing recorded for %s%s\n",
             selftest_tag, adr, fil);
     fail++;
@@ -1767,8 +1768,8 @@ static void corrupt_build_disk(httrackp *opt) {
   remove(reconcile_st_path(opt, "hts-cache/new.zip"));
   remove(reconcile_st_path(opt, "hts-cache/old.zip"));
   /* X-Save stored verbatim: see disk_fallback_selftest */
-  concat(save, sizeof(save), StringBuff(opt->path_html_utf8),
-         CORRUPT_ADR "/victim.bin");
+  assertf(hts_path_join(HTS_BUF(save), StringBuff(opt->path_html_utf8),
+                        CORRUPT_ADR "/victim.bin"));
   selftest_open_for_write(&cache, opt);
   store_entry(opt, &cache, CORRUPT_ADR, "/canary.html", "canary.html", 200,
               "OK", "text/html", "utf-8", "", "", "", "",
@@ -1947,8 +1948,8 @@ static int corrupt_expect_victim_to_disk(httrackp *opt, const char *wantmsg,
   char BIGSTK loc[HTS_URLMAXSIZE * 2];
   int fail = 0;
 
-  concat(save, sizeof(save), StringBuff(opt->path_html_utf8),
-         CORRUPT_ADR "/victim.bin");
+  assertf(hts_path_join(HTS_BUF(save), StringBuff(opt->path_html_utf8),
+                        CORRUPT_ADR "/victim.bin"));
   selftest_open_for_read(&cache, opt);
   loc[0] = '\0';
   v = cache_readex(opt, &cache, CORRUPT_ADR, "/victim.bin", save, HTS_BUF(loc),
@@ -2640,8 +2641,7 @@ static int cache_savename_bounds_selftest(httrackp *opt, const char *dir) {
   char BIGSTK writepath[HTS_URLMAXSIZE * 2];
   char BIGSTK save[HTS_URLMAXSIZE * 2];
   char BIGSTK flat_save[HTS_URLMAXSIZE * 2];
-  /* concat() refuses a result that only just fits, and the longest expected
-     name here is exactly SAVEBOUNDS_CAP - 1 bytes */
+  /* room past the longest expected name, SAVEBOUNDS_CAP - 1 bytes */
   char BIGSTK expected[SAVEBOUNDS_CAP + 8];
 
   selftest_tag = "cache-savebounds";
@@ -2656,8 +2656,9 @@ static int cache_savename_bounds_selftest(httrackp *opt, const char *dir) {
   savebounds_path(HTS_BUF(path_fit), SAVEBOUNDS_CAP - 1 - SAVEBOUNDS_REL_LEN);
   savebounds_path(HTS_BUF(path_over), SAVEBOUNDS_CAP - SAVEBOUNDS_REL_LEN);
   savebounds_path(HTS_BUF(path_huge), 1500);
-  concat(save, sizeof(save), writepath, rel);
-  concat(flat_save, sizeof(flat_save), writepath, "example.com/flat.html");
+  assertf(hts_path_join(HTS_BUF(save), writepath, rel));
+  assertf(
+      hts_path_join(HTS_BUF(flat_save), writepath, "example.com/flat.html"));
 
   selftest_open_for_write(&cache, opt);
   savebounds_store(opt, &cache, adr, fil, save, writepath, body);
@@ -2671,7 +2672,7 @@ static int cache_savename_bounds_selftest(httrackp *opt, const char *dir) {
       savebounds_expect(opt, writepath, adr, flat_fil, flat_save, flat_body);
 
   /* deeper path, rebuilt name still fits to the last byte */
-  concat(expected, sizeof(expected), path_fit, rel);
+  assertf(hts_path_join(HTS_BUF(expected), path_fit, rel));
   failures += savebounds_expect(opt, path_fit, adr, fil, expected, body);
 
   /* one byte past: refuse and re-fetch rather than name another file */
@@ -2793,8 +2794,8 @@ static int cache_readfail_selftest(httrackp *opt, const char *dir) {
   FILE *fp;
   int fail = 0, n;
 
-  fconcat(zippath, sizeof(zippath), dir, "readfail.zip");
-  fconcat(srcpath, sizeof(srcpath), dir, "readfail-src.bin");
+  assertf(hts_fpath_join(HTS_BUF(zippath), dir, "readfail.zip"));
+  assertf(hts_fpath_join(HTS_BUF(srcpath), dir, "readfail-src.bin"));
 
   /* control: a readable source still copies byte for byte */
   fp = FOPEN(fconv(catbuff, sizeof(catbuff), srcpath), "wb");
@@ -2919,8 +2920,8 @@ static int cache_readfail_selftest(httrackp *opt, const char *dir) {
     const LLint stored = (LLint) body_len;
     const LLint declared = stored + 4096;
 
-    concat(save, sizeof(save), StringBuff(opt->path_html_utf8),
-           "example.com/trunc.bin");
+    assertf(hts_path_join(HTS_BUF(save), StringBuff(opt->path_html_utf8),
+                          "example.com/trunc.bin"));
     if (readfail_write_source(save, hts_span_at(body, body_len)) != 0) {
       fprintf(stderr, "cache-readfail: cannot create '%s'\n", save);
       freet(locbuf);
@@ -4237,7 +4238,7 @@ static int st_zip_abandon(httrackp *opt, int argc, char **argv) {
   size_t i;
   int fail = 0;
 
-  fconcat(refpath, sizeof(refpath), argv[0], "zip-abandon-ref.zip");
+  assertf(hts_fpath_join(HTS_BUF(refpath), argv[0], "zip-abandon-ref.zip"));
   if (zip_abandon_build(refpath, 0) != 0 ||
       zip_abandon_slurp(refpath, &ref, &reflen) != 0 || reflen == 0) {
     fprintf(stderr, "zip-abandon: cannot build the reference archive\n");
@@ -4251,7 +4252,7 @@ static int st_zip_abandon(httrackp *opt, int argc, char **argv) {
     size_t gotlen = 0;
 
     snprintf(name, sizeof(name), "zip-abandon-%d.zip", (int) doomed[i]);
-    fconcat(path, sizeof(path), argv[0], name);
+    assertf(hts_fpath_join(HTS_BUF(path), argv[0], name));
     if (zip_abandon_build(path, doomed[i]) != 0 ||
         zip_abandon_slurp(path, &got, &gotlen) != 0) {
       fprintf(stderr, "zip-abandon: cannot build '%s'\n", path);
@@ -4302,8 +4303,8 @@ static int st_zip_abandon_notrunc(httrackp *opt, int argc, char **argv) {
   int fail = 0;
   unzFile uf;
 
-  fconcat(refpath, sizeof(refpath), argv[0], "zip-notrunc-ref.zip");
-  fconcat(path, sizeof(path), argv[0], "zip-notrunc.zip");
+  assertf(hts_fpath_join(HTS_BUF(refpath), argv[0], "zip-notrunc-ref.zip"));
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "zip-notrunc.zip"));
 
   /* control: the table the cache opens with truncates, and reports ZIP_OK */
   if (zip_abandon_build_table(refpath, doomed, HTS_TRUE, &abandon_err) != 0 ||
@@ -4962,7 +4963,7 @@ static int st_zip_write_errors(httrackp *opt, int argc, char **argv) {
   size_t k;
 
   gen_body(hts_buf_at(data, size), 1 /* incompressible */);
-  fconcat(path, sizeof(path), argv[0], "/zip-write-errors.zip");
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "/zip-write-errors.zip"));
   memset(&c, 0, sizeof(c));
   for (k = 0; k < sizeof(cases) / sizeof(cases[0]); k++) {
     int w, nwrites, p;
@@ -5065,8 +5066,8 @@ static int st_cache_sized(httrackp *opt, int argc, char **argv) {
   assertf(argc >= 1);
   selftest_tag = "cache-sized";
   selftest_setup_dir(opt, argv[0]);
-  concat(save, sizeof(save), StringBuff(opt->path_html_utf8),
-         "example.com/moved.html");
+  assertf(hts_path_join(HTS_BUF(save), StringBuff(opt->path_html_utf8),
+                        "example.com/moved.html"));
   savelen = strlen(save);
 
   hts_init_htsblk(&w);
