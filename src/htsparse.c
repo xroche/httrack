@@ -3064,7 +3064,7 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
                lien_adrfilsave *const afs, const lien_adrfil *const former,
                const hts_fetch_meta *const link_fetch, const int forbidden_url,
                const int just_test_it, const int set_prio_to,
-               const int import_done, const int meme_adresse) {
+               const int meme_adresse) {
   /* Security check */
   if (strlen(afs->save) >= HTS_URLMAXSIZE) {
     afs->af.adr[0] = '\0';
@@ -3159,11 +3159,8 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
           heap_top()->testmode = 0; // not test mode
         else
           heap_top()->testmode = 1; // test mode
-        if (!import_done)
-          heap_top()->link_import = 0; // not import mode
-        else
-          heap_top()->link_import = 1; // import mode
-        if ((meme_adresse) && (!import_done) && (heap(ptr)->premier != 0))
+        heap_top()->link_import = 0; // not import mode
+        if ((meme_adresse) && (heap(ptr)->premier != 0))
           heap_top()->premier = heap(ptr)->premier;
         else // else the new link starts its own chain
           heap_top()->premier = heap_top_index();
@@ -3378,7 +3375,6 @@ capture_link(parse_state *const ps, const parse_link *const lk,
       int forbidden_url = -1; // lien non interdit (mais non autorisé..)
       int just_test_it = 0;   // mode de test des liens
       int set_prio_to = 0;    // pour capture de page isolée
-      int import_done = 0; // lien importé (ne pas scanner ensuite *à priori*)
 
       //
       afs.af.adr[0] = '\0';
@@ -3690,8 +3686,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
 
           if (!capture_record(opt, stre, hash, numero_passe, ptr, codebase, lk,
                               &afs, &former, link_fetch, forbidden_url,
-                              just_test_it, set_prio_to, import_done,
-                              meme_adresse)) {
+                              just_test_it, set_prio_to, meme_adresse)) {
             return CAPTURE_LINK_FAIL;
           }
 
