@@ -879,6 +879,24 @@ static int st_inplace_escape(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+static size_t esc_control_url_sized(const char *s, char *d, size_t n) {
+  return escape_control_url(s, hts_buf_at(d, n));
+}
+
+/* At room = result + 1 the escape fits; at room = result it overflows. */
+static void escape_exact_room(size_t (*esc)(const char *, char *, size_t)) {
+  static const char src[] = "a b&\x01\xe9/?x";
+  char full[256];
+  const size_t r = esc(src, full, sizeof(full));
+  char *dst = malloct(r + 1);
+
+  assertf(r + 1 < sizeof(full));
+  assertf(esc(src, dst, r + 1) == r && strcmp(dst, full) == 0);
+  assertf(esc(src, dst, r) == r && strlen(dst) == r - 1);
+  assertf(strncmp(dst, full, r - 1) == 0);
+  freet(dst);
+}
+
 /* Pin HTS_HTMLESCAPE*_MAXEXP to each escaper's true max byte expansion. */
 static int st_escape_room(httrackp *opt, int argc, char **argv) {
   /* N > 1023, where 6n outgrows 5n+1024 */
@@ -916,6 +934,13 @@ static int st_escape_room(httrackp *opt, int argc, char **argv) {
   freet(dst);
 
   freet(src);
+
+  escape_exact_room(escape_for_html_print);
+  escape_exact_room(escape_for_html_print_full);
+  escape_exact_room(esc_control_url_sized);
+  escape_exact_room(escape_spc_url);
+  escape_exact_room(escape_uri);
+  escape_exact_room(escape_uri_utf);
   printf("escape-room self-test OK\n");
   return 0;
 }

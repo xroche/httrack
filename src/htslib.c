@@ -4835,20 +4835,16 @@ void escape_remove_control(char *const s) {
   s[j] = '\0';
 }
 
-/* Append S at *J in OUT. On overflow, terminate OUT and return HTS_FALSE. */
-static HTS_INLINE hts_boolean esc_put(hts_buf out, size_t *j, hts_span s) {
-  size_t k;
-
-  for (k = 0; k < s.len; k++) {
-    assertf(*j < out.size);
-    if (*j + 1 == out.size) {
-      out.p[*j] = '\0';
-      return HTS_FALSE;
-    }
-    out.p[(*j)++] = s.p[k];
-  }
-  return HTS_TRUE;
-}
+#undef ADD_CHAR
+#define ADD_CHAR(DEST, J, SIZE, C)                                             \
+  do {                                                                         \
+    assertf(J < SIZE);                                                         \
+    if ((J) + 1 == (SIZE)) {                                                   \
+      (DEST)[J] = '\0';                                                        \
+      return (SIZE);                                                           \
+    }                                                                          \
+    (DEST)[(J)++] = (C);                                                       \
+  } while (0)
 
 /* Returns the number of characters written (not taking in account the terminating \0), or 'size' upon overflow. */
 static size_t x_escape_http(const char *const s, hts_buf out,
@@ -4893,10 +4889,13 @@ static size_t x_escape_http(const char *const s, hts_buf out,
       break;
     }
 
-    const char pct[] = {'%', hex[c / 16], hex[c % 16]};
-    if (!esc_put(out, &j,
-                 test ? hts_span_at(pct, sizeof(pct)) : hts_span_at(&s[i], 1)))
-      return size;
+    if (!test) {
+      ADD_CHAR(dest, j, size, c);
+    } else {
+      ADD_CHAR(dest, j, size, '%');
+      ADD_CHAR(dest, j, size, hex[c / 16]);
+      ADD_CHAR(dest, j, size, hex[c % 16]);
+    }
   }
 
   assertf(j < size);
@@ -4906,15 +4905,21 @@ static size_t x_escape_http(const char *const s, hts_buf out,
 
 size_t escape_for_html_print(const char *const s, char *const dest,
                              const size_t size) {
-  const hts_buf out = hts_buf_at(dest, size);
   size_t i, j;
 
   RUNTIME_TIME_CHECK_SIZE(size);
 
   for(i = 0, j = 0 ; s[i] != '\0' ; i++) {
-    if (!esc_put(out, &j,
-                 s[i] == '&' ? hts_span_of("&amp;") : hts_span_at(&s[i], 1)))
-      return size;
+    const unsigned char c = (unsigned char) s[i];
+    if (c == '&') {
+      ADD_CHAR(dest, j, size, '&');
+      ADD_CHAR(dest, j, size, 'a');
+      ADD_CHAR(dest, j, size, 'm');
+      ADD_CHAR(dest, j, size, 'p');
+      ADD_CHAR(dest, j, size, ';');
+    } else {
+      ADD_CHAR(dest, j, size, c);
+    }
   }
   assertf(j < size);
   dest[j] = '\0';
@@ -4924,25 +4929,35 @@ size_t escape_for_html_print(const char *const s, char *const dest,
 size_t escape_for_html_print_full(const char *const s, char *const dest,
                                   const size_t size) {
   static const char hex[] = "0123456789abcdef";
-  const hts_buf out = hts_buf_at(dest, size);
   size_t i, j;
 
   RUNTIME_TIME_CHECK_SIZE(size);
 
   for(i = 0, j = 0 ; s[i] != '\0' ; i++) {
     const unsigned char c = (unsigned char) s[i];
-    const char ent[] = {'&', '#', 'x', hex[c / 16], hex[c % 16], ';'};
-    const hts_span rep = c == '&'      ? hts_span_of("&amp;")
-                         : CHAR_HIG(c) ? hts_span_at(ent, sizeof(ent))
-                                       : hts_span_at(&s[i], 1);
-
-    if (!esc_put(out, &j, rep))
-      return size;
+    if (c == '&') {
+      ADD_CHAR(dest, j, size, '&');
+      ADD_CHAR(dest, j, size, 'a');
+      ADD_CHAR(dest, j, size, 'm');
+      ADD_CHAR(dest, j, size, 'p');
+      ADD_CHAR(dest, j, size, ';');
+    } else if (CHAR_HIG(c)) {
+      ADD_CHAR(dest, j, size, '&');
+      ADD_CHAR(dest, j, size, '#');
+      ADD_CHAR(dest, j, size, 'x');
+      ADD_CHAR(dest, j, size, hex[c / 16]);
+      ADD_CHAR(dest, j, size, hex[c % 16]);
+      ADD_CHAR(dest, j, size, ';');
+    } else {
+      ADD_CHAR(dest, j, size, c);
+    }
   }
   assertf(j < size);
   dest[j] = '\0';
   return j;
 }
+
+#undef ADD_CHAR
 
 // -- Utils fichiers
 
