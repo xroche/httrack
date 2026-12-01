@@ -1,0 +1,30 @@
+#!/bin/bash
+# A bare http address whose login starts with a scheme word keeps that word
+# as the user name, and a host named like a scheme keeps its port.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+ui() { selftest_queue "$2" userinfo "$1"; }
+auth() { selftest_queue "$2" adrauth "$1"; }
+port() { selftest_queue "$2" toport "$1"; }
+
+# base64 of "https:x" and "ftp:8080"
+auth 'https:x@h' 'auth=aHR0cHM6eA=='
+auth 'ftp:8080@h' 'auth=ZnRwOjgwODA='
+ui 'https:x@h/p' 'host=h/p end=h/p login=1'
+ui 'ftp:8080' 'host=ftp:8080 end=8080 login=0'
+port 'ftp:8080' ':8080'
+port 'https:x@h:81' ':81'
+selftest_queue 'adr=https:x@h fil=/' identurl 'http://https:x@h/'
+
+# controls: a stored scheme is still one, and a proxy name keeps its own rule
+auth 'https://u:p@h' 'auth=dTpw'
+auth 'ftp://u:p@h' 'auth=dTpw'
+auth 'h' 'auth=none'
+ui 'https://h:8443/p' 'host=h:8443/p end=h:8443/p login=0'
+port 'https://h:82' ':82'
+selftest_queue 'auth=dTpw' proxyauth 'HTTPS:u:p@h'
+
+selftest_run_queued

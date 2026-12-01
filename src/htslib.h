@@ -540,6 +540,11 @@ HTS_CHECK_RESULT hts_boolean hts_host_is_ipv4(hts_span host);
 HTS_CHECK_RESULT int hts_basic_auth_value(httrackp *opt, const char *url,
                                           hts_buf out);
 
+/* hts_basic_auth_value() of a stored address, where "https:x@h" is user
+   "https" on an http host. */
+HTS_CHECK_RESULT int hts_adr_basic_auth_value(httrackp *opt, const char *adr,
+                                              hts_buf out);
+
 /* Copy the bare host name of a URL address into out for the TLS SNI
    extension: no scheme, userinfo or port. FALSE with out emptied when there is
    no DNS name to send (IP literal, empty, or too long), as RFC 6066 forbids

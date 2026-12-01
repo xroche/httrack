@@ -1347,7 +1347,7 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
 
           if (!direct_url) {    // pas ftp:// par exemple
             const int got =
-                hts_basic_auth_value(opt, adr, HTS_BUF(autorisation));
+                hts_adr_basic_auth_value(opt, adr, HTS_BUF(autorisation));
 
             if (got > 0) {
               if (cookie != NULL && strcmp(fil, "/robots.txt") != 0 &&
@@ -3630,6 +3630,10 @@ static void append_clipped(hts_buf buf, size_t *len, hts_span s) {
   buf.p[*len] = '\0';
 }
 
+/* hts_url_view_parse() of a stored address, where "https:x@h" is user "https"
+   and "ftp:8080" is host "ftp". */
+static hts_boolean adr_view_parse(hts_span adr, hts_url_view *v);
+
 /* Returns adr past its blanks, scheme and "//", the engine's or any
    "scheme://", or adr when it has no scheme. */
 const char *login_start(const char *adr) {
@@ -3719,7 +3723,7 @@ HTSEXT_API const char *jump_identification_const(const char *source) {
 
   if (strcmp(source, "file://") == 0)
     return source;
-  (void) hts_url_view_parse(hts_span_of(source), &v);
+  (void) adr_view_parse(hts_span_of(source), &v);
   // a scheme the engine does not know is kept whole
   if (hts_span_present(v.scheme) && jump_protocol_const(source) == source)
     return source;
@@ -4268,28 +4272,42 @@ HTSEXT_API char *adr_normalized(const char *source, char *dest) {
   return adr_normalized_sized(source, dest, HTS_URLMAXSIZE * 2);
 }
 
-int hts_basic_auth_value(httrackp *opt, const char *url, hts_buf out) {
-  hts_url_view v;
+/* hts_basic_auth_value() of URL, which V views. */
+static int basic_auth_of(httrackp *opt, const char *url, const hts_url_view *v,
+                         hts_buf out) {
   size_t idlen;
   char user_pass[768];
 
   assertf(out.size >= 1100); /* base-64 of 765 bytes is 1020 */
   out.p[0] = '\0';
-  (void) hts_url_view_parse(hts_span_of(url), &v);
   // no login where jump_identification_const() keeps the URL whole
-  idlen = jump_identification_const(url) == v.host.p ? v.userinfo.len : 0;
+  idlen = jump_identification_const(url) == v->host.p ? v->userinfo.len : 0;
   if (idlen == 0)
     return 0;
   /* a clipped credential authenticates as somebody else, and an encoded one
      wider than bauth_chain.auth could not be stored for the child pages */
   if (idlen > (sizeof(((bauth_chain *) 0)->auth) - 1) / 4 * 3 ||
-      !hts_buf_put_span(HTS_BUF(user_pass), v.userinfo))
+      !hts_buf_put_span(HTS_BUF(user_pass), v->userinfo))
     return -1;
   strcpybuff(user_pass, unescape_http(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
                                       user_pass));
   code64(hts_span_of(user_pass), out, HTS_FALSE);
   hts_secret_add(opt, hts_span_of(out.p), HTS_SECRET_HEADER);
   return 1;
+}
+
+int hts_basic_auth_value(httrackp *opt, const char *url, hts_buf out) {
+  hts_url_view v;
+
+  (void) hts_url_view_parse(hts_span_of(url), &v);
+  return basic_auth_of(opt, url, &v, out);
+}
+
+int hts_adr_basic_auth_value(httrackp *opt, const char *adr, hts_buf out) {
+  hts_url_view v;
+
+  (void) adr_view_parse(hts_span_of(adr), &v);
+  return basic_auth_of(opt, adr, &v, out);
 }
 
 hts_boolean hts_sni_hostname(const char *url_adr, hts_buf out) {
@@ -4381,7 +4399,27 @@ static hts_boolean port_is_valid(hts_span port) {
   return hts_span_empty(port) || hts_span_parse_llint(port, 0, 65535, &value);
 }
 
-hts_boolean hts_url_view_parse(hts_span url, hts_url_view *v) {
+/* Is the engine scheme of N bytes that starts the stored address ADR really
+   a user name or a host? Stored schemes carry "//", so a scheme word before a
+   login or a port belongs to that login or host. */
+static hts_boolean adr_scheme_is_login(hts_span adr, size_t n) {
+  const hts_span rest = hts_span_skip(adr, n);
+  size_t auth, i;
+
+  if (hts_span_starts_with(rest, hts_span_of("//")))
+    return HTS_FALSE;
+  for (auth = 0; auth < adr.len && memchr("/?#\\", adr.p[auth], 4) == NULL;
+       auth++)
+    if (adr.p[auth] == '@')
+      return HTS_TRUE;
+  for (i = n; i < auth && hts_isdigit((unsigned char) adr.p[i]); i++)
+    ;
+  return i == auth && auth > n ? HTS_TRUE : HTS_FALSE;
+}
+
+/* Parse URL into *V. With ADR, a scheme with no "//" may be a login or host. */
+static hts_boolean url_view_parse(hts_span url, hts_url_view *v,
+                                  hts_boolean adr) {
   const char *const s = url.p;
   const char *const end = s + url.len;
   const char *p = s;
@@ -4391,7 +4429,8 @@ hts_boolean hts_url_view_parse(hts_span url, hts_url_view *v) {
   size_t n;
 
   memset(v, 0, sizeof(*v));
-  if ((n = engine_scheme_len(url)) != 0) {
+  if ((n = engine_scheme_len(url)) != 0 &&
+      (!adr || !adr_scheme_is_login(url, n))) {
     v->scheme = hts_span_at(s, n - 1);
     p = s + n;
   } else if (url.len != 0 && hts_isalpha((unsigned char) s[0])) {
@@ -4455,11 +4494,19 @@ hts_boolean hts_url_view_parse(hts_span url, hts_url_view *v) {
   return ok;
 }
 
+hts_boolean hts_url_view_parse(hts_span url, hts_url_view *v) {
+  return url_view_parse(url, v, HTS_FALSE);
+}
+
+static hts_boolean adr_view_parse(hts_span adr, hts_url_view *v) {
+  return url_view_parse(adr, v, HTS_TRUE);
+}
+
 // find the authority's port (:80) or NULL; handles IPv6 literals
 const char *jump_toport_const(const char *source) {
   hts_url_view v;
 
-  (void) hts_url_view_parse(hts_span_of(source), &v);
+  (void) adr_view_parse(hts_span_of(source), &v);
   // jump_identification_const() keeps these whole, so their ':' is the port
   if (hts_span_present(v.scheme) &&
       (strcmp(source, "file://") == 0 || jump_protocol_const(source) == source))

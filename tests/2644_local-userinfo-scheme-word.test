@@ -1,0 +1,33 @@
+#!/bin/bash
+# http://https:PASS@host/ logs in as user "https", and the password stays out
+# of the log.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_uischeme.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+mkdir -p "${tmpdir}/root"
+local_server_start --root "${tmpdir}/root" --log "${tmpdir}/srv.log"
+h="127.0.0.1:${SRV_PORT}"
+out="${tmpdir}/out"
+httrack -O "$out" --robots=0 --timeout=5 --retries=0 -r1 \
+    "http://https:Kq7Zw@${h}/reqheaders/echo.txt" \
+    >"${out}.out" 2>"${out}.err" || true
+echo_txt="${out}/${h/:/_}/reqheaders/echo.txt"
+[ -f "$echo_txt" ] || fail "not fetched: $(<"${out}.err")"
+headers=$(<"$echo_txt")
+# base64 of "https:Kq7Zw"
+grep -qF 'Authorization: Basic aHR0cHM6S3E3Wnc=' <<<"$headers" ||
+    fail "wrong login: $headers"
+for f in "${out}/hts-log.txt" "${out}.out" "${out}.err"; do
+    if grep -qF 'Kq7Zw' "$f"; then
+        fail "password shown in ${f##*/}: $(<"$f")"
+    fi
+done
