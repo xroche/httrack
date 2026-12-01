@@ -540,8 +540,7 @@ HTS_CHECK_RESULT hts_boolean hts_host_is_ipv4(hts_span host);
 HTS_CHECK_RESULT int hts_basic_auth_value(httrackp *opt, const char *url,
                                           hts_buf out);
 
-/* Like hts_basic_auth_value(), for a stored address: "https:x@h" is user
-   "https". */
+/* Reads the login of a stored address, where "https:x@h" is user "https". */
 HTS_CHECK_RESULT int hts_adr_basic_auth_value(httrackp *opt, const char *adr,
                                               hts_buf out);
 
@@ -764,8 +763,8 @@ typedef struct hts_url_view {
   hts_span fragment; /* without '#' */
 } hts_url_view;
 
-/* Split URL, NULs included, into *V without copying. Input with
-   no scheme starts at its authority, as an adr does. The scheme is an engine
+/* Split URL, a URL a user typed, NULs included, into *V without copying. Input
+   with no scheme starts at its authority. The scheme is an engine
    one ("//" optional) or any other before "://". The authority ends at '/',
    '?', '#' or '\'. Syntax only: return FALSE, *V still filled, on
    - an unclosed '[', or bytes after ']' that are not ":port" (no port then);
@@ -775,12 +774,10 @@ hts_boolean hts_url_view_parse(hts_span url, hts_url_view *v);
 char *jump_protocol(char *source);
 const char *jump_protocol_const(const char *source);
 
-/* Returns the stored address ADR past its engine scheme and "//", if any.
-   Unlike jump_protocol_const(), "https:x@h" and "ftp:8080" have no scheme. */
+/* Returns the stored address ADR past its scheme and "//", if it has one. */
 const char *adr_jump_protocol(const char *adr);
 
-/* Is SCHEME ("https", "ftp", ...) the engine scheme of the stored address ADR?
-   An http address has none. */
+/* Is SCHEME the engine scheme of the stored address ADR? */
 HTS_CHECK_RESULT hts_boolean adr_scheme_is(const char *adr, const char *scheme);
 
 /* Split a -P proxy argument "[scheme://][user:pass@]host[:port]" into the proxy
@@ -846,7 +843,7 @@ void secret_vfprintf(httrackp *opt, FILE *fp,
                      HTS_FORMAT_STRING const char *format, va_list args)
     HTS_PRINTF_FUN(3, 0);
 
-/* Skip adr's blanks and scheme, then its login. */
+/* Skip the blanks and scheme of a URL a user typed, then its login. */
 const char *login_start(const char *adr);
 const char *login_end(const char *adr);
 /* Copies url, a URL a user typed, to dst with each '?', '#'
@@ -875,8 +872,8 @@ HTS_OWNED char *hts_mask_passwords(const char *s, hts_mask_mode mode);
    itself when it has no login, else a copy clipped to BUF. */
 const char *adr_nologin_r(hts_buf buf, const char *adr);
 
-/* Same as adr_nologin_r(), but only a URL with a scheme or "//" has a login.
-   Any "scheme://" counts, not only the ones the engine fetches. */
+/* Masks the login of a URL a user typed, where "https:u:p@h" is user "u" (it
+   is user "https" for adr_nologin_r()). Only a scheme or "//" opens a login. */
 const char *url_nologin_r(hts_buf buf, const char *url);
 
 /* adr_nologin_r() and url_nologin_r() into a rotating buffer of opt, which

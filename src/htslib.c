@@ -3694,8 +3694,7 @@ hts_boolean hts_escape_typed_login(const char *url, hts_buf dst) {
                          "?#\\", dst);
 }
 
-/* Returns HTS_TRUE when the stored address adr has a login, a user alone
-   included. */
+/* Does the stored address adr have a login, a user alone included? */
 static hts_boolean has_login(const char *adr) {
   return adr_login_end(adr) > adr_login_start(adr) ? HTS_TRUE : HTS_FALSE;
 }
@@ -4454,12 +4453,8 @@ static hts_boolean adr_is_port_from(hts_span adr, size_t n) {
              : HTS_FALSE;
 }
 
-/* Is the engine scheme of N bytes that starts the stored address ADR really
-   a user name or a host? Stored schemes carry "//", so a scheme word before a
-   login or a port belongs to that login or host. */
+/* Does the scheme word of N bytes open the login or host of ADR instead? */
 static hts_boolean adr_scheme_is_login(hts_span adr, size_t n) {
-  if (hts_span_starts_with(hts_span_skip(adr, n), hts_span_of("//")))
-    return HTS_FALSE;
   return adr_has_login(adr) || adr_is_port_from(adr, n) ? HTS_TRUE : HTS_FALSE;
 }
 
@@ -4479,7 +4474,7 @@ hts_boolean adr_scheme_is(const char *adr, const char *scheme) {
   return hts_span_eq_ci(v.scheme, hts_span_of(scheme));
 }
 
-/* Parse URL into *V. With ADR, a scheme with no "//" may be a login or host. */
+/* Parses URL into *V. With ADR, a "//"-less scheme may be a login or host. */
 static hts_boolean url_view_parse(hts_span url, hts_url_view *v,
                                   hts_boolean adr) {
   const char *const s = url.p;
