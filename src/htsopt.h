@@ -862,7 +862,7 @@ struct lien_url {
   int precedent;    /**< index of the link that referenced this one */
   int depth;        /**< remaining allowed depth; >0 strong, 0 weak */
   int pass2;        /**< second-pass marker; -1 means handled in background */
-  char link_import; /**< unused, always 0; kept for ABI */
+  char link_import; /**< ignored, always 0; kept for ABI */
   int retry;    /**< remaining retries */
   int testmode; /**< test only: send just a HEAD */
   hts_boolean

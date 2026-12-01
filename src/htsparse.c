@@ -3129,8 +3129,7 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
                                          "", "", NULL)) {
                       return HTS_FALSE;
                     }
-                    heap_top()->testmode = 0;    // not test mode
-                    heap_top()->link_import = 0; // not import mode
+                    heap_top()->testmode = 0; // not test mode
                     heap_top()->premier = heap_top_index();
                     heap_top()->precedent = ptr;
                     heap_top()->depth = 0;
@@ -3159,7 +3158,6 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
           heap_top()->testmode = 0; // not test mode
         else
           heap_top()->testmode = 1; // test mode
-        heap_top()->link_import = 0; // not import mode
         if ((meme_adresse) && (heap(ptr)->premier != 0))
           heap_top()->premier = heap(ptr)->premier;
         else // else the new link starts its own chain
