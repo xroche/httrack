@@ -48,6 +48,9 @@ Please visit our Website: http://www.httrack.com
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
+#ifdef __GLIBC__
+#include <malloc.h> /* mallopt, to pin the mmap threshold */
+#endif
 
 #define SELFTEST_VOLUME 3000 /* number of small entries in the scale pass */
 
@@ -3617,106 +3620,144 @@ static int ref_portable_selftest(httrackp *opt, const char *dir) {
   return fail;
 }
 
-/* The golden record cut at field, declaring declared bytes but holding 16. */
+/* Returns the golden record cut at field, whose length claims declared bytes
+   and is followed by held bytes. */
 static unsigned char *ref_st_short(const char *field, uint64_t declared,
-                                   size_t *size) {
+                                   size_t held, size_t *size) {
   const size_t i = ref_st_field(field);
   const size_t off = ref_off[i];
   const size_t width = ref_fields[i].kind == REF_F_BLOB ? 8 : 4;
   unsigned char *out;
 
-  *size = off + width + 16;
+  *size = off + width + held;
   out = malloct(*size);
+  assertf(out != NULL);
   memcpy(out, ref_golden, off);
   ref_st_num(out + off, declared, width);
-  memset(out + off + width, 'Q', 16);
+  memset(out + off + width, 'Q', held);
   return out;
 }
+
+#ifdef __linux__
+/* Caps the address space at its current size plus headroom. Did it apply? */
+static hts_boolean ref_st_cap(size_t headroom, struct rlimit *saved) {
+  struct rlimit tight;
+  unsigned long pages = 0;
+  FILE *fp = fopen("/proc/self/statm", "r");
+
+  if (fp == NULL)
+    return HTS_FALSE;
+  if (fscanf(fp, "%lu", &pages) != 1)
+    pages = 0;
+  fclose(fp);
+  if (pages == 0 || getrlimit(RLIMIT_AS, saved) != 0)
+    return HTS_FALSE;
+  tight = *saved;
+  tight.rlim_cur =
+      (rlim_t) pages * (rlim_t) sysconf(_SC_PAGESIZE) + (rlim_t) headroom;
+  return tight.rlim_cur <= saved->rlim_cur && setrlimit(RLIMIT_AS, &tight) == 0
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+#endif
 
 /* A heap field longer than the file is refused before it is allocated. */
 static int ref_blobcap_selftest(httrackp *opt, const char *dir) {
   static const struct {
+    const char *what;
     const char *field;
     uint64_t declared;
-  } cases[2] = {{"body", HTS_REF_MAX_BLOB}, {"headers", HTS_REF_MAX_STR}};
+    size_t keep; /* a body that fits, so the headers test the remainder left */
+  } cases[4] = {{"a body at the cap", "body", HTS_REF_MAX_BLOB, 0},
+                {"a body just over the probe", "body", HTS_REF_MAX_STR + 1, 0},
+                {"headers at the cap", "headers", HTS_REF_MAX_STR, 0},
+                {"headers after a body that fits", "body", 2 * HTS_REF_MAX_STR,
+                 2 * HTS_REF_MAX_STR}};
 
   int fail = 0;
+  int bit = 0;
   char path[HTS_URLMAXSIZE * 2];
-  unsigned char *bad[2];
-  size_t bad_size[2];
+  unsigned char *bad[4];
+  size_t bad_size[4];
   size_t i;
 
   selftest_tag = "ref-blob-cap";
+#ifdef __GLIBC__
+  /* a freed large block would raise both, and the probes would hit the heap */
+  (void) mallopt(M_MMAP_THRESHOLD, 128 * 1024);
+  (void) mallopt(M_TRIM_THRESHOLD, 128 * 1024);
+#endif
   fail += ref_st_setup(opt, dir, HTS_BUF(path));
-  for (i = 0; i < 2; i++) {
-    bad[i] = ref_st_short(cases[i].field, cases[i].declared, &bad_size[i]);
+  for (i = 0; i < 4; i++) {
+    const size_t held = cases[i].keep != 0 ? cases[i].keep + 4 + 16 : 16;
+
+    bad[i] =
+        ref_st_short(cases[i].field, cases[i].declared, held, &bad_size[i]);
+    if (cases[i].keep != 0) /* the headers that follow claim the cap */
+      ref_st_num(bad[i] + bad_size[i] - 20, HTS_REF_MAX_STR, 4);
     fail += ref_st_refuse(opt, path,
                           hts_span_at((const char *) bad[i], bad_size[i]),
-                          "a field longer than the file");
+                          cases[i].what);
   }
 #ifdef __linux__
   {
-    struct rlimit saved, tight;
-    unsigned long pages = 0;
-    hts_boolean bit = HTS_FALSE;
-    lien_back *back = NULL;
-    char *probe;
-    FILE *fp;
+    lien_back *back;
 
-    /* warm the allocator, so the control under the cap reuses its chunks */
+    /* warm the allocator, so a record under the cap reuses its chunks */
     st_put_file(path, hts_span_at((const char *) ref_golden, ref_golden_size));
     back = ref_st_accept(opt, "the golden reference", &fail);
     if (back != NULL) {
       back_clear_entry(back);
       freet(back);
     }
-    fp = fopen("/proc/self/statm", "r");
-    if (fp != NULL) {
-      if (fscanf(fp, "%lu", &pages) != 1)
-        pages = 0;
-      fclose(fp);
-    }
-    if (pages != 0 && getrlimit(RLIMIT_AS, &saved) == 0) {
-      tight = saved;
-      tight.rlim_cur =
-          (rlim_t) pages * (rlim_t) sysconf(_SC_PAGESIZE) + 256 * 1024;
-      if (tight.rlim_cur <= saved.rlim_cur &&
-          setrlimit(RLIMIT_AS, &tight) == 0) {
-        /* controls: the smaller field cannot be allocated, a record can */
-        probe = malloct((size_t) HTS_REF_MAX_STR + 1);
-        if (probe == NULL &&
-            back_unserialize_ref(opt, REF_ST_ADR, REF_ST_FIL, &back) == 0) {
-          bit = HTS_TRUE;
-          back_clear_entry(back);
-          freet(back);
-          for (i = 0; i < 2; i++) {
-            st_put_file(path, hts_span_at((const char *) bad[i], bad_size[i]));
-            if (back_unserialize_ref(opt, REF_ST_ADR, REF_ST_FIL, &back) == 0 ||
-                errno == ENOMEM) {
-              fprintf(stderr, "%s: %s was allocated before it was refused\n",
-                      selftest_tag, cases[i].field);
-              fail++;
-            }
-            if (back != NULL) {
-              back_clear_entry(back);
-              freet(back);
-            }
-          }
-        } else if (back != NULL) {
+    for (i = 0; i < 4; i++) {
+      struct rlimit saved;
+      hts_boolean ok = HTS_FALSE;
+
+      back = NULL;
+      if (!ref_st_cap(cases[i].keep + 256 * 1024, &saved))
+        continue;
+      /* Run the case only if keep bytes fit and a header-sized block does not
+       */
+      {
+        char *hold = cases[i].keep != 0 ? malloct(cases[i].keep + 1) : NULL;
+        char *probe = malloct((size_t) HTS_REF_MAX_STR + 1);
+
+        ok = (cases[i].keep == 0 || hold != NULL) && probe == NULL;
+        freet(probe);
+        freet(hold);
+      }
+      if (ok) {
+        st_put_file(path,
+                    hts_span_at((const char *) ref_golden, ref_golden_size));
+        ok = back_unserialize_ref(opt, REF_ST_ADR, REF_ST_FIL, &back) == 0;
+        if (back != NULL) {
           back_clear_entry(back);
           freet(back);
         }
-        (void) setrlimit(RLIMIT_AS, &saved);
-        freet(probe);
       }
+      if (ok) {
+        bit++;
+        st_put_file(path, hts_span_at((const char *) bad[i], bad_size[i]));
+        if (back_unserialize_ref(opt, REF_ST_ADR, REF_ST_FIL, &back) == 0 ||
+            errno == ENOMEM) {
+          fprintf(stderr, "%s: %s was allocated before it was refused\n",
+                  selftest_tag, cases[i].what);
+          fail++;
+        }
+        if (back != NULL) {
+          back_clear_entry(back);
+          freet(back);
+        }
+      }
+      (void) setrlimit(RLIMIT_AS, &saved);
     }
-    if (!bit)
-      printf("%s: cap did not bite, skipped\n", selftest_tag);
   }
-#else
-  printf("%s: cap did not bite, skipped\n", selftest_tag);
 #endif
-  for (i = 0; i < 2; i++)
+  if (bit != 4)
+    printf("%s: cap did not bite for %d of 4 cases, skipped\n", selftest_tag,
+           4 - bit);
+  for (i = 0; i < 4; i++)
     freet(bad[i]);
   freet(ref_golden);
   UNLINK(path);
