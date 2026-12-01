@@ -22,7 +22,7 @@ ok "the terminating ^C handler runs no atexit hook, and still names itself"
 
 # _exit() drops buffered stdio, so the closing verdict must flush itself.
 src=${top_srcdir:-..}/src
-region=$(sed -n '/afficher.*sum.*dans log/,/Close ZIP/p' "$src/htscore.c")
+region=$(sed -n '/^static void mirror_log_summary(/,/Close ZIP/p' "$src/htscore.c")
 test -n "$region" || fail "the closing-summary block is gone from $src/htscore.c"
 grep -q 'fprintf(opt->log' <<<"$region" ||
     fail "the sweep read a region that writes no summary, so it saw nothing"

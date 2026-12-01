@@ -874,6 +874,832 @@ static hts_boolean load_body_from_disk(httrackp *opt, int ptr, htsblk *r,
   return r->adr != NULL;
 }
 
+/* Store the filter rules of the start list url1 and append its URLs to
+   primarybuff. HTS_FALSE when memory runs out. */
+static hts_boolean seed_parse_args(httrackp *opt, char *url1,
+                                   htsbuff *primarybuff, int *filptr) {
+  char *a = url1;
+
+  while (*a) {
+    int joker = 0;
+
+    // only a leading + or - makes a token a filter rule; anything else is a
+    // URL
+    if (*a == '+')
+      joker = 1;
+    else if (*a == '-')
+      joker = 1;
+
+    if (joker) { // a filter rule
+      /* sized off the rule cap, as the array and matcher are (#1288) */
+      char BIGSTK tempo[HTS_FILTER_MAXLEN + 1];
+      char BIGSTK raw[HTS_FILTER_MAXLEN * 3 + 1];
+      int type;
+      int plus = 0;
+
+      if (*a == '+') { // the accept field
+        type = 1;
+        plus = 1;
+        a++;
+      } else if (*a == '-') { // the forbidden[] field
+        type = 0;
+        a++;
+      } else { // dead: joker is set only for '+' or '-'
+        type = 1;
+      }
+
+      /* one under the cap: the sign is prepended into `rule` below, and the
+         spare byte is the dead branch's trailing '*' */
+      if (!hts_scan_token(&a, raw, sizeof(raw)) ||
+          !filter_rule_decode_(raw, HTS_BUF_N(tempo, sizeof(tempo) - 1))) {
+        /* on the console too: the user who typed it may have no log open */
+        printf("Filter rule longer than %d bytes, ignored: %c%.64s...\n",
+               (int) HTS_FILTER_MAXLEN, type ? '+' : '-', raw);
+        hts_log_print(opt, LOG_WARNING,
+                      "Filter rule longer than %d bytes, ignored: %c%.64s...",
+                      (int) HTS_FILTER_MAXLEN, type ? '+' : '-', raw);
+        continue;
+      }
+
+      // skip a sign with nothing after it
+      if (strnotempty(tempo)) {
+        if ((plus == 0) && (type == 1)) {
+          if (hts_lastchar(tempo) != '*') {
+            strcatbuff(tempo, "*");
+          }
+        }
+        {
+          /* the sign, whatever tempo holds, and the NUL */
+          char BIGSTK rule[sizeof(tempo) + 1];
+          htsbuff fb = htsbuff_array(rule);
+
+          htsbuff_cpy(&fb, type ? "+" : "-");
+          htsbuff_cat(&fb, tempo);
+          /* bumps filptr when stored, and logs a drop */
+          (void) !filters_insert(opt, *filptr, rule);
+        }
+
+        if (!filters_grow(opt, 1)) {
+          return HTS_FALSE;
+        }
+      }
+
+    } else { // a plain URL
+      char BIGSTK url[HTS_URLMAXSIZE * 2];
+
+      if (!hts_scan_token(&a, url, sizeof(url))) {
+        printf("URL longer than %d bytes, ignored: %.64s...\n",
+               (int) (sizeof(url) - 1), url_nologin(opt, url));
+        hts_log_print(opt, LOG_WARNING,
+                      "URL longer than %d bytes, ignored: %.64s...",
+                      (int) (sizeof(url) - 1), url_nologin(opt, url));
+        continue;
+      }
+
+      seed_append(primarybuff, url);
+    }
+  }
+  return HTS_TRUE;
+}
+
+/* --why: print which filter rule decides for the URL. */
+static void mirror_why(httrackp *opt, char **filters, int filptr) {
+  char BIGSTK url[HTS_URLMAXSIZE * 2];
+  lien_adrfil af;
+
+  char BIGSTK typed[HTS_URLMAXSIZE * 2];
+
+  if (seed_needs_scheme(StringBuff(opt->why_url)))
+    snprintf(typed, sizeof(typed), "http://%s", StringBuff(opt->why_url));
+  else
+    snprintf(typed, sizeof(typed), "%s", StringBuff(opt->why_url));
+  // a typed login reads up to the last '@' before the first '/'
+  if (!hts_escape_typed_login(typed, HTS_BUF(url)))
+    strcpybuff(url, typed);
+  if (ident_url_absolute(url, &af) < 0) {
+    printf("--why: unable to parse URL %s" LF,
+           adr_nologin(opt, StringBuff(opt->why_url)));
+  } else {
+    char *const query = af.fil + strcspn(af.fil, "?");
+    char BIGSTK path[sizeof(af.fil)];
+    int jokDepth = 0;
+
+    /* decode the path as the parser decodes a crawled link */
+    const char c = *query;
+    *query = '\0';
+    unescape_http_unharm(path, sizeof(path), af.fil, 1 | 2);
+    *query = c;
+    strcatbuff(path, query);
+    strcpybuff(af.fil, path);
+    const int jok =
+        filters_match_url(filters, filptr, af.adr, af.fil, &jokDepth);
+
+    if (jok > 0)
+      printf("%s: accepted by rule #%d (%s)" LF, url_nologin(opt, url),
+             jokDepth + 1, filters[jokDepth]);
+    else if (jok < 0)
+      printf("%s: rejected by rule #%d (%s)" LF, url_nologin(opt, url),
+             jokDepth + 1, filters[jokDepth]);
+    else
+      printf("%s: no filter rule matches; the wizard decides "
+             "(same-site links are followed by default)" LF,
+             url_nologin(opt, url));
+  }
+}
+
+/* Append the URLs of the -%L list to primarybuff. HTS_FALSE when a line named
+   a login bundle that was refused. */
+static hts_boolean seed_append_filelist(httrackp *opt, htsbuff *primarybuff) {
+  hts_boolean bundles_ok = HTS_TRUE;
+  char *filelist_buff = NULL;
+  size_t filelist_sz = 0;
+  char filelist_errbuf[HTS_STRERROR_SIZE];
+  const char *const filelist_err =
+      hts_urllist_load(StringBuff(opt->filelist), &filelist_buff, &filelist_sz,
+                       HTS_BUF(filelist_errbuf));
+
+  if (filelist_buff != NULL) {
+    size_t filelist_ptr = 0;
+    int n = 0;
+    int lineno = 0;
+    char BIGSTK line[HTS_URLLIST_LINE_SIZE];
+    const char *bundle_why;
+    hts_urllist_status status;
+    const hts_span list = hts_span_at(filelist_buff, filelist_sz);
+
+    while ((status = hts_urllist_next(list, &filelist_ptr, line)) !=
+           HTS_URLLIST_END) {
+      lineno++;
+      if (status == HTS_URLLIST_NUL) {
+        hts_log_print(opt, LOG_WARNING,
+                      "\"%s\", line %d: URL contains a NUL byte, ignored",
+                      StringBuff(opt->filelist), lineno);
+        continue;
+      }
+      if (status == HTS_URLLIST_LONG) {
+        hts_log_print(opt, LOG_WARNING,
+                      "\"%s\", line %d: URL longer than %d bytes, ignored",
+                      StringBuff(opt->filelist), lineno, HTS_URLMAXSIZE);
+        continue;
+      }
+      if (hts_is_quoted(hts_span_of(line))) {
+        hts_log_print(
+            opt, LOG_ERROR, "\"%s\", line %d: \"%s is quoted, ignored",
+            StringBuff(opt->filelist), lineno, adr_nologin(opt, line + 1));
+        continue;
+      }
+      bundle_why = hts_bundle_take(opt, line);
+      if (bundle_why != NULL) {
+        hts_log_print(opt, LOG_ERROR, "\"%s\", line %d: %s",
+                      StringBuff(opt->filelist), lineno, bundle_why);
+        fprintf(stderr, "\"%s\", line %d: %s\n", StringBuff(opt->filelist),
+                lineno, bundle_why);
+        bundles_ok = HTS_FALSE;
+        continue;
+      }
+      if (line[0]) {
+        char BIGSTK typed[HTS_URLLIST_LINE_SIZE * 3];
+
+        // sized so the escape cannot clip
+        (void) hts_escape_typed_login(line, HTS_BUF(typed));
+        n++;
+        seed_append(primarybuff, typed);
+      }
+    }
+    hts_log_print(opt, LOG_NOTICE, "%d links added from %s", n,
+                  StringBuff(opt->filelist));
+
+    // Free buffer
+    freet(filelist_buff);
+  } else {
+    hts_log_print(opt, LOG_ERROR, "Could not include URL list \"%s\": %s",
+                  StringBuff(opt->filelist), filelist_err);
+  }
+  return bundles_ok;
+}
+
+/* Queue the --sitemap probe for the first start URL in primary. */
+static void seed_sitemap(httrackp *opt, const char *primary) {
+  char BIGSTK first[HTS_URLMAXSIZE * 2];
+  const char *const eol = strchr(primary, '\n');
+  const size_t len = eol != NULL ? (size_t) (eol - primary) : 0;
+
+  const char *const seed =
+      hts_buf_put_span(HTS_BUF(first), hts_span_at(primary, len)) ? first : "";
+
+  hts_sitemap_seed(opt, seed);
+}
+
+/* Wait for the -GN start time, then restart the mirror clocks. */
+static void mirror_wait_start_time(httrackp *opt, struct_back *sback,
+                                   TStamp *last_info_shell,
+                                   TStamp *makestat_time) {
+  int rollover = 0;
+  int ok = 0;
+
+  if (seconds_since_midnight() > opt->waittime) // wait for midnight first
+    rollover = 1;
+
+  opt->state._hts_in_html_parsing = 5;
+  do {
+    const TStamp tl = seconds_since_midnight();
+
+    if (rollover) {
+      if (tl <= opt->waittime)
+        rollover = 0;
+    } else {
+      if (tl > opt->waittime)
+        ok = 1; // ok!
+    }
+
+    {
+      int r;
+
+      const int wait = (int) (opt->waittime - tl + (rollover ? 24 * 3600 : 0));
+
+      r = RUN_CALLBACK7(opt, loop, sback->lnk, sback->count, 0, 0,
+                        opt->lien_tot, wait, NULL);
+      if (!r) {
+        hts_store_release_int(&opt->state.exit_xh, 1); // exit requested
+        ok = 1;
+      } else
+        Sleep(100);
+    }
+
+  } while (!ok);
+  opt->state._hts_in_html_parsing = 0;
+
+  hts_mirror_clock_start();
+  mirror_stat_timers_start(opt, last_info_shell, makestat_time);
+}
+
+/* Reset r for the next link, with the request settings of opt. */
+static void mirror_request_init(httrackp *opt, htsblk *r, char *loc) {
+  hts_init_htsblk(r);
+  r->location = loc; // for a 3xx
+  // copy the proxy settings
+  if ((r->req.proxy.active = opt->proxy.active)) {
+    if (StringBuff(opt->proxy.bindhost) != NULL)
+      r->req.proxy.bindhost = StringBuff(opt->proxy.bindhost);
+    if (StringBuff(opt->proxy.name) != NULL)
+      r->req.proxy.name = StringBuff(opt->proxy.name);
+    r->req.proxy.port = opt->proxy.port;
+  }
+  r->req.user_agent = StringBuff(opt->user_agent);
+  r->req.referer = StringBuff(opt->referer);
+  r->req.from = StringBuff(opt->from);
+  r->req.lang_iso = StringBuff(opt->lang_iso);
+  r->req.accept = StringBuff(opt->accept);
+  r->req.headers = StringBuff(opt->headers);
+  r->req.user_agent_send = opt->user_agent_send;
+}
+
+/* Skip the cancelled links, and those done in the background, from ptr on.
+   Returns the first link left to fetch, or lien_tot. */
+static int mirror_skip_ready(httrackp *opt, int ptr) {
+  while (ptr < opt->lien_tot && (heap(ptr)) &&
+         ((((urladr() != NULL) ? (urladr()) : (" "))[0] == '!') ||
+          (((urlfil() != NULL) ? (urlfil()) : (" "))[0] == '\0') ||
+          ((heap(ptr)->pass2 == -1)))) { // cancelled, or empty path
+    if (heap(ptr) != NULL && heap(ptr)->pass2 == -1) {
+      hts_log_print(opt, LOG_DEBUG, "link #%d is ready, skipping: %s%s..", ptr,
+                    ((urladr() != NULL) ? adr_nologin(opt, urladr()) : (" ")),
+                    ((urlfil() != NULL) ? (urlfil()) : (" ")));
+    } else {
+      hts_log_print(opt, LOG_DEBUG, "link #%d seems ready, skipping: %s%s..",
+                    ptr,
+                    ((urladr() != NULL) ? adr_nologin(opt, urladr()) : (" ")),
+                    ((urlfil() != NULL) ? (urlfil()) : (" ")));
+    }
+    // remove from stats
+    if (heap(ptr)->pass2 == -1) {
+      HTS_STAT.stat_background--;
+    }
+    ptr++;
+  }
+  return ptr;
+}
+
+/* Retype a body whose MIME type lies, such as text/html served with a
+   Content-Disposition naming foo.jpg. HTS_TRUE for a bogus SVG, which is
+   binary. */
+static hts_boolean fix_bogus_mime(httrackp *opt, int ptr, htsblk *r) {
+  if (r->statuscode == HTTP_OK) { // OK, or a 304 in the background
+    if (r->adr) {                 // Written file
+      // Buggy SVG (Smiling Spectre)
+      if (strcmp(r->contenttype, "image/svg+xml") == 0 &&
+          !look_like_xml(r->adr)) {
+        // patch it
+        strcpybuff(r->contenttype, "application/octet-stream");
+        return HTS_TRUE;
+      } else if ((is_hypertext_mime(opt, r->contenttype, urlfil()))
+                 /* Is HTML or Js, .. */
+                 /* NO - real media is real media, not HTML */
+                 /*|| (may_be_hypertext_mime(r->contenttype, urlfil()) &&
+                    (r->adr) ) */
+                 /* Is real media, .. */
+      ) {
+        if (strnotempty(r->cdispo)) {         // Content-disposition set!
+          if (ishtml(opt, savename()) == 0) { // not HTML
+            // patch it!
+            strcpybuff(r->contenttype, "application/octet-stream");
+          }
+        }
+      }
+    }
+  }
+  return HTS_FALSE;
+}
+
+/* Normalize the bytes of a hypertext body: convert UTF-16 to UTF-8, retype a
+   binary one, and blank the NULs the parser cannot handle. Returns is_binary,
+   or HTS_TRUE when the body turns out binary. */
+static hts_boolean normalize_body_chars(httrackp *opt, int ptr, htsblk *r,
+                                        hts_boolean is_binary, int *error) {
+  if (HTTP_IS_OK(r->statuscode) &&
+      (is_hypertext_mime(opt, r->contenttype, urlfil()) /* Is HTML or Js, .. */
+       || may_be_hypertext_mime(opt, r->contenttype,
+                                urlfil())) /* Is real media, .. */
+  ) {
+
+    /* Convert charset to UTF-8 - NOT! (what about links ? remote server
+     * side will have troubles with converted names) */
+
+    /* Check bogus chars */
+    if ((r->adr) && (r->size)) {
+      unsigned int map[256];
+      int i;
+
+      map_characters(hts_blk_body(r), &map[0]);
+      hts_boolean ucs2_swap;
+
+      if (hts_utf16_bom_converts(hts_blk_body(r), map, &ucs2_swap)) {
+        size_t new_size = 0;
+        char *const new_adr =
+            hts_ucs2_to_utf8(hts_blk_body(r), ucs2_swap, &new_size);
+
+        if (new_adr == NULL) {
+          /* Fail only the page, as http_xfread1() does on this NULL. */
+          hts_log_print(
+              opt, LOG_ERROR,
+              "Not enough memory to convert %s%s from UTF-16 to UTF-8",
+              adr_nologin(opt, urladr()), urlfil());
+          r->statuscode = STATUSCODE_INVALID;
+          strcpybuff(r->msg, "Not enough memory");
+          *error = 1;
+        } else {
+          hts_log_print(opt, LOG_WARNING,
+                        "File %s%s converted from UTF-16 to UTF-8 (old "
+                        "size: %d bytes, new size: %d bytes)",
+                        adr_nologin(opt, urladr()), urlfil(), (int) r->size,
+                        (int) new_size);
+          freet(r->adr);
+          r->adr = new_adr;
+          r->size = (LLint) new_size;
+        }
+        /* NULs also count with no server type, or the blanking below
+           corrupts an untyped binary (#1415). */
+      } else if (map_looks_binary(map, (size_t) r->size) ||
+                 ((map[0] > r->size / 100) && (map[0] > 10) &&
+                  hts_streq_ci(r->contenttype, HTS_UNKNOWN_MIME))) {
+        is_binary = HTS_TRUE;
+        strcpybuff(r->contenttype, "application/octet-stream");
+        hts_log_print(opt, LOG_WARNING,
+                      "File not parsed, looks like binary: %s%s",
+                      adr_nologin(opt, urladr()), urlfil());
+      }
+
+      /* This hack allows you to avoid problems with parsing '\0' characters  */
+      if (!is_binary && !*error) {
+        for (i = 0; i < r->size; i++) {
+          if (r->adr[i] == '\0')
+            r->adr[i] = ' ';
+        }
+      }
+    }
+  }
+  return is_binary;
+}
+
+/* Seed a sitemap's <loc> URLs at top level with a full depth budget. */
+static void mirror_sitemap_ingest(httrackp *opt, int ptr,
+                                  const htsmoduleStruct *str_base,
+                                  int numero_passe, htsblk *r) {
+  htsmoduleStruct BIGSTK smstr;
+  int smptr = ptr;
+
+  smstr = *str_base;
+  smstr.numero_passe = numero_passe;
+  smstr.ptr_ = &smptr; /* scratch: the ingester retargets the wizard */
+  smstr.url_host = urladr();
+  smstr.url_file = urlfil();
+  smstr.mime = r->contenttype;
+  hts_sitemap_ingest(opt, &smstr, urladr(), urlfil(), hts_blk_body(r));
+}
+
+/* An asset URL on a foreign host that answers an HTML page gets no depth:
+   its links are same-host, and would mirror that whole site (#121). */
+static void drop_foreign_asset_depth(httrackp *opt, int ptr, const htsblk *r,
+                                     hts_boolean is_binary) {
+  if (!is_binary && heap(ptr)->depth > 0 && is_html_mime_type(r->contenttype) &&
+      hts_link_is_foreign_asset(opt, ptr)) {
+    hts_log_print(opt, LOG_INFO,
+                  "Note: not scanning %s%s, an HTML page on a host foreign "
+                  "to %s; mirror it by adding it as a starting URL",
+                  /* normalized: a page-supplied link can carry credentials */
+                  jump_identification_const(urladr()), urlfil(),
+                  jump_identification_const(heap(heap(ptr)->precedent)->adr));
+    heap(ptr)->depth = 0;
+  }
+}
+
+/* Should the body in r be parsed for links? */
+static hts_boolean mirror_should_parse(httrackp *opt, int ptr, const htsblk *r,
+                                       hts_boolean is_binary,
+                                       int store_errpage) {
+  return !is_binary &&
+         ((is_hypertext_mime(opt, r->contenttype,
+                             urlfil())) /* Is HTML or Js, .. */
+          || (may_be_hypertext_mime(opt, r->contenttype, urlfil()) &&
+              r->adr != NULL) /* Is real media, .. */
+          ) &&
+         (heap(ptr)->depth > 0)      /* Depth > 0 (recurse depth) */
+         && (r->adr != NULL)         /* HTML Data exists */
+         && (r->size > 0)            /* And not empty */
+         && (!store_errpage)         /* Not an html error page */
+         && (savename()[0] != '\0'); /* Output filename exists */
+}
+
+/* With -%T, store the page charset in page_charset: the HTTP one, else the
+   meta one, else empty. */
+static void detect_page_charset(httrackp *opt, int ptr, const htsblk *r,
+                                hts_buf page_charset) {
+  page_charset.p[0] = '\0';
+  if (opt->convert_utf8) {
+    /* HTTP charset is prioritary over meta; one too long stays unset */
+    if (r->charset[0] != '\0') {
+      (void) !hts_buf_try_cpy(page_charset, r->charset);
+    }
+    /* Attempt to find a meta charset */
+    else if (is_html_mime_type(r->contenttype)) {
+      char *charset = hts_getCharsetFromMeta(hts_blk_body(r));
+
+      if (charset != NULL) {
+        (void) !hts_buf_try_cpy(page_charset, charset);
+      }
+      freet(charset);
+    }
+    /* Left empty when the document declared none: guessing UTF-8 here
+       would break links, and the parser picks its own fallback */
+    if (page_charset.p[0] == '\0') {
+      hts_log_print(opt, LOG_INFO,
+                    "Warning: could not detect encoding for: %s%s",
+                    adr_nologin(opt, urladr()), urlfil());
+    }
+  }
+}
+
+/* Read the rules of a fetched robots.txt, and pass on its sitemaps. */
+static void mirror_robots_txt(httrackp *opt, int ptr, robots_wizard *robots,
+                              const htsblk *r) {
+  char BIGSTK sitemaps[8192];
+
+  sitemaps[0] = '\0';
+  if (r->adr) {
+    char BIGSTK infobuff[8192];
+#ifdef IGNORE_RESTRICTIVE_ROBOTS
+    hts_boolean keep_root =
+        (opt->robots >= HTS_ROBOTS_ALWAYS_STRICT) ? HTS_TRUE : HTS_FALSE;
+#else
+    hts_boolean keep_root = HTS_TRUE;
+#endif
+
+    robots_parse(opt, robots, urladr(), hts_blk_body(r), HTS_BUF(infobuff),
+                 keep_root, HTS_BUF(sitemaps));
+    if (strnotempty(infobuff)) {
+      hts_log_print(opt, LOG_INFO,
+                    "Note: robots.txt forbidden links for %s are: %s",
+                    adr_nologin(opt, urladr()), infobuff);
+      hts_log_print(opt, LOG_NOTICE,
+                    "Note: due to %s remote robots.txt rules, links "
+                    "beginning with these path will be forbidden: %s "
+                    "(see in the options to disable this)",
+                    adr_nologin(opt, urladr()), infobuff);
+    }
+  }
+  /* robots_parse ran, so this body's rules gate the sitemap fetch.
+     A failed probe still falls back to the well-known location. */
+  hts_sitemap_robots(opt, urladr(), sitemaps);
+}
+
+/* Write a readme beside an HTML page stored without being scanned. */
+static void write_unscanned_readme(httrackp *opt, int ptr, const htsblk *r) {
+  char BIGSTK tempo[HTS_URLMAXSIZE * 2];
+  FILE *fp;
+
+  tempo[0] = '\0';
+  strcpybuff(tempo, savename());
+  strcatbuff(tempo, ".readme");
+
+  /* filecreate() makes the directory, as the page is not saved yet */
+  if ((fp = filecreate(NULL, tempo)) != NULL) {
+    fprintf(fp,
+            "Info-file generated by HTTrack Website Copier " HTTRACK_VERSION
+            "%s" CRLF "" CRLF,
+            hts_get_version_info(opt));
+    fprintf(fp, "The file %s has not been scanned by HTS" CRLF, savename());
+    fprintf(fp, "Some links contained in it may be unreachable locally." CRLF);
+    fprintf(fp, "If you want to get these files, you have to set an upper "
+                "recurse level, ");
+    fprintf(fp, "and to rescan the URL." CRLF);
+    fclose(fp);
+    usercommand(opt, 0, NULL,
+                fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), tempo), "",
+                "");
+  }
+
+  hts_log_print(opt, LOG_WARNING, "Warning: store %s without scan: %s",
+                r->contenttype, savename());
+}
+
+/* Save a body that is not on disk yet. */
+static void mirror_save_file(httrackp *opt, int ptr, htsblk *r,
+                             int store_errpage) {
+  if ((is_hypertext_mime(opt, r->contenttype, urlfil())) && (!store_errpage) &&
+      (r->size > 0)) { // HTML
+    write_unscanned_readme(opt, ptr, r);
+  } else {
+    if ((opt->getmode & HTS_GETMODE_NONHTML) != 0) {
+      hts_log_print(opt, LOG_DEBUG, "Store %s: %s", r->contenttype, savename());
+    } else { // not allowed, such as a cgi-bin answering HTML
+      hts_log_print(opt, LOG_DEBUG,
+                    "non-html file ignored after upload at %s : %s",
+                    adr_nologin(opt, urladr()), urlfil());
+      if (r->adr) {
+        freet(r->adr);
+        r->adr = NULL;
+      }
+    }
+  }
+
+  // A failed transfer has no body: r->adr holds debris from the aborted
+  // read, which would destroy the copy being re-fetched (#748).
+  if (statuscode_is_http(r->statuscode) && (r->adr != NULL || r->size == 0)) {
+    file_notify(opt, urladr(), urlfil(), savename(), 1, 1, r->notmodified);
+    if (r->size < 0 ||
+        filesave(opt, hts_blk_body(r), savename(), urladr(), urlfil()) != 0) {
+      int fcheck;
+
+      if ((fcheck = check_fatal_io_errno())) {
+        hts_io_fatal_abort(opt);
+      }
+      hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "Unable to save file %s",
+                    savename());
+    } else if (strnotempty(r->lastmodified)) {
+      hts_stamp_filetime(opt, savename(), r->lastmodified);
+    }
+  }
+}
+
+/* Hand a saved file to the external parsers, such as the Java class one. */
+static void mirror_parse_externals(httrackp *opt, int ptr,
+                                   const htsmoduleStruct *str_base,
+                                   int numero_passe, htsblk *r) {
+  if (opt->parsejava && (opt->parsejava & HTSPARSE_NO_CLASS) == 0 &&
+      fexist_utf8(savename())) {
+    char BIGSTK buff_err_msg[1024];
+    htsmoduleStruct BIGSTK str;
+
+    mirror_module_str(&str, str_base, buff_err_msg, numero_passe, r);
+
+    /* Parse if recognized */
+    switch (hts_parse_externals(&str)) {
+    case 1:
+      hts_log_print(opt, LOG_DEBUG, "(External module): parsed successfully %s",
+                    savename());
+      break;
+    case 0:
+      hts_log_print(opt, LOG_DEBUG,
+                    "(External module): couldn't parse successfully %s : %s",
+                    savename(), str.err_msg);
+      break;
+    }
+  }
+}
+
+/* Move past the link at ptr, honouring the HTML-first passes, a quota and
+   a stop request. Returns the next link, or lien_tot to end the loop. */
+static int mirror_next_link(httrackp *opt, int ptr, int *numero_passe) {
+  ptr++;
+
+  // with -p7, HTML first, then the other files in a second pass
+  if (opt->getmode & HTS_GETMODE_HTML_FIRST) {
+    if (!*numero_passe) {
+      while ((ptr < opt->lien_tot) ? (heap(ptr)->pass2) : 0)
+        ptr++;
+    } else {
+      while ((ptr < opt->lien_tot) ? (!heap(ptr)->pass2) : 0)
+        ptr++;
+    }
+    if (ptr >= opt->lien_tot) { // end of this pass
+      if (!*numero_passe) {     // first pass
+        hts_log_print(opt, LOG_DEBUG, "Now getting non-html files...");
+        *numero_passe = 1; // second pass
+        ptr = 0;
+        while ((ptr < opt->lien_tot) ? (!heap(ptr)->pass2) : 0)
+          ptr++;
+      }
+    }
+  }
+  // over the quota?
+  if (!back_checkmirror(opt)) {
+    ptr = opt->lien_tot;
+  } else {
+    const int exit_xh = hts_load_acquire_int(&opt->state.exit_xh);
+
+    if (exit_xh != 0) {
+      hts_log_print(opt, LOG_ERROR,
+                    exit_xh == 1 ? "Exit requested by shell or user"
+                                 : "Exit requested by engine");
+      ptr = opt->lien_tot;
+    }
+  }
+  return ptr;
+}
+
+/* --changes and --purge-old: compare old.lst with new.lst, report the files
+   this run dropped, and with --purge-old delete them. */
+static void mirror_purge_old(httrackp *opt) {
+  char *old_lst, *new_lst;
+  LLint old_sz = 0;
+
+  /* A page that gave up before parsing keeps its own links out of
+     new.lst, so their absence says nothing about the site. */
+  const hts_boolean purge_files = opt->delete_old && !opt->links_unqueued;
+
+  hts_changes_indexed(opt);
+  //
+  opt->state._hts_in_html_parsing = 3;
+  //
+  old_lst = readfile2_utf8(hts_logpath(opt, "hts-cache/old.lst"), &old_sz);
+  if (old_lst != NULL) {
+    if (opt->delete_old && !purge_files) {
+      hts_log_print(opt, LOG_WARNING,
+                    "A page could not be fetched and the links it carries "
+                    "were never scanned: keeping all previously mirrored "
+                    "files");
+    }
+    /* new.lst is NUL-terminated for the strstr() lookups below. */
+    new_lst = readfile2_utf8(hts_logpath(opt, "hts-cache/new.lst"), NULL);
+    if (new_lst != NULL) {
+      const size_t root = StringLength(opt->path_html);
+      const hts_span old = hts_span_at(old_lst, (size_t) old_sz);
+      /* This holds filenote()'s longest line, "[" + savelst + "]". */
+      char BIGSTK line[HTS_URLMAXSIZE * 2 + 2];
+      char BIGSTK file[HTS_URLMAXSIZE * 2];
+      size_t pos;
+      int purge = 0;
+
+      for (pos = 0; pos < (size_t) old_sz;) {
+        if (!old_lst_entry(opt, old, &pos, HTS_BUF(line), HTS_BUF(file)))
+          continue;
+        hts_changes_previous(opt, file + root);
+        if (!strstr(new_lst, line)) { // not found in the new list?
+          if (fexist_utf8(file)) {    // still on disk
+            /* A transfer killed mid-flight also drops out of new.lst.
+               Unless purged, its previous copy stands. */
+            const hts_boolean kept =
+                !purge_files &&
+                hash_read(opt->hash, file, NULL, HASH_STRUCT_FILENAME) >= 0;
+
+            hts_changes_dropped(opt, file + root, kept);
+            if (purge_files) {
+              hts_log_print(opt, LOG_INFO, "Purging %s", file);
+              UNLINK(file);
+              purge = 1;
+            }
+          }
+        }
+      }
+      if (purge_files) { // emptied directories go with the files
+        for (pos = 0; pos < (size_t) old_sz;) {
+          size_t dir;
+
+          if (!old_lst_entry(opt, old, &pos, HTS_BUF(line), HTS_BUF(file)))
+            continue;
+          dir = strlen(file);
+          if (!chop_to_parent(file, root, &dir))
+            continue;
+          line[dir - root + 1] = '\0';
+          if (strstr(new_lst, line)) // still in new.lst
+            continue;
+          while (RMDIR(file) == 0) { // it existed and was empty
+            purge = 1;
+            hts_log_print(opt, LOG_INFO, "Purging directory %s/", file);
+            if (!chop_to_parent(file, root, &dir))
+              break;
+          }
+        }
+      }
+      //
+      if (purge_files && !purge) {
+        hts_log_print(opt, LOG_INFO, "No files purged");
+      }
+      freet(new_lst);
+    }
+    freet(old_lst);
+  }
+  //
+  opt->state._hts_in_html_parsing = 0;
+}
+
+/* Write the end-of-mirror summary to the log, and close the ZIP cache with
+   it. */
+static void mirror_log_summary(httrackp *opt, hts_boolean aborted,
+                               cache_back *cache) {
+  char BIGSTK finalInfo[8192];
+  size_t finalUsed = 0;
+  int error = fspc_get(opt, "error");
+  int warning = fspc_get(opt, "warning");
+  int info = fspc_get(opt, "info");
+  char BIGSTK htstime[256];
+  char BIGSTK infoupdated[256];
+
+  const LLint recv = hts_stat_recv_get();
+  LLint n = recv / hts_max_i64(1, time_local() - HTS_STAT.stat_timestart);
+
+  sec2str(HTS_BUF(htstime), time_local() - HTS_STAT.stat_timestart);
+  infoupdated[0] = '\0';
+  if (opt->is_update) {
+    if (HTS_STAT.stat_updated_files > 0) {
+      slprintfbuff_clip(infoupdated, sizeof(infoupdated), ", %d files updated",
+                        (int) HTS_STAT.stat_updated_files);
+    } else {
+      slprintfbuff_clip(infoupdated, sizeof(infoupdated), ", no files updated");
+    }
+  }
+  finalInfo[0] = '\0';
+  slcatprintfbuff_clip(
+      finalInfo, sizeof(finalInfo), &finalUsed,
+      "HTTrack Website Copier/" HTTRACK_VERSION " mirror %s %s : "
+      "%d links scanned, %d files written (" LLintP " bytes overall)%s "
+      "[" LLintP " bytes received at " LLintP " bytes/sec]",
+      aborted ? "aborted after" : "complete in", htstime,
+      (int) opt->lien_tot - 1, (int) HTS_STAT.stat_files,
+      (LLint) HTS_STAT.stat_bytes, infoupdated, (LLint) recv, (LLint) n);
+
+  if (HTS_STAT.total_packed > 0 && HTS_STAT.total_unpacked > 0) {
+    int packed_ratio =
+        (int) ((LLint) (HTS_STAT.total_packed * 100) / HTS_STAT.total_unpacked);
+    slcatprintfbuff_clip(
+        finalInfo, sizeof(finalInfo), &finalUsed,
+        ", " LLintP
+        " bytes transferred using HTTP compression in %d files, ratio %d%%",
+        (LLint) HTS_STAT.total_unpacked, HTS_STAT.total_packedfiles,
+        (int) packed_ratio);
+  }
+  if (!opt->nokeepalive && HTS_STAT.stat_sockid > 0 &&
+      HTS_STAT.stat_nrequests > HTS_STAT.stat_sockid) {
+    int rq = (HTS_STAT.stat_nrequests * 10) / HTS_STAT.stat_sockid;
+
+    slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed,
+                         ", %d.%d requests per connection", rq / 10, rq % 10);
+  }
+  slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed, LF);
+  if (error)
+    slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed,
+                         "(%d errors, %d warnings, %d messages)" LF, error,
+                         warning, info);
+  else
+    slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed,
+                         "(No errors, %d warnings, %d messages)" LF, warning,
+                         info);
+  if (opt->transport_failures > 0)
+    slcatprintfbuff_clip(
+        finalInfo, sizeof(finalInfo), &finalUsed,
+        "(%d links failed to transfer, so the mirror is incomplete)" LF,
+        opt->transport_failures);
+  /* a fallback is news only to someone who asked for --mptcp */
+  if (opt->mptcp_connections > 0 ||
+      (opt->mptcp == HTS_TRUE && opt->mptcp_fallbacks > 0))
+    slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed,
+                         "(Multipath TCP: %d HTTP connections negotiated it, "
+                         "%d fell back to TCP)" LF,
+                         opt->mptcp_connections, opt->mptcp_fallbacks);
+
+  // Log
+  fprintf(opt->log, LF "%s", finalInfo);
+  /* on disk now: the teardown in httpmirror() holds the only other flush,
+     and a ^C or a kill arriving in it would drop this verdict. */
+  fflush(opt->log);
+
+  // Close ZIP
+  if (cache->zipOutput) {
+    zipClose(cache->zipOutput, finalInfo);
+    cache->zipOutput = NULL;
+  }
+}
+
 int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   char *primary = NULL;         // première page, contenant les liens à scanner
   hash_struct hash;             // système de hachage, accélère la recherche dans les liens
@@ -1084,7 +1910,6 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
   // copier adresse(s) dans liste des adresses
   {
-    char *a = url1;
     const size_t url_len = strlen(url1);
     const LLint list_sz = StringNotEmpty(opt->filelist)
                               ? fsize_utf8(StringBuff(opt->filelist))
@@ -1111,133 +1936,16 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     }
     htsbuff primarybuff = htsbuff_ptr(primary, primary_len);
 
-    while (*a) {
-      int joker = 0;
-
-      // only a leading + or - makes a token a filter rule; anything else is a
-      // URL
-      if (*a == '+')
-        joker = 1;
-      else if (*a == '-')
-        joker = 1;
-
-      if (joker) { // a filter rule
-        /* sized off the rule cap, as the array and matcher are (#1288) */
-        char BIGSTK tempo[HTS_FILTER_MAXLEN + 1];
-        char BIGSTK raw[HTS_FILTER_MAXLEN * 3 + 1];
-        int type;
-        int plus = 0;
-
-        if (*a == '+') { // the accept field
-          type = 1;
-          plus = 1;
-          a++;
-        } else if (*a == '-') { // the forbidden[] field
-          type = 0;
-          a++;
-        } else { // dead: joker is set only for '+' or '-'
-          type = 1;
-        }
-
-        /* one under the cap: the sign is prepended into `rule` below, and the
-           spare byte is the dead branch's trailing '*' */
-        if (!hts_scan_token(&a, raw, sizeof(raw)) ||
-            !filter_rule_decode_(raw, HTS_BUF_N(tempo, sizeof(tempo) - 1))) {
-          /* on the console too: the user who typed it may have no log open */
-          printf("Filter rule longer than %d bytes, ignored: %c%.64s...\n",
-                 (int) HTS_FILTER_MAXLEN, type ? '+' : '-', raw);
-          hts_log_print(opt, LOG_WARNING,
-                        "Filter rule longer than %d bytes, ignored: %c%.64s...",
-                        (int) HTS_FILTER_MAXLEN, type ? '+' : '-', raw);
-          continue;
-        }
-
-        // skip a sign with nothing after it
-        if (strnotempty(tempo)) {
-          if ((plus == 0) && (type == 1)) {
-            if (hts_lastchar(tempo) != '*') {
-              strcatbuff(tempo, "*");
-            }
-          }
-          {
-            /* the sign, whatever tempo holds, and the NUL */
-            char BIGSTK rule[sizeof(tempo) + 1];
-            htsbuff fb = htsbuff_array(rule);
-
-            htsbuff_cpy(&fb, type ? "+" : "-");
-            htsbuff_cat(&fb, tempo);
-            /* bumps filptr when stored, and logs a drop */
-            (void) !filters_insert(opt, filptr, rule);
-          }
-
-          if (!filters_grow(opt, 1)) {
-            freet(primary);
-            XH_extuninit;
-            return 0;
-          }
-        }
-
-      } else { // a plain URL
-        char BIGSTK url[HTS_URLMAXSIZE * 2];
-
-        // prochaine adresse
-        if (!hts_scan_token(&a, url, sizeof(url))) {
-          printf("URL longer than %d bytes, ignored: %.64s...\n",
-                 (int) (sizeof(url) - 1), url_nologin(opt, url));
-          hts_log_print(opt, LOG_WARNING,
-                        "URL longer than %d bytes, ignored: %.64s...",
-                        (int) (sizeof(url) - 1), url_nologin(opt, url));
-          continue;
-        }
-
-        seed_append(&primarybuff, url);
-      }
-    } // while
+    if (!seed_parse_args(opt, url1, &primarybuff, &filptr)) {
+      freet(primary);
+      XH_extuninit;
+      return 0;
+    }
     opt->user_filters = filptr; /* everything so far came from the user */
 
     /* --why: print which filter rule decides for this URL, then stop */
     if (StringNotEmpty(opt->why_url)) {
-      char BIGSTK url[HTS_URLMAXSIZE * 2];
-      lien_adrfil af;
-
-      char BIGSTK typed[HTS_URLMAXSIZE * 2];
-
-      if (seed_needs_scheme(StringBuff(opt->why_url)))
-        snprintf(typed, sizeof(typed), "http://%s", StringBuff(opt->why_url));
-      else
-        snprintf(typed, sizeof(typed), "%s", StringBuff(opt->why_url));
-      // a typed login reads up to the last '@' before the first '/'
-      if (!hts_escape_typed_login(typed, HTS_BUF(url)))
-        strcpybuff(url, typed);
-      if (ident_url_absolute(url, &af) < 0) {
-        printf("--why: unable to parse URL %s" LF,
-               adr_nologin(opt, StringBuff(opt->why_url)));
-      } else {
-        char *const query = af.fil + strcspn(af.fil, "?");
-        char BIGSTK path[sizeof(af.fil)];
-        int jokDepth = 0;
-
-        /* decode the path as the parser decodes a crawled link */
-        const char c = *query;
-        *query = '\0';
-        unescape_http_unharm(path, sizeof(path), af.fil, 1 | 2);
-        *query = c;
-        strcatbuff(path, query);
-        strcpybuff(af.fil, path);
-        const int jok =
-            filters_match_url(filters, filptr, af.adr, af.fil, &jokDepth);
-
-        if (jok > 0)
-          printf("%s: accepted by rule #%d (%s)" LF, url_nologin(opt, url),
-                 jokDepth + 1, filters[jokDepth]);
-        else if (jok < 0)
-          printf("%s: rejected by rule #%d (%s)" LF, url_nologin(opt, url),
-                 jokDepth + 1, filters[jokDepth]);
-        else
-          printf("%s: no filter rule matches; the wizard decides "
-                 "(same-site links are followed by default)" LF,
-                 url_nologin(opt, url));
-      }
+      mirror_why(opt, filters, filptr);
       freet(primary);
       /* --why answered; no mirror was asked for. The store comes first
          because the teardown below fires the end callback. */
@@ -1248,74 +1956,9 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
     /* load URL file list */
     /* OPTIMIZED for fast load */
-    hts_boolean bundle_refused = HTS_FALSE; /* a -%L line named a bad one */
-
-    if (StringNotEmpty(opt->filelist)) {
-      char *filelist_buff = NULL;
-      size_t filelist_sz = 0;
-      char filelist_errbuf[HTS_STRERROR_SIZE];
-      const char *const filelist_err =
-          hts_urllist_load(StringBuff(opt->filelist), &filelist_buff,
-                           &filelist_sz, HTS_BUF(filelist_errbuf));
-
-      if (filelist_buff != NULL) {
-        size_t filelist_ptr = 0;
-        int n = 0;
-        int lineno = 0;
-        char BIGSTK line[HTS_URLLIST_LINE_SIZE];
-        const char *bundle_why;
-        hts_urllist_status status;
-        const hts_span list = hts_span_at(filelist_buff, filelist_sz);
-
-        while ((status = hts_urllist_next(list, &filelist_ptr, line)) !=
-               HTS_URLLIST_END) {
-          lineno++;
-          if (status == HTS_URLLIST_NUL) {
-            hts_log_print(opt, LOG_WARNING,
-                          "\"%s\", line %d: URL contains a NUL byte, ignored",
-                          StringBuff(opt->filelist), lineno);
-            continue;
-          }
-          if (status == HTS_URLLIST_LONG) {
-            hts_log_print(opt, LOG_WARNING,
-                          "\"%s\", line %d: URL longer than %d bytes, ignored",
-                          StringBuff(opt->filelist), lineno, HTS_URLMAXSIZE);
-            continue;
-          }
-          if (hts_is_quoted(hts_span_of(line))) {
-            hts_log_print(
-                opt, LOG_ERROR, "\"%s\", line %d: \"%s is quoted, ignored",
-                StringBuff(opt->filelist), lineno, adr_nologin(opt, line + 1));
-            continue;
-          }
-          bundle_why = hts_bundle_take(opt, line);
-          if (bundle_why != NULL) {
-            hts_log_print(opt, LOG_ERROR, "\"%s\", line %d: %s",
-                          StringBuff(opt->filelist), lineno, bundle_why);
-            fprintf(stderr, "\"%s\", line %d: %s\n", StringBuff(opt->filelist),
-                    lineno, bundle_why);
-            bundle_refused = HTS_TRUE;
-            continue;
-          }
-          if (line[0]) {
-            char BIGSTK typed[HTS_URLLIST_LINE_SIZE * 3];
-
-            // sized so the escape cannot clip
-            (void) hts_escape_typed_login(line, HTS_BUF(typed));
-            n++;
-            seed_append(&primarybuff, typed);
-          }
-        }
-        hts_log_print(opt, LOG_NOTICE, "%d links added from %s", n,
-                      StringBuff(opt->filelist));
-
-        // Free buffer
-        freet(filelist_buff);
-      } else {
-        hts_log_print(opt, LOG_ERROR, "Could not include URL list \"%s\": %s",
-                      StringBuff(opt->filelist), filelist_err);
-      }
-    }
+    /* set when a -%L line named a login bundle that was refused */
+    const hts_boolean bundle_refused = StringNotEmpty(opt->filelist) &&
+                                       !seed_append_filelist(opt, &primarybuff);
 
     // the --cookies-file is the whole jar, because the crawl writes it back
     if (opt->accept_cookie && strnotempty(StringBuff(opt->cookies_file))) {
@@ -1355,17 +1998,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     /* --sitemap: queue the sitemap probe just after the seeds, so its URLs are
        injected before the crawl gets far. */
     hts_sitemap_free(opt); /* an earlier mirror may have left a doc list */
-    if (opt->sitemap || StringNotEmpty(opt->sitemap_url)) {
-      char BIGSTK first[HTS_URLMAXSIZE * 2];
-      const char *const eol = strchr(primary, '\n');
-      const size_t len = eol != NULL ? (size_t) (eol - primary) : 0;
-
-      const char *const seed =
-          hts_buf_put_span(HTS_BUF(first), hts_span_at(primary, len)) ? first
-                                                                      : "";
-
-      hts_sitemap_seed(opt, seed);
-    }
+    if (opt->sitemap || StringNotEmpty(opt->sitemap_url))
+      seed_sitemap(opt, primary);
 
     // Initialiser cache
     {
@@ -1376,7 +2010,6 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       cache_init(&cache, opt);
       opt->state._hts_in_html_parsing = 0;
     }
-
   }
 
   /* backing: at least one socket, or nothing is ever fetched */
@@ -1424,50 +2057,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   /* Send options to callback functions */
   RUN_CALLBACK0(opt, chopt);
 
-  // attendre une certaine heure..
-  if (opt->waittime > 0) {
-    int rollover = 0;
-    int ok = 0;
-
-    if (seconds_since_midnight() > opt->waittime) // attendre minuit
-      rollover = 1;
-
-    // attendre..
-    opt->state._hts_in_html_parsing = 5;
-    do {
-      const TStamp tl = seconds_since_midnight();
-
-      if (rollover) {
-        if (tl <= opt->waittime)
-          rollover = 0;         // attendre heure
-      } else {
-        if (tl > opt->waittime)
-          ok = 1;               // ok!
-      }
-
-      {
-        int r;
-
-        const int wait =
-            (int) (opt->waittime - tl + (rollover ? 24 * 3600 : 0));
-
-        r = RUN_CALLBACK7(opt, loop, sback->lnk, sback->count, 0, 0,
-                          opt->lien_tot, wait, NULL);
-        if (!r) {
-          hts_store_release_int(&opt->state.exit_xh, 1); // exit requested
-          ok = 1;
-        } else
-          Sleep(100);
-      }
-
-    } while(!ok);
-    opt->state._hts_in_html_parsing = 0;
-
-    // note: recopie de plus haut
-    // noter heure actuelle de départ en secondes
-    hts_mirror_clock_start();
-    mirror_stat_timers_start(opt, &last_info_shell, &makestat_time);
-  }
+  if (opt->waittime > 0)
+    mirror_wait_start_time(opt, sback, &last_info_shell, &makestat_time);
   /* Info for wrappers */
   hts_log_print(opt, LOG_INFO, "engine: start");
   if (!RUN_CALLBACK0(opt, start)) {
@@ -1513,7 +2104,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   do {
     int error = 0;              // si error alors sauter
     int store_errpage = 0;      // c'est une erreur mais on enregistre le html
-    int is_binary = 0;          // is a binary file
+    hts_boolean is_binary = HTS_FALSE;
     /* body read back from disk (implies is_write=1) */
     hts_boolean is_loaded_from_file = HTS_FALSE;
     char BIGSTK loc[HTS_LOCATION_SIZE]; // redirect target
@@ -1522,53 +2113,13 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     // Les HTMLs sont traités (si leur priorité est suffisante)
 
     // effacer r
-    hts_init_htsblk(&r);
-    r.location = loc;           // en cas d'erreur 3xx (moved)
-    // copy the proxy settings
-    if ((r.req.proxy.active = opt->proxy.active)) {
-      if (StringBuff(opt->proxy.bindhost) != NULL)
-        r.req.proxy.bindhost = StringBuff(opt->proxy.bindhost);
-      if (StringBuff(opt->proxy.name) != NULL)
-        r.req.proxy.name = StringBuff(opt->proxy.name);
-      r.req.proxy.port = opt->proxy.port;
-    }
-    // et user-agent
-    r.req.user_agent = StringBuff(opt->user_agent);
-    r.req.referer = StringBuff(opt->referer);
-    r.req.from = StringBuff(opt->from);
-    r.req.lang_iso = StringBuff(opt->lang_iso);
-    r.req.accept = StringBuff(opt->accept);
-    r.req.headers = StringBuff(opt->headers);
-    r.req.user_agent_send = opt->user_agent_send;
+    mirror_request_init(opt, &r, loc);
 
     if (!error) {
 
       // Skip empty/invalid/done in background
       if (heap(ptr)) {
-        while(ptr < opt->lien_tot
-              && (heap(ptr))
-              && ((((urladr() != NULL) ? (urladr()) : (" "))[0] == '!')
-                  || (((urlfil() != NULL) ? (urlfil()) : (" "))[0] == '\0')
-                  || ((heap(ptr)->pass2 == -1))
-              )
-          ) {                   // sauter si lien annulé (ou fil vide)
-          if (heap(ptr) != NULL && heap(ptr)->pass2 == -1) {
-            hts_log_print(
-                opt, LOG_DEBUG, "link #%d is ready, skipping: %s%s..", ptr,
-                ((urladr() != NULL) ? adr_nologin(opt, urladr()) : (" ")),
-                ((urlfil() != NULL) ? (urlfil()) : (" ")));
-          } else {
-            hts_log_print(
-                opt, LOG_DEBUG, "link #%d seems ready, skipping: %s%s..", ptr,
-                ((urladr() != NULL) ? adr_nologin(opt, urladr()) : (" ")),
-                ((urlfil() != NULL) ? (urlfil()) : (" ")));
-          }
-          // remove from stats
-          if (heap(ptr)->pass2 == -1) {
-            HTS_STAT.stat_background--;
-          }
-          ptr++;
-        }
+        ptr = mirror_skip_ready(opt, ptr);
         // We're done!
         if (ptr == opt->lien_tot) {
           goto jump_if_done;
@@ -1578,8 +2129,6 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
         hts_log_print(opt, LOG_DEBUG, "Wait get: %s%s",
                       adr_nologin(opt, urladr()), urlfil());
-        // ------------------------------------------------------------
-        // DEBUT --RECUPERATION LIEN---
         if (ptr == 0) {         // premier lien à parcourir: lien primaire construit avant
           r.adr = primary;
           primary = NULL;
@@ -1609,10 +2158,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
                 HTS_NEXT_FILE_DONE)
               goto jump_if_done;
           }
-
         }
-        // FIN --RECUPERATION LIEN--- 
-        // ------------------------------------------------------------
 
       } else {                  // lien vide..
         hts_log_print(opt, LOG_WARNING, "Warning, link #%d empty", ptr);
@@ -1644,98 +2190,13 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       // Content-disposition="foo.jpg"
       // --------------------
       if (!error) {
-        if (r.statuscode == HTTP_OK) {  // OK (ou 304 en backing)
-          if (r.adr) {          // Written file
-            // Buggy SVG (Smiling Spectre)
-            if (strcmp(r.contenttype, "image/svg+xml") == 0 && !look_like_xml(r.adr)) {
-              // patch it
-              strcpybuff(r.contenttype, "application/octet-stream");
-              is_binary = 1;
-            }
-            else if ((is_hypertext_mime(opt, r.contenttype, urlfil()))
-                /* Is HTML or Js, .. */
-                /* NO - real media is real media, not HTML */
-                /*|| (may_be_hypertext_mime(r.contenttype, urlfil()) && (r.adr) ) */
-                /* Is real media, .. */
-              ) {
-              if (strnotempty(r.cdispo)) {      // Content-disposition set!
-                if (ishtml(opt, savename()) == 0) {       // Non HTML!!
-                  // patch it!
-                  strcpybuff(r.contenttype, "application/octet-stream");
-                }
-              }
-            }
-          }
-        }
+        is_binary = fix_bogus_mime(opt, ptr, &r);
 
         /* Load file and decode if necessary, before content-binary check. (3.43) */
         if (load_body_from_disk(opt, ptr, &r, store_errpage))
           is_loaded_from_file = HTS_TRUE;
 
-        // ------------------------------------
-        // BOGUS MIME TYPE HACK II (the revenge)
-        // Check if we have a bogus MIME type
-        if (HTTP_IS_OK(r.statuscode) && (is_hypertext_mime(opt, r.contenttype, urlfil())  /* Is HTML or Js, .. */
-                                         ||may_be_hypertext_mime(opt, r.contenttype, urlfil()))   /* Is real media, .. */
-          ) {
-
-          /* Convert charset to UTF-8 - NOT! (what about links ? remote server
-           * side will have troubles with converted names) */
-
-          /* Check bogus chars */
-          if ((r.adr) && (r.size)) {
-            unsigned int map[256];
-            int i;
-
-            map_characters(hts_blk_body(&r), &map[0]);
-            hts_boolean ucs2_swap;
-
-            if (hts_utf16_bom_converts(hts_blk_body(&r), map, &ucs2_swap)) {
-              size_t new_size = 0;
-              char *const new_adr =
-                  hts_ucs2_to_utf8(hts_blk_body(&r), ucs2_swap, &new_size);
-
-              if (new_adr == NULL) {
-                /* Fail only the page, as http_xfread1() does on this NULL. */
-                hts_log_print(
-                    opt, LOG_ERROR,
-                    "Not enough memory to convert %s%s from UTF-16 to UTF-8",
-                    adr_nologin(opt, urladr()), urlfil());
-                r.statuscode = STATUSCODE_INVALID;
-                strcpybuff(r.msg, "Not enough memory");
-                error = 1;
-              } else {
-                hts_log_print(opt, LOG_WARNING,
-                              "File %s%s converted from UTF-16 to UTF-8 (old "
-                              "size: %d bytes, new size: %d bytes)",
-                              adr_nologin(opt, urladr()), urlfil(),
-                              (int) r.size, (int) new_size);
-                freet(r.adr);
-                r.adr = new_adr;
-                r.size = (LLint) new_size;
-              }
-              /* NULs also count with no server type, or the blanking below
-                 corrupts an untyped binary (#1415). */
-            } else if (map_looks_binary(map, (size_t) r.size) ||
-                       ((map[0] > r.size / 100) && (map[0] > 10) &&
-                        hts_streq_ci(r.contenttype, HTS_UNKNOWN_MIME))) {
-              is_binary = 1;
-              strcpybuff(r.contenttype, "application/octet-stream");
-              hts_log_print(opt, LOG_WARNING,
-                            "File not parsed, looks like binary: %s%s",
-                            adr_nologin(opt, urladr()), urlfil());
-            }
-
-            /* This hack allows you to avoid problems with parsing '\0' characters  */
-            if (!is_binary && !error) {
-              for(i = 0; i < r.size; i++) {
-                if (r.adr[i] == '\0')
-                  r.adr[i] = ' ';
-              }
-            }
-          }
-
-        }
+        is_binary = normalize_body_chars(opt, ptr, &r, is_binary, &error);
       }
 
       /*
@@ -1777,250 +2238,57 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       if (load_body_from_disk(opt, ptr, &r, store_errpage))
         is_loaded_from_file = HTS_TRUE;
 
-      /* Seed a sitemap's <loc> URLs at top level with a full depth budget. */
       if (opt->sitemap_state != NULL &&
-          hts_sitemap_pending(opt, urladr(), urlfil())) {
-        htsmoduleStruct BIGSTK smstr;
-        int smptr = ptr;
+          hts_sitemap_pending(opt, urladr(), urlfil()))
+        mirror_sitemap_ingest(opt, ptr, &str_base, numero_passe, &r);
 
-        memset(&smstr, 0, sizeof(smstr));
-        smstr.opt = opt;
-        smstr.sback = sback;
-        smstr.cache = &cache;
-        smstr.hashptr = hashptr;
-        smstr.numero_passe = numero_passe;
-        smstr.ptr_ = &smptr; /* scratch: the ingester retargets the wizard */
-        smstr.addLink = htsAddLink;
-        smstr.url_host = urladr();
-        smstr.url_file = urlfil();
-        smstr.mime = r.contenttype;
-        hts_sitemap_ingest(opt, &smstr, urladr(), urlfil(), hts_blk_body(&r));
-      }
+      drop_foreign_asset_depth(opt, ptr, &r, is_binary);
 
-      // ------------------------------------------------------
-      // ok, fichier chargé localement
-      // ------------------------------------------------------
+      if (mirror_should_parse(opt, ptr, &r, is_binary, store_errpage)) {
+        char page_charset[32];
 
-      // ------------------------------------------------------
-      // traitement (parsing)
-      // ------------------------------------------------------
+        /* Remove file if being processed */
+        if (is_loaded_from_file) {
+          (void) UNLINK(
+              fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), savename()));
+          is_loaded_from_file = HTS_FALSE;
+        }
 
-      /* An asset URL on a foreign host that answers an HTML page gets no depth:
-         its links are same-host, and would mirror that whole site (#121). */
-      if (!is_binary && heap(ptr)->depth > 0 &&
-          is_html_mime_type(r.contenttype) &&
-          hts_link_is_foreign_asset(opt, ptr)) {
-        hts_log_print(
-            opt, LOG_INFO,
-            "Note: not scanning %s%s, an HTML page on a host foreign "
-            "to %s; mirror it by adding it as a starting URL",
-            /* normalized: a page-supplied link can carry credentials */
-            jump_identification_const(urladr()), urlfil(),
-            jump_identification_const(heap(heap(ptr)->precedent)->adr));
-        heap(ptr)->depth = 0;
-      }
+        /* Detect charset to convert links into proper UTF8 filenames */
+        detect_page_charset(opt, ptr, &r, HTS_BUF(page_charset));
 
-      // traiter
-      if (!is_binary && ((is_hypertext_mime(opt, r.contenttype, urlfil()))        /* Is HTML or Js, .. */
-                         ||(may_be_hypertext_mime(opt, r.contenttype, urlfil()) && r.adr != NULL) /* Is real media, .. */
-          )
-          && (heap(ptr)->depth > 0)    /* Depth > 0 (recurse depth) */
-          &&(r.adr != NULL)     /* HTML Data exists */
-          &&(r.size > 0)        /* And not empty */
-          &&(!store_errpage)    /* Not an html error page */
-          &&(savename()[0] != '\0')       /* Output filename exists */
-        ) {                     // ne traiter que le html si autorisé
-        // -- -- -- --
-        // Parsing HTML
-        if (!error) {
-          char page_charset[32];
+        /* Info for wrappers */
+        hts_log_print(opt, LOG_INFO, "engine: check-html: %s%s",
+                      adr_nologin(opt, urladr()), urlfil());
+        {
+          char BIGSTK buff_err_msg[1024];
+          htsmoduleStruct BIGSTK str;
+          htsmoduleStructExtended BIGSTK stre;
 
-          /* Remove file if being processed */
-          if (is_loaded_from_file) {
-            (void) UNLINK(
-                fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), savename()));
-            is_loaded_from_file = HTS_FALSE;
-          }
+          mirror_module_str(&str, &str_base, buff_err_msg, numero_passe, &r);
+          /* NULL when conversion is off, empty when the document declared no
+             charset; the parser tells the two apart */
+          str.page_charset_ = opt->convert_utf8 ? page_charset : NULL;
+          mirror_module_stre(&stre, &stre_base, &r, &error, &store_errpage);
 
-          /* Detect charset to convert links into proper UTF8 filenames */
-          page_charset[0] = '\0';
-          if (opt->convert_utf8) {
-            /* HTTP charset is prioritary over meta; one too long stays unset */
-            if (r.charset[0] != '\0') {
-              (void) !hts_buf_try_cpy(HTS_BUF(page_charset), r.charset);
-            }
-            /* Attempt to find a meta charset */
-            else if (is_html_mime_type(r.contenttype)) {
-              char *charset = hts_getCharsetFromMeta(hts_blk_body(&r));
-
-              if (charset != NULL) {
-                (void) !hts_buf_try_cpy(HTS_BUF(page_charset), charset);
-              }
-              freet(charset);
-            }
-            /* Left empty when the document declared none: guessing UTF-8 here
-               would break links, and the parser picks its own fallback */
-            if (page_charset[0] == '\0') {
-              hts_log_print(opt, LOG_INFO,
-                            "Warning: could not detect encoding for: %s%s",
-                            adr_nologin(opt, urladr()), urlfil());
-            }
-          }
-
-          /* Info for wrappers */
-          hts_log_print(opt, LOG_INFO, "engine: check-html: %s%s",
-                        adr_nologin(opt, urladr()), urlfil());
-          {
-            char BIGSTK buff_err_msg[1024];
-            htsmoduleStruct BIGSTK str;
-            htsmoduleStructExtended BIGSTK stre;
-
-            mirror_module_str(&str, &str_base, buff_err_msg, numero_passe, &r);
-            /* NULL when conversion is off, empty when the document declared no
-               charset; the parser tells the two apart */
-            str.page_charset_ = opt->convert_utf8 ? page_charset : NULL;
-            mirror_module_stre(&stre, &stre_base, &r, &error, &store_errpage);
-
-            /* Parse */
-            if (htsparse(&str, &stre) != 0) {
-              retcode = -1;
-              goto cleanup;
-            }
+          /* Parse */
+          if (htsparse(&str, &stre) != 0) {
+            retcode = -1;
+            goto cleanup;
           }
         }
-        // Fin parsing HTML
-        // -- -- -- --
-
-      }                         // si text/html
-      // -- -- --
-      else {                    // sauver fichier quelconque
-        // -- -- --
-        // sauver fichier
-
-        if (strnotempty(savename()) == 0) {       // pas de chemin de sauvegarde
-          if (strcmp(urlfil(), "/robots.txt") == 0) {     // robots.txt
-            char BIGSTK sitemaps[8192];
-
-            sitemaps[0] = '\0';
-            if (r.adr) {
-              char BIGSTK infobuff[8192];
-#ifdef IGNORE_RESTRICTIVE_ROBOTS
-              hts_boolean keep_root = (opt->robots >= HTS_ROBOTS_ALWAYS_STRICT)
-                                          ? HTS_TRUE
-                                          : HTS_FALSE;
-#else
-              hts_boolean keep_root = HTS_TRUE;
-#endif
-
-              robots_parse(opt, &robots, urladr(), hts_blk_body(&r),
-                           HTS_BUF(infobuff), keep_root, HTS_BUF(sitemaps));
-              if (strnotempty(infobuff)) {
-                hts_log_print(opt, LOG_INFO,
-                              "Note: robots.txt forbidden links for %s are: %s",
-                              adr_nologin(opt, urladr()), infobuff);
-                hts_log_print(opt, LOG_NOTICE,
-                              "Note: due to %s remote robots.txt rules, links "
-                              "beginning with these path will be forbidden: %s "
-                              "(see in the options to disable this)",
-                              adr_nologin(opt, urladr()), infobuff);
-              }
-            }
-            /* robots_parse ran, so this body's rules gate the sitemap fetch.
-               A failed probe still falls back to the well-known location. */
-            hts_sitemap_robots(opt, urladr(), sitemaps);
-          }
+      } else {                              // not parsed: save it as it is
+        if (strnotempty(savename()) == 0) { // no save path
+          if (strcmp(urlfil(), "/robots.txt") == 0) // robots.txt
+            mirror_robots_txt(opt, ptr, &robots, &r);
         } else if (!r.is_write) {
           // Not on disk yet: save it, with a readme beside unscanned HTML.
-          if ((is_hypertext_mime(opt, r.contenttype, urlfil())) && (!store_errpage) && (r.size > 0)) {    // c'est du html!!
-            char BIGSTK tempo[HTS_URLMAXSIZE * 2];
-            FILE *fp;
-
-            tempo[0] = '\0';
-            strcpybuff(tempo, savename());
-            strcatbuff(tempo, ".readme");
-
-            /* filecreate() makes the directory, as the page is not saved yet */
-            if ((fp = filecreate(NULL, tempo)) != NULL) {
-              fprintf(fp,
-                      "Info-file generated by HTTrack Website Copier "
-                      HTTRACK_VERSION "%s" CRLF "" CRLF,
-                      hts_get_version_info(opt));
-              fprintf(fp, "The file %s has not been scanned by HTS" CRLF,
-                      savename());
-              fprintf(fp,
-                      "Some links contained in it may be unreachable locally."
-                      CRLF);
-              fprintf(fp,
-                      "If you want to get these files, you have to set an upper recurse level, ");
-              fprintf(fp, "and to rescan the URL." CRLF);
-              fclose(fp);
-              usercommand(opt, 0, NULL, fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), tempo), "",
-                          "");
-            }
-
-            hts_log_print(opt, LOG_WARNING,
-                          "Warning: store %s without scan: %s", r.contenttype,
-                          savename());
-          } else {
-            if ((opt->getmode & HTS_GETMODE_NONHTML) != 0) {
-              hts_log_print(opt, LOG_DEBUG, "Store %s: %s", r.contenttype,
-                            savename());
-            } else { // lien non autorisé! (ex: cgi-bin en html)
-              hts_log_print(opt, LOG_DEBUG,
-                            "non-html file ignored after upload at %s : %s",
-                            adr_nologin(opt, urladr()), urlfil());
-              if (r.adr) {
-                freet(r.adr);
-                r.adr = NULL;
-              }
-            }
-          }
-
-          // ATTENTION C'EST ICI QU'ON SAUVE LE FICHIER!!
-          // A failed transfer has no body: r.adr holds debris from the aborted
-          // read, which would destroy the copy being re-fetched (#748).
-          if (statuscode_is_http(r.statuscode) &&
-              (r.adr != NULL || r.size == 0)) {
-            file_notify(opt, urladr(), urlfil(), savename(), 1, 1, r.notmodified);
-            if (r.size < 0 || filesave(opt, hts_blk_body(&r), savename(),
-                                       urladr(), urlfil()) != 0) {
-              int fcheck;
-
-              if ((fcheck = check_fatal_io_errno())) {
-                hts_io_fatal_abort(opt);
-              }
-              hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
-                            "Unable to save file %s", savename());
-            } else if (strnotempty(r.lastmodified)) {
-              hts_stamp_filetime(opt, savename(), r.lastmodified);
-            }
-          }
+          mirror_save_file(opt, ptr, &r, store_errpage);
         }
 
         /* External modules */
-        if (opt->parsejava && (opt->parsejava & HTSPARSE_NO_CLASS) == 0 &&
-            fexist_utf8(savename())) {
-          char BIGSTK buff_err_msg[1024];
-          htsmoduleStruct BIGSTK str;
-
-          mirror_module_str(&str, &str_base, buff_err_msg, numero_passe, &r);
-
-          /* Parse if recognized */
-          switch (hts_parse_externals(&str)) {
-          case 1:
-            hts_log_print(opt, LOG_DEBUG,
-                          "(External module): parsed successfully %s",
-                          savename());
-            break;
-          case 0:
-            hts_log_print(opt, LOG_DEBUG,
-                          "(External module): couldn't parse successfully %s : %s",
-                          savename(), str.err_msg);
-            break;
-          }
-        }
-
-      }                         // text/html ou autre
+        mirror_parse_externals(opt, ptr, &str_base, numero_passe, &r);
+      }
 
       /* Post-processing */
       if (fexist_utf8(savename())) {
@@ -2036,43 +2304,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       r.adr = NULL;
     }                           // libérer la mémoire!
 
-    // prochain lien
-    ptr++;
-
-    // faut-il sauter le(s) lien(s) suivant(s)? (fichiers images à passer après les html)
-    if (opt->getmode & HTS_GETMODE_HTML_FIRST) {
-      // sauter les fichiers selon la passe
-      if (!numero_passe) {
-        while((ptr < opt->lien_tot) ? (heap(ptr)->pass2) : 0)
-          ptr++;
-      } else {
-        while((ptr < opt->lien_tot) ? (!heap(ptr)->pass2) : 0)
-          ptr++;
-      }
-      if (ptr >= opt->lien_tot) {    // fin de boucle
-        if (!numero_passe) {    // première boucle
-          hts_log_print(opt, LOG_DEBUG, "Now getting non-html files...");
-          numero_passe = 1;     // seconde boucle
-          ptr = 0;
-          // prochain pass2
-          while((ptr < opt->lien_tot) ? (!heap(ptr)->pass2) : 0)
-            ptr++;
-        }
-      }
-    }
-    // a-t-on dépassé le quota?
-    if (!back_checkmirror(opt)) {
-      ptr = opt->lien_tot;
-    } else {
-      const int exit_xh = hts_load_acquire_int(&opt->state.exit_xh);
-
-      if (exit_xh != 0) {
-        hts_log_print(opt, LOG_ERROR,
-                      exit_xh == 1 ? "Exit requested by shell or user"
-                                   : "Exit requested by engine");
-        ptr = opt->lien_tot;
-      }
-    }
+    ptr = mirror_next_link(opt, ptr, &numero_passe);
   } while(ptr < opt->lien_tot);
 
   /* Once more, for a worker that faulted after the loop's last check: the
@@ -2136,87 +2368,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
                       "Mirror aborted: keeping all previously mirrored files");
       }
     } else if (opt->delete_old || opt->changes) {
-      char *old_lst, *new_lst;
-      LLint old_sz = 0;
-
-      /* A page that gave up before parsing keeps its own links out of
-         new.lst, so their absence says nothing about the site. */
-      const hts_boolean purge_files = opt->delete_old && !opt->links_unqueued;
-
-      hts_changes_indexed(opt);
-      //
-      opt->state._hts_in_html_parsing = 3;
-      //
-      old_lst = readfile2_utf8(hts_logpath(opt, "hts-cache/old.lst"), &old_sz);
-      if (old_lst != NULL) {
-        if (opt->delete_old && !purge_files) {
-          hts_log_print(opt, LOG_WARNING,
-                        "A page could not be fetched and the links it carries "
-                        "were never scanned: keeping all previously mirrored "
-                        "files");
-        }
-        /* new.lst is NUL-terminated for the strstr() lookups below. */
-        new_lst = readfile2_utf8(hts_logpath(opt, "hts-cache/new.lst"), NULL);
-        if (new_lst != NULL) {
-          const size_t root = StringLength(opt->path_html);
-          const hts_span old = hts_span_at(old_lst, (size_t) old_sz);
-          /* This holds filenote()'s longest line, "[" + savelst + "]". */
-          char BIGSTK line[HTS_URLMAXSIZE * 2 + 2];
-          char BIGSTK file[HTS_URLMAXSIZE * 2];
-          size_t pos;
-          int purge = 0;
-
-          for (pos = 0; pos < (size_t) old_sz;) {
-            if (!old_lst_entry(opt, old, &pos, HTS_BUF(line), HTS_BUF(file)))
-              continue;
-            hts_changes_previous(opt, file + root);
-            if (!strstr(new_lst, line)) { // not found in the new list?
-              if (fexist_utf8(file)) {    // still on disk
-                /* A transfer killed mid-flight also drops out of new.lst.
-                   Unless purged, its previous copy stands. */
-                const hts_boolean kept =
-                    !purge_files &&
-                    hash_read(opt->hash, file, NULL, HASH_STRUCT_FILENAME) >= 0;
-
-                hts_changes_dropped(opt, file + root, kept);
-                if (purge_files) {
-                  hts_log_print(opt, LOG_INFO, "Purging %s", file);
-                  UNLINK(file);
-                  purge = 1;
-                }
-              }
-            }
-          }
-          if (purge_files) { // emptied directories go with the files
-            for (pos = 0; pos < (size_t) old_sz;) {
-              size_t dir;
-
-              if (!old_lst_entry(opt, old, &pos, HTS_BUF(line), HTS_BUF(file)))
-                continue;
-              dir = strlen(file);
-              if (!chop_to_parent(file, root, &dir))
-                continue;
-              line[dir - root + 1] = '\0';
-              if (strstr(new_lst, line)) // still in new.lst
-                continue;
-              while (RMDIR(file) == 0) { // it existed and was empty
-                purge = 1;
-                hts_log_print(opt, LOG_INFO, "Purging directory %s/", file);
-                if (!chop_to_parent(file, root, &dir))
-                  break;
-              }
-            }
-          }
-          //
-          if (purge_files && !purge) {
-            hts_log_print(opt, LOG_INFO, "No files purged");
-          }
-          freet(new_lst);
-        }
-        freet(old_lst);
-      }
-      //
-      opt->state._hts_in_html_parsing = 0;
+      mirror_purge_old(opt);
     }
   }
   // fin purge!
@@ -2229,93 +2381,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   if (opt->kindex != HTS_KINDEX_OFF)
     index_finish(StringBuff(opt->path_html), opt->kindex);
 
-  // afficher résumé dans log
-  if (opt->log != NULL) {
-    char BIGSTK finalInfo[8192];
-    size_t finalUsed = 0;
-    int error = fspc_get(opt, "error");
-    int warning = fspc_get(opt, "warning");
-    int info = fspc_get(opt, "info");
-    char BIGSTK htstime[256];
-    char BIGSTK infoupdated[256];
-
-    const LLint recv = hts_stat_recv_get();
-    LLint n = recv / hts_max_i64(1, time_local() - HTS_STAT.stat_timestart);
-
-    sec2str(HTS_BUF(htstime), time_local() - HTS_STAT.stat_timestart);
-    infoupdated[0] = '\0';
-    if (opt->is_update) {
-      if (HTS_STAT.stat_updated_files > 0) {
-        slprintfbuff_clip(infoupdated, sizeof(infoupdated),
-                          ", %d files updated",
-                          (int) HTS_STAT.stat_updated_files);
-      } else {
-        slprintfbuff_clip(infoupdated, sizeof(infoupdated),
-                          ", no files updated");
-      }
-    }
-    finalInfo[0] = '\0';
-    slcatprintfbuff_clip(
-        finalInfo, sizeof(finalInfo), &finalUsed,
-        "HTTrack Website Copier/" HTTRACK_VERSION " mirror %s %s : "
-        "%d links scanned, %d files written (" LLintP " bytes overall)%s "
-        "[" LLintP " bytes received at " LLintP " bytes/sec]",
-        aborted ? "aborted after" : "complete in", htstime,
-        (int) opt->lien_tot - 1, (int) HTS_STAT.stat_files,
-        (LLint) HTS_STAT.stat_bytes, infoupdated, (LLint) recv, (LLint) n);
-
-    if (HTS_STAT.total_packed > 0 && HTS_STAT.total_unpacked > 0) {
-      int packed_ratio =
-        (int) ((LLint) (HTS_STAT.total_packed * 100) / HTS_STAT.total_unpacked);
-      slcatprintfbuff_clip(
-          finalInfo, sizeof(finalInfo), &finalUsed,
-          ", " LLintP
-          " bytes transferred using HTTP compression in %d files, ratio %d%%",
-          (LLint) HTS_STAT.total_unpacked, HTS_STAT.total_packedfiles,
-          (int) packed_ratio);
-    }
-    if (!opt->nokeepalive && HTS_STAT.stat_sockid > 0
-        && HTS_STAT.stat_nrequests > HTS_STAT.stat_sockid) {
-      int rq = (HTS_STAT.stat_nrequests * 10) / HTS_STAT.stat_sockid;
-
-      slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed,
-                           ", %d.%d requests per connection", rq / 10, rq % 10);
-    }
-    slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed, LF);
-    if (error)
-      slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed,
-                           "(%d errors, %d warnings, %d messages)" LF, error,
-                           warning, info);
-    else
-      slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed,
-                           "(No errors, %d warnings, %d messages)" LF, warning,
-                           info);
-    if (opt->transport_failures > 0)
-      slcatprintfbuff_clip(
-          finalInfo, sizeof(finalInfo), &finalUsed,
-          "(%d links failed to transfer, so the mirror is incomplete)" LF,
-          opt->transport_failures);
-    /* a fallback is news only to someone who asked for --mptcp */
-    if (opt->mptcp_connections > 0 ||
-        (opt->mptcp == HTS_TRUE && opt->mptcp_fallbacks > 0))
-      slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed,
-                           "(Multipath TCP: %d HTTP connections negotiated it, "
-                           "%d fell back to TCP)" LF,
-                           opt->mptcp_connections, opt->mptcp_fallbacks);
-
-    // Log
-    fprintf(opt->log, LF "%s", finalInfo);
-    /* on disk now: the teardown below holds the only other flush, and a ^C or
-       a kill arriving in it would drop this verdict. */
-    fflush(opt->log);
-
-    // Close ZIP
-    if (cache.zipOutput) {
-      zipClose(cache.zipOutput, finalInfo);
-      cache.zipOutput = NULL;
-    }
-  }
-  // fin afficher résumé dans log
+  if (opt->log != NULL)
+    mirror_log_summary(opt, aborted, &cache);
 
   // ending
   usercommand(opt, 0, NULL, NULL, NULL, NULL);
