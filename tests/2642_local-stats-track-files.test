@@ -1,0 +1,43 @@
+#!/bin/bash
+#
+# -#Z and -#T each open their report in the log directory, under its own title.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_statstrack.XXXXXX") || exit 1
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+local_server_start --log "${tmpdir}/server.log"
+
+# Expect a report file to start with exactly this line.
+check_report() {
+    local file=$1 title=$2 first
+    test -f "$file" || fail "no ${file##*/}"
+    IFS= read -r first <"$file" || true
+    first=${first%$'\r'}
+    test "$first" = "$title" ||
+        fail "${file##*/} starts with '${first}', not '${title}'"
+}
+
+local_crawl --log "${tmpdir}/out" --quiet --robots=0 -c1 "-#Z" "-#T" \
+    -O "${tmpdir}/m,${tmpdir}/logs" "${BASEURL}/simple/basic.html"
+check_report "${tmpdir}/logs/hts-stats.txt" \
+    "HTTrack statistics report, every minutes"
+check_report "${tmpdir}/logs/hts-track.txt" \
+    "HTTrack tracking report, every minutes"
+test ! -e "${tmpdir}/m/hts-stats.txt" ||
+    fail "hts-stats.txt went to the mirror directory, not the log one"
+
+# Neither report is created unless asked for.
+local_crawl --log "${tmpdir}/out2" --quiet --robots=0 -c1 \
+    -O "${tmpdir}/m2" "${BASEURL}/simple/basic.html"
+for f in hts-stats.txt hts-track.txt; do
+    test ! -e "${tmpdir}/m2/${f}" || fail "${f} written without its option"
+done
+ok "-#Z and -#T write titled reports to the log directory, and only when asked"
