@@ -1957,10 +1957,15 @@ static int maskpw_pairs(size_t n) {
 static int nologin_rows(httrackp *opt) {
   static const struct {
     const char *in, *want;
-  } adrs[] = {{"u:p@h:80", "u:***@h:80"}, {"u:p@q@h", "u:***@h"},
-              {"u@h", "***@h"},           {":p@h", ":***@h"},
-              {"h:80", "h:80"},           {"file://", "file://"},
-              {"https://h", "https://h"}, {"https://u:p@h", "https://u:***@h"}},
+  } adrs[] = {{"u:p@h:80", "u:***@h:80"},
+              {"u:p@q@h", "u:***@h"},
+              {"u@h", "***@h"},
+              {":p@h", ":***@h"},
+              {"h:80", "h:80"},
+              {"file://", "file://"},
+              {"https://h", "https://h"},
+              {"https://u:p@h", "https://u:***@h"},
+              {"https:Kq7:Zw9@h", "https:***@h"}},
     urls[] = {{"http://u:p@h/x", "http://u:***@h/x"},
               {"//u:p@q@h", "//u:***@h"},
               {"http://tok@h/x", "http://***@h/x"},
@@ -1968,6 +1973,8 @@ static int nologin_rows(httrackp *opt) {
               {"http://h/x?a@b", "http://h/x?a@b"},
               {"mailto:a@b", "mailto:a@b"},
               {"u:p@h/x", "u:p@h/x"},
+              {"https:u:p@h/x", "https:u:***@h/x"},
+              {"http:u@h", "http:***@h"},
               {"http://u:p@hostname.example/x", "http://u:***@hostname.e"}};
 
   char buf[24];

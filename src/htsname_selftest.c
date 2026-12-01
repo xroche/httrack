@@ -1195,6 +1195,13 @@ static int st_hostalias(httrackp *opt, int argc, char **argv) {
                  "a.com:80") == 0);
   assertf(hts_host_alias("b.com:8080=a.com", "b.com", HTS_TRUE,
                          HTS_BUF(dest)) == NULL);
+  /* a stored http login may start with a scheme word */
+  assertf(strcmp(hts_host_alias("http://b.com=a.com", "https:x@b.com", HTS_TRUE,
+                                HTS_BUF(dest)),
+                 "https:x@a.com") == 0);
+  assertf(strcmp(hts_host_alias("b.com=https://a.com", "https:x@b.com",
+                                HTS_TRUE, HTS_BUF(dest)),
+                 "https://https:x@a.com") == 0);
   /* last match wins */
   assertf(strcmp(hts_host_alias("b.com=a.com\nb.com=z.com", "b.com", HTS_TRUE,
                                 HTS_BUF(dest)),

@@ -37,3 +37,15 @@ for f in "${out}/hts-log.txt" "${out}.out" "${out}.err"; do
         fail "password shown in ${f##*/}: $(<"$f")"
     fi
 done
+
+# a typed --sitemap-url keeps its own reading: user "u", password masked
+out="${tmpdir}/sitemap"
+httrack --sitemap-url "https:u:SEKRET9@${h}/s.xml" "http://${h}/none" \
+    -O "$out" -q >"${out}.out" 2>"${out}.err" || true
+grep -qF 'https:u:***@' "${out}/hts-log.txt" ||
+    fail "sitemap url not logged masked: $(<"${out}/hts-log.txt")"
+for f in "${out}/hts-log.txt" "${out}.out" "${out}.err"; do
+    if grep -qF 'SEKRET9' "$f"; then
+        fail "sitemap password shown in ${f##*/}: $(<"$f")"
+    fi
+done

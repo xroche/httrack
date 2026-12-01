@@ -16,16 +16,34 @@ origin() { selftest_queue "$2" fetchorigin "$1"; }
 auth 'https:x@h' 'auth=aHR0cHM6eA=='
 auth 'ftp:8080@h' 'auth=ZnRwOjgwODA='
 ui 'https:x@h/p' 'host=h/p end=h/p login=1'
-ui 'ftp:8080' 'host=ftp:8080 end=ftp:8080 login=0'
+ui 'ftp:8080' 'host=ftp:8080 end=8080 login=0'
 port 'ftp:8080' ':8080'
 port 'https:x@h:81' ':81'
 selftest_queue 'adr=https:x@h fil=/' identurl 'http://https:x@h/'
 selftest_queue 'https:***@h' maskpw addr 'https:Kq7:Zw9@h'
+# a stored login's whole password is learnt, not the part after its 2nd ':'
+selftest_queue_tail ' log=> ***@' secretslices 'https:KQSEKRET7:ZWSEKRET9@h' x \
+    'KQSEKRET7:ZWSEKRET9@'
 # plain http: no Sec-Fetch headers, and an http Origin
 trust 'https:x@h' 'no'
 origin 'https:x@h' 'http://h'
 origin 'ftp:8080' 'http://ftp:8080'
 selftest_queue 'savename: /dev/null/ftp_8080/a.html' savename /a.html text/html adr=ftp:8080
+trust 'ftp:x@localhost' 'yes'
+# the save name keeps the http protocol and its .html
+sn() { selftest_queue "savename: /dev/null/$2" savename /a text/html "adr=$1" 'userdef=%R/%h%p/%n.%t'; }
+sn 'https:x@h' 'http/h/a.html'
+sn 'file:x@h' 'http/h/a.html'
+sn 'ftp:8080' 'http/ftp_8080/a.html'
+# a scheme-only link keeps the origin's whole login
+res() { selftest_queue "$3" resolve "$1" "$2" /a.html; }
+res 'http:b.html' 'https:x@h' 'adr=https:x@h fil=/b.html'
+res 'https:b.html' 'https:x@h' 'adr=https://https:x@h fil=/b.html'
+res 'ftp:b.html' 'https:x@h' 'adr=ftp://https:x@h fil=/b.html'
+# no port, a port with a letter, and an '@' past the authority
+ui 'ftp:/x' 'host=/x end=/x login=0'
+ui 'ftp:80x' 'host=80x end=80x login=0'
+ui 'https:x\y@h' 'host=x\y@h end=x\y@h login=0'
 
 # controls: a stored scheme is still one, and a proxy name keeps its own rule
 auth 'https://u:p@h' 'auth=dTpw'

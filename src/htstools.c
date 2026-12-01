@@ -215,7 +215,8 @@ int ident_url_relatif(const char *lien, const char *origin_adr,
   hts_lowcase(jump_identification(adrfil->adr));
 
   // IDNA / RFC 3492 (Punycode) handling for HTTP(s)
-  if (!link_has_authority(adrfil->adr) || adr_scheme_is(adrfil->adr, "https")) {
+  if (!link_has_authority(adrfil->adr) ||
+      hts_starts_with_ci(adrfil->adr, "https:")) {
     char *const a = jump_identification(adrfil->adr);
     const size_t room = sizeof(adrfil->adr) - (size_t) (a - adrfil->adr);
 

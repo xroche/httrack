@@ -3633,15 +3633,16 @@ static void append_clipped(hts_buf buf, size_t *len, hts_span s) {
 /* Parses a stored address, so "https:x@h" is a login. */
 static hts_boolean adr_view_parse(hts_span adr, hts_url_view *v);
 
-/* Returns adr past its blanks, scheme and "//", the engine's or any
+/* Returns adr past its blanks, then past the engine scheme JUMP finds or any
    "scheme://", or adr when it has no scheme. */
-const char *login_start(const char *adr) {
+static const char *scheme_end(const char *adr,
+                              const char *(*jump)(const char *) ) {
   const char *s = adr;
   const char *known;
 
   while (hts_isspace((unsigned char) *s))
     s++;
-  known = adr_jump_protocol(s);
+  known = jump(s);
   if (known != s)
     return known;
   if (!hts_isalpha((unsigned char) *s))
@@ -3651,6 +3652,12 @@ const char *login_start(const char *adr) {
   return strncmp(s, "://", 3) == 0 ? s + 3 : adr;
 }
 
+/* Returns adr past its blanks, scheme and "//", the engine's or any
+   "scheme://", or adr when it has no scheme. */
+const char *login_start(const char *adr) {
+  return scheme_end(adr, jump_protocol_const);
+}
+
 /* Returns adr past its login, or login_start(adr) when it has none. */
 const char *login_end(const char *adr) {
   const char *s = adr;
@@ -3658,8 +3665,24 @@ const char *login_end(const char *adr) {
 
   while (hts_isspace((unsigned char) *s))
     s++;
-  (void) adr_view_parse(hts_span_of(s), &v);
+  (void) hts_url_view_parse(hts_span_of(s), &v);
   return hts_span_present(v.userinfo) ? v.host.p : login_start(adr);
+}
+
+/* Like login_start(), for a stored address: "https:x@h" has no scheme. */
+static const char *adr_login_start(const char *adr) {
+  return scheme_end(adr, adr_jump_protocol);
+}
+
+/* Like login_end(), for a stored address. */
+static const char *adr_login_end(const char *adr) {
+  const char *s = adr;
+  hts_url_view v;
+
+  while (hts_isspace((unsigned char) *s))
+    s++;
+  (void) adr_view_parse(hts_span_of(s), &v);
+  return hts_span_present(v.userinfo) ? v.host.p : adr_login_start(adr);
 }
 
 hts_boolean hts_escape_typed_login(const char *url, hts_buf dst) {
@@ -3671,18 +3694,19 @@ hts_boolean hts_escape_typed_login(const char *url, hts_buf dst) {
                          "?#\\", dst);
 }
 
-/* Returns HTS_TRUE when adr has a login, a user alone included. */
+/* Returns HTS_TRUE when the stored address adr has a login, a user alone
+   included. */
 static hts_boolean has_login(const char *adr) {
-  return login_end(adr) > login_start(adr) ? HTS_TRUE : HTS_FALSE;
+  return adr_login_end(adr) > adr_login_start(adr) ? HTS_TRUE : HTS_FALSE;
 }
 
-const char *adr_nologin_r(hts_buf out, const char *adr) {
-  const char *const scheme = login_start(adr);
-  const char *const host = login_end(adr);
+/* Writes adr into out with the login between scheme and host masked. */
+static const char *mask_login(hts_buf out, const char *adr, const char *scheme,
+                              const char *host) {
   const char *colon;
   size_t len = 0;
 
-  if (!has_login(adr) || out.size == 0)
+  if (host <= scheme || out.size == 0)
     return adr;
   colon = memchr(scheme, ':', (size_t) (host - scheme));
   if (colon != NULL) {
@@ -3696,8 +3720,14 @@ const char *adr_nologin_r(hts_buf out, const char *adr) {
   return out.p;
 }
 
+const char *adr_nologin_r(hts_buf out, const char *adr) {
+  return mask_login(out, adr, adr_login_start(adr), adr_login_end(adr));
+}
+
 const char *url_nologin_r(hts_buf buf, const char *url) {
-  return login_start(url) != url ? adr_nologin_r(buf, url) : url;
+  const char *const scheme = login_start(url);
+
+  return scheme != url ? mask_login(buf, url, scheme, login_end(url)) : url;
 }
 
 const char *adr_nologin(httrackp *opt, const char *adr) {
@@ -3707,13 +3737,19 @@ const char *adr_nologin(httrackp *opt, const char *adr) {
     return adr;
   // no buffer to mask into: drop the whole login
   if (opt == NULL)
-    return login_end(adr);
+    return adr_login_end(adr);
   return adr_nologin_r(hts_buf_at(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt)),
                        adr);
 }
 
 const char *url_nologin(httrackp *opt, const char *url) {
-  return login_start(url) != url ? adr_nologin(opt, url) : url;
+  if (login_start(url) == url || login_end(url) <= login_start(url))
+    return url;
+  // no buffer to mask into: drop the whole login
+  if (opt == NULL)
+    return login_end(url);
+  return url_nologin_r(hts_buf_at(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt)),
+                       url);
 }
 
 // Returns source past its login (user:pass@), if any.
@@ -4020,10 +4056,10 @@ static hts_boolean hts_host_alias_subject(const char *url, const char *host,
                                           hts_buf dest) {
   /* An address with no scheme is the engine's plain-http form. Spell that one
      out, or a rule naming http:// could never match anything. */
-  const hts_boolean bare = adr_jump_protocol(url) == url ? HTS_TRUE : HTS_FALSE;
+  const char *const rest = adr_jump_protocol(url);
+  const hts_boolean bare = rest == url ? HTS_TRUE : HTS_FALSE;
   const char *const scheme = bare ? "http://" : url;
-  const size_t schemelen =
-      bare ? strlen("http://") : (size_t) (adr_jump_protocol(url) - url);
+  const size_t schemelen = bare ? strlen("http://") : (size_t) (rest - url);
   const size_t hostlen = strlen(host);
 
   if (schemelen >= dest.size || hostlen >= dest.size - schemelen)
@@ -4397,8 +4433,7 @@ static hts_boolean port_is_valid(hts_span port) {
   return hts_span_empty(port) || hts_span_parse_llint(port, 0, 65535, &value);
 }
 
-/* Does the stored address ADR have an '@' before its path? Its first byte
-   counts, as a stored http login may start with a scheme word. */
+/* Does the stored address ADR have an '@' before its path? */
 static hts_boolean adr_has_login(hts_span adr) {
   size_t i;
 
@@ -4428,27 +4463,20 @@ static hts_boolean adr_scheme_is_login(hts_span adr, size_t n) {
   return adr_has_login(adr) || adr_is_port_from(adr, n) ? HTS_TRUE : HTS_FALSE;
 }
 
-/* Returns the length of the engine scheme and ':' that start the stored
-   address ADR, or 0. */
-static size_t adr_scheme_len(const char *adr) {
-  const hts_span s = hts_span_of(adr);
-  const size_t n = engine_scheme_len(s);
-
-  return n != 0 && !adr_scheme_is_login(s, n) ? n : 0;
-}
-
 const char *adr_jump_protocol(const char *adr) {
-  const char *const s = adr + adr_scheme_len(adr);
+  hts_url_view v;
 
-  return strncmp(s, "//", 2) == 0 ? s + 2 : s;
+  (void) adr_view_parse(hts_span_of(adr), &v);
+  if (hts_span_present(v.scheme))
+    return jump_protocol_const(adr);
+  return strncmp(adr, "//", 2) == 0 ? adr + 2 : adr;
 }
 
 hts_boolean adr_scheme_is(const char *adr, const char *scheme) {
-  const size_t n = adr_scheme_len(adr);
+  hts_url_view v;
 
-  return n != 0 && hts_span_eq_ci(hts_span_at(adr, n - 1), hts_span_of(scheme))
-             ? HTS_TRUE
-             : HTS_FALSE;
+  (void) adr_view_parse(hts_span_of(adr), &v);
+  return hts_span_eq_ci(v.scheme, hts_span_of(scheme));
 }
 
 /* Parse URL into *V. With ADR, a scheme with no "//" may be a login or host. */
