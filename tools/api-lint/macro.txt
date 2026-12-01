@@ -28,9 +28,6 @@ src/htsglobal.h: maximum: evaluates A twice
 src/htsglobal.h: maximum: evaluates B twice
 src/htsglobal.h: minimum: evaluates A twice
 src/htsglobal.h: minimum: evaluates B twice
-src/htslib.c: ADD_CHAR: uses free name dest
-src/htslib.c: ADD_CHAR: uses free name j
-src/htslib.c: ADD_CHAR: uses free name size
 src/htslib.c: DECLARE_APPEND_ESCAPE_VERSION: holds statements outside do { } while (0)
 src/htslib.c: DECLARE_INPLACE_ESCAPE_VERSION: holds statements outside do { } while (0)
 src/htslib.c: DECLARE_NON_CONST_VERSION: holds statements outside do { } while (0)
