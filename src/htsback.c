@@ -4954,45 +4954,18 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
             strcpybuff(back[i].r.msg, "Can not open partial file");
           }
         }
-      } else { // in memory
-        FILE *fp =
-            FOPEN(fconv(catbuff, sizeof(catbuff), back[i].url_sav), "rb");
-        if (fp) {
-          LLint alloc_mem = resume + 1;
-
-          // Refetch when a hostile Content-Length would
-          // overflow the 32-bit in-memory buffer.
-          if (back[i].r.totalsize > INT32_MAX - alloc_mem) {
-            /* Windows refuses to unlink a file still open */
-            fclose(fp);
-            fp = NULL;
-            (void) !url_savename_refname_remove(opt, back[i].url_adr,
-                                                back[i].url_fil);
-            UNLINK(back[i].url_sav);
-            alloc_mem = -1;
-          } else if (back[i].r.totalsize >= 0)
-            alloc_mem += back[i].r.totalsize; // add the remainder
-          if (alloc_mem >= 0 && deleteaddr(&back[i].r) &&
-              (back[i].r.adr = (char *) malloct((size_t) alloc_mem))) {
-            back[i].r.size = resume;
-            if (back[i].r.totalsize >= 0)
-              back[i].r.totalsize += resume; // -> full size
-            if (!hts_fread_exact(back[i].r.adr, (size_t) resume, fp)) {
-              back_set_finished(opt, sback, i);
-              strcpybuff(back[i].r.msg, "Can not read partial file");
-            } else {
-              back[i].r.statuscode = HTTP_OK; // force 'OK'
-            }
-          } else {
-            back_set_finished(opt, sback, i);
-            strcpybuff(back[i].r.msg, "No memory for partial file");
-          }
-          if (fp != NULL)
-            fclose(fp);
-        } else { // open failed
-          back_set_finished(opt, sback, i);
-          strcpybuff(back[i].r.msg, "Can not open partial file");
-        }
+      } else if (resume == 0 && (back[i].r.totalsize < 0 ||
+                                 hts_inmem_size_fits(back[i].r.totalsize))) {
+        // the whole body, and it fits in memory: take it as a 200
+        back[i].r.statuscode = HTTP_OK;
+      } else {
+        /* the hypertext on disk is our rewritten copy, not the server's */
+        hts_log_print(opt, LOG_NOTICE,
+                      "Partial content for %s%s cannot extend the saved "
+                      "page, restarting",
+                      adr_nologin(opt, back[i].url_adr), back[i].url_fil);
+        back_set_finished(opt, sback, i);
+        strcpybuff(back[i].r.msg, "Partial hypertext file, restarting");
       }
     } else if (sz >= 0) { // unusable range -> restart whole file
       hts_log_print(opt, LOG_WARNING,
@@ -5002,9 +4975,12 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
                     adr_nologin(opt, back[i].url_adr), back[i].url_fil,
                     (LLint) sz, back[i].r.crange_start, back[i].r.crange_end,
                     back[i].r.crange);
-      (void) !url_savename_refname_remove(opt, back[i].url_adr,
-                                          back[i].url_fil);
-      UNLINK(back[i].url_sav);
+      /* keep a saved page: the refetch sends no Range and may fail (#581) */
+      if (!is_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav)) {
+        (void) !url_savename_refname_remove(opt, back[i].url_adr,
+                                            back[i].url_fil);
+        UNLINK(back[i].url_sav);
+      }
       back_set_finished(opt, sback, i);
       strcpybuff(back[i].r.msg, "Unusable partial content, restarting");
     } else { // partial not found

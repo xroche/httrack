@@ -1,6 +1,5 @@
 #!/bin/bash
-# C2 (memory branch): a resumed text/html 206 with an INT64_MAX length must not
-# overflow alloc_mem. Only UBSan sees the overflow.
+# A resumed text/html 206 with an INT64_MAX length must still recover the file.
 set -u
 
 # shellcheck source=tests/crawllib.sh

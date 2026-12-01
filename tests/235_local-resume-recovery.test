@@ -36,7 +36,6 @@ v = eval(re.search(r"^\s*%s = (.+)$" % sys.argv[2], src, re.M).group(1))
 print(v if isinstance(v, int) else len(v))' "$server" "$1"
 }
 resume_full=$(server_const RESUME206_BODY)
-crange_full=$(server_const CRANGE206_BODY)
 have=$(server_const RESUME206_HAVE) # what pass 1 leaves on disk
 
 # Crawl until the temp-ref appears, then interrupt: that is the state a resume
@@ -132,51 +131,3 @@ test "$restarts" -eq 1 || fail "${restarts} free restarts across the alias hops,
 retries=$(count_matching_lines 'Retry after error' <"$log")
 test "$retries" -eq 1 || fail "${retries} retries, expected 1; the free restart spent the budget"
 echo "OK (1 free restart, budget intact)"
-
-# --- #581: the refetch must not depend on the removal succeeding -------------
-# Windows refuses to unlink a file it still holds open, so the partial outlives
-# the restart. LD_PRELOAD is the only way to reach that from POSIX, and the
-# interposer needs /proc to tell an open handle from a closed one.
-if ! target_is_linux || [ ! -d /proc/self/fd ]; then
-    echo "resume-recovery: unlink interposition needs Linux + /proc, skipping the last leg"
-    exit 0
-fi
-# A --disable-shared build has nothing to preload; anything else missing is a
-# build problem, not a skip, or this leg would pass vacuously.
-if [ ! -r "${UNLINKFAIL_LA:-}" ]; then
-    echo "resume-recovery: ${UNLINKFAIL_LA:-\$UNLINKFAIL_LA} was not built" >&2
-    exit 1
-fi
-if grep -q "^dlname=''" "$UNLINKFAIL_LA"; then
-    echo "resume-recovery: static-only build, skipping the interposed leg"
-    exit 0
-fi
-if [ ! -r "${UNLINKFAIL_LIB:-}" ]; then
-    echo "resume-recovery: ${UNLINKFAIL_LIB:-\$UNLINKFAIL_LIB} was not built" >&2
-    exit 1
-fi
-
-printf '[partial is closed before it is unlinked] ..\t'
-out="${tmpdir}/nounlink"
-mkdir "$out"
-interrupt_pass1 "$out" crange206mem --retries=1
-attempts="${tmpdir}/attempts.txt"
-: >"$attempts"
-# An LD_PRELOAD library loads ahead of the executable's own libasan, which ASan
-# refuses by default. The shim allocates nothing, so the ordering is harmless.
-export ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}verify_asan_link_order=0"
-export UNLINKFAIL_MATCH=blob.bin UNLINKFAIL_LOG="$attempts" LD_PRELOAD="$UNLINKFAIL_LIB"
-rc=0
-run_with_timeout 120 httrack -O "$out" --quiet --disable-security-limits \
-    --robots=0 --timeout=30 -c1 --retries=1 --continue \
-    "${BASEURL}/crange206mem/index.html" >"${out}.log2" 2>&1 || rc=$?
-unset LD_PRELOAD
-test "$rc" -ne 124 || fail "the crawl never terminated"
-# The shim silently matching nothing would make this leg a copy of test 48.
-seen=$(wc -l <"$attempts")
-test "$seen" -ge 1 || fail "the interposer saw no unlink of the partial; it never fired"
-held=$(count_matching_lines '^open ' <"$attempts")
-test "$held" -eq 0 || fail "${held} of ${seen} unlink(s) came while the handle was open"
-got=$(blob_size "$out")
-test "$got" -eq "$crange_full" || fail "blob.bin is ${got} bytes, expected ${crange_full} (refetch lost)"
-echo "OK (${got} bytes, ${seen} unlink(s), none on an open handle)"

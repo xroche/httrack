@@ -1,0 +1,86 @@
+#!/bin/bash
+# A -C0 update must not append a server's 206 tail to a page saved as UTF-8.
+set -eu
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_2647.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+require_httrack
+
+reqlog="${tmpdir}/requests"
+local_server_start --env U16_LOG="$(nativepath "$reqlog")"
+
+out="${tmpdir}/out"
+crawl() { # crawl <label> [httrack args...]
+    local label=$1
+    shift
+    local_crawl --log "${tmpdir}/crawl-${label}.log" \
+        "${BASEURL}/u16resume/u16.css" "${BASEURL}/u16resume/u8.css" \
+        "${BASEURL}/u16resume/zero.css" "${BASEURL}/u16resume/bad.css" \
+        -O "$out" --quiet --robots=0 --timeout=30 "$@" ||
+        fail "$label: crawl failed"
+}
+
+requests() { # requests <file>: "range status" per request, in order
+    awk -F '\t' -v p="/u16resume/$1" '$1 == p { print $2, $3 }' "$reqlog"
+}
+
+crawl first
+host="${out}/127.0.0.1_${SRV_PORT}/u16resume"
+for f in u16.css u8.css zero.css bad.css; do
+    assert_file "${host}/${f}" "first crawl"
+    cp "${host}/${f}" "${tmpdir}/${f}"
+done
+# The saved UTF-16 copy is UTF-8 with a BOM, the same text as u8.css.
+{
+    printf '\357\273\277'
+    cat "${host}/u8.css"
+} >"${tmpdir}/want16.css"
+cmp -s "${tmpdir}/want16.css" "${host}/u16.css" ||
+    fail "first crawl: u16.css was not converted to UTF-8"
+
+: >"$reqlog"
+crawl update -C0 --retries=0
+
+# The tail is refused and the page is fetched again without a Range.
+got=$(requests u16.css)
+want="bytes=$(size_of "${tmpdir}/u16.css")- 206
+- 200"
+test "$got" = "$want" || fail "update: u16.css requests were:
+$got"
+cmp -s "${tmpdir}/u16.css" "${host}/u16.css" ||
+    fail "update: u16.css changed ($(size_of "${host}/u16.css") bytes)"
+ok "a converted UTF-16 page is refetched whole, not resumed"
+
+# A same-size copy is kept on the 416, with no refetch.
+got=$(requests u8.css)
+test "$got" = "bytes=$(size_of "${tmpdir}/u8.css")- 416" ||
+    fail "update: u8.css requests were:
+$got"
+cmp -s "${tmpdir}/u8.css" "${host}/u8.css" || fail "update: u8.css changed"
+ok "an unconverted page is kept on a 416"
+
+# A 206 from byte 0 is the whole body, so the page updates.
+got=$(requests zero.css)
+test "$got" = "bytes=$(size_of "${tmpdir}/zero.css")- 206" ||
+    fail "update: zero.css requests were:
+$got"
+test "$(sed -n 1p "${host}/zero.css")" = '/* v2 */' ||
+    fail "update: zero.css was not updated: $(sed -n 1p "${host}/zero.css")"
+ok "a 206 from byte 0 updates the page"
+
+# An unusable 206, then a failed refetch, must leave the saved page.
+got=$(requests bad.css)
+want="bytes=$(size_of "${tmpdir}/bad.css")- 206
+- 500"
+test "$got" = "$want" || fail "update: bad.css requests were:
+$got"
+assert_file "${host}/bad.css" "after a failed refetch"
+cmp -s "${tmpdir}/bad.css" "${host}/bad.css" || fail "update: bad.css changed"
+ok "a failed refetch keeps the saved page"
