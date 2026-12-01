@@ -1154,7 +1154,7 @@ void maxlinks_give_up(httrackp *opt, volatile int *exit_xh) {
 static void decode_link_escapes(htsmoduleStruct *str,
                                 htsmoduleStructExtended *stre, hts_buf link,
                                 hts_buf catbuff) {
-  ENGINE_LOAD_CONTEXT();
+  httrackp *const opt = (httrackp *) str->opt;
   char *const lien = link.p;
 
   // NULL when UTF-8 conversion is off (-%T0)
@@ -1277,7 +1277,11 @@ static void decode_link_escapes(htsmoduleStruct *str,
 static void resolve_link_base(htsmoduleStruct *str,
                               htsmoduleStructExtended *stre, hts_buf link,
                               hts_link_role p_type, hts_boolean p_xmlbase) {
-  ENGINE_LOAD_CONTEXT();
+  httrackp *const opt = (httrackp *) str->opt;
+  const int ptr = *str->ptr_;
+  htsblk *const r = stre->r_;
+  char *const codebase = stre->codebase;
+  char *const base = stre->base;
   char *const lien = link.p;
 
   hts_log_print(opt, LOG_DEBUG, "position link check %s",
@@ -1443,7 +1447,11 @@ static void makeindex_add_entry(htsmoduleStruct *str,
                                 htsmoduleStructExtended *stre, const char *html,
                                 const hts_boolean has_title,
                                 int *detect_title) {
-  ENGINE_LOAD_CONTEXT();
+  httrackp *const opt = (httrackp *) str->opt;
+  const int ptr = *str->ptr_;
+  const char *const template_header = stre->template_header_;
+  const char *const template_body = stre->template_body_;
+  char *const makeindex_firstlink = stre->makeindex_firstlink_;
 
   if (*stre->makeindex_fp_ == NULL) {
     file_notify(opt, "", "",
@@ -1538,7 +1546,11 @@ static void makeindex_add_entry(htsmoduleStruct *str,
 static void makeindex_add_page(htsmoduleStruct *str,
                                htsmoduleStructExtended *stre, const char *html,
                                int *detect_title, const char *in_media) {
-  ENGINE_LOAD_CONTEXT();
+  httrackp *const opt = (httrackp *) str->opt;
+  const int ptr = *str->ptr_;
+  htsblk *const r = stre->r_;
+  const char *const template_footer = stre->template_footer_;
+  char *const makeindex_firstlink = stre->makeindex_firstlink_;
   int p = 0; // > 0: a title tag at html, -1: index the page with no title
 
   if (opt->depth == heap(ptr)->depth) { // always index the first-level pages
@@ -1579,7 +1591,8 @@ static void makeindex_add_page(htsmoduleStruct *str,
 static hts_boolean meta_robots_nofollow(htsmoduleStruct *str,
                                         const char *tag_start,
                                         const char *name_attr) {
-  ENGINE_LOAD_CONTEXT_BASE();
+  httrackp *const opt = (httrackp *) str->opt;
+  const int ptr = *str->ptr_;
   char tempo[1100];
   const char *a;
   const char *name;
@@ -3732,7 +3745,15 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
   char catbuff[CATBUFF_SIZE];
 
   /* Load engine variables */
-  ENGINE_LOAD_CONTEXT();
+  httrackp *const opt = (httrackp *) str->opt;
+  struct_back *const sback = (struct_back *) str->sback;
+  cache_back *const cache = (cache_back *) str->cache;
+  const int numero_passe = str->numero_passe;
+  const int ptr = *str->ptr_;
+  htsblk *const r = stre->r_;
+  hash_struct *const hash = stre->hash_;
+  char *const codebase = stre->codebase;
+  char *const base = stre->base;
 
   {
     char *cAddr = r->adr;
