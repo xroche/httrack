@@ -812,7 +812,7 @@ static int fast_header_selftest(httrackp *opt, const char *location) {
 
   snprintf(want, HTS_LOCATION_SIZE + 32, "%d\n%s", (int) r.statuscode,
            location);
-  assertf(hts_buf_printf(HTS_BUF(key), "%s%s", adr, fil));
+  assertf(cache_url_key(HTS_BUF(key), adr, fil));
   if (!coucal_read(cache.cached_tests, key, &stored)) {
     fprintf(stderr, "%s: fast-header: nothing recorded for %s%s\n",
             selftest_tag, adr, fil);
