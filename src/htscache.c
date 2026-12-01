@@ -47,8 +47,6 @@ Please visit our Website: http://www.httrack.com
 #include "htscachecodec.h"
 /* END specific definitions */
 
-/* Zip cache backend. cache_init() refuses a pre-3.31 .dat/.ndx cache. */
-
 hts_boolean cache_url_key(hts_buf key, const char *adr, const char *fil) {
   if (hts_buf_try_cpy(key, adr) && hts_buf_try_cat(key, fil))
     return HTS_TRUE;
@@ -56,6 +54,8 @@ hts_boolean cache_url_key(hts_buf key, const char *adr, const char *fil) {
     key.p[0] = '\0';
   return HTS_FALSE;
 }
+
+/* Zip cache backend. cache_init() refuses a pre-3.31 .dat/.ndx cache. */
 
 void cache_mayadd(httrackp * opt, cache_back * cache, htsblk * r,
                   const char *url_adr, const char *url_fil,
@@ -89,7 +89,6 @@ void cache_mayadd(httrackp * opt, cache_back * cache, htsblk * r,
             // we just store statuscode + location (if any)
             const hts_buf key = OPT_GET_HTS_BUF(opt);
 
-            /* a key too long to build is not recorded, and so never found */
             if (url_save == NULL && r->statuscode / 100 >= 3 &&
                 cache_url_key(key, url_adr, url_fil)) {
               // cached "fast" header doesn't yet exists
@@ -209,7 +208,6 @@ void cache_keep_previous(httrackp *opt, cache_back *cache, const char *url_adr,
   if (!opt->cache || !cache_writable(cache) || url_save == NULL ||
       !strnotempty(url_save) || IS_DELAYED_EXT(url_save))
     return;
-  /* a key too long to build skips the dedup rather than lose the entry */
   if (cache->kept != NULL) {
     const hts_buf key = OPT_GET_HTS_BUF(opt);
 

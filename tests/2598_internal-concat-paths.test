@@ -69,7 +69,7 @@ test "$got" = "$allowed" ||
 ${got}"
 ok "no concat caller remains"
 
-# Controls: a plain call and a spaced one.
+# Each control adds one call that the scan must find.
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_concat.XXXXXX")
 cleanup_push rm -rf "$tmp"
 mkdir "${tmp}/plain" "${tmp}/space"

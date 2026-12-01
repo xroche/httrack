@@ -829,8 +829,7 @@ static int fast_header_selftest(httrackp *opt, const char *location) {
   return fail;
 }
 
-/* cache_url_key() joins adr and fil as they are, with no '/' added, and fails
-   rather than truncates: a clipped key could match another URL's entry. */
+/* cache_url_key() adds no '/' and fails instead of truncating. */
 static int url_key_selftest(void) {
   static const struct {
     const char *adr, *fil, *want;
@@ -853,7 +852,7 @@ static int url_key_selftest(void) {
       fail++;
     }
   }
-  /* 15 bytes fill 16 exactly; one more byte in either part must fail */
+  /* 15 bytes fill 16 exactly. One more must fail. */
   memset(key, 'X', sizeof(key));
   if (!cache_url_key(HTS_BUF_N(key, 16), "example.com", "/abc") ||
       strcmp(key, "example.com/abc") != 0) {
@@ -1045,7 +1044,7 @@ static int cache_selftests(httrackp *opt, const char *dir) {
   /* pass 7: the save-less 3xx shortcut, whose scratch holds code + location */
   failures += fast_header_selftest(opt, location_long);
 
-  /* pass 8: the cached_tests and kept key */
+  /* pass 8: the URL key */
   failures += url_key_selftest();
 
   for (i = 0; i < large_count; i++) {

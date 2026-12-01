@@ -3377,7 +3377,7 @@ HTSEXT_API char *int2bytes(strc_int2bytes2 * strc, LLint n) {
   return strc->catbuff;
 }
 
-// Format n as a rate: b/s, Kb/s, Mb/s
+// Format n as a rate, in b/s, Kb/s or Mb/s.
 HTSEXT_API char *int2bytessec(strc_int2bytes2 *strc, long int n) {
   char **a = int2bytes2(strc, n);
 
@@ -3387,7 +3387,7 @@ HTSEXT_API char *int2bytessec(strc_int2bytes2 *strc, long int n) {
   return strc->catbuff;
 }
 
-// conversion en b,Kb,Mb, nombre et type séparés
+// Format n as a number and a unit, in two strings.
 // limite: 2.10^9.10^6B
 
 /* See http://physics.nist.gov/cuu/Units/binary.html */
