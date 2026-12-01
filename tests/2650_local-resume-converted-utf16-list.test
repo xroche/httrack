@@ -68,8 +68,10 @@ for asset in lmram/big.rm lmram/notes.txt; do
         count=4096 2>/dev/null
     : >"$reqlog"
     crawl "part-${asset##*/}" "$part" "$asset"
-    test "$(grep -c . "$reqlog")" = 1 && grep -q $'^bytes=4096-\t' "$reqlog" ||
+    if ! test "$(grep -c . "$reqlog")" = 1 ||
+        ! grep -q $'^bytes=4096-\t' "$reqlog"; then
         fail "${asset}: not one Range resume: $(cat "$reqlog")"
+    fi
     cmp -s "${part}/${host}/${asset}" "${ref}/${host}/${asset}" ||
         fail "${asset}: the resumed file does not match the server's copy"
     ok "${asset}: resumed with a Range"
