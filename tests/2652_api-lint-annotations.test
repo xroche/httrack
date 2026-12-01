@@ -66,6 +66,19 @@ expect "a named finding that no longer fires" 1 "src/case.h:1: api-lint annotati
 #define lint_fixed(x, y) ((x) + (x) + (y))
 C
 
+expect "a tag that no longer fires keeps no other line" 1 "src/case.h:1: api-lint annotation: macro: y no longer fires, delete it
+src/case.h:3: macro: violation: macro lint_next_y: evaluates y twice" <<'C'
+/* api-lint: macro lint_fixed ok(x, y): the caller passes plain names */
+#define lint_fixed(x, y) ((x) + (x) + (y))
+#define lint_next_y(y) ((y) + (y))
+C
+
+expect "a tag named twice" 1 "src/case.h:1: api-lint annotation: macro: a tag is named twice
+src/case.h:2: macro: violation: macro lint_twin_tag: evaluates x twice" <<'C'
+/* api-lint: macro lint_twin_tag ok(x, x): the caller passes plain names */
+#define lint_twin_tag(x) ((x) + (x))
+C
+
 expect "a second annotation for one line" 1 "src/case.h:2: api-lint annotation: macro: lint_dup is already annotated
 src/case.h:2: macro: violation: macro lint_dup: evaluates y twice" <<'C'
 /* api-lint: macro lint_dup ok(x): the caller passes plain names */
@@ -179,4 +192,9 @@ expect "tags on a finding with no problem part" 1 "src/case.h:1: api-lint annota
 src/case.h:2: check-result: violation: lint_probe returns failure (int) without HTS_CHECK_RESULT" <<'C'
 /* api-lint: check-result lint_probe ok(x): the caller checks it */
 int lint_probe(int x) { if (x) return -1; return 0; }
+C
+
+expect "a second identical finding on an annotated line" 1 "src/case.h:2: ctype: violation: isdigit(s[0]) needs an (unsigned char) cast" <<'C'
+/* api-lint: ctype isdigit(s[0]) ok: a fixture kept on purpose */
+int lint_rep(const char *s) { return isdigit(s[0]) + isdigit(s[0]); }
 C

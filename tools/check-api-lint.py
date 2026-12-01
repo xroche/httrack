@@ -1493,7 +1493,7 @@ def main():
     for rule in RULES:
         for f in found[rule]:
             at[rule, f[0], f[1]].append(f)
-    covered = set()
+    covered = collections.Counter()
     seen = set()
     for path, raw in sorted(raws.items()):
         for line, target, rule, subject, tags, reason in annotations(raw):
@@ -1506,6 +1506,8 @@ def main():
                 print("%s: the %s rule takes no annotation" % (where, rule))
             elif len(reason.split()) < MIN_REASON_WORDS:
                 print("%s: %s: give the reason the case is kept" % (where, rule))
+            elif tags is not None and len(set(tags)) < len(tags):
+                print("%s: %s: a tag is named twice" % (where, rule))
             elif (rule, path, target, subject) in seen:
                 print("%s: %s: %s is already annotated" % (where, rule, subject))
             elif not here:
@@ -1529,15 +1531,20 @@ def main():
                 for tag in gone:
                     print("%s: %s: %s no longer fires, delete it" % (where, rule, tag))
                 status = 1 if gone else status
-                for f in here:
-                    if tags is None or split_key(f[2])[1] in tags:
-                        covered.add((rule, f))
+                # Each name keeps one finding, so a repeat on the line still fails.
+                for tag in set(tags) if tags is not None else {None}:
+                    for f in here:
+                        if split_key(f[2])[1] == tag:
+                            covered[rule, f] += 1
+                            break
                 continue
             seen.add((rule, path, target, subject))
             status = 1
     for rule in RULES:
         for f in found[rule]:
-            if (rule, f) not in covered:
+            if covered[rule, f] > 0:
+                covered[rule, f] -= 1
+            else:
                 print("%s:%d: %s: violation: %s" % (f[0], f[1], rule, f[3]))
                 status = 1
     return status
