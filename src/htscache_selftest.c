@@ -829,6 +829,52 @@ static int fast_header_selftest(httrackp *opt, const char *location) {
   return fail;
 }
 
+/* cache_url_key() joins adr and fil as they are, with no '/' added, and fails
+   rather than truncates: a clipped key could match another URL's entry. */
+static int url_key_selftest(void) {
+  static const struct {
+    const char *adr, *fil, *want;
+  } ok[] = {{"example.com", "/a?b=c", "example.com/a?b=c"},
+            {"example.com", "a", "example.coma"},
+            {"example.com", "", "example.com"},
+            {"example.com/", "/x", "example.com//x"},
+            {"", "/x", "/x"}};
+
+  char key[32];
+  size_t i;
+  int fail = 0;
+
+  for (i = 0; i < sizeof(ok) / sizeof(ok[0]); i++) {
+    memset(key, 'X', sizeof(key));
+    if (!cache_url_key(HTS_BUF(key), ok[i].adr, ok[i].fil) ||
+        strcmp(key, ok[i].want) != 0) {
+      fprintf(stderr, "%s: url-key: %s + %s gave '%s', want '%s'\n",
+              selftest_tag, ok[i].adr, ok[i].fil, key, ok[i].want);
+      fail++;
+    }
+  }
+  /* 15 bytes fill 16 exactly; one more byte in either part must fail */
+  memset(key, 'X', sizeof(key));
+  if (!cache_url_key(HTS_BUF_N(key, 16), "example.com", "/abc") ||
+      strcmp(key, "example.com/abc") != 0) {
+    fprintf(stderr, "%s: url-key: exact fit refused\n", selftest_tag);
+    fail++;
+  }
+  memset(key, 'X', sizeof(key));
+  if (cache_url_key(HTS_BUF_N(key, 16), "example.com", "/abcd") ||
+      key[0] != '\0') {
+    fprintf(stderr, "%s: url-key: long fil not refused\n", selftest_tag);
+    fail++;
+  }
+  memset(key, 'X', sizeof(key));
+  if (cache_url_key(HTS_BUF_N(key, 16), "example.com.longer", "/") ||
+      key[0] != '\0') {
+    fprintf(stderr, "%s: url-key: long adr not refused\n", selftest_tag);
+    fail++;
+  }
+  return fail;
+}
+
 /* Run the cache create/read/update self-test against a working directory.
    Returns the number of failed checks (0 == success). */
 static int cache_selftests(httrackp *opt, const char *dir) {
@@ -998,6 +1044,9 @@ static int cache_selftests(httrackp *opt, const char *dir) {
 
   /* pass 7: the save-less 3xx shortcut, whose scratch holds code + location */
   failures += fast_header_selftest(opt, location_long);
+
+  /* pass 8: the cached_tests and kept key */
+  failures += url_key_selftest();
 
   for (i = 0; i < large_count; i++) {
     freet(large_body[i]);

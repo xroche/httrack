@@ -63,6 +63,11 @@ typedef struct cache_back cache_back;
 typedef struct htsblk htsblk;
 #endif
 
+/* Write adr then fil, joined as they are, into key: the key of the
+   cached_tests and kept tables. FALSE, with key emptied, unless it all fits. */
+HTS_CHECK_RESULT hts_boolean cache_url_key(hts_buf key, const char *adr,
+                                           const char *fil);
+
 // cache
 void cache_mayadd(httrackp * opt, cache_back * cache, htsblk * r,
                   const char *url_adr, const char *url_fil,

@@ -49,6 +49,14 @@ Please visit our Website: http://www.httrack.com
 
 /* Zip cache backend. cache_init() refuses a pre-3.31 .dat/.ndx cache. */
 
+hts_boolean cache_url_key(hts_buf key, const char *adr, const char *fil) {
+  if (hts_buf_try_cpy(key, adr) && hts_buf_try_cat(key, fil))
+    return HTS_TRUE;
+  if (key.size != 0)
+    key.p[0] = '\0';
+  return HTS_FALSE;
+}
+
 void cache_mayadd(httrackp * opt, cache_back * cache, htsblk * r,
                   const char *url_adr, const char *url_fil,
                   const char *url_save) {
@@ -79,11 +87,13 @@ void cache_mayadd(httrackp * opt, cache_back * cache, htsblk * r,
             // store a reference NOT to redo the same test zillions of times!
             // (problem reported by Lars Clausen)
             // we just store statuscode + location (if any)
-            if (url_save == NULL && r->statuscode / 100 >= 3) {
+            const hts_buf key = OPT_GET_HTS_BUF(opt);
+
+            /* a key too long to build is not recorded, and so never found */
+            if (url_save == NULL && r->statuscode / 100 >= 3 &&
+                cache_url_key(key, url_adr, url_fil)) {
               // cached "fast" header doesn't yet exists
-              if (coucal_read
-                  (cache->cached_tests,
-                   concat(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), url_adr, url_fil), NULL) == 0) {
+              if (coucal_read(cache->cached_tests, key.p, NULL) == 0) {
                 /* a full-capacity location plus the status-code line */
                 char BIGSTK tempo[HTS_LOCATION_SIZE + 32];
 
@@ -95,9 +105,8 @@ void cache_mayadd(httrackp * opt, cache_back * cache, htsblk * r,
                 hts_log_print(
                     opt, LOG_DEBUG, "Cached fast-header response: %s%s is %d",
                     adr_nologin(opt, url_adr), url_fil, (int) r->statuscode);
-                coucal_add(cache->cached_tests,
-                            concat(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), url_adr, url_fil),
-                            (intptr_t) strdupt(tempo));
+                coucal_add(cache->cached_tests, key.p,
+                           (intptr_t) strdupt(tempo));
               }
             }
           }
@@ -200,13 +209,15 @@ void cache_keep_previous(httrackp *opt, cache_back *cache, const char *url_adr,
   if (!opt->cache || !cache_writable(cache) || url_save == NULL ||
       !strnotempty(url_save) || IS_DELAYED_EXT(url_save))
     return;
+  /* a key too long to build skips the dedup rather than lose the entry */
   if (cache->kept != NULL) {
-    const char *const key =
-        concat(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), url_adr, url_fil);
+    const hts_buf key = OPT_GET_HTS_BUF(opt);
 
-    if (coucal_read(cache->kept, key, NULL) != 0)
-      return; /* another attempt at the same link already stored it */
-    coucal_add(cache->kept, key, 1);
+    if (cache_url_key(key, url_adr, url_fil)) {
+      if (coucal_read(cache->kept, key.p, NULL) != 0)
+        return; /* another attempt at the same link already stored it */
+      coucal_add(cache->kept, key.p, 1);
+    }
   }
   /* Headers only: a kept entry carries no body, so nothing is read from the
      previous cache or from disk, whatever the file's size. */

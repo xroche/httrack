@@ -3377,14 +3377,14 @@ HTSEXT_API char *int2bytes(strc_int2bytes2 * strc, LLint n) {
   return strc->catbuff;
 }
 
-// conversion en b/s,Kb/s,Mb/s
-HTSEXT_API char *int2bytessec(strc_int2bytes2 * strc, long int n) {
-  char buff[256];
+// Format n as a rate: b/s, Kb/s, Mb/s
+HTSEXT_API char *int2bytessec(strc_int2bytes2 *strc, long int n) {
   char **a = int2bytes2(strc, n);
 
-  strcpybuff(buff, a[0]);
-  strcatbuff(buff, a[1]);
-  return concat(strc->catbuff, sizeof(strc->catbuff), buff, "/s");
+  strcpybuff(strc->catbuff, a[0]);
+  strcatbuff(strc->catbuff, a[1]);
+  strcatbuff(strc->catbuff, "/s");
+  return strc->catbuff;
 }
 
 // conversion en b,Kb,Mb, nombre et type séparés
