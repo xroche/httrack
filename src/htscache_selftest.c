@@ -3380,6 +3380,24 @@ static int ref_st_tail(const lien_back *back) {
   return fail;
 }
 
+/* Creates the ref directory under dir and assembles the golden record. */
+static int ref_st_setup(httrackp *opt, const char *dir, hts_buf path) {
+  selftest_setup_dir(opt, dir);
+#ifdef _WIN32
+  mkdir(reconcile_st_path(opt, "hts-cache"));
+  mkdir(reconcile_st_path(opt, CACHE_REFNAME));
+#else
+  mkdir(reconcile_st_path(opt, "hts-cache"), HTS_PROTECT_FOLDER);
+  mkdir(reconcile_st_path(opt, CACHE_REFNAME), HTS_PROTECT_FOLDER);
+#endif
+  ref_st_refpath(opt, path);
+
+  ref_golden_size = ref_st_build(NULL);
+  ref_golden = malloct(ref_golden_size);
+  return ref_st_int((LLint) ref_st_build(ref_golden), (LLint) ref_golden_size,
+                    "assembled record size");
+}
+
 /* The .ref resume state must decode identically on every host: pins the bytes
    in both directions against a literal record, and proves a legacy, truncated
    or byte-swapped one is refused rather than misread. */
@@ -3389,20 +3407,7 @@ static int ref_portable_selftest(httrackp *opt, const char *dir) {
   lien_back *back;
 
   selftest_tag = "ref-portable";
-  selftest_setup_dir(opt, dir);
-#ifdef _WIN32
-  mkdir(reconcile_st_path(opt, "hts-cache"));
-  mkdir(reconcile_st_path(opt, CACHE_REFNAME));
-#else
-  mkdir(reconcile_st_path(opt, "hts-cache"), HTS_PROTECT_FOLDER);
-  mkdir(reconcile_st_path(opt, CACHE_REFNAME), HTS_PROTECT_FOLDER);
-#endif
-  ref_st_refpath(opt, HTS_BUF(path));
-
-  ref_golden_size = ref_st_build(NULL);
-  ref_golden = malloct(ref_golden_size);
-  fail += ref_st_int((LLint) ref_st_build(ref_golden), (LLint) ref_golden_size,
-                     "assembled record size");
+  fail += ref_st_setup(opt, dir, HTS_BUF(path));
 
   /* the writer emits the table, byte for byte */
   {
@@ -3610,6 +3615,116 @@ static int ref_portable_selftest(httrackp *opt, const char *dir) {
   freet(ref_golden);
   UNLINK(path);
   return fail;
+}
+
+/* The golden record cut at field, declaring declared bytes but holding 16. */
+static unsigned char *ref_st_short(const char *field, uint64_t declared,
+                                   size_t *size) {
+  const size_t i = ref_st_field(field);
+  const size_t off = ref_off[i];
+  const size_t width = ref_fields[i].kind == REF_F_BLOB ? 8 : 4;
+  unsigned char *out;
+
+  *size = off + width + 16;
+  out = malloct(*size);
+  memcpy(out, ref_golden, off);
+  ref_st_num(out + off, declared, width);
+  memset(out + off + width, 'Q', 16);
+  return out;
+}
+
+/* A heap field longer than the file is refused before it is allocated. */
+static int ref_blobcap_selftest(httrackp *opt, const char *dir) {
+  static const struct {
+    const char *field;
+    uint64_t declared;
+  } cases[2] = {{"body", HTS_REF_MAX_BLOB}, {"headers", HTS_REF_MAX_STR}};
+
+  int fail = 0;
+  char path[HTS_URLMAXSIZE * 2];
+  unsigned char *bad[2];
+  size_t bad_size[2];
+  size_t i;
+
+  selftest_tag = "ref-blob-cap";
+  fail += ref_st_setup(opt, dir, HTS_BUF(path));
+  for (i = 0; i < 2; i++) {
+    bad[i] = ref_st_short(cases[i].field, cases[i].declared, &bad_size[i]);
+    fail += ref_st_refuse(opt, path,
+                          hts_span_at((const char *) bad[i], bad_size[i]),
+                          "a field longer than the file");
+  }
+#ifdef __linux__
+  {
+    struct rlimit saved, tight;
+    unsigned long pages = 0;
+    hts_boolean bit = HTS_FALSE;
+    lien_back *back = NULL;
+    char *probe;
+    FILE *fp;
+
+    /* warm the allocator, so the control under the cap reuses its chunks */
+    st_put_file(path, hts_span_at((const char *) ref_golden, ref_golden_size));
+    back = ref_st_accept(opt, "the golden reference", &fail);
+    if (back != NULL) {
+      back_clear_entry(back);
+      freet(back);
+    }
+    fp = fopen("/proc/self/statm", "r");
+    if (fp != NULL) {
+      if (fscanf(fp, "%lu", &pages) != 1)
+        pages = 0;
+      fclose(fp);
+    }
+    if (pages != 0 && getrlimit(RLIMIT_AS, &saved) == 0) {
+      tight = saved;
+      tight.rlim_cur =
+          (rlim_t) pages * (rlim_t) sysconf(_SC_PAGESIZE) + 256 * 1024;
+      if (tight.rlim_cur <= saved.rlim_cur &&
+          setrlimit(RLIMIT_AS, &tight) == 0) {
+        /* controls: the smaller field cannot be allocated, a record can */
+        probe = malloct((size_t) HTS_REF_MAX_STR + 1);
+        if (probe == NULL &&
+            back_unserialize_ref(opt, REF_ST_ADR, REF_ST_FIL, &back) == 0) {
+          bit = HTS_TRUE;
+          back_clear_entry(back);
+          freet(back);
+          for (i = 0; i < 2; i++) {
+            st_put_file(path, hts_span_at((const char *) bad[i], bad_size[i]));
+            if (back_unserialize_ref(opt, REF_ST_ADR, REF_ST_FIL, &back) == 0 ||
+                errno == ENOMEM) {
+              fprintf(stderr, "%s: %s was allocated before it was refused\n",
+                      selftest_tag, cases[i].field);
+              fail++;
+            }
+            if (back != NULL) {
+              back_clear_entry(back);
+              freet(back);
+            }
+          }
+        } else if (back != NULL) {
+          back_clear_entry(back);
+          freet(back);
+        }
+        (void) setrlimit(RLIMIT_AS, &saved);
+        freet(probe);
+      }
+    }
+    if (!bit)
+      printf("%s: cap did not bite, skipped\n", selftest_tag);
+  }
+#else
+  printf("%s: cap did not bite, skipped\n", selftest_tag);
+#endif
+  for (i = 0; i < 2; i++)
+    freet(bad[i]);
+  freet(ref_golden);
+  UNLINK(path);
+  return fail;
+}
+
+static int st_ref_blobcap(httrackp *opt, int argc, char **argv) {
+  return st_verdict("ref-blob-cap", ref_blobcap_selftest(opt, argv[0]));
 }
 
 static int st_cache(httrackp *opt, int argc, char **argv) {
@@ -5310,6 +5425,9 @@ const struct selftest_entry selftests_cache[] = {
     {"ref-portable", "<dir>",
      "the .ref resume state is host-independent, and refuses a legacy one",
      st_ref_portable},
+    {"ref-blob-cap", "<dir>",
+     "a .ref heap field longer than the file is refused before allocating",
+     st_ref_blobcap},
     {"ref-written", "<dir>",
      "a mirror that started with no ref directory opens only its own refs",
      st_ref_written},

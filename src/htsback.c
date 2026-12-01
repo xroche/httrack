@@ -2100,12 +2100,21 @@ static hts_boolean ref_get_str(FILE *fp, hts_buf dst) {
   return HTS_TRUE;
 }
 
-static hts_boolean ref_get_heapstr(FILE *fp, char **dst) {
+/* Charges n bytes against the file's remainder, refusing more than is left. */
+static hts_boolean ref_take(uint64_t *left, uint64_t n) {
+  if (n > *left)
+    return HTS_FALSE;
+  *left -= n;
+  return HTS_TRUE;
+}
+
+static hts_boolean ref_get_heapstr(FILE *fp, uint64_t *left, char **dst) {
   uint32_t len;
   char *buf;
 
   *dst = NULL;
-  if (!ref_get_u32(fp, &len) || len > HTS_REF_MAX_STR)
+  if (!ref_get_u32(fp, &len) || !ref_take(left, 4) || len > HTS_REF_MAX_STR ||
+      !ref_take(left, len))
     return HTS_FALSE;
   if (len == 0) /* a serialized NULL */
     return HTS_TRUE;
@@ -2128,18 +2137,20 @@ static hts_boolean ref_put_blob(FILE *fp, const void *data, uint64_t len) {
          (len == 0 || hts_fwrite_exact(data, (size_t) len, fp));
 }
 
-static hts_boolean ref_get_blob(FILE *fp, char **dst, uint64_t *len) {
+static hts_boolean ref_get_blob(FILE *fp, uint64_t *left, char **dst,
+                                uint64_t *len) {
   uint64_t size;
   char *buf;
 
   *dst = NULL;
   *len = 0;
-  if (!ref_get_u64(fp, &size))
+  if (!ref_get_u64(fp, &size) || !ref_take(left, 8))
     return HTS_FALSE;
   if (size == 0) /* a serialized NULL */
     return HTS_TRUE;
   /* the guard byte must not wrap the allocation on a 32-bit size_t */
-  if (size > HTS_REF_MAX_BLOB || size > (uint64_t) (SIZE_MAX - 1))
+  if (size > HTS_REF_MAX_BLOB || size > (uint64_t) (SIZE_MAX - 1) ||
+      !ref_take(left, size))
     return HTS_FALSE;
   buf = malloct((size_t) size + 1);
   if (buf == NULL)
@@ -2187,6 +2198,7 @@ static hts_boolean ref_get_record(FILE *fp, lien_back *dst) {
   char magic[HTS_REF_MAGIC_SIZE];
   uint32_t version;
   uint64_t body;
+  uint64_t left;
 
   if (!hts_fread_exact(magic, sizeof(magic), fp) ||
       memcmp(magic, HTS_REF_MAGIC, HTS_REF_MAGIC_SIZE) != 0)
@@ -2218,9 +2230,18 @@ static hts_boolean ref_get_record(FILE *fp, lien_back *dst) {
   /* A resume ref written before the engine refused these, or edited since */
   if (!hts_location_is_safe(dst->location_buffer))
     dst->location_buffer[0] = '\0';
-  if (!ref_get_blob(fp, &dst->r.adr, &body))
+  /* The heap fields cannot claim more bytes than the file still holds. */
+  {
+    const LLint size = fpsize(fp);
+    const LLint pos = ftello(fp);
+
+    if (size < 0 || pos < 0 || pos > size)
+      return HTS_FALSE;
+    left = (uint64_t) (size - pos);
+  }
+  if (!ref_get_blob(fp, &left, &dst->r.adr, &body))
     return HTS_FALSE;
-  if (!ref_get_heapstr(fp, &dst->r.headers)) {
+  if (!ref_get_heapstr(fp, &left, &dst->r.headers)) {
     freet(dst->r.adr);
     return HTS_FALSE;
   }
