@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # TypedArrayReserve and TypedArrayPush return whether they made room, leaving
-# the array unchanged when not, and TypedArrayAt aborts past the end.
+# the array unchanged when not, and TypedArrayAt aborts past the end. Room,
+# Reserve, EnsureRoom, Append and Free evaluate their array argument once.
 
 set -euo pipefail
 
@@ -9,6 +10,7 @@ set -euo pipefail
 . "${0%"${0##*/}"}./testlib.sh"
 
 assert_selftest "arrays: push OK" arrays push
+assert_selftest "arrays: single eval OK" arrays single-eval
 
 # A missing overflow bound spins, so cap the run (macOS has no timeout(1)).
 bounded() {

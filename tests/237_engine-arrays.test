@@ -25,7 +25,7 @@ case "$err" in
     echo "capacity overflow was NOT caught" >&2
     exit 1
     ;;
-*"room_ <= maxCapa_"*) ;;
+*"room <= maxCapa"*) ;;
 *)
     echo "expected the capacity bound to abort, got: $err" >&2
     exit 1

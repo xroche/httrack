@@ -32,11 +32,13 @@ Please visit our Website: http://www.httrack.com
 
 /** @file htsarrays.h
  *  Header-only typed dynamic array over the lvalue A, counted in elements.
- *  Most macros evaluate A several times, so A must have no side effect. */
+ *  Tail, At, Push and Add evaluate A several times, so A must have no side
+ *  effect there. */
 #ifndef HTS_ARRAYS_DEFSTATIC
 #define HTS_ARRAYS_DEFSTATIC
 
 /* System definitions. */
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -66,6 +68,35 @@ static HTS_UNUSED void hts_record_assert_memory_failed(const size_t size) {
     size_t capa;                                                               \
   }
 
+/** The layout every TypedArray(T) shares, so that one function takes any. **/
+typedef TypedArray(void) hts_array_any_;
+
+/** &(A).data.ptr, the handle the hts_array_*_ helpers take, with A evaluated
+    once. A struct without the TypedArray layout does not compile. **/
+#define HTS_ARRAY_HANDLE_(A)                                                   \
+  ((void) sizeof(char[sizeof(A) == sizeof(hts_array_any_) ? 1 : -1]),          \
+   &(A).data.ptr)
+
+/** Size field of the array whose store pointer is *H. **/
+static HTS_UNUSED size_t *hts_array_size_(void **const h) {
+  return (size_t *) (void *) ((char *) h + offsetof(hts_array_any_, size));
+}
+
+/** Capacity field of the array whose store pointer is *H. **/
+static HTS_UNUSED size_t *hts_array_capa_(void **const h) {
+  return (size_t *) (void *) ((char *) h + offsetof(hts_array_any_, capa));
+}
+
+/** Free room, in elements, of the array whose store pointer is *H. **/
+static HTS_UNUSED size_t hts_array_room_(void *const *const h) {
+  const char *const base = (const char *) h;
+
+  return *(const size_t *) (const void *) (base +
+                                           offsetof(hts_array_any_, capa)) -
+         *(const size_t *) (const void *) (base +
+                                           offsetof(hts_array_any_, size));
+}
+
 /** Initializer for an empty array (no backing store, size and capacity 0). **/
 #define EMPTY_TYPED_ARRAY {{NULL}, 0, 0}
 
@@ -76,8 +107,7 @@ static HTS_UNUSED void hts_record_assert_memory_failed(const size_t size) {
 #define TypedArrayCapa(A) ((A).capa)
 
 /** Remaining free space, in elements. **/
-/* api-lint: macro TypedArrayRoom ok(A): needs one function per element type */
-#define TypedArrayRoom(A) (TypedArrayCapa(A) - TypedArraySize(A))
+#define TypedArrayRoom(A) hts_array_room_(HTS_ARRAY_HANDLE_(A))
 
 /** Array elements, of type T*. A grow can move the store, so do not keep this
     pointer across an Add, Push, Append, Reserve or EnsureRoom. **/
@@ -96,7 +126,7 @@ static HTS_UNUSED void hts_record_assert_memory_failed(const size_t size) {
 /** First free slot past the end, as an lvalue of the element type. It starts a
     run of TypedArrayRoom(A) free elements, so it is unusable when that room is
     0. **/
-/* api-lint: macro TypedArrayTail ok(A): callers assign through it */
+/* api-lint: macro TypedArrayTail ok(A): a typed element lvalue needs typeof */
 #define TypedArrayTail(A) (TypedArrayNth(A, TypedArraySize(A)))
 
 /**
@@ -138,16 +168,23 @@ hts_array_reserve_(void **const ptr, size_t *const capa, const size_t size,
   return HTS_TRUE;
 }
 
+/** TypedArrayReserve() on the array whose store pointer is *H. **/
+static HTS_UNUSED HTS_CHECK_RESULT hts_boolean
+hts_array_reserve_any_(void **const h, const size_t room, const size_t width) {
+  if (hts_array_room_(h) >= room)
+    return HTS_TRUE;
+  return hts_array_reserve_(h, hts_array_capa_(h), *hts_array_size_(h), room,
+                            width);
+}
+
 /** Make room for 'ROOM' more elements. Returns HTS_TRUE when there is room,
     HTS_FALSE with the array unchanged when there is not, overflow included. **/
-/* api-lint: macro TypedArrayReserve ok(A): needs sizeof any element type */
 #define TypedArrayReserve(A, ROOM)                                             \
-  hts_array_reserve_(&TypedArrayPtr(A), &TypedArrayCapa(A), TypedArraySize(A), \
-                     (ROOM), TypedArrayWidth(A))
+  hts_array_reserve_any_(HTS_ARRAY_HANDLE_(A), (ROOM), TypedArrayWidth(A))
 
 /** Add element 'E' at the end. Returns HTS_TRUE, or HTS_FALSE with the array
     unchanged when the store cannot grow. 'E' is read after any grow. **/
-/* api-lint: macro TypedArrayPush ok(A): E converts to the element type */
+/* api-lint: macro TypedArrayPush ok(A): a typed element lvalue needs typeof */
 #define TypedArrayPush(A, E)                                                   \
   (TypedArrayReserve(A, 1)                                                     \
        ? (TypedArrayTail(A) = (E), TypedArraySize(A)++, HTS_TRUE)              \
@@ -160,30 +197,32 @@ static HTS_UNUSED size_t hts_array_index_(const size_t n, const size_t size) {
 }
 
 /** Nth element of the array, as an lvalue. Aborts unless N < size. **/
-/* api-lint: macro TypedArrayAt ok(A): callers assign through it */
+/* api-lint: macro TypedArrayAt ok(A): a typed element lvalue needs typeof */
 #define TypedArrayAt(A, N)                                                     \
   TypedArrayNth(A, hts_array_index_((N), TypedArraySize(A)))
+
+/** TypedArrayEnsureRoom() on the array whose store pointer is *H. **/
+static HTS_UNUSED void hts_array_ensure_room_(void **const h, const size_t room,
+                                              const size_t width) {
+  /* Largest element count whose byte size still fits a size_t. */
+  const size_t maxCapa = (size_t) -1 / width;
+
+  assertf(room <= maxCapa - *hts_array_size_(h));
+  /* Callers learn of a failed grow from TypedArrayHasRoom(). */
+  (void) !hts_array_reserve_any_(h, room, width);
+}
 
 /**
  * Ensure at least 'ROOM' more elements can be put in the array.
  * A failed allocation leaves the array unchanged (check TypedArrayHasRoom()).
  * A byte-count overflow aborts.
  **/
-/* api-lint: macro TypedArrayEnsureRoom ok(A): needs sizeof any element type */
 #define TypedArrayEnsureRoom(A, ROOM)                                          \
-  do {                                                                         \
-    const size_t room_ = (ROOM);                                               \
-    /* Largest element count whose byte size still fits a size_t. */           \
-    const size_t maxCapa_ = (size_t) -1 / TypedArrayWidth(A);                  \
-    assertf(room_ <= maxCapa_ - TypedArraySize(A));                            \
-    /* Callers learn of a failed grow from TypedArrayHasRoom(). */             \
-    if (!TypedArrayReserve(A, room_))                                          \
-      break;                                                                   \
-  } while (0)
+  hts_array_ensure_room_(HTS_ARRAY_HANDLE_(A), (ROOM), TypedArrayWidth(A))
 
 /** Add element 'E' at the end. The array is left untouched when the store
     cannot grow. **/
-/* api-lint: macro TypedArrayAdd ok(A): E keeps its element type */
+/* api-lint: macro TypedArrayAdd ok(A): a typed element lvalue needs typeof */
 #define TypedArrayAdd(A, E)                                                    \
   do {                                                                         \
     TypedArrayEnsureRoom(A, 1);                                                \
@@ -193,43 +232,46 @@ static HTS_UNUSED size_t hts_array_index_(const size_t n, const size_t size) {
     }                                                                          \
   } while (0)
 
+/** TypedArrayAppend() on the array whose store pointer is *H. **/
+static HTS_UNUSED void hts_array_append_(void **const h, const void *const src,
+                                         const size_t count,
+                                         const size_t width) {
+  size_t *const size = hts_array_size_(h);
+
+  /* An array that never grew has no store, and a zero offset off a NULL
+     pointer is undefined even where nothing is copied. */
+  if (count == 0)
+    return;
+  hts_array_ensure_room_(h, count, width);
+  if (hts_array_room_(h) >= count) {
+    memcpy((char *) *h + *size * width, src, count * width);
+    *size += count;
+  }
+}
+
 /**
  * Add 'COUNT' elements, not bytes, read from 'PTR'.
  * A 'COUNT' of 0 does nothing. The array is left untouched when the store
  * cannot grow. 'PTR' must not point into the array, because a grow frees the
  * old store. A 'COUNT' the array could never address aborts, see
- * TypedArrayEnsureRoom().
+ * TypedArrayEnsureRoom(). '*PTR' must have the element's size and assign to
+ * it, so the bytes copied are elements.
  **/
-/* api-lint: macro TypedArrayAppend ok(A, PTR): PTR runs in one branch only */
 #define TypedArrayAppend(A, PTR, COUNT)                                        \
-  do {                                                                         \
-    const size_t count_ = (COUNT);                                             \
-    /* An array that never grew has no store, and a zero offset off a NULL     \
-       pointer is undefined even where nothing is copied. */                   \
-    if (count_ == 0) {                                                         \
-      break;                                                                   \
-    }                                                                          \
-    /* This 1-case is to benefit from type safety. */                          \
-    if (count_ == 1) {                                                         \
-      TypedArrayAdd(A, *(PTR));                                                \
-    } else {                                                                   \
-      const void *const source_ = (PTR);                                       \
-      TypedArrayEnsureRoom(A, count_);                                         \
-      if (TypedArrayHasRoom(A, count_)) {                                      \
-        memcpy(&TypedArrayTail(A), source_, count_ *TypedArrayWidth(A));       \
-        TypedArraySize(A) += count_;                                           \
-      }                                                                        \
-    }                                                                          \
-  } while (0)
+  ((void) sizeof(TypedArrayTail(A) = *(PTR)),                                  \
+   (void) sizeof(char[sizeof(*(PTR)) == TypedArrayWidth(A) ? 1 : -1]),         \
+   hts_array_append_(HTS_ARRAY_HANDLE_(A), (PTR), (COUNT),                     \
+                     TypedArrayWidth(A)))
+
+/** TypedArrayFree() on the array whose store pointer is *H. **/
+static HTS_UNUSED void hts_array_free_(void **const h) {
+  if (*h != NULL) {
+    *hts_array_capa_(h) = *hts_array_size_(h) = 0;
+    freet(*h);
+  }
+}
 
 /** Free the store and set size and capacity back to 0. **/
-/* api-lint: macro TypedArrayFree ok(A): callers pass a plain lvalue */
-#define TypedArrayFree(A)                                                      \
-  do {                                                                         \
-    if (TypedArrayPtr(A) != NULL) {                                            \
-      TypedArrayCapa(A) = TypedArraySize(A) = 0;                               \
-      freet(TypedArrayPtr(A));                                                 \
-    }                                                                          \
-  } while (0)
+#define TypedArrayFree(A) hts_array_free_(HTS_ARRAY_HANDLE_(A))
 
 #endif
