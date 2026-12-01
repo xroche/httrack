@@ -1,14 +1,75 @@
 #!/bin/bash
 #
-# A UTF-16 list saved as UTF-8 by a cacheless run is not resumed with a Range
-# from its smaller size, which appended the UTF-16 tail to it.
+# A media list saved as text is our rewritten copy, so a Range reply is never
+# appended to it, whatever its name. A binary RealMedia partial still resumes.
 
 set -euo pipefail
 
-: "${top_srcdir:=..}"
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
 
-bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 2 \
-    --rerun-args '-C2' \
-    --file-bytes lmram/rwide.ram 9012 \
-    --file-matches lmram/rwide.ram 'wide\.mp3' \
-    httrack 'BASEURL/lmram/rwide.ram' -C0
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_2650.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+require_httrack
+
+reqlog="${tmpdir}/requests"
+local_server_start --env RANGED_LOG="$(nativepath "$reqlog")"
+host="127.0.0.1_${SRV_PORT}"
+
+crawl() { # crawl <label> <outdir> <path> [args...]
+    local label=$1 out=$2 path=$3
+    shift 3
+    local_crawl --log "${tmpdir}/crawl-${label}.log" "${BASEURL}/${path}" \
+        -O "$out" --quiet --robots=0 --timeout=30 "$@" ||
+        fail "${label}: crawl failed"
+}
+
+# An HTML page found on disk only is fetched whole, with no Range.
+out="${tmpdir}/out-page"
+crawl page-1 "$out" lmram/page.html -C0
+: >"$reqlog"
+crawl page-2 "$out" lmram/page.html -C2
+test "$(cut -f1 "$reqlog" | tr '\n' ' ')" = "- " ||
+    fail "page.html: not one whole fetch: $(cat "$reqlog")"
+ok "page.html: fetched whole"
+
+# A cacheless pass saves the list converted to UTF-8; the update with a cache
+# finds it on disk only, tries a Range from its size, then fetches it whole.
+for name in rlist.dat rlist.m3u rwide.ram; do
+    out="${tmpdir}/out-${name}"
+    crawl "${name}-1" "$out" "lmram/${name}" -C0
+    saved=$(find "${out}/${host}/lmram" -name "${name%.*}.*" -type f)
+    test -n "$saved" || fail "${name}: list not saved"
+    test "$(wc -c <"$saved" | tr -d ' ')" = 9012 || fail "${name}: not converted"
+    : >"$reqlog"
+    crawl "${name}-2" "$out" "lmram/${name}" -C2
+    test "$(cut -f1 "$reqlog" | tr '\n' ' ')" = "bytes=9012- - " ||
+        fail "${name}: not a Range then a whole fetch: $(cat "$reqlog")"
+    size=$(wc -c <"$saved" | tr -d ' ')
+    test "$size" = 9012 || fail "${name}: the Range reply was appended ($size bytes)"
+    grep -q 'wide\.mp3' "$saved" || fail "${name}: link lost"
+    ok "${name}: refetched whole, not extended"
+done
+
+# A prefix on disk and no cache resumes with a Range when it is the server's
+# bytes: a binary RealMedia clip, or text that is not a media list.
+for asset in lmram/big.rm lmram/notes.txt; do
+    ref="${tmpdir}/ref-${asset##*/}"
+    crawl "ref-${asset##*/}" "$ref" "$asset" -C0
+    assert_file "${ref}/${host}/${asset}" "reference copy"
+    part="${tmpdir}/part-${asset##*/}"
+    mkdir -p "${part}/${host}/lmram"
+    dd if="${ref}/${host}/${asset}" of="${part}/${host}/${asset}" bs=1 \
+        count=4096 2>/dev/null
+    : >"$reqlog"
+    crawl "part-${asset##*/}" "$part" "$asset"
+    test "$(grep -c . "$reqlog")" = 1 && grep -q $'^bytes=4096-\t' "$reqlog" ||
+        fail "${asset}: not one Range resume: $(cat "$reqlog")"
+    cmp -s "${part}/${host}/${asset}" "${ref}/${host}/${asset}" ||
+        fail "${asset}: the resumed file does not match the server's copy"
+    ok "${asset}: resumed with a Range"
+done

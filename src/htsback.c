@@ -1155,18 +1155,19 @@ static hts_boolean back_file_looks_text(FILE *fp, LLint sz) {
   return map[0] == 0 && !map_looks_binary(map, n) ? HTS_TRUE : HTS_FALSE;
 }
 
-/* Might httrack have rewritten the saved copy of a file named NAME? A Range
-   resume of such a copy appends the server's bytes at the wrong offset. */
-static hts_boolean back_name_maybe_rewritten(httrackp *opt, const char *name) {
-  char guessed[256];
+/* Does the saved file read as text, so httrack may have rewritten it? */
+static hts_boolean back_saved_looks_text(const char *path) {
+  char catbuff[CATBUFF_SIZE];
+  const LLint sz = fsize_utf8(path);
+  FILE *const fp =
+      sz >= 0 ? FOPEN(fconv(catbuff, sizeof(catbuff), path), "rb") : NULL;
+  hts_boolean text;
 
-  if (ishtml(opt, name) == 1)
-    return HTS_TRUE;
-  guessed[0] = '\0';
-  return guess_httptype_sized(opt, guessed, sizeof(guessed), name) &&
-                 may_be_hypertext_mime(opt, guessed, "")
-             ? HTS_TRUE
-             : HTS_FALSE;
+  if (fp == NULL)
+    return HTS_FALSE;
+  text = back_file_looks_text(fp, sz);
+  fclose(fp);
+  return text;
 }
 
 /* Escape s for a cache txt index field, into a ring slot of opt. */
@@ -3260,8 +3261,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
         // (s'il l'avait été en totalité il aurait été inscrit dans le cache ET existerait sur disque)
         // PAS de If-Modified-Since, on a pas connaissance des données à la date du cache
         // On demande juste les données restantes si le date est valide (206), tout sinon (200)
-        if (!back_name_maybe_rewritten(opt, save) &&
-            !back_name_maybe_rewritten(opt, back[p].url_fil)) {
+        if ((ishtml(opt, save) != 1) && (ishtml(opt, back[p].url_fil) != 1)) {  // NON HTML (liens changés!!)
           if (sz > 0) {         // Fichier non vide? (question bête, sinon on transfert tout!)
             char lastmodified[256];
 
@@ -3298,7 +3298,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
           }
         } else {
           hts_log_print(opt, LOG_NOTICE,
-                        "Parsed file (" LLintP
+                        "HTML file (" LLintP
                         " bytes) retransferred due to lack of cache: %s%s",
                         (LLint) sz, adr_nologin(opt, back[p].url_adr),
                         back[p].url_fil);
@@ -4922,9 +4922,13 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
 
     if (sz >= 0 && range_ok) {
       char catbuff[CATBUFF_SIZE];
+      /* a media list saved as text may be our rewritten or converted copy */
+      const hts_boolean rewritten =
+          is_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav) ||
+          (may_be_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav) &&
+           back_saved_looks_text(back[i].url_sav));
 
-      if (!is_hypertext_mime(opt, back[i].r.contenttype,
-                             back[i].url_sav)) { // not HTML
+      if (!rewritten) {
         if (opt->getmode & HTS_GETMODE_NONHTML) {
           filenote(&opt->state.strc, back[i].url_sav,
                    NULL); // mark the file as known
