@@ -61,14 +61,11 @@ static const htspair_t hts_detect_embed_html5[] = {
     {NULL, NULL}};
 
 /* Internal */
-/* Should this travel rule accept? Logs when it does. */
-static hts_boolean travel_accepts(httrackp *opt, int ptr, const char *adr,
-                                  const char *fil, const char *level) {
-  if (heap(ptr)->link_import)
-    return HTS_FALSE;
+/* Logs a link that a travel rule accepts. */
+static void travel_accepted(httrackp *opt, const char *adr, const char *fil,
+                            const char *level) {
   hts_log_print(opt, LOG_DEBUG, "%s link authorized: %s%s", level,
                 adr_nologin(opt, adr), fil);
-  return HTS_TRUE;
 }
 
 static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
@@ -617,9 +614,6 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
              }
            */
 
-          // NEW: finalement OK, sauf pour les moved repérés par link_import
-          // PROBLEME : annulé a cause d'un lien éventuel isolé accepté..qui entrainerait un miroir
-
           // (test même niveau (NOUVEAU à cause de certains problèmes de filtres non intégrés))
           // NEW
           if ((tempo[0] != '\0' && tempo[1] != '\0'
@@ -627,8 +621,8 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
               || (tempo2[0] != '\0' && tempo2[1] != '\0'
                   && strchr(tempo2 + 1, '/') == 0)
             ) {
-            if (travel_accepts(opt, ptr, adr, fil, "same level"))
-              forbidden_url = upper_refused = 0;
+            travel_accepted(opt, adr, fil, "same level");
+            forbidden_url = upper_refused = 0;
           }
           // down
           if ((strncmp(tempo, "../", 3)) || (strncmp(tempo2, "../", 3))) {      // pas montée sinon ne nbous concerne pas
@@ -649,13 +643,13 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
                 hts_log_print(opt, LOG_DEBUG, "lower link canceled: %s%s",
                               adr_nologin(opt, adr), fil);
               } else {                         // autorisé à priori - NEW
-                if (travel_accepts(opt, ptr, adr, fil, "lower"))
-                  forbidden_url = upper_refused = 0;
+                travel_accepted(opt, adr, fil, "lower");
+                forbidden_url = upper_refused = 0;
               }
             } else if ((test1) || (test2)) {    // on peut descendre pour accéder au lien
               if ((opt->seeker & HTS_SEEKER_DOWN) != 0) {
-                if (travel_accepts(opt, ptr, adr, fil, "lower"))
-                  forbidden_url = upper_refused = 0;
+                travel_accepted(opt, adr, fil, "lower");
+                forbidden_url = upper_refused = 0;
               }
             }
           }
@@ -668,13 +662,13 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
               hts_log_print(opt, LOG_DEBUG, "upper link canceled: %s%s",
                             adr_nologin(opt, adr), fil);
             } else {                           // autorisé à monter - NEW
-              if (travel_accepts(opt, ptr, adr, fil, "upper"))
-                forbidden_url = upper_refused = 0;
+              travel_accepted(opt, adr, fil, "upper");
+              forbidden_url = upper_refused = 0;
             }
           } else if ((!strncmp(tempo, "../", 3)) || (!strncmp(tempo2, "../", 3))) {     // Possible en montant
             if ((opt->seeker & HTS_SEEKER_UP) != 0) {
-              if (travel_accepts(opt, ptr, adr, fil, "upper"))
-                forbidden_url = upper_refused = 0;
+              travel_accepted(opt, adr, fil, "upper");
+              forbidden_url = upper_refused = 0;
             } // sinon autorisé en descente
           }
 
