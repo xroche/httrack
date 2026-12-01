@@ -3630,8 +3630,7 @@ static void append_clipped(hts_buf buf, size_t *len, hts_span s) {
   buf.p[*len] = '\0';
 }
 
-/* hts_url_view_parse() of a stored address, where "https:x@h" is user "https"
-   and "ftp:8080" is host "ftp". */
+/* Parses a stored address, so "https:x@h" is a login. */
 static hts_boolean adr_view_parse(hts_span adr, hts_url_view *v);
 
 /* Returns adr past its blanks, scheme and "//", the engine's or any
@@ -3642,7 +3641,7 @@ const char *login_start(const char *adr) {
 
   while (hts_isspace((unsigned char) *s))
     s++;
-  known = jump_protocol_const(s);
+  known = adr_jump_protocol(s);
   if (known != s)
     return known;
   if (!hts_isalpha((unsigned char) *s))
@@ -3659,7 +3658,7 @@ const char *login_end(const char *adr) {
 
   while (hts_isspace((unsigned char) *s))
     s++;
-  (void) hts_url_view_parse(hts_span_of(s), &v);
+  (void) adr_view_parse(hts_span_of(s), &v);
   return hts_span_present(v.userinfo) ? v.host.p : login_start(adr);
 }
 
@@ -4021,11 +4020,10 @@ static hts_boolean hts_host_alias_subject(const char *url, const char *host,
                                           hts_buf dest) {
   /* An address with no scheme is the engine's plain-http form. Spell that one
      out, or a rule naming http:// could never match anything. */
-  const hts_boolean bare =
-      jump_protocol_const(url) == url ? HTS_TRUE : HTS_FALSE;
+  const hts_boolean bare = adr_jump_protocol(url) == url ? HTS_TRUE : HTS_FALSE;
   const char *const scheme = bare ? "http://" : url;
   const size_t schemelen =
-      bare ? strlen("http://") : (size_t) (jump_protocol_const(url) - url);
+      bare ? strlen("http://") : (size_t) (adr_jump_protocol(url) - url);
   const size_t hostlen = strlen(host);
 
   if (schemelen >= dest.size || hostlen >= dest.size - schemelen)
@@ -4053,7 +4051,7 @@ static const char *hts_host_alias_resolve_rules(const char *rules,
   size_t canonlen = 0, schemelen;
   int hop;
 
-  proto = jump_protocol_const(adr);      /* after the scheme */
+  proto = adr_jump_protocol(adr);        /* after the scheme */
   host = jump_identification_const(adr); /* after the credentials */
   schemelen = (size_t) (proto - adr);
   if (!hts_buf_put_span(HTS_BUF(schemebuf), hts_span_between(adr, proto)))
@@ -4272,7 +4270,7 @@ HTSEXT_API char *adr_normalized(const char *source, char *dest) {
   return adr_normalized_sized(source, dest, HTS_URLMAXSIZE * 2);
 }
 
-/* hts_basic_auth_value() of URL, which V views. */
+/* Builds the Basic value for URL, whose parsed form is V. */
 static int basic_auth_of(httrackp *opt, const char *url, const hts_url_view *v,
                          hts_buf out) {
   size_t idlen;
@@ -4399,22 +4397,58 @@ static hts_boolean port_is_valid(hts_span port) {
   return hts_span_empty(port) || hts_span_parse_llint(port, 0, 65535, &value);
 }
 
+/* Does the stored address ADR have an '@' before its path? Its first byte
+   counts, as a stored http login may start with a scheme word. */
+static hts_boolean adr_has_login(hts_span adr) {
+  size_t i;
+
+  for (i = 0; i < adr.len && memchr("/?#\\", adr.p[i], 4) == NULL; i++)
+    if (adr.p[i] == '@')
+      return HTS_TRUE;
+  return HTS_FALSE;
+}
+
+/* Are the bytes of ADR from N up to its path a non-empty run of digits? */
+static hts_boolean adr_is_port_from(hts_span adr, size_t n) {
+  size_t i;
+
+  for (i = n; i < adr.len && hts_isdigit((unsigned char) adr.p[i]); i++)
+    ;
+  return i > n && (i == adr.len || memchr("/?#\\", adr.p[i], 4) != NULL)
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
 /* Is the engine scheme of N bytes that starts the stored address ADR really
    a user name or a host? Stored schemes carry "//", so a scheme word before a
    login or a port belongs to that login or host. */
 static hts_boolean adr_scheme_is_login(hts_span adr, size_t n) {
-  const hts_span rest = hts_span_skip(adr, n);
-  size_t auth, i;
-
-  if (hts_span_starts_with(rest, hts_span_of("//")))
+  if (hts_span_starts_with(hts_span_skip(adr, n), hts_span_of("//")))
     return HTS_FALSE;
-  for (auth = 0; auth < adr.len && memchr("/?#\\", adr.p[auth], 4) == NULL;
-       auth++)
-    if (adr.p[auth] == '@')
-      return HTS_TRUE;
-  for (i = n; i < auth && hts_isdigit((unsigned char) adr.p[i]); i++)
-    ;
-  return i == auth && auth > n ? HTS_TRUE : HTS_FALSE;
+  return adr_has_login(adr) || adr_is_port_from(adr, n) ? HTS_TRUE : HTS_FALSE;
+}
+
+/* Returns the length of the engine scheme and ':' that start the stored
+   address ADR, or 0. */
+static size_t adr_scheme_len(const char *adr) {
+  const hts_span s = hts_span_of(adr);
+  const size_t n = engine_scheme_len(s);
+
+  return n != 0 && !adr_scheme_is_login(s, n) ? n : 0;
+}
+
+const char *adr_jump_protocol(const char *adr) {
+  const char *const s = adr + adr_scheme_len(adr);
+
+  return strncmp(s, "//", 2) == 0 ? s + 2 : s;
+}
+
+hts_boolean adr_scheme_is(const char *adr, const char *scheme) {
+  const size_t n = adr_scheme_len(adr);
+
+  return n != 0 && hts_span_eq_ci(hts_span_at(adr, n - 1), hts_span_of(scheme))
+             ? HTS_TRUE
+             : HTS_FALSE;
 }
 
 /* Parse URL into *V. With ADR, a scheme with no "//" may be a login or host. */

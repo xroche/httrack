@@ -1,6 +1,6 @@
 #!/bin/bash
-# A bare http address whose login starts with a scheme word keeps that word
-# as the user name, and a host named like a scheme keeps its port.
+# In a stored http address, "https:x@h" is user "https" and "ftp:8080" is
+# host "ftp" on port 8080.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -9,15 +9,23 @@ set -euo pipefail
 ui() { selftest_queue "$2" userinfo "$1"; }
 auth() { selftest_queue "$2" adrauth "$1"; }
 port() { selftest_queue "$2" toport "$1"; }
+trust() { selftest_queue "$2" fetchtrust "$1"; }
+origin() { selftest_queue "$2" fetchorigin "$1"; }
 
 # base64 of "https:x" and "ftp:8080"
 auth 'https:x@h' 'auth=aHR0cHM6eA=='
 auth 'ftp:8080@h' 'auth=ZnRwOjgwODA='
 ui 'https:x@h/p' 'host=h/p end=h/p login=1'
-ui 'ftp:8080' 'host=ftp:8080 end=8080 login=0'
+ui 'ftp:8080' 'host=ftp:8080 end=ftp:8080 login=0'
 port 'ftp:8080' ':8080'
 port 'https:x@h:81' ':81'
 selftest_queue 'adr=https:x@h fil=/' identurl 'http://https:x@h/'
+selftest_queue 'https:***@h' maskpw addr 'https:Kq7:Zw9@h'
+# plain http: no Sec-Fetch headers, and an http Origin
+trust 'https:x@h' 'no'
+origin 'https:x@h' 'http://h'
+origin 'ftp:8080' 'http://ftp:8080'
+selftest_queue 'savename: /dev/null/ftp_8080/a.html' savename /a.html text/html adr=ftp:8080
 
 # controls: a stored scheme is still one, and a proxy name keeps its own rule
 auth 'https://u:p@h' 'auth=dTpw'
@@ -25,6 +33,8 @@ auth 'ftp://u:p@h' 'auth=dTpw'
 auth 'h' 'auth=none'
 ui 'https://h:8443/p' 'host=h:8443/p end=h:8443/p login=0'
 port 'https://h:82' ':82'
+trust 'https://h' 'yes'
+origin 'https://h' 'https://h'
 selftest_queue 'auth=dTpw' proxyauth 'HTTPS:u:p@h'
 
 selftest_run_queued

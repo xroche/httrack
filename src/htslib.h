@@ -540,8 +540,8 @@ HTS_CHECK_RESULT hts_boolean hts_host_is_ipv4(hts_span host);
 HTS_CHECK_RESULT int hts_basic_auth_value(httrackp *opt, const char *url,
                                           hts_buf out);
 
-/* hts_basic_auth_value() of a stored address, where "https:x@h" is user
-   "https" on an http host. */
+/* Like hts_basic_auth_value(), for a stored address: "https:x@h" is user
+   "https". */
 HTS_CHECK_RESULT int hts_adr_basic_auth_value(httrackp *opt, const char *adr,
                                               hts_buf out);
 
@@ -774,6 +774,14 @@ hts_boolean hts_url_view_parse(hts_span url, hts_url_view *v);
 
 char *jump_protocol(char *source);
 const char *jump_protocol_const(const char *source);
+
+/* Returns the stored address ADR past its engine scheme and "//", if any.
+   Unlike jump_protocol_const(), "https:x@h" and "ftp:8080" have no scheme. */
+const char *adr_jump_protocol(const char *adr);
+
+/* Is SCHEME ("https", "ftp", ...) the engine scheme of the stored address ADR?
+   An http address has none. */
+HTS_CHECK_RESULT hts_boolean adr_scheme_is(const char *adr, const char *scheme);
 
 /* Split a -P proxy argument "[scheme://][user:pass@]host[:port]" into the proxy
    host string (scheme and any user:pass kept, for later stripping and auth),

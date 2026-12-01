@@ -411,7 +411,7 @@ static void mask_at(mask_out *m, const char *a, hts_boolean token,
                     const char **i) {
   const char *pass, *at;
 
-  if (!userinfo_password(jump_protocol_const(a), token, &pass, &at))
+  if (!userinfo_password(adr_jump_protocol(a), token, &pass, &at))
     return;
   mask_copy(m, hts_span_between(m->p, pass));
   mask_copy(m, hts_span_of("***"));

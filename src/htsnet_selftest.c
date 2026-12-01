@@ -135,12 +135,13 @@ static int st_sniname(httrackp *opt, int argc, char **argv) {
 
 /* Print the Basic value AUTH reads from each argument. */
 static int print_basic_auth(httrackp *opt, int argc, char **argv,
+                            const char *hook,
                             int (*auth)(httrackp *, const char *, hts_buf)) {
   char autorisation[1100];
   int i;
 
   if (argc < 1) {
-    fprintf(stderr, "needs an address argument\n");
+    fprintf(stderr, "%s: needs an address argument\n", hook);
     return 1;
   }
   for (i = 0; i < argc; i++) {
@@ -158,12 +159,12 @@ static int print_basic_auth(httrackp *opt, int argc, char **argv,
 
 /* Print the Proxy-Authorization value a proxy name yields. */
 static int st_proxyauth(httrackp *opt, int argc, char **argv) {
-  return print_basic_auth(opt, argc, argv, hts_basic_auth_value);
+  return print_basic_auth(opt, argc, argv, "proxyauth", hts_basic_auth_value);
 }
 
 /* Print the Authorization value a stored address yields. */
 static int st_adrauth(httrackp *opt, int argc, char **argv) {
-  return print_basic_auth(opt, argc, argv, hts_adr_basic_auth_value);
+  return print_basic_auth(opt, argc, argv, "adrauth", hts_adr_basic_auth_value);
 }
 
 /* Print what a PASV or EPSV reply parses into, or "refused". */
