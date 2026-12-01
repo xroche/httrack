@@ -1,2 +1,1 @@
 # Known owned violations. Regenerate: tools/check-api-lint.py --update
-src/htsstrings.h: StringAcquire

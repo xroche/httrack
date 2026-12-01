@@ -196,9 +196,10 @@ static hts_boolean legacy_unquote(char *arg) {
     char tempo[HTS_CDLMAXSIZE];
 
     strcpybuff(tempo, arg + 1);
-    if (!hts_striplastchar(tempo, '"')) {
+    if (hts_lastchar(tempo) != '"') {
       return HTS_FALSE;
     }
+    hts_striplastchar(tempo, '"');
     strlcpybuff(arg, tempo, strlen(arg) + 1);
   }
   return HTS_TRUE;

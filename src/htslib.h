@@ -1326,6 +1326,7 @@ struct DIR {
 
 HTS_CHECK_RESULT DIR *opendir(const char *name);
 HTS_CHECK_RESULT struct dirent *readdir(DIR *dir);
+/* Never fails: a NULL dir is a no-op, as free(NULL) is. */
 int closedir(DIR * dir);
 #endif
 

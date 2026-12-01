@@ -1,0 +1,54 @@
+#!/bin/bash
+#
+# Test that the macro lint accepts function-generating and loop-head macros,
+# and still flags statements outside do { } while (0).
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+srcdir="${abs_top_srcdir:?not run under make check}"
+lint="${srcdir}/tools/check-api-lint.py"
+python=$(find_python) || skip "python3 not found"
+test -r "${lint}" || fail "missing ${lint}"
+
+out=$(
+    "${python}" - "${lint}" <<'PY'
+import importlib.util
+import sys
+
+spec = importlib.util.spec_from_file_location("lint", sys.argv[1])
+lint = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(lint)
+files = {
+    "a.c": r"""
+#define FN_OK(N) int N(int v) { return v; }
+#define FN_PASTE_OK(N) \
+static size_t get_ ##N(const char *s) { \
+  return N(s); \
+}
+#define FOR_OK(a, i) for ((i) = 0; (i) < (a); (i)++)
+#define WHILE_OK(x) while ((x) > 0)
+#define FN_TAIL_BAD(N) int N(int v) { return v; } int N##_b
+#define IF_BAD(x) if (x) { lint_f(x); }
+#define ELSE_IF_BAD(x) else if (x) { lint_f(x); }
+#define FOR_BODY_BAD(i) for ((i) = 0; (i) < 3; (i)++) lint_f(i)
+#define WHILE_BODY_BAD(x) while ((x) > 0) { lint_f(x); }
+#define CALL_BAD(x) lint_f(x) { lint_g(x); }
+""",
+}
+files = {p: lint.strip_comments(t) for p, t in files.items()}
+types = lint.collect_types(files.values())
+print("\n".join(sorted("%s: %s" % (p, k) for p, _, k, _ in lint.check_macros(files, types))))
+PY
+) || fail "the probe failed: ${out}"
+
+want='a.c: CALL_BAD: holds statements outside do { } while (0)
+a.c: ELSE_IF_BAD: holds statements outside do { } while (0)
+a.c: FN_TAIL_BAD: holds statements outside do { } while (0)
+a.c: FOR_BODY_BAD: holds statements outside do { } while (0)
+a.c: IF_BAD: holds statements outside do { } while (0)
+a.c: WHILE_BODY_BAD: holds statements outside do { } while (0)'
+test "${out}" = "${want}" || fail "wrong macro findings:
+${out}"

@@ -175,21 +175,23 @@ struct SOCaddr {
     Asserts on NULL or an unknown family, citing @p file and @p line. */
 static HTS_INLINE HTS_UNUSED in_port_t *
 SOCaddr_sinport_(SOCaddr *const addr, const char *file, const int line) {
+  in_port_t *port = NULL;
+
   assertf_(addr != NULL, file, line);
   switch (addr->m_addr.sa.sa_family) {
   case AF_INET:
-    return &addr->m_addr.in.sin_port;
+    port = &addr->m_addr.in.sin_port;
     break;
 #if HTS_INET6 != 0
   case AF_INET6:
-    return &addr->m_addr.in6.sin6_port;
+    port = &addr->m_addr.in6.sin6_port;
     break;
 #endif
   default:
-    assertf_(!"invalid structure", file, line);
-    return 0;
     break;
   }
+  assertf__(port != NULL, "invalid structure", file, line);
+  return port;
 }
 
 /** Returns the active sockaddr's length, 0 for any other family. That 0
@@ -396,9 +398,11 @@ HTSNET_API void SOCaddr_inetntoa_(char *namebuf, size_t namebuflen,
     when @p ss carries no family. Not exported: only the engine and proxytrack,
     which compiles htsnet.c in, call it. */
 #if defined(HTS_INTERNAL_BYTECODE) || defined(HTS_NO_LIBHTTRACK)
-hts_boolean SOCaddr_inetntoa_port_(char *namebuf, size_t namebuflen,
-                                   SOCaddr *const ss, const char *file,
-                                   const int line);
+HTS_CHECK_RESULT hts_boolean SOCaddr_inetntoa_port_(char *namebuf,
+                                                    size_t namebuflen,
+                                                    SOCaddr *const ss,
+                                                    const char *file,
+                                                    const int line);
 
 #define SOCaddr_inetntoa_port(namebuf, namebuflen, ss)                         \
   SOCaddr_inetntoa_port_(namebuf, namebuflen, &(ss), __FILE__, __LINE__)

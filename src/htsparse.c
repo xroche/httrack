@@ -2672,16 +2672,17 @@ static HTS_ALWAYS_INLINE void detect_script(parse_state *const ps,
 
 /* Write the captured link into the output as opt->urlmode asks. Writes
    ps->sink and ps->lastsaved, and updates *ADD_CLASS_DOTS_TO_PATCH_IO.
-   Returns EADR, moved past the attribute for a <base>. PTR, PARENT_RELATIVE
-   and MODULE_BASE are read by the relativesavename() macro. */
-static const char *capture_rewrite(
-    parse_state *const ps, const parse_link *const lk, httrackp *const opt,
-    const htsblk *const r, const int ptr, const int parent_relative,
-    const int module_base, const lien_adrfilsave *const afs,
-    const int forbidden_url, const char *const lien, const char *eadr,
-    int *const add_class_dots_to_patch_io, const char quote, const int noquote,
-    const char *const p_flush, const char *const sf_tag,
-    const int sf_tagless_body, const char *const tag_attr_start) {
+   Returns EADR, moved past the attribute for a <base>. PTR is read by the
+   relativesavename() macro. */
+static const char *
+capture_rewrite(parse_state *const ps, const parse_link *const lk,
+                httrackp *const opt, const htsblk *const r, const int ptr,
+                const hts_boolean from_parent, const lien_adrfilsave *const afs,
+                const int forbidden_url, const char *const lien,
+                const char *eadr, int *const add_class_dots_to_patch_io,
+                const char quote, const int noquote, const char *const p_flush,
+                const char *const sf_tag, const int sf_tagless_body,
+                const char *const tag_attr_start) {
   int add_class_dots_to_patch = *add_class_dots_to_patch_io;
 
   if (link_role_is_base(lk->p_type)) { // skip it
@@ -2779,7 +2780,8 @@ static const char *capture_rewrite(
 
           strcpybuff(save, StringBuff(opt->path_html_utf8));
           strcatbuff(save, cat_name);
-          if (lienrelatif(HTS_BUF(tempo), save, relativesavename()) == 0) {
+          if (lienrelatif(HTS_BUF(tempo), save,
+                          relativesavename(from_parent)) == 0) {
             /* Never escape high-chars (we don't know the
              * encoding!!) */
             inplace_escape_uri_utf(HTS_SIZED(tempo)); // escape with %xx
@@ -2939,7 +2941,8 @@ static const char *capture_rewrite(
     tempo[0] = '\0';
     // compute the relative link
 
-    if (lienrelatif(HTS_BUF(tempo), afs->save, relativesavename()) == 0) {
+    if (lienrelatif(HTS_BUF(tempo), afs->save, relativesavename(from_parent)) ==
+        0) {
       if (!ps->page.in_media) { // In media (such as real
                                 // audio): don't patch
         /* Never escape high-chars (we don't know the
@@ -2950,9 +2953,10 @@ static const char *capture_rewrite(
         if (lk->escape_parens)
           escape_url_parens(HTS_BUF(tempo));
       }
-      hts_log_print(
-          opt, LOG_DEBUG, "relative link at %s build with %s and %s: %s",
-          adr_nologin(opt, afs->af.adr), afs->save, relativesavename(), tempo);
+      hts_log_print(opt, LOG_DEBUG,
+                    "relative link at %s build with %s and %s: %s",
+                    adr_nologin(opt, afs->af.adr), afs->save,
+                    relativesavename(from_parent), tempo);
 
       // an applet code link needs a codebase first
       if (lk->p_type == HTS_LINK_APPLET_CODE) {
@@ -3059,7 +3063,7 @@ static const char *capture_rewrite(
       ps->lastsaved = eadr - 1;
     } else {
       hts_log_print(opt, LOG_WARNING, "Error building relative link %s and %s",
-                    afs->save, relativesavename());
+                    afs->save, relativesavename(from_parent));
     }
   }
   *add_class_dots_to_patch_io = add_class_dots_to_patch;
@@ -3217,19 +3221,17 @@ typedef enum {
    state OK. Moves ps->html through SAUT, writes ps->sink, ps->lastsaved
    and ps->page, and updates *LINK_FETCH, *ADD_CLASS_DOTS_TO_PATCH and
    *P_FLUSH. Leaves the tag when the cut reaches its '>', and sets
-   *stre->error_ when a callback refuses the link. OPT, PTR, PARENT_RELATIVE and
-   MODULE_BASE keep their names because the heap() and relativeurladr() macros
-   read them. */
+   *stre->error_ when a callback refuses the link. OPT and PTR keep their names
+   because the heap() and relativeurladr() macros read them. */
 static capture_link_status
 capture_link(parse_state *const ps, const parse_link *const lk,
              httrackp *const opt, htsmoduleStruct *const str,
              htsmoduleStructExtended *const stre, htsblk *const r,
              struct_back *const sback, cache_back *const cache,
              hash_struct *const hash, const int numero_passe, const int ptr,
-             const int parent_relative, const int module_base,
-             const char *const codebase, const hts_buf catbuff,
-             const script_automate *const saut, int ok, const char quote,
-             const int quoteinscript, const int noquote,
+             const hts_boolean from_parent, const char *const codebase,
+             const hts_buf catbuff, const script_automate *const saut, int ok,
+             const char quote, const int quoteinscript, const int noquote,
              const char *const tag_attr_start, const char *const sf_tag,
              const int sf_tagless_body, hts_fetch_meta *const link_fetch,
              int *const add_class_dots_to_patch, const char **const p_flush) {
@@ -3375,8 +3377,8 @@ capture_link(parse_state *const ps, const parse_link *const lk,
     // an over-long link is left empty
     if (hts_buf_put_span(HTS_BUF_N(lien, HTS_URLMAXSIZE),
                          hts_span_at(ps->html, eadr - ps->html - 1))) {
-      while (hts_striplastchar(lien, ' ')) {
-      }
+      while (hts_lastchar(lien) == ' ')
+        hts_striplastchar(lien, ' ');
     }
 
     // ------------------------------------------------------
@@ -3505,9 +3507,11 @@ capture_link(parse_state *const ps, const parse_link *const lk,
 
         hts_log_print(opt, LOG_DEBUG, "build relative link %s with %s%s",
                       url_nologin(opt, lien),
-                      adr_nologin(opt, relativeurladr()), relativeurlfil());
-        if ((reponse = ident_url_relatif(lien, relativeurladr(),
-                                         relativeurlfil(), &afs.af)) < 0) {
+                      adr_nologin(opt, relativeurladr(from_parent)),
+                      relativeurlfil(from_parent));
+        if ((reponse =
+                 ident_url_relatif(lien, relativeurladr(from_parent),
+                                   relativeurlfil(from_parent), &afs.af)) < 0) {
           afs.af.adr[0] = '\0'; // erreur
           if (reponse == -2) {
             hts_log_print(opt, LOG_WARNING,
@@ -3518,13 +3522,16 @@ capture_link(parse_state *const ps, const parse_link *const lk,
             hts_log_print(opt, LOG_DEBUG,
                           "ident_url_relatif failed for %s with %s%s",
                           url_nologin(opt, lien),
-                          adr_nologin(opt, relativeurladr()), relativeurlfil());
+                          adr_nologin(opt, relativeurladr(from_parent)),
+                          relativeurlfil(from_parent));
           }
         } else {
-          hts_log_print(
-              opt, LOG_DEBUG, "built relative link %s with %s%s -> %s%s",
-              url_nologin(opt, lien), adr_nologin(opt, relativeurladr()),
-              relativeurlfil(), adr_nologin(opt, afs.af.adr), afs.af.fil);
+          hts_log_print(opt, LOG_DEBUG,
+                        "built relative link %s with %s%s -> %s%s",
+                        url_nologin(opt, lien),
+                        adr_nologin(opt, relativeurladr(from_parent)),
+                        relativeurlfil(from_parent),
+                        adr_nologin(opt, afs.af.adr), afs.af.fil);
         }
       } else {
         hts_log_print(opt, LOG_DEBUG,
@@ -3691,9 +3698,9 @@ capture_link(parse_state *const ps, const parse_link *const lk,
           // sf_span_fits in capture_rewrite() needs this size
           HTS_STATIC_ASSERT(sizeof(lien) == HTS_URLMAXSIZE * 2, lien_size);
           eadr = capture_rewrite(
-              ps, lk, opt, r, ptr, parent_relative, module_base, &afs,
-              forbidden_url, lien, eadr, add_class_dots_to_patch, quote,
-              noquote, *p_flush, sf_tag, sf_tagless_body, tag_attr_start);
+              ps, lk, opt, r, ptr, from_parent, &afs, forbidden_url, lien, eadr,
+              add_class_dots_to_patch, quote, noquote, *p_flush, sf_tag,
+              sf_tagless_body, tag_attr_start);
 
           if (!capture_record(opt, stre, hash, numero_passe, ptr, codebase, lk,
                               &afs, &former, link_fetch, forbidden_url,
@@ -3915,7 +3922,6 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       opt->state._hts_in_html_done = 0; // 0% scannés
       opt->state._hts_in_html_parsing = 1;      // flag pour indiquer un parsing
 
-      // the relativeurladr() family reads this name
       const int parent_relative = ps->page.parent_relative;
 
       base[0] = '\0'; // clear base href
@@ -4045,8 +4051,8 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
           // ------------------------------------------------------------
           //
           if ((lk.p > 0) || (lk.valid_p)) { // on a repéré un lien
-            // the relativeurladr() family reads this name
-            const int module_base = lk.module_base;
+            const hts_boolean from_parent =
+                relative_to_parent(parent_relative, lk.module_base);
 
             int ok = 1;
             char quote = '\0';
@@ -4151,10 +4157,9 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
           srcset_next:
             switch (capture_link(
                 ps, &lk, opt, str, stre, r, sback, cache, hash, numero_passe,
-                ptr, parent_relative, module_base, codebase, HTS_BUF(catbuff),
-                &saut, ok, quote, quoteinscript, noquote, tag_attr_start,
-                sf_tag, sf_tagless_body, &link_fetch, &add_class_dots_to_patch,
-                &p_flush)) {
+                ptr, from_parent, codebase, HTS_BUF(catbuff), &saut, ok, quote,
+                quoteinscript, noquote, tag_attr_start, sf_tag, sf_tagless_body,
+                &link_fetch, &add_class_dots_to_patch, &p_flush)) {
             case CAPTURE_LINK_NEXT:
               ok = 1;
               goto srcset_next;

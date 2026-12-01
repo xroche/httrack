@@ -668,15 +668,12 @@ static HTS_INLINE HTS_UNUSED char hts_lastchar(const char *s) {
   return len != 0 ? s[len - 1] : '\0';
 }
 
-/** Drop a trailing c from s if present. HTS_TRUE if one was dropped. */
-static HTS_INLINE HTS_UNUSED hts_boolean hts_striplastchar(char *s, char c) {
+/** Drop a trailing c from s if present. Test hts_lastchar() first to know. */
+static HTS_INLINE HTS_UNUSED void hts_striplastchar(char *s, char c) {
   const size_t len = strlen(s);
 
-  if (len != 0 && s[len - 1] == c) {
+  if (len != 0 && s[len - 1] == c)
     s[len - 1] = '\0';
-    return HTS_TRUE;
-  }
-  return HTS_FALSE;
 }
 
 /** Drop the last character of s whatever it is. HTS_TRUE if s was not
