@@ -1418,14 +1418,56 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_ranged(self.RANGED_GIF, "application/x-httrack-nomap")
 
     # 2647: a UTF-16 stylesheet is saved as UTF-8, half its size, so a resume
-    # from the saved size gets a 206 where the UTF-8 control gets a 416.
+    # from the saved size gets a 206 of raw UTF-16; the UTF-8 copy gets a 416.
     U16_CSS = "".join("/* line %03d */ body { color: red; }\n" % i for i in range(200))
 
+    def u16_log(self, status):
+        log = os.environ.get("U16_LOG")
+        if log:
+            with open(log, "a", newline="\n") as fp:
+                rng = self.headers.get("Range", "-")
+                fp.write("%s\t%s\t%d\n" % (self.path, rng, status))
+
+    def u16_ranged(self, body):
+        m = re.match(r"bytes=(\d+)-", self.headers.get("Range", "") or "")
+        start = int(m.group(1)) if m else 0
+        self.u16_log(200 if start == 0 else 416 if start >= len(body) else 206)
+        self.send_ranged(body, "text/css")
+
     def route_u16resume_u16(self):
-        self.send_ranged(b"\xff\xfe" + self.U16_CSS.encode("utf-16-le"), "text/css")
+        self.u16_ranged(b"\xff\xfe" + self.U16_CSS.encode("utf-16-le"))
 
     def route_u16resume_u8(self):
-        self.send_ranged(self.U16_CSS.encode("utf-8"), "text/css")
+        self.u16_ranged(self.U16_CSS.encode("utf-8"))
+
+    def u16_send(self, status, body, crange=None):
+        self.u16_log(status)
+        self.send_response(status)
+        self.send_header("Content-Type", "text/css")
+        if crange is not None:
+            self.send_header("Content-Range", crange)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    # Answers every later request with a 206 that holds the whole new body.
+    def route_u16resume_zero(self):
+        if self.refetch_pass() == 1:
+            self.u16_send(200, b"/* v1 */\n" + self.U16_CSS.encode())
+        else:
+            body = b"/* v2 */\n" + self.U16_CSS.encode()
+            self.u16_send(206, body, "bytes 0-%d/%d" % (len(body) - 1, len(body)))
+
+    # A 206 whose range cannot be used, then a 500 for the whole refetch.
+    def route_u16resume_bad(self):
+        n = self.refetch_pass()
+        if n == 1:
+            self.u16_send(200, self.U16_CSS.encode())
+        elif n == 2:
+            self.u16_send(206, b"xx", "bytes 1-2/100000")
+        else:
+            self.u16_send(500, b"")
 
     # 256 KB: past stdio's buffer, so the write itself reaches the disk.
     DISKFULL_BIN = b"DISKFULL\n" + b"\x41\x42\x43\x44" * 65536
@@ -4797,6 +4839,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/ranged/bare": route_ranged_bare,
         "/u16resume/u16.css": route_u16resume_u16,
         "/u16resume/u8.css": route_u16resume_u8,
+        "/u16resume/zero.css": route_u16resume_zero,
+        "/u16resume/bad.css": route_u16resume_bad,
         "/types/index.html": route_types_index,
         "/types/control.php": route_types,
         "/types/photo.png": route_types,
