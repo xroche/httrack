@@ -71,26 +71,12 @@ Please visit our Website: http://www.httrack.com
    ("http://") plus a ".class" it may append, and the NUL. */
 #define HTS_LINK_TAIL_ROOM 16
 
-/* htsparse()'s ps->sink, under the short names its call sites use. */
-/* api-lint: macro HT_ADD_N ok(ps): parser shorthand, ps in scope */
-#define HT_ADD_N(PTR, COUNT) sink_add_n(&ps->sink, hts_span_at((PTR), (COUNT)))
-/* api-lint: macro HT_ADD ok(ps): parser shorthand, ps in scope */
-#define HT_ADD(A) sink_add(&ps->sink, (A))
-#define HT_ADD_BUF(A, N) HT_ADD_N(A, htssafe_strnlen_(A, N))
-/* api-lint: macro HT_ADD_HTMLESCAPED ok(ps): parser shorthand, ps in scope */
-#define HT_ADD_HTMLESCAPED(A) sink_add_htmlescaped(&ps->sink, (A))
-/* api-lint: macro HT_ADD_HTMLESCAPED_FULL ok(ps): shorthand, ps is in scope */
-#define HT_ADD_HTMLESCAPED_FULL(A) sink_add_htmlescaped_full(&ps->sink, (A))
-/* api-lint: macro HT_ADD_URL_HTMLESCAPED ok(ps): shorthand, ps is in scope */
-#define HT_ADD_URL_HTMLESCAPED(A) sink_add_url_htmlescaped(&ps->sink, (A))
-/* api-lint: macro HT_SET_SIZE ok(ps): parser shorthand, ps in scope */
-#define HT_SET_SIZE(N) sink_set_size(&ps->sink, (N))
-
 /** Append bytes to the output buffer up to the pointer 'html'. **/
 #define HT_add_adr                                                             \
   do {                                                                         \
     if (ps->sink.enabled && ps->html != ps->lastsaved) {                       \
-      HT_ADD_N(ps->lastsaved, (size_t) (ps->html - ps->lastsaved));            \
+      sink_add_n(&ps->sink, hts_span_at(ps->lastsaved,                         \
+                                        (size_t) (ps->html - ps->lastsaved))); \
       ps->lastsaved = ps->html;                                                \
     }                                                                          \
   } while (0)
@@ -1768,17 +1754,18 @@ static void parse_emit_footer(parse_state *const ps, const httrackp *const opt,
                              strlen(tempo)),
                 StringBuff(opt->footer), values) >= 0) {
           strcatbuff(tempo, eol);
-          HT_ADD(tempo);
+          sink_add(&ps->sink, tempo);
         }
       }
     }
     // the charset meta goes with the first emission only
     if (ps->page.emited_footer == 1 && strnotempty(r->charset)) {
-      HT_ADD("<!-- Added by HTTrack --><meta http-equiv=\"content-type\" "
-             "content=\"text/html;charset=");
-      HT_ADD(r->charset);
-      HT_ADD("\" /><!-- /Added by HTTrack -->");
-      HT_ADD(eol);
+      sink_add(&ps->sink,
+               "<!-- Added by HTTrack --><meta http-equiv=\"content-type\" "
+               "content=\"text/html;charset=");
+      sink_add(&ps->sink, r->charset);
+      sink_add(&ps->sink, "\" /><!-- /Added by HTTrack -->");
+      sink_add(&ps->sink, eol);
     }
   }
 }
@@ -2038,7 +2025,7 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
     ps->tag.intag_start_valid = 0;
     ps->tag.intag_name = NULL;
     if (opt->parsedebug) {
-      HT_ADD("<@@ /inscript @@>");
+      sink_add(&ps->sink, "<@@ /inscript @@>");
     }
   } else if (!ps->script.incomment) {
     ps->tag.intag = 0;
@@ -2060,7 +2047,7 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
       // the body is code, so the tag start is spent
       ps->tag.intag_start_valid = 0;
       if (opt->parsedebug) {
-        HT_ADD("<@@ inscript @@>");
+        sink_add(&ps->sink, "<@@ inscript @@>");
       }
     }
   } else {
@@ -2540,7 +2527,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
         ps->script.inscript = ps->script.inscript_tag = 1;
         ps->script.inscript_state_pos = INSCRIPT_START;
         if (opt->parsedebug) {
-          HT_ADD("<@@ inscript @@>");
+          sink_add(&ps->sink, "<@@ inscript @@>");
         }
       }
       lk->p = 0; /* never start a link here, whatever happened */
@@ -2645,7 +2632,7 @@ static HTS_ALWAYS_INLINE void detect_script(parse_state *const ps,
       ps->script.inscriptgen = 0;
       ps->script.inscript_state_pos = INSCRIPT_START;
       if (opt->parsedebug) {
-        HT_ADD("<@@ /inscript @@>");
+        sink_add(&ps->sink, "<@@ /inscript @@>");
       }
     }
   } else if (ps->script.inscript_state_pos == INSCRIPT_START) {
@@ -2697,7 +2684,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
        throws). An empty href keeps the document itself as the
        base, so every reference resolves as it did. */
     if (lk->p_type == HTS_LINK_BASE)
-      HT_ADD(lk->p_xmlbase ? "xml:base=\"\"" : "href=\"\"");
+      sink_add(&ps->sink, lk->p_xmlbase ? "xml:base=\"\"" : "href=\"\"");
     // resume at the attribute's end, not at a '#' inside it
     {
       const char *const end = r->adr + r->size;
@@ -2791,8 +2778,8 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
             /* Never escape high-chars (we don't know the
              * encoding!!) */
             inplace_escape_uri_utf(HTS_SIZED(tempo)); // escape with %xx
-            HT_ADD_HTMLESCAPED(tempo);
-            HT_ADD("?link=");
+            sink_add_htmlescaped(&ps->sink, tempo);
+            sink_add(&ps->sink, "?link=");
 
             sink_add_absolute_url(&ps->sink, afs->af.adr, afs->af.fil,
                                   opt->passprivacy, HTS_TRUE);
@@ -2862,18 +2849,22 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
 
           // write codebase="path"
           if (strnotempty(tempo_pat)) {
-            HT_ADD("codebase=\"");
+            sink_add(&ps->sink, "codebase=\"");
             sink_add_absolute_url(&ps->sink, afs->af.adr, tempo_pat,
                                   opt->passprivacy, HTS_TRUE);
-            HT_ADD("\" ");
+            sink_add(&ps->sink, "\" ");
           }
 
           /* The page picks this span's width, so it
              goes to the growable output. */
           if (p_flush > ps->lastsaved) {
-            HT_ADD_BUF(ps->lastsaved, (size_t) (p_flush - ps->lastsaved));
+            sink_add_n(&ps->sink,
+                       hts_span_at(ps->lastsaved,
+                                   htssafe_strnlen_(
+                                       ps->lastsaved,
+                                       (size_t) (p_flush - ps->lastsaved))));
           }
-          HT_ADD_URL_HTMLESCAPED(tempo);
+          sink_add_url_htmlescaped(&ps->sink, tempo);
         }
       }
     }
@@ -2881,13 +2872,13 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
   } else if (opt->mimehtml) {
     char BIGSTK cid[HTS_URLMAXSIZE * 3];
 
-    HT_ADD("cid:");
+    sink_add(&ps->sink, "cid:");
     make_content_id(afs->af.adr, afs->af.fil, HTS_BUF(cid));
-    HT_ADD_HTMLESCAPED(cid);
+    sink_add_htmlescaped(&ps->sink, cid);
     // last written + 1, before the ++ that follows
     ps->lastsaved = eadr - 1;
   } else if (opt->urlmode == HTS_URLMODE_ABSOLUTE_URI) {
-    HT_ADD_URL_HTMLESCAPED(afs->af.fil);
+    sink_add_url_htmlescaped(&ps->sink, afs->af.fil);
     ps->lastsaved = eadr - 1; // resume copying at the closing quote
   } else if (opt->urlmode == HTS_URLMODE_TRANSPARENT_PROXY) {
     char BIGSTK tempo[HTS_URLMAXSIZE * 2];
@@ -2898,7 +2889,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
     /* Not only output: also fills fixed buffers below. */
     if (ps->sink.enabled) {
       if (!link_has_authority(afs->af.adr)) {
-        HT_ADD("http://");
+        sink_add(&ps->sink, "http://");
       } else {
         char *aut = strstr(afs->af.adr, "//");
 
@@ -2907,8 +2898,8 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
 
           tmp[0] = '\0';
           strncatbuff(tmp, afs->af.adr, (aut - afs->af.adr)); // scheme
-          HT_ADD(tmp);                                        // Protocol
-          HT_ADD("//");
+          sink_add(&ps->sink, tmp);                           // Protocol
+          sink_add(&ps->sink, "//");
         }
       }
 
@@ -2937,7 +2928,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
         strcatbuff(tempo, pos);
       }
       // write it
-      HT_ADD_URL_HTMLESCAPED(tempo);
+      sink_add_url_htmlescaped(&ps->sink, tempo);
     }
     // last written + 1, before the ++ that follows
     ps->lastsaved = eadr - 1;
@@ -3003,15 +2994,19 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
 
           // write codebase="path"
           if (strnotempty(tempo_pat)) {
-            HT_ADD("codebase=\"");
-            HT_ADD_HTMLESCAPED(tempo_pat);
-            HT_ADD("\" ");
+            sink_add(&ps->sink, "codebase=\"");
+            sink_add_htmlescaped(&ps->sink, tempo_pat);
+            sink_add(&ps->sink, "\" ");
           }
 
           /* The page picks this span's width, so it
              goes to the growable output. */
           if (p_flush > ps->lastsaved) {
-            HT_ADD_BUF(ps->lastsaved, (size_t) (p_flush - ps->lastsaved));
+            sink_add_n(&ps->sink,
+                       hts_span_at(ps->lastsaved,
+                                   htssafe_strnlen_(
+                                       ps->lastsaved,
+                                       (size_t) (p_flush - ps->lastsaved))));
           }
         }
       }
@@ -3034,7 +3029,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
 
         // write the rewritten relative link
         // Note: escape all chars, even >127 (no UTF)
-        HT_ADD_HTMLESCAPED_FULL(tempo);
+        sink_add_htmlescaped_full(&ps->sink, tempo);
 
         // Add query-string, for informational purpose only
         // Useless, because all parameters-pages are saved into different
@@ -3043,7 +3038,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
           char *a = strchr(lien, '?');
 
           if (a) {
-            HT_ADD_URL_HTMLESCAPED(a);
+            sink_add_url_htmlescaped(&ps->sink, a);
           }
         }
 
@@ -3061,8 +3056,9 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
                                 SINGLEFILE_MAX_SPAN,
                             sf_span_fits);
 
-          HT_ADD(singlefile_mark(opt, HTS_BUF(sf_mark), sf_class,
-                                 TypedArraySize(ps->sink.buf) - sf_start));
+          sink_add(&ps->sink,
+                   singlefile_mark(opt, HTS_BUF(sf_mark), sf_class,
+                                   TypedArraySize(ps->sink.buf) - sf_start));
         }
       }
       // last written + 1, before the ++ that follows
@@ -3352,7 +3348,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
       // "#" would land before an unflushed base's name
       if (*ps->html != '#' && quote && !gen_cut && !escaped_slash &&
           !link_role_is_base(lk->p_type)) {
-        HT_ADD("#"); // We add this for a <href="">
+        sink_add(&ps->sink, "#"); // We add this for a <href="">
       }
     }
     // This is a dirty and horrible hack to avoid parsing an Adobe GoLive bogus
@@ -3880,7 +3876,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         ps->script.css_file = ps->script.incss ? HTS_TRUE : HTS_FALSE;
         ps->script.inscript_locked = 1; /* Don't exit js space upon </script> */
         if (opt->parsedebug) {
-          HT_ADD("<@@ inscript @@>");
+          sink_add(&ps->sink, "<@@ inscript @@>");
         }
         ps->script.inscript_name = "script";
         ps->tag.intag = 1;             // as after a <script> tag
@@ -4005,7 +4001,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
               ps->script.inscript_state_pos = INSCRIPT_START;
               ps->script.incomment = 0;
               if (opt->parsedebug) {
-                HT_ADD("<@@ /inscript @@>");
+                sink_add(&ps->sink, "<@@ /inscript @@>");
               }
             }
 
@@ -4155,7 +4151,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                 ps->script.handler_value_end =
                     handler_end_at(ps->html, quote, r);
                 if (opt->parsedebug) {
-                  HT_ADD("<@@ inscript @@>");
+                  sink_add(&ps->sink, "<@@ inscript @@>");
                 }
               }
             }
@@ -4221,16 +4217,16 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                             "engine: postprocess-html: callback returned %d "
                             "bytes for %s%s, page skipped",
                             cSize, adr_nologin(opt, urladr()), urlfil());
-              HT_SET_SIZE(0);
+              sink_set_size(&ps->sink, 0);
               *stre->error_ = 1;
             } else if (hts_postprocess_reply_inplace(
                            cAddr, TypedArrayElts(ps->sink.buf),
                            TypedArrayCapa(ps->sink.buf))) {
               memmove(TypedArrayElts(ps->sink.buf), cAddr, (size_t) cSize);
-              HT_SET_SIZE((size_t) cSize);
+              sink_set_size(&ps->sink, (size_t) cSize);
             } else {
-              HT_SET_SIZE(0);
-              HT_ADD_N(cAddr, (size_t) cSize);
+              sink_set_size(&ps->sink, 0);
+              sink_add_n(&ps->sink, hts_span_at(cAddr, (size_t) cSize));
             }
           }
         }
