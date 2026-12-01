@@ -215,8 +215,7 @@ HTSEXT_API size_t hts_sizeof_opt(void);
 /** Refresh HTS_STAT's error, warning, info, transport-failure and Multipath TCP
     counters from @p opt and return &HTS_STAT, or NULL if @p opt is NULL. It
     also zeroes HTS_STAT.stat_nsocket, .nbk and .nb, so read those first. */
-/* api-lint: check-result hts_get_stats ok: exported, NULL only for NULL opt */
-HTSEXT_API const hts_stat_struct *hts_get_stats(httrackp *opt);
+HTS_CHECK_RESULT HTSEXT_API const hts_stat_struct *hts_get_stats(httrackp *opt);
 
 /** Running mirror statistics, one block per process, so two mirrors at once
     overwrite each other's numbers. The engine's threads write it with no lock,
@@ -342,8 +341,7 @@ HTSEXT_API hts_boolean catch_url(T_SOC soc, char *url, char *method,
     hts_is_testing() names. Returns 0 if not, otherwise the percent done (at
     least 1). @p flag >= 0 also asks for a progress refresh, so pass a negative
     value to query without side effects. */
-/* api-lint: check-result hts_is_parsing ok: exported, 0 means idle */
-HTSEXT_API int hts_is_parsing(httrackp *opt, int flag);
+HTS_CHECK_RESULT HTSEXT_API int hts_is_parsing(httrackp *opt, int flag);
 
 /** Current background phase: 0 none, 1 testing links, 2 purging or reporting
     deleted files, 3 opening the cache, 4 waiting for the scheduled start time,
@@ -705,9 +703,8 @@ HTSEXT_API char *unescape_http_unharm(char *const catbuff, const size_t size,
     @p ssize): user --assume rules, then ".html", then the built-in extension
     table. @p flag != 0 forces a fallback type. @return 1 if a type was written,
     0 otherwise. */
-/* api-lint: check-result get_httptype_sized ok: exported, 0 is no type found */
-HTSEXT_API hts_boolean get_httptype_sized(httrackp *opt, char *s, size_t ssize,
-                                          const char *fil, hts_boolean flag);
+HTS_CHECK_RESULT HTSEXT_API hts_boolean get_httptype_sized(
+    httrackp *opt, char *s, size_t ssize, const char *fil, hts_boolean flag);
 
 /** @deprecated Use get_httptype_sized(). Assumes @p s has at least
     HTS_MIMETYPE_SIZE capacity. */

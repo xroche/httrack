@@ -402,7 +402,8 @@ hts_boolean guess_httptype_sized(httrackp *opt, char *s, size_t ssize,
 // deprecated variant; kept for ABI compatibility. Bounds to the implicit
 // contract the old callers relied on (a contenttype-sized buffer).
 void guess_httptype(httrackp *opt, char *s, const char *fil) {
-  (void) get_httptype_sized(opt, s, HTS_MIMETYPE_SIZE, fil, 1);
+  // the void API cannot report a userdef rule that clears the type
+  (void) !get_httptype_sized(opt, s, HTS_MIMETYPE_SIZE, fil, 1);
 }
 
 // first match in a NUL-terminated {mime,ext} table. key selects the lookup
@@ -472,7 +473,7 @@ HTSEXT_API hts_boolean get_httptype_sized(httrackp *opt, char *s, size_t ssize,
 // contract the old callers relied on (a contenttype-sized buffer).
 HTSEXT_API void get_httptype(httrackp *opt, char *s, const char *fil,
                              int flag) {
-  (void) get_httptype_sized(opt, s, HTS_MIMETYPE_SIZE, fil, flag);
+  (void) !get_httptype_sized(opt, s, HTS_MIMETYPE_SIZE, fil, flag);
 }
 
 // get type of fil (php)
