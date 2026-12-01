@@ -1,0 +1,14 @@
+#!/bin/bash
+#
+# A UTF-16 list saved as UTF-8 by a cacheless run is not resumed with a Range
+# from its smaller size, which appended the UTF-16 tail to it.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 2 \
+    --rerun-args '-C2' \
+    --file-bytes lmram/rwide.ram 9012 \
+    --file-matches lmram/rwide.ram 'wide\.mp3' \
+    httrack 'BASEURL/lmram/rwide.ram' -C0

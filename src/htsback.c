@@ -1155,6 +1155,20 @@ static hts_boolean back_file_looks_text(FILE *fp, LLint sz) {
   return map[0] == 0 && !map_looks_binary(map, n) ? HTS_TRUE : HTS_FALSE;
 }
 
+/* Might httrack have rewritten the saved copy of a file named NAME? A Range
+   resume of such a copy appends the server's bytes at the wrong offset. */
+static hts_boolean back_name_maybe_rewritten(httrackp *opt, const char *name) {
+  char guessed[256];
+
+  if (ishtml(opt, name) == 1)
+    return HTS_TRUE;
+  guessed[0] = '\0';
+  return guess_httptype_sized(opt, guessed, sizeof(guessed), name) &&
+                 may_be_hypertext_mime(opt, guessed, "")
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
 /* Escape s for a cache txt index field, into a ring slot of opt. */
 static HTS_RING char *esc_url(httrackp *opt, const char *s) {
   return escape_check_url_addr(
@@ -3246,7 +3260,8 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
         // (s'il l'avait été en totalité il aurait été inscrit dans le cache ET existerait sur disque)
         // PAS de If-Modified-Since, on a pas connaissance des données à la date du cache
         // On demande juste les données restantes si le date est valide (206), tout sinon (200)
-        if ((ishtml(opt, save) != 1) && (ishtml(opt, back[p].url_fil) != 1)) {  // NON HTML (liens changés!!)
+        if (!back_name_maybe_rewritten(opt, save) &&
+            !back_name_maybe_rewritten(opt, back[p].url_fil)) {
           if (sz > 0) {         // Fichier non vide? (question bête, sinon on transfert tout!)
             char lastmodified[256];
 
@@ -3283,7 +3298,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
           }
         } else {
           hts_log_print(opt, LOG_NOTICE,
-                        "HTML file (" LLintP
+                        "Parsed file (" LLintP
                         " bytes) retransferred due to lack of cache: %s%s",
                         (LLint) sz, adr_nologin(opt, back[p].url_adr),
                         back[p].url_fil);
