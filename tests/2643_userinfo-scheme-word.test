@@ -24,6 +24,7 @@ selftest_queue 'https:***@h' maskpw addr 'https:Kq7:Zw9@h'
 # a stored login's whole password is learnt, not the part after its 2nd ':'
 selftest_queue_tail ' log=> ***@' secretslices 'https:KQSEKRET7:ZWSEKRET9@h' x \
     'KQSEKRET7:ZWSEKRET9@'
+selftest_queue_tail ' log=> ***@' secretslices 'https:PWSEKRET42@h' x 'PWSEKRET42@'
 # plain http: no Sec-Fetch headers, and an http Origin
 trust 'https:x@h' 'no'
 origin 'https:x@h' 'http://h'

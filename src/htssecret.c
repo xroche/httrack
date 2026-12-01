@@ -115,18 +115,18 @@ void hts_secret_add(httrackp *opt, hts_span s, hts_secret_kind kind) {
                   HTS_SECRET_MAXLEN);
 }
 
-/* Learns the password of the login that starts at START. Was there one? */
-static hts_boolean secret_add_login_at(httrackp *opt, const char *start) {
+/* Learns the password of the login that starts at START, if any. */
+static void secret_add_login_at(httrackp *opt, const char *start) {
   const char *host, *colon;
   char pass[HTS_SECRET_MAXLEN];
 
   // up to the first '/', so a password with a raw '?', '#' or '\' is learnt
   host = strrchr_limit(start, '@', strchr(start, '/'));
   if (host == NULL)
-    return HTS_FALSE;
+    return;
   colon = memchr(start, ':', (size_t) (host - 1 - start));
   if (colon == NULL)
-    return HTS_FALSE;
+    return;
   hts_secret_add(opt, hts_span_between(colon + 1, host - 1), HTS_SECRET_LOGIN);
   // the Basic login is sent unescaped
   if (memchr(colon + 1, '%', (size_t) (host - 1 - (colon + 1))) != NULL &&
@@ -136,7 +136,6 @@ static hts_boolean secret_add_login_at(httrackp *opt, const char *start) {
 
     hts_secret_add(opt, hts_span_of(p), HTS_SECRET_LOGIN);
   }
-  return HTS_TRUE;
 }
 
 void hts_secret_add_login(httrackp *opt, const char *url) {
@@ -146,8 +145,9 @@ void hts_secret_add_login(httrackp *opt, const char *url) {
     return;
   start = login_start(url);
   stored = adr_jump_protocol(url);
+  secret_add_login_at(opt, start);
   // a stored "https:u:p@h" logs in as user "https" with password "u:p"
-  if (secret_add_login_at(opt, start) && stored != start)
+  if (stored != start)
     secret_add_login_at(opt, stored);
 }
 
