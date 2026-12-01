@@ -4920,13 +4920,14 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
         (back[i].r.totalsize < 0 ||
          back[i].r.totalsize == back[i].r.crange_end - resume + 1);
 
+    /* a media list saved as text may be our rewritten or converted copy */
+    const hts_boolean rewritten =
+        is_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav) ||
+        (may_be_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav) &&
+         back_saved_looks_text(back[i].url_sav));
+
     if (sz >= 0 && range_ok) {
       char catbuff[CATBUFF_SIZE];
-      /* a media list saved as text may be our rewritten or converted copy */
-      const hts_boolean rewritten =
-          is_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav) ||
-          (may_be_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav) &&
-           back_saved_looks_text(back[i].url_sav));
 
       if (!rewritten) {
         if (opt->getmode & HTS_GETMODE_NONHTML) {
@@ -4995,7 +4996,7 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
                     (LLint) sz, back[i].r.crange_start, back[i].r.crange_end,
                     back[i].r.crange);
       /* keep a saved page: the refetch sends no Range and may fail (#581) */
-      if (!is_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav)) {
+      if (!rewritten) {
         (void) !url_savename_refname_remove(opt, back[i].url_adr,
                                             back[i].url_fil);
         UNLINK(back[i].url_sav);

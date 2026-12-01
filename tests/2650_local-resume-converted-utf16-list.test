@@ -28,11 +28,12 @@ crawl() { # crawl <label> <outdir> <path> [args...]
         fail "${label}: crawl failed"
 }
 
-# An HTML page found on disk only is fetched whole, with no Range.
+# An HTML page found on disk only is fetched whole, with no Range (-%N0 skips
+# the .delayed placeholder name, which never reaches that check).
 out="${tmpdir}/out-page"
-crawl page-1 "$out" lmram/page.html -C0
+crawl page-1 "$out" lmram/page.html -C0 -%N0
 : >"$reqlog"
-crawl page-2 "$out" lmram/page.html -C2
+crawl page-2 "$out" lmram/page.html -C2 -%N0
 test "$(cut -f1 "$reqlog" | tr '\n' ' ')" = "- " ||
     fail "page.html: not one whole fetch: $(cat "$reqlog")"
 ok "page.html: fetched whole"
