@@ -1,0 +1,52 @@
+#!/bin/bash
+# A -C0 update must not append a UTF-16 server tail to the UTF-8 copy the
+# engine saved; the UTF-8 stylesheet is the control that resumes as before.
+set -eu
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_2647.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+require_httrack
+
+rangelog="${tmpdir}/ranges"
+local_server_start --env RANGED_LOG="$rangelog"
+
+out="${tmpdir}/out"
+crawl() { # crawl <label> [httrack args...]
+    local label=$1
+    shift
+    local_crawl --log "${tmpdir}/crawl-${label}.log" \
+        "${BASEURL}/u16resume/u16.css" "${BASEURL}/u16resume/u8.css" \
+        -O "$out" --quiet --robots=0 --timeout=30 "$@" ||
+        fail "$label: crawl failed"
+}
+
+crawl first
+host="${out}/127.0.0.1_${SRV_PORT}/u16resume"
+assert_file "${host}/u16.css" "first crawl"
+assert_file "${host}/u8.css" "first crawl"
+# The saved UTF-16 copy is UTF-8 with a BOM, the same text as the control.
+{
+    printf '\357\273\277'
+    cat "${host}/u8.css"
+} >"${tmpdir}/want16.css"
+cmp -s "${tmpdir}/want16.css" "${host}/u16.css" ||
+    fail "first crawl: u16.css was not converted to UTF-8"
+cp "${host}/u16.css" "${host}/u8.css" "$tmpdir/"
+
+: >"$rangelog"
+crawl update -C0
+# Both files must have gone through a Range resume, or nothing was tested.
+for f in u16.css u8.css; do
+    grep -q "^bytes=$(size_of "${tmpdir}/${f}")-" "$rangelog" ||
+        fail "update: no Range resume for ${f}: $(cat "$rangelog")"
+    cmp -s "${tmpdir}/${f}" "${host}/${f}" ||
+        fail "update: ${f} changed ($(size_of "${host}/${f}") bytes)"
+done
+ok "a converted UTF-16 file is refetched whole, not resumed"
