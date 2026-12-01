@@ -10,9 +10,12 @@ prototype of a function that only its defining file uses, a header
 function returning a fresh char or void pointer without HTS_OWNED, and a slot
 of the rotating buffer of opt returned without HTS_RING or taken off the crawl
 thread.
-A kept case carries a /* api-lint: <rule> ok: <reason> */ comment, on its own
-line above the flagged line or at the end of it. An annotation with no reason,
-or on a line the rule does not flag, fails too. The libc rule takes none.
+A kept case carries a /* api-lint: <rule> ok(<tag>, ...): <reason> */ comment,
+alone on the line above the flagged line or on the flagged line itself. The tags
+name every finding it keeps, such as a macro's parameter or free name, and the
+lint fails when the findings on that line differ from them. A bare "ok:" keeps
+only a single finding keyed by a name, such as a check-result function. An
+annotation with no reason fails too. The libc rule takes none.
 Known limits: a failure delegated through two calls or to a static function,
 free names inside _Generic, and a function defined only in a later branch of an
 unbalanced #if group go unreported. A span is seen only as a local, a parameter
@@ -60,8 +63,8 @@ RULES = (
 )
 # Rules the tree satisfies outright, so no annotation may hide a case.
 NO_ANNOTATION = ("libc",)
-ANNOTATION = re.compile(r"/\*\s*api-lint:(.*?)\*/", re.S)
-ANNOTATION_BODY = re.compile(r"\s*([\w-]+)\s+ok\s*:(.*)", re.S)
+ANNOTATION = re.compile(r"/\*\s*api-lint:(.*)\*/\Z", re.S)
+ANNOTATION_RULE = re.compile(r"\s*([\w-]+)\s+ok\s*")
 # Fewer words than this is a label, not a reason.
 MIN_REASON_WORDS = 3
 
@@ -1396,21 +1399,83 @@ def scan(root):
     return found, raws
 
 
+def block_comments(raw):
+    """Yield (start, end) of each /* */ comment, skipping literals as C does."""
+    i, n = 0, len(raw)
+    while i < n:
+        if raw.startswith("/*", i):
+            j = raw.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            yield i, j
+            i = j
+        elif raw.startswith("//", i):
+            while i < n and raw[i] != "\n":
+                i += 2 if raw.startswith("\\\n", i) else 1
+        elif raw[i] in "\"'":
+            # An escape, a backslash-newline included, never ends the literal.
+            q, i = raw[i], i + 1
+            while i < n and raw[i] not in (q, "\n"):
+                i += 2 if raw[i] == "\\" else 1
+            i += 1
+        else:
+            i += 1
+
+
+def annotation_tags(text):
+    """Split "(a, b): reason" into ([a, b], reason), or None for a bare "ok:"."""
+    if not text.startswith("("):
+        return None, text[1:] if text.startswith(":") else None
+    depth = 0
+    for k, c in enumerate(text):
+        depth += {"(": 1, ")": -1}.get(c, 0)
+        if depth == 0:
+            tags, depth, cut = [], 0, 1
+            for m, d in enumerate(text[1:k], 1):
+                depth += {"(": 1, ")": -1}.get(d, 0)
+                if d == "," and depth == 0:
+                    tags.append(text[cut:m].strip())
+                    cut = m + 1
+            tags.append(text[cut:k].strip())
+            rest = text[k + 1 :].lstrip()
+            return tags, rest[1:] if rest.startswith(":") else None
+    return None, None
+
+
 def annotations(raw):
-    """Yield (line, target line, rule, reason) for each api-lint comment."""
-    for m in ANNOTATION.finditer(raw):
-        line = raw.count("\n", 0, m.start()) + 1
-        bol = raw.rfind("\n", 0, m.start()) + 1
-        # A comment after code covers its own line, else the line below it.
-        if raw[bol : m.start()].strip():
+    """Yield (line, target line, rule, tags, reason) per api-lint comment; rule
+    is None when malformed, tags None for a bare "ok:"."""
+    for start, end in block_comments(raw):
+        m = ANNOTATION.match(raw, start, end)
+        if m is None:
+            continue
+        line = raw.count("\n", 0, start) + 1
+        last = raw.count("\n", 0, end) + 1
+        bol = raw.rfind("\n", 0, start) + 1
+        eol = raw.find("\n", end)
+        eol = len(raw) if eol < 0 else eol
+        # Code beside the comment means it keeps that line, else the one below.
+        if raw[end:eol].strip():
+            target = last
+        elif raw[bol:start].strip():
             target = line
         else:
-            target = raw.count("\n", 0, m.end()) + 2
-        body = ANNOTATION_BODY.match(m.group(1))
-        if body is None:
-            yield line, target, None, ""
+            target = last + 1
+        body = ANNOTATION_RULE.match(m.group(1))
+        tags = reason = None
+        if body is not None:
+            tags, reason = annotation_tags(m.group(1)[body.end() :])
+        if reason is None:
+            yield line, target, None, None, ""
         else:
-            yield line, target, body.group(1), " ".join(body.group(2).split())
+            yield line, target, body.group(1), tags, reason
+
+
+def finding_tag(key):
+    """The part of a finding's key an annotation names: a macro's parameter or
+    free name, else the key past its subject."""
+    part = key.split(": ", 1)[-1]
+    m = re.fullmatch(r"evaluates (\w+) twice|uses free name (\w+)", part)
+    return (m.group(1) or m.group(2)) if m else part
 
 
 def main():
@@ -1421,28 +1486,52 @@ def main():
 
     found, raws = scan(args.root)
     status = 0
-    covered = collections.defaultdict(set)
+    at = collections.defaultdict(list)
+    for rule in RULES:
+        for f in found[rule]:
+            at[rule, f[0], f[1]].append(f)
+    covered = set()
+    seen = set()
     for path, raw in sorted(raws.items()):
-        for line, target, rule, reason in annotations(raw):
+        for line, target, rule, tags, reason in annotations(raw):
             where = "%s:%d: api-lint annotation" % (path, line)
+            here = at[rule, path, target]
+            have = {finding_tag(f[2]) for f in here}
             if rule not in RULES:
-                print("%s: names no rule, write <rule> ok: <reason>" % where)
+                print("%s: write <known rule> ok(<tags>): <reason>" % where)
             elif rule in NO_ANNOTATION:
                 print("%s: the %s rule takes no annotation" % (where, rule))
             elif len(reason.split()) < MIN_REASON_WORDS:
                 print("%s: %s: give the reason the case is kept" % (where, rule))
-            elif not any(p == path and n == target for p, n, _, _ in found[rule]):
+            elif (rule, path, target) in seen:
+                print("%s: %s: line %d is already annotated" % (where, rule, target))
+            elif not here:
                 print(
                     "%s: %s: line %d is not flagged, delete it" % (where, rule, target)
                 )
+            elif tags is None and (
+                len(here) > 1 or not re.fullmatch(r"\w+", here[0][2])
+            ):
+                print(
+                    "%s: %s: name what it keeps: ok(%s)"
+                    % (where, rule, ", ".join(sorted(have)))
+                )
             else:
-                covered[rule].add((path, target))
+                seen.add((rule, path, target))
+                gone = sorted(set(tags or ()) - have)
+                for tag in gone:
+                    print("%s: %s: %s no longer fires, delete it" % (where, rule, tag))
+                status = 1 if gone else status
+                for f in here:
+                    if tags is None or finding_tag(f[2]) in tags:
+                        covered.add((rule, f))
                 continue
+            seen.add((rule, path, target))
             status = 1
     for rule in RULES:
-        for path, line, _, msg in found[rule]:
-            if (path, line) not in covered[rule]:
-                print("%s:%d: %s: violation: %s" % (path, line, rule, msg))
+        for f in found[rule]:
+            if (rule, f) not in covered:
+                print("%s:%d: %s: violation: %s" % (f[0], f[1], rule, f[3]))
                 status = 1
     return status
 

@@ -37,22 +37,64 @@ expect "an unannotated violation" 1 \
 #define lint_twice(x) ((x) + (x))
 C
 
-expect "annotations above and after the flagged line" 0 "" <<'C'
-/* api-lint: macro ok: the caller passes a plain name */
+expect "annotations above, beside and after the flagged line" 0 "" <<'C'
+/* api-lint: macro ok(x, y): the caller passes plain names */
 #define lint_above(x, y) ((x) + (x) + (y) + (y))
-#define lint_after(x) ((x) + (x)) /* api-lint: macro ok: x is always a constant */
-/* api-lint: macro ok: a reason that wraps
+#define lint_after(x) ((x) + (x)) /* api-lint: macro ok(x): x is a constant */
+/* api-lint: macro ok(x): a reason that wraps
    onto a second line */
 #define lint_wrapped(x) ((x) + (x))
+/* api-lint: check-result ok: a bare ok keeps one name */
+int lint_probe(int x) { if (x) return -1; return 0; }
 C
 
-expect "a missing or one-word reason" 1 "src/case.h:1: api-lint annotation: macro: give the reason the case is kept
-src/case.h:3: api-lint annotation: macro: give the reason the case is kept
-src/case.h:2: macro: violation: macro lint_short: evaluates x twice
-src/case.h:4: macro: violation: macro lint_none: evaluates x twice" <<'C'
-/* api-lint: macro ok: legacy */
+expect "a new finding on an annotated line" 1 "src/case.h:2: macro: violation: macro lint_grew: uses free name lint_glob" <<'C'
+/* api-lint: macro ok(x): the caller passes a plain name */
+#define lint_grew(x) ((x) + (x) + lint_glob)
+C
+
+expect "a bare ok over a macro finding" 1 "src/case.h:1: api-lint annotation: macro: name what it keeps: ok(lint_glob, x, y)
+src/case.h:2: macro: violation: macro lint_many: evaluates x twice
+src/case.h:2: macro: violation: macro lint_many: evaluates y twice
+src/case.h:2: macro: violation: macro lint_many: uses free name lint_glob" <<'C'
+/* api-lint: macro ok: the caller passes plain names */
+#define lint_many(x, y) ((x) + (x) + (y) + (y) + lint_glob)
+C
+
+expect "a named finding that no longer fires" 1 "src/case.h:1: api-lint annotation: macro: y no longer fires, delete it" <<'C'
+/* api-lint: macro ok(x, y): the caller passes plain names */
+#define lint_fixed(x, y) ((x) + (x) + (y))
+C
+
+expect "a second annotation for one line" 1 "src/case.h:2: api-lint annotation: macro: line 2 is already annotated
+src/case.h:2: macro: violation: macro lint_dup: evaluates y twice" <<'C'
+/* api-lint: macro ok(x): the caller passes plain names */
+#define lint_dup(x, y) ((x) + (x) + (y) + (y)) /* api-lint: macro ok(y): the same names */
+C
+
+expect "code after an annotation" 1 "src/case.h:1: api-lint annotation: macro: line 1 is not flagged, delete it
+src/case.h:2: macro: violation: macro lint_below: evaluates x twice" <<'C'
+/* api-lint: macro ok(x): the caller passes a plain name */ int lint_y;
+#define lint_below(x) ((x) + (x))
+C
+
+expect "an annotation inside a string literal" 1 "src/case.h:3: macro: violation: macro lint_quoted: evaluates x twice" <<'C'
+static const char lint_s[] = "x\
+/* api-lint: macro ok(x): the caller passes a plain name */";
+#define lint_quoted(x) ((x) + (x))
+C
+
+expect "reasons of two and three words" 1 "src/case.h:1: api-lint annotation: macro: give the reason the case is kept
+src/case.h:2: macro: violation: macro lint_short: evaluates x twice" <<'C'
+/* api-lint: macro ok(x): plain name */
 #define lint_short(x) ((x) + (x))
-/* api-lint: macro ok:   */
+/* api-lint: macro ok(x): a plain name */
+#define lint_three(x) ((x) + (x))
+C
+
+expect "a missing reason" 1 "src/case.h:1: api-lint annotation: macro: give the reason the case is kept
+src/case.h:2: macro: violation: macro lint_none: evaluates x twice" <<'C'
+/* api-lint: macro ok(x):   */
 #define lint_none(x) ((x) + (x))
 C
 
@@ -61,27 +103,36 @@ src/case.h:3: api-lint annotation: ctype: line 4 is not flagged, delete it
 src/case.h:5: api-lint annotation: macro: line 6 is not flagged, delete it
 src/case.h:4: macro: violation: macro lint_rule: evaluates x twice
 src/case.h:7: macro: violation: macro lint_gap: evaluates x twice" <<'C'
-/* api-lint: macro ok: the caller passes a plain name */
+/* api-lint: macro ok(x): the caller passes a plain name */
 #define lint_once(x) ((x) + 1)
-/* api-lint: ctype ok: the wrong rule for this line */
+/* api-lint: ctype ok(x): the wrong rule for this line */
 #define lint_rule(x) ((x) + (x))
-/* api-lint: macro ok: a blank line breaks the link */
+/* api-lint: macro ok(x): a blank line breaks the link */
 
 #define lint_gap(x) ((x) + (x))
 C
 
-expect "a libc annotation and one naming no rule" 1 "src/case.h:1: api-lint annotation: the libc rule takes no annotation
-src/case.h:3: api-lint annotation: names no rule, write <rule> ok: <reason>
+expect "a stale annotation alone" 1 "src/case.h:1: api-lint annotation: macro: line 2 is not flagged, delete it" <<'C'
+/* api-lint: macro ok(x): the caller passes a plain name */
+#define lint_clean(x) ((x) + 1)
+C
+
+expect "a libc annotation, an unknown rule and a malformed one" 1 "src/case.h:1: api-lint annotation: the libc rule takes no annotation
+src/case.h:3: api-lint annotation: write <known rule> ok(<tags>): <reason>
+src/case.h:5: api-lint annotation: write <known rule> ok(<tags>): <reason>
 src/case.h:4: macro: violation: macro lint_bare: evaluates x twice
+src/case.h:6: macro: violation: macro lint_typo: evaluates x twice
 src/case.h:2: libc: violation: strcpy(d) in LINT_CPY is unbounded, use an hts_buf or htssafe.h helper" <<'C'
-/* api-lint: libc ok: the destination is always large enough */
+/* api-lint: libc ok(strcpy(d)): the destination is always large enough */
 #define LINT_CPY(d, s) strcpy(d, s)
 /* api-lint: the caller passes a plain name */
 #define lint_bare(x) ((x) + (x))
+/* api-lint: macros ok(x): the caller passes a plain name */
+#define lint_typo(x) ((x) + (x))
 C
 
-# An annotation covers a line of its own file only.
-echo '/* api-lint: macro ok: the caller passes a plain name */' >"${work}/src/other.h"
+# An annotation keeps a line of its own file only.
+echo '/* api-lint: macro ok(x): the caller passes a plain name */' >"${work}/src/other.h"
 expect "an annotation in another file" 1 "src/other.h:1: api-lint annotation: macro: line 2 is not flagged, delete it
 src/case.h:2: macro: violation: macro lint_far: evaluates x twice" <<'C'
 
@@ -89,14 +140,27 @@ src/case.h:2: macro: violation: macro lint_far: evaluates x twice" <<'C'
 C
 rm "${work}/src/other.h"
 
-expect "a stale annotation alone" 1 "src/case.h:1: api-lint annotation: macro: line 2 is not flagged, delete it" <<'C'
-/* api-lint: macro ok: the caller passes a plain name */
-#define lint_clean(x) ((x) + 1)
+expect "an annotation keeps its own line and rule only" 1 "src/case.h:2: ctype: violation: isdigit(c) needs an (unsigned char) cast
+src/case.h:3: macro: violation: macro lint_next: evaluates c twice" <<'C'
+/* api-lint: macro ok(c): the caller passes a plain name */
+#define lint_both(c) (isdigit(c) + (c))
+#define lint_next(c) ((c) + (c))
 C
 
-expect "one line and one rule per annotation" 1 "src/case.h:2: ctype: violation: isdigit(c) needs an (unsigned char) cast
-src/case.h:3: macro: violation: macro lint_next: evaluates x twice" <<'C'
+expect "a bare ok over one macro finding" 1 "src/case.h:1: api-lint annotation: macro: name what it keeps: ok(x)
+src/case.h:2: macro: violation: macro lint_one: evaluates x twice" <<'C'
 /* api-lint: macro ok: the caller passes a plain name */
-#define lint_both(c) (isdigit(c) + (c))
-#define lint_next(x) ((x) + (x))
+#define lint_one(x) ((x) + (x))
+C
+
+expect "a bare ok over two named findings" 1 "src/case.h:1: api-lint annotation: check-result: name what it keeps: ok(lint_p1, lint_p2)
+src/case.h:2: check-result: violation: lint_p1 returns failure (int) without HTS_CHECK_RESULT
+src/case.h:2: check-result: violation: lint_p2 returns failure (int) without HTS_CHECK_RESULT" <<'C'
+/* api-lint: check-result ok: a bare ok keeps one name */
+int lint_p1(int x) { if (x) return -1; return 0; } int lint_p2(int x) { if (x) return -1; return 0; }
+C
+
+expect "an annotation inside a line comment" 1 "src/case.h:2: macro: violation: macro lint_line: evaluates x twice" <<'C'
+// /* api-lint: macro ok(x): the caller passes a plain name */
+#define lint_line(x) ((x) + (x))
 C

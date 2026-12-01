@@ -209,7 +209,7 @@ cat >>"${h}" <<'H'
 #define lint_const(x) (__builtin_constant_p(x) ? lint_c(x) : lint_c(0))
 #define lint_gabs(x) _Generic((x), int: (x) < 0 ? -(x) : (x), default: lint_h(x))
 #define lint_va(ap) lint_vf((va_list *) &(ap))
-/* api-lint: macro ok: only the first of two twins is kept */
+/* api-lint: macro ok(x): only the first of two twins is kept */
 #define lint_dup(x) ((x) + (x))
 #define lint_dup(x) ((x) + (x))
 char *lint_probe_ptr(int x);
@@ -280,7 +280,7 @@ for want in "src/htslib.c:$(at "${c}" "lint_probe_ctype("): ctype: violation: is
     "src/htslib.h:$(at "${h}" "lint_free("): macro: violation: macro lint_free: uses free name lint_global" \
     "src/htslib.h:$(at "${h}" "LINT_STMT("): macro: violation: macro LINT_STMT: holds statements" \
     "src/htslib.h:$(at "${h}" "lint_generic2("): macro: violation: macro lint_generic2: evaluates x twice" \
-    "macro: violation: macro lint_dup: evaluates x twice" \
+    "src/htslib.h:$(at "${h}" "#define lint_dup("): macro: violation: macro lint_dup: evaluates x twice" \
     "src/htslib.h:$(at "${h}" "lint_after("): macro: violation: macro lint_after: evaluates x twice" \
     "src/htslib.h:$(at "${h}" "lint_cmt("): macro: violation: macro lint_cmt: evaluates x twice" \
     "src/htslib.h:$(at "${h}" "lint_probe_after("): check-result: violation: lint_probe_after returns failure (int)" \
