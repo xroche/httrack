@@ -335,7 +335,7 @@ HTS_STATIC void StringMemcpy_(String *blk, const char *str, const size_t size) {
 /** Hand the buffer over to the caller and reset *blk to the empty state. The
     caller owns the returned pointer and must release it with STRING_FREE().
     @return NULL when the String holds no buffer. **/
-HTS_STATIC char *StringAcquire(String *blk) {
+HTS_STATIC HTS_OWNED char *StringAcquire(String *blk) {
   char *buff = StringBuffRW(*blk);
 
   StringBuffRW(*blk) = NULL;

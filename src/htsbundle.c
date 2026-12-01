@@ -1654,13 +1654,17 @@ static void paste_jar_summary(const t_cookie *jar, int *count,
 /* The size of an hts_paste_result before the dropped field. */
 #define PASTE_RESULT_MIN offsetof(hts_paste_result, dropped)
 
-/* Write the reason into result->error and return HTS_FALSE. */
-#define PASTE_FAIL(...)                                                        \
-  do {                                                                         \
-    slprintfbuff_clip(result->error, sizeof(result->error), __VA_ARGS__);      \
-    ok = HTS_FALSE;                                                            \
-    goto done;                                                                 \
-  } while (0)
+/* Write the reason into result->error. */
+static HTS_PRINTF_FUN(2, 3) void paste_fail(hts_paste_result *result,
+                                            HTS_FORMAT_STRING const char *fmt,
+                                            ...) {
+  va_list args;
+
+  va_start(args, fmt);
+  // a reason too long for the field is clipped, which is still a reason
+  (void) vslprintfbuff(result->error, sizeof(result->error), fmt, args);
+  va_end(args);
+}
 
 /* Drop the trailing dots of the host of url, in place, so the cookies and the
    start URL name the host the name does. */
@@ -1835,25 +1839,35 @@ HTSEXT_API hts_boolean hts_bundle_from_paste_hosts_checked(
   memset(result, 0, clear);
   result->size = size;
 
-  if ((flags & ~(HTS_PASTE_DRY_RUN | HTS_PASTE_KEEP_EMPTY)) != 0)
-    PASTE_FAIL("unknown flags 0x%x", flags);
+  if ((flags & ~(HTS_PASTE_DRY_RUN | HTS_PASTE_KEEP_EMPTY)) != 0) {
+    paste_fail(result, "unknown flags 0x%x", flags);
+    goto fail;
+  }
   if (paste == NULL && keep_empty)
     paste = "";
   // validate the paste before reading it, so a stray byte never reaches a file
   if (paste == NULL ||
-      (paste[strspn(paste, HTS_BLANKS)] == '\0' && !keep_empty))
-    PASTE_FAIL("nothing was pasted");
+      (paste[strspn(paste, HTS_BLANKS)] == '\0' && !keep_empty)) {
+    paste_fail(result, "nothing was pasted");
+    goto fail;
+  }
   len = strlen(paste);
-  if (len >= PASTE_MAX)
-    PASTE_FAIL("the paste is longer than %d bytes", PASTE_MAX - 1);
+  if (len >= PASTE_MAX) {
+    paste_fail(result, "the paste is longer than %d bytes", PASTE_MAX - 1);
+    goto fail;
+  }
   for (i = 0; i < len; i++) {
     const unsigned char ch = (unsigned char) paste[i];
 
-    if ((ch < 0x20 && ch != '\t' && ch != '\n' && ch != '\r') || ch == 0x7f)
-      PASTE_FAIL("the paste holds a control byte");
+    if ((ch < 0x20 && ch != '\t' && ch != '\n' && ch != '\r') || ch == 0x7f) {
+      paste_fail(result, "the paste holds a control byte");
+      goto fail;
+    }
   }
-  if (!dry_run && (folder == NULL || folder[0] == '\0'))
-    PASTE_FAIL("no project folder to write the bundle to");
+  if (!dry_run && (folder == NULL || folder[0] == '\0')) {
+    paste_fail(result, "no project folder to write the bundle to");
+    goto fail;
+  }
   if (strncmp(paste, "\xEF\xBB\xBF", 3) == 0)
     paste += 3;
 
@@ -1862,56 +1876,81 @@ HTSEXT_API hts_boolean hts_bundle_from_paste_hosts_checked(
     why = curl_split(paste, &c);
     if (why == NULL)
       why = curl_options(&c);
-    if (why != NULL)
-      PASTE_FAIL("%s", why);
+    if (why != NULL) {
+      paste_fail(result, "%s", why);
+      goto fail;
+    }
     url = c.url;
   } else if (url == NULL || url[0] == '\0') {
-    PASTE_FAIL("a cookies.txt needs the address of the site");
+    paste_fail(result, "a cookies.txt needs the address of the site");
+    goto fail;
   }
   ua = curl && c.ua != NULL && c.ua[0] != '\0' ? c.ua : agent;
   why = paste_agent(&ua, ua_buf);
-  if (why != NULL)
-    PASTE_FAIL("%s", why);
+  if (why != NULL) {
+    paste_fail(result, "%s", why);
+    goto fail;
+  }
 
   // the fragment is cut, because a sign-in can return a token there
   len = strcspn(url, "#");
   if (!hts_starts_with_ci(url, "http://") &&
-      !hts_starts_with_ci(url, "https://"))
-    PASTE_FAIL("the address is not an http or https URL");
+      !hts_starts_with_ci(url, "https://")) {
+    paste_fail(result, "the address is not an http or https URL");
+    goto fail;
+  }
   if (!hts_buf_put_span(HTS_BUF(base), hts_span_at(url, len)) ||
-      hts_bundle_has_control(hts_span_at(url, len)))
-    PASTE_FAIL("the address cannot be used");
-  if (paste_has_bidi(hts_span_at(url, len)))
-    PASTE_FAIL("the address holds a text direction control");
+      hts_bundle_has_control(hts_span_at(url, len))) {
+    paste_fail(result, "the address cannot be used");
+    goto fail;
+  }
+  if (paste_has_bidi(hts_span_at(url, len))) {
+    paste_fail(result, "the address holds a text direction control");
+    goto fail;
+  }
   {
     const char *const auth = strstr(base, "://") + 3;
 
     // the password would land in the URL list and the project file, and a
     // typed URL's login runs up to the first '/'
-    if (memchr(auth, '@', strcspn(auth, "/")) != NULL)
-      PASTE_FAIL("the address holds a user name or password");
+    if (memchr(auth, '@', strcspn(auth, "/")) != NULL) {
+      paste_fail(result, "the address holds a user name or password");
+      goto fail;
+    }
     why = cookie_host_refusal(hts_span_at(auth, strcspn(auth, ":/?\\")));
-    if (why != NULL)
-      PASTE_FAIL("%s", why);
+    if (why != NULL) {
+      paste_fail(result, "%s", why);
+      goto fail;
+    }
   }
   why = paste_name(base, name);
-  if (why != NULL)
-    PASTE_FAIL("%s", why);
+  if (why != NULL) {
+    paste_fail(result, "%s", why);
+    goto fail;
+  }
   paste_trim_host_dots(base);
   why = paste_host_idna(HTS_BUF(base));
-  if (why != NULL)
-    PASTE_FAIL("%s", why);
-  if (strlen(name) + strlen(HTS_BUNDLE_SUFFIX) >= HTS_CDLMAXSIZE - strlen(base))
-    PASTE_FAIL("the address is longer than %d bytes once the bundle name is "
-               "added",
-               HTS_CDLMAXSIZE - 1);
+  if (why != NULL) {
+    paste_fail(result, "%s", why);
+    goto fail;
+  }
+  if (strlen(name) + strlen(HTS_BUNDLE_SUFFIX) >=
+      HTS_CDLMAXSIZE - strlen(base)) {
+    paste_fail(
+        result,
+        "the address is longer than %d bytes once the bundle name is added",
+        HTS_CDLMAXSIZE - 1);
+    goto fail;
+  }
 
   opt = hts_create_opt();
   jar = calloct(1, sizeof(t_cookie));
   all = calloct(1, sizeof(t_cookie));
   if (opt == NULL || jar == NULL || all == NULL ||
-      !paste_bundle(&b, name, base) || !paste_bundle(&check, name, base))
-    PASTE_FAIL("out of memory");
+      !paste_bundle(&b, name, base) || !paste_bundle(&check, name, base)) {
+    paste_fail(result, "out of memory");
+    goto fail;
+  }
   opt->log = NULL; // the reason goes to the caller, not to stdout
   jar->max_len = COOKIE_MAX_JAR;
   all->max_len = sizeof(all->data);
@@ -1919,17 +1958,23 @@ HTSEXT_API hts_boolean hts_bundle_from_paste_hosts_checked(
   // the cookies, into jar
   if (curl) {
     why = paste_curl_cookies(opt, jar, &c, base);
-    if (why != NULL)
-      PASTE_FAIL("%s", why);
+    if (why != NULL) {
+      paste_fail(result, "%s", why);
+      goto fail;
+    }
   } else {
     paste_records(paste, &records);
     why = bundle_note_url(&b, base);
-    if (why != NULL)
-      PASTE_FAIL("%s", why);
+    if (why != NULL) {
+      paste_fail(result, "%s", why);
+      goto fail;
+    }
     own = TypedArraySize(b.scope);
     why = paste_load_records(opt, &b, &records, jar, hosts, &dropped, &line);
-    if (why != NULL)
-      PASTE_FAIL("line %d of the paste: %s", line, why);
+    if (why != NULL) {
+      paste_fail(result, "line %d of the paste: %s", line, why);
+      goto fail;
+    }
   }
 
   StringCat(text, "# HTTrack bundle 1" LF);
@@ -1954,18 +1999,27 @@ HTSEXT_API hts_boolean hts_bundle_from_paste_hosts_checked(
   memset(jar->data, 0, sizeof(jar->data));
   opt->cookie = jar;
   src = text_src_mem(hts_span_at(StringBuff(text), StringLength(text)));
-  if (!bundle_load_src(opt, &check, &src, NULL, all, NULL, NULL, HTS_BUF(err)))
-    PASTE_FAIL("%s", err);
+  if (!bundle_load_src(opt, &check, &src, NULL, all, NULL, NULL,
+                       HTS_BUF(err))) {
+    paste_fail(result, "%s", err);
+    goto fail;
+  }
   paste_jar_summary(jar, &count, result->hosts);
-  if (count == 0 && c.auth == NULL && !keep_empty)
-    PASTE_FAIL("the paste holds no cookie for %s", name);
+  if (count == 0 && c.auth == NULL && !keep_empty) {
+    paste_fail(result, "the paste holds no cookie for %s", name);
+    goto fail;
+  }
 
   if (!dry_run) {
-    if (!bundle_path(HTS_BUF(path), folder, name))
-      PASTE_FAIL("the folder path is too long");
+    if (!bundle_path(HTS_BUF(path), folder, name)) {
+      paste_fail(result, "the folder path is too long");
+      goto fail;
+    }
     if (!cookie_write_replace(
-            path, hts_span_at(StringBuff(text), StringLength(text))))
-      PASTE_FAIL("cannot write %s: %s", path, strerror(errno));
+            path, hts_span_at(StringBuff(text), StringLength(text)))) {
+      paste_fail(result, "cannot write %s: %s", path, strerror(errno));
+      goto fail;
+    }
   }
   strcpybuff(result->name, name);
   slprintfbuff_clip(result->url, sizeof(result->url), "%s%s%s", base,
@@ -1976,6 +2030,10 @@ HTSEXT_API hts_boolean hts_bundle_from_paste_hosts_checked(
   if (size >= PASTE_RESULT_MIN + sizeof(result->dropped))
     result->dropped = dropped;
 
+  goto done;
+
+fail:
+  ok = HTS_FALSE;
 done:
   if (!ok) {
     char reason[sizeof(result->error)];

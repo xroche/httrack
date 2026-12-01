@@ -6377,10 +6377,8 @@ int closedir(DIR * dir) {
     }
     freet(dir->name);
     freet(dir);
-    return 0;
   }
-  errno = EBADF;
-  return -1;
+  return 0;
 }
 
 // UTF-8 aware FILE API

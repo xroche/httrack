@@ -194,7 +194,8 @@ static String getip(SOCaddr * server) {
     proxytrack_print_log(CRITICAL, "memory exhausted");
     return s;
   }
-  SOCaddr_inetntoa_port(dotted, SOCADDR_INETNTOA_PORT_SIZE, *server);
+  // fails only on a buffer smaller than SOCADDR_INETNTOA_PORT_SIZE
+  assertf(SOCaddr_inetntoa_port(dotted, SOCADDR_INETNTOA_PORT_SIZE, *server));
   StringAttach(&s, &dotted);
   return s;
 }

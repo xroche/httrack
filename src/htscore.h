@@ -271,7 +271,7 @@ struct filecreate_params {
 };
 
 /* Convenience accessors over the link heap; assume `opt` (and where used,
-   `ptr`/`parent_relative`/`module_base`) are in scope. heap(N) is the Nth link;
+   `ptr`) are in scope. heap(N) is the Nth link;
    heap_top_index() is the last recorded link's index. */
 #define heap(N)            (opt->liens[N])
 
@@ -291,15 +291,15 @@ struct filecreate_params {
 
 #define parentsavename()   (heap(heap(ptr)->precedent)->sav)
 
-/* A module specifier takes the script's own base even in a .js document. */
-#define relative_to_parent() (parent_relative && !module_base)
+/* Links of the page, or of its parent when FROM_PARENT. */
+#define relativeurladr(FROM_PARENT)                                            \
+  ((!(FROM_PARENT)) ? urladr() : parenturladr())
 
-#define relativeurladr() ((!relative_to_parent()) ? urladr() : parenturladr())
+#define relativeurlfil(FROM_PARENT)                                            \
+  ((!(FROM_PARENT)) ? urlfil() : parenturlfil())
 
-#define relativeurlfil() ((!relative_to_parent()) ? urlfil() : parenturlfil())
-
-#define relativesavename()                                                     \
-  ((!relative_to_parent()) ? savename() : parentsavename())
+#define relativesavename(FROM_PARENT)                                          \
+  ((!(FROM_PARENT)) ? savename() : parentsavename())
 
 /* Library-internal helpers (engine-only, HTS_INTERNAL_BYTECODE). */
 #ifdef HTS_INTERNAL_BYTECODE

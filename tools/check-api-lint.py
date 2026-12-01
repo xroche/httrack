@@ -117,6 +117,7 @@ LIBC_GLOBALS = {"errno", "stderr", "stdout", "stdin"}
 STATEMENT_START = re.compile(
     r"^(\{|if\b|for\b|while\b|switch\b|return\b|goto\b|break\b)"
 )
+CONTROL = {"if", "else", "for", "while", "do", "switch", "return", "goto"}
 DO_WHILE0 = re.compile(r"^do\s*\{.*\}\s*while\s*\(\s*0\s*\)$", re.S)
 DEFINE = re.compile(r"^[ \t]*#[ \t]*define[ \t]+(\w+)\(([^)]*)\)(.*)$")
 IDENT = re.compile(r"(?<!\w)[A-Za-z_]\w*")
@@ -437,10 +438,44 @@ def macro_problems(name, params, body, types, quiet=(), bound=frozenset()):
     for ident in sorted(free):
         problems.append("uses free name %s" % ident)
     statements = STATEMENT_START.match(body) or depth0_semicolon(body)
-    declaration = members or brace_initializer(body)
-    if statements and not DO_WHILE0.match(body) and not declaration:
+    declaration = members or brace_initializer(body) or function_definition(body)
+    shaped = DO_WHILE0.match(body) or loop_header(body)
+    if statements and not shaped and not declaration:
         problems.append("holds statements outside do { } while (0)")
     return problems
+
+
+def closes_at_end(text, open_at, pair="()"):
+    """Tell whether the bracket at open_at is closed by the last character."""
+    depth = 0
+    for k in range(open_at, len(text)):
+        depth += text[k] == pair[0]
+        depth -= text[k] == pair[1]
+        if depth == 0:
+            return k == len(text) - 1
+    return False
+
+
+def loop_header(body):
+    """Tell whether body is a bare for or while head, whose body the caller
+    writes after it."""
+    m = re.match(r"(?:for|while)\s*\(", body)
+    return m is not None and closes_at_end(body, m.end() - 1)
+
+
+def function_definition(body):
+    """Tell whether body is one function definition, as a macro generating
+    functions writes."""
+    open_at = body.find("(")
+    head = body[:open_at]
+    words = re.findall(r"[A-Za-z_]\w*", head)
+    if open_at < 0 or not re.fullmatch(r"[\w\s*#]*", head) or len(words) < 2:
+        return False
+    if CONTROL & set(words):
+        return False
+    rest = body[matching(body, open_at) :].lstrip()
+    end = len(body) - len(rest)
+    return rest.startswith("{") and closes_at_end(body, end, "{}")
 
 
 def brace_initializer(body):

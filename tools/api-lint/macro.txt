@@ -9,18 +9,11 @@ src/htsarrays.h: TypedArrayPush: evaluates A twice
 src/htsarrays.h: TypedArrayReserve: evaluates A twice
 src/htsarrays.h: TypedArrayRoom: evaluates A twice
 src/htsarrays.h: TypedArrayTail: evaluates A twice
-src/htsback.c: BACK_FOR_EACH_BUSY: holds statements outside do { } while (0)
-src/htsback.c: BACK_FOR_EACH_BUSY_FROM: holds statements outside do { } while (0)
-src/htsbundle.c: PASTE_FAIL: uses free name done
-src/htsbundle.c: PASTE_FAIL: uses free name ok
-src/htsbundle.c: PASTE_FAIL: uses free name result
 src/htscore.h: heap: uses free name opt
 src/htscore.h: heap_top_index: uses free name opt
 src/htscore.h: parentsavename: uses free name ptr
 src/htscore.h: parenturladr: uses free name ptr
 src/htscore.h: parenturlfil: uses free name ptr
-src/htscore.h: relative_to_parent: uses free name module_base
-src/htscore.h: relative_to_parent: uses free name parent_relative
 src/htscore.h: savename: uses free name ptr
 src/htscore.h: urladr: uses free name ptr
 src/htscore.h: urlfil: uses free name ptr
@@ -28,9 +21,6 @@ src/htsglobal.h: maximum: evaluates A twice
 src/htsglobal.h: maximum: evaluates B twice
 src/htsglobal.h: minimum: evaluates A twice
 src/htsglobal.h: minimum: evaluates B twice
-src/htslib.c: DECLARE_APPEND_ESCAPE_VERSION: holds statements outside do { } while (0)
-src/htslib.c: DECLARE_INPLACE_ESCAPE_VERSION: holds statements outside do { } while (0)
-src/htslib.c: DECLARE_NON_CONST_VERSION: holds statements outside do { } while (0)
 src/htsparse.c: HT_ADD: uses free name ps
 src/htsparse.c: HT_ADD_HTMLESCAPED: uses free name ps
 src/htsparse.c: HT_ADD_HTMLESCAPED_FULL: uses free name ps

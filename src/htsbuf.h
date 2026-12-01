@@ -65,12 +65,18 @@ static HTS_INLINE HTS_UNUSED hts_buf hts_buf_none(void) {
 
 /* Append the bytes of S to BLK, as StringMemcat. S must not point into BLK. */
 static HTS_INLINE HTS_UNUSED void StringCatSpan(String *blk, hts_span s) {
-  StringMemcat(*blk, s.p, s.len);
+  StringRoom(*blk, s.len);
+  if (s.len != 0) {
+    memcpy(StringBuffRW(*blk) + StringLength(*blk), s.p, s.len);
+    StringLength(*blk) += s.len;
+  }
+  StringBuffRW(*blk)[StringLength(*blk)] = '\0';
 }
 
 /* Replace the content of BLK with the bytes of S, as StringMemcpy. */
 static HTS_INLINE HTS_UNUSED void StringCopySpan(String *blk, hts_span s) {
-  StringMemcpy(*blk, s.p, s.len);
+  StringLength(*blk) = 0;
+  StringCatSpan(blk, s);
 }
 
 /* Is B the absent buffer, rather than one the caller passed? */

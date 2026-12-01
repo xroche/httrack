@@ -486,7 +486,7 @@ static void st_addrport_case(int family, unsigned int port,
     const hts_boolean ok = SOCaddr_inetntoa_port(arena, size, addr);
 
     memset(arena, 'Z', full + guard);
-    (void) SOCaddr_inetntoa_port(arena, size, addr);
+    assertf(SOCaddr_inetntoa_port(arena, size, addr) == ok);
     /* before strlen, or a run with no terminator reads off the allocation */
     assertf(memchr(arena, '\0', size) != NULL);
     assertf(strlen(arena) < size);
