@@ -1449,9 +1449,6 @@ static void makeindex_add_entry(htsmoduleStruct *str,
                                 int *detect_title) {
   httrackp *const opt = (httrackp *) str->opt;
   const int ptr = *str->ptr_;
-  const char *const template_header = stre->template_header_;
-  const char *const template_body = stre->template_body_;
-  char *const makeindex_firstlink = stre->makeindex_firstlink_;
 
   if (*stre->makeindex_fp_ == NULL) {
     file_notify(opt, "", "",
@@ -1464,7 +1461,7 @@ static void makeindex_add_entry(htsmoduleStruct *str,
     if (*stre->makeindex_fp_ != NULL) {
 
       // Header
-      hts_template_format(*stre->makeindex_fp_, template_header,
+      hts_template_format(*stre->makeindex_fp_, stre->template_header_,
                           "<!-- Mirror and index made by HTTrack Website "
                           "Copier/" HTTRACK_VERSION " " HTTRACK_AFF_AUTHORS
                           " -->",
@@ -1498,10 +1495,10 @@ static void makeindex_add_entry(htsmoduleStruct *str,
     if (lienrelatif(HTS_BUF(tempo), heap(ptr)->sav, index_path.p) == 0) {
       *detect_title = 1; // indexed for this page
       (*stre->makeindex_links_)++;
-      strlcpybuff(makeindex_firstlink, tempo, HTS_URLMAXSIZE * 2);
+      strlcpybuff(stre->makeindex_firstlink_, tempo, HTS_URLMAXSIZE * 2);
       /* MHTML: the first link is the primary part */
       if (opt->mimehtml) {
-        strlcpybuff(makeindex_firstlink, "cid:primary/primary",
+        strlcpybuff(stre->makeindex_firstlink_, "cid:primary/primary",
                     HTS_URLMAXSIZE * 2);
       }
 
@@ -1535,7 +1532,7 @@ static void makeindex_add_entry(htsmoduleStruct *str,
 
       // Body
       inplace_escape_uri_utf(HTS_SIZED(tempo));
-      hts_template_format(*stre->makeindex_fp_, template_body, tempo, s,
+      hts_template_format(*stre->makeindex_fp_, stre->template_body_, tempo, s,
                           /* EOF */ NULL);
     }
   }
@@ -1549,8 +1546,6 @@ static void makeindex_add_page(htsmoduleStruct *str,
   httrackp *const opt = (httrackp *) str->opt;
   const int ptr = *str->ptr_;
   htsblk *const r = stre->r_;
-  const char *const template_footer = stre->template_footer_;
-  char *const makeindex_firstlink = stre->makeindex_firstlink_;
   int p = 0; // > 0: a title tag at html, -1: index the page with no title
 
   if (opt->depth == heap(ptr)->depth) { // always index the first-level pages
@@ -1581,8 +1576,8 @@ static void makeindex_add_page(htsmoduleStruct *str,
 
   } else if (heap(ptr)->depth < opt->depth) { // deeper page: close the index
     hts_finish_makeindex(opt, stre->makeindex_done_, stre->makeindex_fp_,
-                         *stre->makeindex_links_, makeindex_firstlink,
-                         template_footer, "primary", "primary");
+                         *stre->makeindex_links_, stre->makeindex_firstlink_,
+                         stre->template_footer_, "primary", "primary");
   }
 }
 
@@ -3744,7 +3739,6 @@ capture_link(parse_state *const ps, const parse_link *const lk,
 int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
   char catbuff[CATBUFF_SIZE];
 
-  /* Load engine variables */
   httrackp *const opt = (httrackp *) str->opt;
   struct_back *const sback = (struct_back *) str->sback;
   cache_back *const cache = (cache_back *) str->cache;

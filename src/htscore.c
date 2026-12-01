@@ -4088,7 +4088,6 @@ int htsAddLink(htsmoduleStruct * str, char *link) {
     hash_struct *const hashptr = (hash_struct *) str->hashptr;
     const int numero_passe = str->numero_passe;
     const int ptr = *str->ptr_;
-    /* */
     lien_adrfilsave afs;
     char BIGSTK codebase[HTS_URLMAXSIZE * 2];
 

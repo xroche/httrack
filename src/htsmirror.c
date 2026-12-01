@@ -126,7 +126,6 @@ Check 301, 302, .. statuscodes (moved)
 */
 int hts_mirror_check_moved(htsmoduleStruct *str,
                            htsmoduleStructExtended *stre) {
-  /* Load engine variables */
   httrackp *const opt = (httrackp *) str->opt;
   struct_back *const sback = (struct_back *) str->sback;
   cache_back *const cache = (cache_back *) str->cache;
@@ -649,7 +648,6 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
                                          htsmoduleStructExtended *stre) {
   int b;
 
-  /* Load engine variables */
   httrackp *const opt = (httrackp *) str->opt;
   struct_back *const sback = (struct_back *) str->sback;
   cache_back *const cache = (cache_back *) str->cache;
@@ -841,7 +839,6 @@ check 301, 302, .. statuscodes (moved)
 */
 hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
                                             htsmoduleStructExtended *stre) {
-  /* Load engine variables */
   httrackp *const opt = (httrackp *) str->opt;
   struct_back *const sback = (struct_back *) str->sback;
   lien_back *const back = sback->lnk;
@@ -1184,10 +1181,9 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
   struct_back *const sback = (struct_back *) str->sback;
   lien_back *const back = sback->lnk;
   cache_back *const cache = (cache_back *) str->cache;
-  hash_struct *const hashptr = (hash_struct *) str->hashptr;
+  hash_struct *const hash = (hash_struct *) str->hashptr;
   const int numero_passe = str->numero_passe;
   const int ptr = *str->ptr_;
-  hash_struct *const hash = hashptr;
 
   int in_error = 0;
   hts_boolean cancelled = HTS_FALSE;
