@@ -391,10 +391,10 @@ typedef int hts_tristate;
 
 /* Larger and smaller of two values. One argument is evaluated twice, so pass
    no side effect. */
-/* api-lint: macro ok(A, B): installed for outside callers, use hts_max_* */
+/* api-lint: macro maximum ok(A, B): installed, new code uses hts_max_* */
 #define maximum(A, B) ((A) > (B) ? (A) : (B))
 
-/* api-lint: macro ok(A, B): installed for outside callers, use hts_min_* */
+/* api-lint: macro minimum ok(A, B): installed, new code uses hts_min_* */
 #define minimum(A, B) ((A) < (B) ? (A) : (B))
 
 /* Compile-time check, usable as an expression. */

@@ -72,18 +72,18 @@ Please visit our Website: http://www.httrack.com
 #define HTS_LINK_TAIL_ROOM 16
 
 /* htsparse()'s ps->sink, under the short names its call sites use. */
-/* api-lint: macro ok(ps): the parser's own short name, ps is always in scope */
+/* api-lint: macro HT_ADD_N ok(ps): parser shorthand, ps in scope */
 #define HT_ADD_N(PTR, COUNT) sink_add_n(&ps->sink, hts_span_at((PTR), (COUNT)))
-/* api-lint: macro ok(ps): called at many parser sites that all hold ps */
+/* api-lint: macro HT_ADD ok(ps): parser shorthand, ps in scope */
 #define HT_ADD(A) sink_add(&ps->sink, (A))
 #define HT_ADD_BUF(A, N) HT_ADD_N(A, htssafe_strnlen_(A, N))
-/* api-lint: macro ok(ps): parser shorthand, keeps &ps->sink off each call */
+/* api-lint: macro HT_ADD_HTMLESCAPED ok(ps): parser shorthand, ps in scope */
 #define HT_ADD_HTMLESCAPED(A) sink_add_htmlescaped(&ps->sink, (A))
-/* api-lint: macro ok(ps): parser shorthand like HT_ADD, ps is in scope */
+/* api-lint: macro HT_ADD_HTMLESCAPED_FULL ok(ps): shorthand, ps is in scope */
 #define HT_ADD_HTMLESCAPED_FULL(A) sink_add_htmlescaped_full(&ps->sink, (A))
-/* api-lint: macro ok(ps): parser shorthand, only htsparse.c code uses it */
+/* api-lint: macro HT_ADD_URL_HTMLESCAPED ok(ps): shorthand, ps is in scope */
 #define HT_ADD_URL_HTMLESCAPED(A) sink_add_url_htmlescaped(&ps->sink, (A))
-/* api-lint: macro ok(ps): parser shorthand, private to this file */
+/* api-lint: macro HT_SET_SIZE ok(ps): parser shorthand, ps in scope */
 #define HT_SET_SIZE(N) sink_set_size(&ps->sink, (N))
 
 /** Append bytes to the output buffer up to the pointer 'html'. **/

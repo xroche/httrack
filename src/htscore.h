@@ -273,30 +273,30 @@ struct filecreate_params {
 /* Convenience accessors over the link heap; assume `opt` (and where used,
    `ptr`) are in scope. heap(N) is the Nth link;
    heap_top_index() is the last recorded link's index. */
-/* api-lint: macro ok(opt): every crawl function holds opt, so it is implicit */
+/* api-lint: macro heap ok(opt): every crawl function holds opt */
 #define heap(N)            (opt->liens[N])
 
-/* api-lint: macro ok(opt): every crawl function holds opt, like heap() */
+/* api-lint: macro heap_top_index ok(opt): every crawl function holds opt */
 #define heap_top_index()   (opt->lien_tot - 1)
 
 #define heap_top()         (heap(heap_top_index()))
 
-/* api-lint: macro ok(ptr): a crawl loop shorthand, ptr is its link index */
+/* api-lint: macro urladr ok(ptr): crawl loop code, ptr is its link */
 #define urladr()           (heap(ptr)->adr)
 
-/* api-lint: macro ok(ptr): crawl loop shorthand, used where ptr is in scope */
+/* api-lint: macro urlfil ok(ptr): crawl loop code, ptr is its link */
 #define urlfil()           (heap(ptr)->fil)
 
-/* api-lint: macro ok(ptr): only crawl loop code, which always holds ptr */
+/* api-lint: macro savename ok(ptr): crawl loop code, ptr is its link */
 #define savename()         (heap(ptr)->sav)
 
-/* api-lint: macro ok(ptr): feeds the FROM_PARENT macros below, ptr in scope */
+/* api-lint: macro parenturladr ok(ptr): FROM_PARENT helper, ptr in scope */
 #define parenturladr()     (heap(heap(ptr)->precedent)->adr)
 
-/* api-lint: macro ok(ptr): a FROM_PARENT helper for crawl loop code with ptr */
+/* api-lint: macro parenturlfil ok(ptr): FROM_PARENT helper, ptr in scope */
 #define parenturlfil()     (heap(heap(ptr)->precedent)->fil)
 
-/* api-lint: macro ok(ptr): FROM_PARENT helper, its callers all hold ptr */
+/* api-lint: macro parentsavename ok(ptr): FROM_PARENT helper, ptr in scope */
 #define parentsavename()   (heap(heap(ptr)->precedent)->sav)
 
 /* Links of the page, or of its parent when FROM_PARENT. */

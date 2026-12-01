@@ -209,7 +209,7 @@ cat >>"${h}" <<'H'
 #define lint_const(x) (__builtin_constant_p(x) ? lint_c(x) : lint_c(0))
 #define lint_gabs(x) _Generic((x), int: (x) < 0 ? -(x) : (x), default: lint_h(x))
 #define lint_va(ap) lint_vf((va_list *) &(ap))
-/* api-lint: macro ok(x): only the first of two twins is kept */
+/* api-lint: macro lint_dup ok(x): only the first of two twins is kept */
 #define lint_dup(x) ((x) + (x))
 #define lint_dup(x) ((x) + (x))
 char *lint_probe_ptr(int x);

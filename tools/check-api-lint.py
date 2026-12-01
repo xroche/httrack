@@ -10,12 +10,13 @@ prototype of a function that only its defining file uses, a header
 function returning a fresh char or void pointer without HTS_OWNED, and a slot
 of the rotating buffer of opt returned without HTS_RING or taken off the crawl
 thread.
-A kept case carries a /* api-lint: <rule> ok(<tag>, ...): <reason> */ comment,
-alone on the line above the flagged line or on the flagged line itself. The tags
-name every finding it keeps, such as a macro's parameter or free name, and the
-lint fails when the findings on that line differ from them. A bare "ok:" keeps
-only a single finding keyed by a name, such as a check-result function. An
-annotation with no reason fails too. The libc rule takes none.
+A kept case carries a /* api-lint: <rule> <subject> ok(<tag>, ...): <reason> */
+comment, alone on the line above the flagged line or on the flagged line itself.
+The subject is the macro or function flagged, and the tags name each of its
+problems kept, such as a macro's parameter or free name. A finding with no
+problem part, such as a check-result function, takes a bare "ok:". The lint
+fails when the findings on that line differ from what the annotation names, and
+on an annotation with no reason. The libc rule takes none.
 Known limits: a failure delegated through two calls or to a static function,
 free names inside _Generic, and a function defined only in a later branch of an
 unbalanced #if group go unreported. A span is seen only as a local, a parameter
@@ -64,7 +65,7 @@ RULES = (
 # Rules the tree satisfies outright, so no annotation may hide a case.
 NO_ANNOTATION = ("libc",)
 ANNOTATION = re.compile(r"/\*\s*api-lint:(.*)\*/\Z", re.S)
-ANNOTATION_RULE = re.compile(r"\s*([\w-]+)\s+ok\s*")
+ANNOTATION_RULE = re.compile(r"\s*([\w-]+)\s+(\S.*?)\s+ok\s*(?=[(:])", re.S)
 # Fewer words than this is a label, not a reason.
 MIN_REASON_WORDS = 3
 
@@ -1442,8 +1443,8 @@ def annotation_tags(text):
 
 
 def annotations(raw):
-    """Yield (line, target line, rule, tags, reason) per api-lint comment; rule
-    is None when malformed, tags None for a bare "ok:"."""
+    """Yield (line, target line, rule, subject, tags, reason) per api-lint
+    comment; rule is None when malformed, tags None for a bare "ok:"."""
     for start, end in block_comments(raw):
         m = ANNOTATION.match(raw, start, end)
         if m is None:
@@ -1465,17 +1466,19 @@ def annotations(raw):
         if body is not None:
             tags, reason = annotation_tags(m.group(1)[body.end() :])
         if reason is None:
-            yield line, target, None, None, ""
+            yield line, target, None, None, None, ""
         else:
-            yield line, target, body.group(1), tags, reason
+            yield line, target, body.group(1), body.group(2), tags, reason
 
 
-def finding_tag(key):
-    """The part of a finding's key an annotation names: a macro's parameter or
-    free name, else the key past its subject."""
-    part = key.split(": ", 1)[-1]
+def split_key(key):
+    """Split a finding's key into its subject and the tag an annotation names
+    for its problem, None when the key is the subject alone."""
+    if ": " not in key:
+        return key, None
+    subject, part = key.split(": ", 1)
     m = re.fullmatch(r"evaluates (\w+) twice|uses free name (\w+)", part)
-    return (m.group(1) or m.group(2)) if m else part
+    return subject, (m.group(1) or m.group(2)) if m else part
 
 
 def main():
@@ -1493,40 +1496,44 @@ def main():
     covered = set()
     seen = set()
     for path, raw in sorted(raws.items()):
-        for line, target, rule, tags, reason in annotations(raw):
+        for line, target, rule, subject, tags, reason in annotations(raw):
             where = "%s:%d: api-lint annotation" % (path, line)
-            here = at[rule, path, target]
-            have = {finding_tag(f[2]) for f in here}
+            here = [f for f in at[rule, path, target] if split_key(f[2])[0] == subject]
+            have = {split_key(f[2])[1] for f in here}
             if rule not in RULES:
-                print("%s: write <known rule> ok(<tags>): <reason>" % where)
+                print("%s: write <rule> <subject> ok(<tags>): <reason>" % where)
             elif rule in NO_ANNOTATION:
                 print("%s: the %s rule takes no annotation" % (where, rule))
             elif len(reason.split()) < MIN_REASON_WORDS:
                 print("%s: %s: give the reason the case is kept" % (where, rule))
-            elif (rule, path, target) in seen:
-                print("%s: %s: line %d is already annotated" % (where, rule, target))
+            elif (rule, path, target, subject) in seen:
+                print("%s: %s: %s is already annotated" % (where, rule, subject))
             elif not here:
                 print(
-                    "%s: %s: line %d is not flagged, delete it" % (where, rule, target)
+                    "%s: %s: line %d does not flag %s, delete it"
+                    % (where, rule, target, subject)
                 )
-            elif tags is None and (
-                len(here) > 1 or not re.fullmatch(r"\w+", here[0][2])
-            ):
+            elif (tags is None) != (have == {None}):
                 print(
-                    "%s: %s: name what it keeps: ok(%s)"
-                    % (where, rule, ", ".join(sorted(have)))
+                    "%s: %s: write %s ok%s:"
+                    % (
+                        where,
+                        rule,
+                        subject,
+                        "" if have == {None} else "(%s)" % ", ".join(sorted(have)),
+                    )
                 )
             else:
-                seen.add((rule, path, target))
+                seen.add((rule, path, target, subject))
                 gone = sorted(set(tags or ()) - have)
                 for tag in gone:
                     print("%s: %s: %s no longer fires, delete it" % (where, rule, tag))
                 status = 1 if gone else status
                 for f in here:
-                    if tags is None or finding_tag(f[2]) in tags:
+                    if tags is None or split_key(f[2])[1] in tags:
                         covered.add((rule, f))
                 continue
-            seen.add((rule, path, target))
+            seen.add((rule, path, target, subject))
             status = 1
     for rule in RULES:
         for f in found[rule]:
