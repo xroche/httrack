@@ -908,7 +908,7 @@ int url_savename(lien_adrfilsave *const afs,
       strip_rules != NULL ? hts_query_strip_keys(strip_rules, adr, fil_complete,
                                                  HTS_BUF(stripkeys))
                           : NULL;
-  const char *const print_adr = jump_protocol_const(adr);
+  const char *const print_adr = adr_jump_protocol(adr);
   const char *start_pos = NULL, *nom_pos = NULL, *dot_pos = NULL;     // Position nom et point
 
   // pour changement d'extension ou de nom (content-disposition)
@@ -968,11 +968,11 @@ int url_savename(lien_adrfilsave *const afs,
       normfil = fil_normalized_filtered_ex(fil_complete, normfil_, strip, 0, 0);
   }
 
-  if (hts_starts_with_ci(adr_complete, "https:")) {
+  if (adr_scheme_is(adr_complete, "https")) {
     protocol = PROTOCOL_HTTPS;
-  } else if (hts_starts_with_ci(adr_complete, "ftp:")) {
+  } else if (adr_scheme_is(adr_complete, "ftp")) {
     protocol = PROTOCOL_FTP;
-  } else if (hts_starts_with_ci(adr_complete, "file:")) {
+  } else if (adr_scheme_is(adr_complete, "file")) {
     protocol = PROTOCOL_FILE;
   } else {
     protocol = PROTOCOL_HTTP;

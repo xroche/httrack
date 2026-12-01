@@ -147,13 +147,14 @@ int ident_url_relatif(const char *lien, const char *origin_adr,
 
       /* patch scheme if necessary */
       if (hts_skip_prefix_ci(&lien, "http:")) {
-        strcpybuff(adrfil->adr, jump_protocol_const(origin_adr));     // même adresse ; protocole vide (http)
+        strcpybuff(adrfil->adr,
+                   adr_jump_protocol(origin_adr)); // same host, over http
       } else if (hts_skip_prefix_ci(&lien, "https:")) {
         strcpybuff(adrfil->adr, "https://");    // même adresse forcée en https
-        strcatbuff(adrfil->adr, jump_protocol_const(origin_adr));
+        strcatbuff(adrfil->adr, adr_jump_protocol(origin_adr));
       } else if (hts_skip_prefix_ci(&lien, "ftp:")) {
         strcpybuff(adrfil->adr, "ftp://");      // même adresse forcée en ftp
-        strcatbuff(adrfil->adr, jump_protocol_const(origin_adr));
+        strcatbuff(adrfil->adr, adr_jump_protocol(origin_adr));
       } else {
         strcpybuff(adrfil->adr, origin_adr);    // même adresse ; et même éventuel protocole
       }

@@ -115,13 +115,11 @@ void hts_secret_add(httrackp *opt, hts_span s, hts_secret_kind kind) {
                   HTS_SECRET_MAXLEN);
 }
 
-void hts_secret_add_login(httrackp *opt, const char *url) {
-  const char *start, *host, *colon;
+/* Learns the password of the login that starts at START, if any. */
+static void secret_add_login_at(httrackp *opt, const char *start) {
+  const char *host, *colon;
   char pass[HTS_SECRET_MAXLEN];
 
-  if (url == NULL)
-    return;
-  start = login_start(url);
   // up to the first '/', so a password with a raw '?', '#' or '\' is learnt
   host = strrchr_limit(start, '@', strchr(start, '/'));
   if (host == NULL)
@@ -138,6 +136,19 @@ void hts_secret_add_login(httrackp *opt, const char *url) {
 
     hts_secret_add(opt, hts_span_of(p), HTS_SECRET_LOGIN);
   }
+}
+
+void hts_secret_add_login(httrackp *opt, const char *url) {
+  const char *start, *stored;
+
+  if (url == NULL)
+    return;
+  start = login_start(url);
+  stored = adr_jump_protocol(url);
+  secret_add_login_at(opt, start);
+  // a stored "https:u:p@h" logs in as user "https" with password "u:p"
+  if (stored != start)
+    secret_add_login_at(opt, stored);
 }
 
 /* Does a word start at s + i, after the line start, a blank, a quote, '(' or
@@ -411,7 +422,7 @@ static void mask_at(mask_out *m, const char *a, hts_boolean token,
                     const char **i) {
   const char *pass, *at;
 
-  if (!userinfo_password(jump_protocol_const(a), token, &pass, &at))
+  if (!userinfo_password(adr_jump_protocol(a), token, &pass, &at))
     return;
   mask_copy(m, hts_span_between(m->p, pass));
   mask_copy(m, hts_span_of("***"));

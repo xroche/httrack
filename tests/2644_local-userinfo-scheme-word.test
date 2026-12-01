@@ -1,0 +1,51 @@
+#!/bin/bash
+# Logging in to http://https:PASS@host/ sends user "https", and the log hides PASS.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_uischeme.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+mkdir -p "${tmpdir}/root/d"
+printf '<a href="b.html">b</a>\n' >"${tmpdir}/root/d/index.html"
+printf 'b\n' >"${tmpdir}/root/d/b.html"
+local_server_start --root "${tmpdir}/root" --log "${tmpdir}/srv.log"
+h="127.0.0.1:${SRV_PORT}"
+out="${tmpdir}/out"
+# -K writes absolute links, so the login must come back whole in them
+httrack -O "$out" --robots=0 --timeout=5 --retries=0 -r2 -K -z \
+    "http://https:Kq7:Zw9@${h}/reqheaders/echo.txt" \
+    "http://https:Kq7:Zw9@${h}/d/index.html" \
+    >"${out}.out" 2>"${out}.err" || true
+echo_txt="${out}/${h/:/_}/reqheaders/echo.txt"
+[ -f "$echo_txt" ] || fail "not fetched: $(<"${out}.err")"
+headers=$(<"$echo_txt")
+# base64 of "https:Kq7:Zw9"
+grep -qF 'Authorization: Basic aHR0cHM6S3E3Olp3OQ==' <<<"$headers" ||
+    fail "wrong login: $headers"
+page=$(<"${out}/${h/:/_}/d/index.html")
+grep -qF "http://https:Kq7:Zw9@${h}/d/b.html" <<<"$page" ||
+    fail "absolute link lost the login: $page"
+for f in "${out}/hts-log.txt" "${out}.out" "${out}.err"; do
+    if grep -qF 'Kq7' "$f"; then
+        fail "password shown in ${f##*/}: $(<"$f")"
+    fi
+done
+
+# a typed --sitemap-url keeps its own reading: user "u", password masked
+out="${tmpdir}/sitemap"
+httrack --sitemap-url "https:u:SEKRET9@${h}/s.xml" "http://${h}/none" \
+    -O "$out" -q >"${out}.out" 2>"${out}.err" || true
+grep -qF 'https:u:***@' "${out}/hts-log.txt" ||
+    fail "sitemap url not logged masked: $(<"${out}/hts-log.txt")"
+for f in "${out}/hts-log.txt" "${out}.out" "${out}.err"; do
+    if grep -qF 'SEKRET9' "$f"; then
+        fail "sitemap password shown in ${f##*/}: $(<"$f")"
+    fi
+done

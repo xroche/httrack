@@ -1044,7 +1044,7 @@ static void sink_add_absolute_url(parse_sink *const sink, const char *const adr,
   else if (!has_authority && noauth_raw)
     sink_add_url_htmlescaped(sink, adr);
   else
-    sink_add_url_htmlescaped(sink, jump_protocol_const(adr));
+    sink_add_url_htmlescaped(sink, adr_jump_protocol(adr));
   if (fil[0] != '/')
     sink_add(sink, "/");
   sink_add_url_htmlescaped(sink, fil);

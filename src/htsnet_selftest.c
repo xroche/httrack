@@ -133,17 +133,19 @@ static int st_sniname(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
-/* Print the Proxy-Authorization value a proxy name yields. */
-static int st_proxyauth(httrackp *opt, int argc, char **argv) {
+/* Print the Basic value AUTH reads from each argument. */
+static int print_basic_auth(httrackp *opt, int argc, char **argv,
+                            const char *hook,
+                            int (*auth)(httrackp *, const char *, hts_buf)) {
   char autorisation[1100];
   int i;
 
   if (argc < 1) {
-    fprintf(stderr, "proxyauth: needs a proxy argument\n");
+    fprintf(stderr, "%s: needs an address argument\n", hook);
     return 1;
   }
   for (i = 0; i < argc; i++) {
-    const int got = hts_basic_auth_value(opt, argv[i], HTS_BUF(autorisation));
+    const int got = auth(opt, argv[i], HTS_BUF(autorisation));
 
     if (got > 0 && strlen(autorisation) > 64) /* long: print the length only */
       printf("auth=len%d\n", (int) strlen(autorisation));
@@ -153,6 +155,16 @@ static int st_proxyauth(httrackp *opt, int argc, char **argv) {
       printf("auth=%s\n", got < 0 ? "toolong" : "none");
   }
   return 0;
+}
+
+/* Print the Proxy-Authorization value a proxy name yields. */
+static int st_proxyauth(httrackp *opt, int argc, char **argv) {
+  return print_basic_auth(opt, argc, argv, "proxyauth", hts_basic_auth_value);
+}
+
+/* Print the Authorization value a stored address yields. */
+static int st_adrauth(httrackp *opt, int argc, char **argv) {
+  return print_basic_auth(opt, argc, argv, "adrauth", hts_adr_basic_auth_value);
 }
 
 /* Print what a PASV or EPSV reply parses into, or "refused". */
@@ -2173,6 +2185,8 @@ const struct selftest_entry selftests_net[] = {
      st_ftpaddr},
     {"proxyauth", "<proxy>...", "Basic credentials a proxy name carries",
      st_proxyauth},
+    {"adrauth", "<adr>...", "Basic credentials a stored address carries",
+     st_adrauth},
     {"sniname", "[url-address]...", "TLS SNI name taken from a URL address",
      st_sniname},
     {"ftp-pasv", "pasv|epsv <reply>",
