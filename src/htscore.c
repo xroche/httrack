@@ -4082,8 +4082,12 @@ HTSEXT_API int copy_htsopt(const httrackp * from, httrackp * to) {
 /* External modules callback */
 int htsAddLink(htsmoduleStruct * str, char *link) {
   if (link != NULL && str != NULL && link[0] != '\0') {
-    ENGINE_LOAD_CONTEXT_BASE();
-    /* */
+    httrackp *const opt = (httrackp *) str->opt;
+    struct_back *const sback = (struct_back *) str->sback;
+    cache_back *const cache = (cache_back *) str->cache;
+    hash_struct *const hashptr = (hash_struct *) str->hashptr;
+    const int numero_passe = str->numero_passe;
+    const int ptr = *str->ptr_;
     lien_adrfilsave afs;
     char BIGSTK codebase[HTS_URLMAXSIZE * 2];
 

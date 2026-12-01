@@ -126,8 +126,14 @@ Check 301, 302, .. statuscodes (moved)
 */
 int hts_mirror_check_moved(htsmoduleStruct *str,
                            htsmoduleStructExtended *stre) {
-  /* Load engine variables */
-  ENGINE_LOAD_CONTEXT();
+  httrackp *const opt = (httrackp *) str->opt;
+  struct_back *const sback = (struct_back *) str->sback;
+  cache_back *const cache = (cache_back *) str->cache;
+  const int numero_passe = str->numero_passe;
+  const int ptr = *str->ptr_;
+  htsblk *const r = stre->r_;
+  hash_struct *const hash = stre->hash_;
+  char *const codebase = stre->codebase;
 
   // DEBUT rattrapage des 301,302,307..
   // ------------------------------------------------------------
@@ -642,8 +648,12 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
                                          htsmoduleStructExtended *stre) {
   int b;
 
-  /* Load engine variables */
-  ENGINE_LOAD_CONTEXT();
+  httrackp *const opt = (httrackp *) str->opt;
+  struct_back *const sback = (struct_back *) str->sback;
+  cache_back *const cache = (cache_back *) str->cache;
+  const int numero_passe = str->numero_passe;
+  const int ptr = *str->ptr_;
+  hash_struct *const hash = stre->hash_;
 
   /* Windows has no cross-process SIGTERM: a stop request arrives as a file. */
   if (hts_poll_abort_request(opt))
@@ -829,8 +839,15 @@ check 301, 302, .. statuscodes (moved)
 */
 hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
                                             htsmoduleStructExtended *stre) {
-  /* Load engine variables */
-  ENGINE_LOAD_CONTEXT();
+  httrackp *const opt = (httrackp *) str->opt;
+  struct_back *const sback = (struct_back *) str->sback;
+  lien_back *const back = sback->lnk;
+  const int back_max = sback->count;
+  cache_back *const cache = (cache_back *) str->cache;
+  const int numero_passe = str->numero_passe;
+  const int ptr = *str->ptr_;
+  htsblk *const r = stre->r_;
+  FILE *const makestat_fp = stre->makestat_fp;
   int b;
   int n;
 
@@ -1160,8 +1177,13 @@ static hts_boolean mime_forbids_link(httrackp *opt, int ptr,
 int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                      char *parent_adr, char *parent_fil, lien_adrfil *former,
                      int *forbidden_url, hts_fetch_meta *fetch) {
-  ENGINE_LOAD_CONTEXT_BASE();
-  hash_struct *const hash = hashptr;
+  httrackp *const opt = (httrackp *) str->opt;
+  struct_back *const sback = (struct_back *) str->sback;
+  lien_back *const back = sback->lnk;
+  cache_back *const cache = (cache_back *) str->cache;
+  hash_struct *const hash = (hash_struct *) str->hashptr;
+  const int numero_passe = str->numero_passe;
+  const int ptr = *str->ptr_;
 
   int in_error = 0;
   hts_boolean cancelled = HTS_FALSE;

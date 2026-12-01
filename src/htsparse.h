@@ -269,29 +269,6 @@ HTS_CHECK_RESULT hts_boolean hts_postprocess_reply_ok(const char *html, int len,
 */
 void maxlinks_give_up(httrackp *opt, volatile int *exit_xh);
 
-/* Copies of what a call never changes; the mutable state stays in stre. */
-#define ENGINE_LOAD_CONTEXT_BASE()                                             \
-  httrackp *const opt HTS_UNUSED = (httrackp *) str->opt;                      \
-  struct_back *const sback HTS_UNUSED = (struct_back *) str->sback;            \
-  lien_back *const back HTS_UNUSED = sback->lnk;                               \
-  const int back_max HTS_UNUSED = sback->count;                                \
-  cache_back *const cache HTS_UNUSED = (cache_back *) str->cache;              \
-  hash_struct *const hashptr HTS_UNUSED = (hash_struct *) str->hashptr;        \
-  const int numero_passe HTS_UNUSED = str->numero_passe;                       \
-  const int ptr HTS_UNUSED = *str->ptr_
-
-#define ENGINE_LOAD_CONTEXT()                                                  \
-  ENGINE_LOAD_CONTEXT_BASE();                                                  \
-  htsblk *const r HTS_UNUSED = stre->r_;                                       \
-  hash_struct *const hash HTS_UNUSED = stre->hash_;                            \
-  char *const codebase HTS_UNUSED = stre->codebase;                            \
-  char *const base HTS_UNUSED = stre->base;                                    \
-  const char *const template_header HTS_UNUSED = stre->template_header_;       \
-  const char *const template_body HTS_UNUSED = stre->template_body_;           \
-  const char *const template_footer HTS_UNUSED = stre->template_footer_;       \
-  HTS_UNUSED char *const makeindex_firstlink = stre->makeindex_firstlink_;     \
-  HTS_UNUSED FILE *const makestat_fp = stre->makestat_fp
-
 #endif
 
 #endif
