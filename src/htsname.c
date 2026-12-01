@@ -1134,9 +1134,9 @@ int url_savename(lien_adrfilsave *const afs,
                 char mime_from_file[128];
 
                 mime_from_file[0] = 0;
-                if (!get_httptype_sized(opt, mime_from_file,
-                                        sizeof(mime_from_file), fil, 1) ||
-                    !strnotempty(mime_from_file) ||
+                get_httptype_sized(opt, mime_from_file, sizeof(mime_from_file),
+                                   fil, 1);
+                if (!strnotempty(mime_from_file) ||
                     hts_strcasecmp(mime_type, mime_from_file) !=
                         0) { /* different mime for this type */
                   /* type change not forbidden (or no extension at all) */
