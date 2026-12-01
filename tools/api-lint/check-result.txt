@@ -1,8 +1,0 @@
-# Known check-result violations. Regenerate: tools/check-api-lint.py --update
-src/htssafe.h: hts_striplastchar
-src/httrack-library.h: get_httptype_sized
-src/httrack-library.h: hts_get_stats
-src/httrack-library.h: hts_is_parsing
-src/httrack-library.h: hts_log
-src/httrack-library.h: hts_resetaddurl
-src/httrack-library.h: hts_rootdir

@@ -18,15 +18,6 @@ EXTRA_DIST = INSTALL.Linux \
 		tools/check-includes.py \
 		tools/check-comments.py \
 		tools/check-api-lint.py \
-		tools/api-lint/ctype.txt \
-		tools/api-lint/macro.txt \
-		tools/api-lint/check-result.txt \
-		tools/api-lint/span.txt \
-		tools/api-lint/pair.txt \
-		tools/api-lint/local.txt \
-		tools/api-lint/table.txt \
-		tools/api-lint/owned.txt \
-		tools/api-lint/ring.txt \
 		tools/ci-sanitizer-report.sh \
 		tools/ci-test-log.sh \
 		tools/tsan-suppressions.txt \

@@ -215,6 +215,7 @@ HTSEXT_API size_t hts_sizeof_opt(void);
 /** Refresh HTS_STAT's error, warning, info, transport-failure and Multipath TCP
     counters from @p opt and return &HTS_STAT, or NULL if @p opt is NULL. It
     also zeroes HTS_STAT.stat_nsocket, .nbk and .nb, so read those first. */
+/* api-lint: check-result hts_get_stats ok: exported, NULL only for NULL opt */
 HTSEXT_API const hts_stat_struct *hts_get_stats(httrackp *opt);
 
 /** Running mirror statistics, one block per process, so two mirrors at once
@@ -232,6 +233,7 @@ HTSEXT_API htsErrorCallback hts_get_error_callback(void);
 /* Logging */
 /** Legacy: write prefix then msg to opt->log. Returns 0 if written, 1 if
     opt->log is NULL. Prefer hts_log_print(). */
+/* api-lint: check-result hts_log ok: exported, no log file is no error */
 HTSEXT_API hts_boolean hts_log(httrackp *opt, const char *prefix,
                                const char *msg);
 
@@ -340,6 +342,7 @@ HTSEXT_API hts_boolean catch_url(T_SOC soc, char *url, char *method,
     hts_is_testing() names. Returns 0 if not, otherwise the percent done (at
     least 1). @p flag >= 0 also asks for a progress refresh, so pass a negative
     value to query without side effects. */
+/* api-lint: check-result hts_is_parsing ok: exported, 0 means idle */
 HTSEXT_API int hts_is_parsing(httrackp *opt, int flag);
 
 /** Current background phase: 0 none, 1 testing links, 2 purging or reporting
@@ -360,6 +363,7 @@ HTSEXT_API int hts_is_exiting(httrackp *opt);
 HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_addurl(httrackp *opt, char **url);
 
 /** Clear any pending add-URL list set by hts_addurl(). Always returns 0. */
+/* api-lint: check-result hts_resetaddurl ok: exported, always returns 0 */
 HTSEXT_API hts_boolean hts_resetaddurl(httrackp *opt);
 
 /** Queue a scan rule ("+pattern" or "-pattern") for a running mirror. The rule
@@ -653,6 +657,7 @@ HTSEXT_API char *adr_normalized(const char *source, char *dest);
     initialization calls are ignored. Call with NULL to query: returns the
    stored directory, or "" if never set. The result is a static internal buffer;
    do not free it, and do not set it from multiple threads. */
+/* api-lint: check-result hts_rootdir ok: exported, NULL answers the setter */
 HTSEXT_API const char *hts_rootdir(char *file);
 
 /* Escaping URLs */
@@ -700,6 +705,7 @@ HTSEXT_API char *unescape_http_unharm(char *const catbuff, const size_t size,
     @p ssize): user --assume rules, then ".html", then the built-in extension
     table. @p flag != 0 forces a fallback type. @return 1 if a type was written,
     0 otherwise. */
+/* api-lint: check-result get_httptype_sized ok: exported, 0 is no type found */
 HTSEXT_API hts_boolean get_httptype_sized(httrackp *opt, char *s, size_t ssize,
                                           const char *fil, hts_boolean flag);
 

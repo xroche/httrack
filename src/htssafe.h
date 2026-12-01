@@ -251,6 +251,7 @@ static char *strncatbuff_ptr_(char *dest, const char *src, size_t n) {
       A, sizeof(A) + htsbuff_must_be_array_(A), B, HTS_SIZEOF_SRC_(B), N,      \
       "overflow while appending '" #B "' to '" #A "'", __FILE__, __LINE__)
 #else
+/* api-lint: macro strncatbuff ok(A, B, N): a compile-time test picks one arm */
 #define strncatbuff(A, B, N)                                                   \
   (HTS_IS_NOT_CHAR_BUFFER(A)                                                   \
        ? strncat(A, B, N)                                                      \
@@ -277,6 +278,7 @@ static char *strncatbuff_ptr_(char *dest, const char *src, size_t n) {
                 "overflow while appending '" #B "' to '" #A "'", __FILE__,     \
                 __LINE__)
 #else
+/* api-lint: macro strcatbuff ok(A, B): pre-C11 fallback, one arm runs */
 #define strcatbuff(A, B)                                                       \
   (HTS_IS_NOT_CHAR_BUFFER(A)                                                   \
        ? strcat(A, B)                                                          \
@@ -302,6 +304,7 @@ static char *strncatbuff_ptr_(char *dest, const char *src, size_t n) {
       A, sizeof(A) + htsbuff_must_be_array_(A), B, HTS_SIZEOF_SRC_(B),         \
       "overflow while copying '" #B "' to '" #A "'", __FILE__, __LINE__)
 #else
+/* api-lint: macro strcpybuff ok(A, B): pre-C11 fallback, one arm runs */
 #define strcpybuff(A, B)                                                       \
   (HTS_IS_NOT_CHAR_BUFFER(A)                                                   \
        ? strcpy(A, B)                                                          \
@@ -669,6 +672,7 @@ static HTS_INLINE HTS_UNUSED char hts_lastchar(const char *s) {
 }
 
 /** Drop a trailing c from s if present. HTS_TRUE if one was dropped. */
+/* api-lint: check-result hts_striplastchar ok: the dropped flag is optional */
 static HTS_INLINE HTS_UNUSED hts_boolean hts_striplastchar(char *s, char c) {
   const size_t len = strlen(s);
 
@@ -726,6 +730,7 @@ static HTS_INLINE HTS_UNUSED size_t hts_lastcharoffset(const char *s) {
 
 /** Address of the last character of S, or of its terminating NUL when S is
     empty. S is evaluated twice, so pass a plain lvalue. */
+/* api-lint: macro hts_lastcharptr ok(S): keeps the const of S */
 #define hts_lastcharptr(S) ((S) + hts_lastcharoffset(S))
 
 /* The "t" suffix is historical. These are aliases over libc and add no bounds
@@ -743,6 +748,7 @@ static HTS_INLINE HTS_UNUSED size_t hts_lastcharoffset(const char *s) {
  * Free A and set it to NULL, doing nothing when A is already NULL. A must be a
  * plain lvalue, because the macro reads it twice and then assigns to it.
  */
+/* api-lint: macro freet ok(A): it sets A to NULL, so A is an lvalue */
 #define freet(A)                                                               \
   do {                                                                         \
     if ((A) != NULL) {                                                         \

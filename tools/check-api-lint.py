@@ -10,8 +10,13 @@ prototype of a function that only its defining file uses, a header
 function returning a fresh char or void pointer without HTS_OWNED, and a slot
 of the rotating buffer of opt returned without HTS_RING or taken off the crawl
 thread.
-Known cases live in tools/api-lint/, and --update rewrites those baselines.
-The libc rule has no baseline, so every case fails.
+A kept case carries a /* api-lint: <rule> <subject> ok(<tag>, ...): <reason> */
+comment, alone on the line above the flagged line or on the flagged line itself.
+The subject is the macro or function flagged, and the tags name each of its
+problems kept, such as a macro's parameter or free name. A finding with no
+problem part, such as a check-result function, takes a bare "ok:". The lint
+fails when the findings on that line differ from what the annotation names, and
+on an annotation with no reason. The libc rule takes none.
 Known limits: a failure delegated through two calls or to a static function,
 free names inside _Generic, and a function defined only in a later branch of an
 unbalanced #if group go unreported. A span is seen only as a local, a parameter
@@ -57,9 +62,12 @@ RULES = (
     "owned",
     "ring",
 )
-# Rules the tree satisfies outright, so --update cannot hide a new case.
-NO_BASELINE = ("libc",)
-HEADER = "# Known %s violations. Regenerate: tools/check-api-lint.py --update\n"
+# Rules the tree satisfies outright, so no annotation may hide a case.
+NO_ANNOTATION = ("libc",)
+ANNOTATION = re.compile(r"/\*\s*api-lint:(.*)\*/\Z", re.S)
+ANNOTATION_RULE = re.compile(r"\s*([\w-]+)\s+(\S.*?)\s+ok\s*(?=[(:])", re.S)
+# Fewer words than this is a label, not a reason.
+MIN_REASON_WORDS = 3
 
 # Vendored trees follow their upstream's conventions.
 VENDORED = ("src/coucal", "src/minizip")
@@ -1389,54 +1397,156 @@ def scan(root):
             found["libc"].append((path, line, key, msg))
         for line, key, msg in check_table(code):
             found["table"].append((path, line, key, msg))
-    return found
+    return found, raws
 
 
-def baseline_path(bdir, rule):
-    return os.path.join(bdir, rule + ".txt")
+def block_comments(raw):
+    """Yield (start, end) of each /* */ comment, skipping literals as C does."""
+    i, n = 0, len(raw)
+    while i < n:
+        if raw.startswith("/*", i):
+            j = raw.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            yield i, j
+            i = j
+        elif raw.startswith("//", i):
+            while i < n and raw[i] != "\n":
+                i += 2 if raw.startswith("\\\n", i) else 1
+        elif raw[i] in "\"'":
+            # An escape, a backslash-newline included, never ends the literal.
+            q, i = raw[i], i + 1
+            while i < n and raw[i] not in (q, "\n"):
+                i += 2 if raw[i] == "\\" else 1
+            i += 1
+        else:
+            i += 1
 
 
-def read_baseline(path):
-    with open(path, encoding="utf-8") as f:
-        return collections.Counter(
-            line.rstrip("\n") for line in f if line.strip() and not line.startswith("#")
-        )
+def annotation_tags(text):
+    """Split "(a, b): reason" into ([a, b], reason), or None for a bare "ok:"."""
+    if not text.startswith("("):
+        return None, text[1:] if text.startswith(":") else None
+    depth = 0
+    for k, c in enumerate(text):
+        depth += {"(": 1, ")": -1}.get(c, 0)
+        if depth == 0:
+            tags, depth, cut = [], 0, 1
+            for m, d in enumerate(text[1:k], 1):
+                depth += {"(": 1, ")": -1}.get(d, 0)
+                if d == "," and depth == 0:
+                    tags.append(text[cut:m].strip())
+                    cut = m + 1
+            tags.append(text[cut:k].strip())
+            rest = text[k + 1 :].lstrip()
+            return tags, rest[1:] if rest.startswith(":") else None
+    return None, None
+
+
+def annotations(raw):
+    """Yield (line, target line, rule, subject, tags, reason) per api-lint
+    comment; rule is None when malformed, tags None for a bare "ok:"."""
+    for start, end in block_comments(raw):
+        m = ANNOTATION.match(raw, start, end)
+        if m is None:
+            continue
+        line = raw.count("\n", 0, start) + 1
+        last = raw.count("\n", 0, end) + 1
+        bol = raw.rfind("\n", 0, start) + 1
+        eol = raw.find("\n", end)
+        eol = len(raw) if eol < 0 else eol
+        # Code beside the comment means it keeps that line, else the one below.
+        if raw[end:eol].strip():
+            target = last
+        elif raw[bol:start].strip():
+            target = line
+        else:
+            target = last + 1
+        body = ANNOTATION_RULE.match(m.group(1))
+        tags = reason = None
+        if body is not None:
+            tags, reason = annotation_tags(m.group(1)[body.end() :])
+        if reason is None:
+            yield line, target, None, None, None, ""
+        else:
+            yield line, target, body.group(1), body.group(2), tags, reason
+
+
+def split_key(key):
+    """Split a finding's key into its subject and the tag an annotation names
+    for its problem, None when the key is the subject alone."""
+    if ": " not in key:
+        return key, None
+    subject, part = key.split(": ", 1)
+    m = re.fullmatch(r"evaluates (\w+) twice|uses free name (\w+)", part)
+    return subject, (m.group(1) or m.group(2)) if m else part
 
 
 def main():
     here = os.path.dirname(os.path.abspath(__file__))
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--root", default=os.path.dirname(here), help="tree to scan")
-    ap.add_argument("--baseline-dir", default=os.path.join(here, "api-lint"))
-    ap.add_argument("--update", action="store_true", help="rewrite the baselines")
     args = ap.parse_args()
 
-    found = scan(args.root)
+    found, raws = scan(args.root)
     status = 0
+    at = collections.defaultdict(list)
     for rule in RULES:
-        current = collections.Counter(
-            "%s: %s" % (p, key) for p, _, key, _ in found[rule]
-        )
-        bpath = baseline_path(args.baseline_dir, rule)
-        if rule in NO_BASELINE:
-            known = collections.Counter()
-        elif args.update:
-            with open(bpath, "w", encoding="utf-8") as f:
-                f.write(HEADER % rule)
-                f.writelines(e + "\n" for e in sorted(current.elements()))
-            continue
-        else:
-            known = read_baseline(bpath)
-        new = current - known
-        for path, line, key, msg in found[rule]:
-            entry = "%s: %s" % (path, key)
-            if new[entry] > 0:
-                new[entry] -= 1
-                print("%s:%d: %s: new violation: %s" % (path, line, rule, msg))
-                status = 1
-        for entry in sorted((known - current).elements()):
-            print("%s: %s: stale baseline entry, delete it: %s" % (bpath, rule, entry))
+        for f in found[rule]:
+            at[rule, f[0], f[1]].append(f)
+    covered = collections.Counter()
+    seen = set()
+    for path, raw in sorted(raws.items()):
+        for line, target, rule, subject, tags, reason in annotations(raw):
+            where = "%s:%d: api-lint annotation" % (path, line)
+            here = [f for f in at[rule, path, target] if split_key(f[2])[0] == subject]
+            have = {split_key(f[2])[1] for f in here}
+            if rule not in RULES:
+                print("%s: write <rule> <subject> ok(<tags>): <reason>" % where)
+            elif rule in NO_ANNOTATION:
+                print("%s: the %s rule takes no annotation" % (where, rule))
+            elif len(reason.split()) < MIN_REASON_WORDS:
+                print("%s: %s: give the reason the case is kept" % (where, rule))
+            elif tags is not None and len(set(tags)) < len(tags):
+                print("%s: %s: a tag is named twice" % (where, rule))
+            elif (rule, path, target, subject) in seen:
+                print("%s: %s: %s is already annotated" % (where, rule, subject))
+            elif not here:
+                print(
+                    "%s: %s: line %d does not flag %s, delete it"
+                    % (where, rule, target, subject)
+                )
+            elif (tags is None) != (have == {None}):
+                print(
+                    "%s: %s: write %s ok%s:"
+                    % (
+                        where,
+                        rule,
+                        subject,
+                        "" if have == {None} else "(%s)" % ", ".join(sorted(have)),
+                    )
+                )
+            else:
+                seen.add((rule, path, target, subject))
+                gone = sorted(set(tags or ()) - have)
+                for tag in gone:
+                    print("%s: %s: %s no longer fires, delete it" % (where, rule, tag))
+                status = 1 if gone else status
+                # Each name keeps one finding, so a repeat on the line still fails.
+                for tag in set(tags) if tags is not None else {None}:
+                    for f in here:
+                        if split_key(f[2])[1] == tag:
+                            covered[rule, f] += 1
+                            break
+                continue
+            seen.add((rule, path, target, subject))
             status = 1
+    for rule in RULES:
+        for f in found[rule]:
+            if covered[rule, f] > 0:
+                covered[rule, f] -= 1
+            else:
+                print("%s:%d: %s: violation: %s" % (f[0], f[1], rule, f[3]))
+                status = 1
     return status
 
 

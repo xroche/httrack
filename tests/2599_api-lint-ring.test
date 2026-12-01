@@ -18,7 +18,6 @@ cleanup_push rm -rf "${work}"
 cp -R "${srcdir}/src" "${work}/src"
 (cd "${srcdir}" && find fuzz libtest tests tools -name '*.c' | tar -cf - -T -) |
     tar -xf - -C "${work}"
-cp -R "${srcdir}/tools/api-lint" "${work}/baseline"
 chmod -R u+w "${work}"
 
 # Worker, helper, inner and both tails run off the crawl thread, and the crawl helper does not.
@@ -54,16 +53,16 @@ awk -v h="${head}" '{ print } $0 == h { print "  lint_ring_server(global_opt);" 
 sed 's/ HTS_RING char \*hts_logpath(/ char *hts_logpath(/' \
     "${srcdir}/src/htscore.h" >"${work}/src/htscore.h"
 
-out=$("${python}" "${lint}" --root "${work}" --baseline-dir "${work}/baseline") &&
+out=$("${python}" "${lint}" --root "${work}") &&
     fail "planted ring uses passed"
-for want in "lintring.c:1: ring: new violation: lint_ring_inner runs on the lint_ring_worker thread and takes a ring slot of opt via url_nologin" \
-    "lintring.c:4: ring: new violation: lint_ring_tail runs on the lint_ring_tail thread and takes a ring slot of opt via getHtsOptBuff_" \
-    "lintring.c:5: ring: new violation: lint_ring_fwd_tail runs on the lint_ring_fwd_tail thread and takes a ring slot of opt via OPT_GET_BUFF" \
-    "lintring.c:12: ring: new violation: lint_ring_server runs on the smallserver thread and takes a ring slot of opt via hts_logpath" \
-    "lintring.c:18: ring: new violation: lint_ring_via2 returns a ring slot without HTS_RING" \
-    "lintring.c:19: ring: new violation: lint_ring_via returns a ring slot without HTS_RING" \
-    "lintring.c:20: ring: new violation: lint_ring_local returns a ring slot without HTS_RING" \
-    "src/htscore.h:$(grep -n ' char \*hts_logpath(' "${work}/src/htscore.h" | cut -d: -f1): ring: new violation: hts_logpath returns a ring slot without HTS_RING"; do
+for want in "lintring.c:1: ring: violation: lint_ring_inner runs on the lint_ring_worker thread and takes a ring slot of opt via url_nologin" \
+    "lintring.c:4: ring: violation: lint_ring_tail runs on the lint_ring_tail thread and takes a ring slot of opt via getHtsOptBuff_" \
+    "lintring.c:5: ring: violation: lint_ring_fwd_tail runs on the lint_ring_fwd_tail thread and takes a ring slot of opt via OPT_GET_BUFF" \
+    "lintring.c:12: ring: violation: lint_ring_server runs on the smallserver thread and takes a ring slot of opt via hts_logpath" \
+    "lintring.c:18: ring: violation: lint_ring_via2 returns a ring slot without HTS_RING" \
+    "lintring.c:19: ring: violation: lint_ring_via returns a ring slot without HTS_RING" \
+    "lintring.c:20: ring: violation: lint_ring_local returns a ring slot without HTS_RING" \
+    "src/htscore.h:$(grep -n ' char \*hts_logpath(' "${work}/src/htscore.h" | cut -d: -f1): ring: violation: hts_logpath returns a ring slot without HTS_RING"; do
     grep -qF "${want}" <<<"${out}" || fail "missed ${want}: ${out}"
 done
 # The lint must not flag the crawl helper, the crawl worker, a marked function or a non-pointer function.
