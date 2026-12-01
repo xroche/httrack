@@ -78,6 +78,17 @@ static void back_fill(struct_back *sback, httrackp *opt, cache_back *cache,
 
 /* END specific definitions */
 
+/* Close the ZIP cache, reporting a failed final write such as a full disk. */
+static void cache_zip_close(httrackp *opt, cache_back *cache,
+                            const char *comment) {
+  if (cache->zipOutput != NULL) {
+    if (zipClose(cache->zipOutput, comment) != ZIP_OK)
+      hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
+                    "cache: could not write hts-cache/new.zip");
+    cache->zipOutput = NULL;
+  }
+}
+
 /* external modules */
 extern int hts_parse_externals(htsmoduleStruct * str);
 extern void htspe_init(void);
@@ -107,11 +118,8 @@ RUN_CALLBACK0(opt, end); \
     back_delete_all(opt, &cache, sback);                                       \
     back_free(&sback);                                                         \
     checkrobots_free(&robots);                                                 \
-    if (cache.zipOutput) {                                                     \
-      zipClose(cache.zipOutput,                                                \
-               "Created by HTTrack Website Copier/" HTTRACK_VERSION);          \
-      cache.zipOutput = NULL;                                                  \
-    }                                                                          \
+    cache_zip_close(opt, &cache,                                               \
+                    "Created by HTTrack Website Copier/" HTTRACK_VERSION);     \
     if (cache.zipInput) {                                                      \
       unzClose(cache.zipInput);                                                \
       cache.zipInput = NULL;                                                   \
@@ -1693,11 +1701,7 @@ static void mirror_log_summary(httrackp *opt, hts_boolean aborted,
      and a ^C or a kill arriving in it would drop this verdict. */
   fflush(opt->log);
 
-  // Close ZIP
-  if (cache->zipOutput) {
-    zipClose(cache->zipOutput, finalInfo);
-    cache->zipOutput = NULL;
-  }
+  cache_zip_close(opt, cache, finalInfo);
 }
 
 /* Clear the state that belongs to one mirror, not to the opt: an embedder

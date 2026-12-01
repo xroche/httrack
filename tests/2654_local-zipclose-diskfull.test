@@ -1,0 +1,82 @@
+#!/bin/bash
+#
+# A ZIP whose central directory cannot be written is a failure: the cache
+# reports it, -#E fails, and a .wacz keeps the previous good package.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+skip_on_windows "ulimit -f does not cap a native Windows binary"
+fsize_limit_binds || skip "RLIMIT_FSIZE does not stop a write here"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_zipclose.XXXXXX")
+cleanup_push rm -rf "$tmpdir"
+httrack_bin=$(httrack_path)
+
+registry=$("$httrack_bin" -#test 2>&1 || true)
+if grep -q '^  warc-wacz-close' <<<"$registry"; then
+    out=$("$httrack_bin" -O /dev/null -#test=warc-wacz-close "${tmpdir}/") ||
+        fail "warc-wacz-close: $out"
+    assert_match 'kept the previous package' "$out" "warc-wacz-close"
+    ok "a .wacz whose close failed keeps the previous package"
+else
+    echo "warc-wacz-close self-test unavailable (build without OpenSSL)" >&2
+fi
+
+# Enough pages that the cache's central directory spans a whole KB.
+root="${tmpdir}/root"
+mkdir -p "$root"
+{
+    echo '<html><body>'
+    for i in $(seq 1 40); do echo "<a href=\"p$i.html\">p$i</a>"; done
+    echo '</body></html>'
+} >"${root}/index.html"
+for i in $(seq 1 40); do echo "<html>page $i</html>" >"${root}/p$i.html"; done
+local_server_start --root "$root" --log "${tmpdir}/server.log"
+
+crawl() { # crawl OUTDIR LOG
+    local_crawl --log "$2" -O "$1" --quiet --robots=0 --timeout=30 \
+        --retries=0 -c8 "${BASEURL}/index.html"
+}
+
+crawl "${tmpdir}/good" "${tmpdir}/log-good" || fail "uncapped crawl exited $?"
+zip="${tmpdir}/good/hts-cache/new.zip"
+size=$(wc -c <"$zip")
+# The central directory offset, read from the end record ahead of the comment.
+cd_off=$("$SRV_PYTHON" -c '
+import sys
+d = open(sys.argv[1], "rb").read()
+i = d.rfind(b"PK\x05\x06")
+print(int.from_bytes(d[i + 16:i + 20], "little") if i >= 0 else 0)
+' "$(nativepath "$zip")")
+test "$cd_off" -gt 0 || fail "no end record in $zip"
+cap=$(((cd_off + size) / 2 / 1024))
+if test $((cap * 1024)) -le "$cd_off" || test $((cap * 1024)) -ge "$size"; then
+    fail "no KB boundary inside the central directory ($cd_off..$size)"
+fi
+
+rc=0
+(
+    trap '' XFSZ
+    ulimit -f "$cap"
+    crawl "${tmpdir}/capped" "${tmpdir}/log-capped"
+) || rc=$?
+subshell_ok "$rc"
+capped="${tmpdir}/capped/hts-cache/new.zip"
+assert_eq $((cap * 1024)) "$(wc -c <"$capped")" "capped new.zip size"
+log=$(<"${tmpdir}/capped/hts-log.txt")
+assert_match 'cache: could not write hts-cache/new.zip' "$log" "capped crawl log"
+ok "a cache whose central directory failed is reported"
+
+rc=0
+out=$(
+    trap '' XFSZ
+    ulimit -f 1
+    "$httrack_bin" -O "${tmpdir}/good" '-#E' 2>&1
+) || rc=$?
+test "$rc" -ne 0 || fail "-#E succeeded on a capped meta.zip: $out"
+assert_match 'error extracting meta-data' "$out" "-#E"
+ok "-#E fails when meta.zip cannot be written"

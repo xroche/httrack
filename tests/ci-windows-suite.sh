@@ -327,6 +327,7 @@ ci_suite_heartbeat() {
 # engine-mono compiles a probe against the automake build tree, which this job lacks.
 # warc-diskfull points the archive at an MSYS symlink to /dev/full, which a
 # native binary reads as a plain file.
+# zipclose-diskfull caps the file size with ulimit -f, which Windows lacks.
 expected_skips_msys="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test
@@ -367,6 +368,7 @@ expected_skips_msys="01_engine-usercommand.test
 350_local-diskfull-abort.test
 352_engine-filesave-diskfull.test
 2584_local-warc-diskfull.test
+2654_local-zipclose-diskfull.test
 2595_engine-mono.test
 355_local-write-error-not-eof.test
 377_engine-install-paths.test
@@ -410,6 +412,7 @@ expected_skips_msys="01_engine-usercommand.test
 # the path it builds into a native one of another length.
 # postfile-wire reads its request back through a socketpair, which Winsock lacks.
 # engine-mono compiles a probe against the automake build tree, which this job lacks.
+# zipclose-diskfull caps the file size with ulimit -f, which Windows lacks.
 expected_skips_wsl2="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test
@@ -450,6 +453,7 @@ expected_skips_wsl2="01_engine-usercommand.test
 350_local-diskfull-abort.test
 352_engine-filesave-diskfull.test
 2584_local-warc-diskfull.test
+2654_local-zipclose-diskfull.test
 2595_engine-mono.test
 355_local-write-error-not-eof.test
 377_engine-install-paths.test

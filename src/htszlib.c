@@ -237,6 +237,8 @@ hts_boolean hts_extract_meta(const char *path) {
           : NULL;
 
   if (zFile != NULL && zFileOut != NULL) {
+    hts_boolean ok = HTS_TRUE;
+
     if (unzGoToFirstFile(zFile) == Z_OK) {
       zip_fileinfo fi;
       unz_file_info ufi;
@@ -264,20 +266,24 @@ hts_boolean hts_extract_meta(const char *path) {
             fi.external_fa = ufi.external_fa;
             if (zipOpenNewFileInZip(zFileOut, filename, &fi, NULL, 0, NULL, 0, NULL,    /* comment */
                                     Z_DEFLATED, Z_DEFAULT_COMPRESSION) == Z_OK) {
-              if (zipWriteInFileInZip(zFileOut, comment, (int) strlen(comment))
-                  != Z_OK) {
-              }
-              if (zipCloseFileInZip(zFileOut) != Z_OK) {
-              }
+              if (zipWriteInFileInZip(zFileOut, comment,
+                                      (int) strlen(comment)) != Z_OK)
+                ok = HTS_FALSE;
+              if (zipCloseFileInZip(zFileOut) != Z_OK)
+                ok = HTS_FALSE;
+            } else {
+              ok = HTS_FALSE;
             }
           }
           unzCloseCurrentFile(zFile);
         }
       } while(unzGoToNextFile(zFile) == Z_OK);
     }
-    zipClose(zFileOut, "Meta-data extracted by HTTrack/" HTTRACK_VERSION);
+    if (zipClose(zFileOut, "Meta-data extracted by HTTrack/" HTTRACK_VERSION) !=
+        ZIP_OK)
+      ok = HTS_FALSE;
     unzClose(zFile);
-    return HTS_TRUE;
+    return ok;
   }
   if (zFileOut != NULL)
     zipClose(zFileOut, NULL);

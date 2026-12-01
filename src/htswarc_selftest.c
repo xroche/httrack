@@ -1771,6 +1771,100 @@ static int st_warc_wacz(httrackp *opt, int argc, char **argv) {
          err ? "FAIL" : "OK");
   return err;
 }
+
+/* Write a one-record WARC with a WACZ package at wpath. */
+static void wacz_close_write(httrackp *opt, const char *wpath) {
+  warc_writer *const w = warc_open(opt, wpath);
+
+  assertf(w != NULL);
+  assertf(warc_write_transaction(
+              w, "http://www.example.com/", "127.0.0.1",
+              "GET / HTTP/1.1\r\nHost: www.example.com\r\n\r\n",
+              "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n",
+              warc_body_mem(hts_span_at("<html>home</html>\n", 18)), NULL, 200,
+              0, 0) == 0);
+  warc_close(w);
+}
+
+/* A re-package whose zipClose fails must leave the previous .wacz in place. */
+static int st_warc_wacz_close(httrackp *opt, int argc, char **argv) {
+#ifdef _WIN32
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  printf("warc-wacz-close: skipped (no RLIMIT_FSIZE)\n");
+  return 0;
+#else
+  char wpath[HTS_URLMAXSIZE], waczpath[HTS_URLMAXSIZE], tmppath[HTS_URLMAXSIZE];
+  hts_boolean saved_cdx, saved_wacz;
+  char *good, *after;
+  size_t good_len, after_len;
+  const unsigned char *eocd;
+  uint32_t cd_off;
+  struct rlimit saved, tight;
+  void (*oldxfsz)(int);
+  int err = 0;
+
+  (void) argc;
+  assertf(hts_fpath_join(HTS_BUF(wpath), argv[0], "wacz-close.warc.gz"));
+  assertf(hts_fpath_join(HTS_BUF(waczpath), argv[0], "wacz-close.wacz"));
+  assertf(hts_fpath_join(HTS_BUF(tmppath), argv[0], "wacz-close.wacz.tmp"));
+  saved_cdx = opt->warc_cdx;
+  saved_wacz = opt->warc_wacz;
+  opt->warc_cdx = 1;
+  opt->warc_wacz = 1;
+
+  wacz_close_write(opt, wpath);
+  good = st_slurp(waczpath, &good_len);
+  assertf(good != NULL && good_len > 22);
+  eocd = (const unsigned char *) good + good_len - 22;
+  assertf(eocd[0] == 'P' && eocd[1] == 'K' && eocd[2] == 5 && eocd[3] == 6);
+  cd_off = (uint32_t) eocd[16] | (uint32_t) eocd[17] << 8 |
+           (uint32_t) eocd[18] << 16 | (uint32_t) eocd[19] << 24;
+  assertf(cd_off < good_len);
+
+  /* the members fit under the cap, the central directory does not */
+  assertf(getrlimit(RLIMIT_FSIZE, &saved) == 0);
+  tight = saved;
+  tight.rlim_cur = cd_off + (good_len - cd_off) / 2;
+  oldxfsz = signal(SIGXFSZ, SIG_IGN);
+  if (setrlimit(RLIMIT_FSIZE, &tight) != 0) {
+    signal(SIGXFSZ, oldxfsz);
+    freet(good);
+    opt->warc_cdx = saved_cdx;
+    opt->warc_wacz = saved_wacz;
+    printf("warc-wacz-close: skipped (setrlimit refused)\n");
+    return 0;
+  }
+  wacz_close_write(opt, wpath);
+  (void) setrlimit(RLIMIT_FSIZE, &saved);
+  signal(SIGXFSZ, oldxfsz);
+
+  after = st_slurp(waczpath, &after_len);
+  assertf(after != NULL);
+  if (after_len == good_len && memcmp(after, good, good_len) == 0) {
+    printf("warc-wacz-close: kept the previous package\n");
+  } else if (after_len > (size_t) tight.rlim_cur) {
+    printf("warc-wacz-close: skipped (the cap did not bind)\n");
+  } else {
+    fprintf(stderr,
+            "warc-wacz-close: a %u-byte package replaced the %u-byte "
+            "one\n",
+            (unsigned) after_len, (unsigned) good_len);
+    err = 1;
+  }
+  if (fexist_utf8(tmppath)) {
+    fprintf(stderr, "warc-wacz-close: left %s\n", tmppath);
+    err = 1;
+  }
+  freet(after);
+  freet(good);
+  opt->warc_cdx = saved_cdx;
+  opt->warc_wacz = saved_wacz;
+  printf("warc-wacz-close: %s\n", err ? "FAIL" : "OK");
+  return err;
+#endif
+}
 #endif
 
 /* ------------------------------------------------------------ */
@@ -2766,6 +2860,9 @@ const struct selftest_entry selftests_warc[] = {
 #if HTS_USEOPENSSL
     {"warc-wacz", "<dir>", "--wacz package: layout, STORE mode, sha256 digests",
      st_warc_wacz},
+    {"warc-wacz-close", "<dir>",
+     "--wacz: a package whose close fails keeps the previous one",
+     st_warc_wacz_close},
 #endif
     {"singlefileclass", "[link tag]",
      "class single-file gives a <link href> reference", st_singlefileclass},
