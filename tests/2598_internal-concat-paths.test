@@ -13,8 +13,8 @@ test -r "${src}/htsconcat.c" || skip "no source tree at ${src}"
 
 allowed='htsio_selftest.c: st_fullpath'
 
-# Print "file: function" for each use of concat or fconcat in the C files
-# under $1, outside comments and strings: a call, (concat)() or a pointer.
+# Print "file: function" for each use of concat or fconcat under $1, outside
+# comments and strings.
 calls() {
     local f
     shopt -s nullglob
@@ -41,6 +41,7 @@ calls() {
                 } else if (d == "/*") {
                     com = 1
                     i++
+                    out = out " "
                 } else if (d == "//") {
                     break
                 } else {
@@ -55,9 +56,10 @@ calls() {
                 sub(/[[:space:]]*\(.*/, "", fn)
                 sub(/.*[^A-Za-z0-9_]/, "", fn)
             }
-            # The use must follow punctuation, so "s.concat" and a
-            # "concat_strc concat;" member declaration do not count.
-            if (out ~ /(^|[^A-Za-z0-9_.>[:space:]])[[:space:]]*f?concat([^A-Za-z0-9_]|$)/) {
+            # A use is f?concat after punctuation or after return, else or
+            # sizeof, never after ".", "->" or a type name.
+            if (out ~ /(^|[^A-Za-z0-9_.>[:space:]])[[:space:]]*f?concat([^A-Za-z0-9_]|$)/ ||
+                out ~ /(^|[^A-Za-z0-9_])(return|else|sizeof)[[:space:]]+f?concat([^A-Za-z0-9_]|$)/) {
                 n = split(FILENAME, parts, "/")
                 print parts[n] ": " fn
             }
@@ -71,19 +73,21 @@ test "$got" = "$allowed" ||
 ${got}"
 ok "only st_fullpath calls concat"
 
-# Each control appends one line to a copy of one file and checks that the
-# scan changes, or for the comment control that it does not.
+# Each control appends one line to a file copy. The scan must change, except
+# for the comment control.
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_concat.XXXXXX")
 cleanup_push rm -rf "$tmp"
 control() {
-    local name=$1 file=$2 line=$3
-    local dir="${tmp}/${name}" before
-    mkdir "$dir"
-    cp "${src}/${file}" "$dir"/
-    chmod u+w "${dir}/${file}" # distcheck sources are read-only
-    before=$(calls "$dir")
-    printf '%s\n' "$line" >>"${dir}/${file}"
-    test "$(calls "$dir")" != "$before"
+    local name=$1 file=$2 line=$3 op=${4:-!=} dir clean
+    dir="${tmp}/${name}"
+    # Callers use ||, which turns errexit off here.
+    {
+        mkdir "$dir" && cp "${src}/${file}" "$dir"/ &&
+            chmod u+w "${dir}/${file}" && # distcheck sources are read-only
+            clean=$(calls "$dir") &&
+            printf '%s\n' "$line" >>"${dir}/${file}"
+    } || fail "cannot set up the ${name} control"
+    test "$(calls "$dir")" "$op" "$clean"
 }
 control plain htscache.c 'void g(void) { concat(b, sizeof(b), a, f); }' ||
     fail "the plain control was not seen"
@@ -97,8 +101,12 @@ control paren htsname.c 'void g(void) { (concat)(b, sizeof(b), a, f); }' ||
     fail "the parenthesised control was not seen"
 control assign htsback.c 'static void *const g = concat;' ||
     fail "the assigned pointer control was not seen"
+control return htsfilters.c 'char *g(void) { return concat(b, 8, "a", 0); }' ||
+    fail "the return control was not seen"
+control glued htsmodules.c 'char *g(void) { return/**/fconcat(b, 8, "a", 0); }' ||
+    fail "the glued comment control was not seen"
 control address htsparse.c 'static void *const g = &fconcat;' ||
     fail "the address control was not seen"
-! control comment htsbase.h '/* concat(a, b) */ // (fconcat)(x) = concat' ||
+control comment htsbase.h '/* concat(a, b) */ // (fconcat)(x) = concat' = ||
     fail "the comment control was counted as a call"
-ok "calls in self-tests and headers, (concat)() and pointers are caught"
+ok "calls in self-tests and headers, after return, (concat)() and pointers are caught"
