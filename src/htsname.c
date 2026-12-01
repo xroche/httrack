@@ -1927,10 +1927,11 @@ int url_savename(lien_adrfilsave *const afs,
 #endif
 #define MIN_LAST_SEG_RESERVE 12
 #define MAX_LAST_SEG_RESERVE 24
-  if (hts_stringLengthUTF8(afs->save) +
-              hts_stringLengthUTF8(StringBuff(opt->path_html_utf8)) >=
-          HTS_MAX_PATH_LEN ||
-      has_long_segment(afs->save, HTS_SEG_BYTES_MAX)) {
+  const hts_boolean pathTooLong =
+      hts_stringLengthUTF8(afs->save) +
+          hts_stringLengthUTF8(StringBuff(opt->path_html_utf8)) >=
+      HTS_MAX_PATH_LEN;
+  if (pathTooLong || has_long_segment(afs->save, HTS_SEG_BYTES_MAX)) {
     // Cut by character but keep the original bytes, so the name cannot grow.
     size_t nChars;
     size_t *charByte = utf8_char_offsets(afs->save, &nChars);
@@ -1964,7 +1965,7 @@ int url_savename(lien_adrfilsave *const afs,
         lastSegSize = MIN_LAST_SEG_RESERVE;
       }
 
-      // add as much pathes as we can (i and j count characters)
+      // keep what fits of each directory, in characters and in bytes
       for (i = 0, j = 0, dirSize = 0, dirBytes = 0;
            i + 1 < lastSeg && j + lastSegSize < maxLen; i++) {
         const size_t charLen = charByte[i + 1] - charByte[i];
@@ -1984,6 +1985,8 @@ int url_savename(lien_adrfilsave *const afs,
           j++;
           dirSize++;
           dirBytes += charLen;
+        } else {
+          dirSize = MAX_SEG_LEN; // keep a prefix: skip the rest of the segment
         }
       }
 

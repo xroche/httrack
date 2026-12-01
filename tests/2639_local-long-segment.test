@@ -44,6 +44,15 @@ assert_file "$log"
 if command grep -q "Unable to save file" "$log"; then
     fail_dump "a long name could not be saved" "$log"
 fi
-pngs=$(find "$work/proj/127.0.0.1_$port/asset" -name '*.png' | wc -l)
+asset=$work/proj/127.0.0.1_$port/asset
+pngs=$(find "$asset" -name '*.png' | wc -l)
 assert_eq 5 "$((pngs))" "saved images"
+# The exact cut, NAME_MAX - 16 bytes, holds where NAME_MAX is 255.
+if ! target_is_windows; then
+    zh() { printf '\344\270\255%.0s' $(seq "$1"); }
+    assert_file "$asset/$(repeat_chars 238 d)/x.png" "directory"
+    assert_file "$asset/$(repeat_chars 235 f).png" "file name"
+    assert_file "$asset/$(zh 79)/x.png" "multibyte directory"
+    assert_file "$asset/$(zh 78).png" "multibyte file name"
+fi
 ok "every long name was saved"

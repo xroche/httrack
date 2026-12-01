@@ -205,6 +205,16 @@ if target_is_windows; then
     name "/$(printf 'a%.0s' {1..300}).php" 'text/html' "$(printf 'a%.0s' {1..43}).html"
 else
     name "/$(printf 'a%.0s' {1..300}).php" 'text/html' "$(printf 'a%.0s' {1..234}).html"
+    # A directory of NAME_MAX bytes stays whole, one byte more is cut to 238.
+    a255=$(printf 'a%.0s' {1..255})
+    name "/$a255/x.html" 'text/html' "$a255/x.html"
+    name "/${a255}a/x.html" 'text/html' "${a255:17}/x.html"
+    # The cut keeps a prefix: a character that does not fit ends the directory.
+    name "/${a255:18}中$(printf 'b%.0s' {1..50})/x.html" 'text/html' \
+        "${a255:18}/x.html"
+    # The first directory is cut too, on a whole character (79 x 3 bytes).
+    name "/$(printf '中%.0s' {1..100})/x.html" 'text/html' \
+        "$(printf '中%.0s' {1..79})/x.html" 'userdef=%p/%n.%t'
 fi
 
 # #774: the engine owns hts-cache/ and hts-tmp/ inside the mirror, so a URL must
