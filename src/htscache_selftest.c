@@ -3039,6 +3039,10 @@ static int cache_readfail_selftest(httrackp *opt, const char *dir) {
             fail++;
           }
           freet(r.adr);
+          if (lstat(fconv(catbuff, sizeof(catbuff), save), &st) == 0) {
+            fprintf(stderr, "cache-readfail: failed restore left '%s'\n", save);
+            fail++;
+          }
           (void) unlink(fconv(catbuff, sizeof(catbuff), save));
         }
       } else {

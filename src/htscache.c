@@ -862,6 +862,9 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                                       errno);
                   }
                   r.out = NULL;
+                  /* a partial file must not pass for the entry later */
+                  if (r.statuscode == STATUSCODE_INVALID)
+                    (void) UNLINK(fconv(catbuff, sizeof(catbuff), target_save));
                 } else {
                   r.statuscode = STATUSCODE_INVALID;
                   strcpybuff(r.msg,
