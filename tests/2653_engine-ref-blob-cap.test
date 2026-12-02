@@ -1,0 +1,26 @@
+#!/bin/bash
+#
+# A .ref body or header field that declares more bytes than the file holds is
+# refused before it is allocated. The cap is RLIMIT_AS, so a host where it is
+# advisory reports a skip. ASan must return NULL rather than die, and must not
+# quarantine the block the probe frees, or the body that fits finds no room.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+dir=$(mktemp -d)
+cleanup_push rm -rf "$dir"
+
+rc=0
+out=$(ASAN_OPTIONS="${ASAN_OPTIONS-}${ASAN_OPTIONS:+:}allocator_may_return_null=1:quarantine_size_mb=0" \
+    httrack -O /dev/null -#test=ref-blob-cap "$dir" 2>&1) || rc=$?
+test "$rc" -eq 0 || fail "-#test=ref-blob-cap: exited $rc, output: $out"
+case "$out" in
+*FAIL*) fail "$out" ;;
+*skipped*) echo "SKIP: $out" >&2 ;;
+"ref-blob-cap: OK") ;;
+*) fail "unexpected output: $out" ;;
+esac
+exit 0

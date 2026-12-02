@@ -1155,6 +1155,21 @@ static hts_boolean back_file_looks_text(FILE *fp, LLint sz) {
   return map[0] == 0 && !map_looks_binary(map, n) ? HTS_TRUE : HTS_FALSE;
 }
 
+/* Does the saved file read as text, so httrack may have rewritten it? */
+static hts_boolean back_saved_looks_text(const char *path) {
+  char catbuff[CATBUFF_SIZE];
+  const LLint sz = fsize_utf8(path);
+  FILE *const fp =
+      sz >= 0 ? FOPEN(fconv(catbuff, sizeof(catbuff), path), "rb") : NULL;
+  hts_boolean text;
+
+  if (fp == NULL)
+    return HTS_FALSE;
+  text = back_file_looks_text(fp, sz);
+  fclose(fp);
+  return text;
+}
+
 /* Escape s for a cache txt index field, into a ring slot of opt. */
 static HTS_RING char *esc_url(httrackp *opt, const char *s) {
   return escape_check_url_addr(
@@ -2100,12 +2115,21 @@ static hts_boolean ref_get_str(FILE *fp, hts_buf dst) {
   return HTS_TRUE;
 }
 
-static hts_boolean ref_get_heapstr(FILE *fp, char **dst) {
+/* Charges n bytes against the file's remainder, refusing more than is left. */
+static hts_boolean ref_take(uint64_t *left, uint64_t n) {
+  if (n > *left)
+    return HTS_FALSE;
+  *left -= n;
+  return HTS_TRUE;
+}
+
+static hts_boolean ref_get_heapstr(FILE *fp, uint64_t *left, char **dst) {
   uint32_t len;
   char *buf;
 
   *dst = NULL;
-  if (!ref_get_u32(fp, &len) || len > HTS_REF_MAX_STR)
+  if (!ref_get_u32(fp, &len) || !ref_take(left, 4) || len > HTS_REF_MAX_STR ||
+      !ref_take(left, len))
     return HTS_FALSE;
   if (len == 0) /* a serialized NULL */
     return HTS_TRUE;
@@ -2128,18 +2152,20 @@ static hts_boolean ref_put_blob(FILE *fp, const void *data, uint64_t len) {
          (len == 0 || hts_fwrite_exact(data, (size_t) len, fp));
 }
 
-static hts_boolean ref_get_blob(FILE *fp, char **dst, uint64_t *len) {
+static hts_boolean ref_get_blob(FILE *fp, uint64_t *left, char **dst,
+                                uint64_t *len) {
   uint64_t size;
   char *buf;
 
   *dst = NULL;
   *len = 0;
-  if (!ref_get_u64(fp, &size))
+  if (!ref_get_u64(fp, &size) || !ref_take(left, 8))
     return HTS_FALSE;
   if (size == 0) /* a serialized NULL */
     return HTS_TRUE;
   /* the guard byte must not wrap the allocation on a 32-bit size_t */
-  if (size > HTS_REF_MAX_BLOB || size > (uint64_t) (SIZE_MAX - 1))
+  if (size > HTS_REF_MAX_BLOB || size > (uint64_t) (SIZE_MAX - 1) ||
+      !ref_take(left, size))
     return HTS_FALSE;
   buf = malloct((size_t) size + 1);
   if (buf == NULL)
@@ -2187,6 +2213,7 @@ static hts_boolean ref_get_record(FILE *fp, lien_back *dst) {
   char magic[HTS_REF_MAGIC_SIZE];
   uint32_t version;
   uint64_t body;
+  uint64_t left;
 
   if (!hts_fread_exact(magic, sizeof(magic), fp) ||
       memcmp(magic, HTS_REF_MAGIC, HTS_REF_MAGIC_SIZE) != 0)
@@ -2218,9 +2245,18 @@ static hts_boolean ref_get_record(FILE *fp, lien_back *dst) {
   /* A resume ref written before the engine refused these, or edited since */
   if (!hts_location_is_safe(dst->location_buffer))
     dst->location_buffer[0] = '\0';
-  if (!ref_get_blob(fp, &dst->r.adr, &body))
+  /* The heap fields cannot claim more bytes than the file still holds. */
+  {
+    const LLint size = fpsize(fp);
+    const LLint pos = ftello(fp);
+
+    if (size < 0 || pos < 0 || pos > size)
+      return HTS_FALSE;
+    left = (uint64_t) (size - pos);
+  }
+  if (!ref_get_blob(fp, &left, &dst->r.adr, &body))
     return HTS_FALSE;
-  if (!ref_get_heapstr(fp, &dst->r.headers)) {
+  if (!ref_get_heapstr(fp, &left, &dst->r.headers)) {
     freet(dst->r.adr);
     return HTS_FALSE;
   }
@@ -4905,11 +4941,16 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
         (back[i].r.totalsize < 0 ||
          back[i].r.totalsize == back[i].r.crange_end - resume + 1);
 
+    /* a media list saved as text may be our rewritten or converted copy */
+    const hts_boolean rewritten =
+        is_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav) ||
+        (may_be_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav) &&
+         back_saved_looks_text(back[i].url_sav));
+
     if (sz >= 0 && range_ok) {
       char catbuff[CATBUFF_SIZE];
 
-      if (!is_hypertext_mime(opt, back[i].r.contenttype,
-                             back[i].url_sav)) { // not HTML
+      if (!rewritten) {
         if (opt->getmode & HTS_GETMODE_NONHTML) {
           filenote(&opt->state.strc, back[i].url_sav,
                    NULL); // mark the file as known
@@ -4976,7 +5017,7 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
                     (LLint) sz, back[i].r.crange_start, back[i].r.crange_end,
                     back[i].r.crange);
       /* keep a saved page: the refetch sends no Range and may fail (#581) */
-      if (!is_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav)) {
+      if (!rewritten) {
         (void) !url_savename_refname_remove(opt, back[i].url_adr,
                                             back[i].url_fil);
         UNLINK(back[i].url_sav);
