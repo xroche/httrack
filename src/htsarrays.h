@@ -259,6 +259,7 @@ static HTS_UNUSED void hts_array_append_(void **const h, const void *const src,
  **/
 #define TypedArrayAppend(A, PTR, COUNT)                                        \
   ((void) sizeof(TypedArrayTail(A) = *(PTR)),                                  \
+   (void) sizeof((PTR) - TypedArrayElts(A)),                                   \
    (void) sizeof(char[sizeof(*(PTR)) == TypedArrayWidth(A) ? 1 : -1]),         \
    hts_array_append_(HTS_ARRAY_HANDLE_(A), (PTR), (COUNT),                     \
                      TypedArrayWidth(A)))
