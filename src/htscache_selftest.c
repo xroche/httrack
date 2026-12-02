@@ -44,6 +44,7 @@ Please visit our Website: http://www.httrack.com
 #include <errno.h>
 #ifndef _WIN32
 #include <sys/stat.h>
+#include <unistd.h>
 #endif
 #include <limits.h>
 #include <stdio.h>
@@ -3013,6 +3014,38 @@ static int cache_readfail_selftest(httrackp *opt, const char *dir) {
       fail++;
     }
     freet(r.adr);
+#ifndef _WIN32
+    /* /dev/full takes the buffered body, so only the final flush fails */
+    {
+      struct stat st;
+
+      if (stat("/dev/full", &st) == 0 && S_ISCHR(st.st_mode)) {
+        const char *const path = fconv(catbuff, sizeof(catbuff), save);
+
+        if (unlink(path) != 0 || symlink("/dev/full", path) != 0) {
+          fprintf(stderr, "cache-readfail: cannot link '%s' to /dev/full\n",
+                  path);
+          fail++;
+        } else {
+          locbuf[0] = '\0';
+          r = cache_readex(opt, &cache, "example.com", "/whole.bin", save,
+                           hts_buf_at(locbuf, HTS_LOCATION_SIZE),
+                           hts_buf_none(), 0);
+          if (r.statuscode != STATUSCODE_INVALID) {
+            fprintf(stderr,
+                    "cache-readfail: restore onto /dev/full read back as %d "
+                    "('%s')\n",
+                    r.statuscode, r.msg);
+            fail++;
+          }
+          freet(r.adr);
+          (void) unlink(fconv(catbuff, sizeof(catbuff), save));
+        }
+      } else {
+        fprintf(stderr, "cache-readfail: no /dev/full, flush leg skipped\n");
+      }
+    }
+#endif
     freet(locbuf);
     selftest_close(&cache);
   }
