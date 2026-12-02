@@ -1250,6 +1250,37 @@ static int array_push_selftests(void) {
   return err;
 }
 
+/* Returns 0 when Room, HasRoom, Reserve, EnsureRoom, Append and Free evaluate
+   their array argument once. */
+static int array_single_eval_selftests(void) {
+  typedef TypedArray(char) chars_t;
+  chars_t a = EMPTY_TYPED_ARRAY;
+  chars_t *const pa = &a;
+  const char *src = "xyz";
+  /* Counts the calls so far, so each check fails on a second use. */
+  int evals = 0, err = 0;
+
+  (void) TypedArrayRoom(*(evals++, pa));
+  ST_FAIL_IF(err, evals != 1);
+  (void) TypedArrayHasRoom(*(evals++, pa), 1);
+  ST_FAIL_IF(err, evals != 2);
+  ST_FAIL_IF(err, !TypedArrayReserve(*(evals++, pa), 4) || evals != 3);
+  TypedArrayEnsureRoom(*(evals++, pa), 64);
+  ST_FAIL_IF(err, evals != 4);
+  TypedArrayAppend(*(evals++, pa), src, 3);
+  ST_FAIL_IF(err, evals != 5);
+  TypedArrayAppend(*(evals++, pa), src, 1);
+  ST_FAIL_IF(err, evals != 6);
+  TypedArrayAppend(a, (evals++, src), 2);
+  ST_FAIL_IF(err, evals != 7);
+  ST_FAIL_IF(err, TypedArraySize(a) != 6 ||
+                      memcmp(TypedArrayElts(a), "xyzxxy", 6) != 0);
+  TypedArrayFree(*(evals++, pa));
+  ST_FAIL_IF(err, evals != 8);
+  ST_FAIL_IF(err, TypedArrayPtr(a) != NULL || TypedArrayCapa(a) != 0);
+  return err;
+}
+
 /* Returns 0 when a room past what a size_t holds fails at once and changes
    nothing. A missing bound loops forever, so the caller bounds the run. */
 static int array_reserve_overflow_selftests(void) {
@@ -1622,6 +1653,11 @@ static int st_arrays(httrackp *opt, int argc, char **argv) {
     const int err = array_push_selftests();
 
     printf("arrays: push %s\n", err ? "FAIL" : "OK");
+    return err;
+  } else if (argc >= 1 && strcmp(argv[0], "single-eval") == 0) {
+    const int err = array_single_eval_selftests();
+
+    printf("arrays: single eval %s\n", err ? "FAIL" : "OK");
     return err;
   } else if (argc >= 1 && strcmp(argv[0], "reserve-overflow") == 0) {
     const int err = array_reserve_overflow_selftests();
@@ -6347,7 +6383,8 @@ const struct selftest_entry selftests_lib[] = {
      "\"..\" inside a name is not",
      st_pathcontained},
     {"arrays",
-     "[overflow-capa|overflow-loop|push|reserve-overflow|at-past-end]",
+     "[overflow-capa|overflow-loop|push|single-eval|reserve-overflow|at-past-"
+     "end]",
      "htsarrays.h growth reaches the requested room, or reports it failed",
      st_arrays},
     {"ucs4-oom", "", "a UCS4 re-encode the allocator refuses aborts",
