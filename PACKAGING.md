@@ -32,8 +32,6 @@ somebody has to move at every bump.
 - `--enable-ipv6=yes|no|auto` selects IPv6, and probes for `getaddrinfo` by
   default. It picks which arm of `SOCaddr` the installed headers declare, so pin
   it rather than letting the build machine answer.
-- `--enable-online-unit-tests` is off by default, and `make check` reaches the
-  network only when it is on. Nothing to pass.
 - `--disable-origin-rpath` exists, but configure already declines a
   binary-relative rpath when `libdir` is a system one. A distribution build gets
   none, so there is no libtool line to sed out.

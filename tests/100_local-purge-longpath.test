@@ -8,7 +8,6 @@ set -euo pipefail
 # shellcheck source=tests/testlib.sh
 . "${0%"${0##*/}"}./testlib.sh"
 
-# python3 is required; mirror check-network.sh's skip-with-77 convention.
 python=$(find_python) || skip "python3 not found"
 
 # Resolve httrack now: the harness prepends a RELATIVE dir to PATH, so the cd

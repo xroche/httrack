@@ -1,0 +1,11 @@
+#!/bin/bash
+#
+# Links with an over-long accented query are dropped without overflowing.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 2 --files 1 \
+    --found overflow/longquerywithaccents.html \
+    httrack BASEURL/overflow/longquerywithaccents.php

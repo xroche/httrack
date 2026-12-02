@@ -44,8 +44,8 @@ run_bad() {
 # check quickly; https itself is checked first, before any flag matters.
 run_bad https "bad value for https, expected yes/no/auto" \
     --enable-https=maybe
-run_bad online-unit-tests "bad value for online-unit-tests, expected yes/no/auto" \
-    --disable-https --enable-online-unit-tests=maybe
+run_bad mptcp "bad value for mptcp, expected yes/no/auto" \
+    --disable-https --enable-mptcp=maybe
 run_bad fuzzers "bad value for fuzzers, expected yes/no" \
     --disable-https --enable-fuzzers=maybe
 

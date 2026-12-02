@@ -1,0 +1,54 @@
+#!/bin/bash
+#
+# The parser must find each link and give it the right saved name.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 4 \
+    --found parsing/back5e1f.gif \
+    --found parsing/events.html \
+    --found parsing/fade230f4.gif \
+    --found parsing/fade3860.gif \
+    httrack BASEURL/parsing/events.html
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 3 \
+    --found parsing/background-image.css \
+    --found parsing/background-image.html \
+    --found parsing/fade.gif \
+    httrack BASEURL/parsing/background-image.html
+
+# javascript parsing
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 3 \
+    --found parsing/back.gif \
+    --found parsing/fade.gif \
+    --found parsing/javascript.html \
+    httrack BASEURL/parsing/javascript.html
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 2 \
+    --found parsing/srconly.html \
+    httrack BASEURL/parsing/jssrc.html
+
+# caf%C3%A9 and a raw café are one file, fetched once
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 2 \
+    --found parsing/café.html \
+    httrack BASEURL/parsing/percent.html
+
+# handling of + before query string
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 6 \
+    --found parsing/escaping.html \
+    --found "parsing/foo bar30f4.html" \
+    --found "parsing/foo bar5e1f.html" \
+    --found "parsing/foo+bar+plus3860.html" \
+    --found "parsing/foo barae52.html" \
+    --found "parsing/foo bar7b30.html" \
+    httrack BASEURL/parsing/escaping.html
+
+# handling of # encoded in filename
+bash "$top_srcdir/tests/local-crawl.sh" --errors 2 --files 4 \
+    --found "parsing/escaping2.html" \
+    --found "parsing/++foo++bar++plus++.html" \
+    --found "parsing/foo#bar#.html" \
+    --found "parsing/foo bar.html" \
+    httrack BASEURL/parsing/escaping2.html

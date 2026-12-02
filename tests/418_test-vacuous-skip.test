@@ -50,7 +50,7 @@ FNR == 1 { eff = 0; heredoc = ""; dashed = 0; depth = 0; infunc = 0; split("", o
     }
     if (line ~ /(^|[ \t;&|(]|then |else |do )(fail|fail_dump|skip|skip_on_windows|skip_on_emulated|skip_if_out_of_budget|assert_[a-z_]+|expect_ok|ok|require_httrack|selftest_run_queued|mirror_has_name|crash_report|local_crawl)([ \t]|$)/) eff = 1
     if (line ~ /(^|[ \t;&|(=$])(httrack|htsserver|proxytrack)[ \t"]/) eff = 1
-    if (line ~ /local-crawl\.sh|crawl-test\.sh|install-headers-sweep\.sh/) eff = 1
+    if (line ~ /local-crawl\.sh|install-headers-sweep\.sh/) eff = 1
     if (line ~ /\|\|[ \t]*exit[ \t]+1/) eff = 1
 }
 AWK

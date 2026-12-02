@@ -43,7 +43,7 @@ shopt -u nocaseglob nullglob
 # One number names one test. Exceptions are listed in `families`, each a
 # deliberate shared prefix, for example 01_zlib- (#460).
 # Two open PRs can still share a number, which this catches only on master.
-families=(01_engine- 01_zlib- 11_crawl- 53_local-proxytrack- 62_lang- 74_local-warc-)
+families=(01_engine- 01_zlib- 53_local-proxytrack- 62_lang- 74_local-warc-)
 
 # Any file claims its number, unless it is build output beside a same-stem test.
 shopt -s nullglob
