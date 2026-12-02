@@ -3263,9 +3263,27 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_raw(b"", "audio/x-pn-realaudio", self.LMRAM)
 
     # A UTF-16 list over 8 KB, whose link is saved under another name.
+    LMRAM_WIDE = b"\xff\xfe" + ("\n" * 9000 + "wide.cgi\n").encode("utf-16-le")
+
     def route_lmram_wide(self):
-        body = ("\n" * 9000 + "wide.cgi\n").encode("utf-16-le")
-        self.send_raw(b"\xff\xfe" + body, "audio/x-pn-realaudio")
+        self.send_raw(self.LMRAM_WIDE, "audio/x-pn-realaudio")
+
+    def route_lmram_rwide(self):
+        self.send_ranged(self.LMRAM_WIDE, "audio/x-pn-realaudio")
+
+    def route_lmram_rlist(self):
+        self.send_ranged(self.LMRAM_WIDE, "audio/x-mpegurl")
+
+    LMRAM_BIG_RM = b".RMF\x00\x00\x00\x12" + bytes(range(256)) * 200
+
+    def route_lmram_big_rm(self):
+        self.send_ranged(self.LMRAM_BIG_RM, "audio/x-pn-realaudio")
+
+    def route_lmram_page(self):
+        self.send_ranged(b"<html><body>" + b"x" * 9000 + b"</body></html>", "text/html")
+
+    def route_lmram_notes(self):
+        self.send_ranged(b"plain text line\n" * 600, "text/plain")
 
     # One playlist per m3u content type and line ending, each naming its own songs.
     PLAYLIST_MIMES = {
@@ -5063,6 +5081,12 @@ class Handler(SimpleHTTPRequestHandler):
         "/lmram/list.ram": route_lmram_list,
         "/lmram/empty.ram": route_lmram_empty,
         "/lmram/wide.ram": route_lmram_wide,
+        "/lmram/rwide.ram": route_lmram_rwide,
+        "/lmram/rlist.dat": route_lmram_rlist,
+        "/lmram/rlist.m3u": route_lmram_rlist,
+        "/lmram/page.html": route_lmram_page,
+        "/lmram/big.rm": route_lmram_big_rm,
+        "/lmram/notes.txt": route_lmram_notes,
         "/lmram/song.mp3": route_bigm3u_song,
         "/lmram/wide.cgi": route_bigm3u_song,
         "/binram/index.html": route_binram_index,
