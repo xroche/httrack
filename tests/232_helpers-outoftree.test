@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# The online gates must find their helpers in an out-of-tree build (#1016).
+# Tests must find their helper scripts in an out-of-tree build (#1016).
 
 set -euo pipefail
 
@@ -17,41 +17,7 @@ cleanup() {
 }
 cleanup_push cleanup
 
-## the gated tests must skip for the reason the flag gave, not because the gate
-## script could not be opened
-
-# Discovered rather than listed, so a new online test is covered too. Matches the
-# gate line itself, not the mentions of it in comments.
-gated=$(cd "$testdir" && command grep -lE '^[[:space:]]*[^#[:space:]].*check-network\.sh.*exit 77' -- *.test | sort)
-count=$(printf '%s\n' "$gated" | command grep -c . || true)
-# Floor: the seven of #1016. A silently empty list would pass every check below.
-test "$count" -ge 7 || fail "found only $count tests gating on check-network.sh, expected at least 7"
-
-for t in $gated; do
-    out=$(cd "$work" && ONLINE_UNIT_TESTS=no bash "$testdir/$t" 2>&1) && rc=0 || rc=$?
-    test "$rc" -eq 77 || fail "$t exited $rc from an out-of-tree cwd, expected 77 (skip)"
-    # Only check-network.sh emits this, and only once it has actually run. The
-    # "skipping online unit tests" banner prints on the broken path too, so
-    # matching that instead would assert nothing.
-    # Read out of a substitution: under bash 3.2 errexit kills the script whenever a
-    # command-prefixed builtin returns non-zero, in a condition as much as anywhere.
-    test -n "$(command grep -l 'online tests are disabled' <<<"$out" || true)" ||
-        fail "$t skipped without the gate's reason, got: $out"
-done
-
-## the flag still decides, from an out-of-tree cwd
-
-out=$(cd "$work" && ONLINE_UNIT_TESTS=no bash "$testdir/check-network.sh" 2>&1) && rc=0 || rc=$?
-test "$rc" -eq 1 || fail "check-network.sh exited $rc with the flag off, expected 1"
-test -n "$(command grep -l 'online tests are disabled' <<<"$out" || true)" ||
-    fail "check-network.sh gave no reason: $out"
-
-out=$(cd "$work" && ONLINE_UNIT_TESTS=yes bash "$testdir/check-network.sh" 2>&1) && rc=0 || rc=$?
-test "$rc" -eq 0 || fail "check-network.sh exited $rc with the flag on, expected 0: $out"
-
 ## no helper anywhere in tests/ is invoked through the caller's cwd
-#
-# The gate above misses this, since check-network.sh exits first (#1016).
 
 # An invocation is safe when its operand resolves the same from any cwd: an
 # absolute path, or one built from a variable holding a directory. Quotes and a
@@ -121,7 +87,7 @@ scan_eval() {
 
 # Controls. Each evasion is a printf format here, so the forms under test reach
 # the fixtures without appearing in this file as invocations the sweep would see.
-name=crawl-test.sh
+name=local-crawl.sh
 driver=ci-windows-suite.sh
 ev=$work/evasions
 mkdir -p "$ev"
@@ -161,4 +127,4 @@ got=$(cd "$testdir" && scan_eval ./*.test ./*.sh | sort)
 test "$got" = "$(sort <<<"$reviewed")" || fail "the set of eval sites changed; each hides its operand from the sweep and needs reading:
 $got"
 
-echo "OK: $count gated tests skip with the flag's reason, and tests/ is free of cwd-relative helper calls"
+echo "OK: tests/ is free of cwd-relative helper calls"

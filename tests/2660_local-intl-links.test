@@ -1,0 +1,70 @@
+#!/bin/bash
+#
+# Links to café spelled in every encoding, from pages declaring utf-8, no
+# charset, iso-8859-1 and gb18030. Each must decode to the right saved name.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --errors 1 --files 10 \
+    --found unicode-links/caf%a91bce.html \
+    --found unicode-links/café30f4.html \
+    --found unicode-links/café3860.html \
+    --found unicode-links/café463e.html \
+    --found unicode-links/café5e1f.html \
+    --found unicode-links/café7b30.html \
+    --found unicode-links/café8007.html \
+    --found unicode-links/café9fa8.html \
+    --found unicode-links/caféae52.html \
+    --found unicode-links/caféc009.html \
+    --found unicode-links/utf8.html \
+    httrack BASEURL/unicode-links/utf8.html
+
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --errors 2 --files 9 \
+    --found unicode-links/café3860.html \
+    --found unicode-links/café9fa8.html \
+    --found unicode-links/café30f4.html \
+    --found unicode-links/café5e1f.html \
+    --found unicode-links/café7b30.html \
+    --found unicode-links/café8007.html \
+    --found unicode-links/caf%e939bd.html \
+    --found unicode-links/caf%e9ae52.html \
+    --found unicode-links/caféaec2.html \
+    --found unicode-links/caféfad6.html \
+    --found unicode-links/default.html \
+    httrack BASEURL/unicode-links/default.html
+
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --errors 2 --files 9 \
+    --found unicode-links/caf%a9ae52.html \
+    --found unicode-links/caf%a9bf59.html \
+    --found unicode-links/café30f4.html \
+    --found unicode-links/café3860.html \
+    --found unicode-links/café5e1f.html \
+    --found unicode-links/café647f.html \
+    --found unicode-links/café7b30.html \
+    --found unicode-links/café8007.html \
+    --found unicode-links/caféaec2.html \
+    --found unicode-links/caféfad6.html \
+    --found unicode-links/iso88591.html \
+    httrack BASEURL/unicode-links/iso88591.html
+
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --errors 4 --files 9 \
+    --found unicode-links/caf%a8%a6c72a.html \
+    --found unicode-links/caf%a9bf59.html \
+    --found unicode-links/café8007.html \
+    --found unicode-links/cafébf43.html \
+    --found unicode-links/cafédcd8.html \
+    --found unicode-links/café2461.html \
+    --found unicode-links/caf%a8%a61bce.html \
+    --found unicode-links/caf%a9ae52.html \
+    --found unicode-links/café7b30.html \
+    --found unicode-links/café30f4.html \
+    --found unicode-links/café5e1f.html \
+    --found unicode-links/café3860.html \
+    --found unicode-links/gb18030.html \
+    httrack BASEURL/unicode-links/gb18030.html

@@ -1,0 +1,12 @@
+#!/bin/bash
+#
+# A query of up to 1920 accented characters: the two links that fit are fetched
+# (and 404), the longer ones are dropped without overflowing anything.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 2 --files 1 \
+    --found overflow/longquerywithaccents.html \
+    httrack BASEURL/overflow/longquerywithaccents.php

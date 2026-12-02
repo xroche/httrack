@@ -171,9 +171,6 @@ expect freebsd-shebangfix "$work/freebsd.mk" 'SHEBANG_FILES=	src/webhttrack' \
 obsd_raw=https://raw.githubusercontent.com/openbsd/ports/master/www/httrack
 fetch "$obsd_raw/Makefile" "$work/openbsd.mk"
 
-expect openbsd-online-tests "$work/openbsd.mk" '--enable-online-unit-tests=no' \
-    "configure no longer offers --enable-online-unit-tests" \
-    grep -qF online-unit-tests "$top/configure.ac"
 expect openbsd-bash-files "$work/openbsd.mk" '${WRKSRC}/src/webhttrack' \
     "src/webhttrack is generated from webhttrack.in since #899, and the pre-configure perl dies on a missing file" \
     test -f "$top/src/webhttrack"

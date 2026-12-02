@@ -310,7 +310,6 @@ rules_turned_off() { # rules_turned_off ARGVFILE
         fi
         case ${tok} in
         --disable-auto-features | --enable-auto-features=no) ;;
-        --disable-online-unit-tests | --enable-online-unit-tests=no) ;;
         --without-brotli | --without-zstd | --without-iconv | --disable-backtrace) ;;
         --with-brotli=no | --with-zstd=no | --with-iconv=no | --enable-backtrace=no) ;;
         --disable-* | --without-* | --enable-*=no | --with-*=no)

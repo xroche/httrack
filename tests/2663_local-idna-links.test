@@ -1,0 +1,44 @@
+#!/bin/bash
+#
+# Links to one IDNA host, spelled raw, as entities or in punycode, reach it and
+# save under its Unicode name. A malformed name is one error, not a crash.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+if test "${V6_SUPPORT:-}" == "no"; then
+    echo "no IPv6 support (resolver override compiled out), skipping"
+    exit 77
+fi
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_idna.XXXXXX") || fail "no tmpdir"
+cleanup_push rm -rf "$tmpdir"
+
+local_server_start --bind 127.0.0.1
+
+HTTRACK_DEBUG_RESOLVE="xn--caf-dma.ut.invalid:127.0.0.1" local_crawl \
+    "http://127.0.0.1:${SRV_PORT}/unicode-links/idna.html" -O "$tmpdir/m" \
+    '+*.ut.invalid*' --robots=0 --timeout=10 --retries=0 --quiet || true
+
+log=$tmpdir/m/hts-log.txt
+test -f "$log" || fail "no crawl log"
+# the one error: the caf%c3%e9 host, which no resolver can name
+errors=$(command grep -cE '^[0-9:]*[[:space:]]Error:' "$log" || true)
+test "$errors" -eq 1 || fail_dump "expected 1 error, got $errors" "$log"
+written=$(command grep -E 'mirror complete in ' "$log" |
+    sed -e 's/.*[[:space:]]\([^ ]*\)[[:space:]]files written.*/\1/')
+test "$written" = 5 || fail_dump "expected 5 files written, got '$written'" "$log"
+host="café.ut.invalid_${SRV_PORT}"
+for f in café3860.html café30f4.html café5e1f.html café7b30.html; do
+    test -f "$tmpdir/m/$host/unicode-links/$f" ||
+        fail_dump "missing $host/unicode-links/$f" "$log"
+done
+
+# never fetched, so the bogus hosts only have to be parsed
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 1 \
+    --found unicode-links/idna_bogus.html \
+    httrack 'BASEURL/unicode-links/idna_bogus.html' '-*'
+
+echo "OK: IDNA links reach one host under its Unicode name"

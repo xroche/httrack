@@ -1022,27 +1022,6 @@ AC_DEFINE(SETUID, 1,[Check for setuid])], AC_MSG_RESULT([not found]))
 AC_CHECK_LIB(c, strnlen, [
 AC_DEFINE(HAVE_STRNLEN, 1,[Check for strnlen])], AC_MSG_RESULT([not found]))
 
-## Online unit tests
-AC_MSG_CHECKING(whether to enable online unit tests)
-AC_ARG_ENABLE([online-unit-tests],
-	[AS_HELP_STRING([--enable-online-unit-tests=@<:@yes/no/auto@:>@],[Enable online-unit-tests @<:@default=no@:>@])],
-	[
-	case "${enableval}" in
-	no|yes|auto)
-		online_unit_tests=$enableval
-		AC_MSG_RESULT($enableval)
-		;;
-	*)
-		AC_MSG_ERROR([bad value for online-unit-tests, expected yes/no/auto])
-		;;
-	esac
-	],
-	[
-	online_unit_tests=no
-	AC_MSG_RESULT(no)
-	])
-AC_SUBST(ONLINE_UNIT_TESTS,$online_unit_tests)
-
 ## Example callback plugins (libtest/): documentation samples every distribution
 ## has to un-install by hand.
 AC_MSG_CHECKING(whether to build the example callback plugins)

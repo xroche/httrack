@@ -167,8 +167,8 @@ log_body() {
     awk 'NR == 2 && /^\(/ { next } { print }' "${logroot}/hts-log.txt"
 }
 
-# python3 is required; mirror check-network.sh's skip-with-77 convention. Found
-# here, not in local_server_start, so a host without it skips before any setup.
+# python3 is required, so skip (77) without it. Found here, not in
+# local_server_start, so a host without it skips before any setup.
 python=$(find_python) || ! echo "python3 not found; skipping local crawl tests" >&2 || exit 77
 SRV_PYTHON=$python
 
