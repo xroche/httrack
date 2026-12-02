@@ -1305,7 +1305,7 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
           !http_headers_have_field(custom, "Origin")) {
         const char *const from =
             sent_fetch->initiator > 0 && sent_fetch->initiator < opt->lien_tot
-                ? heap(sent_fetch->initiator)->adr
+                ? heap_at(opt, sent_fetch->initiator)->adr
                 : NULL;
         char origin[HTS_URLMAXSIZE * 2];
 

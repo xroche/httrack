@@ -216,10 +216,10 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   memset(&str, 0, sizeof(str));
   memset(&stre, 0, sizeof(stre));
   str.err_msg = err_msg;
-  str.filename = heap(ptr)->sav;
+  str.filename = heap_at(opt, ptr)->sav;
   str.mime = r.contenttype;
-  str.url_host = heap(ptr)->adr;
-  str.url_file = heap(ptr)->fil;
+  str.url_host = heap_at(opt, ptr)->adr;
+  str.url_file = heap_at(opt, ptr)->fil;
   str.size = (int) r.size;
   str.opt = opt;
   str.sback = sback;

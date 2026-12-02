@@ -419,9 +419,9 @@ static int st_addlink(httrackp *opt, int argc, char **argv) {
       rc = 1;
       goto cleanup;
     }
-    ptr = heap_top_index();
-    str.url_host = heap(ptr)->adr;
-    str.url_file = heap(ptr)->fil;
+    ptr = heap_top_index(opt);
+    str.url_host = heap_at(opt, ptr)->adr;
+    str.url_file = heap_at(opt, ptr)->fil;
     assertf(htsAddLink(&str, link) == 0); /* refused by the wizard either way */
     if (strcmp(loc, want[i]) != 0) {
       fprintf(stderr, "addlink[%d]: got '%s' want '%s'\n", i, loc, want[i]);

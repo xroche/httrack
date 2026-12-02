@@ -30,9 +30,9 @@ grep -qx "${#files[@]} files, 0 hits" "$work/lint.err" ||
     fail_dump "the lint did not scan every file" "$work/lint.err"
 
 # Mutant: one wrapped address put back raw.
-sed 's/? adr_nologin(opt, urladr()) :/? (urladr()) :/' "$src/htscore.c" >"$work/htscore.c"
+sed 's/? adr_nologin(opt, heap_adr(opt, ptr))$/? (heap_adr(opt, ptr))/' "$src/htscore.c" >"$work/htscore.c"
 cmp -s "$src/htscore.c" "$work/htscore.c" && fail "the htscore.c mutant changed nothing"
-lint "$work/htscore.c" >"$work/mut.out" && fail "the lint passed a raw urladr()"
+lint "$work/htscore.c" >"$work/mut.out" && fail "the lint passed a raw heap_adr()"
 grep -q 'is ready, skipping' "$work/mut.out" ||
     fail "the mutant was not reported: $(<"$work/mut.out")"
 
@@ -70,16 +70,16 @@ cat >"$work/forms.c" <<'CEOF'
 f() {
   hts_log_print(opt, LOG_INFO, "a %s", adr); /* hit */
   hts_log_print(opt, LOG_INFO, "b %s%s", back[i].url_adr, fil); /* hit */
-  hts_log_vprint(opt, LOG_INFO, "c %s", urladr()); /* hit */
+  hts_log_vprint(opt, LOG_INFO, "c %s", heap_adr(opt, ptr)); /* hit */
   fprintf(opt->log, "d %s", r->adr); /* hit */
   hts_log_print(opt, LOG_INFO, "e %s", adr_nologin(opt, adr));
   hts_log_print(opt, LOG_INFO, "f %s", url_nologin(opt, url_adr));
-  hts_log_print(opt, LOG_INFO, "g %s", urladr() != NULL ? "x" : "y");
+  hts_log_print(opt, LOG_INFO, "g %s", heap_adr(opt, ptr) != NULL ? "x" : "y");
   fprintf(fp, "h %s", adr);
   hts_log_print(opt, LOG_INFO, "i adr %s", "adr");
   printf("j %s", adr); /* hit */
-  fprintf(stderr, "k %s", heap(i)->adr); /* hit */
-  fputs(urladr(), stdout); /* hit */
+  fprintf(stderr, "k %s", heap_at(opt, i)->adr); /* hit */
+  fputs(heap_adr(opt, ptr), stdout); /* hit */
   fputs(adr, fp);
   fprintf(ioinfo, "n %s", adr); /* hit */
   hts_log_print(opt, LOG_INFO, "o %s", lien); /* hit */
@@ -93,7 +93,7 @@ f() {
   fprintfio(stderr, finalurl, ""); /* hit */
   printf("v %s", opt->why_url); /* hit */
   fprintfio(fp, url, "");
-  printf("w %s%s -> %s", url_fil, urlfil(), back->url_sav);
+  printf("w %s%s -> %s", url_fil, heap_fil(opt, ptr), back->url_sav);
   fputs(adr_nologin_r(buf, sizeof(buf), adr), stdout);
 #if HDEBUG
   printf("l %s", adr);
