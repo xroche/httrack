@@ -1,4 +1,4 @@
-# This checks fifteen distributions' recipes against our tree. It blocks
+# This checks four distributions' packaging recipes against our tree. It blocks
 # nothing, because a finding is usually theirs to fix.
 name: distro packaging recipe canary
 
@@ -23,3 +23,5 @@ jobs:
 
       - name: Check the live recipes
         run: tools/downstream-drift.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
