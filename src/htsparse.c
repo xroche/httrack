@@ -83,8 +83,8 @@ Please visit our Website: http://www.httrack.com
 
 #define _ROBOTS      ((robots_wizard*)opt->robotsptr)
 
-/* JS-detection automaton states. INSCRIPT_DEFAULT is 0 so that the cells the
-   table below leaves out mean "no rule for this byte". */
+/* States of the script and style automaton. INSCRIPT_DEFAULT is not a state
+   but the 0 that marks a table cell with no rule. */
 typedef enum {
   INSCRIPT_DEFAULT = 0,
   INSCRIPT_START,
@@ -102,7 +102,7 @@ typedef enum {
 
 #define INSCRIPT_ANY_CHAR 256 /* column holding the state's default move */
 
-/* Transitions per state and byte, for comments and quotes. */
+/* A 0 cell takes the row's INSCRIPT_ANY_CHAR move. */
 static const unsigned char inscript_table[INSCRIPT_NSTATES][257] = {
     [INSCRIPT_START] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_START,
                         ['\\'] = INSCRIPT_ANTISLASH,
@@ -125,6 +125,7 @@ static const unsigned char inscript_table[INSCRIPT_NSTATES][257] = {
         {[INSCRIPT_ANY_CHAR] = INSCRIPT_SLASHSLASH, ['\n'] = INSCRIPT_START},
     [INSCRIPT_COMMENT] =
         {[INSCRIPT_ANY_CHAR] = INSCRIPT_COMMENT, ['*'] = INSCRIPT_COMMENT2},
+    /* saw * inside a block comment */
     [INSCRIPT_COMMENT2] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_COMMENT,
                            ['/'] = INSCRIPT_START,
                            ['*'] = INSCRIPT_COMMENT2},
