@@ -31,6 +31,7 @@ cleanup_push rm -rf "$tmp"
 # A consumer compiles against our headers with the dependency include paths too.
 # Seeding the array with -I keeps it non-empty, which bash 3.2 needs under set -u.
 cpp_argv=(-I"$tmp/include")
+extra_argv=()
 if [ -n "${TEST_CPPFLAGS:-}" ]; then
     read -r -a extra_argv <<<"$TEST_CPPFLAGS"
     cpp_argv+=("${extra_argv[@]}")
@@ -62,19 +63,51 @@ for expected in htswrap.h htsdefines.h htsmodules.h httrack-library.h; do
     [ -f "$tmp/include/httrack/$expected" ] || fail "$expected was not installed"
 done
 
+# The same headers from a build whose configure found no strnlen, which must
+# not clash with the consumer's libc declaring it.
+cp -R "$tmp/include" "$tmp/nostrnlen"
+feat="$tmp/nostrnlen/httrack/htsfeatures.h"
+sed 's/^#define HAVE_STRNLEN .*$//' "$feat" >"$tmp/feat.h"
+mv "$tmp/feat.h" "$feat"
+if grep -q '^#define HAVE_STRNLEN' "$feat"; then
+    fail "could not drop HAVE_STRNLEN from the copied htsfeatures.h"
+fi
+
 bad=0
-for h in "${headers[@]}"; do
-    b=$(basename "$h")
-    printf '#include <httrack/%s>\n' "$b" >"$tmp/tu.c"
-    for mode in -UHTS_INTERNAL_BYTECODE -DHTS_INTERNAL_BYTECODE; do
-        if ! "${cc_argv[@]}" "${cpp_argv[@]}" "$mode" -fsyntax-only "$tmp/tu.c" 2>"$tmp/cc.log"; then
-            echo "$b does not compile standalone ($mode):" >&2
-            head -5 "$tmp/cc.log" >&2
-            bad=1
-        fi
+for set in include nostrnlen; do
+    for h in "${headers[@]}"; do
+        b=$(basename "$h")
+        printf '#include <httrack/%s>\n' "$b" >"$tmp/tu.c"
+        for mode in -UHTS_INTERNAL_BYTECODE -DHTS_INTERNAL_BYTECODE; do
+            if ! "${cc_argv[@]}" -I"$tmp/$set" ${extra_argv[@]+"${extra_argv[@]}"} "$mode" \
+                -fsyntax-only "$tmp/tu.c" 2>"$tmp/cc.log"; then
+                echo "$b ($set) does not compile standalone ($mode):" >&2
+                head -5 "$tmp/cc.log" >&2
+                bad=1
+            fi
+        done
     done
 done
 [ "$bad" -eq 0 ] || fail "installed headers are not self-contained"
+
+# g++ declares strnlen too, so the C++ side of the same clash.
+cxx=""
+for cand in "${CXX:-}" g++ clang++ c++; do
+    if [ -n "$cand" ] && command -v "$cand" >/dev/null 2>&1; then
+        cxx="$cand"
+        break
+    fi
+done
+if [ -z "$cxx" ]; then
+    echo "no C++ compiler found, skipping the C++ strnlen leg" >&2
+else
+    printf '#include <httrack/htssafe.h>\n' >"$tmp/tu.cpp"
+    if ! "$cxx" -I"$tmp/nostrnlen" ${extra_argv[@]+"${extra_argv[@]}"} -fsyntax-only \
+        "$tmp/tu.cpp" 2>"$tmp/cc.log"; then
+        head -5 "$tmp/cc.log" >&2
+        fail "htssafe.h (nostrnlen) does not compile as C++"
+    fi
+fi
 
 # The loop above is only meaningful if this compiler rejects a missing include.
 printf '#include "no-such-header-943.h"\n' >"$tmp/tu.c"
