@@ -140,12 +140,12 @@ echo
 ### Gentoo -- www-client/httrack, read through the GitHub mirror because
 ### gitweb.gentoo.org has no stable raw URL for a version-numbered ebuild.
 gentoo_raw=https://raw.githubusercontent.com/gentoo-mirror/gentoo/master/www-client/httrack
-# Anonymous API calls share the runner's 60 per hour, so send the job token.
+# Anonymous API calls are capped at 60 an hour per IP, so send the job token.
 api_auth=()
 if [ -n "${GH_TOKEN:-}" ]; then
     api_auth=(-H "Authorization: Bearer $GH_TOKEN")
 fi
-ebuild=$(curl -fsSL ${api_auth[@]+"${api_auth[@]}"} https://api.github.com/repos/gentoo-mirror/gentoo/contents/www-client/httrack |
+ebuild=$(curl -fsSL --retry 3 --retry-delay 5 ${api_auth[@]+"${api_auth[@]}"} https://api.github.com/repos/gentoo-mirror/gentoo/contents/www-client/httrack |
     sed -n 's/.*"name": "\(httrack-[0-9.]*\.ebuild\)".*/\1/p' | head -1)
 test -n "$ebuild" || die "no ebuild found in the Gentoo mirror listing"
 fetch "$gentoo_raw/$ebuild" "$work/gentoo.ebuild"
