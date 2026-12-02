@@ -1164,9 +1164,7 @@ class Handler(SimpleHTTPRequestHandler):
             extra_headers=[("Content-Encoding", "compress")],
         )
 
-    # Windows python appends by seeking to the end and then writing, so two
-    # request threads appending at once can overwrite each other's line. LF
-    # because the shell reads these, and a native python would write CRLF.
+    # Windows python appends by seek then write, so parallel appends lose lines.
     LOG_LOCK = threading.Lock()
 
     def append_log(self, path, text):
