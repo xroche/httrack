@@ -341,8 +341,7 @@ HTSEXT_API hts_boolean catch_url(T_SOC soc, char *url, char *method,
     hts_is_testing() names. Returns 0 if not, otherwise the percent done (at
     least 1). @p flag >= 0 also asks for a progress refresh, so pass a negative
     value to query without side effects. */
-/* api-lint: check-result hts_is_parsing ok: flag>=0 refreshes, HTTraQt drops it
- */
+/* api-lint: check-result hts_is_parsing ok: HTTraQt calls it to refresh */
 HTSEXT_API int hts_is_parsing(httrackp *opt, int flag);
 
 /** Current background phase: 0 none, 1 testing links, 2 purging or reporting
@@ -705,8 +704,7 @@ HTSEXT_API char *unescape_http_unharm(char *const catbuff, const size_t size,
     @p ssize): user --assume rules, then ".html", then the built-in extension
     table. @p flag != 0 forces a fallback type. @return 1 if a type was written,
     0 otherwise. */
-/* api-lint: check-result get_httptype_sized ok: callers read the buffer, not
- * the flag */
+/* api-lint: check-result get_httptype_sized ok: callers read the buffer */
 HTSEXT_API hts_boolean get_httptype_sized(httrackp *opt, char *s, size_t ssize,
                                           const char *fil, hts_boolean flag);
 
