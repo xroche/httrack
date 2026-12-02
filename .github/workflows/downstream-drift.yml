@@ -23,3 +23,5 @@ jobs:
 
       - name: Check the live recipes
         run: tools/downstream-drift.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
