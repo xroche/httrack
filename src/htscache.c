@@ -855,8 +855,16 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
 #ifndef _WIN32
                   (void) fchmod(fileno(r.out), HTS_ACCESS_FILE);
 #endif
-                  fclose(r.out);
+                  /* the final flush can fail too (ENOSPC) */
+                  if (fclose(r.out) != 0 &&
+                      r.statuscode != STATUSCODE_INVALID) {
+                    cache_read_failed(&r, "Cache Read Error : Read To Disk",
+                                      errno);
+                  }
                   r.out = NULL;
+                  /* a partial file must not pass for the entry later */
+                  if (r.statuscode == STATUSCODE_INVALID)
+                    (void) UNLINK(fconv(catbuff, sizeof(catbuff), target_save));
                 } else {
                   r.statuscode = STATUSCODE_INVALID;
                   strcpybuff(r.msg,
