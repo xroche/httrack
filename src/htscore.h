@@ -664,7 +664,7 @@ int check_sockerror(T_SOC s);
 /* external modules: register a link discovered by a parser plugin. */
 HTS_CHECK_RESULT int htsAddLink(htsmoduleStruct *str, char *link);
 
-/* Worst-case byte expansion HT_ADD_HTMLESCAPED* must reserve per escaper. */
+/* Worst-case byte expansion sink_add_htmlescaped* must reserve per escaper. */
 #define HTS_HTMLESCAPE_MAXEXP 5      /* escape_for_html_print: '&'->"&amp;" */
 #define HTS_HTMLESCAPE_FULL_MAXEXP 6 /* _full: high byte->"&#xHH;" */
 
