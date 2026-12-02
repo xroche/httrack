@@ -1,7 +1,6 @@
 #!/bin/bash
 #
-# Links to café spelled in every encoding, from pages declaring utf-8, no
-# charset, iso-8859-1 and gb18030. Each must decode to the right saved name.
+# Links to café in every encoding must decode to the right saved name.
 
 set -euo pipefail
 

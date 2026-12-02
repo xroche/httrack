@@ -1,7 +1,6 @@
 #!/bin/bash
 #
-# A query of up to 1920 accented characters: the two links that fit are fetched
-# (and 404), the longer ones are dropped without overflowing anything.
+# Links with an over-long accented query are dropped without overflowing.
 
 set -euo pipefail
 

@@ -51,9 +51,7 @@ PAGE = """<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN"
 """
 
 
-# --- ut.httrack.com fixtures, replayed offline (/unicode-links/, /parsing/,
-# /overflow/) --------------------------------------------------------------
-# "@UT@" names the host the IDNA links point to, filled in with our port.
+# --- ut.httrack.com test pages, served offline ------------------------------
 
 
 def ut_page(charset, body):
@@ -64,121 +62,128 @@ def ut_page(charset, body):
     return b"<html><head>" + meta + b"</head><body>\n" + body + b"</body></html>\n"
 
 
-def ut_links(*hrefs):
-    return b"".join(b'<a href="%s>link</a><br />\n' % h for h in hrefs)
+def ut_links(*links):
+    out = b""
+    for link in links:
+        href, charset = link if isinstance(link, tuple) else (link, None)
+        attr = b' charset="%s"' % charset if charset else b""
+        out += b'<a href="%s"%s>link</a><br />\n' % (href, attr)
+    return out
 
 
 UT_PAGES = {
     "/unicode-links/utf8.html": ut_page(
         b"utf-8",
         ut_links(
-            b'caf\xc3\xa9.html?v=1"',
-            b'caf&eacute;.html?v=2"',
-            b'caf&#xe9;.html?v=3"',
-            b'caf%c3%a9.html?v=4"',
-            b'caf&eacute;.html?v=5" charset="iso-8859-1"',
-            b'caf%a9.html?v=6" charset="iso-8859-1"',
-            b'caf\xc3\xa9.html?v=1&what=caf\xc3\xa9"',
-            b'caf&eacute;.html?v=2&what=caf&eacute;"',
-            b'caf&#xe9;.html?v=3&what=caf&#xe9;"',
-            b'caf%c3%a9.html?v=4&what=caf%c3%a9"',
+            b"caf\xc3\xa9.html?v=1",
+            b"caf&eacute;.html?v=2",
+            b"caf&#xe9;.html?v=3",
+            b"caf%c3%a9.html?v=4",
+            (b"caf&eacute;.html?v=5", b"iso-8859-1"),
+            (b"caf%a9.html?v=6", b"iso-8859-1"),
+            b"caf\xc3\xa9.html?v=1&what=caf\xc3\xa9",
+            b"caf&eacute;.html?v=2&what=caf&eacute;",
+            b"caf&#xe9;.html?v=3&what=caf&#xe9;",
+            b"caf%c3%a9.html?v=4&what=caf%c3%a9",
         ),
     ),
     "/unicode-links/default.html": ut_page(
         None,
         ut_links(
-            b'caf\xc3\xa9.html?v=1"',
-            b'caf&eacute;.html?v=2"',
-            b'caf&#xe9;.html?v=3"',
-            b'caf%c3%a9.html?v=4"',
-            b'caf%e9.html?v=5"',
-            b'caf\xc3\xa9.html?v=1&what=caf\xc3\xa9"',
-            b'caf&eacute;.html?v=2&what=caf&eacute;"',
-            b'caf&#xe9;.html?v=3&what=caf&#xe9;"',
-            b'caf%c3%a9.html?v=4&what=caf%c3%a9"',
-            b'caf%e9.html?v=5&what=caf%e9"',
+            b"caf\xc3\xa9.html?v=1",
+            b"caf&eacute;.html?v=2",
+            b"caf&#xe9;.html?v=3",
+            b"caf%c3%a9.html?v=4",
+            b"caf%e9.html?v=5",
+            b"caf\xc3\xa9.html?v=1&what=caf\xc3\xa9",
+            b"caf&eacute;.html?v=2&what=caf&eacute;",
+            b"caf&#xe9;.html?v=3&what=caf&#xe9;",
+            b"caf%c3%a9.html?v=4&what=caf%c3%a9",
+            b"caf%e9.html?v=5&what=caf%e9",
         ),
     ),
     "/unicode-links/iso88591.html": ut_page(
         b"iso-8859-1",
         ut_links(
-            b'caf\xe9.html?v=1"',
-            b'caf&eacute;.html?v=2"',
-            b'caf&#xe9;.html?v=3"',
-            b'caf%c3%a9.html?v=4"',
-            b'caf%a9.html?v=5"',
-            b'caf\xe9.html?v=1&what=caf\xe9"',
-            b'caf&eacute;.html?v=2&what=caf&eacute;"',
-            b'caf&#xe9;.html?v=3&what=caf&#xe9;"',
-            b'caf%c3%a9.html?v=4&what=caf%c3%a9"',
-            b'caf%a9.html?v=5&what=caf%a9"',
+            b"caf\xe9.html?v=1",
+            b"caf&eacute;.html?v=2",
+            b"caf&#xe9;.html?v=3",
+            b"caf%c3%a9.html?v=4",
+            b"caf%a9.html?v=5",
+            b"caf\xe9.html?v=1&what=caf\xe9",
+            b"caf&eacute;.html?v=2&what=caf&eacute;",
+            b"caf&#xe9;.html?v=3&what=caf&#xe9;",
+            b"caf%c3%a9.html?v=4&what=caf%c3%a9",
+            b"caf%a9.html?v=5&what=caf%a9",
         ),
     ),
     "/unicode-links/gb18030.html": ut_page(
         b"gb18030",
         ut_links(
-            b'caf\xa8\xa6.html?v=1"',
-            b'caf&eacute;.html?v=2"',
-            b'caf&#xe9;.html?v=3"',
-            b'caf%c3%a9.html?v=4"',
-            b'caf%a9.html?v=5"',
-            b'caf%a8%a6.html?v=6"',
-            b'caf\xa8\xa6.html?v=1&what=caf\xa8\xa6"',
-            b'caf&eacute;.html?v=2&what=caf&eacute;"',
-            b'caf&#xe9;.html?v=3&what=caf&#xe9;"',
-            b'caf%c3%a9.html?v=4&what=caf%c3%a9"',
-            b'caf%a9.html?v=5&what=caf%a9"',
-            b'caf%a8%a6.html?v=6&what=caf%a8%a6"',
+            b"caf\xa8\xa6.html?v=1",
+            b"caf&eacute;.html?v=2",
+            b"caf&#xe9;.html?v=3",
+            b"caf%c3%a9.html?v=4",
+            b"caf%a9.html?v=5",
+            b"caf%a8%a6.html?v=6",
+            b"caf\xa8\xa6.html?v=1&what=caf\xa8\xa6",
+            b"caf&eacute;.html?v=2&what=caf&eacute;",
+            b"caf&#xe9;.html?v=3&what=caf&#xe9;",
+            b"caf%c3%a9.html?v=4&what=caf%c3%a9",
+            b"caf%a9.html?v=5&what=caf%a9",
+            b"caf%a8%a6.html?v=6&what=caf%a8%a6",
         ),
     ),
+    # @UT@ becomes ut.invalid:<port>, a host only the test's resolve pin knows
     "/unicode-links/idna.html": ut_page(
         b"utf-8",
         ut_links(
-            b'http://xn--caf-dma.@UT@/unicode-links/caf&eacute;.html?v=1"',
-            b'http://caf\xc3\xa9.@UT@/unicode-links/caf\xc3\xa9.html?v=2"',
-            b'http://caf&eacute;.@UT@/unicode-links/caf\xc3\xa9.html?v=3"',
-            b'http://caf&#xe9;.@UT@/unicode-links/caf\xc3\xa9.html?v=4"',
-            b'http://caf%c3%e9.@UT@/unicode-links/caf\xc3\xa9.html?v=5"',
+            b"http://xn--caf-dma.@UT@/unicode-links/caf&eacute;.html?v=1",
+            b"http://caf\xc3\xa9.@UT@/unicode-links/caf\xc3\xa9.html?v=2",
+            b"http://caf&eacute;.@UT@/unicode-links/caf\xc3\xa9.html?v=3",
+            b"http://caf&#xe9;.@UT@/unicode-links/caf\xc3\xa9.html?v=4",
+            b"http://caf%c3%e9.@UT@/unicode-links/caf\xc3\xa9.html?v=5",
         ),
     ),
     "/unicode-links/idna_bogus.html": ut_page(
         b"utf-8",
         ut_links(
-            b'http://caf\xc3\xa9.@UT@/unicode-links/caf\xc3\xa9.html?v=2"',
-            b'http://caf\xe9.@UT@/unicode-links/caf\xe9.html?v=2"',
-            b'http://caf\xe9aulait.@UT@/unicode-links/caf\xe9.html?v=2"',
-            b'http://caf%e9.@UT@/unicode-links/caf\xe9.html?v=5"',
+            b"http://caf\xc3\xa9.@UT@/unicode-links/caf\xc3\xa9.html?v=2",
+            b"http://caf\xe9.@UT@/unicode-links/caf\xe9.html?v=2",
+            b"http://caf\xe9aulait.@UT@/unicode-links/caf\xe9.html?v=2",
+            b"http://caf%e9.@UT@/unicode-links/caf\xe9.html?v=5",
         ),
     ),
     "/parsing/escaping.html": ut_page(
         b"utf-8",
         ut_links(
-            b'foo+bar+plus.html?v=1"',
-            b'foo%20bar.html?v=2"',
-            b'foo bar.html?v=3"',
-            b'foo&#x20;bar.html?v=4"',
-            b'foo&#32;bar.html?v=5"',
-            b'foo%2Bbar%2bplus.html?v=1"',
-            b'foo bar.html?v=2"',
-            b'foo%20bar.html?v=3"',
-            b'foo bar.html?v=4"',
-            b'foo bar.html?v=5"',
+            b"foo+bar+plus.html?v=1",
+            b"foo%20bar.html?v=2",
+            b"foo bar.html?v=3",
+            b"foo&#x20;bar.html?v=4",
+            b"foo&#32;bar.html?v=5",
+            b"foo%2Bbar%2bplus.html?v=1",
+            b"foo bar.html?v=2",
+            b"foo%20bar.html?v=3",
+            b"foo bar.html?v=4",
+            b"foo bar.html?v=5",
         ),
     ),
+    # a '#' escaped as %23 belongs to the file name, a bare one starts a fragment
     "/parsing/escaping2.html": ut_page(
         b"utf-8",
         ut_links(
-            b'foo%20bar.html"',
-            b'foo bar.html"',
-            b'foo&#x20;bar.html"',
-            b'foo&#32;bar.html"',
-            b'++foo++bar++plus++.html"',
-            b'%2B%2Bfoo%2B%2Bbar%2B%2Bplus%2B%2B.html"',
-            b'foo%23bar%23.html"',
-            b'foo%23bar%23.html#v=1"',
-            b'foo%23bar%23.html#v=2"',
-            b'foo#bar#.html?v=1"',
-            b'foo%23bar%23.html%23;v=1"',
+            b"foo%20bar.html",
+            b"foo bar.html",
+            b"foo&#x20;bar.html",
+            b"foo&#32;bar.html",
+            b"++foo++bar++plus++.html",
+            b"%2B%2Bfoo%2B%2Bbar%2B%2Bplus%2B%2B.html",
+            b"foo%23bar%23.html",
+            b"foo%23bar%23.html#v=1",
+            b"foo%23bar%23.html#v=2",
+            b"foo#bar#.html?v=1",
+            b"foo%23bar%23.html%23;v=1",
         ),
     ),
     "/parsing/events.html": ut_page(
@@ -197,6 +202,11 @@ UT_PAGES = {
         b"// -->\n</script>\n"
         b'<img src="" alt="image 1" id="foo" onMouseOver="unload()" />\n',
     ),
+    # no extension, so only the .src assignment makes this a link
+    "/parsing/jssrc.html": ut_page(b"utf-8", b"<script>img.src='srconly';</script>\n"),
+    "/parsing/percent.html": ut_page(
+        b"utf-8", ut_links(b"caf%C3%A9.html", b"caf\xc3\xa9.html")
+    ),
     "/parsing/background-image.css": b"#header {\n"
     b"\tbackground-image:url(fade.gif);\n}\n",
     # 0 to 1920 accented characters in the query, so the longer links overflow
@@ -214,6 +224,8 @@ UT_LEAVES = {
     b"/parsing/foo+bar+plus.html",
     b"/parsing/++foo++bar++plus++.html",
     b"/parsing/foo#bar#.html",
+    b"/parsing/srconly",
+    b"/parsing/caf\xc3\xa9.html",
     b"/parsing/back.gif",
     b"/parsing/fade.gif",
     b"/parsing/fade2.gif",

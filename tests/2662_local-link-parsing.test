@@ -1,8 +1,6 @@
 #!/bin/bash
 #
-# Links the parser must find and name right: in event handlers, in script
-# strings, in a stylesheet loaded as a script, and spelled with +, %20, &#32;
-# or an escaped #.
+# The parser must find each link and give it the right saved name.
 
 set -euo pipefail
 
@@ -27,6 +25,15 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 3 \
     --found parsing/fade.gif \
     --found parsing/javascript.html \
     httrack BASEURL/parsing/javascript.html
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 2 \
+    --found parsing/srconly.html \
+    httrack BASEURL/parsing/jssrc.html
+
+# caf%C3%A9 and a raw café are one file, fetched once
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 2 \
+    --found parsing/café.html \
+    httrack BASEURL/parsing/percent.html
 
 # handling of + before query string
 bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 6 \
