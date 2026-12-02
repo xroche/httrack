@@ -1070,7 +1070,7 @@ const struct selftest_entry selftests_charset[] = {
      st_escape_control},
     {"inplace-escape", "", "inplace_escape_* vs escape_* equivalence self-test",
      st_inplace_escape},
-    {"escape-room", "", "HT_ADD_HTMLESCAPED* reservation-factor self-test",
+    {"escape-room", "", "sink_add_htmlescaped* reservation-factor self-test",
      st_escape_room},
     {NULL, NULL, NULL, NULL},
 };
