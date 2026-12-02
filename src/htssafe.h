@@ -353,8 +353,9 @@ static HTS_INLINE HTS_UNUSED size_t htssafe_strnlen_(const char *s,
 #endif
 }
 
-/** strnlen() for the targets that lack it, so engine sources may call it. */
-#if (!defined(_WIN32) && !defined(HAVE_STRNLEN))
+/** strnlen() for engine sources on targets without it. Not for a consumer,
+    whose libc may still declare it. */
+#if (defined(HTS_INTERNAL_BUILD) && !defined(_WIN32) && !defined(HAVE_STRNLEN))
 
 static HTS_UNUSED size_t strnlen(const char *s, size_t maxlen) {
   return htssafe_strnlen_(s, maxlen);
