@@ -1164,6 +1164,13 @@ class Handler(SimpleHTTPRequestHandler):
             extra_headers=[("Content-Encoding", "compress")],
         )
 
+    # Windows python appends by seek then write, so parallel appends lose lines.
+    LOG_LOCK = threading.Lock()
+
+    def append_log(self, path, text):
+        with Handler.LOG_LOCK, open(path, "a", newline="\n") as fp:
+            fp.write(text)
+
     # --- coded re-fetch that fails to decode (#557) -------------------------
     # Pass 2 (--update) serves a body that cannot be decoded, and the mirrored
     # copy must survive. fresh.html is the control, whose pass-2 body decodes.
@@ -1377,14 +1384,14 @@ class Handler(SimpleHTTPRequestHandler):
     def send_ranged(self, body, content_type):
         log = os.environ.get("RANGED_LOG")
         if log:
-            with open(log, "a", newline="\n") as fp:
-                fp.write(
-                    "%s\t%s\n"
-                    % (
-                        self.headers.get("Range", "-"),
-                        self.headers.get("Accept-Encoding", "-"),
-                    )
-                )
+            self.append_log(
+                log,
+                "%s\t%s\n"
+                % (
+                    self.headers.get("Range", "-"),
+                    self.headers.get("Accept-Encoding", "-"),
+                ),
+            )
         m = re.match(r"bytes=(\d+)-", self.headers.get("Range", "") or "")
         start = int(m.group(1)) if m else 0
         if not m or start == 0:
@@ -1424,9 +1431,8 @@ class Handler(SimpleHTTPRequestHandler):
     def u16_log(self, status):
         log = os.environ.get("U16_LOG")
         if log:
-            with open(log, "a", newline="\n") as fp:
-                rng = self.headers.get("Range", "-")
-                fp.write("%s\t%s\t%d\n" % (self.path, rng, status))
+            rng = self.headers.get("Range", "-")
+            self.append_log(log, "%s\t%s\t%d\n" % (self.path, rng, status))
 
     def u16_ranged(self, body):
         m = re.match(r"bytes=(\d+)-", self.headers.get("Range", "") or "")
@@ -1526,8 +1532,7 @@ class Handler(SimpleHTTPRequestHandler):
     def route_diskfull_stall(self):
         counter = os.environ.get("DISKFULL_COUNTER")
         if counter:
-            with open(counter, "a") as fp:
-                fp.write("x")
+            self.append_log(counter, "x")
         self.send_response(200)
         self.send_header("Content-Type", "application/octet-stream")
         self.send_header("Content-Length", "100000")  # never delivered
@@ -2054,10 +2059,7 @@ class Handler(SimpleHTTPRequestHandler):
         log = os.environ.get("CHARREF_LOG")
         if log:
             fields = [f for f in urlsplit(self.path).query.split("&") if f]
-            # newline: the shell reads the count field, and a native python
-            # would leave a CR on it
-            with open(log, "a", newline="\n") as fp:
-                fp.write("%s\t%d\n" % (self.path, len(fields)))
+            self.append_log(log, "%s\t%d\n" % (self.path, len(fields)))
 
     def route_charref(self):
         name = urlsplit(self.path).path[len("/charref/") :]
@@ -2143,15 +2145,14 @@ class Handler(SimpleHTTPRequestHandler):
     def route_resume(self):
         counter = os.environ.get("RESUME_COUNTER")
         if counter:
-            with open(counter, "a") as fp:
-                fp.write("x")
+            self.append_log(counter, "x")
         log = os.environ.get("RESUME_LOG")
         if log:
-            with open(log, "a", newline="\n") as fp:
-                fp.write(
-                    "range=%s referer=%s\n"
-                    % (self.headers.get("Range"), self.headers.get("Referer"))
-                )
+            self.append_log(
+                log,
+                "range=%s referer=%s\n"
+                % (self.headers.get("Range"), self.headers.get("Referer")),
+            )
         # First GET: stall mid-body so the crawl can be interrupted with a partial.
         if not Handler._resume_started:
             Handler._resume_started = True
@@ -2202,8 +2203,7 @@ class Handler(SimpleHTTPRequestHandler):
     def route_resume304(self):
         counter = os.environ.get("RESUME304_COUNTER")
         if counter:
-            with open(counter, "a") as fp:
-                fp.write("x")
+            self.append_log(counter, "x")
         rng = self.headers.get("Range")
         if not Handler._resume304_started:
             Handler._resume304_started = True
@@ -2226,8 +2226,7 @@ class Handler(SimpleHTTPRequestHandler):
         if rng is not None:  # resume request: bogus out-of-protocol 304
             mark = os.environ.get("RESUME304_MARK")
             if mark:
-                with open(mark, "a") as fp:
-                    fp.write("z")
+                self.append_log(mark, "z")
             self.send_response(304)
             self.send_header("ETag", '"c7"')
             self.send_header("Content-Length", "0")
@@ -2256,8 +2255,7 @@ class Handler(SimpleHTTPRequestHandler):
             start = int(m.group(1))
             mark = os.environ.get("STOPRESUME_MARK")
             if mark:
-                with open(mark, "a") as fp:
-                    fp.write("%d\n" % start)
+                self.append_log(mark, "%d\n" % start)
             self.send_response(206, "Partial Content")
             self.send_header("Content-Type", "application/octet-stream")
             self.send_header(
@@ -2310,8 +2308,7 @@ class Handler(SimpleHTTPRequestHandler):
     def route_overlap(self):
         counter = os.environ.get("OVERLAP_COUNTER")
         if counter:
-            with open(counter, "a") as fp:
-                fp.write("x")
+            self.append_log(counter, "x")
         blob = self.OVERLAP_BLOB
         rng = self.headers.get("Range")
         # First GET: stream a prefix then stall, so the crawl can be interrupted
@@ -2343,8 +2340,7 @@ class Handler(SimpleHTTPRequestHandler):
         # can prove it was exercised (not a silent full re-download).
         resumed = os.environ.get("OVERLAP_RESUMED")
         if resumed:
-            with open(resumed, "a") as fp:
-                fp.write("x")
+            self.append_log(resumed, "x")
         part = blob[start:]
         self.send_response(206, "Partial Content")
         self.send_header("Content-Type", "application/octet-stream")
