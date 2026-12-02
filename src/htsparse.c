@@ -83,10 +83,11 @@ Please visit our Website: http://www.httrack.com
 
 #define _ROBOTS      ((robots_wizard*)opt->robotsptr)
 
-/* JS-detection automaton states; INSCRIPT_DEFAULT is the synthetic "any other
-   char" column of the transition table. */
+/* States of the script and style automaton. INSCRIPT_DEFAULT is not a state
+   but the 0 that marks a table cell with no rule. */
 typedef enum {
-  INSCRIPT_START = 0,
+  INSCRIPT_DEFAULT = 0,
+  INSCRIPT_START,
   INSCRIPT_ANTISLASH,
   INSCRIPT_INQUOTE,
   INSCRIPT_INQUOTE2,
@@ -96,16 +97,46 @@ typedef enum {
   INSCRIPT_COMMENT2,
   INSCRIPT_ANTISLASH_IN_QUOTE,
   INSCRIPT_ANTISLASH_IN_QUOTE2,
-  INSCRIPT_DEFAULT = 256
+  INSCRIPT_NSTATES
 } INSCRIPT;
 
-#define INSCRIPT_NSTATES 10 /* rows in the transition table */
+#define INSCRIPT_ANY_CHAR 256 /* column holding the state's default move */
+
+/* A 0 cell takes the row's INSCRIPT_ANY_CHAR move. */
+static const unsigned char inscript_table[INSCRIPT_NSTATES][257] = {
+    [INSCRIPT_START] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_START,
+                        ['\\'] = INSCRIPT_ANTISLASH,
+                        ['\''] = INSCRIPT_INQUOTE,
+                        ['"'] = INSCRIPT_INQUOTE2,
+                        ['/'] = INSCRIPT_SLASH},
+    /* \ escapes the next character whatever it is */
+    [INSCRIPT_ANTISLASH] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_START},
+    [INSCRIPT_INQUOTE] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_INQUOTE,
+                          ['\''] = INSCRIPT_START,
+                          ['\\'] = INSCRIPT_ANTISLASH_IN_QUOTE},
+    [INSCRIPT_INQUOTE2] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_INQUOTE2,
+                           ['"'] = INSCRIPT_START,
+                           ['\\'] = INSCRIPT_ANTISLASH_IN_QUOTE2},
+    [INSCRIPT_SLASH] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_START,
+                        ['/'] = INSCRIPT_SLASHSLASH,
+                        ['*'] = INSCRIPT_COMMENT},
+    /* only LF ends a // comment */
+    [INSCRIPT_SLASHSLASH] =
+        {[INSCRIPT_ANY_CHAR] = INSCRIPT_SLASHSLASH, ['\n'] = INSCRIPT_START},
+    [INSCRIPT_COMMENT] =
+        {[INSCRIPT_ANY_CHAR] = INSCRIPT_COMMENT, ['*'] = INSCRIPT_COMMENT2},
+    /* saw * inside a block comment */
+    [INSCRIPT_COMMENT2] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_COMMENT,
+                           ['/'] = INSCRIPT_START,
+                           ['*'] = INSCRIPT_COMMENT2},
+    [INSCRIPT_ANTISLASH_IN_QUOTE] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_INQUOTE},
+    [INSCRIPT_ANTISLASH_IN_QUOTE2] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_INQUOTE2},
+};
 
 /* The helpers below drive the parser's automaton locals through this view. */
 typedef struct {
   const int *inscript;             /* nonzero while inside a script body */
   const hts_boolean *css_file;     /* is the whole document a stylesheet? */
-  const signed char (*table)[257]; /* [INSCRIPT_NSTATES][257] transitions */
   INSCRIPT *pos;                   /* current state */
   const char **html;               /* parse cursor */
 } script_automate;
@@ -113,11 +144,11 @@ typedef struct {
 /* Feed the current *html byte to the automaton. No-op outside a script body. */
 static void hts_automate_lookup(const script_automate *aut) {
   if (*aut->inscript) {
-    int next = aut->table[*aut->pos][(unsigned char) **aut->html];
-    if (next < 0) {
-      next = aut->table[*aut->pos][INSCRIPT_DEFAULT];
+    int next = inscript_table[*aut->pos][(unsigned char) **aut->html];
+    if (next == INSCRIPT_DEFAULT) {
+      next = inscript_table[*aut->pos][INSCRIPT_ANY_CHAR];
     }
-    assertf(next >= 0 && next < INSCRIPT_NSTATES);
+    assertf(next > INSCRIPT_DEFAULT && next < INSCRIPT_NSTATES);
     /* CSS has no // comment, and the one in http:// would otherwise kill the
        rest of the line, url() calls included (#139). */
     if (next == INSCRIPT_SLASHSLASH && *aut->css_file) {
@@ -3825,7 +3856,6 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
 
     // Now, parsing
     if (!*stre->error_) {
-      signed char inscript_state[INSCRIPT_NSTATES][257];
       parse_state ps_store = {
           .html = r->adr,
           .tag = {.intag_start = r->adr},
@@ -3841,35 +3871,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       ps->sink.inscriptgen = &ps->script.inscriptgen;
       ps->lastsaved = ps->html;
 
-      /* Initialize script automate for comments, quotes.. */
-      memset(inscript_state, 0xff, sizeof(inscript_state));
-      inscript_state[INSCRIPT_START][INSCRIPT_DEFAULT] = INSCRIPT_START;        /* by default, stay in START */
-      inscript_state[INSCRIPT_START]['\\'] = INSCRIPT_ANTISLASH;        /* #1: \ escapes the next character whatever it is */
-      inscript_state[INSCRIPT_ANTISLASH][INSCRIPT_DEFAULT] = INSCRIPT_START;
-      inscript_state[INSCRIPT_START]['\''] = INSCRIPT_INQUOTE;  /* #2: ' opens quote and only ' returns to 0 */
-      inscript_state[INSCRIPT_INQUOTE][INSCRIPT_DEFAULT] = INSCRIPT_INQUOTE;
-      inscript_state[INSCRIPT_INQUOTE]['\''] = INSCRIPT_START;
-      inscript_state[INSCRIPT_INQUOTE]['\\'] = INSCRIPT_ANTISLASH_IN_QUOTE;
-      inscript_state[INSCRIPT_START]['\"'] = INSCRIPT_INQUOTE2; /* #3: " opens double-quote and only " returns to 0 */
-      inscript_state[INSCRIPT_INQUOTE2][INSCRIPT_DEFAULT] = INSCRIPT_INQUOTE2;
-      inscript_state[INSCRIPT_INQUOTE2]['\"'] = INSCRIPT_START;
-      inscript_state[INSCRIPT_INQUOTE2]['\\'] = INSCRIPT_ANTISLASH_IN_QUOTE2;
-      inscript_state[INSCRIPT_START]['/'] = INSCRIPT_SLASH;     /* #4: / state, default to #0 */
-      inscript_state[INSCRIPT_SLASH][INSCRIPT_DEFAULT] = INSCRIPT_START;
-      inscript_state[INSCRIPT_SLASH]['/'] = INSCRIPT_SLASHSLASH;        /* #5: // with only LF to escape */
-      inscript_state[INSCRIPT_SLASHSLASH][INSCRIPT_DEFAULT] =
-        INSCRIPT_SLASHSLASH;
-      inscript_state[INSCRIPT_SLASHSLASH]['\n'] = INSCRIPT_START;
-      inscript_state[INSCRIPT_SLASH]['*'] = INSCRIPT_COMMENT;   /* #6: / * with only * / to escape */
-      inscript_state[INSCRIPT_COMMENT][INSCRIPT_DEFAULT] = INSCRIPT_COMMENT;
-      inscript_state[INSCRIPT_COMMENT]['*'] = INSCRIPT_COMMENT2;        /* #7: closing comments */
-      inscript_state[INSCRIPT_COMMENT2][INSCRIPT_DEFAULT] = INSCRIPT_COMMENT;
-      inscript_state[INSCRIPT_COMMENT2]['/'] = INSCRIPT_START;
-      inscript_state[INSCRIPT_COMMENT2]['*'] = INSCRIPT_COMMENT2;
-      inscript_state[INSCRIPT_ANTISLASH_IN_QUOTE][INSCRIPT_DEFAULT] = INSCRIPT_INQUOTE; /* #8: escape in '' */
-      inscript_state[INSCRIPT_ANTISLASH_IN_QUOTE2][INSCRIPT_DEFAULT] = INSCRIPT_INQUOTE2;       /* #9: escape in "" */
       const script_automate saut = {&ps->script.inscript, &ps->script.css_file,
-                                    inscript_state,
                                     &ps->script.inscript_state_pos, &ps->html};
 
       /* Primary list or URLs */
