@@ -164,6 +164,8 @@ const char *const hts_optalias[][4] = {
    "carry connections over Multipath TCP where the system offers it"},
   {"check-cert", "-@c", "onoff",
    "verify https certificates and host names against the system CA store"},
+  {"sandbox", "-@s", "onoff",
+   "confine the crawl to its own folders, where the system allows it"},
   {"bundle-dir", "--bundle-dir", "param1",
    "folder where #httrack-bundle= names are read, not the project folder"},
   {"generate-errors", "-o", "level", ""},

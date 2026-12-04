@@ -57,6 +57,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsthread.h"
 #include "htsfetch.h"
 #include "htsbundle.h"
+#include "htssandbox.h"
 
 /* hts_self_path() */
 #ifdef __APPLE__
@@ -95,6 +96,78 @@ extern int IPV6_resolver;
 /* Set the error hts_errmsg() returns; aborts when msg does not fit. */
 static void cmdl_panic(httrackp *opt, const char *msg) {
   strcpybuff(opt->state._hts_errmsg, msg);
+}
+
+/* Grants path, unless the option naming it is empty. */
+static hts_boolean sandbox_grant(hts_sandbox_policy *p, const char *path,
+                                 hts_sandbox_access access) {
+  return path[0] == '\0' || hts_sandbox_allow(p, path, access);
+}
+
+/* Grants the folder holding file, the current one for a bare name. */
+static hts_boolean sandbox_grant_dir_of(hts_sandbox_policy *p, const char *file,
+                                        hts_sandbox_access access) {
+  char BIGSTK dir[HTS_URLMAXSIZE * 2];
+  char *slash;
+
+  if (file[0] == '\0')
+    return HTS_TRUE;
+  if (!hts_buf_try_cpy(HTS_BUF(dir), file))
+    return HTS_FALSE;
+  hts_striplastchar(dir, '/');
+  slash = strrchr(dir, '/');
+  if (slash == NULL)
+    return hts_sandbox_allow(p, ".", access);
+  slash[slash == dir ? 1 : 0] = '\0';
+  return hts_sandbox_allow(p, dir, access);
+}
+
+/* Confines the crawl to the folders its options name (--sandbox). Returns
+   HTS_FALSE, with the reason in hts_errmsg(), when it could not. */
+static hts_boolean engine_sandbox(httrackp *opt) {
+  hts_sandbox_policy p;
+  char BIGSTK err[HTS_URLMAXSIZE * 2];
+  const char *const warc = StringBuff(opt->warc_file);
+  hts_sandbox_result r = HTS_SANDBOX_FAILED;
+
+  hts_sandbox_init(&p);
+  strcpybuff(err, "out of memory");
+  /* The top index goes in the folder above the project. */
+  if (hts_sandbox_allow_system(&p, opt->sys_com_exec) &&
+      sandbox_grant(&p, StringBuff(opt->path_html), HTS_SANDBOX_WRITE) &&
+      sandbox_grant(&p, StringBuff(opt->path_log), HTS_SANDBOX_WRITE) &&
+      (!opt->dir_topindex ||
+       sandbox_grant_dir_of(&p, StringBuff(opt->path_html),
+                            HTS_SANDBOX_WRITE)) &&
+      sandbox_grant_dir_of(&p, StringBuff(opt->cookies_file),
+                           HTS_SANDBOX_WRITE) &&
+      (strchr(warc, '/') == NULL ||
+       sandbox_grant_dir_of(&p, warc, HTS_SANDBOX_WRITE)) &&
+      sandbox_grant(&p, StringBuff(opt->path_bin), HTS_SANDBOX_READ) &&
+      sandbox_grant(&p, StringBuff(opt->bundle_dir), HTS_SANDBOX_READ) &&
+      sandbox_grant(&p, StringBuff(opt->filelist), HTS_SANDBOX_READ) &&
+      /* the jar the crawl also loads from the current folder */
+      hts_sandbox_allow(&p, "cookies.txt", HTS_SANDBOX_READ)) {
+    r = hts_sandbox_apply(&p, HTS_BUF(err));
+  }
+  hts_sandbox_free(&p);
+  switch (r) {
+  case HTS_SANDBOX_APPLIED:
+    hts_log_print(opt, LOG_INFO, "sandbox: the crawl is confined by %s",
+                  hts_sandbox_backend());
+    return HTS_TRUE;
+  case HTS_SANDBOX_UNSUPPORTED:
+    hts_log_print(opt, LOG_WARNING,
+                  "sandbox: this system cannot confine the crawl, so "
+                  "--sandbox has no effect");
+    return HTS_TRUE;
+  case HTS_SANDBOX_FAILED:
+    break;
+  }
+  hts_log_print(opt, LOG_ERROR, "sandbox: %s", err);
+  snprintf(opt->state._hts_errmsg, sizeof(opt->state._hts_errmsg),
+           "cannot confine the crawl: %s", err);
+  return HTS_FALSE;
 }
 
 /* Append s to the request in opt->state.HTbuff. Aborts on overflow. */
@@ -2492,6 +2565,21 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 #endif
               } break;
 
+              case 's': { // --sandbox: confine the crawl to its folders
+                int on = 1;
+
+                if (!glued_int(&at, &on, INT_MAX))
+                  return -1;
+                if (on != 0 && on != 1) {
+                  char s[64];
+
+                  snprintf(s, sizeof(s), "Unknown value for -@s: %d", on);
+                  cmdl_panic(opt, s);
+                  return -1;
+                }
+                opt->sandbox = on != 0 ? HTS_TRUE : HTS_FALSE;
+              } break;
+
               default:{
                 cmdl_bad_option(opt, argv[na], "@", com);
                 return -1;
@@ -3105,7 +3193,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     // ------------------------------------------------------------
     opt->state._hts_in_mirror = 1;
     {
-      const int mirrored = httpmirror(*url, opt, &completed);
+      /* No worker thread runs yet, so every one inherits the sandbox. */
+      const int mirrored = opt->sandbox != HTS_TRUE || engine_sandbox(opt)
+                               ? httpmirror(*url, opt, &completed)
+                               : 0;
 
       if (mirrored == 0) {
         printf("Error during operation (see log file), site has not been "

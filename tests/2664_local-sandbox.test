@@ -1,0 +1,50 @@
+#!/bin/bash
+#
+# --sandbox confines the crawl to its own folders, and the -V command with it.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# Not under a temporary folder, which the sandbox lets every crawl write.
+work=$(mktemp -d "$PWD/sandbox.XXXXXX") || fail "mktemp failed"
+trap 'set +e; rm -rf "$work"' EXIT
+for tmp in /tmp "${TMPDIR:-/tmp}"; do
+    case $(cd "$work" && pwd -P)/ in
+    "$(cd "$tmp" && pwd -P)"/*) skip "the build folder is under $tmp" ;;
+    esac
+done
+mkdir -p "$work/ok/sub" "$work/other"
+
+for mode in noexec exec; do
+    rc=0
+    out=$(httrack -O /dev/null -#test=sandbox "$mode" "$work/ok" "$work/other") || rc=$?
+    test "$rc" -eq 0 || fail "sandbox $mode: exited $rc: $out"
+    test "$out" != "sandbox: unsupported" || skip "this system cannot confine a process"
+    assert_match '^sandbox: applied [a-z]+$' "$(firstline "$out")" "sandbox $mode"
+    exec_want=denied
+    test "$mode" = noexec || exec_want=ok
+    assert_eq "write-allowed: ok
+write-nested: ok
+write-other: denied
+read-system: ok
+read-other: denied
+exec: $exec_want" "${out#*"$TESTLIB_NL"}" "sandbox $mode"
+done
+test ! -e "$work/other/probe" || fail "a confined process wrote outside its folder"
+
+# The canary sits outside the mirror, so only the unconfined control may write it.
+canary="$work/other/pwned"
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --found 'simple/basic.html' \
+    --cookie 'session=opensesame' \
+    --log-found 'sandbox: the crawl is confined by' \
+    --log-not-found 'Cookies: could not' \
+    httrack 'BASEURL/simple/basic.html' -z --sandbox -V "touch $canary"
+test ! -e "$canary" || fail "-V wrote outside the mirror under --sandbox"
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --found 'simple/basic.html' \
+    --log-not-found 'sandbox:' \
+    httrack 'BASEURL/simple/basic.html' -z -V "touch $canary"
+assert_file "$canary" "-V without --sandbox"

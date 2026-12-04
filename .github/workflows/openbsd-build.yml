@@ -1,0 +1,57 @@
+# Our only OpenBSD build. It compiles the tree and runs the tests of what only
+# OpenBSD has, the pledge and unveil sandbox, not the whole suite.
+name: openbsd build canary
+
+on:
+  # Scheduled by tier2.yml, which owns every leg that builds our own source.
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  openbsd:
+    name: configure, make and the sandbox tests on OpenBSD
+    # Scheduled workflows run per-fork independently; skip anywhere but upstream.
+    if: github.repository == 'xroche/httrack'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      # Pinned to a sha, not to v1.4.9: the repository allow-list accepts any
+      # version of this action and the publisher moves its tags.
+      - name: Build and test inside an OpenBSD VM
+        uses: vmactions/openbsd-vm@f1ca8bc8ecc5b6ef7218e5b914836e067e1546d3 # v1.4.9
+        with:
+          release: "7.8"
+          copyback: false
+          prepare: |
+            pkg_add -I autoconf%2.72 automake%1.17 libtool gmake bash python%3
+            useradd -m builder
+          # Runs under OpenBSD /bin/sh, so no bashisms and no pipefail here.
+          run: |
+            set -eu
+            # Run as root, a denied write would pass for the wrong reason.
+            chown -R builder .
+            cat >build.sh <<'SH'
+            set -eu
+            AUTOCONF_VERSION=2.72
+            AUTOMAKE_VERSION=1.17
+            export AUTOCONF_VERSION AUTOMAKE_VERSION
+            jobs=$(( $(sysctl -n hw.ncpu) * 2 ))
+            ./bootstrap
+            ./configure
+            gmake -j"$jobs"
+            gmake check TESTS="2664_local-sandbox.test" >check.log 2>&1 || true
+            SH
+            if ! su -l builder -c "cd '$PWD' && sh build.sh" </dev/null; then
+              tail -n 40 check.log 2>/dev/null || true
+              exit 1
+            fi
+            cat tests/2664_local-sandbox.log 2>/dev/null || true
+            # A skip here means the pledge backend never ran.
+            grep -q '^PASS: 2664_local-sandbox.test' check.log

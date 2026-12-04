@@ -608,6 +608,8 @@ void help(const char *app, int more) {
           " it (0=no, 1=yes)");
   infomsg(" @cN verify https certificates and host names against the system "
           "CA store (0=no, 1=yes)");
+  infomsg(" @sN confine the crawl to its own folders, where the system allows "
+          "it (0=no, 1=yes)");
   infomsg(" %w  disable a specific external mime module (-%w httrack-plugin)");
   infomsg("");
   infomsg("Browser ID:");

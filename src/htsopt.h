@@ -673,6 +673,8 @@ struct httrackp {
                                     mtime_monotonic(). Live state. Tail: ABI */
   hts_boolean html_tree_new;   /**< path_html did not exist at start. Live
                                     state. Tail: ABI */
+  hts_tristate sandbox; /**< confine the crawl to its own folders (--sandbox).
+                             HTS_DEFAULT: off. Tail: ABI */
 };
 
 /** Running statistics for a mirror. */

@@ -4034,6 +4034,8 @@ HTSEXT_API int copy_htsopt(const httrackp * from, httrackp * to) {
 
   if (from->check_cert > -1)
     to->check_cert = from->check_cert;
+  if (from->sandbox > -1)
+    to->sandbox = from->sandbox;
 
   if (StringNotEmpty(from->user_agent))
     StringCopyS(to->user_agent, from->user_agent);
