@@ -95,13 +95,17 @@ static const char *key_host_alias(const hash_struct *hash, const char *adr,
   return canon != NULL ? canon : adr;
 }
 
+/* see htshash.h */
+const char *hash_url_host(const hash_struct *hash, const char *adr) {
+  return hash->norm_host ? jump_normalized_const(adr)
+                         : jump_identification_const(adr);
+}
+
 /* Run hash_url_key() with the host alias and strip keys resolved. */
 static const char *hash_url_key_(const hash_struct *hash, const char *adr_canon,
                                  const char *fil, const char *keys,
                                  hts_buf dst) {
-  const char *const adr_norm = hash->norm_host
-                                   ? jump_normalized_const(adr_canon)
-                                   : jump_identification_const(adr_canon);
+  const char *const adr_norm = hash_url_host(hash, adr_canon);
 
   // copy address
   assertf(adr_norm != NULL);
@@ -166,11 +170,8 @@ static int key_adrfil_equals_(hash_struct *hash, const char *a_canon,
                               const char *a_fil, const char *keysa,
                               const char *b_canon, const char *b_fil,
                               const char *keysb) {
-  // skip scheme and authentication to the domain (possibly without www.)
-  const char *const ja = hash->norm_host ? jump_normalized_const(a_canon)
-                                         : jump_identification_const(a_canon);
-  const char *const jb = hash->norm_host ? jump_normalized_const(b_canon)
-                                         : jump_identification_const(b_canon);
+  const char *const ja = hash_url_host(hash, a_canon);
+  const char *const jb = hash_url_host(hash, b_canon);
 
   assertf(ja != NULL);
   assertf(jb != NULL);
@@ -441,11 +442,12 @@ int hash_read(const hash_struct * hash, const char *nom1, const char *nom2,
 
 /* KEY matches the host in any case and the path exactly, as url_savename()
    compares links. */
-static void savename_owner_key(hts_buf key, const char *adr, const char *fil) {
+static void savename_owner_key(const hash_struct *hash, hts_buf key,
+                               const char *adr, const char *fil) {
   char BIGSTK low[HTS_URLMAXSIZE * 2];
   coucal_hashkeys ha, hf;
 
-  strclipbuff(low, sizeof(low), adr);
+  strclipbuff(low, sizeof(low), hash_url_host(hash, adr));
   hts_lowcase(low);
   ha = coucal_hash_string(low);
   hf = coucal_hash_string(fil);
@@ -459,7 +461,7 @@ int hash_savename_owner(hash_struct *hash, const char *adr, const char *fil) {
   char key[64];
   intptr_t value;
 
-  savename_owner_key(HTS_BUF(key), adr, fil);
+  savename_owner_key(hash, HTS_BUF(key), adr, fil);
   return coucal_read(hash->savename_owner, key, &value) ? (int) value : -1;
 }
 
@@ -499,7 +501,7 @@ void hash_write(hash_struct * hash, size_t lpos) {
     char key[64];
     intptr_t prev;
 
-    savename_owner_key(HTS_BUF(key), link->adr, link->fil);
+    savename_owner_key(hash, HTS_BUF(key), link->adr, link->fil);
     if (!coucal_read(hash->savename_owner, key, &prev))
       coucal_write(hash->savename_owner, key, (intptr_t) lpos);
     else if (prev >= 0 &&
