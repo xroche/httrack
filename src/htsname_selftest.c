@@ -772,7 +772,8 @@ static int st_savename_sequence(httrackp *opt, int argc, char **argv) {
       {1, {"!X /foo X/X-999999999", "!x /bar X/FOO.HTM", "x /foo=X/FOO-2.HTM"}},
       /* a host that a second login strip changes keeps its name */
       {0, {"x@https:abc /a.html=abc/a.html", "x@https:abc /a.html=abc/a.html"}},
-      {0, {"!x@https:abc /a.html abc/b.html", "x@https:abc /a.html=abc/b.html"}},
+      {0,
+       {"!x@https:abc /a.html abc/b.html", "x@https:abc /a.html=abc/b.html"}},
       /* the same with a "www." strip */
       {4,
        {"www.www.e /a.html=www.www.e/a.html",
