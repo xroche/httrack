@@ -63,12 +63,9 @@ hts_boolean hash_url_equals(httrackp *opt, const char *adra, const char *fila,
 hts_boolean hash_url_equals_in(hash_struct *hash, const char *adra,
                                const char *fila, const char *adrb,
                                const char *filb);
-/* Return ADR past its scheme and login, and past "www." when urlhack merges
-   it: the part of a host the link table compares, in any case. */
-const char *hash_url_host(const hash_struct *hash, const char *adr);
 /* Build the dedup key of ADR/FIL, the canonical host then the path, into DST
    and return it. Each half is clipped to fit, so DST is always NUL-terminated;
-   it only feeds the hash, never a comparison. */
+   it only feeds the hash, which also folds the host's case. */
 const char *hash_url_key(hash_struct *hash, const char *adr, const char *fil,
                          hts_buf dst);
 HTS_CHECK_RESULT int hash_read(const hash_struct *hash, const char *nom1,
@@ -80,9 +77,6 @@ int hash_savename_next(hash_struct *hash, char kind, const char *name);
 /* Record that the collision walk from NAME reached suffix N. */
 void hash_savename_next_set(hash_struct *hash, char kind, const char *name,
                             int n);
-/* Return the link with host ADR (any case) and path FIL, -1 if none, or -2 if
-   several with distinct save-names might match. */
-int hash_savename_owner(hash_struct *hash, const char *adr, const char *fil);
 #endif
 
 #endif
