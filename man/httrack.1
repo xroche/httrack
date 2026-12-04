@@ -283,7 +283,7 @@ carry connections over Multipath TCP where the system offers it (0=no, 1=yes) (\
 .IP \-@cN
 verify https certificates and host names against the system CA store (0=no, 1=yes) (\-\-check\-cert[=0])
 .IP \-@sN
-confine the crawl to its own folders, where the system allows it (0=no, 1=yes) (\-\-sandbox[=0])
+confine the crawl to its own folders (0=no, 1=also limit reads and never run unconfined; default: limit writes where possible) (\-\-sandbox[=0])
 .IP \-%w
 disable a specific external mime module (\-%w httrack\-plugin) (\-\-disable\-module <param>)
 .SS Browser ID:

@@ -98,78 +98,6 @@ static void cmdl_panic(httrackp *opt, const char *msg) {
   strcpybuff(opt->state._hts_errmsg, msg);
 }
 
-/* Grants path, unless the option naming it is empty. */
-static hts_boolean sandbox_grant(hts_sandbox_policy *p, const char *path,
-                                 hts_sandbox_access access) {
-  return path[0] == '\0' || hts_sandbox_allow(p, path, access);
-}
-
-/* Grants the folder holding file, the current one for a bare name. */
-static hts_boolean sandbox_grant_dir_of(hts_sandbox_policy *p, const char *file,
-                                        hts_sandbox_access access) {
-  char BIGSTK dir[HTS_URLMAXSIZE * 2];
-  char *slash;
-
-  if (file[0] == '\0')
-    return HTS_TRUE;
-  if (!hts_buf_try_cpy(HTS_BUF(dir), file))
-    return HTS_FALSE;
-  hts_striplastchar(dir, '/');
-  slash = strrchr(dir, '/');
-  if (slash == NULL)
-    return hts_sandbox_allow(p, ".", access);
-  slash[slash == dir ? 1 : 0] = '\0';
-  return hts_sandbox_allow(p, dir, access);
-}
-
-/* Confines the crawl to the folders its options name (--sandbox). Returns
-   HTS_FALSE, with the reason in hts_errmsg(), when it could not. */
-static hts_boolean engine_sandbox(httrackp *opt) {
-  hts_sandbox_policy p;
-  char BIGSTK err[HTS_URLMAXSIZE * 2];
-  const char *const warc = StringBuff(opt->warc_file);
-  hts_sandbox_result r = HTS_SANDBOX_FAILED;
-
-  hts_sandbox_init(&p);
-  strcpybuff(err, "out of memory");
-  /* The top index goes in the folder above the project. */
-  if (hts_sandbox_allow_system(&p, opt->sys_com_exec) &&
-      sandbox_grant(&p, StringBuff(opt->path_html), HTS_SANDBOX_WRITE) &&
-      sandbox_grant(&p, StringBuff(opt->path_log), HTS_SANDBOX_WRITE) &&
-      (!opt->dir_topindex ||
-       sandbox_grant_dir_of(&p, StringBuff(opt->path_html),
-                            HTS_SANDBOX_WRITE)) &&
-      sandbox_grant_dir_of(&p, StringBuff(opt->cookies_file),
-                           HTS_SANDBOX_WRITE) &&
-      (strchr(warc, '/') == NULL ||
-       sandbox_grant_dir_of(&p, warc, HTS_SANDBOX_WRITE)) &&
-      sandbox_grant(&p, StringBuff(opt->path_bin), HTS_SANDBOX_READ) &&
-      sandbox_grant(&p, StringBuff(opt->bundle_dir), HTS_SANDBOX_READ) &&
-      sandbox_grant(&p, StringBuff(opt->filelist), HTS_SANDBOX_READ) &&
-      /* the jar the crawl also loads from the current folder */
-      hts_sandbox_allow(&p, "cookies.txt", HTS_SANDBOX_READ)) {
-    r = hts_sandbox_apply(&p, HTS_BUF(err));
-  }
-  hts_sandbox_free(&p);
-  switch (r) {
-  case HTS_SANDBOX_APPLIED:
-    hts_log_print(opt, LOG_INFO, "sandbox: the crawl is confined by %s",
-                  hts_sandbox_backend());
-    return HTS_TRUE;
-  case HTS_SANDBOX_UNSUPPORTED:
-    hts_log_print(opt, LOG_WARNING,
-                  "sandbox: this system cannot confine the crawl, so "
-                  "--sandbox has no effect");
-    return HTS_TRUE;
-  case HTS_SANDBOX_FAILED:
-    break;
-  }
-  hts_log_print(opt, LOG_ERROR, "sandbox: %s", err);
-  snprintf(opt->state._hts_errmsg, sizeof(opt->state._hts_errmsg),
-           "cannot confine the crawl: %s", err);
-  return HTS_FALSE;
-}
-
 /* Append s to the request in opt->state.HTbuff. Aborts on overflow. */
 static void ht_print(httrackp *opt, const char *s) {
   strcatbuff(opt->state.HTbuff, s);
@@ -246,6 +174,93 @@ static const char *dirname_of(hts_buf dst, const char *path) {
     return NULL;
   len = (size_t) (sep - slashed) + 1;
   return hts_buf_put_span(dst, hts_span_at(slashed, len)) ? dst.p : NULL;
+}
+
+/* Grants path, the current folder when empty. HTS_FALSE leaves why in msg. */
+static hts_boolean sandbox_grant(hts_sandbox_policy *p, const char *path,
+                                 hts_sandbox_access access, hts_buf msg) {
+  if (path[0] == '\0')
+    path = ".";
+  if (hts_sandbox_allow(p, path, access))
+    return HTS_TRUE;
+  hts_buf_printf_clip(msg, "%s is the root or holds the home folder", path);
+  return HTS_FALSE;
+}
+
+/* Grants the folder holding file, if an option names one. */
+static hts_boolean sandbox_grant_dir_of(hts_sandbox_policy *p, const char *file,
+                                        hts_sandbox_access access,
+                                        hts_buf msg) {
+  char BIGSTK dir[HTS_URLMAXSIZE * 2];
+
+  if (file[0] == '\0')
+    return HTS_TRUE;
+  if (dirname_of(HTS_BUF(dir), file) == NULL)
+    dir[0] = '\0';
+  return sandbox_grant(p, dir, access, msg);
+}
+
+/* Confines the crawl's writes to its folders, unless --sandbox=0. --sandbox
+   also confines reads and programs. Without it, a crawl that runs -V or
+   cannot be confined runs as before. Returns HTS_FALSE, with hts_errmsg()
+   set, when the crawl must not start. */
+static hts_boolean engine_sandbox(httrackp *opt) {
+  const hts_boolean strict = opt->sandbox == HTS_TRUE;
+  const char *const warc = StringBuff(opt->warc_file);
+  char BIGSTK msg[HTS_URLMAXSIZE * 2];
+  char BIGSTK mirror[HTS_URLMAXSIZE * 2];
+  hts_sandbox_policy p;
+  hts_sandbox_result r = HTS_SANDBOX_UNSUPPORTED;
+  hts_boolean granted;
+
+  if (opt->sandbox == HTS_FALSE || (!strict && opt->sys_com_exec))
+    return HTS_TRUE;
+  /* The top index goes in the folder above the mirror. */
+  strcpybuff(mirror, StringBuff(opt->path_html));
+  hts_striplastchar(mirror, '/');
+  hts_sandbox_init(&p);
+  p.confine_reads = p.confine_exec = p.restrict_syscalls = strict;
+  strcpybuff(msg, "out of memory");
+  granted =
+      hts_sandbox_allow_system(&p, opt->sys_com_exec) &&
+      sandbox_grant(&p, StringBuff(opt->path_html), HTS_SANDBOX_WRITE,
+                    HTS_BUF(msg)) &&
+      sandbox_grant(&p, StringBuff(opt->path_log), HTS_SANDBOX_WRITE,
+                    HTS_BUF(msg)) &&
+      (!opt->dir_topindex ||
+       (mirror[0] == '\0'
+            ? sandbox_grant(&p, "..", HTS_SANDBOX_WRITE, HTS_BUF(msg))
+            : sandbox_grant_dir_of(&p, mirror, HTS_SANDBOX_WRITE,
+                                   HTS_BUF(msg)))) &&
+      sandbox_grant_dir_of(&p, StringBuff(opt->cookies_file), HTS_SANDBOX_WRITE,
+                           HTS_BUF(msg)) &&
+      /* a bare WARC name lands in the mirror */
+      (strchr(warc, '/') == NULL ||
+       sandbox_grant_dir_of(&p, warc, HTS_SANDBOX_WRITE, HTS_BUF(msg))) &&
+      (StringLength(opt->path_bin) == 0 ||
+       hts_sandbox_allow(&p, StringBuff(opt->path_bin), HTS_SANDBOX_READ)) &&
+      (StringLength(opt->bundle_dir) == 0 ||
+       hts_sandbox_allow(&p, StringBuff(opt->bundle_dir), HTS_SANDBOX_READ)) &&
+      (StringLength(opt->filelist) == 0 ||
+       hts_sandbox_allow(&p, StringBuff(opt->filelist), HTS_SANDBOX_READ)) &&
+      /* the jar the crawl also loads from the current folder */
+      hts_sandbox_allow(&p, "cookies.txt", HTS_SANDBOX_READ);
+  if (granted)
+    r = hts_sandbox_apply(&p, HTS_BUF(msg));
+  hts_sandbox_free(&p);
+  if (r == HTS_SANDBOX_APPLIED) {
+    hts_log_print(opt, LOG_INFO, "sandbox: the crawl is confined by %s", msg);
+    return HTS_TRUE;
+  }
+  /* A failed apply may have confined the process halfway. */
+  if (!strict && r != HTS_SANDBOX_FAILED) {
+    hts_log_print(opt, LOG_DEBUG, "sandbox: not used: %s", msg);
+    return HTS_TRUE;
+  }
+  hts_log_print(opt, LOG_ERROR, "sandbox: %s", msg);
+  snprintf(opt->state._hts_errmsg, sizeof(opt->state._hts_errmsg),
+           "cannot confine the crawl: %s", msg);
+  return HTS_FALSE;
 }
 
 void hts_resolve_datadir(hts_buf dst, const char *selfpath,
@@ -3193,10 +3208,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     // ------------------------------------------------------------
     opt->state._hts_in_mirror = 1;
     {
-      /* No worker thread runs yet, so every one inherits the sandbox. */
-      const int mirrored = opt->sandbox != HTS_TRUE || engine_sandbox(opt)
-                               ? httpmirror(*url, opt, &completed)
-                               : 0;
+      const int mirrored =
+          engine_sandbox(opt) ? httpmirror(*url, opt, &completed) : 0;
 
       if (mirrored == 0) {
         printf("Error during operation (see log file), site has not been "

@@ -1,5 +1,5 @@
-# Our only OpenBSD build. It compiles the tree and runs the tests of what only
-# OpenBSD has, the pledge and unveil sandbox, not the whole suite.
+# Builds on OpenBSD and runs only the sandbox test, because unveil and pledge
+# exist only there.
 name: openbsd build canary
 
 on:
@@ -30,12 +30,12 @@ jobs:
           release: "7.8"
           copyback: false
           prepare: |
-            pkg_add -I autoconf%2.72 automake%1.17 libtool gmake bash python%3
+            pkg_add -I autoconf%2.72 automake%1.17 autoconf-archive libtool gmake bash python%3
             useradd -m builder
           # Runs under OpenBSD /bin/sh, so no bashisms and no pipefail here.
           run: |
             set -eu
-            # Run as root, a denied write would pass for the wrong reason.
+            # Root would pass a denied write, so run as builder.
             chown -R builder .
             cat >build.sh <<'SH'
             set -eu

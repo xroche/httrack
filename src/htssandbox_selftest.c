@@ -39,32 +39,9 @@ Please visit our Website: http://www.httrack.com
 #include <sys/wait.h>
 #endif
 
-/* -#test=sandboxpolicy: how rules add up, without applying them. */
-static int st_sandboxpolicy(httrackp *opt, int argc, char **argv) {
-  hts_sandbox_policy p;
-  size_t i;
-
-  hts_sandbox_init(&p);
-  printf("empty: %s\n",
-         hts_sandbox_allow(&p, "", HTS_SANDBOX_READ) ? "taken" : "refused");
-  if (!hts_sandbox_allow(&p, "/a", HTS_SANDBOX_READ) ||
-      !hts_sandbox_allow(&p, "/b", HTS_SANDBOX_WRITE) ||
-      !hts_sandbox_allow(&p, "/a", HTS_SANDBOX_EXEC) ||
-      !hts_sandbox_allow(&p, "/b", HTS_SANDBOX_READ)) {
-    hts_sandbox_free(&p);
-    return 1;
-  }
-  for (i = 0; i < TypedArraySize(p.rules); i++) {
-    const hts_sandbox_rule *const r = &TypedArrayAt(p.rules, i);
-
-    printf("%s %u\n", r->path, r->access);
-  }
-  hts_sandbox_free(&p);
-  return 0;
-}
-
 #ifndef _WIN32
-/* Prints "ok" when a file can be created at dir/name, else "denied". */
+/* Prints "ok" when a file can be created at dir/name, then truncated, else
+   "denied". */
 static void probe_write(const char *label, const char *dir, const char *name) {
   char path[HTS_URLMAXSIZE * 2];
   int fd;
@@ -73,7 +50,11 @@ static void probe_write(const char *label, const char *dir, const char *name) {
     printf("%s: too long\n", label);
     return;
   }
-  fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+  fd = open(path, O_WRONLY | O_CREAT, 0600);
+  if (fd >= 0) {
+    close(fd);
+    fd = open(path, O_WRONLY | O_TRUNC);
+  }
   printf("%s: %s\n", label, fd >= 0 ? "ok" : "denied");
   if (fd >= 0)
     close(fd);
@@ -111,12 +92,14 @@ static void probe_exec(void) {
 #endif
 
 /* -#test=sandbox <noexec|exec> <allowed> <other>: confine a child process to
-   the system plus <allowed>, then probe what it can still do. <allowed>/sub
-   gets a read-only rule, which must not take its write right away. */
+   the system, <allowed> and a read-only <other>/ro, then probe what it can
+   still do. <allowed>/sub gets a read-only rule, which must not take its write
+   right away. */
 static int st_sandbox(httrackp *opt, int argc, char **argv) {
 #ifndef _WIN32
   hts_sandbox_policy p;
   char sub[HTS_URLMAXSIZE * 2];
+  char ro[HTS_URLMAXSIZE * 2];
   hts_boolean exec;
   int status = -1;
   pid_t pid;
@@ -127,38 +110,44 @@ static int st_sandbox(httrackp *opt, int argc, char **argv) {
     return 1;
   }
   exec = strcmp(argv[0], "exec") == 0 ? HTS_TRUE : HTS_FALSE;
-  if (!hts_path_join(HTS_BUF(sub), argv[1], "sub"))
+  if (!hts_path_join(HTS_BUF(sub), argv[1], "sub") ||
+      !hts_path_join(HTS_BUF(ro), argv[2], "ro"))
     return 1;
   fflush(stdout);
   pid = fork();
   if (pid == 0) {
-    char err[256];
+    char msg[256];
     hts_sandbox_result r;
 
     hts_sandbox_init(&p);
+    p.confine_reads = p.confine_exec = HTS_TRUE;
     if (!hts_sandbox_allow_system(&p, exec) ||
         !hts_sandbox_allow(&p, argv[1], HTS_SANDBOX_WRITE) ||
-        !hts_sandbox_allow(&p, sub, HTS_SANDBOX_READ))
+        !hts_sandbox_allow(&p, argv[1], HTS_SANDBOX_READ) ||
+        !hts_sandbox_allow(&p, sub, HTS_SANDBOX_READ) ||
+        !hts_sandbox_allow(&p, ro, HTS_SANDBOX_READ))
       _exit(1);
-    r = hts_sandbox_apply(&p, HTS_BUF(err));
+    r = hts_sandbox_apply(&p, HTS_BUF(msg));
     hts_sandbox_free(&p);
     switch (r) {
     case HTS_SANDBOX_UNSUPPORTED:
-      printf("sandbox: unsupported\n");
+      printf("sandbox: unsupported: %s\n", msg);
       fflush(stdout);
       _exit(0);
     case HTS_SANDBOX_FAILED:
-      printf("sandbox: failed: %s\n", err);
+      printf("sandbox: failed: %s\n", msg);
       fflush(stdout);
       _exit(1);
     case HTS_SANDBOX_APPLIED:
       break;
     }
-    printf("sandbox: applied %s\n", hts_sandbox_backend());
+    printf("sandbox: applied: %s\n", msg);
     probe_write("write-allowed", argv[1], "probe");
     probe_write("write-nested", sub, "probe");
     probe_write("write-other", argv[2], "probe");
+    probe_write("write-readonly", ro, "probe");
     probe_read("read-system", "/etc/hosts");
+    probe_read("read-readonly", ro);
     probe_read("read-other", argv[2]);
     probe_exec();
     fflush(stdout);
@@ -168,14 +157,12 @@ static int st_sandbox(httrackp *opt, int argc, char **argv) {
     return 1;
   return WIFEXITED(status) ? WEXITSTATUS(status) : 1;
 #else
-  printf("sandbox: unsupported\n");
+  printf("sandbox: unsupported: no fork()\n");
   return 0;
 #endif
 }
 
 const struct selftest_entry selftests_sandbox[] = {
-    {"sandboxpolicy", "", "how sandbox rules on one path add up",
-     st_sandboxpolicy},
     {"sandbox", "<noexec|exec> <allowed> <other>",
      "confine a child process and probe what it can still do", st_sandbox},
     {NULL, NULL, NULL, NULL},

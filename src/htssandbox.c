@@ -42,6 +42,7 @@ Please visit our Website: http://www.httrack.com
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 /* The Android app runs the engine on a thread of its own process, which its
    own sandbox already confines. */
@@ -60,12 +61,13 @@ Please visit our Website: http://www.httrack.com
 #include <fcntl.h>
 #include <stdint.h>
 #include <sys/prctl.h>
-#include <sys/stat.h>
 #include <unistd.h>
 #endif
 
 #ifdef HTS_SANDBOX_PLEDGE
 #include <limits.h>
+#include <pthread.h>
+#include <pthread_np.h>
 #include <unistd.h>
 #endif
 
@@ -79,12 +81,54 @@ void hts_sandbox_free(hts_sandbox_policy *p) {
   TypedArrayFree(p->rules);
 }
 
+#if defined(HTS_SANDBOX_LANDLOCK) || defined(HTS_SANDBOX_PLEDGE)
+/* Is path the same file as st? */
+static hts_boolean same_file(const char *path, const struct stat *st) {
+  struct stat other;
+
+  return stat(path, &other) == 0 && other.st_dev == st->st_dev &&
+                 other.st_ino == st->st_ino
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
+/* Is path the root folder, or a folder holding the home folder? */
+static hts_boolean holds_root_or_home(const char *path) {
+  char home[HTS_URLMAXSIZE * 2];
+  const char *const env = getenv("HOME");
+  struct stat st;
+  char *slash;
+
+  if (stat(path, &st) != 0)
+    return HTS_FALSE;
+  if (same_file("/", &st))
+    return HTS_TRUE;
+  if (env == NULL || env[0] != '/' || !hts_buf_try_cpy(HTS_BUF(home), env))
+    return HTS_FALSE;
+  /* Walk up from the home folder; the root was checked above. */
+  while ((slash = strrchr(home, '/')) != NULL && slash != home) {
+    if (slash[1] != '\0' && same_file(home, &st))
+      return HTS_TRUE;
+    *slash = '\0';
+  }
+  return HTS_FALSE;
+}
+#else
+static hts_boolean holds_root_or_home(const char *path) {
+  (void) path;
+  return HTS_FALSE;
+}
+#endif
+
 hts_boolean hts_sandbox_allow(hts_sandbox_policy *p, const char *path,
                               hts_sandbox_access access) {
   hts_sandbox_rule rule;
   size_t i;
 
   if (path == NULL || path[0] == '\0')
+    return HTS_FALSE;
+  if ((access & HTS_SANDBOX_WRITE) == HTS_SANDBOX_WRITE &&
+      holds_root_or_home(path))
     return HTS_FALSE;
   for (i = 0; i < TypedArraySize(p->rules); i++) {
     if (strcmp(TypedArrayAt(p->rules, i).path, path) == 0) {
@@ -105,7 +149,6 @@ hts_boolean hts_sandbox_allow(hts_sandbox_policy *p, const char *path,
 
 hts_boolean hts_sandbox_allow_system(hts_sandbox_policy *p,
                                      hts_boolean run_programs) {
-  /* Folders a distribution keeps its programs and libraries in. */
   static const char *const code[] = {"/usr",
                                      "/lib",
                                      "/lib32",
@@ -119,16 +162,17 @@ hts_boolean hts_sandbox_allow_system(hts_sandbox_policy *p,
                                      "/home/linuxbrew/.linuxbrew"};
   /* A file rule follows its symbolic link, so /etc/resolv.conf also grants
      the resolver's file under /run. */
-  static const char *const data[] = {"/etc",
-                                     "/etc/resolv.conf",
-                                     "/etc/hosts",
-                                     "/var/lib/ca-certificates",
-                                     "/proc/sys/net/mptcp",
-                                     "/dev/urandom"};
+  static const char *const data[] = {
+      "/etc", "/etc/resolv.conf", "/var/lib/ca-certificates", "/dev/urandom"};
   static const char *const cert_vars[] = {"SSL_CERT_FILE", "SSL_CERT_DIR"};
-  const char *tmpdir = getenv("TMPDIR");
   size_t i;
 
+  /* tmpfile() uses /tmp whatever TMPDIR says. */
+  if (!hts_sandbox_allow(p, "/tmp", HTS_SANDBOX_WRITE) ||
+      !hts_sandbox_allow(p, "/dev/null", HTS_SANDBOX_WRITE))
+    return HTS_FALSE;
+  if (!p->confine_reads && !p->confine_exec)
+    return HTS_TRUE;
   for (i = 0; i < sizeof(code) / sizeof(code[0]); i++) {
     if (!hts_sandbox_allow(p, code[i],
                            run_programs ? HTS_SANDBOX_EXEC : HTS_SANDBOX_READ))
@@ -144,13 +188,6 @@ hts_boolean hts_sandbox_allow_system(hts_sandbox_policy *p,
     if (v != NULL && v[0] != '\0' && !hts_sandbox_allow(p, v, HTS_SANDBOX_READ))
       return HTS_FALSE;
   }
-  /* tmpfile() uses /tmp whatever TMPDIR says. */
-  if (!hts_sandbox_allow(p, "/tmp", HTS_SANDBOX_WRITE) ||
-      !hts_sandbox_allow(p, "/dev/null", HTS_SANDBOX_WRITE))
-    return HTS_FALSE;
-  if (tmpdir != NULL && tmpdir[0] != '\0' &&
-      !hts_sandbox_allow(p, tmpdir, HTS_SANDBOX_WRITE))
-    return HTS_FALSE;
   return HTS_TRUE;
 }
 
@@ -180,44 +217,42 @@ static hts_boolean errno_is_absent(int err) {
    LANDLOCK_ACCESS_FS_REMOVE_FILE | LANDLOCK_ACCESS_FS_MAKE_DIR |              \
    LANDLOCK_ACCESS_FS_MAKE_REG | LANDLOCK_ACCESS_FS_MAKE_SYM |                 \
    LANDLOCK_ACCESS_FS_REFER | LANDLOCK_ACCESS_FS_TRUNCATE)
-/* The only rights a rule on a file, not a folder, may carry. */
+/* The rights the kernel accepts in a rule on a file rather than a folder. */
 #define LL_FILE                                                                \
   (LANDLOCK_ACCESS_FS_EXECUTE | LANDLOCK_ACCESS_FS_WRITE_FILE |                \
    LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_TRUNCATE |                \
    LANDLOCK_ACCESS_FS_IOCTL_DEV)
-/* Every right of ABI 1. Device files, sockets and pipes stay denied. */
-#define LL_ABI1                                                                \
-  (LANDLOCK_ACCESS_FS_EXECUTE | LANDLOCK_ACCESS_FS_WRITE_FILE |                \
-   LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_READ_DIR |                \
-   LANDLOCK_ACCESS_FS_REMOVE_DIR | LANDLOCK_ACCESS_FS_REMOVE_FILE |            \
-   LANDLOCK_ACCESS_FS_MAKE_CHAR | LANDLOCK_ACCESS_FS_MAKE_DIR |                \
-   LANDLOCK_ACCESS_FS_MAKE_REG | LANDLOCK_ACCESS_FS_MAKE_SOCK |                \
-   LANDLOCK_ACCESS_FS_MAKE_FIFO | LANDLOCK_ACCESS_FS_MAKE_BLOCK |              \
-   LANDLOCK_ACCESS_FS_MAKE_SYM)
+/* Every right that changes the file system. Device files, sockets and pipes
+   are never granted. */
+#define LL_CHANGE                                                              \
+  (LL_WRITE | LANDLOCK_ACCESS_FS_MAKE_CHAR | LANDLOCK_ACCESS_FS_MAKE_SOCK |    \
+   LANDLOCK_ACCESS_FS_MAKE_FIFO | LANDLOCK_ACCESS_FS_MAKE_BLOCK)
 
-/* The rights the running kernel can enforce, or 0 without Landlock. */
-static uint64_t landlock_handled(int *abi_out) {
+/* The Landlock ABI of the running kernel, or 0 without Landlock. */
+static int landlock_abi(void) {
   const long abi = syscall(__NR_landlock_create_ruleset, NULL, (size_t) 0,
                            (uint32_t) LANDLOCK_CREATE_RULESET_VERSION);
-  uint64_t fs = LL_ABI1;
 
-  *abi_out = abi > 0 ? (int) abi : 0;
-  if (abi < 1)
-    return 0;
-  if (abi >= 2)
-    fs |= LANDLOCK_ACCESS_FS_REFER;
-  if (abi >= 3)
-    fs |= LANDLOCK_ACCESS_FS_TRUNCATE;
-  if (abi >= 5)
-    fs |= LANDLOCK_ACCESS_FS_IOCTL_DEV;
+  return abi > 0 ? (int) abi : 0;
+}
+
+/* The rights p confines, which are the only ones the kernel then checks. */
+static uint64_t landlock_handled(const hts_sandbox_policy *p, int abi) {
+  uint64_t fs = LL_CHANGE;
+
+  if (p->confine_reads) {
+    fs |= LL_READ;
+    if (abi >= 5)
+      fs |= LANDLOCK_ACCESS_FS_IOCTL_DEV;
+  }
+  if (p->confine_exec)
+    fs |= LANDLOCK_ACCESS_FS_EXECUTE;
   return fs;
 }
 
 static uint64_t landlock_rights(unsigned int access) {
-  uint64_t r = 0;
+  uint64_t r = LL_READ;
 
-  if ((access & HTS_SANDBOX_READ) != 0)
-    r |= LL_READ;
   if ((access & HTS_SANDBOX_WRITE) == HTS_SANDBOX_WRITE)
     r |= LL_WRITE;
   if ((access & HTS_SANDBOX_EXEC) == HTS_SANDBOX_EXEC)
@@ -225,9 +260,9 @@ static uint64_t landlock_rights(unsigned int access) {
   return r;
 }
 
-/* Adds one rule to the ruleset. HTS_FALSE leaves why in err. */
+/* Adds one rule to the ruleset. HTS_FALSE leaves why in msg. */
 static hts_boolean landlock_add(int ruleset, uint64_t handled,
-                                const hts_sandbox_rule *rule, hts_buf err) {
+                                const hts_sandbox_rule *rule, hts_buf msg) {
   struct landlock_path_beneath_attr pb;
   struct stat st;
   char errbuf[HTS_STRERROR_SIZE];
@@ -237,7 +272,7 @@ static hts_boolean landlock_add(int ruleset, uint64_t handled,
   if (fd < 0) {
     if (errno_is_absent(errno))
       return HTS_TRUE;
-    hts_buf_printf_clip(err, "cannot open %s: %s", rule->path,
+    hts_buf_printf_clip(msg, "cannot open %s: %s", rule->path,
                         hts_strerror(errno, HTS_BUF(errbuf)));
     return HTS_FALSE;
   }
@@ -246,11 +281,12 @@ static hts_boolean landlock_add(int ruleset, uint64_t handled,
   pb.allowed_access = landlock_rights(rule->access) & handled;
   if (fstat(fd, &st) == 0 && !S_ISDIR(st.st_mode))
     pb.allowed_access &= LL_FILE;
+  /* A read rule means nothing when reads are not confined. */
   rc = pb.allowed_access == 0 ? 0
                               : syscall(__NR_landlock_add_rule, ruleset,
                                         LANDLOCK_RULE_PATH_BENEATH, &pb, 0);
   if (rc != 0) {
-    hts_buf_printf_clip(err, "cannot allow %s: %s", rule->path,
+    hts_buf_printf_clip(msg, "cannot allow %s: %s", rule->path,
                         hts_strerror(errno, HTS_BUF(errbuf)));
   }
   close(fd);
@@ -258,17 +294,25 @@ static hts_boolean landlock_add(int ruleset, uint64_t handled,
 }
 
 static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
-                                           hts_buf err) {
+                                           hts_buf msg) {
   struct landlock_ruleset_attr attr;
   char errbuf[HTS_STRERROR_SIZE];
-  int abi;
   int ruleset;
   size_t i;
-  const uint64_t handled = landlock_handled(&abi);
+  const int abi = landlock_abi();
+  const uint64_t handled = landlock_handled(p, abi);
 
-  /* ENOSYS or EOPNOTSUPP: built without Landlock, or off at boot. */
-  if (handled == 0)
+  if (syscall(SYS_gettid) != getpid()) {
+    hts_buf_cpy(msg, "the engine does not run on the main thread");
     return HTS_SANDBOX_UNSUPPORTED;
+  }
+  /* ABI 0: no Landlock in the kernel, or off at boot. Before ABI 3, Landlock
+     cannot stop a truncate outside the rules. */
+  if (abi < 3) {
+    hts_buf_printf_clip(msg, "the kernel has Landlock ABI %d, and 3 is needed",
+                        abi);
+    return HTS_SANDBOX_UNSUPPORTED;
+  }
   memset(&attr, 0, sizeof(attr));
   attr.handled_access_fs = handled;
 #ifdef LANDLOCK_SCOPE_SIGNAL
@@ -278,42 +322,30 @@ static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
   ruleset = (int) syscall(__NR_landlock_create_ruleset, &attr, sizeof(attr),
                           (uint32_t) 0);
   if (ruleset < 0) {
-    hts_buf_printf_clip(err, "cannot create the Landlock ruleset: %s",
+    hts_buf_printf_clip(msg, "cannot create the Landlock ruleset: %s",
                         hts_strerror(errno, HTS_BUF(errbuf)));
     return HTS_SANDBOX_FAILED;
   }
   for (i = 0; i < TypedArraySize(p->rules); i++) {
-    if (!landlock_add(ruleset, handled, &TypedArrayNth(p->rules, i), err)) {
+    /* Nothing is enforced yet, so the process is unchanged. */
+    if (!landlock_add(ruleset, handled, &TypedArrayNth(p->rules, i), msg)) {
       close(ruleset);
-      return HTS_SANDBOX_FAILED;
+      return HTS_SANDBOX_UNSUPPORTED;
     }
   }
   if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0 ||
       syscall(__NR_landlock_restrict_self, ruleset, (uint32_t) 0) != 0) {
-    hts_buf_printf_clip(err, "cannot enforce the Landlock ruleset: %s",
+    hts_buf_printf_clip(msg, "cannot enforce the Landlock ruleset: %s",
                         hts_strerror(errno, HTS_BUF(errbuf)));
     close(ruleset);
     return HTS_SANDBOX_FAILED;
   }
   close(ruleset);
+  hts_buf_printf_clip(msg, "Landlock ABI %d", abi);
   return HTS_SANDBOX_APPLIED;
 }
 
-const char *hts_sandbox_backend(void) { return "landlock"; }
-
 #elif defined(HTS_SANDBOX_PLEDGE)
-
-/* Does p let the process start a program? */
-static hts_boolean policy_runs_programs(const hts_sandbox_policy *p) {
-  size_t i;
-
-  for (i = 0; i < TypedArraySize(p->rules); i++) {
-    if ((TypedArrayNth(p->rules, i).access & HTS_SANDBOX_EXEC) ==
-        HTS_SANDBOX_EXEC)
-      return HTS_TRUE;
-  }
-  return HTS_FALSE;
-}
 
 /* Is path at or below dir, both canonical? */
 static hts_boolean path_is_below(const char *path, const char *dir) {
@@ -326,74 +358,122 @@ static hts_boolean path_is_below(const char *path, const char *dir) {
              : HTS_FALSE;
 }
 
-/* The canonical form of a path, or the path itself when it is missing. */
-static void canonical(const char *path, char dst[PATH_MAX]) {
-  if (realpath(path, dst) == NULL)
-    strclipbuff(dst, PATH_MAX, path);
+/* Frees the n canonical paths of real, then real itself. */
+static void free_paths(char **real, size_t n) {
+  size_t i;
+
+  for (i = 0; i < n; i++)
+    freet(real[i]);
+  freet(real);
 }
 
 static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
-                                           hts_buf err) {
-  const hts_boolean exec = policy_runs_programs(p);
-  /* proc: without it, a fork() kills the process rather than failing. */
-  const char *const promises =
-      exec ? "stdio rpath wpath cpath fattr inet dns proc exec"
-           : "stdio rpath wpath cpath fattr inet dns proc";
+                                           hts_buf msg) {
+  const size_t n = TypedArraySize(p->rules);
+  hts_boolean exec = HTS_FALSE;
   char errbuf[HTS_STRERROR_SIZE];
+  char **real;
   size_t i, j;
 
-  for (i = 0; i < TypedArraySize(p->rules); i++) {
-    const hts_sandbox_rule *const rule = &TypedArrayNth(p->rules, i);
-    char self[PATH_MAX];
+  if (pthread_main_np() != 1) {
+    hts_buf_cpy(msg, "the engine does not run on the main thread");
+    return HTS_SANDBOX_UNSUPPORTED;
+  }
+  /* Resolved before the first unveil() hides them. NULL: missing, skipped. */
+  real = calloct(n + 1, sizeof(*real));
+  if (real == NULL) {
+    hts_buf_cpy(msg, "out of memory");
+    return HTS_SANDBOX_FAILED;
+  }
+  for (i = 0; i < n; i++) {
+    char buf[PATH_MAX];
+
+    if (realpath(TypedArrayNth(p->rules, i).path, buf) != NULL &&
+        (real[i] = strdupt(buf)) == NULL) {
+      free_paths(real, n);
+      hts_buf_cpy(msg, "out of memory");
+      return HTS_SANDBOX_FAILED;
+    }
+  }
+  for (i = 0; i < n; i++) {
     char perms[8];
-    unsigned int access = rule->access;
+    unsigned int access = TypedArrayNth(p->rules, i).access;
 
-    /* unveil() lets the deepest path win, Landlock adds them up: add up the
-       parents here so both read a policy the same way. */
-    canonical(rule->path, self);
-    for (j = 0; j < TypedArraySize(p->rules); j++) {
-      char other[PATH_MAX];
-
-      canonical(TypedArrayNth(p->rules, j).path, other);
-      if (path_is_below(self, other))
+    if (real[i] == NULL)
+      continue;
+    /* unveil() lets the deepest path win but Landlock adds rules up, so add
+       up the parents here. */
+    for (j = 0; j < n; j++) {
+      if (real[j] != NULL && path_is_below(real[i], real[j]))
         access |= TypedArrayNth(p->rules, j).access;
     }
     strcpybuff(perms, "r");
+    if (!p->confine_exec)
+      strcatbuff(perms, "x");
     if ((access & HTS_SANDBOX_WRITE) == HTS_SANDBOX_WRITE)
       strcatbuff(perms, "wc");
-    if ((access & HTS_SANDBOX_EXEC) == HTS_SANDBOX_EXEC)
-      strcatbuff(perms, "x");
-    if (unveil(rule->path, perms) != 0 && !errno_is_absent(errno)) {
-      hts_buf_printf_clip(err, "cannot unveil %s: %s", rule->path,
+    if ((access & HTS_SANDBOX_EXEC) == HTS_SANDBOX_EXEC) {
+      if (p->confine_exec)
+        strcatbuff(perms, "x");
+      exec = HTS_TRUE;
+    }
+    if (unveil(real[i], perms) != 0 && !errno_is_absent(errno)) {
+      hts_buf_printf_clip(msg, "cannot unveil %s: %s", real[i],
+                          hts_strerror(errno, HTS_BUF(errbuf)));
+      free_paths(real, n);
+      return HTS_SANDBOX_FAILED;
+    }
+  }
+  free_paths(real, n);
+  /* What p does not confine stays open everywhere. */
+  if (!p->confine_reads || !p->confine_exec) {
+    const char *const root = !p->confine_reads && !p->confine_exec ? "rx"
+                             : !p->confine_reads                   ? "r"
+                                                                   : "x";
+
+    if (unveil("/", root) != 0) {
+      hts_buf_printf_clip(msg, "cannot unveil /: %s",
                           hts_strerror(errno, HTS_BUF(errbuf)));
       return HTS_SANDBOX_FAILED;
     }
   }
-  if (unveil(NULL, NULL) != 0 ||
-      pledge(promises, exec ? promises : NULL) != 0) {
-    hts_buf_printf_clip(err, "cannot pledge: %s",
+  if (unveil(NULL, NULL) != 0) {
+    hts_buf_printf_clip(msg, "cannot lock unveil: %s",
                         hts_strerror(errno, HTS_BUF(errbuf)));
     return HTS_SANDBOX_FAILED;
+  }
+  if (p->restrict_syscalls) {
+    /* proc: without it, a fork() kills the process rather than failing. tty:
+       the progress display reads the terminal size. A program -V starts
+       loses every unveil, so it is not held to the paths. */
+    const char *const promises =
+        exec ? "stdio rpath wpath cpath fattr inet dns tty proc exec"
+             : "stdio rpath wpath cpath fattr inet dns tty proc";
+
+    if (pledge(promises, NULL) != 0) {
+      hts_buf_printf_clip(msg, "cannot pledge: %s",
+                          hts_strerror(errno, HTS_BUF(errbuf)));
+      return HTS_SANDBOX_FAILED;
+    }
+    hts_buf_cpy(msg, "unveil and pledge");
+  } else {
+    hts_buf_cpy(msg, "unveil");
   }
   return HTS_SANDBOX_APPLIED;
 }
 
-const char *hts_sandbox_backend(void) { return "pledge"; }
-
 #else
 
 static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
-                                           hts_buf err) {
+                                           hts_buf msg) {
   (void) p;
-  (void) err;
+  hts_buf_cpy(msg, "this system has no sandbox httrack can use");
   return HTS_SANDBOX_UNSUPPORTED;
 }
 
-const char *hts_sandbox_backend(void) { return NULL; }
-
 #endif
 
-hts_sandbox_result hts_sandbox_apply(const hts_sandbox_policy *p, hts_buf err) {
-  hts_buf_cpy(err, "");
-  return sandbox_apply_os(p, err);
+hts_sandbox_result hts_sandbox_apply(const hts_sandbox_policy *p, hts_buf msg) {
+  hts_buf_cpy(msg, "");
+  return sandbox_apply_os(p, msg);
 }

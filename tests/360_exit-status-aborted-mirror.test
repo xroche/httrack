@@ -28,7 +28,8 @@ if printf x >"$probe" 2>/dev/null; then
 fi
 rm -f "$probe"
 
-common=(--quiet --disable-security-limits --robots=0 --retries=2 -c1 --timeout=20)
+# The sandbox would refuse the write through the /dev/full link.
+common=(--quiet --disable-security-limits --robots=0 --retries=2 -c1 --timeout=20 --sandbox=0)
 local_server_start --log "${tmpdir}/server.log"
 
 # Crawl $2 into $tmpdir/$1, leaving httrack's status in $rc, its combined

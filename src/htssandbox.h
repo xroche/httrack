@@ -37,11 +37,12 @@ Please visit our Website: http://www.httrack.com
 #include "htsarrays.h"
 #include "htsbuf.h"
 
-/* What a policy grants below one path. Granting a path twice adds up. */
+/* What a policy grants below one path. WRITE and EXEC include READ, so test
+   them with ==. Granting a path twice adds up. */
 typedef enum hts_sandbox_access {
-  HTS_SANDBOX_READ = 1,  /* read files and list directories */
-  HTS_SANDBOX_WRITE = 3, /* also create, write, rename and remove */
-  HTS_SANDBOX_EXEC = 5   /* also run programs */
+  HTS_SANDBOX_READ = 1,                     /* read files, list folders */
+  HTS_SANDBOX_WRITE = HTS_SANDBOX_READ | 2, /* also create, write, remove */
+  HTS_SANDBOX_EXEC = HTS_SANDBOX_READ | 4   /* also run programs */
 } hts_sandbox_access;
 
 typedef struct hts_sandbox_rule {
@@ -49,45 +50,47 @@ typedef struct hts_sandbox_rule {
   unsigned int access; /* hts_sandbox_access bits */
 } hts_sandbox_rule;
 
-/* Everything outside the rules is denied once the policy is applied. */
+/* Writes outside the rules are denied once the policy is applied, and so are
+   reads and programs when the policy confines them too. */
 typedef struct hts_sandbox_policy {
   TypedArray(hts_sandbox_rule) rules;
+  hts_boolean confine_reads; /* deny reads outside the rules? */
+  hts_boolean confine_exec;  /* deny programs outside EXEC rules? */
+  /* Also forbid the system calls a crawl does not need? On OpenBSD such a
+     call then kills the process rather than failing. */
+  hts_boolean restrict_syscalls;
 } hts_sandbox_policy;
 
 typedef enum hts_sandbox_result {
   HTS_SANDBOX_APPLIED,     /* the process is confined */
-  HTS_SANDBOX_UNSUPPORTED, /* no mechanism here: nothing changed */
-  HTS_SANDBOX_FAILED       /* setup failed: see the message */
+  HTS_SANDBOX_UNSUPPORTED, /* nothing changed */
+  HTS_SANDBOX_FAILED       /* setup failed, maybe halfway: do not go on */
 } hts_sandbox_result;
 
-/* Empties p: no path granted. Without an HTS_SANDBOX_EXEC rule, no program
-   may run. */
+/* Empties p: nothing confined but writes, and no path granted. */
 void hts_sandbox_init(hts_sandbox_policy *p);
 
-/* Releases what p holds. p may be applied before it is freed. */
+/* Releases what p holds. The applied sandbox does not depend on p. */
 void hts_sandbox_free(hts_sandbox_policy *p);
 
-/* Grants access below path. Returns HTS_FALSE when path is empty or memory
-   runs out. A path missing at apply time is skipped. */
+/* Grants access below path, which is skipped at apply time when missing.
+   Returns HTS_FALSE when path is empty, when memory runs out, or when a
+   write grant would cover the root or the home folder. */
 HTS_CHECK_RESULT hts_boolean hts_sandbox_allow(hts_sandbox_policy *p,
                                                const char *path,
                                                hts_sandbox_access access);
 
-/* Grants what every confined process needs: the system libraries, /etc and
-   the CA store for reading, /dev/null and the temporary directory for
-   writing. With run_programs, the system programs may run too. Returns
+/* Grants /dev/null and /tmp for writing. When p confines reads or programs,
+   also grants the system libraries, /etc and the CA store for reading, and
+   with run_programs the system programs. Set those flags first. Returns
    HTS_FALSE when memory runs out. */
 HTS_CHECK_RESULT hts_boolean hts_sandbox_allow_system(hts_sandbox_policy *p,
                                                       hts_boolean run_programs);
 
-/* Confines the calling thread, and every thread and process it starts later,
-   to p. It cannot be undone, and threads already running keep their rights,
-   so call it before starting any. On HTS_SANDBOX_FAILED, err holds why. */
+/* Confines the whole process to p, for good. It must run on the main thread
+   before any other thread starts. msg receives the mechanism on
+   HTS_SANDBOX_APPLIED, and the reason otherwise. */
 HTS_CHECK_RESULT hts_sandbox_result
-hts_sandbox_apply(const hts_sandbox_policy *p, hts_buf err);
-
-/* The mechanism hts_sandbox_apply() uses here, such as "landlock", or NULL
-   when this build has none. The running kernel may still lack it. */
-HTS_CHECK_RESULT const char *hts_sandbox_backend(void);
+hts_sandbox_apply(const hts_sandbox_policy *p, hts_buf msg);
 
 #endif

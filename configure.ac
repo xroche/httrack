@@ -609,7 +609,7 @@ AS_IF([test x"$mptcp_platform" = x"no"],
 	[AC_MSG_RESULT([$mptcp_have (requested)])])
 # MPTCP_INFO tells a negotiated connection from one that fell back to plain TCP.
 AC_CHECK_HEADERS([linux/mptcp.h])
-# --sandbox confines the crawl with Landlock where the kernel has it.
+# The sandbox uses Landlock when the header exists.
 AC_CHECK_HEADERS([linux/landlock.h])
 
 ## The header can exist while backtrace() lives in another library (Termux's

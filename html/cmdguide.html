@@ -361,13 +361,14 @@ each server's certificate and host name against the system CA store, so a
 connection that fails the check is refused. It is not available on Windows
 yet.</p>
 
-<p>Add <tt>--sandbox</tt> (<tt>-@s</tt>) to limit what a crawl can touch on
-your disk. The crawl can then write only in its project folders and in the
-temporary folder, and it can read only system files and the files its options
-name. A <tt>-V</tt> command runs inside the same limits, and can start only
-programs installed in the system folders. This uses Landlock on Linux and
-pledge with unveil on OpenBSD. On other systems, and on a Linux kernel without
-Landlock, the option logs a warning and the crawl runs as before.</p>
+<p>A crawl can write only in its project folders and in <tt>/tmp</tt>. This
+uses Landlock on Linux and unveil on OpenBSD, and other systems run the crawl
+as before. A crawl with <tt>-V</tt> is not confined, because its command may
+write anywhere. Add <tt>--sandbox</tt> (<tt>-@s</tt>) to also limit reads to
+the system folders and the files the options name, and to refuse to crawl when
+the system cannot confine it. Its <tt>-V</tt> command can then start only
+programs from the system folders, and on Linux it can write only where the
+crawl can. Add <tt>--sandbox=0</tt> to turn all of this off.</p>
 
 <h3 id="update">9. Update and cache</h3>
 

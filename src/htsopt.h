@@ -674,7 +674,8 @@ struct httrackp {
   hts_boolean html_tree_new;   /**< path_html did not exist at start. Live
                                     state. Tail: ABI */
   hts_tristate sandbox; /**< confine the crawl to its own folders (--sandbox).
-                             HTS_DEFAULT: off. Tail: ABI */
+                             HTS_DEFAULT: writes only, where possible. Tail:
+                             ABI */
 };
 
 /** Running statistics for a mirror. */
