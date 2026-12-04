@@ -702,9 +702,8 @@ static int savename_collision_next(hts_buf save, const httrackp *opt,
 
 /* Is link I the one url_savename() is naming? */
 static hts_boolean savename_same_link(const httrackp *opt, int i,
-                                      const char *normadr,
-                                      const char *normfil) {
-  return normadr[0] != '\0' && hts_streq_ci(heap_at(opt, i)->adr, normadr) &&
+                                      const char *adr, const char *normfil) {
+  return adr[0] != '\0' && hts_streq_ci(heap_at(opt, i)->adr, adr) &&
          strcmp(heap_at(opt, i)->fil, normfil) == 0;
 }
 
@@ -713,7 +712,7 @@ static hts_boolean savename_same_link(const httrackp *opt, int i,
    Set *SAME when the walk ended on this link's name, *LAST to the last suffix
    tried. Return the number of steps. */
 static int savename_walk(hts_buf save, const httrackp *opt, hash_struct *hash,
-                         const char *normadr, const char *normfil, int max_char,
+                         const char *adr, const char *normfil, int max_char,
                          char kind, hts_boolean jump, int *last,
                          hts_boolean *same, hts_boolean *regular) {
   int steps = 0;
@@ -726,7 +725,7 @@ static int savename_walk(hts_buf save, const httrackp *opt, hash_struct *hash,
     i = hash_read(hash, save.p, NULL, HASH_STRUCT_FILENAME);
     if (i < 0)
       break;
-    if (savename_same_link(opt, i, normadr, normfil)) {
+    if (savename_same_link(opt, i, adr, normfil)) {
       /* keep its name, whatever its case */
       if (strcmp(heap_at(opt, i)->sav, save.p) != 0)
         strlcpybuff(save.p, heap_at(opt, i)->sav, save.size);
@@ -2098,7 +2097,7 @@ int url_savename(lien_adrfilsave *const afs,
   if (opt->liens != NULL) {
     const int i = hash_read(hash, afs->save, NULL, HASH_STRUCT_FILENAME);
 
-    if (i >= 0 && savename_same_link(opt, i, normadr, normfil)) {
+    if (i >= 0 && savename_same_link(opt, i, adr_complete, normfil)) {
       /* the same link: keep its name, whatever its case */
       if (strcmp(heap_at(opt, i)->sav, afs->save) != 0)
         strcpybuff(afs->save, heap_at(opt, i)->sav);
@@ -2106,7 +2105,7 @@ int url_savename(lien_adrfilsave *const afs,
       /* the naming mode, which decides each name the walk tries */
       const char kind = (char) ('0' + opt->savename_83);
       /* A jump must not pass a name this link already holds. */
-      const int owner = hash_savename_owner(hash, normadr, normfil);
+      const int owner = hash_savename_owner(hash, adr_complete, normfil);
       char BIGSTK first[HTS_URLMAXSIZE * 2];
       /* -2 means several names may be this link's, so walk name by name. */
       hts_boolean jump = owner != -2 ? HTS_TRUE : HTS_FALSE;
@@ -2115,8 +2114,9 @@ int url_savename(lien_adrfilsave *const afs,
       int last = 0, steps, s;
 
       strcpybuff(first, afs->save);
-      steps = savename_walk(HTS_BUF(afs->save), opt, hash, normadr, normfil,
-                            max_char, kind, jump, &last, &same, &regular);
+      steps =
+          savename_walk(HTS_BUF(afs->save), opt, hash, adr_complete, normfil,
+                        max_char, kind, jump, &last, &same, &regular);
       if (owner >= 0 && !same) {
         const char *const name = heap_at(opt, owner)->sav;
         const int j = hash_read(hash, name, NULL, HASH_STRUCT_FILENAME);
@@ -2126,9 +2126,11 @@ int url_savename(lien_adrfilsave *const afs,
           strcpybuff(afs->save, first);
           jump = HTS_FALSE;
           regular = HTS_TRUE;
-          steps = savename_walk(HTS_BUF(afs->save), opt, hash, normadr, normfil,
-                                max_char, kind, jump, &last, &same, &regular);
-        } else if (j >= 0 && savename_same_link(opt, j, normadr, normfil) &&
+          steps = savename_walk(HTS_BUF(afs->save), opt, hash, adr_complete,
+                                normfil, max_char, kind, jump, &last, &same,
+                                &regular);
+        } else if (j >= 0 &&
+                   savename_same_link(opt, j, adr_complete, normfil) &&
                    savename_walk_skipped(opt, max_char, first, last, name)) {
           /* a walk name by name would have stopped there */
           strcpybuff(afs->save, heap_at(opt, j)->sav);

@@ -689,8 +689,9 @@ static int st_savename_collide(httrackp *opt, int argc, char **argv) {
 /* Replays url_savename() calls and checks that each name is the one a walk
    name by name gives, whatever jumps earlier calls recorded. */
 static int st_savename_sequence(httrackp *opt, int argc, char **argv) {
-  /* A step "host path=name" names a link, "!host path name" records one as is
-     and "@N" switches the 8.3 mode. FLAGS hold the 8.3 mode | urlhack << 2. */
+  /* A step "host path=name" names a link, "!host path name [fhost fpath]"
+     records one as is, with an optional address it was redirected from, and
+     "@N" switches the 8.3 mode. FLAGS hold the 8.3 mode | urlhack << 2. */
   static const struct {
     int flags;
     const char *const steps[10];
@@ -775,6 +776,24 @@ static int st_savename_sequence(httrackp *opt, int argc, char **argv) {
       {4,
        {"www.www.e /a.html=www.www.e/a.html",
         "www.www.e /a.html=www.www.e/a.html"}},
+      /* and when it was redirected, with or without the trailing slash */
+      {0,
+       {"!new.com /b.html new.com/b.html x@https:abc /a.html",
+        "x@https:abc /a.html=new.com/b.html"}},
+      {0,
+       {"!new.com /b.html new.com/b.html x@https:abc /a/",
+        "x@https:abc /a=new.com/b.html"}},
+      /* a login host keeps its name whatever its case */
+      {0,
+       {"u@example.com /a.html=example.com/a.html",
+        "u@EXAMPLE.com /a.html=example.com/a.html"}},
+      /* and its fingerprint owner */
+      {0,
+       {"u@EXAMPLE.com /A-01.HTML=example.com/A-01.HTML",
+        "u@EXAMPLE.com /A-01.html=example.com/A-2.html",
+        "!u@EXAMPLE.com /A-01.html example.com/a-01_10.php",
+        "u@EXAMPLE.com /a-01.html=example.com/a-3.html",
+        "u@example.com /A-01.html=example.com/A-2.html"}},
   };
 
   const hts_savename_83 mode = opt->savename_83;
@@ -809,8 +828,11 @@ static int st_savename_sequence(httrackp *opt, int argc, char **argv) {
         continue;
       }
       if (step[0] == '!') {
-        assertf(sscanf(step + 1, "%63s %63s %63s", adr, fil, name) == 3);
-        assertf(hts_record_link(opt, adr, fil, name, "", "", NULL));
+        char fadr[64] = "", ffil[64] = "";
+
+        assertf(sscanf(step + 1, "%63s %63s %63s %63s %63s", adr, fil, name,
+                       fadr, ffil) >= 3);
+        assertf(hts_record_link(opt, adr, fil, name, fadr, ffil, NULL));
         continue;
       }
       assertf(sscanf(step, "%63s %63[^=]=%63s", adr, fil, name) == 3);
