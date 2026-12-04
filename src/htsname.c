@@ -2031,8 +2031,8 @@ int url_savename(lien_adrfilsave *const afs,
   if (ext_chg_delayed)
     url_savename_undelay(opt, HTS_BUF(afs->save), ext);
 
-  // rename on collision with another link's name: the lookup above found
-  // any link this URL already is, so the name's holder is another URL
+  // rename on collision: the ADR_PATH lookup at the top of url_savename()
+  // returned any link this URL already is, so the name's holder is another URL
   if (opt->liens != NULL &&
       hash_read(hash, afs->save, NULL, HASH_STRUCT_FILENAME) >= 0) {
     /* the naming mode, which decides each name the walk tries */

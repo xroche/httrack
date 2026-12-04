@@ -673,7 +673,7 @@ static int st_savename_collide(httrackp *opt, int argc, char **argv) {
     }
   }
   /* each name costs a few probes; probing every taken suffix costs count^2/2 */
-  if (rc == 0 && hash.savename_probes > (size_t) count * 8) {
+  if (rc == 0 && hash.savename_probes > (size_t) count * 3) {
     fprintf(stderr, "savename-collide: %d names took %lu probes\n", count,
             (unsigned long) hash.savename_probes);
     rc = 1;
@@ -742,7 +742,7 @@ static int st_savename_sequence(httrackp *opt, int argc, char **argv) {
       {4,
        {"other.org /x.cgi=other.org/x.cgi",
         "wwW.OtheR.orG /x.cgi=other.org/x.cgi"}},
-      /* and one with another scheme, login or "www." */
+      /* and one with a login or "www." */
       {0,
        {"example.com /a.html=example.com/a.html",
         "u@EXAMPLE.com /a.html=example.com/a.html"}},
