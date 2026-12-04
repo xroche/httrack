@@ -95,22 +95,25 @@ static const char *key_host_alias(const hash_struct *hash, const char *adr,
   return canon != NULL ? canon : adr;
 }
 
-/* see htshash.h */
-const char *hash_url_host(const hash_struct *hash, const char *adr) {
+/* Return ADR past its scheme and login, and past "www." when urlhack merges
+   it: the part of a host the link table compares, in any case. */
+static const char *hash_url_host(const hash_struct *hash, const char *adr) {
   return hash->norm_host ? jump_normalized_const(adr)
                          : jump_identification_const(adr);
 }
 
-/* Run hash_url_key() with the host alias and strip keys resolved. */
+/* Run hash_url_key() with the host alias and strip keys resolved. Store the
+   length of the host part in *HOST_LEN. */
 static const char *hash_url_key_(const hash_struct *hash, const char *adr_canon,
-                                 const char *fil, const char *keys,
-                                 hts_buf dst) {
+                                 const char *fil, const char *keys, hts_buf dst,
+                                 size_t *host_len) {
   const char *const adr_norm = hash_url_host(hash, adr_canon);
 
   // copy address
   assertf(adr_norm != NULL);
   /* Clip, because a wire URL feeds this, and a clipped key only collides. */
   (void) hts_buf_cpy_clip(dst, adr_norm);
+  *host_len = strlen(dst.p);
 
   // copy link
   assertf(fil != NULL);
@@ -135,12 +138,13 @@ static hts_boolean hash_has_rules(const hash_struct *hash) {
   return hash->host_alias != NULL || hash->strip_query != NULL;
 }
 
-/* see htshash.h */
-const char *hash_url_key(hash_struct *hash, const char *adr, const char *fil,
-                         hts_buf dst) {
+/* hash_url_key(), also setting *HOST_LEN to the length of the host part. */
+static const char *url_key_split(hash_struct *hash, const char *adr,
+                                 const char *fil, hts_buf dst,
+                                 size_t *host_len) {
   assertf(adr != NULL);
   if (!hash_has_rules(hash)) {
-    return hash_url_key_(hash, adr, fil, NULL, dst);
+    return hash_url_key_(hash, adr, fil, NULL, dst, host_len);
   } else {
     char BIGSTK aliasbuf[HTS_URLMAXSIZE * 2];
     char BIGSTK keybuf[HTS_URLMAXSIZE];
@@ -149,8 +153,16 @@ const char *hash_url_key(hash_struct *hash, const char *adr, const char *fil,
     const char *const keys = hts_query_strip_keys(hash->strip_query, adr_canon,
                                                   fil, HTS_BUF(keybuf));
 
-    return hash_url_key_(hash, adr_canon, fil, keys, dst);
+    return hash_url_key_(hash, adr_canon, fil, keys, dst, host_len);
   }
+}
+
+/* see htshash.h */
+const char *hash_url_key(hash_struct *hash, const char *adr, const char *fil,
+                         hts_buf dst) {
+  size_t host_len;
+
+  return url_key_split(hash, adr, fil, dst, &host_len);
 }
 
 /* Pseudo-key (lien_url structure) hash function */
@@ -160,9 +172,13 @@ key_adrfil_hashes_generic(void *arg, coucal_key_const value, const int former) {
   const lien_url *const lien = (const lien_url *) value;
   const char *const adr = !former ? lien->adr : lien->former_adr;
   const char *const fil = !former ? lien->fil : lien->former_fil;
+  size_t host_len, i;
 
-  return coucal_hash_string(
-      hash_url_key(hash, adr, fil, HTS_BUF(hash->normfil)));
+  (void) url_key_split(hash, adr, fil, HTS_BUF(hash->normfil), &host_len);
+  /* the compare ignores the host's case, so the hash must too */
+  for (i = 0; i < host_len; i++)
+    hash->normfil[i] = (char) hts_tolower((unsigned char) hash->normfil[i]);
+  return coucal_hash_string(hash->normfil);
 }
 
 /* Compare as key_adrfil_equals_generic() with aliases and keys resolved. */
@@ -313,12 +329,9 @@ void hash_init(httrackp *opt, hash_struct *hash, hts_boolean normalized) {
   coucal_set_name(hash->former_adrfil, "hash->former_adrfil");
   /* keys are plain strings, which coucal copies */
   hash->savename_next = coucal_new(0);
-  hash->savename_owner = coucal_new(0);
   hash->savename_probes = 0;
   hts_set_hash_handler(hash->savename_next, opt);
-  hts_set_hash_handler(hash->savename_owner, opt);
   coucal_set_name(hash->savename_next, "hash->savename_next");
-  coucal_set_name(hash->savename_owner, "hash->savename_owner");
 
   /* Case-insensitive comparison ; keys are direct char* filenames */
   coucal_value_set_key_handler(hash->sav,
@@ -364,7 +377,6 @@ void hash_free(hash_struct *hash) {
     coucal_delete(&hash->adrfil);
     coucal_delete(&hash->former_adrfil);
     coucal_delete(&hash->savename_next);
-    coucal_delete(&hash->savename_owner);
     freet(hash->strip_query);
     freet(hash->host_alias);
   }
@@ -440,31 +452,6 @@ int hash_read(const hash_struct * hash, const char *nom1, const char *nom2,
   }
 }
 
-/* KEY matches the host in any case and the path exactly, as url_savename()
-   compares links. */
-static void savename_owner_key(const hash_struct *hash, hts_buf key,
-                               const char *adr, const char *fil) {
-  char BIGSTK low[HTS_URLMAXSIZE * 2];
-  coucal_hashkeys ha, hf;
-
-  strclipbuff(low, sizeof(low), hash_url_host(hash, adr));
-  hts_lowcase(low);
-  ha = coucal_hash_string(low);
-  hf = coucal_hash_string(fil);
-  hts_buf_printf_clip(key, "%x.%x.%x.%x", (unsigned int) ha.hash1,
-                      (unsigned int) ha.hash2, (unsigned int) hf.hash1,
-                      (unsigned int) hf.hash2);
-}
-
-/* see htshash.h */
-int hash_savename_owner(hash_struct *hash, const char *adr, const char *fil) {
-  char key[64];
-  intptr_t value;
-
-  savename_owner_key(hash, HTS_BUF(key), adr, fil);
-  return coucal_read(hash->savename_owner, key, &value) ? (int) value : -1;
-}
-
 /* KEY is KIND followed by NAME lowercased, as the save-name table compares
    names. */
 static void savename_next_key(hts_buf key, char kind, const char *name) {
@@ -493,22 +480,7 @@ void hash_savename_next_set(hash_struct *hash, char kind, const char *name,
 }
 
 // record link lpos in this hash's tables
-void hash_write(hash_struct * hash, size_t lpos) {
-  const lien_url *const link = (*hash->liens)[lpos];
-
-  /* remember if links one url_savename() call could match differ in name */
-  {
-    char key[64];
-    intptr_t prev;
-
-    savename_owner_key(hash, HTS_BUF(key), link->adr, link->fil);
-    if (!coucal_read(hash->savename_owner, key, &prev))
-      coucal_write(hash->savename_owner, key, (intptr_t) lpos);
-    else if (prev >= 0 &&
-             hts_strcasecmp((*hash->liens)[prev]->sav, link->sav) != 0)
-      coucal_write(hash->savename_owner, key, (intptr_t) -2);
-  }
-
+void hash_write(hash_struct *hash, size_t lpos) {
   /* first entry: destination filename (lowercased) */
   coucal_write(hash->sav, (*hash->liens)[lpos]->sav, lpos);
 

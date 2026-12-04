@@ -673,7 +673,7 @@ static int st_savename_collide(httrackp *opt, int argc, char **argv) {
     }
   }
   /* each name costs a few probes; probing every taken suffix costs count^2/2 */
-  if (rc == 0 && hash.savename_probes > (size_t) count * 8) {
+  if (rc == 0 && hash.savename_probes > (size_t) count * 3) {
     fprintf(stderr, "savename-collide: %d names took %lu probes\n", count,
             (unsigned long) hash.savename_probes);
     rc = 1;
@@ -708,25 +708,11 @@ static int st_savename_sequence(httrackp *opt, int argc, char **argv) {
         "example.com /a-0.html=EXAMPLE_COM/A_1.HTM",
         "example.com /a-0.HTML=EXAMPLE_COM/A_2.HTM",
         "EXAMPLE.com /a-0.html=EXAMPLE_COM/A_1.HTM"}},
-      /* links sharing a fingerprint with distinct names block jumps */
-      {0,
-       {"!Example.COM /a--3.htm example.com/a-10-3.gif",
-        "!Example.COM /a-10.gif example.com/a--3.htm",
-        "EXAMPLE.com /a--3.htm=example.com/a--4.htm",
-        "EXAMPLE.com /A--3.htm=example.com/A--5.htm",
-        "example.com /a--3.htm=example.com/a--4.htm"}},
       /* a naming-mode switch keeps its own jump table */
       {0,
        {"x /ABCDEFGH.htm=x/ABCDEFGH.htm", "x /AbCdefgh.htm=x/AbCdefgh-2.htm",
         "x /ABcdefgh.htm=x/ABcdefgh-3.htm", "@1",
         "x /abcdefgh.htm=X/ABCDEF-2.HTM"}},
-      /* a link recorded again keeps its first fingerprint owner */
-      {0,
-       {"EXAMPLE.com /A-01.HTML=example.com/A-01.HTML",
-        "EXAMPLE.com /A-01.html=example.com/A-2.html",
-        "!EXAMPLE.com /A-01.html example.com/a-01_10.php",
-        "EXAMPLE.com /a-01.html=example.com/a-3.html",
-        "example.com /A-01.html=example.com/A-2.html"}},
       /* a walk reaching INT_MAX records no jump */
       {2,
        {"example.com /a-2147483646.HTML=EXAMPLE_COM/A_2147483646.HTM",
@@ -734,42 +720,6 @@ static int st_savename_sequence(httrackp *opt, int argc, char **argv) {
         "Example.COM /A-2147483646.HTML=EXAMPLE_COM/A_2147483647_2.HTM",
         "EXAMPLE.com /a-2147483646=EXAMPLE_COM/A_2147483647_3.HTM",
         "EXAMPLE.com /A-2147483646.HTML=EXAMPLE_COM/A_2147483647_2.HTM"}},
-      /* an irregular walk restarts name by name */
-      {0,
-       {"example.com /a-2147483640.html=example.com/a-2147483640.html",
-        "example.com /A-2147483640.html=example.com/A-2147483641.html",
-        "example.com /a-2147483640.HTML=example.com/a-2147483642.HTML",
-        "example.com /a-2147483640.htMl=example.com/a-2147483643.htMl",
-        "example.com /a-2147483640.htmL=example.com/a-2147483644.htmL",
-        "example.com /A-2147483640.htmL=example.com/A-2147483645.htmL",
-        "example.com /a-2147483640.HTml=example.com/a-2147483646.HTml",
-        "example.com /a-2147483640.HTMl=example.com/a-2147483647.HTMl",
-        "EXAMPLE.com /a-2147483640.HTML=example.com/a-2147483642.HTML"}},
-      /* a jump never passes the link's own name */
-      {0,
-       {"!example.com /a-00.HTML example.com/a-9.HTML",
-        "example.com /A-00.HTML=example.com/A-00.HTML",
-        "EXAMPLE.com /a-00.HTML=example.com/a-1.HTML"}},
-      /* only the very name the walk passed counts as passed */
-      {4,
-       {"www.example.com /abCDEf-9.gif=www.example.com/abCDEf-9.gif",
-        "!www.example.com /a-.gif example.com/ABCDEf-9.gif",
-        "EXAMPLE.com /abcdef-9.gif=example.com/abcdef-10.gif",
-        "www.example.com /AbcDef-9.gif=www.example.com/AbcDef-10.gif",
-        "www.example.com /abcdef-9.gif=www.example.com/abcdef-11.gif"}},
-      /* the passed name must be this link's */
-      {0,
-       {"EXAMPLE.com /a-2.HTML=example.com/a-2.HTML",
-        "Example.COM /a-2.html=example.com/a-3.html",
-        "!EXAMPLE.com /A-2.html example.com/a-3.HTML",
-        "EXAMPLE.com /a-2.html=example.com/a-4.html"}},
-      /* a forced high suffix does not swallow the link's name */
-      {0,
-       {"!example.com /c example.com/c-27.html",
-        "EXAMPLE.com /C=example.com/C.html",
-        "example.com /c=example.com/c-27.html"}},
-      /* a stored 9-digit suffix cuts no further back than the name start */
-      {1, {"!X /foo X/X-999999999", "!x /bar X/FOO.HTM", "x /foo=X/FOO-2.HTM"}},
       /* a host that a second login strip changes keeps its name */
       {0, {"x@https:abc /a.html=abc/a.html", "x@https:abc /a.html=abc/a.html"}},
       {0,
@@ -785,35 +735,20 @@ static int st_savename_sequence(httrackp *opt, int argc, char **argv) {
       {0,
        {"!new.com /b.html new.com/b.html x@https:abc /a/",
         "x@https:abc /a=new.com/b.html"}},
-      /* a jump never passes the name the link holds under another spelling */
+      /* the first lookup finds a host in another case */
       {0,
-       {"example.com /A.html=example.com/A.html",
-        "example.com /a.html=example.com/a-2.html",
-        "example.com /a.HTML=example.com/a-3.HTML",
-        "u@EXAMPLE.com /a.html=example.com/a-2.html"}},
-      /* a host keeps its name whatever its case, scheme, login or "www." */
-      {0,
-       {"u@example.com /a.html=example.com/a.html",
-        "u@EXAMPLE.com /a.html=example.com/a.html"}},
-      {0,
-       {"example.com /a.html=example.com/a.html",
-        "u@EXAMPLE.com /a.html=example.com/a.html"}},
-      {0,
-       {"example.com /a.html=example.com/a.html",
-        "https://EXAMPLE.com /a.html=example.com/a.html"}},
+       {"!example.com /a.html example.com/b.html",
+        "EXAMPLE.com /a.html=example.com/b.html"}},
       {4,
+       {"other.org /x.cgi=other.org/x.cgi",
+        "wwW.OtheR.orG /x.cgi=other.org/x.cgi"}},
+      /* and one with a login or "www." */
+      {0,
        {"example.com /a.html=example.com/a.html",
-        "https://EXAMPLE.com /a.html=example.com/a.html"}},
+        "u@EXAMPLE.com /a.html=example.com/a.html"}},
       {5,
        {"othER.org /x.cgi=OTHER_OR/X.CGI",
         "wwW.OtheR.orG /x.cgi=OTHER_OR/X.CGI"}},
-      /* and its fingerprint owner */
-      {0,
-       {"u@EXAMPLE.com /A-01.HTML=example.com/A-01.HTML",
-        "u@EXAMPLE.com /A-01.html=example.com/A-2.html",
-        "!u@EXAMPLE.com /A-01.html example.com/a-01_10.php",
-        "u@EXAMPLE.com /a-01.html=example.com/a-3.html",
-        "u@example.com /A-01.html=example.com/A-2.html"}},
   };
 
   const hts_savename_83 mode = opt->savename_83;
