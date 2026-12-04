@@ -992,12 +992,15 @@ int url_savename(lien_adrfilsave *const afs,
   if (opt->liens != NULL) {
     int i;
 
-    i = hash_read(hash, normadr, normfil, HASH_STRUCT_ADR_PATH);     // recherche table 1 (adr+fil)
+    /* The hash strips the login itself, and a second strip can change the
+       host ("x@https:abc"), so pass the address as it was stored. */
+    i = hash_read(hash, adr_complete, normfil, HASH_STRUCT_ADR_PATH);
     if (i >= 0) {               // ok, trouvé
       strcpybuff(afs->save, heap_at(opt, i)->sav);
       return 0;
     }
-    i = hash_read(hash, normadr, normfil, HASH_STRUCT_ORIGINAL_ADR_PATH);     // recherche table 2 (former->adr+former->fil)
+    /* the address before a redirect */
+    i = hash_read(hash, adr_complete, normfil, HASH_STRUCT_ORIGINAL_ADR_PATH);
     if (i >= 0) {               // ok, trouvé
       // copier location moved!
       strcpybuff(afs->af.adr, heap_at(opt, i)->adr);
@@ -1016,7 +1019,7 @@ int url_savename(lien_adrfilsave *const afs,
       // a full-length path has no room for the /
       if (!hts_striplastchar(fil_complete_patche, '/'))
         (void) !hts_buf_try_cat(HTS_BUF(fil_complete_patche), "/");
-      i = hash_read(hash, normadr, fil_complete_patche,
+      i = hash_read(hash, adr_complete, fil_complete_patche,
                     HASH_STRUCT_ORIGINAL_ADR_PATH); // table 2: former adr+fil
       if (i >= 0) {
         // écraser fil et adr (pas former->fil?????)

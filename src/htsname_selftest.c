@@ -769,6 +769,12 @@ static int st_savename_sequence(httrackp *opt, int argc, char **argv) {
         "example.com /c=example.com/c-27.html"}},
       /* a stored 9-digit suffix cuts no further back than the name start */
       {1, {"!X /foo X/X-999999999", "!x /bar X/FOO.HTM", "x /foo=X/FOO-2.HTM"}},
+      /* a host that a second login strip changes keeps its name */
+      {0, {"x@https:abc /a.html=abc/a.html", "x@https:abc /a.html=abc/a.html"}},
+      /* the same with a "www." strip */
+      {4,
+       {"www.www.e /a.html=www.www.e/a.html",
+        "www.www.e /a.html=www.www.e/a.html"}},
   };
 
   const hts_savename_83 mode = opt->savename_83;
