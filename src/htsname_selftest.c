@@ -689,8 +689,9 @@ static int st_savename_collide(httrackp *opt, int argc, char **argv) {
 /* Replays url_savename() calls and checks that each name is the one a walk
    name by name gives, whatever jumps earlier calls recorded. */
 static int st_savename_sequence(httrackp *opt, int argc, char **argv) {
-  /* A step "host path=name" names a link, "!host path name" records one as is
-     and "@N" switches the 8.3 mode. FLAGS hold the 8.3 mode | urlhack << 2. */
+  /* A step "host path=name" names a link, "!host path name [fhost fpath]"
+     records one as is, with an optional address it was redirected from, and
+     "@N" switches the 8.3 mode. FLAGS hold the 8.3 mode | urlhack << 2. */
   static const struct {
     int flags;
     const char *const steps[10];
@@ -769,6 +770,50 @@ static int st_savename_sequence(httrackp *opt, int argc, char **argv) {
         "example.com /c=example.com/c-27.html"}},
       /* a stored 9-digit suffix cuts no further back than the name start */
       {1, {"!X /foo X/X-999999999", "!x /bar X/FOO.HTM", "x /foo=X/FOO-2.HTM"}},
+      /* a host that a second login strip changes keeps its name */
+      {0, {"x@https:abc /a.html=abc/a.html", "x@https:abc /a.html=abc/a.html"}},
+      {0,
+       {"!x@https:abc /a.html abc/b.html", "x@https:abc /a.html=abc/b.html"}},
+      /* the same with a "www." strip */
+      {4,
+       {"www.www.e /a.html=www.www.e/a.html",
+        "www.www.e /a.html=www.www.e/a.html"}},
+      /* and when it was redirected, with or without the trailing slash */
+      {0,
+       {"!new.com /b.html new.com/b.html x@https:abc /a.html",
+        "x@https:abc /a.html=new.com/b.html"}},
+      {0,
+       {"!new.com /b.html new.com/b.html x@https:abc /a/",
+        "x@https:abc /a=new.com/b.html"}},
+      /* a jump never passes the name the link holds under another spelling */
+      {0,
+       {"example.com /A.html=example.com/A.html",
+        "example.com /a.html=example.com/a-2.html",
+        "example.com /a.HTML=example.com/a-3.HTML",
+        "u@EXAMPLE.com /a.html=example.com/a-2.html"}},
+      /* a host keeps its name whatever its case, scheme, login or "www." */
+      {0,
+       {"u@example.com /a.html=example.com/a.html",
+        "u@EXAMPLE.com /a.html=example.com/a.html"}},
+      {0,
+       {"example.com /a.html=example.com/a.html",
+        "u@EXAMPLE.com /a.html=example.com/a.html"}},
+      {0,
+       {"example.com /a.html=example.com/a.html",
+        "https://EXAMPLE.com /a.html=example.com/a.html"}},
+      {4,
+       {"example.com /a.html=example.com/a.html",
+        "https://EXAMPLE.com /a.html=example.com/a.html"}},
+      {5,
+       {"othER.org /x.cgi=OTHER_OR/X.CGI",
+        "wwW.OtheR.orG /x.cgi=OTHER_OR/X.CGI"}},
+      /* and its fingerprint owner */
+      {0,
+       {"u@EXAMPLE.com /A-01.HTML=example.com/A-01.HTML",
+        "u@EXAMPLE.com /A-01.html=example.com/A-2.html",
+        "!u@EXAMPLE.com /A-01.html example.com/a-01_10.php",
+        "u@EXAMPLE.com /a-01.html=example.com/a-3.html",
+        "u@example.com /A-01.html=example.com/A-2.html"}},
   };
 
   const hts_savename_83 mode = opt->savename_83;
@@ -803,8 +848,11 @@ static int st_savename_sequence(httrackp *opt, int argc, char **argv) {
         continue;
       }
       if (step[0] == '!') {
-        assertf(sscanf(step + 1, "%63s %63s %63s", adr, fil, name) == 3);
-        assertf(hts_record_link(opt, adr, fil, name, "", "", NULL));
+        char fadr[64] = "", ffil[64] = "";
+
+        assertf(sscanf(step + 1, "%63s %63s %63s %63s %63s", adr, fil, name,
+                       fadr, ffil) >= 3);
+        assertf(hts_record_link(opt, adr, fil, name, fadr, ffil, NULL));
         continue;
       }
       assertf(sscanf(step, "%63s %63[^=]=%63s", adr, fil, name) == 3);

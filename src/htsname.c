@@ -701,10 +701,12 @@ static int savename_collision_next(hts_buf save, const httrackp *opt,
 }
 
 /* Is link I the one url_savename() is naming? */
-static hts_boolean savename_same_link(const httrackp *opt, int i,
-                                      const char *normadr,
-                                      const char *normfil) {
-  return normadr[0] != '\0' && hts_streq_ci(heap_at(opt, i)->adr, normadr) &&
+static hts_boolean savename_same_link(const httrackp *opt,
+                                      const hash_struct *hash, int i,
+                                      const char *adr, const char *normfil) {
+  return adr[0] != '\0' &&
+         hts_streq_ci(hash_url_host(hash, heap_at(opt, i)->adr),
+                      hash_url_host(hash, adr)) &&
          strcmp(heap_at(opt, i)->fil, normfil) == 0;
 }
 
@@ -713,7 +715,7 @@ static hts_boolean savename_same_link(const httrackp *opt, int i,
    Set *SAME when the walk ended on this link's name, *LAST to the last suffix
    tried. Return the number of steps. */
 static int savename_walk(hts_buf save, const httrackp *opt, hash_struct *hash,
-                         const char *normadr, const char *normfil, int max_char,
+                         const char *adr, const char *normfil, int max_char,
                          char kind, hts_boolean jump, int *last,
                          hts_boolean *same, hts_boolean *regular) {
   int steps = 0;
@@ -726,7 +728,7 @@ static int savename_walk(hts_buf save, const httrackp *opt, hash_struct *hash,
     i = hash_read(hash, save.p, NULL, HASH_STRUCT_FILENAME);
     if (i < 0)
       break;
-    if (savename_same_link(opt, i, normadr, normfil)) {
+    if (savename_same_link(opt, hash, i, adr, normfil)) {
       /* keep its name, whatever its case */
       if (strcmp(heap_at(opt, i)->sav, save.p) != 0)
         strlcpybuff(save.p, heap_at(opt, i)->sav, save.size);
@@ -891,15 +893,13 @@ int url_savename(lien_adrfilsave *const afs,
   const char *const adr_complete = hts_host_alias_fold(opt, &afs->af);
   const char *const fil_complete = afs->af.fil;
 
-  /*char BIGSTK normadr_[HTS_URLMAXSIZE*2]; */
-  char BIGSTK normadr_[HTS_URLMAXSIZE * 2], normfil_[HTS_URLMAXSIZE * 2];
+  char BIGSTK normfil_[HTS_URLMAXSIZE * 2];
 
   static const char *const protocol_str[] = {"http", "https", "ftp", "file",
                                              "unknown"};
   save_protocol protocol = PROTOCOL_HTTP;
   const char *const adr = jump_identification_const(adr_complete);
   // copy of fil, used for lookups (see urlhack)
-  const char *normadr = adr;
   const char *normfil = fil_complete;
   /* query keys to strip for this URL (NULL = none); decoupled from urlhack */
   char BIGSTK stripkeys[HTS_URLMAXSIZE];
@@ -936,32 +936,13 @@ int url_savename(lien_adrfilsave *const afs,
   }
 
   // normalize the URL:
-  // www.foo.com -> foo.com
-  // www-42.foo.com -> foo.com
   // foo.com/bar//foobar -> foo.com/bar/foobar
   if (opt->urlhack) {
-    // dedup-lookup key; honor the per-feature negatives like htshash.c so
-    // distinct URLs keep distinct savenames (else keep normadr = adr)
-    if (!opt->no_www_dedup)
-      normadr = adr_normalized_sized(adr, normadr_, sizeof(normadr_));
+    // honor the per-feature negatives like htshash.c
     normfil =
         fil_normalized_filtered_ex(fil_complete, normfil_, strip,
                                    !opt->no_slash_dedup, !opt->no_query_dedup);
   } else {
-    if (link_has_authority(adr_complete)) {     // https or other protocols : in "http/" subfolder
-      char *pos = strchr(adr_complete, ':');
-
-      /* savename_same_link reads the scheme, so drop it only on overflow */
-      if (pos != NULL && (size_t) (pos - adr_complete) < sizeof(normadr_) - 3 &&
-          strlen(normadr) <
-              sizeof(normadr_) - 3 - (size_t) (pos - adr_complete)) {
-        normadr_[0] = '\0';
-        strncatbuff(normadr_, adr_complete, (int) (pos - adr_complete));
-        strcatbuff(normadr_, "://");
-        strcatbuff(normadr_, normadr);
-        normadr = normadr_;
-      }
-    }
     // strip applies even with urlhack off, but // and query-sort do not, to
     // match the key the URL was stored with
     if (strip != NULL)
@@ -992,12 +973,15 @@ int url_savename(lien_adrfilsave *const afs,
   if (opt->liens != NULL) {
     int i;
 
-    i = hash_read(hash, normadr, normfil, HASH_STRUCT_ADR_PATH);     // recherche table 1 (adr+fil)
+    /* The hash strips the login itself, and a second strip can change the
+       host ("x@https:abc"), so pass the address as it was stored. */
+    i = hash_read(hash, adr_complete, normfil, HASH_STRUCT_ADR_PATH);
     if (i >= 0) {               // ok, trouvé
       strcpybuff(afs->save, heap_at(opt, i)->sav);
       return 0;
     }
-    i = hash_read(hash, normadr, normfil, HASH_STRUCT_ORIGINAL_ADR_PATH);     // recherche table 2 (former->adr+former->fil)
+    /* the address before a redirect */
+    i = hash_read(hash, adr_complete, normfil, HASH_STRUCT_ORIGINAL_ADR_PATH);
     if (i >= 0) {               // ok, trouvé
       // copier location moved!
       strcpybuff(afs->af.adr, heap_at(opt, i)->adr);
@@ -1016,7 +1000,7 @@ int url_savename(lien_adrfilsave *const afs,
       // a full-length path has no room for the /
       if (!hts_striplastchar(fil_complete_patche, '/'))
         (void) !hts_buf_try_cat(HTS_BUF(fil_complete_patche), "/");
-      i = hash_read(hash, normadr, fil_complete_patche,
+      i = hash_read(hash, adr_complete, fil_complete_patche,
                     HASH_STRUCT_ORIGINAL_ADR_PATH); // table 2: former adr+fil
       if (i >= 0) {
         // écraser fil et adr (pas former->fil?????)
@@ -2095,7 +2079,7 @@ int url_savename(lien_adrfilsave *const afs,
   if (opt->liens != NULL) {
     const int i = hash_read(hash, afs->save, NULL, HASH_STRUCT_FILENAME);
 
-    if (i >= 0 && savename_same_link(opt, i, normadr, normfil)) {
+    if (i >= 0 && savename_same_link(opt, hash, i, adr_complete, normfil)) {
       /* the same link: keep its name, whatever its case */
       if (strcmp(heap_at(opt, i)->sav, afs->save) != 0)
         strcpybuff(afs->save, heap_at(opt, i)->sav);
@@ -2103,7 +2087,7 @@ int url_savename(lien_adrfilsave *const afs,
       /* the naming mode, which decides each name the walk tries */
       const char kind = (char) ('0' + opt->savename_83);
       /* A jump must not pass a name this link already holds. */
-      const int owner = hash_savename_owner(hash, normadr, normfil);
+      const int owner = hash_savename_owner(hash, adr_complete, normfil);
       char BIGSTK first[HTS_URLMAXSIZE * 2];
       /* -2 means several names may be this link's, so walk name by name. */
       hts_boolean jump = owner != -2 ? HTS_TRUE : HTS_FALSE;
@@ -2112,8 +2096,9 @@ int url_savename(lien_adrfilsave *const afs,
       int last = 0, steps, s;
 
       strcpybuff(first, afs->save);
-      steps = savename_walk(HTS_BUF(afs->save), opt, hash, normadr, normfil,
-                            max_char, kind, jump, &last, &same, &regular);
+      steps =
+          savename_walk(HTS_BUF(afs->save), opt, hash, adr_complete, normfil,
+                        max_char, kind, jump, &last, &same, &regular);
       if (owner >= 0 && !same) {
         const char *const name = heap_at(opt, owner)->sav;
         const int j = hash_read(hash, name, NULL, HASH_STRUCT_FILENAME);
@@ -2123,9 +2108,11 @@ int url_savename(lien_adrfilsave *const afs,
           strcpybuff(afs->save, first);
           jump = HTS_FALSE;
           regular = HTS_TRUE;
-          steps = savename_walk(HTS_BUF(afs->save), opt, hash, normadr, normfil,
-                                max_char, kind, jump, &last, &same, &regular);
-        } else if (j >= 0 && savename_same_link(opt, j, normadr, normfil) &&
+          steps = savename_walk(HTS_BUF(afs->save), opt, hash, adr_complete,
+                                normfil, max_char, kind, jump, &last, &same,
+                                &regular);
+        } else if (j >= 0 &&
+                   savename_same_link(opt, hash, j, adr_complete, normfil) &&
                    savename_walk_skipped(opt, max_char, first, last, name)) {
           /* a walk name by name would have stopped there */
           strcpybuff(afs->save, heap_at(opt, j)->sav);

@@ -63,6 +63,9 @@ hts_boolean hash_url_equals(httrackp *opt, const char *adra, const char *fila,
 hts_boolean hash_url_equals_in(hash_struct *hash, const char *adra,
                                const char *fila, const char *adrb,
                                const char *filb);
+/* Return ADR past its scheme and login, and past "www." when urlhack merges
+   it: the part of a host the link table compares, in any case. */
+const char *hash_url_host(const hash_struct *hash, const char *adr);
 /* Build the dedup key of ADR/FIL, the canonical host then the path, into DST
    and return it. Each half is clipped to fit, so DST is always NUL-terminated;
    it only feeds the hash, never a comparison. */
