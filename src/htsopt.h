@@ -683,8 +683,8 @@ struct httrackp {
                                     state. Tail: ABI */
   hts_sandbox_mode sandbox;    /**< confine the crawl to its own folders
                                     (--sandbox). Tail: ABI */
-  String sandbox_read;  /**< '\n'-separated folders --sandbox also lets the
-                             crawl read (--sandbox-read). Tail: ABI */
+  String sandbox_read; /**< '\n'-separated folders --sandbox also lets the
+                            crawl read (--sandbox-read). Tail: ABI */
 };
 
 /** Running statistics for a mirror. */
