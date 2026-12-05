@@ -106,28 +106,106 @@ static hts_boolean same_file(const char *path, const struct stat *st) {
              : HTS_FALSE;
 }
 
-/* Is st the folder home, or a folder above it other than the root? */
-static hts_boolean holds_home(const char *home, const struct stat *st) {
-  char real[PATH_MAX];
+/* Is st the folder dir, which this walk truncates, or a folder above it
+   other than the root? */
+static hts_boolean holds_dir(char *dir, const struct stat *st) {
   char *slash;
 
-  if (home == NULL || home[0] != '/' || realpath(home, real) == NULL)
-    return HTS_FALSE;
   for (;;) {
-    if (same_file(real, st))
+    if (same_file(dir, st))
       return HTS_TRUE;
-    if ((slash = strrchr(real, '/')) == NULL || slash == real)
+    if ((slash = strrchr(dir, '/')) == NULL || slash == dir)
       return HTS_FALSE;
     *slash = '\0';
   }
 }
 
-/* Is path the root folder, or a folder holding the home folder? */
+/* Is st the folder home, or a folder above it other than the root? Both the
+   path as written and the one its links lead to count. */
+static hts_boolean holds_home(const char *home, const struct stat *st) {
+  char dir[PATH_MAX];
+  const size_t len = home != NULL ? strlen(home) : 0;
+
+  if (len == 0 || home[0] != '/' || len >= sizeof(dir))
+    return HTS_FALSE;
+  memcpy(dir, home, len + 1);
+  return holds_dir(dir, st) ||
+                 (realpath(home, dir) != NULL && holds_dir(dir, st))
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
+/* Does err say the path is missing or unreachable, so the policy skips it? */
+static hts_boolean errno_is_absent(int err) {
+  return err == ENOENT || err == ENOTDIR || err == EACCES || err == ELOOP;
+}
+
+/* Resolves path into real, which holds PATH_MAX bytes, as it will be once the
+   crawl creates its missing folders. HTS_FALSE when it cannot be resolved. */
+static hts_boolean resolve_planned(const char *path, char *real) {
+  char head[PATH_MAX];
+  const char *rest;
+  const size_t len = strlen(path);
+
+  if (len >= sizeof(head))
+    return HTS_FALSE;
+  memcpy(head, path, len + 1);
+  /* The longest prefix that exists goes through its links. */
+  while (realpath(head[0] != '\0' ? head : ".", real) == NULL) {
+    char *const slash = strrchr(head, '/');
+
+    if (!errno_is_absent(errno))
+      return HTS_FALSE;
+    if (slash == NULL)
+      head[0] = '\0';
+    else if (slash == head)
+      head[1] = '\0';
+    else
+      *slash = '\0';
+  }
+  /* The rest are folders the crawl creates, so they are no links. */
+  for (rest = path + strlen(head); *rest != '\0';) {
+    const size_t n = strcspn(rest, "/");
+    const size_t used = strlen(real);
+
+    if (n == 2 && rest[0] == '.' && rest[1] == '.') {
+      char *const slash = strrchr(real, '/');
+
+      slash[slash == real ? 1 : 0] = '\0';
+    } else if (n > 0 && !(n == 1 && rest[0] == '.')) {
+      const size_t sep = real[used - 1] == '/' ? 0 : 1;
+
+      if (n >= PATH_MAX - used - sep)
+        return HTS_FALSE;
+      if (sep != 0)
+        real[used] = '/';
+      memcpy(real + used + sep, rest, n);
+      real[used + sep + n] = '\0';
+    }
+    rest += n;
+    while (*rest == '/')
+      rest++;
+  }
+  return HTS_TRUE;
+}
+
+/* Can path be resolved, as an open() at apply time needs? */
+static hts_boolean path_resolves(const char *path) {
+  char real[PATH_MAX];
+
+  return resolve_planned(path, real);
+}
+
+/* Is path the root folder, or a folder holding the home folder? A path that
+   cannot be resolved counts as one. */
 static hts_boolean holds_root_or_home(const char *path) {
   const struct passwd *const pw = getpwuid(getuid());
+  char real[PATH_MAX];
   struct stat st;
 
-  if (stat(path, &st) != 0)
+  if (!resolve_planned(path, real))
+    return HTS_TRUE;
+  if (stat(real, &st) != 0)
     return HTS_FALSE;
   return same_file("/", &st) || holds_home(getenv("HOME"), &st) ||
                  (pw != NULL && holds_home(pw->pw_dir, &st))
@@ -135,6 +213,11 @@ static hts_boolean holds_root_or_home(const char *path) {
              : HTS_FALSE;
 }
 #else
+static hts_boolean path_resolves(const char *path) {
+  (void) path;
+  return HTS_TRUE;
+}
+
 static hts_boolean holds_root_or_home(const char *path) {
   (void) path;
   return HTS_FALSE;
@@ -148,8 +231,9 @@ hts_boolean hts_sandbox_allow(hts_sandbox_policy *p, const char *path,
 
   if (path == NULL || path[0] == '\0')
     return HTS_FALSE;
-  if ((access & HTS_SANDBOX_WRITE) == HTS_SANDBOX_WRITE &&
-      holds_root_or_home(path))
+  if (!path_resolves(path) ||
+      ((access & HTS_SANDBOX_WRITE) == HTS_SANDBOX_WRITE &&
+       holds_root_or_home(path)))
     return HTS_FALSE;
   for (i = 0; i < TypedArraySize(p->rules); i++) {
     if (strcmp(TypedArrayAt(p->rules, i).path, path) == 0) {
@@ -253,15 +337,11 @@ hts_boolean hts_sandbox_allow_system(hts_sandbox_policy *p,
 }
 
 #if defined(HTS_SANDBOX_LANDLOCK) || defined(HTS_SANDBOX_PLEDGE)
-/* Does err say the path is missing or unreachable, so the policy skips it? */
-static hts_boolean errno_is_absent(int err) {
-  return err == ENOENT || err == ENOTDIR || err == EACCES || err == ELOOP;
-}
 #endif
 
 #ifdef HTS_SANDBOX_LANDLOCK
 
-/* Rights a newer kernel defines, by their fixed ABI values. */
+/* A newer kernel defines these rights, with fixed ABI values. */
 #ifndef LANDLOCK_ACCESS_FS_REFER
 #define LANDLOCK_ACCESS_FS_REFER (1ULL << 13)
 #endif
@@ -278,18 +358,18 @@ static hts_boolean errno_is_absent(int err) {
    LANDLOCK_ACCESS_FS_REMOVE_FILE | LANDLOCK_ACCESS_FS_MAKE_DIR |              \
    LANDLOCK_ACCESS_FS_MAKE_REG | LANDLOCK_ACCESS_FS_MAKE_SYM |                 \
    LANDLOCK_ACCESS_FS_REFER | LANDLOCK_ACCESS_FS_TRUNCATE)
-/* The rights the kernel accepts in a rule on a file rather than a folder. */
+/* The kernel accepts only these rights in a rule on a file. */
 #define LL_FILE                                                                \
   (LANDLOCK_ACCESS_FS_EXECUTE | LANDLOCK_ACCESS_FS_WRITE_FILE |                \
    LANDLOCK_ACCESS_FS_READ_FILE | LANDLOCK_ACCESS_FS_TRUNCATE |                \
    LANDLOCK_ACCESS_FS_IOCTL_DEV)
-/* Every right that changes the file system. Device files, sockets and pipes
-   are never granted. */
+/* These rights change the file system. Device files, sockets and pipes are
+   never granted. */
 #define LL_CHANGE                                                              \
   (LL_WRITE | LANDLOCK_ACCESS_FS_MAKE_CHAR | LANDLOCK_ACCESS_FS_MAKE_SOCK |    \
    LANDLOCK_ACCESS_FS_MAKE_FIFO | LANDLOCK_ACCESS_FS_MAKE_BLOCK)
 
-/* The Landlock ABI of the running kernel, or 0 without Landlock. */
+/* Returns the Landlock ABI of the running kernel, or 0 without Landlock. */
 static int landlock_abi(void) {
   const long abi = syscall(__NR_landlock_create_ruleset, NULL, (size_t) 0,
                            (uint32_t) LANDLOCK_CREATE_RULESET_VERSION);
@@ -297,7 +377,7 @@ static int landlock_abi(void) {
   return abi > 0 ? (int) abi : 0;
 }
 
-/* The rights p confines, which are the only ones the kernel then checks. */
+/* Returns the rights p confines, which are the only ones the kernel checks. */
 static uint64_t landlock_handled(const hts_sandbox_policy *p, int abi) {
   uint64_t fs = LL_CHANGE;
 
@@ -361,8 +441,8 @@ static hts_boolean sandbox_supported_os(hts_buf msg) {
     hts_buf_cpy(msg, "the engine does not run on the main thread");
     return HTS_FALSE;
   }
-  /* ABI 0: no Landlock in the kernel, or off at boot. Before ABI 3, Landlock
-     cannot stop a truncate outside the rules. */
+  /* ABI 0 means no Landlock. Before ABI 3, Landlock cannot stop a truncate
+     outside the rules. */
   if (abi < 3) {
     hts_buf_printf_clip(msg, "the kernel has Landlock ABI %d, and 3 is needed",
                         abi);
@@ -393,7 +473,7 @@ static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
   if (ruleset < 0) {
     hts_buf_printf_clip(msg, "cannot create the Landlock ruleset: %s",
                         hts_strerror(errno, HTS_BUF(errbuf)));
-    return HTS_SANDBOX_FAILED;
+    return HTS_SANDBOX_UNSUPPORTED;
   }
   for (i = 0; i < TypedArraySize(p->rules); i++) {
     /* Nothing is enforced yet, so the process is unchanged. */
@@ -454,7 +534,7 @@ static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
 
   if (!sandbox_supported_os(msg))
     return HTS_SANDBOX_UNSUPPORTED;
-  /* Resolved before the first unveil() hides them. NULL: missing, skipped. */
+  /* Resolved before the first unveil() hides them. A missing one stays NULL. */
   real = calloct(n + 1, sizeof(*real));
   if (real == NULL) {
     hts_buf_cpy(msg, "out of memory");
@@ -518,9 +598,8 @@ static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
     return HTS_SANDBOX_FAILED;
   }
   if (p->restrict_syscalls) {
-    /* proc: without it, a fork() kills the process rather than failing. tty:
-       the progress display reads the terminal size. A program -V starts
-       loses every unveil, so it is not held to the paths. */
+    /* Without proc, a fork() kills the process. The progress display needs
+       tty. A program -V starts loses every unveil. */
     const char *const promises =
         any_exec ? "stdio rpath wpath cpath fattr inet dns tty proc exec"
                  : "stdio rpath wpath cpath fattr inet dns tty proc";

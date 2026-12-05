@@ -5823,7 +5823,7 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   opt->mptcp = HTS_DEFAULT;
   opt->browser_headers = HTS_DEFAULT;
   opt->check_cert = HTS_DEFAULT;
-  opt->sandbox = HTS_DEFAULT;
+  opt->sandbox = HTS_SANDBOX_MODE_UNSET;
   opt->mptcp_connections = 0;
   opt->mptcp_fallbacks = 0;
   opt->upper_links_refused = HTS_FALSE;

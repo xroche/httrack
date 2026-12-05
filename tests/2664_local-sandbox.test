@@ -63,19 +63,23 @@ refused() { # refused HOME JAR
     out=$(HOME="$1" httrack 'http://127.0.0.1:1/' -O "$work/ok/refused" -%i \
         --sandbox --cookies-file "$2" 2>&1) || rc=$?
     test "$rc" -ne 0 || fail "--sandbox, HOME=$1, jar $2: the crawl ran"
-    assert_match "cannot confine the crawl: .* is the root or holds the home folder" \
+    assert_match "cannot confine the crawl: .* is the root, holds the home folder" \
         "$out" "--sandbox, HOME=$1, jar $2"
     test ! -e "$work/ok/index.html" || fail "a refused crawl wrote the top index"
     assert_file "$work/ok/refused/hts-cache/ref/keep.ref" "a refused crawl"
 }
-refused "$work/ok" /hts-sandbox-jar.txt
 mkdir -p "$work/real/home"
+refused "$work/real/home" /hts-sandbox-jar.txt
 ln -s real/home "$work/homelink"
 refused "$work/homelink" "$work/real/jar.txt"
 # A folder right below the root that holds the home folder.
 tmphome=$(mktemp -d /tmp/hts2664.XXXXXX) || fail "mktemp failed"
 cleanup_push rm -rf "$tmphome"
 refused "$tmphome" /tmp/jar.txt
+# A home reached through a link, whose link folder holds the jar.
+mkdir -p "$work/ok/hl" "$work/real/home2"
+ln -s ../../real/home2 "$work/ok/hl/home"
+refused "$work/ok/hl/home" "$work/ok/hl/jar.txt"
 # A mirror folder that only exists once the crawl creates it, and leads home.
 for strict in --sandbox ''; do
     late=$(mktemp -d "$work/late.XXXXXX") || fail "mktemp failed"
@@ -84,10 +88,11 @@ for strict in --sandbox ''; do
         rc=$?
     if test -n "$strict"; then
         test "$rc" -ne 0 || fail "--sandbox, HOME in a new folder: the crawl ran"
-        assert_match "cannot confine the crawl: .* is the root or holds the home folder" \
+        test ! -e "$late/new" || fail "a refused crawl created its mirror folder"
+        assert_match "cannot confine the crawl: .* is the root, holds the home folder" \
             "$out" "--sandbox, HOME in a new folder"
     else
-        assert_match "sandbox: not used: .* is the root or holds the home folder" \
+        assert_match "sandbox: not used: .* is the root, holds the home folder" \
             "$(cat "$late/hts-log.txt")" "HOME in a new folder"
     fi
 done
@@ -118,18 +123,20 @@ secret="$work/other/ro/secret"
 echo secret >"$secret"
 linux_only=(--not-found 'simple/basic.html.ro')
 test "$(uname -s)" != OpenBSD || linux_only=()
-bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --found 'simple/basic.html' \
-    --found 'simple/basic.html.v' ${linux_only[@]+"${linux_only[@]}"} \
-    --log-found "$confined" \
+# A certificate folder at the root opens nothing to reads.
+SSL_CERT_DIR=/ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --found 'simple/basic.html' --found 'simple/basic.html.v' \
+    ${linux_only[@]+"${linux_only[@]}"} --log-found "$confined" \
     httrack 'BASEURL/simple/basic.html' -z --sandbox \
     -V "touch $canary \$0.v; cp $secret \$0.ro"
 
 # --sandbox-read grants reads, not writes, and every one counts.
+echo sub >"$work/ok/sub/f"
 bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
-    --found 'simple/basic.html.ro' \
+    --found 'simple/basic.html.ro' --found 'simple/basic.html.sub' \
     httrack 'BASEURL/simple/basic.html' -z --sandbox \
     --sandbox-read "$work/ok/sub" --sandbox-read "$work/other/ro" \
-    -V "cp $secret \$0.ro; touch $work/other/ro/written"
+    -V "cp $secret \$0.ro; cp $work/ok/sub/f \$0.sub; touch $work/other/ro/written"
 if test "$(uname -s)" != OpenBSD; then
     test ! -e "$canary" || fail "-V wrote outside the mirror under --sandbox"
     test ! -e "$work/other/ro/written" || fail "-V wrote in a --sandbox-read folder"
@@ -142,7 +149,7 @@ PATH="$(dirname "$(httrack_path)"):$PATH"
 
 # A cookies.txt link in the current folder opens nothing to reads.
 mkdir "$work/ok/jarlink"
-ln -s ../../other "$work/ok/jarlink/cookies.txt"
+ln -s ../../other/ro/secret "$work/ok/jarlink/cookies.txt"
 (cd "$work/ok/jarlink" && local_crawl -O "$work/crawl/jarlink" --sandbox -q \
     -V "cp $secret \$0.ro" "$BASEURL/simple/basic.html")
 subshell_ok $?
@@ -157,9 +164,68 @@ mkdir "$work/ok/here"
 subshell_ok $?
 assert_file "$work/ok/here/127.0.0.1_$SRV_PORT/simple/basic.html" "no -O"
 
+# A folder --sandbox cannot open refuses the crawl before it writes anything.
+long=$work/ok/refused/$(printf 'a%.0s' $(seq 1 300))
+rc=0
+out=$(httrack 'http://127.0.0.1:1/' -O "$work/ok/refused" --sandbox \
+    --sandbox-read "$long" 2>&1) || rc=$?
+test "$rc" -ne 0 || fail "--sandbox with an unusable --sandbox-read: the crawl ran"
+assert_match "cannot confine the crawl: .* cannot be opened" "$out" "unusable --sandbox-read"
+test ! -e "$work/ok/refused/hts-log.txt" || fail "a refused crawl wrote its log"
+
+# -%i with a bare -O or none builds no top index, so it writes nothing above.
+# Each grant it wrongly gave would be the home folder.
+mkdir -p "$late/bare/sub"
+for run in ". -O m" "sub"; do
+    read -r dir opts <<<"$run"
+    # shellcheck disable=SC2086 # $opts is one option and its value, or nothing
+    out=$(cd "$late/bare/$dir" && HOME=$late/bare httrack 'http://127.0.0.1:1/' \
+        $opts -%i --sandbox 2>&1) || true
+    if [[ $out == *"cannot confine"* ]]; then
+        fail "-%i run from $dir with '$opts' was refused: $out"
+    fi
+done
+
+# Only the command line confines by default, so a program embedding the
+# library keeps writing outside the mirror.
+lib=${HTTRACK_SHLIB:-}
+read -r -a cc_argv <<<"${CC:-cc}"
+if [ -f "${lib:-/nonexistent}" ] && command -v "${cc_argv[0]}" >/dev/null 2>&1; then
+    cat >"$work/embed.c" <<'EOF2'
+#include <stdio.h>
+extern int hts_init(void);
+extern void *hts_create_opt(void);
+extern int hts_main2(int argc, char **argv, void *opt);
+extern void hts_free_opt(void *opt);
+int main(int argc, char **argv) {
+  char *args[] = {"httrack", "-O", argv[1], "http://127.0.0.1:1/", "-q", NULL};
+  void *opt;
+  FILE *f;
+
+  (void) argc;
+  hts_init();
+  opt = hts_create_opt();
+  (void) hts_main2(5, args, opt);
+  hts_free_opt(opt);
+  f = fopen(argv[2], "w");
+  puts(f != NULL ? "write: ok" : "write: denied");
+  return f == NULL;
+}
+EOF2
+    "${cc_argv[@]}" -w -o "$work/embed" "$work/embed.c" "$lib" ||
+        fail "the embedding probe does not build"
+    # A sanitized library brings its runtime, which the probe did not link first.
+    out=$(ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}verify_asan_link_order=0" \
+        LD_LIBRARY_PATH=$(dirname "$lib") "$work/embed" "$work/ok/embedded" \
+        "$work/other/embedded") || fail "embedding the library: $out"
+    assert_eq "write: ok" "${out##*"$TESTLIB_NL"}" "a program embedding the library"
+else
+    echo "no shared library or compiler: the embedding probe did not run"
+fi
+
 # A /tmp holding the home folder quietly drops the default sandbox, so the
 # keyword index, written through tmpfile(), still works.
-HOME=$tmphome local_crawl -O "$work/crawl/kidx" -q -%I1 "$BASEURL/simple/basic.html"
+HOME=$tmphome local_crawl -O "$work/crawl/kidx" -q -z -%I1 "$BASEURL/simple/basic.html"
 assert_file "$work/crawl/kidx/index.txt" "a keyword index with HOME below /tmp"
 if grep -q 'sandbox: ' "$work/crawl/kidx/hts-log.txt"; then
     fail "a dropped default sandbox was logged"
@@ -175,6 +241,27 @@ grep -q "$confined" "$top/proj/hts-log.txt" || fail "the last crawl was not conf
 assert_file "$work/crawl/disk/simple/basic.html" "a linked host folder"
 assert_file "$top/index.html" "the top index"
 assert_file "$work/crawl/w/a.warc.gz" "a WARC in its own folder"
+
+# The default reads outside its folders, here a local page.
+echo '<html><body>page</body></html>' >"$work/other/page.html"
+local_crawl -O "$work/crawl/fileread" -z "file://$work/other/page.html"
+grep -q "$confined" "$work/crawl/fileread/hts-log.txt" || fail "the file crawl was not confined"
+find "$work/crawl/fileread" -name page.html | grep -q . ||
+    fail "the default sandbox kept a crawl from reading a local page"
+
+# A separate log folder, and a URL list --sandbox reads.
+printf '%s\n' "$BASEURL/simple/basic.html" >"$work/other/list.txt"
+local_crawl -O "$work/crawl/h,$work/crawl/l" --sandbox -z -%L "$work/other/list.txt"
+grep -q "$confined" "$work/crawl/l/hts-log.txt" || fail "the -O html,log crawl was not confined"
+assert_file "$work/crawl/l/hts-cache/new.zip" "the cache of a separate log folder"
+assert_file "$work/crawl/h/127.0.0.1_$SRV_PORT/simple/basic.html" "a crawl from a -%L list"
+
+# A folder linked elsewhere deep inside the mirror stays writable.
+mkdir -p "$work/crawl/deep/127.0.0.1_$SRV_PORT" "$work/crawl/disk2"
+ln -s ../../disk2 "$work/crawl/deep/127.0.0.1_$SRV_PORT/simple"
+local_crawl -O "$work/crawl/deep" -z "$BASEURL/simple/basic.html"
+grep -q "$confined" "$work/crawl/deep/hts-log.txt" || fail "the deep crawl was not confined"
+assert_file "$work/crawl/disk2/basic.html" "a folder linked deep in the mirror"
 
 # A refused crawl leaves what it found, even the lock of a crawl that died.
 gen=$work/gen

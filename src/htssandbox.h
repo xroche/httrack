@@ -67,7 +67,7 @@ typedef enum hts_sandbox_result {
   HTS_SANDBOX_FAILED       /* setup failed, maybe halfway: do not go on */
 } hts_sandbox_result;
 
-/* Empties p: nothing confined but writes, and no path granted. */
+/* Empties p. It then confines only writes, and grants no path. */
 void hts_sandbox_init(hts_sandbox_policy *p);
 
 /* Releases what p holds. The applied sandbox does not depend on p. */
@@ -92,7 +92,7 @@ HTS_CHECK_RESULT hts_boolean hts_sandbox_allow_system(hts_sandbox_policy *p,
    msg. */
 HTS_CHECK_RESULT hts_boolean hts_sandbox_supported(hts_buf msg);
 
-/* Confines the whole process to p, for good. It must run on the main thread
+/* Confines the whole process to p, permanently. It must run on the main thread
    before any other thread starts. msg receives the mechanism on
    HTS_SANDBOX_APPLIED, and the reason otherwise. A write rule that now covers
    the root or holds the home folder makes it HTS_SANDBOX_UNSUPPORTED. */

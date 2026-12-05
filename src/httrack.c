@@ -277,6 +277,8 @@ int main(int argc, char **argv) {
   CHAIN_FUNCTION(opt, query3, htsshow_query3, NULL);
   CHAIN_FUNCTION(opt, loop, htsshow_loop, NULL);
 
+  /* Only the command line confines its writes by default. */
+  opt->sandbox = HTS_SANDBOX_MODE_WRITES;
   ret = hts_main2(argc, argv, opt);
   if (ret) {
     fprintf(stderr, "* %s\n", hts_errmsg(opt));

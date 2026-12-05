@@ -372,7 +372,10 @@ to start when the system cannot confine it. Its <tt>-V</tt> command can start
 only programs from the system folders, and on Linux it can write only where the
 crawl can. If a program or library lives outside the usual system folders, add
 its folder with <tt>--sandbox-read</tt>. Add <tt>--sandbox=0</tt> to turn all
-of this off.</p>
+of this off. A <tt>-%W</tt> module runs inside the crawl, so it can write only
+where the crawl can. The sandbox does not stop a crawl from changing the
+permissions of your files. The next crawl of the project also trusts what this
+one left in its folders.</p>
 
 <h3 id="update">9. Update and cache</h3>
 

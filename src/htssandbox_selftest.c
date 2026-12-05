@@ -135,14 +135,13 @@ static void probe_exec(void) {
 /* -#test=sandbox <writes|noexec|exec> <allowed> <other>: confine a child
    process to the system, <allowed> and a read-only <other>/ro, then probe what
    it can still do. "writes" confines only writes, as the default crawl does.
-   <allowed>/sub gets a read-only rule, which must not take its write right
-   away. */
+   <allowed>/sub also gets a read-only rule, and must stay writable. */
 static int st_sandbox(httrackp *opt, int argc, char **argv) {
 #ifndef _WIN32
   hts_sandbox_policy p;
   char sub[HTS_URLMAXSIZE * 2];
   char ro[HTS_URLMAXSIZE * 2];
-  hts_boolean exec, writes;
+  hts_boolean exec, writes_only;
   int status = -1;
   pid_t pid;
 
@@ -153,7 +152,7 @@ static int st_sandbox(httrackp *opt, int argc, char **argv) {
     return 1;
   }
   exec = strcmp(argv[0], "exec") == 0 ? HTS_TRUE : HTS_FALSE;
-  writes = strcmp(argv[0], "writes") == 0 ? HTS_TRUE : HTS_FALSE;
+  writes_only = strcmp(argv[0], "writes") == 0 ? HTS_TRUE : HTS_FALSE;
   if (!hts_path_join(HTS_BUF(sub), argv[1], "sub") ||
       !hts_path_join(HTS_BUF(ro), argv[2], "ro"))
     return 1;
@@ -164,7 +163,7 @@ static int st_sandbox(httrackp *opt, int argc, char **argv) {
     hts_sandbox_result r;
 
     hts_sandbox_init(&p);
-    p.confine_reads = p.confine_exec = !writes;
+    p.confine_reads = p.confine_exec = !writes_only;
     if (!hts_sandbox_allow_system(&p, exec) ||
         !hts_sandbox_allow(&p, argv[1], HTS_SANDBOX_WRITE) ||
         !hts_sandbox_allow(&p, argv[1], HTS_SANDBOX_READ) ||
