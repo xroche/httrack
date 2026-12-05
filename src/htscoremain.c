@@ -201,6 +201,9 @@ static hts_boolean sandbox_grant_dir_of(hts_sandbox_policy *p, const char *file,
   return sandbox_grant(p, dir, access, msg);
 }
 
+/* Each level of the link walk holds a path on the stack. */
+#define SANDBOX_LINK_DEPTH 64
+
 /* Grants the folders that symbolic links below folder point to, so a host
    folder moved to another disk stays writable. A target that is the root or
    holds the home folder is left out, so saving through it fails. Links are
@@ -269,7 +272,6 @@ static hts_boolean sandbox_grant_lines(hts_sandbox_policy *p, const char *lines,
   return HTS_TRUE;
 }
 
-/* Says what the engine does about the sandbox. */
 typedef enum sandbox_plan {
   SANDBOX_OFF,     /* not asked for, or -V without --sandbox */
   SANDBOX_SKIPPED, /* writes only, and it cannot work here */
@@ -353,8 +355,8 @@ static hts_boolean engine_sandbox_apply(httrackp *opt, sandbox_plan plan,
     break;
   }
   /* The mirror's own links are only known once its folders exist. */
-  sandbox_grant_links(p, StringBuff(opt->path_html), 64);
-  sandbox_grant_links(p, StringBuff(opt->path_log), 64);
+  sandbox_grant_links(p, StringBuff(opt->path_html), SANDBOX_LINK_DEPTH);
+  sandbox_grant_links(p, StringBuff(opt->path_log), SANDBOX_LINK_DEPTH);
   r = hts_sandbox_apply(p, msg);
   if (r == HTS_SANDBOX_APPLIED) {
     hts_log_print(opt, LOG_INFO, "sandbox: the crawl is confined by %s", msg.p);

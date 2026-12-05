@@ -126,10 +126,10 @@ static hts_boolean holds_home(const char *home, const struct stat *st) {
   char dir[PATH_MAX];
   const size_t len = home != NULL ? strlen(home) : 0;
 
-  if (len == 0 || home[0] != '/' || len >= sizeof(dir))
+  if (len == 0 || len >= sizeof(dir))
     return HTS_FALSE;
   memcpy(dir, home, len + 1);
-  return holds_dir(dir, st) ||
+  return (home[0] == '/' && holds_dir(dir, st)) ||
                  (realpath(home, dir) != NULL && holds_dir(dir, st))
              ? HTS_TRUE
              : HTS_FALSE;
@@ -140,12 +140,13 @@ static hts_boolean errno_is_absent(int err) {
   return err == ENOENT || err == ENOTDIR || err == EACCES || err == ELOOP;
 }
 
-/* Resolves path into real, which holds PATH_MAX bytes, as it will be once the
-   crawl creates its missing folders. HTS_FALSE when it cannot be resolved. */
+/* Resolves path into real[PATH_MAX] as it will be once the crawl creates its
+   missing folders. Returns HTS_FALSE when it cannot. */
 static hts_boolean resolve_planned(const char *path, char *real) {
   char head[PATH_MAX];
   const char *rest;
   const size_t len = strlen(path);
+  struct stat st;
 
   if (len >= sizeof(head))
     return HTS_FALSE;
@@ -154,7 +155,7 @@ static hts_boolean resolve_planned(const char *path, char *real) {
   while (realpath(head[0] != '\0' ? head : ".", real) == NULL) {
     char *const slash = strrchr(head, '/');
 
-    if (!errno_is_absent(errno))
+    if (!errno_is_absent(errno) || head[0] == '\0')
       return HTS_FALSE;
     if (slash == NULL)
       head[0] = '\0';
@@ -163,15 +164,23 @@ static hts_boolean resolve_planned(const char *path, char *real) {
     else
       *slash = '\0';
   }
-  /* The rest are folders the crawl creates, so they are no links. */
-  for (rest = path + strlen(head); *rest != '\0';) {
+  /* The rest are folders the crawl creates, below a folder. */
+  rest = path + strlen(head);
+  while (*rest == '/')
+    rest++;
+  if (*rest != '\0' && (stat(real, &st) != 0 || !S_ISDIR(st.st_mode)))
+    return HTS_FALSE;
+  while (*rest != '\0') {
     const size_t n = strcspn(rest, "/");
     const size_t used = strlen(real);
 
     if (n == 2 && rest[0] == '.' && rest[1] == '.') {
       char *const slash = strrchr(real, '/');
 
-      slash[slash == real ? 1 : 0] = '\0';
+      if (slash == real)
+        slash[1] = '\0';
+      else
+        *slash = '\0';
     } else if (n > 0 && !(n == 1 && rest[0] == '.')) {
       const size_t sep = real[used - 1] == '/' ? 0 : 1;
 
@@ -181,6 +190,14 @@ static hts_boolean resolve_planned(const char *path, char *real) {
         real[used] = '/';
       memcpy(real + used + sep, rest, n);
       real[used + sep + n] = '\0';
+      /* A name the crawl did not create, such as a link, resolves again. */
+      if (lstat(real, &st) == 0) {
+        char again[PATH_MAX];
+
+        if (realpath(real, again) == NULL)
+          return HTS_FALSE;
+        memcpy(real, again, strlen(again) + 1);
+      }
     }
     rest += n;
     while (*rest == '/')
@@ -336,9 +353,6 @@ hts_boolean hts_sandbox_allow_system(hts_sandbox_policy *p,
   return HTS_TRUE;
 }
 
-#if defined(HTS_SANDBOX_LANDLOCK) || defined(HTS_SANDBOX_PLEDGE)
-#endif
-
 #ifdef HTS_SANDBOX_LANDLOCK
 
 /* A newer kernel defines these rights, with fixed ABI values. */
@@ -451,17 +465,15 @@ static hts_boolean sandbox_supported_os(hts_buf msg) {
   return HTS_TRUE;
 }
 
-static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
-                                           hts_buf msg) {
+/* Builds the ruleset of p without enforcing it. Returns its descriptor, or -1
+   with why in msg. */
+static int landlock_build(const hts_sandbox_policy *p, int abi, hts_buf msg) {
   struct landlock_ruleset_attr attr;
   char errbuf[HTS_STRERROR_SIZE];
   int ruleset;
   size_t i;
-  const int abi = landlock_abi();
   const uint64_t handled = landlock_handled(p, abi);
 
-  if (!sandbox_supported_os(msg))
-    return HTS_SANDBOX_UNSUPPORTED;
   memset(&attr, 0, sizeof(attr));
   attr.handled_access_fs = handled;
 #ifdef LANDLOCK_SCOPE_SIGNAL
@@ -473,15 +485,28 @@ static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
   if (ruleset < 0) {
     hts_buf_printf_clip(msg, "cannot create the Landlock ruleset: %s",
                         hts_strerror(errno, HTS_BUF(errbuf)));
-    return HTS_SANDBOX_UNSUPPORTED;
+    return -1;
   }
   for (i = 0; i < TypedArraySize(p->rules); i++) {
-    /* Nothing is enforced yet, so the process is unchanged. */
     if (!landlock_add(ruleset, handled, &TypedArrayNth(p->rules, i), msg)) {
       close(ruleset);
-      return HTS_SANDBOX_UNSUPPORTED;
+      return -1;
     }
   }
+  return ruleset;
+}
+
+static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
+                                           hts_buf msg) {
+  char errbuf[HTS_STRERROR_SIZE];
+  int ruleset;
+  const int abi = landlock_abi();
+
+  if (!sandbox_supported_os(msg))
+    return HTS_SANDBOX_UNSUPPORTED;
+  /* Nothing is enforced yet, so the process is unchanged. */
+  if ((ruleset = landlock_build(p, abi, msg)) < 0)
+    return HTS_SANDBOX_UNSUPPORTED;
   if (prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) != 0 ||
       syscall(__NR_landlock_restrict_self, ruleset, (uint32_t) 0) != 0) {
     hts_buf_printf_clip(msg, "cannot enforce the Landlock ruleset: %s",
@@ -598,8 +623,8 @@ static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
     return HTS_SANDBOX_FAILED;
   }
   if (p->restrict_syscalls) {
-    /* Without proc, a fork() kills the process. The progress display needs
-       tty. A program -V starts loses every unveil. */
+    /* Without the proc promise, fork() kills the process. The progress
+       display needs tty. A program started by -V loses every unveil. */
     const char *const promises =
         any_exec ? "stdio rpath wpath cpath fattr inet dns tty proc exec"
                  : "stdio rpath wpath cpath fattr inet dns tty proc";

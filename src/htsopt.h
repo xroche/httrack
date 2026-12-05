@@ -429,7 +429,7 @@ typedef struct httrackp httrackp;
 typedef enum hts_sandbox_mode {
   HTS_SANDBOX_MODE_UNSET = -1, /* off, as no front end chose a mode */
   HTS_SANDBOX_MODE_OFF = 0,    /* --sandbox=0 */
-  HTS_SANDBOX_MODE_STRICT = 1, /* also reads and programs, or no crawl */
+  HTS_SANDBOX_MODE_STRICT = 1, /* also reads and programs, else no crawl */
   HTS_SANDBOX_MODE_WRITES = 2  /* writes only, where possible */
 } hts_sandbox_mode;
 

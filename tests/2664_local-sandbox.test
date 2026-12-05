@@ -164,6 +164,56 @@ mkdir "$work/ok/here"
 subshell_ok $?
 assert_file "$work/ok/here/127.0.0.1_$SRV_PORT/simple/basic.html" "no -O"
 
+# Links that lead home only once the crawl creates its folders: a dangling
+# one, and one to a file followed by "..".
+lh=$(mktemp -d "$work/lh.XXXXXX") || fail "mktemp failed"
+mkdir "$lh/home" "$lh/other"
+: >"$lh/other/f"
+ln -s m/../home "$lh/dl"
+ln -s ../other/f "$lh/home/flink"
+for o in "$lh/m/x/../../dl" "$lh/home/flink/.."; do
+    rc=0
+    out=$(HOME=$lh/home httrack 'http://127.0.0.1:1/' -O "$o" --sandbox 2>&1) || rc=$?
+    test "$rc" -ne 0 || fail "--sandbox -O $o: the crawl ran"
+    assert_match "cannot confine the crawl: " "$out" "--sandbox -O $o"
+    test ! -e "$lh/home/hts-log.txt" || fail "--sandbox -O $o wrote in the home folder"
+done
+
+# A namespace file, a link that resolves nowhere, is found before any write.
+if test -e /proc/self/ns/net; then
+    mkdir -p "$lh/ns/hts-cache"
+    echo old >"$lh/ns/hts-cache/doit.log"
+    rc=0
+    out=$(httrack 'http://127.0.0.1:1/' -O "$lh/ns" --sandbox \
+        --sandbox-read /proc/self/ns/net 2>&1) || rc=$?
+    test "$rc" -ne 0 || fail "--sandbox-read of a namespace file: the crawl ran"
+    assert_match "cannot confine the crawl: " "$out" "--sandbox-read of a namespace file"
+    assert_eq old "$(cat "$lh/ns/hts-cache/doit.log")" "doit.log after a refused crawl"
+fi
+
+# ".." past the root stays at the root.
+rc=0
+out=$(httrack 'http://127.0.0.1:1/' -O "/hts-missing-$$/../.." --sandbox 2>&1) || rc=$?
+test "$rc" -ne 0 || fail "--sandbox -O /missing/../..: the crawl ran"
+assert_match "cannot confine the crawl: .* is the root" "$out" "-O /missing/../.."
+
+# A relative HOME counts too.
+mkdir -p "$lh/rel/home/me"
+rc=0
+out=$(cd "$lh/rel" && HOME=home/me httrack 'http://127.0.0.1:1/' \
+    -O "$lh/rel/home" --sandbox 2>&1) || rc=$?
+test "$rc" -ne 0 || fail "--sandbox with a relative HOME: the crawl ran"
+assert_match "cannot confine the crawl: .* holds the home folder" "$out" "relative HOME"
+
+# A deleted current folder ends the crawl rather than hanging it.
+if command -v timeout >/dev/null 2>&1; then
+    mkdir "$lh/gone"
+    rc=0
+    (cd "$lh/gone" && rmdir "$lh/gone" &&
+        timeout 60 httrack 'http://127.0.0.1:1/' -O mir -q >/dev/null 2>&1) || rc=$?
+    test "$rc" -ne 124 || fail "a crawl from a deleted folder hung"
+fi
+
 # A folder --sandbox cannot open refuses the crawl before it writes anything.
 long=$work/ok/refused/$(printf 'a%.0s' $(seq 1 300))
 rc=0
@@ -246,8 +296,8 @@ assert_file "$work/crawl/w/a.warc.gz" "a WARC in its own folder"
 echo '<html><body>page</body></html>' >"$work/other/page.html"
 local_crawl -O "$work/crawl/fileread" -z "file://$work/other/page.html"
 grep -q "$confined" "$work/crawl/fileread/hts-log.txt" || fail "the file crawl was not confined"
-find "$work/crawl/fileread" -name page.html | grep -q . ||
-    fail "the default sandbox kept a crawl from reading a local page"
+saved=$(find "$work/crawl/fileread" -name page.html)
+test -n "$saved" || fail "the default sandbox kept a crawl from reading a local page"
 
 # A separate log folder, and a URL list --sandbox reads.
 printf '%s\n' "$BASEURL/simple/basic.html" >"$work/other/list.txt"
