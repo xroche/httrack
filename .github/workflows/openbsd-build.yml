@@ -46,6 +46,12 @@ jobs:
             ./bootstrap
             ./configure
             gmake -j"$jobs"
+            # TODO: drop once the built httrack loads its library here.
+            ls -l src/.libs || true
+            readelf -d src/.libs/httrack | grep -E 'NEEDED|RPATH|RUNPATH' || true
+            nm -D src/.libs/libhttrack.so.* | grep -c ' T hts_' || true
+            ldd src/.libs/httrack || true
+            sh src/httrack --version || true
             gmake check TESTS="2664_local-sandbox.test" >check.log 2>&1 || true
             SH
             if ! su -l builder -c "cd '$PWD' && sh build.sh" </dev/null; then

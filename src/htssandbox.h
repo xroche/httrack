@@ -93,7 +93,8 @@ HTS_CHECK_RESULT hts_boolean hts_sandbox_supported(hts_buf msg);
 
 /* Confines the whole process to p, for good. It must run on the main thread
    before any other thread starts. msg receives the mechanism on
-   HTS_SANDBOX_APPLIED, and the reason otherwise. */
+   HTS_SANDBOX_APPLIED, and the reason otherwise. A write rule that now covers
+   the root or holds the home folder makes it HTS_SANDBOX_UNSUPPORTED. */
 HTS_CHECK_RESULT hts_sandbox_result
 hts_sandbox_apply(const hts_sandbox_policy *p, hts_buf msg);
 

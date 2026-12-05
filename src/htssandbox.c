@@ -512,6 +512,19 @@ hts_boolean hts_sandbox_supported(hts_buf msg) {
 }
 
 hts_sandbox_result hts_sandbox_apply(const hts_sandbox_policy *p, hts_buf msg) {
+  size_t i;
+
   hts_buf_cpy(msg, "");
+  /* A folder missing at grant time may exist now, and be the home folder. */
+  for (i = 0; i < TypedArraySize(p->rules); i++) {
+    const hts_sandbox_rule *const rule = &TypedArrayAt(p->rules, i);
+
+    if ((rule->access & HTS_SANDBOX_WRITE) == HTS_SANDBOX_WRITE &&
+        holds_root_or_home(rule->path)) {
+      hts_buf_printf_clip(msg, "%s is the root or holds the home folder",
+                          rule->path);
+      return HTS_SANDBOX_UNSUPPORTED;
+    }
+  }
   return sandbox_apply_os(p, msg);
 }

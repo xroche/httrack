@@ -72,6 +72,21 @@ refused "$work/homelink" "$work/real/jar.txt"
 tmphome=$(mktemp -d /tmp/hts2664.XXXXXX) || fail "mktemp failed"
 cleanup_push rm -rf "$tmphome"
 refused "$tmphome" /tmp/jar.txt
+# A mirror folder that only exists once the crawl creates it, and leads home.
+for strict in --sandbox ''; do
+    late=$(mktemp -d "$work/late.XXXXXX") || fail "mktemp failed"
+    rc=0
+    out=$(HOME=$late httrack 'http://127.0.0.1:1/' -O "$late/new/.." $strict 2>&1) ||
+        rc=$?
+    if test -n "$strict"; then
+        test "$rc" -ne 0 || fail "--sandbox, HOME in a new folder: the crawl ran"
+        assert_match "cannot confine the crawl: .* is the root or holds the home folder" \
+            "$out" "--sandbox, HOME in a new folder"
+    else
+        assert_match "sandbox: not used: .* is the root or holds the home folder" \
+            "$(cat "$late/hts-log.txt")" "HOME in a new folder"
+    fi
+done
 
 canary="$work/other/pwned"
 confined='sandbox: the crawl is confined by'
