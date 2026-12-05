@@ -83,7 +83,8 @@ HTS_CHECK_RESULT hts_boolean hts_sandbox_allow(hts_sandbox_policy *p,
 /* Set confine_reads and confine_exec first. Grants /dev/null and /tmp for
    writing. When p confines reads or programs, also grants the system
    libraries, /etc and the CA store for reading, and the system programs with
-   run_programs. Returns HTS_FALSE when memory runs out. */
+   run_programs. Returns HTS_FALSE when memory runs out, or when /tmp is the
+   root or holds the home folder. */
 HTS_CHECK_RESULT hts_boolean hts_sandbox_allow_system(hts_sandbox_policy *p,
                                                       hts_boolean run_programs);
 

@@ -293,9 +293,12 @@ static sandbox_plan engine_sandbox_plan(httrackp *opt, hts_sandbox_policy *p,
   else if (dirname_of(HTS_BUF(top), mirror) == NULL)
     top[0] = '\0';
   p->confine_reads = p->confine_exec = p->restrict_syscalls = strict;
+  hts_buf_cpy(msg,
+              "/tmp is the root or holds the home folder, or memory ran out");
+  if (!hts_sandbox_allow_system(p, opt->sys_com_exec))
+    return strict ? SANDBOX_REFUSED : SANDBOX_DROPPED;
   hts_buf_cpy(msg, "out of memory");
   granted =
-      hts_sandbox_allow_system(p, opt->sys_com_exec) &&
       sandbox_grant(p, StringBuff(opt->path_html), HTS_SANDBOX_WRITE, msg) &&
       sandbox_grant(p, StringBuff(opt->path_log), HTS_SANDBOX_WRITE, msg) &&
       (!opt->dir_topindex || sandbox_grant(p, top, HTS_SANDBOX_WRITE, msg)) &&

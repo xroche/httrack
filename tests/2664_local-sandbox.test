@@ -154,6 +154,13 @@ mkdir "$work/ok/here"
 subshell_ok $?
 assert_file "$work/ok/here/127.0.0.1_$SRV_PORT/simple/basic.html" "no -O"
 
+# A /tmp holding the home folder drops the default sandbox, so the keyword
+# index, written through tmpfile(), still works.
+HOME=$tmphome local_crawl -O "$work/crawl/kidx" -q -%I1 "$BASEURL/simple/basic.html"
+assert_file "$work/crawl/kidx/index.txt" "a keyword index with HOME below /tmp"
+assert_match "sandbox: not used: /tmp is the root or holds the home folder" \
+    "$(cat "$work/crawl/kidx/hts-log.txt")" "HOME below /tmp"
+
 # The top index, a WARC in its own folder, and a host folder linked elsewhere.
 top=$work/crawl/top
 mkdir -p "$top/proj" "$work/crawl/disk" "$work/crawl/w"

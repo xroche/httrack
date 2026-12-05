@@ -57,8 +57,9 @@ Please visit our Website: http://www.httrack.com
 #define HTS_SANDBOX_PLEDGE
 #endif
 
-#if defined(HTS_SANDBOX_LANDLOCK) || defined(HTS_SANDBOX_PLEDGE)
 #include <limits.h>
+
+#if defined(HTS_SANDBOX_LANDLOCK) || defined(HTS_SANDBOX_PLEDGE)
 #include <pwd.h>
 #include <unistd.h>
 #endif
@@ -67,6 +68,16 @@ Please visit our Website: http://www.httrack.com
 #include <fcntl.h>
 #include <stdint.h>
 #include <sys/prctl.h>
+#endif
+
+/* A sanitized build reads /proc at exit and writes its own log. */
+#if defined(__SANITIZE_ADDRESS__)
+#define HTS_SANDBOX_SANITIZED
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer) || __has_feature(memory_sanitizer) ||     \
+    __has_feature(leak_sanitizer)
+#define HTS_SANDBOX_SANITIZED
+#endif
 #endif
 
 #ifdef HTS_SANDBOX_PLEDGE
@@ -157,6 +168,40 @@ hts_boolean hts_sandbox_allow(hts_sandbox_policy *p, const char *path,
   return HTS_TRUE;
 }
 
+#ifdef HTS_SANDBOX_SANITIZED
+/* Grants what the sanitizer runtime needs: /proc, and the folder of each
+   log_path its options name. */
+static hts_boolean allow_sanitizer(hts_sandbox_policy *p) {
+  static const char *const vars[] = {"ASAN_OPTIONS", "LSAN_OPTIONS",
+                                     "MSAN_OPTIONS", "UBSAN_OPTIONS"};
+  static const char key[] = "log_path=";
+  size_t i;
+
+  if (!hts_sandbox_allow(p, "/proc", HTS_SANDBOX_READ))
+    return HTS_FALSE;
+  for (i = 0; i < sizeof(vars) / sizeof(vars[0]); i++) {
+    const char *at = getenv(vars[i]), *next;
+    hts_span rest, path;
+    char dir[HTS_URLMAXSIZE * 2];
+
+    if (at == NULL || (at = strstr(at, key)) == NULL)
+      continue;
+    /* The runtime takes the last one. */
+    while ((next = strstr(at + 1, key)) != NULL)
+      at = next;
+    rest = hts_span_of(at + sizeof(key) - 1);
+    path = hts_span_take_until(&rest, ":");
+    while (path.len > 0 && path.p[path.len - 1] != '/')
+      path.len--;
+    /* A log folder that is the root or holds home stays out. */
+    if (path.len > 1 &&
+        hts_buf_put_span(HTS_BUF(dir), hts_span_at(path.p, path.len - 1)))
+      (void) !hts_sandbox_allow(p, dir, HTS_SANDBOX_WRITE);
+  }
+  return HTS_TRUE;
+}
+#endif
+
 hts_boolean hts_sandbox_allow_system(hts_sandbox_policy *p,
                                      hts_boolean run_programs) {
   static const char *const code[] = {"/usr",
@@ -177,12 +222,14 @@ hts_boolean hts_sandbox_allow_system(hts_sandbox_policy *p,
   static const char *const cert_vars[] = {"SSL_CERT_FILE", "SSL_CERT_DIR"};
   size_t i;
 
-  /* tmpfile() uses /tmp whatever TMPDIR says. A /tmp holding the home
-     folder is left out, and then only the keyword index fails. */
-  if (!holds_root_or_home("/tmp"))
-    (void) !hts_sandbox_allow(p, "/tmp", HTS_SANDBOX_WRITE);
-  if (!hts_sandbox_allow(p, "/dev/null", HTS_SANDBOX_WRITE))
+  /* tmpfile() uses /tmp whatever TMPDIR says. */
+  if (!hts_sandbox_allow(p, "/tmp", HTS_SANDBOX_WRITE) ||
+      !hts_sandbox_allow(p, "/dev/null", HTS_SANDBOX_WRITE))
     return HTS_FALSE;
+#ifdef HTS_SANDBOX_SANITIZED
+  if (!allow_sanitizer(p))
+    return HTS_FALSE;
+#endif
   if (!p->confine_reads && !p->confine_exec)
     return HTS_TRUE;
   for (i = 0; i < sizeof(code) / sizeof(code[0]); i++) {
