@@ -4045,6 +4045,8 @@ HTSEXT_API int copy_htsopt(const httrackp * from, httrackp * to) {
 
   if (StringNotEmpty(from->host_alias))
     StringCopyS(to->host_alias, from->host_alias);
+  if (StringNotEmpty(from->sandbox_read))
+    StringCopyS(to->sandbox_read, from->sandbox_read);
 
   if (StringNotEmpty(from->accept_kinds))
     StringCopyS(to->accept_kinds, from->accept_kinds);

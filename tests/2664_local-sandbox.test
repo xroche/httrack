@@ -69,12 +69,23 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --found 'simple/basic.html' \
     httrack 'BASEURL/simple/basic.html' -z --sandbox=0
 
 # OpenBSD drops unveil for a program it starts, so only Landlock confines -V.
+secret="$work/other/ro/secret"
+echo secret >"$secret"
+unread=(--not-found 'simple/basic.html.ro')
+test "$(uname -s)" != OpenBSD || unread=()
 bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --found 'simple/basic.html' \
-    --found 'simple/basic.html.v' --log-found "$confined" \
-    httrack 'BASEURL/simple/basic.html' -z --sandbox -V "touch $canary \$0.v"
+    --found 'simple/basic.html.v' ${unread[@]+"${unread[@]}"} \
+    --log-found "$confined" \
+    httrack 'BASEURL/simple/basic.html' -z --sandbox \
+    -V "touch $canary \$0.v; cp $secret \$0.ro"
 if test "$(uname -s)" != OpenBSD && test -e "$canary"; then
     fail "-V wrote outside the mirror under --sandbox"
 fi
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --found 'simple/basic.html.ro' \
+    httrack 'BASEURL/simple/basic.html' -z --sandbox \
+    --sandbox-read "$work/other/ro" -V "cp $secret \$0.ro"
 
 # Without -O, the current folder holds the mirror.
 tmpdir=$work/crawl

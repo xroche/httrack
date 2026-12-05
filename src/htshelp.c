@@ -610,6 +610,8 @@ void help(const char *app, int more) {
           "CA store (0=no, 1=yes)");
   infomsg(" @sN confine the crawl to its own folders (0=no, 1=also limit reads"
           " and never run unconfined; default: limit writes where possible)");
+  infomsg(" @r  folder --sandbox also lets the crawl read, such as a library "
+          "folder outside /usr (--sandbox-read /mnt/lib)");
   infomsg(" %w  disable a specific external mime module (-%w httrack-plugin)");
   infomsg("");
   infomsg("Browser ID:");

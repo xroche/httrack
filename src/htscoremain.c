@@ -200,6 +200,23 @@ static hts_boolean sandbox_grant_dir_of(hts_sandbox_policy *p, const char *file,
   return sandbox_grant(p, dir, access, msg);
 }
 
+/* Grants each '\n'-separated path of lines. */
+static hts_boolean sandbox_grant_lines(hts_sandbox_policy *p, const char *lines,
+                                       hts_sandbox_access access) {
+  hts_span rest = hts_span_of(lines);
+
+  while (!hts_span_empty(rest)) {
+    const hts_span line = hts_span_take_until(&rest, "\n");
+    char BIGSTK path[HTS_URLMAXSIZE * 2];
+
+    rest = hts_span_skip(rest, 1);
+    if (!hts_span_empty(line) && (!hts_buf_put_span(HTS_BUF(path), line) ||
+                                  !hts_sandbox_allow(p, path, access)))
+      return HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
+
 /* Confines the crawl's writes to its folders, unless --sandbox=0. --sandbox
    also confines reads and programs. Without it, a crawl that runs -V or
    cannot be confined runs as before. Returns HTS_FALSE, with hts_errmsg()
@@ -244,7 +261,8 @@ static hts_boolean engine_sandbox(httrackp *opt) {
       (StringLength(opt->filelist) == 0 ||
        hts_sandbox_allow(&p, StringBuff(opt->filelist), HTS_SANDBOX_READ)) &&
       /* the jar the crawl also loads from the current folder */
-      hts_sandbox_allow(&p, "cookies.txt", HTS_SANDBOX_READ);
+      hts_sandbox_allow(&p, "cookies.txt", HTS_SANDBOX_READ) &&
+      sandbox_grant_lines(&p, StringBuff(opt->sandbox_read), HTS_SANDBOX_READ);
   if (granted)
     r = hts_sandbox_apply(&p, HTS_BUF(msg));
   hts_sandbox_free(&p);
@@ -2579,6 +2597,17 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                          "(no https support compiled)\n");
 #endif
               } break;
+
+              case 'r': // --sandbox-read: accumulate folders
+                if (!cmdl_take_value(opt, x_cmd, &na,
+                                     "Option sandbox-read needs a blank space "
+                                     "and a folder",
+                                     "--sandbox-read /mnt/lib"))
+                  return -1;
+                if (StringNotEmpty(opt->sandbox_read))
+                  StringCat(opt->sandbox_read, "\n");
+                StringCat(opt->sandbox_read, argv[na]);
+                break;
 
               case 's': { // --sandbox: confine the crawl to its folders
                 int on = 1;

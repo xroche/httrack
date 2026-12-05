@@ -361,14 +361,18 @@ each server's certificate and host name against the system CA store, so a
 connection that fails the check is refused. It is not available on Windows
 yet.</p>
 
-<p>A crawl can write only in its project folders and in <tt>/tmp</tt>. This
-uses Landlock on Linux and unveil on OpenBSD, and other systems run the crawl
-as before. A crawl with <tt>-V</tt> is not confined, because its command may
-write anywhere. Add <tt>--sandbox</tt> (<tt>-@s</tt>) to also limit reads to
-the system folders and the files the options name, and to refuse to crawl when
-the system cannot confine it. Its <tt>-V</tt> command can then start only
-programs from the system folders, and on Linux it can write only where the
-crawl can. Add <tt>--sandbox=0</tt> to turn all of this off.</p>
+<p>A crawl can write only in its project folders and in <tt>/tmp</tt>. It
+can also write in the folders holding the <tt>--cookies-file</tt> and
+<tt>--warc-file</tt> files, and above the project when it builds the top index.
+This uses Landlock on Linux and unveil on OpenBSD, and other systems run the
+crawl as before. A crawl with <tt>-V</tt> is not confined, because its command
+may write anywhere. Add <tt>--sandbox</tt> (<tt>-@s</tt>) to also limit reads
+to the system folders and the files the options name. The crawl then refuses
+to start when the system cannot confine it. Its <tt>-V</tt> command can start
+only programs from the system folders, and on Linux it can write only where the
+crawl can. If a program or library lives outside the usual system folders, add
+its folder with <tt>--sandbox-read</tt>. Add <tt>--sandbox=0</tt> to turn all
+of this off.</p>
 
 <h3 id="update">9. Update and cache</h3>
 

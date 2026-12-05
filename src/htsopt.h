@@ -676,6 +676,8 @@ struct httrackp {
   hts_tristate sandbox; /**< confine the crawl to its own folders (--sandbox).
                              HTS_DEFAULT: writes only, where possible. Tail:
                              ABI */
+  String sandbox_read;  /**< '\n'-separated folders --sandbox also lets the
+                             crawl read (--sandbox-read). Tail: ABI */
 };
 
 /** Running statistics for a mirror. */

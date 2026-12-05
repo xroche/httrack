@@ -166,6 +166,8 @@ const char *const hts_optalias[][4] = {
    "verify https certificates and host names against the system CA store"},
   {"sandbox", "-@s", "onoff",
    "confine the crawl to its own folders, also for reads"},
+  {"sandbox-read", "-@r", "param1",
+   "folder --sandbox also lets the crawl read"},
   {"bundle-dir", "--bundle-dir", "param1",
    "folder where #httrack-bundle= names are read, not the project folder"},
   {"generate-errors", "-o", "level", ""},
