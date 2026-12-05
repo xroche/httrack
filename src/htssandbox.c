@@ -129,7 +129,7 @@ static hts_boolean holds_home(const char *home, const struct stat *st) {
   if (len == 0 || len >= sizeof(dir))
     return HTS_FALSE;
   memcpy(dir, home, len + 1);
-  return (home[0] == '/' && holds_dir(dir, st)) ||
+  return holds_dir(dir, st) ||
                  (realpath(home, dir) != NULL && holds_dir(dir, st))
              ? HTS_TRUE
              : HTS_FALSE;
@@ -164,15 +164,14 @@ static hts_boolean resolve_planned(const char *path, char *real) {
     else
       *slash = '\0';
   }
-  /* The rest are folders the crawl creates, below a folder. */
-  rest = path + strlen(head);
-  while (*rest == '/')
-    rest++;
-  if (*rest != '\0' && (stat(real, &st) != 0 || !S_ISDIR(st.st_mode)))
-    return HTS_FALSE;
-  while (*rest != '\0') {
+  /* The crawl creates the missing names as folders, so each goes below a
+     folder. */
+  for (rest = path + strlen(head); *rest != '\0';) {
     const size_t n = strcspn(rest, "/");
     const size_t used = strlen(real);
+
+    if (stat(real, &st) == 0 && !S_ISDIR(st.st_mode))
+      return HTS_FALSE;
 
     if (n == 2 && rest[0] == '.' && rest[1] == '.') {
       char *const slash = strrchr(real, '/');

@@ -171,7 +171,7 @@ mkdir "$lh/home" "$lh/other"
 : >"$lh/other/f"
 ln -s m/../home "$lh/dl"
 ln -s ../other/f "$lh/home/flink"
-for o in "$lh/m/x/../../dl" "$lh/home/flink/.."; do
+for o in "$lh/m/x/../../dl" "$lh/home/flink/.." "$lh/home/x/../flink/.."; do
     rc=0
     out=$(HOME=$lh/home httrack 'http://127.0.0.1:1/' -O "$o" --sandbox 2>&1) || rc=$?
     test "$rc" -ne 0 || fail "--sandbox -O $o: the crawl ran"
