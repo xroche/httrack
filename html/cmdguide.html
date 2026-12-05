@@ -364,8 +364,8 @@ yet.</p>
 <p>A crawl can write only in its project folders and in <tt>/tmp</tt>. It
 can also write in the folders holding the <tt>--cookies-file</tt> and
 <tt>--warc-file</tt> files, and above the project when it builds the top index.
-This uses Landlock on Linux and unveil on OpenBSD, and other systems run the
-crawl as before. A crawl with <tt>-V</tt> is not confined, because its command
+This uses Landlock on Linux and unveil on OpenBSD. Other systems are not
+confined. A crawl with <tt>-V</tt> is not confined, because its command
 may write anywhere. Add <tt>--sandbox</tt> (<tt>-@s</tt>) to also limit reads
 to the system folders and the files the options name. The crawl then refuses
 to start when the system cannot confine it. Its <tt>-V</tt> command can start

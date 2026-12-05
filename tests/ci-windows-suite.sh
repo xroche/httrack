@@ -328,8 +328,7 @@ ci_suite_heartbeat() {
 # warc-diskfull points the archive at an MSYS symlink to /dev/full, which a
 # native binary reads as a plain file.
 # zipclose-diskfull caps the file size with ulimit -f, which Windows lacks.
-# local-sandbox needs Landlock or pledge, and Windows has neither, so the
-# test skips itself.
+# local-sandbox needs Landlock or unveil, which Windows lacks.
 expected_skips_msys="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test
@@ -416,8 +415,7 @@ expected_skips_msys="01_engine-usercommand.test
 # postfile-wire reads its request back through a socketpair, which Winsock lacks.
 # engine-mono compiles a probe against the automake build tree, which this job lacks.
 # zipclose-diskfull caps the file size with ulimit -f, which Windows lacks.
-# local-sandbox needs Landlock or pledge, and Windows has neither, so the
-# test skips itself.
+# local-sandbox needs Landlock or unveil, which Windows lacks.
 expected_skips_wsl2="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test

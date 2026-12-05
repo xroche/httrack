@@ -36,7 +36,9 @@ Please visit our Website: http://www.httrack.com
 
 #ifndef _WIN32
 #include <fcntl.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
+#include <unistd.h>
 #endif
 
 #ifndef _WIN32
@@ -58,6 +60,45 @@ static void probe_write(const char *label, const char *dir, const char *name) {
   printf("%s: %s\n", label, fd >= 0 ? "ok" : "denied");
   if (fd >= 0)
     close(fd);
+}
+
+/* Writes, truncates, renames dir/victim, which must exist, and makes then
+   removes a folder beside it. Prints "ok" when all of it works, "denied"
+   when none does, and "mixed" otherwise. */
+static void probe_change(const char *label, const char *dir) {
+  char victim[HTS_URLMAXSIZE * 2], moved[HTS_URLMAXSIZE * 2];
+  char sub[HTS_URLMAXSIZE * 2];
+  int fd, done = 0, tried = 0;
+
+  if (!hts_path_join(HTS_BUF(victim), dir, "victim") ||
+      !hts_path_join(HTS_BUF(moved), dir, "victim.moved") ||
+      !hts_path_join(HTS_BUF(sub), dir, "made")) {
+    printf("%s: too long\n", label);
+    return;
+  }
+  fd = open(victim, O_WRONLY);
+  tried++;
+  if (fd >= 0) {
+    done++;
+    close(fd);
+  }
+  tried++;
+  done += truncate(victim, 0) == 0;
+  tried++;
+  if (rename(victim, moved) == 0) {
+    done++;
+    (void) rename(moved, victim);
+  }
+  tried++;
+  if (mkdir(sub, 0700) == 0) {
+    done++;
+    tried++;
+    done += rmdir(sub) == 0;
+  }
+  printf("%s: %s\n", label,
+         done == tried ? "ok"
+         : done == 0   ? "denied"
+                       : "mixed");
 }
 
 /* Prints "ok" when path can be opened for reading, else "denied". */
@@ -146,6 +187,9 @@ static int st_sandbox(httrackp *opt, int argc, char **argv) {
     probe_write("write-nested", sub, "probe");
     probe_write("write-other", argv[2], "probe");
     probe_write("write-readonly", ro, "probe");
+    probe_change("change-allowed", argv[1]);
+    probe_change("change-other", argv[2]);
+    probe_change("change-readonly", ro);
     probe_read("read-system", "/etc/hosts");
     probe_read("read-readonly", ro);
     probe_read("read-other", argv[2]);

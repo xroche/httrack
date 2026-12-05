@@ -183,7 +183,8 @@ static hts_boolean sandbox_grant(hts_sandbox_policy *p, const char *path,
     path = ".";
   if (hts_sandbox_allow(p, path, access))
     return HTS_TRUE;
-  hts_buf_printf_clip(msg, "%s is the root or holds the home folder", path);
+  hts_buf_printf_clip(
+      msg, "%s is the root or holds the home folder, or memory ran out", path);
   return HTS_FALSE;
 }
 
@@ -198,6 +199,38 @@ static hts_boolean sandbox_grant_dir_of(hts_sandbox_policy *p, const char *file,
   if (dirname_of(HTS_BUF(dir), file) == NULL)
     dir[0] = '\0';
   return sandbox_grant(p, dir, access, msg);
+}
+
+/* Grants the folders that symbolic links right inside folder point to, so a
+   host folder moved to another disk stays writable. */
+static hts_boolean sandbox_grant_links(hts_sandbox_policy *p,
+                                       const char *folder, hts_buf msg) {
+#ifndef _WIN32
+  const char *const base = folder[0] != '\0' ? folder : ".";
+  DIR *const dir = opendir(base);
+  const struct dirent *e;
+  hts_boolean ok = HTS_TRUE;
+
+  if (dir == NULL)
+    return HTS_TRUE;
+  while (ok && (e = readdir(dir)) != NULL) {
+    char BIGSTK path[HTS_URLMAXSIZE * 2];
+    struct stat st;
+
+    if (strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0 &&
+        hts_path_join(HTS_BUF(path), base, e->d_name) &&
+        lstat(path, &st) == 0 && S_ISLNK(st.st_mode) && stat(path, &st) == 0 &&
+        S_ISDIR(st.st_mode))
+      ok = sandbox_grant(p, path, HTS_SANDBOX_WRITE, msg);
+  }
+  closedir(dir);
+  return ok;
+#else
+  (void) p;
+  (void) folder;
+  (void) msg;
+  return HTS_TRUE;
+#endif
 }
 
 /* Grants each '\n'-separated path of lines. */
@@ -226,15 +259,27 @@ static hts_boolean engine_sandbox(httrackp *opt) {
   const char *const warc = StringBuff(opt->warc_file);
   char BIGSTK msg[HTS_URLMAXSIZE * 2];
   char BIGSTK mirror[HTS_URLMAXSIZE * 2];
+  char BIGSTK top[HTS_URLMAXSIZE * 2];
   hts_sandbox_policy p;
   hts_sandbox_result r = HTS_SANDBOX_UNSUPPORTED;
   hts_boolean granted;
 
   if (opt->sandbox == HTS_FALSE || (!strict && opt->sys_com_exec))
     return HTS_TRUE;
+  /* The default stays quiet where no sandbox can work, as in WebHTTrack. */
+  if (!strict && !hts_sandbox_supported(HTS_BUF(msg))) {
+    hts_log_print(opt, LOG_DEBUG, "sandbox: not used: %s", msg);
+    return HTS_TRUE;
+  }
   /* The top index goes in the folder above the mirror. */
   strcpybuff(mirror, StringBuff(opt->path_html));
   hts_striplastchar(mirror, '/');
+  if (!opt->dir_topindex)
+    top[0] = '\0';
+  else if (mirror[0] == '\0')
+    strcpybuff(top, "..");
+  else if (dirname_of(HTS_BUF(top), mirror) == NULL)
+    top[0] = '\0';
   hts_sandbox_init(&p);
   p.confine_reads = p.confine_exec = p.restrict_syscalls = strict;
   strcpybuff(msg, "out of memory");
@@ -244,11 +289,10 @@ static hts_boolean engine_sandbox(httrackp *opt) {
                     HTS_BUF(msg)) &&
       sandbox_grant(&p, StringBuff(opt->path_log), HTS_SANDBOX_WRITE,
                     HTS_BUF(msg)) &&
+      sandbox_grant_links(&p, StringBuff(opt->path_html), HTS_BUF(msg)) &&
+      sandbox_grant_links(&p, StringBuff(opt->path_log), HTS_BUF(msg)) &&
       (!opt->dir_topindex ||
-       (mirror[0] == '\0'
-            ? sandbox_grant(&p, "..", HTS_SANDBOX_WRITE, HTS_BUF(msg))
-            : sandbox_grant_dir_of(&p, mirror, HTS_SANDBOX_WRITE,
-                                   HTS_BUF(msg)))) &&
+       sandbox_grant(&p, top, HTS_SANDBOX_WRITE, HTS_BUF(msg))) &&
       sandbox_grant_dir_of(&p, StringBuff(opt->cookies_file), HTS_SANDBOX_WRITE,
                            HTS_BUF(msg)) &&
       /* a bare WARC name lands in the mirror */
@@ -272,7 +316,9 @@ static hts_boolean engine_sandbox(httrackp *opt) {
   }
   /* A failed apply may have confined the process halfway. */
   if (!strict && r != HTS_SANDBOX_FAILED) {
-    hts_log_print(opt, LOG_DEBUG, "sandbox: not used: %s", msg);
+    /* A refused grant is the user's to fix, an unsupported system is not. */
+    hts_log_print(opt, granted ? LOG_DEBUG : LOG_WARNING,
+                  "sandbox: not used: %s", msg);
     return HTS_TRUE;
   }
   hts_log_print(opt, LOG_ERROR, "sandbox: %s", msg);

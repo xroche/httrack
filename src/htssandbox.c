@@ -57,18 +57,21 @@ Please visit our Website: http://www.httrack.com
 #define HTS_SANDBOX_PLEDGE
 #endif
 
+#if defined(HTS_SANDBOX_LANDLOCK) || defined(HTS_SANDBOX_PLEDGE)
+#include <limits.h>
+#include <pwd.h>
+#include <unistd.h>
+#endif
+
 #ifdef HTS_SANDBOX_LANDLOCK
 #include <fcntl.h>
 #include <stdint.h>
 #include <sys/prctl.h>
-#include <unistd.h>
 #endif
 
 #ifdef HTS_SANDBOX_PLEDGE
-#include <limits.h>
 #include <pthread.h>
 #include <pthread_np.h>
-#include <unistd.h>
 #endif
 
 void hts_sandbox_init(hts_sandbox_policy *p) { memset(p, 0, sizeof(*p)); }
@@ -92,26 +95,33 @@ static hts_boolean same_file(const char *path, const struct stat *st) {
              : HTS_FALSE;
 }
 
+/* Is st the folder home, or a folder above it other than the root? */
+static hts_boolean holds_home(const char *home, const struct stat *st) {
+  char real[PATH_MAX];
+  char *slash;
+
+  if (home == NULL || home[0] != '/' || realpath(home, real) == NULL)
+    return HTS_FALSE;
+  for (;;) {
+    if (same_file(real, st))
+      return HTS_TRUE;
+    if ((slash = strrchr(real, '/')) == NULL || slash == real)
+      return HTS_FALSE;
+    *slash = '\0';
+  }
+}
+
 /* Is path the root folder, or a folder holding the home folder? */
 static hts_boolean holds_root_or_home(const char *path) {
-  char home[HTS_URLMAXSIZE * 2];
-  const char *const env = getenv("HOME");
+  const struct passwd *const pw = getpwuid(getuid());
   struct stat st;
-  char *slash;
 
   if (stat(path, &st) != 0)
     return HTS_FALSE;
-  if (same_file("/", &st))
-    return HTS_TRUE;
-  if (env == NULL || env[0] != '/' || !hts_buf_try_cpy(HTS_BUF(home), env))
-    return HTS_FALSE;
-  /* Walk up from the home folder; the root was checked above. */
-  while ((slash = strrchr(home, '/')) != NULL && slash != home) {
-    if (slash[1] != '\0' && same_file(home, &st))
-      return HTS_TRUE;
-    *slash = '\0';
-  }
-  return HTS_FALSE;
+  return same_file("/", &st) || holds_home(getenv("HOME"), &st) ||
+                 (pw != NULL && holds_home(pw->pw_dir, &st))
+             ? HTS_TRUE
+             : HTS_FALSE;
 }
 #else
 static hts_boolean holds_root_or_home(const char *path) {
@@ -167,9 +177,11 @@ hts_boolean hts_sandbox_allow_system(hts_sandbox_policy *p,
   static const char *const cert_vars[] = {"SSL_CERT_FILE", "SSL_CERT_DIR"};
   size_t i;
 
-  /* tmpfile() uses /tmp whatever TMPDIR says. */
-  if (!hts_sandbox_allow(p, "/tmp", HTS_SANDBOX_WRITE) ||
-      !hts_sandbox_allow(p, "/dev/null", HTS_SANDBOX_WRITE))
+  /* tmpfile() uses /tmp whatever TMPDIR says. A /tmp holding the home
+     folder is left out, and then only the keyword index fails. */
+  if (!holds_root_or_home("/tmp"))
+    (void) !hts_sandbox_allow(p, "/tmp", HTS_SANDBOX_WRITE);
+  if (!hts_sandbox_allow(p, "/dev/null", HTS_SANDBOX_WRITE))
     return HTS_FALSE;
   if (!p->confine_reads && !p->confine_exec)
     return HTS_TRUE;
@@ -185,7 +197,9 @@ hts_boolean hts_sandbox_allow_system(hts_sandbox_policy *p,
   for (i = 0; i < sizeof(cert_vars) / sizeof(cert_vars[0]); i++) {
     const char *const v = getenv(cert_vars[i]);
 
-    if (v != NULL && v[0] != '\0' && !hts_sandbox_allow(p, v, HTS_SANDBOX_READ))
+    /* The environment must not open the whole disk to reads. */
+    if (v != NULL && v[0] != '\0' && !holds_root_or_home(v) &&
+        !hts_sandbox_allow(p, v, HTS_SANDBOX_READ))
       return HTS_FALSE;
   }
   return HTS_TRUE;
@@ -293,6 +307,23 @@ static hts_boolean landlock_add(int ruleset, uint64_t handled,
   return rc == 0 ? HTS_TRUE : HTS_FALSE;
 }
 
+static hts_boolean sandbox_supported_os(hts_buf msg) {
+  const int abi = landlock_abi();
+
+  if (syscall(SYS_gettid) != getpid()) {
+    hts_buf_cpy(msg, "the engine does not run on the main thread");
+    return HTS_FALSE;
+  }
+  /* ABI 0: no Landlock in the kernel, or off at boot. Before ABI 3, Landlock
+     cannot stop a truncate outside the rules. */
+  if (abi < 3) {
+    hts_buf_printf_clip(msg, "the kernel has Landlock ABI %d, and 3 is needed",
+                        abi);
+    return HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
+
 static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
                                            hts_buf msg) {
   struct landlock_ruleset_attr attr;
@@ -302,17 +333,8 @@ static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
   const int abi = landlock_abi();
   const uint64_t handled = landlock_handled(p, abi);
 
-  if (syscall(SYS_gettid) != getpid()) {
-    hts_buf_cpy(msg, "the engine does not run on the main thread");
+  if (!sandbox_supported_os(msg))
     return HTS_SANDBOX_UNSUPPORTED;
-  }
-  /* ABI 0: no Landlock in the kernel, or off at boot. Before ABI 3, Landlock
-     cannot stop a truncate outside the rules. */
-  if (abi < 3) {
-    hts_buf_printf_clip(msg, "the kernel has Landlock ABI %d, and 3 is needed",
-                        abi);
-    return HTS_SANDBOX_UNSUPPORTED;
-  }
   memset(&attr, 0, sizeof(attr));
   attr.handled_access_fs = handled;
 #ifdef LANDLOCK_SCOPE_SIGNAL
@@ -358,6 +380,14 @@ static hts_boolean path_is_below(const char *path, const char *dir) {
              : HTS_FALSE;
 }
 
+static hts_boolean sandbox_supported_os(hts_buf msg) {
+  if (pthread_main_np() != 1) {
+    hts_buf_cpy(msg, "the engine does not run on the main thread");
+    return HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
+
 /* Frees the n canonical paths of real, then real itself. */
 static void free_paths(char **real, size_t n) {
   size_t i;
@@ -370,15 +400,13 @@ static void free_paths(char **real, size_t n) {
 static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
                                            hts_buf msg) {
   const size_t n = TypedArraySize(p->rules);
-  hts_boolean exec = HTS_FALSE;
+  hts_boolean any_exec = HTS_FALSE;
   char errbuf[HTS_STRERROR_SIZE];
   char **real;
   size_t i, j;
 
-  if (pthread_main_np() != 1) {
-    hts_buf_cpy(msg, "the engine does not run on the main thread");
+  if (!sandbox_supported_os(msg))
     return HTS_SANDBOX_UNSUPPORTED;
-  }
   /* Resolved before the first unveil() hides them. NULL: missing, skipped. */
   real = calloct(n + 1, sizeof(*real));
   if (real == NULL) {
@@ -415,7 +443,7 @@ static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
     if ((access & HTS_SANDBOX_EXEC) == HTS_SANDBOX_EXEC) {
       if (p->confine_exec)
         strcatbuff(perms, "x");
-      exec = HTS_TRUE;
+      any_exec = HTS_TRUE;
     }
     if (unveil(real[i], perms) != 0 && !errno_is_absent(errno)) {
       hts_buf_printf_clip(msg, "cannot unveil %s: %s", real[i],
@@ -447,8 +475,8 @@ static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
        the progress display reads the terminal size. A program -V starts
        loses every unveil, so it is not held to the paths. */
     const char *const promises =
-        exec ? "stdio rpath wpath cpath fattr inet dns tty proc exec"
-             : "stdio rpath wpath cpath fattr inet dns tty proc";
+        any_exec ? "stdio rpath wpath cpath fattr inet dns tty proc exec"
+                 : "stdio rpath wpath cpath fattr inet dns tty proc";
 
     if (pledge(promises, NULL) != 0) {
       hts_buf_printf_clip(msg, "cannot pledge: %s",
@@ -464,14 +492,24 @@ static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
 
 #else
 
+static hts_boolean sandbox_supported_os(hts_buf msg) {
+  hts_buf_cpy(msg, "this system has no sandbox httrack can use");
+  return HTS_FALSE;
+}
+
 static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
                                            hts_buf msg) {
   (void) p;
-  hts_buf_cpy(msg, "this system has no sandbox httrack can use");
-  return HTS_SANDBOX_UNSUPPORTED;
+  return sandbox_supported_os(msg) ? HTS_SANDBOX_APPLIED
+                                   : HTS_SANDBOX_UNSUPPORTED;
 }
 
 #endif
+
+hts_boolean hts_sandbox_supported(hts_buf msg) {
+  hts_buf_cpy(msg, "");
+  return sandbox_supported_os(msg);
+}
 
 hts_sandbox_result hts_sandbox_apply(const hts_sandbox_policy *p, hts_buf msg) {
   hts_buf_cpy(msg, "");

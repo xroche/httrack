@@ -80,12 +80,16 @@ HTS_CHECK_RESULT hts_boolean hts_sandbox_allow(hts_sandbox_policy *p,
                                                const char *path,
                                                hts_sandbox_access access);
 
-/* Grants /dev/null and /tmp for writing. When p confines reads or programs,
-   also grants the system libraries, /etc and the CA store for reading, and
-   with run_programs the system programs. Set those flags first. Returns
-   HTS_FALSE when memory runs out. */
+/* Set confine_reads and confine_exec first. Grants /dev/null and /tmp for
+   writing. When p confines reads or programs, also grants the system
+   libraries, /etc and the CA store for reading, and the system programs with
+   run_programs. Returns HTS_FALSE when memory runs out. */
 HTS_CHECK_RESULT hts_boolean hts_sandbox_allow_system(hts_sandbox_policy *p,
                                                       hts_boolean run_programs);
+
+/* Can hts_sandbox_apply() confine this process? HTS_FALSE leaves why in
+   msg. */
+HTS_CHECK_RESULT hts_boolean hts_sandbox_supported(hts_buf msg);
 
 /* Confines the whole process to p, for good. It must run on the main thread
    before any other thread starts. msg receives the mechanism on

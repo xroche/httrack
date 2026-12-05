@@ -61,7 +61,7 @@ headers=$(<"${echo_txt}")
 grep -qF "${want}" <<<"${headers}" || fail "wrong login sent: ${headers}"
 
 start=$SECONDS
-while ! grep -q "HTTrack Website Copier/" "${log}"; do
+while ! grep -qE "HTTrack Website Copier/[^ ]* mirror (complete in|aborted after)" "${log}"; do
     test "$((SECONDS - start))" -lt 90 || fail "the crawl did not end"
     poll_wait 0.2
 done

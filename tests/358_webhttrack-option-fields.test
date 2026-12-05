@@ -147,7 +147,7 @@ PY
 
 log="${out}/hts-log.txt"
 start=${SECONDS}
-while ! grep -q "HTTrack Website Copier/" "${log}" 2>/dev/null; do
+while ! grep -qE "HTTrack Website Copier/[^ ]* mirror (complete in|aborted after)" "${log}" 2>/dev/null; do
     htsserver_alive || fail "htsserver died: $(tail -n 20 "${log}" 2>/dev/null)"
     test "$((SECONDS - start))" -lt 120 || fail_dump "the crawl did not end" "${log}"
     poll_wait 0.2
