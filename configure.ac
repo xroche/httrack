@@ -345,9 +345,12 @@ AC_SUBST([LDFLAGS_PIE])
 AX_CHECK_LINK_FLAG([-Wl,--build-id], [DEFAULT_LDFLAGS="$DEFAULT_LDFLAGS -Wl,--build-id"])
 
 # tools/macos-app.sh rewrites load commands to @rpath, which needs header room ld64 does
-# not leave by default; the probe fails on GNU ld, so this self-gates on Darwin.
-AX_CHECK_LINK_FLAG([-Wl,-headerpad_max_install_names],
-	[DEFAULT_LDFLAGS="$DEFAULT_LDFLAGS -Wl,-headerpad_max_install_names"])
+# not leave by default. Elsewhere lld reads it as -h, which renames the soname.
+case "$host_os" in
+darwin*)
+	AX_CHECK_LINK_FLAG([-Wl,-headerpad_max_install_names],
+		[DEFAULT_LDFLAGS="$DEFAULT_LDFLAGS -Wl,-headerpad_max_install_names"]) ;;
+esac
 
 ### Relocatable install (#906, #978)
 # libtool records the configured libdir as an absolute rpath, so a copied tree
