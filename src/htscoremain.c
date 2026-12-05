@@ -201,18 +201,13 @@ static hts_boolean sandbox_grant_dir_of(hts_sandbox_policy *p, const char *file,
   return sandbox_grant(p, dir, access, msg);
 }
 
-/* Each level of the link walk holds a path on the stack. */
-#define SANDBOX_LINK_DEPTH 64
-
-/* Grants the folders that symbolic links below folder point to, so a host
-   folder moved to another disk stays writable. A target that is the root or
-   holds the home folder is left out, so saving through it fails. Links are
-   not followed, and depth bounds the walk. */
-static void sandbox_grant_links(hts_sandbox_policy *p, const char *folder,
-                                int depth) {
+/* Grants the folders that symbolic links right inside folder point to, so a
+   host folder moved to another disk stays writable. A target that is the
+   root or holds the home folder is left out, so saving through it fails. */
+static void sandbox_grant_links(hts_sandbox_policy *p, const char *folder) {
 #ifndef _WIN32
   const char *const base = folder[0] != '\0' ? folder : ".";
-  DIR *const dir = depth > 0 ? opendir(base) : NULL;
+  DIR *const dir = opendir(base);
   const struct dirent *e;
 
   if (dir == NULL)
@@ -220,25 +215,17 @@ static void sandbox_grant_links(hts_sandbox_policy *p, const char *folder,
   while ((e = readdir(dir)) != NULL) {
     char BIGSTK path[HTS_URLMAXSIZE * 2];
     struct stat st;
-    hts_boolean is_dir = e->d_type == DT_DIR, is_link = e->d_type == DT_LNK;
 
-    if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0 ||
-        !hts_path_join(HTS_BUF(path), base, e->d_name))
-      continue;
-    if (e->d_type == DT_UNKNOWN && lstat(path, &st) == 0) {
-      is_dir = S_ISDIR(st.st_mode);
-      is_link = S_ISLNK(st.st_mode);
-    }
-    if (is_dir)
-      sandbox_grant_links(p, path, depth - 1);
-    else if (is_link && stat(path, &st) == 0 && S_ISDIR(st.st_mode))
+    if (strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0 &&
+        hts_path_join(HTS_BUF(path), base, e->d_name) &&
+        lstat(path, &st) == 0 && S_ISLNK(st.st_mode) && stat(path, &st) == 0 &&
+        S_ISDIR(st.st_mode))
       (void) !hts_sandbox_allow(p, path, HTS_SANDBOX_WRITE);
   }
   closedir(dir);
 #else
   (void) p;
   (void) folder;
-  (void) depth;
 #endif
 }
 
@@ -355,8 +342,8 @@ static hts_boolean engine_sandbox_apply(httrackp *opt, sandbox_plan plan,
     break;
   }
   /* The mirror's own links are only known once its folders exist. */
-  sandbox_grant_links(p, StringBuff(opt->path_html), SANDBOX_LINK_DEPTH);
-  sandbox_grant_links(p, StringBuff(opt->path_log), SANDBOX_LINK_DEPTH);
+  sandbox_grant_links(p, StringBuff(opt->path_html));
+  sandbox_grant_links(p, StringBuff(opt->path_log));
   r = hts_sandbox_apply(p, msg);
   if (r == HTS_SANDBOX_APPLIED) {
     hts_log_print(opt, LOG_INFO, "sandbox: the crawl is confined by %s", msg.p);

@@ -306,13 +306,6 @@ grep -q "$confined" "$work/crawl/l/hts-log.txt" || fail "the -O html,log crawl w
 assert_file "$work/crawl/l/hts-cache/new.zip" "the cache of a separate log folder"
 assert_file "$work/crawl/h/127.0.0.1_$SRV_PORT/simple/basic.html" "a crawl from a -%L list"
 
-# A folder linked elsewhere deep inside the mirror stays writable.
-mkdir -p "$work/crawl/deep/127.0.0.1_$SRV_PORT" "$work/crawl/disk2"
-ln -s ../../disk2 "$work/crawl/deep/127.0.0.1_$SRV_PORT/simple"
-local_crawl -O "$work/crawl/deep" -z "$BASEURL/simple/basic.html"
-grep -q "$confined" "$work/crawl/deep/hts-log.txt" || fail "the deep crawl was not confined"
-assert_file "$work/crawl/disk2/basic.html" "a folder linked deep in the mirror"
-
 # A refused crawl leaves what it found, even the lock of a crawl that died.
 gen=$work/gen
 local_crawl -O "$gen" --sandbox=0 -q "$BASEURL/simple/basic.html"
