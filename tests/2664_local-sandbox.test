@@ -15,6 +15,9 @@ cleanup_push rm -rf "$work"
 case $(cd "$work" && pwd -P)/ in
 "$(cd /tmp && pwd -P)"/*) skip "the build folder is under /tmp" ;;
 esac
+case $(cd "$HOME" 2>/dev/null && pwd -P)/ in
+"$(cd /tmp && pwd -P)"/*) skip "the home folder is under /tmp" ;;
+esac
 mkdir -p "$work/ok/sub" "$work/other/ro" "$work/crawl"
 for dir in "$work/ok" "$work/other" "$work/other/ro"; do
     echo victim >"$dir/victim"
@@ -77,7 +80,7 @@ refused "$tmphome" /tmp/jar.txt
 for strict in --sandbox ''; do
     late=$(mktemp -d "$work/late.XXXXXX") || fail "mktemp failed"
     rc=0
-    out=$(HOME=$late httrack 'http://127.0.0.1:1/' -O "$late/new/.." $strict 2>&1) ||
+    out=$(HOME=$late httrack 'http://127.0.0.1:1/' -O "$late/new/.." -Z $strict 2>&1) ||
         rc=$?
     if test -n "$strict"; then
         test "$rc" -ne 0 || fail "--sandbox, HOME in a new folder: the crawl ran"
@@ -154,12 +157,13 @@ mkdir "$work/ok/here"
 subshell_ok $?
 assert_file "$work/ok/here/127.0.0.1_$SRV_PORT/simple/basic.html" "no -O"
 
-# A /tmp holding the home folder drops the default sandbox, so the keyword
-# index, written through tmpfile(), still works.
+# A /tmp holding the home folder quietly drops the default sandbox, so the
+# keyword index, written through tmpfile(), still works.
 HOME=$tmphome local_crawl -O "$work/crawl/kidx" -q -%I1 "$BASEURL/simple/basic.html"
 assert_file "$work/crawl/kidx/index.txt" "a keyword index with HOME below /tmp"
-assert_match "sandbox: not used: /tmp is the root or holds the home folder" \
-    "$(cat "$work/crawl/kidx/hts-log.txt")" "HOME below /tmp"
+if grep -q 'sandbox: ' "$work/crawl/kidx/hts-log.txt"; then
+    fail "a dropped default sandbox was logged"
+fi
 
 # The top index, a WARC in its own folder, and a host folder linked elsewhere.
 top=$work/crawl/top

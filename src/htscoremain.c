@@ -333,10 +333,8 @@ static hts_boolean engine_sandbox_apply(httrackp *opt, sandbox_plan plan,
   case SANDBOX_REFUSED: /* refused before any write */
     return HTS_TRUE;
   case SANDBOX_UNUSED:
-    hts_log_print(opt, LOG_DEBUG, "sandbox: not used: %s", msg.p);
-    return HTS_TRUE;
   case SANDBOX_DROPPED:
-    hts_log_print(opt, LOG_WARNING, "sandbox: not used: %s", msg.p);
+    hts_log_print(opt, LOG_DEBUG, "sandbox: not used: %s", msg.p);
     return HTS_TRUE;
   case SANDBOX_PLANNED:
     break;
@@ -351,7 +349,7 @@ static hts_boolean engine_sandbox_apply(httrackp *opt, sandbox_plan plan,
   }
   /* A failed apply may have confined the process halfway. */
   if (opt->sandbox != HTS_TRUE && r != HTS_SANDBOX_FAILED) {
-    hts_log_print(opt, LOG_WARNING, "sandbox: not used: %s", msg.p);
+    hts_log_print(opt, LOG_DEBUG, "sandbox: not used: %s", msg.p);
     return HTS_TRUE;
   }
   hts_log_print(opt, LOG_ERROR, "sandbox: %s", msg.p);
