@@ -51,13 +51,15 @@ exec: $exec_want" "${out#*"$TESTLIB_NL"}" "sandbox $mode"
 done
 
 # A write grant that covers the root or holds the home folder confines nothing.
+# A refused crawl also writes no top index.
 refused() { # refused HOME JAR
     local rc=0 out
-    out=$(HOME="$1" httrack 'http://127.0.0.1:1/' -O "$work/ok/refused" \
+    out=$(HOME="$1" httrack 'http://127.0.0.1:1/' -O "$work/ok/refused" -%i \
         --sandbox --cookies-file "$2" 2>&1) || rc=$?
     test "$rc" -ne 0 || fail "--sandbox, HOME=$1, jar $2: the crawl ran"
     assert_match "cannot confine the crawl: .* is the root or holds the home folder" \
         "$out" "--sandbox, HOME=$1, jar $2"
+    test ! -e "$work/ok/index.html" || fail "a refused crawl wrote the top index"
 }
 refused "$work/ok" /hts-sandbox-jar.txt
 mkdir -p "$work/real/home"
@@ -115,6 +117,17 @@ tmpdir=$work/crawl
 local_server_start
 # make check puts a relative src/ on PATH, which a cd would lose.
 PATH="$(dirname "$(httrack_path)"):$PATH"
+
+# A cookies.txt link in the current folder opens nothing to reads.
+mkdir "$work/ok/jarlink"
+ln -s ../../other "$work/ok/jarlink/cookies.txt"
+(cd "$work/ok/jarlink" && local_crawl -O "$work/crawl/jarlink" --sandbox -q \
+    -V "cp $secret \$0.ro" "$BASEURL/simple/basic.html")
+subshell_ok $?
+if test "$(uname -s)" != OpenBSD &&
+    test -e "$work/crawl/jarlink/127.0.0.1_$SRV_PORT/simple/basic.html.ro"; then
+    fail "a cookies.txt link let --sandbox read another folder"
+fi
 
 # Without -O, the current folder holds the mirror.
 mkdir "$work/ok/here"

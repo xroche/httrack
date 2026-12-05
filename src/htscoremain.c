@@ -202,18 +202,17 @@ static hts_boolean sandbox_grant_dir_of(hts_sandbox_policy *p, const char *file,
 }
 
 /* Grants the folders that symbolic links right inside folder point to, so a
-   host folder moved to another disk stays writable. */
-static hts_boolean sandbox_grant_links(hts_sandbox_policy *p,
-                                       const char *folder, hts_buf msg) {
+   host folder moved to another disk stays writable. A target that is the
+   root or holds the home folder is left out, so saving through it fails. */
+static void sandbox_grant_links(hts_sandbox_policy *p, const char *folder) {
 #ifndef _WIN32
   const char *const base = folder[0] != '\0' ? folder : ".";
   DIR *const dir = opendir(base);
   const struct dirent *e;
-  hts_boolean ok = HTS_TRUE;
 
   if (dir == NULL)
-    return HTS_TRUE;
-  while (ok && (e = readdir(dir)) != NULL) {
+    return;
+  while ((e = readdir(dir)) != NULL) {
     char BIGSTK path[HTS_URLMAXSIZE * 2];
     struct stat st;
 
@@ -221,16 +220,26 @@ static hts_boolean sandbox_grant_links(hts_sandbox_policy *p,
         hts_path_join(HTS_BUF(path), base, e->d_name) &&
         lstat(path, &st) == 0 && S_ISLNK(st.st_mode) && stat(path, &st) == 0 &&
         S_ISDIR(st.st_mode))
-      ok = sandbox_grant(p, path, HTS_SANDBOX_WRITE, msg);
+      (void) !hts_sandbox_allow(p, path, HTS_SANDBOX_WRITE);
   }
   closedir(dir);
-  return ok;
 #else
   (void) p;
   (void) folder;
-  (void) msg;
-  return HTS_TRUE;
 #endif
+}
+
+/* Grants name for reading when it is a regular file, never a link that
+   could open a whole folder. */
+static hts_boolean sandbox_grant_plain_file(hts_sandbox_policy *p,
+                                            const char *name) {
+#ifndef _WIN32
+  struct stat st;
+
+  if (lstat(name, &st) != 0 || !S_ISREG(st.st_mode))
+    return HTS_TRUE;
+#endif
+  return hts_sandbox_allow(p, name, HTS_SANDBOX_READ);
 }
 
 /* Grants each '\n'-separated path of lines. */
@@ -289,8 +298,6 @@ static hts_boolean engine_sandbox(httrackp *opt) {
                     HTS_BUF(msg)) &&
       sandbox_grant(&p, StringBuff(opt->path_log), HTS_SANDBOX_WRITE,
                     HTS_BUF(msg)) &&
-      sandbox_grant_links(&p, StringBuff(opt->path_html), HTS_BUF(msg)) &&
-      sandbox_grant_links(&p, StringBuff(opt->path_log), HTS_BUF(msg)) &&
       (!opt->dir_topindex ||
        sandbox_grant(&p, top, HTS_SANDBOX_WRITE, HTS_BUF(msg))) &&
       sandbox_grant_dir_of(&p, StringBuff(opt->cookies_file), HTS_SANDBOX_WRITE,
@@ -305,10 +312,13 @@ static hts_boolean engine_sandbox(httrackp *opt) {
       (StringLength(opt->filelist) == 0 ||
        hts_sandbox_allow(&p, StringBuff(opt->filelist), HTS_SANDBOX_READ)) &&
       /* the jar the crawl also loads from the current folder */
-      hts_sandbox_allow(&p, "cookies.txt", HTS_SANDBOX_READ) &&
+      sandbox_grant_plain_file(&p, "cookies.txt") &&
       sandbox_grant_lines(&p, StringBuff(opt->sandbox_read), HTS_SANDBOX_READ);
-  if (granted)
+  if (granted) {
+    sandbox_grant_links(&p, StringBuff(opt->path_html));
+    sandbox_grant_links(&p, StringBuff(opt->path_log));
     r = hts_sandbox_apply(&p, HTS_BUF(msg));
+  }
   hts_sandbox_free(&p);
   if (r == HTS_SANDBOX_APPLIED) {
     hts_log_print(opt, LOG_INFO, "sandbox: the crawl is confined by %s", msg);
@@ -3282,9 +3292,9 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     // Lancement du miroir
     // ------------------------------------------------------------
     opt->state._hts_in_mirror = 1;
+    const hts_boolean confined = engine_sandbox(opt);
     {
-      const int mirrored =
-          engine_sandbox(opt) ? httpmirror(*url, opt, &completed) : 0;
+      const int mirrored = confined ? httpmirror(*url, opt, &completed) : 0;
 
       if (mirrored == 0) {
         printf("Error during operation (see log file), site has not been "
@@ -3313,8 +3323,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     // ------------------------------------------------------------
 
     //
-    // Build top index
-    if (opt->dir_topindex) {
+    // Build top index, unless the sandbox refused the crawl
+    if (opt->dir_topindex && confined) {
       char BIGSTK rpath[1024 * 2];
       char *a;
 
