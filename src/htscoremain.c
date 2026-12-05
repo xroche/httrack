@@ -259,27 +259,30 @@ static hts_boolean sandbox_grant_lines(hts_sandbox_policy *p, const char *lines,
   return HTS_TRUE;
 }
 
-/* Confines the crawl's writes to its folders, unless --sandbox=0. --sandbox
-   also confines reads and programs. Without it, a crawl that runs -V or
-   cannot be confined runs as before. Returns HTS_FALSE, with hts_errmsg()
-   set, when the crawl must not start. */
-static hts_boolean engine_sandbox(httrackp *opt) {
+/* What the engine does about the sandbox. */
+typedef enum sandbox_plan {
+  SANDBOX_OFF,     /* --sandbox=0, or -V without --sandbox */
+  SANDBOX_UNUSED,  /* the default, where no sandbox can work */
+  SANDBOX_DROPPED, /* the default, with a grant too wide to give */
+  SANDBOX_PLANNED, /* p is ready to apply */
+  SANDBOX_REFUSED  /* --sandbox cannot hold: the crawl must not start */
+} sandbox_plan;
+
+/* Decides the sandbox before the engine writes anything, and fills p, which
+   the caller frees. msg says why for UNUSED, DROPPED and REFUSED. Without
+   --sandbox, only writes are confined. */
+static sandbox_plan engine_sandbox_plan(httrackp *opt, hts_sandbox_policy *p,
+                                        hts_buf msg) {
   const hts_boolean strict = opt->sandbox == HTS_TRUE;
   const char *const warc = StringBuff(opt->warc_file);
-  char BIGSTK msg[HTS_URLMAXSIZE * 2];
   char BIGSTK mirror[HTS_URLMAXSIZE * 2];
   char BIGSTK top[HTS_URLMAXSIZE * 2];
-  hts_sandbox_policy p;
-  hts_sandbox_result r = HTS_SANDBOX_UNSUPPORTED;
   hts_boolean granted;
 
   if (opt->sandbox == HTS_FALSE || (!strict && opt->sys_com_exec))
-    return HTS_TRUE;
-  /* The default stays quiet where no sandbox can work, as in WebHTTrack. */
-  if (!strict && !hts_sandbox_supported(HTS_BUF(msg))) {
-    hts_log_print(opt, LOG_DEBUG, "sandbox: not used: %s", msg);
-    return HTS_TRUE;
-  }
+    return SANDBOX_OFF;
+  if (!hts_sandbox_supported(msg))
+    return strict ? SANDBOX_REFUSED : SANDBOX_UNUSED;
   /* The top index goes in the folder above the mirror. */
   strcpybuff(mirror, StringBuff(opt->path_html));
   hts_striplastchar(mirror, '/');
@@ -289,51 +292,68 @@ static hts_boolean engine_sandbox(httrackp *opt) {
     strcpybuff(top, "..");
   else if (dirname_of(HTS_BUF(top), mirror) == NULL)
     top[0] = '\0';
-  hts_sandbox_init(&p);
-  p.confine_reads = p.confine_exec = p.restrict_syscalls = strict;
-  strcpybuff(msg, "out of memory");
+  p->confine_reads = p->confine_exec = p->restrict_syscalls = strict;
+  hts_buf_cpy(msg, "out of memory");
   granted =
-      hts_sandbox_allow_system(&p, opt->sys_com_exec) &&
-      sandbox_grant(&p, StringBuff(opt->path_html), HTS_SANDBOX_WRITE,
-                    HTS_BUF(msg)) &&
-      sandbox_grant(&p, StringBuff(opt->path_log), HTS_SANDBOX_WRITE,
-                    HTS_BUF(msg)) &&
-      (!opt->dir_topindex ||
-       sandbox_grant(&p, top, HTS_SANDBOX_WRITE, HTS_BUF(msg))) &&
-      sandbox_grant_dir_of(&p, StringBuff(opt->cookies_file), HTS_SANDBOX_WRITE,
-                           HTS_BUF(msg)) &&
+      hts_sandbox_allow_system(p, opt->sys_com_exec) &&
+      sandbox_grant(p, StringBuff(opt->path_html), HTS_SANDBOX_WRITE, msg) &&
+      sandbox_grant(p, StringBuff(opt->path_log), HTS_SANDBOX_WRITE, msg) &&
+      (!opt->dir_topindex || sandbox_grant(p, top, HTS_SANDBOX_WRITE, msg)) &&
+      sandbox_grant_dir_of(p, StringBuff(opt->cookies_file), HTS_SANDBOX_WRITE,
+                           msg) &&
       /* a bare WARC name lands in the mirror */
       (strchr(warc, '/') == NULL ||
-       sandbox_grant_dir_of(&p, warc, HTS_SANDBOX_WRITE, HTS_BUF(msg))) &&
+       sandbox_grant_dir_of(p, warc, HTS_SANDBOX_WRITE, msg)) &&
       (StringLength(opt->path_bin) == 0 ||
-       hts_sandbox_allow(&p, StringBuff(opt->path_bin), HTS_SANDBOX_READ)) &&
+       hts_sandbox_allow(p, StringBuff(opt->path_bin), HTS_SANDBOX_READ)) &&
       (StringLength(opt->bundle_dir) == 0 ||
-       hts_sandbox_allow(&p, StringBuff(opt->bundle_dir), HTS_SANDBOX_READ)) &&
+       hts_sandbox_allow(p, StringBuff(opt->bundle_dir), HTS_SANDBOX_READ)) &&
       (StringLength(opt->filelist) == 0 ||
-       hts_sandbox_allow(&p, StringBuff(opt->filelist), HTS_SANDBOX_READ)) &&
+       hts_sandbox_allow(p, StringBuff(opt->filelist), HTS_SANDBOX_READ)) &&
       /* the jar the crawl also loads from the current folder */
-      sandbox_grant_plain_file(&p, "cookies.txt") &&
-      sandbox_grant_lines(&p, StringBuff(opt->sandbox_read), HTS_SANDBOX_READ);
-  if (granted) {
-    sandbox_grant_links(&p, StringBuff(opt->path_html));
-    sandbox_grant_links(&p, StringBuff(opt->path_log));
-    r = hts_sandbox_apply(&p, HTS_BUF(msg));
+      sandbox_grant_plain_file(p, "cookies.txt") &&
+      sandbox_grant_lines(p, StringBuff(opt->sandbox_read), HTS_SANDBOX_READ);
+  if (!granted)
+    return strict ? SANDBOX_REFUSED : SANDBOX_DROPPED;
+  return SANDBOX_PLANNED;
+}
+
+/* Applies a planned sandbox just before the crawl starts, and logs what the
+   plan decided. Returns HTS_FALSE, with hts_errmsg() set, when the crawl must
+   not start. */
+static hts_boolean engine_sandbox_apply(httrackp *opt, sandbox_plan plan,
+                                        hts_sandbox_policy *p, hts_buf msg) {
+  hts_sandbox_result r;
+
+  switch (plan) {
+  case SANDBOX_OFF:
+  case SANDBOX_REFUSED: /* refused before any write */
+    return HTS_TRUE;
+  case SANDBOX_UNUSED:
+    hts_log_print(opt, LOG_DEBUG, "sandbox: not used: %s", msg.p);
+    return HTS_TRUE;
+  case SANDBOX_DROPPED:
+    hts_log_print(opt, LOG_WARNING, "sandbox: not used: %s", msg.p);
+    return HTS_TRUE;
+  case SANDBOX_PLANNED:
+    break;
   }
-  hts_sandbox_free(&p);
+  /* The mirror's own links are only known once its folders exist. */
+  sandbox_grant_links(p, StringBuff(opt->path_html));
+  sandbox_grant_links(p, StringBuff(opt->path_log));
+  r = hts_sandbox_apply(p, msg);
   if (r == HTS_SANDBOX_APPLIED) {
-    hts_log_print(opt, LOG_INFO, "sandbox: the crawl is confined by %s", msg);
+    hts_log_print(opt, LOG_INFO, "sandbox: the crawl is confined by %s", msg.p);
     return HTS_TRUE;
   }
   /* A failed apply may have confined the process halfway. */
-  if (!strict && r != HTS_SANDBOX_FAILED) {
-    /* A refused grant is the user's to fix, an unsupported system is not. */
-    hts_log_print(opt, granted ? LOG_DEBUG : LOG_WARNING,
-                  "sandbox: not used: %s", msg);
+  if (opt->sandbox != HTS_TRUE && r != HTS_SANDBOX_FAILED) {
+    hts_log_print(opt, LOG_DEBUG, "sandbox: not used: %s", msg.p);
     return HTS_TRUE;
   }
-  hts_log_print(opt, LOG_ERROR, "sandbox: %s", msg);
-  snprintf(opt->state._hts_errmsg, sizeof(opt->state._hts_errmsg),
-           "cannot confine the crawl: %s", msg);
+  hts_log_print(opt, LOG_ERROR, "sandbox: %s", msg.p);
+  hts_buf_printf_clip(HTS_BUF(opt->state._hts_errmsg),
+                      "cannot confine the crawl: %s", msg.p);
   return HTS_FALSE;
 }
 
@@ -3015,6 +3035,20 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
   io_flush;
 
+  /* Refuse before writing anything: the reconcile below changes the cache. */
+  hts_sandbox_policy sandbox;
+  char BIGSTK sandbox_msg[HTS_URLMAXSIZE * 2];
+  sandbox_plan plan;
+
+  hts_sandbox_init(&sandbox);
+  plan = engine_sandbox_plan(opt, &sandbox, HTS_BUF(sandbox_msg));
+  if (plan == SANDBOX_REFUSED) {
+    hts_sandbox_free(&sandbox);
+    hts_buf_printf_clip(HTS_BUF(opt->state._hts_errmsg),
+                        "cannot confine the crawl: %s", sandbox_msg);
+    return -1;
+  }
+
   // If both cache generations exist, keep the most complete one
   hts_cache_reconcile(opt, CACHE_RECONCILE_INTERRUPTED);
   {
@@ -3053,6 +3087,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
         snprintf(s, sizeof(s), "Unable to create log file %s",
                  hts_logpath(opt, "hts-log.txt"));
         cmdl_panic(opt, s);
+        hts_sandbox_free(&sandbox);
         return -1;
       } else if (opt->errlog == NULL) {
         char s[HTS_CDLMAXSIZE + 256];
@@ -3060,6 +3095,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
         snprintf(s, sizeof(s), "Unable to create log file %s",
                  hts_logpath(opt, "hts-err.txt"));
         cmdl_panic(opt, s);
+        hts_sandbox_free(&sandbox);
         return -1;
       }
 
@@ -3292,7 +3328,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     // Lancement du miroir
     // ------------------------------------------------------------
     opt->state._hts_in_mirror = 1;
-    const hts_boolean confined = engine_sandbox(opt);
+    const hts_boolean confined =
+        engine_sandbox_apply(opt, plan, &sandbox, HTS_BUF(sandbox_msg));
+
+    hts_sandbox_free(&sandbox);
     {
       const int mirrored = confined ? httpmirror(*url, opt, &completed) : 0;
 

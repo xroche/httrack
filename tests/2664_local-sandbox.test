@@ -149,14 +149,16 @@ assert_file "$work/crawl/disk/simple/basic.html" "a linked host folder"
 assert_file "$top/index.html" "the top index"
 assert_file "$work/crawl/w/a.warc.gz" "a WARC in its own folder"
 
-# A refused crawl leaves the cache generations it found.
+# A refused crawl leaves what it found, even the lock of a crawl that died.
 gen=$work/gen
 local_crawl -O "$gen" --sandbox=0 -q "$BASEURL/simple/basic.html"
 local_crawl -O "$gen" --sandbox=0 -q -r1 "$BASEURL/simple/link.html"
 assert_file "$gen/hts-cache/old.zip" "the second generation"
-before=$(cksum <"$gen/hts-cache/new.zip")
+: >"$gen/hts-in_progress.lock"
+state() { cksum "$gen/hts-cache/new.zip" "$gen/hts-cache/old.zip" \
+    "$gen/hts-cache/doit.log" "$gen/hts-in_progress.lock"; }
+before=$(state)
 rc=0
 HOME=$gen local_crawl -O "$gen" --sandbox -q -r1 "$BASEURL/simple/link.html" || rc=$?
 test "$rc" -ne 0 || fail "--sandbox with the mirror as HOME: the crawl ran"
-assert_eq "$before" "$(cksum <"$gen/hts-cache/new.zip")" "a refused crawl's new.zip"
-assert_file "$gen/hts-cache/old.zip" "a refused crawl's old.zip"
+assert_eq "$before" "$(state)" "the cache after a refused crawl"
