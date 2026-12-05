@@ -3362,14 +3362,15 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     }
 
     /* Reconcile before the lock goes at the end of this block, as the startup
-       arm needs it. A cap or a ^C leaves exit_xh at 0, so test `completed`. */
-    if (!completed)
+       arm needs it. A cap or a ^C leaves exit_xh at 0, so test `completed`.
+       A crawl the sandbox refused never ran, so its cache stays as it was. */
+    if (!completed && confined)
       hts_cache_reconcile(opt, CACHE_RECONCILE_INTERRUPTED);
 
     /* Erase the hts-cache/ref temporary directory unless a ^C or a cap cut a
        transfer mid-body (#1595). */
     if (hts_load_acquire_int(&opt->state.exit_xh) == 0 &&
-        !opt->abort_left_partial) {
+        !opt->abort_left_partial && confined) {
       purge_ref_dir(opt);
     }
 

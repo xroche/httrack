@@ -51,7 +51,9 @@ exec: $exec_want" "${out#*"$TESTLIB_NL"}" "sandbox $mode"
 done
 
 # A write grant that covers the root or holds the home folder confines nothing.
-# A refused crawl also writes no top index.
+# A refused crawl writes no top index, and keeps its transfer files.
+mkdir -p "$work/ok/refused/hts-cache/ref"
+echo keep >"$work/ok/refused/hts-cache/ref/keep.ref"
 refused() { # refused HOME JAR
     local rc=0 out
     out=$(HOME="$1" httrack 'http://127.0.0.1:1/' -O "$work/ok/refused" -%i \
@@ -60,6 +62,7 @@ refused() { # refused HOME JAR
     assert_match "cannot confine the crawl: .* is the root or holds the home folder" \
         "$out" "--sandbox, HOME=$1, jar $2"
     test ! -e "$work/ok/index.html" || fail "a refused crawl wrote the top index"
+    assert_file "$work/ok/refused/hts-cache/ref/keep.ref" "a refused crawl"
 }
 refused "$work/ok" /hts-sandbox-jar.txt
 mkdir -p "$work/real/home"
@@ -145,3 +148,15 @@ grep -q "$confined" "$top/proj/hts-log.txt" || fail "the last crawl was not conf
 assert_file "$work/crawl/disk/simple/basic.html" "a linked host folder"
 assert_file "$top/index.html" "the top index"
 assert_file "$work/crawl/w/a.warc.gz" "a WARC in its own folder"
+
+# A refused crawl leaves the cache generations it found.
+gen=$work/gen
+local_crawl -O "$gen" --sandbox=0 -q "$BASEURL/simple/basic.html"
+local_crawl -O "$gen" --sandbox=0 -q -r1 "$BASEURL/simple/link.html"
+assert_file "$gen/hts-cache/old.zip" "the second generation"
+before=$(cksum <"$gen/hts-cache/new.zip")
+rc=0
+HOME=$gen local_crawl -O "$gen" --sandbox -q -r1 "$BASEURL/simple/link.html" || rc=$?
+test "$rc" -ne 0 || fail "--sandbox with the mirror as HOME: the crawl ran"
+assert_eq "$before" "$(cksum <"$gen/hts-cache/new.zip")" "a refused crawl's new.zip"
+assert_file "$gen/hts-cache/old.zip" "a refused crawl's old.zip"
