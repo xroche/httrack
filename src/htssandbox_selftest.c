@@ -132,25 +132,28 @@ static void probe_exec(void) {
 }
 #endif
 
-/* -#test=sandbox <noexec|exec> <allowed> <other>: confine a child process to
-   the system, <allowed> and a read-only <other>/ro, then probe what it can
-   still do. <allowed>/sub gets a read-only rule, which must not take its write
-   right away. */
+/* -#test=sandbox <writes|noexec|exec> <allowed> <other>: confine a child
+   process to the system, <allowed> and a read-only <other>/ro, then probe what
+   it can still do. "writes" confines only writes, as the default crawl does.
+   <allowed>/sub gets a read-only rule, which must not take its write right
+   away. */
 static int st_sandbox(httrackp *opt, int argc, char **argv) {
 #ifndef _WIN32
   hts_sandbox_policy p;
   char sub[HTS_URLMAXSIZE * 2];
   char ro[HTS_URLMAXSIZE * 2];
-  hts_boolean exec;
+  hts_boolean exec, writes;
   int status = -1;
   pid_t pid;
 
   if (argc != 3 ||
-      (strcmp(argv[0], "exec") != 0 && strcmp(argv[0], "noexec") != 0)) {
-    fprintf(stderr, "sandbox: takes <noexec|exec> <allowed> <other>\n");
+      (strcmp(argv[0], "exec") != 0 && strcmp(argv[0], "noexec") != 0 &&
+       strcmp(argv[0], "writes") != 0)) {
+    fprintf(stderr, "sandbox: takes <writes|noexec|exec> <allowed> <other>\n");
     return 1;
   }
   exec = strcmp(argv[0], "exec") == 0 ? HTS_TRUE : HTS_FALSE;
+  writes = strcmp(argv[0], "writes") == 0 ? HTS_TRUE : HTS_FALSE;
   if (!hts_path_join(HTS_BUF(sub), argv[1], "sub") ||
       !hts_path_join(HTS_BUF(ro), argv[2], "ro"))
     return 1;
@@ -161,7 +164,7 @@ static int st_sandbox(httrackp *opt, int argc, char **argv) {
     hts_sandbox_result r;
 
     hts_sandbox_init(&p);
-    p.confine_reads = p.confine_exec = HTS_TRUE;
+    p.confine_reads = p.confine_exec = !writes;
     if (!hts_sandbox_allow_system(&p, exec) ||
         !hts_sandbox_allow(&p, argv[1], HTS_SANDBOX_WRITE) ||
         !hts_sandbox_allow(&p, argv[1], HTS_SANDBOX_READ) ||
@@ -207,7 +210,7 @@ static int st_sandbox(httrackp *opt, int argc, char **argv) {
 }
 
 const struct selftest_entry selftests_sandbox[] = {
-    {"sandbox", "<noexec|exec> <allowed> <other>",
+    {"sandbox", "<writes|noexec|exec> <allowed> <other>",
      "confine a child process and probe what it can still do", st_sandbox},
     {NULL, NULL, NULL, NULL},
 };

@@ -20,7 +20,7 @@ for dir in "$work/ok" "$work/other" "$work/other/ro"; do
     echo victim >"$dir/victim"
 done
 
-for mode in noexec exec; do
+for mode in writes noexec exec; do
     rc=0
     out=$(httrack -O /dev/null -#test=sandbox "$mode" "$work/ok" "$work/other") || rc=$?
     test "$rc" -eq 0 || fail "sandbox $mode: exited $rc: $out"
@@ -35,8 +35,9 @@ for mode in noexec exec; do
         ;;
     esac
     assert_match '^sandbox: applied: ' "$(firstline "$out")" "sandbox $mode"
-    exec_want=denied
-    test "$mode" = noexec || exec_want=ok
+    exec_want=ok read_want=ok
+    test "$mode" = writes || read_want=denied
+    test "$mode" != noexec || exec_want=denied
     assert_eq "write-allowed: ok
 write-nested: ok
 write-other: denied
@@ -46,7 +47,7 @@ change-other: denied
 change-readonly: denied
 read-system: ok
 read-readonly: ok
-read-other: denied
+read-other: $read_want
 exec: $exec_want" "${out#*"$TESTLIB_NL"}" "sandbox $mode"
 done
 
