@@ -57,6 +57,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsthread.h"
 #include "htsfetch.h"
 #include "htsbundle.h"
+#include "htssandbox.h"
 
 /* hts_self_path() */
 #ifdef __APPLE__
@@ -173,6 +174,190 @@ static const char *dirname_of(hts_buf dst, const char *path) {
     return NULL;
   len = (size_t) (sep - slashed) + 1;
   return hts_buf_put_span(dst, hts_span_at(slashed, len)) ? dst.p : NULL;
+}
+
+/* Grants path, the current folder when empty. HTS_FALSE leaves why in msg. */
+static hts_boolean sandbox_grant(hts_sandbox_policy *p, const char *path,
+                                 hts_sandbox_access access, hts_buf msg) {
+  if (path[0] == '\0')
+    path = ".";
+  if (hts_sandbox_allow(p, path, access))
+    return HTS_TRUE;
+  hts_buf_printf_clip(
+      msg, "%s is the root, holds the home folder or cannot be opened", path);
+  return HTS_FALSE;
+}
+
+/* Grants the folder holding file, if an option names one. */
+static hts_boolean sandbox_grant_dir_of(hts_sandbox_policy *p, const char *file,
+                                        hts_sandbox_access access,
+                                        hts_buf msg) {
+  char BIGSTK dir[HTS_URLMAXSIZE * 2];
+
+  if (file[0] == '\0')
+    return HTS_TRUE;
+  if (dirname_of(HTS_BUF(dir), file) == NULL)
+    dir[0] = '\0';
+  return sandbox_grant(p, dir, access, msg);
+}
+
+/* Grants the folders that symbolic links right inside folder point to, so a
+   host folder moved to another disk stays writable. A target that is the
+   root or holds the home folder is left out, so saving through it fails. */
+static void sandbox_grant_links(hts_sandbox_policy *p, const char *folder) {
+#ifndef _WIN32
+  const char *const base = folder[0] != '\0' ? folder : ".";
+  DIR *const dir = opendir(base);
+  const struct dirent *e;
+
+  if (dir == NULL)
+    return;
+  while ((e = readdir(dir)) != NULL) {
+    char BIGSTK path[HTS_URLMAXSIZE * 2];
+    struct stat st;
+
+    if (strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0 &&
+        hts_path_join(HTS_BUF(path), base, e->d_name) &&
+        lstat(path, &st) == 0 && S_ISLNK(st.st_mode) && stat(path, &st) == 0 &&
+        S_ISDIR(st.st_mode))
+      (void) !hts_sandbox_allow(p, path, HTS_SANDBOX_WRITE);
+  }
+  closedir(dir);
+#else
+  (void) p;
+  (void) folder;
+#endif
+}
+
+/* Grants name for reading when it is a regular file, never a link that
+   could open a whole folder. */
+static hts_boolean sandbox_grant_plain_file(hts_sandbox_policy *p,
+                                            const char *name) {
+#ifndef _WIN32
+  struct stat st;
+
+  if (lstat(name, &st) != 0 || !S_ISREG(st.st_mode))
+    return HTS_TRUE;
+#endif
+  return hts_sandbox_allow(p, name, HTS_SANDBOX_READ);
+}
+
+/* Grants each '\n'-separated path of lines. */
+static hts_boolean sandbox_grant_lines(hts_sandbox_policy *p, const char *lines,
+                                       hts_sandbox_access access, hts_buf msg) {
+  hts_span rest = hts_span_of(lines);
+
+  while (!hts_span_empty(rest)) {
+    const hts_span line = hts_span_take_until(&rest, "\n");
+    char BIGSTK path[HTS_URLMAXSIZE * 2];
+
+    rest = hts_span_skip(rest, 1);
+    if (!hts_span_empty(line) && (!hts_buf_put_span(HTS_BUF(path), line) ||
+                                  !sandbox_grant(p, path, access, msg)))
+      return HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
+
+typedef enum sandbox_plan {
+  SANDBOX_OFF,     /* not asked for, or -V without --sandbox */
+  SANDBOX_SKIPPED, /* writes only, and it cannot work here */
+  SANDBOX_PLANNED, /* p is ready to apply */
+  SANDBOX_REFUSED  /* --sandbox cannot hold: the crawl must not start */
+} sandbox_plan;
+
+/* Decides the sandbox before the engine writes anything, and fills p, which
+   the caller frees. msg says why for SKIPPED and REFUSED. */
+static sandbox_plan engine_sandbox_plan(httrackp *opt, hts_sandbox_policy *p,
+                                        hts_buf msg) {
+  const hts_boolean strict = opt->sandbox == HTS_SANDBOX_MODE_STRICT;
+  const char *const warc = StringBuff(opt->warc_file);
+  char BIGSTK mirror[HTS_URLMAXSIZE * 2];
+  char BIGSTK top[HTS_URLMAXSIZE * 2];
+  hts_boolean granted;
+
+  switch (opt->sandbox) {
+  case HTS_SANDBOX_MODE_UNSET:
+  case HTS_SANDBOX_MODE_OFF:
+    return SANDBOX_OFF;
+  case HTS_SANDBOX_MODE_WRITES:
+    if (opt->sys_com_exec)
+      return SANDBOX_OFF;
+    break;
+  case HTS_SANDBOX_MODE_STRICT:
+    break;
+  }
+  if (!hts_sandbox_supported(msg))
+    return strict ? SANDBOX_REFUSED : SANDBOX_SKIPPED;
+  /* The top index goes in the folder above the mirror, as built below. */
+  strcpybuff(mirror, StringBuff(opt->path_html));
+  hts_striplastchar(mirror, '/');
+  if (!opt->dir_topindex || dirname_of(HTS_BUF(top), mirror) == NULL)
+    top[0] = '\0';
+  p->confine_reads = p->confine_exec = p->restrict_syscalls = strict;
+  hts_buf_cpy(msg,
+              "/tmp is the root, holds the home folder or cannot be opened");
+  if (!hts_sandbox_allow_system(p, opt->sys_com_exec))
+    return strict ? SANDBOX_REFUSED : SANDBOX_SKIPPED;
+  hts_buf_cpy(msg, "out of memory");
+  granted =
+      sandbox_grant(p, StringBuff(opt->path_html), HTS_SANDBOX_WRITE, msg) &&
+      sandbox_grant(p, StringBuff(opt->path_log), HTS_SANDBOX_WRITE, msg) &&
+      (top[0] == '\0' || sandbox_grant(p, top, HTS_SANDBOX_WRITE, msg)) &&
+      sandbox_grant_dir_of(p, StringBuff(opt->cookies_file), HTS_SANDBOX_WRITE,
+                           msg) &&
+      /* a bare WARC name lands in the mirror */
+      (strchr(warc, '/') == NULL ||
+       sandbox_grant_dir_of(p, warc, HTS_SANDBOX_WRITE, msg)) &&
+      (StringLength(opt->path_bin) == 0 ||
+       sandbox_grant(p, StringBuff(opt->path_bin), HTS_SANDBOX_READ, msg)) &&
+      (StringLength(opt->bundle_dir) == 0 ||
+       sandbox_grant(p, StringBuff(opt->bundle_dir), HTS_SANDBOX_READ, msg)) &&
+      (StringLength(opt->filelist) == 0 ||
+       sandbox_grant(p, StringBuff(opt->filelist), HTS_SANDBOX_READ, msg)) &&
+      /* The crawl also loads this cookie jar from the current folder. */
+      sandbox_grant_plain_file(p, "cookies.txt") &&
+      sandbox_grant_lines(p, StringBuff(opt->sandbox_read), HTS_SANDBOX_READ,
+                          msg);
+  if (!granted)
+    return strict ? SANDBOX_REFUSED : SANDBOX_SKIPPED;
+  return SANDBOX_PLANNED;
+}
+
+/* Applies a planned sandbox just before the crawl starts, and logs what the
+   plan decided. Returns HTS_FALSE, with hts_errmsg() set, when the crawl must
+   not start. */
+static hts_boolean engine_sandbox_apply(httrackp *opt, sandbox_plan plan,
+                                        hts_sandbox_policy *p, hts_buf msg) {
+  hts_sandbox_result r;
+
+  switch (plan) {
+  case SANDBOX_OFF:
+  case SANDBOX_REFUSED: /* refused before any write */
+    return HTS_TRUE;
+  case SANDBOX_SKIPPED:
+    hts_log_print(opt, LOG_DEBUG, "sandbox: not used: %s", msg.p);
+    return HTS_TRUE;
+  case SANDBOX_PLANNED:
+    break;
+  }
+  /* The mirror's own links are only known once its folders exist. */
+  sandbox_grant_links(p, StringBuff(opt->path_html));
+  sandbox_grant_links(p, StringBuff(opt->path_log));
+  r = hts_sandbox_apply(p, msg);
+  if (r == HTS_SANDBOX_APPLIED) {
+    hts_log_print(opt, LOG_INFO, "sandbox: the crawl is confined by %s", msg.p);
+    return HTS_TRUE;
+  }
+  /* A failed apply may have confined the process halfway. */
+  if (opt->sandbox != HTS_SANDBOX_MODE_STRICT && r != HTS_SANDBOX_FAILED) {
+    hts_log_print(opt, LOG_DEBUG, "sandbox: not used: %s", msg.p);
+    return HTS_TRUE;
+  }
+  hts_log_print(opt, LOG_ERROR, "sandbox: %s", msg.p);
+  hts_buf_printf_clip(HTS_BUF(opt->state._hts_errmsg),
+                      "cannot confine the crawl: %s", msg.p);
+  return HTS_FALSE;
 }
 
 void hts_resolve_datadir(hts_buf dst, const char *selfpath,
@@ -2492,6 +2677,33 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 #endif
               } break;
 
+              case 'r': // --sandbox-read: accumulate folders
+                if (!cmdl_take_value(opt, x_cmd, &na,
+                                     "Option sandbox-read needs a blank space "
+                                     "and a folder",
+                                     "--sandbox-read /mnt/lib"))
+                  return -1;
+                if (StringNotEmpty(opt->sandbox_read))
+                  StringCat(opt->sandbox_read, "\n");
+                StringCat(opt->sandbox_read, argv[na]);
+                break;
+
+              case 's': { // --sandbox: confine the crawl to its folders
+                int on = 1;
+
+                if (!glued_int(&at, &on, INT_MAX))
+                  return -1;
+                if (on != 0 && on != 1) {
+                  char s[64];
+
+                  snprintf(s, sizeof(s), "Unknown value for -@s: %d", on);
+                  cmdl_panic(opt, s);
+                  return -1;
+                }
+                opt->sandbox =
+                    on != 0 ? HTS_SANDBOX_MODE_STRICT : HTS_SANDBOX_MODE_OFF;
+              } break;
+
               default:{
                 cmdl_bad_option(opt, argv[na], "@", com);
                 return -1;
@@ -2827,6 +3039,20 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
   io_flush;
 
+  /* Refuse before writing anything: the reconcile below changes the cache. */
+  hts_sandbox_policy sandbox;
+  char BIGSTK sandbox_msg[HTS_URLMAXSIZE * 2];
+  sandbox_plan plan;
+
+  hts_sandbox_init(&sandbox);
+  plan = engine_sandbox_plan(opt, &sandbox, HTS_BUF(sandbox_msg));
+  if (plan == SANDBOX_REFUSED) {
+    hts_sandbox_free(&sandbox);
+    hts_buf_printf_clip(HTS_BUF(opt->state._hts_errmsg),
+                        "cannot confine the crawl: %s", sandbox_msg);
+    return -1;
+  }
+
   // If both cache generations exist, keep the most complete one
   hts_cache_reconcile(opt, CACHE_RECONCILE_INTERRUPTED);
   {
@@ -2865,6 +3091,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
         snprintf(s, sizeof(s), "Unable to create log file %s",
                  hts_logpath(opt, "hts-log.txt"));
         cmdl_panic(opt, s);
+        hts_sandbox_free(&sandbox);
         return -1;
       } else if (opt->errlog == NULL) {
         char s[HTS_CDLMAXSIZE + 256];
@@ -2872,6 +3099,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
         snprintf(s, sizeof(s), "Unable to create log file %s",
                  hts_logpath(opt, "hts-err.txt"));
         cmdl_panic(opt, s);
+        hts_sandbox_free(&sandbox);
         return -1;
       }
 
@@ -3104,8 +3332,12 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     // Lancement du miroir
     // ------------------------------------------------------------
     opt->state._hts_in_mirror = 1;
+    const hts_boolean may_crawl =
+        engine_sandbox_apply(opt, plan, &sandbox, HTS_BUF(sandbox_msg));
+
+    hts_sandbox_free(&sandbox);
     {
-      const int mirrored = httpmirror(*url, opt, &completed);
+      const int mirrored = may_crawl ? httpmirror(*url, opt, &completed) : 0;
 
       if (mirrored == 0) {
         printf("Error during operation (see log file), site has not been "
@@ -3134,8 +3366,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     // ------------------------------------------------------------
 
     //
-    // Build top index
-    if (opt->dir_topindex) {
+    // Build top index, unless the sandbox refused the crawl
+    if (opt->dir_topindex && may_crawl) {
       char BIGSTK rpath[1024 * 2];
       char *a;
 
@@ -3173,14 +3405,15 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     }
 
     /* Reconcile before the lock goes at the end of this block, as the startup
-       arm needs it. A cap or a ^C leaves exit_xh at 0, so test `completed`. */
-    if (!completed)
+       arm needs it. A cap or a ^C leaves exit_xh at 0, so test `completed`.
+       A crawl the sandbox refused never ran, so its cache stays as it was. */
+    if (!completed && may_crawl)
       hts_cache_reconcile(opt, CACHE_RECONCILE_INTERRUPTED);
 
     /* Erase the hts-cache/ref temporary directory unless a ^C or a cap cut a
        transfer mid-body (#1595). */
     if (hts_load_acquire_int(&opt->state.exit_xh) == 0 &&
-        !opt->abort_left_partial) {
+        !opt->abort_left_partial && may_crawl) {
       purge_ref_dir(opt);
     }
 

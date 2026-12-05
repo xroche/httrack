@@ -441,6 +441,9 @@ jobs:
   freebsd:
     uses: ./.github/workflows/freebsd-build.yml
 
+  openbsd:
+    uses: ./.github/workflows/openbsd-build.yml
+
   emulated:
     uses: ./.github/workflows/emulated-suite.yml
 
@@ -472,6 +475,7 @@ jobs:
       - opensuse
       - termux
       - freebsd
+      - openbsd
       - emulated
       - hurd
       - analysis

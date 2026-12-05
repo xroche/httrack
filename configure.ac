@@ -295,7 +295,12 @@ AX_CHECK_COMPILE_FLAG([-mbranch-protection=standard], [DEFAULT_CFLAGS="$DEFAULT_
 AX_CHECK_COMPILE_FLAG([-fasynchronous-unwind-tables], [DEFAULT_CFLAGS="$DEFAULT_CFLAGS -fasynchronous-unwind-tables"], [], [-Werror])
 # No --discard-all: it drops the local symbols naming every static function, so
 # a trace misattributes them to the nearest surviving global. Costs 0.6% size.
-AX_CHECK_LINK_FLAG([-Wl,--no-undefined], [DEFAULT_LDFLAGS="$DEFAULT_LDFLAGS -Wl,--no-undefined"])
+# OpenBSD links no shared library against libc, so every libc call would be
+# undefined there.
+case "$host_os" in
+openbsd*) ;;
+*) AX_CHECK_LINK_FLAG([-Wl,--no-undefined], [DEFAULT_LDFLAGS="$DEFAULT_LDFLAGS -Wl,--no-undefined"]) ;;
+esac
 AX_CHECK_LINK_FLAG([-Wl,-z,relro,-z,now], [DEFAULT_LDFLAGS="$DEFAULT_LDFLAGS -Wl,-z,relro,-z,now"])
 AX_CHECK_LINK_FLAG([-Wl,-z,noexecstack], [DEFAULT_LDFLAGS="$DEFAULT_LDFLAGS -Wl,-z,noexecstack"])
 
@@ -340,9 +345,12 @@ AC_SUBST([LDFLAGS_PIE])
 AX_CHECK_LINK_FLAG([-Wl,--build-id], [DEFAULT_LDFLAGS="$DEFAULT_LDFLAGS -Wl,--build-id"])
 
 # tools/macos-app.sh rewrites load commands to @rpath, which needs header room ld64 does
-# not leave by default; the probe fails on GNU ld, so this self-gates on Darwin.
-AX_CHECK_LINK_FLAG([-Wl,-headerpad_max_install_names],
-	[DEFAULT_LDFLAGS="$DEFAULT_LDFLAGS -Wl,-headerpad_max_install_names"])
+# not leave by default. Elsewhere lld reads it as -h, which renames the soname.
+case "$host_os" in
+darwin*)
+	AX_CHECK_LINK_FLAG([-Wl,-headerpad_max_install_names],
+		[DEFAULT_LDFLAGS="$DEFAULT_LDFLAGS -Wl,-headerpad_max_install_names"]) ;;
+esac
 
 ### Relocatable install (#906, #978)
 # libtool records the configured libdir as an absolute rpath, so a copied tree
@@ -609,6 +617,8 @@ AS_IF([test x"$mptcp_platform" = x"no"],
 	[AC_MSG_RESULT([$mptcp_have (requested)])])
 # MPTCP_INFO tells a negotiated connection from one that fell back to plain TCP.
 AC_CHECK_HEADERS([linux/mptcp.h])
+# The sandbox uses Landlock when the header exists.
+AC_CHECK_HEADERS([linux/landlock.h])
 
 ## The header can exist while backtrace() lives in another library (Termux's
 ## libandroid-execinfo); only httrack links it, so keep it out of LIBS.

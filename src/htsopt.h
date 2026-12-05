@@ -425,6 +425,14 @@ typedef struct lien_buffers lien_buffers;
 #define HTS_DEF_FWSTRUCT_httrackp
 typedef struct httrackp httrackp;
 #endif
+/* What the engine confines (--sandbox). */
+typedef enum hts_sandbox_mode {
+  HTS_SANDBOX_MODE_UNSET = -1, /* off, as no front end chose a mode */
+  HTS_SANDBOX_MODE_OFF = 0,    /* --sandbox=0 */
+  HTS_SANDBOX_MODE_STRICT = 1, /* also reads and programs, else no crawl */
+  HTS_SANDBOX_MODE_WRITES = 2  /* writes only, where possible */
+} hts_sandbox_mode;
+
 struct httrackp {
   /** Size hts_create_opt() gave this block. A consumer must refuse to run when
       its own sizeof(httrackp) is bigger, because its extra fields then sit past
@@ -673,6 +681,10 @@ struct httrackp {
                                     mtime_monotonic(). Live state. Tail: ABI */
   hts_boolean html_tree_new;   /**< path_html did not exist at start. Live
                                     state. Tail: ABI */
+  hts_sandbox_mode sandbox;    /**< confine the crawl to its own folders
+                                    (--sandbox). Tail: ABI */
+  String sandbox_read; /**< '\n'-separated folders --sandbox also lets the
+                            crawl read (--sandbox-read). Tail: ABI */
 };
 
 /** Running statistics for a mirror. */

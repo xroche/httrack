@@ -17,7 +17,8 @@ kill_interrupted() { test -z "$crawlpid" || kill_tree "$crawlpid"; }
 cleanup() { rm -rf "$tmpdir"; }
 cleanup_push cleanup
 
-common=(--quiet --disable-security-limits --robots=0 --timeout=20
+# The sandbox would refuse the write through the /dev/full link.
+common=(--sandbox=0 --quiet --disable-security-limits --robots=0 --timeout=20
     "--max-time=$CRAWL_MAX_TIME")
 # Verbose, so a request line says the ^C arm has a body in flight to interrupt.
 local_server_start --log "${tmpdir}/server.log" --env LOCAL_SERVER_VERBOSE=1

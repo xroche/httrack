@@ -99,6 +99,10 @@ Please visit our Website: http://www.httrack.com
 #include <wchar.h>
 #ifndef _WIN32
 #include <sys/resource.h> /* RLIMIT_AS, to starve one allocation */
+/* OpenBSD has no RLIMIT_AS, and its RLIMIT_DATA counts mmap()ed memory too. */
+#if !defined(RLIMIT_AS) && defined(RLIMIT_DATA)
+#define RLIMIT_AS RLIMIT_DATA
+#endif
 #include <sys/socket.h>
 #include <unistd.h>
 #else
@@ -135,5 +139,6 @@ extern const struct selftest_entry selftests_index[];
 extern const struct selftest_entry selftests_bundle[];
 extern const struct selftest_entry selftests_ckd[];
 extern const struct selftest_entry selftests_base[];
+extern const struct selftest_entry selftests_sandbox[];
 
 #endif

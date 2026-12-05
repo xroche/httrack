@@ -62,8 +62,9 @@ crawl_warc_full() {
     shift 2
     mkdir -p "$dir"
     ln -s /dev/full "${dir}/${link}"
+    # The sandbox would refuse the write through the link.
     local_crawl --log "${tmpdir}/log-${name}" --quiet --robots=0 -O "$dir" \
-        "$@" || rc=$?
+        --sandbox=0 "$@" || rc=$?
     log=$(<"${dir}/hts-log.txt")
     test "$rc" -eq "$LOST_STATUS" ||
         fail "the ${name} arm exited ${rc}, wanted ${LOST_STATUS}: ${log}"

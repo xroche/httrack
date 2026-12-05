@@ -67,7 +67,7 @@ done
 # The summary line is written once, at the end, so it cannot already be true:
 # waiting on it is what makes the cache and log checks below meaningful.
 start=$SECONDS
-while ! grep -q "HTTrack Website Copier/" "${log}"; do
+while ! grep -qE "HTTrack Website Copier/[^ ]* mirror (complete in|aborted after)" "${log}"; do
     test "$((SECONDS - start))" -lt 90 || fail "the crawl did not end"
     poll_wait 0.2
 done

@@ -5807,6 +5807,7 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   StringCopy(opt->footer, HTS_DEFAULT_FOOTER);
   StringCopy(opt->strip_query, "");
   StringCopy(opt->host_alias, "");
+  StringCopy(opt->sandbox_read, "");
   StringCopy(opt->cookies_file, "");
   StringCopy(opt->warc_file, "");
   StringCopy(opt->sitemap_url, "");
@@ -5822,6 +5823,7 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   opt->mptcp = HTS_DEFAULT;
   opt->browser_headers = HTS_DEFAULT;
   opt->check_cert = HTS_DEFAULT;
+  opt->sandbox = HTS_SANDBOX_MODE_UNSET;
   opt->mptcp_connections = 0;
   opt->mptcp_fallbacks = 0;
   opt->upper_links_refused = HTS_FALSE;
@@ -5999,6 +6001,7 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
     StringFree(opt->mod_blacklist);
     StringFree(opt->strip_query);
     StringFree(opt->host_alias);
+    StringFree(opt->sandbox_read);
     StringFree(opt->cookies_file);
     StringFree(opt->why_url);
     StringFree(opt->warc_file);

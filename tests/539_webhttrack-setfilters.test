@@ -89,7 +89,7 @@ while ! grep -qF "Scan rules refused: +* junk" "${log}"; do
 done
 
 start=$SECONDS
-while ! grep -q "HTTrack Website Copier/" "${log}"; do
+while ! grep -qE "HTTrack Website Copier/[^ ]* mirror (complete in|aborted after)" "${log}"; do
     test "$((SECONDS - start))" -lt 60 || fail "the crawl did not end"
     poll_wait 0.2
 done

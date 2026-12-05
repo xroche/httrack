@@ -109,7 +109,8 @@ offline browser : copy websites to a local directory</p>
 --tolerant[=0]</b> ] [ <b>-%s, --updatehack[=0]</b> ] [
 <b>-%u, --urlhack[=0]</b> ] [ <b>-%A, --assume</b> ] [
 <b>-@iN, --protocol[=N]</b> ] [ <b>-@mN, --mptcp[=0]</b> ] [
-<b>-@cN, --check-cert[=0]</b> ] [ <b>-%w,
+<b>-@cN, --check-cert[=0]</b> ] [ <b>-@sN, --sandbox[=0]</b>
+] [ <b>-@r, --sandbox-read</b> ] [ <b>-%w,
 --disable-module</b> ] [ <b>-F, --user-agent</b> ] [ <b>-%R,
 --referer</b> ] [ <b>-%E, --from</b> ] [ <b>-%F,
 --footer</b> ] [ <b>-%l, --language</b> ] [ <b>-%a,
@@ -1092,6 +1093,32 @@ offers it (0=no, 1=yes) (--mptcp[=0])</p></td></tr>
 
 <p>verify https certificates and host names against the
 system CA store (0=no, 1=yes) (--check-cert[=0])</p></td></tr>
+<tr valign="top" align="left">
+<td width="9%"></td>
+<td width="5%">
+
+
+<p>-@sN</p></td>
+<td width="4%"></td>
+<td width="82%">
+
+
+<p>confine the crawl to its own folders (0=no, 1=also limit
+reads and never run unconfined; default: limit writes where
+possible) (--sandbox[=0])</p></td></tr>
+<tr valign="top" align="left">
+<td width="9%"></td>
+<td width="5%">
+
+
+<p>-@r</p></td>
+<td width="4%"></td>
+<td width="82%">
+
+
+<p>folder --sandbox also lets the crawl read, such as a
+library folder outside /usr (--sandbox-read /mnt/lib)
+(--sandbox-read &lt;param&gt;)</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
 <td width="5%">

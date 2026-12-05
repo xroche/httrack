@@ -26,7 +26,8 @@ if printf x >"$probe" 2>/dev/null; then
 fi
 rm -f "$probe"
 
-common=(--quiet --disable-security-limits --robots=0 --retries=2 -c1 --timeout=20)
+# The sandbox would refuse the write through the /dev/full link.
+common=(--quiet --disable-security-limits --robots=0 --retries=2 -c1 --timeout=20 --sandbox=0)
 counter="${tmpdir}/stallhits" # a byte per stall.bin request, so we know when to interrupt
 local_server_start --log "${tmpdir}/server.log" --env DISKFULL_COUNTER="$counter"
 
