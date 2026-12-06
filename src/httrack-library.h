@@ -558,6 +558,17 @@ HTSEXT_API void hts_cancel_parsing(httrackp *opt);
    so safe to poll from another thread. Wait for this before hts_free_opt(). */
 HTSEXT_API hts_boolean hts_has_stopped(httrackp *opt);
 
+/** Was a stop asked for the mirror on @p opt? HTS_TRUE from the moment
+   hts_request_stop(), a callback, a signal or the engine itself asks for one,
+   while hts_has_stopped() waits until the mirror has wound down. HTS_FALSE
+   for a NULL @p opt. Safe to poll from another thread. */
+HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_stop_requested(httrackp *opt);
+
+/** Mute both log streams of @p opt, for a call made outside a mirror such as
+   hts_buildtopindex(). hts_main2() opens its own logs, which undoes this.
+   NULL is accepted. */
+HTSEXT_API void hts_log_off(httrackp *opt);
+
 /** Did the last mirror on @p opt reach the end of its crawl? HTS_TRUE once it
    has, HTS_FALSE while it is still running or if it gave up or was stopped,
    HTS_DEFAULT if no mirror has started on this opt. The value is final by the
