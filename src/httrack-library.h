@@ -433,14 +433,12 @@ typedef enum hts_live_result {
 
 /** Change one option of the mirror running on @p opt, as the command line
     would set it. @p arg is the option and its value in one string, long
-    (--max-rate=50000) or short (-A50000, or -F followed by the user agent).
-    The live options are -c, -A, -%c, -T, -J, -E, -M, -m, -R, -H, -n, -o, -x,
-    -G, -F, -%P, -t and -X. -mN sets only the non-HTML limit, and -m,N only
-    the HTML one. An on/off option also takes 0 to turn it off. 0 clears a
-    limit, then -c, -A and -%c go back to their anti-abuse caps unless
-    bypass_limits is set. Any thread may call it while the mirror runs; the
-    value is written under the engine's lock. A NULL @p arg is
-    HTS_LIVE_UNKNOWN, and a NULL @p opt or one with no mirror running is
+    (--max-rate=50000) or short (-A50000). The value is written under the
+    engine's lock. -A0 and -%c0 clear a limit and take the cap again unless
+    bypass_limits is set, and -c0 gives 1 socket. -X keeps its command-line
+    meaning. Unlike the command line, a bare -o sets errpage to 1, -mN keeps
+    the HTML limit, and -F also takes a glued value (-FMozilla). A NULL @p arg
+    is HTS_LIVE_UNKNOWN, and a NULL @p opt or one with no mirror running is
     HTS_LIVE_NOT_LIVE, with @p opt unchanged. */
 HTS_CHECK_RESULT HTSEXT_API hts_live_result
 hts_set_live_option(httrackp *opt, const char *arg);

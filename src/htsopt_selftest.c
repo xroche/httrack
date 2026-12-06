@@ -34,6 +34,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsselftest_int.h"
 #include "htsmirror.h"
 #include <limits.h>
+#include <stddef.h>
 #include <stdint.h>
 #ifdef __linux__
 #include <sys/prctl.h>
@@ -428,13 +429,49 @@ typedef struct live_probe {
   hts_live_result result;
   hts_boolean ran;
   live_snap snap;
+  long other; /* offset of a byte of opt outside live_snap it changed, or -1 */
 } live_probe;
+
+/* The fields live_snap holds, and caps_pending, which the setter may write. */
+#define LIVE_FIELD(f) {offsetof(httrackp, f), sizeof(((httrackp *) 0)->f)}
+
+static const struct {
+  size_t offset, size;
+} live_fields[] = {LIVE_FIELD(maxsoc),          LIVE_FIELD(maxrate),
+                   LIVE_FIELD(timeout),         LIVE_FIELD(rateout),
+                   LIVE_FIELD(maxtime),         LIVE_FIELD(retry),
+                   LIVE_FIELD(hostcontrol),     LIVE_FIELD(travel),
+                   LIVE_FIELD(maxconn),         LIVE_FIELD(maxsite),
+                   LIVE_FIELD(maxfile_nonhtml), LIVE_FIELD(maxfile_html),
+                   LIVE_FIELD(fragment),        LIVE_FIELD(nearlink),
+                   LIVE_FIELD(errpage),         LIVE_FIELD(external),
+                   LIVE_FIELD(parseall),        LIVE_FIELD(delete_old),
+                   LIVE_FIELD(user_agent_send), LIVE_FIELD(user_agent),
+                   LIVE_FIELD(caps_pending)};
+
+#undef LIVE_FIELD
 
 static int __cdecl live_probe_start(t_hts_callbackarg *carg, httrackp *opt) {
   live_probe *const probe = (live_probe *) CALLBACKARG_USERDEF(carg);
 
-  if (probe->setter_arg != NULL)
+  probe->other = -1;
+  if (probe->setter_arg != NULL) {
+    unsigned char *before = malloct(sizeof(*opt));
+    unsigned char *mask = calloct(1, sizeof(*opt));
+    size_t i;
+
+    assertf(before != NULL && mask != NULL);
+    memcpy(before, opt, sizeof(*opt));
     probe->result = hts_set_live_option(opt, probe->setter_arg);
+    for (i = 0; i < sizeof(live_fields) / sizeof(live_fields[0]); i++)
+      memset(mask + live_fields[i].offset, 1, live_fields[i].size);
+    for (i = 0; i < sizeof(*opt) && probe->other < 0; i++) {
+      if (!mask[i] && before[i] != ((const unsigned char *) opt)[i])
+        probe->other = (long) i;
+    }
+    freet(before);
+    freet(mask);
+  }
   live_snap_take(opt, &probe->snap);
   probe->ran = HTS_TRUE;
   return 0; /* stop before the first request */
@@ -481,13 +518,16 @@ static int st_liveoptparity(httrackp *opt, int argc, char **argv) {
   }
   printf("liveopt-parity %s: %s", argv[1], live_result_name(live.result));
   same = live_snap_same(&cmdline.snap, &live.snap);
+  if (live.other >= 0) {
+    printf(" other@%ld", live.other);
+    same = HTS_FALSE;
+  }
   printf("%s\n", same ? " same" : "");
   return 0;
 }
 
-/* -#test=liveopt <running> <bypass> <arg>...: each result of
-   hts_set_live_option() on an opt whose mirror runs or not, then the fields
-   the cases read. "(null)" passes NULL. */
+/* Print each result of hts_set_live_option(), then the fields the cases read.
+   "(null)" passes NULL. */
 static int st_liveopt(httrackp *opt, int argc, char **argv) {
   httrackp *const run = hts_create_opt();
   int i;
@@ -498,7 +538,9 @@ static int st_liveopt(httrackp *opt, int argc, char **argv) {
     hts_free_opt(run);
     return 1;
   }
-  run->log = run->errlog = NULL;
+  run->errlog = NULL;
+  run->log = tmpfile(); /* the setter must leave it to the engine thread */
+  run->debug = LOG_WARNING;
   run->state._hts_in_mirror = atoi(argv[0]);
   run->bypass_limits = atoi(argv[1]) != 0;
   for (i = 2; i < argc; i++) {
@@ -506,10 +548,22 @@ static int st_liveopt(httrackp *opt, int argc, char **argv) {
 
     printf("%s ", live_result_name(hts_set_live_option(run, arg)));
   }
-  printf("c=%d A=%d %%c=%d m=" LLintP "," LLintP " n=%d x=%d t=%d\n",
+  printf("c=%d A=%d %%c=%d m=" LLintP "," LLintP
+         " n=%d x=%d t=%d T=%d R=%d F=%s",
          run->maxsoc, run->maxrate, (int) run->maxconn, run->maxfile_nonhtml,
          run->maxfile_html, (int) run->nearlink, (int) run->external,
-         (run->travel & HTS_TRAVEL_TEST_ALL) != 0);
+         (run->travel & HTS_TRAVEL_TEST_ALL) != 0, run->timeout, run->retry,
+         run->user_agent_send ? StringBuff(run->user_agent) : "(none)");
+  if (run->caps_pending != 0)
+    printf(" queued=%d", run->caps_pending);
+  if (run->log != NULL) {
+    fflush(run->log);
+    if (ftell(run->log) != 0)
+      printf(" LOGGED");
+    fclose(run->log);
+    run->log = NULL;
+  }
+  printf("\n");
   hts_free_opt(run);
   return 0;
 }

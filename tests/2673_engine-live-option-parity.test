@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # hts_set_live_option() on a running mirror sets each live option as the
-# command line does: one case per row of its table.
+# command line does, one case per row of its table, and changes no other field
+# of opt.
 
 set -euo pipefail
 
@@ -42,7 +43,10 @@ same --user-agent= -F ''
 same --extended-parsing=0 -%P0
 same -t --test
 same --purge-old=0 -X0
-# Control: the comparison sees a field that differs.
+# Controls: the comparison sees a number, a string and a bit that differ.
 selftest_queue_tail "liveopt-parity -A6000: OK maxrate" liveopt-parity "$dir" -A6000 -A5000
+selftest_queue_tail "liveopt-parity --user-agent=Other/1.0: OK user_agent" \
+    liveopt-parity "$dir" --user-agent=Other/1.0 -F Live/1.0
+selftest_queue_tail "liveopt-parity -t: OK travel" liveopt-parity "$dir" -t -c4
 
 selftest_run_queued

@@ -4030,8 +4030,7 @@ void hts_security_caps_log(httrackp *opt, hts_security_capped capped) {
 
 enum { CAP_MAXSOC = 1, CAP_MAXRATE = 2, CAP_MAXCONN = 4 };
 
-/* Queue capped for hts_security_caps_flush(). The caller holds state.lock. */
-static void hts_security_caps_defer(httrackp *opt, hts_security_capped capped) {
+void hts_security_caps_defer(httrackp *opt, hts_security_capped capped) {
   opt->caps_pending |= (capped.maxsoc ? CAP_MAXSOC : 0) |
                        (capped.maxrate ? CAP_MAXRATE : 0) |
                        (capped.maxconn ? CAP_MAXCONN : 0);

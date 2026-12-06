@@ -823,11 +823,12 @@ HTSEXT_API hts_live_result hts_set_live_option(httrackp *opt, const char *arg) {
   if (running) {
     live_write(opt, row->field, &v);
     capped = hts_security_caps_apply(opt);
+    /* the engine thread logs it: the caller may not own the log */
+    hts_security_caps_defer(opt, capped);
   }
   hts_mutexrelease(&opt->state.lock);
   if (!running)
     return HTS_LIVE_NOT_LIVE;
-  hts_security_caps_log(opt, capped);
   return capped.maxsoc || capped.maxrate || capped.maxconn ? HTS_LIVE_CLAMPED
                                                            : HTS_LIVE_OK;
 }
