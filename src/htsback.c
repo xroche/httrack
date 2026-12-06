@@ -410,6 +410,7 @@ void hts_slot_strings_take(httrackp *opt, hts_slot_strings *dst,
   req->user_agent = slot_string(&dst->user_agent, &opt->user_agent);
   req->lang_iso = slot_string(&dst->lang_iso, &opt->lang_iso);
   req->accept = slot_string(&dst->accept, &opt->accept);
+  req->user_agent_send = opt->user_agent_send;
   hts_mutexrelease(&opt->state.lock);
 }
 
@@ -3381,7 +3382,6 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
       back[p].r.req.referer = StringBuff(opt->referer);
       back[p].r.req.from = StringBuff(opt->from);
       back[p].r.req.headers = StringBuff(opt->headers);
-      back[p].r.req.user_agent_send = opt->user_agent_send;
       /* a login bundle's site gets the bundle's UA and headers */
       hts_bundle_identity(opt, adr, &back[p].r.req);
       // et http11

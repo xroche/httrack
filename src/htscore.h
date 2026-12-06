@@ -173,8 +173,8 @@ typedef struct hts_slot_strings {
   String lang_iso;
 } hts_slot_strings;
 
-/* Point req's user agent, accept and language at copies kept in dst, taken
-   under state.lock because copy_htsopt() may realloc opt's buffers. */
+/* Point req's user agent, accept and language at copies kept in dst, and set
+   user_agent_send, under state.lock because a front end may change them. */
 void hts_slot_strings_take(httrackp *opt, hts_slot_strings *dst,
                            htsrequest *req);
 
