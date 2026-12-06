@@ -24,7 +24,7 @@ Please visit our Website: http://www.httrack.com
 /* Reads hts_mirror_completed() the way an embedding GUI does: around one real
    mirror driven through hts_main2(), and from inside the end callback, which
    is where WinHTTrack reads it. 465_local-mirror-completed.test runs it once
-   per case named by argv[1]: finish, stop, why or refuse. */
+   per case named by argv[1]: finish, stop, why or refuse. 2678 runs caps. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -79,6 +79,36 @@ static int stop_now(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
   return 1; /* keep going; the stop request is what ends the mirror */
 }
 
+/* A GUI raising -c past the cap mid-crawl, as WinHTTrack's option dialog does
+   through copy_htsopt(). */
+static int raise_sockets(t_hts_callbackarg *carg, httrackp *opt,
+                         lien_back *back, int back_max, int back_index,
+                         int lien_tot, int lien_ntot, int stat_time,
+                         hts_stat_struct *stats) {
+  static int raised = 0;
+
+  (void) carg;
+  (void) back;
+  (void) back_max;
+  (void) back_index;
+  (void) lien_tot;
+  (void) lien_ntot;
+  (void) stat_time;
+  (void) stats;
+  if (!raised) {
+    httrackp *from = hts_create_opt();
+
+    raised = 1;
+    if (from == NULL)
+      return 0;
+    from->maxsoc = 1000;
+    copy_htsopt(from, opt);
+    hts_free_opt(from);
+    printf("caps: raised\n");
+  }
+  return 1;
+}
+
 /* The Refuse case: a start callback saying no makes httpmirror() give up
    before its crawl, which is a mirror that started and failed. */
 static int refuse_start(t_hts_callbackarg *carg, httrackp *opt) {
@@ -121,7 +151,8 @@ int main(int argc, char **argv) {
   if (argc < 4) {
     fprintf(stderr,
             "usage: mirrorverdict"
-            " finish|stop|why|refuse|transport|transport-twice <url> <outdir>"
+            " finish|stop|why|refuse|transport|transport-twice|caps <url>"
+            " <outdir>"
             " [url...]\n");
     return 2;
   }
@@ -140,6 +171,8 @@ int main(int argc, char **argv) {
     CHAIN_FUNCTION(opt, start, refuse_start, NULL);
   if (strncmp(argv[1], "transport", 9) == 0)
     CHAIN_FUNCTION(opt, loop, watch_failures, NULL);
+  if (strcmp(argv[1], "caps") == 0)
+    CHAIN_FUNCTION(opt, loop, raise_sockets, NULL);
 
   args[argn++] = av[0];
   args[argn++] = argv[2];
