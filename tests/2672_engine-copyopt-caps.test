@@ -1,18 +1,30 @@
 #!/bin/bash
 #
 # copy_htsopt() applies the anti-abuse caps of -c, -A and -%c unless
-# --disable-security-limits is set, and logs each cap it applies.
+# --disable-security-limits is set. It never logs, and the engine thread logs
+# one warning per cap it applied.
 
 set -euo pipefail
 
+soc="[maximum number of simultaneous connections limited to 8 to avoid server overload]"
+rate="[maximum bandwidth limited to 10000000 to avoid server overload]"
+conn="[maximum number of connections per second limited to 5 to avoid server overload]"
+want="over: $soc $rate $conn
+again:
+under:
+A0: $rate
+c0: $soc
+%c0: $conn
+bypass over:
+again:
+bypass under:
+bypass A0:
+bypass c0:
+bypass %c0:
+copyopt-caps: OK"
+
 out=$(httrack -#test=copyopt-caps)
-test "${out##*$'\n'}" = "copyopt-caps: OK" || {
-    echo "expected 'copyopt-caps: OK', got: $out" >&2
-    exit 1
-}
-# Three caps on the over-cap copy, then the rate cap on -A0.
-warnings=$(grep -c 'security warning: maximum' <<<"$out" || true)
-test "$warnings" = 4 || {
-    echo "expected 4 cap warnings, got $warnings: $out" >&2
+test "$out" = "$want" || {
+    printf 'expected:\n%s\ngot:\n%s\n' "$want" "$out" >&2
     exit 1
 }
