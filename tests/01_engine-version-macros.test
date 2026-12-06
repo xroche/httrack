@@ -58,6 +58,14 @@ fi
 # 3.49.12 -> 3,49,12,0
 expected_numeric="$(echo "$versionid" | tr '.' ','),0"
 
+# 3.52.0 -> 35200, the number front ends test with #if.
+version_number=$(sed -n 's/^#define HTTRACK_VERSION_NUMBER[[:space:]][[:space:]]*\([0-9][0-9]*\)[[:space:]]*$/\1/p' "$h")
+expected_number=$(echo "$versionid" | awk -F'[.]' 'NF == 3 { print $1 * 10000 + $2 * 100 + $3 }')
+if [ -z "$version_number" ] || [ -z "$expected_number" ]; then
+    echo "could not read HTTRACK_VERSION_NUMBER from $h, or $versionid is not major.minor.patch"
+    exit 1
+fi
+
 fail=0
 check() { # what expected actual
     if [ "$2" != "$3" ]; then
@@ -65,6 +73,7 @@ check() { # what expected actual
         fail=1
     fi
 }
+check "HTTRACK_VERSION_NUMBER" "$expected_number" "$version_number"
 check "version.rc FILEVERSION" "$expected_numeric" "$fileversion"
 check "version.rc PRODUCTVERSION" "$expected_numeric" "$productversion"
 check "version.rc FileVersion" "$versionid" "$rc_fileversion"
