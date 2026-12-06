@@ -46,6 +46,8 @@ Please visit our Website: http://www.httrack.com
    configure.ac. */
 #define HTTRACK_VERSION "3.52-0"
 #define HTTRACK_VERSIONID "3.52.0"
+/* VERSIONID as major*10000 + minor*100 + patch, for #if in front ends. */
+#define HTTRACK_VERSION_NUMBER 35200
 #define HTTRACK_AFF_VERSION "3.x"
 /* Nothing in the engine reads this one. */
 #define HTTRACK_LIB_VERSION "2.0"
