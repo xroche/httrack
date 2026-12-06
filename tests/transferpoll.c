@@ -37,6 +37,8 @@ Please visit our Website: http://www.httrack.com
 #include "htsdefines.h"
 
 #define POLL_ROWS 64
+/* STATUS_FREE, which the installed headers hide from an embedder */
+#define TP_STATUS_FREE -1
 /* transfers seen at once before the stop, under -c4 */
 #define POLL_PARALLEL 3
 
@@ -118,7 +120,7 @@ static int check_tick(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
     return 1;
   n = HTS_GET_TRANSFERS(opt, rows, POLL_ROWS);
   for (i = 0; i < back_max; i++) {
-    if (back[i].status != -1)
+    if (back[i].status != TP_STATUS_FREE)
       active++;
   }
   tick_checked++;
@@ -131,7 +133,7 @@ static int check_tick(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
     const int slot = rows[i].slot;
     const int start = back_index >= 0 ? back_index : 0;
 
-    if (slot < 0 || slot >= back_max || back[slot].status == -1 ||
+    if (slot < 0 || slot >= back_max || back[slot].status == TP_STATUS_FREE ||
         strcmp(rows[i].url_sav, back[slot].url_sav) != 0 ||
         rows[i].current != (slot == back_index) ||
         (i > 0 && (slot - start + back_max) % back_max <=
@@ -183,6 +185,7 @@ int main(int argc, char **argv) {
   pthread_mutex_lock(&poll_lock);
   poll_done = 1;
   pthread_mutex_unlock(&poll_lock);
+  /* the join orders the poller's counters before the reads below */
   pthread_join(thread, NULL);
 
   printf("rc: %d\n", rc);

@@ -5763,7 +5763,7 @@ void back_infostr(struct_back *sback, int i, int j, hts_buf s) {
 
 // -- backing --
 
-/* The end of the last field of the first published hts_transfer. */
+/* Smallest accepted row: up to the last v1 field. */
 #define HTS_TRANSFER_SIZE_V1                                                   \
   (offsetof(hts_transfer, chunk_size) + sizeof(LLint))
 

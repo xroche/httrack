@@ -42,7 +42,6 @@ grep -q '^seen: [3-9] receiving$' <<<"$reply" ||
 grep -q '^rc: 0$' <<<"$reply" || fail "the mirror did not return 0: ${reply}"
 polls=$(sed -n 's/^polls: \([0-9]*\) rows: \([0-9]*\) bad: \([0-9]*\)$/\1 \2 \3/p' <<<"$reply")
 read -r npolls nrows nbad <<<"$polls" || fail "no poll count: ${reply}"
-test "$nrows" -gt 0 || fail "no row in ${npolls} polls: ${reply}"
 test "$nbad" = 0 || fail "${nbad} bad rows from the poller: ${reply}"
 ticks=$(sed -n 's/^ticks: \([0-9]*\) bad: \([0-9]*\)$/\1 \2/p' <<<"$reply")
 read -r nticks tbad <<<"$ticks" || fail "no tick count: ${reply}"

@@ -46,7 +46,9 @@ Please visit our Website: http://www.httrack.com
  *
  * Threading: hts_main2() blocks the calling thread. hts_request_stop(),
  * hts_has_stopped() and hts_get_transfers() are safe to call for the same opt
- * from another thread while the mirror runs. hts_free_opt() must not run until hts_has_stopped() is true.
+ * from another thread while the mirror runs. hts_free_opt() must not run until
+ * hts_has_stopped() is true. Do not call hts_get_transfers() during or after
+ * hts_free_opt().
  *
  * Most of the rest is shared utility code: URL escaping and normalization,
  * MIME typing, directory iteration, locks, worker threads and a UTF-8 file API.
@@ -237,38 +239,41 @@ typedef struct hts_transfer {
   size_t struct_size;  /**< bytes of this struct the engine filled */
   int slot;            /**< slot index, as the loop callback's back[] has it */
   hts_boolean current; /**< Is this the slot the engine is waiting on? */
-  hts_transfer_state state;
-  int statuscode; /**< HTTP code, or a negative engine error code */
+  hts_transfer_state state; /**< what the slot is doing */
+  int statuscode;           /**< HTTP code, or a negative engine error code */
   LLint size_done, size_total; /**< bytes read; total, or -1 if unknown */
   char url_adr[HTS_URLMAXSIZE * 2], url_fil[HTS_URLMAXSIZE * 2];
   char url_sav[HTS_URLMAXSIZE * 2]; /**< for hts_cancel_file_push() */
   char location[HTS_URLMAXSIZE * 2];
   char mime[HTS_MIMETYPE_SIZE], charset[64], msg[80];
-  char info[256];       /**< status text, set for FTP */
-  hts_boolean http11;   /**< Was the request sent as HTTP/1.1? */
-  hts_boolean chunked;  /**< Does the reply use chunked encoding? */
-  hts_boolean in_chunk; /**< Is the engine reading the reply chunk by chunk? */
-  hts_boolean is_update, not_modified, compressed;
-  hts_boolean is_write, is_file, test_mode, head_request;
-  LLint chunk_size; /**< size of the chunk being read */
+  char info[256];        /**< status text, set for FTP */
+  hts_boolean http11;    /**< Was the request sent as HTTP/1.1? */
+  hts_boolean chunked;   /**< Does the reply use chunked encoding? */
+  hts_boolean in_chunk;  /**< the slot is inside a chunk of a chunked reply */
+  hts_boolean is_update; /**< Does this transfer update an earlier mirror? */
+  hts_boolean not_modified; /**< Was the file unchanged, so not transferred? */
+  hts_boolean compressed;   /**< Is the body compressed? */
+  hts_boolean is_write;     /**< Does the body go to disk rather than memory? */
+  hts_boolean is_file;      /**< Is it read from a file rather than a socket? */
+  hts_boolean test_mode;    /**< Is this a link test that sends only a HEAD? */
+  hts_boolean head_request; /**< Was the request a HEAD? */
+  LLint chunk_size;         /**< size of the chunk being read */
 } hts_transfer;
 
-/** Copy the active transfers of the mirror running on @p opt into
-    @p out[0..n), stepping @p elem_size bytes per row: pass sizeof(*out), or
-    use HTS_GET_TRANSFERS(). Free slots are skipped, and the rows follow slot
-    (back_index + i) % back_max for i = 0, 1, ..., the order the loop callback
-    walks, where back_index is the slot the engine waits on, or 0 when none.
-    A row receives min(elem_size, sizeof(hts_transfer))
-    bytes, recorded in struct_size, and any bytes past those are zeroed.
-
+/** Copy the active transfers of the mirror running on @p opt into @p out.
+    Free slots are skipped, and rows start at the slot the engine waits on.
     The engine copies its slots at each loop tick, so the rows are at most one
-    tick old. Any thread may call this, the loop callback included. The first
-    call on an opt only turns the copy on and returns 0, so rows appear from
-    the next tick. After the mirror ends, the call returns 0.
+    tick old. The first call on an opt only turns the copy on and returns 0,
+    so rows appear from the next tick. After the mirror ends, the call returns
+    0. Any thread may call this, the loop callback included. A row is large
+    (about 9 KB), so allocate rows rather than putting many on the stack.
 
-    @return the number of active transfers, which may exceed @p n as with
-    snprintf(); out == NULL with n == 0 asks for the count. -1 for a NULL
-    @p opt, a NULL @p out with n > 0, an @p elem_size below the first
+    @param opt the running mirror.
+    @param out the rows to fill, or NULL with @p n == 0 to ask for the count.
+    @param n the number of rows @p out holds.
+    @param elem_size sizeof(*out), as HTS_GET_TRANSFERS() passes it.
+    @return the number of active transfers, which may exceed @p n. -1 for a
+    NULL @p opt, a NULL @p out with n > 0, an @p elem_size below the first
     published hts_transfer, or no memory. */
 HTS_CHECK_RESULT HTSEXT_API int
 hts_get_transfers(httrackp *opt, hts_transfer *out, size_t n, size_t elem_size);
