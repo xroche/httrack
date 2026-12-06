@@ -71,6 +71,7 @@ hts_is_exiting
 hts_is_parsing
 hts_is_testing
 hts_log
+hts_log_off
 hts_log_print
 hts_main
 hts_main2
@@ -99,6 +100,7 @@ hts_setfilters
 hts_setpause
 hts_sizeof_opt
 hts_split_command
+hts_stop_requested
 hts_strdup
 hts_uninit
 hts_version

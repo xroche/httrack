@@ -35,6 +35,21 @@ staged_libdir=${stage}${libdir%/}
 test -r "${staged_libdir}/pkgconfig/libhttrack.pc" ||
     fail "no libhttrack.pc in ${staged_libdir}/pkgconfig"
 
+# HTTraQt finds the installed catalogs and doc pages through these variables.
+for dir in lang html; do
+    stage_install_target install "${stage}" "${work}/install-${dir}.log" "${dir}" ||
+        fail "make -C ${dir} install DESTDIR=${stage}"
+done
+expect_data_dir() { # <variable> <configured directory> <file the install puts there>
+    local got
+    got=$(PKG_CONFIG_PATH=${staged_libdir}/pkgconfig "${pkgconfig}" --variable="$1" libhttrack) ||
+        fail "pkg-config --variable=$1 failed"
+    test "${got%/}" = "${2%/}" || fail "libhttrack.pc says $1=${got}, the install went to $2"
+    test -f "${stage}${got}/$3" || fail "$1=${got} holds no $3 after the install"
+}
+expect_data_dir langdir "${CONFIGURED_DATADIR:?not run under make check}/httrack/lang" English.txt
+expect_data_dir htmldir "${CONFIGURED_HTMLDIR:?not run under make check}" index.html
+
 # Only a shared build has anything for an rpath to resolve.
 shared=$(find "${staged_libdir}" -maxdepth 1 \( -name 'libhttrack.so*' -o -name 'libhttrack*.dylib' \))
 [ -n "${shared}" ] || skip "this build installed no shared libhttrack"
