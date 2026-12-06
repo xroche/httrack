@@ -685,6 +685,9 @@ struct httrackp {
                                     (--sandbox). Tail: ABI */
   String sandbox_read; /**< '\n'-separated folders --sandbox also lets the
                             crawl read (--sandbox-read). Tail: ABI */
+  int caps_pending; /**< anti-abuse caps another thread applied, for the engine
+                         thread to log. Under state.lock. Live state, so
+                         copy_htsopt must leave it alone. Tail: ABI */
   void *transfers;     /**< hts_get_transfers() copy, NULL until the first call;
                             copy_htsopt skips it. Tail: ABI */
 };
