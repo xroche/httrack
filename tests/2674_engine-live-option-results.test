@@ -1,0 +1,43 @@
+#!/bin/bash
+#
+# Each result of hts_set_live_option(), the anti-abuse caps it applies again,
+# and the options the command line cannot turn off.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+defaults="c=4 A=100000 %c=5 m=-1,-1 n=0 x=0 t=0"
+
+# liveopt RUNNING BYPASS ARG...: one result per ARG, then the fields.
+live() { # live WANT RUNNING BYPASS ARG...
+    local want=$1
+    shift
+    selftest_queue "$want" liveopt "$@"
+}
+
+live "CLAMPED c=8 A=100000 %c=5 m=-1,-1 n=0 x=0 t=0" 1 0 -c20
+live "OK c=20 A=100000 %c=5 m=-1,-1 n=0 x=0 t=0" 1 1 -c20
+live "CLAMPED c=4 A=10000000 %c=5 m=-1,-1 n=0 x=0 t=0" 1 0 --max-rate=50000000
+# 0 clears a limit, then the cap applies again.
+live "OK CLAMPED c=4 A=10000000 %c=5 m=-1,-1 n=0 x=0 t=0" 1 0 -A5000 -A0
+live "OK OK c=4 A=0 %c=5 m=-1,-1 n=0 x=0 t=0" 1 1 -A5000 -A0
+live "OK CLAMPED c=4 A=100000 %c=5 m=-1,-1 n=0 x=0 t=0" 1 0 -%c2 -%c0
+live "OK OK c=4 A=100000 %c=0 m=-1,-1 n=0 x=0 t=0" 1 1 -%c2 -%c0
+live "UNKNOWN UNKNOWN UNKNOWN UNKNOWN UNKNOWN UNKNOWN $defaults" 1 0 \
+    --no-such-option nodash - '(null)' '-;' --no-such=1
+live "NOT_LIVE NOT_LIVE NOT_LIVE NOT_LIVE NOT_LIVE $defaults" 1 0 \
+    -u -u1 --check-type=1 -w -%M
+# No mirror runs, so nothing changes.
+live "NOT_LIVE NOT_LIVE $defaults" 0 0 -A5000 -c2
+live "BAD_VALUE BAD_VALUE BAD_VALUE BAD_VALUE BAD_VALUE BAD_VALUE BAD_VALUE $defaults" \
+    1 0 -A5000x -A -A-5 -A99999999999 --max-rate=abc -%cfoo -cA
+live "BAD_VALUE BAD_VALUE BAD_VALUE BAD_VALUE BAD_VALUE $defaults" \
+    1 0 -m100,x -m -m, -n2 -X5
+live "OK OK OK c=4 A=100000 %c=5 m=-1,-1 n=1 x=1 t=1" 1 0 -n -x -t
+live "OK OK OK OK OK OK $defaults" 1 0 -n -x -t -n0 -x0 -t0
+# Unlike the command line, -mN keeps the HTML limit.
+live "OK OK c=4 A=100000 %c=5 m=50,200 n=0 x=0 t=0" 1 0 -m100,200 -m50
+
+selftest_run_queued

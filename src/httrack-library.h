@@ -421,6 +421,30 @@ HTSEXT_API hts_boolean hts_scan_token(char **ptr, char *dest, size_t destsize);
     unless @p to has bypass_limits set. @return 0. */
 HTSEXT_API int copy_htsopt(const httrackp *from, httrackp *to);
 
+/** What hts_set_live_option() did. */
+typedef enum hts_live_result {
+  HTS_LIVE_OK = 0,
+  HTS_LIVE_UNKNOWN,   /**< not an option at all */
+  HTS_LIVE_NOT_LIVE,  /**< an option that cannot change now: not a live one,
+                           or no mirror is running */
+  HTS_LIVE_BAD_VALUE, /**< out of range, or junk after the value */
+  HTS_LIVE_CLAMPED    /**< applied, but an anti-abuse cap lowered it */
+} hts_live_result;
+
+/** Change one option of the mirror running on @p opt, as the command line
+    would set it. @p arg is the option and its value in one string, long
+    (--max-rate=50000) or short (-A50000, or -F followed by the user agent).
+    The live options are -c, -A, -%c, -T, -J, -E, -M, -m, -R, -H, -n, -o, -x,
+    -G, -F, -%P, -t and -X. -mN sets only the non-HTML limit, and -m,N only
+    the HTML one. An on/off option also takes 0 to turn it off. 0 clears a
+    limit, then -c, -A and -%c go back to their anti-abuse caps unless
+    bypass_limits is set. Any thread may call it while the mirror runs; the
+    value is written under the engine's lock. A NULL @p arg is
+    HTS_LIVE_UNKNOWN, and a NULL @p opt or one with no mirror running is
+    HTS_LIVE_NOT_LIVE, with @p opt unchanged. */
+HTS_CHECK_RESULT HTSEXT_API hts_live_result
+hts_set_live_option(httrackp *opt, const char *arg);
+
 /** Whether @p rule is one well-formed "[scheme://]alias[,...]=[scheme://]host",
     so a front end can refuse it while the user can still edit it. Only the
    alias side may glob; neither side may carry a path or a control byte, and the
