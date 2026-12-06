@@ -3279,25 +3279,14 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
     /* Enforce limits to avoid bandwidth abuse. The bypass_limits should only be used by administrators and experts. */
     if (!opt->bypass_limits) {
-      if (opt->maxsoc <= 0 || opt->maxsoc > 8) {
-        opt->maxsoc = 8;
-        hts_log_print(opt, LOG_WARNING,
-                      "* security warning: maximum number of simultaneous connections limited to %d to avoid server overload",
-                      (int) opt->maxsoc);
-      }
-      if (opt->maxrate <= 0 || opt->maxrate > 10000000) {
-        opt->maxrate = 10000000;
-        hts_log_print(opt, LOG_WARNING,
-                      "* security warning: maximum bandwidth limited to %d to avoid server overload",
-                      (int) opt->maxrate);
-      }
-      if (opt->maxconn <= 0 || opt->maxconn > 5.0) {
-        opt->maxconn = 5.0;
-        hts_log_print(opt, LOG_WARNING,
-                      "* security warning: maximum number of connections per "
-                      "second limited to %d to avoid server overload",
-                      (int) opt->maxconn);
-      }
+      hts_security_capped capped;
+
+      /* the engine thread logs at once, so drop what copy_htsopt queued */
+      hts_mutexlock(&opt->state.lock);
+      opt->caps_pending = 0;
+      capped = hts_security_caps_apply(opt);
+      hts_mutexrelease(&opt->state.lock);
+      hts_security_caps_log(opt, capped);
     } else {
       hts_log_print(opt, LOG_WARNING,
                     "* security warning: !!! BYPASSING SECURITY LIMITS - MONITOR THIS SESSION WITH EXTREME CARE !!!");
@@ -3331,7 +3320,9 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
     // Lancement du miroir
     // ------------------------------------------------------------
+    hts_mutexlock(&opt->state.lock);
     opt->state._hts_in_mirror = 1;
+    hts_mutexrelease(&opt->state.lock);
     const hts_boolean may_crawl =
         engine_sandbox_apply(opt, plan, &sandbox, HTS_BUF(sandbox_msg));
 
@@ -3362,7 +3353,11 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
           printf("%s\n", note);
       }
     }
+    hts_mutexlock(&opt->state.lock);
     opt->state._hts_in_mirror = 0;
+    hts_mutexrelease(&opt->state.lock);
+    /* Log a cap queued after the last tick, while the log is still open. */
+    hts_security_caps_flush(opt);
     // ------------------------------------------------------------
 
     //

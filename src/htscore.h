@@ -173,6 +173,14 @@ typedef struct hts_slot_strings {
   String lang_iso;
 } hts_slot_strings;
 
+/* Point req's user agent, accept and language at copies kept in dst, and set
+   user_agent_send, under state.lock because a front end may change them. */
+void hts_slot_strings_take(httrackp *opt, hts_slot_strings *dst,
+                           htsrequest *req);
+
+/* Release the copies hts_slot_strings_take() kept in s. */
+void hts_slot_strings_free(hts_slot_strings *s);
+
 /** The download-slot ring: the set of concurrent transfers in flight.
     Allocated/owned by the engine; consumers (status callbacks, the loop)
     read it but do not resize or free it. */
@@ -444,6 +452,29 @@ HTS_CHECK_RESULT int filesave(httrackp *opt, hts_span body, const char *s,
                               const char *url_fil /* = NULL */);
 
 HTS_CHECK_RESULT int check_fatal_io_errno(void);
+
+/* Anti-abuse caps, lifted only by --disable-security-limits. */
+#define HTS_SECURITY_MAXSOC 8
+#define HTS_SECURITY_MAXRATE 10000000
+#define HTS_SECURITY_MAXCONN 5.0f
+
+/* Which caps hts_security_caps_apply() lowered. */
+typedef struct hts_security_capped {
+  hts_boolean maxsoc, maxrate, maxconn;
+} hts_security_capped;
+
+/* Lower -c, -A and -%c to their caps unless bypass_limits is set. A value of 0
+   or less means "no limit", so it takes the cap too. The caller holds
+   state.lock when another thread may read opt. */
+HTS_CHECK_RESULT hts_security_capped hts_security_caps_apply(httrackp *opt);
+
+/* Log one warning for each cap that capped names. Only the engine thread may
+   call it, without state.lock, because the log may close at mirror end. */
+void hts_security_caps_log(httrackp *opt, hts_security_capped capped);
+
+/* Log the caps copy_htsopt() queued, from the engine thread.
+   A cap queued after the mirror ends is never logged. */
+void hts_security_caps_flush(httrackp *opt);
 
 /* Log a disk-full abort and stop the mirror. */
 void hts_io_fatal_abort(httrackp *opt);

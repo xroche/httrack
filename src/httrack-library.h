@@ -416,7 +416,9 @@ HTSEXT_API hts_boolean hts_scan_token(char **ptr, char *dest, size_t destsize);
     --warc-max-size are never copied, because no front end has a control for
     them and a mid-crawl change would give a partial result. delete_old is
     never copied, because shipped front ends send it inverted. Strings are
-    deep-copied, so @p from may be released afterward. @return 0. */
+    deep-copied, so @p from may be released afterward. Then maxsoc, maxrate
+    and maxconn are lowered to the anti-abuse caps (8, 10 MB/s, 5 per second)
+    unless @p to has bypass_limits set. @return 0. */
 HTSEXT_API int copy_htsopt(const httrackp *from, httrackp *to);
 
 /** Whether @p rule is one well-formed "[scheme://]alias[,...]=[scheme://]host",

@@ -1142,8 +1142,10 @@ static void mirror_wait_start_time(httrackp *opt, struct_back *sback,
   mirror_stat_timers_start(opt, last_info_shell, makestat_time);
 }
 
-/* Reset r for the next link, with the request settings of opt. */
-static void mirror_request_init(httrackp *opt, htsblk *r, char *loc) {
+/* Reset r for the next link, with the request settings of opt. The strings a
+   front end may rewrite are copied into own. */
+static void mirror_request_init(httrackp *opt, htsblk *r, char *loc,
+                                hts_slot_strings *own) {
   hts_init_htsblk(r);
   r->location = loc; // for a 3xx
   // copy the proxy settings
@@ -1154,13 +1156,10 @@ static void mirror_request_init(httrackp *opt, htsblk *r, char *loc) {
       r->req.proxy.name = StringBuff(opt->proxy.name);
     r->req.proxy.port = opt->proxy.port;
   }
-  r->req.user_agent = StringBuff(opt->user_agent);
+  hts_slot_strings_take(opt, own, &r->req);
   r->req.referer = StringBuff(opt->referer);
   r->req.from = StringBuff(opt->from);
-  r->req.lang_iso = StringBuff(opt->lang_iso);
-  r->req.accept = StringBuff(opt->accept);
   r->req.headers = StringBuff(opt->headers);
-  r->req.user_agent_send = opt->user_agent_send;
 }
 
 /* Skip the cancelled links, and those done in the background, from ptr on.
@@ -1890,6 +1889,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   int numero_passe = 0;         // deux passes pour html puis images
   struct_back *sback = NULL;
   htsblk BIGSTK r;              // retour de certaines fonctions
+  hts_slot_strings req_strings = {STRING_EMPTY, STRING_EMPTY, STRING_EMPTY};
 
   // pour les stats, nombre de fichiers & octets écrits
   LLint stat_fragment = 0;      // pour la fragmentation
@@ -2167,7 +2167,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     // Les HTMLs sont traités (si leur priorité est suffisante)
 
     // effacer r
-    mirror_request_init(opt, &r, loc);
+    mirror_request_init(opt, &r, loc, &req_strings);
 
     if (!error) {
 
@@ -2465,10 +2465,12 @@ cleanup:
     hts_changes_free_opt(opt);
   hts_sitemap_free(opt);
   url_savename_refnames_free(opt);
+  hts_security_caps_flush(opt); /* the log closes after we return */
 
   // désallocation mémoire & buffers
   freet(primary); /* NULL once the first link adopted it */
   XH_uninit;
+  hts_slot_strings_free(&req_strings);
   /* reconcile renames the cache files XH_uninit just closed, so it runs last */
   if (rollback)
     hts_cache_reconcile(opt, CACHE_RECONCILE_ROLLBACK);
@@ -3461,6 +3463,7 @@ int back_pluggable_sockets_strict(struct_back *sback, httrackp *opt) {
 /* One engine-loop tick: refresh the transfer stats and run the loop callback
    for slot b (-1 = none). HTS_FALSE = the callback requested an abort. */
 hts_boolean hts_loop_tick(struct_back *sback, httrackp *opt, int b, int ptr) {
+  hts_security_caps_flush(opt);
   engine_stats();
   HTS_STAT.stat_nsocket = back_nsoc(sback);
   HTS_STAT.stat_errors = fspc_get(opt, "error");
@@ -3997,7 +4000,68 @@ HTSEXT_API hts_boolean hts_addfilter(httrackp *opt, const char *rule) {
   return HTS_TRUE;
 }
 
-// copier nouveaux paramètres si besoin
+hts_security_capped hts_security_caps_apply(httrackp *opt) {
+  hts_security_capped capped = {HTS_FALSE, HTS_FALSE, HTS_FALSE};
+
+  if (opt->bypass_limits)
+    return capped;
+  if (opt->maxsoc <= 0 || opt->maxsoc > HTS_SECURITY_MAXSOC) {
+    opt->maxsoc = HTS_SECURITY_MAXSOC;
+    capped.maxsoc = HTS_TRUE;
+  }
+  if (opt->maxrate <= 0 || opt->maxrate > HTS_SECURITY_MAXRATE) {
+    opt->maxrate = HTS_SECURITY_MAXRATE;
+    capped.maxrate = HTS_TRUE;
+  }
+  if (opt->maxconn <= 0 || opt->maxconn > HTS_SECURITY_MAXCONN) {
+    opt->maxconn = HTS_SECURITY_MAXCONN;
+    capped.maxconn = HTS_TRUE;
+  }
+  return capped;
+}
+
+void hts_security_caps_log(httrackp *opt, hts_security_capped capped) {
+  if (capped.maxsoc)
+    hts_log_print(opt, LOG_WARNING,
+                  "* security warning: maximum number of simultaneous "
+                  "connections limited to %d to avoid server overload",
+                  HTS_SECURITY_MAXSOC);
+  if (capped.maxrate)
+    hts_log_print(opt, LOG_WARNING,
+                  "* security warning: maximum bandwidth limited to %d to "
+                  "avoid server overload",
+                  HTS_SECURITY_MAXRATE);
+  if (capped.maxconn)
+    hts_log_print(opt, LOG_WARNING,
+                  "* security warning: maximum number of connections per "
+                  "second limited to %d to avoid server overload",
+                  (int) HTS_SECURITY_MAXCONN);
+}
+
+enum { CAP_MAXSOC = 1, CAP_MAXRATE = 2, CAP_MAXCONN = 4 };
+
+/* Queue capped for hts_security_caps_flush(). The caller holds state.lock. */
+static void hts_security_caps_defer(httrackp *opt, hts_security_capped capped) {
+  opt->caps_pending |= (capped.maxsoc ? CAP_MAXSOC : 0) |
+                       (capped.maxrate ? CAP_MAXRATE : 0) |
+                       (capped.maxconn ? CAP_MAXCONN : 0);
+}
+
+void hts_security_caps_flush(httrackp *opt) {
+  hts_security_capped capped;
+  int bits;
+
+  hts_mutexlock(&opt->state.lock);
+  bits = opt->caps_pending;
+  opt->caps_pending = 0;
+  hts_mutexrelease(&opt->state.lock);
+  capped.maxsoc = (bits & CAP_MAXSOC) != 0;
+  capped.maxrate = (bits & CAP_MAXRATE) != 0;
+  capped.maxconn = (bits & CAP_MAXCONN) != 0;
+  hts_security_caps_log(opt, capped);
+}
+
+/* Copy the options a front end changed, then apply the anti-abuse caps. */
 HTSEXT_API int copy_htsopt(const httrackp * from, httrackp * to) {
   /* the engine reads the strings below under this lock */
   hts_mutexlock(&to->state.lock);
@@ -4115,6 +4179,8 @@ HTSEXT_API int copy_htsopt(const httrackp * from, httrackp * to) {
       to->travel &= HTS_TRAVEL_SCOPE_MASK;
   }
 
+  /* the engine thread logs it: the caller may not own the log */
+  hts_security_caps_defer(to, hts_security_caps_apply(to));
   hts_mutexrelease(&to->state.lock);
   return 0;
 }

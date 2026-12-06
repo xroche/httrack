@@ -238,6 +238,103 @@ static int st_cmdlinesplit(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* Print what the engine thread logs for the caps queued on opt, one line per
+   warning, after "<label>:". */
+static void copyoptcaps_flush(httrackp *opt, const char *label) {
+  FILE *const copy_log = opt->log;
+  char line[256];
+
+  opt->log = tmpfile();
+  printf("%s:", label);
+  if (opt->log != NULL) {
+    hts_security_caps_flush(opt);
+    rewind(opt->log);
+    while (fgets(line, sizeof(line), opt->log) != NULL) {
+      const char *const w = strstr(line, "security warning: ");
+
+      if (w != NULL)
+        printf(" [%.*s]", (int) strcspn(w + 18, "\r\n"), w + 18);
+    }
+    fclose(opt->log);
+  }
+  printf("\n");
+  opt->log = copy_log;
+}
+
+/* Copy an over-cap, an under-cap and a "no limit" value of -c, -A and -%c,
+   with and without --disable-security-limits. copy_htsopt() must not log, so
+   the log of each case is printed after a flush. */
+static int st_copyoptcaps(httrackp *opt, int argc, char **argv) {
+  httrackp *from = hts_create_opt();
+  httrackp *to = hts_create_opt();
+  int err = 0;
+  int bypass;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  to->log = tmpfile();
+  if (to->log == NULL) {
+    hts_free_opt(from);
+    hts_free_opt(to);
+    return st_verdict("copyopt-caps", 1);
+  }
+  to->debug = LOG_WARNING;
+  for (bypass = 0; bypass < 2; bypass++) {
+    to->bypass_limits = bypass ? HTS_TRUE : HTS_FALSE;
+
+    from->maxsoc = 20;
+    from->maxrate = 50000000;
+    from->maxconn = 20.0f;
+    copy_htsopt(from, to);
+    ST_FAIL_IF(err, to->maxsoc != (bypass ? 20 : HTS_SECURITY_MAXSOC));
+    ST_FAIL_IF(err, to->maxrate != (bypass ? 50000000 : HTS_SECURITY_MAXRATE));
+    ST_FAIL_IF(err, to->maxconn != (bypass ? 20.0f : HTS_SECURITY_MAXCONN));
+    copyoptcaps_flush(to, bypass ? "bypass over" : "over");
+    /* the flush took the queue */
+    copyoptcaps_flush(to, "again");
+
+    /* At or under the cap, a value is copied as it is. */
+    from->maxsoc = HTS_SECURITY_MAXSOC;
+    from->maxrate = 5000;
+    from->maxconn = 2.5f;
+    copy_htsopt(from, to);
+    ST_FAIL_IF(err, to->maxsoc != HTS_SECURITY_MAXSOC || to->maxrate != 5000 ||
+                        to->maxconn != 2.5f);
+    from->maxsoc = 3;
+    copy_htsopt(from, to);
+    ST_FAIL_IF(err, to->maxsoc != 3);
+    copyoptcaps_flush(to, bypass ? "bypass under" : "under");
+
+    /* 0 means no limit, so it takes the cap too. copy_htsopt skips -c0 and
+       -%c0, so those are set on to. */
+    from->maxsoc = 0;
+    from->maxconn = 0;
+    from->maxrate = 0;
+    copy_htsopt(from, to);
+    ST_FAIL_IF(err, to->maxrate != (bypass ? 0 : HTS_SECURITY_MAXRATE));
+    copyoptcaps_flush(to, bypass ? "bypass A0" : "A0");
+    from->maxrate = 5000;
+    to->maxsoc = 0;
+    copy_htsopt(from, to);
+    ST_FAIL_IF(err, to->maxsoc != (bypass ? 0 : HTS_SECURITY_MAXSOC));
+    copyoptcaps_flush(to, bypass ? "bypass c0" : "c0");
+    to->maxconn = 0;
+    copy_htsopt(from, to);
+    ST_FAIL_IF(err, to->maxconn != (bypass ? 0 : HTS_SECURITY_MAXCONN));
+    copyoptcaps_flush(to, bypass ? "bypass %c0" : "%c0");
+  }
+
+  /* copy_htsopt() itself never wrote to the log */
+  fflush(to->log);
+  ST_FAIL_IF(err, ftell(to->log) != 0);
+  fclose(to->log);
+  to->log = NULL;
+  hts_free_opt(from);
+  hts_free_opt(to);
+  return st_verdict("copyopt-caps", err);
+}
+
 static int st_copyopt(httrackp *opt, int argc, char **argv) {
   httrackp *from = hts_create_opt();
   httrackp *to = hts_create_opt();
@@ -2018,6 +2115,9 @@ const struct selftest_entry selftests_opt[] = {
      "webhttrack command-line to argv split (bounds, quoting)",
      st_cmdlinesplit},
     {"copyopt", "", "copy_htsopt option-copy self-test", st_copyopt},
+    {"copyopt-caps", "",
+     "copy_htsopt lowers -c, -A and -%c to the anti-abuse caps",
+     st_copyoptcaps},
     {"upperlinksnote", "",
      "the above-the-start-directory note empties its buffer when silent",
      st_upperlinksnote},
