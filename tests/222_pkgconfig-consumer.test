@@ -35,7 +35,7 @@ staged_libdir=${stage}${libdir%/}
 test -r "${staged_libdir}/pkgconfig/libhttrack.pc" ||
     fail "no libhttrack.pc in ${staged_libdir}/pkgconfig"
 
-# A front end finds the installed catalogs and doc pages through these (HTTraQt).
+# HTTraQt finds the installed catalogs and doc pages through these variables.
 for dir in lang html; do
     stage_install_target install "${stage}" "${work}/install-${dir}.log" "${dir}" ||
         fail "make -C ${dir} install DESTDIR=${stage}"

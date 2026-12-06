@@ -2,8 +2,7 @@ prefix=@prefix@
 exec_prefix=@exec_prefix@
 libdir=@libdir@
 includedir=@includedir@
-# The data directories make install uses, for a front end that reads the
-# installed language catalogs and doc pages. docdir names the tarname.
+# Install directories, for front ends that read the installed catalogs and doc pages.
 PACKAGE_TARNAME=@PACKAGE_TARNAME@
 datarootdir=@datarootdir@
 datadir=@datadir@
