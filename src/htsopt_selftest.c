@@ -238,6 +238,50 @@ static int st_cmdlinesplit(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* Copy an over-cap, an under-cap and a "no limit" value of -c, -A and -%c,
+   with and without --disable-security-limits. */
+static int st_copyoptcaps(httrackp *opt, int argc, char **argv) {
+  httrackp *from = hts_create_opt();
+  httrackp *to = hts_create_opt();
+  int err = 0;
+  int bypass;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  for (bypass = 0; bypass < 2; bypass++) {
+    to->bypass_limits = bypass ? HTS_TRUE : HTS_FALSE;
+
+    from->maxsoc = 20;
+    from->maxrate = 50000000;
+    from->maxconn = 20.0f;
+    copy_htsopt(from, to);
+    ST_FAIL_IF(err, to->maxsoc != (bypass ? 20 : HTS_SECURITY_MAXSOC));
+    ST_FAIL_IF(err, to->maxrate != (bypass ? 50000000 : HTS_SECURITY_MAXRATE));
+    ST_FAIL_IF(err, to->maxconn != (bypass ? 20.0f : HTS_SECURITY_MAXCONN));
+
+    /* At or under the cap, a value is copied as it is. */
+    from->maxsoc = HTS_SECURITY_MAXSOC;
+    from->maxrate = 5000;
+    from->maxconn = 2.5f;
+    copy_htsopt(from, to);
+    ST_FAIL_IF(err, to->maxsoc != HTS_SECURITY_MAXSOC || to->maxrate != 5000 ||
+                        to->maxconn != 2.5f);
+    from->maxsoc = 3;
+    copy_htsopt(from, to);
+    ST_FAIL_IF(err, to->maxsoc != 3);
+
+    /* -A0 means no rate limit, so it takes the cap too. */
+    from->maxrate = 0;
+    copy_htsopt(from, to);
+    ST_FAIL_IF(err, to->maxrate != (bypass ? 0 : HTS_SECURITY_MAXRATE));
+  }
+
+  hts_free_opt(from);
+  hts_free_opt(to);
+  return st_verdict("copyopt-caps", err);
+}
+
 static int st_copyopt(httrackp *opt, int argc, char **argv) {
   httrackp *from = hts_create_opt();
   httrackp *to = hts_create_opt();
@@ -2018,6 +2062,9 @@ const struct selftest_entry selftests_opt[] = {
      "webhttrack command-line to argv split (bounds, quoting)",
      st_cmdlinesplit},
     {"copyopt", "", "copy_htsopt option-copy self-test", st_copyopt},
+    {"copyopt-caps", "",
+     "copy_htsopt lowers -c, -A and -%c to the anti-abuse caps",
+     st_copyoptcaps},
     {"upperlinksnote", "",
      "the above-the-start-directory note empties its buffer when silent",
      st_upperlinksnote},

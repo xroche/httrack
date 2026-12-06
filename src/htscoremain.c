@@ -3279,25 +3279,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
     /* Enforce limits to avoid bandwidth abuse. The bypass_limits should only be used by administrators and experts. */
     if (!opt->bypass_limits) {
-      if (opt->maxsoc <= 0 || opt->maxsoc > 8) {
-        opt->maxsoc = 8;
-        hts_log_print(opt, LOG_WARNING,
-                      "* security warning: maximum number of simultaneous connections limited to %d to avoid server overload",
-                      (int) opt->maxsoc);
-      }
-      if (opt->maxrate <= 0 || opt->maxrate > 10000000) {
-        opt->maxrate = 10000000;
-        hts_log_print(opt, LOG_WARNING,
-                      "* security warning: maximum bandwidth limited to %d to avoid server overload",
-                      (int) opt->maxrate);
-      }
-      if (opt->maxconn <= 0 || opt->maxconn > 5.0) {
-        opt->maxconn = 5.0;
-        hts_log_print(opt, LOG_WARNING,
-                      "* security warning: maximum number of connections per "
-                      "second limited to %d to avoid server overload",
-                      (int) opt->maxconn);
-      }
+      hts_security_caps_log(opt, hts_security_caps_apply(opt));
     } else {
       hts_log_print(opt, LOG_WARNING,
                     "* security warning: !!! BYPASSING SECURITY LIMITS - MONITOR THIS SESSION WITH EXTREME CARE !!!");

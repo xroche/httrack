@@ -1,0 +1,18 @@
+#!/bin/bash
+#
+# copy_htsopt() applies the anti-abuse caps of -c, -A and -%c unless
+# --disable-security-limits is set, and logs each cap it applies.
+
+set -euo pipefail
+
+out=$(httrack -#test=copyopt-caps)
+test "${out##*$'\n'}" = "copyopt-caps: OK" || {
+    echo "expected 'copyopt-caps: OK', got: $out" >&2
+    exit 1
+}
+# Three caps on the over-cap copy, then the rate cap on -A0.
+warnings=$(grep -c 'security warning: maximum' <<<"$out" || true)
+test "$warnings" = 4 || {
+    echo "expected 4 cap warnings, got $warnings: $out" >&2
+    exit 1
+}

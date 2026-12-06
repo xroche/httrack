@@ -3986,8 +3986,48 @@ HTSEXT_API hts_boolean hts_addfilter(httrackp *opt, const char *rule) {
   return HTS_TRUE;
 }
 
-// copier nouveaux paramètres si besoin
+hts_security_capped hts_security_caps_apply(httrackp *opt) {
+  hts_security_capped capped = {HTS_FALSE, HTS_FALSE, HTS_FALSE};
+
+  if (opt->bypass_limits)
+    return capped;
+  if (opt->maxsoc <= 0 || opt->maxsoc > HTS_SECURITY_MAXSOC) {
+    opt->maxsoc = HTS_SECURITY_MAXSOC;
+    capped.maxsoc = HTS_TRUE;
+  }
+  if (opt->maxrate <= 0 || opt->maxrate > HTS_SECURITY_MAXRATE) {
+    opt->maxrate = HTS_SECURITY_MAXRATE;
+    capped.maxrate = HTS_TRUE;
+  }
+  if (opt->maxconn <= 0 || opt->maxconn > HTS_SECURITY_MAXCONN) {
+    opt->maxconn = HTS_SECURITY_MAXCONN;
+    capped.maxconn = HTS_TRUE;
+  }
+  return capped;
+}
+
+void hts_security_caps_log(httrackp *opt, hts_security_capped capped) {
+  if (capped.maxsoc)
+    hts_log_print(opt, LOG_WARNING,
+                  "* security warning: maximum number of simultaneous "
+                  "connections limited to %d to avoid server overload",
+                  HTS_SECURITY_MAXSOC);
+  if (capped.maxrate)
+    hts_log_print(opt, LOG_WARNING,
+                  "* security warning: maximum bandwidth limited to %d to "
+                  "avoid server overload",
+                  HTS_SECURITY_MAXRATE);
+  if (capped.maxconn)
+    hts_log_print(opt, LOG_WARNING,
+                  "* security warning: maximum number of connections per "
+                  "second limited to %d to avoid server overload",
+                  (int) HTS_SECURITY_MAXCONN);
+}
+
+/* Copy the options a front end changed, then apply the anti-abuse caps. */
 HTSEXT_API int copy_htsopt(const httrackp * from, httrackp * to) {
+  hts_security_capped capped;
+
   /* the engine reads the strings below under this lock */
   hts_mutexlock(&to->state.lock);
   if (from->maxsite > -1)
@@ -4104,7 +4144,9 @@ HTSEXT_API int copy_htsopt(const httrackp * from, httrackp * to) {
       to->travel &= HTS_TRAVEL_SCOPE_MASK;
   }
 
+  capped = hts_security_caps_apply(to);
   hts_mutexrelease(&to->state.lock);
+  hts_security_caps_log(to, capped);
   return 0;
 }
 

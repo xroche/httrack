@@ -445,6 +445,24 @@ HTS_CHECK_RESULT int filesave(httrackp *opt, hts_span body, const char *s,
 
 HTS_CHECK_RESULT int check_fatal_io_errno(void);
 
+/* Anti-abuse caps, lifted only by --disable-security-limits. */
+#define HTS_SECURITY_MAXSOC 8
+#define HTS_SECURITY_MAXRATE 10000000
+#define HTS_SECURITY_MAXCONN 5.0f
+
+/* Which caps hts_security_caps_apply() lowered. */
+typedef struct hts_security_capped {
+  hts_boolean maxsoc, maxrate, maxconn;
+} hts_security_capped;
+
+/* Lower -c, -A and -%c to their caps unless bypass_limits is set. A value of 0
+   or less means "no limit", so it takes the cap too. The caller holds
+   state.lock when another thread may read opt. */
+HTS_CHECK_RESULT hts_security_capped hts_security_caps_apply(httrackp *opt);
+
+/* Log one warning for each cap that capped names. */
+void hts_security_caps_log(httrackp *opt, hts_security_capped capped);
+
 /* Log a disk-full abort and stop the mirror. */
 void hts_io_fatal_abort(httrackp *opt);
 
