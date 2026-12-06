@@ -2,6 +2,13 @@ prefix=@prefix@
 exec_prefix=@exec_prefix@
 libdir=@libdir@
 includedir=@includedir@
+# Install directories, for front ends that read the installed catalogs and doc pages.
+PACKAGE_TARNAME=@PACKAGE_TARNAME@
+datarootdir=@datarootdir@
+datadir=@datadir@
+docdir=@docdir@
+langdir=${datadir}/httrack/lang
+htmldir=@htmldir@
 
 Name: libhttrack
 Description: HTTrack Website Copier engine
