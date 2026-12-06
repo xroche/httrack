@@ -1,0 +1,75 @@
+#!/bin/bash
+#
+# src/libhttrack-config-macros.txt names every configure macro and every HAVE_*
+# the library reads, for front ends that write their own config.h.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+[ -n "${abs_top_srcdir:-}" ] || skip "abs_top_srcdir unset, no automake environment"
+top=${abs_top_srcdir}
+src=$top/src
+list=$src/libhttrack-config-macros.txt
+for f in "$src/Makefile.am" "$list" "$top/config.h.in" "$src/htsfeatures.h.in"; do
+    test -r "$f" || fail "no $f"
+done
+
+# C text with comments and string or character literals blanked out.
+strip_c() {
+    awk '{
+        out = ""
+        s = $0
+        while (s != "") {
+            if (incom) {
+                p = index(s, "*/")
+                if (!p) { s = ""; break }
+                s = substr(s, p + 2); incom = 0; out = out " "
+                continue
+            }
+            if (!match(s, /\/\*|\/\/|["\047]/)) { out = out s; break }
+            out = out substr(s, 1, RSTART - 1)
+            t = substr(s, RSTART, RLENGTH)
+            s = substr(s, RSTART + RLENGTH)
+            if (t == "/*") incom = 1
+            else if (t == "//") s = ""
+            else {
+                while (s != "") {
+                    c = substr(s, 1, 1)
+                    if (c == "\\") { s = substr(s, 3); continue }
+                    s = substr(s, 2)
+                    if (c == t) break
+                }
+                out = out " "
+            }
+        }
+        print out
+    }' "$@"
+}
+
+cd "$src"
+files=$(make_var_words Makefile.am libhttrack_la_SOURCES | { grep '\.[ch]$' || true; } | sort -u)
+[ "$(printf '%s\n' "$files" | wc -l)" -gt 100 ] || fail "parsed too few sources from Makefile.am"
+# shellcheck disable=SC2086 # one word per file
+included=$(sed -n 's/^#[[:space:]]*include[[:space:]]*"\(.*\.c\)".*/\1/p' $files | sort -u)
+# shellcheck disable=SC2086
+idents=$(strip_c $files $included | LC_ALL=C grep -oE '[A-Za-z_][A-Za-z0-9_]*' | sort -u)
+
+configured=$(sed -n 's/^#undef \([A-Za-z_][A-Za-z0-9_]*\).*/\1/p' "$top/config.h.in" htsfeatures.h.in | sort -u)
+want=$({
+    comm -12 <(printf '%s\n' "$configured") <(printf '%s\n' "$idents")
+    printf '%s\n' "$idents" | { grep '^HAVE_' || true; }
+} | sort -u)
+[ -n "$want" ] || fail "found no configure macro in the library sources"
+
+got=$({ grep -v '^#' "$list" || true; } | sed '/^[[:space:]]*$/d' | sort)
+dups=$(printf '%s\n' "$got" | uniq -d | tr '\n' ' ')
+[ -z "${dups// /}" ] || fail "listed twice in $list: $dups"
+
+missing=$(comm -23 <(printf '%s\n' "$want") <(printf '%s\n' "$got") | tr '\n' ' ')
+[ -z "${missing// /}" ] || fail "read by the library but missing from $list: $missing"
+stale=$(comm -13 <(printf '%s\n' "$want") <(printf '%s\n' "$got") | tr '\n' ' ')
+[ -z "${stale// /}" ] || fail "listed in $list but no library source reads it: $stale"
+
+ok "$(printf '%s\n' "$want" | wc -l | tr -d ' ') config macros listed"

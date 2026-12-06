@@ -114,6 +114,9 @@ int main(void) {
   }
   if (opt != NULL) {
     completed = hts_mirror_completed(opt);
+    hts_log_off(opt);
+    if (hts_stop_requested(opt))
+      completed = HTS_FALSE;
     hts_free_opt(opt);
   }
   (void) hts_set_thread_runner(previous);

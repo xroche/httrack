@@ -37,7 +37,8 @@ caps="-%F HTS_FOOTER_MAXSIZE Footer string too long
 -%L HTS_FILELIST_MAXSIZE File list string too long
 -%b HTS_BINDHOST_MAXSIZE Hostname string too long
 -%E HTS_FROMEMAIL_MAXSIZE From email too long
--%a HTS_ACCEPT_MAXSIZE Accept list string too long"
+-%a HTS_ACCEPT_MAXSIZE Accept list string too long
+-N HTS_USERDEF_MAXSIZE Userdef structure string too long"
 
 n=0
 while read -r opt macro msg; do
@@ -57,7 +58,7 @@ while read -r opt macro msg; do
     grep -qF "$msg" <<<"$out" || fail "$opt was not rejected by \"$msg\""
 done <<<"$caps"
 
-test "$n" -eq 7 || fail "expected 7 caps, checked $n"
+test "$n" -eq 8 || fail "expected 8 caps, checked $n"
 
 # The KIND= prefix of --accept does not count against its cap.
 limit=$(cap HTS_ACCEPT_MAXSIZE)
