@@ -13,19 +13,7 @@ top=${abs_top_srcdir}
 am="$top/src/Makefile.am"
 test -r "$am" || fail "no $am"
 
-# Sources of one automake variable, one per line, continuations folded.
-am_sources() {
-    awk -v var="$1" '
-        $0 ~ "^" var "[ \t]*[+]?=" { inlist = 1; sub(/^[^=]*=/, "") }
-        inlist {
-            line = $0
-            cont = sub(/\\[ \t]*$/, "")
-            n = split(line, tok, /[ \t]+/)
-            for (i = 1; i <= n; i++)
-                if (tok[i] ~ /\.c$/) print tok[i]
-            if (!cont) inlist = 0
-        }' "$am" | sort -u
-}
+am_sources() { make_var_words "$am" "$1" | { grep '\.c$' || true; } | sort -u; }
 
 # ClCompile entries of one project, backslashes folded to slashes.
 proj_sources() {

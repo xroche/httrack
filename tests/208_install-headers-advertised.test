@@ -116,8 +116,9 @@ int main(void) {
     hts_transfer xfer;
 
     completed = hts_mirror_completed(opt);
+    hts_log_off(opt);
     /* the first call only turns the copy on */
-    if (HTS_GET_TRANSFERS(opt, &xfer, 1) != 0)
+    if (HTS_GET_TRANSFERS(opt, &xfer, 1) != 0 || hts_stop_requested(opt))
       completed = HTS_FALSE;
     hts_free_opt(opt);
   }

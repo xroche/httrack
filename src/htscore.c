@@ -3762,6 +3762,17 @@ hts_boolean hts_run_is_ending(httrackp *opt) {
   return hts_is_exiting(opt) || hts_load_acquire_int(&opt->state.stop);
 }
 
+HTSEXT_API hts_boolean hts_stop_requested(httrackp *opt) {
+  return opt != NULL && hts_run_is_ending(opt);
+}
+
+HTSEXT_API void hts_log_off(httrackp *opt) {
+  if (opt != NULL) {
+    opt->log = NULL;
+    opt->errlog = NULL;
+  }
+}
+
 // message d'erreur?
 char *hts_errmsg(httrackp * opt) {
   hts_hide_secrets(opt, opt->state._hts_errmsg, sizeof(opt->state._hts_errmsg));
