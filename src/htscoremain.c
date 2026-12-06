@@ -3554,7 +3554,14 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
     /* Enforce limits to avoid bandwidth abuse. The bypass_limits should only be used by administrators and experts. */
     if (!opt->bypass_limits) {
-      hts_security_caps_log(opt, hts_security_caps_apply(opt));
+      hts_security_capped capped;
+
+      /* the engine thread logs at once, so drop what copy_htsopt queued */
+      hts_mutexlock(&opt->state.lock);
+      opt->caps_pending = 0;
+      capped = hts_security_caps_apply(opt);
+      hts_mutexrelease(&opt->state.lock);
+      hts_security_caps_log(opt, capped);
     } else {
       hts_log_print(opt, LOG_WARNING,
                     "* security warning: !!! BYPASSING SECURITY LIMITS - MONITOR THIS SESSION WITH EXTREME CARE !!!");
@@ -3588,7 +3595,9 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
     // Lancement du miroir
     // ------------------------------------------------------------
+    hts_mutexlock(&opt->state.lock);
     opt->state._hts_in_mirror = 1;
+    hts_mutexrelease(&opt->state.lock);
     const hts_boolean may_crawl =
         engine_sandbox_apply(opt, plan, &sandbox, HTS_BUF(sandbox_msg));
 
@@ -3619,7 +3628,9 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
           printf("%s\n", note);
       }
     }
+    hts_mutexlock(&opt->state.lock);
     opt->state._hts_in_mirror = 0;
+    hts_mutexrelease(&opt->state.lock);
     // ------------------------------------------------------------
 
     //

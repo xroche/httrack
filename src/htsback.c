@@ -404,6 +404,21 @@ static const char *slot_string(String *dst, const String *src) {
   return StringBuff(*dst);
 }
 
+void hts_slot_strings_take(httrackp *opt, hts_slot_strings *dst,
+                           htsrequest *req) {
+  hts_mutexlock(&opt->state.lock);
+  req->user_agent = slot_string(&dst->user_agent, &opt->user_agent);
+  req->lang_iso = slot_string(&dst->lang_iso, &opt->lang_iso);
+  req->accept = slot_string(&dst->accept, &opt->accept);
+  hts_mutexrelease(&opt->state.lock);
+}
+
+void hts_slot_strings_free(hts_slot_strings *s) {
+  StringFree(s->user_agent);
+  StringFree(s->accept);
+  StringFree(s->lang_iso);
+}
+
 void back_free(struct_back ** sback) {
   if (sback != NULL && *sback != NULL) {
     if ((*sback)->lnk != NULL) {
@@ -415,11 +430,8 @@ void back_free(struct_back ** sback) {
     if ((*sback)->strings != NULL) {
       int i;
 
-      for (i = 0; i <= (*sback)->count; i++) {
-        StringFree((*sback)->strings[i].user_agent);
-        StringFree((*sback)->strings[i].accept);
-        StringFree((*sback)->strings[i].lang_iso);
-      }
+      for (i = 0; i <= (*sback)->count; i++)
+        hts_slot_strings_free(&(*sback)->strings[i]);
       freet((*sback)->strings);
     }
     freet((*sback)->busy);
@@ -3365,15 +3377,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
         back[p].r.req.proxy.port = opt->proxy.port;
       }
       // et user-agent
-      /* own copies: a front end's copy_htsopt() may realloc opt's buffers */
-      hts_mutexlock(&opt->state.lock);
-      back[p].r.req.user_agent =
-          slot_string(&sback->strings[p].user_agent, &opt->user_agent);
-      back[p].r.req.lang_iso =
-          slot_string(&sback->strings[p].lang_iso, &opt->lang_iso);
-      back[p].r.req.accept =
-          slot_string(&sback->strings[p].accept, &opt->accept);
-      hts_mutexrelease(&opt->state.lock);
+      hts_slot_strings_take(opt, &sback->strings[p], &back[p].r.req);
       back[p].r.req.referer = StringBuff(opt->referer);
       back[p].r.req.from = StringBuff(opt->from);
       back[p].r.req.headers = StringBuff(opt->headers);
