@@ -89,14 +89,14 @@ jobs:
       - name: Assert no distribution libhttrack can shadow ours
         run: |
           set -euo pipefail
-          # FindHttrack.cmake hardcodes /usr/include/httrack first, so a stray libhttrack-dev would test Debian's headers.
+          # The upstream FindHttrack.cmake searches /usr/include/httrack first, so a stray libhttrack-dev would test Debian's headers.
           for stray in /usr/include/httrack /usr/lib/libhttrack.so /usr/lib/*/libhttrack.so; do
             if [ -e "$stray" ]; then
               echo "::error::$stray exists; HTTraQt would build against it, not this branch"
               exit 1
             fi
           done
-          # The fork must find the private prefix through pkg-config, not fall back to the old search paths.
+          # The fork must find the private prefix through pkg-config, not a system path.
           if [ "${{ matrix.leg }}" = fork ] && [ -e /usr/local/include/httrack ]; then
             echo "::error::/usr/local/include/httrack exists; the fork leg would not prove the pkg-config lookup"
             exit 1
