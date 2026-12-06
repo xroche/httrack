@@ -2,6 +2,14 @@ prefix=@prefix@
 exec_prefix=@exec_prefix@
 libdir=@libdir@
 includedir=@includedir@
+# The data directories make install uses, for a front end that reads the
+# installed language catalogs and doc pages. docdir names the tarname.
+PACKAGE_TARNAME=@PACKAGE_TARNAME@
+datarootdir=@datarootdir@
+datadir=@datadir@
+docdir=@docdir@
+langdir=${datadir}/httrack/lang
+htmldir=@htmldir@
 
 Name: libhttrack
 Description: HTTrack Website Copier engine
