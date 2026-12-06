@@ -3551,6 +3551,63 @@ static hts_boolean cmdl_shortopt_named(const char *s, const char *opt) {
   return HTS_FALSE;
 }
 
+HTSEXT_API char **hts_split_command(const char *argv0, const char *cmdline,
+                                    int *argc) {
+  char *copy;
+  char **v;
+  char **block = NULL;
+  int nv = 0;
+
+  *argc = 0;
+  if (argv0 == NULL || cmdline == NULL)
+    return NULL;
+  copy = strdupt(cmdline);
+  if (copy == NULL)
+    return NULL;
+  v = hts_split_args(copy, &nv,
+                     HTS_SPLIT_FOLD_WS | HTS_SPLIT_STRIP_QUOTES |
+                         HTS_SPLIT_DROP_EMPTY);
+  /* One slot for argv0 and one for the NULL. */
+  if (v != NULL && nv < INT_MAX &&
+      (size_t) nv < SIZE_MAX / sizeof(char *) - 2) {
+    const size_t vec = ((size_t) nv + 2) * sizeof(char *);
+    const size_t len0 = strlen(argv0) + 1;
+    const size_t lenc = strlen(cmdline) + 1;
+
+    if (len0 < SIZE_MAX - vec && lenc < SIZE_MAX - vec - len0)
+      block = malloct(vec + len0 + lenc);
+    if (block != NULL) {
+      char *const s0 = (char *) block + vec;
+      char *const sc = s0 + len0;
+      int i;
+
+      // The split never grows copy, so lenc bytes are enough.
+      memcpy(s0, argv0, len0);
+      memcpy(sc, copy, lenc);
+      block[0] = s0;
+      for (i = 0; i < nv; i++)
+        block[i + 1] = sc + (v[i] - copy);
+      block[nv + 1] = NULL;
+      *argc = nv + 1;
+    }
+  }
+  freet(v);
+  freet(copy);
+  return block;
+}
+
+HTSEXT_API char *hts_quote_command_arg(const char *arg) {
+  String out = STRING_EMPTY;
+  char *copy;
+
+  if (arg == NULL)
+    return NULL;
+  hts_quote_arg(&out, arg);
+  copy = strdupt(StringBuff(out));
+  StringFree(out);
+  return copy;
+}
+
 HTSEXT_API hts_boolean hts_rule_would_be_read_as_opt(const char *arg) {
   if (arg == NULL || arg[0] != '-')
     return HTS_FALSE;

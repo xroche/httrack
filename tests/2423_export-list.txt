@@ -83,6 +83,7 @@ hts_mutexlock
 hts_mutexrelease
 hts_newthread
 hts_newthread_checked
+hts_quote_command_arg
 hts_realloc
 hts_registrable_domain
 hts_request_stop
@@ -98,6 +99,7 @@ hts_set_thread_runner
 hts_setfilters
 hts_setpause
 hts_sizeof_opt
+hts_split_command
 hts_stop_requested
 hts_strdup
 hts_uninit

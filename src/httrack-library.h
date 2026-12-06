@@ -281,6 +281,22 @@ HTS_OWNED_BY(hts_free) HTSEXT_API void *hts_malloc(size_t size);
    original block unchanged. */
 HTSEXT_API void *hts_realloc(void *const data, const size_t size);
 
+/** Split cmdline into an argv for hts_main2(), with argv0 as argv[0] and
+    argv[*argc] NULL. Spaces, TABs, CRs and LFs separate arguments. A '"' opens
+    or closes a quoted part and is dropped, so "" is an empty argument. Inside
+    quotes, \\ and \" stand for \ and ", other backslashes stay, and TAB, CR
+    and LF still read as a space. cmdline is not modified. Returns one block
+    holding the vector and its strings, freed with hts_free(), or NULL with
+    *argc 0 when out of memory or argv0 or cmdline is NULL. */
+HTS_CHECK_RESULT HTS_FREED_BY(hts_free) HTSEXT_API
+    char **hts_split_command(const char *argv0, const char *cmdline, int *argc);
+
+/** Quote arg as one argument that hts_split_command() reads back: quoted when
+    it holds a space, a quote or a backslash, "" when empty, verbatim otherwise.
+    Returns a copy freed with hts_free(), or NULL when out of memory or arg is
+    NULL. A TAB, CR or LF in arg still reads back as a separator. */
+HTS_OWNED_BY(hts_free) HTSEXT_API char *hts_quote_command_arg(const char *arg);
+
 /* Other functions */
 /** Does nothing, kept for ABI compatibility. Always returns 0. */
 HTSEXT_API int hts_resetvar(void);
