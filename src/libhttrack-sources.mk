@@ -1,6 +1,6 @@
 # libhttrack's sources and defines for non-automake builds (ndk-build, plain make).
-# Paths are relative to src. Leave LIBHTTRACK_SELFTEST_SOURCES out only with -DHTS_NO_SELFTEST.
-# Test 2670 keeps this file in step with Makefile.am.
+# Paths are relative to src. Add LIBHTTRACK_SELFTEST_SOURCES only when HTS_NO_SELFTEST is unset.
+# Tests 2670 and 2671 keep this file, libhttrack.props and libhttrack-config-macros.txt in step.
 
 LIBHTTRACK_SOURCES = \
 	htsalias.c \
@@ -98,3 +98,5 @@ LIBHTTRACK_SELFTEST_SOURCES = \
 
 # Bare names: add -D or join with ; as your build system needs.
 LIBHTTRACK_DEFINES = HTS_INTERNAL_BUILD HTS_INTERNAL_BYTECODE LIBHTTRACK_EXPORTS ZLIB_CONST
+# Add these too when config.h sets HTS_LFS.
+LIBHTTRACK_LFS_DEFINES = _FILE_OFFSET_BITS=64 _LARGEFILE_SOURCE _LARGEFILE64_SOURCE

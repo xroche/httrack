@@ -12,7 +12,9 @@ set -euo pipefail
 src=${abs_top_srcdir}/src
 am=$src/Makefile.am
 mk=$src/libhttrack-sources.mk
-for f in "$am" "$mk" "$src/libhttrack.props" "$src/libhttrack.vcxproj"; do
+props=$src/libhttrack.props
+vcx=$src/libhttrack.vcxproj
+for f in "$am" "$mk" "$props" "$vcx" "$abs_top_srcdir/configure.ac"; do
     test -r "$f" || fail "no $f"
 done
 
@@ -48,9 +50,23 @@ want=$(defines)
 got=$(make_var_words "$mk" LIBHTTRACK_DEFINES | sort -u)
 assert_eq "$want" "$got" "LIBHTTRACK_DEFINES"
 
-outdir() { sed -n "s|.*<$1>\(.*\)</$1>.*|\1|p" "$2"; }
-want=$(outdir OutDir "$src/libhttrack.vcxproj" | sort -u)
-[ "$(printf '%s\n' "$want" | wc -l)" -eq 1 ] || fail "libhttrack.vcxproj has several OutDir: $want"
-assert_eq "$want" "$(outdir LibHttrackOutDir "$src/libhttrack.props")" "LibHttrackOutDir"
+# The defines configure puts in LFS_FLAG when it finds large-file support.
+want=$(sed -n 's/.*LFS_FLAG="\([^"]*\)".*/\1/p' "$abs_top_srcdir/configure.ac" | tr ' ' '\n' | sed -n 's/^-D//p' | sort -u)
+[ -n "$want" ] || fail "parsed no LFS_FLAG from configure.ac"
+assert_eq "$want" "$(make_var_words "$mk" LIBHTTRACK_LFS_DEFINES | sort -u)" "LIBHTTRACK_LFS_DEFINES"
 
-ok "manifest matches Makefile.am and libhttrack.vcxproj"
+# Values of element $1 in file $2, or only inside <$3> blocks.
+xml_values() { # xml_values ELEMENT FILE [BLOCK]
+    if [ -n "${3:-}" ]; then sed -n "/<$3>/,/<\/$3>/p" "$2"; else cat "$2"; fi |
+        sed -n "s|.*<$1>\(.*\)</$1>.*|\1|p" | sort -u
+}
+want=$(xml_values OutDir "$vcx")
+[ "$(printf '%s\n' "$want" | wc -l)" -eq 1 ] || fail "libhttrack.vcxproj has several OutDir: $want"
+assert_eq "$want" "$(xml_values LibHttrackOutDir "$props")" "LibHttrackOutDir"
+want=$(xml_values AdditionalIncludeDirectories "$vcx" ClCompile)
+[ -n "$want" ] || fail "parsed no include path from libhttrack.vcxproj"
+assert_eq "$want" "$(xml_values AdditionalIncludeDirectories "$props" ClCompile)" "include path"
+want=$(xml_values TargetName "$vcx").lib
+assert_eq "$want" "$(xml_values AdditionalDependencies "$props" Link | sed 's/;.*//')" "import library"
+
+ok "manifest matches Makefile.am, configure.ac and libhttrack.vcxproj"

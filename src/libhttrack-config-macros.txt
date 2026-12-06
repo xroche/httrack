@@ -1,5 +1,4 @@
-# Macros from config.h (or htsfeatures.h) that libhttrack's sources read, one per line.
-# A front end writing its own config.h decides each one. Test 2671 keeps the list exact.
+# config.h macros that libhttrack reads, one per line, for a front end writing its own config.h.
 # HAVE_BZIP2, HAVE_CONFIG_H and HAVE_MINIZIP64_CONF_H come from no configure check.
 DLLIB
 HAVE_ALIGNED_ACCESS_REQUIRED

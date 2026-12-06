@@ -2,7 +2,6 @@
 <!-- Links an MSBuild project against libhttrack; import it from the consumer's .vcxproj. -->
 <Project>
   <PropertyGroup>
-    <!-- Must equal libhttrack.vcxproj's OutDir, which test 2670 checks. -->
     <LibHttrackOutDir>$(MSBuildThisFileDirectory)$(Platform)\$(Configuration)\</LibHttrackOutDir>
   </PropertyGroup>
   <ItemDefinitionGroup>
