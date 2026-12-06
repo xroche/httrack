@@ -1,0 +1,52 @@
+#!/bin/bash
+#
+# hts_set_live_option() on a running mirror sets each live option as the
+# command line does, one case per row of its table, and changes no other field
+# of opt.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+dir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_liveopt.XXXXXX") || exit 1
+cleanup_push rm -rf "$dir"
+
+# The nested mirror prints its own lines first, so only the tail is ours.
+same() { # same ARG OPTION...
+    local arg=$1
+    shift
+    selftest_queue_tail "liveopt-parity $arg: OK same" liveopt-parity "$dir" "$arg" "$@"
+}
+
+same --sockets=3 -c3
+# -c0 is one socket, not "no limit".
+same --sockets=0 -c0
+same -A5000 --max-rate=5000
+same --connection-per-second=2.5 -%c2.5
+same -T30 --timeout=30
+same --min-rate=100 -J100
+same -E600 --max-time=600
+same --max-size=1000000 -M1000000
+same -m100 -m100
+same -m,200 -m,200
+same -m100,200 -m100,200
+same -R5 --retries=5
+same --host-control=1 -H1
+same --near -n
+same -o0 --generate-errors=0
+same --replace-external -x
+same -G5000 --max-pause=5000
+same --user-agent=Live/1.0 -F Live/1.0
+# An empty user agent sends none.
+same --user-agent= -F ''
+same --extended-parsing=0 -%P0
+same -t --test
+same --purge-old=0 -X0
+# Controls: the comparison sees a number, a string and a bit that differ.
+selftest_queue_tail "liveopt-parity -A6000: OK maxrate" liveopt-parity "$dir" -A6000 -A5000
+selftest_queue_tail "liveopt-parity --user-agent=Other/1.0: OK user_agent" \
+    liveopt-parity "$dir" --user-agent=Other/1.0 -F Live/1.0
+selftest_queue_tail "liveopt-parity -t: OK travel" liveopt-parity "$dir" -t -c4
+
+selftest_run_queued

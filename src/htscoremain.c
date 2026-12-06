@@ -557,6 +557,282 @@ static void cmdl_bad_option(httrackp *opt, const char *arg, const char *prefix,
   cmdl_panic(opt, s);
 }
 
+/* How a live option row reads its value. */
+typedef enum live_kind {
+  LIVE_INT,     /* digits, 0 to INT_MAX */
+  LIVE_LLINT,   /* digits, 0 to INT64_MAX */
+  LIVE_SOCKETS, /* -c: digits, at least 1, or nothing for 4 */
+  LIVE_RATE,    /* -%c: a rate as optrate_read() reads it */
+  LIVE_ONOFF,   /* nothing or 1 for on, 0 for off */
+  LIVE_FILES,   /* -m: N, ,N or N,M */
+  LIVE_STRING   /* -F: any text */
+} live_kind;
+
+/* The field a live option row writes. */
+typedef enum live_field {
+  LIVE_MAXSOC,
+  LIVE_MAXRATE,
+  LIVE_MAXCONN,
+  LIVE_TIMEOUT,
+  LIVE_RATEOUT,
+  LIVE_MAXTIME,
+  LIVE_MAXSITE,
+  LIVE_MAXFILES,
+  LIVE_RETRY,
+  LIVE_HOSTCONTROL,
+  LIVE_NEARLINK,
+  LIVE_ERRPAGE,
+  LIVE_EXTERNAL,
+  LIVE_FRAGMENT,
+  LIVE_USER_AGENT,
+  LIVE_PARSEALL,
+  LIVE_TEST_ALL,
+  LIVE_DELETE_OLD
+} live_field;
+
+typedef struct live_row {
+  const char *name; /* short form, as optreal_find() spells it */
+  live_kind kind;
+  live_field field;
+} live_row;
+
+/* The options copy_htsopt() copies, plus -X, spelled as on the command line. */
+static const live_row live_rows[] = {
+    {"-c", LIVE_SOCKETS, LIVE_MAXSOC},    {"-A", LIVE_INT, LIVE_MAXRATE},
+    {"-%c", LIVE_RATE, LIVE_MAXCONN},     {"-T", LIVE_INT, LIVE_TIMEOUT},
+    {"-J", LIVE_INT, LIVE_RATEOUT},       {"-E", LIVE_INT, LIVE_MAXTIME},
+    {"-M", LIVE_LLINT, LIVE_MAXSITE},     {"-m", LIVE_FILES, LIVE_MAXFILES},
+    {"-R", LIVE_INT, LIVE_RETRY},         {"-H", LIVE_INT, LIVE_HOSTCONTROL},
+    {"-n", LIVE_ONOFF, LIVE_NEARLINK},    {"-o", LIVE_ONOFF, LIVE_ERRPAGE},
+    {"-x", LIVE_ONOFF, LIVE_EXTERNAL},    {"-G", LIVE_LLINT, LIVE_FRAGMENT},
+    {"-F", LIVE_STRING, LIVE_USER_AGENT}, {"-%P", LIVE_ONOFF, LIVE_PARSEALL},
+    {"-t", LIVE_ONOFF, LIVE_TEST_ALL},    {"-X", LIVE_ONOFF, LIVE_DELETE_OLD}};
+
+/* A value read for a live option row. */
+typedef struct live_value {
+  LLint n, n2; /* the number; n2 is -m's HTML limit */
+  hts_boolean has_n, has_n2;
+  double rate;
+  const char *text;
+} live_value;
+
+/* Read the digits at *s, which must be all of the value or stop at stop. */
+static hts_boolean live_read_digits(const char **s, LLint max, char stop,
+                                    LLint *out) {
+  const char *end;
+
+  if (!hts_isdigit((unsigned char) **s) ||
+      !hts_parse_llint(*s, &end, 0, max, out))
+    return HTS_FALSE;
+  *s = end;
+  return **s == '\0' || **s == stop;
+}
+
+/* Read val as kind; HTS_FALSE for a value the command line would refuse. */
+static hts_boolean live_read(live_kind kind, const char *val, live_value *v) {
+  switch (kind) {
+  case LIVE_INT:
+  case LIVE_LLINT:
+    v->has_n = HTS_TRUE;
+    return live_read_digits(&val, kind == LIVE_INT ? INT_MAX : INT64_MAX, '\0',
+                            &v->n);
+  case LIVE_SOCKETS:
+    v->has_n = HTS_TRUE;
+    if (*val == '\0') {
+      v->n = 4;
+      return HTS_TRUE;
+    }
+    if (!live_read_digits(&val, INT_MAX, '\0', &v->n))
+      return HTS_FALSE;
+    v->n = hts_max_i64(v->n, 1);
+    return HTS_TRUE;
+  case LIVE_RATE: {
+    const size_t span = optrate_read(val, &v->rate);
+
+    if (v->rate < 0 || val[span] != '\0')
+      return HTS_FALSE;
+    if (v->rate > 0 && v->rate < 1e-6)
+      v->rate = 1e-6;
+    return HTS_TRUE;
+  }
+  case LIVE_ONOFF:
+    v->has_n = HTS_TRUE;
+    v->n = strcmp(val, "0") != 0;
+    return val[0] == '\0' || strcmp(val, "0") == 0 || strcmp(val, "1") == 0;
+  case LIVE_FILES:
+    if (*val != ',') {
+      if (!live_read_digits(&val, INT64_MAX, ',', &v->n))
+        return HTS_FALSE;
+      v->has_n = HTS_TRUE;
+    }
+    if (*val == ',') {
+      val++;
+      if (!live_read_digits(&val, INT64_MAX, '\0', &v->n2))
+        return HTS_FALSE;
+      v->has_n2 = HTS_TRUE;
+    }
+    return *val == '\0';
+  case LIVE_STRING:
+    v->text = val;
+    return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
+/* Write v into the field of row; the caller holds opt->state.lock. */
+static void live_write(httrackp *opt, live_field field, const live_value *v) {
+  switch (field) {
+  case LIVE_MAXSOC:
+    opt->maxsoc = (int) v->n;
+    break;
+  case LIVE_MAXRATE:
+    opt->maxrate = (int) v->n;
+    break;
+  case LIVE_MAXCONN:
+    opt->maxconn = (float) v->rate;
+    break;
+  case LIVE_TIMEOUT:
+    opt->timeout = (int) v->n;
+    break;
+  case LIVE_RATEOUT:
+    opt->rateout = (int) v->n;
+    break;
+  case LIVE_MAXTIME:
+    opt->maxtime = (int) v->n;
+    break;
+  case LIVE_MAXSITE:
+    opt->maxsite = v->n;
+    break;
+  case LIVE_MAXFILES:
+    if (v->has_n)
+      opt->maxfile_nonhtml = v->n;
+    if (v->has_n2)
+      opt->maxfile_html = v->n2;
+    break;
+  case LIVE_RETRY:
+    opt->retry = (int) v->n;
+    break;
+  case LIVE_HOSTCONTROL:
+    opt->hostcontrol = (int) v->n;
+    break;
+  case LIVE_NEARLINK:
+    opt->nearlink = v->n != 0;
+    break;
+  case LIVE_ERRPAGE:
+    opt->errpage = v->n != 0;
+    break;
+  case LIVE_EXTERNAL:
+    opt->external = v->n != 0;
+    break;
+  case LIVE_FRAGMENT:
+    opt->fragment = v->n;
+    break;
+  case LIVE_USER_AGENT:
+    StringCopy(opt->user_agent, v->text);
+    opt->user_agent_send = StringNotEmpty(opt->user_agent);
+    break;
+  case LIVE_PARSEALL:
+    opt->parseall = v->n != 0;
+    break;
+  case LIVE_TEST_ALL:
+    if (v->n != 0)
+      opt->travel |= HTS_TRAVEL_TEST_ALL;
+    else
+      opt->travel &= ~HTS_TRAVEL_TEST_ALL;
+    break;
+  case LIVE_DELETE_OLD:
+    opt->delete_old = v->n != 0;
+    break;
+  }
+}
+
+/* Is the long option name (no dashes, no value) one hts_optalias knows? */
+static hts_boolean live_long_known(hts_span name) {
+  char buf[64];
+
+  if (!hts_buf_put_span(HTS_BUF(buf), name))
+    return HTS_FALSE;
+  if (optalias_find(buf) >= 0)
+    return HTS_TRUE;
+  if (strncmp(buf, "no", 2) == 0 && optalias_find(buf + 2) >= 0)
+    return HTS_TRUE;
+  return (strncmp(buf, "wide-", 5) == 0 || strncmp(buf, "tiny-", 5) == 0) &&
+         optalias_find(buf + 5) >= 0;
+}
+
+HTSEXT_API hts_live_result hts_set_live_option(httrackp *opt, const char *arg) {
+  char BIGSTK argbuf[2][HTS_CDLMAXSIZE];
+  char *ret_argv[2] = {argbuf[0], argbuf[1]};
+  char name[8];
+  const char *val;
+  const live_row *row = NULL;
+  live_value v = {0, 0, HTS_FALSE, HTS_FALSE, 0, NULL};
+  hts_security_capped capped;
+  hts_boolean running;
+  size_t at = 1, i;
+
+  if (arg == NULL || arg[0] != '-' || arg[1] == '\0')
+    return HTS_LIVE_UNKNOWN;
+  if (strlen(arg) >= HTS_CDLMAXSIZE)
+    return HTS_LIVE_BAD_VALUE;
+  /* --max-rate=50000 becomes -A50000, --user-agent=X becomes -F and X */
+  if (arg[1] == '-') {
+    const char *const eq = strchr(arg + 2, '=');
+    const char *const argv[1] = {arg};
+    char error[256];
+    int ret_argc = 0;
+
+    if (!live_long_known(hts_span_at(
+            arg + 2, eq != NULL ? (size_t) (eq - (arg + 2)) : strlen(arg + 2))))
+      return HTS_LIVE_UNKNOWN;
+    if (optalias_check(1, argv, 0, &ret_argc, ret_argv, HTS_CDLMAXSIZE,
+                       HTS_BUF(error)) == 0)
+      return HTS_LIVE_BAD_VALUE;
+    if (ret_argc == 2)
+      val = argbuf[1];
+    else
+      val = NULL;
+  } else {
+    strcpybuff(argbuf[0], arg);
+    val = NULL;
+  }
+  if (argbuf[0][0] != '-' || !optcluster_next(argbuf[0], &at, HTS_BUF(name)))
+    return HTS_LIVE_UNKNOWN;
+  for (i = 0; i < sizeof(live_rows) / sizeof(live_rows[0]); i++) {
+    if (strcmp(live_rows[i].name, name) == 0) {
+      row = &live_rows[i];
+      break;
+    }
+  }
+  if (row == NULL)
+    return optreal_find(name) >= 0 ? HTS_LIVE_NOT_LIVE : HTS_LIVE_UNKNOWN;
+  if (val == NULL) {
+    val = argbuf[0] + strlen(name);
+    /* -F Mozilla, as the command line's -F takes the next word */
+    if (row->kind == LIVE_STRING && *val == ' ')
+      val++;
+  } else if (argbuf[0][strlen(name)] != '\0')
+    return HTS_LIVE_BAD_VALUE;
+  if (!live_read(row->kind, val, &v))
+    return HTS_LIVE_BAD_VALUE;
+  if (opt == NULL)
+    return HTS_LIVE_NOT_LIVE;
+
+  hts_mutexlock(&opt->state.lock);
+  running = opt->state._hts_in_mirror != 0;
+  if (running) {
+    live_write(opt, row->field, &v);
+    capped = hts_security_caps_apply(opt);
+    /* the engine thread logs it: the caller may not own the log */
+    hts_security_caps_defer(opt, capped);
+  }
+  hts_mutexrelease(&opt->state.lock);
+  if (!running)
+    return HTS_LIVE_NOT_LIVE;
+  return capped.maxsoc || capped.maxrate || capped.maxconn ? HTS_LIVE_CLAMPED
+                                                           : HTS_LIVE_OK;
+}
+
 HTSEXT_API int hts_main(int argc, char **argv) {
   httrackp *opt = hts_create_opt();
   int ret = hts_main2(argc, argv, opt);

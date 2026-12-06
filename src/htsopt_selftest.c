@@ -34,6 +34,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsselftest_int.h"
 #include "htsmirror.h"
 #include <limits.h>
+#include <stddef.h>
 #include <stdint.h>
 #ifdef __linux__
 #include <sys/prctl.h>
@@ -333,6 +334,238 @@ static int st_copyoptcaps(httrackp *opt, int argc, char **argv) {
   hts_free_opt(from);
   hts_free_opt(to);
   return st_verdict("copyopt-caps", err);
+}
+
+/* The fields hts_set_live_option() may write, to compare two opts. */
+typedef struct live_snap {
+  int maxsoc, maxrate, timeout, rateout, maxtime, retry, hostcontrol, travel;
+  float maxconn;
+  LLint maxsite, maxfile_nonhtml, maxfile_html, fragment;
+  int nearlink, errpage, external, parseall, delete_old, user_agent_send;
+  char user_agent[HTS_CDLMAXSIZE];
+} live_snap;
+
+static void live_snap_take(const httrackp *opt, live_snap *s) {
+  memset(s, 0, sizeof(*s));
+  s->maxsoc = opt->maxsoc;
+  s->maxrate = opt->maxrate;
+  s->timeout = opt->timeout;
+  s->rateout = opt->rateout;
+  s->maxtime = opt->maxtime;
+  s->retry = opt->retry;
+  s->hostcontrol = opt->hostcontrol;
+  s->travel = opt->travel;
+  s->maxconn = opt->maxconn;
+  s->maxsite = opt->maxsite;
+  s->maxfile_nonhtml = opt->maxfile_nonhtml;
+  s->maxfile_html = opt->maxfile_html;
+  s->fragment = opt->fragment;
+  s->nearlink = opt->nearlink;
+  s->errpage = opt->errpage;
+  s->external = opt->external;
+  s->parseall = opt->parseall;
+  s->delete_old = opt->delete_old;
+  s->user_agent_send = opt->user_agent_send;
+  (void) !strclipbuff(s->user_agent, sizeof(s->user_agent),
+                      StringBuff(opt->user_agent)); /* both sides clip alike */
+}
+
+/* Print name and clear *same when the two values differ. */
+static void live_cmp(hts_boolean *same, const char *name, double x, double y) {
+  if (x != y) {
+    printf(" %s", name);
+    *same = HTS_FALSE;
+  }
+}
+
+/* Print the name of each field that differs; HTS_TRUE when none does. */
+static hts_boolean live_snap_same(const live_snap *a, const live_snap *b) {
+  hts_boolean same = HTS_TRUE;
+
+  live_cmp(&same, "maxsoc", a->maxsoc, b->maxsoc);
+  live_cmp(&same, "maxrate", a->maxrate, b->maxrate);
+  live_cmp(&same, "timeout", a->timeout, b->timeout);
+  live_cmp(&same, "rateout", a->rateout, b->rateout);
+  live_cmp(&same, "maxtime", a->maxtime, b->maxtime);
+  live_cmp(&same, "retry", a->retry, b->retry);
+  live_cmp(&same, "hostcontrol", a->hostcontrol, b->hostcontrol);
+  live_cmp(&same, "travel", a->travel, b->travel);
+  live_cmp(&same, "maxconn", a->maxconn, b->maxconn);
+  live_cmp(&same, "maxsite", (double) a->maxsite, (double) b->maxsite);
+  live_cmp(&same, "maxfile_nonhtml", (double) a->maxfile_nonhtml,
+           (double) b->maxfile_nonhtml);
+  live_cmp(&same, "maxfile_html", (double) a->maxfile_html,
+           (double) b->maxfile_html);
+  live_cmp(&same, "fragment", (double) a->fragment, (double) b->fragment);
+  live_cmp(&same, "nearlink", a->nearlink, b->nearlink);
+  live_cmp(&same, "errpage", a->errpage, b->errpage);
+  live_cmp(&same, "external", a->external, b->external);
+  live_cmp(&same, "parseall", a->parseall, b->parseall);
+  live_cmp(&same, "delete_old", a->delete_old, b->delete_old);
+  live_cmp(&same, "user_agent_send", a->user_agent_send, b->user_agent_send);
+  live_cmp(&same, "user_agent", 0, strcmp(a->user_agent, b->user_agent));
+  return same;
+}
+
+static const char *live_result_name(hts_live_result r) {
+  switch (r) {
+  case HTS_LIVE_OK:
+    return "OK";
+  case HTS_LIVE_UNKNOWN:
+    return "UNKNOWN";
+  case HTS_LIVE_NOT_LIVE:
+    return "NOT_LIVE";
+  case HTS_LIVE_BAD_VALUE:
+    return "BAD_VALUE";
+  case HTS_LIVE_CLAMPED:
+    return "CLAMPED";
+  }
+  return "?";
+}
+
+/* A mirror that stops at its start callback, which may set one option. */
+typedef struct live_probe {
+  const char *setter_arg; /* NULL to only take the snapshot */
+  hts_live_result result;
+  hts_boolean ran;
+  live_snap snap;
+  long other; /* offset of a byte of opt outside live_snap it changed, or -1 */
+} live_probe;
+
+/* The fields live_snap holds, and caps_pending, which the setter may write. */
+#define LIVE_FIELD(f) {offsetof(httrackp, f), sizeof(((httrackp *) 0)->f)}
+
+static const struct {
+  size_t offset, size;
+} live_fields[] = {LIVE_FIELD(maxsoc),          LIVE_FIELD(maxrate),
+                   LIVE_FIELD(timeout),         LIVE_FIELD(rateout),
+                   LIVE_FIELD(maxtime),         LIVE_FIELD(retry),
+                   LIVE_FIELD(hostcontrol),     LIVE_FIELD(travel),
+                   LIVE_FIELD(maxconn),         LIVE_FIELD(maxsite),
+                   LIVE_FIELD(maxfile_nonhtml), LIVE_FIELD(maxfile_html),
+                   LIVE_FIELD(fragment),        LIVE_FIELD(nearlink),
+                   LIVE_FIELD(errpage),         LIVE_FIELD(external),
+                   LIVE_FIELD(parseall),        LIVE_FIELD(delete_old),
+                   LIVE_FIELD(user_agent_send), LIVE_FIELD(user_agent),
+                   LIVE_FIELD(caps_pending)};
+
+#undef LIVE_FIELD
+
+static int __cdecl live_probe_start(t_hts_callbackarg *carg, httrackp *opt) {
+  live_probe *const probe = (live_probe *) CALLBACKARG_USERDEF(carg);
+
+  probe->other = -1;
+  if (probe->setter_arg != NULL) {
+    unsigned char *before = malloct(sizeof(*opt));
+    unsigned char *mask = calloct(1, sizeof(*opt));
+    size_t i;
+
+    assertf(before != NULL && mask != NULL);
+    memcpy(before, opt, sizeof(*opt));
+    probe->result = hts_set_live_option(opt, probe->setter_arg);
+    for (i = 0; i < sizeof(live_fields) / sizeof(live_fields[0]); i++)
+      memset(mask + live_fields[i].offset, 1, live_fields[i].size);
+    for (i = 0; i < sizeof(*opt) && probe->other < 0; i++) {
+      if (!mask[i] && before[i] != ((const unsigned char *) opt)[i])
+        probe->other = (long) i;
+    }
+    freet(before);
+    freet(mask);
+  }
+  live_snap_take(opt, &probe->snap);
+  probe->ran = HTS_TRUE;
+  return 0; /* stop before the first request */
+}
+
+/* Run hts_main2() on dir with up to 4 more command-line words. */
+static void live_probe_run(live_probe *probe, const char *dir, int nopt,
+                           char **options) {
+  /* -qQ: no question and no banner; -@s0: no sandbox to stack up */
+  char name[] = "httrack", url[] = "http://127.0.0.1/", o[] = "-O",
+       quiet[] = "-qQ", nosandbox[] = "-@s0";
+  char dirbuf[HTS_URLMAXSIZE];
+  char *args[6 + 4] = {name, url, o, dirbuf, quiet, nosandbox};
+  int argc = 6, i;
+  httrackp *const run = hts_create_opt();
+
+  assertf(nopt <= 4);
+  strlcpybuff(dirbuf, dir, sizeof(dirbuf));
+  for (i = 0; i < nopt; i++)
+    args[argc++] = options[i];
+  CHAIN_FUNCTION(run, start, live_probe_start, probe);
+  (void) hts_main2(argc, args, run); /* the start callback stops it */
+  hts_free_opt(run);
+}
+
+/* -#test=liveopt-parity <dir> <arg> <option>...: the command line's options
+   and hts_set_live_option(<arg>) on a running mirror leave the same values. */
+static int st_liveoptparity(httrackp *opt, int argc, char **argv) {
+  live_probe cmdline = {NULL, HTS_LIVE_OK, HTS_FALSE, {0}};
+  live_probe live = {NULL, HTS_LIVE_OK, HTS_FALSE, {0}};
+  hts_boolean same;
+
+  (void) opt;
+  if (argc < 3 || argc > 6) {
+    printf("usage: -#test=liveopt-parity <dir> <arg> <option>...\n");
+    return 1;
+  }
+  live.setter_arg = argv[1];
+  live_probe_run(&cmdline, argv[0], argc - 2, &argv[2]);
+  live_probe_run(&live, argv[0], 0, NULL);
+  if (!cmdline.ran || !live.ran) {
+    printf("liveopt-parity %s: no mirror ran\n", argv[1]);
+    return 1;
+  }
+  printf("liveopt-parity %s: %s", argv[1], live_result_name(live.result));
+  same = live_snap_same(&cmdline.snap, &live.snap);
+  if (live.other >= 0) {
+    printf(" other@%ld", live.other);
+    same = HTS_FALSE;
+  }
+  printf("%s\n", same ? " same" : "");
+  return 0;
+}
+
+/* Print each result of hts_set_live_option(), then the fields the cases read.
+   "(null)" passes NULL. */
+static int st_liveopt(httrackp *opt, int argc, char **argv) {
+  httrackp *const run = hts_create_opt();
+  int i;
+
+  (void) opt;
+  if (argc < 3) {
+    printf("usage: -#test=liveopt <running> <bypass> <arg>...\n");
+    hts_free_opt(run);
+    return 1;
+  }
+  run->errlog = NULL;
+  run->log = tmpfile(); /* the setter must leave it to the engine thread */
+  run->debug = LOG_WARNING;
+  run->state._hts_in_mirror = atoi(argv[0]);
+  run->bypass_limits = atoi(argv[1]) != 0;
+  for (i = 2; i < argc; i++) {
+    const char *const arg = strcmp(argv[i], "(null)") == 0 ? NULL : argv[i];
+
+    printf("%s ", live_result_name(hts_set_live_option(run, arg)));
+  }
+  printf("c=%d A=%d %%c=%d m=" LLintP "," LLintP
+         " n=%d x=%d t=%d T=%d R=%d F=%s",
+         run->maxsoc, run->maxrate, (int) run->maxconn, run->maxfile_nonhtml,
+         run->maxfile_html, (int) run->nearlink, (int) run->external,
+         (run->travel & HTS_TRAVEL_TEST_ALL) != 0, run->timeout, run->retry,
+         run->user_agent_send ? StringBuff(run->user_agent) : "(none)");
+  if (run->caps_pending != 0)
+    printf(" queued=%d", run->caps_pending);
+  if (run->log != NULL) {
+    fflush(run->log);
+    if (ftell(run->log) != 0)
+      printf(" LOGGED");
+    fclose(run->log);
+    run->log = NULL;
+  }
+  printf("\n");
+  hts_free_opt(run);
+  return 0;
 }
 
 static int st_copyopt(httrackp *opt, int argc, char **argv) {
@@ -2115,6 +2348,11 @@ const struct selftest_entry selftests_opt[] = {
      "webhttrack command-line to argv split (bounds, quoting)",
      st_cmdlinesplit},
     {"copyopt", "", "copy_htsopt option-copy self-test", st_copyopt},
+    {"liveopt", "<running> <bypass> <arg>...",
+     "hts_set_live_option() results and the fields it set", st_liveopt},
+    {"liveopt-parity", "<dir> <arg> <option>...",
+     "the command line and hts_set_live_option() set the same options",
+     st_liveoptparity},
     {"copyopt-caps", "",
      "copy_htsopt lowers -c, -A and -%c to the anti-abuse caps",
      st_copyoptcaps},
