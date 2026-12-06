@@ -33,6 +33,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsselftest_int.h"
 #include "htscmdline.h"
+#include "httrack-library.h"
 
 #include <limits.h>
 #include <stdint.h>
@@ -581,6 +582,93 @@ static int st_splitargs(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* Print hts_split_command(<argv0>, <line>) as [arg] items, and fail when it
+   changes line. */
+static int st_splitcommand(httrackp *opt, int argc, char **argv) {
+  String out = STRING_EMPTY;
+  char *line;
+  char **v;
+  int nv = -1, i;
+
+  if (argc != 2) {
+    fprintf(stderr, "usage: -#test=splitcommand <argv0> <line>\n");
+    return 1;
+  }
+  line = strdupt(argv[1]);
+  assertf(line != NULL);
+  v = hts_split_command(argv[0], line, &nv);
+  assertf(v != NULL && nv >= 1 && v[nv] == NULL);
+  assertf(strcmp(line, argv[1]) == 0);
+  for (i = 0; i < nv; i++) {
+    StringAddchar(out, '[');
+    cat_shown(&out, hts_span_of(v[i]));
+    StringAddchar(out, ']');
+  }
+  printf("%d:%s\n", nv, StringBuff(out));
+  hts_free(v);
+  freet(line);
+  StringFree(out);
+  return 0;
+}
+
+/* hts_split_command() reads back random arguments that hts_quote_arg() joined
+   with spaces, TAB, CR and LF aside. */
+static int st_splitcmdprop(httrackp *opt, int argc, char **argv) {
+  quote_stats st = {0, 0};
+  uint32_t seed = 2667;
+  int r, nv = -1;
+
+  assertf(hts_split_command(NULL, "a", &nv) == NULL && nv == 0);
+  for (r = 0; r < 20000; r++) {
+    const int n = (int) (quote_rand(&seed) % 6);
+    String line = STRING_EMPTY, want = STRING_EMPTY, got = STRING_EMPTY;
+    char **v;
+    int i;
+
+    StringClear(line);
+    StringClear(want);
+    StringClear(got);
+    StringCat(want, "prog\n");
+    for (i = 0; i < n; i++) {
+      String arg = STRING_EMPTY, kept = STRING_EMPTY;
+      size_t k;
+
+      StringClear(arg);
+      StringClear(kept);
+      quote_random(&arg, &seed, 10);
+      for (k = 0; k < StringLength(arg); k++) {
+        const char c = StringBuff(arg)[k];
+
+        if (c != '\t' && c != '\r' && c != '\n')
+          StringAddchar(kept, c);
+      }
+      if (i != 0)
+        StringAddchar(line, ' ');
+      hts_quote_arg(&line, StringBuff(kept));
+      StringCat(want, StringBuff(kept));
+      StringAddchar(want, '\n');
+      StringFree(arg);
+      StringFree(kept);
+    }
+    v = hts_split_command("prog", StringBuff(line), &nv);
+    assertf(v != NULL && v[nv] == NULL);
+    cat_vector(&got, v, nv);
+    hts_free(v);
+    st.cases++;
+    if (nv != n + 1 || strcmp(StringBuff(got), StringBuff(want)) != 0)
+      quote_fail(&st, "GUI command line round trip", StringBuff(line),
+                 StringBuff(want), StringBuff(got));
+    StringFree(line);
+    StringFree(want);
+    StringFree(got);
+  }
+  printf("splitcmdprop: %lu cases, %lu failures\n", st.cases, st.failures);
+  if (st.failures != 0)
+    return 1;
+  printf("splitcmdprop: OK\n");
+  return 0;
+}
+
 /* Print the arguments as hts_quote_arg() writes them, space-separated. */
 static int st_quotearg(httrackp *opt, int argc, char **argv) {
   String line = STRING_EMPTY, out = STRING_EMPTY;
@@ -638,6 +726,10 @@ const struct selftest_entry selftests_cmdline[] = {
      st_quoteprop},
     {"splitargs", "<flags> <line>", "split a line into arguments",
      st_splitargs},
+    {"splitcommand", "<argv0> <line>", "split a GUI command line into argv",
+     st_splitcommand},
+    {"splitcmdprop", "", "split_command(quote(argv)) == argv over random argv",
+     st_splitcmdprop},
     {"quotearg", "[arg...]", "quote arguments for a command line", st_quotearg},
     {"unquotearg", "<arg>", "strip an argument's quote pair", st_unquotearg},
     {"ruleopt", "<arg>", "is a '-' token an option or a scan rule", st_ruleopt},

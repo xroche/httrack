@@ -97,6 +97,7 @@ hts_set_thread_runner
 hts_setfilters
 hts_setpause
 hts_sizeof_opt
+hts_split_command
 hts_strdup
 hts_uninit
 hts_version

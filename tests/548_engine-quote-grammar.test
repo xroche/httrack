@@ -27,6 +27,16 @@ selftest_queue "1:[a\\tb]" splitargs sd $'a\tb'
 selftest_queue "2:[a\"b\\c][x]" splitargs sd '"a\"b\\c" x'
 selftest_queue "0:" splitargs sd '  '
 
+selftest_queue_lines "splitcmdprop: 20000 cases, 0 failures
+splitcmdprop: OK" splitcmdprop
+# splitcommand ARGV0 LINE: the GUI command line, argv0 first, quotes and empties gone but "" kept
+selftest_queue '3:[httraqt][-O][/tmp/my site]' splitcommand httraqt ' -O  "/tmp/my site" '
+selftest_queue '3:[p][say "hi"][a\b]' splitcommand p '"say \"hi\"" "a\\b"'
+selftest_queue "2:[p][c:\\x\\]" splitcommand p "c:\\x\\"
+selftest_queue "4:[p][a][a b][]" splitcommand p $'a\t"a\nb" ""'
+selftest_queue "1:[p]" splitcommand p ''
+selftest_queue "1:[p]" splitcommand p $' \t\r\n'
+
 selftest_queue '[a "b c" "" "x\"y" "p\\q" -]' quotearg a "b c" "" 'x"y' 'p\q' -
 selftest_queue "[x]" unquotearg '"x"'
 selftest_queue "[]" unquotearg '""'
