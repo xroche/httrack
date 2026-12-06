@@ -305,6 +305,8 @@ ci_suite_heartbeat() {
 # skips itself;
 # mirror-completed drives a helper binary that only the automake build produces,
 # so MIRRORVERDICT_BIN is unset here and the test skips itself.
+# transfer-poll drives a helper binary too, so TRANSFERPOLL_BIN is unset and it
+# skips itself.
 # chunked-oom starves the receive buffer with RLIMIT_AS, which Windows does not
 # enforce, so the test skips itself.
 # local-mptcp asks for Multipath TCP, which Windows has no protocol for, so
@@ -378,6 +380,7 @@ expected_skips_msys="01_engine-usercommand.test
 444_local-stop-keeps-resume.test
 451_local-sigint-keeps-resume.test
 465_local-mirror-completed.test
+2676_local-transfer-poll.test
 481_local-chunked-oom.test
 494_local-mptcp.test
 01_engine-mptcp.test
@@ -396,6 +399,8 @@ expected_skips_msys="01_engine-usercommand.test
 # skips itself.
 # mirror-completed drives a helper binary that only the automake build produces,
 # so MIRRORVERDICT_BIN is unset here and the test skips itself.
+# transfer-poll drives a helper binary too, so TRANSFERPOLL_BIN is unset and it
+# skips itself.
 # chunked-oom starves the receive buffer with RLIMIT_AS, which Windows does not
 # enforce, so the test skips itself.
 # local-mptcp asks for Multipath TCP, which Windows has no protocol for, so
@@ -465,6 +470,7 @@ expected_skips_wsl2="01_engine-usercommand.test
 444_local-stop-keeps-resume.test
 451_local-sigint-keeps-resume.test
 465_local-mirror-completed.test
+2676_local-transfer-poll.test
 294_local-wizard-eof.test
 481_local-chunked-oom.test
 494_local-mptcp.test

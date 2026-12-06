@@ -6012,6 +6012,7 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
     singlefile_free(opt);
 
     hts_changes_free_opt(opt);
+    back_transfers_free(opt);
 
     StringFree(opt->path_html);
     StringFree(opt->path_html_utf8);

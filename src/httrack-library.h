@@ -44,9 +44,9 @@ Please visit our Website: http://www.httrack.com
  * hts_create_opt() -> CHAIN_FUNCTION() -> hts_main2() (blocking) ->
  * hts_get_stats()/hts_errmsg() -> hts_free_opt().
  *
- * Threading: hts_main2() blocks the calling thread. hts_request_stop() and
- * hts_has_stopped() are safe to call for the same opt from another thread while
- * the mirror runs. hts_free_opt() must not run until hts_has_stopped() is true.
+ * Threading: hts_main2() blocks the calling thread. hts_request_stop(),
+ * hts_has_stopped() and hts_get_transfers() are safe to call for the same opt
+ * from another thread while the mirror runs. hts_free_opt() must not run until hts_has_stopped() is true.
  *
  * Most of the rest is shared utility code: URL escaping and normalization,
  * MIME typing, directory iteration, locks, worker threads and a UTF-8 file API.
@@ -216,6 +216,66 @@ HTSEXT_API size_t hts_sizeof_opt(void);
     counters from @p opt and return &HTS_STAT, or NULL if @p opt is NULL. It
     also zeroes HTS_STAT.stat_nsocket, .nbk and .nb, so read those first. */
 HTS_CHECK_RESULT HTSEXT_API const hts_stat_struct *hts_get_stats(httrackp *opt);
+
+/** What a transfer slot is doing, as hts_get_transfers() reports it. A state
+    a later engine adds reads as HTS_TRANSFER_OTHER. */
+typedef enum hts_transfer_state {
+  HTS_TRANSFER_OTHER = 0,  /**< a state this header does not name */
+  HTS_TRANSFER_DNS,        /**< resolving the host name */
+  HTS_TRANSFER_CONNECTING, /**< waiting for connect() to finish */
+  HTS_TRANSFER_TLS,        /**< running the TLS handshake */
+  HTS_TRANSFER_REQUEST,    /**< request sent, headers still coming */
+  HTS_TRANSFER_RECEIVE,    /**< reading the body, chunked or not */
+  HTS_TRANSFER_FTP,        /**< an FTP worker owns the slot */
+  HTS_TRANSFER_KEEPALIVE,  /**< idle keep-alive socket */
+  HTS_TRANSFER_DONE        /**< transfer over, result not taken yet */
+} hts_transfer_state;
+
+/** One active transfer, as hts_get_transfers() copies it. Every string is
+    NUL-terminated. The struct only ever grows by appending fields. */
+typedef struct hts_transfer {
+  size_t struct_size;  /**< bytes of this struct the engine filled */
+  int slot;            /**< slot index, as the loop callback's back[] has it */
+  hts_boolean current; /**< Is this the slot the engine is waiting on? */
+  hts_transfer_state state;
+  int statuscode; /**< HTTP code, or a negative engine error code */
+  LLint size_done, size_total; /**< bytes read; total, or -1 if unknown */
+  char url_adr[HTS_URLMAXSIZE * 2], url_fil[HTS_URLMAXSIZE * 2];
+  char url_sav[HTS_URLMAXSIZE * 2]; /**< for hts_cancel_file_push() */
+  char location[HTS_URLMAXSIZE * 2];
+  char mime[HTS_MIMETYPE_SIZE], charset[64], msg[80];
+  char info[256];       /**< status text, set for FTP */
+  hts_boolean http11;   /**< Was the request sent as HTTP/1.1? */
+  hts_boolean chunked;  /**< Does the reply use chunked encoding? */
+  hts_boolean in_chunk; /**< Is the engine reading the reply chunk by chunk? */
+  hts_boolean is_update, not_modified, compressed;
+  hts_boolean is_write, is_file, test_mode, head_request;
+  LLint chunk_size; /**< size of the chunk being read */
+} hts_transfer;
+
+/** Copy the active transfers of the mirror running on @p opt into
+    @p out[0..n), stepping @p elem_size bytes per row: pass sizeof(*out), or
+    use HTS_GET_TRANSFERS(). Free slots are skipped, and the rows follow slot
+    (back_index + i) % back_max for i = 0, 1, ..., the order the loop callback
+    walks, where back_index is the slot the engine waits on, or 0 when none.
+    A row receives min(elem_size, sizeof(hts_transfer))
+    bytes, recorded in struct_size, and any bytes past those are zeroed.
+
+    The engine copies its slots at each loop tick, so the rows are at most one
+    tick old. Any thread may call this, the loop callback included. The first
+    call on an opt only turns the copy on and returns 0, so rows appear from
+    the next tick. After the mirror ends, the call returns 0.
+
+    @return the number of active transfers, which may exceed @p n as with
+    snprintf(); out == NULL with n == 0 asks for the count. -1 for a NULL
+    @p opt, a NULL @p out with n > 0, an @p elem_size below the first
+    published hts_transfer, or no memory. */
+HTS_CHECK_RESULT HTSEXT_API int
+hts_get_transfers(httrackp *opt, hts_transfer *out, size_t n, size_t elem_size);
+
+/** hts_get_transfers() with the element size taken from @p out. */
+#define HTS_GET_TRANSFERS(opt, out, n)                                         \
+  hts_get_transfers((opt), (out), (n), sizeof(*(out)))
 
 /** Running mirror statistics, one block per process, so two mirrors at once
     overwrite each other's numbers. The engine's threads write it with no lock,

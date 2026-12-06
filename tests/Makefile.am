@@ -6,7 +6,7 @@ TESTS = @TESTS_LIST@
 # Committed binary fixture read by 01_zlib-cache-golden.test. List it
 # explicitly: automake does not expand wildcards in EXTRA_DIST, so a glob would
 # silently drop it from the dist tarball and break "make distcheck".
-EXTRA_DIST = $(TESTS) renamefail.c threadattrfail.c gaistall.c nobacktrace.c altstackprobe.c nopieprobe.c printnumprobe.c closetrack.c ftpcancel.c stopresume.c seekfail.c pubheaderlayout.c chainplug.c sendheadrefuse.c preprocessnopage.c refuseprobe.c mirrorverdict.c run-all-tests.sh check-test-names.sh \
+EXTRA_DIST = $(TESTS) renamefail.c threadattrfail.c gaistall.c nobacktrace.c altstackprobe.c nopieprobe.c printnumprobe.c closetrack.c ftpcancel.c stopresume.c seekfail.c pubheaderlayout.c chainplug.c sendheadrefuse.c preprocessnopage.c refuseprobe.c mirrorverdict.c transferpoll.c run-all-tests.sh check-test-names.sh \
 	proxy-https-server.py socks5-server.py proxy-connect-server.py \
 	proxytestlib.py tls-stall-server.py warc-validate.py wacz-validate.py \
 	header-injection-server.py header-injection-check.py \
@@ -120,6 +120,7 @@ TESTS_ENVIRONMENT += STRINGOOM_BIN=$(abs_builddir)/stringoom$(EXEEXT)
 # 465_local-mirror-completed.test drives a real mirror through libhttrack;
 # libtool names this a wrapper script, which is what has to be run.
 TESTS_ENVIRONMENT += MIRRORVERDICT_BIN=$(abs_builddir)/mirrorverdict$(EXEEXT)
+TESTS_ENVIRONMENT += TRANSFERPOLL_BIN=$(abs_builddir)/transferpoll$(EXEEXT)
 # 215_engine-datadir-ospath.test runs the engine from a copy, so it needs the
 # real binary rather than the libtool wrapper script, plus the loader variable
 # libtool picked for this platform.
@@ -208,7 +209,7 @@ librefuseprobe_la_LIBADD = $(libsendheadrefuse_la_LIBADD)
 
 # realloc stub for 152_engine-string-oom.test; links nothing, so it stays a
 # plain binary rather than a libtool wrapper script.
-check_PROGRAMS = stringoom stderrwrap mirrorverdict
+check_PROGRAMS = stringoom stderrwrap mirrorverdict transferpoll
 stringoom_SOURCES = stringoom.c
 stringoom_CPPFLAGS = -I$(top_srcdir)/src
 
@@ -219,6 +220,12 @@ mirrorverdict_CPPFLAGS = -I$(top_srcdir)/src @DEFAULT_CFLAGS@ @THREADS_CFLAGS@ \
 	@V6_FLAG@ @LFS_FLAG@
 mirrorverdict_LDADD = $(top_builddir)/src/libhttrack.la $(THREADS_LIBS) \
 	$(SOCKET_LIBS)
+
+# A GUI's poll of hts_get_transfers() from its own thread, for
+# 2676_local-transfer-poll.test.
+transferpoll_SOURCES = transferpoll.c
+transferpoll_CPPFLAGS = $(mirrorverdict_CPPFLAGS)
+transferpoll_LDADD = $(mirrorverdict_LDADD)
 
 # Body of the PATH shims below.
 stderrwrap_SOURCES = stderrwrap.c

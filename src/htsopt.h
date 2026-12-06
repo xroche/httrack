@@ -685,6 +685,9 @@ struct httrackp {
                                     (--sandbox). Tail: ABI */
   String sandbox_read; /**< '\n'-separated folders --sandbox also lets the
                             crawl read (--sandbox-read). Tail: ABI */
+  void *transfers; /**< the hts_get_transfers() copy, or NULL until the first
+                        call, under state.lock. Live state, so copy_htsopt
+                        must leave it alone. Tail: ABI */
 };
 
 /** Running statistics for a mirror. */

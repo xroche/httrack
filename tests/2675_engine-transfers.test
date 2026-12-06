@@ -1,0 +1,11 @@
+#!/bin/bash
+#
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# hts_get_transfers(): each slot status maps to a state, and the rows keep the
+# slot order from the current slot.
+selftest_queue "transfers: OK" transfers
+selftest_run_queued

@@ -40,6 +40,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsopt.h"
 #include "htsthread.h"
 #include "htsbuf.h"
+#include "httrack-library.h"
 
 /* Forward definitions */
 #ifndef HTS_DEF_FWSTRUCT_httrackp
@@ -240,6 +241,18 @@ int back_checkmirror(httrackp * opt);
 /* Give up the mirror after a worker thread faulted. Call it from the crawl
    thread. Idempotent. */
 void back_check_worker_fault(httrackp *opt);
+
+/* Copy the active slots of back[0..back_max) into out[0..n) in
+   hts_get_transfers() order, starting from back_index (-1: none, so slot 0).
+   Returns the number of active slots, which may exceed n. Takes no lock. */
+int back_transfers_collect(const lien_back *back, int back_max, int back_index,
+                           hts_transfer *out, size_t n);
+/* Refresh the copy hts_get_transfers() reads, once a caller has turned it on.
+   A NULL sback empties it. Crawl thread only. */
+void back_transfers_publish(httrackp *opt, const struct_back *sback,
+                            int back_index);
+/* Free the copy. hts_free_opt() only. */
+void back_transfers_free(httrackp *opt);
 
 #endif
 

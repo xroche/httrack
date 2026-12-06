@@ -75,14 +75,13 @@ HTS_STATIC const char *stats_skip_login(const char *adr, size_t *keep) {
   return host;
 }
 
-/* Fills rows[0..nrows) from the back_max slots, starting at back_index:
-   transfers first, then requests, then finished slots. Clears the rest of
-   rows[0..nrows), shortens a URL past maxurl bytes (16 to 1023), and
-   returns the number of rows filled. Locking and printing stay with the
-   caller. */
-HTS_STATIC int stats_collect_rows(httrackp *opt, const lien_back *back,
-                                  int back_max, int back_index,
-                                  t_StatsBuffer *rows, int nrows, int maxurl) {
+/* Fills rows[0..nrows) from the transfers xfer[0..nxfer), as
+   hts_get_transfers() orders them: the current slot first, then transfers,
+   requests and finished slots. Clears the rest of rows[0..nrows), shortens a
+   URL past maxurl bytes (16 to 1023), and returns the number of rows filled. */
+HTS_STATIC int stats_collect_rows(httrackp *opt, const hts_transfer *xfer,
+                                  int nxfer, t_StatsBuffer *rows, int nrows,
+                                  int maxurl) {
   int index = 0;
   int i, j, k;
 
@@ -95,32 +94,30 @@ HTS_STATIC int stats_collect_rows(httrackp *opt, const lien_back *back,
     rows[i].size = 0;
     rows[i].sizetot = 0;
   }
-  if (back == NULL || back_max <= 0 || back_index < 0)
+  if (xfer == NULL || nxfer <= 0)
     return 0;
-  /* k = 0 is the current slot, k = 1 all of them */
+  /* k = 0 is the current slot, k = 1 all the others */
   for (k = 0; k < 2; k++) {
     /* j is the priority pass: transfers, requests, finished */
     for (j = 0; j < 3 && index < nrows; j++) {
       int n;
 
-      for (n = k; n < hts_max_int(back_max * k, 1) && index < nrows; n++) {
-        const int slot = (back_index + n) % back_max;
-        const lien_back *const b = &back[slot];
-        const int slot_status = hts_load_acquire_int(&b->status);
+      for (n = 0; n < nxfer && index < nrows; n++) {
+        const hts_transfer *const b = &xfer[n];
         t_StatsBuffer *const row = &rows[index];
         hts_boolean ok = HTS_TRUE;
 
-        if (slot_status < 0)
+        if (b->current != (k == 0))
           continue;
-        if (j == 0 && slot_status > 0 && slot_status < 99) {
+        if (j == 0 && b->state == HTS_TRANSFER_RECEIVE) {
           strcpybuff(row->state, "receive");
-        } else if (j == 1 && slot_status == STATUS_WAIT_HEADERS) {
+        } else if (j == 1 && b->state == HTS_TRANSFER_REQUEST) {
           strcpybuff(row->state, "request");
-        } else if (j == 1 && slot_status == STATUS_CONNECTING) {
+        } else if (j == 1 && b->state == HTS_TRANSFER_CONNECTING) {
           strcpybuff(row->state, "connect");
-        } else if (j == 1 && slot_status == STATUS_WAIT_DNS) {
+        } else if (j == 1 && b->state == HTS_TRANSFER_DNS) {
           strcpybuff(row->state, "search");
-        } else if (j == 1 && slot_status == STATUS_FTP_TRANSFER) {
+        } else if (j == 1 && b->state == HTS_TRANSFER_FTP) {
           char proto[8] = "ftp";
           const char *const ep = strchr(b->url_adr, ':');
           const char *const eps = strchr(b->url_adr, '/');
@@ -131,14 +128,14 @@ HTS_STATIC int stats_collect_rows(httrackp *opt, const lien_back *back,
             strncatbuff(proto, b->url_adr, (size_t) (ep - b->url_adr));
           }
           snprintf(row->state, sizeof(row->state), "%s: %s", proto, b->info);
-        } else if (j == 2 && slot_status == STATUS_READY) {
-          if (b->r.statuscode == HTTP_OK) {
+        } else if (j == 2 && b->state == HTS_TRANSFER_DONE) {
+          if (b->statuscode == HTTP_OK) {
             strcpybuff(row->state, "ready");
-          } else if (b->r.statuscode >= 100 && b->r.statuscode <= 599) {
+          } else if (b->statuscode >= 100 && b->statuscode <= 599) {
             char tempo[256];
 
             tempo[0] = '\0';
-            infostatuscode_sized(tempo, sizeof(tempo), b->r.statuscode);
+            infostatuscode_sized(tempo, sizeof(tempo), b->statuscode);
             strcpybuff(row->state, tempo);
           } else {
             strcpybuff(row->state, "error");
@@ -152,7 +149,7 @@ HTS_STATIC int stats_collect_rows(httrackp *opt, const lien_back *back,
           char *a;
           int l;
 
-          row->back = slot;
+          row->back = b->slot;
           s[0] = '\0';
           strcpybuff(row->url_sav, b->url_sav);
           if (strcmp(b->url_adr, "file://")) {
@@ -183,21 +180,15 @@ HTS_STATIC int stats_collect_rows(httrackp *opt, const lien_back *back,
             strcatbuff(row->name, s + l - maxurl / 2 + 2);
           }
 
-          /* An FTP worker may be writing the sizes right now. */
-          {
-            const LLint size = hts_load_relaxed_llint(&b->r.size);
-            const LLint totalsize = hts_load_relaxed_llint(&b->r.totalsize);
-
-            if (totalsize >= 0) { // known size, 0 included
-              row->sizetot = totalsize;
-              row->size = size;
-            } else if (slot_status == STATUS_READY) {
-              row->sizetot = size;
-              row->size = size;
-            } else {
-              row->sizetot = 8192;
-              row->size = size % 8192;
-            }
+          if (b->size_total >= 0) { // known size, 0 included
+            row->sizetot = b->size_total;
+            row->size = b->size_done;
+          } else if (b->state == HTS_TRANSFER_DONE) {
+            row->sizetot = b->size_done;
+            row->size = b->size_done;
+          } else {
+            row->sizetot = 8192;
+            row->size = b->size_done % 8192;
           }
           index++;
         }
@@ -205,6 +196,26 @@ HTS_STATIC int stats_collect_rows(httrackp *opt, const lien_back *back,
     }
   }
   return index;
+}
+
+/* stats_collect_rows() over the transfers hts_get_transfers() returns for opt.
+   The first call on an opt fills no row, see hts_get_transfers(). */
+HTS_STATIC int stats_collect(httrackp *opt, t_StatsBuffer *rows, int nrows,
+                             int maxurl) {
+  const int count = hts_get_transfers(opt, NULL, 0, sizeof(hts_transfer));
+  hts_transfer *xfer = NULL;
+  int got = 0;
+  int filled;
+
+  if (count > 0) {
+    xfer = (hts_transfer *) malloct((size_t) count * sizeof(hts_transfer));
+    if (xfer != NULL)
+      got = HTS_GET_TRANSFERS(opt, xfer, (size_t) count);
+  }
+  filled = stats_collect_rows(opt, xfer, hts_min_int(got, count), rows, nrows,
+                              maxurl);
+  freet(xfer);
+  return filled;
 }
 
 /* Console progress snapshot. */
