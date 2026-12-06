@@ -1797,7 +1797,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                                    "-N4")) {
                 return -1;
               } else {
-                if (strlen(argv[na]) >= 127) {
+                if (strlen(argv[na]) >= HTS_USERDEF_MAXSIZE) {
                   cmdl_panic(opt, "Userdef structure string too long");
                   return -1;
                 }
