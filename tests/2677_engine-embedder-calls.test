@@ -1,0 +1,11 @@
+#!/bin/bash
+#
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# The calls an embedder uses instead of reading opt->state.stop or writing
+# opt->log itself.
+selftest_queue "embedder-calls: OK" embedder-calls
+selftest_run_queued

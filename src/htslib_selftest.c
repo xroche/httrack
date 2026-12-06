@@ -6341,7 +6341,52 @@ static int st_lib_sized(httrackp *opt, int argc, char **argv) {
   return st_verdict("lib-sized", fail);
 }
 
+/* hts_stop_requested() sees each kind of stop, and hts_log_off() mutes both
+   streams. */
+static int st_embedder_calls(httrackp *opt, int argc, char **argv) {
+  FILE *const saved_log = opt->log;
+  FILE *const saved_errlog = opt->errlog;
+  int err = 0;
+
+  (void) argc;
+  (void) argv;
+  ST_FAIL_IF(err, hts_stop_requested(NULL));
+  hts_store_release_int(&opt->state.stop, 0);
+  hts_store_release_int(&opt->state.exit_xh, 0);
+  ST_FAIL_IF(err, hts_stop_requested(opt));
+  /* a callback returning 0 raises exit_xh alone */
+  hts_store_release_int(&opt->state.exit_xh, 1);
+  ST_FAIL_IF(err, !hts_stop_requested(opt));
+  hts_store_release_int(&opt->state.exit_xh, 0);
+  opt->log = NULL; /* hts_request_stop() logs its request */
+  hts_request_stop(opt, HTS_FALSE);
+  ST_FAIL_IF(err, !hts_stop_requested(opt));
+  hts_store_release_int(&opt->state.stop, 0);
+  ST_FAIL_IF(err, hts_stop_requested(opt));
+  /* the resumable stop raises both flags */
+  hts_request_stop(opt, HTS_TRUE);
+  ST_FAIL_IF(err, !hts_stop_requested(opt) || !hts_is_exiting(opt));
+  hts_store_release_int(&opt->state.stop, 0);
+  ST_FAIL_IF(err, !hts_stop_requested(opt));
+  hts_store_release_int(&opt->state.exit_xh, 0);
+  ST_FAIL_IF(err, hts_stop_requested(opt));
+
+  opt->log = stdout;
+  opt->errlog = stderr;
+  hts_log_off(opt);
+  ST_FAIL_IF(err, opt->log != NULL || opt->errlog != NULL);
+  hts_log_off(NULL);
+  opt->log = saved_log;
+  opt->errlog = saved_errlog;
+  if (!err)
+    printf("embedder-calls: OK\n");
+  return err;
+}
+
 const struct selftest_entry selftests_lib[] = {
+    {"embedder-calls", "",
+     "hts_stop_requested() sees every stop and hts_log_off() mutes the logs",
+     st_embedder_calls},
     {"lib-sized", "<dir>",
      "the duration and date writers stay inside the buffer they are given",
      st_lib_sized},
