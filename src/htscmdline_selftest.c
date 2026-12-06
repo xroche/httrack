@@ -611,14 +611,52 @@ static int st_splitcommand(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
-/* hts_split_command() reads back random arguments that hts_quote_arg() joined
-   with spaces, TAB, CR and LF aside. */
+/* Does hts_split_command("p", hts_quote_command_arg(arg)) give {"p", arg}? */
+static void quotecmd_one(quote_stats *st, const char *arg) {
+  char *const q = hts_quote_command_arg(arg);
+  char **v;
+  int nv = -1;
+
+  assertf(q != NULL);
+  v = hts_split_command("p", q, &nv);
+  assertf(v != NULL);
+  st->cases++;
+  if (nv != 2 || strcmp(v[0], "p") != 0 || strcmp(v[1], arg) != 0)
+    quote_fail(st, "hts_quote_command_arg() round trip", arg, arg,
+               nv == 2 ? v[1] : "(argument count)");
+  hts_free(v);
+  hts_free(q);
+}
+
+/* Print hts_quote_command_arg(<arg>) as [quoted]. */
+static int st_quotecommand(httrackp *opt, int argc, char **argv) {
+  char *q;
+
+  if (argc != 1) {
+    fprintf(stderr, "usage: -#test=quotecommand <arg>\n");
+    return 1;
+  }
+  q = hts_quote_command_arg(argv[0]);
+  assertf(q != NULL);
+  printf("[%s]\n", q);
+  hts_free(q);
+  return 0;
+}
+
+/* Does hts_split_command() read back the arguments hts_quote_arg() joined with
+   spaces? TAB, CR and LF are dropped from the arguments first. */
 static int st_splitcmdprop(httrackp *opt, int argc, char **argv) {
   quote_stats st = {0, 0};
   uint32_t seed = 2667;
   int r, nv = -1;
 
   assertf(hts_split_command(NULL, "a", &nv) == NULL && nv == 0);
+  nv = -1;
+  assertf(hts_split_command("p", NULL, &nv) == NULL && nv == 0);
+  assertf(hts_quote_command_arg(NULL) == NULL);
+  quotecmd_one(&st, "");
+  quotecmd_one(&st, " ");
+  quotecmd_one(&st, "   ");
   for (r = 0; r < 20000; r++) {
     const int n = (int) (quote_rand(&seed) % 6);
     String line = STRING_EMPTY, want = STRING_EMPTY, got = STRING_EMPTY;
@@ -645,6 +683,7 @@ static int st_splitcmdprop(httrackp *opt, int argc, char **argv) {
       if (i != 0)
         StringAddchar(line, ' ');
       hts_quote_arg(&line, StringBuff(kept));
+      quotecmd_one(&st, StringBuff(kept));
       StringCat(want, StringBuff(kept));
       StringAddchar(want, '\n');
       StringFree(arg);
@@ -730,6 +769,8 @@ const struct selftest_entry selftests_cmdline[] = {
      st_splitcommand},
     {"splitcmdprop", "", "split_command(quote(argv)) == argv over random argv",
      st_splitcmdprop},
+    {"quotecommand", "<arg>", "quote one argument for hts_split_command",
+     st_quotecommand},
     {"quotearg", "[arg...]", "quote arguments for a command line", st_quotearg},
     {"unquotearg", "<arg>", "strip an argument's quote pair", st_unquotearg},
     {"ruleopt", "<arg>", "is a '-' token an option or a scan rule", st_ruleopt},

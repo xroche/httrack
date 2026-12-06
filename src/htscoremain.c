@@ -3572,7 +3572,7 @@ HTSEXT_API char **hts_split_command(const char *argv0, const char *cmdline,
   v = hts_split_args(copy, &nv,
                      HTS_SPLIT_FOLD_WS | HTS_SPLIT_STRIP_QUOTES |
                          HTS_SPLIT_DROP_EMPTY);
-  // argv0 takes one more slot, and the NULL another.
+  /* One slot for argv0 and one for the NULL. */
   if (v != NULL && nv < INT_MAX &&
       (size_t) nv < SIZE_MAX / sizeof(char *) - 2) {
     const size_t vec = ((size_t) nv + 2) * sizeof(char *);
@@ -3586,7 +3586,7 @@ HTSEXT_API char **hts_split_command(const char *argv0, const char *cmdline,
       char *const sc = s0 + len0;
       int i;
 
-      // The split only shortens copy, so lenc bytes hold it.
+      // The split never grows copy, so lenc bytes are enough.
       memcpy(s0, argv0, len0);
       memcpy(sc, copy, lenc);
       block[0] = s0;
@@ -3599,6 +3599,18 @@ HTSEXT_API char **hts_split_command(const char *argv0, const char *cmdline,
   freet(v);
   freet(copy);
   return block;
+}
+
+HTSEXT_API char *hts_quote_command_arg(const char *arg) {
+  String out = STRING_EMPTY;
+  char *copy;
+
+  if (arg == NULL)
+    return NULL;
+  hts_quote_arg(&out, arg);
+  copy = strdupt(StringBuff(out));
+  StringFree(out);
+  return copy;
 }
 
 HTSEXT_API hts_boolean hts_rule_would_be_read_as_opt(const char *arg) {
