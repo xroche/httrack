@@ -3632,6 +3632,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     hts_mutexlock(&opt->state.lock);
     opt->state._hts_in_mirror = 0;
     hts_mutexrelease(&opt->state.lock);
+    /* Log a cap queued after the last tick, while the log is still open. */
+    hts_security_caps_flush(opt);
     // ------------------------------------------------------------
 
     //

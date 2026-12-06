@@ -475,7 +475,8 @@ void hts_security_caps_log(httrackp *opt, hts_security_capped capped);
 /* Queue capped for hts_security_caps_flush(). The caller holds state.lock. */
 void hts_security_caps_defer(httrackp *opt, hts_security_capped capped);
 
-/* Log the caps hts_security_caps_defer() queued, from the engine thread. */
+/* Log the caps hts_security_caps_defer() queued, from the engine thread.
+   A cap queued after the mirror ends is never logged. */
 void hts_security_caps_flush(httrackp *opt);
 
 /* Log a disk-full abort and stop the mirror. */

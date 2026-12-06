@@ -1,0 +1,43 @@
+#!/bin/bash
+#
+# A front end raising -c past the cap mid-crawl through copy_htsopt() must see
+# the security warning in hts-log.txt while the crawl runs, not after it.
+
+set -eu
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+# Unset means this is not an automake run, so the helper does not exist.
+if [ -z "${MIRRORVERDICT_BIN:-}" ]; then
+    echo "MIRRORVERDICT_BIN unset, no automake environment, skipping" >&2
+    exit 77
+fi
+[ -r "$MIRRORVERDICT_BIN" ] || fail "$MIRRORVERDICT_BIN was not built"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_capslog.XXXXXX") || exit 1
+cleanup() {
+    set +e
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start
+
+reply=$(run_with_timeout "$(crawl_deadline)" "$MIRRORVERDICT_BIN" caps \
+    "${BASEURL}/simple/basic.html" "$(nativepath "${tmpdir}/out")" \
+    2>"${tmpdir}/err") ||
+    fail "mirrorverdict failed: $reply $(cat "${tmpdir}/err")"
+grep -q '^caps: raised$' <<<"$reply" || fail "the loop callback never ran: $reply"
+grep -q '^rc: 0$' <<<"$reply" || fail "the mirror did not return 0: $reply"
+
+log="${tmpdir}/out/hts-log.txt"
+test -r "$log" || fail "no hts-log.txt"
+warn=$(grep -n 'security warning: maximum number of simultaneous' "$log" |
+    cut -d: -f1 | head -n 1)
+test -n "$warn" || fail "the cap was never logged: $(cat "$log")"
+# The engine thread must log it, before the end-of-mirror summary.
+done_at=$(grep -n 'mirror complete in' "$log" | cut -d: -f1 | head -n 1)
+test -n "$done_at" || fail "no end-of-mirror line: $(cat "$log")"
+test "$warn" -lt "$done_at" ||
+    fail "the cap was logged only after the mirror ended: $(cat "$log")"
