@@ -331,6 +331,7 @@ Please visit our Website: http://www.httrack.com
 #define HTS_FILELIST_MAXSIZE 254  /* -%L */
 #define HTS_BINDHOST_MAXSIZE 254  /* -%b */
 #define HTS_FROMEMAIL_MAXSIZE 254 /* -%E */
+#define HTS_USERDEF_MAXSIZE 127   /* -N template */
 
 /* Copyright (C) 1998 Xavier Roche and other contributors */
 #define HTTRACK_AFF_AUTHORS "[XR&CO]"
