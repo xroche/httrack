@@ -1160,7 +1160,6 @@ static void mirror_request_init(httrackp *opt, htsblk *r, char *loc,
   r->req.referer = StringBuff(opt->referer);
   r->req.from = StringBuff(opt->from);
   r->req.headers = StringBuff(opt->headers);
-  r->req.user_agent_send = opt->user_agent_send;
 }
 
 /* Skip the cancelled links, and those done in the background, from ptr on.
