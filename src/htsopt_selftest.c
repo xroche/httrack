@@ -453,8 +453,8 @@ static int st_liveopt(httrackp *opt, int argc, char **argv) {
 
     printf("%s ", live_result_name(hts_set_live_option(run, arg)));
   }
-  printf("c=%d A=%d %%c=%g m=" LLintP "," LLintP " n=%d x=%d t=%d\n",
-         run->maxsoc, run->maxrate, (double) run->maxconn, run->maxfile_nonhtml,
+  printf("c=%d A=%d %%c=%d m=" LLintP "," LLintP " n=%d x=%d t=%d\n",
+         run->maxsoc, run->maxrate, (int) run->maxconn, run->maxfile_nonhtml,
          run->maxfile_html, (int) run->nearlink, (int) run->external,
          (run->travel & HTS_TRAVEL_TEST_ALL) != 0);
   hts_free_opt(run);
