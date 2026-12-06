@@ -1,0 +1,56 @@
+#!/bin/bash
+#
+# src/libhttrack-sources.mk and src/libhttrack.props are what the Android and
+# Windows front ends include, so they must follow src/Makefile.am and the vcxproj.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+[ -n "${abs_top_srcdir:-}" ] || skip "abs_top_srcdir unset, no automake environment"
+src=${abs_top_srcdir}/src
+am=$src/Makefile.am
+mk=$src/libhttrack-sources.mk
+for f in "$am" "$mk" "$src/libhttrack.props" "$src/libhttrack.vcxproj"; do
+    test -r "$f" || fail "no $f"
+done
+
+c_files() { { grep '\.c$' || true; } | sort -u; }
+
+# Sources one side lists and the other does not, as "LABEL: a.c b.c".
+compare() { # compare LABEL WANT GOT
+    local missing extra
+    missing=$(comm -23 <(printf '%s\n' "$2") <(printf '%s\n' "$3") | tr '\n' ' ')
+    extra=$(comm -13 <(printf '%s\n' "$2") <(printf '%s\n' "$3") | tr '\n' ' ')
+    [ -z "${missing// /}" ] || fail "$1 is missing: $missing"
+    [ -z "${extra// /}" ] || fail "$1 lists what Makefile.am does not: $extra"
+}
+
+all=$(make_var_words "$am" libhttrack_la_SOURCES | c_files)
+selftest=$(sed -n '/^if SELFTESTS/,/^endif/p' "$am" | make_var_words - libhttrack_la_SOURCES | c_files)
+# An empty parse would make every comparison below pass.
+[ "$(printf '%s\n' "$all" | wc -l)" -gt 50 ] || fail "parsed too few sources from $am"
+[ -n "$selftest" ] || fail "parsed no SELFTESTS sources from $am"
+
+compare "LIBHTTRACK_SOURCES" "$(comm -23 <(printf '%s\n' "$all") <(printf '%s\n' "$selftest"))" \
+    "$(make_var_words "$mk" LIBHTTRACK_SOURCES | c_files)"
+compare "LIBHTTRACK_SELFTEST_SOURCES" "$selftest" \
+    "$(make_var_words "$mk" LIBHTTRACK_SELFTEST_SOURCES | c_files)"
+
+# Valueless -D flags the library is compiled with; -DNAME=value paths are build-specific.
+defines() {
+    { make_var_words "$am" AM_CPPFLAGS && make_var_words "$am" libhttrack_la_CFLAGS; } |
+        sed -n 's/^-D\([A-Za-z_][A-Za-z0-9_]*\)$/\1/p' | sort -u
+}
+want=$(defines)
+[ -n "$want" ] || fail "parsed no defines from $am"
+got=$(make_var_words "$mk" LIBHTTRACK_DEFINES | sort -u)
+assert_eq "$want" "$got" "LIBHTTRACK_DEFINES"
+
+outdir() { sed -n "s|.*<$1>\(.*\)</$1>.*|\1|p" "$2"; }
+want=$(outdir OutDir "$src/libhttrack.vcxproj" | sort -u)
+[ "$(printf '%s\n' "$want" | wc -l)" -eq 1 ] || fail "libhttrack.vcxproj has several OutDir: $want"
+assert_eq "$want" "$(outdir LibHttrackOutDir "$src/libhttrack.props")" "LibHttrackOutDir"
+
+ok "manifest matches Makefile.am and libhttrack.vcxproj"

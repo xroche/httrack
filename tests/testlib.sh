@@ -399,6 +399,20 @@ run_cleanups() {
     CLEANUP_FRAMES=()
 }
 
+# Words assigned to make variable $2 in file $1, one per line, every
+# assignment and continuation included.
+make_var_words() { # make_var_words FILE VAR
+    awk -v var="$2" '
+        $0 ~ "^" var "[ \t]*[+:]?=" { inlist = 1; sub(/^[^=]*=/, "") }
+        inlist {
+            cont = sub(/\\[ \t]*$/, "")
+            n = split($0, tok, /[ \t]+/)
+            for (i = 1; i <= n; i++)
+                if (tok[i] != "") print tok[i]
+            if (!cont) inlist = 0
+        }' "$1"
+}
+
 # Python 3 interpreter, or empty: Windows only installs python.exe, and a bare
 # "python" may be 2.x or the Store stub.
 find_python() {
