@@ -294,7 +294,8 @@ HTS_CHECK_RESULT HTS_FREED_BY(hts_free) HTSEXT_API
 /** Quote arg as one argument that hts_split_command() reads back: quoted when
     it holds a space, a quote or a backslash, "" when empty, verbatim otherwise.
     Returns a copy freed with hts_free(), or NULL when out of memory or arg is
-    NULL. A TAB, CR or LF in arg still reads back as a separator. */
+    NULL. A TAB, CR or LF in an argument left unquoted reads back as a
+    separator. */
 HTS_OWNED_BY(hts_free) HTSEXT_API char *hts_quote_command_arg(const char *arg);
 
 /* Other functions */
