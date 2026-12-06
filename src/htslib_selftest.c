@@ -6363,6 +6363,13 @@ static int st_embedder_calls(httrackp *opt, int argc, char **argv) {
   ST_FAIL_IF(err, !hts_stop_requested(opt));
   hts_store_release_int(&opt->state.stop, 0);
   ST_FAIL_IF(err, hts_stop_requested(opt));
+  /* the resumable stop raises both flags */
+  hts_request_stop(opt, HTS_TRUE);
+  ST_FAIL_IF(err, !hts_stop_requested(opt) || !hts_is_exiting(opt));
+  hts_store_release_int(&opt->state.stop, 0);
+  ST_FAIL_IF(err, !hts_stop_requested(opt));
+  hts_store_release_int(&opt->state.exit_xh, 0);
+  ST_FAIL_IF(err, hts_stop_requested(opt));
 
   opt->log = stdout;
   opt->errlog = stderr;
