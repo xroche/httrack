@@ -219,23 +219,24 @@ HTSEXT_API size_t hts_sizeof_opt(void);
     also zeroes HTS_STAT.stat_nsocket, .nbk and .nb, so read those first. */
 HTS_CHECK_RESULT HTSEXT_API const hts_stat_struct *hts_get_stats(httrackp *opt);
 
-/** A mirror's statistics, as hts_get_stats_copy() copies them. The struct only
-    ever grows by appending fields. */
+/** A mirror's statistics, as hts_get_stats_copy() copies them. stat stays the
+    last member, because hts_stat_struct grows at its tail. */
 typedef struct hts_mirror_stats {
   size_t struct_size;   /**< bytes of this struct the engine filled */
-  hts_stat_struct stat; /**< HTS_STAT as the engine last published it */
   int lien_n;           /**< links processed so far */
   int lien_tot;         /**< links found so far */
+  hts_stat_struct stat; /**< HTS_STAT as the engine last published it */
 } hts_mirror_stats;
 
 /** Copy the statistics of the mirror on @p opt into @p out. Unlike
     hts_get_stats(), it zeroes nothing. The engine refreshes the copy at each
     loop tick and as the mirror ends, so the last values stay readable until
-    hts_free_opt(). Any thread may call this.
+    hts_free_opt(). Any thread may call this. stat.nbk, .nb and .stat_nsocket
+    come from the shared HTS_STAT, which hts_get_stats() zeroes.
     @param elem_size sizeof(*out), as HTS_GET_STATS_COPY() passes it.
     @return 1 when @p out holds a copy, 0 when no mirror has published one yet
-    (@p out is zeroed but for struct_size), and -1 for a NULL argument or an
-    @p elem_size below the first published hts_mirror_stats. */
+    (@p out is zeroed except struct_size), and -1 for a NULL argument or an
+    @p elem_size smaller than the first version of hts_mirror_stats. */
 HTS_CHECK_RESULT HTSEXT_API int
 hts_get_stats_copy(httrackp *opt, hts_mirror_stats *out, size_t elem_size);
 
@@ -344,10 +345,9 @@ hts_set_log_vprint_callback(void (*callback)(httrackp *opt, int type,
 HTSEXT_API const char *hts_is_available(void);
 
 /** Is the optional feature @p name built in? The names, in any case, are
-    "ipv6", "tls", "zlib", "brotli", "zstd", "mptcp" and "sandbox". The last two
-    also ask the running system, so call them after hts_init(), and ask about
-    "sandbox" from the thread that will run the mirror. An unknown name or NULL
-    is HTS_FALSE. */
+    "ipv6", "tls", "brotli", "zstd" and "mptcp". "mptcp" also asks the running
+    system, so it is valid after hts_init(). An unknown name or NULL is
+    HTS_FALSE. */
 HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_has_feature(const char *name);
 
 /** HTTrack version id string. Static storage; do not free. */

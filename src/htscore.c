@@ -105,7 +105,6 @@ RUN_CALLBACK0(opt, end); \
 
 #define XH_extuninit                                                           \
   do {                                                                         \
-    hts_stats_publish(opt, -1); /* for the end callback */                     \
     HTMLCHECK_UNINIT                                                           \
     hts_record_free(opt);                                                      \
     if (filters && filters[0]) {                                               \
@@ -118,7 +117,6 @@ RUN_CALLBACK0(opt, end); \
     }                                                                          \
     back_delete_all(opt, &cache, sback);                                       \
     back_transfers_publish(opt, NULL, -1);                                     \
-    hts_stats_publish(opt, -1);                                                \
     back_free(&sback);                                                         \
     checkrobots_free(&robots);                                                 \
     cache_zip_close(opt, &cache,                                               \

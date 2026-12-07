@@ -118,7 +118,7 @@ static int check_tick(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
 
   (void) carg;
   (void) stat_time;
-  /* a tick's copy matches its arguments; a call with no stats is no tick */
+  /* a call with no stats is no tick, and a tick's copy matches its arguments */
   if (stats != NULL &&
       (HTS_GET_STATS_COPY(opt, &st) != 1 || st.lien_n != lien_tot ||
        st.lien_tot != lien_ntot || st.stat.stat_files != stats->stat_files ||

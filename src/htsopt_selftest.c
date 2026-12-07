@@ -33,7 +33,6 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsselftest_int.h"
 #include "htsmirror.h"
-#include "htssandbox.h"
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -803,7 +802,7 @@ static int st_logcounters(httrackp *opt, int argc, char **argv) {
   return st_verdict("log-counters", err);
 }
 
-/* A newer caller's wider hts_mirror_stats. */
+/* A newer caller's hts_mirror_stats has a wider tail. */
 typedef struct st_wide_stats {
   hts_mirror_stats s;
   char extra[16];
@@ -824,6 +823,10 @@ static hts_boolean st_all_bytes(const void *p, size_t n, char c) {
    published values read twice with nothing zeroed, and the end keeping lien_n.
  */
 static int st_statscopy(httrackp *opt, int argc, char **argv) {
+  /* the first published version, whose stat ended at stat_mptcp_fallbacks */
+  const size_t st_stats_v1 = offsetof(hts_mirror_stats, stat) +
+                             offsetof(hts_stat_struct, stat_mptcp_fallbacks) +
+                             sizeof(int);
   const hts_stat_struct saved = HTS_STAT;
   httrackp *o = hts_create_opt();
   hts_mirror_stats s;
@@ -838,7 +841,10 @@ static int st_statscopy(httrackp *opt, int argc, char **argv) {
   o->debug = LOG_NOTICE;
   ST_FAIL_IF(err, hts_get_stats_copy(NULL, &s, sizeof(s)) != -1);
   ST_FAIL_IF(err, hts_get_stats_copy(o, NULL, sizeof(s)) != -1);
-  ST_FAIL_IF(err, hts_get_stats_copy(o, &s, sizeof(s) - 1) != -1);
+  ST_FAIL_IF(err, hts_get_stats_copy(o, &s, st_stats_v1 - 1) != -1);
+  memset(&s, 'X', sizeof(s));
+  ST_FAIL_IF(err, hts_get_stats_copy(o, &s, st_stats_v1) != 0);
+  ST_FAIL_IF(err, s.struct_size != st_stats_v1 || s.lien_n != 0);
   memset(&s, 'X', sizeof(s));
   ST_FAIL_IF(err, HTS_GET_STATS_COPY(o, &s) != 0);
   ST_FAIL_IF(err, s.struct_size != sizeof(s) || s.lien_tot != 0 ||
@@ -888,17 +894,18 @@ static int st_statscopy(httrackp *opt, int argc, char **argv) {
 }
 
 /* hts_has_feature(): each name agrees with the build and with the tags
-   hts_is_available() prints, in any case; anything else is no. */
+   hts_is_available() prints, in any case, and any other name is no. */
 static int st_hasfeature(httrackp *opt, int argc, char **argv) {
   const char *const avail = hts_is_available();
-  char why[256];
+  const hts_boolean tls = HTS_USEOPENSSL ? HTS_TRUE : HTS_FALSE;
+  const int v6 = V6_is_available;
   int err = 0;
 
   (void) opt;
   (void) argc;
   (void) argv;
-  ST_FAIL_IF(err,
-             hts_has_feature("tls") != (HTS_USEOPENSSL ? HTS_TRUE : HTS_FALSE));
+  ST_FAIL_IF(err, hts_has_feature("tls") != tls);
+  ST_FAIL_IF(err, hts_has_feature("TLS") != tls);
   ST_FAIL_IF(err,
              hts_has_feature("ipv6") != (HTS_INET6 ? HTS_TRUE : HTS_FALSE));
   ST_FAIL_IF(err, hts_has_feature("brotli") !=
@@ -906,14 +913,16 @@ static int st_hasfeature(httrackp *opt, int argc, char **argv) {
   ST_FAIL_IF(err,
              hts_has_feature("zstd") != (HTS_USEZSTD ? HTS_TRUE : HTS_FALSE));
   ST_FAIL_IF(err, hts_has_feature("mptcp") != hts_mptcp_available());
-  ST_FAIL_IF(err, !hts_has_feature("zlib") || !hts_has_feature("ZLib"));
-  ST_FAIL_IF(err, hts_has_feature("TLS") != hts_has_feature("tls"));
   ST_FAIL_IF(err, (strstr(avail, "-nossl") != NULL) == hts_has_feature("tls"));
   ST_FAIL_IF(err, (strstr(avail, "-noV6") != NULL) == hts_has_feature("ipv6"));
   ST_FAIL_IF(err, hts_has_feature(NULL) || hts_has_feature("") ||
-                      hts_has_feature("zlib2") || hts_has_feature("zli"));
-  ST_FAIL_IF(err,
-             hts_has_feature("sandbox") != hts_sandbox_supported(HTS_BUF(why)));
+                      hts_has_feature("tls2") || hts_has_feature("tl") ||
+                      hts_has_feature("zlib") || hts_has_feature("sandbox"));
+  /* ipv6 follows its own flag, and tls does not */
+  V6_is_available = !v6;
+  ST_FAIL_IF(err, hts_has_feature("ipv6") != (v6 ? HTS_FALSE : HTS_TRUE));
+  ST_FAIL_IF(err, hts_has_feature("tls") != tls);
+  V6_is_available = v6;
   return st_verdict("has-feature", err);
 }
 

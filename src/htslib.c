@@ -6049,9 +6049,11 @@ const hts_stat_struct* hts_get_stats(httrackp * opt) {
   return &HTS_STAT;
 }
 
-/* Smallest accepted hts_mirror_stats: up to the last v1 field. */
+/* Smallest accepted hts_mirror_stats: the v1 struct, whose stat ended at
+   stat_mptcp_fallbacks. */
 #define HTS_MIRROR_STATS_SIZE_V1                                               \
-  (offsetof(hts_mirror_stats, lien_tot) + sizeof(int))
+  (offsetof(hts_mirror_stats, stat) +                                          \
+   offsetof(hts_stat_struct, stat_mptcp_fallbacks) + sizeof(int))
 
 void hts_stats_publish(httrackp *opt, int lien_n) {
   hts_mirror_stats snap;

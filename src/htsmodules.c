@@ -47,7 +47,6 @@ Please visit our Website: http://www.httrack.com
 #include "htszlib.h"
 #include "htsbase.h"
 #include "htsctype.h"
-#include "htssandbox.h"
 /* <<< */
 
 /* >>> Put all modules variables here */
@@ -62,22 +61,12 @@ static hts_boolean feature_tls(void) {
   return HTS_USEOPENSSL ? HTS_TRUE : HTS_FALSE;
 }
 
-static hts_boolean feature_zlib(void) {
-  return HTS_USEZLIB ? HTS_TRUE : HTS_FALSE;
-}
-
 static hts_boolean feature_brotli(void) {
   return HTS_USEBROTLI ? HTS_TRUE : HTS_FALSE;
 }
 
 static hts_boolean feature_zstd(void) {
   return HTS_USEZSTD ? HTS_TRUE : HTS_FALSE;
-}
-
-static hts_boolean feature_sandbox(void) {
-  char why[256];
-
-  return hts_sandbox_supported(HTS_BUF(why));
 }
 
 /* What hts_has_feature() knows, and the tag hts_is_available() appends when
@@ -87,10 +76,9 @@ static const struct hts_feature {
   hts_boolean (*present)(void);
   const char *missing_tag;
 } hts_features[] = {
-    {"ipv6", feature_ipv6, "-noV6"},    {"tls", feature_tls, "-nossl"},
-    {"zlib", feature_zlib, NULL},       {"brotli", feature_brotli, NULL},
-    {"zstd", feature_zstd, NULL},       {"mptcp", hts_mptcp_available, NULL},
-    {"sandbox", feature_sandbox, NULL},
+    {"ipv6", feature_ipv6, "-noV6"},      {"tls", feature_tls, "-nossl"},
+    {"brotli", feature_brotli, NULL},     {"zstd", feature_zstd, NULL},
+    {"mptcp", hts_mptcp_available, NULL},
 };
 
 /* <<< */
