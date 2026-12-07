@@ -1,0 +1,83 @@
+#!/bin/bash
+#
+# hts_check_option() and the command line give one word the same verdict, except
+# where the check cannot see the refusal: a value in the next word, or a file or
+# module the value names. Each case runs the real parser on a throwaway mirror.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+dir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_checkopt.XXXXXX") || exit 1
+cleanup_push rm -rf "$dir"
+
+# The nested mirror prints its own lines first, so only the tail is ours.
+same() { # same VERDICT CASE: CASE is split as a front end's command line
+    selftest_queue_tail "checkopt-parity [$2]: check=$1 parser=$1 same" \
+        checkopt-parity "$dir" "$2"
+}
+
+# Words a front end builds from its free-form URL and filter fields.
+same OK 'www.example.com'
+same OK '"http://www.example.com/a b"'
+same OK '+*.png'
+same OK '-*.gif'
+same OK '-*/cgi-bin/*'
+same OK '+www.example.com/*.html'
+same OK '""'
+# A quoted value, glued or in the next word.
+same OK '--user-agent="Mozilla/5.0 (X11; Linux)"'
+same OK '-F "Mozilla 5"'
+same OK '--footer="<!-- mirrored -->"'
+same BAD_VALUE '--max-rate="5 0"'
+same BAD_VALUE '--depth=\"6\"'
+# Options and values.
+same OK '-r6c8'
+same OK '--sockets=8'
+same OK '-%c0.5'
+same OK '-m5,3'
+same OK '--nocache'
+same OK '-o0'
+same OK '-O1 v'
+same OK '-Ofoo v'
+same BAD_VALUE '--headers='
+same BAD_VALUE '--updatehttrack'
+same OK '--allow=+x'
+same OK '--allow=-*.gif'
+same BAD_VALUE '--deny=-1'
+same BAD_VALUE '--deny=-*.gif'
+same UNKNOWN '--deny=+x'
+same UNKNOWN '--bogus'
+same UNKNOWN '--'
+same UNKNOWN '-w5'
+same UNKNOWN '-%9'
+same UNKNOWN '-A-1'
+same BAD_VALUE '-A99999999999'
+same BAD_VALUE '--sockets=abc'
+same BAD_VALUE '-o2'
+same BAD_VALUE '-@i3'
+same BAD_VALUE '-%J'
+same BAD_VALUE '--http-1.0=3'
+same BAD_VALUE '--pause=5:1'
+same BAD_VALUE '--host-alias=a.example.com/x=b.example.com'
+same BAD_VALUE '--warc-max-size=-1'
+same BAD_VALUE '--single-file-max-size=0'
+
+# Every option of the alias table with 15 values, and every bare letter. The
+# accepted differences, counted by option; a change prints +got and -want.
+accepted=(
+    -%A=1 -%C=16 -%E=1 -%F=1 -%G=16 -%K=1 -%L=1 -%R=1 -%S=33 -%W=33 -%X=1
+    -%Y=1 -%Zs=15 -%a=1 -%b=1 -%g=1 -%l=1 -%rs=15 -%w=1 --callback=15
+    --filterlist=15 --host-alias=1 --pause=1 --single-file-max-size=1
+    --urllist=15 --warc-max-size=1 --wrapper=15 -@r=1 -F=1 -N=2 -O=1 -P=1 -V=1
+)
+selftest_queue_tail "checkopt-sweep: OK" checkopt-sweep "$dir" 5359 \
+    " ${accepted[*]}"
+
+# A relative value (--urllist=0) names a file in the working folder, so run
+# from an empty one.
+HTTRACK_PATH=$(httrack_path)
+mkdir "$dir/cwd"
+cd "$dir/cwd"
+selftest_run_queued

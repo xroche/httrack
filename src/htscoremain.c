@@ -557,6 +557,48 @@ static void cmdl_bad_option(httrackp *opt, const char *arg, const char *prefix,
   cmdl_panic(opt, s);
 }
 
+/* Read a --warc-max-size value: digits, with spaces around them. */
+static hts_boolean cmdl_warc_size(const char *val, LLint *out) {
+  char *end;
+  LLint v;
+
+  while (hts_isspace((unsigned char) *val))
+    val++;
+  errno = 0;
+  v = strtoll(val, &end, 10);
+  while (hts_isspace((unsigned char) *end))
+    end++;
+  if (!hts_isdigit((unsigned char) *val) || *end != '\0' || errno == ERANGE)
+    return HTS_FALSE;
+  *out = v;
+  return HTS_TRUE;
+}
+
+/* Read a --single-file-max-size value: a positive number. */
+static hts_boolean cmdl_single_size(const char *val, LLint *out) {
+  char *end;
+  LLint v;
+
+  errno = 0;
+  v = strtoll(val, &end, 10);
+  if (!hts_isdigit((unsigned char) val[0]) || *end != '\0' || errno == ERANGE ||
+      v <= 0)
+    return HTS_FALSE;
+  *out = v;
+  return HTS_TRUE;
+}
+
+/* Read a --pause MIN[:MAX] range in seconds, 0 <= MIN <= MAX <= 86400. */
+static hts_boolean cmdl_pause_range(const char *val, double *pmin,
+                                    double *pmax) {
+  const int nf = optpause_read(val, pmin, pmax);
+
+  if (nf < 2)
+    *pmax = *pmin; /* a single value means a fixed delay */
+  /* NaN fails every comparison, so this refuses it before a cast */
+  return nf >= 1 && *pmin >= 0 && *pmax >= *pmin && *pmax <= 86400;
+}
+
 /* How a live option row reads its value. */
 typedef enum live_kind {
   LIVE_INT,     /* digits, 0 to INT_MAX */
@@ -831,6 +873,221 @@ HTSEXT_API hts_live_result hts_set_live_option(httrackp *opt, const char *arg) {
     return HTS_LIVE_NOT_LIVE;
   return capped.maxsoc || capped.maxrate || capped.maxconn ? HTS_LIVE_CLAMPED
                                                            : HTS_LIVE_OK;
+}
+
+/* How the parse loop reads what is glued after a short option. */
+typedef enum check_glue {
+  GLUE_NONE,   /* nothing: a digit after it is read as an option */
+  GLUE_ZERO,   /* one 0, which turns it off */
+  GLUE_DIGITS, /* any digit run, never refused (-f2) */
+  GLUE_NUMBER, /* a number up to max, and in mask if set */
+  GLUE_NEEDED, /* GLUE_NUMBER, but a missing number is refused */
+  GLUE_GONE    /* an option no longer supported, refused whatever follows */
+} check_glue;
+
+/* How the parse loop reads a value glued to these short options, where the
+   alias table's class gets it wrong or the option is not in that table. Each
+   row overrides the class. Mask bit N allows the value N. */
+static const struct {
+  const char *name;
+  check_glue glue;
+  LLint max;
+  unsigned mask;
+} check_glued[] = {
+    {"-f", GLUE_DIGITS, 0, 0},
+    {"-L", GLUE_DIGITS, 0, 0},
+    {"-N", GLUE_DIGITS, 0, 0},
+    {"-O", GLUE_DIGITS, 0, 0},
+    {"-%c", GLUE_NONE, 0, 0}, /* only warns, and optcluster_next() read it */
+    {"-%O", GLUE_NONE, 0, 0},
+    {"-%t", GLUE_ZERO, 0, 0},
+    {"-%U", GLUE_GONE, 0, 0},
+    {"-%J", GLUE_NEEDED, INT64_MAX, 0},
+    {"-r", GLUE_NUMBER, INT_MAX - 1, 0},
+    {"-o", GLUE_NUMBER, 1, 0},
+    {"-b", GLUE_NUMBER, 1, 0},
+    {"-u", GLUE_NUMBER, 2, 0},
+    {"-K", GLUE_NUMBER, HTS_URLMODE_TRANSPARENT_PROXY, 0},
+    {"-s", GLUE_NUMBER, HTS_ROBOTS_ALWAYS_STRICT, 0},
+    {"-C", GLUE_NUMBER, HTS_CACHE_TEST_UPDATE, 0},
+    {"-%I", GLUE_NUMBER, HTS_KINDEX_HTML, 0},
+    {"-%v", GLUE_NUMBER, HTS_VERBOSE_FULL, 0},
+    {"-%N", GLUE_NUMBER, HTS_SAVENAME_DELAYED_HARD, 0},
+#if HTS_INET6 == 0
+    {"-@i", GLUE_DIGITS, 0, 0},
+#else
+    {"-@i", GLUE_NUMBER, INT_MAX,
+     (1u << 0) | (1u << 1) | (1u << 2) | (1u << 4) | (1u << 6)},
+#endif
+    {"-@m", GLUE_NUMBER, INT_MAX, 3},
+#ifdef _WIN32
+    {"-@c", GLUE_NEEDED, INT_MAX, 1}, /* refused on, which a bare -@c means */
+#else
+    {"-@c", GLUE_NUMBER, INT_MAX, 3},
+#endif
+    {"-@s", GLUE_NUMBER, INT_MAX, 3}};
+
+/* Is the short form in word one the parse loop reads, with its glued values? */
+static hts_live_result check_short(const char *word) {
+  size_t at = 1;
+
+  while (word[at] != '\0') {
+    const size_t from = at;
+    const live_row *row = NULL;
+    check_glue glue = GLUE_NONE;
+    LLint max = INT_MAX;
+    unsigned mask = 0;
+    hts_boolean listed = HTS_FALSE;
+    char name[8], val[HTS_CDLMAXSIZE];
+    size_t start, i;
+    int pos;
+
+    /* the parse loop steps over a space or a dash (-c8 -r2 in one word) */
+    if (word[at] == ' ' || word[at] == '-') {
+      at++;
+      continue;
+    }
+    if (!optcluster_next(word, &at, HTS_BUF(name)))
+      return HTS_LIVE_UNKNOWN;
+    /* -&P is -%P, so the name past its dash is as long as its spelling */
+    start = from + strlen(name + 1);
+    pos = optreal_find(name);
+    switch (pos >= 0 ? optclass_of(pos) : HTS_OPT_UNKNOWN) {
+    case HTS_OPT_ONOFF:
+      glue = GLUE_ZERO;
+      break;
+    case HTS_OPT_LEVEL:
+    case HTS_OPT_PARAM:
+      glue = GLUE_NUMBER;
+      break;
+    case HTS_OPT_UNKNOWN:
+    case HTS_OPT_SINGLE:
+    case HTS_OPT_PARAM1:
+    case HTS_OPT_PARAM0:
+    case HTS_OPT_PARAMN:
+      break;
+    }
+    for (i = 0; i < sizeof(check_glued) / sizeof(check_glued[0]); i++) {
+      if (strcmp(check_glued[i].name, name) == 0) {
+        listed = HTS_TRUE;
+        glue = check_glued[i].glue;
+        max = check_glued[i].max;
+        mask = check_glued[i].mask;
+      }
+    }
+    if (pos < 0 && !listed)
+      return HTS_LIVE_UNKNOWN;
+    for (i = 0; i < sizeof(live_rows) / sizeof(live_rows[0]); i++) {
+      if (strcmp(live_rows[i].name, name) == 0)
+        row = &live_rows[i];
+    }
+    switch (glue) {
+    case GLUE_NONE:
+      break;
+    case GLUE_GONE:
+      return HTS_LIVE_BAD_VALUE;
+    case GLUE_ZERO:
+      if (word[at] == '0')
+        at++;
+      break;
+    case GLUE_DIGITS:
+      at += strspn(word + at, "0123456789");
+      break;
+    case GLUE_NUMBER:
+    case GLUE_NEEDED:
+      at += strspn(word + at, "0123456789");
+      /* -m reads N,M */
+      if (strcmp(name, "-m") == 0 && word[at] == ',' &&
+          hts_isdigit((unsigned char) word[at + 1]))
+        at += 1 + strspn(word + at + 1, "0123456789");
+      if (at == start) {
+        if (glue == GLUE_NEEDED)
+          return HTS_LIVE_BAD_VALUE;
+        break;
+      }
+      memcpy(val, word + start, at - start);
+      val[at - start] = '\0';
+      if (row != NULL && row->kind != LIVE_ONOFF && row->kind != LIVE_STRING) {
+        live_value v = {0, 0, HTS_FALSE, HTS_FALSE, 0, NULL};
+
+        if (!live_read(row->kind, val, &v))
+          return HTS_LIVE_BAD_VALUE;
+      } else {
+        const char *end;
+        LLint n;
+
+        if (!hts_parse_llint(val, &end, 0, max, &n) ||
+            (mask != 0 && (n >= 32 || (mask & (1u << n)) == 0)))
+          return HTS_LIVE_BAD_VALUE;
+      }
+      break;
+    }
+  }
+  return HTS_LIVE_OK;
+}
+
+/* Would the command line take val as the value of the short option name? */
+static hts_live_result check_detached(const char *name, const char *val) {
+  double pmin = 0, pmax = 0;
+  LLint size;
+  hts_boolean ok = HTS_TRUE;
+
+  if (strcmp(name, "-%C") == 0)
+    ok = hts_host_alias_rule_ok(val);
+  else if (strcmp(name, "-%rs") == 0)
+    ok = !hts_is_quoted(hts_span_of(val)) && cmdl_warc_size(val, &size);
+  else if (strcmp(name, "-%Zs") == 0)
+    ok = cmdl_single_size(val, &size);
+  else if (strcmp(name, "-%G") == 0)
+    ok = cmdl_pause_range(val, &pmin, &pmax);
+  else if (strcmp(name, "-%X") == 0)
+    ok = val[0] != '\0';
+  return ok ? HTS_LIVE_OK : HTS_LIVE_BAD_VALUE;
+}
+
+HTSEXT_API hts_live_result hts_check_option(const char *arg) {
+  char BIGSTK argbuf[2][HTS_CDLMAXSIZE];
+  char *ret_argv[2] = {argbuf[0], argbuf[1]};
+
+  if (arg == NULL)
+    return HTS_LIVE_UNKNOWN;
+  /* a URL, a scan rule or an empty word: the parse loop refuses none, but
+     every --word is an option */
+  if (strncmp(arg, "--", 2) != 0 && !hts_rule_would_be_read_as_opt(arg))
+    return HTS_LIVE_OK;
+  if (strlen(arg) >= HTS_CDLMAXSIZE)
+    return HTS_LIVE_BAD_VALUE;
+  if (arg[1] == '-') {
+    const char *const eq = strchr(arg + 2, '=');
+    /* stands for the next word, where a detached value would be */
+    const char *const argv[2] = {arg, "x"};
+    char error[256];
+    int ret_argc = 0, used;
+
+    if (!live_long_known(hts_span_at(
+            arg + 2, eq != NULL ? (size_t) (eq - (arg + 2)) : strlen(arg + 2))))
+      return HTS_LIVE_UNKNOWN;
+    used = optalias_check(2, argv, 0, &ret_argc, ret_argv, HTS_CDLMAXSIZE,
+                          HTS_BUF(error));
+    if (used == 0)
+      return strncmp(error, "Unknown option", 14) == 0 ? HTS_LIVE_UNKNOWN
+                                                       : HTS_LIVE_BAD_VALUE;
+    /* the actions the parse loop takes as --word; it refuses any other */
+    if (strncmp(argbuf[0], "--", 2) == 0)
+      return hts_streq_ci(argbuf[0] + 2, "clean") ||
+                     hts_streq_ci(argbuf[0] + 2, "tide") ||
+                     hts_streq_ci(argbuf[0] + 2, "catchurl") ||
+                     hts_streq_ci(argbuf[0] + 2, "bundle-dir")
+                 ? HTS_LIVE_OK
+                 : HTS_LIVE_BAD_VALUE;
+    if (ret_argc == 2)
+      return used == 2 ? HTS_LIVE_OK : check_detached(argbuf[0], argbuf[1]);
+    /* --allow=x and --deny=x expand to a filter, which is not an option */
+    if (!hts_rule_would_be_read_as_opt(argbuf[0]))
+      return HTS_LIVE_OK;
+  } else
+    strcpybuff(argbuf[0], arg);
+  return check_short(argbuf[0]);
 }
 
 HTSEXT_API int hts_main(int argc, char **argv) {
@@ -2691,27 +2948,11 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                                      argv[na]);
                     return -1;
                   }
-                  { // reject non-numeric/negative/overflow; keep default 0
-                    // (single file)
-                    char *end;
-                    LLint v;
-                    const char *num = argv[na];
-
-                    while (hts_isspace((unsigned char) *num))
-                      num++;
-                    errno = 0;
-                    v = strtoll(num, &end, 10);
-                    while (hts_isspace((unsigned char) *end))
-                      end++;
-                    if (hts_isdigit((unsigned char) *num) && *end == '\0' &&
-                        errno != ERANGE) {
-                      opt->warc_max_size = v;
-                    } else {
-                      cmdl_panic(
-                          opt,
-                          "Option warc-max-size needs a non-negative number");
-                      return -1;
-                    }
+                  if (!cmdl_warc_size(argv[na], &opt->warc_max_size)) {
+                    cmdl_panic(
+                        opt,
+                        "Option warc-max-size needs a non-negative number");
+                    return -1;
                   }
                 } else if (*(com + 1) == 'c') { // --warc-cdx: sorted CDXJ index
                   com++;
@@ -2735,21 +2976,13 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                           "space and a size",
                           NULL))
                     return -1;
-                  { // a typo must not enable single-file on the default cap
-                    char *end;
-                    LLint v;
-
-                    errno = 0;
-                    v = strtoll(argv[na], &end, 10);
-                    if (!hts_isdigit((unsigned char) argv[na][0]) ||
-                        *end != '\0' || errno == ERANGE || v <= 0) {
-                      cmdl_panic_value(
-                          opt,
-                          "Option single-file-max-size needs a positive size",
-                          argv[na]);
-                      return -1;
-                    }
-                    opt->single_file_max_size = v;
+                  /* a typo must not enable single-file on the default cap */
+                  if (!cmdl_single_size(argv[na], &opt->single_file_max_size)) {
+                    cmdl_panic_value(
+                        opt,
+                        "Option single-file-max-size needs a positive size",
+                        argv[na]);
+                    return -1;
                   }
                   opt->single_file = HTS_TRUE;
                 } else {
@@ -2835,14 +3068,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   return -1;
                 } else {
                   double pmin = 0, pmax = 0;
-                  int nf;
 
-                  nf = optpause_read(argv[na], &pmin, &pmax);
-                  if (nf < 2)
-                    pmax = pmin; /* a single value means a fixed delay */
-                  /* positive-form bounds: NaN fails every comparison, so this
-                     rejects it before the undefined (int)(NaN*1000) cast */
-                  if (nf < 1 || !(pmin >= 0 && pmax >= pmin && pmax <= 86400)) {
+                  if (!cmdl_pause_range(argv[na], &pmin, &pmax)) {
                     cmdl_panic_value(opt,
                                      "Invalid --pause range (expected "
                                      "MIN[:MAX] seconds, 0<=MIN<=MAX<=86400)",

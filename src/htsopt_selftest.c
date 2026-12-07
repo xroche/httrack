@@ -568,6 +568,364 @@ static int st_liveopt(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+static int __cdecl check_probe_start(t_hts_callbackarg *carg, httrackp *opt) {
+  hts_boolean *const ran = (hts_boolean *) CALLBACKARG_USERDEF(carg);
+
+  (void) opt;
+  *ran = HTS_TRUE;
+  return 0; /* stop before the first request */
+}
+
+/* What the command line makes of words in a mirror of 127.0.0.1 into dir:
+   HTS_LIVE_OK when it started the mirror or left with no error. */
+static hts_live_result check_parse(const char *dir, int nwords,
+                                   char *const *words, hts_buf why) {
+  char name[] = "httrack", url[] = "http://127.0.0.1/", o[] = "-O",
+       quiet[] = "-qQ", nosandbox[] = "-@s0";
+  char dirbuf[HTS_URLMAXSIZE], copies[2][HTS_CDLMAXSIZE];
+  char *args[2 + 2 + 4] = {name, url};
+  httrackp *const run = hts_create_opt();
+  hts_boolean ran = HTS_FALSE;
+  hts_live_result result;
+  int argc = 2, i, ret;
+  const char *msg;
+
+  assertf(nwords <= 2);
+  strlcpybuff(dirbuf, dir, sizeof(dirbuf));
+  for (i = 0; i < nwords; i++) {
+    /* hts_main2() rewrites its argv in place */
+    (void) !strclipbuff(copies[i], sizeof(copies[i]), words[i]);
+    args[argc++] = copies[i];
+  }
+  /* after the case, so a case's -O path is checked but never written */
+  args[argc++] = o;
+  args[argc++] = dirbuf;
+  args[argc++] = quiet;
+  /* last, so a case's --sandbox is checked but never confines this process */
+  args[argc++] = nosandbox;
+  CHAIN_FUNCTION(run, start, check_probe_start, &ran);
+  ret = hts_main2(argc, args, run);
+  msg = hts_errmsg(run);
+  if (ran || (ret != -1 && msg[0] == '\0'))
+    result = HTS_LIVE_OK;
+  else if (strstr(msg, "invalid option") != NULL ||
+           strstr(msg, "Unknown option") != NULL)
+    result = HTS_LIVE_UNKNOWN;
+  else
+    result = HTS_LIVE_BAD_VALUE;
+  hts_buf_printf_clip(why, "%s", ran ? "" : msg);
+  hts_free_opt(run);
+  return result;
+}
+
+/* How a case of the parity test came out. */
+typedef enum check_outcome {
+  CHECK_SAME,     /* both gave the same verdict */
+  CHECK_ACCEPTED, /* the check said OK, blind to what the parser refused */
+  CHECK_DIFF
+} check_outcome;
+
+/* Run case through the command line and hts_check_option(). The case's second
+   word, if any, is the first one's value. Quiet prints a difference only. */
+static check_outcome check_case(const char *dir, const char *line,
+                                hts_boolean quiet, hts_boolean blind) {
+  int argc = 0;
+  char **const argv = hts_split_command("httrack", line, &argc);
+  char why[HTS_CDLMAXSIZE];
+  hts_live_result parsed, checked;
+  check_outcome outcome;
+
+  assertf(argv != NULL && argc >= 2 && argc <= 3);
+  checked = hts_check_option(argv[1]);
+  parsed = check_parse(dir, argc - 1, argv + 1, HTS_BUF(why));
+  outcome = parsed == checked                 ? CHECK_SAME
+            : blind && checked == HTS_LIVE_OK ? CHECK_ACCEPTED
+                                              : CHECK_DIFF;
+  if (!quiet || outcome != CHECK_SAME) {
+    char *const nl = strchr(why, '\n');
+
+    if (nl != NULL)
+      *nl = '\0';
+    printf("checkopt-parity [%s]: check=%s parser=%s %s%s%s\n", line,
+           live_result_name(checked), live_result_name(parsed),
+           outcome == CHECK_SAME       ? "same"
+           : outcome == CHECK_ACCEPTED ? "accepted"
+                                       : "DIFF",
+           outcome != CHECK_SAME && why[0] != '\0' ? " : " : "",
+           outcome == CHECK_SAME ? "" : why);
+  }
+  hts_free(argv);
+  return outcome;
+}
+
+/* -#test=checkopt <arg>...: print hts_check_option() for each; "(null)" passes
+   NULL. */
+static int st_checkopt(httrackp *opt, int argc, char **argv) {
+  int i;
+
+  (void) opt;
+  for (i = 0; i < argc; i++) {
+    const char *const arg = strcmp(argv[i], "(null)") == 0 ? NULL : argv[i];
+
+    printf("checkopt [%s]: %s\n", argv[i],
+           live_result_name(hts_check_option(arg)));
+  }
+  return 0;
+}
+
+/* -#test=checkopt-parity <dir> <case>...: each case, split as a command line,
+   gets the same verdict from the command line and hts_check_option(). */
+static int st_checkoptparity(httrackp *opt, int argc, char **argv) {
+  int i;
+
+  (void) opt;
+  if (argc < 2) {
+    printf("usage: -#test=checkopt-parity <dir> <case>...\n");
+    return 1;
+  }
+  for (i = 1; i < argc; i++)
+    (void) check_case(argv[0], argv[i], HTS_FALSE, HTS_FALSE); /* it prints */
+  return 0;
+}
+
+/* The first of a few next words that the command line takes as the value of
+   the option name, or NULL. */
+static const char *check_good_value(const char *dir, const char *name,
+                                    const char *list) {
+  const char *const candidates[] = {"v", "1", "a.example=b.example", list};
+  size_t i;
+
+  for (i = 0; i < sizeof(candidates) / sizeof(candidates[0]); i++) {
+    char word[16], val[HTS_URLMAXSIZE], why[HTS_CDLMAXSIZE];
+    char *const words[2] = {word, val};
+
+    strlcpybuff(word, name, sizeof(word));
+    strlcpybuff(val, candidates[i], sizeof(val));
+    if (check_parse(dir, 2, words, HTS_BUF(why)) == HTS_LIVE_OK)
+      return candidates[i];
+  }
+  return NULL;
+}
+
+/* Accepted differences of the sweep, counted by option. */
+typedef struct check_tally {
+  char name[32];
+  int count;
+} check_tally;
+
+static int check_tally_cmp(const void *a, const void *b) {
+  return strcmp(((const check_tally *) a)->name,
+                ((const check_tally *) b)->name);
+}
+
+/* Count one more accepted difference for the option name. */
+static void check_tally_add(check_tally *tally, size_t size, size_t *used,
+                            const char *name) {
+  size_t i;
+
+  for (i = 0; i < *used; i++) {
+    if (strcmp(tally[i].name, name) == 0) {
+      tally[i].count++;
+      return;
+    }
+  }
+  assertf(*used < size);
+  strlcpybuff(tally[*used].name, name, sizeof(tally[*used].name));
+  tally[(*used)++].count = 1;
+}
+
+/* Does the tally, once sorted, equal want, " name=count" words in name order?
+   Prints each word that differs, + for got and - for want. */
+static hts_boolean check_tally_matches(check_tally *tally, size_t used,
+                                       const char *want) {
+  char got[HTS_CDLMAXSIZE] = "";
+  hts_boolean same;
+  size_t i;
+
+  qsort(tally, used, sizeof(*tally), check_tally_cmp);
+  for (i = 0; i < used; i++) {
+    const size_t len = strlen(got);
+
+    hts_buf_printf_clip(hts_buf_skip(HTS_BUF(got), len), " %s=%d",
+                        tally[i].name, tally[i].count);
+  }
+  same = strcmp(got, want) == 0;
+  if (!same) {
+    const char *g = got, *w = want;
+
+    /* walk both sorted lists, as diff would */
+    while (*g != '\0' || *w != '\0') {
+      const size_t gl = *g != '\0' ? strcspn(g + 1, " ") + 1 : 0;
+      const size_t wl = *w != '\0' ? strcspn(w + 1, " ") + 1 : 0;
+      const int cmp = gl == 0   ? 1
+                      : wl == 0 ? -1
+                                : strncmp(g, w, gl < wl ? gl : wl);
+
+      if (gl == wl && cmp == 0) {
+        g += gl;
+        w += wl;
+      } else if (cmp <= 0 && gl != 0) {
+        printf("checkopt-sweep: +%.*s\n", (int) gl - 1, g + 1);
+        g += gl;
+      } else {
+        printf("checkopt-sweep: -%.*s\n", (int) wl - 1, w + 1);
+        w += wl;
+      }
+    }
+  }
+  return same;
+}
+
+/* -#test=checkopt-sweep <dir> <min-cases> <accepted>: every option of the alias
+   table, short, glued and long, with a few values; prints each case that
+   differs. A difference is accepted where hts_check_option() says OK and cannot
+   see the refusal: a value in the next word, a bare -N, and the file of -%L and
+   -%S or the module of -%W. Ends with OK when no other case differs, at least
+   min-cases ran, and accepted, " name=count" words sorted by name, lists the
+   accepted differences of each option. */
+static int st_checkoptsweep(httrackp *opt, int argc, char **argv) {
+  static const char *const values[] = {
+      "",   "0",  "1",     "2",          "3",          "4",
+      "5",  "6",  "abc",   "2147483647", "3000000000", "99999999999999999999",
+      "-1", "+x", "-*.gif"};
+  check_tally tally[64];
+  size_t used = 0;
+  static const char *const prefixes[] = {"", "%", "@"};
+  static const char letters[] =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz01!&";
+  int row, cases = 0, differ = 0, accepted = 0;
+  char list[HTS_URLMAXSIZE];
+  FILE *fp;
+  size_t v;
+
+  (void) opt;
+  if (argc != 3) {
+    printf("usage: -#test=checkopt-sweep <dir> <min-cases> <accepted>\n");
+    return 1;
+  }
+  /* a URL list -%L and -%S can open */
+  assertf(slprintfbuff(list, sizeof(list), "%s/checkopt-list.txt", argv[0]));
+  fp = FOPEN(list, "wb");
+  assertf(fp != NULL);
+  fputs("http://127.0.0.1/\n", fp);
+  fclose(fp);
+  for (row = 0; hts_optalias[row][0][0] != '\0'; row++) {
+    const char *const lng = hts_optalias[row][0], *const shrt =
+                                                      hts_optalias[row][1];
+    const hts_optclass cls = optclass_of(row);
+    const hts_boolean next = cls == HTS_OPT_PARAM1 || cls == HTS_OPT_PARAM0;
+    const hts_boolean opens = strcmp(shrt, "-%L") == 0 ||
+                              strcmp(shrt, "-%S") == 0 ||
+                              strcmp(shrt, "-%W") == 0;
+    /* --allow and --deny glue their value into a + or - filter */
+    const hts_boolean filter = strcmp(shrt, "+") == 0 || strcmp(shrt, "-") == 0;
+    const char *good;
+
+    /* no option to run (add), --catchurl's proxy, a -#t action or help */
+    if ((shrt[0] != '-' && !filter) || strcmp(shrt, "--catchurl") == 0 ||
+        shrt[1] == '#' || strcmp(shrt, "-h") == 0)
+      continue;
+    if (filter) {
+      for (v = 0; v < sizeof(values) / sizeof(values[0]); v++) {
+        char line[256];
+
+        snprintf(line, sizeof(line), "--%s=%s", lng, values[v]);
+        cases++;
+        if (check_case(argv[0], line, HTS_TRUE, HTS_FALSE) != CHECK_SAME)
+          differ++;
+      }
+      continue;
+    }
+    /* with a next word the command line takes, -x3 is judged alone */
+    good = next ? check_good_value(argv[0], shrt, list) : NULL;
+    for (v = 0; v < sizeof(values) / sizeof(values[0]); v++) {
+      const hts_boolean empty = values[v][0] == '\0';
+      const hts_boolean blind =
+          next || opens || (cls == HTS_OPT_PARAMN && empty);
+      char line[3][256];
+      hts_boolean unseen[3];
+      int k, lines = 2;
+
+      snprintf(line[0], sizeof(line[0]), "%s%s%s", shrt, next ? " v" : "",
+               values[v]);
+      unseen[0] = blind;
+      if (empty)
+        snprintf(line[1], sizeof(line[1]), "--%s%s", lng, next ? " v" : "");
+      else
+        snprintf(line[1], sizeof(line[1]), "--%s=%s", lng, values[v]);
+      /* --name=value hands hts_check_option() the value */
+      unseen[1] = blind && (empty || !next || opens);
+      if (next && empty) {
+        snprintf(line[2], sizeof(line[2]), "--%s=", lng);
+        unseen[2] = opens;
+        lines = 3;
+      } else if (good != NULL) {
+        snprintf(line[2], sizeof(line[2]), "%s%s \"%s\"", shrt, values[v],
+                 good);
+        unseen[2] = HTS_FALSE;
+        lines = 3;
+      }
+      for (k = 0; k < lines; k++) {
+        char name[32];
+
+        cases++;
+        switch (check_case(argv[0], line[k], HTS_TRUE, unseen[k])) {
+        case CHECK_SAME:
+          break;
+        case CHECK_ACCEPTED:
+          accepted++;
+          snprintf(name, sizeof(name), "%s%s", k == 1 ? "--" : "",
+                   k == 1 ? lng : shrt);
+          check_tally_add(tally, sizeof(tally) / sizeof(tally[0]), &used, name);
+          break;
+        case CHECK_DIFF:
+          differ++;
+          break;
+        }
+      }
+    }
+  }
+  /* every bare letter, so an option the alias table lacks is seen too */
+  for (v = 0; v < sizeof(prefixes) / sizeof(prefixes[0]); v++) {
+    const char *c;
+
+    for (c = letters; *c != '\0'; c++) {
+      char line[8];
+      int pos;
+      hts_optclass cls;
+      hts_boolean blind;
+
+      snprintf(line, sizeof(line), "-%s%c", prefixes[v], *c);
+      if (strcmp(line, "-h") == 0)
+        continue;
+      pos = optreal_find(line);
+      cls = pos >= 0 ? optclass_of(pos) : HTS_OPT_UNKNOWN;
+      /* alone, it takes the next word */
+      blind = cls == HTS_OPT_PARAM1 || cls == HTS_OPT_PARAM0 ||
+              cls == HTS_OPT_PARAMN || strcmp(line, "-%S") == 0;
+      cases++;
+      switch (check_case(argv[0], line, HTS_TRUE, blind)) {
+      case CHECK_SAME:
+        break;
+      case CHECK_ACCEPTED:
+        accepted++;
+        check_tally_add(tally, sizeof(tally) / sizeof(tally[0]), &used, line);
+        break;
+      case CHECK_DIFF:
+        differ++;
+        break;
+      }
+    }
+  }
+  printf("checkopt-sweep: %d cases, %d differ, %d accepted\n", cases, differ,
+         accepted);
+  printf("checkopt-sweep: %s\n", check_tally_matches(tally, used, argv[2]) &&
+                                         differ == 0 && cases >= atoi(argv[1])
+                                     ? "OK"
+                                     : "FAIL");
+  return 0;
+}
+
 static int st_copyopt(httrackp *opt, int argc, char **argv) {
   httrackp *from = hts_create_opt();
   httrackp *to = hts_create_opt();
@@ -2353,6 +2711,13 @@ const struct selftest_entry selftests_opt[] = {
     {"liveopt-parity", "<dir> <arg> <option>...",
      "the command line and hts_set_live_option() set the same options",
      st_liveoptparity},
+    {"checkopt", "<arg>...", "hts_check_option() verdict for each argument",
+     st_checkopt},
+    {"checkopt-parity", "<dir> <case>...",
+     "the command line and hts_check_option() refuse the same words",
+     st_checkoptparity},
+    {"checkopt-sweep", "<dir> <min-cases>",
+     "every option and a few values, through both checks", st_checkoptsweep},
     {"copyopt-caps", "",
      "copy_htsopt lowers -c, -A and -%c to the anti-abuse caps",
      st_copyoptcaps},
