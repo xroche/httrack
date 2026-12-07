@@ -45,7 +45,7 @@ Three checkbox keys were rotated in WebHTTrack until #1324: it filed the "test a
 
 Android spells three keys that already had WinHTTrack names differently: `ProxyProtocol` for `ProxyType`, `KeepWwwPrefix` for `KeepWww`, `KeepDoubleSlashes` for `KeepSlashes` (its field-to-key tables). The values agree, so only the name keeps those settings from crossing.
 
-`Dos` is the one key that is not a number, a checkbox or a list. WinHTTrack packs two independent boxes into it, `m_dos | (m_iso9660 << 1)`, and reads them back with `& 1` and `& 2`, so it alone can write 3. The other two lose it in different places. WebHTTrack has no "both" entry, so it shows 3 as DOS names and drops the ISO bit on re-save; Android decodes only an exact `1`, so 2 and 3 arrive as neither. `Dos=0` is neither box and so means long names, not DOS names, which is why a front end that cannot show 3 must fall back on 1: storing 0 turns the setting into its opposite on the next reopen. Both bits set means DOS names on every side, since that is the precedence WinHTTrack applies when it builds `-L`.
+`Dos` is the one key that is not a number, a checkbox or a list. WinHTTrack packs two independent boxes into it, `m_dos | (m_iso9660 << 1)`, and reads them back with `& 1` and `& 2`, so it alone can write 3. WebHTTrack has no "both" entry, so it shows 3 as DOS names and drops the ISO bit on re-save. Android reads both bits as WinHTTrack does. An older Android kept the ISO bit in a key of its own, `Iso9660`, which `hts_winprofile_argv()` adds to `Dos`. `Dos=0` is neither box and so means long names, not DOS names, which is why a front end that cannot show 3 must fall back on 1: storing 0 turns the setting into its opposite on the next reopen. Both bits set means DOS names on every side, since that is the precedence WinHTTrack applies when it builds `-L`.
 
 A `default_state` of `none` means do not substitute one. `MaxRate`, `Sockets` and `MaxRetryAfter` carry it: a reader that fills in 100000 for an absent `MaxRate` passes `-A100000` where a front end holding no value passes nothing at all, and the two mirror differently as soon as the engine's own default moves or `bypass_limits` applies. httrack-windows dropped its reader default in #105 for that reason, since a substituted value cannot be told from a chosen one once it reaches a file. HTTrack for Android no longer seeds it. Its `fieldsDefaults` carried `MaxRate=25000` (`OptionsMapper.java`) until httrack-android#234. A new project there now sends no `-A`, so the engine's own default applies. A profile from another front end omitting `MaxRate` no longer opens as a 25000 cap. Android shows `100000` under that field as a hint, not a value, so only a typed value reaches the file. Two things survive the change. A project saved before that change states `MaxRate` in its own profile, so it keeps its cap. Anyone who tapped "save default" on an earlier build still holds 25000 in Android's preferences. Their new projects are capped too and write the key. The `MaxRate` and `Sockets` cells describe the target rather than what the front ends do today: `initInt` still seeds `maxrate` and `connexion` (`src/htsserver.c`), so here an absent key still yields `--max-rate=100000` where an empty one yields no flag at all, and the two coincide only once those seeds go. `tests/324_winprofile-table.test` asserts the seeds so the rows are corrected when they do. `MaxRetryAfter` needs no such correction. Nothing seeds it here, so an empty key passes no flag and the engine's own 60 seconds apply.
 
@@ -90,9 +90,9 @@ Necessary is not sufficient, and the column says nothing about which flags
 appear together. A ticked box does not oblige a front end to emit the value:
 HTTrack for Android drops a non-numeric `SingleFileMaxSize` even with the box
 set, because the engine refuses a size it cannot scan. `Sitemap` also composes
-differently from the other two, since `htscore.c` ORs `opt->sitemap` with
-`sitemap_url`: WinHTTrack emits `--sitemap-url` instead of `--sitemap` where
-WebHTTrack and Android emit both. Read the column as a gate and nothing more.
+differently from the other two. WinHTTrack sends `--sitemap-url` instead of
+`--sitemap`, while WebHTTrack and Android send `--sitemap` as well as
+`--sitemap-url`. Read the column as a gate and nothing more.
 WinHTTrack reads neither `WarcFile` nor `WarcMaxSize`. A custom archive name
 therefore survives a round trip through it on disk, while a mirror run from it
 writes an auto-named archive.
@@ -107,10 +107,19 @@ MHT output, so that is a WinHTTrack bug and the table does not copy it.
 because the file may come from someone else. WinHTTrack passes every word of
 `WildCardFilters` to the engine, so an option typed there runs, such as `-V`
 with a command. The engine call keeps only the scan rules and the http, https
-and ftp URLs, and drops each option with the value it takes. WinHTTrack also
-glues a number field to its flag as typed, so `Depth=5#R` sends `-r5#R`. The
+and ftp URLs, and drops each option with the value it takes. It judges each
+word as the engine reads it, after the command line rewrites `-&` to `-%` and
+after the percent-decoding a start URL goes through. It also drops an address
+holding `?>post`, which makes the engine send a local file as the request.
+WinHTTrack also glues a number field to its flag as typed, so `Depth=5#R` sends `-r5#R`. The
 engine call sends a number field only when it is a number, and returns NULL
 when any word is not one it can build.
+
+The engine call also reads three things WinHTTrack does not. It sends
+`WarcFile` as `--warc-file` when `Warc` is set, but only a bare file name, so
+the archive stays in the mirror's folder. It reads an old spelling from the
+`legacy_of` column when the file lacks the current key. It sends `--assume`
+only for a full `MIMEDefsExtN` and `MIMEDefsMimeN` pair.
 
 A `default_state` of `derived` means the value is computed at run time, so no
 fixed default can be stated. Two rows have one: `AcceptLanguage`, built from the

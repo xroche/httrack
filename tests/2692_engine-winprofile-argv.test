@@ -6,4 +6,4 @@
 set -euo pipefail
 
 out=$(httrack -O /dev/null -#test=winprofile-argv)
-grep -qx "winprofile-argv self-test OK, 105 rows" <<<"$out"
+grep -qx "winprofile-argv self-test OK, 106 rows" <<<"$out"

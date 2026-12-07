@@ -37,8 +37,11 @@ Please visit our Website: http://www.httrack.com
 #include "htswinprofile.h"
 
 #include "htsarrays.h"
+#include "htsbase.h"
 #include "htsbuf.h"
+#include "htscoremain.h"
 #include "htsctype.h"
+#include "htslib.h"
 #include "htssafe.h"
 #include "htsstrings.h"
 #include "htsurlport.h"
@@ -129,6 +132,23 @@ static void wp_read_lines(wp_ctx *c, hts_span rest) {
     wp_store(c, hts_span_at(StringBuff(line), StringLength(line)));
   }
   StringFree(line);
+}
+
+/* An older spelling of a key stands in for it when the file lacks the key.
+   Iso9660, one bit of Dos rather than a new name, is read in wp_compact(). */
+static void wp_legacy(wp_ctx *c) {
+  int i;
+
+  for (i = 0; i < WINPROFILE_KEY_COUNT; i++) {
+    const char *const to = winprofile_keys[i].legacy_of;
+    const int row = to[0] != '\0' ? wp_find(hts_span_of(to)) : -1;
+
+    if (to[0] != '\0' && row < 0)
+      c->failed = HTS_TRUE;
+    else if (row >= 0 && strcmp(to, "Dos") != 0 && c->raw[i] != NULL &&
+             c->raw[row] == NULL)
+      c->raw[row] = wp_dup(c, hts_span_of(c->raw[i]));
+  }
 }
 
 /* sscanf("%d") without its overflow: DFLT when S starts with no number. */
@@ -295,8 +315,11 @@ static const struct {
 
 #define WP_GLUE_COUNT ((int) (sizeof(wp_glue) / sizeof(wp_glue[0])))
 
+/* The most decimals a rate takes. */
+#define WP_RATE_DECIMALS 16
+
 /* Append V, digits only and at most MAX, to OUT as the number it reads. A RATE
-   may add '.' and one to six digits. Anything else is refused. */
+   may add '.' and up to WP_RATE_DECIMALS digits. Anything else is refused. */
 static hts_boolean wp_glue_number(hts_span v, LLint max, hts_boolean rate,
                                   String *out) {
   hts_span whole = v, frac = hts_span_of("");
@@ -306,7 +329,7 @@ static hts_boolean wp_glue_number(hts_span v, LLint max, hts_boolean rate,
   size_t i;
 
   if (!hts_span_parse_llint(whole, 0, max, &n) ||
-      (dot && (frac.len == 0 || frac.len > 6)))
+      (dot && (frac.len == 0 || frac.len > WP_RATE_DECIMALS)))
     return HTS_FALSE;
   for (i = 0; i < frac.len; i++)
     if (!hts_isdigit((unsigned char) frac.p[i]))
@@ -347,11 +370,35 @@ static void wp_glued_flag(wp_ctx *c, const char *flag) {
   c->failed = HTS_TRUE;
 }
 
-/* May V follow an option as its value? It must be shorter than CAP, not look
-   like an option, and hold no control byte, which would split a header. */
-static hts_boolean wp_value_ok(const char *v, size_t cap) {
-  return v != NULL && v[0] != '\0' && v[0] != '-' && strlen(v) < cap &&
+/* Is V shorter than CAP, and free of control bytes, which would split a
+   header? */
+static hts_boolean wp_text_ok(const char *v, size_t cap) {
+  return v != NULL && v[0] != '\0' && strlen(v) < cap &&
          wp_printable(v, HTS_TRUE);
+}
+
+/* May V follow an option as its value? It must not look like an option. */
+static hts_boolean wp_value_ok(const char *v, size_t cap) {
+  return wp_text_ok(v, cap) && v[0] != '-';
+}
+
+/* Does the command line take V as the user agent? -F takes "-r1" as its
+   value, and refuses an option name such as "-q". */
+static hts_boolean wp_agent_ok(const char *v) {
+  static char f[] = "-F";
+  String copy = STRING_EMPTY;
+  hts_boolean ok;
+
+  if (!wp_text_ok(v, HTS_CDLMAXSIZE))
+    return HTS_FALSE;
+  StringCat(copy, v);
+  {
+    char *args[] = {wp_prog, f, StringBuffRW(copy)};
+
+    ok = hts_check_argv(3, args, NULL) == HTS_LIVE_OK;
+  }
+  StringFree(copy);
+  return ok;
 }
 
 /* Push OPT then V, when V is a value the engine takes. */
@@ -419,11 +466,36 @@ static hts_boolean wp_number(const String *s, LLint min, LLint max) {
                               min, max, &n);
 }
 
+/* The longest WarcFile name taken. */
+#define WP_WARC_NAME_MAX 128
+
+/* Is V a bare file name, which the engine puts in the mirror's folder? */
+static hts_boolean wp_warc_name_ok(const char *v) {
+  size_t i;
+
+  if (v[0] == '\0' || v[0] == '.' || v[0] == '-' || strstr(v, "..") != NULL)
+    return HTS_FALSE;
+  for (i = 0; v[i] != '\0'; i++)
+    if (i >= WP_WARC_NAME_MAX ||
+        !(hts_isalnum((unsigned char) v[i]) || strchr("._-", v[i]) != NULL))
+      return HTS_FALSE;
+  return HTS_TRUE;
+}
+
+/* Is V an http or https URL, the only sitemap the engine reads? */
+static hts_boolean wp_sitemap_ok(const char *v) {
+  return hts_starts_with_ci(v, "http://") || hts_starts_with_ci(v, "https://");
+}
+
 /* The WARC group, the sitemap and single-file, each gated by its box. */
 static void wp_gated(wp_ctx *c) {
   String v = STRING_EMPTY, t = STRING_EMPTY;
 
   wp_box(c, "Warc");
+  wp_text(c, "WarcFile", &v);
+  wp_trimmed(&v, &t);
+  if (wp_set(c, "Warc") && wp_warc_name_ok(StringBuff(t)))
+    wp_pair(c, "--warc-file", StringBuff(t), HTS_CDLMAXSIZE);
   /* WarcCdx is read even when Warc is off, so the table check counts it. */
   if (wp_set(c, "WarcCdx") && wp_set(c, "Warc"))
     wp_box(c, "WarcCdx");
@@ -432,7 +504,8 @@ static void wp_gated(wp_ctx *c) {
   wp_text(c, "SitemapUrl", &v);
   wp_trimmed(&v, &t);
   if (wp_set(c, "Sitemap")) {
-    if (wp_value_ok(StringBuff(t), HTS_URLMAXSIZE))
+    if (wp_value_ok(StringBuff(t), HTS_URLMAXSIZE) &&
+        wp_sitemap_ok(StringBuff(t)))
       wp_pair(c, "--sitemap-url", StringBuff(t), HTS_URLMAXSIZE);
     else
       wp_flag(c, "--sitemap");
@@ -546,6 +619,13 @@ static hts_boolean wp_takes_value(char *w, char *next) {
           hts_check_argv(3, text, NULL) == HTS_LIVE_OK);
 }
 
+/* Is W only digits, the optional number of an option such as -c? */
+static hts_boolean wp_digits(const char *w) {
+  for (; hts_isdigit((unsigned char) *w); w++)
+    ;
+  return *w == '\0';
+}
+
 /* Would the engine read W as an option rather than as a scan rule or a URL? */
 static hts_boolean wp_is_option(const char *w) {
   return (w[0] == '+' && w[1] == '\0') ||
@@ -553,22 +633,57 @@ static hts_boolean wp_is_option(const char *w) {
           (w[1] == '\0' || w[1] == '-' || hts_rule_would_be_read_as_opt(w)));
 }
 
-/* May W, a filter word, go on the command line? A rule may. An address may
-   not start with '@', nor name a scheme but http, https or ftp: the engine
-   reads leading letters then ':' as one, and file: reads a local file. */
+/* May W, a filter word, go on the command line? A rule may. An address is
+   judged as the engine reads it, decoded and past its leading blanks: it may
+   not start with '@', nor name a scheme but http, https or ftp, since the
+   engine reads leading letters then ':' as one, and file: reads a local file.
+   Nor may it hold the >post: tokens, which send a local file as the request.
+ */
 static hts_boolean wp_address_ok(const char *w) {
-  const char *a = w;
+  /* unescape_http_unharm() takes a size of sizeof(void *) for a mistake */
+  const size_t size = hts_max_size(strlen(w) + 1, 16);
+  char *decoded;
+  const char *a, *scheme;
+  hts_boolean ok;
 
   if (w[0] == '+' || w[0] == '-')
     return HTS_TRUE;
-  if (w[0] == '@')
+  if ((decoded = (char *) malloct(size)) == NULL)
     return HTS_FALSE;
-  while (hts_isalpha((unsigned char) *a))
-    a++;
-  return *a != ':' ||
-         hts_span_eq_ci(hts_span_between(w, a), hts_span_of("http")) ||
-         hts_span_eq_ci(hts_span_between(w, a), hts_span_of("https")) ||
-         hts_span_eq_ci(hts_span_between(w, a), hts_span_of("ftp"));
+  /* as the engine decodes a start URL, and as seed_needs_scheme() skips */
+  a = unescape_http_unharm(decoded, size, w, HTS_TRUE);
+  if (!hts_location_is_safe(a)) {
+    freet(decoded);
+    return HTS_FALSE;
+  }
+  for (;;) {
+    if (*a == ' ')
+      a++;
+    else if (strncmp(a, "%20", 3) == 0)
+      a += 3;
+    else
+      break;
+  }
+  for (scheme = a; hts_isalpha((unsigned char) *a); a++)
+    ;
+  ok = *scheme != '@' &&
+       (*a != ':' ||
+        hts_span_eq_ci(hts_span_between(scheme, a), hts_span_of("http")) ||
+        hts_span_eq_ci(hts_span_between(scheme, a), hts_span_of("https")) ||
+        hts_span_eq_ci(hts_span_between(scheme, a), hts_span_of("ftp")));
+  freet(decoded);
+  return ok;
+}
+
+/* Rewrite W in place as the command line reads it, which can turn a rule
+   into an option: "-&c0.5V" is read as "-%c0.5V". */
+static void wp_clean(String *w) {
+  String copy = STRING_EMPTY;
+
+  StringCopy(copy, StringBuff(*w) != NULL ? StringBuff(*w) : "");
+  cmdl_clean_word(StringBuffRW(copy));
+  StringCopy(*w, StringBuff(copy));
+  StringFree(copy);
 }
 
 /* hts_scan_token() over KEY's value: each --host-alias rule, glued across a
@@ -594,6 +709,7 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
              (*cur == ',' || *cur == '=' ||
               (StringLength(rule) != 0 &&
                (StringRight(rule, 1) == ',' || StringRight(rule, 1) == '='))));
+    wp_clean(&rule);
     if (StringLength(rule) == 0)
       continue;
     if (alias) {
@@ -604,7 +720,8 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
       /* the value of a dropped option goes with it */
       const hts_boolean value =
           StringLength(option) != 0 &&
-          wp_takes_value(StringBuffRW(option), StringBuffRW(rule));
+          (wp_takes_value(StringBuffRW(option), StringBuffRW(rule)) ||
+           wp_digits(StringBuff(rule)));
 
       StringClear(option);
       if (value)
@@ -636,7 +753,10 @@ static void wp_mime(wp_ctx *c) {
     StringClear(key);
     StringSprintf(key, "MIMEDefsMime%d", i);
     wp_text(c, StringBuff(key), &mime);
-    if (StringLength(ext) + StringLength(mime) == 0)
+    wp_trimmed(&ext, &w);
+    wp_trimmed(&mime, &key);
+    /* half a pair would map the extension to an empty type */
+    if (StringLength(w) == 0 || StringLength(key) == 0)
       continue;
     StringClear(w);
     StringCat(w, StringBuff(ext) != NULL ? StringBuff(ext) : "");
@@ -681,7 +801,7 @@ static hts_boolean wp_max_files(hts_span other, hts_span html, String *w) {
 /* WinHTTrack's compacted first word, one flag per word here. */
 static void wp_compact(wp_ctx *c) {
   String v = STRING_EMPTY, h = STRING_EMPTY, w = STRING_EMPTY;
-  int dos, buildno, primary, host;
+  int dos, iso, buildno, primary, host;
 
   wp_glued_flag(c, "-r");
   wp_glued_flag(c, "-%e");
@@ -713,6 +833,10 @@ static void wp_compact(wp_ctx *c) {
     wp_pair(c, "-N", StringBuff(v), HTS_USERDEF_MAXSIZE);
 
   dos = wp_int(c, "Dos");
+  /* an older Android kept the ISO 9660 bit apart, as Iso9660=1 */
+  iso = wp_find(hts_span_of("Iso9660"));
+  if (iso >= 0 && c->raw[iso] != NULL && wp_parse_int(c->raw[iso], 0) != 0)
+    dos |= 2;
   if ((dos & 1) != 0)
     wp_flag(c, "-L0");
   else if ((dos & 2) != 0)
@@ -768,7 +892,9 @@ static void wp_args(wp_ctx *c) {
 
   wp_gated(c);
   wp_box(c, "Changes");
-  wp_keyed(c, "-F", "UserID", HTS_CDLMAXSIZE);
+  wp_text(c, "UserID", &v);
+  if (wp_agent_ok(StringBuff(v)) && wp_opt(c, "-F"))
+    wp_word(c, StringBuff(v));
   wp_keyed(c, "-%F", "Footer", HTS_FOOTER_MAXSIZE);
   wp_keyed(c, "-%l", "AcceptLanguage", HTS_LANGISO_MAXSIZE);
   wp_keyed(c, "-%R", "DefaultReferer", HTS_REFERER_MAXSIZE);
@@ -782,6 +908,11 @@ static void wp_args(wp_ctx *c) {
     wp_checked(c, "--pause", StringBuff(v));
   wp_text(c, "MaxRetryAfter", &v);
   wp_trimmed(&v, &t);
+  /* clipped, as the command line clips it */
+  if (wp_number(&t, HTS_MAX_RETRY_AFTER_LIMIT + 1, INT64_MAX)) {
+    StringClear(t);
+    StringSprintf(t, "%d", HTS_MAX_RETRY_AFTER_LIMIT);
+  }
   if (wp_number(&t, 0, HTS_MAX_RETRY_AFTER_LIMIT))
     wp_checked(c, "--max-retry-after", StringBuff(t));
   wp_box(c, "KeepWww");
@@ -813,6 +944,7 @@ static const char *const wp_valued[] = {"-N",
                                         "--assume",
                                         "--sitemap-url",
                                         "--single-file-max-size",
+                                        "--warc-file",
                                         NULL};
 
 /* The flags sent alone, beside the table's and the ladders'. */
@@ -872,15 +1004,25 @@ static hts_boolean wp_flag_known(const char *w) {
   return ok;
 }
 
-/* An option that only passed hts_check_option() is refused here. */
-hts_boolean hts_winprofile_allowed(const char *const *words, size_t n) {
+/* May V follow the option W, one of wp_valued, as its value? */
+static hts_boolean wp_value_follows(const char *w, const char *v) {
+  if (strcmp(w, "-F") == 0)
+    return wp_agent_ok(v);
+  if (strcmp(w, "--warc-file") == 0)
+    return wp_warc_name_ok(v);
+  if (strcmp(w, "--sitemap-url") == 0 && !wp_sitemap_ok(v))
+    return HTS_FALSE;
+  return !wp_is_option(v);
+}
+
+static hts_boolean wp_allowed_clean(const char *const *words, size_t n) {
   size_t i;
 
   for (i = 0; i < n; i++) {
     const char *const w = words[i];
 
     if (wp_in(w, wp_valued, -1)) {
-      if (i + 1 >= n || wp_is_option(words[i + 1]))
+      if (i + 1 >= n || !wp_value_follows(w, words[i + 1]))
         return HTS_FALSE;
       i++;
     } else if (wp_is_option(w)) {
@@ -891,6 +1033,25 @@ hts_boolean hts_winprofile_allowed(const char *const *words, size_t n) {
     }
   }
   return HTS_TRUE;
+}
+
+/* An option that only passed hts_check_option() is refused here. Each word is
+   judged as the command line reads it. */
+hts_boolean hts_winprofile_allowed(const char *const *words, size_t n) {
+  char **clean = (char **) calloct(n + 1, sizeof(char *));
+  hts_boolean ok = clean != NULL;
+  size_t i;
+
+  for (i = 0; ok && i < n; i++) {
+    ok = (clean[i] = strdupt(words[i])) != NULL;
+    if (ok)
+      cmdl_clean_word(clean[i]);
+  }
+  ok = ok && wp_allowed_clean((const char *const *) clean, n);
+  for (i = 0; clean != NULL && i < n; i++)
+    freet(clean[i]);
+  freet(clean);
+  return ok;
 }
 
 HTSEXT_API void hts_winprofile_argv_free(char **argv) {
@@ -914,6 +1075,7 @@ char **hts_winprofile_argv_used(const char *text, size_t len, int *argc,
   memset(&c, 0, sizeof(c));
   c.used = used;
   wp_read_lines(&c, hts_span_at(text, len));
+  wp_legacy(&c);
   wp_compact(&c);
   wp_args(&c);
   n = TypedArraySize(c.words);
