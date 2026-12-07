@@ -1,0 +1,11 @@
+#!/bin/bash
+#
+# hts_abi_check() reports the first public struct whose size differs from the library's.
+
+set -euo pipefail
+
+out=$(httrack -O /dev/null -#test=abicheck)
+test "$out" = "abicheck: OK" || {
+    echo "expected 'abicheck: OK', got: $out" >&2
+    exit 1
+}
