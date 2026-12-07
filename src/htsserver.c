@@ -1749,15 +1749,19 @@ static void load_settings_file(String *fspath, hts_boolean user_ini,
       if (pos) {
         String escline = STRING_EMPTY;
         char listid[16];
+        int box;
 
         *pos++ = '\0';
         /* Keep the command-line path over the saved one. */
         if (user_ini && path_from_cmdline && strcmp(entry, "path") == 0)
           continue;
         /* Only a checkbox: elsewhere zero is the user's value, and
-           emptying it silently restores the wizard default (#1177). */
-        if (pos[0] == '0' && pos[1] == '\0' && ini_key_is_checkbox(entry))
-          *pos = '\0';
+           emptying it silently restores the wizard default (#1177). Any
+           other number ticks it, as WinHTTrack reads it. */
+        if (ini_key_is_checkbox(entry) && sscanf(pos, "%d", &box) == 1) {
+          strcpybuff(listid, box != 0 ? "1" : "");
+          pos = listid;
+        }
         if (ini_key_is_list(entry)) {
           const int id = ini_list_shift(hts_span_of(pos), 1);
 

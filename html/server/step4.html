@@ -129,11 +129,11 @@ ${do:end-if}${do:output-mode:html}
 \
 	${ztest:dos::--long-names=0:--long-names=2:--long-names=0}
 	${test:robots:--robots=0:--robots=0:--robots=1:--robots=2}
-	${test:errpage:--generate-errors:--generate-errors=0}
+	${test:errpage::--generate-errors=0}
 	${test:external:--replace-external}
 	${test:hidepwd:--disable-passwords}
-	${test:hidequery:--include-query-string=1:--include-query-string=0}
-	${test:nopurge:--purge-old=1:--purge-old=0}
+	${test:hidequery::--include-query-string=0}
+	${test:nopurge::--purge-old=0}
 \
 	${ztest:cache:--cache=0:--cache=2}
 	${test:filter::--priority=0:--priority=1:--priority=2:--priority=3:--priority=7}

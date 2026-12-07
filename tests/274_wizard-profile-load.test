@@ -65,6 +65,7 @@ Sitemap=1
 SitemapUrl=http://example.com/s.xml%
 ProxyType=0
 DebugMode=1
+RemoveRateout=2
 EOF
 
 printf '[reloading a project reads its winprofile.ini] ..\t'
@@ -136,6 +137,8 @@ if maxrate is None or maxrate.group(1) != "0":
 # The writer spells a cleared checkbox as 0, which must not come back as a
 # flag. Wacz is the ungated control on the same page.
 want("--debug-headers")
+# WinHTTrack ticks a box for any number but 0.
+want("--host-control=2")
 reject("--warc")
 reject("--replace-external")
 want("--wacz")

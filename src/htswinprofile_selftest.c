@@ -209,8 +209,6 @@ static const char *const wp_full_argv[] = {
     "X-B: 2",
     "-P",
     "socks5://proxy.example:3128",
-    "--cookies-file",
-    "/tmp/c.txt",
     "--pause",
     "1:3",
     "--max-retry-after",
@@ -232,8 +230,6 @@ static const char *const wp_full_argv[] = {
 static const char *const wp_empty_argv[] = {
     "--cache=2",
     "--extended-parsing",
-    "--purge-old=1",
-    "--include-query-string=1",
     "-s2",
     "-u1",
     "--updatehack",
@@ -246,7 +242,6 @@ static const char *const wp_empty_argv[] = {
     "-K0",
     "--keep-alive",
     "--single-log",
-    "--generate-errors",
     "--httpproxy-ftp",
     "-%F",
     "<!-- Mirrored from {url} by HTTrack Website Copier/3.x [XR&CO], {date} "
@@ -308,70 +303,101 @@ static int st_winprofile_argv(httrackp *opt, int argc, char **argv) {
 static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
   static const struct {
     const char *text;
-    const char *has[3]; /* words that must follow each other */
-    const char *hasnt;  /* a word that must be absent */
+    const char *has[3];   /* words that must follow each other */
+    const char *hasnt[2]; /* words that must be absent */
   } cases[] = {
-      {"Near\r\n", {NULL}, "--near"},
-      {"Near=1\r\n", {"--near"}, NULL},
-      {"Ne\tar=1\n", {"--near"}, NULL},
-      {"near=1\n", {NULL}, "--near"},
-      {"Near=0\nNear=1\n", {NULL}, "--near"},
-      {" Near=1\n", {NULL}, "--near"},
-      {"Near=1\r\r\nTest=1", {"--test"}, NULL},
-      {"Near=1\r\r\n\n\nTest=1", {"--near"}, "--test"},
-      {"Near=1\n\t\r\nTest=1\n", {"--near"}, "--test"},
-      {"UserID=-O/etc\n", {NULL}, "-F"},
-      {"UserID=a%0db\n", {NULL}, "-F"},
-      {"Footer=ab%\n", {"-%F", "ab "}, NULL},
-      {"Footer=ab%0\n", {"-%F", "ab "}, NULL},
-      {"Footer=%41%3d%%%0a\n", {"-%F", " =%\n"}, NULL},
-      {"Footer=-x\n", {NULL}, "-%F"},
-      {"CheckType=7\n", {"-u1"}, "-u7"},
-      {"CheckType=-1\n", {"-u1"}, NULL},
-      {"CheckType=\n", {"-u1"}, NULL},
-      {"CheckType=2x\n", {"-u2"}, NULL},
-      {"Travel=99999999999999999999\n", {"-D"}, NULL},
-      {"Build=99\n", {"-N0"}, NULL},
-      {"Build=14\nBuildString=-%h\n", {NULL}, "-N"},
-      {"Proxy=p\nPort=1\nProxyType=9\n", {"-P", "p:1"}, NULL},
-      {"Depth=99999999999999999999\n", {NULL}, "-r99999999999999999999"},
-      {"Depth=3 -O /tmp\n", {NULL}, "-r3 -O /tmp"},
-      {"ParseAll=\n", {"--extended-parsing"}, NULL},
-      {"OtherHeaders=%0a%0a  %0a\n", {NULL}, "-%X"},
-      {"WildCardFilters=+*.png --quiet -r9 www.x.com/ -*.gif\n",
-       {"--quiet", "-r9", "www.x.com/"},
-       NULL},
+      {"Near\r\n", {NULL}, {"--near"}},
+      {"Near=1\r\n", {"--near"}, {NULL}},
+      {"Near=2\r\n", {"--near"}, {NULL}},
+      {"Ne\tar=1\n", {"--near"}, {NULL}},
+      {"near=1\n", {NULL}, {"--near"}},
+      {"Near=0\nNear=1\n", {NULL}, {"--near"}},
+      {" Near=1\n", {NULL}, {"--near"}},
+      {"Near=1\r\r\nTest=1", {"--test"}, {NULL}},
+      {"Near=1\r\r\n\n\nTest=1", {"--near"}, {"--test"}},
+      {"Near=1\n\t\r\nTest=1\n", {"--near"}, {"--test"}},
+      {"UserID=-O/etc\n", {NULL}, {"-F"}},
+      {"UserID=a%0db\n", {NULL}, {"-F"}},
+      {"UserID=a b\n", {"-F", "a b"}, {NULL}},
+      {"Footer=ab%\n", {"-%F", "ab "}, {NULL}},
+      {"Footer=ab%0\n", {"-%F", "ab "}, {NULL}},
+      {"Footer=%41%3d%%\n", {"-%F", " =%"}, {NULL}},
+      {"Footer=a%0ab\n", {NULL}, {"-%F"}},
+      {"Footer=-x\n", {NULL}, {"-%F"}},
+      {"AcceptLanguage=fr%0dX: y\n", {NULL}, {"-%l"}},
+      {"CheckType=7\n", {"-u1"}, {"-u7"}},
+      {"CheckType=-1\n", {"-u1"}, {NULL}},
+      {"CheckType=\n", {"-u1"}, {NULL}},
+      {"CheckType=2x\n", {"-u2"}, {NULL}},
+      {"Travel=99999999999999999999\n", {"-D"}, {NULL}},
+      {"Build=99\n", {"-N0"}, {NULL}},
+      {"Build=14\nBuildString=-%h\n", {NULL}, {"-N"}},
+      {"Proxy=p\nPort=1\nProxyType=9\n", {"-P", "p:1"}, {NULL}},
+      {"Proxy=a -O /x\nPort=1\n", {NULL}, {"-P"}},
+      {"Proxy=p\nPort=1 -O /x\n", {NULL}, {"-P"}},
+      {"MaxOther=1 -O/x\n", {NULL}, {"-m1 -O/x,0"}},
+      {"MaxHtml=1\n", {"-m0,1"}, {NULL}},
+      {"Depth=99999999999999999999\n", {NULL}, {"-r99999999999999999999"}},
+      {"Depth=3 -O /tmp\n", {NULL}, {"-r3 -O /tmp"}},
+      {"ParseAll=\n", {"--extended-parsing"}, {NULL}},
+      {"OtherHeaders=%0a%0a  %0a\n", {NULL}, {"-%X"}},
+      {"OtherHeaders=X-A: 1%0dEvil: 2\n", {NULL}, {"-%X"}},
+      {"CookiesFile=/tmp/c.txt\n", {NULL}, {"--cookies-file"}},
+      {"WildCardFilters=+*.png --quiet www.x.com/ -*.gif\n",
+       {"+*.png", "www.x.com/", "-*.gif"},
+       {"--quiet"}},
+      {"WildCardFilters=+a -V touch$IFS/tmp/PWNED -*.gif\n",
+       {"+a", "-*.gif"},
+       {"-V", "touch$IFS/tmp/PWNED"}},
+      {"WildCardFilters=+a -O /x -*.gif\n", {"+a", "-*.gif"}, {"-O", "/x"}},
+      {"WildCardFilters=+a -qO /x\n", {"+a"}, {"-qO", "/x"}},
+      {"WildCardFilters=+a --bundle-dir /x\n", {"+a"}, {"--bundle-dir", "/x"}},
+      {"WildCardFilters=-%%U +a\n", {"+a"}, {"-%U"}},
+      {"WildCardFilters=-%%W /x.so:f +a\n", {"+a"}, {"-%W", "/x.so:f"}},
+      {"WildCardFilters=-r9 x\n", {"x"}, {"-r9"}},
+      {"WildCardFilters=+a --host-alias x.com=y.com\n",
+       {"+a"},
+       {"--host-alias", "x.com=y.com"}},
       {"WildCardFilters=+a --no-such-flag -*.gif\n",
        {"+a", "-*.gif"},
-       "--no-such-flag"},
+       {"--no-such-flag"}},
       {"WildCardFilters=+a -r99999999999 -*.gif\n",
        {"+a", "-*.gif"},
-       "-r99999999999"},
-      {"WildCardFilters=+a - -*.gif\n", {"+a", "-*.gif"}, NULL},
-      {"WildCardFilters=   +*.png  -*.gif   \n", {"+*.png", "-*.gif"}, NULL},
-      {"WildCardFilters=-r9 x\n", {"-r9", "x"}, NULL},
+       {"-r99999999999"}},
+      {"WildCardFilters=+a - -*.gif\n", {"+a", "-*.gif"}, {"-"}},
+      {"WildCardFilters=   +*.png  -*.gif   \n", {"+*.png", "-*.gif"}, {NULL}},
       {"SingleFile=1\nSingleFileMaxSize= 12abc\n",
        {"--single-file"},
-       "--single-file-max-size"},
+       {"--single-file-max-size"}},
       {"SingleFile=1\nSingleFileMaxSize=0\n",
        {"--single-file"},
-       "--single-file-max-size"},
-      {"SingleFileMaxSize=10\n", {NULL}, "--single-file-max-size"},
-      {"MaxRetryAfter=3601\n", {NULL}, "--max-retry-after"},
-      {"MaxRetryAfter=3600\n", {"--max-retry-after", "3600"}, NULL},
-      {"HostAlias=bad rule\n", {NULL}, "--host-alias"},
-      {"Wacz=1\n", {"--wacz"}, "--warc"},
-      {"RemoveTimeout=1\n", {"--host-control=1"}, NULL},
-      {"RemoveRateout=1\n", {"--host-control=2"}, NULL},
-      {"RemoveTimeout=0\n", {NULL}, "--host-control=0"},
-      {"Log=0\nParseAll=0\n", {"--extended-parsing=0"}, "--single-log"},
-      {"SitemapUrl=http://e/\n", {NULL}, "--sitemap-url"},
-      {"Sitemap=1\nSitemapUrl=-x\n", {"--sitemap"}, "--sitemap-url"},
-      {"AcceptDefault=image=x/y\n", {NULL}, "--accept"},
+       {"--single-file-max-size"}},
+      {"SingleFileMaxSize=10\n", {NULL}, {"--single-file-max-size"}},
+      {"MaxRetryAfter=3601\n", {NULL}, {"--max-retry-after"}},
+      {"MaxRetryAfter=3600\n", {"--max-retry-after", "3600"}, {NULL}},
+      {"HostAlias=bad rule\n", {NULL}, {"--host-alias"}},
+      {"Wacz=1\n", {"--wacz"}, {"--warc"}},
+      {"WarcCdx=1\n", {NULL}, {"--warc-cdx"}},
+      {"RemoveTimeout=1\n", {"--host-control=1"}, {NULL}},
+      {"RemoveRateout=1\n", {"--host-control=2"}, {NULL}},
+      {"RemoveTimeout=0\n", {NULL}, {"--host-control=0"}},
+      {"Log=0\nParseAll=0\n", {"--extended-parsing=0"}, {"--single-log"}},
+      {"NoErrorPages=0\nNoQueryStrings=0\nNoPurgeOldFiles=0\n",
+       {NULL},
+       {"--generate-errors", "--purge-old=1"}},
+      {"HTMLFirst=1\n", {"--priority=7"}, {"-p3"}},
+      {"Dos=2\n", {"-L2"}, {NULL}},
+      {"Dos=3\n", {"-L0"}, {"-L2"}},
+      {"MIMEDefsExt1= php\nMIMEDefsMime1=text/html \n",
+       {"--assume", "php=text/html"},
+       {NULL}},
+      {"SitemapUrl=http://e/\n", {NULL}, {"--sitemap-url"}},
+      {"Sitemap=1\nSitemapUrl=-x\n", {"--sitemap"}, {"--sitemap-url"}},
+      {"AcceptDefault=image=x/y\n", {NULL}, {"--accept"}},
       {"Charset=utf-8\nUserID=\xc3\xa9t\xc3\xa9\xff\n",
        {"-F", "\xc3\xa9t\xc3\xa9\xff"},
-       NULL},
-      {"PauseFiles=abc\n", {NULL}, "--pause"},
+       {NULL}},
+      {"PauseFiles=abc\n", {NULL}, {"--pause"}},
   };
 
   char *big;
@@ -388,7 +414,8 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
     for (k = 0; k < 3 && has[k] != NULL; k++)
       ;
     if ((k != 0 && !wp_holds(words, has, k)) ||
-        (cases[i].hasnt != NULL && wp_holds(words, &cases[i].hasnt, 1))) {
+        (cases[i].hasnt[0] != NULL && wp_has(words, cases[i].hasnt[0])) ||
+        (cases[i].hasnt[1] != NULL && wp_has(words, cases[i].hasnt[1]))) {
       fprintf(stderr, "winprofile-hostile: case %u (%s) failed\n", (unsigned) i,
               cases[i].text);
       hts_winprofile_argv_free(words);
@@ -425,6 +452,15 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
   assertf(words != NULL);
   assertf(!wp_has(words, "-F") && !wp_has(words, "--test") &&
           wp_has(words, "--near"));
+  hts_winprofile_argv_free(words);
+  /* A line keeps exactly 31999 bytes: "+keep9" ends on the last one. */
+  memset(big, ' ', 32100);
+  memcpy(big, "WildCardFilters=", 16);
+  memcpy(big + 31999 - 6, "+keep9", 6);
+  memcpy(big + 32000, "+lost\n", 6);
+  words = hts_winprofile_argv(big, 32100, NULL);
+  assertf(words != NULL);
+  assertf(wp_has(words, "+keep9") && !wp_has(words, "+lost"));
   hts_winprofile_argv_free(words);
   freet(big);
   printf("winprofile-hostile self-test OK, %u cases\n",
