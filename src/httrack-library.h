@@ -108,7 +108,8 @@ typedef struct hts_stat_struct hts_stat_struct;
 
 /** Assertion/error handler. Receives the failed expression text, source file,
     and line. The strings are valid only for the duration of the call; do not
-    retain them. */
+    retain them. The process aborts when the handler returns, and leaving it by
+    longjmp leaves the engine damaged, so it may only report, not resume. */
 #ifndef HTS_DEF_FWSTRUCT_htsErrorCallback
 #define HTS_DEF_FWSTRUCT_htsErrorCallback
 typedef void (*htsErrorCallback)(const char *msg, const char *file, int line);
