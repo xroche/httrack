@@ -107,6 +107,17 @@ static hts_boolean ftp_workers_live(void) {
   return live;
 }
 
+hts_boolean ftp_workers_hold(const httrackp *opt) {
+  const FTPDownloadStruct *worker;
+  hts_boolean held = HTS_FALSE;
+
+  hts_mutexlock(&ftp_workers_mutex);
+  for (worker = ftp_workers; worker != NULL && !held; worker = worker->pNext)
+    held = worker->pOpt == opt;
+  hts_mutexrelease(&ftp_workers_mutex);
+  return held;
+}
+
 void ftp_stop_workers(void) {
   int wait;
 
@@ -696,6 +707,81 @@ int ftp_scratch_selftests(httrackp *opt) {
     err++;
   }
   freet(back);
+  return err;
+}
+
+/* Hands the slot back after a delay, as a worker ending late would. */
+static void ftp_wait_stopped_late(void *pP) {
+  Sleep(100);
+  ftp_worker_release((FTPDownloadStruct *) pP, NULL);
+}
+
+/* An ended opt with a worker registered on it, but no thread behind it. */
+static FTPDownloadStruct *ftp_wait_stopped_fake(httrackp *opt,
+                                                lien_back *slot) {
+  FTPDownloadStruct *const worker = calloct(1, sizeof(*worker));
+
+  assertf(worker != NULL);
+  slot->status = STATUS_FTP_TRANSFER;
+  worker->pBack = slot;
+  worker->pOpt = opt;
+  ftp_worker_register(worker);
+  return worker;
+}
+
+/* See htsftp.h. */
+int ftp_wait_stopped_selftests(void) {
+  httrackp *const opt = hts_create_opt();
+  httrackp *const other = hts_create_opt();
+  lien_back slot;
+  FTPDownloadStruct *worker;
+  int err = 0;
+
+  memset(&slot, 0, sizeof(slot));
+  if (hts_wait_stopped(opt, 50)) {
+    fprintf(stderr, "wait-stopped-selftest: a mirror that never ended counts "
+                    "as stopped\n");
+    err++;
+  }
+  hts_mutexlock(&opt->state.lock);
+  opt->state.is_ended = 1;
+  hts_mutexrelease(&opt->state.lock);
+  if (!hts_wait_stopped(opt, 0)) {
+    fprintf(stderr, "wait-stopped-selftest: an ended mirror with no worker "
+                    "does not count as stopped\n");
+    err++;
+  }
+  if (!hts_wait_stopped(NULL, 0)) {
+    fprintf(stderr, "wait-stopped-selftest: a NULL opt does not count as "
+                    "stopped\n");
+    err++;
+  }
+
+  worker = ftp_wait_stopped_fake(opt, &slot);
+  if (hts_wait_stopped(opt, 50)) {
+    fprintf(stderr, "wait-stopped-selftest: stopped while an FTP worker still "
+                    "reads opt\n");
+    err++;
+  }
+  worker->pOpt = other;
+  if (!hts_wait_stopped(opt, 0)) {
+    fprintf(stderr, "wait-stopped-selftest: another opt's FTP worker blocks "
+                    "this one\n");
+    err++;
+  }
+  worker->pOpt = opt;
+  if (hts_newthread_checked(ftp_wait_stopped_late, worker) != 0) {
+    ftp_worker_release(worker, NULL);
+    fprintf(stderr, "wait-stopped-selftest: cannot spawn a worker\n");
+    err++;
+  } else if (!hts_wait_stopped(opt, 60000)) {
+    fprintf(stderr, "wait-stopped-selftest: still waiting after the last "
+                    "worker left\n");
+    err++;
+  }
+  htsthread_wait();
+  hts_free_opt(other);
+  hts_free_opt(opt);
   return err;
 }
 

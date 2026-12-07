@@ -1,0 +1,10 @@
+#!/bin/bash
+#
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# hts_wait_stopped() holds an ended opt while its own FTP worker runs.
+assert_selftest "wait-stopped-selftest: OK" waitstopped

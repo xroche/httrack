@@ -475,7 +475,9 @@ static int st_transfers(httrackp *opt, int argc, char **argv) {
   /* the public call: refused arguments, then the copy the first call enables */
   ST_FAIL_IF(err, hts_get_transfers(NULL, NULL, 0, sizeof(*xfer)) != -1);
   ST_FAIL_IF(err, hts_get_transfers(opt, NULL, 1, sizeof(*xfer)) != -1);
-  ST_FAIL_IF(err, hts_get_transfers(opt, xfer, 1, sizeof(*xfer) - 1) != -1);
+  /* the first published row ends at chunk_size */
+  ST_FAIL_IF(err, hts_get_transfers(opt, xfer, 1,
+                                    offsetof(hts_transfer, id) - 1) != -1);
   ST_FAIL_IF(err, opt->transfers != NULL);
   back_transfers_publish(opt, sback, 3); /* off: nothing to publish to */
   ST_FAIL_IF(err, hts_get_transfers(opt, NULL, 0, sizeof(*xfer)) != 0);
@@ -491,6 +493,15 @@ static int st_transfers(httrackp *opt, int argc, char **argv) {
   ST_FAIL_IF(err, !st_transfers_all(big[0].extra, sizeof(big[0].extra), 0));
   ST_FAIL_IF(err, !st_transfers_all(big[1].extra, sizeof(big[1].extra), 0));
   ST_FAIL_IF(err, !st_transfers_all(&big[2], sizeof(big[2]), 'X'));
+  /* an older caller's narrower rows get no id */
+  memset(big, 'X', sizeof(big));
+  ST_FAIL_IF(err, hts_get_transfers(opt, &big[0].t, 1,
+                                    offsetof(hts_transfer, id)) != 3);
+  ST_FAIL_IF(err, big[0].t.struct_size != offsetof(hts_transfer, id));
+  ST_FAIL_IF(err, big[0].t.slot != 3 || big[0].t.chunk_size != 0);
+  ST_FAIL_IF(err, !st_transfers_all(
+                      (const char *) &big[0].t + offsetof(hts_transfer, id),
+                      sizeof(big) - offsetof(hts_transfer, id), 'X'));
   /* the mirror's end empties it */
   back_transfers_publish(opt, NULL, -1);
   ST_FAIL_IF(err, HTS_GET_TRANSFERS(opt, xfer, 1) != 0);
@@ -503,6 +514,134 @@ static int st_transfers(httrackp *opt, int argc, char **argv) {
   back_free(&sback);
   if (!err)
     printf("transfers: OK\n");
+  return err;
+}
+
+/* Take a free slot for a transfer in flight, as back_add() does. */
+static int st_cancel_take(struct_back *sback, const char *fil) {
+  const int p = back_search_quick(sback);
+
+  assertf(p >= 0);
+  st_transfers_slot(&sback->lnk[p], STATUS_TRANSFER, fil);
+  return p;
+}
+
+/* Is slot p cancelled, rather than still in flight? */
+static hts_boolean st_cancel_done(const struct_back *sback, int p) {
+  const lien_back *const b = &sback->lnk[p];
+
+  return b->status == STATUS_READY && b->r.statuscode == STATUSCODE_INVALID &&
+         strcmp(b->r.msg, "Cancelled by User") == 0;
+}
+
+/* hts_cancel_transfer(): it cancels the row's transfer and no other, refuses
+   a row the last tick did not show or a full queue, and leaves alone a slot
+   taken again since the row was read. */
+static int st_canceltransfer(httrackp *opt, int argc, char **argv) {
+  struct_back *sback = back_new(opt, 2);
+  hts_transfer rows[2];
+  unsigned int id_a, id_b, stale, old_id;
+  int a, b, i, err = 0;
+
+  (void) argc;
+  (void) argv;
+  if (sback == NULL) {
+    printf("canceltransfer: SKIP (no slot table)\n");
+    return 77;
+  }
+  /* an earlier mirror on this opt: its ids must not come back */
+  ST_FAIL_IF(err, st_cancel_take(sback, "/old") != 0);
+  old_id = sback->ids[0];
+  for (i = 0; i < sback->count; i++)
+    sback->lnk[i].status = STATUS_FREE;
+  back_free(&sback);
+
+  /* one slot past the queue, to fill it */
+  sback = back_new(opt, 65);
+  if (sback == NULL) {
+    printf("canceltransfer: SKIP (no slot table)\n");
+    return 77;
+  }
+  a = st_cancel_take(sback, "/a");
+  b = st_cancel_take(sback, "/b");
+  id_a = sback->ids[a];
+  id_b = sback->ids[b];
+  ST_FAIL_IF(err, id_a == 0 || id_b == 0 || id_a == id_b);
+  ST_FAIL_IF(err, a != 0 || id_a == old_id);
+
+  /* nothing is shown before the copy is on */
+  ST_FAIL_IF(err, hts_cancel_transfer(opt, a, id_a));
+  ST_FAIL_IF(err, HTS_GET_TRANSFERS(opt, rows, 2) != 0);
+  back_transfers_publish(opt, sback, -1);
+  ST_FAIL_IF(err, HTS_GET_TRANSFERS(opt, rows, 2) != 2);
+  ST_FAIL_IF(err, rows[0].slot != a || rows[0].id != id_a);
+  ST_FAIL_IF(err, rows[1].slot != b || rows[1].id != id_b);
+
+  ST_FAIL_IF(err, hts_cancel_transfer(NULL, a, id_a));
+  ST_FAIL_IF(err, hts_cancel_transfer(opt, a, 0));
+  ST_FAIL_IF(err, hts_cancel_transfer(opt, a, id_b));
+  ST_FAIL_IF(err, hts_cancel_transfer(opt, -1, id_a));
+  ST_FAIL_IF(err, hts_cancel_transfer(opt, b + 1, id_a));
+  ST_FAIL_IF(err, hts_cancel_transfer(opt, a, old_id));
+
+  /* two transfers at once: only the one asked for stops */
+  ST_FAIL_IF(err, !hts_cancel_transfer(opt, a, id_a));
+  ST_FAIL_IF(err, !hts_cancel_transfer(opt, a, id_a)); /* queued once */
+  ST_FAIL_IF(err, st_cancel_done(sback, a));           /* not before a tick */
+  back_transfers_cancel(opt, sback);
+  ST_FAIL_IF(err, !st_cancel_done(sback, a));
+  ST_FAIL_IF(err, sback->lnk[b].status != STATUS_TRANSFER);
+
+  /* b ends and its slot is taken again before the engine's next tick */
+  ST_FAIL_IF(err, !hts_cancel_transfer(opt, b, id_b));
+  sback->lnk[b].status = STATUS_FREE;
+  ST_FAIL_IF(err, st_cancel_take(sback, "/b2") != b);
+  stale = id_b;
+  ST_FAIL_IF(err, sback->ids[b] == stale);
+  back_transfers_cancel(opt, sback);
+  ST_FAIL_IF(err, sback->lnk[b].status != STATUS_TRANSFER);
+
+  /* b ends with its socket kept alive, which a new transfer then takes */
+  back_transfers_publish(opt, sback, -1);
+  ST_FAIL_IF(err, !hts_cancel_transfer(opt, b, sback->ids[b]));
+  stale = sback->ids[b];
+  for (i = 0; i < sback->count; i++) {
+    if (sback->lnk[i].status == STATUS_FREE)
+      (void) st_cancel_take(sback, "/full");
+  }
+  sback->lnk[b].status = STATUS_ALIVE;
+  ST_FAIL_IF(err, back_search(opt, sback) != b);
+  st_transfers_slot(&sback->lnk[b], STATUS_TRANSFER, "/b3");
+  ST_FAIL_IF(err, sback->ids[b] == stale);
+  back_transfers_cancel(opt, sback);
+  ST_FAIL_IF(err, sback->lnk[b].status != STATUS_TRANSFER);
+
+  /* the queue holds 64 requests and refuses the next; a repeat takes none */
+  sback->lnk[a].status = STATUS_FREE;
+  (void) st_cancel_take(sback, "/q");
+  back_transfers_publish(opt, sback, -1);
+  for (i = 0; i < 64; i++) {
+    ST_FAIL_IF(err, !hts_cancel_transfer(opt, i, sback->ids[i]));
+    ST_FAIL_IF(err, !hts_cancel_transfer(opt, i, sback->ids[i]));
+  }
+  ST_FAIL_IF(err, hts_cancel_transfer(opt, i, sback->ids[i]));
+  back_transfers_cancel(opt, sback);
+  for (i = 0; i < 64; i++)
+    ST_FAIL_IF(err, !st_cancel_done(sback, i));
+  ST_FAIL_IF(err, sback->lnk[i].status != STATUS_TRANSFER);
+
+  /* the mirror's end drops what is still queued */
+  ST_FAIL_IF(err, !hts_cancel_transfer(opt, i, sback->ids[i]));
+  back_transfers_publish(opt, NULL, -1);
+  back_transfers_cancel(opt, sback);
+  ST_FAIL_IF(err, sback->lnk[i].status != STATUS_TRANSFER);
+
+  back_transfers_free(opt);
+  for (i = 0; i < sback->count; i++)
+    sback->lnk[i].status = STATUS_FREE;
+  back_free(&sback);
+  if (!err)
+    printf("canceltransfer: OK\n");
   return err;
 }
 
@@ -2756,6 +2895,10 @@ static int st_ftphandoff(httrackp *opt, int argc, char **argv) {
   return st_verdict("ftp-handoff-selftest", err);
 }
 
+static int st_waitstopped(httrackp *opt, int argc, char **argv) {
+  return st_verdict("wait-stopped-selftest", ftp_wait_stopped_selftests());
+}
+
 static int st_ftpscratch(httrackp *opt, int argc, char **argv) {
   return st_verdict("ftp-scratch-selftest", ftp_scratch_selftests(opt));
 }
@@ -4005,6 +4148,9 @@ const struct selftest_entry selftests_back[] = {
      st_ftphandoff},
     {"ftpscratch", "", "the FTP worker code takes no rotating buffer of opt",
      st_ftpscratch},
+    {"waitstopped", "",
+     "hts_wait_stopped() waits for the mirror and its own FTP workers only",
+     st_waitstopped},
     {"backnew", "",
      "a backing table too big to allocate is a NULL, not an abort", st_backnew},
     {"recordoom", "",
@@ -4058,6 +4204,9 @@ const struct selftest_entry selftests_back[] = {
     {"transfers", "",
      "hts_get_transfers() maps each slot status and keeps the slot order",
      st_transfers},
+    {"canceltransfer", "",
+     "hts_cancel_transfer() stops the row's transfer, never a reused slot",
+     st_canceltransfer},
     {"statsrows", "",
      "the progress rows survive an empty table and show a known size of 0",
      st_statsrows},

@@ -47,7 +47,8 @@ Please visit our Website: http://www.httrack.com
  * Threading: hts_main2() blocks the calling thread. hts_request_stop(),
  * hts_has_stopped() and hts_get_transfers() are safe to call for the same opt
  * from another thread while the mirror runs. hts_free_opt() must not run until
- * hts_has_stopped() is true. Do not call hts_get_transfers() during or after
+ * hts_has_stopped() is true, which hts_wait_stopped() waits for with a
+ * timeout. Do not call hts_get_transfers() during or after
  * hts_free_opt().
  *
  * Most of the rest is shared utility code: URL escaping and normalization,
@@ -163,7 +164,9 @@ HTSEXT_API int hts_init(void);
     the engine. A later hts_init() sets it up again. Always returns 1. */
 HTSEXT_API int hts_uninit(void);
 
-/** Block until every worker spawned by hts_newthread() has finished. */
+/** Block until every worker spawned by hts_newthread() has finished, including
+    the calling thread, if hts_newthread() started it. hts_wait_stopped() waits
+    per opt. */
 HTSEXT_API void htsthread_wait(void);
 
 /* Main functions */
@@ -258,6 +261,8 @@ typedef struct hts_transfer {
   hts_boolean test_mode;    /**< Is this a link test that sends only a HEAD? */
   hts_boolean head_request; /**< Was the request a HEAD? */
   LLint chunk_size;         /**< size of the chunk being read */
+  unsigned int id; /**< the transfer's id, new each time a slot is taken, for
+                        hts_cancel_transfer() */
 } hts_transfer;
 
 /** Copy the active transfers of the mirror running on @p opt into @p out.
@@ -281,6 +286,19 @@ hts_get_transfers(httrackp *opt, hts_transfer *out, size_t n, size_t elem_size);
 /** hts_get_transfers() with the element size taken from @p out. */
 #define HTS_GET_TRANSFERS(opt, out, n)                                         \
   hts_get_transfers((opt), (out), (n), sizeof(*(out)))
+
+/** Ask the engine to cancel the transfer a hts_get_transfers() row shows, by
+    the row's @p slot and @p id. Any thread may call this. The engine acts at
+    its next tick. It cancels only if the slot still holds that transfer, so a
+    slot reused since the row was read is left alone. A cancelled file is
+    given up as an error.
+    @return HTS_TRUE means the cancel is queued, not done: the engine still
+    skips it if the transfer ends first. It returns HTS_FALSE for a NULL
+    @p opt, a slot and id that no row of the last tick shows, or a full queue.
+ */
+HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_cancel_transfer(httrackp *opt,
+                                                            int slot,
+                                                            unsigned int id);
 
 /** Running mirror statistics, one block per process, so two mirrors at once
     overwrite each other's numbers. The engine's threads write it with no lock,
@@ -650,7 +668,8 @@ HTSEXT_API int hts_request_stop(httrackp *opt, hts_boolean keep_resume);
     @p url must be the file's local save path (lien_back.url_sav, as the loop
     callback's back[] shows it), not its URL. It is matched byte for byte, and
     a path matching no transfer is logged and ignored. Copied internally;
-    thread-safe. @return the underlying push result. */
+    thread-safe. hts_cancel_transfer() cancels by row instead.
+    @return the underlying push result. */
 HTSEXT_API int hts_cancel_file_push(httrackp *opt, const char *url);
 
 /** Cancel the in-progress link-testing phase. Effective only while a test runs.
@@ -664,6 +683,15 @@ HTSEXT_API void hts_cancel_parsing(httrackp *opt);
 /** Nonzero once the mirror has fully ended. Read under the engine state lock,
    so safe to poll from another thread. Wait for this before hts_free_opt(). */
 HTSEXT_API hts_boolean hts_has_stopped(httrackp *opt);
+
+/** Wait up to @p timeout_ms milliseconds for the mirror on @p opt to end: 0
+   checks once, and a negative value waits forever. HTS_TRUE means hts_main2()
+   has finished on @p opt and no engine thread still reads it, so the caller
+   may hts_free_opt() it at once. HTS_TRUE for a NULL @p opt. Call it only once
+   hts_main2() has started on @p opt, or a negative timeout never returns.
+   Never call it from this mirror's own callbacks, which would deadlock. */
+HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_wait_stopped(httrackp *opt,
+                                                         int timeout_ms);
 
 /** Was a stop asked for the mirror on @p opt? HTS_TRUE once hts_request_stop()
    ran or a callback returned 0. hts_is_exiting() misses a plain

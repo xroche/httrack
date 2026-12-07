@@ -3811,6 +3811,23 @@ HTSEXT_API hts_boolean hts_has_stopped(httrackp *opt) {
   return ended;
 }
 
+HTSEXT_API hts_boolean hts_wait_stopped(httrackp *opt, int timeout_ms) {
+  const hts_mono start = hts_mono_now();
+
+  if (opt == NULL)
+    return HTS_TRUE;
+  for (;;) {
+    const hts_mono now = hts_mono_now();
+
+    /* Backstop: hts_main2() stops the FTP workers before it sets is_ended. */
+    if (hts_has_stopped(opt) && !ftp_workers_hold(opt))
+      return HTS_TRUE;
+    if (timeout_ms >= 0 && hts_mono_diff_ms(now, start) >= timeout_ms)
+      return HTS_FALSE;
+    Sleep(10);
+  }
+}
+
 HTSEXT_API hts_tristate hts_mirror_completed(httrackp *opt) {
   hts_tristate completed;
   hts_mutexlock(&opt->state.lock);

@@ -40,6 +40,7 @@ hts_bundle_names_in_use_checked
 hts_cancel_file_push
 hts_cancel_parsing
 hts_cancel_test
+hts_cancel_transfer
 hts_convertStringToUTF8
 hts_cookies_file_verdict
 hts_create_opt
@@ -106,6 +107,7 @@ hts_stop_requested
 hts_strdup
 hts_uninit
 hts_version
+hts_wait_stopped
 hts_wizard_host_scope
 htsthread_wait
 htsthread_wait_n
