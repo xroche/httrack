@@ -55,10 +55,10 @@ BOXES = [
     # sit one box out of step with their labels (#1324).
     ("parseall", "Near", "--near", None),
     ("link", "Test", "--test", None),
-    ("testall", "ParseAll", "--extended-parsing", None),
+    ("testall", "ParseAll", "--extended-parsing", "--extended-parsing=0"),
     # htmlfirst emits --priority=7, which the scan-priority list also emits.
     ("htmlfirst", "HTMLFirst", None, None),
-    ("cache", "Cache", None, "--cache=0"),
+    ("cache", "Cache", "--cache=2", "--cache=0"),
     ("cache2", "StoreAllInCache", "--store-all-in-cache", None),
     ("errpage", "NoErrorPages", "--generate-errors=0", None),
     ("external", "NoExternalPages", "--replace-external", None),
@@ -66,7 +66,7 @@ BOXES = [
     ("hidequery", "NoQueryStrings", "--include-query-string=0", None),
     ("nopurge", "NoPurgeOldFiles", "--purge-old=0", None),
     ("windebug", "DebugMode", "--debug-headers", None),
-    ("ka", "KeepAlive", "--keep-alive", None),
+    ("ka", "KeepAlive", "--keep-alive", "--keep-alive=0"),
     ("remt", "RemoveTimeout", "--host-control=1", None),
     ("rems", "RemoveRateout", "--host-control=2", None),
     ("cookies", "Cookies", None, "--cookies=0"),
@@ -84,7 +84,7 @@ BOXES = [
     ("wacz", "Wacz", "--wacz", None),
     ("changes", "Changes", "--changes", None),
     ("norecatch", "NoRecatch", "--do-not-recatch", None),
-    ("logf", "Log", "--single-log", None),
+    ("logf", "Log", "--single-log", "--do-not-log"),
     ("index", "Index", None, "--index=0"),
     ("index2", "WordIndex", "--search-index", "--search-index=0"),
     ("ftpprox", "UseHTTPProxyForFTP", "--httpproxy-ftp", None),
@@ -93,7 +93,7 @@ BOXES = [
 
 # Gated boxes (ini_gated_values[] in htsserver.c): each needs its gate set, or
 # its own state decides nothing.
-GATED_BY = {"warccdx": "warc"}
+GATED_BY = {"warccdx": "warc", "wacz": "warc"}
 GATES = sorted(set(GATED_BY.values()))
 
 for field, key, when_set, when_clear in BOXES:
@@ -118,6 +118,13 @@ for field, key, when_set, when_clear in BOXES:
               "%s draws %s box" % (label, "a ticked" if value else "an empty"))
 missing = sorted(set(page_of) - set(b[0] for b in BOXES))
 check(not missing, "every checkbox is exercised (missing %s)" % missing)
+
+# Both host boxes add into one --host-control, as WinHTTrack's -H does.
+cmd = textarea(s.post("step4.html", [("remt", "on"), ("rems", "on")]),
+               "command").split()
+check("--host-control=3" in cmd and "--host-control=1" not in cmd
+      and "--host-control=2" not in cmd, "remt and rems set emit --host-control=3")
+s.post("step4.html", [("remt", ""), ("rems", "")])
 
 # Both orders pin that the body loop keeps the last of two same-named values.
 cmd = textarea(s.post("step4.html", [("cookies", ""), ("cookies", "on")]),

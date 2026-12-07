@@ -32,7 +32,7 @@ Please visit our Website: http://www.httrack.com
 
 /* The order and the flags follow WinHTTrack's compute_options() and lance()
    (httrack-windows, WinHTTrack/Shell.cpp). A checkbox takes its flags from
-   winprofile-keys.tsv unless a call below names WinHTTrack's own. */
+   winprofile-keys.tsv. */
 
 #include "htswinprofile.h"
 
@@ -59,6 +59,7 @@ typedef struct {
   char *raw[WINPROFILE_KEY_COUNT]; /* first value of each key, still escaped */
   char *charset;
   hts_boolean *used;
+  hts_boolean merged[WINPROFILE_KEY_COUNT]; /* sent with a composed box */
   wp_words words;
   hts_boolean failed;
 } wp_ctx;
@@ -103,7 +104,7 @@ static void wp_store(wp_ctx *c, hts_span line) {
 }
 
 /* Split the text as linput() would: CR, TAB and FF dropped, a NUL ending the
-   line, and the bytes past WP_LINE_MAX lost. */
+   line, and the bytes past WP_LINE_MAX lost. An empty line ends the file. */
 static void wp_read_lines(wp_ctx *c, hts_span rest) {
   String line = STRING_EMPTY;
 
@@ -120,6 +121,8 @@ static void wp_read_lines(wp_ctx *c, hts_span rest) {
           StringLength(line) < WP_LINE_MAX)
         StringAddchar(line, ch);
     }
+    if (StringLength(line) == 0)
+      break;
     wp_store(c, hts_span_at(StringBuff(line), StringLength(line)));
   }
   StringFree(line);
@@ -313,21 +316,73 @@ static void wp_checked(wp_ctx *c, const char *opt, const char *v) {
   StringFree(w);
 }
 
-/* Push the flag for KEY's box. ON or OFF, when not NULL, is WinHTTrack's flag
-   where the table states another. Returns whether the box is set. */
-static hts_boolean wp_box(wp_ctx *c, const char *key, const char *on,
-                          const char *off) {
+/* Split a "--opt=N" FLAG into "--opt=" and N; FALSE for any other shape. */
+static hts_boolean wp_numeric_flag(const char *flag, hts_span *opt, int *n) {
+  const char *const eq = strchr(flag, '=');
+  const char *p;
+
+  if (eq == NULL || eq[1] == '\0')
+    return HTS_FALSE;
+  for (p = eq + 1; *p != '\0'; p++)
+    if (!hts_isdigit((unsigned char) *p))
+      return HTS_FALSE;
+  *opt = hts_span_between(flag, eq + 1);
+  *n = wp_parse_int(eq + 1, 0);
+  return HTS_TRUE;
+}
+
+/* Push the flag for KEY's box, and return whether the box is set. A set box
+   whose composed boxes name the same "--opt=N" sends one flag for them all,
+   their N added, since a second one would replace the first. */
+static hts_boolean wp_box(wp_ctx *c, const char *key) {
   const hts_boolean set = wp_int(c, key) != 0;
   const int row = wp_find(hts_span_of(key));
   const char *flag;
+  hts_span opt, peers, peer;
+  int sum;
 
-  if (row < 0)
-    return HTS_FALSE;
-  flag = set ? (on != NULL ? on : winprofile_keys[row].flag_on)
-             : (off != NULL ? off : winprofile_keys[row].flag_off);
-  if (flag[0] != '\0')
+  if (row < 0 || c->merged[row])
+    return set;
+  flag = set ? winprofile_keys[row].flag_on : winprofile_keys[row].flag_off;
+  if (flag[0] == '\0')
+    return set;
+  if (!set || !wp_numeric_flag(flag, &opt, &sum)) {
     (void) !wp_opt(c, flag);
+    return set;
+  }
+  peers = hts_span_of(winprofile_keys[row].composed_with);
+  while (hts_span_next_in(&peers, ',', &peer)) {
+    const int p = wp_find(peer);
+    hts_span popt;
+    int n;
+
+    if (p >= 0 && strcmp(winprofile_keys[p].kind, "checkbox") == 0 &&
+        wp_numeric_flag(winprofile_keys[p].flag_on, &popt, &n) &&
+        hts_span_eq(opt, popt)) {
+      c->merged[p] = HTS_TRUE;
+      if (wp_int(c, winprofile_keys[p].key) != 0 && n <= INT_MAX - sum)
+        sum += n;
+    }
+  }
+  {
+    String w = STRING_EMPTY, num = STRING_EMPTY;
+
+    StringCopySpan(&w, opt);
+    StringSprintf(num, "%d", sum);
+    StringCat(w, StringBuff(num));
+    (void) !wp_opt(c, StringBuff(w));
+    StringFree(w);
+    StringFree(num);
+  }
   return set;
+}
+
+/* Push KEY's box only when its GATE box is set, as WinHTTrack nests it. */
+static void wp_gated_box(wp_ctx *c, const char *key, hts_boolean gate) {
+  if (gate)
+    (void) !wp_box(c, key);
+  else
+    (void) wp_int(c, key);
 }
 
 /* Push the INDEX-th of the N FLAGS, nothing when it has none or it is empty. */
@@ -359,15 +414,10 @@ static hts_boolean wp_digits(const String *s) {
 /* The WARC group, the sitemap and single-file, each gated by its box. */
 static void wp_gated(wp_ctx *c) {
   String v = STRING_EMPTY, t = STRING_EMPTY;
-  /* WinHTTrack nests Wacz under the WARC box, so Wacz needs Warc set. */
-  const hts_boolean warc = wp_box(c, "Warc", NULL, NULL);
-  const hts_boolean cdx = wp_int(c, "WarcCdx") != 0;
-  const hts_boolean wacz = wp_int(c, "Wacz") != 0;
+  const hts_boolean warc = wp_box(c, "Warc");
 
-  if (warc && cdx)
-    (void) !wp_opt(c, "--warc-cdx");
-  if (warc && wacz)
-    (void) !wp_opt(c, "--wacz");
+  wp_gated_box(c, "WarcCdx", warc);
+  wp_gated_box(c, "Wacz", warc);
 
   wp_text(c, "SitemapUrl", &v);
   wp_trimmed(&v, &t);
@@ -498,10 +548,9 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
       if (StringLength(rule) < HTS_URLMAXSIZE &&
           hts_host_alias_rule_ok(StringBuff(rule)) && wp_opt(c, "--host-alias"))
         wp_word(c, StringBuff(rule));
-    } else if ((StringSub(rule, 0) == '+' || StringSub(rule, 0) == '-') &&
-               !hts_rule_would_be_read_as_opt(StringBuff(rule)) &&
-               StringLength(rule) < HTS_CDLMAXSIZE) {
-      /* Only filter rules: an option here would bypass every check above. */
+    } else if (StringLength(rule) < HTS_CDLMAXSIZE &&
+               hts_check_option(StringBuff(rule)) == HTS_LIVE_OK) {
+      /* WinHTTrack passes the options and URLs typed here through too. */
       wp_word(c, StringBuff(rule));
     }
   }
@@ -550,31 +599,31 @@ static void wp_compact(wp_ctx *c) {
   static const char *const travel2[] = {"-a", "-d", "-l", "-e"};
   static const char *const links[] = {"-K0", "-K", "-K3", "-K4"};
   String v = STRING_EMPTY, w = STRING_EMPTY;
-  int dos, buildno, primary, other, host;
+  int dos, buildno, primary, other;
   hts_boolean htmlfirst;
 
   wp_glued(c, "-r", "Depth");
   wp_glued(c, "-%e", "ExtDepth");
-  (void) !wp_box(c, "Cache", "-C2", NULL);
-  (void) !wp_box(c, "NoRecatch", NULL, NULL);
-  (void) !wp_box(c, "Test", NULL, NULL);
-  (void) !wp_box(c, "ParseAll", NULL, "-%P0");
-  (void) !wp_box(c, "Near", NULL, NULL);
-  (void) !wp_box(c, "NoExternalPages", NULL, NULL);
-  (void) !wp_box(c, "NoPurgeOldFiles", NULL, NULL);
-  (void) !wp_box(c, "NoPwdInPages", NULL, NULL);
-  (void) !wp_box(c, "NoQueryStrings", NULL, NULL);
+  (void) !wp_box(c, "Cache");
+  (void) !wp_box(c, "NoRecatch");
+  (void) !wp_box(c, "Test");
+  (void) !wp_box(c, "ParseAll");
+  (void) !wp_box(c, "Near");
+  (void) !wp_box(c, "NoExternalPages");
+  (void) !wp_box(c, "NoPurgeOldFiles");
+  (void) !wp_box(c, "NoPwdInPages");
+  (void) !wp_box(c, "NoQueryStrings");
   wp_ladder(c, wp_int(c, "FollowRobotsTxt"), robots, 3);
-  (void) !wp_box(c, "Cookies", NULL, NULL);
+  (void) !wp_box(c, "Cookies");
   wp_ladder(c, wp_int(c, "CheckType"), checktype, 3);
-  (void) !wp_box(c, "ParseJava", NULL, NULL);
-  (void) !wp_box(c, "StoreAllInCache", NULL, NULL);
+  (void) !wp_box(c, "ParseJava");
+  (void) !wp_box(c, "StoreAllInCache");
   wp_ladder(c, wp_int(c, "LogType"), logtype, 3);
-  (void) !wp_box(c, "DebugMode", "-%H", NULL);
-  (void) !wp_box(c, "HTTP10", NULL, NULL);
-  (void) !wp_box(c, "TolerantRequests", NULL, NULL);
-  (void) !wp_box(c, "UpdateHack", NULL, NULL);
-  (void) !wp_box(c, "URLHack", NULL, NULL);
+  (void) !wp_box(c, "DebugMode");
+  (void) !wp_box(c, "HTTP10");
+  (void) !wp_box(c, "TolerantRequests");
+  (void) !wp_box(c, "UpdateHack");
+  (void) !wp_box(c, "URLHack");
 
   buildno = wp_int(c, "Build");
   wp_text(c, "BuildString", &v);
@@ -587,11 +636,10 @@ static void wp_compact(wp_ctx *c) {
     (void) !wp_opt(c, "-L0");
   else if ((dos & 2) != 0)
     (void) !wp_opt(c, "-L2");
-  (void) !wp_box(c, "Index", NULL, NULL);
-  (void) !wp_box(c, "WordIndex", NULL, NULL);
-  /* WinHTTrack sends -%M, which turns on MHT output, so the table wins. */
-  (void) !wp_box(c, "MailIndex", NULL, NULL);
-  htmlfirst = wp_box(c, "HTMLFirst", NULL, NULL);
+  (void) !wp_box(c, "Index");
+  (void) !wp_box(c, "WordIndex");
+  (void) !wp_box(c, "MailIndex");
+  htmlfirst = wp_box(c, "HTMLFirst");
   primary = wp_int(c, "PrimaryScan");
   if (!(primary == 3 && htmlfirst))
     wp_ladder(c, primary, scan, 5);
@@ -614,20 +662,16 @@ static void wp_compact(wp_ctx *c) {
   wp_glued(c, "-T", "TimeOut");
   wp_glued(c, "-J", "RateOut");
   wp_glued(c, "-R", "Retry");
-  /* One -H with both bits, where the table names a flag per box. */
-  host = (wp_int(c, "RemoveTimeout") != 0 ? 1 : 0) +
-         (wp_int(c, "RemoveRateout") != 0 ? 2 : 0);
-  StringClear(w);
-  StringSprintf(w, "-H%d", host);
-  (void) !wp_opt(c, StringBuff(w));
-  (void) !wp_box(c, "KeepAlive", NULL, "-%k0");
-  (void) !wp_box(c, "Log", NULL, "-Q");
-  (void) !wp_box(c, "NoErrorPages", NULL, NULL);
+  (void) !wp_box(c, "RemoveTimeout");
+  (void) !wp_box(c, "RemoveRateout");
+  (void) !wp_box(c, "KeepAlive");
+  (void) !wp_box(c, "Log");
+  (void) !wp_box(c, "NoErrorPages");
   wp_glued(c, "-E", "MaxTime");
   wp_glued(c, "-A", "MaxRate");
   wp_glued(c, "-%c", "MaxConn");
   wp_glued(c, "-#L", "MaxLinks");
-  (void) !wp_box(c, "UseHTTPProxyForFTP", NULL, NULL);
+  (void) !wp_box(c, "UseHTTPProxyForFTP");
   StringFree(v);
   StringFree(w);
 }
@@ -637,7 +681,7 @@ static void wp_args(wp_ctx *c) {
   String v = STRING_EMPTY, t = STRING_EMPTY;
 
   wp_gated(c);
-  (void) !wp_box(c, "Changes", NULL, NULL);
+  (void) !wp_box(c, "Changes");
   wp_keyed(c, "-F", "UserID", HTS_CDLMAXSIZE, HTS_FALSE);
   wp_keyed(c, "-%F", "Footer", HTS_FOOTER_MAXSIZE, HTS_TRUE);
   wp_keyed(c, "-%l", "AcceptLanguage", HTS_LANGISO_MAXSIZE, HTS_TRUE);
@@ -654,9 +698,9 @@ static void wp_args(wp_ctx *c) {
   if (wp_digits(&t) &&
       wp_parse_int(StringBuff(t), 0) <= HTS_MAX_RETRY_AFTER_LIMIT)
     wp_checked(c, "--max-retry-after", StringBuff(t));
-  (void) !wp_box(c, "KeepWww", NULL, NULL);
-  (void) !wp_box(c, "KeepSlashes", NULL, NULL);
-  (void) !wp_box(c, "KeepQueryOrder", NULL, NULL);
+  (void) !wp_box(c, "KeepWww");
+  (void) !wp_box(c, "KeepSlashes");
+  (void) !wp_box(c, "KeepQueryOrder");
   wp_keyed(c, "--strip-query", "StripQuery", HTS_CDLMAXSIZE, HTS_TRUE);
   wp_tokens(c, "HostAlias", HTS_TRUE);
   wp_tokens(c, "WildCardFilters", HTS_FALSE);

@@ -22,7 +22,7 @@ AcceptEmbed	win,web,droid	setting	string				agreed		absent
 AcceptLanguage	win,droid	setting	string				derived		literal	
 Build	win,web,droid	setting	list:0:15			BuildString	agreed	0		
 BuildString	win,web,droid	setting	string			Build	agreed	%h%p/%n%q.%t	literal	
-Cache	win,web,droid	setting	checkbox		--cache=0		agreed	1		
+Cache	win,web,droid	setting	checkbox	--cache=2	--cache=0		agreed	1		
 Category	win,web,droid	setting	string				agreed		absent	
 Changes	win,web,droid	setting	checkbox	--changes			agreed	0		
 Charset		read_only	string				none		absent	
@@ -34,7 +34,7 @@ CurrentPath1		read_only	string				none
 CurrentPath2		read_only	string				none			
 CurrentURLList	win,web	project	string				agreed		absent	
 CurrentUrl	win,web,droid	project	string				agreed		absent	
-DebugMode	win,web	setting	checkbox				agreed	0		
+DebugMode	win,web	setting	checkbox	--debug-headers			agreed	0		
 Debugging	droid	setting	string				none			
 DefaultReferer	win,droid	setting	string				agreed		absent	
 Depth	win,web,droid	setting	string				agreed		absent	
@@ -47,11 +47,11 @@ HTMLFirst	win,web,droid	setting	checkbox	--priority=7			agreed	0
 HTTP10	win,web,droid	setting	checkbox	--http-10			agreed	0		
 HostAlias	win,web,droid	setting	string				agreed		absent	
 Index	win,web,droid	setting	checkbox		--index=0		agreed	1		
-KeepAlive	win,web,droid	setting	checkbox	--keep-alive			agreed	1		
+KeepAlive	win,web,droid	setting	checkbox	--keep-alive	--keep-alive=0		agreed	1		
 KeepQueryOrder	win,web,droid	setting	checkbox	--keep-query-order			agreed	0		
 KeepSlashes	win,web,droid	setting	checkbox	--keep-double-slashes			agreed	0		
 KeepWww	win,web,droid	setting	checkbox	--keep-www-prefix			agreed	0		
-Log	win,web,droid	setting	checkbox	--single-log			agreed	1		
+Log	win,web,droid	setting	checkbox	--single-log	--do-not-log		agreed	1		
 LogType	win,web,droid	setting	list:0:3				agreed	0		
 MIMEDefsExt1	win,web,droid	setting	string				agreed		absent	
 MIMEDefsExt2	win,web,droid	setting	string				agreed		absent	
@@ -69,6 +69,7 @@ MIMEDefsMime5	win,web,droid	setting	string				agreed		absent
 MIMEDefsMime6	win,web,droid	setting	string				agreed		absent	
 MIMEDefsMime7	win,web,droid	setting	string				agreed		absent	
 MIMEDefsMime8	win,web,droid	setting	string				agreed		absent	
+# MailIndex names no flag: WinHTTrack sends -%M, which the engine reads as MHT output (a WinHTTrack bug).
 MailIndex	win,droid	setting	checkbox				agreed	0		
 MaxAll	win,web,droid	setting	string				agreed		absent	
 MaxConn	win,web,droid	setting	string				agreed		absent	
@@ -87,7 +88,7 @@ NoPwdInPages	win,web,droid	setting	checkbox	--disable-passwords			agreed	0
 NoQueryStrings	win,web,droid	setting	checkbox	--include-query-string=0	--include-query-string=1		agreed	0		
 NoRecatch	win,web,droid	setting	checkbox	--do-not-recatch			agreed	0		
 OtherHeaders	win,droid	setting	string				agreed		absent	
-ParseAll	win,web,droid	setting	checkbox	--extended-parsing			agreed	1		
+ParseAll	win,web,droid	setting	checkbox	--extended-parsing	--extended-parsing=0		agreed	1		
 ParseJava	win,web,droid	setting	checkbox		--parse-java=0		agreed	1		
 PauseFiles	win,web,droid	setting	string				agreed		absent	
 Port	win,web,droid	setting	string			ProxyType,Proxy	agreed		absent	
@@ -97,8 +98,8 @@ ProjectName	droid	setting	string				none
 Proxy	win,web,droid	setting	string			ProxyType,Port	agreed		absent	
 ProxyType	win,web,droid	setting	list:0:3	socks5		Proxy,Port	agreed	0	absent	
 RateOut	win,web,droid	setting	string				agreed		absent	
-RemoveRateout	win,web,droid	setting	checkbox	--host-control=2			agreed	0		
-RemoveTimeout	win,web,droid	setting	checkbox	--host-control=1			agreed	0		
+RemoveRateout	win,web,droid	setting	checkbox	--host-control=2		RemoveTimeout	agreed	0		
+RemoveTimeout	win,web,droid	setting	checkbox	--host-control=1		RemoveRateout	agreed	0		
 Retry	win,web,droid	setting	string				agreed		absent	
 RewriteLinks	win,web,droid	setting	list:0:4				agreed	0		
 SingleFile	win,web,droid	setting	checkbox	--single-file		SingleFileMaxSize	agreed	0		
@@ -116,8 +117,8 @@ URLHack	win,web,droid	setting	checkbox	--urlhack	--urlhack=0		agreed	1
 UpdateHack	win,web,droid	setting	checkbox	--updatehack			agreed	1		
 UseHTTPProxyForFTP	win,web,droid	setting	checkbox	--httpproxy-ftp	--httpproxy-ftp=0		agreed	1		
 UserID	win,web,droid	setting	string				derived		literal	
-Wacz	win,web	setting	checkbox	--wacz			agreed	0		
-Warc	win,web,droid	setting	checkbox	--warc		WarcFile,WarcMaxSize,WarcCdx	agreed	0		
+Wacz	win,web	setting	checkbox	--wacz		Warc	agreed	0		
+Warc	win,web,droid	setting	checkbox	--warc		WarcFile,WarcMaxSize,WarcCdx,Wacz	agreed	0		
 WarcCdx	win,web	setting	checkbox	--warc-cdx		Warc	agreed	0		
 WarcFile	web,droid	setting	string			Warc	none			
 WarcMaxSize	web	setting	string			Warc	none			

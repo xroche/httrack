@@ -93,11 +93,11 @@ for box, flag, key in (("warccdx", "--warc-cdx", "WarcCdx"),):
         if "\n%s=1\n" % key not in ini:
             sys.exit("warc=%r: the profile lost %s\n%s" % (warc, key, ini))
 
-# The Wacz box gates --wacz, and the Warc box does not.
-for warc, wacz in (("on", "on"), ("", "on"), ("", "")):
+# --wacz needs both boxes, as WinHTTrack nests Wacz under WARC.
+for warc, wacz in (("on", "on"), ("", "on"), ("on", ""), ("", "")):
     got = step4([("sid", sid), ("warc", warc), ("wacz", wacz)])
     lines = set(l.strip() for l in got["command"].split("\n"))
-    if ("--wacz" in lines) != (wacz == "on"):
+    if ("--wacz" in lines) != (warc == "on" and wacz == "on"):
         sys.exit("warc=%r wacz=%r: --wacz is %sin the command line\n%s"
                  % (warc, wacz, "" if "--wacz" in lines else "not ",
                     got["command"]))

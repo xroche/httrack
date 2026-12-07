@@ -68,21 +68,21 @@ all three encode identically and marking the cases where they diverge.
 `composed_with` names the other keys a row is read with, in either of two
 senses. One is a value split across keys that mean nothing apart. `Proxy`,
 `Port` and `ProxyType` are one proxy. `Build` picks a layout of which
-`BuildString` is the custom case. The other is a gate: the checkbox is
+`BuildString` is the custom case. `RemoveTimeout` and `RemoveRateout` are the
+two bits of one `--host-control`, so both set send `--host-control=3`: a second
+`--host-control` would replace the first. The other is a gate: the checkbox is
 necessary for its value to reach the command line (`ini_gated_values[]` in
-`src/htsserver.c`). `Warc` gates `WarcFile`, `WarcMaxSize` and `WarcCdx`,
+`src/htsserver.c`). `Warc` gates `WarcFile`, `WarcMaxSize`, `WarcCdx` and `Wacz`,
 `Sitemap` gates `SitemapUrl`, `SingleFile` gates `SingleFileMaxSize`. A
 cleared box keeps the typed value in the file and emits no flag, so reopening
 the project finds the field as the user left it. The relation is symmetric,
 and `tools/gen-winprofile-keys.py` rejects an edge only one end names.
 
-`Wacz` is deliberately not in that group, though WinHTTrack gates it. `--wacz`
-fills in an automatic archive name of its own. It needs no `Warc`, and the
-tooltip on the box says it implies the WARC archive. WinHTTrack can gate it
-because its dialog nests the box under WARC. WebHTTrack and Android list the
-three as siblings, where the same rule drops a flag with nothing on screen to
-explain it. `WarcCdx` is in the group because `--warc-cdx` only
-indexes an archive it cannot name.
+`Wacz` is in the group because WinHTTrack nests its box under WARC, and
+WinHTTrack's behaviour wins. `--wacz` alone would need no `Warc`, so on
+WebHTTrack and Android, which list the three boxes side by side, a ticked
+`Wacz` under a cleared `Warc` sends nothing. `WarcCdx` is in the group because
+`--warc-cdx` only indexes an archive it cannot name.
 
 Necessary is not sufficient, and the column says nothing about which flags
 appear together. A ticked box does not oblige a front end to emit the value:
@@ -95,8 +95,11 @@ WinHTTrack reads neither `WarcFile` nor `WarcMaxSize`. A custom archive name
 therefore survives a round trip through it on disk, while a mirror run from it
 writes an auto-named archive.
 
-`DebugMode` names no flag, because the box does more than add one. Both front
-ends emit `--debug-headers`, and WinHTTrack also writes its own `winhttrack.log`.
+`DebugMode` sends `--debug-headers`. WinHTTrack also writes its own
+`winhttrack.log`, which no flag carries.
+
+`MailIndex` names no flag. WinHTTrack sends `-%M`, which the engine reads as
+MHT output, so that is a WinHTTrack bug and the table does not copy it.
 
 A `default_state` of `derived` means the value is computed at run time, so no
 fixed default can be stated. Two rows have one: `AcceptLanguage`, built from the

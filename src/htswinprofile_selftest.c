@@ -120,7 +120,7 @@ static const char *const wp_full_argv[] = {
     "--cache=0",
     "--do-not-recatch",
     "--test",
-    "-%P0",
+    "--extended-parsing=0",
     "--near",
     "--replace-external",
     "--purge-old=0",
@@ -132,7 +132,7 @@ static const char *const wp_full_argv[] = {
     "--parse-java=0",
     "--store-all-in-cache",
     "-Z",
-    "-%H",
+    "--debug-headers",
     "--http-10",
     "--tolerant",
     "--urlhack=0",
@@ -153,9 +153,9 @@ static const char *const wp_full_argv[] = {
     "-T30",
     "-J100",
     "-R3",
-    "-H3",
-    "-%k0",
-    "-Q",
+    "--host-control=3",
+    "--keep-alive=0",
+    "--do-not-log",
     "--generate-errors=0",
     "-E600",
     "-A25000",
@@ -230,7 +230,7 @@ static const char *const wp_full_argv[] = {
 
 /* What an empty profile gives: WinHTTrack's defaults. */
 static const char *const wp_empty_argv[] = {
-    "-C2",
+    "--cache=2",
     "--extended-parsing",
     "--purge-old=1",
     "--include-query-string=1",
@@ -244,7 +244,6 @@ static const char *const wp_empty_argv[] = {
     "-D",
     "-a",
     "-K0",
-    "-H0",
     "--keep-alive",
     "--single-log",
     "--generate-errors",
@@ -318,7 +317,9 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"near=1\n", {NULL}, "--near"},
       {"Near=0\nNear=1\n", {NULL}, "--near"},
       {" Near=1\n", {NULL}, "--near"},
-      {"Near=1\r\r\n\n\nTest=1", {"--test"}, NULL},
+      {"Near=1\r\r\nTest=1", {"--test"}, NULL},
+      {"Near=1\r\r\n\n\nTest=1", {"--near"}, "--test"},
+      {"Near=1\n\t\r\nTest=1\n", {"--near"}, "--test"},
       {"UserID=-O/etc\n", {NULL}, "-F"},
       {"UserID=a%0db\n", {NULL}, "-F"},
       {"Footer=ab%\n", {"-%F", "ab "}, NULL},
@@ -338,11 +339,17 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"ParseAll=\n", {"--extended-parsing"}, NULL},
       {"OtherHeaders=%0a%0a  %0a\n", {NULL}, "-%X"},
       {"WildCardFilters=+*.png --quiet -r9 www.x.com/ -*.gif\n",
-       {"+*.png", "-*.gif"},
-       "--quiet"},
+       {"--quiet", "-r9", "www.x.com/"},
+       NULL},
+      {"WildCardFilters=+a --no-such-flag -*.gif\n",
+       {"+a", "-*.gif"},
+       "--no-such-flag"},
+      {"WildCardFilters=+a -r99999999999 -*.gif\n",
+       {"+a", "-*.gif"},
+       "-r99999999999"},
+      {"WildCardFilters=+a - -*.gif\n", {"+a", "-*.gif"}, NULL},
       {"WildCardFilters=   +*.png  -*.gif   \n", {"+*.png", "-*.gif"}, NULL},
-      {"WildCardFilters=-r9 x\n", {NULL}, "-r9"},
-      {"WildCardFilters=-r9 www.x.com/\n", {NULL}, "www.x.com/"},
+      {"WildCardFilters=-r9 x\n", {"-r9", "x"}, NULL},
       {"SingleFile=1\nSingleFileMaxSize= 12abc\n",
        {"--single-file"},
        "--single-file-max-size"},
@@ -354,6 +361,11 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"MaxRetryAfter=3600\n", {"--max-retry-after", "3600"}, NULL},
       {"HostAlias=bad rule\n", {NULL}, "--host-alias"},
       {"Wacz=1\n", {NULL}, "--wacz"},
+      {"Warc=1\nWacz=1\n", {"--warc", "--wacz"}, NULL},
+      {"RemoveTimeout=1\n", {"--host-control=1"}, NULL},
+      {"RemoveRateout=1\n", {"--host-control=2"}, NULL},
+      {"RemoveTimeout=0\n", {NULL}, "--host-control=0"},
+      {"Log=0\nParseAll=0\n", {"--extended-parsing=0"}, "--single-log"},
       {"SitemapUrl=http://e/\n", {NULL}, "--sitemap-url"},
       {"Sitemap=1\nSitemapUrl=-x\n", {"--sitemap"}, "--sitemap-url"},
       {"AcceptDefault=image=x/y\n", {NULL}, "--accept"},
@@ -389,10 +401,17 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
     /* A NUL ends its line only, and the length is the caller's. */
     static const char nul[] = "Near=1\0Test=1\nNoRecatch=1\nHTTP10=1";
 
+    /* A line that a NUL empties ends the file, as a blank one does. */
+    static const char nulfirst[] = "Near=1\n\0Test=1\nNoRecatch=1\n";
+
     words = hts_winprofile_argv(nul, sizeof(nul) - 1 - 9, &n);
     assertf(words != NULL && words[n] == NULL);
     assertf(wp_has(words, "--near") && !wp_has(words, "--test") &&
             wp_has(words, "--do-not-recatch") && !wp_has(words, "--http-10"));
+    hts_winprofile_argv_free(words);
+    words = hts_winprofile_argv(nulfirst, sizeof(nulfirst) - 1, NULL);
+    assertf(words != NULL && wp_has(words, "--near") &&
+            !wp_has(words, "--do-not-recatch"));
     hts_winprofile_argv_free(words);
   }
   /* Past 31999 bytes a line is cut and its tail is no key, the next line is

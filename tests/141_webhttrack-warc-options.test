@@ -78,5 +78,15 @@ req = urllib.request.Request(url + "/server/step4.html",
 page = urllib.request.urlopen(req, timeout=20).read().decode("latin-1")
 if "--warc-max-size" in textarea("command"):
     sys.exit("an empty size field still emits --warc-max-size")
+
+# WinHTTrack nests the WACZ box under WARC, so a cleared WARC box drops --wacz.
+body = "sid=%s&warc=&wacz=on" % sid
+req = urllib.request.Request(url + "/server/step4.html",
+                             data=body.encode("latin-1"), method="POST")
+page = urllib.request.urlopen(req, timeout=20).read().decode("latin-1")
+if "--wacz" in textarea("command").split():
+    sys.exit("--wacz is emitted with the WARC box cleared")
+if "\nWacz=1\n" not in textarea("winprofile").replace("\r\n", "\n"):
+    sys.exit("a cleared WARC box loses the stored Wacz=1")
 PY
 echo OK
