@@ -164,8 +164,9 @@ HTSEXT_API int hts_init(void);
     the engine. A later hts_init() sets it up again. Always returns 1. */
 HTSEXT_API int hts_uninit(void);
 
-/** Block until every worker spawned by hts_newthread() has finished, the
-    caller included when one spawned it. hts_wait_stopped() waits per opt. */
+/** Block until every worker spawned by hts_newthread() has finished, including
+    the calling thread, if hts_newthread() started it. hts_wait_stopped() waits
+    per opt. */
 HTSEXT_API void htsthread_wait(void);
 
 /* Main functions */
@@ -666,13 +667,12 @@ HTSEXT_API void hts_cancel_parsing(httrackp *opt);
    so safe to poll from another thread. Wait for this before hts_free_opt(). */
 HTSEXT_API hts_boolean hts_has_stopped(httrackp *opt);
 
-/** Wait up to @p timeout_ms milliseconds, or forever when it is negative, for
-   the mirror on @p opt to end. HTS_TRUE means hts_main2() has finished on @p
-   opt and no engine thread still reads it, so the caller may hts_free_opt() it
-   at once. It counts only this opt's threads, never the caller's own, so it is
-   safe on a thread hts_newthread_checked() started, where htsthread_wait()
-   would wait for itself. A thread still resolving a name may outlive it, but it
-   never touches @p opt. HTS_TRUE for a NULL @p opt. */
+/** Wait up to @p timeout_ms milliseconds for the mirror on @p opt to end: 0
+   checks once, and a negative value waits forever. HTS_TRUE means hts_main2()
+   has finished on @p opt and no engine thread still reads it, so the caller
+   may hts_free_opt() it at once. HTS_TRUE for a NULL @p opt. Call it only once
+   hts_main2() has started on @p opt, or a negative timeout never returns.
+   Never call it from this mirror's own callbacks, which would deadlock. */
 HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_wait_stopped(httrackp *opt,
                                                          int timeout_ms);
 

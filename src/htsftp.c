@@ -746,9 +746,14 @@ int ftp_wait_stopped_selftests(void) {
   hts_mutexlock(&opt->state.lock);
   opt->state.is_ended = 1;
   hts_mutexrelease(&opt->state.lock);
-  if (!hts_wait_stopped(opt, 0) || !hts_wait_stopped(NULL, 0)) {
-    fprintf(stderr, "wait-stopped-selftest: an ended mirror, or none, with no "
-                    "worker does not count as stopped\n");
+  if (!hts_wait_stopped(opt, 0)) {
+    fprintf(stderr, "wait-stopped-selftest: an ended mirror with no worker "
+                    "does not count as stopped\n");
+    err++;
+  }
+  if (!hts_wait_stopped(NULL, 0)) {
+    fprintf(stderr, "wait-stopped-selftest: a NULL opt does not count as "
+                    "stopped\n");
     err++;
   }
 

@@ -3819,6 +3819,7 @@ HTSEXT_API hts_boolean hts_wait_stopped(httrackp *opt, int timeout_ms) {
   for (;;) {
     const hts_mono now = hts_mono_now();
 
+    /* Backstop: hts_main2() stops the FTP workers before it sets is_ended. */
     if (hts_has_stopped(opt) && !ftp_workers_hold(opt))
       return HTS_TRUE;
     if (timeout_ms >= 0 && hts_mono_diff_ms(now, start) >= timeout_ms)
