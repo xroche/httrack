@@ -319,6 +319,26 @@ typedef int (*t_hts_htmlcheck_detect)(t_hts_callbackarg *carg, httrackp *opt,
 typedef int (*t_hts_htmlcheck_parse)(t_hts_callbackarg *carg, httrackp *opt,
                                      htsmoduleStruct *str);
 
+/** Fires for each message this opt logs at a level opt->debug lets through,
+    even with opt->log NULL, after the hts_set_log_vprint_callback() one.
+    @p level is an hts_log_type. @p msg is the line the log file gets, without
+    its newline. A line logged from inside the hook skips the hook. An FTP
+    transfer logs from its own thread, so make the hook thread-safe. */
+typedef void (*t_hts_htmlcheck_log)(t_hts_callbackarg *carg, httrackp *opt,
+                                    int level, const char *msg);
+
+/** Fires once for each link the engine gives up on because its transfer
+    failed, such as a timeout, a refused connection, a DNS failure or a body
+    cut off. These are the links stat_transport_failures counts. A link the
+    server answered with an error goes to the xfrstatus hook instead. @p adr is
+    the host with its password masked, and keeps an https:// scheme. @p fil is
+    the path, @p statuscode the engine's own code, never an HTTP one, and
+    @p msg its reason. */
+typedef void (*t_hts_htmlcheck_linkfailed)(t_hts_callbackarg *carg,
+                                           httrackp *opt, const char *adr,
+                                           const char *fil, int statuscode,
+                                           const char *msg);
+
 /* Callbacks */
 #ifndef HTS_DEF_FWSTRUCT_t_hts_htmlcheck_callbacks
 #define HTS_DEF_FWSTRUCT_t_hts_htmlcheck_callbacks
@@ -388,6 +408,9 @@ struct t_hts_htmlcheck_callbacks {
   DEFCALLBACK(parse);         /**< no string name, CHAIN_FUNCTION() only */
   /* >3.41 */
   DEFCALLBACK(extsavename); /**< no string name, CHAIN_FUNCTION() only */
+  /* >3.52 */
+  DEFCALLBACK(log);        /**< no string name, CHAIN_FUNCTION() only */
+  DEFCALLBACK(linkfailed); /**< no string name, CHAIN_FUNCTION() only */
 };
 
 /* Library-internal helpers, compiled only inside the engine. */

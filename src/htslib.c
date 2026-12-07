@@ -5555,6 +5555,47 @@ HTSEXT_API void hts_set_log_vprint_callback(void (*callback)(httrackp * opt,
 
 char hts_log_quiet_tag;
 
+/* Set while this thread runs a log hook, so a line it logs skips the hook. */
+static HTS_THREAD_LOCAL hts_boolean log_hook_running = HTS_FALSE;
+
+/* Hands opt's log hook the line the log file would get. */
+static HTS_PRINTF_FUN(4, 0) void log_hook_fire(httrackp *opt, int type,
+                                               int save_errno,
+                                               const char *format,
+                                               va_list args) {
+  char errbuf[HTS_STRERROR_SIZE] = "";
+  const char *const sep = (type & LOG_ERRNO) != 0 ? ": " : "";
+  size_t extra;
+  int n;
+  char *line, *masked;
+  va_list args_copy;
+
+  va_copy(args_copy, args);
+  n = vsnprintf(NULL, 0, format, args_copy);
+  va_end(args_copy);
+  if (n < 0)
+    return;
+  if ((type & LOG_ERRNO) != 0)
+    (void) hts_strerror(save_errno, HTS_BUF(errbuf));
+  extra = strlen(sep) + strlen(errbuf);
+  line = malloct((size_t) n + extra + 1);
+  if (line == NULL)
+    return;
+  va_copy(args_copy, args);
+  (void) vsnprintf(line, (size_t) n + 1, format, args_copy);
+  va_end(args_copy);
+  memcpy(line + n, sep, strlen(sep));
+  memcpy(line + n + strlen(sep), errbuf, strlen(errbuf) + 1);
+  masked = secret_masked_copy(opt, hts_span_at(line, (size_t) n + extra));
+  freet(line);
+  if (masked != NULL) {
+    log_hook_running = HTS_TRUE;
+    RUN_CALLBACK2(opt, log, type & 0xff, masked);
+    log_hook_running = HTS_FALSE;
+  }
+  freet(masked);
+}
+
 void hts_log_vprint(httrackp *opt, int type,
                     HTS_FORMAT_STRING const char *format, va_list args) {
   assertf(format != NULL);
@@ -5601,6 +5642,10 @@ void hts_log_vprint(httrackp *opt, int type,
     /* Count the event, not the line, so errors are reported with no log
      * file (#1681). */
     fspc_count(opt, s_type);
+
+    /* Android sets opt->log to NULL and still wants the lines. */
+    if (HAS_CALLBACK(opt, log) && !log_hook_running)
+      log_hook_fire(opt, type, save_errno, format, args);
 
     if (opt->log != NULL) {
       fspc(opt->log, s_type);
@@ -5904,7 +5949,7 @@ HTSEXT_API size_t hts_sizeof_opt(void) {
 }
 
 /* The runtime assert below cannot see a same-sized non-callback member. */
-HTS_STATIC_ASSERT(offsetof(t_hts_htmlcheck_callbacks, extsavename) +
+HTS_STATIC_ASSERT(offsetof(t_hts_htmlcheck_callbacks, linkfailed) +
                           sizeof(t_hts_htmlcheck_callbacks_item) ==
                       sizeof(t_hts_htmlcheck_callbacks),
                   callbacks_are_a_flat_slot_array);
@@ -6242,7 +6287,16 @@ static int __cdecl htsdefault_parse(t_hts_callbackarg * carg, httrackp * opt,
   return 0;
 }
 
+static void __cdecl htsdefault_log(t_hts_callbackarg *carg, httrackp *opt,
+                                   int level, const char *msg) {}
+
+static void __cdecl htsdefault_linkfailed(t_hts_callbackarg *carg,
+                                          httrackp *opt, const char *adr,
+                                          const char *fil, int statuscode,
+                                          const char *msg) {}
+
 /* Default internal dummy callbacks */
+/* clang-format off */
 const t_hts_htmlcheck_callbacks default_callbacks = {
   {htsdefault_init, NULL},
   {htsdefault_uninit, NULL},
@@ -6268,8 +6322,12 @@ const t_hts_htmlcheck_callbacks default_callbacks = {
   {htsdefault_sendhead, NULL},
   {htsdefault_receivehead, NULL},
   {htsdefault_detect, NULL},
-  {htsdefault_parse, NULL}
+  {htsdefault_parse, NULL},
+  {NULL, NULL},
+  {htsdefault_log, NULL},
+  {htsdefault_linkfailed, NULL}
 };
+/* clang-format on */
 
 /* Each named slot has the string name htsdefines.h gives it. */
 static const struct {

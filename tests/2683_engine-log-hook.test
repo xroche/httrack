@@ -1,0 +1,11 @@
+#!/bin/bash
+#
+# The per-opt log hook gets each line the opt lets through, with no log file,
+# after the global callback, with errno's reason and with secrets masked.
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+selftest_queue "loghook: OK" loghook
+selftest_run_queued

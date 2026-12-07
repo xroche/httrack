@@ -50,6 +50,15 @@ struct htsmutex_s {
 };
 #endif /* #ifdef _WIN32 */
 
+/* Gives a static variable one copy per thread. */
+#if defined(_MSC_VER)
+#define HTS_THREAD_LOCAL __declspec(thread)
+#elif defined(__STDC_VERSION__) && __STDC_VERSION__ >= 201112L
+#define HTS_THREAD_LOCAL _Thread_local
+#else
+#define HTS_THREAD_LOCAL __thread
+#endif
+
 /* Publish an int another thread polls, and observe one. A plain store and load
    carry no ordering. The compiler, or arm64 hardware, may move the payload
    after the flag and leave a reader with stale data. An aligned 32-bit access

@@ -6383,7 +6383,133 @@ static int st_embedder_calls(httrackp *opt, int argc, char **argv) {
   return err;
 }
 
+/* What the per-opt log hook and the global log callback last saw. */
+static struct {
+  int calls, level, seq, global_seq, next_seq, global_calls, other_calls;
+  void *userdef;
+  char msg[256];
+} st_loghook;
+
+static void st_loghook_global(httrackp *opt, int type, const char *format,
+                              va_list args) {
+  (void) opt;
+  (void) type;
+  (void) format;
+  (void) args;
+  st_loghook.global_seq = ++st_loghook.next_seq;
+  st_loghook.global_calls++;
+}
+
+static void st_loghook_other(t_hts_callbackarg *carg, httrackp *opt, int level,
+                             const char *msg) {
+  (void) carg;
+  (void) opt;
+  (void) level;
+  (void) msg;
+  st_loghook.other_calls++;
+}
+
+/* A hook that stops the mirror on an error, and hts_request_stop() logs one. */
+static void st_loghook_reenter(t_hts_callbackarg *carg, httrackp *opt,
+                               int level, const char *msg) {
+  (void) carg;
+  (void) msg;
+  st_loghook.calls++;
+  if (level == LOG_ERROR) {
+    (void) hts_request_stop(opt, HTS_FALSE);
+    hts_log_print(opt, LOG_ERROR, "logged from the hook");
+  }
+}
+
+static void st_loghook_fun(t_hts_callbackarg *carg, httrackp *opt, int level,
+                           const char *msg) {
+  (void) opt;
+  st_loghook.calls++;
+  st_loghook.level = level;
+  st_loghook.seq = ++st_loghook.next_seq;
+  st_loghook.userdef = CALLBACKARG_USERDEF(carg);
+  strclipbuff(st_loghook.msg, sizeof(st_loghook.msg), msg);
+  errno = EINVAL; /* the engine must restore its own */
+}
+
+/* The log hook gets each line its opt lets through, as the log file would. */
+static int st_loghook_run(httrackp *unused, int argc, char **argv) {
+  httrackp *const opt = hts_create_opt();
+  httrackp *const other = hts_create_opt();
+  static const char token[] = "s3cretToken42";
+  char errbuf[HTS_STRERROR_SIZE];
+  char want[256];
+  int tag = 0;
+  int err = 0;
+
+  (void) unused;
+  (void) argc;
+  (void) argv;
+  assertf(opt != NULL && other != NULL);
+  memset(&st_loghook, 0, sizeof(st_loghook));
+  CHAIN_FUNCTION(opt, log, st_loghook_fun, &tag);
+  opt->log = NULL; /* Android's case: no log file */
+  opt->debug = LOG_NOTICE;
+  other->log = NULL;
+  other->debug = LOG_TRACE;
+  CHAIN_FUNCTION(other, log, st_loghook_other, NULL);
+
+  hts_log_print(opt, LOG_WARNING, "plain %d", 42);
+  ST_FAIL_IF(err, st_loghook.calls != 1 || st_loghook.level != LOG_WARNING);
+  ST_FAIL_IF(err, strcmp(st_loghook.msg, "plain 42") != 0);
+  ST_FAIL_IF(err, st_loghook.userdef != &tag);
+
+  /* above opt->debug, as the log file would drop it */
+  hts_log_print(opt, LOG_DEBUG, "too verbose");
+  ST_FAIL_IF(err, st_loghook.calls != 1);
+
+  /* another opt's message never reaches this hook */
+  hts_log_print(other, LOG_ERROR, "elsewhere");
+  ST_FAIL_IF(err, st_loghook.calls != 1 || st_loghook.other_calls != 1);
+
+  /* the global callback runs first */
+  hts_set_log_vprint_callback(st_loghook_global);
+  hts_log_print(opt, LOG_ERROR, "both");
+  hts_set_log_vprint_callback(NULL);
+  ST_FAIL_IF(err, st_loghook.calls != 2 || st_loghook.global_seq == 0 ||
+                      st_loghook.global_seq > st_loghook.seq);
+
+  /* the errno reason the file gets, and errno survives the hook */
+  errno = ENOENT;
+  hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "open %s", "x");
+  ST_FAIL_IF(err, errno != ENOENT);
+  snprintf(want, sizeof(want), "open x: %s",
+           hts_strerror(ENOENT, HTS_BUF(errbuf)));
+  ST_FAIL_IF(err, st_loghook.level != LOG_ERROR);
+  ST_FAIL_IF(err, strcmp(st_loghook.msg, want) != 0);
+
+  hts_secret_add(opt, hts_span_of(token), HTS_SECRET_HEADER);
+  hts_log_print(opt, LOG_ERROR, "sent %s here", token);
+  ST_FAIL_IF(err, strcmp(st_loghook.msg, "sent *** here") != 0);
+  /* Lines logged from the hook skip it, and still reach the global callback,
+     rather than recursing until the stack runs out. */
+  CHAIN_FUNCTION(other, log, st_loghook_reenter, NULL);
+  st_loghook.calls = 0;
+  st_loghook.global_calls = 0;
+  hts_set_log_vprint_callback(st_loghook_global);
+  hts_log_print(other, LOG_ERROR, "first");
+  hts_set_log_vprint_callback(NULL);
+  ST_FAIL_IF(err, st_loghook.calls != 1 || st_loghook.global_calls != 3);
+  hts_log_print(other, LOG_ERROR, "again");
+  ST_FAIL_IF(err, st_loghook.calls != 2);
+
+  if (err)
+    fprintf(stderr, "loghook: last message \"%s\" level %d\n", st_loghook.msg,
+            st_loghook.level);
+
+  hts_free_opt(other);
+  hts_free_opt(opt);
+  return st_verdict("loghook", err);
+}
+
 const struct selftest_entry selftests_lib[] = {
+    {"loghook", "", "the per-opt log hook sees what the opt logs",
+     st_loghook_run},
     {"embedder-calls", "",
      "hts_stop_requested() sees every stop and hts_log_off() mutes the logs",
      st_embedder_calls},

@@ -842,6 +842,10 @@ void hts_secret_fprintf(httrackp *opt, FILE *fp,
                         HTS_FORMAT_STRING const char *format, ...)
     HTS_PRINTF_FUN(3, 4);
 
+/* A NUL-terminated copy of s with each secret of opt as ***, allocated with
+   malloct, or NULL when out of memory. */
+HTS_OWNED char *secret_masked_copy(httrackp *opt, hts_span s);
+
 /* vfprintf() to fp, with each secret of opt as ***. */
 void secret_vfprintf(httrackp *opt, FILE *fp,
                      HTS_FORMAT_STRING const char *format, va_list args)
