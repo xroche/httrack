@@ -160,17 +160,21 @@ static hts_boolean bundle_path(hts_buf dst, const char *dir, const char *name) {
       name);
 }
 
+const char *hts_bundle_refusal(const char *url) {
+  const char *const at = strstr(url, HTS_BUNDLE_SUFFIX);
+
+  return at != NULL ? bundle_name_refusal(at + strlen(HTS_BUNDLE_SUFFIX))
+                    : NULL;
+}
+
 /* Cut the suffix off url into name ("" if none). Returns NULL, or why the name
  * is refused. */
 static const char *bundle_cut(char *url, hts_buf name) {
   char *const at = strstr(url, HTS_BUNDLE_SUFFIX);
-  const char *why;
+  const char *const why = hts_bundle_refusal(url);
 
   name.p[0] = '\0';
-  if (at == NULL)
-    return NULL;
-  why = bundle_name_refusal(at + strlen(HTS_BUNDLE_SUFFIX));
-  if (why != NULL)
+  if (at == NULL || why != NULL)
     return why;
   hts_buf_cpy(name, at + strlen(HTS_BUNDLE_SUFFIX));
   *at = '\0';

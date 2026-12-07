@@ -50,6 +50,9 @@ Please visit our Website: http://www.httrack.com
 /* A bundle name holds fewer bytes than this. */
 #define HTS_BUNDLE_NAME_MAX 128
 
+/* NULL, or why hts_bundle_take() refuses the bundle name url ends with. */
+const char *hts_bundle_refusal(const char *url);
+
 /* Cut the bundle suffix off url in place and record that url names that
    bundle. A name given twice is one bundle. NULL, or why the run must stop. */
 const char *hts_bundle_take(httrackp *opt, char *url);

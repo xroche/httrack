@@ -673,6 +673,70 @@ static int st_checkopt(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* -#test=checkopt-quoted: hts_check_option() on words whose quotes would not
+   survive an argv or a split command line. */
+static int st_checkoptquoted(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *word;
+    hts_live_result want;
+  } cases[] = {
+      {"\"http://x/a b\"", HTS_LIVE_BAD_VALUE},
+      {"\"+*.png\"", HTS_LIVE_BAD_VALUE},
+      {"\"-*.gif\"", HTS_LIVE_BAD_VALUE},
+      {"\"\"", HTS_LIVE_BAD_VALUE},
+      {"\"-r6\"", HTS_LIVE_BAD_VALUE},
+      {"-r\"6\"", HTS_LIVE_BAD_VALUE},
+      {"-c8\"6\"", HTS_LIVE_BAD_VALUE},
+      {"-r\"6", HTS_LIVE_UNKNOWN},
+      {"\"http://x/", HTS_LIVE_OK},
+      {"'http://x/a'", HTS_LIVE_OK},
+      {"http://x/a b", HTS_LIVE_OK},
+      {"+*.png", HTS_LIVE_OK},
+      {"+\"x\"", HTS_LIVE_OK},
+      {"--user-agent=\"Mozilla/5.0 (X11; Linux)\"", HTS_LIVE_OK},
+      {"--footer=\"<!-- mirrored -->\"", HTS_LIVE_OK},
+      {"--max-rate=\"5 0\"", HTS_LIVE_BAD_VALUE},
+      {"--max-rate=\"50\"", HTS_LIVE_BAD_VALUE},
+      {"--depth=\"6\"", HTS_LIVE_BAD_VALUE},
+      {"--depth=\\\"6\\\"", HTS_LIVE_BAD_VALUE},
+      {"http://x/#httrack-bundle=a/b", HTS_LIVE_BAD_VALUE},
+      {"http://x/#httrack-bundle=", HTS_LIVE_BAD_VALUE},
+      {"http://x/#httrack-bundle=ok", HTS_LIVE_OK},
+      {"+x#httrack-bundle=a/b", HTS_LIVE_OK},
+      {"-", HTS_LIVE_BAD_VALUE},
+      {"+", HTS_LIVE_BAD_VALUE},
+      {"-r", HTS_LIVE_OK},
+      {"+x", HTS_LIVE_OK},
+  };
+
+  char longurl[HTS_CDLMAXSIZE + 1];
+  int failed = 0;
+  size_t i;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const hts_live_result got = hts_check_option(cases[i].word);
+
+    if (got != cases[i].want) {
+      printf("checkopt-quoted [%s]: %s, want %s\n", cases[i].word,
+             live_result_name(got), live_result_name(cases[i].want));
+      failed++;
+    }
+  }
+  /* the command line refuses any word this long, a URL too */
+  memset(longurl, 'a', sizeof(longurl) - 1);
+  longurl[sizeof(longurl) - 1] = '\0';
+  memcpy(longurl, "http://", 7);
+  if (hts_check_option(longurl) != HTS_LIVE_BAD_VALUE) {
+    printf("checkopt-quoted [long URL]: not BAD_VALUE\n");
+    failed++;
+  }
+  printf("checkopt-quoted: %s\n", failed == 0 ? "OK" : "FAILED");
+  return failed == 0 ? 0 : 1;
+}
+
 /* -#test=checkopt-parity <dir> <case>...: each case, split as a command line,
    gets the same verdict from the command line and hts_check_option(). */
 static int st_checkoptparity(httrackp *opt, int argc, char **argv) {
@@ -2849,6 +2913,8 @@ const struct selftest_entry selftests_opt[] = {
      st_liveoptparity},
     {"checkopt", "<arg>...", "hts_check_option() verdict for each argument",
      st_checkopt},
+    {"checkopt-quoted", "",
+     "hts_check_option() on words that keep their quotes", st_checkoptquoted},
     {"checkopt-parity", "<dir> <case>...",
      "the command line and hts_check_option() refuse the same words",
      st_checkoptparity},

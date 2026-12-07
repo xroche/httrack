@@ -947,6 +947,9 @@ static hts_live_result check_short(const char *word) {
       at++;
       continue;
     }
+    /* the parse loop names the option before a quoted rest, not a bad letter */
+    if (hts_is_quoted(hts_span_of(word + at)))
+      return HTS_LIVE_BAD_VALUE;
     if (!optcluster_next(word, &at, HTS_BUF(name)))
       return HTS_LIVE_UNKNOWN;
     /* -&P is -%P, so the name past its dash is as long as its spelling */
@@ -1051,12 +1054,16 @@ HTSEXT_API hts_live_result hts_check_option(const char *arg) {
 
   if (arg == NULL)
     return HTS_LIVE_UNKNOWN;
-  /* a URL, a scan rule or an empty word: the parse loop refuses none, but
-     every --word is an option */
-  if (strncmp(arg, "--", 2) != 0 && !hts_rule_would_be_read_as_opt(arg))
-    return HTS_LIVE_OK;
-  if (strlen(arg) >= HTS_CDLMAXSIZE)
+  /* a bare - or + is --deny or --allow with no filter */
+  if (strlen(arg) >= HTS_CDLMAXSIZE || strcmp(arg, "-") == 0 ||
+      strcmp(arg, "+") == 0)
     return HTS_LIVE_BAD_VALUE;
+  /* a URL, a scan rule or an empty word, but every --word is an option */
+  if (strncmp(arg, "--", 2) != 0 && !hts_rule_would_be_read_as_opt(arg))
+    return hts_is_quoted(hts_span_of(arg)) || (arg[0] != '+' && arg[0] != '-' &&
+                                               hts_bundle_refusal(arg) != NULL)
+               ? HTS_LIVE_BAD_VALUE
+               : HTS_LIVE_OK;
   if (arg[1] == '-') {
     const char *const eq = strchr(arg + 2, '=');
     /* stands for the next word, where a detached value would be */
