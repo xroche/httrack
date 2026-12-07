@@ -75,4 +75,9 @@ accepted=(
 selftest_queue_tail "checkopt-sweep: OK" checkopt-sweep "$dir" 5359 \
     " ${accepted[*]}"
 
+# A relative value (--urllist=0) names a file in the working folder, so run
+# from an empty one.
+HTTRACK_PATH=$(httrack_path)
+mkdir "$dir/cwd"
+cd "$dir/cwd"
 selftest_run_queued
