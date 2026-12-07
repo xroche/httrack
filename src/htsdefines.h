@@ -348,8 +348,10 @@ typedef void (*t_hts_htmlcheck_linkfailed)(t_hts_callbackarg *carg,
 typedef struct t_hts_htmlcheck_callbacks t_hts_htmlcheck_callbacks;
 #endif
 
-/** Warns a front end that installs a slot the engine never calls. */
-#ifdef HTS_INTERNAL_BYTECODE
+/** Warns a front end that installs a slot the engine never calls. clang++
+    would also warn on every copy of the struct, so it gets no warning. */
+#if defined(HTS_INTERNAL_BYTECODE) ||                                          \
+    (defined(__cplusplus) && defined(__clang__))
 #define HTS_DEAD_HOOK(msg)
 #else
 #define HTS_DEAD_HOOK(msg) HTS_DEPRECATED(msg)

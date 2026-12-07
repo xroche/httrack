@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # On GCC and clang, installing the query or extsavename hook must warn, and
-# including the headers or installing a live hook must not.
+# including the headers, installing a live hook or copying the struct must not.
+# clang++ never warns, because it would also warn on the copy.
 
 set -euo pipefail
 
@@ -16,9 +17,6 @@ cleanup_push rm -rf "$tmp"
 
 cat >"$tmp/probe.c" <<'PROBE'
 #include "httrack-library.h"
-#ifndef __GNUC__
-#error not a GNU compiler
-#endif
 static const char *ask(t_hts_callbackarg *carg, httrackp *opt, const char *q) {
   (void) carg;
   (void) opt;
@@ -43,6 +41,9 @@ int main(void) {
   hts_free_opt(opt);
   return 0;
 }
+void copy(t_hts_htmlcheck_callbacks *a, const t_hts_htmlcheck_callbacks *b) {
+  *a = *b;
+}
 PROBE
 cp "$tmp/probe.c" "$tmp/probe.cc"
 
@@ -53,7 +54,11 @@ check() { # check LANG COMPILER-ARGV...
     src=$tmp/probe.c
     [ "$lang" = C ] || src=$tmp/probe.cc
     "$@" -fsyntax-only -Werror=deprecated-declarations "$src" 2>"$tmp/ctl.err" ||
-        fail_dump "$lang: the headers or a live hook warn with $1" "$tmp/ctl.err"
+        fail_dump "$lang: the headers, a live hook or a copy warn with $1" "$tmp/ctl.err"
+    if [ "$lang" = C++ ] && "$@" -fsyntax-only "$tmp/clang.cc" 2>/dev/null; then
+        echo "OK: $lang ($1) is clang++, which never warns"
+        return 0
+    fi
     for hook in query extsavename; do
         if "$@" -fsyntax-only -Werror=deprecated-declarations \
             -D"$(printf '%s' "$hook" | tr '[:lower:]' '[:upper:]')" \
@@ -75,6 +80,7 @@ fi
 read -r -a cc <<<"${CC:-cc}"
 command -v "${cc[0]}" >/dev/null 2>&1 || skip "no C compiler (${cc[0]})"
 printf '#ifndef __GNUC__\n#error\n#endif\n' >"$tmp/gnu.c"
+printf '#ifndef __clang__\n#error\n#endif\n' >"$tmp/clang.cc"
 "${cc[@]}" -fsyntax-only "$tmp/gnu.c" 2>/dev/null || skip "${cc[0]} is not a GNU compiler"
 check C "${cc[@]}" "${inc[@]}"
 
