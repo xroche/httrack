@@ -2756,6 +2756,10 @@ static int st_ftphandoff(httrackp *opt, int argc, char **argv) {
   return st_verdict("ftp-handoff-selftest", err);
 }
 
+static int st_waitstopped(httrackp *opt, int argc, char **argv) {
+  return st_verdict("wait-stopped-selftest", ftp_wait_stopped_selftests());
+}
+
 static int st_ftpscratch(httrackp *opt, int argc, char **argv) {
   return st_verdict("ftp-scratch-selftest", ftp_scratch_selftests(opt));
 }
@@ -4005,6 +4009,9 @@ const struct selftest_entry selftests_back[] = {
      st_ftphandoff},
     {"ftpscratch", "", "the FTP worker code takes no rotating buffer of opt",
      st_ftpscratch},
+    {"waitstopped", "",
+     "hts_wait_stopped() waits for the mirror and its own FTP workers only",
+     st_waitstopped},
     {"backnew", "",
      "a backing table too big to allocate is a NULL, not an abort", st_backnew},
     {"recordoom", "",

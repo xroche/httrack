@@ -70,6 +70,8 @@ void launch_ftp(FTPDownloadStruct *params);
 /* Cancel every live FTP worker and block until each stops touching its backlog
    slot and opt. Call before freeing either. */
 void ftp_stop_workers(void);
+/* Is a live FTP worker still running for opt? */
+hts_boolean ftp_workers_hold(const httrackp *opt);
 /* Run a worker's tail on a finished and on a cut-short transfer, asserting what
    the crawl thread reads back. Returns the number of failed checks. */
 int ftp_worker_selftests(void);
@@ -82,6 +84,10 @@ int ftp_handoff_selftests(httrackp *opt);
 /* Log through the worker's resume checks and assert they took no rotating
    buffer of opt. Returns the number of failed checks. */
 int ftp_scratch_selftests(httrackp *opt);
+
+/* Assert hts_wait_stopped() on an ended opt waits for that opt's FTP workers
+   only. Returns the number of failed checks. */
+int ftp_wait_stopped_selftests(void);
 
 int send_line(T_SOC soc, const char *data);
 

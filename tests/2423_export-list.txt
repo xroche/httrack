@@ -108,6 +108,7 @@ hts_stop_requested
 hts_strdup
 hts_uninit
 hts_version
+hts_wait_stopped
 hts_wizard_host_scope
 htsthread_wait
 htsthread_wait_n
