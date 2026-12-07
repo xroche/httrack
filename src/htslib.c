@@ -5559,8 +5559,10 @@ char hts_log_quiet_tag;
 static HTS_THREAD_LOCAL hts_boolean log_hook_running = HTS_FALSE;
 
 /* Hands opt's log hook the line the log file would get. */
-static void log_hook_fire(httrackp *opt, int type, int save_errno,
-                          const char *format, va_list args) {
+static HTS_PRINTF_FUN(4, 0) void log_hook_fire(httrackp *opt, int type,
+                                               int save_errno,
+                                               const char *format,
+                                               va_list args) {
   char errbuf[HTS_STRERROR_SIZE] = "";
   const char *const sep = (type & LOG_ERRNO) != 0 ? ": " : "";
   size_t extra;
