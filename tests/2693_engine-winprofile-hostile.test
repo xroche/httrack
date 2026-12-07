@@ -1,0 +1,9 @@
+#!/bin/bash
+#
+# hts_winprofile_argv() on missing '=', CR/LF/TAB, cut escapes, high bytes,
+# NULs, over-long lines and values the engine would refuse.
+
+set -euo pipefail
+
+out=$(httrack -O /dev/null -#test=winprofile-hostile)
+grep -qx "winprofile-hostile self-test OK, 41 cases" <<<"$out"

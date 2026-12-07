@@ -1,0 +1,9 @@
+#!/bin/bash
+#
+# hts_winprofile_argv() builds WinHTTrack's options from a profile, and reads
+# every WinHTTrack setting row of winprofile-keys.tsv and no other.
+
+set -euo pipefail
+
+out=$(httrack -O /dev/null -#test=winprofile-argv)
+grep -qx "winprofile-argv self-test OK, 105 rows" <<<"$out"

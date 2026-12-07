@@ -56,6 +56,7 @@ LIBHTTRACK_SOURCES = \
 	htsurlport.c \
 	htsusercmd.c \
 	htswarc.c \
+	htswinprofile.c \
 	htswizard.c \
 	htswrap.c \
 	htszlib.c \
@@ -94,6 +95,7 @@ LIBHTTRACK_SELFTEST_SOURCES = \
 	htsselftest_util.c \
 	htstools_selftest.c \
 	htswarc_selftest.c \
+	htswinprofile_selftest.c \
 	htswizard_selftest.c
 
 # Bare names: add -D or join with ; as your build system needs.

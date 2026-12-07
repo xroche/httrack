@@ -592,6 +592,23 @@ hts_set_live_option(httrackp *opt, const char *arg);
     HTS_LIVE_BAD_VALUE for a value the command line refuses. */
 HTS_CHECK_RESULT HTSEXT_API hts_live_result hts_check_option(const char *arg);
 
+/** Release an array hts_winprofile_argv() returned, and every word in it.
+    NULL is a no-op. */
+HTSEXT_API void hts_winprofile_argv_free(char **argv);
+
+/** Build the options WinHTTrack passes the engine for the settings stored in
+    a winprofile.ini, given as the @p len bytes at @p text. Keys are read the
+    way WinHTTrack reads them: the first line wins, an absent key takes its
+    default from winprofile-keys.tsv, and a value the engine would refuse is
+    dropped. URLs, the wizard action and the output path are left to the
+    caller. Values are passed as stored, except that a file without a UTF-8
+    Charset line is converted from the ANSI codepage on Windows. @p argc, if
+    not NULL, receives the word count. @return a NULL-terminated array with no
+    program name, released with hts_winprofile_argv_free(), or NULL when
+    @p text is NULL or memory runs out. Any thread may call this. */
+HTS_CHECK_RESULT HTS_OWNED HTS_FREED_BY(hts_winprofile_argv_free) HTSEXT_API
+    char **hts_winprofile_argv(const char *text, size_t len, int *argc);
+
 /** Whether @p rule is one well-formed "[scheme://]alias[,...]=[scheme://]host",
     so a front end can refuse it while the user can still edit it. Only the
    alias side may glob; neither side may carry a path or a control byte, and the

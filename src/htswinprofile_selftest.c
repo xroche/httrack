@@ -1,0 +1,429 @@
+/* ------------------------------------------------------------ */
+/*
+HTTrack Website Copier, Offline Browser for Windows and Unix
+Copyright (C) 2026 Xavier Roche and other contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program. If not, see <http://www.gnu.org/licenses/>.
+
+Ethical use: we kindly ask that you NOT use this software to harvest email
+addresses or to collect any other private information about people. Doing so
+would dishonor our work and waste the many hours we have spent on it.
+
+Please visit our Website: http://www.httrack.com
+*/
+
+/* ------------------------------------------------------------ */
+/* File: htswinprofile_selftest.c subroutines:                  */
+/*       self-tests for hts_winprofile_argv()                   */
+/* ------------------------------------------------------------ */
+
+#include "htsselftest_int.h"
+#include "htswinprofile.h"
+#include "winprofile-keys.h"
+
+/* Print ARGV and EXPECT side by side and return 1 when they differ. */
+static int wp_expect(const char *name, char **argv, const char *const *expect) {
+  size_t i;
+
+  for (i = 0; argv != NULL && argv[i] != NULL && expect[i] != NULL; i++)
+    if (strcmp(argv[i], expect[i]) != 0)
+      break;
+  if (argv != NULL && argv[i] == NULL && expect[i] == NULL)
+    return 0;
+  fprintf(stderr, "%s: word %u is [%s], expected [%s]\n", name, (unsigned) i,
+          argv == NULL      ? "(NULL argv)"
+          : argv[i] != NULL ? argv[i]
+                            : "(end)",
+          expect[i] != NULL ? expect[i] : "(end)");
+  return 1;
+}
+
+/* Does ARGV hold the N words of SEQ in a row? */
+static hts_boolean wp_holds(char **argv, const char *const *seq, size_t n) {
+  size_t i, k;
+
+  for (i = 0; argv[i] != NULL; i++) {
+    for (k = 0; k < n && argv[i + k] != NULL; k++)
+      if (strcmp(argv[i + k], seq[k]) != 0)
+        break;
+    if (k == n)
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
+static hts_boolean wp_has(char **argv, const char *word) {
+  return wp_holds(argv, &word, 1);
+}
+
+/* Is WHO a whole entry of the comma-separated OWNERS? */
+static hts_boolean wp_owned_by(const char *owners, const char *who) {
+  hts_span rest = hts_span_of(owners), one;
+
+  while (hts_span_next_in(&rest, ',', &one))
+    if (hts_span_eq(one, hts_span_of(who)))
+      return HTS_TRUE;
+  return HTS_FALSE;
+}
+
+/* Every WinHTTrack setting with a value other than its default. */
+static const char wp_full[] =
+    "Near=1\r\nTest=1\r\nParseAll=0\r\nHTMLFirst=1\r\nKeepWww=1\r\n"
+    "KeepSlashes=1\r\nKeepQueryOrder=1\r\nCache=0\r\nNoRecatch=1\r\n"
+    "Index=0\r\nWordIndex=1\r\nMailIndex=1\r\nLog=0\r\nDebugMode=1\r\n"
+    "RemoveTimeout=1\r\nRemoveRateout=1\r\nKeepAlive=0\r\n"
+    "FollowRobotsTxt=0\r\nNoErrorPages=1\r\nNoExternalPages=1\r\n"
+    "NoPwdInPages=1\r\nNoQueryStrings=1\r\nNoPurgeOldFiles=1\r\nWarc=1\r\n"
+    "WarcCdx=1\r\nWacz=1\r\nSitemap=1\r\nSitemapUrl= http://e/sitemap.xml\r\n"
+    "HostAlias=www.example.com , example.net = example.com\r\n"
+    "SingleFile=1\r\nSingleFileMaxSize= 1000 \r\nChanges=1\r\nCookies=0\r\n"
+    "CheckType=2\r\nParseJava=0\r\nHTTP10=1\r\nTolerantRequests=1\r\n"
+    "UpdateHack=0\r\nURLHack=0\r\nCookiesFile=/tmp/c.txt\r\n"
+    "PauseFiles=1:3\r\nMaxRetryAfter=120\r\nStoreAllInCache=1\r\n"
+    "LogType=2\r\nUseHTTPProxyForFTP=0\r\nBuild=14\r\n"
+    "BuildString=%%h/%%n.%%t\r\nPrimaryScan=4\r\nTravel=3\r\nGlobalTravel=2\r\n"
+    "RewriteLinks=3\r\nStripQuery=utm_*\r\nMaxHtml=200\r\nMaxOther=100\r\n"
+    "MaxAll=5000\r\nMaxWait=4000\r\nSockets=6\r\nRetry=3\r\nMaxTime=600\r\n"
+    "TimeOut=30\r\nRateOut=100\r\nFooter=<!-- x {url} -->\r\n"
+    "OtherHeaders=X-A: 1%0d%0aX-B: 2\r\nDefaultReferer=http://r.example/\r\n"
+    "AcceptDefault=text/*;q=0.5\r\nAcceptDocument=a/1\r\nAcceptIframe=a/2\r\n"
+    "AcceptFrame=a/3\r\nAcceptImage=a/4\r\nAcceptStyle=a/5\r\n"
+    "AcceptScript=a/6\r\nAcceptFont=a/7\r\nAcceptAudio=a/8\r\n"
+    "AcceptVideo=a/9\r\nAcceptObject=a/10\r\nAcceptEmbed=a/11\r\n"
+    "MaxRate=25000\r\nWildCardFilters=+*.png -*.gif\r\n"
+    "Proxy=proxy.example\r\nPort=3128\r\nProxyType=1\r\nDepth=4\r\n"
+    "ExtDepth=1\r\nMaxConn=5\r\nMaxLinks=100000\r\nMIMEDefsExt1=php\r\n"
+    "MIMEDefsMime1=text/html\r\nDos=3\r\nUserID=TestAgent/1.0\r\n"
+    "AcceptLanguage=fr, en\r\nCategory=Stuff\r\nCharset=UTF-8\r\n"
+    "ProfileFormat=1\r\nCurrentUrl=http://x/\r\nCurrentAction=2\r\n"
+    "WarcFile=x.warc\r\nWarcMaxSize=100\r\nDebugging=1\r\nProjectName=p\r\n"
+    "KeepDoubleSlashes=1\r\n";
+
+/* What lance() builds from wp_full, one compacted flag per word. MailIndex
+   sends nothing, because WinHTTrack's -%M is MHT output to the engine. */
+static const char *const wp_full_argv[] = {
+    "-r4",
+    "-%e1",
+    "--cache=0",
+    "--do-not-recatch",
+    "--test",
+    "-%P0",
+    "--near",
+    "--replace-external",
+    "--purge-old=0",
+    "--disable-passwords",
+    "--include-query-string=0",
+    "-s0",
+    "--cookies=0",
+    "-u2",
+    "--parse-java=0",
+    "--store-all-in-cache",
+    "-Z",
+    "-%H",
+    "--http-10",
+    "--tolerant",
+    "--urlhack=0",
+    "-N",
+    "%h/%n.%t",
+    "-L0",
+    "--index=0",
+    "--search-index",
+    "--priority=7",
+    "-p7",
+    "-B",
+    "-l",
+    "-K4",
+    "-M5000",
+    "-G4000",
+    "-m100,200",
+    "-c6",
+    "-T30",
+    "-J100",
+    "-R3",
+    "-H3",
+    "-%k0",
+    "-Q",
+    "--generate-errors=0",
+    "-E600",
+    "-A25000",
+    "-%c5",
+    "-#L100000",
+    "--httpproxy-ftp=0",
+    "--warc",
+    "--warc-cdx",
+    "--wacz",
+    "--sitemap-url",
+    "http://e/sitemap.xml",
+    "--single-file",
+    "--single-file-max-size",
+    "1000",
+    "--changes",
+    "-F",
+    "TestAgent/1.0",
+    "-%F",
+    "<!-- x {url} -->",
+    "-%l",
+    "fr, en",
+    "-%R",
+    "http://r.example/",
+    "--accept",
+    "text/*;q=0.5",
+    "--accept",
+    "document=a/1",
+    "--accept",
+    "iframe=a/2",
+    "--accept",
+    "frame=a/3",
+    "--accept",
+    "image=a/4",
+    "--accept",
+    "style=a/5",
+    "--accept",
+    "script=a/6",
+    "--accept",
+    "font=a/7",
+    "--accept",
+    "audio=a/8",
+    "--accept",
+    "video=a/9",
+    "--accept",
+    "object=a/10",
+    "--accept",
+    "embed=a/11",
+    "-%X",
+    "X-A: 1",
+    "-%X",
+    "X-B: 2",
+    "-P",
+    "socks5://proxy.example:3128",
+    "--cookies-file",
+    "/tmp/c.txt",
+    "--pause",
+    "1:3",
+    "--max-retry-after",
+    "120",
+    "--keep-www-prefix",
+    "--keep-double-slashes",
+    "--keep-query-order",
+    "--strip-query",
+    "utm_*",
+    "--host-alias",
+    "www.example.com,example.net=example.com",
+    "+*.png",
+    "-*.gif",
+    "--assume",
+    "php=text/html",
+    NULL};
+
+/* What an empty profile gives: WinHTTrack's defaults. */
+static const char *const wp_empty_argv[] = {
+    "-C2",
+    "--extended-parsing",
+    "--purge-old=1",
+    "--include-query-string=1",
+    "-s2",
+    "-u1",
+    "--updatehack",
+    "--urlhack",
+    "-N0",
+    "--search-index=0",
+    "-p3",
+    "-D",
+    "-a",
+    "-K0",
+    "-H0",
+    "--keep-alive",
+    "--single-log",
+    "--generate-errors",
+    "--httpproxy-ftp",
+    "-%F",
+    "<!-- Mirrored from {url} by HTTrack Website Copier/3.x [XR&CO], {date} "
+    "-->",
+    "+*.png",
+    "+*.gif",
+    "+*.jpg",
+    "+*.jpeg",
+    "+*.webp",
+    "+*.avif",
+    "+*.svg",
+    "+*.css",
+    "+*.js",
+    "+*.woff2",
+    "+*.woff",
+    "+*.ttf",
+    "+*.otf",
+    "+*.mp4",
+    "+*.webm",
+    "-ad.doubleclick.net/*",
+    "-mime:application/foobar",
+    NULL};
+
+/* winprofile-argv: the full and the empty profile against WinHTTrack's
+   mapping, and every WinHTTrack setting row of the table read, no other. */
+static int st_winprofile_argv(httrackp *opt, int argc, char **argv) {
+  hts_boolean used[WINPROFILE_KEY_COUNT];
+  char **words;
+  int n = -1, rows = 0, i, fail;
+
+  memset(used, 0, sizeof(used));
+  words = hts_winprofile_argv_used(wp_full, sizeof(wp_full) - 1, &n, used);
+  fail = wp_expect("full", words, wp_full_argv);
+  assertf(fail || n == (int) (sizeof(wp_full_argv) / sizeof(char *)) - 1);
+  hts_winprofile_argv_free(words);
+  for (i = 0; i < WINPROFILE_KEY_COUNT; i++) {
+    const winprofile_key_t *const r = &winprofile_keys[i];
+    const hts_boolean want =
+        wp_owned_by(r->owners, "win") && strcmp(r->scope, "setting") == 0;
+
+    if (used[i] != want) {
+      fprintf(stderr, "row %s: %s\n", r->key,
+              want ? "a WinHTTrack setting nothing reads"
+                   : "read, but no WinHTTrack setting");
+      fail = 1;
+    }
+    rows += used[i] ? 1 : 0;
+  }
+  words = hts_winprofile_argv("", 0, NULL);
+  fail |= wp_expect("empty", words, wp_empty_argv);
+  hts_winprofile_argv_free(words);
+  if (fail)
+    return 1;
+  printf("winprofile-argv self-test OK, %d rows\n", rows);
+  return 0;
+}
+
+/* winprofile-hostile: malformed lines, escapes, caps and bytes. */
+static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *text;
+    const char *has[3]; /* words that must follow each other */
+    const char *hasnt;  /* a word that must be absent */
+  } cases[] = {
+      {"Near\r\n", {NULL}, "--near"},
+      {"Near=1\r\n", {"--near"}, NULL},
+      {"Ne\tar=1\n", {"--near"}, NULL},
+      {"near=1\n", {NULL}, "--near"},
+      {"Near=0\nNear=1\n", {NULL}, "--near"},
+      {" Near=1\n", {NULL}, "--near"},
+      {"Near=1\r\r\n\n\nTest=1", {"--test"}, NULL},
+      {"UserID=-O/etc\n", {NULL}, "-F"},
+      {"UserID=a%0db\n", {NULL}, "-F"},
+      {"Footer=ab%\n", {"-%F", "ab "}, NULL},
+      {"Footer=ab%0\n", {"-%F", "ab "}, NULL},
+      {"Footer=%41%3d%%%0a\n", {"-%F", " =%\n"}, NULL},
+      {"Footer=-x\n", {NULL}, "-%F"},
+      {"CheckType=7\n", {"-u1"}, "-u7"},
+      {"CheckType=-1\n", {"-u1"}, NULL},
+      {"CheckType=\n", {"-u1"}, NULL},
+      {"CheckType=2x\n", {"-u2"}, NULL},
+      {"Travel=99999999999999999999\n", {"-D"}, NULL},
+      {"Build=99\n", {"-N0"}, NULL},
+      {"Build=14\nBuildString=-%h\n", {NULL}, "-N"},
+      {"Proxy=p\nPort=1\nProxyType=9\n", {"-P", "p:1"}, NULL},
+      {"Depth=99999999999999999999\n", {NULL}, "-r99999999999999999999"},
+      {"Depth=3 -O /tmp\n", {NULL}, "-r3 -O /tmp"},
+      {"ParseAll=\n", {"--extended-parsing"}, NULL},
+      {"OtherHeaders=%0a%0a  %0a\n", {NULL}, "-%X"},
+      {"WildCardFilters=+*.png --quiet -r9 www.x.com/ -*.gif\n",
+       {"+*.png", "-*.gif"},
+       "--quiet"},
+      {"WildCardFilters=   +*.png  -*.gif   \n", {"+*.png", "-*.gif"}, NULL},
+      {"WildCardFilters=-r9 x\n", {NULL}, "-r9"},
+      {"WildCardFilters=-r9 www.x.com/\n", {NULL}, "www.x.com/"},
+      {"SingleFile=1\nSingleFileMaxSize= 12abc\n",
+       {"--single-file"},
+       "--single-file-max-size"},
+      {"SingleFile=1\nSingleFileMaxSize=0\n",
+       {"--single-file"},
+       "--single-file-max-size"},
+      {"SingleFileMaxSize=10\n", {NULL}, "--single-file-max-size"},
+      {"MaxRetryAfter=3601\n", {NULL}, "--max-retry-after"},
+      {"MaxRetryAfter=3600\n", {"--max-retry-after", "3600"}, NULL},
+      {"HostAlias=bad rule\n", {NULL}, "--host-alias"},
+      {"Wacz=1\n", {NULL}, "--wacz"},
+      {"SitemapUrl=http://e/\n", {NULL}, "--sitemap-url"},
+      {"Sitemap=1\nSitemapUrl=-x\n", {"--sitemap"}, "--sitemap-url"},
+      {"AcceptDefault=image=x/y\n", {NULL}, "--accept"},
+      {"Charset=utf-8\nUserID=\xc3\xa9t\xc3\xa9\xff\n",
+       {"-F", "\xc3\xa9t\xc3\xa9\xff"},
+       NULL},
+      {"PauseFiles=abc\n", {NULL}, "--pause"},
+  };
+
+  char *big;
+  char **words;
+  size_t i, k;
+  int n = -1;
+
+  assertf(hts_winprofile_argv(NULL, 0, &n) == NULL && n == -1);
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const char *const *has = cases[i].has;
+
+    words = hts_winprofile_argv(cases[i].text, strlen(cases[i].text), NULL);
+    assertf(words != NULL);
+    for (k = 0; k < 3 && has[k] != NULL; k++)
+      ;
+    if ((k != 0 && !wp_holds(words, has, k)) ||
+        (cases[i].hasnt != NULL && wp_holds(words, &cases[i].hasnt, 1))) {
+      fprintf(stderr, "winprofile-hostile: case %u (%s) failed\n", (unsigned) i,
+              cases[i].text);
+      hts_winprofile_argv_free(words);
+      return 1;
+    }
+    hts_winprofile_argv_free(words);
+  }
+  {
+    /* A NUL ends its line only, and the length is the caller's. */
+    static const char nul[] = "Near=1\0Test=1\nNoRecatch=1\nHTTP10=1";
+
+    words = hts_winprofile_argv(nul, sizeof(nul) - 1 - 9, &n);
+    assertf(words != NULL && words[n] == NULL);
+    assertf(wp_has(words, "--near") && !wp_has(words, "--test") &&
+            wp_has(words, "--do-not-recatch") && !wp_has(words, "--http-10"));
+    hts_winprofile_argv_free(words);
+  }
+  /* Past 31999 bytes a line is cut and its tail is no key, the next line is
+     read, and a value past the engine's cap is dropped. */
+  big = (char *) malloct(70000);
+  assertf(big != NULL);
+  memset(big, 'a', 70000);
+  memcpy(big, "UserID=", 7);
+  memcpy(big + 35000, "\rTest=1", 7);
+  memcpy(big + 40000, "\nNear=1\n", 8);
+  words = hts_winprofile_argv(big, 70000, NULL);
+  assertf(words != NULL);
+  assertf(!wp_has(words, "-F") && !wp_has(words, "--test") &&
+          wp_has(words, "--near"));
+  hts_winprofile_argv_free(words);
+  freet(big);
+  printf("winprofile-hostile self-test OK, %u cases\n",
+         (unsigned) (sizeof(cases) / sizeof(cases[0])));
+  return 0;
+}
+
+/* ------------------------------------------------------------ */
+/* Registry: this module's tests, in the order -#test lists them. */
+/* ------------------------------------------------------------ */
+
+const struct selftest_entry selftests_winprofile[] = {
+    {"winprofile-argv", "",
+     "hts_winprofile_argv() against WinHTTrack's mapping and the key table",
+     st_winprofile_argv},
+    {"winprofile-hostile", "",
+     "hts_winprofile_argv() on malformed and oversized profiles",
+     st_winprofile_hostile},
+    {NULL, NULL, NULL, NULL},
+};
