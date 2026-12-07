@@ -2,7 +2,7 @@
 #
 # What hts_check_option() returns where the command line has no verdict of its
 # own to compare: NULL, a lone option whose value is the next word, and spellings
-# the parser rewrites.
+# the parser rewrites. checkopt-quoted passes quoted words from C.
 
 set -euo pipefail
 
@@ -33,5 +33,7 @@ check UNKNOWN '--wide-bogus'
 check OK '--http-1.0'
 check OK '-#test'
 check BAD_VALUE "--user-agent=$(repeat_chars 1100 a)"
+
+selftest_queue "checkopt-quoted: OK" checkopt-quoted
 
 selftest_run_queued

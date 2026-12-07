@@ -18,20 +18,33 @@ same() { # same VERDICT CASE: CASE is split as a front end's command line
         checkopt-parity "$dir" "$2"
 }
 
-# Words a front end builds from its free-form URL and filter fields.
+# Words a front end builds from its free-form URL and filter fields. A '"' is
+# split syntax, so \" inside a quoted part reaches both checks as a quote.
 same OK 'www.example.com'
 same OK '"http://www.example.com/a b"'
+same BAD_VALUE '"\"http://www.example.com/a b\""'
+same OK "'http://www.example.com/a'"
 same OK '+*.png'
+same BAD_VALUE '"\"+*.png\""'
 same OK '-*.gif'
+same BAD_VALUE '"\"-*.gif\""'
 same OK '-*/cgi-bin/*'
 same OK '+www.example.com/*.html'
 same OK '""'
-# A quoted value, glued or in the next word.
+same BAD_VALUE '"\"\""'
+same BAD_VALUE '"\"-r6\""'
+same BAD_VALUE 'http://www.example.com/#httrack-bundle=a/b'
+# A value, glued or in the next word, quoted by the split or kept quoted.
 same OK '--user-agent="Mozilla/5.0 (X11; Linux)"'
+same OK '"--user-agent=\"Mozilla/5.0 (X11; Linux)\""'
 same OK '-F "Mozilla 5"'
-same OK '--footer="<!-- mirrored -->"'
+same OK '-F "\"Mozilla 5\""'
+same OK '"--footer=\"<!-- mirrored -->\""'
 same BAD_VALUE '--max-rate="5 0"'
-same BAD_VALUE '--depth=\"6\"'
+same BAD_VALUE '"--max-rate=\"5 0\""'
+same BAD_VALUE '"--max-rate=\"50\""'
+same BAD_VALUE '"--depth=\"6\""'
+same BAD_VALUE '"-r\"6\""'
 # Options and values.
 same OK '-r6c8'
 same OK '--sockets=8'
