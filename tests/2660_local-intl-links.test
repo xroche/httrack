@@ -5,6 +5,15 @@
 set -euo pipefail
 
 : "${top_srcdir:=..}"
+# shellcheck source=tests/testlib.sh
+. "$top_srcdir/tests/testlib.sh"
+
+# Without iconv, an entity in the query of a Latin-1 page goes out as UTF-8.
+if have_feature iconv; then
+    entity2=caféaec2 entity3=caféfad6
+else
+    entity2=café2d1c entity3=caféb830
+fi
 
 bash "$top_srcdir/tests/local-crawl.sh" \
     --errors 1 --files 10 \
@@ -31,8 +40,8 @@ bash "$top_srcdir/tests/local-crawl.sh" \
     --found unicode-links/café8007.html \
     --found unicode-links/caf%e939bd.html \
     --found unicode-links/caf%e9ae52.html \
-    --found unicode-links/caféaec2.html \
-    --found unicode-links/caféfad6.html \
+    --found "unicode-links/$entity2.html" \
+    --found "unicode-links/$entity3.html" \
     --found unicode-links/default.html \
     httrack BASEURL/unicode-links/default.html
 
@@ -46,10 +55,16 @@ bash "$top_srcdir/tests/local-crawl.sh" \
     --found unicode-links/café647f.html \
     --found unicode-links/café7b30.html \
     --found unicode-links/café8007.html \
-    --found unicode-links/caféaec2.html \
-    --found unicode-links/caféfad6.html \
+    --found "unicode-links/$entity2.html" \
+    --found "unicode-links/$entity3.html" \
     --found unicode-links/iso88591.html \
     httrack BASEURL/unicode-links/iso88591.html
+
+# gb18030 is multi-byte, which the codepage tables cannot hold.
+if ! have_feature iconv; then
+    echo "gb18030 needs iconv, skipping that crawl" >&2
+    exit 0
+fi
 
 bash "$top_srcdir/tests/local-crawl.sh" \
     --errors 4 --files 9 \

@@ -2866,13 +2866,12 @@ static void serve_file(FILE *fp, const smallserver_reply *reply,
                         "allow-scripts allow-forms allow-popups "
                         "allow-downloads\r\n");
   }
-  while (!feof(fp)) {
-    int n = (int) fread(line, 1, sizeof(line) - 2, fp);
+  for (;;) {
+    const size_t n = fread(line, 1, sizeof(line), fp);
 
-    if (n <= 0) {
-      break; /* short read: EOF or error, never a retry */
-    }
     StringMemcat(*reply->output, line, n);
+    if (n < sizeof(line))
+      break; /* short read: EOF or error, never a retry */
   }
 }
 

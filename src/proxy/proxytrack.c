@@ -641,6 +641,10 @@ static void proxytrack_process_HTTP(PT_Indexes indexes, T_SOC soc_c) {
 
   if (buffer == NULL || line == NULL || line1 == NULL) {
     proxytrack_print_log(CRITICAL, "proxytrack_process_HTTP:memory exhausted");
+    freet(buffer);
+    freet(line1);
+    freet(line);
+    StringFree(localhost);
     hts_closesocket(soc_c);
     return;
   }

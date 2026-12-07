@@ -454,14 +454,17 @@ static const struct {
 static int __cdecl live_probe_start(t_hts_callbackarg *carg, httrackp *opt) {
   live_probe *const probe = (live_probe *) CALLBACKARG_USERDEF(carg);
 
+  assertf(probe != NULL);
   probe->other = -1;
   if (probe->setter_arg != NULL) {
-    unsigned char *before = malloct(sizeof(*opt));
-    unsigned char *mask = calloct(1, sizeof(*opt));
+    const size_t bytes = sizeof(*opt);
+    httrackp *copy = malloct(sizeof(*copy));
+    unsigned char *mask = calloct(bytes, sizeof(*mask));
+    const unsigned char *const before = (const unsigned char *) copy;
     size_t i;
 
-    assertf(before != NULL && mask != NULL);
-    memcpy(before, opt, sizeof(*opt));
+    assertf(copy != NULL && mask != NULL);
+    memcpy(copy, opt, bytes);
     probe->result = hts_set_live_option(opt, probe->setter_arg);
     for (i = 0; i < sizeof(live_fields) / sizeof(live_fields[0]); i++)
       memset(mask + live_fields[i].offset, 1, live_fields[i].size);
@@ -469,7 +472,7 @@ static int __cdecl live_probe_start(t_hts_callbackarg *carg, httrackp *opt) {
       if (!mask[i] && before[i] != ((const unsigned char *) opt)[i])
         probe->other = (long) i;
     }
-    freet(before);
+    freet(copy);
     freet(mask);
   }
   live_snap_take(opt, &probe->snap);
@@ -572,6 +575,7 @@ static int __cdecl check_probe_start(t_hts_callbackarg *carg, httrackp *opt) {
   hts_boolean *const ran = (hts_boolean *) CALLBACKARG_USERDEF(carg);
 
   (void) opt;
+  assertf(ran != NULL);
   *ran = HTS_TRUE;
   return 0; /* stop before the first request */
 }
