@@ -29,7 +29,8 @@ fi
 sed 's,^#define \(HTS_USEZSTD\) .*,/* #undef \1 */,' "$template" >"$work/undef.h"
 out=$(check "$work/undef.h") || fail "a commented #undef counted as missing: $out"
 
-# Each required macro, dropped alone, is reported by name.
+# Each required macro, dropped alone, is reported by name. A macro is optional
+# when the line above it starts with "/* Optional", as in the tool.
 required=$(awk 'prev !~ /^\/\* Optional/ {
     if ($1 == "#define") print $2
     else if ($1 == "/*" && $2 == "#undef") print $3
@@ -42,6 +43,23 @@ for m in $required; do
     n=$((n + 1))
 done
 [ "$n" -ge 38 ] || fail "only $n required macros in the template"
+
+# Every missing macro is reported, not only the first.
+grep -Ev '^#define (DLLIB|THREADS) ' "$template" >"$work/two.h"
+out=$(check "$work/two.h") && fail "dropping two macros passed"
+assert_eq "$work/two.h: missing DLLIB
+$work/two.h: missing THREADS" "$out" "two dropped"
+
+# A bare #undef settles a macro, and one hidden by a comment or #if 0 does not.
+rest=$(grep -v '^#define DLLIB ' "$template")
+printf '#undef DLLIB\n%s\n' "$rest" >"$work/bare.h"
+out=$(check "$work/bare.h") || fail "a bare #undef counted as missing: $out"
+printf '/*\n#define DLLIB 1\n*/\n%s\n' "$rest" >"$work/comment.h"
+out=$(check "$work/comment.h") && fail "a #define inside a comment counted"
+assert_eq "$work/comment.h: missing DLLIB" "$out" "commented out"
+printf '#if 0\n#define DLLIB 1\n#endif\n%s\n' "$rest" >"$work/if0.h"
+out=$(check "$work/if0.h") && fail "a #define inside #if 0 counted"
+assert_eq "$work/if0.h: missing DLLIB" "$out" "if 0"
 
 # An optional macro may be left out.
 grep -v 'HAVE_BZIP2' "$template" >"$work/opt.h"

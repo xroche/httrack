@@ -1,14 +1,5 @@
-/* config.h for building libhttrack without configure (Android NDK, plain make).
-   Copy it to config.h in your include path and adjust it to your target. The
-   defaults suit 64-bit Linux and Android with OpenSSL and iconv.
-   Compile with -DHAVE_CONFIG_H and LIBHTTRACK_DEFINES from
-   libhttrack-sources.mk, plus LIBHTTRACK_LFS_DEFINES while HTS_LFS is set.
-   HTS_INET6, HTS_USEOPENSSL and HTS_LFS change the layout of public structs, so
-   code that includes the installed headers must see the same values.
-   Every macro the library reads is listed here, either as a #define or as a
-   commented-out #undef, and test 2671 keeps the list complete. An entry whose
-   comment starts with "Optional" may be missing from your config.h; check any
-   other config.h with tools/check-config-h.py. */
+/* config.h without configure: every macro libhttrack reads, with defaults for
+   64-bit Linux and Android. Add -DHAVE_CONFIG_H and the LIBHTTRACK_DEFINES. */
 
 /* Can load a shared library at run time (dlopen). */
 #define DLLIB 1
@@ -91,7 +82,7 @@
 /* Open sockets with Multipath TCP (Linux 5.6+): 1 or 0. */
 #define HTS_INET_MPTCP 0
 
-/* Large-file support: makes INTsys 64-bit. Needs LIBHTTRACK_LFS_DEFINES. */
+/* Large files, on when defined even as 0. Needs LIBHTTRACK_LFS_DEFINES. */
 #define HTS_LFS 1
 
 /* Leave the self-tests out. Then do not compile LIBHTTRACK_SELFTEST_SOURCES. */
@@ -107,6 +98,7 @@
 #define HTS_USEBROTLI 0
 
 /* Convert charsets with iconv(): 1, or 0 for the built-in tables. */
+/* Below Android API 28, iconv() needs a bundled libiconv. */
 #define HTS_USEICONV 1
 
 /* HTTPS with OpenSSL: 1 or 0. Changes the layout of htsblk. */

@@ -44,6 +44,10 @@ if [ -n "${TEST_CPPFLAGS:-}" ]; then
     flags+=("${extra_argv[@]}")
 fi
 
+# The template, and no other config.h, reaches the compile.
+out=$("${cc_argv[@]}" "${flags[@]/-fsyntax-only/-E}" "$src/htshelp.c" 2>&1) || fail "htshelp.c: $out"
+grep -qF '"posix-embedded"' <<<"$out" || fail "the template's HTS_PLATFORM_NAME did not reach htshelp.c"
+
 n=0
 for f in $files; do
     out=$("${cc_argv[@]}" "${flags[@]}" "$src/$f" 2>&1) || fail "$f does not compile with the template: $out"
