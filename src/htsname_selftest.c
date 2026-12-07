@@ -76,7 +76,10 @@ static int st_resolve(httrackp *opt, int argc, char **argv) {
   lien_adrfil af;
   int r;
 
-  r = ident_url_relatif(argv[0], argv[1], argv[2], &af);
+  // a fourth argument "start" resolves as a link on the start page
+  r = (argc > 3 && strcmp(argv[3], "start") == 0
+           ? ident_url_relatif_start
+           : ident_url_relatif)(argv[0], argv[1], argv[2], &af);
   if (r == 0)
     printf("adr=%s fil=%s\n", af.adr, af.fil);
   else
@@ -2273,8 +2276,8 @@ const struct selftest_entry selftests_name[] = {
      st_redirect_samefile},
     {"relative", "<link> <curr-file>", "relative link between two paths",
      st_relative},
-    {"resolve", "<link> <adr> <fil>", "resolve a link against an origin",
-     st_resolve},
+    {"resolve", "<link> <adr> <fil> [start]",
+     "resolve a link against an origin", st_resolve},
     {"identurl", "<url>", "split an absolute URL into (adr, fil)", st_identurl},
     {"identrel", "", "every relative-URL arm bounds the path it builds",
      st_identrel},
