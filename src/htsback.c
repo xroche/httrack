@@ -250,7 +250,6 @@ typedef enum {
 static hts_mirror_limit back_mirror_limit(httrackp *opt);
 static hts_boolean back_mirror_capped(const httrackp *opt);
 
-static int back_search(httrackp *opt, struct_back *sback);
 static void back_move(lien_back *src, lien_back *dst);
 static void back_connxfr(htsblk *src, htsblk *dst);
 
@@ -366,9 +365,10 @@ struct_back *back_new(httrackp *opt, int back_max) {
   sback->ready = coucal_new(0);
   sback->busy =
       (uint64_t *) calloct(back_busy_words(back_max), sizeof(uint64_t));
+  sback->ids = (unsigned int *) calloct((back_max + 1), sizeof(unsigned int));
   if (sback->lnk == NULL || sback->connect_fallback == NULL ||
       sback->fetch == NULL || sback->strings == NULL || sback->ready == NULL ||
-      sback->busy == NULL) {
+      sback->busy == NULL || sback->ids == NULL) {
     back_free(&sback);
     return NULL;
   }
@@ -436,6 +436,7 @@ void back_free(struct_back ** sback) {
       freet((*sback)->strings);
     }
     freet((*sback)->busy);
+    freet((*sback)->ids);
     if ((*sback)->ready != NULL) {
       coucal_delete(&(*sback)->ready);
       (*sback)->ready_size_bytes = 0;
@@ -2486,6 +2487,20 @@ int back_searchlive(httrackp *opt, struct_back *sback,
   return -1;
 }
 
+/* Last transfer id handed out, process-wide so a later mirror never reuses
+   one. */
+static volatile int back_last_id = 0;
+
+/* Give slot i a new transfer id, so a cancel aimed at its last one misses. */
+static void back_new_id(struct_back *sback, int i) {
+  unsigned int id;
+
+  /* 0 means no id, so skip it when the counter wraps */
+  while ((id = (unsigned int) hts_increment_int(&back_last_id)) == 0)
+    ;
+  sback->ids[i] = id;
+}
+
 int back_search_quick(struct_back * sback) {
   lien_back *const back = sback->lnk;
   const int back_max = sback->count;
@@ -2495,6 +2510,7 @@ int back_search_quick(struct_back * sback) {
   for(i = 0; i < back_max; i++) {
     if (back_status(&back[i]) == STATUS_FREE) {
       back_busy_mark(sback, i);
+      back_new_id(sback, i);
       return i;
     }
   }
@@ -2503,7 +2519,7 @@ int back_search_quick(struct_back * sback) {
   return -1;
 }
 
-static int back_search(httrackp *opt, struct_back *sback) {
+int back_search(httrackp *opt, struct_back *sback) {
   lien_back *const back = sback->lnk;
   int i;
 
@@ -2519,6 +2535,7 @@ static int back_search(httrackp *opt, struct_back *sback) {
       /* close this place */
       back_clear_entry(&back[i]);       /* Already finalized (this is the night of the living dead) */
       /*back_delete(opt,cache,sback, i); */
+      back_new_id(sback, i);
       return i;
     }
   }
@@ -5771,9 +5788,20 @@ void back_infostr(struct_back *sback, int i, int j, hts_buf s) {
 #define HTS_TRANSFER_SIZE_V1                                                   \
   (offsetof(hts_transfer, chunk_size) + sizeof(LLint))
 
-/* opt->transfers: the rows hts_get_transfers() hands out. */
+/* hts_cancel_transfer() requests held at once; a GUI sends one per click. */
+#define TRANSFER_CANCEL_MAX 64
+
+typedef struct transfer_cancel {
+  int slot;
+  unsigned int id;
+} transfer_cancel;
+
+/* opt->transfers: the rows hts_get_transfers() hands out, and the cancels
+   hts_cancel_transfer() queued for the crawl thread. */
 typedef struct transfer_copy {
   TypedArray(hts_transfer) rows;
+  transfer_cancel cancel[TRANSFER_CANCEL_MAX];
+  size_t ncancel;
 } transfer_copy;
 
 static hts_transfer_state back_transfer_state(int status) {
@@ -5878,12 +5906,98 @@ void back_transfers_publish(httrackp *opt, const struct_back *sback,
     /* no memory leaves the copy empty, which the next tick retries */
     if (sback != NULL && sback->lnk != NULL && sback->count > 0 &&
         TypedArrayReserve(copy->rows, (size_t) sback->count)) {
+      size_t i;
+
       TypedArraySize(copy->rows) = (size_t) back_transfers_collect(
           sback->lnk, sback->count, back_index, TypedArrayElts(copy->rows),
           (size_t) sback->count);
+      for (i = 0; i < TypedArraySize(copy->rows); i++) {
+        hts_transfer *const t = &TypedArrayAt(copy->rows, i);
+
+        t->id = sback->ids[t->slot];
+      }
+    }
+    /* a mirror that ended applies no cancel */
+    if (sback == NULL)
+      copy->ncancel = 0;
+  }
+  hts_mutexrelease(&opt->state.lock);
+}
+
+void back_cancel_slot(httrackp *opt, struct_back *sback, int i, int status) {
+  lien_back *const b = &sback->lnk[i];
+
+  if (status == STATUS_FTP_TRANSFER) {
+    hts_store_release_int(&b->stop_ftp, 1);
+    return;
+  }
+  if (b->r.soc != INVALID_SOCKET)
+    deletehttp(&b->r);
+  b->r.soc = INVALID_SOCKET;
+  back_slot_fail(opt, sback, i, STATUSCODE_INVALID, "Cancelled by User");
+}
+
+void back_transfers_cancel(httrackp *opt, struct_back *sback) {
+  transfer_cancel todo[TRANSFER_CANCEL_MAX];
+  size_t n = 0;
+  size_t k;
+  transfer_copy *copy;
+
+  hts_mutexlock(&opt->state.lock);
+  copy = (transfer_copy *) opt->transfers;
+  if (copy != NULL) {
+    n = copy->ncancel;
+    memcpy(todo, copy->cancel, n * sizeof(todo[0]));
+    copy->ncancel = 0;
+  }
+  hts_mutexrelease(&opt->state.lock);
+  for (k = 0; k < n; k++) {
+    const int slot = todo[k].slot;
+    /* read once, as the path cancel in htsmirror.c does for FTP slots */
+    const int status = slot >= 0 && slot < sback->count
+                           ? hts_load_acquire_int(&sback->lnk[slot].status)
+                           : STATUS_FREE;
+
+    if (status > STATUS_READY && sback->ids[slot] == todo[k].id) {
+      back_cancel_slot(opt, sback, slot, status);
+    } else {
+      hts_log_print(opt, LOG_DEBUG,
+                    "Cancel ignored, transfer %u in slot %d is over",
+                    todo[k].id, slot);
+    }
+  }
+}
+
+HTSEXT_API hts_boolean hts_cancel_transfer(httrackp *opt, int slot,
+                                           unsigned int id) {
+  hts_boolean queued = HTS_FALSE;
+  transfer_copy *copy;
+
+  if (opt == NULL || id == 0)
+    return HTS_FALSE;
+  hts_mutexlock(&opt->state.lock);
+  copy = (transfer_copy *) opt->transfers;
+  if (copy != NULL) {
+    hts_boolean shown = HTS_FALSE;
+    size_t i;
+
+    /* only a row the caller could have read names a transfer */
+    for (i = 0; i < TypedArraySize(copy->rows) && !shown; i++) {
+      const hts_transfer *const t = &TypedArrayAt(copy->rows, i);
+
+      shown = t->slot == slot && t->id == id;
+    }
+    for (i = 0; shown && !queued && i < copy->ncancel; i++)
+      queued = copy->cancel[i].slot == slot && copy->cancel[i].id == id;
+    if (shown && !queued && copy->ncancel < TRANSFER_CANCEL_MAX) {
+      copy->cancel[copy->ncancel].slot = slot;
+      copy->cancel[copy->ncancel].id = id;
+      copy->ncancel++;
+      queued = HTS_TRUE;
     }
   }
   hts_mutexrelease(&opt->state.lock);
+  return queued;
 }
 
 void back_transfers_free(httrackp *opt) {

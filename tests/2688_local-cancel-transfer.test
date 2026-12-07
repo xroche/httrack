@@ -1,0 +1,52 @@
+#!/bin/bash
+#
+# A GUI cancels one of two transfers by its hts_get_transfers() row. The other
+# must still complete, and the mirror must end long before the cancelled file
+# would have.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+if [ -z "${TRANSFERPOLL_BIN:-}" ]; then
+    echo "TRANSFERPOLL_BIN unset, no automake environment, skipping" >&2
+    exit 77
+fi
+[ -r "$TRANSFERPOLL_BIN" ] || fail "$TRANSFERPOLL_BIN was not built"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_xfercancel.XXXXXX") || exit 1
+cleanup() {
+    set +e
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start
+
+# long.bin trickles for 60s and short.bin for 8s, so they run at once.
+rc=0
+reply=$(run_with_timeout "$(crawl_deadline)" "$TRANSFERPOLL_BIN" --cancel \
+    /canceltwo/long.bin "${BASEURL}/canceltwo/index.html" \
+    "$(nativepath "${tmpdir}/out")" 2>"${tmpdir}/err") || rc=$?
+test "$rc" -lt 128 ||
+    fail "transferpoll died on SIG$(kill -l $((rc - 128))): ${reply} $(cat "${tmpdir}/err")"
+test "$rc" = 0 || fail "transferpoll failed ($rc): ${reply} $(cat "${tmpdir}/err")"
+
+grep -q '^cancel: 1$' <<<"$reply" || fail "the cancel was not queued: ${reply}"
+grep -q '^gone: [1-9] others receiving$' <<<"$reply" ||
+    fail "long.bin did not stop while short.bin ran: ${reply}"
+grep -q '^rc: 0$' <<<"$reply" || fail "the mirror did not return 0: ${reply}"
+secs=$(sed -n 's/^seconds: \([0-9]*\)$/\1/p' <<<"$reply")
+test -n "$secs" || fail "no duration: ${reply}"
+test "$secs" -lt 40 ||
+    fail "the mirror waited for the cancelled file (${secs}s): ${reply}"
+
+short=$(find "${tmpdir}/out" -name short.bin -type f)
+test -n "$short" || fail "short.bin was not saved: ${reply}"
+test "$(wc -c <"$short")" -eq 16 || fail "short.bin is incomplete: ${reply}"
+long=$(find "${tmpdir}/out" -name long.bin -type f)
+if [ -n "$long" ]; then
+    test "$(wc -c <"$long")" -lt 120 || fail "long.bin was not cancelled: ${reply}"
+fi
+echo "OK: long.bin cancelled, short.bin complete in ${secs}s"
