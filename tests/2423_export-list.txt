@@ -21,6 +21,7 @@ get_httptype
 get_httptype_sized
 guess_httptype
 guess_httptype_sized
+hts_abi_check
 hts_accept_kinds
 hts_accept_preset
 hts_addfilter

@@ -218,6 +218,24 @@ HTSEXT_API void hts_free_opt(httrackp *opt);
     hts_create_opt() allocates. */
 HTSEXT_API size_t hts_sizeof_opt(void);
 
+/** Compare the struct sizes a front end was compiled with against the
+    library's. Returns NULL when they agree, else a message naming the first
+    struct that differs and both sizes, valid until this thread's next call.
+    httrackp and htsblk reach a front end only through library pointers, so
+    they may be smaller there. lien_back is indexed as an array, and HTS_STAT
+    is copy-relocated at the front end's size, so those two must match exactly.
+    It never aborts, and is safe on any thread, before hts_init() too. Call it
+    through HTS_ABI_CHECK(). */
+HTS_CHECK_RESULT HTSEXT_API const char *hts_abi_check(size_t opt_size,
+                                                      size_t stat_size,
+                                                      size_t back_size,
+                                                      size_t blk_size);
+
+/** hts_abi_check() with the sizes this compilation unit sees. */
+#define HTS_ABI_CHECK()                                                        \
+  hts_abi_check(sizeof(httrackp), sizeof(hts_stat_struct), sizeof(lien_back),  \
+                sizeof(htsblk))
+
 /** Refresh HTS_STAT's error, warning, info, transport-failure and Multipath TCP
     counters from @p opt and return &HTS_STAT, or NULL if @p opt is NULL. It
     also zeroes HTS_STAT.stat_nsocket, .nbk and .nb, so read those first. */

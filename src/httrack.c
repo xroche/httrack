@@ -253,15 +253,15 @@ int main(int argc, char **argv) {
   signal_handlers();
   hts_init();
 
-  /* hts_create_opt() allocates the library's size, so a bigger caller would
-     run past it, but a smaller one only touches the prefix it knows. */
-  if (sizeof(httrackp) > hts_sizeof_opt()) {
-    fprintf(stderr,
-            "this httrack %s needs an option structure of %lu bytes, but "
-            "library version %s has %lu\n",
-            HTTRACK_VERSIONID, (unsigned long) sizeof(httrackp), hts_version(),
-            (unsigned long) hts_sizeof_opt());
-    abortLog("incompatible httrack library version, please update both httrack and its library");
+  {
+    const char *const abi = HTS_ABI_CHECK();
+
+    if (abi != NULL) {
+      fprintf(stderr, "this httrack %s does not match library version %s: %s\n",
+              HTTRACK_VERSIONID, hts_version(), abi);
+      abortLog("incompatible httrack library version, please update both "
+               "httrack and its library");
+    }
   }
 
   opt = global_opt = hts_create_opt();

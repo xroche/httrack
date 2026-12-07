@@ -5948,6 +5948,41 @@ HTSEXT_API size_t hts_sizeof_opt(void) {
   return sizeof(httrackp);
 }
 
+/* Does the caller's size break the struct's rule? */
+static hts_boolean abi_size_differs(size_t caller, size_t library,
+                                    hts_boolean exact) {
+  return exact ? caller != library : caller > library;
+}
+
+HTSEXT_API const char *hts_abi_check(size_t opt_size, size_t stat_size,
+                                     size_t back_size, size_t blk_size) {
+  static HTS_THREAD_LOCAL char msg[128];
+
+  const struct {
+    const char *name;
+    size_t caller, library;
+    hts_boolean exact;
+  } sizes[] = {
+      {"httrackp", opt_size, sizeof(httrackp), HTS_FALSE},
+      {"hts_stat_struct", stat_size, sizeof(hts_stat_struct), HTS_TRUE},
+      {"lien_back", back_size, sizeof(lien_back), HTS_TRUE},
+      {"htsblk", blk_size, sizeof(htsblk), HTS_FALSE},
+  };
+
+  size_t i;
+
+  for (i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+    if (abi_size_differs(sizes[i].caller, sizes[i].library, sizes[i].exact)) {
+      snprintf(msg, sizeof(msg),
+               "%s is %lu bytes in this program but %lu in the library",
+               sizes[i].name, (unsigned long) sizes[i].caller,
+               (unsigned long) sizes[i].library);
+      return msg;
+    }
+  }
+  return NULL;
+}
+
 /* The runtime assert below cannot see a same-sized non-callback member. */
 HTS_STATIC_ASSERT(offsetof(t_hts_htmlcheck_callbacks, linkfailed) +
                           sizeof(t_hts_htmlcheck_callbacks_item) ==

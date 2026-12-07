@@ -1727,6 +1727,48 @@ static int st_random(httrackp *opt, int argc, char **argv) {
   return st_verdict("random", err);
 }
 
+/* Does hts_abi_check() name exactly @p name with both sizes? */
+static hts_boolean st_abi_names(const char *msg, const char *name,
+                                size_t caller, size_t library) {
+  char want[128];
+
+  snprintf(want, sizeof(want),
+           "%s is %lu bytes in this program but %lu in the library", name,
+           (unsigned long) caller, (unsigned long) library);
+  return msg != NULL && strcmp(msg, want) == 0;
+}
+
+static int st_abicheck(httrackp *unused, int argc, char **argv) {
+  const size_t o = sizeof(httrackp), s = sizeof(hts_stat_struct),
+               b = sizeof(lien_back), k = sizeof(htsblk);
+  int err = 0;
+
+  (void) unused;
+  (void) argc;
+  (void) argv;
+  ST_FAIL_IF(err, HTS_ABI_CHECK() != NULL);
+  /* an older front end sees shorter pointer-only structs */
+  ST_FAIL_IF(err, hts_abi_check(o - 8, s, b, k - 8) != NULL);
+  ST_FAIL_IF(
+      err, !st_abi_names(hts_abi_check(o + 8, s, b, k), "httrackp", o + 8, o));
+  ST_FAIL_IF(err, !st_abi_names(hts_abi_check(o, s + 8, b, k),
+                                "hts_stat_struct", s + 8, s));
+  ST_FAIL_IF(
+      err, !st_abi_names(hts_abi_check(o, s, b + 8, k), "lien_back", b + 8, b));
+  /* HTS_STAT and lien_back arrays need the exact size */
+  ST_FAIL_IF(err, !st_abi_names(hts_abi_check(o, s - 8, b, k),
+                                "hts_stat_struct", s - 8, s));
+  ST_FAIL_IF(
+      err, !st_abi_names(hts_abi_check(o, s, b - 8, k), "lien_back", b - 8, b));
+  ST_FAIL_IF(err,
+             !st_abi_names(hts_abi_check(o, s, b, k + 8), "htsblk", k + 8, k));
+  ST_FAIL_IF(err, !st_abi_names(hts_abi_check(o + 8, s + 8, b + 8, k + 8),
+                                "httrackp", o + 8, o));
+  ST_FAIL_IF(err, !st_abi_names(hts_abi_check(o, s, b + 8, k + 8), "lien_back",
+                                b + 8, b));
+  return st_verdict("abicheck", err);
+}
+
 /* Build a path of exactly len chars under base; returns that length. */
 static size_t st_structcheck_longpath(hts_buf dst, const char *base,
                                       size_t len) {
@@ -6652,5 +6694,8 @@ const struct selftest_entry selftests_lib[] = {
     {"chainprev", "",
      "a plug-in that chains to an unset callback reaches the engine default",
      st_chainprev},
+    {"abicheck", "",
+     "hts_abi_check() names the first struct whose size breaks its rule",
+     st_abicheck},
     {NULL, NULL, NULL, NULL},
 };
