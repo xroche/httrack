@@ -542,6 +542,8 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
               !heap_at(opt, ptr)->testmode &&
               strcmp(heap_fil(opt, ptr), "/robots.txt") != 0) {
             opt->transport_failures++;
+            RUN_CALLBACK4(opt, linkfailed, heap_adr(opt, ptr),
+                          heap_fil(opt, ptr), r->statuscode, r->msg);
           }
 
           /* No response does not mean the links are gone. Keep this test equal

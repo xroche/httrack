@@ -24,7 +24,8 @@ Please visit our Website: http://www.httrack.com
 /* Reads hts_mirror_completed() the way an embedding GUI does: around one real
    mirror driven through hts_main2(), and from inside the end callback, which
    is where WinHTTrack reads it. 465_local-mirror-completed.test runs it once
-   per case named by argv[1]: finish, stop, why or refuse. 2678 runs caps. */
+   per case named by argv[1]: finish, stop, why or refuse. 2678 runs caps,
+   2684 linkfailed. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -128,6 +129,18 @@ static const char *verdict_name(hts_tristate verdict) {
   return "bogus";
 }
 
+static int linkfailed_calls = 0;
+
+static void print_linkfailed(t_hts_callbackarg *carg, httrackp *opt,
+                             const char *adr, const char *fil, int statuscode,
+                             const char *msg) {
+  (void) carg;
+  (void) opt;
+  linkfailed_calls++;
+  printf("linkfailed: %s%s %d %s\n", adr, fil, statuscode,
+         msg[0] != '\0' ? "msg" : "nomsg");
+}
+
 /* WinHTTrack reads the verdict here: its end callback raises a flag and its
    polling loop then calls hts_mirror_completed(). */
 static int end_verdict(t_hts_callbackarg *carg, httrackp *opt) {
@@ -151,7 +164,8 @@ int main(int argc, char **argv) {
   if (argc < 4) {
     fprintf(stderr,
             "usage: mirrorverdict"
-            " finish|stop|why|refuse|transport|transport-twice|caps <url>"
+            " finish|stop|why|refuse|transport|transport-twice|caps|linkfailed"
+            " <url>"
             " <outdir>"
             " [url...]\n");
     return 2;
@@ -173,6 +187,8 @@ int main(int argc, char **argv) {
     CHAIN_FUNCTION(opt, loop, watch_failures, NULL);
   if (strcmp(argv[1], "caps") == 0)
     CHAIN_FUNCTION(opt, loop, raise_sockets, NULL);
+  if (strcmp(argv[1], "linkfailed") == 0)
+    CHAIN_FUNCTION(opt, linkfailed, print_linkfailed, NULL);
 
   args[argn++] = av[0];
   args[argn++] = argv[2];
@@ -197,6 +213,12 @@ int main(int argc, char **argv) {
   rc = hts_main2(argn, args, opt);
 
   printf("rc: %d\n", rc);
+  if (strcmp(argv[1], "linkfailed") == 0) {
+    const hts_stat_struct *after = hts_get_stats(opt);
+
+    printf("linkfailed-calls: %d failures: %d\n", linkfailed_calls,
+           after != NULL ? after->stat_transport_failures : -1);
+  }
   if (strncmp(argv[1], "transport", 9) == 0) {
     /* The count is zeroed only when the next mirror starts, so it survives
        past hts_main2()'s return. */

@@ -275,6 +275,21 @@ static hts_boolean secrets_known(httrackp *opt) {
   return known;
 }
 
+char *secret_masked_copy(httrackp *opt, hts_span s) {
+  size_t n;
+  char *masked = secret_mask(opt, s, &n);
+  char *copy;
+
+  if (masked != NULL || n == 0)
+    return masked;
+  copy = malloct(s.len + 1);
+  if (copy != NULL) {
+    memcpy(copy, s.p, s.len);
+    copy[s.len] = '\0';
+  }
+  return copy;
+}
+
 /* vfprintf() to fp, with each secret of opt as ***. */
 void secret_vfprintf(httrackp *opt, FILE *fp,
                      HTS_FORMAT_STRING const char *format, va_list args) {

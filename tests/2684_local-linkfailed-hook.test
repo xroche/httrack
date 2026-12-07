@@ -1,0 +1,51 @@
+#!/bin/bash
+#
+# The linkfailed hook names each link the engine gave up on in transport, once,
+# and never a link the server answered with an error.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+if [ -z "${MIRRORVERDICT_BIN:-}" ]; then
+    echo "MIRRORVERDICT_BIN unset, no automake environment, skipping" >&2
+    exit 77
+fi
+[ -r "$MIRRORVERDICT_BIN" ] || fail "$MIRRORVERDICT_BIN was not built"
+python=$(find_python) || skip "python3 missing" # hold_port reads it from here
+# macOS drops the SYN on a held port, so each link would time out instead.
+test "$HTS_OS" != Darwin || skip "a held port times out rather than refusing here"
+
+hold_port
+dead=$HELD_PORT
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_linkfailed.XXXXXX") || exit 1
+cleanup() {
+    set +e
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start
+
+reply=$(run_with_timeout "$(crawl_deadline)" "$MIRRORVERDICT_BIN" linkfailed \
+    "${BASEURL}/simple/basic.html" "$(nativepath "${tmpdir}/out")" \
+    "${BASEURL}/simple/no-such-page.html" \
+    "http://127.0.0.1:${dead}/dead.html" \
+    "http://127.0.0.1:${dead}/dead.png" 2>"${tmpdir}/err") ||
+    fail "mirrorverdict failed: $reply $(cat "${tmpdir}/err")"
+grep -q '^rc: 0$' <<<"$reply" || fail "the mirror did not return 0: $reply"
+
+for f in dead.html dead.png; do
+    n=$(grep -c "^linkfailed: 127\.0\.0\.1:${dead}/${f} -[0-9]* msg$" \
+        <<<"$reply" || true)
+    test "$n" = 1 || fail "${f} was reported ${n} times: $reply"
+done
+# The 404 was answered, so it belongs to the xfrstatus hook.
+if grep -q '^linkfailed:.*no-such-page' <<<"$reply"; then
+    fail "an answered 404 reached the hook: $reply"
+fi
+# One call per link the stat counts, and no other.
+grep -q '^linkfailed-calls: 2 failures: 2$' <<<"$reply" ||
+    fail "the hook and stat_transport_failures disagree: $reply"

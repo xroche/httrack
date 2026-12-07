@@ -309,7 +309,8 @@ HTSEXT_API void hts_log_print(httrackp *opt, int type,
     HTS_PRINTF_FUN(3, 4);
 
 /** Install the process-global log callback the engine invokes for
-   every message, regardless of opt->debug (NULL clears it). Not per-opt. */
+   every message, regardless of opt->debug (NULL clears it). Not per-opt:
+   chain the log hook for that. */
 HTSEXT_API void
 hts_set_log_vprint_callback(void (*callback)(httrackp *opt, int type,
                                              const char *format, va_list args));
