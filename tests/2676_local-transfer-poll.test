@@ -1,0 +1,51 @@
+#!/bin/bash
+#
+# A GUI polls hts_get_transfers() from its own thread while the engine runs.
+# The rows must appear during a real mirror, match back[] at each tick, and be
+# gone once the mirror ends.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+# Unset means no automake run, so the helper does not exist. Set but missing is
+# a build problem, or the assertions below pass vacuously.
+if [ -z "${TRANSFERPOLL_BIN:-}" ]; then
+    echo "TRANSFERPOLL_BIN unset, no automake environment, skipping" >&2
+    exit 77
+fi
+[ -r "$TRANSFERPOLL_BIN" ] || fail "$TRANSFERPOLL_BIN was not built"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_xferpoll.XXXXXX") || exit 1
+cleanup() {
+    set +e
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start
+
+# The index links eight files that each trickle for a minute. The poller stops
+# the mirror once it sees three of them arrive at once.
+rc=0
+reply=$(run_with_timeout "$(crawl_deadline)" "$TRANSFERPOLL_BIN" \
+    /trickle/p "${BASEURL}/trickle/index.html" \
+    "$(nativepath "${tmpdir}/out")" 2>"${tmpdir}/err") || rc=$?
+test "$rc" -lt 128 ||
+    fail "transferpoll died on SIG$(kill -l $((rc - 128))): ${reply} $(cat "${tmpdir}/err")"
+test "$rc" = 0 || fail "transferpoll failed ($rc): ${reply} $(cat "${tmpdir}/err")"
+
+grep -q '^first: 0$' <<<"$reply" || fail "the first call returned rows: ${reply}"
+grep -q '^seen: [3-9] receiving$' <<<"$reply" ||
+    fail "the poller never saw three transfers at once: ${reply}"
+grep -q '^rc: 0$' <<<"$reply" || fail "the mirror did not return 0: ${reply}"
+polls=$(sed -n 's/^polls: \([0-9]*\) rows: \([0-9]*\) bad: \([0-9]*\)$/\1 \2 \3/p' <<<"$reply")
+read -r npolls nrows nbad <<<"$polls" || fail "no poll count: ${reply}"
+test "$nbad" = 0 || fail "${nbad} bad rows from the poller: ${reply}"
+ticks=$(sed -n 's/^ticks: \([0-9]*\) bad: \([0-9]*\)$/\1 \2/p' <<<"$reply")
+read -r nticks tbad <<<"$ticks" || fail "no tick count: ${reply}"
+test "$nticks" -gt 0 || fail "the loop callback never ran: ${reply}"
+test "$tbad" = 0 || fail "${tbad} ticks disagreed with back[]: ${reply}"
+grep -q '^after: 0$' <<<"$reply" || fail "rows outlived the mirror: ${reply}"
+echo "OK: ${nrows} rows in ${npolls} polls, ${nticks} ticks checked"

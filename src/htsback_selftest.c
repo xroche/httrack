@@ -214,6 +214,24 @@ static void st_statsrows_slot(lien_back *b, int status, LLint size,
   strcpybuff(b->url_fil, fil);
 }
 
+/* stats_collect_rows() over back[0..back_max) as the engine publishes it. */
+static int st_statsrows_collect(httrackp *opt, const lien_back *back,
+                                int back_max, int back_index,
+                                t_StatsBuffer *rows, int nrows, int maxurl) {
+  hts_transfer *xfer = (hts_transfer *) calloct(
+      back_max > 0 ? (size_t) back_max : 1, sizeof(hts_transfer));
+  int filled;
+
+  assertf(xfer != NULL);
+  filled = stats_collect_rows(
+      opt, xfer,
+      back_transfers_collect(back, back_max, back_index, xfer,
+                             back_max > 0 ? (size_t) back_max : 0),
+      rows, nrows, maxurl);
+  freet(xfer);
+  return filled;
+}
+
 /* stats_collect_rows() survives an empty table and maps each slot to its row.
  */
 static int st_statsrows(httrackp *opt, int argc, char **argv) {
@@ -232,16 +250,16 @@ static int st_statsrows(httrackp *opt, int argc, char **argv) {
 
   /* no backing table: no row, and no division by zero */
   ST_FAIL_IF(err,
-             stats_collect_rows(opt, b, 0, 0, rows, NStatsBuffer, 40) != 0);
+             st_statsrows_collect(opt, b, 0, 0, rows, NStatsBuffer, 40) != 0);
   ST_FAIL_IF(err, rows[0].state[0] != '\0');
-  ST_FAIL_IF(err, stats_collect_rows(opt, b, 4, 0, rows, 0, 40) != 0);
+  ST_FAIL_IF(err, st_statsrows_collect(opt, b, 4, 0, rows, 0, 40) != 0);
 
   st_statsrows_slot(&b[0], STATUS_WAIT_HEADERS, 0, -1, "/a/b.html");
   st_statsrows_slot(&b[1], 50, 0, 0, "/empty");
   st_statsrows_slot(&b[2], STATUS_READY, 3, 3, "/done");
   st_statsrows_slot(&b[3], 50, 10000, -1, "/unknown");
   ST_FAIL_IF(err,
-             stats_collect_rows(opt, b, 4, 0, rows, NStatsBuffer, 40) != 4);
+             st_statsrows_collect(opt, b, 4, 0, rows, NStatsBuffer, 40) != 4);
   /* the current slot first, then transfers, then finished slots */
   ST_FAIL_IF(err, strcmp(rows[0].state, "request") != 0 || rows[0].back != 0);
   ST_FAIL_IF(err, strcmp(rows[0].name, "http://example.com/a") != 0);
@@ -259,7 +277,7 @@ static int st_statsrows(httrackp *opt, int argc, char **argv) {
   b[0].url_adr[sizeof(b[0].url_adr) - 1] = '\0';
   memset(b[0].url_fil, 'f', sizeof(b[0].url_fil) - 1);
   b[0].url_fil[sizeof(b[0].url_fil) - 1] = '\0';
-  ST_FAIL_IF(err, stats_collect_rows(opt, b, 4, 0, rows, 1, 40) != 1);
+  ST_FAIL_IF(err, st_statsrows_collect(opt, b, 4, 0, rows, 1, 40) != 1);
   ST_FAIL_IF(err, strlen(rows[0].name) >= 40);
 
   /* every label, from a rotated start, with the login and a secret hidden */
@@ -285,7 +303,7 @@ static int st_statsrows(httrackp *opt, int argc, char **argv) {
   strcpybuff(b[6].url_adr, "http://user:pw@example.com");
   st_statsrows_slot(&b[7], 98, 0, -1, "/q?t=SECRETTOKEN1");
   ST_FAIL_IF(err,
-             stats_collect_rows(opt, b, 8, 2, rows, NStatsBuffer, 40) != 8);
+             st_statsrows_collect(opt, b, 8, 2, rows, NStatsBuffer, 40) != 8);
   ST_FAIL_IF(err,
              strcmp(rows[0].state, "FTP: RETR f") != 0 || rows[0].back != 2);
   ST_FAIL_IF(err, strcmp(rows[1].state, "receive") != 0 || rows[1].back != 6);
@@ -311,6 +329,180 @@ static int st_statsrows(httrackp *opt, int argc, char **argv) {
   back_free(&sback);
   if (!err)
     printf("statsrows: OK\n");
+  return err;
+}
+
+/* Marks slot b as active with status, and nothing else. */
+static void st_transfers_slot(lien_back *b, int status, const char *fil) {
+  st_statsrows_slot(b, status, 0, -1, fil);
+}
+
+/* Is every byte of p[0..len) equal to c? */
+static hts_boolean st_transfers_all(const void *p, size_t len, char c) {
+  size_t i;
+
+  for (i = 0; i < len; i++) {
+    if (((const char *) p)[i] != c)
+      return HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
+
+/* A row as a newer caller's wider hts_transfer would lay it out. */
+typedef struct st_wide_transfer {
+  hts_transfer t;
+  char extra[16];
+} st_wide_transfer;
+
+/* hts_get_transfers(): the state of each slot status, the slot order from the
+   current slot, the row size contract, and the copy its first call turns on. */
+static int st_transfers(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    int status;
+    hts_transfer_state state;
+  } map[] = {
+      {STATUS_ALIVE, HTS_TRANSFER_KEEPALIVE},
+      {STATUS_READY, HTS_TRANSFER_DONE},
+      {STATUS_TRANSFER, HTS_TRANSFER_RECEIVE},
+      {STATUS_CHUNK_CR, HTS_TRANSFER_RECEIVE},
+      {STATUS_CHUNK_WAIT, HTS_TRANSFER_RECEIVE},
+      {STATUS_WAIT_HEADERS, HTS_TRANSFER_REQUEST},
+      {STATUS_CONNECTING, HTS_TRANSFER_CONNECTING},
+      {STATUS_WAIT_DNS, HTS_TRANSFER_DNS},
+      {STATUS_SSL_WAIT_HANDSHAKE, HTS_TRANSFER_TLS},
+      {STATUS_FTP_TRANSFER, HTS_TRANSFER_FTP},
+      {STATUS_FTP_READY, HTS_TRANSFER_FTP},
+      {50, HTS_TRANSFER_RECEIVE}, /* inside the engine's body-read range */
+      {500, HTS_TRANSFER_OTHER},  /* a state this header does not name */
+  };
+
+  const size_t nmap = sizeof(map) / sizeof(map[0]);
+  st_wide_transfer big[3];
+  hts_transfer *xfer;
+  struct_back *sback = back_new(opt, 16);
+  lien_back *b;
+  int last;
+  int i, err = 0;
+
+  (void) argc;
+  (void) argv;
+  if (sback == NULL) {
+    printf("transfers: SKIP (no slot table)\n");
+    return 77;
+  }
+  b = sback->lnk;
+  last = sback->count - 1;
+  assertf((size_t) sback->count > nmap);
+  xfer = (hts_transfer *) calloct((size_t) sback->count, sizeof(*xfer));
+  assertf(xfer != NULL);
+
+  /* every status, one per slot; the free slots after them are skipped */
+  for (i = 0; (size_t) i < nmap; i++)
+    st_transfers_slot(&b[i], map[i].status, "/s");
+  ST_FAIL_IF(err, back_transfers_collect(b, sback->count, 0, xfer,
+                                         (size_t) sback->count) != (int) nmap);
+  for (i = 0; (size_t) i < nmap; i++) {
+    if (xfer[i].slot != i || xfer[i].state != map[i].state) {
+      printf("transfers: status %d gave slot %d state %d\n", map[i].status,
+             xfer[i].slot, (int) xfer[i].state);
+      err = 1;
+    }
+  }
+  for (i = 0; i < sback->count; i++)
+    b[i].status = STATUS_FREE;
+
+  /* every field, from a torn slot whose strings fill their whole buffer */
+  st_transfers_slot(&b[1], STATUS_TRANSFER, "/one");
+  memset(b[1].url_adr, 'h', sizeof(b[1].url_adr));
+  strcpybuff(b[1].url_sav, "/tmp/one");
+  strcpybuff(b[1].location_buffer, "http://example.com/moved");
+  strcpybuff(b[1].r.contenttype, "text/html");
+  strcpybuff(b[1].r.charset, "utf-8");
+  strcpybuff(b[1].r.msg, "slow");
+  memset(b[1].info, 'i', sizeof(b[1].info));
+  b[1].r.statuscode = 206;
+  b[1].r.size = 12;
+  b[1].r.totalsize = 34;
+  b[1].r.req.http11 = 1;
+  b[1].r.is_chunk = 1;
+  b[1].is_chunk = 0;
+  b[1].chunk_size = 77;
+  b[1].is_update = 1;
+  b[1].r.notmodified = 0;
+  b[1].r.compressed = 1;
+  b[1].r.is_write = 1;
+  b[1].r.is_file = 0;
+  b[1].testmode = 1;
+  b[1].head_request = 0;
+  st_transfers_slot(&b[3], STATUS_WAIT_DNS, "/three");
+  st_transfers_slot(&b[last], STATUS_READY, "/last");
+  b[last].is_chunk = 1;
+
+  /* row i is slot (back_index + i) % back_max: 3, last, then 1 */
+  ST_FAIL_IF(err, back_transfers_collect(b, sback->count, 3, xfer,
+                                         (size_t) sback->count) != 3);
+  ST_FAIL_IF(err, xfer[0].slot != 3 || !xfer[0].current);
+  ST_FAIL_IF(err, xfer[1].slot != last || xfer[1].current);
+  ST_FAIL_IF(err, xfer[2].slot != 1 || xfer[2].current);
+  ST_FAIL_IF(err, !xfer[1].in_chunk || xfer[1].chunked);
+  /* with no current slot, from slot 0 */
+  ST_FAIL_IF(err, back_transfers_collect(b, sback->count, -1, xfer,
+                                         (size_t) sback->count) != 3);
+  ST_FAIL_IF(err, xfer[0].slot != 1 || xfer[0].current);
+  ST_FAIL_IF(err, xfer[1].slot != 3 || xfer[2].slot != last);
+  ST_FAIL_IF(err, xfer[0].struct_size != sizeof(hts_transfer));
+  ST_FAIL_IF(err, strlen(xfer[0].url_adr) != sizeof(xfer[0].url_adr) - 1);
+  ST_FAIL_IF(err, strlen(xfer[0].info) != sizeof(xfer[0].info) - 1);
+  ST_FAIL_IF(err, strcmp(xfer[0].url_fil, "/one") != 0);
+  ST_FAIL_IF(err, strcmp(xfer[0].url_sav, "/tmp/one") != 0);
+  ST_FAIL_IF(err, strcmp(xfer[0].location, "http://example.com/moved") != 0);
+  ST_FAIL_IF(err, strcmp(xfer[0].mime, "text/html") != 0);
+  ST_FAIL_IF(err, strcmp(xfer[0].charset, "utf-8") != 0);
+  ST_FAIL_IF(err, strcmp(xfer[0].msg, "slow") != 0);
+  ST_FAIL_IF(err, xfer[0].statuscode != 206);
+  ST_FAIL_IF(err, xfer[0].size_done != 12 || xfer[0].size_total != 34);
+  ST_FAIL_IF(err, !xfer[0].http11 || !xfer[0].chunked || xfer[0].in_chunk);
+  ST_FAIL_IF(err, xfer[0].chunk_size != 77 || !xfer[0].is_update);
+  ST_FAIL_IF(err, xfer[0].not_modified || !xfer[0].compressed);
+  ST_FAIL_IF(err, !xfer[0].is_write || xfer[0].is_file);
+  ST_FAIL_IF(err, !xfer[0].test_mode || xfer[0].head_request);
+  /* n below the count fills n rows and still returns the count */
+  memset(xfer, 'X', 2 * sizeof(*xfer));
+  ST_FAIL_IF(err, back_transfers_collect(b, sback->count, 3, xfer, 1) != 3);
+  ST_FAIL_IF(err, xfer[0].slot != 3);
+  ST_FAIL_IF(err, !st_transfers_all(&xfer[1], sizeof(xfer[1]), 'X'));
+
+  /* the public call: refused arguments, then the copy the first call enables */
+  ST_FAIL_IF(err, hts_get_transfers(NULL, NULL, 0, sizeof(*xfer)) != -1);
+  ST_FAIL_IF(err, hts_get_transfers(opt, NULL, 1, sizeof(*xfer)) != -1);
+  ST_FAIL_IF(err, hts_get_transfers(opt, xfer, 1, sizeof(*xfer) - 1) != -1);
+  ST_FAIL_IF(err, opt->transfers != NULL);
+  back_transfers_publish(opt, sback, 3); /* off: nothing to publish to */
+  ST_FAIL_IF(err, hts_get_transfers(opt, NULL, 0, sizeof(*xfer)) != 0);
+  ST_FAIL_IF(err, hts_get_transfers(opt, NULL, 0, sizeof(*xfer)) != 0);
+  back_transfers_publish(opt, sback, 3);
+  ST_FAIL_IF(err, hts_get_transfers(opt, NULL, 0, sizeof(*xfer)) != 3);
+  /* a newer caller's wider rows: stepped by elem_size, the tail zeroed */
+  memset(big, 'X', sizeof(big));
+  ST_FAIL_IF(err, hts_get_transfers(opt, &big[0].t, 2, sizeof(big[0])) != 3);
+  ST_FAIL_IF(err, big[0].t.slot != 3 || big[1].t.slot != last);
+  ST_FAIL_IF(err, big[0].t.struct_size != sizeof(hts_transfer));
+  ST_FAIL_IF(err, big[1].t.struct_size != sizeof(hts_transfer));
+  ST_FAIL_IF(err, !st_transfers_all(big[0].extra, sizeof(big[0].extra), 0));
+  ST_FAIL_IF(err, !st_transfers_all(big[1].extra, sizeof(big[1].extra), 0));
+  ST_FAIL_IF(err, !st_transfers_all(&big[2], sizeof(big[2]), 'X'));
+  /* the mirror's end empties it */
+  back_transfers_publish(opt, NULL, -1);
+  ST_FAIL_IF(err, HTS_GET_TRANSFERS(opt, xfer, 1) != 0);
+
+  back_transfers_free(opt);
+  ST_FAIL_IF(err, opt->transfers != NULL);
+  freet(xfer);
+  for (i = 0; i < sback->count; i++)
+    b[i].status = STATUS_FREE;
+  back_free(&sback);
+  if (!err)
+    printf("transfers: OK\n");
   return err;
 }
 
@@ -3863,6 +4055,9 @@ const struct selftest_entry selftests_back[] = {
      st_slotfail},
     {"dnsdrop", "", "a slot that ends while it resolves lets go of the job",
      st_dnsdrop},
+    {"transfers", "",
+     "hts_get_transfers() maps each slot status and keeps the slot order",
+     st_transfers},
     {"statsrows", "",
      "the progress rows survive an empty table and show a known size of 0",
      st_statsrows},

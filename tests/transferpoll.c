@@ -1,0 +1,200 @@
+/* ------------------------------------------------------------ */
+/*
+HTTrack Website Copier, Offline Browser for Windows and Unix
+Copyright (C) 1998 Xavier Roche and other contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program. If not, see <http://www.gnu.org/licenses/>.
+
+Please visit our Website: http://www.httrack.com
+*/
+
+/* Polls hts_get_transfers() from a second thread during one real mirror, the
+   way a GUI timer does, for 2676_local-transfer-poll.test. It stops the mirror
+   once the poller sees three files under argv[1] arrive at once.
+   The loop callback also checks each tick's rows against back[]. */
+
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+#include "httrack-library.h"
+#include "htsopt.h"
+#include "htsdefines.h"
+
+#define POLL_ROWS 64
+/* STATUS_FREE, which the installed headers hide from an embedder */
+#define TP_STATUS_FREE -1
+/* transfers seen at once before the stop, under -c4 */
+#define POLL_PARALLEL 3
+
+static httrackp *poll_opt = NULL;
+static const char *poll_want = NULL;
+static pthread_mutex_t poll_lock = PTHREAD_MUTEX_INITIALIZER;
+static int poll_done = 0;
+static int poll_calls = 0;
+static int poll_rows = 0;
+static int poll_seen = 0;
+static int poll_bad = 0;
+static int tick_checked = 0;
+static int tick_bad = 0;
+
+static int poll_is_done(void) {
+  int done;
+
+  pthread_mutex_lock(&poll_lock);
+  done = poll_done;
+  pthread_mutex_unlock(&poll_lock);
+  return done;
+}
+
+/* Is the row well formed? Strings must end inside their buffer. */
+static int row_ok(const hts_transfer *t) {
+  return t->struct_size == sizeof(*t) && t->slot >= 0 &&
+         t->state >= HTS_TRANSFER_OTHER && t->state <= HTS_TRANSFER_DONE &&
+         memchr(t->url_adr, '\0', sizeof(t->url_adr)) != NULL &&
+         memchr(t->url_fil, '\0', sizeof(t->url_fil)) != NULL &&
+         memchr(t->url_sav, '\0', sizeof(t->url_sav)) != NULL &&
+         memchr(t->info, '\0', sizeof(t->info)) != NULL;
+}
+
+static void *poll_thread(void *unused) {
+  static hts_transfer rows[POLL_ROWS];
+
+  (void) unused;
+  while (!poll_is_done()) {
+    const int n = HTS_GET_TRANSFERS(poll_opt, rows, POLL_ROWS);
+    int i, receiving;
+
+    poll_calls++;
+    if (n < 0) {
+      poll_bad++;
+    }
+    for (i = 0, receiving = 0; i < n && i < POLL_ROWS; i++) {
+      poll_rows++;
+      if (!row_ok(&rows[i])) {
+        poll_bad++;
+      } else if (rows[i].state == HTS_TRANSFER_RECEIVE &&
+                 rows[i].size_done > 0 &&
+                 strncmp(rows[i].url_fil, poll_want, strlen(poll_want)) == 0) {
+        receiving++;
+      }
+    }
+    if (!poll_seen && receiving >= POLL_PARALLEL) {
+      poll_seen = 1;
+      printf("seen: %d receiving\n", receiving);
+      hts_request_stop(poll_opt, HTS_FALSE);
+    }
+    usleep(10000);
+  }
+  return NULL;
+}
+
+/* On the engine thread the rows are this tick's, so they match back[]. */
+static int check_tick(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
+                      int back_max, int back_index, int lien_tot, int lien_ntot,
+                      int stat_time, hts_stat_struct *stats) {
+  static hts_transfer rows[POLL_ROWS];
+  int n, i, active = 0;
+
+  (void) carg;
+  (void) lien_tot;
+  (void) lien_ntot;
+  (void) stat_time;
+  (void) stats;
+  if (back == NULL || back_max <= 0)
+    return 1;
+  n = HTS_GET_TRANSFERS(opt, rows, POLL_ROWS);
+  for (i = 0; i < back_max; i++) {
+    if (back[i].status != TP_STATUS_FREE)
+      active++;
+  }
+  tick_checked++;
+  if (n != active) {
+    tick_bad++;
+    return 1;
+  }
+  /* rows walk the slots upwards from back_index, wrapping once */
+  for (i = 0; i < n && i < POLL_ROWS; i++) {
+    const int slot = rows[i].slot;
+    const int start = back_index >= 0 ? back_index : 0;
+
+    if (slot < 0 || slot >= back_max || back[slot].status == TP_STATUS_FREE ||
+        strcmp(rows[i].url_sav, back[slot].url_sav) != 0 ||
+        rows[i].current != (slot == back_index) ||
+        (i > 0 && (slot - start + back_max) % back_max <=
+                      (rows[i - 1].slot - start + back_max) % back_max)) {
+      tick_bad++;
+    }
+  }
+  return 1;
+}
+
+int main(int argc, char **argv) {
+  static char av[][16] = {"transferpoll", "-O",  "--quiet",
+                          "--robots=0",   "-c4", "--max-time=60"};
+  char *args[16];
+  pthread_t thread;
+  int argn = 0;
+  int rc;
+
+  if (argc != 4) {
+    fprintf(stderr, "usage: transferpoll <url_fil prefix> <url> <outdir>\n");
+    return 2;
+  }
+  poll_want = argv[1];
+  hts_init();
+  poll_opt = hts_create_opt();
+  if (poll_opt == NULL) {
+    fprintf(stderr, "hts_create_opt failed\n");
+    return 2;
+  }
+  CHAIN_FUNCTION(poll_opt, loop, check_tick, NULL);
+  args[argn++] = av[0];
+  args[argn++] = argv[2];
+  args[argn++] = av[1];
+  args[argn++] = argv[3];
+  args[argn++] = av[2];
+  args[argn++] = av[3];
+  args[argn++] = av[4];
+  args[argn++] = av[5];
+  args[argn] = NULL;
+
+  /* the first call only turns the copy on */
+  printf("first: %d\n",
+         hts_get_transfers(poll_opt, NULL, 0, sizeof(hts_transfer)));
+  if (pthread_create(&thread, NULL, poll_thread, NULL) != 0) {
+    fprintf(stderr, "pthread_create failed\n");
+    return 2;
+  }
+  rc = hts_main2(argn, args, poll_opt);
+  pthread_mutex_lock(&poll_lock);
+  poll_done = 1;
+  pthread_mutex_unlock(&poll_lock);
+  /* the join orders the poller's counters before the reads below */
+  pthread_join(thread, NULL);
+
+  printf("rc: %d\n", rc);
+  printf("polls: %d rows: %d bad: %d\n", poll_calls, poll_rows, poll_bad);
+  printf("ticks: %d bad: %d\n", tick_checked, tick_bad);
+  /* the mirror is over, so no row is left */
+  printf("after: %d\n",
+         hts_get_transfers(poll_opt, NULL, 0, sizeof(hts_transfer)));
+  hts_free_opt(poll_opt);
+  hts_uninit();
+  return 0;
+}

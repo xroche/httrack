@@ -441,8 +441,7 @@ static int __cdecl htsshow_loop(t_hts_callbackarg * carg, httrackp * opt, lien_b
       const int maxurl = hts_min_int((int) sizeof(StatsBuffer[0].name) - 1,
                                      hts_max_int(16, term_cols / 2));
 
-      (void) stats_collect_rows(opt, back, back_max, back_index, StatsBuffer,
-                                nstats, maxurl);
+      (void) stats_collect(opt, StatsBuffer, nstats, maxurl);
 
       /* LF */
       printf("%s\n", VT_CLREOL);

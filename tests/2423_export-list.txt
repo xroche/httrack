@@ -61,6 +61,7 @@ hts_free
 hts_free_opt
 hts_get_error_callback
 hts_get_stats
+hts_get_transfers
 hts_getcategories
 hts_has_stopped
 hts_hide_secrets

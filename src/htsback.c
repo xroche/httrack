@@ -5766,3 +5766,165 @@ void back_infostr(struct_back *sback, int i, int j, hts_buf s) {
 }
 
 // -- backing --
+
+/* Smallest accepted row: up to the last v1 field. */
+#define HTS_TRANSFER_SIZE_V1                                                   \
+  (offsetof(hts_transfer, chunk_size) + sizeof(LLint))
+
+/* opt->transfers: the rows hts_get_transfers() hands out. */
+typedef struct transfer_copy {
+  TypedArray(hts_transfer) rows;
+} transfer_copy;
+
+static hts_transfer_state back_transfer_state(int status) {
+  switch ((HTTrackStatus) status) {
+  case STATUS_ALIVE:
+    return HTS_TRANSFER_KEEPALIVE;
+  case STATUS_FREE:
+    return HTS_TRANSFER_OTHER;
+  case STATUS_READY:
+    return HTS_TRANSFER_DONE;
+  case STATUS_TRANSFER:
+  case STATUS_CHUNK_CR:
+  case STATUS_CHUNK_WAIT:
+    return HTS_TRANSFER_RECEIVE;
+  case STATUS_WAIT_HEADERS:
+    return HTS_TRANSFER_REQUEST;
+  case STATUS_CONNECTING:
+    return HTS_TRANSFER_CONNECTING;
+  case STATUS_WAIT_DNS:
+    return HTS_TRANSFER_DNS;
+  case STATUS_SSL_WAIT_HANDSHAKE:
+    return HTS_TRANSFER_TLS;
+  case STATUS_FTP_TRANSFER:
+  case STATUS_FTP_READY:
+    return HTS_TRANSFER_FTP;
+  }
+  /* the engine reads the whole range below the request as a body read */
+  return status > STATUS_READY && status < STATUS_WAIT_HEADERS
+             ? HTS_TRANSFER_RECEIVE
+             : HTS_TRANSFER_OTHER;
+}
+
+/* An FTP worker may be rewriting src, so stop at its end even with no NUL. */
+static void transfer_text(hts_buf dst, const char *src, size_t srcsize) {
+  /* clipping is the contract, so a short copy is no error */
+  (void) !hts_buf_put_span_clip(dst, hts_span_at(src, strnlen(src, srcsize)));
+}
+
+static void transfer_fill(hts_transfer *t, const lien_back *b, int slot,
+                          int status, hts_boolean current) {
+  memset(t, 0, sizeof(*t));
+  t->struct_size = sizeof(*t);
+  t->slot = slot;
+  t->current = current;
+  t->state = back_transfer_state(status);
+  t->statuscode = b->r.statuscode;
+  t->size_done = hts_load_relaxed_llint(&b->r.size);
+  t->size_total = hts_load_relaxed_llint(&b->r.totalsize);
+  transfer_text(HTS_BUF(t->url_adr), b->url_adr, sizeof(b->url_adr));
+  transfer_text(HTS_BUF(t->url_fil), b->url_fil, sizeof(b->url_fil));
+  transfer_text(HTS_BUF(t->url_sav), b->url_sav, sizeof(b->url_sav));
+  transfer_text(HTS_BUF(t->location), b->location_buffer,
+                sizeof(b->location_buffer));
+  transfer_text(HTS_BUF(t->mime), b->r.contenttype, sizeof(b->r.contenttype));
+  transfer_text(HTS_BUF(t->charset), b->r.charset, sizeof(b->r.charset));
+  transfer_text(HTS_BUF(t->msg), b->r.msg, sizeof(b->r.msg));
+  transfer_text(HTS_BUF(t->info), b->info, sizeof(b->info));
+  t->http11 = b->r.req.http11 != 0;
+  t->chunked = b->r.is_chunk != 0;
+  t->in_chunk = b->is_chunk != 0;
+  t->is_update = b->is_update != 0;
+  t->not_modified = b->r.notmodified != 0;
+  t->compressed = b->r.compressed != 0;
+  t->is_write = b->r.is_write != 0;
+  t->is_file = b->r.is_file != 0;
+  t->test_mode = b->testmode != 0;
+  t->head_request = b->head_request != 0;
+  t->chunk_size = b->chunk_size;
+}
+
+int back_transfers_collect(const lien_back *back, int back_max, int back_index,
+                           hts_transfer *out, size_t n) {
+  const int start = back_index >= 0 && back_index < back_max ? back_index : 0;
+  int count = 0;
+  int i;
+
+  if (back == NULL || back_max <= 0)
+    return 0;
+  for (i = 0; i < back_max; i++) {
+    /* (start + i) % back_max, with no sum that could wrap */
+    const int slot = i < back_max - start ? start + i : i - (back_max - start);
+    const lien_back *const b = &back[slot];
+    const int status = hts_load_acquire_int(&b->status);
+
+    if (status == STATUS_FREE)
+      continue;
+    if ((size_t) count < n)
+      transfer_fill(&out[count], b, slot, status, slot == back_index);
+    count++;
+  }
+  return count;
+}
+
+void back_transfers_publish(httrackp *opt, const struct_back *sback,
+                            int back_index) {
+  transfer_copy *copy;
+
+  hts_mutexlock(&opt->state.lock);
+  copy = (transfer_copy *) opt->transfers;
+  if (copy != NULL) {
+    TypedArraySize(copy->rows) = 0;
+    /* no memory leaves the copy empty, which the next tick retries */
+    if (sback != NULL && sback->lnk != NULL && sback->count > 0 &&
+        TypedArrayReserve(copy->rows, (size_t) sback->count)) {
+      TypedArraySize(copy->rows) = (size_t) back_transfers_collect(
+          sback->lnk, sback->count, back_index, TypedArrayElts(copy->rows),
+          (size_t) sback->count);
+    }
+  }
+  hts_mutexrelease(&opt->state.lock);
+}
+
+void back_transfers_free(httrackp *opt) {
+  transfer_copy *const copy = (transfer_copy *) opt->transfers;
+
+  if (copy != NULL) {
+    TypedArrayFree(copy->rows);
+    freet(opt->transfers);
+  }
+}
+
+HTSEXT_API int hts_get_transfers(httrackp *opt, hts_transfer *out, size_t n,
+                                 size_t elem_size) {
+  const size_t fill =
+      elem_size < sizeof(hts_transfer) ? elem_size : sizeof(hts_transfer);
+  transfer_copy *copy;
+  int count;
+
+  if (opt == NULL || (out == NULL && n != 0) ||
+      elem_size < HTS_TRANSFER_SIZE_V1)
+    return -1;
+  hts_mutexlock(&opt->state.lock);
+  copy = (transfer_copy *) opt->transfers;
+  if (copy == NULL) {
+    /* the first call only turns the copy on */
+    copy = (transfer_copy *) calloct(1, sizeof(*copy));
+    opt->transfers = copy;
+    count = copy != NULL ? 0 : -1;
+  } else {
+    const size_t size = TypedArraySize(copy->rows);
+    size_t i;
+
+    for (i = 0; i < n && i < size; i++) {
+      char *const row = (char *) out + i * elem_size;
+
+      memcpy(row, &TypedArrayAt(copy->rows, i), fill);
+      memset(row + fill, 0, elem_size - fill);
+      ((hts_transfer *) (void *) row)->struct_size = fill;
+    }
+    count = (int) size;
+  }
+  hts_mutexrelease(&opt->state.lock);
+  return count;
+}

@@ -113,9 +113,12 @@ int main(void) {
     hts_findclose(find);
   }
   if (opt != NULL) {
+    hts_transfer xfer;
+
     completed = hts_mirror_completed(opt);
     hts_log_off(opt);
-    if (hts_stop_requested(opt))
+    /* the first call only turns the copy on */
+    if (HTS_GET_TRANSFERS(opt, &xfer, 1) != 0 || hts_stop_requested(opt))
       completed = HTS_FALSE;
     hts_free_opt(opt);
   }

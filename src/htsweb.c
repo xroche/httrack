@@ -702,8 +702,7 @@ static int __cdecl htsshow_loop(
     if (back_index >= 0 && back_max > 0) { // only with a backing table
       t_StatsBuffer StatsBuffer[NStatsBuffer];
 
-      (void) stats_collect_rows(opt, back, back_max, back_index, StatsBuffer,
-                                NStatsBuffer, MAX_LEN_INPROGRESS);
+      (void) stats_collect(opt, StatsBuffer, NStatsBuffer, MAX_LEN_INPROGRESS);
 
       /* Display current job */
       {

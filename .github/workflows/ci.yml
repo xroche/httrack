@@ -452,7 +452,8 @@ jobs:
         255_local-ftp-sigterm.test 263_local-ftp-stop-window.test
         65_port-siblings.test 289_webhttrack-lifetime.test
         319_webhttrack-addurl.test 371_webhttrack-help-reachable.test
-        537_webhttrack-addfilter.test 01_engine-*.test
+        537_webhttrack-addfilter.test 2676_local-transfer-poll.test
+        01_engine-*.test
 
   # Replay each fuzz seed corpus under the sanitizers, because replay is
   # deterministic. OSS-Fuzz does the open search.

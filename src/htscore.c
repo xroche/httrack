@@ -116,6 +116,7 @@ RUN_CALLBACK0(opt, end); \
       filters = NULL;                                                          \
     }                                                                          \
     back_delete_all(opt, &cache, sback);                                       \
+    back_transfers_publish(opt, NULL, -1);                                     \
     back_free(&sback);                                                         \
     checkrobots_free(&robots);                                                 \
     cache_zip_close(opt, &cache,                                               \
@@ -3460,8 +3461,9 @@ int back_pluggable_sockets_strict(struct_back *sback, httrackp *opt) {
   return hts_connect_pace(opt, n, may_wait);
 }
 
-/* One engine-loop tick: refresh the transfer stats and run the loop callback
-   for slot b (-1 = none). HTS_FALSE = the callback requested an abort. */
+/* One engine-loop tick: refresh the transfer stats and the hts_get_transfers()
+   copy, and run the loop callback for slot b (-1 = none). HTS_FALSE = the
+   callback requested an abort. */
 hts_boolean hts_loop_tick(struct_back *sback, httrackp *opt, int b, int ptr) {
   hts_security_caps_flush(opt);
   engine_stats();
@@ -3474,6 +3476,7 @@ hts_boolean hts_loop_tick(struct_back *sback, httrackp *opt, int b, int ptr) {
   HTS_STAT.stat_mptcp_fallbacks = opt->mptcp_fallbacks;
   HTS_STAT.nbk = backlinks_done(sback, opt->liens, opt->lien_tot, ptr);
   HTS_STAT.nb = back_transferred(HTS_STAT.stat_bytes, sback);
+  back_transfers_publish(opt, sback, b);
   return RUN_CALLBACK7(
              opt, loop, sback->lnk, sback->count, b, ptr, opt->lien_tot,
              (int) (time_local() - HTS_STAT.stat_timestart), &HTS_STAT)
