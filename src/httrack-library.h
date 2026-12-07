@@ -546,7 +546,9 @@ hts_set_live_option(httrackp *opt, const char *arg);
 /** Would the command line refuse @p arg, one word of its argv? It takes no
     opt, so a front end can ask before it starts a mirror. A word that is not
     an option (a URL, +*.png, -*.gif) is HTS_LIVE_OK, unless it is wrapped in
-    double quotes or names a bad login bundle. An option that takes the
+    double quotes or names a bad login bundle, and a bare - or + is
+    HTS_LIVE_BAD_VALUE. A quoted rest after short options (-r"6") is
+    HTS_LIVE_BAD_VALUE. An option that takes the
     next word as its value (-O, -F, --path) is HTS_LIVE_OK alone, and that next
     word is not checked. Glued numbers (-r6, --depth=6) are range-checked, and
     so are --host-alias, --pause, --warc-max-size and --single-file-max-size

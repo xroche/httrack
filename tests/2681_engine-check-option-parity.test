@@ -21,6 +21,7 @@ same() { # same VERDICT CASE: CASE is split as a front end's command line
 # Words a front end builds from its free-form URL and filter fields. A '"' is
 # split syntax, so \" inside a quoted part reaches both checks as a quote.
 same OK 'www.example.com'
+# OK because the split strips the quotes; checkopt-quoted (2682) keeps them.
 same OK '"http://www.example.com/a b"'
 same BAD_VALUE '"\"http://www.example.com/a b\""'
 same OK "'http://www.example.com/a'"
@@ -31,6 +32,8 @@ same BAD_VALUE '"\"-*.gif\""'
 same OK '-*/cgi-bin/*'
 same OK '+www.example.com/*.html'
 same OK '""'
+same BAD_VALUE '-'
+same BAD_VALUE '+'
 same BAD_VALUE '"\"\""'
 same BAD_VALUE '"\"-r6\""'
 same BAD_VALUE 'http://www.example.com/#httrack-bundle=a/b'

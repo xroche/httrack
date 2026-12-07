@@ -703,6 +703,10 @@ static int st_checkoptquoted(httrackp *opt, int argc, char **argv) {
       {"http://x/#httrack-bundle=", HTS_LIVE_BAD_VALUE},
       {"http://x/#httrack-bundle=ok", HTS_LIVE_OK},
       {"+x#httrack-bundle=a/b", HTS_LIVE_OK},
+      {"-", HTS_LIVE_BAD_VALUE},
+      {"+", HTS_LIVE_BAD_VALUE},
+      {"-r", HTS_LIVE_OK},
+      {"+x", HTS_LIVE_OK},
   };
 
   char longurl[HTS_CDLMAXSIZE + 1];

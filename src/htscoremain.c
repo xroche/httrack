@@ -1054,7 +1054,9 @@ HTSEXT_API hts_live_result hts_check_option(const char *arg) {
 
   if (arg == NULL)
     return HTS_LIVE_UNKNOWN;
-  if (strlen(arg) >= HTS_CDLMAXSIZE)
+  /* a bare - or + is --deny or --allow with no filter */
+  if (strlen(arg) >= HTS_CDLMAXSIZE || strcmp(arg, "-") == 0 ||
+      strcmp(arg, "+") == 0)
     return HTS_LIVE_BAD_VALUE;
   /* a URL, a scan rule or an empty word, but every --word is an option */
   if (strncmp(arg, "--", 2) != 0 && !hts_rule_would_be_read_as_opt(arg))
