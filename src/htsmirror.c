@@ -541,8 +541,11 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           if (back_transfer_failed(r->statuscode) &&
               !heap_at(opt, ptr)->testmode &&
               strcmp(heap_fil(opt, ptr), "/robots.txt") != 0) {
+            char adr[HTS_URLMAXSIZE * 2];
+
             opt->transport_failures++;
-            RUN_CALLBACK4(opt, linkfailed, heap_adr(opt, ptr),
+            RUN_CALLBACK4(opt, linkfailed,
+                          adr_nologin_r(HTS_BUF(adr), heap_adr(opt, ptr)),
                           heap_fil(opt, ptr), r->statuscode, r->msg);
           }
 

@@ -5555,6 +5555,9 @@ HTSEXT_API void hts_set_log_vprint_callback(void (*callback)(httrackp * opt,
 
 char hts_log_quiet_tag;
 
+/* Set while this thread runs a log hook, so a line it logs skips the hook. */
+static HTS_THREAD_LOCAL hts_boolean log_hook_running = HTS_FALSE;
+
 /* Hands opt's log hook the line the log file would get. */
 static void log_hook_fire(httrackp *opt, int type, int save_errno,
                           const char *format, va_list args) {
@@ -5583,8 +5586,11 @@ static void log_hook_fire(httrackp *opt, int type, int save_errno,
   memcpy(line + n + strlen(sep), errbuf, strlen(errbuf) + 1);
   masked = secret_masked_copy(opt, hts_span_at(line, (size_t) n + extra));
   freet(line);
-  if (masked != NULL)
+  if (masked != NULL) {
+    log_hook_running = HTS_TRUE;
     RUN_CALLBACK2(opt, log, type & 0xff, masked);
+    log_hook_running = HTS_FALSE;
+  }
   freet(masked);
 }
 
@@ -5636,7 +5642,7 @@ void hts_log_vprint(httrackp *opt, int type,
     fspc_count(opt, s_type);
 
     /* Android sets opt->log to NULL and still wants the lines. */
-    if (HAS_CALLBACK(opt, log))
+    if (HAS_CALLBACK(opt, log) && !log_hook_running)
       log_hook_fire(opt, type, save_errno, format, args);
 
     if (opt->log != NULL) {
@@ -6224,35 +6230,38 @@ static void __cdecl htsdefault_linkfailed(t_hts_callbackarg *carg,
                                           const char *msg) {}
 
 /* Default internal dummy callbacks */
+/* clang-format off */
 const t_hts_htmlcheck_callbacks default_callbacks = {
-    {htsdefault_init, NULL},
-    {htsdefault_uninit, NULL},
-    {htsdefault_start, NULL},
-    {htsdefault_end, NULL},
-    {htsdefault_chopt, NULL},
-    {htsdefault_preprocesshtml, NULL},
-    {htsdefault_postprocesshtml, NULL},
-    {htsdefault_checkhtml, NULL},
-    {htsdefault_query, NULL},
-    {htsdefault_query2, NULL},
-    {htsdefault_query3, NULL},
-    {htsdefault_loop, NULL},
-    {htsdefault_check, NULL},
-    {htsdefault_check_mime, NULL},
-    {htsdefault_pause, NULL},
-    {htsdefault_filesave, NULL},
-    {htsdefault_filesave2, NULL},
-    {htsdefault_linkdetected, NULL},
-    {htsdefault_linkdetected2, NULL},
-    {htsdefault_xfrstatus, NULL},
-    {htsdefault_savename, NULL},
-    {htsdefault_sendhead, NULL},
-    {htsdefault_receivehead, NULL},
-    {htsdefault_detect, NULL},
-    {htsdefault_parse, NULL},
-    {NULL, NULL},
-    {htsdefault_log, NULL},
-    {htsdefault_linkfailed, NULL}};
+  {htsdefault_init, NULL},
+  {htsdefault_uninit, NULL},
+  {htsdefault_start, NULL},
+  {htsdefault_end, NULL},
+  {htsdefault_chopt, NULL},
+  {htsdefault_preprocesshtml, NULL},
+  {htsdefault_postprocesshtml, NULL},
+  {htsdefault_checkhtml, NULL},
+  {htsdefault_query, NULL},
+  {htsdefault_query2, NULL},
+  {htsdefault_query3, NULL},
+  {htsdefault_loop, NULL},
+  {htsdefault_check, NULL},
+  {htsdefault_check_mime, NULL},
+  {htsdefault_pause, NULL},
+  {htsdefault_filesave, NULL},
+  {htsdefault_filesave2, NULL},
+  {htsdefault_linkdetected, NULL},
+  {htsdefault_linkdetected2, NULL},
+  {htsdefault_xfrstatus, NULL},
+  {htsdefault_savename, NULL},
+  {htsdefault_sendhead, NULL},
+  {htsdefault_receivehead, NULL},
+  {htsdefault_detect, NULL},
+  {htsdefault_parse, NULL},
+  {NULL, NULL},
+  {htsdefault_log, NULL},
+  {htsdefault_linkfailed, NULL}
+};
+/* clang-format on */
 
 /* Each named slot has the string name htsdefines.h gives it. */
 static const struct {

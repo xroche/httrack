@@ -6385,7 +6385,7 @@ static int st_embedder_calls(httrackp *opt, int argc, char **argv) {
 
 /* What the per-opt log hook and the global log callback last saw. */
 static struct {
-  int calls, level, seq, global_seq, next_seq;
+  int calls, level, seq, global_seq, next_seq, global_calls, other_calls;
   void *userdef;
   char msg[256];
 } st_loghook;
@@ -6397,6 +6397,28 @@ static void st_loghook_global(httrackp *opt, int type, const char *format,
   (void) format;
   (void) args;
   st_loghook.global_seq = ++st_loghook.next_seq;
+  st_loghook.global_calls++;
+}
+
+static void st_loghook_other(t_hts_callbackarg *carg, httrackp *opt, int level,
+                             const char *msg) {
+  (void) carg;
+  (void) opt;
+  (void) level;
+  (void) msg;
+  st_loghook.other_calls++;
+}
+
+/* A hook that stops the mirror on an error, and hts_request_stop() logs one. */
+static void st_loghook_reenter(t_hts_callbackarg *carg, httrackp *opt,
+                               int level, const char *msg) {
+  (void) carg;
+  (void) msg;
+  st_loghook.calls++;
+  if (level == LOG_ERROR) {
+    (void) hts_request_stop(opt, HTS_FALSE);
+    hts_log_print(opt, LOG_ERROR, "logged from the hook");
+  }
 }
 
 static void st_loghook_fun(t_hts_callbackarg *carg, httrackp *opt, int level,
@@ -6430,6 +6452,7 @@ static int st_loghook_run(httrackp *unused, int argc, char **argv) {
   opt->debug = LOG_NOTICE;
   other->log = NULL;
   other->debug = LOG_TRACE;
+  CHAIN_FUNCTION(other, log, st_loghook_other, NULL);
 
   hts_log_print(opt, LOG_WARNING, "plain %d", 42);
   ST_FAIL_IF(err, st_loghook.calls != 1 || st_loghook.level != LOG_WARNING);
@@ -6442,7 +6465,7 @@ static int st_loghook_run(httrackp *unused, int argc, char **argv) {
 
   /* another opt's message never reaches this hook */
   hts_log_print(other, LOG_ERROR, "elsewhere");
-  ST_FAIL_IF(err, st_loghook.calls != 1);
+  ST_FAIL_IF(err, st_loghook.calls != 1 || st_loghook.other_calls != 1);
 
   /* the global callback runs first */
   hts_set_log_vprint_callback(st_loghook_global);
@@ -6463,6 +6486,18 @@ static int st_loghook_run(httrackp *unused, int argc, char **argv) {
   hts_secret_add(opt, hts_span_of(token), HTS_SECRET_HEADER);
   hts_log_print(opt, LOG_ERROR, "sent %s here", token);
   ST_FAIL_IF(err, strcmp(st_loghook.msg, "sent *** here") != 0);
+  /* Lines logged from the hook skip it, and still reach the global callback,
+     rather than recursing until the stack runs out. */
+  CHAIN_FUNCTION(other, log, st_loghook_reenter, NULL);
+  st_loghook.calls = 0;
+  st_loghook.global_calls = 0;
+  hts_set_log_vprint_callback(st_loghook_global);
+  hts_log_print(other, LOG_ERROR, "first");
+  hts_set_log_vprint_callback(NULL);
+  ST_FAIL_IF(err, st_loghook.calls != 1 || st_loghook.global_calls != 3);
+  hts_log_print(other, LOG_ERROR, "again");
+  ST_FAIL_IF(err, st_loghook.calls != 2);
+
   if (err)
     fprintf(stderr, "loghook: last message \"%s\" level %d\n", st_loghook.msg,
             st_loghook.level);
