@@ -258,6 +258,8 @@ typedef struct hts_transfer {
   hts_boolean test_mode;    /**< Is this a link test that sends only a HEAD? */
   hts_boolean head_request; /**< Was the request a HEAD? */
   LLint chunk_size;         /**< size of the chunk being read */
+  unsigned int id; /**< the transfer's id, new each time a slot is taken, for
+                        hts_cancel_transfer() */
 } hts_transfer;
 
 /** Copy the active transfers of the mirror running on @p opt into @p out.
@@ -281,6 +283,17 @@ hts_get_transfers(httrackp *opt, hts_transfer *out, size_t n, size_t elem_size);
 /** hts_get_transfers() with the element size taken from @p out. */
 #define HTS_GET_TRANSFERS(opt, out, n)                                         \
   hts_get_transfers((opt), (out), (n), sizeof(*(out)))
+
+/** Ask the engine to cancel the transfer a hts_get_transfers() row shows, by
+    the row's @p slot and @p id. Any thread may call this. The engine cancels
+    it at its next tick, and only if the slot still holds that transfer, so a
+    slot reused since the row was read is left alone. A cancelled file is
+    given up as an error. @return HTS_TRUE if the request is queued.
+    HTS_FALSE for a NULL @p opt, a slot and id that no row of the last tick
+    shows, or a full queue. */
+HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_cancel_transfer(httrackp *opt,
+                                                            int slot,
+                                                            unsigned int id);
 
 /** Running mirror statistics, one block per process, so two mirrors at once
     overwrite each other's numbers. The engine's threads write it with no lock,
@@ -649,7 +662,8 @@ HTSEXT_API int hts_request_stop(httrackp *opt, hts_boolean keep_resume);
     @p url must be the file's local save path (lien_back.url_sav, as the loop
     callback's back[] shows it), not its URL. It is matched byte for byte, and
     a path matching no transfer is logged and ignored. Copied internally;
-    thread-safe. @return the underlying push result. */
+    thread-safe. hts_cancel_transfer() cancels by row instead.
+    @return the underlying push result. */
 HTSEXT_API int hts_cancel_file_push(httrackp *opt, const char *url);
 
 /** Cancel the in-progress link-testing phase. Effective only while a test runs.

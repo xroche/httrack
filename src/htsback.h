@@ -253,6 +253,12 @@ void back_transfers_publish(httrackp *opt, const struct_back *sback,
                             int back_index);
 /* Free the copy. hts_free_opt() only. */
 void back_transfers_free(httrackp *opt);
+/* Cancel slot i, whose status the caller read once as status, in flight. An
+   FTP slot is only flagged, because its worker owns it. Crawl thread only. */
+void back_cancel_slot(httrackp *opt, struct_back *sback, int i, int status);
+/* Apply the hts_cancel_transfer() requests queued since the last call.
+   Crawl thread only. */
+void back_transfers_cancel(httrackp *opt, struct_back *sback);
 
 #endif
 

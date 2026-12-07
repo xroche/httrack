@@ -3885,6 +3885,12 @@ class Handler(SimpleHTTPRequestHandler):
     def route_short_trickle(self):
         self.route_trickle_page(8)
 
+    # hts_cancel_transfer(): a long and a short transfer at once.
+    def route_canceltwo_index(self):
+        self.send_html(
+            '\t<a href="long.bin">long</a>\n\t<a href="short.bin">short</a>\n'
+        )
+
     # #973: quoting keeps the < and > in the link the progress panel shows.
     XSS_NAME = "p0<img src=x onerror=alert(1)>'quote.bin"
     # Only a directory reaches the name column, which is elided past 40 chars.
@@ -5154,6 +5160,9 @@ class Handler(SimpleHTTPRequestHandler):
         "/trickle/p0.bin": route_trickle_page,
         "/trickle/short.bin": route_short_trickle,
         "/trickle/short2.bin": route_short_trickle,
+        "/canceltwo/index.html": route_canceltwo_index,
+        "/canceltwo/long.bin": route_trickle_page,
+        "/canceltwo/short.bin": route_short_trickle,
         "/trickle/p1.bin": route_trickle_page,
         "/trickle/p2.bin": route_trickle_page,
         "/trickle/p3.bin": route_trickle_page,
