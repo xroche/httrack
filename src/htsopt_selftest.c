@@ -580,25 +580,33 @@ static int __cdecl check_probe_start(t_hts_callbackarg *carg, httrackp *opt) {
   return 0; /* stop before the first request */
 }
 
+/* Most words check_parse_argv() takes. */
+#define CHECK_PARSE_WORDS 6
+
 /* What the command line makes of words in a mirror of 127.0.0.1 into dir:
-   HTS_LIVE_OK when it started the mirror or left with no error. */
-static hts_live_result check_parse(const char *dir, int nwords,
-                                   char *const *words, hts_buf why) {
+   HTS_LIVE_OK when it started the mirror or left with no error. Unless NULL,
+   *argv_result and *argv_bad get hts_check_argv() on the same argv. */
+static hts_live_result check_parse_argv(const char *dir, int nwords,
+                                        const char *const *words, hts_buf why,
+                                        hts_live_result *argv_result,
+                                        int *argv_bad) {
   char name[] = "httrack", url[] = "http://127.0.0.1/", o[] = "-O",
        quiet[] = "-qQ", nosandbox[] = "-@s0";
-  char dirbuf[HTS_URLMAXSIZE], copies[2][HTS_CDLMAXSIZE];
-  char *args[2 + 2 + 4] = {name, url};
+  char dirbuf[HTS_URLMAXSIZE];
+  char *copies[CHECK_PARSE_WORDS] = {NULL};
+  char *args[2 + CHECK_PARSE_WORDS + 4] = {name, url};
   httrackp *const run = hts_create_opt();
   hts_boolean ran = HTS_FALSE;
   hts_live_result result;
   int argc = 2, i, ret;
   const char *msg;
 
-  assertf(nwords <= 2);
+  assertf(nwords <= CHECK_PARSE_WORDS);
   strlcpybuff(dirbuf, dir, sizeof(dirbuf));
   for (i = 0; i < nwords; i++) {
     /* hts_main2() rewrites its argv in place */
-    (void) !strclipbuff(copies[i], sizeof(copies[i]), words[i]);
+    copies[i] = strdupt(words[i]);
+    assertf(copies[i] != NULL);
     args[argc++] = copies[i];
   }
   /* after the case, so a case's -O path is checked but never written */
@@ -607,6 +615,8 @@ static hts_live_result check_parse(const char *dir, int nwords,
   args[argc++] = quiet;
   /* last, so a case's --sandbox is checked but never confines this process */
   args[argc++] = nosandbox;
+  if (argv_result != NULL)
+    *argv_result = hts_check_argv(argc, args, argv_bad);
   CHAIN_FUNCTION(run, start, check_probe_start, &ran);
   ret = hts_main2(argc, args, run);
   msg = hts_errmsg(run);
@@ -619,7 +629,16 @@ static hts_live_result check_parse(const char *dir, int nwords,
     result = HTS_LIVE_BAD_VALUE;
   hts_buf_printf_clip(why, "%s", ran ? "" : msg);
   hts_free_opt(run);
+  for (i = 0; i < nwords; i++)
+    freet(copies[i]);
   return result;
+}
+
+static hts_live_result check_parse(const char *dir, int nwords,
+                                   char *const *words, hts_buf why) {
+  assertf(nwords <= 2);
+  return check_parse_argv(dir, nwords, (const char *const *) words, why, NULL,
+                          NULL);
 }
 
 /* How a case of the parity test came out. */
@@ -738,6 +757,222 @@ static int st_checkoptquoted(httrackp *opt, int argc, char **argv) {
     failed++;
   }
   printf("checkopt-quoted: %s\n", failed == 0 ? "OK" : "FAILED");
+  return failed == 0 ? 0 : 1;
+}
+
+/* -#test=checkargv-parity <dir>: hts_check_argv() and the command line give
+   each argv the same verdict, and the check names the word at fault. Words
+   start at index 2, after the program name and a URL. */
+static int st_checkargvparity(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *words[4];
+    hts_live_result want;
+    int index;
+  } cases[] = {
+      /* a value word is not an option, quoted or not */
+      {{"-F", "Mozilla/5.0 (X11; Linux)"}, HTS_LIVE_OK, -1},
+      {{"-F", "\"Mozilla 5\""}, HTS_LIVE_OK, -1},
+      {{"-F", "(none)"}, HTS_LIVE_OK, -1},
+      {{"--user-agent", "\"Mozilla 5\""}, HTS_LIVE_OK, -1},
+      {{"-%X", "X-Test: \"a b\""}, HTS_LIVE_OK, -1},
+      {{"--headers", "-X-Test: 1"}, HTS_LIVE_OK, -1},
+      {{"-O1", "o1 dir"}, HTS_LIVE_OK, -1},
+      {{"-P", "proxy.example.com:8080"}, HTS_LIVE_OK, -1},
+      {{"-qO", "o2 dir"}, HTS_LIVE_OK, -1},
+      {{"-qF", "\"Mozilla 5\""}, HTS_LIVE_OK, -1},
+      {{"-N", "%h%p/%n.%t"}, HTS_LIVE_OK, -1},
+      {{"-N", "1"}, HTS_LIVE_OK, -1},
+      {{"-N1", "+*.png"}, HTS_LIVE_OK, -1},
+      {{"--depth", "3"}, HTS_LIVE_OK, -1},
+      {{"-r6c8", "", "-&P0"}, HTS_LIVE_OK, -1},
+      /* a missing value, or a '-' word the option may not take */
+      {{"-F"}, HTS_LIVE_BAD_VALUE, 2},
+      {{"-F", "-"}, HTS_LIVE_BAD_VALUE, 2},
+      {{"-qF"}, HTS_LIVE_BAD_VALUE, 2},
+      {{"-qO", "-r6"}, HTS_LIVE_BAD_VALUE, 2},
+      {{"-P", "-r6"}, HTS_LIVE_BAD_VALUE, 2},
+      {{"--user-agent", "-c8"}, HTS_LIVE_OK, -1},
+      {{"--user-agent", "-c"}, HTS_LIVE_BAD_VALUE, 2},
+      /* a value the parser itself refuses */
+      {{"-%X", ""}, HTS_LIVE_BAD_VALUE, 2},
+      {{"-%C", "a.example.com/x=b.example.com"}, HTS_LIVE_BAD_VALUE, 2},
+      {{"--sockets", "abc"}, HTS_LIVE_BAD_VALUE, 2},
+      {{"-r6c99999999999"}, HTS_LIVE_BAD_VALUE, 2},
+      /* a clustered -N reads digits, so the next word is a URL */
+      {{"-qN", "\"q\""}, HTS_LIVE_BAD_VALUE, 3},
+      {{"(none)"}, HTS_LIVE_BAD_VALUE, 2},
+      /* the index steps past each value */
+      {{"-F", "x", "--bogus"}, HTS_LIVE_UNKNOWN, 4},
+      {{"-r6c8", "-F", "a b", "\"x\""}, HTS_LIVE_BAD_VALUE, 5},
+      {{"-%X", "A: b", "-qO", "o3"}, HTS_LIVE_OK, -1},
+  };
+
+  /* lengths past each value limit the parse loop applies (62, 127, 254) */
+  char longword[HTS_CDLMAXSIZE + 1], long100[101], long200[201], long300[301];
+  const char *words[CHECK_PARSE_WORDS];
+  char why[HTS_CDLMAXSIZE];
+  int failed = 0, bad, n, ran = 0;
+  size_t i;
+
+  (void) opt;
+  if (argc < 1) {
+    printf("usage: -#test=checkargv-parity <dir>\n");
+    return 1;
+  }
+  memset(longword, 'a', sizeof(longword) - 1);
+  longword[sizeof(longword) - 1] = '\0';
+  memcpy(long100, longword, sizeof(long100) - 1);
+  long100[sizeof(long100) - 1] = '\0';
+  memcpy(long200, longword, sizeof(long200) - 1);
+  long200[sizeof(long200) - 1] = '\0';
+  memcpy(long300, longword, sizeof(long300) - 1);
+  long300[sizeof(long300) - 1] = '\0';
+  for (i = 0; i <= sizeof(cases) / sizeof(cases[0]); i++) {
+    const hts_boolean last = i == sizeof(cases) / sizeof(cases[0]);
+    hts_live_result want, parsed, got = HTS_LIVE_OK;
+    int index;
+
+    /* the cap the command line applies, to a value word too */
+    if (last) {
+      words[0] = "-F";
+      words[1] = longword;
+      n = 2;
+      want = HTS_LIVE_BAD_VALUE;
+      index = 3;
+    } else {
+      for (n = 0; n < 4 && cases[i].words[n] != NULL; n++)
+        words[n] = cases[i].words[n];
+      want = cases[i].want;
+      index = cases[i].index;
+    }
+    bad = -9;
+    parsed = check_parse_argv(argv[0], n, words, HTS_BUF(why), &got, &bad);
+    ran++;
+    if (got != parsed || got != want || bad != index) {
+      char *const nl = strchr(why, '\n');
+
+      if (nl != NULL)
+        *nl = '\0';
+      printf("checkargv-parity [%s%s%s]: check=%s at %d, parser=%s, want %s"
+             " at %d : %s\n",
+             last ? "-F <long>" : words[0], n > 1 && !last ? " " : "",
+             n > 1 && !last ? words[1] : "", live_result_name(got), bad,
+             live_result_name(parsed), live_result_name(want), index, why);
+      failed++;
+    }
+  }
+  /* every option that takes the next word, short and long, with values a
+     front end sends; one that opens the file or module it names is skipped */
+  for (n = 0; hts_optalias[n][0][0] != '\0'; n++) {
+    const char *const values[] = {"\"a b\"",   "a \"b\" c", "-x1",   "-c",
+                                  "--depth=2", "+*.png",    long100, long200,
+                                  long300,     NULL};
+    const hts_optclass cls = optclass_of(n);
+    const char *const shrt = hts_optalias[n][1];
+    char lng[64];
+    int form, v;
+
+    if ((cls != HTS_OPT_PARAM1 && cls != HTS_OPT_PARAM0 &&
+         cls != HTS_OPT_PARAMN) ||
+        shrt[0] != '-' || shrt[1] == '#' || strcmp(shrt, "--catchurl") == 0 ||
+        strcmp(shrt, "-%L") == 0 || strcmp(shrt, "-%S") == 0 ||
+        strcmp(shrt, "-%W") == 0)
+      continue;
+    assertf(slprintfbuff(lng, sizeof(lng), "--%s", hts_optalias[n][0]));
+    for (form = 0; form < 2; form++) {
+      for (v = 0; v < (int) (sizeof(values) / sizeof(values[0])); v++) {
+        hts_live_result parsed, got = HTS_LIVE_OK;
+
+        words[0] = form == 0 ? shrt : lng;
+        words[1] = values[v];
+        bad = -9;
+        parsed = check_parse_argv(argv[0], values[v] != NULL ? 2 : 1, words,
+                                  HTS_BUF(why), &got, &bad);
+        ran++;
+        if (got != parsed || (got == HTS_LIVE_OK) != (bad == -1) ||
+            (got != HTS_LIVE_OK && bad != 2)) {
+          char *const nl = strchr(why, '\n');
+
+          if (nl != NULL)
+            *nl = '\0';
+          printf("checkargv-parity [%s %s]: check=%s at %d, parser=%s : %s\n",
+                 words[0],
+                 values[v] == NULL        ? "(end)"
+                 : strlen(values[v]) > 64 ? "<long>"
+                                          : values[v],
+                 live_result_name(got), bad, live_result_name(parsed), why);
+          failed++;
+        }
+      }
+    }
+  }
+  printf("checkargv-parity: %s %d\n", failed == 0 ? "OK" : "FAILED", ran);
+  return failed == 0 ? 0 : 1;
+}
+
+/* 1, after a line naming it, when hts_check_argv(argc, v) is not want at
+   wantbad. */
+static int checkargv_expect(int line, int argc, char **v, hts_live_result want,
+                            int wantbad) {
+  int bad = 7;
+  const hts_live_result got = hts_check_argv(argc, v, &bad);
+
+  if (got == want && bad == wantbad)
+    return 0;
+  printf("checkargv line %d: %s at %d\n", line, live_result_name(got), bad);
+  return 1;
+}
+
+/* -#test=checkargv: what hts_check_argv() returns where the command line has
+   no verdict to compare, or would not leave argv as it was. */
+static int st_checkargv(httrackp *opt, int argc, char **argv) {
+  char w0[] = "httrack", w1[] = "http://x/", f[] = "-F", qo[] = "-qO",
+       ua[] = "--user-agent", bogus[] = "--bogus", tab[] = "a\tb",
+       amp[] = "-&P0", none[] = "(none)";
+  char longword[HTS_CDLMAXSIZE + 1];
+  char *v[6];
+  int failed = 0;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  memset(longword, 'a', sizeof(longword) - 1);
+  longword[sizeof(longword) - 1] = '\0';
+  v[0] = w0;
+  v[1] = w1;
+  failed += checkargv_expect(__LINE__, 1, v, HTS_LIVE_OK, -1);
+  failed += checkargv_expect(__LINE__, 2, v, HTS_LIVE_OK, -1);
+  failed += checkargv_expect(__LINE__, 0, v, HTS_LIVE_UNKNOWN, -1);
+  /* a value missing at the end of argv */
+  v[2] = f;
+  failed += checkargv_expect(__LINE__, 3, v, HTS_LIVE_BAD_VALUE, 2);
+  v[2] = qo;
+  failed += checkargv_expect(__LINE__, 3, v, HTS_LIVE_BAD_VALUE, 2);
+  v[2] = ua;
+  failed += checkargv_expect(__LINE__, 3, v, HTS_LIVE_BAD_VALUE, 2);
+  /* the long word is refused before an unknown word ahead of it */
+  v[2] = bogus;
+  v[3] = longword;
+  failed += checkargv_expect(__LINE__, 4, v, HTS_LIVE_BAD_VALUE, 3);
+  v[3] = NULL;
+  failed += checkargv_expect(__LINE__, 4, v, HTS_LIVE_UNKNOWN, 3);
+  /* argv is read, never rewritten as hts_main2() rewrites it */
+  v[2] = f;
+  v[3] = tab;
+  v[4] = amp;
+  v[5] = none;
+  failed += checkargv_expect(__LINE__, 6, v, HTS_LIVE_BAD_VALUE, 5);
+  if (strcmp(tab, "a\tb") != 0 || strcmp(amp, "-&P0") != 0 ||
+      strcmp(none, "(none)") != 0) {
+    printf("checkargv: argv changed\n");
+    failed++;
+  }
+  if (hts_check_argv(6, v, NULL) != HTS_LIVE_BAD_VALUE ||
+      hts_check_argv(1, NULL, NULL) != HTS_LIVE_UNKNOWN) {
+    printf("checkargv: NULL bad_index\n");
+    failed++;
+  }
+  printf("checkargv: %s\n", failed == 0 ? "OK" : "FAILED");
   return failed == 0 ? 0 : 1;
 }
 
@@ -2919,6 +3154,11 @@ const struct selftest_entry selftests_opt[] = {
      st_checkopt},
     {"checkopt-quoted", "",
      "hts_check_option() on words that keep their quotes", st_checkoptquoted},
+    {"checkargv", "", "hts_check_argv() where the command line cannot judge",
+     st_checkargv},
+    {"checkargv-parity", "<dir>",
+     "hts_check_argv() and the command line on argv vectors",
+     st_checkargvparity},
     {"checkopt-parity", "<dir> <case>...",
      "the command line and hts_check_option() refuse the same words",
      st_checkoptparity},

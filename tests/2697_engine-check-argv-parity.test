@@ -1,0 +1,22 @@
+#!/bin/bash
+#
+# hts_check_argv() and the command line give each argv the same verdict, and
+# the check names the word at fault. The cases are C strings, so quotes survive.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+dir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_checkargv.XXXXXX") || exit 1
+cleanup_push rm -rf "$dir"
+
+# The floor is the case count, so a sweep that lost its options fails.
+selftest_queue_tail "checkargv-parity: OK 632" checkargv-parity "$dir"
+
+# A relative value (-O1 "o1 dir") lands in the working folder, so run from an
+# empty one.
+HTTRACK_PATH=$(httrack_path)
+mkdir "$dir/cwd"
+cd "$dir/cwd"
+selftest_run_queued

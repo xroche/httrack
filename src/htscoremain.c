@@ -1029,11 +1029,21 @@ static hts_live_result check_short(const char *word) {
   return HTS_LIVE_OK;
 }
 
+/* The longest value the parse loop takes for these options, plus one. */
+static const struct {
+  const char *name;
+  size_t max;
+} value_max[] = {{"-N", HTS_USERDEF_MAXSIZE},   {"-%L", HTS_FILELIST_MAXSIZE},
+                 {"-%b", HTS_BINDHOST_MAXSIZE}, {"-%l", HTS_LANGISO_MAXSIZE},
+                 {"-%F", HTS_FOOTER_MAXSIZE},   {"-%R", HTS_REFERER_MAXSIZE},
+                 {"-%E", HTS_FROMEMAIL_MAXSIZE}};
+
 /* Would the command line take val as the value of the short option name? */
 static hts_live_result check_detached(const char *name, const char *val) {
   double pmin = 0, pmax = 0;
   LLint size;
   hts_boolean ok = HTS_TRUE;
+  size_t i;
 
   if (strcmp(name, "-%C") == 0)
     ok = hts_host_alias_rule_ok(val);
@@ -1045,7 +1055,28 @@ static hts_live_result check_detached(const char *name, const char *val) {
     ok = cmdl_pause_range(val, &pmin, &pmax);
   else if (strcmp(name, "-%X") == 0)
     ok = val[0] != '\0';
+  else if (strcmp(name, "-%a") == 0)
+    ok = strlen(hts_accept_kind_of(val) >= 0 ? strchr(val, '=') + 1 : val) <
+         HTS_ACCEPT_MAXSIZE;
+  for (i = 0; i < sizeof(value_max) / sizeof(value_max[0]); i++) {
+    if (strcmp(name, value_max[i].name) == 0 && strlen(val) >= value_max[i].max)
+      ok = HTS_FALSE;
+  }
   return ok ? HTS_LIVE_OK : HTS_LIVE_BAD_VALUE;
+}
+
+/* Rewrite one argv word in place as the command line reads it: CR, LF and TAB
+   become spaces, (none) the empty "", and -& the -% prefix. */
+static void cmdl_clean_word(char *word) {
+  char *a;
+
+  while ((a = strpbrk(word, "\r\n\t")) != NULL)
+    *a = ' ';
+  /* replacing "(none)"/"\"(none)\"" with "\"\"" always fits in place */
+  if (strcmp(word, HTS_NOPARAM) == 0 || strcmp(word, HTS_NOPARAM2) == 0)
+    strlcpybuff(word, "\"\"", strlen(word) + 1);
+  if (strncmp(word, "-&", 2) == 0)
+    word[1] = '%';
 }
 
 HTSEXT_API hts_live_result hts_check_option(const char *arg) {
@@ -1222,9 +1253,9 @@ static void cmdl_count_url(int *count) {
 }
 
 /* Steps *AT through cluster WORD as optcluster_next() does, setting *VALUE to
-   the index of the word the option takes from *NEXT on (-qO <path>), or -1.
-   PARAM, or NULL, marks the words taken as a value even when they begin with
-   '-'. */
+   the index of the word the option takes from *NEXT on (-qO <path>), -2 when
+   it needs one and none is there, or -1. PARAM, or NULL, marks the words taken
+   as a value even when they begin with '-'. */
 static hts_boolean cmdl_cluster_step(const char *word, size_t *at, hts_buf name,
                                      int argc, char *const *argv,
                                      const hts_boolean *param, int *next,
@@ -1237,9 +1268,13 @@ static hts_boolean cmdl_cluster_step(const char *word, size_t *at, hts_buf name,
   *value = -1;
   /* only a lone -N reads the next word; a clustered one reads its digits */
   if (pos < 0 || optclass_of(pos) != HTS_OPT_PARAM1 ||
-      strcmp(name.p, "-N") == 0 || *next >= argc ||
-      (argv[*next][0] == '-' && (param == NULL || !param[*next])))
+      strcmp(name.p, "-N") == 0)
     return HTS_TRUE;
+  if (*next >= argc ||
+      (argv[*next][0] == '-' && (param == NULL || !param[*next]))) {
+    *value = -2;
+    return HTS_TRUE;
+  }
   *value = (*next)++;
   return HTS_TRUE;
 }
@@ -1265,6 +1300,104 @@ static int cmdl_cluster_params(cmdl_argv *cmd, const char *word, int argc,
       cmdl_count_url(argv_url);
   }
   return next - first;
+}
+
+/* The verdict on the cleaned word at *na and the values it takes, stepping *na
+   past them all. */
+static hts_live_result check_argv_word(int argc, char *const *words, int *na) {
+  char BIGSTK argbuf[2][HTS_CDLMAXSIZE];
+  char *tmp_argv[2] = {argbuf[0], argbuf[1]};
+  char error[HTS_CDLMAXSIZE];
+  const int word = *na;
+  int tmp_argc = 0, used, value;
+  hts_live_result r;
+
+  /* the command line drops an empty word */
+  if (words[word][0] == '\0') {
+    (*na)++;
+    return HTS_LIVE_OK;
+  }
+  used = optalias_check(argc, (const char *const *) words, word, &tmp_argc,
+                        tmp_argv, HTS_CDLMAXSIZE, HTS_BUF(error));
+  if (used == 0)
+    return strncmp(error, "Unknown option", 14) == 0 ? HTS_LIVE_UNKNOWN
+                                                     : HTS_LIVE_BAD_VALUE;
+  *na = word + used;
+  /* the parse loop reads the word after a bare + or - as a word of its own */
+  if (used == 2 && tmp_argc == 2 &&
+      optclass_of(optreal_find(argbuf[0])) == HTS_OPT_PARAM0)
+    return hts_check_option(argbuf[1]);
+  /* a lone -N always takes the next word (case 'N') */
+  if (used == 1 && strcmp(argbuf[0], "-N") == 0)
+    return HTS_LIVE_BAD_VALUE;
+  /* a taken value is checked in its expansion (--depth 3 is -r3) */
+  if ((r = hts_check_option(used == 2 ? argbuf[0] : words[word])) !=
+      HTS_LIVE_OK)
+    return r;
+  if (used == 2 && tmp_argc == 2)
+    return check_detached(argbuf[0], argbuf[1]);
+  if (tmp_argc == 1 && hts_rule_would_be_read_as_opt(argbuf[0]) &&
+      strncmp(argbuf[0], "--", 2) != 0 && optreal_find(argbuf[0]) < 0) {
+    char name[8];
+    size_t at = 1;
+
+    /* the values a cluster takes (-qO <path>), as hts_main_run() reads them */
+    while (cmdl_cluster_step(argbuf[0], &at, HTS_BUF(name), argc, words, NULL,
+                             na, &value)) {
+      if (value == -2)
+        return HTS_LIVE_BAD_VALUE;
+      if (value >= 0 && (r = check_detached(name, words[value])) != HTS_LIVE_OK)
+        return r;
+    }
+  }
+  return HTS_LIVE_OK;
+}
+
+HTSEXT_API hts_live_result hts_check_argv(int argc, char **argv,
+                                          int *bad_index) {
+  char **words;
+  hts_live_result r = HTS_LIVE_OK;
+  int bad = -1, na;
+
+  if (bad_index != NULL)
+    *bad_index = -1;
+  if (argc < 1 || argv == NULL)
+    return HTS_LIVE_UNKNOWN;
+  for (na = 0; na < argc; na++) {
+    if (argv[na] == NULL) {
+      if (bad_index != NULL)
+        *bad_index = na;
+      return HTS_LIVE_UNKNOWN;
+    }
+  }
+  /* the command line refuses a long word before anything else */
+  for (na = 0; na < argc; na++) {
+    if (strlen(argv[na]) >= HTS_CDLMAXSIZE) {
+      if (bad_index != NULL)
+        *bad_index = na;
+      return HTS_LIVE_BAD_VALUE;
+    }
+  }
+  if ((words = calloct((size_t) argc, sizeof(*words))) == NULL)
+    return HTS_LIVE_BAD_VALUE;
+  for (na = 0; na < argc && r == HTS_LIVE_OK; na++) {
+    if ((words[na] = strdupt(argv[na])) == NULL)
+      r = HTS_LIVE_BAD_VALUE;
+    else if (na > 0)
+      cmdl_clean_word(words[na]);
+  }
+  for (na = 1; na < argc && r == HTS_LIVE_OK;) {
+    bad = na;
+    r = check_argv_word(argc, words, &na);
+  }
+  if (r == HTS_LIVE_OK)
+    bad = -1;
+  if (bad_index != NULL)
+    *bad_index = bad;
+  for (na = 0; na < argc; na++)
+    freet(words[na]);
+  freet(words);
+  return r;
 }
 
 /* May the option at NA take a '-' word that optalias_check() put there as its
@@ -1531,22 +1664,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
   {
     int na;
 
-    for(na = 1; na < argc; na++) {
-      char *a;
-
-      while((a = strchr(argv[na], '\x0d')))
-        *a = ' ';
-      while((a = strchr(argv[na], '\x0a')))
-        *a = ' ';
-      while((a = strchr(argv[na], 9)))
-        *a = ' ';
-      /* equivalent to "empty parameter" */
-      if ((strcmp(argv[na], HTS_NOPARAM) == 0) || (strcmp(argv[na], HTS_NOPARAM2) == 0))        // (none)
-        /* replacing "(none)"/"\"(none)\"" with "\"\"" always fits in place */
-        strlcpybuff(argv[na], "\"\"", strlen(argv[na]) + 1);
-      if (strncmp(argv[na], "-&", 2) == 0)
-        argv[na][1] = '%';
-    }
+    for (na = 1; na < argc; na++)
+      cmdl_clean_word(argv[na]);
   }
 
   /* create the token block for the transformed command line */

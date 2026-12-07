@@ -592,6 +592,20 @@ hts_set_live_option(httrackp *opt, const char *arg);
     HTS_LIVE_BAD_VALUE for a value the command line refuses. */
 HTS_CHECK_RESULT HTSEXT_API hts_live_result hts_check_option(const char *arg);
 
+/** Would the command line refuse @p argv, with @p argv[0] the program name?
+    Each word is read as hts_main2() reads it, so a value word after -F, -O1,
+    -%X or --user-agent is not checked as an option, but a missing value, a
+    value the parser refuses and any word of HTS_CDLMAXSIZE bytes or more are.
+    @p argv is not changed, and no opt, file or global state is used.
+    @p bad_index, unless NULL, gets the index of the word at fault (the option
+    when its value is missing or refused), or -1 on HTS_LIVE_OK.
+    @return the first verdict that is not HTS_LIVE_OK, as hts_check_option()
+    names them: HTS_LIVE_UNKNOWN also for argc < 1 or a NULL word, and
+    HTS_LIVE_BAD_VALUE with index -1 when out of memory. */
+HTS_CHECK_RESULT HTSEXT_API hts_live_result hts_check_argv(int argc,
+                                                           char **argv,
+                                                           int *bad_index);
+
 /** Whether @p rule is one well-formed "[scheme://]alias[,...]=[scheme://]host",
     so a front end can refuse it while the user can still edit it. Only the
    alias side may glob; neither side may carry a path or a control byte, and the
