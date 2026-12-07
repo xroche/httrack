@@ -1,11 +1,94 @@
 #!/bin/bash
 #
-# hts_abi_check() reports the first public struct whose size differs from the library's.
+# hts_abi_check() reports the first public struct whose size differs from the
+# library's, and a front end built against a different header sees it.
 
 set -euo pipefail
 
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
 out=$(httrack -O /dev/null -#test=abicheck)
-test "$out" = "abicheck: OK" || {
-    echo "expected 'abicheck: OK', got: $out" >&2
-    exit 1
+test "$out" = "abicheck: OK" || fail "expected 'abicheck: OK', got: $out"
+
+# The self-test runs inside the library, so the macro needs a consumer of its own.
+srcdir=${abs_top_srcdir:-}
+builddir=${abs_top_builddir:-}
+{ [ -n "${srcdir}" ] && [ -n "${builddir}" ]; } || skip "not run under the automake harness"
+shlib=${HTTRACK_SHLIB:-}
+[ -r "${shlib}" ] || skip "this build has no shared libhttrack.so"
+read -r -a cc_argv <<<"${CC:-cc}"
+command -v "${cc_argv[0]}" >/dev/null || skip "no C compiler (${cc_argv[0]})"
+export ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}verify_asan_link_order=0"
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/httrack_abi.XXXXXX") || fail "no tmpdir"
+cleanup_push rm -rf "${work}"
+
+cflags=(-I"${builddir}" -I"${builddir}/src" -I"${srcdir}/src")
+if [ -n "${TEST_CPPFLAGS:-}" ]; then
+    read -r -a extra_argv <<<"${TEST_CPPFLAGS}"
+    cflags+=("${extra_argv[@]}")
+fi
+libs=("${shlib}" "-Wl,-rpath,${shlib%/*}" -lpthread)
+
+# A stale header with a longer String, which httrackp embeds by value.
+cat >"${work}/grow.h" <<'EOF2'
+#include <stddef.h>
+#define HTS_DEF_FWSTRUCT_String
+#define HTS_DEF_STRUCT_String
+typedef struct String String;
+struct String {
+  char *buffer_;
+  size_t length_;
+  size_t capacity_;
+  size_t stale_;
+};
+EOF2
+cat >"${work}/consumer.c" <<'EOF2'
+#include <stdio.h>
+#include "httrack-library.h"
+
+int main(void) {
+  const char *const msg = HTS_ABI_CHECK();
+
+  printf("%lu %lu\n", (unsigned long) sizeof(httrackp),
+         (unsigned long) hts_sizeof_opt());
+  printf("%s\n", msg != NULL ? msg : "match");
+  return 0;
 }
+EOF2
+build() { # <output> <sources and flags>
+    local bin=$1
+    shift
+    "${cc_argv[@]}" "${cflags[@]}" -o "${bin}" "$@" "${libs[@]}" \
+        >"${work}/cc.log" 2>&1 || {
+        head -20 "${work}/cc.log" >&2
+        fail "cannot build ${bin##*/}"
+    }
+}
+
+build "${work}/same" "${work}/consumer.c"
+got=$("${work}/same")
+test "$(sed -n 2p <<<"${got}")" = match || fail "a matching consumer got: ${got}"
+
+build "${work}/grown" "${work}/consumer.c" -include "${work}/grow.h"
+got=$("${work}/grown")
+read -r mine lib <<<"$(sed -n 1p <<<"${got}")"
+test "${mine}" -gt "${lib}" || fail "the longer String did not grow httrackp: ${got}"
+want="httrackp is ${mine} bytes in this program but ${lib} in the library"
+test "$(sed -n 2p <<<"${got}")" = "${want}" || fail "expected '${want}', got: ${got}"
+
+# The CLI must refuse to run when its httrackp is larger than the library's.
+# An inline helper may reference this unexported clock, which never runs here.
+printf '#include <stdint.h>\nint64_t mtime_monotonic(void);\nint64_t mtime_monotonic(void) { return 0; }\n' >"${work}/stub.c"
+cli=(-DHTS_INTERNAL_BUILD "${srcdir}/src/httrack.c" "${srcdir}/src/htsbacktrace.c" "${work}/stub.c")
+# shellcheck disable=SC2086 # DL_LIBS/BACKTRACE_LIBS are flag lists
+build "${work}/cli-same" "${cli[@]}" ${DL_LIBS:-} ${BACKTRACE_LIBS:-}
+"${work}/cli-same" --version >"${work}/same.log" 2>&1 ||
+    fail "the control CLI failed: $(head -5 "${work}/same.log")"
+# shellcheck disable=SC2086
+build "${work}/cli-grown" "${cli[@]}" -include "${work}/grow.h" ${DL_LIBS:-} ${BACKTRACE_LIBS:-}
+rc=0
+"${work}/cli-grown" --version >"${work}/grown.log" 2>&1 || rc=$?
+test "${rc}" -ne 0 || fail "the CLI ran with a larger httrackp"
+grep -qF "${want}" "${work}/grown.log" || fail "the CLI did not report: ${want}"

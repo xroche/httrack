@@ -220,10 +220,11 @@ HTSEXT_API size_t hts_sizeof_opt(void);
 /** Compare the struct sizes a front end was compiled with against the
     library's. Returns NULL when they agree, else a message naming the first
     struct that differs and both sizes, valid until this thread's next call.
-    httrackp, hts_stat_struct and htsblk only reach a front end through library
-    pointers, so they may be smaller there; lien_back is indexed as an array, so
-    it must match exactly. It never aborts, and is safe on any thread, before
-    hts_init() too. Call it through HTS_ABI_CHECK(). */
+    httrackp and htsblk reach a front end only through library pointers, so
+    they may be smaller there. lien_back is indexed as an array, and HTS_STAT
+    is copy-relocated at the front end's size, so those two must match exactly.
+    It never aborts, and is safe on any thread, before hts_init() too. Call it
+    through HTS_ABI_CHECK(). */
 HTS_CHECK_RESULT HTSEXT_API const char *hts_abi_check(size_t opt_size,
                                                       size_t stat_size,
                                                       size_t back_size,

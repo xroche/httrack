@@ -5948,8 +5948,7 @@ HTSEXT_API size_t hts_sizeof_opt(void) {
   return sizeof(httrackp);
 }
 
-/* Flags a struct the caller sees larger than the library, or of another size
-   when exact is set. */
+/* Does the caller's size break the struct's rule? */
 static hts_boolean abi_size_differs(size_t caller, size_t library,
                                     hts_boolean exact) {
   return exact ? caller != library : caller > library;
@@ -5965,7 +5964,7 @@ HTSEXT_API const char *hts_abi_check(size_t opt_size, size_t stat_size,
     hts_boolean exact;
   } sizes[] = {
       {"httrackp", opt_size, sizeof(httrackp), HTS_FALSE},
-      {"hts_stat_struct", stat_size, sizeof(hts_stat_struct), HTS_FALSE},
+      {"hts_stat_struct", stat_size, sizeof(hts_stat_struct), HTS_TRUE},
       {"lien_back", back_size, sizeof(lien_back), HTS_TRUE},
       {"htsblk", blk_size, sizeof(htsblk), HTS_FALSE},
   };

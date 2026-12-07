@@ -1748,14 +1748,16 @@ static int st_abicheck(httrackp *unused, int argc, char **argv) {
   (void) argv;
   ST_FAIL_IF(err, HTS_ABI_CHECK() != NULL);
   /* an older front end sees shorter pointer-only structs */
-  ST_FAIL_IF(err, hts_abi_check(o - 8, s - 8, b, k - 8) != NULL);
+  ST_FAIL_IF(err, hts_abi_check(o - 8, s, b, k - 8) != NULL);
   ST_FAIL_IF(
       err, !st_abi_names(hts_abi_check(o + 8, s, b, k), "httrackp", o + 8, o));
   ST_FAIL_IF(err, !st_abi_names(hts_abi_check(o, s + 8, b, k),
                                 "hts_stat_struct", s + 8, s));
   ST_FAIL_IF(
       err, !st_abi_names(hts_abi_check(o, s, b + 8, k), "lien_back", b + 8, b));
-  /* front ends index lien_back arrays, so shorter is a mismatch too */
+  /* HTS_STAT and lien_back arrays need the exact size */
+  ST_FAIL_IF(err, !st_abi_names(hts_abi_check(o, s - 8, b, k),
+                                "hts_stat_struct", s - 8, s));
   ST_FAIL_IF(
       err, !st_abi_names(hts_abi_check(o, s, b - 8, k), "lien_back", b - 8, b));
   ST_FAIL_IF(err,

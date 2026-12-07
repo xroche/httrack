@@ -328,6 +328,7 @@ ci_suite_heartbeat() {
 # the path it builds into a native one of another length.
 # postfile-wire reads its request back through a socketpair, which Winsock lacks.
 # engine-mono compiles a probe against the automake build tree, which this job lacks.
+# engine-abi-check builds a front end against the automake build tree too.
 # warc-diskfull points the archive at an MSYS symlink to /dev/full, which a
 # native binary reads as a plain file.
 # zipclose-diskfull caps the file size with ulimit -f, which Windows lacks.
@@ -374,6 +375,7 @@ expected_skips_msys="01_engine-usercommand.test
 2584_local-warc-diskfull.test
 2654_local-zipclose-diskfull.test
 2595_engine-mono.test
+2694_engine-abi-check.test
 355_local-write-error-not-eof.test
 377_engine-install-paths.test
 398_engine-build-features.test
@@ -424,6 +426,7 @@ expected_skips_msys="01_engine-usercommand.test
 # the path it builds into a native one of another length.
 # postfile-wire reads its request back through a socketpair, which Winsock lacks.
 # engine-mono compiles a probe against the automake build tree, which this job lacks.
+# engine-abi-check builds a front end against the automake build tree too.
 # zipclose-diskfull caps the file size with ulimit -f, which Windows lacks.
 # local-sandbox needs Landlock or unveil, which Windows lacks.
 expected_skips_wsl2="01_engine-usercommand.test
@@ -468,6 +471,7 @@ expected_skips_wsl2="01_engine-usercommand.test
 2584_local-warc-diskfull.test
 2654_local-zipclose-diskfull.test
 2595_engine-mono.test
+2694_engine-abi-check.test
 355_local-write-error-not-eof.test
 377_engine-install-paths.test
 398_engine-build-features.test
