@@ -37,6 +37,9 @@ Please visit our Website: http://www.httrack.com
 #ifndef HTS_DEFINES_DEFH
 #define HTS_DEFINES_DEFH
 
+/* HTS_DEPRECATED */
+#include "htsglobal.h"
+
 /* Forward declarations of engine structs, each guarded so several public
    headers can repeat the typedef without clashing. */
 #ifndef HTS_DEF_FWSTRUCT_httrackp
@@ -154,7 +157,7 @@ typedef int (*t_hts_htmlcheck_check_html)(t_hts_callbackarg *carg,
                                           const char *url_adresse,
                                           const char *url_fichier);
 
-/** Declared and installable, but the engine never asks it anything. */
+/** The engine never calls it, and installing it warns. Use query2. */
 typedef const char *(*t_hts_htmlcheck_query)(t_hts_callbackarg *carg,
                                              httrackp *opt,
                                              const char *question);
@@ -280,8 +283,8 @@ typedef int (*t_hts_htmlcheck_savename)(t_hts_callbackarg *carg, httrackp *opt,
                                         const char *referer_adr,
                                         const char *referer_fil, char *save);
 
-/** Same prototype as the savename hook. Declared and installable, but the
-    engine never calls it. */
+/** Same prototype as the savename hook. The engine never calls it, and
+    installing it warns. Use savename. */
 typedef t_hts_htmlcheck_savename t_hts_htmlcheck_extsavename;
 
 /** Fires with the request headers built and about to go out. @p buff is the
@@ -345,6 +348,13 @@ typedef void (*t_hts_htmlcheck_linkfailed)(t_hts_callbackarg *carg,
 typedef struct t_hts_htmlcheck_callbacks t_hts_htmlcheck_callbacks;
 #endif
 
+/** Warns a front end that installs a slot the engine never calls. */
+#ifdef HTS_INTERNAL_BYTECODE
+#define HTS_DEAD_HOOK(msg)
+#else
+#define HTS_DEAD_HOOK(msg) HTS_DEPRECATED(msg)
+#endif
+
 /** Declares the callback slot NAME: its function pointer, typed
     t_hts_htmlcheck_<NAME>, beside the argument node handed to it. */
 #define DEFCALLBACK(NAME)                                                      \
@@ -389,6 +399,7 @@ struct t_hts_htmlcheck_callbacks {
   DEFCALLBACK(preprocess);    /**< "preprocess-html" */
   DEFCALLBACK(postprocess);   /**< "postprocess-html" */
   DEFCALLBACK(check_html);    /**< "check-html" */
+  HTS_DEAD_HOOK("the engine never calls the query hook, use query2")
   DEFCALLBACK(query);         /**< "query" */
   DEFCALLBACK(query2);        /**< "query2" */
   DEFCALLBACK(query3);        /**< "query3" */
@@ -407,6 +418,7 @@ struct t_hts_htmlcheck_callbacks {
   DEFCALLBACK(detect);        /**< no string name, CHAIN_FUNCTION() only */
   DEFCALLBACK(parse);         /**< no string name, CHAIN_FUNCTION() only */
   /* >3.41 */
+  HTS_DEAD_HOOK("the engine never calls the extsavename hook, use savename")
   DEFCALLBACK(extsavename); /**< no string name, CHAIN_FUNCTION() only */
   /* >3.52 */
   DEFCALLBACK(log);        /**< no string name, CHAIN_FUNCTION() only */
