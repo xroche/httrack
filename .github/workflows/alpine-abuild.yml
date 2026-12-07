@@ -66,11 +66,11 @@ jobs:
           cp -r /work/aports /home/builder/aports
           chown -R builder:builder /home/builder/aports
           # abuild refuses to run as root, and REPODEST is unset in the image.
-          su - builder -c 'abuild-keygen -a -n &&
-            echo "REPODEST=$HOME/packages" >>$HOME/.abuild/abuild.conf'
+          su - builder -c 'abuild-keygen -a -n'
           # abuild indexes and verifies what it just signed.
-          cp /home/builder/.abuild/*.rsa.pub /etc/apk/keys/
-          su - builder -c 'cd ~/aports/testing/httrack && abuild -r'
+          cp /home/builder/.config/abuild/*.rsa.pub /etc/apk/keys/
+          su - builder -c 'cd ~/aports/testing/httrack &&
+            REPODEST=$HOME/packages abuild -r'
           # Installing and running it is the assertion: abuild exiting 0 having
           # packaged nothing runnable is the failure this canary is here for.
           set -- /home/builder/packages/testing/x86_64/httrack-[0-9]*.apk

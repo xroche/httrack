@@ -626,7 +626,7 @@ static hts_boolean bundle_load_src(httrackp *opt, bundle *b, text_src *src,
                                    const char *jar_file, t_cookie *all_bundles,
                                    bundle_clashes *clashes, t_cookie *alone,
                                    hts_buf err) {
-  int cookies_line;
+  int cookies_line = 0;
   t_cookie *scratch = NULL;
   bundle_jar ctx;
   cookie_filter filter;

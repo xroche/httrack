@@ -71,24 +71,30 @@ static HTS_UNUSED void hts_record_assert_memory_failed(const size_t size) {
 /** The layout every TypedArray(T) shares, so that one function takes any. **/
 typedef TypedArray(void) hts_array_any_;
 
-/** &(A).data.ptr, the handle the hts_array_*_ helpers take, with A evaluated
-    once. A struct without the TypedArray layout does not compile. **/
+/** &(A), the handle the hts_array_*_ helpers take, with A evaluated once. A
+    struct without the TypedArray layout does not compile. **/
+/* Fields are offsets from the whole array, so the analyzer sees one object. */
 #define HTS_ARRAY_HANDLE_(A)                                                   \
   ((void) sizeof(char[sizeof(A) == sizeof(hts_array_any_) ? 1 : -1]),          \
-   &(A).data.ptr)
+   (void *) &(A))
 
-/** Size field of the array whose store pointer is *H. **/
-static HTS_UNUSED size_t *hts_array_size_(void **const h) {
+/** Store pointer field of the array H. **/
+static HTS_UNUSED void **hts_array_store_(void *const h) {
+  return (void **) (void *) ((char *) h + offsetof(hts_array_any_, data));
+}
+
+/** Size field of the array H. **/
+static HTS_UNUSED size_t *hts_array_size_(void *const h) {
   return (size_t *) (void *) ((char *) h + offsetof(hts_array_any_, size));
 }
 
-/** Capacity field of the array whose store pointer is *H. **/
-static HTS_UNUSED size_t *hts_array_capa_(void **const h) {
+/** Capacity field of the array H. **/
+static HTS_UNUSED size_t *hts_array_capa_(void *const h) {
   return (size_t *) (void *) ((char *) h + offsetof(hts_array_any_, capa));
 }
 
-/** Free room, in elements, of the array whose store pointer is *H. **/
-static HTS_UNUSED size_t hts_array_room_(void *const *const h) {
+/** Free room, in elements, of the array H. **/
+static HTS_UNUSED size_t hts_array_room_(const void *const h) {
   const char *const base = (const char *) h;
 
   return *(const size_t *) (const void *) (base +
@@ -163,18 +169,19 @@ hts_array_reserve_(void **const ptr, size_t *const capa, const size_t size,
   newPtr = realloct(*ptr, newCapa * width);
   if (newPtr == NULL)
     return HTS_FALSE;
-  *ptr = newPtr;
+  /* Not a plain store: the analyzer then reads a stale NULL through elts. */
+  memcpy(ptr, &newPtr, sizeof(newPtr));
   *capa = newCapa;
   return HTS_TRUE;
 }
 
-/** TypedArrayReserve() on the array whose store pointer is *H. **/
+/** TypedArrayReserve() on the array H. **/
 static HTS_UNUSED HTS_CHECK_RESULT hts_boolean
-hts_array_reserve_any_(void **const h, const size_t room, const size_t width) {
+hts_array_reserve_any_(void *const h, const size_t room, const size_t width) {
   if (hts_array_room_(h) >= room)
     return HTS_TRUE;
-  return hts_array_reserve_(h, hts_array_capa_(h), *hts_array_size_(h), room,
-                            width);
+  return hts_array_reserve_(hts_array_store_(h), hts_array_capa_(h),
+                            *hts_array_size_(h), room, width);
 }
 
 /** Make room for 'ROOM' more elements. Returns HTS_TRUE when there is room,
@@ -201,8 +208,8 @@ static HTS_UNUSED size_t hts_array_index_(const size_t n, const size_t size) {
 #define TypedArrayAt(A, N)                                                     \
   TypedArrayNth(A, hts_array_index_((N), TypedArraySize(A)))
 
-/** TypedArrayEnsureRoom() on the array whose store pointer is *H. **/
-static HTS_UNUSED void hts_array_ensure_room_(void **const h, const size_t room,
+/** TypedArrayEnsureRoom() on the array H. **/
+static HTS_UNUSED void hts_array_ensure_room_(void *const h, const size_t room,
                                               const size_t width) {
   /* Largest element count whose byte size still fits a size_t. */
   const size_t maxCapa = (size_t) -1 / width;
@@ -232,8 +239,8 @@ static HTS_UNUSED void hts_array_ensure_room_(void **const h, const size_t room,
     }                                                                          \
   } while (0)
 
-/** TypedArrayAppend() on the array whose store pointer is *H. **/
-static HTS_UNUSED void hts_array_append_(void **const h, const void *const src,
+/** TypedArrayAppend() on the array H. **/
+static HTS_UNUSED void hts_array_append_(void *const h, const void *const src,
                                          const size_t count,
                                          const size_t width) {
   size_t *const size = hts_array_size_(h);
@@ -244,7 +251,7 @@ static HTS_UNUSED void hts_array_append_(void **const h, const void *const src,
     return;
   hts_array_ensure_room_(h, count, width);
   if (hts_array_room_(h) >= count) {
-    memcpy((char *) *h + *size * width, src, count * width);
+    memcpy((char *) *hts_array_store_(h) + *size * width, src, count * width);
     *size += count;
   }
 }
@@ -264,11 +271,13 @@ static HTS_UNUSED void hts_array_append_(void **const h, const void *const src,
    hts_array_append_(HTS_ARRAY_HANDLE_(A), (PTR), (COUNT),                     \
                      TypedArrayWidth(A)))
 
-/** TypedArrayFree() on the array whose store pointer is *H. **/
-static HTS_UNUSED void hts_array_free_(void **const h) {
-  if (*h != NULL) {
+/** TypedArrayFree() on the array H. **/
+static HTS_UNUSED void hts_array_free_(void *const h) {
+  void **const store = hts_array_store_(h);
+
+  if (*store != NULL) {
     *hts_array_capa_(h) = *hts_array_size_(h) = 0;
-    freet(*h);
+    freet(*store);
   }
 }
 
