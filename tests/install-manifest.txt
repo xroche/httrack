@@ -88,6 +88,7 @@
 @DATADIR@/httrack/templates/topindex-bodycat.html
 @DATADIR@/httrack/templates/topindex-footer.html
 @DATADIR@/httrack/templates/topindex-header.html
+@DATADIR@/httrack/winprofile-keys.tsv
 @DATADIR@/icons/hicolor/128x128/apps/httrack.png
 @DATADIR@/icons/hicolor/16x16/apps/httrack.png
 @DATADIR@/icons/hicolor/256x256/apps/httrack.png

@@ -10,7 +10,7 @@ EXTRA_DIST = INSTALL.Linux \
 		tools/httrack-launcher.c \
 		tools/Info.plist.in tools/HTTrack.icns \
 		bootstrap build.sh doc/winprofile-ini.md \
-		winprofile-keys.tsv winprofile-escapes.tsv \
+		winprofile-escapes.tsv \
 		tools/gen-winprofile-keys.py \
 		lang-symbols.tsv tools/gen-lang-def.py \
 		tools/psl-gen.py \
@@ -26,6 +26,10 @@ EXTRA_DIST = INSTALL.Linux \
 		tools/hurd-vm.sh \
 		tools/parser-diff.sh \
 		$(PARSER_CORPUS_LIST)
+
+# The winprofile.ini key table, for front ends that map the keys themselves.
+winprofiledir = $(datadir)/httrack
+dist_winprofile_DATA = winprofile-keys.tsv
 
 # The suite's staged installs serialise on this; a killed holder leaves it behind.
 clean-local:

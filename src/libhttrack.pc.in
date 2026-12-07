@@ -9,6 +9,7 @@ datadir=@datadir@
 docdir=@docdir@
 langdir=${datadir}/httrack/lang
 htmldir=@htmldir@
+winprofilekeys=${datadir}/httrack/winprofile-keys.tsv
 
 Name: libhttrack
 Description: HTTrack Website Copier engine
