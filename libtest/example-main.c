@@ -87,7 +87,6 @@ int main(void) {
   CHAIN_FUNCTION(opt, preprocess, httrack_wrapper_preprocesshtml, NULL);
   CHAIN_FUNCTION(opt, postprocess, httrack_wrapper_postprocesshtml, NULL);
   CHAIN_FUNCTION(opt, check_html, httrack_wrapper_checkhtml, NULL);
-  CHAIN_FUNCTION(opt, query, httrack_wrapper_query, NULL);
   CHAIN_FUNCTION(opt, query2, httrack_wrapper_query2, NULL);
   CHAIN_FUNCTION(opt, query3, httrack_wrapper_query3, NULL);
   CHAIN_FUNCTION(opt, loop, httrack_wrapper_loop, NULL);
@@ -154,12 +153,6 @@ static int CDECL httrack_wrapper_loop(t_hts_callbackarg * carg, httrackp * opt,
                                       hts_stat_struct * stats) {
   /* printf("..httrack_wrapper_loop called\n"); */
   return 1;
-}
-static const char *CDECL httrack_wrapper_query(t_hts_callbackarg * carg,
-                                               httrackp * opt,
-                                               const char *question) {
-  /* Answer is No */
-  return "N";
 }
 static const char *CDECL httrack_wrapper_query2(t_hts_callbackarg * carg,
                                                 httrackp * opt,

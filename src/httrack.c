@@ -76,12 +76,10 @@ static int linput(FILE *fp, hts_buf s);
 static int __cdecl htsshow_start(t_hts_callbackarg * carg, httrackp * opt);
 static int __cdecl htsshow_chopt(t_hts_callbackarg * carg, httrackp * opt);
 static int __cdecl htsshow_end(t_hts_callbackarg *carg, httrackp *opt);
-static int __cdecl htsshow_loop(t_hts_callbackarg * carg, httrackp * opt,
-                                lien_back * back, int back_max, int back_index,
+static int __cdecl htsshow_loop(t_hts_callbackarg *carg, httrackp *opt,
+                                lien_back *back, int back_max, int back_index,
                                 int lien_n, int lien_tot, int stat_time,
-                                hts_stat_struct * stats);
-static const char *__cdecl htsshow_query(t_hts_callbackarg * carg,
-                                         httrackp * opt, const char *question);
+                                hts_stat_struct *stats);
 static const char *__cdecl htsshow_query2(t_hts_callbackarg * carg,
                                           httrackp * opt, const char *question);
 static const char *__cdecl htsshow_query3(t_hts_callbackarg *carg,
@@ -272,7 +270,6 @@ int main(int argc, char **argv) {
   CHAIN_FUNCTION(opt, start, htsshow_start, NULL);
   CHAIN_FUNCTION(opt, end, htsshow_end, NULL);
   CHAIN_FUNCTION(opt, chopt, htsshow_chopt, NULL);
-  CHAIN_FUNCTION(opt, query, htsshow_query, NULL);
   CHAIN_FUNCTION(opt, query2, htsshow_query2, NULL);
   CHAIN_FUNCTION(opt, query3, htsshow_query3, NULL);
   CHAIN_FUNCTION(opt, loop, htsshow_loop, NULL);
@@ -499,15 +496,6 @@ static int __cdecl htsshow_loop(t_hts_callbackarg * carg, httrackp * opt, lien_b
   }
 
   return 1;
-}
-static const char *__cdecl htsshow_query(t_hts_callbackarg * carg,
-                                         httrackp * opt, const char *question) {
-  static char s[12] = "";       /* ok */
-
-  printf("%s\nPress <Y><Enter> to confirm, <N><Enter> to abort\n", question);
-  io_flush;
-  linput(stdin, HTS_BUF_N(s, 4));
-  return s;
 }
 static const char *__cdecl htsshow_query2(t_hts_callbackarg * carg,
                                           httrackp * opt,
