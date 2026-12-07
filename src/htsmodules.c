@@ -46,6 +46,8 @@ Please visit our Website: http://www.httrack.com
 /* >>> Put all modules definitions here */
 #include "htszlib.h"
 #include "htsbase.h"
+#include "htsctype.h"
+#include "htssandbox.h"
 /* <<< */
 
 /* >>> Put all modules variables here */
@@ -53,6 +55,43 @@ Please visit our Website: http://www.httrack.com
 int V6_is_available = HTS_INET6;
 
 static char WHAT_is_available[64] = "";
+
+static hts_boolean feature_ipv6(void) { return V6_is_available != 0; }
+
+static hts_boolean feature_tls(void) {
+  return HTS_USEOPENSSL ? HTS_TRUE : HTS_FALSE;
+}
+
+static hts_boolean feature_zlib(void) {
+  return HTS_USEZLIB ? HTS_TRUE : HTS_FALSE;
+}
+
+static hts_boolean feature_brotli(void) {
+  return HTS_USEBROTLI ? HTS_TRUE : HTS_FALSE;
+}
+
+static hts_boolean feature_zstd(void) {
+  return HTS_USEZSTD ? HTS_TRUE : HTS_FALSE;
+}
+
+static hts_boolean feature_sandbox(void) {
+  char why[256];
+
+  return hts_sandbox_supported(HTS_BUF(why));
+}
+
+/* What hts_has_feature() knows, and the tag hts_is_available() appends when
+   the feature is missing. */
+static const struct hts_feature {
+  const char *name;
+  hts_boolean (*present)(void);
+  const char *missing_tag;
+} hts_features[] = {
+    {"ipv6", feature_ipv6, "-noV6"},    {"tls", feature_tls, "-nossl"},
+    {"zlib", feature_zlib, NULL},       {"brotli", feature_brotli, NULL},
+    {"zstd", feature_zstd, NULL},       {"mptcp", hts_mptcp_available, NULL},
+    {"sandbox", feature_sandbox, NULL},
+};
 
 /* <<< */
 
@@ -176,14 +215,14 @@ void htspe_init(void) {
 #endif
 
     /* Options availability */
-    hts_buf_printf_clip(HTS_BUF(WHAT_is_available), "%s%s%s",
-                        V6_is_available ? "" : "-noV6", "",
-#if HTS_USEOPENSSL
-                        ""
-#else
-                        "-nossl"
-#endif
-    );
+    {
+      size_t i;
+
+      for (i = 0; i < sizeof(hts_features) / sizeof(hts_features[0]); i++) {
+        if (hts_features[i].missing_tag != NULL && !hts_features[i].present())
+          hts_buf_cat(HTS_BUF(WHAT_is_available), hts_features[i].missing_tag);
+      }
+    }
   }
 }
 
@@ -197,4 +236,16 @@ static void htspe_log(htsmoduleStruct * str, const char *msg) {
 
 HTSEXT_API const char *hts_is_available(void) {
   return WHAT_is_available;
+}
+
+HTSEXT_API hts_boolean hts_has_feature(const char *name) {
+  size_t i;
+
+  if (name == NULL)
+    return HTS_FALSE;
+  for (i = 0; i < sizeof(hts_features) / sizeof(hts_features[0]); i++) {
+    if (hts_streq_ci(name, hts_features[i].name))
+      return hts_features[i].present();
+  }
+  return HTS_FALSE;
 }

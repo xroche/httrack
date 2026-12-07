@@ -33,6 +33,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsselftest_int.h"
 #include "htsmirror.h"
+#include "htssandbox.h"
 #include <limits.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -800,6 +801,120 @@ static int st_logcounters(httrackp *opt, int argc, char **argv) {
 
   hts_free_opt(o);
   return st_verdict("log-counters", err);
+}
+
+/* A newer caller's wider hts_mirror_stats. */
+typedef struct st_wide_stats {
+  hts_mirror_stats s;
+  char extra[16];
+} st_wide_stats;
+
+/* Are the n bytes at p all c? */
+static hts_boolean st_all_bytes(const void *p, size_t n, char c) {
+  size_t i;
+
+  for (i = 0; i < n; i++) {
+    if (((const char *) p)[i] != c)
+      return HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
+
+/* hts_get_stats_copy(): refused arguments, no copy before a publish, the
+   published values read twice with nothing zeroed, and the end keeping lien_n.
+ */
+static int st_statscopy(httrackp *opt, int argc, char **argv) {
+  const hts_stat_struct saved = HTS_STAT;
+  httrackp *o = hts_create_opt();
+  hts_mirror_stats s;
+  st_wide_stats wide;
+  int pass, err = 0;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  o->log = NULL;
+  o->errlog = NULL;
+  o->debug = LOG_NOTICE;
+  ST_FAIL_IF(err, hts_get_stats_copy(NULL, &s, sizeof(s)) != -1);
+  ST_FAIL_IF(err, hts_get_stats_copy(o, NULL, sizeof(s)) != -1);
+  ST_FAIL_IF(err, hts_get_stats_copy(o, &s, sizeof(s) - 1) != -1);
+  memset(&s, 'X', sizeof(s));
+  ST_FAIL_IF(err, HTS_GET_STATS_COPY(o, &s) != 0);
+  ST_FAIL_IF(err, s.struct_size != sizeof(s) || s.lien_tot != 0 ||
+                      s.stat.stat_files != 0);
+
+  /* distinct values, so a swapped field cannot pass */
+  HTS_STAT.stat_files = 11;
+  HTS_STAT.stat_nsocket = 3;
+  HTS_STAT.nbk = 7;
+  HTS_STAT.nb = 1234;
+  o->lien_tot = 9;
+  o->transport_failures = 5;
+  hts_log_print(o, LOG_ERROR, "first");
+  hts_log_print(o, LOG_ERROR, "second");
+  hts_log_print(o, LOG_WARNING, "third");
+  hts_stats_publish(o, 4);
+  /* hts_get_stats() zeroes these three, the copy must not */
+  for (pass = 0; pass < 2; pass++) {
+    memset(&s, 'X', sizeof(s));
+    ST_FAIL_IF(err, HTS_GET_STATS_COPY(o, &s) != 1);
+    ST_FAIL_IF(err, s.struct_size != sizeof(s));
+    ST_FAIL_IF(err, s.lien_n != 4 || s.lien_tot != 9);
+    ST_FAIL_IF(err, s.stat.stat_files != 11 || s.stat.stat_nsocket != 3 ||
+                        s.stat.nbk != 7 || s.stat.nb != 1234);
+    ST_FAIL_IF(err, s.stat.stat_errors != 2 || s.stat.stat_warnings != 1 ||
+                        s.stat.stat_transport_failures != 5);
+  }
+  ST_FAIL_IF(err, HTS_STAT.nbk != 7 || HTS_STAT.nb != 1234);
+
+  /* a wider struct: the tail zeroed, struct_size what the engine filled */
+  memset(&wide, 'X', sizeof(wide));
+  ST_FAIL_IF(err, hts_get_stats_copy(o, &wide.s, sizeof(wide)) != 1);
+  ST_FAIL_IF(err, wide.s.struct_size != sizeof(hts_mirror_stats) ||
+                      wide.s.lien_n != 4);
+  ST_FAIL_IF(err, !st_all_bytes(wide.extra, sizeof(wide.extra), 0));
+
+  /* the end refreshes the counters and keeps the last lien_n */
+  hts_log_print(o, LOG_ERROR, "fourth");
+  o->lien_tot = 10;
+  hts_stats_publish(o, -1);
+  ST_FAIL_IF(err, HTS_GET_STATS_COPY(o, &s) != 1);
+  ST_FAIL_IF(err, s.lien_n != 4 || s.lien_tot != 10 || s.stat.stat_errors != 3);
+
+  hts_free_opt(o);
+  HTS_STAT = saved;
+  return st_verdict("stats-copy", err);
+}
+
+/* hts_has_feature(): each name agrees with the build and with the tags
+   hts_is_available() prints, in any case; anything else is no. */
+static int st_hasfeature(httrackp *opt, int argc, char **argv) {
+  const char *const avail = hts_is_available();
+  char why[256];
+  int err = 0;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  ST_FAIL_IF(err,
+             hts_has_feature("tls") != (HTS_USEOPENSSL ? HTS_TRUE : HTS_FALSE));
+  ST_FAIL_IF(err,
+             hts_has_feature("ipv6") != (HTS_INET6 ? HTS_TRUE : HTS_FALSE));
+  ST_FAIL_IF(err, hts_has_feature("brotli") !=
+                      (HTS_USEBROTLI ? HTS_TRUE : HTS_FALSE));
+  ST_FAIL_IF(err,
+             hts_has_feature("zstd") != (HTS_USEZSTD ? HTS_TRUE : HTS_FALSE));
+  ST_FAIL_IF(err, hts_has_feature("mptcp") != hts_mptcp_available());
+  ST_FAIL_IF(err, !hts_has_feature("zlib") || !hts_has_feature("ZLib"));
+  ST_FAIL_IF(err, hts_has_feature("TLS") != hts_has_feature("tls"));
+  ST_FAIL_IF(err, (strstr(avail, "-nossl") != NULL) == hts_has_feature("tls"));
+  ST_FAIL_IF(err, (strstr(avail, "-noV6") != NULL) == hts_has_feature("ipv6"));
+  ST_FAIL_IF(err, hts_has_feature(NULL) || hts_has_feature("") ||
+                      hts_has_feature("zlib2") || hts_has_feature("zli"));
+  ST_FAIL_IF(err,
+             hts_has_feature("sandbox") != hts_sandbox_supported(HTS_BUF(why)));
+  return st_verdict("has-feature", err);
 }
 
 /* A silent run must not hand back the previous mirror's note. */
@@ -2342,6 +2457,12 @@ const struct selftest_entry selftests_opt[] = {
     {"optalias", "[-list | <option> [<value>]]",
      "long-option alias expansion (--index=0 and friends)", st_optalias},
     {"features", "", "which optional features this build has", st_features},
+    {"stats-copy", "",
+     "hts_get_stats_copy() copies the published stats and zeroes nothing",
+     st_statscopy},
+    {"has-feature", "",
+     "hts_has_feature() agrees with the build and hts_is_available()",
+     st_hasfeature},
     {"footerfmt", "<template>", "-%F footer positional/named expansion",
      st_footerfmt},
     {"cmdline-split", "",

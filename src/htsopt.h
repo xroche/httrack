@@ -690,6 +690,8 @@ struct httrackp {
                          copy_htsopt must leave it alone. Tail: ABI */
   void *transfers;  /**< hts_get_transfers() copy, NULL until the first call;
                          copy_htsopt skips it. Tail: ABI */
+  void *stats_copy; /**< hts_get_stats_copy() copy, NULL until the engine's
+                         first publish; copy_htsopt skips it. Tail: ABI */
 };
 
 /** Running statistics for a mirror. */

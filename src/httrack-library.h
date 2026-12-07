@@ -45,10 +45,10 @@ Please visit our Website: http://www.httrack.com
  * hts_get_stats()/hts_errmsg() -> hts_free_opt().
  *
  * Threading: hts_main2() blocks the calling thread. hts_request_stop(),
- * hts_has_stopped() and hts_get_transfers() are safe to call for the same opt
- * from another thread while the mirror runs. hts_free_opt() must not run until
- * hts_has_stopped() is true. Do not call hts_get_transfers() during or after
- * hts_free_opt().
+ * hts_has_stopped(), hts_get_transfers() and hts_get_stats_copy() are safe to
+ * call for the same opt from another thread while the mirror runs.
+ * hts_free_opt() must not run until hts_has_stopped() is true. Do not call
+ * hts_get_transfers() or hts_get_stats_copy() during or after hts_free_opt().
  *
  * Most of the rest is shared utility code: URL escaping and normalization,
  * MIME typing, directory iteration, locks, worker threads and a UTF-8 file API.
@@ -219,6 +219,30 @@ HTSEXT_API size_t hts_sizeof_opt(void);
     also zeroes HTS_STAT.stat_nsocket, .nbk and .nb, so read those first. */
 HTS_CHECK_RESULT HTSEXT_API const hts_stat_struct *hts_get_stats(httrackp *opt);
 
+/** A mirror's statistics, as hts_get_stats_copy() copies them. The struct only
+    ever grows by appending fields. */
+typedef struct hts_mirror_stats {
+  size_t struct_size;   /**< bytes of this struct the engine filled */
+  hts_stat_struct stat; /**< HTS_STAT as the engine last published it */
+  int lien_n;           /**< links processed so far */
+  int lien_tot;         /**< links found so far */
+} hts_mirror_stats;
+
+/** Copy the statistics of the mirror on @p opt into @p out. Unlike
+    hts_get_stats(), it zeroes nothing. The engine refreshes the copy at each
+    loop tick and as the mirror ends, so the last values stay readable until
+    hts_free_opt(). Any thread may call this.
+    @param elem_size sizeof(*out), as HTS_GET_STATS_COPY() passes it.
+    @return 1 when @p out holds a copy, 0 when no mirror has published one yet
+    (@p out is zeroed but for struct_size), and -1 for a NULL argument or an
+    @p elem_size below the first published hts_mirror_stats. */
+HTS_CHECK_RESULT HTSEXT_API int
+hts_get_stats_copy(httrackp *opt, hts_mirror_stats *out, size_t elem_size);
+
+/** hts_get_stats_copy() with the element size taken from @p out. */
+#define HTS_GET_STATS_COPY(opt, out)                                           \
+  hts_get_stats_copy((opt), (out), sizeof(*(out)))
+
 /** What a transfer slot is doing, as hts_get_transfers() reports it. A state
     a later engine adds reads as HTS_TRANSFER_OTHER. */
 typedef enum hts_transfer_state {
@@ -318,6 +342,13 @@ hts_set_log_vprint_callback(void (*callback)(httrackp *opt, int type,
 /** Static build-features string (TLS, zlib, ipv6, and so on). Process-global
     storage; do not free or modify. */
 HTSEXT_API const char *hts_is_available(void);
+
+/** Is the optional feature @p name built in? The names, in any case, are
+    "ipv6", "tls", "zlib", "brotli", "zstd", "mptcp" and "sandbox". The last two
+    also ask the running system, so call them after hts_init(), and ask about
+    "sandbox" from the thread that will run the mirror. An unknown name or NULL
+    is HTS_FALSE. */
+HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_has_feature(const char *name);
 
 /** HTTrack version id string. Static storage; do not free. */
 HTSEXT_API const char *hts_version(void);

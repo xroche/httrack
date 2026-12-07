@@ -2,7 +2,8 @@
 #
 # A GUI polls hts_get_transfers() from its own thread while the engine runs.
 # The rows must appear during a real mirror, match back[] at each tick, and be
-# gone once the mirror ends.
+# gone once the mirror ends. hts_get_stats_copy() must agree with each tick and
+# keep the last stats after it.
 
 set -euo pipefail
 
@@ -48,4 +49,8 @@ read -r nticks tbad <<<"$ticks" || fail "no tick count: ${reply}"
 test "$nticks" -gt 0 || fail "the loop callback never ran: ${reply}"
 test "$tbad" = 0 || fail "${tbad} ticks disagreed with back[]: ${reply}"
 grep -q '^after: 0$' <<<"$reply" || fail "rows outlived the mirror: ${reply}"
+grep -q '^stats ticks bad: 0$' <<<"$reply" ||
+    fail "the stats copy disagreed with a tick: ${reply}"
+grep -q '^stats after: 1 links: [1-9][0-9]* files: [1-9][0-9]* counters: same$' <<<"$reply" ||
+    fail "the stats copy did not outlive the mirror: ${reply}"
 echo "OK: ${nrows} rows in ${npolls} polls, ${nticks} ticks checked"
