@@ -230,13 +230,15 @@ typedef struct hts_mirror_stats {
 
 /** Copy the statistics of the mirror on @p opt into @p out. Unlike
     hts_get_stats(), it zeroes nothing. The engine refreshes the copy at each
-    loop tick and as the mirror ends, so the last values stay readable until
-    hts_free_opt(). Any thread may call this. stat.nbk, .nb and .stat_nsocket
-    come from the shared HTS_STAT, which hts_get_stats() zeroes.
+    loop tick, so the end callback sees the last tick's. hts_main2() publishes
+    the final copy just before hts_has_stopped() turns true, and it stays
+    readable until hts_free_opt(). Any thread may call this. stat.nbk, .nb and
+    .stat_nsocket come from the shared HTS_STAT, which hts_get_stats() zeroes.
     @param elem_size sizeof(*out), as HTS_GET_STATS_COPY() passes it.
-    @return 1 when @p out holds a copy, 0 when no mirror has published one yet
-    (@p out is zeroed except struct_size), and -1 for a NULL argument or an
-    @p elem_size smaller than the first version of hts_mirror_stats. */
+    @return 1 when @p out holds a copy, 0 when no tick or hts_main2() has
+    published one yet (@p out is zeroed except struct_size), and -1 for a NULL
+    argument or an @p elem_size smaller than the first version of
+    hts_mirror_stats. */
 HTS_CHECK_RESULT HTSEXT_API int
 hts_get_stats_copy(httrackp *opt, hts_mirror_stats *out, size_t elem_size);
 

@@ -839,6 +839,13 @@ static int st_statscopy(httrackp *opt, int argc, char **argv) {
   o->log = NULL;
   o->errlog = NULL;
   o->debug = LOG_NOTICE;
+  /* the v1 order: struct_size, lien_n, lien_tot, then stat after lien_tot */
+  ST_FAIL_IF(err, offsetof(hts_mirror_stats, lien_n) != sizeof(size_t));
+  ST_FAIL_IF(err, offsetof(hts_mirror_stats, lien_tot) !=
+                      offsetof(hts_mirror_stats, lien_n) + sizeof(int));
+  ST_FAIL_IF(err, offsetof(hts_mirror_stats, stat) <
+                      offsetof(hts_mirror_stats, lien_tot) + sizeof(int));
+  ST_FAIL_IF(err, st_stats_v1 > sizeof(s));
   ST_FAIL_IF(err, hts_get_stats_copy(NULL, &s, sizeof(s)) != -1);
   ST_FAIL_IF(err, hts_get_stats_copy(o, NULL, sizeof(s)) != -1);
   ST_FAIL_IF(err, hts_get_stats_copy(o, &s, st_stats_v1 - 1) != -1);
@@ -847,7 +854,7 @@ static int st_statscopy(httrackp *opt, int argc, char **argv) {
   ST_FAIL_IF(err, s.struct_size != st_stats_v1 || s.lien_n != 0);
   memset(&s, 'X', sizeof(s));
   ST_FAIL_IF(err, HTS_GET_STATS_COPY(o, &s) != 0);
-  ST_FAIL_IF(err, s.struct_size != sizeof(s) || s.lien_tot != 0 ||
+  ST_FAIL_IF(err, s.struct_size != st_stats_v1 || s.lien_tot != 0 ||
                       s.stat.stat_files != 0);
 
   /* distinct values, so a swapped field cannot pass */
@@ -865,7 +872,7 @@ static int st_statscopy(httrackp *opt, int argc, char **argv) {
   for (pass = 0; pass < 2; pass++) {
     memset(&s, 'X', sizeof(s));
     ST_FAIL_IF(err, HTS_GET_STATS_COPY(o, &s) != 1);
-    ST_FAIL_IF(err, s.struct_size != sizeof(s));
+    ST_FAIL_IF(err, s.struct_size != st_stats_v1);
     ST_FAIL_IF(err, s.lien_n != 4 || s.lien_tot != 9);
     ST_FAIL_IF(err, s.stat.stat_files != 11 || s.stat.stat_nsocket != 3 ||
                         s.stat.nbk != 7 || s.stat.nb != 1234);
@@ -877,8 +884,7 @@ static int st_statscopy(httrackp *opt, int argc, char **argv) {
   /* a wider struct: the tail zeroed, struct_size what the engine filled */
   memset(&wide, 'X', sizeof(wide));
   ST_FAIL_IF(err, hts_get_stats_copy(o, &wide.s, sizeof(wide)) != 1);
-  ST_FAIL_IF(err, wide.s.struct_size != sizeof(hts_mirror_stats) ||
-                      wide.s.lien_n != 4);
+  ST_FAIL_IF(err, wide.s.struct_size != st_stats_v1 || wide.s.lien_n != 4);
   ST_FAIL_IF(err, !st_all_bytes(wide.extra, sizeof(wide.extra), 0));
 
   /* the end refreshes the counters and keeps the last lien_n */

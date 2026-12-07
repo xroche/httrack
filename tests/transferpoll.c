@@ -27,6 +27,7 @@ Please visit our Website: http://www.httrack.com
    The loop callback also checks each tick's rows against back[]. */
 
 #include <pthread.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -85,7 +86,8 @@ static void *poll_thread(void *unused) {
     const int got = HTS_GET_STATS_COPY(poll_opt, &st);
 
     poll_calls++;
-    if (n < 0 || got < 0 || st.struct_size != sizeof(st)) {
+    if (n < 0 || got < 0 || st.struct_size > sizeof(st) ||
+        st.struct_size <= offsetof(hts_mirror_stats, stat)) {
       poll_bad++;
     }
     for (i = 0, receiving = 0; i < n && i < POLL_ROWS; i++) {

@@ -6054,6 +6054,8 @@ const hts_stat_struct* hts_get_stats(httrackp * opt) {
 #define HTS_MIRROR_STATS_SIZE_V1                                               \
   (offsetof(hts_mirror_stats, stat) +                                          \
    offsetof(hts_stat_struct, stat_mptcp_fallbacks) + sizeof(int))
+/* End of the last field this engine fills, before any tail padding. */
+#define HTS_MIRROR_STATS_END HTS_MIRROR_STATS_SIZE_V1
 
 void hts_stats_publish(httrackp *opt, int lien_n) {
   hts_mirror_stats snap;
@@ -6106,7 +6108,7 @@ HTSEXT_API int hts_get_stats_copy(httrackp *opt, hts_mirror_stats *out,
   if (!found)
     memset(out, 0, fill);
   memset((char *) out + fill, 0, elem_size - fill);
-  out->struct_size = fill;
+  out->struct_size = hts_min_size(elem_size, HTS_MIRROR_STATS_END);
   return found;
 }
 
