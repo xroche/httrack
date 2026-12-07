@@ -68,7 +68,8 @@ jobs:
       # As mock does: the suite must not run as root, or the fixtures that turn
       # on a denied write pass for the wrong reason.
       - name: rpmbuild, %check included
-        timeout-minutes: 60
+        # The suite alone takes about 55 minutes here.
+        timeout-minutes: 90
         run: |
           set -euo pipefail
           useradd -m builder
