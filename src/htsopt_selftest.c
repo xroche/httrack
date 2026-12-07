@@ -707,16 +707,89 @@ static const char *check_good_value(const char *dir, const char *name,
   return NULL;
 }
 
+/* Accepted differences of the sweep, counted by option. */
+typedef struct check_tally {
+  char name[32];
+  int count;
+} check_tally;
+
+static int check_tally_cmp(const void *a, const void *b) {
+  return strcmp(((const check_tally *) a)->name,
+                ((const check_tally *) b)->name);
+}
+
+/* Count one more accepted difference for the option name. */
+static void check_tally_add(check_tally *tally, size_t size, size_t *used,
+                            const char *name) {
+  size_t i;
+
+  for (i = 0; i < *used; i++) {
+    if (strcmp(tally[i].name, name) == 0) {
+      tally[i].count++;
+      return;
+    }
+  }
+  assertf(*used < size);
+  strlcpybuff(tally[*used].name, name, sizeof(tally[*used].name));
+  tally[(*used)++].count = 1;
+}
+
+/* Does the tally, once sorted, equal want, " name=count" words in name order?
+   Prints each word that differs, + for got and - for want. */
+static hts_boolean check_tally_matches(check_tally *tally, size_t used,
+                                       const char *want) {
+  char got[HTS_CDLMAXSIZE] = "";
+  hts_boolean same;
+  size_t i;
+
+  qsort(tally, used, sizeof(*tally), check_tally_cmp);
+  for (i = 0; i < used; i++) {
+    const size_t len = strlen(got);
+
+    hts_buf_printf_clip(hts_buf_skip(HTS_BUF(got), len), " %s=%d",
+                        tally[i].name, tally[i].count);
+  }
+  same = strcmp(got, want) == 0;
+  if (!same) {
+    const char *g = got, *w = want;
+
+    /* walk both sorted lists, as diff would */
+    while (*g != '\0' || *w != '\0') {
+      const size_t gl = *g != '\0' ? strcspn(g + 1, " ") + 1 : 0;
+      const size_t wl = *w != '\0' ? strcspn(w + 1, " ") + 1 : 0;
+      const int cmp = gl == 0   ? 1
+                      : wl == 0 ? -1
+                                : strncmp(g, w, gl < wl ? gl : wl);
+
+      if (gl == wl && cmp == 0) {
+        g += gl;
+        w += wl;
+      } else if (cmp <= 0 && gl != 0) {
+        printf("checkopt-sweep: +%.*s\n", (int) gl - 1, g + 1);
+        g += gl;
+      } else {
+        printf("checkopt-sweep: -%.*s\n", (int) wl - 1, w + 1);
+        w += wl;
+      }
+    }
+  }
+  return same;
+}
+
 /* -#test=checkopt-sweep <dir> <min-cases> <accepted>: every option of the alias
    table, short, glued and long, with a few values; prints each case that
    differs. A difference is accepted where hts_check_option() says OK and cannot
    see the refusal: a value in the next word, a bare -N, and the file of -%L and
    -%S or the module of -%W. Ends with OK when no other case differs, at least
-   min-cases ran and exactly accepted differences were accepted. */
+   min-cases ran, and accepted, " name=count" words sorted by name, lists the
+   accepted differences of each option. */
 static int st_checkoptsweep(httrackp *opt, int argc, char **argv) {
   static const char *const values[] = {
-      "",  "0", "1",   "2",          "3",          "4",
-      "5", "6", "abc", "2147483647", "3000000000", "99999999999999999999"};
+      "",   "0",  "1",     "2",          "3",          "4",
+      "5",  "6",  "abc",   "2147483647", "3000000000", "99999999999999999999",
+      "-1", "+x", "-*.gif"};
+  check_tally tally[64];
+  size_t used = 0;
   static const char *const prefixes[] = {"", "%", "@"};
   static const char letters[] =
       "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz01!&";
@@ -744,12 +817,25 @@ static int st_checkoptsweep(httrackp *opt, int argc, char **argv) {
     const hts_boolean opens = strcmp(shrt, "-%L") == 0 ||
                               strcmp(shrt, "-%S") == 0 ||
                               strcmp(shrt, "-%W") == 0;
+    /* --allow and --deny glue their value into a + or - filter */
+    const hts_boolean filter = strcmp(shrt, "+") == 0 || strcmp(shrt, "-") == 0;
     const char *good;
 
-    /* no option to run (add), an action (--catchurl, -#t) or help */
-    if (shrt[0] != '-' || shrt[1] == '-' || shrt[1] == '#' ||
-        strcmp(shrt, "-h") == 0)
+    /* no option to run (add), --catchurl's proxy, a -#t action or help */
+    if ((shrt[0] != '-' && !filter) || strcmp(shrt, "--catchurl") == 0 ||
+        shrt[1] == '#' || strcmp(shrt, "-h") == 0)
       continue;
+    if (filter) {
+      for (v = 0; v < sizeof(values) / sizeof(values[0]); v++) {
+        char line[256];
+
+        snprintf(line, sizeof(line), "--%s=%s", lng, values[v]);
+        cases++;
+        if (check_case(argv[0], line, HTS_TRUE, HTS_FALSE) != CHECK_SAME)
+          differ++;
+      }
+      continue;
+    }
     /* with a next word the command line takes, -x3 is judged alone */
     good = next ? check_good_value(argv[0], shrt, list) : NULL;
     for (v = 0; v < sizeof(values) / sizeof(values[0]); v++) {
@@ -780,12 +866,17 @@ static int st_checkoptsweep(httrackp *opt, int argc, char **argv) {
         lines = 3;
       }
       for (k = 0; k < lines; k++) {
+        char name[32];
+
         cases++;
         switch (check_case(argv[0], line[k], HTS_TRUE, unseen[k])) {
         case CHECK_SAME:
           break;
         case CHECK_ACCEPTED:
           accepted++;
+          snprintf(name, sizeof(name), "%s%s", k == 1 ? "--" : "",
+                   k == 1 ? lng : shrt);
+          check_tally_add(tally, sizeof(tally) / sizeof(tally[0]), &used, name);
           break;
         case CHECK_DIFF:
           differ++;
@@ -818,6 +909,7 @@ static int st_checkoptsweep(httrackp *opt, int argc, char **argv) {
         break;
       case CHECK_ACCEPTED:
         accepted++;
+        check_tally_add(tally, sizeof(tally) / sizeof(tally[0]), &used, line);
         break;
       case CHECK_DIFF:
         differ++;
@@ -827,10 +919,10 @@ static int st_checkoptsweep(httrackp *opt, int argc, char **argv) {
   }
   printf("checkopt-sweep: %d cases, %d differ, %d accepted\n", cases, differ,
          accepted);
-  printf("checkopt-sweep: %s\n",
-         differ == 0 && cases >= atoi(argv[1]) && accepted == atoi(argv[2])
-             ? "OK"
-             : "FAIL");
+  printf("checkopt-sweep: %s\n", check_tally_matches(tally, used, argv[2]) &&
+                                         differ == 0 && cases >= atoi(argv[1])
+                                     ? "OK"
+                                     : "FAIL");
   return 0;
 }
 

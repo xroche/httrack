@@ -42,6 +42,12 @@ same OK '-o0'
 same OK '-O1 v'
 same OK '-Ofoo v'
 same BAD_VALUE '--headers='
+same BAD_VALUE '--updatehttrack'
+same OK '--allow=+x'
+same OK '--allow=-*.gif'
+same BAD_VALUE '--deny=-1'
+same BAD_VALUE '--deny=-*.gif'
+same UNKNOWN '--deny=+x'
 same UNKNOWN '--bogus'
 same UNKNOWN '--'
 same UNKNOWN '-w5'
@@ -58,8 +64,15 @@ same BAD_VALUE '--host-alias=a.example.com/x=b.example.com'
 same BAD_VALUE '--warc-max-size=-1'
 same BAD_VALUE '--single-file-max-size=0'
 
-# Every option of the alias table with a dozen values, and every bare letter.
-# The last number is the exact count of accepted differences, which it prints.
-selftest_queue_tail "checkopt-sweep: OK" checkopt-sweep "$dir" 4225 176
+# Every option of the alias table with 15 values, and every bare letter. The
+# accepted differences, counted by option; a change prints +got and -want.
+accepted=(
+    -%A=1 -%C=16 -%E=1 -%F=1 -%G=16 -%K=1 -%L=1 -%R=1 -%S=33 -%W=33 -%X=1
+    -%Y=1 -%Zs=15 -%a=1 -%b=1 -%g=1 -%l=1 -%rs=15 -%w=1 --callback=15
+    --filterlist=15 --host-alias=1 --pause=1 --single-file-max-size=1
+    --urllist=15 --warc-max-size=1 --wrapper=15 -@r=1 -F=1 -N=2 -O=1 -P=1 -V=1
+)
+selftest_queue_tail "checkopt-sweep: OK" checkopt-sweep "$dir" 5359 \
+    " ${accepted[*]}"
 
 selftest_run_queued

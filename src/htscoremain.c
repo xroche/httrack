@@ -1072,8 +1072,19 @@ HTSEXT_API hts_live_result hts_check_option(const char *arg) {
     if (used == 0)
       return strncmp(error, "Unknown option", 14) == 0 ? HTS_LIVE_UNKNOWN
                                                        : HTS_LIVE_BAD_VALUE;
+    /* the actions the parse loop takes as --word; it refuses any other */
+    if (strncmp(argbuf[0], "--", 2) == 0)
+      return hts_streq_ci(argbuf[0] + 2, "clean") ||
+                     hts_streq_ci(argbuf[0] + 2, "tide") ||
+                     hts_streq_ci(argbuf[0] + 2, "catchurl") ||
+                     hts_streq_ci(argbuf[0] + 2, "bundle-dir")
+                 ? HTS_LIVE_OK
+                 : HTS_LIVE_BAD_VALUE;
     if (ret_argc == 2)
       return used == 2 ? HTS_LIVE_OK : check_detached(argbuf[0], argbuf[1]);
+    /* --allow=x and --deny=x expand to a filter, which is not an option */
+    if (!hts_rule_would_be_read_as_opt(argbuf[0]))
+      return HTS_LIVE_OK;
   } else
     strcpybuff(argbuf[0], arg);
   return check_short(argbuf[0]);
