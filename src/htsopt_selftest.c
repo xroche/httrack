@@ -803,6 +803,8 @@ static int st_checkargvparity(httrackp *opt, int argc, char **argv) {
       {{"(none)"}, HTS_LIVE_BAD_VALUE, 2},
       /* the index steps past each value */
       {{"-F", "x", "--bogus"}, HTS_LIVE_UNKNOWN, 4},
+      /* -& is read as -%, so -&P names an option and is no value */
+      {{"-F", "-&P"}, HTS_LIVE_BAD_VALUE, 2},
       {{"-r6c8", "-F", "a b", "\"x\""}, HTS_LIVE_BAD_VALUE, 5},
       {{"-%X", "A: b", "-qO", "o3"}, HTS_LIVE_OK, -1},
   };
@@ -859,6 +861,59 @@ static int st_checkargvparity(httrackp *opt, int argc, char **argv) {
              n > 1 && !last ? words[1] : "", live_result_name(got), bad,
              live_result_name(parsed), live_result_name(want), index, why);
       failed++;
+    }
+  }
+  /* each value limit, at its size and one byte under; a -%L list is a file
+     named by the value, so the one under exists */
+  for (n = 0; n < 9; n++) {
+    static const struct {
+      const char *name, *prefix;
+      size_t max;
+    } limits[] = {{"-N", "%h", HTS_USERDEF_MAXSIZE},
+                  {"-%L", "", HTS_FILELIST_MAXSIZE},
+                  {"-%b", "", HTS_BINDHOST_MAXSIZE},
+                  {"-%l", "", HTS_LANGISO_MAXSIZE},
+                  {"-%a", "", HTS_ACCEPT_MAXSIZE},
+                  {"-%a", "image=", HTS_ACCEPT_MAXSIZE},
+                  {"-%F", "", HTS_FOOTER_MAXSIZE},
+                  {"-%R", "", HTS_REFERER_MAXSIZE},
+                  {"-%E", "", HTS_FROMEMAIL_MAXSIZE}};
+
+    const size_t plen = strlen(limits[n].prefix);
+    int under;
+
+    for (under = 0; under < 2; under++) {
+      const size_t len = limits[n].max - (size_t) under;
+      const hts_live_result want = under ? HTS_LIVE_OK : HTS_LIVE_BAD_VALUE;
+      /* -%a measures a kind=list past its kind */
+      const size_t pad = strcmp(limits[n].name, "-%a") == 0 ? len : len - plen;
+      hts_live_result parsed, got = HTS_LIVE_OK;
+      char value[HTS_CDLMAXSIZE];
+      FILE *fp = NULL;
+
+      assertf(len + plen < sizeof(value));
+      memcpy(value, limits[n].prefix, plen);
+      memset(value + plen, 'a', pad);
+      value[plen + pad] = '\0';
+      if (under && strcmp(limits[n].name, "-%L") == 0) {
+        fp = FOPEN(value, "wb");
+        assertf(fp != NULL);
+        fputs("http://127.0.0.1/\n", fp);
+        fclose(fp);
+      }
+      words[0] = limits[n].name;
+      words[1] = value;
+      bad = -9;
+      parsed = check_parse_argv(argv[0], 2, words, HTS_BUF(why), &got, &bad);
+      ran++;
+      if (fp != NULL)
+        (void) UNLINK(value);
+      if (got != parsed || got != want || bad != (under ? -1 : 2)) {
+        printf("checkargv-parity [%s %s<%d>]: check=%s at %d, parser=%s\n",
+               limits[n].name, limits[n].prefix, (int) len,
+               live_result_name(got), bad, live_result_name(parsed));
+        failed++;
+      }
     }
   }
   /* every option that takes the next word, short and long, with values a

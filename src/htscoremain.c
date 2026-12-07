@@ -1029,21 +1029,50 @@ static hts_live_result check_short(const char *word) {
   return HTS_LIVE_OK;
 }
 
-/* The longest value the parse loop takes for these options, plus one. */
+/* The parse loop refuses a value of max bytes or more for these options. */
 static const struct {
   const char *name;
   size_t max;
-} value_max[] = {{"-N", HTS_USERDEF_MAXSIZE},   {"-%L", HTS_FILELIST_MAXSIZE},
-                 {"-%b", HTS_BINDHOST_MAXSIZE}, {"-%l", HTS_LANGISO_MAXSIZE},
-                 {"-%F", HTS_FOOTER_MAXSIZE},   {"-%R", HTS_REFERER_MAXSIZE},
-                 {"-%E", HTS_FROMEMAIL_MAXSIZE}};
+  const char *msg;
+} value_max[] = {
+    {"-N", HTS_USERDEF_MAXSIZE, "Userdef structure string too long"},
+    {"-%L", HTS_FILELIST_MAXSIZE, "File list string too long"},
+    {"-%b", HTS_BINDHOST_MAXSIZE, "Hostname string too long"},
+    {"-%l", HTS_LANGISO_MAXSIZE, "Lang list string too long"},
+    {"-%a", HTS_ACCEPT_MAXSIZE, "Accept list string too long"},
+    {"-%F", HTS_FOOTER_MAXSIZE, "Footer string too long"},
+    {"-%R", HTS_REFERER_MAXSIZE, "Referer URL too long"},
+    {"-%E", HTS_FROMEMAIL_MAXSIZE, "From email too long"}};
+
+/* The message refusing val as too long for the short option name, or NULL. */
+static const char *cmdl_value_too_long(const char *name, const char *val) {
+  size_t i;
+
+  /* -%a measures a kind=list past its kind */
+  if (strcmp(name, "-%a") == 0 && hts_accept_kind_of(val) >= 0)
+    val = strchr(val, '=') + 1;
+  for (i = 0; i < sizeof(value_max) / sizeof(value_max[0]); i++) {
+    if (strcmp(name, value_max[i].name) == 0)
+      return strlen(val) >= value_max[i].max ? value_max[i].msg : NULL;
+  }
+  return NULL;
+}
+
+/* HTS_FALSE after a panic when val is too long for the short option name. */
+static hts_boolean cmdl_value_fits(httrackp *opt, const char *name,
+                                   const char *val) {
+  const char *const why = cmdl_value_too_long(name, val);
+
+  if (why != NULL)
+    cmdl_panic(opt, why);
+  return why == NULL;
+}
 
 /* Would the command line take val as the value of the short option name? */
 static hts_live_result check_detached(const char *name, const char *val) {
   double pmin = 0, pmax = 0;
   LLint size;
   hts_boolean ok = HTS_TRUE;
-  size_t i;
 
   if (strcmp(name, "-%C") == 0)
     ok = hts_host_alias_rule_ok(val);
@@ -1055,14 +1084,8 @@ static hts_live_result check_detached(const char *name, const char *val) {
     ok = cmdl_pause_range(val, &pmin, &pmax);
   else if (strcmp(name, "-%X") == 0)
     ok = val[0] != '\0';
-  else if (strcmp(name, "-%a") == 0)
-    ok = strlen(hts_accept_kind_of(val) >= 0 ? strchr(val, '=') + 1 : val) <
-         HTS_ACCEPT_MAXSIZE;
-  for (i = 0; i < sizeof(value_max) / sizeof(value_max[0]); i++) {
-    if (strcmp(name, value_max[i].name) == 0 && strlen(val) >= value_max[i].max)
-      ok = HTS_FALSE;
-  }
-  return ok ? HTS_LIVE_OK : HTS_LIVE_BAD_VALUE;
+  return ok && cmdl_value_too_long(name, val) == NULL ? HTS_LIVE_OK
+                                                      : HTS_LIVE_BAD_VALUE;
 }
 
 /* Rewrite one argv word in place as the command line reads it: CR, LF and TAB
@@ -1266,9 +1289,8 @@ static hts_boolean cmdl_cluster_step(const char *word, size_t *at, hts_buf name,
     return HTS_FALSE;
   pos = optreal_find(name.p);
   *value = -1;
-  /* only a lone -N reads the next word; a clustered one reads its digits */
-  if (pos < 0 || optclass_of(pos) != HTS_OPT_PARAM1 ||
-      strcmp(name.p, "-N") == 0)
+  /* -N is paramn, so a clustered one reads its digits */
+  if (pos < 0 || optclass_of(pos) != HTS_OPT_PARAM1)
     return HTS_TRUE;
   if (*next >= argc ||
       (argv[*next][0] == '-' && (param == NULL || !param[*next]))) {
@@ -1312,11 +1334,6 @@ static hts_live_result check_argv_word(int argc, char *const *words, int *na) {
   int tmp_argc = 0, used, value;
   hts_live_result r;
 
-  /* the command line drops an empty word */
-  if (words[word][0] == '\0') {
-    (*na)++;
-    return HTS_LIVE_OK;
-  }
   used = optalias_check(argc, (const char *const *) words, word, &tmp_argc,
                         tmp_argv, HTS_CDLMAXSIZE, HTS_BUF(error));
   if (used == 0)
@@ -2458,10 +2475,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                                    "-N4")) {
                 return -1;
               } else {
-                if (strlen(argv[na]) >= HTS_USERDEF_MAXSIZE) {
-                  cmdl_panic(opt, "Userdef structure string too long");
+                if (!cmdl_value_fits(opt, "-N", argv[na]))
                   return -1;
-                }
                 StringCopy(opt->savename_userdef, argv[na]);
                 if (StringLength(opt->savename_userdef) > 0)
                   opt->savename_type = -1;      // userdef!
@@ -2691,10 +2706,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                                      "-%L \"mylist.txt\"")) {
                   return -1;
                 } else {
-                  if (strlen(argv[na]) >= HTS_FILELIST_MAXSIZE) {
-                    cmdl_panic(opt, "File list string too long");
+                  if (!cmdl_value_fits(opt, "-%L", argv[na]))
                     return -1;
-                  }
                   StringCopy(opt->filelist, argv[na]);
                 }
                 break;
@@ -2705,10 +2718,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                                      "-%b \"ip4.localhost\"")) {
                   return -1;
                 } else {
-                  if (strlen(argv[na]) >= HTS_BINDHOST_MAXSIZE) {
-                    cmdl_panic(opt, "Hostname string too long");
+                  if (!cmdl_value_fits(opt, "-%b", argv[na]))
                     return -1;
-                  }
                   StringCopy(opt->proxy.bindhost, argv[na]);
                 }
                 break;
@@ -2795,10 +2806,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                                      "-%l \"en\"")) {
                   return -1;
                 } else {
-                  if (strlen(argv[na]) >= HTS_LANGISO_MAXSIZE) {
-                    cmdl_panic(opt, "Lang list string too long");
+                  if (!cmdl_value_fits(opt, "-%l", argv[na]))
                     return -1;
-                  }
                   StringCopy(opt->lang_iso, argv[na]);
                   opt->lang_given = HTS_TRUE;
                 }
@@ -2812,13 +2821,9 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   return -1;
                 } else {
                   const int kind = hts_accept_kind_of(argv[na]);
-                  const char *const value =
-                      kind >= 0 ? strchr(argv[na], '=') + 1 : argv[na];
 
-                  if (strlen(value) >= HTS_ACCEPT_MAXSIZE) {
-                    cmdl_panic(opt, "Accept list string too long");
+                  if (!cmdl_value_fits(opt, "-%a", argv[na]))
                     return -1;
-                  }
                   if (kind < 0) {
                     StringCopy(opt->accept, argv[na]);
                     opt->accept_given = HTS_TRUE;
@@ -2873,10 +2878,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                                      ", {date} -->\"")) {
                   return -1;
                 } else {
-                  if (strlen(argv[na]) >= HTS_FOOTER_MAXSIZE) {
-                    cmdl_panic(opt, "Footer string too long");
+                  if (!cmdl_value_fits(opt, "-%F", argv[na]))
                     return -1;
-                  }
                   StringCopy(opt->footer, argv[na]);
                 }
                 break;
@@ -2970,10 +2973,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                                      "-%R \"http://www.example.com/\"")) {
                   return -1;
                 } else {
-                  if (strlen(argv[na]) >= HTS_REFERER_MAXSIZE) {
-                    cmdl_panic(opt, "Referer URL too long");
+                  if (!cmdl_value_fits(opt, "-%R", argv[na]))
                     return -1;
-                  }
                   StringCopy(opt->referer, argv[na]);
                 }
                 break;
@@ -2984,10 +2985,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                                      "-%E \"postmaster@example.com\"")) {
                   return -1;
                 } else {
-                  if (strlen(argv[na]) >= HTS_FROMEMAIL_MAXSIZE) {
-                    cmdl_panic(opt, "From email too long");
+                  if (!cmdl_value_fits(opt, "-%E", argv[na]))
                     return -1;
-                  }
                   StringCopy(opt->from, argv[na]);
                 }
                 break;
