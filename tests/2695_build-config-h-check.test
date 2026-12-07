@@ -1,0 +1,53 @@
+#!/bin/bash
+#
+# tools/check-config-h.py lists the macros a hand-written config.h leaves out.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+top="${abs_top_srcdir:?not run under make check}"
+tool=$top/tools/check-config-h.py
+template=$top/src/libhttrack-config.h.template
+python=$(find_python) || skip "python3 not found"
+test -r "$tool" || fail "missing $tool"
+test -r "$template" || fail "missing $template"
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/cfgcheck.XXXXXX") || fail "no tmpdir"
+cleanup_push rm -rf "$work"
+
+check() { "$python" "$tool" "$@" 2>&1; }
+
+out=$(check "$template") || fail "the template fails its own check: $out"
+built=${abs_top_builddir:-}/config.h
+if [ -r "$built" ]; then
+    out=$(check "$built") || fail "configure's config.h fails the check: $out"
+fi
+
+# A commented-out #undef settles a macro, as configure writes it.
+sed 's,^#define \(HTS_USEZSTD\) .*,/* #undef \1 */,' "$template" >"$work/undef.h"
+out=$(check "$work/undef.h") || fail "a commented #undef counted as missing: $out"
+
+# Each required macro, dropped alone, is reported by name.
+required=$(awk 'prev !~ /^\/\* Optional/ {
+    if ($1 == "#define") print $2
+    else if ($1 == "/*" && $2 == "#undef") print $3
+} { prev = $0 }' "$template")
+n=0
+for m in $required; do
+    grep -Ev "^(#define|/\\* #undef) $m( |\$)" "$template" >"$work/drop.h"
+    out=$(check "$work/drop.h") && fail "dropping $m passed"
+    [ "$out" = "$work/drop.h: missing $m" ] || fail "dropping $m reported: $out"
+    n=$((n + 1))
+done
+[ "$n" -ge 38 ] || fail "only $n required macros in the template"
+
+# An optional macro may be left out.
+grep -v 'HAVE_BZIP2' "$template" >"$work/opt.h"
+out=$(check "$work/opt.h") || fail "dropping optional HAVE_BZIP2 failed: $out"
+
+: >"$work/empty.h"
+out=$(check "$work/empty.h" --template "$work/empty.h") && fail "an empty template passed"
+
+ok "$n required macros each reported when missing"

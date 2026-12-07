@@ -18,6 +18,7 @@ EXTRA_DIST = INSTALL.Linux \
 		tools/check-includes.py \
 		tools/check-comments.py \
 		tools/check-api-lint.py \
+		tools/check-config-h.py \
 		tools/ci-sanitizer-report.sh \
 		tools/ci-test-log.sh \
 		tools/tsan-suppressions.txt \

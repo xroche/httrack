@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# src/libhttrack-config-macros.txt names every configure macro and every HAVE_*
+# src/libhttrack-config.h.template names every configure macro and every HAVE_*
 # the library reads, for front ends that write their own config.h.
 
 set -euo pipefail
@@ -11,7 +11,7 @@ set -euo pipefail
 [ -n "${abs_top_srcdir:-}" ] || skip "abs_top_srcdir unset, no automake environment"
 top=${abs_top_srcdir}
 src=$top/src
-list=$src/libhttrack-config-macros.txt
+list=$src/libhttrack-config.h.template
 for f in "$src/Makefile.am" "$list" "$top/config.h.in" "$src/htsfeatures.h.in"; do
     test -r "$f" || fail "no $f"
 done
@@ -60,10 +60,10 @@ configured=$(sed -n 's/^#undef \([A-Za-z_][A-Za-z0-9_]*\).*/\1/p' "$top/config.h
 want=$({
     comm -12 <(printf '%s\n' "$configured") <(printf '%s\n' "$idents")
     printf '%s\n' "$idents" | { grep '^HAVE_' || true; }
-} | sort -u)
+} | { grep -vx HAVE_CONFIG_H || true; } | sort -u) # a compiler flag, not a config.h entry
 [ -n "$want" ] || fail "found no configure macro in the library sources"
 
-got=$({ grep -v '^#' "$list" || true; } | sed '/^[[:space:]]*$/d' | sort)
+got=$(sed -En 's,^(#define|/\* #undef) ([A-Za-z_][A-Za-z0-9_]*).*,\2,p' "$list" | sort)
 dups=$(printf '%s\n' "$got" | uniq -d | tr '\n' ' ')
 [ -z "${dups// /}" ] || fail "listed twice in $list: $dups"
 
