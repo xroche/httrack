@@ -1,0 +1,13 @@
+#!/bin/bash
+#
+# What hts_check_argv() returns where the command line has no verdict to
+# compare: an empty or NULL argv, a value missing at the very end, and argv
+# left as it was.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+selftest_queue "checkargv: OK" checkargv
+selftest_run_queued
