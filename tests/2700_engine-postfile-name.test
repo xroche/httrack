@@ -18,5 +18,7 @@ test "${got##*$'\n'}" = "postfilename self-test: OK" ||
 # each refused name logs why
 assert_eq 9 "$(grep -c "Error: .Refused post file .*: only the hts-post<N> files --catchurl writes can be sent" <<<"$got")" \
     "refusal log lines"
+assert_eq 2 "$(grep -c "Error: .Post file .* is missing or has no request line" <<<"$got")" \
+    "unreadable post file log lines"
 
 exit 0

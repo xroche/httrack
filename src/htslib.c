@@ -1054,6 +1054,15 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
           }
           fclose(fp);
         }
+        /* never fall back to a POST whose body names the local path */
+        if (bstr.pos == 0) {
+          hts_log_print(opt, LOG_ERROR,
+                        "Post file %s is missing or has no request line", path);
+          deletesoc_r(retour);
+          strcpybuff(retour->msg, "Post file unreadable");
+          retour->soc = INVALID_SOCKET;
+          return -1;
+        }
       }
     }
   }

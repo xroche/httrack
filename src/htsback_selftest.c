@@ -4143,6 +4143,24 @@ static int st_postfilename(httrackp *opt, int argc, char **argv) {
     }
   }
 
+  /* an allowed name that is missing or has no request line fails too */
+  snprintf(path, sizeof(path), "%s/hts-post5", argv[0]);
+  st_put_file(path, hts_span_of("garbage\n"));
+  {
+    static const char *const unreadable[] = {"hts-post99", "hts-post5"};
+
+    for (k = 0; k < sizeof(unreadable) / sizeof(unreadable[0]); k++) {
+      snprintf(fil, sizeof(fil), "/p?>postfile:%s/%s", argv[0], unreadable[k]);
+      if (st_postname_send(opt, fil, &r, HTS_BUF(wire)) != -1 ||
+          r.soc != INVALID_SOCKET ||
+          strcmp(r.msg, "Post file unreadable") != 0 || wire[0] != '\0') {
+        printf("postfilename: %s did not fail (wire \"%s\")\n", unreadable[k],
+               wire);
+        err = 1;
+      }
+    }
+  }
+
   /* the catch-url name, plain and percent-encoded, still goes out */
   {
     static const char *const sent[] = {"hts-post0", "hts-p%6fst%30"};
