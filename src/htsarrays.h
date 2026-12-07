@@ -71,12 +71,17 @@ static HTS_UNUSED void hts_record_assert_memory_failed(const size_t size) {
 /** The layout every TypedArray(T) shares, so that one function takes any. **/
 typedef TypedArray(void) hts_array_any_;
 
-/** &(A), the handle the hts_array_*_ helpers take, with A evaluated once. A
-    struct without the TypedArray layout does not compile. **/
-/* Fields are offsets from the whole array, so the analyzer sees one object. */
-#define HTS_ARRAY_HANDLE_(A)                                                   \
+/** Fails to compile unless A has the TypedArray layout. A is not evaluated. **/
+#define HTS_ARRAY_CHECK_(A)                                                    \
   ((void) sizeof(char[sizeof(A) == sizeof(hts_array_any_) ? 1 : -1]),          \
-   (void *) &(A))
+   (void) sizeof((A).data.ptr))
+
+/** &(A), the handle the hts_array_*_ helpers take, with A evaluated once. **/
+/* The whole array, not a field, so the analyzer sees one object. */
+#define HTS_ARRAY_HANDLE_(A) (HTS_ARRAY_CHECK_(A), (void *) &(A))
+
+/** HTS_ARRAY_HANDLE_() for a read-only use, so a const array is accepted. **/
+#define HTS_ARRAY_CONST_HANDLE_(A) (HTS_ARRAY_CHECK_(A), (const void *) &(A))
 
 /** Store pointer field of the array H. **/
 static HTS_UNUSED void **hts_array_store_(void *const h) {
@@ -113,7 +118,7 @@ static HTS_UNUSED size_t hts_array_room_(const void *const h) {
 #define TypedArrayCapa(A) ((A).capa)
 
 /** Remaining free space, in elements. **/
-#define TypedArrayRoom(A) hts_array_room_(HTS_ARRAY_HANDLE_(A))
+#define TypedArrayRoom(A) hts_array_room_(HTS_ARRAY_CONST_HANDLE_(A))
 
 /** Array elements, of type T*. A grow can move the store, so do not keep this
     pointer across an Add, Push, Append, Reserve or EnsureRoom. **/
@@ -169,7 +174,7 @@ hts_array_reserve_(void **const ptr, size_t *const capa, const size_t size,
   newPtr = realloct(*ptr, newCapa * width);
   if (newPtr == NULL)
     return HTS_FALSE;
-  /* Not a plain store: the analyzer then reads a stale NULL through elts. */
+  /* A plain store makes the analyzer read a stale NULL through elts. */
   memcpy(ptr, &newPtr, sizeof(newPtr));
   *capa = newCapa;
   return HTS_TRUE;

@@ -62,6 +62,7 @@ bash "$top_srcdir/tests/local-crawl.sh" \
 
 # gb18030 is multi-byte, which the codepage tables cannot hold.
 if ! have_feature iconv; then
+    echo "gb18030 needs iconv, skipping that crawl" >&2
     exit 0
 fi
 

@@ -464,7 +464,7 @@ static int __cdecl live_probe_start(t_hts_callbackarg *carg, httrackp *opt) {
     size_t i;
 
     assertf(copy != NULL && mask != NULL);
-    memcpy(copy, opt, sizeof(*opt));
+    memcpy(copy, opt, bytes);
     probe->result = hts_set_live_option(opt, probe->setter_arg);
     for (i = 0; i < sizeof(live_fields) / sizeof(live_fields[0]); i++)
       memset(mask + live_fields[i].offset, 1, live_fields[i].size);
