@@ -47,7 +47,8 @@ Please visit our Website: http://www.httrack.com
  * Threading: hts_main2() blocks the calling thread. hts_request_stop(),
  * hts_has_stopped() and hts_get_transfers() are safe to call for the same opt
  * from another thread while the mirror runs. hts_free_opt() must not run until
- * hts_has_stopped() is true. Do not call hts_get_transfers() during or after
+ * hts_has_stopped() is true, which hts_wait_stopped() waits for with a
+ * timeout. Do not call hts_get_transfers() during or after
  * hts_free_opt().
  *
  * Most of the rest is shared utility code: URL escaping and normalization,
@@ -163,7 +164,8 @@ HTSEXT_API int hts_init(void);
     the engine. A later hts_init() sets it up again. Always returns 1. */
 HTSEXT_API int hts_uninit(void);
 
-/** Block until every worker spawned by hts_newthread() has finished. */
+/** Block until every worker spawned by hts_newthread() has finished, the
+    caller included when one spawned it. hts_wait_stopped() waits per opt. */
 HTSEXT_API void htsthread_wait(void);
 
 /* Main functions */
@@ -663,6 +665,16 @@ HTSEXT_API void hts_cancel_parsing(httrackp *opt);
 /** Nonzero once the mirror has fully ended. Read under the engine state lock,
    so safe to poll from another thread. Wait for this before hts_free_opt(). */
 HTSEXT_API hts_boolean hts_has_stopped(httrackp *opt);
+
+/** Wait up to @p timeout_ms milliseconds, or forever when it is negative, for
+   the mirror on @p opt to end. HTS_TRUE means hts_main2() has finished on @p
+   opt and no engine thread still reads it, so the caller may hts_free_opt() it
+   at once. It counts only this opt's threads, never the caller's own, so it is
+   safe on a thread hts_newthread_checked() started, where htsthread_wait()
+   would wait for itself. A thread still resolving a name may outlive it, but it
+   never touches @p opt. HTS_TRUE for a NULL @p opt. */
+HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_wait_stopped(httrackp *opt,
+                                                         int timeout_ms);
 
 /** Was a stop asked for the mirror on @p opt? HTS_TRUE once hts_request_stop()
    ran or a callback returned 0. hts_is_exiting() misses a plain
