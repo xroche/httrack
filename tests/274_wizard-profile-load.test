@@ -27,6 +27,15 @@ test "$(printf '%s\n' "${written}" | wc -l)" -ge 30 ||
     fail "only $(printf '%s\n' "${written}" | wc -l) ztest keys in step4.html"
 test "${written}" = "${listed}" ||
     fail "$(diff <(echo "${written}") <(echo "${listed}"))"
+# A posted box is normalized by its field name, which only step4.html gives.
+fields=$(sed -n 's/^[^=]*=[$]{ztest:\([^:]*\):.*/\1/p' "${distdir}/html/server/step4.html" |
+    sort -u)
+posted=$(awk '/form_checkbox_fields\[\] = /,/^\};/' "${distdir}/src/htsserver.c" |
+    grep -o '"[^"]*"' | tr -d '"' | sort -u)
+test "$(printf '%s\n' "${fields}" | wc -l)" -ge 30 ||
+    fail "only $(printf '%s\n' "${fields}" | wc -l) ztest fields in step4.html"
+test "${fields}" = "${posted}" ||
+    fail "$(diff <(echo "${fields}") <(echo "${posted}"))"
 # Read out of a substitution: under bash 3.2 errexit kills the script whenever a
 # command-prefixed builtin returns non-zero, in a condition as much as anywhere.
 if test -n "$(command grep -l '^ProxyType=[$]{ztest:' "${distdir}/html/server/step4.html" || true)"; then

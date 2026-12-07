@@ -398,7 +398,46 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
        {"-F", "\xc3\xa9t\xc3\xa9\xff"},
        {NULL}},
       {"PauseFiles=abc\n", {NULL}, {"--pause"}},
+      /* saturates as sscanf("%d") does, where a wrap would read 0 */
+      {"Near=4294967296\n", {"--near"}, {NULL}},
+      {"Near=-4294967296\n", {"--near"}, {NULL}},
+      {"MaxConn=0.25\n", {"-%c0.25"}, {NULL}},
+      {"MaxOther= 007\n", {"-m7,0"}, {NULL}},
+      {"WildCardFilters=+a file:///etc/hostname -*.gif\n",
+       {"+a", "-*.gif"},
+       {"file:///etc/hostname"}},
+      {"WildCardFilters=+a @/etc/passwd -*.gif\n",
+       {"+a", "-*.gif"},
+       {"@/etc/passwd"}},
+      {"WildCardFilters=+a javascript:x -*.gif\n",
+       {"+a", "-*.gif"},
+       {"javascript:x"}},
+      {"WildCardFilters=www.x.com/p HTTPS://b/ ftp://c/\n",
+       {"www.x.com/p", "HTTPS://b/", "ftp://c/"},
+       {NULL}},
   };
+
+  /* Each must give the empty profile's words: the value is no number. */
+  static const char *const not_numbers[] = {
+      "MaxConn=1.5e",     "MaxConn=5.",   "MaxConn=.5", "MaxConn=1.1234567",
+      "Depth=2147483647", "Depth=-1",     "Depth=+1",   "Depth=0x5",
+      "MaxOther=1,2",     "Sockets=4 #P", "Depth=1%%H", "Retry=2 -#Z",
+  };
+  static const char *const glued[] = {
+      "Depth",    "ExtDepth", "MaxAll",  "MaxWait", "MaxHtml",
+      "MaxOther", "Sockets",  "TimeOut", "RateOut", "Retry",
+      "MaxTime",  "MaxRate",  "MaxConn", "MaxLinks"};
+  /* hts_winprofile_allowed() refuses each alone. */
+  static const char *const refused[] = {"-r5#R",       "-r05",
+                                        "-r",          "-c4#P",
+                                        "-m5,0#R",     "-m05,0",
+                                        "-m5",         "-%c0.5e",
+                                        "--quiet",     "-O",
+                                        "+",           "-F",
+                                        "-#Z",         "file:///etc/hostname",
+                                        "@/etc/passwd"};
+  static const char *const no_value[] = {"-F", "-O"};
+  unsigned sweep = 0;
 
   char *big;
   char **words;
@@ -463,8 +502,51 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
   assertf(wp_has(words, "+keep9") && !wp_has(words, "+lost"));
   hts_winprofile_argv_free(words);
   freet(big);
-  printf("winprofile-hostile self-test OK, %u cases\n",
-         (unsigned) (sizeof(cases) / sizeof(cases[0])));
+  for (i = 0; i < sizeof(not_numbers) / sizeof(not_numbers[0]); i++) {
+    words = hts_winprofile_argv(not_numbers[i], strlen(not_numbers[i]), NULL);
+    if (wp_expect(not_numbers[i], words, wp_empty_argv))
+      return 1;
+    hts_winprofile_argv_free(words);
+  }
+  /* A glued number followed by each letter or option prefix keeps none of
+     it: "Depth=5#R" must not become -r5#R. */
+  for (i = 0; i < sizeof(glued) / sizeof(glued[0]); i++) {
+    /* "%%" is the file's escape for one '%' */
+    static const char *const marks[] = {"", "#", "%%", "&", "-#"};
+    String text = STRING_EMPTY;
+    int c, m;
+
+    StringSprintf(text, "%s=5", glued[i]);
+    words = hts_winprofile_argv(StringBuff(text), StringLength(text), &n);
+    /* control: the field is live */
+    assertf(words != NULL &&
+            n == (int) (sizeof(wp_empty_argv) / sizeof(char *)));
+    hts_winprofile_argv_free(words);
+    for (m = 0; m < 5; m++)
+      for (c = '!'; c <= '~'; c++) {
+        if (m == 4 ? c != 'Z' : m != 2 && !hts_isalpha((unsigned char) c))
+          continue;
+        StringSprintf(text, "%s=5%s%c", glued[i], marks[m], c);
+        words = hts_winprofile_argv(StringBuff(text), StringLength(text), NULL);
+        if (wp_expect(StringBuff(text), words, wp_empty_argv))
+          return 1;
+        hts_winprofile_argv_free(words);
+        sweep++;
+      }
+    StringFree(text);
+  }
+  assertf(hts_winprofile_allowed(wp_full_argv,
+                                 sizeof(wp_full_argv) / sizeof(char *) - 1));
+  assertf(hts_winprofile_allowed(wp_empty_argv,
+                                 sizeof(wp_empty_argv) / sizeof(char *) - 1));
+  for (i = 0; i < sizeof(refused) / sizeof(refused[0]); i++)
+    if (hts_winprofile_allowed(&refused[i], 1)) {
+      fprintf(stderr, "winprofile-hostile: %s was allowed\n", refused[i]);
+      return 1;
+    }
+  assertf(!hts_winprofile_allowed(no_value, 2));
+  printf("winprofile-hostile self-test OK, %u cases, %u glued\n",
+         (unsigned) (sizeof(cases) / sizeof(cases[0])), sweep);
   return 0;
 }
 

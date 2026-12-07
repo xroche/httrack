@@ -1294,6 +1294,27 @@ static hts_boolean ini_key_is_list(const char *key) {
   return ini_key_in(ini_list_keys, key);
 }
 
+/* The form fields of the boxes above, as step4.html names them. */
+static const char *const form_checkbox_fields[] = {
+    "parseall",    "link",           "testall",   "htmlfirst",
+    "cache",       "norecatch",      "index",     "index2",
+    "logf",        "remt",           "rems",      "ka",
+    "errpage",     "external",       "hidepwd",   "hidequery",
+    "nopurge",     "cookies",        "parsejava", "http10",
+    "toler",       "updhack",        "urlhack",   "keepwww",
+    "keepslashes", "keepqueryorder", "cache2",    "sitemap",
+    "warc",        "warccdx",        "wacz",      "changes",
+    "singlefile",  "windebug",       "ftpprox",   NULL,
+};
+
+/* A box's stored value as step4.html's two-way ${ztest:} reads it: "1" for
+   any number but 0, "" for 0, and V itself when it is no number. */
+static const char *checkbox_value(const char *v) {
+  int box;
+
+  return sscanf(v, "%d", &box) != 1 ? v : box != 0 ? "1" : "";
+}
+
 /* A value typed under a cleared checkbox: step4.html's command block reads
    these as <value>_eff, so the flag goes and the stored value stays. */
 static const struct {
@@ -1690,6 +1711,12 @@ static void store_form_fields(char *body, hts_boolean is_post,
       if (hts_streq_ci(ua, "on")) /* hack : "on" == 1 */
         ua = "1";
       hts_unescapehttp(ua, &sua);
+      if (StringNotEmpty(sua) && ini_key_in(form_checkbox_fields, key)) {
+        const char *const box = checkbox_value(StringBuff(sua));
+
+        if (box != StringBuff(sua))
+          StringCopy(sua, box);
+      }
       /* Not stored: ini files fill the same table. */
       if (strcmp(key, "uitheme") == 0) {
         posted_theme.p[0] = '\0';
@@ -1749,7 +1776,7 @@ static void load_settings_file(String *fspath, hts_boolean user_ini,
       if (pos) {
         String escline = STRING_EMPTY;
         char listid[16];
-        int box;
+        const char *value;
 
         *pos++ = '\0';
         /* Keep the command-line path over the saved one. */
@@ -1758,22 +1785,19 @@ static void load_settings_file(String *fspath, hts_boolean user_ini,
         /* Only a checkbox: elsewhere zero is the user's value, and
            emptying it silently restores the wizard default (#1177). Any
            other number ticks it, as WinHTTrack reads it. */
-        if (ini_key_is_checkbox(entry) && sscanf(pos, "%d", &box) == 1) {
-          strcpybuff(listid, box != 0 ? "1" : "");
-          pos = listid;
-        }
+        value = ini_key_is_checkbox(entry) ? checkbox_value(pos) : pos;
         if (ini_key_is_list(entry)) {
-          const int id = ini_list_shift(hts_span_of(pos), 1);
+          const int id = ini_list_shift(hts_span_of(value), 1);
 
           if (id >= 0) {
             snprintf(listid, sizeof(listid), "%d", id);
-            pos = listid;
+            value = listid;
           }
         }
         /* A key in the file overwrites the default even when it is
            empty, and an acquired NULL reads back as absent (#1186). */
         StringClear(escline);
-        hts_unescapeini(pos, &escline);
+        hts_unescapeini(value, &escline);
         coucal_write(NewLangList, entry, (intptr_t) StringAcquire(&escline));
       }
     }

@@ -133,8 +133,7 @@ static void wp_read_lines(wp_ctx *c, hts_span rest) {
 
 /* sscanf("%d") without its overflow: DFLT when S starts with no number. */
 static int wp_parse_int(const char *s, int dflt) {
-  int sign = 1;
-  long n = 0;
+  int sign = 1, n = 0;
 
   while (hts_isspace((unsigned char) *s))
     s++;
@@ -142,12 +141,12 @@ static int wp_parse_int(const char *s, int dflt) {
     sign = *s++ == '-' ? -1 : 1;
   if (!hts_isdigit((unsigned char) *s))
     return dflt;
-  for (; hts_isdigit((unsigned char) *s); s++)
-    if (n <= INT_MAX)
-      n = n * 10 + (*s - '0');
-  if (n > INT_MAX)
-    n = INT_MAX;
-  return (int) (sign * n);
+  for (; hts_isdigit((unsigned char) *s); s++) {
+    const int d = *s - '0';
+
+    n = n <= (INT_MAX - d) / 10 ? n * 10 + d : INT_MAX;
+  }
+  return sign * n;
 }
 
 /* WinHTTrack's profile_decode(): its own five escapes, any other one a space.
@@ -272,19 +271,80 @@ static hts_boolean wp_printable(const char *v, hts_boolean spaces) {
   return HTS_TRUE;
 }
 
-/* Push FLAG glued to KEY's value, as WinHTTrack's compact flags are. */
-static void wp_glued(wp_ctx *c, const char *flag, const char *key) {
+/* The compact flags taking a number glued to them, and the engine's cap. A
+   rate also takes a decimal part. */
+static const struct {
+  const char *flag;
+  const char *key;
+  LLint max;
+  hts_boolean rate;
+} wp_glue[] = {
+    {"-r", "Depth", INT_MAX - 1, HTS_FALSE},
+    {"-%e", "ExtDepth", INT_MAX, HTS_FALSE},
+    {"-M", "MaxAll", INT64_MAX, HTS_FALSE},
+    {"-G", "MaxWait", INT64_MAX, HTS_FALSE},
+    {"-c", "Sockets", INT_MAX, HTS_FALSE},
+    {"-T", "TimeOut", INT_MAX, HTS_FALSE},
+    {"-J", "RateOut", INT_MAX, HTS_FALSE},
+    {"-R", "Retry", INT_MAX, HTS_FALSE},
+    {"-E", "MaxTime", INT_MAX, HTS_FALSE},
+    {"-A", "MaxRate", INT_MAX, HTS_FALSE},
+    {"-%c", "MaxConn", INT_MAX, HTS_TRUE},
+    {"-#L", "MaxLinks", INT_MAX, HTS_FALSE},
+};
+
+#define WP_GLUE_COUNT ((int) (sizeof(wp_glue) / sizeof(wp_glue[0])))
+
+/* Append V, digits only and at most MAX, to OUT as the number it reads. A RATE
+   may add '.' and one to six digits. Anything else is refused. */
+static hts_boolean wp_glue_number(hts_span v, LLint max, hts_boolean rate,
+                                  String *out) {
+  hts_span whole = v, frac = hts_span_of("");
+  const hts_boolean dot = rate && hts_span_split(v, '.', &whole, &frac);
+  char num[32];
+  LLint n;
+  size_t i;
+
+  if (!hts_span_parse_llint(whole, 0, max, &n) ||
+      (dot && (frac.len == 0 || frac.len > 6)))
+    return HTS_FALSE;
+  for (i = 0; i < frac.len; i++)
+    if (!hts_isdigit((unsigned char) frac.p[i]))
+      return HTS_FALSE;
+  hts_buf_printf_clip(HTS_BUF(num), LLintP, n);
+  StringCat(*out, num);
+  if (dot) {
+    StringAddchar(*out, '.');
+    StringCatSpan(out, frac);
+  }
+  return HTS_TRUE;
+}
+
+/* Push row G's flag glued to its key's value, read as a number. */
+static void wp_glued(wp_ctx *c, int g) {
   String v = STRING_EMPTY, w = STRING_EMPTY;
 
-  wp_text(c, key, &v);
-  /* A space would hide a second option inside the one word. */
-  if (StringLength(v) != 0 && wp_printable(StringBuff(v), HTS_FALSE)) {
-    StringCat(w, flag);
-    StringCat(w, StringBuff(v));
+  wp_text(c, wp_glue[g].key, &v);
+  StringCat(w, wp_glue[g].flag);
+  if (StringLength(v) != 0 &&
+      wp_glue_number(
+          hts_span_trim(hts_span_at(StringBuff(v), StringLength(v)), " ", " "),
+          wp_glue[g].max, wp_glue[g].rate, &w))
     wp_flag(c, StringBuff(w));
-  }
   StringFree(v);
   StringFree(w);
+}
+
+/* Push the wp_glue row of FLAG. */
+static void wp_glued_flag(wp_ctx *c, const char *flag) {
+  int g;
+
+  for (g = 0; g < WP_GLUE_COUNT; g++)
+    if (strcmp(wp_glue[g].flag, flag) == 0) {
+      wp_glued(c, g);
+      return;
+    }
+  c->failed = HTS_TRUE;
 }
 
 /* May V follow an option as its value? It must be shorter than CAP, not look
@@ -324,7 +384,6 @@ static void wp_checked(wp_ctx *c, const char *opt, const char *v) {
   StringFree(w);
 }
 
-/* Is KEY's box ticked? */
 static hts_boolean wp_set(wp_ctx *c, const char *key) {
   return wp_int(c, key) != 0;
 }
@@ -494,6 +553,24 @@ static hts_boolean wp_is_option(const char *w) {
           (w[1] == '\0' || w[1] == '-' || hts_rule_would_be_read_as_opt(w)));
 }
 
+/* May W, a filter word, go on the command line? A rule may. An address may
+   not start with '@', nor name a scheme but http, https or ftp: the engine
+   reads leading letters then ':' as one, and file: reads a local file. */
+static hts_boolean wp_address_ok(const char *w) {
+  const char *a = w;
+
+  if (w[0] == '+' || w[0] == '-')
+    return HTS_TRUE;
+  if (w[0] == '@')
+    return HTS_FALSE;
+  while (hts_isalpha((unsigned char) *a))
+    a++;
+  return *a != ':' ||
+         hts_span_eq_ci(hts_span_between(w, a), hts_span_of("http")) ||
+         hts_span_eq_ci(hts_span_between(w, a), hts_span_of("https")) ||
+         hts_span_eq_ci(hts_span_between(w, a), hts_span_of("ftp"));
+}
+
 /* hts_scan_token() over KEY's value: each --host-alias rule, glued across a
    ',' or '=' as splitRulesInArray() does, or each filter rule. */
 static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
@@ -536,6 +613,7 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
       if (wp_is_option(StringBuff(rule)))
         StringCopy(option, StringBuff(rule));
       else if (StringLength(rule) < HTS_CDLMAXSIZE &&
+               wp_address_ok(StringBuff(rule)) &&
                hts_check_option(StringBuff(rule)) == HTS_LIVE_OK)
         wp_word(c, StringBuff(rule));
     }
@@ -573,23 +651,40 @@ static void wp_mime(wp_ctx *c) {
   StringFree(w);
 }
 
+static const char *const wp_robots[] = {"-s0", "-s1", "-s2"};
+static const char *const wp_checktype[] = {"-u0", "-u1", "-u2"};
+static const char *const wp_logtype[] = {"", "-z", "-Z"};
+static const char *const wp_build[] = {
+    "-N0",   "-N1",   "-N2",   "-N3",   "-N4",   "-N5",  "-N100",
+    "-N101", "-N102", "-N103", "-N104", "-N105", "-N99", "-N199"};
+static const char *const wp_scan[] = {"-p0", "-p1", "-p2", "-p3", "-p7"};
+static const char *const wp_travel[] = {"-S", "-D", "-U", "-B"};
+static const char *const wp_travel2[] = {"-a", "-d", "-l", "-e"};
+static const char *const wp_links[] = {"-K0", "-K", "-K3", "-K4"};
+
+/* Append V to W as a -m number, an empty one as 0. */
+static hts_boolean wp_files_number(hts_span v, String *w) {
+  v = hts_span_trim(v, " ", " ");
+  return wp_glue_number(v.len != 0 ? v : hts_span_of("0"), INT64_MAX, HTS_FALSE,
+                        w);
+}
+
+/* Append "-mN,M" to W from the MaxOther and MaxHtml values. */
+static hts_boolean wp_max_files(hts_span other, hts_span html, String *w) {
+  StringCat(*w, "-m");
+  if (!wp_files_number(other, w))
+    return HTS_FALSE;
+  StringAddchar(*w, ',');
+  return wp_files_number(html, w);
+}
+
 /* WinHTTrack's compacted first word, one flag per word here. */
 static void wp_compact(wp_ctx *c) {
-  static const char *const robots[] = {"-s0", "-s1", "-s2"};
-  static const char *const checktype[] = {"-u0", "-u1", "-u2"};
-  static const char *const logtype[] = {"", "-z", "-Z"};
-  static const char *const build[] = {
-      "-N0",   "-N1",   "-N2",   "-N3",   "-N4",   "-N5",  "-N100",
-      "-N101", "-N102", "-N103", "-N104", "-N105", "-N99", "-N199"};
-  static const char *const scan[] = {"-p0", "-p1", "-p2", "-p3", "-p7"};
-  static const char *const travel[] = {"-S", "-D", "-U", "-B"};
-  static const char *const travel2[] = {"-a", "-d", "-l", "-e"};
-  static const char *const links[] = {"-K0", "-K", "-K3", "-K4"};
   String v = STRING_EMPTY, h = STRING_EMPTY, w = STRING_EMPTY;
   int dos, buildno, primary, host;
 
-  wp_glued(c, "-r", "Depth");
-  wp_glued(c, "-%e", "ExtDepth");
+  wp_glued_flag(c, "-r");
+  wp_glued_flag(c, "-%e");
   wp_box(c, "Cache");
   wp_box(c, "NoRecatch");
   wp_box(c, "Test");
@@ -599,12 +694,12 @@ static void wp_compact(wp_ctx *c) {
   wp_box(c, "NoPurgeOldFiles");
   wp_box(c, "NoPwdInPages");
   wp_box(c, "NoQueryStrings");
-  wp_ladder(c, wp_int(c, "FollowRobotsTxt"), robots, 3);
+  wp_ladder(c, wp_int(c, "FollowRobotsTxt"), wp_robots, 3);
   wp_box(c, "Cookies");
-  wp_ladder(c, wp_int(c, "CheckType"), checktype, 3);
+  wp_ladder(c, wp_int(c, "CheckType"), wp_checktype, 3);
   wp_box(c, "ParseJava");
   wp_box(c, "StoreAllInCache");
-  wp_ladder(c, wp_int(c, "LogType"), logtype, 3);
+  wp_ladder(c, wp_int(c, "LogType"), wp_logtype, 3);
   wp_box(c, "DebugMode");
   wp_box(c, "HTTP10");
   wp_box(c, "TolerantRequests");
@@ -613,7 +708,7 @@ static void wp_compact(wp_ctx *c) {
 
   buildno = wp_int(c, "Build");
   wp_text(c, "BuildString", &v);
-  wp_ladder(c, buildno, build, WP_BUILD_USERDEF);
+  wp_ladder(c, buildno, wp_build, WP_BUILD_USERDEF);
   if (buildno == WP_BUILD_USERDEF)
     wp_pair(c, "-N", StringBuff(v), HTS_USERDEF_MAXSIZE);
 
@@ -628,27 +723,24 @@ static void wp_compact(wp_ctx *c) {
   wp_box(c, "HTMLFirst");
   primary = wp_int(c, "PrimaryScan");
   if (!(primary == 3 && wp_set(c, "HTMLFirst")))
-    wp_ladder(c, primary, scan, 5);
-  wp_ladder(c, wp_int(c, "Travel"), travel, 4);
-  wp_ladder(c, wp_int(c, "GlobalTravel"), travel2, 4);
-  wp_ladder(c, wp_int(c, "RewriteLinks"), links, 4);
+    wp_ladder(c, primary, wp_scan, 5);
+  wp_ladder(c, wp_int(c, "Travel"), wp_travel, 4);
+  wp_ladder(c, wp_int(c, "GlobalTravel"), wp_travel2, 4);
+  wp_ladder(c, wp_int(c, "RewriteLinks"), wp_links, 4);
 
-  wp_glued(c, "-M", "MaxAll");
-  wp_glued(c, "-G", "MaxWait");
+  wp_glued_flag(c, "-M");
+  wp_glued_flag(c, "-G");
   wp_text(c, "MaxOther", &v);
   wp_text(c, "MaxHtml", &h);
   if (StringLength(v) != 0 || StringLength(h) != 0) {
-    StringCat(w, "-m");
-    StringCat(w, StringLength(v) != 0 ? StringBuff(v) : "0");
-    StringCat(w, ",");
-    StringCat(w, StringLength(h) != 0 ? StringBuff(h) : "0");
-    if (wp_printable(StringBuff(w), HTS_FALSE))
+    if (wp_max_files(hts_span_at(StringBuff(v), StringLength(v)),
+                     hts_span_at(StringBuff(h), StringLength(h)), &w))
       wp_flag(c, StringBuff(w));
   }
-  wp_glued(c, "-c", "Sockets");
-  wp_glued(c, "-T", "TimeOut");
-  wp_glued(c, "-J", "RateOut");
-  wp_glued(c, "-R", "Retry");
+  wp_glued_flag(c, "-c");
+  wp_glued_flag(c, "-T");
+  wp_glued_flag(c, "-J");
+  wp_glued_flag(c, "-R");
   /* WinHTTrack sends both host boxes as one -H, their bits added. */
   host = (wp_set(c, "RemoveTimeout") ? 1 : 0) +
          (wp_set(c, "RemoveRateout") ? 2 : 0);
@@ -660,10 +752,10 @@ static void wp_compact(wp_ctx *c) {
   wp_box(c, "KeepAlive");
   wp_box(c, "Log");
   wp_box(c, "NoErrorPages");
-  wp_glued(c, "-E", "MaxTime");
-  wp_glued(c, "-A", "MaxRate");
-  wp_glued(c, "-%c", "MaxConn");
-  wp_glued(c, "-#L", "MaxLinks");
+  wp_glued_flag(c, "-E");
+  wp_glued_flag(c, "-A");
+  wp_glued_flag(c, "-%c");
+  wp_glued_flag(c, "-#L");
   wp_box(c, "UseHTTPProxyForFTP");
   StringFree(v);
   StringFree(h);
@@ -683,7 +775,7 @@ static void wp_args(wp_ctx *c) {
   wp_accept(c);
   wp_headers(c);
   wp_proxy(c);
-  /* The engine rewrites this file, so the caller passes a copy of it. */
+  /* Read only so the table check counts the row. */
   wp_text(c, "CookiesFile", &v);
   wp_text(c, "PauseFiles", &v);
   if (StringLength(v) != 0)
@@ -703,6 +795,102 @@ static void wp_args(wp_ctx *c) {
   wp_text(c, "Category", &v);
   StringFree(v);
   StringFree(t);
+}
+
+/* The options taking the next word as their value. */
+static const char *const wp_valued[] = {"-N",
+                                        "-F",
+                                        "-%F",
+                                        "-%l",
+                                        "-%R",
+                                        "--accept",
+                                        "-%X",
+                                        "-P",
+                                        "--pause",
+                                        "--max-retry-after",
+                                        "--strip-query",
+                                        "--host-alias",
+                                        "--assume",
+                                        "--sitemap-url",
+                                        "--single-file-max-size",
+                                        NULL};
+
+/* The flags sent alone, beside the table's and the ladders'. */
+static const char *const wp_alone[] = {"-L0",
+                                       "-L2",
+                                       "--sitemap",
+                                       "--single-file",
+                                       "--host-control=1",
+                                       "--host-control=2",
+                                       "--host-control=3",
+                                       NULL};
+
+static hts_boolean wp_in(const char *w, const char *const *list, int n) {
+  int i;
+
+  for (i = 0; n < 0 ? list[i] != NULL : i < n; i++)
+    if (strcmp(w, list[i]) == 0)
+      return HTS_TRUE;
+  return HTS_FALSE;
+}
+
+/* Is W a flag this file sends alone, its glued number included? */
+static hts_boolean wp_flag_known(const char *w) {
+  String num = STRING_EMPTY;
+  hts_boolean ok = HTS_FALSE;
+  int i;
+
+  for (i = 0; i < WINPROFILE_KEY_COUNT && !ok; i++)
+    ok = (winprofile_keys[i].flag_on[0] != '\0' &&
+          strcmp(w, winprofile_keys[i].flag_on) == 0) ||
+         (winprofile_keys[i].flag_off[0] != '\0' &&
+          strcmp(w, winprofile_keys[i].flag_off) == 0);
+  ok = ok || wp_in(w, wp_alone, -1) || wp_in(w, wp_robots, 3) ||
+       wp_in(w, wp_checktype, 3) || wp_in(w, wp_logtype + 1, 2) ||
+       wp_in(w, wp_build, WP_BUILD_USERDEF) || wp_in(w, wp_scan, 5) ||
+       wp_in(w, wp_travel, 4) || wp_in(w, wp_travel2, 4) ||
+       wp_in(w, wp_links, 4);
+  /* a glued number must read back as the same word */
+  for (i = 0; i < WP_GLUE_COUNT && !ok; i++) {
+    const size_t len = strlen(wp_glue[i].flag);
+
+    StringClear(num);
+    StringCat(num, wp_glue[i].flag);
+    ok = strncmp(w, wp_glue[i].flag, len) == 0 &&
+         wp_glue_number(hts_span_of(w + len), wp_glue[i].max, wp_glue[i].rate,
+                        &num) &&
+         strcmp(w, StringBuff(num)) == 0;
+  }
+  if (!ok && strncmp(w, "-m", 2) == 0) {
+    hts_span other, html;
+
+    StringClear(num);
+    ok = hts_span_split(hts_span_of(w + 2), ',', &other, &html) &&
+         wp_max_files(other, html, &num) && strcmp(w, StringBuff(num)) == 0;
+  }
+  StringFree(num);
+  return ok;
+}
+
+/* An option that only passed hts_check_option() is refused here. */
+hts_boolean hts_winprofile_allowed(const char *const *words, size_t n) {
+  size_t i;
+
+  for (i = 0; i < n; i++) {
+    const char *const w = words[i];
+
+    if (wp_in(w, wp_valued, -1)) {
+      if (i + 1 >= n || wp_is_option(words[i + 1]))
+        return HTS_FALSE;
+      i++;
+    } else if (wp_is_option(w)) {
+      if (!wp_flag_known(w))
+        return HTS_FALSE;
+    } else if (!wp_address_ok(w)) {
+      return HTS_FALSE;
+    }
+  }
+  return HTS_TRUE;
 }
 
 HTSEXT_API void hts_winprofile_argv_free(char **argv) {
@@ -736,7 +924,8 @@ char **hts_winprofile_argv_used(const char *text, size_t len, int *argc,
       argv[i + 1] = TypedArrayNth(c.words, i);
     argv[n + 1] = NULL;
     /* Each word was checked alone, so a refusal here is a bug. */
-    if (hts_check_argv((int) n + 1, argv, NULL) == HTS_LIVE_OK) {
+    if (hts_winprofile_allowed((const char *const *) (argv + 1), n) &&
+        hts_check_argv((int) n + 1, argv, NULL) == HTS_LIVE_OK) {
       memmove(argv, argv + 1, (n + 1) * sizeof(char *));
       if (argc != NULL)
         *argc = (int) n;

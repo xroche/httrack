@@ -40,4 +40,9 @@ Please visit our Website: http://www.httrack.com
 HTS_CHECK_RESULT char **hts_winprofile_argv_used(const char *text, size_t len,
                                                  int *argc, hts_boolean *used);
 
+/* Is every option in the N WORDS one hts_winprofile_argv() can send, with a
+   value it builds itself? Its last check, exposed to the self-test. */
+HTS_CHECK_RESULT hts_boolean hts_winprofile_allowed(const char *const *words,
+                                                    size_t n);
+
 #endif

@@ -103,10 +103,14 @@ writes an auto-named archive.
 `MailIndex` names no flag. WinHTTrack sends `-%M`, which the engine reads as
 MHT output, so that is a WinHTTrack bug and the table does not copy it.
 
-`hts_winprofile_argv()` differs from WinHTTrack on purpose in one place.
-WinHTTrack passes every word of `WildCardFilters` to the engine, so an option
-typed there runs, such as `-V` with a command. The engine call keeps only the
-scan rules and URLs, and drops each option with the value it takes.
+`hts_winprofile_argv()` differs from WinHTTrack on purpose in two places,
+because the file may come from someone else. WinHTTrack passes every word of
+`WildCardFilters` to the engine, so an option typed there runs, such as `-V`
+with a command. The engine call keeps only the scan rules and the http, https
+and ftp URLs, and drops each option with the value it takes. WinHTTrack also
+glues a number field to its flag as typed, so `Depth=5#R` sends `-r5#R`. The
+engine call sends a number field only when it is a number, and returns NULL
+when any word is not one it can build.
 
 A `default_state` of `derived` means the value is computed at run time, so no
 fixed default can be stated. Two rows have one: `AcceptLanguage`, built from the
