@@ -1,0 +1,55 @@
+#!/bin/bash
+# A link or redirect on a web page must never resolve to a local file, while a
+# typed file:// start URL still mirrors.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+skip_on_windows "the page links a POSIX path"
+httrack=$(httrack_path)
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_2699.XXXXXX") || exit 1
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+marker=filelink-canary-2699
+canary="${tmpdir}/canary.txt"
+echo "$marker" >"$canary"
+
+local_server_start --env FILELINK_CANARY="$canary" \
+    --root "$(nativepath "${testdir}/server-root")"
+
+# holds_canary DIR: does any mirrored file, logs and cache aside, hold the marker?
+holds_canary() {
+    grep -rlF --exclude=hts-log.txt --exclude-dir=hts-cache "$marker" "$1" >/dev/null
+}
+
+crawl() { # crawl NAME URL [ARGS...]
+    local out="${tmpdir}/$1" url="$2"
+    shift 2
+    "$httrack" -O "$out" --quiet --disable-security-limits --robots=0 \
+        --timeout=30 --retries=0 "$url" "$@" >"${out}.log" 2>&1 || true
+}
+
+page="http://127.0.0.1:${SRV_PORT}/filelink/index.html"
+for mode in near:--near everywhere:-e plus:+*; do
+    name=${mode%%:*}
+    crawl "$name" "$page" "${mode#*:}"
+    test -n "$(find "${tmpdir}/${name}" -name ok.gif)" ||
+        fail_dump "$name: the page was not crawled" "${tmpdir}/${name}.log"
+    ! holds_canary "${tmpdir}/${name}" ||
+        fail "$name: a link copied a local file into the mirror"
+    ok "$name"
+done
+
+# a nested scheme is not a local file, even typed
+crawl nested "http://file://${canary}"
+! holds_canary "${tmpdir}/nested" || fail "http://file:// start URL read a local file"
+ok "nested start URL"
+
+# control: the same file typed as the start URL is mirrored
+crawl typed "file://${canary}"
+holds_canary "${tmpdir}/typed" ||
+    fail_dump "a file:// start URL was not mirrored" "${tmpdir}/typed.log"
+ok "typed file:// start URL"

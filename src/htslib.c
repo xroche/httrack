@@ -2845,6 +2845,11 @@ int ident_url_absolute(const char *url, lien_adrfil *adrfil) {
     // p pointe sur le début de l'adrfil->adresse, ex: www.truc.fr/sommaire/index.html
     q = hts_authority_end(jump_identification_const(p));
 
+    // a nested scheme such as "http://file:///x" is not a host
+    if (memchr(p, '/', (size_t) (q - p)) != NULL &&
+        memchr(p, ':', (size_t) (q - p)) != NULL)
+      return -1;
+
     // chemin www... trop long!!
     if ((((int) (q - p))) > HTS_URLMAXSIZE) {
       return -1;                // erreur

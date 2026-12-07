@@ -71,14 +71,11 @@ struct find_handle_struct {
 
 /* Tools */
 
-// forme à partir d'un lien et du contexte (origin_fil et origin_adr d'où il est tiré) adr et fil
-// [adr et fil sont des buffers de 1ko]
-// 0 : ok
-// -1 : erreur
-// -2 : protocole non supporté (ftp)
-int ident_url_relatif(const char *lien, const char *origin_adr,
-                      const char *origin_fil,
-                      lien_adrfil* const adrfil) {
+// Resolve a link against its page into adr and fil: 0 ok, -1 error, -2
+// protocol not supported by this build.
+static int ident_url_resolve(const char *lien, const char *origin_adr,
+                             const char *origin_fil, lien_adrfil *const adrfil,
+                             const hts_boolean start_url) {
   int ok = 0;
   int scheme = 0;
 
@@ -226,7 +223,24 @@ int ident_url_relatif(const char *lien, const char *origin_adr,
         hts_span_of(a));
   }
 
+  // only a local page or a start URL may lead to a local file
+  if (ok == 0 && hts_streq_ci(adrfil->adr, "file://") && !start_url &&
+      (origin_adr == NULL || !hts_streq_ci(origin_adr, "file://"))) {
+    adrfil->adr[0] = adrfil->fil[0] = '\0';
+    ok = -1;
+  }
+
   return ok;
+}
+
+int ident_url_relatif(const char *lien, const char *origin_adr,
+                      const char *origin_fil, lien_adrfil *const adrfil) {
+  return ident_url_resolve(lien, origin_adr, origin_fil, adrfil, HTS_FALSE);
+}
+
+int ident_url_relatif_start(const char *lien, const char *origin_adr,
+                            const char *origin_fil, lien_adrfil *const adrfil) {
+  return ident_url_resolve(lien, origin_adr, origin_fil, adrfil, HTS_TRUE);
 }
 
 /* Bounded substring search: bodies and archive records carry NUL bytes, so

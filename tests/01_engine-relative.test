@@ -49,10 +49,31 @@ ident '../../../../x.gif' 'www.foo.com' '/a/b/page.html' 'adr=www.foo.com fil=/x
 ident '?page=2' 'www.foo.com' '/dir/index.html?old=1' 'adr=www.foo.com fil=/dir/index.html?page=2'
 ident 'http://other.com/a/b/../c/index.html' 'www.foo.com' '/p.html' 'adr=other.com fil=/a/c/index.html'
 # file:// collapses ../ like the other schemes; traversal contained, // authority kept
-ident 'file:///var/data/pix/sub/../logo.png' 'www.foo.com' '/p.html' 'adr=file:// fil=/var/data/pix/logo.png'
-ident 'file:///a/b/c/../../d/e.gif' 'www.foo.com' '/p.html' 'adr=file:// fil=/a/d/e.gif'
-ident 'file:///a/../../b' 'www.foo.com' '/p.html' 'adr=file:// fil=/b'
-ident 'file://srv/share/../x' 'www.foo.com' '/p.html' 'adr=file:// fil=//srv/x'
+ident 'file:///var/data/pix/sub/../logo.png' 'file://' '/p.html' 'adr=file:// fil=/var/data/pix/logo.png'
+ident 'file:///a/b/c/../../d/e.gif' 'file://' '/p.html' 'adr=file:// fil=/a/d/e.gif'
+ident 'file:///a/../../b' 'file://' '/p.html' 'adr=file:// fil=/b'
+ident 'file://srv/share/../x' 'file://' '/p.html' 'adr=file:// fil=//srv/x'
+ident 'x.gif' 'file://' '/a/p.html' 'adr=file:// fil=/a/x.gif'
+# a web page never leads to a local file, in any form
+ident 'file:///var/data/pix/sub/../logo.png' 'www.foo.com' '/p.html' 'error=-1'
+ident 'FILE:///etc/x' 'www.foo.com' '/p.html' 'error=-1'
+ident 'file://srv/share/x' 'www.foo.com' '/p.html' 'error=-1'
+ident 'file:///C:/x' 'www.foo.com' '/p.html' 'error=-1'
+ident 'file://C:/x' 'www.foo.com' '/p.html' 'error=-1'
+ident 'file:///C:/x' 'primary' '/primary' 'error=-1' # a host named primary
+ident 'http://file:///etc/x' 'www.foo.com' '/p.html' 'error=-1'
+ident 'http://file:///etc/x' 'file://' '/p.html' 'error=-1'
+ident '//file:///etc/x' 'www.foo.com' '/p.html' 'error=-1'
+ident 'http://file://srv/x' 'www.foo.com' '/p.html' 'error=-1'
+ident 'http://file:///C:/x' 'www.foo.com' '/p.html' 'error=-1'
+ident 'ftp://file:///etc/x' 'www.foo.com' '/p.html' 'error=-1'
+# a typed start URL may be local, but not a nested scheme
+selftest_queue 'adr=file:// fil=/etc/x' resolve 'file:///etc/x' 'primary' '/primary' start
+selftest_queue 'adr=file:// fil=/C:/x' resolve 'file:///C:/x' 'primary' '/primary' start
+selftest_queue 'error=-1' resolve 'http://file:///etc/x' 'primary' '/primary' start
+# hosts with a ':' or a '/' alone still resolve
+ident 'http://[::1]:8080/x' 'www.foo.com' '/p.html' 'adr=[::1]:8080 fil=/x'
+ident 'http://u:p@h:81/x' 'www.foo.com' '/p.html' 'adr=u:p@h:81 fil=/x'
 ident 'mailto:foo@bar.com' 'www.foo.com' '/p.html' 'error=-1' # unsupported scheme
 ident 'javascript:void(0)' 'www.foo.com' '/p.html' 'error=-1'
 
