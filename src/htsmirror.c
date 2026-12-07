@@ -1016,20 +1016,9 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
                  take the teardown arm for a slot it still owned. */
               const int status = hts_load_acquire_int(&back[i].status);
 
-              if (status > 0) {
-                if (strcmp(back[i].url_sav, s) == 0) { // ok trouvé
-                  matched = HTS_TRUE;
-                  if (status != 1000) {
-                    if (back[i].r.soc != INVALID_SOCKET)
-                      deletehttp(&back[i].r);
-                    back[i].r.soc = INVALID_SOCKET;
-                    back[i].r.statuscode = STATUSCODE_INVALID;
-                    strcpybuff(back[i].r.msg, "Cancelled by User");
-                    back[i].status = 0; // terminé
-                    back_set_finished(opt, sback, i);
-                  } else // cancel ftp, so flag it
-                    hts_store_release_int(&back[i].stop_ftp, 1);
-                }
+              if (status > STATUS_READY && strcmp(back[i].url_sav, s) == 0) {
+                matched = HTS_TRUE;
+                back_cancel_slot(opt, sback, i, status);
               }
             }
             if (!matched) {
@@ -1042,6 +1031,7 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
           }
           freet(s);
         }
+        back_transfers_cancel(opt, sback);
 
         if (!hts_loop_tick(sback, opt, b, ptr)) {
           hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");

@@ -1,0 +1,10 @@
+#!/bin/bash
+#
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# hts_cancel_transfer(): one of two transfers stops, a reused slot does not.
+selftest_queue "canceltransfer: OK" canceltransfer
+selftest_run_queued

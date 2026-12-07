@@ -24,12 +24,16 @@ Please visit our Website: http://www.httrack.com
 /* Polls hts_get_transfers() from a second thread during one real mirror, the
    way a GUI timer does, for 2676_local-transfer-poll.test. It stops the mirror
    once the poller sees three files under argv[1] arrive at once.
-   The loop callback also checks each tick's rows against back[]. */
+   The loop callback also checks each tick's rows against back[].
+   With --cancel, for 2688_local-cancel-transfer.test, it cancels the file
+   argv[1] names once another file arrives beside it, and lets the mirror end.
+ */
 
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "httrack-library.h"
@@ -52,6 +56,10 @@ static int poll_seen = 0;
 static int poll_bad = 0;
 static int tick_checked = 0;
 static int tick_bad = 0;
+static int cancel_mode = 0;
+static int cancel_slot = -1;
+static unsigned int cancel_id = 0;
+static int cancel_gone = 0;
 
 static int poll_is_done(void) {
   int done;
@@ -70,6 +78,33 @@ static int row_ok(const hts_transfer *t) {
          memchr(t->url_fil, '\0', sizeof(t->url_fil)) != NULL &&
          memchr(t->url_sav, '\0', sizeof(t->url_sav)) != NULL &&
          memchr(t->info, '\0', sizeof(t->info)) != NULL;
+}
+
+/* --cancel: cancel the row of poll_want once another row is receiving too,
+   then note whether that row went while another was still receiving. */
+static void cancel_step(const hts_transfer *rows, int n) {
+  int i, want = -1, others = 0, still = 0;
+
+  for (i = 0; i < n && i < POLL_ROWS; i++) {
+    if (cancel_id != 0 && rows[i].slot == cancel_slot &&
+        rows[i].id == cancel_id && rows[i].state != HTS_TRANSFER_DONE)
+      still = 1;
+    if (rows[i].state != HTS_TRANSFER_RECEIVE || rows[i].size_done <= 0)
+      continue;
+    if (strcmp(rows[i].url_fil, poll_want) == 0)
+      want = i;
+    else
+      others++;
+  }
+  if (cancel_id == 0 && want >= 0 && others > 0) {
+    cancel_slot = rows[want].slot;
+    cancel_id = rows[want].id;
+    printf("cancel: %d\n",
+           hts_cancel_transfer(poll_opt, cancel_slot, cancel_id) ? 1 : 0);
+  } else if (cancel_id != 0 && !still && !cancel_gone) {
+    cancel_gone = 1;
+    printf("gone: %d others receiving\n", others);
+  }
 }
 
 static void *poll_thread(void *unused) {
@@ -94,7 +129,10 @@ static void *poll_thread(void *unused) {
         receiving++;
       }
     }
-    if (!poll_seen && receiving >= POLL_PARALLEL) {
+    if (cancel_mode) {
+      if (n >= 0)
+        cancel_step(rows, n);
+    } else if (!poll_seen && receiving >= POLL_PARALLEL) {
       poll_seen = 1;
       printf("seen: %d receiving\n", receiving);
       hts_request_stop(poll_opt, HTS_FALSE);
@@ -149,11 +187,18 @@ int main(int argc, char **argv) {
                           "--robots=0",   "-c4", "--max-time=60"};
   char *args[16];
   pthread_t thread;
+  time_t start;
   int argn = 0;
   int rc;
 
+  if (argc == 5 && strcmp(argv[1], "--cancel") == 0) {
+    cancel_mode = 1;
+    argv++;
+    argc--;
+  }
   if (argc != 4) {
-    fprintf(stderr, "usage: transferpoll <url_fil prefix> <url> <outdir>\n");
+    fprintf(stderr, "usage: transferpoll [--cancel] <url_fil prefix> <url> "
+                    "<outdir>\n");
     return 2;
   }
   poll_want = argv[1];
@@ -181,6 +226,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "pthread_create failed\n");
     return 2;
   }
+  start = time(NULL);
   rc = hts_main2(argn, args, poll_opt);
   pthread_mutex_lock(&poll_lock);
   poll_done = 1;
@@ -189,6 +235,7 @@ int main(int argc, char **argv) {
   pthread_join(thread, NULL);
 
   printf("rc: %d\n", rc);
+  printf("seconds: %ld\n", (long) (time(NULL) - start));
   printf("polls: %d rows: %d bad: %d\n", poll_calls, poll_rows, poll_bad);
   printf("ticks: %d bad: %d\n", tick_checked, tick_bad);
   /* the mirror is over, so no row is left */
