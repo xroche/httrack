@@ -951,6 +951,20 @@ const char *http_header_slot_name(int slot) {
 
 int http_header_slot_count(void) { return HDR_COUNT; }
 
+/* Is the last component of PATH the hts-post<N> name --catchurl writes? */
+static hts_boolean postfile_name_allowed(hts_span path) {
+  static const char prefix[] = "hts-post";
+  hts_span base = path;
+  size_t i;
+
+  for (i = 0; i < path.len; i++) {
+    if (HTS_IS_PATH_SEP(path.p[i]))
+      base = hts_span_skip(path, i + 1);
+  }
+  return hts_span_starts_with(base, hts_span_of(prefix)) &&
+         hts_span_is_digits(hts_span_skip(base, sizeof(prefix) - 1));
+}
+
 // envoi d'une requète
 int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
                   const char *adr, const char *fil, const char *referer_adr,
@@ -990,18 +1004,30 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
   buffer_headers[0] = '\0';
   memset(slots, 0, sizeof(slots));
 
-  // Undocumented: >post: posts what follows it, >postfile: sends the file it
-  // names as the raw request.
+  // Undocumented: >post: posts what follows it, >postfile: sends the
+  // hts-post<N> file it names (the name --catchurl writes) as the raw request.
   // example: http://www.example.com/test.cgi?foo>post:posteddata=10&foo=5
-  // example: http://www.example.com/test.cgi?foo>postfile:post0.txt
+  // example: http://www.example.com/test.cgi?foo>postfile:hts-post0
   search_tag = strstr(post_fil, POSTTOK ":");
   if (!search_tag) {
     search_tag = strstr(post_fil, POSTTOK "file:");
     if (search_tag) {           // postfile
       if (mode == 0) {          // GET!
-        FILE *fp =
-          FOPEN(unescape_http(OPT_GET_BUFF(opt), 
-                OPT_GET_BUFF_SIZE(opt), search_tag + strlen(POSTTOK) + 5), "rb");
+        char BIGSTK path[HTS_URLMAXSIZE * 2];
+        FILE *fp;
+
+        unescape_http(path, sizeof(path), search_tag + strlen(POSTTOK) + 5);
+        if (!postfile_name_allowed(hts_span_of(path))) {
+          hts_log_print(opt, LOG_ERROR,
+                        "Refused post file %s: only the hts-post<N> files "
+                        "--catchurl writes can be sent",
+                        path);
+          deletesoc_r(retour);
+          strcpybuff(retour->msg, "Post file refused");
+          retour->soc = INVALID_SOCKET;
+          return -1;
+        }
+        fp = FOPEN(path, "rb");
         if (fp) {
           char BIGSTK line[1100];
           char BIGSTK protocol[256], url[HTS_URLMAXSIZE * 2], method[256];
