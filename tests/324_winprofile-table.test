@@ -310,7 +310,8 @@ listvar = dict(re.findall(r"\$\{listid:([a-z0-9_]+):(LISTDEF_\d+)", pages))
 
 COMPOSED = {"Build", "BuildString", "ProxyType", "Proxy", "Port",
             "Sitemap", "SitemapUrl", "SingleFile", "SingleFileMaxSize",
-            "Warc", "WarcFile", "WarcMaxSize", "WarcCdx"}
+            "Warc", "WarcFile", "WarcMaxSize", "WarcCdx",
+            "RemoveTimeout", "RemoveRateout"}
 if set(k for k, r in rows.items() if r["composed_with"]) != COMPOSED:
     sys.exit("composed_with is set on %s, expected %s"
              % (sorted(k for k, r in rows.items() if r["composed_with"]),
@@ -377,15 +378,6 @@ for key in sorted(claimed):
         checked += same(literal(init_str[var]), r["default_value"],
                         "%s default" % key)
 
-    # These boxes do more than add a flag, so the table names none for them.
-    if key in {"DebugMode"}:
-        if len(emit.get(var, [])) != 1:
-            sys.exit("%s: this repo emits no flag now, so it needs no exemption"
-                     % key)
-        checked += same("", r["flag_on"], "%s flag_on" % key)
-        checked += same("", r["flag_off"], "%s flag_off" % key)
-        continue
-
     # A list has no on/off pair, because it emits through a ladder.
     if kind != "checkbox" or len(emit.get(var, [])) != 1:
         continue
@@ -394,6 +386,17 @@ for key in sorted(claimed):
     off = "" if len(slots) == 1 else slots[0]
     checked += same(on, r["flag_on"], "%s flag_on" % key)
     checked += same(off, r["flag_off"], "%s flag_off" % key)
+
+# Composed boxes setting one option send it once, with their values added.
+a, b = rows["RemoveTimeout"], rows["RemoveRateout"]
+opt, na = a["flag_on"].split("=")
+opt_b, nb = b["flag_on"].split("=")
+checked += same(opt, opt_b, "RemoveRateout flag_on option")
+va, vb = wvar["RemoveTimeout"], wvar["RemoveRateout"]
+for want in ("${do:if-not-empty:%s}${ztest:%s:%s=%s:%s=%d}"
+             % (va, vb, opt, na, opt, int(na) + int(nb)),
+             "${do:if-empty:%s}${test:%s:%s=%s}" % (va, vb, opt, nb)):
+    checked += same(True, want in cmd, "the command block holds %s" % want)
 
 if len(claimed) < 90:
     sys.exit("only %d rows claim web: the table shrank" % len(claimed))

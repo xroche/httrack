@@ -55,10 +55,10 @@ BOXES = [
     # sit one box out of step with their labels (#1324).
     ("parseall", "Near", "--near", None),
     ("link", "Test", "--test", None),
-    ("testall", "ParseAll", "--extended-parsing", None),
+    ("testall", "ParseAll", "--extended-parsing", "--extended-parsing=0"),
     # htmlfirst emits --priority=7, which the scan-priority list also emits.
     ("htmlfirst", "HTMLFirst", None, None),
-    ("cache", "Cache", None, "--cache=0"),
+    ("cache", "Cache", "--cache=2", "--cache=0"),
     ("cache2", "StoreAllInCache", "--store-all-in-cache", None),
     ("errpage", "NoErrorPages", "--generate-errors=0", None),
     ("external", "NoExternalPages", "--replace-external", None),
@@ -66,7 +66,7 @@ BOXES = [
     ("hidequery", "NoQueryStrings", "--include-query-string=0", None),
     ("nopurge", "NoPurgeOldFiles", "--purge-old=0", None),
     ("windebug", "DebugMode", "--debug-headers", None),
-    ("ka", "KeepAlive", "--keep-alive", None),
+    ("ka", "KeepAlive", "--keep-alive", "--keep-alive=0"),
     ("remt", "RemoveTimeout", "--host-control=1", None),
     ("rems", "RemoveRateout", "--host-control=2", None),
     ("cookies", "Cookies", None, "--cookies=0"),
@@ -84,7 +84,7 @@ BOXES = [
     ("wacz", "Wacz", "--wacz", None),
     ("changes", "Changes", "--changes", None),
     ("norecatch", "NoRecatch", "--do-not-recatch", None),
-    ("logf", "Log", "--single-log", None),
+    ("logf", "Log", "--single-log", "--do-not-log"),
     ("index", "Index", None, "--index=0"),
     ("index2", "WordIndex", "--search-index", "--search-index=0"),
     ("ftpprox", "UseHTTPProxyForFTP", "--httpproxy-ftp", None),
@@ -97,15 +97,19 @@ GATED_BY = {"warccdx": "warc"}
 GATES = sorted(set(GATED_BY.values()))
 
 for field, key, when_set, when_clear in BOXES:
+    # A crafted 2 or 0 must read as the box does, not fall past both choices.
     for value, want, unwanted, stored in (("on", when_set, when_clear, "1"),
-                                          ("", when_clear, when_set, "0")):
+                                          ("2", when_set, when_clear, "1"),
+                                          ("", when_clear, when_set, "0"),
+                                          ("0", when_clear, when_set, "0")):
         # Post every gate, because session state outlives a request.
         fields = [(g, "on" if GATED_BY.get(field) == g else "")
                   for g in GATES if g != field]
         fields.append((field, value))
         rendered = s.post("step4.html", fields)
         cmd = textarea(rendered, "command").split()
-        label = "%s %s" % (field, "set" if value else "cleared")
+        ticked = value not in ("", "0")
+        label = "%s=%s" % (field, value)
         if want:
             check(want in cmd, "%s emits %s" % (label, want))
         if unwanted:
@@ -114,10 +118,20 @@ for field, key, when_set, when_clear in BOXES:
             # The Windows GUI reads the same option out of the profile.
             check("%s=%s" % (key, stored) in textarea(rendered, "winprofile").splitlines(),
                   "%s writes %s=%s" % (label, key, stored))
-        check(checked(s.get(page_of[field]), field) == bool(value),
-              "%s draws %s box" % (label, "a ticked" if value else "an empty"))
+        check(checked(s.get(page_of[field]), field) == ticked,
+              "%s draws %s box" % (label, "a ticked" if ticked else "an empty"))
 missing = sorted(set(page_of) - set(b[0] for b in BOXES))
 check(not missing, "every checkbox is exercised (missing %s)" % missing)
+
+# Both host boxes add into one --host-control, as WinHTTrack's -H does.
+cmd = textarea(s.post("step4.html", [("remt", "on"), ("rems", "on")]),
+               "command").split()
+check("--host-control=3" in cmd and "--host-control=1" not in cmd
+      and "--host-control=2" not in cmd, "remt and rems set emit --host-control=3")
+cmd = textarea(s.post("step4.html", [("remt", "on"), ("rems", "2")]),
+               "command").split()
+check("--host-control=3" in cmd, "remt set and rems=2 emit --host-control=3")
+s.post("step4.html", [("remt", ""), ("rems", "")])
 
 # Both orders pin that the body loop keeps the last of two same-named values.
 cmd = textarea(s.post("step4.html", [("cookies", ""), ("cookies", "on")]),

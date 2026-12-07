@@ -166,9 +166,11 @@
     <ClCompile Include="htsopt_selftest.c" />
     <ClCompile Include="htsparse_selftest.c" />
     <ClCompile Include="htstools_selftest.c" />
+    <ClCompile Include="htswinprofile_selftest.c" />
     <ClCompile Include="htsencoding.c" />
     <ClCompile Include="htsescape.c" />
     <ClCompile Include="htsfetch.c" />
+    <ClCompile Include="htswinprofile.c" />
     <ClCompile Include="htspsl.c" />
     <ClCompile Include="htssandbox.c" />
     <ClCompile Include="htsbundle.c" />

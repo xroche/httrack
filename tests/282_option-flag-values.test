@@ -197,10 +197,11 @@ for field, name, ticked in (("index", "--index", []),
         check(field, value, [name + "=0"], name)
     check(field, "on", ticked, name)
 
-# NoPurgeOldFiles=0 in a profile seeds nopurge=0, which emits --purge-old=1.
-purge = flags(command([("nopurge", "0")]), "--purge-old")
-if purge != ["--purge-old=1"]:
-    print("FAIL: a profile with NoPurgeOldFiles=0 emits %s" % purge)
+# NoPurgeOldFiles=0 seeds nopurge=0, which emits nothing, as WinHTTrack does.
+check("nopurge", "0", [], "--purge-old")
+purge = flags(command([("nopurge", "1")]), "--purge-old")
+if purge != ["--purge-old=0"]:
+    print("FAIL: a profile with NoPurgeOldFiles=1 emits %s" % purge)
     rc = 1
 open(sys.argv[2], "w").write(" ".join(purge) + "\n")
 

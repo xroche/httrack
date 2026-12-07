@@ -27,6 +27,15 @@ test "$(printf '%s\n' "${written}" | wc -l)" -ge 30 ||
     fail "only $(printf '%s\n' "${written}" | wc -l) ztest keys in step4.html"
 test "${written}" = "${listed}" ||
     fail "$(diff <(echo "${written}") <(echo "${listed}"))"
+# A posted box is normalized by its field name, which only step4.html gives.
+fields=$(sed -n 's/^[^=]*=[$]{ztest:\([^:]*\):.*/\1/p' "${distdir}/html/server/step4.html" |
+    sort -u)
+posted=$(awk '/form_checkbox_fields\[\] = /,/^\};/' "${distdir}/src/htsserver.c" |
+    grep -o '"[^"]*"' | tr -d '"' | sort -u)
+test "$(printf '%s\n' "${fields}" | wc -l)" -ge 30 ||
+    fail "only $(printf '%s\n' "${fields}" | wc -l) ztest fields in step4.html"
+test "${fields}" = "${posted}" ||
+    fail "$(diff <(echo "${fields}") <(echo "${posted}"))"
 # Read out of a substitution: under bash 3.2 errexit kills the script whenever a
 # command-prefixed builtin returns non-zero, in a condition as much as anywhere.
 if test -n "$(command grep -l '^ProxyType=[$]{ztest:' "${distdir}/html/server/step4.html" || true)"; then
@@ -65,6 +74,7 @@ Sitemap=1
 SitemapUrl=http://example.com/s.xml%
 ProxyType=0
 DebugMode=1
+RemoveRateout=2
 EOF
 
 printf '[reloading a project reads its winprofile.ini] ..\t'
@@ -136,6 +146,8 @@ if maxrate is None or maxrate.group(1) != "0":
 # The writer spells a cleared checkbox as 0, which must not come back as a
 # flag. Wacz is the ungated control on the same page.
 want("--debug-headers")
+# WinHTTrack ticks a box for any number but 0.
+want("--host-control=2")
 reject("--warc")
 reject("--replace-external")
 want("--wacz")
@@ -168,7 +180,8 @@ reject("--keep-alive")
 if ini.get("UserID") != "" or ini.get("KeepAlive") != "0":
     sys.exit("the cleared fields came back as %r / %r"
              % (ini.get("UserID"), ini.get("KeepAlive")))
-# Each of the four cleared boxes must still emit its disabling flag.
+# Each of the five cleared boxes must still emit its disabling flag.
+want("--keep-alive=0")
 want("--cookies=0")
 want("--index=0")
 want("--cache=0")

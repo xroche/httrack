@@ -68,7 +68,9 @@ all three encode identically and marking the cases where they diverge.
 `composed_with` names the other keys a row is read with, in either of two
 senses. One is a value split across keys that mean nothing apart. `Proxy`,
 `Port` and `ProxyType` are one proxy. `Build` picks a layout of which
-`BuildString` is the custom case. The other is a gate: the checkbox is
+`BuildString` is the custom case. `RemoveTimeout` and `RemoveRateout` are the
+two bits of one `--host-control`, so both set send `--host-control=3`: a second
+`--host-control` would replace the first. The other is a gate: the checkbox is
 necessary for its value to reach the command line (`ini_gated_values[]` in
 `src/htsserver.c`). `Warc` gates `WarcFile`, `WarcMaxSize` and `WarcCdx`,
 `Sitemap` gates `SitemapUrl`, `SingleFile` gates `SingleFileMaxSize`. A
@@ -95,8 +97,20 @@ WinHTTrack reads neither `WarcFile` nor `WarcMaxSize`. A custom archive name
 therefore survives a round trip through it on disk, while a mirror run from it
 writes an auto-named archive.
 
-`DebugMode` names no flag, because the box does more than add one. Both front
-ends emit `--debug-headers`, and WinHTTrack also writes its own `winhttrack.log`.
+`DebugMode` sends `--debug-headers`. WinHTTrack also writes its own
+`winhttrack.log`, which no flag carries.
+
+`MailIndex` names no flag. WinHTTrack sends `-%M`, which the engine reads as
+MHT output, so that is a WinHTTrack bug and the table does not copy it.
+
+`hts_winprofile_argv()` differs from WinHTTrack on purpose in two places,
+because the file may come from someone else. WinHTTrack passes every word of
+`WildCardFilters` to the engine, so an option typed there runs, such as `-V`
+with a command. The engine call keeps only the scan rules and the http, https
+and ftp URLs, and drops each option with the value it takes. WinHTTrack also
+glues a number field to its flag as typed, so `Depth=5#R` sends `-r5#R`. The
+engine call sends a number field only when it is a number, and returns NULL
+when any word is not one it can build.
 
 A `default_state` of `derived` means the value is computed at run time, so no
 fixed default can be stated. Two rows have one: `AcceptLanguage`, built from the

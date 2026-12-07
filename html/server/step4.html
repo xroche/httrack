@@ -118,7 +118,7 @@ httrack \
 \
 	${test:parseall:--near}
 	${test:link:--test}
-	${test:testall:--extended-parsing}
+	${ztest:testall:--extended-parsing=0:--extended-parsing}
 	${test:htmlfirst::--priority=7}
 \
 ${do:if-not-empty:BuildString}
@@ -129,13 +129,13 @@ ${do:end-if}${do:output-mode:html}
 \
 	${ztest:dos::--long-names=0:--long-names=2:--long-names=0}
 	${test:robots:--robots=0:--robots=0:--robots=1:--robots=2}
-	${test:errpage:--generate-errors:--generate-errors=0}
+	${test:errpage::--generate-errors=0}
 	${test:external:--replace-external}
 	${test:hidepwd:--disable-passwords}
-	${test:hidequery:--include-query-string=1:--include-query-string=0}
-	${test:nopurge:--purge-old=1:--purge-old=0}
+	${test:hidequery::--include-query-string=0}
+	${test:nopurge::--purge-old=0}
 \
-	${ztest:cache:--cache=0:}
+	${ztest:cache:--cache=0:--cache=2}
 	${test:filter::--priority=0:--priority=1:--priority=2:--priority=3:--priority=7}
 	${test:travel::--stay-on-same-dir:--can-go-down:--can-go-up:--can-go-up-and-down}
 	${test:travel2::--stay-on-same-address:--stay-on-same-domain:--stay-on-same-tld:--go-everywhere}
@@ -143,13 +143,14 @@ ${do:end-if}${do:output-mode:html}
 	${test:windebug:--debug-headers}
 \
 	${test:connexion:--sockets=}${unquoted:connexion}
-	${test:ka:--keep-alive}
+	${ztest:ka:--keep-alive=0:--keep-alive}
 	${test:timeout:--timeout=}${unquoted:timeout}
-	${test:remt:--host-control=1}
+${/* the two boxes add into one --host-control, as the last one would win */}
+	${do:if-not-empty:remt}${ztest:rems:--host-control=1:--host-control=3}${do:end-if}${do:output-mode:html}
+	${do:if-empty:remt}${test:rems:--host-control=2}${do:end-if}${do:output-mode:html}
 	${test:retry:--retries=}${unquoted:retry}
 	${test:maxretryafter:--max-retry-after=}${unquoted:maxretryafter}
 	${test:rate:--min-rate=}${unquoted:rate}
-	${test:rems:--host-control=2}
 \
 	${test:depth:--depth=}${unquoted:depth}
 	${test:depth2:--ext-depth=}${unquoted:depth2}
@@ -208,7 +209,7 @@ ${/* the engine reads a default such as image=x as the image row, so it is not s
 	${test:singlefile:--single-file}
 	${test:singlefilemax_eff:--single-file-max-size=}${unquoted:singlefilemax_eff}
 	${test:norecatch:--do-not-recatch}
-	${test:logf:--single-log}
+	${ztest:logf:--do-not-log:--single-log}
 	${test:logtype:::--extra-log:--debug-log}
 	${ztest:index:--index=0:}
 	${ztest:index2:--search-index=0:--search-index}
