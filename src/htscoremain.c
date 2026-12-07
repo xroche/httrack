@@ -1196,6 +1196,8 @@ HTSEXT_API int hts_main2(int argc, char **argv, httrackp * opt) {
   code = hts_main_run(argc, argv, opt, &x_cmd, &url);
   freet(url);
   cmdl_free(&x_cmd);
+  /* last, so the copy counts every error the run logged */
+  hts_stats_publish(opt, -1);
 
   // Set ended state (3.48-14)
   hts_mutexlock(&opt->state.lock);

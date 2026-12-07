@@ -400,6 +400,10 @@ LLint hts_stat_recv_get(void);
 void hts_stat_recv_set(LLint bytes);
 LLint hts_stat_recv_publish(void);
 
+/* Refresh the copy hts_get_stats_copy() reads from HTS_STAT and opt's own
+   counters. lien_n < 0 keeps the previous value. Crawl thread only. */
+void hts_stats_publish(httrackp *opt, int lien_n);
+
 LLint check_downloadable_bytes(int rate);
 
 /* Client hints a Chromium browser sends by default (Sec-CH-UA*). */

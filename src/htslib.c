@@ -6013,6 +6013,7 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
 
     hts_changes_free_opt(opt);
     back_transfers_free(opt);
+    freet(opt->stats_copy);
 
     StringFree(opt->path_html);
     StringFree(opt->path_html_utf8);
@@ -6046,6 +6047,69 @@ const hts_stat_struct* hts_get_stats(httrackp * opt) {
   HTS_STAT.nb = 0;
 
   return &HTS_STAT;
+}
+
+/* Smallest accepted hts_mirror_stats: the v1 struct, whose stat ended at
+   stat_mptcp_fallbacks. */
+#define HTS_MIRROR_STATS_SIZE_V1                                               \
+  (offsetof(hts_mirror_stats, stat) +                                          \
+   offsetof(hts_stat_struct, stat_mptcp_fallbacks) + sizeof(int))
+/* End of the last field this engine fills, before any tail padding. */
+#define HTS_MIRROR_STATS_END HTS_MIRROR_STATS_SIZE_V1
+
+void hts_stats_publish(httrackp *opt, int lien_n) {
+  hts_mirror_stats snap;
+  hts_mirror_stats *copy;
+
+  memset(&snap, 0, sizeof(snap));
+  snap.struct_size = sizeof(snap);
+  snap.stat = HTS_STAT;
+  /* opt's own counters, so a second mirror in the process cannot mix in */
+  snap.stat.HTS_TOTAL_RECV = hts_stat_recv_get();
+  snap.stat.stat_errors = fspc_get(opt, "error");
+  snap.stat.stat_warnings = fspc_get(opt, "warning");
+  snap.stat.stat_infos = fspc_get(opt, "info");
+  snap.stat.stat_transport_failures = opt->transport_failures;
+  snap.stat.stat_mptcp_connections = opt->mptcp_connections;
+  snap.stat.stat_mptcp_fallbacks = opt->mptcp_fallbacks;
+  snap.lien_n = lien_n;
+  snap.lien_tot = opt->lien_tot;
+  hts_mutexlock(&opt->state.lock);
+  copy = (hts_mirror_stats *) opt->stats_copy;
+  if (copy == NULL) {
+    copy = (hts_mirror_stats *) calloct(1, sizeof(*copy));
+    opt->stats_copy = copy;
+  }
+  /* no memory leaves no copy, which the next tick retries */
+  if (copy != NULL) {
+    if (lien_n < 0)
+      snap.lien_n = copy->lien_n;
+    *copy = snap;
+  }
+  hts_mutexrelease(&opt->state.lock);
+}
+
+HTSEXT_API int hts_get_stats_copy(httrackp *opt, hts_mirror_stats *out,
+                                  size_t elem_size) {
+  const size_t fill = elem_size < sizeof(hts_mirror_stats)
+                          ? elem_size
+                          : sizeof(hts_mirror_stats);
+  const hts_mirror_stats *copy;
+  int found;
+
+  if (opt == NULL || out == NULL || elem_size < HTS_MIRROR_STATS_SIZE_V1)
+    return -1;
+  hts_mutexlock(&opt->state.lock);
+  copy = (const hts_mirror_stats *) opt->stats_copy;
+  found = copy != NULL ? 1 : 0;
+  if (copy != NULL)
+    memcpy(out, copy, fill);
+  hts_mutexrelease(&opt->state.lock);
+  if (!found)
+    memset(out, 0, fill);
+  memset((char *) out + fill, 0, elem_size - fill);
+  out->struct_size = hts_min_size(elem_size, HTS_MIRROR_STATS_END);
+  return found;
 }
 
 // defaut wrappers

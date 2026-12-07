@@ -1,0 +1,11 @@
+#!/bin/bash
+#
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# hts_get_stats_copy(): the published stats read twice with nothing zeroed,
+# and the mirror's end keeps them.
+selftest_queue "stats-copy: OK" stats-copy
+selftest_run_queued

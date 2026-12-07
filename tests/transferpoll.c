@@ -30,6 +30,7 @@ Please visit our Website: http://www.httrack.com
  */
 
 #include <pthread.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -56,6 +57,7 @@ static int poll_seen = 0;
 static int poll_bad = 0;
 static int tick_checked = 0;
 static int tick_bad = 0;
+static int stats_bad = 0;
 static int cancel_mode = 0;
 static int cancel_slot = -1;
 static unsigned int cancel_id = 0;
@@ -115,8 +117,12 @@ static void *poll_thread(void *unused) {
     const int n = HTS_GET_TRANSFERS(poll_opt, rows, POLL_ROWS);
     int i, receiving;
 
+    hts_mirror_stats st;
+    const int got = HTS_GET_STATS_COPY(poll_opt, &st);
+
     poll_calls++;
-    if (n < 0) {
+    if (n < 0 || got < 0 || st.struct_size > sizeof(st) ||
+        st.struct_size <= offsetof(hts_mirror_stats, stat)) {
       poll_bad++;
     }
     for (i = 0, receiving = 0; i < n && i < POLL_ROWS; i++) {
@@ -147,13 +153,18 @@ static int check_tick(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
                       int back_max, int back_index, int lien_tot, int lien_ntot,
                       int stat_time, hts_stat_struct *stats) {
   static hts_transfer rows[POLL_ROWS];
+  hts_mirror_stats st;
   int n, i, active = 0;
 
   (void) carg;
-  (void) lien_tot;
-  (void) lien_ntot;
   (void) stat_time;
-  (void) stats;
+  /* a call with no stats is no tick, and a tick's copy matches its arguments */
+  if (stats != NULL &&
+      (HTS_GET_STATS_COPY(opt, &st) != 1 || st.lien_n != lien_tot ||
+       st.lien_tot != lien_ntot || st.stat.stat_files != stats->stat_files ||
+       st.stat.stat_bytes != stats->stat_bytes)) {
+    stats_bad++;
+  }
   if (back == NULL || back_max <= 0)
     return 1;
   n = HTS_GET_TRANSFERS(opt, rows, POLL_ROWS);
@@ -179,6 +190,13 @@ static int check_tick(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
       tick_bad++;
     }
   }
+  return 1;
+}
+
+/* A warning after the last tick, which only the end's publish can count. */
+static int end_warn(t_hts_callbackarg *carg, httrackp *opt) {
+  (void) carg;
+  hts_log_print(opt, LOG_WARNING, "transferpoll: mirror ended");
   return 1;
 }
 
@@ -209,6 +227,7 @@ int main(int argc, char **argv) {
     return 2;
   }
   CHAIN_FUNCTION(poll_opt, loop, check_tick, NULL);
+  CHAIN_FUNCTION(poll_opt, end, end_warn, NULL);
   args[argn++] = av[0];
   args[argn++] = argv[2];
   args[argn++] = av[1];
@@ -238,6 +257,23 @@ int main(int argc, char **argv) {
   printf("seconds: %ld\n", (long) (time(NULL) - start));
   printf("polls: %d rows: %d bad: %d\n", poll_calls, poll_rows, poll_bad);
   printf("ticks: %d bad: %d\n", tick_checked, tick_bad);
+  printf("stats ticks bad: %d\n", stats_bad);
+  /* the mirror is over, and its last stats stay readable */
+  {
+    hts_mirror_stats st;
+    const int got = HTS_GET_STATS_COPY(poll_opt, &st);
+    const hts_stat_struct *const live = hts_get_stats(poll_opt);
+
+    printf("stats after: %d links: %d files: %d counters: %s\n", got,
+           st.lien_tot, st.stat.stat_files,
+           live != NULL && st.stat.stat_errors == live->stat_errors &&
+                   st.stat.stat_warnings == live->stat_warnings &&
+                   st.stat.stat_infos == live->stat_infos &&
+                   st.stat.HTS_TOTAL_RECV == live->HTS_TOTAL_RECV &&
+                   st.stat.stat_bytes == live->stat_bytes
+               ? "same"
+               : "differ");
+  }
   /* the mirror is over, so no row is left */
   printf("after: %d\n",
          hts_get_transfers(poll_opt, NULL, 0, sizeof(hts_transfer)));

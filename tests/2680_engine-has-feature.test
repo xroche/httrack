@@ -1,0 +1,10 @@
+#!/bin/bash
+#
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# hts_has_feature() agrees with the build and with hts_is_available().
+selftest_queue "has-feature: OK" has-feature
+selftest_run_queued
