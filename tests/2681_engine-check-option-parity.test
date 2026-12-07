@@ -1,7 +1,8 @@
 #!/bin/bash
 #
-# hts_check_option() refuses a word, and says why, exactly when the command
-# line refuses it. Each case runs the real parser on a throwaway mirror.
+# hts_check_option() and the command line give one word the same verdict, except
+# where the check cannot see the refusal: a value in the next word, or a file or
+# module the value names. Each case runs the real parser on a throwaway mirror.
 
 set -euo pipefail
 
@@ -38,6 +39,9 @@ same OK '-%c0.5'
 same OK '-m5,3'
 same OK '--nocache'
 same OK '-o0'
+same OK '-O1 v'
+same OK '-Ofoo v'
+same BAD_VALUE '--headers='
 same UNKNOWN '--bogus'
 same UNKNOWN '--'
 same UNKNOWN '-w5'
@@ -54,7 +58,8 @@ same BAD_VALUE '--host-alias=a.example.com/x=b.example.com'
 same BAD_VALUE '--warc-max-size=-1'
 same BAD_VALUE '--single-file-max-size=0'
 
-# Every option of the alias table with six values, and every bare letter.
-selftest_queue_tail "checkopt-sweep: OK" checkopt-sweep "$dir" 2003
+# Every option of the alias table with a dozen values, and every bare letter.
+# The last number is the exact count of accepted differences, which it prints.
+selftest_queue_tail "checkopt-sweep: OK" checkopt-sweep "$dir" 4225 176
 
 selftest_run_queued

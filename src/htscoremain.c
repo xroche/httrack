@@ -885,8 +885,9 @@ typedef enum check_glue {
   GLUE_GONE    /* an option no longer supported, refused whatever follows */
 } check_glue;
 
-/* The short options whose glued value the alias table's class does not say,
-   and those it lacks; mask bit N allows the value N. */
+/* How the parse loop reads a value glued to these short options, where the
+   alias table's class gets it wrong or the option is not in that table. Each
+   row overrides the class. Mask bit N allows the value N. */
 static const struct {
   const char *name;
   check_glue glue;
@@ -896,6 +897,7 @@ static const struct {
     {"-f", GLUE_DIGITS, 0, 0},
     {"-L", GLUE_DIGITS, 0, 0},
     {"-N", GLUE_DIGITS, 0, 0},
+    {"-O", GLUE_DIGITS, 0, 0},
     {"-%c", GLUE_NONE, 0, 0}, /* only warns, and optcluster_next() read it */
     {"-%O", GLUE_NONE, 0, 0},
     {"-%t", GLUE_ZERO, 0, 0},
@@ -923,10 +925,7 @@ static const struct {
 #else
     {"-@c", GLUE_NUMBER, INT_MAX, 3},
 #endif
-    {"-@s", GLUE_NUMBER, INT_MAX, 3},
-    {"-m", GLUE_NUMBER, INT64_MAX, 0},
-    {"-M", GLUE_NUMBER, INT64_MAX, 0},
-    {"-G", GLUE_NUMBER, INT64_MAX, 0}};
+    {"-@s", GLUE_NUMBER, INT_MAX, 3}};
 
 /* Is the short form in word one the parse loop reads, with its glued values? */
 static hts_live_result check_short(const char *word) {
@@ -1041,6 +1040,8 @@ static hts_live_result check_detached(const char *name, const char *val) {
     ok = cmdl_single_size(val, &size);
   else if (strcmp(name, "-%G") == 0)
     ok = cmdl_pause_range(val, &pmin, &pmax);
+  else if (strcmp(name, "-%X") == 0)
+    ok = val[0] != '\0';
   return ok ? HTS_LIVE_OK : HTS_LIVE_BAD_VALUE;
 }
 

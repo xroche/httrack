@@ -532,8 +532,9 @@ hts_set_live_option(httrackp *opt, const char *arg);
     word is not checked. Glued numbers (-r6, --depth=6) are range-checked, and
     so are --host-alias, --pause, --warc-max-size and --single-file-max-size
     given with "=". A file or module the value names is not opened.
-    @return HTS_LIVE_OK, HTS_LIVE_UNKNOWN (also for NULL) or HTS_LIVE_BAD_VALUE.
- */
+    @return HTS_LIVE_OK when the command line takes it, HTS_LIVE_UNKNOWN for
+    an option the command line does not know or for NULL, and
+    HTS_LIVE_BAD_VALUE for a value the command line refuses. */
 HTS_CHECK_RESULT HTSEXT_API hts_live_result hts_check_option(const char *arg);
 
 /** Whether @p rule is one well-formed "[scheme://]alias[,...]=[scheme://]host",
