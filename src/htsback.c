@@ -250,7 +250,6 @@ typedef enum {
 static hts_mirror_limit back_mirror_limit(httrackp *opt);
 static hts_boolean back_mirror_capped(const httrackp *opt);
 
-static int back_search(httrackp *opt, struct_back *sback);
 static void back_move(lien_back *src, lien_back *dst);
 static void back_connxfr(htsblk *src, htsblk *dst);
 
@@ -2488,11 +2487,18 @@ int back_searchlive(httrackp *opt, struct_back *sback,
   return -1;
 }
 
+/* Last transfer id handed out, process-wide so a later mirror never reuses
+   one. */
+static volatile int back_last_id = 0;
+
 /* Give slot i a new transfer id, so a cancel aimed at its last one misses. */
 static void back_new_id(struct_back *sback, int i) {
-  if (++sback->last_id == 0)
-    sback->last_id = 1;
-  sback->ids[i] = sback->last_id;
+  unsigned int id;
+
+  /* 0 means no id, so skip it when the counter wraps */
+  while ((id = (unsigned int) hts_increment_int(&back_last_id)) == 0)
+    ;
+  sback->ids[i] = id;
 }
 
 int back_search_quick(struct_back * sback) {
@@ -2513,7 +2519,7 @@ int back_search_quick(struct_back * sback) {
   return -1;
 }
 
-static int back_search(httrackp *opt, struct_back *sback) {
+int back_search(httrackp *opt, struct_back *sback) {
   lien_back *const back = sback->lnk;
   int i;
 
@@ -5947,7 +5953,7 @@ void back_transfers_cancel(httrackp *opt, struct_back *sback) {
   hts_mutexrelease(&opt->state.lock);
   for (k = 0; k < n; k++) {
     const int slot = todo[k].slot;
-    /* read once, see the FTP note in back_cancel_slot() */
+    /* read once, as the path cancel in htsmirror.c does for FTP slots */
     const int status = slot >= 0 && slot < sback->count
                            ? hts_load_acquire_int(&sback->lnk[slot].status)
                            : STATUS_FREE;

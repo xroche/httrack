@@ -124,6 +124,8 @@ HTS_CHECK_RESULT int back_add_if_not_exists(struct_back *sback, httrackp *opt,
                                             const char *referer_fil, int test,
                                             const hts_fetch_meta *fetch);
 HTS_CHECK_RESULT int back_search_quick(struct_back *sback);
+/* Take a free slot, or else close a keep-alive one; -1 if none. */
+HTS_CHECK_RESULT int back_search(httrackp *opt, struct_back *sback);
 /* Does the busy bitmap cover every slot not STATUS_FREE? With exact, does it
    also hold no free slot (true right after back_clean())? */
 HTS_CHECK_RESULT hts_boolean back_busy_consistent(const struct_back *sback,
@@ -253,8 +255,9 @@ void back_transfers_publish(httrackp *opt, const struct_back *sback,
                             int back_index);
 /* Free the copy. hts_free_opt() only. */
 void back_transfers_free(httrackp *opt);
-/* Cancel slot i, whose status the caller read once as status, in flight. An
-   FTP slot is only flagged, because its worker owns it. Crawl thread only. */
+/* Cancel slot i, a transfer in flight. The caller reads the slot's status once
+   and passes it as status. An FTP slot is only flagged, because its worker
+   owns it. Crawl thread only. */
 void back_cancel_slot(httrackp *opt, struct_back *sback, int i, int status);
 /* Apply the hts_cancel_transfer() requests queued since the last call.
    Crawl thread only. */

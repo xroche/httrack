@@ -285,12 +285,14 @@ hts_get_transfers(httrackp *opt, hts_transfer *out, size_t n, size_t elem_size);
   hts_get_transfers((opt), (out), (n), sizeof(*(out)))
 
 /** Ask the engine to cancel the transfer a hts_get_transfers() row shows, by
-    the row's @p slot and @p id. Any thread may call this. The engine cancels
-    it at its next tick, and only if the slot still holds that transfer, so a
+    the row's @p slot and @p id. Any thread may call this. The engine acts at
+    its next tick. It cancels only if the slot still holds that transfer, so a
     slot reused since the row was read is left alone. A cancelled file is
-    given up as an error. @return HTS_TRUE if the request is queued.
-    HTS_FALSE for a NULL @p opt, a slot and id that no row of the last tick
-    shows, or a full queue. */
+    given up as an error.
+    @return HTS_TRUE means the cancel is queued, not done: the engine still
+    skips it if the transfer ends first. It returns HTS_FALSE for a NULL
+    @p opt, a slot and id that no row of the last tick shows, or a full queue.
+ */
 HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_cancel_transfer(httrackp *opt,
                                                             int slot,
                                                             unsigned int id);
