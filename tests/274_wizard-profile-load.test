@@ -134,11 +134,11 @@ if maxrate is None or maxrate.group(1) != "0":
              % (maxrate and maxrate.group(1)))
 
 # The writer spells a cleared checkbox as 0, which must not come back as a
-# flag. DebugMode is the ticked control, and Wacz goes with its cleared gate.
+# flag. Wacz is the ungated control on the same page.
 want("--debug-headers")
 reject("--warc")
 reject("--replace-external")
-reject("--wacz")
+want("--wacz")
 # A cleared box gates its value out of the command line and keeps it on disk.
 reject('--warc-file "keepme"')
 if ini.get("WarcFile") != "keepme":

@@ -377,7 +377,7 @@ static hts_boolean wp_box(wp_ctx *c, const char *key) {
   return set;
 }
 
-/* Push KEY's box only when its GATE box is set, as WinHTTrack nests it. */
+/* Push KEY's box only when its GATE box is set. */
 static void wp_gated_box(wp_ctx *c, const char *key, hts_boolean gate) {
   if (gate)
     (void) !wp_box(c, key);
@@ -417,7 +417,7 @@ static void wp_gated(wp_ctx *c) {
   const hts_boolean warc = wp_box(c, "Warc");
 
   wp_gated_box(c, "WarcCdx", warc);
-  wp_gated_box(c, "Wacz", warc);
+  (void) !wp_box(c, "Wacz");
 
   wp_text(c, "SitemapUrl", &v);
   wp_trimmed(&v, &t);
