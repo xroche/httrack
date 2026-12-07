@@ -1,0 +1,123 @@
+/* config.h without configure: every macro libhttrack reads, with defaults for
+   64-bit Linux and Android. Add -DHAVE_CONFIG_H and the LIBHTTRACK_DEFINES. */
+
+/* Can load a shared library at run time (dlopen). */
+#define DLLIB 1
+
+/* Unaligned memory reads fault on this CPU (coucal hashing). */
+/* #undef HAVE_ALIGNED_ACCESS_REQUIRED */
+
+/* backtrace() from <execinfo.h>, for crash reports (glibc; bionic API 33). */
+/* #undef HAVE_BACKTRACE */
+
+/* Optional. Bzip2 method in the bundled minizip, which needs libbz2. */
+/* #undef HAVE_BZIP2 */
+
+/* clock_gettime(CLOCK_MONOTONIC) is available. */
+#define HAVE_CLOCK_GETTIME 1
+
+/* getrandom(), used only with HAVE_SYS_RANDOM_H (glibc 2.25, bionic API 28). */
+/* #undef HAVE_GETRANDOM */
+
+/* <inttypes.h> exists (coucal). */
+#define HAVE_INTTYPES_H 1
+
+/* <linux/landlock.h> exists, for the Linux crawl sandbox. */
+/* #undef HAVE_LINUX_LANDLOCK_H */
+
+/* <linux/mptcp.h> exists, for Multipath TCP socket options. */
+/* #undef HAVE_LINUX_MPTCP_H */
+
+/* Optional. The bundled minizip includes mz64conf.h. */
+/* #undef HAVE_MINIZIP64_CONF_H */
+
+/* <paths.h> exists, to find the system shell (_PATH_BSHELL). */
+#define HAVE_PATHS_H 1
+
+/* sigtimedwait() exists (not on macOS). */
+#define HAVE_SIGTIMEDWAIT 1
+
+/* strerror_r() exists, for thread-safe error messages. */
+#define HAVE_STRERROR_R 1
+
+/* strnlen() exists. */
+#define HAVE_STRNLEN 1
+
+/* struct stat has st_mtimespec.tv_nsec (macOS and older BSDs). */
+/* #undef HAVE_STRUCT_STAT_ST_MTIMESPEC_TV_NSEC */
+
+/* struct stat has st_mtim.tv_nsec (POSIX 2008). */
+#define HAVE_STRUCT_STAT_ST_MTIM_TV_NSEC 1
+
+/* <sys/random.h> exists, used only with HAVE_GETRANDOM. */
+/* #undef HAVE_SYS_RANDOM_H */
+
+/* <sys/stat.h> exists. */
+#define HAVE_SYS_STAT_H 1
+
+/* <sys/sysctl.h> exists, read only on FreeBSD, DragonFly and NetBSD. */
+/* #undef HAVE_SYS_SYSCTL_H */
+
+/* <sys/types.h> exists. */
+#define HAVE_SYS_TYPES_H 1
+
+/* <unistd.h> exists. */
+#define HAVE_UNISTD_H 1
+
+/* utimensat() exists. */
+#define HAVE_UTIMENSAT 1
+
+/* The compiler supports visibility attributes: 1 or 0. */
+#define HAVE_VISIBILITY 1
+
+/* Build the -#crash test hooks. */
+/* #undef HTS_CRASH_TEST */
+
+/* The platform declares in_addr_t. */
+#define HTS_DO_NOT_REDEFINE_in_addr_t
+
+/* IPv6 support: 1 or 0. Changes the layout of SOCaddr. */
+#define HTS_INET6 1
+
+/* Open sockets with Multipath TCP (Linux 5.6+): 1 or 0. */
+#define HTS_INET_MPTCP 0
+
+/* Large files, on when defined even as 0. Needs LIBHTTRACK_LFS_DEFINES. */
+#define HTS_LFS 1
+
+/* Leave the self-tests out. Then do not compile LIBHTTRACK_SELFTEST_SOURCES. */
+/* #undef HTS_NO_SELFTEST */
+
+/* Platform name printed by --help, so a bug report names the build. */
+#define HTS_PLATFORM_NAME "posix-embedded"
+
+/* Public Suffix List file read at startup instead of the built-in copy. */
+/* #undef HTS_PSL_FILE */
+
+/* Decode brotli content coding with libbrotlidec: 1 or 0. */
+#define HTS_USEBROTLI 0
+
+/* Convert charsets with iconv(): 1, or 0 for the built-in tables. */
+/* Below Android API 28, iconv() needs a bundled libiconv. */
+#define HTS_USEICONV 1
+
+/* HTTPS with OpenSSL: 1 or 0. Changes the layout of htsblk. */
+#define HTS_USEOPENSSL 1
+
+/* Decode zstd content coding with libzstd: 1 or 0. */
+#define HTS_USEZSTD 0
+
+/* Type to use where the platform declares no in_port_t. */
+/* #undef in_port_t */
+
+/* Type to use where the platform declares no sa_family_t. */
+/* #undef sa_family_t */
+
+/* setuid() exists, so the engine can refuse to run as root. */
+#define SETUID 1
+
+/* The size of long long, in bytes. */
+#define SIZEOF_LONG_LONG 8
+
+/* POSIX threads are available. */
+#define THREADS 1

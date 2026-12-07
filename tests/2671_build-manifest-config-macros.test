@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# src/libhttrack-config-macros.txt names every configure macro and every HAVE_*
+# src/libhttrack-config.h.template names every configure macro and every HAVE_*
 # the library reads, for front ends that write their own config.h.
 
 set -euo pipefail
@@ -11,7 +11,7 @@ set -euo pipefail
 [ -n "${abs_top_srcdir:-}" ] || skip "abs_top_srcdir unset, no automake environment"
 top=${abs_top_srcdir}
 src=$top/src
-list=$src/libhttrack-config-macros.txt
+list=$src/libhttrack-config.h.template
 for f in "$src/Makefile.am" "$list" "$top/config.h.in" "$src/htsfeatures.h.in"; do
     test -r "$f" || fail "no $f"
 done
@@ -60,16 +60,56 @@ configured=$(sed -n 's/^#undef \([A-Za-z_][A-Za-z0-9_]*\).*/\1/p' "$top/config.h
 want=$({
     comm -12 <(printf '%s\n' "$configured") <(printf '%s\n' "$idents")
     printf '%s\n' "$idents" | { grep '^HAVE_' || true; }
-} | sort -u)
+} | { grep -vx HAVE_CONFIG_H || true; } | sort -u) # a compiler flag, not a config.h entry
 [ -n "$want" ] || fail "found no configure macro in the library sources"
 
-got=$({ grep -v '^#' "$list" || true; } | sed '/^[[:space:]]*$/d' | sort)
-dups=$(printf '%s\n' "$got" | uniq -d | tr '\n' ' ')
-[ -z "${dups// /}" ] || fail "listed twice in $list: $dups"
+# Macros the template settles: a #define, an #undef or a "/* #undef X */" line,
+# outside multi-line comments. A conditional would hide entries, so none is allowed.
+template_names() {
+    awk '
+        /^[ \t]*#[ \t]*if/ { print "#if"; exit }
+        incom { if (index($0, "*/")) incom = 0; next }
+        /^\/\* #undef [A-Za-z_][A-Za-z0-9_]* \*\/$/ { print $3; next }
+        /^\/\*/ && !index($0, "*/") { incom = 1; next }
+        /^#(define|undef)[ \t]/ { print $2 }' "$1" | sort
+}
 
-missing=$(comm -23 <(printf '%s\n' "$want") <(printf '%s\n' "$got") | tr '\n' ' ')
-[ -z "${missing// /}" ] || fail "read by the library but missing from $list: $missing"
-stale=$(comm -13 <(printf '%s\n' "$want") <(printf '%s\n' "$got") | tr '\n' ' ')
-[ -z "${stale// /}" ] || fail "listed in $list but no library source reads it: $stale"
+# Prints what LIST lacks or holds beyond $want, or nothing when they agree.
+compare() {
+    local got dups missing stale
+    got=$(template_names "$1")
+    ! grep -qx '#if' <<<"$got" || {
+        echo "a conditional"
+        return
+    }
+    dups=$(printf '%s\n' "$got" | uniq -d | tr '\n' ' ')
+    missing=$(comm -23 <(printf '%s\n' "$want") <(printf '%s\n' "$got") | tr '\n' ' ')
+    stale=$(comm -13 <(printf '%s\n' "$want") <(printf '%s\n' "$got") | tr '\n' ' ')
+    [ -z "${dups// /}" ] || echo "listed twice: $dups"
+    [ -z "${missing// /}" ] || echo "read by the library but missing: $missing"
+    [ -z "${stale// /}" ] || echo "listed but no library source reads it: $stale"
+}
+
+out=$(compare "$list")
+[ -z "$out" ] || fail "$list: $out"
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/cfgmacros.XXXXXX") || fail "no tmpdir"
+cleanup_push rm -rf "$work"
+{
+    cat "$list"
+    printf '/* Read by nothing. */\n#define HTS_NOT_READ 1\n'
+} >"$work/stale.h"
+assert_eq "listed but no library source reads it: HTS_NOT_READ " "$(compare "$work/stale.h")" "stale control"
+{
+    grep -v '^#define DLLIB ' "$list"
+    printf '/*\n#define DLLIB 1\n*/\n'
+} >"$work/hidden.h"
+assert_eq "read by the library but missing: DLLIB " "$(compare "$work/hidden.h")" "commented-out control"
+{
+    printf '#if 0\n'
+    cat "$list"
+    printf '#endif\n'
+} >"$work/cond.h"
+assert_eq "a conditional" "$(compare "$work/cond.h")" "conditional control"
 
 ok "$(printf '%s\n' "$want" | wc -l | tr -d ' ') config macros listed"
