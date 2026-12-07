@@ -1,0 +1,60 @@
+#!/bin/bash
+#
+# hts_check_option() refuses a word, and says why, exactly when the command
+# line refuses it. Each case runs the real parser on a throwaway mirror.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+dir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_checkopt.XXXXXX") || exit 1
+cleanup_push rm -rf "$dir"
+
+# The nested mirror prints its own lines first, so only the tail is ours.
+same() { # same VERDICT CASE: CASE is split as a front end's command line
+    selftest_queue_tail "checkopt-parity [$2]: check=$1 parser=$1 same" \
+        checkopt-parity "$dir" "$2"
+}
+
+# Words a front end builds from its free-form URL and filter fields.
+same OK 'www.example.com'
+same OK '"http://www.example.com/a b"'
+same OK '+*.png'
+same OK '-*.gif'
+same OK '-*/cgi-bin/*'
+same OK '+www.example.com/*.html'
+same OK '""'
+# A quoted value, glued or in the next word.
+same OK '--user-agent="Mozilla/5.0 (X11; Linux)"'
+same OK '-F "Mozilla 5"'
+same OK '--footer="<!-- mirrored -->"'
+same BAD_VALUE '--max-rate="5 0"'
+same BAD_VALUE '--depth=\"6\"'
+# Options and values.
+same OK '-r6c8'
+same OK '--sockets=8'
+same OK '-%c0.5'
+same OK '-m5,3'
+same OK '--nocache'
+same OK '-o0'
+same UNKNOWN '--bogus'
+same UNKNOWN '--'
+same UNKNOWN '-w5'
+same UNKNOWN '-%9'
+same UNKNOWN '-A-1'
+same BAD_VALUE '-A99999999999'
+same BAD_VALUE '--sockets=abc'
+same BAD_VALUE '-o2'
+same BAD_VALUE '-@i3'
+same BAD_VALUE '-%J'
+same BAD_VALUE '--http-1.0=3'
+same BAD_VALUE '--pause=5:1'
+same BAD_VALUE '--host-alias=a.example.com/x=b.example.com'
+same BAD_VALUE '--warc-max-size=-1'
+same BAD_VALUE '--single-file-max-size=0'
+
+# Every option of the alias table with six values, and every bare letter.
+selftest_queue_tail "checkopt-sweep: OK" checkopt-sweep "$dir" 2003
+
+selftest_run_queued

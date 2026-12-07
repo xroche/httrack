@@ -568,6 +568,204 @@ static int st_liveopt(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+static int __cdecl check_probe_start(t_hts_callbackarg *carg, httrackp *opt) {
+  hts_boolean *const ran = (hts_boolean *) CALLBACKARG_USERDEF(carg);
+
+  (void) opt;
+  *ran = HTS_TRUE;
+  return 0; /* stop before the first request */
+}
+
+/* What the command line makes of words after a mirror of 127.0.0.1 into dir:
+   HTS_LIVE_OK when it started the mirror or left with no error. */
+static hts_live_result check_parse(const char *dir, int nwords,
+                                   char *const *words, hts_buf why) {
+  char name[] = "httrack", url[] = "http://127.0.0.1/", o[] = "-O",
+       quiet[] = "-qQ", nosandbox[] = "-@s0";
+  char dirbuf[HTS_URLMAXSIZE], copies[2][HTS_CDLMAXSIZE];
+  char *args[5 + 2 + 1] = {name, url, o, dirbuf, quiet};
+  httrackp *const run = hts_create_opt();
+  hts_boolean ran = HTS_FALSE;
+  hts_live_result result;
+  int argc = 5, i, ret;
+  const char *msg;
+
+  assertf(nwords <= 2);
+  strlcpybuff(dirbuf, dir, sizeof(dirbuf));
+  for (i = 0; i < nwords; i++) {
+    /* hts_main2() rewrites its argv in place */
+    (void) !strclipbuff(copies[i], sizeof(copies[i]), words[i]);
+    args[argc++] = copies[i];
+  }
+  /* last, so a case's --sandbox is checked but never confines this process */
+  args[argc++] = nosandbox;
+  CHAIN_FUNCTION(run, start, check_probe_start, &ran);
+  ret = hts_main2(argc, args, run);
+  msg = hts_errmsg(run);
+  if (ran || (ret != -1 && msg[0] == '\0'))
+    result = HTS_LIVE_OK;
+  else if (strstr(msg, "invalid option") != NULL ||
+           strstr(msg, "Unknown option") != NULL)
+    result = HTS_LIVE_UNKNOWN;
+  else
+    result = HTS_LIVE_BAD_VALUE;
+  hts_buf_printf_clip(why, "%s", ran ? "" : msg);
+  hts_free_opt(run);
+  return result;
+}
+
+/* Run case through the command line and hts_check_option(); HTS_TRUE when
+   they agree. The case's second word, if any, is the first one's value. Quiet
+   prints a difference only, and not when blind says the check cannot see it. */
+static hts_boolean check_case(const char *dir, const char *line,
+                              hts_boolean quiet, hts_boolean blind) {
+  int argc = 0;
+  char **const argv = hts_split_command("httrack", line, &argc);
+  char why[HTS_CDLMAXSIZE];
+  hts_live_result parsed, checked;
+  hts_boolean same;
+
+  assertf(argv != NULL && argc >= 2 && argc <= 3);
+  checked = hts_check_option(argv[1]);
+  parsed = check_parse(dir, argc - 1, argv + 1, HTS_BUF(why));
+  same = parsed == checked;
+  if (!quiet || (!same && !blind)) {
+    char *const nl = strchr(why, '\n');
+
+    if (nl != NULL)
+      *nl = '\0';
+    printf("checkopt-parity [%s]: check=%s parser=%s %s%s%s\n", line,
+           live_result_name(checked), live_result_name(parsed),
+           same ? "same" : (blind ? "accepted" : "DIFF"),
+           !same && why[0] != '\0' ? " : " : "", same ? "" : why);
+  }
+  hts_free(argv);
+  return same;
+}
+
+/* -#test=checkopt <arg>...: print hts_check_option() for each; "(null)" passes
+   NULL. */
+static int st_checkopt(httrackp *opt, int argc, char **argv) {
+  int i;
+
+  (void) opt;
+  for (i = 0; i < argc; i++) {
+    const char *const arg = strcmp(argv[i], "(null)") == 0 ? NULL : argv[i];
+
+    printf("checkopt [%s]: %s\n", argv[i],
+           live_result_name(hts_check_option(arg)));
+  }
+  return 0;
+}
+
+/* -#test=checkopt-parity <dir> <case>...: each case, split as a command line,
+   gets the same verdict from the command line and hts_check_option(). */
+static int st_checkoptparity(httrackp *opt, int argc, char **argv) {
+  int i;
+
+  (void) opt;
+  if (argc < 2) {
+    printf("usage: -#test=checkopt-parity <dir> <case>...\n");
+    return 1;
+  }
+  for (i = 1; i < argc; i++)
+    (void) !check_case(argv[0], argv[i], HTS_FALSE, HTS_FALSE); /* it prints */
+  return 0;
+}
+
+/* -#test=checkopt-sweep <dir> <min-cases>: every option of the alias table, in
+   short and long form, with a few values; prints each case that differs. A
+   difference is accepted where hts_check_option() cannot see it: a value in the
+   next word, a bare -N, and the file of -%L and -%S or the module of -%W. Ends
+   with OK when no other case differs and at least min-cases ran. */
+static int st_checkoptsweep(httrackp *opt, int argc, char **argv) {
+  static const char *const values[] = {"",  "0",   "1",
+                                       "3", "abc", "99999999999999999999"};
+  static const char *const prefixes[] = {"", "%", "@"};
+  static const char letters[] =
+      "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz01!&";
+  int row, cases = 0, differ = 0, accepted = 0;
+  size_t v;
+
+  (void) opt;
+  if (argc != 2) {
+    printf("usage: -#test=checkopt-sweep <dir> <min-cases>\n");
+    return 1;
+  }
+  for (row = 0; hts_optalias[row][0][0] != '\0'; row++) {
+    const char *const lng = hts_optalias[row][0], *const shrt =
+                                                      hts_optalias[row][1];
+    const hts_optclass cls = optclass_of(row);
+    const hts_boolean next = cls == HTS_OPT_PARAM1 || cls == HTS_OPT_PARAM0;
+    const hts_boolean opens = strcmp(shrt, "-%L") == 0 ||
+                              strcmp(shrt, "-%S") == 0 ||
+                              strcmp(shrt, "-%W") == 0;
+
+    /* no option to run (add), an action (--catchurl, -#t) or help */
+    if (shrt[0] != '-' || shrt[1] == '-' || shrt[1] == '#' ||
+        strcmp(shrt, "-h") == 0)
+      continue;
+    for (v = 0; v < sizeof(values) / sizeof(values[0]); v++) {
+      const hts_boolean blind =
+          next || opens || (cls == HTS_OPT_PARAMN && values[v][0] == '\0');
+      char line[2][256];
+      int k;
+
+      snprintf(line[0], sizeof(line[0]), "%s%s%s", shrt, next ? " v" : "",
+               values[v]);
+      if (values[v][0] == '\0')
+        snprintf(line[1], sizeof(line[1]), "--%s%s", lng, next ? " v" : "");
+      else
+        snprintf(line[1], sizeof(line[1]), "--%s=%s", lng, values[v]);
+      for (k = 0; k < 2; k++) {
+        /* --name=value hands hts_check_option() the value */
+        const hts_boolean unseen =
+            blind && !(k == 1 && values[v][0] != '\0' && next && !opens);
+
+        cases++;
+        if (!check_case(argv[0], line[k], HTS_TRUE, unseen)) {
+          if (unseen)
+            accepted++;
+          else
+            differ++;
+        }
+      }
+    }
+  }
+  /* every bare letter, so an option the alias table lacks is seen too */
+  for (v = 0; v < sizeof(prefixes) / sizeof(prefixes[0]); v++) {
+    const char *c;
+
+    for (c = letters; *c != '\0'; c++) {
+      char line[8];
+      int pos;
+      hts_optclass cls;
+      hts_boolean blind;
+
+      snprintf(line, sizeof(line), "-%s%c", prefixes[v], *c);
+      if (strcmp(line, "-h") == 0)
+        continue;
+      pos = optreal_find(line);
+      cls = pos >= 0 ? optclass_of(pos) : HTS_OPT_UNKNOWN;
+      /* alone, it takes the next word */
+      blind = cls == HTS_OPT_PARAM1 || cls == HTS_OPT_PARAM0 ||
+              cls == HTS_OPT_PARAMN || strcmp(line, "-%S") == 0;
+      cases++;
+      if (!check_case(argv[0], line, HTS_TRUE, blind)) {
+        if (blind)
+          accepted++;
+        else
+          differ++;
+      }
+    }
+  }
+  printf("checkopt-sweep: %d cases, %d differ, %d accepted\n", cases, differ,
+         accepted);
+  printf("checkopt-sweep: %s\n",
+         differ == 0 && cases >= atoi(argv[1]) ? "OK" : "FAIL");
+  return 0;
+}
+
 static int st_copyopt(httrackp *opt, int argc, char **argv) {
   httrackp *from = hts_create_opt();
   httrackp *to = hts_create_opt();
@@ -2353,6 +2551,13 @@ const struct selftest_entry selftests_opt[] = {
     {"liveopt-parity", "<dir> <arg> <option>...",
      "the command line and hts_set_live_option() set the same options",
      st_liveoptparity},
+    {"checkopt", "<arg>...", "hts_check_option() verdict for each argument",
+     st_checkopt},
+    {"checkopt-parity", "<dir> <case>...",
+     "the command line and hts_check_option() refuse the same words",
+     st_checkoptparity},
+    {"checkopt-sweep", "<dir> <min-cases>",
+     "every option and a few values, through both checks", st_checkoptsweep},
     {"copyopt-caps", "",
      "copy_htsopt lowers -c, -A and -%c to the anti-abuse caps",
      st_copyoptcaps},

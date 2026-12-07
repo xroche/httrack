@@ -1,0 +1,37 @@
+#!/bin/bash
+#
+# What hts_check_option() returns where the command line has no verdict of its
+# own to compare: NULL, a lone option whose value is the next word, and spellings
+# the parser rewrites.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+check() { # check RESULT ARG
+    selftest_queue "checkopt [$2]: $1" checkopt "$2"
+}
+
+check UNKNOWN '(null)'
+check OK ''
+check OK 'http://www.example.com/'
+# The value is the next word, which is not checked.
+check OK '-O'
+check OK '--path'
+check OK '-F'
+check OK '-N'
+check OK '-%L'
+# A file or a module named in the value is not opened.
+check OK '--list=/nonexistent/urls.txt'
+check OK '--max-rate=50000'
+check OK '-c0'
+check OK '-&P0'
+check UNKNOWN '-&9'
+check UNKNOWN '--no-bogus'
+check UNKNOWN '--wide-bogus'
+check OK '--http-1.0'
+check OK '-#test'
+check BAD_VALUE "--user-agent=$(repeat_chars 1100 a)"
+
+selftest_run_queued

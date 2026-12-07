@@ -525,6 +525,17 @@ typedef enum hts_live_result {
 HTS_CHECK_RESULT HTSEXT_API hts_live_result
 hts_set_live_option(httrackp *opt, const char *arg);
 
+/** Would the command line refuse @p arg, one word of its argv? It takes no
+    opt, so a front end can ask before it starts a mirror. A word that is not
+    an option (a URL, +*.png, -*.gif) is HTS_LIVE_OK. An option that takes the
+    next word as its value (-O, -F, --path) is HTS_LIVE_OK alone, and that next
+    word is not checked. Glued numbers (-r6, --depth=6) are range-checked, and
+    so are --host-alias, --pause, --warc-max-size and --single-file-max-size
+    given with "=". A file or module the value names is not opened.
+    @return HTS_LIVE_OK, HTS_LIVE_UNKNOWN (also for NULL) or HTS_LIVE_BAD_VALUE.
+ */
+HTS_CHECK_RESULT HTSEXT_API hts_live_result hts_check_option(const char *arg);
+
 /** Whether @p rule is one well-formed "[scheme://]alias[,...]=[scheme://]host",
     so a front end can refuse it while the user can still edit it. Only the
    alias side may glob; neither side may carry a path or a control byte, and the
