@@ -108,7 +108,8 @@ typedef struct hts_stat_struct hts_stat_struct;
 
 /** Assertion/error handler. Receives the failed expression text, source file,
     and line. The strings are valid only for the duration of the call; do not
-    retain them. */
+    retain them. The process aborts when the handler returns, and leaving it by
+    longjmp leaves the engine damaged, so it may only report, not resume. */
 #ifndef HTS_DEF_FWSTRUCT_htsErrorCallback
 #define HTS_DEF_FWSTRUCT_htsErrorCallback
 typedef void (*htsErrorCallback)(const char *msg, const char *file, int line);
@@ -216,6 +217,24 @@ HTSEXT_API void hts_free_opt(httrackp *opt);
 /** Return sizeof(httrackp) as the library sees it, which is the size
     hts_create_opt() allocates. */
 HTSEXT_API size_t hts_sizeof_opt(void);
+
+/** Compare the struct sizes a front end was compiled with against the
+    library's. Returns NULL when they agree, else a message naming the first
+    struct that differs and both sizes, valid until this thread's next call.
+    httrackp and htsblk reach a front end only through library pointers, so
+    they may be smaller there. lien_back is indexed as an array, and HTS_STAT
+    is copy-relocated at the front end's size, so those two must match exactly.
+    It never aborts, and is safe on any thread, before hts_init() too. Call it
+    through HTS_ABI_CHECK(). */
+HTS_CHECK_RESULT HTSEXT_API const char *hts_abi_check(size_t opt_size,
+                                                      size_t stat_size,
+                                                      size_t back_size,
+                                                      size_t blk_size);
+
+/** hts_abi_check() with the sizes this compilation unit sees. */
+#define HTS_ABI_CHECK()                                                        \
+  hts_abi_check(sizeof(httrackp), sizeof(hts_stat_struct), sizeof(lien_back),  \
+                sizeof(htsblk))
 
 /** Refresh HTS_STAT's error, warning, info, transport-failure and Multipath TCP
     counters from @p opt and return &HTS_STAT, or NULL if @p opt is NULL. It
@@ -591,6 +610,19 @@ hts_set_live_option(httrackp *opt, const char *arg);
     an option the command line does not know or for NULL, and
     HTS_LIVE_BAD_VALUE for a value the command line refuses. */
 HTS_CHECK_RESULT HTSEXT_API hts_live_result hts_check_option(const char *arg);
+
+/** Would the command line refuse @p argv, with @p argv[0] the program name?
+    Each word is read as hts_main2() reads it, so a value after -F, -O1, -%X
+    or --user-agent is not checked as an option. A missing value, a value the
+    parser refuses and a word of HTS_CDLMAXSIZE bytes or more are refused.
+    Debug -# options are not judged. @p argv is not changed, and no opt, file
+    or global state is used. @p bad_index, unless NULL, gets the index of the
+    word at fault (the option when its value is missing or refused), or -1.
+    @return the first verdict that is not HTS_LIVE_OK: HTS_LIVE_UNKNOWN also
+    for argc < 1 or a NULL word, HTS_LIVE_BAD_VALUE at -1 out of memory. */
+HTS_CHECK_RESULT HTSEXT_API hts_live_result hts_check_argv(int argc,
+                                                           char **argv,
+                                                           int *bad_index);
 
 /** Release an array hts_winprofile_argv() returned, and every word in it.
     NULL is a no-op. */

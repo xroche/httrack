@@ -170,6 +170,6 @@ EXTRA_DIST = htsstats.h webhttrack.in \
 		libhttrack.vcxproj \
 		libhttrack.props \
 		libhttrack-sources.mk \
-		libhttrack-config-macros.txt \
+		libhttrack-config.h.template \
 		proxytrack.vcxproj \
 		webhttrack.vcxproj

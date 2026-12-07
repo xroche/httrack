@@ -21,6 +21,7 @@ get_httptype
 get_httptype_sized
 guess_httptype
 guess_httptype_sized
+hts_abi_check
 hts_accept_kinds
 hts_accept_preset
 hts_addfilter
@@ -41,6 +42,7 @@ hts_cancel_file_push
 hts_cancel_parsing
 hts_cancel_test
 hts_cancel_transfer
+hts_check_argv
 hts_check_option
 hts_convertStringToUTF8
 hts_cookies_file_verdict

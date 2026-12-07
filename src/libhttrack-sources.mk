@@ -1,6 +1,6 @@
 # libhttrack's sources and defines for non-automake builds (ndk-build, plain make).
 # Paths are relative to src. Add LIBHTTRACK_SELFTEST_SOURCES only when HTS_NO_SELFTEST is unset.
-# Tests 2670 and 2671 keep this file, libhttrack.props and libhttrack-config-macros.txt in step.
+# Tests 2670 and 2671 keep this file, libhttrack.props and libhttrack-config.h.template in step.
 
 LIBHTTRACK_SOURCES = \
 	htsalias.c \

@@ -1,0 +1,57 @@
+#!/bin/bash
+#
+# src/libhttrack-config.h.template, used as is for config.h, compiles every
+# library source on Linux, the 64-bit target its defaults are written for.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+skip_on_windows "the template's defaults are for Linux"
+[ "$(uname -s)" = Linux ] || skip "the template's defaults are for Linux"
+skip_on_emulated "the compile does not vary by target"
+top="${abs_top_srcdir:?not run under make check}"
+src=$top/src
+built="${abs_top_builddir:?not run under make check}/config.h"
+test -r "$built" || fail "no $built"
+read -r -a cc_argv <<<"${CC:-cc}"
+command -v "${cc_argv[0]}" >/dev/null 2>&1 || skip "no C compiler (${cc_argv[0]})"
+[ "$("${cc_argv[@]}" -dM -E -x c /dev/null | sed -n 's/^#define __SIZEOF_POINTER__ //p')" = 8 ] ||
+    skip "not a 64-bit compiler"
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/cfgtmpl.XXXXXX") || fail "no tmpdir"
+cleanup_push rm -rf "$work"
+mkdir "$work/inc"
+cp "$src/libhttrack-config.h.template" "$work/inc/config.h"
+# Follow this build on the switches that need a library's headers.
+for m in HTS_USEOPENSSL HTS_USEICONV; do
+    v=$(sed -n "s/^#define $m //p" "$built")
+    sed "s/^#define $m .*/#define $m ${v:-0}/" "$work/inc/config.h" >"$work/c.h"
+    mv "$work/c.h" "$work/inc/config.h"
+done
+
+mk=$src/libhttrack-sources.mk
+files=$(make_var_words "$mk" LIBHTTRACK_SOURCES)
+files="$files $(make_var_words "$mk" LIBHTTRACK_SELFTEST_SOURCES)"
+defs=$(make_var_words "$mk" LIBHTTRACK_DEFINES)
+defs="$defs $(make_var_words "$mk" LIBHTTRACK_LFS_DEFINES)"
+flags=(-fsyntax-only -DHAVE_CONFIG_H -Werror=implicit-function-declaration
+    -I"$work/inc" -I"$src" -I"$src/coucal")
+for d in $defs; do flags+=("-D$d"); done
+if [ -n "${TEST_CPPFLAGS:-}" ]; then
+    read -r -a extra_argv <<<"$TEST_CPPFLAGS"
+    flags+=("${extra_argv[@]}")
+fi
+
+# The template, and no other config.h, reaches the compile.
+out=$("${cc_argv[@]}" "${flags[@]/-fsyntax-only/-E}" "$src/htshelp.c" 2>&1) || fail "htshelp.c: $out"
+grep -qF '"posix-embedded"' <<<"$out" || fail "the template's HTS_PLATFORM_NAME did not reach htshelp.c"
+
+n=0
+for f in $files; do
+    out=$("${cc_argv[@]}" "${flags[@]}" "$src/$f" 2>&1) || fail "$f does not compile with the template: $out"
+    n=$((n + 1))
+done
+[ "$n" -ge 90 ] || fail "only $n sources in $mk"
+ok "$n sources compile with the config template"

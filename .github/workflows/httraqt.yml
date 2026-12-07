@@ -28,7 +28,7 @@ env:
   HTTRAQT_REF: a1175565c61ab9afd7bda2dc96ed1182c2d44ec3  # 1.4.11 + cmake patch, upstream HEAD since 2023-01-06
   # Our maintained fork. Move this pin when an engine API change needs a GUI fix.
   HTTRAQT_FORK_REPO: https://github.com/xroche/httraqt.git
-  HTTRAQT_FORK_REF: 86f72f9849b15fe0863b9ce95a77a718981b7a49  # xroche/httraqt#4, uses hts_split_command
+  HTTRAQT_FORK_REF: 26287aedce4e79f39539caee721d056fd8c5070b  # xroche/httraqt#5, no longer installs the query hook
 
 jobs:
   build:

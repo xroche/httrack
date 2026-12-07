@@ -337,16 +337,17 @@ int main(int argc, char *argv[]) {
   }
   smallserver_setkey("HTTRACK_WEB", HTTRACK_WEB);
 
-  /* hts_create_opt() allocates the library's size, so a bigger caller would
-     run past it, but a smaller one only touches the prefix it knows. */
-  if (sizeof(httrackp) > hts_sizeof_opt()) {
-    fprintf(stderr,
-            "** CRITICAL: this webhttrack %s needs an option structure of %lu "
-            "bytes, but library version %s has %lu\n",
-            HTTRACK_VERSIONID, (unsigned long) sizeof(httrackp), hts_version(),
-            (unsigned long) hts_sizeof_opt());
-    abortLog("incompatible httrack library version, please update both "
-             "webhttrack and its library");
+  {
+    const char *const abi = HTS_ABI_CHECK();
+
+    if (abi != NULL) {
+      fprintf(stderr,
+              "** CRITICAL: this webhttrack %s does not match library version "
+              "%s: %s\n",
+              HTTRACK_VERSIONID, hts_version(), abi);
+      abortLog("incompatible httrack library version, please update both "
+               "webhttrack and its library");
+    }
   }
 
   /* The session id alone authenticates a command, so draw it from the CSPRNG.

@@ -20,13 +20,10 @@ static int CDECL httrack_wrapper_checkhtml(t_hts_callbackarg * carg,
                                            httrackp * opt, char *html, int len,
                                            const char *url_address,
                                            const char *url_file);
-static int CDECL httrack_wrapper_loop(t_hts_callbackarg * carg, httrackp * opt,
+static int CDECL httrack_wrapper_loop(t_hts_callbackarg *carg, httrackp *opt,
                                       void *_back, int back_max, int back_index,
                                       int lien_n, int lien_tot, int stat_time,
-                                      hts_stat_struct * stats);
-static const char *CDECL httrack_wrapper_query(t_hts_callbackarg * carg,
-                                               httrackp * opt,
-                                               const char *question);
+                                      hts_stat_struct *stats);
 static const char *CDECL httrack_wrapper_query2(t_hts_callbackarg * carg,
                                                 httrackp * opt,
                                                 const char *question);

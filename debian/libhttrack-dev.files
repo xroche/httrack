@@ -2,4 +2,5 @@ usr/include/httrack
 usr/lib/*/libhttrack.{so}
 usr/lib/*/pkgconfig/libhttrack.pc
 usr/share/httrack/libtest
+usr/share/httrack/winprofile-keys.tsv
 usr/lib/*/httrack/libtest
