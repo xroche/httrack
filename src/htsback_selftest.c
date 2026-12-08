@@ -4038,7 +4038,7 @@ static int st_postfilewire(httrackp *opt, int argc, char **argv) {
     ssize_t n;
     FILE *fp;
 
-    snprintf(path, sizeof(path), "%s/body%u", argv[0], (unsigned) k);
+    snprintf(path, sizeof(path), "%s/hts-post%u", argv[0], (unsigned) k);
     fp = FOPEN(path, "wb");
     assertf(fp != NULL);
     fputs("POST /x HTTP/1.0\n", fp);
@@ -4067,6 +4067,125 @@ static int st_postfilewire(httrackp *opt, int argc, char **argv) {
   }
   printf("postfilewire self-test: %s\n", err ? "FAILED" : "OK");
   return err;
+#else
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  return 77;
+#endif
+}
+
+#ifndef _WIN32
+/* Send fil through http_sendhead() into a socketpair, and read back the wire
+   into buf. Returns http_sendhead()'s result. */
+static int st_postname_send(httrackp *opt, const char *fil, htsblk *r,
+                            hts_buf buf) {
+  int sv[2];
+  ssize_t n;
+  int ret;
+
+  assertf(socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
+  memset(r, 0, sizeof(*r));
+  r->soc = sv[0];
+  ret = http_sendhead(opt, NULL, 0, NULL, "example.com", fil, NULL, NULL, NULL,
+                      r);
+  n = recv(sv[1], buf.p, buf.size - 1, MSG_DONTWAIT);
+  buf.p[n > 0 ? (size_t) n : 0] = '\0';
+  if (r->soc != INVALID_SOCKET)
+    close(sv[0]);
+  close(sv[1]);
+  return ret;
+}
+#endif
+
+/* -#test=postfilename <dir>: >postfile: sends only a file named hts-post<N>,
+   the name --catchurl writes, judged after the path is percent-decoded. */
+static int st_postfilename(httrackp *opt, int argc, char **argv) {
+#ifndef _WIN32
+  static const char canary[] = "GET /canary HTTP/1.0\nX-Canary: leaked\n\n";
+  static const char post[] = "POST /echo HTTP/1.0\nX-Post: catch\n\nq=1";
+  /* the file each refused name points at holds the canary */
+  static const char *const refused[] = {"canary",
+                                        "hts-post",
+                                        "hts-postX",
+                                        "hts-post1.txt",
+                                        "hts-post7/../canary",
+                                        "hts-post7%2f..%2fcanary",
+                                        "hts-post7%2F..%2Fcanary",
+                                        "hts-post1\\..\\canary",
+                                        "hts-post-1"};
+  static const char *const plain[] = {"canary", "hts-post", "hts-postX",
+                                      "hts-post1.txt", "hts-post-1"};
+  char path[HTS_URLMAXSIZE], fil[HTS_URLMAXSIZE * 2];
+  char wire[4096];
+  htsblk r;
+  size_t k;
+  int err = 0;
+
+  assertf(argc >= 1);
+  for (k = 0; k < sizeof(plain) / sizeof(plain[0]); k++) {
+    snprintf(path, sizeof(path), "%s/%s", argv[0], plain[k]);
+    st_put_file(path, hts_span_of(canary));
+  }
+  snprintf(path, sizeof(path), "%s/hts-post7", argv[0]);
+  ST_CHECK(err, st_mkdir_at(path, strlen(path), "postfilename"));
+  snprintf(path, sizeof(path), "%s/hts-post0", argv[0]);
+  st_put_file(path, hts_span_of(post));
+
+  for (k = 0; k < sizeof(refused) / sizeof(refused[0]); k++) {
+    snprintf(fil, sizeof(fil), "/p?>postfile:%s/%s", argv[0], refused[k]);
+    if (st_postname_send(opt, fil, &r, HTS_BUF(wire)) != -1 ||
+        r.soc != INVALID_SOCKET || strcmp(r.msg, "Post file refused") != 0 ||
+        wire[0] != '\0') {
+      printf("postfilename: %s was not refused (wire \"%s\")\n", refused[k],
+             wire);
+      err = 1;
+    }
+  }
+
+  /* an allowed name that is missing or has no request line fails too */
+  snprintf(path, sizeof(path), "%s/hts-post5", argv[0]);
+  st_put_file(path, hts_span_of("garbage\n"));
+  {
+    static const char *const unreadable[] = {"hts-post99", "hts-post5"};
+
+    for (k = 0; k < sizeof(unreadable) / sizeof(unreadable[0]); k++) {
+      snprintf(fil, sizeof(fil), "/p?>postfile:%s/%s", argv[0], unreadable[k]);
+      if (st_postname_send(opt, fil, &r, HTS_BUF(wire)) != -1 ||
+          r.soc != INVALID_SOCKET ||
+          strcmp(r.msg, "Post file unreadable") != 0 || wire[0] != '\0') {
+        printf("postfilename: %s did not fail (wire \"%s\")\n", unreadable[k],
+               wire);
+        err = 1;
+      }
+    }
+  }
+
+  /* the catch-url name, plain and percent-encoded, still goes out */
+  {
+    static const char *const sent[] = {"hts-post0", "hts-p%6fst%30"};
+
+    for (k = 0; k < sizeof(sent) / sizeof(sent[0]); k++) {
+      snprintf(fil, sizeof(fil), "/p?>postfile:%s/%s", argv[0], sent[k]);
+      if (st_postname_send(opt, fil, &r, HTS_BUF(wire)) != 0 ||
+          strncmp(wire, "POST /echo HTTP/1.0\r\n", 21) != 0 ||
+          strstr(wire, "X-Post: catch") == NULL ||
+          strstr(wire, "q=1") == NULL) {
+        printf("postfilename: %s not sent (wire \"%s\")\n", sent[k], wire);
+        err = 1;
+      }
+    }
+  }
+
+  /* >post: carries its body inline and reads no file */
+  if (st_postname_send(opt, "/p?>post:a=1&b=2", &r, HTS_BUF(wire)) != 0 ||
+      strncmp(wire, "POST /p", 7) != 0 ||
+      strstr(wire, "Content-length: 7\r\n") == NULL ||
+      strcmp(wire + strlen(wire) - 7, "a=1&b=2") != 0) {
+    printf("postfilename: >post: not sent (wire \"%s\")\n", wire);
+    err = 1;
+  }
+  return st_verdict("postfilename self-test", err);
 #else
   (void) opt;
   (void) argc;
@@ -4188,6 +4307,9 @@ const struct selftest_entry selftests_back[] = {
      st_reqstrings},
     {"postfilewire", "<dir>",
      "a >postfile: request clips one byte short of its block", st_postfilewire},
+    {"postfilename", "<dir>",
+     ">postfile: sends only the hts-post<N> files --catchurl writes",
+     st_postfilename},
     {"busyscans", "<dir>",
      "each slot-table scan reaches every slot in use, up to the last one",
      st_busyscans},

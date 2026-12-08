@@ -111,8 +111,9 @@ request() {
         on { sub(/\r$/, ""); print }' "$wire"
 }
 postfile() { # postfile NAME LINE: a postfile whose request line is LINE
-    printf '%s\r\nX-Tabs: 1\r\n\r\n' "$2" >"$tmp/$1.txt"
-    echo "http://127.0.0.1:$port/$1.html?>postfile:$(nativepath "$tmp/$1.txt")"
+    mkdir -p "$tmp/$1"
+    printf '%s\r\nX-Tabs: 1\r\n\r\n' "$2" >"$tmp/$1/hts-post0"
+    echo "http://127.0.0.1:$port/$1.html?>postfile:$(nativepath "$tmp/$1/hts-post0")"
 }
 # 999 bytes fill the buffer exactly, and 1500 overflow it
 pad999=$(repeat_chars $((999 - 22)) a)
@@ -123,8 +124,8 @@ urls=(
     "$(postfile long999 "GET /long999 HTTP/1.0 $pad999")"
     "$(postfile long1500 "GET /long1500 HTTP/1.0 ${pad1500}zztail1500")"
 )
-test "$(wc -c <"$tmp/long999.txt")" -eq $((999 + 15)) || fail "bad 999 fixture"
-test "$(wc -c <"$tmp/long1500.txt")" -eq $((1500 + 15)) || fail "bad 1500 fixture"
+test "$(wc -c <"$tmp/long999/hts-post0")" -eq $((999 + 15)) || fail "bad 999 fixture"
+test "$(wc -c <"$tmp/long1500/hts-post0")" -eq $((1500 + 15)) || fail "bad 1500 fixture"
 rc=0
 run_with_timeout 120 "$bin" "${urls[@]}" -O "$tmp/pf" --robots=0 --retries=0 \
     -c1 --quiet -%v0 >/dev/null 2>&1 || rc=$?

@@ -26,7 +26,7 @@ cleanup_push cleanup
 # nothing goes out. This is the shape that leaks. It ends without the blank line
 # that closes a header block, as a stolen file generally would, so the server
 # reads it to its own timeout rather than to a terminator.
-secret=$tmpdir/secret.txt
+secret=$tmpdir/hts-post1
 printf 'GET /stolen HTTP/1.0\r\nX-Secret: %s\r\n' "$MARKER" >"$secret"
 
 wire=$tmpdir/wire
