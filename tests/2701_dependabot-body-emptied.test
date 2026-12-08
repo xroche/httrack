@@ -1,0 +1,28 @@
+#!/bin/bash
+#
+# A squash merge takes the PR body as the commit message, so every Dependabot
+# PR must lose its HTML body, including the vcpkg ones a human merges.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+top=${abs_top_srcdir:-$(cd "$testdir/.." && pwd)}
+wf="$top/.github/workflows/dependabot-body.yml"
+
+if ! test -r "$wf"; then
+    test -d "$top/.github" && fail "$wf is gone but $top/.github is not"
+    skip "no .github under $top (dist tarball), so the audit has nothing to read"
+fi
+
+grep -qx '    types: \[opened, reopened, synchronize, edited\]' "$wf" ||
+    fail "$wf misses an event that can bring Dependabot's body back"
+if grep -q 'head.ref' "$wf"; then
+    fail "$wf filters on the branch, so some ecosystem keeps its HTML body"
+fi
+grep -qx '  pull-requests: write' "$wf" || fail "$wf cannot edit the pull request"
+grep -qxF "      && github.event.pull_request.user.login == 'dependabot[bot]'" "$wf" ||
+    fail "$wf no longer runs for Dependabot pull requests"
+grep -qF -- '-f body= >/dev/null' "$wf" ||
+    fail "$wf no longer empties the body"
