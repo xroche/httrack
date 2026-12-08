@@ -16,6 +16,9 @@ if ! test -r "$wf"; then
     skip "no .github under $top (dist tarball), so the audit has nothing to read"
 fi
 
+# GitHub refuses pull_request_target on public repos, so such a run never starts.
+grep -qx 'on: pull_request' "$wf" || fail "$wf does not trigger on pull_request"
+
 # The gate's condition is a folded scalar, so read the lines indented under it.
 cond=$(awk '/^    if: >-$/ {inif=1; next} inif && /^      / {print; next} inif {exit}' "$wf")
 [ -n "$cond" ] || fail "could not read the auto-merge condition out of $wf"
