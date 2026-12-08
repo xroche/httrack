@@ -58,9 +58,17 @@ typedef struct lien_adrfilsave lien_adrfilsave;
 
 #include "htslib.h"
 
+/* Resolve a link found on page origin_adr/origin_fil into adrfil: 0 ok, -1
+   error, -2 unsupported. A file:// result needs a file:// page, or is -1. */
 HTS_CHECK_RESULT int ident_url_relatif(const char *lien, const char *origin_adr,
                                        const char *origin_fil,
                                        lien_adrfil *const adrfil);
+/* Same as ident_url_relatif(), for a link on the start page: a typed file://
+   URL resolves even though the start page is not itself a local file. */
+HTS_CHECK_RESULT int ident_url_relatif_start(const char *lien,
+                                             const char *origin_adr,
+                                             const char *origin_fil,
+                                             lien_adrfil *const adrfil);
 /* Bounded substring search over data that may hold NUL bytes; NULL if absent.
  */
 HTS_CHECK_RESULT const char *hts_memstr(hts_span hay, hts_span needle);

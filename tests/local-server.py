@@ -3350,6 +3350,42 @@ class Handler(SimpleHTTPRequestHandler):
     def route_redir_target(self):
         self.send_raw(b"<html><body>redirect target</body></html>\n", "text/html")
 
+    # Links and redirects to a local file (FILELINK_CANARY, an absolute POSIX
+    # path) in every spelling the parser decodes: none may be followed.
+    def route_filelink(self):
+        name = urlsplit(self.path).path[len("/filelink/") :]
+        canary = os.environ.get("FILELINK_CANARY", "/nonexistent")
+        bs = canary.replace("/", "\\")
+        if name == "index.html":
+            links = [
+                "file://" + canary,
+                "FILE://" + canary,
+                "http://file://" + canary,
+                "//file://" + canary,
+                "http://fil&#101;://" + canary,
+                "http://%66ile://" + canary,
+                "file:\\\\" + bs,
+                "http:\\\\file:\\\\" + bs,
+                "redir1.gif",
+                "redir2.gif",
+            ]
+            body = "".join('<img src="%s"><a href="%s">x</a>\n' % (u, u) for u in links)
+            body += '<link rel="stylesheet" href="style.css"><img src="ok.gif">\n'
+            self.send_html(body)
+        elif name == "style.css":
+            css = "a { background: url(file://%s) }\n" % canary
+            self.send_raw(css.encode(), "text/css")
+        elif name in ("redir1.gif", "redir2.gif"):
+            self.send_response(302, "Found")
+            prefix = "file://" if name == "redir1.gif" else "http://file://"
+            self.send_header("Location", prefix + canary)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif name == "ok.gif":
+            self.send_raw(b"GIF89a filelink-ok", "image/gif")
+        else:
+            self.send_error(404)
+
     # A Location past the header-line read buffer (#1291): the engine only ever
     # sees a cut value, so it must drop the header rather than follow a target
     # this server never named.
@@ -5517,6 +5553,9 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path.startswith("/big/"):
             self.route_big()
+            return True
+        if path.startswith("/filelink/"):
+            self.route_filelink()
             return True
         if path.startswith("/foreign/"):
             self.route_foreign()

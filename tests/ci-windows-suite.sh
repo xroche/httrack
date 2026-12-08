@@ -333,6 +333,7 @@ ci_suite_heartbeat() {
 # native binary reads as a plain file.
 # zipclose-diskfull caps the file size with ulimit -f, which Windows lacks.
 # local-sandbox needs Landlock or unveil, which Windows lacks.
+# local-file-links serves a page linking a POSIX path.
 expected_skips_msys="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test
@@ -395,6 +396,7 @@ expected_skips_msys="01_engine-usercommand.test
 2371_local-syscall-trim.test
 2542_engine-postfile-wire.test
 2664_local-sandbox.test
+2699_local-file-links.test
 2700_engine-postfile-name.test"
 
 # This list comes from windows-build run 33927128153 and is written out, so a
@@ -430,6 +432,7 @@ expected_skips_msys="01_engine-usercommand.test
 # engine-abi-check builds a front end against the automake build tree too.
 # zipclose-diskfull caps the file size with ulimit -f, which Windows lacks.
 # local-sandbox needs Landlock or unveil, which Windows lacks.
+# local-file-links serves a page linking a POSIX path.
 expected_skips_wsl2="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test
@@ -493,6 +496,7 @@ expected_skips_wsl2="01_engine-usercommand.test
 2371_local-syscall-trim.test
 2542_engine-postfile-wire.test
 2664_local-sandbox.test
+2699_local-file-links.test
 2700_engine-postfile-name.test"
 
 # Sets ci_skip_list to the pinned skip set for backend $1, failing loudly if

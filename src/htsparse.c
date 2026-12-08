@@ -3549,7 +3549,8 @@ capture_link(parse_state *const ps, const parse_link *const lk,
             url_nologin(opt, lien),
             adr_nologin(opt, heap_relative_adr(opt, ptr, from_parent)),
             heap_relative_fil(opt, ptr, from_parent));
-        if ((reponse = ident_url_relatif(
+        // the start page (ptr 0) holds the typed URLs, which may be local
+        if ((reponse = (ptr == 0 ? ident_url_relatif_start : ident_url_relatif)(
                  lien, heap_relative_adr(opt, ptr, from_parent),
                  heap_relative_fil(opt, ptr, from_parent), &afs.af)) < 0) {
           afs.af.adr[0] = '\0'; // erreur
