@@ -36,6 +36,7 @@ Please visit our Website: http://www.httrack.com
 
 #ifndef _WIN32
 #include <fcntl.h>
+#include <pthread.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -130,6 +131,24 @@ static void probe_exec(void) {
   printf("exec: %s\n",
          WIFEXITED(status) && WEXITSTATUS(status) == 0 ? "ok" : "denied");
 }
+
+static void *read_confined_by(void *arg) {
+  *(const char **) arg = hts_sandbox_confined_by();
+  return NULL;
+}
+
+/* Prints whether this thread and another one see msg as the sandbox. */
+static void probe_confined_by(const char *msg) {
+  const char *other = "?";
+  pthread_t t;
+
+  printf("confined-by: %s\n",
+         strcmp(hts_sandbox_confined_by(), msg) == 0 ? "same" : "other");
+  if (pthread_create(&t, NULL, read_confined_by, &other) != 0 ||
+      pthread_join(t, NULL) != 0)
+    other = "?";
+  printf("confined-by-thread: %s\n", *other == '\0' ? "none" : "some");
+}
 #endif
 
 /* -#test=sandbox <writes|noexec|exec> <allowed> <other>: confine a child
@@ -185,6 +204,7 @@ static int st_sandbox(httrackp *opt, int argc, char **argv) {
       break;
     }
     printf("sandbox: applied: %s\n", msg);
+    probe_confined_by(msg);
     probe_write("write-allowed", argv[1], "probe");
     probe_write("write-nested", sub, "probe");
     probe_write("write-other", argv[2], "probe");

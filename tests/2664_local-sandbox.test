@@ -41,7 +41,9 @@ for mode in writes noexec exec; do
     exec_want=ok read_want=ok
     test "$mode" = writes || read_want=denied
     test "$mode" != noexec || exec_want=denied
-    assert_eq "write-allowed: ok
+    assert_eq "confined-by: same
+confined-by-thread: none
+write-allowed: ok
 write-nested: ok
 write-other: denied
 write-readonly: denied
@@ -116,7 +118,7 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --found 'simple/basic.html' \
     httrack 'BASEURL/simple/basic.html' -z --sandbox-read "$work/other/ro"
 
 bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --found 'simple/basic.html' \
-    --log-not-found "$confined" --log-not-found ', confined by ' \
+    --log-not-found "$confined" \
     httrack 'BASEURL/simple/basic.html' -z --sandbox=0
 
 # OpenBSD drops unveil for a program it starts, so only Landlock confines -V.

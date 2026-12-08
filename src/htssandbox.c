@@ -38,6 +38,7 @@ Please visit our Website: http://www.httrack.com
 #include "htssandbox.h"
 #include "htssafe.h"
 #include "htslib.h"
+#include "htsthread.h"
 
 #include <errno.h>
 #include <stdlib.h>
@@ -661,8 +662,8 @@ hts_boolean hts_sandbox_supported(hts_buf msg) {
   return sandbox_supported_os(msg);
 }
 
-/* Written once, on the main thread, before any crawl thread starts. */
-static char confined_by[64];
+/* Per thread, because Landlock confines only the thread that applied it. */
+static HTS_THREAD_LOCAL char confined_by[64];
 
 const char *hts_sandbox_confined_by(void) { return confined_by; }
 

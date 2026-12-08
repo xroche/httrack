@@ -99,8 +99,7 @@ HTS_CHECK_RESULT hts_boolean hts_sandbox_supported(hts_buf msg);
 HTS_CHECK_RESULT hts_sandbox_result
 hts_sandbox_apply(const hts_sandbox_policy *p, hts_buf msg);
 
-/* Names what confines this process, such as "Landlock ABI 6", or returns ""
-   when hts_sandbox_apply() never confined it. */
+/* Names the sandbox this thread applied, e.g. "Landlock ABI 6", or "". */
 const char *hts_sandbox_confined_by(void);
 
 #endif
