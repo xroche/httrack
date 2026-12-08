@@ -661,7 +661,13 @@ hts_boolean hts_sandbox_supported(hts_buf msg) {
   return sandbox_supported_os(msg);
 }
 
+/* Written once, on the main thread, before any crawl thread starts. */
+static char confined_by[64];
+
+const char *hts_sandbox_confined_by(void) { return confined_by; }
+
 hts_sandbox_result hts_sandbox_apply(const hts_sandbox_policy *p, hts_buf msg) {
+  hts_sandbox_result r;
   size_t i;
 
   hts_buf_cpy(msg, "");
@@ -676,5 +682,8 @@ hts_sandbox_result hts_sandbox_apply(const hts_sandbox_policy *p, hts_buf msg) {
       return HTS_SANDBOX_UNSUPPORTED;
     }
   }
-  return sandbox_apply_os(p, msg);
+  r = sandbox_apply_os(p, msg);
+  if (r == HTS_SANDBOX_APPLIED)
+    strclipbuff(confined_by, sizeof(confined_by), msg.p);
+  return r;
 }

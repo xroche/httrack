@@ -99,23 +99,24 @@ done
 
 canary="$work/other/pwned"
 confined='sandbox: the crawl is confined by'
+summary='mirror complete in .*, confined by (Landlock ABI [0-9]+|unveil)'
 # The crawls write outside /tmp, so only the engine's own grants let them.
 export TMPDIR="$work/crawl"
 # Without --sandbox, -V turns the sandbox off.
 bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --found 'simple/basic.html' \
-    --log-not-found "$confined" \
+    --log-not-found "$confined" --log-not-found ', confined by ' \
     httrack 'BASEURL/simple/basic.html' -z -V "touch $canary"
 assert_file "$canary" "-V without --sandbox"
 rm -f "$canary"
 
 # The default with a read rule, which it does not enforce.
 bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --found 'simple/basic.html' \
-    --cookie 'session=opensesame' --log-found "$confined" \
+    --cookie 'session=opensesame' --log-found "$confined" --log-found "$summary" \
     --log-not-found 'Cookies: could not' \
     httrack 'BASEURL/simple/basic.html' -z --sandbox-read "$work/other/ro"
 
 bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --found 'simple/basic.html' \
-    --log-not-found "$confined" \
+    --log-not-found "$confined" --log-not-found ', confined by ' \
     httrack 'BASEURL/simple/basic.html' -z --sandbox=0
 
 # OpenBSD drops unveil for a program it starts, so only Landlock confines -V.

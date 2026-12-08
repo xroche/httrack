@@ -36,6 +36,7 @@ Please visit our Website: http://www.httrack.com
 
 /* File defs */
 #include "htscore.h"
+#include "htssandbox.h"
 #include "htsbundle.h"
 
 #include "htssitemap.h"
@@ -1687,6 +1688,9 @@ static void mirror_log_summary(httrackp *opt, hts_boolean aborted,
     slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed,
                          ", %d.%d requests per connection", rq / 10, rq % 10);
   }
+  if (*hts_sandbox_confined_by() != '\0')
+    slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed,
+                         ", confined by %s", hts_sandbox_confined_by());
   slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed, LF);
   if (error)
     slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed,
