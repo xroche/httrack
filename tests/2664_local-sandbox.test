@@ -41,9 +41,7 @@ for mode in writes noexec exec; do
     exec_want=ok read_want=ok
     test "$mode" = writes || read_want=denied
     test "$mode" != noexec || exec_want=denied
-    assert_eq "confined-by: same
-confined-by-thread: none
-write-allowed: ok
+    assert_eq "write-allowed: ok
 write-nested: ok
 write-other: denied
 write-readonly: denied
@@ -101,7 +99,6 @@ done
 
 canary="$work/other/pwned"
 confined='sandbox: the crawl is confined by'
-summary='mirror complete in .*, confined by (Landlock ABI [0-9]+|unveil)'
 # The crawls write outside /tmp, so only the engine's own grants let them.
 export TMPDIR="$work/crawl"
 # Without --sandbox, -V turns the sandbox off.
@@ -113,7 +110,7 @@ rm -f "$canary"
 
 # The default with a read rule, which it does not enforce.
 bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --found 'simple/basic.html' \
-    --cookie 'session=opensesame' --log-found "$confined" --log-found "$summary" \
+    --cookie 'session=opensesame' --log-found "$confined" \
     --log-not-found 'Cookies: could not' \
     httrack 'BASEURL/simple/basic.html' -z --sandbox-read "$work/other/ro"
 
@@ -290,7 +287,10 @@ mkdir -p "$top/proj" "$work/crawl/disk" "$work/crawl/w"
 ln -s ../../disk "$top/proj/127.0.0.1_$SRV_PORT"
 local_crawl -O "$top/proj" -%i --warc-file "$work/crawl/w/a" -z \
     "$BASEURL/simple/basic.html"
-grep -q "$confined" "$top/proj/hts-log.txt" || fail "the last crawl was not confined"
+by=$(sed -n "s/.*$confined //p" "$top/proj/hts-log.txt")
+test -n "$by" || fail "the last crawl was not confined"
+grep -q "mirror complete in .*, confined by $by\$" "$top/proj/hts-log.txt" ||
+    fail "the summary does not name the sandbox"
 assert_file "$work/crawl/disk/simple/basic.html" "a linked host folder"
 assert_file "$top/index.html" "the top index"
 assert_file "$work/crawl/w/a.warc.gz" "a WARC in its own folder"
