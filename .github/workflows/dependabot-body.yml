@@ -1,0 +1,35 @@
+# A squash merge takes the PR body as the commit message, and Dependabot's body is HTML.
+name: Dependabot PR body
+
+on:
+  pull_request:
+    # edited: Dependabot writes its body again when it rebases.
+    types: [opened, reopened, synchronize, edited]
+
+concurrency:
+  group: dependabot-body-${{ github.event.pull_request.number }}
+
+permissions:
+  pull-requests: write
+
+jobs:
+  body:
+    name: Move the release notes to a comment
+    # Every ecosystem, vcpkg included, because a human merges those.
+    if: >-
+      github.repository == 'xroche/httrack'
+      && github.event.pull_request.user.login == 'dependabot[bot]'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Empty the body
+        run: |
+          set -euo pipefail
+          pr="repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER"
+          body=$(gh api "$pr" -q '.body // ""')
+          [ -n "$body" ] || exit 0
+          printf '%s\n' "$body" | gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@- >/dev/null
+          gh api -X PATCH "$pr" -f body= >/dev/null
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
