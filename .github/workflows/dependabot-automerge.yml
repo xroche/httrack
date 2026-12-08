@@ -1,12 +1,11 @@
 # CI already validates every pin dependabot bumps here, so auto-merge only saves the manual click.
 name: Dependabot auto-merge
 
-# pull_request_target, because a dependabot pull_request gets a read-only token.
-# Nothing from the PR is checked out or run, so the writable token stays safe.
-on: pull_request_target
+# GitHub now blocks pull_request_target on public repos, and the permissions below
+# do apply to a dependabot pull_request. A fork's pull_request stays read-only.
+on: pull_request
 
 concurrency:
-  # Keyed per PR: github.ref is the base branch on pull_request_target, so one group would hold them all.
   group: dependabot-automerge-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
