@@ -21,5 +21,8 @@ grep -qx '    types: \[opened, reopened, synchronize, edited\]' "$wf" ||
 if grep -q 'head.ref' "$wf"; then
     fail "$wf filters on the branch, so some ecosystem keeps its HTML body"
 fi
+grep -qx '  pull-requests: write' "$wf" || fail "$wf cannot edit the pull request"
+grep -qxF "      && github.event.pull_request.user.login == 'dependabot[bot]'" "$wf" ||
+    fail "$wf no longer runs for Dependabot pull requests"
 grep -qF -- '-f body= >/dev/null' "$wf" ||
     fail "$wf no longer empties the body"

@@ -16,9 +16,11 @@ jobs:
   body:
     name: Move the release notes to a comment
     # Every ecosystem, vcpkg included, because a human merges those.
+    # The actor check leaves a body a maintainer wrote alone.
     if: >-
       github.repository == 'xroche/httrack'
       && github.event.pull_request.user.login == 'dependabot[bot]'
+      && github.actor == 'dependabot[bot]'
       && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     steps:
@@ -28,7 +30,7 @@ jobs:
           pr="repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER"
           body=$(gh api "$pr" -q '.body // ""')
           [ -n "$body" ] || exit 0
-          printf '%s\n' "$body" | gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@- >/dev/null
+          printf '%s' "$body" | gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@- >/dev/null
           gh api -X PATCH "$pr" -f body= >/dev/null
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
