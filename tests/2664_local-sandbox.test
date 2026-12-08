@@ -103,7 +103,7 @@ confined='sandbox: the crawl is confined by'
 export TMPDIR="$work/crawl"
 # Without --sandbox, -V turns the sandbox off.
 bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --found 'simple/basic.html' \
-    --log-not-found "$confined" \
+    --log-not-found "$confined" --log-not-found ', confined by ' \
     httrack 'BASEURL/simple/basic.html' -z -V "touch $canary"
 assert_file "$canary" "-V without --sandbox"
 rm -f "$canary"
@@ -287,7 +287,10 @@ mkdir -p "$top/proj" "$work/crawl/disk" "$work/crawl/w"
 ln -s ../../disk "$top/proj/127.0.0.1_$SRV_PORT"
 local_crawl -O "$top/proj" -%i --warc-file "$work/crawl/w/a" -z \
     "$BASEURL/simple/basic.html"
-grep -q "$confined" "$top/proj/hts-log.txt" || fail "the last crawl was not confined"
+by=$(sed -n "s/.*$confined //p" "$top/proj/hts-log.txt")
+test -n "$by" || fail "the last crawl was not confined"
+grep -q "mirror complete in .*, confined by $by\$" "$top/proj/hts-log.txt" ||
+    fail "the summary does not name the sandbox"
 assert_file "$work/crawl/disk/simple/basic.html" "a linked host folder"
 assert_file "$top/index.html" "the top index"
 assert_file "$work/crawl/w/a.warc.gz" "a WARC in its own folder"
