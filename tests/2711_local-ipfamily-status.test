@@ -28,6 +28,9 @@ crawl() {
     local_crawl --log "${dir}.out" -O "${dir}" \
         -r1 -c1 --robots=0 --timeout=5 --retries=0 -q -Z "${@:2}" || true
     test -r "${dir}/hts-log.txt" || fail "$1: no hts-log.txt: $(<"${dir}.out")"
+    # a crawl that wrote nothing has no final status, so an empty line is vacuous
+    command grep -q "^HTTrack Website Copier/" "${dir}/hts-log.txt" ||
+        fail_dump "$1: no final status" "${dir}/hts-log.txt"
     command grep -E '^\(IPv' "${dir}/hts-log.txt" || true
 }
 
@@ -42,9 +45,9 @@ test "${got}" = "(IPv4 crawl)" || fail "-@i4: [${got}]"
 # The proxy's family says nothing about the site, so it is not counted.
 got=$(crawl proxy "http://site.test${page}" -@i4 -P "127.0.0.1:${p4}")
 test -z "${got}" || fail "a proxied connection was counted: ${got}"
-# site.test has no address, so only the proxy can have answered this 404
-command grep -q '(404) at link site.test' "${tmpdir}/proxy/hts-log.txt" ||
-    fail_dump "the crawl never reached the proxy" "${tmpdir}/proxy/hts-log.txt"
+# site.test has no address, so only the proxy can have served it
+test -s "${tmpdir}/proxy/site.test/simple/basic.html" ||
+    fail_dump "the page did not come through the proxy" "${tmpdir}/proxy/hts-log.txt"
 
 python_bindable() {
     "${SRV_PYTHON}" -c 'import socket; socket.socket(socket.AF_INET6).bind(("::1", 0))' \

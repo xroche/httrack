@@ -5640,7 +5640,14 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         return False
 
+    # A proxy is sent the absolute form, so this server can stand in for one.
+    def origin_form(self):
+        m = re.match(r"https?://[^/]*(/.*)?$", self.path)
+        if m:
+            self.path = m.group(1) or "/"
+
     def do_GET(self):
+        self.origin_form()
         # Before reject_fragment(), so an unescaped '#' still shows up recorded.
         if self.path.startswith("/charref/"):
             self.record_charref()
@@ -5650,6 +5657,7 @@ class Handler(SimpleHTTPRequestHandler):
             super().do_GET()
 
     def do_HEAD(self):
+        self.origin_form()
         if self.reject_fragment():
             return
         if not self.dispatch():
