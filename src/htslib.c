@@ -5524,6 +5524,9 @@ HTSEXT_API int hts_init(void) {
 
   /* Before any thread reads the verdict */
   hts_mptcp_probe();
+  /* Test hook: read header lines byte by byte, as when peeking is unsafe */
+  if (getenv("HTTRACK_DEBUG_NO_PEEK") != NULL)
+    hts_peek_force_off(HTS_TRUE);
   hts_psl_init();
 
   /* Ensure external modules are loaded */

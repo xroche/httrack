@@ -2862,37 +2862,6 @@ static void back_open(httrackp *opt, struct_back *sback, const int p) {
   }
 }
 
-/* Reopen slot i on a fresh connection when its kept-alive socket died before
-   any response byte. A server may close an idle connection at any time, so
-   this is no error and spends no retry. Returns HTS_FALSE, leaving the slot
-   alone, when the socket was not reused or the request is a POST, which must
-   not be sent twice. */
-static hts_boolean back_reconnect_reused(httrackp *opt, struct_back *sback,
-                                         int i) {
-  lien_back *const back = sback->lnk;
-  hts_connect_fallback *const cf = &sback->connect_fallback[i];
-
-  if (!cf->reused || strstr(back[i].url_fil, POSTTOK) != NULL)
-    return HTS_FALSE;
-  hts_log_print(opt, LOG_DEBUG,
-                "(Keep-Alive): live socket #%d closed before answering %s%s, "
-                "reconnecting",
-                back[i].r.debugid, adr_nologin(opt, back[i].url_adr),
-                back[i].url_fil);
-  deletehttp(&back[i].r);
-  back[i].r.keep_alive = HTS_FALSE;
-  back[i].r.statuscode = STATUSCODE_INVALID;
-  back[i].r.msg[0] = '\0';
-  cf->reused = HTS_FALSE;
-  cf->addr_index = 0;
-  cf->addr_count = -1;
-  cf->addr_first = 0;
-  if (back[i].timeout > 0)
-    back_timeout_refresh(sback, i);
-  back_open(opt, sback, i);
-  return HTS_TRUE;
-}
-
 /* Park slot p in STATUS_WAIT_DNS while a worker resolves the host it will
    connect to, so other slots go on. HTS_FALSE when the DNS cache answers or
    no worker starts, and the caller connects at once. */
@@ -2923,6 +2892,39 @@ static hts_boolean back_dns_defer(httrackp *opt, struct_back *sback,
       opt->timeout > 0 ? hts_mono_add_s(hts_mono_now(), opt->timeout)
                        : hts_mono_never();
   back[p].status = STATUS_WAIT_DNS;
+  return HTS_TRUE;
+}
+
+/* Reopen slot i on a fresh connection when its kept-alive socket died before
+   any answer byte. A server may close an idle connection at any time, so this
+   is no error and spends no retry. A POST is never sent twice. */
+static hts_boolean back_reconnect_reused(httrackp *opt, struct_back *sback,
+                                         int i) {
+  lien_back *const back = sback->lnk;
+  hts_connect_fallback *const cf = &sback->connect_fallback[i];
+
+  /* r.size counts header bytes a failed read may have kept */
+  if (!cf->reused || back[i].r.size > 0 ||
+      strstr(back[i].url_fil, POSTTOK) != NULL)
+    return HTS_FALSE;
+  hts_log_print(opt, LOG_DEBUG,
+                "(Keep-Alive): live socket #%d closed before answering %s%s, "
+                "reconnecting",
+                back[i].r.debugid, adr_nologin(opt, back[i].url_adr),
+                back[i].url_fil);
+  deletehttp(&back[i].r);
+  deleteaddr(&back[i].r);
+  back[i].r.keep_alive = HTS_FALSE;
+  back[i].r.statuscode = STATUSCODE_INVALID;
+  back[i].r.msg[0] = '\0';
+  cf->reused = HTS_FALSE;
+  cf->addr_index = 0;
+  cf->addr_count = -1;
+  cf->addr_first = 0;
+  if (back[i].timeout > 0)
+    back_timeout_refresh(sback, i);
+  if (!back_dns_defer(opt, sback, i))
+    back_open(opt, sback, i);
   return HTS_TRUE;
 }
 
