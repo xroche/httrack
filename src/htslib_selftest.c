@@ -3445,6 +3445,7 @@ static int st_sighandlers(httrackp *opt, int argc, char **argv) {
       {SIGCHLD, "SIGCHLD", NULL, HTS_FALSE, 0, 0},
       {SIGPIPE, "SIGPIPE", NULL, HTS_FALSE, 0, 0},
       {SIGTERM, "SIGTERM", "Exit requested to engine (signal ", HTS_TRUE, 0, 0},
+      {SIGHUP, "SIGHUP", "Exit requested to engine (signal ", HTS_TRUE, 0, 0},
       {SIGINT, "SIGINT",
        "** Finishing pending transfers.. press ^C again to cut them.",
        HTS_FALSE, 0, HTS_STOP_FINISH},
@@ -3485,6 +3486,9 @@ static int st_sighandlers(httrackp *opt, int argc, char **argv) {
       installed = signal(code, SIG_DFL);
       assertf(installed != SIG_ERR);
       assertf(signal(code, installed) == SIG_DFL);
+      /* under nohup, main() keeps SIGHUP ignored on purpose */
+      if (code == SIGHUP && installed == SIG_IGN)
+        break;
       if (installed == SIG_DFL || installed == SIG_IGN) {
         printf("  FAIL: %s carries no handler to exercise\n", cases[i].name);
         err = 1;
@@ -3506,8 +3510,8 @@ static int st_sighandlers(httrackp *opt, int argc, char **argv) {
         err = 1;
       }
       /* and it still did its job */
-      if (code == SIGTERM && opt->state.exit_xh != 1) {
-        printf("  FAIL: SIGTERM did not ask the engine to exit\n");
+      if ((code == SIGTERM || code == SIGHUP) && opt->state.exit_xh != 1) {
+        printf("  FAIL: %s did not ask the engine to exit\n", cases[i].name);
         err = 1;
       }
       if (code == SIGINT && opt->state.stop != cases[i].stop_after) {

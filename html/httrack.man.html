@@ -2502,14 +2502,13 @@ status.</p> </td></tr>
 operation it asked for failed. No mirror ran.</p></td></tr>
 </table>
 
-<p style="margin-left:9%;">130, 143</p>
+<p style="margin-left:9%;">128 + signal</p>
 
-<p style="margin-left:18%;">A third &#710;C (130) or a
-second <b>SIGTERM</b> (143) quit at once, with no clean
-stop. The cache may lack the last transfers, so a
-<i>--continue</i> can fetch them again. The first two
-&#710;C, one <b>SIGTERM</b> and one <b>SIGHUP</b> each end
-the mirror cleanly, with status 0.</p>
+<p style="margin-left:18%;"><b>httrack</b> quit at once,
+with no clean stop: a third ^C (130), a ^C outside a mirror
+(130), or a second <b>SIGHUP</b> (129), <b>SIGTERM</b> (143)
+or Windows Ctrl-Break (149). The cache may lack the last
+transfers, so a <i>--continue</i> can fetch them again.</p>
 
 <h2>FILES
 <a name="FILES"></a>

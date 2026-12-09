@@ -569,17 +569,14 @@ kept. An abort (3) or a refused command line wins over this status.
 .IP "1, 255"
 .B httrack
 refused the command line, or a cache operation it asked for failed. No mirror ran.
-.IP "130, 143"
-A third ^C (130) or a second
-.B SIGTERM
-(143) quit at once, with no clean stop. The cache may lack the last transfers,
-so a
+.IP "128 + signal"
+.B httrack
+quit at once, with no clean stop: a third \(haC (130), a \(haC outside a mirror
+(130), or a second
+.BR SIGHUP " (129), " SIGTERM
+(143) or Windows Ctrl-Break (149). The cache may lack the last transfers, so a
 .I \-\-continue
-can fetch them again. The first two ^C, one
-.B SIGTERM
-and one
-.B SIGHUP
-each end the mirror cleanly, with status 0.
+can fetch them again.
 .SH FILES
 .I /etc/httrack.conf
 .RS

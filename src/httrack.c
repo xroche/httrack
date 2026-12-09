@@ -70,7 +70,6 @@ static int linput(FILE *fp, hts_buf s);
 #ifdef _WIN32
 #include <io.h>    /* _isatty, _setmode */
 #include <fcntl.h> /* _O_BINARY */
-#include <windows.h> /* SetConsoleCtrlHandler */
 #endif
 /* END specific definitions */
 
@@ -619,8 +618,7 @@ static void sig_ignore(int code) { // ignore the signal
 
 static void sig_term(int code) { // quit at once (never returns)
   SIG_PRINT_CODE(SIG_FD_ERR, "\nProgram terminated (signal ", code);
-  /* exit() runs OpenSSL's teardown, which can deadlock on a held malloc lock.
-     128 + signal is how a shell reports a death by that signal. */
+  /* exit() runs OpenSSL's teardown, which can deadlock on a held malloc lock */
   _exit(128 + code);
 }
 
@@ -696,15 +694,15 @@ static void sig_doback(int blind) { // go to the background
 #endif
 
 #ifdef _WIN32
-/* Windows kills the process once this returns, so ask for the same clean end
-   as SIGTERM and give the teardown the few seconds a console close allows. */
+/* Windows ends the process when this returns, so give the teardown time. */
 static BOOL WINAPI console_close(DWORD type) {
-  if (type != CTRL_CLOSE_EVENT && type != CTRL_LOGOFF_EVENT &&
-      type != CTRL_SHUTDOWN_EVENT)
+  httrackp *const opt = global_opt;
+
+  if (type != CTRL_CLOSE_EVENT && type != CTRL_SHUTDOWN_EVENT)
     return FALSE;
-  if (global_opt == NULL || !global_opt->state._hts_in_mirror)
+  if (opt == NULL || !opt->state._hts_in_mirror)
     return FALSE;
-  hts_store_release_int(&global_opt->state.exit_xh, 1);
+  hts_store_release_int(&opt->state.exit_xh, 1);
   Sleep(4000);
   return TRUE;
 }
@@ -773,6 +771,15 @@ static void install_fatal_handler(int code) {
   signal(code, sig_fatal);
 }
 
+#ifndef _WIN32
+/* Was SIGHUP ignored when we started, as nohup leaves it? */
+static hts_boolean sighup_ignored(void) {
+  struct sigaction old;
+
+  return sigaction(SIGHUP, NULL, &old) == 0 && old.sa_handler == SIG_IGN;
+}
+#endif
+
 static void signal_handlers(void) {
   hts_backtrace_init();
   // the main thread keeps its alternate stack until exit
@@ -790,9 +797,8 @@ static void signal_handlers(void) {
   signal(SIGINT, sig_leave);    // ^C
   signal(SIGPIPE, sig_brpipe);  // broken pipe (write into non-opened socket)
   signal(SIGCHLD, sig_ignore);  // child change status
-  /* a closed terminal finishes like SIGTERM, unless nohup ignores it */
-  if (signal(SIGHUP, sig_finish) == SIG_IGN)
-    signal(SIGHUP, SIG_IGN);
+  if (!sighup_ignored())
+    signal(SIGHUP, sig_finish); // closed terminal, unless nohup ignores it
 #endif
 #ifdef SIGABRT
   install_fatal_handler(SIGABRT); // abort
