@@ -693,6 +693,10 @@ struct httrackp {
                          copy_htsopt skips it. Tail: ABI */
   void *stats_copy; /**< hts_get_stats_copy() copy, NULL until the engine's
                          first publish; copy_htsopt skips it. Tail: ABI */
+  int conn_ipv4;    /**< direct HTTP connections made over IPv4. Live state, so
+                         copy_htsopt must leave it alone. Tail: ABI */
+  int conn_ipv6;    /**< direct HTTP connections made over IPv6. Live state, so
+                         copy_htsopt must leave it alone. Tail: ABI */
 };
 
 /** Running statistics for a mirror. */

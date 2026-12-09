@@ -535,6 +535,8 @@ static int back_connect_next(httrackp *opt, struct_back *sback, int i,
     deletehttp(&back[i].r);
   }
   back[i].r.soc = soc;
+  // a fresh socket, even if the dead one was a reused keep-alive
+  back[i].r.keep_alive = HTS_FALSE;
   cf->addr_index = next + skipped;
   if (back[i].timeout > 0)
     back_timeout_refresh(sback, i);
@@ -4024,8 +4026,10 @@ static void back_wait_connect(back_wait_state *w, httrackp *opt,
 #if HTS_USEOPENSSL
         && back[i].r.ssl_con == NULL
 #endif
-    )
+    ) {
       hts_mptcp_account(opt, back[i].r.soc);
+      hts_ipfamily_account(opt, &back[i].r);
+    }
     w->busy_state = 1;
 
     // socks5: tunnel to the origin before anything is written, for http

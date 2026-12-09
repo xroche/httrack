@@ -1714,6 +1714,15 @@ static void mirror_log_summary(httrackp *opt, hts_boolean aborted,
                          "(Multipath TCP: %d HTTP connections negotiated it, "
                          "%d fell back to TCP)" LF,
                          opt->mptcp_connections, opt->mptcp_fallbacks);
+  {
+    char ipfamily[64];
+
+    hts_ipfamily_summary(HTS_BUF(ipfamily), opt->conn_ipv4, opt->conn_ipv6,
+                         IPV6_resolver == 1);
+    if (ipfamily[0] != '\0')
+      slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed, "%s" LF,
+                           ipfamily);
+  }
 
   // Log
   fprintf(opt->log, LF "%s", finalInfo);
@@ -1736,6 +1745,8 @@ static void mirror_run_reset(httrackp *opt) {
   opt->transport_failures = 0;
   opt->mptcp_connections = 0;
   opt->mptcp_fallbacks = 0;
+  opt->conn_ipv4 = 0;
+  opt->conn_ipv6 = 0;
   opt->upper_links_refused = HTS_FALSE;
   /* left over from a previous run */
   hts_addurl_free(hts_addfilter_take(opt));

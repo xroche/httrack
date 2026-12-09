@@ -45,9 +45,6 @@ Please visit our Website: http://www.httrack.com
 
 #if HTS_INET6 != 0
 
-/* IPV6_resolver: 0 = v4+v6, 1 = v4 only, 2 = v6 only (htscoremain -@i). */
-extern int IPV6_resolver;
-
 /* One scripted host: either a getaddrinfo error, or an ordered address list. */
 typedef struct mock_addr {
   int family;             /* AF_INET / AF_INET6 */
