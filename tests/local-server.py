@@ -2091,7 +2091,7 @@ class Handler(SimpleHTTPRequestHandler):
             '\t<a href="blob.pdf">pdf</a>\n' '\t<a href="real.html">real</a>\n'
         )
 
-    # Aborting after the header keeps httrack's "bytes received" far below 1 MB.
+    # Aborting after the header keeps the received size far below 1 MB.
     MIMEX_BLOB = b"%PDF-1.4\n" + b"\x00" * (1024 * 1024)
 
     def route_mimex_blob(self):

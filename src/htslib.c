@@ -2602,18 +2602,116 @@ void hts_ipfamily_summary(hts_buf out, int v4, int v6, hts_boolean v4_only) {
   if (v4 < 0 || v6 < 0 || v6 > INT_MAX - v4 || v4 + v6 == 0)
     return;
   if (v4 == 0) {
-    hts_buf_cpy_clip(out, "(IPv6 crawl)");
+    hts_buf_cpy_clip(out, "IPv6 only");
     return;
   }
   if (v6 == 0) {
     if (v4_only)
-      hts_buf_cpy_clip(out, "(IPv4 crawl)");
+      hts_buf_cpy_clip(out, "IPv4 only");
     return;
   }
   /* Rounding down keeps a mixed crawl off 100%, and this off 0%. */
   pct = hts_max_int(1, (int) ((int64_t) v6 * 100 / (v4 + v6)));
-  hts_buf_printf_clip(out, "(IPv6 on %d of %d connections, %d%%)", v6, v4 + v6,
+  hts_buf_printf_clip(out, "IPv6 on %d of %d connections (%d%%)", v6, v4 + v6,
                       pct);
+}
+
+/* Write n bytes as "512 B" or "402.4 KiB", rounded down. */
+static void size_str(hts_buf out, int64_t n) {
+  static const char *const units[] = {"KiB", "MiB", "GiB", "TiB", "PiB"};
+  int64_t unit = 1024;
+  size_t i = 0;
+
+  if (n < 1024) {
+    hts_buf_printf_clip(out, LLintP " B", (LLint) n);
+    return;
+  }
+  while (i + 1 < sizeof(units) / sizeof(units[0]) && n / unit >= 1024) {
+    unit *= 1024;
+    i++;
+  }
+  hts_buf_printf_clip(out, LLintP ".%d %s", (LLint) (n / unit),
+                      (int) (n % unit * 10 / unit), units[i]);
+}
+
+static const char *plural(int n) { return n == 1 ? "" : "s"; }
+
+/* Append ", item" to out, or " [item" for the first one. */
+static void detail_add(hts_buf out, size_t *used, hts_boolean *open,
+                       const char *item) {
+  slcatprintfbuff_clip(out.p, out.size, used, "%s%s", *open ? ", " : " [",
+                       item);
+  *open = HTS_TRUE;
+}
+
+void hts_final_status_line(hts_buf out, const hts_final_status *st) {
+  char written[32], received[32], rate[32], item[128];
+  hts_boolean open = HTS_FALSE;
+  size_t used = 0;
+
+  size_str(HTS_BUF(written), st->written);
+  size_str(HTS_BUF(received), st->received);
+  size_str(HTS_BUF(rate), st->rate);
+  out.p[0] = '\0';
+  slcatprintfbuff_clip(out.p, out.size, &used, "mirror %s %s: ",
+                       st->aborted ? "aborted after" : "complete in",
+                       st->duration);
+  if (st->errors > 0)
+    slcatprintfbuff_clip(out.p, out.size, &used, "%d error%s", st->errors,
+                         plural(st->errors));
+  else
+    slcatprintfbuff_clip(out.p, out.size, &used, "no errors");
+  if (st->warnings > 0)
+    slcatprintfbuff_clip(out.p, out.size, &used, ", %d warning%s", st->warnings,
+                         plural(st->warnings));
+  if (st->messages > 0)
+    slcatprintfbuff_clip(out.p, out.size, &used, ", %d message%s", st->messages,
+                         plural(st->messages));
+  if (st->transport_failures > 0)
+    slcatprintfbuff_clip(out.p, out.size, &used,
+                         ", %d link%s failed to transfer (mirror incomplete)",
+                         st->transport_failures,
+                         plural(st->transport_failures));
+  slcatprintfbuff_clip(out.p, out.size, &used,
+                       "; %d links scanned, %d files written (%s)", st->links,
+                       st->files, written);
+  if (st->updated > 0)
+    slcatprintfbuff_clip(out.p, out.size, &used, ", %d files updated",
+                         st->updated);
+  else if (st->updated == 0)
+    slcatprintfbuff_clip(out.p, out.size, &used, ", no files updated");
+  slcatprintfbuff_clip(out.p, out.size, &used, ", %s received at %s/s",
+                       received, rate);
+
+  if (st->packed_bytes > 0 && st->unpacked_bytes > 0) {
+    /* a hostile server can send far more than it decompresses to */
+    const int64_t pct = st->packed_bytes > INT64_MAX / 100
+                            ? 9999
+                            : st->packed_bytes * 100 / st->unpacked_bytes;
+
+    hts_buf_printf_clip(HTS_BUF(item), "%d file%s compressed to %d%%",
+                        st->packed_files, plural(st->packed_files),
+                        (int) hts_min_i64(pct, 9999));
+    detail_add(out, &used, &open, item);
+  }
+  if (st->requests_x10 > 10) {
+    hts_buf_printf_clip(HTS_BUF(item), "%d.%d requests per connection",
+                        st->requests_x10 / 10, st->requests_x10 % 10);
+    detail_add(out, &used, &open, item);
+  }
+  if (st->ipfamily[0] != '\0')
+    detail_add(out, &used, &open, st->ipfamily);
+  if (st->show_mptcp) {
+    hts_buf_printf_clip(HTS_BUF(item), "MPTCP on %d of %d connections",
+                        st->mptcp_ok, st->mptcp_ok + st->mptcp_fallbacks);
+    detail_add(out, &used, &open, item);
+  }
+  if (st->sandbox[0] != '\0') {
+    hts_buf_printf_clip(HTS_BUF(item), "confined by %s", st->sandbox);
+    detail_add(out, &used, &open, item);
+  }
+  if (open)
+    slcatprintfbuff_clip(out.p, out.size, &used, "]");
 }
 
 int connect_socket_error(T_SOC soc) {

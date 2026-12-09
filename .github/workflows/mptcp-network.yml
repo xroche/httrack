@@ -77,12 +77,12 @@ jobs:
           }
 
           crawl on --mptcp
-          line=$(grep -o 'Multipath TCP: .*' on/hts-log.txt || true)
+          line=$(grep -oE 'MPTCP on [0-9]+ of [0-9]+ connections' on/hts-log.txt || true)
           test -n "$line" ||
             { echo "the server answered but nothing negotiated: no Multipath line" >&2
               grep -iE 'error|warning' on/hts-log.txt >&2 || true; exit 1; }
           echo "with --mptcp: $line"
-          grep -qE 'Multipath TCP: [1-9][0-9]* HTTP connections negotiated it, 0 fell back' \
+          grep -qE '^MPTCP on ([1-9][0-9]*) of \1 connections$' \
             <<<"$line" ||
             { echo "ut.httrack.com did not negotiate; check the server's own setting" >&2
               exit 1; }
@@ -90,6 +90,6 @@ jobs:
           # With the option off nothing is reported. This proves the option was
           # read, but says nothing about the wire.
           crawl off --mptcp=0
-          ! grep -q 'Multipath TCP' off/hts-log.txt ||
+          ! grep -q 'MPTCP on' off/hts-log.txt ||
             { echo "--mptcp=0 still reported a Multipath line" >&2; exit 1; }
           echo "with --mptcp=0: no line, as it should be"

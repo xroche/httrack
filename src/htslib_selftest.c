@@ -1738,6 +1738,145 @@ static hts_boolean st_abi_names(const char *msg, const char *name,
   return msg != NULL && strcmp(msg, want) == 0;
 }
 
+/* Does hts_final_status_line() print want for st? */
+static hts_boolean final_status_is(const hts_final_status *st,
+                                   const char *want) {
+  char line[512];
+
+  hts_final_status_line(HTS_BUF(line), st);
+  if (strcmp(line, want) == 0)
+    return HTS_TRUE;
+  fprintf(stderr, "final-status:\n got [%s]\nwant [%s]\n", line, want);
+  return HTS_FALSE;
+}
+
+/* hts_final_status_line() against hand-written lines. */
+static int st_final_status(httrackp *unused, int argc, char **argv) {
+  static const hts_final_status base = {.duration = "3 seconds",
+                                        .links = 5,
+                                        .files = 3,
+                                        .updated = -1,
+                                        .written = 1000,
+                                        .received = 999,
+                                        .rate = 333,
+                                        .ipfamily = "",
+                                        .sandbox = ""};
+  hts_final_status c = base;
+  char line[512];
+  int err = 0;
+
+  (void) unused;
+  (void) argc;
+  (void) argv;
+  err |= !final_status_is(&c, "mirror complete in 3 seconds: no errors; 5 "
+                              "links scanned, 3 files written (1000 B), 999 "
+                              "B received at 333 B/s");
+
+  c = base;
+  c.errors = c.warnings = c.messages = c.transport_failures = 1;
+  c.updated = 0;
+  err |= !final_status_is(
+      &c, "mirror complete in 3 seconds: 1 error, 1 warning, 1 message, 1 "
+          "link failed to transfer (mirror incomplete); 5 links scanned, 3 "
+          "files written (1000 B), no files updated, 999 B received at 333 "
+          "B/s");
+
+  c = base;
+  c.messages = 3;
+  c.transport_failures = 2;
+  c.updated = 7;
+  err |= !final_status_is(
+      &c, "mirror complete in 3 seconds: no errors, 3 messages, 2 links "
+          "failed to transfer (mirror incomplete); 5 links scanned, 3 files "
+          "written (1000 B), 7 files updated, 999 B received at 333 B/s");
+
+  /* unit boundaries, rounded down */
+  c = base;
+  c.written = 1024;
+  c.received = 1023;
+  c.rate = 1048575;
+  err |= !final_status_is(&c, "mirror complete in 3 seconds: no errors; 5 "
+                              "links scanned, 3 files written (1.0 KiB), "
+                              "1023 B received at 1023.9 KiB/s");
+  c.written = 1048576;
+  c.received = (int64_t) 5 << 40;
+  c.rate = (int64_t) 1 << 60;
+  err |= !final_status_is(&c, "mirror complete in 3 seconds: no errors; 5 "
+                              "links scanned, 3 files written (1.0 MiB), 5.0 "
+                              "TiB received at 1024.0 PiB/s");
+
+  /* a ratio of 1.0 and a zero unpacked size print nothing */
+  c = base;
+  c.show_mptcp = HTS_TRUE;
+  c.mptcp_fallbacks = 3;
+  c.requests_x10 = 10;
+  c.packed_bytes = 5;
+  err |= !final_status_is(&c, "mirror complete in 3 seconds: no errors; 5 "
+                              "links scanned, 3 files written (1000 B), 999 "
+                              "B received at 333 B/s [MPTCP on 0 of 3 "
+                              "connections]");
+
+  c = base;
+  c.requests_x10 = 11;
+  c.sandbox = "seccomp";
+  c.ipfamily = "IPv6 on 1 of 2 connections (50%)";
+  err |= !final_status_is(&c, "mirror complete in 3 seconds: no errors; 5 "
+                              "links scanned, 3 files written (1000 B), 999 "
+                              "B received at 333 B/s [1.1 requests per "
+                              "connection, IPv6 on 1 of 2 connections (50%), "
+                              "confined by seccomp]");
+
+  /* a compressed size far above the decompressed one is capped */
+  c = base;
+  c.packed_files = 1;
+  c.packed_bytes = INT64_MAX;
+  c.unpacked_bytes = 1;
+  err |= !final_status_is(&c, "mirror complete in 3 seconds: no errors; 5 "
+                              "links scanned, 3 files written (1000 B), 999 "
+                              "B received at 333 B/s [1 file compressed to "
+                              "9999%]");
+  c.packed_bytes = (int64_t) 1 << 40;
+  err |= !final_status_is(&c, "mirror complete in 3 seconds: no errors; 5 "
+                              "links scanned, 3 files written (1000 B), 999 "
+                              "B received at 333 B/s [1 file compressed to "
+                              "9999%]");
+
+  c = base;
+  c.aborted = HTS_TRUE;
+  c.errors = 2;
+  c.warnings = 11;
+  c.links = 19;
+  c.files = 14;
+  c.written = 412144;
+  c.received = 145671;
+  c.rate = 48557;
+  c.packed_files = 13;
+  c.packed_bytes = 118667; /* 29.9% */
+  c.unpacked_bytes = 396880;
+  c.requests_x10 = 42;
+  c.ipfamily = "IPv6 only";
+  c.show_mptcp = HTS_TRUE;
+  c.mptcp_ok = 4;
+  c.sandbox = "Landlock ABI 8";
+  err |= !final_status_is(
+      &c, "mirror aborted after 3 seconds: 2 errors, 11 warnings; 19 links "
+          "scanned, 14 files written (402.4 KiB), 142.2 KiB received at 47.4 "
+          "KiB/s [13 files compressed to 29%, 4.2 requests per connection, "
+          "IPv6 only, MPTCP on 4 of 4 connections, confined by Landlock ABI "
+          "8]");
+
+  /* a short buffer clips and stays terminated */
+  memset(line, 'Z', sizeof(line));
+  hts_final_status_line(hts_buf_at(line, 20), &c);
+  if (strcmp(line, "mirror aborted afte") != 0 || line[20] != 'Z') {
+    fprintf(stderr, "final-status: clipped to [%s]\n", line);
+    err = 1;
+  }
+  if (!err)
+    printf("final-status: ok\n");
+  return err;
+}
+
 static int st_abicheck(httrackp *unused, int argc, char **argv) {
   const size_t o = sizeof(httrackp), s = sizeof(hts_stat_struct),
                b = sizeof(lien_back), k = sizeof(htsblk);
@@ -6694,6 +6833,9 @@ const struct selftest_entry selftests_lib[] = {
     {"chainprev", "",
      "a plug-in that chains to an unset callback reaches the engine default",
      st_chainprev},
+    {"final-status", "",
+     "the end-of-mirror status line, its units and the items it leaves out",
+     st_final_status},
     {"abicheck", "",
      "hts_abi_check() names the first struct whose size breaks its rule",
      st_abicheck},

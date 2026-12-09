@@ -9,12 +9,12 @@ set -euo pipefail
 
 selftest_queue "[]" ipfamily 0 0 0
 selftest_queue "[]" ipfamily 7 0 0
-selftest_queue "[(IPv4 crawl)]" ipfamily 7 0 1
-selftest_queue "[(IPv6 crawl)]" ipfamily 0 7 0
-selftest_queue "[(IPv6 on 31 of 40 connections, 77%)]" ipfamily 9 31 0
+selftest_queue "[IPv4 only]" ipfamily 7 0 1
+selftest_queue "[IPv6 only]" ipfamily 0 7 0
+selftest_queue "[IPv6 on 31 of 40 connections (77%)]" ipfamily 9 31 0
 # 0.1% must not print as 0%
-selftest_queue "[(IPv6 on 1 of 1000 connections, 1%)]" ipfamily 999 1 0
-selftest_queue "[(IPv6 on 30000000 of 30000001 connections, 99%)]" ipfamily 1 30000000 0
+selftest_queue "[IPv6 on 1 of 1000 connections (1%)]" ipfamily 999 1 0
+selftest_queue "[IPv6 on 30000000 of 30000001 connections (99%)]" ipfamily 1 30000000 0
 selftest_queue "[]" ipfamily -1 5 0
 selftest_queue "[]" ipfamily 5 -1 0
 selftest_queue "[]" ipfamily 2147483647 1 0
@@ -35,7 +35,9 @@ crawl() {
     command grep -q "^HTTrack Website Copier/" "${dir}/hts-log.txt" ||
         fail_dump "$1: no final status" "${dir}/hts-log.txt"
     # Windows writes the log with CRLF
-    command grep -E '^\(IPv' "${dir}/hts-log.txt" | tr -d '\r' || true
+    command grep -E '^HTTrack Website Copier/' "${dir}/hts-log.txt" | tr -d '\r' |
+        command grep -oE 'IPv[46] (only|on [0-9]+ of [0-9]+ connections \([0-9]+%\))' ||
+        true
 }
 
 local_server_start --log "${tmpdir}/srv4.log" --bind 127.0.0.1
@@ -44,10 +46,10 @@ p4=${SRV_PORT}
 got=$(crawl v4 "http://127.0.0.1:${p4}${page}")
 test -z "${got}" || fail "an IPv4 crawl not asked for says: ${got}"
 got=$(crawl v4only "http://127.0.0.1:${p4}${page}" -@i4)
-test "${got}" = "(IPv4 crawl)" || fail "-@i4: [${got}]"
+test "${got}" = "IPv4 only" || fail "-@i4: [${got}]"
 
 # The proxy's family says nothing about the site, so it is not counted. With
-# -@i4, a counted proxy connection would print "(IPv4 crawl)".
+# -@i4, a counted proxy connection would print "IPv4 only".
 got=$(crawl proxy "http://site.test${page}" -@i4 -P "127.0.0.1:${p4}")
 test -z "${got}" || fail "a proxied connection was counted: ${got}"
 # site.test does not resolve, so only the proxy can have served it
@@ -71,16 +73,16 @@ local_server_start --log "${tmpdir}/srv6.log" --bind ::1
 p6=${SRV_PORT}
 
 got=$(crawl v6 "http://[::1]:${p6}${page}")
-test "${got}" = "(IPv6 crawl)" || fail "IPv6 only: [${got}]"
+test "${got}" = "IPv6 only" || fail "IPv6 only: [${got}]"
 
 got=$(crawl mixed "http://127.0.0.1:${p4}${page}" "http://[::1]:${p6}${page}")
-test "${got}" = "(IPv6 on 1 of 2 connections, 50%)" || fail "mixed: [${got}]"
+test "${got}" = "IPv6 on 1 of 2 connections (50%)" || fail "mixed: [${got}]"
 
 # The TLS handshake re-enters the connect step, which must not count again.
 if test "${HTTPS_SUPPORT:-}" != "no"; then
     local_server_start --tls --log "${tmpdir}/srvtls.log"
     got=$(crawl tls "${BASEURL}${page}" "http://[::1]:${p6}${page}")
-    test "${got}" = "(IPv6 on 1 of 2 connections, 50%)" || fail "tls: [${got}]"
+    test "${got}" = "IPv6 on 1 of 2 connections (50%)" || fail "tls: [${got}]"
 fi
 
 # 42 requests, most on a reused socket, which must not be counted again
@@ -88,7 +90,7 @@ ka=/keepalive/index.html
 got=$(crawl reuse "http://127.0.0.1:${p4}${ka}" "http://[::1]:${p6}${ka}" -r2)
 command grep -q "requests per connection" "${tmpdir}/reuse/hts-log.txt" ||
     fail_dump "no connection was reused" "${tmpdir}/reuse/hts-log.txt"
-[[ ${got} =~ ^\(IPv6\ on\ ([0-9]+)\ of\ ([0-9]+)\ connections ]] ||
+[[ ${got} =~ ^IPv6\ on\ ([0-9]+)\ of\ ([0-9]+)\ connections ]] ||
     fail "reuse: [${got}]"
 v6=${BASH_REMATCH[1]}
 v4=$((BASH_REMATCH[2] - v6))
@@ -147,4 +149,4 @@ got=$(HTTRACK_DEBUG_RESOLVE="dual.test:::1" crawl reset \
     "http://dual.test:${pr}/index.html" "+*" -r2)
 command grep -q "reconnecting" "${tmpdir}/reset/hts-log.txt" ||
     fail_dump "the reset socket was not replaced" "${tmpdir}/reset/hts-log.txt"
-test "${got}" = "(IPv6 on 2 of 3 connections, 66%)" || fail "reset: [${got}]"
+test "${got}" = "IPv6 on 2 of 3 connections (66%)" || fail "reset: [${got}]"
