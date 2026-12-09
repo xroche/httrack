@@ -298,6 +298,8 @@ ci_suite_heartbeat() {
 # with neither pty nor os.fork;
 # stop-keeps-resume drives the stop through an LD_PRELOAD shim, which Windows
 # has no equivalent for;
+# sigint-keeps-resume sends a real SIGINT, which neither shell can deliver to a
+# native httrack.exe;
 # isalive-openfail holds its trigger file by making a directory read-only,
 # which Windows does not enforce, so the test's own probe declines and it
 # skips itself;
@@ -381,6 +383,7 @@ expected_skips_msys="01_engine-usercommand.test
 398_engine-build-features.test
 424_engine-wizard-eof.test
 444_local-stop-keeps-resume.test
+451_local-sigint-keeps-resume.test
 465_local-mirror-completed.test
 2676_local-transfer-poll.test
 2688_local-cancel-transfer.test
@@ -483,6 +486,7 @@ expected_skips_wsl2="01_engine-usercommand.test
 398_engine-build-features.test
 424_engine-wizard-eof.test
 444_local-stop-keeps-resume.test
+451_local-sigint-keeps-resume.test
 465_local-mirror-completed.test
 2676_local-transfer-poll.test
 2688_local-cancel-transfer.test

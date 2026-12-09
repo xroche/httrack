@@ -51,4 +51,17 @@ grep -aq '"Mirror Time Out"' "$log" ||
     fail "the transfer did not report the cap: $(grep -a Error "$log" || true)"
 ! grep -aq 'Cancelled by User' "$log" ||
     fail "the cap was reported as a user's cancel: $(grep -a Error "$log" || true)"
+! grep -aq 'Time out (' "$log" ||
+    fail "the transfer's own timeout ended it: $(grep -a Error "$log" || true)"
 ok "the deadline beat a --timeout ten times its size, and says so"
+
+# The control: the same stall under a short --timeout and no cap ends on the
+# transfer's own timeout, which the check above must not find.
+ctl="${tmpdir}/control"
+mkdir -p "$ctl"
+run_with_timeout 90 httrack "ftp://127.0.0.1:${FTP_PORT}/f.bin" -O "$ctl" \
+    --quiet --disable-security-limits --robots=0 --timeout=3 --retries=0 \
+    --max-time=0 -c1 >"${tmpdir}/ctl.log" 2>&1 || fail "the control run failed"
+grep -aq 'Time out (3)' "${ctl}/hts-log.txt" ||
+    fail "a --timeout=3 stall did not end on its own timeout: $(<"${ctl}/hts-log.txt")"
+ok "a stall with no cap ends on --timeout, and says so"

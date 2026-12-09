@@ -232,8 +232,9 @@ typedef struct htsoptstate htsoptstate;
 struct htsoptstate {
   htsmutex lock; /**< guards this state block */
   /* */
-  /** nonzero asks the mirror to stop. The level only rises: 1 a cap or the
-      engine, 2 a user's first stop, 3 the user's cut (HTS_STOP_* in htscore.h).
+  /** nonzero asks the mirror to stop; request a stop with hts_request_stop().
+      The level only rises: 1 the engine stopped itself (a cap or a crash), 2
+      the user's first stop lets transfers finish, 3 the second one cuts them.
       volatile: polled without a lock */
   volatile int stop;
   /** why the mirror ended early: 1 asked for, 2 rolled back, -1 engine fatal

@@ -121,11 +121,8 @@ assert_logged "${tmpdir}/keep" 'Start it again with --continue' \
     fail "the banner still asks the reader to erase the cache a resume needs"
 echo "PASS"
 
-# A first plain stop lets the body finish, so a second one cuts it. The partial
-# the second stop cut stays on disk whoever asked for the stop, so its byte
-# ranges stay with it (#1595). What keep_resume still decides is exit_xh, which
-# drives the interrupted-mirror banner, so the keep and drop arms still part
-# ways. The cap arm below is what keeps the keep and drop arms honest.
+# Two plain stops cut the body, and its partial keeps its byte ranges (#1595).
+# Only keep_resume logs the interrupted-mirror banner.
 printf '[a second plain stop keeps the ref too, but logs no banner] ..\t'
 assert_kept drop drop "hts-cache/ref was erased under a stop that cut a body mid-transfer"
 ! grep -q 'MIRROR ABORTED' "${tmpdir}/drop/hts-log.txt" ||
@@ -141,30 +138,43 @@ echo "PASS"
 
 # What the kept directory is for: /stopresume/blob.bin stalls its first GET
 # after 4096 bytes and answers a Range with a 206, so a restart is visible.
-printf '[a --continue resumes from where the stop left off] ..\t'
-full=8200 # len(STOPRESUME_BODY) = len("STOPRSM-") + 8192
-out="${tmpdir}/resume"
-stop_and_report resume keep stopresume
-test "$refs_left" -gt 0 || fail "hts-cache/ref was erased; nothing left to resume from"
-blob=$(find "$out" -name blob.bin | head -1)
-test -s "$blob" || fail "the stop left no partial body to resume"
-local_crawl --log "${tmpdir}/resume.log2" -O "$out" --quiet \
-    --disable-security-limits --robots=0 --timeout=30 -c1 --continue \
-    "${BASEURL}/stopresume/index.html" || fail "the --continue crawl failed"
-test -s "$resumed_at" || fail "the --continue sent no usable Range; it restarted the file"
-at=$(head -1 "$resumed_at")
-test "$at" -gt 0 || fail "the --continue asked for the file from byte 0"
-got=$(wc -c <"$blob")
-test "$got" -eq "$full" || fail "blob.bin is ${got} bytes, expected ${full}"
-echo "PASS (resumed at ${at} of ${full})"
+assert_resumes() { # assert_resumes <name> keep|drop
+    local name=$1 how=$2 out="${tmpdir}/$1" full=8200 blob partial at got
+    # full is len(STOPRESUME_BODY) = len("STOPRSM-") + 8192
+    # The route stalls only its first GET, so each arm needs a fresh server.
+    rm -f "$resumed_at"
+    local_server_stop "$SRV_PID"
+    local_server_start --env STOPRESUME_MARK="$resumed_at"
+    stop_and_report "$name" "$how" stopresume
+    test "$refs_left" -gt 0 ||
+        fail "${name}: hts-cache/ref was erased; nothing left to resume from"
+    blob=$(find "$out" -name blob.bin)
+    test -s "$blob" || fail "${name}: the stop left no partial body to resume"
+    partial=$(wc -c <"$blob")
+    local_crawl --log "${tmpdir}/${name}.log2" -O "$out" --quiet \
+        --disable-security-limits --robots=0 --timeout=30 -c1 --continue \
+        "${BASEURL}/stopresume/index.html" ||
+        fail "${name}: the --continue crawl failed"
+    test -s "$resumed_at" ||
+        fail "${name}: the --continue sent no usable Range; it restarted the file"
+    at=$(head -1 "$resumed_at")
+    test "$at" -eq "$partial" ||
+        fail "${name}: the --continue asked from byte ${at}, but ${partial} were on disk"
+    got=$(wc -c <"$blob")
+    test "$got" -eq "$full" || fail "${name}: blob.bin is ${got} bytes, expected ${full}"
+    # The run that just finished wrote blob.bin, so it had a ref of its own to
+    # erase and nothing cut it short. Without this control, the arms above
+    # would pass on a fix that simply stopped erasing.
+    test ! -d "${out}/hts-cache/ref" ||
+        fail "${name}: hts-cache/ref survived a mirror nothing interrupted"
+    echo "PASS (resumed at ${at} of ${full})"
+}
 
-# The run that just finished wrote blob.bin, so it had a ref of its own to erase
-# and nothing cut it short. Without this control, the arms above would pass on a
-# fix that simply stopped erasing.
-printf '[the completed --continue erases the directory again] ..\t'
-test ! -d "${out}/hts-cache/ref" ||
-    fail "hts-cache/ref survived a mirror nothing interrupted"
-echo "PASS"
+printf '[a --continue resumes from where the stop left off] ..\t'
+assert_resumes resume keep
+
+printf '[a --continue resumes from where the second plain stop left off] ..\t'
+assert_resumes resumedrop drop
 
 # A stop drops the lock before the startup reconcile could run, so without the
 # abort-site call the next run rotates the fragment over the complete generation.

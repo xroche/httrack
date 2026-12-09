@@ -119,21 +119,29 @@ grep -q 'Exit requested by shell or user' <<<"$htslog" ||
     fail "the ^C was reported as a socket error: ${htslog}"
 ok "one ^C let the trickling transfer finish, then stopped the crawl"
 
-# --- a second ^C ends a stalled transfer at once ------------------------------
+# --- a second ^C cuts a stalled transfer -------------------------------------
 # --timeout=0 --max-time=0: no bound of any kind is left, so the first ^C waits
-# on the stall forever and only the second one ends the crawl.
+# on the stall forever and only the second one, through the engine's cut, ends
+# the crawl.
 start_crawl "${BASEURL}/watchdog/stall" --timeout=0 --max-time=0
 await_requests 'GET /watchdog/stall' 1
 kill -INT "$crawlpid"
+wait_until_still_running "grep -q 'Finishing pending transfers' '$log'" \
+    "the first ^C never reached sig_leave" "$crawlpid"
 poll_wait 2
 kill -0 "$crawlpid" 2>/dev/null || fail "the first ^C ended the stalled crawl"
-grep -q 'Finishing pending transfers' "$log" ||
-    fail "the ^C never reached sig_leave: $(<"$log")"
 kill -INT "$crawlpid"
-await_exit 15 "the twice-interrupted crawl"
-grep -q 'Program terminated' "$log" ||
-    fail "the second ^C did not end the process: $(<"$log")"
-ok "a second ^C ended the stalled transfer"
+await_exit 30 "the twice-interrupted crawl"
+grep -q 'Cutting transfers' "$log" ||
+    fail "the second ^C did not reach the engine's cut: $(<"$log")"
+! grep -q 'Program terminated' "$log" ||
+    fail "the second ^C quit at once instead of cutting: $(<"$log")"
+htslog=$(<"${out}/hts-log.txt")
+grep -q 'Mirror stopped by user, 1 transfer' <<<"$htslog" ||
+    fail "the cut was not logged as the user's stop: ${htslog}"
+! grep -q 'Receive Error' <<<"$htslog" ||
+    fail "the cut was reported as a socket error: ${htslog}"
+ok "a second ^C cut the stalled transfer and unwound cleanly"
 
 # --- SIGTERM stops the -%N0 type probe at once ------------------------------
 # Every /slowhead/ answer takes 1s, HEAD probes included. An engine that probes

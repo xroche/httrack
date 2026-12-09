@@ -811,14 +811,22 @@ int ftp_wait_stopped_selftests(void) {
   return err;
 }
 
+/* Has the mirror run past --max-time? */
+static hts_boolean ftp_maxtime_passed(const httrackp *opt) {
+  return opt != NULL && opt->maxtime > 0 &&
+         hts_mirror_elapsed_ms() >= (TStamp) opt->maxtime * 1000;
+}
+
 /* Clip a wait to what is left of --max-time: back_wait() can't abort this slot
    the way it aborts an HTTP one. */
 static int ftp_wait_left(const httrackp *opt, int timeout) {
+  if (ftp_maxtime_passed(opt))
+    return 0;
   if (opt != NULL && opt->maxtime > 0) {
     /* rounded up, so the wait ends at the cap rather than before it */
     const TStamp left_ms =
         (TStamp) opt->maxtime * 1000 - hts_mirror_elapsed_ms();
-    const TStamp left = left_ms > 0 ? (left_ms + 999) / 1000 : 0;
+    const TStamp left = (left_ms + 999) / 1000;
 
     if (left < (TStamp) timeout)
       timeout = (int) left;
@@ -1334,11 +1342,8 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
                 len = 0;        // fin
                 break;
               case HTS_POLL_NONE:
-                /* stop_ftp() names the real reason when it is the stop that
-                   cut the wait short. */
-                /* a wait --max-time clipped ends on the cap's own reason */
-                if (opt != NULL && opt->maxtime > 0 &&
-                    hts_mirror_elapsed_ms() >= (TStamp) opt->maxtime * 1000)
+                /* a stop, or a wait --max-time clipped, names its own reason */
+                if (ftp_maxtime_passed(opt))
                   (void) !ftp_flag_stop(back, FTP_STOP_TIME);
                 if (!stop_ftp(back)) {
                   htsblk_failf(&back->r, "Time out (%d)", timeout);

@@ -2134,8 +2134,8 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
   }
 
   /* A cap gives running transfers a grace (#77, #481), so its stop takes only
-     pre-connect slots. It is the engine's stop: a user's Stop after it is the
-     user's first, which cuts nothing more, and only a second one cuts. */
+     pre-connect slots. It is the engine's stop, so a user's Stop after it is
+     the user's first, which cuts nothing more, and only a second one cuts. */
   if (!err) {
     const LLint recv_was = hts_stat_recv_get();
 
@@ -2264,6 +2264,13 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
     ST_CHECK(err, strcmp(back[SLOT_XFER].r.msg, "Mirror Size Limit") == 0);
     ST_CHECK(err, opt->abort_left_partial);
     ST_CHECK(err, back[SLOT_FTP].stop_ftp == FTP_STOP_SIZE);
+    /* a Skip of that FTP transfer keeps the cap's reason */
+    strcpybuff(back[SLOT_FTP].url_sav, "hts-backstop-selftest.ftp");
+    hts_cancel_file_push(opt, back[SLOT_FTP].url_sav);
+    back_apply_cancels(opt, sback);
+    ST_CHECK(err, back[SLOT_FTP].stop_ftp == FTP_STOP_SIZE);
+    ST_CHECK(err, sback->cancelled[SLOT_FTP]);
+    back[SLOT_FTP].url_sav[0] = '\0';
     back[SLOT_XFER].r.is_write = 0;
     back[SLOT_XFER].url_sav[0] = '\0';
     opt->maxsite = 0;
@@ -2867,18 +2874,27 @@ static int st_threadrunner(httrackp *opt, int argc, char **argv) {
     opt->state.stop = 0;
     opt->state.exit_xh = 0;
     back_checkmirror(opt);
-    if (opt->state.stop != 1 || opt->state.exit_xh != -1) {
+    if (opt->state.stop != HTS_STOP_ENGINE || opt->state.exit_xh != -1) {
       fprintf(stderr, "threadrunner: the mirror read the fault as stop %d/%d\n",
               opt->state.stop, opt->state.exit_xh);
       err = 1;
     }
     /* a stop the user asked for exits 0, so the fault's verdict outranks it */
-    opt->state.stop = 1;
+    opt->state.stop = HTS_STOP_FINISH;
     opt->state.exit_xh = 1;
     back_check_worker_fault(opt);
     if (opt->state.exit_xh != -1) {
       fprintf(stderr, "threadrunner: a user stop swallowed the fault (%d)\n",
               opt->state.exit_xh);
+      err = 1;
+    }
+    /* but the fault never lowers the stop level a user's cut set */
+    opt->state.stop = HTS_STOP_CUT;
+    opt->state.exit_xh = 1;
+    back_check_worker_fault(opt);
+    if (opt->state.stop != HTS_STOP_CUT) {
+      fprintf(stderr, "threadrunner: the fault lowered a cut to stop %d\n",
+              opt->state.stop);
       err = 1;
     }
     opt->state.stop = 0;

@@ -2,7 +2,8 @@
 #
 # A Stop or a Skip that cuts an FTP transfer is the user's choice, not a
 # transport failure: stat_transport_failures stays 0 and linkfailed never fires.
-# ftp-cut pushes Stop twice without resume, and must still end the stall.
+# ftp-cut pushes Stop without resume, checks the stall outlives it, and then
+# pushes the second Stop that must end it.
 
 set -euo pipefail
 
@@ -56,6 +57,10 @@ run_cancel() {
     done
     printf '%s\n' "$(nativepath "$partial")" >"${trigger}.tmp"
     mv "${trigger}.tmp" "$trigger"
+    if [ "$mode" = ftp-cut ]; then
+        await_first_stop "$crawlpid" "${tmpdir}/reply-${mode}"
+        : >"${trigger}.second"
+    fi
     wait_bounded "$crawlpid" 90 || fail "${mode}: the crawl never ended"
     crawlpid=
     reply=$(cat "${tmpdir}/reply-${mode}")

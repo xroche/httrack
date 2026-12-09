@@ -5649,8 +5649,8 @@ static hts_boolean back_mirror_capped(const httrackp *opt) {
   return back_maxsize_reached(opt) || back_maxtime_reached(opt);
 }
 
-/* Did the user stop the run, rather than a cap or a crashed worker? A user's
-   cut is the user's even under a cap. */
+/* Did the user stop the run, rather than a cap or a crashed worker? A cut is
+   always the user's, even under a cap. */
 static hts_boolean back_user_stopped(const httrackp *opt) {
   const int stop = hts_load_acquire_int(&opt->state.stop);
 
@@ -5992,7 +5992,8 @@ static void back_cancel_slot(httrackp *opt, struct_back *sback, int i,
   /* matters only if the transfer then fails */
   sback->cancelled[i] = HTS_TRUE;
   if (status == STATUS_FTP_TRANSFER) {
-    (void) !ftp_flag_stop(b, FTP_STOP_USER); // a cap's reason, set first, stays
+    /* a cap's reason, set first, stays */
+    (void) !ftp_flag_stop(b, FTP_STOP_USER);
     return;
   }
   if (b->r.soc != INVALID_SOCKET)

@@ -39,12 +39,14 @@ until test "$(count_matching_lines 'GET /watchdog/stall' "$SRV_LOG")" -ge 1; do
 done
 printf 'go\n' >"${trigger}.tmp"
 mv "${trigger}.tmp" "$trigger"
+await_first_stop "$crawlpid" "${tmpdir}/reply"
+: >"${trigger}.second"
 wait_bounded "$crawlpid" 90 || fail "the crawl never ended after two stops"
 crawlpid=
 reply=$(cat "${tmpdir}/reply")
 grep -q '^rc: 0$' <<<"$reply" ||
     fail "the mirror did not return 0: $reply $(cat "${tmpdir}/err")"
-grep -q '^cut: requested$' <<<"$reply" || fail "the trigger was never read: $reply"
+grep -q '^cut: requested$' <<<"$reply" || fail "the second stop was never pushed: $reply"
 grep -q 'stopped by user' "${out}/hts-log.txt" ||
     fail "the cut was not reported as the user's stop: $(cat "${out}/hts-log.txt")"
 grep -q '^linkfailed-calls: 0 failures: 0$' <<<"$reply" ||

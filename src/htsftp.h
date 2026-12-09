@@ -71,7 +71,8 @@ typedef enum ftp_stop_reason {
 } ftp_stop_reason;
 
 /* Ask the FTP worker of back to stop for why, unless a reason is already set,
-   and return whether this call set it. The only writer of stop_ftp. */
+   and return whether this call set it. The only writer of stop_ftp outside
+   self-tests. */
 hts_boolean ftp_flag_stop(lien_back *back, ftp_stop_reason why);
 
 /* Capacity of every FTP control-line buffer; send_line() adds the CRLF. */

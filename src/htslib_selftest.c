@@ -3300,12 +3300,22 @@ static int st_sighandlers(httrackp *opt, int argc, char **argv) {
     const char *name;
     const char *says; /* what the user must still be told, NULL if silent */
     hts_boolean with_code; /* the line ends with the signal number and a ')' */
+    int stop_before;       /* the stop level a SIGINT finds, and leaves */
+    int stop_after;
   } cases[] = {
-      {SIGCHLD, "SIGCHLD", NULL, HTS_FALSE},
-      {SIGPIPE, "SIGPIPE", NULL, HTS_FALSE},
-      {SIGTERM, "SIGTERM", "Exit requested to engine (signal ", HTS_TRUE},
+      {SIGCHLD, "SIGCHLD", NULL, HTS_FALSE, 0, 0},
+      {SIGPIPE, "SIGPIPE", NULL, HTS_FALSE, 0, 0},
+      {SIGTERM, "SIGTERM", "Exit requested to engine (signal ", HTS_TRUE, 0, 0},
       {SIGINT, "SIGINT",
-       "** Finishing pending transfers.. press again ^C to quit.", HTS_FALSE}};
+       "** Finishing pending transfers.. press ^C again to cut them.",
+       HTS_FALSE, 0, HTS_STOP_FINISH},
+      /* a cap's stop is not the user's first */
+      {SIGINT, "SIGINT after a cap",
+       "** Finishing pending transfers.. press ^C again to cut them.",
+       HTS_FALSE, HTS_STOP_ENGINE, HTS_STOP_FINISH},
+      {SIGINT, "a second SIGINT",
+       "** Cutting transfers.. press ^C again to quit.", HTS_FALSE,
+       HTS_STOP_FINISH, HTS_STOP_CUT}};
 
   /* a descriptor no write can succeed on, so a leaked errno shows */
   const int readonly = open("/dev/null", O_RDONLY);
@@ -3345,6 +3355,7 @@ static int st_sighandlers(httrackp *opt, int argc, char **argv) {
          ends the process, which is what the second ^C is for */
       if (code == SIGINT)
         opt->state._hts_in_mirror = 1;
+      opt->state.stop = cases[i].stop_before;
       /* the handler writes at the shared offset, so rewind as well as empty */
       assertf(ftruncate(capfd, 0) == 0);
       assertf(lseek(capfd, 0, SEEK_SET) == 0);
@@ -3360,8 +3371,9 @@ static int st_sighandlers(httrackp *opt, int argc, char **argv) {
         printf("  FAIL: SIGTERM did not ask the engine to exit\n");
         err = 1;
       }
-      if (code == SIGINT && !opt->state.stop) {
-        printf("  FAIL: SIGINT did not ask the mirror to stop\n");
+      if (code == SIGINT && opt->state.stop != cases[i].stop_after) {
+        printf("  FAIL: %s left the stop level at %d, not %d\n", cases[i].name,
+               opt->state.stop, cases[i].stop_after);
         err = 1;
       }
       opt->state._hts_in_mirror = 0;

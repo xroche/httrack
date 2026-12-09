@@ -90,7 +90,7 @@ static int st_retryafter_gate(httrackp *opt) {
               __LINE__);
 
   /* a stop outranks the hold, or the user's Ctrl-C waits out the delay */
-  opt->state.stop = 1;
+  opt->state.stop = HTS_STOP_FINISH;
   gate_expect(&err, back_pluggable_sockets_strict(sback, opt) > 0, __LINE__);
   opt->state.stop = 0;
   gate_expect(&err, back_pluggable_sockets_strict(sback, opt) == 0, __LINE__);
@@ -112,7 +112,7 @@ static int st_retryafter_gate(httrackp *opt) {
     HTS_STAT.last_connect = mtime_local();
     HTS_STAT.last_request = 0;
     gate_expect(&err, back_pluggable_sockets_strict(sback, opt) == 0, __LINE__);
-    opt->state.stop = 1;
+    opt->state.stop = HTS_STOP_FINISH;
     gate_expect(&err, back_pluggable_sockets_strict(sback, opt) > 0, __LINE__);
     opt->state.stop = 0;
     gate_expect(&err, back_pluggable_sockets_strict(sback, opt) == 0, __LINE__);

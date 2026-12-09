@@ -83,8 +83,9 @@ static int stop_now(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
 }
 
 /* Once the file $MIRRORVERDICT_TRIGGER names appears, push Stop (ftp-stop),
-   Stop twice without resume (ftp-cut, http-cut), or cancel the save path it
-   holds (ftp-skip). */
+   or cancel the save path it holds (ftp-skip). ftp-cut and http-cut push a
+   first Stop without resume there, and the second once "<trigger>.second"
+   appears. */
 static int trigger_cancel(t_hts_callbackarg *carg, httrackp *opt,
                           lien_back *back, int back_max, int back_index,
                           int lien_tot, int lien_ntot, int stat_time,
@@ -93,6 +94,17 @@ static int trigger_cancel(t_hts_callbackarg *carg, httrackp *opt,
   const char *const trigger = getenv("MIRRORVERDICT_TRIGGER");
   char line[2048];
   FILE *fp;
+
+  if (fired == 1 && cut_mode && trigger != NULL &&
+      snprintf(line, sizeof(line), "%s.second", trigger) < (int) sizeof(line) &&
+      (fp = fopen(line, "rb")) != NULL) {
+    fclose(fp);
+    fired = 2;
+    hts_request_stop(opt, HTS_FALSE);
+    printf("cut: requested\n");
+    fflush(stdout);
+    return 1;
+  }
 
   (void) carg;
   (void) back;
@@ -109,13 +121,12 @@ static int trigger_cancel(t_hts_callbackarg *carg, httrackp *opt,
     fired = 1;
     if (skip_mode) {
       hts_cancel_file_push(opt, line);
-    } else if (cut_mode) {
-      hts_request_stop(opt, HTS_FALSE);
-      hts_request_stop(opt, HTS_FALSE);
     } else {
-      hts_request_stop(opt, HTS_TRUE);
+      hts_request_stop(opt, !cut_mode);
     }
-    printf("%s: requested\n", skip_mode ? "skip" : cut_mode ? "cut" : "stop");
+    printf("%s: requested\n", skip_mode  ? "skip"
+                              : cut_mode ? "finish"
+                                         : "stop");
     fflush(stdout);
   }
   fclose(fp);
