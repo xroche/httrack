@@ -299,9 +299,7 @@ static const struct {
 
 #define WP_GLUE_COUNT ((int) (sizeof(wp_glue) / sizeof(wp_glue[0])))
 
-/* Append V to OUT as the number it reads, digits only and at most MAX. A RATE
-   may add '.' and digits, and takes any value the engine reads as one, as
-   WinHTTrack passes it as typed. Anything else is refused. */
+/* Append V to OUT when it is digits up to MAX, or a RATE the engine reads. */
 static hts_boolean wp_glue_number(hts_span v, LLint max, hts_boolean rate,
                                   String *out) {
   hts_span whole = v, frac = hts_span_of("");
@@ -360,11 +358,18 @@ static void wp_glued_flag(wp_ctx *c, const char *flag) {
   c->failed = HTS_TRUE;
 }
 
+/* Does V start with -- or -#, which the engine acts on even as a value? */
+static hts_boolean wp_prescanned(const char *v) {
+  while (*v == ' ')
+    v++;
+  return v[0] == '-' && (v[1] == '-' || v[1] == '#');
+}
+
 /* May V follow an option as its value? It must be shorter than CAP and hold
    no control byte, which would split a header. */
 static hts_boolean wp_value_ok(const char *v, size_t cap) {
   return v != NULL && v[0] != '\0' && strlen(v) < cap &&
-         wp_printable(v, HTS_TRUE);
+         wp_printable(v, HTS_TRUE) && !wp_prescanned(v);
 }
 
 /* Does the command line take OPT with V as its value? A V starting with '-'
@@ -454,6 +459,8 @@ static hts_boolean wp_number(const String *s, LLint min, LLint max) {
                               min, max, &n);
 }
 
+static hts_boolean wp_url_ok(const char *w);
+
 /* The WARC group, the sitemap and single-file, each gated by its box. */
 static void wp_gated(wp_ctx *c) {
   String v = STRING_EMPTY, t = STRING_EMPTY;
@@ -467,7 +474,8 @@ static void wp_gated(wp_ctx *c) {
   wp_text(c, "SitemapUrl", &v);
   wp_trimmed(&v, &t);
   if (wp_set(c, "Sitemap") &&
-      !wp_pair(c, "--sitemap-url", StringBuff(t), HTS_URLMAXSIZE))
+      (!wp_url_ok(StringBuff(t)) ||
+       !wp_pair(c, "--sitemap-url", StringBuff(t), HTS_URLMAXSIZE)))
     wp_flag(c, "--sitemap");
 
   wp_text(c, "SingleFileMaxSize", &v);
@@ -596,10 +604,7 @@ static hts_boolean wp_holds_ci(const char *s, const char *what) {
   return HTS_FALSE;
 }
 
-/* Is the address D, already decoded, safe? It must not start with '@', post
-   a file, name a login bundle, hold a control byte, nor name a scheme but
-   http, https or ftp: the engine reads leading letters then ':' as one, and
-   file: reads a local file, even behind another scheme. */
+/* Is the decoded address D free of '@', posts, bundles and non-web schemes? */
 static hts_boolean wp_decoded_address_ok(const char *d) {
   static const char *const web[] = {HTS_SPAN_WORDS("http", "https", "ftp")};
   hts_boolean behind = HTS_FALSE;
@@ -629,15 +634,12 @@ static hts_boolean wp_decoded_address_ok(const char *d) {
   }
 }
 
-/* May W, a filter word, go on the command line? A rule may. An address is
-   judged once its entities and %XX escapes are decoded, as the engine may
-   decode them before it reads the address. */
-static hts_boolean wp_address_ok(const char *w) {
+/* Is the address W safe once its entities and %XX escapes are decoded, as
+   the engine may decode them before it reads the address? */
+static hts_boolean wp_url_ok(const char *w) {
   char a[HTS_CDLMAXSIZE], b[HTS_CDLMAXSIZE], d[HTS_CDLMAXSIZE];
   int round;
 
-  if (w[0] == '+' || w[0] == '-')
-    return HTS_TRUE;
   if (strlen(w) >= sizeof(a))
     return HTS_FALSE;
   strcpybuff(a, w);
@@ -652,6 +654,14 @@ static hts_boolean wp_address_ok(const char *w) {
     strcpybuff(a, d);
   }
   return HTS_FALSE;
+}
+
+/* May W, a filter word, go on the command line? A rule may, and an address
+   that wp_url_ok() passes. */
+static hts_boolean wp_address_ok(const char *w) {
+  if (wp_prescanned(w))
+    return HTS_FALSE;
+  return w[0] == '+' || w[0] == '-' || wp_url_ok(w);
 }
 
 /* hts_scan_token() over KEY's value: each --host-alias rule, glued across a
@@ -971,7 +981,9 @@ hts_boolean hts_winprofile_allowed(const char *const *words, size_t n) {
     const char *const w = words[i];
 
     if (wp_in(w, wp_valued, -1)) {
-      if (i + 1 >= n || !wp_value_taken(w, words[i + 1]))
+      if (i + 1 >= n || wp_prescanned(words[i + 1]) ||
+          !wp_value_taken(w, words[i + 1]) ||
+          (strcmp(w, "--sitemap-url") == 0 && !wp_url_ok(words[i + 1])))
         return HTS_FALSE;
       i++;
     } else if (wp_is_option(w)) {

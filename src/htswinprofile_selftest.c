@@ -444,6 +444,36 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"WildCardFilters=www.x.com/p HTTPS://b/ ftp://c/\n",
        {"www.x.com/p", "HTTPS://b/", "ftp://c/"},
        {NULL}},
+      /* the engine acts on these in any position, values included */
+      {"UserID=--CLEAN\n", {NULL}, {"-F", "--CLEAN"}},
+      {"Footer=--Tide\n", {NULL}, {"-%F", "--Tide"}},
+      {"UserID= --clean\n", {NULL}, {"-F"}},
+      {"UserID=-#test\n", {NULL}, {"-F", "-#test"}},
+      {"StripQuery=-#test=bundlenames\n", {NULL}, {"--strip-query"}},
+      {"UserID=-#c=segv\n", {NULL}, {"-F", "-#c=segv"}},
+      {"Build=14\nBuildString=-#c\n", {NULL}, {"-N", "-#c"}},
+      {"Proxy=--clean\nPort=1\n", {NULL}, {"-P", "--clean:1"}},
+      /* the engine refuses an unknown long option and stops (rc 255) */
+      {"UserID=--foo\n", {NULL}, {"-F", "--foo"}},
+      {"WildCardFilters=+a -#test=x -*.gif\n", {"+a", "-*.gif"}, {"-#test=x"}},
+      /* a dot or a slash makes these rules, which the scan still reads */
+      {"WildCardFilters=+a -#test=x.com -#c=a/b -*.gif\n",
+       {"+a", "-*.gif"},
+       {"-#test=x.com", "-#c=a/b"}},
+      {"HostAlias=--clean=z.com x.com=y.com\n",
+       {"--host-alias", "x.com=y.com"},
+       {"--clean=z.com"}},
+      {"AcceptDefault= image=x/y\n", {NULL}, {"--accept"}},
+      {"Sitemap=1\nSitemapUrl=http://e/s.xml\n",
+       {"--sitemap-url", "http://e/s.xml"},
+       {NULL}},
+      {"Sitemap=1\nSitemapUrl=file:///etc/passwd\n",
+       {"--sitemap"},
+       {"--sitemap-url"}},
+      {"Sitemap=1\nSitemapUrl=%%66ile:///etc/passwd\n",
+       {"--sitemap"},
+       {"--sitemap-url"}},
+      {"Sitemap=1\nSitemapUrl=--CLEAN\n", {"--sitemap"}, {"--sitemap-url"}},
       /* controls for the address check below */
       {"WildCardFilters=http://u:pw@x.com/ www.x.com/profile:1 "
        "http://x.com:81/a%%20b\n",
@@ -602,6 +632,17 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       return 1;
     }
   assertf(!hts_winprofile_allowed(no_value, 2));
+  {
+    static const char *const sitemap[] = {"--sitemap-url", "http://e/"};
+    static const char *const sitemap_file[] = {"--sitemap-url", "file:///x"};
+    static const char *const clean[] = {"-F", "--CLEAN"};
+    static const char *const selftest[] = {"-F", "-#test=x"};
+
+    assertf(hts_winprofile_allowed(sitemap, 2));
+    assertf(!hts_winprofile_allowed(sitemap_file, 2));
+    assertf(!hts_winprofile_allowed(clean, 2));
+    assertf(!hts_winprofile_allowed(selftest, 2));
+  }
   for (i = 0; i < sizeof(local) / sizeof(local[0]); i++) {
     String text = STRING_EMPTY;
     size_t j;
