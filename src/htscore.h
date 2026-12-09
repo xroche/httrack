@@ -207,6 +207,7 @@ struct struct_back {
   uint64_t *busy; /**< one bit per slot, set for every slot not STATUS_FREE
                        (may also hold free ones); see back_busy_mark() */
   unsigned int *ids; /**< per-slot transfer id, count+1 entries */
+  hts_boolean *cancelled; /**< per-slot: did the user cancel the transfer? */
 };
 
 /** Open handle to the mirror cache (the read-from-old / write-to-new state

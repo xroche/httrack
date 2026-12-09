@@ -856,11 +856,13 @@ static void mirror_module_str(htsmoduleStruct *str, const htsmoduleStruct *base,
 /* Copy the mirror-wide fields of base, then set the per-link ones. */
 static void mirror_module_stre(htsmoduleStructExtended *stre,
                                const htsmoduleStructExtended *base, htsblk *r,
-                               int *error, int *store_errpage) {
+                               int *error, int *store_errpage,
+                               hts_boolean *cancelled) {
   *stre = *base;
   stre->r_ = r;
   stre->error_ = error;
   stre->store_errpage_ = store_errpage;
+  stre->cancelled_ = cancelled;
 }
 
 /* Load a body that was saved straight to disk, so it can be parsed.
@@ -2163,6 +2165,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   do {
     int error = 0;              // si error alors sauter
     int store_errpage = 0;      // c'est une erreur mais on enregistre le html
+    hts_boolean cancelled = HTS_FALSE;
     hts_boolean is_binary = HTS_FALSE;
     /* body read back from disk (implies is_write=1) */
     hts_boolean is_loaded_from_file = HTS_FALSE;
@@ -2206,7 +2209,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
             htsmoduleStructExtended BIGSTK stre;
 
             mirror_module_str(&str, &str_base, buff_err_msg, numero_passe, &r);
-            mirror_module_stre(&stre, &stre_base, &r, &error, &store_errpage);
+            mirror_module_stre(&stre, &stre_base, &r, &error, &store_errpage,
+                               &cancelled);
             /* FUNCTION DEPENDANT */
             stre.loc_ = loc;
             stre.last_info_shell_ = &last_info_shell;
@@ -2269,7 +2273,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
         htsmoduleStructExtended BIGSTK stre;
 
         mirror_module_str(&str, &str_base, buff_err_msg, numero_passe, &r);
-        mirror_module_stre(&stre, &stre_base, &r, &error, &store_errpage);
+        mirror_module_stre(&stre, &stre_base, &r, &error, &store_errpage,
+                           &cancelled);
 
         /* Parse */
         {
@@ -2329,7 +2334,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
           /* NULL when conversion is off, empty when the document declared no
              charset; the parser tells the two apart */
           str.page_charset_ = opt->convert_utf8 ? page_charset : NULL;
-          mirror_module_stre(&stre, &stre_base, &r, &error, &store_errpage);
+          mirror_module_stre(&stre, &stre_base, &r, &error, &store_errpage,
+                             &cancelled);
 
           /* Parse */
           if (htsparse(&str, &stre) != 0) {

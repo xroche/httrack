@@ -41,6 +41,9 @@ grep -q '^first: 0$' <<<"$reply" || fail "the first call returned rows: ${reply}
 grep -q '^seen: [3-9] receiving$' <<<"$reply" ||
     fail "the poller never saw three transfers at once: ${reply}"
 grep -q '^rc: 0$' <<<"$reply" || fail "the mirror did not return 0: ${reply}"
+# The Stop cut the live transfers, and a cut is not a transport failure.
+grep -q '^linkfailed-calls: 0 failures: 0$' <<<"$reply" ||
+    fail "the Stop counted as a transport failure: ${reply}"
 polls=$(sed -n 's/^polls: \([0-9]*\) rows: \([0-9]*\) bad: \([0-9]*\)$/\1 \2 \3/p' <<<"$reply")
 read -r npolls nrows nbad <<<"$polls" || fail "no poll count: ${reply}"
 test "$nbad" = 0 || fail "${nbad} bad rows from the poller: ${reply}"

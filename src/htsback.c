@@ -74,6 +74,7 @@ static int back_checksize(httrackp *opt, lien_back *eback,
    record, or by the name of the file holding it. */
 typedef struct back_spooled {
   size_t len; /* record bytes, 0 when a file name follows */
+  hts_boolean cancelled; /* the slot's cancelled flag */
 } back_spooled;
 
 #define BACK_SPOOLED_HEAD sizeof(back_spooled)
@@ -249,6 +250,8 @@ typedef enum {
 
 static hts_mirror_limit back_mirror_limit(httrackp *opt);
 static hts_boolean back_mirror_capped(const httrackp *opt);
+static hts_boolean back_user_stopped(const httrackp *opt);
+static void back_stop_slot(httrackp *opt, struct_back *sback, int p);
 
 static void back_move(lien_back *src, lien_back *dst);
 static void back_connxfr(htsblk *src, htsblk *dst);
@@ -366,9 +369,11 @@ struct_back *back_new(httrackp *opt, int back_max) {
   sback->busy =
       (uint64_t *) calloct(back_busy_words(back_max), sizeof(uint64_t));
   sback->ids = (unsigned int *) calloct((back_max + 1), sizeof(unsigned int));
+  sback->cancelled =
+      (hts_boolean *) calloct((back_max + 1), sizeof(hts_boolean));
   if (sback->lnk == NULL || sback->connect_fallback == NULL ||
       sback->fetch == NULL || sback->strings == NULL || sback->ready == NULL ||
-      sback->busy == NULL || sback->ids == NULL) {
+      sback->busy == NULL || sback->ids == NULL || sback->cancelled == NULL) {
     back_free(&sback);
     return NULL;
   }
@@ -437,6 +442,7 @@ void back_free(struct_back ** sback) {
     }
     freet((*sback)->busy);
     freet((*sback)->ids);
+    freet((*sback)->cancelled);
     if ((*sback)->ready != NULL) {
       coucal_delete(&(*sback)->ready);
       (*sback)->ready_size_bytes = 0;
@@ -693,6 +699,7 @@ static int back_index_ready(httrackp * opt, struct_back * sback, const char *adr
         // move from hashtable to fast repository
         deletehttp(&back[q].r); // security check
         back_move(itemback, &back[q]);
+        sback->cancelled[q] = spooled->cancelled;
         back_clear_entry(itemback); /* delete entry content */
         freet(itemback);            /* delete item */
         itemback = NULL;
@@ -762,6 +769,8 @@ int back_cleanup_background(httrackp *opt, cache_back *cache,
         /* a body alone past the room cannot fit, so it streams to disk */
         back_spooled *rec = body < room ? back_spool_record(&back[i]) : NULL;
 
+        if (rec != NULL)
+          rec->cancelled = sback->cancelled[i];
         if (rec != NULL && room >= BACK_SPOOLED_HEAD &&
             rec->len <= room - BACK_SPOOLED_HEAD) {
           coucal_add_pvoid(sback->ready, back[i].url_sav, rec);
@@ -781,6 +790,7 @@ int back_cleanup_background(httrackp *opt, cache_back *cache,
 
           if (ondisk != NULL) {
             ondisk->len = 0;
+            ondisk->cancelled = sback->cancelled[i];
             memcpy(BACK_SPOOLED_DATA(ondisk), tmpname, namelen);
             /* Security check */
             if (fexist_utf8(BACK_SPOOLED_DATA(ondisk))) {
@@ -2499,6 +2509,7 @@ static void back_new_id(struct_back *sback, int i) {
   while ((id = (unsigned int) hts_increment_int(&back_last_id)) == 0)
     ;
   sback->ids[i] = id;
+  sback->cancelled[i] = HTS_FALSE;
 }
 
 int back_search_quick(struct_back * sback) {
@@ -3016,8 +3027,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
     /* Stop requested - abort backing */
     /* For update mode: second check after cache lookup not to lose all previous cache data ! */
     if (hts_load_acquire_int(&opt->state.stop) && !opt->is_update) {
-      back_slot_fail(opt, sback, p, STATUSCODE_INVALID,
-                     "mirror stopped by user");
+      back_stop_slot(opt, sback, p);
       hts_log_print(opt, LOG_WARNING,
                     "File not added due to mirror cancel: %s%s",
                     adr_nologin(opt, adr), fil);
@@ -3361,8 +3371,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
 
     /* Stop requested - abort backing */
     if (hts_load_acquire_int(&opt->state.stop)) {
-      back_slot_fail(opt, sback, p, STATUSCODE_INVALID,
-                     "mirror stopped by user");
+      back_stop_slot(opt, sback, p);
       hts_log_print(opt, LOG_WARNING,
                     "File not added due to mirror cancel: %s%s",
                     adr_nologin(opt, adr), fil);
@@ -3715,6 +3724,8 @@ static int back_abort_stopped(httrackp *opt, struct_back *sback) {
     /* fatal, as back_add() reports a stop: no retry may reschedule the link */
     back_abort_slot(opt, sback, i, STATUSCODE_INVALID, "mirror stopped by user",
                     WARC_TRUNC_NONE);
+    if (back_user_stopped(opt))
+      sback->cancelled[i] = HTS_TRUE;
     aborted++;
   }
   return aborted;
@@ -5620,6 +5631,19 @@ static hts_boolean back_mirror_capped(const httrackp *opt) {
   return back_maxsize_reached(opt) || back_maxtime_reached(opt);
 }
 
+/* Did the user stop the run, rather than a cap or a crashed worker? */
+static hts_boolean back_user_stopped(const httrackp *opt) {
+  return hts_load_acquire_int(&opt->state.stop) && !back_mirror_capped(opt) &&
+         hts_load_acquire_int(&opt->state.exit_xh) != -1;
+}
+
+/* Fail slot p, not yet started, because the run is stopping. */
+static void back_stop_slot(httrackp *opt, struct_back *sback, int p) {
+  back_slot_fail(opt, sback, p, STATUSCODE_INVALID, "mirror stopped by user");
+  if (back_user_stopped(opt))
+    sback->cancelled[p] = HTS_TRUE;
+}
+
 static hts_mirror_limit back_mirror_limit(httrackp *opt) {
   if (back_maxsize_reached(opt)) {
     const LLint over = hts_stat_recv_get() - opt->maxsite;
@@ -5931,6 +5955,8 @@ static void back_cancel_slot(httrackp *opt, struct_back *sback, int i,
                              int status) {
   lien_back *const b = &sback->lnk[i];
 
+  /* matters only if the transfer then fails */
+  sback->cancelled[i] = HTS_TRUE;
   if (status == STATUS_FTP_TRANSFER) {
     hts_store_release_int(&b->stop_ftp, 1);
     return;
