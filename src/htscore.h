@@ -164,6 +164,8 @@ typedef struct hts_connect_fallback {
   struct dns_resolve_job *dns_job; /**< resolve under STATUS_WAIT_DNS */
   hts_mono dns_deadline;  /**< past which the resolve fails, or never */
   hts_mono timeout_since; /**< the slot timeout counts from it */
+  hts_boolean reused;     /**< the socket was kept alive, and no response byte
+                               has come back on it yet */
 } hts_connect_fallback;
 
 /** A slot's own copies of the request strings copy_htsopt() may rewrite. */

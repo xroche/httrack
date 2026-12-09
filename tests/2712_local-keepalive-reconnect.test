@@ -1,0 +1,111 @@
+#!/bin/bash
+#
+# A kept-alive socket the server closed before answering is replaced by a fresh
+# connection, with no error and no retry spent.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_kareconnect.XXXXXX") || exit 1
+cleanup_push rm -rf "${tmpdir}"
+
+# Offer keep-alive on every answer. "fin" then closes cleanly and "rst"
+# resets. "part" keeps the connection, and cuts its second answer short.
+cat >"${tmpdir}/server.py" <<'PY'
+import socket, struct, sys, threading
+
+mode = sys.argv[1]
+s = socket.socket(socket.AF_INET)
+s.bind(("127.0.0.1", 0))
+s.listen(16)
+print(s.getsockname()[1], flush=True)
+
+
+def serve(c):
+    data = b""
+    for n in range(2 if mode == "part" else 1):
+        while b"\r\n\r\n" not in data:
+            got = c.recv(4096)
+            if not got:
+                c.close()
+                return
+            data += got
+        head, data = data.split(b"\r\n\r\n", 1)
+        print(head.split(b" ")[1].decode(), flush=True)
+        if n == 1:
+            c.sendall(b"HTTP/1.1 200 OK\r\n")
+            break
+        page = head.startswith(b"GET /index.html ")
+        body = b'<img src="a.png"><img src="b.png">' if page else b"PNG"
+        kind = b"text/html" if page else b"image/png"
+        c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\n"
+                  b"Connection: keep-alive\r\n\r\n%s" % (kind, len(body), body))
+    if mode == "rst":
+        c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    c.close()
+
+
+while True:
+    threading.Thread(target=serve, args=(s.accept()[0],), daemon=True).start()
+PY
+
+# crawl MODE [URL...]: crawl the server in MODE with no retry, then print its
+# log; the server's request lines land in ${tmpdir}/MODE.srv
+crawl() {
+    local mode=$1 dir="${tmpdir}/$1" port pid
+    shift
+    "${python}" "$(nativepath "${tmpdir}/server.py")" "${mode}" >"${dir}.srv" 2>&1 &
+    pid=$!
+    cleanup_push kill "${pid}"
+    for _ in $(seq 1 50); do
+        test -s "${dir}.srv" && break
+        sleep 0.1
+    done
+    port=$(head -n 1 "${dir}.srv" | tr -d '\r')
+    test -n "${port}" || fail "${mode}: the server did not start: $(<"${dir}.srv")"
+    local_crawl --log "${dir}.out" -O "${dir}" -c1 -r2 --robots=0 \
+        --timeout=5 --retries=0 -Z "http://127.0.0.1:${port}/index.html" \
+        "${@/PORT/${port}}" || true
+    test -r "${dir}/hts-log.txt" || fail "${mode}: no hts-log.txt: $(<"${dir}.out")"
+}
+
+# reconnected MODE: both images came over a fresh connection, without an error
+reconnected() {
+    local log="${tmpdir}/$1/hts-log.txt" n reqs
+    test "$(count_log_errors "${log}")" = 0 ||
+        fail_dump "$1: the closed socket cost an error" "${log}"
+    n=$(command grep -c "reconnecting" "${log}" || true)
+    test "${n}" = 2 || fail_dump "$1: ${n} reconnects, want 2" "${log}"
+    # Windows writes the server's lines with CRLF
+    reqs=$(tr -d '\r' <"${tmpdir}/$1.srv")
+    for f in a.png b.png; do
+        command grep -qx "/${f}" <<<"${reqs}" ||
+            fail_dump "$1: ${f} never reached the server" "${tmpdir}/$1.srv"
+    done
+}
+
+crawl fin
+reconnected fin
+
+# A POST may have been processed, so it is not sent twice.
+crawl post "http://127.0.0.1:PORT/form?>post:a=1" -r1
+command grep -q "/form.*reconnecting" "${tmpdir}/post/hts-log.txt" &&
+    fail_dump "post: the POST was sent again" "${tmpdir}/post/hts-log.txt"
+command grep -q "successfully linked.*/form" "${tmpdir}/post/hts-log.txt" ||
+    fail_dump "post: the POST did not reuse a socket" "${tmpdir}/post/hts-log.txt"
+
+# An answer cut short on a reused socket is a real error, never resent.
+crawl part
+command grep -q "reconnecting" "${tmpdir}/part/hts-log.txt" &&
+    fail_dump "part: a cut-off answer was resent" "${tmpdir}/part/hts-log.txt"
+test "$(count_log_errors "${tmpdir}/part/hts-log.txt")" = 1 ||
+    fail_dump "part: want the one cut-off answer as an error" "${tmpdir}/part/hts-log.txt"
+
+# Elsewhere a reset can discard the answer before the client reads it.
+if target_is_linux; then
+    crawl rst
+    reconnected rst
+fi
