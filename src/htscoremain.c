@@ -1272,6 +1272,12 @@ static void cmdl_count_url(int *count) {
   (*count)++;
 }
 
+/* Does the -N word take the next word as its template? Glued, it reads digits.
+ */
+static hts_boolean cmdl_lone_n(const char *word) {
+  return strcmp(word, "-N") == 0;
+}
+
 /* Steps *AT through cluster WORD as optcluster_next() does, setting *VALUE to
    the index of the word the option takes from *NEXT on (-qO <path>), -2 when
    it needs one and none is there, or -1. PARAM, or NULL, marks the words taken
@@ -1286,8 +1292,7 @@ static hts_boolean cmdl_cluster_step(const char *word, size_t *at, hts_buf name,
     return HTS_FALSE;
   pos = optreal_find(name.p);
   *value = -1;
-  /* -N is paramn, so a clustered one reads its digits */
-  if (pos < 0 || optclass_of(pos) != HTS_OPT_PARAM1)
+  if (pos < 0 || (optclass_of(pos) != HTS_OPT_PARAM1 && !cmdl_lone_n(word)))
     return HTS_TRUE;
   if (*next >= argc ||
       (argv[*next][0] == '-' && (param == NULL || !param[*next]))) {
@@ -1298,8 +1303,7 @@ static hts_boolean cmdl_cluster_step(const char *word, size_t *at, hts_buf name,
   return HTS_TRUE;
 }
 
-/* The index of the next word after the one at NA and the values the parse
-   loop gives it, so a value (-F --clean) is never read as an option. */
+/* Returns the index past the word at NA and the values it takes. */
 static int cmdl_next_unit(const cmdl_argv *cmd, int na) {
   const char *const word = cmd->argv[na];
   char name[8];
@@ -1309,11 +1313,14 @@ static int cmdl_next_unit(const cmdl_argv *cmd, int na) {
 
   if (strcmp(word, "--bundle-dir") == 0)
     return next < cmd->argc ? next + 1 : next;
-  if (word[1] == '-' || !hts_rule_would_be_read_as_opt(word))
+  if (word[0] != '-' || word[1] == '-' || !hts_rule_would_be_read_as_opt(word))
     return next;
   while (cmdl_cluster_step(word, &at, HTS_BUF(name), cmd->argc, cmd->argv,
-                           cmd->param, &next, &value))
-    ;
+                           cmd->param, &next, &value)) {
+    /* the parse loop refuses the line there, so -F --clean cleans nothing */
+    if (value == -2)
+      return next < cmd->argc ? next + 1 : next;
+  }
   return next;
 }
 
@@ -1361,7 +1368,7 @@ static hts_live_result check_argv_word(int argc, char *const *words, int *na) {
       optclass_of(optreal_find(argbuf[0])) == HTS_OPT_PARAM0)
     return hts_check_option(argbuf[1]);
   /* a lone -N always takes the next word (case 'N') */
-  if (used == 1 && strcmp(argbuf[0], "-N") == 0)
+  if (used == 1 && cmdl_lone_n(argbuf[0]))
     return HTS_LIVE_BAD_VALUE;
   /* a taken value is checked in its expansion (--depth 3 is -r3) */
   if ((r = hts_check_option(used == 2 ? argbuf[0] : words[word])) !=
@@ -2485,7 +2492,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             break;
             //
           case 'N':
-            if (strcmp(argv[na], "-N") == 0) {  // Tout seul
+            if (cmdl_lone_n(argv[na])) {
               if (!cmdl_take_value(opt, x_cmd, &na,
                                    "Option N needs a number, or needs to be "
                                    "followed by a blank space, and a string",

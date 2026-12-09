@@ -12,9 +12,9 @@ dir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_prescan.XXXXXX") || exit 1
 cleanup_push rm -rf "$dir"
 
 # Two cases need -#c, which --disable-crash-test leaves out.
-want=10
+want=18
 if have_feature crashtest; then
-    want=12
+    want=20
 fi
 selftest_queue_tail "prescan-values: OK $want" prescan-values "$dir/mirror"
 

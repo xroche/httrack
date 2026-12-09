@@ -761,9 +761,8 @@ static int st_checkoptquoted(httrackp *opt, int argc, char **argv) {
 }
 
 /* Run hts_main2() on WORDS, a mirror of 127.0.0.1 into DIR, or a resume of
-   DIR's doit.log when DOIT is not NULL. Returns whether the mirror started,
-   and *KEPT whether hts-cache/repair.zip, which --clean deletes, is still
-   there. */
+   DIR's doit.log when DOIT is not NULL. Returns whether the mirror started.
+   *KEPT tells whether --clean left hts-cache/repair.zip alone. */
 static hts_boolean prescan_run(const char *dir, const char *const *words,
                                const char *doit, hts_boolean *kept) {
   char name[] = "httrack", url[] = "http://127.0.0.1/", o[] = "-O",
@@ -819,11 +818,21 @@ static int st_prescanvalues(httrackp *opt, int argc, char **argv) {
       {{"--strip-query", "-#test=x"}, NULL, HTS_TRUE, HTS_TRUE},
       {{"--bundle-dir", "-#test=x"}, NULL, HTS_TRUE, HTS_TRUE},
       {{"-F", "x", "--clean"}, NULL, HTS_TRUE, HTS_FALSE},
+      /* a lone -N takes a template, unlike the glued -N4 */
+      {{"--user-structure=--clean"}, NULL, HTS_TRUE, HTS_TRUE},
+      {{"--user-structure=-#test=x"}, NULL, HTS_TRUE, HTS_TRUE},
+      /* the parse loop refuses these, but --clean sits in a value position */
+      {{"-N", "--clean"}, NULL, HTS_FALSE, HTS_TRUE},
+      {{"-qF", "--clean"}, NULL, HTS_FALSE, HTS_TRUE},
       {{"--clean"}, NULL, HTS_TRUE, HTS_FALSE},
       {{"-#test=x"}, NULL, HTS_FALSE, HTS_TRUE},
       /* doit.log words are options, but the names are case-sensitive */
       {{NULL}, "--clean", HTS_FALSE, HTS_FALSE},
       {{NULL}, "--CLEAN", HTS_FALSE, HTS_TRUE},
+      {{NULL}, "--TIDE", HTS_FALSE, HTS_TRUE},
+      {{NULL}, "--CATCHURL", HTS_FALSE, HTS_TRUE},
+      {{NULL}, "-N --clean", HTS_FALSE, HTS_TRUE},
+      {{NULL}, "-qF --clean", HTS_FALSE, HTS_TRUE},
 #ifdef HTS_CRASH_TEST
       {{"-F", "-#c=bogus"}, NULL, HTS_TRUE, HTS_TRUE},
       {{"-#c=bogus"}, NULL, HTS_FALSE, HTS_TRUE},
@@ -843,17 +852,12 @@ static int st_prescanvalues(httrackp *opt, int argc, char **argv) {
         prescan_run(argv[0], cases[i].words, cases[i].doit, &kept);
 
     if (ran != cases[i].ran || kept != cases[i].kept) {
-      printf("prescan-values [%s %s %s %s]: ran=%d kept=%d\n",
-             cases[i].doit != NULL ? cases[i].doit : "",
-             cases[i].words[0] != NULL ? cases[i].words[0] : "",
-             cases[i].words[0] != NULL && cases[i].words[1] != NULL
-                 ? cases[i].words[1]
-                 : "",
-             cases[i].words[0] != NULL && cases[i].words[1] != NULL &&
-                     cases[i].words[2] != NULL
-                 ? cases[i].words[2]
-                 : "",
-             (int) ran, (int) kept);
+      size_t w;
+
+      printf("prescan-values [%s", cases[i].doit != NULL ? cases[i].doit : "");
+      for (w = 0; w < 4 && cases[i].words[w] != NULL; w++)
+        printf(" %s", cases[i].words[w]);
+      printf("]: ran=%d kept=%d\n", (int) ran, (int) kept);
       failed++;
     }
   }
