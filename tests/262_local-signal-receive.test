@@ -143,6 +143,43 @@ grep -q 'Mirror stopped by user, 1 transfer' <<<"$htslog" ||
     fail "the cut was reported as a socket error: ${htslog}"
 ok "a second ^C cut the stalled transfer and unwound cleanly"
 
+# --- SIGHUP ends the crawl as SIGTERM does ---------------------------------
+# A closed terminal sends it, and the default action would kill the crawl with
+# no clean stop. -c1 queues the second start URL behind the trickle.
+fetched=$(count_matching_lines 'GET /dcancel/index.html' "$SRV_LOG")
+asked=$(count_matching_lines 'GET /canceltwo/short.bin' "$SRV_LOG")
+start_crawl "${BASEURL}/canceltwo/short.bin" --timeout=0 --max-time=0 -c1 \
+    "${BASEURL}/dcancel/index.html"
+await_requests 'GET /canceltwo/short.bin' $((asked + 1))
+kill -HUP "$crawlpid"
+await_exit 30 "the hung-up crawl"
+grep -q 'Exit requested to engine (signal' "$log" ||
+    fail "SIGHUP never reached sig_finish: $(<"$log")"
+test "$(count_matching_lines 'GET /dcancel/index.html' "$SRV_LOG")" -eq "$fetched" ||
+    fail "the crawl went on to the next URL after SIGHUP"
+ok "SIGHUP ended the crawl cleanly"
+
+# --- nohup's ignored SIGHUP stays ignored -----------------------------------
+asked=$(count_matching_lines 'GET /canceltwo/short.bin' "$SRV_LOG")
+rm -rf "${out:?}"
+mkdir -p "$out"
+(
+    trap '' HUP
+    exec httrack "${BASEURL}/canceltwo/short.bin" -O "$out" --quiet \
+        --disable-security-limits --robots=0 --retries=0 --timeout=0 \
+        --max-time=0
+) >"$log" 2>&1 &
+crawlpid=$!
+await_requests 'GET /canceltwo/short.bin' $((asked + 1))
+kill -HUP "$crawlpid"
+poll_wait 1
+kill -0 "$crawlpid" 2>/dev/null || fail "an ignored SIGHUP ended the crawl"
+await_exit 60 "the nohup crawl"
+size=$(wc -c <"${out}/127.0.0.1_${SRV_PORT}/canceltwo/short.bin" 2>/dev/null || echo 0)
+test "$size" -eq 16 || fail "the nohup crawl saved ${size} of 16 bytes"
+! grep -q 'Exit requested' "$log" || fail "an ignored SIGHUP was handled: $(<"$log")"
+ok "an ignored SIGHUP left the crawl running to the end"
+
 # --- SIGTERM stops the -%N0 type probe at once ------------------------------
 # Every /slowhead/ answer takes 1s, HEAD probes included. An engine that probes
 # the remaining links after the signal takes 6s more, then fetches them.
