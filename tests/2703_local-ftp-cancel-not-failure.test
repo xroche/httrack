@@ -2,6 +2,7 @@
 #
 # A Stop or a Skip that cuts an FTP transfer is the user's choice, not a
 # transport failure: stat_transport_failures stays 0 and linkfailed never fires.
+# ftp-halt is a Stop without resume, which must still end the stalled transfer.
 
 set -euo pipefail
 
@@ -65,7 +66,7 @@ run_cancel() {
     log=$(cat "${out}/hts-log.txt")
 }
 
-for mode in ftp-stop ftp-skip; do
+for mode in ftp-stop ftp-halt ftp-skip; do
     run_cancel "$mode"
     # A Skip logs the cut as an error, and still keeps it off the count.
     if [ "$mode" = ftp-skip ]; then

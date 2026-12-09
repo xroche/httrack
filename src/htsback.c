@@ -3719,6 +3719,15 @@ static int back_abort_stopped(httrackp *opt, struct_back *sback) {
   BACK_FOR_EACH_BUSY(sback, i) {
     const int status = back_status(&sback->lnk[i]);
 
+    /* The worker owns an FTP slot, so it is only flagged, and only once. */
+    if (status == STATUS_FTP_TRANSFER && !grace &&
+        !hts_load_acquire_int(&sback->lnk[i].stop_ftp)) {
+      if (back_user_stopped(opt))
+        sback->cancelled[i] = HTS_TRUE;
+      hts_store_release_int(&sback->lnk[i].stop_ftp, 1);
+      aborted++;
+      continue;
+    }
     if (!back_is_live(status) || (grace && !back_is_preconnect(status)))
       continue;
     /* fatal, as back_add() reports a stop: no retry may reschedule the link */

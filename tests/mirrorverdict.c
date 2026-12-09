@@ -25,7 +25,7 @@ Please visit our Website: http://www.httrack.com
    mirror driven through hts_main2(), and from inside the end callback, which
    is where WinHTTrack reads it. 465_local-mirror-completed.test runs it once
    per case named by argv[1]: finish, stop, why or refuse. 2678 runs caps,
-   2684 linkfailed, 2703 ftp-stop and ftp-skip. */
+   2684 linkfailed, 2703 ftp-stop, ftp-halt and ftp-skip. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +37,7 @@ Please visit our Website: http://www.httrack.com
 
 static int stop_asked = 0;
 static int skip_mode = 0;
+static hts_boolean halt_mode = HTS_FALSE;
 
 /* The highest stat_transport_failures the loop callback was handed, which is
    the only reading covering hts_loop_tick's own refresh. */
@@ -81,8 +82,8 @@ static int stop_now(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
   return 1; /* keep going; the stop request is what ends the mirror */
 }
 
-/* ftp-stop and ftp-skip: once the file $MIRRORVERDICT_TRIGGER names appears,
-   push Stop, or cancel the save path it holds. */
+/* ftp-stop, ftp-halt and ftp-skip: once the file $MIRRORVERDICT_TRIGGER names
+   appears, push Stop, Stop without resume, or cancel the save path it holds. */
 static int trigger_cancel(t_hts_callbackarg *carg, httrackp *opt,
                           lien_back *back, int back_max, int back_index,
                           int lien_tot, int lien_ntot, int stat_time,
@@ -108,8 +109,8 @@ static int trigger_cancel(t_hts_callbackarg *carg, httrackp *opt,
     if (skip_mode)
       hts_cancel_file_push(opt, line);
     else
-      hts_request_stop(opt, HTS_TRUE);
-    printf("%s: requested\n", skip_mode ? "skip" : "stop");
+      hts_request_stop(opt, !halt_mode);
+    printf("%s: requested\n", skip_mode ? "skip" : halt_mode ? "halt" : "stop");
     fflush(stdout);
   }
   fclose(fp);
@@ -201,7 +202,7 @@ int main(int argc, char **argv) {
     fprintf(stderr,
             "usage: mirrorverdict"
             " finish|stop|why|refuse|transport|transport-twice|caps|linkfailed|"
-            "ftp-stop|ftp-skip"
+            "ftp-stop|ftp-halt|ftp-skip"
             " <url>"
             " <outdir>"
             " [url...]\n");
@@ -228,6 +229,7 @@ int main(int argc, char **argv) {
     CHAIN_FUNCTION(opt, linkfailed, print_linkfailed, NULL);
   if (strncmp(argv[1], "ftp-", 4) == 0) {
     skip_mode = strcmp(argv[1], "ftp-skip") == 0;
+    halt_mode = strcmp(argv[1], "ftp-halt") == 0;
     CHAIN_FUNCTION(opt, loop, trigger_cancel, NULL);
   }
 
