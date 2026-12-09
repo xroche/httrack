@@ -34,7 +34,8 @@ crawl() {
     # a crawl that wrote nothing has no final status, and would pass vacuously
     command grep -q "^HTTrack Website Copier/" "${dir}/hts-log.txt" ||
         fail_dump "$1: no final status" "${dir}/hts-log.txt"
-    command grep -E '^\(IPv' "${dir}/hts-log.txt" || true
+    # Windows writes the log with CRLF
+    command grep -E '^\(IPv' "${dir}/hts-log.txt" | tr -d '\r' || true
 }
 
 local_server_start --log "${tmpdir}/srv4.log" --bind 127.0.0.1
