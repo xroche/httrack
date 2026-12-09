@@ -2209,8 +2209,9 @@ static int xfread_lines_bytewise(htsblk *r, int bufl) {
     if (r->size >= HTS_LINE_BLOCK_SIZE - 2)
       return READ_INTERNAL_ERROR;
     nl = hts_read(r, hts_buf_at(&c, 1));
+    /* as the peek path does, report the bytes read; the next call fails */
     if (nl < 0)
-      return nl;
+      return tot_nl > 0 ? tot_nl : nl;
     if (nl > 0 && xfread_line_step(&st, r->adr, &r->size, c, bufl))
       count = 0;
     tot_nl += nl;

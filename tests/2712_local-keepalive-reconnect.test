@@ -13,8 +13,8 @@ tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_kareconnect.XXXXXX") || exit 1
 cleanup_push rm -rf "${tmpdir}"
 
 # Offer keep-alive on every answer. "fin" then closes cleanly and "rst"
-# resets. "part" and "cont" keep the connection, then end it inside their
-# second answer: mid-line, or after a 100 Continue.
+# resets. "part", "cr" and "cont" keep the connection, then end it inside
+# their second answer: mid-line, after a lone CR, or after a 100 Continue.
 cat >"${tmpdir}/server.py" <<'PY'
 import socket, struct, sys, threading
 
@@ -27,7 +27,8 @@ print(s.getsockname()[1], flush=True)
 
 def serve(c):
     data = b""
-    for n in range(2 if mode in ("part", "cont") else 1):
+    cut = {"part": b"HTTP/1.1 20", "cr": b"\r", "cont": b"HTTP/1.1 100 Continue\r\n\r\n"}
+    for n in range(2 if mode in cut else 1):
         while b"\r\n\r\n" not in data:
             got = c.recv(4096)
             if not got:
@@ -37,8 +38,7 @@ def serve(c):
         head, data = data.split(b"\r\n\r\n", 1)
         print(head.split(b" ")[1].decode(), flush=True)
         if n == 1:
-            c.sendall(b"HTTP/1.1 20" if mode == "part"
-                      else b"HTTP/1.1 100 Continue\r\n\r\n")
+            c.sendall(cut[mode])
             break
         page = head.startswith(b"GET /index.html ")
         body = b'<img src="a.png"><img src="b.png">' if page else b"PNG"
@@ -111,13 +111,11 @@ cut_off() {
 
 # An answer cut short on a reused socket is a real error, never resent, also
 # through the byte-by-byte reader, which can fail after reading some bytes.
-for peek in yes no; do
-    if test "${peek}" = yes; then
-        crawl part
-    else
-        HTTRACK_DEBUG_NO_PEEK=1 crawl part
-    fi
-    cut_off part
+for mode in part cr; do
+    crawl "${mode}"
+    cut_off "${mode}"
+    HTTRACK_DEBUG_NO_PEEK=1 crawl "${mode}"
+    cut_off "${mode}"
 done
 crawl cont
 cut_off cont
