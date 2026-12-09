@@ -63,6 +63,18 @@ struct FTPDownloadStruct {
 
 /* Library internal definictions */
 #ifdef HTS_INTERNAL_BYTECODE
+/* Why lien_back.stop_ftp was raised, which the worker reports as its error. */
+typedef enum ftp_stop_reason {
+  FTP_STOP_USER = 1, /* a cancel, a cutting stop or teardown */
+  FTP_STOP_TIME = 2, /* the --max-time cap */
+  FTP_STOP_SIZE = 3  /* the --max-size cap */
+} ftp_stop_reason;
+
+/* Ask the FTP worker of back to stop for why, unless a reason is already set,
+   and return whether this call set it. The only writer of stop_ftp outside
+   self-tests. */
+hts_boolean ftp_flag_stop(lien_back *back, ftp_stop_reason why);
+
 /* Capacity of every FTP control-line buffer; send_line() adds the CRLF. */
 #define FTP_LINE_SIZE 1024
 

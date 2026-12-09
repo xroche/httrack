@@ -713,16 +713,26 @@ static void sig_fatal(int code) {
   abort();
 }
 
+/* A first ^C lets pending transfers finish, a second cuts them, and a third
+   quits at once. The stop level counts them, so a cap's stop is not one. */
 static void sig_leave(int code) {
   const int saved = errno;
 
   if (global_opt != NULL && global_opt->state._hts_in_mirror) {
-    signal(code, sig_term); // quit at once if asked again
-    SIG_PRINT(SIG_FD_OUT,
-              "\n** Finishing pending transfers.. press again ^C to quit.\n");
-    // ask for stop, and leave the log line to sig_drain_pending()
+    /* 2 and 3 are HTS_STOP_FINISH and HTS_STOP_CUT (htscore.h) */
+    if (hts_raise_int(&global_opt->state.stop, 2) < 2) {
+      signal(code, sig_leave); // Windows resets the handler before calling it
+      SIG_PRINT(SIG_FD_OUT, "\n** Finishing pending transfers.. press ^C "
+                            "again to cut them.\n");
+    } else if (hts_raise_int(&global_opt->state.stop, 3) < 3) {
+      signal(code, sig_term); // quit at once if asked again
+      SIG_PRINT(SIG_FD_OUT, "\n** Cutting transfers.. press ^C again to "
+                            "quit.\n");
+    } else {
+      sig_term(code); /* never returns */
+    }
+    // leave the log line to sig_drain_pending()
     stop_log_pending = 1;
-    hts_store_release_int(&global_opt->state.stop, 1);
     errno = saved;
   } else {
     sig_term(code); /* never returns */

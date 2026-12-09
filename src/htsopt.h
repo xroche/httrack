@@ -232,7 +232,10 @@ typedef struct htsoptstate htsoptstate;
 struct htsoptstate {
   htsmutex lock; /**< guards this state block */
   /* */
-  /** set to request the mirror to stop; volatile: polled without a lock */
+  /** nonzero asks the mirror to stop; request a stop with hts_request_stop().
+      The level only rises: 1 the engine stopped itself (a cap or a crash), 2
+      the user's first stop lets transfers finish, 3 the second one cuts them.
+      volatile: polled without a lock */
   volatile int stop;
   /** why the mirror ended early: 1 asked for, 2 rolled back, -1 engine fatal
       (the only one hts_main2() reports); not the process exit status.
@@ -936,7 +939,9 @@ struct lien_back {
   LLint chunk_blocksize; /**< data size declared by the chunk */
   LLint compressed_size; /**< compressed size (stats only) */
   char info[256]; /**< status text, e.g. for FTP */
-  volatile int stop_ftp; /**< stop flag for FTP, polled without a lock */
+  /** nonzero asks the FTP worker to stop, and holds why (ftp_stop_reason);
+      polled without a lock */
+  volatile int stop_ftp;
   int finalized;  /**< finalized (memory optimization) */
   int early_add;  /**< was added before the link heap saw it */
 };

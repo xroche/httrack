@@ -25,7 +25,7 @@ Please visit our Website: http://www.httrack.com
    mirror driven through hts_main2(), and from inside the end callback, which
    is where WinHTTrack reads it. 465_local-mirror-completed.test runs it once
    per case named by argv[1]: finish, stop, why or refuse. 2678 runs caps,
-   2684 linkfailed, 2703 ftp-stop and ftp-skip. */
+   2684 linkfailed, 2703 ftp-stop, ftp-cut and ftp-skip, 2706 http-cut. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +37,7 @@ Please visit our Website: http://www.httrack.com
 
 static int stop_asked = 0;
 static int skip_mode = 0;
+static hts_boolean cut_mode = HTS_FALSE;
 
 /* The highest stat_transport_failures the loop callback was handed, which is
    the only reading covering hts_loop_tick's own refresh. */
@@ -81,8 +82,10 @@ static int stop_now(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
   return 1; /* keep going; the stop request is what ends the mirror */
 }
 
-/* ftp-stop and ftp-skip: once the file $MIRRORVERDICT_TRIGGER names appears,
-   push Stop, or cancel the save path it holds. */
+/* Once the file $MIRRORVERDICT_TRIGGER names appears, push Stop (ftp-stop),
+   or cancel the save path it holds (ftp-skip). ftp-cut and http-cut push a
+   first Stop without resume there, and the second once "<trigger>.second"
+   appears. */
 static int trigger_cancel(t_hts_callbackarg *carg, httrackp *opt,
                           lien_back *back, int back_max, int back_index,
                           int lien_tot, int lien_ntot, int stat_time,
@@ -91,6 +94,17 @@ static int trigger_cancel(t_hts_callbackarg *carg, httrackp *opt,
   const char *const trigger = getenv("MIRRORVERDICT_TRIGGER");
   char line[2048];
   FILE *fp;
+
+  if (fired == 1 && cut_mode && trigger != NULL &&
+      snprintf(line, sizeof(line), "%s.second", trigger) < (int) sizeof(line) &&
+      (fp = fopen(line, "rb")) != NULL) {
+    fclose(fp);
+    fired = 2;
+    hts_request_stop(opt, HTS_FALSE);
+    printf("cut: requested\n");
+    fflush(stdout);
+    return 1;
+  }
 
   (void) carg;
   (void) back;
@@ -105,11 +119,14 @@ static int trigger_cancel(t_hts_callbackarg *carg, httrackp *opt,
   if (fgets(line, (int) sizeof(line), fp) != NULL) {
     line[strcspn(line, "\n")] = '\0';
     fired = 1;
-    if (skip_mode)
+    if (skip_mode) {
       hts_cancel_file_push(opt, line);
-    else
-      hts_request_stop(opt, HTS_TRUE);
-    printf("%s: requested\n", skip_mode ? "skip" : "stop");
+    } else {
+      hts_request_stop(opt, !cut_mode);
+    }
+    printf("%s: requested\n", skip_mode  ? "skip"
+                              : cut_mode ? "finish"
+                                         : "stop");
     fflush(stdout);
   }
   fclose(fp);
@@ -196,17 +213,20 @@ int main(int argc, char **argv) {
   size_t i;
   int argn = 0;
   int rc;
+  hts_boolean triggered;
 
   if (argc < 4) {
     fprintf(stderr,
             "usage: mirrorverdict"
             " finish|stop|why|refuse|transport|transport-twice|caps|linkfailed|"
-            "ftp-stop|ftp-skip"
+            "ftp-stop|ftp-cut|ftp-skip|http-cut"
             " <url>"
             " <outdir>"
             " [url...]\n");
     return 2;
   }
+  triggered =
+      strncmp(argv[1], "ftp-", 4) == 0 || strncmp(argv[1], "http-", 5) == 0;
   hts_init();
   opt = hts_create_opt();
   if (opt == NULL) {
@@ -224,10 +244,11 @@ int main(int argc, char **argv) {
     CHAIN_FUNCTION(opt, loop, watch_failures, NULL);
   if (strcmp(argv[1], "caps") == 0)
     CHAIN_FUNCTION(opt, loop, raise_sockets, NULL);
-  if (strcmp(argv[1], "linkfailed") == 0 || strncmp(argv[1], "ftp-", 4) == 0)
+  if (strcmp(argv[1], "linkfailed") == 0 || triggered)
     CHAIN_FUNCTION(opt, linkfailed, print_linkfailed, NULL);
-  if (strncmp(argv[1], "ftp-", 4) == 0) {
+  if (triggered) {
     skip_mode = strcmp(argv[1], "ftp-skip") == 0;
+    cut_mode = strstr(argv[1], "-cut") != NULL;
     CHAIN_FUNCTION(opt, loop, trigger_cancel, NULL);
   }
 
@@ -254,7 +275,7 @@ int main(int argc, char **argv) {
   rc = hts_main2(argn, args, opt);
 
   printf("rc: %d\n", rc);
-  if (strcmp(argv[1], "linkfailed") == 0 || strncmp(argv[1], "ftp-", 4) == 0) {
+  if (strcmp(argv[1], "linkfailed") == 0 || triggered) {
     const hts_stat_struct *after = hts_get_stats(opt);
 
     printf("linkfailed-calls: %d failures: %d\n", linkfailed_calls,

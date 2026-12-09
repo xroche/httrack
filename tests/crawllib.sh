@@ -298,3 +298,14 @@ wait_until_still_running() { # wait_until_still_running CONDITION MESSAGE PID
     done
     fail "$msg"
 }
+
+# Wait for mirrorverdict's first stop, then check the transfer outlives it, so
+# the second stop is the one that cuts.
+await_first_stop() { # await_first_stop PID REPLYFILE
+    local pid=$1 reply=$2
+    wait_until_still_running "grep -q '^finish: requested\$' '$reply'" \
+        "the first stop was never pushed" "$pid"
+    poll_wait 3
+    kill -0 "$pid" 2>/dev/null ||
+        fail "the first stop ended the transfer: $(<"$reply")"
+}

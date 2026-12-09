@@ -251,6 +251,7 @@ typedef enum {
 static hts_mirror_limit back_mirror_limit(httrackp *opt);
 static hts_boolean back_mirror_capped(const httrackp *opt);
 static hts_boolean back_user_stopped(const httrackp *opt);
+static const char *back_stop_msg(const httrackp *opt);
 static void back_stop_slot(httrackp *opt, struct_back *sback, int p);
 
 static void back_move(lien_back *src, lien_back *dst);
@@ -3746,21 +3747,31 @@ static void back_abort_slot(httrackp *opt, struct_back *sback, const int p,
   back_slot_fail(opt, sback, p, statuscode, msg);
 }
 
-/* Drop what a user stop must not leave running, and return the count. A cap
-   grants running transfers a grace that only back_abort_limit() ends (#77,
-   #481). A slot still connecting is aborted at once (#1073). */
+/* Drop what a stop must not leave running, and return the count. A first stop
+   and a cap let running transfers finish, and only abort the slots still
+   connecting (#1073). A second stop cuts every transfer. A cap's grace ends in
+   back_abort_limit() (#77, #481). */
 static int back_abort_stopped(httrackp *opt, struct_back *sback) {
-  const hts_boolean grace = back_mirror_capped(opt);
+  const hts_boolean cut =
+      hts_load_acquire_int(&opt->state.stop) >= HTS_STOP_CUT;
   int aborted = 0;
   int i;
 
   BACK_FOR_EACH_BUSY(sback, i) {
     const int status = back_status(&sback->lnk[i]);
 
-    if (!back_is_live(status) || (grace && !back_is_preconnect(status)))
+    /* FTP is not live: its worker owns the slot, so only flag it. */
+    if (status == STATUS_FTP_TRANSFER) {
+      if (cut && ftp_flag_stop(&sback->lnk[i], FTP_STOP_USER)) {
+        sback->cancelled[i] = back_user_stopped(opt);
+        aborted++;
+      }
+      continue;
+    }
+    if (!back_is_live(status) || (!cut && !back_is_preconnect(status)))
       continue;
     /* fatal, as back_add() reports a stop: no retry may reschedule the link */
-    back_abort_slot(opt, sback, i, STATUSCODE_INVALID, "mirror stopped by user",
+    back_abort_slot(opt, sback, i, STATUSCODE_INVALID, back_stop_msg(opt),
                     WARC_TRUNC_NONE);
     if (back_user_stopped(opt))
       sback->cancelled[i] = HTS_TRUE;
@@ -3778,7 +3789,14 @@ static int back_abort_limit(httrackp *opt, struct_back *sback,
   int i;
 
   BACK_FOR_EACH_BUSY(sback, i) {
-    if (!back_is_live(back_status(&sback->lnk[i])))
+    const int status = back_status(&sback->lnk[i]);
+
+    if (status == STATUS_FTP_TRANSFER) {
+      if (ftp_flag_stop(&sback->lnk[i], size ? FTP_STOP_SIZE : FTP_STOP_TIME))
+        aborted++;
+      continue;
+    }
+    if (!back_is_live(status))
       continue;
     back_abort_slot(opt, sback, i, STATUSCODE_TIMEOUT,
                     size ? "Mirror Size Limit" : "Mirror Time Out",
@@ -5680,15 +5698,30 @@ static hts_boolean back_mirror_capped(const httrackp *opt) {
   return back_maxsize_reached(opt) || back_maxtime_reached(opt);
 }
 
-/* Did the user stop the run, rather than a cap or a crashed worker? */
+/* Did the user stop the run, rather than a cap or a crashed worker? A cut is
+   always the user's, even under a cap. */
 static hts_boolean back_user_stopped(const httrackp *opt) {
-  return hts_load_acquire_int(&opt->state.stop) && !back_mirror_capped(opt) &&
+  const int stop = hts_load_acquire_int(&opt->state.stop);
+
+  return (stop >= HTS_STOP_CUT ||
+          (stop == HTS_STOP_FINISH && !back_mirror_capped(opt))) &&
          hts_load_acquire_int(&opt->state.exit_xh) != -1;
+}
+
+/* The message of a slot a stop ends, which names a cap rather than the user. */
+static const char *back_stop_msg(const httrackp *opt) {
+  if (back_user_stopped(opt))
+    return "mirror stopped by user";
+  if (back_maxsize_reached(opt))
+    return "Mirror Size Limit";
+  if (back_maxtime_reached(opt))
+    return "Mirror Time Out";
+  return "mirror stopped";
 }
 
 /* Fail slot p, not yet started, because the run is stopping. */
 static void back_stop_slot(httrackp *opt, struct_back *sback, int p) {
-  back_slot_fail(opt, sback, p, STATUSCODE_INVALID, "mirror stopped by user");
+  back_slot_fail(opt, sback, p, STATUSCODE_INVALID, back_stop_msg(opt));
   if (back_user_stopped(opt))
     sback->cancelled[p] = HTS_TRUE;
 }
@@ -5718,24 +5751,25 @@ void back_check_worker_fault(httrackp *opt) {
                 "Mirror aborted: a worker thread crashed and the front end "
                 "recovered it, so the mirror cannot be trusted");
   hts_mutexlock(&opt->state.lock);
-  hts_store_release_int(&opt->state.stop, 1);
+  (void) hts_raise_int(&opt->state.stop, HTS_STOP_ENGINE);
   hts_store_release_int(&opt->state.exit_xh, -1);
   hts_mutexrelease(&opt->state.lock);
 }
 
 int back_checkmirror(httrackp *opt) {
-  /* request a smooth stop the first time each cap is reached */
-  if (back_maxsize_reached(opt) && !hts_load_acquire_int(&opt->state.stop)) {
+  /* Request a smooth stop the first time a cap is reached. It is the engine's
+     stop, so a user's Stop that follows is still the first one. */
+  if (back_maxsize_reached(opt) &&
+      hts_cas_int(&opt->state.stop, 0, HTS_STOP_ENGINE)) {
     hts_log_print(opt, LOG_ERROR,
                   "More than " LLintP
                   " bytes have been transferred.. giving up",
                   (LLint) opt->maxsite);
-    hts_request_stop(opt, 0);
   }
-  if (back_maxtime_reached(opt) && !hts_load_acquire_int(&opt->state.stop)) {
+  if (back_maxtime_reached(opt) &&
+      hts_cas_int(&opt->state.stop, 0, HTS_STOP_ENGINE)) {
     hts_log_print(opt, LOG_ERROR, "More than %d seconds passed.. giving up",
                   opt->maxtime);
-    hts_request_stop(opt, 0);
   }
   back_check_worker_fault(opt);
   /* hard stop once a cap overruns its grace (callers must stop waiting) */
@@ -6007,7 +6041,8 @@ static void back_cancel_slot(httrackp *opt, struct_back *sback, int i,
   /* matters only if the transfer then fails */
   sback->cancelled[i] = HTS_TRUE;
   if (status == STATUS_FTP_TRANSFER) {
-    hts_store_release_int(&b->stop_ftp, 1);
+    /* a cap's reason, set first, stays */
+    (void) !ftp_flag_stop(b, FTP_STOP_USER);
     return;
   }
   if (b->r.soc != INVALID_SOCKET)

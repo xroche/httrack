@@ -96,31 +96,52 @@ for i in 0 1 2 3 4 5 6 7; do
 done
 ok "an unsignalled crawl mirrors the same eight files"
 
-# --- ^C still ends a stalled transfer, and says why --------------------------
-# --timeout=0 --max-time=0: no bound of any kind is left, so only the stop
-# check can end this crawl, and it cannot be mistaken for a timeout firing.
-# A generous ceiling on the unwind, not a window: no engine constant bounds it.
-STOP_CEILING=15
-start_crawl "${BASEURL}/watchdog/stall" --timeout=0 --max-time=0
-await_requests 'GET /watchdog/stall' 1
-started=$SECONDS
+# --- one ^C lets a trickling transfer finish ---------------------------------
+# short.bin trickles 16 bytes over 8s. A first ^C finishes pending transfers,
+# and the stop keeps the crawl off the second start URL, which -c1 queues.
+fetched=$(count_matching_lines 'GET /dcancel/index.html' "$SRV_LOG")
+start_crawl "${BASEURL}/canceltwo/short.bin" --timeout=0 --max-time=0 -c1 \
+    "${BASEURL}/dcancel/index.html"
+await_requests 'GET /canceltwo/short.bin' 1
 kill -INT "$crawlpid"
-await_exit 60 "the interrupted crawl"
-elapsed=$((SECONDS - started))
-test "$elapsed" -lt "$STOP_CEILING" ||
-    fail "^C took ${elapsed}s to end a stalled transfer"
+await_exit 60 "the interrupted trickling crawl"
 grep -q 'Finishing pending transfers' "$log" ||
     fail "the ^C never reached sig_leave: $(<"$log")"
-grep -q 'Thanks for using HTTrack' "$log" ||
-    fail "the stop skipped teardown: $(<"$log")"
+size=$(wc -c <"${out}/127.0.0.1_${SRV_PORT}/canceltwo/short.bin" 2>/dev/null || echo 0)
+test "$size" -eq 16 ||
+    fail "one ^C cut the transfer at ${size} of 16 bytes: $(find "$out" -type f)"
+test "$(count_matching_lines 'GET /dcancel/index.html' "$SRV_LOG")" -eq "$fetched" ||
+    fail "the crawl went on to the next URL, so the ^C stopped nothing"
 htslog=$(<"${out}/hts-log.txt")
-grep -q 'stopped by user' <<<"$htslog" ||
-    fail "the abort was not reported as the user's stop: ${htslog}"
-# The fabricated error is the bug: a stop reported as a socket failure is what
-# sends the link to the retry queue and marks the mirror broken.
+grep -q 'Exit requested by shell or user' <<<"$htslog" ||
+    fail "the stop was never logged: ${htslog}"
 ! grep -q 'Receive Error' <<<"$htslog" ||
-    fail "the stop was reported as a socket error: ${htslog}"
-ok "^C ended the stalled transfer in ${elapsed}s, reported as a stop"
+    fail "the ^C was reported as a socket error: ${htslog}"
+ok "one ^C let the trickling transfer finish, then stopped the crawl"
+
+# --- a second ^C cuts a stalled transfer -------------------------------------
+# --timeout=0 --max-time=0: no bound of any kind is left, so the first ^C waits
+# on the stall forever and only the second one, through the engine's cut, ends
+# the crawl.
+start_crawl "${BASEURL}/watchdog/stall" --timeout=0 --max-time=0
+await_requests 'GET /watchdog/stall' 1
+kill -INT "$crawlpid"
+wait_until_still_running "grep -q 'Finishing pending transfers' '$log'" \
+    "the first ^C never reached sig_leave" "$crawlpid"
+poll_wait 2
+kill -0 "$crawlpid" 2>/dev/null || fail "the first ^C ended the stalled crawl"
+kill -INT "$crawlpid"
+await_exit 30 "the twice-interrupted crawl"
+grep -q 'Cutting transfers' "$log" ||
+    fail "the second ^C did not reach the engine's cut: $(<"$log")"
+! grep -q 'Program terminated' "$log" ||
+    fail "the second ^C quit at once instead of cutting: $(<"$log")"
+htslog=$(<"${out}/hts-log.txt")
+grep -q 'Mirror stopped by user, 1 transfer' <<<"$htslog" ||
+    fail "the cut was not logged as the user's stop: ${htslog}"
+! grep -q 'Receive Error' <<<"$htslog" ||
+    fail "the cut was reported as a socket error: ${htslog}"
+ok "a second ^C cut the stalled transfer and unwound cleanly"
 
 # --- SIGTERM stops the -%N0 type probe at once ------------------------------
 # Every /slowhead/ answer takes 1s, HEAD probes included. An engine that probes

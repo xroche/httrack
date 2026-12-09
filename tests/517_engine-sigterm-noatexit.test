@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# The second ^C handler must not call exit(), because OpenSSL's atexit teardown
-# can deadlock on a lock the interrupted thread holds.
+# The terminating ^C handler must not call exit(), because OpenSSL's atexit
+# teardown can deadlock on a lock the interrupted thread holds.
 
 set -euo pipefail
 
@@ -27,6 +27,6 @@ test -n "$region" || fail "the closing-summary block is gone from $src/htscore.c
 grep -q 'fprintf(opt->log' <<<"$region" ||
     fail "the sweep read a region that writes no summary, so it saw nothing"
 grep -q 'fflush(opt->log)' <<<"$region" ||
-    fail "the closing summary is written unflushed, so a second ^C drops it: $region"
+    fail "the closing summary is written unflushed, so a third ^C drops it: $region"
 ok "the log's closing verdict is flushed where it is written"
 exit 0

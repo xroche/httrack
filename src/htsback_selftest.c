@@ -1923,6 +1923,8 @@ static void st_backstop_slot(struct_back *sback, int p, int status,
   /* poisoned, so the expected outcome cannot be the value the slot came with */
   back->r.statuscode = STATUSCODE_TIMEOUT;
   strcpybuff(back->r.msg, "untouched");
+  back->stop_ftp = 0;
+  sback->cancelled[p] = HTS_FALSE;
 }
 
 /* A network that rejects TEST-NET-1 instead of dropping it answers in ms. */
@@ -2020,7 +2022,8 @@ static int st_backstop_check_shutdown(httrackp *opt) {
   return err;
 }
 
-/* A user stop must drop every slot but the FTP one (#1073, #1110). */
+/* A first user stop drops only the slots still connecting (#1073), and a
+   second one every slot, flagging the FTP one (#1110). */
 static int st_backstop(httrackp *opt, int argc, char **argv) {
   /* the states a stop sweeps, pre-connect then receive, and last the FTP one
      whose socket another thread owns */
@@ -2093,26 +2096,46 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
 
     back_wait(sback, opt, &cache, 0);
 
-    /* every slot but FTP is closed and fatal, so its link is not requeued */
+    /* a first stop ends only the slots still connecting */
+    for (i = SLOT_CONNECT; i < SLOT_HEADERS; i++) {
+      ST_CHECK(err, back[i].status == STATUS_READY);
+      ST_CHECK(err, strcmp(back[i].r.msg, "mirror stopped by user") == 0);
+      ST_CHECK(err, sback->cancelled[i]);
+    }
+    for (i = SLOT_HEADERS; i < SLOTS; i++) {
+      ST_CHECK(err, back[i].status == status[i]);
+      ST_CHECK(err, back[i].r.soc == swept[i]);
+      ST_CHECK(err, strcmp(back[i].r.msg, "untouched") == 0);
+    }
+    ST_CHECK(err, back[SLOT_FTP].stop_ftp == 0);
+
+    hts_request_stop(opt, 0);
+    back_wait(sback, opt, &cache, 0);
+
+    /* a second one closes every slot but FTP, fatal so no link is requeued */
     for (i = SLOT_CONNECT; i < SLOT_FTP; i++) {
       ST_CHECK(err, back[i].status == STATUS_READY);
       ST_CHECK(err, back[i].r.soc == INVALID_SOCKET);
       ST_CHECK(err, back[i].r.statuscode == STATUSCODE_INVALID);
       ST_CHECK(err, strcmp(back[i].r.msg, "mirror stopped by user") == 0);
+      ST_CHECK(err, sback->cancelled[i]);
       if (swept[i] != INVALID_SOCKET)
         ST_CHECK(err, !st_backstop_soc_open(swept[i]));
     }
-    /* control: an FTP worker is still writing through this slot, so a sweep
-       reaching it frees a socket and a buffer under a live thread */
+    /* An FTP worker still writes through its slot, and freeing its socket or
+       buffer would be a use-after-free, so the slot is only flagged. */
     ST_CHECK(err, back[SLOT_FTP].status == status[SLOT_FTP]);
     ST_CHECK(err, back[SLOT_FTP].r.soc == swept[SLOT_FTP]);
     ST_CHECK(err, st_backstop_soc_open(back[SLOT_FTP].r.soc));
     ST_CHECK(err, back[SLOT_FTP].r.statuscode == STATUSCODE_TIMEOUT);
     ST_CHECK(err, strcmp(back[SLOT_FTP].r.msg, "untouched") == 0);
+    ST_CHECK(err, back[SLOT_FTP].stop_ftp == FTP_STOP_USER);
+    ST_CHECK(err, sback->cancelled[SLOT_FTP]);
   }
 
-  /* A cap gives running transfers a grace (#77, #481), so the sweep takes
-     only pre-connect slots. */
+  /* A cap gives running transfers a grace (#77, #481), so its stop takes only
+     pre-connect slots. It is the engine's stop, so a user's Stop after it is
+     the user's first, which cuts nothing more, and only a second one cuts. */
   if (!err) {
     const LLint recv_was = hts_stat_recv_get();
 
@@ -2128,16 +2151,26 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
     opt->maxsite = ST_BACKSTOP_CAP;
     /* already false here, but it keeps the check below local to this block */
     opt->abort_left_partial = HTS_FALSE;
-    hts_request_stop(opt, 0);
 
+    /* the first wait raises the cap's stop, the second sweeps */
+    back_wait(sback, opt, &cache, 0);
+    ST_CHECK(err, opt->state.stop == HTS_STOP_ENGINE);
     back_wait(sback, opt, &cache, 0);
 
     /* nothing it swept was writing, so there is no partial to describe */
     ST_CHECK(err, !opt->abort_left_partial);
     for (i = SLOT_CONNECT; i < SLOT_HEADERS; i++) {
       ST_CHECK(err, back[i].status == STATUS_READY);
-      ST_CHECK(err, back[i].r.statuscode == STATUSCODE_INVALID);
+      ST_CHECK(err, !sback->cancelled[i]);
     }
+    /* the wait that raised the stop already ran the SSL slot, as above */
+    ST_CHECK(err, back[SLOT_CONNECT].r.statuscode == STATUSCODE_INVALID);
+    ST_CHECK(err, strcmp(back[SLOT_CONNECT].r.msg, "Mirror Size Limit") == 0);
+
+    /* the user's first Stop under the cap: still no cut, still the cap's */
+    hts_request_stop(opt, 0);
+    ST_CHECK(err, opt->state.stop == HTS_STOP_FINISH);
+    back_wait(sback, opt, &cache, 0);
     for (i = SLOT_HEADERS; i < SLOTS; i++) {
       ST_CHECK(err, back[i].status == status[i]);
       ST_CHECK(err, back[i].r.soc == swept[i]);
@@ -2145,6 +2178,23 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
       ST_CHECK(err, back[i].r.statuscode == STATUSCODE_TIMEOUT);
       ST_CHECK(err, strcmp(back[i].r.msg, "untouched") == 0);
     }
+    ST_CHECK(err, back[SLOT_FTP].stop_ftp == 0);
+
+    /* the user's second Stop cuts, and the cut is the user's */
+    hts_request_stop(opt, 0);
+    ST_CHECK(err, opt->state.stop == HTS_STOP_CUT);
+    back_wait(sback, opt, &cache, 0);
+    for (i = SLOT_HEADERS; i < SLOT_FTP; i++) {
+      ST_CHECK(err, back[i].status == STATUS_READY);
+      ST_CHECK(err, strcmp(back[i].r.msg, "mirror stopped by user") == 0);
+      ST_CHECK(err, sback->cancelled[i]);
+    }
+    ST_CHECK(err, back[SLOT_FTP].stop_ftp == FTP_STOP_USER);
+    ST_CHECK(err, sback->cancelled[SLOT_FTP]);
+    /* the cap's grace running out later keeps the first reason */
+    hts_stat_recv_set(ST_BACKSTOP_CAP * 2);
+    back_wait(sback, opt, &cache, 0);
+    ST_CHECK(err, back[SLOT_FTP].stop_ftp == FTP_STOP_USER);
     opt->maxsite = 0;
     hts_stat_recv_set(recv_was);
   }
@@ -2173,6 +2223,8 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
       back[SLOT_XFER].r.is_write = partial[c].is_write;
       strcpybuff(back[SLOT_XFER].url_sav, partial[c].url_sav);
       opt->abort_left_partial = HTS_FALSE;
+      /* the second stop is the one that cuts the transfer */
+      hts_request_stop(opt, 0);
       hts_request_stop(opt, 0);
 
       back_wait(sback, opt, &cache, 0);
@@ -2204,7 +2256,6 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
     /* this is past any grace, so the limit block ends every live slot */
     opt->maxsite = ST_BACKSTOP_CAP;
     hts_stat_recv_set(ST_BACKSTOP_CAP * 2);
-    hts_request_stop(opt, 0);
 
     back_wait(sback, opt, &cache, 0);
 
@@ -2212,6 +2263,14 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
     /* the arming poison is STATUSCODE_TIMEOUT too, so check the message */
     ST_CHECK(err, strcmp(back[SLOT_XFER].r.msg, "Mirror Size Limit") == 0);
     ST_CHECK(err, opt->abort_left_partial);
+    ST_CHECK(err, back[SLOT_FTP].stop_ftp == FTP_STOP_SIZE);
+    /* a Skip of that FTP transfer keeps the cap's reason */
+    strcpybuff(back[SLOT_FTP].url_sav, "hts-backstop-selftest.ftp");
+    hts_cancel_file_push(opt, back[SLOT_FTP].url_sav);
+    back_apply_cancels(opt, sback);
+    ST_CHECK(err, back[SLOT_FTP].stop_ftp == FTP_STOP_SIZE);
+    ST_CHECK(err, sback->cancelled[SLOT_FTP]);
+    back[SLOT_FTP].url_sav[0] = '\0';
     back[SLOT_XFER].r.is_write = 0;
     back[SLOT_XFER].url_sav[0] = '\0';
     opt->maxsite = 0;
@@ -2815,18 +2874,27 @@ static int st_threadrunner(httrackp *opt, int argc, char **argv) {
     opt->state.stop = 0;
     opt->state.exit_xh = 0;
     back_checkmirror(opt);
-    if (opt->state.stop != 1 || opt->state.exit_xh != -1) {
+    if (opt->state.stop != HTS_STOP_ENGINE || opt->state.exit_xh != -1) {
       fprintf(stderr, "threadrunner: the mirror read the fault as stop %d/%d\n",
               opt->state.stop, opt->state.exit_xh);
       err = 1;
     }
     /* a stop the user asked for exits 0, so the fault's verdict outranks it */
-    opt->state.stop = 1;
+    opt->state.stop = HTS_STOP_FINISH;
     opt->state.exit_xh = 1;
     back_check_worker_fault(opt);
     if (opt->state.exit_xh != -1) {
       fprintf(stderr, "threadrunner: a user stop swallowed the fault (%d)\n",
               opt->state.exit_xh);
+      err = 1;
+    }
+    /* but the fault never lowers the stop level a user's cut set */
+    opt->state.stop = HTS_STOP_CUT;
+    opt->state.exit_xh = 1;
+    back_check_worker_fault(opt);
+    if (opt->state.stop != HTS_STOP_CUT) {
+      fprintf(stderr, "threadrunner: the fault lowered a cut to stop %d\n",
+              opt->state.stop);
       err = 1;
     }
     opt->state.stop = 0;
@@ -3679,10 +3747,11 @@ static int st_busyscans(httrackp *opt, int argc, char **argv) {
                            "busyscans/s0.html") == SLOTS - 1);
   st_busyscans_reset(opt, &cache, sback);
 
-  /* a user stop aborts every transfer */
+  /* a second user stop aborts every transfer */
   for (k = 0; k < nprobe; k++)
     st_busyscans_attach(sback, probe[k], STATUS_TRANSFER, &r);
   st_busyscans_attach(sback, BYSTANDER, STATUS_READY, &r)->locked = 1;
+  hts_request_stop(opt, 0);
   hts_request_stop(opt, 0);
   back_wait(sback, opt, &cache, 0);
   opt->state.stop = 0;

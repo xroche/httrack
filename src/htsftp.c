@@ -125,10 +125,11 @@ void ftp_stop_workers(void) {
     FTPDownloadStruct *worker;
 
     hts_mutexlock(&ftp_workers_mutex);
-    /* Re-raise each pass to catch a worker registered meanwhile. Its slot is
-       still live, because back_delete_all() drains before back_free(). */
+    /* Re-raise each pass to catch a worker registered meanwhile, keeping a
+       cap's reason. Its slot is still live, because back_delete_all() drains
+       before back_free(). */
     for (worker = ftp_workers; worker != NULL; worker = worker->pNext)
-      hts_store_release_int(&worker->pBack->stop_ftp, HTS_TRUE);
+      (void) !ftp_flag_stop(worker->pBack, FTP_STOP_USER);
     wait = ftp_workers != NULL;
     hts_mutexrelease(&ftp_workers_mutex);
     if (wait)
@@ -780,19 +781,52 @@ int ftp_wait_stopped_selftests(void) {
     err++;
   }
   htsthread_wait();
+
+  /* Teardown flags a worker with no reason, and keeps a cap's. */
+  {
+    lien_back capped, plain;
+    FTPDownloadStruct *late[2];
+    int k;
+
+    memset(&capped, 0, sizeof(capped));
+    memset(&plain, 0, sizeof(plain));
+    capped.stop_ftp = FTP_STOP_SIZE;
+    late[0] = ftp_wait_stopped_fake(opt, &capped);
+    late[1] = ftp_wait_stopped_fake(opt, &plain);
+    for (k = 0; k < 2; k++)
+      if (hts_newthread_checked(ftp_wait_stopped_late, late[k]) != 0)
+        ftp_worker_release(late[k], NULL);
+    ftp_stop_workers();
+    htsthread_wait();
+    if (capped.stop_ftp != FTP_STOP_SIZE || plain.stop_ftp != FTP_STOP_USER) {
+      fprintf(stderr,
+              "wait-stopped-selftest: teardown left reasons %d and %d, not "
+              "the cap's and the user's\n",
+              capped.stop_ftp, plain.stop_ftp);
+      err++;
+    }
+  }
   hts_free_opt(other);
   hts_free_opt(opt);
   return err;
 }
 
+/* Has the mirror run past --max-time? */
+static hts_boolean ftp_maxtime_passed(const httrackp *opt) {
+  return opt != NULL && opt->maxtime > 0 &&
+         hts_mirror_elapsed_ms() >= (TStamp) opt->maxtime * 1000;
+}
+
 /* Clip a wait to what is left of --max-time: back_wait() can't abort this slot
    the way it aborts an HTTP one. */
 static int ftp_wait_left(const httrackp *opt, int timeout) {
+  if (ftp_maxtime_passed(opt))
+    return 0;
   if (opt != NULL && opt->maxtime > 0) {
     /* rounded up, so the wait ends at the cap rather than before it */
     const TStamp left_ms =
         (TStamp) opt->maxtime * 1000 - hts_mirror_elapsed_ms();
-    const TStamp left = left_ms > 0 ? (left_ms + 999) / 1000 : 0;
+    const TStamp left = (left_ms + 999) / 1000;
 
     if (left < (TStamp) timeout)
       timeout = (int) left;
@@ -1308,11 +1342,13 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
                 len = 0;        // fin
                 break;
               case HTS_POLL_NONE:
-                /* stop_ftp() names the real reason when it is the stop that
-                   cut the wait short. */
-                if (!stop_ftp(back))
+                /* a stop, or a wait --max-time clipped, names its own reason */
+                if (ftp_maxtime_passed(opt))
+                  (void) !ftp_flag_stop(back, FTP_STOP_TIME);
+                if (!stop_ftp(back)) {
                   htsblk_failf(&back->r, "Time out (%d)", timeout);
-                back->r.statuscode = STATUSCODE_INVALID;
+                  back->r.statuscode = STATUSCODE_INVALID;
+                }
                 len = 0;        // fin
                 break;
               case HTS_POLL_READY:
@@ -1363,8 +1399,9 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
           }
           deletesoc_invalidate(&soc_dat);
 
-          // 226 Transfer complete?
-          if (back->r.statuscode != -1) {
+          /* 226 Transfer complete? Never after a failure or a stop, which a
+             200 would hide. */
+          if (back->r.statuscode >= 0) {
             if (wait_socket_receive(back, soc_ctl, timeout_onfly, opt) ==
                 HTS_POLL_READY) {
               // récupérer 226 transfer complete
@@ -1380,7 +1417,6 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
               ftp_fail(&back->r, "FTP read error");
             }
           }
-
         }
 
       }
@@ -1685,12 +1721,24 @@ static hts_poll_result wait_socket_receive(lien_back *back, T_SOC soc,
   return r;
 }
 
+/* See htsftp.h. */
+hts_boolean ftp_flag_stop(lien_back *back, ftp_stop_reason why) {
+  return hts_cas_int(&back->stop_ftp, 0, (int) why);
+}
+
 // Was a cancel received?
 static hts_boolean stop_ftp(lien_back *back) {
-  if (hts_load_acquire_int(&back->stop_ftp)) {
+  const int why = hts_load_acquire_int(&back->stop_ftp);
+
+  if (why == 0)
+    return HTS_FALSE;
+  if (why == FTP_STOP_TIME || why == FTP_STOP_SIZE) {
+    strcpybuff(back->r.msg,
+               why == FTP_STOP_SIZE ? "Mirror Size Limit" : "Mirror Time Out");
+    back->r.statuscode = STATUSCODE_TIMEOUT;
+  } else {
     strcpybuff(back->r.msg, "Cancelled by User");
     back->r.statuscode = STATUSCODE_INVALID;
-    return HTS_TRUE;
   }
-  return HTS_FALSE;
+  return HTS_TRUE;
 }
