@@ -201,7 +201,7 @@ refused "--assume --mirror" '"--mirror" names an option'
 echo OK
 
 # --name=value passes even an option name through, as #1179 documented for
-# --strip-query, but a '--' value is rejected as an unknown long option.
+# --strip-query.
 printf '[the --name=value escape works for every option] ..\t'
 parse --assume=-q
 accepted "--assume=-q"
@@ -218,9 +218,9 @@ accepted "--referer=-q"
 parse --userdef-cmd=-q
 accepted "--userdef-cmd=-q"
 parse --assume=--mirror
-refused "--assume=--mirror" 'not recognized'
+accepted "--assume=--mirror"
 parse --proxy=--nope
-refused "--proxy=--nope" 'not recognized'
+accepted "--proxy=--nope"
 echo OK
 
 # Nothing at all after the option is still that, and keeps the old wording:

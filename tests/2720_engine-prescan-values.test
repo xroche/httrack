@@ -1,0 +1,25 @@
+#!/bin/bash
+#
+# A word the parser takes as an option's value never runs --clean, -#test or
+# -#c, and doit.log's option names are case-sensitive.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+dir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_prescan.XXXXXX") || exit 1
+cleanup_push rm -rf "$dir"
+
+# Two cases need -#c, which --disable-crash-test leaves out.
+want=18
+if have_feature crashtest; then
+    want=20
+fi
+selftest_queue_tail "prescan-values: OK $want" prescan-values "$dir/mirror"
+
+# A relative --bundle-dir lands in the working folder.
+HTTRACK_PATH=$(httrack_path)
+mkdir "$dir/mirror" "$dir/cwd"
+cd "$dir/cwd"
+selftest_run_queued

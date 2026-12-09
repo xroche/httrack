@@ -1132,10 +1132,10 @@ HTSEXT_API hts_live_result hts_check_option(const char *arg) {
                                                        : HTS_LIVE_BAD_VALUE;
     /* the actions the parse loop takes as --word; it refuses any other */
     if (strncmp(argbuf[0], "--", 2) == 0)
-      return hts_streq_ci(argbuf[0] + 2, "clean") ||
-                     hts_streq_ci(argbuf[0] + 2, "tide") ||
-                     hts_streq_ci(argbuf[0] + 2, "catchurl") ||
-                     hts_streq_ci(argbuf[0] + 2, "bundle-dir")
+      return strcmp(argbuf[0] + 2, "clean") == 0 ||
+                     strcmp(argbuf[0] + 2, "tide") == 0 ||
+                     strcmp(argbuf[0] + 2, "catchurl") == 0 ||
+                     strcmp(argbuf[0] + 2, "bundle-dir") == 0
                  ? HTS_LIVE_OK
                  : HTS_LIVE_BAD_VALUE;
     if (ret_argc == 2)
@@ -1272,6 +1272,12 @@ static void cmdl_count_url(int *count) {
   (*count)++;
 }
 
+/* Does the -N word take the next word as its template? Glued, it reads digits.
+ */
+static hts_boolean cmdl_lone_n(const char *word) {
+  return strcmp(word, "-N") == 0;
+}
+
 /* Steps *AT through cluster WORD as optcluster_next() does, setting *VALUE to
    the index of the word the option takes from *NEXT on (-qO <path>), -2 when
    it needs one and none is there, or -1. PARAM, or NULL, marks the words taken
@@ -1286,8 +1292,7 @@ static hts_boolean cmdl_cluster_step(const char *word, size_t *at, hts_buf name,
     return HTS_FALSE;
   pos = optreal_find(name.p);
   *value = -1;
-  /* -N is paramn, so a clustered one reads its digits */
-  if (pos < 0 || optclass_of(pos) != HTS_OPT_PARAM1)
+  if (pos < 0 || (optclass_of(pos) != HTS_OPT_PARAM1 && !cmdl_lone_n(word)))
     return HTS_TRUE;
   if (*next >= argc ||
       (argv[*next][0] == '-' && (param == NULL || !param[*next]))) {
@@ -1296,6 +1301,27 @@ static hts_boolean cmdl_cluster_step(const char *word, size_t *at, hts_buf name,
   }
   *value = (*next)++;
   return HTS_TRUE;
+}
+
+/* Returns the index past the word at NA and the values it takes. */
+static int cmdl_next_unit(const cmdl_argv *cmd, int na) {
+  const char *const word = cmd->argv[na];
+  char name[8];
+  size_t at = 1;
+  int next = na + 1;
+  int value;
+
+  if (strcmp(word, "--bundle-dir") == 0)
+    return next < cmd->argc ? next + 1 : next;
+  if (word[0] != '-' || word[1] == '-' || !hts_rule_would_be_read_as_opt(word))
+    return next;
+  while (cmdl_cluster_step(word, &at, HTS_BUF(name), cmd->argc, cmd->argv,
+                           cmd->param, &next, &value)) {
+    /* the parse loop refuses the line there, so -F --clean cleans nothing */
+    if (value == -2)
+      return next < cmd->argc ? next + 1 : next;
+  }
+  return next;
 }
 
 /* Copies to CMD each word, from ARGV[FIRST] on, that an option of cluster WORD
@@ -1342,7 +1368,7 @@ static hts_live_result check_argv_word(int argc, char *const *words, int *na) {
       optclass_of(optreal_find(argbuf[0])) == HTS_OPT_PARAM0)
     return hts_check_option(argbuf[1]);
   /* a lone -N always takes the next word (case 'N') */
-  if (used == 1 && strcmp(argbuf[0], "-N") == 0)
+  if (used == 1 && cmdl_lone_n(argbuf[0]))
     return HTS_LIVE_BAD_VALUE;
   /* a taken value is checked in its expansion (--depth 3 is -r3) */
   if ((r = hts_check_option(used == 2 ? argbuf[0] : words[word])) !=
@@ -1997,11 +2023,12 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
   {
     int i;
 
-    for (i = 0; i < argc; i++) {
+    /* case-sensitive, as the option names the parse loop reads */
+    for (i = 1; i < argc; i = cmdl_next_unit(x_cmd, i)) {
       if (argv[i][0] == '-') {
         if (argv[i][1] == '-') {        // --xxx
-          if (hts_streq_ci(argv[i] + 2, "clean") ||
-              hts_streq_ci(argv[i] + 2, "tide")) {
+          if (strcmp(argv[i] + 2, "clean") == 0 ||
+              strcmp(argv[i] + 2, "tide") == 0) {
             argv[i][1] = '\0';
             {
               static const char *const log_names[] = {
@@ -2024,13 +2051,13 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             purge_ref_dir(opt);
             RMDIR(hts_logpath(opt, "hts-cache"));
             //
-          } else if (hts_streq_ci(argv[i] + 2, "catchurl")) {
+          } else if (strcmp(argv[i] + 2, "catchurl") == 0) {
             /* capture a URL through a temporary proxy */
             argv_url = 1; // the URL arguments must still be passed on
             /* argv[i] is "--catchurl"; "#P" fits after its first char */
             strlcpybuff(argv[i] + 1, "#P", strlen(argv[i] + 1) + 1);
             //
-          } else if (hts_streq_ci(argv[i] + 2, "updatehttrack")) {
+          } else if (strcmp(argv[i] + 2, "updatehttrack") == 0) {
             /* Never implemented anywhere, and refusing it stops the untouched
                string being re-walked as the cluster -u -p -d -a -t -e -h, whose
                h exits 0 with an empty mirror. */
@@ -2039,8 +2066,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             slprintfbuff_clip(s, sizeof(s), "%s is not implemented", argv[i]);
             cmdl_panic(opt, s);
             return -1;
-          } else if (hts_streq_ci(argv[i] + 2, "bundle-dir")) {
-            i++; /* The option parser reads its value. */
+          } else if (strcmp(argv[i] + 2, "bundle-dir") == 0) {
+            /* the option parser reads it */
           }
           //
           else {
@@ -2060,7 +2087,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
   {
     int k;
 
-    for (k = 1; k < argc; k++) {
+    for (k = 1; k < argc; k = cmdl_next_unit(x_cmd, k)) {
       const char *const a = argv[k];
 
       if (a[0] == '-' && a[1] == '#' && strncmp(a + 2, "test", 4) == 0 &&
@@ -2086,7 +2113,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
   {
     int k;
 
-    for (k = 1; k < argc; k++) {
+    for (k = 1; k < argc; k = cmdl_next_unit(x_cmd, k)) {
       const char *const a = argv[k];
 
       if (a[0] == '-' && a[1] == '#' && a[2] == 'c' &&
@@ -2465,7 +2492,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             break;
             //
           case 'N':
-            if (strcmp(argv[na], "-N") == 0) {  // Tout seul
+            if (cmdl_lone_n(argv[na])) {
               if (!cmdl_take_value(opt, x_cmd, &na,
                                    "Option N needs a number, or needs to be "
                                    "followed by a blank space, and a string",

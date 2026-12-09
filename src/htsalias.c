@@ -545,9 +545,7 @@ static const char *optalias_help_line(hts_buf dest, const char *name) {
 }
 
 /* Tell the user why SPELLING did not get the parameter REAL needs. The run
-   dies here, before any log file exists. No spelling is suggested:
-   --name=value passes an option name through, but a '--' value dies
-   unrecognized. */
+   dies here, before any log file exists. No spelling is suggested. */
 static void optparam_error(optparam_state state, const char *spelling,
                            const char *real, const char *next,
                            hts_buf return_error) {
