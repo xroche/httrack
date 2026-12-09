@@ -25,7 +25,7 @@ dead=$HELD_PORT
 # that took any error would read 3. The image proves the count is not restricted
 # to links that could carry links themselves.
 bash "$top_srcdir/tests/local-crawl.sh" --errors 3 \
-    --log-found '\(2 links failed to transfer' \
+    --log-found '2 links failed to transfer' \
     httrack "BASEURL/simple/basic.html" "BASEURL/simple/no-such-page.html" \
     "http://127.0.0.1:${dead}/dead.html" \
     "http://127.0.0.1:${dead}/dead.png" --timeout=3 --retries=0
@@ -34,7 +34,7 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 3 \
 # has lost nothing and the count must not move. The harness disables robots, so
 # this leg repeats the one above with --robots=1 added.
 bash "$top_srcdir/tests/local-crawl.sh" \
-    --log-found '\(2 links failed to transfer' \
+    --log-found '2 links failed to transfer' \
     httrack "BASEURL/simple/basic.html" "http://127.0.0.1:${dead}/dead.html" \
     "http://127.0.0.1:${dead}/dead.png" --timeout=3 --retries=0 --robots=1
 
@@ -83,7 +83,7 @@ fi
 # /uptrunc serves both links whole on pass 1 and short on pass 2 (#562).
 bash "$top_srcdir/tests/local-crawl.sh" \
     --rerun-args '--update' \
-    --log-found '\(2 links failed to transfer' \
+    --log-found '2 links failed to transfer' \
     httrack 'BASEURL/uptrunc/index.html'
 
 # The control in the narrowing direction: with nothing unreachable the line must

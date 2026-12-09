@@ -1,0 +1,9 @@
+#!/bin/bash
+#
+# The end-of-mirror status fits on one line, in KiB, and leaves out zero items.
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+assert_selftest "final-status: ok" final-status

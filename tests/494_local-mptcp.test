@@ -30,7 +30,7 @@ python=$(find_python) || skip "python3 not found"
     skip "this python cannot listen with Multipath TCP"
 
 # --keep-alive=0 gives each file its own connection, so each one is counted.
-many='Multipath TCP: [2-9][0-9]* HTTP connections negotiated it, 0 fell back'
+many='MPTCP on ([2-9][0-9]*) of \1 connections'
 
 # A peer that speaks it.
 bash "$top_srcdir/tests/local-crawl.sh" --server-mptcp --errors 0 --files 5 \
@@ -39,12 +39,12 @@ bash "$top_srcdir/tests/local-crawl.sh" --server-mptcp --errors 0 --files 5 \
 
 # A peer that does not: the kernel falls back and the crawl still completes.
 bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 5 \
-    --log-found 'Multipath TCP: 0 HTTP connections negotiated it, [2-9][0-9]* fell back' \
+    --log-found 'MPTCP on 0 of [2-9][0-9]* connections' \
     httrack 'BASEURL/simple/basic.html' --mptcp --sockets 4 --keep-alive=0
 
 # Off means nothing is asked for, so there is nothing to report either.
 bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 5 \
-    --log-not-found 'Multipath TCP' \
+    --log-not-found 'MPTCP on|Multipath TCP' \
     httrack 'BASEURL/simple/basic.html' --mptcp=0
 
 # By default MPTCP is on only where the kernel recovers from a blackholed SYN.
@@ -52,9 +52,9 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 5 \
 retrans=$(cat /proc/sys/net/mptcp/syn_retrans_before_tcp_fallback 2>/dev/null || echo -1)
 blackhole=$(cat /proc/sys/net/mptcp/blackhole_timeout 2>/dev/null || echo 0)
 if test "$retrans" -ge 0 && test "$blackhole" -gt 0; then
-    auto=(--log-found 'Multipath TCP: [1-9][0-9]* HTTP connections negotiated it')
+    auto=(--log-found 'MPTCP on [1-9][0-9]* of')
 else
-    auto=(--log-not-found 'Multipath TCP')
+    auto=(--log-not-found 'MPTCP on|Multipath TCP')
 fi
 bash "$top_srcdir/tests/local-crawl.sh" --server-mptcp --errors 0 --files 5 \
     "${auto[@]}" httrack 'BASEURL/simple/basic.html'
@@ -62,7 +62,7 @@ bash "$top_srcdir/tests/local-crawl.sh" --server-mptcp --errors 0 --files 5 \
 # Without --mptcp, a fallback to a plain TCP server is not reported.
 if test "$retrans" -ge 0 && test "$blackhole" -gt 0; then
     bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 5 \
-        --log-not-found 'Multipath TCP' \
+        --log-not-found 'MPTCP on|Multipath TCP' \
         httrack 'BASEURL/simple/basic.html' --sockets 4 --keep-alive=0
 fi
 
@@ -73,6 +73,6 @@ if test "${HTTPS_SUPPORT:-}" = "no"; then
     echo "no https support compiled, skipping the TLS leg" >&2
 else
     bash "$top_srcdir/tests/local-crawl.sh" --tls --errors 0 --files 1 \
-        --log-found 'Multipath TCP: 0 HTTP connections negotiated it, 1 fell back' \
+        --log-found 'MPTCP on 0 of 1 connections' \
         httrack 'BASEURL/simple/link.html' --mptcp --robots=0 --depth=1
 fi

@@ -45,7 +45,7 @@ log=$(<"${out}/hts-log.txt")
 # Match the cap's message, because an ENOSPC crawl also prints "giving up".
 grep -q 'seconds passed\.\. giving up' <<<"$log" || fail "the time cap never fired: ${log}"
 # Fewer links than pass 1 saw shows some were dropped.
-scanned=$(sed -n 's/.* : \([0-9][0-9]*\) links scanned.*/\1/p' <<<"$log" | tail -1)
+scanned=$(sed -n 's/.*[:;] \([0-9][0-9]*\) links scanned.*/\1/p' <<<"$log" | tail -1)
 test "${scanned:-99}" -lt 8 ||
     fail "the stop dropped no link, so nothing was left unreached (${scanned} scanned)"
 ok "the cap left the leaf links unqueued"

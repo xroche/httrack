@@ -320,12 +320,15 @@ normalize() {
     fi
     : >"$dst/LOG"
     if [ -f "$dst/files/hts-log.txt" ]; then
-        # "N links scanned, N files written" sits on the duration line, so the
-        # timing goes and the counts stay. A slow crawl adds "1 minutes".
+        # Keep the link and file counts of the status line, which reads
+        # differently since 3.52, and drop its old trailing lines.
         sed -e '1,2d' \
             -e 's/^[0-9][0-9]:[0-9][0-9]:[0-9][0-9]	//' \
-            -e 's|^HTTrack Website Copier/[^ ]* mirror complete in [0-9a-z, ]* seconds*|mirror complete|' \
-            -e 's| at [0-9]* bytes/sec\]| at RATE]|' \
+            -e 's|^HTTrack Website Copier/.* \([0-9][0-9]*\) links scanned, \([0-9][0-9]*\) files written.*|mirror complete: \1 links scanned, \2 files written|' \
+            -e '/^(No errors, [0-9][0-9]* warnings, [0-9][0-9]* messages)$/d' \
+            -e '/^([0-9][0-9]* errors, [0-9][0-9]* warnings, [0-9][0-9]* messages)$/d' \
+            -e '/^([0-9][0-9]* links failed to transfer, so the mirror is incomplete)$/d' \
+            -e '/^(Multipath TCP: .*)$/d' -e '/^(IPv[46] .*)$/d' \
             "$dst/files/hts-log.txt" >"$dst/LOG" ||
             die "cannot normalize $dst/files/hts-log.txt"
         rm -f "$dst/files/hts-log.txt"

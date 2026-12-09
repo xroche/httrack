@@ -1643,86 +1643,46 @@ static void mirror_purge_old(httrackp *opt) {
 static void mirror_log_summary(httrackp *opt, hts_boolean aborted,
                                cache_back *cache) {
   char BIGSTK finalInfo[8192];
-  size_t finalUsed = 0;
-  int error = fspc_get(opt, "error");
-  int warning = fspc_get(opt, "warning");
-  int info = fspc_get(opt, "info");
-  char BIGSTK htstime[256];
-  char BIGSTK infoupdated[256];
-
+  char BIGSTK line[4096];
+  char htstime[256];
+  char ipfamily[64];
   const LLint recv = hts_stat_recv_get();
-  LLint n = recv / hts_max_i64(1, time_local() - HTS_STAT.stat_timestart);
+  const TStamp elapsed = time_local() - HTS_STAT.stat_timestart;
+  hts_final_status st = {
+      .aborted = aborted,
+      .duration = htstime,
+      .errors = fspc_get(opt, "error"),
+      .warnings = fspc_get(opt, "warning"),
+      .messages = fspc_get(opt, "info"),
+      .transport_failures = opt->transport_failures,
+      .links = (int) opt->lien_tot - 1,
+      .files = (int) HTS_STAT.stat_files,
+      .updated = opt->is_update ? (int) HTS_STAT.stat_updated_files : -1,
+      .written = HTS_STAT.stat_bytes,
+      .received = recv,
+      .rate = recv / hts_max_i64(1, elapsed),
+      .packed_files = HTS_STAT.total_packedfiles,
+      .packed = HTS_STAT.total_packed,
+      .unpacked = HTS_STAT.total_unpacked,
+      .requests_x10 = !opt->nokeepalive && HTS_STAT.stat_sockid > 0
+                          ? (int) ((int64_t) HTS_STAT.stat_nrequests * 10 /
+                                   HTS_STAT.stat_sockid)
+                          : 0,
+      .ipfamily = ipfamily,
+      /* a fallback is news only to someone who asked for --mptcp */
+      .mptcp = opt->mptcp_connections > 0 ||
+               (opt->mptcp == HTS_TRUE && opt->mptcp_fallbacks > 0),
+      .mptcp_ok = opt->mptcp_connections,
+      .mptcp_fallbacks = opt->mptcp_fallbacks,
+      .sandbox = hts_sandbox_confined_by(),
+  };
 
-  sec2str(HTS_BUF(htstime), time_local() - HTS_STAT.stat_timestart);
-  infoupdated[0] = '\0';
-  if (opt->is_update) {
-    if (HTS_STAT.stat_updated_files > 0) {
-      slprintfbuff_clip(infoupdated, sizeof(infoupdated), ", %d files updated",
-                        (int) HTS_STAT.stat_updated_files);
-    } else {
-      slprintfbuff_clip(infoupdated, sizeof(infoupdated), ", no files updated");
-    }
-  }
-  finalInfo[0] = '\0';
-  slcatprintfbuff_clip(
-      finalInfo, sizeof(finalInfo), &finalUsed,
-      "HTTrack Website Copier/" HTTRACK_VERSION " mirror %s %s : "
-      "%d links scanned, %d files written (" LLintP " bytes overall)%s "
-      "[" LLintP " bytes received at " LLintP " bytes/sec]",
-      aborted ? "aborted after" : "complete in", htstime,
-      (int) opt->lien_tot - 1, (int) HTS_STAT.stat_files,
-      (LLint) HTS_STAT.stat_bytes, infoupdated, (LLint) recv, (LLint) n);
-
-  if (HTS_STAT.total_packed > 0 && HTS_STAT.total_unpacked > 0) {
-    int packed_ratio =
-        (int) ((LLint) (HTS_STAT.total_packed * 100) / HTS_STAT.total_unpacked);
-    slcatprintfbuff_clip(
-        finalInfo, sizeof(finalInfo), &finalUsed,
-        ", " LLintP
-        " bytes transferred using HTTP compression in %d files, ratio %d%%",
-        (LLint) HTS_STAT.total_unpacked, HTS_STAT.total_packedfiles,
-        (int) packed_ratio);
-  }
-  if (!opt->nokeepalive && HTS_STAT.stat_sockid > 0 &&
-      HTS_STAT.stat_nrequests > HTS_STAT.stat_sockid) {
-    int rq = (HTS_STAT.stat_nrequests * 10) / HTS_STAT.stat_sockid;
-
-    slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed,
-                         ", %d.%d requests per connection", rq / 10, rq % 10);
-  }
-  if (*hts_sandbox_confined_by() != '\0')
-    slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed,
-                         ", confined by %s", hts_sandbox_confined_by());
-  slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed, LF);
-  if (error)
-    slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed,
-                         "(%d errors, %d warnings, %d messages)" LF, error,
-                         warning, info);
-  else
-    slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed,
-                         "(No errors, %d warnings, %d messages)" LF, warning,
-                         info);
-  if (opt->transport_failures > 0)
-    slcatprintfbuff_clip(
-        finalInfo, sizeof(finalInfo), &finalUsed,
-        "(%d links failed to transfer, so the mirror is incomplete)" LF,
-        opt->transport_failures);
-  /* a fallback is news only to someone who asked for --mptcp */
-  if (opt->mptcp_connections > 0 ||
-      (opt->mptcp == HTS_TRUE && opt->mptcp_fallbacks > 0))
-    slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed,
-                         "(Multipath TCP: %d HTTP connections negotiated it, "
-                         "%d fell back to TCP)" LF,
-                         opt->mptcp_connections, opt->mptcp_fallbacks);
-  {
-    char ipfamily[64];
-
-    hts_ipfamily_summary(HTS_BUF(ipfamily), opt->conn_ipv4, opt->conn_ipv6,
-                         IPV6_resolver == 1);
-    if (ipfamily[0] != '\0')
-      slcatprintfbuff_clip(finalInfo, sizeof(finalInfo), &finalUsed, "%s" LF,
-                           ipfamily);
-  }
+  sec2str(HTS_BUF(htstime), elapsed);
+  hts_ipfamily_summary(HTS_BUF(ipfamily), opt->conn_ipv4, opt->conn_ipv6,
+                       IPV6_resolver == 1);
+  hts_final_status_line(HTS_BUF(line), &st);
+  slprintfbuff_clip(finalInfo, sizeof(finalInfo),
+                    "HTTrack Website Copier/" HTTRACK_VERSION " %s" LF, line);
 
   // Log
   fprintf(opt->log, LF "%s", finalInfo);

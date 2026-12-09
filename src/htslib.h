@@ -957,9 +957,31 @@ extern int IPV6_resolver;
    left out, because its family is the proxy's. */
 void hts_ipfamily_account(httrackp *opt, const htsblk *r);
 
-/* Write the final status's IP-family line into out, or "" for an IPv4 crawl
+/* Write the final status's IP-family item into out, or "" for an IPv4 crawl
    nobody asked for (v4_only is -@i4), since IPv4 is the default. */
 void hts_ipfamily_summary(hts_buf out, int v4, int v6, hts_boolean v4_only);
+
+/* What the end-of-mirror status line reports. An item at its zero value is
+   left out, except the error count. */
+typedef struct hts_final_status {
+  hts_boolean aborted;
+  const char *duration; /* as sec2str() writes it */
+  int errors, warnings, messages;
+  int transport_failures;
+  int links, files;
+  int updated; /* files updated by an update, or -1 for a fresh mirror */
+  int64_t written, received, rate;
+  int packed_files;
+  int64_t packed, unpacked; /* compressed and decompressed sizes */
+  int requests_x10;         /* requests per connection, times ten */
+  const char *ipfamily;     /* hts_ipfamily_summary(), or "" */
+  hts_boolean mptcp;        /* report the two counts below? */
+  int mptcp_ok, mptcp_fallbacks;
+  const char *sandbox; /* hts_sandbox_confined_by(), or "" */
+} hts_final_status;
+
+/* Write the status line, without the product prefix or a newline, into out. */
+void hts_final_status_line(hts_buf out, const hts_final_status *st);
 
 /* Windows raises no SIGPIPE. Elsewhere this arm is Darwin, which has no
    sigtimedwait and does have SO_NOSIGPIPE, so the socket already covers it. */
