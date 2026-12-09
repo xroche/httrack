@@ -537,6 +537,7 @@ static int back_connect_next(httrackp *opt, struct_back *sback, int i,
   back[i].r.soc = soc;
   // a fresh socket, even if the dead one was a reused keep-alive
   back[i].r.keep_alive = HTS_FALSE;
+  cf->reused = HTS_FALSE;
   cf->addr_index = next + skipped;
   if (back[i].timeout > 0)
     back_timeout_refresh(sback, i);
@@ -2465,6 +2466,7 @@ static int back_trylive(httrackp *opt, cache_back *cache, struct_back *sback,
       back[p].ka_time_start = back[i].ka_time_start;
       back_delete(opt, cache, sback, i);        // delete old slot
       back[p].status = STATUS_CONNECTING;       // ready to connect
+      sback->connect_fallback[p].reused = HTS_TRUE;
       return 1;                 // success: will reuse live connection
     }
   }
@@ -2890,6 +2892,39 @@ static hts_boolean back_dns_defer(httrackp *opt, struct_back *sback,
       opt->timeout > 0 ? hts_mono_add_s(hts_mono_now(), opt->timeout)
                        : hts_mono_never();
   back[p].status = STATUS_WAIT_DNS;
+  return HTS_TRUE;
+}
+
+/* Reopen slot i on a fresh connection when its kept-alive socket died before
+   any answer byte. A server may close an idle connection at any time, so this
+   is no error and spends no retry. A POST is never sent twice. */
+static hts_boolean back_reconnect_reused(httrackp *opt, struct_back *sback,
+                                         int i) {
+  lien_back *const back = sback->lnk;
+  hts_connect_fallback *const cf = &sback->connect_fallback[i];
+
+  /* r.size counts header bytes a failed read may have kept */
+  if (!cf->reused || back[i].r.size > 0 ||
+      strstr(back[i].url_fil, POSTTOK) != NULL)
+    return HTS_FALSE;
+  hts_log_print(opt, LOG_DEBUG,
+                "(Keep-Alive): live socket #%d closed before answering %s%s, "
+                "reconnecting",
+                back[i].r.debugid, adr_nologin(opt, back[i].url_adr),
+                back[i].url_fil);
+  deletehttp(&back[i].r);
+  deleteaddr(&back[i].r);
+  back[i].r.keep_alive = HTS_FALSE;
+  back[i].r.statuscode = STATUSCODE_INVALID;
+  back[i].r.msg[0] = '\0';
+  cf->reused = HTS_FALSE;
+  cf->addr_index = 0;
+  cf->addr_count = -1;
+  cf->addr_first = 0;
+  if (back[i].timeout > 0)
+    back_timeout_refresh(sback, i);
+  if (!back_dns_defer(opt, sback, i))
+    back_open(opt, sback, i);
   return HTS_TRUE;
 }
 
@@ -3391,6 +3426,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
       sback->connect_fallback[p].addr_index = 0;
       sback->connect_fallback[p].addr_count = -1;
       sback->connect_fallback[p].addr_first = 0;
+      sback->connect_fallback[p].reused = HTS_FALSE;
       /* A type probe carries no fetch metadata. */
       memset(&sback->fetch[p], 0, sizeof(sback->fetch[p]));
       if (fetch != NULL && !test) {
@@ -4009,6 +4045,8 @@ static void back_wait_connect(back_wait_state *w, httrackp *opt,
   if (dispo) { // socket ready: connect() finished (ok or failed)
     // probe SO_ERROR and, on failure, fall back to the next address
     if (connect_socket_error(back[i].r.soc) != 0) {
+      if (back_reconnect_reused(opt, sback, i))
+        return;
       if (!back_connect_next(opt, sback, i, HTS_FALSE)) {
         back_slot_close_fail(opt, sback, i, STATUSCODE_CONNERROR,
                              "Connect Error");
@@ -5394,6 +5432,13 @@ static void back_wait_receive(back_wait_state *w, httrackp *opt,
       }
     }
 
+    if (retour_fread > 0) {
+      sback->connect_fallback[i].reused = HTS_FALSE;
+    } else if (retour_fread < 0 &&
+               back_status(&back[i]) == STATUS_WAIT_HEADERS &&
+               back_reconnect_reused(opt, sback, i)) {
+      return;
+    }
     if (retour_fread < 0) { // end of reception
       back_wait_end_transfer(opt, cache, sback, i, retour_fread);
     } else if (retour_fread > 0) { // data and no error
