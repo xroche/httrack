@@ -58,6 +58,7 @@ stop_and_report() { # stop_and_report <name> keep|drop|maxtime [route]
     keep | drop)
         pre=(env "STOPRESUME_TRIGGER=${trigger}"
             "STOPRESUME_KEEP=$(test "$how" = keep && echo 1 || echo 0)"
+            "STOPRESUME_CALLS=$(test "$how" = keep && echo 1 || echo 2)"
             "STOPRESUME_TIMEOUT=$((ref_wait_s + 30))"
             "LD_PRELOAD=${STOPRESUME_LIB}")
         ;;
@@ -120,11 +121,12 @@ assert_logged "${tmpdir}/keep" 'Start it again with --continue' \
     fail "the banner still asks the reader to erase the cache a resume needs"
 echo "PASS"
 
-# The partial this stop cut stays on disk whoever asked for the stop, so its
-# byte ranges stay with it (#1595). What keep_resume still decides is exit_xh,
+# A first plain stop lets the body finish, so a second one cuts it. The partial
+# this stop cut stays on disk whoever asked for the stop, so its byte ranges
+# stay with it (#1595). What keep_resume still decides is exit_xh,
 # which drives the interrupted-mirror banner, so the two stops still part ways.
 # The cap arm below is what keeps the arm above honest.
-printf '[a plain stop keeps the ref too, but logs no banner] ..\t'
+printf '[a second plain stop keeps the ref too, but logs no banner] ..\t'
 assert_kept drop drop "hts-cache/ref was erased under a stop that cut a body mid-transfer"
 ! grep -q 'MIRROR ABORTED' "${tmpdir}/drop/hts-log.txt" ||
     fail "a stop that did not ask to keep the resume data logged the abort banner"

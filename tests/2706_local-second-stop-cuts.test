@@ -1,0 +1,52 @@
+#!/bin/bash
+#
+# A second hts_request_stop() cuts a stalled HTTP transfer with no --timeout,
+# and the cut is the user's stop, not a transport failure.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+if [ -z "${MIRRORVERDICT_BIN:-}" ]; then
+    echo "MIRRORVERDICT_BIN unset, no automake environment, skipping" >&2
+    exit 77
+fi
+[ -r "$MIRRORVERDICT_BIN" ] || fail "$MIRRORVERDICT_BIN was not built"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_secondstop.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    set +e
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+# The verbose server logs a request line when a body is in flight.
+local_server_start --env LOCAL_SERVER_VERBOSE=1
+
+out="${tmpdir}/out"
+trigger="${tmpdir}/trigger"
+MIRRORVERDICT_TRIGGER="$(nativepath "$trigger")" "$MIRRORVERDICT_BIN" \
+    http-cut "${BASEURL}/watchdog/stall" "$(nativepath "$out")" \
+    -c2 --timeout=0 --max-time=0 >"${tmpdir}/reply" 2>"${tmpdir}/err" &
+crawlpid=$!
+deadline=$((SECONDS + 60))
+until test "$(count_matching_lines 'GET /watchdog/stall' "$SRV_LOG")" -ge 1; do
+    test "$SECONDS" -lt "$deadline" || fail "the crawl never fetched the stall"
+    poll_wait 1
+done
+printf 'go\n' >"${trigger}.tmp"
+mv "${trigger}.tmp" "$trigger"
+wait_bounded "$crawlpid" 90 || fail "the crawl never ended after two stops"
+crawlpid=
+reply=$(cat "${tmpdir}/reply")
+grep -q '^rc: 0$' <<<"$reply" ||
+    fail "the mirror did not return 0: $reply $(cat "${tmpdir}/err")"
+grep -q '^cut: requested$' <<<"$reply" || fail "the trigger was never read: $reply"
+grep -q 'stopped by user' "${out}/hts-log.txt" ||
+    fail "the cut was not reported as the user's stop: $(cat "${out}/hts-log.txt")"
+grep -q '^linkfailed-calls: 0 failures: 0$' <<<"$reply" ||
+    fail "the cut transfer counted as a failure: $reply"
+ok "a second stop cut the stalled transfer, as the user's stop"

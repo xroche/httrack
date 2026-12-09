@@ -1,6 +1,7 @@
 /* Fires the exported stop a GUI's Stop button pushes, from outside the engine:
    444_local-stop-keeps-resume.test writes STOPRESUME_TRIGGER once a partial
-   transfer is on disk, and STOPRESUME_KEEP picks the flag to pass. */
+   transfer is on disk, STOPRESUME_KEEP picks the flag to pass, and
+   STOPRESUME_CALLS how many stops to push (1 by default). */
 
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -22,6 +23,7 @@ static void *stopresume_thread(void *unused) {
   const char *const trigger = getenv("STOPRESUME_TRIGGER");
   const char *const keep = getenv("STOPRESUME_KEEP");
   const char *const budget = getenv("STOPRESUME_TIMEOUT");
+  const char *const calls = getenv("STOPRESUME_CALLS");
   int left;
 
   (void) unused;
@@ -33,7 +35,10 @@ static void *stopresume_thread(void *unused) {
   left = atoi(budget) * 10;
   while (left-- > 0) {
     if (access(trigger, R_OK) == 0) {
-      request_stop(stopresume_opt, atoi(keep));
+      int n = calls != NULL ? atoi(calls) : 1;
+
+      while (n-- > 0)
+        request_stop(stopresume_opt, atoi(keep));
       return NULL;
     }
     usleep(100000);

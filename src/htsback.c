@@ -3708,27 +3708,37 @@ static void back_abort_slot(httrackp *opt, struct_back *sback, const int p,
   back_slot_fail(opt, sback, p, statuscode, msg);
 }
 
-/* Drop what a user stop must not leave running, and return the count. A cap
-   grants running transfers a grace that only back_abort_limit() ends (#77,
-   #481). A slot still connecting is aborted at once (#1073). */
+/* Flag the FTP worker of slot i to stop with reason why, unless it already is,
+   and return whether this call flagged it. The worker owns the slot. */
+static hts_boolean back_stop_ftp(struct_back *sback, int i,
+                                 ftp_stop_reason why) {
+  if (hts_load_acquire_int(&sback->lnk[i].stop_ftp))
+    return HTS_FALSE;
+  hts_store_release_int(&sback->lnk[i].stop_ftp, why);
+  return HTS_TRUE;
+}
+
+/* Drop what a stop must not leave running, and return the count. A first stop
+   and a cap let running transfers finish, and only abort the slots still
+   connecting (#1073). A second stop cuts every transfer. A cap's grace ends in
+   back_abort_limit() (#77, #481). */
 static int back_abort_stopped(httrackp *opt, struct_back *sback) {
-  const hts_boolean grace = back_mirror_capped(opt);
+  const hts_boolean cut =
+      hts_load_acquire_int(&opt->state.stop) >= HTS_STOP_CUT;
   int aborted = 0;
   int i;
 
   BACK_FOR_EACH_BUSY(sback, i) {
     const int status = back_status(&sback->lnk[i]);
 
-    /* The worker owns an FTP slot, so it is only flagged, and only once. */
-    if (status == STATUS_FTP_TRANSFER && !grace &&
-        !hts_load_acquire_int(&sback->lnk[i].stop_ftp)) {
-      if (back_user_stopped(opt))
-        sback->cancelled[i] = HTS_TRUE;
-      hts_store_release_int(&sback->lnk[i].stop_ftp, 1);
-      aborted++;
+    if (status == STATUS_FTP_TRANSFER) {
+      if (cut && back_stop_ftp(sback, i, FTP_STOP_USER)) {
+        sback->cancelled[i] = back_user_stopped(opt);
+        aborted++;
+      }
       continue;
     }
-    if (!back_is_live(status) || (grace && !back_is_preconnect(status)))
+    if (!back_is_live(status) || (!cut && !back_is_preconnect(status)))
       continue;
     /* fatal, as back_add() reports a stop: no retry may reschedule the link */
     back_abort_slot(opt, sback, i, STATUSCODE_INVALID, "mirror stopped by user",
@@ -3749,7 +3759,14 @@ static int back_abort_limit(httrackp *opt, struct_back *sback,
   int i;
 
   BACK_FOR_EACH_BUSY(sback, i) {
-    if (!back_is_live(back_status(&sback->lnk[i])))
+    const int status = back_status(&sback->lnk[i]);
+
+    if (status == STATUS_FTP_TRANSFER) {
+      if (back_stop_ftp(sback, i, size ? FTP_STOP_SIZE : FTP_STOP_TIME))
+        aborted++;
+      continue;
+    }
+    if (!back_is_live(status))
       continue;
     back_abort_slot(opt, sback, i, STATUSCODE_TIMEOUT,
                     size ? "Mirror Size Limit" : "Mirror Time Out",
@@ -5640,9 +5657,12 @@ static hts_boolean back_mirror_capped(const httrackp *opt) {
   return back_maxsize_reached(opt) || back_maxtime_reached(opt);
 }
 
-/* Did the user stop the run, rather than a cap or a crashed worker? */
+/* Did the user stop the run, rather than a cap or a crashed worker? A second
+   stop is the user's even under a cap. */
 static hts_boolean back_user_stopped(const httrackp *opt) {
-  return hts_load_acquire_int(&opt->state.stop) && !back_mirror_capped(opt) &&
+  const int stop = hts_load_acquire_int(&opt->state.stop);
+
+  return stop != 0 && (stop >= HTS_STOP_CUT || !back_mirror_capped(opt)) &&
          hts_load_acquire_int(&opt->state.exit_xh) != -1;
 }
 
@@ -5967,7 +5987,7 @@ static void back_cancel_slot(httrackp *opt, struct_back *sback, int i,
   /* matters only if the transfer then fails */
   sback->cancelled[i] = HTS_TRUE;
   if (status == STATUS_FTP_TRANSFER) {
-    hts_store_release_int(&b->stop_ftp, 1);
+    hts_store_release_int(&b->stop_ftp, FTP_STOP_USER);
     return;
   }
   if (b->r.soc != INVALID_SOCKET)

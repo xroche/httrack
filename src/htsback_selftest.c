@@ -1923,6 +1923,7 @@ static void st_backstop_slot(struct_back *sback, int p, int status,
   /* poisoned, so the expected outcome cannot be the value the slot came with */
   back->r.statuscode = STATUSCODE_TIMEOUT;
   strcpybuff(back->r.msg, "untouched");
+  back->stop_ftp = 0;
 }
 
 /* A network that rejects TEST-NET-1 instead of dropping it answers in ms. */
@@ -2020,7 +2021,8 @@ static int st_backstop_check_shutdown(httrackp *opt) {
   return err;
 }
 
-/* A user stop must drop every slot but the FTP one (#1073, #1110). */
+/* A first user stop drops only the slots still connecting (#1073), and a
+   second one every slot, flagging the FTP one (#1110). */
 static int st_backstop(httrackp *opt, int argc, char **argv) {
   /* the states a stop sweeps, pre-connect then receive, and last the FTP one
      whose socket another thread owns */
@@ -2093,22 +2095,41 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
 
     back_wait(sback, opt, &cache, 0);
 
-    /* every slot but FTP is closed and fatal, so its link is not requeued */
+    /* a first stop ends only the slots still connecting */
+    for (i = SLOT_CONNECT; i < SLOT_HEADERS; i++) {
+      ST_CHECK(err, back[i].status == STATUS_READY);
+      ST_CHECK(err, strcmp(back[i].r.msg, "mirror stopped by user") == 0);
+      ST_CHECK(err, sback->cancelled[i]);
+    }
+    for (i = SLOT_HEADERS; i < SLOTS; i++) {
+      ST_CHECK(err, back[i].status == status[i]);
+      ST_CHECK(err, back[i].r.soc == swept[i]);
+      ST_CHECK(err, strcmp(back[i].r.msg, "untouched") == 0);
+    }
+    ST_CHECK(err, back[SLOT_FTP].stop_ftp == 0);
+
+    hts_request_stop(opt, 0);
+    back_wait(sback, opt, &cache, 0);
+
+    /* a second one closes every slot but FTP, fatal so no link is requeued */
     for (i = SLOT_CONNECT; i < SLOT_FTP; i++) {
       ST_CHECK(err, back[i].status == STATUS_READY);
       ST_CHECK(err, back[i].r.soc == INVALID_SOCKET);
       ST_CHECK(err, back[i].r.statuscode == STATUSCODE_INVALID);
       ST_CHECK(err, strcmp(back[i].r.msg, "mirror stopped by user") == 0);
+      ST_CHECK(err, sback->cancelled[i]);
       if (swept[i] != INVALID_SOCKET)
         ST_CHECK(err, !st_backstop_soc_open(swept[i]));
     }
-    /* control: an FTP worker is still writing through this slot, so a sweep
-       reaching it frees a socket and a buffer under a live thread */
+    /* An FTP worker still writes through its slot, so freeing its socket or
+       buffer is a use-after-free: the slot is only flagged. */
     ST_CHECK(err, back[SLOT_FTP].status == status[SLOT_FTP]);
     ST_CHECK(err, back[SLOT_FTP].r.soc == swept[SLOT_FTP]);
     ST_CHECK(err, st_backstop_soc_open(back[SLOT_FTP].r.soc));
     ST_CHECK(err, back[SLOT_FTP].r.statuscode == STATUSCODE_TIMEOUT);
     ST_CHECK(err, strcmp(back[SLOT_FTP].r.msg, "untouched") == 0);
+    ST_CHECK(err, back[SLOT_FTP].stop_ftp == FTP_STOP_USER);
+    ST_CHECK(err, sback->cancelled[SLOT_FTP]);
   }
 
   /* A cap gives running transfers a grace (#77, #481), so the sweep takes
@@ -2145,6 +2166,7 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
       ST_CHECK(err, back[i].r.statuscode == STATUSCODE_TIMEOUT);
       ST_CHECK(err, strcmp(back[i].r.msg, "untouched") == 0);
     }
+    ST_CHECK(err, back[SLOT_FTP].stop_ftp == 0);
     opt->maxsite = 0;
     hts_stat_recv_set(recv_was);
   }
@@ -2173,6 +2195,8 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
       back[SLOT_XFER].r.is_write = partial[c].is_write;
       strcpybuff(back[SLOT_XFER].url_sav, partial[c].url_sav);
       opt->abort_left_partial = HTS_FALSE;
+      /* the second stop is the one that cuts the transfer */
+      hts_request_stop(opt, 0);
       hts_request_stop(opt, 0);
 
       back_wait(sback, opt, &cache, 0);
@@ -2212,6 +2236,7 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
     /* the arming poison is STATUSCODE_TIMEOUT too, so check the message */
     ST_CHECK(err, strcmp(back[SLOT_XFER].r.msg, "Mirror Size Limit") == 0);
     ST_CHECK(err, opt->abort_left_partial);
+    ST_CHECK(err, back[SLOT_FTP].stop_ftp == FTP_STOP_SIZE);
     back[SLOT_XFER].r.is_write = 0;
     back[SLOT_XFER].url_sav[0] = '\0';
     opt->maxsite = 0;
@@ -3679,10 +3704,11 @@ static int st_busyscans(httrackp *opt, int argc, char **argv) {
                            "busyscans/s0.html") == SLOTS - 1);
   st_busyscans_reset(opt, &cache, sback);
 
-  /* a user stop aborts every transfer */
+  /* a second user stop aborts every transfer */
   for (k = 0; k < nprobe; k++)
     st_busyscans_attach(sback, probe[k], STATUS_TRANSFER, &r);
   st_busyscans_attach(sback, BYSTANDER, STATUS_READY, &r)->locked = 1;
+  hts_request_stop(opt, 0);
   hts_request_stop(opt, 0);
   back_wait(sback, opt, &cache, 0);
   opt->state.stop = 0;

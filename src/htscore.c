@@ -3807,7 +3807,10 @@ HTSEXT_API int hts_request_stop(httrackp *opt, hts_boolean keep_resume) {
   if (opt != NULL) {
     hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
     hts_mutexlock(&opt->state.lock);
-    hts_store_release_int(&opt->state.stop, 1);
+    hts_store_release_int(&opt->state.stop,
+                          hts_load_acquire_int(&opt->state.stop) != 0
+                              ? HTS_STOP_CUT
+                              : HTS_STOP_FINISH);
     /* 1, as SIGTERM writes, spares hts-cache/ref for a later --continue */
     if (keep_resume)
       hts_store_release_int(&opt->state.exit_xh, 1);

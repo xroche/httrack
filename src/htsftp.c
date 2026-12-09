@@ -125,10 +125,12 @@ void ftp_stop_workers(void) {
     FTPDownloadStruct *worker;
 
     hts_mutexlock(&ftp_workers_mutex);
-    /* Re-raise each pass to catch a worker registered meanwhile. Its slot is
-       still live, because back_delete_all() drains before back_free(). */
+    /* Re-raise each pass to catch a worker registered meanwhile, keeping a
+       cap's reason. Its slot is still live, because back_delete_all() drains
+       before back_free(). */
     for (worker = ftp_workers; worker != NULL; worker = worker->pNext)
-      hts_store_release_int(&worker->pBack->stop_ftp, HTS_TRUE);
+      if (!hts_load_acquire_int(&worker->pBack->stop_ftp))
+        hts_store_release_int(&worker->pBack->stop_ftp, FTP_STOP_USER);
     wait = ftp_workers != NULL;
     hts_mutexrelease(&ftp_workers_mutex);
     if (wait)
@@ -1310,9 +1312,10 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
               case HTS_POLL_NONE:
                 /* stop_ftp() names the real reason when it is the stop that
                    cut the wait short. */
-                if (!stop_ftp(back))
+                if (!stop_ftp(back)) {
                   htsblk_failf(&back->r, "Time out (%d)", timeout);
-                back->r.statuscode = STATUSCODE_INVALID;
+                  back->r.statuscode = STATUSCODE_INVALID;
+                }
                 len = 0;        // fin
                 break;
               case HTS_POLL_READY:
@@ -1687,10 +1690,17 @@ static hts_poll_result wait_socket_receive(lien_back *back, T_SOC soc,
 
 // Was a cancel received?
 static hts_boolean stop_ftp(lien_back *back) {
-  if (hts_load_acquire_int(&back->stop_ftp)) {
+  const int why = hts_load_acquire_int(&back->stop_ftp);
+
+  if (why == 0)
+    return HTS_FALSE;
+  if (why == FTP_STOP_TIME || why == FTP_STOP_SIZE) {
+    strcpybuff(back->r.msg,
+               why == FTP_STOP_SIZE ? "Mirror Size Limit" : "Mirror Time Out");
+    back->r.statuscode = STATUSCODE_TIMEOUT;
+  } else {
     strcpybuff(back->r.msg, "Cancelled by User");
     back->r.statuscode = STATUSCODE_INVALID;
-    return HTS_TRUE;
   }
-  return HTS_FALSE;
+  return HTS_TRUE;
 }

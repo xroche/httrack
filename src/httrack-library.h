@@ -758,7 +758,10 @@ HTSEXT_API int hts_setpause(httrackp *opt, int);
     lock, so it is safe to call from another thread). @p keep_resume reports the
     mirror as interrupted, which keeps the partial-transfer metadata a later
     --continue needs. A transfer this stop cuts mid-body keeps its own metadata
-    either way (#1595). @return 0; no-op if @p opt is NULL. */
+    either way (#1595). A first call lets running transfers finish, and a
+    second call cuts them without counting them as failures. A call with
+    @p keep_resume ends the mirror at once.
+    @return 0; no-op if @p opt is NULL. */
 HTSEXT_API int hts_request_stop(httrackp *opt, hts_boolean keep_resume);
 
 /** Queue one in-progress file to be cancelled by the engine.

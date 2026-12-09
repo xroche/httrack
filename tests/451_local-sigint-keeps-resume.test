@@ -1,6 +1,7 @@
 #!/bin/bash
 #
-# One ^C must keep the partial file and its cache entry for --continue (#1595).
+# ^C must keep the partial file and its cache entry for --continue (#1595). The
+# first ^C lets the stalled transfer run, so the second one ends the process.
 
 set -euo pipefail
 
@@ -49,6 +50,12 @@ test -n "$(find "$refdir" -name '*.ref' 2>/dev/null)" ||
     fail "no temp-ref was written, so the ^C decides nothing"
 
 kill -INT "$crawlpid"
+# The route stalls with no --timeout, so only the second ^C can end the run.
+poll_wait 2
+kill -0 "$crawlpid" 2>/dev/null || fail "the first ^C cut the stalled transfer"
+grep -q 'Finishing pending transfers' "${out}.log" ||
+    fail "the first ^C never reached sig_leave: $(<"${out}.log")"
+kill -INT "$crawlpid"
 for _ in $(seq 1 $((stop_wait_s * 5))); do
     kill -0 "$crawlpid" 2>/dev/null || break
     poll_wait 0.2
@@ -61,16 +68,13 @@ wait "$crawlpid" 2>/dev/null || crawl_rc=$?
 crawlpid=
 test "$crawl_rc" -eq 0 || fail "the ^C run exited ${crawl_rc}, so it did not stop cleanly"
 
-printf '[one ^C keeps the ref of the transfer it cut] ..\t'
+printf '[two ^C keep the ref of the transfer they cut] ..\t'
 # Guarded, not "find 2>/dev/null": under pipefail a missing directory is find's
 # own failure and would end the run rather than report an erased directory.
 kept=
 test ! -d "$refdir" || kept=$(find "$refdir" -name '*.ref')
 test -n "$kept" ||
     fail "hts-cache/ref was erased, so nothing describes the partial left behind"
-# The premise that count rests on: the ^C really did cut a body mid-transfer.
-assert_logged "$out" 'Mirror stopped by user, [0-9]+ transfer' \
-    "the run aborted no transfer, so it had no partial to keep a ref for"
 echo "PASS"
 
 printf '[a --continue resumes from where the ^C left off] ..\t'
