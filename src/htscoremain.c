@@ -1132,10 +1132,10 @@ HTSEXT_API hts_live_result hts_check_option(const char *arg) {
                                                        : HTS_LIVE_BAD_VALUE;
     /* the actions the parse loop takes as --word; it refuses any other */
     if (strncmp(argbuf[0], "--", 2) == 0)
-      return hts_streq_ci(argbuf[0] + 2, "clean") ||
-                     hts_streq_ci(argbuf[0] + 2, "tide") ||
-                     hts_streq_ci(argbuf[0] + 2, "catchurl") ||
-                     hts_streq_ci(argbuf[0] + 2, "bundle-dir")
+      return strcmp(argbuf[0] + 2, "clean") == 0 ||
+                     strcmp(argbuf[0] + 2, "tide") == 0 ||
+                     strcmp(argbuf[0] + 2, "catchurl") == 0 ||
+                     strcmp(argbuf[0] + 2, "bundle-dir") == 0
                  ? HTS_LIVE_OK
                  : HTS_LIVE_BAD_VALUE;
     if (ret_argc == 2)
@@ -1296,6 +1296,25 @@ static hts_boolean cmdl_cluster_step(const char *word, size_t *at, hts_buf name,
   }
   *value = (*next)++;
   return HTS_TRUE;
+}
+
+/* The index of the next word after the one at NA and the values the parse
+   loop gives it, so a value (-F --clean) is never read as an option. */
+static int cmdl_next_unit(const cmdl_argv *cmd, int na) {
+  const char *const word = cmd->argv[na];
+  char name[8];
+  size_t at = 1;
+  int next = na + 1;
+  int value;
+
+  if (strcmp(word, "--bundle-dir") == 0)
+    return next < cmd->argc ? next + 1 : next;
+  if (word[1] == '-' || !hts_rule_would_be_read_as_opt(word))
+    return next;
+  while (cmdl_cluster_step(word, &at, HTS_BUF(name), cmd->argc, cmd->argv,
+                           cmd->param, &next, &value))
+    ;
+  return next;
 }
 
 /* Copies to CMD each word, from ARGV[FIRST] on, that an option of cluster WORD
@@ -1997,11 +2016,12 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
   {
     int i;
 
-    for (i = 0; i < argc; i++) {
+    /* case-sensitive, as the option names the parse loop reads */
+    for (i = 1; i < argc; i = cmdl_next_unit(x_cmd, i)) {
       if (argv[i][0] == '-') {
         if (argv[i][1] == '-') {        // --xxx
-          if (hts_streq_ci(argv[i] + 2, "clean") ||
-              hts_streq_ci(argv[i] + 2, "tide")) {
+          if (strcmp(argv[i] + 2, "clean") == 0 ||
+              strcmp(argv[i] + 2, "tide") == 0) {
             argv[i][1] = '\0';
             {
               static const char *const log_names[] = {
@@ -2024,13 +2044,13 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             purge_ref_dir(opt);
             RMDIR(hts_logpath(opt, "hts-cache"));
             //
-          } else if (hts_streq_ci(argv[i] + 2, "catchurl")) {
+          } else if (strcmp(argv[i] + 2, "catchurl") == 0) {
             /* capture a URL through a temporary proxy */
             argv_url = 1; // the URL arguments must still be passed on
             /* argv[i] is "--catchurl"; "#P" fits after its first char */
             strlcpybuff(argv[i] + 1, "#P", strlen(argv[i] + 1) + 1);
             //
-          } else if (hts_streq_ci(argv[i] + 2, "updatehttrack")) {
+          } else if (strcmp(argv[i] + 2, "updatehttrack") == 0) {
             /* Never implemented anywhere, and refusing it stops the untouched
                string being re-walked as the cluster -u -p -d -a -t -e -h, whose
                h exits 0 with an empty mirror. */
@@ -2039,8 +2059,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             slprintfbuff_clip(s, sizeof(s), "%s is not implemented", argv[i]);
             cmdl_panic(opt, s);
             return -1;
-          } else if (hts_streq_ci(argv[i] + 2, "bundle-dir")) {
-            i++; /* The option parser reads its value. */
+          } else if (strcmp(argv[i] + 2, "bundle-dir") == 0) {
+            /* the option parser reads it */
           }
           //
           else {
@@ -2060,7 +2080,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
   {
     int k;
 
-    for (k = 1; k < argc; k++) {
+    for (k = 1; k < argc; k = cmdl_next_unit(x_cmd, k)) {
       const char *const a = argv[k];
 
       if (a[0] == '-' && a[1] == '#' && strncmp(a + 2, "test", 4) == 0 &&
@@ -2086,7 +2106,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
   {
     int k;
 
-    for (k = 1; k < argc; k++) {
+    for (k = 1; k < argc; k = cmdl_next_unit(x_cmd, k)) {
       const char *const a = argv[k];
 
       if (a[0] == '-' && a[1] == '#' && a[2] == 'c' &&
