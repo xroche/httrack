@@ -11,7 +11,7 @@ distdir=$(cd "${distdir}" && pwd)
 # shellcheck source=tests/testlib.sh
 . "${testdir}/testlib.sh"
 
-TSV="${distdir}/winprofile-keys.tsv"
+TSV="${distdir}/data/winprofile-keys.tsv"
 HDR="${distdir}/src/winprofile-keys.h"
 GEN="${distdir}/tools/gen-winprofile-keys.py"
 
@@ -89,7 +89,7 @@ test "${rows}" -ge 100 || fail "only ${rows} rows: the table shrank"
 echo "OK (${rows} rows)"
 
 printf '[the escape vectors round-trip here] ..\t'
-"${py}" - "${distdir}/winprofile-escapes.tsv" <<'PY' || fail "see above"
+"${py}" - "${distdir}/data/winprofile-escapes.tsv" <<'PY' || fail "see above"
 import re
 import sys
 

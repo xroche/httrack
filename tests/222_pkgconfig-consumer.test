@@ -57,7 +57,7 @@ keys=$(PKG_CONFIG_PATH=${staged_libdir}/pkgconfig "${pkgconfig}" --variable=winp
     fail "pkg-config --variable=winprofilekeys failed"
 test "${keys}" = "${CONFIGURED_DATADIR%/}/httrack/winprofile-keys.tsv" ||
     fail "libhttrack.pc says winprofilekeys=${keys}"
-cmp "${stage}${keys}" "${abs_top_srcdir:?}/winprofile-keys.tsv" ||
+cmp "${stage}${keys}" "${abs_top_srcdir:?}/data/winprofile-keys.tsv" ||
     fail "winprofilekeys=${keys} is not the source table after the install"
 
 # Only a shared build has anything for an rpath to resolve.

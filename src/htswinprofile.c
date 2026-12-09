@@ -32,7 +32,7 @@ Please visit our Website: http://www.httrack.com
 
 /* The order and the flags follow WinHTTrack's compute_options() and lance()
    (httrack-windows, WinHTTrack/Shell.cpp). A checkbox takes its flags from
-   winprofile-keys.tsv. */
+   data/winprofile-keys.tsv. */
 
 #include "htswinprofile.h"
 
