@@ -10,7 +10,7 @@ distdir=$(cd "${distdir}" && pwd)
 # shellcheck source=tests/testlib.sh
 . "${testdir}/testlib.sh"
 
-TSV="${distdir}/lang-symbols.tsv"
+TSV="${distdir}/lang/lang-symbols.tsv"
 DEF="${distdir}/lang.def"
 GEN="${distdir}/tools/gen-lang-def.py"
 
@@ -29,7 +29,7 @@ printf '[lang.def matches the table] ..\t'
 "${py}" "${GEN}" "${TSV}" "${work}/lang.def" >/dev/null ||
     fail "the generator rejected ${TSV}"
 diff -u "${DEF}" "${work}/lang.def" ||
-    fail "lang.def differs from lang-symbols.tsv: edit the TSV, not lang.def, then run tools/gen-lang-def.py lang-symbols.tsv lang.def"
+    fail "lang.def differs from lang-symbols.tsv: edit the TSV, not lang.def, then run tools/gen-lang-def.py lang/lang-symbols.tsv lang.def"
 echo OK
 
 printf '[a text at the length limit is accepted] ..\t'

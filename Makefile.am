@@ -12,7 +12,7 @@ EXTRA_DIST = INSTALL.Linux \
 		bootstrap build.sh doc/winprofile-ini.md \
 		data/winprofile-escapes.tsv \
 		tools/gen-winprofile-keys.py \
-		lang-symbols.tsv tools/gen-lang-def.py \
+		lang/lang-symbols.tsv tools/gen-lang-def.py \
 		tools/psl-gen.py \
 		tools/doc-chrome.py \
 		tools/check-includes.py \
