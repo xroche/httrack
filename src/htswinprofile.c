@@ -36,9 +36,13 @@ Please visit our Website: http://www.httrack.com
 
 #include "htswinprofile.h"
 
+#include "htsalias.h"
 #include "htsarrays.h"
 #include "htsbuf.h"
+#include "htsbundle.h"
 #include "htsctype.h"
+#include "htsencoding.h"
+#include "htslib.h"
 #include "htssafe.h"
 #include "htsstrings.h"
 #include "htsurlport.h"
@@ -295,29 +299,38 @@ static const struct {
 
 #define WP_GLUE_COUNT ((int) (sizeof(wp_glue) / sizeof(wp_glue[0])))
 
-/* Append V, digits only and at most MAX, to OUT as the number it reads. A RATE
-   may add '.' and one to six digits. Anything else is refused. */
+/* Append V to OUT as the number it reads, digits only and at most MAX. A RATE
+   may add '.' and digits, and takes any value the engine reads as one, as
+   WinHTTrack passes it as typed. Anything else is refused. */
 static hts_boolean wp_glue_number(hts_span v, LLint max, hts_boolean rate,
                                   String *out) {
   hts_span whole = v, frac = hts_span_of("");
   const hts_boolean dot = rate && hts_span_split(v, '.', &whole, &frac);
+  const size_t start = StringLength(*out);
   char num[32];
+  double r;
   LLint n;
-  size_t i;
 
-  if (!hts_span_parse_llint(whole, 0, max, &n) ||
-      (dot && (frac.len == 0 || frac.len > 6)))
+  if ((dot && (frac.len == 0 || !hts_span_is_digits(frac))) ||
+      !hts_span_is_digits(whole))
     return HTS_FALSE;
-  for (i = 0; i < frac.len; i++)
-    if (!hts_isdigit((unsigned char) frac.p[i]))
+  if (!rate) {
+    if (!hts_span_parse_llint(whole, 0, max, &n))
       return HTS_FALSE;
-  hts_buf_printf_clip(HTS_BUF(num), LLintP, n);
-  StringCat(*out, num);
+    hts_buf_printf_clip(HTS_BUF(num), LLintP, n);
+    StringCat(*out, num);
+    return HTS_TRUE;
+  }
+  while (whole.len > 1 && whole.p[0] == '0')
+    whole = hts_span_skip(whole, 1);
+  StringCatSpan(out, whole);
   if (dot) {
     StringAddchar(*out, '.');
     StringCatSpan(out, frac);
   }
-  return HTS_TRUE;
+  return optrate_read(StringBuff(*out) + start, &r) ==
+             (size_t) StringLength(*out) - start &&
+         r >= 0;
 }
 
 /* Push row G's flag glued to its key's value, read as a number. */
@@ -347,17 +360,39 @@ static void wp_glued_flag(wp_ctx *c, const char *flag) {
   c->failed = HTS_TRUE;
 }
 
-/* May V follow an option as its value? It must be shorter than CAP, not look
-   like an option, and hold no control byte, which would split a header. */
+/* May V follow an option as its value? It must be shorter than CAP and hold
+   no control byte, which would split a header. */
 static hts_boolean wp_value_ok(const char *v, size_t cap) {
-  return v != NULL && v[0] != '\0' && v[0] != '-' && strlen(v) < cap &&
+  return v != NULL && v[0] != '\0' && strlen(v) < cap &&
          wp_printable(v, HTS_TRUE);
 }
 
+/* Does the command line take OPT with V as its value? A V starting with '-'
+   passes unless it names an option, as hts_check_argv() rules. */
+static hts_boolean wp_value_taken(const char *opt, const char *v) {
+  String o = STRING_EMPTY, val = STRING_EMPTY;
+  hts_boolean taken;
+
+  StringCat(o, opt);
+  StringCat(val, v);
+  {
+    char *words[] = {wp_prog, StringBuffRW(o), StringBuffRW(val)};
+
+    taken = hts_check_argv(3, words, NULL) == HTS_LIVE_OK;
+  }
+  StringFree(o);
+  StringFree(val);
+  return taken;
+}
+
 /* Push OPT then V, when V is a value the engine takes. */
-static void wp_pair(wp_ctx *c, const char *opt, const char *v, size_t cap) {
-  if (wp_value_ok(v, cap) && wp_opt(c, opt))
-    wp_word(c, v);
+static hts_boolean wp_pair(wp_ctx *c, const char *opt, const char *v,
+                           size_t cap) {
+  if (!wp_value_ok(v, cap) || !wp_value_taken(opt, v))
+    return HTS_FALSE;
+  wp_word(c, opt);
+  wp_word(c, v);
+  return HTS_TRUE;
 }
 
 /* Push KEY's value after OPT. */
@@ -431,12 +466,9 @@ static void wp_gated(wp_ctx *c) {
 
   wp_text(c, "SitemapUrl", &v);
   wp_trimmed(&v, &t);
-  if (wp_set(c, "Sitemap")) {
-    if (wp_value_ok(StringBuff(t), HTS_URLMAXSIZE))
-      wp_pair(c, "--sitemap-url", StringBuff(t), HTS_URLMAXSIZE);
-    else
-      wp_flag(c, "--sitemap");
-  }
+  if (wp_set(c, "Sitemap") &&
+      !wp_pair(c, "--sitemap-url", StringBuff(t), HTS_URLMAXSIZE))
+    wp_flag(c, "--sitemap");
 
   wp_text(c, "SingleFileMaxSize", &v);
   wp_trimmed(&v, &t);
@@ -449,46 +481,49 @@ static void wp_gated(wp_ctx *c) {
   StringFree(t);
 }
 
-/* Is V an Accept value for its own row? The default row also refuses one
-   starting with a kind and '=', which the engine would file under that kind. */
-static hts_boolean wp_accept_ok(const char *v, hts_boolean dflt) {
+/* Push KEY's trimmed Accept value, after "KIND=" unless KIND is NULL. The
+   default row refuses a value starting with a kind and '=', which the engine
+   would file under that kind. */
+static void wp_accept_row(wp_ctx *c, const char *key, const char *kind) {
   const char *const *kinds = hts_accept_kinds();
-  const char *const eq = strchr(v, '=');
+  String v = STRING_EMPTY, t = STRING_EMPTY, w = STRING_EMPTY;
+  const char *eq;
+  hts_boolean ok;
   int k;
 
-  if (!wp_value_ok(v, HTS_ACCEPT_MAXSIZE))
-    return HTS_FALSE;
-  for (k = 0; dflt && eq != NULL && kinds[k] != NULL; k++)
-    if (hts_span_eq(hts_span_between(v, eq), hts_span_of(kinds[k])))
-      return HTS_FALSE;
-  return HTS_TRUE;
+  wp_text(c, key, &v);
+  wp_trimmed(&v, &t);
+  ok = wp_value_ok(StringBuff(t), HTS_ACCEPT_MAXSIZE);
+  eq = ok ? strchr(StringBuff(t), '=') : NULL;
+  for (k = 0; kind == NULL && eq != NULL && kinds[k] != NULL; k++)
+    if (hts_span_eq(hts_span_between(StringBuff(t), eq), hts_span_of(kinds[k])))
+      ok = HTS_FALSE;
+  if (kind != NULL) {
+    StringCat(w, kind);
+    StringCat(w, "=");
+  }
+  StringCat(w, StringBuff(t));
+  if (ok)
+    wp_pair(c, "--accept", StringBuff(w), HTS_CDLMAXSIZE);
+  StringFree(v);
+  StringFree(t);
+  StringFree(w);
 }
 
 static void wp_accept(wp_ctx *c) {
   const char *const *kinds = hts_accept_kinds();
-  String key = STRING_EMPTY, v = STRING_EMPTY, w = STRING_EMPTY;
+  String key = STRING_EMPTY;
   int k;
 
-  wp_text(c, "AcceptDefault", &v);
-  if (wp_accept_ok(StringBuff(v), HTS_TRUE) && wp_opt(c, "--accept"))
-    wp_word(c, StringBuff(v));
+  wp_accept_row(c, "AcceptDefault", NULL);
   for (k = 0; kinds[k] != NULL; k++) {
     StringClear(key);
     StringCat(key, "Accept");
     StringAddchar(key, (char) hts_toupper((unsigned char) kinds[k][0]));
     StringCat(key, kinds[k] + 1);
-    wp_text(c, StringBuff(key), &v);
-    if (wp_accept_ok(StringBuff(v), HTS_FALSE) && wp_opt(c, "--accept")) {
-      StringClear(w);
-      StringCat(w, kinds[k]);
-      StringCat(w, "=");
-      StringCat(w, StringBuff(v));
-      wp_word(c, StringBuff(w));
-    }
+    wp_accept_row(c, StringBuff(key), kinds[k]);
   }
   StringFree(key);
-  StringFree(v);
-  StringFree(w);
 }
 
 /* One -%X per non-blank line, as splitLinesInArray(). */
@@ -553,22 +588,70 @@ static hts_boolean wp_is_option(const char *w) {
           (w[1] == '\0' || w[1] == '-' || hts_rule_would_be_read_as_opt(w)));
 }
 
-/* May W, a filter word, go on the command line? A rule may. An address may
-   not start with '@', nor name a scheme but http, https or ftp: the engine
-   reads leading letters then ':' as one, and file: reads a local file. */
+/* Does S hold WHAT, A-Z folded to a-z? */
+static hts_boolean wp_holds_ci(const char *s, const char *what) {
+  for (; *s != '\0'; s++)
+    if (hts_starts_with_ci(s, what))
+      return HTS_TRUE;
+  return HTS_FALSE;
+}
+
+/* Is the address D, already decoded, safe? It must not start with '@', post
+   a file, name a login bundle, hold a control byte, nor name a scheme but
+   http, https or ftp: the engine reads leading letters then ':' as one, and
+   file: reads a local file, even behind another scheme. */
+static hts_boolean wp_decoded_address_ok(const char *d) {
+  static const char *const web[] = {HTS_SPAN_WORDS("http", "https", "ftp")};
+  hts_boolean behind = HTS_FALSE;
+
+  while (*d == ' ')
+    d++;
+  if (*d == '@' || wp_holds_ci(d, POSTTOK) ||
+      wp_holds_ci(d, HTS_BUNDLE_SUFFIX) || !wp_printable(d, HTS_TRUE))
+    return HTS_FALSE;
+  for (;;) {
+    const char *const from = d + strspn(d, "/\\");
+    const char *a = from;
+    hts_span scheme;
+
+    while (hts_isalpha((unsigned char) *a))
+      a++;
+    if (*a != ':')
+      return HTS_TRUE;
+    scheme = hts_span_between(from, a);
+    if (hts_span_eq_ci(scheme, hts_span_of("file")))
+      return HTS_FALSE;
+    if (hts_span_index_ci(scheme, web) < 0)
+      /* "user:pw@" or "host:port" behind a scheme or a "//" */
+      return behind || from != d;
+    behind = HTS_TRUE;
+    d = a + 1;
+  }
+}
+
+/* May W, a filter word, go on the command line? A rule may. An address is
+   judged once its entities and %XX escapes are decoded, as the engine may
+   decode them before it reads the address. */
 static hts_boolean wp_address_ok(const char *w) {
-  const char *a = w;
+  char a[HTS_CDLMAXSIZE], b[HTS_CDLMAXSIZE], d[HTS_CDLMAXSIZE];
+  int round;
 
   if (w[0] == '+' || w[0] == '-')
     return HTS_TRUE;
-  if (w[0] == '@')
+  if (strlen(w) >= sizeof(a))
     return HTS_FALSE;
-  while (hts_isalpha((unsigned char) *a))
-    a++;
-  return *a != ':' ||
-         hts_span_eq_ci(hts_span_between(w, a), hts_span_of("http")) ||
-         hts_span_eq_ci(hts_span_between(w, a), hts_span_of("https")) ||
-         hts_span_eq_ci(hts_span_between(w, a), hts_span_of("ftp"));
+  strcpybuff(a, w);
+  /* "%2566" needs two rounds, and a word still changing after eight is no
+     address anyone typed */
+  for (round = 0; round < 8; round++) {
+    if (!wp_decoded_address_ok(a) || hts_unescapeEntities(a, HTS_BUF(b)) != 0)
+      return HTS_FALSE;
+    unescape_http(d, sizeof(d), b);
+    if (strcmp(a, d) == 0)
+      return HTS_TRUE;
+    strcpybuff(a, d);
+  }
+  return HTS_FALSE;
 }
 
 /* hts_scan_token() over KEY's value: each --host-alias rule, glued across a
@@ -597,9 +680,8 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
     if (StringLength(rule) == 0)
       continue;
     if (alias) {
-      if (StringLength(rule) < HTS_URLMAXSIZE &&
-          hts_host_alias_rule_ok(StringBuff(rule)) && wp_opt(c, "--host-alias"))
-        wp_word(c, StringBuff(rule));
+      if (hts_host_alias_rule_ok(StringBuff(rule)))
+        wp_pair(c, "--host-alias", StringBuff(rule), HTS_URLMAXSIZE);
     } else {
       /* the value of a dropped option goes with it */
       const hts_boolean value =
@@ -624,6 +706,16 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
   StringFree(option);
 }
 
+/* KEY's value with its outer blanks cut, into OUT. */
+static void wp_text_trimmed(wp_ctx *c, const char *key, String *out) {
+  String v = STRING_EMPTY;
+
+  wp_text(c, key, &v);
+  wp_trimmed(&v, out);
+  StringFree(v);
+}
+
+/* Each half trimmed, so " php " still names the extension. */
 static void wp_mime(wp_ctx *c) {
   String key = STRING_EMPTY, ext = STRING_EMPTY, mime = STRING_EMPTY,
          w = STRING_EMPTY;
@@ -632,18 +724,17 @@ static void wp_mime(wp_ctx *c) {
   for (i = 1; i <= 8; i++) {
     StringClear(key);
     StringSprintf(key, "MIMEDefsExt%d", i);
-    wp_text(c, StringBuff(key), &ext);
+    wp_text_trimmed(c, StringBuff(key), &ext);
     StringClear(key);
     StringSprintf(key, "MIMEDefsMime%d", i);
-    wp_text(c, StringBuff(key), &mime);
+    wp_text_trimmed(c, StringBuff(key), &mime);
     if (StringLength(ext) + StringLength(mime) == 0)
       continue;
     StringClear(w);
     StringCat(w, StringBuff(ext) != NULL ? StringBuff(ext) : "");
     StringCat(w, "=");
     StringCat(w, StringBuff(mime) != NULL ? StringBuff(mime) : "");
-    wp_trimmed(&w, &key);
-    wp_pair(c, "--assume", StringBuff(key), HTS_CDLMAXSIZE);
+    wp_pair(c, "--assume", StringBuff(w), HTS_CDLMAXSIZE);
   }
   StringFree(key);
   StringFree(ext);
@@ -880,7 +971,7 @@ hts_boolean hts_winprofile_allowed(const char *const *words, size_t n) {
     const char *const w = words[i];
 
     if (wp_in(w, wp_valued, -1)) {
-      if (i + 1 >= n || wp_is_option(words[i + 1]))
+      if (i + 1 >= n || !wp_value_taken(w, words[i + 1]))
         return HTS_FALSE;
       i++;
     } else if (wp_is_option(w)) {

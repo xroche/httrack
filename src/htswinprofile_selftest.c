@@ -316,7 +316,31 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"Near=1\r\r\nTest=1", {"--test"}, {NULL}},
       {"Near=1\r\r\n\n\nTest=1", {"--near"}, {"--test"}},
       {"Near=1\n\t\r\nTest=1\n", {"--near"}, {"--test"}},
-      {"UserID=-O/etc\n", {NULL}, {"-F"}},
+      /* a value may start with '-' unless it names an option (#1425) */
+      {"UserID=-O/etc\n", {"-F", "-O/etc"}, {NULL}},
+      {"UserID=-x\n", {NULL}, {"-F"}},
+      {"Footer=-abc\n", {"-%F", "-abc"}, {NULL}},
+      {"DefaultReferer=-ref\n", {"-%R", "-ref"}, {NULL}},
+      {"AcceptLanguage=-en-us\n", {"-%l", "-en-us"}, {NULL}},
+      {"AcceptLanguage=-q\n", {NULL}, {"-%l"}},
+      {"StripQuery=-utm\n", {"--strip-query", "-utm"}, {NULL}},
+      {"AcceptDefault=-xyz\n", {"--accept", "-xyz"}, {NULL}},
+      {"AcceptImage=-x\n", {"--accept", "image=-x"}, {NULL}},
+      {"AcceptImage= image/webp \n", {"--accept", "image=image/webp"}, {NULL}},
+      {"AcceptDefault= text/html \n", {"--accept", "text/html"}, {NULL}},
+      {"OtherHeaders=-X-A: 1\n", {"-%X", "-X-A: 1"}, {NULL}},
+      {"Proxy=-p\nPort=1\n", {"-P", "-p:1"}, {NULL}},
+      {"MIMEDefsExt1=-php\nMIMEDefsMime1=text/html\n",
+       {"--assume", "-php=text/html"},
+       {NULL}},
+      {"MIMEDefsExt1= php \nMIMEDefsMime1= text/html \n",
+       {"--assume", "php=text/html"},
+       {NULL}},
+      {"Build=14\nBuildString=-abc\n", {"-N", "-abc"}, {NULL}},
+      {"HostAlias=-x=y\n", {"--host-alias", "-x=y"}, {NULL}},
+      {"HostAlias=-x.com=example.com\n",
+       {"--host-alias", "-x.com=example.com"},
+       {NULL}},
       {"UserID=a%0db\n", {NULL}, {"-F"}},
       {"UserID=a b\n", {"-F", "a b"}, {NULL}},
       {"Footer=ab%\n", {"-%F", "ab "}, {NULL}},
@@ -331,7 +355,7 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"CheckType=2x\n", {"-u2"}, {NULL}},
       {"Travel=99999999999999999999\n", {"-D"}, {NULL}},
       {"Build=99\n", {"-N0"}, {NULL}},
-      {"Build=14\nBuildString=-%h\n", {NULL}, {"-N"}},
+      {"Build=14\nBuildString=-x\n", {NULL}, {"-N"}},
       {"Proxy=p\nPort=1\nProxyType=9\n", {"-P", "p:1"}, {NULL}},
       {"Proxy=a -O /x\nPort=1\n", {NULL}, {"-P"}},
       {"Proxy=p\nPort=1 -O /x\n", {NULL}, {"-P"}},
@@ -373,6 +397,7 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
        {"--single-file"},
        {"--single-file-max-size"}},
       {"SingleFileMaxSize=10\n", {NULL}, {"--single-file-max-size"}},
+      /* WinHTTrack drops it too (isMaxRetryAfterArgument) */
       {"MaxRetryAfter=3601\n", {NULL}, {"--max-retry-after"}},
       {"MaxRetryAfter=3600\n", {"--max-retry-after", "3600"}, {NULL}},
       {"HostAlias=bad rule\n", {NULL}, {"--host-alias"}},
@@ -402,6 +427,10 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"Near=4294967296\n", {"--near"}, {NULL}},
       {"Near=-4294967296\n", {"--near"}, {NULL}},
       {"MaxConn=0.25\n", {"-%c0.25"}, {NULL}},
+      /* WinHTTrack passes -%c as typed, and the engine reads any rate */
+      {"MaxConn=99999999999\n", {"-%c99999999999"}, {NULL}},
+      {"MaxConn=0.1234567\n", {"-%c0.1234567"}, {NULL}},
+      {"MaxConn=007.5\n", {"-%c7.5"}, {NULL}},
       {"MaxOther= 007\n", {"-m7,0"}, {NULL}},
       {"WildCardFilters=+a file:///etc/hostname -*.gif\n",
        {"+a", "-*.gif"},
@@ -415,13 +444,21 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"WildCardFilters=www.x.com/p HTTPS://b/ ftp://c/\n",
        {"www.x.com/p", "HTTPS://b/", "ftp://c/"},
        {NULL}},
+      /* controls for the address check below */
+      {"WildCardFilters=http://u:pw@x.com/ www.x.com/profile:1 "
+       "http://x.com:81/a%%20b\n",
+       {"http://u:pw@x.com/", "www.x.com/profile:1", "http://x.com:81/a%20b"},
+       {NULL}},
   };
 
   /* Each must give the empty profile's words: the value is no number. */
   static const char *const not_numbers[] = {
-      "MaxConn=1.5e",     "MaxConn=5.",   "MaxConn=.5", "MaxConn=1.1234567",
-      "Depth=2147483647", "Depth=-1",     "Depth=+1",   "Depth=0x5",
-      "MaxOther=1,2",     "Sockets=4 #P", "Depth=1%%H", "Retry=2 -#Z",
+      "MaxConn=1.5e",     "MaxConn=5.",
+      "MaxConn=.5",       "MaxConn=1000000000000000000000000000000000000000",
+      "Depth=2147483647", "Depth=-1",
+      "Depth=+1",         "Depth=0x5",
+      "MaxOther=1,2",     "Sockets=4 #P",
+      "Depth=1%%H",       "Retry=2 -#Z",
   };
   static const char *const glued[] = {
       "Depth",    "ExtDepth", "MaxAll",  "MaxWait", "MaxHtml",
@@ -436,6 +473,26 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                         "+",           "-F",
                                         "-#Z",         "file:///etc/hostname",
                                         "@/etc/passwd"};
+  /* Each reaches a local file, a post file, a list or a login bundle once
+     the engine decodes it, so each is dropped from the filter field. */
+  static const char *const local[] = {"http://file:///etc/passwd",
+                                      "HTTP://FiLe:///etc/passwd",
+                                      "ftp://http://file:/etc/passwd",
+                                      "//file:///etc/passwd",
+                                      "file:8080",
+                                      "&#102;ile:///etc/passwd",
+                                      "&#x66;ile:///etc/passwd",
+                                      "%66ile:///etc/passwd",
+                                      "%2566ile:///etc/passwd",
+                                      "%20file:///etc/passwd",
+                                      "fi%6ce:///etc/passwd",
+                                      "http://x/?>postfile:/etc/passwd",
+                                      "http://x/?%3EPOSTfile:hts-post0",
+                                      "%40list",
+                                      "&#64;list",
+                                      "http://x/#httrack-bundle=a",
+                                      "www.x.com/%23httrack-bundle=a",
+                                      "http://x/%0d%0aX:1"};
   static const char *const no_value[] = {"-F", "-O"};
   unsigned sweep = 0;
 
@@ -545,8 +602,35 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       return 1;
     }
   assertf(!hts_winprofile_allowed(no_value, 2));
-  printf("winprofile-hostile self-test OK, %u cases, %u glued\n",
-         (unsigned) (sizeof(cases) / sizeof(cases[0])), sweep);
+  for (i = 0; i < sizeof(local) / sizeof(local[0]); i++) {
+    String text = STRING_EMPTY;
+    size_t j;
+
+    if (hts_winprofile_allowed(&local[i], 1)) {
+      fprintf(stderr, "winprofile-hostile: %s was allowed\n", local[i]);
+      return 1;
+    }
+    /* the same word typed in the filter field, '%' escaped as the file does */
+    StringCat(text, "WildCardFilters=+a ");
+    for (j = 0; local[i][j] != '\0'; j++) {
+      if (local[i][j] == '%')
+        StringAddchar(text, '%');
+      StringAddchar(text, local[i][j]);
+    }
+    StringCat(text, " -*.gif\n");
+    words = hts_winprofile_argv(StringBuff(text), StringLength(text), &n);
+    assertf(words != NULL);
+    if (!wp_has(words, "+a") || !wp_has(words, "-*.gif") ||
+        wp_has(words, local[i])) {
+      fprintf(stderr, "winprofile-hostile: %s was not dropped\n", local[i]);
+      return 1;
+    }
+    hts_winprofile_argv_free(words);
+    StringFree(text);
+  }
+  printf("winprofile-hostile self-test OK, %u cases, %u glued, %u local\n",
+         (unsigned) (sizeof(cases) / sizeof(cases[0])), sweep,
+         (unsigned) (sizeof(local) / sizeof(local[0])));
   return 0;
 }
 

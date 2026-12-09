@@ -2,9 +2,10 @@
 #
 # hts_winprofile_argv() on missing '=', CR/LF/TAB, cut escapes, high bytes,
 # NULs, blank lines, over-long lines, options typed in the filter field and
-# values the engine would refuse, and a glued number with a trailing option.
+# values the engine would refuse, a glued number with a trailing option, and
+# filter addresses that decode to a local file, a post file or a bundle.
 
 set -euo pipefail
 
 out=$(httrack -O /dev/null -#test=winprofile-hostile)
-grep -qx "winprofile-hostile self-test OK, 80 cases, 3514 glued" <<<"$out"
+grep -qx "winprofile-hostile self-test OK, 101 cases, 3514 glued, 18 local" <<<"$out"
