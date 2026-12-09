@@ -3465,10 +3465,12 @@ int back_pluggable_sockets_strict(struct_back *sback, httrackp *opt) {
   return hts_connect_pace(opt, n, may_wait);
 }
 
-/* One engine-loop tick: refresh the transfer stats and the hts_get_transfers()
-   and hts_get_stats_copy() copies, and run the loop callback for slot b (-1 =
-   none). HTS_FALSE = the callback requested an abort. */
+/* One engine-loop tick: apply queued cancels, refresh the transfer stats and
+   the hts_get_transfers() and hts_get_stats_copy() copies, and run the loop
+   callback for slot b (-1 = none). HTS_FALSE = the callback asked to abort. */
 hts_boolean hts_loop_tick(struct_back *sback, httrackp *opt, int b, int ptr) {
+  /* here, so a cancel also lands while the crawl waits for a socket (#2630) */
+  back_apply_cancels(opt, sback);
   hts_security_caps_flush(opt);
   engine_stats();
   HTS_STAT.stat_nsocket = back_nsoc(sback);

@@ -27,6 +27,8 @@ Please visit our Website: http://www.httrack.com
    The loop callback also checks each tick's rows against back[].
    With --cancel, for 2688_local-cancel-transfer.test, it cancels the file
    argv[1] names once another file arrives beside it, and lets the mirror end.
+   With --cancel-busy, for 2702_local-cancel-socket-wait.test, it cancels once
+   every socket is receiving, then stops the mirror when the row goes.
  */
 
 #include <pthread.h>
@@ -62,6 +64,7 @@ static int cancel_mode = 0;
 static int cancel_slot = -1;
 static unsigned int cancel_id = 0;
 static int cancel_gone = 0;
+static struct timespec cancel_at;
 
 static int poll_is_done(void) {
   int done;
@@ -82,8 +85,9 @@ static int row_ok(const hts_transfer *t) {
          memchr(t->info, '\0', sizeof(t->info)) != NULL;
 }
 
-/* --cancel: cancel the row of poll_want once another row is receiving too,
-   then note whether that row went while another was still receiving. */
+/* --cancel: cancel the row of poll_want once another row is receiving too
+   (every other socket with --cancel-busy), then note whether that row went
+   while another was still receiving. */
 static void cancel_step(const hts_transfer *rows, int n) {
   int i, want = -1, others = 0, still = 0;
 
@@ -98,14 +102,23 @@ static void cancel_step(const hts_transfer *rows, int n) {
     else
       others++;
   }
-  if (cancel_id == 0 && want >= 0 && others > 0) {
+  if (cancel_id == 0 && want >= 0 && others >= (cancel_mode == 2 ? 3 : 1)) {
     cancel_slot = rows[want].slot;
     cancel_id = rows[want].id;
+    clock_gettime(CLOCK_MONOTONIC, &cancel_at);
     printf("cancel: %d\n",
            hts_cancel_transfer(poll_opt, cancel_slot, cancel_id) ? 1 : 0);
   } else if (cancel_id != 0 && !still && !cancel_gone) {
+    struct timespec now;
+
+    clock_gettime(CLOCK_MONOTONIC, &now);
     cancel_gone = 1;
     printf("gone: %d others receiving\n", others);
+    printf("gone after: %ld ms\n",
+           (long) ((now.tv_sec - cancel_at.tv_sec) * 1000 +
+                   (now.tv_nsec - cancel_at.tv_nsec) / 1000000));
+    if (cancel_mode == 2)
+      hts_request_stop(poll_opt, HTS_FALSE);
   }
 }
 
@@ -213,10 +226,14 @@ int main(int argc, char **argv) {
     cancel_mode = 1;
     argv++;
     argc--;
+  } else if (argc == 5 && strcmp(argv[1], "--cancel-busy") == 0) {
+    cancel_mode = 2;
+    argv++;
+    argc--;
   }
   if (argc != 4) {
-    fprintf(stderr, "usage: transferpoll [--cancel] <url_fil prefix> <url> "
-                    "<outdir>\n");
+    fprintf(stderr, "usage: transferpoll [--cancel|--cancel-busy] "
+                    "<url_fil prefix> <url> <outdir>\n");
     return 2;
   }
   poll_want = argv[1];

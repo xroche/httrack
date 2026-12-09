@@ -1006,43 +1006,10 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
         }
       }
 
-      /* cancel links */
-      {
-        int i;
-        char *s;
-
-        while ((s = hts_cancel_file_pop(opt)) != NULL) {
-          if (strnotempty(s)) { // fichier à canceller
-            hts_boolean matched = HTS_FALSE;
-
-            for (i = 0; i < back_max; i++) {
-              /* Once, and with the acquire matching ftp_worker_release(): two
-                 reads can straddle a worker publishing STATUS_FTP_READY and
-                 take the teardown arm for a slot it still owned. */
-              const int status = hts_load_acquire_int(&back[i].status);
-
-              if (status > STATUS_READY && strcmp(back[i].url_sav, s) == 0) {
-                matched = HTS_TRUE;
-                back_cancel_slot(opt, sback, i, status);
-              }
-            }
-            if (!matched) {
-              hts_log_print(opt, LOG_WARNING,
-                            "Cancel ignored, no transfer in progress has this "
-                            "save path (finished, or a URL was passed): %s",
-                            s);
-            }
-            s[0] = '\0';
-          }
-          freet(s);
-        }
-        back_transfers_cancel(opt, sback);
-
-        if (!hts_loop_tick(sback, opt, b, ptr)) {
-          hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
-          hts_store_release_int(stre->exit_xh_, 1); // exit requested
-          return HTS_NEXT_FILE_CONTINUE;
-        }
+      if (!hts_loop_tick(sback, opt, b, ptr)) {
+        hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
+        hts_store_release_int(stre->exit_xh_, 1); // exit requested
+        return HTS_NEXT_FILE_CONTINUE;
       }
 
 #if HTS_POLL
