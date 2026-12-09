@@ -1,0 +1,78 @@
+#!/bin/bash
+#
+# The final status says which IP family the crawl's connections used.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+assert_selftest "[]" ipfamily 0 0 0
+assert_selftest "[]" ipfamily 7 0 0
+assert_selftest "[(IPv4 crawl)]" ipfamily 7 0 1
+assert_selftest "[(IPv6 crawl)]" ipfamily 0 7 0
+assert_selftest "[(IPv6 on 31 of 40 connections, 77%)]" ipfamily 9 31 0
+# a mixed crawl never rounds to 0% or 100%
+assert_selftest "[(IPv6 on 1 of 1000 connections, 1%)]" ipfamily 999 1 0
+assert_selftest "[(IPv6 on 999 of 1000 connections, 99%)]" ipfamily 1 999 0
+assert_selftest "[]" ipfamily 2147483647 1 0
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_ipfamily.XXXXXX") || exit 1
+cleanup_push rm -rf "${tmpdir}"
+
+page=/simple/basic.html
+
+# crawl NAME ARGS...: crawl, then print the family line of the final status
+crawl() {
+    local dir="${tmpdir}/$1"
+    local_crawl --log "${dir}.out" -O "${dir}" \
+        -r1 -c1 --robots=0 --timeout=5 --retries=0 -q -Z "${@:2}" || true
+    test -r "${dir}/hts-log.txt" || fail "$1: no hts-log.txt: $(<"${dir}.out")"
+    command grep -E '^\(IPv' "${dir}/hts-log.txt" || true
+}
+
+local_server_start --log "${tmpdir}/srv4.log" --bind 127.0.0.1
+p4=${SRV_PORT}
+
+got=$(crawl v4 "http://127.0.0.1:${p4}${page}")
+test -z "${got}" || fail "an IPv4 crawl not asked for says: ${got}"
+got=$(crawl v4only "http://127.0.0.1:${p4}${page}" -@i4)
+test "${got}" = "(IPv4 crawl)" || fail "-@i4: [${got}]"
+
+# The proxy's family says nothing about the site, so it is not counted.
+got=$(crawl proxy "http://site.test${page}" -@i4 -P "127.0.0.1:${p4}")
+test -z "${got}" || fail "a proxied connection was counted: ${got}"
+# site.test has no address, so only the proxy can have answered this 404
+command grep -q '(404) at link site.test' "${tmpdir}/proxy/hts-log.txt" ||
+    fail_dump "the crawl never reached the proxy" "${tmpdir}/proxy/hts-log.txt"
+
+python_bindable() {
+    "${SRV_PYTHON}" -c 'import socket; socket.socket(socket.AF_INET6).bind(("::1", 0))' \
+        2>/dev/null
+}
+if ! python_bindable; then
+    echo "no IPv6 loopback, skipping the IPv6 crawls"
+    exit 0
+fi
+
+local_server_start --log "${tmpdir}/srv6.log" --bind ::1
+p6=${SRV_PORT}
+
+got=$(crawl v6 "http://[::1]:${p6}${page}")
+test "${got}" = "(IPv6 crawl)" || fail "IPv6 only: [${got}]"
+
+got=$(crawl mixed "http://127.0.0.1:${p4}${page}" "http://[::1]:${p6}${page}")
+test "${got}" = "(IPv6 on 1 of 2 connections, 50%)" || fail "mixed: [${got}]"
+
+# 21 requests per host, most on a reused socket, which must not count again
+ka=/keepalive/index.html
+got=$(crawl reuse "http://127.0.0.1:${p4}${ka}" "http://[::1]:${p6}${ka}" -r2)
+command grep -q "requests per connection" "${tmpdir}/reuse/hts-log.txt" ||
+    fail_dump "no connection was reused" "${tmpdir}/reuse/hts-log.txt"
+[[ ${got} =~ ^\(IPv6\ on\ ([0-9]+)\ of\ ([0-9]+)\ connections ]] ||
+    fail "reuse: [${got}]"
+v6=${BASH_REMATCH[1]}
+total=${BASH_REMATCH[2]}
+if ((v6 < 1 || v6 >= total || total >= 42)); then
+    fail "reuse: ${v6} of ${total} connections for 42 requests"
+fi

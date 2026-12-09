@@ -2585,6 +2585,37 @@ void hts_mptcp_account(httrackp *opt, T_SOC soc) {
     opt->mptcp_fallbacks++;
 }
 
+void hts_ipfamily_account(httrackp *opt, const htsblk *r) {
+  if (r->req.proxy.active || r->is_file)
+    return;
+  if (SOCaddr_sinfamily(r->address) == AF_INET)
+    opt->conn_ipv4++;
+  else if (SOCaddr_sinfamily(r->address) == AF_INET6)
+    opt->conn_ipv6++;
+}
+
+void hts_ipfamily_summary(hts_buf out, int v4, int v6, hts_boolean v4_only) {
+  int pct;
+
+  hts_buf_cpy_clip(out, "");
+  if (v4 < 0 || v6 < 0 || v6 > INT_MAX - v4 || v4 + v6 == 0)
+    return;
+  if (v4 == 0) {
+    hts_buf_cpy_clip(out, "(IPv6 crawl)");
+    return;
+  }
+  if (v6 == 0) {
+    if (v4_only)
+      hts_buf_cpy_clip(out, "(IPv4 crawl)");
+    return;
+  }
+  /* A mixed crawl never reads 0% or 100%. */
+  pct = (int) ((LLint) v6 * 100 / (v4 + v6));
+  pct = hts_max_int(1, hts_min_int(99, pct));
+  hts_buf_printf_clip(out, "(IPv6 on %d of %d connections, %d%%)", v6, v4 + v6,
+                      pct);
+}
+
 int connect_socket_error(T_SOC soc) {
   int soerr = 0;
   socklen_t len = (socklen_t) sizeof(soerr);
@@ -5911,6 +5942,8 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   opt->sandbox = HTS_SANDBOX_MODE_UNSET;
   opt->mptcp_connections = 0;
   opt->mptcp_fallbacks = 0;
+  opt->conn_ipv4 = 0;
+  opt->conn_ipv6 = 0;
   opt->upper_links_refused = HTS_FALSE;
   opt->abort_left_partial = HTS_FALSE;
   StringCopy(opt->why_url, "");

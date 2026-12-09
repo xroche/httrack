@@ -950,6 +950,16 @@ HTS_CHECK_RESULT hts_boolean hts_socket_is_mptcp(T_SOC soc);
    only, because an FTP socket is established on its own worker thread. */
 void hts_mptcp_account(httrackp *opt, T_SOC soc);
 
+/* Count an established connection by its address family. A connection through
+   a proxy says nothing about the site, so it is left out. */
+void hts_ipfamily_account(httrackp *opt, const htsblk *r);
+
+/* Write the final status's address-family line into out, or "" when there is
+   nothing to say: "(IPv6 crawl)" when every connection used IPv6, "(IPv4
+   crawl)" when every one used IPv4 and v4_only (-@i4) asked for it, else
+   "(IPv6 on V6 of TOTAL connections, P%)". */
+void hts_ipfamily_summary(hts_buf out, int v4, int v6, hts_boolean v4_only);
+
 /* Windows raises no SIGPIPE. Elsewhere this arm is Darwin, which has no
    sigtimedwait and does have SO_NOSIGPIPE, so the socket already covers it. */
 #if defined(_WIN32) || !defined(HAVE_SIGTIMEDWAIT)

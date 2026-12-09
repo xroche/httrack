@@ -34,6 +34,35 @@ Please visit our Website: http://www.httrack.com
 #include "htsselftest_int.h"
 #include "htsshared.h"
 
+/* -#test=ipfamily V4 V6 V4ONLY prints the final status's family line. */
+static int st_ipfamily(httrackp *opt, int argc, char **argv) {
+  httrackp *from = hts_create_opt();
+  httrackp *to = hts_create_opt();
+  char line[64];
+  int err = 0;
+
+  (void) opt;
+  if (argc != 3) {
+    fprintf(stderr, "usage: -#test=ipfamily V4 V6 V4ONLY\n");
+    err = 1;
+  } else {
+    memset(line, 'X', sizeof(line));
+    hts_ipfamily_summary(HTS_BUF(line), atoi(argv[0]), atoi(argv[1]),
+                         atoi(argv[2]) != 0);
+    printf("[%s]\n", line);
+  }
+  /* The counts are one mirror's own. */
+  from->conn_ipv4 = from->conn_ipv6 = 5;
+  copy_htsopt(from, to);
+  if (to->conn_ipv4 != 0 || to->conn_ipv6 != 0) {
+    fprintf(stderr, "ipfamily: a count travelled onto another opt\n");
+    err = 1;
+  }
+  hts_free_opt(from);
+  hts_free_opt(to);
+  return err;
+}
+
 /* The MPTCP counters and option reach the stats but not another opt. */
 static int st_mptcpstats(httrackp *opt, int argc, char **argv) {
   httrackp *from = hts_create_opt();
@@ -2149,6 +2178,9 @@ const struct selftest_entry selftests_net[] = {
     {"mptcpstats", "",
      "the Multipath TCP counters reach the stats and stay off another opt",
      st_mptcpstats},
+    {"ipfamily", "V4 V6 V4ONLY",
+     "the final status line that says which IP family the crawl used",
+     st_ipfamily},
     {"socaddr", "",
      "which source form SOCaddr_copyaddr picks for each byte count",
      st_socaddr},
