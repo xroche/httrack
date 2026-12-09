@@ -52,3 +52,15 @@ if [ -n "$long" ]; then
     test "$(wc -c <"$long")" -lt 120 || fail "long.bin was not cancelled: ${reply}"
 fi
 echo "OK: long.bin cancelled, short.bin complete in ${secs}s"
+
+# A real failure after the cancel still counts: cut.bin ends short, and is
+# fetched only once next.html is done, so after long.bin was cancelled.
+rc=0
+reply=$(run_with_timeout "$(crawl_deadline)" "$TRANSFERPOLL_BIN" --cancel \
+    /cancelfail/long.bin "${BASEURL}/cancelfail/index.html" \
+    "$(nativepath "${tmpdir}/out2")" 2>"${tmpdir}/err") || rc=$?
+test "$rc" = 0 || fail "transferpoll failed ($rc): ${reply} $(cat "${tmpdir}/err")"
+grep -q '^cancel: 1$' <<<"$reply" || fail "the second cancel was not queued: ${reply}"
+grep -q '^linkfailed-calls: 1 failures: 1$' <<<"$reply" ||
+    fail "cut.bin was not counted once beside the cancel: ${reply}"
+echo "OK: a failure after a cancel still counts"

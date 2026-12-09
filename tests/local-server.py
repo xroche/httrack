@@ -3927,6 +3927,40 @@ class Handler(SimpleHTTPRequestHandler):
             '\t<a href="long.bin">long</a>\n\t<a href="short.bin">short</a>\n'
         )
 
+    # A cancel, then a real failure: next.html trickles for 4s, so its link to
+    # cut.bin is only fetched after long.bin was cancelled.
+    def route_cancelfail_index(self):
+        self.send_html(
+            '\t<a href="long.bin">long</a>\n\t<a href="next.html">next</a>\n'
+        )
+
+    def route_cancelfail_next(self):
+        body = PAGE.format(body='\t<a href="cut.bin">cut</a>\n').encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        try:
+            for i in range(4):
+                self.wfile.write(body[i : i + 1])
+                self.wfile.flush()
+                time.sleep(1.0)
+            self.wfile.write(body[4:])
+        except OSError:
+            pass
+
+    # The body stops well short of its Content-Length, and the socket closes.
+    def route_cancelfail_cut(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", "1000")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(b"cut")
+        self.close_connection = True
+
     # #973: quoting keeps the < and > in the link the progress panel shows.
     XSS_NAME = "p0<img src=x onerror=alert(1)>'quote.bin"
     # Only a directory reaches the name column, which is elided past 40 chars.
@@ -5199,6 +5233,10 @@ class Handler(SimpleHTTPRequestHandler):
         "/canceltwo/index.html": route_canceltwo_index,
         "/canceltwo/long.bin": route_trickle_page,
         "/canceltwo/short.bin": route_short_trickle,
+        "/cancelfail/index.html": route_cancelfail_index,
+        "/cancelfail/long.bin": route_trickle_page,
+        "/cancelfail/next.html": route_cancelfail_next,
+        "/cancelfail/cut.bin": route_cancelfail_cut,
         "/trickle/p1.bin": route_trickle_page,
         "/trickle/p2.bin": route_trickle_page,
         "/trickle/p3.bin": route_trickle_page,
