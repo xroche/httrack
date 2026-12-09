@@ -84,6 +84,31 @@ static HTS_INLINE HTS_UNUSED int hts_load_acquire_int(const volatile int *src) {
 #endif
 }
 
+/* Set *dst to desired if it holds expected, and return whether it did. It takes
+   no lock, so a signal handler may call it. */
+static HTS_INLINE HTS_UNUSED hts_boolean hts_cas_int(volatile int *dst,
+                                                     int expected,
+                                                     int desired) {
+#ifdef _MSC_VER
+  return InterlockedCompareExchange((volatile LONG *) dst, desired, expected) ==
+         expected;
+#else
+  return __atomic_compare_exchange_n(dst, &expected, desired, 0,
+                                     __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+#endif
+}
+
+/* Raise *dst to at least value, never lowering it, and return what it held
+   before. It takes no lock, so a signal handler may call it. */
+static HTS_INLINE HTS_UNUSED int hts_raise_int(volatile int *dst, int value) {
+  int cur;
+
+  do {
+    cur = hts_load_acquire_int(dst);
+  } while (cur < value && !hts_cas_int(dst, cur, value));
+  return cur;
+}
+
 /* Add one to a counter other threads also update, and return its new value. */
 static HTS_INLINE HTS_UNUSED int hts_increment_int(volatile int *dst) {
 #ifdef _MSC_VER

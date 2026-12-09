@@ -45,7 +45,10 @@ ok "--max-time ends the in-flight transfer in ${elapsed}s"
 
 grep -aq 'More than 20 seconds passed' "$log" ||
     fail "the mirror deadline is not what ended the run: $(grep -a Error "$log" || true)"
-# Proves the run really did carry a 200s timeout it could have waited out.
-grep -aq 'Time out (200)' "$log" ||
-    fail "--timeout=200 was not the timeout in force: $(grep -a Error "$log" || true)"
-ok "the deadline beat a --timeout ten times its size"
+# The worker reports the cap, which ended it, rather than its own timeout or a
+# user's cancel.
+grep -aq '"Mirror Time Out"' "$log" ||
+    fail "the transfer did not report the cap: $(grep -a Error "$log" || true)"
+! grep -aq 'Cancelled by User' "$log" ||
+    fail "the cap was reported as a user's cancel: $(grep -a Error "$log" || true)"
+ok "the deadline beat a --timeout ten times its size, and says so"

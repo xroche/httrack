@@ -434,10 +434,12 @@ typedef enum hts_urllist_status {
 hts_urllist_status hts_urllist_next(hts_span buff, size_t *pos,
                                     char line[HTS_URLLIST_LINE_SIZE]);
 
-/* Values of opt->state.stop: a first stop lets running transfers finish, a
-   second one cuts them. */
-#define HTS_STOP_FINISH 1
-#define HTS_STOP_CUT 2
+/* Levels of opt->state.stop, which only rises. A cap or a crashed worker stops
+   the engine, a user's first stop lets running transfers finish, and only the
+   user's second stop cuts them. */
+#define HTS_STOP_ENGINE 1
+#define HTS_STOP_FINISH 2
+#define HTS_STOP_CUT 3
 
 /* Run the mirror for the given start URL(s) under opt. Top-level engine entry.
    Returns 1 once the crawl loop ran, 0 or -1 for a bailout. *completed says

@@ -754,13 +754,11 @@ HTSEXT_API void hts_hide_secrets(httrackp *opt, char *s, size_t size);
     it now stands. */
 HTSEXT_API int hts_setpause(httrackp *opt, int);
 
-/** Ask the running mirror to terminate (sets the stop flag under the state
-    lock, so it is safe to call from another thread). @p keep_resume reports the
-    mirror as interrupted, which keeps the partial-transfer metadata a later
-    --continue needs. A transfer this stop cuts mid-body keeps its own metadata
-    either way (#1595). A first call lets running transfers finish, and a
-    second call cuts them without counting them as failures. A call with
-    @p keep_resume ends the mirror at once.
+/** Ask the running mirror to stop. Safe to call from any thread. A first call
+    lets running transfers finish, and a second call cuts them without counting
+    them as failures. @p keep_resume also ends the mirror at once, and reports
+    it as interrupted so that a later --continue can resume it. A transfer a
+    stop cuts mid-body keeps its own metadata (#1595).
     @return 0; no-op if @p opt is NULL. */
 HTSEXT_API int hts_request_stop(httrackp *opt, hts_boolean keep_resume);
 

@@ -97,8 +97,11 @@ done
 ok "an unsignalled crawl mirrors the same eight files"
 
 # --- one ^C lets a trickling transfer finish ---------------------------------
-# short.bin trickles 16 bytes over 8s. A first ^C finishes pending transfers.
-start_crawl "${BASEURL}/canceltwo/short.bin" --timeout=0 --max-time=0
+# short.bin trickles 16 bytes over 8s. A first ^C finishes pending transfers,
+# and the stop keeps the crawl off the second start URL, which -c1 queues.
+fetched=$(count_matching_lines 'GET /dcancel/index.html' "$SRV_LOG")
+start_crawl "${BASEURL}/canceltwo/short.bin" --timeout=0 --max-time=0 -c1 \
+    "${BASEURL}/dcancel/index.html"
 await_requests 'GET /canceltwo/short.bin' 1
 kill -INT "$crawlpid"
 await_exit 60 "the interrupted trickling crawl"
@@ -107,10 +110,14 @@ grep -q 'Finishing pending transfers' "$log" ||
 size=$(wc -c <"${out}/127.0.0.1_${SRV_PORT}/canceltwo/short.bin" 2>/dev/null || echo 0)
 test "$size" -eq 16 ||
     fail "one ^C cut the transfer at ${size} of 16 bytes: $(find "$out" -type f)"
+test "$(count_matching_lines 'GET /dcancel/index.html' "$SRV_LOG")" -eq "$fetched" ||
+    fail "the crawl went on to the next URL, so the ^C stopped nothing"
 htslog=$(<"${out}/hts-log.txt")
+grep -q 'Exit requested by shell or user' <<<"$htslog" ||
+    fail "the stop was never logged: ${htslog}"
 ! grep -q 'Receive Error' <<<"$htslog" ||
     fail "the ^C was reported as a socket error: ${htslog}"
-ok "one ^C let the trickling transfer finish"
+ok "one ^C let the trickling transfer finish, then stopped the crawl"
 
 # --- a second ^C ends a stalled transfer at once ------------------------------
 # --timeout=0 --max-time=0: no bound of any kind is left, so the first ^C waits

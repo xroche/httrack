@@ -129,8 +129,7 @@ void ftp_stop_workers(void) {
        cap's reason. Its slot is still live, because back_delete_all() drains
        before back_free(). */
     for (worker = ftp_workers; worker != NULL; worker = worker->pNext)
-      if (!hts_load_acquire_int(&worker->pBack->stop_ftp))
-        hts_store_release_int(&worker->pBack->stop_ftp, FTP_STOP_USER);
+      (void) !ftp_flag_stop(worker->pBack, FTP_STOP_USER);
     wait = ftp_workers != NULL;
     hts_mutexrelease(&ftp_workers_mutex);
     if (wait)
@@ -782,6 +781,31 @@ int ftp_wait_stopped_selftests(void) {
     err++;
   }
   htsthread_wait();
+
+  /* Teardown flags a worker with no reason, and keeps a cap's. */
+  {
+    lien_back capped, plain;
+    FTPDownloadStruct *late[2];
+    int k;
+
+    memset(&capped, 0, sizeof(capped));
+    memset(&plain, 0, sizeof(plain));
+    capped.stop_ftp = FTP_STOP_SIZE;
+    late[0] = ftp_wait_stopped_fake(opt, &capped);
+    late[1] = ftp_wait_stopped_fake(opt, &plain);
+    for (k = 0; k < 2; k++)
+      if (hts_newthread_checked(ftp_wait_stopped_late, late[k]) != 0)
+        ftp_worker_release(late[k], NULL);
+    ftp_stop_workers();
+    htsthread_wait();
+    if (capped.stop_ftp != FTP_STOP_SIZE || plain.stop_ftp != FTP_STOP_USER) {
+      fprintf(stderr,
+              "wait-stopped-selftest: teardown left reasons %d and %d, not "
+              "the cap's and the user's\n",
+              capped.stop_ftp, plain.stop_ftp);
+      err++;
+    }
+  }
   hts_free_opt(other);
   hts_free_opt(opt);
   return err;
@@ -1312,6 +1336,10 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
               case HTS_POLL_NONE:
                 /* stop_ftp() names the real reason when it is the stop that
                    cut the wait short. */
+                /* a wait --max-time clipped ends on the cap's own reason */
+                if (opt != NULL && opt->maxtime > 0 &&
+                    hts_mirror_elapsed_ms() >= (TStamp) opt->maxtime * 1000)
+                  (void) !ftp_flag_stop(back, FTP_STOP_TIME);
                 if (!stop_ftp(back)) {
                   htsblk_failf(&back->r, "Time out (%d)", timeout);
                   back->r.statuscode = STATUSCODE_INVALID;
@@ -1366,8 +1394,9 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
           }
           deletesoc_invalidate(&soc_dat);
 
-          // 226 Transfer complete?
-          if (back->r.statuscode != -1) {
+          /* 226 Transfer complete? Never after a failure or a stop, which a
+             200 would hide. */
+          if (back->r.statuscode >= 0) {
             if (wait_socket_receive(back, soc_ctl, timeout_onfly, opt) ==
                 HTS_POLL_READY) {
               // récupérer 226 transfer complete
@@ -1383,7 +1412,6 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
               ftp_fail(&back->r, "FTP read error");
             }
           }
-
         }
 
       }
@@ -1686,6 +1714,11 @@ static hts_poll_result wait_socket_receive(lien_back *back, T_SOC soc,
   fflush(stdout);
 #endif
   return r;
+}
+
+/* See htsftp.h. */
+hts_boolean ftp_flag_stop(lien_back *back, ftp_stop_reason why) {
+  return hts_cas_int(&back->stop_ftp, 0, (int) why);
 }
 
 // Was a cancel received?

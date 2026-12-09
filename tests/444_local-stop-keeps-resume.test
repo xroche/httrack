@@ -122,10 +122,10 @@ assert_logged "${tmpdir}/keep" 'Start it again with --continue' \
 echo "PASS"
 
 # A first plain stop lets the body finish, so a second one cuts it. The partial
-# this stop cut stays on disk whoever asked for the stop, so its byte ranges
-# stay with it (#1595). What keep_resume still decides is exit_xh,
-# which drives the interrupted-mirror banner, so the two stops still part ways.
-# The cap arm below is what keeps the arm above honest.
+# the second stop cut stays on disk whoever asked for the stop, so its byte
+# ranges stay with it (#1595). What keep_resume still decides is exit_xh, which
+# drives the interrupted-mirror banner, so the keep and drop arms still part
+# ways. The cap arm below is what keeps the keep and drop arms honest.
 printf '[a second plain stop keeps the ref too, but logs no banner] ..\t'
 assert_kept drop drop "hts-cache/ref was erased under a stop that cut a body mid-transfer"
 ! grep -q 'MIRROR ABORTED' "${tmpdir}/drop/hts-log.txt" ||

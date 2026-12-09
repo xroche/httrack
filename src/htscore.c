@@ -3805,12 +3805,16 @@ HTSEXT_API int hts_setpause(httrackp * opt, int p) {
 // ask for termination
 HTSEXT_API int hts_request_stop(httrackp *opt, hts_boolean keep_resume) {
   if (opt != NULL) {
+    int cur;
+    int next;
+
     hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
     hts_mutexlock(&opt->state.lock);
-    hts_store_release_int(&opt->state.stop,
-                          hts_load_acquire_int(&opt->state.stop) != 0
-                              ? HTS_STOP_CUT
-                              : HTS_STOP_FINISH);
+    /* a cap's stop is not the user's, so only a user's second call cuts */
+    do {
+      cur = hts_load_acquire_int(&opt->state.stop);
+      next = cur >= HTS_STOP_FINISH ? HTS_STOP_CUT : HTS_STOP_FINISH;
+    } while (cur < next && !hts_cas_int(&opt->state.stop, cur, next));
     /* 1, as SIGTERM writes, spares hts-cache/ref for a later --continue */
     if (keep_resume)
       hts_store_release_int(&opt->state.exit_xh, 1);

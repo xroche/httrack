@@ -251,6 +251,7 @@ typedef enum {
 static hts_mirror_limit back_mirror_limit(httrackp *opt);
 static hts_boolean back_mirror_capped(const httrackp *opt);
 static hts_boolean back_user_stopped(const httrackp *opt);
+static const char *back_stop_msg(const httrackp *opt);
 static void back_stop_slot(httrackp *opt, struct_back *sback, int p);
 
 static void back_move(lien_back *src, lien_back *dst);
@@ -3708,16 +3709,6 @@ static void back_abort_slot(httrackp *opt, struct_back *sback, const int p,
   back_slot_fail(opt, sback, p, statuscode, msg);
 }
 
-/* Flag the FTP worker of slot i to stop with reason why, unless it already is,
-   and return whether this call flagged it. The worker owns the slot. */
-static hts_boolean back_stop_ftp(struct_back *sback, int i,
-                                 ftp_stop_reason why) {
-  if (hts_load_acquire_int(&sback->lnk[i].stop_ftp))
-    return HTS_FALSE;
-  hts_store_release_int(&sback->lnk[i].stop_ftp, why);
-  return HTS_TRUE;
-}
-
 /* Drop what a stop must not leave running, and return the count. A first stop
    and a cap let running transfers finish, and only abort the slots still
    connecting (#1073). A second stop cuts every transfer. A cap's grace ends in
@@ -3731,8 +3722,9 @@ static int back_abort_stopped(httrackp *opt, struct_back *sback) {
   BACK_FOR_EACH_BUSY(sback, i) {
     const int status = back_status(&sback->lnk[i]);
 
+    /* FTP is not live: its worker owns the slot, so only flag it. */
     if (status == STATUS_FTP_TRANSFER) {
-      if (cut && back_stop_ftp(sback, i, FTP_STOP_USER)) {
+      if (cut && ftp_flag_stop(&sback->lnk[i], FTP_STOP_USER)) {
         sback->cancelled[i] = back_user_stopped(opt);
         aborted++;
       }
@@ -3741,7 +3733,7 @@ static int back_abort_stopped(httrackp *opt, struct_back *sback) {
     if (!back_is_live(status) || (!cut && !back_is_preconnect(status)))
       continue;
     /* fatal, as back_add() reports a stop: no retry may reschedule the link */
-    back_abort_slot(opt, sback, i, STATUSCODE_INVALID, "mirror stopped by user",
+    back_abort_slot(opt, sback, i, STATUSCODE_INVALID, back_stop_msg(opt),
                     WARC_TRUNC_NONE);
     if (back_user_stopped(opt))
       sback->cancelled[i] = HTS_TRUE;
@@ -3762,7 +3754,7 @@ static int back_abort_limit(httrackp *opt, struct_back *sback,
     const int status = back_status(&sback->lnk[i]);
 
     if (status == STATUS_FTP_TRANSFER) {
-      if (back_stop_ftp(sback, i, size ? FTP_STOP_SIZE : FTP_STOP_TIME))
+      if (ftp_flag_stop(&sback->lnk[i], size ? FTP_STOP_SIZE : FTP_STOP_TIME))
         aborted++;
       continue;
     }
@@ -5657,18 +5649,30 @@ static hts_boolean back_mirror_capped(const httrackp *opt) {
   return back_maxsize_reached(opt) || back_maxtime_reached(opt);
 }
 
-/* Did the user stop the run, rather than a cap or a crashed worker? A second
-   stop is the user's even under a cap. */
+/* Did the user stop the run, rather than a cap or a crashed worker? A user's
+   cut is the user's even under a cap. */
 static hts_boolean back_user_stopped(const httrackp *opt) {
   const int stop = hts_load_acquire_int(&opt->state.stop);
 
-  return stop != 0 && (stop >= HTS_STOP_CUT || !back_mirror_capped(opt)) &&
+  return (stop >= HTS_STOP_CUT ||
+          (stop == HTS_STOP_FINISH && !back_mirror_capped(opt))) &&
          hts_load_acquire_int(&opt->state.exit_xh) != -1;
+}
+
+/* The message of a slot a stop ends, which names a cap rather than the user. */
+static const char *back_stop_msg(const httrackp *opt) {
+  if (back_user_stopped(opt))
+    return "mirror stopped by user";
+  if (back_maxsize_reached(opt))
+    return "Mirror Size Limit";
+  if (back_maxtime_reached(opt))
+    return "Mirror Time Out";
+  return "mirror stopped";
 }
 
 /* Fail slot p, not yet started, because the run is stopping. */
 static void back_stop_slot(httrackp *opt, struct_back *sback, int p) {
-  back_slot_fail(opt, sback, p, STATUSCODE_INVALID, "mirror stopped by user");
+  back_slot_fail(opt, sback, p, STATUSCODE_INVALID, back_stop_msg(opt));
   if (back_user_stopped(opt))
     sback->cancelled[p] = HTS_TRUE;
 }
@@ -5698,24 +5702,25 @@ void back_check_worker_fault(httrackp *opt) {
                 "Mirror aborted: a worker thread crashed and the front end "
                 "recovered it, so the mirror cannot be trusted");
   hts_mutexlock(&opt->state.lock);
-  hts_store_release_int(&opt->state.stop, 1);
+  (void) hts_raise_int(&opt->state.stop, HTS_STOP_ENGINE);
   hts_store_release_int(&opt->state.exit_xh, -1);
   hts_mutexrelease(&opt->state.lock);
 }
 
 int back_checkmirror(httrackp *opt) {
-  /* request a smooth stop the first time each cap is reached */
-  if (back_maxsize_reached(opt) && !hts_load_acquire_int(&opt->state.stop)) {
+  /* Request a smooth stop the first time a cap is reached. It is the engine's
+     stop, so a user's Stop that follows is still the first one. */
+  if (back_maxsize_reached(opt) &&
+      hts_cas_int(&opt->state.stop, 0, HTS_STOP_ENGINE)) {
     hts_log_print(opt, LOG_ERROR,
                   "More than " LLintP
                   " bytes have been transferred.. giving up",
                   (LLint) opt->maxsite);
-    hts_request_stop(opt, 0);
   }
-  if (back_maxtime_reached(opt) && !hts_load_acquire_int(&opt->state.stop)) {
+  if (back_maxtime_reached(opt) &&
+      hts_cas_int(&opt->state.stop, 0, HTS_STOP_ENGINE)) {
     hts_log_print(opt, LOG_ERROR, "More than %d seconds passed.. giving up",
                   opt->maxtime);
-    hts_request_stop(opt, 0);
   }
   back_check_worker_fault(opt);
   /* hard stop once a cap overruns its grace (callers must stop waiting) */
@@ -5987,7 +5992,7 @@ static void back_cancel_slot(httrackp *opt, struct_back *sback, int i,
   /* matters only if the transfer then fails */
   sback->cancelled[i] = HTS_TRUE;
   if (status == STATUS_FTP_TRANSFER) {
-    hts_store_release_int(&b->stop_ftp, FTP_STOP_USER);
+    (void) !ftp_flag_stop(b, FTP_STOP_USER); // a cap's reason, set first, stays
     return;
   }
   if (b->r.soc != INVALID_SOCKET)

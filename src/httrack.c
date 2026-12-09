@@ -722,7 +722,8 @@ static void sig_leave(int code) {
               "\n** Finishing pending transfers.. press again ^C to quit.\n");
     // ask for stop, and leave the log line to sig_drain_pending()
     stop_log_pending = 1;
-    hts_store_release_int(&global_opt->state.stop, 1);
+    /* 2 is HTS_STOP_FINISH, a user's first stop (htscore.h) */
+    (void) hts_raise_int(&global_opt->state.stop, 2);
     errno = saved;
   } else {
     sig_term(code); /* never returns */

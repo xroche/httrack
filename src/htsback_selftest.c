@@ -1924,6 +1924,7 @@ static void st_backstop_slot(struct_back *sback, int p, int status,
   back->r.statuscode = STATUSCODE_TIMEOUT;
   strcpybuff(back->r.msg, "untouched");
   back->stop_ftp = 0;
+  sback->cancelled[p] = HTS_FALSE;
 }
 
 /* A network that rejects TEST-NET-1 instead of dropping it answers in ms. */
@@ -2121,8 +2122,8 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
       if (swept[i] != INVALID_SOCKET)
         ST_CHECK(err, !st_backstop_soc_open(swept[i]));
     }
-    /* An FTP worker still writes through its slot, so freeing its socket or
-       buffer is a use-after-free: the slot is only flagged. */
+    /* An FTP worker still writes through its slot, and freeing its socket or
+       buffer would be a use-after-free, so the slot is only flagged. */
     ST_CHECK(err, back[SLOT_FTP].status == status[SLOT_FTP]);
     ST_CHECK(err, back[SLOT_FTP].r.soc == swept[SLOT_FTP]);
     ST_CHECK(err, st_backstop_soc_open(back[SLOT_FTP].r.soc));
@@ -2132,8 +2133,9 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
     ST_CHECK(err, sback->cancelled[SLOT_FTP]);
   }
 
-  /* A cap gives running transfers a grace (#77, #481), so the sweep takes
-     only pre-connect slots. */
+  /* A cap gives running transfers a grace (#77, #481), so its stop takes only
+     pre-connect slots. It is the engine's stop: a user's Stop after it is the
+     user's first, which cuts nothing more, and only a second one cuts. */
   if (!err) {
     const LLint recv_was = hts_stat_recv_get();
 
@@ -2149,16 +2151,26 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
     opt->maxsite = ST_BACKSTOP_CAP;
     /* already false here, but it keeps the check below local to this block */
     opt->abort_left_partial = HTS_FALSE;
-    hts_request_stop(opt, 0);
 
+    /* the first wait raises the cap's stop, the second sweeps */
+    back_wait(sback, opt, &cache, 0);
+    ST_CHECK(err, opt->state.stop == HTS_STOP_ENGINE);
     back_wait(sback, opt, &cache, 0);
 
     /* nothing it swept was writing, so there is no partial to describe */
     ST_CHECK(err, !opt->abort_left_partial);
     for (i = SLOT_CONNECT; i < SLOT_HEADERS; i++) {
       ST_CHECK(err, back[i].status == STATUS_READY);
-      ST_CHECK(err, back[i].r.statuscode == STATUSCODE_INVALID);
+      ST_CHECK(err, !sback->cancelled[i]);
     }
+    /* the wait that raised the stop already ran the SSL slot, as above */
+    ST_CHECK(err, back[SLOT_CONNECT].r.statuscode == STATUSCODE_INVALID);
+    ST_CHECK(err, strcmp(back[SLOT_CONNECT].r.msg, "Mirror Size Limit") == 0);
+
+    /* the user's first Stop under the cap: still no cut, still the cap's */
+    hts_request_stop(opt, 0);
+    ST_CHECK(err, opt->state.stop == HTS_STOP_FINISH);
+    back_wait(sback, opt, &cache, 0);
     for (i = SLOT_HEADERS; i < SLOTS; i++) {
       ST_CHECK(err, back[i].status == status[i]);
       ST_CHECK(err, back[i].r.soc == swept[i]);
@@ -2167,6 +2179,22 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
       ST_CHECK(err, strcmp(back[i].r.msg, "untouched") == 0);
     }
     ST_CHECK(err, back[SLOT_FTP].stop_ftp == 0);
+
+    /* the user's second Stop cuts, and the cut is the user's */
+    hts_request_stop(opt, 0);
+    ST_CHECK(err, opt->state.stop == HTS_STOP_CUT);
+    back_wait(sback, opt, &cache, 0);
+    for (i = SLOT_HEADERS; i < SLOT_FTP; i++) {
+      ST_CHECK(err, back[i].status == STATUS_READY);
+      ST_CHECK(err, strcmp(back[i].r.msg, "mirror stopped by user") == 0);
+      ST_CHECK(err, sback->cancelled[i]);
+    }
+    ST_CHECK(err, back[SLOT_FTP].stop_ftp == FTP_STOP_USER);
+    ST_CHECK(err, sback->cancelled[SLOT_FTP]);
+    /* the cap's grace running out later keeps the first reason */
+    hts_stat_recv_set(ST_BACKSTOP_CAP * 2);
+    back_wait(sback, opt, &cache, 0);
+    ST_CHECK(err, back[SLOT_FTP].stop_ftp == FTP_STOP_USER);
     opt->maxsite = 0;
     hts_stat_recv_set(recv_was);
   }
@@ -2228,7 +2256,6 @@ static int st_backstop(httrackp *opt, int argc, char **argv) {
     /* this is past any grace, so the limit block ends every live slot */
     opt->maxsite = ST_BACKSTOP_CAP;
     hts_stat_recv_set(ST_BACKSTOP_CAP * 2);
-    hts_request_stop(opt, 0);
 
     back_wait(sback, opt, &cache, 0);
 
