@@ -397,7 +397,8 @@ expected_skips_msys="01_engine-usercommand.test
 2542_engine-postfile-wire.test
 2664_local-sandbox.test
 2699_local-file-links.test
-2700_engine-postfile-name.test"
+2700_engine-postfile-name.test
+2702_local-cancel-socket-wait.test"
 
 # This list comes from windows-build run 33927128153 and is written out, so a
 # name leaving the msys list must be a visible edit here too.
@@ -497,7 +498,8 @@ expected_skips_wsl2="01_engine-usercommand.test
 2542_engine-postfile-wire.test
 2664_local-sandbox.test
 2699_local-file-links.test
-2700_engine-postfile-name.test"
+2700_engine-postfile-name.test
+2702_local-cancel-socket-wait.test"
 
 # Sets ci_skip_list to the pinned skip set for backend $1, failing loudly if
 # there is none: an unknown backend must never fall back to an empty list,

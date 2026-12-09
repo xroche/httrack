@@ -1,0 +1,42 @@
+#!/bin/bash
+#
+# A GUI cancels a transfer while every socket is busy, so the crawl waits for a
+# free one (#2630). The cancel must land within seconds, not when a socket frees.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+if [ -z "${TRANSFERPOLL_BIN:-}" ]; then
+    echo "TRANSFERPOLL_BIN unset, no automake environment, skipping" >&2
+    exit 77
+fi
+[ -r "$TRANSFERPOLL_BIN" ] || fail "$TRANSFERPOLL_BIN was not built"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_xferbusy.XXXXXX") || exit 1
+cleanup() {
+    set +e
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start
+
+# Eight files trickle for a minute each, and -c4 leaves four of them waiting.
+rc=0
+reply=$(run_with_timeout "$(crawl_deadline)" "$TRANSFERPOLL_BIN" --cancel-busy \
+    /trickle/p0.bin "${BASEURL}/trickle/index.html" \
+    "$(nativepath "${tmpdir}/out")" 2>"${tmpdir}/err") || rc=$?
+test "$rc" -lt 128 ||
+    fail "transferpoll died on SIG$(kill -l $((rc - 128))): ${reply} $(cat "${tmpdir}/err")"
+test "$rc" = 0 || fail "transferpoll failed ($rc): ${reply} $(cat "${tmpdir}/err")"
+
+grep -q '^cancel: 1$' <<<"$reply" || fail "the cancel was not queued: ${reply}"
+grep -q '^gone: [1-9] others receiving$' <<<"$reply" ||
+    fail "p0.bin did not stop while the others ran: ${reply}"
+ms=$(sed -n 's/^gone after: \([0-9]*\) ms$/\1/p' <<<"$reply")
+test -n "$ms" || fail "no cancel delay: ${reply}"
+# A trickled byte pair arrives each second, so 20s is far from both outcomes.
+test "$ms" -lt 20000 || fail "the cancel waited for a free socket (${ms}ms): ${reply}"
+echo "OK: p0.bin cancelled in ${ms}ms with every socket busy"

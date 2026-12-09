@@ -5924,7 +5924,11 @@ void back_transfers_publish(httrackp *opt, const struct_back *sback,
   hts_mutexrelease(&opt->state.lock);
 }
 
-void back_cancel_slot(httrackp *opt, struct_back *sback, int i, int status) {
+/* Cancel slot i, a transfer in flight. The caller reads the slot's status once
+   and passes it as status. An FTP slot is only flagged, because its worker
+   owns it. */
+static void back_cancel_slot(httrackp *opt, struct_back *sback, int i,
+                             int status) {
   lien_back *const b = &sback->lnk[i];
 
   if (status == STATUS_FTP_TRANSFER) {
@@ -5966,6 +5970,38 @@ void back_transfers_cancel(httrackp *opt, struct_back *sback) {
                     todo[k].id, slot);
     }
   }
+}
+
+void back_apply_cancels(httrackp *opt, struct_back *sback) {
+  char *s;
+  int i;
+
+  while ((s = hts_cancel_file_pop(opt)) != NULL) {
+    if (strnotempty(s)) {
+      hts_boolean matched = HTS_FALSE;
+
+      for (i = 0; i < sback->count; i++) {
+        /* Once, and with the acquire matching ftp_worker_release(): two
+           reads can straddle a worker publishing STATUS_FTP_READY and
+           take the teardown arm for a slot it still owned. */
+        const int status = hts_load_acquire_int(&sback->lnk[i].status);
+
+        if (status > STATUS_READY && strcmp(sback->lnk[i].url_sav, s) == 0) {
+          matched = HTS_TRUE;
+          back_cancel_slot(opt, sback, i, status);
+        }
+      }
+      if (!matched) {
+        hts_log_print(opt, LOG_WARNING,
+                      "Cancel ignored, no transfer in progress has this "
+                      "save path (finished, or a URL was passed): %s",
+                      s);
+      }
+      s[0] = '\0';
+    }
+    freet(s);
+  }
+  back_transfers_cancel(opt, sback);
 }
 
 HTSEXT_API hts_boolean hts_cancel_transfer(httrackp *opt, int slot,
