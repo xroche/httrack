@@ -130,6 +130,9 @@ else
     done
     poll_wait 1 # a body in flight, not merely requested
     kill -INT "$crawlpid"
+    # one ^C lets the minute-long trickle finish, a second cuts it
+    poll_wait 1
+    kill -INT "$crawlpid" 2>/dev/null || true
     rc=0
     wait_bounded "$crawlpid" 60 || rc=$?
     crawlpid=
