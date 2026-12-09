@@ -12,7 +12,7 @@ cleanup() {
 cleanup_push cleanup
 
 : "${top_srcdir:=..}"
-tsv="$top_srcdir/winprofile-keys.tsv"
+tsv="$top_srcdir/data/winprofile-keys.tsv"
 test -r "$tsv" || {
     echo "winprofile-keys.tsv is absent (dist tarball?)" >&2
     exit 77

@@ -97,9 +97,7 @@ def cstr(s):
 
 def emit(rows, tsv, out):
     w = out.write
-    # The prose docs for this feature live under doc/, so a bare filename
-    # invites doc/<name>.
-    w("/* Generated from %s at the top of the source tree, by\n" % tsv)
+    w("/* Generated from data/%s, by\n" % tsv)
     w(" * tools/gen-winprofile-keys.py. Do not edit. */\n")
     w("#ifndef WINPROFILE_KEYS_H\n#define WINPROFILE_KEYS_H\n\n")
     w("typedef struct {\n")

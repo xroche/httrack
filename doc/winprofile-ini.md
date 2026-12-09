@@ -59,10 +59,10 @@ A consumer checking its own bindings against this table has to count what its ca
 
 ## The machine-readable form
 
-`winprofile-keys.tsv` at the repository root states every key as data: which
+`data/winprofile-keys.tsv` states every key as data: which
 front ends write it, its scope and kind, the engine options it produces, its
 default, what a present-but-empty value means, and the key it is an old spelling
-of. `winprofile-escapes.tsv` does the same for the codec, carrying the vectors
+of. `data/winprofile-escapes.tsv` does the same for the codec, carrying the vectors
 all three encode identically and marking the cases where they diverge.
 
 `composed_with` names the other keys a row is read with, in either of two
