@@ -65,6 +65,7 @@ struct htsmoduleStructExtended {
   int *error_;
   volatile int *exit_xh_;
   int *store_errpage_;
+  hts_boolean *cancelled_; /* did the user cut r's transfer? */
 
   /* Structural */
   int *filptr_;

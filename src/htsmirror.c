@@ -540,7 +540,8 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
              robots.txt carries no content to lose. */
           if (back_transfer_failed(r->statuscode) &&
               !heap_at(opt, ptr)->testmode &&
-              strcmp(heap_fil(opt, ptr), "/robots.txt") != 0) {
+              strcmp(heap_fil(opt, ptr), "/robots.txt") != 0 &&
+              (stre->cancelled_ == NULL || !*stre->cancelled_)) {
             char adr[HTS_URLMAXSIZE * 2];
 
             opt->transport_failures++;
@@ -867,6 +868,14 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
   return;
 }
 
+/* Teardown ends a live FTP worker as "Cancelled by User", so an exit while
+   waiting on one is the user's cut, not a transport failure. */
+static void mark_ftp_stopped(htsmoduleStructExtended *stre,
+                             const lien_back *back) {
+  if (stre->cancelled_ != NULL && back_status(back) == STATUS_FTP_TRANSFER)
+    *stre->cancelled_ = HTS_TRUE;
+}
+
 /*
 Wait for next file and
 check 301, 302, .. statuscodes (moved)
@@ -960,6 +969,7 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
       /* An exit asked of the engine must leave this wait too: only teardown
          stops a live FTP worker, so waiting on its slot never ends (#1096). */
       if (hts_load_acquire_int(stre->exit_xh_)) {
+        mark_ftp_stopped(stre, &back[b]);
         return HTS_NEXT_FILE_CONTINUE;
       }
       // And fill the backing stack
@@ -1009,6 +1019,7 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
       if (!hts_loop_tick(sback, opt, b, ptr)) {
         hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
         hts_store_release_int(stre->exit_xh_, 1); // exit requested
+        mark_ftp_stopped(stre, &back[b]);
         return HTS_NEXT_FILE_CONTINUE;
       }
 
@@ -1142,6 +1153,8 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
           stre->loc_; // ne PAS copier location!! adresse, pas de buffer
       if (back[b].r.location)
         strlcpybuff(r->location, back[b].r.location, HTS_LOCATION_SIZE);
+      if (stre->cancelled_ != NULL)
+        *stre->cancelled_ = sback->cancelled[b];
       back[b].r.adr = NULL; // ne pas faire de desalloc ensuite
       r->headers = NULL;    // back_maydelete() frees the block this aliases
 

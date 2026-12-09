@@ -37,6 +37,8 @@ grep -q '^cancel: 1$' <<<"$reply" || fail "the cancel was not queued: ${reply}"
 grep -q '^gone: [1-9] others receiving$' <<<"$reply" ||
     fail "long.bin did not stop while short.bin ran: ${reply}"
 grep -q '^rc: 0$' <<<"$reply" || fail "the mirror did not return 0: ${reply}"
+grep -q '^linkfailed-calls: 0 failures: 0$' <<<"$reply" ||
+    fail "the cancel counted as a transport failure: ${reply}"
 secs=$(sed -n 's/^seconds: \([0-9]*\)$/\1/p' <<<"$reply")
 test -n "$secs" || fail "no duration: ${reply}"
 test "$secs" -lt 40 ||

@@ -27,6 +27,7 @@ Please visit our Website: http://www.httrack.com
    The loop callback also checks each tick's rows against back[].
    With --cancel, for 2688_local-cancel-transfer.test, it cancels the file
    argv[1] names once another file arrives beside it, and lets the mirror end.
+   Every mode prints the linkfailed calls and stat_transport_failures.
    With --cancel-busy, for 2702_local-cancel-socket-wait.test, it cancels once
    every socket is receiving, then stops the mirror when the row goes.
  */
@@ -65,6 +66,7 @@ static int cancel_slot = -1;
 static unsigned int cancel_id = 0;
 static int cancel_gone = 0;
 static struct timespec cancel_at;
+static int linkfailed_calls = 0;
 
 static int poll_is_done(void) {
   int done;
@@ -206,6 +208,18 @@ static int check_tick(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
   return 1;
 }
 
+static void count_linkfailed(t_hts_callbackarg *carg, httrackp *opt,
+                             const char *adr, const char *fil, int statuscode,
+                             const char *msg) {
+  (void) carg;
+  (void) opt;
+  (void) adr;
+  (void) fil;
+  (void) statuscode;
+  (void) msg;
+  linkfailed_calls++;
+}
+
 /* A warning after the last tick, which only the end's publish can count. */
 static int end_warn(t_hts_callbackarg *carg, httrackp *opt) {
   (void) carg;
@@ -245,6 +259,7 @@ int main(int argc, char **argv) {
   }
   CHAIN_FUNCTION(poll_opt, loop, check_tick, NULL);
   CHAIN_FUNCTION(poll_opt, end, end_warn, NULL);
+  CHAIN_FUNCTION(poll_opt, linkfailed, count_linkfailed, NULL);
   args[argn++] = av[0];
   args[argn++] = argv[2];
   args[argn++] = av[1];
@@ -290,6 +305,8 @@ int main(int argc, char **argv) {
                    st.stat.stat_bytes == live->stat_bytes
                ? "same"
                : "differ");
+    printf("linkfailed-calls: %d failures: %d\n", linkfailed_calls,
+           got == 1 ? st.stat.stat_transport_failures : -1);
   }
   /* the mirror is over, so no row is left */
   printf("after: %d\n",

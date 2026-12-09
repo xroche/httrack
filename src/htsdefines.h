@@ -332,11 +332,11 @@ typedef void (*t_hts_htmlcheck_log)(t_hts_callbackarg *carg, httrackp *opt,
 
 /** Fires once for each link the engine gives up on because its transfer
     failed, such as a timeout, a refused connection, a DNS failure or a body
-    cut off. These are the links stat_transport_failures counts. A link the
-    server answered with an error goes to the xfrstatus hook instead. @p adr is
-    the host with its password masked, and keeps an https:// scheme. @p fil is
-    the path, @p statuscode the engine's own code, never an HTTP one, and
-    @p msg its reason. */
+    cut off. These are the links stat_transport_failures counts. A transfer
+    the user cancelled is not counted. A link the server answered with an error
+    goes to the xfrstatus hook instead. @p adr is the host with its password
+    masked, and keeps an https:// scheme. @p fil is the path, @p statuscode the
+    engine's own code, never an HTTP one, and @p msg its reason. */
 typedef void (*t_hts_htmlcheck_linkfailed)(t_hts_callbackarg *carg,
                                            httrackp *opt, const char *adr,
                                            const char *fil, int statuscode,
