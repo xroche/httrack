@@ -97,6 +97,11 @@ fi
 
 # A reused socket the server reset falls back to the host's next address. That
 # new connection is fresh, so it is counted.
+if ! target_is_linux; then
+    # elsewhere the reset can discard the response before the client reads it
+    echo "not Linux, skipping the reset case"
+    exit 0
+fi
 cat >"${tmpdir}/reset.py" <<'PY'
 import socket, struct, threading
 s = socket.socket(socket.AF_INET6)
