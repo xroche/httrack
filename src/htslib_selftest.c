@@ -3487,8 +3487,10 @@ static int st_sighandlers(httrackp *opt, int argc, char **argv) {
       assertf(installed != SIG_ERR);
       assertf(signal(code, installed) == SIG_DFL);
       /* under nohup, main() keeps SIGHUP ignored on purpose */
-      if (code == SIGHUP && installed == SIG_IGN)
+      if (code == SIGHUP && installed == SIG_IGN) {
+        printf("  SKIP: SIGHUP is ignored on entry\n");
         break;
+      }
       if (installed == SIG_DFL || installed == SIG_IGN) {
         printf("  FAIL: %s carries no handler to exercise\n", cases[i].name);
         err = 1;

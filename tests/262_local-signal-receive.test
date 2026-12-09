@@ -10,6 +10,8 @@ set -euo pipefail
 
 skip_on_windows "MSYS cannot signal a native httrack.exe"
 require_httrack
+# Under nohup, bash and httrack both keep the inherited SIGHUP ignore.
+hup_ignored=$(trap -p HUP)
 
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_sigrecv.XXXXXX")
 crawlpid=
@@ -145,20 +147,24 @@ ok "a second ^C cut the stalled transfer and unwound cleanly"
 
 # --- SIGHUP ends the crawl as SIGTERM does ---------------------------------
 # -c1 queues the second start URL behind the trickle.
-fetched=$(count_matching_lines 'GET /dcancel/index.html' "$SRV_LOG")
-asked=$(count_matching_lines 'GET /canceltwo/short.bin' "$SRV_LOG")
-start_crawl "${BASEURL}/canceltwo/short.bin" --timeout=0 --max-time=0 -c1 \
-    "${BASEURL}/dcancel/index.html"
-await_requests 'GET /canceltwo/short.bin' $((asked + 1))
-kill -HUP "$crawlpid"
-await_exit 30 "the hung-up crawl"
-grep -q 'Exit requested to engine (signal' "$log" ||
-    fail "SIGHUP never reached sig_finish: $(<"$log")"
-test "$(count_matching_lines 'GET /dcancel/index.html' "$SRV_LOG")" -eq "$fetched" ||
-    fail "the crawl went on to the next URL after SIGHUP"
-grep -q 'Exit requested by shell or user' "${out}/hts-log.txt" ||
-    fail "SIGHUP skipped the engine's clean stop: $(<"${out}/hts-log.txt")"
-ok "SIGHUP ended the crawl cleanly"
+if test -n "$hup_ignored"; then
+    echo "SIGHUP is ignored on entry, skipping the SIGHUP case" >&2
+else
+    fetched=$(count_matching_lines 'GET /dcancel/index.html' "$SRV_LOG")
+    asked=$(count_matching_lines 'GET /canceltwo/short.bin' "$SRV_LOG")
+    start_crawl "${BASEURL}/canceltwo/short.bin" --timeout=0 --max-time=0 -c1 \
+        "${BASEURL}/dcancel/index.html"
+    await_requests 'GET /canceltwo/short.bin' $((asked + 1))
+    kill -HUP "$crawlpid"
+    await_exit 30 "the hung-up crawl"
+    grep -q 'Exit requested to engine (signal' "$log" ||
+        fail "SIGHUP never reached sig_finish: $(<"$log")"
+    test "$(count_matching_lines 'GET /dcancel/index.html' "$SRV_LOG")" -eq "$fetched" ||
+        fail "the crawl went on to the next URL after SIGHUP"
+    grep -q 'Exit requested by shell or user' "${out}/hts-log.txt" ||
+        fail "SIGHUP skipped the engine's clean stop: $(<"${out}/hts-log.txt")"
+    ok "SIGHUP ended the crawl cleanly"
+fi
 
 # --- nohup's ignored SIGHUP stays ignored -----------------------------------
 asked=$(count_matching_lines 'GET /canceltwo/short.bin' "$SRV_LOG")
