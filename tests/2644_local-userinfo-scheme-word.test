@@ -20,20 +20,21 @@ h="127.0.0.1:${SRV_PORT}"
 out="${tmpdir}/out"
 # -K writes absolute links, so the login must come back whole in them
 httrack -O "$out" --robots=0 --timeout=5 --retries=0 -r2 -K -z \
-    "http://https:Kq7:Zw9@${h}/reqheaders/echo.txt" \
-    "http://https:Kq7:Zw9@${h}/d/index.html" \
+    "http://https:K-q7:Z-w9@${h}/reqheaders/echo.txt" \
+    "http://https:K-q7:Z-w9@${h}/d/index.html" \
     >"${out}.out" 2>"${out}.err" || true
 echo_txt="${out}/${h/:/_}/reqheaders/echo.txt"
 [ -f "$echo_txt" ] || fail "not fetched: $(<"${out}.err")"
 headers=$(<"$echo_txt")
-# base64 of "https:Kq7:Zw9"
-grep -qF 'Authorization: Basic aHR0cHM6S3E3Olp3OQ==' <<<"$headers" ||
+# base64 of "https:K-q7:Z-w9"
+grep -qF 'Authorization: Basic aHR0cHM6Sy1xNzpaLXc5' <<<"$headers" ||
     fail "wrong login: $headers"
 page=$(<"${out}/${h/:/_}/d/index.html")
-grep -qF "http://https:Kq7:Zw9@${h}/d/b.html" <<<"$page" ||
+grep -qF "http://https:K-q7:Z-w9@${h}/d/b.html" <<<"$page" ||
     fail "absolute link lost the login: $page"
+# a random temp folder name has no dash, so it cannot match
 for f in "${out}/hts-log.txt" "${out}.out" "${out}.err"; do
-    if grep -qF 'Kq7' "$f"; then
+    if grep -qF 'K-q7' "$f"; then
         fail "password shown in ${f##*/}: $(<"$f")"
     fi
 done
