@@ -3352,7 +3352,7 @@ static int st_sighandlers(httrackp *opt, int argc, char **argv) {
         break;
       }
       /* sig_leave() only takes its own branch during a mirror; outside one it
-         ends the process, which is what the second ^C is for */
+         ends the process, which is what the third ^C is for */
       if (code == SIGINT)
         opt->state._hts_in_mirror = 1;
       opt->state.stop = cases[i].stop_before;
@@ -3434,7 +3434,7 @@ static int st_sigterm(httrackp *opt, int argc, char **argv) {
     int in_mirror; /* sig_leave() only defers while a mirror runs */
     int raises;
   } cases[] = {{"a ^C outside a mirror", 0, 1},
-               {"the second ^C during a mirror", 1, 2}};
+               {"the third ^C during a mirror", 1, 3}};
 
   int err = 0;
   size_t i;
