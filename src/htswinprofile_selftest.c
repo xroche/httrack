@@ -112,8 +112,7 @@ static const char wp_full[] =
     "WarcFile=x.warc\r\nWarcMaxSize=100\r\nDebugging=1\r\nProjectName=p\r\n"
     "KeepDoubleSlashes=1\r\n";
 
-/* What lance() builds from wp_full, one compacted flag per word. MailIndex
-   sends nothing, because WinHTTrack's -%M is MHT output to the engine. */
+/* What lance() builds from wp_full, one compacted flag per word. */
 static const char *const wp_full_argv[] = {
     "-r4",
     "-%e1",
@@ -141,6 +140,7 @@ static const char *const wp_full_argv[] = {
     "-L0",
     "--index=0",
     "--search-index",
+    "--mime-html",
     "--priority=7",
     "-p7",
     "-B",

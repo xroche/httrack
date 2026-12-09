@@ -34,8 +34,8 @@ CurrentPath1		read_only	string				none
 CurrentPath2		read_only	string				none			
 CurrentURLList	win,web	project	string				agreed		absent	
 CurrentUrl	win,web,droid	project	string				agreed		absent	
-DebugMode	win,web	setting	checkbox	--debug-headers			agreed	0		
-Debugging	droid	setting	string				none			
+DebugMode	win,web,droid	setting	checkbox	--debug-headers			agreed	0		
+Debugging		setting	string							DebugMode
 DefaultReferer	win,droid	setting	string				agreed		absent	
 Depth	win,web,droid	setting	string				agreed		absent	
 Dos	win,web,droid	setting	bitmask				agreed	0		
@@ -69,8 +69,7 @@ MIMEDefsMime5	win,web,droid	setting	string				agreed		absent
 MIMEDefsMime6	win,web,droid	setting	string				agreed		absent	
 MIMEDefsMime7	win,web,droid	setting	string				agreed		absent	
 MIMEDefsMime8	win,web,droid	setting	string				agreed		absent	
-# MailIndex names no flag: WinHTTrack sends -%M, which the engine reads as MHT output (a WinHTTrack bug).
-MailIndex	win,droid	setting	checkbox				agreed	0		
+MailIndex	win,droid	setting	checkbox	--mime-html			agreed	0		
 MaxAll	win,web,droid	setting	string				agreed		absent	
 MaxConn	win,web,droid	setting	string				agreed		absent	
 MaxHtml	win,web,droid	setting	string				agreed		absent	

@@ -43,7 +43,7 @@ That last clause is load-bearing: a WinHTTrack older than httrack-windows#124 sa
 
 Three checkbox keys were rotated in WebHTTrack until #1324: it filed the "test all links" box under `Near`, the "catch all URLs" box under `Test`, and the "get non-HTML files near a link" box under `ParseAll`. WinHTTrack's names match their meanings on all three, and Android's table agrees with it key for key, so WebHTTrack was the lone outlier. Files WebHTTrack saved before that fix carry the rotation and nothing marks them, so those three settings come back shuffled once.
 
-Android spells three keys that already had WinHTTrack names differently: `ProxyProtocol` for `ProxyType`, `KeepWwwPrefix` for `KeepWww`, `KeepDoubleSlashes` for `KeepSlashes` (its field-to-key tables). The values agree, so only the name keeps those settings from crossing.
+Android spells three keys that already had WinHTTrack names differently: `ProxyProtocol` for `ProxyType`, `KeepWwwPrefix` for `KeepWww`, `KeepDoubleSlashes` for `KeepSlashes` (its field-to-key tables). The values agree, so only the name keeps those settings from crossing. Android also wrote `Debugging` for `DebugMode` until httrack-android#293.
 
 `Dos` is the one key that is not a number, a checkbox or a list. WinHTTrack packs two independent boxes into it, `m_dos | (m_iso9660 << 1)`, and reads them back with `& 1` and `& 2`, so it alone can write 3. The other two lose it in different places. WebHTTrack has no "both" entry, so it shows 3 as DOS names and drops the ISO bit on re-save; Android decodes only an exact `1`, so 2 and 3 arrive as neither. `Dos=0` is neither box and so means long names, not DOS names, which is why a front end that cannot show 3 must fall back on 1: storing 0 turns the setting into its opposite on the next reopen. Both bits set means DOS names on every side, since that is the precedence WinHTTrack applies when it builds `-L`.
 
@@ -100,8 +100,8 @@ writes an auto-named archive.
 `DebugMode` sends `--debug-headers`. WinHTTrack also writes its own
 `winhttrack.log`, which no flag carries.
 
-`MailIndex` names no flag. WinHTTrack sends `-%M`, which the engine reads as
-MHT output, so that is a WinHTTrack bug and the table does not copy it.
+`MailIndex` sends `--mime-html` (`-%M`), the MHT archive that WinHTTrack's
+"Build a mail archive" box asks for.
 
 `hts_winprofile_argv()` differs from WinHTTrack on purpose in two places,
 because the file may come from someone else. WinHTTrack passes every word of
