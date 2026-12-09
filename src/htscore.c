@@ -73,9 +73,6 @@ Please visit our Website: http://www.httrack.com
 #include "htsarena.h"
 #include "htscmdline.h"
 
-/* -@i: 1 is IPv4 only (htsdns.c) */
-extern int IPV6_resolver;
-
 /* Schedule more links from the heap into free slots. */
 static void back_fill(struct_back *sback, httrackp *opt, cache_back *cache,
                       int ptr, int numero_passe);

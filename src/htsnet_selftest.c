@@ -34,7 +34,6 @@ Please visit our Website: http://www.httrack.com
 #include "htsselftest_int.h"
 #include "htsshared.h"
 
-/* -#test=ipfamily V4 V6 V4ONLY prints the final status's family line. */
 static int st_ipfamily(httrackp *opt, int argc, char **argv) {
   httrackp *from = hts_create_opt();
   httrackp *to = hts_create_opt();
@@ -51,7 +50,7 @@ static int st_ipfamily(httrackp *opt, int argc, char **argv) {
                          atoi(argv[2]) != 0);
     printf("[%s]\n", line);
   }
-  /* The counts are one mirror's own. */
+  /* copy_htsopt must not copy the counts. */
   from->conn_ipv4 = from->conn_ipv6 = 5;
   copy_htsopt(from, to);
   if (to->conn_ipv4 != 0 || to->conn_ipv6 != 0) {

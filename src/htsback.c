@@ -529,6 +529,8 @@ static int back_connect_next(httrackp *opt, struct_back *sback, int i,
     deletehttp(&back[i].r);
   }
   back[i].r.soc = soc;
+  // a fresh socket, even if the dead one was a reused keep-alive
+  back[i].r.keep_alive = HTS_FALSE;
   cf->addr_index = next + skipped;
   if (back[i].timeout > 0)
     back_timeout_refresh(sback, i);

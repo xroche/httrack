@@ -2586,7 +2586,7 @@ void hts_mptcp_account(httrackp *opt, T_SOC soc) {
 }
 
 void hts_ipfamily_account(httrackp *opt, const htsblk *r) {
-  if (r->req.proxy.active || r->is_file)
+  if (r->req.proxy.active)
     return;
   if (SOCaddr_sinfamily(r->address) == AF_INET)
     opt->conn_ipv4++;
@@ -2609,9 +2609,8 @@ void hts_ipfamily_summary(hts_buf out, int v4, int v6, hts_boolean v4_only) {
       hts_buf_cpy_clip(out, "(IPv4 crawl)");
     return;
   }
-  /* A mixed crawl never reads 0% or 100%. */
-  pct = (int) ((LLint) v6 * 100 / (v4 + v6));
-  pct = hts_max_int(1, hts_min_int(99, pct));
+  /* Rounding down keeps a mixed crawl off 100%, and this off 0%. */
+  pct = hts_max_int(1, (int) ((int64_t) v6 * 100 / (v4 + v6)));
   hts_buf_printf_clip(out, "(IPv6 on %d of %d connections, %d%%)", v6, v4 + v6,
                       pct);
 }

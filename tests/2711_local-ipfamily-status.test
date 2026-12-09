@@ -7,15 +7,18 @@ set -euo pipefail
 # shellcheck source=tests/crawllib.sh
 . "${0%"${0##*/}"}./crawllib.sh"
 
-assert_selftest "[]" ipfamily 0 0 0
-assert_selftest "[]" ipfamily 7 0 0
-assert_selftest "[(IPv4 crawl)]" ipfamily 7 0 1
-assert_selftest "[(IPv6 crawl)]" ipfamily 0 7 0
-assert_selftest "[(IPv6 on 31 of 40 connections, 77%)]" ipfamily 9 31 0
-# a mixed crawl never rounds to 0% or 100%
-assert_selftest "[(IPv6 on 1 of 1000 connections, 1%)]" ipfamily 999 1 0
-assert_selftest "[(IPv6 on 999 of 1000 connections, 99%)]" ipfamily 1 999 0
-assert_selftest "[]" ipfamily 2147483647 1 0
+selftest_queue "[]" ipfamily 0 0 0
+selftest_queue "[]" ipfamily 7 0 0
+selftest_queue "[(IPv4 crawl)]" ipfamily 7 0 1
+selftest_queue "[(IPv6 crawl)]" ipfamily 0 7 0
+selftest_queue "[(IPv6 on 31 of 40 connections, 77%)]" ipfamily 9 31 0
+# 0.1% must not print as 0%
+selftest_queue "[(IPv6 on 1 of 1000 connections, 1%)]" ipfamily 999 1 0
+selftest_queue "[(IPv6 on 30000000 of 30000001 connections, 99%)]" ipfamily 1 30000000 0
+selftest_queue "[]" ipfamily -1 5 0
+selftest_queue "[]" ipfamily 5 -1 0
+selftest_queue "[]" ipfamily 2147483647 1 0
+selftest_run_queued
 
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_ipfamily.XXXXXX") || exit 1
 cleanup_push rm -rf "${tmpdir}"
@@ -28,7 +31,7 @@ crawl() {
     local_crawl --log "${dir}.out" -O "${dir}" \
         -r1 -c1 --robots=0 --timeout=5 --retries=0 -q -Z "${@:2}" || true
     test -r "${dir}/hts-log.txt" || fail "$1: no hts-log.txt: $(<"${dir}.out")"
-    # a crawl that wrote nothing has no final status, so an empty line is vacuous
+    # a crawl that wrote nothing has no final status, and would pass vacuously
     command grep -q "^HTTrack Website Copier/" "${dir}/hts-log.txt" ||
         fail_dump "$1: no final status" "${dir}/hts-log.txt"
     command grep -E '^\(IPv' "${dir}/hts-log.txt" || true
@@ -42,13 +45,18 @@ test -z "${got}" || fail "an IPv4 crawl not asked for says: ${got}"
 got=$(crawl v4only "http://127.0.0.1:${p4}${page}" -@i4)
 test "${got}" = "(IPv4 crawl)" || fail "-@i4: [${got}]"
 
-# The proxy's family says nothing about the site, so it is not counted.
+# The proxy's family says nothing about the site, so it is not counted. With
+# -@i4, a counted proxy connection would print "(IPv4 crawl)".
 got=$(crawl proxy "http://site.test${page}" -@i4 -P "127.0.0.1:${p4}")
 test -z "${got}" || fail "a proxied connection was counted: ${got}"
-# site.test has no address, so only the proxy can have served it
+# site.test does not resolve, so only the proxy can have served it
 test -s "${tmpdir}/proxy/site.test/simple/basic.html" ||
     fail_dump "the page did not come through the proxy" "${tmpdir}/proxy/hts-log.txt"
 
+if test "${V6_SUPPORT:-}" == "no"; then
+    echo "no IPv6 support, skipping the IPv6 crawls"
+    exit 0
+fi
 python_bindable() {
     "${SRV_PYTHON}" -c 'import socket; socket.socket(socket.AF_INET6).bind(("::1", 0))' \
         2>/dev/null
@@ -67,7 +75,14 @@ test "${got}" = "(IPv6 crawl)" || fail "IPv6 only: [${got}]"
 got=$(crawl mixed "http://127.0.0.1:${p4}${page}" "http://[::1]:${p6}${page}")
 test "${got}" = "(IPv6 on 1 of 2 connections, 50%)" || fail "mixed: [${got}]"
 
-# 21 requests per host, most on a reused socket, which must not count again
+# The TLS handshake re-enters the connect step, which must not count again.
+if test "${HTTPS_SUPPORT:-}" != "no"; then
+    local_server_start --tls --log "${tmpdir}/srvtls.log"
+    got=$(crawl tls "${BASEURL}${page}" "http://[::1]:${p6}${page}")
+    test "${got}" = "(IPv6 on 1 of 2 connections, 50%)" || fail "tls: [${got}]"
+fi
+
+# 42 requests, most on a reused socket, which must not be counted again
 ka=/keepalive/index.html
 got=$(crawl reuse "http://127.0.0.1:${p4}${ka}" "http://[::1]:${p6}${ka}" -r2)
 command grep -q "requests per connection" "${tmpdir}/reuse/hts-log.txt" ||
@@ -75,7 +90,53 @@ command grep -q "requests per connection" "${tmpdir}/reuse/hts-log.txt" ||
 [[ ${got} =~ ^\(IPv6\ on\ ([0-9]+)\ of\ ([0-9]+)\ connections ]] ||
     fail "reuse: [${got}]"
 v6=${BASH_REMATCH[1]}
-total=${BASH_REMATCH[2]}
-if ((v6 < 1 || v6 >= total || total >= 42)); then
-    fail "reuse: ${v6} of ${total} connections for 42 requests"
+v4=$((BASH_REMATCH[2] - v6))
+if ((v4 < 1 || v4 >= 21 || v6 < 1 || v6 >= 21)); then
+    fail "reuse: ${v4} IPv4 and ${v6} IPv6 connections for 21 requests each"
 fi
+
+# A reused socket the server reset falls back to the host's next address. That
+# new connection is fresh, so it is counted.
+cat >"${tmpdir}/reset.py" <<'PY'
+import socket, struct, threading
+s = socket.socket(socket.AF_INET6)
+s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+s.bind(("::", 0))
+s.listen(16)
+print(s.getsockname()[1], flush=True)
+
+
+def serve(c):
+    data = b""
+    while b"\r\n\r\n" not in data:
+        data += c.recv(4096) or b"\r\n\r\n"
+    page = b" /index.html " in data
+    body = b'<img src="i.png">' if page else b"PNG"
+    kind = b"text/html" if page else b"image/png"
+    c.sendall(b"HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %d\r\n"
+              b"Connection: keep-alive\r\n\r\n%s" % (kind, len(body), body))
+    # offer keep-alive, then reset
+    c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+    c.close()
+
+
+while True:
+    threading.Thread(target=serve, args=(s.accept()[0],), daemon=True).start()
+PY
+"${SRV_PYTHON}" "${tmpdir}/reset.py" >"${tmpdir}/reset.port" 2>"${tmpdir}/reset.err" &
+reset_pid=$!
+cleanup_push kill "${reset_pid}"
+for _ in $(seq 1 50); do
+    test -s "${tmpdir}/reset.port" && break
+    sleep 0.1
+done
+if ! test -s "${tmpdir}/reset.port"; then
+    echo "no dual-stack socket: $(<"${tmpdir}/reset.err"), skipping the reset case"
+    exit 0
+fi
+pr=$(<"${tmpdir}/reset.port")
+got=$(HTTRACK_DEBUG_RESOLVE="dual.test:::1,127.0.0.1" crawl reset \
+    "http://dual.test:${pr}/index.html" -r2)
+command grep -q "trying next address" "${tmpdir}/reset/hts-log.txt" ||
+    fail_dump "the reset socket did not fall back" "${tmpdir}/reset/hts-log.txt"
+test "${got}" = "(IPv6 on 1 of 2 connections, 50%)" || fail "reset: [${got}]"

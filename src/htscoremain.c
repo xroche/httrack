@@ -90,9 +90,6 @@ Please visit our Website: http://www.httrack.com
 #endif
 #endif
 
-/* Resolver */
-extern int IPV6_resolver;
-
 /* Set the error hts_errmsg() returns; aborts when msg does not fit. */
 static void cmdl_panic(httrackp *opt, const char *msg) {
   strcpybuff(opt->state._hts_errmsg, msg);
