@@ -320,11 +320,11 @@ normalize() {
     fi
     : >"$dst/LOG"
     if [ -f "$dst/files/hts-log.txt" ]; then
-        # Keep the link and file counts of the status line, which reads
-        # differently since 3.52, and drop its old trailing lines.
+        # Keep the verdict and counts of both status line formats, and drop
+        # the old format's extra lines.
         sed -e '1,2d' \
             -e 's/^[0-9][0-9]:[0-9][0-9]:[0-9][0-9]	//' \
-            -e 's|^HTTrack Website Copier/.* \([0-9][0-9]*\) links scanned, \([0-9][0-9]*\) files written.*|mirror complete: \1 links scanned, \2 files written|' \
+            -e 's|^HTTrack Website Copier/[^ ]* mirror \([a-z]*\) .* \([0-9][0-9]*\) links scanned, \([0-9][0-9]*\) files written.*|mirror \1: \2 links scanned, \3 files written|' \
             -e '/^(No errors, [0-9][0-9]* warnings, [0-9][0-9]* messages)$/d' \
             -e '/^([0-9][0-9]* errors, [0-9][0-9]* warnings, [0-9][0-9]* messages)$/d' \
             -e '/^([0-9][0-9]* links failed to transfer, so the mirror is incomplete)$/d' \

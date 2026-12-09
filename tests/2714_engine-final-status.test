@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# The end-of-mirror status fits on one line, in KiB, and leaves out zero items.
+# The end-of-mirror status line uses KiB and leaves out zero items.
 
 set -euo pipefail
 # shellcheck source=tests/testlib.sh

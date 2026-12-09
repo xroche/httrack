@@ -1648,7 +1648,15 @@ static void mirror_log_summary(httrackp *opt, hts_boolean aborted,
   char ipfamily[64];
   const LLint recv = hts_stat_recv_get();
   const TStamp elapsed = time_local() - HTS_STAT.stat_timestart;
-  hts_final_status st = {
+  const int requests_x10 = !opt->nokeepalive && HTS_STAT.stat_sockid > 0
+                               ? (int) ((int64_t) HTS_STAT.stat_nrequests * 10 /
+                                        HTS_STAT.stat_sockid)
+                               : 0;
+
+  sec2str(HTS_BUF(htstime), elapsed);
+  hts_ipfamily_summary(HTS_BUF(ipfamily), opt->conn_ipv4, opt->conn_ipv6,
+                       IPV6_resolver == 1);
+  const hts_final_status st = {
       .aborted = aborted,
       .duration = htstime,
       .errors = fspc_get(opt, "error"),
@@ -1662,24 +1670,18 @@ static void mirror_log_summary(httrackp *opt, hts_boolean aborted,
       .received = recv,
       .rate = recv / hts_max_i64(1, elapsed),
       .packed_files = HTS_STAT.total_packedfiles,
-      .packed = HTS_STAT.total_packed,
-      .unpacked = HTS_STAT.total_unpacked,
-      .requests_x10 = !opt->nokeepalive && HTS_STAT.stat_sockid > 0
-                          ? (int) ((int64_t) HTS_STAT.stat_nrequests * 10 /
-                                   HTS_STAT.stat_sockid)
-                          : 0,
+      .packed_bytes = HTS_STAT.total_packed,
+      .unpacked_bytes = HTS_STAT.total_unpacked,
+      .requests_x10 = requests_x10,
       .ipfamily = ipfamily,
       /* a fallback is news only to someone who asked for --mptcp */
-      .mptcp = opt->mptcp_connections > 0 ||
-               (opt->mptcp == HTS_TRUE && opt->mptcp_fallbacks > 0),
+      .show_mptcp = opt->mptcp_connections > 0 ||
+                    (opt->mptcp == HTS_TRUE && opt->mptcp_fallbacks > 0),
       .mptcp_ok = opt->mptcp_connections,
       .mptcp_fallbacks = opt->mptcp_fallbacks,
       .sandbox = hts_sandbox_confined_by(),
   };
 
-  sec2str(HTS_BUF(htstime), elapsed);
-  hts_ipfamily_summary(HTS_BUF(ipfamily), opt->conn_ipv4, opt->conn_ipv6,
-                       IPV6_resolver == 1);
   hts_final_status_line(HTS_BUF(line), &st);
   slprintfbuff_clip(finalInfo, sizeof(finalInfo),
                     "HTTrack Website Copier/" HTTRACK_VERSION " %s" LF, line);

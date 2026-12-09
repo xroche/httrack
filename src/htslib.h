@@ -961,8 +961,8 @@ void hts_ipfamily_account(httrackp *opt, const htsblk *r);
    nobody asked for (v4_only is -@i4), since IPv4 is the default. */
 void hts_ipfamily_summary(hts_buf out, int v4, int v6, hts_boolean v4_only);
 
-/* What the end-of-mirror status line reports. An item at its zero value is
-   left out, except the error count. */
+/* The end-of-mirror status line's items. Zero warnings, messages, failures
+   and bracketed details are left out. */
 typedef struct hts_final_status {
   hts_boolean aborted;
   const char *duration; /* as sec2str() writes it */
@@ -972,10 +972,10 @@ typedef struct hts_final_status {
   int updated; /* files updated by an update, or -1 for a fresh mirror */
   int64_t written, received, rate;
   int packed_files;
-  int64_t packed, unpacked; /* compressed and decompressed sizes */
-  int requests_x10;         /* requests per connection, times ten */
-  const char *ipfamily;     /* hts_ipfamily_summary(), or "" */
-  hts_boolean mptcp;        /* report the two counts below? */
+  int64_t packed_bytes, unpacked_bytes;
+  int requests_x10;     /* requests per connection, times ten */
+  const char *ipfamily; /* hts_ipfamily_summary(), or "" */
+  hts_boolean show_mptcp;
   int mptcp_ok, mptcp_fallbacks;
   const char *sandbox; /* hts_sandbox_confined_by(), or "" */
 } hts_final_status;

@@ -10,5 +10,5 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
     --found 'mimex/real.html' \
     --not-found 'mimex/blob.pdf' \
     --log-found 'excluded by MIME type filter' \
-    --log-found '([0-9]+ B|[0-9]\.[0-9] KiB) received' \
+    --log-found ', ([0-9]{1,4} B|[0-9]\.[0-9] KiB) received' \
     httrack 'BASEURL/mimex/index.html' '-mime:application/pdf'

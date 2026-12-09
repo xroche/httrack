@@ -2616,7 +2616,7 @@ void hts_ipfamily_summary(hts_buf out, int v4, int v6, hts_boolean v4_only) {
                       pct);
 }
 
-/* n bytes as "512 B" or "402.4 KiB", rounded down. */
+/* Write n bytes as "512 B" or "402.4 KiB", rounded down. */
 static void size_str(hts_buf out, int64_t n) {
   static const char *const units[] = {"KiB", "MiB", "GiB", "TiB", "PiB"};
   int64_t unit = 1024;
@@ -2683,10 +2683,15 @@ void hts_final_status_line(hts_buf out, const hts_final_status *st) {
   slcatprintfbuff_clip(out.p, out.size, &used, ", %s received at %s/s",
                        received, rate);
 
-  if (st->packed > 0 && st->unpacked > 0) {
-    hts_buf_printf_clip(HTS_BUF(item), "%d files compressed to %d%%",
-                        st->packed_files,
-                        (int) (st->packed * 100 / st->unpacked));
+  if (st->packed_bytes > 0 && st->unpacked_bytes > 0) {
+    /* a hostile server can send far more than it decompresses to */
+    const int64_t pct = st->packed_bytes > INT64_MAX / 100
+                            ? 9999
+                            : st->packed_bytes * 100 / st->unpacked_bytes;
+
+    hts_buf_printf_clip(HTS_BUF(item), "%d file%s compressed to %d%%",
+                        st->packed_files, plural(st->packed_files),
+                        (int) hts_min_i64(pct, 9999));
     detail_add(out, &used, &open, item);
   }
   if (st->requests_x10 > 10) {
@@ -2696,8 +2701,7 @@ void hts_final_status_line(hts_buf out, const hts_final_status *st) {
   }
   if (st->ipfamily[0] != '\0')
     detail_add(out, &used, &open, st->ipfamily);
-  if (st->mptcp && st->mptcp_ok >= 0 && st->mptcp_fallbacks >= 0 &&
-      st->mptcp_fallbacks <= INT_MAX - st->mptcp_ok) {
+  if (st->show_mptcp) {
     hts_buf_printf_clip(HTS_BUF(item), "MPTCP on %d of %d connections",
                         st->mptcp_ok, st->mptcp_ok + st->mptcp_fallbacks);
     detail_add(out, &used, &open, item);

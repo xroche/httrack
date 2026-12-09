@@ -30,7 +30,7 @@ python=$(find_python) || skip "python3 not found"
     skip "this python cannot listen with Multipath TCP"
 
 # --keep-alive=0 gives each file its own connection, so each one is counted.
-many='MPTCP on ([2-9][0-9]*) of \1 connections'
+many='MPTCP on ([2-9]|[1-9][0-9]+) of \1 connections'
 
 # A peer that speaks it.
 bash "$top_srcdir/tests/local-crawl.sh" --server-mptcp --errors 0 --files 5 \
@@ -39,7 +39,7 @@ bash "$top_srcdir/tests/local-crawl.sh" --server-mptcp --errors 0 --files 5 \
 
 # A peer that does not: the kernel falls back and the crawl still completes.
 bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 5 \
-    --log-found 'MPTCP on 0 of [2-9][0-9]* connections' \
+    --log-found 'MPTCP on 0 of ([2-9]|[1-9][0-9]+) connections' \
     httrack 'BASEURL/simple/basic.html' --mptcp --sockets 4 --keep-alive=0
 
 # Off means nothing is asked for, so there is nothing to report either.
