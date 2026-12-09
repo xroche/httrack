@@ -40,6 +40,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsarrays.h"
 #include "htsbuf.h"
 #include "htsbundle.h"
+#include "htscoremain.h"
 #include "htsctype.h"
 #include "htsencoding.h"
 #include "htslib.h"
@@ -244,6 +245,14 @@ static int wp_int(wp_ctx *c, const char *key) {
   return v;
 }
 
+/* Rewrite S as the engine reads it, after cmdl_clean_word(). */
+static void wp_clean_in_place(String *s) {
+  if (StringBuffRW(*s) != NULL) {
+    cmdl_clean_word(StringBuffRW(*s));
+    StringSetLength(*s, -1);
+  }
+}
+
 static void wp_word(wp_ctx *c, const char *w) {
   char *copy = wp_dup(c, hts_span_of(w));
 
@@ -251,6 +260,12 @@ static void wp_word(wp_ctx *c, const char *w) {
     freet(copy);
     c->failed = HTS_TRUE;
   }
+}
+
+/* Put W into OUT as the engine reads it, after cmdl_clean_word(). */
+static void wp_clean(const char *w, String *out) {
+  StringCopy(*out, w);
+  wp_clean_in_place(out);
 }
 
 /* Push the option W when the command line takes it. */
@@ -390,14 +405,21 @@ static hts_boolean wp_value_taken(const char *opt, const char *v) {
   return taken;
 }
 
-/* Push OPT then V, when V is a value the engine takes. */
+/* Push OPT then V as the engine reads it, when it takes that value. */
 static hts_boolean wp_pair(wp_ctx *c, const char *opt, const char *v,
                            size_t cap) {
-  if (!wp_value_ok(v, cap) || !wp_value_taken(opt, v))
-    return HTS_FALSE;
-  wp_word(c, opt);
-  wp_word(c, v);
-  return HTS_TRUE;
+  String cv = STRING_EMPTY;
+  hts_boolean ok;
+
+  wp_clean(v != NULL ? v : "", &cv);
+  ok = wp_value_ok(v, cap) && wp_value_ok(StringBuff(cv), cap) &&
+       wp_value_taken(opt, StringBuff(cv));
+  if (ok) {
+    wp_word(c, opt);
+    wp_word(c, StringBuff(cv));
+  }
+  StringFree(cv);
+  return ok;
 }
 
 /* Push KEY's value after OPT. */
@@ -411,17 +433,20 @@ static void wp_keyed(wp_ctx *c, const char *opt, const char *key, size_t cap) {
 
 /* Push OPT then V once "OPT=V" passes the command line's range check. */
 static void wp_checked(wp_ctx *c, const char *opt, const char *v) {
-  String w = STRING_EMPTY;
+  String w = STRING_EMPTY, cv = STRING_EMPTY;
 
+  wp_clean(v, &cv);
   StringCat(w, opt);
   StringCat(w, "=");
-  StringCat(w, v);
+  StringCat(w, StringBuff(cv));
   if (wp_value_ok(v, HTS_CDLMAXSIZE) &&
+      wp_value_ok(StringBuff(cv), HTS_CDLMAXSIZE) &&
       hts_check_option(StringBuff(w)) == HTS_LIVE_OK) {
     wp_word(c, opt);
-    wp_word(c, v);
+    wp_word(c, StringBuff(cv));
   }
   StringFree(w);
+  StringFree(cv);
 }
 
 static hts_boolean wp_set(wp_ctx *c, const char *key) {
@@ -444,7 +469,7 @@ static void wp_ladder(wp_ctx *c, int index, const char *const *flags, int n) {
     wp_flag(c, flags[index]);
 }
 
-/* S with its outer blanks cut, into OUT. */
+/* Put S into OUT with its outer blanks cut. */
 static void wp_trimmed(const String *s, String *out) {
   StringCopySpan(out,
                  hts_span_trim(hts_span_at(StringBuff(*s), StringLength(*s)),
@@ -473,8 +498,10 @@ static void wp_gated(wp_ctx *c) {
 
   wp_text(c, "SitemapUrl", &v);
   wp_trimmed(&v, &t);
+  /* WinHTTrack's isEngineArgument() also sends a '-' address as --sitemap */
   if (wp_set(c, "Sitemap") &&
-      (!wp_url_ok(StringBuff(t)) ||
+      (StringLength(t) == 0 || StringBuff(t)[0] == '-' ||
+       !wp_url_ok(StringBuff(t)) ||
        !wp_pair(c, "--sitemap-url", StringBuff(t), HTS_URLMAXSIZE)))
     wp_flag(c, "--sitemap");
 
@@ -596,14 +623,6 @@ static hts_boolean wp_is_option(const char *w) {
           (w[1] == '\0' || w[1] == '-' || hts_rule_would_be_read_as_opt(w)));
 }
 
-/* Does S hold WHAT, A-Z folded to a-z? */
-static hts_boolean wp_holds_ci(const char *s, const char *what) {
-  for (; *s != '\0'; s++)
-    if (hts_starts_with_ci(s, what))
-      return HTS_TRUE;
-  return HTS_FALSE;
-}
-
 /* Is the decoded address D free of '@', posts, bundles and non-web schemes? */
 static hts_boolean wp_decoded_address_ok(const char *d) {
   static const char *const web[] = {HTS_SPAN_WORDS("http", "https", "ftp")};
@@ -611,8 +630,8 @@ static hts_boolean wp_decoded_address_ok(const char *d) {
 
   while (*d == ' ')
     d++;
-  if (*d == '@' || wp_holds_ci(d, POSTTOK) ||
-      wp_holds_ci(d, HTS_BUNDLE_SUFFIX) || !wp_printable(d, HTS_TRUE))
+  if (*d == '@' || strstrcase(d, POSTTOK) != NULL ||
+      strstrcase(d, HTS_BUNDLE_SUFFIX) != NULL || !wp_printable(d, HTS_TRUE))
     return HTS_FALSE;
   for (;;) {
     const char *const from = d + strspn(d, "/\\");
@@ -689,6 +708,8 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
                (StringRight(rule, 1) == ',' || StringRight(rule, 1) == '='))));
     if (StringLength(rule) == 0)
       continue;
+    /* judge the word the engine will read, -&c1.0V being -%c1.0V */
+    wp_clean_in_place(&rule);
     if (alias) {
       if (hts_host_alias_rule_ok(StringBuff(rule)))
         wp_pair(c, "--host-alias", StringBuff(rule), HTS_URLMAXSIZE);
@@ -704,8 +725,7 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
       /* Unlike WinHTTrack, which passes an option typed here through. */
       if (wp_is_option(StringBuff(rule)))
         StringCopy(option, StringBuff(rule));
-      else if (StringLength(rule) < HTS_CDLMAXSIZE &&
-               wp_address_ok(StringBuff(rule)) &&
+      else if (wp_address_ok(StringBuff(rule)) &&
                hts_check_option(StringBuff(rule)) == HTS_LIVE_OK)
         wp_word(c, StringBuff(rule));
     }
@@ -716,7 +736,7 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
   StringFree(option);
 }
 
-/* KEY's value with its outer blanks cut, into OUT. */
+/* Put KEY's value into OUT with its outer blanks cut. */
 static void wp_text_trimmed(wp_ctx *c, const char *key, String *out) {
   String v = STRING_EMPTY;
 
@@ -725,7 +745,7 @@ static void wp_text_trimmed(wp_ctx *c, const char *key, String *out) {
   StringFree(v);
 }
 
-/* Each half trimmed, so " php " still names the extension. */
+/* Push each --assume pair, its halves trimmed so " php " names php. */
 static void wp_mime(wp_ctx *c) {
   String key = STRING_EMPTY, ext = STRING_EMPTY, mime = STRING_EMPTY,
          w = STRING_EMPTY;
@@ -973,25 +993,42 @@ static hts_boolean wp_flag_known(const char *w) {
   return ok;
 }
 
+/* Is the word W, read as the engine reads it, one this file sends? Its value
+   is VALUE when W takes one, which sets *TOOK. */
+static hts_boolean wp_word_allowed(const char *w, const char *value,
+                                   hts_boolean *took) {
+  String cw = STRING_EMPTY, cv = STRING_EMPTY;
+  hts_boolean ok;
+
+  wp_clean(w, &cw);
+  wp_clean(value != NULL ? value : "", &cv);
+  *took = wp_in(StringBuff(cw), wp_valued, -1);
+  if (*took)
+    ok = value != NULL && !wp_prescanned(StringBuff(cv)) &&
+         wp_value_taken(StringBuff(cw), StringBuff(cv)) &&
+         (strcmp(StringBuff(cw), "--sitemap-url") != 0 ||
+          (StringBuff(cv)[0] != '-' && wp_url_ok(StringBuff(cv))));
+  else if (wp_is_option(StringBuff(cw)))
+    ok = wp_flag_known(StringBuff(cw));
+  else
+    ok = wp_address_ok(StringBuff(cw)) &&
+         hts_check_option(StringBuff(cw)) == HTS_LIVE_OK;
+  StringFree(cw);
+  StringFree(cv);
+  return ok;
+}
+
 /* An option that only passed hts_check_option() is refused here. */
 hts_boolean hts_winprofile_allowed(const char *const *words, size_t n) {
   size_t i;
 
   for (i = 0; i < n; i++) {
-    const char *const w = words[i];
+    hts_boolean took;
 
-    if (wp_in(w, wp_valued, -1)) {
-      if (i + 1 >= n || wp_prescanned(words[i + 1]) ||
-          !wp_value_taken(w, words[i + 1]) ||
-          (strcmp(w, "--sitemap-url") == 0 && !wp_url_ok(words[i + 1])))
-        return HTS_FALSE;
-      i++;
-    } else if (wp_is_option(w)) {
-      if (!wp_flag_known(w))
-        return HTS_FALSE;
-    } else if (!wp_address_ok(w)) {
+    if (!wp_word_allowed(words[i], i + 1 < n ? words[i + 1] : NULL, &took))
       return HTS_FALSE;
-    }
+    if (took)
+      i++;
   }
   return HTS_TRUE;
 }

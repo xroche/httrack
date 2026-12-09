@@ -1085,9 +1085,7 @@ static hts_live_result check_detached(const char *name, const char *val) {
                                                       : HTS_LIVE_BAD_VALUE;
 }
 
-/* Rewrite one argv word in place as the command line reads it: CR, LF and TAB
-   become spaces, (none) the empty "", and -& the -% prefix. */
-static void cmdl_clean_word(char *word) {
+void cmdl_clean_word(char *word) {
   char *a;
 
   while ((a = strpbrk(word, "\r\n\t")) != NULL)

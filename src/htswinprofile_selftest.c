@@ -304,7 +304,7 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
   static const struct {
     const char *text;
     const char *has[3];   /* words that must follow each other */
-    const char *hasnt[2]; /* words that must be absent */
+    const char *hasnt[3]; /* words that must be absent */
   } cases[] = {
       {"Near\r\n", {NULL}, {"--near"}},
       {"Near=1\r\n", {"--near"}, {NULL}},
@@ -418,7 +418,11 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
        {NULL}},
       {"SitemapUrl=http://e/\n", {NULL}, {"--sitemap-url"}},
       {"Sitemap=1\nSitemapUrl=-x\n", {"--sitemap"}, {"--sitemap-url"}},
+      {"Sitemap=1\nSitemapUrl=-x.com/s.xml\n",
+       {"--sitemap"},
+       {"--sitemap-url"}},
       {"AcceptDefault=image=x/y\n", {NULL}, {"--accept"}},
+      {"AcceptImage=image=x\n", {"--accept", "image=image=x"}, {NULL}},
       {"Charset=utf-8\nUserID=\xc3\xa9t\xc3\xa9\xff\n",
        {"-F", "\xc3\xa9t\xc3\xa9\xff"},
        {NULL}},
@@ -479,6 +483,22 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
        "http://x.com:81/a%%20b\n",
        {"http://u:pw@x.com/", "www.x.com/profile:1", "http://x.com:81/a%20b"},
        {NULL}},
+      {"WildCardFilters=http:host:81/ x.com/a%%252541\n",
+       {"http:host:81/", "x.com/a%252541"},
+       {NULL}},
+      /* the engine reads -& as -%, so -&c1.0V is -%c1.0 then -V */
+      {"WildCardFilters=+a -&c1.0V /x/evil.sh -*.gif\n",
+       {"+a", "-*.gif"},
+       {"-&c1.0V", "-%c1.0V", "/x/evil.sh"}},
+      {"WildCardFilters=+a -&c1.0O /x -*.gif\n",
+       {"+a", "-*.gif"},
+       {"-%c1.0O", "/x"}},
+      /* a -& rule holding a '/' stays a rule */
+      {"WildCardFilters=+a -&x/y -*.gif\n", {"+a", "-%x/y", "-*.gif"}, {NULL}},
+      {"WildCardFilters=+x (none) -*.gif\n",
+       {"+x", "-*.gif"},
+       {"(none)", "\"\""}},
+      {"UserID=-&c1.0V\n", {"-F", "-%c1.0V"}, {"-&c1.0V"}},
   };
 
   /* Each must give the empty profile's words: the value is no number. */
@@ -514,6 +534,7 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                       "&#x66;ile:///etc/passwd",
                                       "%66ile:///etc/passwd",
                                       "%2566ile:///etc/passwd",
+                                      "%252566ile:///etc/passwd",
                                       "%20file:///etc/passwd",
                                       "fi%6ce:///etc/passwd",
                                       "http://x/?>postfile:/etc/passwd",
@@ -524,6 +545,11 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                       "www.x.com/%23httrack-bundle=a",
                                       "http://x/%0d%0aX:1"};
   static const char *const no_value[] = {"-F", "-O"};
+  /* Each turns into an option once the engine reads -& as -%. */
+  static const char *const amp[] = {"-&c1.0V", "-&c1.0O", "-&c1.0i", "-&c1.0h",
+                                    "-&c1.0g", "-&c1.0P", "-&c1.0N", "-&c1.0F",
+                                    "-&c.1",   "-&x.",    "-&L.gif", "-&#x.",
+                                    "-&&.",    "-&-x.",   "(none)"};
   unsigned sweep = 0;
 
   char *big;
@@ -541,7 +567,8 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       ;
     if ((k != 0 && !wp_holds(words, has, k)) ||
         (cases[i].hasnt[0] != NULL && wp_has(words, cases[i].hasnt[0])) ||
-        (cases[i].hasnt[1] != NULL && wp_has(words, cases[i].hasnt[1]))) {
+        (cases[i].hasnt[1] != NULL && wp_has(words, cases[i].hasnt[1])) ||
+        (cases[i].hasnt[2] != NULL && wp_has(words, cases[i].hasnt[2]))) {
       fprintf(stderr, "winprofile-hostile: case %u (%s) failed\n", (unsigned) i,
               cases[i].text);
       hts_winprofile_argv_free(words);
@@ -587,6 +614,17 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
   words = hts_winprofile_argv(big, 32100, NULL);
   assertf(words != NULL);
   assertf(wp_has(words, "+keep9") && !wp_has(words, "+lost"));
+  hts_winprofile_argv_free(words);
+  /* A filter word of HTS_CDLMAXSIZE bytes is dropped, one byte less kept. */
+  memset(big, 'b', 3000);
+  memcpy(big, "WildCardFilters=+a +", 20);
+  big[19 + HTS_CDLMAXSIZE] = ' ';
+  big[20 + HTS_CDLMAXSIZE] = '+';
+  memcpy(big + 20 + 2 * HTS_CDLMAXSIZE - 1, "\n", 2);
+  words = hts_winprofile_argv(big, strlen(big), &n);
+  assertf(words != NULL && wp_has(words, "+a") &&
+          strlen(words[n - 1]) == HTS_CDLMAXSIZE - 1 &&
+          strlen(words[n - 2]) == 2);
   hts_winprofile_argv_free(words);
   freet(big);
   for (i = 0; i < sizeof(not_numbers) / sizeof(not_numbers[0]); i++) {
@@ -635,13 +673,46 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
   {
     static const char *const sitemap[] = {"--sitemap-url", "http://e/"};
     static const char *const sitemap_file[] = {"--sitemap-url", "file:///x"};
+    static const char *const sitemap_dash[] = {"--sitemap-url", "-x.com/s"};
     static const char *const clean[] = {"-F", "--CLEAN"};
     static const char *const selftest[] = {"-F", "-#test=x"};
 
     assertf(hts_winprofile_allowed(sitemap, 2));
     assertf(!hts_winprofile_allowed(sitemap_file, 2));
+    assertf(!hts_winprofile_allowed(sitemap_dash, 2));
     assertf(!hts_winprofile_allowed(clean, 2));
     assertf(!hts_winprofile_allowed(selftest, 2));
+  }
+  for (i = 0; i < sizeof(amp) / sizeof(amp[0]); i++) {
+    String text = STRING_EMPTY;
+
+    if (hts_winprofile_allowed(&amp[i], 1)) {
+      fprintf(stderr, "winprofile-hostile: %s was allowed\n", amp[i]);
+      return 1;
+    }
+    StringSprintf(text, "WildCardFilters=+a %s\n", amp[i]);
+    words = hts_winprofile_argv(StringBuff(text), StringLength(text), &n);
+    if (words == NULL || !wp_has(words, "+a") || wp_has(words, amp[i])) {
+      fprintf(stderr, "winprofile-hostile: %s was not dropped\n", amp[i]);
+      return 1;
+    }
+    for (k = 0; k < (size_t) n; k++)
+      if (strncmp(words[k], "-%", 2) == 0 &&
+          strcmp(words[k] + 2, amp[i] + 2) == 0) {
+        fprintf(stderr, "winprofile-hostile: %s was sent\n", words[k]);
+        return 1;
+      }
+    hts_winprofile_argv_free(words);
+    StringFree(text);
+  }
+  {
+    static const char *const exec[] = {"+a", "-&c1.0V", "/x/evil.sh"};
+    static const char *const none[] = {"+a", "(none)"};
+    static const char *const kept[] = {"+a", "-&x/y"};
+
+    assertf(!hts_winprofile_allowed(exec, 3));
+    assertf(!hts_winprofile_allowed(none, 2));
+    assertf(hts_winprofile_allowed(kept, 2));
   }
   for (i = 0; i < sizeof(local) / sizeof(local[0]); i++) {
     String text = STRING_EMPTY;
@@ -669,9 +740,11 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
     hts_winprofile_argv_free(words);
     StringFree(text);
   }
-  printf("winprofile-hostile self-test OK, %u cases, %u glued, %u local\n",
+  printf("winprofile-hostile self-test OK, %u cases, %u glued, %u local, "
+         "%u amp\n",
          (unsigned) (sizeof(cases) / sizeof(cases[0])), sweep,
-         (unsigned) (sizeof(local) / sizeof(local[0])));
+         (unsigned) (sizeof(local) / sizeof(local[0])),
+         (unsigned) (sizeof(amp) / sizeof(amp[0])));
   return 0;
 }
 
