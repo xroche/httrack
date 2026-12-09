@@ -872,7 +872,8 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
    waiting on one is the user's cut, not a transport failure. */
 static void mark_ftp_stopped(htsmoduleStructExtended *stre,
                              const lien_back *back) {
-  if (stre->cancelled_ != NULL && back_status(back) == STATUS_FTP_TRANSFER)
+  if (stre->cancelled_ != NULL && hts_load_acquire_int(stre->exit_xh_) > 0 &&
+      back_status(back) == STATUS_FTP_TRANSFER)
     *stre->cancelled_ = HTS_TRUE;
 }
 

@@ -250,6 +250,8 @@ typedef enum {
 
 static hts_mirror_limit back_mirror_limit(httrackp *opt);
 static hts_boolean back_mirror_capped(const httrackp *opt);
+static hts_boolean back_user_stopped(const httrackp *opt);
+static void back_stop_slot(httrackp *opt, struct_back *sback, int p);
 
 static void back_move(lien_back *src, lien_back *dst);
 static void back_connxfr(htsblk *src, htsblk *dst);
@@ -3025,8 +3027,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
     /* Stop requested - abort backing */
     /* For update mode: second check after cache lookup not to lose all previous cache data ! */
     if (hts_load_acquire_int(&opt->state.stop) && !opt->is_update) {
-      back_slot_fail(opt, sback, p, STATUSCODE_INVALID,
-                     "mirror stopped by user");
+      back_stop_slot(opt, sback, p);
       hts_log_print(opt, LOG_WARNING,
                     "File not added due to mirror cancel: %s%s",
                     adr_nologin(opt, adr), fil);
@@ -3370,8 +3371,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
 
     /* Stop requested - abort backing */
     if (hts_load_acquire_int(&opt->state.stop)) {
-      back_slot_fail(opt, sback, p, STATUSCODE_INVALID,
-                     "mirror stopped by user");
+      back_stop_slot(opt, sback, p);
       hts_log_print(opt, LOG_WARNING,
                     "File not added due to mirror cancel: %s%s",
                     adr_nologin(opt, adr), fil);
@@ -3724,6 +3724,8 @@ static int back_abort_stopped(httrackp *opt, struct_back *sback) {
     /* fatal, as back_add() reports a stop: no retry may reschedule the link */
     back_abort_slot(opt, sback, i, STATUSCODE_INVALID, "mirror stopped by user",
                     WARC_TRUNC_NONE);
+    if (back_user_stopped(opt))
+      sback->cancelled[i] = HTS_TRUE;
     aborted++;
   }
   return aborted;
@@ -5627,6 +5629,19 @@ static hts_boolean back_maxtime_reached(const httrackp *opt) {
 /* Has a cap been reached? */
 static hts_boolean back_mirror_capped(const httrackp *opt) {
   return back_maxsize_reached(opt) || back_maxtime_reached(opt);
+}
+
+/* Did the user stop the run, rather than a cap or a crashed worker? */
+static hts_boolean back_user_stopped(const httrackp *opt) {
+  return hts_load_acquire_int(&opt->state.stop) && !back_mirror_capped(opt) &&
+         hts_load_acquire_int(&opt->state.exit_xh) != -1;
+}
+
+/* Fail slot p, not yet started, because the run is stopping. */
+static void back_stop_slot(httrackp *opt, struct_back *sback, int p) {
+  back_slot_fail(opt, sback, p, STATUSCODE_INVALID, "mirror stopped by user");
+  if (back_user_stopped(opt))
+    sback->cancelled[p] = HTS_TRUE;
 }
 
 static hts_mirror_limit back_mirror_limit(httrackp *opt) {
