@@ -87,6 +87,13 @@ static int row_ok(const hts_transfer *t) {
          memchr(t->info, '\0', sizeof(t->info)) != NULL;
 }
 
+/* A first stop lets the minute-long trickles run into --max-time, so cut them.
+ */
+static void stop_cut(void) {
+  hts_request_stop(poll_opt, HTS_FALSE);
+  hts_request_stop(poll_opt, HTS_FALSE);
+}
+
 /* --cancel: cancel the row of poll_want once another row is receiving too
    (every other socket with --cancel-busy), then note whether that row went
    while another was still receiving. */
@@ -120,7 +127,7 @@ static void cancel_step(const hts_transfer *rows, int n) {
            (long) ((now.tv_sec - cancel_at.tv_sec) * 1000 +
                    (now.tv_nsec - cancel_at.tv_nsec) / 1000000));
     if (cancel_mode == 2)
-      hts_request_stop(poll_opt, HTS_FALSE);
+      stop_cut();
   }
 }
 
@@ -156,7 +163,7 @@ static void *poll_thread(void *unused) {
     } else if (!poll_seen && receiving >= POLL_PARALLEL) {
       poll_seen = 1;
       printf("seen: %d receiving\n", receiving);
-      hts_request_stop(poll_opt, HTS_FALSE);
+      stop_cut();
     }
     usleep(10000);
   }
@@ -213,10 +220,7 @@ static void count_linkfailed(t_hts_callbackarg *carg, httrackp *opt,
                              const char *msg) {
   (void) carg;
   (void) opt;
-  (void) adr;
-  (void) fil;
-  (void) statuscode;
-  (void) msg;
+  printf("linkfailed: %s%s %d %s\n", adr, fil, statuscode, msg);
   linkfailed_calls++;
 }
 
