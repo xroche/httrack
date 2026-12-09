@@ -3445,6 +3445,7 @@ static int st_sighandlers(httrackp *opt, int argc, char **argv) {
       {SIGCHLD, "SIGCHLD", NULL, HTS_FALSE, 0, 0},
       {SIGPIPE, "SIGPIPE", NULL, HTS_FALSE, 0, 0},
       {SIGTERM, "SIGTERM", "Exit requested to engine (signal ", HTS_TRUE, 0, 0},
+      {SIGHUP, "SIGHUP", "Exit requested to engine (signal ", HTS_TRUE, 0, 0},
       {SIGINT, "SIGINT",
        "** Finishing pending transfers.. press ^C again to cut them.",
        HTS_FALSE, 0, HTS_STOP_FINISH},
@@ -3485,6 +3486,11 @@ static int st_sighandlers(httrackp *opt, int argc, char **argv) {
       installed = signal(code, SIG_DFL);
       assertf(installed != SIG_ERR);
       assertf(signal(code, installed) == SIG_DFL);
+      /* under nohup, main() keeps SIGHUP ignored on purpose */
+      if (code == SIGHUP && installed == SIG_IGN) {
+        printf("  SKIP: SIGHUP is ignored on entry\n");
+        break;
+      }
       if (installed == SIG_DFL || installed == SIG_IGN) {
         printf("  FAIL: %s carries no handler to exercise\n", cases[i].name);
         err = 1;
@@ -3506,8 +3512,8 @@ static int st_sighandlers(httrackp *opt, int argc, char **argv) {
         err = 1;
       }
       /* and it still did its job */
-      if (code == SIGTERM && opt->state.exit_xh != 1) {
-        printf("  FAIL: SIGTERM did not ask the engine to exit\n");
+      if ((code == SIGTERM || code == SIGHUP) && opt->state.exit_xh != 1) {
+        printf("  FAIL: %s did not ask the engine to exit\n", cases[i].name);
         err = 1;
       }
       if (code == SIGINT && opt->state.stop != cases[i].stop_after) {
@@ -3571,9 +3577,11 @@ static int st_sigterm(httrackp *opt, int argc, char **argv) {
   static const struct {
     const char *name;
     int in_mirror; /* sig_leave() only defers while a mirror runs */
+    int sig;
     int raises;
-  } cases[] = {{"a ^C outside a mirror", 0, 1},
-               {"the third ^C during a mirror", 1, 3}};
+  } cases[] = {{"a ^C outside a mirror", 0, SIGINT, 1},
+               {"the third ^C during a mirror", 1, SIGINT, 3},
+               {"the second SIGTERM during a mirror", 1, SIGTERM, 2}};
 
   int err = 0;
   size_t i;
@@ -3602,7 +3610,7 @@ static int st_sigterm(httrackp *opt, int argc, char **argv) {
         _exit(72);
       opt->state._hts_in_mirror = cases[i].in_mirror;
       for (n = 0; n < cases[i].raises; n++) {
-        if (raise(SIGINT) != 0)
+        if (raise(cases[i].sig) != 0)
           _exit(73);
       }
       _exit(74); /* the handler returned, so it terminated nothing */
@@ -3618,9 +3626,9 @@ static int st_sigterm(httrackp *opt, int argc, char **argv) {
       printf("  FAIL: %s killed the child by signal %d instead of exiting\n",
              cases[i].name, WIFSIGNALED(status) ? WTERMSIG(status) : -1);
       err = 1;
-    } else if (WEXITSTATUS(status) != 0) {
-      printf("  FAIL: %s left the child at exit code %d\n", cases[i].name,
-             WEXITSTATUS(status));
+    } else if (WEXITSTATUS(status) != 128 + cases[i].sig) {
+      printf("  FAIL: %s left the child at exit code %d, not %d\n",
+             cases[i].name, WEXITSTATUS(status), 128 + cases[i].sig);
       err = 1;
     } else if (got != 0) {
       printf("  FAIL: %s ran the atexit chain\n", cases[i].name);

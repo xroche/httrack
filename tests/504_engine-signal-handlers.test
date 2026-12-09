@@ -25,7 +25,7 @@ src=${top_srcdir:-..}/src
 handlers=$(sed -n '/^static void signal_handlers/,/^}/p' "$src/httrack.c")
 test -n "$handlers" || fail "signal_handlers() is gone from $src/httrack.c"
 for pair in SIGINT:sig_leave SIGTERM:sig_finish SIGPIPE:sig_brpipe \
-    SIGCHLD:sig_ignore SIGTSTP:sig_back; do
+    SIGCHLD:sig_ignore SIGTSTP:sig_back SIGHUP:sig_finish; do
     command grep -q "signal(${pair%%:*}, ${pair##*:})" <<<"$handlers" ||
         fail "${pair%%:*} no longer reaches ${pair##*:}, so the self-test raises nothing"
 done

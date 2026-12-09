@@ -2502,6 +2502,14 @@ status.</p> </td></tr>
 operation it asked for failed. No mirror ran.</p></td></tr>
 </table>
 
+<p style="margin-left:9%;">128 + signal</p>
+
+<p style="margin-left:18%;"><b>httrack</b> quit at once,
+with no clean stop: a third ^C (130), a ^C outside a mirror
+(130), or a second <b>SIGHUP</b> (129), <b>SIGTERM</b> (143)
+or Windows Ctrl-Break (149). The cache may lack the last
+transfers, so a <i>--continue</i> can fetch them again.</p>
+
 <h2>FILES
 <a name="FILES"></a>
 </h2>
