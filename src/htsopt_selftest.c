@@ -730,6 +730,10 @@ static int st_checkoptquoted(httrackp *opt, int argc, char **argv) {
       {"+", HTS_LIVE_BAD_VALUE},
       {"-r", HTS_LIVE_OK},
       {"+x", HTS_LIVE_OK},
+      /* the command line reads (none) as "" and -& as -% */
+      {"(none)", HTS_LIVE_BAD_VALUE},
+      {"\"(none)\"", HTS_LIVE_BAD_VALUE},
+      {"-&x.", HTS_LIVE_UNKNOWN},
   };
 
   char longurl[HTS_CDLMAXSIZE + 1];

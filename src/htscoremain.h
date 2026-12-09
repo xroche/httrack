@@ -53,6 +53,11 @@ Please visit our Website: http://www.httrack.com
 hts_scan_result cmdl_glued_llint(char **com, LLint min, LLint max, LLint *out);
 hts_scan_result cmdl_glued_int(char **com, int min, int max, int *out);
 
+/* Rewrite one argv word in place as the command line reads it: CR, LF and TAB
+   become spaces, (none) the empty "", and -& the -% prefix. The word never
+   grows. */
+void cmdl_clean_word(char *word);
+
 /* Absolute path of the running executable, or NULL where the OS will not say
    and argv[0] is the only clue left. Fills dst. */
 HTS_CHECK_RESULT const char *hts_self_path(hts_buf dst);

@@ -103,14 +103,33 @@ writes an auto-named archive.
 `MailIndex` sends `--mime-html` (`-%M`), the MHT archive that WinHTTrack's
 "Build a mail archive" box asks for.
 
-`hts_winprofile_argv()` differs from WinHTTrack on purpose in two places,
-because the file may come from someone else. WinHTTrack passes every word of
-`WildCardFilters` to the engine, so an option typed there runs, such as `-V`
-with a command. The engine call keeps only the scan rules and the http, https
-and ftp URLs, and drops each option with the value it takes. WinHTTrack also
-glues a number field to its flag as typed, so `Depth=5#R` sends `-r5#R`. The
-engine call sends a number field only when it is a number, and returns NULL
-when any word is not one it can build.
+`hts_winprofile_argv()` differs from WinHTTrack on purpose in four places,
+because the file may come from someone else. It judges each word as the engine
+reads it, after the engine turns `-&` into `-%` and `(none)` into `""`.
+
+- WinHTTrack passes every word of `WildCardFilters` to the engine, so an option
+  typed there runs, such as `-V` with a command. The engine reads `-&c1.0V` as
+  `-%c1.0` then `-V`, so that one runs too. The engine call keeps only the
+  scan rules and the http, https and ftp URLs, and drops each option with the
+  value it takes.
+- The engine call decodes the HTML entities and `%XX` escapes of a filter URL
+  and of the `SitemapUrl` value. Then it drops one that names `file:` (also
+  behind another scheme, as in `http://file:///`), starts with `@`, or holds
+  `?>post` or `#httrack-bundle=`.
+- WinHTTrack glues a number field to its flag as typed, so `Depth=5#R` sends
+  `-r5#R`. The engine call sends a number field only when the engine takes it
+  as a number. So `MaxConn=007.5` sends `-%c7.5`, and `MaxConn=1e5` sends
+  nothing, where WinHTTrack sends both as typed.
+- WinHTTrack drops a `UserID`, `Footer`, `AcceptLanguage`, `DefaultReferer` or
+  `BuildString` value starting with `-`. The engine call sends any value the
+  command line takes after its option, so it drops only a value naming an
+  option, such as `-x`. It also drops a value starting with `--` or `-#` in
+  every field. The engine acts on such a word before it parses the command
+  line, even when it is a value. Like WinHTTrack, it sends
+  `--sitemap` rather than a `SitemapUrl` starting with `-`.
+
+The engine call trims the blanks around each `Accept*` value and around each
+half of a `MIMEDefs` pair, so `MIMEDefsExt1= php ` still sends `php=...`.
 
 A `default_state` of `derived` means the value is computed at run time, so no
 fixed default can be stated. Two rows have one: `AcceptLanguage`, built from the

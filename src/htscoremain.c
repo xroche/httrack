@@ -1085,9 +1085,7 @@ static hts_live_result check_detached(const char *name, const char *val) {
                                                       : HTS_LIVE_BAD_VALUE;
 }
 
-/* Rewrite one argv word in place as the command line reads it: CR, LF and TAB
-   become spaces, (none) the empty "", and -& the -% prefix. */
-static void cmdl_clean_word(char *word) {
+void cmdl_clean_word(char *word) {
   char *a;
 
   while ((a = strpbrk(word, "\r\n\t")) != NULL)
@@ -1099,15 +1097,20 @@ static void cmdl_clean_word(char *word) {
     word[1] = '%';
 }
 
-HTSEXT_API hts_live_result hts_check_option(const char *arg) {
+HTSEXT_API hts_live_result hts_check_option(const char *raw) {
   char BIGSTK argbuf[2][HTS_CDLMAXSIZE];
   char *ret_argv[2] = {argbuf[0], argbuf[1]};
+  char BIGSTK arg[HTS_CDLMAXSIZE];
 
-  if (arg == NULL)
+  if (raw == NULL)
     return HTS_LIVE_UNKNOWN;
+  if (strlen(raw) >= HTS_CDLMAXSIZE)
+    return HTS_LIVE_BAD_VALUE;
+  /* judge the word the command line reads, -&P0 as -%P0 */
+  strcpybuff(arg, raw);
+  cmdl_clean_word(arg);
   /* a bare - or + is --deny or --allow with no filter */
-  if (strlen(arg) >= HTS_CDLMAXSIZE || strcmp(arg, "-") == 0 ||
-      strcmp(arg, "+") == 0)
+  if (strcmp(arg, "-") == 0 || strcmp(arg, "+") == 0)
     return HTS_LIVE_BAD_VALUE;
   /* a URL, a scan rule or an empty word, but every --word is an option */
   if (strncmp(arg, "--", 2) != 0 && !hts_rule_would_be_read_as_opt(arg))
