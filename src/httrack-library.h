@@ -616,7 +616,8 @@ HTS_CHECK_RESULT HTSEXT_API hts_live_result hts_check_option(const char *arg);
     or --user-agent is not checked as an option. A missing value, a value the
     parser refuses and a word of HTS_CDLMAXSIZE bytes or more are refused.
     Debug -# options are not judged, so this is no safety check for untrusted
-    input: hts_winprofile_argv() drops the unsafe words of a profile.
+    input. For a profile, hts_winprofile_argv() sends only the options it
+    allows.
     @p argv is not changed, and no opt, file or global state is used.
     @p bad_index, unless NULL, gets the index of the word at fault (the option
     when its value is missing or refused), or -1.
