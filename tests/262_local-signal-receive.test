@@ -191,7 +191,15 @@ ok "an ignored SIGHUP left the crawl running to the end"
 asked=$(count_matching_lines 'GET /canceltwo/short.bin' "$SRV_LOG")
 start_crawl "${BASEURL}/canceltwo/short.bin" --timeout=0 --max-time=0 -c1
 await_requests 'GET /canceltwo/short.bin' $((asked + 1))
-kill -TSTP "$crawlpid"
+# SIGTSTP must keep its default action: neither caught nor ignored.
+if test -r "/proc/$crawlpid/status"; then
+    bit=$(($(kill -l TSTP) - 1))
+    for mask in SigCgt SigIgn; do
+        hex=$(sed -n "s/^${mask}:[[:space:]]*//p" "/proc/$crawlpid/status")
+        test $(((0x$hex >> bit) & 1)) -eq 0 || fail "httrack sets SIGTSTP in $mask"
+    done
+fi
+kill -TSTP "$crawlpid" || fail "the crawl ended before ^Z reached it"
 poll_wait 1
 kill -0 "$crawlpid" 2>/dev/null || fail "^Z ended the crawl's own process"
 kill -CONT "$crawlpid"
