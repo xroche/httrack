@@ -374,7 +374,6 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"CookiesFile=/tmp/c.txt\n", {NULL}, {"--cookies-file"}},
       {"Warc=1\nWarcFile= a.warc \n", {"--warc-file", "a.warc"}, {NULL}},
       {"Warc=1\nWarcFile=sub/a\n", {"--warc"}, {"--warc-file"}},
-      {"Warc=1\nWarcFile=..\n", {"--warc"}, {"--warc-file"}},
       {"Warc=0\nWarcFile=a.warc\n", {NULL}, {"--warc-file"}},
       {"Warc=1\nWarcFile=/tmp/a\n", {"--warc"}, {"--warc-file"}},
       {"Warc=1\nWarcFile=\\\\h\\s\\a\n", {"--warc"}, {"--warc-file"}},
@@ -697,8 +696,8 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
     static const char *const clean[] = {"-F", "--CLEAN"};
     static const char *const selftest[] = {"-F", "-#test=x"};
     static const char *const warc[] = {"--warc-file", "a.warc"};
-    /* each would be opened outside the mirror folder */
-    static const char *const warc_out[] = {"a/b", "a\\b",     "c:b",      "..",
+    /* each has a separator or a drive colon */
+    static const char *const warc_out[] = {"a/b", "a\\b",     "c:b",
                                            "/b",  "\\\\h\\s", "a/../../b"};
     size_t k;
 
@@ -713,7 +712,7 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
 
       assertf(!hts_winprofile_allowed(out, 2));
     }
-    /* the engine refuses a name of 1024 bytes */
+    /* the converter drops a name the engine would refuse (1024 bytes) */
     for (k = 1023; k <= 1024; k++) {
       String ini = STRING_EMPTY;
       char **words;

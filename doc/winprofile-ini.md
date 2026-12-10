@@ -111,8 +111,7 @@ reads it, after the engine turns `-&` into `-%` and `(none)` into `""`.
   typed there runs, such as `-V` with a command. The engine reads `-&c1.0V` as
   `-%c1.0` then `-V`, so that one runs too. The engine call keeps only the
   scan rules and the http, https and ftp URLs. It drops each option with the
-  value it takes, and with the word after it unless that word starts with `+`
-  or `-`. So `-r 5` drops the `5` rather than send it as a start address.
+  value it takes, and with the bare word after it, such as a URL. So `-r 5` drops the `5` rather than send it as a start address.
 - The engine call decodes the HTML entities and `%XX` escapes of a filter URL
   and of the `SitemapUrl` value. Then it drops one that names `file:` (also
   behind another scheme, as in `http://file:///`), starts with `@`, or holds

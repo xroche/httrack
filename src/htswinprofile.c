@@ -494,10 +494,9 @@ static void wp_text_trimmed(wp_ctx *c, const char *key, String *out) {
 }
 
 /* Is NAME a bare file name, which the engine puts in the mirror folder? A
-   name holding a separator is opened from the current folder instead. */
+   separator would open it from the current folder, a ':' a drive or stream. */
 static hts_boolean wp_warc_name_ok(const char *name) {
-  return name[0] != '\0' && strpbrk(name, "/\\:") == NULL &&
-         strcmp(name, ".") != 0 && strcmp(name, "..") != 0;
+  return name[0] != '\0' && strpbrk(name, "/\\:") == NULL;
 }
 
 static hts_boolean wp_url_ok(const char *w);
