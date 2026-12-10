@@ -97,6 +97,22 @@ fi
 rejects 'a case that emits the record separator' \
     selftest_queue 'A' charset iso-8859-1 hex:411e301e43
 
+# Framing the engine never prints, from a function standing in for it.
+batch_from() { # batch_from OUTPUT: does one queued case pass on OUTPUT?
+    local fake_out=$1
+    (
+        # shellcheck disable=SC2317 # called through HTTRACK_PATH
+        fake_engine() { printf '%s' "$fake_out"; }
+        HTTRACK_PATH=fake_engine
+        selftest_queue a filter x x
+        selftest_run_queued
+    ) >/dev/null 2>&1
+}
+batch_from "a${SELFTEST_RS}0${SELFTEST_RS}" ||
+    fail "the stand-in engine fails on well-formed framing"
+! batch_from "a${SELFTEST_RS}0" ||
+    fail "a last case missing its closing separator was accepted"
+
 # A case that exits non-zero fails even when its output is what was wanted.
 rejects 'a case that exits non-zero' selftest_queue '' filter
 
