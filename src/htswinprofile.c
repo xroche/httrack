@@ -45,7 +45,6 @@ Please visit our Website: http://www.httrack.com
 #include "htsencoding.h"
 #include "htslib.h"
 #include "htssafe.h"
-#include "htswarc.h"
 #include "htsstrings.h"
 #include "htsurlport.h"
 #include "winprofile-keys.h"
@@ -494,6 +493,13 @@ static void wp_text_trimmed(wp_ctx *c, const char *key, String *out) {
   StringFree(v);
 }
 
+/* Is NAME a bare file name, which the engine puts in the mirror folder? A
+   name holding a separator is opened from the current folder instead. */
+static hts_boolean wp_warc_name_ok(const char *name) {
+  return name[0] != '\0' && strpbrk(name, "/\\:") == NULL &&
+         strcmp(name, ".") != 0 && strcmp(name, "..") != 0;
+}
+
 static hts_boolean wp_url_ok(const char *w);
 
 /* The WARC group, the sitemap and single-file, each gated by its box. */
@@ -501,10 +507,9 @@ static void wp_gated(wp_ctx *c) {
   String v = STRING_EMPTY, t = STRING_EMPTY;
 
   wp_box(c, "Warc");
-  /* A name walking out of the mirror would let a profile write anywhere. */
   wp_text_trimmed(c, "WarcFile", &t);
-  if (wp_set(c, "Warc") && hts_path_is_relative_contained(StringBuff(t)))
-    wp_pair(c, "--warc-file", StringBuff(t), WARC_FILE_MAXSIZE);
+  if (wp_set(c, "Warc") && wp_warc_name_ok(StringBuff(t)))
+    wp_pair(c, "--warc-file", StringBuff(t), HTS_CDLMAXSIZE);
   StringClear(t);
   /* WarcCdx is read even when Warc is off, so the table check counts it. */
   if (wp_set(c, "WarcCdx") && wp_set(c, "Warc"))
@@ -729,7 +734,7 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
       if (hts_host_alias_rule_ok(StringBuff(rule)))
         wp_pair(c, "--host-alias", StringBuff(rule), HTS_URLMAXSIZE);
     } else {
-      /* the value of a dropped option goes with it, a bare word included */
+      /* a dropped option takes its value, and any bare word after it */
       const hts_boolean value =
           StringLength(option) != 0 &&
           ((StringBuff(rule)[0] != '+' && StringBuff(rule)[0] != '-') ||
@@ -1017,7 +1022,7 @@ static hts_boolean wp_word_allowed(const char *w, const char *value,
          (strcmp(StringBuff(cw), "--sitemap-url") != 0 ||
           (StringBuff(cv)[0] != '-' && wp_url_ok(StringBuff(cv)))) &&
          (strcmp(StringBuff(cw), "--warc-file") != 0 ||
-          hts_path_is_relative_contained(StringBuff(cv)));
+          wp_warc_name_ok(StringBuff(cv)));
   else if (wp_is_option(StringBuff(cw)))
     ok = wp_flag_known(StringBuff(cw));
   else

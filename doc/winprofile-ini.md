@@ -129,8 +129,9 @@ reads it, after the engine turns `-&` into `-%` and `(none)` into `""`.
   line, even when it is a value. Like WinHTTrack, it sends
   `--sitemap` rather than a `SitemapUrl` starting with `-`.
 - WinHTTrack never sends `WarcFile`. The engine call sends it as `--warc-file`
-  when `Warc` is ticked, unless the name is absolute or holds a `..` part,
-  because the archive is written there.
+  when `Warc` is ticked and the name is a bare file name. The engine puts
+  such a name in the mirror folder, but opens a name holding `/` or `\` from
+  the current folder.
 
 The engine call trims the blanks around each `Accept*` value and around each
 half of a `MIMEDefs` pair, so `MIMEDefsExt1= php ` still sends `php=...`.

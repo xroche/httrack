@@ -282,7 +282,7 @@ static int st_winprofile_argv(httrackp *opt, int argc, char **argv) {
   hts_winprofile_argv_free(words);
   for (i = 0; i < WINPROFILE_KEY_COUNT; i++) {
     const winprofile_key_t *const r = &winprofile_keys[i];
-    /* WarcFile is sent too, though WinHTTrack never writes it */
+    /* WarcFile is sent too, though WinHTTrack never sends it */
     const hts_boolean want =
         (wp_owned_by(r->owners, "win") || strcmp(r->key, "WarcFile") == 0) &&
         strcmp(r->scope, "setting") == 0;
@@ -372,9 +372,9 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"OtherHeaders=%0a%0a  %0a\n", {NULL}, {"-%X"}},
       {"OtherHeaders=X-A: 1%0dEvil: 2\n", {NULL}, {"-%X"}},
       {"CookiesFile=/tmp/c.txt\n", {NULL}, {"--cookies-file"}},
-      {"Warc=1\nWarcFile= sub/a.warc \n",
-       {"--warc-file", "sub/a.warc"},
-       {NULL}},
+      {"Warc=1\nWarcFile= a.warc \n", {"--warc-file", "a.warc"}, {NULL}},
+      {"Warc=1\nWarcFile=sub/a\n", {"--warc"}, {"--warc-file"}},
+      {"Warc=1\nWarcFile=..\n", {"--warc"}, {"--warc-file"}},
       {"Warc=0\nWarcFile=a.warc\n", {NULL}, {"--warc-file"}},
       {"Warc=1\nWarcFile=/tmp/a\n", {"--warc"}, {"--warc-file"}},
       {"Warc=1\nWarcFile=\\\\h\\s\\a\n", {"--warc"}, {"--warc-file"}},
@@ -696,9 +696,11 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
     static const char *const sitemap_dash[] = {"--sitemap-url", "-x.com/s"};
     static const char *const clean[] = {"-F", "--CLEAN"};
     static const char *const selftest[] = {"-F", "-#test=x"};
-    static const char *const warc[] = {"--warc-file", "a/b"};
-    static const char *const warc_up[] = {"--warc-file", "a/../../b"};
-    static const char *const warc_abs[] = {"--warc-file", "/b"};
+    static const char *const warc[] = {"--warc-file", "a.warc"};
+    /* each would be opened outside the mirror folder */
+    static const char *const warc_out[] = {"a/b", "a\\b",     "c:b",      "..",
+                                           "/b",  "\\\\h\\s", "a/../../b"};
+    size_t k;
 
     assertf(hts_winprofile_allowed(sitemap, 2));
     assertf(!hts_winprofile_allowed(sitemap_file, 2));
@@ -706,8 +708,30 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
     assertf(!hts_winprofile_allowed(clean, 2));
     assertf(!hts_winprofile_allowed(selftest, 2));
     assertf(hts_winprofile_allowed(warc, 2));
-    assertf(!hts_winprofile_allowed(warc_up, 2));
-    assertf(!hts_winprofile_allowed(warc_abs, 2));
+    for (k = 0; k < sizeof(warc_out) / sizeof(warc_out[0]); k++) {
+      const char *const out[] = {"--warc-file", warc_out[k]};
+
+      assertf(!hts_winprofile_allowed(out, 2));
+    }
+    /* the engine refuses a name of 1024 bytes */
+    for (k = 1023; k <= 1024; k++) {
+      String ini = STRING_EMPTY;
+      char **words;
+      int n = 0, w;
+      hts_boolean sent = HTS_FALSE;
+
+      StringCat(ini, "Warc=1\nWarcFile=");
+      while (StringLength(ini) < k + 16)
+        StringAddchar(ini, 'a');
+      StringCat(ini, "\n");
+      words = hts_winprofile_argv(StringBuff(ini), StringLength(ini), &n);
+      assertf(words != NULL);
+      for (w = 0; w < n; w++)
+        sent = sent || strcmp(words[w], "--warc-file") == 0;
+      assertf(sent == (k < 1024));
+      hts_winprofile_argv_free(words);
+      StringFree(ini);
+    }
   }
   for (i = 0; i < sizeof(amp) / sizeof(amp[0]); i++) {
     String text = STRING_EMPTY;
