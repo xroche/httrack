@@ -143,12 +143,14 @@ static void wp_legacy(wp_ctx *c) {
 
   for (i = 0; i < WINPROFILE_KEY_COUNT; i++) {
     const char *const to = winprofile_keys[i].legacy_of;
-    const int row = to[0] != '\0' ? wp_find(hts_span_of(to)) : -1;
+    int row;
 
-    if (to[0] != '\0' && row < 0)
+    if (to[0] == '\0' || strcmp(to, "Dos") == 0)
+      continue;
+    row = wp_find(hts_span_of(to));
+    if (row < 0)
       c->failed = HTS_TRUE;
-    else if (row >= 0 && strcmp(to, "Dos") != 0 && c->raw[i] != NULL &&
-             c->raw[row] == NULL)
+    else if (c->raw[i] != NULL && c->raw[row] == NULL)
       c->raw[row] = wp_dup(c, hts_span_of(c->raw[i]));
   }
 }
@@ -862,7 +864,7 @@ static void wp_compact(wp_ctx *c) {
     wp_pair(c, "-N", StringBuff(v), HTS_USERDEF_MAXSIZE);
 
   dos = wp_int(c, "Dos");
-  /* an older Android kept the ISO 9660 bit apart, as Iso9660=1 */
+  /* raw, as wp_set() would mark this Android-only row read */
   iso = wp_find(hts_span_of("Iso9660"));
   if (iso >= 0 && c->raw[iso] != NULL && wp_parse_int(c->raw[iso], 0) != 0)
     dos |= 2;
