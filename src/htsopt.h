@@ -557,7 +557,7 @@ struct httrackp {
   hts_boolean keyboard;              /**< poll stdin for keyboard input (-#K) */
   hts_boolean bypass_limits;         /**< lift the built-in bandwidth and
                                           connection caps (-%!) */
-  hts_boolean background_on_suspend; /**< background on a suspend signal (-y) */
+  hts_boolean background_on_suspend; /**< unused, -y is ignored */
   //
   hts_boolean is_update;    /**< this run updates a previous mirror */
   hts_boolean dir_topindex; /**< rebuild the project-folder top index (-%i) */

@@ -714,7 +714,7 @@ void help(const char *app, int more) {
           "code");
   infomsg(" %W use an external library function as a wrapper (-%W "
           "myfoo.so[,myparameters])");
-  infomsg("  y  go to background when suspended (y0 don't)");
+  infomsg("  y  ignored, kept for old scripts: ^Z suspends the mirror");
   infomsg("");
   infomsg("Details: Option N");
   infomsg("  N0 Site-structure (default)");
