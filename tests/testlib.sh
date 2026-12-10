@@ -303,7 +303,7 @@ selftest_run_queued() {
     out=$("$HTTRACK_PATH" -O /dev/null -#test=batch <"$SELFTEST_SCRIPT") || rc=$?
     rm -f "$SELFTEST_SCRIPT"
     test "$rc" -eq 0 || fail "-#test=batch: exited $rc over $n cases, output: $out"
-    # Split with read: a ${out#*RS} cut is quadratic, 11s for one 160 KB case.
+    # One read splits in linear time, where ${out#*RS} cuts are quadratic.
     IFS=$SELFTEST_RS read -r -d '' -a field < <(printf '%s' "$out") || true
     for ((i = 0; i < n; i++)); do
         got=${field[2 * i]-}
@@ -342,6 +342,10 @@ selftest_run_queued() {
     # or a self-test that printed the framing byte itself, both land here.
     test "${#field[@]}" -le "$((2 * n))" ||
         fail "-#test=batch: output past the $n queued cases: $out"
+    case $out in
+    *"$SELFTEST_RS") ;;
+    *) fail "-#test=batch: the last case lost its closing separator: $out" ;;
+    esac
     SELFTEST_ARGV=()
     SELFTEST_WANT=()
     SELFTEST_MODE=()
