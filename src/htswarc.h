@@ -50,6 +50,9 @@ extern "C" {
    under the project's output directory at open time. */
 #define WARC_AUTONAME "\001auto"
 
+/* --warc-file refuses a name this long or longer */
+#define WARC_FILE_MAXSIZE 1024
+
 /* htsblk.warc_truncated / WARC-Truncated reason tokens (ISO 28500 sec 5.13).
    A cap-truncated body is still archived, tagged with why it was cut short. */
 #define WARC_TRUNC_NONE 0

@@ -3085,7 +3085,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                                        "and a WARC name",
                                        NULL))
                     return -1;
-                  if (strlen(argv[na]) >= 1024) {
+                  if (strlen(argv[na]) >= WARC_FILE_MAXSIZE) {
                     cmdl_panic(opt, "WARC file name too long");
                     return -1;
                   }

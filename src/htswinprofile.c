@@ -45,6 +45,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsencoding.h"
 #include "htslib.h"
 #include "htssafe.h"
+#include "htswarc.h"
 #include "htsstrings.h"
 #include "htsurlport.h"
 #include "winprofile-keys.h"
@@ -484,6 +485,15 @@ static hts_boolean wp_number(const String *s, LLint min, LLint max) {
                               min, max, &n);
 }
 
+/* Put KEY's value into OUT with its outer blanks cut. */
+static void wp_text_trimmed(wp_ctx *c, const char *key, String *out) {
+  String v = STRING_EMPTY;
+
+  wp_text(c, key, &v);
+  wp_trimmed(&v, out);
+  StringFree(v);
+}
+
 static hts_boolean wp_url_ok(const char *w);
 
 /* The WARC group, the sitemap and single-file, each gated by its box. */
@@ -491,6 +501,11 @@ static void wp_gated(wp_ctx *c) {
   String v = STRING_EMPTY, t = STRING_EMPTY;
 
   wp_box(c, "Warc");
+  /* A name walking out of the mirror would let a profile write anywhere. */
+  wp_text_trimmed(c, "WarcFile", &t);
+  if (wp_set(c, "Warc") && hts_path_is_relative_contained(StringBuff(t)))
+    wp_pair(c, "--warc-file", StringBuff(t), WARC_FILE_MAXSIZE);
+  StringClear(t);
   /* WarcCdx is read even when Warc is off, so the table check counts it. */
   if (wp_set(c, "WarcCdx") && wp_set(c, "Warc"))
     wp_box(c, "WarcCdx");
@@ -714,10 +729,11 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
       if (hts_host_alias_rule_ok(StringBuff(rule)))
         wp_pair(c, "--host-alias", StringBuff(rule), HTS_URLMAXSIZE);
     } else {
-      /* the value of a dropped option goes with it */
+      /* the value of a dropped option goes with it, a bare word included */
       const hts_boolean value =
           StringLength(option) != 0 &&
-          wp_takes_value(StringBuffRW(option), StringBuffRW(rule));
+          ((StringBuff(rule)[0] != '+' && StringBuff(rule)[0] != '-') ||
+           wp_takes_value(StringBuffRW(option), StringBuffRW(rule)));
 
       StringClear(option);
       if (value)
@@ -734,15 +750,6 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
   StringFree(v);
   StringFree(rule);
   StringFree(option);
-}
-
-/* Put KEY's value into OUT with its outer blanks cut. */
-static void wp_text_trimmed(wp_ctx *c, const char *key, String *out) {
-  String v = STRING_EMPTY;
-
-  wp_text(c, key, &v);
-  wp_trimmed(&v, out);
-  StringFree(v);
 }
 
 /* Push each --assume pair, its halves trimmed so " php " names php. */
@@ -934,6 +941,7 @@ static const char *const wp_valued[] = {"-N",
                                         "--assume",
                                         "--sitemap-url",
                                         "--single-file-max-size",
+                                        "--warc-file",
                                         NULL};
 
 /* The flags sent alone, beside the table's and the ladders'. */
@@ -1007,7 +1015,9 @@ static hts_boolean wp_word_allowed(const char *w, const char *value,
     ok = value != NULL && !wp_prescanned(StringBuff(cv)) &&
          wp_value_taken(StringBuff(cw), StringBuff(cv)) &&
          (strcmp(StringBuff(cw), "--sitemap-url") != 0 ||
-          (StringBuff(cv)[0] != '-' && wp_url_ok(StringBuff(cv))));
+          (StringBuff(cv)[0] != '-' && wp_url_ok(StringBuff(cv)))) &&
+         (strcmp(StringBuff(cw), "--warc-file") != 0 ||
+          hts_path_is_relative_contained(StringBuff(cv)));
   else if (wp_is_option(StringBuff(cw)))
     ok = wp_flag_known(StringBuff(cw));
   else

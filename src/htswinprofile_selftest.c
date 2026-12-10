@@ -112,7 +112,8 @@ static const char wp_full[] =
     "WarcFile=x.warc\r\nWarcMaxSize=100\r\nDebugging=1\r\nProjectName=p\r\n"
     "KeepDoubleSlashes=1\r\n";
 
-/* What lance() builds from wp_full, one compacted flag per word. */
+/* What lance() builds from wp_full, one compacted flag per word, with the
+   --warc-file WinHTTrack never sends. */
 static const char *const wp_full_argv[] = {
     "-r4",
     "-%e1",
@@ -163,6 +164,8 @@ static const char *const wp_full_argv[] = {
     "-#L100000",
     "--httpproxy-ftp=0",
     "--warc",
+    "--warc-file",
+    "x.warc",
     "--warc-cdx",
     "--wacz",
     "--sitemap-url",
@@ -279,8 +282,10 @@ static int st_winprofile_argv(httrackp *opt, int argc, char **argv) {
   hts_winprofile_argv_free(words);
   for (i = 0; i < WINPROFILE_KEY_COUNT; i++) {
     const winprofile_key_t *const r = &winprofile_keys[i];
+    /* WarcFile is sent too, though WinHTTrack never writes it */
     const hts_boolean want =
-        wp_owned_by(r->owners, "win") && strcmp(r->scope, "setting") == 0;
+        (wp_owned_by(r->owners, "win") || strcmp(r->key, "WarcFile") == 0) &&
+        strcmp(r->scope, "setting") == 0;
 
     if (used[i] != want) {
       fprintf(stderr, "row %s: %s\n", r->key,
@@ -367,9 +372,24 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"OtherHeaders=%0a%0a  %0a\n", {NULL}, {"-%X"}},
       {"OtherHeaders=X-A: 1%0dEvil: 2\n", {NULL}, {"-%X"}},
       {"CookiesFile=/tmp/c.txt\n", {NULL}, {"--cookies-file"}},
+      {"Warc=1\nWarcFile= sub/a.warc \n",
+       {"--warc-file", "sub/a.warc"},
+       {NULL}},
+      {"Warc=0\nWarcFile=a.warc\n", {NULL}, {"--warc-file"}},
+      {"Warc=1\nWarcFile=/tmp/a\n", {"--warc"}, {"--warc-file"}},
+      {"Warc=1\nWarcFile=\\\\h\\s\\a\n", {"--warc"}, {"--warc-file"}},
+      {"Warc=1\nWarcFile=c:a\n", {"--warc"}, {"--warc-file"}},
+      {"Warc=1\nWarcFile=a/../../b\n", {"--warc"}, {"--warc-file"}},
+      {"Warc=1\nWarcFile=a\\..\\..\\b\n", {"--warc"}, {"--warc-file"}},
       {"WildCardFilters=+*.png --quiet www.x.com/ -*.gif\n",
+       {"+*.png", "-*.gif"},
+       {"--quiet", "www.x.com/"}},
+      {"WildCardFilters=+*.png www.x.com/ -*.gif\n",
        {"+*.png", "www.x.com/", "-*.gif"},
-       {"--quiet"}},
+       {NULL}},
+      {"WildCardFilters=+*.png -r 5 -%%P x -*.zip\n",
+       {"+*.png", "-*.zip"},
+       {"5", "x"}},
       {"WildCardFilters=+a -V touch$IFS/tmp/PWNED -*.gif\n",
        {"+a", "-*.gif"},
        {"-V", "touch$IFS/tmp/PWNED"}},
@@ -378,7 +398,7 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"WildCardFilters=+a --bundle-dir /x\n", {"+a"}, {"--bundle-dir", "/x"}},
       {"WildCardFilters=-%%U +a\n", {"+a"}, {"-%U"}},
       {"WildCardFilters=-%%W /x.so:f +a\n", {"+a"}, {"-%W", "/x.so:f"}},
-      {"WildCardFilters=-r9 x\n", {"x"}, {"-r9"}},
+      {"WildCardFilters=-r9 x +a\n", {"+a"}, {"-r9", "x"}},
       {"WildCardFilters=+a --host-alias x.com=y.com\n",
        {"+a"},
        {"--host-alias", "x.com=y.com"}},
@@ -676,12 +696,18 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
     static const char *const sitemap_dash[] = {"--sitemap-url", "-x.com/s"};
     static const char *const clean[] = {"-F", "--CLEAN"};
     static const char *const selftest[] = {"-F", "-#test=x"};
+    static const char *const warc[] = {"--warc-file", "a/b"};
+    static const char *const warc_up[] = {"--warc-file", "a/../../b"};
+    static const char *const warc_abs[] = {"--warc-file", "/b"};
 
     assertf(hts_winprofile_allowed(sitemap, 2));
     assertf(!hts_winprofile_allowed(sitemap_file, 2));
     assertf(!hts_winprofile_allowed(sitemap_dash, 2));
     assertf(!hts_winprofile_allowed(clean, 2));
     assertf(!hts_winprofile_allowed(selftest, 2));
+    assertf(hts_winprofile_allowed(warc, 2));
+    assertf(!hts_winprofile_allowed(warc_up, 2));
+    assertf(!hts_winprofile_allowed(warc_abs, 2));
   }
   for (i = 0; i < sizeof(amp) / sizeof(amp[0]); i++) {
     String text = STRING_EMPTY;
