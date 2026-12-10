@@ -2485,8 +2485,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             opt->delete_old = glued_onoff(&com);
             break;
             //
-          case 'y':
-            opt->background_on_suspend = glued_onoff(&com);
+          case 'y': // ignored: ^Z always suspends
+            (void) glued_onoff(&com);
             break;
             //
           case 'b':

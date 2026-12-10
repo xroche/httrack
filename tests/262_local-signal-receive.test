@@ -187,6 +187,28 @@ test "$size" -eq 16 || fail "the nohup crawl saved ${size} of 16 bytes"
 ! grep -q 'Exit requested' "$log" || fail "an ignored SIGHUP was handled: $(<"$log")"
 ok "an ignored SIGHUP left the crawl running to the end"
 
+# --- ^Z suspends the crawl, and it resumes in the same process ---------------
+asked=$(count_matching_lines 'GET /canceltwo/short.bin' "$SRV_LOG")
+start_crawl "${BASEURL}/canceltwo/short.bin" --timeout=0 --max-time=0 -c1
+await_requests 'GET /canceltwo/short.bin' $((asked + 1))
+# SIGTSTP must keep its default action: neither caught nor ignored.
+if test -r "/proc/$crawlpid/status"; then
+    bit=$(($(kill -l TSTP) - 1))
+    for mask in SigCgt SigIgn; do
+        hex=$(sed -n "s/^${mask}:[[:space:]]*//p" "/proc/$crawlpid/status")
+        test $(((0x$hex >> bit) & 1)) -eq 0 || fail "httrack sets SIGTSTP in $mask"
+    done
+fi
+kill -TSTP "$crawlpid" || fail "the crawl ended before ^Z reached it"
+poll_wait 1
+kill -0 "$crawlpid" 2>/dev/null || fail "^Z ended the crawl's own process"
+kill -CONT "$crawlpid"
+await_exit 60 "the suspended crawl"
+size=$(wc -c <"${out}/127.0.0.1_${SRV_PORT}/canceltwo/short.bin" 2>/dev/null || echo 0)
+test "$size" -eq 16 || fail "the resumed crawl saved ${size} of 16 bytes"
+! grep -q 'background' "$log" || fail "^Z moved the crawl to the background: $(<"$log")"
+ok "^Z suspended the crawl and it finished in the same process"
+
 # --- SIGTERM stops the -%N0 type probe at once ------------------------------
 # Every /slowhead/ answer takes 1s, HEAD probes included. An engine that probes
 # the remaining links after the signal takes 6s more, then fetches them.

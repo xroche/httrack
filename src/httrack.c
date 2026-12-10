@@ -634,62 +634,11 @@ static void sig_finish(int code) { // finish the mirror, then quit
 }
 
 #ifndef _WIN32
-static void sig_doback(int blind);
-
-static void sig_back(int code) { // ^Z: suspend, or go to the background
-  const int saved = errno;
-
-  if (global_opt != NULL && !global_opt->background_on_suspend) {
-    signal(SIGTSTP, SIG_DFL);   // ^Z
-    SIG_PRINT(SIG_FD_OUT, "\nInterrupting the program.\n");
-    kill(getpid(), SIGTSTP);
-  } else {
-    // Background the process.
-    signal(code, sig_ignore);
-    sig_doback(0);
-  }
-  errno = saved;
-}
-
 static void sig_brpipe(int code) {      // treat if necessary
   const int saved = errno;
 
   signal(code, sig_brpipe);
   errno = saved;
-}
-
-static void sig_doback(int blind) { // go to the background
-  int out = -1;
-
-  //
-  SIG_PRINT(SIG_FD_OUT, "\nMoving into background to complete the mirror...\n");
-
-  if (global_opt != NULL) {
-    // suppress logging and asking lousy questions
-    global_opt->quiet = HTS_TRUE;
-    global_opt->verbosedisplay = HTS_VERBOSE_NONE;
-  }
-
-  if (!blind)
-    out = open("hts-nohup.out", O_CREAT | O_WRONLY, S_IRUSR | S_IWUSR);
-  if (out == -1)
-    out = open("/dev/null", O_WRONLY, S_IRUSR | S_IWUSR);
-  if (out != -1) {
-    dup2(out, 0);
-    dup2(out, 1);
-    dup2(out, 2);
-  }
-  signal(SIGHUP, SIG_IGN); // the mirror outlives the terminal
-  switch (fork()) {
-  case 0:
-    break;
-  case -1:
-    SIG_PRINT(SIG_FD_ERR, "Error: can not fork process\n");
-    break;
-  default:                     // pere
-    _exit(0);
-    break;
-  }
 }
 #endif
 
@@ -792,7 +741,6 @@ static void signal_handlers(void) {
   signal(SIGBREAK, sig_finish); // Ctrl-Break
   (void) SetConsoleCtrlHandler(console_close, TRUE);
 #else
-  signal(SIGTSTP, sig_back);    // ^Z
   signal(SIGTERM, sig_finish);  // kill <process>
   signal(SIGINT, sig_leave);    // ^C
   signal(SIGPIPE, sig_brpipe);  // broken pipe (write into non-opened socket)

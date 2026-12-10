@@ -3431,8 +3431,7 @@ static int sig_raise_on(int code, int fd) {
 }
 
 /* httrack.c's own handlers, reached here because main() installs them before
-   any self-test runs. SIGTSTP is left out: sig_back() either suspends the
-   process or forks it into the background. */
+   any self-test runs. */
 static int st_sighandlers(httrackp *opt, int argc, char **argv) {
   static const struct {
     int code;
