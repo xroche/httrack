@@ -290,7 +290,8 @@ selftest_write_argv() {
 # Run every queued case and assert each. Args go on stdin, because the engine
 # parses argv first and would take a case's '-*' as a filter.
 selftest_run_queued() {
-    local n=${#SELFTEST_WANT[@]} out rest got want rc=0 i
+    local n=${#SELFTEST_WANT[@]} out got want rc=0 i
+    local -a field=()
     test "$n" -gt 0 || return 0
     selftest_write_argv >"$SELFTEST_SCRIPT" ||
         fail "cannot write $SELFTEST_SCRIPT"
@@ -302,12 +303,11 @@ selftest_run_queued() {
     out=$("$HTTRACK_PATH" -O /dev/null -#test=batch <"$SELFTEST_SCRIPT") || rc=$?
     rm -f "$SELFTEST_SCRIPT"
     test "$rc" -eq 0 || fail "-#test=batch: exited $rc over $n cases, output: $out"
-    rest=$out
+    # One read splits in linear time, where ${out#*RS} cuts are quadratic.
+    IFS=$SELFTEST_RS read -r -d '' -a field < <(printf '%s' "$out") || true
     for ((i = 0; i < n; i++)); do
-        got=${rest%%"$SELFTEST_RS"*}
-        rest=${rest#*"$SELFTEST_RS"}
-        rc=${rest%%"$SELFTEST_RS"*}
-        rest=${rest#*"$SELFTEST_RS"}
+        got=${field[2 * i]-}
+        rc=${field[2 * i + 1]-}
         case $rc in '' | *[!0-9]*)
             fail "-#test=batch: framing lost at case $((i + 1)) of $n, output: $out"
             ;;
@@ -340,7 +340,12 @@ selftest_run_queued() {
     done
     # The count must close exactly: a case the engine ran and nobody asserted,
     # or a self-test that printed the framing byte itself, both land here.
-    test -z "$rest" || fail "-#test=batch: output past the $n queued cases: $out"
+    test "${#field[@]}" -le "$((2 * n))" ||
+        fail "-#test=batch: output past the $n queued cases: $out"
+    case $out in
+    *"$SELFTEST_RS") ;;
+    *) fail "-#test=batch: the last case lost its closing separator: $out" ;;
+    esac
     SELFTEST_ARGV=()
     SELFTEST_WANT=()
     SELFTEST_MODE=()
