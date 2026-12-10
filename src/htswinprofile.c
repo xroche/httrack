@@ -136,6 +136,23 @@ static void wp_read_lines(wp_ctx *c, hts_span rest) {
   StringFree(line);
 }
 
+/* An older spelling of a key stands in for it when the file lacks the key.
+   Iso9660, one bit of Dos rather than a new name, is read in wp_compact(). */
+static void wp_legacy(wp_ctx *c) {
+  int i;
+
+  for (i = 0; i < WINPROFILE_KEY_COUNT; i++) {
+    const char *const to = winprofile_keys[i].legacy_of;
+    const int row = to[0] != '\0' ? wp_find(hts_span_of(to)) : -1;
+
+    if (to[0] != '\0' && row < 0)
+      c->failed = HTS_TRUE;
+    else if (row >= 0 && strcmp(to, "Dos") != 0 && c->raw[i] != NULL &&
+             c->raw[row] == NULL)
+      c->raw[row] = wp_dup(c, hts_span_of(c->raw[i]));
+  }
+}
+
 /* sscanf("%d") without its overflow: DFLT when S starts with no number. */
 static int wp_parse_int(const char *s, int dflt) {
   int sign = 1, n = 0;
@@ -813,7 +830,7 @@ static hts_boolean wp_max_files(hts_span other, hts_span html, String *w) {
 /* WinHTTrack's compacted first word, one flag per word here. */
 static void wp_compact(wp_ctx *c) {
   String v = STRING_EMPTY, h = STRING_EMPTY, w = STRING_EMPTY;
-  int dos, buildno, primary, host;
+  int dos, iso, buildno, primary, host;
 
   wp_glued_flag(c, "-r");
   wp_glued_flag(c, "-%e");
@@ -845,6 +862,10 @@ static void wp_compact(wp_ctx *c) {
     wp_pair(c, "-N", StringBuff(v), HTS_USERDEF_MAXSIZE);
 
   dos = wp_int(c, "Dos");
+  /* an older Android kept the ISO 9660 bit apart, as Iso9660=1 */
+  iso = wp_find(hts_span_of("Iso9660"));
+  if (iso >= 0 && c->raw[iso] != NULL && wp_parse_int(c->raw[iso], 0) != 0)
+    dos |= 2;
   if ((dos & 1) != 0)
     wp_flag(c, "-L0");
   else if ((dos & 2) != 0)
@@ -1068,6 +1089,7 @@ char **hts_winprofile_argv_used(const char *text, size_t len, int *argc,
   memset(&c, 0, sizeof(c));
   c.used = used;
   wp_read_lines(&c, hts_span_at(text, len));
+  wp_legacy(&c);
   wp_compact(&c);
   wp_args(&c);
   n = TypedArraySize(c.words);
