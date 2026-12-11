@@ -2182,10 +2182,8 @@ static hts_boolean parse_poll(parse_state *const ps, httrackp *const opt,
   if (ps->page.back_add_stats != opt->state.back_add_stats) {
     ps->page.back_add_stats = opt->state.back_add_stats;
 
-    // Check max time
-    if (!back_checkmirror(opt)) {
-      ps->html = r->adr + r->size;
-    }
+    /* A cap sets the stop, so the rest of the page gets external links. */
+    (void) back_checkmirror(opt);
   }
   // progress, for the shell
   if (r->size)

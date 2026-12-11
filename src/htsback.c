@@ -637,6 +637,49 @@ static int back_index_fetch(httrackp * opt, struct_back * sback, const char *adr
   return index;
 }
 
+/* Read back a spooled slot, or return NULL after logging why it could not
+   be. adr, fil and sav only name it in the log. The caller frees the result
+   with back_clear_entry() and freet(). */
+static lien_back *back_spooled_load(httrackp *opt, const back_spooled *spooled,
+                                    const char *adr, const char *fil,
+                                    const char *sav) {
+  const char *const fileback = back_spooled_file(spooled);
+  lien_back *itemback = NULL;
+  FILE *fp;
+  char catbuff[CATBUFF_SIZE];
+
+  if (fileback == NULL) {
+    back_source src;
+
+    memset(&src, 0, sizeof(src));
+    src.buf = BACK_SPOOLED_CDATA(spooled);
+    src.len = spooled->len;
+    if (!back_record_read(&src, &itemback))
+      hts_log_print(opt, LOG_WARNING,
+                    "engine: warning: unserialize error for %s%s (%s)",
+                    adr_nologin(opt, adr), fil, sav);
+  } else if ((fp = FOPEN(fconv(catbuff, sizeof(catbuff), fileback), "rb")) !=
+             NULL) {
+    if (!back_unserialize(fp, &itemback)) {
+      if (itemback != NULL) {
+        back_clear_entry(itemback);
+        freet(itemback);
+        itemback = NULL;
+      }
+      hts_log_print(opt, LOG_WARNING | LOG_ERRNO,
+                    "engine: warning: unserialize error for %s%s (%s)",
+                    adr_nologin(opt, adr), fil, sav);
+    }
+    fclose(fp);
+  } else {
+    hts_log_print(opt, LOG_WARNING | LOG_ERRNO,
+                  "engine: warning: unserialize error for %s%s (%s), file "
+                  "disappeared",
+                  adr_nologin(opt, adr), fil, sav);
+  }
+  return itemback;
+}
+
 /* resurrect stored entry */
 static int back_index_ready(httrackp * opt, struct_back * sback, const char *adr,
                             const char *fil, const char *sav, int getIndex) {
@@ -654,8 +697,6 @@ static int back_index_ready(httrackp * opt, struct_back * sback, const char *adr
       lien_back *itemback = NULL;
       const back_spooled *const spooled = (const back_spooled *) ptr;
       const char *const fileback = back_spooled_file(spooled);
-      FILE *fp;
-      char catbuff[CATBUFF_SIZE];
       /* take the slot first: without one, the spool file must survive */
       const int q = back_search(opt, sback);
 
@@ -665,36 +706,9 @@ static int back_index_ready(httrackp * opt, struct_back * sback, const char *adr
                       adr_nologin(opt, adr), fil, sav);
         return -1;
       }
-      if (fileback == NULL) {
-        back_source src;
-
-        memset(&src, 0, sizeof(src));
-        src.buf = BACK_SPOOLED_CDATA(spooled);
-        src.len = spooled->len;
-        if (!back_record_read(&src, &itemback))
-          hts_log_print(opt, LOG_WARNING,
-                        "engine: warning: unserialize error for %s%s (%s)",
-                        adr_nologin(opt, adr), fil, sav);
+      itemback = back_spooled_load(opt, spooled, adr, fil, sav);
+      if (fileback == NULL)
         sback->ready_mem_bytes -= BACK_SPOOLED_HEAD + spooled->len;
-      } else if ((fp = FOPEN(fconv(catbuff, sizeof(catbuff), fileback),
-                             "rb")) != NULL) {
-        if (!back_unserialize(fp, &itemback)) {
-          if (itemback != NULL) {
-            back_clear_entry(itemback);
-            freet(itemback);
-            itemback = NULL;
-          }
-          hts_log_print(opt, LOG_WARNING | LOG_ERRNO,
-                        "engine: warning: unserialize error for %s%s (%s)",
-                        adr_nologin(opt, adr), fil, sav);
-        }
-        fclose(fp);
-      } else {
-        hts_log_print(opt, LOG_WARNING | LOG_ERRNO,
-                      "engine: warning: unserialize error for %s%s (%s), file "
-                      "disappeared",
-                      adr_nologin(opt, adr), fil, sav);
-      }
       if (fileback != NULL) {
         (void) UNLINK(fileback);
         /* the spool shares one directory, so only its last file can empty it */
@@ -3682,6 +3696,59 @@ static hts_boolean slot_can_be_finalized(httrackp *opt, const lien_back *back) {
         || hash_read(opt->hash, back->url_sav, NULL, HASH_STRUCT_FILENAME) >= 0);
 }
 
+/* Record a slot the crawl never took, if the heap knows its URL. A transfer
+   still running, or a page still in memory and so never saved, is recorded as
+   stopped. */
+static void back_manifest_leftover(httrackp *opt, const lien_back *back,
+                                   hts_boolean cancelled) {
+  /* by address: a sitemap entry has no saved name */
+  const int index =
+      hash_read(opt->hash, back->url_adr, back->url_fil, HASH_STRUCT_ADR_PATH);
+  htsblk r = back->r;
+
+  if (back->testmode || index < 0)
+    return;
+  if (back_status(back) != STATUS_READY ||
+      (HTTP_IS_OK(back->r.statuscode) && !back->r.is_write)) {
+    back_mark_stopped(opt, &r);
+    cancelled = back_user_stopped(opt);
+  }
+  hts_manifest_record(opt, index, &r, cancelled);
+}
+
+/* See htsback.h. */
+void back_manifest_leftovers(httrackp *opt, struct_back *sback) {
+  int i;
+
+  if (!opt->manifest)
+    return;
+  BACK_FOR_EACH_BUSY(sback, i) {
+    const lien_back *const back = &sback->lnk[i];
+
+    if (back_status(back) == STATUS_READY || back_is_live(back_status(back)))
+      back_manifest_leftover(opt, back, sback->cancelled[i]);
+  }
+  if (sback->ready != NULL) {
+    struct_coucal_enum e = coucal_enum_new(sback->ready);
+    const coucal_item *item;
+
+    while ((item = coucal_enum_next(&e)) != NULL) {
+      const back_spooled *const spooled =
+          (const back_spooled *) item->value.ptr;
+      lien_back *itemback = spooled != NULL
+                                ? back_spooled_load(opt, spooled, "", "",
+                                                    (const char *) item->name)
+                                : NULL;
+
+      if (itemback != NULL) {
+        back_manifest_leftover(opt, itemback, spooled->cancelled);
+        back_clear_entry(itemback);
+        freet(itemback);
+      }
+    }
+  }
+}
+
 void back_clean(httrackp * opt, cache_back * cache, struct_back * sback) {
   lien_back *const back = sback->lnk;
   const int back_max = sback->count;
@@ -5789,6 +5856,12 @@ static const char *back_stop_msg(const httrackp *opt) {
   if (back_maxtime_reached(opt))
     return "Mirror Time Out";
   return "mirror stopped";
+}
+
+/* See htsback.h. */
+void back_mark_stopped(const httrackp *opt, htsblk *r) {
+  r->statuscode = STATUSCODE_INVALID;
+  htsblk_failf(r, "%s", back_stop_msg(opt));
 }
 
 /* Fail slot p, not yet started, because the run is stopping. */
