@@ -12,14 +12,17 @@ live='http://[^"]*/mimechg/chg\.php"'
 for mode in '' '-%D0' '-%N0'; do
     read -ra opts <<<"$mode"
     update="--update -mime:image/gif $mode"
+    # only a changed entry carries previous_size
     bash "$top_srcdir/tests/local-crawl.sh" \
-        --rerun-args "$update" \
+        --rerun-args "$update --changes" \
         --log-found 'Wrote a moved page to the live URL at .*/mimechg/chg\.html' \
         --file-matches 'mimechg/index.html' 'href="chg\.html"' \
         --file-matches 'mimechg/chg.html' '<TITLE>Page has moved</TITLE>' \
         --file-matches 'mimechg/chg.html' "URL=$live" \
         --file-matches 'mimechg/chg.html' "HREF=\"$live" \
-        httrack 'BASEURL/mimechg/index.html' ${opts[@]+"${opts[@]}"}
+        --file-matches '../hts-changes.json' \
+        'chg\.html", "size": [0-9]+, "previous_size"' \
+        httrack 'BASEURL/mimechg/index.html' --changes ${opts[@]+"${opts[@]}"}
 
     # The page stores no cache entry, so the next update names the link from
     # the server's type, as a fresh crawl does, and purges the page.
@@ -29,3 +32,25 @@ for mode in '' '-%D0' '-%N0'; do
         --file-not-matches 'mimechg/index.html' 'href="chg\.html"' \
         httrack 'BASEURL/mimechg/index.html' ${opts[@]+"${opts[@]}"}
 done
+
+# pic.php is named pic.html, but has no previous copy, so it gets no stub.
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --log-not-found 'moved page' \
+    --not-found 'mimegif/pic.html' \
+    httrack 'BASEURL/mimegif/index.html' --assume php=text/html \
+    -mime:image/gif
+
+# A stub would not open under an image, script or PDF name, so none is written,
+# and the next update links all three to the live URLs.
+update='--update -mime:image/gif'
+bash "$top_srcdir/tests/local-crawl.sh" --rerun-args "$update" \
+    --not-found 'mimeimg/x.png' \
+    --not-found 'mimeimg/s.js' \
+    --not-found 'mimeimg/d.pdf' \
+    httrack 'BASEURL/mimeimg/index.html'
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --rerun-args "$update" --rerun-args "$update" \
+    --file-matches 'mimeimg/index.html' 'src="http://[^"]*/mimeimg/x\.png"' \
+    --file-matches 'mimeimg/index.html' 'src="http://[^"]*/mimeimg/s\.js"' \
+    --file-matches 'mimeimg/index.html' 'href="http://[^"]*/mimeimg/d\.pdf"' \
+    httrack 'BASEURL/mimeimg/index.html'

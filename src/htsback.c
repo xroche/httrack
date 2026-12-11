@@ -2681,14 +2681,17 @@ static hts_boolean back_has_previous_copy(const lien_back *b) {
 }
 
 /* Replaces the previous copy of a refused update with a page to the live URL,
-   since the pages that link it keep its name (#2661). */
+   since the pages that link it keep its name (#2661). Only for an HTML name,
+   because an image or a script cannot follow a stub. */
 static void back_write_moved_page(httrackp *opt, const lien_back *b) {
   char BIGSTK url[HTS_URLMAXSIZE * 2];
   const char *const adr = b->url_adr;
   const char *const aut = strstr(adr, "//");
+  const char *const dot = hts_path_ext_dot(b->url_sav, "/");
   char *page;
 
-  if (!back_has_previous_copy(b) || IS_DELAYED_EXT(b->url_sav))
+  if (!back_has_previous_copy(b) || dot == NULL ||
+      ishtml_ext(hts_span_of(dot + 1)) != 1)
     return;
   if (link_has_authority(adr) && aut != NULL)
     hts_buf_printf_clip(HTS_BUF(url), "%.*s%s%s%s", (int) (aut - adr) + 2, adr,
@@ -2702,11 +2705,12 @@ static void back_write_moved_page(httrackp *opt, const lien_back *b) {
   page = hts_moved_page(url);
   if (page == NULL)
     return;
+  /* before the write, so the change report hashes the previous copy */
+  file_notify(opt, b->url_adr, b->url_fil, b->url_sav, 1, 1, 0);
   if (filesave(opt, hts_span_of(page), b->url_sav, b->url_adr, b->url_fil) ==
       0) {
     hts_log_print(opt, LOG_NOTICE, "Wrote a moved page to the live URL at %s",
                   b->url_sav);
-    file_notify(opt, b->url_adr, b->url_fil, b->url_sav, 1, 1, 0);
   } else {
     hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "Unable to save file %s",
                   b->url_sav);
