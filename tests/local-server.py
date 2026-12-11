@@ -3647,6 +3647,21 @@ class Handler(SimpleHTTPRequestHandler):
     def route_mime304_page(self):
         self.big_send(b"<html><body>mime304 page</body></html>\n", "text/html")
 
+    # --- /mimechg/: chg.php is text/html on the first fetch, image/gif after
+    def route_mimechg_index(self):
+        self.big_send(
+            b'<html><body><a href="chg.php">chg</a></body></html>\n', "text/html"
+        )
+
+    def route_mimechg_chg(self):
+        seen = Handler.REFETCH_SEEN.get(self.path, 0)
+        if self.command != "HEAD":
+            Handler.REFETCH_SEEN[self.path] = seen + 1
+        if seen == 0:
+            self.big_send(b"<html><body>chg</body></html>\n", "text/html")
+        else:
+            self.send_raw(b"GIF89a" + b"\x00" * 64, "image/gif")
+
     # --- /bakname/: #774, a mirrored file named like a re-fetch backup ----
     # The update backs up a.bin, which changes every pass. The sibling sits at
     # the backup's exact path and only revalidates, so it must survive.
@@ -5268,6 +5283,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/mime304/index.html": route_mime304_index,
         "/mime304/pic.gif": route_mime304_pic,
         "/mime304/page.html": route_mime304_page,
+        "/mimechg/index.html": route_mimechg_index,
+        "/mimechg/chg.php": route_mimechg_chg,
         "/mimex/index.html": route_mimex_index,
         "/mimex/blob.pdf": route_mimex_blob,
         "/mimex/real.html": route_mimex_real,

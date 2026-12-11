@@ -1,0 +1,31 @@
+#!/bin/bash
+#
+# chg.php was cached as text/html, and the server now sends image/gif, which
+# --update -mime:image/gif refuses. index.html keeps the link to chg.html, so
+# chg.html becomes a page that leads to the live URL (#2661).
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+live='http://[^"]*/mimechg/chg\.php"'
+for mode in '' '-%D0' '-%N0'; do
+    read -ra opts <<<"$mode"
+    update="--update -mime:image/gif $mode"
+    bash "$top_srcdir/tests/local-crawl.sh" \
+        --rerun-args "$update" \
+        --log-found 'Wrote a moved page to the live URL at .*/mimechg/chg\.html' \
+        --file-matches 'mimechg/index.html' 'href="chg\.html"' \
+        --file-matches 'mimechg/chg.html' '<TITLE>Page has moved</TITLE>' \
+        --file-matches 'mimechg/chg.html' "URL=$live" \
+        --file-matches 'mimechg/chg.html' "HREF=\"$live" \
+        httrack 'BASEURL/mimechg/index.html' ${opts[@]+"${opts[@]}"}
+
+    # The page stores no cache entry, so the next update names the link from
+    # the server's type, as a fresh crawl does, and purges the page.
+    bash "$top_srcdir/tests/local-crawl.sh" \
+        --rerun-args "$update" --rerun-args "$update" \
+        --not-found 'mimechg/chg.html' \
+        --file-not-matches 'mimechg/index.html' 'href="chg\.html"' \
+        httrack 'BASEURL/mimechg/index.html' ${opts[@]+"${opts[@]}"}
+done

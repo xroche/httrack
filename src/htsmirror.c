@@ -121,6 +121,26 @@ static hts_boolean hts_link_may_carry_links(httrackp *opt, cache_back *cache,
          is_hypertext_mime__(guessed) && !hts_mirrored_copy_is_binary(save);
 }
 
+char *hts_moved_page(const char *url) {
+  const size_t size = 8192;
+  char *const page = malloct(size);
+
+  if (page != NULL)
+    snprintf(page, size,
+             "<HTML>" CRLF
+             "<!-- Created by HTTrack Website Copier/" HTTRACK_VERSION
+             " " HTTRACK_AFF_AUTHORS " -->" CRLF "<HEAD>" CRLF
+             "<META HTTP-EQUIV=\"Content-Type\" "
+             "CONTENT=\"text/html;charset=UTF-8\">"
+             "<META HTTP-EQUIV=\"Refresh\" CONTENT=\"0; URL=%s\">"
+             "<TITLE>Page has moved</TITLE>" CRLF "</HEAD>" CRLF "<BODY>" CRLF
+             "<A HREF=\"%s\"><h3>Click here...</h3></A>" CRLF "</BODY>" CRLF
+             "<!-- Created by HTTrack Website Copier/" HTTRACK_VERSION
+             " " HTTRACK_AFF_AUTHORS " -->" CRLF "</HTML>" CRLF,
+             url, url);
+  return page;
+}
+
 /*
 Check 301, 302, .. statuscodes (moved)
 */
@@ -291,38 +311,20 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
         if (get_it == 0) { // adresse vraiment différente et potentiellement en
                            // html (pas de possibilité de bouger la page tel
                            // quel à cause des <img src..> et cie)
-          const size_t rn_size = 8192;
-          char *const rn = (char *) malloct(rn_size);
+          hts_log_print(opt, LOG_WARNING, "File has moved from %s%s to %s",
+                        adr_nologin(opt, heap_adr(opt, ptr)),
+                        heap_fil(opt, ptr), url_nologin(opt, mov_url));
+          if (!opt->mimehtml) {
+            inplace_escape_uri(HTS_SIZED(mov_url));
+          } else {
+            char BIGSTK cid[HTS_URLMAXSIZE * 3];
+            make_content_id(moved->adr, moved->fil, HTS_BUF(cid));
+            strcpybuff(mov_url, "cid:");
+            strcatbuff(mov_url, cid);
+          }
+          // The scanner rewrites this URL afterwards, to mirror it.
+          char *const rn = hts_moved_page(mov_url);
           if (rn != NULL) {
-            hts_log_print(opt, LOG_WARNING, "File has moved from %s%s to %s",
-                          adr_nologin(opt, heap_adr(opt, ptr)),
-                          heap_fil(opt, ptr), url_nologin(opt, mov_url));
-            if (!opt->mimehtml) {
-              inplace_escape_uri(HTS_SIZED(mov_url));
-            } else {
-              char BIGSTK cid[HTS_URLMAXSIZE * 3];
-              make_content_id(moved->adr, moved->fil, HTS_BUF(cid));
-              strcpybuff(mov_url, "cid:");
-              strcatbuff(mov_url, cid);
-            }
-            // On prépare une page qui sautera immédiatement sur la bonne URL
-            // Le scanner re-changera, ensuite, cette URL, pour la mirrorer!
-            snprintf(rn, rn_size,
-                     "<HTML>" CRLF
-                     "<!-- Created by HTTrack Website Copier/" HTTRACK_VERSION
-                     " " HTTRACK_AFF_AUTHORS " -->" CRLF "<HEAD>" CRLF
-                     "<META HTTP-EQUIV=\"Content-Type\" "
-                     "CONTENT=\"text/html;charset=UTF-8\">"
-                     "<META HTTP-EQUIV=\"Refresh\" CONTENT=\"0; URL=%s\">"
-                     "<TITLE>Page has moved</TITLE>" CRLF "</HEAD>" CRLF
-                     "<BODY>" CRLF
-                     "<A HREF=\"%s\"><h3>Click here...</h3></A>" CRLF
-                     "</BODY>" CRLF
-                     "<!-- Created by HTTrack Website Copier/" HTTRACK_VERSION
-                     " " HTTRACK_AFF_AUTHORS " -->" CRLF "</HTML>" CRLF,
-                     mov_url, mov_url);
-
-            // changer la page
             if (r->adr) {
               freet(r->adr);
               r->adr = NULL;
