@@ -355,7 +355,9 @@ void hts_sitemap_redirect(httrackp *opt, const char *adr, const char *fil,
                           const char *newadr, const char *newfil) {
   sitemap_doc *const d = sitemap_find(opt, adr, fil);
 
-  if (d == NULL || d->done)
+  /* A retry re-queues the same URL, so it is not a redirect. */
+  if (d == NULL || d->done ||
+      (hts_streq_ci(adr, newadr) && strcmp(fil, newfil) == 0))
     return;
   d->done = HTS_TRUE; /* the body lives at the target now */
   /* The engine already queued the target link, so only the marking moves. */

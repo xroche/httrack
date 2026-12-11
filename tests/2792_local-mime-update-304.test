@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # A -mime: filter added on --update must refuse a file the cache holds,
-# as a fresh crawl refuses it: the old copy is purged.
+# as a fresh crawl refuses it: the old copy is purged, and --events counts
+# the refusal once.
 
 set -euo pipefail
 
@@ -9,7 +10,8 @@ set -euo pipefail
 
 # The type comes from the cache, so no request is made.
 bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
-    --rerun-args '--update -mime:image/gif' \
+    --rerun-args '--update --events -mime:image/gif' \
+    --file-matches ../hts-events.jsonl '"refusals":1,' \
     --found 'mime304/page.html' \
     --not-found 'mime304/pic.gif' \
     --file-matches 'mime304/index.html' 'href="http://[^"]*/mime304/pic.gif"' \
@@ -22,7 +24,8 @@ for mode in '-%D0' '-%N0' '-%D0 -C1'; do
     link='href="http://[^"]*/mime304/pic.gif"'
     [ "$mode" != '-%N0' ] || link='href="pic.gif"'
     bash "$top_srcdir/tests/local-crawl.sh" \
-        --rerun-args "--update -mime:image/gif $mode" \
+        --rerun-args "--update --events -mime:image/gif $mode" \
+        --file-matches ../hts-events.jsonl '"refusals":1,' \
         --found 'mime304/page.html' \
         --not-found 'mime304/pic.gif' \
         --not-found 'mime304/pic.gif.0.delayed' \

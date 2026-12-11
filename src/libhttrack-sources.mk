@@ -24,6 +24,7 @@ LIBHTTRACK_SOURCES = \
 	htsdns.c \
 	htsencoding.c \
 	htsescape.c \
+	htsevents.c \
 	htsfetch.c \
 	htsfilters.c \
 	htsftp.c \
@@ -78,6 +79,7 @@ LIBHTTRACK_SELFTEST_SOURCES = \
 	htscmdline_selftest.c \
 	htscookie_selftest.c \
 	htsdns_selftest.c \
+	htsevents_selftest.c \
 	htsfetch_selftest.c \
 	htsfilters_selftest.c \
 	htsheader_selftest.c \

@@ -43,6 +43,7 @@ Please visit our Website: http://www.httrack.com
 #include "htswarc.h"
 #include "htschanges.h"
 #include "htsmanifest.h"
+#include "htsevents.h"
 #include "htssinglefile.h"
 
 /* specific definitions */
@@ -1313,8 +1314,25 @@ static void mirror_sitemap_ingest(httrackp *opt, int ptr,
   smstr.url_host = heap_adr(opt, ptr);
   smstr.url_file = heap_fil(opt, ptr);
   smstr.mime = r->contenttype;
+  /* A link that a page queued first was saved straight to disk. The size
+     check bounds the read by the cap. */
+  if (r->adr == NULL && HTTP_IS_OK(r->statuscode) &&
+      heap_sav(opt, ptr)[0] != '\0' && r->size > 0 &&
+      r->size <= HTS_SITEMAP_MAX_BYTES &&
+      fsize_utf8(heap_sav(opt, ptr)) == r->size) {
+    LLint size = 0;
+    char *body = readfile2_inmem(heap_sav(opt, ptr), &size);
+
+    hts_sitemap_ingest(
+        opt, &smstr, heap_adr(opt, ptr), heap_fil(opt, ptr),
+        hts_span_at(body, body != NULL && size > 0 ? (size_t) size : 0));
+    freet(body);
+    return;
+  }
+  /* an error page kept by -o is not the sitemap, so read it as empty */
   hts_sitemap_ingest(opt, &smstr, heap_adr(opt, ptr), heap_fil(opt, ptr),
-                     hts_blk_body(r));
+                     HTTP_IS_OK(r->statuscode) ? hts_blk_body(r)
+                                               : hts_span_at(NULL, 0));
 }
 
 /* An asset URL on a foreign host that answers an HTML page gets no depth:
@@ -2349,6 +2367,9 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     ptr = mirror_next_link(opt, ptr, &numero_passe);
   } while(ptr < opt->lien_tot);
 
+  /* A cap can end the loop just after a transfer finished, so finalize it. */
+  back_clean(opt, &cache, sback);
+
   /* Once more, for a worker that faulted after the loop's last check: the
      verdict below and the exit status both read exit_xh. */
   back_check_worker_fault(opt);
@@ -2450,6 +2471,7 @@ cleanup:
   else
     hts_changes_free_opt(opt);
   hts_manifest_close_opt(opt);
+  hts_events_finish(opt);
   hts_sitemap_free(opt);
   url_savename_refnames_free(opt);
   hts_security_caps_flush(opt); /* the log closes after we return */

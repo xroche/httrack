@@ -1,0 +1,102 @@
+#!/bin/bash
+# --events writes one line per refused URL, then a summary, and leaves the
+# mirror as it is without it.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_events.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "${root}/m"
+cat >"${root}/m/index.html" <<'EOF2'
+<html><body>
+<a href="page.html">page</a> <a href="../up.html">up</a>
+<a href="file.zip">zip</a> <img src="pic.gif">
+<a href="http://events.invalid/out.html">out</a>
+<a href="/sitemap.xml">sitemap</a>
+</body></html>
+EOF2
+printf '<html><a href="file.zip">zip</a> <a href="../up.html">up</a></html>\n' \
+    >"${root}/m/page.html"
+printf 'PK\003\004' >"${root}/m/file.zip"
+printf 'GIF89a\001\000\001\000\000\000\000;' >"${root}/m/pic.gif"
+cp "${root}/m/pic.gif" "${root}/m/start.gif"
+printf '<html>up</html>\n' >"${root}/up.html"
+
+local_server_start --root "$root"
+require_httrack
+
+# -r2 refuses the links of page.html by depth. This agent's robots.txt forbids
+# /sitemap.xml, which a filter refuses first.
+common=(--quiet --timeout=30 -r2 -F 'Mozilla denysitemap' "${BASEURL}/m/index.html"
+    "${BASEURL}/m/start.gif" '-*.zip' '-*sitemap*' '-mime:image/gif')
+
+local_crawl --log "${tmpdir}/log0" -O "${tmpdir}/plain" "${common[@]}"
+test ! -e "${tmpdir}/plain/hts-events.jsonl" || fail "events written without --events"
+
+out="${tmpdir}/crawl"
+events="${out}/hts-events.jsonl"
+local_crawl --log "${tmpdir}/log1" --events -O "$out" "${common[@]}"
+
+# the option only reports: the mirrored pages are the same
+host="127.0.0.1_$SRV_PORT"
+for f in m/index.html m/page.html; do
+    # the footer carries the time of the crawl
+    grep -v 'Mirrored from' "${tmpdir}/plain/${host}/${f}" >"${tmpdir}/a"
+    grep -v 'Mirrored from' "${out}/${host}/${f}" >"${tmpdir}/b"
+    cmp "${tmpdir}/a" "${tmpdir}/b" || fail "--events changed ${f}"
+done
+
+check() {
+    # tr: python prints CRLF on Windows
+    "$python" - "$(nativepath "$events")" "$BASEURL" <<'EOF2' | tr -d '\r'
+import json
+import sys
+
+path, base = sys.argv[1:3]
+with open(path, encoding="utf-8") as fp:
+    lines = [json.loads(line) for line in fp]
+assert [e["seq"] for e in lines] == list(range(1, len(lines) + 1)), lines
+*refused, summary = lines
+assert all(e["v"] == 1 and e["event"] == "refused" for e in refused), refused
+assert summary["event"] == "summary", summary
+urls = [e["url"] for e in refused]
+assert len(urls) == len(set(urls)), "duplicate URL"
+index = base + "/m/index.html"
+for e in sorted(refused, key=lambda e: e["url"]):
+    url = e["url"][len(base):] if e["url"].startswith(base) else e["url"]
+    print(url, e["reason"], e.get("rule", "-"), e.get("referrer") == index)
+print("refusals:", summary["refusals"], "urls:", summary["urls"],
+      "over_cap:", summary["over_cap"])
+print("reasons:", sorted(summary["reasons"].items()))
+print("top:", [(t["url"][len(base):], t["count"]) for t in summary["top"]])
+EOF2
+}
+
+got=$(check) || fail_dump "events check failed" "$events"
+test "$got" == "$(
+    cat <<'EOF2'
+/m/file.zip filter -*.zip True
+/m/pic.gif mime -mime:image/gif True
+/m/start.gif mime -mime:image/gif False
+/sitemap.xml robots - True
+/up.html upper - True
+http://events.invalid/out.html other_host - True
+refusals: 8 urls: 6 over_cap: 0
+reasons: [('depth', 2), ('filter', 1), ('mime', 2), ('other_host', 1), ('robots', 1), ('upper', 1)]
+top: [('/m/file.zip', 2), ('/up.html', 2)]
+EOF2
+)" || fail_dump "unexpected events: ${got}" "$events"
+
+# an update run starts the file over
+local_crawl --log "${tmpdir}/log2" --events --update -O "$out" "${common[@]}"
+test "$(check)" == "$got" || fail_dump "unexpected update events" "$events"
+echo "events OK"

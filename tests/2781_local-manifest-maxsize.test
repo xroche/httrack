@@ -1,0 +1,50 @@
+#!/bin/bash
+# --manifest under -M: a file that completes as the cap stops the mirror gets its line.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_manifest_max.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+# c.bin arrives in one read that takes the transfer past the cap and its 10%
+# grace, so the loop may end before the transfer is finalized
+root="${tmpdir}/root"
+mkdir -p "$root"
+echo '<html><body><a href="diskfull/stall.bin">s</a><a href="c.bin">c</a></body></html>' \
+    >"${root}/index.html"
+size=8000
+head -c "$size" /dev/zero >"${root}/c.bin"
+
+local_server_start --root "$root"
+require_httrack
+
+# the loss is a race, about one run in four, so try several times
+for run in $(seq 24); do
+    out="${tmpdir}/crawl${run}"
+    manifest="${out}/hts-manifest.jsonl"
+    local_crawl --log "${tmpdir}/log${run}" --quiet --timeout=30 --manifest \
+        -c4 -M4500 -O "$out" "${BASEURL}/index.html" || true
+    test "$(wc -c <"${out}/127.0.0.1_${SRV_PORT}/c.bin")" -eq "$size" ||
+        fail_dump "run ${run}: c.bin not complete" "$manifest"
+    got=$(
+        "$python" - "$(nativepath "$manifest")" <<'EOF2' | tr -d '\r'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as fp:
+    entries = [json.loads(line) for line in fp]
+lines = [e for e in entries if e["url"].endswith("/c.bin")]
+print("c.bin lines:", len(lines), "size:", lines[0].get("size") if lines else None)
+EOF2
+    ) || fail_dump "manifest check failed" "$manifest"
+    test "$got" == "c.bin lines: 1 size: ${size}" ||
+        fail_dump "run ${run}: unexpected manifest: ${got}" "$manifest"
+done
+echo "manifest maxsize OK"

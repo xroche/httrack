@@ -1039,10 +1039,11 @@ int url_savename(lien_adrfilsave *const afs,
                                           hts_buf_none()); // test only
 
           /* A cached type a -mime: filter refuses keeps the placeholder, so
-             hts_wait_delayed() applies the filter as a fresh crawl does. */
+             hts_wait_delayed() applies the filter as a fresh crawl does, and
+             reports the refusal to --events: -1 keeps this test silent. */
           mime_refused = r.statuscode != -1 && strnotempty(r.contenttype) &&
                          opt->filters.filters != NULL && // -#C sets none
-                         hts_acceptmime(opt, ptr, adr, fil, r.contenttype) == 1;
+                         hts_acceptmime(opt, -1, adr, fil, r.contenttype) == 1;
           if (r.statuscode != -1 && !mime_refused) {
             hts_log_print(opt, LOG_DEBUG, "Testing link type (from cache) %s%s",
                           adr_nologin(opt, adr_complete), fil_complete);

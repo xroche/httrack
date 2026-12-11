@@ -1,0 +1,76 @@
+#!/bin/bash
+# --manifest --sitemap: a child sitemap that a page also links keeps its path,
+# and --events names no referrer for a sitemap.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_manifest_sm.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+# robots.txt names sitemapdir/index.xml, which lists sitemapdir/pages.xml.gz
+root="${tmpdir}/root"
+mkdir -p "$root"
+cat >"${root}/start.html" <<'EOF2'
+<html><body><a href="sitemapdir/pages.xml.gz">sitemap</a></body></html>
+EOF2
+
+local_server_start --root "$root"
+require_httrack
+
+# -p7 takes pages first, so the sitemap's own entry for the file runs first
+for mode in default -p7; do
+    out="${tmpdir}/crawl-${mode}"
+    manifest="${out}/hts-manifest.jsonl"
+    opts=()
+    [ "$mode" = default ] || opts=("$mode")
+    local_crawl --log "${tmpdir}/log-${mode}" --quiet --timeout=30 --manifest \
+        --sitemap -r3 ${opts[@]+"${opts[@]}"} -O "$out" "${BASEURL}/start.html"
+    test -s "${out}/127.0.0.1_${SRV_PORT}/sitemapdir/pages.xml.gz" ||
+        fail_dump "${mode}: pages.xml.gz not mirrored" "$manifest"
+
+    got=$(
+        "$python" - "$(nativepath "$manifest")" <<'EOF2' | tr -d '\r'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as fp:
+    entries = [json.loads(line) for line in fp]
+urls = [e["url"] for e in entries]
+assert len(urls) == len(set(urls)), "duplicate URL"
+for e in sorted(entries, key=lambda e: e["url"]):
+    for name in ("/sitemapdir/index.xml", "/sitemapdir/pages.xml.gz"):
+        if e["url"].endswith(name):
+            print(name, "path:", e.get("path"))
+EOF2
+    ) || fail_dump "${mode}: manifest check failed" "$manifest"
+    # index.xml is read for its links and never saved, but still gets a line
+    test "$got" == "/sitemapdir/index.xml path: None
+/sitemapdir/pages.xml.gz path: 127.0.0.1_${SRV_PORT}/sitemapdir/pages.xml.gz" ||
+        fail_dump "${mode}: unexpected manifest: ${got}" "$manifest"
+done
+
+# --events: a sitemap is its own parent, so its MIME refusal names no referrer
+out="${tmpdir}/events"
+local_crawl --log "${tmpdir}/log-events" --quiet --timeout=30 --events \
+    --sitemap -r3 -O "$out" "${BASEURL}/start.html" '-mime:application/xml'
+got=$(
+    "$python" - "$(nativepath "${out}/hts-events.jsonl")" <<'EOF2' | tr -d '\r'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as fp:
+    for e in map(json.loads, fp):
+        if e.get("url", "").endswith("/sitemapdir/index.xml"):
+            print(e["reason"], e.get("referrer"))
+EOF2
+) || fail_dump "events check failed" "${out}/hts-events.jsonl"
+test "$got" == "mime None" ||
+    fail_dump "unexpected sitemap event: ${got}" "${out}/hts-events.jsonl"
+echo "manifest sitemap OK"

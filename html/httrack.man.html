@@ -118,17 +118,17 @@ offline browser : copy websites to a local directory</p>
 --browser-headers[=0]</b> ] [ <b>-C, --cache[=N]</b> ] [
 <b>-k, --store-all-in-cache</b> ] [ <b>-%r, --warc</b> ] [
 <b>-%d, --changes[=0]</b> ] [ <b>-@M, --manifest[=0]</b> ] [
-<b>-%n, --do-not-recatch[=0]</b> ] [ <b>-%v,
---display[=N]</b> ] [ <b>-Q, --do-not-log</b> ] [ <b>-q,
---quiet</b> ] [ <b>-z, --extra-log</b> ] [ <b>-Z,
---debug-log</b> ] [ <b>-v, --verbose</b> ] [ <b>-f,
---file-log</b> ] [ <b>-f2, --single-log</b> ] [ <b>-I,
---index[=0]</b> ] [ <b>-%i, --build-top-index[=0]</b> ] [
-<b>-%I, --search-index[=N]</b> ] [ <b>-pN,
---priority[=N]</b> ] [ <b>-S, --stay-on-same-dir</b> ] [
-<b>-D, --can-go-down</b> ] [ <b>-U, --can-go-up</b> ] [
-<b>-B, --can-go-up-and-down</b> ] [ <b>-a,
---stay-on-same-address</b> ] [ <b>-d,
+<b>-@E, --events[=0]</b> ] [ <b>-%n,
+--do-not-recatch[=0]</b> ] [ <b>-%v, --display[=N]</b> ] [
+<b>-Q, --do-not-log</b> ] [ <b>-q, --quiet</b> ] [ <b>-z,
+--extra-log</b> ] [ <b>-Z, --debug-log</b> ] [ <b>-v,
+--verbose</b> ] [ <b>-f, --file-log</b> ] [ <b>-f2,
+--single-log</b> ] [ <b>-I, --index[=0]</b> ] [ <b>-%i,
+--build-top-index[=0]</b> ] [ <b>-%I, --search-index[=N]</b>
+] [ <b>-pN, --priority[=N]</b> ] [ <b>-S,
+--stay-on-same-dir</b> ] [ <b>-D, --can-go-down</b> ] [
+<b>-U, --can-go-up</b> ] [ <b>-B, --can-go-up-and-down</b> ]
+[ <b>-a, --stay-on-same-address</b> ] [ <b>-d,
 --stay-on-same-domain</b> ] [ <b>-l, --stay-on-same-tld</b>
 ] [ <b>-e, --go-everywhere</b> ] [ <b>-%H,
 --debug-headers</b> ] [ <b>-%!,
@@ -1324,6 +1324,19 @@ changed, unchanged and gone compared to the previous mirror
 <p>write hts-manifest.jsonl, one JSON line per fetched
 file: URL, local path, status, type, size, SHA-256, title
 and referrer (--manifest[=0])</p></td></tr>
+<tr valign="top" align="left">
+<td width="9%"></td>
+<td width="4%">
+
+
+<p>-@E</p></td>
+<td width="5%"></td>
+<td width="82%">
+
+
+<p>write hts-events.jsonl, one JSON line per refused URL
+with the reason, then a summary of the refusals
+(--events[=0])</p> </td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
 <td width="4%">

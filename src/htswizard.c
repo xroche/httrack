@@ -33,6 +33,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htscore.h"
 #include "htswizard.h"
+#include "htsevents.h"
 
 HTS_STATIC_ASSERT(sizeof(HTS_WIZARD_FILTER_SUFFIX) <= HTS_FILTER_SUFFIX_MAX,
                   wizard_suffix_fits_filter_slot);
@@ -72,7 +73,8 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
                            const char *fil, const char *tag,
                            const char *attribute, hts_boolean in_css_file,
                            int *set_prio_to, int *just_test_it,
-                           int *upper_refused_out);
+                           int *upper_refused_out, hts_refusal *why_out,
+                           hts_buf rule);
 
 hts_boolean hts_upper_links_note(httrackp *opt, hts_buf dst) {
   if (dst.size == 0)
@@ -112,9 +114,11 @@ int hts_acceptlink(httrackp *opt, int ptr, const char *adr, const char *fil,
                    hts_boolean in_css_file, int *set_prio_to,
                    int *just_test_it) {
   int upper_refused = 0;
-  int forbidden_url =
-      hts_acceptlink_(opt, ptr, adr, fil, tag, attribute, in_css_file,
-                      set_prio_to, just_test_it, &upper_refused);
+  hts_refusal why = HTS_REFUSAL_NONE;
+  char BIGSTK rule[HTS_FILTER_SLOT_SIZE];
+  int forbidden_url = hts_acceptlink_(opt, ptr, adr, fil, tag, attribute,
+                                      in_css_file, set_prio_to, just_test_it,
+                                      &upper_refused, &why, HTS_BUF(rule));
   int prev_prio = set_prio_to ? *set_prio_to : 0;
 
   // -------------------- PHASE 6 --------------------
@@ -122,6 +126,10 @@ int hts_acceptlink(httrackp *opt, int ptr, const char *adr, const char *fil,
     int test_url = RUN_CALLBACK3(opt, check_link, adr, fil, forbidden_url);
 
     if (test_url != -1) {
+      if (test_url == 1 && forbidden_url != 1) {
+        why = HTS_REFUSAL_CALLBACK;
+        rule[0] = '\0';
+      }
       forbidden_url = test_url;
       if (set_prio_to)
         *set_prio_to = prev_prio;
@@ -131,6 +139,8 @@ int hts_acceptlink(httrackp *opt, int ptr, const char *adr, const char *fil,
   /* flagged after the callback, the last thing that can take the link */
   if (upper_refused && forbidden_url == 1)
     opt->upper_links_refused = HTS_TRUE;
+  if (forbidden_url == 1)
+    hts_events_refused(opt, ptr, adr, fil, why, rule);
 
   return forbidden_url;
 }
@@ -510,9 +520,12 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
                            const char *fil, const char *tag,
                            const char *attribute, hts_boolean in_css_file,
                            int *set_prio_to, int *just_test_it,
-                           int *upper_refused_out) {
+                           int *upper_refused_out, hts_refusal *why_out,
+                           hts_buf rule) {
   int forbidden_url = -1;
   int meme_adresse;
+  /* the reason an ambiguous foreign link is refused under -%W */
+  hts_refusal foreign_why = HTS_REFUSAL_OTHER_HOST;
   int embedded_triggered = 0;
   /* Each ruling clears it, since check_link may still refuse an accept. */
   int upper_refused = 0;
@@ -523,6 +536,8 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
   int may_set_prio_to = 0;
 
   *upper_refused_out = 0; /* every early return below leaves it cleared */
+  *why_out = HTS_REFUSAL_NONE;
+  rule.p[0] = '\0';
 
   // -------------------- PHASE 0 --------------------
 
@@ -554,6 +569,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
   if ((opt->getmode & HTS_GETMODE_NONHTML) == 0) { // non on ne doit pas
     if (!ishtml(opt, fil)) {                       // non il ne faut pas
       forbidden_url = 1;        // interdire récupération du lien
+      *why_out = HTS_REFUSAL_NOT_HTML;
       hts_log_print(opt, LOG_DEBUG, "non-html file ignored at %s : %s",
                     adr_nologin(opt, adr), fil);
     }
@@ -564,6 +580,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
     if ((heap_at(opt, ptr)->depth <= 0) ||
         (heap_at(opt, ptr)->depth <= 1 && !embedded_triggered)) {
       forbidden_url = 1;        // interdire récupération du lien
+      *why_out = HTS_REFUSAL_DEPTH;
       hts_log_print(opt, LOG_DEBUG,
                     "file from too far level ignored at %s : %s",
                     adr_nologin(opt, adr), fil);
@@ -644,6 +661,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
             if ((test1) && (test2)) {   // on ne peut que descendre
               if ((opt->seeker & HTS_SEEKER_DOWN) == 0) {
                 forbidden_url = 1;
+                *why_out = HTS_REFUSAL_LOWER;
                 hts_log_print(opt, LOG_DEBUG, "lower link canceled: %s%s",
                               adr_nologin(opt, adr), fil);
               } else {                         // autorisé à priori - NEW
@@ -663,6 +681,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
             if ((opt->seeker & HTS_SEEKER_UP) == 0) {
               forbidden_url = 1;
               upper_refused = 1;
+              *why_out = HTS_REFUSAL_UPPER;
               hts_log_print(opt, LOG_DEBUG, "upper link canceled: %s%s",
                             adr_nologin(opt, adr), fil);
             } else {                           // autorisé à monter - NEW
@@ -693,15 +712,19 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
     // doit-on traiter ce lien?.. vérifier droits de sortie
     switch ((opt->travel & HTS_TRAVEL_SCOPE_MASK)) {
     case HTS_TRAVEL_SAME_ADDRESS:
-      if (!opt->wizard)         // mode non wizard
+      if (!opt->wizard) { // mode non wizard
         forbidden_url = 1;
+        *why_out = HTS_REFUSAL_OTHER_HOST;
+      }
       break;                    // interdicton de sortir au dela de l'adresse
     case HTS_TRAVEL_SAME_DOMAIN: {
       const int same = travel_same_domain(adr, heap_adr(opt, ptr));
 
       if (same == 0) {
+        foreign_why = HTS_REFUSAL_OTHER_DOMAIN;
         if (!opt->wizard) { // mode non wizard
           forbidden_url = 1;
+          *why_out = HTS_REFUSAL_OTHER_DOMAIN;
           hts_log_print(opt, LOG_DEBUG, "foreign domain link canceled: %s%s",
                         adr_nologin(opt, adr), fil);
         }
@@ -711,8 +734,10 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
           hts_log_print(opt, LOG_DEBUG, "same domain link authorized: %s%s",
                         adr_nologin(opt, adr), fil);
         }
-      } else
+      } else {
         forbidden_url = 1;
+        *why_out = HTS_REFUSAL_OTHER_DOMAIN;
+      }
     } break;
     case HTS_TRAVEL_SAME_TLD: {
       size_t i = hts_lastcharoffset(adr);
@@ -724,8 +749,10 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
         j--;
       if ((i > 0) && (j > 0)) {
         if (!hts_streq_ci(adr + i, heap_adr(opt, ptr) + j)) { // !-
+          foreign_why = HTS_REFUSAL_OTHER_TLD;
           if (!opt->wizard) {                    // mode non wizard
             forbidden_url = 1; // pas même .xx
+            *why_out = HTS_REFUSAL_OTHER_TLD;
             hts_log_print(opt, LOG_DEBUG,
                           "foreign location link canceled: %s%s",
                           adr_nologin(opt, adr), fil);
@@ -737,8 +764,10 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
                           adr_nologin(opt, adr), fil);
           }
         }
-      } else
+      } else {
         forbidden_url = 1;
+        *why_out = HTS_REFUSAL_OTHER_TLD;
+      }
     } break;
     case HTS_TRAVEL_EVERYWHERE:
       if (opt->wizard) {        // mode wizard
@@ -785,6 +814,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
                   adr_nologin(opt, adr), (int) strlen(fil));
     forbidden_url = 1; // URL forbidden
     upper_refused = 0;
+    *why_out = HTS_REFUSAL_TOO_LONG;
   } else if (opt->wizard) { // le wizard entre en action..
     //
     int question = 1;           // poser une question                            
@@ -859,6 +889,8 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
           question = 0;         // ne pas poser de question:
           forbidden_url = 1;    // URL forbidden
           upper_refused = 0;
+          *why_out = HTS_REFUSAL_FILTER;
+          strlcpybuff(rule.p, mdepth, rule.size);
           hts_log_print(
               opt, LOG_DEBUG,
               "(wizard) explicit forbidden (%s) link: link %s at %s%s", mdepth,
@@ -888,6 +920,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
         question = 0;
         forbidden_url = 1;
         upper_refused = 0;
+        *why_out = meme_adresse ? HTS_REFUSAL_NO_RULE : foreign_why;
         hts_log_print(opt, LOG_DEBUG,
                       "(wizard) ambiguous forbidden link: link %s at %s%s", l,
                       adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
@@ -909,6 +942,8 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
         forbidden_url = 1;
         upper_refused = 0;
         question = 0;
+        *why_out = HTS_REFUSAL_ROBOTS;
+        rule.p[0] = '\0';
         hts_log_print(opt, LOG_DEBUG,
                       "(robots.txt) forbidden link: link %s at %s%s", l,
                       adr_nologin(opt, adr), fil);
@@ -952,7 +987,13 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
           n = force_mirror;
       }
 
-      hts_wizard_apply_verdict(opt, n, adr, fil, &forbidden_url, set_prio_to);
+      {
+        const int before = forbidden_url;
+
+        hts_wizard_apply_verdict(opt, n, adr, fil, &forbidden_url, set_prio_to);
+        if (forbidden_url == 1 && before != 1)
+          *why_out = HTS_REFUSAL_WIZARD;
+      }
       {
         const int inserted = hts_wizard_insert_filters(
             opt, n, adr, fil,
@@ -1022,6 +1063,7 @@ int hts_acceptmime(httrackp * opt, int ptr,
   const char *mdepth = "";
   int jokDepth = 0;
   int jok = 0;
+  hts_refusal why = HTS_REFUSAL_MIME;
 
   /* Authorized ? */
   jok = fa_strjoker(HTS_JOKER_MIME, _FILTERS, *_FILTERS_PTR, mime, NULL, NULL,
@@ -1045,8 +1087,26 @@ int hts_acceptmime(httrackp * opt, int ptr,
     int test_url =
       RUN_CALLBACK4(opt, check_mime, adr, fil, mime, forbidden_url);
     if (test_url != -1) {
+      if (test_url == 1 && forbidden_url != 1)
+        why = HTS_REFUSAL_CALLBACK;
       forbidden_url = test_url;
     }
+  }
+  if (forbidden_url == 1 && opt->events) {
+    int found_on = ptr;
+
+    /* a transfer names the queued link's page; a type probe is not queued
+       yet, and the parser reports it */
+    if (ptr < 0) {
+      const int link = hash_read(opt->hash, adr, fil, HASH_STRUCT_ADR_PATH);
+
+      found_on = link >= 0 ? heap_at(opt, link)->precedent : -1;
+      if (link >= 0 && found_on == link) /* a self-parented seed */
+        found_on = 0;
+    }
+    if (found_on >= 0)
+      hts_events_refused(opt, found_on, adr, fil, why,
+                         why == HTS_REFUSAL_MIME ? mdepth : NULL);
   }
   return forbidden_url;
 #undef _FILTERS

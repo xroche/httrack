@@ -42,6 +42,7 @@ Please visit our Website: http://www.httrack.com
 #include "htssafe.h"
 #include "htswarc.h"
 #include "httrack-library.h"
+#include "coucal/coucal.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -55,27 +56,9 @@ Please visit our Website: http://www.httrack.com
 typedef struct hts_manifest {
   FILE *fp;
   hts_boolean failed; /* a write failed, so stop trying */
+  coucal written;     /* URLs given a line, so a duplicate link gets none */
+  coucal held;        /* lines a later entry may replace, by URL */
 } hts_manifest;
-
-static void json_string_field(String *out, const char *name,
-                              const char *value) {
-  if (value == NULL || value[0] == '\0')
-    return;
-  StringAddchar(*out, ',');
-  hts_json_string(out, name);
-  StringAddchar(*out, ':');
-  hts_json_string(out, value);
-}
-
-static void json_number(String *out, const char *name, LLint value) {
-  char num[32];
-
-  snprintf(num, sizeof(num), LLintP, value);
-  StringAddchar(*out, ',');
-  hts_json_string(out, name);
-  StringAddchar(*out, ':');
-  StringCat(*out, num);
-}
 
 void hts_manifest_line(const hts_manifest_entry *e, String *out) {
   const hts_boolean has_path = e->path != NULL && e->path[0] != '\0';
@@ -90,27 +73,27 @@ void hts_manifest_line(const hts_manifest_entry *e, String *out) {
     snprintf(num, sizeof(num), "%d", HTS_MANIFEST_SCHEMA);
     StringCat(*out, num);
   }
-  json_string_field(out, "url", e->url);
-  json_number(out, "status", e->status);
-  json_string_field(out, "path", e->path);
+  hts_json_field_string(out, "url", e->url);
+  hts_json_field_number(out, "status", e->status);
+  hts_json_field_string(out, "path", e->path);
   if (has_path)
-    json_number(out, "size", e->size);
-  json_string_field(out, "mime", e->mime);
+    hts_json_field_number(out, "size", e->size);
+  hts_json_field_string(out, "mime", e->mime);
   if (e->sha256 != NULL && e->sha256[0] != '\0') {
     char hash[80];
 
     snprintf(hash, sizeof(hash), "sha256:%s", e->sha256);
-    json_string_field(out, "hash", hash);
+    hts_json_field_string(out, "hash", hash);
   }
-  json_string_field(out, "title", e->title);
+  hts_json_field_string(out, "title", e->title);
   if (e->unchanged)
     StringCat(*out, ",\"unchanged\":true");
-  json_string_field(out, "error", e->error);
-  json_string_field(out, "location", e->location);
-  json_string_field(out, "referrer", e->referrer);
+  hts_json_field_string(out, "error", e->error);
+  hts_json_field_string(out, "location", e->location);
+  hts_json_field_string(out, "referrer", e->referrer);
   if (hts_gmtime(e->time, &tmv)) {
     strftime(stamp, sizeof(stamp), "%Y-%m-%dT%H:%M:%SZ", &tmv);
-    json_string_field(out, "time", stamp);
+    hts_json_field_string(out, "time", stamp);
   }
   StringCat(*out, "}\n");
 }
@@ -226,13 +209,6 @@ void hts_manifest_title(hts_span page, const char *charset, hts_buf title) {
   freet(raw);
 }
 
-/* Write the URL of adr and fil, without its login, into out. */
-static void link_url(httrackp *opt, const char *adr, const char *fil,
-                     hts_buf out) {
-  hts_buf_printf_clip(out, "%s%s%s", link_has_authority(adr) ? "" : "http://",
-                      adr_nologin(opt, adr), fil);
-}
-
 /* Is `mime` a page whose title is worth reading? */
 static hts_boolean is_html_mime(const char *mime) {
   return hts_streq_ci(mime, "text/html") ||
@@ -262,6 +238,11 @@ static hts_manifest *manifest_open(httrackp *opt) {
 
   if (m == NULL) {
     m = calloct(1, sizeof(*m));
+    m->written = coucal_new(0);
+    coucal_set_name(m->written, "manifest_written");
+    m->held = coucal_new(0);
+    coucal_set_name(m->held, "manifest_held");
+    coucal_value_is_malloc(m->held, 1);
     opt->manifest_state = m;
   }
   if (m->fp != NULL || m->failed)
@@ -278,6 +259,19 @@ static hts_manifest *manifest_open(httrackp *opt) {
     return NULL;
   }
   return m;
+}
+
+static void manifest_write(httrackp *opt, hts_manifest *m, const char *line,
+                           size_t len) {
+  if (m->fp == NULL)
+    return;
+  if (!hts_fwrite_exact(line, len, m->fp) || fflush(m->fp) != 0) {
+    hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "could not write %s",
+                  HTS_MANIFEST_FILE);
+    fclose(m->fp);
+    m->fp = NULL;
+    m->failed = HTS_TRUE;
+  }
 }
 
 /* The strings a manifest_entry points to. */
@@ -307,6 +301,8 @@ static void describe_file(httrackp *opt, const char *path, const htsblk *r,
 void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
                          hts_boolean cancelled) {
   const lien_url *link;
+  int last;
+  hts_boolean superseded;
   hts_manifest *m;
   hts_manifest_entry e;
   manifest_strings BIGSTK str;
@@ -319,15 +315,19 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
       link->fil == NULL || link->adr[0] == '\0' || link->fil[0] == '\0' ||
       strcmp(link->fil, "/robots.txt") == 0) /* the engine's, never saved */
     return;
-  /* a retry queued the URL again: its last attempt gets the line */
-  if (hash_read(opt->hash, link->adr, link->fil, HASH_STRUCT_ADR_PATH) > index)
-    return;
+  /* a retry queued the URL again under the same name */
+  last = hash_read(opt->hash, link->adr, link->fil, HASH_STRUCT_ADR_PATH);
+  superseded = last > index && strcmp(heap_sav(opt, last), link->sav) == 0;
   m = manifest_open(opt);
   if (m == NULL)
     return;
 
+  /* a URL keeps its first written line */
+  hts_link_url_nologin(link->adr, link->fil, HTS_BUF(str.url));
+  if (coucal_exists(m->written, str.url))
+    return;
+
   memset(&e, 0, sizeof(e));
-  link_url(opt, link->adr, link->fil, HTS_BUF(str.url));
   e.url = str.url;
   e.status = r->statuscode;
   e.mime = r->contenttype;
@@ -339,27 +339,29 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
   } else if (!HTTP_IS_OK(r->statuscode)) {
     e.error = r->msg;
     e.location = r->location;
-  } else if (link->sav != NULL && link->sav[0] != '\0' &&
-             fexist_utf8(link->sav)) {
+  } else if (link->sav[0] != '\0' && fexist_utf8(link->sav)) {
     describe_file(opt, link->sav, r, &e, &str);
   }
   if (link->precedent > 0 && link->precedent < opt->lien_tot) {
     const lien_url *const parent = heap_at(opt, link->precedent);
 
     if (parent != NULL && parent->adr != NULL && parent->fil != NULL) {
-      link_url(opt, parent->adr, parent->fil, HTS_BUF(str.referrer));
+      hts_link_url_nologin(parent->adr, parent->fil, HTS_BUF(str.referrer));
       e.referrer = str.referrer;
     }
   }
 
   hts_manifest_line(&e, &line);
-  if (!hts_fwrite_exact(StringBuff(line), StringLength(line), m->fp) ||
-      fflush(m->fp) != 0) {
-    hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "could not write %s",
-                  HTS_MANIFEST_FILE);
-    fclose(m->fp);
-    m->fp = NULL;
-    m->failed = HTS_TRUE;
+  /* a line that a retry or a saving entry may replace waits until close */
+  if (superseded || link->sav[0] == '\0') {
+    char *const held = strdupt(StringBuff(line));
+
+    if (held != NULL)
+      coucal_write_pvoid(m->held, str.url, held);
+  } else {
+    coucal_write(m->written, str.url, 0);
+    (void) !coucal_remove(m->held, str.url); /* nothing may be held */
+    manifest_write(opt, m, StringBuff(line), StringLength(line));
   }
   StringFree(line);
 }
@@ -370,8 +372,20 @@ void hts_manifest_close_opt(httrackp *opt) {
   if (opt == NULL || opt->manifest_state == NULL)
     return;
   m = (hts_manifest *) opt->manifest_state;
+  {
+    struct_coucal_enum it = coucal_enum_new(m->held);
+    const coucal_item *item;
+
+    while ((item = coucal_enum_next(&it)) != NULL) {
+      const char *const held = (const char *) item->value.ptr;
+
+      manifest_write(opt, m, held, strlen(held));
+    }
+  }
   if (m->fp != NULL)
     fclose(m->fp);
+  coucal_delete(&m->written);
+  coucal_delete(&m->held);
   freet(m);
   opt->manifest_state = NULL;
 }

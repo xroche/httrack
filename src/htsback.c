@@ -2650,7 +2650,7 @@ static hts_boolean back_exclude_mime(httrackp *opt, struct_back *sback, int i,
   lien_back *const back = sback->lnk;
 
   if (back[i].testmode || !strnotempty(type) ||
-      hts_acceptmime(opt, 0, back[i].url_adr, back[i].url_fil, type) != 1)
+      hts_acceptmime(opt, -1, back[i].url_adr, back[i].url_fil, type) != 1)
     return HTS_FALSE;
   back_slot_close_fail(opt, sback, i, STATUSCODE_EXCLUDED,
                        "Excluded by MIME type filter");
