@@ -317,7 +317,7 @@ write an ISO\-28500 WARC/1.1 archive; \-\-warc\-file NAME sets the output name, 
 .IP \-%d
 write hts\-changes.json listing what this crawl left new, changed, unchanged and gone compared to the previous mirror (\-\-changes[=0])
 .IP \-@M
-write hts\-manifest.jsonl, one JSON line per fetched file: URL, local path, status, type, size, hash and title (\-\-manifest[=0])
+write hts\-manifest.jsonl, one JSON line per fetched file: URL, local path, status, type, size, SHA\-256, title and referrer (\-\-manifest[=0])
 .IP \-%n
 do not re\-download locally erased files (\-\-do\-not\-recatch[=0])
 .IP \-%v

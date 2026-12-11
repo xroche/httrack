@@ -651,7 +651,7 @@ void help(const char *app, int more) {
   infomsg(" %d  write hts-changes.json listing what this crawl left new, "
           "changed, unchanged and gone compared to the previous mirror");
   infomsg(" @M  write hts-manifest.jsonl, one JSON line per fetched file: URL, "
-          "local path, status, type, size, hash and title");
+          "local path, status, type, size, SHA-256, title and referrer");
   infomsg(" %n  do not re-download locally erased files");
   infomsg
     (" %v  display on screen filenames downloaded (in realtime) - * %v1 short version - %v2 full animation");

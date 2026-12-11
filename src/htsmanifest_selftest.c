@@ -34,7 +34,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsmanifest.h"
 
-/* -#test=manifest-line: lines for a saved page, an error and a redirect. */
+/* -#test=manifest-line: print the lines of a page, an error and a redirect. */
 static int st_manifest_line(httrackp *opt, int argc, char **argv) {
   String out = STRING_EMPTY;
   hts_manifest_entry e;
@@ -74,7 +74,7 @@ static int st_manifest_line(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
-/* -#test=manifest-title <file> [charset]: the title of an HTML file. */
+/* -#test=manifest-title <file> [charset]: print the title of an HTML file. */
 static int st_manifest_title(httrackp *opt, int argc, char **argv) {
   char title[2048];
   char *page;

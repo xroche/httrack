@@ -36,6 +36,7 @@ Please visit our Website: http://www.httrack.com
 #include "htscore.h"
 #include "htsctype.h"
 #include "htsencoding.h"
+#include "htshash.h"
 #include "htsio.h"
 #include "htslib.h"
 #include "htssafe.h"
@@ -45,18 +46,19 @@ Please visit our Website: http://www.httrack.com
 #include <stdio.h>
 #include <string.h>
 
-/* Bytes of an HTML file read to find its title. */
+/* Read at most this many bytes of a page to find its title. */
 #define MANIFEST_TITLE_SCAN 65536
 
-/* Longest title kept, in bytes. */
+/* Titles are cut to this many bytes. */
 #define MANIFEST_TITLE_MAX 1024
 
 typedef struct hts_manifest {
   FILE *fp;
-  hts_boolean failed; /* the file could not be written: stop trying */
+  hts_boolean failed; /* a write failed, so stop trying */
 } hts_manifest;
 
-static void json_field(String *out, const char *name, const char *value) {
+static void json_string_field(String *out, const char *name,
+                              const char *value) {
   if (value == NULL || value[0] == '\0')
     return;
   StringAddchar(*out, ',');
@@ -88,37 +90,32 @@ void hts_manifest_line(const hts_manifest_entry *e, String *out) {
     snprintf(num, sizeof(num), "%d", HTS_MANIFEST_SCHEMA);
     StringCat(*out, num);
   }
-  json_field(out, "url", e->url);
+  json_string_field(out, "url", e->url);
   json_number(out, "status", e->status);
-  json_field(out, "path", e->path);
+  json_string_field(out, "path", e->path);
   if (has_path)
     json_number(out, "size", e->size);
-  json_field(out, "mime", e->mime);
+  json_string_field(out, "mime", e->mime);
   if (e->sha256 != NULL && e->sha256[0] != '\0') {
     char hash[80];
 
     snprintf(hash, sizeof(hash), "sha256:%s", e->sha256);
-    json_field(out, "hash", hash);
+    json_string_field(out, "hash", hash);
   }
-  json_field(out, "title", e->title);
+  json_string_field(out, "title", e->title);
   if (e->unchanged)
     StringCat(*out, ",\"unchanged\":true");
-  json_field(out, "error", e->error);
-  json_field(out, "location", e->location);
-  json_field(out, "referrer", e->referrer);
+  json_string_field(out, "error", e->error);
+  json_string_field(out, "location", e->location);
+  json_string_field(out, "referrer", e->referrer);
   if (hts_gmtime(e->time, &tmv)) {
     strftime(stamp, sizeof(stamp), "%Y-%m-%dT%H:%M:%SZ", &tmv);
-    json_field(out, "time", stamp);
+    json_string_field(out, "time", stamp);
   }
   StringCat(*out, "}\n");
 }
 
-static hts_boolean is_blank(char c) {
-  return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f';
-}
-
-/* Skip past the next tag named `name`, case-insensitively. Return HTS_FALSE
-   when there is none. */
+/* Skip past the next tag `name`, ignoring case. HTS_FALSE if there is none. */
 static hts_boolean skip_to_tag(hts_span *s, const char *name) {
   const hts_span tag = hts_span_of(name);
 
@@ -129,29 +126,41 @@ static hts_boolean skip_to_tag(hts_span *s, const char *name) {
       return HTS_FALSE;
     *s = hts_span_skip(*s, lt + 1);
     if (hts_span_starts_with_ci(*s, tag) &&
-        (s->len == tag.len || s->p[tag.len] == '>' || is_blank(s->p[tag.len])))
+        (s->len == tag.len || s->p[tag.len] == '>' ||
+         hts_isspace(s->p[tag.len])))
       return HTS_TRUE;
   }
 }
 
+/* Collapse each run of blanks into one space and trim both ends, in place. */
+static void collapse_blanks(char *s) {
+  const char *r;
+  char *w = s;
+
+  for (r = s; *r != '\0'; r++) {
+    if (!hts_isspace(*r))
+      *w++ = *r;
+    else if (w != s && w[-1] != ' ')
+      *w++ = ' ';
+  }
+  if (w != s && w[-1] == ' ')
+    w--;
+  *w = '\0';
+}
+
 void hts_manifest_title(hts_span page, const char *charset, hts_buf title) {
-  hts_span s = page;
-  hts_span text;
+  hts_span text = page;
   size_t end;
   char *raw;
   char *meta = NULL;
   char *utf8 = NULL;
-  const char *in;
-  char *w;
-  const char *r;
 
   if (title.size == 0)
     return;
   title.p[0] = '\0';
-  if (!skip_to_tag(&s, "title"))
+  if (!skip_to_tag(&text, "title"))
     return;
-  s = hts_span_skip(s, hts_span_find(s, '>') + 1);
-  text = s;
+  text = hts_span_skip(text, hts_span_find(text, '>') + 1);
   /* an unclosed title runs to the end of what was read */
   for (end = 0; end < text.len; end++) {
     if (text.p[end] == '<' &&
@@ -159,7 +168,14 @@ void hts_manifest_title(hts_span page, const char *charset, hts_buf title) {
                                 hts_span_of("/title")))
       break;
   }
-  text.len = hts_min_size(end, MANIFEST_TITLE_MAX * 4);
+  if (end > MANIFEST_TITLE_MAX * 4) {
+    /* cut on a character boundary, or valid UTF-8 would fail the check below */
+    end = MANIFEST_TITLE_MAX * 4;
+    while (end > MANIFEST_TITLE_MAX * 4 - 3 &&
+           !HTS_IS_LEADING_UTF8(text.p[end]))
+      end--;
+  }
+  text.len = end;
 
   raw = malloct(text.len + 1);
   memcpy(raw, text.p, text.len);
@@ -169,8 +185,9 @@ void hts_manifest_title(hts_span page, const char *charset, hts_buf title) {
     meta = hts_getCharsetFromMeta(page);
     charset = meta;
   }
-  if (charset != NULL && charset[0] != '\0' && !hts_isCharsetUTF8(charset)) {
-    utf8 = hts_convertStringToUTF8(raw, text.len, charset);
+  if (charset != NULL && charset[0] != '\0') {
+    if (!hts_isCharsetUTF8(charset))
+      utf8 = hts_convertStringToUTF8(raw, text.len, charset);
   } else if (!hts_isStringUTF8(hts_span_at(raw, text.len))) {
     /* undeclared and not UTF-8: the HTML default */
     utf8 = hts_convertStringToUTF8(raw, text.len, "windows-1252");
@@ -182,34 +199,17 @@ void hts_manifest_title(hts_span page, const char *charset, hts_buf title) {
   freet(meta);
   /* the decoded text is never longer than the source */
   (void) !hts_unescapeEntities(raw, hts_buf_at(raw, strlen(raw) + 1));
-
-  /* collapse blanks, in place */
-  for (r = raw, w = raw; *r != '\0'; r++) {
-    if (is_blank(*r)) {
-      if (w != raw && w[-1] != ' ')
-        *w++ = ' ';
-    } else {
-      *w++ = *r;
-    }
-  }
-  if (w != raw && w[-1] == ' ')
-    w--;
-  *w = '\0';
-
-  in = raw;
-  (void) hts_appendStringUTF8(title, in,
-                              hts_min_size(strlen(in), MANIFEST_TITLE_MAX));
+  collapse_blanks(raw);
+  (void) hts_appendStringUTF8(title, raw,
+                              hts_min_size(strlen(raw), MANIFEST_TITLE_MAX));
   freet(raw);
 }
 
-/* scheme + login-free address + path, into out */
+/* Write the URL of adr and fil, without its login, into out. */
 static void link_url(httrackp *opt, const char *adr, const char *fil,
                      hts_buf out) {
-  const char *const host = adr_nologin(opt, adr);
-
-  out.p[0] = '\0';
   hts_buf_printf_clip(out, "%s%s%s", link_has_authority(adr) ? "" : "http://",
-                      host, fil);
+                      adr_nologin(opt, adr), fil);
 }
 
 /* Is `mime` a page whose title is worth reading? */
@@ -234,7 +234,7 @@ static void read_title(const char *path, const char *charset, hts_buf title) {
   freet(page);
 }
 
-/* The open manifest, or NULL when it cannot be written. */
+/* Return the open manifest, or NULL when it cannot be written. */
 static hts_manifest *manifest_open(httrackp *opt) {
   hts_manifest *m = (hts_manifest *) opt->manifest_state;
   char BIGSTK path[HTS_URLMAXSIZE * 2];
@@ -259,15 +259,35 @@ static hts_manifest *manifest_open(httrackp *opt) {
   return m;
 }
 
+/* The strings a manifest_entry points to. */
+typedef struct manifest_strings {
+  char url[HTS_URLMAXSIZE * 2];
+  char referrer[HTS_URLMAXSIZE * 2];
+  char sha256[65];
+  char title[MANIFEST_TITLE_MAX + 1];
+} manifest_strings;
+
+/* Fill the path, size, hash and title of `e` from the saved file at `path`. */
+static void describe_file(httrackp *opt, const char *path, const htsblk *r,
+                          hts_manifest_entry *e, manifest_strings *str) {
+  const char *const root = StringBuff(opt->path_html_utf8);
+  const size_t root_len = strlen(root);
+
+  e->path = strncmp(path, root, root_len) == 0 ? path + root_len : path;
+  e->size = fsize_utf8(path);
+  if (hts_sha256_hex_file(path, HTS_BUF(str->sha256)))
+    e->sha256 = str->sha256;
+  if (is_html_mime(r->contenttype)) {
+    read_title(path, r->charset, HTS_BUF(str->title));
+    e->title = str->title;
+  }
+}
+
 void hts_manifest_record(httrackp *opt, int index, const htsblk *r) {
   const lien_url *link;
   hts_manifest *m;
   hts_manifest_entry e;
-  char BIGSTK url[HTS_URLMAXSIZE * 2];
-  char BIGSTK referrer[HTS_URLMAXSIZE * 2];
-  char title[MANIFEST_TITLE_MAX + 1];
-  char sha256[65];
-  const char *path = NULL;
+  manifest_strings BIGSTK str;
   String line = STRING_EMPTY;
 
   if (!opt->manifest || index <= 0 || index >= opt->lien_tot)
@@ -277,51 +297,33 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r) {
       link->fil == NULL || link->adr[0] == '\0' || link->fil[0] == '\0' ||
       strcmp(link->fil, "/robots.txt") == 0) /* the engine's, never saved */
     return;
+  /* a retry queued the URL again: its last attempt gets the line */
+  if (hash_read(opt->hash, link->adr, link->fil, HASH_STRUCT_ADR_PATH) > index)
+    return;
   m = manifest_open(opt);
   if (m == NULL)
     return;
 
   memset(&e, 0, sizeof(e));
-  link_url(opt, link->adr, link->fil, HTS_BUF(url));
-  e.url = url;
+  link_url(opt, link->adr, link->fil, HTS_BUF(str.url));
+  e.url = str.url;
   e.status = r->statuscode;
   e.mime = r->contenttype;
   e.unchanged = r->notmodified ? HTS_TRUE : HTS_FALSE;
   e.time = time(NULL);
-  title[0] = '\0';
-  sha256[0] = '\0';
-  if (HTTP_IS_OK(r->statuscode)) {
-    if (link->sav != NULL && link->sav[0] != '\0' && fexist_utf8(link->sav))
-      path = link->sav;
-  } else {
+  if (!HTTP_IS_OK(r->statuscode)) {
     e.error = r->msg;
-    if (r->location != NULL)
-      e.location = r->location;
-  }
-  if (path != NULL) {
-    const char *const root = StringBuff(opt->path_html_utf8);
-    const size_t root_len = strlen(root);
-
-    e.size = fsize_utf8(path);
-    (void) !hts_sha256_hex_file(path, sha256); /* no hash without OpenSSL */
-    e.sha256 = sha256;
-    if (is_html_mime(r->contenttype)) {
-      read_title(path, r->charset, HTS_BUF(title));
-      e.title = title;
-    }
-    e.path = path;
-    if (root_len != 0 && strncmp(path, root, root_len) == 0) {
-      e.path = path + root_len;
-      while (*e.path == '/')
-        e.path++;
-    }
+    e.location = r->location;
+  } else if (link->sav != NULL && link->sav[0] != '\0' &&
+             fexist_utf8(link->sav)) {
+    describe_file(opt, link->sav, r, &e, &str);
   }
   if (link->precedent > 0 && link->precedent < opt->lien_tot) {
     const lien_url *const parent = heap_at(opt, link->precedent);
 
     if (parent != NULL && parent->adr != NULL && parent->fil != NULL) {
-      link_url(opt, parent->adr, parent->fil, HTS_BUF(referrer));
-      e.referrer = referrer;
+      link_url(opt, parent->adr, parent->fil, HTS_BUF(str.referrer));
+      e.referrer = str.referrer;
     }
   }
 

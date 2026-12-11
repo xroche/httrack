@@ -9,7 +9,6 @@ set -euo pipefail
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_manifest_st.XXXXXX") || exit 1
 cleanup_push rm -rf "$tmpdir"
 
-# Escaping, left-out fields, and size dropped with no path.
 assert_selftest '{"v":1,"url":"https://example.com/a \"b\".html","status":200,"path":"example.com/a \"b\".html","size":1234,"mime":"text/html","hash":"sha256:00ff","title":"Tést\u0009\u0001","unchanged":true,"referrer":"https://example.com/","time":"1970-01-01T00:00:00Z"}
 {"v":1,"url":"http://example.com/missing","status":404,"mime":"text/html","error":"Not Found","time":"1970-01-01T00:00:00Z"}
 {"v":1,"url":"http://example.com/old","status":301,"error":"Moved Permanently","location":"http://example.com/new","time":"1970-01-02T00:00:00Z"}' manifest-line
@@ -20,10 +19,18 @@ title() { # title WANT HTML [CHARSET]
 }
 title 'Café & co' '<html><TITLE lang=en>\n  Caf&eacute;   &amp; co\n</title>'
 title 'Café' '<meta charset="iso-8859-1"><title>Caf\0351</title>'
-title 'Café' '<title>Caf\0351</title>' 'iso-8859-1'
+# KOI8-R 0xE9 is a Cyrillic I, where the windows-1252 guess gives é
+title 'CafИ' '<title>Caf\0351</title>' 'koi8-r'
+title 'И' '<meta charset="koi8-r"><title>\0351</title>'
 title 'Café' '<title>Caf\0351</title>'
 title 'Café' '<title>Caf\0303\0251</title>'
 title 'unclosed' '<title>unclosed'
 title '' '<body>no title</body><titlex>x</titlex>'
 title 'second' '<titlex>first</titlex><title>second</title>'
 title '' '<title></title>'
+
+# A long title is cut on a character boundary, declared or not.
+han=$(printf '\346\227\245%.0s' $(seq 2000))
+want=$(printf '\346\227\245%.0s' $(seq 341))
+title "$want" "<title>${han}</title>"
+title "$want" "<title>${han}</title>" utf-8

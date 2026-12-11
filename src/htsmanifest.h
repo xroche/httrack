@@ -43,14 +43,14 @@ Please visit our Website: http://www.httrack.com
 extern "C" {
 #endif
 
-/* Manifest file name, written under the project's log directory. */
+/* The manifest is written to this file in the project's log directory. */
 #define HTS_MANIFEST_FILE "hts-manifest.jsonl"
 
-/* Schema version carried by every line; bump on an incompatible change. */
+/* Every line carries this version. Raise it on an incompatible change. */
 #define HTS_MANIFEST_SCHEMA 1
 
-/* One manifest line. NULL or empty strings are left out, and so is `size`
-   when `path` is. */
+/* One manifest line. Empty strings are left out, and so is `size` without a
+   `path`. */
 typedef struct hts_manifest_entry {
   const char *url;       /* fetched URL, no login */
   int status;            /* HTTP status, or a negative engine status */
@@ -63,22 +63,22 @@ typedef struct hts_manifest_entry {
   const char *error;     /* why the fetch failed */
   const char *location;  /* redirect target */
   const char *referrer;  /* URL of the page that linked here, no login */
-  time_t time;           /* when the line was recorded */
+  time_t time;           /* when the file was fetched */
 } hts_manifest_entry;
 
-/* Append the line for link `index`, fetched as `r`. No-op unless --manifest.
-   Crawl thread only. */
+/* Append the line for link `index`, fetched as `r`. Does nothing without
+   --manifest. Crawl thread only. */
 void hts_manifest_record(httrackp *opt, int index, const htsblk *r);
 
-/* Close the manifest. Null-safe and idempotent. */
+/* Close the manifest. Safe to call twice, or when none was opened. */
 void hts_manifest_close_opt(httrackp *opt);
 
-/* Serialize `e` as one JSON line ending in a newline into `out` (replaced). */
+/* Write `e` into `out` as one JSON line, replacing what `out` held. */
 void hts_manifest_line(const hts_manifest_entry *e, String *out);
 
-/* The first <title> of `page`, as UTF-8 with entities decoded and blanks
-   collapsed, into `title`; empty when there is none. `charset` is the
-   declared one, or NULL to read a meta tag or guess. */
+/* Write the first <title> of `page` into `title` as UTF-8, with entities
+   decoded and blanks collapsed. It is empty when there is none. `charset` is
+   the declared one, or NULL to read a meta tag or guess. */
 void hts_manifest_title(hts_span page, const char *charset, hts_buf title);
 
 #ifdef __cplusplus
