@@ -115,19 +115,40 @@ void hts_manifest_line(const hts_manifest_entry *e, String *out) {
   StringCat(*out, "}\n");
 }
 
-/* Skip past the next tag `name`, ignoring case. HTS_FALSE if there is none. */
-static hts_boolean skip_to_tag(hts_span *s, const char *name) {
+/* Is `s` at the tag `name`, ignoring case? */
+static hts_boolean at_tag(hts_span s, const char *name) {
   const hts_span tag = hts_span_of(name);
 
+  return hts_span_starts_with_ci(s, tag) &&
+         (s.len == tag.len || s.p[tag.len] == '>' || s.p[tag.len] == '/' ||
+          hts_isspace(s.p[tag.len]));
+}
+
+/* Skip past the first `end` in `s`, ignoring case, or to the end of `s`. */
+static void skip_past(hts_span *s, const char *end) {
+  const hts_span e = hts_span_of(end);
+
+  while (s->len != 0 && !hts_span_starts_with_ci(*s, e))
+    *s = hts_span_skip(*s, 1);
+  *s = hts_span_skip(*s, e.len);
+}
+
+/* Skip past the next tag `name`, ignoring case, outside comments, scripts and
+   styles. HTS_FALSE if there is none. */
+static hts_boolean skip_to_tag(hts_span *s, const char *name) {
   for (;;) {
     const size_t lt = hts_span_find(*s, '<');
 
     if (lt == s->len)
       return HTS_FALSE;
     *s = hts_span_skip(*s, lt + 1);
-    if (hts_span_starts_with_ci(*s, tag) &&
-        (s->len == tag.len || s->p[tag.len] == '>' ||
-         hts_isspace(s->p[tag.len])))
+    if (hts_span_starts_with(*s, hts_span_of("!--")))
+      skip_past(s, "-->");
+    else if (at_tag(*s, "script"))
+      skip_past(s, "</script");
+    else if (at_tag(*s, "style"))
+      skip_past(s, "</style");
+    else if (at_tag(*s, name))
       return HTS_TRUE;
   }
 }
@@ -310,7 +331,8 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
   e.url = str.url;
   e.status = r->statuscode;
   e.mime = r->contenttype;
-  e.unchanged = r->notmodified ? HTS_TRUE : HTS_FALSE;
+  /* a forced cache reuse asked the server nothing */
+  e.unchanged = r->notmodified && !r->warc_forced_notmodified;
   e.time = time(NULL);
   if (cancelled) {
     e.error = r->msg[0] != '\0' ? r->msg : "cancelled";

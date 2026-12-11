@@ -499,6 +499,11 @@ static hts_boolean glued_llint(const cmdl_at *at, LLint *out, LLint max) {
 }
 
 /* Is the on/off option at com on? A glued 0 turns it off and is consumed. */
+/* --single-file rewrites the pages after the manifest has described them. */
+#define MANIFEST_SINGLE_FILE_CONFLICT                                          \
+  "--manifest and --single-file cannot be used together yet: the manifest "    \
+  "would describe the pages before --single-file rewrites them."
+
 static hts_boolean glued_onoff(char **com) {
   if ((*com)[1] != '0')
     return HTS_TRUE;
@@ -3142,6 +3147,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 } else {
                   opt->single_file = glued_onoff(&com);
                 }
+                if (opt->single_file && opt->manifest) {
+                  cmdl_panic(opt, MANIFEST_SINGLE_FILE_CONFLICT);
+                  return -1;
+                }
                 if (opt->single_file && opt->mimehtml) {
                   cmdl_panic(
                       opt,
@@ -3290,6 +3299,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
               case 'M': // --manifest: one JSON line per fetched file
                 opt->manifest = glued_onoff(&com);
+                if (opt->manifest && opt->single_file) {
+                  cmdl_panic(opt, MANIFEST_SINGLE_FILE_CONFLICT);
+                  return -1;
+                }
                 break;
 
               case 'm': { // --mptcp: Multipath TCP where the system has it

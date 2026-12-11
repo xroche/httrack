@@ -32,9 +32,26 @@ title 'unclosed' '<title>unclosed'
 title '' '<body>no title</body><titlex>x</titlex>'
 title 'second' '<titlex>first</titlex><title>second</title>'
 title '' '<title></title>'
+# a title inside a comment, a script or a style is not the page's
+title 'Real' '<!-- <title>Decoy</title> --><title>Real</title>'
+title 'Real' '<script>s="<title>Decoy</title>";</script><title>Real</title>'
+title 'Real' '<style>/*<title>Decoy</title>*/</style><title>Real</title>'
+title '' '<!-- <title>Decoy</title>'
 
 # A long title is cut on a character boundary, declared or not.
 han=$(printf '\346\227\245%.0s' $(seq 2000))
 want=$(printf '\346\227\245%.0s' $(seq 341))
 title "$want" "<title>${han}</title>"
 title "$want" "<title>${han}</title>" utf-8
+
+# --single-file rewrites pages after the manifest describes them
+for opts in "--manifest --single-file" "--single-file --manifest"; do
+    # shellcheck disable=SC2086 # two options in one word
+    if out=$(httrack -O "${tmpdir}/o" $opts http://127.0.0.1:1/ 2>&1); then
+        fail "${opts} was accepted"
+    fi
+    case $out in
+    *"cannot be used together"*) ;;
+    *) fail "${opts} refused without the reason: ${out}" ;;
+    esac
+done

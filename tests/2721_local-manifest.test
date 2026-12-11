@@ -53,6 +53,7 @@ import json
 import os
 import sys
 
+sys.stdout.reconfigure(encoding="utf-8")  # Windows prints cp1252
 path, mirror, base, host, https = sys.argv[1:6]
 with open(path, encoding="utf-8") as fp:
     entries = [json.loads(line) for line in fp]
