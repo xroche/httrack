@@ -76,15 +76,15 @@ typedef enum hts_refusal {
 /* The JSON name of `why`, such as "filter". */
 const char *hts_refusal_name(hts_refusal why);
 
-/* One refused link. Empty strings are left out. */
+/* A refused link. Its empty strings are left out of its line. */
 typedef struct hts_refused_link {
-  const char *url;      /* refused URL, no login */
-  hts_refusal why;      /* why it was refused */
+  const char *url; /* no login */
+  hts_refusal why;
   const char *rule;     /* the filter rule that refused it */
   const char *referrer; /* URL of the page that linked to it, no login */
 } hts_refused_link;
 
-/* Deduplicated refusals and their counts. */
+/* The refused URLs seen so far, each listed once, with their counts. */
 typedef struct hts_events hts_events;
 
 /* A new, empty set that lists at most `max_urls` distinct URLs. */
@@ -94,17 +94,17 @@ hts_events *hts_events_new(size_t max_urls);
 void hts_events_free(hts_events **ev);
 
 /* Count a refusal of `e`. Returns HTS_TRUE and writes its line into `line`
-   the first time the URL is listed, else HTS_FALSE with `line` untouched. */
-HTS_CHECK_RESULT hts_boolean hts_events_refusal(hts_events *ev,
-                                                const hts_refused_link *e,
-                                                String *line);
+   when this adds the URL to the list, else HTS_FALSE with `line` untouched. */
+HTS_CHECK_RESULT hts_boolean hts_events_add(hts_events *ev,
+                                            const hts_refused_link *e,
+                                            String *line);
 
 /* Write the summary line of `ev` into `line`, replacing what it held. */
 void hts_events_summary(hts_events *ev, String *line);
 
-/* Report that the link `adr` `fil`, found on link `ptr`, was refused.
-   Does nothing without --events. Crawl thread only. */
-void hts_events_refused(httrackp *opt, int ptr, const char *adr,
+/* Report that the URL `adr` `fil`, found on the page of link `found_on`, was
+   refused. Does nothing without --events. Crawl thread only. */
+void hts_events_refused(httrackp *opt, int found_on, const char *adr,
                         const char *fil, hts_refusal why, const char *rule);
 
 /* Write the summary and close the file. Does nothing without --events. */

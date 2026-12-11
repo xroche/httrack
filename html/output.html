@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<!-- doc-chrome:head -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="The JSON lines --manifest and --events write, field by field.">
+<link rel="stylesheet" href="doc.css">
+<script src="doc.js" defer></script>
+<!-- /doc-chrome:head -->
+<title>HTTrack manifest and events format</title>
+</head>
+<body>
+
+<!-- doc-chrome:top -->
+<!-- doc-chrome:masthead -->
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="masthead">
+	<img src="images/wordmark.svg" width="400" height="36" alt="HTTrack Website Copier">
+	<div class="tagline">Free software offline browser</div>
+</header>
+<!-- /doc-chrome:masthead -->
+
+<div class="wrap">
+
+<nav class="toc" aria-label="Documentation">
+	<h2>On this page</h2>
+	<ul>
+		<li><a href="#manifest">The manifest: hts-manifest.jsonl</a></li>
+		<li><a href="#events">The events: hts-events.jsonl</a></li>
+		<li><a href="#example">Example</a></li>
+	</ul>
+	<h2>Start here</h2>
+	<ul>
+		<li><a href="guide.html">Interface guide</a></li>
+		<li><a href="faq.html">FAQ and troubleshooting</a></li>
+		<li><a href="login.html">Sites behind a login</a></li>
+		<li><a href="abuse.html">Using HTTrack responsibly</a></li>
+	</ul>
+	<h2>Command line</h2>
+	<ul>
+		<li><a href="cmdguide.html">Command-line guide</a></li>
+		<li><a href="httrack.man.html">Option reference</a></li>
+		<li><a href="filters.html">Filter syntax</a></li>
+	</ul>
+	<h2>Developers</h2>
+	<ul>
+		<li><a href="dev.html">Programming</a></li>
+		<li><a href="library.html">libhttrack API</a></li>
+		<li><a href="plug.html">Callbacks</a></li>
+		<li><a href="scripting.html">Scripting</a></li>
+		<li><a href="cache.html">Cache format</a></li>
+		<li><a href="changes.html">Change report format</a></li>
+		<li><a href="output.html" aria-current="page" class="here">Manifest and events format</a></li>
+	</ul>
+	<h2>More</h2>
+	<ul>
+		<li><a href="fcguide.html">Users Guide (3.10)</a></li>
+		<li><a href="contact.html">Contact and credits</a></li>
+		<li><a href="index.html">All documentation</a></li>
+	</ul>
+</nav>
+
+<main id="main">
+<!-- /doc-chrome:top -->
+
+<h1>Manifest and events format specification</h1>
+
+<p>Two options write files that a script or an LLM agent can read instead of
+walking the mirror or the log. Both files go in the project directory, next to
+<tt>hts-log.txt</tt>, and each run replaces them. Each line is one JSON object,
+followed by a newline (JSON Lines). Strings are UTF-8, and bytes that are not
+valid UTF-8 become U+FFFD. A field with no value is left out.</p>
+
+<p>Every line starts with <tt>"v"</tt>, the format version, which is 1. A
+change that an existing reader would misread raises it. New fields can appear
+without a new version, so a reader must ignore fields it does not know.</p>
+
+<h2 id="manifest">The manifest: hts-manifest.jsonl</h2>
+
+<p>With <tt>--manifest</tt> (<tt>-@M</tt>), HTTrack writes one line for each
+URL it fetched or tried to fetch, in the order the transfers ended. A URL has
+one line, which describes its last attempt. A sitemap that HTTrack reads for its
+links but does not save gets its line when the crawl ends.</p>
+
+<ul>
+<li><tt>url</tt>: the URL, with any password replaced by <tt>***</tt>.</li>
+<li><tt>status</tt>: the HTTP status, or a negative HTTrack error code.</li>
+<li><tt>path</tt>: the saved file, relative to the mirror directory.</li>
+<li><tt>size</tt>: the size of the saved file in bytes. It is present only with
+<tt>path</tt>.</li>
+<li><tt>mime</tt>: the MIME type, without parameters.</li>
+<li><tt>hash</tt>: <tt>sha256:</tt> and the SHA-256 of the saved file in
+lowercase hex. A build without OpenSSL leaves it out.</li>
+<li><tt>title</tt>: the title of an HTML page.</li>
+<li><tt>unchanged</tt>: <tt>true</tt> when the server said the copy from the
+previous run is still current. A copy taken from the cache without asking the
+server is not marked.</li>
+<li><tt>error</tt>: why the fetch failed.</li>
+<li><tt>location</tt>: the target of a redirect.</li>
+<li><tt>referrer</tt>: the page that linked to the URL.</li>
+<li><tt>time</tt>: when the transfer ended, in UTC, as
+<tt>YYYY-MM-DDTHH:MM:SSZ</tt>.</li>
+</ul>
+
+<h2 id="events">The events: hts-events.jsonl</h2>
+
+<p>With <tt>--events</tt> (<tt>-@E</tt>), HTTrack writes one line the first time
+it refuses a URL, and a summary line when the crawl ends. Each line has a
+<tt>seq</tt>, which counts the lines of the file from 1, and an
+<tt>event</tt>, which is <tt>refused</tt> or <tt>summary</tt>.</p>
+
+<p>A refusal is a decision about one link where it was found. The same URL can
+still be mirrored when another page links to it, for example from a shallower
+depth, so check the manifest to know what was saved. A URL is listed once.
+After 10,000 URLs, new URLs are only counted.</p>
+
+<p>A <tt>refused</tt> line has these fields:</p>
+<ul>
+<li><tt>url</tt>: the refused URL, with any password replaced by
+<tt>***</tt>.</li>
+<li><tt>reason</tt>: why it was refused, from the list below.</li>
+<li><tt>rule</tt>: the filter that refused it, for <tt>filter</tt> and
+<tt>mime</tt>.</li>
+<li><tt>referrer</tt>: the page that linked to it.</li>
+</ul>
+
+<p>The reasons:</p>
+<ul>
+<li><tt>not_html</tt>: <tt>-p0</tt> or <tt>-p1</tt> takes only pages.</li>
+<li><tt>depth</tt>: the link is past the <tt>-r</tt> depth.</li>
+<li><tt>lower</tt>: the link is below the start folder, without
+<tt>-D</tt>.</li>
+<li><tt>upper</tt>: the link is above the start folder, without <tt>-U</tt>
+or <tt>-B</tt>.</li>
+<li><tt>other_host</tt>: the link is on another host, and no filter takes
+it.</li>
+<li><tt>other_domain</tt>: the link is in another domain, under
+<tt>-d</tt>.</li>
+<li><tt>other_tld</tt>: the link is in another top-level domain, under
+<tt>-l</tt>.</li>
+<li><tt>too_long</tt>: the URL is too long to save.</li>
+<li><tt>filter</tt>: a filter refused it.</li>
+<li><tt>no_rule</tt>: no rule decides, and HTTrack asks nobody.</li>
+<li><tt>robots</tt>: robots.txt forbids it.</li>
+<li><tt>wizard</tt>: the user refused it when asked.</li>
+<li><tt>callback</tt>: a <tt>check-link</tt> or <tt>check-mime</tt> callback
+refused it.</li>
+<li><tt>mime</tt>: a <tt>-mime:</tt> filter refused its type.</li>
+</ul>
+
+<p>The <tt>summary</tt> line has these fields:</p>
+<ul>
+<li><tt>refusals</tt>: every refusal, including the repeats.</li>
+<li><tt>urls</tt>: the URLs listed.</li>
+<li><tt>over_cap</tt>: the refusals of URLs that were not listed, because the
+list was full.</li>
+<li><tt>reasons</tt>: the refusals counted by reason.</li>
+<li><tt>top</tt>: up to 10 URLs refused more than once, most refused first,
+each with its <tt>count</tt>.</li>
+</ul>
+
+<h2 id="example">Example</h2>
+
+<pre>
+{"v":1,"seq":1,"event":"refused","url":"http://example.com/up.html","reason":"upper","referrer":"http://example.com/m/index.html"}
+{"v":1,"seq":2,"event":"refused","url":"http://example.com/m/file.zip","reason":"filter","rule":"-*.zip","referrer":"http://example.com/m/index.html"}
+{"v":1,"seq":3,"event":"summary","refusals":4,"urls":2,"over_cap":0,"reasons":{"upper":2,"filter":2},"top":[{"url":"http://example.com/m/file.zip","count":2},{"url":"http://example.com/up.html","count":2}]}
+</pre>
+
+<br /><br />
+
+<!-- doc-chrome:bottom -->
+</main>
+</div>
+
+<dialog id="zoom" aria-label="Enlarged image"><img src="" alt=""></dialog>
+<!-- /doc-chrome:bottom -->
+
+<!-- doc-chrome:footer -->
+<footer>
+	<small>&copy; 1998-2026 Xavier Roche &amp; other contributors - Web Design: Leto Kauler.</small>
+	<a href="https://endsoftwarepatents.org/innovating-without-patents/" target="_blank" rel="noopener" title="This site is innovating without patents!"><img src="images/esp_chicklet.png" width="91" height="17" alt="End Software Patents"></a>
+</footer>
+<!-- /doc-chrome:footer -->
+
+</body>
+</html>

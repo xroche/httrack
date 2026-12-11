@@ -884,7 +884,7 @@ const char *adr_nologin_r(hts_buf buf, const char *adr);
    is user "https" for adr_nologin_r()). Only a scheme or "//" opens a login. */
 const char *url_nologin_r(hts_buf buf, const char *url);
 
-/* Writes the full URL of adr and fil into out, its login masked as by
+/* Writes the full URL of adr and fil into out, its login masked like
    adr_nologin_r(), and clipped to fit. */
 void hts_link_url_nologin(const char *adr, const char *fil, hts_buf out);
 

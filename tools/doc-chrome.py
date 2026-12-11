@@ -48,6 +48,7 @@ NAV = [
             ("scripting.html", "Scripting"),
             ("cache.html", "Cache format"),
             ("changes.html", "Change report format"),
+            ("output.html", "Manifest and events format"),
         ],
     ),
     (
@@ -66,6 +67,7 @@ TITLES = {
     "abuse.html": "Using HTTrack responsibly",
     "cache.html": "HTTrack cache format",
     "changes.html": "HTTrack change report format",
+    "output.html": "HTTrack manifest and events format",
     "cmdguide.html": "HTTrack command-line guide",
     "contact.html": "Contact and credits",
     "dev.html": "Programming with HTTrack",
@@ -85,6 +87,7 @@ DESCRIPTIONS = {
     " webmaster can do about crawlers that do.",
     "cache.html": "The format of the HTTrack cache in hts-cache, and how to read it.",
     "changes.html": "The change report HTTrack writes after an update, field by field.",
+    "output.html": "The JSON lines --manifest and --events write, field by field.",
     "cmdguide.html": "A task-oriented guide to the httrack command line: scope,"
     " filters, limits, logins, proxies, updates and recipes.",
     "contact.html": "How to reach the HTTrack project, and who contributed to it.",

@@ -2350,7 +2350,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     ptr = mirror_next_link(opt, ptr, &numero_passe);
   } while(ptr < opt->lien_tot);
 
-  /* A cap can end the loop just after a transfer finished: finalize it. */
+  /* A cap can end the loop just after a transfer finished, so finalize it. */
   back_clean(opt, &cache, sback);
 
   /* Once more, for a worker that faulted after the loop's last check: the

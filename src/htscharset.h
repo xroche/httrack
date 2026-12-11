@@ -168,6 +168,12 @@ extern size_t hts_getUTF8SequenceLength(const char lead);
    UTF-8 become U+FFFD, so a legacy-charset URL still gives parseable JSON. */
 extern void hts_json_string(String *out, const char *s);
 
+/* Append ,"name":"value" to out, or nothing when value is NULL or empty. */
+void hts_json_field_string(String *out, const char *name, const char *value);
+
+/* Append ,"name":value to out. */
+void hts_json_field_number(String *out, const char *name, LLint value);
+
 /** WIN32 specific functions. **/
 #ifdef _WIN32
 /**

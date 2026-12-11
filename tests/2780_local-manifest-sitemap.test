@@ -23,28 +23,35 @@ EOF2
 local_server_start --root "$root"
 require_httrack
 
-out="${tmpdir}/crawl"
-manifest="${out}/hts-manifest.jsonl"
-local_crawl --log "${tmpdir}/log" --quiet --timeout=30 --manifest --sitemap \
-    -r3 -O "$out" "${BASEURL}/start.html"
-test -s "${out}/127.0.0.1_${SRV_PORT}/sitemapdir/pages.xml.gz" ||
-    fail_dump "pages.xml.gz not mirrored" "$manifest"
+# -p7 takes pages first, so the sitemap's own entry for the file runs first
+for mode in default -p7; do
+    out="${tmpdir}/crawl-${mode}"
+    manifest="${out}/hts-manifest.jsonl"
+    opts=()
+    [ "$mode" = default ] || opts=("$mode")
+    local_crawl --log "${tmpdir}/log-${mode}" --quiet --timeout=30 --manifest \
+        --sitemap -r3 ${opts[@]+"${opts[@]}"} -O "$out" "${BASEURL}/start.html"
+    test -s "${out}/127.0.0.1_${SRV_PORT}/sitemapdir/pages.xml.gz" ||
+        fail_dump "${mode}: pages.xml.gz not mirrored" "$manifest"
 
-got=$(
-    "$python" - "$(nativepath "$manifest")" "$BASEURL" <<'EOF2' | tr -d '\r'
+    got=$(
+        "$python" - "$(nativepath "$manifest")" <<'EOF2' | tr -d '\r'
 import json
 import sys
 
-path, base = sys.argv[1:3]
-with open(path, encoding="utf-8") as fp:
+with open(sys.argv[1], encoding="utf-8") as fp:
     entries = [json.loads(line) for line in fp]
 urls = [e["url"] for e in entries]
 assert len(urls) == len(set(urls)), "duplicate URL"
-for e in entries:
-    if e["url"].endswith("/sitemapdir/pages.xml.gz"):
-        print("pages.xml.gz path:", e.get("path"))
+for e in sorted(entries, key=lambda e: e["url"]):
+    for name in ("/sitemapdir/index.xml", "/sitemapdir/pages.xml.gz"):
+        if e["url"].endswith(name):
+            print(name, "path:", e.get("path"))
 EOF2
-) || fail_dump "manifest check failed" "$manifest"
-test "$got" == "pages.xml.gz path: 127.0.0.1_${SRV_PORT}/sitemapdir/pages.xml.gz" ||
-    fail_dump "unexpected manifest: ${got}" "$manifest"
+    ) || fail_dump "${mode}: manifest check failed" "$manifest"
+    # index.xml is read for its links and never saved, but still gets a line
+    test "$got" == "/sitemapdir/index.xml path: None
+/sitemapdir/pages.xml.gz path: 127.0.0.1_${SRV_PORT}/sitemapdir/pages.xml.gz" ||
+        fail_dump "${mode}: unexpected manifest: ${got}" "$manifest"
+done
 echo "manifest sitemap OK"

@@ -115,7 +115,7 @@ int hts_acceptlink(httrackp *opt, int ptr, const char *adr, const char *fil,
                    int *just_test_it) {
   int upper_refused = 0;
   hts_refusal why = HTS_REFUSAL_NONE;
-  char rule[HTS_FILTER_SLOT_SIZE];
+  char BIGSTK rule[HTS_FILTER_SLOT_SIZE];
   int forbidden_url = hts_acceptlink_(opt, ptr, adr, fil, tag, attribute,
                                       in_css_file, set_prio_to, just_test_it,
                                       &upper_refused, &why, HTS_BUF(rule));
@@ -939,6 +939,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
         upper_refused = 0;
         question = 0;
         *why_out = HTS_REFUSAL_ROBOTS;
+        rule.p[0] = '\0';
         hts_log_print(opt, LOG_DEBUG,
                       "(robots.txt) forbidden link: link %s at %s%s", l,
                       adr_nologin(opt, adr), fil);
@@ -1058,6 +1059,7 @@ int hts_acceptmime(httrackp * opt, int ptr,
   const char *mdepth = "";
   int jokDepth = 0;
   int jok = 0;
+  hts_refusal why = HTS_REFUSAL_MIME;
 
   /* Authorized ? */
   jok = fa_strjoker(HTS_JOKER_MIME, _FILTERS, *_FILTERS_PTR, mime, NULL, NULL,
@@ -1082,27 +1084,15 @@ int hts_acceptmime(httrackp * opt, int ptr,
       RUN_CALLBACK4(opt, check_mime, adr, fil, mime, forbidden_url);
     if (test_url != -1) {
       if (test_url == 1 && forbidden_url != 1)
-        mdepth = NULL; /* the callback's verdict, not a rule's */
+        why = HTS_REFUSAL_CALLBACK;
       forbidden_url = test_url;
     }
   }
-  if (forbidden_url == 1) {
-    int from = ptr;
-
-    /* a transfer names no page: take the queued link's, and leave a type
-       probe to the parser, which checks it again */
-    if (from <= 0) {
-      const int link = opt->hash != NULL ? hash_read(opt->hash, adr, fil,
-                                                     HASH_STRUCT_ADR_PATH)
-                                         : -1;
-
-      from = link > 0 ? heap_at(opt, link)->precedent : link;
-    }
-    if (from >= 0)
-      hts_events_refused(
-          opt, from, adr, fil,
-          mdepth != NULL ? HTS_REFUSAL_MIME : HTS_REFUSAL_CALLBACK, mdepth);
-  }
+  /* ptr 0 is a transfer: the parser checks the same link again, with its page
+   */
+  if (forbidden_url == 1 && ptr > 0)
+    hts_events_refused(opt, ptr, adr, fil, why,
+                       why == HTS_REFUSAL_MIME ? mdepth : NULL);
   return forbidden_url;
 #undef _FILTERS
 #undef _FILTERS_PTR

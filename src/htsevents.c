@@ -37,7 +37,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsio.h"
 #include "htslib.h"
 #include "htssafe.h"
-#include "coucal.h"
+#include "coucal/coucal.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -80,28 +80,6 @@ void hts_events_free(hts_events **ev) {
   freet(*ev);
 }
 
-static void json_key(String *out, const char *name) {
-  StringAddchar(*out, ',');
-  hts_json_string(out, name);
-  StringAddchar(*out, ':');
-}
-
-static void json_string_field(String *out, const char *name,
-                              const char *value) {
-  if (value == NULL || value[0] == '\0')
-    return;
-  json_key(out, name);
-  hts_json_string(out, value);
-}
-
-static void json_number(String *out, const char *name, LLint value) {
-  char num[32];
-
-  snprintf(num, sizeof(num), LLintP, value);
-  json_key(out, name);
-  StringCat(*out, num);
-}
-
 /* Start a line of `event` with the next sequence number. */
 static void line_start(hts_events *ev, String *out, const char *event) {
   char num[16];
@@ -110,12 +88,12 @@ static void line_start(hts_events *ev, String *out, const char *event) {
   snprintf(num, sizeof(num), "%d", HTS_EVENTS_SCHEMA);
   StringCat(*out, "{\"v\":");
   StringCat(*out, num);
-  json_number(out, "seq", ++ev->seq);
-  json_string_field(out, "event", event);
+  hts_json_field_number(out, "seq", ++ev->seq);
+  hts_json_field_string(out, "event", event);
 }
 
-hts_boolean hts_events_refusal(hts_events *ev, const hts_refused_link *e,
-                               String *line) {
+hts_boolean hts_events_add(hts_events *ev, const hts_refused_link *e,
+                           String *line) {
   ev->refusals++;
   ev->reasons[(unsigned) e->why < HTS_REFUSAL_COUNT ? e->why
                                                     : HTS_REFUSAL_NONE]++;
@@ -129,10 +107,10 @@ hts_boolean hts_events_refusal(hts_events *ev, const hts_refused_link *e,
   }
   coucal_write(ev->counts, e->url, 1);
   line_start(ev, line, "refused");
-  json_string_field(line, "url", e->url);
-  json_string_field(line, "reason", hts_refusal_name(e->why));
-  json_string_field(line, "rule", e->rule);
-  json_string_field(line, "referrer", e->referrer);
+  hts_json_field_string(line, "url", e->url);
+  hts_json_field_string(line, "reason", hts_refusal_name(e->why));
+  hts_json_field_string(line, "rule", e->rule);
+  hts_json_field_string(line, "referrer", e->referrer);
   StringCat(*line, "}\n");
   return HTS_TRUE;
 }
@@ -145,6 +123,7 @@ static hts_boolean ranks_before(const coucal_item *a, const coucal_item *b) {
 }
 
 void hts_events_summary(hts_events *ev, String *line) {
+  /* points into the table, which nothing changes until the line is built */
   const coucal_item *top[HTS_EVENTS_TOP];
   size_t ntop = 0;
   size_t i;
@@ -152,7 +131,7 @@ void hts_events_summary(hts_events *ev, String *line) {
   struct_coucal_enum it = coucal_enum_new(ev->counts);
   const coucal_item *item;
 
-  /* keep the most refused, by insertion into a short sorted list */
+  /* a full list drops its last entry to make room */
   while ((item = coucal_enum_next(&it)) != NULL) {
     size_t at;
 
@@ -166,11 +145,10 @@ void hts_events_summary(hts_events *ev, String *line) {
   }
 
   line_start(ev, line, "summary");
-  json_number(line, "refusals", ev->refusals);
-  json_number(line, "urls", (LLint) coucal_nitems(ev->counts));
-  json_number(line, "over_cap", ev->over_cap);
-  json_key(line, "reasons");
-  StringAddchar(*line, '{');
+  hts_json_field_number(line, "refusals", ev->refusals);
+  hts_json_field_number(line, "urls", (LLint) coucal_nitems(ev->counts));
+  hts_json_field_number(line, "over_cap", ev->over_cap);
+  StringCat(*line, ",\"reasons\":{");
   for (first = HTS_TRUE, i = HTS_REFUSAL_NONE + 1; i < HTS_REFUSAL_COUNT; i++) {
     char num[32];
 
@@ -184,21 +162,19 @@ void hts_events_summary(hts_events *ev, String *line) {
     StringCat(*line, num);
   }
   StringCat(*line, "}");
-  json_key(line, "top");
-  StringAddchar(*line, '[');
+  StringCat(*line, ",\"top\":[");
   for (i = 0; i < ntop; i++) {
     if (i != 0)
       StringAddchar(*line, ',');
     StringCat(*line, "{\"url\":");
     hts_json_string(line, (const char *) top[i]->name);
-    json_number(line, "count", (LLint) top[i]->value.intg);
+    hts_json_field_number(line, "count", (LLint) top[i]->value.intg);
     StringAddchar(*line, '}');
   }
   StringCat(*line, "]}\n");
 }
 
-/* Return the state of opt, opening the file on first use, or NULL when it
-   cannot be written. */
+/* Return the open state of opt, or NULL when its file cannot be written. */
 static hts_events *events_open(httrackp *opt) {
   hts_events *ev = (hts_events *) opt->events_state;
   char BIGSTK path[HTS_URLMAXSIZE * 2];
@@ -209,7 +185,7 @@ static hts_events *events_open(httrackp *opt) {
   }
   if (ev->fp != NULL || ev->failed)
     return ev->fp != NULL ? ev : NULL;
-  /* too long a path fails the open below, which reports it */
+  /* a path too long to join fails the open below, which reports it */
   if (!hts_fpath_join(HTS_BUF(path), StringBuff(opt->path_log),
                       HTS_EVENTS_FILE))
     path[0] = '\0';
@@ -234,7 +210,7 @@ static void events_write(httrackp *opt, hts_events *ev, const String *line) {
   }
 }
 
-void hts_events_refused(httrackp *opt, int ptr, const char *adr,
+void hts_events_refused(httrackp *opt, int found_on, const char *adr,
                         const char *fil, hts_refusal why, const char *rule) {
   hts_events *ev;
   hts_refused_link e;
@@ -254,12 +230,12 @@ void hts_events_refused(httrackp *opt, int ptr, const char *adr,
   e.why = why;
   e.rule = rule;
   /* link 0 is the synthetic parent of the start URLs */
-  if (ptr > 0 && ptr < opt->lien_tot && heap_at(opt, ptr) != NULL) {
-    hts_link_url_nologin(heap_adr(opt, ptr), heap_fil(opt, ptr),
+  if (found_on > 0) {
+    hts_link_url_nologin(heap_adr(opt, found_on), heap_fil(opt, found_on),
                          HTS_BUF(referrer));
     e.referrer = referrer;
   }
-  if (hts_events_refusal(ev, &e, &line))
+  if (hts_events_add(ev, &e, &line))
     events_write(opt, ev, &line);
   StringFree(line);
 }

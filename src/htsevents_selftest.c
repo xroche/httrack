@@ -55,7 +55,7 @@ static int st_events_lines(httrackp *opt, int argc, char **argv) {
     e.why = (hts_refusal) atoi(argv[i + 1]);
     e.rule = e.why == HTS_REFUSAL_FILTER ? "-*.zip" : NULL;
     e.referrer = "http://example.com/";
-    if (hts_events_refusal(ev, &e, &line))
+    if (hts_events_add(ev, &e, &line))
       fputs(StringBuff(line), stdout);
   }
   hts_events_summary(ev, &line);

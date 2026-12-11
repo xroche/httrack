@@ -26,11 +26,12 @@ assert_selftest '0 none
 # A repeat is counted, not listed. Past the cap of 2, new URLs are only counted.
 assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/x.zip","reason":"filter","rule":"-*.zip","referrer":"http://example.com/"}
 {"v":1,"seq":2,"event":"refused","url":"http://a/q\"é","reason":"upper","referrer":"http://example.com/"}
-{"v":1,"seq":3,"event":"summary","refusals":6,"urls":2,"over_cap":2,"reasons":{"upper":2,"other_host":1,"filter":2,"robots":1},"top":[{"url":"http://a/q\"é","count":2},{"url":"http://a/x.zip","count":2}]}' \
+{"v":1,"seq":3,"event":"summary","refusals":7,"urls":2,"over_cap":3,"reasons":{"upper":2,"other_host":2,"filter":2,"robots":1},"top":[{"url":"http://a/q\"é","count":2},{"url":"http://a/x.zip","count":2}]}' \
     events-lines 2 http://a/x.zip 9 'http://a/q"é' 4 http://a/over 5 \
-    http://a/x.zip 9 http://a/over2 11 'http://a/q"é' 4
+    http://a/x.zip 9 http://a/over2 11 'http://a/q"é' 4 http://a/over 5
 
-# The top lists 10 URLs, most refused first, then by URL; a single refusal never.
+# The top lists 10 URLs, most refused first, then by URL. A URL refused once is
+# never listed.
 args=()
 for i in 0 1 2 3 4 5 6 7 8 9 10 11; do
     for _ in $(seq $((i % 4 + 2))); do
@@ -44,6 +45,32 @@ case $top in
 *"$want") ;;
 *) fail "unexpected top: ${top}" ;;
 esac
+
+# Among 100 URLs refused twice, the top keeps the 10 refused 3 to 12 times.
+args=()
+for i in $(seq 100); do
+    args+=("http://a/lo$i" 5 "http://a/lo$i" 5)
+    if [ $((i % 10)) -eq 0 ]; then
+        for _ in $(seq $((i / 10 + 2))); do
+            args+=("http://a/hi$((i / 10 + 2))" 5)
+        done
+    fi
+done
+top=$(httrack "-#test=events-lines" 1000 "${args[@]}" | tail -n 1 | tr -d '\r')
+want='"top":['
+for n in 12 11 10 9 8 7 6 5 4 3; do
+    want+="{\"url\":\"http://a/hi$n\",\"count\":$n},"
+done
+want="${want%,}]}"
+case $top in
+*"$want") ;;
+*) fail "unexpected top: ${top}" ;;
+esac
+
+# A control byte and a byte that is not UTF-8 still give valid JSON.
+assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/\u0001\ufffd","reason":"upper","referrer":"http://example.com/"}
+{"v":1,"seq":2,"event":"summary","refusals":1,"urls":1,"over_cap":0,"reasons":{"upper":1},"top":[]}' \
+    events-lines 10 $'http://a/\x01\xff' 4
 
 # An empty set still writes its summary.
 assert_selftest '{"v":1,"seq":1,"event":"summary","refusals":0,"urls":0,"over_cap":0,"reasons":{},"top":[]}' events-lines 10000

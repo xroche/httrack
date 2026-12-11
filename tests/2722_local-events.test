@@ -21,6 +21,7 @@ cat >"${root}/m/index.html" <<'EOF2'
 <a href="page.html">page</a> <a href="../up.html">up</a>
 <a href="file.zip">zip</a> <img src="pic.gif">
 <a href="http://events.invalid/out.html">out</a>
+<a href="/sitemap.xml">sitemap</a>
 </body></html>
 EOF2
 printf '<html><a href="file.zip">zip</a> <a href="../up.html">up</a></html>\n' \
@@ -32,7 +33,10 @@ printf '<html>up</html>\n' >"${root}/up.html"
 local_server_start --root "$root"
 require_httrack
 
-common=(--quiet --timeout=30 "${BASEURL}/m/index.html" '-*.zip' '-mime:image/gif')
+# -r2 refuses the links of page.html by depth; this agent's robots.txt forbids
+# /sitemap.xml
+common=(--quiet --timeout=30 -r2 -F 'Mozilla denysitemap' "${BASEURL}/m/index.html"
+    '-*.zip' '-mime:image/gif')
 
 local_crawl --log "${tmpdir}/log0" -O "${tmpdir}/plain" "${common[@]}"
 test ! -e "${tmpdir}/plain/hts-events.jsonl" || fail "events written without --events"
@@ -81,10 +85,11 @@ test "$got" == "$(
     cat <<'EOF2'
 /m/file.zip filter -*.zip True
 /m/pic.gif mime -mime:image/gif True
+/sitemap.xml robots - True
 /up.html upper - True
 http://events.invalid/out.html other_host - True
-refusals: 6 urls: 4 over_cap: 0
-reasons: [('filter', 2), ('mime', 1), ('other_host', 1), ('upper', 2)]
+refusals: 7 urls: 5 over_cap: 0
+reasons: [('depth', 2), ('filter', 1), ('mime', 1), ('other_host', 1), ('robots', 1), ('upper', 1)]
 top: [('/m/file.zip', 2), ('/up.html', 2)]
 EOF2
 )" || fail_dump "unexpected events: ${got}" "$events"
