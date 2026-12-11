@@ -755,6 +755,8 @@ class Handler(SimpleHTTPRequestHandler):
     # ... and one whose probe fails, with a body past the 1070 bytes that
     # issue #769's over-read needed.
     ERROR_ROBOTS_UA = "errorrobots"
+    # A crawl whose User-Agent holds this gets sitemapdir/pages.xml.gz cut short.
+    CUT_SITEMAP_UA = "cutsitemap"
     # ... and "robotsblobNNNN", which sizes the Disallow list so the engine's
     # stored rules come to exactly NNNN bytes, /secret/ last (#1286).
     BLOB_ROBOTS_RE = re.compile(r"robotsblob(\d+)")
@@ -877,7 +879,23 @@ class Handler(SimpleHTTPRequestHandler):
             f"<url><loc>http://{host}/sitemapdir/orphan2.html</loc></url>"
             "</urlset>\n"
         ).encode()
-        self.send_raw(gzip.compress(xml), "application/x-gzip")
+        if self.CUT_SITEMAP_UA not in (self.headers.get("User-Agent") or ""):
+            self.send_raw(gzip.compress(xml), "application/x-gzip")
+            return
+        # Announce the whole body, send half of it, then hang up. The padding
+        # keeps orphan1.html, listed first, inside the half that arrives.
+        pad = "".join(
+            "<url><loc>http://sitemap-offhost.invalid/%s</loc></url>"
+            % hashlib.sha1(b"%d" % i).hexdigest()
+            for i in range(500)
+        )
+        body = gzip.compress(xml.replace(b"</urlset>", pad.encode() + b"</urlset>"))
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-gzip")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body[: len(body) // 2])
+        self.close_connection = True
 
     def route_sitemap_start(self):
         self.send_html("\tNothing links to the sitemap pages.")

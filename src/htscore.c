@@ -1313,9 +1313,12 @@ static void mirror_sitemap_ingest(httrackp *opt, int ptr,
   smstr.url_host = heap_adr(opt, ptr);
   smstr.url_file = heap_fil(opt, ptr);
   smstr.mime = r->contenttype;
-  /* A link that a page queued first was saved straight to disk. */
-  if (r->adr == NULL && heap_sav(opt, ptr)[0] != '\0' && r->size > 0 &&
-      r->size <= HTS_SITEMAP_MAX_BYTES) {
+  /* A link that a page queued first was saved straight to disk. The size
+     check bounds the read by the cap. */
+  if (r->adr == NULL && HTTP_IS_OK(r->statuscode) &&
+      heap_sav(opt, ptr)[0] != '\0' && r->size > 0 &&
+      r->size <= HTS_SITEMAP_MAX_BYTES &&
+      fsize_utf8(heap_sav(opt, ptr)) == r->size) {
     LLint size = 0;
     char *body = readfile2_inmem(heap_sav(opt, ptr), &size);
 
