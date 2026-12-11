@@ -47,4 +47,36 @@ EOF2
 /diskfull/stall.bin 1 ('Mirror Size Limit', None)" ||
         fail_dump "run ${run}: unexpected manifest: ${got}" "$manifest"
 done
+# Pages fetched but not yet parsed when -E fires are never saved, so their
+# lines must carry the stop, not a bare 200. The filter lets stall.bin hold
+# the queue while the pages arrive.
+mkdir -p "${root}/h"
+{
+    printf '<html><body><a href="../diskfull/stall.bin">s</a>'
+    for n in $(seq 12); do printf '<a href="p%s.html">p</a>' "$n"; done
+    printf '</body></html>\n'
+} >"${root}/h/index.html"
+for n in $(seq 12); do
+    printf '<html><body>p%s</body></html>\n' "$n" >"${root}/h/p${n}.html"
+done
+out="${tmpdir}/crawl-pages"
+local_crawl --log "${tmpdir}/log-pages" --quiet --timeout=30 --manifest \
+    -c8 -E4 -O "$out" "${BASEURL}/h/index.html" "+${BASEURL#*://}/*" || true
+bad=$(
+    "$python" - "$(nativepath "$out")" <<'EOF2' | tr -d '\r'
+import json
+import os
+import sys
+
+out = sys.argv[1]
+with open(os.path.join(out, "hts-manifest.jsonl"), encoding="utf-8") as fp:
+    for e in map(json.loads, fp):
+        if e["url"].endswith(".html") and "error" not in e:
+            if not os.path.isfile(os.path.join(out, e.get("path", "-"))):
+                print(e["url"])
+EOF2
+) || fail_dump "pages: manifest check failed" "${out}/hts-manifest.jsonl"
+test -z "$bad" || fail_dump "pages: lines without an error or a file: ${bad}" \
+    "${out}/hts-manifest.jsonl"
+
 echo "manifest maxsize cut OK"

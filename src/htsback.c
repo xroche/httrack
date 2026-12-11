@@ -3617,15 +3617,23 @@ static hts_boolean slot_can_be_finalized(httrackp *opt, const lien_back *back) {
         || hash_read(opt->hash, back->url_sav, NULL, HASH_STRUCT_FILENAME) >= 0);
 }
 
-/* Record r, for a slot the crawl never took, if the heap knows its URL. */
+/* Record a slot the crawl never took, if the heap knows its URL. A slot
+   back_clean() could not save, such as a page still in memory, is recorded as
+   stopped. */
 static void back_manifest_leftover(httrackp *opt, const lien_back *back,
-                                   const htsblk *r,
-                                   const hts_boolean cancelled) {
+                                   hts_boolean cancelled) {
+  /* by address: a sitemap entry has no saved name */
   const int index =
       hash_read(opt->hash, back->url_adr, back->url_fil, HASH_STRUCT_ADR_PATH);
+  htsblk r = back->r;
 
-  if (!back->testmode && index >= 0)
-    hts_manifest_record(opt, index, r, cancelled);
+  if (back->testmode || index < 0)
+    return;
+  if (back_status(back) != STATUS_READY || !slot_can_be_finalized(opt, back)) {
+    back_mark_stopped(opt, &r);
+    cancelled = back_user_stopped(opt);
+  }
+  hts_manifest_record(opt, index, &r, cancelled);
 }
 
 /* See htsback.h. */
@@ -3637,14 +3645,8 @@ void back_manifest_leftovers(httrackp *opt, struct_back *sback) {
   BACK_FOR_EACH_BUSY(sback, i) {
     const lien_back *const back = &sback->lnk[i];
 
-    if (back_status(back) == STATUS_READY) {
-      back_manifest_leftover(opt, back, &back->r, sback->cancelled[i]);
-    } else if (back_is_live(back_status(back))) {
-      htsblk cut = back->r;
-
-      back_stop_status(opt, &cut);
-      back_manifest_leftover(opt, back, &cut, back_user_stopped(opt));
-    }
+    if (back_status(back) == STATUS_READY || back_is_live(back_status(back)))
+      back_manifest_leftover(opt, back, sback->cancelled[i]);
   }
   if (sback->ready != NULL) {
     struct_coucal_enum e = coucal_enum_new(sback->ready);
@@ -3659,7 +3661,7 @@ void back_manifest_leftovers(httrackp *opt, struct_back *sback) {
                                 : NULL;
 
       if (itemback != NULL) {
-        back_manifest_leftover(opt, itemback, &itemback->r, spooled->cancelled);
+        back_manifest_leftover(opt, itemback, spooled->cancelled);
         back_clear_entry(itemback);
         freet(itemback);
       }
@@ -5786,9 +5788,9 @@ static const char *back_stop_msg(const httrackp *opt) {
 }
 
 /* See htsback.h. */
-void back_stop_status(const httrackp *opt, htsblk *r) {
+void back_mark_stopped(const httrackp *opt, htsblk *r) {
   r->statuscode = STATUSCODE_INVALID;
-  strcpybuff(r->msg, back_stop_msg(opt));
+  htsblk_failf(r, "%s", back_stop_msg(opt));
 }
 
 /* Fail slot p, not yet started, because the run is stopping. */
