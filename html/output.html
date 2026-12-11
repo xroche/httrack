@@ -81,8 +81,10 @@ without a new version, so a reader must ignore fields it does not know.</p>
 
 <p>With <tt>--manifest</tt> (<tt>-@M</tt>), HTTrack writes one line for each
 URL it fetched or tried to fetch, in the order the transfers ended. A URL has
-one line, which describes its last attempt. A sitemap that HTTrack reads for its
-links but does not save gets its line when the crawl ends.</p>
+one line. When the URL was saved, the line describes the transfer that saved it,
+else its last attempt. A URL that no transfer saved, such as a sitemap read only
+for its links, may get its line when the crawl ends, after the other
+lines.</p>
 
 <ul>
 <li><tt>url</tt>: the URL, with any password replaced by <tt>***</tt>.</li>
@@ -113,8 +115,9 @@ it refuses a URL, and a summary line when the crawl ends. Each line has a
 
 <p>A refusal is a decision about one link where it was found. The same URL can
 still be mirrored when another page links to it, for example from a shallower
-depth, so check the manifest to know what was saved. A URL is listed once.
-After 10,000 URLs, new URLs are only counted.</p>
+depth, so check the manifest to know what was saved. A URL gets one
+<tt>refused</tt> line, however often it is refused. After 10,000 URLs, new URLs
+are only counted.</p>
 
 <p>A <tt>refused</tt> line has these fields:</p>
 <ul>
@@ -142,10 +145,11 @@ it.</li>
 <tt>-l</tt>.</li>
 <li><tt>too_long</tt>: the URL is too long to save.</li>
 <li><tt>filter</tt>: a filter refused it.</li>
-<li><tt>no_rule</tt>: no rule decides, and HTTrack asks nobody.</li>
+<li><tt>no_rule</tt>: no rule decides, and nobody is asked because
+<tt>-%W</tt> is not set.</li>
 <li><tt>robots</tt>: robots.txt forbids it.</li>
-<li><tt>wizard</tt>: the user refused it when asked.</li>
-<li><tt>callback</tt>: a <tt>check-link</tt> or <tt>check-mime</tt> callback
+<li><tt>wizard</tt>: the front end refused it when asked.</li>
+<li><tt>callback</tt>: a <tt>check_link</tt> or <tt>check_mime</tt> callback
 refused it.</li>
 <li><tt>mime</tt>: a <tt>-mime:</tt> filter refused its type.</li>
 </ul>
@@ -162,6 +166,10 @@ each with its <tt>count</tt>.</li>
 </ul>
 
 <h2 id="example">Example</h2>
+
+<pre>
+{"v":1,"url":"http://example.com/m/index.html","status":200,"path":"example.com/m/index.html","size":312,"mime":"text/html","hash":"sha256:5f2b...","title":"Home","time":"2026-12-11T14:00:00Z"}
+</pre>
 
 <pre>
 {"v":1,"seq":1,"event":"refused","url":"http://example.com/up.html","reason":"upper","referrer":"http://example.com/m/index.html"}

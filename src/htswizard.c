@@ -1088,11 +1088,20 @@ int hts_acceptmime(httrackp * opt, int ptr,
       forbidden_url = test_url;
     }
   }
-  /* ptr 0 is a transfer: the parser checks the same link again, with its page
-   */
-  if (forbidden_url == 1 && ptr > 0)
-    hts_events_refused(opt, ptr, adr, fil, why,
-                       why == HTS_REFUSAL_MIME ? mdepth : NULL);
+  if (forbidden_url == 1 && opt->events) {
+    int found_on = ptr;
+
+    /* a transfer names the queued link's page; a type probe is not queued
+       yet, and the parser reports it */
+    if (ptr < 0) {
+      const int link = hash_read(opt->hash, adr, fil, HASH_STRUCT_ADR_PATH);
+
+      found_on = link >= 0 ? heap_at(opt, link)->precedent : -1;
+    }
+    if (found_on >= 0)
+      hts_events_refused(opt, found_on, adr, fil, why,
+                         why == HTS_REFUSAL_MIME ? mdepth : NULL);
+  }
   return forbidden_url;
 #undef _FILTERS
 #undef _FILTERS_PTR

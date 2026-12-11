@@ -84,7 +84,7 @@ typedef struct hts_refused_link {
   const char *referrer; /* URL of the page that linked to it, no login */
 } hts_refused_link;
 
-/* The refused URLs seen so far, each listed once, with their counts. */
+/* Holds the refused URLs seen so far, each listed once, with its count. */
 typedef struct hts_events hts_events;
 
 /* A new, empty set that lists at most `max_urls` distinct URLs. */

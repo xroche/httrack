@@ -302,6 +302,7 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
                          hts_boolean cancelled) {
   const lien_url *link;
   int last;
+  hts_boolean superseded;
   hts_manifest *m;
   hts_manifest_entry e;
   manifest_strings BIGSTK str;
@@ -314,16 +315,14 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
       link->fil == NULL || link->adr[0] == '\0' || link->fil[0] == '\0' ||
       strcmp(link->fil, "/robots.txt") == 0) /* the engine's, never saved */
     return;
-  /* a retry queued the URL again under the same name, so only its last
-     attempt gets a line */
+  /* a retry queued the URL again under the same name */
   last = hash_read(opt->hash, link->adr, link->fil, HASH_STRUCT_ADR_PATH);
-  if (last > index && strcmp(heap_sav(opt, last), link->sav) == 0)
-    return;
+  superseded = last > index && strcmp(heap_sav(opt, last), link->sav) == 0;
   m = manifest_open(opt);
   if (m == NULL)
     return;
 
-  /* a sitemap may queue a URL a page already queued, so the first line wins */
+  /* a URL keeps its first written line */
   hts_link_url_nologin(link->adr, link->fil, HTS_BUF(str.url));
   if (coucal_exists(m->written, str.url))
     return;
@@ -340,8 +339,7 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
   } else if (!HTTP_IS_OK(r->statuscode)) {
     e.error = r->msg;
     e.location = r->location;
-  } else if (link->sav != NULL && link->sav[0] != '\0' &&
-             fexist_utf8(link->sav)) {
+  } else if (link->sav[0] != '\0' && fexist_utf8(link->sav)) {
     describe_file(opt, link->sav, r, &e, &str);
   }
   if (link->precedent > 0 && link->precedent < opt->lien_tot) {
@@ -354,13 +352,15 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
   }
 
   hts_manifest_line(&e, &line);
-  /* the sitemap's own entry saves nothing: an entry that saves the file
-     replaces its line, and close writes it otherwise */
-  if (link->sav[0] == '\0') {
-    coucal_write_pvoid(m->held, str.url, strdupt(StringBuff(line)));
+  /* a line that a retry or a saving entry may replace waits until close */
+  if (superseded || link->sav[0] == '\0') {
+    char *const held = strdupt(StringBuff(line));
+
+    if (held != NULL)
+      coucal_write_pvoid(m->held, str.url, held);
   } else {
     coucal_write(m->written, str.url, 0);
-    (void) !coucal_remove(m->held, str.url); /* absent when none was held */
+    (void) !coucal_remove(m->held, str.url); /* nothing may be held */
     manifest_write(opt, m, StringBuff(line), StringLength(line));
   }
   StringFree(line);

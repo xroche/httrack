@@ -123,7 +123,7 @@ static hts_boolean ranks_before(const coucal_item *a, const coucal_item *b) {
 }
 
 void hts_events_summary(hts_events *ev, String *line) {
-  /* points into the table, which nothing changes until the line is built */
+  /* valid because the table is not modified below */
   const coucal_item *top[HTS_EVENTS_TOP];
   size_t ntop = 0;
   size_t i;
@@ -131,7 +131,7 @@ void hts_events_summary(hts_events *ev, String *line) {
   struct_coucal_enum it = coucal_enum_new(ev->counts);
   const coucal_item *item;
 
-  /* a full list drops its last entry to make room */
+  /* sorted insertion: a full list drops its last entry */
   while ((item = coucal_enum_next(&it)) != NULL) {
     size_t at;
 

@@ -133,6 +133,9 @@ int hts_acceptlink(httrackp *opt, int ptr, const char *adr, const char *fil,
                    int *just_test_it);
 HTS_CHECK_RESULT int hts_testlinksize(httrackp *opt, const char *adr,
                                       const char *fil, LLint size);
+/* Should the -mime: filters refuse `mime`? `ptr` is the page the link was found
+   on, or -1 for a transfer. Returns 1 to refuse, 0 to accept, -1 for no rule.
+ */
 int hts_acceptmime(httrackp * opt, int ptr,
                    const char *adr, const char *fil, const char *mime);
 #endif
