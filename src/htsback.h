@@ -134,6 +134,12 @@ HTS_CHECK_RESULT hts_boolean back_busy_consistent(const struct_back *sback,
 HTS_CHECK_RESULT int back_searchlive(httrackp *opt, struct_back *sback,
                                      const char *search_addr);
 void back_clean(httrackp *opt, cache_back *cache, struct_back *sback);
+/* Give a --manifest line to each slot a stopped mirror never took, such as a
+   transfer a cap cut short. Crawl thread only, after the loop. */
+void back_manifest_leftovers(httrackp *opt, struct_back *sback);
+/* Mark r failed because the run is stopping, with the cap or the user as its
+   message. The status is fatal, so no retry follows. */
+void back_stop_status(const httrackp *opt, htsblk *r);
 void back_wait(struct_back *sback, httrackp *opt, cache_back *cache,
                TStamp stat_timestart);
 void back_copy_static(const lien_back * src, lien_back * dst);

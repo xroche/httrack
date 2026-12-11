@@ -2352,6 +2352,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
   /* A cap can end the loop just after a transfer finished, so finalize it. */
   back_clean(opt, &cache, sback);
+  back_manifest_leftovers(opt, sback);
 
   /* Once more, for a worker that faulted after the loop's last check: the
      verdict below and the exit status both read exit_xh. */
