@@ -42,6 +42,7 @@ Please visit our Website: http://www.httrack.com
 #include "htssitemap.h"
 #include "htswarc.h"
 #include "htschanges.h"
+#include "htsmanifest.h"
 #include "htssinglefile.h"
 
 /* specific definitions */
@@ -2336,6 +2337,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       }
 
     } // if !error
+    hts_manifest_record(opt, ptr, &r, cancelled);
 
   jump_if_done:
     // libérer les liens
@@ -2447,6 +2449,7 @@ cleanup:
     hts_changes_close_opt(opt);
   else
     hts_changes_free_opt(opt);
+  hts_manifest_close_opt(opt);
   hts_sitemap_free(opt);
   url_savename_refnames_free(opt);
   hts_security_caps_flush(opt); /* the log closes after we return */

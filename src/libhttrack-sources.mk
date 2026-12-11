@@ -32,6 +32,7 @@ LIBHTTRACK_SOURCES = \
 	htsindex.c \
 	htslib.c \
 	htslines.c \
+	htsmanifest.c \
 	htsmd5.c \
 	htsmhtml.c \
 	htsmime.c \
@@ -84,6 +85,7 @@ LIBHTTRACK_SELFTEST_SOURCES = \
 	htsio_selftest.c \
 	htslib_selftest.c \
 	htslines_selftest.c \
+	htsmanifest_selftest.c \
 	htsmime_selftest.c \
 	htsname_selftest.c \
 	htsnet_selftest.c \

@@ -1,0 +1,114 @@
+#!/bin/bash
+# --manifest writes one JSON line per fetched file, background saves included.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_manifest.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "${root}/m"
+cat >"${root}/m/index.html" <<'EOF'
+<html><head><TITLE lang="en">
+  Home &amp; start
+</title></head><body>
+<a href="page.html">page</a> <img src="pic.gif">
+<a href="missing.html">missing</a>
+<a href="http://manifest.invalid/out.html">out</a>
+</body></html>
+EOF
+printf '<html><head><meta charset="iso-8859-1"><title>Caf\351</title></head></html>\n' \
+    >"${root}/m/page.html"
+printf 'GIF89a\001\000\001\000\000\000\000;' >"${root}/m/pic.gif"
+
+local_server_start --root "$root"
+require_httrack
+
+# flaky.bin is truncated on odd fetches, so each crawl retries it once
+common=(--quiet --disable-security-limits --timeout=30 --retries=2)
+urls=("${BASEURL}/m/index.html" "${BASEURL}/changes/flaky.bin")
+
+# control: no option, no file
+local_crawl --log "${tmpdir}/log0" "${common[@]}" -O "${tmpdir}/plain" "${urls[@]}"
+test ! -e "${tmpdir}/plain/hts-manifest.jsonl" || fail "manifest written without --manifest"
+
+out="${tmpdir}/crawl"
+manifest="${out}/hts-manifest.jsonl"
+host="127.0.0.1_$SRV_PORT"
+
+# check PASS: print labelled facts about the manifest of crawl PASS
+check() {
+    # tr: python prints CRLF on Windows
+    "$python" - "$(nativepath "$manifest")" "$(nativepath "$out")" "$BASEURL" \
+        "$host" "${HTTPS_SUPPORT:-yes}" <<'EOF' | tr -d '\r'
+import hashlib
+import json
+import os
+import sys
+
+sys.stdout.reconfigure(encoding="utf-8")  # Windows prints cp1252
+path, mirror, base, host, https = sys.argv[1:6]
+with open(path, encoding="utf-8") as fp:
+    entries = [json.loads(line) for line in fp]
+by_url = {}
+for e in entries:
+    assert e["v"] == 1, e
+    assert e["url"] not in by_url, "duplicate " + e["url"]
+    by_url[e["url"]] = e
+    if "path" in e:
+        data = open(os.path.join(mirror, e["path"]), "rb").read()
+        assert e["size"] == len(data), e
+        if https == "no":
+            assert "hash" not in e, e
+        else:
+            assert e["hash"] == "sha256:" + hashlib.sha256(data).hexdigest(), e
+index = base + "/m/index.html"
+print("urls:", " ".join(sorted(u[len(base):] for u in by_url)))
+for name in ("index.html", "page.html", "pic.gif"):
+    e = by_url[base + "/m/" + name]
+    print(name, "path:", e["path"] == host + "/m/" + name,
+          "title:", e.get("title"), "mime:", e["mime"],
+          "from index:", e.get("referrer") == index,
+          "unchanged:", e.get("unchanged", False))
+miss = by_url[base + "/m/missing.html"]
+flaky = by_url[base + "/changes/flaky.bin"]
+print("flaky.bin status:", flaky["status"], "path:", "path" in flaky)
+print("missing.html status:", miss["status"], "error:", miss["error"],
+      "path:", "path" in miss, "from index:", miss["referrer"] == index)
+EOF
+}
+
+local_crawl --log "${tmpdir}/log1" "${common[@]}" --manifest -O "$out" "${urls[@]}"
+got=$(check) || fail_dump "manifest check failed" "$manifest"
+test "$got" == "$(
+    cat <<'EOF'
+urls: /changes/flaky.bin /m/index.html /m/missing.html /m/page.html /m/pic.gif
+index.html path: True title: Home & start mime: text/html from index: False unchanged: False
+page.html path: True title: Café mime: text/html from index: True unchanged: False
+pic.gif path: True title: None mime: image/gif from index: True unchanged: False
+flaky.bin status: 200 path: True
+missing.html status: 404 error: File not found path: False from index: True
+EOF
+)" || fail_dump "unexpected first manifest: ${got}" "$manifest"
+
+# the update run replaces the manifest, and the server answers 304
+local_crawl --log "${tmpdir}/log2" "${common[@]}" --manifest --update -O "$out" "${urls[@]}"
+got=$(check) || fail_dump "manifest check failed" "$manifest"
+test "$got" == "$(
+    cat <<'EOF'
+urls: /changes/flaky.bin /m/index.html /m/missing.html /m/page.html /m/pic.gif
+index.html path: True title: Home & start mime: text/html from index: False unchanged: True
+page.html path: True title: Café mime: text/html from index: True unchanged: True
+pic.gif path: True title: None mime: image/gif from index: True unchanged: True
+flaky.bin status: 200 path: True
+missing.html status: 404 error: File not found path: False from index: True
+EOF
+)" || fail_dump "unexpected update manifest: ${got}" "$manifest"
+echo "manifest OK"

@@ -429,14 +429,15 @@ static int sha256_hex_mem(hts_span s, char out[65]) {
   return ok;
 }
 
-/* Lowercase-hex SHA-256 of the on-disk file at path into out[65]. */
-static int sha256_hex_file(const char *path, char out[65]) {
+hts_boolean hts_sha256_hex_file(const char *path, hts_buf out) {
   EVP_MD_CTX *c;
   FILE *fp;
   char catbuff[CATBUFF_SIZE];
   unsigned char md[EVP_MAX_MD_SIZE];
   unsigned int mdlen = 0;
   int ok;
+  if (out.size < 65)
+    return HTS_FALSE;
   fp = FOPEN(fconv(catbuff, sizeof(catbuff), path), "rb");
   if (fp == NULL)
     return 0;
@@ -459,8 +460,17 @@ static int sha256_hex_file(const char *path, char out[65]) {
   EVP_MD_CTX_free(c);
   fclose(fp);
   if (ok)
-    md32_to_hex(md, out);
-  return ok;
+    md32_to_hex(md, out.p);
+  return ok ? HTS_TRUE : HTS_FALSE;
+}
+#endif
+
+#if !HTS_USEOPENSSL
+hts_boolean hts_sha256_hex_file(const char *path, hts_buf out) {
+  (void) path;
+  if (out.size != 0)
+    out.p[0] = '\0';
+  return HTS_FALSE;
 }
 #endif
 
@@ -891,7 +901,7 @@ static int wacz_add_disk(zipFile zf, const char *zipname, const char *diskpath,
   FILE *fp;
   uint64_t bytes = 0;
   int rc = -1;
-  if (!sha256_hex_file(diskpath, hex))
+  if (!hts_sha256_hex_file(diskpath, HTS_BUF(hex)))
     return -1;
   if (wacz_open_store(zf, zipname) != ZIP_OK)
     return -1;

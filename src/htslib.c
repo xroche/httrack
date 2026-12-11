@@ -37,6 +37,7 @@ Please visit our Website: http://www.httrack.com
 #include "htssitemap.h"
 #include "htswarc.h"
 #include "htschanges.h"
+#include "htsmanifest.h"
 #include "htssinglefile.h"
 #include "htsfetch.h"
 #include "htspsl.h"
@@ -6031,6 +6032,8 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   opt->warc_max_size = 0; /* no rotation unless --warc-max-size sets it */
   opt->changes = HTS_FALSE;
   opt->changes_state = NULL;
+  opt->manifest = HTS_FALSE;
+  opt->manifest_state = NULL;
   opt->single_file = HTS_FALSE;
   opt->single_file_max_size = SINGLEFILE_DEFAULT_MAX_SIZE;
   opt->singlefile_state = NULL;
@@ -6266,6 +6269,7 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
     singlefile_free(opt);
 
     hts_changes_free_opt(opt);
+    hts_manifest_close_opt(opt);
     back_transfers_free(opt);
     freet(opt->stats_copy);
 

@@ -1,0 +1,57 @@
+#!/bin/bash
+# --manifest lines and HTML title extraction.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_manifest_st.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+
+assert_selftest '{"v":1,"url":"https://example.com/a \"b\".html","status":200,"path":"example.com/a \"b\".html","size":1234,"mime":"text/html","hash":"sha256:00ff","title":"Tést\u0009\u0001","unchanged":true,"referrer":"https://example.com/","time":"1970-01-01T00:00:00Z"}
+{"v":1,"url":"http://example.com/missing","status":404,"mime":"text/html","error":"Not Found","time":"1970-01-01T00:00:00Z"}
+{"v":1,"url":"http://example.com/old","status":301,"error":"Moved Permanently","location":"http://example.com/new","time":"1970-01-02T00:00:00Z"}' manifest-line
+
+title() { # title WANT HTML [CHARSET]
+    printf '%b' "$2" >"${tmpdir}/p.html"
+    assert_selftest "[$1]" manifest-title "${tmpdir}/p.html" ${3:+"$3"}
+}
+title 'Café & co' '<html><TITLE lang=en>\n  Caf&eacute;   &amp; co\n</title>'
+title 'Café' '<meta charset="iso-8859-1"><title>Caf\0351</title>'
+# KOI8-R 0xE9 is a Cyrillic I, where the windows-1252 guess gives é
+title 'CafИ' '<title>Caf\0351</title>' 'koi8-r'
+title 'И' '<meta charset="koi8-r"><title>\0351</title>'
+# the declared charset beats the meta tag
+title 'CafИ' '<meta charset="iso-8859-1"><title>Caf\0351</title>' koi8-r
+# declared UTF-8 is never decoded as windows-1252, even when invalid
+title $'Caf\xe9' '<title>Caf\0351</title>' utf-8
+title 'Café' '<title>Caf\0351</title>'
+title 'Café' '<title>Caf\0303\0251</title>'
+title 'unclosed' '<title>unclosed'
+title '' '<body>no title</body><titlex>x</titlex>'
+title 'second' '<titlex>first</titlex><title>second</title>'
+title '' '<title></title>'
+# a title inside a comment, a script or a style is not the page's
+title 'Real' '<!-- <title>Decoy</title> --><title>Real</title>'
+title 'Real' '<script>s="<title>Decoy</title>";</script><title>Real</title>'
+title 'Real' '<style>/*<title>Decoy</title>*/</style><title>Real</title>'
+title '' '<!-- <title>Decoy</title>'
+
+# A long title is cut on a character boundary, declared or not.
+han=$(printf '\346\227\245%.0s' $(seq 2000))
+want=$(printf '\346\227\245%.0s' $(seq 341))
+title "$want" "<title>${han}</title>"
+title "$want" "<title>${han}</title>" utf-8
+
+# --single-file rewrites pages after the manifest describes them
+for opts in "--manifest --single-file" "--single-file --manifest"; do
+    # shellcheck disable=SC2086 # two options in one word
+    if out=$(httrack -O "${tmpdir}/o" $opts http://127.0.0.1:1/ 2>&1); then
+        fail "${opts} was accepted"
+    fi
+    case $out in
+    *"cannot be used together"*) ;;
+    *) fail "${opts} refused without the reason: ${out}" ;;
+    esac
+done

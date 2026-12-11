@@ -700,6 +700,9 @@ struct httrackp {
                          copy_htsopt must leave it alone. Tail: ABI */
   int conn_ipv6;    /**< direct HTTP connections made over IPv6. Live state, so
                          copy_htsopt must leave it alone. Tail: ABI */
+  hts_boolean manifest; /**< --manifest: write hts-manifest.jsonl. Tail: ABI */
+  void *manifest_state; /**< open manifest (hts_manifest*), engine-owned;
+                             copy_htsopt skips it. Tail: ABI */
 };
 
 /** Running statistics for a mirror. */
