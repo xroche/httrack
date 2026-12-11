@@ -26,15 +26,13 @@ crawl() {
 
     assert_logged "$out" "removed a stale placeholder .*p0\\.bin\\.0\\.delayed" \
         "$1: no backup of the old placeholder was taken"
-    assert_logged "$out" "moved placeholder .*p0\\.bin\\.0\\.delayed to " \
-        "$1: p0 was not written under its placeholder"
     ! grep -qE 'was never created|could not restore' "$out/hts-log.txt" ||
         fail "$1: the backup of the old placeholder was restored: $(<"$out/hts-log.txt")"
-    assert_file "$dir/p0.bin.html"
-    ! grep -q stale-leftover "$dir/p0.bin.html" ||
-        fail "$1: p0.bin.html holds the previous run's placeholder"
-    assert_eq "$2" "$(size_of "$dir/p0.bin.html")" "$1: p0.bin.html bytes"
-    grep -q "^$3\$" "$dir/p0.bin.html" || fail "$1: p0.bin.html lacks line $3"
+    assert_file "$dir/p0.bin"
+    ! grep -q stale-leftover "$dir/p0.bin" ||
+        fail "$1: p0.bin holds the previous run's placeholder"
+    assert_eq "$2" "$(size_of "$dir/p0.bin")" "$1: p0.bin bytes"
+    grep -q "^$3\$" "$dir/p0.bin" || fail "$1: p0.bin lacks line $3"
     test ! -e "$dir/p0.bin.0.delayed" || fail "$1: placeholder left behind"
     test ! -e "$dir/~hts-tmp" || fail "$1: backup left in ~hts-tmp"
 }

@@ -3964,6 +3964,24 @@ class Handler(SimpleHTTPRequestHandler):
     def route_short_trickle(self):
         self.route_trickle_page(8)
 
+    # Holds the headers until the test creates STOPTYPE_RELEASE, so a ^C
+    # lands before the engine knows the type.
+    def route_stoptype_held(self):
+        mark = os.environ.get("STOPTYPE_MARK")
+        release = os.environ.get("STOPTYPE_RELEASE", "")
+        if mark:
+            self.append_log(mark, "%s\n" % self.command)
+        deadline = time.monotonic() + 30
+        while not os.path.exists(release) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        body = b"0123456789abcdef"
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
     # hts_cancel_transfer(): a long and a short transfer at once.
     def route_canceltwo_index(self):
         self.send_html(
@@ -5278,6 +5296,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/canceltwo/index.html": route_canceltwo_index,
         "/canceltwo/long.bin": route_trickle_page,
         "/canceltwo/short.bin": route_short_trickle,
+        "/stoptype/held.bin": route_stoptype_held,
         "/cancelfail/index.html": route_cancelfail_index,
         "/cancelfail/long.bin": route_trickle_page,
         "/cancelfail/next.html": route_cancelfail_next,

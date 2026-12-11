@@ -1,12 +1,11 @@
 #!/bin/bash
 #
-# A placeholder moved into another directory must keep its file (#2249).
+# A stopped download lands in its own type directory with its file (#2249).
 
 set -euo pipefail
 
 : "${top_srcdir:=..}"
 
-bash "$top_srcdir/tests/local-crawl.sh" --log-found 'moved placeholder' \
-    --log-not-found 'Write error on disk' \
-    --found 'dcap/html/p0.bin.html' \
+bash "$top_srcdir/tests/local-crawl.sh" --log-not-found 'Write error on disk' \
+    --file-bytes 'dcap/bin/p0.bin' 4096 \
     httrack 'BASEURL/dcap/index.html' -M50000 -c1 -Z -N '%h%p/%t/%n.%t'
