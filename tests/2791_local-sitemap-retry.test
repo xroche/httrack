@@ -1,6 +1,7 @@
 #!/bin/bash
 #
-# --sitemap-url: a sitemap that answers 500 once is read on the retry.
+# --sitemap-url: a sitemap that answers 500 once is read on the retry, and
+# never from the body of the error.
 
 set -eu
 
@@ -12,4 +13,10 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
     --log-found '1 of 1 URL\(s\) added from 127\.0\.0\.1:[0-9]+/sitemapdir/flaky\.xml' \
     --log-not-found 'redirects to' \
     httrack 'BASEURL/sitemapdir/start.html' -r1 \
+    --sitemap-url 'BASEURL/sitemapdir/flaky.xml'
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 1 \
+    --not-found 'sitemapdir/retried.html' \
+    --log-found '0 of 0 URL\(s\) added from' \
+    httrack 'BASEURL/sitemapdir/start.html' -r1 -R0 \
     --sitemap-url 'BASEURL/sitemapdir/flaky.xml'

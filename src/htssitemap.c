@@ -355,7 +355,7 @@ void hts_sitemap_redirect(httrackp *opt, const char *adr, const char *fil,
                           const char *newadr, const char *newfil) {
   sitemap_doc *const d = sitemap_find(opt, adr, fil);
 
-  /* A retry re-queues the same URL, which stays pending. */
+  /* A retry re-queues the same URL, so it is not a redirect. */
   if (d == NULL || d->done ||
       (hts_streq_ci(adr, newadr) && strcmp(fil, newfil) == 0))
     return;
