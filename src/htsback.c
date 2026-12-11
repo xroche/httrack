@@ -3621,7 +3621,7 @@ void back_clean(httrackp * opt, cache_back * cache, struct_back * sback) {
 
           if (index >= 0) {
             opt->liens[index]->pass2 = -1;        /* DONE! */
-            hts_manifest_record(opt, index, &back[i].r);
+            hts_manifest_record(opt, index, &back[i].r, HTS_FALSE);
           } else {
             hts_log_print(opt, LOG_INFO,
                           "engine: warning: entry cleaned up, but no trace on "

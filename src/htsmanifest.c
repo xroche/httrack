@@ -283,7 +283,8 @@ static void describe_file(httrackp *opt, const char *path, const htsblk *r,
   }
 }
 
-void hts_manifest_record(httrackp *opt, int index, const htsblk *r) {
+void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
+                         hts_boolean cancelled) {
   const lien_url *link;
   hts_manifest *m;
   hts_manifest_entry e;
@@ -311,7 +312,9 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r) {
   e.mime = r->contenttype;
   e.unchanged = r->notmodified ? HTS_TRUE : HTS_FALSE;
   e.time = time(NULL);
-  if (!HTTP_IS_OK(r->statuscode)) {
+  if (cancelled) {
+    e.error = r->msg[0] != '\0' ? r->msg : "cancelled";
+  } else if (!HTTP_IS_OK(r->statuscode)) {
     e.error = r->msg;
     e.location = r->location;
   } else if (link->sav != NULL && link->sav[0] != '\0' &&

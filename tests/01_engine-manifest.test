@@ -22,6 +22,10 @@ title 'Café' '<meta charset="iso-8859-1"><title>Caf\0351</title>'
 # KOI8-R 0xE9 is a Cyrillic I, where the windows-1252 guess gives é
 title 'CafИ' '<title>Caf\0351</title>' 'koi8-r'
 title 'И' '<meta charset="koi8-r"><title>\0351</title>'
+# the declared charset beats the meta tag
+title 'CafИ' '<meta charset="iso-8859-1"><title>Caf\0351</title>' koi8-r
+# declared UTF-8 is never decoded as windows-1252, even when invalid
+title $'Caf\xe9' '<title>Caf\0351</title>' utf-8
 title 'Café' '<title>Caf\0351</title>'
 title 'Café' '<title>Caf\0303\0251</title>'
 title 'unclosed' '<title>unclosed'

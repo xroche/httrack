@@ -2337,8 +2337,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       }
 
     } // if !error
-    if (!cancelled)
-      hts_manifest_record(opt, ptr, &r);
+    hts_manifest_record(opt, ptr, &r, cancelled);
 
   jump_if_done:
     // libérer les liens

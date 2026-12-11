@@ -66,9 +66,10 @@ typedef struct hts_manifest_entry {
   time_t time;           /* when the file was fetched */
 } hts_manifest_entry;
 
-/* Append the line for link `index`, fetched as `r`. Does nothing without
-   --manifest. Crawl thread only. */
-void hts_manifest_record(httrackp *opt, int index, const htsblk *r);
+/* Append the line for link `index`, fetched as `r`. A `cancelled` fetch gets
+   a failure line. Does nothing without --manifest. Crawl thread only. */
+void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
+                         hts_boolean cancelled);
 
 /* Close the manifest. Safe to call twice, or when none was opened. */
 void hts_manifest_close_opt(httrackp *opt);
