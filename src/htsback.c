@@ -2685,6 +2685,7 @@ static hts_boolean back_has_previous_copy(const lien_back *b) {
    because an image or a script cannot follow a stub. */
 static void back_write_moved_page(httrackp *opt, const lien_back *b) {
   char BIGSTK url[HTS_URLMAXSIZE * 2];
+  char BIGSTK esc[HTS_URLMAXSIZE * 2];
   const char *const adr = b->url_adr;
   const char *const aut = strstr(adr, "//");
   const char *const dot = hts_path_ext_dot(b->url_sav, "/");
@@ -2701,7 +2702,9 @@ static void back_write_moved_page(httrackp *opt, const lien_back *b) {
     hts_buf_printf_clip(HTS_BUF(url), "http://%s%s%s",
                         jump_identification_const(adr),
                         b->url_fil[0] != '/' ? "/" : "", b->url_fil);
-  inplace_escape_uri(HTS_SIZED(url));
+  /* keeps '&', unlike escape_uri(): the page is written as is, not parsed */
+  escape_check_url(url, esc, sizeof(esc));
+  escape_for_html_print(esc, url, sizeof(url));
   page = hts_moved_page(url);
   if (page == NULL)
     return;

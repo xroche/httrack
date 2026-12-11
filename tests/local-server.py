@@ -3650,7 +3650,9 @@ class Handler(SimpleHTTPRequestHandler):
     # --- /mimechg/: chg.php is text/html on the first fetch, image/gif after
     def route_mimechg_index(self):
         self.big_send(
-            b'<html><body><a href="chg.php">chg</a></body></html>\n', "text/html"
+            b'<html><body><a href="chg.php">chg</a>'
+            b' <a href="chg.php?a=1&amp;b=2">q</a></body></html>\n',
+            "text/html",
         )
 
     def route_mimechg_chg(self):

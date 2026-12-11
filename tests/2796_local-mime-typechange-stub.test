@@ -20,6 +20,8 @@ for mode in '' '-%D0' '-%N0'; do
         --file-matches 'mimechg/chg.html' '<TITLE>Page has moved</TITLE>' \
         --file-matches 'mimechg/chg.html' "URL=$live" \
         --file-matches 'mimechg/chg.html' "HREF=\"$live" \
+        --file-matches 'mimechg/chged04.html' \
+        'URL=http://[^"]*/mimechg/chg\.php\?a=1&amp;b=2"' \
         --file-matches '../hts-changes.json' \
         'chg\.html", "size": [0-9]+, "previous_size"' \
         httrack 'BASEURL/mimechg/index.html' --changes ${opts[@]+"${opts[@]}"}
