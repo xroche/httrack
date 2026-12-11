@@ -57,7 +57,7 @@ typedef struct hts_manifest {
   FILE *fp;
   hts_boolean failed; /* a write failed, so stop trying */
   coucal written;     /* URLs given a line, so a duplicate link gets none */
-  coucal held;        /* lines of entries that save nothing, by URL */
+  coucal held;        /* lines a later entry may replace, by URL */
 } hts_manifest;
 
 void hts_manifest_line(const hts_manifest_entry *e, String *out) {
