@@ -1,0 +1,50 @@
+#!/bin/bash
+# --manifest --sitemap: a child sitemap that a page also links keeps its path.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_manifest_sm.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+# robots.txt names sitemapdir/index.xml, which lists sitemapdir/pages.xml.gz
+root="${tmpdir}/root"
+mkdir -p "$root"
+cat >"${root}/start.html" <<'EOF2'
+<html><body><a href="sitemapdir/pages.xml.gz">sitemap</a></body></html>
+EOF2
+
+local_server_start --root "$root"
+require_httrack
+
+out="${tmpdir}/crawl"
+manifest="${out}/hts-manifest.jsonl"
+local_crawl --log "${tmpdir}/log" --quiet --timeout=30 --manifest --sitemap \
+    -r3 -O "$out" "${BASEURL}/start.html"
+test -s "${out}/127.0.0.1_${SRV_PORT}/sitemapdir/pages.xml.gz" ||
+    fail_dump "pages.xml.gz not mirrored" "$manifest"
+
+got=$(
+    "$python" - "$(nativepath "$manifest")" "$BASEURL" <<'EOF2' | tr -d '\r'
+import json
+import sys
+
+path, base = sys.argv[1:3]
+with open(path, encoding="utf-8") as fp:
+    entries = [json.loads(line) for line in fp]
+urls = [e["url"] for e in entries]
+assert len(urls) == len(set(urls)), "duplicate URL"
+for e in entries:
+    if e["url"].endswith("/sitemapdir/pages.xml.gz"):
+        print("pages.xml.gz path:", e.get("path"))
+EOF2
+) || fail_dump "manifest check failed" "$manifest"
+test "$got" == "pages.xml.gz path: 127.0.0.1_${SRV_PORT}/sitemapdir/pages.xml.gz" ||
+    fail_dump "unexpected manifest: ${got}" "$manifest"
+echo "manifest sitemap OK"

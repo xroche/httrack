@@ -139,6 +139,8 @@ const char *const hts_optalias[][4] = {
    "write hts-changes.json: what this crawl changed vs. the previous mirror"},
   {"manifest", "-@M", "onoff",
    "write hts-manifest.jsonl: one JSON line per fetched file"},
+  {"events", "-@E", "onoff",
+   "write hts-events.jsonl: one JSON line per refused URL, and a summary"},
   {"sitemap", "-%m", "single",
    "seed the crawl from the start host's sitemap (robots.txt, then "
    "/sitemap.xml)"},

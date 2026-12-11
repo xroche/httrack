@@ -42,6 +42,7 @@ Please visit our Website: http://www.httrack.com
 #include "htssafe.h"
 #include "htswarc.h"
 #include "httrack-library.h"
+#include "coucal/coucal.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -55,6 +56,7 @@ Please visit our Website: http://www.httrack.com
 typedef struct hts_manifest {
   FILE *fp;
   hts_boolean failed; /* a write failed, so stop trying */
+  coucal written;     /* URLs given a line, so a duplicate link gets none */
 } hts_manifest;
 
 static void json_string_field(String *out, const char *name,
@@ -226,13 +228,6 @@ void hts_manifest_title(hts_span page, const char *charset, hts_buf title) {
   freet(raw);
 }
 
-/* Write the URL of adr and fil, without its login, into out. */
-static void link_url(httrackp *opt, const char *adr, const char *fil,
-                     hts_buf out) {
-  hts_buf_printf_clip(out, "%s%s%s", link_has_authority(adr) ? "" : "http://",
-                      adr_nologin(opt, adr), fil);
-}
-
 /* Is `mime` a page whose title is worth reading? */
 static hts_boolean is_html_mime(const char *mime) {
   return hts_streq_ci(mime, "text/html") ||
@@ -262,6 +257,8 @@ static hts_manifest *manifest_open(httrackp *opt) {
 
   if (m == NULL) {
     m = calloct(1, sizeof(*m));
+    m->written = coucal_new(0);
+    coucal_set_name(m->written, "manifest_written");
     opt->manifest_state = m;
   }
   if (m->fp != NULL || m->failed)
@@ -307,6 +304,7 @@ static void describe_file(httrackp *opt, const char *path, const htsblk *r,
 void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
                          hts_boolean cancelled) {
   const lien_url *link;
+  int last;
   hts_manifest *m;
   hts_manifest_entry e;
   manifest_strings BIGSTK str;
@@ -319,15 +317,23 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
       link->fil == NULL || link->adr[0] == '\0' || link->fil[0] == '\0' ||
       strcmp(link->fil, "/robots.txt") == 0) /* the engine's, never saved */
     return;
-  /* a retry queued the URL again: its last attempt gets the line */
-  if (hash_read(opt->hash, link->adr, link->fil, HASH_STRUCT_ADR_PATH) > index)
+  /* a retry queued the URL again, with the same name: its last attempt gets
+     the line */
+  last = hash_read(opt->hash, link->adr, link->fil, HASH_STRUCT_ADR_PATH);
+  if (last > index && heap_sav(opt, last) != NULL && link->sav != NULL &&
+      strcmp(heap_sav(opt, last), link->sav) == 0)
     return;
   m = manifest_open(opt);
   if (m == NULL)
     return;
 
+  /* a sitemap may queue a URL a page already queued: the first line wins */
+  hts_link_url_nologin(link->adr, link->fil, HTS_BUF(str.url));
+  if (coucal_exists(m->written, str.url))
+    return;
+  coucal_write(m->written, str.url, 0);
+
   memset(&e, 0, sizeof(e));
-  link_url(opt, link->adr, link->fil, HTS_BUF(str.url));
   e.url = str.url;
   e.status = r->statuscode;
   e.mime = r->contenttype;
@@ -347,7 +353,7 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
     const lien_url *const parent = heap_at(opt, link->precedent);
 
     if (parent != NULL && parent->adr != NULL && parent->fil != NULL) {
-      link_url(opt, parent->adr, parent->fil, HTS_BUF(str.referrer));
+      hts_link_url_nologin(parent->adr, parent->fil, HTS_BUF(str.referrer));
       e.referrer = str.referrer;
     }
   }
@@ -372,6 +378,7 @@ void hts_manifest_close_opt(httrackp *opt) {
   m = (hts_manifest *) opt->manifest_state;
   if (m->fp != NULL)
     fclose(m->fp);
+  coucal_delete(&m->written);
   freet(m);
   opt->manifest_state = NULL;
 }

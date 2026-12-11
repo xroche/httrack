@@ -1,0 +1,120 @@
+/* ------------------------------------------------------------ */
+/*
+HTTrack Website Copier, Offline Browser for Windows and Unix
+Copyright (C) 2026 Xavier Roche and other contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program. If not, see <http://www.gnu.org/licenses/>.
+
+Ethical use: we kindly ask that you NOT use this software to harvest email
+addresses or to collect any other private information about people. Doing so
+would dishonor our work and waste the many hours we have spent on it.
+
+Please visit our Website: http://www.httrack.com
+*/
+
+/* ------------------------------------------------------------ */
+/* HTTrack crawl events (--events), written as hts-events.jsonl. */
+/* ------------------------------------------------------------ */
+
+#ifndef HTS_EVENTS_DEFH
+#define HTS_EVENTS_DEFH
+
+#include "htsopt.h"
+#include "htsstrings.h"
+
+#include <stddef.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* The events are written to this file in the project's log directory. */
+#define HTS_EVENTS_FILE "hts-events.jsonl"
+
+/* Every line carries this version. Raise it on an incompatible change. */
+#define HTS_EVENTS_SCHEMA 1
+
+/* Past this many distinct refused URLs, refusals are only counted. */
+#define HTS_EVENTS_MAX_URLS 10000
+
+/* The summary names this many of the most refused URLs. */
+#define HTS_EVENTS_TOP 10
+
+/* Why a link was refused. Each value has a name in the JSON line. */
+typedef enum hts_refusal {
+  HTS_REFUSAL_NONE = 0,
+  HTS_REFUSAL_NOT_HTML,     /* -p0 or -p1: only pages are taken */
+  HTS_REFUSAL_DEPTH,        /* past the -r depth */
+  HTS_REFUSAL_LOWER,        /* below the start folder, without -D */
+  HTS_REFUSAL_UPPER,        /* above the start folder, without -U or -B */
+  HTS_REFUSAL_OTHER_HOST,   /* another host, and no rule takes it */
+  HTS_REFUSAL_OTHER_DOMAIN, /* another domain, under -d */
+  HTS_REFUSAL_OTHER_TLD,    /* another top-level domain, under -l */
+  HTS_REFUSAL_TOO_LONG,     /* the URL is too long to save */
+  HTS_REFUSAL_FILTER,       /* a -filter rule; the line names it */
+  HTS_REFUSAL_NO_RULE,      /* no rule decides, and -%W asks nobody */
+  HTS_REFUSAL_ROBOTS,       /* robots.txt */
+  HTS_REFUSAL_WIZARD,       /* the front end's answer */
+  HTS_REFUSAL_CALLBACK,     /* the check_link callback */
+  HTS_REFUSAL_MIME,         /* a -mime: rule; the line names it */
+  HTS_REFUSAL_COUNT
+} hts_refusal;
+
+/* The JSON name of `why`, such as "filter". */
+const char *hts_refusal_name(hts_refusal why);
+
+/* One refused link. Empty strings are left out. */
+typedef struct hts_refused_link {
+  const char *url;      /* refused URL, no login */
+  hts_refusal why;      /* why it was refused */
+  const char *rule;     /* the filter rule that refused it */
+  const char *referrer; /* URL of the page that linked to it, no login */
+} hts_refused_link;
+
+/* Deduplicated refusals and their counts. */
+typedef struct hts_events hts_events;
+
+/* A new, empty set that lists at most `max_urls` distinct URLs. */
+hts_events *hts_events_new(size_t max_urls);
+
+/* Free `*ev` and set it to NULL. Safe on NULL. */
+void hts_events_free(hts_events **ev);
+
+/* Count a refusal of `e`. Returns HTS_TRUE and writes its line into `line`
+   the first time the URL is listed, else HTS_FALSE with `line` untouched. */
+HTS_CHECK_RESULT hts_boolean hts_events_refusal(hts_events *ev,
+                                                const hts_refused_link *e,
+                                                String *line);
+
+/* Write the summary line of `ev` into `line`, replacing what it held. */
+void hts_events_summary(hts_events *ev, String *line);
+
+/* Report that the link `adr` `fil`, found on link `ptr`, was refused.
+   Does nothing without --events. Crawl thread only. */
+void hts_events_refused(httrackp *opt, int ptr, const char *adr,
+                        const char *fil, hts_refusal why, const char *rule);
+
+/* Write the summary and close the file. Does nothing without --events. */
+void hts_events_finish(httrackp *opt);
+
+/* Close the file without a summary and free the state. Safe to call twice. */
+void hts_events_free_opt(httrackp *opt);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

@@ -1,0 +1,63 @@
+#!/bin/bash
+# --manifest: a file taken from the cache without asking the server is not "unchanged".
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_manifest_c1.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "${root}/m"
+echo '<html><body><a href="page.html">p</a><img src="pic.gif"></body></html>' \
+    >"${root}/m/index.html"
+echo '<html><body>page</body></html>' >"${root}/m/page.html"
+printf 'GIF89a\001\000\001\000\000\000\000;' >"${root}/m/pic.gif"
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$root"
+require_httrack
+
+out="${tmpdir}/crawl"
+manifest="${out}/hts-manifest.jsonl"
+common=(--quiet --timeout=30 --manifest -O "$out" "${BASEURL}/m/index.html")
+
+# unchanged PASS: print each file's status, path and unchanged flag
+unchanged() {
+    "$python" - "$(nativepath "$manifest")" <<'EOF2' | tr -d '\r'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as fp:
+    entries = sorted((json.loads(line) for line in fp), key=lambda e: e["url"])
+for e in entries:
+    print(e["url"].rsplit("/", 1)[1], e["status"], "path" in e,
+          e.get("unchanged", False))
+EOF2
+}
+
+local_crawl --log "${tmpdir}/log1" "${common[@]}"
+
+# -C2 (--update) asks the server, which answers 304: the control
+local_crawl --log "${tmpdir}/log2" -C2 "${common[@]}"
+got=$(unchanged) || fail_dump "manifest check failed" "$manifest"
+test "$got" == "$(printf '%s\n' 'index.html 200 True True' \
+    'page.html 200 True True' 'pic.gif 200 True True')" ||
+    fail_dump "unexpected -C2 manifest: ${got}" "$manifest"
+
+# -C1 takes the cache copy and sends no request
+requests=$(grep -c 'GET /m/' "$SRV_LOG" || true)
+test "$requests" -ge 6 || fail_dump "server log holds no requests" "$SRV_LOG"
+local_crawl --log "${tmpdir}/log3" -C1 "${common[@]}"
+test "$(grep -c 'GET /m/' "$SRV_LOG" || true)" -eq "$requests" ||
+    fail_dump "-C1 asked the server" "$SRV_LOG"
+got=$(unchanged) || fail_dump "manifest check failed" "$manifest"
+test "$got" == "$(printf '%s\n' 'index.html 200 True False' \
+    'page.html 200 True False' 'pic.gif 200 True False')" ||
+    fail_dump "unexpected -C1 manifest: ${got}" "$manifest"
+echo "manifest cache-first OK"

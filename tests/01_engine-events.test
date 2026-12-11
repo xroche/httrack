@@ -1,0 +1,49 @@
+#!/bin/bash
+# --events lines, deduplication, the URL cap and the summary.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+assert_selftest '0 none
+1 not_html
+2 depth
+3 lower
+4 upper
+5 other_host
+6 other_domain
+7 other_tld
+8 too_long
+9 filter
+10 no_rule
+11 robots
+12 wizard
+13 callback
+14 mime
+15 unknown' events-reasons
+
+# A repeat is counted, not listed. Past the cap of 2, new URLs are only counted.
+assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/x.zip","reason":"filter","rule":"-*.zip","referrer":"http://example.com/"}
+{"v":1,"seq":2,"event":"refused","url":"http://a/q\"é","reason":"upper","referrer":"http://example.com/"}
+{"v":1,"seq":3,"event":"summary","refusals":6,"urls":2,"over_cap":2,"reasons":{"upper":2,"other_host":1,"filter":2,"robots":1},"top":[{"url":"http://a/q\"é","count":2},{"url":"http://a/x.zip","count":2}]}' \
+    events-lines 2 http://a/x.zip 9 'http://a/q"é' 4 http://a/over 5 \
+    http://a/x.zip 9 http://a/over2 11 'http://a/q"é' 4
+
+# The top lists 10 URLs, most refused first, then by URL; a single refusal never.
+args=()
+for i in 0 1 2 3 4 5 6 7 8 9 10 11; do
+    for _ in $(seq $((i % 4 + 2))); do
+        args+=("http://a/$i" 5)
+    done
+done
+args+=(http://a/once 5)
+top=$(httrack "-#test=events-lines" 100 "${args[@]}" | tail -n 1 | tr -d '\r')
+want='"top":[{"url":"http://a/11","count":5},{"url":"http://a/3","count":5},{"url":"http://a/7","count":5},{"url":"http://a/10","count":4},{"url":"http://a/2","count":4},{"url":"http://a/6","count":4},{"url":"http://a/1","count":3},{"url":"http://a/5","count":3},{"url":"http://a/9","count":3},{"url":"http://a/0","count":2}]}'
+case $top in
+*"$want") ;;
+*) fail "unexpected top: ${top}" ;;
+esac
+
+# An empty set still writes its summary.
+assert_selftest '{"v":1,"seq":1,"event":"summary","refusals":0,"urls":0,"over_cap":0,"reasons":{},"top":[]}' events-lines 10000

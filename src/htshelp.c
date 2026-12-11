@@ -652,6 +652,8 @@ void help(const char *app, int more) {
           "changed, unchanged and gone compared to the previous mirror");
   infomsg(" @M  write hts-manifest.jsonl, one JSON line per fetched file: URL, "
           "local path, status, type, size, SHA-256, title and referrer");
+  infomsg(" @E  write hts-events.jsonl, one JSON line per refused URL with the "
+          "reason, then a summary of the refusals");
   infomsg(" %n  do not re-download locally erased files");
   infomsg
     (" %v  display on screen filenames downloaded (in realtime) - * %v1 short version - %v2 full animation");

@@ -1466,29 +1466,29 @@ static int st_copyopt(httrackp *opt, int argc, char **argv) {
                              HTS_ACCEPT_LANGUAGE_LEGACY) != 0);
 
   /* No front end sets these, and a mid-crawl change gives a partial result. */
-  from->changes = from->single_file = from->manifest = HTS_TRUE;
+  from->changes = from->single_file = from->manifest = from->events = HTS_TRUE;
   from->warc_cdx = from->warc_wacz = HTS_TRUE;
   from->single_file_max_size = 4096;
   from->warc_max_size = 5000;
-  to->changes = to->single_file = to->manifest = HTS_FALSE;
+  to->changes = to->single_file = to->manifest = to->events = HTS_FALSE;
   to->warc_cdx = to->warc_wacz = HTS_FALSE;
   to->single_file_max_size = 8192;
   to->warc_max_size = 0;
   copy_htsopt(from, to);
   ST_FAIL_IF(err, to->changes || to->single_file || to->manifest ||
-                      to->warc_cdx || to->warc_wacz ||
+                      to->events || to->warc_cdx || to->warc_wacz ||
                       to->single_file_max_size != 8192 ||
                       to->warc_max_size != 0);
-  from->changes = from->single_file = from->manifest = HTS_FALSE;
+  from->changes = from->single_file = from->manifest = from->events = HTS_FALSE;
   from->warc_cdx = from->warc_wacz = HTS_FALSE;
   from->single_file_max_size = SINGLEFILE_DEFAULT_MAX_SIZE;
   from->warc_max_size = 0;
-  to->changes = to->single_file = to->manifest = HTS_TRUE;
+  to->changes = to->single_file = to->manifest = to->events = HTS_TRUE;
   to->warc_cdx = to->warc_wacz = HTS_TRUE;
   to->warc_max_size = 9999;
   copy_htsopt(from, to);
   ST_FAIL_IF(err, !to->changes || !to->single_file || !to->manifest ||
-                      !to->warc_cdx || !to->warc_wacz ||
+                      !to->events || !to->warc_cdx || !to->warc_wacz ||
                       to->single_file_max_size != 8192 ||
                       to->warc_max_size != 9999);
   /* Agreeing values stay put, which an inverted copy would break. */

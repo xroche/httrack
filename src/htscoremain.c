@@ -3305,6 +3305,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 }
                 break;
 
+              case 'E': // --events: one JSON line per refused URL
+                opt->events = glued_onoff(&com);
+                break;
+
               case 'm': { // --mptcp: Multipath TCP where the system has it
                 int on = 1;
 
