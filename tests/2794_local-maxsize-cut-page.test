@@ -7,6 +7,8 @@ set -e
 # shellcheck source=tests/crawllib.sh
 . "${0%"${0##*/}"}./crawllib.sh"
 
+python=$(find_python) || skip "python3 not found"
+
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_2794.XXXXXX") || exit 1
 cleanup() {
     rm -rf "$tmpdir"
@@ -16,7 +18,7 @@ cleanup_push cleanup
 # next.php makes the parse wait for its type while big.bin overruns the cap.
 mkdir "${tmpdir}/docroot"
 printf '%s' '<html><body><a href="diskfull/stall.bin">s</a><a href="big.bin">b</a><a href="next.php?id=1">n</a><a href="after.html">a</a><p>tail</p></body></html>' >"${tmpdir}/docroot/index.html"
-"$(find_python)" -c 'import sys; open(sys.argv[1], "wb").write(b"\0" * 2000000)' "$(nativepath "${tmpdir}/docroot/big.bin")"
+"$python" -c 'import sys; open(sys.argv[1], "wb").write(b"\0" * 2000000)' "$(nativepath "${tmpdir}/docroot/big.bin")"
 local_server_start --root "${tmpdir}/docroot"
 
 require_httrack
