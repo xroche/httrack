@@ -92,8 +92,20 @@ static void line_start(hts_events *ev, String *out, const char *event) {
   hts_json_field_string(out, "event", event);
 }
 
+/* Writes rule into out with any login in its URL masked. */
+static const char *rule_nologin(hts_buf out, const char *rule) {
+  const size_t sign = rule[0] == '+' || rule[0] == '-' ? 1 : 0;
+  char BIGSTK masked[HTS_URLMAXSIZE * 2];
+
+  hts_buf_printf_clip(out, "%.*s%s", (int) sign, rule,
+                      adr_nologin_r(HTS_BUF(masked), rule + sign));
+  return out.p;
+}
+
 hts_boolean hts_events_add(hts_events *ev, const hts_refused_link *e,
                            String *line) {
+  char BIGSTK rule[HTS_URLMAXSIZE * 2];
+
   ev->refusals++;
   ev->reasons[(unsigned) e->why < HTS_REFUSAL_COUNT ? e->why
                                                     : HTS_REFUSAL_NONE]++;
@@ -109,7 +121,9 @@ hts_boolean hts_events_add(hts_events *ev, const hts_refused_link *e,
   line_start(ev, line, "refused");
   hts_json_field_string(line, "url", e->url);
   hts_json_field_string(line, "reason", hts_refusal_name(e->why));
-  hts_json_field_string(line, "rule", e->rule);
+  hts_json_field_string(line, "rule",
+                        e->rule != NULL ? rule_nologin(HTS_BUF(rule), e->rule)
+                                        : NULL);
   hts_json_field_string(line, "referrer", e->referrer);
   StringCat(*line, "}\n");
   return HTS_TRUE;

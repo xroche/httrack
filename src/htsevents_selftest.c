@@ -36,7 +36,8 @@ Please visit our Website: http://www.httrack.com
 
 /* -#test=events-lines <cap> <url> <reason> [<url> <reason>]...: feed the
    refusals to a set listing at most <cap> URLs, then print its lines and the
-   summary. A reason is a number; "filter" refusals carry the rule -*.zip. */
+   summary. A reason is a number, or <number>=<rule>; a "filter" refusal
+   without a rule carries -*.zip. */
 static int st_events_lines(httrackp *opt, int argc, char **argv) {
   String line = STRING_EMPTY;
   hts_events *ev;
@@ -48,12 +49,15 @@ static int st_events_lines(httrackp *opt, int argc, char **argv) {
   }
   ev = hts_events_new((size_t) atoi(argv[0]));
   for (i = 1; i + 1 < argc; i += 2) {
+    const char *const rule = strchr(argv[i + 1], '=');
     hts_refused_link e;
 
     memset(&e, 0, sizeof(e));
     e.url = argv[i];
     e.why = (hts_refusal) atoi(argv[i + 1]);
-    e.rule = e.why == HTS_REFUSAL_FILTER ? "-*.zip" : NULL;
+    e.rule = rule != NULL                  ? rule + 1
+             : e.why == HTS_REFUSAL_FILTER ? "-*.zip"
+                                           : NULL;
     e.referrer = "http://example.com/";
     if (hts_events_add(ev, &e, &line))
       fputs(StringBuff(line), stdout);

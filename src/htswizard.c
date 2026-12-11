@@ -524,6 +524,8 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
                            hts_buf rule) {
   int forbidden_url = -1;
   int meme_adresse;
+  /* the reason an ambiguous foreign link is refused under -%W */
+  hts_refusal foreign_why = HTS_REFUSAL_OTHER_HOST;
   int embedded_triggered = 0;
   /* Each ruling clears it, since check_link may still refuse an accept. */
   int upper_refused = 0;
@@ -719,6 +721,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
       const int same = travel_same_domain(adr, heap_adr(opt, ptr));
 
       if (same == 0) {
+        foreign_why = HTS_REFUSAL_OTHER_DOMAIN;
         if (!opt->wizard) { // mode non wizard
           forbidden_url = 1;
           *why_out = HTS_REFUSAL_OTHER_DOMAIN;
@@ -746,6 +749,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
         j--;
       if ((i > 0) && (j > 0)) {
         if (!hts_streq_ci(adr + i, heap_adr(opt, ptr) + j)) { // !-
+          foreign_why = HTS_REFUSAL_OTHER_TLD;
           if (!opt->wizard) {                    // mode non wizard
             forbidden_url = 1; // pas même .xx
             *why_out = HTS_REFUSAL_OTHER_TLD;
@@ -916,7 +920,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
         question = 0;
         forbidden_url = 1;
         upper_refused = 0;
-        *why_out = meme_adresse ? HTS_REFUSAL_NO_RULE : HTS_REFUSAL_OTHER_HOST;
+        *why_out = meme_adresse ? HTS_REFUSAL_NO_RULE : foreign_why;
         hts_log_print(opt, LOG_DEBUG,
                       "(wizard) ambiguous forbidden link: link %s at %s%s", l,
                       adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));

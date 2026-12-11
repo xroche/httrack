@@ -72,5 +72,13 @@ assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/\u0001\ufffd",
 {"v":1,"seq":2,"event":"summary","refusals":1,"urls":1,"over_cap":0,"reasons":{"upper":1},"top":[]}' \
     events-lines 10 $'http://a/\x01\xff' 4
 
+# A login in a rule is masked, but not an "@" in its path.
+assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/1","reason":"filter","rule":"-http://alice:***@example.com/private/*","referrer":"http://example.com/"}
+{"v":1,"seq":2,"event":"refused","url":"http://a/2","reason":"filter","rule":"+*:***@example.com/*","referrer":"http://example.com/"}
+{"v":1,"seq":3,"event":"refused","url":"http://a/3","reason":"filter","rule":"-*.example.com/a@b/*","referrer":"http://example.com/"}
+{"v":1,"seq":4,"event":"summary","refusals":3,"urls":3,"over_cap":0,"reasons":{"filter":3},"top":[]}' \
+    events-lines 10 http://a/1 '9=-http://alice:secret@example.com/private/*' \
+    http://a/2 '9=+*:secret@example.com/*' http://a/3 '9=-*.example.com/a@b/*'
+
 # An empty set still writes its summary.
 assert_selftest '{"v":1,"seq":1,"event":"summary","refusals":0,"urls":0,"over_cap":0,"reasons":{},"top":[]}' events-lines 10000

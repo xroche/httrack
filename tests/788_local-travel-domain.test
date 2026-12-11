@@ -30,12 +30,12 @@ port=$(discover_server_port "$tmpdir/srv.out" "$serverpid") || exit 1
 
 n=0
 from=0
-crawl() { # crawl SCOPE URL -- one fresh mirror of URL under SCOPE
+crawl() { # crawl SCOPE URL [ARG]... -- one fresh mirror of URL under SCOPE
     local rc=0
     n=$((n + 1))
     from=$(wc -l <"$tmpdir/srv.out")
     (cd "$tmpdir" && run_with_timeout 120 "$bin" -P "127.0.0.1:$port" \
-        "$1" -O "m$n" -r3 -c1 --robots=0 -%v0 -q "$2") >>"$log" 2>&1 || rc=$?
+        "$1" -O "m$n" -r3 -c1 --robots=0 -%v0 -q "${@:2}") >>"$log" 2>&1 || rc=$?
     test "$rc" -ne 124 || fail "crawl hit the deadline"
     test "$rc" -eq 0 || fail "crawl $1 $2 exited $rc"
     tail -n "+$((from + 1))" "$tmpdir/srv.out" | cut -d' ' -f1-2 >"$tmpdir/new.out"
@@ -56,6 +56,16 @@ want "-d from example.com" sub.example.com/s.html
 refused "-d from example.com" example.net/n.html
 crawl -e http://example.com/
 want "-e control" example.net/n.html
+
+# --events names the scope that refused the link.
+for scope in d:other_domain l:other_tld; do
+    crawl "-${scope%%:*}" http://example.com/ --events
+    events=$(cat "$tmpdir/m$n/hts-events.jsonl")
+    case $events in
+    *'"url":"http://example.net/n.html","reason":"'"${scope#*:}"'"'*) ;;
+    *) fail "-${scope%%:*}: $events" ;;
+    esac
+done
 
 # co.uk is a public suffix, so a.co.uk and b.co.uk are two domains. A host too
 # long for the suffix lookup is refused.
