@@ -1,0 +1,90 @@
+#!/bin/bash
+# --events lines, deduplication, the URL cap and the summary.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+assert_selftest '0 none
+1 not_html
+2 depth
+3 lower
+4 upper
+5 other_host
+6 other_domain
+7 other_tld
+8 too_long
+9 filter
+10 no_rule
+11 robots
+12 wizard
+13 callback
+14 mime
+15 unknown' events-reasons
+
+# A repeat is counted, not listed. Past the cap of 2, new URLs are only counted.
+assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/x.zip","reason":"filter","rule":"-*.zip","referrer":"http://example.com/"}
+{"v":1,"seq":2,"event":"refused","url":"http://a/q\"é","reason":"upper","referrer":"http://example.com/"}
+{"v":1,"seq":3,"event":"summary","refusals":7,"urls":2,"over_cap":3,"reasons":{"upper":2,"other_host":2,"filter":2,"robots":1},"top":[{"url":"http://a/q\"é","count":2},{"url":"http://a/x.zip","count":2}]}' \
+    events-lines 2 http://a/x.zip 9 'http://a/q"é' 4 http://a/over 5 \
+    http://a/x.zip 9 http://a/over2 11 'http://a/q"é' 4 http://a/over 5
+
+# The top lists 10 URLs, most refused first, then by URL. A URL refused once is
+# never listed.
+args=()
+for i in 0 1 2 3 4 5 6 7 8 9 10 11; do
+    for _ in $(seq $((i % 4 + 2))); do
+        args+=("http://a/$i" 5)
+    done
+done
+args+=(http://a/once 5)
+top=$(httrack "-#test=events-lines" 100 "${args[@]}" | tail -n 1 | tr -d '\r')
+want='"top":[{"url":"http://a/11","count":5},{"url":"http://a/3","count":5},{"url":"http://a/7","count":5},{"url":"http://a/10","count":4},{"url":"http://a/2","count":4},{"url":"http://a/6","count":4},{"url":"http://a/1","count":3},{"url":"http://a/5","count":3},{"url":"http://a/9","count":3},{"url":"http://a/0","count":2}]}'
+case $top in
+*"$want") ;;
+*) fail "unexpected top: ${top}" ;;
+esac
+
+# Among 100 URLs refused twice, the top keeps the 10 refused 3 to 12 times.
+args=()
+for i in $(seq 100); do
+    args+=("http://a/lo$i" 5 "http://a/lo$i" 5)
+    if [ $((i % 10)) -eq 0 ]; then
+        for _ in $(seq $((i / 10 + 2))); do
+            args+=("http://a/hi$((i / 10 + 2))" 5)
+        done
+    fi
+done
+top=$(httrack "-#test=events-lines" 1000 "${args[@]}" | tail -n 1 | tr -d '\r')
+want='"top":['
+for n in 12 11 10 9 8 7 6 5 4 3; do
+    want+="{\"url\":\"http://a/hi$n\",\"count\":$n},"
+done
+want="${want%,}]}"
+case $top in
+*"$want") ;;
+*) fail "unexpected top: ${top}" ;;
+esac
+
+# A control byte and a byte that is not UTF-8 still give valid JSON.
+assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/\u0001","reason":"upper","referrer":"http://example.com/"}
+{"v":1,"seq":2,"event":"summary","refusals":1,"urls":1,"over_cap":0,"reasons":{"upper":1},"top":[]}' \
+    events-lines 10 $'http://a/\x01' 4
+# Windows turns the byte into U+FFFD before httrack sees its argv.
+if ! target_is_windows; then
+    assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/\ufffd","reason":"upper","referrer":"http://example.com/"}
+{"v":1,"seq":2,"event":"summary","refusals":1,"urls":1,"over_cap":0,"reasons":{"upper":1},"top":[]}' \
+        events-lines 10 $'http://a/\xff' 4
+fi
+
+# A login in a rule is masked, but not an "@" in its path.
+assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/1","reason":"filter","rule":"-http://alice:***@example.com/private/*","referrer":"http://example.com/"}
+{"v":1,"seq":2,"event":"refused","url":"http://a/2","reason":"filter","rule":"+*:***@example.com/*","referrer":"http://example.com/"}
+{"v":1,"seq":3,"event":"refused","url":"http://a/3","reason":"filter","rule":"-*.example.com/a@b/*","referrer":"http://example.com/"}
+{"v":1,"seq":4,"event":"summary","refusals":3,"urls":3,"over_cap":0,"reasons":{"filter":3},"top":[]}' \
+    events-lines 10 http://a/1 '9=-http://alice:secret@example.com/private/*' \
+    http://a/2 '9=+*:secret@example.com/*' http://a/3 '9=-*.example.com/a@b/*'
+
+# An empty set still writes its summary.
+assert_selftest '{"v":1,"seq":1,"event":"summary","refusals":0,"urls":0,"over_cap":0,"reasons":{},"top":[]}' events-lines 10000

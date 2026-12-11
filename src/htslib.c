@@ -38,6 +38,7 @@ Please visit our Website: http://www.httrack.com
 #include "htswarc.h"
 #include "htschanges.h"
 #include "htsmanifest.h"
+#include "htsevents.h"
 #include "htssinglefile.h"
 #include "htsfetch.h"
 #include "htspsl.h"
@@ -3893,6 +3894,13 @@ const char *adr_nologin_r(hts_buf out, const char *adr) {
   return mask_login(out, adr, adr_login_start(adr), adr_login_end(adr));
 }
 
+void hts_link_url_nologin(const char *adr, const char *fil, hts_buf out) {
+  char BIGSTK masked[HTS_URLMAXSIZE * 2];
+
+  hts_buf_printf_clip(out, "%s%s%s", link_has_authority(adr) ? "" : "http://",
+                      adr_nologin_r(HTS_BUF(masked), adr), fil);
+}
+
 const char *url_nologin_r(hts_buf buf, const char *url) {
   const char *const scheme = login_start(url);
 
@@ -6034,6 +6042,8 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   opt->changes_state = NULL;
   opt->manifest = HTS_FALSE;
   opt->manifest_state = NULL;
+  opt->events = HTS_FALSE;
+  opt->events_state = NULL;
   opt->single_file = HTS_FALSE;
   opt->single_file_max_size = SINGLEFILE_DEFAULT_MAX_SIZE;
   opt->singlefile_state = NULL;
@@ -6270,6 +6280,7 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
 
     hts_changes_free_opt(opt);
     hts_manifest_close_opt(opt);
+    hts_events_free_opt(opt);
     back_transfers_free(opt);
     freet(opt->stats_copy);
 

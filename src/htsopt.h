@@ -703,6 +703,9 @@ struct httrackp {
   hts_boolean manifest; /**< --manifest: write hts-manifest.jsonl. Tail: ABI */
   void *manifest_state; /**< open manifest (hts_manifest*), engine-owned;
                              copy_htsopt skips it. Tail: ABI */
+  hts_boolean events;   /**< --events: write hts-events.jsonl. Tail: ABI */
+  void *events_state;   /**< open events (hts_events*), engine-owned;
+                             copy_htsopt skips it. Tail: ABI */
 };
 
 /** Running statistics for a mirror. */

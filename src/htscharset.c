@@ -1274,5 +1274,26 @@ void hts_json_string(String *out, const char *s) {
   StringAddchar(*out, '"');
 }
 
+static void json_key(String *out, const char *name) {
+  StringAddchar(*out, ',');
+  hts_json_string(out, name);
+  StringAddchar(*out, ':');
+}
+
+void hts_json_field_string(String *out, const char *name, const char *value) {
+  if (value == NULL || value[0] == '\0')
+    return;
+  json_key(out, name);
+  hts_json_string(out, value);
+}
+
+void hts_json_field_number(String *out, const char *name, LLint value) {
+  char num[32];
+
+  snprintf(num, sizeof(num), LLintP, value);
+  json_key(out, name);
+  StringCat(*out, num);
+}
+
 #undef ADD_BYTE
 #undef GROWN
