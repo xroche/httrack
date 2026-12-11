@@ -2710,53 +2710,16 @@ static hts_boolean back_flush_output(httrackp *opt, cache_back *cache,
   return HTS_FALSE;
 }
 
-/* Move a still-writing .delayed placeholder to its final name (#483). */
-hts_boolean back_delayed_rename(httrackp *opt, lien_back *back,
-                                const char *newname) {
-  hts_boolean renamed;
-
-  if (!IS_DELAYED_EXT(back->url_sav) || strcmp(back->url_sav, newname) == 0)
-    return HTS_TRUE; /* nothing bound to the placeholder name */
-  if (!back->r.is_write) {
-    /* an earlier run may have left it */
-    /* finalized: back_finalize reloaded a small page this run wrote */
-    if ((!opt->html_tree_new || back->finalized) && UNLINK(back->url_sav) == 0)
-      hts_log_print(opt, LOG_DEBUG, "removed a stale placeholder %s",
-                    back->url_sav);
-    return HTS_TRUE;
-  }
-  if (back->tmpfile != NULL && back->r.compressed)
-    return HTS_TRUE; /* the body goes to tmpfile, not the placeholder */
-  if (back->tmpfile != NULL) {
-    /* tmpfile backs up an earlier run's placeholder, never restored */
-    if (UNLINK(back->tmpfile) == 0)
-      hts_log_print(opt, LOG_DEBUG, "removed a stale placeholder %s",
-                    back->url_sav);
-    back_tmpdir_drop(back->tmpfile);
-    back->tmpfile = NULL;
-  }
-  if (back->r.out != NULL) {
-    fclose(back->r.out);
-    back->r.out = NULL;
-  }
-  /* the final name may sit in another directory (-N types, the length cap) */
-  renamed =
-      structcheck_utf8(newname) == 0 && RENAME(back->url_sav, newname) == 0;
-  if (renamed && (back_status(back) == STATUS_READY ||
-                  (back->r.out = FOPEN(newname, "ab")) != NULL)) {
-    filenote(&opt->state.strc, newname, NULL);
-    hts_log_print(opt, LOG_DEBUG, "moved placeholder %s to %s%s", back->url_sav,
-                  newname, back->r.out != NULL ? " (still writing)" : "");
-    return HTS_TRUE;
-  }
-  /* partial lost: drop only what we own (Windows rename won't overwrite) */
-  hts_log_print(opt, LOG_WARNING | LOG_ERRNO, "unable to move %s to %s",
-                back->url_sav, newname);
-  back->r.statuscode = STATUSCODE_INVALID;
-  strcpybuff(back->r.msg, "Write error on disk");
-  back->r.is_write = 0;
-  (void) UNLINK(renamed ? newname : back->url_sav);
-  return HTS_FALSE;
+/* See htsback.h. */
+void back_delayed_drop_stale(httrackp *opt, const lien_back *back,
+                             const char *newname) {
+  if (!IS_DELAYED_EXT(back->url_sav) || strcmp(back->url_sav, newname) == 0 ||
+      back->r.is_write)
+    return;
+  /* finalized: back_finalize reloaded a small page this run wrote */
+  if ((!opt->html_tree_new || back->finalized) && UNLINK(back->url_sav) == 0)
+    hts_log_print(opt, LOG_DEBUG, "removed a stale placeholder %s",
+                  back->url_sav);
 }
 
 /* See htsback.h. */

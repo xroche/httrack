@@ -285,8 +285,8 @@ ci_suite_heartbeat() {
 # memresume, repaircache and resume-recovery interrupt pass 1 with a signal
 # MSYS cannot deliver to a native exe;
 # ftp-deadhost-interrupt, ftp-sigterm, abort-purge, signal-receive,
-# stop-keeps-type and ftp-stop-window need that same signal (deadhost's --timeout half runs as 245,
-# abort-purge's --max-time half as 268);
+# stop-keeps-type and ftp-stop-window need that same signal (deadhost's
+# --timeout half runs as 245, abort-purge's --max-time half as 268);
 # close-once, ftp-cancel-closes-sockets, threadattr-leak, maxtime-dns-stall and
 # dns-nonblocking interpose through LD_PRELOAD, which MSYS has no equivalent
 # for, and this job sets no interposer's path;

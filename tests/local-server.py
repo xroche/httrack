@@ -3979,8 +3979,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Type", "application/octet-stream")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        if self.command != "HEAD":
+        if self.command == "HEAD":
+            return
+        try:
             self.wfile.write(body)
+        except OSError:
+            pass
 
     # hts_cancel_transfer(): a long and a short transfer at once.
     def route_canceltwo_index(self):

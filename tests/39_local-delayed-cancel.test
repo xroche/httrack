@@ -1,9 +1,8 @@
 #!/bin/bash
 #
-# Cancelled delayed-type-checks must not orphan .delayed placeholders (#483).
-# The server sizes the index 60 bytes under -M, so the first page's headers
-# cross the cap while the engine waits for that page's type. Its headers still
-# name it, so it is saved whole under its own name.
+# A size cap that stops the crawl while the engine waits for a page's type
+# still saves that page whole under its own name (#483). The server sizes the
+# index 60 bytes under -M, so the cap falls inside that wait.
 
 set -euo pipefail
 
