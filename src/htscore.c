@@ -1328,8 +1328,10 @@ static void mirror_sitemap_ingest(httrackp *opt, int ptr,
     freet(body);
     return;
   }
+  /* an error page kept by -o is not the sitemap, so read it as empty */
   hts_sitemap_ingest(opt, &smstr, heap_adr(opt, ptr), heap_fil(opt, ptr),
-                     hts_blk_body(r));
+                     HTTP_IS_OK(r->statuscode) ? hts_blk_body(r)
+                                               : hts_span_at(NULL, 0));
 }
 
 /* An asset URL on a foreign host that answers an HTML page gets no depth:

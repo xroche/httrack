@@ -983,6 +983,31 @@ class Handler(SimpleHTTPRequestHandler):
     def route_sitemap_updir(self):
         self.send_html("\tAbove the start directory.")
 
+    # A sitemap that fails once: the retry must still be read, but not the
+    # sitemap body the error carries.
+    sitemap_flaky_seen = 0
+
+    def route_sitemap_flaky(self):
+        Handler.sitemap_flaky_seen += 1
+        host = self.headers.get("Host")
+        body = (
+            '<?xml version="1.0" encoding="UTF-8"?><urlset>'
+            f"<url><loc>http://{host}/sitemapdir/retried.html</loc></url>"
+            "</urlset>\n".encode()
+        )
+        if Handler.sitemap_flaky_seen > 1:
+            self.send_raw(body, "application/xml")
+            return
+        self.send_response(500)
+        self.send_header("Content-Type", "application/xml")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def route_sitemap_retried(self):
+        self.send_html("\tListed only by the sitemap that failed once.")
+
     def route_sitemap_moved(self):
         self.send_response(301)
         self.send_header("Location", "/sitemapdir/pages.xml.gz")
@@ -5011,6 +5036,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/sitemapdir/filtered.xml": route_sitemap_filtered,
         "/sitemapdir/gated.html": route_sitemap_gated,
         "/sitemapdir/moved.xml": route_sitemap_moved,
+        "/sitemapdir/flaky.xml": route_sitemap_flaky,
+        "/sitemapdir/retried.html": route_sitemap_retried,
         "/scopesitemap.xml": route_sitemap_scope,
         "/deep/dir/start.html": route_sitemap_deepstart,
         "/deep/dir/below.html": route_sitemap_below,
