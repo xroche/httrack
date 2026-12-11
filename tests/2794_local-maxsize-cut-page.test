@@ -1,0 +1,38 @@
+#!/bin/bash
+#
+# A -M hard stop while a page is parsed must still save the page whole, with
+# the links left unfetched written external.
+
+set -e
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_2794.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+# next.php makes the parse wait for its type while big.bin overruns the cap.
+mkdir "${tmpdir}/docroot"
+printf '%s' '<html><body><a href="diskfull/stall.bin">s</a><a href="big.bin">b</a><a href="next.php?id=1">n</a><a href="after.html">a</a><p>tail</p></body></html>' >"${tmpdir}/docroot/index.html"
+"$(find_python)" -c 'import sys; open(sys.argv[1], "wb").write(b"\0" * 2000000)' "$(nativepath "${tmpdir}/docroot/big.bin")"
+local_server_start --root "${tmpdir}/docroot"
+
+require_httrack
+
+for run in 1 2 3; do
+    out="${tmpdir}/out${run}"
+    local_crawl --log "${tmpdir}/log${run}" -O "$out" -c4 -M4500 -q "${BASEURL}/index.html" || true
+    page="${out}/127.0.0.1_${SRV_PORT}/index.html"
+    test -f "$page" || fail "run ${run}: index.html was not saved"
+    page_text=$(cat "$page")
+    case $page_text in
+    *'<p>tail</p></body>'*'</html>') ;;
+    *) fail "run ${run}: index.html was cut: ${page_text}" ;;
+    esac
+    case $page_text in
+    *"href=\"${BASEURL}/after.html\""*) ;;
+    *) fail "run ${run}: the link after the stop is not external: ${page_text}" ;;
+    esac
+done
