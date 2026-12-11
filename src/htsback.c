@@ -2643,8 +2643,8 @@ static void back_set_too_big(httrackp *opt, struct_back *sback, const int p) {
                                               : "File too big");
 }
 
-/* Abort slot i, without fetching the body, when a -mime: filter refuses
-   TYPE (#58). HTS_TRUE when it did. */
+/* Closes slot i as excluded, without fetching the body, when a -mime: filter
+   refuses type. Returns HTS_TRUE when it closed the slot. */
 static hts_boolean back_exclude_mime(httrackp *opt, struct_back *sback, int i,
                                      const char *type) {
   lien_back *const back = sback->lnk;
@@ -2659,8 +2659,8 @@ static hts_boolean back_exclude_mime(httrackp *opt, struct_back *sback, int i,
   return HTS_TRUE;
 }
 
-/* back_exclude_mime() with the type of the cached copy, for an answer the
-   cache stands for. */
+/* Runs back_exclude_mime() on the cached copy's type. When it closes the slot,
+   it also copies that type to r.contenttype for the delayed name. */
 static hts_boolean back_exclude_cached_mime(httrackp *opt, cache_back *cache,
                                             struct_back *sback, int i) {
   lien_back *const back = sback->lnk;
@@ -3236,12 +3236,11 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
       if (hash_pos_return) { // in cache, with data
         const int cache_is_prioritary =
             cache->type == 1 || hts_load_acquire_int(&opt->state.stop) != 0;
-        if (cache_is_prioritary) {      // cache prioritaire (pas de test if-modified..)
+        if (cache_is_prioritary) { // cache first: no If-Modified-Since check
           /* refuse before the read writes the copy under SAVE */
           if (!test && back_exclude_cached_mime(opt, cache, sback, p))
             return 0;
-          // dans ce cas on peut également lire des réponses cachées comme 404,302...
-          // lire dans le cache
+          // read from the cache, which may also hold a 404 or a 302
           if (!test)
             back[p].r = cache_read(opt, cache, adr, fil, save,
                                    HTS_BUF(back[p].location_buffer));
@@ -3298,7 +3297,8 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
             // et continuer (chercher le fichier)
           }
 
-        } else if (cache->type == 2) {  // si en cache, demander de tester If-Modified-Since
+        } else if (cache->type ==
+                   2) { // si en cache, demander de tester If-Modified-Since
           htsblk r;
           const hts_boolean cached = cache_header(opt, cache, adr, fil, &r);
 
@@ -5364,18 +5364,14 @@ static hts_boolean back_wait_headers(httrackp *opt, cache_back *cache,
         }
         back_set_finished(opt, sback, i);
       }
-      // a 304: the cached copy is current, unless a -mime: filter refuses
-      // its type, which the 304 does not carry
+      // a 304 carries no type, so the filter judges the cached one
       else if (back[i].r.statuscode == HTTP_NOT_MODIFIED) {
         if (!back_exclude_cached_mime(opt, cache, sback, i))
           back_wait_cache_hit(opt, cache, sback, i, server_sent_304);
       }
-      // MIME type excluded by a -mime: filter: abort, don't fetch
-      // the body (#58)
-      else if (HTTP_IS_OK(back[i].r.statuscode) &&
-               back_exclude_mime(opt, sback, i, back[i].r.contenttype)) {
-        /* refused */
-      } else { // fetch it
+      // fetch the body unless a -mime: filter refuses its type (#58)
+      else if (!HTTP_IS_OK(back[i].r.statuscode) ||
+               !back_exclude_mime(opt, sback, i, back[i].r.contenttype)) {
         back_wait_start_body(opt, cache, sback, i, scan.noFreebuff);
       }
 

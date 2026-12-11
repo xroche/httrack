@@ -1041,7 +1041,7 @@ int url_savename(lien_adrfilsave *const afs,
           /* A cached type a -mime: filter refuses keeps the placeholder, so
              hts_wait_delayed() applies the filter as a fresh crawl does. */
           mime_refused = r.statuscode != -1 && strnotempty(r.contenttype) &&
-                         opt->filters.filters != NULL && // unset under -#C
+                         opt->filters.filters != NULL && // -#C sets none
                          hts_acceptmime(opt, ptr, adr, fil, r.contenttype) == 1;
           if (r.statuscode != -1 && !mime_refused) {
             hts_log_print(opt, LOG_DEBUG, "Testing link type (from cache) %s%s",
@@ -2034,6 +2034,7 @@ int url_savename(lien_adrfilsave *const afs,
     strcpybuff(afs->save, tempo);
   }
   // Before the collision search, so a name already taken this run still moves.
+  // a refused type keeps its .delayed placeholder
   if (ext_chg_delayed && !mime_refused)
     url_savename_undelay(opt, HTS_BUF(afs->save), ext);
 

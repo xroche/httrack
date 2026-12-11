@@ -16,13 +16,17 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
     httrack 'BASEURL/mime304/index.html'
 
 # The type is probed: the server answers 304, or -C1 reads the cache.
+# Under -%N0 a fresh crawl also keeps the link relative.
 for mode in '-%D0' '-%N0' '-%D0 -C1'; do
     read -ra opts <<<"$mode"
+    link='href="http://[^"]*/mime304/pic.gif"'
+    [ "$mode" != '-%N0' ] || link='href="pic.gif"'
     bash "$top_srcdir/tests/local-crawl.sh" \
         --rerun-args "--update -mime:image/gif $mode" \
         --found 'mime304/page.html' \
         --not-found 'mime304/pic.gif' \
         --not-found 'mime304/pic.gif.0.delayed' \
         --log-found 'excluded by MIME type filter \(image/gif\)' \
+        --file-matches 'mime304/index.html' "$link" \
         httrack 'BASEURL/mime304/index.html' "${opts[@]}"
 done
