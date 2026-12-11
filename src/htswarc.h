@@ -104,6 +104,11 @@ void warc_write_backtransaction(httrackp *opt, lien_back *back);
 
 /* Close and free the writer held in opt->state.warc, if any. Both this and
    warc_abort_opt() are final: a later transaction reopens nothing. */
+/* Lowercase-hex SHA-256 of the file at path into out. HTS_FALSE without
+   OpenSSL, or when the file cannot be read. */
+HTS_CHECK_RESULT hts_boolean hts_sha256_hex_file(const char *path,
+                                                 char out[65]);
+
 void warc_close_opt(httrackp *opt);
 
 /* Did the archive lose a record, or fail to be created? */

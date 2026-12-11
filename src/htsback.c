@@ -38,6 +38,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsio.h"
 #include "htswarc.h"
 #include "htschanges.h"
+#include "htsmanifest.h"
 #include "htsthread.h"
 #include "htsarrays.h"
 #include <limits.h>
@@ -3620,6 +3621,7 @@ void back_clean(httrackp * opt, cache_back * cache, struct_back * sback) {
 
           if (index >= 0) {
             opt->liens[index]->pass2 = -1;        /* DONE! */
+            hts_manifest_record(opt, index, &back[i].r);
           } else {
             hts_log_print(opt, LOG_INFO,
                           "engine: warning: entry cleaned up, but no trace on "

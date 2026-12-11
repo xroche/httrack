@@ -1,0 +1,90 @@
+#!/bin/bash
+# --manifest writes one JSON line per fetched file, background saves included.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_manifest.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "${root}/m"
+cat >"${root}/m/index.html" <<'EOF'
+<html><head><TITLE lang="en">
+  Home &amp; start
+</title></head><body>
+<a href="page.html">page</a> <img src="pic.gif">
+<a href="missing.html">missing</a>
+<a href="http://manifest.invalid/out.html">out</a>
+</body></html>
+EOF
+printf '<html><head><meta charset="iso-8859-1"><title>Caf\351</title></head></html>\n' \
+    >"${root}/m/page.html"
+printf 'GIF89a\001\000\001\000\000\000\000;' >"${root}/m/pic.gif"
+
+local_server_start --root "$root"
+require_httrack
+
+common=(--quiet --disable-security-limits --timeout=30 --retries=0)
+
+# control: no option, no file
+local_crawl --log "${tmpdir}/log0" "${common[@]}" -O "${tmpdir}/plain" "${BASEURL}/m/index.html"
+test ! -e "${tmpdir}/plain/hts-manifest.jsonl" || fail "manifest written without --manifest"
+
+out="${tmpdir}/crawl"
+local_crawl --log "${tmpdir}/log1" "${common[@]}" --manifest -O "$out" "${BASEURL}/m/index.html"
+manifest="${out}/hts-manifest.jsonl"
+test -s "$manifest" || fail "no ${manifest}"
+
+# tr: python prints CRLF on Windows
+"$python" - "$(nativepath "$manifest")" "$(nativepath "$out")" "$BASEURL" \
+    "${HTTPS_SUPPORT:-yes}" <<'EOF' | tr -d '\r' >"${tmpdir}/check.txt" ||
+import hashlib
+import json
+import os
+import sys
+
+path, mirror, base, https = sys.argv[1:5]
+with open(path, encoding="utf-8") as fp:
+    entries = [json.loads(line) for line in fp]
+by_url = {}
+for e in entries:
+    assert e["v"] == 1, e
+    assert e["url"] not in by_url, "duplicate " + e["url"]
+    by_url[e["url"]] = e
+    if "path" in e:
+        local = os.path.join(mirror, e["path"])
+        data = open(local, "rb").read()
+        assert e["size"] == len(data), e
+        if https != "no":
+            assert e["hash"] == "sha256:" + hashlib.sha256(data).hexdigest(), e
+index = base + "/m/index.html"
+print(sorted(u[len(base):] for u in by_url))
+print(by_url[index]["title"], by_url[index]["status"], "referrer" in by_url[index])
+page = by_url[base + "/m/page.html"]
+print(page["title"], page["referrer"] == index, page["path"].endswith("/m/page.html"))
+pic = by_url[base + "/m/pic.gif"]
+print(pic["mime"], "title" in pic, pic["referrer"] == index)
+miss = by_url[base + "/m/missing.html"]
+print(miss["status"], "path" in miss, miss["referrer"] == index)
+EOF
+    fail_dump "manifest check failed" "$manifest"
+
+expect=$(
+    cat <<'EOF'
+['/m/index.html', '/m/missing.html', '/m/page.html', '/m/pic.gif']
+Home & start 200 False
+Café True True
+image/gif False True
+404 False True
+EOF
+)
+test "$(cat "${tmpdir}/check.txt")" == "$expect" ||
+    fail "unexpected manifest: $(cat "${tmpdir}/check.txt")"
+echo "manifest OK"

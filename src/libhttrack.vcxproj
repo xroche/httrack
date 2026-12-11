@@ -152,6 +152,7 @@
     <ClCompile Include="htsdns_selftest.c" />
     <ClCompile Include="htsfetch_selftest.c" />
     <ClCompile Include="htspsl_selftest.c" />
+    <ClCompile Include="htsmanifest_selftest.c" />
     <ClCompile Include="htssandbox_selftest.c" />
     <ClCompile Include="htsindex_selftest.c" />
     <ClCompile Include="htsbundle_selftest.c" />
@@ -213,6 +214,7 @@
     <ClCompile Include="htszlib.c" />
     <ClCompile Include="htswarc.c" />
     <ClCompile Include="htschanges.c" />
+    <ClCompile Include="htsmanifest.c" />
     <ClCompile Include="htssitemap.c" />
     <ClCompile Include="md5.c" />
     <ClCompile Include="minizip\ioapi.c" />

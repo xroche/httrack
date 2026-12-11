@@ -3288,6 +3288,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 #endif
                 break;
 
+              case 'M': // --manifest: one JSON line per fetched file
+                opt->manifest = glued_onoff(&com);
+                break;
+
               case 'm': { // --mptcp: Multipath TCP where the system has it
                 int on = 1;
 

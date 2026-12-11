@@ -464,6 +464,16 @@ static int sha256_hex_file(const char *path, char out[65]) {
 }
 #endif
 
+hts_boolean hts_sha256_hex_file(const char *path, char out[65]) {
+#if HTS_USEOPENSSL
+  return sha256_hex_file(path, out) ? HTS_TRUE : HTS_FALSE;
+#else
+  (void) path;
+  out[0] = '\0';
+  return HTS_FALSE;
+#endif
+}
+
 /* ---- misc record helpers ---- */
 
 static void warc_fill_random(warc_writer *w, hts_buf b) {
