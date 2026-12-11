@@ -3617,8 +3617,8 @@ static hts_boolean slot_can_be_finalized(httrackp *opt, const lien_back *back) {
         || hash_read(opt->hash, back->url_sav, NULL, HASH_STRUCT_FILENAME) >= 0);
 }
 
-/* Record a slot the crawl never took, if the heap knows its URL. A slot
-   back_clean() could not save, such as a page still in memory, is recorded as
+/* Record a slot the crawl never took, if the heap knows its URL. A transfer
+   still running, or a page still in memory and so never saved, is recorded as
    stopped. */
 static void back_manifest_leftover(httrackp *opt, const lien_back *back,
                                    hts_boolean cancelled) {
@@ -3629,7 +3629,8 @@ static void back_manifest_leftover(httrackp *opt, const lien_back *back,
 
   if (back->testmode || index < 0)
     return;
-  if (back_status(back) != STATUS_READY || !slot_can_be_finalized(opt, back)) {
+  if (back_status(back) != STATUS_READY ||
+      (HTTP_IS_OK(back->r.statuscode) && !back->r.is_write)) {
     back_mark_stopped(opt, &r);
     cancelled = back_user_stopped(opt);
   }

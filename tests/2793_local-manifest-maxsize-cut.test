@@ -48,16 +48,21 @@ EOF2
         fail_dump "run ${run}: unexpected manifest: ${got}" "$manifest"
 done
 # Pages fetched but not yet parsed when -E fires are never saved, so their
-# lines must carry the stop, not a bare 200. The filter lets stall.bin hold
+# lines must carry the stop, not a bare 200. A saved .m3u is not stopped. The filter lets stall.bin hold
 # the queue while the pages arrive.
 mkdir -p "${root}/h"
 {
     printf '<html><body><a href="../diskfull/stall.bin">s</a>'
     for n in $(seq 12); do printf '<a href="p%s.html">p</a>' "$n"; done
+    for n in $(seq 4); do printf '<a href="m%s.m3u">m</a>' "$n"; done
     printf '</body></html>\n'
 } >"${root}/h/index.html"
 for n in $(seq 12); do
     printf '<html><body>p%s</body></html>\n' "$n" >"${root}/h/p${n}.html"
+done
+# a saved binary that may be hypertext: on disk, so saved, though never parsed
+for n in $(seq 4); do
+    head -c 9000 /dev/zero >"${root}/h/m${n}.m3u"
 done
 out="${tmpdir}/crawl-pages"
 local_crawl --log "${tmpdir}/log-pages" --quiet --timeout=30 --manifest \
@@ -74,9 +79,14 @@ with open(os.path.join(out, "hts-manifest.jsonl"), encoding="utf-8") as fp:
         if e["url"].endswith(".html") and "error" not in e:
             if not os.path.isfile(os.path.join(out, e.get("path", "-"))):
                 print(e["url"])
+        if e["url"].endswith(".m3u") and "error" in e:
+            name = e["url"].split("/", 3)[-1]
+            saved = [os.path.join(out, d, name) for d in os.listdir(out)]
+            if any(os.path.getsize(f) == 9000 for f in saved if os.path.isfile(f)):
+                print(e["url"])
 EOF2
 ) || fail_dump "pages: manifest check failed" "${out}/hts-manifest.jsonl"
-test -z "$bad" || fail_dump "pages: lines without an error or a file: ${bad}" \
+test -z "$bad" || fail_dump "pages: lines that disagree with the disk: ${bad}" \
     "${out}/hts-manifest.jsonl"
 
 echo "manifest maxsize cut OK"
