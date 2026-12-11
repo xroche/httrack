@@ -1097,7 +1097,7 @@ int hts_acceptmime(httrackp * opt, int ptr,
       const int link = hash_read(opt->hash, adr, fil, HASH_STRUCT_ADR_PATH);
 
       found_on = link >= 0 ? heap_at(opt, link)->precedent : -1;
-      if (found_on == link) /* a self-parented seed names no page */
+      if (link >= 0 && found_on == link) /* a self-parented seed */
         found_on = 0;
     }
     if (found_on >= 0)

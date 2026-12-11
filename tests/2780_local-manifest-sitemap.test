@@ -1,5 +1,6 @@
 #!/bin/bash
-# --manifest --sitemap: a child sitemap that a page also links keeps its path.
+# --manifest --sitemap: a child sitemap that a page also links keeps its path,
+# and --events names no referrer for a sitemap.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -54,4 +55,22 @@ EOF2
 /sitemapdir/pages.xml.gz path: 127.0.0.1_${SRV_PORT}/sitemapdir/pages.xml.gz" ||
         fail_dump "${mode}: unexpected manifest: ${got}" "$manifest"
 done
+
+# --events: a sitemap is its own parent, so its MIME refusal names no referrer
+out="${tmpdir}/events"
+local_crawl --log "${tmpdir}/log-events" --quiet --timeout=30 --events \
+    --sitemap -r3 -O "$out" "${BASEURL}/start.html" '-mime:application/xml'
+got=$(
+    "$python" - "$(nativepath "${out}/hts-events.jsonl")" <<'EOF2' | tr -d '\r'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as fp:
+    for e in map(json.loads, fp):
+        if e.get("url", "").endswith("/sitemapdir/index.xml"):
+            print(e["reason"], e.get("referrer"))
+EOF2
+) || fail_dump "events check failed" "${out}/hts-events.jsonl"
+test "$got" == "mime None" ||
+    fail_dump "unexpected sitemap event: ${got}" "${out}/hts-events.jsonl"
 echo "manifest sitemap OK"
