@@ -3633,6 +3633,20 @@ class Handler(SimpleHTTPRequestHandler):
     def route_mini304_page(self):
         self.big_send(b"<html><body>tiny cacheable page</body></html>\n", "text/html")
 
+    # --- /mime304/: a -mime: filter must hold when the server answers 304 ---
+    def route_mime304_index(self):
+        self.big_send(
+            b'<html><body>\n\t<a href="pic.gif">pic</a>\n'
+            b'\t<a href="page.html">page</a>\n</body></html>\n',
+            "text/html",
+        )
+
+    def route_mime304_pic(self):
+        self.big_send(b"GIF89a" + b"\x00" * 64, "image/gif")
+
+    def route_mime304_page(self):
+        self.big_send(b"<html><body>mime304 page</body></html>\n", "text/html")
+
     # --- /bakname/: #774, a mirrored file named like a re-fetch backup ----
     # The update backs up a.bin, which changes every pass. The sibling sits at
     # the backup's exact path and only revalidates, so it must survive.
@@ -5251,6 +5265,9 @@ class Handler(SimpleHTTPRequestHandler):
         "/errpage/good.html": route_errpage_good,
         "/errpage/missing.html": route_errpage_missing,
         "/errpage/empty.html": route_errpage_empty,
+        "/mime304/index.html": route_mime304_index,
+        "/mime304/pic.gif": route_mime304_pic,
+        "/mime304/page.html": route_mime304_page,
         "/mimex/index.html": route_mimex_index,
         "/mimex/blob.pdf": route_mimex_blob,
         "/mimex/real.html": route_mimex_real,

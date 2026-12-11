@@ -869,6 +869,7 @@ int url_savename(lien_adrfilsave *const afs,
 
   // pour changement d'extension ou de nom (content-disposition)
   int ext_chg = 0, ext_chg_delayed = 0;
+  hts_boolean mime_refused = HTS_FALSE;
   int is_html = 0;
   char ext[256];
   int max_char = 0;
@@ -1037,7 +1038,13 @@ int url_savename(lien_adrfilsave *const afs,
                                           HTS_BUF(previous_save),
                                           hts_buf_none()); // test only
 
-          if (r.statuscode != -1) { // cache entry read OK
+          /* A cached type a -mime: filter refuses keeps the placeholder, so
+             hts_wait_delayed() applies the filter as a fresh crawl does, and
+             reports the refusal to --events: -1 keeps this test silent. */
+          mime_refused = r.statuscode != -1 && strnotempty(r.contenttype) &&
+                         opt->filters.filters != NULL && // -#C sets none
+                         hts_acceptmime(opt, -1, adr, fil, r.contenttype) == 1;
+          if (r.statuscode != -1 && !mime_refused) {
             hts_log_print(opt, LOG_DEBUG, "Testing link type (from cache) %s%s",
                           adr_nologin(opt, adr_complete), fil_complete);
             if (!HTTP_IS_REDIRECT(r.statuscode)) {
@@ -2028,7 +2035,8 @@ int url_savename(lien_adrfilsave *const afs,
     strcpybuff(afs->save, tempo);
   }
   // Before the collision search, so a name already taken this run still moves.
-  if (ext_chg_delayed)
+  // a refused type keeps its .delayed placeholder
+  if (ext_chg_delayed && !mime_refused)
     url_savename_undelay(opt, HTS_BUF(afs->save), ext);
 
   // rename on collision: the ADR_PATH lookup at the top of url_savename()

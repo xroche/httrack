@@ -2657,6 +2657,41 @@ static void back_set_too_big(httrackp *opt, struct_back *sback, const int p) {
                                               : "File too big");
 }
 
+/* Closes slot i as excluded, without fetching the body, when a -mime: filter
+   refuses type. Returns HTS_TRUE when it closed the slot. */
+static hts_boolean back_exclude_mime(httrackp *opt, struct_back *sback, int i,
+                                     const char *type) {
+  lien_back *const back = sback->lnk;
+
+  if (back[i].testmode || !strnotempty(type) ||
+      hts_acceptmime(opt, -1, back[i].url_adr, back[i].url_fil, type) != 1)
+    return HTS_FALSE;
+  back_slot_close_fail(opt, sback, i, STATUSCODE_EXCLUDED,
+                       "Excluded by MIME type filter");
+  hts_log_print(opt, LOG_NOTICE, "File excluded by MIME type filter (%s): %s%s",
+                type, adr_nologin(opt, back[i].url_adr), back[i].url_fil);
+  return HTS_TRUE;
+}
+
+/* Runs back_exclude_mime() on the cached copy's type. When it closes the slot,
+   it also copies that type to r.contenttype for the delayed name. */
+static hts_boolean back_exclude_cached_mime(httrackp *opt, cache_back *cache,
+                                            struct_back *sback, int i) {
+  lien_back *const back = sback->lnk;
+  htsblk cached;
+
+  if (back[i].testmode)
+    return HTS_FALSE;
+  cached = cache_read(opt, cache, back[i].url_adr, back[i].url_fil, NULL,
+                      hts_buf_none()); // headers only
+  if (!HTTP_IS_OK(cached.statuscode) ||
+      !back_exclude_mime(opt, sback, i, cached.contenttype))
+    return HTS_FALSE;
+  /* keep the type, as a refused 200 does, for the delayed name */
+  strcpybuff(back[i].r.contenttype, cached.contenttype);
+  return HTS_TRUE;
+}
+
 /* Set the lock state of slot p: 0, 1 (locked) or BACK_PINNED. */
 static void back_set_lock(struct_back *sback, const int p, const int state) {
   assertf(p >= 0 && p < sback->count);
@@ -3215,9 +3250,11 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
       if (hash_pos_return) { // in cache, with data
         const int cache_is_prioritary =
             cache->type == 1 || hts_load_acquire_int(&opt->state.stop) != 0;
-        if (cache_is_prioritary) {      // cache prioritaire (pas de test if-modified..)
-          // dans ce cas on peut également lire des réponses cachées comme 404,302...
-          // lire dans le cache
+        if (cache_is_prioritary) { // cache first: no If-Modified-Since check
+          /* refuse before the read writes the copy under SAVE */
+          if (!test && back_exclude_cached_mime(opt, cache, sback, p))
+            return 0;
+          // read from the cache, which may also hold a 404 or a 302
           if (!test)
             back[p].r = cache_read(opt, cache, adr, fil, save,
                                    HTS_BUF(back[p].location_buffer));
@@ -3274,7 +3311,8 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
             // et continuer (chercher le fichier)
           }
 
-        } else if (cache->type == 2) {  // si en cache, demander de tester If-Modified-Since
+        } else if (cache->type ==
+                   2) { // si en cache, demander de tester If-Modified-Since
           htsblk r;
           const hts_boolean cached = cache_header(opt, cache, adr, fil, &r);
 
@@ -5393,23 +5431,14 @@ static hts_boolean back_wait_headers(httrackp *opt, cache_back *cache,
         }
         back_set_finished(opt, sback, i);
       }
-      // a 304: the cached copy is current
+      // a 304 carries no type, so the filter judges the cached one
       else if (back[i].r.statuscode == HTTP_NOT_MODIFIED) {
-        back_wait_cache_hit(opt, cache, sback, i, server_sent_304);
+        if (!back_exclude_cached_mime(opt, cache, sback, i))
+          back_wait_cache_hit(opt, cache, sback, i, server_sent_304);
       }
-      // MIME type excluded by a -mime: filter: abort, don't fetch
-      // the body (#58)
-      else if (HTTP_IS_OK(back[i].r.statuscode) && !back[i].testmode &&
-               strnotempty(back[i].r.contenttype) &&
-               hts_acceptmime(opt, -1, back[i].url_adr, back[i].url_fil,
-                              back[i].r.contenttype) == 1) {
-        back_slot_close_fail(opt, sback, i, STATUSCODE_EXCLUDED,
-                             "Excluded by MIME type filter");
-        hts_log_print(opt, LOG_NOTICE,
-                      "File excluded by MIME type filter (%s): %s%s",
-                      back[i].r.contenttype, adr_nologin(opt, back[i].url_adr),
-                      back[i].url_fil);
-      } else { // fetch it
+      // fetch the body unless a -mime: filter refuses its type (#58)
+      else if (!HTTP_IS_OK(back[i].r.statuscode) ||
+               !back_exclude_mime(opt, sback, i, back[i].r.contenttype)) {
         back_wait_start_body(opt, cache, sback, i, scan.noFreebuff);
       }
 
