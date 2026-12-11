@@ -1,0 +1,20 @@
+#!/bin/bash
+#
+# --sitemap: a gzipped child sitemap that a page links first is saved to disk,
+# and must still be read from there.
+
+set -eu
+
+: "${top_srcdir:=..}"
+
+root=$(mktemp -d "${TMPDIR:-/tmp}/httrack_sitemap_gz.XXXXXX")
+trap 'set +e; rm -rf "$root"' EXIT
+echo '<html><body><a href="sitemapdir/pages.xml.gz">sitemap</a></body></html>' \
+    >"$root/start.html"
+
+# robots.txt -> sitemapdir/index.xml -> sitemapdir/pages.xml.gz
+bash "$top_srcdir/tests/local-crawl.sh" --root "$root" --errors 0 \
+    --found 'sitemapdir/pages.xml.gz' \
+    --found 'sitemapdir/orphan1.html' \
+    --log-found '2 of 3 URL\(s\) added from 127\.0\.0\.1:[0-9]+/sitemapdir/pages\.xml\.gz' \
+    httrack 'BASEURL/start.html' --sitemap -r3

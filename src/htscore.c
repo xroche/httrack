@@ -1313,6 +1313,18 @@ static void mirror_sitemap_ingest(httrackp *opt, int ptr,
   smstr.url_host = heap_adr(opt, ptr);
   smstr.url_file = heap_fil(opt, ptr);
   smstr.mime = r->contenttype;
+  /* A link that a page queued first was saved straight to disk. */
+  if (r->adr == NULL && heap_sav(opt, ptr)[0] != '\0' && r->size > 0 &&
+      r->size <= HTS_SITEMAP_MAX_BYTES) {
+    LLint size = 0;
+    char *body = readfile2_inmem(heap_sav(opt, ptr), &size);
+
+    hts_sitemap_ingest(
+        opt, &smstr, heap_adr(opt, ptr), heap_fil(opt, ptr),
+        hts_span_at(body, body != NULL && size > 0 ? (size_t) size : 0));
+    freet(body);
+    return;
+  }
   hts_sitemap_ingest(opt, &smstr, heap_adr(opt, ptr), heap_fil(opt, ptr),
                      hts_blk_body(r));
 }
