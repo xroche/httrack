@@ -1,0 +1,28 @@
+#!/bin/bash
+#
+# A -mime: filter added on --update must refuse a file the cache holds,
+# as a fresh crawl refuses it: the old copy is purged.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+# The type comes from the cache, so no request is made.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --rerun-args '--update -mime:image/gif' \
+    --found 'mime304/page.html' \
+    --not-found 'mime304/pic.gif' \
+    --file-matches 'mime304/index.html' 'href="http://[^"]*/mime304/pic.gif"' \
+    httrack 'BASEURL/mime304/index.html'
+
+# The type is probed: the server answers 304, or -C1 reads the cache.
+for mode in '-%D0' '-%N0' '-%D0 -C1'; do
+    read -ra opts <<<"$mode"
+    bash "$top_srcdir/tests/local-crawl.sh" \
+        --rerun-args "--update -mime:image/gif $mode" \
+        --found 'mime304/page.html' \
+        --not-found 'mime304/pic.gif' \
+        --not-found 'mime304/pic.gif.0.delayed' \
+        --log-found 'excluded by MIME type filter \(image/gif\)' \
+        httrack 'BASEURL/mime304/index.html' "${opts[@]}"
+done
