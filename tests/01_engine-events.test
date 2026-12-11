@@ -68,9 +68,15 @@ case $top in
 esac
 
 # A control byte and a byte that is not UTF-8 still give valid JSON.
-assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/\u0001\ufffd","reason":"upper","referrer":"http://example.com/"}
+assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/\u0001","reason":"upper","referrer":"http://example.com/"}
 {"v":1,"seq":2,"event":"summary","refusals":1,"urls":1,"over_cap":0,"reasons":{"upper":1},"top":[]}' \
-    events-lines 10 $'http://a/\x01\xff' 4
+    events-lines 10 $'http://a/\x01' 4
+# Windows turns the byte into U+FFFD before httrack sees its argv.
+if ! target_is_windows; then
+    assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/\ufffd","reason":"upper","referrer":"http://example.com/"}
+{"v":1,"seq":2,"event":"summary","refusals":1,"urls":1,"over_cap":0,"reasons":{"upper":1},"top":[]}' \
+        events-lines 10 $'http://a/\xff' 4
+fi
 
 # A login in a rule is masked, but not an "@" in its path.
 assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/1","reason":"filter","rule":"-http://alice:***@example.com/private/*","referrer":"http://example.com/"}
