@@ -134,6 +134,13 @@ HTS_CHECK_RESULT hts_boolean back_busy_consistent(const struct_back *sback,
 HTS_CHECK_RESULT int back_searchlive(httrackp *opt, struct_back *sback,
                                      const char *search_addr);
 void back_clean(httrackp *opt, cache_back *cache, struct_back *sback);
+/* Write a --manifest line for each slot and set-aside transfer still held after
+   the last back_clean(), such as a transfer a cap cut short. Crawl thread
+   only. Frees no slot. */
+void back_manifest_leftovers(httrackp *opt, struct_back *sback);
+/* Mark r failed because the run is stopping, with the cap or the user as its
+   message. The status is fatal, so no retry follows. */
+void back_mark_stopped(const httrackp *opt, htsblk *r);
 void back_wait(struct_back *sback, httrackp *opt, cache_back *cache,
                TStamp stat_timestart);
 void back_copy_static(const lien_back * src, lien_back * dst);

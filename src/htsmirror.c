@@ -965,12 +965,14 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
       if (!back_checkmirror(opt)) {
         hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
         hts_store_release_int(stre->exit_xh_, 1); // exit requested
+        back_mark_stopped(opt, r);
         return HTS_NEXT_FILE_CONTINUE;
       }
       /* An exit asked of the engine must leave this wait too: only teardown
          stops a live FTP worker, so waiting on its slot never ends (#1096). */
       if (hts_load_acquire_int(stre->exit_xh_)) {
         mark_ftp_stopped(stre, &back[b]);
+        back_mark_stopped(opt, r);
         return HTS_NEXT_FILE_CONTINUE;
       }
       // And fill the backing stack
@@ -1021,6 +1023,7 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
         hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
         hts_store_release_int(stre->exit_xh_, 1); // exit requested
         mark_ftp_stopped(stre, &back[b]);
+        back_mark_stopped(opt, r);
         return HTS_NEXT_FILE_CONTINUE;
       }
 
