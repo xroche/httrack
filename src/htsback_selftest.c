@@ -3809,7 +3809,7 @@ static hts_boolean stale_removed(httrackp *opt, lien_back *back,
   assertf(fp != NULL);
   (void) fclose(fp);
   snprintf(final, sizeof(final), "%s/p.html", dir);
-  assertf(back_delayed_rename(opt, back, final));
+  back_delayed_drop_stale(opt, back, final);
   return !fexist_utf8(back->url_sav);
 }
 

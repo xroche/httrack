@@ -1,0 +1,73 @@
+#!/bin/bash
+#
+# A ^C that lands before the headers arrive must not stop them naming the file:
+# the type in hand is used, and the received body is saved.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+skip_on_windows "MSYS cannot signal a native httrack.exe"
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_stoptype.XXXXXX")
+crawlpid=
+cleanup() {
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+mark="${tmpdir}/mark"
+release="${tmpdir}/release"
+local_server_start --env STOPTYPE_MARK="$mark" --env STOPTYPE_RELEASE="$release"
+
+out="${tmpdir}/crawl"
+log="${tmpdir}/log"
+mirror="${out}/127.0.0.1_${SRV_PORT}/stoptype"
+
+# $1 is "stop" to ^C the crawl while the server holds the headers, $2 the -c.
+run_crawl() {
+    rm -rf "${out:?}" "$mark" "$release"
+    mkdir -p "$out"
+    test "$1" = stop || : >"$release"
+    httrack "${BASEURL}/stoptype/held.bin" -O "$out" --quiet \
+        --disable-security-limits --robots=0 --retries=0 --timeout=0 \
+        --max-time=0 "-c$2" >"$log" 2>&1 &
+    crawlpid=$!
+    if test "$1" = stop; then
+        wait_until_still_running "test -s '$mark'" \
+            "the server never got the request" "$crawlpid"
+        kill -INT "$crawlpid"
+        wait_until_still_running "grep -q 'Finishing pending transfers' '$log'" \
+            "the ^C never reached sig_leave" "$crawlpid"
+        : >"$release"
+    fi
+    local rc=0
+    wait_bounded "$crawlpid" 30 || rc=$?
+    crawlpid=
+    test "$rc" -eq 0 || fail "the $1 crawl exited $rc: $(<"$log")"
+}
+
+check_saved() {
+    local size
+    size=$(wc -c 2>/dev/null <"${mirror}/held.bin" || echo 0)
+    test "$size" -eq 16 ||
+        fail "$1: held.bin is ${size} of 16 bytes: $(find "$out" -type f)"
+    test ! -e "${mirror}/held.bin.html" ||
+        fail "$1: the file was renamed held.bin.html"
+}
+
+# Control: the fixture mirrors held.bin when nothing stops it.
+run_crawl plain 1
+check_saved "plain crawl"
+ok "an unstopped crawl saves held.bin"
+
+for sockets in 1 4; do
+    run_crawl stop "$sockets"
+    grep -q 'Exit requested by shell or user' "${out}/hts-log.txt" ||
+        fail "-c${sockets}: the stop was never logged: $(<"${out}/hts-log.txt")"
+    check_saved "stopped -c${sockets} crawl"
+    ok "-c${sockets}: a ^C before the headers kept held.bin's name and bytes"
+done

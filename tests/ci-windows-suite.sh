@@ -284,9 +284,9 @@ ci_suite_heartbeat() {
 # decode back to, which NTFS refuses;
 # memresume, repaircache and resume-recovery interrupt pass 1 with a signal
 # MSYS cannot deliver to a native exe;
-# ftp-deadhost-interrupt, ftp-sigterm, abort-purge, signal-receive and
-# ftp-stop-window need that same signal (deadhost's --timeout half runs as 245,
-# abort-purge's --max-time half as 268);
+# ftp-deadhost-interrupt, ftp-sigterm, abort-purge, signal-receive,
+# stop-keeps-type and ftp-stop-window need that same signal (deadhost's
+# --timeout half runs as 245, abort-purge's --max-time half as 268);
 # close-once, ftp-cancel-closes-sockets, threadattr-leak, maxtime-dns-stall and
 # dns-nonblocking interpose through LD_PRELOAD, which MSYS has no equivalent
 # for, and this job sets no interposer's path;
@@ -358,6 +358,7 @@ expected_skips_msys="01_engine-usercommand.test
 255_local-ftp-sigterm.test
 261_local-abort-purge.test
 262_local-signal-receive.test
+2795_local-stop-keeps-type.test
 263_local-ftp-stop-window.test
 235_local-resume-recovery.test
 48_local-crange-memresume.test
@@ -461,6 +462,7 @@ expected_skips_wsl2="01_engine-usercommand.test
 255_local-ftp-sigterm.test
 261_local-abort-purge.test
 262_local-signal-receive.test
+2795_local-stop-keeps-type.test
 263_local-ftp-stop-window.test
 235_local-resume-recovery.test
 48_local-crange-memresume.test

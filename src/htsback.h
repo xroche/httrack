@@ -188,11 +188,10 @@ void back_delayed_discard(httrackp *opt, lien_back *back);
 /* Did back_add() settle this slot without a reply or a body, as a cache hit
    whose .delayed file is missing does? A reused socket still waiting is not. */
 hts_boolean back_delayed_settled_empty(const lien_back *back);
-/* Move back's .delayed placeholder (and open stream) to newname, or remove
-   one an earlier run may have left; HTS_FALSE = file lost, slot flagged in
-   error. */
-HTS_CHECK_RESULT hts_boolean back_delayed_rename(httrackp *opt, lien_back *back,
-                                                 const char *newname);
+/* Remove a .delayed placeholder an earlier run left under back's name, before
+   back is renamed to newname. A placeholder being written is kept. */
+void back_delayed_drop_stale(httrackp *opt, const lien_back *back,
+                             const char *newname);
 /* Release back's socket, buffers and temporary file, and mark it free. NULL
    does nothing. */
 void back_clear_entry(lien_back *back);

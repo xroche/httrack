@@ -1062,10 +1062,10 @@ int url_savename(lien_adrfilsave *const afs,
               ext_chg = 1;
             }
           }
-          // with savename_delayed, the name is temporary and slightly invalid.
-          // When stopping, back_add() will fail later.
+          // A stop refuses a new probe, but known headers still name the file.
           else if (opt->savename_delayed != HTS_SAVENAME_DELAYED_NONE &&
-                   !hts_load_acquire_int(&opt->state.stop)) {
+                   (mime_type != NULL ||
+                    !hts_load_acquire_int(&opt->state.stop))) {
             // Check if the file is ready in backing.
             if (headers != NULL && back_holds_transfer(headers) &&
                 !is_redirect) {

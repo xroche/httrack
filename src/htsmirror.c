@@ -1565,10 +1565,8 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
 
           /* Still have a back reference */
           if (b >= 0) {
-            /* move a still-writing placeholder before the url_sav patch
-               blinds every cleanup to it (#483) */
-            /* a failure is logged and leaves the slot in error */
-            (void) !back_delayed_rename(opt, &back[b], afs->save);
+            /* before the url_sav patch blinds every cleanup to it (#483) */
+            back_delayed_drop_stale(opt, &back[b], afs->save);
             /* patch url_sav BEFORE finalize: it records/caches under this name
              */
             strcpybuff(back[b].url_sav, afs->save);

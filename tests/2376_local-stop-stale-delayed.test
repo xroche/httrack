@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# A placeholder written during a stop never hands a previous run's bytes to the
-# final name, whether its transfer completes or is cut.
+# A .delayed placeholder left by an earlier run is removed, and its bytes never
+# reach the final name, whether the stopped transfer completes or is cut.
 
 set -euo pipefail
 # shellcheck source=tests/crawllib.sh
@@ -17,7 +17,7 @@ crawl() {
     local_server_start --log "$tmpdir/server-$1.log"
     dir="$out/127.0.0.1_$SRV_PORT/$1"
     mkdir -p "$dir"
-    # 2364's stop fixture writes p0 under this name.
+    # The name the stopped p0 transfer would get as a placeholder.
     echo stale-leftover >"$dir/p0.bin.0.delayed"
     local_crawl --log "$tmpdir/crawl-$1.log" -O "$out" -M50000 -c2 -%N1 -Z \
         --quiet --timeout=30 --disable-security-limits --robots=0 \
@@ -26,15 +26,13 @@ crawl() {
 
     assert_logged "$out" "removed a stale placeholder .*p0\\.bin\\.0\\.delayed" \
         "$1: no backup of the old placeholder was taken"
-    assert_logged "$out" "moved placeholder .*p0\\.bin\\.0\\.delayed to " \
-        "$1: p0 was not written under its placeholder"
     ! grep -qE 'was never created|could not restore' "$out/hts-log.txt" ||
         fail "$1: the backup of the old placeholder was restored: $(<"$out/hts-log.txt")"
-    assert_file "$dir/p0.bin.html"
-    ! grep -q stale-leftover "$dir/p0.bin.html" ||
-        fail "$1: p0.bin.html holds the previous run's placeholder"
-    assert_eq "$2" "$(size_of "$dir/p0.bin.html")" "$1: p0.bin.html bytes"
-    grep -q "^$3\$" "$dir/p0.bin.html" || fail "$1: p0.bin.html lacks line $3"
+    assert_file "$dir/p0.bin"
+    ! grep -q stale-leftover "$dir/p0.bin" ||
+        fail "$1: p0.bin holds the previous run's placeholder"
+    assert_eq "$2" "$(size_of "$dir/p0.bin")" "$1: p0.bin bytes"
+    grep -q "^$3\$" "$dir/p0.bin" || fail "$1: p0.bin lacks line $3"
     test ! -e "$dir/p0.bin.0.delayed" || fail "$1: placeholder left behind"
     test ! -e "$dir/~hts-tmp" || fail "$1: backup left in ~hts-tmp"
 }
