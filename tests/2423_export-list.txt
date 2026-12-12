@@ -38,6 +38,7 @@ hts_bundle_name_refusal
 hts_bundle_names_free
 hts_bundle_names_in_use
 hts_bundle_names_in_use_checked
+hts_bundle_write
 hts_cancel_file_push
 hts_cancel_parsing
 hts_cancel_test

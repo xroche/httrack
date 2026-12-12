@@ -1,0 +1,74 @@
+#!/bin/bash
+#
+# hts_bundle_write: the extra header lines of a login bundle reach the server,
+# and a line that could inject a header or that the engine owns is refused.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+tmpdir=$(mktemp -d)
+cleanup_push rm -rf "$tmpdir"
+dir=$(nativepath "$tmpdir")
+mkdir "$tmpdir/proj"
+: >"$tmpdir/empty"
+
+paste_run() { # paste_run ARGS... -- the selftest's output in $out
+    out=$(httrack -O /dev/null -#test=paste "$dir/proj" "$dir/empty" keep "$@" | tr -d '\r')
+}
+refused() { # refused HEADER-ARG REASON -- writing a bundle with the line fails
+    rm -f "$tmpdir/proj/"*.hts
+    paste_run url:http://a.test/ "header:sec-ch-ua: \"X\";v=\"1\"" "header:$1"
+    test "$out" = "refused: header line 2: $2" || fail "header [$1]: $out"
+    test ! -e "$tmpdir/proj/a.test.hts" || fail "header [$1]: a bundle was written"
+}
+
+# CR and LF would start another header line.
+refused 'X-A: 1\r\nHost: evil.test' 'a header line holds a control byte'
+refused 'X-A: 1\nCookie: S=1' 'a header line holds a control byte'
+refused 'X-A: 1\r' 'a header line holds a control byte'
+refused ' folded' 'a header line starts with a blank'
+refused 'Bad Name: 1' 'malformed header ignored'
+# the engine writes these itself
+for h in User-Agent ACCEPT-ENCODING Range If-None-Match If-Range; do
+    refused "$h: x" 'the engine writes that header itself'
+done
+refused 'host: evil.test' "Host and Cookie are the engine's"
+refused 'Cookie : S=1' "Host and Cookie are the engine's"
+for h in Content-Length Transfer-Encoding Connection Keep-Alive TE Upgrade Expect; do
+    refused "$h: x" 'framing header ignored'
+done
+refused 'Proxy-Authorization: Basic eA==' 'a proxy header is not for the site'
+
+# A cURL paste's Authorization stays the only one.
+printf '%s' "curl 'http://a.test/' -H 'Authorization: Bearer t'" >"$tmpdir/curl"
+out=$(httrack -O /dev/null -#test=paste "$dir/proj" "$dir/curl" keep \
+    'header:Authorization: Bearer u' | tr -d '\r')
+test "$out" = "refused: header line 1: header replaces an earlier one" ||
+    fail "second Authorization: $out"
+
+# The wire: the lines replace the engine's own Accept-Language and go out.
+local_server_start
+url=$BASEURL/reqheaders/echo.txt
+paste_run "url:$url" 'header:sec-ch-ua: "Chromium";v="130"' \
+    'header:Accept-Language: fr-FR,fr;q=0.9' 'header:X-Login: yes'
+name=$(sed -n 's/^name=\([^ ]*\) .*/\1/p' <<<"$out")
+test -n "$name" || fail "no bundle written: $out"
+test "$(command grep '^header ' "$tmpdir/proj/$name.hts" | tr -d '\r')" = 'header sec-ch-ua: "Chromium";v="130"
+header Accept-Language: fr-FR,fr;q=0.9
+header X-Login: yes' || fail_dump "bundle lines" "$tmpdir/proj/$name.hts"
+local_crawl --log "$tmpdir/crawl.log" -O "$dir/out" --bundle-dir "$dir/proj" \
+    --robots=0 --timeout=30 --retries=0 -r1 "$url#httrack-bundle=$name" ||
+    fail_dump "crawl failed" "$tmpdir/crawl.log"
+echo_txt=$(find "$tmpdir/out" -name echo.txt -print -quit)
+test -n "$echo_txt" || fail_dump "echo.txt not fetched" "$tmpdir/crawl.log"
+headers=$(tr -d '\r' <"$echo_txt")
+for want in 'sec-ch-ua: "Chromium";v="130"' 'Accept-Language: fr-FR,fr;q=0.9' 'X-Login: yes'; do
+    command grep -qixF "$want" <<<"$headers" || fail "[$want] not sent: $headers"
+done
+test "$(command grep -ic '^Accept-Language:' <<<"$headers")" = 1 ||
+    fail "Accept-Language twice: $headers"
+
+echo PASS

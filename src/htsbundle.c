@@ -1808,12 +1808,51 @@ HTSEXT_API hts_boolean hts_bundle_from_paste_hosts(
                                              flags, result);
 }
 
+/* The size of an hts_bundle_args with the headers field. */
+#define BUNDLE_ARGS_MIN (offsetof(hts_bundle_args, nheaders) + sizeof(size_t))
+
+/* Why the header line extra may not follow the header block headers in a
+   written bundle, or NULL. The loader takes more, for older bundles. */
+static const char *paste_header_refusal(const char *headers,
+                                        const char *extra) {
+  static const char *const engine[] = {
+      HTS_SPAN_WORDS("User-Agent", "Accept-Encoding", "Range")};
+
+  if (extra == NULL)
+    return "a header line is missing";
+  if (hts_bundle_has_control(hts_span_of(extra)))
+    return "a header line holds a control byte";
+  if (extra[0] == ' ' || extra[0] == '\t')
+    return "a header line starts with a blank";
+  if (strlen(extra) >= BUNDLE_LINE_MAX - (sizeof("header ") - 1))
+    return "a header line is too long";
+  if (header_name_in(extra, engine) || hts_starts_with_ci(extra, "If-"))
+    return "the engine writes that header itself";
+  return http_bundle_header_refusal(headers, extra);
+}
+
 /* See httrack-library.h. */
 HTSEXT_API hts_boolean hts_bundle_from_paste_hosts_checked(
     const char *paste, const char *folder, const char *agent, const char *url,
     const char *hosts, unsigned int flags, hts_paste_result *result) {
-  const hts_boolean dry_run = (flags & HTS_PASTE_DRY_RUN) != 0;
-  const hts_boolean keep_empty = (flags & HTS_PASTE_KEEP_EMPTY) != 0;
+  const hts_bundle_args args = {.size = sizeof(hts_bundle_args),
+                                .paste = paste,
+                                .folder = folder,
+                                .agent = agent,
+                                .url = url,
+                                .hosts = hosts,
+                                .flags = flags};
+
+  return hts_bundle_write(&args, result);
+}
+
+/* See httrack-library.h. */
+HTSEXT_API hts_boolean hts_bundle_write(const hts_bundle_args *args,
+                                        hts_paste_result *result) {
+  const char *paste, *folder, *agent, *url, *hosts;
+  unsigned int flags;
+  hts_boolean dry_run, keep_empty;
+  String extra = STRING_EMPTY;
   paste_curl c;
   String records = STRING_EMPTY;
   String text = STRING_EMPTY;
@@ -1836,8 +1875,17 @@ HTSEXT_API hts_boolean hts_bundle_from_paste_hosts_checked(
   memset(&b, 0, sizeof(b));
   memset(&check, 0, sizeof(check));
   StringInit(c.cookies);
-  if (result == NULL || result->size < PASTE_RESULT_MIN)
+  if (args == NULL || args->size < BUNDLE_ARGS_MIN || result == NULL ||
+      result->size < PASTE_RESULT_MIN)
     return HTS_FALSE;
+  paste = args->paste;
+  folder = args->folder;
+  agent = args->agent;
+  url = args->url;
+  hosts = args->hosts;
+  flags = args->flags;
+  dry_run = (flags & HTS_PASTE_DRY_RUN) != 0;
+  keep_empty = (flags & HTS_PASTE_KEEP_EMPTY) != 0;
   size = result->size;
   clear = size < sizeof(*result) ? size : sizeof(*result);
   memset(result, 0, clear);
@@ -1947,6 +1995,26 @@ HTSEXT_API hts_boolean hts_bundle_from_paste_hosts_checked(
     goto fail;
   }
 
+  if (args->nheaders != 0 && args->headers == NULL) {
+    paste_fail(result, "no header lines");
+    goto fail;
+  }
+  if (c.auth != NULL) {
+    StringCat(extra, c.auth);
+    StringCat(extra, "\r\n");
+  }
+  for (i = 0; i < args->nheaders; i++) {
+    why = paste_header_refusal(StringBuff(extra), args->headers[i]);
+    if (why == NULL &&
+        strlen(args->headers[i]) + 2 > BUNDLE_HEADERS_MAX - StringLength(extra))
+      why = "the header lines are too long";
+    if (why != NULL) {
+      paste_fail(result, "header line %d: %s", (int) i + 1, why);
+      goto fail;
+    }
+    StringCat(extra, args->headers[i]);
+    StringCat(extra, "\r\n");
+  }
   opt = hts_create_opt();
   jar = calloct(1, sizeof(t_cookie));
   all = calloct(1, sizeof(t_cookie));
@@ -1990,6 +2058,11 @@ HTSEXT_API hts_boolean hts_bundle_from_paste_hosts_checked(
   if (c.auth != NULL) {
     StringCat(text, "header ");
     StringCat(text, c.auth);
+    StringCat(text, LF);
+  }
+  for (i = 0; i < args->nheaders; i++) {
+    StringCat(text, "header ");
+    StringCat(text, args->headers[i]);
     StringCat(text, LF);
   }
   if (!curl)
@@ -2059,5 +2132,6 @@ done:
   StringFree(c.cookies);
   StringFree(records);
   StringFree(text);
+  StringFree(extra);
   return ok;
 }

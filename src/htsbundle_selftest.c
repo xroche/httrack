@@ -326,13 +326,50 @@ static int st_bundlename(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* hts_bundle_write() with nheaders lines of headers. */
+static hts_boolean paste_write(const char *paste, const char *folder,
+                               const char *agent, const char *url,
+                               const char *hosts, unsigned int flags,
+                               const char *const *headers, size_t nheaders,
+                               hts_paste_result *res) {
+  const hts_bundle_args args = {.size = sizeof(hts_bundle_args),
+                                .paste = paste,
+                                .folder = folder,
+                                .agent = agent,
+                                .url = url,
+                                .hosts = hosts,
+                                .flags = flags,
+                                .headers = headers,
+                                .nheaders = nheaders};
+
+  return hts_bundle_write(&args, res);
+}
+
+/* Decode the \r, \n and \\ escapes of s in place. */
+static void paste_unescape(char *s) {
+  char *d = s;
+
+  for (; *s != '\0'; s++) {
+    if (*s == '\\' && (s[1] == 'r' || s[1] == 'n' || s[1] == '\\')) {
+      s++;
+      *d++ = *s == 'r' ? '\r' : *s == 'n' ? '\n' : '\\';
+    } else {
+      *d++ = *s;
+    }
+  }
+  *d = '\0';
+}
+
 /* -#test=paste <dir> <file> [agent:<ua>] [url:<url>] [hosts:<list>] [dry]
-   [keep]: turn the paste held in file into a bundle in dir, and print what
-   came back. keep passes HTS_PASTE_KEEP_EMPTY. */
+   [keep] [header:<line>]...: turn the paste held in file into a bundle in dir,
+   and print what came back. keep passes HTS_PASTE_KEEP_EMPTY. A header line
+   goes through hts_bundle_write(), with \r and \n decoded. */
 static int st_paste(httrackp *opt, int argc, char **argv) {
   const char *agent = NULL, *url = NULL, *hosts = NULL;
   hts_boolean dry = HTS_FALSE, keep = HTS_FALSE;
   unsigned int flags;
+  const char *headers[16];
+  size_t nheaders = 0;
   hts_paste_result *res = calloct(1, sizeof(*res));
   String paste = STRING_EMPTY;
   char *file = NULL;
@@ -346,7 +383,7 @@ static int st_paste(httrackp *opt, int argc, char **argv) {
   if (file == NULL || res == NULL) {
     fprintf(stderr, "paste: takes <dir> <file> [agent:<ua>] [url:<url>] "
                     "[hosts:<list>] "
-                    "[dry] [keep]\n");
+                    "[dry] [keep] [header:<line>]...\n");
     freet(file);
     freet(res);
     return 1;
@@ -364,15 +401,23 @@ static int st_paste(httrackp *opt, int argc, char **argv) {
       dry = HTS_TRUE;
     else if (strcmp(argv[i], "keep") == 0)
       keep = HTS_TRUE;
+    else if (strncmp(argv[i], "header:", 7) == 0 &&
+             nheaders < sizeof(headers) / sizeof(headers[0])) {
+      paste_unescape(argv[i] + 7);
+      headers[nheaders++] = argv[i] + 7;
+    }
   }
   if (!StringNotEmpty(paste))
     StringCat(paste, "");
   flags = (keep ? HTS_PASTE_KEEP_EMPTY : 0) | (dry ? HTS_PASTE_DRY_RUN : 0);
   if (strlen(StringBuff(paste)) != StringLength(paste)) {
     printf("refused: the file holds a NUL\n");
-  } else if (!(hosts != NULL ? hts_bundle_from_paste_hosts_checked(
-                                   StringBuff(paste), argv[0], agent, url,
-                                   hosts, flags, res)
+  } else if (!(nheaders != 0
+                   ? paste_write(StringBuff(paste), argv[0], agent, url, hosts,
+                                 flags, headers, nheaders, res)
+               : hosts != NULL ? hts_bundle_from_paste_hosts_checked(
+                                     StringBuff(paste), argv[0], agent, url,
+                                     hosts, flags, res)
                : keep
                    ? hts_bundle_from_paste_flags_checked(
                          StringBuff(paste), argv[0], agent, url, flags, res)
@@ -454,7 +499,8 @@ const struct selftest_entry selftests_bundle[] = {
      "each _checked bundle form and its deprecated twin agree",
      st_bundlechecked},
     {"paste",
-     "<dir> <file> [agent:<ua>] [url:<url>] [hosts:<list>] [dry] [keep]",
+     "<dir> <file> [agent:<ua>] [url:<url>] [hosts:<list>] [dry] [keep] "
+     "[header:<line>]...",
      "turn a pasted cURL command or cookies.txt into a login bundle", st_paste},
     {"pasterace", "<dir> <rounds>",
      "two threads write the same login bundle at once", st_pasterace},
