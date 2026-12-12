@@ -368,8 +368,7 @@ void hts_changes_dropped(httrackp *opt, const char *file, hts_boolean kept) {
 
       entry->url = strdupt("");
       entry->listed_prev = HTS_TRUE;
-      /* A copy kept with no answer resolves to unchanged; an error answer
-         marked it stale first (hts_changes_stale). */
+      /* A copy kept with no answer reads as unchanged. */
       if (!kept)
         entry->bucket = HTS_CHANGE_GONE;
     }
@@ -552,8 +551,10 @@ static void changes_serialize(httrackp *opt, String *out) {
   StringCat(*out, ",\n  \"partial\": ");
   StringCat(*out, changes->overflow || changes->stopped ? "true" : "false");
   StringCat(*out, ",\n  \"purged\": ");
-  /* a held-back purge deleted nothing, whatever --purge-old asked for */
-  StringCat(*out, opt->delete_old && !opt->links_unqueued ? "true" : "false");
+  /* a held-back or skipped purge deleted nothing */
+  StringCat(*out, opt->delete_old && !opt->links_unqueued && !changes->stopped
+                      ? "true"
+                      : "false");
 
   StringCat(*out, ",\n  \"counts\": {");
   for (bucket = 0; bucket < HTS_CHANGE_BUCKETS; bucket++) {

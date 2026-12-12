@@ -1677,7 +1677,6 @@ static void mirror_purge_old(httrackp *opt) {
    from changed, but report nothing gone, because the run did not finish. */
 static void mirror_changes_previous(httrackp *opt) {
   LLint old_sz = 0;
-
   char *old_lst;
 
   hts_changes_indexed(opt);
@@ -1697,16 +1696,15 @@ static void mirror_run_begin(httrackp *opt) {
   hts_run_write(opt, &rec);
 }
 
-/* Close --events, then rewrite hts-run.json with how the run ended, last, so
-   a finished record means the other files are final. `known` holds what only
-   httpmirror() knows, and a bailout as `aborted`. */
+/* Close --events, then write hts-run.json last, so a finished record means the
+   other files are final. */
 static void mirror_run_end(httrackp *opt, hts_boolean begun,
                            const hts_run_end *known) {
   hts_run_end e = *known;
   hts_run_record rec;
 
   memset(&rec, 0, sizeof(rec));
-  /* a user stop may overwrite the -1 of a fault */
+  /* a fault sets exit_xh to -1, and a user stop can overwrite it */
   e.aborted = e.aborted || hts_worker_faulted() ||
               hts_load_acquire_int(&opt->state.exit_xh) == -1;
   e.max_links = opt->maxlinks_reached;
@@ -2556,6 +2554,7 @@ cleanup:
      reads it. Nothing below this label assigns `completed`. */
   set_mirror_completed(opt, completed_out, completed);
   warc_close_opt(opt); /* a no-op once warc_abort_opt() has run */
+  /* a bailout, an abort or a rollback keeps the previous run's report */
   if (completed || changes_partial)
     hts_changes_close_opt(opt);
   else

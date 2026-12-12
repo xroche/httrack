@@ -4087,6 +4087,17 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             pass
 
+    # hts-run.json: r.bin cuts every odd answer, so --retries=1 fetches it whole.
+    def route_runretry_index(self):
+        self.send_html('\t<a href="r.bin">r</a>\n')
+
+    def route_runretry_bin(self):
+        body = b"r" * 8000
+        if self.refetch_pass() % 2 == 1:
+            self.send_truncated(body, "application/octet-stream")
+        else:
+            self.send_raw(body, "application/octet-stream")
+
     # hts_cancel_transfer(): a long and a short transfer at once.
     def route_canceltwo_index(self):
         self.send_html(
@@ -5422,6 +5433,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/runslow/s5.bin": route_runslow_bin,
         "/runslow/s6.bin": route_runslow_bin,
         "/runslow/s7.bin": route_runslow_bin,
+        "/runretry/index.html": route_runretry_index,
+        "/runretry/r.bin": route_runretry_bin,
         "/cancelfail/index.html": route_cancelfail_index,
         "/cancelfail/long.bin": route_trickle_page,
         "/cancelfail/next.html": route_cancelfail_next,

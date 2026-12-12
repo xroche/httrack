@@ -134,12 +134,23 @@ void hts_run_remove(httrackp *opt) {
                   HTS_RUN_FILE);
 }
 
+/* Write `line` to `file`, replacing what it held. */
+static hts_boolean run_write_file(const char *file, const String *line) {
+  FILE *const fp = FOPEN(file, "wb");
+  hts_boolean written;
+
+  if (fp == NULL)
+    return HTS_FALSE;
+  written = hts_fwrite_exact(StringBuff(*line), StringLength(*line), fp);
+  if (fclose(fp) != 0)
+    written = HTS_FALSE;
+  return written;
+}
+
 void hts_run_write(httrackp *opt, const hts_run_record *rec) {
   char BIGSTK path[HTS_URLMAXSIZE * 2];
   char BIGSTK tmp[HTS_URLMAXSIZE * 2];
   String line = STRING_EMPTY;
-  FILE *fp;
-  hts_boolean written;
 
   if (!opt->manifest && !opt->events)
     return;
@@ -148,15 +159,17 @@ void hts_run_write(httrackp *opt, const hts_run_record *rec) {
     return;
   hts_run_serialize(rec, &line);
   /* a reader sees the previous record or this one, never half of one */
-  fp = FOPEN(tmp, "wb");
-  written =
-      fp != NULL && hts_fwrite_exact(StringBuff(line), StringLength(line), fp);
-  if (fp != NULL && fclose(fp) != 0)
-    written = HTS_FALSE;
-  if (!written || !hts_rename_over(opt, tmp, path)) {
-    hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "could not write %s",
-                  HTS_RUN_FILE);
+  if (!run_write_file(tmp, &line) || !hts_rename_over(opt, tmp, path)) {
     (void) UNLINK(tmp);
+    /* a full disk refuses a new file, but the old record's block is free */
+    if (!run_write_file(path, &line)) {
+      hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "could not write %s",
+                    HTS_RUN_FILE);
+      /* no record is better than a false one */
+      if (fexist_utf8(path) && UNLINK(path) != 0)
+        hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "could not delete %s",
+                      HTS_RUN_FILE);
+    }
   }
   StringFree(line);
 }

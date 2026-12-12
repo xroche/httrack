@@ -179,7 +179,9 @@ each with its <tt>count</tt>.</li>
 outcome <tt>running</tt> when the crawl starts, and replaced when the run ends,
 after the other files are closed. A record that still says <tt>running</tt>
 after httrack has exited means the process was killed, so the other files are
-incomplete. The exit status does not tell all these outcomes apart: a run that
+incomplete. When httrack cannot write the final record, for example on a
+full disk, it deletes <tt>hts-run.json</tt>, so a missing record means the end
+of the run is unknown. The exit status does not tell all these outcomes apart: a run that
 met a cap or was stopped still exits 0.</p>
 
 <p>The fields:</p>

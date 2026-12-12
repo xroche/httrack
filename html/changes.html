@@ -81,7 +81,7 @@ summary of the same counts. A run that <tt>--max-size</tt>,
 <tt>partial</tt>, and lists nothing as gone, because the files it did not reach
 are not gone. A file whose transfer failed or was cut is listed unchanged when its
 previous copy stands, and left out otherwise, so the report never lists a
-truncated copy. A run that aborted (exit status 3) or fetched
+copy this run cut. A copy that an earlier run left short is listed unchanged. A run that aborted (exit status 3) or fetched
 nothing keeps the previous report.
 
 <br /><br />
