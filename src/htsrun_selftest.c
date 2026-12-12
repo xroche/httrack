@@ -34,48 +34,108 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsrun.h"
 
+/* Set *e to the end state the words name: aborted, max_links, warc_lost,
+   stopped, rollback, completed, cap=size, cap=time, lost=changes,
+   lost=manifest, lost=events, lost=index, lost=cache. "nothing" names none.
+   Did every word name one? */
+static hts_boolean run_end_of_words(int argc, char **argv, hts_run_end *e) {
+  int i;
+
+  memset(e, 0, sizeof(*e));
+  for (i = 0; i < argc; i++) {
+    if (strcmp(argv[i], "aborted") == 0)
+      e->aborted = HTS_TRUE;
+    else if (strcmp(argv[i], "max_links") == 0)
+      e->max_links = HTS_TRUE;
+    else if (strcmp(argv[i], "warc_lost") == 0)
+      e->warc_lost = HTS_TRUE;
+    else if (strcmp(argv[i], "stopped") == 0)
+      e->stopped = HTS_TRUE;
+    else if (strcmp(argv[i], "rollback") == 0)
+      e->rollback = HTS_TRUE;
+    else if (strcmp(argv[i], "completed") == 0)
+      e->completed = HTS_TRUE;
+    else if (strcmp(argv[i], "cap=size") == 0)
+      e->cap_reached = HTS_MIRROR_LIMIT_SIZE;
+    else if (strcmp(argv[i], "cap=time") == 0)
+      e->cap_reached = HTS_MIRROR_LIMIT_TIME;
+    else if (strcmp(argv[i], "lost=changes") == 0)
+      e->lost = HTS_RUN_REASON_CHANGES_WRITE;
+    else if (strcmp(argv[i], "lost=manifest") == 0)
+      e->lost = HTS_RUN_REASON_MANIFEST_WRITE;
+    else if (strcmp(argv[i], "lost=events") == 0)
+      e->lost = HTS_RUN_REASON_EVENTS_WRITE;
+    else if (strcmp(argv[i], "lost=index") == 0)
+      e->lost = HTS_RUN_REASON_INDEX_WRITE;
+    else if (strcmp(argv[i], "lost=cache") == 0)
+      e->lost = HTS_RUN_REASON_CACHE_WRITE;
+    else if (strcmp(argv[i], "nothing") != 0) {
+      fprintf(stderr, "run: unknown word %s\n", argv[i]);
+      return HTS_FALSE;
+    }
+  }
+  return HTS_TRUE;
+}
+
 /* -#test=run-outcome <word>...: print the outcome and the reason of the end
-   state the words name: aborted, max_links, warc_lost, stopped, rollback,
-   completed, cap=size, cap=time, lost=changes, lost=manifest, lost=events.
-   "nothing" names none. */
+   state the words name, as run_end_of_words() reads them. */
 static int st_run_outcome(httrackp *opt, int argc, char **argv) {
   hts_run_end e;
   hts_run_reason reason;
   hts_run_outcome outcome;
-  int i;
 
-  memset(&e, 0, sizeof(e));
-  for (i = 0; i < argc; i++) {
-    if (strcmp(argv[i], "aborted") == 0)
-      e.aborted = HTS_TRUE;
-    else if (strcmp(argv[i], "max_links") == 0)
-      e.max_links = HTS_TRUE;
-    else if (strcmp(argv[i], "warc_lost") == 0)
-      e.warc_lost = HTS_TRUE;
-    else if (strcmp(argv[i], "stopped") == 0)
-      e.stopped = HTS_TRUE;
-    else if (strcmp(argv[i], "rollback") == 0)
-      e.rollback = HTS_TRUE;
-    else if (strcmp(argv[i], "completed") == 0)
-      e.completed = HTS_TRUE;
-    else if (strcmp(argv[i], "cap=size") == 0)
-      e.cap_reached = HTS_MIRROR_LIMIT_SIZE;
-    else if (strcmp(argv[i], "cap=time") == 0)
-      e.cap_reached = HTS_MIRROR_LIMIT_TIME;
-    else if (strcmp(argv[i], "lost=changes") == 0)
-      e.lost = HTS_RUN_REASON_CHANGES_WRITE;
-    else if (strcmp(argv[i], "lost=manifest") == 0)
-      e.lost = HTS_RUN_REASON_MANIFEST_WRITE;
-    else if (strcmp(argv[i], "lost=events") == 0)
-      e.lost = HTS_RUN_REASON_EVENTS_WRITE;
-    else if (strcmp(argv[i], "nothing") != 0) {
-      fprintf(stderr, "run-outcome: unknown word %s\n", argv[i]);
-      return 1;
-    }
-  }
+  if (!run_end_of_words(argc, argv, &e))
+    return 1;
   outcome = hts_run_classify(&e, &reason);
   printf("%s %s\n", hts_run_outcome_name(outcome), hts_run_reason_name(reason));
   return 0;
+}
+
+/* -#test=run-exit <word>...: print the exit status of that end state without
+   --exit-outcome, then with it. A lone "record" word prints those of a run
+   whose final hts-run.json could not be written. */
+static int st_run_exit(httrackp *opt, int argc, char **argv) {
+  hts_run_end e;
+  hts_run_reason reason;
+  hts_run_outcome outcome;
+
+  if (argc == 1 && strcmp(argv[0], "record") == 0) {
+    outcome = HTS_RUN_ERROR;
+    reason = HTS_RUN_REASON_RUN_WRITE;
+  } else if (run_end_of_words(argc, argv, &e)) {
+    outcome = hts_run_classify(&e, &reason);
+  } else {
+    return 1;
+  }
+  printf("%d %d\n", hts_run_exit_status(outcome, reason, HTS_FALSE),
+         hts_run_exit_status(outcome, reason, HTS_TRUE));
+  return 0;
+}
+
+/* --exit-outcome travels through copy_htsopt(), and the last run's outcome,
+   which is live state, does not. */
+static int st_run_copy(httrackp *opt, int argc, char **argv) {
+  httrackp *from = hts_create_opt();
+  httrackp *to = hts_create_opt();
+  int err = 0;
+
+  ST_FAIL_IF(err, to->exit_outcome || to->run_outcome != HTS_RUN_RUNNING ||
+                      to->run_reason != HTS_RUN_REASON_NONE);
+  from->exit_outcome = HTS_TRUE;
+  from->run_outcome = HTS_RUN_CAPPED;
+  from->run_reason = HTS_RUN_REASON_MAX_SIZE;
+  copy_htsopt(from, to);
+  ST_FAIL_IF(err, !to->exit_outcome);
+  ST_FAIL_IF(err, to->run_outcome != HTS_RUN_RUNNING ||
+                      to->run_reason != HTS_RUN_REASON_NONE);
+  /* an opt that leaves it unset does not clear it */
+  from->exit_outcome = HTS_FALSE;
+  copy_htsopt(from, to);
+  ST_FAIL_IF(err, !to->exit_outcome);
+
+  hts_free_opt(from);
+  hts_free_opt(to);
+  return st_verdict("run-copy", err);
 }
 
 /* -#test=run-record <outcome> <reason> <refused> <updated>: print the record
@@ -111,5 +171,10 @@ const struct selftest_entry selftests_run[] = {
      st_run_outcome},
     {"run-record", "<outcome> <reason> <refused> <updated>",
      "hts-run.json record", st_run_record},
+    {"run-exit", "<word>...",
+     "exit status of an engine end state, without and with --exit-outcome",
+     st_run_exit},
+    {"run-copy", "", "copy_htsopt carries --exit-outcome, not the outcome",
+     st_run_copy},
     {NULL, NULL, NULL, NULL},
 };

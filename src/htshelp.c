@@ -654,6 +654,8 @@ void help(const char *app, int more) {
           "local path, status, type, size, SHA-256, title and referrer");
   infomsg(" @E  write hts-events.jsonl, one JSON line per refused URL with the "
           "reason, then a summary of the refusals");
+  infomsg(" @X  exit with a distinct non-zero status when the run did not "
+          "complete: 5 capped, 6 interrupted, 7 failed, 8 an output file lost");
   infomsg(" %n  do not re-download locally erased files");
   infomsg
     (" %v  display on screen filenames downloaded (in realtime) - * %v1 short version - %v2 full animation");

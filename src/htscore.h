@@ -242,6 +242,8 @@ struct cache_back {
   hts_boolean
       zipWriteFailed; /**< a cache write failed; stop touching the stream */
   int zipWriteFailures; /**< consecutive entry write failures; reset on store */
+  hts_boolean indexLost;  /**< hts-cache/new.lst could not be written */
+  hts_boolean cacheLost;  /**< hts-cache/new.zip or new.txt was not written */
 };
 
 /** Lookup indexes over the link heap: map save-name / URL back to a link, so a

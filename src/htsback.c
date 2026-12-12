@@ -1227,7 +1227,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 
   /* Store ? */
   if (!back[p].finalized) {
-    back[p].finalized = 1;
+    back[p].finalized = BACK_FINALIZED;
 
     /* Don't store broken files. Note: check is done before compression.
        If the file is partial, the next run will attempt to continue it with compression too.
@@ -1564,6 +1564,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
             if (strcmp(back[p].url_fil, "/robots.txt") != 0) {
               HTS_STAT.stat_bytes += back[p].r.size;
               HTS_STAT.stat_files++;
+              back[p].finalized = BACK_FINALIZED_COUNTED;
               hts_log_print(opt, LOG_TRACE, "added file %s%s => %s",
                             adr_nologin(opt, back[p].url_adr), back[p].url_fil,
                             back[p].url_sav);
@@ -3662,42 +3663,58 @@ static hts_boolean slot_can_be_finalized(httrackp *opt, const lien_back *back) {
         || hash_read(opt->hash, back->url_sav, NULL, HASH_STRUCT_FILENAME) >= 0);
 }
 
+/* Subtract from the totals a page still in memory, which was never saved. Was
+   it counted? */
+static hts_boolean back_uncount_leftover(httrackp *opt, const lien_back *back) {
+  if (back->finalized != BACK_FINALIZED_COUNTED || back->r.is_write)
+    return HTS_FALSE;
+  HTS_STAT.stat_bytes -= back->r.size;
+  HTS_STAT.stat_files--;
+  if (!back->r.notmodified && opt->is_update)
+    HTS_STAT.stat_updated_files--;
+  return HTS_TRUE;
+}
+
 /* Record a slot the crawl never took, if the heap knows its URL. A transfer
    still running, or a page still in memory and so never saved, is recorded as
-   stopped. */
-static void back_manifest_leftover(httrackp *opt, const lien_back *back,
-                                   hts_boolean cancelled) {
+   stopped. Was a page subtracted from the totals? */
+static hts_boolean back_record_leftover(httrackp *opt, const lien_back *back,
+                                        hts_boolean cancelled) {
   /* by address: a sitemap entry has no saved name */
   const int index =
       hash_read(opt->hash, back->url_adr, back->url_fil, HASH_STRUCT_ADR_PATH);
   htsblk r = back->r;
+  hts_boolean uncounted;
 
   if (back->testmode)
-    return;
+    return HTS_FALSE;
+  uncounted = back_uncount_leftover(opt, back);
+  if (!opt->manifest && !opt->changes)
+    return uncounted;
   if (back_status(back) != STATUS_READY ||
       back_transfer_failed(back->r.statuscode))
     hts_changes_unfinished(opt, back->url_sav);
   if (index < 0)
-    return;
+    return uncounted;
   if (back_status(back) != STATUS_READY ||
       (HTTP_IS_OK(back->r.statuscode) && !back->r.is_write)) {
     back_mark_stopped(opt, &r);
     cancelled = back_user_stopped(opt);
   }
   hts_manifest_record(opt, index, &r, cancelled);
+  return uncounted;
 }
 
 /* See htsback.h. */
-void back_manifest_leftovers(httrackp *opt, struct_back *sback) {
+int back_record_leftovers(httrackp *opt, struct_back *sback) {
+  int uncounted = 0;
   int i;
 
-  if (!opt->manifest && !opt->changes)
-    return;
   BACK_FOR_EACH_BUSY(sback, i) {
     const lien_back *const back = &sback->lnk[i];
 
     if (back_status(back) == STATUS_READY || back_is_live(back_status(back)))
-      back_manifest_leftover(opt, back, sback->cancelled[i]);
+      uncounted += back_record_leftover(opt, back, sback->cancelled[i]);
   }
   if (sback->ready != NULL) {
     struct_coucal_enum e = coucal_enum_new(sback->ready);
@@ -3712,12 +3729,13 @@ void back_manifest_leftovers(httrackp *opt, struct_back *sback) {
                                 : NULL;
 
       if (itemback != NULL) {
-        back_manifest_leftover(opt, itemback, spooled->cancelled);
+        uncounted += back_record_leftover(opt, itemback, spooled->cancelled);
         back_clear_entry(itemback);
         freet(itemback);
       }
     }
   }
+  return uncounted;
 }
 
 void back_clean(httrackp * opt, cache_back * cache, struct_back * sback) {

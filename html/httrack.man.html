@@ -118,17 +118,18 @@ offline browser : copy websites to a local directory</p>
 --browser-headers[=0]</b> ] [ <b>-C, --cache[=N]</b> ] [
 <b>-k, --store-all-in-cache</b> ] [ <b>-%r, --warc</b> ] [
 <b>-%d, --changes[=0]</b> ] [ <b>-@M, --manifest[=0]</b> ] [
-<b>-@E, --events[=0]</b> ] [ <b>-%n,
---do-not-recatch[=0]</b> ] [ <b>-%v, --display[=N]</b> ] [
-<b>-Q, --do-not-log</b> ] [ <b>-q, --quiet</b> ] [ <b>-z,
---extra-log</b> ] [ <b>-Z, --debug-log</b> ] [ <b>-v,
---verbose</b> ] [ <b>-f, --file-log</b> ] [ <b>-f2,
---single-log</b> ] [ <b>-I, --index[=0]</b> ] [ <b>-%i,
---build-top-index[=0]</b> ] [ <b>-%I, --search-index[=N]</b>
-] [ <b>-pN, --priority[=N]</b> ] [ <b>-S,
---stay-on-same-dir</b> ] [ <b>-D, --can-go-down</b> ] [
-<b>-U, --can-go-up</b> ] [ <b>-B, --can-go-up-and-down</b> ]
-[ <b>-a, --stay-on-same-address</b> ] [ <b>-d,
+<b>-@E, --events[=0]</b> ] [ <b>-@X, --exit-outcome[=0]</b>
+] [ <b>-%n, --do-not-recatch[=0]</b> ] [ <b>-%v,
+--display[=N]</b> ] [ <b>-Q, --do-not-log</b> ] [ <b>-q,
+--quiet</b> ] [ <b>-z, --extra-log</b> ] [ <b>-Z,
+--debug-log</b> ] [ <b>-v, --verbose</b> ] [ <b>-f,
+--file-log</b> ] [ <b>-f2, --single-log</b> ] [ <b>-I,
+--index[=0]</b> ] [ <b>-%i, --build-top-index[=0]</b> ] [
+<b>-%I, --search-index[=N]</b> ] [ <b>-pN,
+--priority[=N]</b> ] [ <b>-S, --stay-on-same-dir</b> ] [
+<b>-D, --can-go-down</b> ] [ <b>-U, --can-go-up</b> ] [
+<b>-B, --can-go-up-and-down</b> ] [ <b>-a,
+--stay-on-same-address</b> ] [ <b>-d,
 --stay-on-same-domain</b> ] [ <b>-l, --stay-on-same-tld</b>
 ] [ <b>-e, --go-everywhere</b> ] [ <b>-%H,
 --debug-headers</b> ] [ <b>-%!,
@@ -1342,6 +1343,19 @@ with the reason, then a summary of the refusals
 <td width="4%">
 
 
+<p>-@X</p></td>
+<td width="5%"></td>
+<td width="82%">
+
+
+<p>exit with a distinct non-zero status when the run did
+not complete: 5 capped, 6 interrupted, 7 failed, 8 an output
+file lost (--exit-outcome[=0])</p></td></tr>
+<tr valign="top" align="left">
+<td width="9%"></td>
+<td width="4%">
+
+
 <p>-%n</p></td>
 <td width="5%"></td>
 <td width="82%">
@@ -2466,11 +2480,11 @@ capture an URL or a form post URL</p>
        cellspacing="0" cellpadding="0">
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="8%">
+<td width="1%">
 
 
 <p style="margin-top: 1em">0</p></td>
-<td width="1%"></td>
+<td width="8%"></td>
 <td width="82%">
 
 
@@ -2479,14 +2493,15 @@ stopped because it was asked to: a signal, the interactive
 shell, or a transfer budget set with <i>--max-time</i> or
 <i>--max-size</i>. Meeting a budget is the outcome that was
 asked for, not a failure, so it is not an abort even though
-the log file calls it one.</p></td></tr>
+the log file calls it one. With <i>--exit-outcome</i>, only
+a mirror that ran to the end exits 0.</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="8%">
+<td width="1%">
 
 
 <p>3</p></td>
-<td width="1%"></td>
+<td width="8%"></td>
 <td width="82%">
 
 
@@ -2502,11 +2517,11 @@ channel with its own values, and the two are kept apart so
 that neither can be read as the other.</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="8%">
+<td width="1%">
 
 
 <p>4</p></td>
-<td width="1%"></td>
+<td width="8%"></td>
 <td width="82%">
 
 
@@ -2514,7 +2529,25 @@ that neither can be read as the other.</p></td></tr>
 archive it was asked for is incomplete or could not be
 created. The log file says why, and the mirrored files are
 kept. An abort (3) or a refused command line wins over this
-status.</p> </td></tr>
+status. A mirror rolled back because nothing came in exits 0
+instead, even when its archive lost a record.</p></td></tr>
+</table>
+
+<p style="margin-left:9%;">5, 6, 7, 8</p>
+
+<p style="margin-left:18%;">Only with
+<i>--exit-outcome</i>, which gives each outcome of
+<i>hts-run.json</i> its own status. 5 means that
+<i>--max-size</i> or <i>--max-time</i> stopped the mirror
+(capped). 6 means that a signal, the shell or the front end
+stopped it (interrupted). 7 means that nothing came in, so
+the previous mirror was restored (failed). 8 means that the
+mirror ended, but a file it had to write could not be
+written, such as the cache, the change report, the manifest
+or <i>hts-run.json</i> itself.</p>
+
+<table width="100%" border="0" rules="none" frame="void"
+       cellspacing="0" cellpadding="0">
 <tr valign="top" align="left">
 <td width="9%"></td>
 <td width="8%">

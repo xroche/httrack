@@ -38,6 +38,7 @@ Please visit our Website: http://www.httrack.com
 #include "htslib.h"
 #include "htssafe.h"
 #include "htstools.h"
+#include "httrack-library.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -46,8 +47,10 @@ static const char *const outcome_names[HTS_RUN_OUTCOMES] = {
     "running", "complete", "capped", "interrupted", "failed", "error"};
 
 static const char *const reason_names[HTS_RUN_REASONS] = {
-    "none",    "max_size", "max_time",      "max_links",      "warc_lost",
-    "aborted", "stopped",  "changes_write", "manifest_write", "events_write"};
+    "none",           "max_size",     "max_time",    "max_links",
+    "warc_lost",      "aborted",      "stopped",     "changes_write",
+    "manifest_write", "events_write", "index_write", "cache_write",
+    "run_write"};
 
 const char *hts_run_outcome_name(hts_run_outcome outcome) {
   return (unsigned) outcome < HTS_RUN_OUTCOMES ? outcome_names[outcome]
@@ -62,11 +65,16 @@ const char *hts_run_reason_name(hts_run_reason reason) {
 static hts_run_outcome run_classify(const hts_run_end *e,
                                     hts_run_reason *reason) {
   *reason = HTS_RUN_REASON_NONE;
-  if (e->max_links || e->aborted || e->warc_lost) {
+  if (e->max_links || e->aborted || (e->warc_lost && !e->rollback)) {
     *reason = e->max_links ? HTS_RUN_REASON_MAX_LINKS
               : e->aborted ? HTS_RUN_REASON_ABORTED
                            : HTS_RUN_REASON_WARC_LOST;
     return HTS_RUN_ERROR;
+  }
+  /* the rollback discards this run's archive, so its loss outranks the stop */
+  if (e->rollback && e->warc_lost) {
+    *reason = HTS_RUN_REASON_WARC_LOST;
+    return HTS_RUN_FAILED;
   }
   if (e->stopped) {
     /* a rollback restored the previous mirror, so the stop is only its cause */
@@ -153,22 +161,24 @@ void hts_run_remove(httrackp *opt) {
                   HTS_RUN_FILE);
 }
 
-void hts_run_write(httrackp *opt, const hts_run_record *rec) {
+hts_boolean hts_run_write(httrackp *opt, const hts_run_record *rec) {
   char BIGSTK path[HTS_URLMAXSIZE * 2];
   char BIGSTK tmp[HTS_URLMAXSIZE * 2];
   String line = STRING_EMPTY;
   hts_span data;
+  hts_boolean written = HTS_TRUE;
 
   if (!opt->manifest && !opt->events)
-    return;
+    return HTS_TRUE;
   if (!run_path(opt, HTS_BUF(path), HTS_RUN_FILE) ||
       !run_path(opt, HTS_BUF(tmp), HTS_RUN_FILE ".tmp"))
-    return;
+    return HTS_FALSE;
   hts_run_serialize(rec, &line);
   data = hts_span_at(StringBuff(line), StringLength(line));
   if (!hts_write_over(opt, tmp, path, data)) {
     /* a full disk refuses a new file, but the old record's block is free */
     if (!hts_write_file(path, data)) {
+      written = HTS_FALSE;
       hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "could not write %s",
                     HTS_RUN_FILE);
       /* no record is better than a false one */
@@ -178,4 +188,43 @@ void hts_run_write(httrackp *opt, const hts_run_record *rec) {
     }
   }
   StringFree(line);
+  return written;
+}
+
+int hts_run_exit_status(hts_run_outcome outcome, hts_run_reason reason,
+                        hts_boolean exit_outcome) {
+  switch (outcome) {
+  case HTS_RUN_RUNNING:
+  case HTS_RUN_COMPLETE:
+  case HTS_RUN_OUTCOMES:
+    return 0;
+  case HTS_RUN_CAPPED:
+    return exit_outcome ? HTS_EXIT_CAPPED : 0;
+  case HTS_RUN_INTERRUPTED:
+    return exit_outcome ? HTS_EXIT_INTERRUPTED : 0;
+  case HTS_RUN_FAILED:
+    return exit_outcome ? HTS_EXIT_FAILED : 0;
+  case HTS_RUN_ERROR:
+    break;
+  }
+  switch (reason) {
+  case HTS_RUN_REASON_WARC_LOST:
+    return HTS_EXIT_WARC_INCOMPLETE;
+  case HTS_RUN_REASON_CHANGES_WRITE:
+  case HTS_RUN_REASON_MANIFEST_WRITE:
+  case HTS_RUN_REASON_EVENTS_WRITE:
+  case HTS_RUN_REASON_INDEX_WRITE:
+  case HTS_RUN_REASON_CACHE_WRITE:
+  case HTS_RUN_REASON_RUN_WRITE:
+    return exit_outcome ? HTS_EXIT_OUTPUT_LOST : 0;
+  case HTS_RUN_REASON_NONE:
+  case HTS_RUN_REASON_MAX_SIZE:
+  case HTS_RUN_REASON_MAX_TIME:
+  case HTS_RUN_REASON_MAX_LINKS:
+  case HTS_RUN_REASON_ABORTED:
+  case HTS_RUN_REASON_STOPPED:
+  case HTS_RUN_REASONS:
+    break;
+  }
+  return HTS_EXIT_MIRROR_ABORTED;
 }
