@@ -1,0 +1,134 @@
+#!/bin/bash
+# --manifest gives each redirect a line with its absolute location, an error
+# page saved to disk its path, and a sitemap no referrer.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_manifest_redir.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+# /hops/r1 is a 301 to r2, a 302 to final.html. pic.gif is a 302 to real.gif,
+# and old.html a 301 to final.html.
+root="${tmpdir}/root"
+mkdir -p "${root}/hops"
+cat >"${root}/hops/index.html" <<'EOF'
+<html><body><a href="r1">r1</a> <a href="missing.html">missing</a>
+<img src="pic.gif"> <a href="old.html">old</a></body></html>
+EOF
+echo '<html><head><title>Final</title></head></html>' >"${root}/hops/final.html"
+printf 'GIF89a\001\000\001\000\000\000\000;' >"${root}/hops/real.gif"
+
+local_server_start --root "$root"
+require_httrack
+
+# lines LABEL: print the manifest of crawl LABEL, one sorted line per URL
+lines() {
+    "$python" - "$(nativepath "${tmpdir}/$1/hts-manifest.jsonl")" \
+        "$(nativepath "${tmpdir}/$1")" "$BASEURL" <<'EOF' | tr -d '\r'
+import json
+import os
+import sys
+
+path, mirror, base = sys.argv[1:4]
+host = "127.0.0.1_" + base.rsplit(":", 1)[1]
+seen = set()
+lines = []
+with open(path, encoding="utf-8") as fp:
+    for e in map(json.loads, fp):
+        assert e["url"] not in seen, "duplicate " + e["url"]
+        seen.add(e["url"])
+        if "path" in e:
+            assert os.path.isfile(os.path.join(mirror, e["path"])), e
+        out = [e["url"].replace(base, ""), str(e["status"])]
+        if "location" in e:
+            out.append("-> " + e["location"].replace(base, "B"))
+        if "path" in e:
+            out.append("path " + e["path"].replace(host, "H"))
+        if "referrer" in e:
+            out.append("from " + e["referrer"].replace(base, ""))
+        lines.append(" ".join(out))
+print("\n".join(sorted(lines)))
+EOF
+}
+
+# expect LABEL: compare the manifest of crawl LABEL with stdin
+expect() {
+    local got want
+    want=$(cat)
+    got=$(lines "$1") || fail_dump "$1: manifest check failed" \
+        "${tmpdir}/$1/hts-manifest.jsonl"
+    test "$got" == "$want" ||
+        fail_dump "$1: unexpected manifest: ${got}" "${tmpdir}/$1/hts-manifest.jsonl"
+    echo "$1 OK"
+}
+
+common=(--quiet --timeout=30 --manifest)
+
+# The type check follows r1, pic.gif and old.html before any is fetched.
+local_crawl --log "${tmpdir}/log1" "${common[@]}" -O "${tmpdir}/typed" \
+    "${BASEURL}/hops/index.html"
+expect typed <<'EOF'
+/hops/final.html 200 path H/hops/final.html from /hops/index.html
+/hops/index.html 200 path H/hops/index.html
+/hops/missing.html 404 path H/hops/missing.html from /hops/index.html
+/hops/old.html 301 -> B/hops/final.html from /hops/index.html
+/hops/pic.gif 302 -> B/hops/real.gif from /hops/index.html
+/hops/r1 301 -> B/hops/r2 from /hops/index.html
+/hops/r2 302 -> B/hops/final.html from /hops/index.html
+/hops/real.gif 200 path H/hops/real.gif from /hops/index.html
+EOF
+
+# -%N0 names a link by its extension, so the crawl meets pic.gif's redirect,
+# saves real.gif under its name, and writes a moved page for old.html.
+local_crawl --log "${tmpdir}/log2" "${common[@]}" '-%N0' -O "${tmpdir}/named" \
+    "${BASEURL}/hops/index.html"
+expect named <<'EOF'
+/hops/final.html 200 path H/hops/final.html from /hops/index.html
+/hops/index.html 200 path H/hops/index.html
+/hops/missing.html 404 path H/hops/missing.html from /hops/index.html
+/hops/old.html 301 -> B/hops/final.html path H/hops/old.html from /hops/index.html
+/hops/pic.gif 302 -> B/hops/real.gif from /hops/index.html
+/hops/r1 301 -> B/hops/r2 from /hops/index.html
+/hops/r2 302 -> B/hops/final.html from /hops/index.html
+/hops/real.gif 200 path H/hops/pic.gif from /hops/index.html
+EOF
+
+# On update, pic.gif's save name holds real.gif, but the redirect gets no path.
+local_crawl --log "${tmpdir}/log2u" "${common[@]}" '-%N0' --update \
+    -O "${tmpdir}/named" "${BASEURL}/hops/index.html"
+expect named <<'EOF'
+/hops/final.html 200 path H/hops/final.html from /hops/index.html
+/hops/index.html 200 path H/hops/index.html
+/hops/missing.html 404 path H/hops/missing.html from /hops/index.html
+/hops/old.html 301 -> B/hops/final.html path H/hops/old.html from /hops/index.html
+/hops/pic.gif 302 -> B/hops/real.gif from /hops/index.html
+/hops/r1 301 -> B/hops/r2 from /hops/index.html
+/hops/r2 302 -> B/hops/final.html from /hops/index.html
+/hops/real.gif 200 path H/hops/pic.gif from /hops/index.html
+EOF
+
+# A redirecting start URL has no referrer, and neither do its hops.
+local_crawl --log "${tmpdir}/log3" "${common[@]}" -O "${tmpdir}/seed" \
+    "${BASEURL}/hops/r1"
+expect seed <<'EOF'
+/hops/final.html 200 path H/hops/final.html
+/hops/r1 301 -> B/hops/r2
+/hops/r2 302 -> B/hops/final.html
+EOF
+
+# robots.txt names sitemapdir/index.xml, which lists sitemapdir/pages.xml.gz
+local_crawl --log "${tmpdir}/log4" "${common[@]}" --sitemap -r2 \
+    -O "${tmpdir}/sitemap" "${BASEURL}/hops/final.html"
+expect sitemap <<'EOF'
+/hops/final.html 200 path H/hops/final.html
+/sitemapdir/index.xml 200
+/sitemapdir/pages.xml.gz 200
+EOF
+echo "manifest redirects OK"

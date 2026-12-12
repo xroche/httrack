@@ -63,6 +63,7 @@ Please visit our Website: http://www.httrack.com
 #include "htssinglefile.h"
 #include "htsback.h"
 #include "htsfetch.h"
+#include "htsmanifest.h"
 
 // arrays
 #include "htsarrays.h"
@@ -1462,6 +1463,8 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                 // si non bouclage sur soi même, ou si test avec GET non testé
                 if (strcmp(moved.adr, afs->af.adr) != 0 ||
                     strcmp(moved.fil, afs->af.fil) != 0) {
+                  hts_manifest_hop(opt, ptr, afs->af.adr, afs->af.fil,
+                                   &delayed_back.r, moved.adr, moved.fil);
 
                   // recopier former->adr/fil?
                   if (former != NULL) {

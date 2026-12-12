@@ -1995,6 +1995,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
   // a change report left by a previous crawl on this opt is not this one's
   hts_changes_free_opt(opt);
+  hts_manifest_start(opt);
 
   // initialize link heap
   if (!hts_record_init(opt)) {

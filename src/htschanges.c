@@ -75,6 +75,7 @@ typedef struct {
 
 struct hts_changes {
   coucal index; /* mirror-relative path -> entry slot + 1 */
+  coucal stale; /* mirror-relative paths kept after an error */
   TypedArray(changes_entry) entries;
   hts_boolean has_index; /* the run keeps a mirror index (the cache is on) */
   hts_boolean old_index; /* the previous mirror's index was read */
@@ -92,7 +93,12 @@ static hts_changes *changes_new(void) {
   if (changes == NULL)
     return NULL;
   changes->index = coucal_new(0);
-  if (changes->index == NULL) {
+  changes->stale = coucal_new(0);
+  if (changes->index == NULL || changes->stale == NULL) {
+    if (changes->index != NULL)
+      coucal_delete(&changes->index);
+    if (changes->stale != NULL)
+      coucal_delete(&changes->stale);
     freet(changes);
     return NULL;
   }
@@ -112,6 +118,8 @@ static void changes_free(hts_changes **pchanges) {
   TypedArrayFree(changes->entries);
   if (changes->index != NULL)
     coucal_delete(&changes->index);
+  if (changes->stale != NULL)
+    coucal_delete(&changes->stale);
   freet(changes);
   *pchanges = NULL;
 }
@@ -364,6 +372,20 @@ void hts_changes_dropped(httrackp *opt, const char *file, hts_boolean kept) {
   hts_mutexrelease(&changes_mutex);
 }
 
+void hts_changes_stale(httrackp *opt, const char *save) {
+  hts_changes *changes;
+  char BIGSTK file[HTS_URLMAXSIZE * 2];
+
+  if (!opt->changes || save == NULL || !strnotempty(save))
+    return;
+  hts_savename_listed(StringBuff(opt->path_html), save, HTS_BUF(file));
+  hts_mutexlock(&changes_mutex);
+  changes = changes_get(opt);
+  if (changes != NULL)
+    coucal_write(changes->stale, file, 1);
+  hts_mutexrelease(&changes_mutex);
+}
+
 void hts_changes_previous(httrackp *opt, const char *file) {
   hts_changes *changes;
   intptr_t slot;
@@ -422,6 +444,10 @@ static void changes_resolve(hts_changes *changes, httrackp *opt) {
                ? catbuff
                : "";
     entry->size = fsize_utf8(path);
+    if (coucal_exists(changes->stale, entry->file)) {
+      entry->bucket = HTS_CHANGE_STALE;
+      continue;
+    }
     if (entry->rewritten && entry->existed) {
       /* The size shortcut holds only for on-disk digests, because a parsed
          page's size moves with its links. */
@@ -446,7 +472,7 @@ static void changes_resolve(hts_changes *changes, httrackp *opt) {
 }
 
 static const char *const bucket_names[HTS_CHANGE_BUCKETS] = {
-    "new", "changed", "unchanged", "gone"};
+    "new", "changed", "unchanged", "gone", "stale"};
 
 /* Serialize the report. Call under changes_mutex. */
 static void changes_serialize(httrackp *opt, String *out) {
@@ -592,13 +618,19 @@ void hts_changes_close_opt(httrackp *opt) {
                   "compare against (%s)",
                   (int) total, HTS_CHANGES_FILE);
   } else {
+    char stale[64];
+
+    stale[0] = '\0';
+    if (counts[HTS_CHANGE_STALE] != 0)
+      snprintf(stale, sizeof(stale), ", %d stale",
+               (int) counts[HTS_CHANGE_STALE]);
     hts_log_print(opt, LOG_NOTICE,
-                  "Change report: %d new, %d changed, %d unchanged, %d gone "
+                  "Change report: %d new, %d changed, %d unchanged, %d gone%s "
                   "(%s)",
                   (int) counts[HTS_CHANGE_NEW],
                   (int) counts[HTS_CHANGE_CHANGED],
                   (int) counts[HTS_CHANGE_UNCHANGED],
-                  (int) counts[HTS_CHANGE_GONE], HTS_CHANGES_FILE);
+                  (int) counts[HTS_CHANGE_GONE], stale, HTS_CHANGES_FILE);
   }
 
   StringFree(report);
