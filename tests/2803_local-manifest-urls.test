@@ -1,0 +1,108 @@
+#!/bin/bash
+# --manifest names each URL as it was requested, gives a self-redirect and a
+# redirect a stop cut short their lines, and names the linking page as the
+# referrer of a redirect chain an update finds.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_manifest_urls.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+# self.html redirects to itself, turn.html becomes a 301 to the r2 chain on its
+# second fetch, and heavy is a 301 whose body passes -M20000.
+root="${tmpdir}/root"
+mkdir -p "${root}/hops"
+cat >"${root}/hops/index.html" <<'EOF'
+<html><body><a href="a%20b.html">space</a> <a href="caf%C3%A9.html">cafe</a>
+<a href="self.html">self</a> <a href="turn.html">turn</a></body></html>
+EOF
+echo '<html><body><a href="heavy">heavy</a></body></html>' >"${root}/hops/heavy.html"
+echo '<html><head><title>Space</title></head></html>' >"${root}/hops/a b.html"
+echo '<html><head><title>Cafe</title></head></html>' >"${root}/hops/café.html"
+echo '<html><head><title>Final</title></head></html>' >"${root}/hops/final.html"
+
+local_server_start --root "$root"
+require_httrack
+
+# lines LABEL: print the manifest of crawl LABEL, one sorted line per URL, and
+# check that a fetched URL is spelled as in the cache index
+lines() {
+    "$python" - "$(nativepath "${tmpdir}/$1")" "$BASEURL" <<'EOF' | tr -d '\r'
+import json
+import os
+import sys
+
+mirror, base = sys.argv[1:3]
+with open(os.path.join(mirror, "hts-cache", "new.txt"), encoding="utf-8") as fp:
+    fetched = {row.split("\t")[7] for row in fp.read().splitlines()[1:]}
+lines = []
+with open(os.path.join(mirror, "hts-manifest.jsonl"), encoding="utf-8") as fp:
+    for e in map(json.loads, fp):
+        assert e["url"] in fetched, ("not in new.txt", e["url"])
+        out = [e["url"].replace(base, ""), str(e["status"])]
+        if "location" in e:
+            out.append("-> " + e["location"].replace(base, "B"))
+        if "path" in e:
+            out.append("path")
+        if "referrer" in e:
+            out.append("from " + e["referrer"].replace(base, ""))
+        if "error_code" in e:
+            out.append(e["error_code"])
+        lines.append(" ".join(out))
+print("\n".join(sorted(lines)))
+EOF
+}
+
+# expect LABEL: compare the manifest of crawl LABEL with stdin
+expect() {
+    local got want
+    want=$(cat)
+    got=$(lines "$1") || fail_dump "$1: manifest check failed" \
+        "${tmpdir}/$1/hts-manifest.jsonl" "${tmpdir}/$1/hts-cache/new.txt"
+    test "$got" == "$want" ||
+        fail_dump "$1: unexpected manifest: ${got}" "${tmpdir}/$1/hts-manifest.jsonl"
+    echo "$1 OK"
+}
+
+common=(--quiet --timeout=30 --manifest)
+
+local_crawl --log "${tmpdir}/log1" "${common[@]}" -O "${tmpdir}/urls" \
+    "${BASEURL}/hops/index.html"
+expect urls <<'EOF'
+/hops/a%20b.html 200 path from /hops/index.html
+/hops/caf%c3%a9.html 200 path from /hops/index.html
+/hops/final.html 200 path from /hops/turn.html
+/hops/index.html 200 path
+/hops/self.html 302 -> B/hops/self.html from /hops/index.html
+/hops/turn.html 200 path from /hops/index.html
+EOF
+
+# The update follows turn.html's redirect after the fetch, through a page it
+# writes in its place, which is not the page that linked to the chain.
+local_crawl --log "${tmpdir}/log2" "${common[@]}" --update -O "${tmpdir}/urls" \
+    "${BASEURL}/hops/index.html"
+expect urls <<'EOF'
+/hops/a%20b.html 200 path from /hops/index.html
+/hops/caf%c3%a9.html 200 path from /hops/index.html
+/hops/final.html 200 path from /hops/index.html
+/hops/index.html 200 path
+/hops/r2 302 -> B/hops/final.html from /hops/index.html
+/hops/self.html 302 -> B/hops/self.html from /hops/index.html
+/hops/turn.html 301 -> B/hops/r2 path from /hops/index.html
+EOF
+
+# -M stops the crawl while the type check holds heavy's answer.
+local_crawl --log "${tmpdir}/log3" "${common[@]}" -M20000 -O "${tmpdir}/heavy" \
+    "${BASEURL}/hops/heavy.html" || true
+expect heavy <<'EOF'
+/hops/heavy 301 -> B/hops/final.html from /hops/heavy.html
+/hops/heavy.html 200 path
+EOF
+echo "manifest urls OK"

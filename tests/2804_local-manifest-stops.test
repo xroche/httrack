@@ -1,0 +1,161 @@
+#!/bin/bash
+# --manifest after a cut or a failed update: the line of a file left on disk
+# has its path, size and "partial" or "kept", a page taken from the cache says
+# "cached", and each failure has its error_code.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_manifest_stops.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+# u/index.html links the held transfer first, then pages
+root="${tmpdir}/root"
+mkdir -p "${root}/u"
+{
+    printf '<html><body><a href="/stoptype/held.bin">held</a>'
+    for n in 1 2 3; do printf '<a href="p%s.html">p</a>' "$n"; done
+    printf '</body></html>\n'
+} >"${root}/u/index.html"
+for n in 1 2 3; do
+    printf '<html><head><title>P%s</title></head></html>\n' "$n" >"${root}/u/p${n}.html"
+done
+mark="${tmpdir}/mark"
+release="${tmpdir}/release"
+local_server_start --root "$root" --env STOPTYPE_MARK="$mark" \
+    --env STOPTYPE_RELEASE="$release"
+require_httrack
+
+common=(--quiet --timeout=30 --retries=0 --manifest --changes)
+
+# check OUTDIR: print each line as "file status error_code flags", and check
+# that a line with a path matches the disk and the change report
+check() {
+    "$python" - "$(nativepath "$1")" <<'EOF' | tr -d '\r'
+import json
+import os
+import sys
+
+out = sys.argv[1]
+# a run rolled back writes no report
+listed = set()
+if os.path.exists(os.path.join(out, "hts-changes.json")):
+    with open(os.path.join(out, "hts-changes.json"), encoding="utf-8") as fp:
+        report = json.load(fp)
+    for k in ("new", "changed", "unchanged", "stale"):
+        listed |= {e["file"] for e in report[k]}
+with open(os.path.join(out, "hts-manifest.jsonl"), encoding="utf-8") as fp:
+    for e in map(json.loads, fp):
+        name = e["url"].rsplit("/", 1)[1]
+        if name == "index.html":
+            continue
+        flags = [k for k in ("cached", "kept", "partial") if e.get(k)]
+        if "path" in e:
+            path = os.path.join(out, e["path"])
+            assert e["size"] == os.path.getsize(path), e
+            # the report leaves a cut file out
+            assert not e.get("partial") or e["path"] not in listed, e
+        else:
+            flags.append("nopath")
+        status = e["status"] if e["status"] > 0 else "<0"
+        print(name, status, e.get("error_code", "-"), ",".join(flags) or "-")
+EOF
+}
+
+# A first crawl cut by -M leaves the files it was writing. A file not yet
+# started may get a line with no path.
+out="${tmpdir}/first"
+local_crawl --log "${tmpdir}/log-first" "${common[@]}" -c4 -M30000 -O "$out" \
+    "${BASEURL}/runslow/index.html" || true
+got=$(check "$out" | sort) || fail_dump "first: check failed" \
+    "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
+got=$(command grep -v ' nopath$' <<<"$got" || true)
+test "$got" == "s0.bin <0 max_size partial
+s1.bin <0 max_size partial
+s2.bin <0 max_size partial
+s3.bin <0 max_size partial" ||
+    fail_dump "first: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
+ok "a cut file has its path and partial"
+
+# The same cap on an update keeps the previous copies.
+out="${tmpdir}/update"
+local_crawl --log "${tmpdir}/log-full" "${common[@]}" -c8 -O "$out" \
+    "${BASEURL}/runslow/index.html"
+local_crawl --log "${tmpdir}/log-update" "${common[@]}" --update -c4 -M30000 \
+    -O "$out" "${BASEURL}/runslow/index.html" || true
+got=$(check "$out" | sed 's/^s[0-9]/sN/' | sort -u) ||
+    fail_dump "update: check failed" "${out}/hts-manifest.jsonl" \
+        "${out}/hts-changes.json"
+test "$got" == "sN.bin <0 max_size kept" ||
+    fail_dump "update: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
+ok "an update cut by a cap says kept"
+
+# A broken answer on update keeps the previous copy: data.bin and page.html are
+# cut mid-header, uptrunc's files mid-body, and err.bin answers 500.
+out="${tmpdir}/broken"
+for pass in 1 2; do
+    test "$pass" -eq 1 || update=(--update)
+    local_crawl --log "${tmpdir}/log-broken${pass}" "${common[@]}" \
+        ${update[@]+"${update[@]}"} -O "$out" "${BASEURL}/keep/index.html" \
+        "${BASEURL}/uptrunc/index.html"
+done
+got=$(check "$out" | sort) || fail_dump "broken: check failed" \
+    "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
+test "$got" == "data.bin <0 connection kept
+err.bin 500 - kept
+file.bin <0 connection kept
+page.html <0 connection kept
+page.html <0 connection kept
+stay.bin 200 - -
+stay.html 200 - -" ||
+    fail_dump "broken: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
+ok "a broken answer on update says kept"
+
+# -E names its own cap. stall.bin never ends.
+out="${tmpdir}/time"
+local_crawl --log "${tmpdir}/log-time" "${common[@]}" -E2 -O "$out" \
+    "${BASEURL}/diskfull/stall.bin" || true
+codes=$(check "$out" | awk '$3 != "-" { print $3 }' | sort -u) ||
+    fail_dump "time: check failed" "${out}/hts-manifest.jsonl"
+test "$codes" == "max_time" ||
+    fail_dump "time: unexpected codes: ${codes}" "${out}/hts-manifest.jsonl"
+ok "an -E cut says max_time"
+
+# A ^C on an update takes the pages it has not asked for yet from the cache.
+if ! target_is_windows; then
+    out="${tmpdir}/held"
+    : >"$release"
+    local_crawl --log "${tmpdir}/log-held1" "${common[@]}" -c1 -O "$out" \
+        "${BASEURL}/u/index.html" '+*'
+    rm -f "$mark" "$release"
+    httrack "${BASEURL}/u/index.html" '+*' -O "$out" "${common[@]}" --update \
+        -c1 >"${tmpdir}/log-held2" 2>&1 &
+    crawlpid=$!
+    wait_until_still_running "test -s '$mark'" \
+        "the server never got the request" "$crawlpid"
+    kill -INT "$crawlpid"
+    wait_until_still_running "grep -q 'Finishing pending' '${tmpdir}/log-held2'" \
+        "SIGINT never reached httrack" "$crawlpid"
+    : >"$release"
+    rc=0
+    wait_bounded "$crawlpid" 30 || rc=$?
+    crawlpid=
+    test "$rc" -eq 0 || fail "the stopped update exited ${rc}"
+    got=$(check "$out" | sort) || fail_dump "held: check failed" \
+        "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
+    test "$got" == "held.bin 200 - -
+p1.html 200 - cached
+p2.html 200 - cached
+p3.html 200 - cached" ||
+        fail_dump "held: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
+    ok "a stopped update says cached"
+fi
+echo "manifest stops OK"

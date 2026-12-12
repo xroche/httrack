@@ -3906,9 +3906,12 @@ const char *adr_nologin_r(hts_buf out, const char *adr) {
 
 void hts_link_url_nologin(const char *adr, const char *fil, hts_buf out) {
   char BIGSTK masked[HTS_URLMAXSIZE * 2];
+  char BIGSTK path[HTS_URLMAXSIZE * 2];
 
+  /* the path as the request line sends it; a longer one is clipped */
+  (void) escape_check_url(fil, path, sizeof(path));
   hts_buf_printf_clip(out, "%s%s%s", link_has_authority(adr) ? "" : "http://",
-                      adr_nologin_r(HTS_BUF(masked), adr), fil);
+                      adr_nologin_r(HTS_BUF(masked), adr), path);
 }
 
 const char *url_nologin_r(hts_buf buf, const char *url) {

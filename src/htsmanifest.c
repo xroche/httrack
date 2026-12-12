@@ -32,6 +32,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsmanifest.h"
 
+#include "htsback.h"
 #include "htscharset.h"
 #include "htscore.h"
 #include "htsctype.h"
@@ -61,7 +62,9 @@ typedef struct hts_manifest {
   coucal written;     /* URLs given a line, so a duplicate link gets none */
   coucal held;        /* lines a later entry may replace, by URL */
   coucal kept;        /* kept_answer by URL: copies kept after an error */
-  coucal listed;      /* save names this run put in the mirror */
+  coucal listed;      /* save names this run put in the mirror: 1 if written */
+  coucal redirects;   /* referrer index by URL, for links that redirected */
+  coucal backups;     /* where the previous copy of a save name waits */
 } hts_manifest;
 
 /* FTP threads write `listed`, so it and the state's lifetime take this lock. */
@@ -101,9 +104,14 @@ void hts_manifest_line(const hts_manifest_entry *e, String *out) {
   hts_json_field_string(out, "title", e->title);
   if (e->unchanged)
     StringCat(*out, ",\"unchanged\":true");
+  if (e->cached)
+    StringCat(*out, ",\"cached\":true");
   if (e->kept)
     StringCat(*out, ",\"kept\":true");
+  if (e->partial)
+    StringCat(*out, ",\"partial\":true");
   hts_json_field_string(out, "error", e->error);
+  hts_json_field_string(out, "error_code", e->error_code);
   hts_json_field_string(out, "location", e->location);
   hts_json_field_string(out, "referrer", e->referrer);
   if (hts_gmtime(e->time, &tmv)) {
@@ -262,6 +270,11 @@ static hts_manifest *manifest_state(httrackp *opt) {
     coucal_value_is_malloc(m->kept, 1);
     m->listed = coucal_new(0);
     coucal_set_name(m->listed, "manifest_listed");
+    m->redirects = coucal_new(0);
+    coucal_set_name(m->redirects, "manifest_redirects");
+    m->backups = coucal_new(0);
+    coucal_set_name(m->backups, "manifest_backups");
+    coucal_value_is_malloc(m->backups, 1);
     hts_mutexlock(&manifest_mutex);
     opt->manifest_state = m;
     hts_mutexrelease(&manifest_mutex);
@@ -312,20 +325,28 @@ typedef struct manifest_strings {
   char title[MANIFEST_TITLE_MAX + 1];
 } manifest_strings;
 
-/* Fill the path, size, hash and title of `e` from the saved file at `path`. */
-static void describe_file(httrackp *opt, const char *path, const htsblk *r,
-                          hts_manifest_entry *e, manifest_strings *str) {
+/* Fill the path of `e` from the saved file at `path`, and its size, hash and
+   title from `content`, the bytes that will stand there. */
+static void describe_content(httrackp *opt, const char *path,
+                             const char *content, const htsblk *r,
+                             hts_manifest_entry *e, manifest_strings *str) {
   const char *const root = StringBuff(opt->path_html_utf8);
   const size_t root_len = strlen(root);
 
   e->path = strncmp(path, root, root_len) == 0 ? path + root_len : path;
-  e->size = fsize_utf8(path);
-  if (hts_sha256_hex_file(path, HTS_BUF(str->sha256)))
+  e->size = fsize_utf8(content);
+  if (hts_sha256_hex_file(content, HTS_BUF(str->sha256)))
     e->sha256 = str->sha256;
   if (is_html_mime(r->contenttype)) {
-    read_title(path, r->charset, HTS_BUF(str->title));
+    read_title(content, r->charset, HTS_BUF(str->title));
     e->title = str->title;
   }
+}
+
+/* Fill the path, size, hash and title of `e` from the saved file at `path`. */
+static void describe_file(httrackp *opt, const char *path, const htsblk *r,
+                          hts_manifest_entry *e, manifest_strings *str) {
+  describe_content(opt, path, path, r, e, str);
 }
 
 /* Set e->location to the absolute form of a Location header. */
@@ -344,16 +365,32 @@ static void set_location(hts_manifest_entry *e, const char *location,
   }
 }
 
-/* Point e->referrer at the URL of link `parent`, if it is a page. */
-static void set_referrer(httrackp *opt, hts_manifest_entry *e, int parent,
-                         manifest_strings *str) {
+/* The link of index `i`, or NULL. */
+static const lien_url *link_at(httrackp *opt, int i) {
   const lien_url *const link =
-      parent > 0 && parent < opt->lien_tot ? heap_at(opt, parent) : NULL;
+      i > 0 && i < opt->lien_tot ? heap_at(opt, i) : NULL;
 
-  if (link != NULL && link->adr != NULL && link->fil != NULL) {
+  return link != NULL && link->adr != NULL && link->fil != NULL ? link : NULL;
+}
+
+/* Point e->referrer at the URL of link `parent`, or at the page that linked to
+   the redirect `parent` is. */
+static void set_referrer(httrackp *opt, hts_manifest *m, hts_manifest_entry *e,
+                         int parent, manifest_strings *str) {
+  const lien_url *link = link_at(opt, parent);
+  int hops;
+
+  /* bounded, as a precedent loop is not ruled out */
+  for (hops = 0; link != NULL; hops++) {
+    intptr_t from;
+
     hts_link_url_nologin(link->adr, link->fil, HTS_BUF(str->referrer));
-    e->referrer = str->referrer;
+    if (hops == 32 || !coucal_read(m->redirects, str->referrer, &from))
+      break;
+    link = link_at(opt, (int) from);
   }
+  if (link != NULL)
+    e->referrer = str->referrer;
 }
 
 /* Write `e` now, and remember its URL so that no later line repeats it. */
@@ -391,15 +428,50 @@ void hts_manifest_kept(httrackp *opt, const char *adr, const char *fil,
   coucal_write_pvoid(manifest_state(opt)->kept, url, k);
 }
 
-void hts_manifest_listed(httrackp *opt, const char *save) {
+void hts_manifest_listed(httrackp *opt, const char *save, hts_boolean wrote) {
   hts_manifest *m;
 
   if (!opt->manifest || save == NULL || save[0] == '\0')
     return;
   hts_mutexlock(&manifest_mutex);
   m = (hts_manifest *) opt->manifest_state;
-  if (m != NULL)
-    coucal_write(m->listed, save, 0);
+  if (m != NULL) {
+    intptr_t before = 0;
+
+    (void) !coucal_read(m->listed, save, &before);
+    coucal_write(m->listed, save, before || wrote);
+  }
+  hts_mutexrelease(&manifest_mutex);
+}
+
+void hts_manifest_backup(httrackp *opt, const char *save, const char *backup) {
+  hts_manifest *m;
+
+  if (!opt->manifest || save == NULL)
+    return;
+  hts_mutexlock(&manifest_mutex);
+  m = (hts_manifest *) opt->manifest_state;
+  if (m != NULL) {
+    if (backup != NULL)
+      coucal_write_pvoid(m->backups, save, strdupt(backup));
+    else
+      (void) !coucal_remove(m->backups, save); /* none may wait */
+  }
+  hts_mutexrelease(&manifest_mutex);
+}
+
+void hts_manifest_restored(httrackp *opt, const char *save) {
+  hts_manifest *m;
+
+  if (!opt->manifest)
+    return;
+  hts_mutexlock(&manifest_mutex);
+  m = (hts_manifest *) opt->manifest_state;
+  if (m != NULL) {
+    (void) !coucal_remove(m->backups, save); /* none may wait */
+    if (coucal_exists(m->listed, save))
+      coucal_write(m->listed, save, 0);
+  }
   hts_mutexrelease(&manifest_mutex);
 }
 
@@ -424,22 +496,113 @@ void hts_manifest_hop(httrackp *opt, int parent, const char *adr,
   e.error = r->msg;
   hts_link_url_nologin(moved_adr, moved_fil, HTS_BUF(str.location));
   e.location = str.location;
-  set_referrer(opt, &e, parent, &str);
+  set_referrer(opt, m, &e, parent, &str);
   e.time = time(NULL);
   manifest_put(opt, m, &e);
 }
 
-/* Did this run save the file of link `index`? A redirect hands the name on. */
-static hts_boolean owns_save_name(httrackp *opt, hts_manifest *m, int index,
-                                  const lien_url *link) {
+/* Did this run put the file at `save` in the mirror, and with `wrote`, write
+   it? */
+static hts_boolean listed_here(hts_manifest *m, const char *save,
+                               hts_boolean wrote) {
+  intptr_t written = 0;
   hts_boolean listed;
 
-  if (hash_read(opt->hash, link->sav, NULL, HASH_STRUCT_FILENAME) != index)
-    return HTS_FALSE;
   hts_mutexlock(&manifest_mutex);
-  listed = coucal_exists(m->listed, link->sav) ? HTS_TRUE : HTS_FALSE;
+  listed = coucal_read(m->listed, save, &written) ? HTS_TRUE : HTS_FALSE;
   hts_mutexrelease(&manifest_mutex);
-  return listed && fexist_utf8(link->sav);
+  return listed && (!wrote || written != 0);
+}
+
+/* Is the file at the name of link `index` its own? A redirect hands the name
+   on. */
+static hts_boolean names_own_file(httrackp *opt, int index,
+                                  const lien_url *link) {
+  return link->sav[0] != '\0' &&
+         hash_read(opt->hash, link->sav, NULL, HASH_STRUCT_FILENAME) == index &&
+         fexist_utf8(link->sav);
+}
+
+/* Did this run save the file of link `index`? */
+static hts_boolean owns_save_name(httrackp *opt, hts_manifest *m, int index,
+                                  const lien_url *link) {
+  return names_own_file(opt, index, link) &&
+         listed_here(m, link->sav, HTS_FALSE);
+}
+
+/* Describe the file a failed transfer of link `index` left: this run's cut
+   copy, or the previous run's, which may still wait in a backup that the
+   failure puts back. */
+static void describe_left(httrackp *opt, hts_manifest *m, int index,
+                          const lien_url *link, const htsblk *r,
+                          hts_manifest_entry *e, manifest_strings *str) {
+  const char *waiting;
+  char *backup = NULL;
+
+  if (!names_own_file(opt, index, link))
+    return;
+  hts_mutexlock(&manifest_mutex);
+  waiting = (const char *) coucal_get_pvoid(m->backups, link->sav);
+  if (waiting != NULL)
+    backup = strdupt(waiting);
+  hts_mutexrelease(&manifest_mutex);
+  if (backup != NULL && fexist_utf8(backup)) {
+    describe_content(opt, link->sav, backup, r, e, str);
+    e->kept = HTS_TRUE;
+    freet(backup);
+    return;
+  }
+  freet(backup);
+  describe_file(opt, link->sav, r, e, str);
+  if (listed_here(m, link->sav, HTS_TRUE))
+    e->partial = HTS_TRUE;
+  else
+    e->kept = HTS_TRUE;
+}
+
+const char *hts_manifest_error_code(int status, const char *msg,
+                                    hts_boolean cancelled) {
+  const char *const stop = msg != NULL ? back_stop_token(msg) : NULL;
+
+  if (stop != NULL)
+    return stop;
+  if (cancelled)
+    return "cancelled";
+  if (statuscode_is_http(status))
+    return NULL;
+  switch ((BackStatusCode) status) {
+  case STATUSCODE_TIMEOUT:
+    return "timeout";
+  case STATUSCODE_SLOW:
+    return "too_slow";
+  case STATUSCODE_CONNERROR:
+    return "connection";
+  case STATUSCODE_SSL_HANDSHAKE:
+    return "tls";
+  case STATUSCODE_TOO_BIG:
+    return "too_big";
+  case STATUSCODE_EXCLUDED:
+    return "mime";
+  case STATUSCODE_IO_FATAL:
+  case STATUSCODE_IO_ERROR:
+    return "write";
+  case STATUSCODE_INVALID:
+    return "invalid";
+  case STATUSCODE_NON_FATAL:
+  case STATUSCODE_TEST_OK:
+    break;
+  }
+  return "error";
+}
+
+void hts_manifest_redirected(httrackp *opt, int index) {
+  const lien_url *const link = opt->manifest ? link_at(opt, index) : NULL;
+  char BIGSTK url[HTS_URLMAXSIZE * 2];
+
+  if (link == NULL || link->precedent == index)
+    return;
+  hts_link_url_nologin(link->adr, link->fil, HTS_BUF(url));
+  coucal_write(manifest_state(opt)->redirects, url, link->precedent);
 }
 
 void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
@@ -476,12 +639,11 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
   e.url = str.url;
   e.status = r->statuscode;
   e.mime = r->contenttype;
-  /* a forced cache reuse asked the server nothing */
-  e.unchanged = r->notmodified && !r->warc_forced_notmodified;
   e.time = time(NULL);
   kept = (const kept_answer *) coucal_get_pvoid(m->kept, str.url);
   if (cancelled) {
     e.error = r->msg[0] != '\0' ? r->msg : "cancelled";
+    describe_left(opt, m, index, link, r, &e, &str);
   } else if (kept != NULL) {
     /* the update failed, so the copy on disk is the previous run's */
     e.status = kept->status;
@@ -493,16 +655,23 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
     e.error = r->msg;
     set_location(&e, r->location, link->adr, link->fil, &str);
     /* an error page or a moved page saved in place of the answer */
-    if (statuscode_is_http(r->statuscode) &&
-        owns_save_name(opt, m, index, link))
+    if (!statuscode_is_http(r->statuscode))
+      describe_left(opt, m, index, link, r, &e, &str);
+    else if (owns_save_name(opt, m, index, link))
       describe_file(opt, link->sav, r, &e, &str);
-  } else if (link->sav[0] != '\0' && fexist_utf8(link->sav)) {
+  } else {
+    /* a forced cache reuse asked the server nothing */
+    e.unchanged = r->notmodified && !r->warc_forced_notmodified;
+    e.cached = r->notmodified && r->warc_forced_notmodified;
     /* a success just saved this link's own answer at its name */
-    describe_file(opt, link->sav, r, &e, &str);
+    if (link->sav[0] != '\0' && fexist_utf8(link->sav))
+      describe_file(opt, link->sav, r, &e, &str);
   }
+  if (e.error != NULL)
+    e.error_code = hts_manifest_error_code(e.status, e.error, cancelled);
   /* a sitemap is its own parent */
   if (link->precedent != index)
-    set_referrer(opt, &e, link->precedent, &str);
+    set_referrer(opt, m, &e, link->precedent, &str);
 
   /* a line that a retry or a saving entry may replace waits until close */
   if (superseded || link->sav[0] == '\0') {
@@ -516,6 +685,40 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
   } else {
     manifest_put(opt, m, &e);
   }
+}
+
+void hts_manifest_orphan(httrackp *opt, const char *adr, const char *fil,
+                         const char *referer_adr, const char *referer_fil,
+                         const htsblk *r, hts_boolean cancelled) {
+  hts_manifest *m;
+  hts_manifest_entry e;
+  manifest_strings BIGSTK str;
+
+  if (!opt->manifest || adr[0] == '\0' || fil[0] == '\0' ||
+      strcmp(fil, "/robots.txt") == 0)
+    return;
+  m = manifest_open(opt);
+  if (m == NULL)
+    return;
+  hts_link_url_nologin(adr, fil, HTS_BUF(str.url));
+  if (coucal_exists(m->written, str.url))
+    return;
+  memset(&e, 0, sizeof(e));
+  e.url = str.url;
+  e.status = r->statuscode;
+  e.mime = r->contenttype;
+  e.time = time(NULL);
+  if (cancelled || !HTTP_IS_OK(r->statuscode)) {
+    e.error = r->msg[0] != '\0' ? r->msg : "cancelled";
+    e.error_code = hts_manifest_error_code(e.status, e.error, cancelled);
+    set_location(&e, r->location, adr, fil, &str);
+  }
+  /* the start URLs' pseudo page is no referrer */
+  set_referrer(
+      opt, m, &e,
+      hash_read(opt->hash, referer_adr, referer_fil, HASH_STRUCT_ADR_PATH),
+      &str);
+  manifest_put(opt, m, &e);
 }
 
 hts_boolean hts_manifest_close_opt(httrackp *opt) {
@@ -544,8 +747,10 @@ hts_boolean hts_manifest_close_opt(httrackp *opt) {
   coucal_delete(&m->written);
   coucal_delete(&m->held);
   coucal_delete(&m->kept);
+  coucal_delete(&m->redirects);
   hts_mutexlock(&manifest_mutex);
   coucal_delete(&m->listed);
+  coucal_delete(&m->backups);
   freet(m);
   opt->manifest_state = NULL;
   hts_mutexrelease(&manifest_mutex);

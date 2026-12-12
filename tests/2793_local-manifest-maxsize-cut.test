@@ -1,5 +1,6 @@
 #!/bin/bash
-# --manifest under -M: a transfer the cap cuts short gets an error line.
+# --manifest under -M: a transfer the cap cuts short gets an error line, with
+# the cut file it left.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -32,19 +33,23 @@ for run in 1 2 3 4; do
     test -s "${out}/127.0.0.1_${SRV_PORT}/big.bin" ||
         fail_dump "run ${run}: big.bin has no partial" "$manifest"
     got=$(
-        "$python" - "$(nativepath "$manifest")" <<'EOF2' | tr -d '\r'
+        "$python" - "$(nativepath "$manifest")" "$(nativepath "$out")" <<'EOF2' | tr -d '\r'
 import json
+import os
 import sys
 
 with open(sys.argv[1], encoding="utf-8") as fp:
     entries = [json.loads(line) for line in fp]
 for name in ("/big.bin", "/diskfull/stall.bin"):
     lines = [e for e in entries if e["url"].endswith(name)]
-    print(name, len(lines), *[(e.get("error"), e.get("path")) for e in lines])
+    print(name, len(lines), *[(e.get("error_code"), e.get("partial")) for e in lines])
+    for e in lines:
+        path = os.path.join(sys.argv[2], e["path"])
+        assert e["size"] == os.path.getsize(path), (e, os.path.getsize(path))
 EOF2
     ) || fail_dump "run ${run}: manifest check failed" "$manifest"
-    test "$got" == "/big.bin 1 ('Mirror Size Limit', None)
-/diskfull/stall.bin 1 ('Mirror Size Limit', None)" ||
+    test "$got" == "/big.bin 1 ('max_size', True)
+/diskfull/stall.bin 1 ('max_size', True)" ||
         fail_dump "run ${run}: unexpected manifest: ${got}" "$manifest"
 done
 # Pages fetched but not yet parsed when -E fires are never saved, so their

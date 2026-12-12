@@ -85,6 +85,63 @@ static int st_manifest_line(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* -#test=manifest-left: print the lines of a file cut short, a copy kept after
+   a dropped connection, and a page taken from the cache. */
+static int st_manifest_left(httrackp *opt, int argc, char **argv) {
+  String out = STRING_EMPTY;
+  hts_manifest_entry e;
+
+  memset(&e, 0, sizeof(e));
+  e.url = "http://example.com/big.bin";
+  e.status = -1;
+  e.path = "example.com/big.bin";
+  e.size = 100;
+  e.partial = HTS_TRUE;
+  e.error = "Mirror Size Limit";
+  e.error_code = hts_manifest_error_code(e.status, e.error, HTS_FALSE);
+  hts_manifest_line(&e, &out);
+  fputs(StringBuff(out), stdout);
+
+  memset(&e, 0, sizeof(e));
+  e.url = "http://example.com/data.bin";
+  e.status = -4;
+  e.path = "example.com/data.bin";
+  e.size = 7;
+  e.kept = HTS_TRUE;
+  e.error = "Interrupted transfer";
+  e.error_code = hts_manifest_error_code(e.status, e.error, HTS_FALSE);
+  hts_manifest_line(&e, &out);
+  fputs(StringBuff(out), stdout);
+
+  memset(&e, 0, sizeof(e));
+  e.url = "http://example.com/page.html";
+  e.status = 200;
+  e.path = "example.com/page.html";
+  e.size = 3;
+  e.cached = HTS_TRUE;
+  hts_manifest_line(&e, &out);
+  fputs(StringBuff(out), stdout);
+
+  StringFree(out);
+  return 0;
+}
+
+/* -#test=manifest-error-code <status> <message> [cancelled]: print the
+   error_code token, or (none). */
+static int st_manifest_error_code(httrackp *opt, int argc, char **argv) {
+  const char *code;
+
+  if (argc < 2 || argc > 3) {
+    fprintf(stderr,
+            "manifest-error-code: takes <status> <message> [cancelled]\n");
+    return 1;
+  }
+  code = hts_manifest_error_code(atoi(argv[0]), argv[1],
+                                 argc == 3 ? HTS_TRUE : HTS_FALSE);
+  printf("%s\n", code != NULL ? code : "(none)");
+  return 0;
+}
+
 /* -#test=manifest-title <file> [charset]: print the title of an HTML file. */
 static int st_manifest_title(httrackp *opt, int argc, char **argv) {
   char title[2048];
@@ -116,5 +173,9 @@ const struct selftest_entry selftests_manifest[] = {
      st_manifest_line},
     {"manifest-title", "<file> [charset]", "title of an HTML file, as UTF-8",
      st_manifest_title},
+    {"manifest-left", "", "--manifest lines for files a failure left",
+     st_manifest_left},
+    {"manifest-error-code", "<status> <message> [cancelled]",
+     "--manifest error_code of a failure", st_manifest_error_code},
     {NULL, NULL, NULL, NULL},
 };
