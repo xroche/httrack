@@ -32,7 +32,6 @@ Please visit our Website: http://www.httrack.com
 #ifndef HTS_CHANGES_DEFH
 #define HTS_CHANGES_DEFH
 
-#include "htsevents.h"
 #include "htsopt.h"
 #include "htsstrings.h"
 
@@ -89,10 +88,15 @@ void hts_changes_previous(httrackp *opt, const char *file);
    its URL. The cache must stay open until the report is written. */
 void hts_changes_previous_cache(httrackp *opt, cache_back *cache);
 
-/* Record that this run refused the URL `adr` `fil` for `why`. Kept only when
-   the previous mirror holds that URL, so its file, if gone, says why. */
+/* Record that this run refused the URL `adr` `fil`, for the static reason name
+   `reason`. Kept only when the previous mirror holds that URL, so its file, if
+   gone, says why. */
 void hts_changes_refused(httrackp *opt, const char *adr, const char *fil,
-                         hts_refusal why);
+                         const char *reason);
+
+/* Match each refused URL to the file the previous mirror saved it to, so that
+   file, if gone, says why. Call before the dropped files are listed. */
+void hts_changes_index_refusals(httrackp *opt);
 
 /* Record that this run keeps a mirror index. Without one (the cache is off)
    deletions and first_crawl are undecidable, and the report says so. */

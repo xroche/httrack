@@ -1598,6 +1598,7 @@ static void mirror_purge_old(httrackp *opt) {
   const hts_boolean purge_files = opt->delete_old && !opt->links_unqueued;
 
   hts_changes_indexed(opt);
+  hts_changes_index_refusals(opt);
   //
   opt->state._hts_in_html_parsing = 3;
   //
@@ -2300,6 +2301,14 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
         goto jump_if_done;
       } // test si url existe (non vide!)
 
+      /* report a size refusal like any other */
+      if (r.statuscode == STATUSCODE_TOO_BIG) {
+        const int from = heap_at(opt, ptr)->precedent;
+
+        /* a self-parented seed has no referrer */
+        hts_link_refused(opt, from != ptr ? from : 0, heap_adr(opt, ptr),
+                         heap_fil(opt, ptr), HTS_REFUSAL_SIZE, NULL);
+      }
       // check the size after the fact
       if (!error) {
         if (hts_body_missing_unexpectedly(&r)) {

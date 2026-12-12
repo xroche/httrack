@@ -1,5 +1,6 @@
 #!/bin/bash
-# hts-changes.json tells a file a narrower filter dropped from one no page links.
+# hts-changes.json says why each gone file is gone, and a full disk leaves a
+# partial report that matches the disk.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -15,47 +16,144 @@ cleanup_push cleanup
 
 root="${tmpdir}/root"
 mkdir -p "$root"
-for p in kept filtered unlinked; do
+for p in kept filtered unlinked deep; do
     printf '<html>%s</html>\n' "$p" >"${root}/${p}.html"
 done
-printf '<html><a href="kept.html">k</a> <a href="filtered.html">f</a> <a href="unlinked.html">u</a></html>\n' \
-    >"${root}/index.html"
+head -c 200000 /dev/zero >"${root}/big.bin"
+printf 'PK\n' >"${root}/x.zip"
+# 914 bytes: its saved name fits, but not under the -N prefix of pass 2
+seg=$(printf 'n%.0s' $(seq 90))
+long="${seg}/${seg}/${seg}/${seg}/${seg}/${seg}/${seg}/${seg}/${seg}/${seg}.html"
+mkdir -p "${root}/${long%/*}"
+printf '<html>long</html>\n' >"${root}/${long}"
+# x.zip is refused twice on pass 2: first for its type, then for its depth.
+printf '<html><a href="deep.html">d</a> <a href="x.zip">z</a></html>\n' \
+    >"${root}/mid.html"
+links='<a href="kept.html">k</a> <a href="filtered.html">f</a> <a href="mid.html">m</a> <a href="x.zip">z</a> <a href="big.bin">b</a>'
+printf '<html>%s <a href="unlinked.html">u</a> <a href="%s">n</a></html>\n' \
+    "$links" "$long" >"${root}/index.html"
 
 local_server_start --root "$root"
 require_httrack
-
-out="${tmpdir}/crawl"
-report="${out}/hts-changes.json"
-common=(--quiet --timeout=30 --changes -r2 -O "$out" "${BASEURL}/index.html")
-local_crawl --log "${tmpdir}/log1" "${common[@]}"
-
-# The page drops one link, and a new filter refuses another.
-printf '<html><a href="kept.html">k</a> <a href="filtered.html">f</a> changed</html>\n' \
-    >"${root}/index.html"
-# a later mtime, so the update cannot be answered 304
-"$python" -c 'import os, sys, time
-t = time.time() + 60
-os.utime(sys.argv[1], (t, t))' "$(nativepath "${root}/index.html")"
-local_crawl --log "${tmpdir}/log2" "${common[@]}" --update '-*/filtered.html'
-
 host="127.0.0.1_$SRV_PORT"
-# tr: python prints CRLF on Windows
-got=$(
-    "$python" - "$(nativepath "$report")" <<'EOF2' | tr -d '\r'
+
+# Print "file reason url-tail" for each gone entry of report $1.
+gone() {
+    # tr: python prints CRLF on Windows
+    "$python" - "$(nativepath "$1")" <<'EOF2' | tr -d '\r'
 import json
 import sys
 
 with open(sys.argv[1], encoding="utf-8") as fp:
     report = json.load(fp)
 for e in sorted(report["gone"], key=lambda e: e["file"]):
-    print(e["file"].split("/", 1)[1], e["reason"], e["url"].rsplit("/", 1)[-1] or "-")
+    print(e["file"].rsplit("/", 1)[-1], e["reason"],
+          e["url"].rsplit("/", 1)[-1] or "-")
 EOF2
-) || fail_dump "report check failed" "$report"
+}
+
+out="${tmpdir}/crawl"
+common=(--quiet --timeout=30 --changes "${BASEURL}/index.html")
+local_crawl --log "${tmpdir}/log1" "${common[@]}" -O "$out" -r3
+cp -R "$out" "${tmpdir}/crawl-n"
+
+# The page drops one link, and pass 2 refuses the rest for five reasons. The
+# new link has no type until fetched, and it is too big.
+head -c 200000 /dev/zero >"${root}/bigdata"
+printf '<html>%s <a href="%s">n</a> <a href="bigdata">B</a></html>\n' \
+    "$links" "$long" >"${root}/index.html"
+# a later mtime, so the update cannot be answered 304
+"$python" -c 'import os, sys, time
+t = time.time() + 60
+os.utime(sys.argv[1], (t, t))' "$(nativepath "${root}/index.html")"
+local_crawl --log "${tmpdir}/log2" "${common[@]}" -O "$out" -r2 --update \
+    --events '-*/filtered.html' '-mime:application/zip' -m100000
+events="${out}/hts-events.jsonl"
+got=$(
+    "$python" - "$(nativepath "$events")" "$BASEURL/bigdata" <<'EOF2' | tr -d '\r'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as fp:
+    lines = [json.loads(line) for line in fp]
+print([e["reason"] for e in lines if e.get("url") == sys.argv[2]],
+      [t["count"] for t in lines[-1]["top"] if t["url"] == sys.argv[2]])
+EOF2
+) || fail_dump "events check failed" "$events"
+# refused once, so it is not in the top
+test "$got" == "['size'] []" || fail_dump "bigdata: ${got}" "$events"
+report="${out}/hts-changes.json"
+got=$(gone "$report") || fail_dump "report check failed" "$report"
 test "$got" == "$(
     cat <<'EOF2'
+big.bin size big.bin
+deep.html depth deep.html
 filtered.html filter filtered.html
 unlinked.html not_linked -
+x.zip mime x.zip
 EOF2
 )" || fail_dump "unexpected gone: ${got}" "$report"
 test -f "${out}/${host}/kept.html" || fail "kept.html was purged"
-echo "gone reason OK"
+echo "gone reasons OK"
+
+# A -N prefix makes one saved name too long, so its file goes, refused.
+out="${tmpdir}/crawl-n"
+prefix=$(printf 'p%.0s' $(seq 100))
+local_crawl --log "${tmpdir}/log3" "${common[@]}" -O "$out" -r3 --update \
+    -N "${prefix}/%h%p/%n.%t"
+report="${out}/hts-changes.json"
+got=$(gone "$report") || fail_dump "report check failed" "$report"
+case $got in
+*"${seg}.html too_long ${seg}.html"*) ;;
+*) fail_dump "the long name is not gone as too_long: ${got}" "$report" ;;
+esac
+echo "too_long gone OK"
+
+# A full disk aborts the update, and its partial report lists what it wrote.
+probe="${tmpdir}/probe"
+if target_is_windows || ! test -c /dev/full ||
+    ! ln -s /dev/full "$probe" 2>/dev/null ||
+    (printf x >"$probe") 2>/dev/null; then
+    echo "the disk-full arm needs a /dev/full that refuses writes: skipped"
+    exit 0
+fi
+out="${tmpdir}/crawl-full"
+printf '<html>%s</html>\n' "$links" >"${root}/index.html"
+local_crawl --log "${tmpdir}/log4" "${common[@]}" -O "$out" -r3 -c1
+printf '<html><a href="new.bin">n</a> %s changed</html>\n' "$links" \
+    >"${root}/index.html"
+head -c 60000 /dev/zero >"${root}/new.bin"
+"$python" -c 'import os, sys, time
+t = time.time() + 60
+os.utime(sys.argv[1], (t, t))' "$(nativepath "${root}/index.html")"
+ln -s /dev/full "${out}/${host}/new.bin"
+rc=0
+# The sandbox would refuse the write through the /dev/full link.
+local_crawl --log "${tmpdir}/log5" "${common[@]}" -O "$out" -r3 -c1 --update \
+    --sandbox=0 || rc=$?
+# 3 is HTS_EXIT_MIRROR_ABORTED
+test "$rc" -eq 3 || fail_dump "the full disk exited ${rc}" "${out}/hts-log.txt"
+report="${out}/hts-changes.json"
+got=$(
+    "$python" - "$(nativepath "$report")" "$(nativepath "$out")" <<'EOF2' | tr -d '\r'
+import json
+import os
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as fp:
+    report = json.load(fp)
+print("partial:", report["partial"], "gone:", len(report["gone"]))
+for state in ("new", "changed", "unchanged"):
+    for e in report[state]:
+        size = os.path.getsize(os.path.join(sys.argv[2], e["file"]))
+        print(state, e["file"].rsplit("/", 1)[-1], size == e["size"])
+EOF2
+) || fail_dump "report check failed" "$report"
+# index.html was rewritten before the disk filled; new.bin never was.
+test "$got" == "$(
+    cat <<'EOF2'
+partial: True gone: 0
+changed index.html True
+EOF2
+)" || fail_dump "unexpected partial report: ${got}" "$report"
+echo "disk-full partial report OK"

@@ -21,7 +21,8 @@ assert_selftest '0 none
 12 wizard
 13 callback
 14 mime
-15 unknown' events-reasons
+15 size
+16 unknown' events-reasons
 
 # A repeat is counted, not listed. Past the cap of 2, new URLs are only counted.
 assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/x.zip","reason":"filter","rule":"-*.zip","referrer":"http://example.com/"}
@@ -31,10 +32,18 @@ assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/x.zip","reason
     http://a/x.zip 9 http://a/over2 11 'http://a/q"é' 4 http://a/over 5
 
 # A top entry splits its count by reason. Its line names the first reason only.
+# The codes are those of events-reasons above: 5 other_host, 2 depth.
 assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/jq.js","reason":"other_host","referrer":"http://example.com/"}
 {"v":1,"seq":2,"event":"summary","refusals":5,"urls":1,"over_cap":0,"reasons":{"depth":2,"other_host":3},"top":[{"url":"http://a/jq.js","count":5,"reasons":{"depth":2,"other_host":3}}]}' \
     events-lines 10 http://a/jq.js 5 http://a/jq.js 2 http://a/jq.js 5 \
     http://a/jq.js 2 http://a/jq.js 5
+
+# A refusal with no reason, or one out of range, counts as "none", so the
+# reasons still add up to the count.
+assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/1","reason":"none","referrer":"http://example.com/"}
+{"v":1,"seq":2,"event":"refused","url":"http://a/2","reason":"none","referrer":"http://example.com/"}
+{"v":1,"seq":3,"event":"summary","refusals":3,"urls":2,"over_cap":0,"reasons":{"none":3},"top":[{"url":"http://a/1","count":2,"reasons":{"none":2}}]}' \
+    events-lines 10 http://a/1 0 http://a/1 0 http://a/2 99
 
 # The top lists 10 URLs, most refused first, then by URL. A URL refused once is
 # never listed.

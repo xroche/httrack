@@ -33,6 +33,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsevents.h"
 
 #include "htsarrays.h"
+#include "htschanges.h"
 #include "htscharset.h"
 #include "htscore.h"
 #include "htsio.h"
@@ -50,7 +51,7 @@ typedef struct url_tally {
 } url_tally;
 
 struct hts_events {
-  coucal counts; /* listed URL -> its slot in tallies */
+  coucal slots; /* listed URL -> its slot in tallies */
   TypedArray(url_tally) tallies;
   size_t max_urls; /* the most URLs listed */
   LLint seq;       /* number of the last line written */
@@ -62,9 +63,9 @@ struct hts_events {
 };
 
 static const char *const refusal_names[HTS_REFUSAL_COUNT] = {
-    "none",       "not_html",     "depth",     "lower",    "upper",
-    "other_host", "other_domain", "other_tld", "too_long", "filter",
-    "no_rule",    "robots",       "wizard",    "callback", "mime"};
+    "none",         "not_html",  "depth",    "lower",  "upper",   "other_host",
+    "other_domain", "other_tld", "too_long", "filter", "no_rule", "robots",
+    "wizard",       "callback",  "mime",     "size"};
 
 const char *hts_refusal_name(hts_refusal why) {
   return (unsigned) why < HTS_REFUSAL_COUNT ? refusal_names[why] : "unknown";
@@ -73,8 +74,8 @@ const char *hts_refusal_name(hts_refusal why) {
 hts_events *hts_events_new(size_t max_urls) {
   hts_events *const ev = calloct(1, sizeof(*ev));
 
-  ev->counts = coucal_new(0);
-  coucal_set_name(ev->counts, "events");
+  ev->slots = coucal_new(0);
+  coucal_set_name(ev->slots, "events");
   ev->max_urls = max_urls;
   return ev;
 }
@@ -84,7 +85,7 @@ void hts_events_free(hts_events **ev) {
     return;
   if ((*ev)->fp != NULL)
     fclose((*ev)->fp);
-  coucal_delete(&(*ev)->counts);
+  coucal_delete(&(*ev)->slots);
   TypedArrayFree((*ev)->tallies);
   freet(*ev);
 }
@@ -121,7 +122,7 @@ hts_boolean hts_events_add(hts_events *ev, const hts_refused_link *e,
 
   ev->refusals++;
   ev->reasons[why]++;
-  if (coucal_read(ev->counts, e->url, &slot)) {
+  if (coucal_read(ev->slots, e->url, &slot)) {
     url_tally *const t = &TypedArrayAt(ev->tallies, (size_t) slot);
 
     t->total++;
@@ -131,15 +132,15 @@ hts_boolean hts_events_add(hts_events *ev, const hts_refused_link *e,
   memset(&tally, 0, sizeof(tally));
   tally.total = 1;
   tally.reasons[why] = 1;
-  if (coucal_nitems(ev->counts) >= ev->max_urls ||
+  if (coucal_nitems(ev->slots) >= ev->max_urls ||
       !TypedArrayPush(ev->tallies, tally)) {
     ev->over_cap++;
     return HTS_FALSE;
   }
-  coucal_write(ev->counts, e->url, (intptr_t) TypedArraySize(ev->tallies) - 1);
+  coucal_write(ev->slots, e->url, (intptr_t) TypedArraySize(ev->tallies) - 1);
   line_start(ev, line, "refused");
   hts_json_field_string(line, "url", e->url);
-  hts_json_field_string(line, "reason", hts_refusal_name(e->why));
+  hts_json_field_string(line, "reason", hts_refusal_name((hts_refusal) why));
   hts_json_field_string(line, "rule",
                         e->rule != NULL ? rule_nologin(HTS_BUF(rule), e->rule)
                                         : NULL);
@@ -167,7 +168,8 @@ static void reasons_field(String *line, const LLint *counts) {
   size_t i;
 
   StringCat(*line, ",\"reasons\":{");
-  for (i = HTS_REFUSAL_NONE + 1; i < HTS_REFUSAL_COUNT; i++) {
+  /* "none" too, so the reasons always add up to the count */
+  for (i = HTS_REFUSAL_NONE; i < HTS_REFUSAL_COUNT; i++) {
     char num[32];
 
     if (counts[i] == 0)
@@ -187,7 +189,7 @@ void hts_events_summary(hts_events *ev, String *line) {
   ranked_url top[HTS_EVENTS_TOP];
   size_t ntop = 0;
   size_t i;
-  struct_coucal_enum it = coucal_enum_new(ev->counts);
+  struct_coucal_enum it = coucal_enum_new(ev->slots);
   const coucal_item *item;
 
   /* sorted insertion: a full list drops its last entry */
@@ -208,7 +210,7 @@ void hts_events_summary(hts_events *ev, String *line) {
 
   line_start(ev, line, "summary");
   hts_json_field_number(line, "refusals", ev->refusals);
-  hts_json_field_number(line, "urls", (LLint) coucal_nitems(ev->counts));
+  hts_json_field_number(line, "urls", (LLint) coucal_nitems(ev->slots));
   hts_json_field_number(line, "over_cap", ev->over_cap);
   reasons_field(line, ev->reasons);
   StringCat(*line, ",\"top\":[");
@@ -295,6 +297,12 @@ void hts_events_refused(httrackp *opt, int found_on, const char *adr,
     return;
   hts_link_url_nologin(adr, fil, HTS_BUF(url));
   events_refused_url(opt, found_on, url, why, rule);
+}
+
+void hts_link_refused(httrackp *opt, int found_on, const char *adr,
+                      const char *fil, hts_refusal why, const char *rule) {
+  hts_changes_refused(opt, adr, fil, hts_refusal_name(why));
+  hts_events_refused(opt, found_on, adr, fil, why, rule);
 }
 
 void hts_events_refused_text(httrackp *opt, int found_on, hts_span link,

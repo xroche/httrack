@@ -7,7 +7,9 @@
 #   - hts-changes.json, sorted because adjacent fetches race.
 #   - hts-log.txt, the only record of a scanned but filtered link.
 #
-# hts-cache is dropped because it stores mtimes.
+# hts-cache is dropped because it stores mtimes. A binary that knows --events
+# writes hts-events.jsonl, which runs the event code, and it is dropped because
+# the baseline release may have none.
 
 set -euo pipefail
 
@@ -75,7 +77,7 @@ command -v python3 >/dev/null || die "python3 is needed to serve the corpus"
 # Two floors, because httrack exits 0 having fetched nothing and two empty
 # mirrors agree. The corpus count only ever grows, so a lost corpus file cannot
 # shrink the mirror floor with it.
-min_corpus=133
+min_corpus=206
 corpus_files=$(find "$corpus" -type f | wc -l)
 [ "$corpus_files" -ge "$min_corpus" ] ||
     die "the corpus at $corpus holds $corpus_files files, under its own $min_corpus"
@@ -220,15 +222,18 @@ run_httrack() {
     local bin=$1 dir=$2 leg=$3 log=$4
     shift 4
     leg_opts "$leg"
-    # shellcheck disable=SC2086 # sitemap_args is a deliberate split
+    # shellcheck disable=SC2086 # sitemap_args and events_arg are deliberate splits
     (cd "$dir" && "$bin" "$base_url$entry" -O . -q -%F '' --changes \
-        $sitemap_args ${leg_args[@]+"${leg_args[@]}"} "$@") >>"$log" 2>&1
+        $events_arg $sitemap_args ${leg_args[@]+"${leg_args[@]}"} "$@") >>"$log" 2>&1
 }
 
 # Crawl the running server into $workdir/mirror-$2-<leg> with the binary $1,
 # one leg per background job. Reads base_url, entry and sitemap_args.
 crawl() {
-    local bin=$1 name=$2 leg dir log pids="" pid failed=""
+    local bin=$1 name=$2 leg dir log pids="" pid failed="" help
+    help=$("$bin" --help 2>&1 || true)
+    events_arg=
+    case $help in *--events*) events_arg=--events ;; esac
     for leg in $legs; do
         dir="$workdir/mirror-$name-$leg"
         log="$workdir/crawl-$name-$leg.out"
@@ -298,6 +303,7 @@ normalize() {
     mkdir -p "$dst/files"
     (cd "$src" && tar -cf - .) | (cd "$dst/files" && tar -xf -)
     rm -rf "$dst/files/hts-cache"
+    rm -f "$dst/files/hts-events.jsonl"
     : >"$dst/CHANGES"
     if [ -f "$dst/files/hts-changes.json" ]; then
         python3 -c "$changes_py" "$dst/files/hts-changes.json" >"$dst/CHANGES" ||
