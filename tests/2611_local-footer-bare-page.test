@@ -111,9 +111,12 @@ expect custom "<html>$(f custom)$charset<head></head><body><html-foo></html-foo>
 expect opentag '<html>x</html><a href="foo.html'
 
 # No footer: a bare page is left alone, a normal one keeps its charset meta.
-crawl none -%F ''
-expect bare '<html>hello</html>\n'
-expect normal "<!DOCTYPE html>\n<html>$charset<head><title>t</title></head><body>x</body></html>\n"
+# WinHTTrack passes (none) for no footer (#2624).
+for none in '' '(none)'; do
+    crawl "none${none:+-word}" -%F "$none"
+    expect bare '<html>hello</html>\n'
+    expect normal "<!DOCTYPE html>\n<html>$charset<head><title>t</title></head><body>x</body></html>\n"
+done
 
 # The default footer, once.
 crawl default

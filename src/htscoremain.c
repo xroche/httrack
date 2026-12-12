@@ -1095,9 +1095,8 @@ void cmdl_clean_word(char *word) {
 
   while ((a = strpbrk(word, "\r\n\t")) != NULL)
     *a = ' ';
-  /* replacing "(none)"/"\"(none)\"" with "\"\"" always fits in place */
   if (strcmp(word, HTS_NOPARAM) == 0 || strcmp(word, HTS_NOPARAM2) == 0)
-    strlcpybuff(word, "\"\"", strlen(word) + 1);
+    word[0] = '\0';
   if (strncmp(word, "-&", 2) == 0)
     word[1] = '%';
 }

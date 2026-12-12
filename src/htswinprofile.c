@@ -744,10 +744,10 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
              (*cur == ',' || *cur == '=' ||
               (StringLength(rule) != 0 &&
                (StringRight(rule, 1) == ',' || StringRight(rule, 1) == '='))));
-    if (StringLength(rule) == 0)
-      continue;
     /* judge the word the engine will read, -&c1.0V being -%c1.0V */
     wp_clean_in_place(&rule);
+    if (StringLength(rule) == 0)
+      continue;
     if (alias) {
       if (hts_host_alias_rule_ok(StringBuff(rule)))
         wp_pair(c, "--host-alias", StringBuff(rule), HTS_URLMAXSIZE);
@@ -1048,7 +1048,7 @@ static hts_boolean wp_word_allowed(const char *w, const char *value,
   else if (wp_is_option(StringBuff(cw)))
     ok = wp_flag_known(StringBuff(cw));
   else
-    ok = wp_address_ok(StringBuff(cw)) &&
+    ok = StringLength(cw) != 0 && wp_address_ok(StringBuff(cw)) &&
          hts_check_option(StringBuff(cw)) == HTS_LIVE_OK;
   StringFree(cw);
   StringFree(cv);
