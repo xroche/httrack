@@ -34,7 +34,8 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsmanifest.h"
 
-/* -#test=manifest-line: print the lines of a page, an error and a redirect. */
+/* -#test=manifest-line: print the lines of a page, an error, a redirect and a
+   copy kept after an error. */
 static int st_manifest_line(httrackp *opt, int argc, char **argv) {
   String out = STRING_EMPTY;
   hts_manifest_entry e;
@@ -67,6 +68,16 @@ static int st_manifest_line(httrackp *opt, int argc, char **argv) {
   e.error = "Moved Permanently";
   e.location = "http://example.com/new";
   e.time = 86400;
+  hts_manifest_line(&e, &out);
+  fputs(StringBuff(out), stdout);
+
+  memset(&e, 0, sizeof(e));
+  e.url = "http://example.com/gone";
+  e.status = 404;
+  e.path = "example.com/gone";
+  e.size = 7;
+  e.kept = HTS_TRUE;
+  e.error = "Not Found";
   hts_manifest_line(&e, &out);
   fputs(StringBuff(out), stdout);
 

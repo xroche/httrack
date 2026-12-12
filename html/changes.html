@@ -74,7 +74,7 @@
 
 Run with <tt>--changes</tt> (<tt>-%d</tt>), HTTrack writes <tt>hts-changes.json</tt>
 in the project directory, next to <tt>hts-log.txt</tt>, describing what the crawl
-left new, changed, unchanged and gone compared to the previous mirror. The file is
+left new, changed, unchanged, gone and stale compared to the previous mirror. The file is
 rewritten from scratch at the end of every run, and the log carries a one-line
 summary of the same counts.
 
@@ -115,7 +115,8 @@ compare against and fall back to the transfer signal.
 
 <ul>
 <li><tt>schema</tt>: format version, currently <tt>1</tt>. It is bumped only
-on an incompatible change; new fields may appear without one.</li>
+on an incompatible change; new fields may appear without one. So a reader must
+accept keys it does not know, and a new list holds files the others do not.</li>
 <li><tt>generator</tt>: the HTTrack build that wrote the file.</li>
 <li><tt>date</tt>: when the report was written, UTC, <tt>YYYY-MM-DDThh:mm:ssZ</tt>.</li>
 <li><tt>first_crawl</tt>: true when no index of a previous mirror
@@ -126,9 +127,11 @@ question cannot be answered (see above).</li>
 part of the mirror.</li>
 <li><tt>purged</tt>: true when <tt>--purge-old</tt> was in effect, so the
 files under <tt>gone</tt> were also deleted from disk.</li>
-<li><tt>counts</tt>: the size of each of the four lists.</li>
-<li><tt>new</tt>, <tt>changed</tt>, <tt>unchanged</tt>, <tt>gone</tt>: the
-lists themselves. Every mirrored file appears in exactly one of them.</li>
+<li><tt>counts</tt>: the size of each of the five lists.</li>
+<li><tt>new</tt>, <tt>changed</tt>, <tt>unchanged</tt>, <tt>gone</tt>,
+<tt>stale</tt>: the lists themselves. Every mirrored file appears in exactly one
+of them. A <tt>stale</tt> file is one whose update the server answered with an
+error, such as a 404, so the copy from the previous run was kept.</li>
 </ul>
 
 Each entry is an object:
@@ -169,7 +172,7 @@ One captured run; <tt>generator</tt> and <tt>date</tt> will read differently in 
   "first_crawl": false,
   "partial": false,
   "purged": true,
-  "counts": { "new": 1, "changed": 1, "unchanged": 1, "gone": 1 },
+  "counts": { "new": 1, "changed": 1, "unchanged": 1, "gone": 1, "stale": 0 },
   "new": [
     { "url": "http://example.com/d.html", "file": "example.com/d.html", "size": 280 }
   ],
@@ -181,7 +184,8 @@ One captured run; <tt>generator</tt> and <tt>date</tt> will read differently in 
   ],
   "gone": [
     { "url": "", "file": "example.com/c.html" }
-  ]
+  ],
+  "stale": []
 }
 </pre>
 
@@ -197,10 +201,11 @@ not again.</li>
 MIME type, say) is reported as <tt>new</tt> under its new name; the old name is
 reported as <tt>gone</tt> only if the file is still on disk. The two entries are
 not paired.</li>
-<li>A resource this run tried and failed to transfer also drops out of the
-mirror's index, but its previous copy is untouched, so it is reported
-<tt>unchanged</tt>. Under <tt>--purge-old</tt> that copy is deleted anyway, and
-the report says <tt>gone</tt> to match.</li>
+<li>A resource this run tried and failed to transfer keeps its previous copy.
+When the server answered with an error, such as a 404, the file is reported
+<tt>stale</tt>. When no answer came, it is reported <tt>unchanged</tt>; if it
+also dropped out of the mirror's index, <tt>--purge-old</tt> deletes that copy
+anyway, and the report says <tt>gone</tt> to match.</li>
 <li>A run that transfers no data at all is rolled back: HTTrack restores the
 previous cache generation and leaves the previous report in place, so a lost
 connection does not overwrite a good report with an empty one.</li>

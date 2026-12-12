@@ -1,0 +1,85 @@
+#!/bin/bash
+# --manifest on --update: a page kept after an error carries the real status and
+# "kept", --changes lists it as stale, a copy kept after a dropped connection
+# gets no path, and a run with no line empties the file.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_manifest_kept.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "${root}/k"
+cat >"${root}/k/index.html" <<'EOF'
+<html><body><a href="gone.html">gone</a> <a href="stay.html">stay</a></body></html>
+EOF
+echo '<html><head><title>Gone soon</title></head></html>' >"${root}/k/gone.html"
+echo '<html><head><title>Stay</title></head></html>' >"${root}/k/stay.html"
+
+local_server_start --root "$root"
+require_httrack
+
+out="${tmpdir}/crawl"
+manifest="${out}/hts-manifest.jsonl"
+common=(--quiet --timeout=30 --manifest --changes -O "$out")
+# reset.bin answers once, then drops the connection
+urls=("${BASEURL}/k/index.html" "${BASEURL}/changes/reset.bin")
+
+local_crawl --log "${tmpdir}/log1" "${common[@]}" "${urls[@]}"
+rm "${root}/k/gone.html"
+local_crawl --log "${tmpdir}/log2" "${common[@]}" --update "${urls[@]}"
+grep -q 'Kept existing file .*gone.html after error 404' "${out}/hts-log.txt" ||
+    fail_dump "the update did not keep gone.html" "${out}/hts-log.txt"
+
+got=$(
+    "$python" - "$(nativepath "$manifest")" "$(nativepath "${out}/hts-changes.json")" \
+        "$BASEURL" <<'EOF' | tr -d '\r'
+import json
+import sys
+
+path, changes, base = sys.argv[1:4]
+host = "127.0.0.1_" + base.rsplit(":", 1)[1]
+lines = []
+with open(path, encoding="utf-8") as fp:
+    for e in map(json.loads, fp):
+        if e["url"].endswith(("/gone.html", "/stay.html", "/reset.bin")):
+            lines.append(" ".join(map(str, [
+                e["url"][len(base) :], e["status"] if e["status"] > 0 else "<0",
+                e.get("path", "-").replace(host, "H"), e.get("title"),
+                "kept" if e.get("kept") else "-",
+                "unchanged" if e.get("unchanged") else "-"])))
+print("\n".join(sorted(lines)))
+with open(changes, encoding="utf-8") as fp:
+    report = json.load(fp)
+for bucket in ("new", "changed", "unchanged", "gone", "stale"):
+    files = sorted(f["file"].replace(host, "H") for f in report[bucket])
+    assert report["counts"][bucket] == len(files), bucket
+    print(bucket + ":", " ".join(files) or "none")
+EOF
+) || fail_dump "check failed" "$manifest" "${out}/hts-changes.json"
+test "$got" == "/changes/reset.bin <0 - None - -
+/k/gone.html 404 H/k/gone.html Gone soon kept -
+/k/stay.html 200 H/k/stay.html Stay - unchanged
+new: none
+changed: none
+unchanged: H/changes/reset.bin H/k/index.html H/k/stay.html
+gone: none
+stale: H/k/gone.html" ||
+    fail_dump "unexpected update report: ${got}" "$manifest" "${out}/hts-changes.json"
+grep -aqF 'Change report: 0 new, 0 changed, 3 unchanged, 0 gone, 1 stale' \
+    "${out}/hts-log.txt" || fail_dump "no stale count in the log" "${out}/hts-log.txt"
+echo "kept OK"
+
+# The URL list is the filter alone, so this run fetches nothing.
+test -s "$manifest" || fail "no manifest before the empty run"
+local_crawl --log "${tmpdir}/log3" --quiet --update -O "$out" --manifest '-*.zip'
+test -f "$manifest" || fail "the empty run removed the manifest"
+test ! -s "$manifest" || fail_dump "the empty run kept the previous lines" "$manifest"
+echo "empty run OK"

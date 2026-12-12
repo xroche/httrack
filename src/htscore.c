@@ -1995,6 +1995,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
   // a change report left by a previous crawl on this opt is not this one's
   hts_changes_free_opt(opt);
+  hts_manifest_start(opt);
 
   // initialize link heap
   if (!hts_record_init(opt)) {
@@ -3274,6 +3275,7 @@ void filenote(filenote_strc *strc, const char *s, filecreate_params *params) {
 /* Note: utf-8 */
 void file_notify(httrackp * opt, const char *adr, const char *fil,
                  const char *save, int create, int modify, int not_updated) {
+  hts_manifest_listed(opt, save);
   hts_changes_notify(opt, adr, fil, save,
                      (create || modify) ? HTS_TRUE : HTS_FALSE,
                      not_updated ? HTS_TRUE : HTS_FALSE);

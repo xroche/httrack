@@ -94,7 +94,7 @@ index.html path: True title: Home & start mime: text/html from index: False unch
 page.html path: True title: Café mime: text/html from index: True unchanged: False
 pic.gif path: True title: None mime: image/gif from index: True unchanged: False
 flaky.bin status: 200 path: True
-missing.html status: 404 error: File not found path: False from index: True
+missing.html status: 404 error: File not found path: True from index: True
 EOF
 )" || fail_dump "unexpected first manifest: ${got}" "$manifest"
 
@@ -108,7 +108,7 @@ index.html path: True title: Home & start mime: text/html from index: False unch
 page.html path: True title: Café mime: text/html from index: True unchanged: True
 pic.gif path: True title: None mime: image/gif from index: True unchanged: True
 flaky.bin status: 200 path: True
-missing.html status: 404 error: File not found path: False from index: True
+missing.html status: 404 error: File not found path: True from index: True
 EOF
 )" || fail_dump "unexpected update manifest: ${got}" "$manifest"
 echo "manifest OK"

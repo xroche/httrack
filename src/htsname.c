@@ -43,6 +43,7 @@ Please visit our Website: http://www.httrack.com
 #include "htscodec.h"
 #include "htszlib.h"
 #include "htsmirror.h"
+#include "htsmanifest.h"
 #include <limits.h>
 #include <stdint.h>
 
@@ -1180,6 +1181,11 @@ int url_savename(lien_adrfilsave *const afs,
                                   && (!strcmp(moved.fil, current.fil)))
                                 get_test_request = 1;   // faire requète avec GET
 
+                              if (strcmp(moved.adr, current.adr) != 0 ||
+                                  strcmp(moved.fil, current.fil) != 0)
+                                hts_manifest_hop(opt, ptr, current.adr,
+                                                 current.fil, &back[b].r,
+                                                 moved.adr, moved.fil);
                               // recopier former->adr/fil?
                               if (former != NULL) {
                                 if (strnotempty(former->adr) == 0) {     // Pas déja noté

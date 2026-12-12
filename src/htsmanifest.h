@@ -60,6 +60,7 @@ typedef struct hts_manifest_entry {
   const char *sha256;    /* lowercase hex digest of the local file */
   const char *title;     /* HTML title, UTF-8 */
   hts_boolean unchanged; /* the server said the copy was still current */
+  hts_boolean kept;      /* `path` is the previous run's copy, kept on error */
   const char *error;     /* why the fetch failed */
   const char *location;  /* redirect target */
   const char *referrer;  /* URL of the page that linked here, no login */
@@ -70,6 +71,25 @@ typedef struct hts_manifest_entry {
    a failure line. Does nothing without --manifest. Crawl thread only. */
 void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
                          hts_boolean cancelled);
+
+/* Start this run's manifest, replacing the previous run's file. Does nothing
+   without --manifest. */
+void hts_manifest_start(httrackp *opt);
+
+/* Note that the fetch of adr/fil answered `status` (`msg`), and that the
+   previous copy was kept. Crawl thread only. */
+void hts_manifest_kept(httrackp *opt, const char *adr, const char *fil,
+                       int status, const char *msg);
+
+/* Note that this run put the file `save` (an absolute path) in the mirror.
+   Safe from any thread. */
+void hts_manifest_listed(httrackp *opt, const char *save);
+
+/* Append the line for adr/fil, a redirect `r` that a type check followed to
+   moved_adr/moved_fil while page `parent` was parsed. Crawl thread only. */
+void hts_manifest_hop(httrackp *opt, int parent, const char *adr,
+                      const char *fil, const htsblk *r, const char *moved_adr,
+                      const char *moved_fil);
 
 /* Close the manifest. Safe to call twice, or when none was opened. */
 void hts_manifest_close_opt(httrackp *opt);

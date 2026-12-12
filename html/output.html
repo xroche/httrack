@@ -84,12 +84,15 @@ URL it fetched or tried to fetch, in the order the transfers ended. A URL has
 one line. When the URL was saved, the line describes the transfer that saved it,
 else its last attempt. A URL that no transfer saved, such as a sitemap read only
 for its links, may get its line when the crawl ends, after the other
-lines.</p>
+lines. Each redirect that HTTrack follows gets a line with its status
+and <tt>location</tt>, and the target gets its own line. The file is emptied when
+the run starts.</p>
 
 <ul>
 <li><tt>url</tt>: the URL, with any password replaced by <tt>***</tt>.</li>
 <li><tt>status</tt>: the HTTP status, or a negative HTTrack error code.</li>
-<li><tt>path</tt>: the saved file, relative to the mirror directory.</li>
+<li><tt>path</tt>: the saved file, relative to the mirror directory. An error
+page that was saved, or a page written for a redirect, has one too.</li>
 <li><tt>size</tt>: the size of the saved file in bytes. It is present only with
 <tt>path</tt>.</li>
 <li><tt>mime</tt>: the MIME type, without parameters.</li>
@@ -99,9 +102,12 @@ lowercase hex. A build without OpenSSL leaves it out.</li>
 <li><tt>unchanged</tt>: <tt>true</tt> when the server said the copy from the
 previous run is still current. A copy taken from the cache without asking the
 server is not marked.</li>
+<li><tt>kept</tt>: <tt>true</tt> when an update failed with the error in
+<tt>status</tt>, so <tt>path</tt> is the copy from the previous run.</li>
 <li><tt>error</tt>: why the fetch failed.</li>
-<li><tt>location</tt>: the target of a redirect.</li>
-<li><tt>referrer</tt>: the page that linked to the URL.</li>
+<li><tt>location</tt>: the target of a redirect, as an absolute URL.</li>
+<li><tt>referrer</tt>: the page that linked to the URL. A start URL and a
+sitemap have none.</li>
 <li><tt>time</tt>: when the transfer ended, in UTC, as
 <tt>YYYY-MM-DDTHH:MM:SSZ</tt>.</li>
 </ul>
@@ -133,8 +139,8 @@ are only counted.</p>
 <ul>
 <li><tt>not_html</tt>: <tt>-p0</tt> or <tt>-p1</tt> takes only pages.</li>
 <li><tt>depth</tt>: the link is past the <tt>-r</tt> depth.</li>
-<li><tt>lower</tt>: the link is below the start folder, without
-<tt>-D</tt>.</li>
+<li><tt>lower</tt>: the link is below the start folder, and <tt>-S</tt> or
+<tt>-U</tt> keeps the crawl out of it.</li>
 <li><tt>upper</tt>: the link is above the start folder, without <tt>-U</tt>
 or <tt>-B</tt>.</li>
 <li><tt>other_host</tt>: the link is on another host, and no filter takes
