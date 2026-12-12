@@ -1,18 +1,56 @@
 #!/usr/bin/env python3
-"""A bot challenge and a login redirect, for 2801_local-challenge-hook.
+"""Bot challenges and redirects, for 2812_local-challenge-hook.
 
-/page.html answers a cf-mitigated 403 that sets the clearance cookie, and 200
-once the request carries it. /members.html redirects to a login page. Each
-request prints "HIT <path> <cookie>". Prints "PORT <n>" once listening.
+Each path moves through its stages by the clear_<name> cookie it sets, so the
+server keeps no state. Each request prints "HIT <cmd> <path> <cookie>". Prints
+"PORT <n>" once listening.
 """
 
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-INDEX = b'<html><body><a href="page.html">p</a> <a href="members.html">m</a>'
-INDEX += b"</body></html>"
-CLEARANCE = "cf_clearance=solved"
+INDEX = (
+    b"<html><body>"
+    + b"".join(
+        b'<a href="%s">x</a>' % n
+        for n in (
+            b"page.html",
+            b"busy.html",
+            b"flaky.html",
+            b"members.html",
+            b"signin.html",
+            b"old.html",
+        )
+    )
+    + b'<img src="img"></body></html>'
+)
+PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 32
+HTML = "text/html"
+CHALLENGE = b"<html><body>CHALLENGE BODY</body></html>"
+
+# path -> stages: (status, extra headers, content type, body); the stage is the
+# value of the clear_<name> cookie, 0 when absent, and each non-final stage sets
+# the next one.
+CF = [("cf-mitigated", "challenge")]
+STAGES = {
+    "page.html": [(403, CF, HTML, CHALLENGE), (200, [], HTML, b"PAGE CONTENT")],
+    "busy.html": [(503, CF, HTML, CHALLENGE), (200, [], HTML, b"BUSY CONTENT")],
+    "flaky.html": [
+        (403, CF, HTML, CHALLENGE),
+        (500, [], HTML, b"oops"),
+        (200, [], HTML, b"FLAKY CONTENT"),
+    ],
+    "img": [(403, CF, HTML, CHALLENGE), (200, [], "image/png", PNG)],
+    "members.html": [
+        (302, [("Location", "/account/login.php")], HTML, b"moved"),
+        (200, [], HTML, b"MEMBERS CONTENT"),
+    ],
+    "signin.html": [(302, [("Location", "/account/login.php")], HTML, b"moved")],
+    "old.html": [(302, [("Location", "/new.html")], HTML, b"moved")],
+    "account/login.php": [(200, [], HTML, b"LOGIN FORM")],
+    "new.html": [(200, [], HTML, b"NEW CONTENT")],
+}
 
 lock = threading.Lock()
 
@@ -29,30 +67,30 @@ class Handler(BaseHTTPRequestHandler):
         with lock:
             print("HIT %s %s %s" % (self.command, path, cookie), flush=True)
         if path in ("/", "/index.html"):
-            return self.reply(200, INDEX)
-        if path == "/page.html":
-            if CLEARANCE in cookie:
-                return self.reply(200, b"<html><body>REAL CONTENT</body></html>")
-            return self.reply(
-                403,
-                b"<html><body>CHALLENGE BODY</body></html>",
-                [("cf-mitigated", "challenge"), ("Set-Cookie", CLEARANCE + "; Path=/")],
-            )
-        if path == "/members.html":
-            return self.reply(
-                302, b"moved", [("Location", "/account/login.php?next=/members.html")]
-            )
-        if path == "/account/login.php":
-            return self.reply(200, b"<html><body>LOGIN FORM</body></html>")
-        return self.reply(404, b"no")
+            return self.reply(200, [], HTML, INDEX)
+        name = path.lstrip("/")
+        if name not in STAGES:
+            return self.reply(404, [], HTML, b"no")
+        key = "clear_" + name.replace("/", "_").replace(".", "_")
+        stage = 0
+        for part in cookie.split(";"):
+            k, _, v = part.strip().partition("=")
+            if k == key and v.isdigit():
+                stage = int(v)
+        stages = STAGES[name]
+        code, headers, ctype, body = stages[min(stage, len(stages) - 1)]
+        headers = list(headers)
+        if stage + 1 < len(stages):
+            headers.append(("Set-Cookie", "%s=%d; Path=/" % (key, stage + 1)))
+        self.reply(code, headers, ctype, body)
 
     do_HEAD = do_GET
 
-    def reply(self, code, body, headers=()):
+    def reply(self, code, headers, ctype, body):
         self.send_response(code)
         for name, value in headers:
             self.send_header(name, value)
-        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         if self.command != "HEAD":

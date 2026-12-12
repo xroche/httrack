@@ -1052,6 +1052,11 @@ void back_refetch_backup(httrackp *opt, lien_back *const back) {
 static const char *const login_page_names[] = {HTS_SPAN_WORDS(
     "login", "log-in", "logon", "signin", "sign-in", "sign_in", "wp-login")};
 
+hts_boolean back_is_bot_challenge(const htsblk *r) {
+  return HTTP_IS_ERROR(r->statuscode) &&
+         http_headers_have_field(r->headers, "cf-mitigated");
+}
+
 hts_boolean back_location_is_login(hts_span location) {
   const size_t scheme = hts_span_find_any(location, ":/?#");
   hts_span rest, path, seg;
@@ -5333,41 +5338,33 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
   }
 }
 
-/* Ask the challenge hook about slot i when its answer looks like a bot
-   challenge or a login wall. HTS_TRUE when the hook paused the crawl, which
-   closes the slot for a retry on resume. */
-static hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback,
-                                       int i) {
+/* Ask the challenge hook about slot i when its answer is a bot challenge or
+   a redirect. HTS_TRUE when the hook paused the crawl, which closes the slot
+   for a retry on resume. */
+static hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
+                                       hts_boolean bot) {
   lien_back *const back = &sback->lnk[i];
   const int code = back->r.statuscode;
   const char *const location = back->r.location != NULL ? back->r.location : "";
   char url[HTS_URLMAXSIZE * 2];
   hts_challenge challenge;
 
-  if (!HAS_CALLBACK(opt, challenge))
+  if (!HAS_CALLBACK(opt, challenge) || (!bot && !HTTP_IS_REDIRECT(code)))
     return HTS_FALSE;
-  if ((code / 100 == 4 || code == HTTP_SERVICE_UNAVAILABLE) &&
-      back->r.headers != NULL &&
-      http_headers_have_field(back->r.headers, "cf-mitigated")) {
-    challenge.reason = HTS_CHALLENGE_BOT;
-  } else if (HTTP_IS_REDIRECT(code) &&
-             back_location_is_login(hts_span_of(location)) &&
-             !back_location_is_login(hts_span_of(back->url_fil))) {
-    challenge.reason = HTS_CHALLENGE_LOGIN;
-  } else {
-    return HTS_FALSE;
-  }
   hts_link_url_nologin(back->url_adr, back->url_fil, HTS_BUF(url));
   challenge.url = url;
   challenge.status = code;
+  challenge.reason = bot ? HTS_CHALLENGE_BOT : HTS_CHALLENGE_REDIRECT;
   challenge.location = location;
+  challenge.looks_like_login =
+      !bot && back_location_is_login(hts_span_of(location)) &&
+      !back_location_is_login(hts_span_of(back->url_fil));
   if (RUN_CALLBACK1(opt, challenge, &challenge) != HTS_CHALLENGE_PAUSE)
     return HTS_FALSE;
   hts_log_print(opt, LOG_NOTICE,
                 "Crawl paused on a %s at %s%s, which is fetched again on "
                 "resume",
-                challenge.reason == HTS_CHALLENGE_BOT ? "bot challenge"
-                                                      : "login redirect",
+                bot ? "bot challenge" : "redirect",
                 adr_nologin(opt, back->url_adr), back->url_fil);
   (void) hts_setpause(opt, 1);
   back_slot_close_fail(opt, sback, i, STATUSCODE_CHALLENGE,
@@ -5435,9 +5432,10 @@ static hts_boolean back_wait_headers(httrackp *opt, cache_back *cache,
       if (StringNotEmpty(opt->warc_file))
         warc_stash_response(&back[i].r, back[i].r.headers);
 
+      const hts_boolean bot = back_is_bot_challenge(&back[i].r);
+
       /* Say a bot challenge caused the 4xx (#1732). */
-      if (!sback->bot_challenge_noted && HTTP_IS_ERROR(back[i].r.statuscode) &&
-          http_headers_have_field(back[i].r.headers, "cf-mitigated")) {
+      if (!sback->bot_challenge_noted && bot) {
         sback->bot_challenge_noted = HTS_TRUE;
         hts_log_print(opt, LOG_WARNING,
                       "Bot protection challenge at %s%s: the "
@@ -5452,7 +5450,7 @@ static hts_boolean back_wait_headers(httrackp *opt, cache_back *cache,
                       "browser's address and User-Agent.");
       }
 
-      if (back_wait_challenge(opt, sback, i))
+      if (back_wait_challenge(opt, sback, i, bot))
         return HTS_TRUE;
 
       /*

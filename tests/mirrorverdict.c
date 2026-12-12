@@ -25,12 +25,13 @@ Please visit our Website: http://www.httrack.com
    mirror driven through hts_main2(), and from inside the end callback, which
    is where WinHTTrack reads it. 465_local-mirror-completed.test runs it once
    per case named by argv[1]: finish, stop, why or refuse. 2678 runs caps,
-   2684 linkfailed, 2703 ftp-stop, ftp-cut and ftp-skip, 2706 http-cut, 2801
+   2684 linkfailed, 2703 ftp-stop, ftp-cut and ftp-skip, 2706 http-cut, 2812
    challenge. */
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "httrack-library.h"
 #include "htsopt.h"
@@ -196,24 +197,40 @@ static void print_linkfailed(t_hts_callbackarg *carg, httrackp *opt,
 }
 
 static int challenge_paused = 0;
+static int quiet_resumes = 0;
 static int paused_ticks = 0;
+static long srvlog_at_pause = -1;
 
-/* Pauses on a bot challenge and lets a login redirect through, as a GUI that
-   reopens a browser on the first would. */
+/* Bytes in the server log $MIRRORVERDICT_SRVLOG, or -1. */
+static long srvlog_size(void) {
+  const char *const path = getenv("MIRRORVERDICT_SRVLOG");
+  struct stat st;
+
+  return path != NULL && stat(path, &st) == 0 ? (long) st.st_size : -1;
+}
+
+/* Pauses on a bot challenge and on a redirect the engine takes for a login
+   page, as a GUI that reopens a browser there would. */
 static hts_challenge_action on_challenge(t_hts_callbackarg *carg, httrackp *opt,
                                          const hts_challenge *challenge) {
   (void) carg;
   (void) opt;
-  printf("challenge: %d %d %s %s\n", (int) challenge->reason, challenge->status,
-         challenge->url,
-         challenge->location[0] != '\0' ? challenge->location : "-");
-  if (challenge->reason != HTS_CHALLENGE_BOT)
+  printf("challenge: %s %d %s %s %s\n",
+         challenge->reason == HTS_CHALLENGE_BOT        ? "bot"
+         : challenge->reason == HTS_CHALLENGE_REDIRECT ? "redirect"
+                                                       : "bogus",
+         challenge->status, challenge->url,
+         challenge->location[0] != '\0' ? challenge->location : "-",
+         challenge->looks_like_login ? "login" : "-");
+  if (challenge->reason != HTS_CHALLENGE_BOT && !challenge->looks_like_login)
     return HTS_CHALLENGE_CONTINUE;
   challenge_paused++;
+  srvlog_at_pause = srvlog_size();
   return HTS_CHALLENGE_PAUSE;
 }
 
-/* Resumes a few ticks into the pause the hook asked for. */
+/* Resumes a few ticks into a pause, and checks that the server saw no
+   request meanwhile. */
 static int resume_challenge(t_hts_callbackarg *carg, httrackp *opt,
                             lien_back *back, int back_max, int back_index,
                             int lien_tot, int lien_ntot, int stat_time,
@@ -227,7 +244,8 @@ static int resume_challenge(t_hts_callbackarg *carg, httrackp *opt,
   (void) stat_time;
   (void) stats;
   if (hts_setpause(opt, -1) && ++paused_ticks >= 3) {
-    printf("resume after %d ticks\n", paused_ticks);
+    if (srvlog_at_pause >= 0 && srvlog_size() == srvlog_at_pause)
+      quiet_resumes++;
     paused_ticks = 0;
     (void) hts_setpause(opt, 0);
   }
@@ -326,7 +344,7 @@ int main(int argc, char **argv) {
            after != NULL ? after->stat_transport_failures : -1);
   }
   if (strcmp(argv[1], "challenge") == 0)
-    printf("challenge-pauses: %d\n", challenge_paused);
+    printf("challenge-pauses: %d quiet: %d\n", challenge_paused, quiet_resumes);
   if (strncmp(argv[1], "transport", 9) == 0) {
     /* The count is zeroed only when the next mirror starts, so it survives
        past hts_main2()'s return. */

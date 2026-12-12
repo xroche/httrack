@@ -390,7 +390,7 @@ expected_skips_msys="01_engine-usercommand.test
 2688_local-cancel-transfer.test
 2678_local-copyopt-caps-logged.test
 2684_local-linkfailed-hook.test
-2801_local-challenge-hook.test
+2812_local-challenge-hook.test
 481_local-chunked-oom.test
 494_local-mptcp.test
 01_engine-mptcp.test
@@ -495,7 +495,7 @@ expected_skips_wsl2="01_engine-usercommand.test
 2688_local-cancel-transfer.test
 2678_local-copyopt-caps-logged.test
 2684_local-linkfailed-hook.test
-2801_local-challenge-hook.test
+2812_local-challenge-hook.test
 294_local-wizard-eof.test
 481_local-chunked-oom.test
 494_local-mptcp.test

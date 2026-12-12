@@ -342,14 +342,12 @@ typedef void (*t_hts_htmlcheck_linkfailed)(t_hts_callbackarg *carg,
                                            const char *fil, int statuscode,
                                            const char *msg);
 
-/** Why an answer looks like a challenge to the challenge hook. */
+/** Why the challenge hook is called. */
 typedef enum hts_challenge_reason {
-  /** a 4xx or 503 answer with a cf-mitigated header */
+  /** an error answer with a cf-mitigated header */
   HTS_CHALLENGE_BOT = 1,
-  /** a redirect whose Location path holds a segment named login, log-in,
-      logon, signin, sign-in, sign_in or wp-login, any extension and case,
-      from a page that is not itself one */
-  HTS_CHALLENGE_LOGIN = 2
+  /** any redirect, which the hook may take for a login wall */
+  HTS_CHALLENGE_REDIRECT = 2
 } hts_challenge_reason;
 
 /** What the challenge hook asks the engine to do. */
@@ -359,21 +357,27 @@ typedef enum hts_challenge_action {
                                    again once hts_setpause(opt, 0) resumes */
 } hts_challenge_action;
 
-/** An answer that looks like a bot challenge or a login wall. */
+/** An answer that may be a bot challenge or a login wall. */
 typedef struct hts_challenge {
   const char *url;             /**< the URL asked, its password masked */
   int status;                  /**< the HTTP status of the answer */
-  hts_challenge_reason reason; /**< why it looks like a challenge */
+  hts_challenge_reason reason; /**< why the hook is called */
   const char *location;        /**< the Location header as sent, or "" */
+  /** For a redirect: does the engine guess that its target is a login page,
+      reached from a page that is not one? A guess only, so a GUI that knows
+      its login URL should compare location instead. */
+  hts_boolean looks_like_login;
 } hts_challenge;
 
-/** Fires when an answer looks like a challenge, before its body is read. It
-    runs on the crawl thread, inside the transfer loop, so return quickly. The
-    strings live for the call only. On HTS_CHALLENGE_PAUSE the engine saves
+/** Fires on a bot challenge and on every redirect, before the body is read.
+    It runs on the crawl thread, inside the transfer loop, so return quickly.
+    The strings live for the call only. On HTS_CHALLENGE_PAUSE the engine saves
     nothing for the URL, queues it again without spending a retry, and holds
     new transfers with hts_setpause(opt, 1). Any thread may resume with
-    hts_setpause(opt, 0). hts_has_feature("challenge-hook") tells whether the
-    engine calls it. */
+    hts_setpause(opt, 0). A challenge that comes back pauses again each time,
+    with no cap, and a pause nobody resumes waits forever: the caller owns the
+    limit. hts_has_feature("challenge-hook") tells whether the engine calls
+    it. */
 typedef hts_challenge_action (*t_hts_htmlcheck_challenge)(
     t_hts_callbackarg *carg, httrackp *opt, const hts_challenge *challenge);
 

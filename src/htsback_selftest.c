@@ -691,6 +691,8 @@ static int st_loginlocation(httrackp *opt, int argc, char **argv) {
       {"/wp-login.php?redirect_to=x", HTS_TRUE},
       {"login.aspx", HTS_TRUE},
       {"/a/logon.html#top", HTS_TRUE},
+      {"/Log-In", HTS_TRUE},
+      {"/auth/sign_in?x=1", HTS_TRUE},
       {"", HTS_FALSE},
       {"/", HTS_FALSE},
       {"/blog/login-tips.html", HTS_FALSE},
@@ -717,6 +719,41 @@ static int st_loginlocation(httrackp *opt, int argc, char **argv) {
     }
   }
   return st_verdict("loginlocation", err);
+}
+
+/* back_is_bot_challenge(): an error status with cf-mitigated, nothing else. */
+static int st_botchallenge(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    int status;
+    const char *headers;
+    hts_boolean bot;
+  } cases[] = {
+      {403, "HTTP/1.1 403 Forbidden\r\ncf-mitigated: challenge\r\n", HTS_TRUE},
+      {503, "HTTP/1.1 503 x\r\nCF-Mitigated : challenge\r\n", HTS_TRUE},
+      {200, "HTTP/1.1 200 OK\r\ncf-mitigated: challenge\r\n", HTS_FALSE},
+      {302, "HTTP/1.1 302 x\r\ncf-mitigated: challenge\r\n", HTS_FALSE},
+      {403, "HTTP/1.1 403 Forbidden\r\ncf-ray: 1\r\n", HTS_FALSE},
+      {403, NULL, HTS_FALSE},
+  };
+
+  size_t i;
+  int err = 0;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    htsblk r;
+
+    memset(&r, 0, sizeof(r));
+    r.statuscode = cases[i].status;
+    r.headers = (char *) (uintptr_t) cases[i].headers;
+    if (back_is_bot_challenge(&r) != cases[i].bot) {
+      fprintf(stderr, "botchallenge: case %d is wrong\n", (int) i);
+      err = 1;
+    }
+  }
+  return st_verdict("botchallenge", err);
 }
 
 /* back_slot_fail() clips a reason too long for r.msg, where a copy aborted;
@@ -4434,6 +4471,9 @@ const struct selftest_entry selftests_back[] = {
     {"loginlocation", "",
      "which redirect targets the challenge hook takes for a login page",
      st_loginlocation},
+    {"botchallenge", "",
+     "a bot challenge is an error status with a cf-mitigated header",
+     st_botchallenge},
     {"dnsdrop", "", "a slot that ends while it resolves lets go of the job",
      st_dnsdrop},
     {"transfers", "",
