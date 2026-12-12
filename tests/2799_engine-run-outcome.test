@@ -1,0 +1,54 @@
+#!/bin/bash
+# The hts-run.json outcome of each engine end state, and the record's fields.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# check WANT WORD...: the words name the end state, as st_run_outcome reads
+# them.
+check() {
+    local want=$1
+    shift
+    assert_selftest "$want" run-outcome "$@"
+}
+check 'complete none' completed
+check 'error aborted' aborted completed
+check 'error aborted' nothing
+check 'error max_links' max_links aborted
+check 'error max_links' max_links aborted stopped cap=size
+check 'error warc_lost' warc_lost completed
+check 'error warc_lost' warc_lost stopped cap=time
+check 'error aborted' aborted warc_lost
+check 'capped max_size' stopped cap=size
+check 'capped max_time' stopped cap=time
+check 'interrupted none' stopped
+# a cap reached with no stop did not stop the run
+check 'complete none' cap=size completed
+# a rollback restored the previous mirror, so a stop is only its reason
+check 'failed none' rollback
+check 'failed stopped' stopped rollback
+check 'failed max_size' stopped cap=size rollback
+check 'failed max_time' stopped cap=time rollback
+check 'failed none' cap=time rollback
+# a lost output turns a finished run into an error, and keeps a worse verdict
+check 'error changes_write' completed lost=changes
+check 'error manifest_write' stopped cap=size lost=manifest
+check 'error events_write' stopped lost=events
+check 'error aborted' aborted lost=changes
+check 'failed none' rollback lost=manifest
+
+# outcome reason refused updated: outcome 0 is running, 1 complete, 2 capped;
+# reason 3 is max_links; -1 leaves refused or updated out.
+start='"start":"2001-09-09T01:46:40Z"'
+tail='"end":"2001-09-09T01:47:41Z","files":1,"file_bytes":2'
+assert_selftest "{\"v\":1,\"outcome\":\"running\",${start}}" run-record 0 0 5 6
+assert_selftest "{\"v\":1,\"outcome\":\"complete\",${start},${tail},\"errors\":3,\"bytes_received\":4}" \
+    run-record 1 0 -1 -1
+assert_selftest "{\"v\":1,\"outcome\":\"capped\",\"reason\":\"max_size\",${start},${tail},\"updated\":0,\"errors\":3,\"refused\":0,\"bytes_received\":4}" \
+    run-record 2 1 0 0
+assert_selftest "{\"v\":1,\"outcome\":\"error\",\"reason\":\"max_links\",${start},${tail},\"updated\":6,\"errors\":3,\"refused\":7,\"bytes_received\":4}" \
+    run-record 5 3 7 6
+assert_selftest "{\"v\":1,\"outcome\":\"error\",\"reason\":\"warc_lost\",${start},${tail},\"errors\":3,\"bytes_received\":4}" \
+    run-record 5 4 -1 -1

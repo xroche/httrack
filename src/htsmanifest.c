@@ -371,7 +371,7 @@ static void manifest_put(httrackp *opt, hts_manifest *m,
 void hts_manifest_start(httrackp *opt) {
   if (!opt->manifest)
     return;
-  hts_manifest_close_opt(opt);
+  (void) !hts_manifest_close_opt(opt); /* the previous run's, already judged */
   (void) !manifest_open(opt); /* a failure is logged, and later lines skip */
 }
 
@@ -518,11 +518,12 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
   }
 }
 
-void hts_manifest_close_opt(httrackp *opt) {
+hts_boolean hts_manifest_close_opt(httrackp *opt) {
   hts_manifest *m;
+  hts_boolean written;
 
   if (opt == NULL || opt->manifest_state == NULL)
-    return;
+    return HTS_TRUE;
   m = (hts_manifest *) opt->manifest_state;
   {
     struct_coucal_enum it = coucal_enum_new(m->held);
@@ -534,8 +535,12 @@ void hts_manifest_close_opt(httrackp *opt) {
       manifest_write(opt, m, held, strlen(held));
     }
   }
-  if (m->fp != NULL)
-    fclose(m->fp);
+  written = !m->failed;
+  if (m->fp != NULL && fclose(m->fp) != 0) {
+    hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "could not write %s",
+                  HTS_MANIFEST_FILE);
+    written = HTS_FALSE;
+  }
   coucal_delete(&m->written);
   coucal_delete(&m->held);
   coucal_delete(&m->kept);
@@ -544,4 +549,5 @@ void hts_manifest_close_opt(httrackp *opt) {
   freet(m);
   opt->manifest_state = NULL;
   hts_mutexrelease(&manifest_mutex);
+  return written;
 }

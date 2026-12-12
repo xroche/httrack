@@ -66,6 +66,7 @@ typedef struct {
   hts_boolean listed_prev; /* the previous mirror's index listed this file */
   hts_boolean has_prev;    /* prev_digest holds the previous payload's digest */
   hts_boolean has_new;     /* new_digest was taken from the payload, not disk */
+  hts_boolean unfinished;  /* its last transfer failed or was cut */
   unsigned char prev_digest[DIGEST_SIZE];
   unsigned char new_digest[DIGEST_SIZE];
   LLint prev_size; /* -1 when unknown */
@@ -80,6 +81,7 @@ struct hts_changes {
   hts_boolean has_index; /* the run keeps a mirror index (the cache is on) */
   hts_boolean old_index; /* the previous mirror's index was read */
   hts_boolean overflow;  /* an allocation failed; the report is partial */
+  hts_boolean stopped;   /* the run stopped early; the report is partial */
   hts_boolean closed;    /* reported: late notifies are dropped, not recorded */
 };
 
@@ -263,6 +265,9 @@ void hts_changes_notify(httrackp *opt, const char *adr, const char *fil,
 
       /* Keep the first sample, because only it saw the pre-run copy. */
       entry->rewritten = entry->rewritten || rewritten;
+      /* a retry writes the file again */
+      if (rewritten)
+        entry->unfinished = HTS_FALSE;
     }
   }
   hts_mutexrelease(&changes_mutex);
@@ -363,8 +368,7 @@ void hts_changes_dropped(httrackp *opt, const char *file, hts_boolean kept) {
 
       entry->url = strdupt("");
       entry->listed_prev = HTS_TRUE;
-      /* A copy kept with no answer resolves to unchanged; an error answer
-         marked it stale first (hts_changes_stale). */
+      /* A copy kept with no answer reads as unchanged. */
       if (!kept)
         entry->bucket = HTS_CHANGE_GONE;
     }
@@ -383,6 +387,21 @@ void hts_changes_stale(httrackp *opt, const char *save) {
   changes = changes_get(opt);
   if (changes != NULL)
     coucal_write(changes->stale, file, 1);
+  hts_mutexrelease(&changes_mutex);
+}
+
+void hts_changes_unfinished(httrackp *opt, const char *save) {
+  hts_changes *changes;
+  char BIGSTK file[HTS_URLMAXSIZE * 2];
+  intptr_t slot;
+
+  if (!opt->changes || save == NULL || !strnotempty(save))
+    return;
+  changes_key(opt, save, HTS_BUF(file));
+  hts_mutexlock(&changes_mutex);
+  changes = changes_get(opt);
+  if (changes != NULL && (slot = changes_find(changes, file)) >= 0)
+    TypedArrayNth(changes->entries, slot).unfinished = HTS_TRUE;
   hts_mutexrelease(&changes_mutex);
 }
 
@@ -448,6 +467,12 @@ static void changes_resolve(hts_changes *changes, httrackp *opt) {
       entry->bucket = HTS_CHANGE_STALE;
       continue;
     }
+    /* A failed transfer leaves the previous copy, or nothing worth listing. */
+    if (entry->unfinished) {
+      entry->size = entry->prev_size;
+      entry->bucket = HTS_CHANGE_UNCHANGED;
+      continue;
+    }
     if (entry->rewritten && entry->existed) {
       /* The size shortcut holds only for on-disk digests, because a parsed
          page's size moves with its links. */
@@ -474,6 +499,28 @@ static void changes_resolve(hts_changes *changes, httrackp *opt) {
 static const char *const bucket_names[HTS_CHANGE_BUCKETS] = {
     "new", "changed", "unchanged", "gone", "stale"};
 
+/* Is `entry` left out, because its transfer failed with no previous copy? */
+static hts_boolean changes_omitted(const changes_entry *entry) {
+  return entry->unfinished && !entry->existed;
+}
+
+/* Count the reported entries of each bucket, and return their total. */
+static size_t changes_count(const hts_changes *changes,
+                            size_t counts[HTS_CHANGE_BUCKETS]) {
+  size_t i, total = 0;
+
+  memset(counts, 0, HTS_CHANGE_BUCKETS * sizeof(counts[0]));
+  for (i = 0; i < TypedArraySize(changes->entries); i++) {
+    const changes_entry *const entry = &TypedArrayNth(changes->entries, i);
+
+    if (!changes_omitted(entry)) {
+      counts[entry->bucket]++;
+      total++;
+    }
+  }
+  return total;
+}
+
 /* Serialize the report. Call under changes_mutex. */
 static void changes_serialize(httrackp *opt, String *out) {
   hts_changes *const changes = (hts_changes *) opt->changes_state;
@@ -487,10 +534,7 @@ static void changes_serialize(httrackp *opt, String *out) {
   if (changes == NULL)
     return;
   changes_resolve(changes, opt);
-
-  memset(counts, 0, sizeof(counts));
-  for (i = 0; i < TypedArraySize(changes->entries); i++)
-    counts[TypedArrayNth(changes->entries, i).bucket]++;
+  (void) changes_count(changes, counts);
 
   hts_now_iso8601(date);
   StringCat(*out, "{\n  \"schema\": ");
@@ -505,10 +549,12 @@ static void changes_serialize(httrackp *opt, String *out) {
                       ? "null"
                       : (changes->old_index ? "false" : "true"));
   StringCat(*out, ",\n  \"partial\": ");
-  StringCat(*out, changes->overflow ? "true" : "false");
+  StringCat(*out, changes->overflow || changes->stopped ? "true" : "false");
   StringCat(*out, ",\n  \"purged\": ");
-  /* a held-back purge deleted nothing, whatever --purge-old asked for */
-  StringCat(*out, opt->delete_old && !opt->links_unqueued ? "true" : "false");
+  /* a held-back or skipped purge deleted nothing */
+  StringCat(*out, opt->delete_old && !opt->links_unqueued && !changes->stopped
+                      ? "true"
+                      : "false");
 
   StringCat(*out, ",\n  \"counts\": {");
   for (bucket = 0; bucket < HTS_CHANGE_BUCKETS; bucket++) {
@@ -528,7 +574,7 @@ static void changes_serialize(httrackp *opt, String *out) {
     for (i = 0; i < TypedArraySize(changes->entries); i++) {
       const changes_entry *const entry = &TypedArrayNth(changes->entries, i);
 
-      if (entry->bucket != bucket)
+      if (entry->bucket != bucket || changes_omitted(entry))
         continue;
       StringCat(*out, first ? "\n    { \"url\": " : ",\n    { \"url\": ");
       first = HTS_FALSE;
@@ -558,30 +604,25 @@ void hts_changes_report(httrackp *opt, String *out) {
   hts_mutexrelease(&changes_mutex);
 }
 
-void hts_changes_close_opt(httrackp *opt) {
-  char catbuff[CATBUFF_SIZE];
-  const char *path;
+hts_boolean hts_changes_close_opt(httrackp *opt) {
+  char BIGSTK path[HTS_URLMAXSIZE * 2];
+  char BIGSTK tmp[HTS_URLMAXSIZE * 2];
   String report = STRING_EMPTY;
   size_t counts[HTS_CHANGE_BUCKETS];
   size_t total;
-  hts_boolean has_index, old_index;
-  FILE *fp;
+  hts_boolean has_index, old_index, written;
 
   hts_mutexlock(&changes_mutex);
   {
     /* An empty crawl still replaces the previous run's report. */
     hts_changes *const changes = changes_get(opt);
-    size_t i;
 
     if (changes == NULL) {
       hts_mutexrelease(&changes_mutex);
-      return;
+      return HTS_TRUE;
     }
     changes_serialize(opt, &report);
-    memset(counts, 0, sizeof(counts));
-    for (i = 0; i < TypedArraySize(changes->entries); i++)
-      counts[TypedArrayNth(changes->entries, i).bucket]++;
-    total = TypedArraySize(changes->entries);
+    total = changes_count(changes, counts);
     has_index = changes->has_index;
     old_index = changes->old_index;
     /* Sticky: whatever the crawl's stragglers do next is not in this report. */
@@ -589,23 +630,17 @@ void hts_changes_close_opt(httrackp *opt) {
   }
   hts_mutexrelease(&changes_mutex);
 
-  /* too long a path fails the open below, which reports it */
-  path = hts_fpath_join(HTS_BUF(catbuff), StringBuff(opt->path_log),
-                        HTS_CHANGES_FILE)
-             ? catbuff
-             : "";
-  fp = FOPEN(path, "wb");
-  if (fp != NULL) {
-    const size_t len = StringLength(report);
-
-    if (len != 0 && !hts_fwrite_exact(StringBuff(report), len, fp))
-      hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
-                    "Unable to write the change report %s", path);
-    fclose(fp);
-  } else {
+  /* a reader, and a run that cannot write, keep the previous report */
+  written =
+      hts_fpath_join(HTS_BUF(path), StringBuff(opt->path_log),
+                     HTS_CHANGES_FILE) &&
+      hts_fpath_join(HTS_BUF(tmp), StringBuff(opt->path_log),
+                     HTS_CHANGES_FILE ".tmp") &&
+      hts_write_over(opt, tmp, path,
+                     hts_span_at(StringBuff(report), StringLength(report)));
+  if (!written)
     hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
-                  "Unable to create the change report %s", path);
-  }
+                  "could not write the change report %s", HTS_CHANGES_FILE);
 
   if (!has_index) {
     hts_log_print(opt, LOG_NOTICE,
@@ -634,6 +669,19 @@ void hts_changes_close_opt(httrackp *opt) {
   }
 
   StringFree(report);
+  return written;
+}
+
+void hts_changes_partial(httrackp *opt) {
+  hts_changes *changes;
+
+  if (!opt->changes)
+    return;
+  hts_mutexlock(&changes_mutex);
+  changes = changes_get(opt);
+  if (changes != NULL)
+    changes->stopped = HTS_TRUE;
+  hts_mutexrelease(&changes_mutex);
 }
 
 void hts_changes_free_opt(httrackp *opt) {

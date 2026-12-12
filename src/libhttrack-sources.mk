@@ -47,6 +47,7 @@ LIBHTTRACK_SOURCES = \
 	htspsl_data.c \
 	htsrandom.c \
 	htsrobots.c \
+	htsrun.c \
 	htssandbox.c \
 	htssecret.c \
 	htsshared.c \
@@ -94,6 +95,7 @@ LIBHTTRACK_SELFTEST_SOURCES = \
 	htsopt_selftest.c \
 	htsparse_selftest.c \
 	htspsl_selftest.c \
+	htsrun_selftest.c \
 	htssandbox_selftest.c \
 	htsselftest.c \
 	htsselftest_util.c \

@@ -43,6 +43,7 @@ Please visit our Website: http://www.httrack.com
 #include "htslines.h"
 #include "htswarc.h"
 #include "htschanges.h"
+#include "htsrun.h"
 #include "htsbauth.h"
 #include "htswrap.h"
 #include "htsmodules.h"
@@ -3730,6 +3731,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                         "cannot confine the crawl: %s", sandbox_msg);
     return -1;
   }
+  /* a run refused from here on leaves no record, not the previous one */
+  hts_run_remove(opt);
 
   // If both cache generations exist, keep the most complete one
   hts_cache_reconcile(opt, CACHE_RECONCILE_INTERRUPTED);

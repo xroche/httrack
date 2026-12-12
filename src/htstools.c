@@ -1551,6 +1551,30 @@ static hts_boolean rename_over_aside(httrackp *opt, const char *csrc,
   return HTS_FALSE;
 }
 
+hts_boolean hts_write_file(const char *file, hts_span data) {
+  FILE *const fp = FOPEN(file, "wb");
+  hts_boolean written;
+
+  if (fp == NULL)
+    return HTS_FALSE;
+  written = hts_fwrite_span(data, fp);
+  if (fclose(fp) != 0)
+    written = HTS_FALSE;
+  return written;
+}
+
+hts_boolean hts_write_over(httrackp *opt, const char *tmp, const char *dst,
+                           hts_span data) {
+  int err;
+
+  if (hts_write_file(tmp, data) && hts_rename_over(opt, tmp, dst))
+    return HTS_TRUE;
+  err = errno;
+  (void) UNLINK(tmp);
+  errno = err;
+  return HTS_FALSE;
+}
+
 hts_boolean hts_rename_over(httrackp *opt, const char *src, const char *dst) {
   char csrc[CATBUFF_SIZE], cdst[CATBUFF_SIZE];
 

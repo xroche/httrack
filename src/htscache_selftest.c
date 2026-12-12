@@ -5044,7 +5044,10 @@ static int st_changes_race(httrackp *opt, int argc, char **argv) {
     Sleep(10);
   for (i = 0; i < 64; i++)
     hts_changes_report(opt, &out);
-  hts_changes_close_opt(opt);
+  if (!hts_changes_close_opt(opt)) {
+    fprintf(stderr, "changes-race: the report was not written\n");
+    err = 1;
+  }
   htsthread_wait();
 
   /* After close, a straggler must be dropped rather than start a report. */

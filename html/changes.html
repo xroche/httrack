@@ -76,7 +76,14 @@ Run with <tt>--changes</tt> (<tt>-%d</tt>), HTTrack writes <tt>hts-changes.json<
 in the project directory, next to <tt>hts-log.txt</tt>, describing what the crawl
 left new, changed, unchanged, gone and stale compared to the previous mirror. The file is
 rewritten from scratch at the end of every run, and the log carries a one-line
-summary of the same counts.
+summary of the same counts. A run that <tt>--max-size</tt>,
+<tt>--max-time</tt> or a stop cut short still writes it, marked
+<tt>partial</tt>, and lists nothing as gone, because the files it did not reach
+are not gone. A file whose transfer failed or was cut is listed unchanged when its
+previous copy stands, and left out otherwise, so the report never lists a
+copy this run cut. A copy that an earlier run left short is listed unchanged. A run that aborted (exit status 3) or fetched
+nothing keeps the previous report, and so does a run that could not write the
+new one.
 
 <br /><br />
 
@@ -123,8 +130,8 @@ accept keys it does not know, and a new list holds files the others do not.</li>
 (<tt>hts-cache/old.lst</tt>) was found, so there was nothing to compare against and
 everything is listed as new. Null when the run kept no index at all and the
 question cannot be answered (see above).</li>
-<li><tt>partial</tt>: true when the report ran out of memory and lists only
-part of the mirror.</li>
+<li><tt>partial</tt>: true when the run stopped before its end, or when the
+report ran out of memory. The report then lists only part of the mirror.</li>
 <li><tt>purged</tt>: true when <tt>--purge-old</tt> was in effect, so the
 files under <tt>gone</tt> were also deleted from disk.</li>
 <li><tt>counts</tt>: the size of each of the five lists.</li>

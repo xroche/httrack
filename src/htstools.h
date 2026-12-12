@@ -168,6 +168,16 @@ int istoobig(httrackp *opt, LLint size, LLint maxhtml, LLint maxnhtml,
 HTS_CHECK_RESULT hts_boolean hts_rename_over(httrackp *opt, const char *src,
                                              const char *dst);
 
+/* Write `data` to `file`, replacing what it held; HTS_TRUE once it is all on
+   disk. */
+HTS_CHECK_RESULT hts_boolean hts_write_file(const char *file, hts_span data);
+
+/* Write `data` to `tmp`, then move it onto `dst`, so a reader sees the old
+   content or the new, never a part. A failure removes `tmp`, keeps `dst` as
+   hts_rename_over() does, and leaves errno set for the caller's log. */
+HTS_CHECK_RESULT hts_boolean hts_write_over(httrackp *opt, const char *tmp,
+                                            const char *dst, hts_span data);
+
 /* Selftest hook: run the aside fallback directly, on a platform whose rename()
    never reaches it. Both paths are fconv()'d. */
 hts_boolean hts_rename_over_aside_selftest(httrackp *opt, const char *src,

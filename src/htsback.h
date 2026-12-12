@@ -86,6 +86,13 @@ static HTS_INLINE HTS_UNUSED hts_boolean back_is_live(const int status) {
   return status > STATUS_READY && status < STATUS_FTP_TRANSFER;
 }
 
+/* A cap of the mirror: -M bytes received, or -E seconds spent. */
+typedef enum {
+  HTS_MIRROR_LIMIT_NONE = 0,
+  HTS_MIRROR_LIMIT_SIZE,
+  HTS_MIRROR_LIMIT_TIME,
+} hts_mirror_limit;
+
 /* Library internal definictions */
 #ifdef HTS_INTERNAL_BYTECODE
 
@@ -135,8 +142,8 @@ HTS_CHECK_RESULT int back_searchlive(httrackp *opt, struct_back *sback,
                                      const char *search_addr);
 void back_clean(httrackp *opt, cache_back *cache, struct_back *sback);
 /* Write a --manifest line for each slot and set-aside transfer still held after
-   the last back_clean(), such as a transfer a cap cut short. Crawl thread
-   only. Frees no slot. */
+   the last back_clean(), such as a transfer a cap cut short, and leave each
+   cut transfer out of --changes. Crawl thread only. Frees no slot. */
 void back_manifest_leftovers(httrackp *opt, struct_back *sback);
 /* Mark r failed because the run is stopping, with the cap or the user as its
    message. The status is fatal, so no retry follows. */
@@ -245,7 +252,11 @@ LLint back_transferred(LLint add, struct_back * sback);
 
 /* Enforce -M/-E quotas: smooth-stops when reached; returns 0 once the -M cap
    or -E deadline overruns its grace period (callers must stop waiting). */
-int back_checkmirror(httrackp * opt);
+int back_checkmirror(httrackp *opt);
+
+/* Which cap stops the mirror? NONE when no cap is reached, or when the user
+   stopped it first. */
+HTS_CHECK_RESULT hts_mirror_limit back_stop_cap(const httrackp *opt);
 /* Give up the mirror after a worker thread faulted. Call it from the crawl
    thread. Idempotent. */
 void back_check_worker_fault(httrackp *opt);

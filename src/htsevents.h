@@ -107,8 +107,12 @@ void hts_events_summary(hts_events *ev, String *line);
 void hts_events_refused(httrackp *opt, int found_on, const char *adr,
                         const char *fil, hts_refusal why, const char *rule);
 
-/* Write the summary and close the file. Does nothing without --events. */
-void hts_events_finish(httrackp *opt);
+/* Every refusal this run counted, or -1 without --events. */
+HTS_CHECK_RESULT LLint hts_events_refusals(const httrackp *opt);
+
+/* Write the summary and close the file. Does nothing without --events.
+   HTS_FALSE when a line or the close failed. */
+HTS_CHECK_RESULT hts_boolean hts_events_finish(httrackp *opt);
 
 /* Close the file without a summary and free the state. Safe to call twice. */
 void hts_events_free_opt(httrackp *opt);

@@ -204,6 +204,7 @@ static const struct selftest_entry *const selftest_tables[] = {
     selftests_psl,        selftests_bundle,   selftests_index,
     selftests_ckd,        selftests_base,     selftests_sandbox,
     selftests_winprofile, selftests_manifest, selftests_events,
+    selftests_run,
 };
 
 static void list_selftests(void) {

@@ -44,6 +44,7 @@ Please visit our Website: http://www.httrack.com
 #include "htschanges.h"
 #include "htsmanifest.h"
 #include "htsevents.h"
+#include "htsrun.h"
 #include "htssinglefile.h"
 
 /* specific definitions */
@@ -1571,6 +1572,21 @@ static int mirror_next_link(httrackp *opt, int ptr, int *numero_passe) {
   return ptr;
 }
 
+/* Tell --changes each file the previous index `old` (old.lst) lists. */
+static void mirror_changes_listed(httrackp *opt, hts_span old) {
+  const size_t root = StringLength(opt->path_html);
+  char BIGSTK line[HTS_URLMAXSIZE * 2 + 2];
+  char BIGSTK file[HTS_URLMAXSIZE * 2];
+  size_t pos;
+
+  if (!opt->changes)
+    return;
+  for (pos = 0; pos < old.len;) {
+    if (old_lst_entry(opt, old, &pos, HTS_BUF(line), HTS_BUF(file)))
+      hts_changes_previous(opt, file + root);
+  }
+}
+
 /* --changes and --purge-old: compare old.lst with new.lst, report the files
    this run dropped, and with --purge-old delete them. */
 static void mirror_purge_old(httrackp *opt) {
@@ -1587,6 +1603,7 @@ static void mirror_purge_old(httrackp *opt) {
   //
   old_lst = readfile2_utf8(hts_logpath(opt, "hts-cache/old.lst"), &old_sz);
   if (old_lst != NULL) {
+    mirror_changes_listed(opt, hts_span_at(old_lst, (size_t) old_sz));
     if (opt->delete_old && !purge_files) {
       hts_log_print(opt, LOG_WARNING,
                     "A page could not be fetched and the links it carries "
@@ -1607,7 +1624,6 @@ static void mirror_purge_old(httrackp *opt) {
       for (pos = 0; pos < (size_t) old_sz;) {
         if (!old_lst_entry(opt, old, &pos, HTS_BUF(line), HTS_BUF(file)))
           continue;
-        hts_changes_previous(opt, file + root);
         if (!strstr(new_lst, line)) { // not found in the new list?
           if (fexist_utf8(file)) {    // still on disk
             /* A transfer killed mid-flight also drops out of new.lst.
@@ -1655,6 +1671,60 @@ static void mirror_purge_old(httrackp *opt) {
   }
   //
   opt->state._hts_in_html_parsing = 0;
+}
+
+/* --changes after a stop: read the previous index, so the report tells new
+   from changed, but report nothing gone, because the run did not finish. */
+static void mirror_changes_previous(httrackp *opt) {
+  LLint old_sz = 0;
+  char *old_lst;
+
+  hts_changes_indexed(opt);
+  old_lst = readfile2_utf8(hts_logpath(opt, "hts-cache/old.lst"), &old_sz);
+  if (old_lst != NULL)
+    mirror_changes_listed(opt, hts_span_at(old_lst, (size_t) old_sz));
+  freet(old_lst);
+}
+
+/* Write hts-run.json as running. */
+static void mirror_run_begin(httrackp *opt) {
+  hts_run_record rec;
+
+  memset(&rec, 0, sizeof(rec));
+  rec.outcome = HTS_RUN_RUNNING;
+  rec.start = (time_t) HTS_STAT.stat_timestart;
+  hts_run_write(opt, &rec);
+}
+
+/* Close --events, then write hts-run.json last, so a finished record means the
+   other files are final. */
+static void mirror_run_end(httrackp *opt, hts_boolean begun,
+                           const hts_run_end *known) {
+  hts_run_end e = *known;
+  hts_run_record rec;
+
+  memset(&rec, 0, sizeof(rec));
+  /* a fault sets exit_xh to -1, and a user stop can overwrite it */
+  e.aborted = e.aborted || hts_worker_faulted() ||
+              hts_load_acquire_int(&opt->state.exit_xh) == -1;
+  e.max_links = opt->maxlinks_reached;
+  e.warc_lost = warc_lost_opt(opt);
+  e.cap_reached = back_stop_cap(opt);
+  rec.refused = hts_events_refusals(opt);
+  if (!hts_events_finish(opt) && e.lost == HTS_RUN_REASON_NONE)
+    e.lost = HTS_RUN_REASON_EVENTS_WRITE;
+  rec.outcome = hts_run_classify(&e, &rec.reason);
+  if (!begun)
+    return;
+  rec.start = (time_t) HTS_STAT.stat_timestart;
+  rec.end = time(NULL);
+  rec.files = HTS_STAT.stat_files;
+  rec.file_bytes = HTS_STAT.stat_bytes;
+  /* as the log's summary line counts them */
+  rec.updated = opt->is_update ? HTS_STAT.stat_updated_files : -1;
+  rec.errors = fspc_get(opt, "error");
+  rec.bytes_received = hts_stat_recv_get();
+  hts_run_write(opt, &rec);
 }
 
 /* Write the end-of-mirror summary to the log, and close the ZIP cache with
@@ -1729,6 +1799,7 @@ static void mirror_run_reset(httrackp *opt) {
   opt->conn_ipv4 = 0;
   opt->conn_ipv6 = 0;
   opt->upper_links_refused = HTS_FALSE;
+  opt->maxlinks_reached = HTS_FALSE;
   /* left over from a previous run */
   hts_addurl_free(hts_addfilter_take(opt));
   hts_addurl_free(hts_setfilters_take(opt));
@@ -1883,6 +1954,10 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   hts_boolean rollback = HTS_FALSE;  // set to roll back the cache at cleanup
   hts_boolean completed = HTS_FALSE; // set once the crawl loop reaches its end
   hts_boolean aborted = HTS_FALSE; // set when it stops with links left instead
+  hts_boolean changes_partial = HTS_FALSE;   // --changes reports a stopped run
+  hts_run_reason lost = HTS_RUN_REASON_NONE; // an output that failed
+  hts_boolean stopped = HTS_FALSE;   // a stop or an exit request ended the loop
+  hts_boolean run_begun = HTS_FALSE; // hts-run.json says running
 
   //
   int numero_passe = 0;         // deux passes pour html puis images
@@ -2122,6 +2197,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     XH_extuninit;
     return 1;
   }
+  mirror_run_begin(opt);
+  run_begun = HTS_TRUE;
   // ------------------------------------------------------------
 
   const htsmoduleStruct str_base = {.addLink = htsAddLink,
@@ -2378,8 +2455,14 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
   /* A stop request cuts the mirror short whether or not the loop ran out of
      links: with one pending, the parser stops queueing the links it finds. */
-  aborted = hts_load_acquire_int(&opt->state.stop) != 0 ||
-            hts_load_acquire_int(&opt->state.exit_xh) != 0;
+  stopped = hts_load_acquire_int(&opt->state.stop) != 0 ||
+            hts_load_acquire_int(&opt->state.exit_xh) == 1;
+  aborted = stopped || hts_load_acquire_int(&opt->state.exit_xh) != 0;
+  /* An engine abort (exit status 3) keeps the previous change report, but a
+     cap or a stop writes a partial one. */
+  changes_partial = aborted && opt->changes &&
+                    hts_load_acquire_int(&opt->state.exit_xh) != -1 &&
+                    !hts_worker_faulted();
   //
   //
   //
@@ -2406,6 +2489,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
                   ": restoring previous one!");
     /* this run replaces nothing, so its archive must not be committed */
     warc_abort_opt(opt);
+    changes_partial = HTS_FALSE;
     /* 2 exits 0, so it must not overwrite an earlier abort, such as a crash on
        the first fetch. */
     if (hts_load_acquire_int(&opt->state.exit_xh) != -1) {
@@ -2432,11 +2516,15 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
         hts_log_print(opt, LOG_WARNING,
                       "Mirror aborted: keeping all previously mirrored files");
       }
+      if (changes_partial)
+        mirror_changes_previous(opt);
     } else if (opt->delete_old || opt->changes) {
       mirror_purge_old(opt);
     }
   }
   // fin purge!
+  if (changes_partial)
+    hts_changes_partial(opt);
 
   /* --single-file: inline each page's assets now the tree is final, after the
      purge has deleted whatever this run dropped. */
@@ -2466,14 +2554,21 @@ cleanup:
      reads it. Nothing below this label assigns `completed`. */
   set_mirror_completed(opt, completed_out, completed);
   warc_close_opt(opt); /* a no-op once warc_abort_opt() has run */
-  /* An abort never ran hts_changes_indexed(), so its report would be false;
-     free it rather than overwrite the previous run's true one. */
-  if (completed)
-    hts_changes_close_opt(opt);
-  else
+  /* a bailout, an abort or a rollback keeps the previous run's report */
+  if (completed || changes_partial) {
+    if (!hts_changes_close_opt(opt))
+      lost = HTS_RUN_REASON_CHANGES_WRITE;
+  } else {
     hts_changes_free_opt(opt);
-  hts_manifest_close_opt(opt);
-  hts_events_finish(opt);
+  }
+  if (!hts_manifest_close_opt(opt) && lost == HTS_RUN_REASON_NONE)
+    lost = HTS_RUN_REASON_MANIFEST_WRITE;
+  const hts_run_end run_end = {.aborted = retcode < 0,
+                               .stopped = stopped,
+                               .rollback = rollback,
+                               .completed = completed,
+                               .lost = lost};
+  mirror_run_end(opt, run_begun, &run_end);
   hts_sitemap_free(opt);
   url_savename_refnames_free(opt);
   hts_security_caps_flush(opt); /* the log closes after we return */

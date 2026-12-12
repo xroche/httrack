@@ -243,13 +243,6 @@ hts_boolean back_spool_write(httrackp *opt, const char *filename,
 static hts_boolean slot_can_be_cleaned(const lien_back *back);
 static hts_boolean slot_can_be_finalized(httrackp *opt, const lien_back *back);
 
-/* Which hard quota, if any, is currently aborting the mirror. */
-typedef enum {
-  HTS_MIRROR_LIMIT_NONE = 0,
-  HTS_MIRROR_LIMIT_SIZE,
-  HTS_MIRROR_LIMIT_TIME,
-} hts_mirror_limit;
-
 static hts_mirror_limit back_mirror_limit(httrackp *opt);
 static hts_boolean back_mirror_capped(const httrackp *opt);
 static hts_boolean back_user_stopped(const httrackp *opt);
@@ -1271,6 +1264,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
             adr_nologin(opt, back[p].url_adr), back[p].url_fil);
       }
       back_finalize_backup(opt, &back[p], HTS_FALSE);
+      hts_changes_unfinished(opt, back[p].url_sav);
       /* Keep the surviving copy in new.lst, else the update purge drops the
          file we refused to overwrite with the partial body (#562). */
       if (fexist_utf8(back[p].url_sav))
@@ -1684,6 +1678,8 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
   /* Aborted, error, or not ready: url_sav (if written) is broken; restore the
      previous copy from the backup. */
   back_finalize_backup(opt, &back[p], HTS_FALSE);
+  if (!back[p].testmode && back_transfer_failed(back[p].r.statuscode))
+    hts_changes_unfinished(opt, back[p].url_sav);
   /* Note the surviving copy, or the end-of-update purge drops what this run
      never managed to replace (#746). */
   if (!back[p].testmode && back_transfer_failed(back[p].r.statuscode) &&
@@ -3676,7 +3672,12 @@ static void back_manifest_leftover(httrackp *opt, const lien_back *back,
       hash_read(opt->hash, back->url_adr, back->url_fil, HASH_STRUCT_ADR_PATH);
   htsblk r = back->r;
 
-  if (back->testmode || index < 0)
+  if (back->testmode)
+    return;
+  if (back_status(back) != STATUS_READY ||
+      back_transfer_failed(back->r.statuscode))
+    hts_changes_unfinished(opt, back->url_sav);
+  if (index < 0)
     return;
   if (back_status(back) != STATUS_READY ||
       (HTTP_IS_OK(back->r.statuscode) && !back->r.is_write)) {
@@ -3690,7 +3691,7 @@ static void back_manifest_leftover(httrackp *opt, const lien_back *back,
 void back_manifest_leftovers(httrackp *opt, struct_back *sback) {
   int i;
 
-  if (!opt->manifest)
+  if (!opt->manifest && !opt->changes)
     return;
   BACK_FOR_EACH_BUSY(sback, i) {
     const lien_back *const back = &sback->lnk[i];
@@ -5820,14 +5821,29 @@ static hts_boolean back_user_stopped(const httrackp *opt) {
          hts_load_acquire_int(&opt->state.exit_xh) != -1;
 }
 
+/* See htsback.h. */
+hts_mirror_limit back_stop_cap(const httrackp *opt) {
+  if (back_user_stopped(opt))
+    return HTS_MIRROR_LIMIT_NONE;
+  if (back_maxsize_reached(opt))
+    return HTS_MIRROR_LIMIT_SIZE;
+  if (back_maxtime_reached(opt))
+    return HTS_MIRROR_LIMIT_TIME;
+  return HTS_MIRROR_LIMIT_NONE;
+}
+
 /* The message of a slot a stop ends, which names a cap rather than the user. */
 static const char *back_stop_msg(const httrackp *opt) {
   if (back_user_stopped(opt))
     return "mirror stopped by user";
-  if (back_maxsize_reached(opt))
+  switch (back_stop_cap(opt)) {
+  case HTS_MIRROR_LIMIT_SIZE:
     return "Mirror Size Limit";
-  if (back_maxtime_reached(opt))
+  case HTS_MIRROR_LIMIT_TIME:
     return "Mirror Time Out";
+  case HTS_MIRROR_LIMIT_NONE:
+    break;
+  }
   return "mirror stopped";
 }
 

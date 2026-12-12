@@ -706,6 +706,9 @@ struct httrackp {
   hts_boolean events;   /**< --events: write hts-events.jsonl. Tail: ABI */
   void *events_state;   /**< open events (hts_events*), engine-owned;
                              copy_htsopt skips it. Tail: ABI */
+  hts_boolean maxlinks_reached; /**< -#L gave up on the crawl. Live state, so
+                                     copy_htsopt must leave it alone.
+                                     Tail: ABI */
 };
 
 /** Running statistics for a mirror. */

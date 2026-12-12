@@ -29,6 +29,7 @@
 	<ul>
 		<li><a href="#manifest">The manifest: hts-manifest.jsonl</a></li>
 		<li><a href="#events">The events: hts-events.jsonl</a></li>
+		<li><a href="#run">The run record: hts-run.json</a></li>
 		<li><a href="#example">Example</a></li>
 	</ul>
 	<h2>Start here</h2>
@@ -171,6 +172,60 @@ list was full.</li>
 each with its <tt>count</tt>.</li>
 </ul>
 
+<h2 id="run">The run record: hts-run.json</h2>
+
+<p>With <tt>--manifest</tt> or <tt>--events</tt>, HTTrack also writes
+<tt>hts-run.json</tt>, one JSON object on one line. It is written with the
+outcome <tt>running</tt> when the crawl starts, and replaced when the run ends,
+after the other files are closed. A record that still says <tt>running</tt>
+after httrack has exited means the process was killed, so the other files are
+incomplete. When httrack cannot write the final record, for example on a
+full disk, it deletes <tt>hts-run.json</tt>, so a missing record means the end
+of the run is unknown. The exit status does not tell all these outcomes apart: a run that
+met a cap or was stopped still exits 0.</p>
+
+<p>The fields:</p>
+<ul>
+<li><tt>outcome</tt>: one of these values:
+<ul>
+<li><tt>running</tt>: the run has not ended, or was killed.</li>
+<li><tt>complete</tt>: the crawl ran to the end.</li>
+<li><tt>capped</tt>: <tt>-M</tt> or <tt>-E</tt> stopped it, so links are
+left. The cap is in <tt>reason</tt>.</li>
+<li><tt>interrupted</tt>: a signal, the shell or the front end stopped it,
+so links are left.</li>
+<li><tt>failed</tt>: nothing came in, for example because the start URL refused
+the connection, so the previous mirror was restored. The mirror and
+<tt>hts-changes.json</tt> are then the previous run's, while the manifest and the
+events file describe this run. When a cap or a stop ended the run, it is in
+<tt>reason</tt>.</li>
+<li><tt>error</tt>: HTTrack gave up, and exits with status 3 or 4. The reason
+is in <tt>reason</tt>, and the log file says more.</li>
+</ul></li>
+<li><tt>reason</tt>, for a capped run: <tt>max_size</tt> (<tt>-M</tt>) or
+<tt>max_time</tt> (<tt>-E</tt>). A failed run can also give
+<tt>stopped</tt> (a signal, the shell or the front end). For an error: <tt>max_links</tt>
+(<tt>-#L</tt> was reached), <tt>warc_lost</tt> (the WARC archive is
+incomplete or missing) or <tt>aborted</tt> (any other cause, such as a full
+disk). A run that ended but could not write <tt>hts-changes.json</tt>,
+<tt>hts-manifest.jsonl</tt> or <tt>hts-events.jsonl</tt> is an error with
+<tt>changes_write</tt>, <tt>manifest_write</tt> or <tt>events_write</tt>,
+and still exits 0.</li>
+<li><tt>start</tt> and <tt>end</tt>: when the run started and ended, in UTC, as
+<tt>YYYY-MM-DDTHH:MM:SSZ</tt>. A running record has no <tt>end</tt>, and no
+totals.</li>
+<li><tt>files</tt>: the files the run finished, fetched or found unchanged.
+This is the count the log calls "files written", but it is taken before the
+write, so a file the disk refused still counts. <tt>errors</tt> and the
+log tell those apart.</li>
+<li><tt>file_bytes</tt>: the size of those files, as received.</li>
+<li><tt>updated</tt>, on an update only: the files the server sent again.</li>
+<li><tt>errors</tt>: the errors logged.</li>
+<li><tt>refused</tt>: every refusal, as the events summary counts it. Only
+<tt>--events</tt> counts refusals, so the field is absent without it.</li>
+<li><tt>bytes_received</tt>: the bytes read from the network.</li>
+</ul>
+
 <h2 id="example">Example</h2>
 
 <pre>
@@ -181,6 +236,10 @@ each with its <tt>count</tt>.</li>
 {"v":1,"seq":1,"event":"refused","url":"http://example.com/up.html","reason":"upper","referrer":"http://example.com/m/index.html"}
 {"v":1,"seq":2,"event":"refused","url":"http://example.com/m/file.zip","reason":"filter","rule":"-*.zip","referrer":"http://example.com/m/index.html"}
 {"v":1,"seq":3,"event":"summary","refusals":4,"urls":2,"over_cap":0,"reasons":{"upper":2,"filter":2},"top":[{"url":"http://example.com/m/file.zip","count":2},{"url":"http://example.com/up.html","count":2}]}
+</pre>
+
+<pre>
+{"v":1,"outcome":"capped","reason":"max_size","start":"2026-12-11T14:00:00Z","end":"2026-12-11T14:02:10Z","files":16,"file_bytes":298000,"errors":0,"refused":4,"bytes_received":312000}
 </pre>
 
 <br /><br />
