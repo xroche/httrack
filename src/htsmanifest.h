@@ -60,8 +60,11 @@ typedef struct hts_manifest_entry {
   const char *sha256;    /* lowercase hex digest of the local file */
   const char *title;     /* HTML title, UTF-8 */
   hts_boolean unchanged; /* the server said the copy was still current */
+  hts_boolean cached;    /* the copy came from the cache, the server unasked */
   hts_boolean kept;      /* `path` is the previous run's copy, kept on error */
+  hts_boolean partial;   /* `path` is this run's copy, cut short */
   const char *error;     /* why the fetch failed */
+  const char *error_code; /* a stable token for the failure */
   const char *location;  /* redirect target */
   const char *referrer;  /* URL of the page that linked here, no login */
   time_t time;           /* when the file was fetched */
@@ -81,9 +84,19 @@ void hts_manifest_start(httrackp *opt);
 void hts_manifest_kept(httrackp *opt, const char *adr, const char *fil,
                        int status, const char *msg);
 
-/* Note that this run put the file `save` (an absolute path) in the mirror.
+/* Note that this run put the file `save` (an absolute path) in the mirror,
+   and whether it `wrote` the file rather than keep a copy. Safe from any
+   thread. */
+void hts_manifest_listed(httrackp *opt, const char *save, hts_boolean wrote);
+
+/* Note that the previous copy of `save` was set aside as `backup`, to be put
+   back if the transfer fails, or with NULL, that it no longer waits there.
    Safe from any thread. */
-void hts_manifest_listed(httrackp *opt, const char *save);
+void hts_manifest_backup(httrackp *opt, const char *save, const char *backup);
+
+/* Note that the previous copy of `save` was put back over what this run wrote.
+   Safe from any thread. */
+void hts_manifest_restored(httrackp *opt, const char *save);
 
 /* Append the line for adr/fil, a redirect `r` that a type check followed to
    moved_adr/moved_fil while page `parent` was parsed. Crawl thread only. */
@@ -94,6 +107,21 @@ void hts_manifest_hop(httrackp *opt, int parent, const char *adr,
 /* Close the manifest. Safe to call twice, or when none was opened. HTS_FALSE
    when a line or the close failed. */
 HTS_CHECK_RESULT hts_boolean hts_manifest_close_opt(httrackp *opt);
+
+/* The error_code token of a failed fetch: `status` answered `msg`, and
+   `cancelled` says the user stopped it. NULL for an HTTP status. */
+HTS_CHECK_RESULT const char *
+hts_manifest_error_code(int status, const char *msg, hts_boolean cancelled);
+
+/* Note that link `index` answered a redirect, so the links it leads to name
+   its referrer as theirs. Crawl thread only. */
+void hts_manifest_redirected(httrackp *opt, int index);
+
+/* Append the line for adr/fil, a transfer with no link of its own, answered
+   as `r` and found on the page referer_adr/referer_fil. Crawl thread only. */
+void hts_manifest_orphan(httrackp *opt, const char *adr, const char *fil,
+                         const char *referer_adr, const char *referer_fil,
+                         const htsblk *r, hts_boolean cancelled);
 
 /* Write `e` into `out` as one JSON line, replacing what `out` held. */
 void hts_manifest_line(const hts_manifest_entry *e, String *out);

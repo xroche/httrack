@@ -90,10 +90,12 @@ and <tt>location</tt>, and the target gets its own line. The file is emptied whe
 the run starts.</p>
 
 <ul>
-<li><tt>url</tt>: the URL, with any password replaced by <tt>***</tt>.</li>
+<li><tt>url</tt>: the URL as HTTrack requested it, with spaces and other bytes
+escaped, and any password replaced by <tt>***</tt>.</li>
 <li><tt>status</tt>: the HTTP status, or a negative HTTrack error code.</li>
 <li><tt>path</tt>: the saved file, relative to the mirror directory. An error
-page that was saved, or a page written for a redirect, has one too.</li>
+page that was saved, a page written for a redirect, and the file a failed
+transfer left (see <tt>kept</tt> and <tt>partial</tt>) have one too.</li>
 <li><tt>size</tt>: the size of the saved file in bytes. It is present only with
 <tt>path</tt>.</li>
 <li><tt>mime</tt>: the MIME type, without parameters.</li>
@@ -103,14 +105,44 @@ lowercase hex. A build without OpenSSL leaves it out.</li>
 <li><tt>unchanged</tt>: <tt>true</tt> when the server said the copy from the
 previous run is still current. A copy taken from the cache without asking the
 server is not marked.</li>
+<li><tt>cached</tt>: <tt>true</tt> when the copy from the previous run was
+taken from the cache and the server did not say it is current, for example
+for the pages left after a stop on an update, or under <tt>-C1</tt>.</li>
 <li><tt>kept</tt>: <tt>true</tt> when an update failed with the error in
 <tt>status</tt>, so <tt>path</tt> is the copy from the previous run.</li>
-<li><tt>error</tt>: why the fetch failed.</li>
+<li><tt>partial</tt>: <tt>true</tt> when the transfer was cut short, so
+<tt>path</tt> is the incomplete file this run wrote.</li>
+<li><tt>error</tt>: why the fetch failed, in English.</li>
+<li><tt>error_code</tt>: a stable token for a failure that has no HTTP
+status, from the list below.</li>
 <li><tt>location</tt>: the target of a redirect, as an absolute URL.</li>
-<li><tt>referrer</tt>: the page that linked to the URL. A start URL and a
+<li><tt>referrer</tt>: the page that linked to the URL. A URL reached through
+redirects names the page that linked to the first one. A start URL and a
 sitemap have none.</li>
 <li><tt>time</tt>: when the transfer ended, in UTC, as
 <tt>YYYY-MM-DDTHH:MM:SSZ</tt>.</li>
+</ul>
+
+<p>The error codes:</p>
+<ul>
+<li><tt>max_size</tt>: <tt>-M</tt> stopped the crawl during the transfer.</li>
+<li><tt>max_time</tt>: <tt>-E</tt> stopped the crawl during the transfer.</li>
+<li><tt>stopped</tt>: a signal, the shell or the front end stopped the
+crawl.</li>
+<li><tt>aborted</tt>: the crawl stopped for another reason.</li>
+<li><tt>cancelled</tt>: the user skipped this transfer.</li>
+<li><tt>timeout</tt>: the server did not answer within <tt>-T</tt>.</li>
+<li><tt>too_slow</tt>: the transfer stayed under the <tt>-J</tt> rate.</li>
+<li><tt>connection</tt>: the connection failed, or closed before the end of
+the file.</li>
+<li><tt>tls</tt>: the TLS handshake failed.</li>
+<li><tt>too_big</tt>: the file was over a size limit, such as
+<tt>-m</tt>.</li>
+<li><tt>mime</tt>: a <tt>-mime:</tt> filter refused its type.</li>
+<li><tt>write</tt>: HTTrack could not write the file.</li>
+<li><tt>invalid</tt>: the answer could not be used, for example a malformed
+header or a body that would not decode.</li>
+<li><tt>error</tt>: any other failure.</li>
 </ul>
 
 <h2 id="events">The events: hts-events.jsonl</h2>

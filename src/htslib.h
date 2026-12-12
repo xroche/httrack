@@ -889,7 +889,7 @@ const char *adr_nologin_r(hts_buf buf, const char *adr);
 const char *url_nologin_r(hts_buf buf, const char *url);
 
 /* Writes the full URL of adr and fil into out, its login masked like
-   adr_nologin_r(), and clipped to fit. */
+   adr_nologin_r(), its path escaped as it is sent, and clipped to fit. */
 void hts_link_url_nologin(const char *adr, const char *fil, hts_buf out);
 
 /* adr_nologin_r() and url_nologin_r() into a rotating buffer of opt, which

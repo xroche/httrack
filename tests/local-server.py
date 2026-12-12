@@ -3401,6 +3401,7 @@ class Handler(SimpleHTTPRequestHandler):
         "pic.gif": (302, "/hops/real.gif"),
         "old.html": (301, "/hops/final.html"),
         "abs.html": (302, "http://{host}/hops/final.html"),
+        "self.html": (302, "self.html"),
     }
 
     def route_hops(self):
@@ -3409,6 +3410,27 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Location", location.format(host=self.headers["Host"]))
         self.send_header("Content-Length", "0")
         self.end_headers()
+
+    # A page on the first fetch, then a 301 into the r2 chain.
+    def route_hops_turn(self):
+        if self.refetch_pass() == 1:
+            self.send_html('\t<a href="final.html">final</a>\n')
+            return
+        self.send_response(301)
+        self.send_header("Location", "/hops/r2")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    # A 301 whose body alone passes a small -M.
+    def route_hops_heavy(self):
+        body = b"x" * 30000
+        self.send_response(301)
+        self.send_header("Location", "/hops/final.html")
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     # Links and redirects to a local file (FILELINK_CANARY, an absolute POSIX
     # path) in every spelling the parser decodes: none may be followed.
@@ -5549,6 +5571,9 @@ class Handler(SimpleHTTPRequestHandler):
         "/hops/pic.gif": route_hops,
         "/hops/old.html": route_hops,
         "/hops/abs.html": route_hops,
+        "/hops/self.html": route_hops,
+        "/hops/turn.html": route_hops_turn,
+        "/hops/heavy": route_hops_heavy,
         "/cssparen/index.html": route_cssparen_index,
         "/cssparen/bg (2).png": route_cssparen_png,
         "/cssparen/tile (3).png": route_cssparen_png,

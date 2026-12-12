@@ -168,6 +168,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
 
       hts_log_print(opt, LOG_WARNING, "%s for %s%s", r->msg,
                     adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
+      hts_manifest_redirected(opt, ptr);
 
       {
         /* room for the -%M cid: form, which escaping makes longer */
@@ -880,6 +881,16 @@ static void mark_ftp_stopped(htsmoduleStructExtended *stre,
     *stre->cancelled_ = HTS_TRUE;
 }
 
+/* Mark r, the answer the main loop waited for on `back`, stopped. The slot
+   keeps its file open, so flush it for the manifest to read, unless an FTP
+   worker owns it. */
+static void mark_waited_stopped(httrackp *opt, const lien_back *back,
+                                htsblk *r) {
+  if (back->r.out != NULL && back_status(back) != STATUS_FTP_TRANSFER)
+    (void) fflush(back->r.out);
+  back_mark_stopped(opt, r);
+}
+
 /*
 Wait for next file and
 check 301, 302, .. statuscodes (moved)
@@ -968,14 +979,14 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
       if (!back_checkmirror(opt)) {
         hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
         hts_store_release_int(stre->exit_xh_, 1); // exit requested
-        back_mark_stopped(opt, r);
+        mark_waited_stopped(opt, &back[b], r);
         return HTS_NEXT_FILE_CONTINUE;
       }
       /* An exit asked of the engine must leave this wait too: only teardown
          stops a live FTP worker, so waiting on its slot never ends (#1096). */
       if (hts_load_acquire_int(stre->exit_xh_)) {
         mark_ftp_stopped(stre, &back[b]);
-        back_mark_stopped(opt, r);
+        mark_waited_stopped(opt, &back[b], r);
         return HTS_NEXT_FILE_CONTINUE;
       }
       // And fill the backing stack
@@ -1026,7 +1037,7 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
         hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
         hts_store_release_int(stre->exit_xh_, 1); // exit requested
         mark_ftp_stopped(stre, &back[b]);
-        back_mark_stopped(opt, r);
+        mark_waited_stopped(opt, &back[b], r);
         return HTS_NEXT_FILE_CONTINUE;
       }
 
@@ -1376,6 +1387,8 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
           } else if (opt->state._hts_cancel ||
                      !back_checkmirror(
                          opt)) { // cancel level 2 or 1 (cancel parsing)
+            if (!opt->state._hts_cancel) /* a cap, not a skipped page */
+              back_manifest_cut(opt, sback, b);
             back_delete(opt, cache, sback, b); // cancel test
             b = -1;
             cancelled = HTS_TRUE;
@@ -1532,6 +1545,8 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                   hts_log_print(opt, LOG_WARNING,
                                 "Unable to test %s%s (loop to same filename)",
                                 adr_nologin(opt, afs->af.adr), afs->af.fil);
+                  hts_manifest_hop(opt, ptr, afs->af.adr, afs->af.fil,
+                                   &delayed_back.r, moved.adr, moved.fil);
                 } // loop to same location
               } // ident_url_relatif()
             } // location

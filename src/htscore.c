@@ -3370,7 +3370,7 @@ void filenote(filenote_strc *strc, const char *s, filecreate_params *params) {
 /* Note: utf-8 */
 void file_notify(httrackp * opt, const char *adr, const char *fil,
                  const char *save, int create, int modify, int not_updated) {
-  hts_manifest_listed(opt, save);
+  hts_manifest_listed(opt, save, (create || modify) ? HTS_TRUE : HTS_FALSE);
   hts_changes_notify(opt, adr, fil, save,
                      (create || modify) ? HTS_TRUE : HTS_FALSE,
                      not_updated ? HTS_TRUE : HTS_FALSE);
