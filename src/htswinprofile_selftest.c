@@ -538,6 +538,8 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"WildCardFilters=-F (none) +*.gif\n", {"+*.gif"}, {"-F", "(none)"}},
       {"Footer=(none)\n", {"-%F", ""}, {"(none)", "\"\""}},
       {"UserID=\"(none)\"\n", {"-F", ""}, {"(none)", "\"\""}},
+      /* the engine refuses an empty -%X, so (none) sends no header */
+      {"OtherHeaders=(none)\n", {NULL}, {"-%X"}},
       {"UserID=-&c1.0V\n", {"-F", "-%c1.0V"}, {"-&c1.0V"}},
   };
 
