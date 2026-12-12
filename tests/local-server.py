@@ -3393,6 +3393,23 @@ class Handler(SimpleHTTPRequestHandler):
     def route_redir_target(self):
         self.send_raw(b"<html><body>redirect target</body></html>\n", "text/html")
 
+    # Redirects to static files under --root: a two-hop chain (301 then
+    # 302), an image, a page, and an absolute Location.
+    HOPS = {
+        "r1": (301, "/hops/r2"),
+        "r2": (302, "/hops/final.html"),
+        "pic.gif": (302, "/hops/real.gif"),
+        "old.html": (301, "/hops/final.html"),
+        "abs.html": (302, "http://{host}/hops/final.html"),
+    }
+
+    def route_hops(self):
+        code, location = self.HOPS[urlsplit(self.path).path[len("/hops/") :]]
+        self.send_response(code)
+        self.send_header("Location", location.format(host=self.headers["Host"]))
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     # Links and redirects to a local file (FILELINK_CANARY, an absolute POSIX
     # path) in every spelling the parser decodes: none may be followed.
     def route_filelink(self):
@@ -5514,6 +5531,11 @@ class Handler(SimpleHTTPRequestHandler):
         "/redir/index.html": route_redir_index,
         "/redir/go.php": route_redir_go,
         "/redir/target.html": route_redir_target,
+        "/hops/r1": route_hops,
+        "/hops/r2": route_hops,
+        "/hops/pic.gif": route_hops,
+        "/hops/old.html": route_hops,
+        "/hops/abs.html": route_hops,
         "/cssparen/index.html": route_cssparen_index,
         "/cssparen/bg (2).png": route_cssparen_png,
         "/cssparen/tile (3).png": route_cssparen_png,

@@ -11,7 +11,8 @@ cleanup_push rm -rf "$tmpdir"
 
 assert_selftest '{"v":1,"url":"https://example.com/a \"b\".html","status":200,"path":"example.com/a \"b\".html","size":1234,"mime":"text/html","hash":"sha256:00ff","title":"Tést\u0009\u0001","unchanged":true,"referrer":"https://example.com/","time":"1970-01-01T00:00:00Z"}
 {"v":1,"url":"http://example.com/missing","status":404,"mime":"text/html","error":"Not Found","time":"1970-01-01T00:00:00Z"}
-{"v":1,"url":"http://example.com/old","status":301,"error":"Moved Permanently","location":"http://example.com/new","time":"1970-01-02T00:00:00Z"}' manifest-line
+{"v":1,"url":"http://example.com/old","status":301,"error":"Moved Permanently","location":"http://example.com/new","time":"1970-01-02T00:00:00Z"}
+{"v":1,"url":"http://example.com/gone","status":404,"path":"example.com/gone","size":7,"kept":true,"error":"Not Found","time":"1970-01-01T00:00:00Z"}' manifest-line
 
 title() { # title WANT HTML [CHARSET]
     printf '%b' "$2" >"${tmpdir}/p.html"

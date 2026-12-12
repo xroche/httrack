@@ -4944,6 +4944,9 @@ static void back_wait_status_hacks(httrackp *opt, cache_back *cache,
                   "on update: %s%s",
                   back[i].url_sav, back[i].r.statuscode, back[i].r.msg,
                   adr_nologin(opt, back[i].url_adr), back[i].url_fil);
+    hts_manifest_kept(opt, back[i].url_adr, back[i].url_fil,
+                      back[i].r.statuscode, back[i].r.msg);
+    hts_changes_stale(opt, back[i].url_sav);
     back[i].r.statuscode = HTTP_NOT_MODIFIED;
     deletehttp(&back[i].r);
   }

@@ -56,6 +56,7 @@ typedef enum {
   HTS_CHANGE_CHANGED,   /* rewritten, and the bytes differ */
   HTS_CHANGE_UNCHANGED, /* the bytes are those of the previous mirror */
   HTS_CHANGE_GONE,      /* in the previous mirror, absent from this one */
+  HTS_CHANGE_STALE,     /* the server answered an error, so the copy is kept */
   HTS_CHANGE_BUCKETS
 } hts_change_bucket;
 
@@ -76,6 +77,9 @@ void hts_changes_html(httrackp *opt, cache_back *cache, const htsblk *r,
    `kept` means its local copy was not replaced, so it is reported unchanged,
    not gone. */
 void hts_changes_dropped(httrackp *opt, const char *file, hts_boolean kept);
+
+/* The update of `save` (absolute path) failed, so its old copy was kept. */
+void hts_changes_stale(httrackp *opt, const char *save);
 
 /* Record that the previous mirror's index listed `file`. */
 void hts_changes_previous(httrackp *opt, const char *file);
