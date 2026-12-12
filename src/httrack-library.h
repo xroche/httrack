@@ -1312,9 +1312,8 @@ typedef struct hts_bundle_args {
 /** Do what hts_bundle_from_paste_hosts_checked() does, and write args->headers
     into the bundle. One bad header line refuses the whole bundle: a control
     byte, a leading blank, an invalid name, a second Authorization, or a header
-    the engine writes itself. Those are Host, Cookie, User-Agent (pass agent
-    instead), Accept-Encoding, Content-Length, Transfer-Encoding, Connection,
-    Keep-Alive, TE, Upgrade, Expect, Range, If-* and Proxy-*.
+    the engine sets itself, such as Host, Cookie, User-Agent (pass agent
+    instead), Accept-Encoding, Content-Length or Range.
     hts_has_feature("bundle-headers") tells whether the engine has this call.
     HTS_FALSE when refused, with the reason in result->error, or with result
     untouched when args is NULL or args->size or result->size is too small. */

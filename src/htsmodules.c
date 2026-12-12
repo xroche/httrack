@@ -65,7 +65,6 @@ static hts_boolean feature_brotli(void) {
   return HTS_USEBROTLI ? HTS_TRUE : HTS_FALSE;
 }
 
-/* A call this engine has, whatever the build. */
 static hts_boolean feature_always(void) { return HTS_TRUE; }
 
 static hts_boolean feature_zstd(void) {

@@ -200,6 +200,7 @@ fi
 cat >"$tmp/login.c" <<'EOF'
 #include <stddef.h>
 #include <stdio.h>
+#include <string.h>
 #include <httrack/httrack-library.h>
 
 int main(void) {
@@ -239,7 +240,7 @@ int main(void) {
                                    HTS_PASTE_DRY_RUN | 4u, &res);
   printf("%d %s\n", ok, res.error);
   {
-    const char *const lines[] = {"Accept-Language: fr", "Host: x"};
+    const char *lines[] = {"Accept-Language: fr", "Host: x"};
     hts_bundle_args args = {sizeof(hts_bundle_args)};
 
     args.paste = paste;
@@ -251,6 +252,18 @@ int main(void) {
     args.nheaders = 2;
     ok = hts_bundle_write(&args, &res);
     printf("%d %s\n", ok, res.error);
+    lines[1] = NULL;
+    ok = hts_bundle_write(&args, &res);
+    printf("%d %s\n", ok, res.error);
+    args.headers = NULL;
+    ok = hts_bundle_write(&args, &res);
+    printf("%d %s\n", ok, res.error);
+    /* a caller built before the headers field */
+    args.size = offsetof(hts_bundle_args, headers);
+    memset(&res, 'X', sizeof(res));
+    res.size = sizeof(res);
+    ok = hts_bundle_write(&args, &res);
+    printf("%d %c%c\n", ok, res.name[0], res.error[0]);
   }
   n = hts_bundle_names_in_use("http://a/#httrack-bundle=shop", NULL, &names,
                               NULL, 0);
@@ -285,6 +298,9 @@ refused
 0 unknown flags 0x5
 1 example.co.uk 1
 0 header line 2: Host and Cookie are the engine's
+0 header line 2: a header line is missing
+0 no header lines
+0 XX
 1 shop
 -1 -1 X"
 test "$got" = "$want" || fail "the login bundle calls from outside: [$got]"

@@ -1811,24 +1811,21 @@ HTSEXT_API hts_boolean hts_bundle_from_paste_hosts(
 /* The size of an hts_bundle_args with the headers field. */
 #define BUNDLE_ARGS_MIN (offsetof(hts_bundle_args, nheaders) + sizeof(size_t))
 
-/* Why the header line extra may not follow the header block headers in a
-   written bundle, or NULL. The loader takes more, for older bundles. */
-static const char *paste_header_refusal(const char *headers,
-                                        const char *extra) {
-  static const char *const engine[] = {
-      HTS_SPAN_WORDS("User-Agent", "Accept-Encoding", "Range")};
+/* Why line may not follow the header block headers in a written bundle, or
+   NULL. */
+static const char *paste_header_refusal(const char *headers, const char *line) {
+  const char *why;
 
-  if (extra == NULL)
+  if (line == NULL)
     return "a header line is missing";
-  if (hts_bundle_has_control(hts_span_of(extra)))
+  if (hts_bundle_has_control(hts_span_of(line)))
     return "a header line holds a control byte";
-  if (extra[0] == ' ' || extra[0] == '\t')
+  if (line[0] == ' ' || line[0] == '\t')
     return "a header line starts with a blank";
-  if (strlen(extra) >= BUNDLE_LINE_MAX - (sizeof("header ") - 1))
+  if (strlen(line) >= BUNDLE_LINE_MAX - (sizeof("header ") - 1))
     return "a header line is too long";
-  if (header_name_in(extra, engine) || hts_starts_with_ci(extra, "If-"))
-    return "the engine writes that header itself";
-  return http_bundle_header_refusal(headers, extra);
+  why = http_bundle_written_refusal(line);
+  return why != NULL ? why : http_bundle_header_refusal(headers, line);
 }
 
 /* See httrack-library.h. */
