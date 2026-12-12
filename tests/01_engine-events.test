@@ -26,9 +26,15 @@ assert_selftest '0 none
 # A repeat is counted, not listed. Past the cap of 2, new URLs are only counted.
 assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/x.zip","reason":"filter","rule":"-*.zip","referrer":"http://example.com/"}
 {"v":1,"seq":2,"event":"refused","url":"http://a/q\"é","reason":"upper","referrer":"http://example.com/"}
-{"v":1,"seq":3,"event":"summary","refusals":7,"urls":2,"over_cap":3,"reasons":{"upper":2,"other_host":2,"filter":2,"robots":1},"top":[{"url":"http://a/q\"é","count":2},{"url":"http://a/x.zip","count":2}]}' \
+{"v":1,"seq":3,"event":"summary","refusals":7,"urls":2,"over_cap":3,"reasons":{"upper":2,"other_host":2,"filter":2,"robots":1},"top":[{"url":"http://a/q\"é","count":2,"reasons":{"upper":2}},{"url":"http://a/x.zip","count":2,"reasons":{"filter":2}}]}' \
     events-lines 2 http://a/x.zip 9 'http://a/q"é' 4 http://a/over 5 \
     http://a/x.zip 9 http://a/over2 11 'http://a/q"é' 4 http://a/over 5
+
+# A top entry splits its count by reason. Its line names the first reason only.
+assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/jq.js","reason":"other_host","referrer":"http://example.com/"}
+{"v":1,"seq":2,"event":"summary","refusals":5,"urls":1,"over_cap":0,"reasons":{"depth":2,"other_host":3},"top":[{"url":"http://a/jq.js","count":5,"reasons":{"depth":2,"other_host":3}}]}' \
+    events-lines 10 http://a/jq.js 5 http://a/jq.js 2 http://a/jq.js 5 \
+    http://a/jq.js 2 http://a/jq.js 5
 
 # The top lists 10 URLs, most refused first, then by URL. A URL refused once is
 # never listed.
@@ -40,7 +46,11 @@ for i in 0 1 2 3 4 5 6 7 8 9 10 11; do
 done
 args+=(http://a/once 5)
 top=$(httrack "-#test=events-lines" 100 "${args[@]}" | tail -n 1 | tr -d '\r')
-want='"top":[{"url":"http://a/11","count":5},{"url":"http://a/3","count":5},{"url":"http://a/7","count":5},{"url":"http://a/10","count":4},{"url":"http://a/2","count":4},{"url":"http://a/6","count":4},{"url":"http://a/1","count":3},{"url":"http://a/5","count":3},{"url":"http://a/9","count":3},{"url":"http://a/0","count":2}]}'
+want='"top":['
+for e in 11:5 3:5 7:5 10:4 2:4 6:4 1:3 5:3 9:3 0:2; do
+    want+="{\"url\":\"http://a/${e%:*}\",\"count\":${e#*:},\"reasons\":{\"other_host\":${e#*:}}},"
+done
+want="${want%,}]}"
 case $top in
 *"$want") ;;
 *) fail "unexpected top: ${top}" ;;
@@ -59,7 +69,7 @@ done
 top=$(httrack "-#test=events-lines" 1000 "${args[@]}" | tail -n 1 | tr -d '\r')
 want='"top":['
 for n in 12 11 10 9 8 7 6 5 4 3; do
-    want+="{\"url\":\"http://a/hi$n\",\"count\":$n},"
+    want+="{\"url\":\"http://a/hi$n\",\"count\":$n,\"reasons\":{\"other_host\":$n}},"
 done
 want="${want%,}]}"
 case $top in

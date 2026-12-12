@@ -150,7 +150,10 @@ it.</li>
 <tt>-d</tt>.</li>
 <li><tt>other_tld</tt>: the link is in another top-level domain, under
 <tt>-l</tt>.</li>
-<li><tt>too_long</tt>: the URL is too long to save.</li>
+<li><tt>too_long</tt>: the URL is too long to save. When the link as the
+page wrote it is over 1,024 bytes, <tt>url</tt> is that text cut to 1,024
+bytes, so it can be relative, and two links that start alike share one
+line.</li>
 <li><tt>filter</tt>: a filter refused it.</li>
 <li><tt>no_rule</tt>: no rule decides, and nobody is asked because
 <tt>-%W</tt> is not set.</li>
@@ -168,8 +171,10 @@ refused it.</li>
 <li><tt>over_cap</tt>: the refusals of URLs that were not listed, because the
 list was full.</li>
 <li><tt>reasons</tt>: the refusals counted by reason.</li>
-<li><tt>top</tt>: up to 10 URLs refused more than once, most refused first,
-each with its <tt>count</tt>.</li>
+<li><tt>top</tt>: up to 10 URLs refused more than once, most refused first.
+Each has its <tt>count</tt>, which adds up all its refusals, and its
+<tt>reasons</tt>, which splits that count by reason. The <tt>refused</tt>
+line of a URL names only the reason of its first refusal.</li>
 </ul>
 
 <h2 id="run">The run record: hts-run.json</h2>
@@ -235,7 +240,7 @@ log tell those apart.</li>
 <pre>
 {"v":1,"seq":1,"event":"refused","url":"http://example.com/up.html","reason":"upper","referrer":"http://example.com/m/index.html"}
 {"v":1,"seq":2,"event":"refused","url":"http://example.com/m/file.zip","reason":"filter","rule":"-*.zip","referrer":"http://example.com/m/index.html"}
-{"v":1,"seq":3,"event":"summary","refusals":4,"urls":2,"over_cap":0,"reasons":{"upper":2,"filter":2},"top":[{"url":"http://example.com/m/file.zip","count":2},{"url":"http://example.com/up.html","count":2}]}
+{"v":1,"seq":3,"event":"summary","refusals":4,"urls":2,"over_cap":0,"reasons":{"upper":2,"filter":2},"top":[{"url":"http://example.com/m/file.zip","count":2,"reasons":{"filter":2}},{"url":"http://example.com/up.html","count":2,"reasons":{"upper":2}}]}
 </pre>
 
 <pre>

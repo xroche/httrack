@@ -1,0 +1,88 @@
+#!/bin/bash
+# --events lists a link too long to follow as refused, with reason too_long.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_toolong.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+# A path of $1 bytes, in segments short enough for any file system.
+long_path() {
+    "$python" -c 'import sys
+n = int(sys.argv[1]) - len(".html")
+segs = []
+while n > 0:
+    k = min(100, n)
+    segs.append("d" * (k - 1))
+    n -= k
+print("/".join(segs) + ".html")' "$1" | tr -d '\r'
+}
+
+root="${tmpdir}/root"
+mkdir -p "$root"
+cut=$(long_path 1100)   # over 1024 bytes as written
+saved=$(long_path 1012) # fits as written, but not once saved
+query=$(printf 'q%.0s' $(seq 1100))
+script=$(printf 'j%.0s' $(seq 1100))
+data=$(printf 'R0lGOD%.0s' $(seq 200))
+cat >"${root}/index.html" <<EOF2
+<html><body>
+<a href="${cut}">cut</a>
+<a href="${saved}">saved</a>
+<a href="ok.html?${query}">query</a>
+<a href="javascript:void('${script}')">script</a>
+<img src="data:image/gif;base64,${data}">
+<a href="ok.html">ok</a>
+</body></html>
+EOF2
+printf '<html>ok</html>\n' >"${root}/ok.html"
+
+local_server_start --root "$root"
+require_httrack
+
+out="${tmpdir}/crawl"
+local_crawl --log "${tmpdir}/log" --events --quiet --timeout=30 -r2 \
+    -O "$out" "${BASEURL}/index.html"
+events="${out}/hts-events.jsonl"
+host="127.0.0.1_$SRV_PORT"
+test -s "${out}/${host}/ok.html" || fail "the short link was not mirrored"
+
+# tr: python prints CRLF on Windows
+got=$(
+    "$python" - "$(nativepath "$events")" "$BASEURL" "$cut" "$saved" \
+        "$query" <<'EOF2' | tr -d '\r'
+import json
+import sys
+
+path, base, cut, saved, query = sys.argv[1:6]
+with open(path, encoding="utf-8") as fp:
+    lines = [json.loads(line) for line in fp]
+*refused, summary = lines
+names = {
+    cut[:1024]: "cut",
+    base + "/" + saved: "saved",
+    ("ok.html?" + query)[:1024]: "query",
+}
+for e in refused:
+    print(names.get(e["url"], e["url"][:60]), e["reason"],
+          e.get("referrer") == base + "/index.html")
+print("reasons:", sorted(summary["reasons"].items()))
+EOF2
+) || fail_dump "events check failed" "$events"
+# The script and the data URI are no links to fetch, so they are not listed.
+test "$got" == "$(
+    cat <<'EOF2'
+cut too_long True
+saved too_long True
+query too_long True
+reasons: [('too_long', 3)]
+EOF2
+)" || fail_dump "unexpected events: ${got}" "$events"
+echo "too_long OK"

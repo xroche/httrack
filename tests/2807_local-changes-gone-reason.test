@@ -1,0 +1,61 @@
+#!/bin/bash
+# hts-changes.json tells a file a narrower filter dropped from one no page links.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_gone.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "$root"
+for p in kept filtered unlinked; do
+    printf '<html>%s</html>\n' "$p" >"${root}/${p}.html"
+done
+printf '<html><a href="kept.html">k</a> <a href="filtered.html">f</a> <a href="unlinked.html">u</a></html>\n' \
+    >"${root}/index.html"
+
+local_server_start --root "$root"
+require_httrack
+
+out="${tmpdir}/crawl"
+report="${out}/hts-changes.json"
+common=(--quiet --timeout=30 --changes -r2 -O "$out" "${BASEURL}/index.html")
+local_crawl --log "${tmpdir}/log1" "${common[@]}"
+
+# The page drops one link, and a new filter refuses another.
+printf '<html><a href="kept.html">k</a> <a href="filtered.html">f</a> changed</html>\n' \
+    >"${root}/index.html"
+# a later mtime, so the update cannot be answered 304
+"$python" -c 'import os, sys, time
+t = time.time() + 60
+os.utime(sys.argv[1], (t, t))' "$(nativepath "${root}/index.html")"
+local_crawl --log "${tmpdir}/log2" "${common[@]}" --update '-*/filtered.html'
+
+host="127.0.0.1_$SRV_PORT"
+# tr: python prints CRLF on Windows
+got=$(
+    "$python" - "$(nativepath "$report")" <<'EOF2' | tr -d '\r'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as fp:
+    report = json.load(fp)
+for e in sorted(report["gone"], key=lambda e: e["file"]):
+    print(e["file"].split("/", 1)[1], e["reason"], e["url"].rsplit("/", 1)[-1] or "-")
+EOF2
+) || fail_dump "report check failed" "$report"
+test "$got" == "$(
+    cat <<'EOF2'
+filtered.html filter filtered.html
+unlinked.html not_linked -
+EOF2
+)" || fail_dump "unexpected gone: ${got}" "$report"
+test -f "${out}/${host}/kept.html" || fail "kept.html was purged"
+echo "gone reason OK"

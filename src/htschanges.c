@@ -37,6 +37,7 @@ Please visit our Website: http://www.httrack.com
 #include "htscache.h"
 #include "htscharset.h"
 #include "htscore.h"
+#include "htsevents.h"
 #include "htslib.h"
 #include "htsio.h"
 #include "htsmd5.h"
@@ -72,12 +73,24 @@ typedef struct {
   LLint prev_size; /* -1 when unknown */
   LLint size;      /* size after the crawl, -1 when unknown */
   hts_change_bucket bucket;
+  hts_refusal refused; /* gone: why this run refused its URL, if it did */
 } changes_entry;
+
+/* A URL of the previous mirror that this run refused. */
+typedef struct {
+  char *adr;
+  char *fil;
+  hts_refusal why;
+} changes_refusal;
 
 struct hts_changes {
   coucal index; /* mirror-relative path -> entry slot + 1 */
   coucal stale; /* mirror-relative paths kept after an error */
   TypedArray(changes_entry) entries;
+  cache_back *cache;    /* the previous mirror's, not owned; NULL once closed */
+  coucal refused_urls;  /* cache key -> slot in refusals */
+  coucal refused_files; /* mirror-relative path -> slot in refusals */
+  TypedArray(changes_refusal) refusals;
   hts_boolean has_index; /* the run keeps a mirror index (the cache is on) */
   hts_boolean old_index; /* the previous mirror's index was read */
   hts_boolean overflow;  /* an allocation failed; the report is partial */
@@ -100,6 +113,15 @@ static void changes_free(hts_changes **pchanges) {
     freet(TypedArrayNth(changes->entries, i).file);
   }
   TypedArrayFree(changes->entries);
+  for (i = 0; i < TypedArraySize(changes->refusals); i++) {
+    freet(TypedArrayNth(changes->refusals, i).adr);
+    freet(TypedArrayNth(changes->refusals, i).fil);
+  }
+  TypedArrayFree(changes->refusals);
+  if (changes->refused_urls != NULL)
+    coucal_delete(&changes->refused_urls);
+  if (changes->refused_files != NULL)
+    coucal_delete(&changes->refused_files);
   if (changes->index != NULL)
     coucal_delete(&changes->index);
   if (changes->stale != NULL)
@@ -115,7 +137,10 @@ static hts_changes *changes_new(void) {
     return NULL;
   changes->index = coucal_new(0);
   changes->stale = coucal_new(0);
-  if (changes->index == NULL || changes->stale == NULL)
+  changes->refused_urls = coucal_new(0);
+  changes->refused_files = coucal_new(0);
+  if (changes->index == NULL || changes->stale == NULL ||
+      changes->refused_urls == NULL || changes->refused_files == NULL)
     changes_free(&changes);
   return changes;
 }
@@ -366,8 +391,20 @@ void hts_changes_dropped(httrackp *opt, const char *file, hts_boolean kept) {
     if (slot >= 0 && is_new) {
       changes_entry *const entry = &TypedArrayNth(changes->entries, slot);
 
-      entry->url = strdupt("");
+      intptr_t refusal;
+
       entry->listed_prev = HTS_TRUE;
+      if (coucal_read(changes->refused_files, file, &refusal)) {
+        const changes_refusal *const r =
+            &TypedArrayAt(changes->refusals, (size_t) refusal);
+        char BIGSTK url[HTS_URLMAXSIZE * 2];
+
+        hts_link_url_nologin(r->adr, r->fil, HTS_BUF(url));
+        entry->url = strdupt(url);
+        entry->refused = r->why;
+      } else {
+        entry->url = strdupt("");
+      }
       /* A copy kept with no answer reads as unchanged. */
       if (!kept)
         entry->bucket = HTS_CHANGE_GONE;
@@ -423,7 +460,7 @@ void hts_changes_previous(httrackp *opt, const char *file) {
   hts_mutexrelease(&changes_mutex);
 }
 
-void hts_changes_indexed(httrackp *opt) {
+void hts_changes_previous_cache(httrackp *opt, cache_back *cache) {
   hts_changes *changes;
 
   if (!opt->changes)
@@ -431,7 +468,75 @@ void hts_changes_indexed(httrackp *opt) {
   hts_mutexlock(&changes_mutex);
   changes = changes_get(opt);
   if (changes != NULL)
+    changes->cache = cache;
+  hts_mutexrelease(&changes_mutex);
+}
+
+void hts_changes_refused(httrackp *opt, const char *adr, const char *fil,
+                         hts_refusal why) {
+  hts_changes *changes;
+  char BIGSTK key[CACHE_KEY_SIZE];
+
+  if (!opt->changes || adr == NULL || fil == NULL ||
+      !cache_url_key(HTS_BUF(key), adr, fil))
+    return;
+  hts_mutexlock(&changes_mutex);
+  changes = changes_get(opt);
+  /* only a URL the previous mirror holds can leave a file gone */
+  if (changes != NULL && changes->cache != NULL &&
+      changes->cache->hashtable != NULL &&
+      coucal_exists(changes->cache->hashtable, key) &&
+      !coucal_exists(changes->refused_urls, key)) {
+    changes_refusal r;
+
+    r.adr = strdupt(adr);
+    r.fil = strdupt(fil);
+    r.why = why;
+    if (r.adr == NULL || r.fil == NULL ||
+        !TypedArrayPush(changes->refusals, r)) {
+      freet(r.adr);
+      freet(r.fil);
+    } else {
+      coucal_write(changes->refused_urls, key,
+                   (intptr_t) TypedArraySize(changes->refusals) - 1);
+    }
+  }
+  hts_mutexrelease(&changes_mutex);
+}
+
+/* Index the refused URLs by the file the previous mirror saved them to. Call
+   under changes_mutex. */
+static void changes_index_refusals(httrackp *opt, hts_changes *changes) {
+  size_t i;
+
+  if (changes->cache == NULL)
+    return;
+  for (i = 0; i < TypedArraySize(changes->refusals); i++) {
+    const changes_refusal *const r = &TypedArrayNth(changes->refusals, i);
+    char BIGSTK save[HTS_URLMAXSIZE * 2];
+    char BIGSTK file[HTS_URLMAXSIZE * 2];
+
+    save[0] = '\0';
+    (void) cache_readex(opt, changes->cache, r->adr, r->fil, NULL,
+                        hts_buf_none(), HTS_BUF(save), HTS_TRUE);
+    if (save[0] == '\0')
+      continue;
+    changes_key(opt, save, HTS_BUF(file));
+    coucal_write(changes->refused_files, file, (intptr_t) i);
+  }
+}
+
+void hts_changes_indexed(httrackp *opt) {
+  hts_changes *changes;
+
+  if (!opt->changes)
+    return;
+  hts_mutexlock(&changes_mutex);
+  changes = changes_get(opt);
+  if (changes != NULL) {
     changes->has_index = HTS_TRUE;
+    changes_index_refusals(opt, changes);
+  }
   hts_mutexrelease(&changes_mutex);
 }
 
@@ -586,6 +691,12 @@ static void changes_serialize(httrackp *opt, String *out) {
                  (LLint) entry->size);
         StringCat(*out, scratch);
       }
+      if (bucket == HTS_CHANGE_GONE) {
+        StringCat(*out, ", \"reason\": ");
+        hts_json_string(out, entry->refused != HTS_REFUSAL_NONE
+                                 ? hts_refusal_name(entry->refused)
+                                 : "not_linked");
+      }
       if (bucket == HTS_CHANGE_CHANGED && entry->prev_size >= 0) {
         snprintf(scratch, sizeof(scratch), ", \"previous_size\": " LLintP,
                  (LLint) entry->prev_size);
@@ -627,6 +738,7 @@ hts_boolean hts_changes_close_opt(httrackp *opt) {
     old_index = changes->old_index;
     /* Sticky: whatever the crawl's stragglers do next is not in this report. */
     changes->closed = HTS_TRUE;
+    changes->cache = NULL;
   }
   hts_mutexrelease(&changes_mutex);
 

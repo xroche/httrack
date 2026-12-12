@@ -34,6 +34,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsopt.h"
 #include "htsstrings.h"
+#include "htsurlport.h"
 
 #include <stddef.h>
 
@@ -106,6 +107,12 @@ void hts_events_summary(hts_events *ev, String *line);
    refused. Does nothing without --events. Crawl thread only. */
 void hts_events_refused(httrackp *opt, int found_on, const char *adr,
                         const char *fil, hts_refusal why, const char *rule);
+
+/* Report the link `link`, found on the page of link `found_on`, as refused,
+   as the page wrote it and cut to HTS_URLMAXSIZE bytes. Does nothing without
+   --events. Crawl thread only. */
+void hts_events_refused_text(httrackp *opt, int found_on, hts_span link,
+                             hts_refusal why);
 
 /* Every refusal this run counted, or -1 without --events. */
 HTS_CHECK_RESULT LLint hts_events_refusals(const httrackp *opt);
