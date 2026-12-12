@@ -534,6 +534,14 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"WildCardFilters=+x (none) -*.gif\n",
        {"+x", "-*.gif"},
        {"(none)", "\"\""}},
+      /* a dropped option takes (none) as its value, and the rule after stays */
+      {"WildCardFilters=-F (none) +*.gif\n", {"+*.gif"}, {"-F", "(none)"}},
+      {"Footer=(none)\n", {"-%F", ""}, {"(none)", "\"\""}},
+      {"UserID=\"(none)\"\n", {"-F", ""}, {"(none)", "\"\""}},
+      /* the engine refuses an empty -%X, so (none) sends no header */
+      {"OtherHeaders=(none)\n", {NULL}, {"-%X"}},
+      {"Warc=1\nWarcFile=(none)\n", {"--warc"}, {"--warc-file"}},
+      {"Sitemap=1\nSitemapUrl=(none)\n", {"--sitemap"}, {"--sitemap-url"}},
       {"UserID=-&c1.0V\n", {"-F", "-%c1.0V"}, {"-&c1.0V"}},
   };
 

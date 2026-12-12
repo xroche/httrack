@@ -54,7 +54,7 @@ hts_scan_result cmdl_glued_llint(char **com, LLint min, LLint max, LLint *out);
 hts_scan_result cmdl_glued_int(char **com, int min, int max, int *out);
 
 /* Rewrite one argv word in place as the command line reads it: CR, LF and TAB
-   become spaces, (none) the empty "", and -& the -% prefix. The word never
+   become spaces, (none) an empty word, and -& the -% prefix. The word never
    grows. */
 void cmdl_clean_word(char *word);
 

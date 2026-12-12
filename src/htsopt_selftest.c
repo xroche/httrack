@@ -730,9 +730,9 @@ static int st_checkoptquoted(httrackp *opt, int argc, char **argv) {
       {"+", HTS_LIVE_BAD_VALUE},
       {"-r", HTS_LIVE_OK},
       {"+x", HTS_LIVE_OK},
-      /* the command line reads (none) as "" and -& as -% */
-      {"(none)", HTS_LIVE_BAD_VALUE},
-      {"\"(none)\"", HTS_LIVE_BAD_VALUE},
+      /* the command line reads (none) as an empty word and -& as -% */
+      {"(none)", HTS_LIVE_OK},
+      {"\"(none)\"", HTS_LIVE_OK},
       {"-&x.", HTS_LIVE_UNKNOWN},
   };
 
@@ -909,7 +909,7 @@ static int st_checkargvparity(httrackp *opt, int argc, char **argv) {
       {{"-r6c99999999999"}, HTS_LIVE_BAD_VALUE, 2},
       /* a clustered -N reads digits, so the next word is a URL */
       {{"-qN", "\"q\""}, HTS_LIVE_BAD_VALUE, 3},
-      {{"(none)"}, HTS_LIVE_BAD_VALUE, 2},
+      {{"(none)"}, HTS_LIVE_OK, -1},
       /* the index steps past each value */
       {{"-F", "x", "--bogus"}, HTS_LIVE_UNKNOWN, 4},
       /* -& is read as -%, so -&P names an option and is no value */
@@ -1125,12 +1125,13 @@ static int st_checkargv(httrackp *opt, int argc, char **argv) {
   v[3] = tab;
   v[4] = amp;
   v[5] = none;
-  failed += checkargv_expect(__LINE__, 6, v, HTS_LIVE_BAD_VALUE, 5);
+  failed += checkargv_expect(__LINE__, 6, v, HTS_LIVE_OK, -1);
   if (strcmp(tab, "a\tb") != 0 || strcmp(amp, "-&P0") != 0 ||
       strcmp(none, "(none)") != 0) {
     printf("checkargv: argv changed\n");
     failed++;
   }
+  v[3] = longword;
   if (hts_check_argv(6, v, NULL) != HTS_LIVE_BAD_VALUE ||
       hts_check_argv(1, NULL, NULL) != HTS_LIVE_UNKNOWN) {
     printf("checkargv: NULL bad_index\n");

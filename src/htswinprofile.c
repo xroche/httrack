@@ -431,7 +431,9 @@ static hts_boolean wp_pair(wp_ctx *c, const char *opt, const char *v,
   hts_boolean ok;
 
   wp_clean(v != NULL ? v : "", &cv);
-  ok = wp_value_ok(v, cap) && wp_value_ok(StringBuff(cv), cap) &&
+  /* (none) cleans to the empty value, which unsets OPT */
+  ok = wp_value_ok(v, cap) &&
+       (StringLength(cv) == 0 || wp_value_ok(StringBuff(cv), cap)) &&
        wp_value_taken(opt, StringBuff(cv));
   if (ok) {
     wp_word(c, opt);
@@ -526,6 +528,8 @@ static void wp_gated(wp_ctx *c) {
 
   wp_box(c, "Warc");
   wp_text_trimmed(c, "WarcFile", &t);
+  /* judge the name the engine will read, (none) being no name */
+  wp_clean_in_place(&t);
   if (wp_set(c, "Warc") && wp_warc_name_ok(StringBuff(t)))
     wp_pair(c, "--warc-file", StringBuff(t), HTS_CDLMAXSIZE);
   StringClear(t);
@@ -536,6 +540,7 @@ static void wp_gated(wp_ctx *c) {
 
   wp_text(c, "SitemapUrl", &v);
   wp_trimmed(&v, &t);
+  wp_clean_in_place(&t);
   /* WinHTTrack's isEngineArgument() also sends a '-' address as --sitemap */
   if (wp_set(c, "Sitemap") &&
       (StringLength(t) == 0 || StringBuff(t)[0] == '-' ||
@@ -759,7 +764,8 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
            wp_takes_value(StringBuffRW(option), StringBuffRW(rule)));
 
       StringClear(option);
-      if (value)
+      /* (none) is a value, or else an empty word the engine skips */
+      if (value || StringLength(rule) == 0)
         continue;
       /* Unlike WinHTTrack, which passes an option typed here through. */
       if (wp_is_option(StringBuff(rule)))
@@ -1048,7 +1054,7 @@ static hts_boolean wp_word_allowed(const char *w, const char *value,
   else if (wp_is_option(StringBuff(cw)))
     ok = wp_flag_known(StringBuff(cw));
   else
-    ok = wp_address_ok(StringBuff(cw)) &&
+    ok = StringLength(cw) != 0 && wp_address_ok(StringBuff(cw)) &&
          hts_check_option(StringBuff(cw)) == HTS_LIVE_OK;
   StringFree(cw);
   StringFree(cv);
