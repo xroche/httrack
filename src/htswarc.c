@@ -1710,14 +1710,19 @@ hts_boolean warc_lost_opt(const httrackp *opt) {
   return opt->state.warc == WARC_LOST;
 }
 
-void warc_abort_opt(httrackp *opt) {
+hts_boolean warc_abort_opt(httrackp *opt) {
+  hts_boolean lost = opt->state.warc == WARC_LOST;
+
   if (warc_live(opt->state.warc)) {
     warc_writer *const w = (warc_writer *) opt->state.warc;
+
+    lost = w->reported;
     /* the session is rolling back, so this run must replace nothing */
     w->failed = HTS_TRUE;
     warc_close(w);
   }
   opt->state.warc = WARC_DISABLED;
+  return lost;
 }
 
 /* ---- one transaction ---- */

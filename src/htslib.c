@@ -6070,6 +6070,9 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   opt->conn_ipv6 = 0;
   opt->upper_links_refused = HTS_FALSE;
   opt->maxlinks_reached = HTS_FALSE;
+  opt->exit_outcome = HTS_FALSE;
+  opt->run_outcome = 0;
+  opt->run_reason = 0;
   opt->abort_left_partial = HTS_FALSE;
   StringCopy(opt->why_url, "");
   opt->pause_min_ms = 0;

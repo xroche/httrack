@@ -709,6 +709,11 @@ struct httrackp {
   hts_boolean maxlinks_reached; /**< -#L gave up on the crawl. Live state, so
                                      copy_htsopt must leave it alone.
                                      Tail: ABI */
+  hts_boolean exit_outcome;     /**< --exit-outcome: a non-zero exit status for
+                                     each outcome but complete. Tail: ABI */
+  int run_outcome; /**< how the last mirror ended, an hts_run_outcome. Live
+                        state, so copy_htsopt must leave it alone. Tail: ABI */
+  int run_reason;  /**< its hts_run_reason. Live state. Tail: ABI */
 };
 
 /** Running statistics for a mirror. */

@@ -46,8 +46,9 @@ static const char *const outcome_names[HTS_RUN_OUTCOMES] = {
     "running", "complete", "capped", "interrupted", "failed", "error"};
 
 static const char *const reason_names[HTS_RUN_REASONS] = {
-    "none",    "max_size", "max_time",      "max_links",      "warc_lost",
-    "aborted", "stopped",  "changes_write", "manifest_write", "events_write"};
+    "none",           "max_size",     "max_time",    "max_links",
+    "warc_lost",      "aborted",      "stopped",     "changes_write",
+    "manifest_write", "events_write", "index_write", "cache_write"};
 
 const char *hts_run_outcome_name(hts_run_outcome outcome) {
   return (unsigned) outcome < HTS_RUN_OUTCOMES ? outcome_names[outcome]
@@ -62,7 +63,7 @@ const char *hts_run_reason_name(hts_run_reason reason) {
 static hts_run_outcome run_classify(const hts_run_end *e,
                                     hts_run_reason *reason) {
   *reason = HTS_RUN_REASON_NONE;
-  if (e->max_links || e->aborted || e->warc_lost) {
+  if (e->max_links || e->aborted || (e->warc_lost && !e->rollback)) {
     *reason = e->max_links ? HTS_RUN_REASON_MAX_LINKS
               : e->aborted ? HTS_RUN_REASON_ABORTED
                            : HTS_RUN_REASON_WARC_LOST;
@@ -84,8 +85,12 @@ static hts_run_outcome run_classify(const hts_run_end *e,
       return HTS_RUN_FAILED;
     }
   }
-  if (e->rollback)
+  if (e->rollback) {
+    /* the rollback discards this run's archive, so a loss is only a reason */
+    if (e->warc_lost)
+      *reason = HTS_RUN_REASON_WARC_LOST;
     return HTS_RUN_FAILED;
+  }
   if (e->completed)
     return HTS_RUN_COMPLETE;
   *reason = HTS_RUN_REASON_ABORTED;

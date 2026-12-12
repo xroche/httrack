@@ -96,6 +96,50 @@ static void cmdl_panic(httrackp *opt, const char *msg) {
   strcpybuff(opt->state._hts_errmsg, msg);
 }
 
+/* The --exit-outcome status of the mirror that just ended, its message set. */
+static int exit_status_of_outcome(httrackp *opt) {
+  switch ((hts_run_outcome) opt->run_outcome) {
+  case HTS_RUN_RUNNING:
+  case HTS_RUN_COMPLETE:
+  case HTS_RUN_OUTCOMES:
+    return 0;
+  case HTS_RUN_CAPPED:
+    cmdl_panic(opt, "the mirror stopped at its --max-size or --max-time cap");
+    return HTS_EXIT_CAPPED;
+  case HTS_RUN_INTERRUPTED:
+    cmdl_panic(opt, "the mirror was stopped before the end");
+    return HTS_EXIT_INTERRUPTED;
+  case HTS_RUN_FAILED:
+    cmdl_panic(opt, "nothing was mirrored, so the previous mirror is kept");
+    return HTS_EXIT_FAILED;
+  case HTS_RUN_ERROR:
+    break;
+  }
+  switch ((hts_run_reason) opt->run_reason) {
+  case HTS_RUN_REASON_CHANGES_WRITE:
+  case HTS_RUN_REASON_MANIFEST_WRITE:
+  case HTS_RUN_REASON_EVENTS_WRITE:
+  case HTS_RUN_REASON_INDEX_WRITE:
+  case HTS_RUN_REASON_CACHE_WRITE:
+    cmdl_panic(opt, "an output file could not be written, see the log file");
+    return HTS_EXIT_OUTPUT_LOST;
+  case HTS_RUN_REASON_WARC_LOST:
+    cmdl_panic(opt,
+               "the WARC archive is incomplete or missing, see the log file");
+    return HTS_EXIT_WARC_INCOMPLETE;
+  case HTS_RUN_REASON_NONE:
+  case HTS_RUN_REASON_MAX_SIZE:
+  case HTS_RUN_REASON_MAX_TIME:
+  case HTS_RUN_REASON_MAX_LINKS:
+  case HTS_RUN_REASON_ABORTED:
+  case HTS_RUN_REASON_STOPPED:
+  case HTS_RUN_REASONS:
+    break;
+  }
+  cmdl_panic(opt, "mirror aborted before completion, see the log file");
+  return HTS_EXIT_MIRROR_ABORTED;
+}
+
 /* Append s to the request in opt->state.HTbuff. Aborts on overflow. */
 static void ht_print(httrackp *opt, const char *s) {
   strcatbuff(opt->state.HTbuff, s);
@@ -3309,6 +3353,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 opt->events = glued_onoff(&com);
                 break;
 
+              case 'X': // --exit-outcome: a non-zero status per outcome
+                opt->exit_outcome = glued_onoff(&com);
+                break;
+
               case 'm': { // --mptcp: Multipath TCP where the system has it
                 int on = 1;
 
@@ -4067,6 +4115,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
       cmdl_panic(opt,
                  "the WARC archive is incomplete or missing, see the log file");
     }
+    if (exit_code == 0 && opt->exit_outcome)
+      exit_code = exit_status_of_outcome(opt);
 
     /* Not after a fault: that mirror is not resumable. */
     if (hts_load_acquire_int(&opt->state.exit_xh) == 1 &&

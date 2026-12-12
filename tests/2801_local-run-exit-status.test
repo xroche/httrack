@@ -1,0 +1,120 @@
+#!/bin/bash
+# --exit-outcome gives each hts-run.json outcome its own exit status, and
+# without it a run that did not complete still exits 0.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_run_exit.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "$root"
+links=
+for i in 0 1 2 3 4 5 6 7 8 9; do
+    head -c 4000 /dev/zero >"${root}/b${i}.bin"
+    links+="<a href=\"b${i}.bin\">b${i}</a>"
+done
+echo "<html><body>${links}</body></html>" >"${root}/index.html"
+
+mark="${tmpdir}/mark"
+release="${tmpdir}/release"
+local_server_start --root "$root" --env STOPTYPE_MARK="$mark" \
+    --env STOPTYPE_RELEASE="$release"
+
+common=(--quiet --disable-security-limits --robots=0 --timeout=30 --retries=0
+    --manifest)
+
+# outcome OUTDIR: the outcome and the reason of OUTDIR's hts-run.json.
+outcome() {
+    local rec got
+    rec=$(<"${1}/hts-run.json") || fail "${1}: no hts-run.json"
+    got=$(sed -n 's/.*"outcome":"\([a-z]*\)".*/\1/p' <<<"$rec")
+    case $rec in
+    *'"reason":"'*) got+=" $(sed -n 's/.*"reason":"\([a-z_]*\)".*/\1/p' <<<"$rec")" ;;
+    esac
+    echo "$got"
+}
+
+# check NAME RC WANT ARGS...: crawl into a fresh NAME with ARGS, once without
+# and once with --exit-outcome, which must exit RC. Without it, the run exits
+# 0 unless RC is the 3 or 4 the engine already returns.
+check() {
+    local name=$1 want_rc=$2 want=$3 plain_rc=0 rc flag
+    shift 3
+    case $want_rc in 3 | 4) plain_rc=$want_rc ;; esac
+    for flag in "" --exit-outcome; do
+        out="${tmpdir}/${name}${flag}"
+        rm -rf "$out"
+        mkdir -p "$out"
+        test -z "${setup:-}" || "$setup" "$out"
+        rc=0
+        local_crawl --log "${tmpdir}/log-${name}${flag}" "${common[@]}" \
+            ${flag:+"$flag"} -O "$out" "$@" || rc=$?
+        test "$(outcome "$out")" = "$want" ||
+            fail "${name}${flag}: the record is '$(outcome "$out")', not '${want}'"
+        if test -n "$flag"; then
+            test "$rc" -eq "$want_rc" || fail "${name}${flag} exited ${rc}, not ${want_rc}"
+        else
+            test "$rc" -eq "$plain_rc" || fail "${name} exited ${rc}, not ${plain_rc}"
+        fi
+    done
+    ok "${want}: exits ${want_rc} with --exit-outcome, ${plain_rc} without"
+}
+
+check complete 0 complete "${BASEURL}/index.html"
+check capped 5 "capped max_size" -c1 -M9000 "${BASEURL}/index.html"
+check links 3 "error max_links" '-#L5' "${BASEURL}/index.html"
+
+# a seed whose port refuses connections
+port=$("$python" -c 'import socket
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+print(s.getsockname()[1])
+s.close()' | tr -d '\r')
+check failed 7 failed "http://127.0.0.1:${port}/"
+
+# a directory stands in for the manifest the run cannot write
+lose_manifest() { mkdir -p "${1}/hts-manifest.jsonl"; }
+setup=lose_manifest
+check lost 8 "error manifest_write" "${BASEURL}/index.html"
+setup=
+
+if ! target_is_windows; then
+    check warc 4 "error warc_lost" --warc-file "${tmpdir}/no-such-dir/archive" \
+        "${BASEURL}/index.html" '-*.bin'
+
+    # A ^C while the server holds the only transfer: interrupted.
+    for flag in "" --exit-outcome; do
+        out="${tmpdir}/stopped${flag}"
+        log="${tmpdir}/log-stopped${flag}"
+        rm -f "$mark" "$release"
+        httrack "${BASEURL}/stoptype/held.bin" -O "$out" "${common[@]}" \
+            ${flag:+"$flag"} --max-time=0 -c1 >"$log" 2>&1 &
+        crawlpid=$!
+        wait_until_still_running "test -s '$mark'" \
+            "the server never got the request" "$crawlpid"
+        kill -INT "$crawlpid"
+        wait_until_still_running "grep -qE 'Exit requested|Finishing pending' '$log'" \
+            "SIGINT never reached httrack" "$crawlpid"
+        : >"$release"
+        rc=0
+        wait_bounded "$crawlpid" 30 || rc=$?
+        crawlpid=
+        want_rc=0
+        test -z "$flag" || want_rc=6
+        test "$rc" -eq "$want_rc" || fail "the stopped${flag} crawl exited ${rc}: $(<"$log")"
+        test "$(outcome "$out")" = interrupted ||
+            fail "stopped${flag}: the record is '$(outcome "$out")'"
+    done
+    ok "interrupted: exits 6 with --exit-outcome, 0 without"
+fi

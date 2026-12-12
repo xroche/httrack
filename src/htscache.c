@@ -1298,7 +1298,11 @@ void cache_init(cache_back * cache, httrackp * opt) {
         cache->zipOutput =
             (void *) hts_zipOpen_utf8(hts_logpath(opt, "hts-cache/new.zip"), 0);
 
-        if (cache->zipOutput != NULL) {
+        if (cache->zipOutput == NULL) {
+          cache->outputLost = HTS_TRUE;
+          hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
+                        "cache: could not create hts-cache/new.zip");
+        } else {
           // supprimer old.lst
           if (!keep_old && fexist_utf8(hts_logpath(opt, "hts-cache/old.lst")))
             UNLINK(hts_logpath(opt, "hts-cache/old.lst"));
@@ -1308,6 +1312,11 @@ void cache_init(cache_back * cache, httrackp * opt) {
                    hts_logpath(opt, "hts-cache/old.lst"));
           // ouvrir
           cache->lst = FOPEN(hts_logpath(opt, "hts-cache/new.lst"), "wb");
+          if (cache->lst == NULL) {
+            cache->indexLost = HTS_TRUE;
+            hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
+                          "cache: could not create hts-cache/new.lst");
+          }
           strcpybuff(opt->state.strc.path, StringBuff(opt->path_html));
           opt->state.strc.lst = cache->lst;
 
@@ -1322,7 +1331,11 @@ void cache_init(cache_back * cache, httrackp * opt) {
           /* owner-only: it lists URLs with their passwords */
           cache->txt =
               hts_fopen_private(hts_logpath(opt, "hts-cache/new.txt"), "wb");
-          if (cache->txt) {
+          if (cache->txt == NULL) {
+            cache->outputLost = HTS_TRUE;
+            hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
+                          "cache: could not create hts-cache/new.txt");
+          } else {
             fprintf(cache->txt,
                     "date\tsize'/'remotesize\tflags(request:Update,Range state:File response:Modified,Chunked,gZipped)\t");
             fprintf(cache->txt,

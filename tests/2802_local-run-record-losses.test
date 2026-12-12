@@ -1,0 +1,125 @@
+#!/bin/bash
+# hts-run.json reports a cache or index file the run could not write, keeps
+# the WARC loss of a rolled-back run, and counts only the files on disk.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_run_losses.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "$root"
+echo '<html><body><a href="a.html">a</a></body></html>' >"${root}/index.html"
+echo '<html><body>a</body></html>' >"${root}/a.html"
+
+mark="${tmpdir}/mark"
+release="${tmpdir}/release"
+local_server_start --root "$root" --env STOPTYPE_MARK="$mark" \
+    --env STOPTYPE_RELEASE="$release"
+
+common=(--quiet --disable-security-limits --robots=0 --timeout=30 --retries=0
+    --manifest)
+
+# field OUTDIR NAME: a field of OUTDIR's hts-run.json, "-" when absent.
+field() {
+    local rec
+    rec=$(<"${1}/hts-run.json") || fail "${1}: no hts-run.json"
+    case $rec in
+    *"\"${2}\":"*) sed -n "s/.*\"${2}\":\"*\([a-z_0-9]*\).*/\1/p" <<<"$rec" ;;
+    *) echo - ;;
+    esac
+}
+
+# expect OUTDIR WANT NAME...: the fields NAME... of the record are WANT.
+expect() {
+    local out=$1 want=$2 got="" name
+    shift 2
+    for name in "$@"; do
+        got+="${got:+ }$(field "$out" "$name")"
+    done
+    test "$got" = "$want" ||
+        fail "${out}: $* is '${got}', not '${want}': $(<"${out}/hts-run.json")"
+}
+
+# A cache file the run cannot create, as a directory stands in for it.
+for lost in new.lst:index_write new.txt:cache_write new.zip:cache_write; do
+    file=${lost%%:*}
+    out="${tmpdir}/open-${file}"
+    mkdir -p "${out}/hts-cache/${file}"
+    rc=0
+    local_crawl --log "${tmpdir}/log-open-${file}" "${common[@]}" -O "$out" \
+        "${BASEURL}/index.html" || rc=$?
+    test "$rc" -eq 0 || fail "the ${file} crawl exited ${rc}"
+    expect "$out" "error ${lost#*:}" outcome reason
+done
+rc=0
+local_crawl --log "${tmpdir}/log-open-exit" "${common[@]}" --exit-outcome \
+    -O "${tmpdir}/open-new.lst" "${BASEURL}/index.html" || rc=$?
+test "$rc" -eq 8 || fail "--exit-outcome on a lost new.lst exited ${rc}, not 8"
+ok "a cache file the run cannot create is an error"
+
+# A cache file the disk refuses to write. The sandbox would refuse /dev/full.
+if test -c /dev/full && test -w /dev/full && ! target_is_windows; then
+    for lost in new.lst:index_write new.txt:cache_write; do
+        file=${lost%%:*}
+        out="${tmpdir}/full-${file}"
+        mkdir -p "${out}/hts-cache"
+        ln -s /dev/full "${out}/hts-cache/${file}"
+        local_crawl --log "${tmpdir}/log-full-${file}" "${common[@]}" \
+            --sandbox=0 -O "$out" "${BASEURL}/index.html" ||
+            fail "the full ${file} crawl exited $?"
+        expect "$out" "error ${lost#*:}" outcome reason
+    done
+    ok "a cache file the disk refuses is an error"
+else
+    echo "no writable /dev/full: the write-failure leg is skipped"
+fi
+
+# A WARC archive that cannot be created, then a rollback as the seed is a
+# 404: the loss stays the reason, and the exit status stays 0.
+out="${tmpdir}/warc"
+rc=0
+local_crawl --log "${tmpdir}/log-warc" "${common[@]}" \
+    --warc-file "${tmpdir}/no-such-dir/archive" -O "$out" \
+    "${BASEURL}/no-such-page.html" || rc=$?
+test "$rc" -eq 0 || fail "the rolled-back WARC crawl exited ${rc}"
+expect "$out" "failed warc_lost 0" outcome reason files
+ok "a rollback keeps the WARC loss as its reason"
+
+# A stop while the server holds the page: a page never saved is not counted,
+# and a file already on disk is.
+if ! target_is_windows; then
+    for held in held.html:0 held.bin:1; do
+        name=${held%%:*}
+        out="${tmpdir}/term-${name}"
+        log="${tmpdir}/log-term-${name}"
+        rm -f "$mark" "$release"
+        httrack "${BASEURL}/stoptype/${name}" -O "$out" "${common[@]}" \
+            --max-time=0 -c1 >"$log" 2>&1 &
+        crawlpid=$!
+        wait_until_still_running "test -s '$mark'" \
+            "the server never got the request" "$crawlpid"
+        kill -TERM "$crawlpid"
+        wait_until_still_running "grep -qE 'Exit requested|Finishing pending' '$log'" \
+            "SIGTERM never reached httrack" "$crawlpid"
+        : >"$release"
+        rc=0
+        wait_bounded "$crawlpid" 30 || rc=$?
+        crawlpid=
+        test "$rc" -eq 0 || fail "the ${name} crawl exited ${rc}: $(<"$log")"
+        saved=0
+        test ! -e "${out}/127.0.0.1_${SRV_PORT}/stoptype/${name}" || saved=1
+        test "$saved" -eq "${held#*:}" || fail "${name}: saved is ${saved}"
+        expect "$out" "$saved" files
+    done
+    ok "a stopped run counts the files on disk"
+fi

@@ -4053,9 +4053,12 @@ class Handler(SimpleHTTPRequestHandler):
         deadline = time.monotonic() + 30
         while not os.path.exists(release) and time.monotonic() < deadline:
             time.sleep(0.05)
-        body = b"0123456789abcdef"
+        html = self.path.endswith(".html")
+        body = b"<html>held</html>" if html else b"0123456789abcdef"
         self.send_response(200)
-        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header(
+            "Content-Type", "text/html" if html else "application/octet-stream"
+        )
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         if self.command == "HEAD":
@@ -5424,6 +5427,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/canceltwo/long.bin": route_trickle_page,
         "/canceltwo/short.bin": route_short_trickle,
         "/stoptype/held.bin": route_stoptype_held,
+        "/stoptype/held.html": route_stoptype_held,
         "/runslow/index.html": route_runslow_index,
         "/runslow/s0.bin": route_runslow_bin,
         "/runslow/s1.bin": route_runslow_bin,

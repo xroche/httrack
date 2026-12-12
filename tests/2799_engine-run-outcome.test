@@ -32,10 +32,16 @@ check 'failed stopped' stopped rollback
 check 'failed max_size' stopped cap=size rollback
 check 'failed max_time' stopped cap=time rollback
 check 'failed none' cap=time rollback
+# the rollback discards this run's archive, so its loss is only the reason
+check 'failed warc_lost' warc_lost rollback
+check 'failed max_size' warc_lost stopped cap=size rollback
+check 'error aborted' aborted warc_lost rollback
 # a lost output turns a finished run into an error, and keeps a worse verdict
 check 'error changes_write' completed lost=changes
 check 'error manifest_write' stopped cap=size lost=manifest
 check 'error events_write' stopped lost=events
+check 'error index_write' completed lost=index
+check 'error cache_write' stopped lost=cache
 check 'error aborted' aborted lost=changes
 check 'failed none' rollback lost=manifest
 

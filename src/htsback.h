@@ -141,10 +141,13 @@ HTS_CHECK_RESULT hts_boolean back_busy_consistent(const struct_back *sback,
 HTS_CHECK_RESULT int back_searchlive(httrackp *opt, struct_back *sback,
                                      const char *search_addr);
 void back_clean(httrackp *opt, cache_back *cache, struct_back *sback);
+/* lien_back.finalized of a slot back_finalize() counted in the totals */
+#define BACK_FINALIZED_COUNTED 2
 /* Write a --manifest line for each slot and set-aside transfer still held after
    the last back_clean(), such as a transfer a cap cut short, and leave each
-   cut transfer out of --changes. Crawl thread only. Frees no slot. */
-void back_manifest_leftovers(httrackp *opt, struct_back *sback);
+   cut transfer out of --changes. Take a page still in memory, so never saved,
+   back out of the totals. Crawl thread only. Frees no slot. */
+void back_record_leftovers(httrackp *opt, struct_back *sback);
 /* Mark r failed because the run is stopping, with the cap or the user as its
    message. The status is fatal, so no retry follows. */
 void back_mark_stopped(const httrackp *opt, htsblk *r);

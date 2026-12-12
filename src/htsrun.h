@@ -71,6 +71,8 @@ typedef enum hts_run_reason {
   HTS_RUN_REASON_CHANGES_WRITE,  /* hts-changes.json could not be written */
   HTS_RUN_REASON_MANIFEST_WRITE, /* hts-manifest.jsonl could not be written */
   HTS_RUN_REASON_EVENTS_WRITE,   /* hts-events.jsonl could not be written */
+  HTS_RUN_REASON_INDEX_WRITE,    /* hts-cache/new.lst could not be written */
+  HTS_RUN_REASON_CACHE_WRITE,    /* hts-cache/new.zip or new.txt could not be */
   HTS_RUN_REASONS
 } hts_run_reason;
 
@@ -78,7 +80,7 @@ typedef enum hts_run_reason {
 typedef struct hts_run_end {
   hts_boolean aborted;          /* a bailout, a worker fault, or exit_xh -1 */
   hts_boolean max_links;        /* -#L gave up */
-  hts_boolean warc_lost;        /* warc_lost_opt() */
+  hts_boolean warc_lost;        /* warc_lost_opt(), or warc_abort_opt() */
   hts_boolean stopped;          /* a stop or an exit request */
   hts_mirror_limit cap_reached; /* back_stop_cap() */
   hts_boolean rollback;  /* nothing came in, so the run was rolled back */

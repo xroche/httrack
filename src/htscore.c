@@ -86,10 +86,39 @@ static void back_fill(struct_back *sback, httrackp *opt, cache_back *cache,
 static void cache_zip_close(httrackp *opt, cache_back *cache,
                             const char *comment) {
   if (cache->zipOutput != NULL) {
-    if (zipClose(cache->zipOutput, comment) != ZIP_OK)
+    if (zipClose(cache->zipOutput, comment) != ZIP_OK) {
+      cache->outputLost = HTS_TRUE;
       hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
                     "cache: could not write hts-cache/new.zip");
+    }
     cache->zipOutput = NULL;
+  }
+}
+
+/* Close *fp, if open. Did every write to it reach the file? */
+static hts_boolean cache_file_close(httrackp *opt, FILE **fp,
+                                    const char *name) {
+  hts_boolean ok;
+
+  if (*fp == NULL)
+    return HTS_TRUE;
+  ok = !ferror(*fp);
+  if (fclose(*fp) != 0)
+    ok = HTS_FALSE;
+  *fp = NULL;
+  if (!ok)
+    hts_log_print(opt, LOG_ERROR, "cache: could not write %s", name);
+  return ok;
+}
+
+/* Close hts-cache/new.lst and new.txt, noting a failed write. */
+static void cache_lists_close(httrackp *opt, cache_back *cache) {
+  if (!cache_file_close(opt, &cache->txt, "hts-cache/new.txt"))
+    cache->outputLost = HTS_TRUE;
+  if (cache->lst != NULL) {
+    opt->state.strc.lst = NULL;
+    if (!cache_file_close(opt, &cache->lst, "hts-cache/new.lst"))
+      cache->indexLost = HTS_TRUE;
   }
 }
 
@@ -129,14 +158,7 @@ RUN_CALLBACK0(opt, end); \
       unzClose(cache.zipInput);                                                \
       cache.zipInput = NULL;                                                   \
     }                                                                          \
-    if (cache.lst) {                                                           \
-      fclose(cache.lst);                                                       \
-      cache.lst = opt->state.strc.lst = NULL;                                  \
-    }                                                                          \
-    if (cache.txt) {                                                           \
-      fclose(cache.txt);                                                       \
-      cache.txt = NULL;                                                        \
-    }                                                                          \
+    cache_lists_close(opt, &cache);                                            \
     if (opt->log != NULL)                                                      \
       fflush(opt->log);                                                        \
     if (makestat_fp) {                                                         \
@@ -1708,12 +1730,14 @@ static void mirror_run_end(httrackp *opt, hts_boolean begun,
   e.aborted = e.aborted || hts_worker_faulted() ||
               hts_load_acquire_int(&opt->state.exit_xh) == -1;
   e.max_links = opt->maxlinks_reached;
-  e.warc_lost = warc_lost_opt(opt);
+  e.warc_lost = e.warc_lost || warc_lost_opt(opt);
   e.cap_reached = back_stop_cap(opt);
   rec.refused = hts_events_refusals(opt);
   if (!hts_events_finish(opt) && e.lost == HTS_RUN_REASON_NONE)
     e.lost = HTS_RUN_REASON_EVENTS_WRITE;
   rec.outcome = hts_run_classify(&e, &rec.reason);
+  opt->run_outcome = rec.outcome;
+  opt->run_reason = rec.reason;
   if (!begun)
     return;
   rec.start = (time_t) HTS_STAT.stat_timestart;
@@ -1800,6 +1824,8 @@ static void mirror_run_reset(httrackp *opt) {
   opt->conn_ipv6 = 0;
   opt->upper_links_refused = HTS_FALSE;
   opt->maxlinks_reached = HTS_FALSE;
+  opt->run_outcome = HTS_RUN_RUNNING;
+  opt->run_reason = HTS_RUN_REASON_NONE;
   /* left over from a previous run */
   hts_addurl_free(hts_addfilter_take(opt));
   hts_addurl_free(hts_setfilters_take(opt));
@@ -1958,6 +1984,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   hts_run_reason lost = HTS_RUN_REASON_NONE; // an output that failed
   hts_boolean stopped = HTS_FALSE;   // a stop or an exit request ended the loop
   hts_boolean run_begun = HTS_FALSE; // hts-run.json says running
+  hts_boolean listed;                // hts-cache/new.lst was open
+  hts_boolean warc_lost = HTS_FALSE; // the rollback discarded a lost archive
 
   //
   int numero_passe = 0;         // deux passes pour html puis images
@@ -2447,7 +2475,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
   /* A cap can end the loop just after a transfer finished, so finalize it. */
   back_clean(opt, &cache, sback);
-  back_manifest_leftovers(opt, sback);
+  back_record_leftovers(opt, sback);
 
   /* Once more, for a worker that faulted after the loop's last check: the
      verdict below and the exit status both read exit_xh. */
@@ -2488,7 +2516,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
                   "No data seems to have been transferred during this session! "
                   ": restoring previous one!");
     /* this run replaces nothing, so its archive must not be committed */
-    warc_abort_opt(opt);
+    warc_lost = warc_abort_opt(opt);
     changes_partial = HTS_FALSE;
     /* 2 exits 0, so it must not overwrite an earlier abort, such as a crash on
        the first fetch. */
@@ -2499,15 +2527,10 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     rollback = HTS_TRUE;
     goto cleanup;
   }
-  // info text  
-  if (cache.txt) {
-    fclose(cache.txt);
-    cache.txt = NULL;
-  }
+  listed = cache.lst != NULL;
+  cache_lists_close(opt, &cache);
   // purger!
-  if (cache.lst) {
-    fclose(cache.lst);
-    cache.lst = opt->state.strc.lst = NULL;
+  if (listed) {
     /* old.lst minus new.lst is the set of files the previous mirror had and
        this one does not. --changes reports it; only --purge-old acts on it.
        For a stopped mirror it is mostly what the run never got to. */
@@ -2536,6 +2559,9 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
   if (opt->log != NULL)
     mirror_log_summary(opt, aborted, &cache);
+  else /* before hts-run.json, which reports a failed close */
+    cache_zip_close(opt, &cache,
+                    "Created by HTTrack Website Copier/" HTTRACK_VERSION);
 
   // ending
   usercommand(opt, 0, NULL, NULL, NULL, NULL);
@@ -2563,7 +2589,13 @@ cleanup:
   }
   if (!hts_manifest_close_opt(opt) && lost == HTS_RUN_REASON_NONE)
     lost = HTS_RUN_REASON_MANIFEST_WRITE;
+  /* the summary closed new.zip, and the purge new.lst and new.txt */
+  if (lost == HTS_RUN_REASON_NONE && cache.indexLost)
+    lost = HTS_RUN_REASON_INDEX_WRITE;
+  if (lost == HTS_RUN_REASON_NONE && cache.outputLost)
+    lost = HTS_RUN_REASON_CACHE_WRITE;
   const hts_run_end run_end = {.aborted = retcode < 0,
+                               .warc_lost = warc_lost,
                                .stopped = stopped,
                                .rollback = rollback,
                                .completed = completed,
