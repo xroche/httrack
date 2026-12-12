@@ -40,6 +40,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsio.h"
 #include "htslib.h"
 #include "htssafe.h"
+#include "htsthread.h"
 #include "htstools.h"
 #include "htswarc.h"
 #include "httrack-library.h"
@@ -59,14 +60,18 @@ typedef struct hts_manifest {
   hts_boolean failed; /* a write failed, so stop trying */
   coucal written;     /* URLs given a line, so a duplicate link gets none */
   coucal held;        /* lines a later entry may replace, by URL */
-  coucal kept;        /* manifest_kept by URL: copies kept after an error */
+  coucal kept;        /* kept_answer by URL: copies kept after an error */
+  coucal listed;      /* save names this run put in the mirror */
 } hts_manifest;
 
+/* FTP threads write `listed`, so it and the state's lifetime take this lock. */
+static htsmutex manifest_mutex = HTSMUTEX_INIT;
+
 /* What the server answered for a copy kept from the previous run. */
-typedef struct manifest_kept {
+typedef struct kept_answer {
   int status;
   char msg[80];
-} manifest_kept;
+} kept_answer;
 
 void hts_manifest_line(const hts_manifest_entry *e, String *out) {
   const hts_boolean has_path = e->path != NULL && e->path[0] != '\0';
@@ -255,7 +260,11 @@ static hts_manifest *manifest_state(httrackp *opt) {
     m->kept = coucal_new(0);
     coucal_set_name(m->kept, "manifest_kept");
     coucal_value_is_malloc(m->kept, 1);
+    m->listed = coucal_new(0);
+    coucal_set_name(m->listed, "manifest_listed");
+    hts_mutexlock(&manifest_mutex);
     opt->manifest_state = m;
+    hts_mutexrelease(&manifest_mutex);
   }
   return m;
 }
@@ -319,14 +328,13 @@ static void describe_file(httrackp *opt, const char *path, const htsblk *r,
   }
 }
 
-/* Point e->location at the absolute form of `location`, a Location header
-   answered for adr/fil. */
+/* Set e->location to the absolute form of a Location header. */
 static void set_location(hts_manifest_entry *e, const char *location,
                          const char *adr, const char *fil,
                          manifest_strings *str) {
   lien_adrfil BIGSTK af;
 
-  if (location == NULL || location[0] == '\0')
+  if (location == NULL)
     return;
   if (ident_url_relatif(location, adr, fil, &af) >= 0) {
     hts_link_url_nologin(af.adr, af.fil, HTS_BUF(str->location));
@@ -336,14 +344,14 @@ static void set_location(hts_manifest_entry *e, const char *location,
   }
 }
 
-/* Point e->referrer at the URL of link `index`, if it is a page. */
-static void set_referrer(httrackp *opt, hts_manifest_entry *e, int index,
+/* Point e->referrer at the URL of link `parent`, if it is a page. */
+static void set_referrer(httrackp *opt, hts_manifest_entry *e, int parent,
                          manifest_strings *str) {
-  const lien_url *const parent =
-      index > 0 && index < opt->lien_tot ? heap_at(opt, index) : NULL;
+  const lien_url *const link =
+      parent > 0 && parent < opt->lien_tot ? heap_at(opt, parent) : NULL;
 
-  if (parent != NULL && parent->adr != NULL && parent->fil != NULL) {
-    hts_link_url_nologin(parent->adr, parent->fil, HTS_BUF(str->referrer));
+  if (link != NULL && link->adr != NULL && link->fil != NULL) {
+    hts_link_url_nologin(link->adr, link->fil, HTS_BUF(str->referrer));
     e->referrer = str->referrer;
   }
 }
@@ -370,7 +378,7 @@ void hts_manifest_start(httrackp *opt) {
 void hts_manifest_kept(httrackp *opt, const char *adr, const char *fil,
                        int status, const char *msg) {
   char BIGSTK url[HTS_URLMAXSIZE * 2];
-  manifest_kept *k;
+  kept_answer *k;
 
   if (!opt->manifest)
     return;
@@ -383,8 +391,20 @@ void hts_manifest_kept(httrackp *opt, const char *adr, const char *fil,
   coucal_write_pvoid(manifest_state(opt)->kept, url, k);
 }
 
-void hts_manifest_hop(httrackp *opt, int ptr, const char *adr, const char *fil,
-                      const htsblk *r, const char *moved_adr,
+void hts_manifest_listed(httrackp *opt, const char *save) {
+  hts_manifest *m;
+
+  if (!opt->manifest || save == NULL || save[0] == '\0')
+    return;
+  hts_mutexlock(&manifest_mutex);
+  m = (hts_manifest *) opt->manifest_state;
+  if (m != NULL)
+    coucal_write(m->listed, save, 0);
+  hts_mutexrelease(&manifest_mutex);
+}
+
+void hts_manifest_hop(httrackp *opt, int parent, const char *adr,
+                      const char *fil, const htsblk *r, const char *moved_adr,
                       const char *moved_fil) {
   hts_manifest *m;
   hts_manifest_entry e;
@@ -404,24 +424,28 @@ void hts_manifest_hop(httrackp *opt, int ptr, const char *adr, const char *fil,
   e.error = r->msg;
   hts_link_url_nologin(moved_adr, moved_fil, HTS_BUF(str.location));
   e.location = str.location;
-  set_referrer(opt, &e, ptr, &str);
+  set_referrer(opt, &e, parent, &str);
   e.time = time(NULL);
   manifest_put(opt, m, &e);
 }
 
-/* Does link `index` own the file at its save name? A followed redirect hands
-   the name to its target. */
-static hts_boolean owns_save_name(httrackp *opt, int index,
+/* Did this run save the file of link `index`? A redirect hands the name on. */
+static hts_boolean owns_save_name(httrackp *opt, hts_manifest *m, int index,
                                   const lien_url *link) {
-  return link->sav[0] != '\0' &&
-         hash_read(opt->hash, link->sav, NULL, HASH_STRUCT_FILENAME) == index &&
-         fexist_utf8(link->sav);
+  hts_boolean listed;
+
+  if (hash_read(opt->hash, link->sav, NULL, HASH_STRUCT_FILENAME) != index)
+    return HTS_FALSE;
+  hts_mutexlock(&manifest_mutex);
+  listed = coucal_exists(m->listed, link->sav) ? HTS_TRUE : HTS_FALSE;
+  hts_mutexrelease(&manifest_mutex);
+  return listed && fexist_utf8(link->sav);
 }
 
 void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
                          hts_boolean cancelled) {
   const lien_url *link;
-  const manifest_kept *kept;
+  const kept_answer *kept;
   int last;
   hts_boolean superseded;
   hts_manifest *m;
@@ -455,23 +479,25 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
   /* a forced cache reuse asked the server nothing */
   e.unchanged = r->notmodified && !r->warc_forced_notmodified;
   e.time = time(NULL);
-  kept = (const manifest_kept *) coucal_get_pvoid(m->kept, str.url);
+  kept = (const kept_answer *) coucal_get_pvoid(m->kept, str.url);
   if (cancelled) {
     e.error = r->msg[0] != '\0' ? r->msg : "cancelled";
-  } else if (kept != NULL && !superseded) {
+  } else if (kept != NULL) {
     /* the update failed, so the copy on disk is the previous run's */
     e.status = kept->status;
     e.error = kept->msg;
     e.kept = HTS_TRUE;
-    if (owns_save_name(opt, index, link))
+    if (owns_save_name(opt, m, index, link))
       describe_file(opt, link->sav, r, &e, &str);
   } else if (!HTTP_IS_OK(r->statuscode)) {
     e.error = r->msg;
     set_location(&e, r->location, link->adr, link->fil, &str);
     /* an error page or a moved page saved in place of the answer */
-    if (statuscode_is_http(r->statuscode) && owns_save_name(opt, index, link))
+    if (statuscode_is_http(r->statuscode) &&
+        owns_save_name(opt, m, index, link))
       describe_file(opt, link->sav, r, &e, &str);
   } else if (link->sav[0] != '\0' && fexist_utf8(link->sav)) {
+    /* a success just saved this link's own answer at its name */
     describe_file(opt, link->sav, r, &e, &str);
   }
   /* a sitemap is its own parent */
@@ -513,6 +539,9 @@ void hts_manifest_close_opt(httrackp *opt) {
   coucal_delete(&m->written);
   coucal_delete(&m->held);
   coucal_delete(&m->kept);
+  hts_mutexlock(&manifest_mutex);
+  coucal_delete(&m->listed);
   freet(m);
   opt->manifest_state = NULL;
+  hts_mutexrelease(&manifest_mutex);
 }

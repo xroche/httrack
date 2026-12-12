@@ -78,8 +78,7 @@ void hts_changes_html(httrackp *opt, cache_back *cache, const htsblk *r,
    not gone. */
 void hts_changes_dropped(httrackp *opt, const char *file, hts_boolean kept);
 
-/* Record that the update of the local file `save` (an absolute path) failed
-   with an error, and that its previous copy was kept. */
+/* The update of `save` (absolute path) failed, so its old copy was kept. */
 void hts_changes_stale(httrackp *opt, const char *save);
 
 /* Record that the previous mirror's index listed `file`. */

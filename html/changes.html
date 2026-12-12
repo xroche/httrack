@@ -115,7 +115,8 @@ compare against and fall back to the transfer signal.
 
 <ul>
 <li><tt>schema</tt>: format version, currently <tt>1</tt>. It is bumped only
-on an incompatible change; new fields may appear without one.</li>
+on an incompatible change; new fields may appear without one. So a reader must
+accept keys it does not know, and a new list holds files the others do not.</li>
 <li><tt>generator</tt>: the HTTrack build that wrote the file.</li>
 <li><tt>date</tt>: when the report was written, UTC, <tt>YYYY-MM-DDThh:mm:ssZ</tt>.</li>
 <li><tt>first_crawl</tt>: true when no index of a previous mirror
@@ -200,10 +201,11 @@ not again.</li>
 MIME type, say) is reported as <tt>new</tt> under its new name; the old name is
 reported as <tt>gone</tt> only if the file is still on disk. The two entries are
 not paired.</li>
-<li>A resource this run tried and failed to transfer, with no answer from the
-server, also drops out of the mirror's index, but its previous copy is untouched,
-so it is reported <tt>unchanged</tt>. Under <tt>--purge-old</tt> that copy is deleted anyway, and
-the report says <tt>gone</tt> to match.</li>
+<li>A resource this run tried and failed to transfer keeps its previous copy.
+When the server answered with an error, such as a 404, the file is reported
+<tt>stale</tt>. When no answer came, it is reported <tt>unchanged</tt>; if it
+also dropped out of the mirror's index, <tt>--purge-old</tt> deletes that copy
+anyway, and the report says <tt>gone</tt> to match.</li>
 <li>A run that transfers no data at all is rolled back: HTTrack restores the
 previous cache generation and leaves the previous report in place, so a lost
 connection does not overwrite a good report with an empty one.</li>

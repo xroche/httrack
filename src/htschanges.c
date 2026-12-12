@@ -87,24 +87,6 @@ struct hts_changes {
 /* Accumulator                                                   */
 /* ------------------------------------------------------------ */
 
-static hts_changes *changes_new(void) {
-  hts_changes *changes = calloct(1, sizeof(*changes));
-
-  if (changes == NULL)
-    return NULL;
-  changes->index = coucal_new(0);
-  changes->stale = coucal_new(0);
-  if (changes->index == NULL || changes->stale == NULL) {
-    if (changes->index != NULL)
-      coucal_delete(&changes->index);
-    if (changes->stale != NULL)
-      coucal_delete(&changes->stale);
-    freet(changes);
-    return NULL;
-  }
-  return changes;
-}
-
 static void changes_free(hts_changes **pchanges) {
   hts_changes *changes = *pchanges;
   size_t i;
@@ -122,6 +104,18 @@ static void changes_free(hts_changes **pchanges) {
     coucal_delete(&changes->stale);
   freet(changes);
   *pchanges = NULL;
+}
+
+static hts_changes *changes_new(void) {
+  hts_changes *changes = calloct(1, sizeof(*changes));
+
+  if (changes == NULL)
+    return NULL;
+  changes->index = coucal_new(0);
+  changes->stale = coucal_new(0);
+  if (changes->index == NULL || changes->stale == NULL)
+    changes_free(&changes);
+  return changes;
 }
 
 /* Slot of `file`, or -1 when it has not been recorded. */
@@ -219,6 +213,11 @@ hts_change_bucket hts_changes_classify(hts_boolean rewritten,
    every entry point below, report and teardown included, takes this lock. */
 static htsmutex changes_mutex = HTSMUTEX_INIT;
 
+/* Store in `file` the mirror-relative key of the absolute save name `save`. */
+static void changes_key(httrackp *opt, const char *save, hts_buf file) {
+  hts_savename_listed(StringBuff(opt->path_html), save, file);
+}
+
 /* The live accumulator, created on first use; NULL when --changes is off or
    the report is already written. Call under the lock. */
 static hts_changes *changes_get(httrackp *opt) {
@@ -253,7 +252,7 @@ void hts_changes_notify(httrackp *opt, const char *adr, const char *fil,
       (!strnotempty(adr) && !strnotempty(fil)))
     return;
 
-  hts_savename_listed(StringBuff(opt->path_html), save, HTS_BUF(file));
+  changes_key(opt, save, HTS_BUF(file));
 
   hts_mutexlock(&changes_mutex);
   changes = changes_get(opt);
@@ -333,7 +332,7 @@ void hts_changes_html(httrackp *opt, cache_back *cache, const htsblk *r,
   changes = changes_get(opt);
   /* file_notify() records the entry; this call only refines it. */
   if (changes != NULL) {
-    hts_savename_listed(StringBuff(opt->path_html), save, HTS_BUF(file));
+    changes_key(opt, save, HTS_BUF(file));
     slot = changes_find(changes, file);
     if (slot >= 0) {
       changes_entry *const entry = &TypedArrayNth(changes->entries, slot);
@@ -364,7 +363,8 @@ void hts_changes_dropped(httrackp *opt, const char *file, hts_boolean kept) {
 
       entry->url = strdupt("");
       entry->listed_prev = HTS_TRUE;
-      /* A kept file leaves rewritten clear, which resolves to unchanged. */
+      /* A copy kept with no answer resolves to unchanged; an error answer
+         marked it stale first (hts_changes_stale). */
       if (!kept)
         entry->bucket = HTS_CHANGE_GONE;
     }
@@ -378,7 +378,7 @@ void hts_changes_stale(httrackp *opt, const char *save) {
 
   if (!opt->changes || save == NULL || !strnotempty(save))
     return;
-  hts_savename_listed(StringBuff(opt->path_html), save, HTS_BUF(file));
+  changes_key(opt, save, HTS_BUF(file));
   hts_mutexlock(&changes_mutex);
   changes = changes_get(opt);
   if (changes != NULL)

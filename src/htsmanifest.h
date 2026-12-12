@@ -81,10 +81,14 @@ void hts_manifest_start(httrackp *opt);
 void hts_manifest_kept(httrackp *opt, const char *adr, const char *fil,
                        int status, const char *msg);
 
+/* Note that this run put the file `save` (an absolute path) in the mirror.
+   Safe from any thread. */
+void hts_manifest_listed(httrackp *opt, const char *save);
+
 /* Append the line for adr/fil, a redirect `r` that a type check followed to
-   moved_adr/moved_fil while page `ptr` was parsed. Crawl thread only. */
-void hts_manifest_hop(httrackp *opt, int ptr, const char *adr, const char *fil,
-                      const htsblk *r, const char *moved_adr,
+   moved_adr/moved_fil while page `parent` was parsed. Crawl thread only. */
+void hts_manifest_hop(httrackp *opt, int parent, const char *adr,
+                      const char *fil, const htsblk *r, const char *moved_adr,
                       const char *moved_fil);
 
 /* Close the manifest. Safe to call twice, or when none was opened. */

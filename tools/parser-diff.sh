@@ -264,7 +264,7 @@ d = json.load(open(sys.argv[1]))
 for k in ("schema", "first_crawl", "partial", "purged"):
     print("header", k, d.get(k))
 print("header counts", json.dumps(d.get("counts", {}), sort_keys=True))
-for state in ("new", "changed", "unchanged", "gone"):
+for state in ("new", "changed", "unchanged", "gone", "stale"):
     rows = d.get(state) or []
     for e in sorted(rows, key=lambda e: (e.get("url", ""), e.get("file", ""))):
         print("entry", state, e.get("url"), e.get("file"), e.get("size"))
