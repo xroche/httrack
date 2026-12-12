@@ -513,7 +513,9 @@ documented in <a href="changes.html">the change report specification</a>.</small
 <small>Writes <tt>hts-manifest.jsonl</tt>, one JSON line per fetched file with its
 URL, local path, status, type, size, SHA-256 and title, and
 <tt>hts-events.jsonl</tt>, one JSON line per refused URL with the reason and the
-filter that refused it. Both formats are documented in
+filter that refused it. Either option also writes <tt>hts-run.json</tt>, which says
+whether the run completed, met a cap, was stopped or failed. The formats are
+documented in
 <a href="output.html">the manifest and events specification</a>.</small></p>
 
 <h4>Pages you can hand to someone as one file</h4>

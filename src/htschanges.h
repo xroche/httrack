@@ -88,6 +88,9 @@ void hts_changes_indexed(httrackp *opt);
    into `out` (replaced). Exposed for the self-tests. */
 void hts_changes_report(httrackp *opt, String *out);
 
+/* Mark the report partial, for a run that stopped before its end. */
+void hts_changes_partial(httrackp *opt);
+
 /* Write the report and log a summary. Idempotent, and a late notify is
    dropped. */
 void hts_changes_close_opt(httrackp *opt);

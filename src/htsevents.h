@@ -107,6 +107,9 @@ void hts_events_summary(hts_events *ev, String *line);
 void hts_events_refused(httrackp *opt, int found_on, const char *adr,
                         const char *fil, hts_refusal why, const char *rule);
 
+/* Every refusal this run counted, or -1 without --events. */
+HTS_CHECK_RESULT LLint hts_events_refusals(const httrackp *opt);
+
 /* Write the summary and close the file. Does nothing without --events. */
 void hts_events_finish(httrackp *opt);
 

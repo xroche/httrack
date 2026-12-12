@@ -246,6 +246,9 @@ LLint back_transferred(LLint add, struct_back * sback);
 /* Enforce -M/-E quotas: smooth-stops when reached; returns 0 once the -M cap
    or -E deadline overruns its grace period (callers must stop waiting). */
 int back_checkmirror(httrackp * opt);
+/* Has the run received the -M bytes, or spent the -E seconds? */
+HTS_CHECK_RESULT hts_boolean back_maxsize_reached(const httrackp *opt);
+HTS_CHECK_RESULT hts_boolean back_maxtime_reached(const httrackp *opt);
 /* Give up the mirror after a worker thread faulted. Call it from the crawl
    thread. Idempotent. */
 void back_check_worker_fault(httrackp *opt);

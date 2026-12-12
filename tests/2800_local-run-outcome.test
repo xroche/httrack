@@ -1,0 +1,165 @@
+#!/bin/bash
+# hts-run.json says how a run ended, and a stopped run still writes a partial
+# hts-changes.json.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_run_outcome.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "$root"
+links=
+for i in 0 1 2 3 4 5 6 7 8 9; do
+    head -c 4000 /dev/zero >"${root}/b${i}.bin"
+    links+="<a href=\"b${i}.bin\">b${i}</a>"
+done
+echo "<html><body>${links}</body></html>" >"${root}/index.html"
+
+mark="${tmpdir}/mark"
+release="${tmpdir}/release"
+local_server_start --root "$root" --env STOPTYPE_MARK="$mark" \
+    --env STOPTYPE_RELEASE="$release"
+
+common=(--quiet --disable-security-limits --robots=0 --timeout=30 --retries=0)
+
+# run_json OUTDIR FIELD...: print the FIELDs of OUTDIR's hts-run.json, "-" for
+# an absent one.
+run_json() {
+    local out=$1
+    shift
+    test -s "${out}/hts-run.json" || fail "${out}: no hts-run.json"
+    "$python" - "$(nativepath "${out}/hts-run.json")" "$@" <<'EOF' | tr -d '\r'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as fp:
+    text = fp.read()
+assert text.count("\n") == 1 and text.endswith("\n"), "not one line"
+rec = json.loads(text)
+print(" ".join(str(rec.get(k, "-")) for k in sys.argv[2:]))
+EOF
+}
+
+# expect_run OUTDIR WANT FIELD...
+expect_run() {
+    local out=$1 want=$2 got
+    shift 2
+    got=$(run_json "$out" "$@") || fail "${out}: unreadable hts-run.json"
+    test "$got" = "$want" ||
+        fail "${out}: $* is '${got}', not '${want}': $(<"${out}/hts-run.json")"
+}
+
+# Control: neither --manifest nor --events, no record.
+out="${tmpdir}/plain"
+local_crawl --log "${tmpdir}/log-plain" "${common[@]}" -O "$out" "${BASEURL}/index.html"
+test ! -e "${out}/hts-run.json" || fail "hts-run.json written without --manifest"
+ok "no record without --manifest or --events"
+
+# A complete run, with its totals. refused is counted only under --events.
+out="${tmpdir}/full"
+local_crawl --log "${tmpdir}/log-full" "${common[@]}" --manifest --events \
+    --changes -O "$out" "${BASEURL}/index.html" ||
+    fail "the complete crawl exited $?"
+expect_run "$out" "1 complete - 11 0 0" v outcome cap saved errors refused
+received=$(run_json "$out" bytes_received)
+test "$received" -gt 40000 || fail "bytes_received is ${received}"
+"$python" - "$(nativepath "${out}/hts-run.json")" <<'EOF' ||
+import json
+import sys
+
+rec = json.load(open(sys.argv[1], encoding="utf-8"))
+assert rec["start"] <= rec["end"], rec
+assert rec["bytes_written"] >= 40000, rec
+EOF
+    fail "bad times or bytes: $(<"${out}/hts-run.json")"
+grep -q '"partial": false' "${out}/hts-changes.json" ||
+    fail "complete run: $(<"${out}/hts-changes.json")"
+out="${tmpdir}/manifest-only"
+local_crawl --log "${tmpdir}/log-mo" "${common[@]}" --manifest -O "$out" \
+    "${BASEURL}/index.html"
+expect_run "$out" "complete -" outcome refused
+ok "a complete run says complete, with its totals"
+
+# Update the same mirror under -M: the run is capped, and its change report is
+# written, marked partial, and still compares against the previous index.
+"$python" -c 'import os, sys, time
+t = time.time() + 3600
+for p in sys.argv[1:]:
+    with open(p, "wb") as fp:
+        fp.write(b"x" * 4000)
+    os.utime(p, (t, t))' "${root}"/b*.bin
+out="${tmpdir}/full"
+mv "${out}/hts-changes.json" "${tmpdir}/changes-before.json"
+local_crawl --log "${tmpdir}/log-cap" "${common[@]}" --manifest --changes -c1 \
+    -M9000 -O "$out" "${BASEURL}/index.html" ||
+    fail "the -M crawl exited $?"
+expect_run "$out" "capped max_size" outcome cap
+test -s "${out}/hts-changes.json" || fail "no hts-changes.json after -M"
+grep -q '"partial": true' "${out}/hts-changes.json" ||
+    fail "-M run not partial: $(<"${out}/hts-changes.json")"
+grep -q '"first_crawl": false' "${out}/hts-changes.json" ||
+    fail "-M run lost the previous index: $(<"${out}/hts-changes.json")"
+ok "an -M run says capped max_size, and writes a partial change report"
+
+# -#L cuts the crawl short and exits 3, as before.
+out="${tmpdir}/links"
+rc=0
+local_crawl --log "${tmpdir}/log-links" "${common[@]}" --manifest '-#L5' \
+    -O "$out" "${BASEURL}/index.html" || rc=$?
+test "$rc" -eq 3 || fail "the -#L crawl exited ${rc}, not 3"
+expect_run "$out" "capped max_links" outcome cap
+ok "an -#L run says capped max_links"
+
+# A seed whose port refuses connections.
+port=$("$python" -c 'import socket
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+print(s.getsockname()[1])
+s.close()' | tr -d '\r')
+out="${tmpdir}/refused"
+local_crawl --log "${tmpdir}/log-refused" "${common[@]}" --manifest \
+    -O "$out" "http://127.0.0.1:${port}/" || fail "the dead-seed crawl exited $?"
+expect_run "$out" "failed 0" outcome saved
+ok "a seed that refuses connections says failed"
+
+# A ^C or a SIGTERM: the record says running while the server holds a
+# transfer, then interrupted, and the events file ends with its summary.
+if ! target_is_windows; then
+    for sig in INT TERM; do
+        out="${tmpdir}/stopped-${sig}"
+        log="${tmpdir}/log-stop-${sig}"
+        rm -f "$mark" "$release"
+        httrack "${BASEURL}/stoptype/held.bin" -O "$out" "${common[@]}" \
+            --events --max-time=0 -c1 >"$log" 2>&1 &
+        crawlpid=$!
+        wait_until_still_running "test -s '$mark'" \
+            "the server never got the request" "$crawlpid"
+        expect_run "$out" "running -" outcome end
+        kill -"$sig" "$crawlpid"
+        wait_until_still_running "grep -qE 'Exit requested|Finishing pending' '$log'" \
+            "SIG${sig} never reached httrack" "$crawlpid"
+        : >"$release"
+        rc=0
+        wait_bounded "$crawlpid" 30 || rc=$?
+        crawlpid=
+        test "$rc" -eq 0 || fail "the SIG${sig} crawl exited ${rc}: $(<"$log")"
+        expect_run "$out" "interrupted -" outcome cap
+        events=$(tail -n 1 "${out}/hts-events.jsonl")
+        case $events in
+        *'"event":"summary"'*) ;;
+        *) fail "SIG${sig}: the events file ends with: ${events}" ;;
+        esac
+        ok "a SIG${sig} run says running, then interrupted"
+    done
+fi

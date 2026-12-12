@@ -89,7 +89,7 @@ libhttrack_la_SOURCES =  htscore.c htsusercmd.c htsmhtml.c htsparse.c htsmirror.
 	htsname.c htsrobots.c htstools.c htsrandom.c htswizard.c \
 	htsalias.c htsthread.c htsindex.c htsbauth.c htscookiefile.c htsbundle.c \
 	htscrashtest.c \
-	htsmd5.c htsnet.c htscodec.c htswarc.c htschanges.c htsmanifest.c htsevents.c htssinglefile.c htssitemap.c htsproxy.c htszlib.c htswrap.c htsconcat.c \
+	htsmd5.c htsnet.c htscodec.c htswarc.c htschanges.c htsmanifest.c htsevents.c htsrun.c htssinglefile.c htssitemap.c htsproxy.c htszlib.c htswrap.c htsconcat.c \
 	htsmodules.c htscharset.c punycode.c htsencoding.c htsescape.c htssniff.c \
 	htssandbox.c htswinprofile.c \
 	md5.c \
@@ -102,7 +102,7 @@ libhttrack_la_SOURCES =  htscore.c htsusercmd.c htsmhtml.c htsparse.c htsmirror.
 	htshelp.h htsindex.h htsio.h htslib.h htslines.h htsbuf.h htsurlport.h htsmd5.h \
 	htsmodules.h htsname.h htsnet.h htsshared.h htssniff.h \
 	htsopt.h htsrobots.h htsthread.h htswin32.h  \
-	htscrashtest.h htstools.h htsrandom.h htswizard.h htswrap.h htscodec.h htswarc.h htschanges.h htsmanifest.h htsevents.h htssinglefile.h htsfetch.h htspsl.h htssitemap.h htsproxy.h htszlib.h  \
+	htscrashtest.h htstools.h htsrandom.h htswizard.h htswrap.h htscodec.h htswarc.h htschanges.h htsmanifest.h htsevents.h htsrun.h htssinglefile.h htsfetch.h htspsl.h htssitemap.h htsproxy.h htszlib.h  \
 	htsstrings.h htsarrays.h htsarena.h htsckd.h htsmono.h httrack-library.h \
 	htssandbox.h htswinprofile.h \
 	htscharset.h punycode.h htsencoding.h htsescape.h \
@@ -121,7 +121,7 @@ if SELFTESTS
 libhttrack_la_SOURCES += htsselftest.c htsselftest_util.c \
 	htsback_selftest.c htsbase_selftest.c htscache_selftest.c htsckd_selftest.c htscharset_selftest.c \
 	htscmdline_selftest.c \
-	htscookie_selftest.c htsdns_selftest.c htsfetch_selftest.c htspsl_selftest.c htsmanifest_selftest.c htsevents_selftest.c \
+	htscookie_selftest.c htsdns_selftest.c htsfetch_selftest.c htspsl_selftest.c htsmanifest_selftest.c htsevents_selftest.c htsrun_selftest.c \
 	htssandbox_selftest.c \
 	htsindex_selftest.c \
 	htsbundle_selftest.c \

@@ -44,6 +44,7 @@ Please visit our Website: http://www.httrack.com
 #include "htschanges.h"
 #include "htsmanifest.h"
 #include "htsevents.h"
+#include "htsrun.h"
 #include "htssinglefile.h"
 
 /* specific definitions */
@@ -1657,6 +1658,60 @@ static void mirror_purge_old(httrackp *opt) {
   opt->state._hts_in_html_parsing = 0;
 }
 
+/* --changes after a stop: read the previous index, so the report tells new
+   from changed, but report nothing gone, because the run did not finish. */
+static void mirror_changes_previous(httrackp *opt) {
+  char *old_lst;
+  LLint old_sz = 0;
+
+  if (!opt->changes)
+    return;
+  hts_changes_indexed(opt);
+  old_lst = readfile2_utf8(hts_logpath(opt, "hts-cache/old.lst"), &old_sz);
+  if (old_lst != NULL) {
+    const size_t root = StringLength(opt->path_html);
+    const hts_span old = hts_span_at(old_lst, (size_t) old_sz);
+    char BIGSTK line[HTS_URLMAXSIZE * 2 + 2];
+    char BIGSTK file[HTS_URLMAXSIZE * 2];
+    size_t pos;
+
+    for (pos = 0; pos < (size_t) old_sz;) {
+      if (old_lst_entry(opt, old, &pos, HTS_BUF(line), HTS_BUF(file)))
+        hts_changes_previous(opt, file + root);
+    }
+    freet(old_lst);
+  }
+}
+
+/* Write hts-run.json as running, and return the start time. */
+static time_t mirror_run_begin(httrackp *opt) {
+  hts_run_record rec;
+
+  memset(&rec, 0, sizeof(rec));
+  rec.outcome = HTS_RUN_RUNNING;
+  rec.start = time(NULL);
+  hts_run_write(opt, &rec);
+  return rec.start;
+}
+
+/* Rewrite hts-run.json with how the run ended and its totals. */
+static void mirror_run_end(httrackp *opt, time_t start, const hts_run_end *e,
+                           LLint refused) {
+  hts_run_record rec;
+
+  memset(&rec, 0, sizeof(rec));
+  rec.outcome = hts_run_classify(e, &rec.cap);
+  rec.start = start;
+  rec.end = time(NULL);
+  rec.saved = HTS_STAT.stat_files;
+  rec.updated = HTS_STAT.stat_updated_files;
+  rec.errors = HTS_STAT.stat_errors;
+  rec.refused = refused;
+  rec.bytes_received = hts_stat_recv_get();
+  rec.bytes_written = HTS_STAT.stat_bytes;
+  hts_run_write(opt, &rec);
+}
+
 /* Write the end-of-mirror summary to the log, and close the ZIP cache with
    it. */
 static void mirror_log_summary(httrackp *opt, hts_boolean aborted,
@@ -1883,6 +1938,9 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   hts_boolean rollback = HTS_FALSE;  // set to roll back the cache at cleanup
   hts_boolean completed = HTS_FALSE; // set once the crawl loop reaches its end
   hts_boolean aborted = HTS_FALSE; // set when it stops with links left instead
+  hts_boolean changes_partial = HTS_FALSE; // --changes reports a stopped run
+  time_t run_start = 0;   // when hts-run.json was first written
+  int exit_xh_rolled = 0; // exit_xh before the rollback overwrote it
 
   //
   int numero_passe = 0;         // deux passes pour html puis images
@@ -2121,6 +2179,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     XH_extuninit;
     return 1;
   }
+  run_start = mirror_run_begin(opt);
   // ------------------------------------------------------------
 
   const htsmoduleStruct str_base = {.addLink = htsAddLink,
@@ -2379,6 +2438,11 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
      links: with one pending, the parser stops queueing the links it finds. */
   aborted = hts_load_acquire_int(&opt->state.stop) != 0 ||
             hts_load_acquire_int(&opt->state.exit_xh) != 0;
+  /* An engine abort (exit status 3) keeps the previous change report, but a
+     cap or a stop writes a partial one. */
+  changes_partial = aborted && opt->changes &&
+                    hts_load_acquire_int(&opt->state.exit_xh) != -1 &&
+                    !hts_worker_faulted();
   //
   //
   //
@@ -2405,6 +2469,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
                   ": restoring previous one!");
     /* this run replaces nothing, so its archive must not be committed */
     warc_abort_opt(opt);
+    exit_xh_rolled = hts_load_acquire_int(&opt->state.exit_xh);
+    changes_partial = HTS_FALSE;
     /* 2 exits 0, so it must not overwrite an earlier abort, such as a crash on
        the first fetch. */
     if (hts_load_acquire_int(&opt->state.exit_xh) != -1) {
@@ -2431,11 +2497,15 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
         hts_log_print(opt, LOG_WARNING,
                       "Mirror aborted: keeping all previously mirrored files");
       }
+      if (changes_partial)
+        mirror_changes_previous(opt);
     } else if (opt->delete_old || opt->changes) {
       mirror_purge_old(opt);
     }
   }
   // fin purge!
+  if (changes_partial)
+    hts_changes_partial(opt);
 
   /* --single-file: inline each page's assets now the tree is final, after the
      purge has deleted whatever this run dropped. */
@@ -2465,14 +2535,33 @@ cleanup:
      reads it. Nothing below this label assigns `completed`. */
   set_mirror_completed(opt, completed_out, completed);
   warc_close_opt(opt); /* a no-op once warc_abort_opt() has run */
-  /* An abort never ran hts_changes_indexed(), so its report would be false;
-     free it rather than overwrite the previous run's true one. */
-  if (completed)
+  /* A bailout, an abort or a rollback keeps the previous run's report. A
+     cap's or a stop's report is marked partial. */
+  if (completed || changes_partial)
     hts_changes_close_opt(opt);
   else
     hts_changes_free_opt(opt);
   hts_manifest_close_opt(opt);
-  hts_events_finish(opt);
+  {
+    const hts_run_end end = {
+        .bailout = retcode < 0,
+        .faulted = hts_worker_faulted(),
+        .exit_xh = rollback ? exit_xh_rolled
+                            : hts_load_acquire_int(&opt->state.exit_xh),
+        .stop = hts_load_acquire_int(&opt->state.stop),
+        .cap = back_maxsize_reached(opt)   ? HTS_RUN_CAP_MAX_SIZE
+               : back_maxtime_reached(opt) ? HTS_RUN_CAP_MAX_TIME
+                                           : HTS_RUN_CAP_NONE,
+        .links_full = hts_maxlinks_no_room(opt),
+        .rollback = rollback,
+        .completed = completed};
+    const LLint refused = hts_events_refusals(opt);
+
+    hts_events_finish(opt);
+    /* last, so a finished record means the other files are final */
+    if (run_start != 0)
+      mirror_run_end(opt, run_start, &end, refused);
+  }
   hts_sitemap_free(opt);
   url_savename_refnames_free(opt);
   hts_security_caps_flush(opt); /* the log closes after we return */

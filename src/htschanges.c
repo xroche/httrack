@@ -79,6 +79,7 @@ struct hts_changes {
   hts_boolean has_index; /* the run keeps a mirror index (the cache is on) */
   hts_boolean old_index; /* the previous mirror's index was read */
   hts_boolean overflow;  /* an allocation failed; the report is partial */
+  hts_boolean stopped;   /* the run stopped early; the report is partial */
   hts_boolean closed;    /* reported: late notifies are dropped, not recorded */
 };
 
@@ -479,7 +480,7 @@ static void changes_serialize(httrackp *opt, String *out) {
                       ? "null"
                       : (changes->old_index ? "false" : "true"));
   StringCat(*out, ",\n  \"partial\": ");
-  StringCat(*out, changes->overflow ? "true" : "false");
+  StringCat(*out, changes->overflow || changes->stopped ? "true" : "false");
   StringCat(*out, ",\n  \"purged\": ");
   /* a held-back purge deleted nothing, whatever --purge-old asked for */
   StringCat(*out, opt->delete_old && !opt->links_unqueued ? "true" : "false");
@@ -602,6 +603,18 @@ void hts_changes_close_opt(httrackp *opt) {
   }
 
   StringFree(report);
+}
+
+void hts_changes_partial(httrackp *opt) {
+  hts_changes *changes;
+
+  if (!opt->changes)
+    return;
+  hts_mutexlock(&changes_mutex);
+  changes = changes_get(opt);
+  if (changes != NULL)
+    changes->stopped = HTS_TRUE;
+  hts_mutexrelease(&changes_mutex);
 }
 
 void hts_changes_free_opt(httrackp *opt) {

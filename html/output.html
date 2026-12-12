@@ -29,6 +29,7 @@
 	<ul>
 		<li><a href="#manifest">The manifest: hts-manifest.jsonl</a></li>
 		<li><a href="#events">The events: hts-events.jsonl</a></li>
+		<li><a href="#run">The run record: hts-run.json</a></li>
 		<li><a href="#example">Example</a></li>
 	</ul>
 	<h2>Start here</h2>
@@ -165,6 +166,45 @@ list was full.</li>
 each with its <tt>count</tt>.</li>
 </ul>
 
+<h2 id="run">The run record: hts-run.json</h2>
+
+<p>With <tt>--manifest</tt> or <tt>--events</tt>, HTTrack also writes
+<tt>hts-run.json</tt>, one JSON object on one line. It is written with the
+outcome <tt>running</tt> when the crawl starts, and replaced when the run ends,
+after the other files are closed. A record that still says <tt>running</tt>
+after httrack has exited means the process was killed, so the other files are
+incomplete. The exit status does not tell these outcomes apart: a run that met a
+cap or was stopped still exits 0.</p>
+
+<p>The fields:</p>
+<ul>
+<li><tt>outcome</tt>: one of these values:
+<ul>
+<li><tt>running</tt>: the run has not ended, or was killed.</li>
+<li><tt>complete</tt>: the crawl ran to the end.</li>
+<li><tt>capped</tt>: a cap stopped it, so links are left. The cap is
+in <tt>cap</tt>.</li>
+<li><tt>interrupted</tt>: a signal, the shell or the front end stopped it,
+so links are left.</li>
+<li><tt>failed</tt>: nothing came in, for example because the start URL refused
+the connection, so the previous mirror was restored.</li>
+<li><tt>error</tt>: HTTrack gave up, for example on a full disk. The log file
+says why.</li>
+</ul></li>
+<li><tt>cap</tt>, for a capped run: <tt>max_size</tt> (<tt>-M</tt>),
+<tt>max_time</tt> (<tt>-E</tt>) or <tt>max_links</tt> (<tt>-#L</tt>).</li>
+<li><tt>start</tt> and <tt>end</tt>: when the run started and ended, in UTC, as
+<tt>YYYY-MM-DDTHH:MM:SSZ</tt>. A running record has no <tt>end</tt>, and no
+totals.</li>
+<li><tt>saved</tt>: the files written.</li>
+<li><tt>updated</tt>: the files written over a previous copy.</li>
+<li><tt>errors</tt>: the errors logged.</li>
+<li><tt>refused</tt>: every refusal, as the events summary counts it. Only
+<tt>--events</tt> counts refusals, so the field is absent without it.</li>
+<li><tt>bytes_received</tt>: the bytes read from the network.</li>
+<li><tt>bytes_written</tt>: the bytes written to disk.</li>
+</ul>
+
 <h2 id="example">Example</h2>
 
 <pre>
@@ -175,6 +215,10 @@ each with its <tt>count</tt>.</li>
 {"v":1,"seq":1,"event":"refused","url":"http://example.com/up.html","reason":"upper","referrer":"http://example.com/m/index.html"}
 {"v":1,"seq":2,"event":"refused","url":"http://example.com/m/file.zip","reason":"filter","rule":"-*.zip","referrer":"http://example.com/m/index.html"}
 {"v":1,"seq":3,"event":"summary","refusals":4,"urls":2,"over_cap":0,"reasons":{"upper":2,"filter":2},"top":[{"url":"http://example.com/m/file.zip","count":2},{"url":"http://example.com/up.html","count":2}]}
+</pre>
+
+<pre>
+{"v":1,"outcome":"capped","cap":"max_size","start":"2026-12-11T14:00:00Z","end":"2026-12-11T14:02:10Z","saved":16,"updated":0,"errors":0,"refused":4,"bytes_received":312000,"bytes_written":298000}
 </pre>
 
 <br /><br />

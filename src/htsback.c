@@ -5793,11 +5793,11 @@ static LLint back_maxsize_grace(const LLint maxsite) { return maxsite / 10; }
 
 /* Which cap must hard-stop the mirror (#77, #481)? -M counts received bytes,
    because saved bytes undercount redirect-heavy crawls (#520). */
-static hts_boolean back_maxsize_reached(const httrackp *opt) {
+hts_boolean back_maxsize_reached(const httrackp *opt) {
   return opt->maxsite > 0 && hts_stat_recv_get() >= opt->maxsite;
 }
 
-static hts_boolean back_maxtime_reached(const httrackp *opt) {
+hts_boolean back_maxtime_reached(const httrackp *opt) {
   return opt->maxtime > 0 &&
          hts_mirror_elapsed_ms() >= (TStamp) opt->maxtime * 1000;
 }

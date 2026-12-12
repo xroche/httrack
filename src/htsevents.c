@@ -254,6 +254,14 @@ void hts_events_refused(httrackp *opt, int found_on, const char *adr,
   StringFree(line);
 }
 
+LLint hts_events_refusals(const httrackp *opt) {
+  const hts_events *const ev = (const hts_events *) opt->events_state;
+
+  if (!opt->events)
+    return -1;
+  return ev != NULL ? ev->refusals : 0;
+}
+
 void hts_events_finish(httrackp *opt) {
   hts_events *ev;
   String line = STRING_EMPTY;
