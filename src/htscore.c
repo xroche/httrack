@@ -2019,8 +2019,6 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   //
 
   mirror_run_reset(opt);
-  /* a run refused before it begins leaves no record, not the previous one */
-  hts_run_remove(opt);
 
   /* before the first bailout below, each of which leaves it false */
   set_mirror_completed(opt, completed_out, HTS_FALSE);

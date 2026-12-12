@@ -26,9 +26,12 @@ check 'capped max_time' stopped cap=time
 check 'interrupted none' stopped
 # a cap reached with no stop did not stop the run
 check 'complete none' cap=size completed
+# a rollback restored the previous mirror, so a stop is only its reason
 check 'failed none' rollback
-check 'interrupted none' stopped rollback
-check 'capped max_size' stopped cap=size rollback
+check 'failed stopped' stopped rollback
+check 'failed max_size' stopped cap=size rollback
+check 'failed max_time' stopped cap=time rollback
+check 'failed none' cap=time rollback
 # a lost output turns a finished run into an error, and keeps a worse verdict
 check 'error changes_write' completed lost=changes
 check 'error manifest_write' stopped cap=size lost=manifest

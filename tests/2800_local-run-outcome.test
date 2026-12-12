@@ -259,6 +259,38 @@ grep -q '"partial": true' "${out}/hts-changes.json" ||
     fail "-E run not partial: $(<"${out}/hts-changes.json")"
 ok "an -E run says capped max_time"
 
+# -E on an update whose server never answers rolls the run back: it failed,
+# and every other file is the previous run's.
+out="${tmpdir}/time-rollback"
+touch "$release"
+local_crawl --log "${tmpdir}/log-time-first" "${common[@]}" --manifest --events \
+    --changes -O "$out" "${BASEURL}/stoptype/held.bin" ||
+    fail "the held crawl exited $?"
+expect_run "$out" "complete" outcome
+cp "${out}/hts-changes.json" "${tmpdir}/changes-before"
+rm -f "$release"
+local_crawl --log "${tmpdir}/log-time-rollback" "${common[@]}" --manifest \
+    --events --changes --update -E3 -O "$out" "${BASEURL}/stoptype/held.bin" ||
+    fail "the -E rollback crawl exited $?"
+touch "$release"
+expect_run "$out" "failed max_time 0" outcome reason files
+cmp -s "${out}/hts-changes.json" "${tmpdir}/changes-before" ||
+    fail "the rollback touched the change report: $(<"${out}/hts-changes.json")"
+ok "an -E run rolled back says failed max_time"
+
+# A run refused before the crawl, here because its log file cannot be
+# created, leaves no record rather than the previous one.
+out="${tmpdir}/manifest-only"
+rm -f "${out}/hts-log.txt"
+mkdir "${out}/hts-log.txt"
+rc=0
+local_crawl --log "${tmpdir}/log-refused-run" "${common[@]}" --manifest \
+    -O "$out" "${BASEURL}/index.html" || rc=$?
+test "$rc" -ne 0 || fail "the run with no log file exited 0"
+test ! -e "${out}/hts-run.json" ||
+    fail "a refused run kept the record: $(<"${out}/hts-run.json")"
+ok "a refused run leaves no record"
+
 # -#L aborts the crawl and exits 3, so the record says error.
 out="${tmpdir}/links"
 rc=0
@@ -345,8 +377,7 @@ if ! target_is_windows; then
     expect_changes "$out" "partial=true new=index.html changed= gone="
     ok "a cut leaves its transfers out of the change report"
 
-    # A double ^C before any byte came in rolls the run back, yet a stop
-    # still says interrupted.
+    # A double ^C before any byte came in rolls the run back, so it failed.
     out="${tmpdir}/stop-rollback"
     log="${tmpdir}/log-stop-rollback"
     rm -f "$mark" "$release"
@@ -363,8 +394,8 @@ if ! target_is_windows; then
     crawlpid=
     : >"$release"
     test "$rc" -eq 0 || fail "the stopped crawl exited ${rc}: $(<"$log")"
-    expect_run "$out" "interrupted 0" outcome files
-    ok "a stop before any file says interrupted, not failed"
+    expect_run "$out" "failed stopped 0" outcome reason files
+    ok "a stop before any file says failed, with the stop as its reason"
 
     # A full disk: the run aborts, and its record still says so.
     full="${tmpdir}/full-disk"

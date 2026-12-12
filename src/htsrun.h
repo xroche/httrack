@@ -59,7 +59,7 @@ typedef enum hts_run_outcome {
   HTS_RUN_OUTCOMES
 } hts_run_outcome;
 
-/* The reason of a capped or an error outcome. */
+/* The reason of a capped, a failed or an error outcome. */
 typedef enum hts_run_reason {
   HTS_RUN_REASON_NONE = 0,
   HTS_RUN_REASON_MAX_SIZE,  /* -M */
@@ -67,6 +67,7 @@ typedef enum hts_run_reason {
   HTS_RUN_REASON_MAX_LINKS, /* -#L */
   HTS_RUN_REASON_WARC_LOST, /* the WARC archive is incomplete or missing */
   HTS_RUN_REASON_ABORTED,   /* any other engine abort, such as a full disk */
+  HTS_RUN_REASON_STOPPED,   /* a user stop, the cause of a failed run */
   HTS_RUN_REASON_CHANGES_WRITE,  /* hts-changes.json could not be written */
   HTS_RUN_REASON_MANIFEST_WRITE, /* hts-manifest.jsonl could not be written */
   HTS_RUN_REASON_EVENTS_WRITE,   /* hts-events.jsonl could not be written */

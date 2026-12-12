@@ -46,8 +46,8 @@ static const char *const outcome_names[HTS_RUN_OUTCOMES] = {
     "running", "complete", "capped", "interrupted", "failed", "error"};
 
 static const char *const reason_names[HTS_RUN_REASONS] = {
-    "none",    "max_size",      "max_time",       "max_links",   "warc_lost",
-    "aborted", "changes_write", "manifest_write", "events_write"};
+    "none",    "max_size", "max_time",      "max_links",      "warc_lost",
+    "aborted", "stopped",  "changes_write", "manifest_write", "events_write"};
 
 const char *hts_run_outcome_name(hts_run_outcome outcome) {
   return (unsigned) outcome < HTS_RUN_OUTCOMES ? outcome_names[outcome]
@@ -69,15 +69,19 @@ static hts_run_outcome run_classify(const hts_run_end *e,
     return HTS_RUN_ERROR;
   }
   if (e->stopped) {
+    /* a rollback restored the previous mirror, so the stop is only its cause */
     switch (e->cap_reached) {
     case HTS_MIRROR_LIMIT_SIZE:
       *reason = HTS_RUN_REASON_MAX_SIZE;
-      return HTS_RUN_CAPPED;
+      return e->rollback ? HTS_RUN_FAILED : HTS_RUN_CAPPED;
     case HTS_MIRROR_LIMIT_TIME:
       *reason = HTS_RUN_REASON_MAX_TIME;
-      return HTS_RUN_CAPPED;
+      return e->rollback ? HTS_RUN_FAILED : HTS_RUN_CAPPED;
     case HTS_MIRROR_LIMIT_NONE:
-      return HTS_RUN_INTERRUPTED;
+      if (!e->rollback)
+        return HTS_RUN_INTERRUPTED;
+      *reason = HTS_RUN_REASON_STOPPED;
+      return HTS_RUN_FAILED;
     }
   }
   if (e->rollback)

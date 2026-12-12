@@ -195,12 +195,15 @@ left. The cap is in <tt>reason</tt>.</li>
 <li><tt>interrupted</tt>: a signal, the shell or the front end stopped it,
 so links are left.</li>
 <li><tt>failed</tt>: nothing came in, for example because the start URL refused
-the connection, so the previous mirror was restored.</li>
+the connection, so the previous mirror was restored. Every other file is then
+the previous run's. When a cap or a stop ended the run, it is in
+<tt>reason</tt>.</li>
 <li><tt>error</tt>: HTTrack gave up, and exits with status 3 or 4. The reason
 is in <tt>reason</tt>, and the log file says more.</li>
 </ul></li>
 <li><tt>reason</tt>, for a capped run: <tt>max_size</tt> (<tt>-M</tt>) or
-<tt>max_time</tt> (<tt>-E</tt>). For an error: <tt>max_links</tt>
+<tt>max_time</tt> (<tt>-E</tt>). A failed run can also give
+<tt>stopped</tt> (a signal, the shell or the front end). For an error: <tt>max_links</tt>
 (<tt>-#L</tt> was reached), <tt>warc_lost</tt> (the WARC archive is
 incomplete or missing) or <tt>aborted</tt> (any other cause, such as a full
 disk). A run that ended but could not write <tt>hts-changes.json</tt>,
