@@ -528,6 +528,8 @@ static void wp_gated(wp_ctx *c) {
 
   wp_box(c, "Warc");
   wp_text_trimmed(c, "WarcFile", &t);
+  /* judge the name the engine will read, (none) being no name */
+  wp_clean_in_place(&t);
   if (wp_set(c, "Warc") && wp_warc_name_ok(StringBuff(t)))
     wp_pair(c, "--warc-file", StringBuff(t), HTS_CDLMAXSIZE);
   StringClear(t);
@@ -538,6 +540,7 @@ static void wp_gated(wp_ctx *c) {
 
   wp_text(c, "SitemapUrl", &v);
   wp_trimmed(&v, &t);
+  wp_clean_in_place(&t);
   /* WinHTTrack's isEngineArgument() also sends a '-' address as --sitemap */
   if (wp_set(c, "Sitemap") &&
       (StringLength(t) == 0 || StringBuff(t)[0] == '-' ||
