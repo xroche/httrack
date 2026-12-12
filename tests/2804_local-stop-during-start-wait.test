@@ -24,16 +24,31 @@ local_server_start
 
 # Start time twelve hours from now, in seconds since midnight.
 secs=$(((10#$(date +%H) * 3600 + 10#$(date +%M) * 60 + 10#$(date +%S) + 43200) % 86400))
-out="${tmpdir}/out"
-mkdir -p "$out"
-start=$SECONDS
-reply=$(run_with_timeout 30 "$MIRRORVERDICT_BIN" wait-stop \
-    "${BASEURL}/simple/basic.html" "$(nativepath "$out")" "-#u${secs}" \
-    2>"${tmpdir}/err") ||
-    fail "the stop did not end the start wait: $reply $(cat "${tmpdir}/err")"
-test $((SECONDS - start)) -lt 20 || fail "the run took too long after the stop"
-grep -q '^stop: requested$' <<<"$reply" || fail "the wait never ran the loop callback: $reply"
-grep -q '^rc: 0$' <<<"$reply" || fail "the mirror did not return 0: $reply"
-grep -q '^after: false$' <<<"$reply" || fail "the run was not a stopped one: $reply"
-test ! -e "${out}/127.0.0.1_${SRV_PORT}" || fail "a crawl started after the stop"
+url="${BASEURL}/simple/basic.html"
+
+# stop_during_wait OUTDIR [option...]: Stop during a 12h -#u wait.
+stop_during_wait() {
+    local out=$1 start=$SECONDS reply
+    shift
+    reply=$(run_with_timeout 30 "$MIRRORVERDICT_BIN" wait-stop \
+        "$url" "$(nativepath "$out")" "-#u${secs}" "$@" 2>"${tmpdir}/err") ||
+        fail "the stop did not end the start wait: $reply $(cat "${tmpdir}/err")"
+    test $((SECONDS - start)) -lt 20 || fail "the run took too long after the stop"
+    grep -q '^stop: requested$' <<<"$reply" || fail "the wait never ran the loop callback: $reply"
+    grep -q '^rc: 0$' <<<"$reply" || fail "the mirror did not return 0: $reply"
+    grep -q '^after: false$' <<<"$reply" || fail "the run was not a stopped one: $reply"
+}
+
+mkdir -p "${tmpdir}/new"
+stop_during_wait "${tmpdir}/new"
+test ! -e "${tmpdir}/new/127.0.0.1_${SRV_PORT}" || fail "a crawl started after the stop"
+
+# An update skips the parser's own stop check, so only the wait's exit stops it.
+upd="${tmpdir}/upd"
+mkdir -p "$upd"
+"$MIRRORVERDICT_BIN" finish "$url" "$(nativepath "$upd")" >/dev/null 2>&1 ||
+    fail "the first mirror failed"
+stop_during_wait "$upd" -iC2
+grep -q "No data seems to have been transferred" "${upd}/hts-log.txt" ||
+    fail "the update fetched pages after the stop"
 ok "a stop request ended the scheduled-start wait"
