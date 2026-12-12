@@ -3647,6 +3647,54 @@ class Handler(SimpleHTTPRequestHandler):
     def route_mime304_page(self):
         self.big_send(b"<html><body>mime304 page</body></html>\n", "text/html")
 
+    # --- /mimechg/: chg.php is text/html on the first fetch, image/gif after
+    def route_mimechg_index(self):
+        self.big_send(
+            b'<html><body><a href="chg.php">chg</a>'
+            b' <a href="chg.php?a=1&amp;b=2">q</a></body></html>\n',
+            "text/html",
+        )
+
+    def route_mimechg_chg(self):
+        seen = Handler.REFETCH_SEEN.get(self.path, 0)
+        if self.command != "HEAD":
+            Handler.REFETCH_SEEN[self.path] = seen + 1
+        if seen == 0:
+            self.big_send(b"<html><body>chg</body></html>\n", "text/html")
+        else:
+            self.send_raw(b"GIF89a" + b"\x00" * 64, "image/gif")
+
+    # --- /mimegif/: pic.php is always image/gif
+    def route_mimegif_index(self):
+        self.big_send(
+            b'<html><body><a href="pic.php">pic</a></body></html>\n', "text/html"
+        )
+
+    def route_mimegif_pic(self):
+        self.send_raw(b"GIF89a" + b"\x00" * 64, "image/gif")
+
+    # --- /mimeimg/: x.png, s.js and d.pdf turn image/gif after the first fetch
+    def route_mimeimg_index(self):
+        self.big_send(
+            b'<html><body><img src="x.png"><script src="s.js"></script>'
+            b'<a href="d.pdf">d</a></body></html>\n',
+            "text/html",
+        )
+
+    def route_mimeimg_file(self):
+        seen = Handler.REFETCH_SEEN.get(self.path, 0)
+        if self.command != "HEAD":
+            Handler.REFETCH_SEEN[self.path] = seen + 1
+        first = {
+            "/mimeimg/x.png": (b"\x89PNG\r\n\x1a\n" + b"\x00" * 64, "image/png"),
+            "/mimeimg/s.js": (b"var s = 1;\n", "application/javascript"),
+            "/mimeimg/d.pdf": (b"%PDF-1.4\n%%EOF\n", "application/pdf"),
+        }[self.path]
+        if seen == 0:
+            self.send_raw(*first)
+        else:
+            self.send_raw(b"GIF89a" + b"\x00" * 64, "image/gif")
+
     # --- /bakname/: #774, a mirrored file named like a re-fetch backup ----
     # The update backs up a.bin, which changes every pass. The sibling sits at
     # the backup's exact path and only revalidates, so it must survive.
@@ -5268,6 +5316,14 @@ class Handler(SimpleHTTPRequestHandler):
         "/mime304/index.html": route_mime304_index,
         "/mime304/pic.gif": route_mime304_pic,
         "/mime304/page.html": route_mime304_page,
+        "/mimechg/index.html": route_mimechg_index,
+        "/mimechg/chg.php": route_mimechg_chg,
+        "/mimegif/index.html": route_mimegif_index,
+        "/mimegif/pic.php": route_mimegif_pic,
+        "/mimeimg/index.html": route_mimeimg_index,
+        "/mimeimg/x.png": route_mimeimg_file,
+        "/mimeimg/s.js": route_mimeimg_file,
+        "/mimeimg/d.pdf": route_mimeimg_file,
         "/mimex/index.html": route_mimex_index,
         "/mimex/blob.pdf": route_mimex_blob,
         "/mimex/real.html": route_mimex_real,

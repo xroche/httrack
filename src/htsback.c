@@ -54,6 +54,7 @@ static int back_checksize(httrackp *opt, lien_back *eback,
                           int check_only_totalsize);
 
 #include "htsback.h"
+#include "htsmirror.h"
 #include "htsfetch.h"
 
 #include "htsftp.h"
@@ -2673,6 +2674,53 @@ static hts_boolean back_exclude_mime(httrackp *opt, struct_back *sback, int i,
   return HTS_TRUE;
 }
 
+/* Does slot b revalidate a copy the previous mirror left under its name? */
+static hts_boolean back_has_previous_copy(const lien_back *b) {
+  return b->is_update && !b->testmode && b->range_req_size == 0 &&
+         b->url_sav[0] != '\0' && fexist_utf8(b->url_sav);
+}
+
+/* Replaces the previous copy of a refused update with a page to the live URL,
+   since the pages that link it keep its name (#2661). Only for an HTML name,
+   because an image or a script cannot follow a stub. */
+static void back_write_moved_page(httrackp *opt, const lien_back *b) {
+  char BIGSTK url[HTS_URLMAXSIZE * 2];
+  char BIGSTK esc[HTS_URLMAXSIZE * 2];
+  const char *const adr = b->url_adr;
+  const char *const aut = strstr(adr, "//");
+  const char *const dot = hts_path_ext_dot(b->url_sav, "/");
+  char *page;
+
+  if (!back_has_previous_copy(b) || dot == NULL ||
+      ishtml_ext(hts_span_of(dot + 1)) != 1)
+    return;
+  if (link_has_authority(adr) && aut != NULL)
+    hts_buf_printf_clip(HTS_BUF(url), "%.*s%s%s%s", (int) (aut - adr) + 2, adr,
+                        jump_identification_const(adr),
+                        b->url_fil[0] != '/' ? "/" : "", b->url_fil);
+  else
+    hts_buf_printf_clip(HTS_BUF(url), "http://%s%s%s",
+                        jump_identification_const(adr),
+                        b->url_fil[0] != '/' ? "/" : "", b->url_fil);
+  /* keeps '&', unlike escape_uri(): the page is written as is, not parsed */
+  escape_check_url(url, esc, sizeof(esc));
+  escape_for_html_print(esc, url, sizeof(url));
+  page = hts_moved_page(url);
+  if (page == NULL)
+    return;
+  /* before the write, so the change report hashes the previous copy */
+  file_notify(opt, b->url_adr, b->url_fil, b->url_sav, 1, 1, 0);
+  if (filesave(opt, hts_span_of(page), b->url_sav, b->url_adr, b->url_fil) ==
+      0) {
+    hts_log_print(opt, LOG_NOTICE, "Wrote a moved page to the live URL at %s",
+                  b->url_sav);
+  } else {
+    hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "Unable to save file %s",
+                  b->url_sav);
+  }
+  freet(page);
+}
+
 /* Runs back_exclude_mime() on the cached copy's type. When it closes the slot,
    it also copies that type to r.contenttype for the delayed name. */
 static hts_boolean back_exclude_cached_mime(httrackp *opt, cache_back *cache,
@@ -4926,9 +4974,7 @@ static void back_wait_status_hacks(httrackp *opt, cache_back *cache,
   }
   // On update, keep the good copy on error (mask as 304); skip
   // resume paths so a stale-partial 416 still re-fetches.
-  if (HTTP_IS_ERROR(back[i].r.statuscode) && back[i].is_update &&
-      !back[i].testmode && back[i].range_req_size == 0 && back[i].url_sav[0] &&
-      fexist_utf8(back[i].url_sav)) {
+  if (HTTP_IS_ERROR(back[i].r.statuscode) && back_has_previous_copy(&back[i])) {
     hts_log_print(opt, LOG_NOTICE,
                   "Kept existing file %s after error %d (%s) "
                   "on update: %s%s",
@@ -5436,9 +5482,11 @@ static hts_boolean back_wait_headers(httrackp *opt, cache_back *cache,
         if (!back_exclude_cached_mime(opt, cache, sback, i))
           back_wait_cache_hit(opt, cache, sback, i, server_sent_304);
       }
-      // fetch the body unless a -mime: filter refuses its type (#58)
-      else if (!HTTP_IS_OK(back[i].r.statuscode) ||
-               !back_exclude_mime(opt, sback, i, back[i].r.contenttype)) {
+      // a -mime: filter refuses the type: skip the body (#58)
+      else if (HTTP_IS_OK(back[i].r.statuscode) &&
+               back_exclude_mime(opt, sback, i, back[i].r.contenttype)) {
+        back_write_moved_page(opt, &back[i]);
+      } else {
         back_wait_start_body(opt, cache, sback, i, scan.noFreebuff);
       }
 

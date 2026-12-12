@@ -42,7 +42,8 @@
 # --file-mode asserts its octal permissions (e.g. 644); POSIX hosts only.
 # --file-mtime asserts its modification time in seconds since the epoch.
 # --rerun-args runs a second pass (same server and mirror dir) with the given
-# extra httrack args appended, e.g. an --update run under a cap.
+# extra httrack args appended, e.g. an --update run under a cap. Each repeat
+# adds one more pass.
 # --cookie writes a Netscape cookies.txt (scoped to the bare host, the way a
 # browser exports one) and passes it to httrack via --cookies-file, to
 # exercise preloaded cookies.
@@ -76,6 +77,7 @@ html_subdir=
 outdir_intl=
 rerun=
 rerun_args=
+rerun_passes=()
 rerun_dead=
 no_hostroot=
 archive_kept=
@@ -225,6 +227,7 @@ while test "$pos" -lt "$nargs"; do
     --rerun-args)
         pos=$((pos + 1))
         rerun_args="${args[$pos]}"
+        rerun_passes+=("$rerun_args")
         ;;
     --html-subdir)
         # Mirror into "$out/NAME" (path_html) but keep logs/cache in "$out"
@@ -432,12 +435,16 @@ fi
 # --- optional second pass with extra args (e.g. an --update run under a cap) ---
 # Same server and mirror dir as the first pass, so the second pass sees the
 # cache the first pass wrote. Used to exercise re-fetch/update behaviour.
-if test -n "$rerun_args"; then
-    read -ra extra <<<"$rerun_args"
-    info "re-running httrack with ${rerun_args}"
-    require_pass "${console}.2" "second pass" "${extra[@]}"
-    result "OK (second pass)"
-fi
+pass=$((rerun ? 3 : 2))
+for passargs in ${rerun_passes[@]+"${rerun_passes[@]}"}; do
+    read -ra extra <<<"$passargs"
+    info "re-running httrack with ${passargs}"
+    name="pass ${pass}"
+    [ "$pass" != 2 ] || name="second pass"
+    require_pass "${console}.${pass}" "$name" "${extra[@]}"
+    result "OK (${name})"
+    pass=$((pass + 1))
+done
 
 # --- optional: did the second pass keep the whole archive byte-identical? ----
 if test -n "$archive_kept" && test "${#archive_files[@]}" -gt 0; then

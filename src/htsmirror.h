@@ -45,6 +45,10 @@ Please visit our Website: http://www.httrack.com
 */
 int hts_mirror_check_moved(htsmoduleStruct *str, htsmoduleStructExtended *stre);
 
+/* Returns a "Page has moved" HTML page that sends the reader to url, which is
+   already escaped, allocated with malloct. NULL when out of memory. */
+HTS_OWNED char *hts_moved_page(const char *url);
+
 /*
   Take the pending request NAME (HTS_ABORT_LOCKNAME or HTS_PAUSE_LOCKNAME) in
   the output directory and delete it. Return true only for a deletable request
