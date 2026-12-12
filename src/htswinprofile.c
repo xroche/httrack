@@ -431,7 +431,9 @@ static hts_boolean wp_pair(wp_ctx *c, const char *opt, const char *v,
   hts_boolean ok;
 
   wp_clean(v != NULL ? v : "", &cv);
-  ok = wp_value_ok(v, cap) && wp_value_ok(StringBuff(cv), cap) &&
+  /* (none) cleans to the empty value, which unsets OPT */
+  ok = wp_value_ok(v, cap) &&
+       (StringLength(cv) == 0 || wp_value_ok(StringBuff(cv), cap)) &&
        wp_value_taken(opt, StringBuff(cv));
   if (ok) {
     wp_word(c, opt);
@@ -744,10 +746,10 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
              (*cur == ',' || *cur == '=' ||
               (StringLength(rule) != 0 &&
                (StringRight(rule, 1) == ',' || StringRight(rule, 1) == '='))));
-    /* judge the word the engine will read, -&c1.0V being -%c1.0V */
-    wp_clean_in_place(&rule);
     if (StringLength(rule) == 0)
       continue;
+    /* judge the word the engine will read, -&c1.0V being -%c1.0V */
+    wp_clean_in_place(&rule);
     if (alias) {
       if (hts_host_alias_rule_ok(StringBuff(rule)))
         wp_pair(c, "--host-alias", StringBuff(rule), HTS_URLMAXSIZE);
@@ -759,7 +761,8 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
            wp_takes_value(StringBuffRW(option), StringBuffRW(rule)));
 
       StringClear(option);
-      if (value)
+      /* (none) is a value, or else an empty word the engine skips */
+      if (value || StringLength(rule) == 0)
         continue;
       /* Unlike WinHTTrack, which passes an option typed here through. */
       if (wp_is_option(StringBuff(rule)))
