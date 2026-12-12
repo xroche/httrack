@@ -88,6 +88,11 @@ void hts_changes_indexed(httrackp *opt);
    into `out` (replaced). Exposed for the self-tests. */
 void hts_changes_report(httrackp *opt, String *out);
 
+/* Record that the transfer of the local file `save` (an absolute path) failed
+   or was cut. The report lists it unchanged when a previous copy stands, else
+   leaves it out. A later write cancels this. */
+void hts_changes_unfinished(httrackp *opt, const char *save);
+
 /* Mark the report partial, for a run that stopped before its end. */
 void hts_changes_partial(httrackp *opt);
 

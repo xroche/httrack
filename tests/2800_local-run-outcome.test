@@ -60,36 +60,94 @@ expect_run() {
         fail "${out}: $* is '${got}', not '${want}': $(<"${out}/hts-run.json")"
 }
 
-# Control: neither --manifest nor --events, no record.
+# expect_times OUTDIR T0 T1 [longer]: start and end lie in [T0, T1], epoch
+# seconds; "longer" asks for start < end.
+expect_times() {
+    "$python" - "$(nativepath "${1}/hts-run.json")" "$2" "$3" "${4:-}" <<'EOF' ||
+import calendar
+import json
+import sys
+import time
+
+rec = json.load(open(sys.argv[1], encoding="utf-8"))
+t0, t1 = int(sys.argv[2]), int(sys.argv[3])
+start, end = (
+    calendar.timegm(time.strptime(rec[k], "%Y-%m-%dT%H:%M:%SZ"))
+    for k in ("start", "end")
+)
+assert t0 <= start <= end <= t1, (t0, start, end, t1)
+assert sys.argv[4] != "longer" or start < end, (start, end)
+EOF
+        fail "${1}: times outside [${2}, ${3}]: $(<"${1}/hts-run.json")"
+}
+
+# expect_changes OUTDIR WANT: WANT is "partial new=a,b changed= gone=", the
+# file names of each list, sorted.
+expect_changes() {
+    local got
+    test -s "${1}/hts-changes.json" || fail "${1}: no hts-changes.json"
+    got=$(
+        "$python" - "$(nativepath "${1}/hts-changes.json")" <<'EOF' | tr -d '\r'
+import json
+import sys
+
+rep = json.load(open(sys.argv[1], encoding="utf-8"))
+lists = (
+    "%s=%s" % (k, ",".join(sorted(e["file"].rsplit("/", 1)[-1] for e in rep[k])))
+    for k in ("new", "changed", "gone")
+)
+print(" ".join(["partial=%s" % str(rep["partial"]).lower(), *lists]))
+EOF
+    ) || fail "${1}: unreadable hts-changes.json"
+    test "$got" = "$2" ||
+        fail "${1}: the change report is '${got}', not '${2}': $(<"${1}/hts-changes.json")"
+}
+
+# sizes OUTDIR: the size of each runslow file on disk.
+sizes() {
+    local f out=""
+    for f in "${1}"/*/runslow/s*.bin; do
+        test -e "$f" && out+="$(wc -c <"$f" | tr -d ' ') "
+    done
+    echo "$out"
+}
+
+# Control: neither --manifest nor --events, no record, and none left from a
+# previous run.
 out="${tmpdir}/plain"
+mkdir -p "$out"
+echo '{"v":1,"outcome":"complete"}' >"${out}/hts-run.json"
 local_crawl --log "${tmpdir}/log-plain" "${common[@]}" -O "$out" "${BASEURL}/index.html"
 test ! -e "${out}/hts-run.json" || fail "hts-run.json written without --manifest"
 ok "no record without --manifest or --events"
 
-# A complete run, with its totals. refused is counted only under --events.
+# A complete run, with its totals. refused is counted only under --events,
+# and updated only on an update.
 out="${tmpdir}/full"
+t0=$(date +%s)
 local_crawl --log "${tmpdir}/log-full" "${common[@]}" --manifest --events \
     --changes -O "$out" "${BASEURL}/index.html" ||
     fail "the complete crawl exited $?"
-expect_run "$out" "1 complete - 11 0 0" v outcome cap saved errors refused
+expect_run "$out" "1 complete - 11 - 0 0" v outcome reason files updated errors refused
+expect_times "$out" "$t0" "$(date +%s)"
 received=$(run_json "$out" bytes_received)
 test "$received" -gt 40000 || fail "bytes_received is ${received}"
-"$python" - "$(nativepath "${out}/hts-run.json")" <<'EOF' ||
-import json
-import sys
-
-rec = json.load(open(sys.argv[1], encoding="utf-8"))
-assert rec["start"] <= rec["end"], rec
-assert rec["bytes_written"] >= 40000, rec
-EOF
-    fail "bad times or bytes: $(<"${out}/hts-run.json")"
-grep -q '"partial": false' "${out}/hts-changes.json" ||
-    fail "complete run: $(<"${out}/hts-changes.json")"
+written=$(run_json "$out" file_bytes)
+test "$written" -ge 40000 || fail "file_bytes is ${written}"
+expect_changes "$out" "partial=false new=b0.bin,b1.bin,b2.bin,b3.bin,b4.bin,b5.bin,b6.bin,b7.bin,b8.bin,b9.bin,index.html changed= gone="
 out="${tmpdir}/manifest-only"
 local_crawl --log "${tmpdir}/log-mo" "${common[@]}" --manifest -O "$out" \
     "${BASEURL}/index.html"
 expect_run "$out" "complete -" outcome refused
 ok "a complete run says complete, with its totals"
+
+# A filtered link is counted as refused.
+out="${tmpdir}/filtered"
+local_crawl --log "${tmpdir}/log-filtered" "${common[@]}" --events \
+    -O "$out" "${BASEURL}/index.html" '-*/b3.bin' '-*/b7.bin' ||
+    fail "the filtered crawl exited $?"
+expect_run "$out" "complete 9 2" outcome files refused
+ok "a filter's refusals are counted"
 
 # Update the same mirror under -M: the run is capped, and its change report is
 # written, marked partial, and still compares against the previous index.
@@ -100,38 +158,83 @@ for p in sys.argv[1:]:
         fp.write(b"x" * 4000)
     os.utime(p, (t, t))' "${root}"/b*.bin
 out="${tmpdir}/full"
-mv "${out}/hts-changes.json" "${tmpdir}/changes-before.json"
 local_crawl --log "${tmpdir}/log-cap" "${common[@]}" --manifest --changes -c1 \
     -M9000 -O "$out" "${BASEURL}/index.html" ||
     fail "the -M crawl exited $?"
-expect_run "$out" "capped max_size" outcome cap
-test -s "${out}/hts-changes.json" || fail "no hts-changes.json after -M"
+expect_run "$out" "capped max_size" outcome reason
+updated=$(run_json "$out" updated)
+test "$updated" -gt 0 || fail "-M update: updated is ${updated}"
 grep -q '"partial": true' "${out}/hts-changes.json" ||
     fail "-M run not partial: $(<"${out}/hts-changes.json")"
 grep -q '"first_crawl": false' "${out}/hts-changes.json" ||
     fail "-M run lost the previous index: $(<"${out}/hts-changes.json")"
-ok "an -M run says capped max_size, and writes a partial change report"
+ok "an -M update says capped max_size, counts its updates, and writes a partial change report"
 
-# -#L cuts the crawl short and exits 3, as before.
+# -M cuts s0..s3 mid-body. The partial report leaves them out, as new on a
+# first crawl and as changed on an update, which keeps the previous copies.
+slow="${BASEURL}/runslow/index.html"
+out="${tmpdir}/slow-first"
+t0=$(date +%s)
+local_crawl --log "${tmpdir}/log-slow-first" "${common[@]}" --manifest \
+    --changes -c4 -M30000 -O "$out" "$slow" || fail "the slow -M crawl exited $?"
+expect_run "$out" "capped max_size 1" outcome reason files
+expect_times "$out" "$t0" "$(date +%s)" longer
+expect_changes "$out" "partial=true new=index.html changed= gone="
+out="${tmpdir}/slow-update"
+local_crawl --log "${tmpdir}/log-slow-full" "${common[@]}" --manifest \
+    --changes -c8 -O "$out" "$slow" || fail "the slow full crawl exited $?"
+expect_run "$out" "complete 9" outcome files
+local_crawl --log "${tmpdir}/log-slow-update" "${common[@]}" --manifest \
+    --changes --update -c4 -M30000 -O "$out" "$slow" ||
+    fail "the slow -M update exited $?"
+expect_run "$out" "capped max_size" outcome reason
+expect_changes "$out" "partial=true new= changed= gone="
+"$python" - "$(nativepath "${out}/hts-changes.json")" <<'EOF' ||
+import json
+import sys
+
+rep = json.load(open(sys.argv[1], encoding="utf-8"))
+cut = [e for e in rep["unchanged"] if "/runslow/s" in e["file"]]
+assert len(cut) >= 4 and all(e.get("size") == 20000 for e in cut), cut
+EOF
+    fail "the cut files are not unchanged at 20000 bytes: $(<"${out}/hts-changes.json")"
+test "$(sizes "$out")" = "20000 20000 20000 20000 20000 20000 20000 20000 " ||
+    fail "the -M update did not keep the previous copies: $(sizes "$out")"
+ok "a partial change report leaves out the transfers a cap cut"
+
+# -E stops the slow crawl too.
+out="${tmpdir}/slow-time"
+local_crawl --log "${tmpdir}/log-slow-time" "${common[@]}" --manifest \
+    --changes -c4 -E2 -O "$out" "$slow" || fail "the -E crawl exited $?"
+expect_run "$out" "capped max_time" outcome reason
+grep -q '"partial": true' "${out}/hts-changes.json" ||
+    fail "-E run not partial: $(<"${out}/hts-changes.json")"
+ok "an -E run says capped max_time"
+
+# -#L aborts the crawl and exits 3, so the record says error.
 out="${tmpdir}/links"
 rc=0
 local_crawl --log "${tmpdir}/log-links" "${common[@]}" --manifest '-#L5' \
     -O "$out" "${BASEURL}/index.html" || rc=$?
 test "$rc" -eq 3 || fail "the -#L crawl exited ${rc}, not 3"
-expect_run "$out" "capped max_links" outcome cap
-ok "an -#L run says capped max_links"
+expect_run "$out" "error max_links" outcome reason
+ok "an -#L run says error max_links"
 
-# A seed whose port refuses connections.
+# A seed whose port refuses connections: the run is rolled back, its error is
+# counted, and no change report is written.
 port=$("$python" -c 'import socket
 s = socket.socket()
 s.bind(("127.0.0.1", 0))
 print(s.getsockname()[1])
 s.close()' | tr -d '\r')
 out="${tmpdir}/refused"
-local_crawl --log "${tmpdir}/log-refused" "${common[@]}" --manifest \
+local_crawl --log "${tmpdir}/log-refused" "${common[@]}" --manifest --changes \
     -O "$out" "http://127.0.0.1:${port}/" || fail "the dead-seed crawl exited $?"
-expect_run "$out" "failed 0" outcome saved
-ok "a seed that refuses connections says failed"
+expect_run "$out" "failed 0" outcome files
+errors=$(run_json "$out" errors)
+test "$errors" -gt 0 || fail "the dead seed counted ${errors} errors"
+test ! -e "${out}/hts-changes.json" || fail "a rolled-back run wrote a change report"
+ok "a seed that refuses connections says failed, with its errors"
 
 # A ^C or a SIGTERM: the record says running while the server holds a
 # transfer, then interrupted, and the events file ends with its summary.
@@ -141,7 +244,7 @@ if ! target_is_windows; then
         log="${tmpdir}/log-stop-${sig}"
         rm -f "$mark" "$release"
         httrack "${BASEURL}/stoptype/held.bin" -O "$out" "${common[@]}" \
-            --events --max-time=0 -c1 >"$log" 2>&1 &
+            --events --changes --max-time=0 -c1 >"$log" 2>&1 &
         crawlpid=$!
         wait_until_still_running "test -s '$mark'" \
             "the server never got the request" "$crawlpid"
@@ -154,7 +257,9 @@ if ! target_is_windows; then
         wait_bounded "$crawlpid" 30 || rc=$?
         crawlpid=
         test "$rc" -eq 0 || fail "the SIG${sig} crawl exited ${rc}: $(<"$log")"
-        expect_run "$out" "interrupted -" outcome cap
+        expect_run "$out" "interrupted -" outcome reason
+        grep -q '"partial": true' "${out}/hts-changes.json" ||
+            fail "SIG${sig}: no partial change report"
         events=$(tail -n 1 "${out}/hts-events.jsonl")
         case $events in
         *'"event":"summary"'*) ;;
@@ -162,4 +267,45 @@ if ! target_is_windows; then
         esac
         ok "a SIG${sig} run says running, then interrupted"
     done
+
+    # A lost WARC archive exits 4, so the record says error.
+    out="${tmpdir}/warc"
+    rc=0
+    local_crawl --log "${tmpdir}/log-warc" "${common[@]}" --manifest \
+        --warc-file "${tmpdir}/no-such-dir/archive" -O "$out" \
+        "${BASEURL}/index.html" '-*.bin' || rc=$?
+    test "$rc" -eq 4 || fail "the lost-WARC crawl exited ${rc}, not 4"
+    expect_run "$out" "error warc_lost" outcome reason
+    ok "a lost WARC archive says error warc_lost"
+
+    # A double ^C cuts s0..s3 mid-body, and the report leaves them out.
+    out="${tmpdir}/slow-cut"
+    httrack "$slow" -O "$out" "${common[@]}" --changes --manifest -c4 \
+        >"${tmpdir}/log-cut" 2>&1 &
+    crawlpid=$!
+    wait_until_still_running "test -s '${out}/127.0.0.1_${SRV_PORT}/runslow/s0.bin'" \
+        "s0.bin never started" "$crawlpid"
+    kill -INT "$crawlpid"
+    sleep 0.5
+    kill -INT "$crawlpid"
+    rc=0
+    wait_bounded "$crawlpid" 30 || rc=$?
+    crawlpid=
+    test "$rc" -eq 0 || fail "the cut crawl exited ${rc}"
+    expect_run "$out" "interrupted" outcome
+    expect_changes "$out" "partial=true new=index.html changed= gone="
+    ok "a cut leaves its transfers out of the change report"
+
+    # A killed run leaves its record running.
+    out="${tmpdir}/killed"
+    httrack "$slow" -O "$out" "${common[@]}" --manifest -c4 \
+        >"${tmpdir}/log-killed" 2>&1 &
+    crawlpid=$!
+    wait_until_still_running "test -s '${out}/hts-run.json'" \
+        "no record while running" "$crawlpid"
+    kill -KILL "$crawlpid"
+    { wait "$crawlpid"; } 2>/dev/null || true
+    crawlpid=
+    expect_run "$out" "running -" outcome end
+    ok "a killed run stays running"
 fi

@@ -703,6 +703,10 @@ void sec2str(hts_buf s, TStamp t);
 void time_gmt_rfc822(hts_buf s);
 void time_local_rfc822(hts_buf s);
 
+/* `t` in UTC as "YYYY-MM-DDThh:mm:ssZ", which needs 21 bytes. HTS_FALSE when
+   `t` does not convert, or when `out` is too small and is left empty. */
+HTS_CHECK_RESULT hts_boolean hts_time_iso8601(time_t t, hts_buf out);
+
 /* Current UTC time as "YYYY-MM-DDThh:mm:ssZ". */
 void hts_now_iso8601(char out[32]);
 

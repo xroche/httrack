@@ -4048,6 +4048,28 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             pass
 
+    # hts-run.json: s0..s7.bin send 20000 bytes over 6 seconds, so a cap or a
+    # stop cuts them mid-body.
+    def route_runslow_index(self):
+        self.send_html(
+            "".join('\t<a href="s%d.bin">s%d</a>\n' % (i, i) for i in range(8))
+        )
+
+    def route_runslow_bin(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", "20000")
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        try:
+            for _ in range(20):
+                self.wfile.write(b"z" * 1000)
+                self.wfile.flush()
+                time.sleep(0.3)
+        except OSError:
+            pass
+
     # hts_cancel_transfer(): a long and a short transfer at once.
     def route_canceltwo_index(self):
         self.send_html(
@@ -5374,6 +5396,15 @@ class Handler(SimpleHTTPRequestHandler):
         "/canceltwo/long.bin": route_trickle_page,
         "/canceltwo/short.bin": route_short_trickle,
         "/stoptype/held.bin": route_stoptype_held,
+        "/runslow/index.html": route_runslow_index,
+        "/runslow/s0.bin": route_runslow_bin,
+        "/runslow/s1.bin": route_runslow_bin,
+        "/runslow/s2.bin": route_runslow_bin,
+        "/runslow/s3.bin": route_runslow_bin,
+        "/runslow/s4.bin": route_runslow_bin,
+        "/runslow/s5.bin": route_runslow_bin,
+        "/runslow/s6.bin": route_runslow_bin,
+        "/runslow/s7.bin": route_runslow_bin,
         "/cancelfail/index.html": route_cancelfail_index,
         "/cancelfail/long.bin": route_trickle_page,
         "/cancelfail/next.html": route_cancelfail_next,

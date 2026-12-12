@@ -1169,6 +1169,7 @@ void maxlinks_give_up(httrackp *opt, volatile int *exit_xh) {
   hts_log_print(opt, LOG_INFO,
                 "To avoid that: use #L option for more links "
                 "(example: -#L1000000)");
+  opt->maxlinks_reached = HTS_TRUE;
   hts_store_release_int(exit_xh, -1);
 }
 

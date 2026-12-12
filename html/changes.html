@@ -79,8 +79,10 @@ rewritten from scratch at the end of every run, and the log carries a one-line
 summary of the same counts. A run that <tt>--max-size</tt>,
 <tt>--max-time</tt> or a stop cut short still writes it, marked
 <tt>partial</tt>, and lists nothing as gone, because the files it did not reach
-are not gone. A run that aborted (exit status 3) or fetched nothing keeps the
-previous report.
+are not gone. A file whose transfer failed or was cut is listed unchanged when its
+previous copy stands, and left out otherwise, so the report never lists a
+truncated copy. A run that aborted (exit status 3) or fetched
+nothing keeps the previous report.
 
 <br /><br />
 

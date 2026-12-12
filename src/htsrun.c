@@ -45,52 +45,51 @@ Please visit our Website: http://www.httrack.com
 static const char *const outcome_names[HTS_RUN_OUTCOMES] = {
     "running", "complete", "capped", "interrupted", "failed", "error"};
 
-static const char *const cap_names[HTS_RUN_CAPS] = {"none", "max_size",
-                                                    "max_time", "max_links"};
+static const char *const reason_names[HTS_RUN_REASONS] = {
+    "none", "max_size", "max_time", "max_links", "warc_lost", "aborted"};
 
 const char *hts_run_outcome_name(hts_run_outcome outcome) {
   return (unsigned) outcome < HTS_RUN_OUTCOMES ? outcome_names[outcome]
                                                : "unknown";
 }
 
-const char *hts_run_cap_name(hts_run_cap cap) {
-  return (unsigned) cap < HTS_RUN_CAPS ? cap_names[cap] : "unknown";
+const char *hts_run_reason_name(hts_run_reason reason) {
+  return (unsigned) reason < HTS_RUN_REASONS ? reason_names[reason] : "unknown";
 }
 
-hts_run_outcome hts_run_classify(const hts_run_end *e, hts_run_cap *cap) {
-  *cap = HTS_RUN_CAP_NONE;
-  if (e->bailout || e->faulted)
+hts_run_outcome hts_run_classify(const hts_run_end *e, hts_run_reason *reason) {
+  *reason = HTS_RUN_REASON_NONE;
+  if (e->max_links || e->aborted || e->warc_lost) {
+    *reason = e->max_links ? HTS_RUN_REASON_MAX_LINKS
+              : e->aborted ? HTS_RUN_REASON_ABORTED
+                           : HTS_RUN_REASON_WARC_LOST;
     return HTS_RUN_ERROR;
-  /* -#L aborts like a full disk, so only the full table tells them apart */
-  if (e->exit_xh == -1) {
-    if (!e->links_full)
-      return HTS_RUN_ERROR;
-    *cap = HTS_RUN_CAP_MAX_LINKS;
-    return HTS_RUN_CAPPED;
   }
-  /* A cut is the user's. Any other stop under a reached cap is the cap's,
-     as back_user_stopped() reads it, and a cap's hard stop sets exit_xh 1. */
-  if (e->stop >= HTS_STOP_CUT)
-    return HTS_RUN_INTERRUPTED;
-  if (e->stop != 0 && e->cap != HTS_RUN_CAP_NONE) {
-    *cap = e->cap;
-    return HTS_RUN_CAPPED;
+  if (e->stopped) {
+    switch (e->cap_reached) {
+    case HTS_MIRROR_LIMIT_SIZE:
+      *reason = HTS_RUN_REASON_MAX_SIZE;
+      return HTS_RUN_CAPPED;
+    case HTS_MIRROR_LIMIT_TIME:
+      *reason = HTS_RUN_REASON_MAX_TIME;
+      return HTS_RUN_CAPPED;
+    case HTS_MIRROR_LIMIT_NONE:
+      return HTS_RUN_INTERRUPTED;
+    }
   }
-  if (e->stop != 0 || e->exit_xh == 1)
-    return HTS_RUN_INTERRUPTED;
   if (e->rollback)
     return HTS_RUN_FAILED;
-  return e->completed ? HTS_RUN_COMPLETE : HTS_RUN_ERROR;
+  if (e->completed)
+    return HTS_RUN_COMPLETE;
+  *reason = HTS_RUN_REASON_ABORTED;
+  return HTS_RUN_ERROR;
 }
 
 static void field_time(String *out, const char *name, time_t t) {
-  struct tm tmv;
   char stamp[32];
 
-  if (!hts_gmtime(t, &tmv))
-    return;
-  strftime(stamp, sizeof(stamp), "%Y-%m-%dT%H:%M:%SZ", &tmv);
-  hts_json_field_string(out, name, stamp);
+  if (hts_time_iso8601(t, HTS_BUF(stamp)))
+    hts_json_field_string(out, name, stamp);
 }
 
 void hts_run_serialize(const hts_run_record *rec, String *out) {
@@ -101,20 +100,38 @@ void hts_run_serialize(const hts_run_record *rec, String *out) {
   StringCat(*out, "{\"v\":");
   StringCat(*out, num);
   hts_json_field_string(out, "outcome", hts_run_outcome_name(rec->outcome));
-  if (rec->outcome == HTS_RUN_CAPPED)
-    hts_json_field_string(out, "cap", hts_run_cap_name(rec->cap));
+  if (rec->reason != HTS_RUN_REASON_NONE)
+    hts_json_field_string(out, "reason", hts_run_reason_name(rec->reason));
   field_time(out, "start", rec->start);
   if (rec->outcome != HTS_RUN_RUNNING) {
     field_time(out, "end", rec->end);
-    hts_json_field_number(out, "saved", rec->saved);
-    hts_json_field_number(out, "updated", rec->updated);
+    hts_json_field_number(out, "files", rec->files);
+    hts_json_field_number(out, "file_bytes", rec->file_bytes);
+    if (rec->updated >= 0)
+      hts_json_field_number(out, "updated", rec->updated);
     hts_json_field_number(out, "errors", rec->errors);
     if (rec->refused >= 0)
       hts_json_field_number(out, "refused", rec->refused);
     hts_json_field_number(out, "bytes_received", rec->bytes_received);
-    hts_json_field_number(out, "bytes_written", rec->bytes_written);
   }
   StringCat(*out, "}\n");
+}
+
+/* The record's path, or HTS_FALSE when it does not fit. */
+static hts_boolean run_path(httrackp *opt, hts_buf path, const char *name) {
+  if (hts_fpath_join(path, StringBuff(opt->path_log), name))
+    return HTS_TRUE;
+  hts_log_print(opt, LOG_ERROR, "the path of %s is too long", name);
+  return HTS_FALSE;
+}
+
+void hts_run_remove(httrackp *opt) {
+  char BIGSTK path[HTS_URLMAXSIZE * 2];
+
+  if (run_path(opt, HTS_BUF(path), HTS_RUN_FILE) && fexist_utf8(path) &&
+      UNLINK(path) != 0)
+    hts_log_print(opt, LOG_WARNING | LOG_ERRNO, "could not delete %s",
+                  HTS_RUN_FILE);
 }
 
 void hts_run_write(httrackp *opt, const hts_run_record *rec) {
@@ -126,13 +143,9 @@ void hts_run_write(httrackp *opt, const hts_run_record *rec) {
 
   if (!opt->manifest && !opt->events)
     return;
-  if (!hts_fpath_join(HTS_BUF(path), StringBuff(opt->path_log), HTS_RUN_FILE) ||
-      !hts_fpath_join(HTS_BUF(tmp), StringBuff(opt->path_log),
-                      HTS_RUN_FILE ".tmp")) {
-    hts_log_print(opt, LOG_ERROR, "could not write %s: path too long",
-                  HTS_RUN_FILE);
+  if (!run_path(opt, HTS_BUF(path), HTS_RUN_FILE) ||
+      !run_path(opt, HTS_BUF(tmp), HTS_RUN_FILE ".tmp"))
     return;
-  }
   hts_run_serialize(rec, &line);
   /* a reader sees the previous record or this one, never half of one */
   fp = FOPEN(tmp, "wb");

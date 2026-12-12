@@ -173,8 +173,8 @@ each with its <tt>count</tt>.</li>
 outcome <tt>running</tt> when the crawl starts, and replaced when the run ends,
 after the other files are closed. A record that still says <tt>running</tt>
 after httrack has exited means the process was killed, so the other files are
-incomplete. The exit status does not tell these outcomes apart: a run that met a
-cap or was stopped still exits 0.</p>
+incomplete. The exit status does not tell all these outcomes apart: a run that
+met a cap or was stopped still exits 0.</p>
 
 <p>The fields:</p>
 <ul>
@@ -182,27 +182,33 @@ cap or was stopped still exits 0.</p>
 <ul>
 <li><tt>running</tt>: the run has not ended, or was killed.</li>
 <li><tt>complete</tt>: the crawl ran to the end.</li>
-<li><tt>capped</tt>: a cap stopped it, so links are left. The cap is
-in <tt>cap</tt>.</li>
+<li><tt>capped</tt>: <tt>-M</tt> or <tt>-E</tt> stopped it, so links are
+left. The cap is in <tt>reason</tt>.</li>
 <li><tt>interrupted</tt>: a signal, the shell or the front end stopped it,
 so links are left.</li>
 <li><tt>failed</tt>: nothing came in, for example because the start URL refused
 the connection, so the previous mirror was restored.</li>
-<li><tt>error</tt>: HTTrack gave up, for example on a full disk. The log file
-says why.</li>
+<li><tt>error</tt>: HTTrack gave up, and exits with status 3 or 4. The reason
+is in <tt>reason</tt>, and the log file says more.</li>
 </ul></li>
-<li><tt>cap</tt>, for a capped run: <tt>max_size</tt> (<tt>-M</tt>),
-<tt>max_time</tt> (<tt>-E</tt>) or <tt>max_links</tt> (<tt>-#L</tt>).</li>
+<li><tt>reason</tt>, for a capped run: <tt>max_size</tt> (<tt>-M</tt>) or
+<tt>max_time</tt> (<tt>-E</tt>). For an error: <tt>max_links</tt>
+(<tt>-#L</tt> was reached), <tt>warc_lost</tt> (the WARC archive is
+incomplete or missing) or <tt>aborted</tt> (any other cause, such as a full
+disk).</li>
 <li><tt>start</tt> and <tt>end</tt>: when the run started and ended, in UTC, as
 <tt>YYYY-MM-DDTHH:MM:SSZ</tt>. A running record has no <tt>end</tt>, and no
 totals.</li>
-<li><tt>saved</tt>: the files written.</li>
-<li><tt>updated</tt>: the files written over a previous copy.</li>
+<li><tt>files</tt>: the files the run finished, fetched or found unchanged.
+This is the count the log calls "files written", but it is taken before the
+write, so a file the disk refused still counts. <tt>errors</tt> and the
+log tell those apart.</li>
+<li><tt>file_bytes</tt>: the size of those files, as received.</li>
+<li><tt>updated</tt>, on an update only: the files the server sent again.</li>
 <li><tt>errors</tt>: the errors logged.</li>
 <li><tt>refused</tt>: every refusal, as the events summary counts it. Only
 <tt>--events</tt> counts refusals, so the field is absent without it.</li>
 <li><tt>bytes_received</tt>: the bytes read from the network.</li>
-<li><tt>bytes_written</tt>: the bytes written to disk.</li>
 </ul>
 
 <h2 id="example">Example</h2>
@@ -218,7 +224,7 @@ totals.</li>
 </pre>
 
 <pre>
-{"v":1,"outcome":"capped","cap":"max_size","start":"2026-12-11T14:00:00Z","end":"2026-12-11T14:02:10Z","saved":16,"updated":0,"errors":0,"refused":4,"bytes_received":312000,"bytes_written":298000}
+{"v":1,"outcome":"capped","reason":"max_size","start":"2026-12-11T14:00:00Z","end":"2026-12-11T14:02:10Z","files":16,"file_bytes":298000,"errors":0,"refused":4,"bytes_received":312000}
 </pre>
 
 <br /><br />

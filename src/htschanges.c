@@ -66,6 +66,7 @@ typedef struct {
   hts_boolean listed_prev; /* the previous mirror's index listed this file */
   hts_boolean has_prev;    /* prev_digest holds the previous payload's digest */
   hts_boolean has_new;     /* new_digest was taken from the payload, not disk */
+  hts_boolean unfinished;  /* its last transfer failed or was cut */
   unsigned char prev_digest[DIGEST_SIZE];
   unsigned char new_digest[DIGEST_SIZE];
   LLint prev_size; /* -1 when unknown */
@@ -257,6 +258,9 @@ void hts_changes_notify(httrackp *opt, const char *adr, const char *fil,
 
       /* Keep the first sample, because only it saw the pre-run copy. */
       entry->rewritten = entry->rewritten || rewritten;
+      /* a retry writes the file again */
+      if (rewritten)
+        entry->unfinished = HTS_FALSE;
     }
   }
   hts_mutexrelease(&changes_mutex);
@@ -365,6 +369,21 @@ void hts_changes_dropped(httrackp *opt, const char *file, hts_boolean kept) {
   hts_mutexrelease(&changes_mutex);
 }
 
+void hts_changes_unfinished(httrackp *opt, const char *save) {
+  hts_changes *changes;
+  char BIGSTK file[HTS_URLMAXSIZE * 2];
+  intptr_t slot;
+
+  if (!opt->changes || save == NULL || !strnotempty(save))
+    return;
+  hts_savename_listed(StringBuff(opt->path_html), save, HTS_BUF(file));
+  hts_mutexlock(&changes_mutex);
+  changes = changes_get(opt);
+  if (changes != NULL && (slot = changes_find(changes, file)) >= 0)
+    TypedArrayNth(changes->entries, slot).unfinished = HTS_TRUE;
+  hts_mutexrelease(&changes_mutex);
+}
+
 void hts_changes_previous(httrackp *opt, const char *file) {
   hts_changes *changes;
   intptr_t slot;
@@ -423,6 +442,12 @@ static void changes_resolve(hts_changes *changes, httrackp *opt) {
                ? catbuff
                : "";
     entry->size = fsize_utf8(path);
+    /* A failed transfer leaves the previous copy, or nothing worth listing. */
+    if (entry->unfinished) {
+      entry->size = entry->prev_size;
+      entry->bucket = HTS_CHANGE_UNCHANGED;
+      continue;
+    }
     if (entry->rewritten && entry->existed) {
       /* The size shortcut holds only for on-disk digests, because a parsed
          page's size moves with its links. */
@@ -449,6 +474,28 @@ static void changes_resolve(hts_changes *changes, httrackp *opt) {
 static const char *const bucket_names[HTS_CHANGE_BUCKETS] = {
     "new", "changed", "unchanged", "gone"};
 
+/* Is `entry` left out, because its transfer failed with no previous copy? */
+static hts_boolean changes_omitted(const changes_entry *entry) {
+  return entry->unfinished && !entry->existed;
+}
+
+/* Count the reported entries of each bucket, and return their total. */
+static size_t changes_count(const hts_changes *changes,
+                            size_t counts[HTS_CHANGE_BUCKETS]) {
+  size_t i, total = 0;
+
+  memset(counts, 0, HTS_CHANGE_BUCKETS * sizeof(counts[0]));
+  for (i = 0; i < TypedArraySize(changes->entries); i++) {
+    const changes_entry *const entry = &TypedArrayNth(changes->entries, i);
+
+    if (!changes_omitted(entry)) {
+      counts[entry->bucket]++;
+      total++;
+    }
+  }
+  return total;
+}
+
 /* Serialize the report. Call under changes_mutex. */
 static void changes_serialize(httrackp *opt, String *out) {
   hts_changes *const changes = (hts_changes *) opt->changes_state;
@@ -462,10 +509,7 @@ static void changes_serialize(httrackp *opt, String *out) {
   if (changes == NULL)
     return;
   changes_resolve(changes, opt);
-
-  memset(counts, 0, sizeof(counts));
-  for (i = 0; i < TypedArraySize(changes->entries); i++)
-    counts[TypedArrayNth(changes->entries, i).bucket]++;
+  (void) changes_count(changes, counts);
 
   hts_now_iso8601(date);
   StringCat(*out, "{\n  \"schema\": ");
@@ -503,7 +547,7 @@ static void changes_serialize(httrackp *opt, String *out) {
     for (i = 0; i < TypedArraySize(changes->entries); i++) {
       const changes_entry *const entry = &TypedArrayNth(changes->entries, i);
 
-      if (entry->bucket != bucket)
+      if (entry->bucket != bucket || changes_omitted(entry))
         continue;
       StringCat(*out, first ? "\n    { \"url\": " : ",\n    { \"url\": ");
       first = HTS_FALSE;
@@ -546,17 +590,13 @@ void hts_changes_close_opt(httrackp *opt) {
   {
     /* An empty crawl still replaces the previous run's report. */
     hts_changes *const changes = changes_get(opt);
-    size_t i;
 
     if (changes == NULL) {
       hts_mutexrelease(&changes_mutex);
       return;
     }
     changes_serialize(opt, &report);
-    memset(counts, 0, sizeof(counts));
-    for (i = 0; i < TypedArraySize(changes->entries); i++)
-      counts[TypedArrayNth(changes->entries, i).bucket]++;
-    total = TypedArraySize(changes->entries);
+    total = changes_count(changes, counts);
     has_index = changes->has_index;
     old_index = changes->old_index;
     /* Sticky: whatever the crawl's stragglers do next is not in this report. */

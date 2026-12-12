@@ -3281,13 +3281,23 @@ void time_gmt_rfc822(hts_buf s) {
     s.p[0] = '\0';
 }
 
-void hts_now_iso8601(char out[32]) {
-  time_t t = time(NULL);
+hts_boolean hts_time_iso8601(time_t t, hts_buf out) {
   struct tm tmv;
+  const hts_boolean ok = hts_gmtime(t, &tmv);
 
-  if (!hts_gmtime(t, &tmv))
+  assertf(out.size != 0);
+  if (!ok)
     memset(&tmv, 0, sizeof(tmv));
-  strftime(out, 32, "%Y-%m-%dT%H:%M:%SZ", &tmv);
+  if (strftime(out.p, out.size, "%Y-%m-%dT%H:%M:%SZ", &tmv) == 0) {
+    out.p[0] = '\0';
+    return HTS_FALSE;
+  }
+  return ok;
+}
+
+void hts_now_iso8601(char out[32]) {
+  /* a failed conversion still prints a date, which every caller needs */
+  (void) !hts_time_iso8601(time(NULL), hts_buf_at(out, 32));
 }
 
 void time_local_rfc822(hts_buf s) {
@@ -6059,6 +6069,7 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   opt->conn_ipv4 = 0;
   opt->conn_ipv6 = 0;
   opt->upper_links_refused = HTS_FALSE;
+  opt->maxlinks_reached = HTS_FALSE;
   opt->abort_left_partial = HTS_FALSE;
   StringCopy(opt->why_url, "");
   opt->pause_min_ms = 0;

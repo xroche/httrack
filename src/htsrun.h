@@ -33,6 +33,7 @@ Please visit our Website: http://www.httrack.com
 #define HTS_RUN_DEFH
 
 #include "htsopt.h"
+#include "htsback.h"
 #include "htsstrings.h"
 
 #include <time.h>
@@ -51,61 +52,66 @@ extern "C" {
 typedef enum hts_run_outcome {
   HTS_RUN_RUNNING = 0, /* not ended yet, or killed */
   HTS_RUN_COMPLETE,    /* ran to the end */
-  HTS_RUN_CAPPED,      /* a cap stopped it; the record names the cap */
+  HTS_RUN_CAPPED,      /* -M or -E stopped it */
   HTS_RUN_INTERRUPTED, /* a signal, the shell or the front end stopped it */
   HTS_RUN_FAILED,      /* nothing came in, so the previous mirror is restored */
-  HTS_RUN_ERROR,       /* the engine gave up, for example on a full disk */
+  HTS_RUN_ERROR,       /* the engine gave up, as exit status 3 or 4 says */
   HTS_RUN_OUTCOMES
 } hts_run_outcome;
 
-/* Which cap stopped a capped run. */
-typedef enum hts_run_cap {
-  HTS_RUN_CAP_NONE = 0,
-  HTS_RUN_CAP_MAX_SIZE,  /* -M */
-  HTS_RUN_CAP_MAX_TIME,  /* -E */
-  HTS_RUN_CAP_MAX_LINKS, /* -#L */
-  HTS_RUN_CAPS
-} hts_run_cap;
+/* The reason of a capped or an error outcome. */
+typedef enum hts_run_reason {
+  HTS_RUN_REASON_NONE = 0,
+  HTS_RUN_REASON_MAX_SIZE,  /* -M */
+  HTS_RUN_REASON_MAX_TIME,  /* -E */
+  HTS_RUN_REASON_MAX_LINKS, /* -#L */
+  HTS_RUN_REASON_WARC_LOST, /* the WARC archive is incomplete or missing */
+  HTS_RUN_REASON_ABORTED,   /* any other engine abort, such as a full disk */
+  HTS_RUN_REASONS
+} hts_run_reason;
 
 /* What the engine knows about the end of the run. */
 typedef struct hts_run_end {
-  hts_boolean bailout;    /* the engine left the crawl loop on an error */
-  hts_boolean faulted;    /* a worker thread faulted */
-  int exit_xh;            /* state.exit_xh, as the crawl loop left it */
-  int stop;               /* state.stop */
-  hts_run_cap cap;        /* -M or -E is reached, or HTS_RUN_CAP_NONE */
-  hts_boolean links_full; /* the -#L link table has no room left */
-  hts_boolean rollback;   /* nothing came in, so the run was rolled back */
-  hts_boolean completed;  /* the crawl loop ran to its end */
+  hts_boolean aborted;          /* a bailout, a worker fault, or exit_xh -1 */
+  hts_boolean max_links;        /* -#L gave up */
+  hts_boolean warc_lost;        /* warc_lost_opt() */
+  hts_boolean stopped;          /* a stop or an exit request */
+  hts_mirror_limit cap_reached; /* back_stop_cap() */
+  hts_boolean rollback;  /* nothing came in, so the run was rolled back */
+  hts_boolean completed; /* the crawl loop ran to its end */
 } hts_run_end;
 
-/* The outcome of `e`. Sets *cap to the cap of a capped run, else to none. */
-hts_run_outcome hts_run_classify(const hts_run_end *e, hts_run_cap *cap);
+/* The outcome of `e`, and its reason in *reason. */
+hts_run_outcome hts_run_classify(const hts_run_end *e, hts_run_reason *reason);
 
-/* The JSON names of an outcome and a cap, such as "capped" and "max_size". */
+/* The JSON names of an outcome and a reason, such as "capped" and
+   "max_size". */
 const char *hts_run_outcome_name(hts_run_outcome outcome);
-const char *hts_run_cap_name(hts_run_cap cap);
+const char *hts_run_reason_name(hts_run_reason reason);
 
 /* The record. A running one has no end and no totals. */
 typedef struct hts_run_record {
   hts_run_outcome outcome;
-  hts_run_cap cap;
+  hts_run_reason reason;
   time_t start;
   time_t end;
-  LLint saved;          /* files written */
-  LLint updated;        /* files written over a previous copy */
+  LLint files;          /* files finished with a 200, before their write */
+  LLint file_bytes;     /* the size of those files */
+  LLint updated;        /* files an update replaced, or -1 outside an update */
   LLint errors;         /* errors logged */
   LLint refused;        /* refused links, or -1 when not counted */
   LLint bytes_received; /* bytes read from the network */
-  LLint bytes_written;  /* bytes written to disk */
 } hts_run_record;
 
 /* Write `rec` as one JSON line into `out`, replacing what it held. */
 void hts_run_serialize(const hts_run_record *rec, String *out);
 
 /* Write `rec` to HTS_RUN_FILE, replacing the previous record at once. Does
-   nothing without --manifest or --events. Crawl thread only. */
+   nothing without --manifest or --events. */
 void hts_run_write(httrackp *opt, const hts_run_record *rec);
+
+/* Delete the previous run's HTS_RUN_FILE. */
+void hts_run_remove(httrackp *opt);
 
 #ifdef __cplusplus
 }

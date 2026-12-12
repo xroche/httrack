@@ -34,50 +34,65 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsrun.h"
 
-/* -#test=run-outcome <bailout> <faulted> <exit_xh> <stop> <cap> <links_full>
-   <rollback> <completed>: print the outcome and the cap. */
+/* -#test=run-outcome <word>...: print the outcome and the reason of the end
+   state the words name: aborted, max_links, warc_lost, stopped, rollback,
+   completed, cap=size, cap=time. "nothing" names none. */
 static int st_run_outcome(httrackp *opt, int argc, char **argv) {
   hts_run_end e;
-  hts_run_cap cap;
+  hts_run_reason reason;
   hts_run_outcome outcome;
+  int i;
 
-  if (argc != 8) {
-    fprintf(stderr, "run-outcome: takes 8 numbers\n");
-    return 1;
+  memset(&e, 0, sizeof(e));
+  for (i = 0; i < argc; i++) {
+    if (strcmp(argv[i], "aborted") == 0)
+      e.aborted = HTS_TRUE;
+    else if (strcmp(argv[i], "max_links") == 0)
+      e.max_links = HTS_TRUE;
+    else if (strcmp(argv[i], "warc_lost") == 0)
+      e.warc_lost = HTS_TRUE;
+    else if (strcmp(argv[i], "stopped") == 0)
+      e.stopped = HTS_TRUE;
+    else if (strcmp(argv[i], "rollback") == 0)
+      e.rollback = HTS_TRUE;
+    else if (strcmp(argv[i], "completed") == 0)
+      e.completed = HTS_TRUE;
+    else if (strcmp(argv[i], "cap=size") == 0)
+      e.cap_reached = HTS_MIRROR_LIMIT_SIZE;
+    else if (strcmp(argv[i], "cap=time") == 0)
+      e.cap_reached = HTS_MIRROR_LIMIT_TIME;
+    else if (strcmp(argv[i], "nothing") != 0) {
+      fprintf(stderr, "run-outcome: unknown word %s\n", argv[i]);
+      return 1;
+    }
   }
-  e.bailout = atoi(argv[0]) != 0;
-  e.faulted = atoi(argv[1]) != 0;
-  e.exit_xh = atoi(argv[2]);
-  e.stop = atoi(argv[3]);
-  e.cap = (hts_run_cap) atoi(argv[4]);
-  e.links_full = atoi(argv[5]) != 0;
-  e.rollback = atoi(argv[6]) != 0;
-  e.completed = atoi(argv[7]) != 0;
-  outcome = hts_run_classify(&e, &cap);
-  printf("%s %s\n", hts_run_outcome_name(outcome), hts_run_cap_name(cap));
+  outcome = hts_run_classify(&e, &reason);
+  printf("%s %s\n", hts_run_outcome_name(outcome), hts_run_reason_name(reason));
   return 0;
 }
 
-/* -#test=run-record <outcome> <cap> <refused>: print the record of a run that
-   started at 1000000000 and lasted 61 seconds, with totals 1 to 5. */
+/* -#test=run-record <outcome> <reason> <refused> <updated>: print the record
+   of a run that started at 1000000000 and lasted 61 seconds, with the other
+   totals 1 to 4. */
 static int st_run_record(httrackp *opt, int argc, char **argv) {
   hts_run_record rec;
   String line = STRING_EMPTY;
 
-  if (argc != 3) {
-    fprintf(stderr, "run-record: takes <outcome> <cap> <refused>\n");
+  if (argc != 4) {
+    fprintf(stderr,
+            "run-record: takes <outcome> <reason> <refused> <updated>\n");
     return 1;
   }
   rec.outcome = (hts_run_outcome) atoi(argv[0]);
-  rec.cap = (hts_run_cap) atoi(argv[1]);
+  rec.reason = (hts_run_reason) atoi(argv[1]);
   rec.refused = atoi(argv[2]);
+  rec.updated = atoi(argv[3]);
   rec.start = 1000000000;
   rec.end = rec.start + 61;
-  rec.saved = 1;
-  rec.updated = 2;
+  rec.files = 1;
+  rec.file_bytes = 2;
   rec.errors = 3;
   rec.bytes_received = 4;
-  rec.bytes_written = 5;
   hts_run_serialize(&rec, &line);
   fputs(StringBuff(line), stdout);
   StringFree(line);
@@ -85,11 +100,9 @@ static int st_run_record(httrackp *opt, int argc, char **argv) {
 }
 
 const struct selftest_entry selftests_run[] = {
-    {"run-outcome",
-     "<bailout> <faulted> <exit_xh> <stop> <cap> <links_full> <rollback> "
-     "<completed>",
-     "hts-run.json outcome of an engine end state", st_run_outcome},
-    {"run-record", "<outcome> <cap> <refused>", "hts-run.json record",
-     st_run_record},
+    {"run-outcome", "<word>...", "hts-run.json outcome of an engine end state",
+     st_run_outcome},
+    {"run-record", "<outcome> <reason> <refused> <updated>",
+     "hts-run.json record", st_run_record},
     {NULL, NULL, NULL, NULL},
 };
