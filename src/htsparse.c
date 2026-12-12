@@ -66,6 +66,8 @@ Please visit our Website: http://www.httrack.com
 
 // arrays
 #include "htsarrays.h"
+#include "htschanges.h"
+#include "htsevents.h"
 
 /* Room a later stage still needs inside lien[]: a scheme it may prepend
    ("http://") plus a ".class" it may append, and the NUL. */
@@ -3121,6 +3123,12 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
                const int meme_adresse) {
   /* Security check */
   if (strlen(afs->save) >= HTS_URLMAXSIZE) {
+    /* a refused link has its event already */
+    if (forbidden_url != 1 && !link_role_is_base(lk->p_type)) {
+      hts_events_refused(opt, ptr, afs->af.adr, afs->af.fil,
+                         HTS_REFUSAL_TOO_LONG, NULL);
+      hts_changes_refused(opt, afs->af.adr, afs->af.fil, HTS_REFUSAL_TOO_LONG);
+    }
     afs->af.adr[0] = '\0';
     hts_log_print(opt, LOG_WARNING, "Link is too long: %s", afs->save);
   }
@@ -3249,6 +3257,21 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
   return HTS_TRUE;
 }
 
+/* Could `link` name a page to fetch: no scheme, or http, https or ftp? */
+static hts_boolean link_may_be_fetched(hts_span link) {
+  size_t i = 0;
+
+  while (i < link.len &&
+         (hts_isalnum((unsigned char) link.p[i]) || link.p[i] == '+' ||
+          link.p[i] == '-' || link.p[i] == '.'))
+    i++;
+  if (i == 0 || i == link.len || link.p[i] != ':')
+    return HTS_TRUE;
+  return hts_span_starts_with_ci(link, hts_span_of("http:")) ||
+         hts_span_starts_with_ci(link, hts_span_of("https:")) ||
+         hts_span_starts_with_ci(link, hts_span_of("ftp:"));
+}
+
 /* What capture_link() asks its caller to do next. */
 typedef enum {
   CAPTURE_LINK_DONE, // link handled or skipped
@@ -3277,6 +3300,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
   hts_boolean not_url = HTS_FALSE;
   hts_boolean gen_cut = HTS_FALSE; /* stopped at a write string's end */
   hts_boolean escaped_slash = HTS_FALSE; /* stopped at a script's \/ */
+  hts_boolean too_long = HTS_FALSE;
 
   /* srcset: skip leading whitespace/commas before each candidate;
      the skipped bytes flush verbatim below */
@@ -3302,8 +3326,10 @@ capture_link(parse_state *const ps, const parse_link *const lk,
       if (*eadr == '\0') // end of the parsed buffer
         ok = 0;
       // too long: HTS_URLMAXSIZE more is kept for the path
-      if (eadr - ps->html > HTS_URLMAXSIZE)
+      if (eadr - ps->html > HTS_URLMAXSIZE) {
         ok = -1; // ne pas traiter ce lien
+        too_long = HTS_TRUE;
+      }
 
       /* A written value ends with its string. A quote the string never
          closes is a value built by later code: leave it as is. */
@@ -3373,6 +3399,11 @@ capture_link(parse_state *const ps, const parse_link *const lk,
       }
       eadr++;
     } while (ok == 1);
+
+    if (too_long && !ps->script.inscript &&
+        link_may_be_fetched(hts_span_at(ps->html, HTS_URLMAXSIZE)))
+      hts_events_refused_text(opt, ptr, hts_span_at(ps->html, HTS_URLMAXSIZE),
+                              HTS_REFUSAL_TOO_LONG);
 
     // a prefix of an escaped URL such as "https:\/\/host\/a.png": keep it
     if (escaped_slash)

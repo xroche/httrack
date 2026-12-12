@@ -55,8 +55,10 @@ expect "the abort still committed the archive" \
     unpoisoned "${out}/warc-out.warc.gz"
 expect "the abort still rewrote the .cdx" unpoisoned "${out}/warc-out.cdx"
 expect "the abort left no in-progress archive" no_tmp
-expect "the abort kept the previous change report" \
-    cmp -s "${tmpdir}/report1.json" "$report"
+# The abort rewrote files, so the previous report no longer describes the disk.
+expect "the abort wrote a partial change report" \
+    grep -q '"partial": true' "$report"
+cp "$report" "${tmpdir}/report2.json"
 
 cp "${out}/warc-out.warc.gz" "${tmpdir}/warc2.gz"
 cp "${out}/warc-out.cdx" "${tmpdir}/cdx2"
@@ -71,7 +73,7 @@ expect "the dead pass rolled the session back" \
 # A rollback is not the abort pass 2 reports, though both set exit_xh.
 expect "the rollback is not reported as an abort" test "$rc3" -eq 0
 expect "the rollback kept the previous change report" \
-    cmp -s "${tmpdir}/report1.json" "$report"
+    cmp -s "${tmpdir}/report2.json" "$report"
 expect "the rollback kept the previous archive" \
     cmp -s "${tmpdir}/warc2.gz" "${out}/warc-out.warc.gz"
 expect "the rollback kept the previous .cdx" \

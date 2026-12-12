@@ -77,13 +77,14 @@ in the project directory, next to <tt>hts-log.txt</tt>, describing what the craw
 left new, changed, unchanged, gone and stale compared to the previous mirror. The file is
 rewritten from scratch at the end of every run, and the log carries a one-line
 summary of the same counts. A run that <tt>--max-size</tt>,
-<tt>--max-time</tt> or a stop cut short still writes it, marked
-<tt>partial</tt>, and lists nothing as gone, because the files it did not reach
+<tt>--max-time</tt>, <tt>-#L</tt>, a stop or another error cut short still
+writes it, marked <tt>partial</tt>, and lists nothing as gone, because the files it did not reach
 are not gone. A file whose transfer failed or was cut is listed unchanged when its
 previous copy stands, and left out otherwise, so the report never lists a
-copy this run cut. A copy that an earlier run left short is listed unchanged. A run that aborted (exit status 3) or fetched
-nothing keeps the previous report, and so does a run that could not write the
-new one.
+copy this run cut. A copy that an earlier run left short is listed unchanged. A run that fetched
+nothing keeps the previous report, because it restores the previous mirror. So
+does a run whose worker thread crashed, and a run that could not write the new
+report.
 
 <br /><br />
 
@@ -144,9 +145,9 @@ error, such as a 404, so the copy from the previous run was kept.</li>
 Each entry is an object:
 
 <ul>
-<li><tt>url</tt>: the absolute URL the file came from. Empty under
-<tt>gone</tt>: deletions are computed from the mirror's file index, which records
-paths, not URLs.</li>
+<li><tt>url</tt>: the absolute URL the file came from. Under <tt>gone</tt>
+it is empty unless this run refused that URL, because deletions are computed
+from the mirror's file index, which records paths, not URLs.</li>
 <li><tt>file</tt>: the path relative to the mirror root, with forward
 slashes. This is the entry's identity: a URL and a redirect that resolve to the
 same local file are one entry, not two.</li>
@@ -154,6 +155,12 @@ same local file are one entry, not two.</li>
 is not on disk.</li>
 <li><tt>previous_size</tt>: under <tt>changed</tt> only, the size of the
 copy the previous run left.</li>
+<li><tt>reason</tt>: under <tt>gone</tt> only, why the file is gone.
+<tt>not_linked</tt> means that no page this run fetched linked to its URL, for
+example because the site removed the page or the link. Any other value means
+that this run refused its URL, and names why, with the reasons of the events
+file (<a href="output.html#events">output.html</a>). For example, a narrower
+filter on <tt>--update</tt> gives <tt>filter</tt>.</li>
 </ul>
 
 <br />
@@ -190,7 +197,7 @@ One captured run; <tt>generator</tt> and <tt>date</tt> will read differently in 
     { "url": "http://example.com/b.html", "file": "example.com/b.html", "size": 277 }
   ],
   "gone": [
-    { "url": "", "file": "example.com/c.html" }
+    { "url": "", "file": "example.com/c.html", "reason": "not_linked" }
   ],
   "stale": []
 }

@@ -1904,6 +1904,7 @@ static void mirror_cache_open_previous(httrackp *opt, cache_back *cache) {
     hts_store_release_int(&opt->state.exit_xh, 1); // exit requested
   }
   cache_init(cache, opt);
+  hts_changes_previous_cache(opt, cache);
   opt->state._hts_in_html_parsing = 0;
 }
 
@@ -2458,11 +2459,9 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   stopped = hts_load_acquire_int(&opt->state.stop) != 0 ||
             hts_load_acquire_int(&opt->state.exit_xh) == 1;
   aborted = stopped || hts_load_acquire_int(&opt->state.exit_xh) != 0;
-  /* An engine abort (exit status 3) keeps the previous change report, but a
-     cap or a stop writes a partial one. */
-  changes_partial = aborted && opt->changes &&
-                    hts_load_acquire_int(&opt->state.exit_xh) != -1 &&
-                    !hts_worker_faulted();
+  /* A cap, a stop or an engine abort such as -#L writes a partial change
+     report, because the files this run wrote stay on disk. */
+  changes_partial = aborted && opt->changes && !hts_worker_faulted();
   //
   //
   //
@@ -2554,7 +2553,7 @@ cleanup:
      reads it. Nothing below this label assigns `completed`. */
   set_mirror_completed(opt, completed_out, completed);
   warc_close_opt(opt); /* a no-op once warc_abort_opt() has run */
-  /* a bailout, an abort or a rollback keeps the previous run's report */
+  /* a bailout, a worker fault or a rollback keeps the previous run's report */
   if (completed || changes_partial) {
     if (!hts_changes_close_opt(opt))
       lost = HTS_RUN_REASON_CHANGES_WRITE;

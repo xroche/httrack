@@ -34,6 +34,7 @@ Please visit our Website: http://www.httrack.com
 #include "htscore.h"
 #include "htswizard.h"
 #include "htsevents.h"
+#include "htschanges.h"
 
 HTS_STATIC_ASSERT(sizeof(HTS_WIZARD_FILTER_SUFFIX) <= HTS_FILTER_SUFFIX_MAX,
                   wizard_suffix_fits_filter_slot);
@@ -139,8 +140,10 @@ int hts_acceptlink(httrackp *opt, int ptr, const char *adr, const char *fil,
   /* flagged after the callback, the last thing that can take the link */
   if (upper_refused && forbidden_url == 1)
     opt->upper_links_refused = HTS_TRUE;
-  if (forbidden_url == 1)
+  if (forbidden_url == 1) {
     hts_events_refused(opt, ptr, adr, fil, why, rule);
+    hts_changes_refused(opt, adr, fil, why);
+  }
 
   return forbidden_url;
 }
@@ -1092,6 +1095,8 @@ int hts_acceptmime(httrackp * opt, int ptr,
       forbidden_url = test_url;
     }
   }
+  if (forbidden_url == 1)
+    hts_changes_refused(opt, adr, fil, why);
   if (forbidden_url == 1 && opt->events) {
     int found_on = ptr;
 
