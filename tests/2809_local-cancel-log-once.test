@@ -1,0 +1,45 @@
+#!/bin/bash
+# A stopped update run logs "File not added due to mirror cancel" for the first
+# link only, then one line counting the rest.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+find_python >/dev/null || skip "python3 not found"
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_cancel_log.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+
+root="${tmpdir}/root"
+out="${tmpdir}/out"
+mkdir -p "$root"
+# index_with N: an index linking N 4 KB pages
+index_with() {
+    local i links=
+    for ((i = 0; i < $1; i++)); do
+        test -f "${root}/p${i}.html" ||
+            printf '<html><body>%s</body></html>\n' "$(repeat_chars 4000 x)" \
+                >"${root}/p${i}.html"
+        links+="<a href=\"p${i}.html\">p${i}</a>"
+    done
+    echo "<html><body>${links}</body></html>" >"${root}/index.html"
+}
+local_server_start --root "$root"
+
+common=(--quiet --robots=0 --timeout=30 --retries=0 -c1)
+index_with 2
+local_crawl "${common[@]}" -O "$out" "${BASEURL}/index.html" ||
+    fail "first crawl failed"
+
+# The update finds 38 new links and stops after a few of them.
+index_with 40
+local_crawl "${common[@]}" -O "$out" --update -M10000 \
+    "${BASEURL}/index.html" || true
+
+log="${out}/hts-log.txt"
+named=$(count_matching_lines 'File not added due to mirror cancel' "$log")
+test "$named" = 1 || fail_dump "expected one named cancel line, got $named" "$log"
+grep -qE '[0-9]+ more file requests not added due to mirror cancel' "$log" ||
+    fail_dump "no count line" "$log"

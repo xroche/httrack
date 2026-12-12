@@ -192,7 +192,7 @@ expand_corpus() {
 }
 
 # Every leg's name. leg_opts below gives the options each one adds.
-legs="default K K3 K4 x P0 Z M footer N update continue"
+legs="default K K3 K4 x P0 Z M footer N N0 update continue"
 
 # Set leg_args to the options leg $1 adds to the default crawl.
 leg_opts() {
@@ -207,6 +207,8 @@ leg_opts() {
     # between runs or between the two builds.
     footer) leg_args=(-%F '<!-- {url} {addr} {path} {mime} {charset} {status} {size} -->') ;;
     N) leg_args=(-N '%h%p/%n-%t-%N') ;;
+    # Probes each link of unknown type before its parent is saved.
+    N0) leg_args=(-%N0) ;;
     # Crawled with no extra option, then updated, and for continue also
     # continued, in place. Each run rewrites the log, so each needs its own leg.
     update | continue) leg_args=() ;;
@@ -304,16 +306,19 @@ normalize() {
             die "cannot read $dst/files/hts-changes.json"
         rm -f "$dst/files/hts-changes.json"
     fi
-    # The generated index and the -x error page credit the engine by version,
-    # so without this a release branch's own bump reads as a parser difference.
-    # The version alone goes, which leaves a real change to that line visible.
-    for f in index.html external.html; do
-        [ -f "$dst/files/$f" ] || continue
+    # The generated index, the -x error page and a moved-page stub credit the
+    # engine by version, so without this a release branch's own bump reads as a
+    # parser difference. The version alone goes, which leaves a real change to
+    # that line visible.
+    (cd "$dst/files" && LC_ALL=C grep -rla --exclude=hts-log.txt \
+        'HTTrack Website Copier/' .) >"$dst/stamped" || true
+    while IFS= read -r f; do
         sed -e 's|\(Website Copier/\)[^ ]*|\1VERSION|g' \
             "$dst/files/$f" >"$dst/files/$f.pd" ||
             die "cannot normalize $dst/files/$f"
         mv "$dst/files/$f.pd" "$dst/files/$f"
-    done
+    done <"$dst/stamped"
+    rm -f "$dst/stamped"
     if [ -f "$dst/files/index.mht" ]; then
         python3 -c "$mht_py" "$dst/files/index.mht" ||
             die "cannot normalize $dst/files/index.mht"

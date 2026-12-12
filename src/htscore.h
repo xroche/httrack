@@ -204,6 +204,8 @@ struct struct_back {
   hts_slot_strings *strings; /**< per-slot request strings, count+1 entries */
   hts_boolean bot_challenge_noted; /**< the bot-protection note is already in
                                         this mirror's log (#1732) */
+  int cancel_refused;       /**< links back_add() refused after a stop; only the
+                                 first is logged by name */
   TStamp retry_after_until; /**< Retry-After: no new launch before this local
                                  ms timestamp; 0 holds nothing */
   uint64_t *busy; /**< one bit per slot, set for every slot not STATUS_FREE

@@ -1,0 +1,12 @@
+#!/bin/bash
+# Under -%N0 a redirect's Location is fetched as sent: its query keeps a raw
+# '&' rather than %26, and its #fragment is dropped. 29_local-redirect-fragment
+# covers the default mode.
+set -e
+
+: "${top_srcdir:=..}"
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --found 'redir/target.html' \
+    --log-found 'amptarget\.php\?a=1&b=2' --log-not-found '%26' \
+    httrack 'BASEURL/redir/index.html' -%N0

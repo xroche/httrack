@@ -49,6 +49,10 @@ int hts_mirror_check_moved(htsmoduleStruct *str, htsmoduleStructExtended *stre);
    already escaped, allocated with malloct. NULL when out of memory. */
 HTS_OWNED char *hts_moved_page(const char *url);
 
+/* Drop a redirect Location's #fragment in place: a UA anchor, never part of the
+   fetched resource (#204). Every follower of a Location calls it. */
+void url_drop_fragment(char *const url);
+
 /*
   Take the pending request NAME (HTS_ABORT_LOCKNAME or HTS_PAUSE_LOCKNAME) in
   the output directory and delete it. Return true only for a deletable request
