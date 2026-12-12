@@ -956,7 +956,7 @@ struct lien_back {
   /** nonzero asks the FTP worker to stop, and holds why (ftp_stop_reason);
       polled without a lock */
   volatile int stop_ftp;
-  int finalized;  /**< finalized (memory optimization) */
+  int finalized; /**< 0, BACK_FINALIZED or BACK_FINALIZED_COUNTED (htsback.h) */
   int early_add;  /**< was added before the link heap saw it */
 };
 

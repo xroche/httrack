@@ -82,17 +82,21 @@ static void back_fill(struct_back *sback, httrackp *opt, cache_back *cache,
 
 /* END specific definitions */
 
-/* Close the ZIP cache, reporting a failed final write such as a full disk. */
-static void cache_zip_close(httrackp *opt, cache_back *cache,
-                            const char *comment) {
+/* Close the ZIP cache, logging a failed final write such as a full disk. Did
+   it reach the file, or was it closed already? */
+static hts_boolean cache_zip_close(httrackp *opt, cache_back *cache,
+                                   const char *comment) {
+  hts_boolean ok = HTS_TRUE;
+
   if (cache->zipOutput != NULL) {
     if (zipClose(cache->zipOutput, comment) != ZIP_OK) {
-      cache->outputLost = HTS_TRUE;
+      ok = HTS_FALSE;
       hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
                     "cache: could not write hts-cache/new.zip");
     }
     cache->zipOutput = NULL;
   }
+  return ok;
 }
 
 /* Close *fp, if open. Did every write to it reach the file? */
@@ -111,15 +115,13 @@ static hts_boolean cache_file_close(httrackp *opt, FILE **fp,
   return ok;
 }
 
-/* Close hts-cache/new.lst and new.txt, noting a failed write. */
+/* Close hts-cache/new.lst and new.txt, noting a failed write in cache. */
 static void cache_lists_close(httrackp *opt, cache_back *cache) {
   if (!cache_file_close(opt, &cache->txt, "hts-cache/new.txt"))
-    cache->outputLost = HTS_TRUE;
-  if (cache->lst != NULL) {
-    opt->state.strc.lst = NULL;
-    if (!cache_file_close(opt, &cache->lst, "hts-cache/new.lst"))
-      cache->indexLost = HTS_TRUE;
-  }
+    cache->cacheLost = HTS_TRUE;
+  opt->state.strc.lst = NULL;
+  if (!cache_file_close(opt, &cache->lst, "hts-cache/new.lst"))
+    cache->indexLost = HTS_TRUE;
 }
 
 /* external modules */
@@ -152,13 +154,16 @@ RUN_CALLBACK0(opt, end); \
     back_transfers_publish(opt, NULL, -1);                                     \
     back_free(&sback);                                                         \
     checkrobots_free(&robots);                                                 \
-    cache_zip_close(opt, &cache,                                               \
-                    "Created by HTTrack Website Copier/" HTTRACK_VERSION);     \
+    /* after hts-run.json, so a failed close can only be logged */             \
+    (void) !cache_zip_close(                                                   \
+        opt, &cache, "Created by HTTrack Website Copier/" HTTRACK_VERSION);    \
     if (cache.zipInput) {                                                      \
       unzClose(cache.zipInput);                                                \
       cache.zipInput = NULL;                                                   \
     }                                                                          \
-    cache_lists_close(opt, &cache);                                            \
+    (void) !cache_file_close(opt, &cache.txt, "hts-cache/new.txt");            \
+    opt->state.strc.lst = NULL;                                                \
+    (void) !cache_file_close(opt, &cache.lst, "hts-cache/new.lst");            \
     if (opt->log != NULL)                                                      \
       fflush(opt->log);                                                        \
     if (makestat_fp) {                                                         \
@@ -1715,7 +1720,8 @@ static void mirror_run_begin(httrackp *opt) {
   memset(&rec, 0, sizeof(rec));
   rec.outcome = HTS_RUN_RUNNING;
   rec.start = (time_t) HTS_STAT.stat_timestart;
-  hts_run_write(opt, &rec);
+  /* the final record says whether this one holds */
+  (void) !hts_run_write(opt, &rec);
 }
 
 /* Close --events, then write hts-run.json last, so a finished record means the
@@ -1748,7 +1754,11 @@ static void mirror_run_end(httrackp *opt, hts_boolean begun,
   rec.updated = opt->is_update ? HTS_STAT.stat_updated_files : -1;
   rec.errors = fspc_get(opt, "error");
   rec.bytes_received = hts_stat_recv_get();
-  hts_run_write(opt, &rec);
+  /* an engine error outranks the lost record */
+  if (!hts_run_write(opt, &rec) && rec.outcome != HTS_RUN_ERROR) {
+    opt->run_outcome = HTS_RUN_ERROR;
+    opt->run_reason = HTS_RUN_REASON_RUN_WRITE;
+  }
 }
 
 /* Write the end-of-mirror summary to the log, and close the ZIP cache with
@@ -1805,7 +1815,8 @@ static void mirror_log_summary(httrackp *opt, hts_boolean aborted,
      and a ^C or a kill arriving in it would drop this verdict. */
   fflush(opt->log);
 
-  cache_zip_close(opt, cache, finalInfo);
+  if (!cache_zip_close(opt, cache, finalInfo))
+    cache->cacheLost = HTS_TRUE;
 }
 
 /* Clear the state that belongs to one mirror, not to the opt: an embedder
@@ -1985,7 +1996,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   hts_boolean stopped = HTS_FALSE;   // a stop or an exit request ended the loop
   hts_boolean run_begun = HTS_FALSE; // hts-run.json says running
   hts_boolean listed;                // hts-cache/new.lst was open
-  hts_boolean warc_lost = HTS_FALSE; // the rollback discarded a lost archive
+  hts_boolean rollback_warc_lost = HTS_FALSE; // the rollback dropped a loss
+  int unsaved;                                // pages never saved, uncounted
 
   //
   int numero_passe = 0;         // deux passes pour html puis images
@@ -2475,7 +2487,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
   /* A cap can end the loop just after a transfer finished, so finalize it. */
   back_clean(opt, &cache, sback);
-  back_record_leftovers(opt, sback);
+  unsaved = back_record_leftovers(opt, sback);
 
   /* Once more, for a worker that faulted after the loop's last check: the
      verdict below and the exit status both read exit_xh. */
@@ -2508,15 +2520,16 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
      we assume that something was bad (no connection)
      just backup old cache and restore everything
    */
-  if ((HTS_STAT.stat_files <= 0) &&
-      (hts_stat_recv_get() < 32768) /* should be fine */
+  /* a page received but never saved still came in */
+  if (HTS_STAT.stat_files + unsaved <= 0 &&
+      hts_stat_recv_get() < 32768 /* should be fine */
   ) {
     /* not a notice: the session is rolled back and the WARC aborted */
     hts_log_print(opt, LOG_WARNING,
                   "No data seems to have been transferred during this session! "
                   ": restoring previous one!");
     /* this run replaces nothing, so its archive must not be committed */
-    warc_lost = warc_abort_opt(opt);
+    rollback_warc_lost = warc_abort_opt(opt);
     changes_partial = HTS_FALSE;
     /* 2 exits 0, so it must not overwrite an earlier abort, such as a crash on
        the first fetch. */
@@ -2530,7 +2543,13 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   listed = cache.lst != NULL;
   cache_lists_close(opt, &cache);
   // purger!
-  if (listed) {
+  if (listed && cache.indexLost) {
+    /* new.lst lacks files this run saved, which the purge would delete */
+    if (opt->delete_old || opt->changes)
+      hts_log_print(opt, LOG_WARNING,
+                    "hts-cache/new.lst is incomplete: keeping all previously "
+                    "mirrored files");
+  } else if (listed) {
     /* old.lst minus new.lst is the set of files the previous mirror had and
        this one does not. --changes reports it; only --purge-old acts on it.
        For a stopped mirror it is mostly what the run never got to. */
@@ -2557,11 +2576,14 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   if (opt->kindex != HTS_KINDEX_OFF)
     index_finish(StringBuff(opt->path_html), opt->kindex);
 
-  if (opt->log != NULL)
+  if (opt->log != NULL) {
     mirror_log_summary(opt, aborted, &cache);
-  else /* before hts-run.json, which reports a failed close */
-    cache_zip_close(opt, &cache,
-                    "Created by HTTrack Website Copier/" HTTRACK_VERSION);
+  } else if (!cache_zip_close(
+                 opt, &cache,
+                 "Created by HTTrack Website Copier/" HTTRACK_VERSION)) {
+    /* closed here rather than in XH_uninit, so hts-run.json can report it */
+    cache.cacheLost = HTS_TRUE;
+  }
 
   // ending
   usercommand(opt, 0, NULL, NULL, NULL, NULL);
@@ -2589,13 +2611,13 @@ cleanup:
   }
   if (!hts_manifest_close_opt(opt) && lost == HTS_RUN_REASON_NONE)
     lost = HTS_RUN_REASON_MANIFEST_WRITE;
-  /* the summary closed new.zip, and the purge new.lst and new.txt */
+  /* The purge step closed new.lst and new.txt, and the summary new.zip. */
   if (lost == HTS_RUN_REASON_NONE && cache.indexLost)
     lost = HTS_RUN_REASON_INDEX_WRITE;
-  if (lost == HTS_RUN_REASON_NONE && cache.outputLost)
+  if (lost == HTS_RUN_REASON_NONE && cache.cacheLost)
     lost = HTS_RUN_REASON_CACHE_WRITE;
   const hts_run_end run_end = {.aborted = retcode < 0,
-                               .warc_lost = warc_lost,
+                               .warc_lost = rollback_warc_lost,
                                .stopped = stopped,
                                .rollback = rollback,
                                .completed = completed,
@@ -4310,6 +4332,8 @@ HTSEXT_API int copy_htsopt(const httrackp * from, httrackp * to) {
     StringCopyS(to->warc_file, from->warc_file);
   if (from->sitemap)
     to->sitemap = from->sitemap;
+  if (from->exit_outcome)
+    to->exit_outcome = from->exit_outcome;
   if (StringNotEmpty(from->sitemap_url))
     StringCopyS(to->sitemap_url, from->sitemap_url);
 

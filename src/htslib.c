@@ -39,6 +39,7 @@ Please visit our Website: http://www.httrack.com
 #include "htschanges.h"
 #include "htsmanifest.h"
 #include "htsevents.h"
+#include "htsrun.h"
 #include "htssinglefile.h"
 #include "htsfetch.h"
 #include "htspsl.h"
@@ -6071,8 +6072,8 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   opt->upper_links_refused = HTS_FALSE;
   opt->maxlinks_reached = HTS_FALSE;
   opt->exit_outcome = HTS_FALSE;
-  opt->run_outcome = 0;
-  opt->run_reason = 0;
+  opt->run_outcome = HTS_RUN_RUNNING;
+  opt->run_reason = HTS_RUN_REASON_NONE;
   opt->abort_left_partial = HTS_FALSE;
   StringCopy(opt->why_url, "");
   opt->pause_min_ms = 0;

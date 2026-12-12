@@ -1299,7 +1299,7 @@ void cache_init(cache_back * cache, httrackp * opt) {
             (void *) hts_zipOpen_utf8(hts_logpath(opt, "hts-cache/new.zip"), 0);
 
         if (cache->zipOutput == NULL) {
-          cache->outputLost = HTS_TRUE;
+          cache->cacheLost = HTS_TRUE;
           hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
                         "cache: could not create hts-cache/new.zip");
         } else {
@@ -1332,7 +1332,7 @@ void cache_init(cache_back * cache, httrackp * opt) {
           cache->txt =
               hts_fopen_private(hts_logpath(opt, "hts-cache/new.txt"), "wb");
           if (cache->txt == NULL) {
-            cache->outputLost = HTS_TRUE;
+            cache->cacheLost = HTS_TRUE;
             hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
                           "cache: could not create hts-cache/new.txt");
           } else {

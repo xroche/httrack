@@ -2529,20 +2529,22 @@ that neither can be read as the other.</p></td></tr>
 archive it was asked for is incomplete or could not be
 created. The log file says why, and the mirrored files are
 kept. An abort (3) or a refused command line wins over this
-status.</p> </td></tr>
+status. A mirror rolled back because nothing came in exits 0
+instead, even when its archive lost a record.</p></td></tr>
 </table>
 
 <p style="margin-left:9%;">5, 6, 7, 8</p>
 
 <p style="margin-left:18%;">Only with
 <i>--exit-outcome</i>, which gives each outcome of
-<i>hts-run.json</i> its own status: 5 when <i>--max-size</i>
-or <i>--max-time</i> stopped the mirror (capped), 6 when a
-signal, the shell or the front end stopped it (interrupted),
-7 when nothing came in and the previous mirror was restored
-(failed), and 8 when the mirror ended but a file it had to
-write, such as the cache, the change report or the manifest,
-could not be written.</p>
+<i>hts-run.json</i> its own status. 5 means that
+<i>--max-size</i> or <i>--max-time</i> stopped the mirror
+(capped). 6 means that a signal, the shell or the front end
+stopped it (interrupted). 7 means that nothing came in, so
+the previous mirror was restored (failed). 8 means that the
+mirror ended, but a file it had to write could not be
+written, such as the cache, the change report, the manifest
+or <i>hts-run.json</i> itself.</p>
 
 <table width="100%" border="0" rules="none" frame="void"
        cellspacing="0" cellpadding="0">

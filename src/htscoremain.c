@@ -96,48 +96,29 @@ static void cmdl_panic(httrackp *opt, const char *msg) {
   strcpybuff(opt->state._hts_errmsg, msg);
 }
 
-/* The --exit-outcome status of the mirror that just ended, its message set. */
-static int exit_status_of_outcome(httrackp *opt) {
-  switch ((hts_run_outcome) opt->run_outcome) {
-  case HTS_RUN_RUNNING:
-  case HTS_RUN_COMPLETE:
-  case HTS_RUN_OUTCOMES:
-    return 0;
-  case HTS_RUN_CAPPED:
-    cmdl_panic(opt, "the mirror stopped at its --max-size or --max-time cap");
-    return HTS_EXIT_CAPPED;
-  case HTS_RUN_INTERRUPTED:
-    cmdl_panic(opt, "the mirror was stopped before the end");
-    return HTS_EXIT_INTERRUPTED;
-  case HTS_RUN_FAILED:
-    cmdl_panic(opt, "nothing was mirrored, so the previous mirror is kept");
-    return HTS_EXIT_FAILED;
-  case HTS_RUN_ERROR:
+/* Set hts_errmsg() to say why the mirror that just ended exits with status. */
+static void mirror_exit_message(httrackp *opt, int status) {
+  switch (status) {
+  case HTS_EXIT_MIRROR_ABORTED:
+    cmdl_panic(opt, "mirror aborted before completion, see the log file");
     break;
-  }
-  switch ((hts_run_reason) opt->run_reason) {
-  case HTS_RUN_REASON_CHANGES_WRITE:
-  case HTS_RUN_REASON_MANIFEST_WRITE:
-  case HTS_RUN_REASON_EVENTS_WRITE:
-  case HTS_RUN_REASON_INDEX_WRITE:
-  case HTS_RUN_REASON_CACHE_WRITE:
-    cmdl_panic(opt, "an output file could not be written, see the log file");
-    return HTS_EXIT_OUTPUT_LOST;
-  case HTS_RUN_REASON_WARC_LOST:
+  case HTS_EXIT_WARC_INCOMPLETE:
     cmdl_panic(opt,
                "the WARC archive is incomplete or missing, see the log file");
-    return HTS_EXIT_WARC_INCOMPLETE;
-  case HTS_RUN_REASON_NONE:
-  case HTS_RUN_REASON_MAX_SIZE:
-  case HTS_RUN_REASON_MAX_TIME:
-  case HTS_RUN_REASON_MAX_LINKS:
-  case HTS_RUN_REASON_ABORTED:
-  case HTS_RUN_REASON_STOPPED:
-  case HTS_RUN_REASONS:
+    break;
+  case HTS_EXIT_CAPPED:
+    cmdl_panic(opt, "the mirror stopped at its --max-size or --max-time cap");
+    break;
+  case HTS_EXIT_INTERRUPTED:
+    cmdl_panic(opt, "the mirror was stopped before the end");
+    break;
+  case HTS_EXIT_FAILED:
+    cmdl_panic(opt, "nothing was mirrored, so the previous mirror is kept");
+    break;
+  case HTS_EXIT_OUTPUT_LOST:
+    cmdl_panic(opt, "an output file could not be written, see the log file");
     break;
   }
-  cmdl_panic(opt, "mirror aborted before completion, see the log file");
-  return HTS_EXIT_MIRROR_ABORTED;
 }
 
 /* Append s to the request in opt->state.HTbuff. Aborts on overflow. */
@@ -4104,19 +4085,17 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
       }
     }
 
-    /* Also read the fault flag, as a user stop may overwrite exit_xh's -1. */
+    /* The record decides. A worker can still fault after it was taken. */
     if (hts_load_acquire_int(&opt->state.exit_xh) == -1 ||
         hts_worker_faulted()) {
       exit_code = HTS_EXIT_MIRROR_ABORTED;
-      cmdl_panic(opt, "mirror aborted before completion, see the log file");
+      mirror_exit_message(opt, exit_code);
+    } else if (exit_code == 0) {
+      exit_code = hts_run_exit_status((hts_run_outcome) opt->run_outcome,
+                                      (hts_run_reason) opt->run_reason,
+                                      opt->exit_outcome);
+      mirror_exit_message(opt, exit_code);
     }
-    if (exit_code == 0 && warc_lost_opt(opt)) {
-      exit_code = HTS_EXIT_WARC_INCOMPLETE;
-      cmdl_panic(opt,
-                 "the WARC archive is incomplete or missing, see the log file");
-    }
-    if (exit_code == 0 && opt->exit_outcome)
-      exit_code = exit_status_of_outcome(opt);
 
     /* Not after a fault: that mirror is not resumable. */
     if (hts_load_acquire_int(&opt->state.exit_xh) == 1 &&

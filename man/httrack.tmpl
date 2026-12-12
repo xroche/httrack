@@ -42,20 +42,26 @@ neither can be read as the other.
 .IP 4
 The mirror ran to the end or was stopped, but the WARC archive it was asked
 for is incomplete or could not be created. The log file says why, and the mirrored files are
-kept. An abort (3) or a refused command line wins over this status.
+kept. An abort (3) or a refused command line wins over this status. A mirror
+rolled back because nothing came in exits 0 instead, even when its archive
+lost a record.
 .IP "5, 6, 7, 8"
 Only with
 .IR \-\-exit\-outcome ,
 which gives each outcome of
 .I hts\-run.json
-its own status: 5 when
+its own status.
+5 means that
 .I \-\-max\-size
 or
 .I \-\-max\-time
-stopped the mirror (capped), 6 when a signal, the shell or the front end
-stopped it (interrupted), 7 when nothing came in and the previous mirror was
-restored (failed), and 8 when the mirror ended but a file it had to write, such
-as the cache, the change report or the manifest, could not be written.
+stopped the mirror (capped).
+6 means that a signal, the shell or the front end stopped it (interrupted).
+7 means that nothing came in, so the previous mirror was restored (failed).
+8 means that the mirror ended, but a file it had to write could not be
+written, such as the cache, the change report, the manifest or
+.I hts\-run.json
+itself.
 .IP "1, 255"
 .B httrack
 refused the command line, or a cache operation it asked for failed. No mirror ran.

@@ -32,9 +32,11 @@ check 'failed stopped' stopped rollback
 check 'failed max_size' stopped cap=size rollback
 check 'failed max_time' stopped cap=time rollback
 check 'failed none' cap=time rollback
-# the rollback discards this run's archive, so its loss is only the reason
+# the rollback discards this run's archive, so its loss is the reason, before
+# the stop that caused it
 check 'failed warc_lost' warc_lost rollback
-check 'failed max_size' warc_lost stopped cap=size rollback
+check 'failed warc_lost' warc_lost stopped rollback
+check 'failed warc_lost' warc_lost stopped cap=size rollback
 check 'error aborted' aborted warc_lost rollback
 # a lost output turns a finished run into an error, and keeps a worse verdict
 check 'error changes_write' completed lost=changes
@@ -44,6 +46,34 @@ check 'error index_write' completed lost=index
 check 'error cache_write' stopped lost=cache
 check 'error aborted' aborted lost=changes
 check 'failed none' rollback lost=manifest
+
+# exits WANT WORD...: WANT is the exit status without --exit-outcome, then
+# with it, of the end state the words name.
+exits() {
+    local want=$1
+    shift
+    assert_selftest "$want" run-exit "$@"
+}
+exits '0 0' completed
+exits '0 5' stopped cap=size
+exits '0 5' stopped cap=time
+exits '0 6' stopped
+exits '0 7' rollback
+exits '0 7' warc_lost stopped rollback
+# an engine error is 3 or 4 either way, even once a stop has overwritten it
+exits '3 3' max_links stopped
+exits '3 3' aborted
+exits '3 3' nothing
+exits '4 4' warc_lost completed
+exits '3 3' aborted lost=manifest
+# each lost output, and a record that could not be written
+exits '0 8' completed lost=changes
+exits '0 8' completed lost=manifest
+exits '0 8' completed lost=events
+exits '0 8' completed lost=index
+exits '0 8' stopped lost=cache
+exits '0 8' record
+assert_selftest 'run-copy: OK' run-copy
 
 # outcome reason refused updated: outcome 0 is running, 1 complete, 2 capped;
 # reason 3 is max_links; -1 leaves refused or updated out.

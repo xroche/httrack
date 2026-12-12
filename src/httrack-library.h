@@ -183,13 +183,15 @@ HTSEXT_API void htsthread_wait(void);
     command line wins. */
 #define HTS_EXIT_WARC_INCOMPLETE 4
 
-/** With --exit-outcome only, the exit code of a mirror that a -M or -E cap
-    stopped, a signal or the caller interrupted, that restored the previous
-    mirror because nothing came in, and that could not write one of its output
-    files, as hts-run.json names them. Without it, all of these return 0. */
+/* The exit codes --exit-outcome adds, one per hts-run.json outcome. Without
+   it, each of these mirrors returns 0. */
+/** -M or -E stopped the mirror. */
 #define HTS_EXIT_CAPPED 5
+/** A signal or the caller stopped the mirror. */
 #define HTS_EXIT_INTERRUPTED 6
+/** Nothing came in, so the previous mirror was restored. */
 #define HTS_EXIT_FAILED 7
+/** An output file or hts-run.json could not be written. */
 #define HTS_EXIT_OUTPUT_LOST 8
 
 /** Run a full mirror from a command-line argv (argv[0] is ignored, as in
@@ -208,9 +210,8 @@ HTSEXT_API int hts_main(int argc, char **argv);
     it refused before any mirror started; hts_errmsg() describes any non-zero
     return. A mirror the caller stopped itself (hts_request_stop(), a callback
     returning 0, SIGINT on the command line) still returns 0, because it ended
-    as asked, unless its WARC archive is incomplete. With --exit-outcome, such
-    a mirror returns HTS_EXIT_CAPPED, HTS_EXIT_INTERRUPTED, HTS_EXIT_FAILED or
-    HTS_EXIT_OUTPUT_LOST instead, by the outcome hts-run.json gives. */
+    as asked, unless its WARC archive is incomplete. --exit-outcome gives it
+    one of the codes above instead. */
 HTSEXT_API int hts_main2(int argc, char **argv, httrackp *opt);
 
 /* Options handling */

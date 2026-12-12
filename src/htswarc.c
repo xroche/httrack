@@ -1716,6 +1716,7 @@ hts_boolean warc_abort_opt(httrackp *opt) {
   if (warc_live(opt->state.warc)) {
     warc_writer *const w = (warc_writer *) opt->state.warc;
 
+    warc_close_file(w); /* a loss there must count before w is freed */
     lost = w->reported;
     /* the session is rolling back, so this run must replace nothing */
     w->failed = HTS_TRUE;

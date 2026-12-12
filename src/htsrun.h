@@ -55,7 +55,7 @@ typedef enum hts_run_outcome {
   HTS_RUN_CAPPED,      /* -M or -E stopped it */
   HTS_RUN_INTERRUPTED, /* a signal, the shell or the front end stopped it */
   HTS_RUN_FAILED,      /* nothing came in, so the previous mirror is restored */
-  HTS_RUN_ERROR,       /* the engine gave up, as exit status 3 or 4 says */
+  HTS_RUN_ERROR,       /* the engine gave up, or an output was lost */
   HTS_RUN_OUTCOMES
 } hts_run_outcome;
 
@@ -72,7 +72,10 @@ typedef enum hts_run_reason {
   HTS_RUN_REASON_MANIFEST_WRITE, /* hts-manifest.jsonl could not be written */
   HTS_RUN_REASON_EVENTS_WRITE,   /* hts-events.jsonl could not be written */
   HTS_RUN_REASON_INDEX_WRITE,    /* hts-cache/new.lst could not be written */
-  HTS_RUN_REASON_CACHE_WRITE,    /* hts-cache/new.zip or new.txt could not be */
+  HTS_RUN_REASON_CACHE_WRITE,    /* hts-cache/new.zip or new.txt could not be
+                                    written */
+  HTS_RUN_REASON_RUN_WRITE,      /* hts-run.json itself could not be written, so
+                                    only the exit status carries it */
   HTS_RUN_REASONS
 } hts_run_reason;
 
@@ -114,8 +117,16 @@ typedef struct hts_run_record {
 void hts_run_serialize(const hts_run_record *rec, String *out);
 
 /* Write `rec` to HTS_RUN_FILE, replacing the previous record at once. Does
-   nothing without --manifest or --events. */
-void hts_run_write(httrackp *opt, const hts_run_record *rec);
+   nothing without --manifest or --events. Was the record written, or not
+   asked for? */
+HTS_CHECK_RESULT hts_boolean hts_run_write(httrackp *opt,
+                                           const hts_run_record *rec);
+
+/* The exit status of a run that ended as `outcome` for `reason`: 3 or 4 for an
+   engine error, and with `exit_outcome` (--exit-outcome) one status per other
+   outcome but complete. */
+int hts_run_exit_status(hts_run_outcome outcome, hts_run_reason reason,
+                        hts_boolean exit_outcome);
 
 /* Delete the previous run's HTS_RUN_FILE. */
 void hts_run_remove(httrackp *opt);

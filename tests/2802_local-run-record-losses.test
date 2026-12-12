@@ -1,6 +1,7 @@
 #!/bin/bash
 # hts-run.json reports a cache or index file the run could not write, keeps
-# the WARC loss of a rolled-back run, and counts only the files on disk.
+# the WARC loss of a rolled-back run, and counts only the files on disk. A
+# lost index purges nothing.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -26,8 +27,8 @@ release="${tmpdir}/release"
 local_server_start --root "$root" --env STOPTYPE_MARK="$mark" \
     --env STOPTYPE_RELEASE="$release"
 
-common=(--quiet --disable-security-limits --robots=0 --timeout=30 --retries=0
-    --manifest)
+base=(--quiet --disable-security-limits --robots=0 --timeout=30 --retries=0)
+common=("${base[@]}" --manifest)
 
 # field OUTDIR NAME: a field of OUTDIR's hts-run.json, "-" when absent.
 field() {
@@ -95,31 +96,101 @@ test "$rc" -eq 0 || fail "the rolled-back WARC crawl exited ${rc}"
 expect "$out" "failed warc_lost 0" outcome reason files
 ok "a rollback keeps the WARC loss as its reason"
 
-# A stop while the server holds the page: a page never saved is not counted,
-# and a file already on disk is.
+# The file size limit lets the small files through but cuts a larger one, and
+# the cut shows only when the file is closed. -Q has no log file to cut, and
+# closes the cache before the record. Not on Windows, which has no such limit.
+limited() { # limited LOG ARGS...: httrack ARGS under a 1024-byte file limit
+    local log=$1
+    shift
+    (
+        trap '' XFSZ
+        ulimit -f 1
+        exec httrack "$@" >"$log" 2>&1
+    )
+}
 if ! target_is_windows; then
-    for held in held.html:0 held.bin:1; do
-        name=${held%%:*}
-        out="${tmpdir}/term-${name}"
-        log="${tmpdir}/log-term-${name}"
-        rm -f "$mark" "$release"
-        httrack "${BASEURL}/stoptype/${name}" -O "$out" "${common[@]}" \
-            --max-time=0 -c1 >"$log" 2>&1 &
-        crawlpid=$!
-        wait_until_still_running "test -s '$mark'" \
-            "the server never got the request" "$crawlpid"
-        kill -TERM "$crawlpid"
-        wait_until_still_running "grep -qE 'Exit requested|Finishing pending' '$log'" \
-            "SIGTERM never reached httrack" "$crawlpid"
-        : >"$release"
-        rc=0
-        wait_bounded "$crawlpid" 30 || rc=$?
-        crawlpid=
-        test "$rc" -eq 0 || fail "the ${name} crawl exited ${rc}: $(<"$log")"
-        saved=0
-        test ! -e "${out}/127.0.0.1_${SRV_PORT}/stoptype/${name}" || saved=1
-        test "$saved" -eq "${held#*:}" || fail "${name}: saved is ${saved}"
-        expect "$out" "$saved" files
+    # two pages whose bodies barely compress take the cache past the limit
+    mkdir -p "${root}/z"
+    for page in p q; do
+        { echo '<html><body>' && od -An -tx1 -N180 /dev/urandom &&
+            echo '</body></html>'; } >"${root}/z/${page}.html"
     done
+    echo '<a href="p.html">p</a><a href="q.html">q</a>' >"${root}/z/index.html"
+    out="${tmpdir}/zip-close"
+    rc=0
+    limited "${tmpdir}/log-zip-close" "${BASEURL}/z/index.html" -O "$out" \
+        "${common[@]}" -Q --exit-outcome || rc=$?
+    test "$rc" -eq 8 || fail "the cut cache crawl exited ${rc}, not 8"
+    expect "$out" "error cache_write 3" outcome reason files
+    test "$(wc -c <"${out}/hts-cache/new.txt")" -lt 1024 ||
+        fail "new.txt reached the limit too, so the leg cannot tell"
+    ok "a cache cut at its close is an error"
+
+    # The archive of a run rolled back on a 404 is cut at its close.
+    out="${tmpdir}/warc-cut"
+    mkdir -p "$out"
+    rc=0
+    limited "${tmpdir}/log-warc-cut" "${BASEURL}/no-such-page.html" -O "$out" \
+        "${common[@]}" -Q --warc-file "${out}/archive" || rc=$?
+    test "$rc" -eq 0 || fail "the cut WARC crawl exited ${rc}"
+    expect "$out" "failed warc_lost" outcome reason
+    ok "a WARC archive cut before a rollback is its reason"
+fi
+
+# A new.lst whose writes fail: the purge must not read it as the list of files
+# this run kept. A directory in the way keeps the damaged new.lst in place, and
+# writing text to oom_score_adj fails, which only Linux has.
+if test -w /proc/self/oom_score_adj && ! target_is_windows; then
+    out="${tmpdir}/purge"
+    local_crawl --log "${tmpdir}/log-purge-1" "${common[@]}" -O "$out" \
+        "${BASEURL}/index.html" || fail "the first purge crawl exited $?"
+    cache="${out}/hts-cache"
+    cp "${cache}/new.zip" "${cache}/old.zip"
+    mv "${cache}/new.lst" "${cache}/old.lst"
+    echo damaged >"${cache}/new.zip"
+    mkdir -p "${cache}/damaged.lst/in-the-way"
+    ln -s /proc/self/oom_score_adj "${cache}/new.lst"
+    local_crawl --log "${tmpdir}/log-purge-2" "${common[@]}" --purge-old \
+        --sandbox=0 -O "$out" "${BASEURL}/index.html" ||
+        fail "the second purge crawl exited $?"
+    expect "$out" "error index_write" outcome reason
+    for page in index.html a.html; do
+        test -f "${out}/127.0.0.1_${SRV_PORT}/${page}" ||
+            fail "the purge deleted ${page}, which this run saved"
+    done
+    ok "a lost new.lst purges nothing"
+else
+    echo "no writable /proc/self/oom_score_adj: the purge leg is skipped"
+fi
+
+# A stop while the server holds a page. A page still in memory was never saved,
+# so it counts neither as a file nor as an updated one. A file already on disk
+# counts: a binary, and a playlist too binary to reload for parsing.
+if ! target_is_windows; then
+    # NAME:SAVED:BYTES:OPTION, where SAVED is 1 when the file is on disk
+    for held in held.html:0:0:--manifest held.html:0:0:--events \
+        held.bin:1:16:--manifest held.m3u:1:9000:--manifest; do
+        IFS=: read -r name saved bytes opt <<<"$held"
+        out="${tmpdir}/term-${name}${opt}"
+        stop_while_held TERM "$mark" "$release" "${tmpdir}/log-${name}${opt}" \
+            "${BASEURL}/stoptype/${name}" -O "$out" "${base[@]}" "$opt" \
+            --max-time=0 -c1
+        test "$held_rc" -eq 0 || fail "the ${name} crawl exited ${held_rc}"
+        on_disk=0
+        test ! -e "${out}/127.0.0.1_${SRV_PORT}/stoptype/${name}" || on_disk=1
+        test "$on_disk" -eq "$saved" || fail "${name}: on disk is ${on_disk}"
+        expect "$out" "interrupted ${saved} ${bytes}" outcome files file_bytes
+    done
+
+    # The same page fetched whole, then held and stopped on its update.
+    out="${tmpdir}/term-update"
+    : >"$release"
+    local_crawl --log "${tmpdir}/log-update-1" "${common[@]}" -O "$out" \
+        "${BASEURL}/stoptype/held.html" || fail "the first update crawl exited $?"
+    stop_while_held TERM "$mark" "$release" "${tmpdir}/log-update-2" \
+        "${BASEURL}/stoptype/held.html" -O "$out" "${common[@]}" \
+        --max-time=0 -c1
+    test "$held_rc" -eq 0 || fail "the update crawl exited ${held_rc}"
+    expect "$out" "interrupted 0 0" outcome files updated
     ok "a stopped run counts the files on disk"
 fi
