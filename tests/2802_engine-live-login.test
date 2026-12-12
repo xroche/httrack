@@ -1,0 +1,44 @@
+#!/bin/bash
+#
+# hts_add_cookie() and hts_reload_bundles() queue from any thread, and the
+# engine applies them in call order; a broken reload keeps the old login.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+tmpdir=$(mktemp -d)
+cleanup_push rm -rf "$tmpdir"
+
+out=$(httrack -O /dev/null -#test=livelogin "$(nativepath "$tmpdir")" 2>/dev/null)
+want='feature: 1
+add: queued=1 stored=0
+applied: example.test FALSE /app TRUE SID=v1 HttpOnly
+replace: queued=1
+replaced: example.test TRUE /app FALSE SID=v2 -
+null name: queued=0
+tab: queued=0
+no domain: queued=0
+bad path: queued=0
+no opt: queued=0
+no cookie: queued=0
+after refusals: records=1
+reload none: queued=1
+agent before: UA1, a copy: 1
+cookie then reload: queued=1 1
+reloaded: example.test TRUE /app FALSE SID=v2 -
+reloaded: .live.test TRUE / FALSE B=b2 -
+agent kept by a slot: UA1
+agent after: UA2
+reload then cookie: queued=1 1
+cookie last: example.test TRUE /app FALSE SID=v2 -
+cookie last: live.test TRUE / FALSE B=user -
+agent last: UA4
+broken reload: queued=1
+kept: example.test TRUE /app FALSE SID=v2 -
+kept: live.test TRUE / FALSE B=user -
+agent kept: UA4
+thread: records=102
+livelogin self-test OK'
+[ "$out" = "$want" ] || fail "livelogin: $(diff <(echo "$want") <(echo "$out") || true)"

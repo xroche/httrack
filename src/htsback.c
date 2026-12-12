@@ -419,6 +419,7 @@ void hts_slot_strings_free(hts_slot_strings *s) {
   StringFree(s->user_agent);
   StringFree(s->accept);
   StringFree(s->lang_iso);
+  StringFree(s->headers);
 }
 
 void back_free(struct_back ** sback) {
@@ -3508,7 +3509,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
       back[p].r.req.from = StringBuff(opt->from);
       back[p].r.req.headers = StringBuff(opt->headers);
       /* a login bundle's site gets the bundle's UA and headers */
-      hts_bundle_identity(opt, adr, &back[p].r.req);
+      hts_bundle_identity(opt, adr, &sback->strings[p], &back[p].r.req);
       // et http11
       back[p].r.req.http11 = back[p].http11;
       back[p].r.req.nocompression = opt->nocompression;

@@ -24,6 +24,7 @@ guess_httptype_sized
 hts_abi_check
 hts_accept_kinds
 hts_accept_preset
+hts_add_cookie
 hts_addfilter
 hts_addurl
 hts_buildtopindex
@@ -93,6 +94,7 @@ hts_newthread_checked
 hts_quote_command_arg
 hts_realloc
 hts_registrable_domain
+hts_reload_bundles
 hts_request_stop
 hts_resetaddurl
 hts_resetvar
