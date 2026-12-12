@@ -1,0 +1,39 @@
+#!/bin/bash
+#
+# A Stop request ends the -#u scheduled-start wait, and no crawl starts.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+if [ -z "${MIRRORVERDICT_BIN:-}" ]; then
+    echo "MIRRORVERDICT_BIN unset, no automake environment, skipping" >&2
+    exit 77
+fi
+[ -r "$MIRRORVERDICT_BIN" ] || fail "$MIRRORVERDICT_BIN was not built"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_waitstop.XXXXXX") || exit 1
+cleanup() {
+    set +e
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start
+
+# Start time twelve hours from now, in seconds since midnight.
+secs=$(((10#$(date +%H) * 3600 + 10#$(date +%M) * 60 + 10#$(date +%S) + 43200) % 86400))
+out="${tmpdir}/out"
+mkdir -p "$out"
+start=$SECONDS
+reply=$(run_with_timeout 30 "$MIRRORVERDICT_BIN" wait-stop \
+    "${BASEURL}/simple/basic.html" "$(nativepath "$out")" "-#u${secs}" \
+    2>"${tmpdir}/err") ||
+    fail "the stop did not end the start wait: $reply $(cat "${tmpdir}/err")"
+test $((SECONDS - start)) -lt 20 || fail "the run took too long after the stop"
+grep -q '^stop: requested$' <<<"$reply" || fail "the wait never ran the loop callback: $reply"
+grep -q '^rc: 0$' <<<"$reply" || fail "the mirror did not return 0: $reply"
+grep -q '^after: false$' <<<"$reply" || fail "the run was not a stopped one: $reply"
+test ! -e "${out}/127.0.0.1_${SRV_PORT}" || fail "a crawl started after the stop"
+ok "a stop request ended the scheduled-start wait"

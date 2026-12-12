@@ -1135,7 +1135,7 @@ static void mirror_wait_start_time(httrackp *opt, struct_back *sback,
 
       r = RUN_CALLBACK7(opt, loop, sback->lnk, sback->count, 0, 0,
                         opt->lien_tot, wait, NULL);
-      if (!r) {
+      if (!r || hts_stop_requested(opt)) {
         hts_store_release_int(&opt->state.exit_xh, 1); // exit requested
         ok = 1;
       } else
