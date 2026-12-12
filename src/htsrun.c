@@ -46,7 +46,8 @@ static const char *const outcome_names[HTS_RUN_OUTCOMES] = {
     "running", "complete", "capped", "interrupted", "failed", "error"};
 
 static const char *const reason_names[HTS_RUN_REASONS] = {
-    "none", "max_size", "max_time", "max_links", "warc_lost", "aborted"};
+    "none",    "max_size",      "max_time",       "max_links",   "warc_lost",
+    "aborted", "changes_write", "manifest_write", "events_write"};
 
 const char *hts_run_outcome_name(hts_run_outcome outcome) {
   return (unsigned) outcome < HTS_RUN_OUTCOMES ? outcome_names[outcome]
@@ -57,7 +58,9 @@ const char *hts_run_reason_name(hts_run_reason reason) {
   return (unsigned) reason < HTS_RUN_REASONS ? reason_names[reason] : "unknown";
 }
 
-hts_run_outcome hts_run_classify(const hts_run_end *e, hts_run_reason *reason) {
+/* The outcome of `e`, its outputs aside. */
+static hts_run_outcome run_classify(const hts_run_end *e,
+                                    hts_run_reason *reason) {
   *reason = HTS_RUN_REASON_NONE;
   if (e->max_links || e->aborted || e->warc_lost) {
     *reason = e->max_links ? HTS_RUN_REASON_MAX_LINKS
@@ -83,6 +86,18 @@ hts_run_outcome hts_run_classify(const hts_run_end *e, hts_run_reason *reason) {
     return HTS_RUN_COMPLETE;
   *reason = HTS_RUN_REASON_ABORTED;
   return HTS_RUN_ERROR;
+}
+
+hts_run_outcome hts_run_classify(const hts_run_end *e, hts_run_reason *reason) {
+  const hts_run_outcome outcome = run_classify(e, reason);
+
+  /* the record vouches for the other files, so a lost one is an error */
+  if (e->lost != HTS_RUN_REASON_NONE && outcome != HTS_RUN_ERROR &&
+      outcome != HTS_RUN_FAILED) {
+    *reason = e->lost;
+    return HTS_RUN_ERROR;
+  }
+  return outcome;
 }
 
 static void field_time(String *out, const char *name, time_t t) {
@@ -134,23 +149,11 @@ void hts_run_remove(httrackp *opt) {
                   HTS_RUN_FILE);
 }
 
-/* Write `line` to `file`, replacing what it held. */
-static hts_boolean run_write_file(const char *file, const String *line) {
-  FILE *const fp = FOPEN(file, "wb");
-  hts_boolean written;
-
-  if (fp == NULL)
-    return HTS_FALSE;
-  written = hts_fwrite_exact(StringBuff(*line), StringLength(*line), fp);
-  if (fclose(fp) != 0)
-    written = HTS_FALSE;
-  return written;
-}
-
 void hts_run_write(httrackp *opt, const hts_run_record *rec) {
   char BIGSTK path[HTS_URLMAXSIZE * 2];
   char BIGSTK tmp[HTS_URLMAXSIZE * 2];
   String line = STRING_EMPTY;
+  hts_span data;
 
   if (!opt->manifest && !opt->events)
     return;
@@ -158,11 +161,10 @@ void hts_run_write(httrackp *opt, const hts_run_record *rec) {
       !run_path(opt, HTS_BUF(tmp), HTS_RUN_FILE ".tmp"))
     return;
   hts_run_serialize(rec, &line);
-  /* a reader sees the previous record or this one, never half of one */
-  if (!run_write_file(tmp, &line) || !hts_rename_over(opt, tmp, path)) {
-    (void) UNLINK(tmp);
+  data = hts_span_at(StringBuff(line), StringLength(line));
+  if (!hts_write_over(opt, tmp, path, data)) {
     /* a full disk refuses a new file, but the old record's block is free */
-    if (!run_write_file(path, &line)) {
+    if (!hts_write_file(path, data)) {
       hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "could not write %s",
                     HTS_RUN_FILE);
       /* no record is better than a false one */

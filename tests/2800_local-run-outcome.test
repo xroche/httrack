@@ -160,6 +160,25 @@ local_crawl --log "${tmpdir}/log-in-place" "${common[@]}" --manifest \
 expect_run "$out" "complete 11" outcome files
 ok "the record is rewritten in place when the new file cannot replace it"
 
+# An output that cannot be written turns the record into an error, the exit
+# status stays 0, and the previous change report stays whole. A directory
+# stands in for the file the run cannot write.
+for lost in changes:hts-changes.json.tmp manifest:hts-manifest.jsonl \
+    events:hts-events.jsonl; do
+    out="${tmpdir}/lost-${lost%%:*}"
+    mkdir -p "${out}/${lost#*:}"
+    echo '{"previous": true}' >"${out}/hts-changes.json"
+    rc=0
+    local_crawl --log "${tmpdir}/log-lost-${lost%%:*}" "${common[@]}" \
+        --manifest --events --changes -O "$out" "${BASEURL}/index.html" ||
+        rc=$?
+    test "$rc" -eq 0 || fail "the ${lost%%:*}-lost crawl exited ${rc}"
+    expect_run "$out" "error ${lost%%:*}_write" outcome reason
+done
+test "$(<"${tmpdir}/lost-changes/hts-changes.json")" = '{"previous": true}' ||
+    fail "the previous report was lost: $(<"${tmpdir}/lost-changes/hts-changes.json")"
+ok "a lost output says error, and keeps the previous change report"
+
 # A transfer fetched whole on its retry is listed new, and a cut one with no
 # retry is left out. r.bin cuts every odd answer.
 out="${tmpdir}/retry"
@@ -371,6 +390,46 @@ if ! target_is_windows; then
         test "$rc" -eq 3 || fail "the full-disk crawl exited ${rc}: $(<"${tmpdir}/log-full-disk")"
         expect_run "${full}-out" "error aborted" outcome reason
         ok "a full disk says error aborted"
+
+        # Grow the disk until the run fits. Between abort and fit, the files
+        # can fit while the report does not, and no record may then say
+        # complete beside an empty report.
+        size=200
+        squeezed=0
+        while test "$size" -le 280; do
+            rm -rf "${full}-out"
+            mkdir -p "${full}-out"
+            rc=0
+            # shellcheck disable=SC2016 # the inner shell expands them
+            unshare -Urm bash -c 'mount -t tmpfs -o size="$3"k tmpfs "$1" ||
+                    exit 1
+                rc=0
+                httrack "${@:4}" || rc=$?
+                cp "$1"/hts-run.json "$1"/hts-changes.json "$2/" 2>/dev/null
+                exit "$rc"' _ "$full" "${full}-out" "$size" -O "$full" \
+                "${common[@]}" --manifest --changes \
+                "${BASEURL}/full/index.html" >"${tmpdir}/log-disk-${size}" \
+                2>&1 || rc=$?
+            got=$(run_json "${full}-out" outcome reason)
+            report=${full}-out/hts-changes.json
+            case "${rc} ${got}" in
+            "3 error aborted") ;;
+            "0 error changes_write") squeezed=$((squeezed + 1)) ;;
+            "0 complete -") break ;;
+            *) fail "a ${size}k disk: exit ${rc}, record ${got}" ;;
+            esac
+            if test -e "$report"; then
+                "$python" -c 'import json, sys; json.load(open(sys.argv[1]))' \
+                    "$(nativepath "$report")" ||
+                    fail "a ${size}k disk left a broken report: $(<"$report")"
+            fi
+            size=$((size + 2))
+        done
+        test "$size" -le 280 || fail "no disk up to 280k held the run"
+        expect_changes "${full}-out" "partial=false new=$(
+            printf 'f%d.bin,' 0 1 2 3 4 5 6 7
+        )index.html changed= gone="
+        ok "a disk too small for the report never says complete (${squeezed} sizes lost only the report, all fits at ${size}k)"
     else
         echo "unshare -Urm unavailable: the full-disk leg is skipped"
     fi

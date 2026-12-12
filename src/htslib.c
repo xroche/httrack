@@ -6290,7 +6290,8 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
     singlefile_free(opt);
 
     hts_changes_free_opt(opt);
-    hts_manifest_close_opt(opt);
+    /* backstop: httpmirror's own close has judged the file */
+    (void) !hts_manifest_close_opt(opt);
     hts_events_free_opt(opt);
     back_transfers_free(opt);
     freet(opt->stats_copy);

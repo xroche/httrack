@@ -101,8 +101,9 @@ void hts_changes_unfinished(httrackp *opt, const char *save);
 void hts_changes_partial(httrackp *opt);
 
 /* Write the report and log a summary. Idempotent, and a late notify is
-   dropped. */
-void hts_changes_close_opt(httrackp *opt);
+   dropped. HTS_FALSE when the report did not reach the disk, which then keeps
+   the previous one. */
+HTS_CHECK_RESULT hts_boolean hts_changes_close_opt(httrackp *opt);
 
 /* Drop the accumulator, for a run that never reached its end and to start the
    next one clean. Null-safe and idempotent. */

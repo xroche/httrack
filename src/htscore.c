@@ -1710,9 +1710,10 @@ static void mirror_run_end(httrackp *opt, hts_boolean begun,
   e.max_links = opt->maxlinks_reached;
   e.warc_lost = warc_lost_opt(opt);
   e.cap_reached = back_stop_cap(opt);
-  rec.outcome = hts_run_classify(&e, &rec.reason);
   rec.refused = hts_events_refusals(opt);
-  hts_events_finish(opt);
+  if (!hts_events_finish(opt) && e.lost == HTS_RUN_REASON_NONE)
+    e.lost = HTS_RUN_REASON_EVENTS_WRITE;
+  rec.outcome = hts_run_classify(&e, &rec.reason);
   if (!begun)
     return;
   rec.start = (time_t) HTS_STAT.stat_timestart;
@@ -1953,7 +1954,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   hts_boolean rollback = HTS_FALSE;  // set to roll back the cache at cleanup
   hts_boolean completed = HTS_FALSE; // set once the crawl loop reaches its end
   hts_boolean aborted = HTS_FALSE; // set when it stops with links left instead
-  hts_boolean changes_partial = HTS_FALSE; // --changes reports a stopped run
+  hts_boolean changes_partial = HTS_FALSE;   // --changes reports a stopped run
+  hts_run_reason lost = HTS_RUN_REASON_NONE; // an output that failed
   hts_boolean stopped = HTS_FALSE;   // a stop or an exit request ended the loop
   hts_boolean run_begun = HTS_FALSE; // hts-run.json says running
 
@@ -2555,15 +2557,19 @@ cleanup:
   set_mirror_completed(opt, completed_out, completed);
   warc_close_opt(opt); /* a no-op once warc_abort_opt() has run */
   /* a bailout, an abort or a rollback keeps the previous run's report */
-  if (completed || changes_partial)
-    hts_changes_close_opt(opt);
-  else
+  if (completed || changes_partial) {
+    if (!hts_changes_close_opt(opt))
+      lost = HTS_RUN_REASON_CHANGES_WRITE;
+  } else {
     hts_changes_free_opt(opt);
-  hts_manifest_close_opt(opt);
+  }
+  if (!hts_manifest_close_opt(opt) && lost == HTS_RUN_REASON_NONE)
+    lost = HTS_RUN_REASON_MANIFEST_WRITE;
   const hts_run_end run_end = {.aborted = retcode < 0,
                                .stopped = stopped,
                                .rollback = rollback,
-                               .completed = completed};
+                               .completed = completed,
+                               .lost = lost};
   mirror_run_end(opt, run_begun, &run_end);
   hts_sitemap_free(opt);
   url_savename_refnames_free(opt);

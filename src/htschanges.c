@@ -604,14 +604,13 @@ void hts_changes_report(httrackp *opt, String *out) {
   hts_mutexrelease(&changes_mutex);
 }
 
-void hts_changes_close_opt(httrackp *opt) {
-  char catbuff[CATBUFF_SIZE];
-  const char *path;
+hts_boolean hts_changes_close_opt(httrackp *opt) {
+  char BIGSTK path[HTS_URLMAXSIZE * 2];
+  char BIGSTK tmp[HTS_URLMAXSIZE * 2];
   String report = STRING_EMPTY;
   size_t counts[HTS_CHANGE_BUCKETS];
   size_t total;
-  hts_boolean has_index, old_index;
-  FILE *fp;
+  hts_boolean has_index, old_index, written;
 
   hts_mutexlock(&changes_mutex);
   {
@@ -620,7 +619,7 @@ void hts_changes_close_opt(httrackp *opt) {
 
     if (changes == NULL) {
       hts_mutexrelease(&changes_mutex);
-      return;
+      return HTS_TRUE;
     }
     changes_serialize(opt, &report);
     total = changes_count(changes, counts);
@@ -631,23 +630,17 @@ void hts_changes_close_opt(httrackp *opt) {
   }
   hts_mutexrelease(&changes_mutex);
 
-  /* too long a path fails the open below, which reports it */
-  path = hts_fpath_join(HTS_BUF(catbuff), StringBuff(opt->path_log),
-                        HTS_CHANGES_FILE)
-             ? catbuff
-             : "";
-  fp = FOPEN(path, "wb");
-  if (fp != NULL) {
-    const size_t len = StringLength(report);
-
-    if (len != 0 && !hts_fwrite_exact(StringBuff(report), len, fp))
-      hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
-                    "Unable to write the change report %s", path);
-    fclose(fp);
-  } else {
+  /* a reader, and a run that cannot write, keep the previous report */
+  written =
+      hts_fpath_join(HTS_BUF(path), StringBuff(opt->path_log),
+                     HTS_CHANGES_FILE) &&
+      hts_fpath_join(HTS_BUF(tmp), StringBuff(opt->path_log),
+                     HTS_CHANGES_FILE ".tmp") &&
+      hts_write_over(opt, tmp, path,
+                     hts_span_at(StringBuff(report), StringLength(report)));
+  if (!written)
     hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
-                  "Unable to create the change report %s", path);
-  }
+                  "could not write the change report %s", HTS_CHANGES_FILE);
 
   if (!has_index) {
     hts_log_print(opt, LOG_NOTICE,
@@ -676,6 +669,7 @@ void hts_changes_close_opt(httrackp *opt) {
   }
 
   StringFree(report);
+  return written;
 }
 
 void hts_changes_partial(httrackp *opt) {

@@ -262,19 +262,28 @@ LLint hts_events_refusals(const httrackp *opt) {
   return ev != NULL ? ev->refusals : 0;
 }
 
-void hts_events_finish(httrackp *opt) {
+hts_boolean hts_events_finish(httrackp *opt) {
   hts_events *ev;
   String line = STRING_EMPTY;
+  hts_boolean written = HTS_FALSE;
 
   if (opt == NULL || !opt->events)
-    return;
+    return HTS_TRUE;
   ev = events_open(opt);
   if (ev != NULL) {
     hts_events_summary(ev, &line);
     events_write(opt, ev, &line);
     StringFree(line);
+    written = !ev->failed;
+    if (ev->fp != NULL && fclose(ev->fp) != 0) {
+      hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "could not write %s",
+                    HTS_EVENTS_FILE);
+      written = HTS_FALSE;
+    }
+    ev->fp = NULL;
   }
   hts_events_free_opt(opt);
+  return written;
 }
 
 void hts_events_free_opt(httrackp *opt) {

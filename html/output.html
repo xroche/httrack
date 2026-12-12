@@ -203,7 +203,10 @@ is in <tt>reason</tt>, and the log file says more.</li>
 <tt>max_time</tt> (<tt>-E</tt>). For an error: <tt>max_links</tt>
 (<tt>-#L</tt> was reached), <tt>warc_lost</tt> (the WARC archive is
 incomplete or missing) or <tt>aborted</tt> (any other cause, such as a full
-disk).</li>
+disk). A run that ended but could not write <tt>hts-changes.json</tt>,
+<tt>hts-manifest.jsonl</tt> or <tt>hts-events.jsonl</tt> is an error with
+<tt>changes_write</tt>, <tt>manifest_write</tt> or <tt>events_write</tt>,
+and still exits 0.</li>
 <li><tt>start</tt> and <tt>end</tt>: when the run started and ended, in UTC, as
 <tt>YYYY-MM-DDTHH:MM:SSZ</tt>. A running record has no <tt>end</tt>, and no
 totals.</li>

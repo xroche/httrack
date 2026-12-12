@@ -29,6 +29,12 @@ check 'complete none' cap=size completed
 check 'failed none' rollback
 check 'interrupted none' stopped rollback
 check 'capped max_size' stopped cap=size rollback
+# a lost output turns a finished run into an error, and keeps a worse verdict
+check 'error changes_write' completed lost=changes
+check 'error manifest_write' stopped cap=size lost=manifest
+check 'error events_write' stopped lost=events
+check 'error aborted' aborted lost=changes
+check 'failed none' rollback lost=manifest
 
 # outcome reason refused updated: outcome 0 is running, 1 complete, 2 capped;
 # reason 3 is max_links; -1 leaves refused or updated out.

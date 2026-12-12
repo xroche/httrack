@@ -91,8 +91,9 @@ void hts_manifest_hop(httrackp *opt, int parent, const char *adr,
                       const char *fil, const htsblk *r, const char *moved_adr,
                       const char *moved_fil);
 
-/* Close the manifest. Safe to call twice, or when none was opened. */
-void hts_manifest_close_opt(httrackp *opt);
+/* Close the manifest. Safe to call twice, or when none was opened. HTS_FALSE
+   when a line or the close failed. */
+HTS_CHECK_RESULT hts_boolean hts_manifest_close_opt(httrackp *opt);
 
 /* Write `e` into `out` as one JSON line, replacing what `out` held. */
 void hts_manifest_line(const hts_manifest_entry *e, String *out);

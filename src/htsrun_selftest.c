@@ -36,7 +36,8 @@ Please visit our Website: http://www.httrack.com
 
 /* -#test=run-outcome <word>...: print the outcome and the reason of the end
    state the words name: aborted, max_links, warc_lost, stopped, rollback,
-   completed, cap=size, cap=time. "nothing" names none. */
+   completed, cap=size, cap=time, lost=changes, lost=manifest, lost=events.
+   "nothing" names none. */
 static int st_run_outcome(httrackp *opt, int argc, char **argv) {
   hts_run_end e;
   hts_run_reason reason;
@@ -61,6 +62,12 @@ static int st_run_outcome(httrackp *opt, int argc, char **argv) {
       e.cap_reached = HTS_MIRROR_LIMIT_SIZE;
     else if (strcmp(argv[i], "cap=time") == 0)
       e.cap_reached = HTS_MIRROR_LIMIT_TIME;
+    else if (strcmp(argv[i], "lost=changes") == 0)
+      e.lost = HTS_RUN_REASON_CHANGES_WRITE;
+    else if (strcmp(argv[i], "lost=manifest") == 0)
+      e.lost = HTS_RUN_REASON_MANIFEST_WRITE;
+    else if (strcmp(argv[i], "lost=events") == 0)
+      e.lost = HTS_RUN_REASON_EVENTS_WRITE;
     else if (strcmp(argv[i], "nothing") != 0) {
       fprintf(stderr, "run-outcome: unknown word %s\n", argv[i]);
       return 1;

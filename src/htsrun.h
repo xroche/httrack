@@ -67,6 +67,9 @@ typedef enum hts_run_reason {
   HTS_RUN_REASON_MAX_LINKS, /* -#L */
   HTS_RUN_REASON_WARC_LOST, /* the WARC archive is incomplete or missing */
   HTS_RUN_REASON_ABORTED,   /* any other engine abort, such as a full disk */
+  HTS_RUN_REASON_CHANGES_WRITE,  /* hts-changes.json could not be written */
+  HTS_RUN_REASON_MANIFEST_WRITE, /* hts-manifest.jsonl could not be written */
+  HTS_RUN_REASON_EVENTS_WRITE,   /* hts-events.jsonl could not be written */
   HTS_RUN_REASONS
 } hts_run_reason;
 
@@ -79,6 +82,7 @@ typedef struct hts_run_end {
   hts_mirror_limit cap_reached; /* back_stop_cap() */
   hts_boolean rollback;  /* nothing came in, so the run was rolled back */
   hts_boolean completed; /* the crawl loop ran to its end */
+  hts_run_reason lost;   /* an output that failed, as a *_WRITE reason */
 } hts_run_end;
 
 /* The outcome of `e`, and its reason in *reason. */
