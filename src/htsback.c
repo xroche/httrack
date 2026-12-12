@@ -248,6 +248,8 @@ static hts_boolean back_mirror_capped(const httrackp *opt);
 static hts_boolean back_user_stopped(const httrackp *opt);
 static const char *back_stop_msg(const httrackp *opt);
 static void back_stop_slot(httrackp *opt, struct_back *sback, int p);
+static void back_note_cancel_refusal(httrackp *opt, struct_back *sback,
+                                     const char *adr, const char *fil);
 
 static void back_move(lien_back *src, lien_back *dst);
 static void back_connxfr(htsblk *src, htsblk *dst);
@@ -548,6 +550,11 @@ void back_delete_all(httrackp * opt, cache_back * cache, struct_back * sback) {
   if (sback != NULL) {
     int i;
 
+    if (sback->cancel_refused > 1)
+      hts_log_print(opt, LOG_WARNING,
+                    "%d more file requests not added due to mirror cancel",
+                    sback->cancel_refused - 1);
+    sback->cancel_refused = 0;
     /* An FTP worker writes through its slot until it returns, so nothing here
        may wipe or free one under it. */
     ftp_stop_workers();
@@ -3123,9 +3130,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
     /* For update mode: second check after cache lookup not to lose all previous cache data ! */
     if (hts_load_acquire_int(&opt->state.stop) && !opt->is_update) {
       back_stop_slot(opt, sback, p);
-      hts_log_print(opt, LOG_WARNING,
-                    "File not added due to mirror cancel: %s%s",
-                    adr_nologin(opt, adr), fil);
+      back_note_cancel_refusal(opt, sback, adr, fil);
       return 0;
     }
     // test "fast header" cache ; that is, tests we did that lead to 3XX/4XX/5XX response codes
@@ -3470,9 +3475,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
     /* Stop requested - abort backing */
     if (hts_load_acquire_int(&opt->state.stop)) {
       back_stop_slot(opt, sback, p);
-      hts_log_print(opt, LOG_WARNING,
-                    "File not added due to mirror cancel: %s%s",
-                    adr_nologin(opt, adr), fil);
+      back_note_cancel_refusal(opt, sback, adr, fil);
       return 0;
     }
 
@@ -5851,6 +5854,15 @@ static const char *back_stop_msg(const httrackp *opt) {
 void back_mark_stopped(const httrackp *opt, htsblk *r) {
   r->statuscode = STATUSCODE_INVALID;
   htsblk_failf(r, "%s", back_stop_msg(opt));
+}
+
+/* Log the first link refused after a stop; back_delete_all() counts the rest.
+ */
+static void back_note_cancel_refusal(httrackp *opt, struct_back *sback,
+                                     const char *adr, const char *fil) {
+  if (sback->cancel_refused++ == 0)
+    hts_log_print(opt, LOG_WARNING, "File not added due to mirror cancel: %s%s",
+                  adr_nologin(opt, adr), fil);
 }
 
 /* Fail slot p, not yet started, because the run is stopping. */

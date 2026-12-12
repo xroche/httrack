@@ -68,9 +68,7 @@ Please visit our Website: http://www.httrack.com
 // arrays
 #include "htsarrays.h"
 
-/* Drop a redirect Location's #fragment: a UA anchor, never part of the fetched
- * resource (#204). */
-static void url_drop_fragment(char *const url) {
+void url_drop_fragment(char *const url) {
   char *const frag = strchr(url, '#');
   if (frag != NULL)
     *frag = '\0';
@@ -316,7 +314,10 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                         adr_nologin(opt, heap_adr(opt, ptr)),
                         heap_fil(opt, ptr), url_nologin(opt, mov_url));
           if (!opt->mimehtml) {
-            inplace_escape_uri(HTS_SIZED(mov_url));
+            /* the scanner reads the page back, so keep the query's '&' */
+            char BIGSTK esc[sizeof(mov_url)];
+            escape_check_url(mov_url, esc, sizeof(esc));
+            escape_for_html_print(esc, mov_url, sizeof(mov_url));
           } else {
             char BIGSTK cid[HTS_URLMAXSIZE * 3];
             make_content_id(moved->adr, moved->fil, HTS_BUF(cid));
