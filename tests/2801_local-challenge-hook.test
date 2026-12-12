@@ -1,0 +1,71 @@
+#!/bin/bash
+#
+# A challenge hook that pauses on a cf-mitigated 403 keeps the challenge page
+# out of the mirror and fetches the URL again on resume. With no hook, the 403
+# is handled as before.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+selftest_queue "loginlocation: OK" loginlocation
+selftest_run_queued
+
+if [ -z "${MIRRORVERDICT_BIN:-}" ]; then
+    echo "MIRRORVERDICT_BIN unset, no automake environment, skipping" >&2
+    exit 77
+fi
+[ -r "$MIRRORVERDICT_BIN" ] || fail "$MIRRORVERDICT_BIN was not built"
+python=$(find_python) || skip "python3 missing"
+
+server=$(nativepath "$top_srcdir/tests/challenge-server.py")
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_challenge.XXXXXX") || exit 1
+serverpid=
+cleanup() {
+    set +e
+    stop_server "$serverpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+"$python" "$server" >"$tmpdir/srv.out" 2>"$tmpdir/srv.err" &
+serverpid=$!
+port=$(discover_server_port "$tmpdir/srv.out" "$serverpid") || exit 1
+base="http://127.0.0.1:$port"
+
+hits() { # hits PATH -- GETs the server logged for it
+    command grep -c "^HIT GET $1 " "$tmpdir/srv.out" || true
+}
+
+# No hook: the 403 is fetched once and its body kept as the error page.
+run_with_timeout 120 httrack "$base/index.html" -O "$tmpdir/plain" -c1 \
+    --robots=0 -q >"$tmpdir/plain.log" 2>&1 || fail "plain crawl failed"
+page=$tmpdir/plain/127.0.0.1_$port/page.html
+grep -q "CHALLENGE BODY" "$page" ||
+    fail_dump "no hook: the 403 page was not kept" "$tmpdir/plain.log"
+test "$(hits /page.html)" -eq 1 || fail_dump "no hook: page retried" "$tmpdir/srv.out"
+
+: >"$tmpdir/srv.out"
+reply=$(run_with_timeout 120 "$MIRRORVERDICT_BIN" challenge "$base/index.html" \
+    "$(nativepath "$tmpdir/hook")" 2>"$tmpdir/err") ||
+    fail "mirrorverdict failed: $reply $(cat "$tmpdir/err")"
+grep -q '^rc: 0$' <<<"$reply" || fail "the mirror did not return 0: $reply"
+grep -q "^challenge: 1 403 $base/page.html -\$" <<<"$reply" ||
+    fail "the hook missed the bot challenge: $reply"
+grep -q "^challenge: 2 302 $base/members.html /account/login.php?next=/members.html\$" \
+    <<<"$reply" || fail "the hook missed the login redirect: $reply"
+grep -q '^challenge-pauses: 1$' <<<"$reply" || fail "no single pause: $reply"
+grep -q '^resume after 3 ticks$' <<<"$reply" || fail "the crawl never paused: $reply"
+
+page=$tmpdir/hook/127.0.0.1_$port/page.html
+grep -q "REAL CONTENT" "$page" || fail "the page was not fetched again: $reply"
+if grep -rq "CHALLENGE BODY" "$tmpdir/hook"; then
+    fail "the challenge page was saved"
+fi
+command grep -q "^HIT GET /page.html .*cf_clearance=solved" "$tmpdir/srv.out" ||
+    fail_dump "the retry did not carry the cookie" "$tmpdir/srv.out"
+test "$(hits /page.html)" -eq 2 || fail_dump "page not fetched twice" "$tmpdir/srv.out"
+# CONTINUE on the login redirect follows it as before.
+grep -q "LOGIN FORM" "$tmpdir/hook/127.0.0.1_$port/account/login"* ||
+    fail "the login redirect was not followed: $reply"

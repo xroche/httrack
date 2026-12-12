@@ -385,9 +385,9 @@ hts_set_log_vprint_callback(void (*callback)(httrackp *opt, int type,
 HTSEXT_API const char *hts_is_available(void);
 
 /** Is the optional feature @p name built in? The names, in any case, are
-    "ipv6", "tls", "brotli", "zstd" and "mptcp". "mptcp" also asks the running
-    system, so it is valid after hts_init(). An unknown name or NULL is
-    HTS_FALSE. */
+    "ipv6", "tls", "brotli", "zstd", "mptcp" and "challenge-hook". "mptcp" also
+    asks the running system, so it is valid after hts_init(). An unknown name
+    or NULL is HTS_FALSE. */
 HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_has_feature(const char *name);
 
 /** HTTrack version id string. Static storage; do not free. */

@@ -465,6 +465,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
         /* A 503 naming no delay is as likely a host that is down for good */
         can_retry = r->retry_after >= 0;
         break;
+      case STATUSCODE_CHALLENGE:
+        can_retry = 1;
+        break;
       }
 
       /* Restarting a resume the server refused is not a retry of a failed
@@ -472,11 +475,13 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
          server cannot loop (#1052). */
       const hts_boolean restart_whole =
           r->refetch_wholefile && !heap_at(opt, ptr)->refetch_whole;
+      /* The challenge hook paused the crawl, so the fetch on resume is free. */
+      const hts_boolean challenge = r->statuscode == STATUSCODE_CHALLENGE;
 
       if (strcmp(heap_at(opt, ptr)->fil, "/primary") !=
           0) { // no primary (internal page 0)
         // give up: no free restart left, and no budget (or nothing to retry)
-        if (!restart_whole &&
+        if (!restart_whole && !challenge &&
             ((heap_at(opt, ptr)->retry <= 0) || (!can_retry))) {
           if ((opt->retry > 0) && (can_retry)) {
             hts_log_print(
@@ -569,7 +574,11 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           if (r->retry_after >= 0) {
             back_set_retry_after(sback, opt, r->retry_after);
           }
-          if (restart_whole) {
+          if (challenge) {
+            hts_log_print(opt, LOG_DEBUG, "Queued again after the pause: %s%s",
+                          adr_nologin(opt, heap_adr(opt, ptr)),
+                          heap_fil(opt, ptr));
+          } else if (restart_whole) {
             hts_log_print(
                 opt, LOG_NOTICE,
                 "Restarting whole file after error %d (%s) at link "
@@ -597,13 +606,16 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             heap_top(opt)->depth = heap_at(opt, ptr)->depth;
             heap_top(opt)->pass2 =
                 hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
-            heap_top(opt)->retry = restart_whole ? heap_at(opt, ptr)->retry
-                                                 : heap_at(opt, ptr)->retry - 1;
+            heap_top(opt)->retry = restart_whole || challenge
+                                       ? heap_at(opt, ptr)->retry
+                                       : heap_at(opt, ptr)->retry - 1;
             heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
             heap_top(opt)->premier = heap_at(opt, ptr)->premier;
             heap_top(opt)->precedent = heap_at(opt, ptr)->precedent;
             // refetch whole with no Range, and latch out a second free restart
-            heap_top(opt)->refetch_whole = r->refetch_wholefile;
+            heap_top(opt)->refetch_whole =
+                challenge ? heap_at(opt, ptr)->refetch_whole
+                          : r->refetch_wholefile;
           } else { // oups erreur, plus de mémoire!!
             return 0;
           }

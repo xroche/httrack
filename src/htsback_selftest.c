@@ -678,6 +678,47 @@ static int st_dnsdrop(httrackp *opt, int argc, char **argv) {
   return err;
 }
 
+/* back_location_is_login(): which redirect targets look like a login wall. */
+static int st_loginlocation(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *location;
+    hts_boolean login;
+  } cases[] = {
+      {"/login", HTS_TRUE},
+      {"/account/Login.php?next=/a", HTS_TRUE},
+      {"https://example.com/user/sign-in", HTS_TRUE},
+      {"//sso.example.com/SIGNIN/", HTS_TRUE},
+      {"/wp-login.php?redirect_to=x", HTS_TRUE},
+      {"login.aspx", HTS_TRUE},
+      {"/a/logon.html#top", HTS_TRUE},
+      {"", HTS_FALSE},
+      {"/", HTS_FALSE},
+      {"/blog/login-tips.html", HTS_FALSE},
+      {"/loginx", HTS_FALSE},
+      {"/page?next=/login", HTS_FALSE},
+      {"/page#login", HTS_FALSE},
+      {"http://login/page.html", HTS_FALSE},
+      {"https://login.example.com/", HTS_FALSE},
+      {"/session/new", HTS_FALSE},
+  };
+
+  size_t i;
+  int err = 0;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    if (back_location_is_login(hts_span_of(cases[i].location)) !=
+        cases[i].login) {
+      fprintf(stderr, "loginlocation: %s should %sbe a login page\n",
+              cases[i].location, cases[i].login ? "" : "not ");
+      err = 1;
+    }
+  }
+  return st_verdict("loginlocation", err);
+}
+
 /* back_slot_fail() clips a reason too long for r.msg, where a copy aborted;
    back_slot_fail_nonfatal() closes and keeps a reason already set. */
 static int st_slotfail(httrackp *opt, int argc, char **argv) {
@@ -4390,6 +4431,9 @@ const struct selftest_entry selftests_back[] = {
      st_spoolrecord},
     {"slotfail", "", "a failed slot clips a reason too long for its message",
      st_slotfail},
+    {"loginlocation", "",
+     "which redirect targets the challenge hook takes for a login page",
+     st_loginlocation},
     {"dnsdrop", "", "a slot that ends while it resolves lets go of the job",
      st_dnsdrop},
     {"transfers", "",

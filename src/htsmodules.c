@@ -69,6 +69,8 @@ static hts_boolean feature_zstd(void) {
   return HTS_USEZSTD ? HTS_TRUE : HTS_FALSE;
 }
 
+static hts_boolean feature_always(void) { return HTS_TRUE; }
+
 /* What hts_has_feature() knows, and the tag hts_is_available() appends when
    the feature is missing. */
 static const struct hts_feature {
@@ -76,9 +78,12 @@ static const struct hts_feature {
   hts_boolean (*present)(void);
   const char *missing_tag;
 } hts_features[] = {
-    {"ipv6", feature_ipv6, "-noV6"},      {"tls", feature_tls, "-nossl"},
-    {"brotli", feature_brotli, NULL},     {"zstd", feature_zstd, NULL},
+    {"ipv6", feature_ipv6, "-noV6"},
+    {"tls", feature_tls, "-nossl"},
+    {"brotli", feature_brotli, NULL},
+    {"zstd", feature_zstd, NULL},
     {"mptcp", hts_mptcp_available, NULL},
+    {"challenge-hook", feature_always, NULL},
 };
 
 /* <<< */

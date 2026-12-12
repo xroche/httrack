@@ -342,6 +342,41 @@ typedef void (*t_hts_htmlcheck_linkfailed)(t_hts_callbackarg *carg,
                                            const char *fil, int statuscode,
                                            const char *msg);
 
+/** Why an answer looks like a challenge to the challenge hook. */
+typedef enum hts_challenge_reason {
+  /** a 4xx or 503 answer with a cf-mitigated header */
+  HTS_CHALLENGE_BOT = 1,
+  /** a redirect whose Location path holds a segment named login, log-in,
+      logon, signin, sign-in, sign_in or wp-login, any extension and case,
+      from a page that is not itself one */
+  HTS_CHALLENGE_LOGIN = 2
+} hts_challenge_reason;
+
+/** What the challenge hook asks the engine to do. */
+typedef enum hts_challenge_action {
+  HTS_CHALLENGE_CONTINUE = 0, /**< handle the answer as with no hook */
+  HTS_CHALLENGE_PAUSE = 1     /**< drop the answer, pause, and fetch the URL
+                                   again once hts_setpause(opt, 0) resumes */
+} hts_challenge_action;
+
+/** An answer that looks like a bot challenge or a login wall. */
+typedef struct hts_challenge {
+  const char *url;             /**< the URL asked, its password masked */
+  int status;                  /**< the HTTP status of the answer */
+  hts_challenge_reason reason; /**< why it looks like a challenge */
+  const char *location;        /**< the Location header as sent, or "" */
+} hts_challenge;
+
+/** Fires when an answer looks like a challenge, before its body is read. It
+    runs on the crawl thread, inside the transfer loop, so return quickly. The
+    strings live for the call only. On HTS_CHALLENGE_PAUSE the engine saves
+    nothing for the URL, queues it again without spending a retry, and holds
+    new transfers with hts_setpause(opt, 1). Any thread may resume with
+    hts_setpause(opt, 0). hts_has_feature("challenge-hook") tells whether the
+    engine calls it. */
+typedef hts_challenge_action (*t_hts_htmlcheck_challenge)(
+    t_hts_callbackarg *carg, httrackp *opt, const hts_challenge *challenge);
+
 /* Callbacks */
 #ifndef HTS_DEF_FWSTRUCT_t_hts_htmlcheck_callbacks
 #define HTS_DEF_FWSTRUCT_t_hts_htmlcheck_callbacks
@@ -425,6 +460,7 @@ struct t_hts_htmlcheck_callbacks {
   /* >3.52 */
   DEFCALLBACK(log);        /**< no string name, CHAIN_FUNCTION() only */
   DEFCALLBACK(linkfailed); /**< no string name, CHAIN_FUNCTION() only */
+  DEFCALLBACK(challenge);  /**< no string name, CHAIN_FUNCTION() only */
 };
 
 /* Library-internal helpers, compiled only inside the engine. */

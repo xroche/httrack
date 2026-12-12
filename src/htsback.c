@@ -1049,6 +1049,30 @@ void back_refetch_backup(httrackp *opt, lien_back *const back) {
   }
 }
 
+static const char *const login_page_names[] = {HTS_SPAN_WORDS(
+    "login", "log-in", "logon", "signin", "sign-in", "sign_in", "wp-login")};
+
+hts_boolean back_location_is_login(hts_span location) {
+  const size_t scheme = hts_span_find_any(location, ":/?#");
+  hts_span rest, path, seg;
+
+  if (scheme < location.len && location.p[scheme] == ':')
+    location = hts_span_skip(location, scheme + 1);
+  if (hts_span_starts_with(location, hts_span_of("//"))) {
+    location = hts_span_skip(location, 2);
+    (void) hts_span_take_until(&location, "/?#");
+  }
+  rest = location;
+  path = hts_span_take_until(&rest, "?#");
+  while (hts_span_next_in(&path, '/', &seg)) {
+    const hts_span name = hts_span_at(seg.p, hts_span_find(seg, '.'));
+
+    if (hts_span_index_ci(name, login_page_names) >= 0)
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
 hts_boolean back_transfer_failed(const int statuscode) {
   switch (statuscode) {
   case STATUSCODE_TOO_BIG:
@@ -5309,6 +5333,48 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
   }
 }
 
+/* Ask the challenge hook about slot i when its answer looks like a bot
+   challenge or a login wall. HTS_TRUE when the hook paused the crawl, which
+   closes the slot for a retry on resume. */
+static hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback,
+                                       int i) {
+  lien_back *const back = &sback->lnk[i];
+  const int code = back->r.statuscode;
+  const char *const location = back->r.location != NULL ? back->r.location : "";
+  char url[HTS_URLMAXSIZE * 2];
+  hts_challenge challenge;
+
+  if (!HAS_CALLBACK(opt, challenge))
+    return HTS_FALSE;
+  if ((code / 100 == 4 || code == HTTP_SERVICE_UNAVAILABLE) &&
+      back->r.headers != NULL &&
+      http_headers_have_field(back->r.headers, "cf-mitigated")) {
+    challenge.reason = HTS_CHALLENGE_BOT;
+  } else if (HTTP_IS_REDIRECT(code) &&
+             back_location_is_login(hts_span_of(location)) &&
+             !back_location_is_login(hts_span_of(back->url_fil))) {
+    challenge.reason = HTS_CHALLENGE_LOGIN;
+  } else {
+    return HTS_FALSE;
+  }
+  hts_link_url_nologin(back->url_adr, back->url_fil, HTS_BUF(url));
+  challenge.url = url;
+  challenge.status = code;
+  challenge.location = location;
+  if (RUN_CALLBACK1(opt, challenge, &challenge) != HTS_CHALLENGE_PAUSE)
+    return HTS_FALSE;
+  hts_log_print(opt, LOG_NOTICE,
+                "Crawl paused on a %s at %s%s, which is fetched again on "
+                "resume",
+                challenge.reason == HTS_CHALLENGE_BOT ? "bot challenge"
+                                                      : "login redirect",
+                adr_nologin(opt, back->url_adr), back->url_fil);
+  (void) hts_setpause(opt, 1);
+  back_slot_close_fail(opt, sback, i, STATUSCODE_CHALLENGE,
+                       "Challenge, fetched again on resume");
+  return HTS_TRUE;
+}
+
 /* Parse the response headers once they are complete. Return HTS_FALSE
    on a Status 100, whose headers are followed by the real ones. */
 static hts_boolean back_wait_headers(httrackp *opt, cache_back *cache,
@@ -5385,6 +5451,9 @@ static hts_boolean back_wait_headers(httrackp *opt, cache_back *cache,
                       "clearance expires, and is tied to that "
                       "browser's address and User-Agent.");
       }
+
+      if (back_wait_challenge(opt, sback, i))
+        return HTS_TRUE;
 
       /*
          Status code and header-response hacks

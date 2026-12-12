@@ -25,7 +25,8 @@ Please visit our Website: http://www.httrack.com
    mirror driven through hts_main2(), and from inside the end callback, which
    is where WinHTTrack reads it. 465_local-mirror-completed.test runs it once
    per case named by argv[1]: finish, stop, why or refuse. 2678 runs caps,
-   2684 linkfailed, 2703 ftp-stop, ftp-cut and ftp-skip, 2706 http-cut. */
+   2684 linkfailed, 2703 ftp-stop, ftp-cut and ftp-skip, 2706 http-cut, 2801
+   challenge. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -194,6 +195,45 @@ static void print_linkfailed(t_hts_callbackarg *carg, httrackp *opt,
          msg[0] != '\0' ? "msg" : "nomsg");
 }
 
+static int challenge_paused = 0;
+static int paused_ticks = 0;
+
+/* Pauses on a bot challenge and lets a login redirect through, as a GUI that
+   reopens a browser on the first would. */
+static hts_challenge_action on_challenge(t_hts_callbackarg *carg, httrackp *opt,
+                                         const hts_challenge *challenge) {
+  (void) carg;
+  (void) opt;
+  printf("challenge: %d %d %s %s\n", (int) challenge->reason, challenge->status,
+         challenge->url,
+         challenge->location[0] != '\0' ? challenge->location : "-");
+  if (challenge->reason != HTS_CHALLENGE_BOT)
+    return HTS_CHALLENGE_CONTINUE;
+  challenge_paused++;
+  return HTS_CHALLENGE_PAUSE;
+}
+
+/* Resumes a few ticks into the pause the hook asked for. */
+static int resume_challenge(t_hts_callbackarg *carg, httrackp *opt,
+                            lien_back *back, int back_max, int back_index,
+                            int lien_tot, int lien_ntot, int stat_time,
+                            hts_stat_struct *stats) {
+  (void) carg;
+  (void) back;
+  (void) back_max;
+  (void) back_index;
+  (void) lien_tot;
+  (void) lien_ntot;
+  (void) stat_time;
+  (void) stats;
+  if (hts_setpause(opt, -1) && ++paused_ticks >= 3) {
+    printf("resume after %d ticks\n", paused_ticks);
+    paused_ticks = 0;
+    (void) hts_setpause(opt, 0);
+  }
+  return 1;
+}
+
 /* WinHTTrack reads the verdict here: its end callback raises a flag and its
    polling loop then calls hts_mirror_completed(). */
 static int end_verdict(t_hts_callbackarg *carg, httrackp *opt) {
@@ -219,7 +259,7 @@ int main(int argc, char **argv) {
     fprintf(stderr,
             "usage: mirrorverdict"
             " finish|stop|why|refuse|transport|transport-twice|caps|linkfailed|"
-            "ftp-stop|ftp-cut|ftp-skip|http-cut"
+            "ftp-stop|ftp-cut|ftp-skip|http-cut|challenge"
             " <url>"
             " <outdir>"
             " [url...]\n");
@@ -246,6 +286,10 @@ int main(int argc, char **argv) {
     CHAIN_FUNCTION(opt, loop, raise_sockets, NULL);
   if (strcmp(argv[1], "linkfailed") == 0 || triggered)
     CHAIN_FUNCTION(opt, linkfailed, print_linkfailed, NULL);
+  if (strcmp(argv[1], "challenge") == 0) {
+    CHAIN_FUNCTION(opt, challenge, on_challenge, NULL);
+    CHAIN_FUNCTION(opt, loop, resume_challenge, NULL);
+  }
   if (triggered) {
     skip_mode = strcmp(argv[1], "ftp-skip") == 0;
     cut_mode = strstr(argv[1], "-cut") != NULL;
@@ -281,6 +325,8 @@ int main(int argc, char **argv) {
     printf("linkfailed-calls: %d failures: %d\n", linkfailed_calls,
            after != NULL ? after->stat_transport_failures : -1);
   }
+  if (strcmp(argv[1], "challenge") == 0)
+    printf("challenge-pauses: %d\n", challenge_paused);
   if (strncmp(argv[1], "transport", 9) == 0) {
     /* The count is zeroed only when the next mirror starts, so it survives
        past hts_main2()'s return. */
