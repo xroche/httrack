@@ -68,13 +68,23 @@ hts_boolean hts_bundle_load_all(httrackp *opt, const char *jar_file,
 /* The i-th url line of the loaded bundles, or NULL past the last one. */
 HTS_CHECK_RESULT const char *hts_bundle_url(httrackp *opt, size_t i);
 
+struct hts_slot_strings;
+
 /* Give req the UA and the headers of the first bundle whose scope holds adr's
-   host, when that bundle has them. Its headers go over https alone when any URL
-   of the bundles merged with it is https. */
-void hts_bundle_identity(httrackp *opt, const char *adr, htsrequest *req);
+   host, when that bundle has them, as copies kept in slot. Its headers go over
+   https alone when any URL of the bundles merged with it is https. */
+void hts_bundle_identity(httrackp *opt, const char *adr,
+                         struct hts_slot_strings *slot, htsrequest *req);
 
 /* Forget the bundles named for opt. */
 void hts_bundle_free(httrackp *opt);
+
+/* Apply the hts_add_cookie() and hts_reload_bundles() requests queued for
+   opt, in their order. Engine thread only. */
+void hts_live_login_apply(httrackp *opt);
+
+/* Forget the requests queued for opt. */
+void hts_live_login_free(httrackp *opt);
 
 /* Does s hold a control byte other than TAB? */
 HTS_CHECK_RESULT hts_boolean hts_bundle_has_control(hts_span s);

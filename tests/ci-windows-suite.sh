@@ -307,7 +307,7 @@ ci_suite_heartbeat() {
 # so MIRRORVERDICT_BIN is unset here and the test skips itself. copyopt-caps-logged
 # and linkfailed-hook drive the same helper, as do ftp-cancel-not-failure
 # and second-stop-cuts.
-# transfer-poll and cancel-transfer drive a helper binary too, so
+# transfer-poll, cancel-transfer and live-login drive a helper binary too, so
 # TRANSFERPOLL_BIN is unset and they skip themselves.
 # chunked-oom starves the receive buffer with RLIMIT_AS, which Windows does not
 # enforce, so the test skips itself.
@@ -388,6 +388,7 @@ expected_skips_msys="01_engine-usercommand.test
 465_local-mirror-completed.test
 2676_local-transfer-poll.test
 2688_local-cancel-transfer.test
+2814_local-live-login.test
 2678_local-copyopt-caps-logged.test
 2684_local-linkfailed-hook.test
 481_local-chunked-oom.test
@@ -415,7 +416,7 @@ expected_skips_msys="01_engine-usercommand.test
 # so MIRRORVERDICT_BIN is unset here and the test skips itself. copyopt-caps-logged
 # and linkfailed-hook drive the same helper, as do ftp-cancel-not-failure
 # and second-stop-cuts.
-# transfer-poll and cancel-transfer drive a helper binary too, so
+# transfer-poll, cancel-transfer and live-login drive a helper binary too, so
 # TRANSFERPOLL_BIN is unset and they skip themselves.
 # chunked-oom starves the receive buffer with RLIMIT_AS, which Windows does not
 # enforce, so the test skips itself.
@@ -492,6 +493,7 @@ expected_skips_wsl2="01_engine-usercommand.test
 465_local-mirror-completed.test
 2676_local-transfer-poll.test
 2688_local-cancel-transfer.test
+2814_local-live-login.test
 2678_local-copyopt-caps-logged.test
 2684_local-linkfailed-hook.test
 294_local-wizard-eof.test

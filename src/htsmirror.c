@@ -60,6 +60,7 @@ Please visit our Website: http://www.httrack.com
 // parser
 #include "htsparse.h"
 #include "htsmirror.h"
+#include "htsbundle.h"
 #include "htssinglefile.h"
 #include "htsback.h"
 #include "htsfetch.h"
@@ -833,6 +834,7 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
     hts_addurl_free(addurl);
   }
   hts_apply_live_filters(opt, sback, ptr);
+  hts_live_login_apply(opt);
   if (hts_must_wait_socket(opt, sback)) {
     // slot of the current link
     int b = back_index(opt, sback, heap_adr(opt, ptr), heap_fil(opt, ptr),
@@ -845,6 +847,7 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
       opt->state._hts_in_html_parsing = 6;
       /* a rule sent during a pause applies now, not on resume */
       hts_apply_live_filters(opt, sback, ptr);
+      hts_live_login_apply(opt);
       back_wait(sback, opt, cache, HTS_STAT.stat_timestart);
       /* time limit (-E) exceeded: stop waiting for a socket (#481) */
       if (!back_checkmirror(opt))
@@ -866,6 +869,8 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
       if (hts_must_wait_socket(opt, sback))
         Sleep(100);
     }
+    /* a cookie queued just before the resume goes with the held requests */
+    hts_live_login_apply(opt);
     opt->state._hts_in_html_parsing = prev;
   }
   return;

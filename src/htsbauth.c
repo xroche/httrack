@@ -152,6 +152,37 @@ static hts_boolean cookie_make_room(t_cookie *cookie, const char *domain,
                                     const char *cook_name, const char *path,
                                     size_t need);
 
+/* Write domain into host as cookie_host does, and say whether a jar can
+   store the record's fields. */
+static hts_boolean cookie_fields_check(const char *cook_name,
+                                       const char *cook_value,
+                                       const char *domain, const char *path,
+                                       hts_buf host) {
+  /* One representation per host, because an old or hand-edited jar carries a
+     port the send side no longer queries with. */
+  if (!cookie_host(domain, host.p, host.size))
+    return HTS_FALSE;
+  // a TAB or a line break inside a field would forge another field or record
+  if (strpbrk(cook_name, "\t\r\n") != NULL ||
+      strpbrk(cook_value, "\t\r\n") != NULL ||
+      strpbrk(host.p, "\t\r\n") != NULL || strpbrk(path, "\t\r\n") != NULL)
+    return HTS_FALSE;
+  /* RFC 6265 6.1 asks for 4096 bytes of name and value per cookie. The first
+     test keeps the subtraction in the second from wrapping. */
+  return strlen(cook_name) <= COOKIE_MAX_PAIR &&
+         strlen(cook_value) <= COOKIE_MAX_PAIR - strlen(cook_name) &&
+         strlen(path) <= COOKIE_MAX_PATH;
+}
+
+/* See htsbauth.h. */
+hts_boolean cookie_fields_ok(const char *cook_name, const char *cook_value,
+                             const char *domain, const char *path) {
+  char host[COOKIE_MAX_DOMAIN];
+
+  return cookie_fields_check(cook_name, cook_value, domain, path,
+                             HTS_BUF(host));
+}
+
 /* See htsbauth.h. Records are kept longest path first. */
 static int cookie_set_impl(t_cookie *cookie, const char *cook_name,
                            const char *cook_value, const char *domain,
@@ -172,22 +203,7 @@ static int cookie_set_impl(t_cookie *cookie, const char *cook_name,
 
   if (attr == NULL)
     attr = &session;
-  /* One representation per host, because an old or hand-edited jar carries a
-     port the send side no longer queries with. */
-  if (!cookie_host(domain, HTS_SIZED(host)))
-    return -1;
-  // a TAB or a line break inside a field would forge another field or record
-  if (strpbrk(cook_name, "\t\r\n") != NULL ||
-      strpbrk(cook_value, "\t\r\n") != NULL ||
-      strpbrk(host, "\t\r\n") != NULL || strpbrk(path, "\t\r\n") != NULL)
-    return -1;
-
-  /* RFC 6265 6.1 asks for 4096 bytes of name and value per cookie. The first
-     test keeps the subtraction in the second from wrapping. */
-  if (strlen(cook_name) > COOKIE_MAX_PAIR ||
-      strlen(cook_value) > COOKIE_MAX_PAIR - strlen(cook_name))
-    return -1;
-  if (strlen(path) > COOKIE_MAX_PATH)
+  if (!cookie_fields_check(cook_name, cook_value, domain, path, HTS_BUF(host)))
     return -1;
 
   domain = host;

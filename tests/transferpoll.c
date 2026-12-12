@@ -30,6 +30,9 @@ Please visit our Website: http://www.httrack.com
    Every mode prints the linkfailed calls and stat_transport_failures.
    With --cancel-busy, for 2702_local-cancel-socket-wait.test, it cancels once
    every socket is receiving, then stops the mirror when the row goes.
+   With --live-login, for 2814_local-live-login.test, it changes the login of
+   the mirror through bundle-server.py's live.test chain, once at each place
+   the engine applies hts_add_cookie() and hts_reload_bundles().
  */
 
 #include <pthread.h>
@@ -231,6 +234,182 @@ static int end_warn(t_hts_callbackarg *carg, httrackp *opt) {
   return 1;
 }
 
+/* --live-login: the bundle folder, and how far the login changes went. */
+static const char *live_dir = NULL;
+static volatile int live_stage = 0;
+
+/* Write live.hts: agent ua, token tok and cookie B=b for live.test. */
+static void live_bundle(const char *ua, const char *tok, const char *b) {
+  char path[1024];
+  FILE *fp;
+
+  snprintf(path, sizeof(path), "%s/live.hts", live_dir);
+  fp = fopen(path, "wb");
+  if (fp == NULL) {
+    perror(path);
+    exit(2);
+  }
+  fprintf(fp,
+          "# HTTrack bundle 1\nua %s\nheader Authorization: Bearer %s\n"
+          "cookies\n.live.test\tTRUE\t/\tFALSE\t0\tB\t%s\n",
+          ua, tok, b);
+  fclose(fp);
+}
+
+static void live_cookie(httrackp *opt, const char *name, const char *value) {
+  const hts_cookie c = {
+      .size = sizeof(c), .name = name, .value = value, .domain = "live.test"};
+
+  printf("add %s: %d\n", name, (int) hts_add_cookie(opt, &c));
+}
+
+/* Engine thread, at the end of each transfer. */
+static int live_xfr(t_hts_callbackarg *carg, httrackp *opt, lien_back *back) {
+  (void) carg;
+  /* not paused, so only the pass's first drain stores it before /2.html */
+  if (live_stage == 0 && strcmp(back->url_fil, "/") == 0) {
+    live_cookie(opt, "A", "a1");
+    live_stage = 1;
+  }
+  return 1;
+}
+
+/* Engine thread, before /2.html is parsed, so the link to /3.html waits. */
+static int live_html(t_hts_callbackarg *carg, httrackp *opt, char *html,
+                     int len, const char *adr, const char *fil) {
+  (void) carg;
+  (void) html;
+  (void) len;
+  (void) adr;
+  if (live_stage == 1 && strcmp(fil, "/2.html") == 0) {
+    hts_setpause(opt, 1);
+    live_stage = 2;
+  }
+  return 1;
+}
+
+/* Engine thread. Phase 5 is the socket wait, where a pause holds the engine,
+   past the drain of each loop turn. */
+static int live_tick(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
+                     int back_max, int back_index, int lien_tot, int lien_ntot,
+                     int stat_time, hts_stat_struct *stats) {
+  (void) carg;
+  (void) back;
+  (void) back_max;
+  (void) back_index;
+  (void) lien_tot;
+  (void) lien_ntot;
+  (void) stat_time;
+  (void) stats;
+  /* only the drain after the wait can store these before /3.html */
+  if (live_stage == 3 && hts_setpause(opt, -1) && hts_is_testing(opt) == 5) {
+    live_bundle("LiveUA/3", "tok3", "b3");
+    printf("reload at resume: %d\n", (int) hts_reload_bundles(opt));
+    live_cookie(opt, "C", "c3");
+    hts_setpause(opt, 0);
+    live_stage = 4;
+  }
+  return 1;
+}
+
+/* The GUI thread: reload while the engine waits in the pause, then let the
+   loop callback resume it. */
+static void *live_thread(void *unused) {
+  unsigned int before = 0, done = 0;
+  int i;
+
+  (void) unused;
+  for (i = 0; i < 2000 && !(live_stage == 2 && hts_is_testing(poll_opt) == 5);
+       i++)
+    usleep(10000);
+  if (live_stage != 2) {
+    printf("pause: never reached\n");
+    return NULL;
+  }
+  /* only the count matters here */
+  (void) !hts_reload_status(poll_opt, &before, NULL, 0);
+  live_bundle("LiveUA/2", "tok2", "b2");
+  printf("reload in pause: %d\n", (int) hts_reload_bundles(poll_opt));
+  for (i = 0; i < 1000 && done == before; i++) {
+    usleep(10000);
+    (void) !hts_reload_status(poll_opt, &done, NULL, 0);
+  }
+  if (done == before) {
+    printf("reload in pause: not applied\n");
+    hts_setpause(poll_opt, 0);
+    live_stage = 4;
+  } else {
+    char error[256];
+    const hts_boolean ok =
+        hts_reload_status(poll_opt, &done, error, sizeof(error));
+
+    printf("reload in pause: done=%u ok=%d error=%s\n", done - before, ok,
+           error);
+    live_stage = 3;
+  }
+  return NULL;
+}
+
+static int live_main(int argc, char **argv) {
+  static char av[][40] = {"transferpoll",
+                          "http://live.test/#httrack-bundle=live",
+                          "-O",
+                          "--quiet",
+                          "--robots=0",
+                          "-c4",
+                          "--max-time=60",
+                          "-P",
+                          "--bundle-dir",
+                          "--disable-security-limits",
+                          "-%c0",
+                          "-%N1"};
+  char *args[16];
+  pthread_t thread;
+  int argn = 0;
+  int rc;
+
+  if (argc != 4) {
+    fprintf(stderr,
+            "usage: transferpoll --live-login <bundle dir> <proxy> <outdir>\n");
+    return 2;
+  }
+  live_dir = argv[1];
+  live_bundle("LiveUA/1", "tok1", "b1");
+  hts_init();
+  poll_opt = hts_create_opt();
+  if (poll_opt == NULL)
+    return 2;
+  CHAIN_FUNCTION(poll_opt, xfrstatus, live_xfr, NULL);
+  CHAIN_FUNCTION(poll_opt, check_html, live_html, NULL);
+  CHAIN_FUNCTION(poll_opt, loop, live_tick, NULL);
+  args[argn++] = av[0];
+  args[argn++] = av[1];
+  args[argn++] = av[2];
+  args[argn++] = argv[3];
+  args[argn++] = av[3];
+  args[argn++] = av[4];
+  args[argn++] = av[5];
+  args[argn++] = av[6];
+  args[argn++] = av[7];
+  args[argn++] = argv[2];
+  args[argn++] = av[8];
+  args[argn++] = argv[1];
+  /* no connection pacing, so the socket wait runs only for the pause */
+  args[argn++] = av[9];
+  args[argn++] = av[10];
+  args[argn++] = av[11];
+  args[argn] = NULL;
+  if (pthread_create(&thread, NULL, live_thread, NULL) != 0)
+    return 2;
+  rc = hts_main2(argn, args, poll_opt);
+  live_stage = 5;
+  pthread_join(thread, NULL);
+  printf("rc: %d\n", rc);
+  hts_free_opt(poll_opt);
+  hts_uninit();
+  return 0;
+}
+
 int main(int argc, char **argv) {
   static char av[][16] = {"transferpoll", "-O",  "--quiet",
                           "--robots=0",   "-c4", "--max-time=60"};
@@ -240,6 +419,8 @@ int main(int argc, char **argv) {
   int argn = 0;
   int rc;
 
+  if (argc > 1 && strcmp(argv[1], "--live-login") == 0)
+    return live_main(argc - 1, argv + 1);
   if (argc == 5 && strcmp(argv[1], "--cancel") == 0) {
     cancel_mode = 1;
     argv++;

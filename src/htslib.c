@@ -6193,6 +6193,7 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
        its threads the way httrack.c does before getting here. */
     ftp_stop_workers();
     hts_bundle_free(opt);
+    hts_live_login_free(opt);
 
     /* Alocated callbacks */
 

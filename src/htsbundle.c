@@ -181,8 +181,7 @@ static const char *bundle_cut(char *url, hts_buf name) {
   return NULL;
 }
 
-void hts_bundle_free(httrackp *opt) {
-  hts_bundle_state *const st = (hts_bundle_state *) opt->bundle_state;
+static void bundle_state_free(hts_bundle_state *st) {
   size_t i;
 
   if (st == NULL)
@@ -195,7 +194,12 @@ void hts_bundle_free(httrackp *opt) {
     StringFree(b->headers);
   }
   TypedArrayFree(st->items);
-  freet(opt->bundle_state);
+  freet(st);
+}
+
+void hts_bundle_free(httrackp *opt) {
+  bundle_state_free((hts_bundle_state *) opt->bundle_state);
+  opt->bundle_state = NULL;
 }
 
 /* Record that the start URL url names bundle name. HTS_FALSE when out of
@@ -859,7 +863,8 @@ const char *hts_bundle_url(httrackp *opt, size_t i) {
   return NULL;
 }
 
-void hts_bundle_identity(httrackp *opt, const char *adr, htsrequest *req) {
+void hts_bundle_identity(httrackp *opt, const char *adr,
+                         struct hts_slot_strings *slot, htsrequest *req) {
   const hts_bundle_state *const st = (hts_bundle_state *) opt->bundle_state;
   char host[COOKIE_MAX_DOMAIN];
   size_t i;
@@ -871,14 +876,255 @@ void hts_bundle_identity(httrackp *opt, const char *adr, htsrequest *req) {
 
     if (bundle_in_scope(b, host)) {
       if (b->ua != NULL) {
-        req->user_agent = b->ua;
+        StringCopy(slot->user_agent, b->ua);
+        req->user_agent = StringBuff(slot->user_agent);
         req->user_agent_send = HTS_TRUE;
       }
       if (StringNotEmpty(b->headers) &&
-          (!b->https_only || hts_starts_with_ci(adr, "https://")))
-        req->headers = StringBuff(b->headers);
+          (!b->https_only || hts_starts_with_ci(adr, "https://"))) {
+        StringCopyS(slot->headers, b->headers);
+        req->headers = StringBuff(slot->headers);
+      }
       return;
     }
+  }
+}
+
+typedef enum live_login_kind {
+  LIVE_LOGIN_COOKIE,
+  LIVE_LOGIN_RELOAD
+} live_login_kind;
+
+/* One hts_add_cookie() or hts_reload_bundles() request. */
+typedef struct live_login_op {
+  live_login_kind kind;
+  char *name, *value, *domain, *path; /* owned, NULL for a reload */
+  cookie_attr attr;
+} live_login_op;
+
+typedef TypedArray(live_login_op) live_login_ops;
+
+/* opt->live_login: the queue, and what the reloads gave. Under state.lock. */
+typedef struct live_login_state {
+  live_login_ops ops;
+  unsigned int reloads_done;
+  hts_boolean reload_ok; /* Did the last finished reload load? */
+  char reload_error[512];
+} live_login_state;
+
+static void live_login_op_free(live_login_op *op) {
+  freet(op->name);
+  freet(op->value);
+  freet(op->domain);
+  freet(op->path);
+}
+
+static void live_login_ops_free(live_login_ops *ops) {
+  size_t i;
+
+  for (i = 0; i < TypedArraySize(*ops); i++)
+    live_login_op_free(&TypedArrayNth(*ops, i));
+  TypedArrayFree(*ops);
+}
+
+/* opt's state, made on first use, or NULL out of memory. The caller holds
+   state.lock. */
+static live_login_state *live_login_state_of(httrackp *opt) {
+  live_login_state *st = (live_login_state *) opt->live_login;
+
+  if (st == NULL) {
+    st = calloct(1, sizeof(*st));
+    if (st != NULL)
+      st->reload_ok = HTS_TRUE;
+    opt->live_login = st;
+  }
+  return st;
+}
+
+/* Queue op for the engine thread, which then owns its strings. */
+static hts_live_result live_login_push(httrackp *opt, live_login_op *op) {
+  live_login_state *st;
+  hts_live_result res = HTS_LIVE_NOT_LIVE;
+
+  hts_mutexlock(&opt->state.lock);
+  if (opt->state._hts_in_mirror &&
+      (op->kind != LIVE_LOGIN_COOKIE || opt->accept_cookie)) {
+    st = live_login_state_of(opt);
+    res = st != NULL && TypedArrayPush(st->ops, *op) ? HTS_LIVE_OK
+                                                     : HTS_LIVE_BAD_VALUE;
+  }
+  hts_mutexrelease(&opt->state.lock);
+  if (res != HTS_LIVE_OK)
+    live_login_op_free(op);
+  return res;
+}
+
+/* See httrack-library.h. */
+HTSEXT_API hts_live_result hts_add_cookie(httrackp *opt,
+                                          const hts_cookie *cookie) {
+  hts_cookie c;
+  live_login_op op;
+
+  if (opt == NULL)
+    return HTS_LIVE_NOT_LIVE;
+  if (cookie == NULL || cookie->size < sizeof(c))
+    return HTS_LIVE_BAD_VALUE;
+  c = *cookie;
+  if (c.path == NULL)
+    c.path = "/";
+  if (c.name == NULL || c.value == NULL || c.domain == NULL ||
+      c.path[0] != '/' || !cookie_fields_ok(c.name, c.value, c.domain, c.path))
+    return HTS_LIVE_BAD_VALUE;
+  memset(&op, 0, sizeof(op));
+  op.kind = LIVE_LOGIN_COOKIE;
+  op.attr.host_only = c.host_only ? HTS_TRUE : HTS_FALSE;
+  op.attr.secure = c.secure ? HTS_TRUE : HTS_FALSE;
+  op.attr.http_only = c.http_only ? HTS_TRUE : HTS_FALSE;
+  op.attr.expires = c.expires;
+  op.name = strdupt(c.name);
+  op.value = strdupt(c.value);
+  op.domain = strdupt(c.domain);
+  op.path = strdupt(c.path);
+  if (op.name == NULL || op.value == NULL || op.domain == NULL ||
+      op.path == NULL) {
+    live_login_op_free(&op);
+    return HTS_LIVE_BAD_VALUE;
+  }
+  return live_login_push(opt, &op);
+}
+
+/* See httrack-library.h. */
+HTSEXT_API hts_live_result hts_reload_bundles(httrackp *opt) {
+  live_login_op op;
+
+  if (opt == NULL)
+    return HTS_LIVE_NOT_LIVE;
+  memset(&op, 0, sizeof(op));
+  op.kind = LIVE_LOGIN_RELOAD;
+  return live_login_push(opt, &op);
+}
+
+/* See httrack-library.h. */
+HTSEXT_API hts_boolean hts_reload_status(httrackp *opt, unsigned int *done,
+                                         char *error, size_t error_size) {
+  const live_login_state *st;
+  hts_boolean ok;
+
+  if (opt == NULL)
+    return HTS_FALSE;
+  hts_mutexlock(&opt->state.lock);
+  st = (const live_login_state *) opt->live_login;
+  ok = st == NULL || st->reload_ok;
+  if (done != NULL)
+    *done = st != NULL ? st->reloads_done : 0;
+  if (error != NULL && error_size != 0)
+    (void) strclipbuff(error, error_size, st != NULL ? st->reload_error : "");
+  hts_mutexrelease(&opt->state.lock);
+  return ok;
+}
+
+/* Read the bundles again into a new state. On failure, put the old state and
+   the jar's records back, and write why into err. */
+static hts_boolean bundle_reload(httrackp *opt, hts_buf err) {
+  hts_bundle_state *const old = (hts_bundle_state *) opt->bundle_state;
+  t_cookie *saved = NULL;
+  hts_boolean ok = HTS_TRUE;
+  size_t i, j;
+
+  err.p[0] = '\0';
+  if (old == NULL)
+    return bundle_fail(err, "no login bundle to reload");
+  opt->bundle_state = NULL;
+  for (i = 0; i < TypedArraySize(old->items) && ok; i++) {
+    const bundle *const b = &TypedArrayNth(old->items, i);
+
+    for (j = 0; j < TypedArraySize(b->start_urls) && ok; j++)
+      ok = bundle_add(opt, b->name, TypedArrayNth(b->start_urls, j));
+  }
+  if (ok && opt->cookie != NULL) {
+    saved = malloct(sizeof(*saved));
+    ok = saved != NULL;
+    if (ok)
+      memcpy(saved->data, opt->cookie->data, sizeof(saved->data));
+  }
+  if (!ok)
+    hts_buf_cpy(err, "out of memory");
+  // a NULL jar file lets the bundle's records replace the jar's
+  else
+    ok = hts_bundle_load_all(opt, NULL, err);
+  if (ok) {
+    bundle_state_free(old);
+  } else {
+    if (saved != NULL)
+      memcpy(opt->cookie->data, saved->data, sizeof(saved->data));
+    hts_bundle_free(opt);
+    opt->bundle_state = old;
+  }
+  freet(saved);
+  return ok;
+}
+
+void hts_live_login_apply(httrackp *opt) {
+  live_login_state *st;
+  live_login_ops ops;
+  size_t i;
+
+  memset(&ops, 0, sizeof(ops));
+  hts_mutexlock(&opt->state.lock);
+  st = (live_login_state *) opt->live_login;
+  if (st != NULL) {
+    ops = st->ops;
+    memset(&st->ops, 0, sizeof(st->ops));
+  }
+  hts_mutexrelease(&opt->state.lock);
+  for (i = 0; i < TypedArraySize(ops); i++) {
+    const live_login_op *const op = &TypedArrayNth(ops, i);
+
+    if (op->kind == LIVE_LOGIN_RELOAD) {
+      char err[sizeof(st->reload_error)];
+      const hts_boolean ok = bundle_reload(opt, HTS_BUF(err));
+
+      if (ok)
+        hts_log_print(opt, LOG_NOTICE, "Login bundles reloaded");
+      else
+        hts_log_print(opt, LOG_ERROR,
+                      "Login bundle reload: %s. The previous bundles stay.",
+                      err);
+      hts_mutexlock(&opt->state.lock);
+      st->reloads_done++;
+      st->reload_ok = ok;
+      (void) strclipbuff(st->reload_error, sizeof(st->reload_error), err);
+      hts_mutexrelease(&opt->state.lock);
+    } else if (opt->cookie == NULL) {
+      hts_log_print(opt, LOG_WARNING,
+                    "Cookies are disabled, so cookie %s is not added",
+                    op->name);
+    } else {
+      // the logs hide the value, as they hide a bundle's tokens
+      hts_secret_add(opt, hts_span_of(op->value), HTS_SECRET_HEADER);
+      if (cookie_set(opt->cookie, op->name, op->value, op->domain, op->path,
+                     &op->attr) == 0)
+        hts_log_print(opt, LOG_NOTICE, "Cookie %s for %s added by user",
+                      op->name, op->domain);
+      else
+        hts_log_print(opt, LOG_WARNING,
+                      "The cookie jar is full, so cookie %s is not added",
+                      op->name);
+    }
+  }
+  live_login_ops_free(&ops);
+}
+
+void hts_live_login_free(httrackp *opt) {
+  live_login_state *st;
+
+  hts_mutexlock(&opt->state.lock);
+  st = (live_login_state *) opt->live_login;
+  opt->live_login = NULL;
+  hts_mutexrelease(&opt->state.lock);
+  if (st != NULL) {
+    live_login_ops_free(&st->ops);
+    freet(st);
   }
 }
 

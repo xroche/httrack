@@ -709,6 +709,9 @@ struct httrackp {
   hts_boolean maxlinks_reached; /**< -#L gave up on the crawl. Live state, so
                                      copy_htsopt must leave it alone.
                                      Tail: ABI */
+  void *live_login; /**< hts_add_cookie() and hts_reload_bundles() requests,
+                         under state.lock. Live state, so copy_htsopt must
+                         leave it alone. Tail: ABI */
 };
 
 /** Running statistics for a mirror. */

@@ -1,0 +1,57 @@
+#!/bin/bash
+#
+# hts_add_cookie() and hts_reload_bundles() queue from any thread, and the
+# engine applies them in call order. A broken reload keeps the old login.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+tmpdir=$(mktemp -d)
+cleanup_push rm -rf "$tmpdir"
+
+out=$(httrack -O /dev/null -#test=livelogin "$(nativepath "$tmpdir")" 2>/dev/null)
+want='feature: 1
+not running: 2
+reload not running: 2
+add: 0
+stored before the drain: 0
+applied: example.test FALSE /app TRUE SID=v1 HttpOnly
+replace: 0
+replaced: example.test TRUE /app FALSE SID=v2 -
+null name: 3
+tab: 3
+no domain: 3
+bad path: 3
+short size: 3
+no opt: 2
+no cookie: 3
+cookies off: 2
+after refusals: records=1
+status at start: done=0 ok=1 error=
+reload none: 0
+status after reload none: done=1 ok=0 error=no login bundle to reload
+agent before: UA1
+slot owns the agent: 1
+slot owns the headers: 1
+cookie then reload: 0
+reload after the cookie: 0
+status after reload: done=2 ok=1 error=
+reloaded: example.test TRUE /app FALSE SID=v2 -
+reloaded: .live.test TRUE / FALSE B=b2 -
+agent in the slot after the reload: UA1
+agent after: UA2
+reload then cookie: 0
+cookie after the reload: 0
+cookie last: example.test TRUE /app FALSE SID=v2 -
+cookie last: live.test TRUE / FALSE B=user -
+agent last: UA4
+broken reload: 0
+status after the broken reload: done=4 ok=0 error=live.hts, line 6: a cookie line holds a control byte
+kept: example.test TRUE /app FALSE SID=v2 -
+kept: live.test TRUE / FALSE B=user -
+agent kept: UA4
+thread: records=102
+livelogin self-test OK'
+[ "$out" = "$want" ] || fail "livelogin: $(diff <(echo "$want") <(echo "$out") || true)"
