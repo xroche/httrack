@@ -195,8 +195,9 @@ left. The cap is in <tt>reason</tt>.</li>
 <li><tt>interrupted</tt>: a signal, the shell or the front end stopped it,
 so links are left.</li>
 <li><tt>failed</tt>: nothing came in, for example because the start URL refused
-the connection, so the previous mirror was restored. Every other file is then
-the previous run's. When a cap or a stop ended the run, it is in
+the connection, so the previous mirror was restored. The mirror and
+<tt>hts-changes.json</tt> are then the previous run's, while the manifest and the
+events file describe this run. When a cap or a stop ended the run, it is in
 <tt>reason</tt>.</li>
 <li><tt>error</tt>: HTTrack gave up, and exits with status 3 or 4. The reason
 is in <tt>reason</tt>, and the log file says more.</li>
