@@ -213,6 +213,12 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
    deliberately passing the resource over? Only the latter may be purged, so
    this also decides whether the previous copy survives the update (#746). */
 HTS_CHECK_RESULT hts_boolean back_transfer_failed(const int statuscode);
+/* Is r an error answer carrying a cf-mitigated header? */
+HTS_CHECK_RESULT hts_boolean back_is_bot_challenge(const htsblk *r);
+/* Does the path of the redirect target location hold a segment named login,
+   log-in, logon, signin, sign-in, sign_in or wp-login, in any case and with
+   any extension? A query or fragment never counts. */
+HTS_CHECK_RESULT hts_boolean back_location_is_login(hts_span location);
 /* Commit a decoded body size onto r, refusing in memory what http_xfread1()
    refuses. A refusal drops the coded body and returns HTS_FALSE. */
 HTS_CHECK_RESULT hts_boolean back_set_decoded_size(htsblk *r, LLint size);

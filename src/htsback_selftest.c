@@ -678,6 +678,84 @@ static int st_dnsdrop(httrackp *opt, int argc, char **argv) {
   return err;
 }
 
+/* back_location_is_login(): which redirect targets look like a login wall. */
+static int st_loginlocation(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *location;
+    hts_boolean login;
+  } cases[] = {
+      {"/login", HTS_TRUE},
+      {"/account/Login.php?next=/a", HTS_TRUE},
+      {"https://example.com/user/sign-in", HTS_TRUE},
+      {"//sso.example.com/SIGNIN/", HTS_TRUE},
+      {"/wp-login.php?redirect_to=x", HTS_TRUE},
+      {"login.aspx", HTS_TRUE},
+      {"/a/logon.html#top", HTS_TRUE},
+      {"/Log-In", HTS_TRUE},
+      {"/auth/sign_in?x=1", HTS_TRUE},
+      {"", HTS_FALSE},
+      {"/", HTS_FALSE},
+      {"/blog/login-tips.html", HTS_FALSE},
+      {"/loginx", HTS_FALSE},
+      {"/page?next=/login", HTS_FALSE},
+      {"/page#login", HTS_FALSE},
+      {"http://login/page.html", HTS_FALSE},
+      {"https://login.example.com/", HTS_FALSE},
+      {"/session/new", HTS_FALSE},
+  };
+
+  size_t i;
+  int err = 0;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    if (back_location_is_login(hts_span_of(cases[i].location)) !=
+        cases[i].login) {
+      fprintf(stderr, "loginlocation: %s should %sbe a login page\n",
+              cases[i].location, cases[i].login ? "" : "not ");
+      err = 1;
+    }
+  }
+  return st_verdict("loginlocation", err);
+}
+
+/* back_is_bot_challenge(): an error status with cf-mitigated, nothing else. */
+static int st_botchallenge(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    int status;
+    const char *headers;
+    hts_boolean bot;
+  } cases[] = {
+      {403, "HTTP/1.1 403 Forbidden\r\ncf-mitigated: challenge\r\n", HTS_TRUE},
+      {503, "HTTP/1.1 503 x\r\nCF-Mitigated : challenge\r\n", HTS_TRUE},
+      {200, "HTTP/1.1 200 OK\r\ncf-mitigated: challenge\r\n", HTS_FALSE},
+      {302, "HTTP/1.1 302 x\r\ncf-mitigated: challenge\r\n", HTS_FALSE},
+      {403, "HTTP/1.1 403 Forbidden\r\ncf-ray: 1\r\n", HTS_FALSE},
+      {403, NULL, HTS_FALSE},
+  };
+
+  size_t i;
+  int err = 0;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    htsblk r;
+
+    memset(&r, 0, sizeof(r));
+    r.statuscode = cases[i].status;
+    r.headers = (char *) (uintptr_t) cases[i].headers;
+    if (back_is_bot_challenge(&r) != cases[i].bot) {
+      fprintf(stderr, "botchallenge: case %d is wrong\n", (int) i);
+      err = 1;
+    }
+  }
+  return st_verdict("botchallenge", err);
+}
+
 /* back_slot_fail() clips a reason too long for r.msg, where a copy aborted;
    back_slot_fail_nonfatal() closes and keeps a reason already set. */
 static int st_slotfail(httrackp *opt, int argc, char **argv) {
@@ -4390,6 +4468,12 @@ const struct selftest_entry selftests_back[] = {
      st_spoolrecord},
     {"slotfail", "", "a failed slot clips a reason too long for its message",
      st_slotfail},
+    {"loginlocation", "",
+     "which redirect targets the challenge hook takes for a login page",
+     st_loginlocation},
+    {"botchallenge", "",
+     "a bot challenge is an error status with a cf-mitigated header",
+     st_botchallenge},
     {"dnsdrop", "", "a slot that ends while it resolves lets go of the job",
      st_dnsdrop},
     {"transfers", "",

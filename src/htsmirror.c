@@ -472,11 +472,13 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
          server cannot loop (#1052). */
       const hts_boolean restart_whole =
           r->refetch_wholefile && !heap_at(opt, ptr)->refetch_whole;
+      /* The challenge hook paused the crawl, so the fetch on resume is free. */
+      const hts_boolean hook_paused = r->statuscode == STATUSCODE_CHALLENGE;
 
       if (strcmp(heap_at(opt, ptr)->fil, "/primary") !=
           0) { // no primary (internal page 0)
-        // give up: no free restart left, and no budget (or nothing to retry)
-        if (!restart_whole &&
+        // give up: not free, and no budget (or nothing to retry)
+        if (!restart_whole && !hook_paused &&
             ((heap_at(opt, ptr)->retry <= 0) || (!can_retry))) {
           if ((opt->retry > 0) && (can_retry)) {
             hts_log_print(
@@ -563,7 +565,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             opt->links_unqueued = HTS_TRUE;
           }
 
-        } else { // retry, or a refused-resume restart
+        } else { // retry, refused-resume restart, or hook pause
           /* The gate is global, so the links already queued wait too rather
              than each earning its own 429 */
           if (r->retry_after >= 0) {
@@ -579,7 +581,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                 adr_nologin(opt,
                             heap_at(opt, heap_at(opt, ptr)->precedent)->adr),
                 heap_at(opt, heap_at(opt, ptr)->precedent)->fil);
-          } else {
+          } else if (!hook_paused) { // the hook pause logged already
             hts_log_print(
                 opt, LOG_NOTICE,
                 "Retry after error %d (%s) at link %s%s (from %s%s)",
@@ -597,8 +599,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             heap_top(opt)->depth = heap_at(opt, ptr)->depth;
             heap_top(opt)->pass2 =
                 hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
-            heap_top(opt)->retry = restart_whole ? heap_at(opt, ptr)->retry
-                                                 : heap_at(opt, ptr)->retry - 1;
+            heap_top(opt)->retry = restart_whole || hook_paused
+                                       ? heap_at(opt, ptr)->retry
+                                       : heap_at(opt, ptr)->retry - 1;
             heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
             heap_top(opt)->premier = heap_at(opt, ptr)->premier;
             heap_top(opt)->precedent = heap_at(opt, ptr)->precedent;
@@ -1192,6 +1195,19 @@ static hts_boolean mime_forbids_link(httrackp *opt, int ptr,
 }
 
 /* Wait for delayed types */
+/* Wait while the crawl is paused. HTS_FALSE when an exit was asked. */
+static hts_boolean hts_wait_resume(struct_back *sback, httrackp *opt,
+                                   cache_back *cache, int ptr) {
+  while (opt->state._hts_setpause && back_checkmirror(opt) &&
+         !hts_is_exiting(opt)) {
+    back_wait(sback, opt, cache, 0);
+    if (!hts_loop_tick(sback, opt, -1, ptr))
+      return HTS_FALSE;
+    Sleep(100);
+  }
+  return HTS_TRUE;
+}
+
 int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                      char *parent_adr, char *parent_fil, lien_adrfil *former,
                      int *forbidden_url, hts_fetch_meta *fetch) {
@@ -1406,6 +1422,18 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
           lien_back delayed_back;
 
           back_copy_static(&back[b], &delayed_back);
+
+          /* The hook paused on a challenge, whose type must not name the
+             file: ask again once resumed. */
+          if (back[b].r.statuscode == STATUSCODE_CHALLENGE) {
+            back_maydelete(opt, cache, sback, b);
+            b = -1;
+            if (!hts_wait_resume(sback, opt, cache, ptr))
+              return -1;
+            loops--; /* a pause is not a redirect hop */
+            continue_loop = 1;
+            continue;
+          }
 
           /* Error */
           if (HTTP_IS_ERROR(back[b].r.statuscode)) {
