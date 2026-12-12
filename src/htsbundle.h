@@ -71,11 +71,10 @@ HTS_CHECK_RESULT const char *hts_bundle_url(httrackp *opt, size_t i);
 struct hts_slot_strings;
 
 /* Give req the UA and the headers of the first bundle whose scope holds adr's
-   host, when that bundle has them, as copies kept in own, so a reload cannot
-   free them under a transfer. Its headers go over https alone when any URL of
-   the bundles merged with it is https. */
+   host, when that bundle has them, as copies kept in slot. Its headers go over
+   https alone when any URL of the bundles merged with it is https. */
 void hts_bundle_identity(httrackp *opt, const char *adr,
-                         struct hts_slot_strings *own, htsrequest *req);
+                         struct hts_slot_strings *slot, htsrequest *req);
 
 /* Forget the bundles named for opt. */
 void hts_bundle_free(httrackp *opt);

@@ -1,0 +1,56 @@
+#!/bin/bash
+#
+# A front end changes the login of a running mirror at each of the three
+# places the engine applies the queue: a pass not paused, the pause wait, and
+# the resume. The next request after each change sends the new login.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+if [ -z "${TRANSFERPOLL_BIN:-}" ]; then
+    echo "TRANSFERPOLL_BIN unset, no automake environment, skipping" >&2
+    exit 77
+fi
+[ -r "$TRANSFERPOLL_BIN" ] || fail "$TRANSFERPOLL_BIN was not built"
+python=$(find_python) || skip "python3 missing"
+
+server=$(nativepath "$top_srcdir/tests/bundle-server.py")
+tmpdir=$(mktemp -d)
+serverpid=
+
+cleanup() {
+    set +e
+    stop_server "$serverpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+"$python" "$server" >"$tmpdir/srv.out" 2>"$tmpdir/srv.err" &
+serverpid=$!
+port=$(discover_server_port "$tmpdir/srv.out" "$serverpid") || exit 1
+mkdir "$tmpdir/logins"
+
+rc=0
+reply=$(run_with_timeout 120 "$TRANSFERPOLL_BIN" --live-login \
+    "$(nativepath "$tmpdir/logins")" "127.0.0.1:$port" \
+    "$(nativepath "$tmpdir/out")" 2>"$tmpdir/err") || rc=$?
+test "$rc" = 0 || fail "transferpoll failed ($rc): ${reply} $(cat "$tmpdir/err")"
+
+for want in 'add A: 0' 'reload in pause: 0' \
+    'reload in pause: done=1 ok=1 error=' 'reload at resume: 0' 'add C: 0' \
+    'rc: 0'; do
+    grep -qxF "$want" <<<"$reply" || fail "missing '$want' in: ${reply}"
+done
+
+hit() { # hit WHAT LINE -- the server logged LINE
+    command grep -qxF "HIT $2" "$tmpdir/srv.out" ||
+        fail_dump "$1: no request [HIT $2]" "$tmpdir/srv.out"
+}
+hit "start" "live.test/ ua=LiveUA/1 auth=Bearer tok1 cookie=B=b1 x=-"
+hit "a pass" "live.test/2.html ua=LiveUA/1 auth=Bearer tok1 cookie=A=a1; B=b1 x=-"
+hit "the resume" \
+    "live.test/3.html ua=LiveUA/3 auth=Bearer tok3 cookie=A=a1; B=b3; C=c3 x=-"
+hit "after" \
+    "live.test/4.html ua=LiveUA/3 auth=Bearer tok3 cookie=A=a1; B=b3; C=c3 x=-"

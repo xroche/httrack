@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Several sites behind one proxy port, for 656_local-bundles and
-788_local-travel-domain.
+"""Several sites behind one proxy port, for 656_local-bundles,
+788_local-travel-domain and 2814_local-live-login.
 
 httrack reaches it as its -P proxy, so the absolute request URL names the
 site. Every request prints one "HIT <host><path> ua=<...> auth=<...>
@@ -37,6 +37,12 @@ PAGES = {
     '<a href="http://192.0.2.2/other.html">other</a>'
     '<a href="http://10.9.2.1/f.html">f</a>',
     "example.org/": '<a href="http://www.example.org/l.html">l</a>',
+    # a chain, so each page is asked for only once the one before is parsed
+    "live.test/": '<a href="/1.html">1</a>',
+    "live.test/1.html": '<a href="/2.html">2</a>',
+    "live.test/2.html": '<a href="/3.html">3</a>',
+    "live.test/3.html": '<a href="/4.html">4</a>',
+    "live.test/4.html": "the end",
 }
 # out of the bundle's site and back in
 REDIRECTS = {

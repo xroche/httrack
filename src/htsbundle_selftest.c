@@ -33,6 +33,8 @@ Please visit our Website: http://www.httrack.com
 #include "htsselftest_int.h"
 
 #include "htsbundle.h"
+#include "htsback.h"
+#include "htscore.h"
 #include "htsthread.h"
 
 /* -#test=bundlecut <url>: the bundle a start URL names, and the URL left. */
@@ -143,13 +145,13 @@ static int st_bundle(httrackp *opt, int argc, char **argv) {
   for (i = 1; i < argc; i++) {
     if (strncmp(argv[i], "host:", 5) == 0) {
       htsrequest req;
-      hts_slot_strings own;
+      hts_slot_strings slot;
       const char *p;
 
       memset(&req, 0, sizeof(req));
-      memset(&own, 0, sizeof(own));
+      memset(&slot, 0, sizeof(slot));
       req.user_agent = req.headers = "global";
-      hts_bundle_identity(opt, argv[i] + 5, &own, &req);
+      hts_bundle_identity(opt, argv[i] + 5, &slot, &req);
       printf("%s ua=%s headers=", argv[i] + 5, req.user_agent);
       /* one line per host, so the block's line ends print as '|' */
       for (p = req.headers; *p != '\0'; p++) {
@@ -157,7 +159,7 @@ static int st_bundle(httrackp *opt, int argc, char **argv) {
           putchar(*p == '\n' ? '|' : *p);
       }
       putchar('\n');
-      hts_slot_strings_free(&own);
+      hts_slot_strings_free(&slot);
     } else if (strncmp(argv[i], "hide:", 5) == 0) {
       char shown[HTS_URLMAXSIZE * 2];
 
@@ -464,8 +466,8 @@ static int live_count(t_cookie *jar) {
   return n;
 }
 
-/* Write dir/live.hts with agent ua, cookie B=value for live.test, then
-   tail. */
+/* Write dir/live.hts with agent ua, header X-Live: ua, cookie B=value for
+   live.test, then tail. */
 static hts_boolean live_bundle(const char *dir, const char *ua,
                                const char *value, const char *tail) {
   char path[HTS_URLMAXSIZE];
@@ -475,20 +477,34 @@ static hts_boolean live_bundle(const char *dir, const char *ua,
       (fp = FOPEN(path, "wb")) == NULL)
     return HTS_FALSE;
   fprintf(fp,
-          "# HTTrack bundle 1\nua %s\ncookies\n"
+          "# HTTrack bundle 1\nua %s\nheader X-Live: %s\ncookies\n"
           ".live.test\tTRUE\t/\tFALSE\t0\tB\t%s\n%s",
-          ua, value, tail);
+          ua, ua, value, tail);
   return fclose(fp) == 0;
 }
 
-/* The agent a request to live.test gets, copied into own. */
-static const char *live_agent(httrackp *opt, hts_slot_strings *own) {
-  htsrequest req;
+/* Give slot i of sback live.test's identity, as back_add() does. */
+static htsrequest *live_identity(httrackp *opt, struct_back *sback, int i) {
+  htsrequest *const req = &sback->lnk[i].r.req;
 
-  memset(&req, 0, sizeof(req));
-  req.user_agent = "global";
-  hts_bundle_identity(opt, "https://live.test", own, &req);
-  return req.user_agent;
+  req->user_agent = req->headers = "global";
+  hts_bundle_identity(opt, "https://live.test", &sback->strings[i], req);
+  return req;
+}
+
+/* Print what a reload left: the count done, and the error. */
+static void live_print_status(httrackp *opt, const char *tag) {
+  unsigned int done = 0;
+  char error[256];
+  const hts_boolean ok = hts_reload_status(opt, &done, error, sizeof(error));
+  const char *cut = strstr(error, "live.hts");
+
+  printf("%s: done=%u ok=%d error=%s\n", tag, done, ok,
+         cut != NULL ? cut : error);
+}
+
+static void live_print_result(const char *tag, hts_live_result res) {
+  printf("%s: %d\n", tag, (int) res);
 }
 
 #define LIVE_THREAD_COOKIES 100
@@ -499,40 +515,53 @@ static void live_thread_adder(void *arg) {
 
   for (i = 0; i < LIVE_THREAD_COOKIES; i++) {
     char name[32];
-    const hts_cookie c = {.name = name, .value = "t", .domain = "thread.test"};
+    const hts_cookie c = {
+        .size = sizeof(c), .name = name, .value = "t", .domain = "thread.test"};
 
     snprintf(name, sizeof(name), "T%d", i);
-    if (!hts_add_cookie(opt, &c))
+    if (hts_add_cookie(opt, &c) != HTS_LIVE_OK)
       fprintf(stderr, "livelogin: thread cookie %d refused\n", i);
   }
 }
 
 /* -#test=livelogin <dir>: hts_add_cookie() and hts_reload_bundles() queue,
-   and the engine applies them in order when it drains the queue. */
+   and the engine applies them in order when it drains the queue. Results
+   print as hts_live_result numbers: 0 OK, 2 NOT_LIVE, 3 BAD_VALUE. */
 static int st_livelogin(httrackp *opt, int argc, char **argv) {
   FILE *const log = opt->log;
   t_cookie *const prev = opt->cookie;
+  const int prev_accept = opt->accept_cookie;
   t_cookie *jar = calloct(1, sizeof(t_cookie));
-  hts_slot_strings before, after;
+  struct_back *sback = back_new(opt, 4);
+  const htsrequest *req;
   const char *ua_before;
   char err[1024];
   char url[HTS_URLMAXSIZE];
-  int i, n;
+  int i;
 
-  if (argc != 1 || jar == NULL) {
+  if (argc != 1 || jar == NULL || sback == NULL) {
     fprintf(stderr, "livelogin: takes <dir>\n");
     freet(jar);
+    back_free(&sback);
     return 1;
   }
-  memset(&before, 0, sizeof(before));
-  memset(&after, 0, sizeof(after));
   jar->max_len = COOKIE_MAX_JAR;
   opt->log = stderr;
   opt->cookie = jar;
+  opt->accept_cookie = HTS_TRUE;
   hts_live_login_free(opt);
   printf("feature: %d\n", hts_has_feature("live-login"));
   {
-    const hts_cookie c = {.name = "SID",
+    const hts_cookie c = {
+        .size = sizeof(c), .name = "A", .value = "x", .domain = "a.test"};
+
+    live_print_result("not running", hts_add_cookie(opt, &c));
+    live_print_result("reload not running", hts_reload_bundles(opt));
+  }
+  opt->state._hts_in_mirror = 1;
+  {
+    const hts_cookie c = {.size = sizeof(c),
+                          .name = "SID",
                           .value = "v1",
                           .domain = "Example.TEST",
                           .path = "/app",
@@ -540,40 +569,55 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
                           .secure = HTS_TRUE,
                           .http_only = HTS_TRUE};
 
-    printf("add: queued=%d stored=%d\n", hts_add_cookie(opt, &c),
-           live_count(jar));
+    live_print_result("add", hts_add_cookie(opt, &c));
+    printf("stored before the drain: %d\n", live_count(jar));
   }
   hts_live_login_apply(opt);
   live_print_jar("applied", jar);
   {
-    const hts_cookie c = {
-        .name = "SID", .value = "v2", .domain = "example.test", .path = "/app"};
+    const hts_cookie c = {.size = sizeof(c),
+                          .name = "SID",
+                          .value = "v2",
+                          .domain = "example.test",
+                          .path = "/app"};
 
-    printf("replace: queued=%d\n", hts_add_cookie(opt, &c));
+    live_print_result("replace", hts_add_cookie(opt, &c));
   }
   hts_live_login_apply(opt);
   live_print_jar("replaced", jar);
   {
-    static const char *const names[] = {"null name", "tab",    "no domain",
-                                        "bad path",  "no opt", "no cookie"};
-    const hts_cookie bad[] = {
-        {.value = "x", .domain = "example.test"},
-        {.name = "A", .value = "x\ty", .domain = "example.test"},
-        {.name = "A", .value = "x", .domain = ""},
-        {.name = "A", .value = "x", .domain = "example.test", .path = "app"},
-        {.name = "A", .value = "x", .domain = "example.test"},
-    };
+    const hts_cookie good = {
+        .size = sizeof(good), .name = "A", .value = "x", .domain = "a.test"};
+    hts_cookie bad;
 
-    for (i = 0; i < 6; i++)
-      printf("%s: queued=%d\n", names[i],
-             hts_add_cookie(i == 4 ? NULL : opt, i == 5 ? NULL : &bad[i]));
+    bad = good;
+    bad.name = NULL;
+    live_print_result("null name", hts_add_cookie(opt, &bad));
+    bad = good;
+    bad.value = "x\ty";
+    live_print_result("tab", hts_add_cookie(opt, &bad));
+    bad = good;
+    bad.domain = "";
+    live_print_result("no domain", hts_add_cookie(opt, &bad));
+    bad = good;
+    bad.path = "app";
+    live_print_result("bad path", hts_add_cookie(opt, &bad));
+    bad = good;
+    bad.size = sizeof(bad) - 1;
+    live_print_result("short size", hts_add_cookie(opt, &bad));
+    live_print_result("no opt", hts_add_cookie(NULL, &good));
+    live_print_result("no cookie", hts_add_cookie(opt, NULL));
+    opt->accept_cookie = HTS_FALSE;
+    live_print_result("cookies off", hts_add_cookie(opt, &good));
+    opt->accept_cookie = HTS_TRUE;
   }
   hts_live_login_apply(opt);
   printf("after refusals: records=%d\n", live_count(jar));
 
-  /* a reload of a mirror with no bundle changes nothing */
-  printf("reload none: queued=%d\n", hts_reload_bundles(opt));
+  live_print_status(opt, "status at start");
+  live_print_result("reload none", hts_reload_bundles(opt));
   hts_live_login_apply(opt);
+  live_print_status(opt, "status after reload none");
 
   hts_bundle_free(opt);
   StringCopy(opt->bundle_dir, argv[0]);
@@ -581,39 +625,48 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
   assertf(live_bundle(argv[0], "UA1", "b1", "") &&
           hts_bundle_take(opt, url) == NULL &&
           hts_bundle_load_all(opt, NULL, HTS_BUF(err)));
-  ua_before = live_agent(opt, &before);
-  printf("agent before: %s, a copy: %d\n", ua_before,
-         ua_before == StringBuff(before.user_agent));
+  req = live_identity(opt, sback, 0);
+  ua_before = req->user_agent;
+  printf("agent before: %s\n", ua_before);
+  printf("slot owns the agent: %d\n",
+         req->user_agent == StringBuff(sback->strings[0].user_agent));
+  printf("slot owns the headers: %d\n",
+         req->headers == StringBuff(sback->strings[0].headers));
   {
-    const hts_cookie c = {.name = "B", .value = "user", .domain = "live.test"};
+    const hts_cookie c = {
+        .size = sizeof(c), .name = "B", .value = "user", .domain = "live.test"};
 
     assertf(live_bundle(argv[0], "UA2", "b2", ""));
-    /* the cookie then the reload: the bundle's value wins */
-    printf("cookie then reload: queued=%d", hts_add_cookie(opt, &c));
-    printf(" %d\n", hts_reload_bundles(opt));
+    /* a reload queued after the cookie wins over it */
+    live_print_result("cookie then reload", hts_add_cookie(opt, &c));
+    live_print_result("reload after the cookie", hts_reload_bundles(opt));
   }
   hts_live_login_apply(opt);
+  live_print_status(opt, "status after reload");
   live_print_jar("reloaded", jar);
-  printf("agent kept by a slot: %s\n", ua_before);
-  printf("agent after: %s\n", live_agent(opt, &after));
+  printf("agent in the slot after the reload: %s\n",
+         sback->lnk[0].r.req.user_agent);
+  printf("agent after: %s\n", live_identity(opt, sback, 1)->user_agent);
   {
-    const hts_cookie c = {.name = "B", .value = "user", .domain = "live.test"};
+    const hts_cookie c = {
+        .size = sizeof(c), .name = "B", .value = "user", .domain = "live.test"};
 
-    /* the reload then the cookie: the cookie wins */
+    /* a cookie queued after the reload wins over it */
     assertf(live_bundle(argv[0], "UA4", "b4", ""));
-    printf("reload then cookie: queued=%d", hts_reload_bundles(opt));
-    printf(" %d\n", hts_add_cookie(opt, &c));
+    live_print_result("reload then cookie", hts_reload_bundles(opt));
+    live_print_result("cookie after the reload", hts_add_cookie(opt, &c));
   }
   hts_live_login_apply(opt);
   live_print_jar("cookie last", jar);
-  printf("agent last: %s\n", live_agent(opt, &after));
+  printf("agent last: %s\n", live_identity(opt, sback, 1)->user_agent);
 
   /* a bundle broken past its first cookie keeps the jar and the agent */
   assertf(live_bundle(argv[0], "UA3", "b3", "bogus\001line\n"));
-  printf("broken reload: queued=%d\n", hts_reload_bundles(opt));
+  live_print_result("broken reload", hts_reload_bundles(opt));
   hts_live_login_apply(opt);
+  live_print_status(opt, "status after the broken reload");
   live_print_jar("kept", jar);
-  printf("agent kept: %s\n", live_agent(opt, &after));
+  printf("agent kept: %s\n", live_identity(opt, sback, 1)->user_agent);
 
   /* another thread queues while this one drains */
   opt->log = NULL;
@@ -621,22 +674,24 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
     fprintf(stderr, "livelogin: cannot spawn a thread\n");
     return 1;
   }
-  for (i = 0; i < 10000; i++) {
+  for (i = 0; i < 10000 && live_count(jar) < 2 + LIVE_THREAD_COOKIES; i++) {
     hts_live_login_apply(opt);
-    if (live_count(jar) >= 2 + LIVE_THREAD_COOKIES)
-      break;
     Sleep(1);
   }
   htsthread_wait_n(0);
-  hts_live_login_apply(opt);
-  n = live_count(jar);
-  printf("thread: records=%d\n", n);
+  if (live_count(jar) < 2 + LIVE_THREAD_COOKIES) {
+    printf("thread: timeout with records=%d\n", live_count(jar));
+  } else {
+    hts_live_login_apply(opt);
+    printf("thread: records=%d\n", live_count(jar));
+  }
 
-  hts_slot_strings_free(&before);
-  hts_slot_strings_free(&after);
+  opt->state._hts_in_mirror = 0;
+  back_free(&sback);
   hts_bundle_free(opt);
   hts_live_login_free(opt);
   StringCopy(opt->bundle_dir, "");
+  opt->accept_cookie = prev_accept;
   opt->cookie = prev;
   opt->log = log;
   freet(jar);

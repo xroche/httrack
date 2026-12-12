@@ -95,6 +95,7 @@ hts_quote_command_arg
 hts_realloc
 hts_registrable_domain
 hts_reload_bundles
+hts_reload_status
 hts_request_stop
 hts_resetaddurl
 hts_resetvar

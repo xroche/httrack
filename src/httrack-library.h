@@ -550,40 +550,6 @@ hts_setfilters(httrackp *opt, const char *const *rules);
     NULL or an invalid rule. */
 HTSEXT_API hts_boolean hts_filter_rule_ok(const char *rule);
 
-/** A cookie for hts_add_cookie(). Build it with designated initializers, so
-    an attribute left out is off. */
-typedef struct hts_cookie {
-  const char *name;      /**< must not be NULL */
-  const char *value;     /**< must not be NULL */
-  const char *domain;    /**< host or domain, as a Domain attribute names it */
-  const char *path;      /**< starts with '/'; NULL means "/" */
-  hts_boolean host_only; /**< Is it sent to its domain alone? */
-  hts_boolean secure;    /**< Is it sent over https only? */
-  hts_boolean http_only; /**< Is it HttpOnly? */
-  int64_t expires;       /**< unix time, 0 for a session cookie */
-} hts_cookie;
-
-/** Add @p cookie to the jar of a running mirror, replacing the record with
-    the same name, domain and path. Threads: any thread may call it, paused
-    or not. It queues a copy under the engine's lock, and the engine thread
-    stores it at its next pass. An engine waiting in a hts_setpause() pause
-    stores it during the wait, so the requests after the resume send it. A
-    cookie queued before the mirror starts goes in at its first pass.
-    @return HTS_TRUE if queued, HTS_FALSE if the jar would refuse it (a NULL
-    field, a TAB or line break, a pair over 4096 bytes, a path not starting
-    with '/') or memory ran out. */
-HTS_CHECK_RESULT HTSEXT_API hts_boolean
-hts_add_cookie(httrackp *opt, const hts_cookie *cookie);
-
-/** Read the login bundles (--bundle-dir) of a running mirror again, and use
-    their cookies, user agent and headers from then on. A bundle cookie
-    replaces the jar's record with the same name, domain and path. Their url
-    lines are not crawled again. If a bundle does not load, the engine logs
-    why and keeps the previous bundles and jar. Threads: as hts_add_cookie(),
-    and reloads and cookies apply in the order of the calls. @return HTS_TRUE
-    if queued, HTS_FALSE if @p opt is NULL or memory ran out. */
-HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_reload_bundles(httrackp *opt);
-
 /** Copy the token at *@p ptr into @p dest (@p destsize bytes, NUL included)
     and advance *@p ptr past the whole token and the whitespace after it.
     Tokens are separated by space, \t, \n, \v, \f and \r. @p dest must not
@@ -661,6 +627,57 @@ HTS_CHECK_RESULT HTSEXT_API hts_live_result hts_check_option(const char *arg);
 HTS_CHECK_RESULT HTSEXT_API hts_live_result hts_check_argv(int argc,
                                                            char **argv,
                                                            int *bad_index);
+
+/** A cookie for hts_add_cookie(). Build it with designated initializers, so
+    an attribute left out is off. */
+typedef struct hts_cookie {
+  size_t size;           /**< sizeof(hts_cookie), set by the caller */
+  const char *name;      /**< must not be NULL */
+  const char *value;     /**< must not be NULL */
+  const char *domain;    /**< host or domain, as a Domain attribute names it */
+  const char *path;      /**< starts with '/', and NULL means "/" */
+  hts_boolean host_only; /**< Is it sent to its domain alone? */
+  hts_boolean secure;    /**< Is it sent over https only? */
+  hts_boolean http_only; /**< Is it HttpOnly? */
+  int64_t expires;       /**< unix time, 0 for a session cookie */
+} hts_cookie;
+
+/** Add @p cookie to the jar of the mirror running on @p opt, replacing the
+    record with the same name, domain and path. Threads: any thread may call
+    it, paused or not. It queues a copy under the engine's lock, and the engine
+    thread stores it at its next pass. An engine waiting in a hts_setpause()
+    pause stores it during the wait, so the requests after the resume send it.
+    A mirror that ends first drops it.
+    @return HTS_LIVE_OK if queued. HTS_LIVE_NOT_LIVE if @p opt is NULL, no
+    mirror is running, or cookies are off (-b0). HTS_LIVE_BAD_VALUE if the jar
+    would refuse the cookie (a size too small, a NULL field, a TAB or line
+    break, a pair over 4096 bytes, a path not starting with '/'), or if memory
+    ran out. */
+HTS_CHECK_RESULT HTSEXT_API hts_live_result
+hts_add_cookie(httrackp *opt, const hts_cookie *cookie);
+
+/** Read the login bundles (--bundle-dir) of the mirror running on @p opt
+    again, and use their cookies, user agent and headers from then on. A
+    bundle cookie replaces the jar's record with the same name, domain and
+    path. Their url lines are not crawled again. If a bundle does not load,
+    the engine keeps the previous bundles and jar. Threads: as
+    hts_add_cookie(), and reloads and cookies apply in the order of the calls.
+    hts_reload_status() tells when a reload is done and whether it loaded.
+    @return HTS_LIVE_OK if queued, HTS_LIVE_NOT_LIVE if @p opt is NULL or no
+    mirror is running, HTS_LIVE_BAD_VALUE if memory ran out. */
+HTS_CHECK_RESULT HTSEXT_API hts_live_result hts_reload_bundles(httrackp *opt);
+
+/** Read how the reloads hts_reload_bundles() queued on @p opt went. Any
+    thread may call it. @p done, unless NULL, gets the count of reloads the
+    engine has finished on @p opt, so a caller reads it before the reload and
+    waits for it to grow. @p error, unless NULL or @p error_size is 0, gets
+    why the last finished reload failed, cut to fit, or "" when it loaded.
+    @return HTS_TRUE when the last finished reload loaded, or none has
+    finished, HTS_FALSE when it failed or @p opt is NULL. */
+HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_reload_status(httrackp *opt,
+                                                          unsigned int *done,
+                                                          char *error,
+                                                          size_t error_size);
 
 /** Release an array hts_winprofile_argv() returned, and every word in it.
     NULL is a no-op. */
