@@ -326,13 +326,34 @@ static int st_bundlename(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* Decode the \r, \n and \\ escapes of s in place. */
+static void paste_unescape(char *s) {
+  char *d = s;
+
+  for (; *s != '\0'; s++) {
+    if (*s == '\\' && (s[1] == 'r' || s[1] == 'n' || s[1] == '\\')) {
+      s++;
+      *d++ = *s == 'r' ? '\r' : *s == 'n' ? '\n' : '\\';
+    } else {
+      *d++ = *s;
+    }
+  }
+  *d = '\0';
+}
+
 /* -#test=paste <dir> <file> [agent:<ua>] [url:<url>] [hosts:<list>] [dry]
-   [keep]: turn the paste held in file into a bundle in dir, and print what
-   came back. keep passes HTS_PASTE_KEEP_EMPTY. */
+   [keep] [header:<line>]... [headerfile:<file>]...: turn the paste held in
+   file into a bundle in dir, and print what came back. keep passes
+   HTS_PASTE_KEEP_EMPTY. A header line has its \r and \n decoded, and a
+   header file is one line as it stands. */
 static int st_paste(httrackp *opt, int argc, char **argv) {
   const char *agent = NULL, *url = NULL, *hosts = NULL;
   hts_boolean dry = HTS_FALSE, keep = HTS_FALSE;
-  unsigned int flags;
+  hts_bundle_args args = {.size = sizeof(hts_bundle_args)};
+  const char *headers[16];
+  char *owned[16] = {NULL};
+  size_t nheaders = 0;
+  int rc = 0;
   hts_paste_result *res = calloct(1, sizeof(*res));
   String paste = STRING_EMPTY;
   char *file = NULL;
@@ -346,7 +367,7 @@ static int st_paste(httrackp *opt, int argc, char **argv) {
   if (file == NULL || res == NULL) {
     fprintf(stderr, "paste: takes <dir> <file> [agent:<ua>] [url:<url>] "
                     "[hosts:<list>] "
-                    "[dry] [keep]\n");
+                    "[dry] [keep] [header:<line>]... [headerfile:<file>]...\n");
     freet(file);
     freet(res);
     return 1;
@@ -364,20 +385,44 @@ static int st_paste(httrackp *opt, int argc, char **argv) {
       dry = HTS_TRUE;
     else if (strcmp(argv[i], "keep") == 0)
       keep = HTS_TRUE;
+    else if (strncmp(argv[i], "header:", 7) == 0 ||
+             strncmp(argv[i], "headerfile:", 11) == 0) {
+      const hts_boolean in_file = argv[i][6] != ':';
+
+      if (nheaders == sizeof(headers) / sizeof(headers[0])) {
+        fprintf(stderr, "paste: more than %d header lines\n", (int) nheaders);
+        rc = 1;
+        goto done;
+      }
+      if (in_file) {
+        owned[nheaders] = readfile2_utf8(argv[i] + 11, NULL);
+        if (owned[nheaders] == NULL) {
+          fprintf(stderr, "paste: cannot read %s\n", argv[i] + 11);
+          rc = 1;
+          goto done;
+        }
+        headers[nheaders] = owned[nheaders];
+      } else {
+        paste_unescape(argv[i] + 7);
+        headers[nheaders] = argv[i] + 7;
+      }
+      nheaders++;
+    }
   }
   if (!StringNotEmpty(paste))
     StringCat(paste, "");
-  flags = (keep ? HTS_PASTE_KEEP_EMPTY : 0) | (dry ? HTS_PASTE_DRY_RUN : 0);
+  args.paste = StringBuff(paste);
+  args.folder = argv[0];
+  args.agent = agent;
+  args.url = url;
+  args.hosts = hosts;
+  args.flags =
+      (keep ? HTS_PASTE_KEEP_EMPTY : 0) | (dry ? HTS_PASTE_DRY_RUN : 0);
+  args.headers = headers;
+  args.nheaders = nheaders;
   if (strlen(StringBuff(paste)) != StringLength(paste)) {
     printf("refused: the file holds a NUL\n");
-  } else if (!(hosts != NULL ? hts_bundle_from_paste_hosts_checked(
-                                   StringBuff(paste), argv[0], agent, url,
-                                   hosts, flags, res)
-               : keep
-                   ? hts_bundle_from_paste_flags_checked(
-                         StringBuff(paste), argv[0], agent, url, flags, res)
-                   : hts_bundle_from_paste_checked(StringBuff(paste), argv[0],
-                                                   agent, url, dry, res))) {
+  } else if (!hts_bundle_write(&args, res)) {
     assertf(res->name[0] == '\0' && res->url[0] == '\0' &&
             res->agent[0] == '\0' && res->hosts[0] == '\0' &&
             res->cookies == 0 && res->error[0] != '\0');
@@ -389,9 +434,12 @@ static int st_paste(httrackp *opt, int argc, char **argv) {
     if (hosts != NULL)
       printf("dropped=%d\n", res->dropped);
   }
+done:
+  for (i = 0; i < (int) nheaders; i++)
+    freet(owned[i]);
   StringFree(paste);
   freet(res);
-  return 0;
+  return rc;
 }
 
 typedef struct paste_race {
@@ -454,7 +502,8 @@ const struct selftest_entry selftests_bundle[] = {
      "each _checked bundle form and its deprecated twin agree",
      st_bundlechecked},
     {"paste",
-     "<dir> <file> [agent:<ua>] [url:<url>] [hosts:<list>] [dry] [keep]",
+     "<dir> <file> [agent:<ua>] [url:<url>] [hosts:<list>] [dry] [keep] "
+     "[header:<line>]... [headerfile:<file>]...",
      "turn a pasted cURL command or cookies.txt into a login bundle", st_paste},
     {"pasterace", "<dir> <rounds>",
      "two threads write the same login bundle at once", st_pasterace},

@@ -532,6 +532,19 @@ static hts_boolean header_engine_conditional(hts_span name) {
   return hts_span_index_ci(name, conditional) >= 0;
 }
 
+const char *http_bundle_written_refusal(const char *line) {
+  const hts_span name = header_name(first_line(line));
+
+  if (hts_span_eq_ci(name, hts_span_of("User-Agent")))
+    return "pass the user agent as the agent";
+  if (hts_span_eq_ci(name, hts_span_of("Accept-Encoding")))
+    return "the engine must be able to decode the reply";
+  if (header_engine_conditional(name) ||
+      hts_span_starts_with_ci(name, hts_span_of("If-")))
+    return "an update or a resume writes that header itself";
+  return NULL;
+}
+
 /* Find the last unfolded line of HEADERS. */
 static hts_boolean last_unfolded_line(hts_span headers, hts_span *last) {
   hts_boolean found = HTS_FALSE;
