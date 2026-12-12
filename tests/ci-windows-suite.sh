@@ -403,7 +403,7 @@ expected_skips_msys="01_engine-usercommand.test
 2702_local-cancel-socket-wait.test
 2703_local-ftp-cancel-not-failure.test
 2706_local-second-stop-cuts.test
-2804_local-stop-during-start-wait.test"
+2810_local-stop-during-start-wait.test"
 
 # This list comes from windows-build run 33927128153 and is written out, so a
 # name leaving the msys list must be a visible edit here too.
@@ -509,7 +509,7 @@ expected_skips_wsl2="01_engine-usercommand.test
 2702_local-cancel-socket-wait.test
 2703_local-ftp-cancel-not-failure.test
 2706_local-second-stop-cuts.test
-2804_local-stop-during-start-wait.test"
+2810_local-stop-during-start-wait.test"
 
 # Sets ci_skip_list to the pinned skip set for backend $1, failing loudly if
 # there is none: an unknown backend must never fall back to an empty list,

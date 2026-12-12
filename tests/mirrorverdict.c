@@ -25,7 +25,7 @@ Please visit our Website: http://www.httrack.com
    mirror driven through hts_main2(), and from inside the end callback, which
    is where WinHTTrack reads it. 465_local-mirror-completed.test runs it once
    per case named by argv[1]: finish, stop, why or refuse. 2678 runs caps,
-   2684 linkfailed, 2703 ftp-stop, ftp-cut and ftp-skip, 2706 http-cut, 2804
+   2684 linkfailed, 2703 ftp-stop, ftp-cut and ftp-skip, 2706 http-cut, 2810
    wait-stop (stop during a -#u wait). */
 
 #include <stdio.h>
