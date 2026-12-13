@@ -659,8 +659,8 @@ void fspc_count(httrackp *opt, const char *type);
 /* How many new sockets may be opened now within maxsoc and the maxconn rate,
    ignoring the headroom reserved for naming tests. */
 int back_pluggable_sockets_strict(struct_back * sback, httrackp * opt);
-/* How many of n connects the -%c limiter and --pause allow now. may_wait
-   false skips --pause, as a stop does. */
+/* How many of n connects hts_setpause(), the -%c limiter and --pause allow
+   now. may_wait false skips the user pause and --pause, as a stop does. */
 int hts_connect_pace(httrackp *opt, int n, hts_boolean may_wait);
 
 /* One engine-loop tick: refresh the transfer stats and run the loop callback

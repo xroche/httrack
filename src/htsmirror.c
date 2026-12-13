@@ -675,8 +675,7 @@ hts_boolean hts_poll_abort_request(httrackp *opt) {
 
 /* Must the parser wait, for a user pause or for a free socket? */
 static hts_boolean hts_must_wait_socket(httrackp *opt, struct_back *sback) {
-  return opt->state._hts_setpause ||
-         back_pluggable_sockets_strict(sback, opt) <= 0;
+  return back_pluggable_sockets_strict(sback, opt) <= 0;
 }
 
 /*
@@ -935,13 +934,10 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
     }
   }
 
-  // ajouter autant de socket qu'on peut ajouter
+  // queue as many links as there are free sockets
   n = opt->maxsoc - back_nsoc(sback);
 
-  if ((n > 0) &&
-      (!opt->state
-            ._hts_setpause)) { // si sockets libre et pas en pause, ajouter
-    // remplir autant que l'on peut le cache (backing)
+  if (n > 0) {
     back_fillmax(sback, opt, cache, ptr, numero_passe);
   }
   // index du lien actuel

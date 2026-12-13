@@ -307,7 +307,8 @@ ci_suite_heartbeat() {
 # so MIRRORVERDICT_BIN is unset here and the test skips itself. copyopt-caps-logged
 # and linkfailed-hook drive the same helper, as do ftp-cancel-not-failure
 # and second-stop-cuts, and stop-during-start-wait.
-# transfer-poll, cancel-transfer and live-login drive a helper binary too, so
+# transfer-poll, cancel-transfer, live-login and pause-holds-requests drive a
+# helper binary too, so
 # TRANSFERPOLL_BIN is unset and they skip themselves.
 # chunked-oom starves the receive buffer with RLIMIT_AS, which Windows does not
 # enforce, so the test skips itself.
@@ -404,7 +405,8 @@ expected_skips_msys="01_engine-usercommand.test
 2702_local-cancel-socket-wait.test
 2703_local-ftp-cancel-not-failure.test
 2706_local-second-stop-cuts.test
-2810_local-stop-during-start-wait.test"
+2810_local-stop-during-start-wait.test
+2815_local-pause-holds-requests.test"
 
 # This list comes from windows-build run 33927128153 and is written out, so a
 # name leaving the msys list must be a visible edit here too.
@@ -417,7 +419,8 @@ expected_skips_msys="01_engine-usercommand.test
 # so MIRRORVERDICT_BIN is unset here and the test skips itself. copyopt-caps-logged
 # and linkfailed-hook drive the same helper, as do ftp-cancel-not-failure
 # and second-stop-cuts, and stop-during-start-wait.
-# transfer-poll, cancel-transfer and live-login drive a helper binary too, so
+# transfer-poll, cancel-transfer, live-login and pause-holds-requests drive a
+# helper binary too, so
 # TRANSFERPOLL_BIN is unset and they skip themselves.
 # chunked-oom starves the receive buffer with RLIMIT_AS, which Windows does not
 # enforce, so the test skips itself.
@@ -511,7 +514,8 @@ expected_skips_wsl2="01_engine-usercommand.test
 2702_local-cancel-socket-wait.test
 2703_local-ftp-cancel-not-failure.test
 2706_local-second-stop-cuts.test
-2810_local-stop-during-start-wait.test"
+2810_local-stop-during-start-wait.test
+2815_local-pause-holds-requests.test"
 
 # Sets ci_skip_list to the pinned skip set for backend $1, failing loudly if
 # there is none: an unknown backend must never fall back to an empty list,

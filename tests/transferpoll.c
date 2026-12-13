@@ -33,6 +33,10 @@ Please visit our Website: http://www.httrack.com
    With --live-login, for 2814_local-live-login.test, it changes the login of
    the mirror through bundle-server.py's live.test chain, once at each place
    the engine applies hts_add_cookie() and hts_reload_bundles().
+   With --pause LOG, for 2815_local-pause-holds-requests.test, it pauses a -%N
+   mirror once a row under argv[1] shows, counts the requests the server LOG
+   gains while paused, then resumes (--pause-stop LOG stops it instead, and
+   --pause-abort LOG drops an hts-abort.lock in the project).
  */
 
 #include <pthread.h>
@@ -70,6 +74,11 @@ static unsigned int cancel_id = 0;
 static int cancel_gone = 0;
 static struct timespec cancel_at;
 static int linkfailed_calls = 0;
+static int pause_mode = 0; /* 1 resumes after the window, 2 stops, 3 aborts */
+static const char *pause_outdir;
+static const char *pause_log = NULL;
+static int pause_done = 0;
+static volatile int loop_calls = 0;
 
 static int poll_is_done(void) {
   int done;
@@ -134,6 +143,72 @@ static void cancel_step(const hts_transfer *rows, int n) {
   }
 }
 
+/* Requests under poll_want the server LOG noted on arrival. */
+static int count_requests(void) {
+  char line[1024];
+  int n = 0;
+  FILE *const fp = fopen(pause_log, "r");
+
+  if (fp == NULL)
+    return -1;
+  while (fgets(line, sizeof(line), fp) != NULL) {
+    if (strstr(line, poll_want) != NULL)
+      n++;
+  }
+  fclose(fp);
+  return n;
+}
+
+/* --pause: hold the mirror once a row shows, let the in-flight requests land,
+   then count what reaches the server during a quiet window. */
+static void pause_step(const hts_transfer *rows, int n) {
+  int i, before, after, ticks;
+
+  for (i = 0; i < n && i < POLL_ROWS; i++) {
+    if (strncmp(rows[i].url_fil, poll_want, strlen(poll_want)) == 0)
+      break;
+  }
+  if (i == n || i == POLL_ROWS)
+    return;
+  pause_done = 1;
+  /* Pausing 0.3s past a wall-clock second is what lets the old engine leak a
+     request here: paused at a random moment, it sent none in most runs. */
+  {
+    const time_t now = time(NULL);
+
+    while (time(NULL) == now)
+      usleep(10000);
+    usleep(300000);
+  }
+  hts_setpause(poll_opt, 1);
+  /* a request sent before the pause arrives well within this */
+  usleep(100000);
+  before = count_requests();
+  ticks = loop_calls;
+  sleep(3);
+  after = count_requests();
+  ticks = loop_calls - ticks;
+  printf("paused: %d requests before, %d during the pause\n", before,
+         after - before);
+  printf("paused ticks: %d\n", ticks);
+  if (pause_mode == 2) {
+    printf("stopping while paused\n");
+    stop_cut();
+  } else if (pause_mode == 3) {
+    char lock[1024];
+    FILE *fp;
+
+    printf("aborting while paused\n");
+    snprintf(lock, sizeof(lock), "%s/hts-abort.lock", pause_outdir);
+    fp = fopen(lock, "wb");
+    if (fp != NULL)
+      fclose(fp);
+  } else {
+    printf("resuming\n");
+    hts_setpause(poll_opt, 0);
+  }
+}
+
 static void *poll_thread(void *unused) {
   static hts_transfer rows[POLL_ROWS];
 
@@ -160,7 +235,10 @@ static void *poll_thread(void *unused) {
         receiving++;
       }
     }
-    if (cancel_mode) {
+    if (pause_mode) {
+      if (n >= 0 && !pause_done)
+        pause_step(rows, n);
+    } else if (cancel_mode) {
       if (n >= 0)
         cancel_step(rows, n);
     } else if (!poll_seen && receiving >= POLL_PARALLEL) {
@@ -183,6 +261,7 @@ static int check_tick(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
 
   (void) carg;
   (void) stat_time;
+  loop_calls++;
   /* a call with no stats is no tick, and a tick's copy matches its arguments */
   if (stats != NULL &&
       (HTS_GET_STATS_COPY(opt, &st) != 1 || st.lien_n != lien_tot ||
@@ -411,8 +490,8 @@ static int live_main(int argc, char **argv) {
 }
 
 int main(int argc, char **argv) {
-  static char av[][16] = {"transferpoll", "-O",  "--quiet",
-                          "--robots=0",   "-c4", "--max-time=60"};
+  static char av[][16] = {"transferpoll",  "-O", "--quiet", "--robots=0", "-c4",
+                          "--max-time=60", "-%N"};
   char *args[16];
   pthread_t thread;
   time_t start;
@@ -429,13 +508,24 @@ int main(int argc, char **argv) {
     cancel_mode = 2;
     argv++;
     argc--;
+  } else if (argc == 6 && (strcmp(argv[1], "--pause") == 0 ||
+                           strcmp(argv[1], "--pause-stop") == 0 ||
+                           strcmp(argv[1], "--pause-abort") == 0)) {
+    pause_mode = strcmp(argv[1], "--pause") == 0        ? 1
+                 : strcmp(argv[1], "--pause-stop") == 0 ? 2
+                                                        : 3;
+    pause_log = argv[2];
+    argv += 2;
+    argc -= 2;
   }
   if (argc != 4) {
-    fprintf(stderr, "usage: transferpoll [--cancel|--cancel-busy] "
+    fprintf(stderr, "usage: transferpoll [--cancel|--cancel-busy|"
+                    "--pause LOG|--pause-stop LOG|--pause-abort LOG] "
                     "<url_fil prefix> <url> <outdir>\n");
     return 2;
   }
   poll_want = argv[1];
+  pause_outdir = argv[3];
   hts_init();
   poll_opt = hts_create_opt();
   if (poll_opt == NULL) {
@@ -453,6 +543,8 @@ int main(int argc, char **argv) {
   args[argn++] = av[3];
   args[argn++] = av[4];
   args[argn++] = av[5];
+  if (pause_mode)
+    args[argn++] = av[6];
   args[argn] = NULL;
 
   /* the first call only turns the copy on */
