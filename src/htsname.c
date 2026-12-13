@@ -1287,6 +1287,16 @@ int url_savename(lien_adrfilsave *const afs,
                   }
                 } while (!stop_looping && back_is_live(back_status(&back[b])));
 
+                /* The hook paused on a challenge, whose type must not name
+                   the file: probe again, which waits for the resume. */
+                if (back[b].r.statuscode == STATUSCODE_CHALLENGE) {
+                  back_maydelete(opt, cache, sback, b);
+                  opt->state._hts_in_html_parsing = hihp;
+                  return url_savename(afs, former, referer_adr, referer_fil,
+                                      opt, sback, cache, hash, ptr,
+                                      numero_passe, headers);
+                }
+
                 // Si non déplacé, forcer type?
                 if (!has_been_moved) {
                   if (back[b].r.statuscode != -10) {    // erreur

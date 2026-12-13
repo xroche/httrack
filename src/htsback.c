@@ -1053,7 +1053,7 @@ static const char *const login_page_names[] = {HTS_SPAN_WORDS(
     "login", "log-in", "logon", "signin", "sign-in", "sign_in", "wp-login")};
 
 hts_boolean back_is_bot_challenge(const htsblk *r) {
-  return HTTP_IS_ERROR(r->statuscode) &&
+  return statuscode_is_http(r->statuscode) && HTTP_IS_ERROR(r->statuscode) &&
          http_headers_have_field(r->headers, "cf-mitigated");
 }
 

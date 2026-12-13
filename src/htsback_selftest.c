@@ -734,6 +734,9 @@ static int st_botchallenge(httrackp *opt, int argc, char **argv) {
       {302, "HTTP/1.1 302 x\r\ncf-mitigated: challenge\r\n", HTS_FALSE},
       {403, "HTTP/1.1 403 Forbidden\r\ncf-ray: 1\r\n", HTS_FALSE},
       {403, NULL, HTS_FALSE},
+      /* refused by the engine (bad Content-Length), headers kept */
+      {STATUSCODE_INVALID, "HTTP/1.1 403 x\r\ncf-mitigated: challenge\r\n",
+       HTS_FALSE},
   };
 
   size_t i;
@@ -749,7 +752,8 @@ static int st_botchallenge(httrackp *opt, int argc, char **argv) {
     r.statuscode = cases[i].status;
     r.headers = (char *) (uintptr_t) cases[i].headers;
     if (back_is_bot_challenge(&r) != cases[i].bot) {
-      fprintf(stderr, "botchallenge: case %d is wrong\n", (int) i);
+      fprintf(stderr, "botchallenge: case %d (status %d) is wrong\n", (int) i,
+              cases[i].status);
       err = 1;
     }
   }

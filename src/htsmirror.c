@@ -1194,7 +1194,6 @@ static hts_boolean mime_forbids_link(httrackp *opt, int ptr,
   return HTS_TRUE;
 }
 
-/* Wait for delayed types */
 /* Wait while the crawl is paused. HTS_FALSE when an exit was asked. */
 static hts_boolean hts_wait_resume(struct_back *sback, httrackp *opt,
                                    cache_back *cache, int ptr) {
@@ -1208,6 +1207,7 @@ static hts_boolean hts_wait_resume(struct_back *sback, httrackp *opt,
   return HTS_TRUE;
 }
 
+/* Wait for delayed types */
 int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                      char *parent_adr, char *parent_fil, lien_adrfil *former,
                      int *forbidden_url, hts_fetch_meta *fetch) {
