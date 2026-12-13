@@ -26,7 +26,7 @@ Please visit our Website: http://www.httrack.com
    is where WinHTTrack reads it. 465_local-mirror-completed.test runs it once
    per case named by argv[1]: finish, stop, why or refuse. 2678 runs caps,
    2684 linkfailed, 2703 ftp-stop, ftp-cut and ftp-skip, 2706 http-cut, 2801
-   parse-quit, 2802 ready-quit. */
+   parse-quit, 2802 ready-quit, 2810 wait-stop (stop during a -#u wait). */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -276,7 +276,8 @@ int main(int argc, char **argv) {
     fprintf(stderr,
             "usage: mirrorverdict"
             " finish|stop|why|refuse|transport|transport-twice|caps|linkfailed|"
-            "ftp-stop|ftp-cut|ftp-skip|http-cut|parse-quit|ready-quit"
+            "ftp-stop|ftp-cut|ftp-skip|http-cut|wait-stop|parse-quit|"
+            "ready-quit"
             " <url>"
             " <outdir>"
             " [url...]\n");
@@ -293,7 +294,7 @@ int main(int argc, char **argv) {
   printf("before: %s\n", verdict_name(hts_mirror_completed(opt)));
 
   CHAIN_FUNCTION(opt, end, end_verdict, NULL);
-  if (strcmp(argv[1], "stop") == 0)
+  if (strcmp(argv[1], "stop") == 0 || strcmp(argv[1], "wait-stop") == 0)
     CHAIN_FUNCTION(opt, loop, stop_now, NULL);
   if (strcmp(argv[1], "parse-quit") == 0) {
     CHAIN_FUNCTION(opt, linkdetected, poll_on_link, NULL);
