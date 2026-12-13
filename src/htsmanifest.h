@@ -39,6 +39,11 @@ Please visit our Website: http://www.httrack.com
 
 #include <time.h>
 
+#ifndef HTS_DEF_FWSTRUCT_hts_fetch_end
+#define HTS_DEF_FWSTRUCT_hts_fetch_end
+typedef struct hts_fetch_end hts_fetch_end;
+#endif
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -70,10 +75,11 @@ typedef struct hts_manifest_entry {
   time_t time;           /* when the file was fetched */
 } hts_manifest_entry;
 
-/* Append the line for link `index`, fetched as `r`. A `cancelled` fetch gets
-   a failure line. Does nothing without --manifest. Crawl thread only. */
+/* Append the line for link `index`, fetched as `r` and ended as `end`. A
+   `cancelled` fetch gets a failure line. Does nothing without --manifest.
+   Crawl thread only. */
 void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
-                         hts_boolean cancelled);
+                         const hts_fetch_end *end, hts_boolean cancelled);
 
 /* Start this run's manifest, replacing the previous run's file. Does nothing
    without --manifest. */
@@ -109,10 +115,12 @@ hts_manifest_error_code(int status, int stop_reason, hts_boolean cancelled);
 void hts_manifest_redirected(httrackp *opt, int index);
 
 /* Append the line for adr/fil, a transfer with no link of its own, answered
-   as `r` and found on the page referer_adr/referer_fil. Crawl thread only. */
+   as `r`, ended as `end` and found on the page referer_adr/referer_fil. Crawl
+   thread only. */
 void hts_manifest_orphan(httrackp *opt, const char *adr, const char *fil,
                          const char *referer_adr, const char *referer_fil,
-                         const htsblk *r, hts_boolean cancelled);
+                         const htsblk *r, const hts_fetch_end *end,
+                         hts_boolean cancelled);
 
 /* Write `e` into `out` as one JSON line, replacing what `out` held. */
 void hts_manifest_line(const hts_manifest_entry *e, String *out);

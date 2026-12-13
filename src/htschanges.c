@@ -67,6 +67,7 @@ typedef struct {
   hts_boolean has_prev;    /* prev_digest holds the previous payload's digest */
   hts_boolean has_new;     /* new_digest was taken from the payload, not disk */
   hts_boolean unfinished;  /* its last transfer failed or was cut */
+  hts_boolean cut_stands;  /* a cut copy replaced the previous one */
   unsigned char prev_digest[DIGEST_SIZE];
   unsigned char new_digest[DIGEST_SIZE];
   LLint prev_size; /* -1 when unknown */
@@ -266,8 +267,10 @@ void hts_changes_notify(httrackp *opt, const char *adr, const char *fil,
       /* Keep the first sample, because only it saw the pre-run copy. */
       entry->rewritten = entry->rewritten || rewritten;
       /* a retry writes the file again */
-      if (rewritten)
+      if (rewritten) {
         entry->unfinished = HTS_FALSE;
+        entry->cut_stands = HTS_FALSE;
+      }
     }
   }
   hts_mutexrelease(&changes_mutex);
@@ -390,7 +393,10 @@ void hts_changes_stale(httrackp *opt, const char *save) {
   hts_mutexrelease(&changes_mutex);
 }
 
-void hts_changes_unfinished(httrackp *opt, const char *save) {
+/* Mark the entry of `save` unfinished, and with `cut_stands` note that the
+   cut copy replaced the previous one. */
+static void changes_mark_unfinished(httrackp *opt, const char *save,
+                                    hts_boolean cut_stands) {
   hts_changes *changes;
   char BIGSTK file[HTS_URLMAXSIZE * 2];
   intptr_t slot;
@@ -400,9 +406,21 @@ void hts_changes_unfinished(httrackp *opt, const char *save) {
   changes_key(opt, save, HTS_BUF(file));
   hts_mutexlock(&changes_mutex);
   changes = changes_get(opt);
-  if (changes != NULL && (slot = changes_find(changes, file)) >= 0)
-    TypedArrayNth(changes->entries, slot).unfinished = HTS_TRUE;
+  if (changes != NULL && (slot = changes_find(changes, file)) >= 0) {
+    changes_entry *const entry = &TypedArrayNth(changes->entries, slot);
+
+    entry->unfinished = HTS_TRUE;
+    entry->cut_stands = entry->cut_stands || cut_stands;
+  }
   hts_mutexrelease(&changes_mutex);
+}
+
+void hts_changes_unfinished(httrackp *opt, const char *save) {
+  changes_mark_unfinished(opt, save, HTS_FALSE);
+}
+
+void hts_changes_cut(httrackp *opt, const char *save) {
+  changes_mark_unfinished(opt, save, HTS_TRUE);
 }
 
 void hts_changes_previous(httrackp *opt, const char *file) {
@@ -501,7 +519,7 @@ static const char *const bucket_names[HTS_CHANGE_BUCKETS] = {
 
 /* Is `entry` left out, because its transfer failed with no previous copy? */
 static hts_boolean changes_omitted(const changes_entry *entry) {
-  return entry->unfinished && !entry->existed;
+  return entry->unfinished && (!entry->existed || entry->cut_stands);
 }
 
 /* Count the reported entries of each bucket, and return their total. */

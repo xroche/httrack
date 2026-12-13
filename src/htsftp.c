@@ -34,7 +34,6 @@ Please visit our Website: http://www.httrack.com
 // Version .05 (01/2000)
 
 #include "htsftp.h"
-#include "htsrun.h"
 
 #include "htscore.h"
 #include "htsio.h"
@@ -1328,8 +1327,8 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
             back_refetch_backup(opt, back);
             back->r.fp = filecreate(&opt->state.strc, back->url_sav);
           }
-          if (back->r.fp != NULL)
-            back->r.left = HTS_LEFT_WRITTEN;
+          if (back->r.fp != NULL && pStruct->pEnd != NULL)
+            pStruct->pEnd->wrote = HTS_TRUE;
           strcpybuff(back->info, "receiving");
           if (back->r.fp != NULL) {
             char BIGSTK buff[1024];
@@ -1384,6 +1383,8 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
                   if (back->r.totalsize > 0
                       && back->r.size != back->r.totalsize) {
                     ftp_fail(&back->r, "FTP file incomplete");
+                    if (pStruct->pEnd != NULL)
+                      pStruct->pEnd->cut_short = HTS_TRUE;
                   }
                 }
                 read_len = 1024;
@@ -1739,8 +1740,6 @@ static hts_boolean stop_ftp(lien_back *back) {
     strcpybuff(back->r.msg,
                why == FTP_STOP_SIZE ? "Mirror Size Limit" : "Mirror Time Out");
     back->r.statuscode = STATUSCODE_TIMEOUT;
-    back->r.stop_reason = why == FTP_STOP_SIZE ? HTS_RUN_REASON_MAX_SIZE
-                                               : HTS_RUN_REASON_MAX_TIME;
   } else {
     strcpybuff(back->r.msg, "Cancelled by User");
     back->r.statuscode = STATUSCODE_INVALID;

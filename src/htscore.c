@@ -860,12 +860,13 @@ static void mirror_module_str(htsmoduleStruct *str, const htsmoduleStruct *base,
 static void mirror_module_stre(htsmoduleStructExtended *stre,
                                const htsmoduleStructExtended *base, htsblk *r,
                                int *error, int *store_errpage,
-                               hts_boolean *cancelled) {
+                               hts_boolean *cancelled, hts_fetch_end *end) {
   *stre = *base;
   stre->r_ = r;
   stre->error_ = error;
   stre->store_errpage_ = store_errpage;
   stre->cancelled_ = cancelled;
+  stre->end_ = end;
 }
 
 /* Load a body that was saved straight to disk, so it can be parsed.
@@ -2236,6 +2237,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     int error = 0;              // si error alors sauter
     int store_errpage = 0;      // c'est une erreur mais on enregistre le html
     hts_boolean cancelled = HTS_FALSE;
+    hts_fetch_end end = {HTS_FALSE, HTS_RUN_REASON_NONE, HTS_FALSE};
     hts_boolean is_binary = HTS_FALSE;
     /* body read back from disk (implies is_write=1) */
     hts_boolean is_loaded_from_file = HTS_FALSE;
@@ -2280,7 +2282,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
             mirror_module_str(&str, &str_base, buff_err_msg, numero_passe, &r);
             mirror_module_stre(&stre, &stre_base, &r, &error, &store_errpage,
-                               &cancelled);
+                               &cancelled, &end);
             /* FUNCTION DEPENDANT */
             stre.loc_ = loc;
             stre.last_info_shell_ = &last_info_shell;
@@ -2344,7 +2346,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
         mirror_module_str(&str, &str_base, buff_err_msg, numero_passe, &r);
         mirror_module_stre(&stre, &stre_base, &r, &error, &store_errpage,
-                           &cancelled);
+                           &cancelled, &end);
 
         /* Parse */
         {
@@ -2405,7 +2407,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
              charset; the parser tells the two apart */
           str.page_charset_ = opt->convert_utf8 ? page_charset : NULL;
           mirror_module_stre(&stre, &stre_base, &r, &error, &store_errpage,
-                             &cancelled);
+                             &cancelled, &end);
 
           /* Parse */
           if (htsparse(&str, &stre) != 0) {
@@ -2433,7 +2435,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       }
 
     } // if !error
-    hts_manifest_record(opt, ptr, &r, cancelled);
+    hts_manifest_record(opt, ptr, &r, &end, cancelled);
 
   jump_if_done:
     // libérer les liens
@@ -2447,7 +2449,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
   /* A cap can end the loop just after a transfer finished, so finalize it. */
   back_clean(opt, &cache, sback);
-  back_manifest_leftovers(opt, &cache, sback);
+  back_finish_leftovers(opt, &cache, sback);
 
   /* Once more, for a worker that faulted after the loop's last check: the
      verdict below and the exit status both read exit_xh. */

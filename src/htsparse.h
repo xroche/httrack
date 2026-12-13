@@ -44,6 +44,10 @@ Please visit our Website: http://www.httrack.com
 #define HTS_DEF_FWSTRUCT_htsblk
 typedef struct htsblk htsblk;
 #endif
+#ifndef HTS_DEF_FWSTRUCT_hts_fetch_end
+#define HTS_DEF_FWSTRUCT_hts_fetch_end
+typedef struct hts_fetch_end hts_fetch_end;
+#endif
 #ifndef HTS_DEF_FWSTRUCT_robots_wizard
 #define HTS_DEF_FWSTRUCT_robots_wizard
 typedef struct robots_wizard robots_wizard;
@@ -66,6 +70,7 @@ struct htsmoduleStructExtended {
   volatile int *exit_xh_;
   int *store_errpage_;
   hts_boolean *cancelled_; /* did the user cut r's transfer? */
+  hts_fetch_end *end_;     /* how r's transfer ended */
 
   /* Structural */
   int *filptr_;

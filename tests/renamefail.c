@@ -1,7 +1,8 @@
 /* This shim refuses rename() over an existing target with EEXIST, as Windows
    does, or with EACCES under RENAMEFAIL_MODE=locked. =repair and =repair-eexist
    refuse only the cache-repair move (#786), the latter inside the fallback.
-   RENAMEFAIL_ASIDE_FAILS=N refuses N moves out of a parked .hts-old (#790). */
+   RENAMEFAIL_ASIDE_FAILS=N refuses N moves out of a parked .hts-old (#790).
+   =restore refuses putting a re-fetch backup (a .bak) back. */
 
 #define _GNU_SOURCE
 #include <dlfcn.h>
@@ -24,10 +25,16 @@ SHIM_EXPORT int rename(const char *oldpath, const char *newpath) {
   const char *const slash = strrchr(oldpath, '/');
   const char *const base = slash != NULL ? slash + 1 : oldpath;
   const int repaired = strcmp(base, "repair.zip") == 0;
+  const size_t len = strlen(base);
   struct stat st;
 
   if (mode != NULL && (strcmp(mode, "locked") == 0 ||
                        (repaired && strcmp(mode, "repair") == 0))) {
+    errno = EACCES;
+    return -1;
+  }
+  if (mode != NULL && strcmp(mode, "restore") == 0 && len > 4 &&
+      strcmp(base + len - 4, ".bak") == 0) {
     errno = EACCES;
     return -1;
   }

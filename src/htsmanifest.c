@@ -50,6 +50,9 @@ Please visit our Website: http://www.httrack.com
 #include <stdio.h>
 #include <string.h>
 
+/* The value of a key in a table used as a set, where only the key counts. */
+#define MANIFEST_IN_SET 0
+
 /* Read at most this many bytes of a page to find its title. */
 #define MANIFEST_TITLE_SCAN 65536
 
@@ -391,7 +394,7 @@ static void manifest_put(httrackp *opt, hts_manifest *m,
   String line = STRING_EMPTY;
 
   hts_manifest_line(e, &line);
-  coucal_write(m->written, e->url, 0);
+  coucal_write(m->written, e->url, MANIFEST_IN_SET);
   (void) !coucal_remove(m->held, e->url); /* nothing may be held */
   manifest_write(opt, m, StringBuff(line), StringLength(line));
   StringFree(line);
@@ -456,7 +459,7 @@ void hts_manifest_listed(httrackp *opt, const char *save) {
   hts_mutexlock(&manifest_mutex);
   m = (hts_manifest *) opt->manifest_state;
   if (m != NULL)
-    coucal_write(m->listed, save, 0);
+    coucal_write(m->listed, save, MANIFEST_IN_SET);
   hts_mutexrelease(&manifest_mutex);
 }
 
@@ -503,20 +506,13 @@ static hts_boolean owns_save_name(httrackp *opt, hts_manifest *m, int index,
    name. */
 static void describe_left(httrackp *opt, hts_manifest *m, int index,
                           const lien_url *link, const htsblk *r,
-                          hts_manifest_entry *e, manifest_strings *str) {
+                          const hts_fetch_end *end, hts_manifest_entry *e,
+                          manifest_strings *str) {
   if (!names_own_file(opt, index, link))
     return;
   describe_file(opt, link->sav, r, e, str);
-  switch (r->left) {
-  case HTS_LEFT_WRITTEN:
-    e->partial = HTS_TRUE;
-    break;
-  case HTS_LEFT_UNTOUCHED:
-  case HTS_LEFT_RESTORED:
-    /* the copy that stood before may be an earlier attempt's */
-    e->partial = coucal_exists(m->cut, e->url) ? HTS_TRUE : HTS_FALSE;
-    break;
-  }
+  /* else the copy that stood before may be an earlier attempt's */
+  e->partial = end->wrote || coucal_exists(m->cut, e->url);
   e->kept = !e->partial;
 }
 
@@ -564,8 +560,17 @@ void hts_manifest_redirected(httrackp *opt, int index) {
   coucal_write(manifest_state(opt)->redirects, url, link->precedent);
 }
 
+/* The error_code of the fetch `r` that ended as `end`. */
+static const char *fetch_error_code(const htsblk *r, const hts_fetch_end *end,
+                                    hts_boolean cancelled) {
+  /* an FTP body cut short fails as invalid, so that no retry follows */
+  const int status = end->cut_short ? STATUSCODE_CONNERROR : r->statuscode;
+
+  return hts_manifest_error_code(status, end->stop_reason, cancelled);
+}
+
 void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
-                         hts_boolean cancelled) {
+                         const hts_fetch_end *end, hts_boolean cancelled) {
   const lien_url *link;
   const kept_answer *kept;
   int last, own;
@@ -593,8 +598,8 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
   kept = (const kept_answer *) coucal_get_pvoid(m->kept, str.url);
   if (cancelled) {
     e.error = r->msg[0] != '\0' ? r->msg : "cancelled";
-    describe_left(opt, m, own, link, r, &e, &str);
-    e.error_code = hts_manifest_error_code(e.status, r->stop_reason, HTS_TRUE);
+    describe_left(opt, m, own, link, r, end, &e, &str);
+    e.error_code = fetch_error_code(r, end, HTS_TRUE);
   } else if (kept != NULL && r->notmodified) {
     /* the update failed, so the copy on disk is the previous run's */
     e.status = kept->status;
@@ -606,11 +611,11 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
       describe_file(opt, link->sav, r, &e, &str);
   } else if (!HTTP_IS_OK(r->statuscode)) {
     e.error = r->msg;
-    e.error_code = hts_manifest_error_code(e.status, r->stop_reason, HTS_FALSE);
+    e.error_code = fetch_error_code(r, end, HTS_FALSE);
     set_location(&e, r->location, link->adr, link->fil, &str);
     /* an error page or a moved page saved in place of the answer */
     if (!statuscode_is_http(r->statuscode))
-      describe_left(opt, m, own, link, r, &e, &str);
+      describe_left(opt, m, own, link, r, end, &e, &str);
     else if (owns_save_name(opt, m, own, link))
       describe_file(opt, link->sav, r, &e, &str);
   } else {
@@ -622,10 +627,10 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
       describe_file(opt, link->sav, r, &e, &str);
   }
   if (e.partial)
-    coucal_write(m->cut, str.url, 0);
+    coucal_write(m->cut, str.url, MANIFEST_IN_SET);
   /* a retry that only reuses the copy reports this failure */
   if (superseded && e.kept && e.error != NULL && kept == NULL)
-    keep_answer(m, str.url, e.status, r->stop_reason, e.error);
+    keep_answer(m, str.url, e.status, end->stop_reason, e.error);
   /* a sitemap is its own parent */
   if (link->precedent != index)
     set_referrer(opt, m, &e, link->precedent, &str);
@@ -646,7 +651,8 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
 
 void hts_manifest_orphan(httrackp *opt, const char *adr, const char *fil,
                          const char *referer_adr, const char *referer_fil,
-                         const htsblk *r, hts_boolean cancelled) {
+                         const htsblk *r, const hts_fetch_end *end,
+                         hts_boolean cancelled) {
   hts_manifest *m;
   hts_manifest_entry e;
   manifest_strings BIGSTK str;
@@ -657,7 +663,7 @@ void hts_manifest_orphan(httrackp *opt, const char *adr, const char *fil,
   e.mime = r->contenttype;
   if (cancelled || !HTTP_IS_OK(r->statuscode)) {
     e.error = r->msg[0] != '\0' ? r->msg : "cancelled";
-    e.error_code = hts_manifest_error_code(e.status, r->stop_reason, cancelled);
+    e.error_code = fetch_error_code(r, end, cancelled);
     set_location(&e, r->location, adr, fil, &str);
   }
   /* the start URLs' pseudo page is no referrer */

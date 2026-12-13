@@ -1569,7 +1569,7 @@ static int st_refetchbackup(httrackp *opt, int argc, char **argv) {
     err++;
   }
   ro_put(back->url_sav, "new"); /* what filecreate() + the transfer produce */
-  back_finalize_backup(opt, back, HTS_TRUE);
+  back_finalize_backup(opt, back, HTS_TRUE, NULL);
   if (!ro_is(back->url_sav, "new")) {
     fprintf(stderr, "refetchbackup: the committed copy is not the new one\n");
     err++;
@@ -1592,7 +1592,7 @@ static int st_refetchbackup(httrackp *opt, int argc, char **argv) {
      the caller caches the response against the old body, and --update pins it
      by 304. */
   (void) UNLINK(back->url_sav);
-  if (back_finalize_backup(opt, back, HTS_TRUE)) {
+  if (back_finalize_backup(opt, back, HTS_TRUE, NULL)) {
     fprintf(stderr, "refetchbackup: a commit that restored reported success\n");
     err++;
   }
@@ -1623,7 +1623,7 @@ static int st_refetchbackup(httrackp *opt, int argc, char **argv) {
       fprintf(stderr, "refetchbackup: could not seed a resume reference\n");
       err++;
     }
-    back_finalize_backup(opt, back, HTS_FALSE);
+    back_finalize_backup(opt, back, HTS_FALSE, NULL);
     if (!ro_is(back->url_sav, "new")) {
       fprintf(stderr, "refetchbackup: an aborted re-fetch kept the partial\n");
       err++;

@@ -45,7 +45,7 @@ done
 # -c1: a parallel FTP crawl loses whole transfers to a separate, older bug in
 # the backlog slot swap (#797), which would flake this test on a loaded runner.
 common=(--quiet --disable-security-limits --robots=0 --timeout=20 --max-time=120
-    --retries=1 -c1 --changes)
+    --retries=1 -c1 --changes --manifest)
 
 fail_dump_var report
 # Files listed under a report bucket, one "file:size" per line.
@@ -92,6 +92,14 @@ for name in keep empty; do
         fail "${name}.bin did not fail during the transfer"
 done
 ok "both re-fetches reached the body and failed there"
+
+for name in keep empty; do
+    line=$(command grep -F "/${name}.bin\"" "${out}/hts-manifest.jsonl") ||
+        fail "${name}.bin has no manifest line"
+    grep -qF '"error_code":"connection"' <<<"$line" ||
+        fail "${name}.bin is not a cut connection in the manifest: ${line}"
+done
+ok "the manifest calls a cut FTP transfer a connection failure"
 
 for name in keep empty; do
     cmp -s "${out}/${host}/${name}.bin" "${tmpdir}/snap/${name}.bin" ||

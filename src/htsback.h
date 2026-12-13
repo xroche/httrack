@@ -63,6 +63,18 @@ typedef struct lien_back lien_back;
 #define HTS_DEF_FWSTRUCT_htsblk
 typedef struct htsblk htsblk;
 #endif
+#ifndef HTS_DEF_FWSTRUCT_hts_fetch_end
+#define HTS_DEF_FWSTRUCT_hts_fetch_end
+typedef struct hts_fetch_end hts_fetch_end;
+#endif
+
+/* How a transfer ended, kept beside its slot because htsblk and lien_back are
+   installed and must not grow. */
+struct hts_fetch_end {
+  hts_boolean wrote; /* its own bytes stand at its save name */
+  int stop_reason;   /* the hts_run_reason of the stop that ended it, or 0 */
+  hts_boolean cut_short; /* an FTP connection closed before the end */
+};
 
 /* An FTP worker publishes a slot's status, so read it with an acquire load. */
 static HTS_INLINE HTS_UNUSED int back_status(const lien_back *b) {
@@ -141,19 +153,20 @@ HTS_CHECK_RESULT hts_boolean back_busy_consistent(const struct_back *sback,
 HTS_CHECK_RESULT int back_searchlive(httrackp *opt, struct_back *sback,
                                      const char *search_addr);
 void back_clean(httrackp *opt, cache_back *cache, struct_back *sback);
-/* Finish each slot and set-aside transfer still held after the last
-   back_clean(), such as a transfer a cap cut short, as
-   back_manifest_stopped() does. Crawl thread only. Frees no slot. */
-void back_manifest_leftovers(httrackp *opt, cache_back *cache,
-                             struct_back *sback);
-/* Finish slot i, which a stop ends: put back the copy its transfer replaced,
-   leave it out of --changes if it was cut, then write its --manifest line.
-   Crawl thread only. */
-void back_manifest_stopped(httrackp *opt, cache_back *cache, struct_back *sback,
-                           int i);
+/* Call back_finish_stopped() on each slot and set-aside transfer that the
+   last back_clean() left, such as a transfer a cap cut short. Crawl thread
+   only. Frees no slot. */
+void back_finish_leftovers(httrackp *opt, cache_back *cache,
+                           struct_back *sback);
+/* Finish slot i when a stop ends its transfer. The function puts back the copy
+   that the transfer replaced, keeps a cut file out of --changes, and then
+   writes the --manifest line. Crawl thread only. */
+void back_finish_stopped(httrackp *opt, cache_back *cache, struct_back *sback,
+                         int i);
 /* Mark r failed because the run is stopping, with the cap or the user as its
-   message and stop_reason. The status is fatal, so no retry follows. */
-void back_mark_stopped(const httrackp *opt, htsblk *r);
+   message and, when end is not NULL, its stop_reason. The status is fatal, so
+   no retry follows. */
+void back_mark_stopped(const httrackp *opt, htsblk *r, hts_fetch_end *end);
 void back_wait(struct_back *sback, httrackp *opt, cache_back *cache,
                TStamp stat_timestart);
 void back_copy_static(const lien_back * src, lien_back * dst);
@@ -225,14 +238,15 @@ HTS_CHECK_RESULT hts_boolean back_set_decoded_size(htsblk *r, LLint size);
 /* Back up url_sav to tmpfile for back_finalize() to restore on failure. Call
    right before truncating url_sav. */
 void back_refetch_backup(httrackp *opt, lien_back *const back);
-/* Put back the copy that the failed transfer `back` replaced, and note the
+/* Put back the copy that the failed transfer of slot i replaced, and note the
    copy that stands. Unlike back_finalize(), keep no cache entry. Crawl thread
    only. */
-void back_restore_failed(httrackp *opt, lien_back *back);
-/* Commit or restore the re-fetch backup in back->tmpfile. HTS_FALSE means a
+void back_restore_failed(httrackp *opt, struct_back *sback, int i);
+/* Commit or restore the re-fetch backup in back->tmpfile, clearing end->wrote
+   when a restore put the old copy back (end may be NULL). HTS_FALSE means a
    commit had to restore, so the caller must not cache these validators. */
 hts_boolean back_finalize_backup(httrackp *opt, lien_back *const back,
-                                 hts_boolean commit);
+                                 hts_boolean commit, hts_fetch_end *end);
 /* Remove the reserved directory a temporary sat in, once the last slot sharing
    it is done; a non-empty one just refuses. No-op outside that directory. */
 void back_tmpdir_drop(const char *tmp);

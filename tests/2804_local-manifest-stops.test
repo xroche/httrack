@@ -31,6 +31,12 @@ done
 mkdir -p "${root}/c"
 printf '<html><body><a href="/dripcut/cut.bin">cut</a></body></html>\n' \
     >"${root}/c/index.html"
+mkdir -p "${root}/f"
+printf '<html><body><a href="/dripcut/always.bin">cut</a></body></html>\n' \
+    >"${root}/f/index.html"
+mkdir -p "${root}/n"
+printf '<html><body><a href="/dripcut/cut.bin?n">cut</a></body></html>\n' \
+    >"${root}/n/index.html"
 mkdir -p "${root}/h"
 printf '<html><body><a href="/runslow/page.html">page</a></body></html>\n' \
     >"${root}/h/index.html"
@@ -43,7 +49,8 @@ require_httrack
 common=(--quiet --timeout=30 --retries=0 --manifest --changes)
 
 # check OUTDIR: print each line as "file status error_code flags", and check
-# that a line with a path matches the disk and the change report
+# that a line with a path matches the disk and the change report, and that no
+# URL has two lines
 check() {
     "$python" - "$(nativepath "$1")" <<'EOF' | tr -d '\r'
 import json
@@ -59,8 +66,11 @@ if os.path.exists(os.path.join(out, "hts-changes.json")):
         report = json.load(fp)
     for k in ("new", "changed", "unchanged", "stale"):
         listed |= {e["file"] for e in report[k]}
+urls = set()
 with open(os.path.join(out, "hts-manifest.jsonl"), encoding="utf-8") as fp:
     for e in map(json.loads, fp):
+        assert e["url"] not in urls, e
+        urls.add(e["url"])
         name = e["url"].rsplit("/", 1)[1]
         if name == "index.html":
             continue
@@ -73,7 +83,10 @@ with open(os.path.join(out, "hts-manifest.jsonl"), encoding="utf-8") as fp:
             assert not e.get("kept") or not report or e["path"] in listed, e
         else:
             flags.append("nopath")
-        status = e["status"] if e["status"] > 0 else "<0"
+        status = e["status"]
+        # a cap ends a transfer as -2, or as -1 when the crawl waiting on it stops
+        if e.get("error_code", "").startswith("max_") and status in (-1, -2):
+            status = "-1/-2"
         print(name, status, e.get("error_code", "-"), ",".join(flags) or "-")
 EOF
 }
@@ -86,11 +99,11 @@ local_crawl --log "${tmpdir}/log-first" "${common[@]}" -c4 -M30000 -O "$out" \
 got=$(check "$out" | sort) || fail_dump "first: check failed" \
     "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
 # a file queued but not started may have a line, with no path
-queued=$(command grep -v '^s[4-7]\.bin <0 max_size nopath$' <<<"$got" || true)
-test "$queued" == "s0.bin <0 max_size partial
-s1.bin <0 max_size partial
-s2.bin <0 max_size partial
-s3.bin <0 max_size partial" ||
+queued=$(command grep -v '^s[4-7]\.bin -1/-2 max_size nopath$' <<<"$got" || true)
+test "$queued" == "s0.bin -1/-2 max_size partial
+s1.bin -1/-2 max_size partial
+s2.bin -1/-2 max_size partial
+s3.bin -1/-2 max_size partial" ||
     fail_dump "first: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
 ok "a cut file has its path and partial"
 
@@ -103,11 +116,11 @@ local_crawl --log "${tmpdir}/log-update" "${common[@]}" --update -c4 -M30000 \
 got=$(check "$out" | sort) ||
     fail_dump "update: check failed" "${out}/hts-manifest.jsonl" \
         "${out}/hts-changes.json"
-got=$(command grep -v '^s[4-7]\.bin <0 max_size kept$' <<<"$got" || true)
-test "$got" == "s0.bin <0 max_size kept
-s1.bin <0 max_size kept
-s2.bin <0 max_size kept
-s3.bin <0 max_size kept" ||
+got=$(command grep -v '^s[4-7]\.bin -1/-2 max_size kept$' <<<"$got" || true)
+test "$got" == "s0.bin -1/-2 max_size kept
+s1.bin -1/-2 max_size kept
+s2.bin -1/-2 max_size kept
+s3.bin -1/-2 max_size kept" ||
     fail_dump "update: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
 ok "an update cut by a cap says kept"
 
@@ -122,11 +135,11 @@ for pass in 1 2; do
 done
 got=$(check "$out" | sort) || fail_dump "broken: check failed" \
     "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
-test "$got" == "data.bin <0 connection kept
+test "$got" == "data.bin -4 connection kept
 err.bin 500 - kept
-file.bin <0 connection kept
-page.html <0 connection kept
-page.html <0 connection kept
+file.bin -4 connection kept
+page.html -4 connection kept
+page.html -4 connection kept
 stay.bin 200 - -
 stay.html 200 - -" ||
     fail_dump "broken: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
@@ -140,7 +153,7 @@ local_crawl --log "${tmpdir}/log-page2" "${common[@]}" --update -E2 -O "$out" \
     "${BASEURL}/h/index.html" '+*' || true
 got=$(check "$out") || fail_dump "page: check failed" \
     "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
-test "$got" == "page.html <0 max_time kept" ||
+test "$got" == "page.html -1/-2 max_time kept" ||
     fail_dump "page: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
 ok "a page cut on an update is kept, and listed"
 
@@ -149,7 +162,7 @@ out="${tmpdir}/time"
 local_crawl --log "${tmpdir}/log-time" "${common[@]}" -E2 -O "$out" \
     "${BASEURL}/diskfull/stall.bin" || true
 got=$(check "$out") || fail_dump "time: check failed" "${out}/hts-manifest.jsonl"
-test "$got" == "stall.bin <0 max_time partial" ||
+test "$got" == "stall.bin -1/-2 max_time partial" ||
     fail_dump "time: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
 ok "an -E cut says max_time"
 
@@ -162,9 +175,44 @@ local_crawl --log "${tmpdir}/log-dripcap2" "${common[@]}" --retries=1 \
     --update -E1 -O "$out" "${BASEURL}/c/index.html" '+*' || true
 got=$(check "$out") || fail_dump "dripcap: check failed" \
     "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
-test "$got" == "cut.bin <0 connection kept" ||
+test "$got" == "cut.bin -4 connection kept" ||
     fail_dump "dripcap: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
 ok "a cut transfer whose retry a cap took from the cache says kept"
+
+# On a first crawl the cap refuses the retry, which writes nothing, so the
+# first attempt's file stands.
+out="${tmpdir}/cutfirst"
+local_crawl --log "${tmpdir}/log-cutfirst" "${common[@]}" --retries=1 -E1 \
+    -O "$out" "${BASEURL}/f/index.html" '+*' || true
+got=$(check "$out") || fail_dump "cutfirst: check failed" \
+    "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
+test "$got" == "always.bin -1/-2 max_time partial" ||
+    fail_dump "cutfirst: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
+ok "a cut transfer whose retry a cap refused says partial"
+
+# When the previous copy cannot be put back, the cut file stands: partial, and
+# out of the change report.
+if target_is_linux && [ -r "${RENAMEFAIL_LIB:-}" ] &&
+    ! command grep -q "^dlname=''" "${RENAMEFAIL_LA:-/dev/null}"; then
+    out="${tmpdir}/norestore"
+    local_crawl --log "${tmpdir}/log-norestore1" "${common[@]}" -O "$out" \
+        "${BASEURL}/n/index.html" '+*'
+    (
+        export ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}verify_asan_link_order=0"
+        export RENAMEFAIL_MODE=restore LD_PRELOAD="$RENAMEFAIL_LIB"
+        local_crawl --log "${tmpdir}/log-norestore2" "${common[@]}" --update \
+            -O "$out" "${BASEURL}/n/index.html" '+*'
+    )
+    subshell_ok $?
+    command grep -q 'could not restore .*cut' "${out}/hts-log.txt" ||
+        fail_dump "norestore: the shim did not refuse the restore" \
+            "${out}/hts-log.txt"
+    got=$(check "$out") || fail_dump "norestore: check failed" \
+        "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
+    test "$got" == "cut.bin?n -4 connection partial" ||
+        fail_dump "norestore: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
+    ok "a cut file whose restore failed says partial, and is not listed"
+fi
 
 if ! target_is_windows; then
     # A second ^C cuts each transfer, and leaves what it wrote.
@@ -181,11 +229,12 @@ if ! target_is_windows; then
     crawlpid=
     got=$(check "$out" | sort) || fail_dump "cancel: check failed" \
         "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
-    got=$(command grep '^s[0-3]' <<<"$got" || true)
-    test "$got" == "s0.bin <0 stopped partial
-s1.bin <0 stopped partial
-s2.bin <0 stopped partial
-s3.bin <0 stopped partial" ||
+    # a file not started has no line, or one with no path
+    got=$(command grep -v '^s[4-7]\.bin -1 stopped nopath$' <<<"$got" || true)
+    test "$got" == "s0.bin -1 stopped partial
+s1.bin -1 stopped partial
+s2.bin -1 stopped partial
+s3.bin -1 stopped partial" ||
         fail_dump "cancel: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
     ok "a ^C^C cut file has its path and partial"
 
@@ -204,11 +253,8 @@ s3.bin <0 stopped partial" ||
     crawlpid=
     got=$(check "$out") || fail_dump "dripstop: check failed" \
         "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
-    # the retry may start before the ^C lands, or be refused by it
-    case "$got" in
-    "cut.bin <0 connection kept" | "cut.bin <0 stopped kept") ;;
-    *) fail_dump "dripstop: unexpected lines: ${got}" "${out}/hts-manifest.jsonl" ;;
-    esac
+    test "$got" == "cut.bin -1 stopped kept" ||
+        fail_dump "dripstop: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
     ok "a cut transfer whose retry a ^C took from the cache says kept"
 
     # A ^C on an update takes the pages it has not asked for yet from the

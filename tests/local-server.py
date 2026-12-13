@@ -4089,10 +4089,19 @@ class Handler(SimpleHTTPRequestHandler):
 
     # Whole on the first fetch, then a quarter of it over 3 seconds, cut short.
     def route_dripcut_bin(self):
-        body = b"0123456789abcdef" * 4000
         if self.refetch_pass() == 1:
-            self.send_raw(body, "application/octet-stream")
+            self.send_raw(self.DRIPCUT_BODY, "application/octet-stream")
             return
+        self.send_dripcut()
+
+    # A quarter over 3 seconds on every fetch, cut short.
+    def route_dripcut_always(self):
+        self.send_dripcut()
+
+    DRIPCUT_BODY = b"0123456789abcdef" * 4000
+
+    def send_dripcut(self):
+        body = self.DRIPCUT_BODY
         mark = os.environ.get("STOPTYPE_MARK")
         if mark:
             self.append_log(mark, "%s\n" % self.command)
@@ -5487,6 +5496,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/canceltwo/short.bin": route_short_trickle,
         "/stoptype/held.bin": route_stoptype_held,
         "/dripcut/cut.bin": route_dripcut_bin,
+        "/dripcut/always.bin": route_dripcut_always,
         "/runslow/index.html": route_runslow_index,
         "/runslow/s0.bin": route_runslow_bin,
         "/runslow/s1.bin": route_runslow_bin,

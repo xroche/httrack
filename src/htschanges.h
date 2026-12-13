@@ -96,6 +96,9 @@ void hts_changes_report(httrackp *opt, String *out);
    or was cut. The report lists it unchanged when a previous copy stands, else
    leaves it out. A later write cancels this. */
 void hts_changes_unfinished(httrackp *opt, const char *save);
+/* Like hts_changes_unfinished(), when the cut copy stands in place of the
+   previous one, which could not be put back: the report leaves it out. */
+void hts_changes_cut(httrackp *opt, const char *save);
 
 /* Mark the report partial, for a run that stopped before its end. */
 void hts_changes_partial(httrackp *opt);
