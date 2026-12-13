@@ -9,7 +9,7 @@
 #
 # hts-cache is dropped because it stores mtimes. A binary that knows --events
 # writes hts-events.jsonl, which runs the event code, and it is dropped because
-# the baseline release may have none.
+# the baseline release may have none. So is hts-run.json, which holds the clock.
 
 set -euo pipefail
 
@@ -303,7 +303,7 @@ normalize() {
     mkdir -p "$dst/files"
     (cd "$src" && tar -cf - .) | (cd "$dst/files" && tar -xf -)
     rm -rf "$dst/files/hts-cache"
-    rm -f "$dst/files/hts-events.jsonl"
+    rm -f "$dst/files/hts-events.jsonl" "$dst/files/hts-run.json"
     : >"$dst/CHANGES"
     if [ -f "$dst/files/hts-changes.json" ]; then
         python3 -c "$changes_py" "$dst/files/hts-changes.json" >"$dst/CHANGES" ||
