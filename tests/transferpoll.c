@@ -168,6 +168,15 @@ static void pause_step(const hts_transfer *rows, int n) {
   if (i == n || i == POLL_ROWS)
     return;
   pause_done = 1;
+  /* Pausing 0.3s past a wall-clock second is what lets the old engine leak a
+     request here: paused at a random moment, it sent none in most runs. */
+  {
+    const time_t now = time(NULL);
+
+    while (time(NULL) == now)
+      usleep(10000);
+    usleep(300000);
+  }
   hts_setpause(poll_opt, 1);
   /* a request sent before the pause arrives well within this */
   usleep(100000);
