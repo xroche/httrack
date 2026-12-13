@@ -66,8 +66,9 @@ printf '<html>%s <a href="%s">n</a> <a href="bigdata">B</a></html>\n' \
 "$python" -c 'import os, sys, time
 t = time.time() + 60
 os.utime(sys.argv[1], (t, t))' "$(nativepath "${root}/index.html")"
+# *zip*: a Windows python serves .zip as application/x-zip-compressed
 local_crawl --log "${tmpdir}/log2" "${common[@]}" -O "$out" -r2 --update \
-    --events '-*/filtered.html' '-mime:application/zip' -m100000
+    --events '-*/filtered.html' '-mime:application/*zip*' -m100000
 events="${out}/hts-events.jsonl"
 got=$(
     "$python" - "$(nativepath "$events")" "$BASEURL/bigdata" <<'EOF2' | tr -d '\r'
@@ -99,17 +100,26 @@ EOF2
 test -f "${out}/${host}/kept.html" || fail "kept.html was purged"
 echo "gone reasons OK"
 
-# A -N prefix makes one saved name too long, so its file goes, refused.
+# A -N prefix makes one saved name too long, so its file goes, refused. Where
+# httrack cuts a long name instead, no name is too long.
 out="${tmpdir}/crawl-n"
 prefix=$(printf 'p%.0s' $(seq 100))
 local_crawl --log "${tmpdir}/log3" "${common[@]}" -O "$out" -r3 --update \
     -N "${prefix}/%h%p/%n.%t"
 report="${out}/hts-changes.json"
 got=$(gone "$report") || fail_dump "report check failed" "$report"
-case $got in
-*"${seg}.html too_long ${seg}.html"*) ;;
-*) fail_dump "the long name is not gone as too_long: ${got}" "$report" ;;
-esac
+if engine_keeps_long_saves; then
+    case $got in
+    *"${seg}.html too_long ${seg}.html"*) ;;
+    *) fail_dump "the long name is not gone as too_long: ${got}" "$report" ;;
+    esac
+else
+    case $got in
+    *too_long*) fail_dump "a cut name is gone as too_long: ${got}" "$report" ;;
+    *"index.html not_linked"*) ;;
+    *) fail_dump "the old names are not gone: ${got}" "$report" ;;
+    esac
+fi
 echo "too_long gone OK"
 
 # A start URL and a sitemap over -m have no referrer. robots.txt over it is
