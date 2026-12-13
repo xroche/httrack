@@ -30,7 +30,7 @@ cleanup() {
 }
 cleanup_push cleanup
 
-"$python" "$server" >"$tmpdir/srv.out" 2>"$tmpdir/srv.err" &
+"$python" "$server" >>"$tmpdir/srv.out" 2>"$tmpdir/srv.err" &
 serverpid=$!
 port=$(discover_server_port "$tmpdir/srv.out" "$serverpid") || exit 1
 base="http://127.0.0.1:$port"
@@ -73,17 +73,18 @@ assert_saved() { # assert_saved FILE TEXT
 }
 
 run_hook hook --retries=1
-for line in "bot 403 $base/page.html - -" "bot 503 $base/busy.html - -" \
-    "bot 403 $base/flaky.html - -" "bot 403 $base/img - -" \
-    "redirect 302 $base/members.html /account/login.php login" \
-    "redirect 302 $base/signin.html /account/login.php -" \
-    "redirect 302 $base/old.html /new.html -"; do
-    n=$(command grep -cxF "challenge: $line" <<<"$reply" || true)
-    test "$n" = 1 || fail "hook saw \"$line\" $n times: $reply"
+# img answers 8 challenges, one more than the redirect hops a link may take.
+for line in "1 bot 403 $base/page.html - -" "1 bot 503 $base/busy.html - -" \
+    "1 bot 403 $base/flaky.html - -" "8 bot 403 $base/img - -" \
+    "1 redirect 302 $base/members.html /account/login.php login" \
+    "1 redirect 302 $base/signin.html /account/login.php -" \
+    "1 redirect 302 $base/old.html /new.html -"; do
+    n=$(command grep -cxF "challenge: ${line#* }" <<<"$reply" || true)
+    test "$n" = "${line%% *}" || fail "hook: saw \"${line#* }\" $n times: $reply"
 done
 # Each pause held every new request until the resume.
-grep -q '^challenge-pauses: 5 quiet: 5$' <<<"$reply" ||
-    fail_dump "not 5 quiet pauses: $reply" "$tmpdir/srv.out"
+grep -q '^challenge-pauses: 12 quiet: 12$' <<<"$reply" ||
+    fail_dump "hook: not 12 quiet pauses: $reply" "$tmpdir/srv.out"
 assert_saved page.html "PAGE CONTENT"
 assert_saved busy.html "BUSY CONTENT"
 assert_saved members.html "MEMBERS CONTENT"
@@ -93,9 +94,12 @@ assert_saved flaky.html "FLAKY CONTENT"
 # CONTINUE follows the redirect as before.
 grep -q "LOGIN FORM" "$mirror/account/login"* || fail "signin.html was not followed"
 # The challenge's text/html does not name the image.
-magic=$(od -An -c -N 4 "$mirror/img.png" 2>&1 || true)
-grep -q 'P   N   G' <<<"$magic" || fail "img.png is not the image: $(ls "$mirror")"
-test ! -e "$mirror/img.html" || fail "the challenge named the image img.html"
+assert_png() {
+    magic=$(od -An -c -N 4 "$mirror/img.png" 2>&1 || true)
+    grep -q 'P   N   G' <<<"$magic" || fail "$1: img.png is not the image: $(ls "$mirror")"
+    test ! -e "$mirror/img.html" || fail "$1: the challenge named the image img.html"
+}
+assert_png hook
 if grep -rq "CHALLENGE BODY" "$mirror"; then
     fail "the challenge page was saved"
 fi
@@ -106,7 +110,9 @@ test "$(hits /page.html)" -eq 2 || fail_dump "page not fetched twice" "$tmpdir/s
 
 # -%N0 names each link before its fetch, so the requeue of the main loop runs.
 run_hook nodelay --retries=1 -%N0
-grep -q '^challenge-pauses: 5 quiet: 5$' <<<"$reply" || fail "-%N0: pauses: $reply"
+grep -q '^challenge-pauses: 12 quiet: 12$' <<<"$reply" || fail "-%N0: pauses: $reply"
+# The type probe asks again after a pause, so the image is still named .png.
+assert_png nodelay
 assert_saved page.html "PAGE CONTENT"
 assert_saved members.html "MEMBERS CONTENT"
 assert_saved flaky.html "FLAKY CONTENT"

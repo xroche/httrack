@@ -698,7 +698,7 @@ static int st_loginlocation(httrackp *opt, int argc, char **argv) {
       {"/blog/login-tips.html", HTS_FALSE},
       {"/loginx", HTS_FALSE},
       {"/page?next=/login", HTS_FALSE},
-      {"/page#login", HTS_FALSE},
+      {"/page#/login", HTS_FALSE},
       {"http://login/page.html", HTS_FALSE},
       {"https://login.example.com/", HTS_FALSE},
       {"/session/new", HTS_FALSE},

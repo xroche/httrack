@@ -1190,19 +1190,6 @@ static hts_boolean mime_forbids_link(httrackp *opt, int ptr,
   return HTS_TRUE;
 }
 
-/* Wait while the crawl is paused. HTS_FALSE when an exit was asked. */
-static hts_boolean hts_wait_resume(struct_back *sback, httrackp *opt,
-                                   cache_back *cache, int ptr) {
-  while (opt->state._hts_setpause && back_checkmirror(opt) &&
-         !hts_is_exiting(opt)) {
-    back_wait(sback, opt, cache, 0);
-    if (!hts_loop_tick(sback, opt, -1, ptr))
-      return HTS_FALSE;
-    Sleep(100);
-  }
-  return HTS_TRUE;
-}
-
 /* Wait for delayed types */
 int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                      char *parent_adr, char *parent_fil, lien_adrfil *former,
@@ -1419,12 +1406,13 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
 
           back_copy_static(&back[b], &delayed_back);
 
-          /* The hook paused on a challenge, whose type must not name the
-             file: ask again once resumed. */
+          /* The hook paused on a challenge, whose MIME type must not name
+             the file: ask again once resumed. */
           if (back[b].r.statuscode == STATUSCODE_CHALLENGE) {
             back_maydelete(opt, cache, sback, b);
             b = -1;
-            if (!hts_wait_resume(sback, opt, cache, ptr))
+            /* a pause holds this wait until the resume */
+            if (!hts_wait_available_socket(sback, opt, cache, ptr))
               return -1;
             loops--; /* a pause is not a redirect hop */
             continue_loop = 1;

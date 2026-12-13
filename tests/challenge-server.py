@@ -41,7 +41,8 @@ STAGES = {
         (500, [], HTML, b"oops"),
         (200, [], HTML, b"FLAKY CONTENT"),
     ],
-    "img": [(403, CF, HTML, CHALLENGE), (200, [], "image/png", PNG)],
+    # more challenges than the redirect hops a link may take
+    "img": [(403, CF, HTML, CHALLENGE)] * 8 + [(200, [], "image/png", PNG)],
     "members.html": [
         (302, [("Location", "/account/login.php")], HTML, b"moved"),
         (200, [], HTML, b"MEMBERS CONTENT"),

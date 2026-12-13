@@ -229,8 +229,9 @@ static hts_challenge_action on_challenge(t_hts_callbackarg *carg, httrackp *opt,
   return HTS_CHALLENGE_PAUSE;
 }
 
-/* Resumes a few ticks into a pause, and checks that the server saw no
-   request meanwhile. */
+/* Resumes a pause after 30 ticks for the first, long enough for a leaked
+   request to reach the server, and 3 for the rest. Counts the pauses during
+   which the server saw no request. */
 static int resume_challenge(t_hts_callbackarg *carg, httrackp *opt,
                             lien_back *back, int back_max, int back_index,
                             int lien_tot, int lien_ntot, int stat_time,
@@ -243,7 +244,8 @@ static int resume_challenge(t_hts_callbackarg *carg, httrackp *opt,
   (void) lien_ntot;
   (void) stat_time;
   (void) stats;
-  if (hts_setpause(opt, -1) && ++paused_ticks >= 3) {
+  if (hts_setpause(opt, -1) &&
+      ++paused_ticks >= (challenge_paused <= 1 ? 30 : 3)) {
     if (srvlog_at_pause >= 0 && srvlog_size() == srvlog_at_pause)
       quiet_resumes++;
     paused_ticks = 0;
