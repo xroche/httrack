@@ -104,10 +104,13 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     continue;
   {
     htsrequest req;
+    hts_slot_strings slot = {STRING_EMPTY, STRING_EMPTY, STRING_EMPTY,
+                             STRING_EMPTY};
 
     memset(&req, 0, sizeof(req));
-    hts_bundle_identity(opt, "https://fuzz.example/x", &req);
-    hts_bundle_identity(opt, "http://other.example/x", &req);
+    hts_bundle_identity(opt, "https://fuzz.example/x", &slot, &req);
+    hts_bundle_identity(opt, "http://other.example/x", &slot, &req);
+    hts_slot_strings_free(&slot);
   }
   (void) hts_bundle_has_control(hts_span_at((const char *) data, size));
 

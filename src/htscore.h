@@ -173,6 +173,7 @@ typedef struct hts_slot_strings {
   String user_agent;
   String accept;
   String lang_iso;
+  String headers; /* a login bundle's, see hts_bundle_identity() */
 } hts_slot_strings;
 
 /* Point req's user agent, accept and language at copies kept in dst, and set

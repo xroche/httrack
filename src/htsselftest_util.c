@@ -314,3 +314,20 @@ void parsediff_random(String *out, uint32_t *seed, const char *const *alphabet,
     StringCat(*out, alphabet[(*seed >> 16) % nalpha]);
   }
 }
+
+/* See htsselftest_util.h. */
+const char *st_live_result_name(hts_live_result r) {
+  switch (r) {
+  case HTS_LIVE_OK:
+    return "OK";
+  case HTS_LIVE_UNKNOWN:
+    return "UNKNOWN";
+  case HTS_LIVE_NOT_LIVE:
+    return "NOT_LIVE";
+  case HTS_LIVE_BAD_VALUE:
+    return "BAD_VALUE";
+  case HTS_LIVE_CLAMPED:
+    return "CLAMPED";
+  }
+  return "?";
+}

@@ -397,10 +397,11 @@ hts_set_log_vprint_callback(void (*callback)(httrackp *opt, int type,
 HTSEXT_API const char *hts_is_available(void);
 
 /** Is the optional feature @p name built in? The names, in any case, are
-    "ipv6", "tls", "brotli", "zstd", "mptcp" and "bundle-headers".
-    "bundle-headers" names the hts_bundle_write() call. "mptcp" also asks the
-    running system, so it is valid after hts_init(). An unknown name or NULL is
-    HTS_FALSE. */
+    "ipv6", "tls", "brotli", "zstd", "mptcp", "bundle-headers" and
+    "live-login". "bundle-headers" names the hts_bundle_write() call, and
+    "live-login" hts_add_cookie() and hts_reload_bundles(). "mptcp" also asks
+    the running system, so it is valid after hts_init(). An unknown name or
+    NULL is HTS_FALSE. */
 HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_has_feature(const char *name);
 
 /** HTTrack version id string. Static storage; do not free. */
@@ -587,13 +588,13 @@ HTSEXT_API hts_boolean hts_scan_token(char **ptr, char *dest, size_t destsize);
     unless @p to has bypass_limits set. @return 0. */
 HTSEXT_API int copy_htsopt(const httrackp *from, httrackp *to);
 
-/** What hts_set_live_option() did. */
+/** What a call changing a running mirror did. */
 typedef enum hts_live_result {
   HTS_LIVE_OK = 0,
   HTS_LIVE_UNKNOWN,   /**< not an option at all */
-  HTS_LIVE_NOT_LIVE,  /**< an option that cannot change now: not a live one,
-                           or no mirror is running */
-  HTS_LIVE_BAD_VALUE, /**< out of range, or junk after the value */
+  HTS_LIVE_NOT_LIVE,  /**< nothing that can change now: not a live option,
+                           no mirror running, or cookies off */
+  HTS_LIVE_BAD_VALUE, /**< a value refused, or out of memory */
   HTS_LIVE_CLAMPED    /**< applied, but an anti-abuse cap lowered it */
 } hts_live_result;
 
@@ -639,6 +640,58 @@ HTS_CHECK_RESULT HTSEXT_API hts_live_result hts_check_option(const char *arg);
 HTS_CHECK_RESULT HTSEXT_API hts_live_result hts_check_argv(int argc,
                                                            char **argv,
                                                            int *bad_index);
+
+/** A cookie for hts_add_cookie(). Build it with designated initializers, so
+    an attribute left out is off. */
+typedef struct hts_cookie {
+  size_t size;           /**< sizeof(hts_cookie), set by the caller */
+  const char *name;      /**< must not be NULL */
+  const char *value;     /**< must not be NULL */
+  const char *domain;    /**< host or domain, as a Domain attribute names it */
+  const char *path;      /**< starts with '/', and NULL means "/" */
+  hts_boolean host_only; /**< Is it sent to its domain alone? */
+  hts_boolean secure;    /**< Is it sent over https only? */
+  hts_boolean http_only; /**< Is it HttpOnly? */
+  int64_t expires;       /**< unix time, 0 for a session cookie */
+} hts_cookie;
+
+/** Add @p cookie to the jar of the mirror running on @p opt, replacing the
+    record with the same name, domain and path. Threads: any thread may call
+    it, paused or not. It queues a copy under the engine's lock, and the engine
+    thread stores it at its next pass. An engine waiting in a hts_setpause()
+    pause stores it during the wait, so the requests after the resume send it.
+    A mirror that ends first drops it.
+    @return HTS_LIVE_OK if queued. HTS_LIVE_NOT_LIVE if @p opt is NULL, no
+    mirror is running, or cookies are off (-b0). HTS_LIVE_BAD_VALUE if the jar
+    would refuse the cookie (a size field below this struct's, a NULL field,
+    an empty name, a ';' in the name or value, a control byte, a pair over
+    4096 bytes, a path not starting with '/'), or if memory ran out. */
+HTS_CHECK_RESULT HTSEXT_API hts_live_result
+hts_add_cookie(httrackp *opt, const hts_cookie *cookie);
+
+/** Read the login bundles (--bundle-dir) of the mirror running on @p opt
+    again, and use their cookies, user agent and headers from then on. A
+    bundle cookie replaces the jar's record with the same name, domain and
+    path. Their url lines are not crawled again. If a bundle does not load,
+    the engine keeps the previous bundles and jar. Threads: as
+    hts_add_cookie(), and reloads and cookies apply in the order of the calls.
+    hts_reload_status() tells when a reload is done and whether it loaded. A
+    mirror that ends first counts it as failed.
+    @return HTS_LIVE_OK if queued, HTS_LIVE_NOT_LIVE if @p opt is NULL or no
+    mirror is running, HTS_LIVE_BAD_VALUE if memory ran out. */
+HTS_CHECK_RESULT HTSEXT_API hts_live_result hts_reload_bundles(httrackp *opt);
+
+/** Read how the reloads hts_reload_bundles() queued on @p opt went. Any
+    thread may call it. @p done, unless NULL, gets the count of reloads the
+    engine has finished on @p opt, so a caller reads it before the reload and
+    waits for it to grow. @p error, unless NULL or @p error_size is 0, gets
+    why the last finished reload failed, cut to fit, or "" when it loaded.
+    @return HTS_TRUE when the last finished reload loaded, or none has
+    finished, HTS_FALSE when it failed or @p opt is NULL. */
+HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_reload_status(httrackp *opt,
+                                                          unsigned int *done,
+                                                          char *error,
+                                                          size_t error_size);
 
 /** Release an array hts_winprofile_argv() returned, and every word in it.
     NULL is a no-op. */

@@ -712,6 +712,9 @@ struct httrackp {
   hts_boolean exit_outcome;     /**< --exit-outcome. Tail: ABI */
   int run_outcome; /**< the last mirror's hts_run_outcome, live. Tail: ABI */
   int run_reason;  /**< its hts_run_reason, live. Tail: ABI */
+  void *live_login; /**< hts_add_cookie() and hts_reload_bundles() requests,
+                         under state.lock. Live state, so copy_htsopt must
+                         leave it alone. Tail: ABI */
 };
 
 /** Running statistics for a mirror. */

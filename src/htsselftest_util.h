@@ -85,6 +85,9 @@ HTS_CHECK_RESULT hts_boolean st_family_of(const char *name,
 /* Return the name st_family_of() reads for family. */
 const char *st_family_name(hts_browser_family family);
 
+/* The enum name of r, as "BAD_VALUE", for a self-test to print. */
+const char *st_live_result_name(hts_live_result r);
+
 // é and 中 in UTF-8: the charset axis of the long-path tests (#630).
 #define ST_NONASCII "\xC3\xA9\xE4\xB8\xAD"
 

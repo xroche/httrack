@@ -1,0 +1,67 @@
+#!/bin/bash
+#
+# hts_add_cookie() and hts_reload_bundles() queue from any thread, and the
+# engine applies them in call order. A broken reload keeps the old login.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+tmpdir=$(mktemp -d)
+cleanup_push rm -rf "$tmpdir"
+
+out=$(httrack -O /dev/null -#test=livelogin "$(nativepath "$tmpdir")" 2>/dev/null)
+want='feature: 1
+not running: NOT_LIVE
+reload not running: NOT_LIVE
+add: OK
+stored before the drain: 0
+applied: example.test FALSE /app TRUE 2000000000 SID=v1 HttpOnly
+secret: OK
+logged as: Cookie: SID=***
+replace: OK
+replaced: example.test TRUE /app FALSE 0 SID=v2 -
+null name: BAD_VALUE
+tab: BAD_VALUE
+no domain: BAD_VALUE
+bad path: BAD_VALUE
+empty name: BAD_VALUE
+semicolon: BAD_VALUE
+control byte: BAD_VALUE
+short size: BAD_VALUE
+no opt: NOT_LIVE
+no cookie: BAD_VALUE
+cookies off: NOT_LIVE
+longer size: OK
+after refusals: records=1
+status at start: done=0 ok=1 error=
+reload none: OK
+status after reload none: done=1 ok=0 error=no login bundle to reload
+agent before: UA1
+slot owns the agent: 1
+slot owns the headers: 1
+cookie then reload: OK
+reload after the cookie: OK
+status after reload: done=2 ok=1 error=
+reloaded: example.test TRUE /app FALSE 0 SID=v2 -
+reloaded: .live.test TRUE / FALSE 0 B=b2 -
+agent in the slot after the reload: UA1
+agent after: UA2
+reload then cookie: OK
+cookie after the reload: OK
+cookie last: example.test TRUE /app FALSE 0 SID=v2 -
+cookie last: live.test TRUE / FALSE 0 B=user -
+agent last: UA4
+broken reload: OK
+status after the broken reload: done=4 ok=0 error=live.hts, line 6: a cookie line holds a control byte
+kept: example.test TRUE /app FALSE 0 SID=v2 -
+kept: live.test TRUE / FALSE 0 B=user -
+agent kept: UA4
+thread: records=102
+late cookie: OK
+late reload: OK
+status after the end: done=5 ok=0 error=the mirror ended first
+after the end: records=102
+livelogin self-test OK'
+[ "$out" = "$want" ] || fail "livelogin: $(diff <(echo "$want") <(echo "$out") || true)"
