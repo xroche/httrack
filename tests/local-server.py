@@ -3382,7 +3382,10 @@ class Handler(SimpleHTTPRequestHandler):
     # that must be dropped before the target is fetched. A leaked '#' reaches the
     # strict-server guard below and 400s.
     def route_redir_index(self):
-        self.send_html('\t<a href="go.php">go</a> <a href="amp.html">amp</a>')
+        self.send_html(
+            '\t<a href="go.php">go</a> <a href="amp.html">amp</a>'
+            ' <a href="ent.html">ent</a>'
+        )
 
     def route_redir_go(self):
         self.send_response(302, "Found")
@@ -3393,16 +3396,21 @@ class Handler(SimpleHTTPRequestHandler):
     def route_redir_target(self):
         self.send_raw(b"<html><body>redirect target</body></html>\n", "text/html")
 
-    # A Location query with a raw '&' must be fetched as is, not as %26. The
-    # .html source name sends it through the moved-page path even under -%N0.
+    # Each .html 302s to a target that 404s unless fetched with this exact query.
+    AMP = {
+        "/redir/amp.html": ("amptarget.php?a=1&b=2#sec", "a=1&b=2"),
+        "/redir/ent.html": ("enttarget.php?a=1&amp;b=2", "a=1&amp;b=2"),
+    }
+
     def route_redir_amp(self):
         self.send_response(302, "Found")
-        self.send_header("Location", "amptarget.php?a=1&b=2#sec")
+        self.send_header("Location", self.AMP[urlsplit(self.path).path][0])
         self.send_header("Content-Length", "0")
         self.end_headers()
 
     def route_redir_amptarget(self):
-        if urlsplit(self.path).query != "a=1&b=2":
+        src = "/redir/%s.html" % urlsplit(self.path).path[7:-10]
+        if urlsplit(self.path).query != self.AMP[src][1]:
             self.send_error(404)
             return
         self.send_raw(b"<html><body>amp target</body></html>\n", "text/html")
@@ -5558,6 +5566,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/redir/index.html": route_redir_index,
         "/redir/amp.html": route_redir_amp,
         "/redir/amptarget.php": route_redir_amptarget,
+        "/redir/ent.html": route_redir_amp,
+        "/redir/enttarget.php": route_redir_amptarget,
         "/redir/go.php": route_redir_go,
         "/redir/target.html": route_redir_target,
         "/hops/r1": route_hops,
