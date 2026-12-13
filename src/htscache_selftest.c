@@ -2016,7 +2016,8 @@ static int corrupt_expect_victim_to_disk(httrackp *opt, const char *wantmsg,
   return fail;
 }
 
-/* Headers-only probe of the disk victim: must parse OK with the size kept. */
+/* Headers-only probe of the disk victim: must parse OK with the size kept, or
+   fail when wantsize is negative. */
 static int corrupt_expect_disk_header(httrackp *opt, LLint wantsize,
                                       const char *what) {
   cache_back cache;
@@ -2027,7 +2028,8 @@ static int corrupt_expect_disk_header(httrackp *opt, LLint wantsize,
   selftest_open_for_read(&cache, opt);
   lv[0] = '\0';
   v = cache_read_ro(opt, &cache, CORRUPT_ADR, "/victim.bin", NULL, HTS_BUF(lv));
-  if (v.statuscode != 200 || v.size != wantsize) {
+  if (wantsize < 0 ? v.statuscode != STATUSCODE_INVALID
+                   : v.statuscode != 200 || v.size != wantsize) {
     fprintf(stderr,
             "%s: %s: statuscode %d size " LLintP ", expected 200/" LLintP "\n",
             selftest_tag, what, v.statuscode, (LLint) v.size, wantsize);
@@ -2184,8 +2186,26 @@ static int cache_corruption_selftest(httrackp *opt, const char *dir) {
   corrupt_build_disk(opt);
   corrupt_patch(opt, hts_span_of("Etag: AAAAAAAAAAAAAAAAAAAA"),
                 "X-Size: 2147483648AAAAAAAA", 1, 1);
-  failures += corrupt_expect_disk_header(opt, (LLint) 2147483648LL,
-                                         "headers-only X-Size above INT_MAX");
+  /* the probe refuses a file of another size, which a 304 would then delete */
+  failures += corrupt_expect_disk_header(opt, -1, "file of another size");
+  {
+    char BIGSTK save[HTS_URLMAXSIZE * 2];
+    char catbuff[CATBUFF_SIZE];
+    int err;
+
+    assertf(hts_path_join(HTS_BUF(save), StringBuff(opt->path_html_utf8),
+                          CORRUPT_ADR "/victim.bin"));
+    err = st_sparse_file(fconv(catbuff, sizeof(catbuff), save),
+                         (LLint) 2147483648LL);
+    if (err == 0)
+      failures += corrupt_expect_disk_header(
+          opt, (LLint) 2147483648LL, "headers-only X-Size above INT_MAX");
+    else /* EFBIG on a file system capped below 2GB */
+      fprintf(stderr, "%s: no 2GB file (%s), skipping a check\n", selftest_tag,
+              strerror(err));
+    /* shrink it back: the in-memory read below only needs it to exist */
+    (void) st_sparse_file(fconv(catbuff, sizeof(catbuff), save), 1);
+  }
   failures += corrupt_expect_victim_fil(opt, "/victim.bin",
                                         "Cache Read Error : Bad Size",
                                         "in-memory X-Size above INT_MAX");

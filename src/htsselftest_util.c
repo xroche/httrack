@@ -69,6 +69,30 @@ void st_put_file(const char *path, hts_span data) {
   fclose(fp);
 }
 
+int st_sparse_file(const char *path, LLint size) {
+  FILE *const fp = FOPEN(path, "wb");
+  int err = 0;
+
+  if (fp == NULL)
+    return errno != 0 ? errno : EIO;
+#ifdef _WIN32
+  {
+    /* NTFS allocates the hole unless asked not to; POSIX gives it for free.
+       Best-effort: a non-sparse file still measures the same. */
+    HANDLE h = (HANDLE) _get_osfhandle(_fileno(fp));
+    DWORD ret;
+
+    if (h != INVALID_HANDLE_VALUE)
+      (void) DeviceIoControl(h, FSCTL_SET_SPARSE, NULL, 0, NULL, 0, &ret, NULL);
+  }
+#endif
+  if (fseeko(fp, size - 1, SEEK_SET) != 0 || fputc(0, fp) == EOF)
+    err = errno != 0 ? errno : EIO;
+  if (fclose(fp) != 0 && err == 0)
+    err = errno != 0 ? errno : EIO;
+  return err;
+}
+
 void st_read_file(const char *path, hts_buf buf) {
   char *all = readfile_utf8(path);
 

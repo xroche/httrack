@@ -46,32 +46,14 @@ static int st_fsize(httrackp *opt, int argc, char **argv) {
   FILE *fp;
   LLint got, got_utf8, gotp, gone;
   int rc = 0;
+  int err;
 
   assertf(hts_path_join(HTS_BUF(path), argv[0], "/sparse-5g.bin"));
   assertf(hts_path_join(HTS_BUF(absent), argv[0], "/no-such-file.bin"));
 
   /* sparse: seek past 4GB and write the last byte */
-  fp = FOPEN(path, "wb");
-  if (fp == NULL) {
-    fprintf(stderr, "fsize: cannot create '%s': %s\n", path, strerror(errno));
-    return 1;
-  }
-#ifdef _WIN32
-  {
-    /* NTFS allocates the hole unless asked not to; POSIX gives it for free.
-       Best-effort: a non-sparse file still measures the same, just costs 5GB.
-     */
-    HANDLE h = (HANDLE) _get_osfhandle(_fileno(fp));
-    DWORD ret;
-
-    if (h != INVALID_HANDLE_VALUE)
-      (void) DeviceIoControl(h, FSCTL_SET_SPARSE, NULL, 0, NULL, 0, &ret, NULL);
-  }
-#endif
-  if (fseeko(fp, expected - 1, SEEK_SET) != 0 || fputc(0, fp) == EOF ||
-      fclose(fp) != 0) {
-    const int err = errno;
-
+  err = st_sparse_file(path, expected);
+  if (err != 0) {
     fprintf(stderr, "fsize: cannot extend '%s' to " LLintP ": %s\n", path,
             expected, strerror(err));
     UNLINK(path);

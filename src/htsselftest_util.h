@@ -61,6 +61,10 @@ size_t st_decode_body(const char *arg, hts_buf buf);
 /* Write data to path, replacing it. Abort when that fails. */
 void st_put_file(const char *path, hts_span data);
 
+/* Make path a sparse file of size bytes, replacing it. Return 0, or the errno
+   of the failure. */
+int st_sparse_file(const char *path, LLint size);
+
 /* Copy the file at path into buf, clipped to fit. buf holds "" when the file
    cannot be read. */
 void st_read_file(const char *path, hts_buf buf);
