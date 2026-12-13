@@ -453,8 +453,8 @@ static void live_print_jar(const char *tag, t_cookie *jar) {
     for (k = 0; k < 8; k++)
       if (cookie_get(f[k], sizeof(f[k]), rec, k) != f[k])
         f[k][0] = '\0'; /* a missing field leaves the buffer unwritten */
-    printf("%s: %s %s %s %s %s=%s %s\n", tag, f[0], f[1], f[2], f[3], f[5],
-           f[6], f[7][0] != '\0' ? f[7] : "-");
+    printf("%s: %s %s %s %s %s %s=%s %s\n", tag, f[0], f[1], f[2], f[3], f[4],
+           f[5], f[6], f[7][0] != '\0' ? f[7] : "-");
   }
 }
 
@@ -568,13 +568,27 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
                           .path = "/app",
                           .host_only = HTS_TRUE,
                           .secure = HTS_TRUE,
-                          .http_only = HTS_TRUE};
+                          .http_only = HTS_TRUE,
+                          .expires = 2000000000};
 
     live_print_result("add", hts_add_cookie(opt, &c));
     printf("stored before the drain: %d\n", live_count(jar));
   }
   hts_live_login_apply(opt);
   live_print_jar("applied", jar);
+  {
+    const hts_cookie c = {.size = sizeof(c),
+                          .name = "SID",
+                          .value = "tok3n-v4lue-s3cret",
+                          .domain = "example.test",
+                          .path = "/app"};
+    char shown[] = "Cookie: SID=tok3n-v4lue-s3cret";
+
+    live_print_result("secret", hts_add_cookie(opt, &c));
+    hts_live_login_apply(opt);
+    hts_hide_secrets(opt, shown, sizeof(shown));
+    printf("logged as: %s\n", shown);
+  }
   {
     const hts_cookie c = {.size = sizeof(c),
                           .name = "SID",
@@ -640,7 +654,9 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
   printf("after refusals: records=%d\n", live_count(jar));
 
   live_print_status(opt, "status at start");
+  opt->accept_cookie = HTS_FALSE; /* -b0 still reloads the agent and headers */
   live_print_result("reload none", hts_reload_bundles(opt));
+  opt->accept_cookie = HTS_TRUE;
   hts_live_login_apply(opt);
   live_print_status(opt, "status after reload none");
 
@@ -693,7 +709,7 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
   live_print_jar("kept", jar);
   printf("agent kept: %s\n", live_identity(opt, sback, 1)->user_agent);
 
-  /* another thread queues while this one drains */
+  /* another thread queues while this one drains: only tsan sees a race */
   opt->log = NULL;
   if (hts_newthread_checked(live_thread_adder, opt) != 0) {
     fprintf(stderr, "livelogin: cannot spawn a thread\n");

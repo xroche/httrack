@@ -17,9 +17,11 @@ not running: NOT_LIVE
 reload not running: NOT_LIVE
 add: OK
 stored before the drain: 0
-applied: example.test FALSE /app TRUE SID=v1 HttpOnly
+applied: example.test FALSE /app TRUE 2000000000 SID=v1 HttpOnly
+secret: OK
+logged as: Cookie: SID=***
 replace: OK
-replaced: example.test TRUE /app FALSE SID=v2 -
+replaced: example.test TRUE /app FALSE 0 SID=v2 -
 null name: BAD_VALUE
 tab: BAD_VALUE
 no domain: BAD_VALUE
@@ -42,19 +44,19 @@ slot owns the headers: 1
 cookie then reload: OK
 reload after the cookie: OK
 status after reload: done=2 ok=1 error=
-reloaded: example.test TRUE /app FALSE SID=v2 -
-reloaded: .live.test TRUE / FALSE B=b2 -
+reloaded: example.test TRUE /app FALSE 0 SID=v2 -
+reloaded: .live.test TRUE / FALSE 0 B=b2 -
 agent in the slot after the reload: UA1
 agent after: UA2
 reload then cookie: OK
 cookie after the reload: OK
-cookie last: example.test TRUE /app FALSE SID=v2 -
-cookie last: live.test TRUE / FALSE B=user -
+cookie last: example.test TRUE /app FALSE 0 SID=v2 -
+cookie last: live.test TRUE / FALSE 0 B=user -
 agent last: UA4
 broken reload: OK
 status after the broken reload: done=4 ok=0 error=live.hts, line 6: a cookie line holds a control byte
-kept: example.test TRUE /app FALSE SID=v2 -
-kept: live.test TRUE / FALSE B=user -
+kept: example.test TRUE /app FALSE 0 SID=v2 -
+kept: live.test TRUE / FALSE 0 B=user -
 agent kept: UA4
 thread: records=102
 late cookie: OK
