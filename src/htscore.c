@@ -1625,6 +1625,7 @@ static void mirror_purge_old(httrackp *opt) {
   const hts_boolean purge_files = opt->delete_old && !opt->links_unqueued;
 
   hts_changes_indexed(opt);
+  hts_changes_index_refusals(opt);
   //
   opt->state._hts_in_html_parsing = 3;
   //
@@ -1941,6 +1942,7 @@ static void mirror_cache_open_previous(httrackp *opt, cache_back *cache) {
     hts_store_release_int(&opt->state.exit_xh, 1); // exit requested
   }
   cache_init(cache, opt);
+  hts_changes_previous_cache(opt, cache);
   opt->state._hts_in_html_parsing = 0;
 }
 
@@ -2339,6 +2341,15 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
         goto jump_if_done;
       } // test si url existe (non vide!)
 
+      /* report a size refusal like any other, but robots.txt is no link */
+      if (r.statuscode == STATUSCODE_TOO_BIG &&
+          strcmp(heap_fil(opt, ptr), "/robots.txt") != 0) {
+        const int from = heap_at(opt, ptr)->precedent;
+
+        /* a self-parented seed has no referrer */
+        hts_link_refused(opt, from != ptr ? from : 0, heap_adr(opt, ptr),
+                         heap_fil(opt, ptr), HTS_REFUSAL_SIZE, NULL);
+      }
       // check the size after the fact
       if (!error) {
         if (hts_body_missing_unexpectedly(&r)) {
@@ -2498,11 +2509,9 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   stopped = hts_load_acquire_int(&opt->state.stop) != 0 ||
             hts_load_acquire_int(&opt->state.exit_xh) == 1;
   aborted = stopped || hts_load_acquire_int(&opt->state.exit_xh) != 0;
-  /* An engine abort (exit status 3) keeps the previous change report, but a
-     cap or a stop writes a partial one. */
-  changes_partial = aborted && opt->changes &&
-                    hts_load_acquire_int(&opt->state.exit_xh) != -1 &&
-                    !hts_worker_faulted();
+  /* A cap, a stop or an engine abort such as -#L writes a partial change
+     report, because the files this run wrote stay on disk. */
+  changes_partial = aborted && opt->changes && !hts_worker_faulted();
   //
   //
   //
@@ -2602,7 +2611,7 @@ cleanup:
      reads it. Nothing below this label assigns `completed`. */
   set_mirror_completed(opt, completed_out, completed);
   warc_close_opt(opt); /* a no-op once warc_abort_opt() has run */
-  /* a bailout, an abort or a rollback keeps the previous run's report */
+  /* a bailout, a worker fault or a rollback keeps the previous run's report */
   if (completed || changes_partial) {
     if (!hts_changes_close_opt(opt))
       lost = HTS_RUN_REASON_CHANGES_WRITE;

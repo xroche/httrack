@@ -1,0 +1,185 @@
+#!/bin/bash
+# --events lists a link too long to follow as refused, with reason too_long,
+# wherever the parser drops it.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_toolong.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+# A path of $1 bytes made of letter $2, in segments any file system takes.
+long_path() {
+    "$python" -c 'import sys
+n, c = int(sys.argv[1]) - len(".html"), sys.argv[2]
+segs = []
+while n > 0:
+    k = min(100, n)
+    segs.append(c * (k - 1))
+    n -= k
+print("/".join(segs) + ".html")' "$1" "$2" | tr -d '\r'
+}
+
+root="${tmpdir}/root"
+mkdir -p "$root"
+# Where httrack cuts a long saved name, "saved" is fetched rather than refused,
+# and a 1012-byte fixture path may not even fit under $root.
+saved_line='saved too_long - index.html'
+too_long=16
+mime_len=1012
+if ! engine_keeps_long_saves; then
+    saved_line=
+    too_long=15
+    mime_len=300
+fi
+cut=$(long_path 1100 c)         # over 1024 bytes as written
+saved=$(long_path 1012 s)       # fits as written, but not once saved
+both=$(long_path 1012 f)        # as long, and a filter refuses it first
+mime=$(long_path "$mime_len" m) # its type is refused once probed
+mime=${mime%.html}              # no extension, so the type needs a probe
+abs=$(long_path 1100 a)         # written as an absolute URL
+css=$(long_path 1100 y)         # in a stylesheet
+script=$(long_path 1100 j)      # in a script, where a long string is more often data
+query=$(printf 'q%.0s' $(seq 1100))
+data=$(printf 'R0lGOD%.0s' $(seq 200))
+base=$(printf 'b%.0s' $(seq 700))
+"$python" - "$(nativepath "$root")" "$cut" "$saved" "$both" "$abs" "$css" \
+    "$script" "$query" "$data" "$base" "$cut" "$mime" <<'EOF2'
+import os
+import sys
+
+root, cut, saved, both, absolute, css, script, query, data, base = sys.argv[1:11]
+longbase, mime = sys.argv[11:13]
+deep = "/".join(["d" * 99] * 9)
+page = (
+    '<html><head><meta charset="iso-8859-1">'
+    '<style>p{background:url("%s")}</style></head><body>\n'
+    '<a href="%s">cut</a> <a href="%s">cut again</a>\n'
+    '<a href="%s">saved</a> <a href="%s">both</a> <a href="%s">mime</a>\n'
+    '<a href="http://127.0.0.1/%s">absolute</a>\n'
+    '<a href="ok.html?%s">query</a>\n'
+    '<img src="data:image/gif;base64,%s">\n'
+    '<script>img.src = "%s";</script>\n'
+    '<a href="base.html">base</a> <a href="ok.html">ok</a>\n'
+    '<a href="base2.html">a long base</a>\n'
+    % (css, cut, cut, saved, both, mime, absolute, query, data, script)
+).encode()
+# one Latin-1 byte becomes two in UTF-8, so this outgrows the buffer
+page += b'<a href="x/' + b"\xe9" * 1015 + b'.html">latin</a>\n'
+# 1022 bytes, and 1027 once in UTF-8: it fits the buffer, but not a URL
+page += b'<a href="w/' + b"\xe9" * 5 + b"e" * 1010 + b'.html">latin5</a>\n'
+# 1023 and 1024 bytes as written
+page += b'<a href="g/' + b"g" * 1016 + b'.html">1023</a>\n'
+page += b'<a href="h/' + b"h" * 1017 + b'.html">1024</a>\n'
+# a control byte grows to three bytes once escaped, ESC for one
+page += b'<a href="k' + b"\x1b" * 700 + b'.html">control</a>\n'
+# so does a byte of the query that is not ASCII
+page += b'<a href="ok.html?' + b"\xe9" * 1000 + b'">escaped query</a>\n'
+# a query alone keeps the page's path, which makes it too long
+page += b'<a href="?' + b"v" * 1019 + b'">query alone</a>\n'
+page += b'<a href="%s/p.html">deep</a></body></html>\n' % deep.encode()
+with open(os.path.join(root, "index.html"), "wb") as fp:
+    fp.write(page)
+with open(os.path.join(root, "base.html"), "w") as fp:
+    fp.write(
+        '<html><head><base href="/%s/"></head><body>\n'
+        '<a href="%s">with the base</a> <a href="/%s">absolute path</a>\n'
+        "</body></html>\n" % (base, "r" * 400 + ".html", "t" * 1010 + ".html")
+    )
+# a base is not a link, however long
+with open(os.path.join(root, "base2.html"), "w") as fp:
+    fp.write('<html><head><base href="/%s"></head></html>\n' % longbase)
+os.makedirs(os.path.dirname(os.path.join(root, mime)), exist_ok=True)
+with open(os.path.join(root, mime), "w") as fp:
+    fp.write("not a page\n")
+with open(os.path.join(root, "ok.html"), "w") as fp:
+    fp.write("<html>ok</html>\n")
+# a short link that is too long once resolved against this 906-byte path
+os.makedirs(os.path.join(root, deep))
+with open(os.path.join(root, deep, "p.html"), "w") as fp:
+    fp.write('<html><a href="%s.html">resolved</a></html>\n' % ("z" * 130))
+EOF2
+
+local_server_start --root "$root"
+require_httrack
+
+out="${tmpdir}/crawl"
+local_crawl --log "${tmpdir}/log" --events --quiet --timeout=30 -r3 \
+    -O "$out" "${BASEURL}/index.html" '-*fff*' '-mime:application/octet-stream'
+events="${out}/hts-events.jsonl"
+host="127.0.0.1_$SRV_PORT"
+test -s "${out}/${host}/ok.html" || fail "the short link was not mirrored"
+
+# tr: python prints CRLF on Windows
+got=$(
+    "$python" - "$(nativepath "$events")" "$BASEURL" "$cut" "$saved" "$both" \
+        "$abs" "$css" "$query" "$base" "$mime" <<'EOF2' | tr -d '\r'
+import json
+import sys
+
+path, url, cut, saved, both, absolute, css, query, base, mime = sys.argv[1:11]
+with open(path, encoding="utf-8") as fp:
+    lines = [json.loads(line) for line in fp]
+*refused, summary = lines
+names = {
+    cut[:1024]: "cut",
+    url + "/" + saved: "saved",
+    url + "/" + both: "both",
+    url + "/" + mime: "mime",
+    ("http://127.0.0.1/" + absolute)[:1024]: "absolute",
+    css[:1024]: "css",
+    ("ok.html?" + query)[:1024]: "query",
+    "x/" + "�" * 1015 + ".html": "latin",
+    "r" * 400 + ".html": "base",
+    "/" + "t" * 1010 + ".html": "base-absolute",
+    "w/" + "\ufffd" * 5 + "e" * 1010 + ".html": "latin5",
+    "g/" + "g" * 1016 + ".html": "1023",
+    "h/" + "h" * 1017 + ".html": "1024",
+    "k" + "\x1b" * 700 + ".html": "control",
+    "ok.html?" + "\ufffd" * 1000: "escaped-query",
+    "?" + "v" * 1019: "query-alone",
+    "z" * 130 + ".html": "resolved",
+}
+for e in refused:
+    print(names.get(e["url"], e["url"][:60]), e["reason"], e.get("rule", "-"),
+          e.get("referrer", "").rsplit("/", 1)[-1])
+reasons = summary["reasons"]
+print("reasons:", sorted(reasons.items()))
+print("adds up:", summary["refusals"] == sum(reasons.values()))
+print("top:", [(names[t["url"]], t["count"], t["reasons"]) for t in summary["top"]])
+EOF2
+) || fail_dump "events check failed" "$events"
+# The script string and the data URI are no links to fetch, so they are not
+# listed. "both" and "mime" are listed once, for the rule that refused them
+# first.
+test "$got" == "$(
+    sed '/^$/d' <<EOF2
+css too_long - index.html
+cut too_long - index.html
+${saved_line}
+both filter -*fff* index.html
+mime mime -mime:application/octet-stream index.html
+absolute too_long - index.html
+query too_long - index.html
+latin too_long - index.html
+latin5 too_long - index.html
+1023 too_long - index.html
+1024 too_long - index.html
+control too_long - index.html
+escaped-query too_long - index.html
+query-alone too_long - index.html
+base too_long - base.html
+base-absolute too_long - base.html
+resolved too_long - p.html
+reasons: [('filter', 1), ('mime', 1), ('too_long', ${too_long})]
+adds up: True
+top: [('cut', 2, {'too_long': 2})]
+EOF2
+)" || fail_dump "unexpected events: ${got}" "$events"
+echo "too_long OK"

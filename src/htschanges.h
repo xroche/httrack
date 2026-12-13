@@ -84,6 +84,19 @@ void hts_changes_stale(httrackp *opt, const char *save);
 /* Record that the previous mirror's index listed `file`. */
 void hts_changes_previous(httrackp *opt, const char *file);
 
+/* Lend the report the previous mirror's open cache, so a gone file can name
+   its URL. The cache must stay open until the report is written. */
+void hts_changes_previous_cache(httrackp *opt, cache_back *cache);
+
+/* Record that this run refused the URL `adr` `fil`, for the static reason name
+   `reason`. The report keeps it only if the previous mirror holds that URL. */
+void hts_changes_refused(httrackp *opt, const char *adr, const char *fil,
+                         const char *reason);
+
+/* Match each refused URL to the file the previous mirror saved it to, so that
+   file, if gone, says why. Call before the dropped files are listed. */
+void hts_changes_index_refusals(httrackp *opt);
+
 /* Record that this run keeps a mirror index. Without one (the cache is off)
    deletions and first_crawl are undecidable, and the report says so. */
 void hts_changes_indexed(httrackp *opt);

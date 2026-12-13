@@ -34,6 +34,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsopt.h"
 #include "htsstrings.h"
+#include "htsurlport.h"
 
 #include <stddef.h>
 
@@ -70,6 +71,7 @@ typedef enum hts_refusal {
   HTS_REFUSAL_WIZARD,       /* the front end's answer */
   HTS_REFUSAL_CALLBACK,     /* the check_link callback */
   HTS_REFUSAL_MIME,         /* a -mime: rule; the line names it */
+  HTS_REFUSAL_SIZE,         /* the file is over -m, or a size rule refused it */
   HTS_REFUSAL_COUNT
 } hts_refusal;
 
@@ -106,6 +108,17 @@ void hts_events_summary(hts_events *ev, String *line);
    refused. Does nothing without --events. Crawl thread only. */
 void hts_events_refused(httrackp *opt, int found_on, const char *adr,
                         const char *fil, hts_refusal why, const char *rule);
+
+/* Report the refusal of `adr` `fil` to --events and to --changes. Call it from
+   the crawl thread only. */
+void hts_link_refused(httrackp *opt, int found_on, const char *adr,
+                      const char *fil, hts_refusal why, const char *rule);
+
+/* Report the link `link`, found on the page of link `found_on`, as refused,
+   as the page wrote it and cut to HTS_URLMAXSIZE bytes. Does nothing without
+   --events. Crawl thread only. */
+void hts_events_refused_text(httrackp *opt, int found_on, hts_span link,
+                             hts_refusal why);
 
 /* Every refusal this run counted, or -1 without --events. */
 HTS_CHECK_RESULT LLint hts_events_refusals(const httrackp *opt);

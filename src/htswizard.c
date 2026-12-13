@@ -33,6 +33,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htscore.h"
 #include "htswizard.h"
+#include "htschanges.h"
 #include "htsevents.h"
 
 HTS_STATIC_ASSERT(sizeof(HTS_WIZARD_FILTER_SUFFIX) <= HTS_FILTER_SUFFIX_MAX,
@@ -140,7 +141,7 @@ int hts_acceptlink(httrackp *opt, int ptr, const char *adr, const char *fil,
   if (upper_refused && forbidden_url == 1)
     opt->upper_links_refused = HTS_TRUE;
   if (forbidden_url == 1)
-    hts_events_refused(opt, ptr, adr, fil, why, rule);
+    hts_link_refused(opt, ptr, adr, fil, why, rule);
 
   return forbidden_url;
 }
@@ -1092,6 +1093,9 @@ int hts_acceptmime(httrackp * opt, int ptr,
       forbidden_url = test_url;
     }
   }
+  /* This skips hts_link_refused(), because a probe's page can be unknown. */
+  if (forbidden_url == 1)
+    hts_changes_refused(opt, adr, fil, hts_refusal_name(why));
   if (forbidden_url == 1 && opt->events) {
     int found_on = ptr;
 
