@@ -3397,7 +3397,7 @@ class Handler(SimpleHTTPRequestHandler):
     # .html source name sends it through the moved-page path even under -%N0.
     def route_redir_amp(self):
         self.send_response(302, "Found")
-        self.send_header("Location", "amptarget.php?a=1&b=2")
+        self.send_header("Location", "amptarget.php?a=1&b=2#sec")
         self.send_header("Content-Length", "0")
         self.end_headers()
 

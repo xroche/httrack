@@ -45,13 +45,9 @@ Please visit our Website: http://www.httrack.com
 */
 int hts_mirror_check_moved(htsmoduleStruct *str, htsmoduleStructExtended *stre);
 
-/* Returns a "Page has moved" HTML page that sends the reader to url, which is
-   already escaped, allocated with malloct. NULL when out of memory. */
-HTS_OWNED char *hts_moved_page(const char *url);
-
-/* Drop a redirect Location's #fragment in place: a UA anchor, never part of the
-   fetched resource (#204). Every follower of a Location calls it. */
-void url_drop_fragment(char *const url);
+/* Returns a "Page has moved" HTML page that sends the reader to the raw URL
+   url, allocated with malloct. NULL when out of memory. */
+HTS_OWNED char *hts_moved_page_to(const char *url);
 
 /*
   Take the pending request NAME (HTS_ABORT_LOCKNAME or HTS_PAUSE_LOCKNAME) in

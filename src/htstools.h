@@ -69,6 +69,8 @@ HTS_CHECK_RESULT int ident_url_relatif_start(const char *lien,
                                              const char *origin_adr,
                                              const char *origin_fil,
                                              lien_adrfil *const adrfil);
+/* Cut the #fragment off a redirect Location, in place (#204). */
+void url_drop_fragment(char *const url);
 /* Bounded substring search over data that may hold NUL bytes; NULL if absent.
  */
 HTS_CHECK_RESULT const char *hts_memstr(hts_span hay, hts_span needle);

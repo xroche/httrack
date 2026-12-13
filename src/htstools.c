@@ -233,6 +233,12 @@ static int ident_url_resolve(const char *lien, const char *origin_adr,
   return ok;
 }
 
+void url_drop_fragment(char *const url) {
+  char *const frag = strchr(url, '#');
+  if (frag != NULL)
+    *frag = '\0';
+}
+
 int ident_url_relatif(const char *lien, const char *origin_adr,
                       const char *origin_fil, lien_adrfil *const adrfil) {
   return ident_url_resolve(lien, origin_adr, origin_fil, adrfil, HTS_FALSE);

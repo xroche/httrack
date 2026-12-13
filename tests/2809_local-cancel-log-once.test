@@ -1,6 +1,5 @@
 #!/bin/bash
-# A stopped update run logs "File not added due to mirror cancel" for the first
-# link only, then one line counting the rest.
+# A stopped run warns of the first link it refused, then counts the rest.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -33,13 +32,19 @@ index_with 2
 local_crawl "${common[@]}" -O "$out" "${BASEURL}/index.html" ||
     fail "first crawl failed"
 
-# The update finds 38 new links and stops after a few of them.
+# The update finds more new links than -M lets it fetch. -Z logs every refusal.
 index_with 40
-local_crawl "${common[@]}" -O "$out" --update -M10000 \
+local_crawl "${common[@]}" -O "$out" --update -M10000 -Z \
     "${BASEURL}/index.html" || true
 
 log="${out}/hts-log.txt"
-named=$(count_matching_lines 'File not added due to mirror cancel' "$log")
-test "$named" = 1 || fail_dump "expected one named cancel line, got $named" "$log"
-grep -qE '[0-9]+ more file requests not added due to mirror cancel' "$log" ||
-    fail_dump "no count line" "$log"
+msg='File not added due to mirror cancel'
+warned=$(count_matching_lines_regexp "Warning:.*${msg}" "$log")
+test "$warned" = 1 || fail_dump "expected one warning, got $warned" "$log"
+all=$(count_matching_lines "$msg" "$log")
+summary=$(grep -aoE '[0-9]+ more file requests not added due to mirror cancel' \
+    "$log") || fail_dump "no count line" "$log"
+more=${summary%% *}
+if test "$more" -lt 1 || test "$((more + 1))" != "$all"; then
+    fail_dump "count line says '${summary}', but $all links were refused" "$log"
+fi

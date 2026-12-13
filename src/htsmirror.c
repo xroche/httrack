@@ -68,12 +68,6 @@ Please visit our Website: http://www.httrack.com
 // arrays
 #include "htsarrays.h"
 
-void url_drop_fragment(char *const url) {
-  char *const frag = strchr(url, '#');
-  if (frag != NULL)
-    *frag = '\0';
-}
-
 /* The parse path blanks NULs on the way to disk, so a NUL in the copy proves
    no run read links out of it, whatever its type and name claim (#1415). */
 static hts_boolean hts_mirrored_copy_is_binary(const char *save) {
@@ -120,7 +114,8 @@ static hts_boolean hts_link_may_carry_links(httrackp *opt, cache_back *cache,
          is_hypertext_mime__(guessed) && !hts_mirrored_copy_is_binary(save);
 }
 
-char *hts_moved_page(const char *url) {
+/* The moved page for url, already escaped for HTML. */
+static HTS_OWNED char *hts_moved_page(const char *url) {
   const size_t size = 8192;
   char *const page = malloct(size);
 
@@ -138,6 +133,16 @@ char *hts_moved_page(const char *url) {
              " " HTTRACK_AFF_AUTHORS " -->" CRLF "</HTML>" CRLF,
              url, url);
   return page;
+}
+
+char *hts_moved_page_to(const char *url) {
+  char BIGSTK esc[HTS_URLMAXSIZE * 3];
+  char BIGSTK html[HTS_URLMAXSIZE * 3];
+
+  /* keeps a query's '&', which escape_uri() would turn into %26 */
+  escape_check_url(url, esc, sizeof(esc));
+  escape_for_html_print(esc, html, sizeof(html));
+  return hts_moved_page(html);
 }
 
 /*
@@ -313,19 +318,17 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           hts_log_print(opt, LOG_WARNING, "File has moved from %s%s to %s",
                         adr_nologin(opt, heap_adr(opt, ptr)),
                         heap_fil(opt, ptr), url_nologin(opt, mov_url));
+          char *rn;
+          // The scanner rewrites this URL afterwards, to mirror it.
           if (!opt->mimehtml) {
-            /* the scanner reads the page back, so keep the query's '&' */
-            char BIGSTK esc[sizeof(mov_url)];
-            escape_check_url(mov_url, esc, sizeof(esc));
-            escape_for_html_print(esc, mov_url, sizeof(mov_url));
+            rn = hts_moved_page_to(mov_url);
           } else {
             char BIGSTK cid[HTS_URLMAXSIZE * 3];
             make_content_id(moved->adr, moved->fil, HTS_BUF(cid));
             strcpybuff(mov_url, "cid:");
             strcatbuff(mov_url, cid);
+            rn = hts_moved_page(mov_url);
           }
-          // The scanner rewrites this URL afterwards, to mirror it.
-          char *const rn = hts_moved_page(mov_url);
           if (rn != NULL) {
             if (r->adr) {
               freet(r->adr);

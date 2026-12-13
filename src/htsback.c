@@ -2688,7 +2688,6 @@ static hts_boolean back_has_previous_copy(const lien_back *b) {
    because an image or a script cannot follow a stub. */
 static void back_write_moved_page(httrackp *opt, const lien_back *b) {
   char BIGSTK url[HTS_URLMAXSIZE * 2];
-  char BIGSTK esc[HTS_URLMAXSIZE * 2];
   const char *const adr = b->url_adr;
   const char *const aut = strstr(adr, "//");
   const char *const dot = hts_path_ext_dot(b->url_sav, "/");
@@ -2705,10 +2704,7 @@ static void back_write_moved_page(httrackp *opt, const lien_back *b) {
     hts_buf_printf_clip(HTS_BUF(url), "http://%s%s%s",
                         jump_identification_const(adr),
                         b->url_fil[0] != '/' ? "/" : "", b->url_fil);
-  /* keeps '&', unlike escape_uri(): the page is written as is, not parsed */
-  escape_check_url(url, esc, sizeof(esc));
-  escape_for_html_print(esc, url, sizeof(url));
-  page = hts_moved_page(url);
+  page = hts_moved_page_to(url);
   if (page == NULL)
     return;
   /* before the write, so the change report hashes the previous copy */
@@ -5856,13 +5852,12 @@ void back_mark_stopped(const httrackp *opt, htsblk *r) {
   htsblk_failf(r, "%s", back_stop_msg(opt));
 }
 
-/* Log the first link refused after a stop; back_delete_all() counts the rest.
- */
+/* Warn of the first link refused after a stop; back_delete_all() counts all. */
 static void back_note_cancel_refusal(httrackp *opt, struct_back *sback,
                                      const char *adr, const char *fil) {
-  if (sback->cancel_refused++ == 0)
-    hts_log_print(opt, LOG_WARNING, "File not added due to mirror cancel: %s%s",
-                  adr_nologin(opt, adr), fil);
+  hts_log_print(opt, sback->cancel_refused++ == 0 ? LOG_WARNING : LOG_DEBUG,
+                "File not added due to mirror cancel: %s%s",
+                adr_nologin(opt, adr), fil);
 }
 
 /* Fail slot p, not yet started, because the run is stopping. */
