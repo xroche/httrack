@@ -1747,6 +1747,9 @@ static int st_hasfeature(httrackp *opt, int argc, char **argv) {
   ST_FAIL_IF(err,
              hts_has_feature("zstd") != (HTS_USEZSTD ? HTS_TRUE : HTS_FALSE));
   ST_FAIL_IF(err, hts_has_feature("mptcp") != hts_mptcp_available());
+  ST_FAIL_IF(err, !hts_has_feature("bundle-headers") ||
+                      !hts_has_feature("Bundle-Headers") ||
+                      hts_has_feature("bundle"));
   ST_FAIL_IF(err, (strstr(avail, "-nossl") != NULL) == hts_has_feature("tls"));
   ST_FAIL_IF(err, (strstr(avail, "-noV6") != NULL) == hts_has_feature("ipv6"));
   ST_FAIL_IF(err, hts_has_feature(NULL) || hts_has_feature("") ||
