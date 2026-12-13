@@ -299,6 +299,27 @@ wait_until_still_running() { # wait_until_still_running CONDITION MESSAGE PID
     fail "$msg"
 }
 
+# Run httrack ARGS in the background, send SIG once the server holds the
+# request (MARK is written), then let the server answer (RELEASE). Sets
+# held_rc to httrack's exit status. crawlpid names it meanwhile, for cleanup.
+# shellcheck disable=SC2034 # held_rc is set here for the caller
+stop_while_held() { # stop_while_held SIG MARK RELEASE LOG ARGS...
+    local sig=$1 mark=$2 release=$3 log=$4
+    shift 4
+    rm -f "$mark" "$release"
+    httrack "$@" >"$log" 2>&1 &
+    crawlpid=$!
+    wait_until_still_running "test -s '$mark'" \
+        "the server never got the request" "$crawlpid"
+    kill "-${sig}" "$crawlpid"
+    wait_until_still_running "grep -qE 'Exit requested|Finishing pending' '$log'" \
+        "SIG${sig} never reached httrack" "$crawlpid"
+    : >"$release"
+    held_rc=0
+    wait_bounded "$crawlpid" 30 || held_rc=$?
+    crawlpid=
+}
+
 # Wait for mirrorverdict's first stop, then check the transfer outlives it, so
 # the second stop is the one that cuts.
 await_first_stop() { # await_first_stop PID REPLYFILE
