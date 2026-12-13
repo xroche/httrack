@@ -190,7 +190,7 @@ static int ident_url_resolve(const char *lien, const char *origin_adr,
                 // resolve the ../ segments
                 fil_simplifie(adrfil->fil);
               } else
-                ok = -1;        // erreur
+                ok = -1; // the length check above makes this unreachable
             } else {
               ok = HTS_URL_TOO_LONG;
             }

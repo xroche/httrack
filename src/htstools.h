@@ -62,7 +62,7 @@ typedef struct lien_adrfilsave lien_adrfilsave;
 enum {
   HTS_URL_ERROR = -1,       /* not a URL it can resolve */
   HTS_URL_UNSUPPORTED = -2, /* a protocol this build lacks */
-  HTS_URL_TOO_LONG = -3     /* longer than HTS_URLMAXSIZE once resolved */
+  HTS_URL_TOO_LONG = -3 /* longer than HTS_URLMAXSIZE, as written or resolved */
 };
 
 /* Resolve a link found on page origin_adr/origin_fil into adrfil. Returns 0,
