@@ -66,6 +66,7 @@ Please visit our Website: http://www.httrack.com
 
 // arrays
 #include "htsarrays.h"
+#include "htsevents.h"
 
 /* Room a later stage still needs inside lien[]: a scheme it may prepend
    ("http://") plus a ".class" it may append, and the NUL. */
@@ -1174,10 +1175,11 @@ void maxlinks_give_up(httrackp *opt, volatile int *exit_xh) {
 }
 
 /* Decode the escapes and entities of a link, convert its path to UTF-8 and
-   re-escape its query. Sets *stre->error_ when the link no longer fits. */
-static void decode_link_escapes(htsmoduleStruct *str,
-                                htsmoduleStructExtended *stre, hts_buf link,
-                                hts_buf catbuff) {
+   re-escape its query. Sets *stre->error_ and returns HTS_TRUE when the link
+   no longer fits. */
+static hts_boolean decode_link_escapes(htsmoduleStruct *str,
+                                       htsmoduleStructExtended *stre,
+                                       hts_buf link, hts_buf catbuff) {
   httrackp *const opt = (httrackp *) str->opt;
   char *const lien = link.p;
 
@@ -1186,6 +1188,7 @@ static void decode_link_escapes(htsmoduleStruct *str,
   const char *const charset = page_charset(str, &declared);
   const int hasCharset = charset != NULL;
   char BIGSTK query[HTS_URLMAXSIZE * 2];
+  hts_boolean too_long = HTS_FALSE;
 
   // cut query string
   {
@@ -1214,6 +1217,7 @@ static void decode_link_escapes(htsmoduleStruct *str,
       hts_buf_cpy(link, tempo);
     } else {
       *stre->error_ = 1;
+      too_long = HTS_TRUE;
       hts_log_print(opt, LOG_DEBUG,
                     "link rejected (control bytes do not fit) %s",
                     url_nologin(opt, lien));
@@ -1237,6 +1241,7 @@ static void decode_link_escapes(htsmoduleStruct *str,
         hts_buf_cpy(link, s);
       } else {
         *stre->error_ = 1;
+        too_long = HTS_TRUE;
         hts_log_print(opt, LOG_WARNING,
                       "Link is too long after charset conversion: %s",
                       url_nologin(opt, lien));
@@ -1290,23 +1295,27 @@ static void decode_link_escapes(htsmoduleStruct *str,
     if (used >= cap ||
         append_escape_check_url(query, hts_buf_at(lien, cap)) >= cap - used) {
       *stre->error_ = 1;
+      too_long = HTS_TRUE;
       hts_log_print(opt, LOG_DEBUG, "link rejected (query does not fit) %s",
                     url_nologin(opt, lien));
     }
   }
+  return too_long;
 }
 
 /* Store a base or codebase link, or prefix another link with the base that
-   applies. */
-static void resolve_link_base(htsmoduleStruct *str,
-                              htsmoduleStructExtended *stre, hts_buf link,
-                              hts_link_role p_type, hts_boolean p_xmlbase) {
+   applies. Returns HTS_TRUE when it drops the link for its length. */
+static hts_boolean resolve_link_base(htsmoduleStruct *str,
+                                     htsmoduleStructExtended *stre,
+                                     hts_buf link, hts_link_role p_type,
+                                     hts_boolean p_xmlbase) {
   httrackp *const opt = (httrackp *) str->opt;
   const int ptr = *str->ptr_;
   htsblk *const r = stre->r_;
   char *const codebase = stre->codebase;
   char *const base = stre->base;
   char *const lien = link.p;
+  hts_boolean too_long = HTS_FALSE;
 
   hts_log_print(opt, LOG_DEBUG, "position link check %s",
                 url_nologin(opt, lien));
@@ -1349,7 +1358,8 @@ static void resolve_link_base(htsmoduleStruct *str,
         *stre->error_ = 1;
       } else if (strlen(af2.adr) + strlen(af2.fil) >=
                  link.size - HTS_LINK_TAIL_ROOM - sizeof("http:///")) {
-        /* the rebuild below is unbounded in the two of them */
+        /* The rebuild below is unbounded in the two of them. This sets no
+           too_long, because a base is never reported. */
         *stre->error_ = 1;
         hts_log_print(opt, LOG_WARNING, "Link is too long once resolved: %s",
                       url_nologin(opt, lien));
@@ -1436,6 +1446,7 @@ static void resolve_link_base(htsmoduleStruct *str,
             }
           } else {
             *stre->error_ = 1;
+            too_long = HTS_TRUE;
             hts_log_print(opt, LOG_ERROR, "Link %s too long with base href",
                           url_nologin(opt, lien));
           }
@@ -1458,6 +1469,7 @@ static void resolve_link_base(htsmoduleStruct *str,
                             url_nologin(opt, lien));
             } else {
               *stre->error_ = 1;
+              too_long = HTS_TRUE;
               hts_log_print(opt, LOG_ERROR, "Link %s too long with base href",
                             url_nologin(opt, lien));
             }
@@ -1466,6 +1478,7 @@ static void resolve_link_base(htsmoduleStruct *str,
       }
     }
   }
+  return too_long;
 }
 
 /* Write the index.html entry of the page, under its title if it has one. */
@@ -3122,6 +3135,10 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
                const int meme_adresse) {
   /* Security check */
   if (strlen(afs->save) >= HTS_URLMAXSIZE) {
+    /* a refused link is already reported */
+    if (forbidden_url != 1)
+      hts_link_refused(opt, ptr, afs->af.adr, afs->af.fil, HTS_REFUSAL_TOO_LONG,
+                       NULL);
     afs->af.adr[0] = '\0';
     hts_log_print(opt, LOG_WARNING, "Link is too long: %s", afs->save);
   }
@@ -3250,6 +3267,30 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
   return HTS_TRUE;
 }
 
+/* Could `link` name a page to fetch: no scheme, or http, https or ftp? */
+static hts_boolean link_may_be_fetched(hts_span link) {
+  size_t i = 0;
+
+  while (i < link.len &&
+         (hts_isalnum((unsigned char) link.p[i]) || link.p[i] == '+' ||
+          link.p[i] == '-' || link.p[i] == '.'))
+    i++;
+  if (i == 0 || i == link.len || link.p[i] != ':')
+    return HTS_TRUE;
+  return hts_span_starts_with_ci(link, hts_span_of("http:")) ||
+         hts_span_starts_with_ci(link, hts_span_of("https:")) ||
+         hts_span_starts_with_ci(link, hts_span_of("ftp:"));
+}
+
+/* Report a link dropped for its length, unless it is a base or script data. */
+static void report_too_long(httrackp *opt, const parse_state *ps,
+                            const parse_link *lk, int ptr, hts_span written) {
+  if (!link_role_is_base(lk->p_type) &&
+      (!ps->script.inscript || ps->script.incss) &&
+      link_may_be_fetched(written))
+    hts_events_refused_text(opt, ptr, written, HTS_REFUSAL_TOO_LONG);
+}
+
 /* What capture_link() asks its caller to do next. */
 typedef enum {
   CAPTURE_LINK_DONE, // link handled or skipped
@@ -3278,6 +3319,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
   hts_boolean not_url = HTS_FALSE;
   hts_boolean gen_cut = HTS_FALSE; /* stopped at a write string's end */
   hts_boolean escaped_slash = HTS_FALSE; /* stopped at a script's \/ */
+  hts_boolean too_long = HTS_FALSE;
 
   /* srcset: skip leading whitespace/commas before each candidate;
      the skipped bytes flush verbatim below */
@@ -3303,8 +3345,10 @@ capture_link(parse_state *const ps, const parse_link *const lk,
       if (*eadr == '\0') // end of the parsed buffer
         ok = 0;
       // too long: HTS_URLMAXSIZE more is kept for the path
-      if (eadr - ps->html > HTS_URLMAXSIZE)
+      if (eadr - ps->html > HTS_URLMAXSIZE) {
         ok = -1; // ne pas traiter ce lien
+        too_long = HTS_TRUE;
+      }
 
       /* A written value ends with its string. A quote the string never
          closes is a value built by later code: leave it as is. */
@@ -3375,6 +3419,9 @@ capture_link(parse_state *const ps, const parse_link *const lk,
       eadr++;
     } while (ok == 1);
 
+    if (too_long)
+      report_too_long(opt, ps, lk, ptr, hts_span_at(ps->html, HTS_URLMAXSIZE));
+
     // a prefix of an escaped URL such as "https:\/\/host\/a.png": keep it
     if (escaped_slash)
       ok = -1;
@@ -3412,12 +3459,14 @@ capture_link(parse_state *const ps, const parse_link *const lk,
   if (ok == 0 && !not_url) { // test a link
     char BIGSTK lien[HTS_URLMAXSIZE * 2];
     int meme_adresse = 0; // 0 par défaut pour primary
+    const hts_span written = hts_span_at(ps->html, eadr - ps->html - 1);
 
     // an over-long link is left empty
-    if (hts_buf_put_span(HTS_BUF_N(lien, HTS_URLMAXSIZE),
-                         hts_span_at(ps->html, eadr - ps->html - 1))) {
+    if (hts_buf_put_span(HTS_BUF_N(lien, HTS_URLMAXSIZE), written)) {
       while (hts_striplastchar(lien, ' ')) {
       }
+    } else {
+      report_too_long(opt, ps, lk, ptr, written);
     }
 
     // ------------------------------------------------------
@@ -3482,7 +3531,8 @@ capture_link(parse_state *const ps, const parse_link *const lk,
         }
       }
 
-      decode_link_escapes(str, stre, HTS_BUF(lien), catbuff);
+      if (decode_link_escapes(str, stre, HTS_BUF(lien), catbuff))
+        report_too_long(opt, ps, lk, ptr, written);
 
       // convertir les éventuels \ en des / pour éviter des problèmes de
       // reconnaissance!
@@ -3536,9 +3586,9 @@ capture_link(parse_state *const ps, const parse_link *const lk,
             strcatbuff(lien, ".class");
         }
       }
-      if (!*stre->error_) {
-        resolve_link_base(str, stre, HTS_BUF(lien), lk->p_type, lk->p_xmlbase);
-      }
+      if (!*stre->error_ && resolve_link_base(str, stre, HTS_BUF(lien),
+                                              lk->p_type, lk->p_xmlbase))
+        report_too_long(opt, ps, lk, ptr, written);
       // transformer lien quelconque (http, relatif, etc) en une adresse
       // et un chemin+fichier (adr,fil)
       if (!*stre->error_) {
@@ -3554,7 +3604,10 @@ capture_link(parse_state *const ps, const parse_link *const lk,
                  lien, heap_relative_adr(opt, ptr, from_parent),
                  heap_relative_fil(opt, ptr, from_parent), &afs.af)) < 0) {
           afs.af.adr[0] = '\0'; // erreur
-          if (reponse == -2) {
+          if (reponse == HTS_URL_TOO_LONG) {
+            report_too_long(opt, ps, lk, ptr, written);
+          }
+          if (reponse == HTS_URL_UNSUPPORTED) {
             hts_log_print(opt, LOG_WARNING,
                           "Link %s not caught (protocol not "
                           "supported by this build)",

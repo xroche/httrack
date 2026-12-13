@@ -60,6 +60,7 @@ Please visit our Website: http://www.httrack.com
 // parser
 #include "htsparse.h"
 #include "htsmirror.h"
+#include "htsbundle.h"
 #include "htssinglefile.h"
 #include "htsback.h"
 #include "htsfetch.h"
@@ -67,14 +68,6 @@ Please visit our Website: http://www.httrack.com
 
 // arrays
 #include "htsarrays.h"
-
-/* Drop a redirect Location's #fragment: a UA anchor, never part of the fetched
- * resource (#204). */
-static void url_drop_fragment(char *const url) {
-  char *const frag = strchr(url, '#');
-  if (frag != NULL)
-    *frag = '\0';
-}
 
 /* The parse path blanks NULs on the way to disk, so a NUL in the copy proves
    no run read links out of it, whatever its type and name claim (#1415). */
@@ -122,7 +115,8 @@ static hts_boolean hts_link_may_carry_links(httrackp *opt, cache_back *cache,
          is_hypertext_mime__(guessed) && !hts_mirrored_copy_is_binary(save);
 }
 
-char *hts_moved_page(const char *url) {
+/* The moved page for url, which the caller has already escaped for HTML. */
+static HTS_OWNED char *hts_moved_page(const char *url) {
   const size_t size = 8192;
   char *const page = malloct(size);
 
@@ -140,6 +134,16 @@ char *hts_moved_page(const char *url) {
              " " HTTRACK_AFF_AUTHORS " -->" CRLF "</HTML>" CRLF,
              url, url);
   return page;
+}
+
+char *hts_moved_page_to(const char *url) {
+  char BIGSTK esc[HTS_URLMAXSIZE * 3];
+  char BIGSTK html[HTS_URLMAXSIZE * 3];
+
+  /* keeps a query's '&', which escape_uri() would turn into %26 */
+  escape_check_url(url, esc, sizeof(esc));
+  escape_for_html_print(esc, html, sizeof(html));
+  return hts_moved_page(html);
 }
 
 /*
@@ -316,16 +320,17 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           hts_log_print(opt, LOG_WARNING, "File has moved from %s%s to %s",
                         adr_nologin(opt, heap_adr(opt, ptr)),
                         heap_fil(opt, ptr), url_nologin(opt, mov_url));
+          char *rn;
+          // The scanner rewrites this URL afterwards, to mirror it.
           if (!opt->mimehtml) {
-            inplace_escape_uri(HTS_SIZED(mov_url));
+            rn = hts_moved_page_to(mov_url);
           } else {
             char BIGSTK cid[HTS_URLMAXSIZE * 3];
             make_content_id(moved->adr, moved->fil, HTS_BUF(cid));
             strcpybuff(mov_url, "cid:");
             strcatbuff(mov_url, cid);
+            rn = hts_moved_page(mov_url);
           }
-          // The scanner rewrites this URL afterwards, to mirror it.
-          char *const rn = hts_moved_page(mov_url);
           if (rn != NULL) {
             if (r->adr) {
               freet(r->adr);
@@ -473,11 +478,13 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
          server cannot loop (#1052). */
       const hts_boolean restart_whole =
           r->refetch_wholefile && !heap_at(opt, ptr)->refetch_whole;
+      /* The challenge hook paused the crawl, so the fetch on resume is free. */
+      const hts_boolean hook_paused = r->statuscode == STATUSCODE_CHALLENGE;
 
       if (strcmp(heap_at(opt, ptr)->fil, "/primary") !=
           0) { // no primary (internal page 0)
-        // give up: no free restart left, and no budget (or nothing to retry)
-        if (!restart_whole &&
+        // give up: not free, and no budget (or nothing to retry)
+        if (!restart_whole && !hook_paused &&
             ((heap_at(opt, ptr)->retry <= 0) || (!can_retry))) {
           if ((opt->retry > 0) && (can_retry)) {
             hts_log_print(
@@ -564,7 +571,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             opt->links_unqueued = HTS_TRUE;
           }
 
-        } else { // retry, or a refused-resume restart
+        } else { // retry, refused-resume restart, or hook pause
           /* The gate is global, so the links already queued wait too rather
              than each earning its own 429 */
           if (r->retry_after >= 0) {
@@ -580,7 +587,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                 adr_nologin(opt,
                             heap_at(opt, heap_at(opt, ptr)->precedent)->adr),
                 heap_at(opt, heap_at(opt, ptr)->precedent)->fil);
-          } else {
+          } else if (!hook_paused) { // the hook pause logged already
             hts_log_print(
                 opt, LOG_NOTICE,
                 "Retry after error %d (%s) at link %s%s (from %s%s)",
@@ -598,8 +605,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             heap_top(opt)->depth = heap_at(opt, ptr)->depth;
             heap_top(opt)->pass2 =
                 hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
-            heap_top(opt)->retry = restart_whole ? heap_at(opt, ptr)->retry
-                                                 : heap_at(opt, ptr)->retry - 1;
+            heap_top(opt)->retry = restart_whole || hook_paused
+                                       ? heap_at(opt, ptr)->retry
+                                       : heap_at(opt, ptr)->retry - 1;
             heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
             heap_top(opt)->premier = heap_at(opt, ptr)->premier;
             heap_top(opt)->precedent = heap_at(opt, ptr)->precedent;
@@ -833,6 +841,7 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
     hts_addurl_free(addurl);
   }
   hts_apply_live_filters(opt, sback, ptr);
+  hts_live_login_apply(opt);
   if (hts_must_wait_socket(opt, sback)) {
     // slot of the current link
     int b = back_index(opt, sback, heap_adr(opt, ptr), heap_fil(opt, ptr),
@@ -845,6 +854,7 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
       opt->state._hts_in_html_parsing = 6;
       /* a rule sent during a pause applies now, not on resume */
       hts_apply_live_filters(opt, sback, ptr);
+      hts_live_login_apply(opt);
       back_wait(sback, opt, cache, HTS_STAT.stat_timestart);
       /* time limit (-E) exceeded: stop waiting for a socket (#481) */
       if (!back_checkmirror(opt))
@@ -866,6 +876,8 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
       if (hts_must_wait_socket(opt, sback))
         Sleep(100);
     }
+    /* a cookie queued just before the resume goes with the held requests */
+    hts_live_login_apply(opt);
     opt->state._hts_in_html_parsing = prev;
   }
   return;
@@ -1418,6 +1430,16 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
           lien_back delayed_back;
 
           back_copy_static(&back[b], &delayed_back);
+
+          /* The hook paused on a challenge, whose MIME type must not name
+             the file: ask again once resumed. */
+          if (back[b].r.statuscode == STATUSCODE_CHALLENGE) {
+            back_maydelete(opt, cache, sback, b);
+            b = -1;
+            loops--; /* a pause is not a redirect hop */
+            continue_loop = 1;
+            continue;
+          }
 
           /* Error */
           if (HTTP_IS_ERROR(back[b].r.statuscode)) {

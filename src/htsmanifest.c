@@ -349,15 +349,17 @@ static void set_location(hts_manifest_entry *e, const char *location,
                          const char *adr, const char *fil,
                          manifest_strings *str) {
   lien_adrfil BIGSTK af;
+  char BIGSTK target[HTS_URLMAXSIZE * 2];
 
   if (location == NULL)
     return;
-  if (ident_url_relatif(location, adr, fil, &af) >= 0) {
+  strclipbuff(target, sizeof(target), location);
+  url_drop_fragment(target);
+  if (ident_url_relatif(target, adr, fil, &af) >= 0)
     hts_link_url_nologin(af.adr, af.fil, HTS_BUF(str->location));
-    e->location = str->location;
-  } else {
-    e->location = location;
-  }
+  else
+    strcpybuff(str->location, target);
+  e->location = str->location;
 }
 
 /* Return the link of index `i`, or NULL when it has no URL. */

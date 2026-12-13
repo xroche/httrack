@@ -173,6 +173,7 @@ typedef struct hts_slot_strings {
   String user_agent;
   String accept;
   String lang_iso;
+  String headers; /* a login bundle's, see hts_bundle_identity() */
 } hts_slot_strings;
 
 /* Point req's user agent, accept and language at copies kept in dst, and set
@@ -204,6 +205,8 @@ struct struct_back {
   hts_slot_strings *strings; /**< per-slot request strings, count+1 entries */
   hts_boolean bot_challenge_noted; /**< the bot-protection note is already in
                                         this mirror's log (#1732) */
+  int cancel_refused;       /**< links back_add() refused after a stop; only the
+                                 first is logged by name */
   TStamp retry_after_until; /**< Retry-After: no new launch before this local
                                  ms timestamp; 0 holds nothing */
   uint64_t *busy; /**< one bit per slot, set for every slot not STATUS_FREE

@@ -160,7 +160,9 @@ typedef enum BackStatusCode {
   STATUSCODE_TEST_OK = -10,      /**< --test found the link alive */
   STATUSCODE_EXCLUDED = -11,     /**< a -mime: filter refused the type */
   STATUSCODE_IO_FATAL = -12,     /**< a write failed, and the mirror stops */
-  STATUSCODE_IO_ERROR = -13      /**< a write failed, but the mirror goes on */
+  STATUSCODE_IO_ERROR = -13,     /**< a write failed, but the mirror goes on */
+  STATUSCODE_CHALLENGE = -14     /**< the challenge hook paused the crawl, and
+                                      the link is fetched again on resume */
 } BackStatusCode;
 
 /** Is code one of the two write-error classes? r.size counts bytes read, so it

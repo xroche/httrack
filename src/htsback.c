@@ -254,6 +254,8 @@ static void back_stop_slot(httrackp *opt, struct_back *sback, int p);
 static hts_boolean back_ftp_handed_back(const lien_back *back);
 static void back_ftp_reap(httrackp *opt, cache_back *cache, struct_back *sback,
                           int i);
+static void back_note_cancel_refusal(httrackp *opt, struct_back *sback,
+                                     const char *adr, const char *fil);
 
 static void back_move(lien_back *src, lien_back *dst);
 static void back_connxfr(htsblk *src, htsblk *dst);
@@ -427,6 +429,7 @@ void hts_slot_strings_free(hts_slot_strings *s) {
   StringFree(s->user_agent);
   StringFree(s->accept);
   StringFree(s->lang_iso);
+  StringFree(s->headers);
 }
 
 void back_free(struct_back ** sback) {
@@ -557,6 +560,11 @@ void back_delete_all(httrackp * opt, cache_back * cache, struct_back * sback) {
   if (sback != NULL) {
     int i;
 
+    if (sback->cancel_refused > 1)
+      hts_log_print(opt, LOG_WARNING,
+                    "%d more file requests not added due to mirror cancel",
+                    sback->cancel_refused - 1);
+    sback->cancel_refused = 0;
     /* An FTP worker writes through its slot until it returns, so nothing here
        may wipe or free one under it. */
     ftp_stop_workers();
@@ -1060,6 +1068,35 @@ void back_refetch_backup(httrackp *opt, lien_back *const back) {
       back->tmpfile = NULL;
     }
   }
+}
+
+static const char *const login_page_names[] = {HTS_SPAN_WORDS(
+    "login", "log-in", "logon", "signin", "sign-in", "sign_in", "wp-login")};
+
+hts_boolean back_is_bot_challenge(const htsblk *r) {
+  return statuscode_is_http(r->statuscode) && HTTP_IS_ERROR(r->statuscode) &&
+         http_headers_have_field(r->headers, "cf-mitigated");
+}
+
+hts_boolean back_location_is_login(hts_span location) {
+  const size_t scheme = hts_span_find_any(location, ":/?#");
+  hts_span rest, path, seg;
+
+  if (scheme < location.len && location.p[scheme] == ':')
+    location = hts_span_skip(location, scheme + 1);
+  if (hts_span_starts_with(location, hts_span_of("//"))) {
+    location = hts_span_skip(location, 2);
+    (void) hts_span_take_until(&location, "/?#");
+  }
+  rest = location;
+  path = hts_span_take_until(&rest, "?#");
+  while (hts_span_next_in(&path, '/', &seg)) {
+    const hts_span name = hts_span_at(seg.p, hts_span_find(seg, '.'));
+
+    if (hts_span_index_ci(name, login_page_names) >= 0)
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
 }
 
 hts_boolean back_transfer_failed(const int statuscode) {
@@ -2745,7 +2782,6 @@ static hts_boolean back_has_previous_copy(const lien_back *b) {
    because an image or a script cannot follow a stub. */
 static void back_write_moved_page(httrackp *opt, const lien_back *b) {
   char BIGSTK url[HTS_URLMAXSIZE * 2];
-  char BIGSTK esc[HTS_URLMAXSIZE * 2];
   const char *const adr = b->url_adr;
   const char *const aut = strstr(adr, "//");
   const char *const dot = hts_path_ext_dot(b->url_sav, "/");
@@ -2762,10 +2798,7 @@ static void back_write_moved_page(httrackp *opt, const lien_back *b) {
     hts_buf_printf_clip(HTS_BUF(url), "http://%s%s%s",
                         jump_identification_const(adr),
                         b->url_fil[0] != '/' ? "/" : "", b->url_fil);
-  /* keeps '&', unlike escape_uri(): the page is written as is, not parsed */
-  escape_check_url(url, esc, sizeof(esc));
-  escape_for_html_print(esc, url, sizeof(url));
-  page = hts_moved_page(url);
+  page = hts_moved_page_to(url);
   if (page == NULL)
     return;
   /* before the write, so the change report hashes the previous copy */
@@ -3187,9 +3220,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
     /* For update mode: second check after cache lookup not to lose all previous cache data ! */
     if (hts_load_acquire_int(&opt->state.stop) && !opt->is_update) {
       back_stop_slot(opt, sback, p);
-      hts_log_print(opt, LOG_WARNING,
-                    "File not added due to mirror cancel: %s%s",
-                    adr_nologin(opt, adr), fil);
+      back_note_cancel_refusal(opt, sback, adr, fil);
       return 0;
     }
     // test "fast header" cache ; that is, tests we did that lead to 3XX/4XX/5XX response codes
@@ -3534,9 +3565,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
     /* Stop requested - abort backing */
     if (hts_load_acquire_int(&opt->state.stop)) {
       back_stop_slot(opt, sback, p);
-      hts_log_print(opt, LOG_WARNING,
-                    "File not added due to mirror cancel: %s%s",
-                    adr_nologin(opt, adr), fil);
+      back_note_cancel_refusal(opt, sback, adr, fil);
       return 0;
     }
 
@@ -3572,7 +3601,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
       back[p].r.req.from = StringBuff(opt->from);
       back[p].r.req.headers = StringBuff(opt->headers);
       /* a login bundle's site gets the bundle's UA and headers */
-      hts_bundle_identity(opt, adr, &back[p].r.req);
+      hts_bundle_identity(opt, adr, &sback->strings[p], &back[p].r.req);
       // et http11
       back[p].r.req.http11 = back[p].http11;
       back[p].r.req.nocompression = opt->nocompression;
@@ -5464,6 +5493,40 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
   }
 }
 
+/* Ask the challenge hook about slot i when its answer is a bot challenge or
+   a redirect. HTS_TRUE when the hook paused the crawl, which closes the slot
+   for a retry on resume. */
+static hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
+                                       hts_boolean bot) {
+  lien_back *const back = &sback->lnk[i];
+  const int code = back->r.statuscode;
+  const char *const location = back->r.location != NULL ? back->r.location : "";
+  char url[HTS_URLMAXSIZE * 2];
+  hts_challenge challenge;
+
+  if (!HAS_CALLBACK(opt, challenge) || (!bot && !HTTP_IS_REDIRECT(code)))
+    return HTS_FALSE;
+  hts_link_url_nologin(back->url_adr, back->url_fil, HTS_BUF(url));
+  challenge.url = url;
+  challenge.status = code;
+  challenge.reason = bot ? HTS_CHALLENGE_BOT : HTS_CHALLENGE_REDIRECT;
+  challenge.location = location;
+  challenge.looks_like_login =
+      !bot && back_location_is_login(hts_span_of(location)) &&
+      !back_location_is_login(hts_span_of(back->url_fil));
+  if (RUN_CALLBACK1(opt, challenge, &challenge) != HTS_CHALLENGE_PAUSE)
+    return HTS_FALSE;
+  hts_log_print(opt, LOG_NOTICE,
+                "Crawl paused on a %s at %s%s, which is fetched again on "
+                "resume",
+                bot ? "bot challenge" : "redirect",
+                adr_nologin(opt, back->url_adr), back->url_fil);
+  (void) hts_setpause(opt, 1);
+  back_slot_close_fail(opt, sback, i, STATUSCODE_CHALLENGE,
+                       "Challenge, fetched again on resume");
+  return HTS_TRUE;
+}
+
 /* Parse the response headers once they are complete. Return HTS_FALSE
    on a Status 100, whose headers are followed by the real ones. */
 static hts_boolean back_wait_headers(httrackp *opt, cache_back *cache,
@@ -5524,9 +5587,10 @@ static hts_boolean back_wait_headers(httrackp *opt, cache_back *cache,
       if (StringNotEmpty(opt->warc_file))
         warc_stash_response(&back[i].r, back[i].r.headers);
 
+      const hts_boolean bot = back_is_bot_challenge(&back[i].r);
+
       /* Say a bot challenge caused the 4xx (#1732). */
-      if (!sback->bot_challenge_noted && HTTP_IS_ERROR(back[i].r.statuscode) &&
-          http_headers_have_field(back[i].r.headers, "cf-mitigated")) {
+      if (!sback->bot_challenge_noted && bot) {
         sback->bot_challenge_noted = HTS_TRUE;
         hts_log_print(opt, LOG_WARNING,
                       "Bot protection challenge at %s%s: the "
@@ -5540,6 +5604,9 @@ static hts_boolean back_wait_headers(httrackp *opt, cache_back *cache,
                       "clearance expires, and is tied to that "
                       "browser's address and User-Agent.");
       }
+
+      if (back_wait_challenge(opt, sback, i, bot))
+        return HTS_TRUE;
 
       /*
          Status code and header-response hacks
@@ -6016,6 +6083,15 @@ void back_mark_stopped(const httrackp *opt, htsblk *r, hts_fetch_end *end) {
   htsblk_failf(r, "%s", back_stop_msg(opt));
   if (end != NULL)
     end->stop_reason = back_stop_reason(opt);
+}
+
+/* This warns for the first refused link, and back_delete_all() counts the
+   others. */
+static void back_note_cancel_refusal(httrackp *opt, struct_back *sback,
+                                     const char *adr, const char *fil) {
+  hts_log_print(opt, sback->cancel_refused++ == 0 ? LOG_WARNING : LOG_DEBUG,
+                "File not added due to mirror cancel: %s%s",
+                adr_nologin(opt, adr), fil);
 }
 
 /* Fail slot p, not yet started, because the run is stopping. */

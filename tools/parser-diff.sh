@@ -7,7 +7,9 @@
 #   - hts-changes.json, sorted because adjacent fetches race.
 #   - hts-log.txt, the only record of a scanned but filtered link.
 #
-# hts-cache is dropped because it stores mtimes.
+# hts-cache is dropped because it stores mtimes, and hts-run.json because it
+# holds the clock. A binary that knows --events runs with it, so the event code
+# runs too. Its hts-events.jsonl is dropped, because the baseline may lack it.
 
 set -euo pipefail
 
@@ -75,7 +77,7 @@ command -v python3 >/dev/null || die "python3 is needed to serve the corpus"
 # Two floors, because httrack exits 0 having fetched nothing and two empty
 # mirrors agree. The corpus count only ever grows, so a lost corpus file cannot
 # shrink the mirror floor with it.
-min_corpus=133
+min_corpus=206
 corpus_files=$(find "$corpus" -type f | wc -l)
 [ "$corpus_files" -ge "$min_corpus" ] ||
     die "the corpus at $corpus holds $corpus_files files, under its own $min_corpus"
@@ -192,7 +194,7 @@ expand_corpus() {
 }
 
 # Every leg's name. leg_opts below gives the options each one adds.
-legs="default K K3 K4 x P0 Z M footer N update continue"
+legs="default K K3 K4 x P0 Z M footer N N0 update continue"
 
 # Set leg_args to the options leg $1 adds to the default crawl.
 leg_opts() {
@@ -207,6 +209,8 @@ leg_opts() {
     # between runs or between the two builds.
     footer) leg_args=(-%F '<!-- {url} {addr} {path} {mime} {charset} {status} {size} -->') ;;
     N) leg_args=(-N '%h%p/%n-%t-%N') ;;
+    # Probes each link of unknown type before its parent is saved.
+    N0) leg_args=(-%N0) ;;
     # Crawled with no extra option, then updated, and for continue also
     # continued, in place. Each run rewrites the log, so each needs its own leg.
     update | continue) leg_args=() ;;
@@ -220,15 +224,18 @@ run_httrack() {
     local bin=$1 dir=$2 leg=$3 log=$4
     shift 4
     leg_opts "$leg"
-    # shellcheck disable=SC2086 # sitemap_args is a deliberate split
+    # shellcheck disable=SC2086 # sitemap_args and events_arg are deliberate splits
     (cd "$dir" && "$bin" "$base_url$entry" -O . -q -%F '' --changes \
-        $sitemap_args ${leg_args[@]+"${leg_args[@]}"} "$@") >>"$log" 2>&1
+        $events_arg $sitemap_args ${leg_args[@]+"${leg_args[@]}"} "$@") >>"$log" 2>&1
 }
 
 # Crawl the running server into $workdir/mirror-$2-<leg> with the binary $1,
 # one leg per background job. Reads base_url, entry and sitemap_args.
 crawl() {
-    local bin=$1 name=$2 leg dir log pids="" pid failed=""
+    local bin=$1 name=$2 leg dir log pids="" pid failed="" help
+    help=$("$bin" --help 2>&1 || true)
+    events_arg=
+    case $help in *--events*) events_arg=--events ;; esac
     for leg in $legs; do
         dir="$workdir/mirror-$name-$leg"
         log="$workdir/crawl-$name-$leg.out"
@@ -298,22 +305,26 @@ normalize() {
     mkdir -p "$dst/files"
     (cd "$src" && tar -cf - .) | (cd "$dst/files" && tar -xf -)
     rm -rf "$dst/files/hts-cache"
+    rm -f "$dst/files/hts-events.jsonl" "$dst/files/hts-run.json"
     : >"$dst/CHANGES"
     if [ -f "$dst/files/hts-changes.json" ]; then
         python3 -c "$changes_py" "$dst/files/hts-changes.json" >"$dst/CHANGES" ||
             die "cannot read $dst/files/hts-changes.json"
         rm -f "$dst/files/hts-changes.json"
     fi
-    # The generated index and the -x error page credit the engine by version,
-    # so without this a release branch's own bump reads as a parser difference.
-    # The version alone goes, which leaves a real change to that line visible.
-    for f in index.html external.html; do
-        [ -f "$dst/files/$f" ] || continue
+    # The generated index, the -x error page and a moved-page stub credit the
+    # engine by version, so without this a release branch's own bump reads as a
+    # parser difference. The version alone goes, which leaves a real change to
+    # that line visible.
+    (cd "$dst/files" && LC_ALL=C grep -rla --exclude=hts-log.txt \
+        'HTTrack Website Copier/' .) >"$dst/stamped" || true
+    while IFS= read -r f; do
         sed -e 's|\(Website Copier/\)[^ ]*|\1VERSION|g' \
             "$dst/files/$f" >"$dst/files/$f.pd" ||
             die "cannot normalize $dst/files/$f"
         mv "$dst/files/$f.pd" "$dst/files/$f"
-    done
+    done <"$dst/stamped"
+    rm -f "$dst/stamped"
     if [ -f "$dst/files/index.mht" ]; then
         python3 -c "$mht_py" "$dst/files/index.mht" ||
             die "cannot normalize $dst/files/index.mht"

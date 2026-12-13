@@ -758,6 +758,14 @@ target_is_windows() {
     test "$IS_WINDOWS" = yes
 }
 
+# Can httrack save under a path over 1024 bytes? Windows MAX_PATH and a 1024
+# PATH_MAX (macOS, the BSDs, Hurd) make it cut the name instead.
+engine_keeps_long_saves() {
+    local path_max
+    path_max=$(getconf PATH_MAX / 2>/dev/null || true)
+    ! target_is_windows && [[ $path_max =~ ^[0-9]+$ ]] && ((path_max >= 4096))
+}
+
 # The engine binary to inspect, empty when there is none. A shared tree puts the
 # real one under libtool's object dir and a wrapper script at the plain path, so
 # the shebang check rejects the wrapper the way 215 does (#1744).

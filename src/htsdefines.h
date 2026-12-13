@@ -342,6 +342,45 @@ typedef void (*t_hts_htmlcheck_linkfailed)(t_hts_callbackarg *carg,
                                            const char *fil, int statuscode,
                                            const char *msg);
 
+/** Why the challenge hook is called. */
+typedef enum hts_challenge_reason {
+  /** an error answer with a cf-mitigated header */
+  HTS_CHALLENGE_BOT = 1,
+  /** any redirect, which the hook may take for a login wall */
+  HTS_CHALLENGE_REDIRECT = 2
+} hts_challenge_reason;
+
+/** What the challenge hook asks the engine to do. */
+typedef enum hts_challenge_action {
+  HTS_CHALLENGE_CONTINUE = 0, /**< handle the answer as with no hook */
+  HTS_CHALLENGE_PAUSE = 1     /**< drop the answer, pause, and fetch the URL
+                                   again once hts_setpause(opt, 0) resumes */
+} hts_challenge_action;
+
+/** An answer that may be a bot challenge or a login wall. */
+typedef struct hts_challenge {
+  const char *url;             /**< the URL asked, its password masked */
+  int status;                  /**< the HTTP status of the answer */
+  hts_challenge_reason reason; /**< why the hook is called */
+  const char *location;        /**< the Location header as sent, or "" */
+  /** For a redirect: does the engine guess that its target is a login page,
+      reached from a page that is not one? A guess only, so a GUI that knows
+      its login URL should compare location instead. */
+  hts_boolean looks_like_login;
+} hts_challenge;
+
+/** Fires on a bot challenge and on every redirect, before the body is read.
+    It runs on the crawl thread, inside the transfer loop, so return quickly.
+    The strings live for the call only. On HTS_CHALLENGE_PAUSE the engine saves
+    nothing for the URL, queues it again without spending a retry, and holds
+    new transfers with hts_setpause(opt, 1). Any thread may resume with
+    hts_setpause(opt, 0). A challenge that comes back pauses again each time,
+    with no cap, and a pause nobody resumes waits forever: the caller owns the
+    limit. hts_has_feature("challenge-hook") tells whether the engine calls
+    it. */
+typedef hts_challenge_action (*t_hts_htmlcheck_challenge)(
+    t_hts_callbackarg *carg, httrackp *opt, const hts_challenge *challenge);
+
 /* Callbacks */
 #ifndef HTS_DEF_FWSTRUCT_t_hts_htmlcheck_callbacks
 #define HTS_DEF_FWSTRUCT_t_hts_htmlcheck_callbacks
@@ -425,6 +464,7 @@ struct t_hts_htmlcheck_callbacks {
   /* >3.52 */
   DEFCALLBACK(log);        /**< no string name, CHAIN_FUNCTION() only */
   DEFCALLBACK(linkfailed); /**< no string name, CHAIN_FUNCTION() only */
+  DEFCALLBACK(challenge);  /**< no string name, CHAIN_FUNCTION() only */
 };
 
 /* Library-internal helpers, compiled only inside the engine. */

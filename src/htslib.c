@@ -6202,7 +6202,7 @@ HTSEXT_API const char *hts_abi_check(size_t opt_size, size_t stat_size,
 }
 
 /* The runtime assert below cannot see a same-sized non-callback member. */
-HTS_STATIC_ASSERT(offsetof(t_hts_htmlcheck_callbacks, linkfailed) +
+HTS_STATIC_ASSERT(offsetof(t_hts_htmlcheck_callbacks, challenge) +
                           sizeof(t_hts_htmlcheck_callbacks_item) ==
                       sizeof(t_hts_htmlcheck_callbacks),
                   callbacks_are_a_flat_slot_array);
@@ -6213,6 +6213,7 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
        its threads the way httrack.c does before getting here. */
     ftp_stop_workers();
     hts_bundle_free(opt);
+    hts_live_login_free(opt);
 
     /* Alocated callbacks */
 
@@ -6551,6 +6552,11 @@ static void __cdecl htsdefault_linkfailed(t_hts_callbackarg *carg,
                                           const char *fil, int statuscode,
                                           const char *msg) {}
 
+static hts_challenge_action __cdecl htsdefault_challenge(
+    t_hts_callbackarg *carg, httrackp *opt, const hts_challenge *challenge) {
+  return HTS_CHALLENGE_CONTINUE;
+}
+
 /* Default internal dummy callbacks */
 /* clang-format off */
 const t_hts_htmlcheck_callbacks default_callbacks = {
@@ -6581,7 +6587,8 @@ const t_hts_htmlcheck_callbacks default_callbacks = {
   {htsdefault_parse, NULL},
   {NULL, NULL},
   {htsdefault_log, NULL},
-  {htsdefault_linkfailed, NULL}
+  {htsdefault_linkfailed, NULL},
+  {htsdefault_challenge, NULL}
 };
 /* clang-format on */
 
