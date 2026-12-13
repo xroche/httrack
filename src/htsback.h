@@ -72,7 +72,7 @@ typedef struct hts_fetch_end hts_fetch_end;
    installed and must not grow. */
 struct hts_fetch_end {
   hts_boolean wrote;     /* Do its own bytes stand at its save name? */
-  int stop_reason;       /* Which hts_run_reason stop ended it, if one did? */
+  int stop_reason;       /* Which hts_run_reason stop ended it? 0 if none. */
   hts_boolean cut_short; /* Did its FTP data connection close early? */
 };
 

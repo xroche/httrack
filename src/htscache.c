@@ -713,10 +713,10 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                   r.statuscode = STATUSCODE_INVALID;
                   strcpybuff(r.msg, "Previous cache file not found");
                 }
-              } else if (!include_kept && r.statuscode == HTTP_OK &&
+              } else if (!include_kept &&
                          fsize_utf8(fconv(catbuff, sizeof(catbuff),
                                           previous_save)) != r.size) {
-                /* A cut copy validated by a 304 is then deleted, so refetch */
+                /* A 304 would validate a cut copy, then delete it. */
                 hts_log_print(opt, LOG_DEBUG,
                               "Cache: %s does not have the cached size",
                               previous_save);

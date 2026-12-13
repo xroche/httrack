@@ -251,6 +251,9 @@ static hts_boolean back_user_stopped(const httrackp *opt);
 static const char *back_stop_msg(const httrackp *opt);
 static hts_run_reason back_stop_reason(const httrackp *opt);
 static void back_stop_slot(httrackp *opt, struct_back *sback, int p);
+static hts_boolean back_ftp_handed_back(const lien_back *back);
+static void back_ftp_reap(httrackp *opt, cache_back *cache, struct_back *sback,
+                          int i);
 
 static void back_move(lien_back *src, lien_back *dst);
 static void back_connxfr(htsblk *src, htsblk *dst);
@@ -1316,8 +1319,6 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
       }
       (void) !back_finalize_backup(opt, &back[p], HTS_FALSE, &sback->end[p]);
       hts_changes_unfinished(opt, back[p].url_sav);
-      if (sback->end[p].wrote) /* the restore failed */
-        hts_changes_cut(opt, back[p].url_sav);
       /* Keep the surviving copy in new.lst, else the update purge drops the
          file we refused to overwrite with the partial body (#562). */
       if (fexist_utf8(back[p].url_sav))
@@ -3784,6 +3785,8 @@ void back_finish_stopped(httrackp *opt, cache_back *cache, struct_back *sback,
   /* a worker writes through its slot until it returns */
   if (back_status(back) == STATUS_FTP_TRANSFER)
     ftp_stop_workers();
+  if (back_ftp_handed_back(back))
+    back_ftp_reap(opt, cache, sback, i);
   if (back_status(back) == STATUS_FREE)
     return;
   /* a cut transfer failed, so the copy it leaves is noted like any other */
@@ -3806,8 +3809,10 @@ int back_finish_leftovers(httrackp *opt, cache_back *cache,
 
   BACK_FOR_EACH_BUSY(sback, i) {
     const lien_back *const back = &sback->lnk[i];
+    const int status = back_status(back);
 
-    if (back_status(back) == STATUS_READY || back_is_live(back_status(back))) {
+    if (status == STATUS_READY || status == STATUS_FTP_TRANSFER ||
+        status == STATUS_FTP_READY || back_is_live(status)) {
       back_finish_stopped(opt, cache, sback, i);
       uncounted += back_uncount_leftover(opt, back);
     }
@@ -3960,6 +3965,29 @@ static hts_boolean back_ftp_handed_back(const lien_back *back) {
                                                                  : HTS_FALSE;
 }
 
+/* Take back slot i from its FTP worker, which is done with it. */
+static void back_ftp_reap(httrackp *opt, cache_back *cache, struct_back *sback,
+                          int i) {
+  lien_back *const back = &sback->lnk[i];
+
+  /* name the cap that stopped the worker */
+  switch ((ftp_stop_reason) hts_load_acquire_int(&back->stop_ftp)) {
+  case FTP_STOP_TIME:
+    sback->end[i].stop_reason = HTS_RUN_REASON_MAX_TIME;
+    break;
+  case FTP_STOP_SIZE:
+    sback->end[i].stop_reason = HTS_RUN_REASON_MAX_SIZE;
+    break;
+  case FTP_STOP_USER:
+    break;
+  }
+  back_set_finished(opt, sback, i);
+  if (statuscode_is_http(back->r.statuscode)) {
+    hts_log_print(opt, LOG_TRACE, "finalizing ftp");
+    back_finalize(opt, cache, sback, i);
+  }
+}
+
 /* Tear down live slot p, reported as statuscode/msg. trunc is the
    WARC-Truncated reason to archive its partial body under, WARC_TRUNC_NONE to
    leave the body unarchived. */
@@ -4036,11 +4064,8 @@ static int back_abort_limit(httrackp *opt, struct_back *sback,
     const int status = back_status(&sback->lnk[i]);
 
     if (status == STATUS_FTP_TRANSFER) {
-      if (ftp_flag_stop(&sback->lnk[i], size ? FTP_STOP_SIZE : FTP_STOP_TIME)) {
-        sback->end[i].stop_reason =
-            size ? HTS_RUN_REASON_MAX_SIZE : HTS_RUN_REASON_MAX_TIME;
+      if (ftp_flag_stop(&sback->lnk[i], size ? FTP_STOP_SIZE : FTP_STOP_TIME))
         aborted++;
-      }
       continue;
     }
     if (!back_is_live(status))
@@ -5871,12 +5896,7 @@ void back_wait(struct_back *sback, httrackp *opt, cache_back *cache,
       }
 #endif
       else if (back_ftp_handed_back(&back[i])) {
-        back_set_finished(opt, sback, i);
-        // finalize transfer
-        if (statuscode_is_http(back[i].r.statuscode)) {
-          hts_log_print(opt, LOG_TRACE, "finalizing ftp");
-          back_finalize(opt, cache, sback, i);
-        }
+        back_ftp_reap(opt, cache, sback, i);
       } else if (st > 0 && st < 1000 && st != STATUS_WAIT_DNS) {
         back_wait_receive(&w, opt, cache, sback, i);
       }

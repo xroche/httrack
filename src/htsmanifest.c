@@ -563,8 +563,8 @@ void hts_manifest_redirected(httrackp *opt, int index) {
 /* The error_code of the fetch `r` that ended as `end`. */
 static const char *fetch_error_code(const htsblk *r, const hts_fetch_end *end,
                                     hts_boolean cancelled) {
-  /* a cut FTP body has status invalid, so no retry follows, but the
-     connection is what failed */
+  /* A cut FTP body is invalid so that no retry follows, but report the
+     connection. */
   const int status = end->cut_short ? STATUSCODE_CONNERROR : r->statuscode;
 
   return hts_manifest_error_code(status, end->stop_reason, cancelled);

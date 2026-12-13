@@ -267,6 +267,21 @@ if target_is_linux && [ -r "${RENAMEFAIL_LIB:-}" ] &&
             fail_dump "again-${v}: the file holds ${size} bytes" "${out}/hts-log.txt"
     done
     ok "a cut file whose restore failed is refetched in full"
+
+    # The same for a body that comes in short, with no stop.
+    out="${tmpdir}/short"
+    local_crawl --log "${tmpdir}/log-short1" "${common[@]}" -O "$out" \
+        "${BASEURL}/uptrunc/file.bin"
+    ASAN_OPTIONS="$asan" RENAMEFAIL_MODE=restore LD_PRELOAD="$RENAMEFAIL_LIB" \
+        local_crawl --log "${tmpdir}/log-short2" "${common[@]}" --update \
+        -O "$out" "${BASEURL}/uptrunc/file.bin"
+    command grep -q 'could not restore .*file\.bin' "${out}/hts-log.txt" ||
+        fail_dump "short: the shim did not refuse the restore" "${out}/hts-log.txt"
+    got=$(check "$out") || fail_dump "short: check failed" \
+        "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
+    test "$got" == "file.bin -4 connection partial" ||
+        fail_dump "short: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
+    ok "a short body whose restore failed says partial, and is not listed"
 fi
 
 if ! target_is_windows; then

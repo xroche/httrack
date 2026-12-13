@@ -36,6 +36,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsselftest_int.h"
 #include "htsstats.h"
+#include "htsrun.h"
 
 /* The verdict is HTS_DEFAULT until a mirror runs, so a GUI does not read an
    early exit as an abort. copy_htsopt() must not copy it. */
@@ -595,9 +596,15 @@ static int st_canceltransfer(httrackp *opt, int argc, char **argv) {
   /* b ends and its slot is taken again before the engine's next tick */
   ST_FAIL_IF(err, !hts_cancel_transfer(opt, b, id_b));
   sback->lnk[b].status = STATUS_FREE;
+  sback->end[b].wrote = HTS_TRUE;
+  sback->end[b].stop_reason = HTS_RUN_REASON_STOPPED;
+  sback->end[b].cut_short = HTS_TRUE;
   ST_FAIL_IF(err, st_cancel_take(sback, "/b2") != b);
   stale = id_b;
   ST_FAIL_IF(err, sback->ids[b] == stale);
+  /* nor does it inherit how the last transfer ended */
+  ST_FAIL_IF(err, sback->end[b].wrote || sback->end[b].cut_short ||
+                      sback->end[b].stop_reason != HTS_RUN_REASON_NONE);
   back_transfers_cancel(opt, sback);
   ST_FAIL_IF(err, sback->lnk[b].status != STATUS_TRANSFER);
 
