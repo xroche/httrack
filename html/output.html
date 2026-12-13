@@ -91,7 +91,8 @@ the run starts.</p>
 
 <ul>
 <li><tt>url</tt>: the URL as HTTrack requested it, with spaces and other bytes
-escaped, and any password replaced by <tt>***</tt>.</li>
+escaped, and any password replaced by <tt>***</tt>. A URL longer than 2047
+bytes is cut to that length.</li>
 <li><tt>status</tt>: the HTTP status, or a negative HTTrack error code.</li>
 <li><tt>path</tt>: the saved file, relative to the mirror directory. An error
 page that was saved, a page written for a redirect, and the file a failed
@@ -104,17 +105,19 @@ lowercase hex. A build without OpenSSL leaves it out.</li>
 <li><tt>title</tt>: the title of an HTML page.</li>
 <li><tt>unchanged</tt>: <tt>true</tt> when the server said the copy from the
 previous run is still current. A copy taken from the cache without asking the
-server is not marked.</li>
+server is marked <tt>cached</tt> instead.</li>
 <li><tt>cached</tt>: <tt>true</tt> when the copy from the previous run was
-taken from the cache and the server did not say it is current, for example
-for the pages left after a stop on an update, or under <tt>-C1</tt>.</li>
+taken from the cache with no request to the server, for example for the pages
+left after a stop on an update, or under <tt>-C1</tt>. When a request failed
+first, the line says <tt>kept</tt> and the failure instead.</li>
 <li><tt>kept</tt>: <tt>true</tt> when an update failed with the error in
 <tt>status</tt>, so <tt>path</tt> is the copy from the previous run.</li>
 <li><tt>partial</tt>: <tt>true</tt> when the transfer was cut short, so
 <tt>path</tt> is the incomplete file this run wrote.</li>
 <li><tt>error</tt>: why the fetch failed, in English.</li>
-<li><tt>error_code</tt>: a stable token for a failure that has no HTTP
-status, from the list below.</li>
+<li><tt>error_code</tt>: a stable token for why the fetch failed, from the
+list below. A transfer that a stop or the user ended has one whatever its
+status. Otherwise only a failure with no HTTP status has one.</li>
 <li><tt>location</tt>: the target of a redirect, as an absolute URL.</li>
 <li><tt>referrer</tt>: the page that linked to the URL. A URL reached through
 redirects names the page that linked to the first one. A start URL and a
@@ -160,8 +163,8 @@ are only counted.</p>
 
 <p>A <tt>refused</tt> line has these fields:</p>
 <ul>
-<li><tt>url</tt>: the refused URL, with any password replaced by
-<tt>***</tt>.</li>
+<li><tt>url</tt>: the refused URL, escaped as in the manifest, with any
+password replaced by <tt>***</tt>.</li>
 <li><tt>reason</tt>: why it was refused, from the list below.</li>
 <li><tt>rule</tt>: the filter that refused it, for <tt>filter</tt> and
 <tt>mime</tt>, with any password replaced by <tt>***</tt>.</li>

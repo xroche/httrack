@@ -60,7 +60,7 @@ typedef struct hts_manifest_entry {
   const char *sha256;    /* lowercase hex digest of the local file */
   const char *title;     /* HTML title, UTF-8 */
   hts_boolean unchanged; /* the server said the copy was still current */
-  hts_boolean cached;    /* the cache gave the copy, and no server said 304 */
+  hts_boolean cached;    /* the cache gave the copy, with no request sent */
   hts_boolean kept;      /* `path` is the previous run's copy, kept on error */
   hts_boolean partial;   /* `path` is this run's copy, cut short */
   const char *error;     /* why the fetch failed */

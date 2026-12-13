@@ -1166,7 +1166,7 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
     if (b >= 0) {
       /* a failure puts back the previous copy, so r says what stands */
       if (!statuscode_is_http(back[b].r.statuscode))
-        back_finalize(opt, cache, sback, b);
+        back_restore_failed(opt, &back[b]);
       memcpy(r, &(back[b].r), sizeof(htsblk));
       r->location =
           stre->loc_; // ne PAS copier location!! adresse, pas de buffer

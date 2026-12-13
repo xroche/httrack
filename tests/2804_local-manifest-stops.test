@@ -204,8 +204,11 @@ s3.bin <0 stopped partial" ||
     crawlpid=
     got=$(check "$out") || fail_dump "dripstop: check failed" \
         "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
-    test "$got" == "cut.bin <0 connection kept" ||
-        fail_dump "dripstop: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
+    # the retry may start before the ^C lands, or be refused by it
+    case "$got" in
+    "cut.bin <0 connection kept" | "cut.bin <0 stopped kept") ;;
+    *) fail_dump "dripstop: unexpected lines: ${got}" "${out}/hts-manifest.jsonl" ;;
+    esac
     ok "a cut transfer whose retry a ^C took from the cache says kept"
 
     # A ^C on an update takes the pages it has not asked for yet from the

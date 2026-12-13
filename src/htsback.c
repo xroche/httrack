@@ -1114,6 +1114,15 @@ static hts_boolean back_note_previous_copy(httrackp *opt,
   return HTS_TRUE;
 }
 
+/* See htsback.h. */
+void back_restore_failed(httrackp *opt, lien_back *back) {
+  (void) back_finalize_backup(opt, back, HTS_FALSE); /* none may wait */
+  if (back->testmode || !back_transfer_failed(back->r.statuscode))
+    return;
+  hts_changes_unfinished(opt, back->url_sav);
+  (void) back_note_previous_copy(opt, back); /* none may stand */
+}
+
 /* A chunked body is framed by its terminating zero-length chunk (#840);
    chunk_blocksize is reset per response and reaches -1 only once it is seen. */
 static hts_boolean back_chunked_unterminated(const lien_back *const back) {

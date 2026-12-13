@@ -225,6 +225,10 @@ HTS_CHECK_RESULT hts_boolean back_set_decoded_size(htsblk *r, LLint size);
 /* Back up url_sav to tmpfile for back_finalize() to restore on failure. Call
    right before truncating url_sav. */
 void back_refetch_backup(httrackp *opt, lien_back *const back);
+/* Put back the copy that the failed transfer `back` replaced, and note the
+   copy that stands. Unlike back_finalize(), keep no cache entry. Crawl thread
+   only. */
+void back_restore_failed(httrackp *opt, lien_back *back);
 /* Commit or restore the re-fetch backup in back->tmpfile. HTS_FALSE means a
    commit had to restore, so the caller must not cache these validators. */
 hts_boolean back_finalize_backup(httrackp *opt, lien_back *const back,

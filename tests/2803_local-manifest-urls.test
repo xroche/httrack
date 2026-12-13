@@ -1,7 +1,7 @@
 #!/bin/bash
 # --manifest names each URL as it was requested, gives a self-redirect and a
 # redirect a stop cut short their lines, and names the linking page as the
-# referrer of a redirect chain an update finds.
+# referrer of a redirect chain an update finds, but not a start URL.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -104,5 +104,12 @@ local_crawl --log "${tmpdir}/log3" "${common[@]}" -M20000 -O "${tmpdir}/heavy" \
 expect heavy <<'EOF'
 /hops/heavy 301 -> B/hops/final.html from /hops/heavy.html
 /hops/heavy.html 200 path
+EOF
+# A start URL has no referrer, so neither has the target of its redirect.
+local_crawl --log "${tmpdir}/log4" "${common[@]}" -O "${tmpdir}/start" \
+    "${BASEURL}/hops/old.html"
+expect start <<'EOF'
+/hops/final.html 200 path
+/hops/old.html 301 -> B/hops/final.html
 EOF
 echo "manifest urls OK"
