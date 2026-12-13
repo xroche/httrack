@@ -1358,9 +1358,9 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
         *stre->error_ = 1;
       } else if (strlen(af2.adr) + strlen(af2.fil) >=
                  link.size - HTS_LINK_TAIL_ROOM - sizeof("http:///")) {
-        /* the rebuild below is unbounded in the two of them */
+        /* The rebuild below is unbounded in the two of them. This sets no
+           too_long, because a base is never reported. */
         *stre->error_ = 1;
-        too_long = HTS_TRUE;
         hts_log_print(opt, LOG_WARNING, "Link is too long once resolved: %s",
                       url_nologin(opt, lien));
       } else {
@@ -3281,8 +3281,7 @@ static hts_boolean link_may_be_fetched(hts_span link) {
          hts_span_starts_with_ci(link, hts_span_of("ftp:"));
 }
 
-/* Report a link dropped for its length, as the page wrote it. A base is not a
-   link, and a long string in a script is more often data than a link. */
+/* Report a link dropped for its length, unless it is a base or script data. */
 static void report_too_long(httrackp *opt, const parse_state *ps,
                             const parse_link *lk, int ptr, hts_span written) {
   if (!link_role_is_base(lk->p_type) &&
@@ -3465,6 +3464,8 @@ capture_link(parse_state *const ps, const parse_link *const lk,
     if (hts_buf_put_span(HTS_BUF_N(lien, HTS_URLMAXSIZE), written)) {
       while (hts_striplastchar(lien, ' ')) {
       }
+    } else {
+      report_too_long(opt, ps, lk, ptr, written);
     }
 
     // ------------------------------------------------------
@@ -3602,7 +3603,10 @@ capture_link(parse_state *const ps, const parse_link *const lk,
                  lien, heap_relative_adr(opt, ptr, from_parent),
                  heap_relative_fil(opt, ptr, from_parent), &afs.af)) < 0) {
           afs.af.adr[0] = '\0'; // erreur
-          if (reponse == -2) {
+          if (reponse == HTS_URL_TOO_LONG) {
+            report_too_long(opt, ps, lk, ptr, written);
+          }
+          if (reponse == HTS_URL_UNSUPPORTED) {
             hts_log_print(opt, LOG_WARNING,
                           "Link %s not caught (protocol not "
                           "supported by this build)",

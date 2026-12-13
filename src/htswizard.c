@@ -1093,8 +1093,7 @@ int hts_acceptmime(httrackp * opt, int ptr,
       forbidden_url = test_url;
     }
   }
-  /* not hts_link_refused(): a probe's page can be unknown, and the report
-     still wants the URL */
+  /* This skips hts_link_refused(), because a probe's page can be unknown. */
   if (forbidden_url == 1)
     hts_changes_refused(opt, adr, fil, hts_refusal_name(why));
   if (forbidden_url == 1 && opt->events) {

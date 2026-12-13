@@ -7,9 +7,9 @@
 #   - hts-changes.json, sorted because adjacent fetches race.
 #   - hts-log.txt, the only record of a scanned but filtered link.
 #
-# hts-cache is dropped because it stores mtimes. A binary that knows --events
-# writes hts-events.jsonl, which runs the event code, and it is dropped because
-# the baseline release may have none. So is hts-run.json, which holds the clock.
+# hts-cache is dropped because it stores mtimes, and hts-run.json because it
+# holds the clock. A binary that knows --events runs with it, so the event code
+# runs too. Its hts-events.jsonl is dropped, because the baseline may lack it.
 
 set -euo pipefail
 

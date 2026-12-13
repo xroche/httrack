@@ -71,8 +71,8 @@ struct find_handle_struct {
 
 /* Tools */
 
-// Resolve a link against its page into adr and fil: 0 ok, -1 error, -2
-// protocol not supported by this build.
+// Resolve a link against its page into adr and fil. Returns 0, or a
+// negative HTS_URL_* error.
 static int ident_url_resolve(const char *lien, const char *origin_adr,
                              const char *origin_fil, lien_adrfil *const adrfil,
                              const hts_boolean start_url) {
@@ -102,7 +102,7 @@ static int ident_url_resolve(const char *lien, const char *origin_adr,
   // Drop every https link: the relative arm below strips "https:" and refetches
   // it from the origin host in the clear.
   if (hts_starts_with_ci(lien, "https:"))
-    return -2;
+    return HTS_URL_UNSUPPORTED;
 #endif
 
   // filtrer les parazites (mailto & cie)
@@ -169,7 +169,7 @@ static int ident_url_resolve(const char *lien, const char *origin_adr,
           /* Every other arm keeps fil under HTS_URLMAXSIZE, and callers size
              their buffers from that. */
           if (!hts_buf_try_cat(HTS_BUF_N(adrfil->fil, HTS_URLMAXSIZE), lien))
-            ok = -1; // URL too long
+            ok = HTS_URL_TOO_LONG;
         } else {
           const char *a = strchr(origin_fil, '?');
 
@@ -191,8 +191,8 @@ static int ident_url_resolve(const char *lien, const char *origin_adr,
                 fil_simplifie(adrfil->fil);
               } else
                 ok = -1;        // erreur
-            } else {            // erreur
-              ok = -1;          // erreur URL
+            } else {
+              ok = HTS_URL_TOO_LONG;
             }
           } else {              // erreur
             ok = -1;            // erreur URL
@@ -204,7 +204,7 @@ static int ident_url_resolve(const char *lien, const char *origin_adr,
         fil_simplifie(adrfil->fil);
       }                         // *lien!='/'
     } else
-      ok = -1;
+      ok = HTS_URL_TOO_LONG;
 
   } // test news: etc.
 

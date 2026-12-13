@@ -58,8 +58,15 @@ typedef struct lien_adrfilsave lien_adrfilsave;
 
 #include "htslib.h"
 
-/* Resolve a link found on page origin_adr/origin_fil into adrfil: 0 ok, -1
-   error, -2 unsupported. A file:// result needs a file:// page, or is -1. */
+/* Why ident_url_relatif() failed. */
+enum {
+  HTS_URL_ERROR = -1,       /* not a URL it can resolve */
+  HTS_URL_UNSUPPORTED = -2, /* a protocol this build lacks */
+  HTS_URL_TOO_LONG = -3     /* longer than HTS_URLMAXSIZE once resolved */
+};
+
+/* Resolve a link found on page origin_adr/origin_fil into adrfil. Returns 0,
+   or a negative HTS_URL_* error. A file:// result needs a file:// page. */
 HTS_CHECK_RESULT int ident_url_relatif(const char *lien, const char *origin_adr,
                                        const char *origin_fil,
                                        lien_adrfil *const adrfil);

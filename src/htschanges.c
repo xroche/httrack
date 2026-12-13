@@ -79,7 +79,7 @@ typedef struct {
 typedef struct {
   char *adr;
   char *fil;
-  const char *reason; /* static */
+  const char *reason; /* a static string, never freed */
 } changes_refusal;
 
 struct hts_changes {
@@ -89,7 +89,7 @@ struct hts_changes {
   cache_back *cache;    /* the previous mirror's, not owned; NULL once closed */
   coucal refused_urls;  /* cache key -> slot in refusals */
   coucal refused_files; /* mirror-relative path -> slot in refusals */
-  /* no cap: one per URL of the previous cache, whose index is in memory too */
+  /* It has no cap, because it holds at most one entry per previous URL. */
   TypedArray(changes_refusal) refusals;
   hts_boolean has_index; /* the run keeps a mirror index (the cache is on) */
   hts_boolean old_index; /* the previous mirror's index was read */
@@ -377,8 +377,8 @@ void hts_changes_html(httrackp *opt, cache_back *cache, const htsblk *r,
   hts_mutexrelease(&changes_mutex);
 }
 
-/* Give `entry`, the previous mirror's `file`, its URL and the reason this run
-   refused it, or an empty URL when this run did not refuse it. */
+/* Set the URL and the refusal reason of `entry`, the previous mirror's `file`.
+   The URL stays empty when this run did not refuse it. */
 static void changes_gone_url(const hts_changes *changes, const char *file,
                              changes_entry *entry) {
   char BIGSTK url[HTS_URLMAXSIZE * 2];
@@ -526,7 +526,7 @@ void hts_changes_index_refusals(httrackp *opt) {
     char BIGSTK file[HTS_URLMAXSIZE * 2];
 
     save[0] = '\0';
-    /* only the save name: a NULL target reads the header and loads no body */
+    /* The block is unused because only the save name matters here. */
     (void) cache_readex(opt, changes->cache, r->adr, r->fil, NULL,
                         hts_buf_none(), HTS_BUF(save), HTS_TRUE);
     if (save[0] == '\0')

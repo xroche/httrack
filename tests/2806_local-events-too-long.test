@@ -46,6 +46,7 @@ import sys
 
 root, cut, saved, both, absolute, css, script, query, data, base = sys.argv[1:11]
 longbase, mime = sys.argv[11:13]
+deep = "/".join(["d" * 99] * 9)
 page = (
     '<html><head><meta charset="iso-8859-1">'
     '<style>p{background:url("%s")}</style></head><body>\n'
@@ -60,7 +61,19 @@ page = (
     % (css, cut, cut, saved, both, mime, absolute, query, data, script)
 ).encode()
 # one Latin-1 byte becomes two in UTF-8, so this outgrows the buffer
-page += b'<a href="x/' + b"\xe9" * 1015 + b'.html">latin</a></body></html>\n'
+page += b'<a href="x/' + b"\xe9" * 1015 + b'.html">latin</a>\n'
+# 1022 bytes, and 1027 once in UTF-8: it fits the buffer, but not a URL
+page += b'<a href="w/' + b"\xe9" * 5 + b"e" * 1010 + b'.html">latin5</a>\n'
+# 1023 and 1024 bytes as written
+page += b'<a href="g/' + b"g" * 1016 + b'.html">1023</a>\n'
+page += b'<a href="h/' + b"h" * 1017 + b'.html">1024</a>\n'
+# a control byte grows to three bytes once escaped, ESC for one
+page += b'<a href="k' + b"\x1b" * 700 + b'.html">control</a>\n'
+# so does a byte of the query that is not ASCII
+page += b'<a href="ok.html?' + b"\xe9" * 1000 + b'">escaped query</a>\n'
+# a query alone keeps the page's path, which makes it too long
+page += b'<a href="?' + b"v" * 1019 + b'">query alone</a>\n'
+page += b'<a href="%s/p.html">deep</a></body></html>\n' % deep.encode()
 with open(os.path.join(root, "index.html"), "wb") as fp:
     fp.write(page)
 with open(os.path.join(root, "base.html"), "w") as fp:
@@ -77,6 +90,10 @@ with open(os.path.join(root, mime), "w") as fp:
     fp.write("not a page\n")
 with open(os.path.join(root, "ok.html"), "w") as fp:
     fp.write("<html>ok</html>\n")
+# a short link that is too long once resolved against this 906-byte path
+os.makedirs(os.path.join(root, deep))
+with open(os.path.join(root, deep, "p.html"), "w") as fp:
+    fp.write('<html><a href="%s.html">resolved</a></html>\n' % ("z" * 130))
 EOF2
 
 local_server_start --root "$root"
@@ -111,6 +128,13 @@ names = {
     "x/" + "�" * 1015 + ".html": "latin",
     "r" * 400 + ".html": "base",
     "/" + "t" * 1010 + ".html": "base-absolute",
+    "w/" + "\ufffd" * 5 + "e" * 1010 + ".html": "latin5",
+    "g/" + "g" * 1016 + ".html": "1023",
+    "h/" + "h" * 1017 + ".html": "1024",
+    "k" + "\x1b" * 700 + ".html": "control",
+    "ok.html?" + "\ufffd" * 1000: "escaped-query",
+    "?" + "v" * 1019: "query-alone",
+    "z" * 130 + ".html": "resolved",
 }
 for e in refused:
     print(names.get(e["url"], e["url"][:60]), e["reason"], e.get("rule", "-"),
@@ -134,9 +158,16 @@ mime mime -mime:application/octet-stream index.html
 absolute too_long - index.html
 query too_long - index.html
 latin too_long - index.html
+latin5 too_long - index.html
+1023 too_long - index.html
+1024 too_long - index.html
+control too_long - index.html
+escaped-query too_long - index.html
+query-alone too_long - index.html
 base too_long - base.html
 base-absolute too_long - base.html
-reasons: [('filter', 1), ('mime', 1), ('too_long', 9)]
+resolved too_long - p.html
+reasons: [('filter', 1), ('mime', 1), ('too_long', 16)]
 adds up: True
 top: [('cut', 2, {'too_long': 2})]
 EOF2

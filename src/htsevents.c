@@ -168,7 +168,7 @@ static void reasons_field(String *line, const LLint *counts) {
   size_t i;
 
   StringCat(*line, ",\"reasons\":{");
-  /* "none" too, so the reasons always add up to the count */
+  /* Count "none" too, so the reasons always add up to the total. */
   for (i = HTS_REFUSAL_NONE; i < HTS_REFUSAL_COUNT; i++) {
     char num[32];
 

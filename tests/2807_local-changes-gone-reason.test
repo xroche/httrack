@@ -76,12 +76,15 @@ import sys
 
 with open(sys.argv[1], encoding="utf-8") as fp:
     lines = [json.loads(line) for line in fp]
+summary = lines[-1]
 print([e["reason"] for e in lines if e.get("url") == sys.argv[2]],
-      [t["count"] for t in lines[-1]["top"] if t["url"] == sys.argv[2]])
+      [t["count"] for t in summary["top"] if t["url"] == sys.argv[2]],
+      "size" in summary["reasons"],
+      sum(summary["reasons"].values()) == summary["refusals"])
 EOF2
 ) || fail_dump "events check failed" "$events"
 # refused once, so it is not in the top
-test "$got" == "['size'] []" || fail_dump "bigdata: ${got}" "$events"
+test "$got" == "['size'] [] True True" || fail_dump "bigdata: ${got}" "$events"
 report="${out}/hts-changes.json"
 got=$(gone "$report") || fail_dump "report check failed" "$report"
 test "$got" == "$(
@@ -109,12 +112,41 @@ case $got in
 esac
 echo "too_long gone OK"
 
+# A start URL and a sitemap over -m have no referrer. robots.txt over it is
+# no link, so it is not listed.
+printf 'User-agent: *\nDisallow: /nothing-here/\n' >"${root}/robots.txt"
+printf '<?xml version="1.0"?><urlset><url><loc>/kept.html</loc></url></urlset>\n' \
+    >"${root}/sitemap.xml"
+out="${tmpdir}/crawl-start"
+local_crawl --log "${tmpdir}/log-start" --quiet --timeout=30 --events \
+    -O "$out" -r1 -m30 --sitemap-url "${BASEURL}/sitemap.xml" "${BASEURL}/big.bin"
+rm -f "${root}/robots.txt" "${root}/sitemap.xml"
+events="${out}/hts-events.jsonl"
+got=$(
+    "$python" - "$(nativepath "$events")" <<'EOF2' | tr -d '\r'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as fp:
+    for e in map(json.loads, fp):
+        if e["event"] == "refused":
+            print(e["url"].rsplit("/", 1)[-1], e["reason"], "referrer" in e)
+EOF2
+) || fail_dump "events check failed" "$events"
+test "$got" == "$(
+    cat <<'EOF2'
+sitemap.xml size False
+big.bin size False
+EOF2
+)" || fail_dump "start URL: ${got}" "$events"
+echo "start URL over -m OK"
+
 # A full disk aborts the update, and its partial report lists what it wrote.
 probe="${tmpdir}/probe"
 if target_is_windows || ! test -c /dev/full ||
     ! ln -s /dev/full "$probe" 2>/dev/null ||
     (printf x >"$probe") 2>/dev/null; then
-    echo "the disk-full arm needs a /dev/full that refuses writes: skipped"
+    echo "SKIP: the disk-full arm needs a /dev/full that refuses writes" >&2
     exit 0
 fi
 out="${tmpdir}/crawl-full"
@@ -142,17 +174,18 @@ import sys
 
 with open(sys.argv[1], encoding="utf-8") as fp:
     report = json.load(fp)
-print("partial:", report["partial"], "gone:", len(report["gone"]))
+print("partial:", report["partial"], "first_crawl:", report["first_crawl"],
+      "gone:", len(report["gone"]))
 for state in ("new", "changed", "unchanged"):
     for e in report[state]:
         size = os.path.getsize(os.path.join(sys.argv[2], e["file"]))
         print(state, e["file"].rsplit("/", 1)[-1], size == e["size"])
 EOF2
 ) || fail_dump "report check failed" "$report"
-# index.html was rewritten before the disk filled; new.bin never was.
+# The disk filled after index.html was rewritten, so new.bin was never written.
 test "$got" == "$(
     cat <<'EOF2'
-partial: True gone: 0
+partial: True first_crawl: False gone: 0
 changed index.html True
 EOF2
 )" || fail_dump "unexpected partial report: ${got}" "$report"

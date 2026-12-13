@@ -2301,8 +2301,9 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
         goto jump_if_done;
       } // test si url existe (non vide!)
 
-      /* report a size refusal like any other */
-      if (r.statuscode == STATUSCODE_TOO_BIG) {
+      /* report a size refusal like any other, but robots.txt is no link */
+      if (r.statuscode == STATUSCODE_TOO_BIG &&
+          strcmp(heap_fil(opt, ptr), "/robots.txt") != 0) {
         const int from = heap_at(opt, ptr)->precedent;
 
         /* a self-parented seed has no referrer */

@@ -89,8 +89,7 @@ void hts_changes_previous(httrackp *opt, const char *file);
 void hts_changes_previous_cache(httrackp *opt, cache_back *cache);
 
 /* Record that this run refused the URL `adr` `fil`, for the static reason name
-   `reason`. Kept only when the previous mirror holds that URL, so its file, if
-   gone, says why. */
+   `reason`. The report keeps it only if the previous mirror holds that URL. */
 void hts_changes_refused(httrackp *opt, const char *adr, const char *fil,
                          const char *reason);
 
