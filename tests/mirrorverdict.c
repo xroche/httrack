@@ -199,6 +199,7 @@ static void print_linkfailed(t_hts_callbackarg *carg, httrackp *opt,
 static int challenge_paused = 0;
 static int quiet_resumes = 0;
 static int paused_ticks = 0;
+static int resumed = 0;
 static long srvlog_at_pause = -1;
 
 /* Bytes in the server log $MIRRORVERDICT_SRVLOG, or -1. */
@@ -214,7 +215,6 @@ static long srvlog_size(void) {
 static hts_challenge_action on_challenge(t_hts_callbackarg *carg, httrackp *opt,
                                          const hts_challenge *challenge) {
   (void) carg;
-  (void) opt;
   printf("challenge: %s %d %s %s %s\n",
          challenge->reason == HTS_CHALLENGE_BOT        ? "bot"
          : challenge->reason == HTS_CHALLENGE_REDIRECT ? "redirect"
@@ -225,13 +225,14 @@ static hts_challenge_action on_challenge(t_hts_callbackarg *carg, httrackp *opt,
   if (challenge->reason != HTS_CHALLENGE_BOT && !challenge->looks_like_login)
     return HTS_CHALLENGE_CONTINUE;
   challenge_paused++;
-  srvlog_at_pause = srvlog_size();
+  if (!hts_setpause(opt, -1)) /* a second challenge keeps the first baseline */
+    srvlog_at_pause = srvlog_size();
   return HTS_CHALLENGE_PAUSE;
 }
 
-/* Resumes a pause after 30 ticks for the first, long enough for a leaked
-   request to reach the server, and 3 for the rest. Counts the pauses during
-   which the server saw no request. */
+/* Resumes the first pause after 30 ticks, as a leaked request reached the
+   server by tick 22, and the rest after 3. Counts the resumes before which
+   the server saw no request. */
 static int resume_challenge(t_hts_callbackarg *carg, httrackp *opt,
                             lien_back *back, int back_max, int back_index,
                             int lien_tot, int lien_ntot, int stat_time,
@@ -244,8 +245,8 @@ static int resume_challenge(t_hts_callbackarg *carg, httrackp *opt,
   (void) lien_ntot;
   (void) stat_time;
   (void) stats;
-  if (hts_setpause(opt, -1) &&
-      ++paused_ticks >= (challenge_paused <= 1 ? 30 : 3)) {
+  if (hts_setpause(opt, -1) && ++paused_ticks >= (resumed ? 3 : 30)) {
+    resumed = 1;
     if (srvlog_at_pause >= 0 && srvlog_size() == srvlog_at_pause)
       quiet_resumes++;
     paused_ticks = 0;

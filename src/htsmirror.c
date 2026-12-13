@@ -1411,9 +1411,6 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
           if (back[b].r.statuscode == STATUSCODE_CHALLENGE) {
             back_maydelete(opt, cache, sback, b);
             b = -1;
-            /* a pause holds this wait until the resume */
-            if (!hts_wait_available_socket(sback, opt, cache, ptr))
-              return -1;
             loops--; /* a pause is not a redirect hop */
             continue_loop = 1;
             continue;
