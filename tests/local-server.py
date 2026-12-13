@@ -4075,9 +4075,18 @@ class Handler(SimpleHTTPRequestHandler):
         deadline = time.monotonic() + 30
         while not os.path.exists(release) and time.monotonic() < deadline:
             time.sleep(0.05)
-        body = b"0123456789abcdef"
+        # .m3u: a playlist too big and too binary to reload, so it stays on
+        # disk while its slot waits for the parser
+        kinds = {
+            ".html": ("text/html", b"<html>held</html>"),
+            ".m3u": ("audio/x-mpegurl", b"\0\xff" * 4500),
+        }
+        ctype, body = kinds.get(
+            os.path.splitext(self.path)[1],
+            ("application/octet-stream", b"0123456789abcdef"),
+        )
         self.send_response(200)
-        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         if self.command == "HEAD":
@@ -5515,6 +5524,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/canceltwo/long.bin": route_trickle_page,
         "/canceltwo/short.bin": route_short_trickle,
         "/stoptype/held.bin": route_stoptype_held,
+        "/stoptype/held.html": route_stoptype_held,
+        "/stoptype/held.m3u": route_stoptype_held,
         "/dripcut/cut.bin": route_dripcut_bin,
         "/dripcut/always.bin": route_dripcut_always,
         "/dripcut/again.bin": route_dripcut_again,

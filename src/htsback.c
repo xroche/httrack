@@ -1278,7 +1278,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 
   /* Store ? */
   if (!back[p].finalized) {
-    back[p].finalized = 1;
+    back[p].finalized = BACK_FINALIZED;
 
     /* Don't store broken files. Note: check is done before compression.
        If the file is partial, the next run will attempt to continue it with compression too.
@@ -1617,6 +1617,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
             if (strcmp(back[p].url_fil, "/robots.txt") != 0) {
               HTS_STAT.stat_bytes += back[p].r.size;
               HTS_STAT.stat_files++;
+              back[p].finalized = BACK_FINALIZED_COUNTED;
               hts_log_print(opt, LOG_TRACE, "added file %s%s => %s",
                             adr_nologin(opt, back[p].url_adr), back[p].url_fil,
                             back[p].url_sav);
@@ -3722,6 +3723,19 @@ static hts_boolean slot_can_be_finalized(httrackp *opt, const lien_back *back) {
         || hash_read(opt->hash, back->url_sav, NULL, HASH_STRUCT_FILENAME) >= 0);
 }
 
+/* Subtract from the totals a page still in memory, which was never saved. Was
+   it counted? */
+static hts_boolean back_uncount_leftover(httrackp *opt, const lien_back *back) {
+  if (back->testmode || back->finalized != BACK_FINALIZED_COUNTED ||
+      back->r.is_write)
+    return HTS_FALSE;
+  HTS_STAT.stat_bytes -= back->r.size;
+  HTS_STAT.stat_files--;
+  if (!back->r.notmodified && opt->is_update)
+    HTS_STAT.stat_updated_files--;
+  return HTS_TRUE;
+}
+
 /* Did the slot get an answer that only the crawl, which never took it, would
    have saved? */
 static hts_boolean back_answer_unsaved(const lien_back *back,
@@ -3785,18 +3799,21 @@ void back_finish_stopped(httrackp *opt, cache_back *cache, struct_back *sback,
 }
 
 /* See htsback.h. */
-void back_finish_leftovers(httrackp *opt, cache_back *cache,
-                           struct_back *sback) {
+int back_finish_leftovers(httrackp *opt, cache_back *cache,
+                          struct_back *sback) {
+  int uncounted = 0;
   int i;
 
   BACK_FOR_EACH_BUSY(sback, i) {
     const lien_back *const back = &sback->lnk[i];
 
-    if (back_status(back) == STATUS_READY || back_is_live(back_status(back)))
+    if (back_status(back) == STATUS_READY || back_is_live(back_status(back))) {
       back_finish_stopped(opt, cache, sback, i);
+      uncounted += back_uncount_leftover(opt, back);
+    }
   }
   if (sback->ready == NULL)
-    return;
+    return uncounted;
   {
     struct_coucal_enum e = coucal_enum_new(sback->ready);
     const coucal_item *item;
@@ -3817,11 +3834,13 @@ void back_finish_leftovers(httrackp *opt, cache_back *cache,
           (void) back_note_previous_copy(opt, itemback); /* none may stand */
         if (opt->manifest)
           back_manifest_slot(opt, itemback, &spooled->end, spooled->cancelled);
+        uncounted += back_uncount_leftover(opt, itemback);
         back_clear_entry(itemback);
         freet(itemback);
       }
     }
   }
+  return uncounted;
 }
 
 void back_clean(httrackp * opt, cache_back * cache, struct_back * sback) {

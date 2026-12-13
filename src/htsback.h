@@ -153,11 +153,15 @@ HTS_CHECK_RESULT hts_boolean back_busy_consistent(const struct_back *sback,
 HTS_CHECK_RESULT int back_searchlive(httrackp *opt, struct_back *sback,
                                      const char *search_addr);
 void back_clean(httrackp *opt, cache_back *cache, struct_back *sback);
+/* lien_back.finalized of a slot back_finalize() has run on */
+#define BACK_FINALIZED 1
+/* lien_back.finalized of a slot back_finalize() also counted in the totals */
+#define BACK_FINALIZED_COUNTED 2
 /* Call back_finish_stopped() on each slot and set-aside transfer that the
-   last back_clean() left, such as a transfer a cap cut short. Only the crawl
-   thread calls it, and it frees no slot. */
-void back_finish_leftovers(httrackp *opt, cache_back *cache,
-                           struct_back *sback);
+   last back_clean() left, such as a transfer a cap cut short. Subtract from
+   the totals each page still in memory, which was never saved, and return how
+   many. Only the crawl thread calls it, and it frees no slot. */
+int back_finish_leftovers(httrackp *opt, cache_back *cache, struct_back *sback);
 /* Finish slot i when a stop ends its transfer. The function puts back the copy
    that the transfer replaced, keeps a cut file out of --changes, and then
    writes the --manifest line. Crawl thread only. */
