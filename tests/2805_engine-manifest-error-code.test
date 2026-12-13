@@ -29,6 +29,7 @@ code '(none)' -10 none
 code mime -11 none
 code write -12 none
 code write -13 none
+code challenge -14 none
 code error -99 none
 # an HTTP status is its own code
 code '(none)' 404 none
