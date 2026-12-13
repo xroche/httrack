@@ -312,7 +312,8 @@ void hts_events_refused_text(httrackp *opt, int found_on, hts_span link,
 
   if (!opt->events || link.len == 0)
     return;
-  (void) hts_buf_put_span_clip(HTS_BUF(text), link);
+  /* a link past the buffer is the case reported, so clipping is expected */
+  (void) !hts_buf_put_span_clip(HTS_BUF(text), link);
   events_refused_url(opt, found_on, url_nologin_r(HTS_BUF(url), text), why,
                      NULL);
 }
