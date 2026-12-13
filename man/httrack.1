@@ -578,8 +578,9 @@ neither can be read as the other.
 The mirror ran to the end or was stopped, but the WARC archive it was asked
 for is incomplete or could not be created. The log file says why, and the mirrored files are
 kept. An abort (3) or a refused command line wins over this status. A mirror
-rolled back because nothing came in exits 0 instead, even when its archive
-lost a record.
+rolled back because nothing came in exits 0 instead, or 7 with
+.IR \-\-exit\-outcome ,
+even when its archive lost a record.
 .IP "5, 6, 7, 8"
 Only with
 .IR \-\-exit\-outcome ,
@@ -596,7 +597,7 @@ stopped the mirror (capped).
 8 means that the mirror ended, but a file it had to write could not be
 written, such as the cache, the change report, the manifest or
 .I hts\-run.json
-itself.
+itself. A lost WARC record still exits 4.
 .IP "1, 255"
 .B httrack
 refused the command line, or a cache operation it asked for failed. No mirror ran.

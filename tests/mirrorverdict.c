@@ -25,7 +25,8 @@ Please visit our Website: http://www.httrack.com
    mirror driven through hts_main2(), and from inside the end callback, which
    is where WinHTTrack reads it. 465_local-mirror-completed.test runs it once
    per case named by argv[1]: finish, stop, why or refuse. 2678 runs caps,
-   2684 linkfailed, 2703 ftp-stop, ftp-cut and ftp-skip, 2706 http-cut. */
+   2684 linkfailed, 2703 ftp-stop, ftp-cut and ftp-skip, 2706 http-cut, 2801
+   parse-quit, 2802 ready-quit. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -80,6 +81,62 @@ static int stop_now(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
   }
   hts_request_stop(opt, HTS_FALSE);
   return 1; /* keep going; the stop request is what ends the mirror */
+}
+
+/* WebHTTrack's Stop: a link found asks the parser to poll, and the loop
+   callback it then runs returns 0. */
+static int poll_on_link(t_hts_callbackarg *carg, httrackp *opt, char *link) {
+  (void) carg;
+  (void) link;
+  (void) hts_is_parsing(opt, 1);
+  return 1;
+}
+
+static int quit_in_parse(t_hts_callbackarg *carg, httrackp *opt,
+                         lien_back *back, int back_max, int back_index,
+                         int lien_tot, int lien_ntot, int stat_time,
+                         hts_stat_struct *stats) {
+  (void) carg;
+  (void) back;
+  (void) back_max;
+  (void) back_index;
+  (void) lien_tot;
+  (void) lien_ntot;
+  (void) stat_time;
+  (void) stats;
+  if (!opt->state._hts_in_html_parsing)
+    return 1;
+  if (!stop_asked) {
+    stop_asked = 1;
+    printf("quit: requested\n");
+  }
+  return 0;
+}
+
+/* Quit once a transfer has fully arrived, before the parser takes it. */
+static int quit_when_ready(t_hts_callbackarg *carg, httrackp *opt,
+                           lien_back *back, int back_max, int back_index,
+                           int lien_tot, int lien_ntot, int stat_time,
+                           hts_stat_struct *stats) {
+  int i;
+
+  (void) carg;
+  (void) opt;
+  (void) back_index;
+  (void) lien_tot;
+  (void) lien_ntot;
+  (void) stat_time;
+  (void) stats;
+  for (i = 0; back != NULL && i < back_max; i++) {
+    if (back[i].status == 0 && back[i].r.statuscode == 200) {
+      if (!stop_asked) {
+        stop_asked = 1;
+        printf("quit: ready\n");
+      }
+      return 0;
+    }
+  }
+  return 1;
 }
 
 /* Once the file $MIRRORVERDICT_TRIGGER names appears, push Stop (ftp-stop),
@@ -219,7 +276,7 @@ int main(int argc, char **argv) {
     fprintf(stderr,
             "usage: mirrorverdict"
             " finish|stop|why|refuse|transport|transport-twice|caps|linkfailed|"
-            "ftp-stop|ftp-cut|ftp-skip|http-cut"
+            "ftp-stop|ftp-cut|ftp-skip|http-cut|parse-quit|ready-quit"
             " <url>"
             " <outdir>"
             " [url...]\n");
@@ -238,6 +295,12 @@ int main(int argc, char **argv) {
   CHAIN_FUNCTION(opt, end, end_verdict, NULL);
   if (strcmp(argv[1], "stop") == 0)
     CHAIN_FUNCTION(opt, loop, stop_now, NULL);
+  if (strcmp(argv[1], "parse-quit") == 0) {
+    CHAIN_FUNCTION(opt, linkdetected, poll_on_link, NULL);
+    CHAIN_FUNCTION(opt, loop, quit_in_parse, NULL);
+  }
+  if (strcmp(argv[1], "ready-quit") == 0)
+    CHAIN_FUNCTION(opt, loop, quit_when_ready, NULL);
   if (strcmp(argv[1], "refuse") == 0)
     CHAIN_FUNCTION(opt, start, refuse_start, NULL);
   if (strncmp(argv[1], "transport", 9) == 0)

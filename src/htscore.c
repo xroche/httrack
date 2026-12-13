@@ -82,8 +82,8 @@ static void back_fill(struct_back *sback, httrackp *opt, cache_back *cache,
 
 /* END specific definitions */
 
-/* Close the ZIP cache, logging a failed final write such as a full disk. Did
-   it reach the file, or was it closed already? */
+/* Close the ZIP cache, logging a failed final write such as a full disk.
+   Returns HTS_FALSE only when that write failed. */
 static hts_boolean cache_zip_close(httrackp *opt, cache_back *cache,
                                    const char *comment) {
   hts_boolean ok = HTS_TRUE;
@@ -1720,7 +1720,7 @@ static void mirror_run_begin(httrackp *opt) {
   memset(&rec, 0, sizeof(rec));
   rec.outcome = HTS_RUN_RUNNING;
   rec.start = (time_t) HTS_STAT.stat_timestart;
-  /* the final record says whether this one holds */
+  /* the final hts_run_write() reports a lost record */
   (void) !hts_run_write(opt, &rec);
 }
 
@@ -2616,9 +2616,12 @@ cleanup:
     lost = HTS_RUN_REASON_INDEX_WRITE;
   if (lost == HTS_RUN_REASON_NONE && cache.cacheLost)
     lost = HTS_RUN_REASON_CACHE_WRITE;
-  const hts_run_end run_end = {.aborted = retcode < 0,
+  /* a front end's loop callback quitting mid-page is a stop, not an abort */
+  const hts_boolean quit =
+      retcode < 0 && hts_load_acquire_int(&opt->state.exit_xh) == 1;
+  const hts_run_end run_end = {.aborted = retcode < 0 && !quit,
                                .warc_lost = rollback_warc_lost,
-                               .stopped = stopped,
+                               .stopped = stopped || quit,
                                .rollback = rollback,
                                .completed = completed,
                                .lost = lost};

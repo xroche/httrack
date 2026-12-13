@@ -4085,7 +4085,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
       }
     }
 
-    /* The record decides. A worker can still fault after it was taken. */
+    /* hts-run.json decides, unless a worker faulted after it was written */
     if (hts_load_acquire_int(&opt->state.exit_xh) == -1 ||
         hts_worker_faulted()) {
       exit_code = HTS_EXIT_MIRROR_ABORTED;

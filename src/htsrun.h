@@ -72,10 +72,8 @@ typedef enum hts_run_reason {
   HTS_RUN_REASON_MANIFEST_WRITE, /* hts-manifest.jsonl could not be written */
   HTS_RUN_REASON_EVENTS_WRITE,   /* hts-events.jsonl could not be written */
   HTS_RUN_REASON_INDEX_WRITE,    /* hts-cache/new.lst could not be written */
-  HTS_RUN_REASON_CACHE_WRITE,    /* hts-cache/new.zip or new.txt could not be
-                                    written */
-  HTS_RUN_REASON_RUN_WRITE,      /* hts-run.json itself could not be written, so
-                                    only the exit status carries it */
+  HTS_RUN_REASON_CACHE_WRITE,    /* new.zip or new.txt could not be written */
+  HTS_RUN_REASON_RUN_WRITE,      /* hts-run.json could not be written */
   HTS_RUN_REASONS
 } hts_run_reason;
 
@@ -122,9 +120,9 @@ void hts_run_serialize(const hts_run_record *rec, String *out);
 HTS_CHECK_RESULT hts_boolean hts_run_write(httrackp *opt,
                                            const hts_run_record *rec);
 
-/* The exit status of a run that ended as `outcome` for `reason`: 3 or 4 for an
-   engine error, and with `exit_outcome` (--exit-outcome) one status per other
-   outcome but complete. */
+/* The exit status of a run that ended as `outcome` for `reason`: 3 for an abort
+   or max_links, 4 for warc_lost, and with `exit_outcome` capped 5, interrupted
+   6, failed 7, a lost output 8. Any other run exits 0. */
 int hts_run_exit_status(hts_run_outcome outcome, hts_run_reason reason,
                         hts_boolean exit_outcome);
 
