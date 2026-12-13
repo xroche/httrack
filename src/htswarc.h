@@ -115,8 +115,8 @@ hts_boolean warc_lost_opt(const httrackp *opt);
 
 /* Same as warc_close_opt(), but discards this run's archive: keeps the previous
    one and drops the temporaries. For a rolled-back session that transferred
-   nothing. */
-void warc_abort_opt(httrackp *opt);
+   nothing. Did the archive lose a record, or fail to be created? */
+HTS_CHECK_RESULT hts_boolean warc_abort_opt(httrackp *opt);
 
 /* --- Direct writer API (used by the hooks above and the self-test). --- */
 
