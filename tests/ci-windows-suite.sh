@@ -306,8 +306,9 @@ ci_suite_heartbeat() {
 # mirror-completed drives a helper binary that only the automake build produces,
 # so MIRRORVERDICT_BIN is unset here and the test skips itself. copyopt-caps-logged
 # and linkfailed-hook drive the same helper, as do ftp-cancel-not-failure,
-# second-stop-cuts and challenge-hook.
-# transfer-poll and cancel-transfer drive a helper binary too, so
+# second-stop-cuts, stop-during-start-wait and challenge-hook.
+# transfer-poll, cancel-transfer and pause-holds-requests drive a helper
+# binary too, so
 # TRANSFERPOLL_BIN is unset and they skip themselves.
 # chunked-oom starves the receive buffer with RLIMIT_AS, which Windows does not
 # enforce, so the test skips itself.
@@ -403,7 +404,9 @@ expected_skips_msys="01_engine-usercommand.test
 2700_engine-postfile-name.test
 2702_local-cancel-socket-wait.test
 2703_local-ftp-cancel-not-failure.test
-2706_local-second-stop-cuts.test"
+2706_local-second-stop-cuts.test
+2810_local-stop-during-start-wait.test
+2815_local-pause-holds-requests.test"
 
 # This list comes from windows-build run 33927128153 and is written out, so a
 # name leaving the msys list must be a visible edit here too.
@@ -415,8 +418,9 @@ expected_skips_msys="01_engine-usercommand.test
 # mirror-completed drives a helper binary that only the automake build produces,
 # so MIRRORVERDICT_BIN is unset here and the test skips itself. copyopt-caps-logged
 # and linkfailed-hook drive the same helper, as do ftp-cancel-not-failure,
-# second-stop-cuts and challenge-hook.
-# transfer-poll and cancel-transfer drive a helper binary too, so
+# second-stop-cuts, stop-during-start-wait and challenge-hook.
+# transfer-poll, cancel-transfer and pause-holds-requests drive a helper
+# binary too, so
 # TRANSFERPOLL_BIN is unset and they skip themselves.
 # chunked-oom starves the receive buffer with RLIMIT_AS, which Windows does not
 # enforce, so the test skips itself.
@@ -509,7 +513,9 @@ expected_skips_wsl2="01_engine-usercommand.test
 2700_engine-postfile-name.test
 2702_local-cancel-socket-wait.test
 2703_local-ftp-cancel-not-failure.test
-2706_local-second-stop-cuts.test"
+2706_local-second-stop-cuts.test
+2810_local-stop-during-start-wait.test
+2815_local-pause-holds-requests.test"
 
 # Sets ci_skip_list to the pinned skip set for backend $1, failing loudly if
 # there is none: an unknown backend must never fall back to an empty list,
