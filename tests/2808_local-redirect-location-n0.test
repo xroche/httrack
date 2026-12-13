@@ -9,4 +9,5 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
     --log-found 'amptarget\.php\?a=1&b=2' --log-not-found '%26' \
     --file-not-matches ../hts-manifest.jsonl '#' \
     --file-not-matches redir/amp.html '#' \
+    --file-not-matches redir/quote.html '"><b>' \
     httrack 'BASEURL/redir/index.html' -%N0 --manifest

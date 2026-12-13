@@ -3384,7 +3384,7 @@ class Handler(SimpleHTTPRequestHandler):
     def route_redir_index(self):
         self.send_html(
             '\t<a href="go.php">go</a> <a href="amp.html">amp</a>'
-            ' <a href="ent.html">ent</a>'
+            ' <a href="ent.html">ent</a> <a href="quote.html">quote</a>'
         )
 
     def route_redir_go(self):
@@ -3400,6 +3400,7 @@ class Handler(SimpleHTTPRequestHandler):
     AMP = {
         "/redir/amp.html": ("amptarget.php?a=1&b=2#sec", "a=1&b=2"),
         "/redir/ent.html": ("enttarget.php?a=1&amp;b=2", "a=1&amp;b=2"),
+        "/redir/quote.html": ("quotetarget.php?a=\"><b>'x y", "a=%22><b>'x%20y"),
     }
 
     def route_redir_amp(self):
@@ -5568,6 +5569,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/redir/amptarget.php": route_redir_amptarget,
         "/redir/ent.html": route_redir_amp,
         "/redir/enttarget.php": route_redir_amptarget,
+        "/redir/quote.html": route_redir_amp,
+        "/redir/quotetarget.php": route_redir_amptarget,
         "/redir/go.php": route_redir_go,
         "/redir/target.html": route_redir_target,
         "/hops/r1": route_hops,

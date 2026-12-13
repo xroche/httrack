@@ -5852,7 +5852,8 @@ void back_mark_stopped(const httrackp *opt, htsblk *r) {
   htsblk_failf(r, "%s", back_stop_msg(opt));
 }
 
-/* Warn of the first link refused after a stop; back_delete_all() counts all. */
+/* This warns for the first refused link, and back_delete_all() counts the
+   others. */
 static void back_note_cancel_refusal(httrackp *opt, struct_back *sback,
                                      const char *adr, const char *fil) {
   hts_log_print(opt, sback->cancel_refused++ == 0 ? LOG_WARNING : LOG_DEBUG,

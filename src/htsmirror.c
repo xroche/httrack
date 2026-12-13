@@ -114,7 +114,7 @@ static hts_boolean hts_link_may_carry_links(httrackp *opt, cache_back *cache,
          is_hypertext_mime__(guessed) && !hts_mirrored_copy_is_binary(save);
 }
 
-/* The moved page for url, already escaped for HTML. */
+/* The moved page for url, which the caller has already escaped for HTML. */
 static HTS_OWNED char *hts_moved_page(const char *url) {
   const size_t size = 8192;
   char *const page = malloct(size);
