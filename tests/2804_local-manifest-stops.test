@@ -307,9 +307,13 @@ if target_is_linux && [ -r "${RENAMEFAIL_LIB:-}" ] &&
             "${out}/hts-log.txt"
     got=$(check "$out" | sort) || fail_dump "sizezero: check failed" \
         "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
-    test "$got" == "y.bin 200 - -
-z.bin 200 - -" ||
+    # z.bin's status is not pinned: "200" with no partial is a known defect
+    test "$(command grep -c '^z\.bin ' <<<"$got")" -eq 1 &&
+        command grep -qx 'y\.bin 200 - -' <<<"$got" ||
         fail_dump "sizezero: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
+    zfile=$(find "$out" -name z.bin -not -path '*/hts-cache/*')
+    test "$(wc -c <"$zfile")" -eq 6000 ||
+        fail_dump "sizezero: the cut z.bin is not on disk" "${out}/hts-log.txt"
     report=$(<"${out}/hts-changes.json")
     command grep -q '"file": "[^"]*/y\.bin"' <<<"$report" ||
         fail_dump "sizezero: the report misses y.bin" "${out}/hts-changes.json"
