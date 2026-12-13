@@ -92,5 +92,8 @@ for cap in size time; do
     lines=$(<"${capped}/hts-manifest.jsonl")
     test "$(grep -c "\"error_code\":\"max_${cap}\"" <<<"$lines")" -eq 2 ||
         fail "the manifest does not name the ${cap} cap twice: ${lines}"
+    # the worker that a size cap stopped reports its own -2
+    test "$cap" == time || test "$(grep -c '"status":-2,' <<<"$lines")" -eq 2 ||
+        fail "a size-capped transfer lost its status: ${lines}"
 done
 ok "the manifest names each cap on both transfers"

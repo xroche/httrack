@@ -17,5 +17,15 @@ all=$(httrack -#test=cache-corrupt "$dir" 2>/dev/null) || true
 out=${all##*"$TESTLIB_NL"}
 
 test "$out" = "cache-corrupt: OK" || fail "expected 'cache-corrupt: OK', got: $out"
-# a file system capped below 2GB skips one check
-grep '^cache-corrupt: SKIP ' <<<"$all" || true
+# a file system capped below 2GB skips one check, which one that holds 2GB
+# files must not
+skipped=$(grep '^cache-corrupt: SKIP ' <<<"$all" || true)
+if test -n "$skipped"; then
+    echo "$skipped"
+    fstype=$(stat -f -c %T "$dir" 2>/dev/null || true)
+    case $fstype in
+    tmpfs | ext2/ext3 | xfs | btrfs | zfs)
+        fail "the 2GB check skipped on ${fstype}: ${skipped}"
+        ;;
+    esac
+fi

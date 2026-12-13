@@ -1319,6 +1319,9 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
       }
       (void) !back_finalize_backup(opt, &back[p], HTS_FALSE, &sback->end[p]);
       hts_changes_unfinished(opt, back[p].url_sav);
+      /* the restore failed, so the cut file stands */
+      if (sback->end[p].wrote)
+        hts_changes_cut(opt, back[p].url_sav);
       /* Keep the surviving copy in new.lst, else the update purge drops the
          file we refused to overwrite with the partial body (#562). */
       if (fexist_utf8(back[p].url_sav))
@@ -3811,6 +3814,8 @@ int back_finish_leftovers(httrackp *opt, cache_back *cache,
     const lien_back *const back = &sback->lnk[i];
     const int status = back_status(back);
 
+    /* a worker may still be writing in the short window before it notices the
+       stop, which no test pins */
     if (status == STATUS_READY || status == STATUS_FTP_TRANSFER ||
         status == STATUS_FTP_READY || back_is_live(status)) {
       back_finish_stopped(opt, cache, sback, i);
@@ -3970,17 +3975,9 @@ static void back_ftp_reap(httrackp *opt, cache_back *cache, struct_back *sback,
                           int i) {
   lien_back *const back = &sback->lnk[i];
 
-  /* name the cap that stopped the worker */
-  switch ((ftp_stop_reason) hts_load_acquire_int(&back->stop_ftp)) {
-  case FTP_STOP_TIME:
-    sback->end[i].stop_reason = HTS_RUN_REASON_MAX_TIME;
-    break;
-  case FTP_STOP_SIZE:
+  /* back_mark_stopped names a time cap, but not a size cap within its grace */
+  if (hts_load_acquire_int(&back->stop_ftp) == FTP_STOP_SIZE)
     sback->end[i].stop_reason = HTS_RUN_REASON_MAX_SIZE;
-    break;
-  case FTP_STOP_USER:
-    break;
-  }
   back_set_finished(opt, sback, i);
   if (statuscode_is_http(back->r.statuscode)) {
     hts_log_print(opt, LOG_TRACE, "finalizing ftp");
