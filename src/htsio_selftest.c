@@ -46,32 +46,14 @@ static int st_fsize(httrackp *opt, int argc, char **argv) {
   FILE *fp;
   LLint got, got_utf8, gotp, gone;
   int rc = 0;
+  int err;
 
   assertf(hts_path_join(HTS_BUF(path), argv[0], "/sparse-5g.bin"));
   assertf(hts_path_join(HTS_BUF(absent), argv[0], "/no-such-file.bin"));
 
   /* sparse: seek past 4GB and write the last byte */
-  fp = FOPEN(path, "wb");
-  if (fp == NULL) {
-    fprintf(stderr, "fsize: cannot create '%s': %s\n", path, strerror(errno));
-    return 1;
-  }
-#ifdef _WIN32
-  {
-    /* NTFS allocates the hole unless asked not to; POSIX gives it for free.
-       Best-effort: a non-sparse file still measures the same, just costs 5GB.
-     */
-    HANDLE h = (HANDLE) _get_osfhandle(_fileno(fp));
-    DWORD ret;
-
-    if (h != INVALID_HANDLE_VALUE)
-      (void) DeviceIoControl(h, FSCTL_SET_SPARSE, NULL, 0, NULL, 0, &ret, NULL);
-  }
-#endif
-  if (fseeko(fp, expected - 1, SEEK_SET) != 0 || fputc(0, fp) == EOF ||
-      fclose(fp) != 0) {
-    const int err = errno;
-
+  err = st_sparse_file(path, expected);
+  if (err != 0) {
     fprintf(stderr, "fsize: cannot extend '%s' to " LLintP ": %s\n", path,
             expected, strerror(err));
     UNLINK(path);
@@ -1569,7 +1551,7 @@ static int st_refetchbackup(httrackp *opt, int argc, char **argv) {
     err++;
   }
   ro_put(back->url_sav, "new"); /* what filecreate() + the transfer produce */
-  back_finalize_backup(opt, back, HTS_TRUE);
+  back_finalize_backup(opt, back, HTS_TRUE, NULL);
   if (!ro_is(back->url_sav, "new")) {
     fprintf(stderr, "refetchbackup: the committed copy is not the new one\n");
     err++;
@@ -1592,7 +1574,7 @@ static int st_refetchbackup(httrackp *opt, int argc, char **argv) {
      the caller caches the response against the old body, and --update pins it
      by 304. */
   (void) UNLINK(back->url_sav);
-  if (back_finalize_backup(opt, back, HTS_TRUE)) {
+  if (back_finalize_backup(opt, back, HTS_TRUE, NULL)) {
     fprintf(stderr, "refetchbackup: a commit that restored reported success\n");
     err++;
   }
@@ -1623,7 +1605,7 @@ static int st_refetchbackup(httrackp *opt, int argc, char **argv) {
       fprintf(stderr, "refetchbackup: could not seed a resume reference\n");
       err++;
     }
-    back_finalize_backup(opt, back, HTS_FALSE);
+    back_finalize_backup(opt, back, HTS_FALSE, NULL);
     if (!ro_is(back->url_sav, "new")) {
       fprintf(stderr, "refetchbackup: an aborted re-fetch kept the partial\n");
       err++;

@@ -28,7 +28,7 @@ ftp_server_start --root "$root" --mode-file "$(nativepath "${tmpdir}/modes")" \
 start=$SECONDS
 run_with_timeout 90 httrack "ftp://127.0.0.1:${FTP_PORT}/f.bin" -O "$out" --quiet \
     --disable-security-limits --robots=0 --timeout=200 --max-time=20 -c1 \
-    >"${tmpdir}/log" 2>&1 || fail "the run did not finish in $((SECONDS - start))s"
+    --manifest >"${tmpdir}/log" 2>&1 || fail "the run did not finish in $((SECONDS - start))s"
 elapsed=$((SECONDS - start))
 
 log="${out}/hts-log.txt"
@@ -55,6 +55,12 @@ grep -aq '"Mirror Time Out"' "$log" ||
     fail "the transfer's own timeout ended it: $(grep -a Error "$log" || true)"
 ok "the deadline beat a --timeout ten times its size, and says so"
 
+# --manifest names the cap too.
+line=$(<"${out}/hts-manifest.jsonl")
+grep -q '"error_code":"max_time"' <<<"$line" ||
+    fail "the manifest does not name the cap: ${line}"
+ok "the manifest says max_time"
+
 # The control: the same stall under a short --timeout and no cap ends on the
 # transfer's own timeout, which the check above must not find.
 ctl="${tmpdir}/control"
@@ -65,3 +71,29 @@ run_with_timeout 90 httrack "ftp://127.0.0.1:${FTP_PORT}/f.bin" -O "$ctl" \
 grep -aq 'Time out (3)' "${ctl}/hts-log.txt" ||
     fail "a --timeout=3 stall did not end on its own timeout: $(<"${ctl}/hts-log.txt")"
 ok "a stall with no cap ends on --timeout, and says so"
+
+# Each cap gives both transfers a line that names it: a size cap on trickling
+# transfers, and a time cap on stalled ones.
+cp "${root}/f.bin" "${root}/g.bin"
+for cap in size time; do
+    if test "$cap" == size; then
+        printf '* trickle\n' >"${tmpdir}/modes"
+        args=(--max-size=20000)
+    else
+        printf '* stall\n' >"${tmpdir}/modes"
+        args=(--max-time=3)
+    fi
+    capped="${tmpdir}/capped-${cap}"
+    mkdir -p "$capped"
+    run_with_timeout 90 httrack "ftp://127.0.0.1:${FTP_PORT}/f.bin" \
+        "ftp://127.0.0.1:${FTP_PORT}/g.bin" -O "$capped" --quiet \
+        --disable-security-limits --robots=0 --timeout=200 "${args[@]}" -c2 \
+        --manifest >"${tmpdir}/capped-${cap}.log" 2>&1 || true
+    lines=$(<"${capped}/hts-manifest.jsonl")
+    test "$(grep -c "\"error_code\":\"max_${cap}\"" <<<"$lines")" -eq 2 ||
+        fail "the manifest does not name the ${cap} cap twice: ${lines}"
+    # the worker that a size cap stopped reports its own -2
+    test "$cap" == time || test "$(grep -c '"status":-2,' <<<"$lines")" -eq 2 ||
+        fail "a size-capped transfer lost its status: ${lines}"
+done
+ok "the manifest names each cap on both transfers"

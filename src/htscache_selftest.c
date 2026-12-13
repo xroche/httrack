@@ -1814,7 +1814,6 @@ static void corrupt_build_disk(httrackp *opt) {
   char BIGSTK save[HTS_URLMAXSIZE * 2];
   char BIGSTK catbuff[HTS_URLMAXSIZE * 2];
   char *path;
-  FILE *fp;
 
   memset(corrupt_body_a, 'a', sizeof(corrupt_body_a) - 1);
   remove(reconcile_st_path(opt, "hts-cache/new.zip"));
@@ -1838,12 +1837,10 @@ static void corrupt_build_disk(httrackp *opt) {
   cache_add(opt, &cache, &w, CORRUPT_ADR, "/victim.bin", save,
             0 /* all_in_cache */, NULL);
   selftest_close(&cache);
-  /* the reader only checks this file exists; it never reads it here */
+  /* a header probe compares this file's size with X-Size */
   path = fconv(catbuff, sizeof(catbuff), save);
   (void) structcheck(path);
-  fp = FOPEN(path, "wb");
-  assertf(fp != NULL);
-  fclose(fp);
+  assertf(st_sparse_file(path, w.size) == 0);
 }
 
 /* Patch the nth of total occurrences of pat in new.zip. `line` demands the
@@ -2016,27 +2013,54 @@ static int corrupt_expect_victim_to_disk(httrackp *opt, const char *wantmsg,
   return fail;
 }
 
-/* Headers-only probe of the disk victim: must parse OK with the size kept. */
-static int corrupt_expect_disk_header(httrackp *opt, LLint wantsize,
-                                      const char *what) {
+/* Headers-only probe of the disk victim. */
+static htsblk corrupt_probe_disk(httrackp *opt) {
   cache_back cache;
   htsblk v;
   char BIGSTK lv[HTS_URLMAXSIZE * 2];
-  int fail = 0;
 
   selftest_open_for_read(&cache, opt);
   lv[0] = '\0';
   v = cache_read_ro(opt, &cache, CORRUPT_ADR, "/victim.bin", NULL, HTS_BUF(lv));
-  if (v.statuscode != 200 || v.size != wantsize) {
-    fprintf(stderr,
-            "%s: %s: statuscode %d size " LLintP ", expected 200/" LLintP "\n",
-            selftest_tag, what, v.statuscode, (LLint) v.size, wantsize);
-    fail++;
-  }
   if (v.adr != NULL)
     freet(v.adr);
   selftest_close(&cache);
-  return fail;
+  return v;
+}
+
+/* The header probe must parse OK with the size kept. */
+static int corrupt_expect_disk_header(httrackp *opt, LLint wantsize,
+                                      const char *what) {
+  const htsblk v = corrupt_probe_disk(opt);
+
+  if (v.statuscode == 200 && v.size == wantsize)
+    return 0;
+  fprintf(stderr,
+          "%s: %s: statuscode %d size " LLintP ", expected 200/" LLintP "\n",
+          selftest_tag, what, v.statuscode, (LLint) v.size, wantsize);
+  return 1;
+}
+
+/* The header probe must refuse a file whose size is not X-Size. */
+static int corrupt_expect_disk_resized(httrackp *opt, const char *what) {
+  static const char wantmsg[] = "Previous cache file has another size";
+  const htsblk v = corrupt_probe_disk(opt);
+
+  if (v.statuscode == STATUSCODE_INVALID && strcmp(v.msg, wantmsg) == 0)
+    return 0;
+  fprintf(stderr, "%s: %s: statuscode %d '%s', expected %d '%s'\n",
+          selftest_tag, what, v.statuscode, v.msg, STATUSCODE_INVALID, wantmsg);
+  return 1;
+}
+
+/* Resize the disk victim to size bytes, and return 0 or the errno. */
+static int corrupt_resize_disk(httrackp *opt, LLint size) {
+  char BIGSTK save[HTS_URLMAXSIZE * 2];
+  char catbuff[CATBUFF_SIZE];
+
+  assertf(hts_path_join(HTS_BUF(save), StringBuff(opt->path_html_utf8),
+                        CORRUPT_ADR "/victim.bin"));
+  return st_sparse_file(fconv(catbuff, sizeof(catbuff), save), size);
 }
 
 /* An over-long field from a foreign cache must clip, not abort: the entry
@@ -2182,10 +2206,27 @@ static int cache_corruption_selftest(httrackp *opt, const char *dir) {
      is how every >2GB non-html file is stored. It must survive a header probe
      (or every update re-fetches the file); an in-memory read still rejects. */
   corrupt_build_disk(opt);
+  failures +=
+      corrupt_expect_disk_header(opt, (LLint) sizeof(corrupt_body_b) - 1,
+                                 "headers-only, file of the cached size");
+  /* a 304 would validate a file of another size, then delete it */
+  assertf(corrupt_resize_disk(opt, (LLint) sizeof(corrupt_body_b)) == 0);
+  failures += corrupt_expect_disk_resized(opt, "file larger than X-Size");
   corrupt_patch(opt, hts_span_of("Etag: AAAAAAAAAAAAAAAAAAAA"),
                 "X-Size: 2147483648AAAAAAAA", 1, 1);
-  failures += corrupt_expect_disk_header(opt, (LLint) 2147483648LL,
-                                         "headers-only X-Size above INT_MAX");
+  failures += corrupt_expect_disk_resized(opt, "file smaller than X-Size");
+  {
+    const int err = corrupt_resize_disk(opt, (LLint) 2147483648LL);
+
+    if (err == 0)
+      failures += corrupt_expect_disk_header(
+          opt, (LLint) 2147483648LL, "headers-only X-Size above INT_MAX");
+    else /* EFBIG on a file system capped below 2GB; the .test reports it */
+      printf("%s: SKIP headers-only X-Size above INT_MAX: no 2GB file (%s)\n",
+             selftest_tag, strerror(err));
+    /* shrink the file: the next read only needs it present */
+    (void) corrupt_resize_disk(opt, 1);
+  }
   failures += corrupt_expect_victim_fil(opt, "/victim.bin",
                                         "Cache Read Error : Bad Size",
                                         "in-memory X-Size above INT_MAX");

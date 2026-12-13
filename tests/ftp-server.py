@@ -18,6 +18,7 @@ directory). Each line is "<path> <mode>...", path "*" matching everything:
   sizeshort answer SIZE with "21", too short for a reply code
   sizemulti answer SIZE with a multiline reply holding a line of another code
   sizedrip  answer SIZE with a multiline reply that drips one byte at a time
+  sizezero  answer SIZE with 0, as for a file that grew since it was listed
   banner    greet and log in with multiline 220 and 230 replies holding text
             lines that start with another reply code, which are not the end
   long150   answer RETR with a 150 line far over the client's 1023-byte bound,
@@ -221,6 +222,9 @@ class Session(threading.Thread):
                 return False
             if "sizelate" in modes:
                 time.sleep(LATE_SECONDS)
+            if "sizezero" in modes:
+                reply(conn, "213 0")
+                return True
             if path and os.path.isfile(path):
                 reply(conn, "213 %d" % os.path.getsize(path))
             else:

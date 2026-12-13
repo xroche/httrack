@@ -1,0 +1,37 @@
+#!/bin/bash
+# --manifest error_code: a stop names its cause, else the status does.
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+code() { selftest_queue "$1" manifest-error-code "${@:2}"; }
+
+# a stop wins over the status the slot had, and over the user's cancel
+code max_size -1 max_size
+code max_size -2 max_size
+code max_time -2 max_time
+code max_time 200 max_time
+code stopped -1 stopped cancelled
+code stopped -4 stopped
+code aborted -1 aborted
+# a cancel with no stop
+code cancelled -1 none cancelled
+code cancelled 200 none cancelled
+code invalid -1 none
+code timeout -2 none
+code too_slow -3 none
+code connection -4 none
+code error -5 none
+code tls -6 none
+code too_big -7 none
+code '(none)' -10 none
+code mime -11 none
+code write -12 none
+code write -13 none
+code challenge -14 none
+code error -99 none
+# an HTTP status is its own code
+code '(none)' 404 none
+code '(none)' 200 none
+selftest_run_queued

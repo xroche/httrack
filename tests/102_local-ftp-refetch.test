@@ -45,7 +45,7 @@ done
 # -c1: a parallel FTP crawl loses whole transfers to a separate, older bug in
 # the backlog slot swap (#797), which would flake this test on a loaded runner.
 common=(--quiet --disable-security-limits --robots=0 --timeout=20 --max-time=120
-    --retries=1 -c1 --changes)
+    --retries=1 -c1 --changes --manifest)
 
 fail_dump_var report
 # Files listed under a report bucket, one "file:size" per line.
@@ -94,6 +94,14 @@ done
 ok "both re-fetches reached the body and failed there"
 
 for name in keep empty; do
+    line=$(command grep -F "/${name}.bin\"" "${out}/hts-manifest.jsonl") ||
+        fail "${name}.bin has no manifest line"
+    grep -qF '"error_code":"connection"' <<<"$line" ||
+        fail "${name}.bin is not a cut connection in the manifest: ${line}"
+done
+ok "the manifest calls a cut FTP transfer a connection failure"
+
+for name in keep empty; do
     cmp -s "${out}/${host}/${name}.bin" "${tmpdir}/snap/${name}.bin" ||
         fail "${name}.bin differs from the copy pass 1 left ($(size_of \
             "${out}/${host}/${name}.bin") bytes now)"
@@ -130,3 +138,28 @@ done
 grep -qx "${host}/stay.bin:$(size_of "${out}/${host}/stay.bin")" <<<"$changed" ||
     fail "stay.bin is not reported changed"
 ok "the change report calls the kept files unchanged and the refreshed one changed"
+
+# --- pass 3: a failure after a cut on the same slot -------------------------
+# zz.bin and zz2.bin are missing, so each fails as invalid, whatever the cut on
+# the slot just before it.
+for name in a1 c3; do
+    cp "${root}/keep.bin" "${root}/${name}.bin"
+done
+printf '/a1.bin truncate norest\n/c3.bin truncate norest\n' >"$mode"
+seq3=()
+for name in a1 zz c3 zz2; do
+    seq3+=("ftp://127.0.0.1:${FTP_PORT}/${name}.bin")
+done
+out3="${tmpdir}/seq"
+run_with_timeout 300 httrack "${seq3[@]}" -O "$out3" "${common[@]}" \
+    --retries=0 >"${tmpdir}/log3" 2>&1 || true
+for name in zz zz2; do
+    line=$(command grep -F "/${name}.bin\"" "${out3}/hts-manifest.jsonl") ||
+        fail "${name}.bin has no manifest line"
+    grep -qF '"error_code":"invalid"' <<<"$line" ||
+        fail "${name}.bin took the cut before it: ${line}"
+    if grep -qF '"partial"' <<<"$line"; then
+        fail "${name}.bin is called partial: ${line}"
+    fi
+done
+ok "a missing file after a cut one says invalid"

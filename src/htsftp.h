@@ -48,6 +48,11 @@ typedef struct lien_back lien_back;
 typedef struct httrackp httrackp;
 #endif
 
+#ifndef HTS_DEF_FWSTRUCT_hts_fetch_end
+#define HTS_DEF_FWSTRUCT_hts_fetch_end
+typedef struct hts_fetch_end hts_fetch_end;
+#endif
+
 /* Download structure */
 #ifndef HTS_DEF_FWSTRUCT_FTPDownloadStruct
 #define HTS_DEF_FWSTRUCT_FTPDownloadStruct
@@ -55,6 +60,7 @@ typedef struct FTPDownloadStruct FTPDownloadStruct;
 #endif
 struct FTPDownloadStruct {
   lien_back *pBack;
+  hts_fetch_end *pEnd; /* Set by the FTP worker. */
   httrackp *pOpt;
   FTPDownloadStruct *pNext; /* live-worker list, owned by htsftp.c */
   /* Did back_launch_ftp() reach its end? launch_ftp() clears it. */

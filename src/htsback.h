@@ -63,6 +63,18 @@ typedef struct lien_back lien_back;
 #define HTS_DEF_FWSTRUCT_htsblk
 typedef struct htsblk htsblk;
 #endif
+#ifndef HTS_DEF_FWSTRUCT_hts_fetch_end
+#define HTS_DEF_FWSTRUCT_hts_fetch_end
+typedef struct hts_fetch_end hts_fetch_end;
+#endif
+
+/* How a transfer ended, kept beside its slot because htsblk and lien_back are
+   installed and must not grow. */
+struct hts_fetch_end {
+  hts_boolean wrote;     /* Do its own bytes stand at its save name? */
+  int stop_reason;       /* Which hts_run_reason stop ended it? 0 if none. */
+  hts_boolean cut_short; /* Did its FTP data connection close early? */
+};
 
 /* An FTP worker publishes a slot's status, so read it with an acquire load. */
 static HTS_INLINE HTS_UNUSED int back_status(const lien_back *b) {
@@ -145,15 +157,20 @@ void back_clean(httrackp *opt, cache_back *cache, struct_back *sback);
 #define BACK_FINALIZED 1
 /* lien_back.finalized of a slot back_finalize() also counted in the totals */
 #define BACK_FINALIZED_COUNTED 2
-/* Write a --manifest line for each slot and set-aside transfer still held after
-   the last back_clean(), such as a transfer a cap cut short, and leave each
-   cut transfer out of --changes. Subtract from the totals a page still in
-   memory, which was never saved, and return how many. Crawl thread only. Frees
-   no slot. */
-int back_record_leftovers(httrackp *opt, struct_back *sback);
+/* Call back_finish_stopped() on each slot and set-aside transfer that the
+   last back_clean() left, such as a transfer a cap cut short. Subtract from
+   the totals each page still in memory, which was never saved, and return how
+   many. Only the crawl thread calls it, and it frees no slot. */
+int back_finish_leftovers(httrackp *opt, cache_back *cache, struct_back *sback);
+/* Finish slot i when a stop ends its transfer. The function puts back the copy
+   that the transfer replaced, keeps a cut file out of --changes, and then
+   writes the --manifest line. Crawl thread only. */
+void back_finish_stopped(httrackp *opt, cache_back *cache, struct_back *sback,
+                         int i);
 /* Mark r failed because the run is stopping, with the cap or the user as its
-   message. The status is fatal, so no retry follows. */
-void back_mark_stopped(const httrackp *opt, htsblk *r);
+   message and, when end is not NULL, its stop_reason. The status is fatal, so
+   no retry follows. */
+void back_mark_stopped(const httrackp *opt, htsblk *r, hts_fetch_end *end);
 void back_wait(struct_back *sback, httrackp *opt, cache_back *cache,
                TStamp stat_timestart);
 void back_copy_static(const lien_back * src, lien_back * dst);
@@ -232,10 +249,15 @@ HTS_CHECK_RESULT hts_boolean back_set_decoded_size(htsblk *r, LLint size);
 /* Back up url_sav to tmpfile for back_finalize() to restore on failure. Call
    right before truncating url_sav. */
 void back_refetch_backup(httrackp *opt, lien_back *const back);
-/* Commit or restore the re-fetch backup in back->tmpfile. HTS_FALSE means a
+/* Put back the copy that the failed transfer of slot i replaced, and note the
+   copy that stands. Unlike back_finalize(), keep no cache entry. Crawl thread
+   only. */
+void back_restore_failed(httrackp *opt, struct_back *sback, int i);
+/* Commit or restore the re-fetch backup in back->tmpfile, clearing end->wrote
+   when a restore put the old copy back (end may be NULL). HTS_FALSE means a
    commit had to restore, so the caller must not cache these validators. */
 hts_boolean back_finalize_backup(httrackp *opt, lien_back *const back,
-                                 hts_boolean commit);
+                                 hts_boolean commit, hts_fetch_end *end);
 /* Remove the reserved directory a temporary sat in, once the last slot sharing
    it is done; a non-empty one just refuses. No-op outside that directory. */
 void back_tmpdir_drop(const char *tmp);

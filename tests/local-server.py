@@ -3424,6 +3424,7 @@ class Handler(SimpleHTTPRequestHandler):
         "pic.gif": (302, "/hops/real.gif"),
         "old.html": (301, "/hops/final.html"),
         "abs.html": (302, "http://{host}/hops/final.html"),
+        "self.html": (302, "self.html"),
     }
 
     def route_hops(self):
@@ -3432,6 +3433,27 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Location", location.format(host=self.headers["Host"]))
         self.send_header("Content-Length", "0")
         self.end_headers()
+
+    # A page on the first fetch, then a 301 into the r2 chain.
+    def route_hops_turn(self):
+        if self.refetch_pass() == 1:
+            self.send_html('\t<a href="final.html">final</a>\n')
+            return
+        self.send_response(301)
+        self.send_header("Location", "/hops/r2")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    # A 301 whose body alone passes a small -M.
+    def route_hops_heavy(self):
+        body = b"x" * 30000
+        self.send_response(301)
+        self.send_header("Location", "/hops/final.html")
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     # Links and redirects to a local file (FILELINK_CANARY, an absolute POSIX
     # path) in every spelling the parser decodes: none may be followed.
@@ -4097,6 +4119,52 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             pass
 
+    # Whole on the first fetch, then a quarter of it over 3 seconds, cut short.
+    def route_dripcut_bin(self):
+        if self.refetch_pass() == 1:
+            self.send_raw(self.DRIPCUT_BODY, "application/octet-stream")
+            return
+        self.send_dripcut()
+
+    # Whole with a validator, then cut short, then 304 to a conditional request.
+    def route_dripcut_again(self):
+        n = self.refetch_pass()
+        if n == 2:
+            self.send_dripcut()
+        elif n > 2 and self.headers.get("If-Modified-Since"):
+            self.send_response(304)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        else:
+            self.send_raw(
+                self.DRIPCUT_BODY,
+                "application/octet-stream",
+                extra_headers=[("Last-Modified", BIG_LASTMOD)],
+            )
+
+    # A quarter over 3 seconds on every fetch, cut short.
+    def route_dripcut_always(self):
+        self.send_dripcut()
+
+    DRIPCUT_BODY = b"0123456789abcdef" * 4000
+
+    def send_dripcut(self):
+        body = self.DRIPCUT_BODY
+        mark = os.environ.get("STOPTYPE_MARK")
+        if mark:
+            self.append_log(mark, "%s\n" % self.command)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            for i in range(0, len(body) // 4, 1000):
+                self.wfile.write(body[i : i + 1000])
+                self.wfile.flush()
+                time.sleep(0.2)
+        except OSError:
+            pass
+
     # hts-run.json: s0..s7.bin send 20000 bytes over 6 seconds, so a cap or a
     # stop cuts them mid-body.
     def route_runslow_index(self):
@@ -4116,6 +4184,25 @@ class Handler(SimpleHTTPRequestHandler):
                 self.wfile.write(b"z" * 1000)
                 self.wfile.flush()
                 time.sleep(0.3)
+        except OSError:
+            pass
+
+    # A page sent whole on the first fetch, then over 12 seconds, past -E2's
+    # grace.
+    def route_runslow_page(self):
+        body = b"<html><body>" + b"z" * 19973 + b"</body></html>\n"
+        if self.refetch_pass() == 1:
+            self.send_raw(body, "text/html")
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            for i in range(0, len(body), 1000):
+                self.wfile.write(body[i : i + 1000])
+                self.wfile.flush()
+                time.sleep(0.6)
         except OSError:
             pass
 
@@ -5462,6 +5549,9 @@ class Handler(SimpleHTTPRequestHandler):
         "/stoptype/held.bin": route_stoptype_held,
         "/stoptype/held.html": route_stoptype_held,
         "/stoptype/held.m3u": route_stoptype_held,
+        "/dripcut/cut.bin": route_dripcut_bin,
+        "/dripcut/always.bin": route_dripcut_always,
+        "/dripcut/again.bin": route_dripcut_again,
         "/runslow/index.html": route_runslow_index,
         "/runslow/s0.bin": route_runslow_bin,
         "/runslow/s1.bin": route_runslow_bin,
@@ -5471,6 +5561,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/runslow/s5.bin": route_runslow_bin,
         "/runslow/s6.bin": route_runslow_bin,
         "/runslow/s7.bin": route_runslow_bin,
+        "/runslow/page.html": route_runslow_page,
         "/runretry/index.html": route_runretry_index,
         "/runretry/r.bin": route_runretry_bin,
         "/cancelfail/index.html": route_cancelfail_index,
@@ -5593,6 +5684,9 @@ class Handler(SimpleHTTPRequestHandler):
         "/hops/pic.gif": route_hops,
         "/hops/old.html": route_hops,
         "/hops/abs.html": route_hops,
+        "/hops/self.html": route_hops,
+        "/hops/turn.html": route_hops_turn,
+        "/hops/heavy": route_hops_heavy,
         "/cssparen/index.html": route_cssparen_index,
         "/cssparen/bg (2).png": route_cssparen_png,
         "/cssparen/tile (3).png": route_cssparen_png,
