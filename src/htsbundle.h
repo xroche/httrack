@@ -83,6 +83,10 @@ void hts_bundle_free(httrackp *opt);
    opt, in their order. Engine thread only. */
 void hts_live_login_apply(httrackp *opt);
 
+/* Drop the requests still queued for opt as its mirror ends, a reload counted
+   as failed. The caller holds opt->state.lock. */
+void hts_live_login_drop_locked(httrackp *opt);
+
 /* Forget the requests queued for opt. */
 void hts_live_login_free(httrackp *opt);
 

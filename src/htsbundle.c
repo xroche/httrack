@@ -959,6 +959,14 @@ static hts_live_result live_login_push(httrackp *opt, live_login_op *op) {
   return res;
 }
 
+/* The fields of hts_cookie a caller must give, up to expires. */
+#define HTS_COOKIE_MIN (offsetof(hts_cookie, expires) + sizeof(int64_t))
+
+/* Does s hold a byte the jar or a Cookie header cannot carry? */
+static hts_boolean live_has_control(const char *s) {
+  return hts_bundle_has_control(hts_span_at(s, strlen(s)));
+}
+
 /* See httrack-library.h. */
 HTSEXT_API hts_live_result hts_add_cookie(httrackp *opt,
                                           const hts_cookie *cookie) {
@@ -967,13 +975,18 @@ HTSEXT_API hts_live_result hts_add_cookie(httrackp *opt,
 
   if (opt == NULL)
     return HTS_LIVE_NOT_LIVE;
-  if (cookie == NULL || cookie->size < sizeof(c))
+  if (cookie == NULL || cookie->size < HTS_COOKIE_MIN)
     return HTS_LIVE_BAD_VALUE;
-  c = *cookie;
+  memset(&c, 0, sizeof(c));
+  memcpy(&c, cookie, hts_min_size(cookie->size, sizeof(c)));
   if (c.path == NULL)
     c.path = "/";
   if (c.name == NULL || c.value == NULL || c.domain == NULL ||
-      c.path[0] != '/' || !cookie_fields_ok(c.name, c.value, c.domain, c.path))
+      c.name[0] == '\0' || c.path[0] != '/' || strchr(c.name, ';') != NULL ||
+      strchr(c.value, ';') != NULL || live_has_control(c.name) ||
+      live_has_control(c.value) || live_has_control(c.domain) ||
+      live_has_control(c.path) ||
+      !cookie_fields_ok(c.name, c.value, c.domain, c.path))
     return HTS_LIVE_BAD_VALUE;
   memset(&op, 0, sizeof(op));
   op.kind = LIVE_LOGIN_COOKIE;
@@ -1113,6 +1126,22 @@ void hts_live_login_apply(httrackp *opt) {
     }
   }
   live_login_ops_free(&ops);
+}
+
+void hts_live_login_drop_locked(httrackp *opt) {
+  live_login_state *const st = (live_login_state *) opt->live_login;
+  size_t i;
+
+  if (st == NULL)
+    return;
+  for (i = 0; i < TypedArraySize(st->ops); i++) {
+    if (TypedArrayNth(st->ops, i).kind == LIVE_LOGIN_RELOAD) {
+      st->reloads_done++;
+      st->reload_ok = HTS_FALSE;
+      strcpybuff(st->reload_error, "the mirror ended first");
+    }
+  }
+  live_login_ops_free(&st->ops);
 }
 
 void hts_live_login_free(httrackp *opt) {

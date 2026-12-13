@@ -407,22 +407,6 @@ static hts_boolean live_snap_same(const live_snap *a, const live_snap *b) {
   return same;
 }
 
-static const char *live_result_name(hts_live_result r) {
-  switch (r) {
-  case HTS_LIVE_OK:
-    return "OK";
-  case HTS_LIVE_UNKNOWN:
-    return "UNKNOWN";
-  case HTS_LIVE_NOT_LIVE:
-    return "NOT_LIVE";
-  case HTS_LIVE_BAD_VALUE:
-    return "BAD_VALUE";
-  case HTS_LIVE_CLAMPED:
-    return "CLAMPED";
-  }
-  return "?";
-}
-
 /* A mirror that stops at its start callback, which may set one option. */
 typedef struct live_probe {
   const char *setter_arg; /* NULL to only take the snapshot */
@@ -519,7 +503,7 @@ static int st_liveoptparity(httrackp *opt, int argc, char **argv) {
     printf("liveopt-parity %s: no mirror ran\n", argv[1]);
     return 1;
   }
-  printf("liveopt-parity %s: %s", argv[1], live_result_name(live.result));
+  printf("liveopt-parity %s: %s", argv[1], st_live_result_name(live.result));
   same = live_snap_same(&cmdline.snap, &live.snap);
   if (live.other >= 0) {
     printf(" other@%ld", live.other);
@@ -549,7 +533,7 @@ static int st_liveopt(httrackp *opt, int argc, char **argv) {
   for (i = 2; i < argc; i++) {
     const char *const arg = strcmp(argv[i], "(null)") == 0 ? NULL : argv[i];
 
-    printf("%s ", live_result_name(hts_set_live_option(run, arg)));
+    printf("%s ", st_live_result_name(hts_set_live_option(run, arg)));
   }
   printf("c=%d A=%d %%c=%d m=" LLintP "," LLintP
          " n=%d x=%d t=%d T=%d R=%d F=%s",
@@ -670,7 +654,7 @@ static check_outcome check_case(const char *dir, const char *line,
     if (nl != NULL)
       *nl = '\0';
     printf("checkopt-parity [%s]: check=%s parser=%s %s%s%s\n", line,
-           live_result_name(checked), live_result_name(parsed),
+           st_live_result_name(checked), st_live_result_name(parsed),
            outcome == CHECK_SAME       ? "same"
            : outcome == CHECK_ACCEPTED ? "accepted"
                                        : "DIFF",
@@ -691,7 +675,7 @@ static int st_checkopt(httrackp *opt, int argc, char **argv) {
     const char *const arg = strcmp(argv[i], "(null)") == 0 ? NULL : argv[i];
 
     printf("checkopt [%s]: %s\n", argv[i],
-           live_result_name(hts_check_option(arg)));
+           st_live_result_name(hts_check_option(arg)));
   }
   return 0;
 }
@@ -748,7 +732,7 @@ static int st_checkoptquoted(httrackp *opt, int argc, char **argv) {
 
     if (got != cases[i].want) {
       printf("checkopt-quoted [%s]: %s, want %s\n", cases[i].word,
-             live_result_name(got), live_result_name(cases[i].want));
+             st_live_result_name(got), st_live_result_name(cases[i].want));
       failed++;
     }
   }
@@ -967,8 +951,9 @@ static int st_checkargvparity(httrackp *opt, int argc, char **argv) {
       printf("checkargv-parity [%s%s%s]: check=%s at %d, parser=%s, want %s"
              " at %d : %s\n",
              last ? "-F <long>" : words[0], n > 1 && !last ? " " : "",
-             n > 1 && !last ? words[1] : "", live_result_name(got), bad,
-             live_result_name(parsed), live_result_name(want), index, why);
+             n > 1 && !last ? words[1] : "", st_live_result_name(got), bad,
+             st_live_result_name(parsed), st_live_result_name(want), index,
+             why);
       failed++;
     }
   }
@@ -1020,7 +1005,7 @@ static int st_checkargvparity(httrackp *opt, int argc, char **argv) {
       if (got != parsed || got != want || bad != (under ? -1 : 2)) {
         printf("checkargv-parity [%s %s<%d>]: check=%s at %d, parser=%s\n",
                limits[n].name, limits[n].prefix, (int) len,
-               live_result_name(got), bad, live_result_name(parsed));
+               st_live_result_name(got), bad, st_live_result_name(parsed));
         failed++;
       }
     }
@@ -1064,7 +1049,8 @@ static int st_checkargvparity(httrackp *opt, int argc, char **argv) {
                  values[v] == NULL        ? "(end)"
                  : strlen(values[v]) > 64 ? "<long>"
                                           : values[v],
-                 live_result_name(got), bad, live_result_name(parsed), why);
+                 st_live_result_name(got), bad, st_live_result_name(parsed),
+                 why);
           failed++;
         }
       }
@@ -1083,7 +1069,7 @@ static int checkargv_expect(int line, int argc, char **v, hts_live_result want,
 
   if (got == want && bad == wantbad)
     return 0;
-  printf("checkargv line %d: %s at %d\n", line, live_result_name(got), bad);
+  printf("checkargv line %d: %s at %d\n", line, st_live_result_name(got), bad);
   return 1;
 }
 

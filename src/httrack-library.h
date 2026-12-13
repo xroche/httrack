@@ -575,13 +575,13 @@ HTSEXT_API hts_boolean hts_scan_token(char **ptr, char *dest, size_t destsize);
     unless @p to has bypass_limits set. @return 0. */
 HTSEXT_API int copy_htsopt(const httrackp *from, httrackp *to);
 
-/** What hts_set_live_option() did. */
+/** What a call changing a running mirror did. */
 typedef enum hts_live_result {
   HTS_LIVE_OK = 0,
   HTS_LIVE_UNKNOWN,   /**< not an option at all */
-  HTS_LIVE_NOT_LIVE,  /**< an option that cannot change now: not a live one,
-                           or no mirror is running */
-  HTS_LIVE_BAD_VALUE, /**< out of range, or junk after the value */
+  HTS_LIVE_NOT_LIVE,  /**< nothing that can change now: not a live option,
+                           no mirror running, or cookies off */
+  HTS_LIVE_BAD_VALUE, /**< a value refused, or out of memory */
   HTS_LIVE_CLAMPED    /**< applied, but an anti-abuse cap lowered it */
 } hts_live_result;
 
@@ -650,9 +650,9 @@ typedef struct hts_cookie {
     A mirror that ends first drops it.
     @return HTS_LIVE_OK if queued. HTS_LIVE_NOT_LIVE if @p opt is NULL, no
     mirror is running, or cookies are off (-b0). HTS_LIVE_BAD_VALUE if the jar
-    would refuse the cookie (a size too small, a NULL field, a TAB or line
-    break, a pair over 4096 bytes, a path not starting with '/'), or if memory
-    ran out. */
+    would refuse the cookie (a size field below this struct's, a NULL field,
+    an empty name, a ';' in the name or value, a control byte, a pair over
+    4096 bytes, a path not starting with '/'), or if memory ran out. */
 HTS_CHECK_RESULT HTSEXT_API hts_live_result
 hts_add_cookie(httrackp *opt, const hts_cookie *cookie);
 
@@ -662,7 +662,8 @@ hts_add_cookie(httrackp *opt, const hts_cookie *cookie);
     path. Their url lines are not crawled again. If a bundle does not load,
     the engine keeps the previous bundles and jar. Threads: as
     hts_add_cookie(), and reloads and cookies apply in the order of the calls.
-    hts_reload_status() tells when a reload is done and whether it loaded.
+    hts_reload_status() tells when a reload is done and whether it loaded. A
+    mirror that ends first counts it as failed.
     @return HTS_LIVE_OK if queued, HTS_LIVE_NOT_LIVE if @p opt is NULL or no
     mirror is running, HTS_LIVE_BAD_VALUE if memory ran out. */
 HTS_CHECK_RESULT HTSEXT_API hts_live_result hts_reload_bundles(httrackp *opt);

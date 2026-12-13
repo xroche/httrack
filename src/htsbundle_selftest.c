@@ -505,7 +505,7 @@ static void live_print_status(httrackp *opt, const char *tag) {
 }
 
 static void live_print_result(const char *tag, hts_live_result res) {
-  printf("%s: %d\n", tag, (int) res);
+  printf("%s: %s\n", tag, st_live_result_name(res));
 }
 
 #define LIVE_THREAD_COOKIES 100
@@ -604,6 +604,15 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
     bad.path = "app";
     live_print_result("bad path", hts_add_cookie(opt, &bad));
     bad = good;
+    bad.name = "";
+    live_print_result("empty name", hts_add_cookie(opt, &bad));
+    bad = good;
+    bad.value = "x; admin=1";
+    live_print_result("semicolon", hts_add_cookie(opt, &bad));
+    bad = good;
+    bad.value = "x\001";
+    live_print_result("control byte", hts_add_cookie(opt, &bad));
+    bad = good;
     bad.size = sizeof(bad) - 1;
     live_print_result("short size", hts_add_cookie(opt, &bad));
     live_print_result("no opt", hts_add_cookie(NULL, &good));
@@ -611,6 +620,21 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
     opt->accept_cookie = HTS_FALSE;
     live_print_result("cookies off", hts_add_cookie(opt, &good));
     opt->accept_cookie = HTS_TRUE;
+  }
+  {
+    /* a caller built against a later, longer hts_cookie: same record */
+    struct {
+      hts_cookie c;
+      int64_t later_field;
+    } big;
+
+    memset(&big, 0, sizeof(big));
+    big.c.size = sizeof(big);
+    big.c.name = "SID";
+    big.c.value = "v2";
+    big.c.domain = "example.test";
+    big.c.path = "/app";
+    live_print_result("longer size", hts_add_cookie(opt, &big.c));
   }
   hts_live_login_apply(opt);
   printf("after refusals: records=%d\n", live_count(jar));
@@ -687,7 +711,19 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
     printf("thread: records=%d\n", live_count(jar));
   }
 
+  /* a reload still queued when the mirror ends fails, and its cookie goes */
+  {
+    const hts_cookie c = {
+        .size = sizeof(c), .name = "Late", .value = "x", .domain = "a.test"};
+
+    live_print_result("late cookie", hts_add_cookie(opt, &c));
+    live_print_result("late reload", hts_reload_bundles(opt));
+  }
   opt->state._hts_in_mirror = 0;
+  hts_live_login_drop_locked(opt);
+  hts_live_login_apply(opt);
+  live_print_status(opt, "status after the end");
+  printf("after the end: records=%d\n", live_count(jar));
   back_free(&sback);
   hts_bundle_free(opt);
   hts_live_login_free(opt);
