@@ -4389,6 +4389,10 @@ class Handler(SimpleHTTPRequestHandler):
                 )
             )
             return
+        # LATENCY_LOG notes each request on arrival, not on the late answer.
+        log = os.environ.get("LATENCY_LOG")
+        if log:
+            self.append_log(log, self.command + " " + self.path + "\n")
         time.sleep(self.LATENCY_SECONDS)
         self.send_html("late page")
 

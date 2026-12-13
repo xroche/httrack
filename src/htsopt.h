@@ -266,7 +266,7 @@ struct htsoptstate {
   int _hts_in_html_parsing;
   int _hts_in_html_done; /**< progress of the current parse, in percent */
   int _hts_in_html_poll; /**< a caller asked for a display refresh */
-  int _hts_setpause;     /**< nonzero holds the transfers, see hts_setpause() */
+  int _hts_setpause;     /**< nonzero holds new requests, see hts_setpause() */
   int _hts_in_mirror; /**< nonzero while a mirror is running */
   char **_hts_addurl; /**< extra URLs to inject at runtime */
   int _hts_cancel;    /**< 1 cancels the parse, 2 cancels the link test */
