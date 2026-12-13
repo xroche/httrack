@@ -929,7 +929,7 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
     }
   }
 
-  // ajouter autant de socket qu'on peut ajouter
+  // queue as many links as there are free sockets
   n = opt->maxsoc - back_nsoc(sback);
 
   if (n > 0) {

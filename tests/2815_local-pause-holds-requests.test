@@ -56,4 +56,11 @@ grep -q '^stopping while paused$' <<<"$reply" || fail "no stop: ${reply}"
 secs=$(sed -n 's/^seconds: \([0-9]*\)$/\1/p' <<<"$reply")
 test -n "$secs" || fail "no duration: ${reply}"
 test "$secs" -lt 30 || fail "the paused mirror ignored the stop (${secs}s): ${reply}"
-echo "OK: no request while paused, then the mirror resumed or stopped"
+
+# So must an hts-abort.lock, which the engine reads while it waits for a socket.
+run_paused --pause-abort abort
+grep -q '^aborting while paused$' <<<"$reply" || fail "no abort: ${reply}"
+secs=$(sed -n 's/^seconds: \([0-9]*\)$/\1/p' <<<"$reply")
+test -n "$secs" || fail "no duration: ${reply}"
+test "$secs" -lt 30 || fail "the paused mirror ignored the abort lock (${secs}s): ${reply}"
+echo "OK: no request while paused, then the mirror resumed, stopped or aborted"

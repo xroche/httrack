@@ -32,7 +32,8 @@ Please visit our Website: http://www.httrack.com
    every socket is receiving, then stops the mirror when the row goes.
    With --pause LOG, for 2815_local-pause-holds-requests.test, it pauses a -%N
    mirror once a row under argv[1] shows, counts the requests the server LOG
-   gains while paused, then resumes (--pause-stop LOG stops it instead).
+   gains while paused, then resumes (--pause-stop LOG stops it instead, and
+   --pause-abort LOG drops an hts-abort.lock in the project).
  */
 
 #include <pthread.h>
@@ -70,7 +71,8 @@ static unsigned int cancel_id = 0;
 static int cancel_gone = 0;
 static struct timespec cancel_at;
 static int linkfailed_calls = 0;
-static int pause_mode = 0; /* 1 resumes after the window, 2 stops */
+static int pause_mode = 0; /* 1 resumes after the window, 2 stops, 3 aborts */
+static const char *pause_outdir;
 static const char *pause_log = NULL;
 static int pause_done = 0;
 static volatile int loop_calls = 0;
@@ -166,14 +168,6 @@ static void pause_step(const hts_transfer *rows, int n) {
   if (i == n || i == POLL_ROWS)
     return;
   pause_done = 1;
-  /* 0.3s into a second, when the parser has polled the pause for that second */
-  {
-    const time_t now = time(NULL);
-
-    while (time(NULL) == now)
-      usleep(10000);
-    usleep(300000);
-  }
   hts_setpause(poll_opt, 1);
   /* a request sent before the pause arrives well within this */
   usleep(100000);
@@ -188,6 +182,15 @@ static void pause_step(const hts_transfer *rows, int n) {
   if (pause_mode == 2) {
     printf("stopping while paused\n");
     stop_cut();
+  } else if (pause_mode == 3) {
+    char lock[1024];
+    FILE *fp;
+
+    printf("aborting while paused\n");
+    snprintf(lock, sizeof(lock), "%s/hts-abort.lock", pause_outdir);
+    fp = fopen(lock, "wb");
+    if (fp != NULL)
+      fclose(fp);
   } else {
     printf("resuming\n");
     hts_setpause(poll_opt, 0);
@@ -316,19 +319,23 @@ int main(int argc, char **argv) {
     argv++;
     argc--;
   } else if (argc == 6 && (strcmp(argv[1], "--pause") == 0 ||
-                           strcmp(argv[1], "--pause-stop") == 0)) {
-    pause_mode = strcmp(argv[1], "--pause") == 0 ? 1 : 2;
+                           strcmp(argv[1], "--pause-stop") == 0 ||
+                           strcmp(argv[1], "--pause-abort") == 0)) {
+    pause_mode = strcmp(argv[1], "--pause") == 0        ? 1
+                 : strcmp(argv[1], "--pause-stop") == 0 ? 2
+                                                        : 3;
     pause_log = argv[2];
     argv += 2;
     argc -= 2;
   }
   if (argc != 4) {
     fprintf(stderr, "usage: transferpoll [--cancel|--cancel-busy|"
-                    "--pause LOG|--pause-stop LOG] "
+                    "--pause LOG|--pause-stop LOG|--pause-abort LOG] "
                     "<url_fil prefix> <url> <outdir>\n");
     return 2;
   }
   poll_want = argv[1];
+  pause_outdir = argv[3];
   hts_init();
   poll_opt = hts_create_opt();
   if (poll_opt == NULL) {
