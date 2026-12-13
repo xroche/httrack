@@ -3517,6 +3517,9 @@ void back_set_retry_after(struct_back *sback, httrackp *opt, int seconds) {
 }
 
 int hts_connect_pace(httrackp *opt, int n, hts_boolean may_wait) {
+  /* hts_setpause() holds every new request, but a stop outranks it */
+  if (n > 0 && may_wait && opt->state._hts_setpause)
+    return 0;
   // connect limiter
   if (n > 0 && opt->maxconn > 0 && HTS_STAT.last_connect > 0) {
     TStamp opTime =
@@ -3601,6 +3604,7 @@ hts_boolean hts_wait_available_socket(struct_back *sback, httrackp *opt,
   while (back_pluggable_sockets_strict(sback, opt) <= 0) {
     opt->state._hts_in_html_parsing = 6;
     back_wait(sback, opt, cache, 0);
+    (void) !hts_poll_abort_request(opt); /* a pause can hold this wait long */
     /* time limit (-E) exceeded, or an exit: stop waiting for a socket (#481) */
     if (!back_checkmirror(opt) || hts_is_exiting(opt))
       break;
