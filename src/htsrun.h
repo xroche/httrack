@@ -120,9 +120,8 @@ void hts_run_serialize(const hts_run_record *rec, String *out);
 HTS_CHECK_RESULT hts_boolean hts_run_write(httrackp *opt,
                                            const hts_run_record *rec);
 
-/* The exit status of a run that ended as `outcome` for `reason`: 3 for an abort
-   or max_links, 4 for warc_lost, and with `exit_outcome` capped 5, interrupted
-   6, failed 7, a lost output 8. Any other run exits 0. */
+/* The exit status of `outcome` for `reason`: 3 for an abort or max_links, 4 for
+   warc_lost; with `exit_outcome`, capped 5, interrupted 6, failed 7, lost 8. */
 int hts_run_exit_status(hts_run_outcome outcome, hts_run_reason reason,
                         hts_boolean exit_outcome);
 

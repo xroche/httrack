@@ -26,7 +26,8 @@ Please visit our Website: http://www.httrack.com
    is where WinHTTrack reads it. 465_local-mirror-completed.test runs it once
    per case named by argv[1]: finish, stop, why or refuse. 2678 runs caps,
    2684 linkfailed, 2703 ftp-stop, ftp-cut and ftp-skip, 2706 http-cut, 2801
-   parse-quit, 2802 ready-quit, 2810 wait-stop (stop during a -#u wait). */
+   parse-quit and parse-fault, 2802 ready-quit, 2810 wait-stop (stop during a
+   -#u wait). */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +40,7 @@ Please visit our Website: http://www.httrack.com
 static int stop_asked = 0;
 static int skip_mode = 0;
 static hts_boolean cut_mode = HTS_FALSE;
+static hts_boolean fault_mode = HTS_FALSE;
 
 /* The highest stat_transport_failures the loop callback was handed, which is
    the only reading covering hts_loop_tick's own refresh. */
@@ -104,12 +106,16 @@ static int quit_in_parse(t_hts_callbackarg *carg, httrackp *opt,
   (void) lien_ntot;
   (void) stat_time;
   (void) stats;
-  if (!opt->state._hts_in_html_parsing)
+  if (opt->state._hts_in_html_parsing != 1)
     return 1;
   if (!stop_asked) {
     stop_asked = 1;
-    printf("quit: requested\n");
+    /* 2801 requires state 1: a page being parsed */
+    printf("quit: requested in state %d\n", opt->state._hts_in_html_parsing);
   }
+  /* parse-fault: a fatal write in the same poll, as a full disk sets it */
+  if (fault_mode)
+    opt->state.exit_xh = -1;
   return 0;
 }
 
@@ -277,7 +283,7 @@ int main(int argc, char **argv) {
             "usage: mirrorverdict"
             " finish|stop|why|refuse|transport|transport-twice|caps|linkfailed|"
             "ftp-stop|ftp-cut|ftp-skip|http-cut|wait-stop|parse-quit|"
-            "ready-quit"
+            "parse-fault|ready-quit"
             " <url>"
             " <outdir>"
             " [url...]\n");
@@ -296,7 +302,8 @@ int main(int argc, char **argv) {
   CHAIN_FUNCTION(opt, end, end_verdict, NULL);
   if (strcmp(argv[1], "stop") == 0 || strcmp(argv[1], "wait-stop") == 0)
     CHAIN_FUNCTION(opt, loop, stop_now, NULL);
-  if (strcmp(argv[1], "parse-quit") == 0) {
+  fault_mode = strcmp(argv[1], "parse-fault") == 0;
+  if (strcmp(argv[1], "parse-quit") == 0 || fault_mode) {
     CHAIN_FUNCTION(opt, linkdetected, poll_on_link, NULL);
     CHAIN_FUNCTION(opt, loop, quit_in_parse, NULL);
   }

@@ -2198,7 +2198,8 @@ static hts_boolean parse_poll(parse_state *const ps, httrackp *const opt,
 
     if (!hts_loop_tick(sback, opt, 0, ptr)) {
       hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
-      hts_store_release_int(stre->exit_xh_, 1); // exit requested
+      /* a fault's -1, set in back_wait above, must survive the quit */
+      (void) hts_cas_int(stre->exit_xh_, 0, 1);
       return HTS_FALSE;
     } else if (opt->state._hts_cancel == 1) {
       ps->page.nofollow = 1; // gentler than exiting

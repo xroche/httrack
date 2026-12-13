@@ -2616,11 +2616,11 @@ cleanup:
     lost = HTS_RUN_REASON_INDEX_WRITE;
   if (lost == HTS_RUN_REASON_NONE && cache.cacheLost)
     lost = HTS_RUN_REASON_CACHE_WRITE;
-  /* a front end's loop callback quitting mid-page is a stop, not an abort */
+  /* A loop callback quitting mid-page is a stop. Any other bailout is an
+     abort, because completed is still false. */
   const hts_boolean quit =
       retcode < 0 && hts_load_acquire_int(&opt->state.exit_xh) == 1;
-  const hts_run_end run_end = {.aborted = retcode < 0 && !quit,
-                               .warc_lost = rollback_warc_lost,
+  const hts_run_end run_end = {.warc_lost = rollback_warc_lost,
                                .stopped = stopped || quit,
                                .rollback = rollback,
                                .completed = completed,

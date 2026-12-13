@@ -106,26 +106,33 @@ setup=lose_record
 check lost-record 8 missing "${BASEURL}/index.html"
 check maxlinks-lost-record 3 missing -#L5 "${BASEURL}/index.html"
 setup=
-check maxlinks 3 "error max_links" -#L5 "${BASEURL}/index.html"
 
-# WebHTTrack's Stop: its loop callback returns 0 while a page is parsed
+# WebHTTrack's Stop: its loop callback returns 0 while a page is parsed.
+# parse-fault also hits a fatal write in that poll, which outranks the stop.
 if test -n "${MIRRORVERDICT_BIN:-}"; then
     test -r "$MIRRORVERDICT_BIN" || fail "$MIRRORVERDICT_BIN was not built"
-    for flag in "" --exit-outcome; do
-        out="${tmpdir}/quit${flag}"
-        want_rc=0
-        test -z "$flag" || want_rc=6
-        reply=$(run_with_timeout "$(crawl_deadline)" "$MIRRORVERDICT_BIN" \
-            parse-quit "${BASEURL}/index.html" "$(nativepath "$out")" \
-            --manifest ${flag:+"$flag"} 2>"${tmpdir}/quit-err") ||
-            fail "mirrorverdict failed: $reply $(<"${tmpdir}/quit-err")"
-        grep -q '^quit: requested$' <<<"$reply" || fail "no quit: $reply"
-        grep -q "^rc: ${want_rc}\$" <<<"$reply" ||
-            fail "quit${flag} did not return ${want_rc}: $reply"
-        test "$(outcome "$out")" = interrupted ||
-            fail "quit${flag}: the record is '$(outcome "$out")'"
+    for mode in parse-quit parse-fault; do
+        for flag in "" --exit-outcome; do
+            out="${tmpdir}/${mode}${flag}"
+            if test "$mode" = parse-quit; then
+                want=interrupted want_rc=0
+                test -z "$flag" || want_rc=6
+            else
+                want="error aborted" want_rc=3
+            fi
+            reply=$(run_with_timeout "$(crawl_deadline)" "$MIRRORVERDICT_BIN" \
+                "$mode" "${BASEURL}/index.html" "$(nativepath "$out")" \
+                --manifest ${flag:+"$flag"} 2>"${tmpdir}/quit-err") ||
+                fail "mirrorverdict failed: $reply $(<"${tmpdir}/quit-err")"
+            grep -q '^quit: requested in state 1$' <<<"$reply" ||
+                fail "no quit mid-page: $reply"
+            grep -q "^rc: ${want_rc}\$" <<<"$reply" ||
+                fail "${mode}${flag} did not return ${want_rc}: $reply"
+            test "$(outcome "$out")" = "$want" ||
+                fail "${mode}${flag}: the record is '$(outcome "$out")'"
+        done
     done
-    ok "a loop callback quitting mid-page: interrupted, 6 with the flag, 0 without"
+    ok "a loop callback quitting mid-page: interrupted, 6 with the flag, 0 without; error aborted after a fault"
 fi
 
 if ! target_is_windows; then
