@@ -3382,7 +3382,10 @@ class Handler(SimpleHTTPRequestHandler):
     # that must be dropped before the target is fetched. A leaked '#' reaches the
     # strict-server guard below and 400s.
     def route_redir_index(self):
-        self.send_html('\t<a href="go.php">go</a>')
+        self.send_html(
+            '\t<a href="go.php">go</a> <a href="amp.html">amp</a>'
+            ' <a href="ent.html">ent</a> <a href="quote.html">quote</a>'
+        )
 
     def route_redir_go(self):
         self.send_response(302, "Found")
@@ -3392,6 +3395,26 @@ class Handler(SimpleHTTPRequestHandler):
 
     def route_redir_target(self):
         self.send_raw(b"<html><body>redirect target</body></html>\n", "text/html")
+
+    # Each .html 302s to a target that 404s unless fetched with this exact query.
+    AMP = {
+        "/redir/amp.html": ("amptarget.php?a=1&b=2#sec", "a=1&b=2"),
+        "/redir/ent.html": ("enttarget.php?a=1&amp;b=2", "a=1&amp;b=2"),
+        "/redir/quote.html": ("quotetarget.php?a=\"><b>'x y", "a=%22><b>'x%20y"),
+    }
+
+    def route_redir_amp(self):
+        self.send_response(302, "Found")
+        self.send_header("Location", self.AMP[urlsplit(self.path).path][0])
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def route_redir_amptarget(self):
+        src = "/redir/%s.html" % urlsplit(self.path).path[7:-10]
+        if urlsplit(self.path).query != self.AMP[src][1]:
+            self.send_error(404)
+            return
+        self.send_raw(b"<html><body>amp target</body></html>\n", "text/html")
 
     # Redirects to static files under --root: a two-hop chain (301 then
     # 302), an image, a page, and an absolute Location.
@@ -5557,6 +5580,12 @@ class Handler(SimpleHTTPRequestHandler):
         "/manycookies/index.html": route_manycookies_index,
         "/manycookies/gate.html": route_manycookies_gate,
         "/redir/index.html": route_redir_index,
+        "/redir/amp.html": route_redir_amp,
+        "/redir/amptarget.php": route_redir_amptarget,
+        "/redir/ent.html": route_redir_amp,
+        "/redir/enttarget.php": route_redir_amptarget,
+        "/redir/quote.html": route_redir_amp,
+        "/redir/quotetarget.php": route_redir_amptarget,
         "/redir/go.php": route_redir_go,
         "/redir/target.html": route_redir_target,
         "/hops/r1": route_hops,

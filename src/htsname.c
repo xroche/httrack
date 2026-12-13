@@ -1170,6 +1170,7 @@ int url_savename(lien_adrfilsave *const afs,
                           mov_url[0] = moved.adr[0] = moved.fil[0] = '\0';
                           //
                           strcpybuff(mov_url, back[b].r.location);      // copier URL
+                          url_drop_fragment(mov_url);
                           if (ident_url_relatif
                               (mov_url, current.adr, current.fil, &moved) >= 0) {
                             // si non bouclage sur soi même, ou si test avec GET non testé

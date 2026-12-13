@@ -1,0 +1,53 @@
+#!/bin/bash
+# A stopped run warns of the first link it refused, then counts the rest.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+find_python >/dev/null || skip "python3 not found"
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_cancel_log.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+
+root="${tmpdir}/root"
+out="${tmpdir}/out"
+mkdir -p "$root"
+# index_with N STAMP: an index linking N 4 KB pages, with mtime STAMP so the
+# update sees a change even within the same second
+index_with() {
+    local i links=
+    for ((i = 0; i < $1; i++)); do
+        test -f "${root}/p${i}.html" ||
+            printf '<html><body>%s</body></html>\n' "$(repeat_chars 4000 x)" \
+                >"${root}/p${i}.html"
+        links+="<a href=\"p${i}.html\">p${i}</a>"
+    done
+    echo "<html><body>${links}</body></html>" >"${root}/index.html"
+    touch -t "$2" "${root}/index.html"
+}
+local_server_start --root "$root"
+
+common=(--quiet --robots=0 --timeout=30 --retries=0 -c1)
+index_with 2 202001010000
+local_crawl "${common[@]}" -O "$out" "${BASEURL}/index.html" ||
+    fail "first crawl failed"
+
+# The update finds more new links than -M lets it fetch. -Z logs every refusal.
+index_with 40 202101010000
+local_crawl "${common[@]}" -O "$out" --update -M10000 -Z \
+    "${BASEURL}/index.html" || true
+
+log="${out}/hts-log.txt"
+msg='File not added due to mirror cancel'
+warned=$(count_matching_lines_regexp "Warning:.*${msg}" "$log")
+test "$warned" = 1 || fail_dump "expected one warning, got $warned" "$log"
+all=$(count_matching_lines "$msg" "$log")
+summary=$(grep -aE 'Warning:.*[0-9]+ more file requests not added due to mirror cancel' \
+    "$log") || fail_dump "no count line at warning level" "$log"
+summary=$(grep -oE '[0-9]+ more file requests' <<<"$summary")
+more=${summary%% *}
+if test "$more" -lt 1 || test "$((more + 1))" != "$all"; then
+    fail_dump "count line says '${summary}', but $all links were refused" "$log"
+fi
