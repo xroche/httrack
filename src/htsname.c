@@ -830,14 +830,18 @@ static void add_standard_name(lien_adrfilsave *const afs, const char *dot_pos,
   save_append_tail(HTS_BUF(afs->save), tail);
 }
 
+/* url_savename_try() result: a challenge paused the type probe, so ask again.
+ */
+#define URL_SAVENAME_REPROBE 1
+
 // Build the local save name (save) from adr/fil; renames on collision
 // (e.g. INDEX.HTML vs index.html).
-int url_savename(lien_adrfilsave *const afs,
-                 lien_adrfil *const former,
-                 const char *referer_adr, const char *referer_fil, 
-                 httrackp * opt, struct_back * sback, cache_back * cache,
-                 hash_struct * hash, int ptr, int numero_passe,
-                 const lien_back * headers) {
+static int url_savename_try(lien_adrfilsave *const afs,
+                            lien_adrfil *const former, const char *referer_adr,
+                            const char *referer_fil, httrackp *opt,
+                            struct_back *sback, cache_back *cache,
+                            hash_struct *hash, int ptr, int numero_passe,
+                            const lien_back *headers) {
   char catbuff[CATBUFF_SIZE];
   const int is_redirect = headers != NULL && HTTP_IS_REDIRECT(headers->r.statuscode);
   const char *mime_type = headers != NULL && !is_redirect ? headers->r.contenttype : NULL;
@@ -1288,13 +1292,11 @@ int url_savename(lien_adrfilsave *const afs,
                 } while (!stop_looping && back_is_live(back_status(&back[b])));
 
                 /* The hook paused on a challenge, whose MIME type must not
-                   name the file: probe again, which waits for the resume. */
+                   name the file: the caller probes again after the resume. */
                 if (back[b].r.statuscode == STATUSCODE_CHALLENGE) {
                   back_maydelete(opt, cache, sback, b);
                   opt->state._hts_in_html_parsing = hihp;
-                  return url_savename(afs, former, referer_adr, referer_fil,
-                                      opt, sback, cache, hash, ptr,
-                                      numero_passe, headers);
+                  return URL_SAVENAME_REPROBE;
                 }
 
                 // Si non déplacé, forcer type?
@@ -2084,6 +2086,27 @@ int url_savename(lien_adrfilsave *const afs,
   }
 
   return 0;
+}
+
+/* See htsname.h. A loop rather than recursion, so pauses never grow the stack.
+ */
+int url_savename(lien_adrfilsave *const afs, lien_adrfil *const former,
+                 const char *referer_adr, const char *referer_fil,
+                 httrackp *opt, struct_back *sback, cache_back *cache,
+                 hash_struct *hash, int ptr, int numero_passe,
+                 const lien_back *headers) {
+  lien_adrfil kept;
+  int r;
+
+  if (former != NULL)
+    kept = *former;
+  while ((r = url_savename_try(afs, former, referer_adr, referer_fil, opt,
+                               sback, cache, hash, ptr, numero_passe,
+                               headers)) == URL_SAVENAME_REPROBE) {
+    if (former != NULL) /* the redirect seen before the pause may not recur */
+      *former = kept;
+  }
+  return r;
 }
 
 /* Build the md5-based name into b. */
