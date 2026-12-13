@@ -1327,7 +1327,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
             back_refetch_backup(opt, back);
             back->r.fp = filecreate(&opt->state.strc, back->url_sav);
           }
-          if (back->r.fp != NULL && pStruct->pEnd != NULL)
+          if (back->r.fp != NULL)
             pStruct->pEnd->wrote = HTS_TRUE;
           strcpybuff(back->info, "receiving");
           if (back->r.fp != NULL) {
@@ -1383,8 +1383,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
                   if (back->r.totalsize > 0
                       && back->r.size != back->r.totalsize) {
                     ftp_fail(&back->r, "FTP file incomplete");
-                    if (pStruct->pEnd != NULL)
-                      pStruct->pEnd->cut_short = HTS_TRUE;
+                    pStruct->pEnd->cut_short = HTS_TRUE;
                   }
                 }
                 read_len = 1024;

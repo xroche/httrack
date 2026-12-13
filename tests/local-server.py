@@ -4094,6 +4094,22 @@ class Handler(SimpleHTTPRequestHandler):
             return
         self.send_dripcut()
 
+    # Whole with a validator, then cut short, then 304 to a conditional request.
+    def route_dripcut_again(self):
+        n = self.refetch_pass()
+        if n == 2:
+            self.send_dripcut()
+        elif n > 2 and self.headers.get("If-Modified-Since"):
+            self.send_response(304)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        else:
+            self.send_raw(
+                self.DRIPCUT_BODY,
+                "application/octet-stream",
+                extra_headers=[("Last-Modified", BIG_LASTMOD)],
+            )
+
     # A quarter over 3 seconds on every fetch, cut short.
     def route_dripcut_always(self):
         self.send_dripcut()
@@ -5501,6 +5517,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/stoptype/held.bin": route_stoptype_held,
         "/dripcut/cut.bin": route_dripcut_bin,
         "/dripcut/always.bin": route_dripcut_always,
+        "/dripcut/again.bin": route_dripcut_again,
         "/runslow/index.html": route_runslow_index,
         "/runslow/s0.bin": route_runslow_bin,
         "/runslow/s1.bin": route_runslow_bin,

@@ -60,7 +60,7 @@ typedef struct FTPDownloadStruct FTPDownloadStruct;
 #endif
 struct FTPDownloadStruct {
   lien_back *pBack;
-  hts_fetch_end *pEnd; /* the slot's end, or NULL */
+  hts_fetch_end *pEnd; /* The worker records how the slot's transfer ends. */
   httrackp *pOpt;
   FTPDownloadStruct *pNext; /* live-worker list, owned by htsftp.c */
   /* Did back_launch_ftp() reach its end? launch_ftp() clears it. */

@@ -71,9 +71,9 @@ typedef struct hts_fetch_end hts_fetch_end;
 /* How a transfer ended, kept beside its slot because htsblk and lien_back are
    installed and must not grow. */
 struct hts_fetch_end {
-  hts_boolean wrote; /* its own bytes stand at its save name */
-  int stop_reason;   /* the hts_run_reason of the stop that ended it, or 0 */
-  hts_boolean cut_short; /* an FTP connection closed before the end */
+  hts_boolean wrote;     /* Do its own bytes stand at its save name? */
+  int stop_reason;       /* Which hts_run_reason stop ended it, if one did? */
+  hts_boolean cut_short; /* Did its FTP data connection close early? */
 };
 
 /* An FTP worker publishes a slot's status, so read it with an acquire load. */
@@ -154,8 +154,8 @@ HTS_CHECK_RESULT int back_searchlive(httrackp *opt, struct_back *sback,
                                      const char *search_addr);
 void back_clean(httrackp *opt, cache_back *cache, struct_back *sback);
 /* Call back_finish_stopped() on each slot and set-aside transfer that the
-   last back_clean() left, such as a transfer a cap cut short. Crawl thread
-   only. Frees no slot. */
+   last back_clean() left, such as a transfer a cap cut short. Only the crawl
+   thread calls it, and it frees no slot. */
 void back_finish_leftovers(httrackp *opt, cache_back *cache,
                            struct_back *sback);
 /* Finish slot i when a stop ends its transfer. The function puts back the copy

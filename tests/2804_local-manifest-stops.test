@@ -37,6 +37,11 @@ printf '<html><body><a href="/dripcut/always.bin">cut</a></body></html>\n' \
 mkdir -p "${root}/n"
 printf '<html><body><a href="/dripcut/cut.bin?n">cut</a></body></html>\n' \
     >"${root}/n/index.html"
+for v in c e; do
+    mkdir -p "${root}/again-${v}"
+    printf '<html><body><a href="/dripcut/again.bin?%s">cut</a></body></html>\n' \
+        "$v" >"${root}/again-${v}/index.html"
+done
 mkdir -p "${root}/h"
 printf '<html><body><a href="/runslow/page.html">page</a></body></html>\n' \
     >"${root}/h/index.html"
@@ -125,13 +130,14 @@ s3.bin -1/-2 max_size kept" ||
 ok "an update cut by a cap says kept"
 
 # A broken answer on update keeps the previous copy: data.bin and page.html are
-# cut mid-header, uptrunc's files mid-body, and err.bin answers 500.
+# cut mid-header, uptrunc's files mid-body, and err.bin answers 500. With -c1,
+# each failure reuses the slot of a transfer that wrote its file.
 out="${tmpdir}/broken"
 for pass in 1 2; do
     test "$pass" -eq 1 || update=(--update)
-    local_crawl --log "${tmpdir}/log-broken${pass}" "${common[@]}" \
-        ${update[@]+"${update[@]}"} -O "$out" "${BASEURL}/keep/index.html" \
-        "${BASEURL}/uptrunc/index.html"
+    local_crawl --log "${tmpdir}/log-broken${pass}" "${common[@]}" -c1 \
+        ${update[@]+"${update[@]}"} -O "$out" "${BASEURL}/keep/stay.bin" \
+        "${BASEURL}/keep/index.html" "${BASEURL}/uptrunc/index.html"
 done
 got=$(check "$out" | sort) || fail_dump "broken: check failed" \
     "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
@@ -194,6 +200,7 @@ ok "a cut transfer whose retry a cap refused says partial"
 # out of the change report.
 if target_is_linux && [ -r "${RENAMEFAIL_LIB:-}" ] &&
     ! command grep -q "^dlname=''" "${RENAMEFAIL_LA:-/dev/null}"; then
+    asan="${ASAN_OPTIONS:+$ASAN_OPTIONS:}verify_asan_link_order=0"
     out="${tmpdir}/norestore"
     local_crawl --log "${tmpdir}/log-norestore1" "${common[@]}" -O "$out" \
         "${BASEURL}/n/index.html" '+*'
@@ -212,6 +219,54 @@ if target_is_linux && [ -r "${RENAMEFAIL_LIB:-}" ] &&
     test "$got" == "cut.bin?n -4 connection partial" ||
         fail_dump "norestore: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
     ok "a cut file whose restore failed says partial, and is not listed"
+
+    # The next update refetches that cut file in full, rather than let a 304
+    # validate it and then delete it. Cut by -E (e), or by ^C^C (c).
+    for v in e c; do
+        out="${tmpdir}/again-${v}"
+        cut="${out}/127.0.0.1_${SRV_PORT}/dripcut/again*.bin"
+        local_crawl --log "${tmpdir}/log-again-${v}1" "${common[@]}" -O "$out" \
+            "${BASEURL}/again-${v}/index.html" '+*'
+        rm -f "$mark"
+        cap=(--update)
+        test "$v" == c || cap+=(-E1)
+        env ASAN_OPTIONS="$asan" RENAMEFAIL_MODE=restore \
+            LD_PRELOAD="$RENAMEFAIL_LIB" httrack "${BASEURL}/again-${v}/index.html" \
+            '+*' -O "$out" "${common[@]}" "${cap[@]}" >"${tmpdir}/log-again-${v}2" 2>&1 &
+        crawlpid=$!
+        if test "$v" == c; then
+            wait_until_still_running "test -s '$mark' && test -s ${cut}" \
+                "the cut transfer never started" "$crawlpid"
+            kill -INT "$crawlpid"
+            sleep 0.5
+            kill -INT "$crawlpid" 2>/dev/null || true
+        fi
+        wait_bounded "$crawlpid" 30 || true
+        crawlpid=
+        command grep -q 'could not restore .*again' "${out}/hts-log.txt" ||
+            fail_dump "again-${v}: the shim did not refuse the restore" \
+                "${out}/hts-log.txt"
+        got=$(check "$out") || fail_dump "again-${v}: pass 2 check failed" \
+            "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
+        # the grace of -E may end the drip before the server does
+        want='again\.bin\?e (-4 connection|-1/-2 max_time) partial'
+        test "$v" == e || want='again\.bin\?c -1 stopped partial'
+        [[ "$got" =~ ^${want}$ ]] ||
+            fail_dump "again-${v}: unexpected pass 2 lines: ${got}" \
+                "${out}/hts-manifest.jsonl"
+        local_crawl --log "${tmpdir}/log-again-${v}3" "${common[@]}" --update \
+            -O "$out" "${BASEURL}/again-${v}/index.html" '+*'
+        got=$(check "$out") || fail_dump "again-${v}: check failed" \
+            "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
+        test "$got" == "again.bin?${v} 200 - -" ||
+            fail_dump "again-${v}: unexpected lines: ${got}" \
+                "${out}/hts-manifest.jsonl" "${out}/hts-log.txt"
+        # shellcheck disable=SC2086 # the glob names the one cut file
+        size=$(cat ${cut} | wc -c)
+        test "$size" -eq 64000 ||
+            fail_dump "again-${v}: the file holds ${size} bytes" "${out}/hts-log.txt"
+    done
+    ok "a cut file whose restore failed is refetched in full"
 fi
 
 if ! target_is_windows; then

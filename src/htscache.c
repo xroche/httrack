@@ -713,6 +713,15 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                   r.statuscode = STATUSCODE_INVALID;
                   strcpybuff(r.msg, "Previous cache file not found");
                 }
+              } else if (!include_kept && r.statuscode == HTTP_OK &&
+                         fsize_utf8(fconv(catbuff, sizeof(catbuff),
+                                          previous_save)) != r.size) {
+                /* A cut copy validated by a 304 is then deleted, so refetch */
+                hts_log_print(opt, LOG_DEBUG,
+                              "Cache: %s does not have the cached size",
+                              previous_save);
+                r.statuscode = STATUSCODE_INVALID;
+                strcpybuff(r.msg, "Previous cache file has another size");
               }
             }                   // otherwise, the ZIP file is supposed to be consistent with data.
           }

@@ -1171,8 +1171,7 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
         strlcpybuff(r->location, back[b].r.location, HTS_LOCATION_SIZE);
       if (stre->cancelled_ != NULL)
         *stre->cancelled_ = sback->cancelled[b];
-      if (stre->end_ != NULL)
-        *stre->end_ = sback->end[b];
+      *stre->end_ = sback->end[b];
       back[b].r.adr = NULL; // ne pas faire de desalloc ensuite
       r->headers = NULL;    // back_maydelete() frees the block this aliases
 

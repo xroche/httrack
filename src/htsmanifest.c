@@ -50,7 +50,7 @@ Please visit our Website: http://www.httrack.com
 #include <stdio.h>
 #include <string.h>
 
-/* The value of a key in a table used as a set, where only the key counts. */
+/* A table used as a set stores this value, because only its keys count. */
 #define MANIFEST_IN_SET 0
 
 /* Read at most this many bytes of a page to find its title. */
@@ -511,7 +511,7 @@ static void describe_left(httrackp *opt, hts_manifest *m, int index,
   if (!names_own_file(opt, index, link))
     return;
   describe_file(opt, link->sav, r, e, str);
-  /* else the copy that stood before may be an earlier attempt's */
+  /* an earlier attempt may have left the cut copy that stands */
   e->partial = end->wrote || coucal_exists(m->cut, e->url);
   e->kept = !e->partial;
 }
@@ -563,7 +563,8 @@ void hts_manifest_redirected(httrackp *opt, int index) {
 /* The error_code of the fetch `r` that ended as `end`. */
 static const char *fetch_error_code(const htsblk *r, const hts_fetch_end *end,
                                     hts_boolean cancelled) {
-  /* an FTP body cut short fails as invalid, so that no retry follows */
+  /* a cut FTP body has status invalid, so no retry follows, but the
+     connection is what failed */
   const int status = end->cut_short ? STATUSCODE_CONNERROR : r->statuscode;
 
   return hts_manifest_error_code(status, end->stop_reason, cancelled);

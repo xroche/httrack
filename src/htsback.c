@@ -77,8 +77,8 @@ static int back_checksize(httrackp *opt, lien_back *eback,
    record, or by the name of the file holding it. */
 typedef struct back_spooled {
   size_t len; /* record bytes, 0 when a file name follows */
-  hts_boolean cancelled; /* the slot's cancelled flag */
-  hts_fetch_end end;     /* the slot's end */
+  hts_boolean cancelled; /* Did the user cancel the slot? */
+  hts_fetch_end end;     /* How did the slot's transfer end? */
 } back_spooled;
 
 #define BACK_SPOOLED_HEAD sizeof(back_spooled)
@@ -2060,6 +2060,7 @@ static back_spooled *back_spool_record(const lien_back *back) {
   memset(&s, 0, sizeof(s));
   if (!TypedArrayReserve(s.buf, BACK_SPOOLED_HEAD + 4096))
     return NULL;
+  memset(TypedArrayPtr(s.buf), 0, BACK_SPOOLED_HEAD); /* the caller fills it */
   TypedArraySize(s.buf) = BACK_SPOOLED_HEAD;
   if (!back_record_write(&s, back)) {
     TypedArrayFree(s.buf);
