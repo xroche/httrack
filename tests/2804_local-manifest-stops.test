@@ -28,6 +28,12 @@ mkdir -p "${root}/u"
 for n in 1 2 3; do
     printf '<html><head><title>P%s</title></head></html>\n' "$n" >"${root}/u/p${n}.html"
 done
+mkdir -p "${root}/c"
+printf '<html><body><a href="/dripcut/cut.bin">cut</a></body></html>\n' \
+    >"${root}/c/index.html"
+mkdir -p "${root}/h"
+printf '<html><body><a href="/runslow/page.html">page</a></body></html>\n' \
+    >"${root}/h/index.html"
 mark="${tmpdir}/mark"
 release="${tmpdir}/release"
 local_server_start --root "$root" --env STOPTYPE_MARK="$mark" \
@@ -47,6 +53,7 @@ import sys
 out = sys.argv[1]
 # a run rolled back writes no report
 listed = set()
+report = None
 if os.path.exists(os.path.join(out, "hts-changes.json")):
     with open(os.path.join(out, "hts-changes.json"), encoding="utf-8") as fp:
         report = json.load(fp)
@@ -61,8 +68,9 @@ with open(os.path.join(out, "hts-manifest.jsonl"), encoding="utf-8") as fp:
         if "path" in e:
             path = os.path.join(out, e["path"])
             assert e["size"] == os.path.getsize(path), e
-            # the report leaves a cut file out
+            # the report leaves a cut file out, and lists a kept one
             assert not e.get("partial") or e["path"] not in listed, e
+            assert not e.get("kept") or not report or e["path"] in listed, e
         else:
             flags.append("nopath")
         status = e["status"] if e["status"] > 0 else "<0"
@@ -77,8 +85,9 @@ local_crawl --log "${tmpdir}/log-first" "${common[@]}" -c4 -M30000 -O "$out" \
     "${BASEURL}/runslow/index.html" || true
 got=$(check "$out" | sort) || fail_dump "first: check failed" \
     "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
-got=$(command grep -v ' nopath$' <<<"$got" || true)
-test "$got" == "s0.bin <0 max_size partial
+# a file queued but not started may have a line, with no path
+queued=$(command grep -v '^s[4-7]\.bin <0 max_size nopath$' <<<"$got" || true)
+test "$queued" == "s0.bin <0 max_size partial
 s1.bin <0 max_size partial
 s2.bin <0 max_size partial
 s3.bin <0 max_size partial" ||
@@ -91,10 +100,14 @@ local_crawl --log "${tmpdir}/log-full" "${common[@]}" -c8 -O "$out" \
     "${BASEURL}/runslow/index.html"
 local_crawl --log "${tmpdir}/log-update" "${common[@]}" --update -c4 -M30000 \
     -O "$out" "${BASEURL}/runslow/index.html" || true
-got=$(check "$out" | sed 's/^s[0-9]/sN/' | sort -u) ||
+got=$(check "$out" | sort) ||
     fail_dump "update: check failed" "${out}/hts-manifest.jsonl" \
         "${out}/hts-changes.json"
-test "$got" == "sN.bin <0 max_size kept" ||
+got=$(command grep -v '^s[4-7]\.bin <0 max_size kept$' <<<"$got" || true)
+test "$got" == "s0.bin <0 max_size kept
+s1.bin <0 max_size kept
+s2.bin <0 max_size kept
+s3.bin <0 max_size kept" ||
     fail_dump "update: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
 ok "an update cut by a cap says kept"
 
@@ -119,18 +132,84 @@ stay.html 200 - -" ||
     fail_dump "broken: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
 ok "a broken answer on update says kept"
 
+# A page cut on an update keeps its previous copy, which the report lists.
+out="${tmpdir}/page"
+local_crawl --log "${tmpdir}/log-page1" "${common[@]}" -O "$out" \
+    "${BASEURL}/h/index.html" '+*'
+local_crawl --log "${tmpdir}/log-page2" "${common[@]}" --update -E2 -O "$out" \
+    "${BASEURL}/h/index.html" '+*' || true
+got=$(check "$out") || fail_dump "page: check failed" \
+    "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
+test "$got" == "page.html <0 max_time kept" ||
+    fail_dump "page: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
+ok "a page cut on an update is kept, and listed"
+
 # -E names its own cap. stall.bin never ends.
 out="${tmpdir}/time"
 local_crawl --log "${tmpdir}/log-time" "${common[@]}" -E2 -O "$out" \
     "${BASEURL}/diskfull/stall.bin" || true
-codes=$(check "$out" | awk '$3 != "-" { print $3 }' | sort -u) ||
-    fail_dump "time: check failed" "${out}/hts-manifest.jsonl"
-test "$codes" == "max_time" ||
-    fail_dump "time: unexpected codes: ${codes}" "${out}/hts-manifest.jsonl"
+got=$(check "$out") || fail_dump "time: check failed" "${out}/hts-manifest.jsonl"
+test "$got" == "stall.bin <0 max_time partial" ||
+    fail_dump "time: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
 ok "an -E cut says max_time"
 
-# A ^C on an update takes the pages it has not asked for yet from the cache.
+# A transfer cut short on an update is retried, and the cap's stop takes the
+# retry from the cache, which must not hide the failure.
+out="${tmpdir}/dripcap"
+local_crawl --log "${tmpdir}/log-dripcap1" "${common[@]}" -O "$out" \
+    "${BASEURL}/c/index.html" '+*'
+local_crawl --log "${tmpdir}/log-dripcap2" "${common[@]}" --retries=1 \
+    --update -E1 -O "$out" "${BASEURL}/c/index.html" '+*' || true
+got=$(check "$out") || fail_dump "dripcap: check failed" \
+    "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
+test "$got" == "cut.bin <0 connection kept" ||
+    fail_dump "dripcap: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
+ok "a cut transfer whose retry a cap took from the cache says kept"
+
 if ! target_is_windows; then
+    # A second ^C cuts each transfer, and leaves what it wrote.
+    out="${tmpdir}/cancel"
+    httrack "${BASEURL}/runslow/index.html" -O "$out" "${common[@]}" -c4 \
+        >"${tmpdir}/log-cancel" 2>&1 &
+    crawlpid=$!
+    wait_until_still_running "test -s '${out}/127.0.0.1_${SRV_PORT}/runslow/s3.bin'" \
+        "the transfers never started" "$crawlpid"
+    kill -INT "$crawlpid"
+    sleep 0.5
+    kill -INT "$crawlpid" 2>/dev/null || true
+    wait_bounded "$crawlpid" 30 || true
+    crawlpid=
+    got=$(check "$out" | sort) || fail_dump "cancel: check failed" \
+        "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
+    got=$(command grep '^s[0-3]' <<<"$got" || true)
+    test "$got" == "s0.bin <0 stopped partial
+s1.bin <0 stopped partial
+s2.bin <0 stopped partial
+s3.bin <0 stopped partial" ||
+        fail_dump "cancel: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
+    ok "a ^C^C cut file has its path and partial"
+
+    # The same with a ^C in place of the cap.
+    out="${tmpdir}/dripstop"
+    local_crawl --log "${tmpdir}/log-dripstop1" "${common[@]}" -O "$out" \
+        "${BASEURL}/c/index.html" '+*'
+    rm -f "$mark"
+    httrack "${BASEURL}/c/index.html" '+*' -O "$out" "${common[@]}" \
+        --retries=1 --update >"${tmpdir}/log-dripstop2" 2>&1 &
+    crawlpid=$!
+    wait_until_still_running "test -s '$mark'" \
+        "the server never got the request" "$crawlpid"
+    kill -INT "$crawlpid"
+    wait_bounded "$crawlpid" 30 || true
+    crawlpid=
+    got=$(check "$out") || fail_dump "dripstop: check failed" \
+        "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
+    test "$got" == "cut.bin <0 connection kept" ||
+        fail_dump "dripstop: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
+    ok "a cut transfer whose retry a ^C took from the cache says kept"
+
+    # A ^C on an update takes the pages it has not asked for yet from the
+    # cache.
     out="${tmpdir}/held"
     : >"$release"
     local_crawl --log "${tmpdir}/log-held1" "${common[@]}" -c1 -O "$out" \

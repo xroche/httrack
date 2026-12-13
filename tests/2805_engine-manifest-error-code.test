@@ -1,5 +1,5 @@
 #!/bin/bash
-# --manifest error_code tokens, and the lines of files a failure left.
+# --manifest error_code: a stop names its cause, else the status does.
 set -euo pipefail
 
 # shellcheck source=tests/testlib.sh
@@ -7,28 +7,30 @@ set -euo pipefail
 
 code() { selftest_queue "$1" manifest-error-code "${@:2}"; }
 
-# a stop names its cause whatever status the slot had
-code max_size -1 'Mirror Size Limit'
-code max_size -2 'Mirror Size Limit'
-code max_time -1 'Mirror Time Out'
-code stopped -1 'mirror stopped by user'
-code aborted -1 'mirror stopped'
-code cancelled -1 'Cancelled by User' cancelled
-code invalid -1 'Invalid chunk'
-code timeout -2 'Time Out'
-code too_slow -3 'Transfer rate too low'
-code connection -4 'Interrupted transfer'
-code error -5 'Unknown error'
-code tls -6 'bad handshake'
-code too_big -7 'File too big'
-code mime -11 'Excluded by MIME type filter'
-code write -12 'Write error on disk'
-code write -13 'Write error on disk'
+# a stop wins over the status the slot had, and over the user's cancel
+code max_size -1 max_size
+code max_size -2 max_size
+code max_time -2 max_time
+code max_time 200 max_time
+code stopped -1 stopped cancelled
+code stopped -4 stopped
+code aborted -1 aborted
+# a cancel with no stop
+code cancelled -1 none cancelled
+code cancelled 200 none cancelled
+code invalid -1 none
+code timeout -2 none
+code too_slow -3 none
+code connection -4 none
+code error -5 none
+code tls -6 none
+code too_big -7 none
+code '(none)' -10 none
+code mime -11 none
+code write -12 none
+code write -13 none
+code error -99 none
 # an HTTP status is its own code
-code '(none)' 404 'Not Found'
-code '(none)' 500 'Mirror Size Limit x'
-
-selftest_queue_lines '{"v":1,"url":"http://example.com/big.bin","status":-1,"path":"example.com/big.bin","size":100,"partial":true,"error":"Mirror Size Limit","error_code":"max_size","time":"1970-01-01T00:00:00Z"}
-{"v":1,"url":"http://example.com/data.bin","status":-4,"path":"example.com/data.bin","size":7,"kept":true,"error":"Interrupted transfer","error_code":"connection","time":"1970-01-01T00:00:00Z"}
-{"v":1,"url":"http://example.com/page.html","status":200,"path":"example.com/page.html","size":3,"cached":true,"time":"1970-01-01T00:00:00Z"}' manifest-left
+code '(none)' 404 none
+code '(none)' 200 none
 selftest_run_queued

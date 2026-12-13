@@ -58,6 +58,7 @@ static int back_checksize(httrackp *opt, lien_back *eback,
 #include "htsfetch.h"
 
 #include "htsftp.h"
+#include "htsrun.h"
 #include "htscodec.h"
 #include "htsproxy.h"
 
@@ -247,6 +248,7 @@ static hts_mirror_limit back_mirror_limit(httrackp *opt);
 static hts_boolean back_mirror_capped(const httrackp *opt);
 static hts_boolean back_user_stopped(const httrackp *opt);
 static const char *back_stop_msg(const httrackp *opt);
+static hts_run_reason back_stop_reason(const httrackp *opt);
 static void back_stop_slot(httrackp *opt, struct_back *sback, int p);
 
 static void back_move(lien_back *src, lien_back *dst);
@@ -1040,8 +1042,6 @@ void back_refetch_backup(httrackp *opt, lien_back *const back) {
       if (!saved && structcheck_utf8(back->tmpfile) == 0)
         saved = hts_rename_over(opt, back->url_sav, back->tmpfile);
     }
-    if (saved)
-      hts_manifest_backup(opt, back->url_sav, back->tmpfile);
     if (!saved) {
       hts_log_print(opt, LOG_WARNING | LOG_ERRNO,
                     "could not back up %s; an aborted re-fetch will lose it",
@@ -1077,7 +1077,6 @@ hts_boolean back_finalize_backup(httrackp *opt, lien_back *const back,
   if (commit) {
     (void) UNLINK(back->tmpfile); /* new copy is good; drop the backup */
     back_tmpdir_drop(back->tmpfile);
-    hts_manifest_backup(opt, back->url_sav, NULL);
   } else {
     if (back->r.out != NULL) {
       fclose(back->r.out);
@@ -1089,10 +1088,9 @@ hts_boolean back_finalize_backup(httrackp *opt, lien_back *const back,
       hts_log_print(opt, LOG_WARNING | LOG_ERRNO,
                     "could not restore %s; previous copy kept as %s",
                     back->url_sav, back->tmpfile);
-      hts_manifest_backup(opt, back->url_sav, NULL);
     } else {
       back_tmpdir_drop(back->tmpfile);
-      hts_manifest_restored(opt, back->url_sav);
+      back->r.left = HTS_LEFT_RESTORED;
       /* The restore replaced the partial, so its byte ranges now describe a
          file that is gone (#1595). */
       // best-effort here and below: each caller cleans up either way
@@ -1101,6 +1099,19 @@ hts_boolean back_finalize_backup(httrackp *opt, lien_back *const back,
   }
   back->tmpfile = NULL;
   return commit == wanted ? HTS_TRUE : HTS_FALSE;
+}
+
+/* Note the copy that stands at a transfer's name in place of its answer, so
+   the update purge keeps it and --changes lists it. Return whether one
+   stands. */
+static hts_boolean back_note_previous_copy(httrackp *opt,
+                                           const lien_back *back) {
+  if (back->url_sav[0] == '\0' || !fexist_utf8(back->url_sav))
+    return HTS_FALSE;
+  filenote(&opt->state.strc, back->url_sav, NULL);
+  file_notify(opt, back->url_adr, back->url_fil, back->url_sav, 0, 0,
+              back->r.notmodified);
+  return HTS_TRUE;
 }
 
 /* A chunked body is framed by its terminating zero-length chunk (#840);
@@ -1688,10 +1699,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
   /* Note the surviving copy, or the end-of-update purge drops what this run
      never managed to replace (#746). */
   if (!back[p].testmode && back_transfer_failed(back[p].r.statuscode) &&
-      back[p].url_sav[0] != '\0' && fexist_utf8(back[p].url_sav)) {
-    filenote(&opt->state.strc, back[p].url_sav, NULL);
-    file_notify(opt, back[p].url_adr, back[p].url_fil, back[p].url_sav, 0, 0,
-                back[p].r.notmodified);
+      back_note_previous_copy(opt, &back[p])) {
     /* This run stored no entry, and the entry is what names the copy on the
        next run: keep the previous one (#1421). */
     cache_keep_previous(opt, cache, back[p].url_adr, back[p].url_fil,
@@ -3667,9 +3675,16 @@ static hts_boolean slot_can_be_finalized(httrackp *opt, const lien_back *back) {
         || hash_read(opt->hash, back->url_sav, NULL, HASH_STRUCT_FILENAME) >= 0);
 }
 
-/* Write the --manifest line of a slot the crawl never took. A transfer still
-   running, or a page still in memory and so never saved, is recorded as
-   stopped. */
+/* Did the slot get an answer that only the crawl, which never took it, would
+   have saved? */
+static hts_boolean back_answer_unsaved(const lien_back *back) {
+  return back_status(back) == STATUS_READY && HTTP_IS_OK(back->r.statuscode) &&
+         !back->r.is_write && back->r.left != HTS_LEFT_WRITTEN;
+}
+
+/* Write the --manifest line of slot `back`, whose disk state is final. A
+   transfer still running, or a page still in memory and so never saved, is
+   recorded as stopped. */
 static void back_manifest_slot(httrackp *opt, const lien_back *back,
                                hts_boolean cancelled) {
   /* by address: a sitemap entry has no saved name */
@@ -3677,13 +3692,14 @@ static void back_manifest_slot(httrackp *opt, const lien_back *back,
       hash_read(opt->hash, back->url_adr, back->url_fil, HASH_STRUCT_ADR_PATH);
   htsblk r = back->r;
 
-  /* so the line describes the bytes the close will leave; an FTP worker
-     owns its own stream */
-  if (back->r.out != NULL && back_status(back) != STATUS_FTP_TRANSFER)
+  if (back->testmode)
+    return;
+  /* so the size read is what the close will leave */
+  if (back->r.out != NULL)
     (void) fflush(back->r.out);
   /* without a link, nothing saves even a complete answer */
   if (back_status(back) != STATUS_READY ||
-      (HTTP_IS_OK(back->r.statuscode) && (index < 0 || !back->r.is_write))) {
+      (index < 0 && HTTP_IS_OK(r.statuscode)) || back_answer_unsaved(back)) {
     back_mark_stopped(opt, &r);
     r.location = NULL;
     cancelled = back_user_stopped(opt);
@@ -3695,38 +3711,41 @@ static void back_manifest_slot(httrackp *opt, const lien_back *back,
                         back->referer_fil, &r, cancelled);
 }
 
-/* Record a slot the crawl never took. */
-static void back_manifest_leftover(httrackp *opt, const lien_back *back,
-                                   hts_boolean cancelled) {
-  if (back->testmode)
-    return;
-  if (back_status(back) != STATUS_READY ||
-      back_transfer_failed(back->r.statuscode))
-    hts_changes_unfinished(opt, back->url_sav);
-  back_manifest_slot(opt, back, cancelled);
-}
-
 /* See htsback.h. */
-void back_manifest_cut(httrackp *opt, struct_back *sback, int i) {
-  const lien_back *const back = &sback->lnk[i];
+void back_manifest_stopped(httrackp *opt, cache_back *cache, struct_back *sback,
+                           int i) {
+  lien_back *const back = &sback->lnk[i];
 
-  if (opt->manifest && !back->testmode && back_status(back) != STATUS_FREE)
+  /* a worker writes through its slot until it returns */
+  if (back_status(back) == STATUS_FTP_TRANSFER)
+    ftp_stop_workers();
+  if (back_status(back) == STATUS_FREE)
+    return;
+  /* a cut transfer failed, so the copy it leaves is noted like any other */
+  if (back_status(back) != STATUS_READY && back->r.stop_reason == 0)
+    back_mark_stopped(opt, &back->r);
+  /* put back what the transfer replaced before saying what stands */
+  back_finalize(opt, cache, sback, i);
+  if (!back->testmode && back_answer_unsaved(back))
+    (void) back_note_previous_copy(opt, back); /* none may stand */
+  if (opt->manifest)
     back_manifest_slot(opt, back, sback->cancelled[i]);
 }
 
 /* See htsback.h. */
-void back_manifest_leftovers(httrackp *opt, struct_back *sback) {
+void back_manifest_leftovers(httrackp *opt, cache_back *cache,
+                             struct_back *sback) {
   int i;
 
-  if (!opt->manifest && !opt->changes)
-    return;
   BACK_FOR_EACH_BUSY(sback, i) {
     const lien_back *const back = &sback->lnk[i];
 
     if (back_status(back) == STATUS_READY || back_is_live(back_status(back)))
-      back_manifest_leftover(opt, back, sback->cancelled[i]);
+      back_manifest_stopped(opt, cache, sback, i);
   }
-  if (sback->ready != NULL) {
+  if (sback->ready == NULL)
+    return;
+  {
     struct_coucal_enum e = coucal_enum_new(sback->ready);
     const coucal_item *item;
 
@@ -3739,7 +3758,12 @@ void back_manifest_leftovers(httrackp *opt, struct_back *sback) {
                                 : NULL;
 
       if (itemback != NULL) {
-        back_manifest_leftover(opt, itemback, spooled->cancelled);
+        if (back_transfer_failed(itemback->r.statuscode))
+          hts_changes_unfinished(opt, itemback->url_sav);
+        else if (back_answer_unsaved(itemback))
+          (void) back_note_previous_copy(opt, itemback); /* none may stand */
+        if (opt->manifest)
+          back_manifest_slot(opt, itemback, spooled->cancelled);
         back_clear_entry(itemback);
         freet(itemback);
       }
@@ -3919,6 +3943,7 @@ static int back_abort_stopped(httrackp *opt, struct_back *sback) {
     /* fatal, as back_add() reports a stop: no retry may reschedule the link */
     back_abort_slot(opt, sback, i, STATUSCODE_INVALID, back_stop_msg(opt),
                     WARC_TRUNC_NONE);
+    sback->lnk[i].r.stop_reason = back_stop_reason(opt);
     if (back_user_stopped(opt))
       sback->cancelled[i] = HTS_TRUE;
     aborted++;
@@ -3947,6 +3972,8 @@ static int back_abort_limit(httrackp *opt, struct_back *sback,
     back_abort_slot(opt, sback, i, STATUSCODE_TIMEOUT,
                     size ? "Mirror Size Limit" : "Mirror Time Out",
                     size ? WARC_TRUNC_LENGTH : WARC_TRUNC_TIME);
+    sback->lnk[i].r.stop_reason =
+        size ? HTS_RUN_REASON_MAX_SIZE : HTS_RUN_REASON_MAX_TIME;
     aborted++;
   }
   return aborted;
@@ -4463,6 +4490,8 @@ static void back_wait_direct_disk(httrackp *opt, struct_back *sback, int i) {
                       if ((back[i].r.out = filecreate(
                                &opt->state.strc, back[i].url_sav)) == NULL) {
                         last_errno = errno;
+                      } else {
+                        back[i].r.left = HTS_LEFT_WRITTEN;
                       }
                     }
                     if (back[i].r.out == NULL) {
@@ -5199,6 +5228,7 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
               FOPEN(fconv(catbuff, sizeof(catbuff), back[i].url_sav),
                     "r+b"); // resume in place
           if (back[i].r.out && opt->cache != 0) {
+            back[i].r.left = HTS_LEFT_WRITTEN;
             back[i].r.is_write = 1;
             back[i].r.size = resume;        // bytes already on disk
             back[i].r.statuscode = HTTP_OK; // force 'OK'
@@ -5859,50 +5889,45 @@ hts_mirror_limit back_stop_cap(const httrackp *opt) {
   return HTS_MIRROR_LIMIT_NONE;
 }
 
-/* The message of each stop, and its --manifest token. */
-static const struct {
-  const char *msg;
-  const char *token;
-} back_stop_names[] = {{"mirror stopped by user", "stopped"},
-                       {"Mirror Size Limit", "max_size"},
-                       {"Mirror Time Out", "max_time"},
-                       {"mirror stopped", "aborted"}};
-
-/* The message of a slot a stop ends, which names a cap rather than the user. */
-static const char *back_stop_msg(const httrackp *opt) {
+/* Why the run is stopping, as hts-run.json names it. */
+static hts_run_reason back_stop_reason(const httrackp *opt) {
   if (back_user_stopped(opt))
-    return back_stop_names[0].msg;
+    return HTS_RUN_REASON_STOPPED;
   switch (back_stop_cap(opt)) {
   case HTS_MIRROR_LIMIT_SIZE:
-    return back_stop_names[1].msg;
+    return HTS_RUN_REASON_MAX_SIZE;
   case HTS_MIRROR_LIMIT_TIME:
-    return back_stop_names[2].msg;
+    return HTS_RUN_REASON_MAX_TIME;
   case HTS_MIRROR_LIMIT_NONE:
     break;
   }
-  return back_stop_names[3].msg;
+  return HTS_RUN_REASON_ABORTED;
 }
 
-/* See htsback.h. */
-const char *back_stop_token(const char *msg) {
-  size_t i;
+/* The message of a slot a stop ends, which names a cap rather than the user. */
+static const char *back_stop_msg(const httrackp *opt) {
+  const hts_run_reason why = back_stop_reason(opt);
 
-  for (i = 0; i < sizeof(back_stop_names) / sizeof(back_stop_names[0]); i++) {
-    if (strcmp(msg, back_stop_names[i].msg) == 0)
-      return back_stop_names[i].token;
-  }
-  return NULL;
+  if (why == HTS_RUN_REASON_STOPPED)
+    return "mirror stopped by user";
+  if (why == HTS_RUN_REASON_MAX_SIZE)
+    return "Mirror Size Limit";
+  if (why == HTS_RUN_REASON_MAX_TIME)
+    return "Mirror Time Out";
+  return "mirror stopped";
 }
 
 /* See htsback.h. */
 void back_mark_stopped(const httrackp *opt, htsblk *r) {
   r->statuscode = STATUSCODE_INVALID;
   htsblk_failf(r, "%s", back_stop_msg(opt));
+  r->stop_reason = back_stop_reason(opt);
 }
 
 /* Fail slot p, not yet started, because the run is stopping. */
 static void back_stop_slot(httrackp *opt, struct_back *sback, int p) {
   back_slot_fail(opt, sback, p, STATUSCODE_INVALID, back_stop_msg(opt));
+  sback->lnk[p].r.stop_reason = back_stop_reason(opt);
   if (back_user_stopped(opt))
     sback->cancelled[p] = HTS_TRUE;
 }

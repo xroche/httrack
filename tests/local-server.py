@@ -4087,6 +4087,27 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             pass
 
+    # Whole on the first fetch, then a quarter of it over 3 seconds, cut short.
+    def route_dripcut_bin(self):
+        body = b"0123456789abcdef" * 4000
+        if self.refetch_pass() == 1:
+            self.send_raw(body, "application/octet-stream")
+            return
+        mark = os.environ.get("STOPTYPE_MARK")
+        if mark:
+            self.append_log(mark, "%s\n" % self.command)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            for i in range(0, len(body) // 4, 1000):
+                self.wfile.write(body[i : i + 1000])
+                self.wfile.flush()
+                time.sleep(0.2)
+        except OSError:
+            pass
+
     # hts-run.json: s0..s7.bin send 20000 bytes over 6 seconds, so a cap or a
     # stop cuts them mid-body.
     def route_runslow_index(self):
@@ -4106,6 +4127,25 @@ class Handler(SimpleHTTPRequestHandler):
                 self.wfile.write(b"z" * 1000)
                 self.wfile.flush()
                 time.sleep(0.3)
+        except OSError:
+            pass
+
+    # A page sent whole on the first fetch, then over 12 seconds, past -E2's
+    # grace.
+    def route_runslow_page(self):
+        body = b"<html><body>" + b"z" * 19973 + b"</body></html>\n"
+        if self.refetch_pass() == 1:
+            self.send_raw(body, "text/html")
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        try:
+            for i in range(0, len(body), 1000):
+                self.wfile.write(body[i : i + 1000])
+                self.wfile.flush()
+                time.sleep(0.6)
         except OSError:
             pass
 
@@ -5446,6 +5486,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/canceltwo/long.bin": route_trickle_page,
         "/canceltwo/short.bin": route_short_trickle,
         "/stoptype/held.bin": route_stoptype_held,
+        "/dripcut/cut.bin": route_dripcut_bin,
         "/runslow/index.html": route_runslow_index,
         "/runslow/s0.bin": route_runslow_bin,
         "/runslow/s1.bin": route_runslow_bin,
@@ -5455,6 +5496,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/runslow/s5.bin": route_runslow_bin,
         "/runslow/s6.bin": route_runslow_bin,
         "/runslow/s7.bin": route_runslow_bin,
+        "/runslow/page.html": route_runslow_page,
         "/runretry/index.html": route_runretry_index,
         "/runretry/r.bin": route_runretry_bin,
         "/cancelfail/index.html": route_cancelfail_index,

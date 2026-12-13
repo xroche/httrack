@@ -881,13 +881,11 @@ static void mark_ftp_stopped(htsmoduleStructExtended *stre,
     *stre->cancelled_ = HTS_TRUE;
 }
 
-/* Mark r, the answer the main loop waited for on `back`, stopped. The slot
-   keeps its file open, so flush it for the manifest to read, unless an FTP
-   worker owns it. */
-static void mark_waited_stopped(httrackp *opt, const lien_back *back,
-                                htsblk *r) {
-  if (back->r.out != NULL && back_status(back) != STATUS_FTP_TRANSFER)
-    (void) fflush(back->r.out);
+/* Mark r, the answer the main loop waited for on slot b, stopped, once the
+   slot is finished and its own line written. */
+static void mark_waited_stopped(httrackp *opt, cache_back *cache,
+                                struct_back *sback, int b, htsblk *r) {
+  back_manifest_stopped(opt, cache, sback, b);
   back_mark_stopped(opt, r);
 }
 
@@ -979,14 +977,14 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
       if (!back_checkmirror(opt)) {
         hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
         hts_store_release_int(stre->exit_xh_, 1); // exit requested
-        mark_waited_stopped(opt, &back[b], r);
+        mark_waited_stopped(opt, cache, sback, b, r);
         return HTS_NEXT_FILE_CONTINUE;
       }
       /* An exit asked of the engine must leave this wait too: only teardown
          stops a live FTP worker, so waiting on its slot never ends (#1096). */
       if (hts_load_acquire_int(stre->exit_xh_)) {
         mark_ftp_stopped(stre, &back[b]);
-        mark_waited_stopped(opt, &back[b], r);
+        mark_waited_stopped(opt, cache, sback, b, r);
         return HTS_NEXT_FILE_CONTINUE;
       }
       // And fill the backing stack
@@ -1037,7 +1035,7 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
         hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
         hts_store_release_int(stre->exit_xh_, 1); // exit requested
         mark_ftp_stopped(stre, &back[b]);
-        mark_waited_stopped(opt, &back[b], r);
+        mark_waited_stopped(opt, cache, sback, b, r);
         return HTS_NEXT_FILE_CONTINUE;
       }
 
@@ -1166,6 +1164,9 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
 
     // copier structure réponse htsblk
     if (b >= 0) {
+      /* a failure puts back the previous copy, so r says what stands */
+      if (!statuscode_is_http(back[b].r.statuscode))
+        back_finalize(opt, cache, sback, b);
       memcpy(r, &(back[b].r), sizeof(htsblk));
       r->location =
           stre->loc_; // ne PAS copier location!! adresse, pas de buffer
@@ -1387,8 +1388,8 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
           } else if (opt->state._hts_cancel ||
                      !back_checkmirror(
                          opt)) { // cancel level 2 or 1 (cancel parsing)
-            if (!opt->state._hts_cancel) /* a cap, not a skipped page */
-              back_manifest_cut(opt, sback, b);
+            if (!opt->state._hts_cancel) /* a stop, not a skipped page */
+              back_manifest_stopped(opt, cache, sback, b);
             back_delete(opt, cache, sback, b); // cancel test
             b = -1;
             cancelled = HTS_TRUE;

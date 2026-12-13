@@ -141,19 +141,19 @@ HTS_CHECK_RESULT hts_boolean back_busy_consistent(const struct_back *sback,
 HTS_CHECK_RESULT int back_searchlive(httrackp *opt, struct_back *sback,
                                      const char *search_addr);
 void back_clean(httrackp *opt, cache_back *cache, struct_back *sback);
-/* Write a --manifest line for each slot and set-aside transfer still held after
-   the last back_clean(), such as a transfer a cap cut short, and leave each
-   cut transfer out of --changes. Crawl thread only. Frees no slot. */
-void back_manifest_leftovers(httrackp *opt, struct_back *sback);
-/* Write the --manifest line of slot i, which a stop is about to drop. Crawl
-   thread only. */
-void back_manifest_cut(httrackp *opt, struct_back *sback, int i);
+/* Finish each slot and set-aside transfer still held after the last
+   back_clean(), such as a transfer a cap cut short, as
+   back_manifest_stopped() does. Crawl thread only. Frees no slot. */
+void back_manifest_leftovers(httrackp *opt, cache_back *cache,
+                             struct_back *sback);
+/* Finish slot i, which a stop ends: put back the copy its transfer replaced,
+   leave it out of --changes if it was cut, then write its --manifest line.
+   Crawl thread only. */
+void back_manifest_stopped(httrackp *opt, cache_back *cache, struct_back *sback,
+                           int i);
 /* Mark r failed because the run is stopping, with the cap or the user as its
-   message. The status is fatal, so no retry follows. */
+   message and stop_reason. The status is fatal, so no retry follows. */
 void back_mark_stopped(const httrackp *opt, htsblk *r);
-/* The --manifest token of a stop message from back_mark_stopped(), or NULL
-   when `msg` is not one. */
-HTS_CHECK_RESULT const char *back_stop_token(const char *msg);
 void back_wait(struct_back *sback, httrackp *opt, cache_back *cache,
                TStamp stat_timestart);
 void back_copy_static(const lien_back * src, lien_back * dst);
