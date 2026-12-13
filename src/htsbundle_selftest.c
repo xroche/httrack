@@ -451,7 +451,8 @@ static void live_print_jar(const char *tag, t_cookie *jar) {
     int k;
 
     for (k = 0; k < 8; k++)
-      (void) cookie_get(f[k], sizeof(f[k]), rec, k);
+      if (cookie_get(f[k], sizeof(f[k]), rec, k) != f[k])
+        f[k][0] = '\0'; /* a missing field leaves the buffer unwritten */
     printf("%s: %s %s %s %s %s=%s %s\n", tag, f[0], f[1], f[2], f[3], f[5],
            f[6], f[7][0] != '\0' ? f[7] : "-");
   }
