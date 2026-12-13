@@ -385,8 +385,9 @@ hts_set_log_vprint_callback(void (*callback)(httrackp *opt, int type,
 HTSEXT_API const char *hts_is_available(void);
 
 /** Is the optional feature @p name built in? The names, in any case, are
-    "ipv6", "tls", "brotli", "zstd" and "mptcp". "mptcp" also asks the running
-    system, so it is valid after hts_init(). An unknown name or NULL is
+    "ipv6", "tls", "brotli", "zstd", "mptcp" and "bundle-headers".
+    "bundle-headers" names the hts_bundle_write() call. "mptcp" also asks the
+    running system, so it is valid after hts_init(). An unknown name or NULL is
     HTS_FALSE. */
 HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_has_feature(const char *name);
 
@@ -1287,6 +1288,37 @@ HTS_DEPRECATED("use hts_bundle_from_paste_hosts_checked(paste, folder, agent, "
 HTSEXT_API hts_boolean hts_bundle_from_paste_hosts(
     const char *paste, const char *folder, const char *agent, const char *url,
     const char *hosts, unsigned int flags, hts_paste_result *result);
+
+/** The arguments of hts_bundle_write(). The caller sets size to
+    sizeof(hts_bundle_args), so later fields can be added. */
+typedef struct hts_bundle_args {
+  /** sizeof(hts_bundle_args), set by the caller */
+  size_t size;
+  /** paste, folder, agent, url, hosts and flags as
+      hts_bundle_from_paste_hosts_checked() takes them */
+  const char *paste;
+  const char *folder;
+  const char *agent;
+  const char *url;
+  const char *hosts;
+  unsigned int flags;
+  /** nheaders request header lines, each "Name: value" with no CR or LF, that
+      the crawl sends with the bundle's cookies, such as sec-ch-ua or
+      Accept-Language. headers may be NULL when nheaders is 0. */
+  const char *const *headers;
+  size_t nheaders;
+} hts_bundle_args;
+
+/** Do what hts_bundle_from_paste_hosts_checked() does, and write args->headers
+    into the bundle. One bad header line refuses the whole bundle: a control
+    byte, a leading blank, an invalid name, a second Authorization, or a header
+    the engine sets itself, such as Host, Cookie, User-Agent (pass agent
+    instead), Accept-Encoding, Content-Length or Range.
+    hts_has_feature("bundle-headers") tells whether the engine has this call.
+    HTS_FALSE when refused, with the reason in result->error, or with result
+    untouched when args is NULL or args->size or result->size is too small. */
+HTS_CHECK_RESULT HTSEXT_API hts_boolean
+hts_bundle_write(const hts_bundle_args *args, hts_paste_result *result);
 
 /* UTF-8 aware FILE API */
 /* On non-Windows these macros resolve directly to the POSIX calls. On Windows

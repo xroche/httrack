@@ -474,6 +474,10 @@ HTS_CHECK_RESULT const char *http_custom_header_warning(const char *headers,
 HTS_CHECK_RESULT const char *http_bundle_header_refusal(const char *headers,
                                                         const char *line);
 
+/* Why a bundle the engine writes may not carry line, though the loader takes
+   it from an older file, or NULL. */
+HTS_CHECK_RESULT const char *http_bundle_written_refusal(const char *line);
+
 /* Append the custom header block to dst, dropping any line whose field dst
    carries, a malformed or framing line, an earlier copy of Host, Cookie or
    Authorization, and a leading folded line. Field names ignore case and blanks
