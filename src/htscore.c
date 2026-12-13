@@ -3517,6 +3517,9 @@ void back_set_retry_after(struct_back *sback, httrackp *opt, int seconds) {
 }
 
 int hts_connect_pace(httrackp *opt, int n, hts_boolean may_wait) {
+  /* hts_setpause() holds every new connection, but a stop outranks it */
+  if (n > 0 && may_wait && opt->state._hts_setpause)
+    return 0;
   // connect limiter
   if (n > 0 && opt->maxconn > 0 && HTS_STAT.last_connect > 0) {
     TStamp opTime =
