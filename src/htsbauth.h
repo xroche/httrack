@@ -126,6 +126,13 @@ int cookie_set_capped(t_cookie *cookie, const char *cook_name,
                       const char *cook_value, const char *domain,
                       const char *path, const cookie_attr *attr);
 
+/** Would cookie_set store these fields, the jar's room aside? It reads no
+    jar and changes nothing. */
+HTS_CHECK_RESULT hts_boolean cookie_fields_ok(const char *cook_name,
+                                              const char *cook_value,
+                                              const char *domain,
+                                              const char *path);
+
 /** This is cookie_set with attr NULL. */
 int cookie_add(t_cookie *cookie, const char *cook_name, const char *cook_value,
                const char *domain, const char *path);

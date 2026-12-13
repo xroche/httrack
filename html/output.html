@@ -182,7 +182,11 @@ after httrack has exited means the process was killed, so the other files are
 incomplete. When httrack cannot write the final record, for example on a
 full disk, it deletes <tt>hts-run.json</tt>, so a missing record means the end
 of the run is unknown. The exit status does not tell all these outcomes apart: a run that
-met a cap or was stopped still exits 0.</p>
+met a cap or was stopped still exits 0. With <tt>--exit-outcome</tt>
+(<tt>-@X</tt>), a run that did not complete exits with the status of its
+outcome: 5 capped, 6 interrupted, 7 failed, and 8 for an error with a
+<tt>*_write</tt> reason or a final record httrack could not write. The other
+errors exit 3 or 4, with or without it.</p>
 
 <p>The fields:</p>
 <ul>
@@ -199,25 +203,32 @@ the connection, so the previous mirror was restored. The mirror and
 <tt>hts-changes.json</tt> are then the previous run's, while the manifest and the
 events file describe this run. When a cap or a stop ended the run, it is in
 <tt>reason</tt>.</li>
-<li><tt>error</tt>: HTTrack gave up, and exits with status 3 or 4. The reason
-is in <tt>reason</tt>, and the log file says more.</li>
+<li><tt>error</tt>: HTTrack gave up, and exits with status 3 or 4, or an
+output file was lost. The reason is in <tt>reason</tt>, and the log file says
+more.</li>
 </ul></li>
 <li><tt>reason</tt>, for a capped run: <tt>max_size</tt> (<tt>-M</tt>) or
 <tt>max_time</tt> (<tt>-E</tt>). A failed run can also give
-<tt>stopped</tt> (a signal, the shell or the front end). For an error: <tt>max_links</tt>
-(<tt>-#L</tt> was reached), <tt>warc_lost</tt> (the WARC archive is
-incomplete or missing) or <tt>aborted</tt> (any other cause, such as a full
-disk). A run that ended but could not write <tt>hts-changes.json</tt>,
+<tt>stopped</tt> (a signal, the shell or the front end). For an error:
+<tt>max_links</tt> (<tt>-#L</tt> was reached) or <tt>aborted</tt> (any other
+cause, such as a full disk). Either outcome gives <tt>warc_lost</tt> when the
+WARC archive is incomplete or missing, and a failed run gives it before the
+stop that caused it. A run that ended but could not write <tt>hts-changes.json</tt>,
 <tt>hts-manifest.jsonl</tt> or <tt>hts-events.jsonl</tt> is an error with
-<tt>changes_write</tt>, <tt>manifest_write</tt> or <tt>events_write</tt>,
-and still exits 0.</li>
+<tt>changes_write</tt>, <tt>manifest_write</tt> or <tt>events_write</tt>.
+It is an error with <tt>index_write</tt> when it could not write the file
+index <tt>hts-cache/new.lst</tt>, and with <tt>cache_write</tt> when it could
+not write <tt>hts-cache/new.zip</tt> or <tt>hts-cache/new.txt</tt>. A lost
+<tt>new.lst</tt> also keeps <tt>--purge-old</tt> from deleting anything. These
+errors exit 0 without <tt>--exit-outcome</tt>.</li>
 <li><tt>start</tt> and <tt>end</tt>: when the run started and ended, in UTC, as
 <tt>YYYY-MM-DDTHH:MM:SSZ</tt>. A running record has no <tt>end</tt>, and no
 totals.</li>
 <li><tt>files</tt>: the files the run finished, fetched or found unchanged.
 This is the count the log calls "files written", but it is taken before the
 write, so a file the disk refused still counts. <tt>errors</tt> and the
-log tell those apart.</li>
+log tell those apart. A page still in memory when the run stopped was never
+saved, so it does not count.</li>
 <li><tt>file_bytes</tt>: the size of those files, as received.</li>
 <li><tt>updated</tt>, on an update only: the files the server sent again.</li>
 <li><tt>errors</tt>: the errors logged.</li>

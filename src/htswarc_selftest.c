@@ -1299,7 +1299,7 @@ static int st_warc_cdx_errors(httrackp *opt, int argc, char **argv) {
   w = warc_open(opt, path);
   assertf(w != NULL);
   opt->state.warc = w;
-  warc_abort_opt(opt);
+  assertf(!warc_abort_opt(opt));
   err |= st_cdx_logged("abandoned in-place run", stale);
 
   /* With no index left behind, no message may name it. */
@@ -1307,7 +1307,7 @@ static int st_warc_cdx_errors(httrackp *opt, int argc, char **argv) {
   w = warc_open(opt, path);
   assertf(w != NULL);
   opt->state.warc = w;
-  warc_abort_opt(opt);
+  assertf(!warc_abort_opt(opt));
   err |= st_cdx_logged("abandoned run with no index", NULL);
 
   /* An archive that never opened leaves its index valid. */
@@ -1465,7 +1465,7 @@ static int st_warc_teardown_case(httrackp *opt, const char *name,
     return 1;
   }
   if (abort_run)
-    warc_abort_opt(opt);
+    assertf(!warc_abort_opt(opt));
   else
     warc_close_opt(opt);
 
