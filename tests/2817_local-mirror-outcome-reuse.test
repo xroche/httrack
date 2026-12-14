@@ -25,13 +25,15 @@ local_server_start
 
 reply=$(run_with_timeout "$(crawl_deadline)" "$MIRRORVERDICT_BIN" \
     outcome-reuse "${BASEURL}/simple/basic.html" \
-    "$(nativepath "${tmpdir}/out")" 2>"${tmpdir}/err") ||
+    "$(nativepath "${tmpdir}/out")" -M1 2>"${tmpdir}/err") ||
     fail "mirrorverdict failed: $reply $(cat "${tmpdir}/err")"
-grep -q '^rc: 0$' <<<"$reply" || fail "the first mirror did not succeed: $reply"
-# 1 is HTS_MIRROR_COMPLETE, 0 HTS_MIRROR_NOT_ENDED
-grep -q '^end-outcome: 1$' <<<"$reply" ||
+grep -q '^rc: 0$' <<<"$reply" || fail "the first mirror failed: $reply"
+# -M1 stops the first mirror with a reason, so a stale reason would show.
+# 4 is HTS_MIRROR_ROLLED_BACK, 0 HTS_MIRROR_NOT_ENDED.
+grep -q '^end-outcome: 4$' <<<"$reply" ||
     fail "the end callback did not see the outcome: $reply"
-grep -q '^outcome: 1$' <<<"$reply" || fail "the first mirror did not complete: $reply"
+grep -q '^outcome: 4 max_size$' <<<"$reply" ||
+    fail "the first mirror was not capped: $reply"
 if grep -q '^second-rc: 0$' <<<"$reply"; then
     fail "the bad option did not fail the second run: $reply"
 fi

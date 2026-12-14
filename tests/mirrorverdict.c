@@ -462,9 +462,11 @@ int main(int argc, char **argv) {
     static char bad[][24] = {"mirrorverdict", "--no-such-option-at-all"};
     char *again[] = {bad[0], bad[1], NULL};
     const char *why = "unset";
+    const int first = (int) hts_get_mirror_outcome(opt, &why);
     int second;
 
-    printf("outcome: %d\n", (int) hts_get_mirror_outcome(opt, NULL));
+    printf("outcome: %d %s\n", first, why != NULL ? why : "(null)");
+    why = "unset";
     rc = hts_main2(2, again, opt);
     printf("second-rc: %d\n", rc);
     second = (int) hts_get_mirror_outcome(opt, &why);
