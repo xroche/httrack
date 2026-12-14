@@ -210,15 +210,15 @@ test "$size" -eq 16 || fail "the resumed crawl saved ${size} of 16 bytes"
 ok "^Z suspended the crawl and it finished in the same process"
 
 # --- SIGTERM stops the -%N0 type probe at once ------------------------------
-# Every /slowhead/ answer takes 1s, HEAD probes included. An engine that probes
-# the remaining links after the signal takes 6s more, then fetches them.
-start_crawl "${BASEURL}/slowhead/index.html" --timeout=30 --max-time=0 -c1 -%N0
-await_requests 'HEAD /slowhead/p0.bin' 1
+# The signal lands during p1's 10s probe.
+start_crawl "${BASEURL}/slowprobe/index.html" --timeout=30 --max-time=0 -c1 -%N0
+await_requests 'arrived HEAD /slowprobe/p1.bin' 1
 started=$SECONDS
 kill -TERM "$crawlpid"
 await_exit 60 "the terminated crawl"
 elapsed=$((SECONDS - started))
-test "$elapsed" -lt 4 || fail "SIGTERM took ${elapsed}s to stop the type probe"
-probed=$(count_matching_lines 'HEAD /slowhead/p' "$SRV_LOG")
-test "$probed" -le 2 || fail "the crawl probed ${probed} links after SIGTERM"
+probed=$(count_matching_lines 'arrived HEAD /slowprobe/p' "$SRV_LOG")
+test "$probed" -le 2 || fail "the crawl probed ${probed} links, not p0 and p1 alone"
+# Slack for a loaded runner, below the 10s of waiting p1's probe out.
+test "$elapsed" -lt 8 || fail "SIGTERM took ${elapsed}s to stop the type probe"
 ok "SIGTERM stopped the type probe in ${elapsed}s"
