@@ -39,9 +39,11 @@ jobs:
           url="file:///home/builder/termux-packages/httrack-canary/httrack-$ver.tar.gz"
           sha=$(sha256sum "httrack/httrack-$ver.tar.gz" | cut -d' ' -f1)
           recipe=termux-packages/packages/httrack/build.sh
+          # A new version resets the recipe revision, which renames the .deb.
           sed -i -e "s|^TERMUX_PKG_VERSION=.*|TERMUX_PKG_VERSION=\"$ver\"|" \
             -e "s|^TERMUX_PKG_SRCURL=.*|TERMUX_PKG_SRCURL=$url|" \
-            -e "s|^TERMUX_PKG_SHA256=.*|TERMUX_PKG_SHA256=$sha|" "$recipe"
+            -e "s|^TERMUX_PKG_SHA256=.*|TERMUX_PKG_SHA256=$sha|" \
+            -e "/^TERMUX_PKG_REVISION=/d" "$recipe"
           # A sed that matched nothing leaves the recipe on the released tarball,
           # and the canary then passes without having built this tree at all.
           grep -qx "TERMUX_PKG_VERSION=\"$ver\"" "$recipe"
