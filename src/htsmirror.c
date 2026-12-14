@@ -71,7 +71,7 @@ Please visit our Website: http://www.httrack.com
 
 /* Copy src into dst, clipped, with the secrets of opt masked. */
 static void mask_into(httrackp *opt, hts_buf dst, const char *src) {
-  (void) !hts_buf_cpy_clip(dst, src); /* every input fits, so this never cuts */
+  (void) !hts_buf_cpy_clip(dst, src); /* a clipped value is still masked */
   hts_hide_secrets(opt, dst.p, dst.size);
 }
 
