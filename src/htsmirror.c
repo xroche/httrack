@@ -69,6 +69,12 @@ Please visit our Website: http://www.httrack.com
 // arrays
 #include "htsarrays.h"
 
+/* Copy src into dst, clipped, with the secrets of opt masked. */
+static void mask_into(httrackp *opt, hts_buf dst, const char *src) {
+  (void) !hts_buf_cpy_clip(dst, src); /* every input fits, so this never cuts */
+  hts_hide_secrets(opt, dst.p, dst.size);
+}
+
 /* Fire the linkfailed hook with the secrets masked, as a log line has them. */
 static void linkfailed_fire(httrackp *opt, const char *adr, const char *fil,
                             int statuscode, const char *msg) {
@@ -77,12 +83,9 @@ static void linkfailed_fire(httrackp *opt, const char *adr, const char *fil,
   char path[HTS_URLMAXSIZE * 2];
   char why[sizeof(((htsblk *) NULL)->msg)];
 
-  strclipbuff(host, sizeof(host), adr_nologin_r(HTS_BUF(nologin), adr));
-  hts_hide_secrets(opt, host, sizeof(host));
-  strclipbuff(path, sizeof(path), fil);
-  hts_hide_secrets(opt, path, sizeof(path));
-  strclipbuff(why, sizeof(why), msg);
-  hts_hide_secrets(opt, why, sizeof(why));
+  mask_into(opt, HTS_BUF(host), adr_nologin_r(HTS_BUF(nologin), adr));
+  mask_into(opt, HTS_BUF(path), fil);
+  mask_into(opt, HTS_BUF(why), msg);
   RUN_CALLBACK4(opt, linkfailed, host, path, statuscode, why);
 }
 
