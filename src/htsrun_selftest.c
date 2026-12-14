@@ -166,8 +166,8 @@ static int st_run_record(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
-/* hts_get_mirror_outcome() after a run that ended in the state the words
-   name, printed as the public value and its reason. */
+/* Prints hts_get_mirror_outcome() after a run that ended in the state the
+   words name. */
 static int st_run_getter(httrackp *opt, int argc, char **argv) {
   hts_run_end e;
   hts_run_reason reason;
@@ -183,8 +183,8 @@ static int st_run_getter(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
-/* hts_get_mirror_outcome() on a NULL opt, a fresh one, a NULL reason, and a
-   value no engine writes. */
+/* Checks hts_get_mirror_outcome() on a NULL opt, a fresh opt, a NULL reason
+   and a value no engine writes. */
 static int st_run_getter_edges(httrackp *opt, int argc, char **argv) {
   httrackp *fresh = hts_create_opt();
   const char *why = "unset";

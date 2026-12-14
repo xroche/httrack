@@ -292,13 +292,12 @@ typedef enum hts_mirror_outcome {
   HTS_MIRROR_ERROR          /**< the engine gave up, or an output was lost */
 } hts_mirror_outcome;
 
-/** How the last mirror on @p opt ended, which hts-run.json records with or
-    without --manifest. Call it after hts_main2() returns, or from the end
-    callback. When @p reason is not NULL, it receives the hts-run.json reason,
-    such as "max_size", or NULL when there is none. HTS_MIRROR_NOT_ENDED for a
-    NULL @p opt. */
-HTSEXT_API hts_mirror_outcome hts_get_mirror_outcome(const httrackp *opt,
-                                                     const char **reason);
+/** How the last mirror on @p opt ended, as hts-run.json records it. Call it
+    after hts_main2() returns or from the end callback. A NULL @p opt reads as
+    HTS_MIRROR_NOT_ENDED. When @p reason is not NULL, it receives the
+    hts-run.json reason name, such as "max_size", or NULL when there is none. */
+HTS_CHECK_RESULT HTSEXT_API hts_mirror_outcome
+hts_get_mirror_outcome(const httrackp *opt, const char **reason);
 
 /** What a transfer slot is doing, as hts_get_transfers() reports it. A state
     a later engine adds reads as HTS_TRANSFER_OTHER. */

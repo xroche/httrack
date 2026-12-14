@@ -27,7 +27,7 @@ Please visit our Website: http://www.httrack.com
    per case named by argv[1]: finish, stop, why or refuse. 2678 runs caps,
    2684 linkfailed, 2703 ftp-stop, ftp-cut and ftp-skip, 2706 http-cut, 2801
    parse-quit and parse-fault, 2802 ready-quit, 2810 wait-stop (stop during a
-   -#u wait), 2812 challenge. */
+   -#u wait), 2812 challenge, 2817 outcome-reuse. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,6 +39,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsdefines.h"
 
 static int stop_asked = 0;
+static hts_boolean outcome_mode = HTS_FALSE;
 static int skip_mode = 0;
 static hts_boolean cut_mode = HTS_FALSE;
 static hts_boolean fault_mode = HTS_FALSE;
@@ -322,6 +323,8 @@ static int resume_challenge(t_hts_callbackarg *carg, httrackp *opt,
 static int end_verdict(t_hts_callbackarg *carg, httrackp *opt) {
   (void) carg;
   printf("end: %s\n", verdict_name(hts_mirror_completed(opt)));
+  if (outcome_mode)
+    printf("end-outcome: %d\n", (int) hts_get_mirror_outcome(opt, NULL));
   return 1;
 }
 
@@ -343,7 +346,7 @@ int main(int argc, char **argv) {
             "usage: mirrorverdict"
             " finish|stop|why|refuse|transport|transport-twice|caps|linkfailed|"
             "ftp-stop|ftp-cut|ftp-skip|http-cut|wait-stop|parse-quit|"
-            "parse-fault|ready-quit|challenge"
+            "parse-fault|ready-quit|challenge|outcome-reuse"
             " <url>"
             " <outdir>"
             " [url...]\n");
@@ -363,6 +366,7 @@ int main(int argc, char **argv) {
   if (strcmp(argv[1], "stop") == 0 || strcmp(argv[1], "wait-stop") == 0)
     CHAIN_FUNCTION(opt, loop, stop_now, NULL);
   fault_mode = strcmp(argv[1], "parse-fault") == 0;
+  outcome_mode = strcmp(argv[1], "outcome-reuse") == 0;
   if (strcmp(argv[1], "parse-quit") == 0 || fault_mode) {
     CHAIN_FUNCTION(opt, linkdetected, poll_on_link, NULL);
     CHAIN_FUNCTION(opt, loop, quit_in_parse, NULL);
@@ -451,6 +455,20 @@ int main(int argc, char **argv) {
     printf("second-rc: %d\n", rc);
     printf("second-failures: %d\n",
            again != NULL ? again->stat_transport_failures : -1);
+  }
+
+  /* A second run on the same opt that fails before its mirror starts. */
+  if (strcmp(argv[1], "outcome-reuse") == 0) {
+    static char bad[][24] = {"mirrorverdict", "--no-such-option-at-all"};
+    char *again[] = {bad[0], bad[1], NULL};
+    const char *why = "unset";
+    int second;
+
+    printf("outcome: %d\n", (int) hts_get_mirror_outcome(opt, NULL));
+    rc = hts_main2(2, again, opt);
+    printf("second-rc: %d\n", rc);
+    second = (int) hts_get_mirror_outcome(opt, &why);
+    printf("second-outcome: %d %s\n", second, why != NULL ? why : "(null)");
   }
 
   printf("after: %s\n", verdict_name(hts_mirror_completed(opt)));

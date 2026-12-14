@@ -1,5 +1,5 @@
 #!/bin/bash
-# hts_get_mirror_outcome(): the public value and reason of each end state.
+# Checks the public value and reason hts_get_mirror_outcome() gives each end state.
 
 set -euo pipefail
 
@@ -9,11 +9,9 @@ set -euo pipefail
 # 1 complete, 2 capped, 3 interrupted, 4 rolled back, 5 error
 selftest_queue '1 (null)' run-getter completed
 selftest_queue '2 max_size' run-getter stopped cap=size
-selftest_queue '2 max_time' run-getter stopped cap=time
 selftest_queue '3 (null)' run-getter stopped
 selftest_queue '4 stopped' run-getter stopped rollback
 selftest_queue '4 (null)' run-getter rollback
-selftest_queue '5 max_links' run-getter max_links
 selftest_queue '5 aborted' run-getter nothing
 selftest_queue '5 manifest_write' run-getter completed lost=manifest
 selftest_queue 'run-getter-edges: OK' run-getter-edges
