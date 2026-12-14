@@ -212,7 +212,7 @@ ok "^Z suspended the crawl and it finished in the same process"
 # --- SIGTERM stops the -%N0 type probe at once ------------------------------
 # The signal lands during p1's 10s probe.
 start_crawl "${BASEURL}/slowprobe/index.html" --timeout=30 --max-time=0 -c1 -%N0
-await_requests 'HEAD /slowprobe/p0.bin' 1
+await_requests 'arrived HEAD /slowprobe/p1.bin' 1
 started=$SECONDS
 kill -TERM "$crawlpid"
 await_exit 60 "the terminated crawl"

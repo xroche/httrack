@@ -143,8 +143,8 @@ httrack -O "$out" "${common[@]}" -%N0 "${BASEURL}/slowprobe/index.html" \
     >"$crawllog" 2>&1 &
 crawlpid=$!
 wait_until_still_running \
-    "test \"\$(count_matching_lines 'HEAD /slowprobe/p0' \"\$SRV_LOG\")\" -ge 1" \
-    "the crawl never probed p0.bin" "$crawlpid"
+    "test \"\$(count_matching_lines 'arrived HEAD /slowprobe/p1' \"\$SRV_LOG\")\" -ge 1" \
+    "the crawl never probed p1.bin" "$crawlpid"
 # The clock starts after the write, because drvfs retries can take 3s (#1639).
 write_lock_request "$out" "$ABORTLOCK" "$crawlpid"
 started=$SECONDS
