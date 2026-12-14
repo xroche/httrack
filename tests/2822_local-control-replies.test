@@ -1,8 +1,8 @@
 #!/bin/bash
 #
 # --control: every command gets one reply, in file order, carrying its id, or
-# a null id when none could be read, and the events seq only grows. A file cut
-# short or unreadable is reported, and --control-idle spares a running crawl.
+# a null id when none could be read, and the events seq only grows. A file over
+# 1 MiB or unreadable is reported, and --control-idle spares a running crawl.
 
 set -euo pipefail
 
@@ -36,13 +36,17 @@ if ! target_is_windows && test "$(id -u)" != 0; then
         fail "not one read error: $(<"${out}/hts-log.txt")"
 fi
 
-# A file cut short is reported, and the rest of the line cut there never runs.
+# A file over 1 MiB is reported, and none of its commands runs. The stop comes
+# after 1 MiB, so no read of a partly written file can run it either.
 control_send "$ctl" '{"v":1,"id":0,"cmd":"status"}'
 control_await 0
-printf '%s' '{"v":1,"id":"a"' >"$ctl"
-wait_until_still_running "grep -qF '\"event\":\"control_error\",\"code\":\"truncated\",\"offset\":15}' '$CONTROL_EVENTS'" \
-    "no truncated event" "$crawlpid"
-control_send "$ctl" '{"v":1,"id":"b","cmd":"stop"}'
+{
+    repeat_chars $((1024 * 1024)) x
+    printf '\n%s\n' '{"v":1,"id":"b","cmd":"stop"}'
+} >>"$ctl"
+wait_until_still_running "grep -qF '\"event\":\"control_error\",\"code\":\"too_big\",\"max_bytes\":1048576}' '$CONTROL_EVENTS'" \
+    "no too_big event" "$crawlpid"
+: >"$ctl"
 
 # One write, so one poll reads every line.
 {
@@ -73,7 +77,7 @@ seqs=$(sed -n 's/^{"v":1,"seq":\([0-9]*\),.*/\1/p' "$CONTROL_EVENTS")
 test "$(sort -n <<<"$seqs" | uniq)" = "$seqs" || fail "seq does not grow: ${seqs}"
 test "$(lines_of "$CONTROL_EVENTS")" = "$(wc -l <<<"$seqs" | tr -d ' ')" ||
     fail "a line without seq: $(<"$CONTROL_EVENTS")"
-! grep -qF '"id":"b"' "$CONTROL_EVENTS" || fail "the cut line ran: $(<"$CONTROL_EVENTS")"
+! grep -qF '"id":"b"' "$CONTROL_EVENTS" || fail "a line of the big file ran: $(<"$CONTROL_EVENTS")"
 grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
     fail "the run did not complete: $(<"${out}/hts-run.json")"
 ! grep -q '"event":"control_idle"' "$CONTROL_EVENTS" ||

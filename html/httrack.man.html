@@ -1349,10 +1349,10 @@ with the reason, then a summary of the refusals
 <td width="82%">
 
 
-<p>read JSON commands appended to a file (pause, resume,
-stop, status), and answer them in hts-events.jsonl, so it
-turns on --events. The crawl starts paused (--control
-agent.jsonl) (--control &lt;param&gt;)</p></td></tr>
+<p>read JSON commands from a file (pause, resume, stop,
+status), each line once by its id, and answer them in
+hts-events.jsonl, so it turns on --events. The crawl starts
+paused (--control agent.jsonl) (--control &lt;param&gt;)</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
 <td width="5%">
@@ -1364,8 +1364,8 @@ agent.jsonl) (--control &lt;param&gt;)</p></td></tr>
 
 
 <p>with --control, stop when paused with no command for N
-seconds (0=never, default 600). Stopped before any file, the
-run fails (--control-idle[=N])</p></td></tr>
+seconds (0=never, default 600). A run stopped before any
+file fails (--control-idle[=N])</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
 <td width="5%">
@@ -2725,17 +2725,19 @@ request the engine cannot delete is ignored too, because it
 would otherwise fire on every later poll. <i><br>
 --control &lt;file&gt;</i></p>
 
-<p style="margin-left:18%;">A program appends JSON commands
+<p style="margin-left:18%;">A program writes JSON commands
 to this file, one per line, to pause, resume, stop or query
 the crawl. The engine answers each one in
 <i>hts-events.jsonl</i>, so the option turns on
-<i>--events</i>. The crawl starts paused, and what the file
-held before is never read. When the file gets shorter or is
-replaced, the engine writes a <i>control_error</i> line and
-reads on from its new end, so to start again, empty the file
-and wait for that line. A crawl left paused with no command
-for <i>--control-idle</i> seconds stops and keeps its cache.
-When no file came in by then, the run fails. The
+<i>--events</i>. The crawl starts paused, and the engine
+empties the file, so a command left there before never runs.
+Each time the file changes, the engine reads it again and
+runs each complete line whose id it has not seen in this
+run. So a program can append its commands, or overwrite the
+file with one command at a time. A file over 1 MiB runs
+nothing until it is emptied. A crawl left paused with no
+command for <i>--control-idle</i> seconds stops and keeps
+its cache. If no file was saved yet, the run fails. The
 <i>paused</i> field of a status reply does not see a pause
 from <i>hts-stop.lock</i>. The commands and replies are
 described in <i>output.html</i>.</p>

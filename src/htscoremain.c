@@ -344,7 +344,7 @@ static sandbox_plan engine_sandbox_plan(httrackp *opt, hts_sandbox_policy *p,
       sandbox_grant_lines(p, StringBuff(opt->sandbox_read), HTS_SANDBOX_READ,
                           msg) &&
       (StringLength(opt->control_file) == 0 ||
-       sandbox_grant(p, StringBuff(opt->control_file), HTS_SANDBOX_READ, msg));
+       sandbox_grant(p, StringBuff(opt->control_file), HTS_SANDBOX_WRITE, msg));
   if (!granted)
     return strict ? SANDBOX_REFUSED : SANDBOX_SKIPPED;
   return SANDBOX_PLANNED;
@@ -3397,12 +3397,15 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                                      "--control agent.jsonl"))
                   return -1;
                 StringCopy(opt->control_file, argv[na]);
-                /* the replies go there */
-                opt->events = HTS_TRUE;
+                /* the replies go there, unless the name is empty */
+                if (StringNotEmpty(opt->control_file))
+                  opt->events = HTS_TRUE;
                 break;
 
               case 'I': // --control-idle: seconds a paused crawl waits
-                if (!glued_int(&at, &opt->control_idle, INT_MAX))
+                if (!hts_isdigit((unsigned char) *(com + 1)))
+                  opt->control_idle = HTS_CONTROL_IDLE_DEFAULT;
+                else if (!glued_int(&at, &opt->control_idle, INT_MAX))
                   return -1;
                 break;
 
@@ -3770,10 +3773,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
   /* Refuse before writing anything: the reconcile below changes the cache. */
   if (StringNotEmpty(opt->control_file) &&
-      !hts_control_file_ready(StringBuff(opt->control_file))) {
+      !hts_control_file_reset(StringBuff(opt->control_file))) {
     hts_buf_printf_clip(
         HTS_BUF(opt->state._hts_errmsg),
-        "--control: %s is not a regular file, and cannot be created",
+        "--control: %s is not a regular file that can be written",
         StringBuff(opt->control_file));
     return -1;
   }
@@ -4244,27 +4247,18 @@ static hts_boolean cmdl_run_only(const char *name) {
   return strcmp(name, "-@C") == 0 || strcmp(name, "-@I") == 0;
 }
 
-/* Append the unit at i as cmdl_quote_unit() does, without --control and
-   --control-idle, which a later --continue must not replay unattended. */
-static void cmdl_doit_unit(String *out, const cmdl_argv *cmd, int i) {
+/* Append the cluster of short options at i without its run-only ones, and mark
+   the arguments those take in drop. */
+static void cmdl_doit_cluster(String *out, const cmdl_argv *cmd, int i,
+                              hts_boolean *drop) {
   const char *const word = cmd->argv[i];
-  const int end = i + (cmd->span[i] > 1 ? cmd->span[i] : 1);
-  hts_boolean *drop;
   String kept = STRING_EMPTY;
-  hts_boolean digits = HTS_FALSE;
+  hts_boolean after_run_only = HTS_FALSE;
   char name[8];
   size_t at = 1;
   int next = i + 1;
   int value;
-  int k;
 
-  if (cmd->span[i] == 0 || word[0] != '-' || word[1] == '-' ||
-      end > cmd->argc ||
-      (drop = (hts_boolean *) calloct((size_t) cmd->argc,
-                                      sizeof(hts_boolean))) == NULL) {
-    cmdl_quote_unit(out, cmd, i);
-    return;
-  }
   StringAddchar(kept, '-');
   for (;;) {
     const size_t from = at;
@@ -4273,19 +4267,41 @@ static void cmdl_doit_unit(String *out, const cmdl_argv *cmd, int i) {
                            cmd->param, &next, &value))
       break;
     /* a glued number belongs to the option before it */
-    if (!(digits && hts_isdigit((unsigned char) name[1]))) {
-      digits = cmdl_run_only(name);
-      if (!digits)
-        StringMemcat(kept, word + from, at - from);
-      else if (value >= 0 && value < cmd->argc)
-        drop[value] = HTS_TRUE;
-    }
+    if (after_run_only && hts_isdigit((unsigned char) name[1]))
+      continue;
+    after_run_only = cmdl_run_only(name);
+    if (!after_run_only)
+      StringMemcat(kept, word + from, at - from);
+    else if (value >= 0 && value < cmd->argc)
+      drop[value] = HTS_TRUE;
   }
   if (StringLength(kept) > 1) {
     if (StringLength(*out) != 0)
       StringAddchar(*out, ' ');
     hts_quote_arg(out, StringBuff(kept));
   }
+  StringFree(kept);
+}
+
+/* Append the unit at i as cmdl_quote_unit() does, without --control and
+   --control-idle, which a later --continue must not replay unattended. */
+static void cmdl_doit_unit(String *out, const cmdl_argv *cmd, int i) {
+  const char *const word = cmd->argv[i];
+  const int end = i + (cmd->span[i] > 1 ? cmd->span[i] : 1);
+  hts_boolean *drop;
+  int k;
+
+  if (cmd->span[i] == 0 || word[0] != '-' || word[1] == '-' ||
+      end > cmd->argc) {
+    cmdl_quote_unit(out, cmd, i);
+    return;
+  }
+  drop = (hts_boolean *) calloct((size_t) cmd->argc, sizeof(hts_boolean));
+  if (drop == NULL) {
+    cmdl_quote_unit(out, cmd, i);
+    return;
+  }
+  cmdl_doit_cluster(out, cmd, i, drop);
   for (k = i + 1; k < end; k++) {
     if (drop[k])
       continue;
@@ -4293,7 +4309,6 @@ static void cmdl_doit_unit(String *out, const cmdl_argv *cmd, int i) {
       StringAddchar(*out, ' ');
     hts_quote_arg(out, cmd->argv[k]);
   }
-  StringFree(kept);
   freet(drop);
 }
 

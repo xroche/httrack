@@ -142,7 +142,7 @@ const char *const hts_optalias[][4] = {
   {"events", "-@E", "onoff",
    "write hts-events.jsonl: one JSON line per refused URL, and a summary"},
   {"control", "-@C", "param1",
-   "read JSON commands appended to this file: pause, resume, stop, status"},
+   "read JSON commands from this file: pause, resume, stop, status"},
   {"control-idle", "-@I", "param",
    "seconds a --control crawl stays paused with no command before it stops"},
   {"exit-outcome", "-@X", "onoff",

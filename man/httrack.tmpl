@@ -201,19 +201,20 @@ A request the engine cannot delete is ignored too, because it would otherwise
 fire on every later poll.
 .TP
 .I \-\-control <file>
-A program appends JSON commands to this file, one per line, to pause, resume,
+A program writes JSON commands to this file, one per line, to pause, resume,
 stop or query the crawl. The engine answers each one in
 .IR hts\-events.jsonl ,
 so the option turns on
 .IR \-\-events .
-The crawl starts paused, and what the file held before is never read. When the
-file gets shorter or is replaced, the engine writes a
-.I control_error
-line and reads on from its new end, so to start again, empty the file and wait
-for that line. A crawl left paused with no command for
+The crawl starts paused, and the engine empties the file, so a command left
+there before never runs. Each time the file changes, the engine reads it again
+and runs each complete line whose id it has not seen in this run. So a program
+can append its commands, or overwrite the file with one command at a time.
+A file over 1 MiB runs nothing until it is emptied.
+A crawl left paused with no command for
 .I \-\-control\-idle
-seconds stops and keeps its cache. When no file came in by then, the run
-fails. The
+seconds stops and keeps its cache. If no file was saved yet, the run fails.
+The
 .I paused
 field of a status reply does not see a pause from
 .IR hts\-stop.lock .

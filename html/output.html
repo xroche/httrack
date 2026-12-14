@@ -225,21 +225,30 @@ line of a URL names only the reason of its first refusal.</li>
 <h2 id="control">The control file: --control</h2>
 
 <p>With <tt>--control FILE</tt> (<tt>-@C</tt>), a program can pause, resume,
-stop or query the crawl. It appends one JSON command per line to FILE, and
+stop or query the crawl. It writes one JSON command per line to FILE, and
 HTTrack answers each one in <tt>hts-events.jsonl</tt>. So <tt>--control</tt>
-turns on <tt>--events</tt>. HTTrack creates FILE when it is missing, and
-refuses to run when FILE is not a regular file, such as a FIFO.</p>
+turns on <tt>--events</tt>. HTTrack refuses to run when FILE is not a regular
+file, such as a FIFO.</p>
 
-<p>The crawl starts paused. HTTrack skips what FILE already holds, so a command
-left by an earlier run never acts, and then writes a <tt>control_ready</tt>
-line with the <tt>offset</tt> it reads from. Wait for that line, then write
-each command with one <tt>write()</tt>. HTTrack reads FILE about every 100 ms,
-and only complete lines. A line over 65,536 bytes is skipped and answered
-<tt>too_long</tt>. Blank lines are skipped.</p>
+<p>The crawl starts paused. HTTrack creates or empties FILE, so a command left
+by an earlier run never acts. Then it writes a <tt>control_ready</tt> line.
+Wait for that line before you write.</p>
+
+<p>HTTrack checks FILE about every 100 ms. When FILE changed, HTTrack reads all
+of it again and runs each complete line whose <tt>id</tt> it has not seen in
+this run. A line ends with a newline, so a line still being written waits. You
+can append each command, or overwrite FILE with one command at a time. A
+repeated <tt>id</tt> is ignored. Blank lines are skipped. A line over 65,536
+bytes is answered <tt>too_long</tt>.</p>
+
+<p>When FILE is over 1 MiB, HTTrack writes one <tt>control_error</tt> line with
+the <tt>code</tt> <tt>too_big</tt>. No command runs until FILE is smaller, so
+empty it.</p>
 
 <p>A command is an object such as
-<tt>{"v":1,"id":"p1","cmd":"pause"}</tt>. <tt>v</tt> is 1. <tt>id</tt> is an
-integer or a string of at most 64 bytes, and the reply carries it. The JSON is
+<tt>{"v":1,"id":"p1","cmd":"pause"}</tt>. <tt>v</tt> is 1. <tt>id</tt> is
+required. It is an integer or a string of at most 64 bytes, and the reply
+carries it. The JSON is
 strict: no <tt>null</tt>, no nested object, integers only, at most 16 fields,
 and strings of at most 4,096 bytes. The commands:</p>
 <ul>
@@ -250,39 +259,40 @@ end.</li>
 <tt>stop</tt> cuts them. With <tt>"keep_resume":true</tt>, the crawl stops now
 and keeps its cache, so <tt>--continue</tt> can resume it.</li>
 <li><tt>status</tt>: report <tt>paused</tt>, <tt>files</tt>, <tt>bytes</tt>,
-<tt>queued</tt>, <tt>in_flight</tt> and <tt>elapsed_s</tt>, and with a cap,
-<tt>max_bytes</tt> and <tt>bytes_left</tt> (<tt>-M</tt>), <tt>max_seconds</tt>
+<tt>queued</tt>, <tt>in_flight</tt> and <tt>elapsed_s</tt>. With a cap, it
+also reports <tt>max_bytes</tt> and <tt>bytes_left</tt> (<tt>-M</tt>), <tt>max_seconds</tt>
 and <tt>seconds_left</tt> (<tt>-E</tt>), or <tt>max_links</tt> and
 <tt>links_left</tt> (<tt>-#L</tt>). <tt>paused</tt> reports only a pause from
 <tt>--control</tt> or the front end, not one from <tt>hts-stop.lock</tt>.</li>
 </ul>
 
 <p>Each command gets one <tt>reply</tt> line, in file order, with its
-<tt>id</tt> and <tt>cmd</tt>, then <tt>"ok":true</tt> and a <tt>result</tt>,
-or <tt>"ok":false</tt> and an <tt>error</tt> with a <tt>code</tt> and a
-<tt>message</tt>. The <tt>id</tt> is <tt>null</tt> when it could not be read.
-The codes are <tt>bad_json</tt>, <tt>too_long</tt>, <tt>bad_request</tt> (a
-missing or wrong <tt>v</tt>, <tt>id</tt> or <tt>cmd</tt>, or an unknown field),
-<tt>unknown_cmd</tt>, <tt>bad_arg</tt> and <tt>ending</tt> (a pause or a resume
-after a stop).</p>
-
-<p>When FILE gets shorter, is replaced, or no longer holds the bytes HTTrack
-read last, HTTrack writes a <tt>control_error</tt> line with the
-<tt>code</tt> <tt>truncated</tt> or <tt>replaced</tt> and the new
-<tt>offset</tt>, and reads on from the new end of FILE. A line cut at that end
-is skipped up to its end, with no reply. So to start again, empty FILE, wait
-for the <tt>control_error</tt> line, then write.</p>
+<tt>id</tt> and <tt>cmd</tt>. Then comes <tt>"ok":true</tt> and a
+<tt>result</tt>, or <tt>"ok":false</tt> and an <tt>error</tt> with a
+<tt>code</tt> and a <tt>message</tt>. A line whose <tt>id</tt> cannot be read
+gets one reply with a <tt>null</tt> <tt>id</tt>, and the same line again gets
+none. The codes are:</p>
+<ul>
+<li><tt>bad_json</tt>: the line is not strict JSON.</li>
+<li><tt>too_long</tt>: the line is over 65,536 bytes.</li>
+<li><tt>bad_request</tt>: <tt>v</tt>, <tt>id</tt> or <tt>cmd</tt> is missing
+or wrong, or a field is unknown.</li>
+<li><tt>unknown_cmd</tt>: no such command.</li>
+<li><tt>bad_arg</tt>: a field has the wrong type.</li>
+<li><tt>ending</tt>: a pause or a resume came after a stop.</li>
+</ul>
 
 <p>A paused crawl that gets no command for <tt>--control-idle</tt> seconds
-(<tt>-@I</tt>, 600 by default, 0 never) stops as <tt>keep_resume</tt> does,
-after a <tt>control_idle</tt> line. The time counts from the last command or
-from the start of the pause, whichever is later. A crawl stopped before any
-file came in is <tt>failed</tt>, with the reason <tt>stopped</tt>.
+stops as <tt>keep_resume</tt> does, after a <tt>control_idle</tt> line. The
+default is 600 seconds (<tt>-@I</tt>), and 0 turns the stop off. The time
+counts from the last command or from the start of the pause, whichever is
+later. A crawl stopped before any file came in is <tt>failed</tt>, with the
+reason <tt>stopped</tt>.
 <tt>--continue</tt> and <tt>--update</tt> do not replay <tt>--control</tt> or
 <tt>--control-idle</tt>, so they run unattended.</p>
 
 <pre>
-{"v":1,"seq":1,"event":"control_ready","offset":0,"paused":true}
+{"v":1,"seq":1,"event":"control_ready","paused":true}
 {"v":1,"seq":2,"event":"reply","id":"s","cmd":"status","ok":true,"result":{"paused":true,"files":0,"bytes":0,"queued":0,"in_flight":0,"elapsed_s":1}}
 {"v":1,"seq":3,"event":"reply","id":2,"cmd":"stop","ok":false,"error":{"code":"bad_arg","message":"keep_resume must be true or false"}}
 </pre>

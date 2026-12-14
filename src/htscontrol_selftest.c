@@ -56,7 +56,7 @@ static int st_control_json(httrackp *opt, int argc, char **argv) {
   for (i = 0; i < argc; i++) {
     hts_control_request req;
 
-    (void) !hts_control_parse(hts_span_of(argv[i]), &req); /* printed below */
+    hts_control_parse(hts_span_of(argv[i]), &req);
     print_request(&req);
     hts_control_request_free(&req);
   }
@@ -64,18 +64,11 @@ static int st_control_json(httrackp *opt, int argc, char **argv) {
 }
 
 /* hts_control_line_fn: print the line's length and what it parses to. */
-static void st_control_line(void *arg, hts_span line, hts_boolean too_long) {
-  hts_control_request req;
-
+static void st_control_line(void *arg, hts_span line,
+                            hts_control_request *req) {
   (void) arg;
-  if (too_long) {
-    printf("too_long\n");
-    return;
-  }
   printf("line %d: ", (int) line.len);
-  (void) !hts_control_parse(line, &req); /* printed below */
-  print_request(&req);
-  hts_control_request_free(&req);
+  print_request(req);
 }
 
 /* Append n bytes at p to the file. */
@@ -108,8 +101,8 @@ static hts_boolean st_truncate(const char *file, size_t n) {
   return ok;
 }
 
-/* Replace file by a new one holding text, created before the old one goes, so
-   the two never share an identity. */
+/* Replace file by one holding text, written through a new name, so it is
+   another file. */
 static hts_boolean st_replace(const char *file, const char *text) {
   String tmp = STRING_EMPTY;
   hts_boolean ok;
@@ -125,16 +118,19 @@ static hts_boolean st_replace(const char *file, const char *text) {
   return ok;
 }
 
-/* -#test=control-file <file> <op>...: drive a reader over file, which starts
-   empty. Ops: line:TEXT (TEXT and \n), crlf:TEXT (TEXT and \r\n), part:TEXT
-   (no line end), fill:N (N x bytes), nul (a NUL byte), trunc:N (keep N bytes),
-   replace:TEXT (a new file holding TEXT), unlink, fifo (a FIFO in its place,
-   POSIX only), open (start reading at the current end), poll. */
+/* -#test=control-file <file> <op>...: drive a reader over file. Ops: line:TEXT
+   (append TEXT and \n), crlf:TEXT (TEXT and \r\n), part:TEXT (no line end),
+   write:TEXT (the file now holds TEXT and \n, as printf > file writes it),
+   fill:N (N x bytes), nul (a NUL byte), trunc:N (keep N bytes), replace:TEXT
+   (another file holding TEXT), unlink, mtime:T (set it to T seconds after
+   1970), fifo (a FIFO in its place, POSIX only),
+   reset (create or empty the file, and forget every id), poll. */
 static int st_control_file(httrackp *opt, int argc, char **argv) {
   hts_control_reader r;
   const char *file;
   int i;
 
+  (void) opt;
   if (argc < 1) {
     fprintf(stderr, "control-file: takes <file> <op>...\n");
     return 1;
@@ -153,6 +149,11 @@ static int st_control_file(httrackp *opt, int argc, char **argv) {
       ok = st_append(file, arg, strlen(arg)) && st_append(file, "\r\n", 2);
     } else if (strncmp(op, "part:", 5) == 0) {
       ok = st_append(file, arg, strlen(arg));
+    } else if (strncmp(op, "write:", 6) == 0) {
+      FILE *const fp = FOPEN(file, "wb");
+
+      ok = fp != NULL && fclose(fp) == 0 && st_append(file, arg, strlen(arg)) &&
+           st_append(file, "\n", 1);
     } else if (strncmp(op, "fill:", 5) == 0) {
       const size_t n = (size_t) strtoul(arg, NULL, 10);
       char *x = malloct(n + 1);
@@ -168,6 +169,11 @@ static int st_control_file(httrackp *opt, int argc, char **argv) {
       ok = st_replace(file, arg);
     } else if (strcmp(op, "unlink") == 0) {
       ok = UNLINK(file) == 0;
+    } else if (strncmp(op, "mtime:", 6) == 0) {
+      STRUCT_UTIMBUF times;
+
+      times.actime = times.modtime = (time_t) atol(arg);
+      ok = UTIME(file, &times) == 0;
     } else if (strcmp(op, "fifo") == 0) {
 #ifdef _WIN32
       ok = HTS_FALSE;
@@ -175,20 +181,16 @@ static int st_control_file(httrackp *opt, int argc, char **argv) {
       (void) !UNLINK(file); /* any file there */
       ok = mkfifo(file, 0600) == 0;
 #endif
-    } else if (strcmp(op, "open") == 0) {
-      if (!hts_control_reader_open(&r, file))
-        printf("open failed\n");
+    } else if (strcmp(op, "reset") == 0) {
+      hts_control_reader_free(&r);
+      if (!hts_control_file_reset(file))
+        printf("reset failed\n");
     } else if (strcmp(op, "poll") == 0) {
       switch (hts_control_reader_poll(&r, file, st_control_line, NULL)) {
       case HTS_CONTROL_POLL_OK:
         break;
-      case HTS_CONTROL_POLL_SHRUNK:
-        printf("shrunk, at " LLintP "%s\n", r.offset,
-               r.skip == HTS_CONTROL_SKIP_LOST ? ", skipping" : "");
-        break;
-      case HTS_CONTROL_POLL_REPLACED:
-        printf("replaced, at " LLintP "%s\n", r.offset,
-               r.skip == HTS_CONTROL_SKIP_LOST ? ", skipping" : "");
+      case HTS_CONTROL_POLL_TOO_BIG:
+        printf("too_big\n");
         break;
       case HTS_CONTROL_POLL_FAILED:
         printf("failed\n");
@@ -203,7 +205,6 @@ static int st_control_file(httrackp *opt, int argc, char **argv) {
       return 1;
     }
   }
-  printf("offset " LLintP "\n", r.offset);
   hts_control_reader_free(&r);
   (void) !UNLINK(file);
   return 0;
@@ -235,7 +236,7 @@ static int st_control_idle(httrackp *opt, int argc, char **argv) {
     } else if (at != NULL && (n == 3 || n == 5) &&
                (strncmp(argv[i], "run", n) == 0 ||
                 strncmp(argv[i], "pause", n) == 0)) {
-      if (hts_control_idle_due(&c, n == 5, t, seconds))
+      if (hts_control_idle_tick(&c, n == 5, t, seconds))
         printf("%s stop\n", at + 1);
     } else {
       fprintf(stderr, "control-idle: unknown op %s\n", argv[i]);
@@ -245,31 +246,66 @@ static int st_control_idle(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
-/* -#test=control-end <dir>: open --control on a fresh opt writing into dir,
-   then close it, printing the --events and pause flags after each step. */
-static int st_control_end(httrackp *opt, int argc, char **argv) {
+/* -#test=control-channel <dir> <op>...: drive --control on a fresh opt, its
+   file dir/ctl.jsonl and its events in dir. Ops: idle:N (--control-idle), fifo
+   (a FIFO as the file, POSIX only), start, send:LINE (append LINE), tick:Q:F
+   (the next tick, with Q queued links and F in flight), sleep:MS, end. */
+static int st_control_channel(httrackp *opt, int argc, char **argv) {
   httrackp *const o = hts_create_opt();
   int ret = 0;
+  int i;
 
   (void) opt;
-  if (argc != 1 || o == NULL) {
-    fprintf(stderr, "control-end: takes <dir>\n");
+  if (argc < 1 || o == NULL) {
+    fprintf(stderr, "control-channel: takes <dir> <op>...\n");
     hts_free_opt(o);
     return 1;
   }
+  hts_log_off(o);
   StringCopy(o->path_log, argv[0]);
   StringCopy(o->control_file, argv[0]);
   StringCat(o->control_file, "/ctl.jsonl");
-  if (hts_control_start(o)) {
-    printf("started events=%d paused=%d\n", o->events ? 1 : 0,
-           o->state._hts_setpause);
-    hts_control_end(o);
-    printf("ended events=%d paused=%d\n", o->events ? 1 : 0,
-           o->state._hts_setpause);
-  } else {
-    printf("start failed\n");
-    ret = 1;
+  for (i = 1; i < argc && ret == 0; i++) {
+    const char *const op = argv[i];
+    const char *const arg = strchr(op, ':') != NULL ? strchr(op, ':') + 1 : "";
+    const char *const file = StringBuff(o->control_file);
+
+    if (strncmp(op, "idle:", 5) == 0) {
+      o->control_idle = atoi(arg);
+    } else if (strcmp(op, "fifo") == 0) {
+#ifdef _WIN32
+      ret = 1;
+#else
+      ret = mkfifo(file, 0600) == 0 ? 0 : 1;
+#endif
+    } else if (strcmp(op, "start") == 0) {
+      if (hts_control_start(o))
+        printf("started events=%d paused=%d idle=%d\n", o->events ? 1 : 0,
+               o->state._hts_setpause, o->control_idle);
+      else
+        printf("start failed\n");
+    } else if (strncmp(op, "send:", 5) == 0) {
+      ret =
+          st_append(file, arg, strlen(arg)) && st_append(file, "\n", 1) ? 0 : 1;
+    } else if (strncmp(op, "tick:", 5) == 0) {
+      const char *const f = strchr(arg, ':');
+
+      /* past the 100 ms between two reads */
+      Sleep(110);
+      hts_control_tick(o, atoi(arg), f != NULL ? atoi(f + 1) : 0);
+      printf("stop=%d\n", hts_load_acquire_int(&o->state.stop));
+    } else if (strncmp(op, "sleep:", 6) == 0) {
+      Sleep(atoi(arg));
+    } else if (strcmp(op, "end") == 0) {
+      hts_control_end(o);
+      printf("ended events=%d paused=%d\n", o->events ? 1 : 0,
+             o->state._hts_setpause);
+    } else {
+      fprintf(stderr, "control-channel: unknown op %s\n", op);
+      ret = 1;
+    }
   }
+  hts_control_end(o);
   hts_free_opt(o);
   return ret;
 }
@@ -279,12 +315,12 @@ const struct selftest_entry selftests_control[] = {
      "parse each line as a --control command and print the outcome",
      st_control_json},
     {"control-file", "<file> <op>...",
-     "drive the --control line reader over a file the ops write",
+     "drive the --control file reader over a file the ops write",
      st_control_file},
     {"control-idle", "<seconds> <op>...",
      "drive the --control-idle clock over timed commands and ticks",
      st_control_idle},
-    {"control-end", "<dir>",
-     "open and close --control, showing the --events and pause it undoes",
-     st_control_end},
+    {"control-channel", "<dir> <op>...",
+     "drive --control on a fresh opt: start, commands, ticks and end",
+     st_control_channel},
     {NULL, NULL, NULL, NULL}};

@@ -325,9 +325,9 @@ write hts\-manifest.jsonl, one JSON line per fetched file: URL, local path, stat
 .IP \-@E
 write hts\-events.jsonl, one JSON line per refused URL with the reason, then a summary of the refusals (\-\-events[=0])
 .IP \-@C
-read JSON commands appended to a file (pause, resume, stop, status), and answer them in hts\-events.jsonl, so it turns on \-\-events. The crawl starts paused (\-\-control agent.jsonl) (\-\-control <param>)
+read JSON commands from a file (pause, resume, stop, status), each line once by its id, and answer them in hts\-events.jsonl, so it turns on \-\-events. The crawl starts paused (\-\-control agent.jsonl) (\-\-control <param>)
 .IP \-@IN
-with \-\-control, stop when paused with no command for N seconds (0=never, default 600). Stopped before any file, the run fails (\-\-control\-idle[=N])
+with \-\-control, stop when paused with no command for N seconds (0=never, default 600). A run stopped before any file fails (\-\-control\-idle[=N])
 .IP \-@X
 exit with a distinct non\-zero status when the run did not complete: 5 capped, 6 interrupted, 7 failed, 8 an output file lost (\-\-exit\-outcome[=0])
 .IP \-%n
@@ -742,19 +742,20 @@ A request the engine cannot delete is ignored too, because it would otherwise
 fire on every later poll.
 .TP
 .I \-\-control <file>
-A program appends JSON commands to this file, one per line, to pause, resume,
+A program writes JSON commands to this file, one per line, to pause, resume,
 stop or query the crawl. The engine answers each one in
 .IR hts\-events.jsonl ,
 so the option turns on
 .IR \-\-events .
-The crawl starts paused, and what the file held before is never read. When the
-file gets shorter or is replaced, the engine writes a
-.I control_error
-line and reads on from its new end, so to start again, empty the file and wait
-for that line. A crawl left paused with no command for
+The crawl starts paused, and the engine empties the file, so a command left
+there before never runs. Each time the file changes, the engine reads it again
+and runs each complete line whose id it has not seen in this run. So a program
+can append its commands, or overwrite the file with one command at a time.
+A file over 1 MiB runs nothing until it is emptied.
+A crawl left paused with no command for
 .I \-\-control\-idle
-seconds stops and keeps its cache. When no file came in by then, the run
-fails. The
+seconds stops and keeps its cache. If no file was saved yet, the run fails.
+The
 .I paused
 field of a status reply does not see a pause from
 .IR hts\-stop.lock .

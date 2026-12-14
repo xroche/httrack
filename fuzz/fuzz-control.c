@@ -25,51 +25,43 @@ would dishonor our work and waste the many hours we have spent on it.
 Please visit our Website: http://www.httrack.com
 */
 
-/* Fuzz the --control reader (htscontrol.c): the line splitter and the strict
-   JSON request parser, over text an agent writes after reading hostile pages.
-   The first byte sets the size of the chunks the reader is fed, so a line can
-   break at any byte. */
+/* Fuzz the --control reader (htscontrol.c): the line splitter, the strict
+   JSON request parser and the once-per-line rule, over text an agent writes
+   after reading hostile pages. The input is the whole command file, read twice
+   as the engine re-reads a changed file. */
 #include "fuzz.h"
 
 #include "htscontrol.h"
 
 static unsigned long control_sink;
 
-static void on_line(void *arg, hts_span line, hts_boolean too_long) {
-  hts_control_request req;
+static void on_line(void *arg, hts_span line, hts_control_request *req) {
   String fields = STRING_EMPTY;
+  size_t *const calls = (size_t *) arg;
 
-  (void) arg;
-  if (line.len > HTS_CONTROL_LINE_MAX || (too_long && line.len != 0))
+  if (line.len == 0 || hts_span_find(line, '\n') < line.len)
     abort();
-  if (too_long)
-    return;
-  hts_control_parse(line, &req);
-  if (req.error != HTS_CONTROL_OK)
-    hts_control_reply_error(&req, &fields);
-  control_sink += (unsigned long) StringLength(fields) + req.error;
-  hts_control_request_free(&req);
+  if ((line.len > HTS_CONTROL_LINE_MAX) != (req->error == HTS_CONTROL_TOO_LONG))
+    abort();
+  if (req->error != HTS_CONTROL_OK)
+    hts_control_reply_error(req, &fields);
+  control_sink += (unsigned long) StringLength(fields) + req->error;
   StringFree(fields);
+  (*calls)++;
 }
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   hts_control_reader r;
-  hts_span rest;
-  size_t chunk;
+  size_t calls = 0;
 
-  if (size < 1)
+  if (size > HTS_CONTROL_FILE_MAX)
     return 0;
-  chunk = (size_t) data[0] + 1;
-  rest = fuzz_span(data + 1, size - 1);
   memset(&r, 0, sizeof(r));
-  while (!hts_span_empty(rest)) {
-    const size_t n = chunk < rest.len ? chunk : rest.len;
-
-    hts_control_reader_feed(&r, hts_span_at(rest.p, n), on_line, NULL);
-    rest = hts_span_skip(rest, n);
-  }
-  /* the reader counts every byte it was fed */
-  if (r.offset != (LLint) (size - 1))
+  hts_control_reader_feed(&r, fuzz_span(data, size), on_line, &calls);
+  /* a line runs once, however often the file is read */
+  calls = 0;
+  hts_control_reader_feed(&r, fuzz_span(data, size), on_line, &calls);
+  if (calls != 0)
     abort();
   hts_control_reader_free(&r);
   return 0;

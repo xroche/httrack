@@ -1,8 +1,9 @@
 #!/bin/bash
 #
-# --control: commands left in the file by an earlier run never act on a new
-# one, which reads only what is appended after its control_ready line. A
-# missing file is created, also under --sandbox, and a FIFO is refused.
+# --control: the crawl empties the file at start, so commands left in it by an
+# earlier run never act on a new one. A missing file is created, also under
+# --sandbox, a file overwritten with one command at a time runs each once, and
+# a FIFO is refused.
 
 set -euo pipefail
 
@@ -26,11 +27,9 @@ ctl="${tmpdir}/ctl.jsonl"
 out="${tmpdir}/out"
 printf '%s\n%s' '{"v":1,"id":"old","cmd":"stop"}' '{"v":1,"id":"half","cmd":"st' \
     >"$ctl"
-size=$(size_of "$ctl")
 control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" \
     "${BASEURL}/latency/index.html"
-grep -qF "\"event\":\"control_ready\",\"offset\":${size}," "$CONTROL_EVENTS" ||
-    fail "control_ready does not skip the ${size} bytes: $(<"$CONTROL_EVENTS")"
+test "$(size_of "$ctl")" = 0 || fail "the file was not emptied: $(<"$ctl")"
 
 control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
 control_await '"r"'
@@ -58,9 +57,16 @@ for f in "$bad" "${tmpdir}/nodir/ctl.jsonl"; do
     if test "$rc" = 0 || test "$rc" = 124; then
         fail "${f} accepted, exit ${rc}: ${msg}"
     fi
-    assert_match 'is not a regular file, and cannot be created' "$msg" "$f"
+    assert_match 'is not a regular file that can be written' "$msg" "$f"
     test ! -e "${tmpdir}/refused/hts-cache" || fail "a refused run crawled: ${f}"
 done
+
+# An empty name turns --control off, so it turns on no --events either.
+rc=0
+msg=$(run_with_timeout --stdin closed 30 httrack --control "" -O "$(nativepath "${tmpdir}/empty")" \
+    "${BASEURL}/latency/index.html" 2>&1) || rc=$?
+test "$rc" = 0 || fail "--control \"\" exited ${rc}: ${msg}"
+test ! -e "${tmpdir}/empty/hts-events.jsonl" || fail "--control \"\" wrote events"
 
 # A missing file is created, and --sandbox still lets the crawl read it: not
 # under /tmp, which every crawl may read.
@@ -72,17 +78,23 @@ case $(httrack -O /dev/null -#test=sandbox writes "$work" "$tmpdir" 2>&1) in
 esac
 ctl="${work}/new.jsonl"
 out="${tmpdir}/new"
+# A bare -@I keeps the default idle stop.
 control_start "$out" "$ctl" ${sandbox:+"$sandbox"} --max-time="$CRAWL_MAX_TIME" \
-    "${BASEURL}/latency/index.html"
+    -@I "${BASEURL}/latency/index.html"
 test -f "$ctl" || fail "${ctl} was not created"
-grep -qF '"event":"control_ready","offset":0,' "$CONTROL_EVENTS" ||
-    fail "control_ready: $(<"$CONTROL_EVENTS")"
-control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+# printf > file, once per command: each runs once, however often it is read.
+printf '%s\n' '{"v":1,"id":"s","cmd":"status"}' >"$ctl"
+control_await '"s"'
+printf '%s\n' '{"v":1,"id":"r","cmd":"resume"}' >"$ctl"
 control_await '"r"'
 rc=0
 wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
 crawlpid=
 test "$rc" = 0 || fail "httrack ${sandbox} exited ${rc}: $(<"${out}.log")"
+grep -q 'control: reading commands from .*, idle stop after 600 seconds' \
+    "${out}/hts-log.txt" || fail "no idle stop of 600 seconds: $(<"${out}/hts-log.txt")"
 grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
     fail "the run did not complete: $(<"${out}/hts-run.json")"
-ok "the stale stop and the half line were skipped, a missing file was created${sandbox:+ under $sandbox}"
+replies=$(count_matching_lines '"event":"reply"' "$CONTROL_EVENTS")
+test "$replies" = 2 || fail "${replies} replies, not 2: $(<"$CONTROL_EVENTS")"
+ok "the stale stop and the half line were skipped, a missing file was created${sandbox:+ under $sandbox}, and overwritten commands ran once"

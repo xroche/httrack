@@ -30,7 +30,7 @@ Run one target by hand: `fuzz/fuzz-url -max_total_time=300 corpusdir fuzz/corpus
 
 `fuzz-ftp` feeds its input to `get_ftp_line()` over a socketpair and runs each reply line through the PASV, EPSV, SIZE and MDTM parsers. The same bytes, read as a URL, go through the user, host and command splitters. Its first byte sets the reply buffer size: odd is the 1024 bytes every caller passes, even is a short buffer.
 
-`fuzz-control` feeds its input to the `--control` line reader and parses each line as a JSON command. Its first byte sets the size of the chunks the reader gets, so a line can be cut at any byte.
+`fuzz-control` reads its input as a whole `--control` command file: it splits the complete lines, parses each as a JSON command, then reads the same file again to check that no line runs twice.
 
 `fuzz-accept` asks `hts_acceptlink()` whether to follow a link found on `/dir/page.html`, a page the start URL `/` links to. Its first byte sets the travel scope, the wizard mode and whether the crawl may go up a directory. It can also put that page at the last depth level. The NUL-separated fields after it are the link's host and path, a MIME type, a wizard reply, then up to six filter rules. The filter rules apply only when the wizard bit is set.
 

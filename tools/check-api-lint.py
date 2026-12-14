@@ -981,7 +981,7 @@ def check_span(path, raw, code):
 PAIR_TAKERS = frozenset(
     """
     memcpy memmove memcmp memchr memmem strnlen fwrite fread EVP_DigestUpdate
-    hts_span_at htsbuff_catn TypedArrayAppend
+    hts_span_at htsbuff_catn TypedArrayAppend coucal_hash_data
     """.split()
 )
 SPAN_P = re.compile(r"^(.*?)(\.|->)p(?:\+(.+))?$", re.S)
