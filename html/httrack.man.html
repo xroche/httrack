@@ -118,10 +118,11 @@ offline browser : copy websites to a local directory</p>
 --browser-headers[=0]</b> ] [ <b>-C, --cache[=N]</b> ] [
 <b>-k, --store-all-in-cache</b> ] [ <b>-%r, --warc</b> ] [
 <b>-%d, --changes[=0]</b> ] [ <b>-@M, --manifest[=0]</b> ] [
-<b>-@E, --events[=0]</b> ] [ <b>-@X, --exit-outcome[=0]</b>
-] [ <b>-%n, --do-not-recatch[=0]</b> ] [ <b>-%v,
---display[=N]</b> ] [ <b>-Q, --do-not-log</b> ] [ <b>-q,
---quiet</b> ] [ <b>-z, --extra-log</b> ] [ <b>-Z,
+<b>-@E, --events[=0]</b> ] [ <b>-@C, --control</b> ] [
+<b>-@IN, --control-idle[=N]</b> ] [ <b>-@X,
+--exit-outcome[=0]</b> ] [ <b>-%n, --do-not-recatch[=0]</b>
+] [ <b>-%v, --display[=N]</b> ] [ <b>-Q, --do-not-log</b> ]
+[ <b>-q, --quiet</b> ] [ <b>-z, --extra-log</b> ] [ <b>-Z,
 --debug-log</b> ] [ <b>-v, --verbose</b> ] [ <b>-f,
 --file-log</b> ] [ <b>-f2, --single-log</b> ] [ <b>-I,
 --index[=0]</b> ] [ <b>-%i, --build-top-index[=0]</b> ] [
@@ -1261,11 +1262,11 @@ HTTPS (%Q0 don&rsquo;t) (--browser-headers[=0])</p></td></tr>
        cellspacing="0" cellpadding="0">
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p style="margin-top: 1em">-C</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
@@ -1275,11 +1276,11 @@ update before; the default is C1, or C2 when a finished
 mirror is in the folder) (--cache[=N])</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p>-k</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
@@ -1287,11 +1288,11 @@ mirror is in the folder) (--cache[=N])</p></td></tr>
 (--store-all-in-cache)</p> </td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p>-%r</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
@@ -1301,11 +1302,11 @@ past N bytes, --warc-cdx also writes a sorted CDXJ index,
 --wacz packages it all as a WACZ file (--warc)</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p>-%d</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
@@ -1314,11 +1315,11 @@ changed, unchanged and gone compared to the previous mirror
 (--changes[=0])</p> </td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p>-@M</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
@@ -1327,11 +1328,11 @@ file: URL, local path, status, type, size, SHA-256, title
 and referrer (--manifest[=0])</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p>-@E</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
@@ -1340,11 +1341,37 @@ with the reason, then a summary of the refusals
 (--events[=0])</p> </td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
+
+
+<p>-@C</p></td>
+<td width="4%"></td>
+<td width="82%">
+
+
+<p>read JSON commands appended to a file (pause, resume,
+stop, status), answered in hts-events.jsonl; the crawl
+starts paused (--control agent.jsonl) (--control
+&lt;param&gt;)</p> </td></tr>
+<tr valign="top" align="left">
+<td width="9%"></td>
+<td width="5%">
+
+
+<p>-@IN</p></td>
+<td width="4%"></td>
+<td width="82%">
+
+
+<p>with --control, stop when paused with no command for N
+seconds (0=never, default 600) (--control-idle[=N])</p></td></tr>
+<tr valign="top" align="left">
+<td width="9%"></td>
+<td width="5%">
 
 
 <p>-@X</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
@@ -1353,11 +1380,11 @@ not complete: 5 capped, 6 interrupted, 7 failed, 8 an output
 file lost (--exit-outcome[=0])</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p>-%n</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
@@ -1365,11 +1392,11 @@ file lost (--exit-outcome[=0])</p></td></tr>
 (--do-not-recatch[=0])</p> </td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p>-%v</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
@@ -1377,99 +1404,99 @@ file lost (--exit-outcome[=0])</p></td></tr>
 %v1 short version - %v2 full animation (--display[=N])</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p>-Q</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
 <p>no log - quiet mode (--do-not-log)</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p>-q</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
 <p>no questions - quiet mode (--quiet)</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p>-z</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
 <p>log - extra infos (--extra-log)</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p>-Z</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
 <p>log - debug (--debug-log)</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p>-v</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
 <p>log on screen (--verbose)</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p>-f</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
 <p>log in files (--file-log)</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p>-f2</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
 <p>*one single log file (--single-log)</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p>-I</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
 <p>*make an index (I0 don&rsquo;t make) (--index[=0])</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p>-%i</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 
@@ -1477,11 +1504,11 @@ file lost (--exit-outcome[=0])</p></td></tr>
 make) (--build-top-index[=0])</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
-<td width="4%">
+<td width="5%">
 
 
 <p>-%I</p></td>
-<td width="5%"></td>
+<td width="4%"></td>
 <td width="82%">
 
 

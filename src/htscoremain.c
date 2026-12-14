@@ -282,6 +282,18 @@ static hts_boolean sandbox_grant_lines(hts_sandbox_policy *p, const char *lines,
   return HTS_TRUE;
 }
 
+/* Creates the --control file when missing, then grants it for reading. */
+static hts_boolean sandbox_grant_control(hts_sandbox_policy *p,
+                                         const char *file, hts_buf msg) {
+  if (!fexist_utf8(file)) {
+    FILE *const fp = FOPEN(file, "ab");
+
+    if (fp != NULL)
+      fclose(fp);
+  }
+  return sandbox_grant(p, file, HTS_SANDBOX_READ, msg);
+}
+
 typedef enum sandbox_plan {
   SANDBOX_OFF,     /* not asked for, or -V without --sandbox */
   SANDBOX_SKIPPED, /* writes only, and it cannot work here */
@@ -341,7 +353,9 @@ static sandbox_plan engine_sandbox_plan(httrackp *opt, hts_sandbox_policy *p,
       /* The crawl also loads this cookie jar from the current folder. */
       sandbox_grant_plain_file(p, "cookies.txt") &&
       sandbox_grant_lines(p, StringBuff(opt->sandbox_read), HTS_SANDBOX_READ,
-                          msg);
+                          msg) &&
+      (StringLength(opt->control_file) == 0 ||
+       sandbox_grant_control(p, StringBuff(opt->control_file), msg));
   if (!granted)
     return strict ? SANDBOX_REFUSED : SANDBOX_SKIPPED;
   return SANDBOX_PLANNED;
@@ -3386,6 +3400,20 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                          "(no https support compiled)\n");
 #endif
               } break;
+
+              case 'C': // --control: the command file
+                if (!cmdl_take_value(opt, x_cmd, &na,
+                                     "Option control needs a blank space and "
+                                     "a file name",
+                                     "--control agent.jsonl"))
+                  return -1;
+                StringCopy(opt->control_file, argv[na]);
+                break;
+
+              case 'I': // --control-idle: seconds a paused crawl waits
+                if (!glued_int(&at, &opt->control_idle, INT_MAX))
+                  return -1;
+                break;
 
               case 'r': // --sandbox-read: accumulate folders
                 if (!cmdl_take_value(opt, x_cmd, &na,

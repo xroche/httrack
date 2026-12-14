@@ -1,0 +1,94 @@
+#!/bin/bash
+# --control: the strict JSON request grammar and the line reader.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_control.XXXXXX") || exit 1
+cleanup() {
+    set +e
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+json() { # json WANT LINE
+    selftest_queue "$1" control-json "$2"
+}
+err() { # err ID CMD CODE MESSAGE LINE
+    local cmd=''
+    test -z "$2" || cmd=",\"cmd\":\"$2\""
+    json ",\"id\":$1${cmd},\"ok\":false,\"error\":{\"code\":\"$3\",\"message\":\"$4\"}" "$5"
+}
+
+json 'ok pause keep_resume=0 id="a"' '{"v":1,"id":"a","cmd":"pause"}'
+json 'ok resume keep_resume=0 id=-7' ' { "cmd" : "resume", "id" : -7, "v" : 1 } '
+json 'ok stop keep_resume=1 id="s"' '{"v":1,"id":"s","cmd":"stop","keep_resume":true}'
+json 'ok stop keep_resume=0 id="s"' '{"v":1,"id":"s","cmd":"stop","keep_resume":false}'
+json 'ok status keep_resume=0 id="é😀\u000a"' '{"v":1,"id":"é😀\n","cmd":"status"}'
+id64=$(repeat_chars 64 i)
+json "ok status keep_resume=0 id=\"${id64}\"" "{\"v\":1,\"id\":\"${id64}\",\"cmd\":\"status\"}"
+
+# bad_json, with the id echoed once it was read
+err null '' bad_json 'an object was expected' 'stop'
+err null '' bad_json 'an object was expected' '[{"v":1}]'
+err '"a"' '' bad_json 'duplicate key' '{"v":1,"id":"a","id":"b","cmd":"stop"}'
+err '"a"' stop bad_json 'text after the object' '{"v":1,"id":"a","cmd":"stop"} {}'
+err '"a"' stop bad_json 'a string was expected' '{"v":1,"id":"a","cmd":"stop",}'
+err null '' bad_json 'NUL in a string' '{"v":1,"id":"\u0000","cmd":"stop"}'
+err null '' bad_json 'lone surrogate in a \\u escape' '{"v":1,"id":"\ud800","cmd":"stop"}'
+err null '' bad_json 'invalid UTF-8 in a string' "{\"v\":1,\"id\":\"$(printf '\303')\"}"
+err null '' bad_json 'control character in a string' "{\"v\":1,\"id\":\"$(printf '\t')\"}"
+err null '' bad_json 'bad escape in a string' '{"v":1,"id":"\x"}'
+err null '' bad_json 'only integers are allowed' '{"v":1,"id":1.5}'
+err null '' bad_json 'leading zero in a number' '{"v":1,"id":01}'
+err null '' bad_json 'number out of range' '{"v":1,"id":9223372036854775808}'
+err '"a"' '' bad_json 'null is not allowed' '{"v":1,"id":"a","cmd":null}'
+err '"a"' '' bad_json 'nested objects are not allowed' '{"v":1,"id":"a","cmd":{}}'
+err '"a"' '' bad_json 'an array holds only strings' '{"v":1,"id":"a","cmd":[1]}'
+err '"a"' '' bad_json 'string over 4096 bytes' \
+    "{\"v\":1,\"id\":\"a\",\"x\":\"$(repeat_chars 4097 x)\"}"
+err '"a"' '' bad_json 'too many fields' \
+    "{\"v\":1,\"id\":\"a\"$(printf ',"k%d":1' $(seq 1 15))}"
+
+# bad_request, unknown_cmd and bad_arg
+err 1 stop bad_request 'v must be 1' '{"id":1,"cmd":"stop"}'
+err 1 stop bad_request 'v must be 1' '{"v":2,"id":1,"cmd":"stop"}'
+err null stop bad_request 'id is missing' '{"v":1,"cmd":"stop"}'
+err null stop bad_request 'id must be an integer or a string of at most 64 bytes' \
+    "{\"v\":1,\"id\":\"${id64}i\",\"cmd\":\"stop\"}"
+err null stop bad_request 'id must be an integer or a string of at most 64 bytes' \
+    '{"v":1,"id":true,"cmd":"stop"}'
+err 1 '' bad_request 'cmd is missing' '{"v":1,"id":1}'
+err 1 '' bad_request 'cmd must be a string' '{"v":1,"id":1,"cmd":["stop"]}'
+err 1 add_url unknown_cmd 'unknown command add_url' '{"v":1,"id":1,"cmd":"add_url","urls":["/x"]}'
+err 1 Stop unknown_cmd 'unknown command Stop' '{"v":1,"id":1,"cmd":"Stop"}'
+err 1 '' unknown_cmd "unknown command $(repeat_chars 64 c)" \
+    "{\"v\":1,\"id\":1,\"cmd\":\"$(repeat_chars 65 c)\"}"
+err 1 pause bad_request 'unknown field keep_resume' '{"v":1,"id":1,"cmd":"pause","keep_resume":true}'
+err 1 stop bad_arg 'keep_resume must be true or false' '{"v":1,"id":1,"cmd":"stop","keep_resume":1}'
+
+# The reader: a partial line waits for its end, CRLF ends a line, a line over
+# 65536 bytes is skipped to its end, a NUL is data, and a file that shrinks is
+# read again from its new end.
+st="${tmpdir}/st.jsonl"
+ok_line='{"v":1,"id":1,"cmd":"status"}'
+selftest_queue_lines 'line 29: ok status keep_resume=0 id=1
+line 29: ok status keep_resume=0 id=1
+line 65536: ,"id":null,"ok":false,"error":{"code":"bad_json","message":"an object was expected"}
+too_long
+line 29: ok status keep_resume=0 id=1
+line 32: ,"id":null,"ok":false,"error":{"code":"bad_json","message":"NUL in a string"}
+shrunk to 10
+line 29: ok status keep_resume=0 id=1
+offset 40' control-file "$st" \
+    "line:{\"v\":1,\"id\":\"old\",\"cmd\":\"stop\"}" skip poll \
+    'part:{"v":1,"id":1,' poll 'line:"cmd":"status"}' poll \
+    "crlf:${ok_line}" poll \
+    fill:65536 line: fill:65537 line: "line:${ok_line}" poll \
+    'part:{"v":1,"id":"n' nul 'line:","cmd":"status"}' poll \
+    trunc:10 poll "line:${ok_line}" poll
+
+selftest_run_queued
+ok "control requests and line reader"

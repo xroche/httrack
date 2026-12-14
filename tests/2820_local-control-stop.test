@@ -1,0 +1,75 @@
+#!/bin/bash
+#
+# --control: stop ends a paused crawl as interrupted, --control-idle stops a
+# crawl left paused, and a pause still spends the -E time budget.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_control.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    set +e
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1
+require_httrack
+gets() { count_matching_lines '"GET ' "$SRV_LOG"; }
+
+# Start crawl NAME with ARGS, let a few pages land, then pause it.
+start_then_pause() { # start_then_pause NAME ARGS...
+    local name=$1
+    shift
+    : >"$SRV_LOG"
+    ctl="${tmpdir}/${name}.jsonl"
+    out="${tmpdir}/${name}"
+    control_start "$out" "$ctl" -c2 "$@" "${BASEURL}/latency/index.html"
+    control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+    # shellcheck disable=SC2016 # gets runs at each poll
+    wait_until_still_running 'test "$(gets)" -ge 4' "the crawl never resumed" \
+        "$crawlpid"
+    control_send "$ctl" '{"v":1,"id":"p","cmd":"pause"}'
+    control_await '"p"'
+}
+
+# Wait at most SECS for the crawl to end, and find FIELD in hts-run.json.
+assert_ends() { # assert_ends SECS FIELD
+    local start=$SECONDS rc=0
+    wait_bounded "$crawlpid" "$1" || rc=$?
+    crawlpid=
+    test "$rc" = 0 || fail "httrack exited ${rc} after $((SECONDS - start))s: $(<"${out}.log")"
+    grep -qF "$2" "${out}/hts-run.json" ||
+        fail "expected $2: $(<"${out}/hts-run.json")"
+}
+
+start_then_pause stop --max-time="$CRAWL_MAX_TIME"
+control_send "$ctl" '{"v":1,"id":"s","cmd":"stop"}'
+control_await '"s"'
+assert_match '"ok":true,"result":\{"stopping":"finish"\}' "$CONTROL_REPLY" stop
+assert_ends 30 '"outcome":"interrupted"'
+
+start_then_pause now --max-time="$CRAWL_MAX_TIME"
+control_send "$ctl" '{"v":1,"id":"n","cmd":"stop","keep_resume":true}'
+control_await '"n"'
+assert_match '"result":\{"stopping":"now"\}' "$CONTROL_REPLY" "stop now"
+assert_ends 30 '"outcome":"interrupted"'
+
+# No command for 2s while paused: the crawl stops and keeps its cache.
+start_then_pause idle --max-time="$CRAWL_MAX_TIME" --control-idle=2
+assert_ends 30 '"outcome":"interrupted"'
+grep -q '"event":"control_idle","seconds":2}' "$CONTROL_EVENTS" ||
+    fail "no control_idle line: $(<"$CONTROL_EVENTS")"
+
+# A pause does not stop the -E clock: a crawl paused from the start hits it,
+# and fails for want of any file.
+ctl="${tmpdir}/cap.jsonl"
+out="${tmpdir}/cap"
+control_start "$out" "$ctl" --max-time=2 --control-idle=0 \
+    "${BASEURL}/latency/index.html"
+assert_ends 40 '"reason":"max_time"'
+ok "stop, stop now, --control-idle and -E all end a paused crawl"

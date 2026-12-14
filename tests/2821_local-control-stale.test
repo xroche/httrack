@@ -1,0 +1,45 @@
+#!/bin/bash
+#
+# --control: commands left in the file by an earlier run never act on a new
+# one, which reads only what is appended after its control_ready line.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_control.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    set +e
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start
+require_httrack
+
+# An earlier run's stop, and a line it never finished.
+ctl="${tmpdir}/ctl.jsonl"
+out="${tmpdir}/out"
+printf '%s\n%s' '{"v":1,"id":"old","cmd":"stop"}' '{"v":1,"id":"half","cmd":"st' \
+    >"$ctl"
+size=$(size_of "$ctl")
+control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" \
+    "${BASEURL}/latency/index.html"
+grep -qF "\"event\":\"control_ready\",\"offset\":${size}," "$CONTROL_EVENTS" ||
+    fail "control_ready does not skip the ${size} bytes: $(<"$CONTROL_EVENTS")"
+
+control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+control_await '"r"'
+assert_match '"ok":true' "$CONTROL_REPLY" resume
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
+grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
+    fail "the stale stop acted: $(<"${out}/hts-run.json")"
+replies=$(count_matching_lines '"event":"reply"' "$CONTROL_EVENTS")
+test "$replies" = 1 || fail "${replies} replies, not 1: $(<"$CONTROL_EVENTS")"
+ok "the stale stop and the half line were skipped"

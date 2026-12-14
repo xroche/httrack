@@ -43,6 +43,7 @@ Please visit our Website: http://www.httrack.com
 #include "htswarc.h"
 #include "htschanges.h"
 #include "htsmanifest.h"
+#include "htscontrol.h"
 #include "htsevents.h"
 #include "htsrun.h"
 #include "htssinglefile.h"
@@ -1740,6 +1741,7 @@ static void mirror_run_end(httrackp *opt, hts_boolean begun,
   e.max_links = opt->maxlinks_reached;
   e.warc_lost = e.warc_lost || warc_lost_opt(opt);
   e.cap_reached = back_stop_cap(opt);
+  hts_control_end(opt);
   rec.refused = hts_events_refusals(opt);
   if (!hts_events_finish(opt) && e.lost == HTS_RUN_REASON_NONE)
     e.lost = HTS_RUN_REASON_EVENTS_WRITE;
@@ -2242,6 +2244,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   }
   mirror_run_begin(opt);
   run_begun = HTS_TRUE;
+  hts_control_start(opt);
   // ------------------------------------------------------------
 
   const htsmoduleStruct str_base = {.addLink = htsAddLink,
@@ -3642,6 +3645,9 @@ int back_pluggable_sockets_strict(struct_back *sback, httrackp *opt) {
    the hts_get_transfers() and hts_get_stats_copy() copies, and run the loop
    callback for slot b (-1 = none). HTS_FALSE = the callback asked to abort. */
 hts_boolean hts_loop_tick(struct_back *sback, httrackp *opt, int b, int ptr) {
+  /* here, so a command is read wherever a pause parks the crawl */
+  hts_control_poll(opt, hts_max_int(0, opt->lien_tot - (ptr + 1)),
+                   back_nsoc(sback));
   /* here, so a cancel also lands while the crawl waits for a socket (#2630) */
   back_apply_cancels(opt, sback);
   hts_security_caps_flush(opt);
