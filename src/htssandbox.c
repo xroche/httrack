@@ -168,7 +168,7 @@ hts_boolean hts_path_resolve_planned(const char *path, char *real) {
   return HTS_TRUE;
 }
 
-void hts_dir_links(const char *folder, hts_dir_link_fn fn, void *arg) {
+void hts_folder_links(const char *folder, hts_link_fn fn, void *arg) {
   const char *const base = folder[0] != '\0' ? folder : ".";
   DIR *const dir = opendir(base);
   const struct dirent *e;
@@ -181,9 +181,8 @@ void hts_dir_links(const char *folder, hts_dir_link_fn fn, void *arg) {
 
     if (strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0 &&
         hts_path_join(HTS_BUF(path), base, e->d_name) &&
-        lstat(path, &st) == 0 && S_ISLNK(st.st_mode) && stat(path, &st) == 0 &&
-        S_ISDIR(st.st_mode))
-      fn(arg, path, &st);
+        lstat(path, &st) == 0 && S_ISLNK(st.st_mode))
+      fn(arg, path, stat(path, &st) == 0 ? &st : NULL);
   }
   closedir(dir);
 }

@@ -131,21 +131,22 @@ void hts_control_reader_feed(hts_control_reader *r, hts_span text,
 
 typedef enum hts_control_file_status {
   HTS_CONTROL_FILE_OK,
-  HTS_CONTROL_FILE_UNUSABLE,   /* cannot be created, opened or read */
-  HTS_CONTROL_FILE_NOT_PLAIN,  /* a link, a FIFO, a folder, or several names */
-  HTS_CONTROL_FILE_FOREIGN,    /* holds something else than commands */
-  HTS_CONTROL_FILE_IN_OUTPUT,  /* in a folder the crawl writes */
-  HTS_CONTROL_FILE_CRAWL_FILE, /* the cookie jar or a debug file */
+  HTS_CONTROL_FILE_UNUSABLE,  /* cannot be created, opened or read */
+  HTS_CONTROL_FILE_NOT_PLAIN, /* a link, a FIFO, a folder, or several names */
+  HTS_CONTROL_FILE_FOREIGN,   /* holds something else than commands */
+  HTS_CONTROL_FILE_IN_OUTPUT, /* in a folder the crawl writes */
+  /* the cookie jar, a debug file, or a link target in an -O folder */
+  HTS_CONTROL_FILE_CRAWL_FILE,
   HTS_CONTROL_FILE_STATUS_COUNT
 } hts_control_file_status;
 
 /* Check that path can be the command file: missing in a folder that exists,
    or a plain file with one name whose lines that are not blank are all valid
    commands. With start, create it when missing and empty it, through the same
-   open file. *created, if not NULL, says whether this call made the file; a
-   file it made and then refused is removed. */
+   open file. *made, if not NULL, describes the file opened, and made->created
+   says whether this call made it. */
 HTS_CHECK_RESULT hts_control_file_status hts_control_file_prepare(
-    const char *path, hts_boolean start, hts_boolean *created);
+    const char *path, hts_boolean start, hts_control_meta *made);
 
 /* hts_control_file_prepare() on the command file of opt, which must first be
    neither the --cookies-file jar nor a debug file, and be outside every folder
@@ -153,7 +154,7 @@ HTS_CHECK_RESULT hts_control_file_status hts_control_file_prepare(
    lead to, the folder above the mirror with the top index, and the folder of a
    WARC path. */
 HTS_CHECK_RESULT hts_control_file_status hts_control_file_check(
-    const httrackp *opt, hts_boolean start, hts_boolean *created);
+    const httrackp *opt, hts_boolean start, hts_control_meta *made);
 
 /* Why status refuses a file, as the end of a sentence naming it. */
 const char *hts_control_file_why(hts_control_file_status status);

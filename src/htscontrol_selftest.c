@@ -276,8 +276,9 @@ static int st_control_idle(httrackp *opt, int argc, char **argv) {
    file dir/ctl.jsonl and its events in dir/out. Ops: idle:N (--control-idle),
    out:SUB (-O dir/SUB), fifo (a FIFO as the file, POSIX only), prepare (as
    the CLI does before its sandbox), readonly (chmod 0400), exists (print
-   whether the file exists), start, send:LINE (append LINE), tick:Q:F (the
-   next tick, with Q queued links and F in flight), unlink, sleep:MS, end. */
+   whether the file exists), start, send:LINE (append LINE), replace:LINE
+   (another file holding LINE), tick:Q:F (the next tick, with Q queued links
+   and F in flight), unlink, sleep:MS, end. */
 static int st_control_channel(httrackp *opt, int argc, char **argv) {
   httrackp *const o = hts_create_opt();
   int ret = 0;
@@ -334,6 +335,8 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
     } else if (strncmp(op, "send:", 5) == 0) {
       ret =
           st_append(file, arg, strlen(arg)) && st_append(file, "\n", 1) ? 0 : 1;
+    } else if (strncmp(op, "replace:", 8) == 0) {
+      ret = st_replace(file, arg) ? 0 : 1;
     } else if (strncmp(op, "tick:", 5) == 0) {
       const char *const f = strchr(arg, ':');
 

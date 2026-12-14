@@ -111,13 +111,13 @@ HTS_CHECK_RESULT hts_boolean hts_path_resolve_planned(const char *path,
 
 struct stat;
 
-/* Called with a link that leads to a folder, and the stat of that folder. */
-typedef void (*hts_dir_link_fn)(void *arg, const char *path,
-                                const struct stat *target);
+/* Called with a link and the stat of what it leads to, NULL when nothing. */
+typedef void (*hts_link_fn)(void *arg, const char *path,
+                            const struct stat *target);
 
 /* Call fn on each symbolic link right inside folder, the current folder when
-   empty, that leads to a folder. */
-void hts_dir_links(const char *folder, hts_dir_link_fn fn, void *arg);
+   empty. */
+void hts_folder_links(const char *folder, hts_link_fn fn, void *arg);
 #endif
 
 #endif

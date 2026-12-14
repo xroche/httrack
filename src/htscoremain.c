@@ -228,9 +228,9 @@ static hts_boolean sandbox_grant_dir_of(hts_sandbox_policy *p, const char *file,
 #ifndef _WIN32
 static void sandbox_grant_link(void *arg, const char *path,
                                const struct stat *target) {
-  (void) target;
-  (void) !hts_sandbox_allow((hts_sandbox_policy *) arg, path,
-                            HTS_SANDBOX_WRITE);
+  if (target != NULL && S_ISDIR(target->st_mode))
+    (void) !hts_sandbox_allow((hts_sandbox_policy *) arg, path,
+                              HTS_SANDBOX_WRITE);
 }
 #endif
 
@@ -239,7 +239,7 @@ static void sandbox_grant_link(void *arg, const char *path,
    root or holds the home folder is left out, so saving through it fails. */
 static void sandbox_grant_links(hts_sandbox_policy *p, const char *folder) {
 #ifndef _WIN32
-  hts_dir_links(folder, sandbox_grant_link, p);
+  hts_folder_links(folder, sandbox_grant_link, p);
 #else
   (void) p;
   (void) folder;

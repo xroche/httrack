@@ -285,13 +285,16 @@ mkdir -p "${tmpdir}/inside/out"
 selftest_queue 'start failed' control-channel "${tmpdir}/inside" out:. start
 # The CLI empties the file before its sandbox applies, so the start reads it
 # as it is, read-only: a command written in between runs, but only once the
-# channel started. A file the CLI made
-# is removed when the crawl never starts, and kept once it did, as is one that
-# was there before.
+# channel started. A file the CLI made is removed when the crawl never starts,
+# and kept once it did, as is one that was there before or put in its place.
 mkdir -p "${tmpdir}/prep/out" "${tmpdir}/made/out" "${tmpdir}/kept/out" \
-    "${tmpdir}/refuse/out" "${tmpdir}/refuse2/out"
+    "${tmpdir}/refuse/out" "${tmpdir}/refuse2/out" "${tmpdir}/swapped/out"
 ro=
-target_is_windows || test "$(id -u)" = 0 || ro='readonly'
+if target_is_windows || test "$(id -u)" = 0; then
+    echo "Windows or root: the start is not checked on a read-only file"
+else
+    ro='readonly'
+fi
 selftest_queue_lines 'prepare: is usable
 stop=0
 started events=1 paused=1 idle=600
@@ -302,6 +305,10 @@ selftest_queue_lines 'prepare: is usable
 exists=1
 ended events=0 paused=0
 exists=0' control-channel "${tmpdir}/made" prepare exists end exists
+selftest_queue_lines 'prepare: is usable
+ended events=0 paused=0
+exists=1' control-channel "${tmpdir}/swapped" prepare \
+    'replace:{"v":1,"id":"s","cmd":"status"}' end exists
 selftest_queue_lines 'prepare: is usable
 started events=1 paused=1 idle=600
 ended events=0 paused=0
