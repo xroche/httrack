@@ -4420,19 +4420,13 @@ class Handler(SimpleHTTPRequestHandler):
     def route_bigfile(self):
         self.send_raw(b"x" * self.BIGFILE_BYTES, "application/octet-stream")
 
-    # A stop during the -%N0 type probe (test 262): every answer, HEAD included,
-    # takes a second, so probing all eight links outlasts a prompt stop.
-    SLOWHEAD_SECONDS = 1.0
-
-    def route_slowhead_page(self):
-        time.sleep(self.SLOWHEAD_SECONDS)
-        self.send_raw(b"s" * 4096, "application/octet-stream")
-
     # p0 answers at once and the rest are slow, so a stop request written after
-    # p0's probe lands while p1's probe is in flight (test 436).
+    # p0's probe lands while p1's probe is in flight (tests 262 and 436).
     SLOWPROBE_SECONDS = 10.0
 
     def route_slowprobe_page(self):
+        # The usual line comes after the reply, too late to count the probes.
+        self.log_message("arrived %s %s", self.command, self.path)
         if not self.path.startswith("/slowprobe/p0."):
             time.sleep(self.SLOWPROBE_SECONDS)
         self.send_raw(b"s" * 4096, "application/octet-stream")
@@ -5639,15 +5633,6 @@ class Handler(SimpleHTTPRequestHandler):
         "/dupcl/gap.bin": route_dupcl_file,
         "/dupcl/long.bin": route_dupcl_file,
         "/dupcl/continue.bin": route_dupcl_file,
-        "/slowhead/index.html": route_bigfiles_index,
-        "/slowhead/p0.bin": route_slowhead_page,
-        "/slowhead/p1.bin": route_slowhead_page,
-        "/slowhead/p2.bin": route_slowhead_page,
-        "/slowhead/p3.bin": route_slowhead_page,
-        "/slowhead/p4.bin": route_slowhead_page,
-        "/slowhead/p5.bin": route_slowhead_page,
-        "/slowhead/p6.bin": route_slowhead_page,
-        "/slowhead/p7.bin": route_slowhead_page,
         "/slowprobe/index.html": route_bigfiles_index,
         "/slowprobe/p0.bin": route_slowprobe_page,
         "/slowprobe/p1.bin": route_slowprobe_page,
