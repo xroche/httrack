@@ -99,12 +99,12 @@ ok "a rollback keeps the WARC loss as its reason"
 # The file size limit lets the small files through but cuts a larger one, and
 # the cut shows only when the file is closed. Not on Windows, which has no
 # such limit.
-limited() { # limited LOG ARGS...: httrack ARGS under a 1024-byte file limit
-    local log=$1
-    shift
+limited() { # limited BLOCKS LOG ARGS...: httrack ARGS under a BLOCKS KiB file limit
+    local blocks=$1 log=$2
+    shift 2
     (
         trap '' XFSZ
-        ulimit -f 1
+        ulimit -f "$blocks"
         exec httrack "$@" >"$log" 2>&1
     )
 }
@@ -112,19 +112,20 @@ if ! target_is_windows; then
     # two pages whose bodies barely compress take the cache past the limit
     mkdir -p "${root}/z"
     for page in p q; do
-        { echo '<html><body>' && od -An -tx1 -N180 /dev/urandom &&
+        { echo '<html><body>' && od -An -tx1 -N600 /dev/urandom &&
             echo '</body></html>'; } >"${root}/z/${page}.html"
     done
     echo '<a href="p.html">p</a><a href="q.html">q</a>' >"${root}/z/index.html"
+    # 2 blocks, so the hashed manifest lines stay under the limit
     # -Q closes the cache on its own, and a log file in its summary
     for logopt in -Q ""; do
         out="${tmpdir}/zip-close${logopt}"
         rc=0
-        limited "${tmpdir}/log-zip-close${logopt}" "${BASEURL}/z/index.html" \
+        limited 2 "${tmpdir}/log-zip-close${logopt}" "${BASEURL}/z/index.html" \
             -O "$out" "${common[@]}" ${logopt:+"$logopt"} --exit-outcome || rc=$?
         test "$rc" -eq 8 || fail "the cut cache crawl${logopt} exited ${rc}, not 8"
         expect "$out" "error cache_write 3" outcome reason files
-        test "$(wc -c <"${out}/hts-cache/new.txt")" -lt 1024 ||
+        test "$(wc -c <"${out}/hts-cache/new.txt")" -lt 2048 ||
             fail "new.txt reached the limit too, so the leg cannot tell"
     done
     ok "a cache cut at its close is an error"
@@ -133,7 +134,7 @@ if ! target_is_windows; then
     out="${tmpdir}/warc-cut"
     mkdir -p "$out"
     rc=0
-    limited "${tmpdir}/log-warc-cut" "${BASEURL}/no-such-page.html" -O "$out" \
+    limited 1 "${tmpdir}/log-warc-cut" "${BASEURL}/no-such-page.html" -O "$out" \
         "${common[@]}" -Q --warc-file "${out}/archive" || rc=$?
     test "$rc" -eq 0 || fail "the cut WARC crawl exited ${rc}"
     expect "$out" "failed warc_lost" outcome reason
