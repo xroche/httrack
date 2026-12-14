@@ -105,6 +105,12 @@ void hts_manifest_line(const hts_manifest_entry *e, String *out) {
     snprintf(hash, sizeof(hash), "sha256:%s", e->sha256);
     hts_json_field_string(out, "hash", hash);
   }
+  if (e->payload_sha256 != NULL && e->payload_sha256[0] != '\0') {
+    char hash[80];
+
+    snprintf(hash, sizeof(hash), "sha256:%s", e->payload_sha256);
+    hts_json_field_string(out, "payload_hash", hash);
+  }
   hts_json_field_string(out, "title", e->title);
   if (e->unchanged)
     StringCat(*out, ",\"unchanged\":true");
@@ -325,6 +331,7 @@ typedef struct manifest_strings {
   char referrer[HTS_URLMAXSIZE * 2];
   char location[HTS_URLMAXSIZE * 2];
   char sha256[65];
+  char payload_sha256[65];
   char title[MANIFEST_TITLE_MAX + 1];
 } manifest_strings;
 
@@ -342,6 +349,27 @@ static void describe_file(httrackp *opt, const char *path, const htsblk *r,
     read_title(path, r->charset, HTS_BUF(str->title));
     e->title = str->title;
   }
+}
+
+/* Hash the body taken before parsing, the body `r` holds, or the saved file
+   when the parser never rewrites its type. */
+static void describe_payload(httrackp *opt, const lien_url *link,
+                             const htsblk *r, const hts_fetch_end *end,
+                             hts_manifest_entry *e, manifest_strings *str) {
+  const hts_buf out = HTS_BUF(str->payload_sha256);
+  hts_boolean ok = HTS_FALSE;
+
+  if (end->payload_sha256[0] != '\0') {
+    e->payload_sha256 = end->payload_sha256;
+    return;
+  }
+  if (r->adr != NULL)
+    ok = hts_sha256_hex_mem(hts_blk_body(r), out);
+  else if (!is_hypertext_mime(opt, r->contenttype, link->fil) &&
+           !may_be_hypertext_mime(opt, r->contenttype, link->fil))
+    ok = hts_sha256_hex_file(link->sav, out);
+  if (ok)
+    e->payload_sha256 = str->payload_sha256;
 }
 
 /* Set e->location to the absolute form of a Location header. */
@@ -628,8 +656,10 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
     e.unchanged = r->notmodified && !r->warc_forced_notmodified;
     e.cached = r->notmodified && r->warc_forced_notmodified;
     /* a success just saved this link's own answer at its name */
-    if (link->sav[0] != '\0' && fexist_utf8(link->sav))
+    if (link->sav[0] != '\0' && fexist_utf8(link->sav)) {
       describe_file(opt, link->sav, r, &e, &str);
+      describe_payload(opt, link, r, end, &e, &str);
+    }
   }
   if (e.partial)
     coucal_write(m->cut, str.url, MANIFEST_IN_SET);

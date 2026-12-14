@@ -1,0 +1,104 @@
+#!/bin/bash
+# --manifest gives each fetched file the SHA-256 of the body the server sent,
+# decoded, so a rewritten page keeps its payload hash across runs, and an update
+# tells a changed page from an unchanged one.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+test "${HTTPS_SUPPORT:-yes}" != no || skip "no SHA-256 without OpenSSL"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_manifest_payload.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "${root}/p"
+cat >"${root}/p/index.html" <<'EOF2'
+<html><head><link rel="stylesheet" href="style.css"></head><body>
+<a href="page.html">page</a> <img src="pic.png">
+<a href="zerobyte.html">zerobyte</a> <a href="u16.html">u16</a></body></html>
+EOF2
+# the engine turns a NUL into a space and UTF-16 into UTF-8 before parsing
+printf '<html><body>a\0b</body></html>' >"${root}/p/zerobyte.html"
+"$python" -c 'import sys; sys.stdout.buffer.write("<html><body>\u00e9t\u00e9</body></html>".encode("utf-16"))' >"${root}/p/u16.html"
+echo '<html><head><title>One</title></head><body>one</body></html>' >"${root}/p/page.html"
+echo 'body { background: url(pic.png); }' >"${root}/p/style.css"
+"$python" -c 'import sys; sys.stdout.buffer.write(bytes(range(256)) * 64)' >"${root}/p/pic.png"
+
+local_server_start --root "$root"
+require_httrack
+
+out="${tmpdir}/crawl"
+manifest="${out}/hts-manifest.jsonl"
+common=(--quiet --timeout=30 --manifest -O "$out" "${BASEURL}/p/index.html")
+
+# check LABEL: each 200 line has the hash of the file the server holds now
+check() {
+    local got
+    got=$(
+        "$python" - "$(nativepath "$manifest")" "$(nativepath "${root}")" \
+            "$BASEURL" <<'EOF2' | tr -d '\r'
+import hashlib
+import json
+import os
+import sys
+
+path, root, base = sys.argv[1:4]
+seen = []
+with open(path, encoding="utf-8") as fp:
+    for e in map(json.loads, fp):
+        if e["status"] != 200:
+            continue
+        name = e["url"][len(base) :]
+        with open(os.path.join(root, name.lstrip("/")), "rb") as body:
+            want = "sha256:" + hashlib.sha256(body.read()).hexdigest()
+        assert e.get("payload_hash") == want, (name, e.get("payload_hash"), want)
+        # the saved page is rewritten, so only its payload hash is the server's
+        if name.endswith(".html"):
+            assert e["hash"] != want, (name, "rewritten page hashed as sent")
+        seen.append(name + (" unchanged" if e.get("unchanged") else ""))
+print(" ".join(sorted(seen)))
+EOF2
+    ) || fail_dump "$1: payload hash check failed" "$manifest"
+    test "$got" == "$2" || fail_dump "$1: unexpected lines: ${got}" "$manifest"
+    echo "$1 OK"
+}
+
+local_crawl --log "${tmpdir}/log1" "${common[@]}"
+check first "/p/index.html /p/page.html /p/pic.png /p/style.css /p/u16.html /p/zerobyte.html"
+
+echo '<html><head><title>Two</title></head><body>two</body></html>' >"${root}/p/page.html"
+local_crawl --log "${tmpdir}/log2" "${common[@]}" --update
+check update "/p/index.html unchanged /p/page.html /p/pic.png unchanged /p/style.css unchanged /p/u16.html unchanged /p/zerobyte.html unchanged"
+
+# gzip on the wire: the hash is of the decoded body, the one route_warcgz_*
+# sends, for a parsed page and for a file written straight to disk
+gz="${tmpdir}/gz"
+local_crawl --log "${tmpdir}/log3" --quiet --timeout=30 --manifest -O "$gz" \
+    "${BASEURL}/warcgz/index.html"
+got=$(
+    "$python" - "$(nativepath "${gz}/hts-manifest.jsonl")" <<'EOF2' | tr -d '\r'
+import hashlib
+import json
+import sys
+
+want = {
+    "/warcgz/page.html": b"<html><body>verbatim gzip page for WARC strategy A</body></html>\n",
+    "/warcgz/data.bin": b"verbatim gzip octet-stream body for the WARC is_write path\n",
+}
+with open(sys.argv[1], encoding="utf-8") as fp:
+    for e in map(json.loads, fp):
+        name = "/" + e["url"].split("/", 3)[3]
+        if name in want:
+            digest = "sha256:" + hashlib.sha256(want.pop(name)).hexdigest()
+            assert e.get("payload_hash") == digest, (name, e)
+print("missing:", " ".join(sorted(want)) or "none")
+EOF2
+) || fail_dump "gzip: payload hash check failed" "${gz}/hts-manifest.jsonl"
+test "$got" == "missing: none" || fail_dump "gzip: ${got}" "${gz}/hts-manifest.jsonl"
+echo "gzip OK"

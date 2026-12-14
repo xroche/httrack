@@ -102,6 +102,11 @@ transfer left (see <tt>kept</tt> and <tt>partial</tt>) have one too.</li>
 <li><tt>mime</tt>: the MIME type, without parameters.</li>
 <li><tt>hash</tt>: <tt>sha256:</tt> and the SHA-256 of the saved file in
 lowercase hex. A build without OpenSSL leaves it out.</li>
+<li><tt>payload_hash</tt>: <tt>sha256:</tt> and the SHA-256 of the body the
+server sent, after any <tt>Content-Encoding</tt> is undone. It stays the same
+between runs while the <tt>hash</tt> of a rewritten page changes, so compare it
+to tell whether a page changed. A line has none when its body is not known, for
+example an error, a kept copy, or a parsed page no longer in memory.</li>
 <li><tt>title</tt>: the title of an HTML page.</li>
 <li><tt>unchanged</tt>: <tt>true</tt> when the server said the copy from the
 previous run is still current. A copy taken from the cache without asking the
@@ -286,7 +291,7 @@ saved, so it does not count.</li>
 <h2 id="example">Example</h2>
 
 <pre>
-{"v":1,"url":"http://example.com/m/index.html","status":200,"path":"example.com/m/index.html","size":312,"mime":"text/html","hash":"sha256:5f2b...","title":"Home","time":"2026-12-11T14:00:00Z"}
+{"v":1,"url":"http://example.com/m/index.html","status":200,"path":"example.com/m/index.html","size":312,"mime":"text/html","hash":"sha256:5f2b...","payload_hash":"sha256:9c1e...","title":"Home","time":"2026-12-11T14:00:00Z"}
 </pre>
 
 <pre>

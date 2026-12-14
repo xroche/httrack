@@ -2382,6 +2382,10 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
         if (load_body_from_disk(opt, ptr, &r, store_errpage))
           is_loaded_from_file = HTS_TRUE;
 
+        /* hashed before the edits below and the parser change the body */
+        if (opt->manifest && r.adr != NULL)
+          (void) !hts_sha256_hex_mem(hts_blk_body(&r),
+                                     HTS_BUF(end.payload_sha256));
         is_binary = normalize_body_chars(opt, ptr, &r, is_binary, &error);
       }
 
