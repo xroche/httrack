@@ -1131,7 +1131,7 @@ Kyllä
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
 Peilausoperaatio pysäytettiin ennen loppua.\nJo ladatut tiedostot säilytetään.\nKatso tarvittaessa lokitiedosto(j)a.
 Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
-Peilausoperaatio pysähtyi koko- tai aikarajaansa.\nJo ladatut tiedostot säilytetään.\nKatso tarvittaessa lokitiedosto(j)a.
+Peilausoperaatio pysähtyi koko- tai aikarajan saavuttua.\nJo ladatut tiedostot säilytetään.\nKatso tarvittaessa lokitiedosto(j)a.
 The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
 Päivitys ei ladannut mitään uutta, joten edellinen peili palautettiin.\nSyy löytyy lokitiedosto(i)sta.
 Mirroring operation failed.\nSee log file(s) for the reason.

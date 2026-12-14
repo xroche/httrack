@@ -1133,6 +1133,6 @@ A tükrözés a vége előtt leállt.\nA már letöltött fájlok megmaradnak.\n
 Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
 A tükrözés a méret- vagy időkorlátjánál leállt.\nA már letöltött fájlok megmaradnak.\nHa szükséges, nézze meg a naplófájl(oka)t.
 The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
-A frissítés nem töltött le semmi újat, ezért az előző tükör visszaállt.\nAz okot a naplófájl(ok)ban találja.
+A frissítés nem töltött le semmi újat, ezért az előző tükör vissza lett állítva.\nAz okot a naplófájl(ok)ban találja.
 Mirroring operation failed.\nSee log file(s) for the reason.
 A tükrözés nem sikerült.\nAz okot a naplófájl(ok)ban találja.

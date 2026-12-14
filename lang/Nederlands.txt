@@ -1129,10 +1129,10 @@ Voor dit adres kan geen login worden opgeslagen, dus er is niets bewaard.
 Yes
 Ja
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
-De spiegeling is voor het einde gestopt.\nDe al gedownloade bestanden blijven bewaard.\nZie indien nodig het protocolbestand(en).
+De spiegeling is voor het einde gestopt.\nDe al gedownloade bestanden blijven bewaard.\nZie indien nodig protocolbestand(en).
 Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
-De spiegeling is gestopt bij de grootte- of tijdslimiet.\nDe al gedownloade bestanden blijven bewaard.\nZie indien nodig het protocolbestand(en).
+De spiegeling is gestopt bij de grootte- of tijdslimiet.\nDe al gedownloade bestanden blijven bewaard.\nZie indien nodig protocolbestand(en).
 The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
-De update heeft niets nieuws gedownload, dus de vorige spiegeling is hersteld.\nZie het protocolbestand(en) voor de reden.
+De update heeft niets nieuws gedownload, dus de vorige spiegeling is hersteld.\nZie protocolbestand(en) voor de reden.
 Mirroring operation failed.\nSee log file(s) for the reason.
-De spiegeling is mislukt.\nZie het protocolbestand(en) voor de reden.
+De spiegeling is mislukt.\nZie protocolbestand(en) voor de reden.

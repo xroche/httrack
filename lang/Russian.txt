@@ -1135,4 +1135,4 @@ Mirroring operation stopped at its size or time limit.\nThe files already downlo
 The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
 Обновление не закачало ничего нового, поэтому прежнее зеркало восстановлено.\nПричину смотрите в лог файле(ах).
 Mirroring operation failed.\nSee log file(s) for the reason.
-Создание зеркала не удалось.\nПричину смотрите в лог файле(ах).
+Не удалось создать зеркало.\nПричину смотрите в лог файле(ах).

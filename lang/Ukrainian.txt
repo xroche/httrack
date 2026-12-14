@@ -1135,4 +1135,4 @@ Mirroring operation stopped at its size or time limit.\nThe files already downlo
 The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
 Оновлення не завантажило нічого нового, тому попереднє дзеркало відновлено.\nПричину дивіться в лог файлі(ах).
 Mirroring operation failed.\nSee log file(s) for the reason.
-Створення дзеркала не вдалося.\nПричину дивіться в лог файлі(ах).
+Не вдалося створити дзеркало.\nПричину дивіться в лог файлі(ах).
