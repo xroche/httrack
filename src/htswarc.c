@@ -429,6 +429,10 @@ static int sha256_hex_mem(hts_span s, char out[65]) {
   return ok;
 }
 
+hts_boolean hts_sha256_hex_mem(hts_span s, hts_buf out) {
+  return out.size >= 65 && sha256_hex_mem(s, out.p) ? HTS_TRUE : HTS_FALSE;
+}
+
 hts_boolean hts_sha256_hex_file(const char *path, hts_buf out) {
   EVP_MD_CTX *c;
   FILE *fp;
@@ -466,6 +470,13 @@ hts_boolean hts_sha256_hex_file(const char *path, hts_buf out) {
 #endif
 
 #if !HTS_USEOPENSSL
+hts_boolean hts_sha256_hex_mem(hts_span s, hts_buf out) {
+  (void) s;
+  if (out.size != 0)
+    out.p[0] = '\0';
+  return HTS_FALSE;
+}
+
 hts_boolean hts_sha256_hex_file(const char *path, hts_buf out) {
   (void) path;
   if (out.size != 0)

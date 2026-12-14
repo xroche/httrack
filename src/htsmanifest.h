@@ -63,6 +63,7 @@ typedef struct hts_manifest_entry {
   LLint size;            /* bytes of the local file */
   const char *mime;      /* MIME type, no parameters */
   const char *sha256;    /* lowercase hex digest of the local file */
+  const char *payload_sha256; /* lowercase hex digest of the body received */
   const char *title;     /* HTML title, UTF-8 */
   hts_boolean unchanged; /* the server said the copy was still current */
   hts_boolean cached;    /* the cache gave the copy, with no request sent */
