@@ -21,10 +21,10 @@ mkdir -p "${root}/p"
 cat >"${root}/p/index.html" <<'EOF2'
 <html><head><link rel="stylesheet" href="style.css"></head><body>
 <a href="page.html">page</a> <img src="pic.png">
-<a href="nul.html">nul</a> <a href="u16.html">u16</a></body></html>
+<a href="zerobyte.html">zerobyte</a> <a href="u16.html">u16</a></body></html>
 EOF2
 # the engine turns a NUL into a space and UTF-16 into UTF-8 before parsing
-printf '<html><body>a\0b</body></html>' >"${root}/p/nul.html"
+printf '<html><body>a\0b</body></html>' >"${root}/p/zerobyte.html"
 "$python" -c 'import sys; sys.stdout.buffer.write("<html><body>\u00e9t\u00e9</body></html>".encode("utf-16"))' >"${root}/p/u16.html"
 echo '<html><head><title>One</title></head><body>one</body></html>' >"${root}/p/page.html"
 echo 'body { background: url(pic.png); }' >"${root}/p/style.css"
@@ -70,11 +70,11 @@ EOF2
 }
 
 local_crawl --log "${tmpdir}/log1" "${common[@]}"
-check first "/p/index.html /p/nul.html /p/page.html /p/pic.png /p/style.css /p/u16.html"
+check first "/p/index.html /p/page.html /p/pic.png /p/style.css /p/u16.html /p/zerobyte.html"
 
 echo '<html><head><title>Two</title></head><body>two</body></html>' >"${root}/p/page.html"
 local_crawl --log "${tmpdir}/log2" "${common[@]}" --update
-check update "/p/index.html unchanged /p/nul.html unchanged /p/page.html /p/pic.png unchanged /p/style.css unchanged /p/u16.html unchanged"
+check update "/p/index.html unchanged /p/page.html /p/pic.png unchanged /p/style.css unchanged /p/u16.html unchanged /p/zerobyte.html unchanged"
 
 # gzip on the wire: the hash is of the decoded body, the one route_warcgz_*
 # sends, for a parsed page and for a file written straight to disk
