@@ -41,7 +41,9 @@ run_linkfailed() {
 run_linkfailed "${BASEURL}/simple/no-such-page.html" \
     "http://127.0.0.1:${dead}/dead.html" \
     "http://127.0.0.1:${dead}/dead.png" \
-    "http://user:s3cretpw@127.0.0.1:${dead}/login.html"
+    "http://user:s3cretpw@127.0.0.1:${dead}/login.html" \
+    "http://127.0.0.1:${dead}/zpwtoken123.html" \
+    -%X "Authorization: Bearer zpwtoken123"
 
 for f in dead.html dead.png; do
     n=$(grep -c "^linkfailed: 127\.0\.0\.1:${dead}/${f} -[0-9]* msg$" \
@@ -51,15 +53,21 @@ done
 # The address reaches the hook with its password masked.
 grep -q "^linkfailed: .*127\.0\.0\.1:${dead}/login\.html -[0-9]* msg$" \
     <<<"$reply" || fail "the link with a login was not reported: $reply"
+# A header token is masked in the path, as a log line has it.
+grep -q "^linkfailed: 127\.0\.0\.1:${dead}/\*\*\*\.html -[0-9]* msg$" \
+    <<<"$reply" || fail "the path holding the token was not masked: $reply"
 if grep -q 's3cretpw' <<<"$reply"; then
     fail "the hook was given the password: $reply"
+fi
+if grep -q '^linkfailed:.*zpwtoken123' <<<"$reply"; then
+    fail "the hook was given the token: $reply"
 fi
 # The 404 was answered, so it belongs to the xfrstatus hook.
 if grep -q '^linkfailed:.*no-such-page' <<<"$reply"; then
     fail "an answered 404 reached the hook: $reply"
 fi
 # One call per link the stat counts, and no other.
-grep -q '^linkfailed-calls: 3 failures: 3$' <<<"$reply" ||
+grep -q '^linkfailed-calls: 4 failures: 4$' <<<"$reply" ||
     fail "the hook and stat_transport_failures disagree: $reply"
 
 # A robots.txt that fails in transport loses no content, so it is not reported.
