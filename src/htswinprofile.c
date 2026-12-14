@@ -106,7 +106,7 @@ static void wp_store(wp_ctx *c, hts_span line) {
       c->charset = wp_dup(c, value);
     return;
   }
-  /* Not wp_find(): from its row the analyzer loses the stored value. */
+  /* The analyzer loses a value stored at a wp_find() row, so search here. */
   for (row = 0; row < WINPROFILE_KEY_COUNT; row++) {
     if (hts_span_eq(key, hts_span_of(winprofile_keys[row].key))) {
       if (c->raw[row] == NULL)
