@@ -655,10 +655,11 @@ void help(const char *app, int more) {
   infomsg(" @E  write hts-events.jsonl, one JSON line per refused URL with the "
           "reason, then a summary of the refusals");
   infomsg(" @C  read JSON commands (pause, resume, stop, status) from a file "
-          "outside the -O folders, which no link deeper in the mirror may lead "
-          "to, each line once by its id, and answer "
-          "them in hts-events.jsonl, so it turns on --events. The crawl starts "
-          "paused (--control /tmp/agent.jsonl)");
+          "outside the folders the crawl writes. No link deeper in the mirror "
+          "may lead to its folder. Each line runs once by its id, and the "
+          "answer goes to hts-events.jsonl, so the option turns on --events. "
+          "The crawl "
+          "starts paused (--control /tmp/agent.jsonl)");
   infomsg(" @IN with --control, stop when paused with no command for N seconds "
           "(0=never, default 600). A run stopped before any file fails");
   infomsg(" @X  exit with a distinct non-zero status when the run did not "

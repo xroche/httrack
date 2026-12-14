@@ -803,7 +803,8 @@ static const char *const file_why[HTS_CONTROL_FILE_STATUS_COUNT] = {
     [HTS_CONTROL_FILE_FOREIGN] = "exists and holds something else than "
                                  "commands; remove it or pick another name",
     [HTS_CONTROL_FILE_IN_OUTPUT] = "is in a folder the crawl writes; pick a "
-                                   "file outside the -O and WARC folders",
+                                   "file outside the -O, WARC and cookie jar "
+                                   "folders",
     [HTS_CONTROL_FILE_CRAWL_FILE] =
         "is a file the crawl writes: the --cookies-file jar, a debug file, or "
         "what a link right inside an -O folder leads to"};
@@ -941,7 +942,7 @@ static hts_boolean control_same_file(const char *a, const char *b) {
    followed. */
 static hts_boolean control_in_output(const httrackp *opt) {
   String folder = STRING_EMPTY, warc_folder = STRING_EMPTY;
-  String path = STRING_EMPTY, top = STRING_EMPTY;
+  String jar_folder = STRING_EMPTY, path = STRING_EMPTY, top = STRING_EMPTY;
   const char *const name =
       control_split(StringBuff(opt->control_file), &folder);
   hts_boolean in = HTS_TRUE;
@@ -956,14 +957,18 @@ static hts_boolean control_in_output(const httrackp *opt) {
     StringCat(top, "/..");
     /* a WARC name with no folder lands in the mirror */
     (void) control_split(StringBuff(opt->warc_file), &warc_folder);
+    (void) control_split(StringBuff(opt->cookies_file), &jar_folder);
     in = control_inside(&path, StringBuff(opt->path_html)) ||
          control_inside(&path, StringBuff(opt->path_log)) ||
          (opt->dir_topindex && control_inside(&path, StringBuff(top))) ||
          (StringNotEmpty(warc_folder) &&
-          control_inside(&path, StringBuff(warc_folder)));
+          control_inside(&path, StringBuff(warc_folder))) ||
+         (StringNotEmpty(opt->cookies_file) &&
+          control_inside(&path, StringBuff(jar_folder)));
   }
   StringFree(folder);
   StringFree(warc_folder);
+  StringFree(jar_folder);
   StringFree(path);
   StringFree(top);
   return in;
@@ -1068,10 +1073,11 @@ static hts_boolean control_same_file(const char *a, const char *b) {
 
 /* Is the command file of opt in a folder its crawl writes: the -O folders,
    the folders the links right inside them lead to, the folder above the mirror
-   with the top index, and the WARC folder? */
+   with the top index, the WARC folder and the cookie jar's folder? */
 static hts_boolean control_in_output(const httrackp *opt) {
   control_roots roots;
   String folder = STRING_EMPTY, warc_folder = STRING_EMPTY;
+  String jar_folder = STRING_EMPTY;
   hts_boolean in;
 
   memset(&roots, 0, sizeof(roots));
@@ -1087,10 +1093,15 @@ static hts_boolean control_in_output(const httrackp *opt) {
   (void) control_split(StringBuff(opt->warc_file), &warc_folder);
   if (StringNotEmpty(warc_folder))
     roots_add(&roots, StringBuff(warc_folder));
+  /* the sandbox grants it, so a link deeper in the mirror can reach it */
+  (void) control_split(StringBuff(opt->cookies_file), &jar_folder);
+  if (StringNotEmpty(opt->cookies_file))
+    roots_add(&roots, StringBuff(jar_folder));
   in = control_under(StringBuff(folder), &roots);
   TypedArrayFree(roots.folders);
   StringFree(folder);
   StringFree(warc_folder);
+  StringFree(jar_folder);
   return in;
 }
 

@@ -325,7 +325,7 @@ write hts\-manifest.jsonl, one JSON line per fetched file: URL, local path, stat
 .IP \-@E
 write hts\-events.jsonl, one JSON line per refused URL with the reason, then a summary of the refusals (\-\-events[=0])
 .IP \-@C
-read JSON commands (pause, resume, stop, status) from a file outside the \-O folders, which no link deeper in the mirror may lead to, each line once by its id, and answer them in hts\-events.jsonl, so it turns on \-\-events. The crawl starts paused (\-\-control /tmp/agent.jsonl) (\-\-control <param>)
+read JSON commands (pause, resume, stop, status) from a file outside the folders the crawl writes. No link deeper in the mirror may lead to its folder. Each line runs once by its id, and the answer goes to hts\-events.jsonl, so the option turns on \-\-events. The crawl starts paused (\-\-control /tmp/agent.jsonl) (\-\-control <param>)
 .IP \-@IN
 with \-\-control, stop when paused with no command for N seconds (0=never, default 600). A run stopped before any file fails (\-\-control\-idle[=N])
 .IP \-@X
@@ -747,13 +747,15 @@ stop or query the crawl. The engine answers each one in
 .IR hts\-events.jsonl ,
 so the option turns on
 .IR \-\-events .
-The file must be outside the folders the crawl writes: the
+The file must be outside the folders the crawl writes. These are the
 .I \-O
-folders and the folders that links right inside them lead to, the folder of
-.IR \-\-warc\-file ,
-and with
-.I \-%i
-the folder above the mirror. Folders are compared by identity, not by name,
+folders, the folders that links right inside them lead to, and the folders of
+.I \-\-warc\-file
+and
+.IR \-\-cookies\-file .
+With
+.IR \-%i ,
+they also include the folder above the mirror. Folders are compared by identity, not by name,
 except on Windows, where names are compared and links are not followed.
 It must not be the
 .I \-\-cookies\-file

@@ -124,8 +124,8 @@ fi
 # A file in a folder the crawl writes is refused, however it is named: the
 # mirror, through a link either way or in another case where names ignore it,
 # a folder a link right inside the mirror or the log folder leads to, the log
-# folder, the folder above the mirror with the top index, the WARC folder, and
-# the current folder with no -O.
+# folder, the folder above the mirror with the top index, the WARC folder, the
+# cookie jar's folder, and the current folder with no -O.
 inside='is in a folder the crawl writes'
 mkdir -p "${tmpdir}/refused" "${tmpdir}/logs" "${tmpdir}/warcs" \
     "${tmpdir}/elsewhere" "${tmpdir}/logged"
@@ -173,6 +173,12 @@ OUT="${OUT},$(nativepath "${tmpdir}/logs")" refused "$inside" "${tmpdir}/logs/ct
 OUT="${OUT},$(nativepath "${tmpdir}/logs")" refused "$inside" "${tmpdir}/refused/ctl.jsonl"
 refused "$inside" "${tmpdir}/ctl-top.jsonl" -%i
 refused "$inside" "${tmpdir}/warcs/ctl.jsonl" --warc-file "$(nativepath "${tmpdir}/warcs/crawl")"
+# The sandbox lets the crawl write the folder of the cookie jar.
+mkdir "${tmpdir}/jars"
+printf '%s\n' '{"v":1,"id":"s","cmd":"stop"}' >"${tmpdir}/jars/ctl.jsonl"
+refused "$inside" "${tmpdir}/jars/ctl.jsonl" --cookies-file "$(nativepath "${tmpdir}/jars/jar.txt")"
+test "$(<"${tmpdir}/jars/ctl.jsonl")" = '{"v":1,"id":"s","cmd":"stop"}' ||
+    fail "a refused run changed the file: $(<"${tmpdir}/jars/ctl.jsonl")"
 httrack_bin=$(command -v httrack)
 case $httrack_bin in /*) ;; *) httrack_bin="${PWD}/${httrack_bin}" ;; esac
 rc=0
@@ -190,12 +196,13 @@ OUT=$(nativepath "${tmpdir}/nolog") refused 'Unable to create log file' \
 
 # A run refused for another reason keeps the commands the file holds.
 printf '%s\n' '{"v":1,"id":"s","cmd":"stop"}' >"${keep}/ctl.jsonl"
-HOME=$keep refused 'cannot confine the crawl' "${keep}/ctl.jsonl" --sandbox \
-    --cookies-file "${keep}/jar"
+mkdir "${keep}/home"
+HOME=${keep}/home refused 'cannot confine the crawl' "${keep}/ctl.jsonl" --sandbox \
+    --cookies-file "${keep}/home/jar"
 test "$(<"${keep}/ctl.jsonl")" = '{"v":1,"id":"s","cmd":"stop"}' ||
     fail "a refused run emptied the file: $(<"${keep}/ctl.jsonl")"
-HOME=$keep refused 'cannot confine the crawl' "${keep}/new.jsonl" --sandbox \
-    --cookies-file "${keep}/jar"
+HOME=${keep}/home refused 'cannot confine the crawl' "${keep}/new.jsonl" --sandbox \
+    --cookies-file "${keep}/home/jar"
 
 # A command file the crawl saves never runs.
 out="${tmpdir}/served"

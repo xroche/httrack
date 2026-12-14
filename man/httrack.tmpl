@@ -206,13 +206,15 @@ stop or query the crawl. The engine answers each one in
 .IR hts\-events.jsonl ,
 so the option turns on
 .IR \-\-events .
-The file must be outside the folders the crawl writes: the
+The file must be outside the folders the crawl writes. These are the
 .I \-O
-folders and the folders that links right inside them lead to, the folder of
-.IR \-\-warc\-file ,
-and with
-.I \-%i
-the folder above the mirror. Folders are compared by identity, not by name,
+folders, the folders that links right inside them lead to, and the folders of
+.I \-\-warc\-file
+and
+.IR \-\-cookies\-file .
+With
+.IR \-%i ,
+they also include the folder above the mirror. Folders are compared by identity, not by name,
 except on Windows, where names are compared and links are not followed.
 It must not be the
 .I \-\-cookies\-file
