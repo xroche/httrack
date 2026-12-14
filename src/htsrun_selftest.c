@@ -166,6 +166,44 @@ static int st_run_record(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* Prints hts_get_mirror_outcome() after a run that ended in the state the
+   words name. */
+static int st_run_getter(httrackp *opt, int argc, char **argv) {
+  hts_run_end e;
+  hts_run_reason reason;
+  const char *why = "unset";
+  hts_mirror_outcome outcome;
+
+  if (!run_end_of_words(argc, argv, &e))
+    return 1;
+  opt->run_outcome = hts_run_classify(&e, &reason);
+  opt->run_reason = reason;
+  outcome = hts_get_mirror_outcome(opt, &why);
+  printf("%d %s\n", (int) outcome, why != NULL ? why : "(null)");
+  return 0;
+}
+
+/* Checks hts_get_mirror_outcome() on a NULL opt, a fresh opt, a NULL reason
+   and a value no engine writes. */
+static int st_run_getter_edges(httrackp *opt, int argc, char **argv) {
+  httrackp *fresh = hts_create_opt();
+  const char *why = "unset";
+  int err = 0;
+
+  ST_FAIL_IF(err, hts_get_mirror_outcome(NULL, &why) != HTS_MIRROR_NOT_ENDED ||
+                      why != NULL);
+  why = "unset";
+  ST_FAIL_IF(err, hts_get_mirror_outcome(fresh, &why) != HTS_MIRROR_NOT_ENDED ||
+                      why != NULL);
+  fresh->run_outcome = HTS_RUN_CAPPED;
+  fresh->run_reason = HTS_RUN_REASON_MAX_TIME;
+  ST_FAIL_IF(err, hts_get_mirror_outcome(fresh, NULL) != HTS_MIRROR_CAPPED);
+  fresh->run_outcome = HTS_RUN_OUTCOMES;
+  ST_FAIL_IF(err, hts_get_mirror_outcome(fresh, NULL) != HTS_MIRROR_NOT_ENDED);
+  hts_free_opt(fresh);
+  return st_verdict("run-getter-edges", err);
+}
+
 const struct selftest_entry selftests_run[] = {
     {"run-outcome", "<word>...", "hts-run.json outcome of an engine end state",
      st_run_outcome},
@@ -176,5 +214,9 @@ const struct selftest_entry selftests_run[] = {
      st_run_exit},
     {"run-copy", "", "copy_htsopt carries --exit-outcome, not the outcome",
      st_run_copy},
+    {"run-getter", "<word>...",
+     "hts_get_mirror_outcome() after an engine end state", st_run_getter},
+    {"run-getter-edges", "", "hts_get_mirror_outcome() edge cases",
+     st_run_getter_edges},
     {NULL, NULL, NULL, NULL},
 };

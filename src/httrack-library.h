@@ -280,6 +280,25 @@ hts_get_stats_copy(httrackp *opt, hts_mirror_stats *out, size_t elem_size);
 #define HTS_GET_STATS_COPY(opt, out)                                           \
   hts_get_stats_copy((opt), (out), sizeof(*(out)))
 
+/** How the last mirror on an opt ended, as hts_get_mirror_outcome() reports
+    it. A value a later engine adds is above HTS_MIRROR_ERROR. */
+typedef enum hts_mirror_outcome {
+  HTS_MIRROR_NOT_ENDED = 0, /**< running, never started, or killed */
+  HTS_MIRROR_COMPLETE,      /**< ran to the end */
+  HTS_MIRROR_CAPPED,        /**< -M or -E stopped it */
+  HTS_MIRROR_INTERRUPTED,   /**< a signal or the front end stopped it */
+  HTS_MIRROR_ROLLED_BACK,   /**< nothing came in, so the previous mirror is
+                                 restored */
+  HTS_MIRROR_ERROR          /**< the engine gave up, or an output was lost */
+} hts_mirror_outcome;
+
+/** How the last mirror on @p opt ended, as hts-run.json records it. Call it
+    after hts_main2() returns or from the end callback. A NULL @p opt reads as
+    HTS_MIRROR_NOT_ENDED. When @p reason is not NULL, it receives the
+    hts-run.json reason name, such as "max_size", or NULL when there is none. */
+HTS_CHECK_RESULT HTSEXT_API hts_mirror_outcome
+hts_get_mirror_outcome(const httrackp *opt, const char **reason);
+
 /** What a transfer slot is doing, as hts_get_transfers() reports it. A state
     a later engine adds reads as HTS_TRANSFER_OTHER. */
 typedef enum hts_transfer_state {

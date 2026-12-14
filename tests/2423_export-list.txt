@@ -66,6 +66,7 @@ hts_footer_field_ok
 hts_free
 hts_free_opt
 hts_get_error_callback
+hts_get_mirror_outcome
 hts_get_stats
 hts_get_stats_copy
 hts_get_transfers

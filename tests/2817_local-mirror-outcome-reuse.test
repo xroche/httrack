@@ -1,0 +1,41 @@
+#!/bin/bash
+#
+# An opt reused for a run that fails before its mirror does not report the
+# previous mirror's outcome.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+if [ -z "${MIRRORVERDICT_BIN:-}" ]; then
+    echo "MIRRORVERDICT_BIN unset, no automake environment, skipping" >&2
+    exit 77
+fi
+[ -r "$MIRRORVERDICT_BIN" ] || fail "$MIRRORVERDICT_BIN was not built"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_outcome.XXXXXX") || exit 1
+cleanup() {
+    set +e
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start
+
+reply=$(run_with_timeout "$(crawl_deadline)" "$MIRRORVERDICT_BIN" \
+    outcome-reuse "${BASEURL}/simple/basic.html" \
+    "$(nativepath "${tmpdir}/out")" -M1 2>"${tmpdir}/err") ||
+    fail "mirrorverdict failed: $reply $(cat "${tmpdir}/err")"
+grep -q '^rc: 0$' <<<"$reply" || fail "the first mirror failed: $reply"
+# -M1 stops the first mirror with a reason, so a stale reason would show.
+# 4 is HTS_MIRROR_ROLLED_BACK, 0 HTS_MIRROR_NOT_ENDED.
+grep -q '^end-outcome: 4$' <<<"$reply" ||
+    fail "the end callback did not see the outcome: $reply"
+grep -q '^outcome: 4 max_size$' <<<"$reply" ||
+    fail "the first mirror was not capped: $reply"
+if grep -q '^second-rc: 0$' <<<"$reply"; then
+    fail "the bad option did not fail the second run: $reply"
+fi
+grep -q '^second-outcome: 0 (null)$' <<<"$reply" ||
+    fail "the second run reported the first mirror's outcome: $reply"

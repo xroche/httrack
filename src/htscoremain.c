@@ -1283,6 +1283,9 @@ HTSEXT_API int hts_main2(int argc, char **argv, httrackp * opt) {
   hts_mutexlock(&opt->state.lock);
   opt->state.is_ended = 0;
   hts_mutexrelease(&opt->state.lock);
+  /* a run that returns before the mirror must not report the previous one */
+  opt->run_outcome = HTS_RUN_RUNNING;
+  opt->run_reason = HTS_RUN_REASON_NONE;
 
   code = hts_main_run(argc, argv, opt, &x_cmd, &url);
   freet(url);
