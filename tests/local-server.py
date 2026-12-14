@@ -4420,12 +4420,21 @@ class Handler(SimpleHTTPRequestHandler):
     def route_bigfile(self):
         self.send_raw(b"x" * self.BIGFILE_BYTES, "application/octet-stream")
 
-    # An abort during the -%N0 type probe (#436): every answer, HEAD included,
+    # A stop during the -%N0 type probe (test 262): every answer, HEAD included,
     # takes a second, so probing all eight links outlasts a prompt stop.
     SLOWHEAD_SECONDS = 1.0
 
     def route_slowhead_page(self):
         time.sleep(self.SLOWHEAD_SECONDS)
+        self.send_raw(b"s" * 4096, "application/octet-stream")
+
+    # p0 answers at once and the rest are slow, so a stop request written after
+    # p0's probe lands while p1's probe is in flight (test 436).
+    SLOWPROBE_SECONDS = 10.0
+
+    def route_slowprobe_page(self):
+        if not self.path.startswith("/slowprobe/p0."):
+            time.sleep(self.SLOWPROBE_SECONDS)
         self.send_raw(b"s" * 4096, "application/octet-stream")
 
     # Every page answers after a pause shorter than --timeout=1 (test 2422).
@@ -5639,6 +5648,15 @@ class Handler(SimpleHTTPRequestHandler):
         "/slowhead/p5.bin": route_slowhead_page,
         "/slowhead/p6.bin": route_slowhead_page,
         "/slowhead/p7.bin": route_slowhead_page,
+        "/slowprobe/index.html": route_bigfiles_index,
+        "/slowprobe/p0.bin": route_slowprobe_page,
+        "/slowprobe/p1.bin": route_slowprobe_page,
+        "/slowprobe/p2.bin": route_slowprobe_page,
+        "/slowprobe/p3.bin": route_slowprobe_page,
+        "/slowprobe/p4.bin": route_slowprobe_page,
+        "/slowprobe/p5.bin": route_slowprobe_page,
+        "/slowprobe/p6.bin": route_slowprobe_page,
+        "/slowprobe/p7.bin": route_slowprobe_page,
         "/bigtrickle/index.html": route_bigtrickle_index,
         "/bigtrickle/p0.bin": route_bigfile,
         "/bigtrickle/p1.bin": route_trickle_page,
