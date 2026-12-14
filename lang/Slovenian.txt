@@ -1128,3 +1128,11 @@ A login cannot be saved for this address, so nothing was kept.
 Za ta naslov prijave ni mogoče shraniti, zato ni bilo nič shranjeno.
 Yes
 Da
+Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Zrcaljenje se je ustavilo pred koncem.\nŽe prenesene datoteke so ohranjene.\nPo potrebi preberite log datoteko(e).
+Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Zrcaljenje se je ustavilo pri omejitvi velikosti ali časa.\nŽe prenesene datoteke so ohranjene.\nPo potrebi preberite log datoteko(e).
+The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
+Posodobitev ni prenesla nič novega, zato je bilo obnovljeno prejšnje zrcalo.\nRazlog preberite v log datoteki(ah).
+Mirroring operation failed.\nSee log file(s) for the reason.
+Zrcaljenje ni uspelo.\nRazlog preberite v log datoteki(ah).

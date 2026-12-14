@@ -1128,3 +1128,11 @@ A login cannot be saved for this address, so nothing was kept.
 Não é possível guardar um início de sessão para este endereço, por isso nada foi guardado.
 Yes
 Sim
+Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+A cópia foi interrompida antes do fim.\nOs ficheiros já transferidos são mantidos.\nVeja o relatório se necessário.
+Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+A cópia parou no seu limite de tamanho ou de tempo.\nOs ficheiros já transferidos são mantidos.\nVeja o relatório se necessário.
+The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
+A actualização não transferiu nada de novo, por isso a cópia anterior foi reposta.\nVeja o relatório para saber o motivo.
+Mirroring operation failed.\nSee log file(s) for the reason.
+A cópia falhou.\nVeja o relatório para saber o motivo.

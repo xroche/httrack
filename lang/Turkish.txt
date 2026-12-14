@@ -1128,3 +1128,11 @@ A login cannot be saved for this address, so nothing was kept.
 Bu adres için oturum açma bilgisi kaydedilemiyor, bu yüzden hiçbir şey saklanmadı.
 Yes
 Evet
+Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Yansı işlemi bitmeden durduruldu.\nHalihazırda indirilen dosyalar korunur.\nGerekirse kayıt dosyasına bakın.
+Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Yansı işlemi boyut veya süre sınırında durdu.\nHalihazırda indirilen dosyalar korunur.\nGerekirse kayıt dosyasına bakın.
+The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
+Güncelleme yeni bir şey indirmedi, bu yüzden önceki yansı geri yüklendi.\nNedeni için kayıt dosyasına bakın.
+Mirroring operation failed.\nSee log file(s) for the reason.
+Yansı işlemi başarısız oldu.\nNedeni için kayıt dosyasına bakın.

@@ -1128,3 +1128,11 @@ A login cannot be saved for this address, so nothing was kept.
 このアドレスにはログインを保存できないため、何も保存しませんでした。
 Yes
 はい
+Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+コピー（ミラー）は終了前に停止しました。\nダウンロード済みのファイルは保持されます。\n必要ならログファイルをご覧ください。
+Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+コピー（ミラー）はサイズまたは時間の上限で停止しました。\nダウンロード済みのファイルは保持されます。\n必要ならログファイルをご覧ください。
+The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
+更新で新しいものが何もダウンロードされなかったため、以前のコピー（ミラー）を復元しました。\n理由はログファイルをご覧ください。
+Mirroring operation failed.\nSee log file(s) for the reason.
+コピー（ミラー）に失敗しました。\n理由はログファイルをご覧ください。
