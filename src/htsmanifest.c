@@ -351,14 +351,18 @@ static void describe_file(httrackp *opt, const char *path, const htsblk *r,
   }
 }
 
-/* Set the payload hash of `e` from the body `r` holds, or else from the saved
-   file of a type the parser never rewrites, which is then that body. */
+/* Hash the body taken before parsing, the body `r` holds, or the saved file
+   when the parser never rewrites its type. */
 static void describe_payload(httrackp *opt, const lien_url *link,
-                             const htsblk *r, hts_manifest_entry *e,
-                             manifest_strings *str) {
+                             const htsblk *r, const hts_fetch_end *end,
+                             hts_manifest_entry *e, manifest_strings *str) {
   const hts_buf out = HTS_BUF(str->payload_sha256);
   hts_boolean ok = HTS_FALSE;
 
+  if (end->payload_sha256[0] != '\0') {
+    e->payload_sha256 = end->payload_sha256;
+    return;
+  }
   if (r->adr != NULL)
     ok = hts_sha256_hex_mem(hts_blk_body(r), out);
   else if (!is_hypertext_mime(opt, r->contenttype, link->fil) &&
@@ -654,7 +658,7 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
     /* a success just saved this link's own answer at its name */
     if (link->sav[0] != '\0' && fexist_utf8(link->sav)) {
       describe_file(opt, link->sav, r, &e, &str);
-      describe_payload(opt, link, r, &e, &str);
+      describe_payload(opt, link, r, end, &e, &str);
     }
   }
   if (e.partial)

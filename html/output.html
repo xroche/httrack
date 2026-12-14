@@ -103,10 +103,10 @@ transfer left (see <tt>kept</tt> and <tt>partial</tt>) have one too.</li>
 <li><tt>hash</tt>: <tt>sha256:</tt> and the SHA-256 of the saved file in
 lowercase hex. A build without OpenSSL leaves it out.</li>
 <li><tt>payload_hash</tt>: <tt>sha256:</tt> and the SHA-256 of the body the
-server sent, after any <tt>Content-Encoding</tt> is undone. A rewritten page
-keeps it from run to run while its <tt>hash</tt> changes, so compare it to tell
-whether a page changed. A line whose body is not known, such as one with an
-error or a kept copy, has none.</li>
+server sent, after any <tt>Content-Encoding</tt> is undone. It stays the same
+between runs while the <tt>hash</tt> of a rewritten page changes, so compare it
+to tell whether a page changed. A line has none when its body is not known, for
+example an error, a kept copy, or a parsed page no longer in memory.</li>
 <li><tt>title</tt>: the title of an HTML page.</li>
 <li><tt>unchanged</tt>: <tt>true</tt> when the server said the copy from the
 previous run is still current. A copy taken from the cache without asking the

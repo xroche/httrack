@@ -74,6 +74,7 @@ struct hts_fetch_end {
   hts_boolean wrote;     /* Do its own bytes stand at its save name? */
   int stop_reason;       /* Which hts_run_reason stop ended it? 0 if none. */
   hts_boolean cut_short; /* Did its FTP data connection close early? */
+  char payload_sha256[65]; /* hex SHA-256 of the body as received, or "" */
 };
 
 /* An FTP worker publishes a slot's status, so read it with an acquire load. */

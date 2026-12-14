@@ -430,7 +430,11 @@ static int sha256_hex_mem(hts_span s, char out[65]) {
 }
 
 hts_boolean hts_sha256_hex_mem(hts_span s, hts_buf out) {
-  return out.size >= 65 && sha256_hex_mem(s, out.p) ? HTS_TRUE : HTS_FALSE;
+  if (out.size >= 65 && sha256_hex_mem(s, out.p))
+    return HTS_TRUE;
+  if (out.size != 0)
+    out.p[0] = '\0';
+  return HTS_FALSE;
 }
 
 hts_boolean hts_sha256_hex_file(const char *path, hts_buf out) {

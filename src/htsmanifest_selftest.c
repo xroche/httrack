@@ -48,6 +48,7 @@ static int st_manifest_line(httrackp *opt, int argc, char **argv) {
   e.size = 1234;
   e.mime = "text/html";
   e.sha256 = "00ff";
+  e.payload_sha256 = "11ee";
   e.title = "T\xc3\xa9st\t\x01";
   e.unchanged = HTS_TRUE;
   e.referrer = "https://example.com/";
