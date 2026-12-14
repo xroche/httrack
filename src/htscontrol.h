@@ -113,7 +113,8 @@ typedef struct hts_control_reader {
   unsigned reads;        /* for the self-test: whole reads, */
   unsigned feeds;        /* reads of new bytes, */
   unsigned parses;       /* and lines parsed */
-  struct_coucal *seen;   /* the ids run, and "#" and the hash of every line */
+  uint64_t *seen; /* open addressing, 0 free: the hashes of each line and id */
+  size_t seen_cap, seen_count;
 } hts_control_reader;
 
 /* Called once per new line, without its line end, with what it parses to. A
@@ -129,26 +130,28 @@ void hts_control_reader_feed(hts_control_reader *r, hts_span text,
 
 typedef enum hts_control_file_status {
   HTS_CONTROL_FILE_OK,
-  HTS_CONTROL_FILE_UNUSABLE,    /* cannot be created, opened or read */
-  HTS_CONTROL_FILE_NOT_PLAIN,   /* a link, a FIFO, a folder, or several names */
-  HTS_CONTROL_FILE_FOREIGN,     /* holds something else than commands */
-  HTS_CONTROL_FILE_ENGINE_NAME, /* a name the engine writes itself */
+  HTS_CONTROL_FILE_UNUSABLE,  /* cannot be created, opened or read */
+  HTS_CONTROL_FILE_NOT_PLAIN, /* a link, a FIFO, a folder, or several names */
+  HTS_CONTROL_FILE_FOREIGN,   /* holds something else than commands */
+  HTS_CONTROL_FILE_IN_OUTPUT, /* in a folder the crawl writes */
   HTS_CONTROL_FILE_STATUS_COUNT
 } hts_control_file_status;
 
-/* Check that path can be the command file, creating it when missing: a plain
-   file with one name that is empty or holds only lines starting with '{'.
-   Then, when empty is set, empty it through the same open file. meta, when not
-   NULL, receives what identifies the file. */
-HTS_CHECK_RESULT hts_control_file_status hts_control_file_prepare(
-    const char *path, hts_boolean empty, hts_control_meta *meta);
+/* Check that path can be the command file: missing in a folder that exists,
+   or a plain file with one name whose lines that are not blank are all valid
+   commands. With start, create it when missing and empty it, through the same
+   open file. */
+HTS_CHECK_RESULT hts_control_file_status
+hts_control_file_prepare(const char *path, hts_boolean start);
+
+/* hts_control_file_prepare() on the command file of opt, which must first be
+   outside every folder the crawl writes: the -O folders, the folder above the
+   mirror with the top index, and the folder of a WARC path. */
+HTS_CHECK_RESULT hts_control_file_status
+hts_control_file_check(const httrackp *opt, hts_boolean start);
 
 /* Why status refuses a file, as the end of a sentence naming it. */
 const char *hts_control_file_why(hts_control_file_status status);
-
-/* Does fname, in the system's form, name the command file of a running crawl?
-   Logged when it does: a crawl must not write it. Any thread. */
-HTS_CHECK_RESULT hts_boolean hts_control_guards(const char *fname);
 
 typedef enum hts_control_poll_result {
   HTS_CONTROL_POLL_OK,      /* ran the new lines, maybe none */

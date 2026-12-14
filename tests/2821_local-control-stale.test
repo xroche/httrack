@@ -3,8 +3,8 @@
 # --control: the crawl empties the file at start, so commands left in it by an
 # earlier run never act on a new one. A missing file is created, also under
 # --sandbox, a file overwritten with one command at a time runs each once. A
-# file that is not a command file is refused and kept, and the crawl never
-# writes over the command file.
+# file that is not a command file, or that lies in a folder the crawl writes,
+# is refused and kept, and a refused run creates no file.
 
 set -euo pipefail
 
@@ -20,7 +20,7 @@ cleanup() {
 }
 cleanup_push cleanup
 
-# A page whose link is saved where the command file is.
+# A page linking a command file, which the crawl saves.
 root="${tmpdir}/root"
 mkdir -p "${root}/control"
 printf '<a href="cmd.txt">cmd</a>\n' >"${root}/control/index.html"
@@ -29,10 +29,10 @@ printf '%s\n' '{"v":1,"id":"evil","cmd":"stop","keep_resume":true}' \
 local_server_start --root "$root"
 require_httrack
 
-# An earlier run's stop, and a line it never finished.
+# An earlier run's commands.
 ctl="${tmpdir}/ctl.jsonl"
 out="${tmpdir}/out"
-printf '%s\n%s' '{"v":1,"id":"old","cmd":"stop"}' '{"v":1,"id":"half","cmd":"st' \
+printf '%s\n' '{"v":1,"id":"old","cmd":"stop"}' '' '{"v":1,"id":"s","cmd":"status"}' \
     >"$ctl"
 control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" \
     "${BASEURL}/latency/index.html"
@@ -49,36 +49,45 @@ grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
     fail "the stale stop acted: $(<"${out}/hts-run.json")"
 replies=$(count_matching_lines '"event":"reply"' "$CONTROL_EVENTS")
 test "$replies" = 1 || fail "${replies} replies, not 1: $(<"$CONTROL_EVENTS")"
+events=$CONTROL_EVENTS
 
-# Run httrack --control FILE ARGS..., which must refuse with WHY before it
-# crawls.
+# Run httrack --control FILE -O OUT ARGS..., which must refuse with WHY before
+# it crawls, and create no file.
+OUT=$(nativepath "${tmpdir}/refused")
 refused() { # refused WHY FILE ARGS...
-    local why=$1 f=$2 rc=0 msg
+    local why=$1 f=$2 rc=0 msg existed=
     shift 2
+    test ! -e "$f" || existed=1
     msg=$(run_with_timeout --stdin closed 30 httrack --control "$(nativepath "$f")" \
-        -O "$(nativepath "${tmpdir}/refused")" "$@" "${BASEURL}/latency/index.html" 2>&1) ||
+        -O "$OUT" "$@" "${BASEURL}/latency/index.html" 2>&1) ||
         rc=$?
     if test "$rc" = 0 || test "$rc" = 124; then
         fail "${f} accepted, exit ${rc}: ${msg}"
     fi
     assert_match "$why" "$msg" "$f"
     test ! -e "${tmpdir}/refused/hts-cache" || fail "a refused run crawled: ${f}"
+    test -n "$existed" || test ! -e "$f" || fail "a refused run created ${f}"
 }
 
 # A file that cannot be created is useless.
 refused 'cannot be created, opened or read' "${tmpdir}/nodir/ctl.jsonl"
 
 # A file that is not ours is refused and left as it was: a page, a cache
-# archive, a script, a link, a second name, and a FIFO, which would block.
+# archive, a script, JSON, another run's events log under another name, a
+# command followed by something else, a link, a second name, and a FIFO, which
+# would block.
 keep="${tmpdir}/keep"
 mkdir "$keep"
 printf '<html>page</html>\n' >"${keep}/index.html"
 printf 'PK\003\004 archive' >"${keep}/new.zip"
 printf '%s\n' 'export A=1' '{"v":1,"id":"s","cmd":"stop"}' >"${keep}/bashrc"
+printf '%s\n' '{"v":1,"id":"s","cmd":"stop"}' 'export A=1' >"${keep}/later"
+printf '%s\n' '{"name":"app","version":"1.0.0"}' >"${keep}/package.json"
+cp "$events" "${keep}/events.jsonl"
 printf '%s\n' '{"v":1,"id":"s","cmd":"stop"}' >"${keep}/target"
-foreign='exists and is not a control file'
+foreign='exists and holds something else than commands'
 plain='is not a plain file'
-for f in index.html new.zip bashrc; do
+for f in index.html new.zip bashrc later package.json events.jsonl; do
     cp "${keep}/${f}" "${keep}/${f}.orig"
     refused "$foreign" "${keep}/${f}"
     cmp -s "${keep}/${f}" "${keep}/${f}.orig" || fail "${f} was changed"
@@ -94,9 +103,22 @@ if ! target_is_windows; then
         fail "the link target was changed: $(<"${keep}/target")"
 fi
 
-# A name the engine writes is refused.
-refused 'is a file the engine writes' "${tmpdir}/names/hts-log.txt"
-refused 'is a file the engine writes' "${tmpdir}/names/hts-cache/new.txt"
+# A file in a folder the crawl writes is refused, however it is named: the
+# mirror, through a link or in another case, the log folder, the folder above
+# the mirror with the top index, and the WARC folder.
+inside='is in a folder the crawl writes'
+mkdir -p "${tmpdir}/refused" "${tmpdir}/logs" "${tmpdir}/warcs"
+refused "$inside" "${tmpdir}/refused/ctl.jsonl"
+refused "$inside" "${tmpdir}/refused/new/ctl.jsonl"
+if ! target_is_windows; then
+    ln -s refused "${tmpdir}/alias"
+    refused "$inside" "${tmpdir}/alias/ctl.jsonl"
+fi
+refused "$inside" "${tmpdir}/REFUSED/ctl.jsonl"
+OUT="${OUT},$(nativepath "${tmpdir}/logs")" refused "$inside" "${tmpdir}/logs/ctl.jsonl"
+OUT="${OUT},$(nativepath "${tmpdir}/logs")" refused "$inside" "${tmpdir}/refused/ctl.jsonl"
+refused "$inside" "${tmpdir}/ctl-top.jsonl" -%i
+refused "$inside" "${tmpdir}/warcs/ctl.jsonl" --warc-file "$(nativepath "${tmpdir}/warcs/crawl")"
 
 # A run refused for another reason keeps the commands the file holds.
 printf '%s\n' '{"v":1,"id":"s","cmd":"stop"}' >"${keep}/ctl.jsonl"
@@ -104,13 +126,12 @@ HOME=$keep refused 'cannot confine the crawl' "${keep}/ctl.jsonl" --sandbox \
     --cookies-file "${keep}/jar"
 test "$(<"${keep}/ctl.jsonl")" = '{"v":1,"id":"s","cmd":"stop"}' ||
     fail "a refused run emptied the file: $(<"${keep}/ctl.jsonl")"
+HOME=$keep refused 'cannot confine the crawl' "${keep}/new.jsonl" --sandbox \
+    --cookies-file "${keep}/jar"
 
-# The crawl never writes the command file, even where it saves a page, so a
-# server cannot send commands.
+# A command file the crawl saves never runs.
 out="${tmpdir}/served"
-ctl="${out}/127.0.0.1_${SRV_PORT}/control/cmd.txt"
-mkdir -p "${ctl%/*}"
-: >"$ctl"
+ctl="${tmpdir}/served.jsonl"
 control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" \
     "${BASEURL}/control/index.html"
 control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
@@ -119,10 +140,8 @@ rc=0
 wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
 crawlpid=
 test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
-grep -q 'control: not writing .*cmd.txt, which is the command file' \
-    "${out}/hts-log.txt" || fail "no refused write logged: $(<"${out}/hts-log.txt")"
-test "$(<"$ctl")" = '{"v":1,"id":"r","cmd":"resume"}' ||
-    fail "the crawl wrote the command file: $(<"$ctl")"
+grep -qF '"id":"evil"' "${out}/127.0.0.1_${SRV_PORT}/control/cmd.txt" ||
+    fail "cmd.txt was not saved"
 ! grep -qF '"id":"evil"' "$CONTROL_EVENTS" ||
     fail "a served command ran: $(<"$CONTROL_EVENTS")"
 
@@ -162,4 +181,4 @@ grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
     fail "the run did not complete: $(<"${out}/hts-run.json")"
 replies=$(count_matching_lines '"event":"reply"' "$CONTROL_EVENTS")
 test "$replies" = 2 || fail "${replies} replies, not 2: $(<"$CONTROL_EVENTS")"
-ok "the stale stop and the half line were skipped, a missing file was created${sandbox:+ under $sandbox}, and overwritten commands ran once"
+ok "the stale commands were skipped, foreign files and output folders refused, a missing file was created${sandbox:+ under $sandbox}, and overwritten commands ran once"

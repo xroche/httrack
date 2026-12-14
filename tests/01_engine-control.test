@@ -105,8 +105,21 @@ bad_json() { # bad_json LENGTH MESSAGE: a reply with a null id
 
 # What the file held before the start never runs.
 reader 'line 31: ok status keep_resume=0 id="n"' \
-    'line:{"v":1,"id":"old","cmd":"stop"}' 'part:{"v":1,"id":"half","cmd":"st' \
+    'line:{"v":1,"id":"old","cmd":"stop"}' line: \
+    'line:  {"v":1,"id":"o2","cmd":"status"} ' \
     reset poll 'line:{"v":1,"id":"n","cmd":"status"}' poll
+# A file is emptied only when each line that is not blank is a valid command:
+# a half line, an unknown field such as an event's, a foreign line before or
+# after a command, or a JSON file is refused.
+foreign='reset: exists and holds something else than commands; remove it or pick another name'
+for bad in 'part:{"v":1,"id":"half","cmd":"st' \
+    'line:{"v":1,"id":"e","cmd":"status","seq":1}' \
+    'line:{"event":"reply","v":1,"id":"e","cmd":"status"}' \
+    'line:{"v":1,"id":"e","cmd":"add_url"}' 'line:{"name":"pkg","version":"1.0"}' \
+    'line:{"v":1,"id":"e","cmd":"stop"}'$'\n''export A=1' \
+    'line:export A=1'$'\n''{"v":1,"id":"e","cmd":"stop"}'; do
+    reader "$foreign" "$bad" reset
+done
 # Appending: each new line runs once, and a line with no '\n' waits for it.
 reader "${ok}
 line 29: ok status keep_resume=0 id=2" "line:${ok_line}" poll \
@@ -168,6 +181,18 @@ line 21: ,"id":"x","ok":false,"error":{"code":"bad_json","message":"'"${sep}"'"}
     reset 'line:{"v":1,"cmd":"stop"}' line:junk poll line:junk \
     'line:{"v":1,"cmd":"stop"}' poll line:junk2 'line:{"v":1,"id":"x" junk}' poll \
     'line:{"v":1,"id":"x","cmd":"stop"}' poll
+# Ids stay seen as the seen set grows past its first 64 slots.
+many=() want=
+for i in $(seq 1 40); do
+    many+=("line:{\"v\":1,\"id\":${i},\"cmd\":\"status\"}")
+    want+="line $((28 + ${#i})): ok status keep_resume=0 id=${i}"$'\n'
+done
+reader "${want%$'\n'}" reset "${many[@]}" poll trunc:0 "${many[0]}" "${many[39]}" \
+    'line: {"v":1,"id":1,"cmd":"status"}' poll
+# A line made of an id's text is not that id.
+reader "$(bad_json 3 'an object was expected')
+line 31: ok status keep_resume=0 id=\"x\"" reset 'line:"x"' poll \
+    'line:{"v":1,"id":"x","cmd":"status"}' poll
 # CRLF ends a line, and blank lines are skipped.
 reader "${ok}" reset "crlf:${ok_line}" line: crlf: poll
 # 65536 bytes fit, 65537 do not.
@@ -232,10 +257,10 @@ selftest_queue_lines '5000 stop
 selftest_queue '' control-idle 0 pause@0 pause@999999
 
 # Closing undoes the --events and the pause that opening turned on.
+mkdir -p "${tmpdir}/out" "${tmpdir}/idle/out" "${tmpdir}/status/out"
 selftest_queue_lines 'started events=1 paused=1 idle=600
 ended events=0 paused=0' control-channel "$tmpdir" start end
 # The idle stop fires once: a second stop request would cut (3).
-mkdir "${tmpdir}/idle" "${tmpdir}/status"
 selftest_queue_lines 'started events=1 paused=1 idle=1
 stop=2
 stop=2
@@ -246,27 +271,9 @@ stop=2' control-channel "${tmpdir}/idle" idle:1 start sleep:1100 tick:0:0 \
 selftest_queue_lines 'started events=1 paused=1 idle=600
 stop=0' control-channel "${tmpdir}/status" 'send:{"v":1,"id":"old","cmd":"stop"}' \
     start 'send:{"v":1,"id":"s","cmd":"status"}' tick:5:3
-# A running channel keeps its file from the crawl's writes, and its name once
-# deleted, only until it ends.
-mkdir "${tmpdir}/guard" "${tmpdir}/unlinked"
-: >"${tmpdir}/guard/other"
-selftest_queue_lines 'guards ctl.jsonl=0
-started events=1 paused=1 idle=600
-guards ctl.jsonl=1
-guards other=0
-ended events=0 paused=0
-guards ctl.jsonl=0' control-channel "${tmpdir}/guard" guard:ctl.jsonl start \
-    guard:ctl.jsonl guard:other end guard:ctl.jsonl
-selftest_queue_lines 'started events=1 paused=1 idle=600
-guards ctl.jsonl=1' control-channel "${tmpdir}/unlinked" start unlink \
-    guard:ctl.jsonl
-# A link to the file is the file.
-if ! target_is_windows; then
-    mkdir "${tmpdir}/linked"
-    ln -s ctl.jsonl "${tmpdir}/linked/link"
-    selftest_queue_lines 'started events=1 paused=1 idle=600
-guards link=1' control-channel "${tmpdir}/linked" start guard:link
-fi
+# A command file in the output folder fails the start.
+mkdir -p "${tmpdir}/inside/out"
+selftest_queue 'start failed' control-channel "${tmpdir}/inside" out:. start
 # A FIFO fails the start.
 if ! target_is_windows; then
     mkdir "${tmpdir}/fifo"
@@ -275,11 +282,11 @@ fi
 
 selftest_run_queued
 idle=$(count_matching_lines '"event":"control_idle","seconds":1}' \
-    "${tmpdir}/idle/hts-events.jsonl")
-test "$idle" = 1 || fail "${idle} control_idle lines: $(<"${tmpdir}/idle/hts-events.jsonl")"
+    "${tmpdir}/idle/out/hts-events.jsonl")
+test "$idle" = 1 || fail "${idle} control_idle lines: $(<"${tmpdir}/idle/out/hts-events.jsonl")"
 grep -qF '"id":"s","cmd":"status","ok":true,"result":{"paused":true,"files":0,"bytes":0,"queued":5,"in_flight":3,' \
-    "${tmpdir}/status/hts-events.jsonl" ||
-    fail "status reply: $(<"${tmpdir}/status/hts-events.jsonl")"
-! grep -qF '"id":"old"' "${tmpdir}/status/hts-events.jsonl" ||
-    fail "the stale stop ran: $(<"${tmpdir}/status/hts-events.jsonl")"
+    "${tmpdir}/status/out/hts-events.jsonl" ||
+    fail "status reply: $(<"${tmpdir}/status/out/hts-events.jsonl")"
+! grep -qF '"id":"old"' "${tmpdir}/status/out/hts-events.jsonl" ||
+    fail "the stale stop ran: $(<"${tmpdir}/status/out/hts-events.jsonl")"
 ok "control requests, file reader, idle clock and channel"

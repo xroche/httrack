@@ -34,7 +34,6 @@ Please visit our Website: http://www.httrack.com
 /* specific definitions */
 #include "htsnet.h"
 #include "htsbundle.h"
-#include "htscontrol.h"
 #include "htscore.h"
 #include "htsio.h"
 #include "htswarc.h"
@@ -3295,10 +3294,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
                   /* rename a file saved under an older name */
                   if (strcmp(previous_save, save) != 0 &&
                       fexist_utf8(
-                          fconv(catbuff, sizeof(catbuff), previous_save)) &&
-                      !hts_control_guards(catbuff) &&
-                      !hts_control_guards(
-                          fconv(catbuff2, sizeof(catbuff2), save))) {
+                          fconv(catbuff, sizeof(catbuff), previous_save))) {
                     RENAME(fconv(catbuff, sizeof(catbuff), previous_save),
                            fconv(catbuff2, sizeof(catbuff2), save));
                     if (fexist_utf8(fconv(catbuff, sizeof(catbuff), save))) {

@@ -33,7 +33,6 @@ Please visit our Website: http://www.httrack.com
 
 /* String */
 #include <limits.h>
-#include "htscontrol.h"
 #include "htscore.h"
 #include "htstools.h"
 #include "htsio.h"
@@ -1587,8 +1586,6 @@ hts_boolean hts_rename_over(httrackp *opt, const char *src, const char *dst) {
 
   fconv(csrc, sizeof(csrc), src);
   fconv(cdst, sizeof(cdst), dst);
-  if (hts_control_guards(csrc) || hts_control_guards(cdst))
-    return HTS_FALSE;
   if (RENAME(csrc, cdst) == 0)
     return HTS_TRUE;
   /* Only a dst in the way is something the fallback can clear, and the CRT maps

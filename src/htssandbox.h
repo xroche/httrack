@@ -102,4 +102,12 @@ hts_sandbox_apply(const hts_sandbox_policy *p, hts_buf msg);
 /* Names the sandbox this thread applied, e.g. "Landlock ABI 6", or "". */
 const char *hts_sandbox_confined_by(void);
 
+#ifndef _WIN32
+/* Resolve path into real[PATH_MAX] as it will be once the crawl creates its
+   missing folders: through the links of its longest existing prefix, with "."
+   and ".." applied. HTS_FALSE when it cannot. */
+HTS_CHECK_RESULT hts_boolean hts_path_resolve_planned(const char *path,
+                                                      char *real);
+#endif
+
 #endif

@@ -229,13 +229,17 @@ stop or query the crawl. It writes one JSON command per line to FILE, and
 HTTrack answers each one in <tt>hts-events.jsonl</tt>. So <tt>--control</tt>
 turns on <tt>--events</tt>.</p>
 
-<p>FILE must be a plain file with one name. HTTrack refuses to run when it is a
-link, a FIFO or a folder, or has a second hard link. It also refuses a FILE
-that holds something other than commands: each line that is not blank must
-start with <tt>{</tt>. So a wrong name never empties a page or a cache. A name
-that HTTrack writes itself, such as <tt>hts-log.txt</tt> or a file in
-<tt>hts-cache</tt>, is refused too. The crawl never writes FILE, even when it
-would save a page under that name.</p>
+<p>FILE must be outside every folder the crawl writes. These are the
+<tt>-O</tt> mirror and log folders, the folder of a <tt>--warc-file</tt> path, and with
+<tt>-%i</tt> the folder above the mirror. Without <tt>-O</tt>, the mirror is
+the current folder, so put FILE elsewhere. Links in the folders count, and so
+does a name in another case. So the crawl can never write FILE.</p>
+
+<p>FILE must also be a plain file with one name. HTTrack refuses to run when
+it is a link, a FIFO or a folder, or has a second hard link. It also refuses a
+FILE that holds something other than commands: each line that is not blank
+must be a valid command. So a wrong name never empties a page, a log or a
+cache. A refused run leaves FILE as it was, and never creates it.</p>
 
 <p>The crawl starts paused. Once nothing can refuse the run, HTTrack creates or
 empties FILE, so a command left by an earlier run never acts. Then it writes a
@@ -246,8 +250,9 @@ changed, and at least once a second. Then it runs each complete line whose
 <tt>id</tt> it has not seen in this run. A line ends with a newline, so a line
 still being written waits. You can append each command, or overwrite FILE with
 one command at a time. Then wait for each reply before you write the next
-command, because a command overwritten before HTTrack reads it never runs. Blank lines are skipped. A line over 65,536 bytes is
-answered <tt>too_long</tt>.</p>
+command, because a command overwritten before HTTrack reads it never runs.
+Blank lines are skipped. A line over 65,536 bytes is answered
+<tt>too_long</tt>.</p>
 
 <p>Each <tt>id</tt> runs once in a run. Emptying FILE does not reset the ids,
 and HTTrack keeps every <tt>id</tt> of the run in memory. A line that gets an
@@ -284,8 +289,9 @@ reports only a pause from <tt>--control</tt> or the front end, not one from
 <tt>id</tt> and <tt>cmd</tt>. Then comes <tt>"ok":true</tt> and a
 <tt>result</tt>, or <tt>"ok":false</tt> and an <tt>error</tt> with a
 <tt>code</tt> and a <tt>message</tt>. A line whose <tt>id</tt> cannot be read
-gets one reply with a <tt>null</tt> <tt>id</tt>, and the same line again gets
-none. A <tt>too_long</tt> reply always has a <tt>null</tt> <tt>id</tt>. The
+gets one reply with a <tt>null</tt> <tt>id</tt>. The same line again gets
+none, so send a new line with an <tt>id</tt>.
+A <tt>too_long</tt> reply always has a <tt>null</tt> <tt>id</tt>. The
 codes are:</p>
 <ul>
 <li><tt>bad_json</tt>: the line is not strict JSON.</li>

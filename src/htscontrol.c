@@ -39,11 +39,13 @@ Please visit our Website: http://www.httrack.com
 #include "htsevents.h"
 #include "htslib.h"
 #include "htsmono.h"
+#include "htssandbox.h"
 
 #include <errno.h>
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -537,22 +539,49 @@ void hts_control_reply_error(const hts_control_request *req, String *fields) {
 #define O_CLOEXEC 0
 #endif
 
-/* Set key to "#" and the hash of line's bytes. Ids are kept as their JSON
-   text, which never starts with '#', so the two kinds of keys never meet. */
-static void line_hash_key(String *key, hts_span line) {
-  const coucal_hashkeys h = coucal_hash_data(line.p, line.len);
-  char hex[40];
+/* Id keys differ from line keys in this bit pattern, so the two never meet. */
+#define CONTROL_ID_KEY 0x9e3779b97f4a7c15ULL
 
-  snprintf(hex, sizeof(hex), "#%llx.%llx", (unsigned long long) h.hash1,
-           (unsigned long long) h.hash2);
-  StringCopy(*key, hex);
+/* The 64-bit key of the bytes of s. */
+static uint64_t seen_key(hts_span s) {
+  const coucal_hashkeys h = coucal_hash_data(s.p, s.len);
+
+  return ((uint64_t) h.hash1 << 32) ^ (uint64_t) h.hash2;
 }
 
-/* Mark key seen, and say whether it was new. */
-static hts_boolean reader_mark(hts_control_reader *r, const String *key) {
-  if (coucal_exists(r->seen, StringBuff(*key)))
-    return HTS_FALSE;
-  coucal_write(r->seen, StringBuff(*key), 1);
+/* Add key to r's seen set, and say whether it was new. Out of memory, a key
+   counts as new. */
+static hts_boolean reader_mark(hts_control_reader *r, uint64_t key) {
+  size_t i;
+
+  key = key != 0 ? key : 1; /* 0 marks a free slot */
+  if (r->seen_count >= r->seen_cap / 2) {
+    const size_t cap = r->seen_cap != 0 ? r->seen_cap * 2 : 64;
+    uint64_t *const slots = calloct(cap, sizeof(*slots));
+
+    if (slots == NULL && r->seen_count + 1 >= r->seen_cap)
+      return HTS_TRUE;
+    if (slots != NULL) {
+      for (i = 0; i < r->seen_cap; i++) {
+        size_t j;
+
+        if (r->seen[i] == 0)
+          continue;
+        for (j = r->seen[i] & (cap - 1); slots[j] != 0; j = (j + 1) & (cap - 1))
+          ;
+        slots[j] = r->seen[i];
+      }
+      freet(r->seen);
+      r->seen = slots;
+      r->seen_cap = cap;
+    }
+  }
+  for (i = key & (r->seen_cap - 1); r->seen[i] != 0;
+       i = (i + 1) & (r->seen_cap - 1))
+    if (r->seen[i] == key)
+      return HTS_FALSE;
+  r->seen[i] = key;
+  r->seen_count++;
   return HTS_TRUE;
 }
 
@@ -560,14 +589,10 @@ static hts_boolean reader_mark(hts_control_reader *r, const String *key) {
 static void reader_line(hts_control_reader *r, hts_span line,
                         hts_control_line_fn fn, void *arg) {
   hts_control_request req;
-  String key = STRING_EMPTY;
 
   /* the same bytes cannot run again: skip them before parsing */
-  line_hash_key(&key, line);
-  if (!reader_mark(r, &key)) {
-    StringFree(key);
+  if (!reader_mark(r, seen_key(line)))
     return;
-  }
   r->parses++;
   if (line.len > HTS_CONTROL_LINE_MAX) {
     memset(&req, 0, sizeof(req));
@@ -577,18 +602,16 @@ static void reader_line(hts_control_reader *r, hts_span line,
   } else {
     hts_control_parse(line, &req);
   }
-  if (StringNotEmpty(req.id))
-    StringCopyN(key, StringBuff(req.id), StringLength(req.id));
-  if (!StringNotEmpty(req.id) || reader_mark(r, &key))
+  if (!StringNotEmpty(req.id) ||
+      reader_mark(
+          r, seen_key(hts_span_at(StringBuff(req.id), StringLength(req.id))) ^
+                 CONTROL_ID_KEY))
     fn(arg, line, &req);
-  StringFree(key);
   hts_control_request_free(&req);
 }
 
 void hts_control_reader_feed(hts_control_reader *r, hts_span text,
                              hts_control_line_fn fn, void *arg) {
-  if (r->seen == NULL)
-    r->seen = coucal_new(0);
   for (;;) {
     const size_t nl = hts_span_find(text, '\n');
     hts_span line;
@@ -739,79 +762,62 @@ static hts_boolean control_read(int fd, char *buf, size_t cap, size_t *n) {
   return HTS_TRUE;
 }
 
-/* Does text look like a command file: every line that is not blank starts
-   with '{'? */
-static hts_boolean looks_like_commands(hts_span text) {
-  hts_boolean start = HTS_TRUE; /* at the start of a line, past its blanks */
-  size_t i;
+/* Is every line of text that is not blank a valid command? */
+static hts_boolean holds_only_commands(hts_span text) {
+  while (!hts_span_empty(text)) {
+    const size_t nl = hts_span_find(text, '\n');
+    hts_span line = hts_span_at(text.p, hts_min_size(nl, text.len));
+    hts_control_request req;
+    hts_boolean valid;
 
-  for (i = 0; i < text.len; i++) {
-    const char c = text.p[i];
-
-    if (c == '\n')
-      start = HTS_TRUE;
-    else if (start && c != ' ' && c != '\t' && c != '\r') {
-      if (c != '{')
-        return HTS_FALSE;
-      start = HTS_FALSE;
-    }
+    text = hts_span_skip(text, hts_min_size(nl + 1, text.len));
+    while (!hts_span_empty(line) &&
+           strchr(" \t\r", hts_span_last(line)) != NULL)
+      line.len--;
+    while (!hts_span_empty(line) && strchr(" \t", line.p[0]) != NULL)
+      line = hts_span_skip(line, 1);
+    if (hts_span_empty(line))
+      continue;
+    if (line.len > HTS_CONTROL_LINE_MAX)
+      return HTS_FALSE;
+    hts_control_parse(line, &req);
+    valid = req.error == HTS_CONTROL_OK;
+    hts_control_request_free(&req);
+    if (!valid)
+      return HTS_FALSE;
   }
   return HTS_TRUE;
 }
 
-/* Names the engine writes into the mirror or the log folder. */
-static const char *const engine_names[] = {
-    "hts-log.txt",          "hts-err.txt",        "hts-events.jsonl",
-    "hts-run.json",         "hts-manifest.jsonl", "hts-changes.json",
-    "hts-in_progress.lock", "hts-paused.lock",    "hts-ioinfo.txt",
-    "hts-debug.txt",        "hts-stats.txt",      "hts-track.txt"};
-
-/* Is path one of engine_names, or inside an hts-cache folder? */
-static hts_boolean engine_name(const char *path) {
-  const char *name = path;
-  const char *p;
-  size_t i;
-
-  for (p = path; *p != '\0'; p++) {
-    if (*p == '/' || *p == '\\') {
-      if ((size_t) (p - name) == strlen("hts-cache") &&
-          strncmp(name, "hts-cache", p - name) == 0)
-        return HTS_TRUE;
-      name = p + 1;
-    }
-  }
-  for (i = 0; i < sizeof(engine_names) / sizeof(engine_names[0]); i++)
-    if (strcmp(name, engine_names[i]) == 0)
-      return HTS_TRUE;
-  return HTS_FALSE;
-}
-
 static const char *const file_why[HTS_CONTROL_FILE_STATUS_COUNT] = {
-    "is usable", "cannot be created, opened or read",
-    "is not a plain file: a link, a FIFO, a folder, or a file with several "
-    "names",
-    "exists and is not a control file; remove it or pick another name",
-    "is a file the engine writes; pick another name"};
+    [HTS_CONTROL_FILE_OK] = "is usable",
+    [HTS_CONTROL_FILE_UNUSABLE] = "cannot be created, opened or read",
+    [HTS_CONTROL_FILE_NOT_PLAIN] = "is not a plain file: a link, a FIFO, a "
+                                   "folder, or a file with several names",
+    [HTS_CONTROL_FILE_FOREIGN] = "exists and holds something else than "
+                                 "commands; remove it or pick another name",
+    [HTS_CONTROL_FILE_IN_OUTPUT] = "is in a folder the crawl writes; pick a "
+                                   "file outside the -O and WARC folders"};
 
 const char *hts_control_file_why(hts_control_file_status status) {
   return file_why[status];
 }
 
 hts_control_file_status hts_control_file_prepare(const char *path,
-                                                 hts_boolean empty,
-                                                 hts_control_meta *meta) {
+                                                 hts_boolean start) {
   hts_control_meta m;
   hts_control_file_status status = HTS_CONTROL_FILE_OK;
   char *buf = NULL;
   size_t n = 0;
-  int fd;
+  const int fd = control_open(path, start, &m);
 
-  if (engine_name(path))
-    return HTS_CONTROL_FILE_ENGINE_NAME;
-  fd = control_open(path, HTS_TRUE, &m);
-  if (fd == -1)
+  if (fd == -1) {
+    /* the start creates a missing file in a folder that exists */
+    if (!start && errno == ENOENT && dir_exists(path))
+      return HTS_CONTROL_FILE_OK;
     return errno == EINVAL ? HTS_CONTROL_FILE_NOT_PLAIN
                            : HTS_CONTROL_FILE_UNUSABLE;
+  }
   /* another name would let a write through it change the commands */
   if (m.links != 1) {
     status = HTS_CONTROL_FILE_NOT_PLAIN;
@@ -820,22 +826,120 @@ hts_control_file_status hts_control_file_prepare(const char *path,
   } else if ((buf = malloct((size_t) m.size + 1)) == NULL ||
              !control_read(fd, buf, (size_t) m.size, &n)) {
     status = HTS_CONTROL_FILE_UNUSABLE;
-  } else if (!looks_like_commands(hts_span_at(buf, n))) {
+  } else if (!holds_only_commands(hts_span_at(buf, n))) {
     status = HTS_CONTROL_FILE_FOREIGN;
-  } else if (empty && m.size != 0) {
+  } else if (start && m.size != 0) {
 #ifdef _WIN32
     if (_chsize_s(fd, 0) != 0)
 #else
     if (ftruncate(fd, 0) != 0)
 #endif
       status = HTS_CONTROL_FILE_UNUSABLE;
-    m.size = 0;
   }
   freet(buf);
   control_close(fd);
-  if (meta != NULL)
-    *meta = m;
   return status;
+}
+
+/* Set out to path made absolute, through the links of its folder, with "."
+   and ".." applied and '/' as the separator. */
+static hts_boolean control_resolve(const char *path, String *out) {
+#ifdef _WIN32
+  wchar_t full[HTS_URLMAXSIZE * 2];
+  LPWSTR wpath = hts_pathToUCS2(path[0] != '\0' ? path : ".");
+  char *utf8 = NULL;
+  char *p;
+
+  if (wpath != NULL &&
+      _wfullpath(full, wpath, sizeof(full) / sizeof(full[0])) != NULL)
+    utf8 = hts_convertUCS2StringToUTF8(full, -1);
+  freet(wpath);
+  if (utf8 == NULL)
+    return HTS_FALSE;
+  for (p = utf8; *p != '\0'; p++)
+    if (*p == '\\')
+      *p = '/';
+  StringCopy(*out, utf8);
+  freet(utf8);
+  return HTS_TRUE;
+#else
+  char real[PATH_MAX];
+
+  if (!hts_path_resolve_planned(path[0] != '\0' ? path : ".", real))
+    return HTS_FALSE;
+  StringCopy(*out, real);
+  return HTS_TRUE;
+#endif
+}
+
+/* Is path, resolved, the folder root or below it? Case is ignored, as some
+   file systems do. */
+static hts_boolean control_inside(const String *path, const char *root) {
+  String r = STRING_EMPTY;
+  hts_boolean inside = HTS_FALSE;
+
+  if (control_resolve(root, &r)) {
+    size_t len = StringLength(r);
+
+    while (len > 0 && StringBuff(r)[len - 1] == '/')
+      len--;
+    inside = StringLength(*path) >= len &&
+             hts_strncasecmp(StringBuff(*path), StringBuff(r), len) == 0 &&
+             (StringBuff(*path)[len] == '/' || StringBuff(*path)[len] == '\0');
+  }
+  StringFree(r);
+  return inside;
+}
+
+/* Set folder to the folder part of path, ending with its separator, and
+   return the name after it. */
+static const char *control_split(const char *path, String *folder) {
+  const char *name = path;
+  const char *p;
+
+  for (p = path; *p != '\0'; p++)
+    if (*p == '/' || *p == '\\')
+      name = p + 1;
+  StringCopyN(*folder, path, (size_t) (name - path));
+  return name;
+}
+
+/* Is the command file of opt outside every folder its crawl writes? A path
+   that cannot be resolved is not. */
+static hts_boolean control_outside_output(const httrackp *opt) {
+  const char *const warc = StringBuff(opt->warc_file);
+  String folder = STRING_EMPTY, path = STRING_EMPTY, top = STRING_EMPTY;
+  const char *const name =
+      control_split(StringBuff(opt->control_file), &folder);
+  hts_boolean outside = HTS_FALSE;
+
+  if (control_resolve(StringBuff(folder), &path)) {
+    if (StringBuff(path)[StringLength(path) - 1] != '/')
+      StringAddchar(path, '/');
+    StringCat(path, name);
+    /* the top index goes in the folder above the mirror */
+    StringCopy(top, StringNotEmpty(opt->path_html) ? StringBuff(opt->path_html)
+                                                   : ".");
+    StringCat(top, "/..");
+    /* a WARC name with no folder lands in the mirror */
+    (void) control_split(warc, &folder);
+    outside =
+        !control_inside(&path, StringBuff(opt->path_html)) &&
+        !control_inside(&path, StringBuff(opt->path_log)) &&
+        !(opt->dir_topindex && control_inside(&path, StringBuff(top))) &&
+        !(StringNotEmpty(folder) && control_inside(&path, StringBuff(folder)));
+  }
+  StringFree(folder);
+  StringFree(path);
+  StringFree(top);
+  return outside;
+}
+
+hts_control_file_status hts_control_file_check(const httrackp *opt,
+                                               hts_boolean start) {
+  return control_outside_output(opt)
+             ? hts_control_file_prepare(StringBuff(opt->control_file), start)
+             : HTS_CONTROL_FILE_IN_OUTPUT;
 }
 
 /* r just saw a file over HTS_CONTROL_FILE_MAX: TOO_BIG the first time. */
@@ -905,8 +1009,7 @@ hts_control_poll_result hts_control_reader_poll(hts_control_reader *r,
 }
 
 void hts_control_reader_free(hts_control_reader *r) {
-  if (r->seen != NULL)
-    coucal_delete(&r->seen);
+  freet(r->seen);
   memset(r, 0, sizeof(*r));
 }
 
@@ -916,10 +1019,6 @@ void hts_control_reader_free(hts_control_reader *r) {
 
 typedef struct hts_control {
   httrackp *opt;
-  struct hts_control *next; /* in guarded */
-  hts_control_meta file;    /* what identifies the command file */
-  hts_control_meta folder;  /* and the folder holding its name */
-  String name;              /* that name, without the folder */
   hts_control_reader reader;
   hts_control_idle idle;
   hts_mono next_tick;
@@ -929,117 +1028,6 @@ typedef struct hts_control {
   int queued;
   int in_flight;
 } hts_control;
-
-/* The running channels, whose files no crawl may write. */
-static htsmutex guarded_lock = HTSMUTEX_INIT;
-static hts_control *guarded;
-static volatile int guarded_count;
-
-static void guard_add(hts_control *st) {
-  hts_mutexlock(&guarded_lock);
-  st->next = guarded;
-  guarded = st;
-  hts_store_release_int(&guarded_count, guarded_count + 1);
-  hts_mutexrelease(&guarded_lock);
-}
-
-static void guard_remove(hts_control *st) {
-  hts_control **p;
-
-  hts_mutexlock(&guarded_lock);
-  for (p = &guarded; *p != NULL; p = &(*p)->next) {
-    if (*p == st) {
-      *p = st->next;
-      hts_store_release_int(&guarded_count, guarded_count - 1);
-      break;
-    }
-  }
-  hts_mutexrelease(&guarded_lock);
-}
-
-/* Fill m with the identity of the file fname names, following links. */
-static hts_boolean path_identity(const char *fname, hts_control_meta *m) {
-#ifdef _WIN32
-  LPWSTR wpath = hts_pathToUCS2(fname);
-  HANDLE h;
-  DWORD attributes;
-  hts_boolean ok;
-
-  if (wpath == NULL)
-    return HTS_FALSE;
-  h = CreateFileW(wpath, 0,
-                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
-                  OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
-  freet(wpath);
-  if (h == INVALID_HANDLE_VALUE)
-    return HTS_FALSE;
-  ok = handle_meta(h, m, &attributes);
-  CloseHandle(h);
-  return ok;
-#else
-  struct stat st;
-
-  if (stat(fname, &st) != 0)
-    return HTS_FALSE;
-  m->device = (uint64_t) st.st_dev;
-  m->node = (uint64_t) st.st_ino;
-  return HTS_TRUE;
-#endif
-}
-
-/* Point *name past the folder of path, and set folder to that folder. */
-static void path_split(const char *path, String *folder, const char **name) {
-  const char *p;
-
-  *name = path;
-  for (p = path; *p != '\0'; p++)
-    if (*p == '/' || *p == '\\')
-      *name = p + 1;
-  if (*name == path)
-    StringCopy(*folder, ".");
-  else
-    StringCopyN(*folder, path, (size_t) (*name - path));
-}
-
-static hts_boolean same_node(const hts_control_meta *a,
-                             const hts_control_meta *b) {
-  return a->device == b->device && a->node == b->node;
-}
-
-hts_boolean hts_control_guards(const char *fname) {
-  hts_control_meta m, folder;
-  hts_boolean is_file, has_folder;
-  const char *name;
-  String dir = STRING_EMPTY;
-  const hts_control *st;
-
-  if (hts_load_acquire_int(&guarded_count) == 0)
-    return HTS_FALSE;
-  memset(&m, 0, sizeof(m));
-  memset(&folder, 0, sizeof(folder));
-  /* the file, and a missing file's name, which a new file would take */
-  is_file = path_identity(fname, &m);
-  path_split(fname, &dir, &name);
-  has_folder = path_identity(StringBuff(dir), &folder);
-  StringFree(dir);
-  hts_mutexlock(&guarded_lock);
-  for (st = guarded; st != NULL; st = st->next) {
-    if ((is_file && same_node(&st->file, &m)) ||
-        (has_folder && same_node(&st->folder, &folder) &&
-         hts_streq_ci(StringBuff(st->name), name))) {
-      /* under the lock, which keeps st->opt alive */
-      hts_log_print(st->opt, LOG_WARNING,
-                    "control: not writing %s, which is the command file",
-                    fname);
-      break;
-    }
-  }
-  hts_mutexrelease(&guarded_lock);
-  if (st == NULL)
-    return HTS_FALSE;
-  errno = EACCES;
-  return HTS_TRUE;
-}
 
 void hts_control_idle_command(hts_control_idle *c, hts_mono now) {
   c->since = now;
@@ -1150,32 +1138,20 @@ hts_boolean hts_control_start(httrackp *opt) {
   if (StringLength(opt->control_file) == 0)
     return HTS_TRUE;
   hts_control_end(opt);
-  st = calloct(1, sizeof(*st));
   /* a command left from an earlier run must not act on this one */
-  status = hts_control_file_prepare(path, HTS_TRUE, &st->file);
+  status = hts_control_file_check(opt, HTS_TRUE);
   if (status != HTS_CONTROL_FILE_OK) {
     hts_log_print(opt, LOG_ERROR, "control: %s %s", path,
                   hts_control_file_why(status));
-    freet(st);
     return HTS_FALSE;
   }
-  {
-    String folder = STRING_EMPTY;
-    const char *name;
-
-    path_split(path, &folder, &name);
-    StringCopy(st->name, name);
-    if (!path_identity(StringBuff(folder), &st->folder))
-      memset(&st->folder, 0, sizeof(st->folder));
-    StringFree(folder);
-  }
+  st = calloct(1, sizeof(*st));
   st->opt = opt;
   st->events_was = opt->events;
   /* the CLI already set it, a library caller may not have */
   opt->events = HTS_TRUE;
   st->next_tick = st->idle.since = hts_mono_now();
   opt->control_state = st;
-  guard_add(st);
   /* the agent sets up the crawl before its first request */
   hts_setpause(opt, 1);
   st->paused_by_us = st->idle.paused = HTS_TRUE;
@@ -1249,12 +1225,10 @@ void hts_control_end(httrackp *opt) {
   if (opt == NULL || opt->control_state == NULL)
     return;
   st = (hts_control *) opt->control_state;
-  guard_remove(st);
   opt->events = st->events_was;
   if (st->paused_by_us)
     hts_setpause(opt, 0);
   hts_control_reader_free(&st->reader);
-  StringFree(st->name);
   freet(st);
   opt->control_state = NULL;
 }

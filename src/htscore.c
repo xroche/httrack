@@ -3279,8 +3279,7 @@ static int structcheck_impl(const char *path, hts_boolean utf8) {
         /* Regular file in place: move it and create directory */
         if (S_ISREG(mode)) {
           /* the path-length guard above does not bound this */
-          if (!structcheck_aside(HTS_BUF(tmpbuf), file, utf8) ||
-              hts_control_guards(file))
+          if (!structcheck_aside(HTS_BUF(tmpbuf), file, utf8))
             return -1;
           if ((utf8 ? RENAME(file, tmpbuf) : rename(file, tmpbuf)) != 0) {
             return -1;
@@ -3365,8 +3364,6 @@ FILE *filecreate(filenote_strc * strc, const char *s) {
     filenote(strc, s, NULL);
   }
   fconv(fname, sizeof(fname), s);
-  if (hts_control_guards(fname))
-    return NULL;
 
   /* Try to open the file */
   fp = FOPEN(fname, "wb");
@@ -3399,8 +3396,6 @@ FILE *fileappend(filenote_strc * strc, const char *s) {
 
   filenote(strc, s, NULL);
   fconv(fname, sizeof(fname), s);
-  if (hts_control_guards(fname))
-    return NULL;
   fp = FOPEN(fname, "ab");
 
 #ifndef _WIN32

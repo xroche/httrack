@@ -1670,6 +1670,22 @@ static hts_boolean hts_escape_start_logins(char **url, size_t *url_sz) {
 }
 
 /* The caller frees x_cmd and *url, the start URLs, on every return. */
+/* hts_control_file_check() on --control, if any, with start. HTS_FALSE says
+   why in the error message. */
+static hts_boolean control_file_usable(httrackp *opt, hts_boolean start) {
+  hts_control_file_status status;
+
+  if (StringLength(opt->control_file) == 0)
+    return HTS_TRUE;
+  status = hts_control_file_check(opt, start);
+  if (status == HTS_CONTROL_FILE_OK)
+    return HTS_TRUE;
+  hts_buf_printf_clip(HTS_BUF(opt->state._hts_errmsg), "--control: %s %s",
+                      StringBuff(opt->control_file),
+                      hts_control_file_why(status));
+  return HTS_FALSE;
+}
+
 static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                         char **url) {
   int argv_url = -1;          // 0: use the cache and doit.log
@@ -3772,18 +3788,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
   io_flush;
 
   /* Refuse before writing anything: the reconcile below changes the cache.
-     The crawl empties the file once nothing can refuse the run any more. */
-  if (StringNotEmpty(opt->control_file)) {
-    const hts_control_file_status status = hts_control_file_prepare(
-        StringBuff(opt->control_file), HTS_FALSE, NULL);
-
-    if (status != HTS_CONTROL_FILE_OK) {
-      hts_buf_printf_clip(HTS_BUF(opt->state._hts_errmsg), "--control: %s %s",
-                          StringBuff(opt->control_file),
-                          hts_control_file_why(status));
-      return -1;
-    }
-  }
+     The command file is created or emptied once the sandbox plan accepts the
+     run, so that the sandbox can grant it. */
+  if (!control_file_usable(opt, HTS_FALSE))
+    return -1;
   hts_sandbox_policy sandbox;
   char BIGSTK sandbox_msg[HTS_URLMAXSIZE * 2];
   sandbox_plan plan;
@@ -3794,6 +3802,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     hts_sandbox_free(&sandbox);
     hts_buf_printf_clip(HTS_BUF(opt->state._hts_errmsg),
                         "cannot confine the crawl: %s", sandbox_msg);
+    return -1;
+  }
+  if (!control_file_usable(opt, HTS_TRUE)) {
+    hts_sandbox_free(&sandbox);
     return -1;
   }
   /* a run refused from here on leaves no record, not the previous one */

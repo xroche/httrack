@@ -1025,16 +1025,13 @@ static int st_checkargvparity(httrackp *opt, int argc, char **argv) {
          cls != HTS_OPT_PARAMN) ||
         shrt[0] != '-' || shrt[1] == '#' || strcmp(shrt, "--catchurl") == 0 ||
         strcmp(shrt, "-%L") == 0 || strcmp(shrt, "-%S") == 0 ||
-        strcmp(shrt, "-%W") == 0)
+        strcmp(shrt, "-%W") == 0 || strcmp(shrt, "-@C") == 0)
       continue;
     assertf(slprintfbuff(lng, sizeof(lng), "--%s", hts_optalias[n][0]));
     for (form = 0; form < 2; form++) {
       for (v = 0; v < (int) (sizeof(values) / sizeof(values[0])); v++) {
         hts_live_result parsed, got = HTS_LIVE_OK;
 
-        /* -@C creates the file it names, and a 300-byte name is too long */
-        if (strcmp(shrt, "-@C") == 0 && values[v] == long300)
-          continue;
         words[0] = form == 0 ? shrt : lng;
         words[1] = values[v];
         bad = -9;
@@ -1271,9 +1268,9 @@ static int st_checkoptsweep(httrackp *opt, int argc, char **argv) {
                                                       hts_optalias[row][1];
     const hts_optclass cls = optclass_of(row);
     const hts_boolean next = cls == HTS_OPT_PARAM1 || cls == HTS_OPT_PARAM0;
-    const hts_boolean opens = strcmp(shrt, "-%L") == 0 ||
-                              strcmp(shrt, "-%S") == 0 ||
-                              strcmp(shrt, "-%W") == 0;
+    const hts_boolean opens =
+        strcmp(shrt, "-%L") == 0 || strcmp(shrt, "-%S") == 0 ||
+        strcmp(shrt, "-%W") == 0 || strcmp(shrt, "-@C") == 0;
     /* --allow and --deny glue their value into a + or - filter */
     const hts_boolean filter = strcmp(shrt, "+") == 0 || strcmp(shrt, "-") == 0;
     const char *good;

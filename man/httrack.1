@@ -325,7 +325,7 @@ write hts\-manifest.jsonl, one JSON line per fetched file: URL, local path, stat
 .IP \-@E
 write hts\-events.jsonl, one JSON line per refused URL with the reason, then a summary of the refusals (\-\-events[=0])
 .IP \-@C
-read JSON commands from a file (pause, resume, stop, status), each line once by its id, and answer them in hts\-events.jsonl, so it turns on \-\-events. The crawl starts paused (\-\-control agent.jsonl) (\-\-control <param>)
+read JSON commands from a file outside the \-O folders (pause, resume, stop, status), each line once by its id, and answer them in hts\-events.jsonl, so it turns on \-\-events. The crawl starts paused (\-\-control /tmp/agent.jsonl) (\-\-control <param>)
 .IP \-@IN
 with \-\-control, stop when paused with no command for N seconds (0=never, default 600). A run stopped before any file fails (\-\-control\-idle[=N])
 .IP \-@X
@@ -747,13 +747,20 @@ stop or query the crawl. The engine answers each one in
 .IR hts\-events.jsonl ,
 so the option turns on
 .IR \-\-events .
-The file must be a plain file with one name, holding only lines that start
-with {, and the engine never writes it. A link, a FIFO, a folder, a second
-hard link or any other content is refused and left as it was.
+The file must be outside the folders the crawl writes: the
+.I \-O
+folders, the folder of
+.IR \-\-warc\-file ,
+and with
+.I \-%i
+the folder above the mirror. It must be a plain file with one name, holding
+only valid commands. A link, a FIFO, a folder, a second hard link or any other
+content is refused and left as it was.
 The crawl starts paused, and the engine empties the file, so a command left
 there before never runs. The engine reads the file again when it changes, and
 at least once a second. It runs each complete line whose id it has not seen in
-this run, even after the file was emptied. So a program can append its
+this run, even after the file was emptied. A line with no usable id is answered
+once per run, so resend it with an id. So a program can append its
 commands, or overwrite the file with one command at a time, waiting for each
 reply. A file over 1 MiB runs nothing until it is emptied.
 A crawl left paused with no command for

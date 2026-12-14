@@ -124,13 +124,15 @@ static hts_boolean st_replace(const char *file, const char *text) {
    fill:N (N x bytes), nul (a NUL byte), trunc:N (keep N bytes), replace:TEXT
    (another file holding TEXT), unlink, mtime:T (set it to T seconds after
    1970), stamp:T.N (T seconds and N ns, in hts_file_mtime() units), age:S
-   (set it to S seconds ago), fifo (a FIFO in its place, POSIX
+   (S seconds before the self-test started), fifo (a FIFO in its place, POSIX
    only), reset (create or empty the file, and forget every id), wait:MS
    (move the reader's clock), poll, stats (print the reader's counts). */
 static int st_control_file(httrackp *opt, int argc, char **argv) {
   hts_control_reader r;
   const char *file;
   TStamp now_ms = 0;
+  /* one clock for every age:, so two ages that are equal give one mtime */
+  const time_t started = time(NULL);
   int i;
 
   (void) opt;
@@ -185,7 +187,7 @@ static int st_control_file(httrackp *opt, int argc, char **argv) {
     } else if (strncmp(op, "age:", 4) == 0) {
       STRUCT_UTIMBUF times;
 
-      times.actime = times.modtime = time(NULL) - (time_t) atol(arg);
+      times.actime = times.modtime = started - (time_t) atol(arg);
       ok = UTIME(file, &times) == 0;
     } else if (strncmp(op, "wait:", 5) == 0) {
       now_ms += (TStamp) atol(arg);
@@ -200,7 +202,7 @@ static int st_control_file(httrackp *opt, int argc, char **argv) {
 #endif
     } else if (strcmp(op, "reset") == 0) {
       const hts_control_file_status status =
-          hts_control_file_prepare(file, HTS_TRUE, NULL);
+          hts_control_file_prepare(file, HTS_TRUE);
 
       hts_control_reader_free(&r);
       if (status != HTS_CONTROL_FILE_OK)
@@ -271,10 +273,11 @@ static int st_control_idle(httrackp *opt, int argc, char **argv) {
 #define ST_TICK_WAIT_MS 110
 
 /* -#test=control-channel <dir> <op>...: drive --control on a fresh opt, its
-   file dir/ctl.jsonl and its events in dir. Ops: idle:N (--control-idle), fifo
+   file dir/ctl.jsonl and its events in dir/out. Ops: idle:N (--control-idle),
+   out:SUB (-O dir/SUB), fifo
    (a FIFO as the file, POSIX only), start, send:LINE (append LINE), tick:Q:F
-   (the next tick, with Q queued links and F in flight), unlink, guard:NAME (is
-   dir/NAME kept from the crawl's writes), sleep:MS, end. */
+   (the next tick, with Q queued links and F in flight), unlink, sleep:MS, end.
+ */
 static int st_control_channel(httrackp *opt, int argc, char **argv) {
   httrackp *const o = hts_create_opt();
   int ret = 0;
@@ -288,6 +291,8 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
   }
   hts_log_off(o);
   StringCopy(o->path_log, argv[0]);
+  StringCat(o->path_log, "/out");
+  StringCopy(o->path_html, StringBuff(o->path_log));
   StringCopy(o->control_file, argv[0]);
   StringCat(o->control_file, "/ctl.jsonl");
   for (i = 1; i < argc && ret == 0; i++) {
@@ -297,6 +302,11 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
 
     if (strncmp(op, "idle:", 5) == 0) {
       o->control_idle = atoi(arg);
+    } else if (strncmp(op, "out:", 4) == 0) {
+      StringCopy(o->path_html, argv[0]);
+      StringCat(o->path_html, "/");
+      StringCat(o->path_html, arg);
+      StringCopy(o->path_log, StringBuff(o->path_html));
     } else if (strcmp(op, "fifo") == 0) {
 #ifdef _WIN32
       ret = 1;
@@ -320,15 +330,6 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
       printf("stop=%d\n", hts_load_acquire_int(&o->state.stop));
     } else if (strcmp(op, "unlink") == 0) {
       ret = UNLINK(file) == 0 ? 0 : 1;
-    } else if (strncmp(op, "guard:", 6) == 0) {
-      String name = STRING_EMPTY;
-
-      StringCopy(name, argv[0]);
-      StringCat(name, "/");
-      StringCat(name, arg);
-      printf("guards %s=%d\n", arg,
-             hts_control_guards(StringBuff(name)) ? 1 : 0);
-      StringFree(name);
     } else if (strncmp(op, "sleep:", 6) == 0) {
       Sleep(atoi(arg));
     } else if (strcmp(op, "end") == 0) {

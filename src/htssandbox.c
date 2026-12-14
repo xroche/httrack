@@ -96,54 +96,13 @@ void hts_sandbox_free(hts_sandbox_policy *p) {
   TypedArrayFree(p->rules);
 }
 
-#if defined(HTS_SANDBOX_LANDLOCK) || defined(HTS_SANDBOX_PLEDGE)
-/* Is path the same file as st? */
-static hts_boolean same_file(const char *path, const struct stat *st) {
-  struct stat other;
-
-  return stat(path, &other) == 0 && other.st_dev == st->st_dev &&
-                 other.st_ino == st->st_ino
-             ? HTS_TRUE
-             : HTS_FALSE;
-}
-
-/* Is st the folder dir, which this walk truncates, or a folder above it
-   other than the root? */
-static hts_boolean holds_dir(char *dir, const struct stat *st) {
-  char *slash;
-
-  for (;;) {
-    if (same_file(dir, st))
-      return HTS_TRUE;
-    if ((slash = strrchr(dir, '/')) == NULL || slash == dir)
-      return HTS_FALSE;
-    *slash = '\0';
-  }
-}
-
-/* Is st the folder home, or a folder above it other than the root? Both the
-   path as written and the one its links lead to count. */
-static hts_boolean holds_home(const char *home, const struct stat *st) {
-  char dir[PATH_MAX];
-  const size_t len = home != NULL ? strlen(home) : 0;
-
-  if (len == 0 || len >= sizeof(dir))
-    return HTS_FALSE;
-  memcpy(dir, home, len + 1);
-  return holds_dir(dir, st) ||
-                 (realpath(home, dir) != NULL && holds_dir(dir, st))
-             ? HTS_TRUE
-             : HTS_FALSE;
-}
-
+#ifndef _WIN32
 /* Does err say the path is missing or unreachable, so the policy skips it? */
 static hts_boolean errno_is_absent(int err) {
   return err == ENOENT || err == ENOTDIR || err == EACCES || err == ELOOP;
 }
 
-/* Resolves path into real[PATH_MAX] as it will be once the crawl creates its
-   missing folders. Returns HTS_FALSE when it cannot. */
-static hts_boolean resolve_planned(const char *path, char *real) {
+hts_boolean hts_path_resolve_planned(const char *path, char *real) {
   char head[PATH_MAX];
   const char *rest;
   const size_t len = strlen(path);
@@ -206,11 +165,53 @@ static hts_boolean resolve_planned(const char *path, char *real) {
   return HTS_TRUE;
 }
 
+#endif
+
+#if defined(HTS_SANDBOX_LANDLOCK) || defined(HTS_SANDBOX_PLEDGE)
+/* Is path the same file as st? */
+static hts_boolean same_file(const char *path, const struct stat *st) {
+  struct stat other;
+
+  return stat(path, &other) == 0 && other.st_dev == st->st_dev &&
+                 other.st_ino == st->st_ino
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
+/* Is st the folder dir, which this walk truncates, or a folder above it
+   other than the root? */
+static hts_boolean holds_dir(char *dir, const struct stat *st) {
+  char *slash;
+
+  for (;;) {
+    if (same_file(dir, st))
+      return HTS_TRUE;
+    if ((slash = strrchr(dir, '/')) == NULL || slash == dir)
+      return HTS_FALSE;
+    *slash = '\0';
+  }
+}
+
+/* Is st the folder home, or a folder above it other than the root? Both the
+   path as written and the one its links lead to count. */
+static hts_boolean holds_home(const char *home, const struct stat *st) {
+  char dir[PATH_MAX];
+  const size_t len = home != NULL ? strlen(home) : 0;
+
+  if (len == 0 || len >= sizeof(dir))
+    return HTS_FALSE;
+  memcpy(dir, home, len + 1);
+  return holds_dir(dir, st) ||
+                 (realpath(home, dir) != NULL && holds_dir(dir, st))
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
 /* Can path be resolved, as an open() at apply time needs? */
 static hts_boolean path_resolves(const char *path) {
   char real[PATH_MAX];
 
-  return resolve_planned(path, real);
+  return hts_path_resolve_planned(path, real);
 }
 
 /* Is path the root folder, or a folder holding the home folder? A path that
@@ -220,7 +221,7 @@ static hts_boolean holds_root_or_home(const char *path) {
   char real[PATH_MAX];
   struct stat st;
 
-  if (!resolve_planned(path, real))
+  if (!hts_path_resolve_planned(path, real))
     return HTS_TRUE;
   if (stat(real, &st) != 0)
     return HTS_FALSE;
