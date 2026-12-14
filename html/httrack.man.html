@@ -2731,25 +2731,28 @@ to this file, one per line, to pause, resume, stop or query
 the crawl. The engine answers each one in
 <i>hts-events.jsonl</i>, so the option turns on
 <i>--events</i>. The file must be outside the folders the
-crawl writes: the <i>-O</i> folders, the folder of
+crawl writes: the <i>-O</i> folders and the folders that
+links right inside them lead to, the folder of
 <i>--warc-file</i>, and with <i>-%i</i> the folder above the
-mirror. It must be a plain file with one name, holding only
-valid commands. A link, a FIFO, a folder, a second hard link
-or any other content is refused and left as it was. The
-crawl starts paused, and the engine empties the file, so a
-command left there before never runs. The engine reads the
-file again when it changes, and at least once a second. It
-runs each complete line whose id it has not seen in this
-run, even after the file was emptied. A line with no usable
-id is answered once per run, so resend it with an id. So a
-program can append its commands, or overwrite the file with
-one command at a time, waiting for each reply. A file over 1
-MiB runs nothing until it is emptied. A crawl left paused
-with no command for <i>--control-idle</i> seconds stops and
-keeps its cache. If no file was saved yet, the run fails.
-The <i>paused</i> field of a status reply does not see a
-pause from <i>hts-stop.lock</i>. The commands and replies
-are described in <i>output.html</i>.</p>
+mirror. Folders are compared by identity, not by name. It
+must not be the <i>--cookies-file</i> jar or a debug file.
+It must be a plain file with one name, holding only valid
+commands. A link, a FIFO, a folder, a second hard link or
+any other content is refused and left as it was. The crawl
+starts paused, and the engine empties the file, so a command
+left there before never runs. The engine reads the file
+again when it changes, and at least once a second. It runs
+each complete line whose id it has not seen in this run,
+even after the file was emptied. A line with no usable id is
+answered once per run, so resend it with an id. So a program
+can append its commands, or overwrite the file with one
+command at a time, waiting for each reply. A file over 1 MiB
+runs nothing until it is emptied. A crawl left paused with
+no command for <i>--control-idle</i> seconds stops and keeps
+its cache. If no file was saved yet, the run fails. The
+<i>paused</i> field of a status reply does not see a pause
+from <i>hts-stop.lock</i>. The commands and replies are
+described in <i>output.html</i>.</p>
 
 <h2>ENVIRONMENT
 <a name="ENVIRONMENT"></a>

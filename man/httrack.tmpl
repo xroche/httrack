@@ -208,11 +208,14 @@ so the option turns on
 .IR \-\-events .
 The file must be outside the folders the crawl writes: the
 .I \-O
-folders, the folder of
+folders and the folders that links right inside them lead to, the folder of
 .IR \-\-warc\-file ,
 and with
 .I \-%i
-the folder above the mirror. It must be a plain file with one name, holding
+the folder above the mirror. Folders are compared by identity, not by name.
+It must not be the
+.I \-\-cookies\-file
+jar or a debug file. It must be a plain file with one name, holding
 only valid commands. A link, a FIFO, a folder, a second hard link or any other
 content is refused and left as it was.
 The crawl starts paused, and the engine empties the file, so a command left

@@ -202,7 +202,7 @@ static int st_control_file(httrackp *opt, int argc, char **argv) {
 #endif
     } else if (strcmp(op, "reset") == 0) {
       const hts_control_file_status status =
-          hts_control_file_prepare(file, HTS_TRUE);
+          hts_control_file_prepare(file, HTS_TRUE, NULL);
 
       hts_control_reader_free(&r);
       if (status != HTS_CONTROL_FILE_OK)
@@ -274,10 +274,10 @@ static int st_control_idle(httrackp *opt, int argc, char **argv) {
 
 /* -#test=control-channel <dir> <op>...: drive --control on a fresh opt, its
    file dir/ctl.jsonl and its events in dir/out. Ops: idle:N (--control-idle),
-   out:SUB (-O dir/SUB), fifo
-   (a FIFO as the file, POSIX only), start, send:LINE (append LINE), tick:Q:F
-   (the next tick, with Q queued links and F in flight), unlink, sleep:MS, end.
- */
+   out:SUB (-O dir/SUB), fifo (a FIFO as the file, POSIX only), prepare (as
+   the CLI does before its sandbox), readonly (chmod 0400), exists (print
+   whether the file exists), start, send:LINE (append LINE), tick:Q:F (the
+   next tick, with Q queued links and F in flight), unlink, sleep:MS, end. */
 static int st_control_channel(httrackp *opt, int argc, char **argv) {
   httrackp *const o = hts_create_opt();
   int ret = 0;
@@ -313,6 +313,18 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
 #else
       ret = mkfifo(file, 0600) == 0 ? 0 : 1;
 #endif
+    } else if (strcmp(op, "prepare") == 0) {
+      const hts_control_file_status status = hts_control_prepare(o);
+
+      printf("prepare: %s\n", hts_control_file_why(status));
+    } else if (strcmp(op, "readonly") == 0) {
+#ifdef _WIN32
+      ret = 1;
+#else
+      ret = chmod(file, 0400) == 0 ? 0 : 1;
+#endif
+    } else if (strcmp(op, "exists") == 0) {
+      printf("exists=%d\n", fexist_utf8(file) ? 1 : 0);
     } else if (strcmp(op, "start") == 0) {
       if (hts_control_start(o))
         printf("started events=%d paused=%d idle=%d\n", o->events ? 1 : 0,

@@ -97,6 +97,7 @@ typedef struct hts_control_meta {
   uint64_t device;
   uint64_t node;
   unsigned long links;
+  hts_boolean created; /* the open made the file */
 } hts_control_meta;
 
 /* Reads the whole command file when it may have changed, and at least every
@@ -130,25 +131,29 @@ void hts_control_reader_feed(hts_control_reader *r, hts_span text,
 
 typedef enum hts_control_file_status {
   HTS_CONTROL_FILE_OK,
-  HTS_CONTROL_FILE_UNUSABLE,  /* cannot be created, opened or read */
-  HTS_CONTROL_FILE_NOT_PLAIN, /* a link, a FIFO, a folder, or several names */
-  HTS_CONTROL_FILE_FOREIGN,   /* holds something else than commands */
-  HTS_CONTROL_FILE_IN_OUTPUT, /* in a folder the crawl writes */
+  HTS_CONTROL_FILE_UNUSABLE,   /* cannot be created, opened or read */
+  HTS_CONTROL_FILE_NOT_PLAIN,  /* a link, a FIFO, a folder, or several names */
+  HTS_CONTROL_FILE_FOREIGN,    /* holds something else than commands */
+  HTS_CONTROL_FILE_IN_OUTPUT,  /* in a folder the crawl writes */
+  HTS_CONTROL_FILE_CRAWL_FILE, /* the cookie jar or a debug file */
   HTS_CONTROL_FILE_STATUS_COUNT
 } hts_control_file_status;
 
 /* Check that path can be the command file: missing in a folder that exists,
    or a plain file with one name whose lines that are not blank are all valid
    commands. With start, create it when missing and empty it, through the same
-   open file. */
-HTS_CHECK_RESULT hts_control_file_status
-hts_control_file_prepare(const char *path, hts_boolean start);
+   open file. *created, if not NULL, says whether this call made the file; a
+   file it made and then refused is removed. */
+HTS_CHECK_RESULT hts_control_file_status hts_control_file_prepare(
+    const char *path, hts_boolean start, hts_boolean *created);
 
 /* hts_control_file_prepare() on the command file of opt, which must first be
-   outside every folder the crawl writes: the -O folders, the folder above the
-   mirror with the top index, and the folder of a WARC path. */
-HTS_CHECK_RESULT hts_control_file_status
-hts_control_file_check(const httrackp *opt, hts_boolean start);
+   neither the --cookies-file jar nor a debug file, and be outside every folder
+   the crawl writes: the -O folders and the folders the links right inside them
+   lead to, the folder above the mirror with the top index, and the folder of a
+   WARC path. */
+HTS_CHECK_RESULT hts_control_file_status hts_control_file_check(
+    const httrackp *opt, hts_boolean start, hts_boolean *created);
 
 /* Why status refuses a file, as the end of a sentence naming it. */
 const char *hts_control_file_why(hts_control_file_status status);
@@ -184,9 +189,15 @@ HTS_CHECK_RESULT hts_boolean hts_control_idle_tick(hts_control_idle *c,
                                                    hts_boolean paused,
                                                    hts_mono now, int seconds);
 
-/* Open --control at the start of a mirror: empty the file, pause the crawl and
-   write control_ready. HTS_TRUE without --control. HTS_FALSE, logged,
-   when the file cannot be read. Crawl thread only. */
+/* Create or empty the command file of opt before a sandbox applies, so that
+   the sandbox grants it for reading only, and hts_control_start() reads it as
+   it is. A file made here is removed if the crawl never starts. */
+HTS_CHECK_RESULT hts_control_file_status hts_control_prepare(httrackp *opt);
+
+/* Open --control at the start of a mirror: empty the file unless
+   hts_control_prepare() did, pause the crawl and write control_ready.
+   HTS_TRUE without --control. HTS_FALSE, logged, when the file cannot be read.
+   Crawl thread only. */
 HTS_CHECK_RESULT hts_boolean hts_control_start(httrackp *opt);
 
 /* Read and run the new commands, at most every 100 ms. queued and in_flight
@@ -194,7 +205,8 @@ HTS_CHECK_RESULT hts_boolean hts_control_start(httrackp *opt);
 void hts_control_tick(httrackp *opt, int queued, int in_flight);
 
 /* Close --control, free its state, and undo the --events and the pause it
-   turned on. Safe to call twice. */
+   turned on. Remove the file if this run made it and never started. Safe to
+   call twice. */
 void hts_control_end(httrackp *opt);
 
 #ifdef __cplusplus

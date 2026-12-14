@@ -225,28 +225,21 @@ static hts_boolean sandbox_grant_dir_of(hts_sandbox_policy *p, const char *file,
   return sandbox_grant(p, dir, access, msg);
 }
 
+#ifndef _WIN32
+static void sandbox_grant_link(void *arg, const char *path,
+                               const struct stat *target) {
+  (void) target;
+  (void) !hts_sandbox_allow((hts_sandbox_policy *) arg, path,
+                            HTS_SANDBOX_WRITE);
+}
+#endif
+
 /* Grants the folders that symbolic links right inside folder point to, so a
    host folder moved to another disk stays writable. A target that is the
    root or holds the home folder is left out, so saving through it fails. */
 static void sandbox_grant_links(hts_sandbox_policy *p, const char *folder) {
 #ifndef _WIN32
-  const char *const base = folder[0] != '\0' ? folder : ".";
-  DIR *const dir = opendir(base);
-  const struct dirent *e;
-
-  if (dir == NULL)
-    return;
-  while ((e = readdir(dir)) != NULL) {
-    char BIGSTK path[HTS_URLMAXSIZE * 2];
-    struct stat st;
-
-    if (strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0 &&
-        hts_path_join(HTS_BUF(path), base, e->d_name) &&
-        lstat(path, &st) == 0 && S_ISLNK(st.st_mode) && stat(path, &st) == 0 &&
-        S_ISDIR(st.st_mode))
-      (void) !hts_sandbox_allow(p, path, HTS_SANDBOX_WRITE);
-  }
-  closedir(dir);
+  hts_dir_links(folder, sandbox_grant_link, p);
 #else
   (void) p;
   (void) folder;
@@ -343,8 +336,9 @@ static sandbox_plan engine_sandbox_plan(httrackp *opt, hts_sandbox_policy *p,
       sandbox_grant_plain_file(p, "cookies.txt") &&
       sandbox_grant_lines(p, StringBuff(opt->sandbox_read), HTS_SANDBOX_READ,
                           msg) &&
+      /* emptied before the sandbox applies, so no write can change it */
       (StringLength(opt->control_file) == 0 ||
-       sandbox_grant(p, StringBuff(opt->control_file), HTS_SANDBOX_WRITE, msg));
+       sandbox_grant(p, StringBuff(opt->control_file), HTS_SANDBOX_READ, msg));
   if (!granted)
     return strict ? SANDBOX_REFUSED : SANDBOX_SKIPPED;
   return SANDBOX_PLANNED;
@@ -1669,15 +1663,10 @@ static hts_boolean hts_escape_start_logins(char **url, size_t *url_sz) {
   return HTS_TRUE;
 }
 
-/* The caller frees x_cmd and *url, the start URLs, on every return. */
-/* hts_control_file_check() on --control, if any, with start. HTS_FALSE says
-   why in the error message. */
-static hts_boolean control_file_usable(httrackp *opt, hts_boolean start) {
-  hts_control_file_status status;
-
-  if (StringLength(opt->control_file) == 0)
-    return HTS_TRUE;
-  status = hts_control_file_check(opt, start);
+/* HTS_TRUE when status accepts --control, else HTS_FALSE with why in the
+   error message. */
+static hts_boolean control_file_status_ok(httrackp *opt,
+                                          hts_control_file_status status) {
   if (status == HTS_CONTROL_FILE_OK)
     return HTS_TRUE;
   hts_buf_printf_clip(HTS_BUF(opt->state._hts_errmsg), "--control: %s %s",
@@ -1686,6 +1675,15 @@ static hts_boolean control_file_usable(httrackp *opt, hts_boolean start) {
   return HTS_FALSE;
 }
 
+/* hts_control_file_check() on --control, if any, before the sandbox plan.
+   HTS_FALSE says why in the error message. */
+static hts_boolean control_file_usable(httrackp *opt) {
+  return StringLength(opt->control_file) == 0 ||
+         control_file_status_ok(opt,
+                                hts_control_file_check(opt, HTS_FALSE, NULL));
+}
+
+/* The caller frees x_cmd and *url, the start URLs, on every return. */
 static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                         char **url) {
   int argv_url = -1;          // 0: use the cache and doit.log
@@ -3789,8 +3787,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
   /* Refuse before writing anything: the reconcile below changes the cache.
      The command file is created or emptied once the sandbox plan accepts the
-     run, so that the sandbox can grant it. */
-  if (!control_file_usable(opt, HTS_FALSE))
+     run, and before the sandbox applies. */
+  if (!control_file_usable(opt))
     return -1;
   hts_sandbox_policy sandbox;
   char BIGSTK sandbox_msg[HTS_URLMAXSIZE * 2];
@@ -3804,7 +3802,7 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                         "cannot confine the crawl: %s", sandbox_msg);
     return -1;
   }
-  if (!control_file_usable(opt, HTS_TRUE)) {
+  if (!control_file_status_ok(opt, hts_control_prepare(opt))) {
     hts_sandbox_free(&sandbox);
     return -1;
   }

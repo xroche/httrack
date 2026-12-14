@@ -108,6 +108,16 @@ const char *hts_sandbox_confined_by(void);
    and ".." applied. HTS_FALSE when it cannot. */
 HTS_CHECK_RESULT hts_boolean hts_path_resolve_planned(const char *path,
                                                       char *real);
+
+struct stat;
+
+/* Called with a link that leads to a folder, and the stat of that folder. */
+typedef void (*hts_dir_link_fn)(void *arg, const char *path,
+                                const struct stat *target);
+
+/* Call fn on each symbolic link right inside folder, the current folder when
+   empty, that leads to a folder. */
+void hts_dir_links(const char *folder, hts_dir_link_fn fn, void *arg);
 #endif
 
 #endif

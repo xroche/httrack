@@ -32,6 +32,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htscontrol.h"
 
+#include "htsarrays.h"
 #include "htscharset.h"
 #include "htscore.h"
 #include "htsctype.h"
@@ -45,7 +46,6 @@ Please visit our Website: http://www.httrack.com
 #include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -539,7 +539,8 @@ void hts_control_reply_error(const hts_control_request *req, String *fields) {
 #define O_CLOEXEC 0
 #endif
 
-/* Id keys differ from line keys in this bit pattern, so the two never meet. */
+/* Id keys differ from line keys in this bit pattern, so the two are unlikely
+   to meet. */
 #define CONTROL_ID_KEY 0x9e3779b97f4a7c15ULL
 
 /* The 64-bit key of the bytes of s. */
@@ -678,6 +679,8 @@ static int control_open(const char *path, hts_boolean create,
                   FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
                   create ? OPEN_ALWAYS : OPEN_EXISTING,
                   FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+  m->created = create && h != INVALID_HANDLE_VALUE &&
+               GetLastError() != ERROR_ALREADY_EXISTS;
   freet(wpath);
   if (h == INVALID_HANDLE_VALUE) {
     const DWORD err = GetLastError();
@@ -699,12 +702,16 @@ static int control_open(const char *path, hts_boolean create,
     CloseHandle(h);
   return fd;
 #else
+  const int flags = O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC;
   struct stat st;
-  const int fd = open(path,
-                      (create ? O_RDWR | O_CREAT : O_RDONLY) | O_NOFOLLOW |
-                          O_NONBLOCK | O_CLOEXEC,
-                      S_IRUSR | S_IWUSR);
+  /* O_EXCL tells a file made here from one that was there */
+  int fd =
+      create ? open(path, O_RDWR | O_CREAT | O_EXCL | flags, S_IRUSR | S_IWUSR)
+             : -1;
 
+  m->created = fd != -1;
+  if (fd == -1)
+    fd = open(path, (create ? O_RDWR : O_RDONLY) | flags);
   if (fd == -1) {
     /* O_NOFOLLOW refuses a link with ELOOP */
     if (errno == ELOOP)
@@ -766,17 +773,15 @@ static hts_boolean control_read(int fd, char *buf, size_t cap, size_t *n) {
 static hts_boolean holds_only_commands(hts_span text) {
   while (!hts_span_empty(text)) {
     const size_t nl = hts_span_find(text, '\n');
-    hts_span line = hts_span_at(text.p, hts_min_size(nl, text.len));
+    const hts_span line = hts_span_at(text.p, hts_min_size(nl, text.len));
+    hts_span rest = line;
     hts_control_request req;
     hts_boolean valid;
 
     text = hts_span_skip(text, hts_min_size(nl + 1, text.len));
-    while (!hts_span_empty(line) &&
-           strchr(" \t\r", hts_span_last(line)) != NULL)
-      line.len--;
-    while (!hts_span_empty(line) && strchr(" \t", line.p[0]) != NULL)
-      line = hts_span_skip(line, 1);
-    if (hts_span_empty(line))
+    /* the parse skips the same blanks around a command */
+    json_skip_blanks(&rest);
+    if (hts_span_empty(rest))
       continue;
     if (line.len > HTS_CONTROL_LINE_MAX)
       return HTS_FALSE;
@@ -797,20 +802,25 @@ static const char *const file_why[HTS_CONTROL_FILE_STATUS_COUNT] = {
     [HTS_CONTROL_FILE_FOREIGN] = "exists and holds something else than "
                                  "commands; remove it or pick another name",
     [HTS_CONTROL_FILE_IN_OUTPUT] = "is in a folder the crawl writes; pick a "
-                                   "file outside the -O and WARC folders"};
+                                   "file outside the -O and WARC folders",
+    [HTS_CONTROL_FILE_CRAWL_FILE] = "is a file the crawl writes: the "
+                                    "--cookies-file jar or a debug file"};
 
 const char *hts_control_file_why(hts_control_file_status status) {
   return file_why[status];
 }
 
 hts_control_file_status hts_control_file_prepare(const char *path,
-                                                 hts_boolean start) {
+                                                 hts_boolean start,
+                                                 hts_boolean *created) {
   hts_control_meta m;
   hts_control_file_status status = HTS_CONTROL_FILE_OK;
   char *buf = NULL;
   size_t n = 0;
   const int fd = control_open(path, start, &m);
 
+  if (created != NULL)
+    *created = HTS_FALSE;
   if (fd == -1) {
     /* the start creates a missing file in a folder that exists */
     if (!start && errno == ENOENT && dir_exists(path))
@@ -838,13 +848,39 @@ hts_control_file_status hts_control_file_prepare(const char *path,
   }
   freet(buf);
   control_close(fd);
+  if (created != NULL)
+    *created = m.created;
   return status;
 }
 
-/* Set out to path made absolute, through the links of its folder, with "."
-   and ".." applied and '/' as the separator. */
-static hts_boolean control_resolve(const char *path, String *out) {
+/* Set folder to the folder part of path, ending with its separator, and
+   return the name after it. */
+static const char *control_split(const char *path, String *folder) {
+  const char *name = path;
+  const char *p;
+
+  for (p = path; *p != '\0'; p++)
+    if (*p == '/' || *p == '\\')
+      name = p + 1;
+  StringCopyN(*folder, path, (size_t) (name - path));
+  return name;
+}
+
+/* Is name a file the crawl writes in the current folder: hts-debug.txt, or a
+   --catchurl hts-post<N>? */
+static hts_boolean control_engine_name(const char *name) {
+  const hts_span post = hts_span_of("hts-post");
+  const hts_span s = hts_span_of(name);
+
+  return hts_streq_ci(name, "hts-debug.txt") ||
+         (hts_span_starts_with_ci(s, post) && s.len > post.len &&
+          hts_span_is_digits(hts_span_skip(s, post.len)));
+}
+
 #ifdef _WIN32
+/* Set out to path made absolute, with "." and ".." applied and '/' as the
+   separator. */
+static hts_boolean control_resolve(const char *path, String *out) {
   wchar_t full[HTS_URLMAXSIZE * 2];
   LPWSTR wpath = hts_pathToUCS2(path[0] != '\0' ? path : ".");
   char *utf8 = NULL;
@@ -862,25 +898,19 @@ static hts_boolean control_resolve(const char *path, String *out) {
   StringCopy(*out, utf8);
   freet(utf8);
   return HTS_TRUE;
-#else
-  char real[PATH_MAX];
-
-  if (!hts_path_resolve_planned(path[0] != '\0' ? path : ".", real))
-    return HTS_FALSE;
-  StringCopy(*out, real);
-  return HTS_TRUE;
-#endif
 }
 
-/* Is path, resolved, the folder root or below it? Case is ignored, as some
-   file systems do. */
+/* Is path, resolved, the folder root or below it? Case is ignored, as
+   Windows does. A root that cannot be resolved holds everything. */
 static hts_boolean control_inside(const String *path, const char *root) {
   String r = STRING_EMPTY;
-  hts_boolean inside = HTS_FALSE;
+  hts_boolean inside = HTS_TRUE;
 
   if (control_resolve(root, &r)) {
     size_t len = StringLength(r);
 
+    /* _wfullpath() keeps the separator a drive root or the -O value ends
+       with */
     while (len > 0 && StringBuff(r)[len - 1] == '/')
       len--;
     inside = StringLength(*path) >= len &&
@@ -891,27 +921,26 @@ static hts_boolean control_inside(const String *path, const char *root) {
   return inside;
 }
 
-/* Set folder to the folder part of path, ending with its separator, and
-   return the name after it. */
-static const char *control_split(const char *path, String *folder) {
-  const char *name = path;
-  const char *p;
+/* Are a and b the same file, or will they be once created? */
+static hts_boolean control_same_file(const char *a, const char *b) {
+  String ra = STRING_EMPTY, rb = STRING_EMPTY;
+  const hts_boolean same = !control_resolve(a, &ra) ||
+                           !control_resolve(b, &rb) ||
+                           hts_streq_ci(StringBuff(ra), StringBuff(rb));
 
-  for (p = path; *p != '\0'; p++)
-    if (*p == '/' || *p == '\\')
-      name = p + 1;
-  StringCopyN(*folder, path, (size_t) (name - path));
-  return name;
+  StringFree(ra);
+  StringFree(rb);
+  return same;
 }
 
-/* Is the command file of opt outside every folder its crawl writes? A path
-   that cannot be resolved is not. */
-static hts_boolean control_outside_output(const httrackp *opt) {
-  const char *const warc = StringBuff(opt->warc_file);
-  String folder = STRING_EMPTY, path = STRING_EMPTY, top = STRING_EMPTY;
+/* Is the command file of opt in a folder its crawl writes? Links are not
+   followed. */
+static hts_boolean control_in_output(const httrackp *opt) {
+  String folder = STRING_EMPTY, warc_folder = STRING_EMPTY;
+  String path = STRING_EMPTY, top = STRING_EMPTY;
   const char *const name =
       control_split(StringBuff(opt->control_file), &folder);
-  hts_boolean outside = HTS_FALSE;
+  hts_boolean in = HTS_TRUE;
 
   if (control_resolve(StringBuff(folder), &path)) {
     if (StringBuff(path)[StringLength(path) - 1] != '/')
@@ -922,24 +951,169 @@ static hts_boolean control_outside_output(const httrackp *opt) {
                                                    : ".");
     StringCat(top, "/..");
     /* a WARC name with no folder lands in the mirror */
-    (void) control_split(warc, &folder);
-    outside =
-        !control_inside(&path, StringBuff(opt->path_html)) &&
-        !control_inside(&path, StringBuff(opt->path_log)) &&
-        !(opt->dir_topindex && control_inside(&path, StringBuff(top))) &&
-        !(StringNotEmpty(folder) && control_inside(&path, StringBuff(folder)));
+    (void) control_split(StringBuff(opt->warc_file), &warc_folder);
+    in = control_inside(&path, StringBuff(opt->path_html)) ||
+         control_inside(&path, StringBuff(opt->path_log)) ||
+         (opt->dir_topindex && control_inside(&path, StringBuff(top))) ||
+         (StringNotEmpty(warc_folder) &&
+          control_inside(&path, StringBuff(warc_folder)));
   }
   StringFree(folder);
+  StringFree(warc_folder);
   StringFree(path);
   StringFree(top);
-  return outside;
+  return in;
+}
+#else
+typedef struct control_folder {
+  dev_t device;
+  ino_t node;
+} control_folder;
+
+/* The folders a crawl writes in, by identity, so that a link, a bind mount or
+   a case variant of a name still finds them. */
+typedef struct control_roots {
+  TypedArray(control_folder) folders;
+  hts_boolean failed; /* one could not be looked at, so any file is in them */
+} control_roots;
+
+static void roots_add_stat(control_roots *roots, const struct stat *st) {
+  const control_folder f = {.device = st->st_dev, .node = st->st_ino};
+
+  if (!TypedArrayPush(roots->folders, f))
+    roots->failed = HTS_TRUE;
+}
+
+/* Add the folder path to roots. A folder that does not exist yet holds no
+   file. */
+static void roots_add(control_roots *roots, const char *path) {
+  struct stat st;
+
+  if (stat(path[0] != '\0' ? path : ".", &st) == 0)
+    roots_add_stat(roots, &st);
+  else if (errno != ENOENT && errno != ENOTDIR)
+    roots->failed = HTS_TRUE;
+}
+
+static void roots_add_link(void *arg, const char *path,
+                           const struct stat *target) {
+  (void) path;
+  roots_add_stat((control_roots *) arg, target);
+}
+
+/* Add the folder above the mirror path, as it will be once created. */
+static void roots_add_parent(control_roots *roots, const char *path) {
+  char real[PATH_MAX];
+  char *const slash =
+      hts_path_resolve_planned(path[0] != '\0' ? path : ".", real)
+          ? strrchr(real, '/')
+          : NULL;
+
+  if (slash == NULL) {
+    roots->failed = HTS_TRUE;
+    return;
+  }
+  slash[slash == real ? 1 : 0] = '\0';
+  roots_add(roots, real);
+}
+
+/* Is folder, or a folder above it, one of roots? One that cannot be looked
+   at counts as one. */
+static hts_boolean control_under(const char *folder,
+                                 const control_roots *roots) {
+  char real[PATH_MAX];
+
+  if (roots->failed ||
+      !hts_path_resolve_planned(folder[0] != '\0' ? folder : ".", real))
+    return HTS_TRUE;
+  for (;;) {
+    struct stat st;
+    char *slash;
+    size_t i;
+
+    if (stat(real, &st) == 0) {
+      for (i = 0; i < TypedArraySize(roots->folders); i++)
+        if (TypedArrayNth(roots->folders, i).device == st.st_dev &&
+            TypedArrayNth(roots->folders, i).node == st.st_ino)
+          return HTS_TRUE;
+    } else if (errno != ENOENT && errno != ENOTDIR) {
+      return HTS_TRUE;
+    }
+    if ((slash = strrchr(real, '/')) == NULL || real[1] == '\0')
+      return HTS_FALSE;
+    slash[slash == real ? 1 : 0] = '\0';
+  }
+}
+
+/* Are a and b the same file, or will they be once created? */
+static hts_boolean control_same_file(const char *a, const char *b) {
+  char ra[PATH_MAX], rb[PATH_MAX];
+  struct stat sa, sb;
+  const hts_boolean a_exists = stat(a, &sa) == 0;
+  const hts_boolean b_exists = stat(b, &sb) == 0;
+
+  if (a_exists && b_exists)
+    return sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino;
+  if (a_exists || b_exists)
+    return HTS_FALSE;
+  /* a case variant is the same file where names ignore case */
+  return !hts_path_resolve_planned(a, ra) || !hts_path_resolve_planned(b, rb) ||
+         hts_streq_ci(ra, rb);
+}
+
+/* Is the command file of opt in a folder its crawl writes: the -O folders,
+   the folders the links right inside them lead to, the folder above the mirror
+   with the top index, and the WARC folder? */
+static hts_boolean control_in_output(const httrackp *opt) {
+  control_roots roots;
+  String folder = STRING_EMPTY, warc_folder = STRING_EMPTY;
+  hts_boolean in;
+
+  memset(&roots, 0, sizeof(roots));
+  (void) control_split(StringBuff(opt->control_file), &folder);
+  roots_add(&roots, StringBuff(opt->path_html));
+  roots_add(&roots, StringBuff(opt->path_log));
+  /* the engine writes through these links, as the sandbox grants them */
+  hts_dir_links(StringBuff(opt->path_html), roots_add_link, &roots);
+  hts_dir_links(StringBuff(opt->path_log), roots_add_link, &roots);
+  if (opt->dir_topindex)
+    roots_add_parent(&roots, StringBuff(opt->path_html));
+  /* a WARC name with no folder lands in the mirror */
+  (void) control_split(StringBuff(opt->warc_file), &warc_folder);
+  if (StringNotEmpty(warc_folder))
+    roots_add(&roots, StringBuff(warc_folder));
+  in = control_under(StringBuff(folder), &roots);
+  TypedArrayFree(roots.folders);
+  StringFree(folder);
+  StringFree(warc_folder);
+  return in;
+}
+#endif
+
+/* Is the command file of opt a file its crawl writes? */
+static hts_boolean control_crawl_file(const httrackp *opt) {
+  String folder = STRING_EMPTY;
+  const char *const path = StringBuff(opt->control_file);
+  const hts_boolean is =
+      control_engine_name(control_split(path, &folder)) ||
+      (StringNotEmpty(opt->cookies_file) &&
+       control_same_file(path, StringBuff(opt->cookies_file)));
+
+  StringFree(folder);
+  return is;
 }
 
 hts_control_file_status hts_control_file_check(const httrackp *opt,
-                                               hts_boolean start) {
-  return control_outside_output(opt)
-             ? hts_control_file_prepare(StringBuff(opt->control_file), start)
-             : HTS_CONTROL_FILE_IN_OUTPUT;
+                                               hts_boolean start,
+                                               hts_boolean *created) {
+  if (created != NULL)
+    *created = HTS_FALSE;
+  if (control_crawl_file(opt))
+    return HTS_CONTROL_FILE_CRAWL_FILE;
+  if (control_in_output(opt))
+    return HTS_CONTROL_FILE_IN_OUTPUT;
+  return hts_control_file_prepare(StringBuff(opt->control_file), start,
+                                  created);
 }
 
 /* r just saw a file over HTS_CONTROL_FILE_MAX: TOO_BIG the first time. */
@@ -1022,6 +1196,8 @@ typedef struct hts_control {
   hts_control_reader reader;
   hts_control_idle idle;
   hts_mono next_tick;
+  hts_boolean started;      /* hts_control_start() accepted the file */
+  hts_boolean created;      /* this run made the file */
   hts_boolean events_was;   /* opt->events before --control set it */
   hts_boolean paused_by_us; /* the pause in force is ours */
   hts_boolean poll_failure_logged;
@@ -1129,29 +1305,51 @@ static void control_line(void *arg, hts_span line, hts_control_request *req) {
   StringFree(fields);
 }
 
+hts_control_file_status hts_control_prepare(httrackp *opt) {
+  hts_control *st;
+  hts_control_file_status status;
+
+  hts_control_end(opt);
+  if (StringLength(opt->control_file) == 0)
+    return HTS_CONTROL_FILE_OK;
+  if ((st = calloct(1, sizeof(*st))) == NULL)
+    return HTS_CONTROL_FILE_UNUSABLE;
+  status = hts_control_file_check(opt, HTS_TRUE, &st->created);
+  if (status == HTS_CONTROL_FILE_OK) {
+    st->opt = opt;
+    opt->control_state = st;
+  } else {
+    freet(st);
+  }
+  return status;
+}
+
 hts_boolean hts_control_start(httrackp *opt) {
   const char *const path = StringBuff(opt->control_file);
+  const hts_control *const prepared = (hts_control *) opt->control_state;
   hts_control *st;
   hts_control_file_status status;
   String fields = STRING_EMPTY;
 
   if (StringLength(opt->control_file) == 0)
     return HTS_TRUE;
-  hts_control_end(opt);
-  /* a command left from an earlier run must not act on this one */
-  status = hts_control_file_check(opt, HTS_TRUE);
+  /* hts_control_prepare() empties it once, so that no command left from an
+     earlier run acts on this one, and a sandbox may then forbid writing */
+  status = prepared != NULL && !prepared->started
+               ? hts_control_file_check(opt, HTS_FALSE, NULL)
+               : hts_control_prepare(opt);
   if (status != HTS_CONTROL_FILE_OK) {
     hts_log_print(opt, LOG_ERROR, "control: %s %s", path,
                   hts_control_file_why(status));
+    hts_control_end(opt);
     return HTS_FALSE;
   }
-  st = calloct(1, sizeof(*st));
-  st->opt = opt;
+  st = (hts_control *) opt->control_state;
+  st->started = HTS_TRUE;
   st->events_was = opt->events;
   /* the CLI already set it, a library caller may not have */
   opt->events = HTS_TRUE;
   st->next_tick = st->idle.since = hts_mono_now();
-  opt->control_state = st;
   /* the agent sets up the crawl before its first request */
   hts_setpause(opt, 1);
   st->paused_by_us = st->idle.paused = HTS_TRUE;
@@ -1169,7 +1367,7 @@ void hts_control_tick(httrackp *opt, int queued, int in_flight) {
   hts_control *const st = (hts_control *) opt->control_state;
   hts_mono now;
 
-  if (st == NULL)
+  if (st == NULL || !st->started)
     return;
   now = hts_mono_now();
   if (hts_mono_before(now, st->next_tick))
@@ -1225,9 +1423,13 @@ void hts_control_end(httrackp *opt) {
   if (opt == NULL || opt->control_state == NULL)
     return;
   st = (hts_control *) opt->control_state;
-  opt->events = st->events_was;
-  if (st->paused_by_us)
-    hts_setpause(opt, 0);
+  if (st->started) {
+    opt->events = st->events_was;
+    if (st->paused_by_us)
+      hts_setpause(opt, 0);
+  } else if (st->created) {
+    (void) !UNLINK(StringBuff(opt->control_file)); /* best effort */
+  }
   hts_control_reader_free(&st->reader);
   freet(st);
   opt->control_state = NULL;

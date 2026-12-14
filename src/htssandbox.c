@@ -44,6 +44,9 @@ Please visit our Website: http://www.httrack.com
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#ifndef _WIN32
+#include <dirent.h>
+#endif
 
 /* The Android app runs the engine on a thread of its own process, which its
    own sandbox already confines. */
@@ -163,6 +166,26 @@ hts_boolean hts_path_resolve_planned(const char *path, char *real) {
       rest++;
   }
   return HTS_TRUE;
+}
+
+void hts_dir_links(const char *folder, hts_dir_link_fn fn, void *arg) {
+  const char *const base = folder[0] != '\0' ? folder : ".";
+  DIR *const dir = opendir(base);
+  const struct dirent *e;
+
+  if (dir == NULL)
+    return;
+  while ((e = readdir(dir)) != NULL) {
+    char BIGSTK path[HTS_URLMAXSIZE * 2];
+    struct stat st;
+
+    if (strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0 &&
+        hts_path_join(HTS_BUF(path), base, e->d_name) &&
+        lstat(path, &st) == 0 && S_ISLNK(st.st_mode) && stat(path, &st) == 0 &&
+        S_ISDIR(st.st_mode))
+      fn(arg, path, &st);
+  }
+  closedir(dir);
 }
 
 #endif

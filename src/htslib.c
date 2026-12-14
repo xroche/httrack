@@ -6283,6 +6283,9 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
       opt->state.cancel = NULL;
     }
 
+    /* while it still names the file it may remove */
+    hts_control_end(opt);
+
     /* Free strings */
 
     StringFree(opt->proxy.name);
@@ -6319,7 +6322,6 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
     hts_changes_free_opt(opt);
     /* backstop: httpmirror's own close has judged the file */
     (void) !hts_manifest_close_opt(opt);
-    hts_control_end(opt);
     hts_events_free_opt(opt);
     back_transfers_free(opt);
     freet(opt->stats_copy);

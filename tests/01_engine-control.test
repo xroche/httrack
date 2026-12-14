@@ -120,6 +120,15 @@ for bad in 'part:{"v":1,"id":"half","cmd":"st' \
     'line:export A=1'$'\n''{"v":1,"id":"e","cmd":"stop"}'; do
     reader "$foreign" "$bad" reset
 done
+# CRLF line ends and lines of blanks still make a command file. A NUL line does
+# not, nor does a valid command padded past 64 KiB, while one under it does.
+reader 'line 31: ok status keep_resume=0 id="n"' \
+    'crlf:{"v":1,"id":"old","cmd":"stop"}' crlf: $'line: \t ' \
+    reset poll 'line:{"v":1,"id":"n","cmd":"status"}' poll
+reader "$foreign" nul line: reset
+padded='line:{"v":1,"id":1,"cmd":"status"'
+reader "$foreign" "${padded}$(repeat_chars 65508 ' ')}" reset
+reader '' "${padded}$(repeat_chars 65507 ' ')}" reset
 # Appending: each new line runs once, and a line with no '\n' waits for it.
 reader "${ok}
 line 29: ok status keep_resume=0 id=2" "line:${ok_line}" poll \
@@ -274,6 +283,36 @@ stop=0' control-channel "${tmpdir}/status" 'send:{"v":1,"id":"old","cmd":"stop"}
 # A command file in the output folder fails the start.
 mkdir -p "${tmpdir}/inside/out"
 selftest_queue 'start failed' control-channel "${tmpdir}/inside" out:. start
+# The CLI empties the file before its sandbox applies, so the start reads it
+# as it is, read-only: a command written in between runs, but only once the
+# channel started. A file the CLI made
+# is removed when the crawl never starts, and kept once it did, as is one that
+# was there before.
+mkdir -p "${tmpdir}/prep/out" "${tmpdir}/made/out" "${tmpdir}/kept/out" \
+    "${tmpdir}/refuse/out" "${tmpdir}/refuse2/out"
+ro=
+target_is_windows || test "$(id -u)" = 0 || ro='readonly'
+selftest_queue_lines 'prepare: is usable
+stop=0
+started events=1 paused=1 idle=600
+stop=0' control-channel "${tmpdir}/prep" 'send:{"v":1,"id":"old","cmd":"stop"}' \
+    prepare 'send:{"v":1,"id":"s","cmd":"status"}' ${ro:+"$ro"} tick:0:0 start \
+    tick:0:0
+selftest_queue_lines 'prepare: is usable
+exists=1
+ended events=0 paused=0
+exists=0' control-channel "${tmpdir}/made" prepare exists end exists
+selftest_queue_lines 'prepare: is usable
+started events=1 paused=1 idle=600
+ended events=0 paused=0
+exists=1' control-channel "${tmpdir}/kept" prepare start end exists
+selftest_queue_lines 'prepare: is usable
+start failed
+exists=0' control-channel "${tmpdir}/refuse" prepare out:. start exists
+selftest_queue_lines 'prepare: is usable
+start failed
+exists=1' control-channel "${tmpdir}/refuse2" 'send:{"v":1,"id":"s","cmd":"status"}' \
+    prepare out:. start exists
 # A FIFO fails the start.
 if ! target_is_windows; then
     mkdir "${tmpdir}/fifo"
@@ -289,4 +328,12 @@ grep -qF '"id":"s","cmd":"status","ok":true,"result":{"paused":true,"files":0,"b
     fail "status reply: $(<"${tmpdir}/status/out/hts-events.jsonl")"
 ! grep -qF '"id":"old"' "${tmpdir}/status/out/hts-events.jsonl" ||
     fail "the stale stop ran: $(<"${tmpdir}/status/out/hts-events.jsonl")"
+grep -qF '"id":"s","cmd":"status","ok":true' "${tmpdir}/prep/out/hts-events.jsonl" ||
+    fail "the command sent after prepare did not run: $(<"${tmpdir}/prep/out/hts-events.jsonl")"
+# no tick reads the file before the start
+first=$(head -n 1 "${tmpdir}/prep/out/hts-events.jsonl")
+grep -qF '"event":"control_ready"' <<<"$first" ||
+    fail "a command ran before the start: $(<"${tmpdir}/prep/out/hts-events.jsonl")"
+! grep -qF '"id":"old"' "${tmpdir}/prep/out/hts-events.jsonl" ||
+    fail "prepare kept the stale stop: $(<"${tmpdir}/prep/out/hts-events.jsonl")"
 ok "control requests, file reader, idle clock and channel"

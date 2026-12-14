@@ -230,18 +230,24 @@ HTTrack answers each one in <tt>hts-events.jsonl</tt>. So <tt>--control</tt>
 turns on <tt>--events</tt>.</p>
 
 <p>FILE must be outside every folder the crawl writes. These are the
-<tt>-O</tt> mirror and log folders, the folder of a <tt>--warc-file</tt> path, and with
-<tt>-%i</tt> the folder above the mirror. Without <tt>-O</tt>, the mirror is
-the current folder, so put FILE elsewhere. Links in the folders count, and so
-does a name in another case. So the crawl can never write FILE.</p>
+<tt>-O</tt> mirror and log folders, and the folders that links right inside
+them lead to. They also include the folder of a <tt>--warc-file</tt> path, and
+with <tt>-%i</tt> the folder above the mirror. Without <tt>-O</tt>, the mirror is the current folder,
+so put FILE elsewhere. HTTrack compares the folders themselves, so a link, a
+bind mount or a name in another case still counts. FILE must not be the
+<tt>--cookies-file</tt> jar, <tt>hts-debug.txt</tt> or an <tt>hts-post</tt>
+file either. A link deeper in the mirror is not checked. The default sandbox
+on Linux lets the crawl only read FILE, so a write through such a link fails
+there.</p>
 
 <p>FILE must also be a plain file with one name. HTTrack refuses to run when
 it is a link, a FIFO or a folder, or has a second hard link. It also refuses a
 FILE that holds something other than commands: each line that is not blank
 must be a valid command. So a wrong name never empties a page, a log or a
-cache. A refused run leaves FILE as it was, and never creates it.</p>
+cache. A refused run leaves FILE as it was, and removes a FILE it
+created.</p>
 
-<p>The crawl starts paused. Once nothing can refuse the run, HTTrack creates or
+<p>The crawl starts paused. Before the sandbox applies, HTTrack creates or
 empties FILE, so a command left by an earlier run never acts. Then it writes a
 <tt>control_ready</tt> line. Wait for that line before you write.</p>
 

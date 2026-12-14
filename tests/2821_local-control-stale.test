@@ -3,8 +3,9 @@
 # --control: the crawl empties the file at start, so commands left in it by an
 # earlier run never act on a new one. A missing file is created, also under
 # --sandbox, a file overwritten with one command at a time runs each once. A
-# file that is not a command file, or that lies in a folder the crawl writes,
-# is refused and kept, and a refused run creates no file.
+# file that is not a command file, that the crawl writes, or that lies in a
+# folder the crawl writes, is refused and kept, and a refused run leaves no
+# file it made.
 
 set -euo pipefail
 
@@ -16,6 +17,7 @@ crawlpid=
 cleanup() {
     set +e
     test -z "$crawlpid" || kill_tree "$crawlpid"
+    chmod 700 "${tmpdir}/locked" 2>/dev/null
     rm -rf "$tmpdir"
 }
 cleanup_push cleanup
@@ -72,12 +74,18 @@ refused() { # refused WHY FILE ARGS...
 # A file that cannot be created is useless.
 refused 'cannot be created, opened or read' "${tmpdir}/nodir/ctl.jsonl"
 
+# The cookie jar and the debug files are the crawl's, under any spelling.
+keep="${tmpdir}/keep"
+mkdir "$keep"
+crawl_file='is a file the crawl writes'
+refused "$crawl_file" "${keep}/jar" --cookies-file "${tmpdir}/keep/../keep/jar"
+refused "$crawl_file" "${keep}/hts-debug.txt"
+refused "$crawl_file" "${keep}/HTS-POST12"
+
 # A file that is not ours is refused and left as it was: a page, a cache
 # archive, a script, JSON, another run's events log under another name, a
 # command followed by something else, a link, a second name, and a FIFO, which
 # would block.
-keep="${tmpdir}/keep"
-mkdir "$keep"
 printf '<html>page</html>\n' >"${keep}/index.html"
 printf 'PK\003\004 archive' >"${keep}/new.zip"
 printf '%s\n' 'export A=1' '{"v":1,"id":"s","cmd":"stop"}' >"${keep}/bashrc"
@@ -101,24 +109,61 @@ if ! target_is_windows; then
     refused "$plain" "${keep}/fifo"
     test "$(<"${keep}/target")" = '{"v":1,"id":"s","cmd":"stop"}' ||
         fail "the link target was changed: $(<"${keep}/target")"
+    ln -s keep "${tmpdir}/keeplink"
+    refused "$crawl_file" "${keep}/target" --cookies-file "${tmpdir}/keeplink/target"
 fi
 
 # A file in a folder the crawl writes is refused, however it is named: the
-# mirror, through a link or in another case, the log folder, the folder above
-# the mirror with the top index, and the WARC folder.
+# mirror, through a link either way or in another case where names ignore it,
+# a folder a link right inside the mirror or the log folder leads to, the log
+# folder, the folder above the mirror with the top index, the WARC folder, and
+# the current folder with no -O.
 inside='is in a folder the crawl writes'
-mkdir -p "${tmpdir}/refused" "${tmpdir}/logs" "${tmpdir}/warcs"
+mkdir -p "${tmpdir}/refused" "${tmpdir}/logs" "${tmpdir}/warcs" \
+    "${tmpdir}/elsewhere" "${tmpdir}/logged"
 refused "$inside" "${tmpdir}/refused/ctl.jsonl"
 refused "$inside" "${tmpdir}/refused/new/ctl.jsonl"
+mkdir "${tmpdir}/refused/sub"
+refused "$inside" "${tmpdir}/refused/sub/ctl.jsonl"
 if ! target_is_windows; then
     ln -s refused "${tmpdir}/alias"
     refused "$inside" "${tmpdir}/alias/ctl.jsonl"
+    OUT=$(nativepath "${tmpdir}/alias") refused "$inside" "${tmpdir}/refused/ctl.jsonl"
+    ln -s ../elsewhere "${tmpdir}/refused/host"
+    OUT="${OUT},$(nativepath "${tmpdir}/logs")" refused "$inside" "${tmpdir}/elsewhere/ctl.jsonl"
+    ln -s ../logged "${tmpdir}/logs/host"
+    OUT="${OUT},$(nativepath "${tmpdir}/logs")" refused "$inside" "${tmpdir}/logged/ctl.jsonl"
+    rm "${tmpdir}/refused/host" "${tmpdir}/logs/host"
 fi
-refused "$inside" "${tmpdir}/REFUSED/ctl.jsonl"
+# A folder that cannot be looked at may hold the file, so it is refused.
+if ! target_is_windows && test "$(id -u)" != 0; then
+    mkdir -p "${tmpdir}/locked/out"
+    chmod 000 "${tmpdir}/locked"
+    OUT="${tmpdir}/locked/out" refused "$inside" "${tmpdir}/ctl-locked.jsonl"
+    chmod 700 "${tmpdir}/locked"
+fi
+if test -d "${tmpdir}/REFUSED"; then
+    refused "$inside" "${tmpdir}/REFUSED/ctl.jsonl"
+fi
 OUT="${OUT},$(nativepath "${tmpdir}/logs")" refused "$inside" "${tmpdir}/logs/ctl.jsonl"
 OUT="${OUT},$(nativepath "${tmpdir}/logs")" refused "$inside" "${tmpdir}/refused/ctl.jsonl"
 refused "$inside" "${tmpdir}/ctl-top.jsonl" -%i
 refused "$inside" "${tmpdir}/warcs/ctl.jsonl" --warc-file "$(nativepath "${tmpdir}/warcs/crawl")"
+httrack_bin=$(command -v httrack)
+case $httrack_bin in /*) ;; *) httrack_bin="${PWD}/${httrack_bin}" ;; esac
+rc=0
+msg=$(cd "${tmpdir}/refused" && run_with_timeout --stdin closed 30 \
+    "$httrack_bin" --control ctl.jsonl "${BASEURL}/latency/index.html" 2>&1) ||
+    rc=$?
+if test "$rc" = 0 || test "$rc" = 124; then
+    fail "no -O: accepted, exit ${rc}: ${msg}"
+fi
+assert_match "$inside" "$msg" "no -O"
+
+# A file a refused run made is removed, here when the log cannot be opened.
+mkdir -p "${tmpdir}/nolog/hts-log.txt"
+OUT=$(nativepath "${tmpdir}/nolog") refused 'Unable to create log file' \
+    "${tmpdir}/made.jsonl"
 
 # A run refused for another reason keeps the commands the file holds.
 printf '%s\n' '{"v":1,"id":"s","cmd":"stop"}' >"${keep}/ctl.jsonl"
@@ -181,4 +226,22 @@ grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
     fail "the run did not complete: $(<"${out}/hts-run.json")"
 replies=$(count_matching_lines '"event":"reply"' "$CONTROL_EVENTS")
 test "$replies" = 2 || fail "${replies} replies, not 2: $(<"$CONTROL_EVENTS")"
+# The default sandbox lets the crawl only read the file, so a write the check
+# misses, through a link deeper in the mirror, cannot reach it.
+if test -n "$sandbox"; then
+    out="${tmpdir}/deep"
+    mkdir -p "${out}/127.0.0.1_${SRV_PORT}" "${work}/deep"
+    ln -s "${work}/deep" "${out}/127.0.0.1_${SRV_PORT}/control"
+    ctl="${work}/deep/cmd.txt"
+    control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" \
+        "${BASEURL}/control/index.html"
+    control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+    control_await '"r"'
+    rc=0
+    wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+    crawlpid=
+    test "$rc" = 0 || test "$rc" = 1 || fail "httrack exited ${rc}: $(<"${out}.log")"
+    ! grep -qF '"id":"evil"' "$ctl" "$CONTROL_EVENTS" ||
+        fail "a write reached the command file: $(<"$ctl")"
+fi
 ok "the stale commands were skipped, foreign files and output folders refused, a missing file was created${sandbox:+ under $sandbox}, and overwritten commands ran once"
