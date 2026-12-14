@@ -69,6 +69,26 @@ Please visit our Website: http://www.httrack.com
 // arrays
 #include "htsarrays.h"
 
+/* Copy src into dst, clipped, with the secrets of opt masked. */
+static void mask_into(httrackp *opt, hts_buf dst, const char *src) {
+  (void) !hts_buf_cpy_clip(dst, src); /* a clipped value is still masked */
+  hts_hide_secrets(opt, dst.p, dst.size);
+}
+
+/* Fire the linkfailed hook with the secrets masked, as a log line has them. */
+static void linkfailed_fire(httrackp *opt, const char *adr, const char *fil,
+                            int statuscode, const char *msg) {
+  char nologin[HTS_URLMAXSIZE * 2];
+  char host[HTS_URLMAXSIZE * 2];
+  char path[HTS_URLMAXSIZE * 2];
+  char why[sizeof(((htsblk *) NULL)->msg)];
+
+  mask_into(opt, HTS_BUF(host), adr_nologin_r(HTS_BUF(nologin), adr));
+  mask_into(opt, HTS_BUF(path), fil);
+  mask_into(opt, HTS_BUF(why), msg);
+  RUN_CALLBACK4(opt, linkfailed, host, path, statuscode, why);
+}
+
 /* The parse path blanks NULs on the way to disk, so a NUL in the copy proves
    no run read links out of it, whatever its type and name claim (#1415). */
 static hts_boolean hts_mirrored_copy_is_binary(const char *save) {
@@ -553,12 +573,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
               !heap_at(opt, ptr)->testmode &&
               strcmp(heap_fil(opt, ptr), "/robots.txt") != 0 &&
               (stre->cancelled_ == NULL || !*stre->cancelled_)) {
-            char adr[HTS_URLMAXSIZE * 2];
-
             opt->transport_failures++;
-            RUN_CALLBACK4(opt, linkfailed,
-                          adr_nologin_r(HTS_BUF(adr), heap_adr(opt, ptr)),
-                          heap_fil(opt, ptr), r->statuscode, r->msg);
+            linkfailed_fire(opt, heap_adr(opt, ptr), heap_fil(opt, ptr),
+                            r->statuscode, r->msg);
           }
 
           /* No response does not mean the links are gone. Keep this test equal
