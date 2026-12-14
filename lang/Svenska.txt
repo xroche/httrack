@@ -1128,3 +1128,11 @@ A login cannot be saved for this address, so nothing was kept.
 En inloggning kan inte sparas för den här adressen, så ingenting sparades.
 Yes
 Ja
+Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Kopieringen stoppades innan den var klar.\nDe filer som redan har hämtats behålls.\nGranska log-fil(erna) vid behov.
+Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Kopieringen stoppades vid sin storleks- eller tidsgräns.\nDe filer som redan har hämtats behålls.\nGranska log-fil(erna) vid behov.
+The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
+Uppdateringen hämtade inget nytt, så den tidigare kopian återställdes.\nGranska log-fil(erna) för orsaken.
+Mirroring operation failed.\nSee log file(s) for the reason.
+Kopieringen misslyckades.\nGranska log-fil(erna) för orsaken.

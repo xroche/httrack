@@ -1128,3 +1128,11 @@ A login cannot be saved for this address, so nothing was kept.
 Bu manzil uchun kirishni saqlab bo'lmaydi, shuning uchun hech narsa saqlanmadi.
 Yes
 Ha
+Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Ko’zgu yaratish oxirigacha yetmasdan to’xtatildi.\nKo’chirib olingan fayllar saqlab qolindi.\nZarur bo’lsa, log fayl(lar)ni ko’ring.
+Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Ko’zgu yaratish hajm yoki vaqt chegarasida to’xtadi.\nKo’chirib olingan fayllar saqlab qolindi.\nZarur bo’lsa, log fayl(lar)ni ko’ring.
+The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
+Yangilash hech narsa yangi ko’chirib olmadi, shuning uchun avvalgi ko’zgu tiklandi.\nSababini log fayl(lar)da ko’ring.
+Mirroring operation failed.\nSee log file(s) for the reason.
+Ko’zgu yaratish muvaffaqiyatsiz tugadi.\nSababini log fayl(lar)da ko’ring.

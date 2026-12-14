@@ -1128,3 +1128,11 @@ A login cannot be saved for this address, so nothing was kept.
 Et login kan ikke gemmes for denne adresse, så intet blev gemt.
 Yes
 Ja
+Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Spejlkopieringen blev stoppet før tid.\nDe filer, der allerede er hentet, bevares.\nSe logfil(erne) om nødvendigt.
+Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Spejlkopieringen blev stoppet ved sin størrelses- eller tidsgrænse.\nDe filer, der allerede er hentet, bevares.\nSe logfil(erne) om nødvendigt.
+The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
+Opdateringen hentede intet nyt, så den tidligere spejlkopi blev gendannet.\nSe logfil(erne) for årsagen.
+Mirroring operation failed.\nSee log file(s) for the reason.
+Spejlkopieringen mislykkedes.\nSe logfil(erne) for årsagen.

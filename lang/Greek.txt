@@ -1128,3 +1128,11 @@ A login cannot be saved for this address, so nothing was kept.
 Δεν μπορεί να αποθηκευτεί σύνδεση για αυτή τη διεύθυνση, οπότε δεν κρατήθηκε τίποτα.
 Yes
 Ναι
+Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Η διαδικασία αντιγραφής σταμάτησε πριν το τέλος.\nΤα αρχεία που έχουν ήδη ληφθεί διατηρούνται.\nΔείτε το αρχείο γεγονότων αν είναι απαραίτητο.
+Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Η διαδικασία αντιγραφής σταμάτησε στο όριο μεγέθους ή χρόνου.\nΤα αρχεία που έχουν ήδη ληφθεί διατηρούνται.\nΔείτε το αρχείο γεγονότων αν είναι απαραίτητο.
+The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
+Η ενημέρωση δεν κατέβασε τίποτα νέο, οπότε επαναφέρθηκε το προηγούμενο αντίγραφο.\nΔείτε το αρχείο γεγονότων για την αιτία.
+Mirroring operation failed.\nSee log file(s) for the reason.
+Η διαδικασία αντιγραφής απέτυχε.\nΔείτε το αρχείο γεγονότων για την αιτία.

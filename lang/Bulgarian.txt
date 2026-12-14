@@ -1128,3 +1128,11 @@ A login cannot be saved for this address, so nothing was kept.
 За този адрес не може да се запази вход, затова нищо не беше запазено.
 Yes
 Да
+Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Създаването на огледалния сайт спря преди края.\nВече изтеглените файлове са запазени.\nВижте log-файловете при нужда.
+Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Създаването на огледалния сайт спря при достигане на ограничението за размер или време.\nВече изтеглените файлове са запазени.\nВижте log-файловете при нужда.
+The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
+Обновяването не изтегли нищо ново, затова предишният огледален сайт беше възстановен.\nВижте log-файловете за причината.
+Mirroring operation failed.\nSee log file(s) for the reason.
+Създаването на огледалния сайт се провали.\nВижте log-файловете за причината.

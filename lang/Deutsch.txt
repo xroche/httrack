@@ -1128,3 +1128,11 @@ A login cannot be saved for this address, so nothing was kept.
 Für diese Adresse kann keine Anmeldung gespeichert werden, daher wurde nichts übernommen.
 Yes
 Ja
+Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Der Kopiervorgang wurde vor dem Ende angehalten.\nDie bereits heruntergeladenen Dateien bleiben erhalten.\nPrüfen Sie bei Bedarf die Protokolldateien.
+Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Der Kopiervorgang wurde an seiner Größen- oder Zeitgrenze angehalten.\nDie bereits heruntergeladenen Dateien bleiben erhalten.\nPrüfen Sie bei Bedarf die Protokolldateien.
+The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
+Die Aktualisierung hat nichts Neues heruntergeladen, daher wurde die vorherige Kopie wiederhergestellt.\nDen Grund finden Sie in den Protokolldateien.
+Mirroring operation failed.\nSee log file(s) for the reason.
+Der Kopiervorgang ist fehlgeschlagen.\nDen Grund finden Sie in den Protokolldateien.

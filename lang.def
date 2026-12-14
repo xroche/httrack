@@ -1158,3 +1158,11 @@ LANG_BROWSERLOGINNONAME
 A login cannot be saved for this address, so nothing was kept.
 LANG_YES
 Yes
+LANG_ENDSTOPPED
+Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+LANG_ENDCAPPED
+Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+LANG_ENDROLLEDBACK
+The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
+LANG_ENDERROR
+Mirroring operation failed.\nSee log file(s) for the reason.

@@ -1128,3 +1128,11 @@ A login cannot be saved for this address, so nothing was kept.
 無法為此位址儲存登入資訊，因此未保留任何內容。
 Yes
 是
+Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+鏡像在完成前已停止.\n已下載的檔案會被保留.\n如有需要請看日誌檔案.
+Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+鏡像已在達到大小或時間限制時停止.\n已下載的檔案會被保留.\n如有需要請看日誌檔案.
+The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
+更新沒有下載任何新內容, 因此已還原先前的鏡像.\n請看日誌檔案以了解原因.
+Mirroring operation failed.\nSee log file(s) for the reason.
+鏡像失敗.\n請看日誌檔案以了解原因.

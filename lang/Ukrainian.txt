@@ -1128,3 +1128,11 @@ A login cannot be saved for this address, so nothing was kept.
 Для цієї адреси не можна зберегти вхід, тому нічого не збережено.
 Yes
 Так
+Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Створення дзеркала зупинено до завершення.\nВже завантажені файли збережено.\nЗа потреби подивіться лог файл(и).
+Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Створення дзеркала зупинено на межі розміру або часу.\nВже завантажені файли збережено.\nЗа потреби подивіться лог файл(и).
+The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
+Оновлення не завантажило нічого нового, тому попереднє дзеркало відновлено.\nПричину дивіться в лог файлі(ах).
+Mirroring operation failed.\nSee log file(s) for the reason.
+Створення дзеркала не вдалося.\nПричину дивіться в лог файлі(ах).
