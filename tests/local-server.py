@@ -4166,8 +4166,7 @@ class Handler(SimpleHTTPRequestHandler):
             pass
 
     # hts-run.json: s0..s7.bin send 20000 bytes over 6 seconds, so a cap or a
-    # stop cuts them mid-body. Each name goes to RUNSLOW_MARK after its first
-    # chunk, because stdio can hold the whole file until it closes.
+    # stop cuts them mid-body.
     def route_runslow_index(self):
         self.send_html(
             "".join('\t<a href="s%d.bin">s%d</a>\n' % (i, i) for i in range(8))
@@ -4180,13 +4179,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         if self.command == "HEAD":
             return
-        mark = os.environ.get("RUNSLOW_MARK")
         try:
-            for i in range(20):
+            for _ in range(20):
                 self.wfile.write(b"z" * 1000)
                 self.wfile.flush()
-                if i == 0 and mark:
-                    self.append_log(mark, "%s\n" % os.path.basename(self.path))
                 time.sleep(0.3)
         except OSError:
             pass
