@@ -1029,7 +1029,8 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
     search_tag = strstr(post_fil, POSTTOK "file:");
     if (search_tag) {           // postfile
       if (mode == 0) {          // GET!
-        char BIGSTK path[HTS_URLMAXSIZE * 2];
+        /* The analyzer misses the NUL unescape_http writes, so zero it. */
+        char BIGSTK path[HTS_URLMAXSIZE * 2] = "";
         FILE *fp;
 
         unescape_http(path, sizeof(path), search_tag + strlen(POSTTOK) + 5);

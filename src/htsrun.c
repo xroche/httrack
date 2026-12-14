@@ -61,6 +61,33 @@ const char *hts_run_reason_name(hts_run_reason reason) {
   return (unsigned) reason < HTS_RUN_REASONS ? reason_names[reason] : "unknown";
 }
 
+hts_mirror_outcome hts_get_mirror_outcome(const httrackp *opt,
+                                          const char **reason) {
+  const hts_run_reason why =
+      opt != NULL ? (hts_run_reason) opt->run_reason : HTS_RUN_REASON_NONE;
+
+  if (reason != NULL)
+    *reason = why != HTS_RUN_REASON_NONE ? hts_run_reason_name(why) : NULL;
+  if (opt == NULL)
+    return HTS_MIRROR_NOT_ENDED;
+  switch ((hts_run_outcome) opt->run_outcome) {
+  case HTS_RUN_RUNNING:
+  case HTS_RUN_OUTCOMES:
+    break;
+  case HTS_RUN_COMPLETE:
+    return HTS_MIRROR_COMPLETE;
+  case HTS_RUN_CAPPED:
+    return HTS_MIRROR_CAPPED;
+  case HTS_RUN_INTERRUPTED:
+    return HTS_MIRROR_INTERRUPTED;
+  case HTS_RUN_FAILED:
+    return HTS_MIRROR_ROLLED_BACK;
+  case HTS_RUN_ERROR:
+    return HTS_MIRROR_ERROR;
+  }
+  return HTS_MIRROR_NOT_ENDED;
+}
+
 /* The outcome of `e`, its outputs aside. */
 static hts_run_outcome run_classify(const hts_run_end *e,
                                     hts_run_reason *reason) {
