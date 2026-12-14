@@ -44,6 +44,7 @@ Please visit our Website: http://www.httrack.com
 #include "htswarc.h"
 #include "htschanges.h"
 #include "htsrun.h"
+#include "htscontrol.h"
 #include "htsbauth.h"
 #include "htswrap.h"
 #include "htsmodules.h"
@@ -282,18 +283,6 @@ static hts_boolean sandbox_grant_lines(hts_sandbox_policy *p, const char *lines,
   return HTS_TRUE;
 }
 
-/* Creates the --control file when missing, then grants it for reading. */
-static hts_boolean sandbox_grant_control(hts_sandbox_policy *p,
-                                         const char *file, hts_buf msg) {
-  if (!fexist_utf8(file)) {
-    FILE *const fp = FOPEN(file, "ab");
-
-    if (fp != NULL)
-      fclose(fp);
-  }
-  return sandbox_grant(p, file, HTS_SANDBOX_READ, msg);
-}
-
 typedef enum sandbox_plan {
   SANDBOX_OFF,     /* not asked for, or -V without --sandbox */
   SANDBOX_SKIPPED, /* writes only, and it cannot work here */
@@ -355,7 +344,7 @@ static sandbox_plan engine_sandbox_plan(httrackp *opt, hts_sandbox_policy *p,
       sandbox_grant_lines(p, StringBuff(opt->sandbox_read), HTS_SANDBOX_READ,
                           msg) &&
       (StringLength(opt->control_file) == 0 ||
-       sandbox_grant_control(p, StringBuff(opt->control_file), msg));
+       sandbox_grant(p, StringBuff(opt->control_file), HTS_SANDBOX_READ, msg));
   if (!granted)
     return strict ? SANDBOX_REFUSED : SANDBOX_SKIPPED;
   return SANDBOX_PLANNED;
@@ -3408,6 +3397,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                                      "--control agent.jsonl"))
                   return -1;
                 StringCopy(opt->control_file, argv[na]);
+                /* the replies go there */
+                opt->events = HTS_TRUE;
                 break;
 
               case 'I': // --control-idle: seconds a paused crawl waits
@@ -3778,6 +3769,14 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
   io_flush;
 
   /* Refuse before writing anything: the reconcile below changes the cache. */
+  if (StringNotEmpty(opt->control_file) &&
+      !hts_control_file_ready(StringBuff(opt->control_file))) {
+    hts_buf_printf_clip(
+        HTS_BUF(opt->state._hts_errmsg),
+        "--control: %s is not a regular file, and cannot be created",
+        StringBuff(opt->control_file));
+    return -1;
+  }
   hts_sandbox_policy sandbox;
   char BIGSTK sandbox_msg[HTS_URLMAXSIZE * 2];
   sandbox_plan plan;
@@ -4240,6 +4239,64 @@ static void cmdl_quote_unit(String *out, const cmdl_argv *cmd, int i) {
   }
 }
 
+/* Is name an option that only the run it was typed for may use? */
+static hts_boolean cmdl_run_only(const char *name) {
+  return strcmp(name, "-@C") == 0 || strcmp(name, "-@I") == 0;
+}
+
+/* Append the unit at i as cmdl_quote_unit() does, without --control and
+   --control-idle, which a later --continue must not replay unattended. */
+static void cmdl_doit_unit(String *out, const cmdl_argv *cmd, int i) {
+  const char *const word = cmd->argv[i];
+  const int end = i + (cmd->span[i] > 1 ? cmd->span[i] : 1);
+  hts_boolean *drop;
+  String kept = STRING_EMPTY;
+  hts_boolean digits = HTS_FALSE;
+  char name[8];
+  size_t at = 1;
+  int next = i + 1;
+  int value;
+  int k;
+
+  if (cmd->span[i] == 0 || word[0] != '-' || word[1] == '-' ||
+      end > cmd->argc ||
+      (drop = (hts_boolean *) calloct((size_t) cmd->argc,
+                                      sizeof(hts_boolean))) == NULL) {
+    cmdl_quote_unit(out, cmd, i);
+    return;
+  }
+  StringAddchar(kept, '-');
+  for (;;) {
+    const size_t from = at;
+
+    if (!cmdl_cluster_step(word, &at, HTS_BUF(name), cmd->argc, cmd->argv,
+                           cmd->param, &next, &value))
+      break;
+    /* a glued number belongs to the option before it */
+    if (!(digits && hts_isdigit((unsigned char) name[1]))) {
+      digits = cmdl_run_only(name);
+      if (!digits)
+        StringMemcat(kept, word + from, at - from);
+      else if (value >= 0 && value < cmd->argc)
+        drop[value] = HTS_TRUE;
+    }
+  }
+  if (StringLength(kept) > 1) {
+    if (StringLength(*out) != 0)
+      StringAddchar(*out, ' ');
+    hts_quote_arg(out, StringBuff(kept));
+  }
+  for (k = i + 1; k < end; k++) {
+    if (drop[k])
+      continue;
+    if (StringLength(*out) != 0)
+      StringAddchar(*out, ' ');
+    hts_quote_arg(out, cmd->argv[k]);
+  }
+  StringFree(kept);
+  freet(drop);
+}
+
 /* Append cmd's arguments as doit.log's line, leaving out an option an
    identical later one repeats, so each resume's -iC2 does not pile up. */
 static void cmdl_doit_line(String *line, const cmdl_argv *cmd) {
@@ -4261,7 +4318,7 @@ static void cmdl_doit_line(String *line, const cmdl_argv *cmd) {
   }
   for (i = 1; i < cmd->argc; i++) {
     if (seen == NULL || !drop[i])
-      cmdl_quote_unit(line, cmd, i);
+      cmdl_doit_unit(line, cmd, i);
     if (cmd->span[i] > 1)
       i += cmd->span[i] - 1;
   }

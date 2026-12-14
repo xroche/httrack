@@ -199,6 +199,26 @@ the mirror started is therefore heard at once, on every filesystem. One left
 behind by an earlier run is ignored.
 A request the engine cannot delete is ignored too, because it would otherwise
 fire on every later poll.
+.TP
+.I \-\-control <file>
+A program appends JSON commands to this file, one per line, to pause, resume,
+stop or query the crawl. The engine answers each one in
+.IR hts\-events.jsonl ,
+so the option turns on
+.IR \-\-events .
+The crawl starts paused, and what the file held before is never read. When the
+file gets shorter or is replaced, the engine writes a
+.I control_error
+line and reads on from its new end, so to start again, empty the file and wait
+for that line. A crawl left paused with no command for
+.I \-\-control\-idle
+seconds stops and keeps its cache. When no file came in by then, the run
+fails. The
+.I paused
+field of a status reply does not see a pause from
+.IR hts\-stop.lock .
+The commands and replies are described in
+.IR output.html .
 .SH ENVIRONMENT
 .IP HOME
 Is being used if you defined in /etc/httrack.conf the line

@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # --control: every command gets one reply, in file order, carrying its id, or
-# a null id when none could be read, and the events seq only grows.
+# a null id when none could be read, and the events seq only grows. A file cut
+# short or unreadable is reported, and --control-idle spares a running crawl.
 
 set -euo pipefail
 
@@ -22,8 +23,26 @@ require_httrack
 
 ctl="${tmpdir}/ctl.jsonl"
 out="${tmpdir}/out"
-control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" \
+# -c1 runs the 24 pages for 6s, past the 4s idle limit.
+control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=4 \
     "${BASEURL}/latency/index.html"
+
+# An unreadable file is logged once, however many polls fail.
+if ! target_is_windows && test "$(id -u)" != 0; then
+    chmod 000 "$ctl"
+    sleep 1
+    chmod 600 "$ctl"
+    test "$(count_matching_lines 'control: could not read' "${out}/hts-log.txt")" = 1 ||
+        fail "not one read error: $(<"${out}/hts-log.txt")"
+fi
+
+# A file cut short is reported, and the rest of the line cut there never runs.
+control_send "$ctl" '{"v":1,"id":0,"cmd":"status"}'
+control_await 0
+printf '%s' '{"v":1,"id":"a"' >"$ctl"
+wait_until_still_running "grep -qF '\"event\":\"control_error\",\"code\":\"truncated\",\"offset\":15}' '$CONTROL_EVENTS'" \
+    "no truncated event" "$crawlpid"
+control_send "$ctl" '{"v":1,"id":"b","cmd":"stop"}'
 
 # One write, so one poll reads every line.
 {
@@ -42,7 +61,8 @@ test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
 
 got=$(sed -n 's/.*"event":"reply","id":\([^,]*\),.*"code":"\([a-z_]*\)".*/\1 \2/p
 s/.*"event":"reply","id":\([^,]*\),.*"ok":true.*/\1 ok/p' "$CONTROL_EVENTS")
-assert_eq '1 ok
+assert_eq '0 ok
+1 ok
 null bad_json
 "3" unknown_cmd
 null too_long
@@ -53,6 +73,9 @@ seqs=$(sed -n 's/^{"v":1,"seq":\([0-9]*\),.*/\1/p' "$CONTROL_EVENTS")
 test "$(sort -n <<<"$seqs" | uniq)" = "$seqs" || fail "seq does not grow: ${seqs}"
 test "$(lines_of "$CONTROL_EVENTS")" = "$(wc -l <<<"$seqs" | tr -d ' ')" ||
     fail "a line without seq: $(<"$CONTROL_EVENTS")"
+! grep -qF '"id":"b"' "$CONTROL_EVENTS" || fail "the cut line ran: $(<"$CONTROL_EVENTS")"
 grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
     fail "the run did not complete: $(<"${out}/hts-run.json")"
+! grep -q '"event":"control_idle"' "$CONTROL_EVENTS" ||
+    fail "the idle stop fired on a running crawl: $(<"$CONTROL_EVENTS")"
 ok "one reply per command, in order, with its id"

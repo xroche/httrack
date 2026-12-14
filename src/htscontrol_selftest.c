@@ -56,7 +56,7 @@ static int st_control_json(httrackp *opt, int argc, char **argv) {
   for (i = 0; i < argc; i++) {
     hts_control_request req;
 
-    hts_control_parse(hts_span_of(argv[i]), &req);
+    (void) !hts_control_parse(hts_span_of(argv[i]), &req); /* printed below */
     print_request(&req);
     hts_control_request_free(&req);
   }
@@ -73,7 +73,7 @@ static void st_control_line(void *arg, hts_span line, hts_boolean too_long) {
     return;
   }
   printf("line %d: ", (int) line.len);
-  hts_control_parse(line, &req);
+  (void) !hts_control_parse(line, &req); /* printed below */
   print_request(&req);
   hts_control_request_free(&req);
 }
@@ -108,10 +108,28 @@ static hts_boolean st_truncate(const char *file, size_t n) {
   return ok;
 }
 
+/* Replace file by a new one holding text, created before the old one goes, so
+   the two never share an identity. */
+static hts_boolean st_replace(const char *file, const char *text) {
+  String tmp = STRING_EMPTY;
+  hts_boolean ok;
+
+  StringCopy(tmp, file);
+  StringCat(tmp, ".new");
+  (void) !UNLINK(StringBuff(tmp)); /* a leftover from an earlier run */
+  ok = st_append(StringBuff(tmp), text, strlen(text));
+  /* Windows' rename does not replace */
+  (void) !UNLINK(file);
+  ok = ok && RENAME(StringBuff(tmp), file) == 0;
+  StringFree(tmp);
+  return ok;
+}
+
 /* -#test=control-file <file> <op>...: drive a reader over file, which starts
    empty. Ops: line:TEXT (TEXT and \n), crlf:TEXT (TEXT and \r\n), part:TEXT
    (no line end), fill:N (N x bytes), nul (a NUL byte), trunc:N (keep N bytes),
-   skip (start reading at the current end), poll. */
+   replace:TEXT (a new file holding TEXT), unlink, fifo (a FIFO in its place,
+   POSIX only), open (start reading at the current end), poll. */
 static int st_control_file(httrackp *opt, int argc, char **argv) {
   hts_control_reader r;
   const char *file;
@@ -146,14 +164,31 @@ static int st_control_file(httrackp *opt, int argc, char **argv) {
       ok = st_append(file, "", 1);
     } else if (strncmp(op, "trunc:", 6) == 0) {
       ok = st_truncate(file, (size_t) strtoul(arg, NULL, 10));
-    } else if (strcmp(op, "skip") == 0) {
-      r.offset = hts_max_i64(0, fsize_utf8(file));
+    } else if (strncmp(op, "replace:", 8) == 0) {
+      ok = st_replace(file, arg);
+    } else if (strcmp(op, "unlink") == 0) {
+      ok = UNLINK(file) == 0;
+    } else if (strcmp(op, "fifo") == 0) {
+#ifdef _WIN32
+      ok = HTS_FALSE;
+#else
+      (void) !UNLINK(file); /* any file there */
+      ok = mkfifo(file, 0600) == 0;
+#endif
+    } else if (strcmp(op, "open") == 0) {
+      if (!hts_control_reader_open(&r, file))
+        printf("open failed\n");
     } else if (strcmp(op, "poll") == 0) {
       switch (hts_control_reader_poll(&r, file, st_control_line, NULL)) {
       case HTS_CONTROL_POLL_OK:
         break;
       case HTS_CONTROL_POLL_SHRUNK:
-        printf("shrunk to " LLintP "\n", r.offset);
+        printf("shrunk, at " LLintP "%s\n", r.offset,
+               r.skip == HTS_CONTROL_SKIP_LOST ? ", skipping" : "");
+        break;
+      case HTS_CONTROL_POLL_REPLACED:
+        printf("replaced, at " LLintP "%s\n", r.offset,
+               r.skip == HTS_CONTROL_SKIP_LOST ? ", skipping" : "");
         break;
       case HTS_CONTROL_POLL_FAILED:
         printf("failed\n");
@@ -174,6 +209,71 @@ static int st_control_file(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* -#test=control-idle <seconds> <op>...: drive the --control-idle clock. Ops,
+   each at a time in ms: cmd@T (a command), run@T and pause@T (a tick while
+   running or paused), which print "T stop" when the crawl would stop. */
+static int st_control_idle(httrackp *opt, int argc, char **argv) {
+  hts_control_idle c;
+  int seconds;
+  int i;
+
+  (void) opt;
+  if (argc < 1) {
+    fprintf(stderr, "control-idle: takes <seconds> <op>...\n");
+    return 1;
+  }
+  seconds = atoi(argv[0]);
+  memset(&c, 0, sizeof(c));
+  for (i = 1; i < argc; i++) {
+    const char *const at = strchr(argv[i], '@');
+    const hts_mono t =
+        hts_mono_from_ms(at != NULL ? (TStamp) strtoll(at + 1, NULL, 10) : 0);
+    const size_t n = at != NULL ? (size_t) (at - argv[i]) : 0;
+
+    if (at != NULL && n == 3 && strncmp(argv[i], "cmd", 3) == 0) {
+      hts_control_idle_command(&c, t);
+    } else if (at != NULL && (n == 3 || n == 5) &&
+               (strncmp(argv[i], "run", n) == 0 ||
+                strncmp(argv[i], "pause", n) == 0)) {
+      if (hts_control_idle_due(&c, n == 5, t, seconds))
+        printf("%s stop\n", at + 1);
+    } else {
+      fprintf(stderr, "control-idle: unknown op %s\n", argv[i]);
+      return 1;
+    }
+  }
+  return 0;
+}
+
+/* -#test=control-end <dir>: open --control on a fresh opt writing into dir,
+   then close it, printing the --events and pause flags after each step. */
+static int st_control_end(httrackp *opt, int argc, char **argv) {
+  httrackp *const o = hts_create_opt();
+  int ret = 0;
+
+  (void) opt;
+  if (argc != 1 || o == NULL) {
+    fprintf(stderr, "control-end: takes <dir>\n");
+    hts_free_opt(o);
+    return 1;
+  }
+  StringCopy(o->path_log, argv[0]);
+  StringCopy(o->control_file, argv[0]);
+  StringCat(o->control_file, "/ctl.jsonl");
+  if (hts_control_start(o)) {
+    printf("started events=%d paused=%d\n", o->events ? 1 : 0,
+           o->state._hts_setpause);
+    hts_control_end(o);
+    printf("ended events=%d paused=%d\n", o->events ? 1 : 0,
+           o->state._hts_setpause);
+  } else {
+    printf("start failed\n");
+    ret = 1;
+  }
+  hts_free_opt(o);
+  return ret;
+}
+
 const struct selftest_entry selftests_control[] = {
     {"control-json", "<line>...",
      "parse each line as a --control command and print the outcome",
@@ -181,4 +281,10 @@ const struct selftest_entry selftests_control[] = {
     {"control-file", "<file> <op>...",
      "drive the --control line reader over a file the ops write",
      st_control_file},
+    {"control-idle", "<seconds> <op>...",
+     "drive the --control-idle clock over timed commands and ticks",
+     st_control_idle},
+    {"control-end", "<dir>",
+     "open and close --control, showing the --events and pause it undoes",
+     st_control_end},
     {NULL, NULL, NULL, NULL}};

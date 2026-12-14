@@ -1,5 +1,6 @@
 #!/bin/bash
-# --control: the strict JSON request grammar and the line reader.
+# --control: the strict JSON request grammar, the line reader and the idle
+# clock.
 
 set -euo pipefail
 
@@ -28,7 +29,17 @@ json 'ok stop keep_resume=1 id="s"' '{"v":1,"id":"s","cmd":"stop","keep_resume":
 json 'ok stop keep_resume=0 id="s"' '{"v":1,"id":"s","cmd":"stop","keep_resume":false}'
 json 'ok status keep_resume=0 id="é😀\u000a"' '{"v":1,"id":"é😀\n","cmd":"status"}'
 id64=$(repeat_chars 64 i)
+
+# Both sides of each limit, and every escape.
 json "ok status keep_resume=0 id=\"${id64}\"" "{\"v\":1,\"id\":\"${id64}\",\"cmd\":\"status\"}"
+json 'ok status keep_resume=0 id=9223372036854775807' '{"v":1,"id":9223372036854775807,"cmd":"status"}'
+json 'ok status keep_resume=0 id="\u0008\u000c\u0009/\\\""' '{"v":1,"id":"\b\f\t\/\\\"","cmd":"status"}'
+json 'ok status keep_resume=0 id="😀"' '{"v":1,"id":"\ud83d\ude00","cmd":"status"}'
+json 'ok status keep_resume=0 id=1' "$(printf '{\t"v":1,\t"id":1,"cmd":"status"\t}')"
+err 1 status bad_request 'unknown field x' \
+    "{\"v\":1,\"id\":1,\"cmd\":\"status\",\"x\":\"$(repeat_chars 4096 x)\"}"
+err 1 status bad_request 'unknown field k1' \
+    "{\"v\":1,\"id\":1,\"cmd\":\"status\"$(printf ',"k%d":1' $(seq 1 13))}"
 
 # bad_json, with the id echoed once it was read
 err null '' bad_json 'an object was expected' 'stop'
@@ -36,8 +47,17 @@ err null '' bad_json 'an object was expected' '[{"v":1}]'
 err '"a"' '' bad_json 'duplicate key' '{"v":1,"id":"a","id":"b","cmd":"stop"}'
 err '"a"' stop bad_json 'text after the object' '{"v":1,"id":"a","cmd":"stop"} {}'
 err '"a"' stop bad_json 'a string was expected' '{"v":1,"id":"a","cmd":"stop",}'
+err null '' bad_json "':' was expected" '{"v" 1}'
+err '"a"' '' bad_json "',' or '}' was expected" '{"v":1,"id":"a" "cmd":"stop"}'
+err '"a"' '' bad_json 'a value was expected' '{"v":1,"id":"a","x":tru}'
+err null '' bad_json 'unterminated string' '{"v":1,"id":"a'
 err null '' bad_json 'NUL in a string' '{"v":1,"id":"\u0000","cmd":"stop"}'
+err null '' bad_json 'bad \\u escape' '{"v":1,"id":"\u12G4"}'
 err null '' bad_json 'lone surrogate in a \\u escape' '{"v":1,"id":"\ud800","cmd":"stop"}'
+err null '' bad_json 'lone surrogate in a \\u escape' '{"v":1,"id":"\udc00"}'
+err null '' bad_json 'lone surrogate in a \\u escape' '{"v":1,"id":"\ud800\u0041"}'
+err null '' bad_json 'lone surrogate in a \\u escape' '{"v":1,"id":"\ud800\ue000"}'
+err 1 status bad_json "',' or ']' was expected" '{"v":1,"id":1,"cmd":"status","a":["x" "y"]}'
 err null '' bad_json 'invalid UTF-8 in a string' "{\"v\":1,\"id\":\"$(printf '\303')\"}"
 err null '' bad_json 'control character in a string' "{\"v\":1,\"id\":\"$(printf '\t')\"}"
 err null '' bad_json 'bad escape in a string' '{"v":1,"id":"\x"}'
@@ -69,26 +89,98 @@ err 1 '' unknown_cmd "unknown command $(repeat_chars 64 c)" \
 err 1 pause bad_request 'unknown field keep_resume' '{"v":1,"id":1,"cmd":"pause","keep_resume":true}'
 err 1 stop bad_arg 'keep_resume must be true or false' '{"v":1,"id":1,"cmd":"stop","keep_resume":1}'
 
-# The reader: a partial line waits for its end, CRLF ends a line, a line over
-# 65536 bytes is skipped to its end, a NUL is data, and a file that shrinks is
-# read again from its new end.
+# The line reader, one behaviour per call.
 st="${tmpdir}/st.jsonl"
-ok_line='{"v":1,"id":1,"cmd":"status"}'
-selftest_queue_lines 'line 29: ok status keep_resume=0 id=1
-line 29: ok status keep_resume=0 id=1
-line 65536: ,"id":null,"ok":false,"error":{"code":"bad_json","message":"an object was expected"}
+ok_line='{"v":1,"id":1,"cmd":"status"}' # 29 bytes
+ok='line 29: ok status keep_resume=0 id=1'
+reader() { # reader WANT OP...
+    local want=$1
+    shift
+    selftest_queue_lines "$want" control-file "$st" "$@"
+}
+
+# open skips what the file holds, and a partial line waits for its end.
+reader "${ok}
+offset 62" "line:{\"v\":1,\"id\":\"old\",\"cmd\":\"stop\"}" open poll \
+    'part:{"v":1,"id":1,' poll 'line:"cmd":"status"}' poll
+# CRLF ends a line, and blank lines are skipped.
+reader "${ok}
+offset 34" "crlf:${ok_line}" line: crlf: poll
+# 65536 bytes fit, 65537 do not, also when the line spans two polls.
+reader 'line 65536: ,"id":null,"ok":false,"error":{"code":"bad_json","message":"an object was expected"}
 too_long
-line 29: ok status keep_resume=0 id=1
-line 32: ,"id":null,"ok":false,"error":{"code":"bad_json","message":"NUL in a string"}
-shrunk to 10
-line 29: ok status keep_resume=0 id=1
-offset 40' control-file "$st" \
-    "line:{\"v\":1,\"id\":\"old\",\"cmd\":\"stop\"}" skip poll \
-    'part:{"v":1,"id":1,' poll 'line:"cmd":"status"}' poll \
-    "crlf:${ok_line}" poll \
-    fill:65536 line: fill:65537 line: "line:${ok_line}" poll \
-    'part:{"v":1,"id":"n' nul 'line:","cmd":"status"}' poll \
-    trunc:10 poll "line:${ok_line}" poll
+too_long
+'"${ok}
+offset 196643" fill:65536 line: poll fill:65537 line: poll \
+    fill:65536 poll fill:1 line: "line:${ok_line}" poll
+# A NUL is data.
+reader 'line 32: ,"id":null,"ok":false,"error":{"code":"bad_json","message":"NUL in a string"}
+offset 33' 'part:{"v":1,"id":"n' nul 'line:","cmd":"status"}' poll
+# A poll reads at most 1 MiB.
+reader 'offset 1048576' fill:1048576 line: poll
+# A file cut to 0 is read again from its start.
+reader "${ok}
+shrunk, at 0
+line 29: ok status keep_resume=0 id=2
+offset 30" "line:${ok_line}" poll trunc:0 poll 'line:{"v":1,"id":2,"cmd":"status"}' poll
+# A file cut mid-line skips the line cut there: the stop never runs.
+reader 'line 76: ,"id":"old","cmd":"status","ok":false,"error":{"code":"bad_request","message":"unknown field pad"}
+shrunk, at 31, skipping
+offset 61' 'line:{"v":1,"id":"old","cmd":"status","pad":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}' \
+    poll trunc:0 'part:{"v":1,"id":"a","cmd":"status"}' poll \
+    'part:{"v":1,"id":"b","cmd":"stop"}' line: poll
+# A file cut at a line end reads on from there.
+reader "${ok}
+${ok}
+shrunk, at 30
+${ok}
+offset 60" "line:${ok_line}" "line:${ok_line}" poll trunc:30 poll "line:${ok_line}" poll
+# A file rewritten in place to other bytes drops the partial line it held.
+reader "replaced, at 30
+${ok}
+offset 60" 'part:{"v":1,"id":"a","cmd":"' poll trunc:0 \
+    'line:XXXXXXXXXXXXXXXXXXXXXXXstop"}' poll "line:${ok_line}" poll
+reader 'replaced, at 28
+offset 28' 'part:{"v":1,"id":4,"cmd":"st' poll trunc:0 \
+    'part:aaaaaaaaaaaaaaaaaaaaaaaop"}' line: poll
+# Another file is new even with the same bytes.
+reader 'replaced, at 28
+offset 28' 'part:{"v":1,"id":4,"cmd":"st' poll \
+    'replace:{"v":1,"id":4,"cmd":"st' 'line:op"}' poll
+# The same bytes rewritten in place read on, since the next line is the same.
+reader "${ok}
+line 29: ok status keep_resume=0 id=2
+offset 60" "line:${ok_line}" poll trunc:0 "line:${ok_line}" \
+    'line:{"v":1,"id":2,"cmd":"status"}' poll
+# Other bytes before the line end where the reader stopped: no splice.
+reader "${ok}
+replaced, at 58
+offset 58" "line:${ok_line}" poll trunc:0 fill:30 \
+    'line:{"v":1,"id":9,"cmd":"stop"}' poll
+# A file deleted, then created again, is read from its start.
+reader "${ok}
+shrunk, at 0
+line 29: ok status keep_resume=0 id=2
+offset 30" "line:${ok_line}" poll unlink poll 'line:{"v":1,"id":2,"cmd":"status"}' poll
+# A FIFO is refused, since opening one blocks until a writer comes.
+if ! target_is_windows; then
+    reader 'open failed
+failed
+offset 0' fifo open poll
+fi
+
+# --control-idle counts from the later of the last command and the pause
+# start, and only while paused. Times are in ms.
+selftest_queue_lines '5000 stop
+11000 stop
+35001 stop' control-idle 5 pause@0 pause@4999 pause@5000 cmd@6000 \
+    pause@10999 pause@11000 run@20000 run@30000 pause@30001 pause@35000 \
+    pause@35001
+selftest_queue '' control-idle 0 pause@0 pause@999999
+
+# Closing undoes the --events and the pause that opening turned on.
+selftest_queue_lines 'started events=1 paused=1
+ended events=0 paused=0' control-end "$tmpdir"
 
 selftest_run_queued
-ok "control requests and line reader"
+ok "control requests, line reader and idle clock"

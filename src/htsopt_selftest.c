@@ -1025,7 +1025,7 @@ static int st_checkargvparity(httrackp *opt, int argc, char **argv) {
          cls != HTS_OPT_PARAMN) ||
         shrt[0] != '-' || shrt[1] == '#' || strcmp(shrt, "--catchurl") == 0 ||
         strcmp(shrt, "-%L") == 0 || strcmp(shrt, "-%S") == 0 ||
-        strcmp(shrt, "-%W") == 0)
+        strcmp(shrt, "-%W") == 0 || strcmp(shrt, "-@C") == 0)
       continue;
     assertf(slprintfbuff(lng, sizeof(lng), "--%s", hts_optalias[n][0]));
     for (form = 0; form < 2; form++) {

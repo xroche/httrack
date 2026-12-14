@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # --control: commands left in the file by an earlier run never act on a new
-# one, which reads only what is appended after its control_ready line.
+# one, which reads only what is appended after its control_ready line. A
+# missing file is created, also under --sandbox, and a FIFO is refused.
 
 set -euo pipefail
 
@@ -42,4 +43,46 @@ grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
     fail "the stale stop acted: $(<"${out}/hts-run.json")"
 replies=$(count_matching_lines '"event":"reply"' "$CONTROL_EVENTS")
 test "$replies" = 1 || fail "${replies} replies, not 1: $(<"$CONTROL_EVENTS")"
-ok "the stale stop and the half line were skipped"
+
+# A FIFO would block the crawl, and a file that cannot be created is useless:
+# both are refused before anything runs.
+bad="${tmpdir}/nodir/ctl.jsonl"
+if ! target_is_windows && mkfifo "${tmpdir}/fifo"; then
+    bad="${tmpdir}/fifo"
+fi
+for f in "$bad" "${tmpdir}/nodir/ctl.jsonl"; do
+    rc=0
+    msg=$(run_with_timeout --stdin closed 30 httrack --control "$(nativepath "$f")" \
+        -O "$(nativepath "${tmpdir}/refused")" "${BASEURL}/latency/index.html" 2>&1) ||
+        rc=$?
+    if test "$rc" = 0 || test "$rc" = 124; then
+        fail "${f} accepted, exit ${rc}: ${msg}"
+    fi
+    assert_match 'is not a regular file, and cannot be created' "$msg" "$f"
+    test ! -e "${tmpdir}/refused/hts-cache" || fail "a refused run crawled: ${f}"
+done
+
+# A missing file is created, and --sandbox still lets the crawl read it: not
+# under /tmp, which every crawl may read.
+work=$(mktemp -d "$PWD/control.XXXXXX") || fail "mktemp failed"
+cleanup_push rm -rf "$work"
+sandbox=--sandbox
+case $(httrack -O /dev/null -#test=sandbox writes "$work" "$tmpdir" 2>&1) in
+"sandbox: unsupported"*) sandbox= ;;
+esac
+ctl="${work}/new.jsonl"
+out="${tmpdir}/new"
+control_start "$out" "$ctl" ${sandbox:+"$sandbox"} --max-time="$CRAWL_MAX_TIME" \
+    "${BASEURL}/latency/index.html"
+test -f "$ctl" || fail "${ctl} was not created"
+grep -qF '"event":"control_ready","offset":0,' "$CONTROL_EVENTS" ||
+    fail "control_ready: $(<"$CONTROL_EVENTS")"
+control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+control_await '"r"'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "httrack ${sandbox} exited ${rc}: $(<"${out}.log")"
+grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
+    fail "the run did not complete: $(<"${out}/hts-run.json")"
+ok "the stale stop and the half line were skipped, a missing file was created${sandbox:+ under $sandbox}"

@@ -1350,9 +1350,9 @@ with the reason, then a summary of the refusals
 
 
 <p>read JSON commands appended to a file (pause, resume,
-stop, status), answered in hts-events.jsonl; the crawl
-starts paused (--control agent.jsonl) (--control
-&lt;param&gt;)</p> </td></tr>
+stop, status), and answer them in hts-events.jsonl, so it
+turns on --events. The crawl starts paused (--control
+agent.jsonl) (--control &lt;param&gt;)</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
 <td width="5%">
@@ -1364,7 +1364,8 @@ starts paused (--control agent.jsonl) (--control
 
 
 <p>with --control, stop when paused with no command for N
-seconds (0=never, default 600) (--control-idle[=N])</p></td></tr>
+seconds (0=never, default 600). Stopped before any file, the
+run fails (--control-idle[=N])</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
 <td width="5%">
@@ -2721,7 +2722,23 @@ second back when it starts. A request created after the
 mirror started is therefore heard at once, on every
 filesystem. One left behind by an earlier run is ignored. A
 request the engine cannot delete is ignored too, because it
-would otherwise fire on every later poll.</p>
+would otherwise fire on every later poll. <i><br>
+--control &lt;file&gt;</i></p>
+
+<p style="margin-left:18%;">A program appends JSON commands
+to this file, one per line, to pause, resume, stop or query
+the crawl. The engine answers each one in
+<i>hts-events.jsonl</i>, so the option turns on
+<i>--events</i>. The crawl starts paused, and what the file
+held before is never read. When the file gets shorter or is
+replaced, the engine writes a <i>control_error</i> line and
+reads on from its new end, so to start again, empty the file
+and wait for that line. A crawl left paused with no command
+for <i>--control-idle</i> seconds stops and keeps its cache.
+When no file came in by then, the run fails. The
+<i>paused</i> field of a status reply does not see a pause
+from <i>hts-stop.lock</i>. The commands and replies are
+described in <i>output.html</i>.</p>
 
 <h2>ENVIRONMENT
 <a name="ENVIRONMENT"></a>

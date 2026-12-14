@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # --control: stop ends a paused crawl as interrupted, --control-idle stops a
-# crawl left paused, and a pause still spends the -E time budget.
+# crawl left paused and keeps its cache for --continue, and a pause still
+# spends the -E time budget.
 
 set -euo pipefail
 
@@ -47,23 +48,63 @@ assert_ends() { # assert_ends SECS FIELD
         fail "expected $2: $(<"${out}/hts-run.json")"
 }
 
-start_then_pause stop --max-time="$CRAWL_MAX_TIME"
-control_send "$ctl" '{"v":1,"id":"s","cmd":"stop"}'
-control_await '"s"'
-assert_match '"ok":true,"result":\{"stopping":"finish"\}' "$CONTROL_REPLY" stop
-assert_ends 30 '"outcome":"interrupted"'
+aborted() { grep -qF 'Start it again with --continue' "${out}/hts-log.txt"; }
 
+# stop lets the transfers end; a second stop cuts them, and pause and resume
+# are refused from then on.
+start_then_pause stop --max-time="$CRAWL_MAX_TIME"
+printf '%s\n' '{"v":1,"id":"s","cmd":"stop"}' '{"v":1,"id":"c","cmd":"stop"}' \
+    '{"v":1,"id":"e1","cmd":"pause"}' '{"v":1,"id":"e2","cmd":"resume"}' >>"$ctl"
+control_await '"e2"'
+assert_match '"ok":true,"result":\{"stopping":"finish"\}' \
+    "$(grep -F '"id":"s",' "$CONTROL_EVENTS")" stop
+assert_match '"ok":true,"result":\{"stopping":"cut"\}' \
+    "$(grep -F '"id":"c",' "$CONTROL_EVENTS")" "second stop"
+for id in e1 e2; do
+    assert_match '"ok":false,"error":\{"code":"ending","message":"the run is stopping"\}' \
+        "$(grep -F "\"id\":\"${id}\"," "$CONTROL_EVENTS")" "$id"
+done
+assert_ends 30 '"outcome":"interrupted"'
+! aborted || fail "a plain stop kept the cache for --continue"
+
+# keep_resume stops now and keeps the cache for --continue.
 start_then_pause now --max-time="$CRAWL_MAX_TIME"
 control_send "$ctl" '{"v":1,"id":"n","cmd":"stop","keep_resume":true}'
 control_await '"n"'
 assert_match '"result":\{"stopping":"now"\}' "$CONTROL_REPLY" "stop now"
 assert_ends 30 '"outcome":"interrupted"'
+aborted || fail "stop now did not keep the cache: $(<"${out}/hts-log.txt")"
 
-# No command for 2s while paused: the crawl stops and keeps its cache.
-start_then_pause idle --max-time="$CRAWL_MAX_TIME" --control-idle=2
+# --control-idle counts from the last command (0 disables it). Each status
+# below restarts the 3s, so the crawl outlives the 4s they span.
+start_then_pause idle --max-time="$CRAWL_MAX_TIME" --control-idle=3
+for i in 1 2 3 4; do
+    sleep 1
+    kill -0 "$crawlpid" 2>/dev/null || fail "stopped ${i}s after a command"
+    control_send "$ctl" "{\"v\":1,\"id\":\"i${i}\",\"cmd\":\"status\"}"
+done
+control_await '"i4"'
+sleep 2
+kill -0 "$crawlpid" 2>/dev/null || fail "stopped 2s after the last command"
 assert_ends 30 '"outcome":"interrupted"'
-grep -q '"event":"control_idle","seconds":2}' "$CONTROL_EVENTS" ||
-    fail "no control_idle line: $(<"$CONTROL_EVENTS")"
+test "$(count_matching_lines '"event":"control_idle","seconds":3}' "$CONTROL_EVENTS")" = 1 ||
+    fail "not one control_idle line: $(<"$CONTROL_EVENTS")"
+aborted || fail "the idle stop did not keep the cache: $(<"${out}/hts-log.txt")"
+
+# --continue finishes it, and doit.log replays neither --control nor
+# --control-idle, or this run would wait paused.
+doit=$(head -n 1 "${out}/hts-cache/doit.log")
+case $doit in
+*-@C* | *-@I* | *.jsonl*) fail "doit.log keeps --control: ${doit}" ;;
+esac
+rc=0
+run_with_timeout --stdin closed 60 httrack -O "$(nativepath "$out")" --continue >"${out}.log2" 2>&1 ||
+    rc=$?
+test "$rc" = 0 || fail "--continue exited ${rc}: $(<"${out}.log2")"
+for i in 0 11 23; do
+    test -s "${out}/127.0.0.1_${SRV_PORT}/latency/p${i}.html" ||
+        fail "p${i}.html missing after --continue"
+done
 
 # A pause does not stop the -E clock: a crawl paused from the start hits it,
 # and fails for want of any file.
@@ -72,4 +113,4 @@ out="${tmpdir}/cap"
 control_start "$out" "$ctl" --max-time=2 --control-idle=0 \
     "${BASEURL}/latency/index.html"
 assert_ends 40 '"reason":"max_time"'
-ok "stop, stop now, --control-idle and -E all end a paused crawl"
+ok "stop, a second stop, stop now, --control-idle and -E all end a paused crawl"

@@ -34,6 +34,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htscharset.h"
 #include "htscore.h"
+#include "htsencoding.h"
 #include "htsevents.h"
 #include "htslib.h"
 #include "htsmono.h"
@@ -46,8 +47,21 @@ Please visit our Website: http://www.httrack.com
    crawl. */
 #define CONTROL_POLL_MAX (1024 * 1024)
 
+/* The crawl thread reads the file at most this often. */
+#define CONTROL_TICK_MS 100
+
+/* A JSON string value is at most this many bytes, once decoded. */
+#define CONTROL_STRING_MAX 4096
+
+/* An id, a cmd or the subject of an error message is at most this many
+   bytes. */
+#define CONTROL_NAME_MAX 64
+
 /* A request object holds at most this many fields. */
 #define JSON_MEMBERS_MAX 16
+
+#define CONTROL_STR_(x) #x
+#define CONTROL_STR(x) CONTROL_STR_(x)
 
 static const char *const error_names[HTS_CONTROL_ERROR_COUNT] = {
     "ok",          "bad_json", "too_long", "bad_request",
@@ -67,10 +81,10 @@ void hts_control_reader_feed(hts_control_reader *r, hts_span data,
     const size_t nl = hts_span_find(data, '\n');
     const hts_boolean ended = nl < data.len;
 
-    if (!r->skipping) {
+    if (r->skip == HTS_CONTROL_READING) {
       /* pending never exceeds the limit, so the subtraction cannot wrap */
       if (nl > HTS_CONTROL_LINE_MAX - StringLength(r->pending)) {
-        r->skipping = HTS_TRUE;
+        r->skip = HTS_CONTROL_SKIP_LONG;
         StringClear(r->pending);
       } else {
         StringMemcat(r->pending, data.p, nl);
@@ -79,10 +93,10 @@ void hts_control_reader_feed(hts_control_reader *r, hts_span data,
     if (!ended)
       break;
     data = hts_span_skip(data, nl + 1);
-    if (r->skipping) {
-      r->skipping = HTS_FALSE;
+    r->after_newline = HTS_TRUE;
+    if (r->skip == HTS_CONTROL_SKIP_LONG) {
       fn(arg, hts_span_at("", 0), HTS_TRUE);
-    } else {
+    } else if (r->skip == HTS_CONTROL_READING) {
       hts_span line =
           hts_span_at(StringBuff(r->pending), StringLength(r->pending));
 
@@ -92,32 +106,161 @@ void hts_control_reader_feed(hts_control_reader *r, hts_span data,
         fn(arg, line, HTS_FALSE);
       StringClear(r->pending);
     }
+    r->skip = HTS_CONTROL_READING;
   }
+}
+
+hts_boolean hts_control_file_ready(const char *path) {
+  STRUCT_STAT st;
+
+  if (STAT(path, &st) != 0) {
+    FILE *const fp = errno == ENOENT ? FOPEN(path, "ab") : NULL;
+
+    if (fp == NULL || fclose(fp) != 0 || STAT(path, &st) != 0)
+      return HTS_FALSE;
+  }
+  return S_ISREG(st.st_mode) ? HTS_TRUE : HTS_FALSE;
+}
+
+/* Read the device and node that identify the open file fp. */
+static hts_boolean file_identity(FILE *fp, uint64_t *device, uint64_t *node) {
+#ifdef _WIN32
+  BY_HANDLE_FILE_INFORMATION info;
+  const HANDLE h = (HANDLE) _get_osfhandle(_fileno(fp));
+
+  if (h == INVALID_HANDLE_VALUE || !GetFileInformationByHandle(h, &info))
+    return HTS_FALSE;
+  *device = info.dwVolumeSerialNumber;
+  *node = ((uint64_t) info.nFileIndexHigh << 32) | info.nFileIndexLow;
+#else
+  struct stat st;
+
+  if (fstat(fileno(fp), &st) != 0)
+    return HTS_FALSE;
+  *device = (uint64_t) st.st_dev;
+  *node = (uint64_t) st.st_ino;
+#endif
+  return HTS_TRUE;
+}
+
+/* Open path for reading, never blocking on a FIFO. NULL when it is missing,
+   with *missing set, or cannot be read. */
+static FILE *reader_fopen(const char *path, hts_boolean *missing) {
+  STRUCT_STAT st;
+
+  *missing = HTS_FALSE;
+  if (STAT(path, &st) != 0) {
+    *missing = errno == ENOENT ? HTS_TRUE : HTS_FALSE;
+    return NULL;
+  }
+  return S_ISREG(st.st_mode) ? FOPEN(path, "rb") : NULL;
+}
+
+/* Restart r at size, the end of the open file fp, after a shrink or a
+   replacement. A line cut at that end is skipped up to its '\n'. */
+static void reader_restart(hts_control_reader *r, FILE *fp, LLint size) {
+  int last = '\n';
+
+  if (size > 0 && fseeko(fp, size - 1, SEEK_SET) == 0)
+    last = getc(fp);
+  StringClear(r->pending);
+  r->offset = size;
+  r->after_newline = size > 0 && last == '\n';
+  r->skip =
+      size == 0 || last == '\n' ? HTS_CONTROL_READING : HTS_CONTROL_SKIP_LOST;
+}
+
+/* Does fp still hold pending, and the '\n' before it, where r read them? Only
+   these bytes decide what the next line is, so a file that keeps them reads
+   on as if appended to. */
+static hts_boolean reader_kept(const hts_control_reader *r, FILE *fp) {
+  const size_t n = StringLength(r->pending);
+  const LLint from = r->offset - (LLint) n - (r->after_newline ? 1 : 0);
+  size_t done = 0;
+
+  /* a skipped line ends at the next '\n', whatever its bytes were */
+  if (r->skip != HTS_CONTROL_READING)
+    return HTS_TRUE;
+  if (from < 0 || fseeko(fp, from, SEEK_SET) != 0)
+    return HTS_FALSE;
+  if (r->after_newline && getc(fp) != '\n')
+    return HTS_FALSE;
+  while (done < n) {
+    char buf[8192];
+    const size_t want = hts_min_size(n - done, sizeof(buf));
+
+    if (fread(buf, 1, want, fp) != want ||
+        memcmp(buf, StringBuff(r->pending) + done, want) != 0)
+      return HTS_FALSE;
+    done += want;
+  }
+  return HTS_TRUE;
+}
+
+hts_boolean hts_control_reader_open(hts_control_reader *r, const char *path) {
+  hts_boolean missing;
+  FILE *const fp = reader_fopen(path, &missing);
+  LLint size;
+  hts_boolean ok;
+
+  if (fp == NULL)
+    return HTS_FALSE;
+  size = fpsize(fp);
+  ok = size >= 0 && file_identity(fp, &r->device, &r->node);
+  fclose(fp);
+  if (!ok)
+    return HTS_FALSE;
+  StringClear(r->pending);
+  r->offset = size;
+  r->known = HTS_TRUE;
+  /* the agent writes after control_ready, so its first line starts here */
+  r->after_newline = HTS_FALSE;
+  r->skip = HTS_CONTROL_READING;
+  return HTS_TRUE;
 }
 
 hts_control_poll_result hts_control_reader_poll(hts_control_reader *r,
                                                 const char *path,
                                                 hts_control_line_fn fn,
                                                 void *arg) {
-  FILE *const fp = FOPEN(path, "rb");
+  hts_boolean missing;
+  FILE *const fp = reader_fopen(path, &missing);
+  hts_control_poll_result res = HTS_CONTROL_POLL_OK;
+  uint64_t device, node;
   LLint size;
   LLint left;
 
-  if (fp == NULL && fsize_utf8(path) >= 0)
-    return HTS_CONTROL_POLL_FAILED;
-  /* a missing file reads as an empty one */
-  size = fp != NULL ? fpsize(fp) : 0;
-  if (size < 0) {
+  if (fp == NULL) {
+    if (!missing)
+      return HTS_CONTROL_POLL_FAILED;
+    /* a missing file reads as an empty one, and its next copy is new */
+    r->known = HTS_FALSE;
+    if (r->offset == 0 && StringLength(r->pending) == 0)
+      return HTS_CONTROL_POLL_OK;
+    StringClear(r->pending);
+    r->offset = 0;
+    r->after_newline = HTS_FALSE;
+    r->skip = HTS_CONTROL_READING;
+    return HTS_CONTROL_POLL_SHRUNK;
+  }
+  size = fpsize(fp);
+  if (size < 0 || !file_identity(fp, &device, &node)) {
     fclose(fp);
     return HTS_CONTROL_POLL_FAILED;
   }
-  if (size < r->offset) {
-    if (fp != NULL)
-      fclose(fp);
-    r->offset = size;
-    r->skipping = HTS_FALSE;
-    StringClear(r->pending);
-    return HTS_CONTROL_POLL_SHRUNK;
+  if (r->known && (device != r->device || node != r->node))
+    res = HTS_CONTROL_POLL_REPLACED;
+  else if (size < r->offset)
+    res = HTS_CONTROL_POLL_SHRUNK;
+  else if (!reader_kept(r, fp))
+    res = HTS_CONTROL_POLL_REPLACED;
+  r->known = HTS_TRUE;
+  r->device = device;
+  r->node = node;
+  if (res != HTS_CONTROL_POLL_OK) {
+    reader_restart(r, fp, size);
+    fclose(fp);
+    return res;
   }
   left = hts_min_i64(size - r->offset, CONTROL_POLL_MAX);
   if (left > 0 && fseeko(fp, r->offset, SEEK_SET) != 0) {
@@ -134,20 +277,20 @@ hts_control_poll_result hts_control_reader_poll(hts_control_reader *r,
     left -= (LLint) n;
     hts_control_reader_feed(r, hts_span_at(buf, n), fn, arg);
   }
-  if (fp != NULL)
-    fclose(fp);
+  fclose(fp);
   return HTS_CONTROL_POLL_OK;
 }
 
 void hts_control_reader_free(hts_control_reader *r) {
   StringFree(r->pending);
-  r->skipping = HTS_FALSE;
+  r->skip = HTS_CONTROL_READING;
 }
 
 /* ------------------------------------------------------------ */
 /* The strict JSON reader                                       */
 /* ------------------------------------------------------------ */
 
+/* An array holds strings, which no command reads yet. */
 typedef enum json_type {
   JSON_STRING,
   JSON_INT,
@@ -159,10 +302,9 @@ typedef enum json_type {
 typedef struct json_member {
   String key;
   json_type type;
-  String str;       /* JSON_STRING */
-  LLint num;        /* JSON_INT */
-  hts_boolean flag; /* JSON_BOOL */
-  size_t count;     /* JSON_ARRAY: how many strings */
+  String str;
+  LLint num;
+  hts_boolean flag;
 } json_member;
 
 typedef struct json_object {
@@ -200,11 +342,7 @@ static hts_boolean json_hex4(hts_span *s, hts_UCS4 *out) {
   if (s->len < 4)
     return HTS_FALSE;
   for (i = 0; i < 4; i++) {
-    const int c = (unsigned char) s->p[i];
-    const int d = c >= '0' && c <= '9'   ? c - '0'
-                  : c >= 'a' && c <= 'f' ? c - 'a' + 10
-                  : c >= 'A' && c <= 'F' ? c - 'A' + 10
-                                         : -1;
+    const int d = hts_ehexh(s->p[i]);
 
     if (d < 0)
       return HTS_FALSE;
@@ -290,8 +428,9 @@ static hts_boolean json_string(hts_span *s, String *out, String *why) {
       StringMemcat(*out, s->p, n);
       *s = hts_span_skip(*s, n);
     }
-    if (StringLength(*out) > HTS_CONTROL_STRING_MAX)
-      return json_fail(why, "string over 4096 bytes");
+    if (StringLength(*out) > CONTROL_STRING_MAX)
+      return json_fail(why,
+                       "string over " CONTROL_STR(CONTROL_STRING_MAX) " bytes");
   }
 }
 
@@ -323,8 +462,8 @@ static hts_boolean json_int(hts_span *s, LLint *out, String *why) {
   return HTS_TRUE;
 }
 
-/* Read the array of strings at s, its '[' included, into m. */
-static hts_boolean json_array(hts_span *s, json_member *m, String *why) {
+/* Read the array of strings at s, its '[' included. */
+static hts_boolean json_array(hts_span *s, String *why) {
   String item = STRING_EMPTY;
   hts_boolean ok = HTS_TRUE;
 
@@ -344,7 +483,6 @@ static hts_boolean json_array(hts_span *s, json_member *m, String *why) {
       ok = HTS_FALSE;
       break;
     }
-    m->count++;
     json_skip_blanks(s);
     if (hts_span_first(*s) == ']') {
       *s = hts_span_skip(*s, 1);
@@ -381,7 +519,7 @@ static hts_boolean json_value(hts_span *s, json_member *m, String *why) {
   }
   if (c == '[') {
     m->type = JSON_ARRAY;
-    return json_array(s, m, why);
+    return json_array(s, why);
   }
   m->type = JSON_BOOL;
   if (json_word(s, "true")) {
@@ -467,7 +605,7 @@ static void request_fail(hts_control_request *req, hts_control_error code,
   req->error = code;
   StringCopy(req->message, msg);
   if (subject != NULL) {
-    StringCatN(req->message, subject, HTS_CONTROL_ID_MAX);
+    StringCatN(req->message, subject, CONTROL_NAME_MAX);
   }
 }
 
@@ -477,7 +615,7 @@ static void request_names(const json_object *obj, hts_control_request *req) {
   const json_member *const cmd = json_find(obj, "cmd");
 
   if (id != NULL && id->type == JSON_STRING &&
-      StringLength(id->str) <= HTS_CONTROL_ID_MAX) {
+      StringLength(id->str) <= CONTROL_NAME_MAX) {
     hts_json_string(&req->id, StringBuff(id->str));
   } else if (id != NULL && id->type == JSON_INT) {
     char num[32];
@@ -486,7 +624,7 @@ static void request_names(const json_object *obj, hts_control_request *req) {
     StringCopy(req->id, num);
   }
   if (cmd != NULL && cmd->type == JSON_STRING &&
-      StringLength(cmd->str) <= HTS_CONTROL_ID_MAX)
+      StringLength(cmd->str) <= CONTROL_NAME_MAX)
     StringCopy(req->cmd, StringBuff(cmd->str));
 }
 
@@ -503,12 +641,13 @@ static void request_check(const json_object *obj, hts_control_request *req) {
     return;
   }
   if (StringLength(req->id) == 0) {
-    request_fail(req, HTS_CONTROL_BAD_REQUEST,
-                 json_find(obj, "id") == NULL
-                     ? "id is missing"
-                     : "id must be an integer or a string of at most 64 "
-                       "bytes",
-                 NULL);
+    request_fail(
+        req, HTS_CONTROL_BAD_REQUEST,
+        json_find(obj, "id") == NULL
+            ? "id is missing"
+            : "id must be an integer or a string of at most " CONTROL_STR(
+                  CONTROL_NAME_MAX) " bytes",
+        NULL);
     return;
   }
   if (cmd == NULL || cmd->type != JSON_STRING) {
@@ -547,7 +686,7 @@ static void request_check(const json_object *obj, hts_control_request *req) {
   req->keep_resume = keep != NULL ? keep->flag : HTS_FALSE;
 }
 
-void hts_control_parse(hts_span line, hts_control_request *req) {
+hts_control_error hts_control_parse(hts_span line, hts_control_request *req) {
   json_object obj;
   String why = STRING_EMPTY;
 
@@ -562,6 +701,7 @@ void hts_control_parse(hts_span line, hts_control_request *req) {
   }
   StringFree(why);
   json_object_free(&obj);
+  return req->error;
 }
 
 void hts_control_request_free(hts_control_request *req) {
@@ -578,13 +718,9 @@ static void reply_head(const hts_control_request *req, String *fields) {
 }
 
 void hts_control_reply_error(const hts_control_request *req, String *fields) {
-  const unsigned code = (unsigned) req->error < HTS_CONTROL_ERROR_COUNT
-                            ? (unsigned) req->error
-                            : (unsigned) HTS_CONTROL_BAD_REQUEST;
-
   reply_head(req, fields);
   StringCat(*fields, ",\"ok\":false,\"error\":{\"code\":");
-  hts_json_string(fields, error_names[code]);
+  hts_json_string(fields, error_names[req->error]);
   StringCat(*fields, ",\"message\":");
   hts_json_string(fields, StringBuff(req->message));
   StringCat(*fields, "}");
@@ -597,13 +733,26 @@ void hts_control_reply_error(const hts_control_request *req, String *fields) {
 typedef struct hts_control {
   httrackp *opt;
   hts_control_reader reader;
-  hts_mono next_poll;
-  hts_mono last_line;      /* when the last command came, for --control-idle */
-  hts_boolean idle_fired;  /* --control-idle stopped the crawl */
-  hts_boolean poll_failed; /* the read failure was logged */
+  hts_control_idle idle;
+  hts_mono next_tick;
+  hts_boolean events_was;   /* opt->events before --control set it */
+  hts_boolean paused_by_us; /* the pause in force is ours */
+  hts_boolean poll_failure_logged;
   int queued;
   int in_flight;
 } hts_control;
+
+void hts_control_idle_command(hts_control_idle *c, hts_mono now) {
+  c->since = now;
+}
+
+hts_boolean hts_control_idle_due(hts_control_idle *c, hts_boolean paused,
+                                 hts_mono now, int seconds) {
+  if (paused && !c->paused)
+    c->since = now;
+  c->paused = paused;
+  return paused && seconds > 0 && hts_timeout_elapsed(c->since, now, seconds);
+}
 
 /* Append the counters of a status reply to result. */
 static void status_result(const hts_control *st, String *result) {
@@ -654,10 +803,12 @@ static void control_run(hts_control *st, hts_control_request *req,
   switch (req->verb) {
   case HTS_CONTROL_PAUSE:
     hts_setpause(opt, 1);
+    st->paused_by_us = HTS_TRUE;
     StringCat(result, "{\"paused\":true}");
     break;
   case HTS_CONTROL_RESUME:
     hts_setpause(opt, 0);
+    st->paused_by_us = HTS_FALSE;
     StringCat(result, "{\"paused\":false}");
     break;
   case HTS_CONTROL_STOP:
@@ -685,13 +836,15 @@ static void control_line(void *arg, hts_span line, hts_boolean too_long) {
   hts_control_request req;
   String fields = STRING_EMPTY;
 
-  st->last_line = hts_mono_now();
+  hts_control_idle_command(&st->idle, hts_mono_now());
   if (too_long) {
     memset(&req, 0, sizeof(req));
-    request_fail(&req, HTS_CONTROL_TOO_LONG, "the line is over 65536 bytes",
+    request_fail(&req, HTS_CONTROL_TOO_LONG,
+                 "the line is over " CONTROL_STR(HTS_CONTROL_LINE_MAX) " bytes",
                  NULL);
   } else {
-    hts_control_parse(line, &req);
+    /* an error is answered like a result */
+    (void) !hts_control_parse(line, &req);
   }
   control_run(st, &req, &fields);
   hts_events_line(st->opt, "reply", &fields);
@@ -699,88 +852,96 @@ static void control_line(void *arg, hts_span line, hts_boolean too_long) {
   StringFree(fields);
 }
 
-void hts_control_start(httrackp *opt) {
+hts_boolean hts_control_start(httrackp *opt) {
   const char *const path = StringBuff(opt->control_file);
   hts_control *st;
   String fields = STRING_EMPTY;
-  LLint size;
 
   if (StringLength(opt->control_file) == 0)
-    return;
+    return HTS_TRUE;
   hts_control_end(opt);
-  opt->events = HTS_TRUE;
-  size = fsize_utf8(path);
-  if (size < 0) {
-    FILE *const fp = FOPEN(path, "ab");
-
-    if (fp != NULL)
-      fclose(fp);
-    else
-      hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "could not create %s", path);
-    size = 0;
-  }
   st = calloct(1, sizeof(*st));
-  st->opt = opt;
   /* a command left from an earlier run must not act on this one */
-  st->reader.offset = size;
-  st->next_poll = st->last_line = hts_mono_now();
+  if (!hts_control_file_ready(path) ||
+      !hts_control_reader_open(&st->reader, path)) {
+    hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
+                  "control: %s is not a regular file that can be read", path);
+    hts_control_reader_free(&st->reader);
+    freet(st);
+    return HTS_FALSE;
+  }
+  st->opt = opt;
+  st->events_was = opt->events;
+  opt->events = HTS_TRUE;
+  st->next_tick = st->idle.since = hts_mono_now();
   opt->control_state = st;
   /* the agent sets up the crawl before its first request */
   hts_setpause(opt, 1);
-  hts_json_field_number(&fields, "offset", size);
+  st->paused_by_us = HTS_TRUE;
+  hts_json_field_number(&fields, "offset", st->reader.offset);
   StringCat(fields, ",\"paused\":true");
   hts_events_line(opt, "control_ready", &fields);
   StringFree(fields);
   hts_log_print(opt, LOG_INFO, "control: reading commands from %s, paused",
                 path);
+  return HTS_TRUE;
 }
 
-void hts_control_poll(httrackp *opt, int queued, int in_flight) {
+/* Write the control_error event for a file that shrank or was replaced. */
+static void control_reset(hts_control *st, const char *code) {
+  String fields = STRING_EMPTY;
+
+  hts_log_print(st->opt, LOG_WARNING,
+                "control: the command file was %s, reading from its end", code);
+  hts_json_field_string(&fields, "code", code);
+  hts_json_field_number(&fields, "offset", st->reader.offset);
+  hts_events_line(st->opt, "control_error", &fields);
+  StringFree(fields);
+}
+
+void hts_control_tick(httrackp *opt, int queued, int in_flight) {
   hts_control *const st = (hts_control *) opt->control_state;
   hts_mono now;
 
   if (st == NULL)
     return;
   now = hts_mono_now();
-  if (hts_mono_before(now, st->next_poll))
+  if (hts_mono_before(now, st->next_tick))
     return;
-  st->next_poll = hts_mono_add_ms(now, HTS_CONTROL_POLL_MS);
+  st->next_tick = hts_mono_add_ms(now, CONTROL_TICK_MS);
   st->queued = queued;
   st->in_flight = in_flight;
   switch (hts_control_reader_poll(&st->reader, StringBuff(opt->control_file),
                                   control_line, st)) {
   case HTS_CONTROL_POLL_OK:
-    st->poll_failed = HTS_FALSE;
+    st->poll_failure_logged = HTS_FALSE;
     break;
-  case HTS_CONTROL_POLL_SHRUNK: {
-    String fields = STRING_EMPTY;
-
-    hts_log_print(opt, LOG_WARNING,
-                  "control: the command file shrank, reading from its end");
-    hts_json_field_string(&fields, "code", "truncated");
-    hts_json_field_number(&fields, "offset", st->reader.offset);
-    hts_events_line(opt, "control_error", &fields);
-    StringFree(fields);
-  } break;
+  case HTS_CONTROL_POLL_SHRUNK:
+    control_reset(st, "truncated");
+    break;
+  case HTS_CONTROL_POLL_REPLACED:
+    control_reset(st, "replaced");
+    break;
   case HTS_CONTROL_POLL_FAILED:
-    if (!st->poll_failed)
+    if (!st->poll_failure_logged)
       hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "control: could not read %s",
                     StringBuff(opt->control_file));
-    st->poll_failed = HTS_TRUE;
+    st->poll_failure_logged = HTS_TRUE;
     break;
   }
-  if (!st->idle_fired && opt->control_idle > 0 && opt->state._hts_setpause &&
-      !hts_run_is_ending(opt) &&
-      hts_timeout_elapsed(st->last_line, hts_mono_now(), opt->control_idle)) {
+  /* once stopping, the idle stop has nothing left to do */
+  if (!hts_run_is_ending(opt) &&
+      hts_control_idle_due(&st->idle, opt->state._hts_setpause != 0,
+                           hts_mono_now(), opt->control_idle)) {
     String fields = STRING_EMPTY;
 
-    st->idle_fired = HTS_TRUE;
     hts_log_print(opt, LOG_WARNING,
                   "control: paused with no command for %d seconds, stopping",
                   opt->control_idle);
     hts_json_field_number(&fields, "seconds", opt->control_idle);
     hts_events_line(opt, "control_idle", &fields);
     StringFree(fields);
+    /* now, keeping the cache for --continue */
     hts_request_stop(opt, HTS_TRUE);
   }
 }
@@ -791,6 +952,9 @@ void hts_control_end(httrackp *opt) {
   if (opt == NULL || opt->control_state == NULL)
     return;
   st = (hts_control *) opt->control_state;
+  opt->events = st->events_was;
+  if (st->paused_by_us)
+    hts_setpause(opt, 0);
   hts_control_reader_free(&st->reader);
   freet(st);
   opt->control_state = NULL;

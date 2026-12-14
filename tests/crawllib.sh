@@ -353,7 +353,7 @@ control_send() { # control_send CTL LINE
 }
 
 # Wait for the reply to ID, written as JSON ("p1" or 7), and set CONTROL_REPLY
-# to its line.
+# to its line. It reads the crawlpid and CONTROL_EVENTS control_start set.
 # shellcheck disable=SC2034 # CONTROL_REPLY is set here for the caller
 control_await() { # control_await ID
     local key="\"event\":\"reply\",\"id\":$1,"
