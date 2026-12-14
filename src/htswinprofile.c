@@ -106,9 +106,14 @@ static void wp_store(wp_ctx *c, hts_span line) {
       c->charset = wp_dup(c, value);
     return;
   }
-  row = wp_find(key);
-  if (row >= 0 && c->raw[row] == NULL)
-    c->raw[row] = wp_dup(c, value);
+  /* Not wp_find(): from its row the analyzer loses the stored value. */
+  for (row = 0; row < WINPROFILE_KEY_COUNT; row++) {
+    if (hts_span_eq(key, hts_span_of(winprofile_keys[row].key))) {
+      if (c->raw[row] == NULL)
+        c->raw[row] = wp_dup(c, value);
+      return;
+    }
+  }
 }
 
 /* Split the text as linput() would: CR, TAB and FF dropped, a NUL ending the

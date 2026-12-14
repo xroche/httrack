@@ -47,8 +47,9 @@ printf '<html><body><a href="/runslow/page.html">page</a></body></html>\n' \
     >"${root}/h/index.html"
 mark="${tmpdir}/mark"
 release="${tmpdir}/release"
+slowmark="${tmpdir}/runslow-sent"
 local_server_start --root "$root" --env STOPTYPE_MARK="$mark" \
-    --env STOPTYPE_RELEASE="$release"
+    --env STOPTYPE_RELEASE="$release" --env RUNSLOW_MARK="$slowmark"
 require_httrack
 
 common=(--quiet --timeout=30 --retries=0 --manifest --changes)
@@ -326,10 +327,11 @@ fi
 if ! target_is_windows; then
     # A second ^C cuts each transfer, and leaves what it wrote.
     out="${tmpdir}/cancel"
+    rm -f "$slowmark"
     httrack "${BASEURL}/runslow/index.html" -O "$out" "${common[@]}" -c4 \
         >"${tmpdir}/log-cancel" 2>&1 &
     crawlpid=$!
-    wait_until_still_running "test -s '${out}/127.0.0.1_${SRV_PORT}/runslow/s3.bin'" \
+    wait_until_still_running "command grep -qx 's3.bin' '$slowmark' 2>/dev/null" \
         "the transfers never started" "$crawlpid"
     kill -INT "$crawlpid"
     sleep 0.5
