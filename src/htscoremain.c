@@ -3771,14 +3771,18 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
   io_flush;
 
-  /* Refuse before writing anything: the reconcile below changes the cache. */
-  if (StringNotEmpty(opt->control_file) &&
-      !hts_control_file_reset(StringBuff(opt->control_file))) {
-    hts_buf_printf_clip(
-        HTS_BUF(opt->state._hts_errmsg),
-        "--control: %s is not a regular file that can be written",
-        StringBuff(opt->control_file));
-    return -1;
+  /* Refuse before writing anything: the reconcile below changes the cache.
+     The crawl empties the file once nothing can refuse the run any more. */
+  if (StringNotEmpty(opt->control_file)) {
+    const hts_control_file_status status = hts_control_file_prepare(
+        StringBuff(opt->control_file), HTS_FALSE, NULL);
+
+    if (status != HTS_CONTROL_FILE_OK) {
+      hts_buf_printf_clip(HTS_BUF(opt->state._hts_errmsg), "--control: %s %s",
+                          StringBuff(opt->control_file),
+                          hts_control_file_why(status));
+      return -1;
+    }
   }
   hts_sandbox_policy sandbox;
   char BIGSTK sandbox_msg[HTS_URLMAXSIZE * 2];

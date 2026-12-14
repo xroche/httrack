@@ -34,15 +34,27 @@ Please visit our Website: http://www.httrack.com
 
 #include "htscharset.h"
 #include "htscore.h"
+#include "htsctype.h"
 #include "htsencoding.h"
 #include "htsevents.h"
 #include "htslib.h"
 #include "htsmono.h"
 
+#include <errno.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#else
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 /* The crawl thread reads the file at most this often. */
 #define CONTROL_TICK_MS 100
@@ -514,27 +526,49 @@ void hts_control_reply_error(const hts_control_request *req, String *fields) {
    without changing its mtime, whatever the timestamp granularity. */
 #define CONTROL_SETTLE_S 2
 
-/* Set key to what makes line seen: its id, or "#" and the hash of its bytes. */
-static void line_key(String *key, hts_span line,
-                     const hts_control_request *req) {
-  if (StringNotEmpty(req->id)) {
-    StringCopyN(*key, StringBuff(req->id), StringLength(req->id));
-  } else {
-    const coucal_hashkeys h = coucal_hash_data(line.p, line.len);
-    char hex[40];
+/* The file is read again this often whatever its stat says: a copy that keeps
+   the mtime, or a server clock behind ours, can hide a change from it. */
+#define CONTROL_REREAD_MS 1000
 
-    snprintf(hex, sizeof(hex), "#%llx.%llx", (unsigned long long) h.hash1,
-             (unsigned long long) h.hash2);
-    StringCopy(*key, hex);
-  }
+#ifndef O_NOFOLLOW
+#define O_NOFOLLOW 0
+#endif
+#ifndef O_CLOEXEC
+#define O_CLOEXEC 0
+#endif
+
+/* Set key to "#" and the hash of line's bytes. Ids are kept as their JSON
+   text, which never starts with '#', so the two kinds of keys never meet. */
+static void line_hash_key(String *key, hts_span line) {
+  const coucal_hashkeys h = coucal_hash_data(line.p, line.len);
+  char hex[40];
+
+  snprintf(hex, sizeof(hex), "#%llx.%llx", (unsigned long long) h.hash1,
+           (unsigned long long) h.hash2);
+  StringCopy(*key, hex);
 }
 
-/* Run fn on line unless r has seen it. */
+/* Mark key seen, and say whether it was new. */
+static hts_boolean reader_mark(hts_control_reader *r, const String *key) {
+  if (coucal_exists(r->seen, StringBuff(*key)))
+    return HTS_FALSE;
+  coucal_write(r->seen, StringBuff(*key), 1);
+  return HTS_TRUE;
+}
+
+/* Run fn on line unless r has seen its bytes or its id. */
 static void reader_line(hts_control_reader *r, hts_span line,
                         hts_control_line_fn fn, void *arg) {
   hts_control_request req;
   String key = STRING_EMPTY;
 
+  /* the same bytes cannot run again: skip them before parsing */
+  line_hash_key(&key, line);
+  if (!reader_mark(r, &key)) {
+    StringFree(key);
+    return;
+  }
+  r->parses++;
   if (line.len > HTS_CONTROL_LINE_MAX) {
     memset(&req, 0, sizeof(req));
     request_fail(&req, HTS_CONTROL_TOO_LONG,
@@ -543,11 +577,10 @@ static void reader_line(hts_control_reader *r, hts_span line,
   } else {
     hts_control_parse(line, &req);
   }
-  line_key(&key, line, &req);
-  if (!coucal_exists(r->seen, StringBuff(key))) {
-    coucal_write(r->seen, StringBuff(key), 1);
+  if (StringNotEmpty(req.id))
+    StringCopyN(key, StringBuff(req.id), StringLength(req.id));
+  if (!StringNotEmpty(req.id) || reader_mark(r, &key))
     fn(arg, line, &req);
-  }
   StringFree(key);
   hts_control_request_free(&req);
 }
@@ -571,97 +604,304 @@ void hts_control_reader_feed(hts_control_reader *r, hts_span text,
   }
 }
 
-hts_boolean hts_control_file_reset(const char *path) {
-  STRUCT_STAT st;
-  FILE *fp;
-
-  if (STAT(path, &st) == 0 ? !S_ISREG(st.st_mode) : errno != ENOENT)
-    return HTS_FALSE;
-  fp = FOPEN(path, "wb");
-  return fp != NULL && fclose(fp) == 0 ? HTS_TRUE : HTS_FALSE;
+static hts_boolean meta_same(const hts_control_meta *a,
+                             const hts_control_meta *b) {
+  return a->size == b->size && a->mtime == b->mtime &&
+         a->mtime_ns == b->mtime_ns && a->device == b->device &&
+         a->node == b->node;
 }
 
-/* Read the device and node that identify the open file fp. */
-static hts_boolean file_identity(FILE *fp, uint64_t *device, uint64_t *node) {
 #ifdef _WIN32
+/* Fill m from the open handle h. */
+static hts_boolean handle_meta(HANDLE h, hts_control_meta *m,
+                               DWORD *attributes) {
   BY_HANDLE_FILE_INFORMATION info;
-  const HANDLE h = (HANDLE) _get_osfhandle(_fileno(fp));
+  uint64_t t;
 
-  if (h == INVALID_HANDLE_VALUE || !GetFileInformationByHandle(h, &info))
+  if (!GetFileInformationByHandle(h, &info))
     return HTS_FALSE;
-  *device = info.dwVolumeSerialNumber;
-  *node = ((uint64_t) info.nFileIndexHigh << 32) | info.nFileIndexLow;
+  /* 100 ns units since 1601 */
+  t = ((uint64_t) info.ftLastWriteTime.dwHighDateTime << 32) |
+      info.ftLastWriteTime.dwLowDateTime;
+  m->size = (LLint) (((uint64_t) info.nFileSizeHigh << 32) | info.nFileSizeLow);
+  m->mtime = (LLint) (t / 10000000) - (LLint) 11644473600;
+  m->mtime_ns = (long) (t % 10000000) * 100;
+  m->device = info.dwVolumeSerialNumber;
+  m->node = ((uint64_t) info.nFileIndexHigh << 32) | info.nFileIndexLow;
+  m->links = info.nNumberOfLinks;
+  *attributes = info.dwFileAttributes;
+  return HTS_TRUE;
+}
+#endif
+
+/* Open the command file path, without following a link or waiting on a FIFO,
+   for reading, or with create for reading, writing and creating it. Fill m.
+   -1 with errno set when it cannot be opened, and EINVAL when it is not a
+   plain file. */
+static int control_open(const char *path, hts_boolean create,
+                        hts_control_meta *m) {
+#ifdef _WIN32
+  LPWSTR wpath = hts_pathToUCS2(path);
+  HANDLE h;
+  DWORD attributes = 0;
+  int fd;
+
+  if (wpath == NULL) {
+    errno = EINVAL;
+    return -1;
+  }
+  /* a link is opened as itself, so its attributes show it */
+  h = CreateFileW(wpath, create ? GENERIC_READ | GENERIC_WRITE : GENERIC_READ,
+                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                  create ? OPEN_ALWAYS : OPEN_EXISTING,
+                  FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+  freet(wpath);
+  if (h == INVALID_HANDLE_VALUE) {
+    const DWORD err = GetLastError();
+
+    errno = err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND ? ENOENT
+                                                                       : EACCES;
+    return -1;
+  }
+  if (GetFileType(h) != FILE_TYPE_DISK || !handle_meta(h, m, &attributes) ||
+      (attributes &
+       (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) != 0) {
+    CloseHandle(h);
+    errno = EINVAL;
+    return -1;
+  }
+  fd =
+      _open_osfhandle((intptr_t) h, _O_BINARY | (create ? _O_RDWR : _O_RDONLY));
+  if (fd == -1)
+    CloseHandle(h);
+  return fd;
 #else
   struct stat st;
+  const int fd = open(path,
+                      (create ? O_RDWR | O_CREAT : O_RDONLY) | O_NOFOLLOW |
+                          O_NONBLOCK | O_CLOEXEC,
+                      S_IRUSR | S_IWUSR);
 
-  if (fstat(fileno(fp), &st) != 0)
-    return HTS_FALSE;
-  *device = (uint64_t) st.st_dev;
-  *node = (uint64_t) st.st_ino;
+  if (fd == -1) {
+    /* O_NOFOLLOW refuses a link with ELOOP */
+    if (errno == ELOOP)
+      errno = EINVAL;
+    return -1;
+  }
+  if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+    close(fd);
+    errno = EINVAL;
+    return -1;
+  }
+  m->size = (LLint) st.st_size;
+  m->mtime = (LLint) st.st_mtime;
+#if defined(HAVE_STRUCT_STAT_ST_MTIM_TV_NSEC)
+  m->mtime_ns = (long) st.st_mtim.tv_nsec;
+#elif defined(HAVE_STRUCT_STAT_ST_MTIMESPEC_TV_NSEC)
+  m->mtime_ns = (long) st.st_mtimespec.tv_nsec;
+#else
+  m->mtime_ns = 0;
 #endif
+  m->device = (uint64_t) st.st_dev;
+  m->node = (uint64_t) st.st_ino;
+  m->links = (unsigned long) st.st_nlink;
+  return fd;
+#endif
+}
+
+static void control_close(int fd) {
+#ifdef _WIN32
+  (void) _close(fd);
+#else
+  (void) close(fd);
+#endif
+}
+
+/* Read up to cap bytes of fd into buf, setting *n to the count read. */
+static hts_boolean control_read(int fd, char *buf, size_t cap, size_t *n) {
+  *n = 0;
+  while (*n < cap) {
+#ifdef _WIN32
+    const int got = _read(
+        fd, buf + *n, (unsigned int) hts_min_size(cap - *n, (size_t) INT_MAX));
+#else
+    const ssize_t got = read(fd, buf + *n, cap - *n);
+#endif
+
+    if (got < 0 && errno == EINTR)
+      continue;
+    if (got < 0)
+      return HTS_FALSE;
+    if (got == 0)
+      break;
+    *n += (size_t) got;
+  }
   return HTS_TRUE;
 }
 
-/* Read the size bytes of fp and feed them. */
-static hts_boolean reader_read(hts_control_reader *r, FILE *fp, LLint size,
+/* Does text look like a command file: every line that is not blank starts
+   with '{'? */
+static hts_boolean looks_like_commands(hts_span text) {
+  hts_boolean start = HTS_TRUE; /* at the start of a line, past its blanks */
+  size_t i;
+
+  for (i = 0; i < text.len; i++) {
+    const char c = text.p[i];
+
+    if (c == '\n')
+      start = HTS_TRUE;
+    else if (start && c != ' ' && c != '\t' && c != '\r') {
+      if (c != '{')
+        return HTS_FALSE;
+      start = HTS_FALSE;
+    }
+  }
+  return HTS_TRUE;
+}
+
+/* Names the engine writes into the mirror or the log folder. */
+static const char *const engine_names[] = {
+    "hts-log.txt",          "hts-err.txt",        "hts-events.jsonl",
+    "hts-run.json",         "hts-manifest.jsonl", "hts-changes.json",
+    "hts-in_progress.lock", "hts-paused.lock",    "hts-ioinfo.txt",
+    "hts-debug.txt",        "hts-stats.txt",      "hts-track.txt"};
+
+/* Is path one of engine_names, or inside an hts-cache folder? */
+static hts_boolean engine_name(const char *path) {
+  const char *name = path;
+  const char *p;
+  size_t i;
+
+  for (p = path; *p != '\0'; p++) {
+    if (*p == '/' || *p == '\\') {
+      if ((size_t) (p - name) == strlen("hts-cache") &&
+          strncmp(name, "hts-cache", p - name) == 0)
+        return HTS_TRUE;
+      name = p + 1;
+    }
+  }
+  for (i = 0; i < sizeof(engine_names) / sizeof(engine_names[0]); i++)
+    if (strcmp(name, engine_names[i]) == 0)
+      return HTS_TRUE;
+  return HTS_FALSE;
+}
+
+static const char *const file_why[HTS_CONTROL_FILE_STATUS_COUNT] = {
+    "is usable", "cannot be created, opened or read",
+    "is not a plain file: a link, a FIFO, a folder, or a file with several "
+    "names",
+    "exists and is not a control file; remove it or pick another name",
+    "is a file the engine writes; pick another name"};
+
+const char *hts_control_file_why(hts_control_file_status status) {
+  return file_why[status];
+}
+
+hts_control_file_status hts_control_file_prepare(const char *path,
+                                                 hts_boolean empty,
+                                                 hts_control_meta *meta) {
+  hts_control_meta m;
+  hts_control_file_status status = HTS_CONTROL_FILE_OK;
+  char *buf = NULL;
+  size_t n = 0;
+  int fd;
+
+  if (engine_name(path))
+    return HTS_CONTROL_FILE_ENGINE_NAME;
+  fd = control_open(path, HTS_TRUE, &m);
+  if (fd == -1)
+    return errno == EINVAL ? HTS_CONTROL_FILE_NOT_PLAIN
+                           : HTS_CONTROL_FILE_UNUSABLE;
+  /* another name would let a write through it change the commands */
+  if (m.links != 1) {
+    status = HTS_CONTROL_FILE_NOT_PLAIN;
+  } else if (m.size > HTS_CONTROL_FILE_MAX) {
+    status = HTS_CONTROL_FILE_FOREIGN;
+  } else if ((buf = malloct((size_t) m.size + 1)) == NULL ||
+             !control_read(fd, buf, (size_t) m.size, &n)) {
+    status = HTS_CONTROL_FILE_UNUSABLE;
+  } else if (!looks_like_commands(hts_span_at(buf, n))) {
+    status = HTS_CONTROL_FILE_FOREIGN;
+  } else if (empty && m.size != 0) {
+#ifdef _WIN32
+    if (_chsize_s(fd, 0) != 0)
+#else
+    if (ftruncate(fd, 0) != 0)
+#endif
+      status = HTS_CONTROL_FILE_UNUSABLE;
+    m.size = 0;
+  }
+  freet(buf);
+  control_close(fd);
+  if (meta != NULL)
+    *meta = m;
+  return status;
+}
+
+/* r just saw a file over HTS_CONTROL_FILE_MAX: TOO_BIG the first time. */
+static hts_control_poll_result reader_too_big(hts_control_reader *r) {
+  const hts_boolean newly = !r->too_big;
+
+  r->too_big = HTS_TRUE;
+  return newly ? HTS_CONTROL_POLL_TOO_BIG : HTS_CONTROL_POLL_OK;
+}
+
+/* Must r read the file m describes at now? */
+static hts_boolean reader_due(const hts_control_reader *r,
+                              const hts_control_meta *m, hts_mono now) {
+  return !r->known || !r->settled || !meta_same(&r->meta, m) ||
+         !hts_mono_before(now, r->next_read);
+}
+
+/* Read the file m describes from fd, and feed it unless r read the same bytes
+   last time. */
+static hts_boolean reader_read(hts_control_reader *r, int fd,
+                               const hts_control_meta *m, hts_mono now,
                                hts_control_line_fn fn, void *arg) {
-  char *buf = malloct((size_t) size + 1);
+  char *buf = malloct((size_t) m->size + 1);
+  coucal_hashkeys h;
   size_t n;
 
-  if (buf == NULL)
+  if (buf == NULL || !control_read(fd, buf, (size_t) m->size, &n)) {
+    freet(buf);
+    r->known = HTS_FALSE;
     return HTS_FALSE;
-  n = fread(buf, 1, (size_t) size, fp);
-  hts_control_reader_feed(r, hts_span_at(buf, n), fn, arg);
+  }
+  r->reads++;
+  r->known = HTS_TRUE;
+  r->meta = *m;
+  r->next_read = hts_mono_add_ms(now, CONTROL_REREAD_MS);
+  r->settled = m->mtime + CONTROL_SETTLE_S < (LLint) time(NULL);
+  h = coucal_hash_data(buf, n);
+  if (r->reads == 1 || h.hash1 != r->hash1 || h.hash2 != r->hash2) {
+    r->hash1 = h.hash1;
+    r->hash2 = h.hash2;
+    r->feeds++;
+    hts_control_reader_feed(r, hts_span_at(buf, n), fn, arg);
+  }
   freet(buf);
   return HTS_TRUE;
 }
 
 hts_control_poll_result hts_control_reader_poll(hts_control_reader *r,
-                                                const char *path,
+                                                const char *path, hts_mono now,
                                                 hts_control_line_fn fn,
                                                 void *arg) {
-  const time_t now = time(NULL);
-  STRUCT_STAT st;
-  FILE *fp;
-  uint64_t device, node;
-  LLint size;
-  hts_boolean same;
+  hts_control_meta m;
+  hts_control_poll_result result = HTS_CONTROL_POLL_OK;
+  const int fd = control_open(path, HTS_FALSE, &m);
 
-  if (STAT(path, &st) != 0) {
+  if (fd == -1)
     return errno == ENOENT ? HTS_CONTROL_POLL_OK : HTS_CONTROL_POLL_FAILED;
+  if (m.size > HTS_CONTROL_FILE_MAX) {
+    result = reader_too_big(r);
+  } else {
+    r->too_big = HTS_FALSE;
+    if (reader_due(r, &m, now) && !reader_read(r, fd, &m, now, fn, arg))
+      result = HTS_CONTROL_POLL_FAILED;
   }
-  /* a FIFO would block the open */
-  if (!S_ISREG(st.st_mode) || (fp = FOPEN(path, "rb")) == NULL)
-    return HTS_CONTROL_POLL_FAILED;
-  size = fpsize(fp);
-  if (size < 0 || !file_identity(fp, &device, &node)) {
-    fclose(fp);
-    return HTS_CONTROL_POLL_FAILED;
-  }
-  same = r->known && r->settled && size == r->size &&
-         (LLint) st.st_mtime == r->mtime && device == r->device &&
-         node == r->node;
-  r->known = HTS_TRUE;
-  r->settled = (LLint) st.st_mtime + CONTROL_SETTLE_S < (LLint) now;
-  r->size = size;
-  r->mtime = (LLint) st.st_mtime;
-  r->device = device;
-  r->node = node;
-  if (same || size > HTS_CONTROL_FILE_MAX) {
-    const hts_boolean newly = size > HTS_CONTROL_FILE_MAX && !r->too_big;
-
-    fclose(fp);
-    r->too_big = size > HTS_CONTROL_FILE_MAX;
-    return newly ? HTS_CONTROL_POLL_TOO_BIG : HTS_CONTROL_POLL_OK;
-  }
-  r->too_big = HTS_FALSE;
-  if (!reader_read(r, fp, size, fn, arg)) {
-    r->known = HTS_FALSE;
-    fclose(fp);
-    return HTS_CONTROL_POLL_FAILED;
-  }
-  fclose(fp);
-  return HTS_CONTROL_POLL_OK;
+  control_close(fd);
+  return result;
 }
 
 void hts_control_reader_free(hts_control_reader *r) {
@@ -676,6 +916,10 @@ void hts_control_reader_free(hts_control_reader *r) {
 
 typedef struct hts_control {
   httrackp *opt;
+  struct hts_control *next; /* in guarded */
+  hts_control_meta file;    /* what identifies the command file */
+  hts_control_meta folder;  /* and the folder holding its name */
+  String name;              /* that name, without the folder */
   hts_control_reader reader;
   hts_control_idle idle;
   hts_mono next_tick;
@@ -685,6 +929,117 @@ typedef struct hts_control {
   int queued;
   int in_flight;
 } hts_control;
+
+/* The running channels, whose files no crawl may write. */
+static htsmutex guarded_lock = HTSMUTEX_INIT;
+static hts_control *guarded;
+static volatile int guarded_count;
+
+static void guard_add(hts_control *st) {
+  hts_mutexlock(&guarded_lock);
+  st->next = guarded;
+  guarded = st;
+  hts_store_release_int(&guarded_count, guarded_count + 1);
+  hts_mutexrelease(&guarded_lock);
+}
+
+static void guard_remove(hts_control *st) {
+  hts_control **p;
+
+  hts_mutexlock(&guarded_lock);
+  for (p = &guarded; *p != NULL; p = &(*p)->next) {
+    if (*p == st) {
+      *p = st->next;
+      hts_store_release_int(&guarded_count, guarded_count - 1);
+      break;
+    }
+  }
+  hts_mutexrelease(&guarded_lock);
+}
+
+/* Fill m with the identity of the file fname names, following links. */
+static hts_boolean path_identity(const char *fname, hts_control_meta *m) {
+#ifdef _WIN32
+  LPWSTR wpath = hts_pathToUCS2(fname);
+  HANDLE h;
+  DWORD attributes;
+  hts_boolean ok;
+
+  if (wpath == NULL)
+    return HTS_FALSE;
+  h = CreateFileW(wpath, 0,
+                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                  OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+  freet(wpath);
+  if (h == INVALID_HANDLE_VALUE)
+    return HTS_FALSE;
+  ok = handle_meta(h, m, &attributes);
+  CloseHandle(h);
+  return ok;
+#else
+  struct stat st;
+
+  if (stat(fname, &st) != 0)
+    return HTS_FALSE;
+  m->device = (uint64_t) st.st_dev;
+  m->node = (uint64_t) st.st_ino;
+  return HTS_TRUE;
+#endif
+}
+
+/* Point *name past the folder of path, and set folder to that folder. */
+static void path_split(const char *path, String *folder, const char **name) {
+  const char *p;
+
+  *name = path;
+  for (p = path; *p != '\0'; p++)
+    if (*p == '/' || *p == '\\')
+      *name = p + 1;
+  if (*name == path)
+    StringCopy(*folder, ".");
+  else
+    StringCopyN(*folder, path, (size_t) (*name - path));
+}
+
+static hts_boolean same_node(const hts_control_meta *a,
+                             const hts_control_meta *b) {
+  return a->device == b->device && a->node == b->node;
+}
+
+hts_boolean hts_control_guards(const char *fname) {
+  hts_control_meta m, folder;
+  hts_boolean is_file, has_folder;
+  const char *name;
+  String dir = STRING_EMPTY;
+  const hts_control *st;
+
+  if (hts_load_acquire_int(&guarded_count) == 0)
+    return HTS_FALSE;
+  memset(&m, 0, sizeof(m));
+  memset(&folder, 0, sizeof(folder));
+  /* the file, and a missing file's name, which a new file would take */
+  is_file = path_identity(fname, &m);
+  path_split(fname, &dir, &name);
+  has_folder = path_identity(StringBuff(dir), &folder);
+  StringFree(dir);
+  hts_mutexlock(&guarded_lock);
+  for (st = guarded; st != NULL; st = st->next) {
+    if ((is_file && same_node(&st->file, &m)) ||
+        (has_folder && same_node(&st->folder, &folder) &&
+         hts_streq_ci(StringBuff(st->name), name))) {
+      /* under the lock, which keeps st->opt alive */
+      hts_log_print(st->opt, LOG_WARNING,
+                    "control: not writing %s, which is the command file",
+                    fname);
+      break;
+    }
+  }
+  hts_mutexrelease(&guarded_lock);
+  if (st == NULL)
+    return HTS_FALSE;
+  errno = EACCES;
+  return HTS_TRUE;
+}
 
 void hts_control_idle_command(hts_control_idle *c, hts_mono now) {
   c->since = now;
@@ -789,25 +1144,38 @@ static void control_line(void *arg, hts_span line, hts_control_request *req) {
 hts_boolean hts_control_start(httrackp *opt) {
   const char *const path = StringBuff(opt->control_file);
   hts_control *st;
+  hts_control_file_status status;
   String fields = STRING_EMPTY;
 
   if (StringLength(opt->control_file) == 0)
     return HTS_TRUE;
   hts_control_end(opt);
+  st = calloct(1, sizeof(*st));
   /* a command left from an earlier run must not act on this one */
-  if (!hts_control_file_reset(path)) {
-    hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
-                  "control: %s is not a regular file that can be written",
-                  path);
+  status = hts_control_file_prepare(path, HTS_TRUE, &st->file);
+  if (status != HTS_CONTROL_FILE_OK) {
+    hts_log_print(opt, LOG_ERROR, "control: %s %s", path,
+                  hts_control_file_why(status));
+    freet(st);
     return HTS_FALSE;
   }
-  st = calloct(1, sizeof(*st));
+  {
+    String folder = STRING_EMPTY;
+    const char *name;
+
+    path_split(path, &folder, &name);
+    StringCopy(st->name, name);
+    if (!path_identity(StringBuff(folder), &st->folder))
+      memset(&st->folder, 0, sizeof(st->folder));
+    StringFree(folder);
+  }
   st->opt = opt;
   st->events_was = opt->events;
   /* the CLI already set it, a library caller may not have */
   opt->events = HTS_TRUE;
   st->next_tick = st->idle.since = hts_mono_now();
   opt->control_state = st;
+  guard_add(st);
   /* the agent sets up the crawl before its first request */
   hts_setpause(opt, 1);
   st->paused_by_us = st->idle.paused = HTS_TRUE;
@@ -834,7 +1202,7 @@ void hts_control_tick(httrackp *opt, int queued, int in_flight) {
   st->queued = queued;
   st->in_flight = in_flight;
   switch (hts_control_reader_poll(&st->reader, StringBuff(opt->control_file),
-                                  control_line, st)) {
+                                  now, control_line, st)) {
   case HTS_CONTROL_POLL_OK:
     st->poll_failure_logged = HTS_FALSE;
     break;
@@ -881,10 +1249,12 @@ void hts_control_end(httrackp *opt) {
   if (opt == NULL || opt->control_state == NULL)
     return;
   st = (hts_control *) opt->control_state;
+  guard_remove(st);
   opt->events = st->events_was;
   if (st->paused_by_us)
     hts_setpause(opt, 0);
   hts_control_reader_free(&st->reader);
+  StringFree(st->name);
   freet(st);
   opt->control_state = NULL;
 }

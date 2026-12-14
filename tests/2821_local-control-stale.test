@@ -2,8 +2,9 @@
 #
 # --control: the crawl empties the file at start, so commands left in it by an
 # earlier run never act on a new one. A missing file is created, also under
-# --sandbox, a file overwritten with one command at a time runs each once, and
-# a FIFO is refused.
+# --sandbox, a file overwritten with one command at a time runs each once. A
+# file that is not a command file is refused and kept, and the crawl never
+# writes over the command file.
 
 set -euo pipefail
 
@@ -19,7 +20,13 @@ cleanup() {
 }
 cleanup_push cleanup
 
-local_server_start
+# A page whose link is saved where the command file is.
+root="${tmpdir}/root"
+mkdir -p "${root}/control"
+printf '<a href="cmd.txt">cmd</a>\n' >"${root}/control/index.html"
+printf '%s\n' '{"v":1,"id":"evil","cmd":"stop","keep_resume":true}' \
+    >"${root}/control/cmd.txt"
+local_server_start --root "$root"
 require_httrack
 
 # An earlier run's stop, and a line it never finished.
@@ -43,23 +50,81 @@ grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
 replies=$(count_matching_lines '"event":"reply"' "$CONTROL_EVENTS")
 test "$replies" = 1 || fail "${replies} replies, not 1: $(<"$CONTROL_EVENTS")"
 
-# A FIFO would block the crawl, and a file that cannot be created is useless:
-# both are refused before anything runs.
-bad="${tmpdir}/nodir/ctl.jsonl"
-if ! target_is_windows && mkfifo "${tmpdir}/fifo"; then
-    bad="${tmpdir}/fifo"
-fi
-for f in "$bad" "${tmpdir}/nodir/ctl.jsonl"; do
-    rc=0
+# Run httrack --control FILE ARGS..., which must refuse with WHY before it
+# crawls.
+refused() { # refused WHY FILE ARGS...
+    local why=$1 f=$2 rc=0 msg
+    shift 2
     msg=$(run_with_timeout --stdin closed 30 httrack --control "$(nativepath "$f")" \
-        -O "$(nativepath "${tmpdir}/refused")" "${BASEURL}/latency/index.html" 2>&1) ||
+        -O "$(nativepath "${tmpdir}/refused")" "$@" "${BASEURL}/latency/index.html" 2>&1) ||
         rc=$?
     if test "$rc" = 0 || test "$rc" = 124; then
         fail "${f} accepted, exit ${rc}: ${msg}"
     fi
-    assert_match 'is not a regular file that can be written' "$msg" "$f"
+    assert_match "$why" "$msg" "$f"
     test ! -e "${tmpdir}/refused/hts-cache" || fail "a refused run crawled: ${f}"
+}
+
+# A file that cannot be created is useless.
+refused 'cannot be created, opened or read' "${tmpdir}/nodir/ctl.jsonl"
+
+# A file that is not ours is refused and left as it was: a page, a cache
+# archive, a script, a link, a second name, and a FIFO, which would block.
+keep="${tmpdir}/keep"
+mkdir "$keep"
+printf '<html>page</html>\n' >"${keep}/index.html"
+printf 'PK\003\004 archive' >"${keep}/new.zip"
+printf '%s\n' 'export A=1' '{"v":1,"id":"s","cmd":"stop"}' >"${keep}/bashrc"
+printf '%s\n' '{"v":1,"id":"s","cmd":"stop"}' >"${keep}/target"
+foreign='exists and is not a control file'
+plain='is not a plain file'
+for f in index.html new.zip bashrc; do
+    cp "${keep}/${f}" "${keep}/${f}.orig"
+    refused "$foreign" "${keep}/${f}"
+    cmp -s "${keep}/${f}" "${keep}/${f}.orig" || fail "${f} was changed"
 done
+if ! target_is_windows; then
+    ln -s target "${keep}/link"
+    refused "$plain" "${keep}/link"
+    ln "${keep}/target" "${keep}/second"
+    refused "$plain" "${keep}/second"
+    mkfifo "${keep}/fifo"
+    refused "$plain" "${keep}/fifo"
+    test "$(<"${keep}/target")" = '{"v":1,"id":"s","cmd":"stop"}' ||
+        fail "the link target was changed: $(<"${keep}/target")"
+fi
+
+# A name the engine writes is refused.
+refused 'is a file the engine writes' "${tmpdir}/names/hts-log.txt"
+refused 'is a file the engine writes' "${tmpdir}/names/hts-cache/new.txt"
+
+# A run refused for another reason keeps the commands the file holds.
+printf '%s\n' '{"v":1,"id":"s","cmd":"stop"}' >"${keep}/ctl.jsonl"
+HOME=$keep refused 'cannot confine the crawl' "${keep}/ctl.jsonl" --sandbox \
+    --cookies-file "${keep}/jar"
+test "$(<"${keep}/ctl.jsonl")" = '{"v":1,"id":"s","cmd":"stop"}' ||
+    fail "a refused run emptied the file: $(<"${keep}/ctl.jsonl")"
+
+# The crawl never writes the command file, even where it saves a page, so a
+# server cannot send commands.
+out="${tmpdir}/served"
+ctl="${out}/127.0.0.1_${SRV_PORT}/control/cmd.txt"
+mkdir -p "${ctl%/*}"
+: >"$ctl"
+control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" \
+    "${BASEURL}/control/index.html"
+control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+control_await '"r"'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
+grep -q 'control: not writing .*cmd.txt, which is the command file' \
+    "${out}/hts-log.txt" || fail "no refused write logged: $(<"${out}/hts-log.txt")"
+test "$(<"$ctl")" = '{"v":1,"id":"r","cmd":"resume"}' ||
+    fail "the crawl wrote the command file: $(<"$ctl")"
+! grep -qF '"id":"evil"' "$CONTROL_EVENTS" ||
+    fail "a served command ran: $(<"$CONTROL_EVENTS")"
 
 # An empty name turns --control off, so it turns on no --events either.
 rc=0

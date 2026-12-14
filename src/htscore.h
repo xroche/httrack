@@ -512,10 +512,10 @@ void host_ban(httrackp * opt, int ptr, struct_back * sback, const char *host);
 
 /* Open local file s for writing (filecreate, truncate) or appending
    (fileappend), creating parent directories as needed. Return an open FILE*
-   the caller must fclose(), or NULL on failure. */
-FILE *filecreate(filenote_strc * strct, const char *s);
+   the caller must fclose(), or NULL on failure, also for the --control file. */
+HTS_CHECK_RESULT FILE *filecreate(filenote_strc *strct, const char *s);
 
-FILE *fileappend(filenote_strc * strct, const char *s);
+HTS_CHECK_RESULT FILE *fileappend(filenote_strc *strct, const char *s);
 
 /* Create an empty file, return 1 on success, 0 on failure. */
 HTS_CHECK_RESULT int filecreateempty(filenote_strc *strct,

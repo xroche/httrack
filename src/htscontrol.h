@@ -89,18 +89,31 @@ void hts_control_request_free(hts_control_request *req);
 /* Append the fields of req's error reply to fields: ,"id":...,"ok":false,... */
 void hts_control_reply_error(const hts_control_request *req, String *fields);
 
-/* Reads the whole command file each time it changes, and runs each line once:
-   a line by its id, a line with no usable id by its bytes. */
-typedef struct hts_control_reader {
-  hts_boolean known;   /* the fields below describe the last read */
-  hts_boolean settled; /* a later write changes mtime, so a same stat means
-                          the same bytes */
-  hts_boolean too_big; /* the file is over HTS_CONTROL_FILE_MAX */
+/* What a stat of the command file says. */
+typedef struct hts_control_meta {
   LLint size;
-  LLint mtime;
+  LLint mtime; /* seconds since 1970 */
+  long mtime_ns;
   uint64_t device;
   uint64_t node;
-  struct_coucal *seen; /* the ids run, and "#" and the hash of other lines */
+  unsigned long links;
+} hts_control_meta;
+
+/* Reads the whole command file when it may have changed, and at least every
+   second whatever its stat says, and runs each line once: a line by its id, a
+   line with no usable id by its bytes. */
+typedef struct hts_control_reader {
+  hts_boolean known;   /* meta, hash and next_read describe the last read */
+  hts_boolean settled; /* a later write changes mtime, so a same stat may mean
+                          the same bytes until next_read */
+  hts_boolean too_big; /* the file is over HTS_CONTROL_FILE_MAX */
+  hts_control_meta meta;
+  hts_mono next_read;
+  uint64_t hash1, hash2; /* of the bytes last read */
+  unsigned reads;        /* for the self-test: whole reads, */
+  unsigned feeds;        /* reads of new bytes, */
+  unsigned parses;       /* and lines parsed */
+  struct_coucal *seen;   /* the ids run, and "#" and the hash of every line */
 } hts_control_reader;
 
 /* Called once per new line, without its line end, with what it parses to. A
@@ -114,9 +127,28 @@ typedef void (*hts_control_line_fn)(void *arg, hts_span line,
 void hts_control_reader_feed(hts_control_reader *r, hts_span text,
                              hts_control_line_fn fn, void *arg);
 
-/* Create path, or empty it. HTS_FALSE when it is not a regular file, such as a
-   FIFO, which would block a read, or cannot be written. */
-HTS_CHECK_RESULT hts_boolean hts_control_file_reset(const char *path);
+typedef enum hts_control_file_status {
+  HTS_CONTROL_FILE_OK,
+  HTS_CONTROL_FILE_UNUSABLE,    /* cannot be created, opened or read */
+  HTS_CONTROL_FILE_NOT_PLAIN,   /* a link, a FIFO, a folder, or several names */
+  HTS_CONTROL_FILE_FOREIGN,     /* holds something else than commands */
+  HTS_CONTROL_FILE_ENGINE_NAME, /* a name the engine writes itself */
+  HTS_CONTROL_FILE_STATUS_COUNT
+} hts_control_file_status;
+
+/* Check that path can be the command file, creating it when missing: a plain
+   file with one name that is empty or holds only lines starting with '{'.
+   Then, when empty is set, empty it through the same open file. meta, when not
+   NULL, receives what identifies the file. */
+HTS_CHECK_RESULT hts_control_file_status hts_control_file_prepare(
+    const char *path, hts_boolean empty, hts_control_meta *meta);
+
+/* Why status refuses a file, as the end of a sentence naming it. */
+const char *hts_control_file_why(hts_control_file_status status);
+
+/* Does fname, in the system's form, name the command file of a running crawl?
+   Logged when it does: a crawl must not write it. Any thread. */
+HTS_CHECK_RESULT hts_boolean hts_control_guards(const char *fname);
 
 typedef enum hts_control_poll_result {
   HTS_CONTROL_POLL_OK,      /* ran the new lines, maybe none */
@@ -124,9 +156,11 @@ typedef enum hts_control_poll_result {
   HTS_CONTROL_POLL_FAILED   /* the file could not be read */
 } hts_control_poll_result;
 
-/* Read path again if it changed, and feed it. A missing file holds no line. */
-HTS_CHECK_RESULT hts_control_poll_result hts_control_reader_poll(
-    hts_control_reader *r, const char *path, hts_control_line_fn fn, void *arg);
+/* Read path again if it may have changed or now is past r's next_read, and
+   feed it. A missing file holds no line. */
+HTS_CHECK_RESULT hts_control_poll_result
+hts_control_reader_poll(hts_control_reader *r, const char *path, hts_mono now,
+                        hts_control_line_fn fn, void *arg);
 
 /* Forget what r has seen. */
 void hts_control_reader_free(hts_control_reader *r);

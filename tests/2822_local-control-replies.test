@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # --control: every command gets one reply, in file order, carrying its id, or
-# a null id when none could be read, and the events seq only grows. A file over
+# a null id when none could be read, and the events seq only grows. A rewrite
+# that keeps the size and the mtime still runs. A file over
 # 1 MiB or unreadable is reported, and --control-idle spares a running crawl.
 
 set -euo pipefail
@@ -36,6 +37,15 @@ if ! target_is_windows && test "$(id -u)" != 0; then
         fail "not one read error: $(<"${out}/hts-log.txt")"
 fi
 
+# A command written over the last with the same size and mtime, as cp -p
+# makes, still runs.
+for id in m1 m2; do
+    printf '%s\n' "{\"v\":1,\"id\":\"${id}\",\"cmd\":\"status\"}" >"$ctl"
+    touch -t 200101010000 "$ctl"
+    control_await "\"${id}\""
+done
+: >"$ctl"
+
 # A file over 1 MiB is reported, and none of its commands runs. The stop comes
 # after 1 MiB, so no read of a partly written file can run it either.
 control_send "$ctl" '{"v":1,"id":0,"cmd":"status"}'
@@ -65,7 +75,9 @@ test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
 
 got=$(sed -n 's/.*"event":"reply","id":\([^,]*\),.*"code":"\([a-z_]*\)".*/\1 \2/p
 s/.*"event":"reply","id":\([^,]*\),.*"ok":true.*/\1 ok/p' "$CONTROL_EVENTS")
-assert_eq '0 ok
+assert_eq '"m1" ok
+"m2" ok
+0 ok
 1 ok
 null bad_json
 "3" unknown_cmd

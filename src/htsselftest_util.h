@@ -61,6 +61,12 @@ size_t st_decode_body(const char *arg, hts_buf buf);
 /* Write data to path, replacing it. Abort when that fails. */
 void st_put_file(const char *path, hts_span data);
 
+/* Stamp PATH at SEC plus NSEC, both in the units hts_file_mtime() reports, so
+   the caller reads SEC back rather than taking it from a clock. False on
+   failure, and NSEC is dropped where this build has no sub-second call. */
+HTS_CHECK_RESULT hts_boolean st_stamp_ns(const char *path, int64_t sec,
+                                         int32_t nsec);
+
 /* Make path a sparse file of size bytes, replacing it. Return 0, or the errno
    of the failure. */
 int st_sparse_file(const char *path, LLint size);

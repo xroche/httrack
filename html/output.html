@@ -227,19 +227,32 @@ line of a URL names only the reason of its first refusal.</li>
 <p>With <tt>--control FILE</tt> (<tt>-@C</tt>), a program can pause, resume,
 stop or query the crawl. It writes one JSON command per line to FILE, and
 HTTrack answers each one in <tt>hts-events.jsonl</tt>. So <tt>--control</tt>
-turns on <tt>--events</tt>. HTTrack refuses to run when FILE is not a regular
-file, such as a FIFO.</p>
+turns on <tt>--events</tt>.</p>
 
-<p>The crawl starts paused. HTTrack creates or empties FILE, so a command left
-by an earlier run never acts. Then it writes a <tt>control_ready</tt> line.
-Wait for that line before you write.</p>
+<p>FILE must be a plain file with one name. HTTrack refuses to run when it is a
+link, a FIFO or a folder, or has a second hard link. It also refuses a FILE
+that holds something other than commands: each line that is not blank must
+start with <tt>{</tt>. So a wrong name never empties a page or a cache. A name
+that HTTrack writes itself, such as <tt>hts-log.txt</tt> or a file in
+<tt>hts-cache</tt>, is refused too. The crawl never writes FILE, even when it
+would save a page under that name.</p>
 
-<p>HTTrack checks FILE about every 100 ms. When FILE changed, HTTrack reads all
-of it again and runs each complete line whose <tt>id</tt> it has not seen in
-this run. A line ends with a newline, so a line still being written waits. You
-can append each command, or overwrite FILE with one command at a time. A
-repeated <tt>id</tt> is ignored. Blank lines are skipped. A line over 65,536
-bytes is answered <tt>too_long</tt>.</p>
+<p>The crawl starts paused. Once nothing can refuse the run, HTTrack creates or
+empties FILE, so a command left by an earlier run never acts. Then it writes a
+<tt>control_ready</tt> line. Wait for that line before you write.</p>
+
+<p>HTTrack checks FILE about every 100 ms. It reads all of FILE again when FILE
+changed, and at least once a second. Then it runs each complete line whose
+<tt>id</tt> it has not seen in this run. A line ends with a newline, so a line
+still being written waits. You can append each command, or overwrite FILE with
+one command at a time. Then wait for each reply before you write the next
+command, because a command overwritten before HTTrack reads it never runs. Blank lines are skipped. A line over 65,536 bytes is
+answered <tt>too_long</tt>.</p>
+
+<p>Each <tt>id</tt> runs once in a run. Emptying FILE does not reset the ids,
+and HTTrack keeps every <tt>id</tt> of the run in memory. A line that gets an
+error has used its <tt>id</tt> too, so send the corrected command with a new
+<tt>id</tt>.</p>
 
 <p>When FILE is over 1 MiB, HTTrack writes one <tt>control_error</tt> line with
 the <tt>code</tt> <tt>too_big</tt>. No command runs until FILE is smaller, so
@@ -260,10 +273,11 @@ end.</li>
 and keeps its cache, so <tt>--continue</tt> can resume it.</li>
 <li><tt>status</tt>: report <tt>paused</tt>, <tt>files</tt>, <tt>bytes</tt>,
 <tt>queued</tt>, <tt>in_flight</tt> and <tt>elapsed_s</tt>. With a cap, it
-also reports <tt>max_bytes</tt> and <tt>bytes_left</tt> (<tt>-M</tt>), <tt>max_seconds</tt>
-and <tt>seconds_left</tt> (<tt>-E</tt>), or <tt>max_links</tt> and
-<tt>links_left</tt> (<tt>-#L</tt>). <tt>paused</tt> reports only a pause from
-<tt>--control</tt> or the front end, not one from <tt>hts-stop.lock</tt>.</li>
+also reports <tt>max_bytes</tt> and <tt>bytes_left</tt> (<tt>-M</tt>),
+<tt>max_seconds</tt> and <tt>seconds_left</tt> (<tt>-E</tt>), or
+<tt>max_links</tt> and <tt>links_left</tt> (<tt>-#L</tt>). <tt>paused</tt>
+reports only a pause from <tt>--control</tt> or the front end, not one from
+<tt>hts-stop.lock</tt>.</li>
 </ul>
 
 <p>Each command gets one <tt>reply</tt> line, in file order, with its
@@ -271,7 +285,8 @@ and <tt>seconds_left</tt> (<tt>-E</tt>), or <tt>max_links</tt> and
 <tt>result</tt>, or <tt>"ok":false</tt> and an <tt>error</tt> with a
 <tt>code</tt> and a <tt>message</tt>. A line whose <tt>id</tt> cannot be read
 gets one reply with a <tt>null</tt> <tt>id</tt>, and the same line again gets
-none. The codes are:</p>
+none. A <tt>too_long</tt> reply always has a <tt>null</tt> <tt>id</tt>. The
+codes are:</p>
 <ul>
 <li><tt>bad_json</tt>: the line is not strict JSON.</li>
 <li><tt>too_long</tt>: the line is over 65,536 bytes.</li>

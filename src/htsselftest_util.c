@@ -61,6 +61,43 @@ const char *st_family_name(hts_browser_family family) {
   return st_families[family];
 }
 
+hts_boolean st_stamp_ns(const char *path, int64_t sec, int32_t nsec) {
+#if defined(_WIN32)
+  LPWSTR wpath = hts_pathToUCS2(path);
+  ULARGE_INTEGER ticks;
+  FILETIME ft;
+  HANDLE h;
+  hts_boolean ok;
+
+  if (wpath == NULL)
+    return HTS_FALSE;
+  h = CreateFileW(wpath, FILE_WRITE_ATTRIBUTES,
+                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                  OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+  freet(wpath);
+  if (h == INVALID_HANDLE_VALUE)
+    return HTS_FALSE;
+  ticks.QuadPart = (ULONGLONG) sec * 10000000ULL + (ULONGLONG) (nsec / 100);
+  ft.dwLowDateTime = ticks.LowPart;
+  ft.dwHighDateTime = ticks.HighPart;
+  ok = SetFileTime(h, NULL, NULL, &ft) ? HTS_TRUE : HTS_FALSE;
+  CloseHandle(h);
+  return ok;
+#elif defined(HAVE_UTIMENSAT)
+  struct timespec times[2];
+
+  times[0].tv_sec = times[1].tv_sec = (time_t) sec;
+  times[0].tv_nsec = times[1].tv_nsec = (long) nsec;
+  return utimensat(AT_FDCWD, path, times, 0) == 0 ? HTS_TRUE : HTS_FALSE;
+#else
+  STRUCT_UTIMBUF times;
+
+  (void) nsec;
+  times.actime = times.modtime = (time_t) sec;
+  return UTIME(path, &times) == 0 ? HTS_TRUE : HTS_FALSE;
+#endif
+}
+
 void st_put_file(const char *path, hts_span data) {
   FILE *const fp = FOPEN(path, "wb");
 

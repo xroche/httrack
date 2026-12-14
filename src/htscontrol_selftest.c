@@ -123,11 +123,14 @@ static hts_boolean st_replace(const char *file, const char *text) {
    write:TEXT (the file now holds TEXT and \n, as printf > file writes it),
    fill:N (N x bytes), nul (a NUL byte), trunc:N (keep N bytes), replace:TEXT
    (another file holding TEXT), unlink, mtime:T (set it to T seconds after
-   1970), fifo (a FIFO in its place, POSIX only),
-   reset (create or empty the file, and forget every id), poll. */
+   1970), stamp:T.N (T seconds and N ns, in hts_file_mtime() units), age:S
+   (set it to S seconds ago), fifo (a FIFO in its place, POSIX
+   only), reset (create or empty the file, and forget every id), wait:MS
+   (move the reader's clock), poll, stats (print the reader's counts). */
 static int st_control_file(httrackp *opt, int argc, char **argv) {
   hts_control_reader r;
   const char *file;
+  TStamp now_ms = 0;
   int i;
 
   (void) opt;
@@ -174,6 +177,20 @@ static int st_control_file(httrackp *opt, int argc, char **argv) {
 
       times.actime = times.modtime = (time_t) atol(arg);
       ok = UTIME(file, &times) == 0;
+    } else if (strncmp(op, "stamp:", 6) == 0) {
+      const char *const dot = strchr(arg, '.');
+
+      ok = st_stamp_ns(file, (int64_t) atol(arg),
+                       dot != NULL ? (int32_t) atol(dot + 1) : 0);
+    } else if (strncmp(op, "age:", 4) == 0) {
+      STRUCT_UTIMBUF times;
+
+      times.actime = times.modtime = time(NULL) - (time_t) atol(arg);
+      ok = UTIME(file, &times) == 0;
+    } else if (strncmp(op, "wait:", 5) == 0) {
+      now_ms += (TStamp) atol(arg);
+    } else if (strcmp(op, "stats") == 0) {
+      printf("reads=%u feeds=%u parses=%u\n", r.reads, r.feeds, r.parses);
     } else if (strcmp(op, "fifo") == 0) {
 #ifdef _WIN32
       ok = HTS_FALSE;
@@ -182,11 +199,15 @@ static int st_control_file(httrackp *opt, int argc, char **argv) {
       ok = mkfifo(file, 0600) == 0;
 #endif
     } else if (strcmp(op, "reset") == 0) {
+      const hts_control_file_status status =
+          hts_control_file_prepare(file, HTS_TRUE, NULL);
+
       hts_control_reader_free(&r);
-      if (!hts_control_file_reset(file))
-        printf("reset failed\n");
+      if (status != HTS_CONTROL_FILE_OK)
+        printf("reset: %s\n", hts_control_file_why(status));
     } else if (strcmp(op, "poll") == 0) {
-      switch (hts_control_reader_poll(&r, file, st_control_line, NULL)) {
+      switch (hts_control_reader_poll(&r, file, hts_mono_from_ms(now_ms),
+                                      st_control_line, NULL)) {
       case HTS_CONTROL_POLL_OK:
         break;
       case HTS_CONTROL_POLL_TOO_BIG:
@@ -246,10 +267,14 @@ static int st_control_idle(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* Past the 100 ms between two reads of the channel. */
+#define ST_TICK_WAIT_MS 110
+
 /* -#test=control-channel <dir> <op>...: drive --control on a fresh opt, its
    file dir/ctl.jsonl and its events in dir. Ops: idle:N (--control-idle), fifo
    (a FIFO as the file, POSIX only), start, send:LINE (append LINE), tick:Q:F
-   (the next tick, with Q queued links and F in flight), sleep:MS, end. */
+   (the next tick, with Q queued links and F in flight), unlink, guard:NAME (is
+   dir/NAME kept from the crawl's writes), sleep:MS, end. */
 static int st_control_channel(httrackp *opt, int argc, char **argv) {
   httrackp *const o = hts_create_opt();
   int ret = 0;
@@ -290,10 +315,20 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
     } else if (strncmp(op, "tick:", 5) == 0) {
       const char *const f = strchr(arg, ':');
 
-      /* past the 100 ms between two reads */
-      Sleep(110);
+      Sleep(ST_TICK_WAIT_MS);
       hts_control_tick(o, atoi(arg), f != NULL ? atoi(f + 1) : 0);
       printf("stop=%d\n", hts_load_acquire_int(&o->state.stop));
+    } else if (strcmp(op, "unlink") == 0) {
+      ret = UNLINK(file) == 0 ? 0 : 1;
+    } else if (strncmp(op, "guard:", 6) == 0) {
+      String name = STRING_EMPTY;
+
+      StringCopy(name, argv[0]);
+      StringCat(name, "/");
+      StringCat(name, arg);
+      printf("guards %s=%d\n", arg,
+             hts_control_guards(StringBuff(name)) ? 1 : 0);
+      StringFree(name);
     } else if (strncmp(op, "sleep:", 6) == 0) {
       Sleep(atoi(arg));
     } else if (strcmp(op, "end") == 0) {

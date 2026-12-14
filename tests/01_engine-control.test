@@ -185,11 +185,42 @@ ${ok}" reset fill:1048545 line: "line:${ok_line}" poll
 reader "too_big
 ${ok}" reset fill:1048546 line: "line:${ok_line}" poll poll trunc:0 \
     "line:${ok_line}" poll
+# A second time over 1 MiB says so again.
+reader 'too_big
+too_big' reset fill:1048577 poll trunc:0 poll fill:1048577 poll
 # A FIFO is refused, since opening one blocks until a writer comes.
 if ! target_is_windows; then
-    reader 'reset failed
+    reader 'reset: is not a plain file: a link, a FIFO, a folder, or a file with several names
 failed' fifo reset poll
 fi
+
+# A change that keeps the size and the mtime, as cp -p or a server clock behind
+# ours makes, still runs, at the latest a second after the last read.
+pinned=(reset "write:${ok_line}" "$old" poll "write:${id2}" "$old" poll stats)
+reader "${ok}
+reads=1 feeds=1 parses=1
+reads=1 feeds=1 parses=1
+line 29: ok status keep_resume=0 id=2" "${pinned[@]}" wait:999 poll stats \
+    wait:1 poll
+# Within the same second, the nanoseconds tell two writes apart.
+reader "${ok}
+line 29: ok status keep_resume=0 id=2" reset "write:${ok_line}" \
+    stamp:1000000000.100 poll "write:${id2}" stamp:1000000000.200 poll
+# A file written under 2 seconds before its read is read again at each poll,
+# and an older one is not.
+reader "${ok}
+line 29: ok status keep_resume=0 id=2" reset "write:${ok_line}" age:1 poll \
+    "write:${id2}" age:1 poll
+reader "${ok}
+reads=1 feeds=1 parses=1" reset "write:${ok_line}" age:3 poll \
+    "write:${id2}" age:3 poll stats
+# The same bytes read again are not parsed again, nor fed when the whole file
+# is the same.
+reader "${ok}
+line 29: ok status keep_resume=0 id=2
+reads=2 feeds=1 parses=2
+reads=3 feeds=2 parses=2" reset "line:${ok_line}" "line:${id2}" poll wait:1000 \
+    poll stats "line:${ok_line}" poll stats
 
 # --control-idle counts from the later of the last command and the pause
 # start, and only while paused. Times are in ms.
@@ -215,6 +246,27 @@ stop=2' control-channel "${tmpdir}/idle" idle:1 start sleep:1100 tick:0:0 \
 selftest_queue_lines 'started events=1 paused=1 idle=600
 stop=0' control-channel "${tmpdir}/status" 'send:{"v":1,"id":"old","cmd":"stop"}' \
     start 'send:{"v":1,"id":"s","cmd":"status"}' tick:5:3
+# A running channel keeps its file from the crawl's writes, and its name once
+# deleted, only until it ends.
+mkdir "${tmpdir}/guard" "${tmpdir}/unlinked"
+: >"${tmpdir}/guard/other"
+selftest_queue_lines 'guards ctl.jsonl=0
+started events=1 paused=1 idle=600
+guards ctl.jsonl=1
+guards other=0
+ended events=0 paused=0
+guards ctl.jsonl=0' control-channel "${tmpdir}/guard" guard:ctl.jsonl start \
+    guard:ctl.jsonl guard:other end guard:ctl.jsonl
+selftest_queue_lines 'started events=1 paused=1 idle=600
+guards ctl.jsonl=1' control-channel "${tmpdir}/unlinked" start unlink \
+    guard:ctl.jsonl
+# A link to the file is the file.
+if ! target_is_windows; then
+    mkdir "${tmpdir}/linked"
+    ln -s ctl.jsonl "${tmpdir}/linked/link"
+    selftest_queue_lines 'started events=1 paused=1 idle=600
+guards link=1' control-channel "${tmpdir}/linked" start guard:link
+fi
 # A FIFO fails the start.
 if ! target_is_windows; then
     mkdir "${tmpdir}/fifo"

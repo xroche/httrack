@@ -2729,12 +2729,17 @@ would otherwise fire on every later poll. <i><br>
 to this file, one per line, to pause, resume, stop or query
 the crawl. The engine answers each one in
 <i>hts-events.jsonl</i>, so the option turns on
-<i>--events</i>. The crawl starts paused, and the engine
-empties the file, so a command left there before never runs.
-Each time the file changes, the engine reads it again and
+<i>--events</i>. The file must be a plain file with one
+name, holding only lines that start with {, and the engine
+never writes it. A link, a FIFO, a folder, a second hard
+link or any other content is refused and left as it was. The
+crawl starts paused, and the engine empties the file, so a
+command left there before never runs. The engine reads the
+file again when it changes, and at least once a second. It
 runs each complete line whose id it has not seen in this
-run. So a program can append its commands, or overwrite the
-file with one command at a time. A file over 1 MiB runs
+run, even after the file was emptied. So a program can
+append its commands, or overwrite the file with one command
+at a time, waiting for each reply. A file over 1 MiB runs
 nothing until it is emptied. A crawl left paused with no
 command for <i>--control-idle</i> seconds stops and keeps
 its cache. If no file was saved yet, the run fails. The
