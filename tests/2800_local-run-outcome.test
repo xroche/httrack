@@ -28,9 +28,8 @@ echo "<html><body>${links}</body></html>" >"${root}/index.html"
 
 mark="${tmpdir}/mark"
 release="${tmpdir}/release"
-slowmark="${tmpdir}/runslow-sent"
 local_server_start --root "$root" --env STOPTYPE_MARK="$mark" \
-    --env STOPTYPE_RELEASE="$release" --env RUNSLOW_MARK="$slowmark"
+    --env STOPTYPE_RELEASE="$release"
 
 common=(--quiet --disable-security-limits --robots=0 --timeout=30 --retries=0)
 
@@ -362,12 +361,11 @@ if ! target_is_windows; then
 
     # A double ^C cuts s0..s3 mid-body, and the report leaves them out.
     out="${tmpdir}/slow-cut"
-    rm -f "$slowmark"
     httrack "$slow" -O "$out" "${common[@]}" --changes --manifest -c4 \
         >"${tmpdir}/log-cut" 2>&1 &
     crawlpid=$!
-    wait_until_still_running "command grep -qx 's0.bin' '$slowmark' 2>/dev/null" \
-        "s0.bin never started" "$crawlpid"
+    wait_until_still_running "runslow_on_disk '$out' s0" \
+        "s0.bin never reached the disk" "$crawlpid"
     kill -INT "$crawlpid"
     sleep 0.5
     kill -INT "$crawlpid"

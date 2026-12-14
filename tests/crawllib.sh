@@ -283,6 +283,16 @@ write_lock_request() { # write_lock_request DIR NAME PID
     fail "${name} could not be written into ${dir}, which is still there, after ${max_tries} tries"
 }
 
+# runslow_on_disk OUT NAME...: has the engine opened each /runslow/NAME.bin
+# in OUT? Existence, not size, because stdio can hold the bytes until close.
+runslow_on_disk() {
+    local out=$1 f
+    shift
+    for f in "$@"; do
+        test -e "${out}/127.0.0.1_${SRV_PORT}/runslow/${f}.bin" || return 1
+    done
+}
+
 # wait_until for a condition only a live engine can reach, so an engine that
 # died is named, not blamed for missing the request. Liveness is read before the
 # condition, so one the engine satisfies as it exits is still taken.
