@@ -1,7 +1,7 @@
 #!/bin/bash
-# --manifest gives each fetched file the SHA-256 of the body the server sent, so
-# a rewritten page keeps its payload hash across runs, and an update tells a
-# changed page from an unchanged one.
+# --manifest gives each fetched file the SHA-256 of the body the server sent,
+# decoded, so a rewritten page keeps its payload hash across runs, and an update
+# tells a changed page from an unchanged one.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -71,3 +71,30 @@ check first "/p/index.html /p/page.html /p/pic.png /p/style.css"
 echo '<html><head><title>Two</title></head><body>two</body></html>' >"${root}/p/page.html"
 local_crawl --log "${tmpdir}/log2" "${common[@]}" --update
 check update "/p/index.html unchanged /p/page.html /p/pic.png unchanged /p/style.css unchanged"
+
+# gzip on the wire: the hash is of the decoded body, the one route_warcgz_*
+# sends, for a parsed page and for a file written straight to disk
+gz="${tmpdir}/gz"
+local_crawl --log "${tmpdir}/log3" --quiet --timeout=30 --manifest -O "$gz" \
+    "${BASEURL}/warcgz/index.html"
+got=$(
+    "$python" - "$(nativepath "${gz}/hts-manifest.jsonl")" <<'EOF2' | tr -d '\r'
+import hashlib
+import json
+import sys
+
+want = {
+    "/warcgz/page.html": b"<html><body>verbatim gzip page for WARC strategy A</body></html>\n",
+    "/warcgz/data.bin": b"verbatim gzip octet-stream body for the WARC is_write path\n",
+}
+with open(sys.argv[1], encoding="utf-8") as fp:
+    for e in map(json.loads, fp):
+        name = "/" + e["url"].split("/", 3)[3]
+        if name in want:
+            digest = "sha256:" + hashlib.sha256(want.pop(name)).hexdigest()
+            assert e.get("payload_hash") == digest, (name, e)
+print("missing:", " ".join(sorted(want)) or "none")
+EOF2
+) || fail_dump "gzip: payload hash check failed" "${gz}/hts-manifest.jsonl"
+test "$got" == "missing: none" || fail_dump "gzip: ${got}" "${gz}/hts-manifest.jsonl"
+echo "gzip OK"
