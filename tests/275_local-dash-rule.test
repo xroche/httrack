@@ -18,11 +18,11 @@ url='http://127.0.0.1:1/'
 # own message for the same option says "blank space"
 syntax_re='Syntax error'
 
-# parse the command line and stop, leaving the diagnostic in $out and the exit
-# status in $rc; --testscan opens no socket, so the dead URL is never dialled
+# parse the command line, leaving the diagnostic in $out and the exit status in
+# $rc; --testscan still fetches, so robots.txt and retries would dial thrice more
 parse() {
     rc=0
-    out=$("$bin" -O "$tmp/out" --quiet --testscan "$url" "$@" 2>&1) || rc=$?
+    out=$("$bin" -O "$tmp/out" --quiet --testscan --robots=0 --retries=0 "$url" "$@" 2>&1) || rc=$?
 }
 
 accepted() { # accepted LABEL

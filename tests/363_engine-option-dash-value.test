@@ -21,13 +21,14 @@ printf -- '-*.gif\n' >"$tmp/cwd/rules.txt"
 url='http://127.0.0.1:1/'
 out=$tmp/mirror
 
-# Parse the command line and stop; --testscan opens no socket, so the dead URL
-# is never dialled. The streams are kept apart: the run dies before any log file
-# exists, so stderr is the only channel the diagnosis has.
+# Parse the command line, then dial the dead URL once: --testscan still fetches,
+# so robots.txt and retries would dial it four times. The streams are kept apart:
+# the run dies before any log file exists, so stderr is the only channel the
+# diagnosis has.
 parse() {
     rc=0
     rm -rf "$out"
-    stdout=$(cd "$tmp/cwd" && "$bin" -O "$out" --quiet --testscan "$url" "$@" 2>"$tmp/err") || rc=$?
+    stdout=$(cd "$tmp/cwd" && "$bin" -O "$out" --quiet --testscan --robots=0 --retries=0 "$url" "$@" 2>"$tmp/err") || rc=$?
     stderr=$(cat "$tmp/err")
 }
 
@@ -38,7 +39,7 @@ noparam() { # noparam LABEL ARG...
     shift
     rc=0
     rm -rf "$out"
-    stdout=$(cd "$tmp/bare" && "$bin" --quiet --testscan "$url" "$@" 2>"$tmp/err") || rc=$?
+    stdout=$(cd "$tmp/bare" && "$bin" --quiet --testscan --robots=0 --retries=0 "$url" "$@" 2>"$tmp/err") || rc=$?
     stderr=$(cat "$tmp/err")
     test -z "$(ls -A "$tmp/bare")" || fail "$label: mirrored into $(ls -A "$tmp/bare")"
 }
