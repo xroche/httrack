@@ -64,6 +64,15 @@ extern "C" {
 #endif
 #include <assert.h>
 
+/* Marks a function whose unsigned arithmetic wraps modulo 2^N on purpose, such
+   as a hash. gcc has no unsigned-overflow check and warns on the name, so this
+   asks clang only. */
+#if defined(__clang__)
+#define HTS_WRAPS __attribute__((no_sanitize("unsigned-integer-overflow")))
+#else
+#define HTS_WRAPS
+#endif
+
 /* Typed min/max: each argument is evaluated once, at the named type. */
 static HTS_INLINE HTS_UNUSED int hts_min_int(int a, int b) {
   return a < b ? a : b;

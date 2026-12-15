@@ -661,7 +661,8 @@ void hts_control_reply_error(const hts_control_request *req, String *fields) {
 
 #define SIP_ROTL(x, b) (((x) << (b)) | ((x) >> (64 - (b))))
 
-static void sip_round(uint64_t v[4]) {
+/* SipHash adds modulo 2^64. */
+static HTS_WRAPS void sip_round(uint64_t v[4]) {
   v[0] += v[1];
   v[1] = SIP_ROTL(v[1], 13);
   v[1] ^= v[0];
