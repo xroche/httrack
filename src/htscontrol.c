@@ -1661,11 +1661,14 @@ void hts_control_adding(httrackp *opt, hts_boolean on, hts_boolean clamp) {
     st->clamped += step;
 }
 
-hts_boolean hts_control_robots_unread(httrackp *opt, const char *adr) {
+hts_boolean hts_control_in_add(const httrackp *opt) {
   const hts_control *const st = control_of(opt);
 
-  return st != NULL && st->clamped > 0 && opt->robots &&
-         opt->robotsptr != NULL &&
+  return st != NULL && st->clamped > 0;
+}
+
+hts_boolean hts_control_robots_unread(httrackp *opt, const char *adr) {
+  return hts_control_in_add(opt) && opt->robots && opt->robotsptr != NULL &&
          !robots_loaded((const robots_wizard *) opt->robotsptr, adr);
 }
 

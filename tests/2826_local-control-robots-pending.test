@@ -66,8 +66,7 @@ finish() {
     test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
 }
 
-# taken_p OUT: wait until the crawl took p.html. It queued the start host's
-# robots.txt before p.html, so that robots.txt was handled by then.
+# taken_p OUT: wait until p.html, queued after the start host's robots.txt, is taken.
 taken_p() {
     wait_until_still_running "grep -q '/p.html\"' '$1/hts-manifest.jsonl' 2>/dev/null" \
         "p.html never taken" "$crawlpid"
@@ -135,29 +134,30 @@ add_until b "\"${BASEURL}/new.html\"" added
 finish
 test "$(requested new.html)" = 1 || fail "the add after a 404 robots.txt was not fetched"
 
-# An add whose probe redirects to a host with no robots.txt read stops there,
-# and is judged once that robots.txt, which disallows the target, is read.
-: >"$SRV_LOG"
-ctl="${tmpdir}/redirect.jsonl"
-out="${tmpdir}/redirect"
-control_start "$out" "$ctl" -c1 -%N1 -s2 -F "$ua" --manifest \
-    --control-hosts "127.0.0.1:${SRV_PORT},localhost:${SRV_PORT}" \
-    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
-control_send "$ctl" '{"v":1,"id":"f","cmd":"setfilters","rules":["+*"]}'
-control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
-taken_p "$out"
-urls="\"${BASEURL}/hops/tolocalmap\""
-# robots.txt is not prefetched, so the slow pages that outlast it are the links
-# of more.html, found only once the crawl took it.
-slow="${urls},\"${BASEURL}/more.html\""
-control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[${slow}]}"
-control_await_applied '"a"'
-assert_match 'tolocalmap","status":"robots_pending"' "$CONTROL_APPLIED" \
-    "add redirecting to a host with no robots.txt read"
-add_until b "$urls" robots
-finish
-test "$(requested robots.txt)" = 2 || fail "localhost's robots.txt was not requested"
-test "$(requested sitemap.xml/x)" = 0 || fail "the redirect was followed: $(<"$SRV_LOG")"
+# An add redirecting, in one hop or two, to a host whose robots.txt is unread.
+for src in tolocalmap tolocalmap2; do
+    : >"$SRV_LOG"
+    ctl="${tmpdir}/${src}.jsonl"
+    out="${tmpdir}/${src}"
+    control_start "$out" "$ctl" -c1 -%N1 -s2 -F "$ua" --manifest \
+        --control-hosts "127.0.0.1:${SRV_PORT},localhost:${SRV_PORT}" \
+        --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
+    control_send "$ctl" '{"v":1,"id":"f","cmd":"setfilters","rules":["+*"]}'
+    control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+    taken_p "$out"
+    urls="\"${BASEURL}/hops/${src}\""
+    # The slow links of more.html outlast localhost's robots.txt.
+    slow="${urls},\"${BASEURL}/more.html\""
+    control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[${slow}]}"
+    control_await_applied '"a"'
+    assert_match "${src}\",\"status\":\"robots_pending\"" "$CONTROL_APPLIED" \
+        "${src}: add before robots.txt"
+    add_until b "$urls" robots
+    finish
+    test "$(requested "hops/${src}")" = 1 || fail "${src} was not requested once"
+    test "$(requested robots.txt)" = 2 || fail "${src}: localhost's robots.txt was not requested"
+    test "$(requested sitemap.xml/x)" = 0 || fail "${src}: the redirect was followed: $(<"$SRV_LOG")"
+done
 
 # An add outside the envelope is refused before its robots.txt is queued.
 : >"$SRV_LOG"

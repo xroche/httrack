@@ -24,7 +24,7 @@ cleanup() {
 cleanup_push cleanup
 
 root="${tmpdir}/root"
-mkdir -p "${root}/blocked" "${root}/sub"
+mkdir -p "${root}/blocked" "${root}/sub" "${root}/hops"
 local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$root"
 require_httrack
 # With this User-Agent, the server's robots.txt disallows /sitemap.xml.
@@ -42,7 +42,7 @@ printf '<a href="p.html">p</a><a href="../sitemap.xml">s</a>\n' >"${root}/sub/in
 # Two slow pages leave -c8 with free sockets.
 printf '<a href="statperiod/p0.html">s</a><a href="statperiod/p1.html">s</a>\n' \
     >"${root}/running.html"
-for f in p new new2 blocked/b sub/p; do
+for f in p new new2 blocked/b sub/p hops/final; do
     printf '%s\n' "$f" >"${root}/${f}.html"
 done
 fetched() { count_matching_lines "\"GET /$1 " "$SRV_LOG"; }
@@ -132,7 +132,7 @@ control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
 # shellcheck disable=SC2016 # $(fetched ...) is evaluated at each poll
 wait_until_still_running 'test "$(fetched running.html)" = 1' \
     "the crawl never resumed" "$crawlpid"
-# The add waits past the -%c window, so that no socket wait runs.
+# Sleep past the -%c window, so that no socket wait runs.
 sleep 0.5
 control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${BASEURL}/new.html\"]}"
 control_await_applied '"a"'
@@ -142,6 +142,24 @@ wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
 crawlpid=
 test "$rc" = 0 || fail "free: httrack exited ${rc}: $(<"${out}.log")"
 test "$(fetched new.html)" = 1 || fail "the add with free sockets was not fetched"
+# An add is a new root, so its redirects pass while the crawl is at -r1.
+: >"$SRV_LOG"
+ctl="${tmpdir}/depth.jsonl"
+out="${tmpdir}/depth"
+control_start "$out" "$ctl" -c1 -r1 -%N1 -s0 --max-time="$CRAWL_MAX_TIME" \
+    "${BASEURL}/index.html" "${BASEURL}/statperiod/p0.html" "${BASEURL}/statperiod/p1.html"
+control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+# shellcheck disable=SC2016 # $(fetched ...) is evaluated at each poll
+wait_until_still_running 'test "$(fetched index.html)" = 1' \
+    "the crawl never resumed" "$crawlpid"
+control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${BASEURL}/hops/r1\"]}"
+control_await_applied '"a"'
+assert_match 'hops/r1","status":"added"' "$CONTROL_APPLIED" "add redirecting at -r1"
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "depth: httrack exited ${rc}: $(<"${out}.log")"
+test "$(fetched hops/final.html)" = 1 || fail "the add's redirect target was not fetched"
 # The crawl starts paused in the start URL's type probe, where an add waits. A
 # stop now ends the run first, and the add is answered not_applied.
 : >"$SRV_LOG"

@@ -2464,8 +2464,7 @@ static int st_backnew(httrackp *opt, int argc, char **argv) {
 #endif
 }
 
-/* The loop callback of st_probewait: note whether the front end's rule is still
-   queued, and lift the pause. */
+/* st_probewait's loop callback: is the front end's rule still queued? */
 static int __cdecl st_probewait_loop(t_hts_callbackarg *carg, httrackp *opt,
                                      lien_back *back, int back_max,
                                      int back_index, int lien_tot,
@@ -2478,8 +2477,7 @@ static int __cdecl st_probewait_loop(t_hts_callbackarg *carg, httrackp *opt,
   return 1;
 }
 
-/* A paused crawl waiting for a socket in a type probe leaves the front end's
-   rules queued, for the parser's own call between links. */
+/* A type probe's paused socket wait leaves the front end's rules queued. */
 static int st_probewait(httrackp *opt, int argc, char **argv) {
   struct_back *sback = NULL;
   hash_struct hash;
@@ -2508,8 +2506,7 @@ static int st_probewait(httrackp *opt, int argc, char **argv) {
   return st_verdict("probewait", err);
 }
 
-/* A queued robots.txt is fetched in the pass, and with the referer, of the link
-   that queued it, and only once per host. */
+/* A robots.txt is queued once per host, in its link's pass, under that link. */
 static int st_robotsrecord(httrackp *opt, int argc, char **argv) {
   struct_back *sback = NULL;
   hash_struct hash;

@@ -444,6 +444,21 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
                    hts_buf_at(NULL, 0), HTS_TRUE, hts_buf_at(NULL, 0));
       StringFree(host);
       StringFree(body);
+    } else if (strncmp(op, "read:", 5) == 0) {
+      robots_mark_loaded(o, &env.robots, arg);
+    } else if (strncmp(op, "unread:", 7) == 0) {
+      /* is arg's robots.txt unread outside an add, in a front-end add, and in
+         a --control add? */
+      int unread[3];
+
+      unread[0] = hts_control_robots_unread(o, arg);
+      hts_control_adding(o, HTS_TRUE, HTS_FALSE);
+      unread[1] = hts_control_robots_unread(o, arg);
+      hts_control_adding(o, HTS_FALSE, HTS_FALSE);
+      hts_control_adding(o, HTS_TRUE, HTS_TRUE);
+      unread[2] = hts_control_robots_unread(o, arg);
+      hts_control_adding(o, HTS_FALSE, HTS_TRUE);
+      printf("%s unread=%d%d%d\n", arg, unread[0], unread[1], unread[2]);
     } else if (strncmp(op, "starts:", 7) == 0) {
       /* the start URLs, before start */
       StringCat(starts, arg);

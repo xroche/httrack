@@ -3446,6 +3446,7 @@ class Handler(SimpleHTTPRequestHandler):
         # make an add_url probe their type, and so follow the redirect.
         "tolocal.html": (302, "http://localhost:{port}/hops/lhtarget.html"),
         "tolocalmap": (302, "http://localhost:{port}/sitemap.xml/x"),
+        "tolocalmap2": (302, "/hops/tolocalmap"),
     }
 
     def route_hops(self):
@@ -5711,6 +5712,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/hops/r1": route_hops,
         "/hops/tolocal.html": route_hops,
         "/hops/tolocalmap": route_hops,
+        "/hops/tolocalmap2": route_hops,
         "/hops/r2": route_hops,
         "/hops/pic.gif": route_hops,
         "/hops/old.html": route_hops,

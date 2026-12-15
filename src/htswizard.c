@@ -610,8 +610,8 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
     }
   }
 
-  /* Niveau 1: ne pas parser suivant! */
-  if (ptr > 0) {
+  /* Too deep below ptr, unless a --control add, a new root at full depth */
+  if (ptr > 0 && !hts_control_in_add(opt)) {
     if ((heap_at(opt, ptr)->depth <= 0) ||
         (heap_at(opt, ptr)->depth <= 1 && !embedded_triggered)) {
       forbidden_url = 1;        // interdire récupération du lien

@@ -299,6 +299,9 @@ HTS_CHECK_RESULT hts_link_origin hts_control_origin(const httrackp *opt,
    Calls nest. Crawl thread only. */
 void hts_control_adding(httrackp *opt, hts_boolean on, hts_boolean clamp);
 
+/* Is an add from --control in progress? Crawl thread only. */
+HTS_CHECK_RESULT hts_boolean hts_control_in_add(const httrackp *opt);
+
 /* Is the robots.txt of adr unread at -s1 or above, inside an add from
    --control? Such an add fetches nothing on adr yet. Crawl thread only. */
 HTS_CHECK_RESULT hts_boolean hts_control_robots_unread(httrackp *opt,

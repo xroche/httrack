@@ -431,6 +431,11 @@ http://xn--bcher-kva.example/ in' control-channel "${tmpdir}/envh" \
     link:http://localhost:6/a link:http://cdn.example:81/ \
     link:http://cdn.example:82/ link:http://www.cdn.example:81/ \
     link:http://xn--bcher-kva.example/
+# Only a --control add waits for an unread robots.txt.
+selftest_queue_lines 'started events=1 paused=1 idle=600
+read.example unread=000
+new.example unread=001' control-channel "${tmpdir}/envr" robots:1 start \
+    read:read.example unread:read.example unread:new.example
 # The start URLs fix the hosts before any command, and an add learns none.
 selftest_queue_lines 'started events=1 paused=1 idle=600
 http://127.0.0.1:8080/a in
