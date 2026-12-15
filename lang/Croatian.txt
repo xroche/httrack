@@ -1113,7 +1113,7 @@ Preglednik se nije otvorio: %s.
 The browser came back with no cookies. The address and the browser identity are saved with the project when the wizard finishes.
 Preglednik nije vratio nijedan kolačić. Adresa i pregledničko obilježje spremit će se s projektom kada pomoćnik završi.
 Cookies collected: %d. They are used when you press OK.
-Prikupljeni kolačići: %d. Upotrijebit će se kada stisnete OK.
+Prikupljeni kolačići: %d. Upotrijebit će se kada stisnete U redu.
 Cookies collected: %d. They are saved with the project when the wizard finishes.
 Prikupljeni kolačići: %d. Spremit će se s projektom kada pomoćnik završi.
 The login could not be written to %s.

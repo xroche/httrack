@@ -1097,7 +1097,7 @@ Eingebettete Inhalte
 Log in with a browser...
 Mit einem Browser anmelden...
 Log in to the site in a browser, and crawl with the cookies and the browser identity it was given
-Melden Sie sich mit einem Browser bei der Website an und kopieren Sie dann mit den Cookies und der Browser-Kennung, die er erhalten hat
+Melden Sie sich mit einem Browser bei der Website an und kopieren Sie die Website dann mit den Cookies und der Browser-Kennung, die er erhalten hat
 No Microsoft Edge WebView2 runtime is installed on this computer
 Auf diesem Computer ist keine Microsoft Edge WebView2-Runtime installiert
 Log in with a browser

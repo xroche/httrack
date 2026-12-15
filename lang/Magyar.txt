@@ -1003,7 +1003,7 @@ Vesszővel elválasztott lekérdezési kulcsok, amelyeket el kell hagyni a mente
 Write a WARC archive of the crawl
 A bejárás WARC archívumának írása
 Also save every fetched response into an ISO-28500 WARC/1.1 archive, next to the mirror.
-Minden letöltött válasz mentése ISO-28500 WARC/1.1 archívumba is, a tükrözés mellé.
+Minden letöltött válasz mentése ISO-28500 WARC/1.1 archívumba is, a tükör mellé.
 WARC archive name:
 WARC archívum neve:
 Optional base name for the WARC archive; leave blank to auto-name it under the output directory.
