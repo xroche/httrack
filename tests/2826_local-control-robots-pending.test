@@ -157,7 +157,7 @@ assert_match 'tolocalmap","status":"robots_pending"' "$CONTROL_APPLIED" \
 add_until b "$urls" robots
 finish
 test "$(requested robots.txt)" = 2 || fail "localhost's robots.txt was not requested"
-test "$(requested sitemap.xml)" = 0 || fail "the redirect was followed: $(<"$SRV_LOG")"
+test "$(requested sitemap.xml/x)" = 0 || fail "the redirect was followed: $(<"$SRV_LOG")"
 
 # An add outside the envelope is refused before its robots.txt is queued.
 : >"$SRV_LOG"

@@ -3442,10 +3442,10 @@ class Handler(SimpleHTTPRequestHandler):
         "old.html": (301, "/hops/final.html"),
         "abs.html": (302, "http://{host}/hops/final.html"),
         "self.html": (302, "self.html"),
-        # localhost is a second host name of this server, and an extensionless
-        # name makes an add_url probe its type
+        # localhost is a second host name of this server. Extensionless names
+        # make an add_url probe their type, and so follow the redirect.
         "tolocal.html": (302, "http://localhost:{port}/hops/lhtarget.html"),
-        "tolocalmap": (302, "http://localhost:{port}/sitemap.xml"),
+        "tolocalmap": (302, "http://localhost:{port}/sitemap.xml/x"),
     }
 
     def route_hops(self):
