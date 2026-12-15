@@ -1451,6 +1451,8 @@ typedef struct control_host {
   int port;
 } control_host;
 
+typedef TypedArray(control_host) control_hosts;
+
 /* Read the host of url, lowercase and in its ASCII form, into h. Its port is
    the one given, or with given_only CONTROL_PORT_ANY, else the scheme's. */
 static hts_boolean control_host_of(const char *url, hts_boolean given_only,
@@ -1491,11 +1493,10 @@ static hts_boolean control_host_of(const char *url, hts_boolean given_only,
   return HTS_TRUE;
 }
 
-/* Parse the --control-hosts list into hosts, if not NULL. HTS_FALSE with why
+/* Parse the --control-hosts list into out, if not NULL. HTS_FALSE with why
    in dst on a bad entry. */
-static hts_boolean control_hosts_parse(const char *list, void *hosts,
+static hts_boolean control_hosts_parse(const char *list, control_hosts *out,
                                        hts_buf dst) {
-  TypedArray(control_host) *const out = hosts;
   hts_span rest = hts_span_of(list), item;
 
   while (hts_span_next_in(&rest, ',', &item)) {
@@ -1554,9 +1555,9 @@ typedef struct hts_control {
   hts_boolean poll_failure_logged;
   int queued;
   int in_flight;
-  TypedArray(control_host) hosts; /* the envelope's hosts */
-  hts_boolean hosts_given;        /* from --control-hosts, else start URLs */
-  int filters;                    /* rules of setfilters, after the user's */
+  control_hosts hosts;     /* the envelope's hosts */
+  hts_boolean hosts_given; /* from --control-hosts, else start URLs */
+  int filters;             /* rules of setfilters, after the user's */
   struct control_pending *pending, **pending_end; /* add_url, setfilters */
 } hts_control;
 

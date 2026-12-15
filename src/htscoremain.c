@@ -1070,12 +1070,15 @@ static hts_boolean cmdl_value_fits(httrackp *opt, const char *name,
 
 /* Would the command line take val as the value of the short option name? */
 static hts_live_result check_detached(const char *name, const char *val) {
+  char why[256];
   double pmin = 0, pmax = 0;
   LLint size;
   hts_boolean ok = HTS_TRUE;
 
   if (strcmp(name, "-%C") == 0)
     ok = hts_host_alias_rule_ok(val);
+  else if (strcmp(name, "-@H") == 0)
+    ok = hts_control_hosts_ok(val, HTS_BUF(why));
   else if (strcmp(name, "-%rs") == 0)
     ok = !hts_is_quoted(hts_span_of(val)) && cmdl_warc_size(val, &size);
   else if (strcmp(name, "-%Zs") == 0)
@@ -1650,17 +1653,9 @@ static hts_boolean control_file_status_ok(httrackp *opt,
   return HTS_FALSE;
 }
 
-/* Check --control-hosts, and hts_control_file_check() on --control, if any,
-   before the sandbox plan.
+/* hts_control_file_check() on --control, if any, before the sandbox plan.
    HTS_FALSE says why in the error message. */
 static hts_boolean control_file_usable(httrackp *opt) {
-  char why[256];
-
-  if (!hts_control_hosts_ok(StringBuff(opt->control_hosts), HTS_BUF(why))) {
-    hts_buf_printf_clip(HTS_BUF(opt->state._hts_errmsg), "--control-hosts: %s",
-                        why);
-    return HTS_FALSE;
-  }
   return StringLength(opt->control_file) == 0 ||
          control_file_status_ok(opt,
                                 hts_control_file_check(opt, HTS_FALSE, NULL));
@@ -3406,6 +3401,16 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                         "and a list of hosts",
                         "--control-hosts example.com,cdn.example.com"))
                   return -1;
+                {
+                  char why[256], msg[300];
+
+                  if (!hts_control_hosts_ok(argv[na], HTS_BUF(why))) {
+                    snprintf(msg, sizeof(msg), "Invalid --control-hosts: %s",
+                             why);
+                    cmdl_panic_value(opt, msg, argv[na]);
+                    return -1;
+                  }
+                }
                 StringCopy(opt->control_hosts, argv[na]);
                 break;
 

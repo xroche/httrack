@@ -22,7 +22,8 @@ assert_selftest '0 none
 13 callback
 14 mime
 15 size
-16 unknown' events-reasons
+16 envelope
+17 unknown' events-reasons
 
 # A repeat is counted, not listed. Past the cap of 2, new URLs are only counted.
 assert_selftest '{"v":1,"seq":1,"event":"refused","url":"http://a/x.zip","reason":"filter","rule":"-*.zip","referrer":"http://example.com/"}
