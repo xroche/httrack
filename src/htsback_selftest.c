@@ -2464,7 +2464,7 @@ static int st_backnew(httrackp *opt, int argc, char **argv) {
 #endif
 }
 
-/* st_probewait's loop callback: is the front end's rule still queued? */
+/* Is the front end's rule still queued? st_probewait polls this. */
 static int __cdecl st_probewait_loop(t_hts_callbackarg *carg, httrackp *opt,
                                      lien_back *back, int back_max,
                                      int back_index, int lien_tot,

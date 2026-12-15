@@ -134,7 +134,7 @@ add_until b "\"${BASEURL}/new.html\"" added
 finish
 test "$(requested new.html)" = 1 || fail "the add after a 404 robots.txt was not fetched"
 
-# An add redirecting, in one hop or two, to a host whose robots.txt is unread.
+# An add redirects, in one hop or two, to a host whose robots.txt is unread.
 for src in tolocalmap tolocalmap2; do
     : >"$SRV_LOG"
     ctl="${tmpdir}/${src}.jsonl"

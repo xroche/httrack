@@ -299,6 +299,10 @@ HTS_CHECK_RESULT hts_link_origin hts_control_origin(const httrackp *opt,
    Calls nest. Crawl thread only. */
 void hts_control_adding(httrackp *opt, hts_boolean on, hts_boolean clamp);
 
+/* How many rules, at the start of the filter list, sit below the --control
+   layer? -1 without --control. Crawl thread only. */
+HTS_CHECK_RESULT int hts_control_rules_below(const httrackp *opt);
+
 /* Is an add from --control in progress? Crawl thread only. */
 HTS_CHECK_RESULT hts_boolean hts_control_in_add(const httrackp *opt);
 

@@ -284,7 +284,8 @@ static int st_control_idle(httrackp *opt, int argc, char **argv) {
    the CLI does before its sandbox), readonly (chmod 0400), exists (print
    whether the file exists), start, send:LINE (append LINE), replace:LINE
    (another file holding LINE), tick:Q:F (the next tick, with Q queued links
-   and F in flight), unlink, sleep:MS, end. */
+   and F in flight), unlink, sleep:MS, end, mime:TYPE and size:KB:URL (is it
+   refused?). */
 /* The crawl state an envelope self-test needs. */
 typedef struct st_envelope {
   char **filters;
@@ -307,8 +308,7 @@ static void st_envelope_free(httrackp *o, st_envelope *e) {
   freet(e->filters);
 }
 
-/* Print the envelope's verdict on url, of origin origin. A start URL taken
-   joins the envelope, as hts_acceptlink() does with a start URL's redirect. */
+/* Print the verdict on url. A start URL taken joins the envelope. */
 static int st_envelope_test(httrackp *o, hts_link_origin origin,
                             const char *url) {
   hts_envelope env;
@@ -326,8 +326,7 @@ static int st_envelope_test(httrackp *o, hts_link_origin origin,
   return 0;
 }
 
-/* hts_control_add_fn: print the URL and add nothing. A URL holding "stop"
-   stops the run, as a stop read during an add's probe does. */
+/* Print the URL and add nothing. A URL holding "stop" stops the run. */
 static hts_add_result st_add(void *arg, const char *url) {
   httrackp *const o = (httrackp *) arg;
 
@@ -447,8 +446,7 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
     } else if (strncmp(op, "read:", 5) == 0) {
       robots_mark_loaded(o, &env.robots, arg);
     } else if (strncmp(op, "unread:", 7) == 0) {
-      /* is arg's robots.txt unread outside an add, in a front-end add, and in
-         a --control add? */
+      /* Print unread with no add, a front-end add, then a --control add. */
       int unread[3];
 
       unread[0] = hts_control_robots_unread(o, arg);
@@ -477,6 +475,22 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
              hts_control_origin(o, 0) == HTS_ORIGIN_START ? "start" : "link");
       if (strcmp(arg, "add") == 0)
         hts_control_adding(o, HTS_FALSE, HTS_TRUE);
+    } else if (strncmp(op, "mime:", 5) == 0) {
+      const hts_boolean events = o->events;
+
+      o->events = HTS_FALSE; /* no crawl exists to report the refusal on */
+      printf("mime %s refused=%d\n", arg,
+             hts_acceptmime(o, -1, "example.com", "/x", arg) == 1);
+      o->events = events;
+    } else if (strncmp(op, "size:", 5) == 0) {
+      const char *const url =
+          strchr(arg, ':') != NULL ? strchr(arg, ':') + 1 : "";
+      lien_adrfil af;
+
+      ret = ident_url_absolute(url, &af) < 0 ? 1 : 0;
+      if (ret == 0)
+        printf("size %ld %s refused=%d\n", atol(arg), url,
+               hts_testlinksize(o, af.adr, af.fil, atol(arg)) == -1);
     } else if (strcmp(op, "apply") == 0) {
       /* no link is queued past ptr, so no backing pool is needed */
       hts_control_apply(o, NULL, o->lien_tot - 1, st_add, o);

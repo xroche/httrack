@@ -372,7 +372,7 @@ ok' control-hosts 'a.com,B.com:8080' 'localhost' '[::1]:80' ' a , ,b ' a/b \
 # The envelope is the start hosts, widened by the travel mode, or the hosts of
 # --control-hosts. Launch rules and robots.txt hold against any later rule, and
 # a seed: is a start URL's redirect, which joins the envelope.
-mkdir -p "${tmpdir}"/env{a,d,e,h,r,s,l,w,g,x}/out
+mkdir -p "${tmpdir}"/env{a,d,e,h,r,s,l,w,g,x,m}/out
 selftest_queue_lines 'started events=1 paused=1 idle=600
 http://Example.COM:80/ in
 https://xn--bcher-kva.example/ in
@@ -491,16 +491,36 @@ stop=0
 rules=3
 add http://a.example/
 add http://a.example/exists
+add http://joe:hunter2@a.example/x
 rules=1
 stop=0
 rules=1' control-channel "${tmpdir}/envr" rule:-*.zip start \
     'send:{"v":1,"id":"f1","cmd":"setfilters","rules":["+*/x/*","-*.gif"]}' \
-    'send:{"v":1,"id":"a1","cmd":"add_url","urls":["http://a.example/","http://a.example/exists"]}' \
+    'send:{"v":1,"id":"a1","cmd":"add_url","urls":["http://a.example/","http://a.example/exists","http://joe:hunter2@a.example/x"]}' \
     'send:{"v":1,"id":"f2","cmd":"setfilters","rules":["+*/y/*","+*","-*.png"]}' \
     'send:{"v":1,"id":"f3","cmd":"setfilters","rules":[]}' \
     tick:0:0 apply-rules apply \
     'send:{"v":1,"id":"a2","cmd":"add_url","urls":["http://b.example/"]}' \
     tick:0:0 apply-rules drain
+
+# A launch mime or size rule outlasts a --control rule, which may still narrow.
+selftest_queue_lines 'mime image/png refused=0
+size 30 http://example.com/big.html refused=0
+started events=1 paused=1 idle=600
+mime image/png refused=1
+mime text/html refused=0
+mime text/css refused=1
+size 30 http://example.com/big.html refused=1
+size 5 http://example.com/big.html refused=0
+size 30 http://example.com/big.css refused=0
+size 30 http://example.com/big.js refused=1
+ended events=0 paused=0' control-channel "${tmpdir}/envm" \
+    rule:-mime:image/png 'rule:-*.html*[>10]' crule:+mime:image/png \
+    'crule:+*.html*[<100]' crule:-mime:text/css 'crule:-*.js*[>20]' \
+    mime:image/png size:30:http://example.com/big.html start mime:image/png \
+    mime:text/html mime:text/css size:30:http://example.com/big.html \
+    size:5:http://example.com/big.html size:30:http://example.com/big.css \
+    size:30:http://example.com/big.js end
 
 # SipHash-2-4 reference vectors, and a key drawn per reader.
 selftest_queue_lines '726fdb47dd0e0e31
@@ -528,9 +548,9 @@ grep -qF '"event":"control_ready"' <<<"$first" ||
 envr="${tmpdir}/envr/out/hts-events.jsonl"
 for want in '"id":"f1","cmd":"setfilters","ok":true,"result":{"queued":2,"wide":["+*/x/*"]}' \
     '"id":"f2","cmd":"setfilters","ok":true,"result":{"queued":3,"wide":["+*/y/*","+*"]}' \
-    '"id":"a1","cmd":"add_url","ok":true,"result":{"queued":2}' \
+    '"id":"a1","cmd":"add_url","ok":true,"result":{"queued":3}' \
     '"event":"applied","id":"f1","cmd":"setfilters","result":{"dropped":0,"rules":["+*/x/*","-*.gif"]}' \
-    '"event":"applied","id":"a1","cmd":"add_url","result":[{"url":"http://a.example/","status":"added"},{"url":"http://a.example/exists","status":"exists"}]' \
+    '"event":"applied","id":"a1","cmd":"add_url","result":[{"url":"http://a.example/","status":"added"},{"url":"http://a.example/exists","status":"exists"},{"url":"http://joe:***@a.example/x","status":"added"}]' \
     '"event":"applied","id":"f2","cmd":"setfilters","result":{"dropped":0,"rules":["+*/y/*","+*","-*.png"]}' \
     '"event":"applied","id":"f3","cmd":"setfilters","result":{"dropped":0,"rules":[]}' \
     '"event":"applied","id":"a2","cmd":"add_url","result":{"status":"not_applied"}'; do
@@ -542,6 +562,7 @@ for want in '"id":"f1","cmd":"setfilters","ok":true,"result":{"queued":3,"wide":
     '"event":"applied","id":"f1","cmd":"setfilters","result":{"status":"not_applied"}'; do
     grep -qF "$want" "$envx" || fail "no ${want} in: $(<"$envx")"
 done
+! grep -qF hunter2 "$envr" || fail "a login in: $(<"$envr")"
 # exactly one applied event per command
 for id in f1 a1 f2 f3 a2; do
     n=$(count_matching_lines "\"event\":\"applied\",\"id\":\"${id}\"," "$envr")

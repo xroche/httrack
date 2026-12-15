@@ -1623,7 +1623,6 @@ static hts_boolean envelope_host(httrackp *opt, const hts_control *st,
 hts_envelope hts_control_envelope(httrackp *opt, hts_link_origin origin,
                                   const char *adr, const char *fil) {
   const hts_control *const st = control_of(opt);
-  const int below_control = opt->wizard_filters + opt->user_filters;
   int verdict;
 
   if (st == NULL)
@@ -1632,15 +1631,21 @@ hts_envelope hts_control_envelope(httrackp *opt, hts_link_origin origin,
     return HTS_ENVELOPE_HOST;
   if (origin == HTS_ORIGIN_START)
     return HTS_ENVELOPE_IN;
-  /* the rules below the control layer: launch and front end rules */
   verdict = filters_match_url(*opt->filters.filters,
-                              hts_min_int(below_control, *opt->filters.filptr),
-                              adr, fil, NULL);
+                              hts_control_rules_below(opt), adr, fil, NULL);
   if (verdict == -1)
     return HTS_ENVELOPE_RULE;
   if (hts_robots_forbids(opt, adr, fil, verdict != 0, HTS_FALSE))
     return HTS_ENVELOPE_ROBOTS;
   return HTS_ENVELOPE_IN;
+}
+
+int hts_control_rules_below(const httrackp *opt) {
+  /* the launch and front end rules come first */
+  return control_of(opt) == NULL
+             ? -1
+             : hts_min_int(opt->wizard_filters + opt->user_filters,
+                           *opt->filters.filptr);
 }
 
 hts_link_origin hts_control_origin(const httrackp *opt, int ptr) {
@@ -1718,13 +1723,14 @@ static void control_applied(hts_control *st, const control_pending *p,
 static void control_applied_urls(hts_control *st, const control_pending *p,
                                  const hts_add_result *r) {
   String result = STRING_EMPTY;
+  char BIGSTK url[HTS_URLMAXSIZE * 2];
   size_t i;
 
   StringAddchar(result, '[');
   for (i = 0; p->list[i] != NULL; i++) {
     StringCat(result, i != 0 ? ",{" : "{");
     StringCat(result, "\"url\":");
-    hts_json_string(&result, p->list[i]);
+    hts_json_string(&result, url_nologin_r(HTS_BUF(url), p->list[i]));
     hts_json_field_string(&result, "status", add_result_name(r[i]));
     StringAddchar(result, '}');
   }

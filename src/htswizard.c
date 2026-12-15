@@ -610,7 +610,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
     }
   }
 
-  /* Too deep below ptr, unless a --control add, a new root at full depth */
+  /* A --control add is a new root, so the depth of ptr does not limit it. */
   if (ptr > 0 && !hts_control_in_add(opt)) {
     if ((heap_at(opt, ptr)->depth <= 0) ||
         (heap_at(opt, ptr)->depth <= 1 && !embedded_triggered)) {
@@ -1122,6 +1122,18 @@ int hts_acceptmime(httrackp * opt, int ptr,
       forbidden_url = test_url;
     }
   }
+  /* No --control rule or callback may pass a lower rule's refusal. */
+  {
+    const int below = hts_control_rules_below(opt);
+
+    if (forbidden_url != 1 && below > 0 &&
+        fa_strjoker(HTS_JOKER_MIME, _FILTERS, below, mime, NULL, NULL,
+                    &jokDepth) == -1) {
+      forbidden_url = 1;
+      mdepth = _FILTERS[jokDepth];
+      why = HTS_REFUSAL_MIME;
+    }
+  }
   /* This skips hts_link_refused(), because a probe's page can be unknown. */
   if (forbidden_url == 1)
     hts_changes_refused(opt, adr, fil, hts_refusal_name(why));
@@ -1185,6 +1197,21 @@ int hts_testlinksize(httrackp * opt, const char *adr, const char *fil, LLint siz
     jok =
         fa_strjoker_dual(HTS_JOKER_URL, *opt->filters.filters,
                          *opt->filters.filptr, lfull, l, &sz, &size_flag, NULL);
+    /* A --control rule cannot pass a size limit set below its layer. */
+    if (jok != -1 || !size_flag) {
+      const int below = hts_control_rules_below(opt);
+      LLint below_sz = size;
+      int below_flag = 0;
+
+      if (below > 0 &&
+          fa_strjoker_dual(HTS_JOKER_URL, *opt->filters.filters, below, lfull,
+                           l, &below_sz, &below_flag, NULL) == -1 &&
+          below_flag) {
+        jok = -1;
+        sz = below_sz;
+        size_flag = below_flag;
+      }
+    }
     if (jok == 1) {
       hts_log_print(opt, LOG_DEBUG,
                     "File confirmed (size test): %s%s (" LLintP ")",
