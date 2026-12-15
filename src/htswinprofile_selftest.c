@@ -449,7 +449,6 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"Iso9660=0\n", {NULL}, {"-L2"}},
       {"Iso9660=-1\n", {"-L2"}, {NULL}},
       {"Iso9660=2\n", {"-L2"}, {NULL}},
-      /* the keys an older HTTraQt wrote */
       {"ProxyPort=3128\nProxy=p\n", {"-P", "p:3128"}, {NULL}},
       {"Port=1\nProxyPort=2\nProxy=p\n", {"-P", "p:1"}, {NULL}},
       {"Debug=1\n", {"--debug-headers"}, {NULL}},
@@ -457,12 +456,13 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"ISO9660=1\n", {"-L2"}, {NULL}},
       {"Dos=0\nISO9660=1\n", {"-L2"}, {NULL}},
       {"Dos=1\nISO9660=1\n", {"-L0"}, {"-L2"}},
-      /* a half-filled pair is no pair */
       {"MIMEDefsExt1=php\n", {NULL}, {"--assume"}},
       {"MIMEDefsMime1=text/html\n", {NULL}, {"--assume"}},
       {"MIMEDefsExt1=php\nMIMEDefsMime1= \n", {NULL}, {"--assume"}},
-      /* a number past the engine's cap is read as the cap */
       {"MaxRate=99999999999\n", {"-A2147483647"}, {NULL}},
+      {"MaxConn=1000000000000000000000000000000000000000\n",
+       {"-%c340282346638528859811704183484516925440"},
+       {NULL}},
       {"Depth=99999999999\n", {"-r2147483646"}, {NULL}},
       {"MaxAll=99999999999999999999\n", {"-M9223372036854775807"}, {NULL}},
       {"MIMEDefsExt1= php\nMIMEDefsMime1=text/html \n",
@@ -562,12 +562,9 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
 
   /* Each must give the empty profile's words: the value is no number. */
   static const char *const not_numbers[] = {
-      "MaxConn=1.5e", "MaxConn=5.",
-      "MaxConn=.5",   "MaxConn=1000000000000000000000000000000000000000",
-      "Depth=-1",     "Depth=+1",
-      "Depth=0x5",    "MaxOther=1,2",
-      "Sockets=4 #P", "Depth=1%%H",
-      "Retry=2 -#Z",
+      "MaxConn=1.5e", "MaxConn=5.",  "MaxConn=.5",   "Depth=-1",
+      "Depth=+1",     "Depth=0x5",   "MaxOther=1,2", "Sockets=4 #P",
+      "Depth=1%%H",   "Retry=2 -#Z",
   };
   static const char *const glued[] = {
       "Depth",    "ExtDepth", "MaxAll",  "MaxWait", "MaxHtml",
@@ -623,7 +620,6 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
   int n = -1;
 
   assertf(hts_winprofile_argv(NULL, 0, &n) == NULL && n == -1);
-  /* a proxy the engine refuses fails the call rather than going direct */
   for (i = 0; i < sizeof(bad_proxy) / sizeof(bad_proxy[0]); i++)
     if (hts_winprofile_argv(bad_proxy[i], strlen(bad_proxy[i]), NULL) != NULL) {
       fprintf(stderr, "winprofile-hostile: %s was taken\n", bad_proxy[i]);
@@ -664,7 +660,7 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
             !wp_has(words, "--do-not-recatch"));
     hts_winprofile_argv_free(words);
   }
-  /* A value past the engine's cap is dropped, and a CR is no line end. */
+  /* A UserID too long for -F is dropped, and a CR is no line end. */
   big = (char *) malloct(70000);
   assertf(big != NULL);
   memset(big, 'a', 70000);

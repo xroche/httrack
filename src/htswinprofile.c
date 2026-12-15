@@ -49,6 +49,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsurlport.h"
 #include "winprofile-keys.h"
 
+#include <float.h>
 #include <limits.h>
 #include <stdint.h>
 #include <string.h>
@@ -344,14 +345,14 @@ static const struct {
 
 #define WP_GLUE_COUNT ((int) (sizeof(wp_glue) / sizeof(wp_glue[0])))
 
-/* Append V to OUT when it is digits, capped at MAX, or a RATE the engine
-   reads. */
+/* Append V to OUT when it is digits, capped at MAX, or a RATE, capped at the
+   engine's FLT_MAX. */
 static hts_boolean wp_glue_number(hts_span v, LLint max, hts_boolean rate,
                                   String *out) {
   hts_span whole = v, frac = hts_span_of("");
   const hts_boolean dot = rate && hts_span_split(v, '.', &whole, &frac);
   const size_t start = StringLength(*out);
-  char num[32];
+  char num[64];
   double r;
   LLint n;
 
@@ -359,7 +360,6 @@ static hts_boolean wp_glue_number(hts_span v, LLint max, hts_boolean rate,
       !hts_span_is_digits(whole))
     return HTS_FALSE;
   if (!rate) {
-    /* past MAX, the default would be a lower limit than the one typed */
     if (!hts_span_parse_llint(whole, 0, max, &n))
       n = max;
     hts_buf_printf_clip(HTS_BUF(num), LLintP, n);
@@ -373,9 +373,15 @@ static hts_boolean wp_glue_number(hts_span v, LLint max, hts_boolean rate,
     StringAddchar(*out, '.');
     StringCatSpan(out, frac);
   }
-  return optrate_read(StringBuff(*out) + start, &r) ==
-             (size_t) StringLength(*out) - start &&
-         r >= 0;
+  if (optrate_read(StringBuff(*out) + start, &r) !=
+          (size_t) StringLength(*out) - start ||
+      r < 0) {
+    /* digits the engine refuses can only be past FLT_MAX */
+    StringSetLength(*out, (int) start);
+    hts_buf_printf_clip(HTS_BUF(num), "%.0f", (double) FLT_MAX);
+    StringCat(*out, num);
+  }
+  return HTS_TRUE;
 }
 
 /* Push row G's flag glued to its key's value, read as a number. */
@@ -648,7 +654,6 @@ static void wp_proxy(wp_ctx *c) {
     StringCat(w, StringBuff(host));
     StringCat(w, ":");
     StringCat(w, StringBuff(port) != NULL ? StringBuff(port) : "");
-    /* dropping it would connect directly */
     if (!wp_pair(c, "-P", StringBuff(w), HTS_CDLMAXSIZE))
       c->failed = HTS_TRUE;
   }

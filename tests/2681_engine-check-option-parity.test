@@ -61,6 +61,7 @@ same BAD_VALUE '--headers='
 # A blank around a proxy goes, one inside its host or port is refused.
 same OK '--proxy=" proxy.example.com:8080 "'
 same OK '--proxy="user:a b@proxy.example.com:8080"'
+same OK '--proxy="u:p@ss w@h:1"'
 same BAD_VALUE '--proxy="proxy.example.com :8080"'
 same BAD_VALUE '--proxy="a b:8080"'
 same BAD_VALUE '--proxy="proxy.example.com: 8080"'

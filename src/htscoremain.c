@@ -855,7 +855,7 @@ HTSEXT_API hts_live_result hts_set_live_option(httrackp *opt, const char *arg) {
       val++;
   } else if (argbuf[0][strlen(name)] != '\0')
     return HTS_LIVE_BAD_VALUE;
-  /* as the command line cleans the word, so CR and LF start no header */
+  /* CR and LF become spaces, as on the command line */
   if (row->kind == LIVE_STRING)
     cmdl_clean_word(val);
   if (!live_read(row->kind, val, &v))
@@ -1071,14 +1071,12 @@ static hts_boolean cmdl_value_fits(httrackp *opt, const char *name,
   return why == NULL;
 }
 
-/* Is VAL a -P value with no blank inside its host and port? The blanks around
-   it are ignored, and a password may hold one. */
+/* Does VAL hold no blank inside its host or port? Blanks around VAL and in the
+   password are allowed. */
 static hts_boolean cmdl_proxy_ok(const char *val) {
   const hts_span v = hts_span_trim(hts_span_of(val), " ", " ");
   const char *const at = strrchr(val, '@');
-  const hts_span host = at != NULL && at < v.p + v.len
-                            ? hts_span_between(at + 1, v.p + v.len)
-                            : v;
+  const hts_span host = at != NULL ? hts_span_between(at + 1, v.p + v.len) : v;
 
   return hts_span_find(host, ' ') == host.len;
 }
@@ -3661,7 +3659,6 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             } else {
               char BIGSTK pname[HTS_URLMAXSIZE * 2];
 
-              /* a host with a blank would fail, so refuse it */
               if (!cmdl_proxy_ok(argv[na])) {
                 cmdl_panic_value(
                     opt, "Invalid proxy: blank in its host or port", argv[na]);

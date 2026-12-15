@@ -83,6 +83,10 @@ p 'http://host:99999999999999' 'name=http://host port=8080 host=host kind=http'
 # this one wraps to a plausible 80, which only rejecting the overflow catches
 p 'http://host:4294967376' 'name=http://host port=8080 host=host kind=http'
 p 'http://host:999999999999999999999999999999' 'name=http://host port=8080 host=host kind=http'
+# leading zeros never make a port too long
+p 'h:00000080' 'name=h port=80 host=h kind=http'
+p 'h:00000000000000000000000000000080' 'name=h port=80 host=h kind=http'
+p 'h:+80' 'name=h port=8080 host=h kind=http'
 p 'http://host:0' 'name=http://host port=8080 host=host kind=http'
 p 'http://host:-1' 'name=http://host port=8080 host=host kind=http'
 p 'http://host:80x' 'name=http://host port=8080 host=host kind=http'
