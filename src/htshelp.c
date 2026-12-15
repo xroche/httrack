@@ -582,7 +582,8 @@ void help(const char *app, int more) {
           "don't parse .js |8 don't be aggressive)");
   infomsg("  sN follow robots.txt and meta robots tags (0=never,1=sometimes,* "
           "2=always, 3=always (even strict rules)); a link to a new host "
-          "waits for its robots.txt, up to one -T per page");
+          "waits for its robots.txt, up to one -T per page plus 1s per host, "
+          "then is followed anyway");
   infomsg
     (" %h  force HTTP/1.0 requests (reduce update features, only for old servers or proxies)");
   infomsg

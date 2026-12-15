@@ -953,7 +953,8 @@ aggressive) (--parse-java[=N])</p></td></tr>
 <p>follow robots.txt and meta robots tags
 (0=never,1=sometimes,* 2=always, 3=always (even strict
 rules)); a link to a new host waits for its robots.txt, up
-to one -T per page (--robots[=N])</p></td></tr>
+to one -T per page plus 1s per host, then is followed anyway
+(--robots[=N])</p></td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
 <td width="4%">
