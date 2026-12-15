@@ -3750,9 +3750,13 @@ static void robots_txt_fetch_now(httrackp *opt, struct_back *sback,
   while (back_in_flight(&back[b])) {
     back_wait(sback, opt, cache, 0);
     (void) !hts_poll_abort_request(opt); /* hts_run_is_ending() acts on it */
-    if (!hts_loop_tick(sback, opt, b, ptr) || opt->state._hts_cancel ||
-        !back_checkmirror(opt) || hts_run_is_ending(opt) ||
-        !hts_mono_before(hts_mono_now(), deadline))
+    if (!hts_loop_tick(sback, opt, b, ptr)) {
+      hts_log_print(opt, LOG_ERROR, "Exit requested by shell or user");
+      /* a fault's -1 must survive the quit */
+      (void) hts_cas_int(&opt->state.exit_xh, 0, 1);
+    }
+    if (opt->state._hts_cancel || !back_checkmirror(opt) ||
+        hts_run_is_ending(opt) || !hts_mono_before(hts_mono_now(), deadline))
       break;
   }
   back_set_unlocked(sback, b);
@@ -3831,6 +3835,9 @@ hts_boolean hts_robots_refuse_unread(httrackp *opt, struct_back *sback,
                           NULL);
   if (!hts_robots_forbids(opt, adr, fil, jok != 0 ? HTS_TRUE : HTS_FALSE,
                           jok == -1 ? HTS_TRUE : HTS_FALSE))
+    return HTS_FALSE;
+  /* check_link overrides robots.txt here as it does in hts_acceptlink */
+  if (RUN_CALLBACK3(opt, check_link, adr, fil, 1) == 0)
     return HTS_FALSE;
   hts_log_print(opt, LOG_DEBUG, "(robots.txt) forbidden link: %s%s",
                 adr_nologin(opt, adr), fil);

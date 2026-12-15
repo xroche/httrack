@@ -1,5 +1,5 @@
 #!/bin/bash
-# SIGTERM and ^C must end a parse that waits for a new host's robots.txt.
+# SIGTERM, ^C and the abort lock file must end a parse that waits for a new host's robots.txt.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -27,7 +27,7 @@ printf '<html><body>p</body></html>\n' >"${doc}/p.html"
 printf '<html><body><a href="/hops/away.php">h</a></body></html>\n' >"${doc}/hop.html"
 local_server_start --env "HOPS_AWAY_PORT=${hangport}" --root "$doc"
 
-# stop_during_wait SIGNAL [PAGE [ARGS...]]: SIGNAL must end the robots.txt wait at once.
+# stop_during_wait SIGNAL [PAGE [ARGS...]]: SIGNAL, or ABORT for the abort lock file, must end the robots.txt wait at once.
 stop_during_wait() {
     local sig=$1 page=${2:-index.html}
     shift
@@ -42,20 +42,28 @@ stop_during_wait() {
     sleep 5
     kill -0 "$crawlpid" 2>/dev/null ||
         fail "the crawl ended without waiting: $(<"${tmpdir}/log-$sig")"
+    what=SIG$sig
+    test "$sig" != ABORT || what="the abort lock file"
     started=$SECONDS
-    kill "-$sig" "$crawlpid"
+    if test "$sig" = ABORT; then
+        : >"${tmpdir}/out-${sig}${page}/hts-abort.lock"
+    else
+        kill "-$sig" "$crawlpid"
+    fi
     rc=0
     wait_bounded "$crawlpid" 30 || rc=$?
     crawlpid=
-    test "$rc" -ne 124 || fail "the crawl outlived SIG$sig by 30s"
+    test "$rc" -ne 124 || fail "the crawl outlived ${what} by 30s"
     took=$((SECONDS - started))
-    test "$took" -le 5 || fail "the crawl took ${took}s to exit after SIG$sig"
-    ok "SIG$sig ended the robots.txt wait in ${took}s"
+    test "$took" -le 5 || fail "the crawl took ${took}s to exit after ${what}"
+    ok "${what} ended the robots.txt wait in ${took}s"
 }
 
 stop_during_wait TERM
 # ^C lets transfers in flight finish, so the robots.txt one must not be.
 stop_during_wait INT
+# WinHTTrack and WebHTTrack stop a crawl with this lock file.
+stop_during_wait ABORT
 
 # A redirect hop that waits for the target's robots.txt must not probe it on TERM.
 stop_during_wait TERM hop.html -%N0
