@@ -1205,8 +1205,7 @@ int hts_testlinksize(httrackp * opt, const char *adr, const char *fil, LLint siz
 
       if (below > 0 &&
           fa_strjoker_dual(HTS_JOKER_URL, *opt->filters.filters, below, lfull,
-                           l, &below_sz, &below_flag, NULL) == -1 &&
-          below_flag) {
+                           l, &below_sz, &below_flag, NULL) == -1) {
         jok = -1;
         sz = below_sz;
         size_flag = below_flag;
