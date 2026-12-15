@@ -813,6 +813,23 @@ const char *hts_control_file_why(hts_control_file_status status) {
   return file_why[status];
 }
 
+/* Does the folder of the file path exist? A bare name is in the current one. */
+static hts_boolean control_folder_exists(const char *path) {
+  String local = STRING_EMPTY;
+  hts_boolean exists;
+
+#ifdef _WIN32
+  if (strpbrk(path, "/\\") == NULL)
+#else
+  if (strchr(path, '/') == NULL)
+#endif
+    StringCopy(local, "./");
+  StringCat(local, path);
+  exists = dir_exists(StringBuff(local));
+  StringFree(local);
+  return exists;
+}
+
 hts_control_file_status hts_control_file_prepare(const char *path,
                                                  hts_boolean start,
                                                  hts_control_meta *made) {
@@ -828,7 +845,7 @@ hts_control_file_status hts_control_file_prepare(const char *path,
     memset(made, 0, sizeof(*made));
   if (fd == -1) {
     /* the start creates a missing file in a folder that exists */
-    if (!start && errno == ENOENT && dir_exists(path))
+    if (!start && errno == ENOENT && control_folder_exists(path))
       return HTS_CONTROL_FILE_OK;
     return errno == EINVAL ? HTS_CONTROL_FILE_NOT_PLAIN
                            : HTS_CONTROL_FILE_UNUSABLE;

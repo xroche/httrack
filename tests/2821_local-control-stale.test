@@ -205,6 +205,14 @@ if test "$rc" = 0 || test "$rc" = 124; then
     fail "relative WARC folder: accepted, exit ${rc}: ${msg}"
 fi
 assert_match "$inside" "$msg" "relative WARC folder"
+# A bare name is a file in the current folder: it passes the file checks.
+mkdir "${tmpdir}/bare"
+rc=0
+msg=$(cd "${tmpdir}/bare" && run_with_timeout --stdin closed 30 "$httrack_bin" \
+    --control ctl.jsonl -O "$(nativepath "${tmpdir}/nolog")" \
+    "${BASEURL}/latency/index.html" 2>&1) || rc=$?
+assert_match 'Unable to create log file' "$msg" "bare name, exit ${rc}"
+test ! -e "${tmpdir}/bare/ctl.jsonl" || fail "a refused run kept bare/ctl.jsonl"
 
 # A file a refused run made is removed, here when the log cannot be opened.
 OUT=$(nativepath "${tmpdir}/nolog") refused 'Unable to create log file' \
