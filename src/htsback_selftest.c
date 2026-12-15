@@ -2482,7 +2482,7 @@ static int st_probewait(httrackp *opt, int argc, char **argv) {
   struct_back *sback = NULL;
   hash_struct hash;
   cache_back cache;
-  char **filters;
+  char **filters = NULL;
   int filptr = 0;
   hts_boolean queued = HTS_FALSE;
   hts_boolean waited;

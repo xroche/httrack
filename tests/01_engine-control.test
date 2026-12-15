@@ -372,12 +372,11 @@ ok' control-hosts 'a.com,B.com:8080' 'localhost' '[::1]:80' ' a , ,b ' a/b \
 # The envelope is the start hosts, widened by the travel mode, or the hosts of
 # --control-hosts. Launch rules and robots.txt hold against any later rule, and
 # a seed: is a start URL's redirect, which joins the envelope.
-mkdir -p "${tmpdir}"/env{a,d,e,h,r,s,l,w,g,x,m}/out
+mkdir -p "${tmpdir}"/env{a,d,e,h,r,s,l,w,g,x,m,t}/out
 selftest_queue_lines 'started events=1 paused=1 idle=600
 http://Example.COM:80/ in
-https://xn--bcher-kva.example/ in
+http://xn--bcher-kva.example/ in
 http://example.com/a in
-https://example.com/a in
 http://example.com:8080/a host
 http://www.example.com/a host
 http://EXAMPLE.com./b in
@@ -391,8 +390,8 @@ http://other.example/x host
 http://example.com/private/a robots
 http://example.com/private/a robots
 http://example.com/private/a in' control-channel "${tmpdir}/enva" start \
-    seed:http://Example.COM:80/ seed:https://xn--bcher-kva.example/ \
-    link:http://example.com/a link:https://example.com/a \
+    seed:http://Example.COM:80/ seed:http://xn--bcher-kva.example/ \
+    link:http://example.com/a \
     link:http://example.com:8080/a link:http://www.example.com/a \
     link:http://EXAMPLE.com./b link:http://bücher.example/ \
     link:http://other.example/ rule:-*/no/* link:http://example.com/no/x \
@@ -402,6 +401,16 @@ http://example.com/private/a in' control-channel "${tmpdir}/enva" start \
     link:http://example.com/private/a robots:1 \
     link:http://example.com/private/a rule:+*/private/* \
     link:http://example.com/private/a
+# The scheme does not count: an https start URL or link joins its host.
+if test "${HTTPS_SUPPORT:-yes}" != "no"; then
+    selftest_queue_lines 'started events=1 paused=1 idle=600
+http://example.com/ in
+https://xn--bcher-kva.example/ in
+https://example.com/a in
+http://bücher.example/ in' control-channel "${tmpdir}/envt" start \
+        seed:http://example.com/ seed:https://xn--bcher-kva.example/ \
+        link:https://example.com/a link:http://bücher.example/
+fi
 selftest_queue_lines 'started events=1 paused=1 idle=600
 http://127.0.0.1:8080/ in
 http://127.0.0.1:8080/a in
