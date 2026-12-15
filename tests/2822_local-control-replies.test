@@ -1,0 +1,97 @@
+#!/bin/bash
+#
+# --control: every command gets one reply, in file order, carrying its id, or
+# a null id when none could be read, and the events seq only grows. A rewrite
+# that keeps the size and the mtime still runs. A file over
+# 1 MiB or unreadable is reported, and --control-idle spares a running crawl.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_control.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    set +e
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start
+require_httrack
+
+ctl="${tmpdir}/ctl.jsonl"
+out="${tmpdir}/out"
+# -c1 runs the 24 pages for 6s, past the 4s idle limit.
+control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=4 \
+    "${BASEURL}/latency/index.html"
+
+# An unreadable file is logged once, however many polls fail.
+if ! target_is_windows && test "$(id -u)" != 0; then
+    chmod 000 "$ctl"
+    sleep 1
+    chmod 600 "$ctl"
+    test "$(count_matching_lines 'control: could not read' "${out}/hts-log.txt")" = 1 ||
+        fail "not one read error: $(<"${out}/hts-log.txt")"
+fi
+
+# A command written over the last with the same size and mtime, as cp -p
+# makes, still runs.
+for id in m1 m2; do
+    printf '%s\n' "{\"v\":1,\"id\":\"${id}\",\"cmd\":\"status\"}" >"$ctl"
+    touch -t 200101010000 "$ctl"
+    control_await "\"${id}\""
+done
+: >"$ctl"
+
+# A file over 1 MiB is reported, and none of its commands runs. The stop comes
+# after 1 MiB, so no read of a partly written file can run it either.
+control_send "$ctl" '{"v":1,"id":0,"cmd":"status"}'
+control_await 0
+{
+    repeat_chars $((1024 * 1024)) x
+    printf '\n%s\n' '{"v":1,"id":"b","cmd":"stop"}'
+} >>"$ctl"
+wait_until_still_running "grep -qF '\"event\":\"control_error\",\"code\":\"too_big\",\"max_bytes\":1048576}' '$CONTROL_EVENTS'" \
+    "no too_big event" "$crawlpid"
+: >"$ctl"
+
+# One write, so one poll reads every line.
+{
+    printf '%s\n' '{"v":1,"id":1,"cmd":"status"}' 'not json' \
+        '{"v":1,"id":"3","cmd":"add_url","urls":["/x"]}'
+    printf '{"v":1,"id":"long","cmd":"status","pad":"%s"}\n' \
+        "$(repeat_chars 65536 x)"
+    printf '%s\n' '{"v":1,"id":"p4","cmd":"pause","x":1}' \
+        '{"v":1,"id":5,"cmd":"resume"}'
+} >>"$ctl"
+control_await 5
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
+
+got=$(sed -n 's/.*"event":"reply","id":\([^,]*\),.*"code":"\([a-z_]*\)".*/\1 \2/p
+s/.*"event":"reply","id":\([^,]*\),.*"ok":true.*/\1 ok/p' "$CONTROL_EVENTS")
+assert_eq '"m1" ok
+"m2" ok
+0 ok
+1 ok
+null bad_json
+"3" unknown_cmd
+null too_long
+"p4" bad_request
+5 ok' "$got" replies
+
+seqs=$(sed -n 's/^{"v":1,"seq":\([0-9]*\),.*/\1/p' "$CONTROL_EVENTS")
+test "$(sort -n <<<"$seqs" | uniq)" = "$seqs" || fail "seq does not grow: ${seqs}"
+test "$(lines_of "$CONTROL_EVENTS")" = "$(wc -l <<<"$seqs" | tr -d ' ')" ||
+    fail "a line without seq: $(<"$CONTROL_EVENTS")"
+! grep -qF '"id":"b"' "$CONTROL_EVENTS" || fail "a line of the big file ran: $(<"$CONTROL_EVENTS")"
+grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
+    fail "the run did not complete: $(<"${out}/hts-run.json")"
+! grep -q '"event":"control_idle"' "$CONTROL_EVENTS" ||
+    fail "the idle stop fired on a running crawl: $(<"$CONTROL_EVENTS")"
+ok "one reply per command, in order, with its id"

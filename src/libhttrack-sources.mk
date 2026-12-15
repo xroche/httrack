@@ -15,6 +15,7 @@ LIBHTTRACK_SOURCES = \
 	htscmdline.c \
 	htscodec.c \
 	htsconcat.c \
+	htscontrol.c \
 	htscookiefile.c \
 	htscore.c \
 	htscoremain.c \
@@ -78,6 +79,7 @@ LIBHTTRACK_SELFTEST_SOURCES = \
 	htscharset_selftest.c \
 	htsckd_selftest.c \
 	htscmdline_selftest.c \
+	htscontrol_selftest.c \
 	htscookie_selftest.c \
 	htsdns_selftest.c \
 	htsevents_selftest.c \

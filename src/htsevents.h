@@ -120,6 +120,11 @@ void hts_link_refused(httrackp *opt, int found_on, const char *adr,
 void hts_events_refused_text(httrackp *opt, int found_on, hts_span link,
                              hts_refusal why);
 
+/* Write a line of event whose other fields are fields, a JSON fragment that
+   starts with ',', or empty. Does nothing without --events. Crawl thread
+   only. */
+void hts_events_line(httrackp *opt, const char *event, const String *fields);
+
 /* Every refusal this run counted, or -1 without --events. */
 HTS_CHECK_RESULT LLint hts_events_refusals(const httrackp *opt);
 

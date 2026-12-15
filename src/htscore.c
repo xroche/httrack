@@ -43,6 +43,7 @@ Please visit our Website: http://www.httrack.com
 #include "htswarc.h"
 #include "htschanges.h"
 #include "htsmanifest.h"
+#include "htscontrol.h"
 #include "htsevents.h"
 #include "htsrun.h"
 #include "htssinglefile.h"
@@ -2242,6 +2243,10 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   }
   mirror_run_begin(opt);
   run_begun = HTS_TRUE;
+  if (!hts_control_start(opt)) {
+    retcode = -1;
+    goto cleanup;
+  }
   // ------------------------------------------------------------
 
   const htsmoduleStruct str_base = {.addLink = htsAddLink,
@@ -2641,6 +2646,8 @@ cleanup:
                                .completed = completed,
                                .lost = lost};
   mirror_run_end(opt, run_begun, &run_end);
+  /* after the run record, which --events gates, since it turns that back off */
+  hts_control_end(opt);
   hts_sitemap_free(opt);
   url_savename_refnames_free(opt);
   hts_security_caps_flush(opt); /* the log closes after we return */
@@ -3646,6 +3653,9 @@ int back_pluggable_sockets_strict(struct_back *sback, httrackp *opt) {
    the hts_get_transfers() and hts_get_stats_copy() copies, and run the loop
    callback for slot b (-1 = none). HTS_FALSE = the callback asked to abort. */
 hts_boolean hts_loop_tick(struct_back *sback, httrackp *opt, int b, int ptr) {
+  /* here, so a command is read wherever a pause parks the crawl */
+  hts_control_tick(opt, hts_max_int(0, opt->lien_tot - (ptr + 1)),
+                   back_nsoc(sback));
   /* here, so a cancel also lands while the crawl waits for a socket (#2630) */
   back_apply_cancels(opt, sback);
   hts_security_caps_flush(opt);

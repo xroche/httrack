@@ -29,6 +29,7 @@
 	<ul>
 		<li><a href="#manifest">The manifest: hts-manifest.jsonl</a></li>
 		<li><a href="#events">The events: hts-events.jsonl</a></li>
+		<li><a href="#control">The control file: --control</a></li>
 		<li><a href="#run">The run record: hts-run.json</a></li>
 		<li><a href="#example">Example</a></li>
 	</ul>
@@ -160,7 +161,10 @@ is fetched again on resume.</li>
 <p>With <tt>--events</tt> (<tt>-@E</tt>), HTTrack writes one line the first time
 it refuses a URL, and a summary line when the crawl ends. Each line has a
 <tt>seq</tt>, which counts the lines of the file from 1, and an
-<tt>event</tt>, which is <tt>refused</tt> or <tt>summary</tt>.</p>
+<tt>event</tt>, which is <tt>refused</tt> or <tt>summary</tt>. With
+<tt>--control</tt>, it can also be <tt>control_ready</tt>, <tt>reply</tt>,
+<tt>control_error</tt> or <tt>control_idle</tt>, which
+<a href="#control">the control file</a> describes.</p>
 
 <p>A refusal is a decision about one link where it was found. The same URL can
 still be mirrored when another page links to it, for example from a shallower
@@ -222,6 +226,117 @@ Each has its <tt>count</tt> and its <tt>reasons</tt>, which splits that
 count by reason. The <tt>refused</tt>
 line of a URL names only the reason of its first refusal.</li>
 </ul>
+
+<h2 id="control">The control file: --control</h2>
+
+<p>With <tt>--control FILE</tt> (<tt>-@C</tt>), a program can pause, resume,
+stop or query the crawl. It writes one JSON command per line to FILE, and
+HTTrack answers each one in <tt>hts-events.jsonl</tt>. So <tt>--control</tt>
+turns on <tt>--events</tt>.</p>
+
+<p>FILE must be outside every folder the crawl writes. These are the
+<tt>-O</tt> mirror and log folders, and the folders that links right inside
+them lead to. They also include the folders of a <tt>--warc-file</tt> path
+and of the <tt>--cookies-file</tt> jar, and with <tt>-%i</tt> the folder
+above the mirror. Without <tt>-O</tt>, the mirror is the current folder, so
+put FILE elsewhere. HTTrack compares the
+folders themselves, so a link or a name in another case still counts. Windows
+is the exception: there HTTrack compares the names, and does not follow
+links. FILE must not be the <tt>--cookies-file</tt> jar,
+<tt>hts-debug.txt</tt> or an <tt>hts-post</tt> file. Nor must a link right
+inside an <tt>-O</tt> folder lead to FILE.</p>
+
+<p>HTTrack does not check the links deeper in the mirror, so none of them
+must lead to the folder of FILE. On Linux, the default sandbox lets the crawl
+only read FILE, so a write through such a link fails. But under
+<tt>/tmp</tt>, which every crawl may write, the sandbox does not block it.
+Without the sandbox (<tt>-@s0</tt>), and on macOS and Windows, nothing blocks
+it.</p>
+
+<p>FILE must also be a plain file with one name. HTTrack refuses to run when
+it is a link, a FIFO or a folder, or has a second hard link. It also refuses a
+FILE that holds something other than commands: each line that is not blank
+must be a valid command. So a wrong name never empties a page, a log or a
+cache. A run refused before it starts leaves FILE as it was, and removes a
+FILE it created. A run that fails later, for example because the log cannot
+be created, has already emptied a FILE of commands.</p>
+
+<p>The crawl starts paused. Before the sandbox applies, HTTrack creates or
+empties FILE, so a command left by an earlier run never acts. Then it writes a
+<tt>control_ready</tt> line. Wait for that line before you write.</p>
+
+<p>HTTrack checks FILE about every 100 ms. It reads all of FILE again when FILE
+changed, and at least once a second. Then it runs each complete line whose
+<tt>id</tt> it has not seen in this run. A line ends with a newline, so a line
+still being written waits. You can append each command, or overwrite FILE with
+one command at a time. Then wait for each reply before you write the next
+command, because a command overwritten before HTTrack reads it never runs.
+Blank lines are skipped. A line over 65,536 bytes is answered
+<tt>too_long</tt>.</p>
+
+<p>Each <tt>id</tt> runs once in a run. Emptying FILE does not reset the ids,
+and HTTrack keeps every <tt>id</tt> of the run in memory. A line that gets an
+error has used its <tt>id</tt> too, so send the corrected command with a new
+<tt>id</tt>.</p>
+
+<p>When FILE is over 1 MiB, HTTrack writes one <tt>control_error</tt> line with
+the <tt>code</tt> <tt>too_big</tt>. No command runs until FILE is smaller, so
+empty it.</p>
+
+<p>A command is an object such as
+<tt>{"v":1,"id":"p1","cmd":"pause"}</tt>. <tt>v</tt> is 1. <tt>id</tt> is
+required. It is an integer or a string of at most 64 bytes, and the reply
+carries it. The JSON is
+strict: no <tt>null</tt>, no nested object, integers only, at most 16 fields,
+and strings of at most 4,096 bytes. The commands:</p>
+<ul>
+<li><tt>pause</tt>: hold every new request. The transfers in progress
+end.</li>
+<li><tt>resume</tt>: end the pause.</li>
+<li><tt>stop</tt>: let the transfers in progress end, then stop. A second
+<tt>stop</tt> cuts them. With <tt>"keep_resume":true</tt>, the crawl stops now
+and keeps its cache, so <tt>--continue</tt> can resume it.</li>
+<li><tt>status</tt>: report <tt>paused</tt>, <tt>files</tt>, <tt>bytes</tt>,
+<tt>queued</tt>, <tt>in_flight</tt> and <tt>elapsed_s</tt>. With a cap, it
+also reports <tt>max_bytes</tt> and <tt>bytes_left</tt> (<tt>-M</tt>),
+<tt>max_seconds</tt> and <tt>seconds_left</tt> (<tt>-E</tt>), or
+<tt>max_links</tt> and <tt>links_left</tt> (<tt>-#L</tt>). <tt>paused</tt>
+reports only a pause from <tt>--control</tt> or the front end, not one from
+<tt>hts-stop.lock</tt>.</li>
+</ul>
+
+<p>Each command gets one <tt>reply</tt> line, in file order, with its
+<tt>id</tt> and <tt>cmd</tt>. Then comes <tt>"ok":true</tt> and a
+<tt>result</tt>, or <tt>"ok":false</tt> and an <tt>error</tt> with a
+<tt>code</tt> and a <tt>message</tt>. A line whose <tt>id</tt> cannot be read
+gets one reply with a <tt>null</tt> <tt>id</tt>. The same line again gets
+none, so send a new line with an <tt>id</tt>.
+A <tt>too_long</tt> reply always has a <tt>null</tt> <tt>id</tt>. The
+codes are:</p>
+<ul>
+<li><tt>bad_json</tt>: the line is not strict JSON.</li>
+<li><tt>too_long</tt>: the line is over 65,536 bytes.</li>
+<li><tt>bad_request</tt>: <tt>v</tt>, <tt>id</tt> or <tt>cmd</tt> is missing
+or wrong, or a field is unknown.</li>
+<li><tt>unknown_cmd</tt>: no such command.</li>
+<li><tt>bad_arg</tt>: a field has the wrong type.</li>
+<li><tt>ending</tt>: a pause or a resume came after a stop.</li>
+</ul>
+
+<p>A paused crawl that gets no command for <tt>--control-idle</tt> seconds
+stops as <tt>keep_resume</tt> does, after a <tt>control_idle</tt> line. The
+default is 600 seconds (<tt>-@I</tt>), and 0 turns the stop off. The time
+counts from the last command or from the start of the pause, whichever is
+later. A crawl stopped before any file came in is <tt>failed</tt>, with the
+reason <tt>stopped</tt>.
+<tt>--continue</tt> and <tt>--update</tt> do not replay <tt>--control</tt> or
+<tt>--control-idle</tt>, so they run unattended.</p>
+
+<pre>
+{"v":1,"seq":1,"event":"control_ready","paused":true}
+{"v":1,"seq":2,"event":"reply","id":"s","cmd":"status","ok":true,"result":{"paused":true,"files":0,"bytes":0,"queued":0,"in_flight":0,"elapsed_s":1}}
+{"v":1,"seq":3,"event":"reply","id":2,"cmd":"stop","ok":false,"error":{"code":"bad_arg","message":"keep_resume must be true or false"}}
+</pre>
 
 <h2 id="run">The run record: hts-run.json</h2>
 

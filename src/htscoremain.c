@@ -44,6 +44,7 @@ Please visit our Website: http://www.httrack.com
 #include "htswarc.h"
 #include "htschanges.h"
 #include "htsrun.h"
+#include "htscontrol.h"
 #include "htsbauth.h"
 #include "htswrap.h"
 #include "htsmodules.h"
@@ -183,22 +184,6 @@ const char *hts_self_path(hts_buf dst) {
   return NULL;
 }
 
-/* Directory part of path, trailing '/' kept, or NULL when it carries none: a
-   bare name came from a PATH lookup and locates nothing. */
-static const char *dirname_of(hts_buf dst, const char *path) {
-  char catbuff[CATBUFF_SIZE];
-  const char *slashed, *sep;
-  size_t len;
-
-  if (path == NULL)
-    return NULL;
-  slashed = fslash(HTS_BUF(catbuff), path);
-  if ((sep = strrchr(slashed, '/')) == NULL)
-    return NULL;
-  len = (size_t) (sep - slashed) + 1;
-  return hts_buf_put_span(dst, hts_span_at(slashed, len)) ? dst.p : NULL;
-}
-
 /* Grants path, the current folder when empty. HTS_FALSE leaves why in msg. */
 static hts_boolean sandbox_grant(hts_sandbox_policy *p, const char *path,
                                  hts_sandbox_access access, hts_buf msg) {
@@ -211,45 +196,43 @@ static hts_boolean sandbox_grant(hts_sandbox_policy *p, const char *path,
   return HTS_FALSE;
 }
 
-/* Grants the folder holding file, if an option names one. */
-static hts_boolean sandbox_grant_dir_of(hts_sandbox_policy *p, const char *file,
-                                        hts_sandbox_access access,
-                                        hts_buf msg) {
-  char BIGSTK dir[HTS_URLMAXSIZE * 2];
-
-  if (file[0] == '\0')
-    return HTS_TRUE;
-  if (dirname_of(HTS_BUF(dir), file) == NULL)
-    dir[0] = '\0';
-  return sandbox_grant(p, dir, access, msg);
+#ifndef _WIN32
+static void sandbox_grant_link(void *arg, const char *path,
+                               const struct stat *target) {
+  if (target != NULL && S_ISDIR(target->st_mode))
+    (void) !hts_sandbox_allow((hts_sandbox_policy *) arg, path,
+                              HTS_SANDBOX_WRITE);
 }
+#endif
 
 /* Grants the folders that symbolic links right inside folder point to, so a
    host folder moved to another disk stays writable. A target that is the
    root or holds the home folder is left out, so saving through it fails. */
-static void sandbox_grant_links(hts_sandbox_policy *p, const char *folder) {
+static hts_boolean sandbox_grant_links(void *arg, const char *folder,
+                                       hts_boolean links) {
 #ifndef _WIN32
-  const char *const base = folder[0] != '\0' ? folder : ".";
-  DIR *const dir = opendir(base);
-  const struct dirent *e;
-
-  if (dir == NULL)
-    return;
-  while ((e = readdir(dir)) != NULL) {
-    char BIGSTK path[HTS_URLMAXSIZE * 2];
-    struct stat st;
-
-    if (strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0 &&
-        hts_path_join(HTS_BUF(path), base, e->d_name) &&
-        lstat(path, &st) == 0 && S_ISLNK(st.st_mode) && stat(path, &st) == 0 &&
-        S_ISDIR(st.st_mode))
-      (void) !hts_sandbox_allow(p, path, HTS_SANDBOX_WRITE);
-  }
-  closedir(dir);
+  if (links)
+    hts_folder_links(folder, sandbox_grant_link, arg);
 #else
-  (void) p;
+  (void) arg;
   (void) folder;
+  (void) links;
 #endif
+  return HTS_TRUE;
+}
+
+/* Grants WRITE on each folder hts_write_folders() lists. */
+typedef struct sandbox_grant_write {
+  hts_sandbox_policy *p;
+  hts_buf msg;
+} sandbox_grant_write;
+
+static hts_boolean sandbox_grant_folder(void *arg, const char *folder,
+                                        hts_boolean links) {
+  sandbox_grant_write *const g = (sandbox_grant_write *) arg;
+
+  (void) links;
+  return sandbox_grant(g->p, folder, HTS_SANDBOX_WRITE, g->msg);
 }
 
 /* Grants name for reading when it is a regular file, never a link that
@@ -294,9 +277,7 @@ typedef enum sandbox_plan {
 static sandbox_plan engine_sandbox_plan(httrackp *opt, hts_sandbox_policy *p,
                                         hts_buf msg) {
   const hts_boolean strict = opt->sandbox == HTS_SANDBOX_MODE_STRICT;
-  const char *const warc = StringBuff(opt->warc_file);
-  char BIGSTK mirror[HTS_URLMAXSIZE * 2];
-  char BIGSTK top[HTS_URLMAXSIZE * 2];
+  sandbox_grant_write g = {.p = p, .msg = msg};
   hts_boolean granted;
 
   switch (opt->sandbox) {
@@ -312,26 +293,14 @@ static sandbox_plan engine_sandbox_plan(httrackp *opt, hts_sandbox_policy *p,
   }
   if (!hts_sandbox_supported(msg))
     return strict ? SANDBOX_REFUSED : SANDBOX_SKIPPED;
-  /* The top index goes in the folder above the mirror, as built below. */
-  strcpybuff(mirror, StringBuff(opt->path_html));
-  hts_striplastchar(mirror, '/');
-  if (!opt->dir_topindex || dirname_of(HTS_BUF(top), mirror) == NULL)
-    top[0] = '\0';
   p->confine_reads = p->confine_exec = p->restrict_syscalls = strict;
   hts_buf_cpy(msg,
               "/tmp is the root, holds the home folder or cannot be opened");
   if (!hts_sandbox_allow_system(p, opt->sys_com_exec))
     return strict ? SANDBOX_REFUSED : SANDBOX_SKIPPED;
-  hts_buf_cpy(msg, "out of memory");
+  hts_buf_cpy(msg, "out of memory, or an output folder name is too long");
   granted =
-      sandbox_grant(p, StringBuff(opt->path_html), HTS_SANDBOX_WRITE, msg) &&
-      sandbox_grant(p, StringBuff(opt->path_log), HTS_SANDBOX_WRITE, msg) &&
-      (top[0] == '\0' || sandbox_grant(p, top, HTS_SANDBOX_WRITE, msg)) &&
-      sandbox_grant_dir_of(p, StringBuff(opt->cookies_file), HTS_SANDBOX_WRITE,
-                           msg) &&
-      /* a bare WARC name lands in the mirror */
-      (strchr(warc, '/') == NULL ||
-       sandbox_grant_dir_of(p, warc, HTS_SANDBOX_WRITE, msg)) &&
+      hts_write_folders(opt, sandbox_grant_folder, &g) &&
       (StringLength(opt->path_bin) == 0 ||
        sandbox_grant(p, StringBuff(opt->path_bin), HTS_SANDBOX_READ, msg)) &&
       (StringLength(opt->bundle_dir) == 0 ||
@@ -341,7 +310,10 @@ static sandbox_plan engine_sandbox_plan(httrackp *opt, hts_sandbox_policy *p,
       /* The crawl also loads this cookie jar from the current folder. */
       sandbox_grant_plain_file(p, "cookies.txt") &&
       sandbox_grant_lines(p, StringBuff(opt->sandbox_read), HTS_SANDBOX_READ,
-                          msg);
+                          msg) &&
+      /* emptied before the sandbox applies, so no write can change it */
+      (StringLength(opt->control_file) == 0 ||
+       sandbox_grant(p, StringBuff(opt->control_file), HTS_SANDBOX_READ, msg));
   if (!granted)
     return strict ? SANDBOX_REFUSED : SANDBOX_SKIPPED;
   return SANDBOX_PLANNED;
@@ -364,9 +336,9 @@ static hts_boolean engine_sandbox_apply(httrackp *opt, sandbox_plan plan,
   case SANDBOX_PLANNED:
     break;
   }
-  /* The mirror's own links are only known once its folders exist. */
-  sandbox_grant_links(p, StringBuff(opt->path_html));
-  sandbox_grant_links(p, StringBuff(opt->path_log));
+  /* The mirror's own links are only known once its folders exist. The plan
+     walked the same list, so every name fits. */
+  (void) !hts_write_folders(opt, sandbox_grant_links, p);
   r = hts_sandbox_apply(p, msg);
   if (r == HTS_SANDBOX_APPLIED) {
     hts_log_print(opt, LOG_INFO, "sandbox: the crawl is confined by %s", msg.p);
@@ -393,7 +365,7 @@ void hts_resolve_datadir(hts_buf dst, const char *selfpath,
   const char *fallback;
 
   if (!datadir_has_templates(builtin)) {
-    base = dirname_of(HTS_BUF(exedir), selfpath);
+    base = hts_dirname_of(HTS_BUF(exedir), selfpath);
   }
   if (base != NULL) {
     size_t i;
@@ -1664,6 +1636,26 @@ static hts_boolean hts_escape_start_logins(char **url, size_t *url_sz) {
   *url = out;
   *url_sz = cap;
   return HTS_TRUE;
+}
+
+/* HTS_TRUE when status accepts --control, else HTS_FALSE with why in the
+   error message. */
+static hts_boolean control_file_status_ok(httrackp *opt,
+                                          hts_control_file_status status) {
+  if (status == HTS_CONTROL_FILE_OK)
+    return HTS_TRUE;
+  hts_buf_printf_clip(HTS_BUF(opt->state._hts_errmsg), "--control: %s %s",
+                      StringBuff(opt->control_file),
+                      hts_control_file_why(status));
+  return HTS_FALSE;
+}
+
+/* hts_control_file_check() on --control, if any, before the sandbox plan.
+   HTS_FALSE says why in the error message. */
+static hts_boolean control_file_usable(httrackp *opt) {
+  return StringLength(opt->control_file) == 0 ||
+         control_file_status_ok(opt,
+                                hts_control_file_check(opt, HTS_FALSE, NULL));
 }
 
 /* The caller frees x_cmd and *url, the start URLs, on every return. */
@@ -3387,6 +3379,25 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 #endif
               } break;
 
+              case 'C': // --control: the command file
+                if (!cmdl_take_value(opt, x_cmd, &na,
+                                     "Option control needs a blank space and "
+                                     "a file name",
+                                     "--control agent.jsonl"))
+                  return -1;
+                StringCopy(opt->control_file, argv[na]);
+                /* the replies go there, unless the name is empty */
+                if (StringNotEmpty(opt->control_file))
+                  opt->events = HTS_TRUE;
+                break;
+
+              case 'I': // --control-idle: seconds a paused crawl waits
+                if (!hts_isdigit((unsigned char) *(com + 1)))
+                  opt->control_idle = HTS_CONTROL_IDLE_DEFAULT;
+                else if (!glued_int(&at, &opt->control_idle, INT_MAX))
+                  return -1;
+                break;
+
               case 'r': // --sandbox-read: accumulate folders
                 if (!cmdl_take_value(opt, x_cmd, &na,
                                      "Option sandbox-read needs a blank space "
@@ -3749,7 +3760,11 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
   io_flush;
 
-  /* Refuse before writing anything: the reconcile below changes the cache. */
+  /* Refuse before writing anything: the reconcile below changes the cache.
+     The command file is created or emptied once the sandbox plan accepts the
+     run, and before the sandbox applies. */
+  if (!control_file_usable(opt))
+    return -1;
   hts_sandbox_policy sandbox;
   char BIGSTK sandbox_msg[HTS_URLMAXSIZE * 2];
   sandbox_plan plan;
@@ -3760,6 +3775,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     hts_sandbox_free(&sandbox);
     hts_buf_printf_clip(HTS_BUF(opt->state._hts_errmsg),
                         "cannot confine the crawl: %s", sandbox_msg);
+    return -1;
+  }
+  if (!control_file_status_ok(opt, hts_control_prepare(opt))) {
+    hts_sandbox_free(&sandbox);
     return -1;
   }
   /* a run refused from here on leaves no record, not the previous one */
@@ -4212,6 +4231,76 @@ static void cmdl_quote_unit(String *out, const cmdl_argv *cmd, int i) {
   }
 }
 
+/* Is name an option that only the run it was typed for may use? */
+static hts_boolean cmdl_run_only(const char *name) {
+  return strcmp(name, "-@C") == 0 || strcmp(name, "-@I") == 0;
+}
+
+/* Append the cluster of short options at i without its run-only ones, and mark
+   the arguments those take in drop. */
+static void cmdl_doit_cluster(String *out, const cmdl_argv *cmd, int i,
+                              hts_boolean *drop) {
+  const char *const word = cmd->argv[i];
+  String kept = STRING_EMPTY;
+  hts_boolean after_run_only = HTS_FALSE;
+  char name[8];
+  size_t at = 1;
+  int next = i + 1;
+  int value;
+
+  StringAddchar(kept, '-');
+  for (;;) {
+    const size_t from = at;
+
+    if (!cmdl_cluster_step(word, &at, HTS_BUF(name), cmd->argc, cmd->argv,
+                           cmd->param, &next, &value))
+      break;
+    /* a glued number belongs to the option before it */
+    if (after_run_only && hts_isdigit((unsigned char) name[1]))
+      continue;
+    after_run_only = cmdl_run_only(name);
+    if (!after_run_only)
+      StringMemcat(kept, word + from, at - from);
+    else if (value >= 0 && value < cmd->argc)
+      drop[value] = HTS_TRUE;
+  }
+  if (StringLength(kept) > 1) {
+    if (StringLength(*out) != 0)
+      StringAddchar(*out, ' ');
+    hts_quote_arg(out, StringBuff(kept));
+  }
+  StringFree(kept);
+}
+
+/* Append the unit at i as cmdl_quote_unit() does, without --control and
+   --control-idle, which a later --continue must not replay unattended. */
+static void cmdl_doit_unit(String *out, const cmdl_argv *cmd, int i) {
+  const char *const word = cmd->argv[i];
+  const int end = i + (cmd->span[i] > 1 ? cmd->span[i] : 1);
+  hts_boolean *drop;
+  int k;
+
+  if (cmd->span[i] == 0 || word[0] != '-' || word[1] == '-' ||
+      end > cmd->argc) {
+    cmdl_quote_unit(out, cmd, i);
+    return;
+  }
+  drop = (hts_boolean *) calloct((size_t) cmd->argc, sizeof(hts_boolean));
+  if (drop == NULL) {
+    cmdl_quote_unit(out, cmd, i);
+    return;
+  }
+  cmdl_doit_cluster(out, cmd, i, drop);
+  for (k = i + 1; k < end; k++) {
+    if (drop[k])
+      continue;
+    if (StringLength(*out) != 0)
+      StringAddchar(*out, ' ');
+    hts_quote_arg(out, cmd->argv[k]);
+  }
+  freet(drop);
+}
+
 /* Append cmd's arguments as doit.log's line, leaving out an option an
    identical later one repeats, so each resume's -iC2 does not pile up. */
 static void cmdl_doit_line(String *line, const cmdl_argv *cmd) {
@@ -4233,7 +4322,7 @@ static void cmdl_doit_line(String *line, const cmdl_argv *cmd) {
   }
   for (i = 1; i < cmd->argc; i++) {
     if (seen == NULL || !drop[i])
-      cmdl_quote_unit(line, cmd, i);
+      cmdl_doit_unit(line, cmd, i);
     if (cmd->span[i] > 1)
       i += cmd->span[i] - 1;
   }

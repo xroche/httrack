@@ -340,3 +340,34 @@ await_first_stop() { # await_first_stop PID REPLYFILE
     kill -0 "$pid" 2>/dev/null ||
         fail "the first stop ended the transfer: $(<"$reply")"
 }
+
+# --control: run httrack ARGS in the background, reading commands from CTL and
+# mirroring into OUT, and wait for its control_ready line. Sets crawlpid, for
+# the caller's cleanup, and CONTROL_EVENTS.
+control_start() { # control_start OUT CTL ARGS...
+    local out=$1 ctl=$2
+    shift 2
+    mkdir -p "$out"
+    CONTROL_EVENTS="${out}/hts-events.jsonl"
+    httrack --control "$(nativepath "$ctl")" -O "$(nativepath "$out")" "$@" \
+        >"${out}.log" 2>&1 &
+    crawlpid=$!
+    wait_until_still_running \
+        "grep -q '\"event\":\"control_ready\"' '$CONTROL_EVENTS' 2>/dev/null" \
+        "no control_ready line in ${CONTROL_EVENTS}" "$crawlpid"
+}
+
+# Append the command LINE to CTL in one write.
+control_send() { # control_send CTL LINE
+    printf '%s\n' "$2" >>"$1"
+}
+
+# Wait for the reply to ID, written as JSON ("p1" or 7), and set CONTROL_REPLY
+# to its line. It reads the crawlpid and CONTROL_EVENTS control_start set.
+# shellcheck disable=SC2034 # CONTROL_REPLY is set here for the caller
+control_await() { # control_await ID
+    local key="\"event\":\"reply\",\"id\":$1,"
+    wait_until_still_running "grep -qF '$key' '$CONTROL_EVENTS'" \
+        "no reply to id $1 in $(cat "$CONTROL_EVENTS")" "$crawlpid"
+    CONTROL_REPLY=$(grep -F "$key" "$CONTROL_EVENTS")
+}

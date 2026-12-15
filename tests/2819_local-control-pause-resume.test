@@ -1,0 +1,107 @@
+#!/bin/bash
+#
+# --control: the crawl starts paused, a pause holds every new request, a
+# resume lets the crawl finish, and status reports counters that move.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_control.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    set +e
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+# Every request lands in the server log on arrival.
+local_server_start --env LOCAL_SERVER_VERBOSE=1
+require_httrack
+gets() { count_matching_lines '"GET ' "$SRV_LOG"; }
+
+# The number FIELD of the status reply in CONTROL_REPLY.
+field() { # field NAME
+    local v
+    v=$(sed -n "s/.*\"$1\":\([0-9]*\)[,}].*/\1/p" <<<"$CONTROL_REPLY")
+    test -n "$v" || fail "no $1 in ${CONTROL_REPLY}"
+    printf '%s\n' "$v"
+}
+
+ctl="${tmpdir}/ctl.jsonl"
+out="${tmpdir}/out"
+control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c2 -M1000000000 \
+    -#L100000 "${BASEURL}/latency/index.html"
+
+# Paused from the start: nothing goes out until the resume.
+sleep 1
+test "$(gets)" = 0 || fail "a request went out before the resume: $(<"$SRV_LOG")"
+control_send "$ctl" '{"v":1,"id":"s1","cmd":"status"}'
+control_await '"s1"'
+assert_match '"ok":true,"result":\{"paused":true,"files":0,' "$CONTROL_REPLY" status
+test "$(gets)" = 0 || fail "a request went out before the resume: $(<"$SRV_LOG")"
+test "$(field max_bytes)" = 1000000000 || fail "max_bytes: ${CONTROL_REPLY}"
+test "$(field bytes_left)" = $((1000000000 - $(field bytes))) ||
+    fail "bytes_left: ${CONTROL_REPLY}"
+test "$(field max_seconds)" = "$CRAWL_MAX_TIME" || fail "max_seconds: ${CONTROL_REPLY}"
+test "$(field seconds_left)" = $((CRAWL_MAX_TIME - $(field elapsed_s))) ||
+    fail "seconds_left: ${CONTROL_REPLY}"
+test "$(field max_links)" = 100000 || fail "max_links: ${CONTROL_REPLY}"
+test "$(field links_left)" -lt 100000 || fail "links_left: ${CONTROL_REPLY}"
+test "$(field in_flight)" = 0 || fail "in_flight while paused: ${CONTROL_REPLY}"
+# --control turns on --events, so the run record is written from the start.
+grep -q '"outcome":"running"' "${out}/hts-run.json" ||
+    fail "no running record: $(cat "${out}/hts-run.json" 2>&1)"
+queued0=$(field queued)
+elapsed0=$(field elapsed_s)
+
+control_send "$ctl" '{"v":1,"id":"r1","cmd":"resume"}'
+control_await '"r1"'
+assert_match '"cmd":"resume","ok":true,"result":\{"paused":false\}' \
+    "$CONTROL_REPLY" resume
+# shellcheck disable=SC2016 # gets runs at each poll
+wait_until_still_running 'test "$(gets)" -ge 6' "the crawl never resumed" \
+    "$crawlpid"
+
+# A pause holds every request not yet sent. The in-flight ones may land.
+control_send "$ctl" '{"v":1,"id":2,"cmd":"pause"}'
+control_await 2
+assert_match '"ok":true,"result":\{"paused":true\}' "$CONTROL_REPLY" pause
+sleep 1
+held=$(gets)
+sleep 2
+test "$(gets)" = "$held" ||
+    fail "requests went out while paused: ${held} then $(gets)"
+test "$held" -lt 25 || fail "the crawl ended before the pause: ${held} requests"
+
+# Pages came in and the index queued its 24 links.
+control_send "$ctl" '{"v":1,"id":"s2","cmd":"status"}'
+control_await '"s2"'
+assert_match '"result":\{"paused":true,' "$CONTROL_REPLY" "status while paused"
+test "$(field files)" -ge 2 || fail "files: ${CONTROL_REPLY}"
+test "$(field bytes)" -gt 0 || fail "bytes: ${CONTROL_REPLY}"
+test "$(field bytes_left)" = $((1000000000 - $(field bytes))) ||
+    fail "bytes_left: ${CONTROL_REPLY}"
+queued=$(field queued)
+if test "$queued" -le "$queued0" || test "$queued" -gt 24; then
+    fail "queued ${queued0} then ${queued}: ${CONTROL_REPLY}"
+fi
+test "$(field elapsed_s)" -gt "$elapsed0" || fail "elapsed_s: ${CONTROL_REPLY}"
+
+printf '%s\n' '{"v":1,"id":3,"cmd":"resume"}' '{"v":1,"id":"s3","cmd":"status"}' \
+    >>"$ctl"
+control_await '"s3"'
+assert_match '"result":\{"paused":false,' "$CONTROL_REPLY" "status after the resume"
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
+for i in 0 11 23; do
+    test -s "${out}/127.0.0.1_${SRV_PORT}/latency/p${i}.html" ||
+        fail "p${i}.html missing after the resume"
+done
+grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
+    fail "the run did not complete: $(<"${out}/hts-run.json")"
+ok "started paused, held while paused, finished after the resume"

@@ -38,6 +38,7 @@ Please visit our Website: http://www.httrack.com
 #include "htswarc.h"
 #include "htschanges.h"
 #include "htsmanifest.h"
+#include "htscontrol.h"
 #include "htsevents.h"
 #include "htsrun.h"
 #include "htssinglefile.h"
@@ -6072,6 +6073,9 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   opt->manifest_state = NULL;
   opt->events = HTS_FALSE;
   opt->events_state = NULL;
+  StringCopy(opt->control_file, "");
+  opt->control_idle = HTS_CONTROL_IDLE_DEFAULT;
+  opt->control_state = NULL;
   opt->single_file = HTS_FALSE;
   opt->single_file_max_size = SINGLEFILE_DEFAULT_MAX_SIZE;
   opt->singlefile_state = NULL;
@@ -6279,6 +6283,9 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
       opt->state.cancel = NULL;
     }
 
+    /* while it still names the file it may remove */
+    hts_control_end(opt);
+
     /* Free strings */
 
     StringFree(opt->proxy.name);
@@ -6302,6 +6309,7 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
     StringFree(opt->strip_query);
     StringFree(opt->host_alias);
     StringFree(opt->sandbox_read);
+    StringFree(opt->control_file);
     StringFree(opt->cookies_file);
     StringFree(opt->why_url);
     StringFree(opt->warc_file);

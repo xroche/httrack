@@ -1025,7 +1025,7 @@ static int st_checkargvparity(httrackp *opt, int argc, char **argv) {
          cls != HTS_OPT_PARAMN) ||
         shrt[0] != '-' || shrt[1] == '#' || strcmp(shrt, "--catchurl") == 0 ||
         strcmp(shrt, "-%L") == 0 || strcmp(shrt, "-%S") == 0 ||
-        strcmp(shrt, "-%W") == 0)
+        strcmp(shrt, "-%W") == 0 || strcmp(shrt, "-@C") == 0)
       continue;
     assertf(slprintfbuff(lng, sizeof(lng), "--%s", hts_optalias[n][0]));
     for (form = 0; form < 2; form++) {
@@ -1268,9 +1268,9 @@ static int st_checkoptsweep(httrackp *opt, int argc, char **argv) {
                                                       hts_optalias[row][1];
     const hts_optclass cls = optclass_of(row);
     const hts_boolean next = cls == HTS_OPT_PARAM1 || cls == HTS_OPT_PARAM0;
-    const hts_boolean opens = strcmp(shrt, "-%L") == 0 ||
-                              strcmp(shrt, "-%S") == 0 ||
-                              strcmp(shrt, "-%W") == 0;
+    const hts_boolean opens =
+        strcmp(shrt, "-%L") == 0 || strcmp(shrt, "-%S") == 0 ||
+        strcmp(shrt, "-%W") == 0 || strcmp(shrt, "-@C") == 0;
     /* --allow and --deny glue their value into a + or - filter */
     const hts_boolean filter = strcmp(shrt, "+") == 0 || strcmp(shrt, "-") == 0;
     const char *good;
@@ -2442,43 +2442,6 @@ static hts_boolean st_lockrule_stamp(const char *path, time_t when) {
   return UTIME(path, &times) == 0 ? HTS_TRUE : HTS_FALSE;
 }
 
-/* Stamp PATH at SEC plus NSEC, both in the units hts_file_mtime() reports, so
-   the caller reads SEC back rather than taking it from a clock. False on
-   failure, and NSEC is dropped where this build has no sub-second call. */
-static hts_boolean st_lockrule_stamp_ns(const char *path, int64_t sec,
-                                        int32_t nsec) {
-#if defined(_WIN32)
-  LPWSTR wpath = hts_pathToUCS2(path);
-  ULARGE_INTEGER ticks;
-  FILETIME ft;
-  HANDLE h;
-  hts_boolean ok;
-
-  if (wpath == NULL)
-    return HTS_FALSE;
-  h = CreateFileW(wpath, FILE_WRITE_ATTRIBUTES,
-                  FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
-                  OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-  freet(wpath);
-  if (h == INVALID_HANDLE_VALUE)
-    return HTS_FALSE;
-  ticks.QuadPart = (ULONGLONG) sec * 10000000ULL + (ULONGLONG) (nsec / 100);
-  ft.dwLowDateTime = ticks.LowPart;
-  ft.dwHighDateTime = ticks.HighPart;
-  ok = SetFileTime(h, NULL, NULL, &ft) ? HTS_TRUE : HTS_FALSE;
-  CloseHandle(h);
-  return ok;
-#elif defined(HAVE_UTIMENSAT)
-  struct timespec times[2];
-
-  times[0].tv_sec = times[1].tv_sec = (time_t) sec;
-  times[0].tv_nsec = times[1].tv_nsec = (long) nsec;
-  return utimensat(AT_FDCWD, path, times, 0) == 0 ? HTS_TRUE : HTS_FALSE;
-#else
-  return st_lockrule_stamp(path, (time_t) sec);
-#endif
-}
-
 /* Does hts_file_mtime() report the seconds and nanoseconds the filesystem
    holds? It is always true on Windows and without a nanosecond field. */
 static hts_boolean st_lockrule_time_matches_stat(const char *path, int64_t sec,
@@ -2519,8 +2482,7 @@ static int st_lockrule_subsecond(httrackp *opt, const char *tag,
     fprintf(stderr, "%s: %s has no timestamp\n", tag, progress);
     return 1;
   }
-  if (!st_lockrule_touch(lock) ||
-      !st_lockrule_stamp_ns(lock, started.sec, later) ||
+  if (!st_lockrule_touch(lock) || !st_stamp_ns(lock, started.sec, later) ||
       !hts_file_mtime(lock, &probe)) {
     fprintf(stderr, "%s: cannot stamp %s\n", tag, lock);
     return 1;
@@ -2544,7 +2506,7 @@ static int st_lockrule_subsecond(httrackp *opt, const char *tag,
     return err;
   }
 
-  if (!st_lockrule_stamp_ns(progress, started.sec, same)) {
+  if (!st_stamp_ns(progress, started.sec, same)) {
     fprintf(stderr, "%s: cannot stamp %s\n", tag, progress);
     return 1;
   }
@@ -2561,8 +2523,7 @@ static int st_lockrule_subsecond(httrackp *opt, const char *tag,
   }
 
   /* Equal to the nanosecond is not later, so this is still an earlier run's. */
-  if (!st_lockrule_touch(lock) ||
-      !st_lockrule_stamp_ns(lock, started.sec, same)) {
+  if (!st_lockrule_touch(lock) || !st_stamp_ns(lock, started.sec, same)) {
     fprintf(stderr, "%s: cannot stamp %s\n", tag, lock);
     return 1;
   }
@@ -2576,8 +2537,7 @@ static int st_lockrule_subsecond(httrackp *opt, const char *tag,
 
   /* The lock's sub-second part must be read here. The case above deleted the
      lock, so it is re-created. */
-  if (!st_lockrule_touch(lock) ||
-      !st_lockrule_stamp_ns(lock, started.sec, earlier)) {
+  if (!st_lockrule_touch(lock) || !st_stamp_ns(lock, started.sec, earlier)) {
     fprintf(stderr, "%s: cannot stamp %s\n", tag, lock);
     return 1;
   }
@@ -2594,7 +2554,7 @@ static int st_lockrule_subsecond(httrackp *opt, const char *tag,
 
   /* An earlier second is earlier despite the fraction, or a request left
      by the run before would be taken for one aimed at this mirror. */
-  if (!st_lockrule_stamp_ns(lock, started.sec - 1, later)) {
+  if (!st_stamp_ns(lock, started.sec - 1, later)) {
     fprintf(stderr, "%s: cannot stamp %s\n", tag, lock);
     return 1;
   }

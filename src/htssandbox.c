@@ -44,6 +44,9 @@ Please visit our Website: http://www.httrack.com
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#ifndef _WIN32
+#include <dirent.h>
+#endif
 
 /* The Android app runs the engine on a thread of its own process, which its
    own sandbox already confines. */
@@ -96,54 +99,13 @@ void hts_sandbox_free(hts_sandbox_policy *p) {
   TypedArrayFree(p->rules);
 }
 
-#if defined(HTS_SANDBOX_LANDLOCK) || defined(HTS_SANDBOX_PLEDGE)
-/* Is path the same file as st? */
-static hts_boolean same_file(const char *path, const struct stat *st) {
-  struct stat other;
-
-  return stat(path, &other) == 0 && other.st_dev == st->st_dev &&
-                 other.st_ino == st->st_ino
-             ? HTS_TRUE
-             : HTS_FALSE;
-}
-
-/* Is st the folder dir, which this walk truncates, or a folder above it
-   other than the root? */
-static hts_boolean holds_dir(char *dir, const struct stat *st) {
-  char *slash;
-
-  for (;;) {
-    if (same_file(dir, st))
-      return HTS_TRUE;
-    if ((slash = strrchr(dir, '/')) == NULL || slash == dir)
-      return HTS_FALSE;
-    *slash = '\0';
-  }
-}
-
-/* Is st the folder home, or a folder above it other than the root? Both the
-   path as written and the one its links lead to count. */
-static hts_boolean holds_home(const char *home, const struct stat *st) {
-  char dir[PATH_MAX];
-  const size_t len = home != NULL ? strlen(home) : 0;
-
-  if (len == 0 || len >= sizeof(dir))
-    return HTS_FALSE;
-  memcpy(dir, home, len + 1);
-  return holds_dir(dir, st) ||
-                 (realpath(home, dir) != NULL && holds_dir(dir, st))
-             ? HTS_TRUE
-             : HTS_FALSE;
-}
-
+#ifndef _WIN32
 /* Does err say the path is missing or unreachable, so the policy skips it? */
 static hts_boolean errno_is_absent(int err) {
   return err == ENOENT || err == ENOTDIR || err == EACCES || err == ELOOP;
 }
 
-/* Resolves path into real[PATH_MAX] as it will be once the crawl creates its
-   missing folders. Returns HTS_FALSE when it cannot. */
-static hts_boolean resolve_planned(const char *path, char *real) {
+hts_boolean hts_path_resolve_planned(const char *path, char *real) {
   char head[PATH_MAX];
   const char *rest;
   const size_t len = strlen(path);
@@ -206,11 +168,72 @@ static hts_boolean resolve_planned(const char *path, char *real) {
   return HTS_TRUE;
 }
 
+void hts_folder_links(const char *folder, hts_link_fn fn, void *arg) {
+  const char *const base = folder[0] != '\0' ? folder : ".";
+  DIR *const dir = opendir(base);
+  const struct dirent *e;
+
+  if (dir == NULL)
+    return;
+  while ((e = readdir(dir)) != NULL) {
+    char BIGSTK path[HTS_URLMAXSIZE * 2];
+    struct stat st;
+
+    if (strcmp(e->d_name, ".") != 0 && strcmp(e->d_name, "..") != 0 &&
+        hts_path_join(HTS_BUF(path), base, e->d_name) &&
+        lstat(path, &st) == 0 && S_ISLNK(st.st_mode))
+      fn(arg, path, stat(path, &st) == 0 ? &st : NULL);
+  }
+  closedir(dir);
+}
+
+#endif
+
+#if defined(HTS_SANDBOX_LANDLOCK) || defined(HTS_SANDBOX_PLEDGE)
+/* Is path the same file as st? */
+static hts_boolean same_file(const char *path, const struct stat *st) {
+  struct stat other;
+
+  return stat(path, &other) == 0 && other.st_dev == st->st_dev &&
+                 other.st_ino == st->st_ino
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
+/* Is st the folder dir, which this walk truncates, or a folder above it
+   other than the root? */
+static hts_boolean holds_dir(char *dir, const struct stat *st) {
+  char *slash;
+
+  for (;;) {
+    if (same_file(dir, st))
+      return HTS_TRUE;
+    if ((slash = strrchr(dir, '/')) == NULL || slash == dir)
+      return HTS_FALSE;
+    *slash = '\0';
+  }
+}
+
+/* Is st the folder home, or a folder above it other than the root? Both the
+   path as written and the one its links lead to count. */
+static hts_boolean holds_home(const char *home, const struct stat *st) {
+  char dir[PATH_MAX];
+  const size_t len = home != NULL ? strlen(home) : 0;
+
+  if (len == 0 || len >= sizeof(dir))
+    return HTS_FALSE;
+  memcpy(dir, home, len + 1);
+  return holds_dir(dir, st) ||
+                 (realpath(home, dir) != NULL && holds_dir(dir, st))
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
 /* Can path be resolved, as an open() at apply time needs? */
 static hts_boolean path_resolves(const char *path) {
   char real[PATH_MAX];
 
-  return resolve_planned(path, real);
+  return hts_path_resolve_planned(path, real);
 }
 
 /* Is path the root folder, or a folder holding the home folder? A path that
@@ -220,7 +243,7 @@ static hts_boolean holds_root_or_home(const char *path) {
   char real[PATH_MAX];
   struct stat st;
 
-  if (!resolve_planned(path, real))
+  if (!hts_path_resolve_planned(path, real))
     return HTS_TRUE;
   if (stat(real, &st) != 0)
     return HTS_FALSE;
@@ -687,4 +710,61 @@ hts_sandbox_result hts_sandbox_apply(const hts_sandbox_policy *p, hts_buf msg) {
   if (r == HTS_SANDBOX_APPLIED)
     strclipbuff(confined_by, sizeof(confined_by), msg.p);
   return r;
+}
+
+const char *hts_dirname_of(hts_buf dst, const char *path) {
+  char catbuff[CATBUFF_SIZE];
+  const char *slashed, *sep;
+  size_t len;
+
+  if (path == NULL)
+    return NULL;
+  slashed = fslash(HTS_BUF(catbuff), path);
+  if ((sep = strrchr(slashed, '/')) == NULL)
+    return NULL;
+  len = (size_t) (sep - slashed) + 1;
+  return hts_buf_put_span(dst, hts_span_at(slashed, len)) ? dst.p : NULL;
+}
+
+/* Call fn on the folder holding file, the current folder when it names none.
+   HTS_FALSE when fn returns it or the folder does not fit. */
+static hts_boolean write_folder_of(const char *file, hts_write_folder_fn fn,
+                                   void *arg) {
+  char BIGSTK dir[HTS_URLMAXSIZE * 2];
+
+  if (hts_dirname_of(HTS_BUF(dir), file) == NULL) {
+    if (strchr(file, '/') != NULL || strchr(file, '\\') != NULL)
+      return HTS_FALSE;
+    dir[0] = '\0';
+  }
+  return fn(arg, dir, HTS_FALSE);
+}
+
+hts_boolean hts_write_folders(const httrackp *opt, hts_write_folder_fn fn,
+                              void *arg) {
+  const char *const warc = StringBuff(opt->warc_file);
+  char BIGSTK mirror[HTS_URLMAXSIZE * 2];
+
+  if (!fn(arg, StringBuff(opt->path_html), HTS_TRUE) ||
+      !fn(arg, StringBuff(opt->path_log), HTS_TRUE))
+    return HTS_FALSE;
+  /* the top index goes in the folder above the mirror path as written */
+  if (opt->dir_topindex) {
+    char *slash;
+
+    if (!hts_buf_try_cpy(HTS_BUF(mirror), StringBuff(opt->path_html)))
+      return HTS_FALSE;
+    (void) hts_striplastchar(mirror, '/');
+    if ((slash = strrchr(mirror, '/')) != NULL) {
+      slash[1] = '\0';
+      if (!fn(arg, mirror, HTS_FALSE))
+        return HTS_FALSE;
+    }
+  }
+  if (StringNotEmpty(opt->cookies_file) &&
+      !write_folder_of(StringBuff(opt->cookies_file), fn, arg))
+    return HTS_FALSE;
+  /* a WARC name with no folder lands in the mirror */
+  return (strchr(warc, '/') == NULL && strchr(warc, '\\') == NULL) ||
+         write_folder_of(warc, fn, arg);
 }

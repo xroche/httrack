@@ -15,7 +15,8 @@ noinst_PROGRAMS = fuzz-charset fuzz-codepage fuzz-meta fuzz-idna fuzz-entities \
 	fuzz-response \
 	fuzz-redirect \
 	fuzz-socks5 \
-	fuzz-ftp
+	fuzz-ftp \
+	fuzz-control
 endif
 
 AM_CPPFLAGS = \
@@ -101,6 +102,9 @@ fuzz_ftp_SOURCES = fuzz-ftp.c fuzz.h
 # Corpus and dictionary lists come from configure: automake does not expand EXTRA_DIST globs.
 EXTRA_DIST = README.md run-fuzzers.sh check-corpus-list.sh oss-fuzz-build.sh ubsan-ignorelist.txt \
 	generate-extra-seeds.py $(FUZZ_CORPUS_LIST) $(FUZZ_AUX_LIST)
+
+# The --control line reader and its strict JSON request parser.
+fuzz_control_SOURCES = fuzz-control.c fuzz.h
 
 # The cookie jar and basic-auth store: jar files in, credentials scoped out.
 fuzz_cookie_SOURCES = fuzz-cookie.c fuzz.h

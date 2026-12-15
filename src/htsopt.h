@@ -715,6 +715,11 @@ struct httrackp {
   void *live_login; /**< hts_add_cookie() and hts_reload_bundles() requests,
                          under state.lock. Live state, so copy_htsopt must
                          leave it alone. Tail: ABI */
+  String control_file; /**< --control: the command file, or empty. ABI tail
+                            field */
+  int control_idle;    /**< --control-idle seconds, 0 never. ABI tail field */
+  void *control_state; /**< the open --control, engine-owned, which
+                            copy_htsopt skips. ABI tail field */
 };
 
 /** Running statistics for a mirror. */

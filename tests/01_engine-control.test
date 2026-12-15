@@ -1,0 +1,346 @@
+#!/bin/bash
+# --control: the strict JSON request grammar, the file reader, the idle clock
+# and the channel.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_control.XXXXXX") || exit 1
+cleanup() {
+    set +e
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+json() { # json WANT LINE
+    selftest_queue "$1" control-json "$2"
+}
+err() { # err ID CMD CODE MESSAGE LINE
+    local cmd=''
+    test -z "$2" || cmd=",\"cmd\":\"$2\""
+    json ",\"id\":$1${cmd},\"ok\":false,\"error\":{\"code\":\"$3\",\"message\":\"$4\"}" "$5"
+}
+
+json 'ok pause keep_resume=0 id="a"' '{"v":1,"id":"a","cmd":"pause"}'
+json 'ok resume keep_resume=0 id=-7' ' { "cmd" : "resume", "id" : -7, "v" : 1 } '
+json 'ok stop keep_resume=1 id="s"' '{"v":1,"id":"s","cmd":"stop","keep_resume":true}'
+json 'ok stop keep_resume=0 id="s"' '{"v":1,"id":"s","cmd":"stop","keep_resume":false}'
+json 'ok status keep_resume=0 id="é😀\u000a"' '{"v":1,"id":"é😀\n","cmd":"status"}'
+id64=$(repeat_chars 64 i)
+
+# Both sides of each limit, and every escape.
+json "ok status keep_resume=0 id=\"${id64}\"" "{\"v\":1,\"id\":\"${id64}\",\"cmd\":\"status\"}"
+json 'ok status keep_resume=0 id=9223372036854775807' '{"v":1,"id":9223372036854775807,"cmd":"status"}'
+json 'ok status keep_resume=0 id="\u0008\u000c\u0009/\\\""' '{"v":1,"id":"\b\f\t\/\\\"","cmd":"status"}'
+json 'ok status keep_resume=0 id="😀"' '{"v":1,"id":"\ud83d\ude00","cmd":"status"}'
+json 'ok status keep_resume=0 id=1' "$(printf '{\t"v":1,\t"id":1,"cmd":"status"\t}')"
+err 1 status bad_request 'unknown field x' \
+    "{\"v\":1,\"id\":1,\"cmd\":\"status\",\"x\":\"$(repeat_chars 4096 x)\"}"
+err 1 status bad_request 'unknown field k1' \
+    "{\"v\":1,\"id\":1,\"cmd\":\"status\"$(printf ',"k%d":1' $(seq 1 13))}"
+
+# bad_json, with the id echoed once it was read
+err null '' bad_json 'an object was expected' 'stop'
+err null '' bad_json 'an object was expected' '[{"v":1}]'
+err '"a"' '' bad_json 'duplicate key' '{"v":1,"id":"a","id":"b","cmd":"stop"}'
+err '"a"' stop bad_json 'text after the object' '{"v":1,"id":"a","cmd":"stop"} {}'
+err '"a"' stop bad_json 'a string was expected' '{"v":1,"id":"a","cmd":"stop",}'
+err null '' bad_json "':' was expected" '{"v" 1}'
+err '"a"' '' bad_json "',' or '}' was expected" '{"v":1,"id":"a" "cmd":"stop"}'
+err '"a"' '' bad_json 'a value was expected' '{"v":1,"id":"a","x":tru}'
+err null '' bad_json 'unterminated string' '{"v":1,"id":"a'
+err null '' bad_json 'NUL in a string' '{"v":1,"id":"\u0000","cmd":"stop"}'
+err null '' bad_json 'bad \\u escape' '{"v":1,"id":"\u12G4"}'
+err null '' bad_json 'lone surrogate in a \\u escape' '{"v":1,"id":"\ud800","cmd":"stop"}'
+err null '' bad_json 'lone surrogate in a \\u escape' '{"v":1,"id":"\udc00"}'
+err null '' bad_json 'lone surrogate in a \\u escape' '{"v":1,"id":"\ud800\u0041"}'
+err null '' bad_json 'lone surrogate in a \\u escape' '{"v":1,"id":"\ud800\ue000"}'
+err 1 status bad_json "',' or ']' was expected" '{"v":1,"id":1,"cmd":"status","a":["x" "y"]}'
+err null '' bad_json 'invalid UTF-8 in a string' "{\"v\":1,\"id\":\"$(printf '\303')\"}"
+err null '' bad_json 'control character in a string' "{\"v\":1,\"id\":\"$(printf '\t')\"}"
+err null '' bad_json 'bad escape in a string' '{"v":1,"id":"\x"}'
+err null '' bad_json 'only integers are allowed' '{"v":1,"id":1.5}'
+err null '' bad_json 'leading zero in a number' '{"v":1,"id":01}'
+err null '' bad_json 'number out of range' '{"v":1,"id":9223372036854775808}'
+err '"a"' '' bad_json 'null is not allowed' '{"v":1,"id":"a","cmd":null}'
+err '"a"' '' bad_json 'nested objects are not allowed' '{"v":1,"id":"a","cmd":{}}'
+err '"a"' '' bad_json 'an array holds only strings' '{"v":1,"id":"a","cmd":[1]}'
+err '"a"' '' bad_json 'string over 4096 bytes' \
+    "{\"v\":1,\"id\":\"a\",\"x\":\"$(repeat_chars 4097 x)\"}"
+err '"a"' '' bad_json 'too many fields' \
+    "{\"v\":1,\"id\":\"a\"$(printf ',"k%d":1' $(seq 1 15))}"
+
+# bad_request, unknown_cmd and bad_arg
+err 1 stop bad_request 'v must be 1' '{"id":1,"cmd":"stop"}'
+err 1 stop bad_request 'v must be 1' '{"v":2,"id":1,"cmd":"stop"}'
+err null stop bad_request 'id is missing' '{"v":1,"cmd":"stop"}'
+err null stop bad_request 'id must be an integer or a string of at most 64 bytes' \
+    "{\"v\":1,\"id\":\"${id64}i\",\"cmd\":\"stop\"}"
+err null stop bad_request 'id must be an integer or a string of at most 64 bytes' \
+    '{"v":1,"id":true,"cmd":"stop"}'
+err 1 '' bad_request 'cmd is missing' '{"v":1,"id":1}'
+err 1 '' bad_request 'cmd must be a string' '{"v":1,"id":1,"cmd":["stop"]}'
+err 1 add_url unknown_cmd 'unknown command add_url' '{"v":1,"id":1,"cmd":"add_url","urls":["/x"]}'
+err 1 Stop unknown_cmd 'unknown command Stop' '{"v":1,"id":1,"cmd":"Stop"}'
+err 1 '' unknown_cmd "unknown command $(repeat_chars 64 c)" \
+    "{\"v\":1,\"id\":1,\"cmd\":\"$(repeat_chars 65 c)\"}"
+err 1 pause bad_request 'unknown field keep_resume' '{"v":1,"id":1,"cmd":"pause","keep_resume":true}'
+err 1 stop bad_arg 'keep_resume must be true or false' '{"v":1,"id":1,"cmd":"stop","keep_resume":1}'
+
+# The file reader, one behaviour per call. reset empties the file and forgets
+# every id, as the start of a run does.
+st="${tmpdir}/st.jsonl"
+ok_line='{"v":1,"id":1,"cmd":"status"}' # 29 bytes
+ok='line 29: ok status keep_resume=0 id=1'
+reader() { # reader WANT OP...
+    local want=$1
+    shift
+    selftest_queue_lines "$want" control-file "$st" "$@"
+}
+bad_json() { # bad_json LENGTH MESSAGE: a reply with a null id
+    printf 'line %s: ,"id":null,"ok":false,"error":{"code":"bad_json","message":"%s"}' "$1" "$2"
+}
+
+# What the file held before the start never runs.
+reader 'line 31: ok status keep_resume=0 id="n"' \
+    'line:{"v":1,"id":"old","cmd":"stop"}' line: \
+    'line:  {"v":1,"id":"o2","cmd":"status"} ' \
+    reset poll 'line:{"v":1,"id":"n","cmd":"status"}' poll
+# A file is emptied only when each line that is not blank is a valid command:
+# a half line, an unknown field such as an event's, a foreign line before or
+# after a command, or a JSON file is refused.
+foreign='reset: exists and holds something else than commands; remove it or pick another name'
+for bad in 'part:{"v":1,"id":"half","cmd":"st' \
+    'line:{"v":1,"id":"e","cmd":"status","seq":1}' \
+    'line:{"event":"reply","v":1,"id":"e","cmd":"status"}' \
+    'line:{"v":1,"id":"e","cmd":"add_url"}' 'line:{"name":"pkg","version":"1.0"}' \
+    'line:{"v":1,"id":"e","cmd":"stop"}'$'\n''export A=1' \
+    'line:export A=1'$'\n''{"v":1,"id":"e","cmd":"stop"}'; do
+    reader "$foreign" "$bad" reset
+done
+# CRLF line ends and lines of blanks still make a command file. A NUL line does
+# not, nor does a valid command padded past 64 KiB, while one under it does.
+reader 'line 31: ok status keep_resume=0 id="n"' \
+    'crlf:{"v":1,"id":"old","cmd":"stop"}' crlf: $'line: \t ' \
+    reset poll 'line:{"v":1,"id":"n","cmd":"status"}' poll
+reader "$foreign" nul line: reset
+padded='line:{"v":1,"id":1,"cmd":"status"'
+reader "$foreign" "${padded}$(repeat_chars 65508 ' ')}" reset
+reader '' "${padded}$(repeat_chars 65507 ' ')}" reset
+# Appending: each new line runs once, and a line with no '\n' waits for it.
+reader "${ok}
+line 29: ok status keep_resume=0 id=2" "line:${ok_line}" poll \
+    'part:{"v":1,"id":2,' poll poll 'line:"cmd":"status"}' poll poll
+# A file that ends without '\n' never runs its last line.
+reader '' reset 'part:{"v":1,"id":1,"cmd":"stop"}' poll poll
+# Overwriting the file with one command each time, as printf > file does.
+reader "${ok}
+line 29: ok status keep_resume=0 id=2
+line 27: ok stop keep_resume=0 id=3" reset "write:${ok_line}" poll \
+    'write:{"v":1,"id":2,"cmd":"status"}' poll poll \
+    'write:{"v":1,"id":3,"cmd":"stop"}' poll
+# A repeated id is ignored, even with other bytes, and so is a file read again.
+reader "${ok}" reset "line:${ok_line}" poll "write:${ok_line}" poll \
+    'line:{"v":1,"id":1,"cmd":"stop"}' poll
+# A half line, then the file emptied and rewritten: the line read is the new
+# one, whole, so no stop is spliced together.
+reader "$(bad_json 32 'an object was expected')" reset 'part:abc' poll trunc:0 \
+    'line:xyz{"v":1,"id":"a","cmd":"stop"}' poll
+reader "$(bad_json 38 'an object was expected')" reset part:garbage poll \
+    'line:{"v":1,"id":"a","cmd":"status"}' poll
+reader "$(bad_json 29 'an object was expected')" reset \
+    'part:{"v":1,"id":"a","cmd":"' poll trunc:0 \
+    'line:XXXXXXXXXXXXXXXXXXXXXXXstop"}' poll
+# Rewritten in place, every command of the new content runs, and the ids
+# already run do not.
+reader 'line 31: ok status keep_resume=0 id="a"
+line 29: ok stop keep_resume=0 id="b"' reset \
+    'line:{"v":1,"id":"a","cmd":"status"}' poll trunc:0 \
+    'line:{"v":1,"id":"b","cmd":"stop"}' 'line:{"v":1,"id":"a","cmd":"status"}' poll
+# Another file, and a deleted one created again, read the same way.
+reader "${ok}
+line 29: ok status keep_resume=0 id=2
+line 29: ok status keep_resume=0 id=3" reset "line:${ok_line}" poll \
+    "replace:${ok_line}
+"'{"v":1,"id":2,"cmd":"status"}
+' poll unlink poll 'line:{"v":1,"id":3,"cmd":"status"}' poll
+sep="',' or '}' was expected"
+# A file whose mtime is old is read again when its size, its mtime or its
+# identity changed: each change alone shows a new line.
+old=mtime:1000000000
+id2='{"v":1,"id":2,"cmd":"status"}'
+reader "${ok}
+line 29: ok status keep_resume=0 id=2" reset "line:${ok_line}" "$old" poll \
+    "line:${id2}" "$old" poll
+reader "${ok}
+line 29: ok status keep_resume=0 id=2" reset "line:${ok_line}" "$old" poll \
+    "write:${id2}" mtime:1000000001 poll
+reader "${ok}
+line 29: ok status keep_resume=0 id=2" reset "line:${ok_line}" "$old" poll \
+    "replace:${id2}
+" "$old" poll
+# A line with no usable id is answered once per distinct line, and a line
+# whose id was read is answered once under that id.
+reader 'line 20: ,"id":null,"cmd":"stop","ok":false,"error":{"code":"bad_request","message":"id is missing"}
+'"$(bad_json 4 'an object was expected')
+$(bad_json 5 'an object was expected')"'
+line 21: ,"id":"x","ok":false,"error":{"code":"bad_json","message":"'"${sep}"'"}' \
+    reset 'line:{"v":1,"cmd":"stop"}' line:junk poll line:junk \
+    'line:{"v":1,"cmd":"stop"}' poll line:junk2 'line:{"v":1,"id":"x" junk}' poll \
+    'line:{"v":1,"id":"x","cmd":"stop"}' poll
+# Ids stay seen as the seen set grows past its first 64 slots.
+many=() want=
+for i in $(seq 1 40); do
+    many+=("line:{\"v\":1,\"id\":${i},\"cmd\":\"status\"}")
+    want+="line $((28 + ${#i})): ok status keep_resume=0 id=${i}"$'\n'
+done
+reader "${want%$'\n'}" reset "${many[@]}" poll trunc:0 "${many[0]}" "${many[39]}" \
+    'line: {"v":1,"id":1,"cmd":"status"}' poll
+# A line made of an id's text is not that id.
+reader "$(bad_json 3 'an object was expected')
+line 31: ok status keep_resume=0 id=\"x\"" reset 'line:"x"' poll \
+    'line:{"v":1,"id":"x","cmd":"status"}' poll
+# CRLF ends a line, and blank lines are skipped.
+reader "${ok}" reset "crlf:${ok_line}" line: crlf: poll
+# 65536 bytes fit, 65537 do not.
+reader "$(bad_json 65536 'an object was expected')
+line 65537: ,\"id\":null,\"ok\":false,\"error\":{\"code\":\"too_long\",\"message\":\"the line is over 65536 bytes\"}
+${ok}" reset fill:65536 line: fill:65537 line: "line:${ok_line}" poll
+# A NUL is data.
+reader "$(bad_json 32 'NUL in a string')" reset 'part:{"v":1,"id":"n' nul \
+    'line:","cmd":"status"}' poll
+# A file over 1 MiB runs nothing, and says so once, until it is emptied. Both
+# files are a filler line and the 30 bytes of ok_line.
+long='line 1048545: ,"id":null,"ok":false,"error":{"code":"too_long","message":"the line is over 65536 bytes"}'
+reader "${long}
+${ok}" reset fill:1048545 line: "line:${ok_line}" poll
+reader "too_big
+${ok}" reset fill:1048546 line: "line:${ok_line}" poll poll trunc:0 \
+    "line:${ok_line}" poll
+# A second time over 1 MiB says so again.
+reader 'too_big
+too_big' reset fill:1048577 poll trunc:0 poll fill:1048577 poll
+# A FIFO is refused, since opening one blocks until a writer comes.
+if ! target_is_windows; then
+    reader 'reset: is not a plain file: a link, a FIFO, a folder, or a file with several names
+failed' fifo reset poll
+fi
+
+# A change that keeps the size and the mtime, as cp -p or a server clock behind
+# ours makes, still runs, at the latest a second after the last read.
+pinned=(reset "write:${ok_line}" "$old" poll "write:${id2}" "$old" poll stats)
+reader "${ok}
+reads=1 feeds=1 parses=1
+reads=1 feeds=1 parses=1
+line 29: ok status keep_resume=0 id=2" "${pinned[@]}" wait:999 poll stats \
+    wait:1 poll
+# Within the same second, the nanoseconds tell two writes apart.
+reader "${ok}
+line 29: ok status keep_resume=0 id=2" reset "write:${ok_line}" \
+    stamp:1000000000.100 poll "write:${id2}" stamp:1000000000.200 poll
+# A file written under 2 seconds before its read is read again at each poll,
+# and an older one is not.
+reader "${ok}
+line 29: ok status keep_resume=0 id=2" reset "write:${ok_line}" age:1 poll \
+    "write:${id2}" age:1 poll
+reader "${ok}
+reads=1 feeds=1 parses=1" reset "write:${ok_line}" age:3 poll \
+    "write:${id2}" age:3 poll stats
+# The same bytes read again are not parsed again, nor fed when the whole file
+# is the same.
+reader "${ok}
+line 29: ok status keep_resume=0 id=2
+reads=2 feeds=1 parses=2
+reads=3 feeds=2 parses=2" reset "line:${ok_line}" "line:${id2}" poll wait:1000 \
+    poll stats "line:${ok_line}" poll stats
+
+# --control-idle counts from the later of the last command and the pause
+# start, and only while paused. Times are in ms.
+selftest_queue_lines '5000 stop
+11000 stop
+35001 stop' control-idle 5 pause@0 pause@4999 pause@5000 cmd@6000 \
+    pause@10999 pause@11000 run@20000 run@30000 pause@30001 pause@35000 \
+    pause@35001
+selftest_queue '' control-idle 0 pause@0 pause@999999
+
+# Closing undoes the --events and the pause that opening turned on.
+mkdir -p "${tmpdir}/out" "${tmpdir}/idle/out" "${tmpdir}/status/out"
+selftest_queue_lines 'started events=1 paused=1 idle=600
+ended events=0 paused=0' control-channel "$tmpdir" start end
+# The idle stop fires once: a second stop request would cut (3).
+selftest_queue_lines 'started events=1 paused=1 idle=1
+stop=2
+stop=2
+stop=2' control-channel "${tmpdir}/idle" idle:1 start sleep:1100 tick:0:0 \
+    tick:0:0 tick:0:0
+# A stop left in the file never runs, and a status reply carries the queued
+# and in-flight counts of its tick.
+selftest_queue_lines 'started events=1 paused=1 idle=600
+stop=0' control-channel "${tmpdir}/status" 'send:{"v":1,"id":"old","cmd":"stop"}' \
+    start 'send:{"v":1,"id":"s","cmd":"status"}' tick:5:3
+# A command file in the output folder fails the start.
+mkdir -p "${tmpdir}/inside/out"
+selftest_queue 'start failed' control-channel "${tmpdir}/inside" out:. start
+# The CLI empties the file before its sandbox applies, so the start reads it
+# as it is, read-only: a command written in between runs, but only once the
+# channel started. A file the CLI made is removed when the crawl never starts,
+# and kept once it did, as is one that was there before or put in its place.
+mkdir -p "${tmpdir}/prep/out" "${tmpdir}/made/out" "${tmpdir}/kept/out" \
+    "${tmpdir}/refuse/out" "${tmpdir}/refuse2/out" "${tmpdir}/swapped/out"
+ro=
+if target_is_windows || test "$(id -u)" = 0; then
+    echo "Windows or root: the start is not checked on a read-only file"
+else
+    ro='readonly'
+fi
+selftest_queue_lines 'prepare: is usable
+stop=0
+started events=1 paused=1 idle=600
+stop=0' control-channel "${tmpdir}/prep" 'send:{"v":1,"id":"old","cmd":"stop"}' \
+    prepare 'send:{"v":1,"id":"s","cmd":"status"}' ${ro:+"$ro"} tick:0:0 start \
+    tick:0:0
+selftest_queue_lines 'prepare: is usable
+exists=1
+ended events=0 paused=0
+exists=0' control-channel "${tmpdir}/made" prepare exists end exists
+selftest_queue_lines 'prepare: is usable
+ended events=0 paused=0
+exists=1' control-channel "${tmpdir}/swapped" prepare \
+    'replace:{"v":1,"id":"s","cmd":"status"}' end exists
+selftest_queue_lines 'prepare: is usable
+started events=1 paused=1 idle=600
+ended events=0 paused=0
+exists=1' control-channel "${tmpdir}/kept" prepare start end exists
+selftest_queue_lines 'prepare: is usable
+start failed
+exists=0' control-channel "${tmpdir}/refuse" prepare out:. start exists
+selftest_queue_lines 'prepare: is usable
+start failed
+exists=1' control-channel "${tmpdir}/refuse2" 'send:{"v":1,"id":"s","cmd":"status"}' \
+    prepare out:. start exists
+# A FIFO fails the start.
+if ! target_is_windows; then
+    mkdir "${tmpdir}/fifo"
+    selftest_queue 'start failed' control-channel "${tmpdir}/fifo" fifo start
+fi
+
+selftest_run_queued
+idle=$(count_matching_lines '"event":"control_idle","seconds":1}' \
+    "${tmpdir}/idle/out/hts-events.jsonl")
+test "$idle" = 1 || fail "${idle} control_idle lines: $(<"${tmpdir}/idle/out/hts-events.jsonl")"
+grep -qF '"id":"s","cmd":"status","ok":true,"result":{"paused":true,"files":0,"bytes":0,"queued":5,"in_flight":3,' \
+    "${tmpdir}/status/out/hts-events.jsonl" ||
+    fail "status reply: $(<"${tmpdir}/status/out/hts-events.jsonl")"
+! grep -qF '"id":"old"' "${tmpdir}/status/out/hts-events.jsonl" ||
+    fail "the stale stop ran: $(<"${tmpdir}/status/out/hts-events.jsonl")"
+grep -qF '"id":"s","cmd":"status","ok":true' "${tmpdir}/prep/out/hts-events.jsonl" ||
+    fail "the command sent after prepare did not run: $(<"${tmpdir}/prep/out/hts-events.jsonl")"
+# no tick reads the file before the start
+first=$(head -n 1 "${tmpdir}/prep/out/hts-events.jsonl")
+grep -qF '"event":"control_ready"' <<<"$first" ||
+    fail "a command ran before the start: $(<"${tmpdir}/prep/out/hts-events.jsonl")"
+! grep -qF '"id":"old"' "${tmpdir}/prep/out/hts-events.jsonl" ||
+    fail "prepare kept the stale stop: $(<"${tmpdir}/prep/out/hts-events.jsonl")"
+ok "control requests, file reader, idle clock and channel"

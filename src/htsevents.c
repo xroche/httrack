@@ -318,6 +318,19 @@ void hts_events_refused_text(httrackp *opt, int found_on, hts_span link,
                      NULL);
 }
 
+void hts_events_line(httrackp *opt, const char *event, const String *fields) {
+  hts_events *ev;
+  String line = STRING_EMPTY;
+
+  if (!opt->events || (ev = events_open(opt)) == NULL)
+    return;
+  line_start(ev, &line, event);
+  StringMemcat(line, StringBuff(*fields), StringLength(*fields));
+  StringCat(line, "}\n");
+  events_write(opt, ev, &line);
+  StringFree(line);
+}
+
 LLint hts_events_refusals(const httrackp *opt) {
   const hts_events *const ev = (const hts_events *) opt->events_state;
 
