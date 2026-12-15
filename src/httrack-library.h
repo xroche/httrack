@@ -718,14 +718,15 @@ HTSEXT_API void hts_winprofile_argv_free(char **argv);
 
 /** Build the options WinHTTrack passes the engine for the winprofile.ini in
     the @p len bytes at @p text, keys read as WinHTTrack reads them. A value
-    the engine would refuse is dropped. Unlike WinHTTrack, the filter field
-    gives only its scan rules and URLs, never an option. URLs, the output
-    path and --cookies-file are the caller's: copy the cookies file into the
-    project and pass the copy. For "continue, cache priority", replace
-    --cache=N with -C1. @p argc, if not NULL, gets the word count. @return a
-    NULL-terminated array with no program name, released with
-    hts_winprofile_argv_free(), or NULL for a NULL @p text or on failure; ""
-    gives the defaults. Any thread may call this. */
+    the engine would refuse is dropped, except a proxy, which fails the call.
+    Unlike WinHTTrack, the filter field gives only its scan rules and URLs,
+    never an option. URLs, the output path and --cookies-file are the
+    caller's: copy the cookies file into the project and pass the copy. For
+    "continue, cache priority", replace --cache=N with -C1. @p argc, if not
+    NULL, gets the word count. @return a NULL-terminated array with no program
+    name, released with hts_winprofile_argv_free(), or NULL for a NULL @p
+    text, a line over 31999 bytes, a proxy the engine refuses, or on failure;
+    "" gives the defaults. Any thread may call this. */
 HTS_CHECK_RESULT HTS_OWNED HTS_FREED_BY(hts_winprofile_argv_free) HTSEXT_API
     char **hts_winprofile_argv(const char *text, size_t len, int *argc);
 

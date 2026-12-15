@@ -13,6 +13,8 @@ set -euo pipefail
 
 p() { selftest_queue "$2" proxyurl "$1"; }
 
+# the blanks around the argument go
+p ' proxy:3128 ' 'name=proxy port=3128 host=proxy kind=http'
 # bare host, with and without an explicit port
 p 'proxy.example.com:8080' 'name=proxy.example.com port=8080 host=proxy.example.com kind=http'
 p 'proxy.example.com' 'name=proxy.example.com port=8080 host=proxy.example.com kind=http'

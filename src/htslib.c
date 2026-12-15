@@ -4862,15 +4862,20 @@ static int proxy_default_port(const char *arg) {
 
 // port "a" of -P argument "arg": digits fitting TCP's 1..65535, else the scheme
 // default. Not sscanf("%d"): past INT_MAX it wraps to a garbage port (#602)
-static int parse_proxy_port(const char *a, const char *arg) {
+static int parse_proxy_port(hts_span a, const char *arg) {
+  char digits[8];
   int port;
 
-  if (!hts_parse_url_port(a, &port))
+  if (!hts_buf_put_span(HTS_BUF(digits), a) ||
+      !hts_parse_url_port(digits, &port))
     return proxy_default_port(arg);
   return port;
 }
 
-void hts_parse_proxy(const char *arg, hts_buf name, int *port) {
+void hts_parse_proxy(const char *raw, hts_buf name, int *port) {
+  // the blanks around the argument belong to neither the host nor the port
+  const hts_span s = hts_span_trim(hts_span_of(raw), " ", " ");
+  const char *const arg = s.p, *const end = s.p + s.len;
   const char *authority = strstr(arg, "://");
   const char *a, *at;
   size_t namelen, i;
@@ -4880,16 +4885,16 @@ void hts_parse_proxy(const char *arg, hts_buf name, int *port) {
   // scan back to the port ':' (or userinfo '@'), never past the authority (a
   // scheme's own colon is not a port separator) nor into an IPv6 literal (']'
   // stops it); inspect a[-1] from one-past-end so no pointer underflows
-  authority = (authority != NULL) ? authority + 3 : arg;
-  a = arg + strlen(arg);
+  authority = (authority != NULL && authority < end) ? authority + 3 : arg;
+  a = end;
   while (a > authority && a[-1] != ':' && a[-1] != '@' && a[-1] != ']')
     a--;
   if (a > authority && a[-1] == ':') {
-    *port = parse_proxy_port(a, arg);
+    *port = parse_proxy_port(hts_span_between(a, end), arg);
     namelen = (size_t) (a - 1 - arg);
   } else {
     *port = proxy_default_port(arg);
-    namelen = strlen(arg);
+    namelen = s.len;
   }
   at = authority;
   for (i = (size_t) (authority - arg); i < namelen; i++)

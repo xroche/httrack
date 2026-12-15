@@ -40,6 +40,10 @@ same -G5000 --max-pause=5000
 same --user-agent=Live/1.0 -F Live/1.0
 # An empty user agent sends none.
 same --user-agent= -F ''
+# CR and LF become spaces, so they cannot start a header.
+same $'--user-agent=a\r\nX-Evil: 1' -F $'a\r\nX-Evil: 1'
+same $'-Fa\nX-Evil: 1' -F $'a\nX-Evil: 1'
+same '-F (none)' -F '(none)'
 same --extended-parsing=0 -%P0
 same -t --test
 same --purge-old=0 -X0

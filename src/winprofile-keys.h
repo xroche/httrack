@@ -17,7 +17,7 @@ typedef struct {
   const char *legacy_of;
 } winprofile_key_t;
 
-#define WINPROFILE_KEY_COUNT 121
+#define WINPROFILE_KEY_COUNT 124
 
 /* clang-format off */
 static const winprofile_key_t winprofile_keys[WINPROFILE_KEY_COUNT] = {
@@ -142,6 +142,9 @@ static const winprofile_key_t winprofile_keys[WINPROFILE_KEY_COUNT] = {
   {"Pause", "", "setting", "string", "", "", "", "", "", "", "PauseFiles"},
   {"ProxyProtocol", "", "setting", "string", "", "", "", "", "", "", "ProxyType"},
   {"Iso9660", "", "read_only", "checkbox", "", "", "", "none", "", "", "Dos"},
+  {"Debug", "", "setting", "string", "", "", "", "", "", "", "DebugMode"},
+  {"ProxyPort", "", "setting", "string", "", "", "", "", "", "", "Port"},
+  {"ISO9660", "", "read_only", "checkbox", "", "", "", "none", "", "", "Dos"},
 };
 /* clang-format on */
 

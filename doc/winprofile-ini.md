@@ -43,7 +43,7 @@ That last clause is load-bearing: a WinHTTrack older than httrack-windows#124 sa
 
 Three checkbox keys were rotated in WebHTTrack until #1324: it filed the "test all links" box under `Near`, the "catch all URLs" box under `Test`, and the "get non-HTML files near a link" box under `ParseAll`. WinHTTrack's names match their meanings on all three, and Android's table agrees with it key for key, so WebHTTrack was the lone outlier. Files WebHTTrack saved before that fix carry the rotation and nothing marks them, so those three settings come back shuffled once.
 
-Android spells three keys that already had WinHTTrack names differently: `ProxyProtocol` for `ProxyType`, `KeepWwwPrefix` for `KeepWww`, `KeepDoubleSlashes` for `KeepSlashes` (its field-to-key tables). The values agree, so only the name keeps those settings from crossing. Android also wrote `Debugging` for `DebugMode` until httrack-android#293.
+Android spells three keys that already had WinHTTrack names differently: `ProxyProtocol` for `ProxyType`, `KeepWwwPrefix` for `KeepWww`, `KeepDoubleSlashes` for `KeepSlashes` (its field-to-key tables). The values agree, so only the name keeps those settings from crossing. Android also wrote `Debugging` for `DebugMode` until httrack-android#293. An older HTTraQt wrote `ProxyPort` for `Port`, `Debug` for `DebugMode`, and the ISO bit of `Dos` as a key of its own, `ISO9660`.
 
 `Dos` is the one key that is not a number, a checkbox or a list. WinHTTrack packs two independent boxes into it, `m_dos | (m_iso9660 << 1)`, and reads them back with `& 1` and `& 2`, so it alone can write 3. WebHTTrack has no "both" entry, so it shows 3 as DOS names and drops the ISO bit on re-save. Android reads both bits. An older Android kept the ISO bit in a key of its own, `Iso9660`. `Dos=0` is neither box and so means long names, not DOS names, which is why a front end that cannot show 3 must fall back on 1: storing 0 turns the setting into its opposite on the next reopen. Both bits set means DOS names on every side, since that is the precedence WinHTTrack applies when it builds `-L`.
 
@@ -103,7 +103,7 @@ writes an auto-named archive.
 `MailIndex` sends `--mime-html` (`-%M`), the MHT archive that WinHTTrack's
 "Build a mail archive" box asks for.
 
-`hts_winprofile_argv()` differs from WinHTTrack on purpose in five places,
+`hts_winprofile_argv()` differs from WinHTTrack on purpose in the places below,
 because the file may come from someone else. It judges each word as the engine
 reads it, after the engine turns `-&` into `-%` and `(none)` into `""`.
 
@@ -119,7 +119,8 @@ reads it, after the engine turns `-&` into `-%` and `(none)` into `""`.
 - WinHTTrack glues a number field to its flag as typed, so `Depth=5#R` sends
   `-r5#R`. The engine call sends a number field only when the engine takes it
   as a number. So `MaxConn=007.5` sends `-%c7.5`, and `MaxConn=1e5` sends
-  nothing, where WinHTTrack sends both as typed.
+  nothing, where WinHTTrack sends both as typed. A number past the engine's
+  cap is sent as the cap, so `MaxRate=99999999999` sends `-A2147483647`.
 - WinHTTrack drops a `UserID`, `Footer`, `AcceptLanguage`, `DefaultReferer` or
   `BuildString` value starting with `-`. The engine call sends any value the
   command line takes after its option, so it drops only a value naming an
@@ -133,10 +134,17 @@ reads it, after the engine turns `-&` into `-%` and `(none)` into `""`.
   the current folder.
 - WinHTTrack reads no old key spelling. The engine call reads a key's
   `legacy_of` spelling when the current key is absent. It also reads an older
-  Android's `Iso9660=1` as the ISO bit of `Dos`.
+  Android's `Iso9660=1` and an older HTTraQt's `ISO9660=1` as the ISO bit of
+  `Dos`.
+- WinHTTrack keeps the first 31999 bytes of a line. The engine call fails on a
+  longer line, so a long filter list never loses its tail.
+- WinHTTrack sends the proxy as typed. The engine call trims the blanks around
+  `Proxy` and `Port`, and fails when the engine refuses the proxy, because
+  without `-P` the mirror would connect directly.
 
 The engine call trims the blanks around each `Accept*` value and around each
-half of a `MIMEDefs` pair, so `MIMEDefsExt1= php ` still sends `php=...`.
+half of a `MIMEDefs` pair, so `MIMEDefsExt1= php ` still sends `php=...`. A
+pair with an empty half sends nothing.
 
 A `default_state` of `derived` means the value is computed at run time, so no
 fixed default can be stated. Two rows have one: `AcceptLanguage`, built from the

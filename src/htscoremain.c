@@ -806,7 +806,7 @@ HTSEXT_API hts_live_result hts_set_live_option(httrackp *opt, const char *arg) {
   char BIGSTK argbuf[2][HTS_CDLMAXSIZE];
   char *ret_argv[2] = {argbuf[0], argbuf[1]};
   char name[8];
-  const char *val;
+  char *val;
   const live_row *row = NULL;
   live_value v = {0, 0, HTS_FALSE, HTS_FALSE, 0, NULL};
   hts_security_capped capped;
@@ -855,6 +855,9 @@ HTSEXT_API hts_live_result hts_set_live_option(httrackp *opt, const char *arg) {
       val++;
   } else if (argbuf[0][strlen(name)] != '\0')
     return HTS_LIVE_BAD_VALUE;
+  /* as the command line cleans the word, so CR and LF start no header */
+  if (row->kind == LIVE_STRING)
+    cmdl_clean_word(val);
   if (!live_read(row->kind, val, &v))
     return HTS_LIVE_BAD_VALUE;
   if (opt == NULL)
@@ -1068,6 +1071,18 @@ static hts_boolean cmdl_value_fits(httrackp *opt, const char *name,
   return why == NULL;
 }
 
+/* Is VAL a -P value with no blank inside its host and port? The blanks around
+   it are ignored, and a password may hold one. */
+static hts_boolean cmdl_proxy_ok(const char *val) {
+  const hts_span v = hts_span_trim(hts_span_of(val), " ", " ");
+  const char *const at = strrchr(val, '@');
+  const hts_span host = at != NULL && at < v.p + v.len
+                            ? hts_span_between(at + 1, v.p + v.len)
+                            : v;
+
+  return hts_span_find(host, ' ') == host.len;
+}
+
 /* Would the command line take val as the value of the short option name? */
 static hts_live_result check_detached(const char *name, const char *val) {
   double pmin = 0, pmax = 0;
@@ -1084,6 +1099,8 @@ static hts_live_result check_detached(const char *name, const char *val) {
     ok = cmdl_pause_range(val, &pmin, &pmax);
   else if (strcmp(name, "-%X") == 0)
     ok = val[0] != '\0';
+  else if (strcmp(name, "-P") == 0)
+    ok = cmdl_proxy_ok(val);
   return ok && cmdl_value_too_long(name, val) == NULL ? HTS_LIVE_OK
                                                       : HTS_LIVE_BAD_VALUE;
 }
@@ -3644,6 +3661,12 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             } else {
               char BIGSTK pname[HTS_URLMAXSIZE * 2];
 
+              /* a host with a blank would fail, so refuse it */
+              if (!cmdl_proxy_ok(argv[na])) {
+                cmdl_panic_value(
+                    opt, "Invalid proxy: blank in its host or port", argv[na]);
+                return -1;
+              }
               opt->proxy.active = 1;
               hts_parse_proxy(argv[na], HTS_BUF(pname), &opt->proxy.port);
               StringCopy(opt->proxy.name, pname);

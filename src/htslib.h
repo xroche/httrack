@@ -795,7 +795,8 @@ HTS_CHECK_RESULT hts_boolean adr_scheme_is(const char *adr, const char *scheme);
 /* Split a -P proxy argument "[scheme://][user:pass@]host[:port]" into the proxy
    host string (scheme and any user:pass kept, for later stripping and auth),
    written NUL-terminated into NAME (truncated to fit), and the port in *port.
-   The port defaults by scheme: 1080 for socks5/socks5h, else 8080. */
+   The port defaults by scheme: 1080 for socks5/socks5h, else 8080. The blanks
+   around ARG are ignored. */
 void hts_parse_proxy(const char *arg, hts_buf name, int *port);
 /* RFC 2045 caps a base64 line at 76 characters, which encode 57 input bytes. */
 #define HTS_BASE64_LINE_BYTES 57
