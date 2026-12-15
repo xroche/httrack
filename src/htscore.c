@@ -390,6 +390,32 @@ hts_boolean hts_record_link(httrackp *opt, const char *address,
   return success;
 }
 
+hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr, int ptr,
+                                  int numero_passe) {
+  robots_wizard *const robots = (robots_wizard *) opt->robotsptr;
+
+  /* a known host has its robots.txt queued already */
+  if (checkrobots(robots, adr, "") == -1)
+    return HTS_TRUE;
+  robots_claim(opt, robots, adr);
+  if (checkrobots(robots, adr, "") != -1) {
+    hts_log_print(opt, LOG_ERROR, "Unexpected robots.txt error at %d",
+                  __LINE__);
+    return HTS_TRUE;
+  }
+  if (!hts_record_link(opt, adr, "/robots.txt", "", "", "", NULL))
+    return HTS_FALSE;
+  heap_top(opt)->testmode = 0;
+  heap_top(opt)->premier = heap_top_index(opt);
+  heap_top(opt)->precedent = ptr;
+  heap_top(opt)->depth = 0;
+  heap_top(opt)->pass2 = hts_max_int(0, numero_passe);
+  heap_top(opt)->retry = 0;
+  hts_log_print(opt, LOG_DEBUG, "robots.txt added at %s",
+                adr_nologin(opt, adr));
+  return HTS_TRUE;
+}
+
 void hts_link_set_self_parented(httrackp *opt, int depth, int pass2) {
   lien_url *const link = heap_top(opt);
 
@@ -1458,9 +1484,21 @@ static void mirror_robots_txt(httrackp *opt, int ptr, robots_wizard *robots,
                     adr_nologin(opt, heap_adr(opt, ptr)), infobuff);
     }
   }
+  if (HTTP_IS_OK(r->statuscode))
+    robots_mark_loaded(opt, robots, heap_adr(opt, ptr));
   /* robots_parse ran, so this body's rules gate the sitemap fetch.
      A failed probe still falls back to the well-known location. */
   hts_sitemap_robots(opt, heap_adr(opt, ptr), sitemaps);
+}
+
+/* A 4xx robots.txt sets no rules (RFC 9309), so the host's rules are known. */
+static void mirror_robots_answered(httrackp *opt, int ptr,
+                                   robots_wizard *robots, const htsblk *r) {
+  if (ptr < opt->lien_tot && heap_at(opt, ptr) != NULL &&
+      strnotempty(heap_sav(opt, ptr)) == 0 &&
+      strcmp(heap_fil(opt, ptr), "/robots.txt") == 0 && r->statuscode >= 400 &&
+      r->statuscode < 500)
+    robots_mark_loaded(opt, robots, heap_adr(opt, ptr));
 }
 
 /* Write a readme beside an HTML page stored without being scanned. */
@@ -2056,6 +2094,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   /* Before the first XH_extuninit, whose checkrobots_free() frees these. */
   robots.adr = NULL; // list head, holds no rules
   robots.token = NULL;
+  robots.loaded = HTS_FALSE;
   robots.next = NULL;
   opt->robotsptr = &robots;
   /* The first XH_extuninit may run before hash_init(), and frees it. */
@@ -2498,6 +2537,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     hts_manifest_record(opt, ptr, &r, &end, cancelled);
 
   jump_if_done:
+    mirror_robots_answered(opt, ptr, &robots, &r);
     // libérer les liens
     if (r.adr) {
       freet(r.adr);
@@ -3721,8 +3761,8 @@ hts_boolean hts_wait_available_socket(struct_back *sback, httrackp *opt,
     /* time limit (-E) exceeded, or an exit: stop waiting for a socket (#481) */
     if (!back_checkmirror(opt) || hts_is_exiting(opt))
       break;
-    /* a paused crawl parks here in a type probe: rules apply while paused */
-    hts_apply_user_changes(opt, sback, ptr, NULL, NULL);
+    /* a paused crawl parks here in a type probe: --control rules apply now */
+    hts_control_apply(opt, sback, ptr, NULL, NULL);
     if (!hts_loop_tick(sback, opt, -1, ptr)) {
       opt->state._hts_in_html_parsing = prev;
       return HTS_FALSE;

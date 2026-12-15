@@ -326,13 +326,17 @@ line once HTTrack has done the work, which can come after later replies. For
 links it dropped, and <tt>rules</tt>, the filters now set. For
 <tt>add_url</tt>, it is an array with the <tt>url</tt> and the
 <tt>status</tt> of each URL: <tt>added</tt>, <tt>exists</tt> (already known),
-<tt>envelope</tt>, <tt>robots</tt>, <tt>filtered</tt> (a filter given at
+<tt>envelope</tt>, <tt>robots</tt>, <tt>robots_pending</tt> (the
+robots.txt of its host is not read yet, so HTTrack fetches it: send the URL
+again later), <tt>filtered</tt> (a filter given at
 launch refuses it), <tt>bad_url</tt>, <tt>max_links</tt> (<tt>-#L</tt> is
 reached), <tt>mime</tt> (its type is refused), <tt>no_memory</tt> or
 <tt>not_applied</tt> (the run stopped before that URL). When the run ends
 first, the <tt>result</tt> is <tt>{"status":"not_applied"}</tt>. A paused crawl still changes its filters
 and adds URLs, but an added URL whose type HTTrack must ask the server waits
-for the resume.</p>
+for the resume. HTTrack answers every command it reads at once before it
+applies them, so a <tt>resume</tt> read with earlier commands takes effect
+first. Wait for their <tt>applied</tt> lines before you resume.</p>
 
 <p>Each command gets one <tt>reply</tt> line, in file order, with its
 <tt>id</tt> and <tt>cmd</tt>. Then comes <tt>"ok":true</tt> and a

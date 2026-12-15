@@ -712,14 +712,18 @@ typedef struct add_url_ctx {
 } add_url_ctx;
 
 /* Where an added URL stands against the --control envelope. */
-static hts_add_result add_url_envelope(httrackp *opt, const lien_adrfil *af) {
-  /* http leaves adr without a scheme; ftp would reach a web port too */
+static hts_add_result add_url_envelope(add_url_ctx *ctx,
+                                       const lien_adrfil *af) {
+  httrackp *const opt = (httrackp *) ctx->str->opt;
+
+  /* http leaves adr without a scheme. Any other scheme, such as ftp, is
+     refused. */
   if (strstr(af->adr, "://") != NULL &&
       !hts_starts_with_ci(af->adr, "https://"))
     return HTS_ADD_BAD_URL;
   switch (hts_control_envelope(opt, HTS_ORIGIN_ADD_URL, af->adr, af->fil)) {
   case HTS_ENVELOPE_IN:
-    return HTS_ADD_ADDED;
+    break;
   case HTS_ENVELOPE_HOST:
     return HTS_ADD_ENVELOPE;
   case HTS_ENVELOPE_RULE:
@@ -727,7 +731,13 @@ static hts_add_result add_url_envelope(httrackp *opt, const lien_adrfil *af) {
   case HTS_ENVELOPE_ROBOTS:
     return HTS_ADD_ROBOTS;
   }
-  return HTS_ADD_ENVELOPE;
+  /* a host's unread robots.txt forbids nothing, so judge once it is read */
+  if (!opt->robots || robots_loaded((robots_wizard *) opt->robotsptr, af->adr))
+    return HTS_ADD_ADDED;
+  if (!hts_record_robots_txt(opt, af->adr, *ctx->str->ptr_,
+                             ctx->str->numero_passe))
+    return hts_maxlinks_no_room(opt) ? HTS_ADD_MAX_LINKS : HTS_ADD_NO_MEMORY;
+  return HTS_ADD_ROBOTS_PENDING;
 }
 
 /* Add url as a new root with the full depth, as a user's add does. With
@@ -769,7 +779,7 @@ static hts_add_result add_url_one_(add_url_ctx *ctx, const char *url) {
                   url_nologin(opt, add_url));
     return HTS_ADD_BAD_URL;
   }
-  if (ctx->clamp && (verdict = add_url_envelope(opt, &add.af)) != HTS_ADD_ADDED)
+  if (ctx->clamp && (verdict = add_url_envelope(ctx, &add.af)) != HTS_ADD_ADDED)
     return verdict;
   former.adr[0] = former.fil[0] = '\0';
   r_sv = url_savename(&add, NULL, NULL, NULL, opt, sback, cache, hash, ptr,
@@ -780,15 +790,15 @@ static hts_add_result add_url_one_(add_url_ctx *ctx, const char *url) {
     r_sv =
         hts_wait_delayed(str, &add, NULL, NULL, &former, &forbidden_url, NULL);
   }
+  /* nothing is recorded once the run is stopping, a cancelled probe included */
+  if (hts_run_is_ending(opt))
+    return HTS_ADD_NOT_APPLIED;
   if (r_sv == -1)
     return HTS_ADD_BAD_URL;
   /* the name resolution may have moved it */
-  if (ctx->clamp && (verdict = add_url_envelope(opt, &add.af)) != HTS_ADD_ADDED)
+  if (ctx->clamp && (verdict = add_url_envelope(ctx, &add.af)) != HTS_ADD_ADDED)
     return verdict;
-  if (forbidden_url != 1 && IS_DELAYED_EXT(add.save) && hts_run_is_ending(opt))
-    return HTS_ADD_NOT_APPLIED;
-  /* A refused type, or a stop that left the placeholder: recording that name
-     is the bug. */
+  /* a refused type, or a name the probe left unresolved, is not recorded */
   if (forbidden_url == 1 || IS_DELAYED_EXT(add.save)) {
     hts_log_print(opt, LOG_NOTICE, "Link %s%s not added after user request",
                   adr_nologin(opt, add.af.adr), add.af.fil);

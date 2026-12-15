@@ -39,6 +39,9 @@ ua='Mozilla/5.0 denysitemap'
 # A start page below the root, so that only a rule takes the crawl up to
 # sitemap.xml: the start folder's own rule would pass robots.txt at -s1.
 printf '<a href="p.html">p</a><a href="../sitemap.xml">s</a>\n' >"${root}/sub/index.html"
+# Two slow pages, so -c8 always has free sockets.
+printf '<a href="statperiod/p0.html">s</a><a href="statperiod/p1.html">s</a>\n' \
+    >"${root}/running.html"
 for f in p new new2 blocked/b sub/p; do
     printf '%s\n' "$f" >"${root}/${f}.html"
 done
@@ -90,15 +93,16 @@ for f in sitemap.xml blocked/b.html; do
 done
 test ! -e "${out}/localhost_${SRV_PORT}" || fail "the crawl reached localhost"
 
-# At -s1, robots.txt stops a setfilters rule. A launch rule passes it, which
-# shows that the test sees the fetch.
+# At -s1, robots.txt stops a setfilters rule, for the link and for the guessed
+# sitemap of -%m. A launch rule passes it, which shows that the test sees the
+# fetch.
 for run in control launch; do
     : >"$SRV_LOG"
     ctl="${tmpdir}/${run}.jsonl"
     out="${tmpdir}/${run}"
     rule=()
     test "$run" = control || rule=('+*/sitemap.xml')
-    control_start "$out" "$ctl" -s1 -F "$ua" --max-time="$CRAWL_MAX_TIME" \
+    control_start "$out" "$ctl" -s1 -%m -F "$ua" --max-time="$CRAWL_MAX_TIME" \
         "${BASEURL}/sub/index.html" ${rule[@]+"${rule[@]}"}
     control_send "$ctl" '{"v":1,"id":"f","cmd":"setfilters","rules":["+*/sitemap.xml"]}'
     control_await_applied '"f"'
@@ -114,10 +118,30 @@ for run in control launch; do
         assert_match '"url":"http://127.0.0.1:[0-9]+/sitemap.xml","reason":"robots"' \
             "$(<"${out}/hts-events.jsonl")" "no robots refusal"
     else
-        test "$(fetched sitemap.xml)" = 1 ||
+        test "$(fetched sitemap.xml)" -ge 1 ||
             fail "a launch rule did not override robots.txt at -s1"
     fi
 done
+# With free sockets the crawl never waits for one, and an add still applies.
+: >"$SRV_LOG"
+ctl="${tmpdir}/free.jsonl"
+out="${tmpdir}/free"
+control_start "$out" "$ctl" -c8 -%N1 -s0 --max-time="$CRAWL_MAX_TIME" \
+    "${BASEURL}/running.html"
+control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+# shellcheck disable=SC2016 # $(fetched ...) is evaluated at each poll
+wait_until_still_running 'test "$(fetched running.html)" = 1' \
+    "the crawl never resumed" "$crawlpid"
+# past the -%c window after the last connection, when no socket wait runs
+sleep 0.5
+control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${BASEURL}/new.html\"]}"
+control_await_applied '"a"'
+assert_match 'new.html","status":"added"' "$CONTROL_APPLIED" "add with free sockets"
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "free: httrack exited ${rc}: $(<"${out}.log")"
+test "$(fetched new.html)" = 1 || fail "the add with free sockets was not fetched"
 # The crawl starts paused in the start URL's type probe, where an add waits. A
 # stop now ends the run first, and the add is answered not_applied.
 : >"$SRV_LOG"
@@ -133,4 +157,34 @@ crawlpid=
 grep -qF '"event":"applied","id":"n","cmd":"add_url","result":{"status":"not_applied"}' \
     "$CONTROL_EVENTS" || fail "no not_applied line: $(<"$CONTROL_EVENTS")"
 test "$(fetched new.html)" = 0 || fail "a stopped run fetched the add"
+
+# A stop during an add's type probe answers that URL not_applied and records
+# nothing (p1 and p2 answer in 10s).
+# -z logs each add.
+: >"$SRV_LOG"
+ctl="${tmpdir}/probe.jsonl"
+out="${tmpdir}/probe"
+control_start "$out" "$ctl" -c1 -s0 -z --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
+urls="\"${BASEURL}/slowprobe/p0.bin\",\"${BASEURL}/slowprobe/p1.bin\""
+urls+=",\"${BASEURL}/slowprobe/p2.bin\""
+control_send "$ctl" "{\"v\":1,\"id\":\"t\",\"cmd\":\"add_url\",\"urls\":[${urls}]}"
+control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+wait_until_still_running "grep -q 'arrived [A-Z]* /slowprobe/p1.bin' '$SRV_LOG'" \
+    "p1.bin was never probed" "$crawlpid"
+control_send "$ctl" '{"v":1,"id":"s","cmd":"stop","keep_resume":true}'
+control_await_applied '"t"'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+for want in 'p0.bin","status":"added' 'p1.bin","status":"not_applied' \
+    'p2.bin","status":"not_applied'; do
+    case $CONTROL_APPLIED in
+    *"$want"*) ;;
+    *) fail "no ${want} in ${CONTROL_APPLIED}" ;;
+    esac
+done
+test "$(count_matching_lines 'Link added by user: .*/p0.bin' "${out}/hts-log.txt")" = 1 ||
+    fail "no line for the p0.bin add in hts-log.txt"
+test "$(count_matching_lines 'Link added by user: .*/p1.bin' "${out}/hts-log.txt")" = 0 ||
+    fail "p1.bin was recorded after the stop"
 ok "add_url adds inside the envelope only, and robots.txt holds against setfilters"

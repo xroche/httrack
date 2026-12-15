@@ -90,8 +90,9 @@ static const char *const verb_names[] = {HTS_SPAN_WORDS(
     "pause", "resume", "stop", "status", "add_url", "setfilters")};
 
 static const char *const add_result_names[HTS_ADD_RESULT_COUNT] = {
-    "added",   "exists",    "envelope", "robots",    "filtered",
-    "bad_url", "max_links", "mime",     "no_memory", "not_applied"};
+    "added",          "exists",    "envelope",   "robots",
+    "robots_pending", "filtered",  "bad_url",    "max_links",
+    "mime",           "no_memory", "not_applied"};
 
 /* ------------------------------------------------------------ */
 /* The strict JSON reader                                       */

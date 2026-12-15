@@ -408,6 +408,12 @@ hts_boolean hts_record_link(httrackp *opt, const char *address,
                             const char *ref_address, const char *ref_file,
                             const char *codebase);
 
+/* Queue the robots.txt of host adr, once per host, as a link of ptr in pass
+   numero_passe. HTS_FALSE when hts_record_link() failed. Crawl thread only. */
+HTS_CHECK_RESULT hts_boolean hts_record_robots_txt(httrackp *opt,
+                                                   const char *adr, int ptr,
+                                                   int numero_passe);
+
 /* Make the most recently recorded link its own parent: a normal fetch (no
    test, no import) at the given depth and pass, with the full retry budget. */
 void hts_link_set_self_parented(httrackp *opt, int depth, int pass2);

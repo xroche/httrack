@@ -31,6 +31,7 @@ printf '<a href="http://localhost:%s/other.html">o</a><a href="p.html">p</a>\n' 
     "$SRV_PORT" >"${root}/index.html"
 printf 'other\n' >"${root}/other.html"
 printf 'p\n' >"${root}/p.html"
+printf 'new\n' >"${root}/new.html"
 # /hops/tolocal.html redirects here, on localhost.
 printf '<a href="lhchild.html">c</a>\n' >"${root}/hops/lhtarget.html"
 printf 'child\n' >"${root}/hops/lhchild.html"
@@ -60,7 +61,8 @@ envelope_crawl() {
         fail "${name}: p.html missing"
 }
 
-envelope_crawl inside '["+*"]' add
+# -s0: an add would otherwise wait for robots.txt, and never reach its redirect.
+envelope_crawl inside '["+*"]' add -s0
 assert_match '"ok":true,"result":\{"queued":1,"wide":\["\+\*"\]\}' \
     "$(grep -F '"event":"reply","id":"f"' "$CONTROL_EVENTS")" "setfilters reply"
 assert_match '"result":\{"dropped":0,"rules":\["\+\*"\]\}' \
@@ -76,7 +78,7 @@ assert_match '"event":"refused","url":"http://localhost:[0-9]+/other.html","reas
 
 # Control: a bare host name lets the same crawl fetch both, so the test sees a
 # fetch on localhost when the envelope allows one.
-envelope_crawl listed '["+*"]' add --control-hosts 127.0.0.1,localhost
+envelope_crawl listed '["+*"]' add -s0 --control-hosts 127.0.0.1,localhost
 assert_match 'tolocal.html","status":"added"' "$CONTROL_APPLIED" "listed add_url"
 test "$(requested hops/lhtarget.html)" -ge 1 ||
     fail "--control-hosts listed localhost, yet lhtarget.html was not fetched"
@@ -86,10 +88,15 @@ test "$(count_matching_lines '"reason":"envelope"' "$CONTROL_EVENTS")" = 0 ||
     fail "an envelope refusal with localhost listed: $(<"$CONTROL_EVENTS")"
 
 # A start URL's own redirect sets the envelope, so it may lead to localhost.
+# The add applies after the first start URL's probe, before the second's.
 : >"$SRV_LOG"
-control_start "${tmpdir}/start" "${tmpdir}/start.jsonl" \
-    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/hops/tolocal.html"
+control_start "${tmpdir}/start" "${tmpdir}/start.jsonl" -s0 \
+    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html" "${BASEURL}/hops/tolocal.html"
+control_send "${tmpdir}/start.jsonl" \
+    "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${BASEURL}/new.html\"]}"
 control_send "${tmpdir}/start.jsonl" '{"v":1,"id":"r","cmd":"resume"}'
+control_await_applied '"a"'
+assert_match 'new.html","status":"added"' "$CONTROL_APPLIED" "add before a start redirect"
 rc=0
 wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
 crawlpid=

@@ -233,13 +233,14 @@ void hts_control_tick(httrackp *opt, int queued, int in_flight);
 /* What became of one URL of an add_url. */
 typedef enum hts_add_result {
   HTS_ADD_ADDED,
-  HTS_ADD_EXISTS,    /* already known to the crawl */
-  HTS_ADD_ENVELOPE,  /* on a host --control may not reach */
-  HTS_ADD_ROBOTS,    /* robots.txt forbids it */
-  HTS_ADD_FILTERED,  /* a rule given at launch refuses it */
-  HTS_ADD_BAD_URL,   /* not a URL */
-  HTS_ADD_MAX_LINKS, /* -#L is reached */
-  HTS_ADD_MIME,      /* its type is refused */
+  HTS_ADD_EXISTS,         /* already known to the crawl */
+  HTS_ADD_ENVELOPE,       /* on a host --control may not reach */
+  HTS_ADD_ROBOTS,         /* robots.txt forbids it */
+  HTS_ADD_ROBOTS_PENDING, /* its host's robots.txt is queued: send it again */
+  HTS_ADD_FILTERED,       /* a rule given at launch refuses it */
+  HTS_ADD_BAD_URL,        /* not a URL */
+  HTS_ADD_MAX_LINKS,      /* -#L is reached */
+  HTS_ADD_MIME,           /* its type is refused */
   HTS_ADD_NO_MEMORY,
   HTS_ADD_NOT_APPLIED, /* the run ended first */
   HTS_ADD_RESULT_COUNT
