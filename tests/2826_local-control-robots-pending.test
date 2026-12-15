@@ -33,7 +33,13 @@ require_httrack
         printf '<a href="statperiod/p%d.html">s</a>\n' "$i"
     done
 } >"${root}/index.html"
-printf '<a href="p.html">p</a>\n' >"${root}/short.html"
+# The slow links keep the crawl running until the pause after p.html lands.
+{
+    printf '<a href="p.html">p</a>\n'
+    for i in 8 9; do
+        printf '<a href="statperiod/p%d.html">s</a>\n' "$i"
+    done
+} >"${root}/short.html"
 for i in 4 5 6 7; do
     printf '<a href="statperiod/p%d.html">s</a>\n' "$i"
 done >"${root}/more.html"
