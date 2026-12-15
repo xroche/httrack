@@ -818,12 +818,21 @@ static hts_boolean control_folder_exists(const char *path) {
   String local = STRING_EMPTY;
   hts_boolean exists;
 
+  if (path[0] == '\0')
+    return HTS_FALSE;
 #ifdef _WIN32
-  if (strpbrk(path, "/\\") == NULL)
+  if (strpbrk(path, "/\\") == NULL) {
+    /* "c:x" is in the working folder of drive c: */
+    if (path[1] == ':') {
+      StringCopyN(local, path, 2);
+      path += 2;
+    }
+    StringCat(local, "./");
+  }
 #else
   if (strchr(path, '/') == NULL)
-#endif
     StringCopy(local, "./");
+#endif
   StringCat(local, path);
   exists = dir_exists(StringBuff(local));
   StringFree(local);
