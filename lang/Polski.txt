@@ -1125,7 +1125,7 @@ Zaloguj się do witryny w innej karcie tej przeglądarki. Otwórz narzędzia dew
 Cookies for: %s. Browser identity: %s.
 Ciasteczka dla: %s. Tożsamość przeglądarki: %s.
 A login cannot be saved for this address, so nothing was kept.
-Dla tego adresu nie można zapisać logowania, więc nic nie zostało zapisane.
+Dla tego adresu nie można zapisać danych logowania, więc nic nie zostało zapisane.
 Yes
 Tak
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.

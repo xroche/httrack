@@ -1125,7 +1125,7 @@ Accedi al sito in un'altra scheda di questo browser. Apri gli strumenti per svil
 Cookies for: %s. Browser identity: %s.
 Cookie per: %s. Identità del browser: %s.
 A login cannot be saved for this address, so nothing was kept.
-Non è possibile salvare un accesso per questo indirizzo, quindi non è stato conservato nulla.
+Non è possibile salvare i dati di accesso per questo indirizzo, quindi non è stato conservato nulla.
 Yes
 Sì
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.

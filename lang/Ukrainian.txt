@@ -1125,7 +1125,7 @@ Log in to the site in another tab of this browser. Open the developer tools (F12
 Cookies for: %s. Browser identity: %s.
 Cookies для: %s. Ідентифікатор браузера: %s.
 A login cannot be saved for this address, so nothing was kept.
-Для цієї адреси не можна зберегти вхід, тому нічого не збережено.
+Для цієї адреси не можна зберегти дані входу, тому нічого не збережено.
 Yes
 Так
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.

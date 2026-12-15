@@ -1125,7 +1125,7 @@ Ushbu brauzerning boshqa varag’ida saytga kiring. Dasturchi vositalarini (F12)
 Cookies for: %s. Browser identity: %s.
 Cookies tegishli saytlar: %s. Brauzer identifikatori: %s.
 A login cannot be saved for this address, so nothing was kept.
-Bu manzil uchun kirishni saqlab bo'lmaydi, shuning uchun hech narsa saqlanmadi.
+Bu manzil uchun kirish ma’lumotlarini saqlab bo’lmaydi, shuning uchun hech narsa saqlanmadi.
 Yes
 Ha
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
