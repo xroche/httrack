@@ -307,8 +307,11 @@ static void st_envelope_free(httrackp *o, st_envelope *e) {
   freet(e->filters);
 }
 
-/* Print the envelope's verdict on url, found on link ptr. */
-static int st_envelope_test(httrackp *o, int ptr, const char *url) {
+/* Print the envelope's verdict on url, of origin origin. A start URL taken
+   joins the envelope, as hts_acceptlink() does with a start URL's redirect. */
+static int st_envelope_test(httrackp *o, hts_link_origin origin,
+                            const char *url) {
+  hts_envelope env;
   static const char *const names[] = {"in", "host", "rule", "robots"};
   lien_adrfil af;
 
@@ -316,20 +319,28 @@ static int st_envelope_test(httrackp *o, int ptr, const char *url) {
     fprintf(stderr, "control-envelope: bad URL %s\n", url);
     return 1;
   }
-  printf("%s %s\n", url, names[hts_control_envelope(o, ptr, af.adr, af.fil)]);
+  env = hts_control_envelope(o, origin, af.adr, af.fil);
+  if (origin == HTS_ORIGIN_START && env == HTS_ENVELOPE_IN)
+    hts_control_start_host(o, af.adr);
+  printf("%s %s\n", url, names[env]);
   return 0;
 }
 
-/* hts_control_add_fn: print the URL and add nothing. */
+/* hts_control_add_fn: print the URL and add nothing. A URL holding "stop"
+   stops the run, as a stop read during an add's probe does. */
 static hts_add_result st_add(void *arg, const char *url) {
-  (void) arg;
+  httrackp *const o = (httrackp *) arg;
+
   printf("add %s\n", url);
+  if (strstr(url, "stop") != NULL)
+    hts_store_release_int(&o->state.stop, 1);
   return strstr(url, "exists") != NULL ? HTS_ADD_EXISTS : HTS_ADD_ADDED;
 }
 
 static int st_control_channel(httrackp *opt, int argc, char **argv) {
   httrackp *const o = hts_create_opt();
   st_envelope env;
+  String starts = STRING_EMPTY;
   int ret = 0;
   int i;
 
@@ -377,7 +388,7 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
     } else if (strcmp(op, "exists") == 0) {
       printf("exists=%d\n", fexist_utf8(file) ? 1 : 0);
     } else if (strcmp(op, "start") == 0) {
-      if (hts_control_start(o))
+      if (hts_control_start(o, StringBuff(starts)))
         printf("started events=%d paused=%d idle=%d\n", o->events ? 1 : 0,
                o->state._hts_setpause, o->control_idle);
       else
@@ -408,6 +419,8 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
                   : *arg == 'd' ? HTS_TRAVEL_SAME_DOMAIN
                   : *arg == 'l' ? HTS_TRAVEL_SAME_TLD
                                 : HTS_TRAVEL_SAME_ADDRESS;
+    } else if (strncmp(op, "alias:", 6) == 0) {
+      StringCopy(o->host_alias, arg);
     } else if (strncmp(op, "robots:", 7) == 0) {
       o->robots = atoi(arg);
     } else if (strncmp(op, "rule:", 5) == 0) {
@@ -431,15 +444,27 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
                    hts_buf_at(NULL, 0), HTS_TRUE, hts_buf_at(NULL, 0));
       StringFree(host);
       StringFree(body);
+    } else if (strncmp(op, "starts:", 7) == 0) {
+      /* the start URLs, before start */
+      StringCat(starts, arg);
+      StringCat(starts, "\n");
     } else if (strncmp(op, "seed:", 5) == 0) {
-      ret = st_envelope_test(o, 0, arg);
+      ret = st_envelope_test(o, HTS_ORIGIN_START, arg);
     } else if (strncmp(op, "link:", 5) == 0) {
-      ret = st_envelope_test(o, 1, arg);
+      ret = st_envelope_test(o, HTS_ORIGIN_LINK, arg);
     } else if (strncmp(op, "add:", 4) == 0) {
-      ret = st_envelope_test(o, -1, arg);
+      ret = st_envelope_test(o, HTS_ORIGIN_ADD_URL, arg);
+    } else if (strncmp(op, "origin:", 7) == 0) {
+      /* the origin of a link on link 0, inside an add with origin:add */
+      if (strcmp(arg, "add") == 0)
+        hts_control_adding(o, HTS_TRUE);
+      printf("origin=%s\n",
+             hts_control_origin(o, 0) == HTS_ORIGIN_START ? "start" : "link");
+      if (strcmp(arg, "add") == 0)
+        hts_control_adding(o, HTS_FALSE);
     } else if (strcmp(op, "apply") == 0) {
       /* no link is queued past ptr, so no backing pool is needed */
-      hts_control_apply(o, NULL, o->lien_tot - 1, st_add, NULL);
+      hts_control_apply(o, NULL, o->lien_tot - 1, st_add, o);
       printf("rules=%d\n", env.filptr);
     } else if (strcmp(op, "apply-rules") == 0) {
       hts_control_apply(o, NULL, o->lien_tot - 1, NULL, NULL);
@@ -452,9 +477,34 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
     }
   }
   hts_control_end(o);
+  StringFree(starts);
   st_envelope_free(o, &env);
   hts_free_opt(o);
   return ret;
+}
+
+/* -#test=control-siphash: the SipHash-2-4 reference vectors of 0, 8 and 15
+   bytes, then whether two readers draw two keys. */
+static int st_control_siphash(httrackp *opt, int argc, char **argv) {
+  /* key 00 01 .. 0f, read little-endian */
+  const uint64_t k[2] = {0x0706050403020100ULL, 0x0f0e0d0c0b0a0908ULL};
+  const char msg[15] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14};
+  static const size_t lens[] = {0, 8, 15};
+  hts_control_reader a, b;
+  size_t i;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  for (i = 0; i < sizeof(lens) / sizeof(lens[0]); i++)
+    printf("%016llx\n", (unsigned long long) hts_control_siphash24(
+                            k, hts_span_at(msg, lens[i])));
+  memset(&a, 0, sizeof(a));
+  memset(&b, 0, sizeof(b));
+  hts_control_reader_key(&a);
+  hts_control_reader_key(&b);
+  printf("keys differ=%d\n", memcmp(a.key, b.key, sizeof(a.key)) != 0 ? 1 : 0);
+  return 0;
 }
 
 /* -#test=control-hosts <list>...: check each --control-hosts value. */
@@ -489,4 +539,8 @@ const struct selftest_entry selftests_control[] = {
      st_control_channel},
     {"control-hosts", "<list>...", "check each --control-hosts value",
      st_control_hosts},
+    {"control-siphash", "",
+     "print SipHash-2-4 reference vectors and whether two readers draw two "
+     "keys",
+     st_control_siphash},
     {NULL, NULL, NULL, NULL}};

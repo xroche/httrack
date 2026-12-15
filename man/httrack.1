@@ -328,7 +328,7 @@ write hts\-events.jsonl, one JSON line per refused URL with the reason, then a s
 .IP \-@C
 read JSON commands (pause, resume, stop, status, add_url, setfilters) from a file outside the folders the crawl writes. No link deeper in the mirror may lead to its folder. Each line runs once by its id, and the answer goes to hts\-events.jsonl, so the option turns on \-\-events. The crawl starts paused (\-\-control /tmp/agent.jsonl) (\-\-control <param>)
 .IP \-@H
-with \-\-control, the hosts that added URLs and rules may reach, as host or host:port, comma\-separated (default: the start hosts, widened by \-d, \-l or \-e) (\-\-control\-hosts example.com,localhost:8080) (\-\-control\-hosts <param>)
+with \-\-control, the hosts that added URLs and rules may reach, as host or host:port (default: the start hosts, widened by \-d, \-l or \-e) (\-\-control\-hosts example.com,localhost:8080) (\-\-control\-hosts <param>)
 .IP \-@IN
 with \-\-control, stop when paused with no command for N seconds (0=never, default 600). A run stopped before any file fails (\-\-control\-idle[=N])
 .IP \-@X
@@ -787,8 +787,8 @@ The
 .I paused
 field of a status reply does not see a pause from
 .IR hts\-stop.lock .
-Added URLs and filters cannot take the crawl past its envelope: the hosts of
-the start URLs, widened by
+Added URLs and filters cannot take the crawl past its envelope. The envelope
+is the start hosts, widened by
 .IR \-d ,
 .I \-l
 or
@@ -803,7 +803,7 @@ The commands and replies are described in
 .I \-\-control\-hosts <list>
 With
 .IR \-\-control ,
-the hosts the crawl may reach, separated by commas. A
+this sets the hosts the crawl may reach, separated by commas. A
 .I host
 allows every port, and
 .I host:port

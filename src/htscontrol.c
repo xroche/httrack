@@ -480,7 +480,7 @@ static void request_urls(json_member *m, hts_control_request *req) {
   }
   for (i = 0; i < m->count; i++) {
     if (m->list[i][0] == '\0') {
-      request_fail(req, HTS_CONTROL_BAD_ARG, "an URL is empty", NULL);
+      request_fail(req, HTS_CONTROL_BAD_ARG, "a URL is empty", NULL);
       return;
     }
   }
@@ -676,8 +676,7 @@ static void sip_round(uint64_t v[4]) {
   v[2] = SIP_ROTL(v[2], 32);
 }
 
-/* SipHash-2-4 of s under the 128-bit key k. */
-static uint64_t siphash24(const uint64_t k[2], hts_span s) {
+uint64_t hts_control_siphash24(const uint64_t k[2], hts_span s) {
   uint64_t v[4];
   uint64_t m;
   size_t i, j;
@@ -706,13 +705,10 @@ static uint64_t siphash24(const uint64_t k[2], hts_span s) {
   return v[0] ^ v[1] ^ v[2] ^ v[3];
 }
 
-/* Draw r's secret key once, so the writer of the file cannot choose two lines
-   with one key. */
-static void reader_key(hts_control_reader *r) {
+void hts_control_reader_key(hts_control_reader *r) {
   if (r->keyed)
     return;
   if (!hts_random_bytes(r->key, sizeof(r->key))) {
-    /* still keyed per run, if guessable */
     const hts_mono now = hts_mono_now();
 
     r->key[0] = (uint64_t) (uintptr_t) r ^ 0x9e3779b97f4a7c15ULL;
@@ -723,8 +719,8 @@ static void reader_key(hts_control_reader *r) {
 
 /* The 64-bit key of the bytes of s. */
 static uint64_t seen_key(hts_control_reader *r, hts_span s) {
-  reader_key(r);
-  return siphash24(r->key, s);
+  hts_control_reader_key(r);
+  return hts_control_siphash24(r->key, s);
 }
 
 /* Add key to r's seen set, and say whether it was new. Out of memory, a key
@@ -1396,7 +1392,7 @@ static hts_boolean reader_read(hts_control_reader *r, int fd,
   {
     const uint64_t k2[2] = {r->key[1], r->key[0]};
 
-    h2 = siphash24(k2, hts_span_at(buf, n));
+    h2 = hts_control_siphash24(k2, hts_span_at(buf, n));
   }
   if (r->reads == 1 || h1 != r->hash1 || h2 != r->hash2) {
     r->hash1 = h1;
@@ -1434,15 +1430,10 @@ void hts_control_reader_free(hts_control_reader *r) {
   memset(r, 0, sizeof(*r));
 }
 
-/* ------------------------------------------------------------ */
-/* The envelope hosts                                           */
-/* ------------------------------------------------------------ */
-
 /* A host name is at most this long, its NUL included. */
 #define CONTROL_HOST_MAX 256
 
-/* An envelope host takes any port, or 80 and 443 only. Other values are a
-   port. */
+/* Port markers: any port, or 80 and 443 only. */
 #define CONTROL_PORT_ANY (-1)
 #define CONTROL_PORT_WEB 0
 
@@ -1532,13 +1523,6 @@ static hts_boolean control_port_ok(const control_host *h, int port) {
                                       : h->port == port);
 }
 
-/* The last label of host, or host. */
-static const char *control_tld(const char *host) {
-  const char *const dot = strrchr(host, '.');
-
-  return dot != NULL ? dot + 1 : host;
-}
-
 /* ------------------------------------------------------------ */
 /* The channel                                                  */
 /* ------------------------------------------------------------ */
@@ -1557,6 +1541,7 @@ typedef struct hts_control {
   int in_flight;
   control_hosts hosts;     /* the envelope's hosts */
   hts_boolean hosts_given; /* from --control-hosts, else start URLs */
+  int adding;              /* hts_control_adding() depth */
   int filters;             /* rules of setfilters, after the user's */
   struct control_pending *pending, **pending_end; /* add_url, setfilters */
 } hts_control;
@@ -1577,32 +1562,39 @@ static hts_control *control_of(const httrackp *opt) {
   return st != NULL && st->started ? st : NULL;
 }
 
+/* Add the host of the start URL adr to the envelope of st. */
+static void control_add_start_host(httrackp *opt, hts_control *st,
+                                   const char *adr) {
+  control_host h;
+  size_t i;
+
+  if (!control_host_of(adr, HTS_FALSE, &h))
+    return;
+  if (h.port == 80 || h.port == 443)
+    h.port = CONTROL_PORT_WEB;
+  for (i = 0; i < TypedArraySize(st->hosts); i++) {
+    const control_host *const e = &TypedArrayNth(st->hosts, i);
+
+    if (strcmp(e->name, h.name) == 0 && e->port == h.port)
+      return;
+  }
+  if (!TypedArrayPush(st->hosts, h))
+    hts_log_print(opt, LOG_WARNING, "control: no memory to keep the host %s",
+                  h.name);
+}
+
 /* Does the host of adr pass the envelope's host test? */
-static hts_boolean envelope_host(httrackp *opt, hts_control *st, int ptr,
-                                 const char *adr) {
+static hts_boolean envelope_host(httrackp *opt, const hts_control *st,
+                                 hts_link_origin origin, const char *adr) {
   const int travel = opt->travel & HTS_TRAVEL_SCOPE_MASK;
   control_host h;
   size_t i;
 
   if (!control_host_of(adr, HTS_FALSE, &h))
     return HTS_FALSE;
-  if (ptr == 0 && !st->hosts_given) {
-    /* a start URL: the hosts it adds are the envelope */
-    control_host start = h;
-
-    if (start.port == 80 || start.port == 443)
-      start.port = CONTROL_PORT_WEB;
-    for (i = 0; i < TypedArraySize(st->hosts); i++) {
-      const control_host *const e = &TypedArrayNth(st->hosts, i);
-
-      if (strcmp(e->name, start.name) == 0 && e->port == start.port)
-        return HTS_TRUE;
-    }
-    if (!TypedArrayPush(st->hosts, start))
-      hts_log_print(opt, LOG_WARNING, "control: no memory to keep the host %s",
-                    start.name);
+  /* a start URL and its redirects define the envelope */
+  if (origin == HTS_ORIGIN_START && !st->hosts_given)
     return HTS_TRUE;
-  }
   if (!st->hosts_given && travel == HTS_TRAVEL_EVERYWHERE)
     return HTS_TRUE;
   for (i = 0; i < TypedArraySize(st->hosts); i++) {
@@ -1617,7 +1609,7 @@ static hts_boolean envelope_host(httrackp *opt, hts_control *st, int ptr,
     if ((travel == HTS_TRAVEL_SAME_DOMAIN &&
          hts_travel_same_domain(e->name, h.name) == 1) ||
         (travel == HTS_TRAVEL_SAME_TLD &&
-         strcmp(control_tld(e->name), control_tld(h.name)) == 0) ||
+         hts_travel_same_tld(e->name, h.name) == 1) ||
         hts_host_same_alias(hts_host_alias_rules(opt), e->name, h.name,
                             hts_host_alias_collapse_www(opt)))
       return HTS_TRUE;
@@ -1625,22 +1617,22 @@ static hts_boolean envelope_host(httrackp *opt, hts_control *st, int ptr,
   return HTS_FALSE;
 }
 
-hts_envelope hts_control_envelope(httrackp *opt, int ptr, const char *adr,
-                                  const char *fil) {
-  hts_control *const st = control_of(opt);
-  const int launch = opt->wizard_filters + opt->user_filters;
+hts_envelope hts_control_envelope(httrackp *opt, hts_link_origin origin,
+                                  const char *adr, const char *fil) {
+  const hts_control *const st = control_of(opt);
+  const int below_control = opt->wizard_filters + opt->user_filters;
   int verdict;
 
   if (st == NULL)
     return HTS_ENVELOPE_IN;
-  if (!envelope_host(opt, st, ptr, adr))
+  if (!envelope_host(opt, st, origin, adr))
     return HTS_ENVELOPE_HOST;
-  if (ptr == 0)
+  if (origin == HTS_ORIGIN_START)
     return HTS_ENVELOPE_IN;
-  /* the rules given at launch, without the ones setfilters added */
+  /* the rules below the control layer: launch and front end rules */
   verdict = filters_match_url(*opt->filters.filters,
-                              hts_min_int(launch, *opt->filters.filptr), adr,
-                              fil, NULL);
+                              hts_min_int(below_control, *opt->filters.filptr),
+                              adr, fil, NULL);
   if (verdict == -1)
     return HTS_ENVELOPE_RULE;
   if (hts_robots_forbids(opt, adr, fil, verdict != 0, HTS_FALSE))
@@ -1648,8 +1640,29 @@ hts_envelope hts_control_envelope(httrackp *opt, int ptr, const char *adr,
   return HTS_ENVELOPE_IN;
 }
 
+hts_link_origin hts_control_origin(const httrackp *opt, int ptr) {
+  const hts_control *const st = (const hts_control *) opt->control_state;
+
+  return ptr == 0 && (st == NULL || st->adding == 0) ? HTS_ORIGIN_START
+                                                     : HTS_ORIGIN_LINK;
+}
+
+void hts_control_adding(httrackp *opt, hts_boolean on) {
+  hts_control *const st = (hts_control *) opt->control_state;
+
+  if (st != NULL)
+    st->adding += on ? 1 : -1;
+}
+
+void hts_control_start_host(httrackp *opt, const char *adr) {
+  hts_control *const st = control_of(opt);
+
+  if (st != NULL && !st->hosts_given)
+    control_add_start_host(opt, st, adr);
+}
+
 /* The name of r in an applied event. */
-static const char *hts_add_result_name(hts_add_result r) {
+static const char *add_result_name(hts_add_result r) {
   return (unsigned) r < HTS_ADD_RESULT_COUNT ? add_result_names[r] : "unknown";
 }
 
@@ -1694,7 +1707,7 @@ static void control_applied_urls(hts_control *st, const control_pending *p,
     StringCat(result, i != 0 ? ",{" : "{");
     StringCat(result, "\"url\":");
     hts_json_string(&result, p->list[i]);
-    hts_json_field_string(&result, "status", hts_add_result_name(r[i]));
+    hts_json_field_string(&result, "status", add_result_name(r[i]));
     StringAddchar(result, '}');
   }
   StringAddchar(result, ']');
@@ -1719,10 +1732,8 @@ void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
                        hts_control_add_fn add, void *arg) {
   hts_control *const st = control_of(opt);
 
-  /* a stopping run answers them not_applied at its end */
-  if (hts_run_is_ending(opt))
-    return;
-  while (st != NULL && st->pending != NULL) {
+  /* a stop can land inside an add's probe, so check before each command */
+  while (st != NULL && st->pending != NULL && !hts_run_is_ending(opt)) {
     control_pending *const p = st->pending;
     String result = STRING_EMPTY;
 
@@ -1737,7 +1748,8 @@ void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
       if ((r = calloct(n, sizeof(*r))) == NULL)
         break; /* tried again at the next call */
       for (i = 0; i < n; i++)
-        r[i] = add(arg, p->list[i]);
+        r[i] =
+            hts_run_is_ending(opt) ? HTS_ADD_NOT_APPLIED : add(arg, p->list[i]);
       control_applied_urls(st, p, r);
       freet(r);
     } else {
@@ -1769,13 +1781,22 @@ void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
   }
 }
 
+void hts_apply_user_changes(httrackp *opt, struct_back *sback, int ptr,
+                            hts_control_add_fn add, void *arg) {
+  /* the control layer sits after the front end's rules */
+  hts_apply_live_filters(opt, sback, ptr);
+  hts_control_apply(opt, sback, ptr, add, arg);
+}
+
 void hts_control_drain(httrackp *opt) {
   hts_control *const st = control_of(opt);
 
   while (st != NULL && st->pending != NULL) {
     String result = STRING_EMPTY;
 
-    StringCat(result, "{\"status\":\"not_applied\"}");
+    StringCat(result, "{\"status\":");
+    hts_json_string(&result, add_result_name(HTS_ADD_NOT_APPLIED));
+    StringAddchar(result, '}');
     control_applied(st, st->pending, &result);
     StringFree(result);
     control_pending_pop(st);
@@ -1944,7 +1965,7 @@ hts_control_file_status hts_control_prepare(httrackp *opt) {
   return status;
 }
 
-hts_boolean hts_control_start(httrackp *opt) {
+hts_boolean hts_control_start(httrackp *opt, const char *starts) {
   const char *const path = StringBuff(opt->control_file);
   const hts_control *const prepared = (hts_control *) opt->control_state;
   hts_control *st;
@@ -1973,6 +1994,17 @@ hts_boolean hts_control_start(httrackp *opt) {
     hts_log_print(opt, LOG_ERROR, "control: --control-hosts: %s", why);
     hts_control_end(opt);
     return HTS_FALSE;
+  }
+  /* fixed before any command can apply, so that no add_url widens it */
+  if (!st->hosts_given && starts != NULL) {
+    hts_span rest = hts_span_of(starts), line;
+
+    while (hts_span_next_in(&rest, '\n', &line)) {
+      char url[HTS_URLMAXSIZE * 2];
+
+      if (hts_buf_put_span(HTS_BUF(url), line))
+        control_add_start_host(opt, st, url);
+    }
   }
   st->started = HTS_TRUE;
   st->events_was = opt->events;

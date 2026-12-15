@@ -211,10 +211,20 @@ HTS_CHECK_RESULT hts_boolean hts_control_idle_tick(hts_control_idle *c,
 HTS_CHECK_RESULT hts_control_file_status hts_control_prepare(httrackp *opt);
 
 /* Open --control at the start of a mirror: empty the file unless
-   hts_control_prepare() did, pause the crawl and write control_ready.
+   hts_control_prepare() did, take the envelope's hosts from starts, the start
+   URLs one per line (NULL for none), pause the crawl and write control_ready.
    HTS_TRUE without --control. HTS_FALSE, logged, when the file cannot be read.
    Crawl thread only. */
-HTS_CHECK_RESULT hts_boolean hts_control_start(httrackp *opt);
+HTS_CHECK_RESULT hts_boolean hts_control_start(httrackp *opt,
+                                               const char *starts);
+
+/* SipHash-2-4 of s under the 128-bit key k. */
+HTS_CHECK_RESULT uint64_t hts_control_siphash24(const uint64_t k[2],
+                                                hts_span s);
+
+/* Draw r's secret key once, so the writer of the file cannot choose two lines
+   with one key. */
+void hts_control_reader_key(hts_control_reader *r);
 
 /* Read and run the new commands, at most every 100 ms. queued and in_flight
    are what the next status reply reports. Crawl thread only. */
@@ -241,28 +251,55 @@ typedef hts_add_result (*hts_control_add_fn)(void *arg, const char *url);
 /* Apply the add_url and setfilters commands queued, in order, dropping the
    queued links after ptr that new rules refuse, and write an applied event for
    each. With add NULL, stop at the first add_url. Nothing is applied once
-   the run is stopping. Crawl thread only. */
+   the run is stopping: the URLs of an add_url not tried yet are not_applied.
+   Crawl thread only. */
 void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
                        hts_control_add_fn add, void *arg);
 
-/* Answer each add_url and setfilters not applied yet with a not_applied
-   event, before the run's last event. Crawl thread only. */
+/* Apply the front end's rules, then the --control commands, as
+   hts_apply_live_filters() and hts_control_apply() do. Crawl thread only. */
+void hts_apply_user_changes(httrackp *opt, struct_back *sback, int ptr,
+                            hts_control_add_fn add, void *arg);
+
+/* Answer each unapplied add_url and setfilters with a not_applied event,
+   before the run's last event. Crawl thread only. */
 void hts_control_drain(httrackp *opt);
+
+/* Where a link the envelope judges comes from. */
+typedef enum hts_link_origin {
+  HTS_ORIGIN_START,   /* a start URL given at launch, or one of its redirects */
+  HTS_ORIGIN_LINK,    /* found by the crawl */
+  HTS_ORIGIN_ADD_URL, /* named by an add_url */
+} hts_link_origin;
 
 /* Where a link stands against the --control envelope. */
 typedef enum hts_envelope {
   HTS_ENVELOPE_IN,
   HTS_ENVELOPE_HOST,   /* a host commands may not reach */
-  HTS_ENVELOPE_RULE,   /* a rule given at launch refuses it */
+  HTS_ENVELOPE_RULE,   /* a rule below the control layer refuses it */
   HTS_ENVELOPE_ROBOTS, /* robots.txt forbids it, whatever the command rules */
 } hts_envelope;
 
-/* May the crawl take adr fil, found on link ptr? ptr is 0 for a start URL,
-   which only the host test applies to, and -1 for an add_url. Always
-   HTS_ENVELOPE_IN without --control. Crawl thread only. */
-HTS_CHECK_RESULT hts_envelope hts_control_envelope(httrackp *opt, int ptr,
+/* Does the envelope let the crawl take adr fil? A start URL gets the host test
+   only. Changes nothing. Always HTS_ENVELOPE_IN without --control. Crawl
+   thread only. */
+HTS_CHECK_RESULT hts_envelope hts_control_envelope(httrackp *opt,
+                                                   hts_link_origin origin,
                                                    const char *adr,
                                                    const char *fil);
+
+/* The origin of a link found on link ptr: a start URL is found on the primary
+   page, outside an add. Crawl thread only. */
+HTS_CHECK_RESULT hts_link_origin hts_control_origin(const httrackp *opt,
+                                                    int ptr);
+
+/* Mark the links judged from now on as found by an added URL, until a call
+   with on HTS_FALSE. Calls nest. Crawl thread only. */
+void hts_control_adding(httrackp *opt, hts_boolean on);
+
+/* Count the host of adr, a start URL's redirect the crawl took, in the
+   envelope, unless --control-hosts gave the hosts. Crawl thread only. */
+void hts_control_start_host(httrackp *opt, const char *adr);
 
 /* Is list a valid --control-hosts value? Empty is. Else HTS_FALSE with why
    in dst. */

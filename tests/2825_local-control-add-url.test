@@ -1,8 +1,13 @@
 #!/bin/bash
 #
-# --control: add_url adds a new URL, and refuses one outside the envelope, one
-# robots.txt forbids, one a launch rule refuses and one already known. At -s1 a
-# setfilters "+" rule does not override robots.txt, where a launch rule does.
+# --control: add_url adds a new URL, while paused or running, and refuses:
+# - one outside the envelope,
+# - one robots.txt forbids,
+# - one a launch rule refuses,
+# - one already known,
+# - one that is not http or https.
+# At -s1 a setfilters "+" rule does not override robots.txt, where a launch
+# rule does.
 
 set -euo pipefail
 
@@ -34,7 +39,7 @@ ua='Mozilla/5.0 denysitemap'
 # A start page below the root, so that only a rule takes the crawl up to
 # sitemap.xml: the start folder's own rule would pass robots.txt at -s1.
 printf '<a href="p.html">p</a><a href="../sitemap.xml">s</a>\n' >"${root}/sub/index.html"
-for f in p new blocked/b sub/p; do
+for f in p new new2 blocked/b sub/p; do
     printf '%s\n' "$f" >"${root}/${f}.html"
 done
 fetched() { count_matching_lines "\"GET /$1 " "$SRV_LOG"; }
@@ -53,28 +58,33 @@ control_send "$ctl" '{"v":1,"id":"p","cmd":"pause"}'
 control_await '"p"'
 urls="\"http://localhost:${SRV_PORT}/new.html\",\"${BASEURL}/sitemap.xml\""
 urls+=",\"${BASEURL}/blocked/b.html\",\"${BASEURL}/index.html\""
-urls+=",\"${BASEURL}/new.html\""
+urls+=",\"${BASEURL}/new.html\",\"ftp://127.0.0.1:${SRV_PORT}/f\""
 control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[${urls}]}"
 control_await '"a"'
-assert_match '"ok":true,"result":\{"queued":5\}' "$CONTROL_REPLY" "add_url reply"
+assert_match '"ok":true,"result":\{"queued":6\}' "$CONTROL_REPLY" "add_url reply"
 control_await_applied '"a"'
 for want in "localhost:${SRV_PORT}/new.html\",\"status\":\"envelope" \
     "sitemap.xml\",\"status\":\"robots" \
     "blocked/b.html\",\"status\":\"filtered" \
     "127.0.0.1:${SRV_PORT}/index.html\",\"status\":\"exists" \
-    "127.0.0.1:${SRV_PORT}/new.html\",\"status\":\"added"; do
+    "127.0.0.1:${SRV_PORT}/new.html\",\"status\":\"added" \
+    "ftp://127.0.0.1:${SRV_PORT}/f\",\"status\":\"bad_url"; do
     case $CONTROL_APPLIED in
     *"$want"*) ;;
     *) fail "no ${want} in ${CONTROL_APPLIED}" ;;
     esac
 done
 control_send "$ctl" '{"v":1,"id":"r2","cmd":"resume"}'
+control_send "$ctl" "{\"v\":1,\"id\":\"a2\",\"cmd\":\"add_url\",\"urls\":[\"${BASEURL}/new2.html\"]}"
+control_await_applied '"a2"'
+assert_match 'new2.html","status":"added"' "$CONTROL_APPLIED" "add_url while running"
 rc=0
 wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
 crawlpid=
 test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
 test -s "${out}/127.0.0.1_${SRV_PORT}/new.html" || fail "the added new.html is missing"
 test "$(fetched new.html)" = 1 || fail "new.html fetched $(fetched new.html) times"
+test "$(fetched new2.html)" = 1 || fail "new2.html fetched $(fetched new2.html) times"
 for f in sitemap.xml blocked/b.html; do
     test "$(fetched "$f")" = 0 || fail "${f} was fetched"
 done
@@ -110,6 +120,7 @@ for run in control launch; do
 done
 # The crawl starts paused in the start URL's type probe, where an add waits. A
 # stop now ends the run first, and the add is answered not_applied.
+: >"$SRV_LOG"
 ctl="${tmpdir}/end.jsonl"
 out="${tmpdir}/end"
 control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
@@ -121,4 +132,5 @@ wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
 crawlpid=
 grep -qF '"event":"applied","id":"n","cmd":"add_url","result":{"status":"not_applied"}' \
     "$CONTROL_EVENTS" || fail "no not_applied line: $(<"$CONTROL_EVENTS")"
+test "$(fetched new.html)" = 0 || fail "a stopped run fetched the add"
 ok "add_url adds inside the envelope only, and robots.txt holds against setfilters"

@@ -663,8 +663,8 @@ void help(const char *app, int more) {
           "starts paused (--control /tmp/agent.jsonl)");
   infomsg(
       " @H  with --control, the hosts that added URLs and rules may reach, "
-      "as host or host:port, comma-separated (default: the start hosts, "
-      "widened by -d, -l or -e) (--control-hosts example.com,localhost:8080)");
+      "as host or host:port (default: the start hosts, widened by -d, -l or "
+      "-e) (--control-hosts example.com,localhost:8080)");
   infomsg(" @IN with --control, stop when paused with no command for N seconds "
           "(0=never, default 600). A run stopped before any file fails");
   infomsg(" @X  exit with a distinct non-zero status when the run did not "

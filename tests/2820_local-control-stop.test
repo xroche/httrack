@@ -93,7 +93,7 @@ test "$(count_matching_lines '"event":"control_idle","seconds":3}' "$CONTROL_EVE
 aborted || fail "the idle stop did not keep the cache: $(<"${out}/hts-log.txt")"
 
 # --continue finishes it, and doit.log replays no --control option, or this
-# run would wait paused, or refuse --control-hosts without --control.
+# run would wait paused.
 doit=$(head -n 1 "${out}/hts-cache/doit.log")
 case $doit in
 *-@C* | *-@I* | *-@H* | *.jsonl*) fail "doit.log keeps --control: ${doit}" ;;

@@ -29,7 +29,7 @@ out="${tmpdir}/out"
 control_start "$out" "$ctl" -c1 -%N1 --max-time="$CRAWL_MAX_TIME" \
     "${BASEURL}/latency/index.html"
 control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
-# shellcheck disable=SC2016 # gets runs at each poll
+# shellcheck disable=SC2016 # $gets is evaluated at each poll
 wait_until_still_running 'test "$(gets)" -ge 4' "the crawl never resumed" \
     "$crawlpid"
 control_send "$ctl" '{"v":1,"id":"p","cmd":"pause"}'

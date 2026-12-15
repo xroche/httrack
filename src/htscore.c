@@ -2243,7 +2243,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   }
   mirror_run_begin(opt);
   run_begun = HTS_TRUE;
-  if (!hts_control_start(opt)) {
+  if (!hts_control_start(opt, primary)) {
     retcode = -1;
     goto cleanup;
   }
@@ -2907,9 +2907,8 @@ static hts_boolean live_cancel_link_(httrackp *opt, struct_back *sback, int i) {
   return HTS_TRUE;
 }
 
-/* Is rule index r one this change brought in, in [first_new, end)? A rule of
-   a set that the old layer already held is not, so resending it drops
-   nothing. */
+/* Is rule r new in this change? A rule the old layer already held is not, so
+   resending it drops no link. */
 static hts_boolean live_rule_is_new_(httrackp *opt, int r, int first_new,
                                      int end, int first_add, char **old) {
   const char *const rule = (*opt->filters.filters)[r];
@@ -3723,7 +3722,7 @@ hts_boolean hts_wait_available_socket(struct_back *sback, httrackp *opt,
     if (!back_checkmirror(opt) || hts_is_exiting(opt))
       break;
     /* a paused crawl parks here in a type probe: rules apply while paused */
-    hts_control_apply(opt, sback, ptr, NULL, NULL);
+    hts_apply_user_changes(opt, sback, ptr, NULL, NULL);
     if (!hts_loop_tick(sback, opt, -1, ptr)) {
       opt->state._hts_in_html_parsing = prev;
       return HTS_FALSE;

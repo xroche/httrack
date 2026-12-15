@@ -713,7 +713,11 @@ typedef struct add_url_ctx {
 
 /* Where an added URL stands against the --control envelope. */
 static hts_add_result add_url_envelope(httrackp *opt, const lien_adrfil *af) {
-  switch (hts_control_envelope(opt, -1, af->adr, af->fil)) {
+  /* http leaves adr without a scheme; ftp would reach a web port too */
+  if (strstr(af->adr, "://") != NULL &&
+      !hts_starts_with_ci(af->adr, "https://"))
+    return HTS_ADD_BAD_URL;
+  switch (hts_control_envelope(opt, HTS_ORIGIN_ADD_URL, af->adr, af->fil)) {
   case HTS_ENVELOPE_IN:
     return HTS_ADD_ADDED;
   case HTS_ENVELOPE_HOST:
@@ -728,7 +732,7 @@ static hts_add_result add_url_envelope(httrackp *opt, const lien_adrfil *af) {
 
 /* Add url as a new root with the full depth, as a user's add does. With
    ctx->clamp, refuse it outside the --control envelope, before any probe. */
-static hts_add_result add_url_one(add_url_ctx *ctx, const char *url) {
+static hts_add_result add_url_one_(add_url_ctx *ctx, const char *url) {
   htsmoduleStruct *const str = ctx->str;
   httrackp *const opt = (httrackp *) str->opt;
   struct_back *const sback = (struct_back *) str->sback;
@@ -768,7 +772,6 @@ static hts_add_result add_url_one(add_url_ctx *ctx, const char *url) {
   if (ctx->clamp && (verdict = add_url_envelope(opt, &add.af)) != HTS_ADD_ADDED)
     return verdict;
   former.adr[0] = former.fil[0] = '\0';
-  // resolve the link, possibly rewriting address/file
   r_sv = url_savename(&add, NULL, NULL, NULL, opt, sback, cache, hash, ptr,
                       numero_passe, NULL);
   /* No headers were passed, so the name may still be a placeholder: the
@@ -779,6 +782,11 @@ static hts_add_result add_url_one(add_url_ctx *ctx, const char *url) {
   }
   if (r_sv == -1)
     return HTS_ADD_BAD_URL;
+  /* the name resolution may have moved it */
+  if (ctx->clamp && (verdict = add_url_envelope(opt, &add.af)) != HTS_ADD_ADDED)
+    return verdict;
+  if (forbidden_url != 1 && IS_DELAYED_EXT(add.save) && hts_run_is_ending(opt))
+    return HTS_ADD_NOT_APPLIED;
   /* A refused type, or a stop that left the placeholder: recording that name
      is the bug. */
   if (forbidden_url == 1 || IS_DELAYED_EXT(add.save)) {
@@ -786,9 +794,6 @@ static hts_add_result add_url_one(add_url_ctx *ctx, const char *url) {
                   adr_nologin(opt, add.af.adr), add.af.fil);
     return HTS_ADD_MIME;
   }
-  /* the name resolution may have moved it */
-  if (ctx->clamp && (verdict = add_url_envelope(opt, &add.af)) != HTS_ADD_ADDED)
-    return verdict;
   if (hash_read(hash, add.save, NULL, HASH_STRUCT_FILENAME) >= 0) {
     hts_log_print(opt, LOG_NOTICE,
                   "Existing link %s%s not added after user request",
@@ -802,6 +807,18 @@ static hts_add_result add_url_one(add_url_ctx *ctx, const char *url) {
   hts_log_print(opt, LOG_INFO, "Link added by user: %s%s",
                 adr_nologin(opt, add.af.adr), add.af.fil);
   return HTS_ADD_ADDED;
+}
+
+/* Add one URL for --control's add_url, or for the front end. */
+static hts_add_result add_url_one(add_url_ctx *ctx, const char *url) {
+  httrackp *const opt = (httrackp *) ctx->str->opt;
+  hts_add_result r;
+
+  /* its probe's redirects are links, never start URLs */
+  hts_control_adding(opt, HTS_TRUE);
+  r = add_url_one_(ctx, url);
+  hts_control_adding(opt, HTS_FALSE);
+  return r;
 }
 
 /* hts_control_add_fn for --control's add_url. */
@@ -820,7 +837,7 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
   struct_back *const sback = (struct_back *) str->sback;
   cache_back *const cache = (cache_back *) str->cache;
   const int ptr = *str->ptr_;
-  add_url_ctx control = {str, stre, HTS_TRUE};
+  add_url_ctx control = {.str = str, .stre = stre, .clamp = HTS_TRUE};
 
   /* Windows has no cross-process SIGTERM: a stop request arrives as a file. */
   if (hts_poll_abort_request(opt))
@@ -885,14 +902,13 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
   {
     char **const addurl = hts_addurl_take(opt);
     char **next;
-    add_url_ctx front = {str, stre, HTS_FALSE};
+    add_url_ctx front = {.str = str, .stre = stre, .clamp = HTS_FALSE};
 
     for (next = addurl; next != NULL && *next != NULL; next++) {
       const hts_add_result r = add_url_one(&front, *next);
 
       if (r == HTS_ADD_MAX_LINKS) {
-        /* Give the parser's verdict rather than dropping the rest of the
-           user's URLs in silence. */
+        /* say why the rest of the user's URLs are dropped */
         maxlinks_give_up(opt, stre->exit_xh_);
         break;
       } else if (r == HTS_ADD_NO_MEMORY) {
@@ -901,9 +917,8 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
       }
     }
     hts_addurl_free(addurl);
-    hts_control_apply(opt, sback, ptr, add_url_control, &control);
   }
-  hts_apply_live_filters(opt, sback, ptr);
+  hts_apply_user_changes(opt, sback, ptr, add_url_control, &control);
   hts_live_login_apply(opt);
   if (hts_must_wait_socket(opt, sback)) {
     // slot of the current link
@@ -916,8 +931,7 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
     while (hts_must_wait_socket(opt, sback)) {
       opt->state._hts_in_html_parsing = 6;
       /* a rule sent during a pause applies now, not on resume */
-      hts_apply_live_filters(opt, sback, ptr);
-      hts_control_apply(opt, sback, ptr, add_url_control, &control);
+      hts_apply_user_changes(opt, sback, ptr, add_url_control, &control);
       hts_live_login_apply(opt);
       back_wait(sback, opt, cache, HTS_STAT.stat_timestart);
       /* time limit (-E) exceeded: stop waiting for a socket (#481) */

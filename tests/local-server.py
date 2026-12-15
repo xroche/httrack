@@ -3425,12 +3425,19 @@ class Handler(SimpleHTTPRequestHandler):
         "old.html": (301, "/hops/final.html"),
         "abs.html": (302, "http://{host}/hops/final.html"),
         "self.html": (302, "self.html"),
+        # localhost is a second host name of this server
+        "tolocal.html": (302, "http://localhost:{port}/hops/lhtarget.html"),
     }
 
     def route_hops(self):
         code, location = self.HOPS[urlsplit(self.path).path[len("/hops/") :]]
         self.send_response(code)
-        self.send_header("Location", location.format(host=self.headers["Host"]))
+        self.send_header(
+            "Location",
+            location.format(
+                host=self.headers["Host"], port=self.server.server_address[1]
+            ),
+        )
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -5683,6 +5690,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/redir/go.php": route_redir_go,
         "/redir/target.html": route_redir_target,
         "/hops/r1": route_hops,
+        "/hops/tolocal.html": route_hops,
         "/hops/r2": route_hops,
         "/hops/pic.gif": route_hops,
         "/hops/old.html": route_hops,

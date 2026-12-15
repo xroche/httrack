@@ -1368,8 +1368,8 @@ crawl starts paused (--control /tmp/agent.jsonl) (--control
 
 
 <p>with --control, the hosts that added URLs and rules may
-reach, as host or host:port, comma-separated (default: the
-start hosts, widened by -d, -l or -e) (--control-hosts
+reach, as host or host:port (default: the start hosts,
+widened by -d, -l or -e) (--control-hosts
 example.com,localhost:8080) (--control-hosts
 &lt;param&gt;)</p> </td></tr>
 <tr valign="top" align="left">
@@ -2780,7 +2780,7 @@ emptied. A crawl left paused with no command for
 no file was saved yet, the run fails. The <i>paused</i>
 field of a status reply does not see a pause from
 <i>hts-stop.lock</i>. Added URLs and filters cannot take the
-crawl past its envelope: the hosts of the start URLs,
+crawl past its envelope. The envelope is the start hosts,
 widened by <i>-d</i>, <i>-l</i> or <i>-e</i>, or the hosts
 of <i>--control-hosts</i>. The filters given at launch stay,
 and robots.txt is obeyed even at <i>-s1</i>. The commands
@@ -2789,8 +2789,8 @@ and replies are described in <i>output.html</i>.</p>
 <p style="margin-left:9%;"><i>--control-hosts
 &lt;list&gt;</i></p>
 
-<p style="margin-left:18%;">With <i>--control</i>, the
-hosts the crawl may reach, separated by commas. A
+<p style="margin-left:18%;">With <i>--control</i>, this
+sets the hosts the crawl may reach, separated by commas. A
 <i>host</i> allows every port, and <i>host:port</i> only
 that one.</p>
 

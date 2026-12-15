@@ -243,8 +243,8 @@ The
 .I paused
 field of a status reply does not see a pause from
 .IR hts\-stop.lock .
-Added URLs and filters cannot take the crawl past its envelope: the hosts of
-the start URLs, widened by
+Added URLs and filters cannot take the crawl past its envelope. The envelope
+is the start hosts, widened by
 .IR \-d ,
 .I \-l
 or
@@ -259,7 +259,7 @@ The commands and replies are described in
 .I \-\-control\-hosts <list>
 With
 .IR \-\-control ,
-the hosts the crawl may reach, separated by commas. A
+this sets the hosts the crawl may reach, separated by commas. A
 .I host
 allows every port, and
 .I host:port

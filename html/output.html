@@ -306,8 +306,9 @@ also reports <tt>max_bytes</tt> and <tt>bytes_left</tt> (<tt>-M</tt>),
 reports only a pause from <tt>--control</tt> or the front end, not one from
 <tt>hts-stop.lock</tt>.</li>
 <li><tt>add_url</tt>: add the 1 to 100 URLs of <tt>urls</tt>, an array of
-strings, each as a new start with the full <tt>-r</tt> depth. The reply says
-how many are <tt>queued</tt>.</li>
+strings, each as a new start with the full <tt>-r</tt> depth. Only
+<tt>http</tt> and <tt>https</tt> URLs are taken. The reply says how many are
+<tt>queued</tt>.</li>
 <li><tt>setfilters</tt>: replace the filters that earlier
 <tt>setfilters</tt> commands set with the 0 to 200 filters of
 <tt>rules</tt>, such as <tt>["-*/big/*"]</tt>. They come after the filters
@@ -327,9 +328,9 @@ links it dropped, and <tt>rules</tt>, the filters now set. For
 <tt>status</tt> of each URL: <tt>added</tt>, <tt>exists</tt> (already known),
 <tt>envelope</tt>, <tt>robots</tt>, <tt>filtered</tt> (a filter given at
 launch refuses it), <tt>bad_url</tt>, <tt>max_links</tt> (<tt>-#L</tt> is
-reached), <tt>mime</tt> (its type is refused) or <tt>no_memory</tt>. When the
-run ends first, the <tt>result</tt> is
-<tt>{"status":"not_applied"}</tt>. A paused crawl still changes its filters
+reached), <tt>mime</tt> (its type is refused), <tt>no_memory</tt> or
+<tt>not_applied</tt> (the run stopped before that URL). When the run ends
+first, the <tt>result</tt> is <tt>{"status":"not_applied"}</tt>. A paused crawl still changes its filters
 and adds URLs, but an added URL whose type HTTrack must ask the server waits
 for the resume.</p>
 
@@ -366,9 +367,11 @@ robots.txt and the callbacks, against limits that no command can change:</p>
 by <tt>-e</tt> to every host. A start URL allows its own port, or ports 80
 and 443 when it has none. <tt>--control-hosts LIST</tt> (<tt>-@H</tt>) names
 the hosts instead, separated by commas: <tt>host</tt> allows every port, and
-<tt>host:port</tt> only that one. A redirect is checked as a link.</li>
+<tt>host:port</tt> only that one. The redirects of a start URL add their
+hosts. Any other redirect, those of an added URL too, is checked as a
+link.</li>
 <li>The filters given at launch. A link a launch filter refuses stays refused,
-whatever <tt>setfilters</tt> adds after it.</li>
+whatever <tt>setfilters</tt> adds after it. This holds for a sitemap too.</li>
 <li>robots.txt. At <tt>-s1</tt>, a filter given at launch can still let a link
 through, but a filter of <tt>setfilters</tt> cannot.</li>
 </ul>

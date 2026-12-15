@@ -138,22 +138,21 @@ int hts_acceptlink(httrackp *opt, int ptr, const char *adr, const char *fil,
     }
   }
 
-  /* last, so that no rule, mode or callback widens what --control reaches */
-  if (forbidden_url != 1 || (just_test_it != NULL && *just_test_it)) {
-    const hts_envelope env = hts_control_envelope(opt, ptr, adr, fil);
+  /* Run last: no rule, mode or callback may widen the --control envelope. */
+  if (forbidden_url != 1) {
+    const hts_link_origin origin = hts_control_origin(opt, ptr);
+    const hts_envelope env = hts_control_envelope(opt, origin, adr, fil);
 
     if (env != HTS_ENVELOPE_IN) {
-      if (just_test_it != NULL)
-        *just_test_it = 0;
-      if (forbidden_url != 1) {
-        forbidden_url = 1;
-        upper_refused = 0;
-        why = env == HTS_ENVELOPE_ROBOTS ? HTS_REFUSAL_ROBOTS
-                                         : HTS_REFUSAL_ENVELOPE;
-        rule[0] = '\0';
-        hts_log_print(opt, LOG_DEBUG, "(control) outside the envelope: %s%s",
-                      adr_nologin(opt, adr), fil);
-      }
+      forbidden_url = 1;
+      upper_refused = 0;
+      why = env == HTS_ENVELOPE_ROBOTS ? HTS_REFUSAL_ROBOTS
+                                       : HTS_REFUSAL_ENVELOPE;
+      rule[0] = '\0';
+      hts_log_print(opt, LOG_DEBUG, "(control) outside the envelope: %s%s",
+                    adr_nologin(opt, adr), fil);
+    } else if (origin == HTS_ORIGIN_START) {
+      hts_control_start_host(opt, adr);
     }
   }
 
@@ -502,6 +501,24 @@ static const char *travel_last_two_labels(const char *host) {
   return NULL;
 }
 
+/* The offset of the last '.' of host, or 0 when it has none past its first
+   byte. */
+static size_t travel_tld_offset(const char *host) {
+  size_t i = hts_lastcharoffset(host);
+
+  while (i > 0 && host[i] != '.')
+    i--;
+  return i;
+}
+
+int hts_travel_same_tld(const char *a, const char *b) {
+  const size_t i = travel_tld_offset(a), j = travel_tld_offset(b);
+
+  if (i == 0 || j == 0)
+    return -1;
+  return hts_streq_ci(a + i, b + j) ? 1 : 0;
+}
+
 int hts_travel_same_domain(const char *a, const char *b) {
   char ha[HTS_URLMAXSIZE], hb[HTS_URLMAXSIZE];
   char ra[HTS_URLMAXSIZE], rb[HTS_URLMAXSIZE];
@@ -758,15 +775,10 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
       }
     } break;
     case HTS_TRAVEL_SAME_TLD: {
-      size_t i = hts_lastcharoffset(adr);
-      size_t j = hts_lastcharoffset(heap_adr(opt, ptr));
+      const int same = hts_travel_same_tld(adr, heap_adr(opt, ptr));
 
-      while ((i > 0) && (adr[i] != '.'))
-        i--;
-      while ((j > 0) && (heap_adr(opt, ptr)[j] != '.'))
-        j--;
-      if ((i > 0) && (j > 0)) {
-        if (!hts_streq_ci(adr + i, heap_adr(opt, ptr) + j)) { // !-
+      if (same >= 0) {
+        if (same == 0) {
           foreign_why = HTS_REFUSAL_OTHER_TLD;
           if (!opt->wizard) {                    // mode non wizard
             forbidden_url = 1; // pas même .xx
