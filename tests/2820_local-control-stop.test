@@ -77,7 +77,8 @@ aborted || fail "stop now did not keep the cache: $(<"${out}/hts-log.txt")"
 
 # --control-idle counts from the last command (0 disables it). Each status
 # below restarts the 3s, so the crawl outlives the 4s they span.
-start_then_pause idle --max-time="$CRAWL_MAX_TIME" --control-idle=3
+start_then_pause idle --max-time="$CRAWL_MAX_TIME" --control-idle=3 \
+    --control-hosts 127.0.0.1
 for i in 1 2 3 4; do
     sleep 1
     kill -0 "$crawlpid" 2>/dev/null || fail "stopped ${i}s after a command"
@@ -91,11 +92,11 @@ test "$(count_matching_lines '"event":"control_idle","seconds":3}' "$CONTROL_EVE
     fail "not one control_idle line: $(<"$CONTROL_EVENTS")"
 aborted || fail "the idle stop did not keep the cache: $(<"${out}/hts-log.txt")"
 
-# --continue finishes it, and doit.log replays neither --control nor
-# --control-idle, or this run would wait paused.
+# --continue finishes it, and doit.log replays no --control option, or this
+# run would wait paused, or refuse --control-hosts without --control.
 doit=$(head -n 1 "${out}/hts-cache/doit.log")
 case $doit in
-*-@C* | *-@I* | *.jsonl*) fail "doit.log keeps --control: ${doit}" ;;
+*-@C* | *-@I* | *-@H* | *.jsonl*) fail "doit.log keeps --control: ${doit}" ;;
 esac
 rc=0
 run_with_timeout --stdin closed 60 httrack -O "$(nativepath "$out")" --continue >"${out}.log2" 2>&1 ||

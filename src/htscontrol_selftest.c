@@ -33,18 +33,24 @@ Please visit our Website: http://www.httrack.com
 #include "htsselftest_int.h"
 
 #include "htscontrol.h"
+#include "htsrobots.h"
 
 /* Print req as its error reply fields, or as "ok <verb> ...". */
 static void print_request(const hts_control_request *req) {
-  static const char *const verbs[] = {"pause", "resume", "stop", "status"};
+  static const char *const verbs[] = {"pause",  "resume",  "stop",
+                                      "status", "add_url", "setfilters"};
   String fields = STRING_EMPTY;
+  size_t i;
 
   if (req->error != HTS_CONTROL_OK) {
     hts_control_reply_error(req, &fields);
     printf("%s\n", StringBuff(fields));
   } else {
-    printf("ok %s keep_resume=%d id=%s\n", verbs[req->verb],
+    printf("ok %s keep_resume=%d id=%s", verbs[req->verb],
            req->keep_resume ? 1 : 0, StringBuff(req->id));
+    for (i = 0; i < req->count; i++)
+      printf(" [%s]", req->list[i]);
+    printf("\n");
   }
   StringFree(fields);
 }
@@ -279,8 +285,51 @@ static int st_control_idle(httrackp *opt, int argc, char **argv) {
    whether the file exists), start, send:LINE (append LINE), replace:LINE
    (another file holding LINE), tick:Q:F (the next tick, with Q queued links
    and F in flight), unlink, sleep:MS, end. */
+/* The crawl state an envelope self-test needs. */
+typedef struct st_envelope {
+  char **filters;
+  int filptr;
+  robots_wizard robots;
+} st_envelope;
+
+/* Bind a filter array and a robots list to o. */
+static void st_envelope_bind(httrackp *o, st_envelope *e) {
+  memset(e, 0, sizeof(*e));
+  assertf(filters_init(&e->filters, o->maxfilter, 0) != 0);
+  filters_bind(o, &e->filters, &e->filptr);
+  o->robotsptr = &e->robots;
+}
+
+static void st_envelope_free(httrackp *o, st_envelope *e) {
+  checkrobots_free(&e->robots);
+  o->robotsptr = NULL;
+  freet(e->filters[0]);
+  freet(e->filters);
+}
+
+/* Print the envelope's verdict on url, found on link ptr. */
+static int st_envelope_test(httrackp *o, int ptr, const char *url) {
+  static const char *const names[] = {"in", "host", "rule", "robots"};
+  lien_adrfil af;
+
+  if (ident_url_absolute(url, &af) < 0) {
+    fprintf(stderr, "control-envelope: bad URL %s\n", url);
+    return 1;
+  }
+  printf("%s %s\n", url, names[hts_control_envelope(o, ptr, af.adr, af.fil)]);
+  return 0;
+}
+
+/* hts_control_add_fn: print the URL and add nothing. */
+static hts_add_result st_add(void *arg, const char *url) {
+  (void) arg;
+  printf("add %s\n", url);
+  return strstr(url, "exists") != NULL ? HTS_ADD_EXISTS : HTS_ADD_ADDED;
+}
+
 static int st_control_channel(httrackp *opt, int argc, char **argv) {
   httrackp *const o = hts_create_opt();
+  st_envelope env;
   int ret = 0;
   int i;
 
@@ -290,6 +339,7 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
     hts_free_opt(o);
     return 1;
   }
+  st_envelope_bind(o, &env);
   hts_log_off(o);
   StringCopy(o->path_log, argv[0]);
   StringCat(o->path_log, "/out");
@@ -351,14 +401,76 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
       hts_control_end(o);
       printf("ended events=%d paused=%d\n", o->events ? 1 : 0,
              o->state._hts_setpause);
+    } else if (strncmp(op, "hosts:", 6) == 0) {
+      StringCopy(o->control_hosts, arg);
+    } else if (strncmp(op, "travel:", 7) == 0) {
+      o->travel = *arg == 'e'   ? HTS_TRAVEL_EVERYWHERE
+                  : *arg == 'd' ? HTS_TRAVEL_SAME_DOMAIN
+                  : *arg == 'l' ? HTS_TRAVEL_SAME_TLD
+                                : HTS_TRAVEL_SAME_ADDRESS;
+    } else if (strncmp(op, "robots:", 7) == 0) {
+      o->robots = atoi(arg);
+    } else if (strncmp(op, "rule:", 5) == 0) {
+      /* a rule given at launch */
+      ret = filters_insert(o, o->wizard_filters + o->user_filters, arg) ? 0 : 1;
+      o->user_filters++;
+    } else if (strncmp(op, "crule:", 6) == 0) {
+      /* a rule after the launch ones, as setfilters puts it */
+      ret = filters_insert(o, env.filptr, arg) ? 0 : 1;
+    } else if (strncmp(op, "deny:", 5) == 0) {
+      /* deny:host:/path writes host's robots.txt */
+      const char *const path = strchr(arg, '/');
+      String host = STRING_EMPTY, body = STRING_EMPTY;
+
+      StringMemcat(host, arg, path != NULL ? (size_t) (path - arg - 1) : 0);
+      StringCat(body, "User-agent: *\nDisallow: ");
+      StringCat(body, path != NULL ? path : "/");
+      StringCat(body, "\n");
+      robots_parse(NULL, &env.robots, StringBuff(host),
+                   hts_span_at(StringBuff(body), StringLength(body)),
+                   hts_buf_at(NULL, 0), HTS_TRUE, hts_buf_at(NULL, 0));
+      StringFree(host);
+      StringFree(body);
+    } else if (strncmp(op, "seed:", 5) == 0) {
+      ret = st_envelope_test(o, 0, arg);
+    } else if (strncmp(op, "link:", 5) == 0) {
+      ret = st_envelope_test(o, 1, arg);
+    } else if (strncmp(op, "add:", 4) == 0) {
+      ret = st_envelope_test(o, -1, arg);
+    } else if (strcmp(op, "apply") == 0) {
+      /* no link is queued past ptr, so no backing pool is needed */
+      hts_control_apply(o, NULL, o->lien_tot - 1, st_add, NULL);
+      printf("rules=%d\n", env.filptr);
+    } else if (strcmp(op, "apply-rules") == 0) {
+      hts_control_apply(o, NULL, o->lien_tot - 1, NULL, NULL);
+      printf("rules=%d\n", env.filptr);
+    } else if (strcmp(op, "drain") == 0) {
+      hts_control_drain(o);
     } else {
       fprintf(stderr, "control-channel: unknown op %s\n", op);
       ret = 1;
     }
   }
   hts_control_end(o);
+  st_envelope_free(o, &env);
   hts_free_opt(o);
   return ret;
+}
+
+/* -#test=control-hosts <list>...: check each --control-hosts value. */
+static int st_control_hosts(httrackp *opt, int argc, char **argv) {
+  int i;
+
+  (void) opt;
+  for (i = 0; i < argc; i++) {
+    char why[256];
+
+    if (hts_control_hosts_ok(argv[i], HTS_BUF(why)))
+      printf("ok\n");
+    else
+      printf("bad: %s\n", why);
+  }
+  return 0;
 }
 
 const struct selftest_entry selftests_control[] = {
@@ -372,6 +484,9 @@ const struct selftest_entry selftests_control[] = {
      "drive the --control-idle clock over timed commands and ticks",
      st_control_idle},
     {"control-channel", "<dir> <op>...",
-     "drive --control on a fresh opt: start, commands, ticks and end",
+     "drive --control on a fresh opt: start, commands, ticks, the envelope, "
+     "apply and end",
      st_control_channel},
+    {"control-hosts", "<list>...", "check each --control-hosts value",
+     st_control_hosts},
     {NULL, NULL, NULL, NULL}};

@@ -1,0 +1,111 @@
+#!/bin/bash
+#
+# --control: add_url adds a new URL, and refuses one outside the envelope, one
+# robots.txt forbids, one a launch rule refuses and one already known. At -s1 a
+# setfilters "+" rule does not override robots.txt, where a launch rule does.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_control.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    set +e
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "${root}/blocked" "${root}/sub"
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$root"
+require_httrack
+# With this User-Agent, the server's robots.txt disallows /sitemap.xml.
+ua='Mozilla/5.0 denysitemap'
+# The slow /latency/ pages keep the crawl running while the test adds URLs.
+{
+    printf '<a href="p.html">p</a><a href="sitemap.xml">s</a>\n'
+    for i in 0 1 2 3 4 5 6 7; do
+        printf '<a href="latency/p%d.html">l</a>\n' "$i"
+    done
+} >"${root}/index.html"
+# A start page below the root, so that only a rule takes the crawl up to
+# sitemap.xml: the start folder's own rule would pass robots.txt at -s1.
+printf '<a href="p.html">p</a><a href="../sitemap.xml">s</a>\n' >"${root}/sub/index.html"
+for f in p new blocked/b sub/p; do
+    printf '%s\n' "$f" >"${root}/${f}.html"
+done
+fetched() { count_matching_lines "\"GET /$1 " "$SRV_LOG"; }
+
+ctl="${tmpdir}/add.jsonl"
+out="${tmpdir}/add"
+# -%N1 skips the type probe of .html links, so a pause parks where adds apply.
+control_start "$out" "$ctl" -c1 -%N1 -F "$ua" --max-time="$CRAWL_MAX_TIME" \
+    "${BASEURL}/index.html" '-*/blocked/*'
+control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+# shellcheck disable=SC2016 # fetched runs at each poll
+# Once p.html is in, robots.txt and the start page have been read.
+wait_until_still_running 'test "$(fetched p.html)" = 1' \
+    "the crawl never resumed" "$crawlpid"
+control_send "$ctl" '{"v":1,"id":"p","cmd":"pause"}'
+control_await '"p"'
+urls="\"http://localhost:${SRV_PORT}/new.html\",\"${BASEURL}/sitemap.xml\""
+urls+=",\"${BASEURL}/blocked/b.html\",\"${BASEURL}/index.html\""
+urls+=",\"${BASEURL}/new.html\""
+control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[${urls}]}"
+control_await '"a"'
+assert_match '"ok":true,"result":\{"queued":5\}' "$CONTROL_REPLY" "add_url reply"
+control_await_applied '"a"'
+for want in "localhost:${SRV_PORT}/new.html\",\"status\":\"envelope" \
+    "sitemap.xml\",\"status\":\"robots" \
+    "blocked/b.html\",\"status\":\"filtered" \
+    "127.0.0.1:${SRV_PORT}/index.html\",\"status\":\"exists" \
+    "127.0.0.1:${SRV_PORT}/new.html\",\"status\":\"added"; do
+    case $CONTROL_APPLIED in
+    *"$want"*) ;;
+    *) fail "no ${want} in ${CONTROL_APPLIED}" ;;
+    esac
+done
+control_send "$ctl" '{"v":1,"id":"r2","cmd":"resume"}'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
+test -s "${out}/127.0.0.1_${SRV_PORT}/new.html" || fail "the added new.html is missing"
+test "$(fetched new.html)" = 1 || fail "new.html fetched $(fetched new.html) times"
+for f in sitemap.xml blocked/b.html; do
+    test "$(fetched "$f")" = 0 || fail "${f} was fetched"
+done
+test ! -e "${out}/localhost_${SRV_PORT}" || fail "the crawl reached localhost"
+
+# At -s1, robots.txt stops a setfilters rule. A launch rule passes it, which
+# shows that the test sees the fetch.
+for run in control launch; do
+    : >"$SRV_LOG"
+    ctl="${tmpdir}/${run}.jsonl"
+    out="${tmpdir}/${run}"
+    rule=()
+    test "$run" = control || rule=('+*/sitemap.xml')
+    control_start "$out" "$ctl" -s1 -F "$ua" --max-time="$CRAWL_MAX_TIME" \
+        "${BASEURL}/sub/index.html" ${rule[@]+"${rule[@]}"}
+    control_send "$ctl" '{"v":1,"id":"f","cmd":"setfilters","rules":["+*/sitemap.xml"]}'
+    control_await_applied '"f"'
+    control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+    rc=0
+    wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+    crawlpid=
+    test "$rc" = 0 || fail "${run}: httrack exited ${rc}: $(<"${out}.log")"
+    test "$(fetched sub/p.html)" = 1 || fail "${run}: sub/p.html not fetched"
+    if test "$run" = control; then
+        test "$(fetched sitemap.xml)" = 0 ||
+            fail "a setfilters rule overrode robots.txt at -s1"
+        assert_match '"url":"http://127.0.0.1:[0-9]+/sitemap.xml","reason":"robots"' \
+            "$(<"${out}/hts-events.jsonl")" "no robots refusal"
+    else
+        test "$(fetched sitemap.xml)" = 1 ||
+            fail "a launch rule did not override robots.txt at -s1"
+    fi
+done
+ok "add_url adds inside the envelope only, and robots.txt holds against setfilters"

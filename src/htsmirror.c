@@ -59,6 +59,7 @@ Please visit our Website: http://www.httrack.com
 
 // parser
 #include "htsparse.h"
+#include "htscontrol.h"
 #include "htsmirror.h"
 #include "htsbundle.h"
 #include "htssinglefile.h"
@@ -703,6 +704,111 @@ static hts_boolean hts_must_wait_socket(httrackp *opt, struct_back *sback) {
   return back_pluggable_sockets_strict(sback, opt) <= 0;
 }
 
+/* What add_url_one() needs of hts_mirror_process_user_interaction(). */
+typedef struct add_url_ctx {
+  htsmoduleStruct *str;
+  htsmoduleStructExtended *stre;
+  hts_boolean clamp; /* from --control: the envelope applies */
+} add_url_ctx;
+
+/* Where an added URL stands against the --control envelope. */
+static hts_add_result add_url_envelope(httrackp *opt, const lien_adrfil *af) {
+  switch (hts_control_envelope(opt, -1, af->adr, af->fil)) {
+  case HTS_ENVELOPE_IN:
+    return HTS_ADD_ADDED;
+  case HTS_ENVELOPE_HOST:
+    return HTS_ADD_ENVELOPE;
+  case HTS_ENVELOPE_RULE:
+    return HTS_ADD_FILTERED;
+  case HTS_ENVELOPE_ROBOTS:
+    return HTS_ADD_ROBOTS;
+  }
+  return HTS_ADD_ENVELOPE;
+}
+
+/* Add url as a new root with the full depth, as a user's add does. With
+   ctx->clamp, refuse it outside the --control envelope, before any probe. */
+static hts_add_result add_url_one(add_url_ctx *ctx, const char *url) {
+  htsmoduleStruct *const str = ctx->str;
+  httrackp *const opt = (httrackp *) str->opt;
+  struct_back *const sback = (struct_back *) str->sback;
+  cache_back *const cache = (cache_back *) str->cache;
+  hash_struct *const hash = ctx->stre->hash_;
+  const int numero_passe = str->numero_passe;
+  const int ptr = *str->ptr_;
+  char BIGSTK add_url[HTS_URLMAXSIZE * 2];
+  char BIGSTK typed[HTS_URLMAXSIZE * 2];
+  lien_adrfilsave add;
+  lien_adrfil former;
+  int forbidden_url = 0;
+  int r_sv;
+  hts_add_result verdict;
+
+  add.af.adr[0] = add.af.fil[0] = add_url[0] = '\0';
+  if (!link_has_authority(url) && !hts_buf_try_cpy(HTS_BUF(add_url), "http://"))
+    return HTS_ADD_BAD_URL;
+  if (strlen(url) >= sizeof(add_url) - strlen(add_url)) {
+    hts_log_print(opt, LOG_WARNING, "URL too long, ignored: %.64s...",
+                  url_nologin(opt, url));
+    return HTS_ADD_BAD_URL;
+  }
+  strcatbuff(add_url, url);
+  // a typed login reads up to the last '@' before the first '/'
+  if (!hts_escape_typed_login(add_url, HTS_BUF(typed))) {
+    hts_log_print(opt, LOG_WARNING,
+                  "URL too long once its login is escaped, ignored: %.64s...",
+                  url_nologin(opt, add_url));
+    return HTS_ADD_BAD_URL;
+  }
+  if (ident_url_absolute(typed, &add.af) < 0) {
+    hts_log_print(opt, LOG_ERROR, "Error during URL decoding for %s",
+                  url_nologin(opt, add_url));
+    return HTS_ADD_BAD_URL;
+  }
+  if (ctx->clamp && (verdict = add_url_envelope(opt, &add.af)) != HTS_ADD_ADDED)
+    return verdict;
+  former.adr[0] = former.fil[0] = '\0';
+  // resolve the link, possibly rewriting address/file
+  r_sv = url_savename(&add, NULL, NULL, NULL, opt, sback, cache, hash, ptr,
+                      numero_passe, NULL);
+  /* No headers were passed, so the name may still be a placeholder: the
+     parser resolves it before recording, and so must we (#1253). */
+  if (r_sv != -1 && IS_DELAYED_EXT(add.save)) {
+    r_sv =
+        hts_wait_delayed(str, &add, NULL, NULL, &former, &forbidden_url, NULL);
+  }
+  if (r_sv == -1)
+    return HTS_ADD_BAD_URL;
+  /* A refused type, or a stop that left the placeholder: recording that name
+     is the bug. */
+  if (forbidden_url == 1 || IS_DELAYED_EXT(add.save)) {
+    hts_log_print(opt, LOG_NOTICE, "Link %s%s not added after user request",
+                  adr_nologin(opt, add.af.adr), add.af.fil);
+    return HTS_ADD_MIME;
+  }
+  /* the name resolution may have moved it */
+  if (ctx->clamp && (verdict = add_url_envelope(opt, &add.af)) != HTS_ADD_ADDED)
+    return verdict;
+  if (hash_read(hash, add.save, NULL, HASH_STRUCT_FILENAME) >= 0) {
+    hts_log_print(opt, LOG_NOTICE,
+                  "Existing link %s%s not added after user request",
+                  adr_nologin(opt, add.af.adr), add.af.fil);
+    return HTS_ADD_EXISTS;
+  }
+  if (!hts_record_link(opt, add.af.adr, add.af.fil, add.save, former.adr,
+                       former.fil, NULL))
+    return hts_maxlinks_no_room(opt) ? HTS_ADD_MAX_LINKS : HTS_ADD_NO_MEMORY;
+  hts_link_set_self_parented(opt, opt->depth, hts_max_int(0, numero_passe));
+  hts_log_print(opt, LOG_INFO, "Link added by user: %s%s",
+                adr_nologin(opt, add.af.adr), add.af.fil);
+  return HTS_ADD_ADDED;
+}
+
+/* hts_control_add_fn for --control's add_url. */
+static hts_add_result add_url_control(void *arg, const char *url) {
+  return add_url_one((add_url_ctx *) arg, url);
+}
+
 /*
   Process pause, link adding..
 */
@@ -713,9 +819,8 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
   httrackp *const opt = (httrackp *) str->opt;
   struct_back *const sback = (struct_back *) str->sback;
   cache_back *const cache = (cache_back *) str->cache;
-  const int numero_passe = str->numero_passe;
   const int ptr = *str->ptr_;
-  hash_struct *const hash = stre->hash_;
+  add_url_ctx control = {str, stre, HTS_TRUE};
 
   /* Windows has no cross-process SIGTERM: a stop request arrives as a file. */
   if (hts_poll_abort_request(opt))
@@ -776,86 +881,27 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
   }
   // end of pause/lock files
 
-  // changement dans les préférences
+  /* URLs added by the front end, then by --control */
   {
     char **const addurl = hts_addurl_take(opt);
     char **next;
-    lien_adrfilsave add;
+    add_url_ctx front = {str, stre, HTS_FALSE};
 
     for (next = addurl; next != NULL && *next != NULL; next++) {
-      char BIGSTK add_url[HTS_URLMAXSIZE * 2];
-      char BIGSTK typed[HTS_URLMAXSIZE * 2];
+      const hts_add_result r = add_url_one(&front, *next);
 
-      add.af.adr[0] = add.af.fil[0] = add_url[0] = '\0';
-      if (!link_has_authority(*next))
-        strcpybuff(add_url, "http://"); // ajouter http://
-      strcatbuff(add_url, *next);
-      // a typed login reads up to the last '@' before the first '/'
-      const hts_boolean escaped =
-          hts_escape_typed_login(add_url, HTS_BUF(typed));
-
-      if (!escaped)
-        hts_log_print(
-            opt, LOG_WARNING,
-            "URL too long once its login is escaped, ignored: %.64s...",
-            url_nologin(opt, add_url));
-      if (escaped && ident_url_absolute(typed, &add.af) >= 0) {
-        // ----Ajout----
-        lien_adrfil former;
-        int forbidden_url = 0;
-        int r_sv;
-
-        former.adr[0] = former.fil[0] = '\0';
-
-        // resolve the link, possibly rewriting address/file
-        r_sv = url_savename(&add, NULL, NULL, NULL, opt, sback, cache, hash,
-                            ptr, numero_passe, NULL);
-        /* No headers were passed, so the name may still be a placeholder: the
-           parser resolves it before recording, and so must we (#1253). */
-        if (r_sv != -1 && IS_DELAYED_EXT(add.save)) {
-          r_sv = hts_wait_delayed(str, &add, NULL, NULL, &former,
-                                  &forbidden_url, NULL);
-        }
-        if (r_sv != -1) {
-          /* A refused type, or a stop that left the placeholder: recording
-             that name is the bug. */
-          if (forbidden_url == 1 || IS_DELAYED_EXT(add.save)) {
-            hts_log_print(opt, LOG_NOTICE,
-                          "Link %s%s not added after user request",
-                          adr_nologin(opt, add.af.adr), add.af.fil);
-          } else if (hash_read(hash, add.save, NULL, HASH_STRUCT_FILENAME) <
-                     0) { // no existing record
-            // record the link
-            if (hts_record_link(opt, add.af.adr, add.af.fil, add.save,
-                                former.adr, former.fil, NULL)) {
-              hts_link_set_self_parented(opt, opt->depth,
-                                         hts_max_int(0, numero_passe));
-              //
-              hts_log_print(opt, LOG_INFO, "Link added by user: %s%s",
-                            adr_nologin(opt, add.af.adr), add.af.fil);
-              //
-            } else if (hts_maxlinks_no_room(opt)) {
-              /* Give the parser's verdict rather than dropping the rest of
-                 the user's URLs in silence. */
-              maxlinks_give_up(opt, stre->exit_xh_);
-              break;
-            } else { // out of memory
-              hts_addurl_free(addurl);
-              return;
-            }
-          } else {
-            hts_log_print(opt, LOG_NOTICE,
-                          "Existing link %s%s not added after user request",
-                          adr_nologin(opt, add.af.adr), add.af.fil);
-          }
-        }
-      } else {
-        hts_log_print(opt, LOG_ERROR, "Error during URL decoding for %s",
-                      url_nologin(opt, add_url));
+      if (r == HTS_ADD_MAX_LINKS) {
+        /* Give the parser's verdict rather than dropping the rest of the
+           user's URLs in silence. */
+        maxlinks_give_up(opt, stre->exit_xh_);
+        break;
+      } else if (r == HTS_ADD_NO_MEMORY) {
+        hts_addurl_free(addurl);
+        return;
       }
-      // ----Fin Ajout----
     }
     hts_addurl_free(addurl);
+    hts_control_apply(opt, sback, ptr, add_url_control, &control);
   }
   hts_apply_live_filters(opt, sback, ptr);
   hts_live_login_apply(opt);
@@ -871,6 +917,7 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
       opt->state._hts_in_html_parsing = 6;
       /* a rule sent during a pause applies now, not on resume */
       hts_apply_live_filters(opt, sback, ptr);
+      hts_control_apply(opt, sback, ptr, add_url_control, &control);
       hts_live_login_apply(opt);
       back_wait(sback, opt, cache, HTS_STAT.stat_timestart);
       /* time limit (-E) exceeded: stop waiting for a socket (#481) */

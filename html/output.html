@@ -163,7 +163,7 @@ it refuses a URL, and a summary line when the crawl ends. Each line has a
 <tt>seq</tt>, which counts the lines of the file from 1, and an
 <tt>event</tt>, which is <tt>refused</tt> or <tt>summary</tt>. With
 <tt>--control</tt>, it can also be <tt>control_ready</tt>, <tt>reply</tt>,
-<tt>control_error</tt> or <tt>control_idle</tt>, which
+<tt>applied</tt>, <tt>control_error</tt> or <tt>control_idle</tt>, which
 <a href="#control">the control file</a> describes.</p>
 
 <p>A refusal is a decision about one link where it was found. The same URL can
@@ -212,6 +212,8 @@ refused it.</li>
 a size rule such as <tt>-*.zip*[&gt;100]</tt> refused it. A compressed file
 that decodes to more than 256 MiB is refused too, even without <tt>-m</tt>.
 robots.txt is never listed, because it is not a link.</li>
+<li><tt>envelope</tt>: with <tt>--control</tt>, the link is outside what
+commands may reach, as <a href="#envelope">the envelope</a> says.</li>
 </ul>
 
 <p>The <tt>summary</tt> line has these fields:</p>
@@ -230,7 +232,7 @@ line of a URL names only the reason of its first refusal.</li>
 <h2 id="control">The control file: --control</h2>
 
 <p>With <tt>--control FILE</tt> (<tt>-@C</tt>), a program can pause, resume,
-stop or query the crawl. It writes one JSON command per line to FILE, and
+stop or query the crawl, add URLs to it and change its filters. It writes one JSON command per line to FILE, and
 HTTrack answers each one in <tt>hts-events.jsonl</tt>. So <tt>--control</tt>
 turns on <tt>--events</tt>.</p>
 
@@ -303,7 +305,33 @@ also reports <tt>max_bytes</tt> and <tt>bytes_left</tt> (<tt>-M</tt>),
 <tt>max_links</tt> and <tt>links_left</tt> (<tt>-#L</tt>). <tt>paused</tt>
 reports only a pause from <tt>--control</tt> or the front end, not one from
 <tt>hts-stop.lock</tt>.</li>
+<li><tt>add_url</tt>: add the 1 to 100 URLs of <tt>urls</tt>, an array of
+strings, each as a new start with the full <tt>-r</tt> depth. The reply says
+how many are <tt>queued</tt>.</li>
+<li><tt>setfilters</tt>: replace the filters that earlier
+<tt>setfilters</tt> commands set with the 0 to 200 filters of
+<tt>rules</tt>, such as <tt>["-*/big/*"]</tt>. They come after the filters
+given at launch, which stay. A link already queued is dropped when the new
+filters refuse it, unless its transfer has started. A <tt>+</tt> filter only
+takes links found from then on. A wrong filter fails the whole command, and
+nothing changes. The reply says how many are <tt>queued</tt>, and lists in
+<tt>wide</tt> the <tt>+</tt> filters whose host part has a wildcard: those
+reach only the hosts the envelope allows.</li>
 </ul>
+
+<p><tt>add_url</tt> and <tt>setfilters</tt> also get one <tt>applied</tt>
+line once HTTrack has done the work, which can come after later replies. For
+<tt>setfilters</tt>, its <tt>result</tt> holds <tt>dropped</tt>, the queued
+links it dropped, and <tt>rules</tt>, the filters now set. For
+<tt>add_url</tt>, it is an array with the <tt>url</tt> and the
+<tt>status</tt> of each URL: <tt>added</tt>, <tt>exists</tt> (already known),
+<tt>envelope</tt>, <tt>robots</tt>, <tt>filtered</tt> (a filter given at
+launch refuses it), <tt>bad_url</tt>, <tt>max_links</tt> (<tt>-#L</tt> is
+reached), <tt>mime</tt> (its type is refused) or <tt>no_memory</tt>. When the
+run ends first, the <tt>result</tt> is
+<tt>{"status":"not_applied"}</tt>. A paused crawl still changes its filters
+and adds URLs, but an added URL whose type HTTrack must ask the server waits
+for the resume.</p>
 
 <p>Each command gets one <tt>reply</tt> line, in file order, with its
 <tt>id</tt> and <tt>cmd</tt>. Then comes <tt>"ok":true</tt> and a
@@ -319,9 +347,38 @@ codes are:</p>
 <li><tt>bad_request</tt>: <tt>v</tt>, <tt>id</tt> or <tt>cmd</tt> is missing
 or wrong, or a field is unknown.</li>
 <li><tt>unknown_cmd</tt>: no such command.</li>
-<li><tt>bad_arg</tt>: a field has the wrong type.</li>
-<li><tt>ending</tt>: a pause or a resume came after a stop.</li>
+<li><tt>bad_arg</tt>: a field has the wrong type, or a list is empty.</li>
+<li><tt>bad_rule</tt>: a filter of <tt>setfilters</tt> is not valid.</li>
+<li><tt>limit</tt>: too many URLs or filters.</li>
+<li><tt>no_memory</tt>: HTTrack ran out of memory.</li>
+<li><tt>ending</tt>: a command other than <tt>stop</tt> or <tt>status</tt>
+came after a stop.</li>
 </ul>
+
+<h3 id="envelope">The envelope</h3>
+
+<p>A program that reads crawled pages can be steered by them. So with
+<tt>--control</tt>, HTTrack checks every link last, after the filters,
+robots.txt and the callbacks, against limits that no command can change:</p>
+<ul>
+<li>The host. By default, these are the hosts of the start URLs, widened by
+<tt>-d</tt> to their domains, by <tt>-l</tt> to their top-level domains, and
+by <tt>-e</tt> to every host. A start URL allows its own port, or ports 80
+and 443 when it has none. <tt>--control-hosts LIST</tt> (<tt>-@H</tt>) names
+the hosts instead, separated by commas: <tt>host</tt> allows every port, and
+<tt>host:port</tt> only that one. A redirect is checked as a link.</li>
+<li>The filters given at launch. A link a launch filter refuses stays refused,
+whatever <tt>setfilters</tt> adds after it.</li>
+<li>robots.txt. At <tt>-s1</tt>, a filter given at launch can still let a link
+through, but a filter of <tt>setfilters</tt> cannot.</li>
+</ul>
+
+<p>A link refused there gets a <tt>refused</tt> line with the reason
+<tt>envelope</tt>, or <tt>robots</tt>. <tt>add_url</tt> checks its URLs the
+same way before it asks the server anything. The limits <tt>-M</tt>,
+<tt>-E</tt>, <tt>-#L</tt>, <tt>-m</tt>, <tt>-c</tt>, <tt>-A</tt>,
+<tt>-%c</tt>, <tt>-r</tt>, <tt>-%e</tt> and <tt>-s</tt> are never changed by
+a command. HTTrack does not check the addresses a host name resolves to.</p>
 
 <p>A paused crawl that gets no command for <tt>--control-idle</tt> seconds
 stops as <tt>keep_resume</tt> does, after a <tt>control_idle</tt> line. The
@@ -329,13 +386,16 @@ default is 600 seconds (<tt>-@I</tt>), and 0 turns the stop off. The time
 counts from the last command or from the start of the pause, whichever is
 later. A crawl stopped before any file came in is <tt>failed</tt>, with the
 reason <tt>stopped</tt>.
-<tt>--continue</tt> and <tt>--update</tt> do not replay <tt>--control</tt> or
-<tt>--control-idle</tt>, so they run unattended.</p>
+<tt>--continue</tt> and <tt>--update</tt> do not replay <tt>--control</tt>,
+<tt>--control-idle</tt> or <tt>--control-hosts</tt>, so they run
+unattended.</p>
 
 <pre>
 {"v":1,"seq":1,"event":"control_ready","paused":true}
 {"v":1,"seq":2,"event":"reply","id":"s","cmd":"status","ok":true,"result":{"paused":true,"files":0,"bytes":0,"queued":0,"in_flight":0,"elapsed_s":1}}
 {"v":1,"seq":3,"event":"reply","id":2,"cmd":"stop","ok":false,"error":{"code":"bad_arg","message":"keep_resume must be true or false"}}
+{"v":1,"seq":4,"event":"reply","id":"a","cmd":"add_url","ok":true,"result":{"queued":1}}
+{"v":1,"seq":5,"event":"applied","id":"a","cmd":"add_url","result":[{"url":"https://example.com/docs/","status":"added"}]}
 </pre>
 
 <h2 id="run">The run record: hts-run.json</h2>

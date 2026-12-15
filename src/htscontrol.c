@@ -40,6 +40,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsevents.h"
 #include "htslib.h"
 #include "htsmono.h"
+#include "htsrandom.h"
 #include "htssandbox.h"
 
 #include <errno.h>
@@ -71,21 +72,31 @@ Please visit our Website: http://www.httrack.com
 /* A request object holds at most this many fields. */
 #define JSON_MEMBERS_MAX 16
 
+/* An array holds at most this many strings. */
+#define JSON_ARRAY_MAX 1000
+
+/* add_url takes at most this many URLs, and setfilters this many rules. */
+#define CONTROL_URLS_MAX 100
+#define CONTROL_RULES_MAX 200
+
 #define CONTROL_STR_(x) #x
 #define CONTROL_STR(x) CONTROL_STR_(x)
 
 static const char *const error_names[HTS_CONTROL_ERROR_COUNT] = {
-    "ok",          "bad_json", "too_long", "bad_request",
-    "unknown_cmd", "bad_arg",  "ending"};
+    "ok",      "bad_json", "too_long", "bad_request", "unknown_cmd",
+    "bad_arg", "ending",   "bad_rule", "limit",       "no_memory"};
 
-static const char *const verb_names[] = {
-    HTS_SPAN_WORDS("pause", "resume", "stop", "status")};
+static const char *const verb_names[] = {HTS_SPAN_WORDS(
+    "pause", "resume", "stop", "status", "add_url", "setfilters")};
+
+static const char *const add_result_names[HTS_ADD_RESULT_COUNT] = {
+    "added",   "exists",    "envelope", "robots",    "filtered",
+    "bad_url", "max_links", "mime",     "no_memory", "not_applied"};
 
 /* ------------------------------------------------------------ */
 /* The strict JSON reader                                       */
 /* ------------------------------------------------------------ */
 
-/* An array holds strings, which no command reads yet. */
 typedef enum json_type {
   JSON_STRING,
   JSON_INT,
@@ -100,6 +111,8 @@ typedef struct json_member {
   String str;
   LLint num;
   hts_boolean flag;
+  char **list; /* the strings of an array, NULL-terminated, or NULL */
+  size_t count;
 } json_member;
 
 typedef struct json_object {
@@ -113,6 +126,8 @@ static void json_object_free(json_object *obj) {
   for (i = 0; i < JSON_MEMBERS_MAX; i++) {
     StringFree(obj->m[i].key);
     StringFree(obj->m[i].str);
+    hts_addurl_free(obj->m[i].list);
+    obj->m[i].list = NULL;
   }
   obj->n = 0;
 }
@@ -257,8 +272,28 @@ static hts_boolean json_int(hts_span *s, LLint *out, String *why) {
   return HTS_TRUE;
 }
 
-/* Read the array of strings at s, its '[' included. */
-static hts_boolean json_array(hts_span *s, String *why) {
+/* Add a copy of item to the strings of m. */
+static hts_boolean json_array_add(json_member *m, const String *item,
+                                  String *why) {
+  char **const list =
+      m->count < JSON_ARRAY_MAX
+          ? (char **) realloct(m->list, (m->count + 2) * sizeof(char *))
+          : NULL;
+
+  if (list == NULL)
+    return json_fail(why, m->count < JSON_ARRAY_MAX
+                              ? "out of memory"
+                              : "an array holds at most " CONTROL_STR(
+                                    JSON_ARRAY_MAX) " strings");
+  m->list = list;
+  if ((list[m->count] = strdupt(StringBuff(*item))) == NULL)
+    return json_fail(why, "out of memory");
+  list[++m->count] = NULL;
+  return HTS_TRUE;
+}
+
+/* Read the array of strings at s, its '[' included, into m. */
+static hts_boolean json_array(hts_span *s, json_member *m, String *why) {
   String item = STRING_EMPTY;
   hts_boolean ok = HTS_TRUE;
 
@@ -274,7 +309,7 @@ static hts_boolean json_array(hts_span *s, String *why) {
       ok = json_fail(why, "an array holds only strings");
       break;
     }
-    if (!json_string(s, &item, why)) {
+    if (!json_string(s, &item, why) || !json_array_add(m, &item, why)) {
       ok = HTS_FALSE;
       break;
     }
@@ -314,7 +349,7 @@ static hts_boolean json_value(hts_span *s, json_member *m, String *why) {
   }
   if (c == '[') {
     m->type = JSON_ARRAY;
-    return json_array(s, why);
+    return json_array(s, m, why);
   }
   m->type = JSON_BOOL;
   if (json_word(s, "true")) {
@@ -332,7 +367,8 @@ static hts_boolean json_value(hts_span *s, json_member *m, String *why) {
   return json_fail(why, "a value was expected");
 }
 
-static const json_member *json_find(const json_object *obj, const char *key) {
+/* The field key of obj, or NULL. */
+static json_member *json_find(json_object *obj, const char *key) {
   size_t i;
 
   for (i = 0; i < obj->n; i++)
@@ -405,7 +441,7 @@ static void request_fail(hts_control_request *req, hts_control_error code,
 }
 
 /* Keep the id and the cmd of obj in req, when they are valid. */
-static void request_names(const json_object *obj, hts_control_request *req) {
+static void request_names(json_object *obj, hts_control_request *req) {
   const json_member *const id = json_find(obj, "id");
   const json_member *const cmd = json_find(obj, "cmd");
 
@@ -423,8 +459,77 @@ static void request_names(const json_object *obj, hts_control_request *req) {
     StringCopy(req->cmd, StringBuff(cmd->str));
 }
 
+/* Take the URLs of an add_url from m into req. */
+static void request_urls(json_member *m, hts_control_request *req) {
+  size_t i;
+
+  if (m == NULL || m->type != JSON_ARRAY) {
+    request_fail(req, HTS_CONTROL_BAD_ARG, "urls must be an array of strings",
+                 NULL);
+    return;
+  }
+  if (m->count == 0) {
+    request_fail(req, HTS_CONTROL_BAD_ARG, "urls is empty", NULL);
+    return;
+  }
+  if (m->count > CONTROL_URLS_MAX) {
+    request_fail(req, HTS_CONTROL_LIMIT,
+                 "urls holds at most " CONTROL_STR(CONTROL_URLS_MAX) " URLs",
+                 NULL);
+    return;
+  }
+  for (i = 0; i < m->count; i++) {
+    if (m->list[i][0] == '\0') {
+      request_fail(req, HTS_CONTROL_BAD_ARG, "an URL is empty", NULL);
+      return;
+    }
+  }
+  req->list = m->list;
+  req->count = m->count;
+  m->list = NULL;
+  m->count = 0;
+}
+
+/* Take the rules of a setfilters from m into req, as the engine stores
+   them. */
+static void request_rules(const json_member *m, hts_control_request *req) {
+  char **list;
+  size_t i;
+
+  if (m == NULL || m->type != JSON_ARRAY) {
+    request_fail(req, HTS_CONTROL_BAD_ARG, "rules must be an array of strings",
+                 NULL);
+    return;
+  }
+  if (m->count > CONTROL_RULES_MAX) {
+    request_fail(req, HTS_CONTROL_LIMIT,
+                 "rules holds at most " CONTROL_STR(CONTROL_RULES_MAX) " rules",
+                 NULL);
+    return;
+  }
+  for (i = 0; i < m->count; i++) {
+    if (!hts_filter_rule_ok(m->list[i])) {
+      request_fail(req, HTS_CONTROL_BAD_RULE, "bad rule ", m->list[i]);
+      return;
+    }
+  }
+  if ((list = (char **) calloct(m->count + 1, sizeof(char *))) == NULL) {
+    request_fail(req, HTS_CONTROL_NO_MEMORY, "out of memory", NULL);
+    return;
+  }
+  for (i = 0; i < m->count; i++) {
+    if ((list[i] = hts_filter_rule_copy(m->list[i])) == NULL) {
+      hts_addurl_free(list);
+      request_fail(req, HTS_CONTROL_NO_MEMORY, "out of memory", NULL);
+      return;
+    }
+  }
+  req->list = list;
+  req->count = m->count;
+}
+
 /* Check the fields of a parsed request, and set its verb. */
-static void request_check(const json_object *obj, hts_control_request *req) {
+static void request_check(json_object *obj, hts_control_request *req) {
   const json_member *const v = json_find(obj, "v");
   const json_member *const cmd = json_find(obj, "cmd");
   const json_member *keep;
@@ -467,7 +572,9 @@ static void request_check(const json_object *obj, hts_control_request *req) {
 
     if (strcmp(key, "v") != 0 && strcmp(key, "id") != 0 &&
         strcmp(key, "cmd") != 0 &&
-        !(req->verb == HTS_CONTROL_STOP && strcmp(key, "keep_resume") == 0)) {
+        !(req->verb == HTS_CONTROL_STOP && strcmp(key, "keep_resume") == 0) &&
+        !(req->verb == HTS_CONTROL_ADD_URL && strcmp(key, "urls") == 0) &&
+        !(req->verb == HTS_CONTROL_SETFILTERS && strcmp(key, "rules") == 0)) {
       request_fail(req, HTS_CONTROL_BAD_REQUEST, "unknown field ", key);
       return;
     }
@@ -479,6 +586,10 @@ static void request_check(const json_object *obj, hts_control_request *req) {
     return;
   }
   req->keep_resume = keep != NULL ? keep->flag : HTS_FALSE;
+  if (req->verb == HTS_CONTROL_ADD_URL)
+    request_urls(json_find(obj, "urls"), req);
+  else if (req->verb == HTS_CONTROL_SETFILTERS)
+    request_rules(json_find(obj, "rules"), req);
 }
 
 void hts_control_parse(hts_span line, hts_control_request *req) {
@@ -502,6 +613,9 @@ void hts_control_request_free(hts_control_request *req) {
   StringFree(req->message);
   StringFree(req->id);
   StringFree(req->cmd);
+  hts_addurl_free(req->list);
+  req->list = NULL;
+  req->count = 0;
 }
 
 /* Append ,"id":...,"cmd":... */
@@ -543,11 +657,74 @@ void hts_control_reply_error(const hts_control_request *req, String *fields) {
    to meet. */
 #define CONTROL_ID_KEY 0x9e3779b97f4a7c15ULL
 
-/* The 64-bit key of the bytes of s. */
-static uint64_t seen_key(hts_span s) {
-  const coucal_hashkeys h = coucal_hash_data(s.p, s.len);
+#define SIP_ROTL(x, b) (((x) << (b)) | ((x) >> (64 - (b))))
 
-  return ((uint64_t) h.hash1 << 32) ^ (uint64_t) h.hash2;
+static void sip_round(uint64_t v[4]) {
+  v[0] += v[1];
+  v[1] = SIP_ROTL(v[1], 13);
+  v[1] ^= v[0];
+  v[0] = SIP_ROTL(v[0], 32);
+  v[2] += v[3];
+  v[3] = SIP_ROTL(v[3], 16);
+  v[3] ^= v[2];
+  v[0] += v[3];
+  v[3] = SIP_ROTL(v[3], 21);
+  v[3] ^= v[0];
+  v[2] += v[1];
+  v[1] = SIP_ROTL(v[1], 17);
+  v[1] ^= v[2];
+  v[2] = SIP_ROTL(v[2], 32);
+}
+
+/* SipHash-2-4 of s under the 128-bit key k. */
+static uint64_t siphash24(const uint64_t k[2], hts_span s) {
+  uint64_t v[4];
+  uint64_t m;
+  size_t i, j;
+
+  v[0] = k[0] ^ 0x736f6d6570736575ULL;
+  v[1] = k[1] ^ 0x646f72616e646f6dULL;
+  v[2] = k[0] ^ 0x6c7967656e657261ULL;
+  v[3] = k[1] ^ 0x7465646279746573ULL;
+  for (i = 0; i + 8 <= s.len; i += 8) {
+    for (m = 0, j = 0; j < 8; j++)
+      m |= (uint64_t) (unsigned char) s.p[i + j] << (8 * j);
+    v[3] ^= m;
+    sip_round(v);
+    sip_round(v);
+    v[0] ^= m;
+  }
+  for (m = (uint64_t) s.len << 56, j = 0; i + j < s.len; j++)
+    m |= (uint64_t) (unsigned char) s.p[i + j] << (8 * j);
+  v[3] ^= m;
+  sip_round(v);
+  sip_round(v);
+  v[0] ^= m;
+  v[2] ^= 0xff;
+  for (j = 0; j < 4; j++)
+    sip_round(v);
+  return v[0] ^ v[1] ^ v[2] ^ v[3];
+}
+
+/* Draw r's secret key once, so the writer of the file cannot choose two lines
+   with one key. */
+static void reader_key(hts_control_reader *r) {
+  if (r->keyed)
+    return;
+  if (!hts_random_bytes(r->key, sizeof(r->key))) {
+    /* still keyed per run, if guessable */
+    const hts_mono now = hts_mono_now();
+
+    r->key[0] = (uint64_t) (uintptr_t) r ^ 0x9e3779b97f4a7c15ULL;
+    memcpy(&r->key[1], &now, hts_min_size(sizeof(now), sizeof(r->key[1])));
+  }
+  r->keyed = HTS_TRUE;
+}
+
+/* The 64-bit key of the bytes of s. */
+static uint64_t seen_key(hts_control_reader *r, hts_span s) {
+  reader_key(r);
+  return siphash24(r->key, s);
 }
 
 /* Add key to r's seen set, and say whether it was new. Out of memory, a key
@@ -592,7 +769,7 @@ static void reader_line(hts_control_reader *r, hts_span line,
   hts_control_request req;
 
   /* the same bytes cannot run again: skip them before parsing */
-  if (!reader_mark(r, seen_key(line)))
+  if (!reader_mark(r, seen_key(r, line)))
     return;
   r->parses++;
   if (line.len > HTS_CONTROL_LINE_MAX) {
@@ -604,9 +781,9 @@ static void reader_line(hts_control_reader *r, hts_span line,
     hts_control_parse(line, &req);
   }
   if (!StringNotEmpty(req.id) ||
-      reader_mark(
-          r, seen_key(hts_span_at(StringBuff(req.id), StringLength(req.id))) ^
-                 CONTROL_ID_KEY))
+      reader_mark(r, seen_key(r, hts_span_at(StringBuff(req.id),
+                                             StringLength(req.id))) ^
+                         CONTROL_ID_KEY))
     fn(arg, line, &req);
   hts_control_request_free(&req);
 }
@@ -1201,7 +1378,7 @@ static hts_boolean reader_read(hts_control_reader *r, int fd,
                                const hts_control_meta *m, hts_mono now,
                                hts_control_line_fn fn, void *arg) {
   char *buf = malloct((size_t) m->size + 1);
-  coucal_hashkeys h;
+  uint64_t h1, h2;
   size_t n;
 
   if (buf == NULL || !control_read(fd, buf, (size_t) m->size, &n)) {
@@ -1214,10 +1391,16 @@ static hts_boolean reader_read(hts_control_reader *r, int fd,
   r->meta = *m;
   r->next_read = hts_mono_add_ms(now, CONTROL_REREAD_MS);
   r->settled = m->mtime + CONTROL_SETTLE_S < (LLint) time(NULL);
-  h = coucal_hash_data(buf, n);
-  if (r->reads == 1 || h.hash1 != r->hash1 || h.hash2 != r->hash2) {
-    r->hash1 = h.hash1;
-    r->hash2 = h.hash2;
+  /* 128 bits: an unchanged file skips every line */
+  h1 = seen_key(r, hts_span_at(buf, n));
+  {
+    const uint64_t k2[2] = {r->key[1], r->key[0]};
+
+    h2 = siphash24(k2, hts_span_at(buf, n));
+  }
+  if (r->reads == 1 || h1 != r->hash1 || h2 != r->hash2) {
+    r->hash1 = h1;
+    r->hash2 = h2;
     r->feeds++;
     hts_control_reader_feed(r, hts_span_at(buf, n), fn, arg);
   }
@@ -1252,6 +1435,110 @@ void hts_control_reader_free(hts_control_reader *r) {
 }
 
 /* ------------------------------------------------------------ */
+/* The envelope hosts                                           */
+/* ------------------------------------------------------------ */
+
+/* A host name is at most this long, its NUL included. */
+#define CONTROL_HOST_MAX 256
+
+/* An envelope host takes any port, or 80 and 443 only. Other values are a
+   port. */
+#define CONTROL_PORT_ANY (-1)
+#define CONTROL_PORT_WEB 0
+
+typedef struct control_host {
+  char name[CONTROL_HOST_MAX]; /* lowercase, ASCII form */
+  int port;
+} control_host;
+
+/* Read the host of url, lowercase and in its ASCII form, into h. Its port is
+   the one given, or with given_only CONTROL_PORT_ANY, else the scheme's. */
+static hts_boolean control_host_of(const char *url, hts_boolean given_only,
+                                   control_host *h) {
+  hts_url_view v;
+  hts_span host;
+  LLint port;
+  size_t i;
+  hts_boolean ascii;
+
+  if (!hts_url_view_parse(hts_span_of(url), &v))
+    return HTS_FALSE;
+  host = v.host;
+  if (hts_span_last(host) == '.')
+    host.len--;
+  if (hts_span_empty(host) || hts_span_find_any(host, "@/\\ ") < host.len ||
+      !hts_buf_put_span(HTS_BUF(h->name), host))
+    return HTS_FALSE;
+  for (i = 0, ascii = HTS_TRUE; h->name[i] != '\0'; i++) {
+    h->name[i] = (char) hts_tolower((unsigned char) h->name[i]);
+    ascii = ascii && (unsigned char) h->name[i] < 0x80;
+  }
+  if (!ascii && !hts_host_to_ascii(HTS_BUF(h->name), hts_span_of(h->name)))
+    return HTS_FALSE;
+  if (hts_span_present(v.port)) {
+    if (!hts_span_parse_llint(v.port, 1, 65535, &port))
+      return HTS_FALSE;
+    h->port = (int) port;
+  } else if (given_only) {
+    h->port = CONTROL_PORT_ANY;
+  } else if (hts_span_eq_ci(v.scheme, hts_span_of("https"))) {
+    h->port = 443;
+  } else if (hts_span_eq_ci(v.scheme, hts_span_of("ftp"))) {
+    h->port = 21;
+  } else {
+    h->port = 80;
+  }
+  return HTS_TRUE;
+}
+
+/* Parse the --control-hosts list into hosts, if not NULL. HTS_FALSE with why
+   in dst on a bad entry. */
+static hts_boolean control_hosts_parse(const char *list, void *hosts,
+                                       hts_buf dst) {
+  TypedArray(control_host) *const out = hosts;
+  hts_span rest = hts_span_of(list), item;
+
+  while (hts_span_next_in(&rest, ',', &item)) {
+    char entry[CONTROL_HOST_MAX + 8];
+    control_host h;
+
+    item = hts_span_trim(item, " \t", " \t");
+    if (hts_span_empty(item))
+      continue;
+    if (!hts_buf_put_span(HTS_BUF(entry), item) ||
+        hts_span_find_any(item, "/?#@") < item.len ||
+        !control_host_of(entry, HTS_TRUE, &h)) {
+      hts_buf_printf_clip(dst, "%.*s is not a host or host:port",
+                          (int) hts_min_size(item.len, 64), item.p);
+      return HTS_FALSE;
+    }
+    if (out != NULL && !TypedArrayPush(*out, h)) {
+      hts_buf_printf_clip(dst, "out of memory");
+      return HTS_FALSE;
+    }
+  }
+  return HTS_TRUE;
+}
+
+hts_boolean hts_control_hosts_ok(const char *list, hts_buf dst) {
+  return control_hosts_parse(list, NULL, dst);
+}
+
+/* Does port pass the port of envelope host h? */
+static hts_boolean control_port_ok(const control_host *h, int port) {
+  return h->port == CONTROL_PORT_ANY ||
+         (h->port == CONTROL_PORT_WEB ? port == 80 || port == 443
+                                      : h->port == port);
+}
+
+/* The last label of host, or host. */
+static const char *control_tld(const char *host) {
+  const char *const dot = strrchr(host, '.');
+
+  return dot != NULL ? dot + 1 : host;
+}
+
+/* ------------------------------------------------------------ */
 /* The channel                                                  */
 /* ------------------------------------------------------------ */
 
@@ -1267,7 +1554,247 @@ typedef struct hts_control {
   hts_boolean poll_failure_logged;
   int queued;
   int in_flight;
+  TypedArray(control_host) hosts; /* the envelope's hosts */
+  hts_boolean hosts_given;        /* from --control-hosts, else start URLs */
+  int filters;                    /* rules of setfilters, after the user's */
+  struct control_pending *pending, **pending_end; /* add_url, setfilters */
 } hts_control;
+
+/* An add_url or a setfilters waiting for hts_control_apply(). */
+typedef struct control_pending {
+  struct control_pending *next;
+  hts_control_verb verb;
+  String id;
+  String cmd;
+  char **list; /* the URLs or rules */
+} control_pending;
+
+/* The started channel of opt, or NULL. */
+static hts_control *control_of(const httrackp *opt) {
+  hts_control *const st = (hts_control *) opt->control_state;
+
+  return st != NULL && st->started ? st : NULL;
+}
+
+/* Does the host of adr pass the envelope's host test? */
+static hts_boolean envelope_host(httrackp *opt, hts_control *st, int ptr,
+                                 const char *adr) {
+  const int travel = opt->travel & HTS_TRAVEL_SCOPE_MASK;
+  control_host h;
+  size_t i;
+
+  if (!control_host_of(adr, HTS_FALSE, &h))
+    return HTS_FALSE;
+  if (ptr == 0 && !st->hosts_given) {
+    /* a start URL: the hosts it adds are the envelope */
+    control_host start = h;
+
+    if (start.port == 80 || start.port == 443)
+      start.port = CONTROL_PORT_WEB;
+    for (i = 0; i < TypedArraySize(st->hosts); i++) {
+      const control_host *const e = &TypedArrayNth(st->hosts, i);
+
+      if (strcmp(e->name, start.name) == 0 && e->port == start.port)
+        return HTS_TRUE;
+    }
+    if (!TypedArrayPush(st->hosts, start))
+      hts_log_print(opt, LOG_WARNING, "control: no memory to keep the host %s",
+                    start.name);
+    return HTS_TRUE;
+  }
+  if (!st->hosts_given && travel == HTS_TRAVEL_EVERYWHERE)
+    return HTS_TRUE;
+  for (i = 0; i < TypedArraySize(st->hosts); i++) {
+    const control_host *const e = &TypedArrayNth(st->hosts, i);
+
+    if (!control_port_ok(e, h.port))
+      continue;
+    if (strcmp(e->name, h.name) == 0)
+      return HTS_TRUE;
+    if (st->hosts_given)
+      continue;
+    if ((travel == HTS_TRAVEL_SAME_DOMAIN &&
+         hts_travel_same_domain(e->name, h.name) == 1) ||
+        (travel == HTS_TRAVEL_SAME_TLD &&
+         strcmp(control_tld(e->name), control_tld(h.name)) == 0) ||
+        hts_host_same_alias(hts_host_alias_rules(opt), e->name, h.name,
+                            hts_host_alias_collapse_www(opt)))
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
+hts_envelope hts_control_envelope(httrackp *opt, int ptr, const char *adr,
+                                  const char *fil) {
+  hts_control *const st = control_of(opt);
+  const int launch = opt->wizard_filters + opt->user_filters;
+  int verdict;
+
+  if (st == NULL)
+    return HTS_ENVELOPE_IN;
+  if (!envelope_host(opt, st, ptr, adr))
+    return HTS_ENVELOPE_HOST;
+  if (ptr == 0)
+    return HTS_ENVELOPE_IN;
+  /* the rules given at launch, without the ones setfilters added */
+  verdict = filters_match_url(*opt->filters.filters,
+                              hts_min_int(launch, *opt->filters.filptr), adr,
+                              fil, NULL);
+  if (verdict == -1)
+    return HTS_ENVELOPE_RULE;
+  if (hts_robots_forbids(opt, adr, fil, verdict != 0, HTS_FALSE))
+    return HTS_ENVELOPE_ROBOTS;
+  return HTS_ENVELOPE_IN;
+}
+
+/* The name of r in an applied event. */
+static const char *hts_add_result_name(hts_add_result r) {
+  return (unsigned) r < HTS_ADD_RESULT_COUNT ? add_result_names[r] : "unknown";
+}
+
+/* Queue req, whose list it takes, for hts_control_apply(). */
+static hts_boolean control_queue(hts_control *st, hts_control_request *req) {
+  control_pending *const p = calloct(1, sizeof(*p));
+
+  if (p == NULL)
+    return HTS_FALSE;
+  p->verb = req->verb;
+  StringCopy(p->id, StringBuff(req->id));
+  StringCopy(p->cmd, StringBuff(req->cmd));
+  p->list = req->list;
+  req->list = NULL;
+  *st->pending_end = p;
+  st->pending_end = &p->next;
+  return HTS_TRUE;
+}
+
+/* Write the applied event of p, whose result is the JSON value result. */
+static void control_applied(hts_control *st, const control_pending *p,
+                            const String *result) {
+  String fields = STRING_EMPTY;
+
+  StringCat(fields, ",\"id\":");
+  StringCat(fields, StringBuff(p->id));
+  hts_json_field_string(&fields, "cmd", StringBuff(p->cmd));
+  StringCat(fields, ",\"result\":");
+  StringMemcat(fields, StringBuff(*result), StringLength(*result));
+  hts_events_line(st->opt, "applied", &fields);
+  StringFree(fields);
+}
+
+/* Write the applied event of an add_url p, each URL having result r[i]. */
+static void control_applied_urls(hts_control *st, const control_pending *p,
+                                 const hts_add_result *r) {
+  String result = STRING_EMPTY;
+  size_t i;
+
+  StringAddchar(result, '[');
+  for (i = 0; p->list[i] != NULL; i++) {
+    StringCat(result, i != 0 ? ",{" : "{");
+    StringCat(result, "\"url\":");
+    hts_json_string(&result, p->list[i]);
+    hts_json_field_string(&result, "status", hts_add_result_name(r[i]));
+    StringAddchar(result, '}');
+  }
+  StringAddchar(result, ']');
+  control_applied(st, p, &result);
+  StringFree(result);
+}
+
+/* Unlink and free the first pending command. */
+static void control_pending_pop(hts_control *st) {
+  control_pending *p = st->pending;
+
+  st->pending = p->next;
+  if (st->pending == NULL)
+    st->pending_end = &st->pending;
+  StringFree(p->id);
+  StringFree(p->cmd);
+  hts_addurl_free(p->list);
+  freet(p);
+}
+
+void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
+                       hts_control_add_fn add, void *arg) {
+  hts_control *const st = control_of(opt);
+
+  while (st != NULL && st->pending != NULL) {
+    control_pending *const p = st->pending;
+    String result = STRING_EMPTY;
+
+    if (p->verb == HTS_CONTROL_ADD_URL) {
+      size_t n = 0, i;
+      hts_add_result *r;
+
+      if (add == NULL)
+        break;
+      while (p->list[n] != NULL)
+        n++;
+      if ((r = calloct(n, sizeof(*r))) == NULL)
+        break; /* tried again at the next call */
+      for (i = 0; i < n; i++)
+        r[i] = add(arg, p->list[i]);
+      control_applied_urls(st, p, r);
+      freet(r);
+    } else {
+      const int first = opt->wizard_filters + opt->user_filters;
+      const hts_live_counts counts =
+          hts_set_control_filters(opt, sback, ptr, &st->filters, p->list);
+      int i;
+
+      p->list = NULL; /* taken */
+      hts_log_print(opt, LOG_NOTICE,
+                    "control: %d scan rule(s) set, %d queued link(s) dropped",
+                    counts.set, counts.dropped);
+      char num[32];
+
+      snprintf(num, sizeof(num), "%d", counts.dropped);
+      StringCat(result, "{\"dropped\":");
+      StringCat(result, num);
+      StringCat(result, ",\"rules\":[");
+      for (i = 0; i < st->filters; i++) {
+        if (i != 0)
+          StringAddchar(result, ',');
+        hts_json_string(&result, (*opt->filters.filters)[first + i]);
+      }
+      StringCat(result, "]}");
+      control_applied(st, p, &result);
+    }
+    StringFree(result);
+    control_pending_pop(st);
+  }
+}
+
+void hts_control_drain(httrackp *opt) {
+  hts_control *const st = control_of(opt);
+
+  while (st != NULL && st->pending != NULL) {
+    String result = STRING_EMPTY;
+
+    StringCat(result, "{\"status\":\"not_applied\"}");
+    control_applied(st, st->pending, &result);
+    StringFree(result);
+    control_pending_pop(st);
+  }
+}
+
+/* The '+' rules of list that a host wildcard lets reach any host, as a JSON
+   array, or empty. */
+static void control_wide_rules(char **list, String *out) {
+  size_t i;
+
+  for (i = 0; list[i] != NULL; i++) {
+    const hts_span pattern = hts_span_of(list[i] + 1);
+    const hts_span host = hts_span_at(pattern.p, hts_span_find(pattern, '/'));
+
+    if (list[i][0] != '+' || hts_span_find_any(host, "*?[") >= host.len)
+      continue;
+    StringCat(*out, StringLength(*out) == 0 ? "[" : ",");
+    hts_json_string(out, list[i]);
+  }
+  if (StringLength(*out) != 0)
+    StringAddchar(*out, ']');
+}
 
 void hts_control_idle_command(hts_control_idle *c, hts_mono now) {
   c->since = now;
@@ -1319,12 +1846,34 @@ static void control_run(hts_control *st, hts_control_request *req,
   httrackp *const opt = st->opt;
   String result = STRING_EMPTY;
 
-  if (req->error == HTS_CONTROL_OK &&
-      (req->verb == HTS_CONTROL_PAUSE || req->verb == HTS_CONTROL_RESUME) &&
-      hts_run_is_ending(opt))
+  if (req->error == HTS_CONTROL_OK && req->verb != HTS_CONTROL_STOP &&
+      req->verb != HTS_CONTROL_STATUS && hts_run_is_ending(opt))
     request_fail(req, HTS_CONTROL_ENDING, "the run is stopping", NULL);
+  if (req->error == HTS_CONTROL_OK && (req->verb == HTS_CONTROL_ADD_URL ||
+                                       req->verb == HTS_CONTROL_SETFILTERS)) {
+    String wide = STRING_EMPTY;
+    char num[32];
+
+    if (req->verb == HTS_CONTROL_SETFILTERS)
+      control_wide_rules(req->list, &wide);
+    snprintf(num, sizeof(num), "%d", (int) req->count);
+    if (control_queue(st, req)) {
+      StringCat(result, "{\"queued\":");
+      StringCat(result, num);
+      /* the envelope, not the rule, bounds these */
+      if (StringLength(wide) != 0) {
+        StringCat(result, ",\"wide\":");
+        StringMemcat(result, StringBuff(wide), StringLength(wide));
+      }
+      StringAddchar(result, '}');
+    } else {
+      request_fail(req, HTS_CONTROL_NO_MEMORY, "out of memory", NULL);
+    }
+    StringFree(wide);
+  }
   if (req->error != HTS_CONTROL_OK) {
     hts_control_reply_error(req, fields);
+    StringFree(result);
     return;
   }
   switch (req->verb) {
@@ -1350,6 +1899,9 @@ static void control_run(hts_control *st, hts_control_request *req,
   case HTS_CONTROL_STATUS:
     status_result(st, &result);
     break;
+  case HTS_CONTROL_ADD_URL:
+  case HTS_CONTROL_SETFILTERS:
+    break; /* queued above */
   }
   reply_head(req, fields);
   StringCat(*fields, ",\"ok\":true,\"result\":");
@@ -1394,6 +1946,7 @@ hts_boolean hts_control_start(httrackp *opt) {
   hts_control *st;
   hts_control_file_status status;
   String fields = STRING_EMPTY;
+  char why[256];
 
   if (StringLength(opt->control_file) == 0)
     return HTS_TRUE;
@@ -1409,6 +1962,14 @@ hts_boolean hts_control_start(httrackp *opt) {
     return HTS_FALSE;
   }
   st = (hts_control *) opt->control_state;
+  st->pending_end = &st->pending;
+  st->hosts_given = StringNotEmpty(opt->control_hosts);
+  if (!control_hosts_parse(StringBuff(opt->control_hosts), &st->hosts,
+                           HTS_BUF(why))) {
+    hts_log_print(opt, LOG_ERROR, "control: --control-hosts: %s", why);
+    hts_control_end(opt);
+    return HTS_FALSE;
+  }
   st->started = HTS_TRUE;
   st->events_was = opt->events;
   /* the CLI already set it, a library caller may not have */
@@ -1503,7 +2064,10 @@ void hts_control_end(httrackp *opt) {
         (void) !UNLINK(path); /* best effort */
     }
   }
+  while (st->pending != NULL)
+    control_pending_pop(st);
   hts_control_reader_free(&st->reader);
+  TypedArrayFree(st->hosts);
   freet(st);
   opt->control_state = NULL;
 }

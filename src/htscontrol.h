@@ -33,6 +33,7 @@ Please visit our Website: http://www.httrack.com
 #ifndef HTS_CONTROL_DEFH
 #define HTS_CONTROL_DEFH
 
+#include "htsbuf.h"
 #include "htsmono.h"
 #include "htsopt.h"
 #include "htsstrings.h"
@@ -42,6 +43,11 @@ Please visit our Website: http://www.httrack.com
 
 #ifdef __cplusplus
 extern "C" {
+#endif
+
+#ifndef HTS_DEF_FWSTRUCT_struct_back
+#define HTS_DEF_FWSTRUCT_struct_back
+typedef struct struct_back struct_back;
 #endif
 
 /* A command line longer than this is answered too_long. */
@@ -61,6 +67,9 @@ typedef enum hts_control_error {
   HTS_CONTROL_UNKNOWN_CMD, /* no such command */
   HTS_CONTROL_BAD_ARG,     /* a field of the wrong type */
   HTS_CONTROL_ENDING,      /* the run is stopping */
+  HTS_CONTROL_BAD_RULE,    /* hts_filter_rule_ok() refuses a rule */
+  HTS_CONTROL_LIMIT,       /* too many URLs or rules */
+  HTS_CONTROL_NO_MEMORY,
   HTS_CONTROL_ERROR_COUNT
 } hts_control_error;
 
@@ -68,7 +77,9 @@ typedef enum hts_control_verb {
   HTS_CONTROL_PAUSE,
   HTS_CONTROL_RESUME,
   HTS_CONTROL_STOP,
-  HTS_CONTROL_STATUS
+  HTS_CONTROL_STATUS,
+  HTS_CONTROL_ADD_URL,
+  HTS_CONTROL_SETFILTERS
 } hts_control_verb;
 
 typedef struct hts_control_request {
@@ -78,6 +89,8 @@ typedef struct hts_control_request {
   String cmd;     /* the cmd as given, or empty when none was read */
   hts_control_verb verb;
   hts_boolean keep_resume; /* stop now and keep the cache for --continue */
+  char **list;  /* add_url's URLs, or setfilters' rules as stored, or NULL */
+  size_t count; /* in list */
 } hts_control_request;
 
 /* Parse and check line into req, which the caller frees. req->error says
@@ -111,6 +124,8 @@ typedef struct hts_control_reader {
   hts_control_meta meta;
   hts_mono next_read;
   uint64_t hash1, hash2; /* of the bytes last read */
+  uint64_t key[2];       /* the secret key of the hashes */
+  hts_boolean keyed;     /* key is drawn */
   unsigned reads;        /* for the self-test: whole reads, */
   unsigned feeds;        /* reads of new bytes, */
   unsigned parses;       /* and lines parsed */
@@ -204,6 +219,54 @@ HTS_CHECK_RESULT hts_boolean hts_control_start(httrackp *opt);
 /* Read and run the new commands, at most every 100 ms. queued and in_flight
    are what the next status reply reports. Crawl thread only. */
 void hts_control_tick(httrackp *opt, int queued, int in_flight);
+
+/* What became of one URL of an add_url. */
+typedef enum hts_add_result {
+  HTS_ADD_ADDED,
+  HTS_ADD_EXISTS,    /* already known to the crawl */
+  HTS_ADD_ENVELOPE,  /* on a host --control may not reach */
+  HTS_ADD_ROBOTS,    /* robots.txt forbids it */
+  HTS_ADD_FILTERED,  /* a rule given at launch refuses it */
+  HTS_ADD_BAD_URL,   /* not a URL */
+  HTS_ADD_MAX_LINKS, /* -#L is reached */
+  HTS_ADD_MIME,      /* its type is refused */
+  HTS_ADD_NO_MEMORY,
+  HTS_ADD_NOT_APPLIED, /* the run ended first */
+  HTS_ADD_RESULT_COUNT
+} hts_add_result;
+
+/* Add url to the crawl, as the front end's add does. */
+typedef hts_add_result (*hts_control_add_fn)(void *arg, const char *url);
+
+/* Apply the add_url and setfilters commands queued, in order, dropping the
+   queued links after ptr that new rules refuse, and write an applied event for
+   each. With add NULL, stop at the first add_url. Crawl thread only. */
+void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
+                       hts_control_add_fn add, void *arg);
+
+/* Answer each add_url and setfilters not applied yet with a not_applied
+   event, before the run's last event. Crawl thread only. */
+void hts_control_drain(httrackp *opt);
+
+/* Where a link stands against the --control envelope. */
+typedef enum hts_envelope {
+  HTS_ENVELOPE_IN,
+  HTS_ENVELOPE_HOST,   /* a host commands may not reach */
+  HTS_ENVELOPE_RULE,   /* a rule given at launch refuses it */
+  HTS_ENVELOPE_ROBOTS, /* robots.txt forbids it, whatever the command rules */
+} hts_envelope;
+
+/* May the crawl take adr fil, found on link ptr? ptr is 0 for a start URL,
+   which only the host test applies to, and -1 for an add_url. Always
+   HTS_ENVELOPE_IN without --control. Crawl thread only. */
+HTS_CHECK_RESULT hts_envelope hts_control_envelope(httrackp *opt, int ptr,
+                                                   const char *adr,
+                                                   const char *fil);
+
+/* Is list a valid --control-hosts value? Empty is. Else HTS_FALSE with why
+   in dst. */
+HTS_CHECK_RESULT hts_boolean hts_control_hosts_ok(const char *list,
+                                                  hts_buf dst);
 
 /* Close --control, free its state, and undo the --events and the pause it
    turned on. Remove the file if this run made it and never started. Safe to

@@ -87,10 +87,10 @@ accepted=(
     -%Y=1 -%Zs=15 -%a=1 -%b=1 -%g=1 -%l=1 -%rs=15 -%w=1 --callback=15
     --control=15 --filterlist=15 --host-alias=1 --pause=1
     --single-file-max-size=1 --urllist=15 --warc-max-size=1 --wrapper=15 -@C=16
-    -@r=1 -F=1 -N=2 -O=1
+    -@H=1 -@r=1 -F=1 -N=2 -O=1
     -P=1 -V=1
 )
-selftest_queue_tail "checkopt-sweep: OK" checkopt-sweep "$dir" 5359 \
+selftest_queue_tail "checkopt-sweep: OK" checkopt-sweep "$dir" 5555 \
     " ${accepted[*]}"
 
 # A relative value (--urllist=0) names a file in the working folder, so run

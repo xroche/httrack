@@ -1,0 +1,3 @@
+{"v":1,"id":"a","cmd":"add_url","urls":["http://example.com/docs/","b"]}
+{"v":1,"id":"f","cmd":"setfilters","rules":["+*","-*/big/*"]}
+{"v":1,"id":"g","cmd":"setfilters","rules":[]}

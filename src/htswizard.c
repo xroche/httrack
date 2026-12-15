@@ -33,6 +33,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htscore.h"
 #include "htswizard.h"
+#include "htscontrol.h"
 #include "htschanges.h"
 #include "htsevents.h"
 
@@ -134,6 +135,25 @@ int hts_acceptlink(httrackp *opt, int ptr, const char *adr, const char *fil,
       forbidden_url = test_url;
       if (set_prio_to)
         *set_prio_to = prev_prio;
+    }
+  }
+
+  /* last, so that no rule, mode or callback widens what --control reaches */
+  if (forbidden_url != 1 || (just_test_it != NULL && *just_test_it)) {
+    const hts_envelope env = hts_control_envelope(opt, ptr, adr, fil);
+
+    if (env != HTS_ENVELOPE_IN) {
+      if (just_test_it != NULL)
+        *just_test_it = 0;
+      if (forbidden_url != 1) {
+        forbidden_url = 1;
+        upper_refused = 0;
+        why = env == HTS_ENVELOPE_ROBOTS ? HTS_REFUSAL_ROBOTS
+                                         : HTS_REFUSAL_ENVELOPE;
+        rule[0] = '\0';
+        hts_log_print(opt, LOG_DEBUG, "(control) outside the envelope: %s%s",
+                      adr_nologin(opt, adr), fil);
+      }
     }
   }
 
@@ -482,10 +502,7 @@ static const char *travel_last_two_labels(const char *host) {
   return NULL;
 }
 
-/* 1 when a and b share a domain for -d, 0 when they do not, -1 when one of
-   them has no domain. A host without a registrable domain (an address, a
-   public suffix) compares its last two labels. */
-static int travel_same_domain(const char *a, const char *b) {
+int hts_travel_same_domain(const char *a, const char *b) {
   char ha[HTS_URLMAXSIZE], hb[HTS_URLMAXSIZE];
   char ra[HTS_URLMAXSIZE], rb[HTS_URLMAXSIZE];
   const char *la, *lb;
@@ -719,7 +736,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
       }
       break;                    // interdicton de sortir au dela de l'adresse
     case HTS_TRAVEL_SAME_DOMAIN: {
-      const int same = travel_same_domain(adr, heap_adr(opt, ptr));
+      const int same = hts_travel_same_domain(adr, heap_adr(opt, ptr));
 
       if (same == 0) {
         foreign_why = HTS_REFUSAL_OTHER_DOMAIN;

@@ -371,3 +371,13 @@ control_await() { # control_await ID
         "no reply to id $1 in $(cat "$CONTROL_EVENTS")" "$crawlpid"
     CONTROL_REPLY=$(grep -F "$key" "$CONTROL_EVENTS")
 }
+
+# Wait for the applied event of ID, as control_await does, and set
+# CONTROL_APPLIED to its line.
+# shellcheck disable=SC2034 # CONTROL_APPLIED is set here for the caller
+control_await_applied() { # control_await_applied ID
+    local key="\"event\":\"applied\",\"id\":$1,"
+    wait_until_still_running "grep -qF '$key' '$CONTROL_EVENTS'" \
+        "no applied event for id $1 in $(cat "$CONTROL_EVENTS")" "$crawlpid"
+    CONTROL_APPLIED=$(grep -F "$key" "$CONTROL_EVENTS")
+}

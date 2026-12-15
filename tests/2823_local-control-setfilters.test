@@ -1,0 +1,67 @@
+#!/bin/bash
+#
+# --control: setfilters drops the queued links its rules refuse, says how many,
+# and no request for them leaves after its applied event.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_control.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    set +e
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1
+require_httrack
+gets() { count_matching_lines '"GET ' "$SRV_LOG"; }
+# p10.html to p19.html, the pages the rule refuses
+tens() { count_matching_lines_regexp '"GET /latency/p1[0-9]\.html' "$SRV_LOG"; }
+
+ctl="${tmpdir}/ctl.jsonl"
+out="${tmpdir}/out"
+# -%N1 queues the known .html links at once, without a type probe each.
+control_start "$out" "$ctl" -c1 -%N1 --max-time="$CRAWL_MAX_TIME" \
+    "${BASEURL}/latency/index.html"
+control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+# shellcheck disable=SC2016 # gets runs at each poll
+wait_until_still_running 'test "$(gets)" -ge 4' "the crawl never resumed" \
+    "$crawlpid"
+control_send "$ctl" '{"v":1,"id":"p","cmd":"pause"}'
+control_await '"p"'
+# Wait for the transfer in flight, which the rule would keep.
+for i in $(seq 1 100); do
+    control_send "$ctl" "{\"v\":1,\"id\":\"s${i}\",\"cmd\":\"status\"}"
+    control_await "\"s${i}\""
+    case $CONTROL_REPLY in *'"in_flight":0,'*) break ;; esac
+    sleep 0.1
+done
+assert_match '"in_flight":0,' "$CONTROL_REPLY" "a transfer stayed in flight"
+before=$(tens)
+test "$before" = 0 || fail "p1x pages fetched before the rule: $(<"$SRV_LOG")"
+
+control_send "$ctl" '{"v":1,"id":"f","cmd":"setfilters","rules":["-*/latency/p1*"]}'
+control_await '"f"'
+assert_match '"ok":true,"result":\{"queued":1\}' "$CONTROL_REPLY" "setfilters reply"
+control_await_applied '"f"'
+dropped=$(sed -n 's/.*"dropped":\([0-9]*\),.*/\1/p' <<<"$CONTROL_APPLIED")
+# p1.html is fetched by then, and p10 to p19 wait in the queue.
+test "$dropped" = 10 || fail "dropped ${dropped}, not 10: ${CONTROL_APPLIED}"
+assert_match '"rules":\["-\*/latency/p1\*"\]' "$CONTROL_APPLIED" "rules"
+
+control_send "$ctl" '{"v":1,"id":"r2","cmd":"resume"}'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
+test "$(tens)" = 0 || fail "a dropped page was requested: $(<"$SRV_LOG")"
+for i in 0 9 20 23; do
+    test -s "${out}/127.0.0.1_${SRV_PORT}/latency/p${i}.html" ||
+        fail "p${i}.html missing"
+done
+ok "setfilters dropped the ten queued pages it refuses, and none was fetched"

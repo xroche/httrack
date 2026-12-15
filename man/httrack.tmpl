@@ -202,7 +202,7 @@ fire on every later poll.
 .TP
 .I \-\-control <file>
 A program writes JSON commands to this file, one per line, to pause, resume,
-stop or query the crawl. The engine answers each one in
+stop or query the crawl, add URLs to it or change its filters. The engine answers each one in
 .IR hts\-events.jsonl ,
 so the option turns on
 .IR \-\-events .
@@ -243,8 +243,27 @@ The
 .I paused
 field of a status reply does not see a pause from
 .IR hts\-stop.lock .
+Added URLs and filters cannot take the crawl past its envelope: the hosts of
+the start URLs, widened by
+.IR \-d ,
+.I \-l
+or
+.IR \-e ,
+or the hosts of
+.IR \-\-control\-hosts .
+The filters given at launch stay, and robots.txt is obeyed even at
+.IR \-s1 .
 The commands and replies are described in
 .IR output.html .
+.TP
+.I \-\-control\-hosts <list>
+With
+.IR \-\-control ,
+the hosts the crawl may reach, separated by commas. A
+.I host
+allows every port, and
+.I host:port
+only that one.
 .SH ENVIRONMENT
 .IP HOME
 Is being used if you defined in /etc/httrack.conf the line
