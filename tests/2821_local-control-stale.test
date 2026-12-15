@@ -152,6 +152,10 @@ if ! target_is_windows; then
     OUT="${OUT},$(nativepath "${tmpdir}/logs")" refused "$crawl_file" \
         "${tmpdir}/logged.jsonl"
     rm "${tmpdir}/refused/cookies.txt" "${tmpdir}/logs/x.txt"
+    # The top index goes above -O as written, not above the folder it leads to.
+    mkdir -p "${tmpdir}/base" "${tmpdir}/m/real"
+    ln -s ../m/real "${tmpdir}/base/mlink"
+    OUT="${tmpdir}/base/mlink" refused "$inside" "${tmpdir}/base/ctl.jsonl" -%i
 else
     echo "Windows: the link cases did not run"
 fi
@@ -179,6 +183,10 @@ printf '%s\n' '{"v":1,"id":"s","cmd":"stop"}' >"${tmpdir}/jars/ctl.jsonl"
 refused "$inside" "${tmpdir}/jars/ctl.jsonl" --cookies-file "$(nativepath "${tmpdir}/jars/jar.txt")"
 test "$(<"${tmpdir}/jars/ctl.jsonl")" = '{"v":1,"id":"s","cmd":"stop"}' ||
     fail "a refused run changed the file: $(<"${tmpdir}/jars/ctl.jsonl")"
+# A backslash separates the jar's and the WARC's folder too.
+mkdir "${tmpdir}/bsjar" "${tmpdir}/bswarc"
+refused "$inside" "${tmpdir}/bsjar/ctl.jsonl" \
+    --cookies-file "$(nativepath "${tmpdir}/bsjar")\\jar.txt"
 httrack_bin=$(command -v httrack)
 case $httrack_bin in /*) ;; *) httrack_bin="${PWD}/${httrack_bin}" ;; esac
 rc=0
@@ -189,6 +197,14 @@ if test "$rc" = 0 || test "$rc" = 124; then
     fail "no -O: accepted, exit ${rc}: ${msg}"
 fi
 assert_match "$inside" "$msg" "no -O"
+rc=0
+msg=$(cd "$tmpdir" && run_with_timeout --stdin closed 30 "$httrack_bin" \
+    --control bswarc/ctl.jsonl -O "$OUT" --warc-file 'bswarc\crawl' \
+    "${BASEURL}/latency/index.html" 2>&1) || rc=$?
+if test "$rc" = 0 || test "$rc" = 124; then
+    fail "relative WARC folder: accepted, exit ${rc}: ${msg}"
+fi
+assert_match "$inside" "$msg" "relative WARC folder"
 
 # A file a refused run made is removed, here when the log cannot be opened.
 OUT=$(nativepath "${tmpdir}/nolog") refused 'Unable to create log file' \

@@ -184,22 +184,6 @@ const char *hts_self_path(hts_buf dst) {
   return NULL;
 }
 
-/* Directory part of path, trailing '/' kept, or NULL when it carries none: a
-   bare name came from a PATH lookup and locates nothing. */
-static const char *dirname_of(hts_buf dst, const char *path) {
-  char catbuff[CATBUFF_SIZE];
-  const char *slashed, *sep;
-  size_t len;
-
-  if (path == NULL)
-    return NULL;
-  slashed = fslash(HTS_BUF(catbuff), path);
-  if ((sep = strrchr(slashed, '/')) == NULL)
-    return NULL;
-  len = (size_t) (sep - slashed) + 1;
-  return hts_buf_put_span(dst, hts_span_at(slashed, len)) ? dst.p : NULL;
-}
-
 /* Grants path, the current folder when empty. HTS_FALSE leaves why in msg. */
 static hts_boolean sandbox_grant(hts_sandbox_policy *p, const char *path,
                                  hts_sandbox_access access, hts_buf msg) {
@@ -210,19 +194,6 @@ static hts_boolean sandbox_grant(hts_sandbox_policy *p, const char *path,
   hts_buf_printf_clip(
       msg, "%s is the root, holds the home folder or cannot be opened", path);
   return HTS_FALSE;
-}
-
-/* Grants the folder holding file, if an option names one. */
-static hts_boolean sandbox_grant_dir_of(hts_sandbox_policy *p, const char *file,
-                                        hts_sandbox_access access,
-                                        hts_buf msg) {
-  char BIGSTK dir[HTS_URLMAXSIZE * 2];
-
-  if (file[0] == '\0')
-    return HTS_TRUE;
-  if (dirname_of(HTS_BUF(dir), file) == NULL)
-    dir[0] = '\0';
-  return sandbox_grant(p, dir, access, msg);
 }
 
 #ifndef _WIN32
@@ -237,13 +208,31 @@ static void sandbox_grant_link(void *arg, const char *path,
 /* Grants the folders that symbolic links right inside folder point to, so a
    host folder moved to another disk stays writable. A target that is the
    root or holds the home folder is left out, so saving through it fails. */
-static void sandbox_grant_links(hts_sandbox_policy *p, const char *folder) {
+static hts_boolean sandbox_grant_links(void *arg, const char *folder,
+                                       hts_boolean links) {
 #ifndef _WIN32
-  hts_folder_links(folder, sandbox_grant_link, p);
+  if (links)
+    hts_folder_links(folder, sandbox_grant_link, arg);
 #else
-  (void) p;
+  (void) arg;
   (void) folder;
+  (void) links;
 #endif
+  return HTS_TRUE;
+}
+
+/* Grants WRITE on each folder hts_write_folders() lists. */
+typedef struct sandbox_grant_write {
+  hts_sandbox_policy *p;
+  hts_buf msg;
+} sandbox_grant_write;
+
+static hts_boolean sandbox_grant_folder(void *arg, const char *folder,
+                                        hts_boolean links) {
+  sandbox_grant_write *const g = (sandbox_grant_write *) arg;
+
+  (void) links;
+  return sandbox_grant(g->p, folder, HTS_SANDBOX_WRITE, g->msg);
 }
 
 /* Grants name for reading when it is a regular file, never a link that
@@ -288,9 +277,7 @@ typedef enum sandbox_plan {
 static sandbox_plan engine_sandbox_plan(httrackp *opt, hts_sandbox_policy *p,
                                         hts_buf msg) {
   const hts_boolean strict = opt->sandbox == HTS_SANDBOX_MODE_STRICT;
-  const char *const warc = StringBuff(opt->warc_file);
-  char BIGSTK mirror[HTS_URLMAXSIZE * 2];
-  char BIGSTK top[HTS_URLMAXSIZE * 2];
+  sandbox_grant_write g = {.p = p, .msg = msg};
   hts_boolean granted;
 
   switch (opt->sandbox) {
@@ -306,26 +293,14 @@ static sandbox_plan engine_sandbox_plan(httrackp *opt, hts_sandbox_policy *p,
   }
   if (!hts_sandbox_supported(msg))
     return strict ? SANDBOX_REFUSED : SANDBOX_SKIPPED;
-  /* The top index goes in the folder above the mirror, as built below. */
-  strcpybuff(mirror, StringBuff(opt->path_html));
-  hts_striplastchar(mirror, '/');
-  if (!opt->dir_topindex || dirname_of(HTS_BUF(top), mirror) == NULL)
-    top[0] = '\0';
   p->confine_reads = p->confine_exec = p->restrict_syscalls = strict;
   hts_buf_cpy(msg,
               "/tmp is the root, holds the home folder or cannot be opened");
   if (!hts_sandbox_allow_system(p, opt->sys_com_exec))
     return strict ? SANDBOX_REFUSED : SANDBOX_SKIPPED;
-  hts_buf_cpy(msg, "out of memory");
+  hts_buf_cpy(msg, "out of memory, or an output folder name is too long");
   granted =
-      sandbox_grant(p, StringBuff(opt->path_html), HTS_SANDBOX_WRITE, msg) &&
-      sandbox_grant(p, StringBuff(opt->path_log), HTS_SANDBOX_WRITE, msg) &&
-      (top[0] == '\0' || sandbox_grant(p, top, HTS_SANDBOX_WRITE, msg)) &&
-      sandbox_grant_dir_of(p, StringBuff(opt->cookies_file), HTS_SANDBOX_WRITE,
-                           msg) &&
-      /* a bare WARC name lands in the mirror */
-      (strchr(warc, '/') == NULL ||
-       sandbox_grant_dir_of(p, warc, HTS_SANDBOX_WRITE, msg)) &&
+      hts_write_folders(opt, sandbox_grant_folder, &g) &&
       (StringLength(opt->path_bin) == 0 ||
        sandbox_grant(p, StringBuff(opt->path_bin), HTS_SANDBOX_READ, msg)) &&
       (StringLength(opt->bundle_dir) == 0 ||
@@ -361,9 +336,9 @@ static hts_boolean engine_sandbox_apply(httrackp *opt, sandbox_plan plan,
   case SANDBOX_PLANNED:
     break;
   }
-  /* The mirror's own links are only known once its folders exist. */
-  sandbox_grant_links(p, StringBuff(opt->path_html));
-  sandbox_grant_links(p, StringBuff(opt->path_log));
+  /* The mirror's own links are only known once its folders exist. The plan
+     walked the same list, so every name fits. */
+  (void) !hts_write_folders(opt, sandbox_grant_links, p);
   r = hts_sandbox_apply(p, msg);
   if (r == HTS_SANDBOX_APPLIED) {
     hts_log_print(opt, LOG_INFO, "sandbox: the crawl is confined by %s", msg.p);
@@ -390,7 +365,7 @@ void hts_resolve_datadir(hts_buf dst, const char *selfpath,
   const char *fallback;
 
   if (!datadir_has_templates(builtin)) {
-    base = dirname_of(HTS_BUF(exedir), selfpath);
+    base = hts_dirname_of(HTS_BUF(exedir), selfpath);
   }
   if (base != NULL) {
     size_t i;

@@ -938,40 +938,39 @@ static hts_boolean control_same_file(const char *a, const char *b) {
   return same;
 }
 
-/* Is the command file of opt in a folder its crawl writes? Links are not
-   followed. */
+typedef struct control_output {
+  const String *path; /* the command file, resolved */
+  hts_boolean in;
+} control_output;
+
+static hts_boolean output_check(void *arg, const char *folder,
+                                hts_boolean links) {
+  control_output *const c = (control_output *) arg;
+
+  (void) links;
+  c->in = c->in || control_inside(c->path, folder);
+  return HTS_TRUE;
+}
+
+/* Is the command file of opt in a folder its crawl writes, as
+   hts_write_folders() lists them? Links are not followed. */
 static hts_boolean control_in_output(const httrackp *opt) {
-  String folder = STRING_EMPTY, warc_folder = STRING_EMPTY;
-  String jar_folder = STRING_EMPTY, path = STRING_EMPTY, top = STRING_EMPTY;
+  String folder = STRING_EMPTY, path = STRING_EMPTY;
   const char *const name =
       control_split(StringBuff(opt->control_file), &folder);
-  hts_boolean in = HTS_TRUE;
+  control_output c = {.path = &path, .in = HTS_TRUE};
 
   if (control_resolve(StringBuff(folder), &path)) {
     if (StringBuff(path)[StringLength(path) - 1] != '/')
       StringAddchar(path, '/');
     StringCat(path, name);
-    /* the top index goes in the folder above the mirror */
-    StringCopy(top, StringNotEmpty(opt->path_html) ? StringBuff(opt->path_html)
-                                                   : ".");
-    StringCat(top, "/..");
-    /* a WARC name with no folder lands in the mirror */
-    (void) control_split(StringBuff(opt->warc_file), &warc_folder);
-    (void) control_split(StringBuff(opt->cookies_file), &jar_folder);
-    in = control_inside(&path, StringBuff(opt->path_html)) ||
-         control_inside(&path, StringBuff(opt->path_log)) ||
-         (opt->dir_topindex && control_inside(&path, StringBuff(top))) ||
-         (StringNotEmpty(warc_folder) &&
-          control_inside(&path, StringBuff(warc_folder))) ||
-         (StringNotEmpty(opt->cookies_file) &&
-          control_inside(&path, StringBuff(jar_folder)));
+    c.in = HTS_FALSE;
+    if (!hts_write_folders(opt, output_check, &c))
+      c.in = HTS_TRUE;
   }
   StringFree(folder);
-  StringFree(warc_folder);
-  StringFree(jar_folder);
   StringFree(path);
-  StringFree(top);
-  return in;
+  return c.in;
 }
 #else
 typedef struct control_folder {
@@ -1009,22 +1008,6 @@ static void roots_add_link(void *arg, const char *path,
   (void) path;
   if (target != NULL && S_ISDIR(target->st_mode))
     roots_add_stat((control_roots *) arg, target);
-}
-
-/* Add the folder above the mirror path, as it will be once created. */
-static void roots_add_parent(control_roots *roots, const char *path) {
-  char real[PATH_MAX];
-  char *const slash =
-      hts_path_resolve_planned(path[0] != '\0' ? path : ".", real)
-          ? strrchr(real, '/')
-          : NULL;
-
-  if (slash == NULL) {
-    roots->failed = HTS_TRUE;
-    return;
-  }
-  slash[slash == real ? 1 : 0] = '\0';
-  roots_add(roots, real);
 }
 
 /* Is folder, or a folder above it, one of roots? One that cannot be looked
@@ -1071,37 +1054,29 @@ static hts_boolean control_same_file(const char *a, const char *b) {
          hts_streq_ci(ra, rb);
 }
 
-/* Is the command file of opt in a folder its crawl writes: the -O folders,
-   the folders the links right inside them lead to, the folder above the mirror
-   with the top index, the WARC folder and the cookie jar's folder? */
+static hts_boolean roots_add_folder(void *arg, const char *folder,
+                                    hts_boolean links) {
+  roots_add((control_roots *) arg, folder);
+  if (links)
+    hts_folder_links(folder, roots_add_link, arg);
+  return HTS_TRUE;
+}
+
+/* Is the command file of opt in a folder its crawl writes, as
+   hts_write_folders() lists them, or below a link right inside the -O
+   folders? */
 static hts_boolean control_in_output(const httrackp *opt) {
   control_roots roots;
-  String folder = STRING_EMPTY, warc_folder = STRING_EMPTY;
-  String jar_folder = STRING_EMPTY;
+  String folder = STRING_EMPTY;
   hts_boolean in;
 
   memset(&roots, 0, sizeof(roots));
   (void) control_split(StringBuff(opt->control_file), &folder);
-  roots_add(&roots, StringBuff(opt->path_html));
-  roots_add(&roots, StringBuff(opt->path_log));
-  /* the engine writes through these links, as the sandbox grants them */
-  hts_folder_links(StringBuff(opt->path_html), roots_add_link, &roots);
-  hts_folder_links(StringBuff(opt->path_log), roots_add_link, &roots);
-  if (opt->dir_topindex)
-    roots_add_parent(&roots, StringBuff(opt->path_html));
-  /* a WARC name with no folder lands in the mirror */
-  (void) control_split(StringBuff(opt->warc_file), &warc_folder);
-  if (StringNotEmpty(warc_folder))
-    roots_add(&roots, StringBuff(warc_folder));
-  /* the sandbox grants it, so a link deeper in the mirror can reach it */
-  (void) control_split(StringBuff(opt->cookies_file), &jar_folder);
-  if (StringNotEmpty(opt->cookies_file))
-    roots_add(&roots, StringBuff(jar_folder));
+  if (!hts_write_folders(opt, roots_add_folder, &roots))
+    roots.failed = HTS_TRUE;
   in = control_under(StringBuff(folder), &roots);
   TypedArrayFree(roots.folders);
   StringFree(folder);
-  StringFree(warc_folder);
-  StringFree(jar_folder);
   return in;
 }
 

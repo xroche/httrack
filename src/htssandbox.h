@@ -102,6 +102,28 @@ hts_sandbox_apply(const hts_sandbox_policy *p, hts_buf msg);
 /* Names the sandbox this thread applied, e.g. "Landlock ABI 6", or "". */
 const char *hts_sandbox_confined_by(void);
 
+#ifndef HTS_DEF_FWSTRUCT_httrackp
+#define HTS_DEF_FWSTRUCT_httrackp
+typedef struct httrackp httrackp;
+#endif
+
+/* Set dst to the folder part of path, ending with '/', with '\\' read as
+   '/'. NULL when path names no folder or the folder does not fit. */
+HTS_CHECK_RESULT const char *hts_dirname_of(hts_buf dst, const char *path);
+
+/* Called with a folder the crawl writes in, "" for the current folder. links
+   says the folders the links right inside it lead to are written too.
+   HTS_FALSE stops the walk. */
+typedef hts_boolean (*hts_write_folder_fn)(void *arg, const char *folder,
+                                           hts_boolean links);
+
+/* Call fn on each folder a crawl with opt writes in, the list the sandbox
+   grants WRITE on besides the system folders. HTS_FALSE when fn returns it,
+   or when a folder name does not fit. */
+HTS_CHECK_RESULT hts_boolean hts_write_folders(const httrackp *opt,
+                                               hts_write_folder_fn fn,
+                                               void *arg);
+
 #ifndef _WIN32
 /* Resolve path into real[PATH_MAX] as it will be once the crawl creates its
    missing folders: through the links of its longest existing prefix, with "."

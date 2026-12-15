@@ -711,3 +711,60 @@ hts_sandbox_result hts_sandbox_apply(const hts_sandbox_policy *p, hts_buf msg) {
     strclipbuff(confined_by, sizeof(confined_by), msg.p);
   return r;
 }
+
+const char *hts_dirname_of(hts_buf dst, const char *path) {
+  char catbuff[CATBUFF_SIZE];
+  const char *slashed, *sep;
+  size_t len;
+
+  if (path == NULL)
+    return NULL;
+  slashed = fslash(HTS_BUF(catbuff), path);
+  if ((sep = strrchr(slashed, '/')) == NULL)
+    return NULL;
+  len = (size_t) (sep - slashed) + 1;
+  return hts_buf_put_span(dst, hts_span_at(slashed, len)) ? dst.p : NULL;
+}
+
+/* Call fn on the folder holding file, the current folder when it names none.
+   HTS_FALSE when fn returns it or the folder does not fit. */
+static hts_boolean write_folder_of(const char *file, hts_write_folder_fn fn,
+                                   void *arg) {
+  char BIGSTK dir[HTS_URLMAXSIZE * 2];
+
+  if (hts_dirname_of(HTS_BUF(dir), file) == NULL) {
+    if (strchr(file, '/') != NULL || strchr(file, '\\') != NULL)
+      return HTS_FALSE;
+    dir[0] = '\0';
+  }
+  return fn(arg, dir, HTS_FALSE);
+}
+
+hts_boolean hts_write_folders(const httrackp *opt, hts_write_folder_fn fn,
+                              void *arg) {
+  const char *const warc = StringBuff(opt->warc_file);
+  char BIGSTK mirror[HTS_URLMAXSIZE * 2];
+
+  if (!fn(arg, StringBuff(opt->path_html), HTS_TRUE) ||
+      !fn(arg, StringBuff(opt->path_log), HTS_TRUE))
+    return HTS_FALSE;
+  /* the top index goes in the folder above the mirror path as written */
+  if (opt->dir_topindex) {
+    char *slash;
+
+    if (!hts_buf_try_cpy(HTS_BUF(mirror), StringBuff(opt->path_html)))
+      return HTS_FALSE;
+    (void) hts_striplastchar(mirror, '/');
+    if ((slash = strrchr(mirror, '/')) != NULL) {
+      slash[1] = '\0';
+      if (!fn(arg, mirror, HTS_FALSE))
+        return HTS_FALSE;
+    }
+  }
+  if (StringNotEmpty(opt->cookies_file) &&
+      !write_folder_of(StringBuff(opt->cookies_file), fn, arg))
+    return HTS_FALSE;
+  /* a WARC name with no folder lands in the mirror */
+  return (strchr(warc, '/') == NULL && strchr(warc, '\\') == NULL) ||
+         write_folder_of(warc, fn, arg);
+}
