@@ -1,0 +1,35 @@
+#!/bin/bash
+# Under -%N0 a link whose type probe redirects to a refused URL is refused, as
+# under -%N1, and the refused target is never fetched.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_typeprobe.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1
+require_httrack
+
+out="${tmpdir}/crawl"
+local_crawl --log "${tmpdir}/log" --quiet --timeout=30 -%N0 -O "$out" \
+    "${BASEURL}/typeprobe/index.html" '-*/secret/*'
+
+# the probe ran, and the crawl fetched its other link
+test "$(count_matching_lines '"HEAD /typeprobe/go.php ' "$SRV_LOG")" -ge 1 ||
+    fail_dump "go.php was never probed" "$SRV_LOG"
+test "$(count_matching_lines '"GET /typeprobe/page.html ' "$SRV_LOG")" -eq 1 ||
+    fail_dump "page.html was not fetched" "$SRV_LOG"
+test "$(count_matching_lines '/typeprobe/secret/' "$SRV_LOG")" -eq 0 ||
+    fail_dump "the refused redirect target was fetched" "$SRV_LOG"
+
+# the link points at the refused URL online, not at a local copy
+page=$(find "$out" -path '*/typeprobe/index.html')
+test -n "$page" || fail_dump "no mirrored index" "${tmpdir}/log"
+grep -q "href=\"${BASEURL}/typeprobe/secret/s.html\"" "$page" ||
+    fail_dump "link not rewritten to the online target" "$page"
+echo "refused redirect target not fetched OK"
