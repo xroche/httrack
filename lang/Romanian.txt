@@ -1131,7 +1131,7 @@ Da
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
 Operaţia de clonare a fost oprită înainte de sfârşit.\nFişierele deja descărcate sunt păstrate.\nVezi fişierele jurnal dacă este necesar.
 Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
-Operaţia de clonare s-a oprit la limita sa de mărime sau de timp.\nFişierele deja descărcate sunt păstrate.\nVezi fişierele jurnal dacă este necesar.
+Operaţia de clonare s-a oprit la limita sa de dimensiune sau de timp.\nFişierele deja descărcate sunt păstrate.\nVezi fişierele jurnal dacă este necesar.
 The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
 Actualizarea nu a descărcat nimic nou, aşa că a fost restaurată clona anterioară.\nVezi fişierele jurnal pentru motiv.
 Mirroring operation failed.\nSee log file(s) for the reason.

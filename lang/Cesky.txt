@@ -1129,10 +1129,10 @@ Pro tuto adresu nelze přihlášení uložit, takže se nic neuložilo.
 Yes
 Ano
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
-Stahování bylo zastaveno před dokončením.\nJiž stažené soubory zůstávají zachovány.\nV případě potřeby si zobrazte protokoly.
+Stahování bylo zastaveno před dokončením.\nJiž stažené soubory zůstávají zachovány.\nV případě potřeby si zobraz protokoly.
 Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
-Stahování bylo zastaveno po dosažení limitu velikosti nebo času.\nJiž stažené soubory zůstávají zachovány.\nV případě potřeby si zobrazte protokoly.
+Stahování bylo zastaveno po dosažení limitu velikosti nebo času.\nJiž stažené soubory zůstávají zachovány.\nV případě potřeby si zobraz protokoly.
 The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
-Aktualizace nestáhla nic nového, proto byla obnovena předchozí kopie.\nPříčinu najdete v protokolech.
+Aktualizace nestáhla nic nového, proto byla obnovena předchozí kopie.\nPříčinu najdeš v protokolech.
 Mirroring operation failed.\nSee log file(s) for the reason.
-Stahování selhalo.\nPříčinu najdete v protokolech.
+Stahování selhalo.\nPříčinu najdeš v protokolech.

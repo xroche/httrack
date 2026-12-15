@@ -1129,10 +1129,10 @@ A login cannot be saved for this address, so nothing was kept.
 Yes
 Да
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
-Копирањето на сајтот запре пред крајот.\nВеќе преземените датотеки се зачувани.\nВиди ги log датотеките ако е потребно.
+Копирањето на сајтот запре пред крајот.\nВеќе симнатите датотеки се зачувани.\nВиди ги log датотеките ако е потребно.
 Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
-Копирањето на сајтот запре на својата граница за големина или време.\nВеќе преземените датотеки се зачувани.\nВиди ги log датотеките ако е потребно.
+Копирањето на сајтот запре бидејќи е достигнато ограничувањето на големина или време.\nВеќе симнатите датотеки се зачувани.\nВиди ги log датотеките ако е потребно.
 The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
-Ажурирањето не презеде ништо ново, па претходната копија беше вратена.\nВиди ги log датотеките за причината.
+Ажурирањето не симна ништо ново, па претходната копија беше вратена.\nВиди ги log датотеките за причината.
 Mirroring operation failed.\nSee log file(s) for the reason.
 Копирањето на сајтот не успеа.\nВиди ги log датотеките за причината.
