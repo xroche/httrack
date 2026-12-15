@@ -3710,7 +3710,9 @@ capture_link(parse_state *const ps, const parse_link *const lk,
                 hts_log_print(opt, LOG_DEBUG,
                               "wizard moved link retest at %s%s..",
                               adr_nologin(opt, afs.af.adr), afs.af.fil);
-                forbidden_url = hts_acceptlink(
+                /* the probe already reported a refused redirect target */
+                forbidden_url = (former.adr[0] != '\0' ? hts_acceptlink_quiet
+                                                       : hts_acceptlink)(
                     opt, ptr, afs.af.adr, afs.af.fil, ps->tag.intag_name,
                     ps->tag.intag_name ? tag_attr_start : NULL,
                     ps->script.css_file, &set_prio_to, &just_test_it);
@@ -3719,8 +3721,9 @@ capture_link(parse_state *const ps, const parse_link *const lk,
                               forbidden_url);
               }
             }
-            if (host_moved)
+            if (host_moved) { // a same-host redirect keeps its chain root
               meme_adresse = 0;
+            }
           } else {
             strcpybuff(afs.save, ""); // dummy
           }

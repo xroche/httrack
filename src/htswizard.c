@@ -110,10 +110,11 @@ retour:
 -1 pas d'avis
 */
 
-int hts_acceptlink(httrackp *opt, int ptr, const char *adr, const char *fil,
-                   const char *tag, const char *attribute,
-                   hts_boolean in_css_file, int *set_prio_to,
-                   int *just_test_it) {
+static int acceptlink_report(httrackp *opt, int ptr, const char *adr,
+                             const char *fil, const char *tag,
+                             const char *attribute, hts_boolean in_css_file,
+                             int *set_prio_to, int *just_test_it,
+                             hts_boolean report) {
   int upper_refused = 0;
   hts_refusal why = HTS_REFUSAL_NONE;
   char BIGSTK rule[HTS_FILTER_SLOT_SIZE];
@@ -140,10 +141,26 @@ int hts_acceptlink(httrackp *opt, int ptr, const char *adr, const char *fil,
   /* flagged after the callback, the last thing that can take the link */
   if (upper_refused && forbidden_url == 1)
     opt->upper_links_refused = HTS_TRUE;
-  if (forbidden_url == 1)
+  if (forbidden_url == 1 && report)
     hts_link_refused(opt, ptr, adr, fil, why, rule);
 
   return forbidden_url;
+}
+
+int hts_acceptlink(httrackp *opt, int ptr, const char *adr, const char *fil,
+                   const char *tag, const char *attribute,
+                   hts_boolean in_css_file, int *set_prio_to,
+                   int *just_test_it) {
+  return acceptlink_report(opt, ptr, adr, fil, tag, attribute, in_css_file,
+                           set_prio_to, just_test_it, HTS_TRUE);
+}
+
+int hts_acceptlink_quiet(httrackp *opt, int ptr, const char *adr,
+                         const char *fil, const char *tag,
+                         const char *attribute, hts_boolean in_css_file,
+                         int *set_prio_to, int *just_test_it) {
+  return acceptlink_report(opt, ptr, adr, fil, tag, attribute, in_css_file,
+                           set_prio_to, just_test_it, HTS_FALSE);
 }
 
 hts_boolean hts_cmp_tag_token(const char *tag, const char *cmp) {

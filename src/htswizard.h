@@ -131,6 +131,11 @@ int hts_acceptlink(httrackp *opt, int ptr, const char *adr, const char *fil,
                    const char *tag, const char *attribute,
                    hts_boolean in_css_file, int *set_prio_to_0,
                    int *just_test_it);
+/* Like hts_acceptlink(), but a refusal is not reported. */
+int hts_acceptlink_quiet(httrackp *opt, int ptr, const char *adr,
+                         const char *fil, const char *tag,
+                         const char *attribute, hts_boolean in_css_file,
+                         int *set_prio_to_0, int *just_test_it);
 HTS_CHECK_RESULT int hts_testlinksize(httrackp *opt, const char *adr,
                                       const char *fil, LLint size);
 /* Should the -mime: filters refuse `mime`? `ptr` is the page the link was found
