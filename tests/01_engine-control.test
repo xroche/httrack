@@ -504,6 +504,7 @@ rules=1' control-channel "${tmpdir}/envr" rule:-*.zip start \
     tick:0:0 apply-rules drain
 
 # A launch mime or size rule outlasts a --control rule, which may still narrow.
+# The size test leaves a rule with no size to URL admission.
 selftest_queue_lines 'mime image/png refused=0
 size 30 http://example.com/big.html refused=0
 started events=1 paused=1 idle=600
@@ -514,13 +515,14 @@ size 30 http://example.com/big.html refused=1
 size 5 http://example.com/big.html refused=0
 size 30 http://example.com/big.css refused=0
 size 30 http://example.com/big.js refused=1
+size 30 http://example.com/no/a.css refused=0
 ended events=0 paused=0' control-channel "${tmpdir}/envm" \
-    rule:-mime:image/png 'rule:-*.html*[>10]' crule:+mime:image/png \
+    rule:-mime:image/png 'rule:-*.html*[>10]' rule:-*/no/* crule:+mime:image/png \
     'crule:+*.html*[<100]' crule:-mime:text/css 'crule:-*.js*[>20]' \
     mime:image/png size:30:http://example.com/big.html start mime:image/png \
     mime:text/html mime:text/css size:30:http://example.com/big.html \
     size:5:http://example.com/big.html size:30:http://example.com/big.css \
-    size:30:http://example.com/big.js end
+    size:30:http://example.com/big.js size:30:http://example.com/no/a.css end
 
 # SipHash-2-4 reference vectors, and a key drawn per reader.
 selftest_queue_lines '726fdb47dd0e0e31
