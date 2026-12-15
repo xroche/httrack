@@ -979,7 +979,7 @@ Proxy protocol. HTTP: standard proxy. HTTP (CONNECT tunnel): sends every request
 Load cookies from file:
 クッキーをファイルから読み込む:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
-クロールを開始する前に Netscape の cookies.txt ファイルからクッキーを読み込みます。
+Netscape 形式の cookies.txt ファイルをクッキーの保存先として使用します。HTTrack はクロールの前にこのファイルを読み込み、終了時に書き戻します。ただし、読み込めない行があった場合は書き戻しません。
 Pause between files:
 ファイル間の待機:
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
@@ -1053,7 +1053,7 @@ Manual
 Max Retry-After(s)
 最大 Retry-After(秒)
 Longest delay to obey when a server sends a Retry-After header. Use 0 to retry without waiting.
-サーバーが Retry-After ヘッダーを送ったときに従う最長の待ち時間です。0 を指定すると待たずに再試行します。
+サーバが Retry-After ヘッダを送ったときに従う最長の待ち時間です。0 を指定すると待たずに再試行します。
 The rules you set here apply to the mirror now running. Removing a rule lets new links through again, but a link it already refused will not come back in this run.
 ここで設定したルールは実行中のミラーに適用されます。ルールを削除すると新しいリンクは再び通過しますが、そのルールですでに拒否されたリンクは今回のミラーでは戻りません。
 This scan rule cannot be used. A rule starts with + or -, then a pattern, and holds one short line.
@@ -1063,9 +1063,9 @@ Theme:
 Classic
 クラシック
 Accept headers
-Accept ヘッダー
+Accept ヘッダ
 The Accept header sent for each kind of link. Automatic sends what the chosen browser sends.
-リンクの種類ごとに送信する Accept ヘッダー。「自動」は選択したブラウザーが送信する値を送信します。
+リンクの種類ごとに送信する Accept ヘッダ。「自動」は選択したブラウザが送信する値を送信します。
 Automatic
 自動
 Old HTTrack value
@@ -1099,7 +1099,7 @@ Log in with a browser...
 Log in to the site in a browser, and crawl with the cookies and the browser identity it was given
 ブラウザでサイトにログインし、取得したクッキーとブラウザIDを使ってクロールします
 No Microsoft Edge WebView2 runtime is installed on this computer
-このコンピューターには Microsoft Edge WebView2 ランタイムがインストールされていません
+このコンピュータには Microsoft Edge WebView2 ランタイムがインストールされていません
 Log in with a browser
 ブラウザでログイン
 Go

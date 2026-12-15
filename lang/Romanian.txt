@@ -369,7 +369,7 @@ Crează o Pagină de Start
 Create a word database of all html pages
 Creează o bază de date semantică a tuturor paginilor html
 Build a complete RFC822 mail (MHT/EML) archive of the mirror
-Construieste o arhiva de mail RFC822 (MHT/EML) completa a copiei
+Construieşte o arhivă de mail RFC822 (MHT/EML) completă a copiei
 Create error logging and report files
 Creează fişiere jurnal pentru mesajele de eroare şi fişiere raport
 Generate DOS 8-3 filenames ONLY
@@ -423,7 +423,7 @@ Limbile acceptate de browser
 Additional HTTP headers to be sent in each requests
 Anteturi HTTP suplimentare de trimis în fiecare cerere
 HTTP referer to be sent for initial URLs
-Referer HTTP de trimis pentru URL-urile initiale
+Referer HTTP de trimis pentru URL-urile iniţiale
 Back to starting page
 Înapoi la pagina de start
 Save current preferences as default values
@@ -485,7 +485,7 @@ Construieşte un index
 Make a word database
 Construieşte o bază de date semantică
 Build a mail archive
-Construieste o arhiva de mail
+Construieşte o arhivă de mail
 Log files
 Fişiere jurnal
 DOS names (8+3)
@@ -951,7 +951,7 @@ Mergi la forumul HTTrack
 View License
 Vezi licenţa
 Beware: you local browser might be unable to browse files with embedded filenames
-Atenţie: navigatorul local ar putea să nu poată deschide fişiere cu nume de fişier încorporate
+Atenţie: browserul local ar putea să nu poată deschide fişiere cu nume de fişier încorporate
 Recreated HTTrack internal cached resources
 Resursele interne din cache ale HTTrack au fost recreate
 Could not create internal cached resources
@@ -975,71 +975,71 @@ HTTrack: profilul pentru "%s" nu a putut fi salvat!
 Proxy type:
 Tip proxy:
 Proxy protocol. HTTP: standard proxy. HTTP (CONNECT tunnel): sends every request through a CONNECT tunnel, for CONNECT-only proxies like Tor's HTTPTunnelPort. SOCKS5: default port 1080.
-Protocol proxy. HTTP: proxy standard. HTTP (tunel CONNECT): trimite fiecare cerere printr-un tunel CONNECT, pentru proxy care accepta doar CONNECT precum HTTPTunnelPort al lui Tor. SOCKS5: port implicit 1080.
+Protocol proxy. HTTP: proxy standard. HTTP (tunel CONNECT): trimite fiecare cerere printr-un tunel CONNECT, pentru proxy care acceptă doar CONNECT precum HTTPTunnelPort al lui Tor. SOCKS5: port implicit 1080.
 Load cookies from file:
-Încarca cookies dintr-un fisier:
+Încarcă cookies dintr-un fişier:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
-Preîncarca cookies dintr-un fisier Netscape cookies.txt înainte de copiere.
+Foloseşte un fişier cookies.txt în format Netscape pentru păstrarea cookies-urilor. HTTrack îl încarcă înainte de copiere şi îl rescrie la sfârşit, cu excepţia cazului în care o linie din el nu a putut fi încărcată.
 Pause between files:
-Pauza între fisiere:
+Pauză între fişiere:
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
-Întârziere aleatoare între descarcari de fisiere, în secunde. Folositi MIN:MAX pentru un interval aleatoriu (de ex. 2:8).
+Întârziere aleatoare între descărcări de fişiere, în secunde. Folosiţi MIN:MAX pentru un interval aleatoriu (de ex. 2:8).
 Keep the www. prefix (do not merge www.host with host)
-Pastreaza prefixul www. (nu combina www.host cu host)
+Păstrează prefixul www. (nu combina www.host cu host)
 Do not treat www.host and host as the same site.
-Nu trata www.host si host ca fiind acelasi site.
+Nu trata www.host şi host ca fiind acelaşi site.
 Keep double slashes in URLs
-Pastreaza barele duble din URL-uri
+Păstrează barele duble din URL-uri
 Do not collapse duplicate slashes in URLs.
 Nu comprima barele duplicate din URL-uri.
 Keep the original query-string order
-Pastreaza ordinea originala din query string
+Păstrează ordinea originală din query string
 Do not reorder query-string parameters when deduplicating URLs.
 Nu reordona parametrii din query string la eliminarea URL-urilor duplicate.
 Strip query keys:
-Elimina cheile din query string:
+Elimină cheile din query string:
 Comma-separated query keys to drop from the saved-file naming (e.g. sid,utm_source).
-Chei din query string, separate prin virgula, de eliminat din denumirea fisierelor salvate (de ex. sid,utm_source).
+Chei din query string, separate prin virgulă, de eliminat din denumirea fişierelor salvate (de ex. sid,utm_source).
 Write a WARC archive of the crawl
-Scrie o arhiva WARC a parcurgerii
+Scrie o arhivă WARC a parcurgerii
 Also save every fetched response into an ISO-28500 WARC/1.1 archive, next to the mirror.
-Salveaza si fiecare raspuns descarcat intr-o arhiva WARC/1.1 ISO-28500, langa oglinda.
+Salvează şi fiecare răspuns descărcat într-o arhivă WARC/1.1 ISO-28500, lângă clonă.
 WARC archive name:
 Numele arhivei WARC:
 Optional base name for the WARC archive; leave blank to auto-name it under the output directory.
-Nume de baza optional pentru arhiva WARC; lasati gol pentru a-l denumi automat in directorul de iesire.
+Nume de bază opţional pentru arhiva WARC; lăsaţi gol pentru a o denumi automat în directorul de ieşire.
 Report what changed since the previous mirror
-Raporteaza ce s-a schimbat fata de copia anterioara
+Raportează ce s-a schimbat faţă de copia anterioară
 Also write hts-changes.json listing what this crawl left new, changed, unchanged and gone compared to the previous mirror.
-Scrie si hts-changes.json, care listeaza ce este nou, modificat, nemodificat sau disparut fata de copia anterioara.
+Scrie şi hts-changes.json, care listează ce este nou, modificat, nemodificat sau dispărut faţă de copia anterioară.
 Inline assets as data: URIs (self-contained pages)
-Încorporeaza resursele ca URI data: (pagini de sine statatoare)
+Încorporează resursele ca URI data: (pagini de sine stătătoare)
 Once the mirror is finished, rewrite every saved page with its stylesheets, scripts, images and fonts embedded, so a page can also be opened on its own.
-Dupa terminarea copiei, fiecare pagina salvata este rescrisa cu foile de stil, scripturile, imaginile si fonturile încorporate, astfel încât pagina sa poata fi deschisa si singura.
+După terminarea copiei, fiecare pagină salvată este rescrisă cu foile de stil, scripturile, imaginile şi fonturile încorporate, astfel încât pagina să poată fi deschisă şi singură.
 Largest inlined asset (bytes):
-Cea mai mare resursa încorporata (octeti):
+Cea mai mare resursă încorporată (octeţi):
 An asset above this size keeps an ordinary link; leave blank for the 10485760-byte default.
-O resursa mai mare decât aceasta dimensiune pastreaza o legatura obisnuita; lasati gol pentru valoarea implicita de 10485760 de octeti.
+O resursă mai mare decât această dimensiune păstrează un link obişnuit; lăsaţi gol pentru valoarea implicită de 10485760 de octeţi.
 Seed the crawl from the site's sitemap
-Porneste explorarea de la harta sitului
+Porneşte explorarea de la harta sitului
 Read the site's sitemap (robots.txt Sitemap: lines, then /sitemap.xml) and add every URL it lists as a start URL.
-Citeste harta sitului (liniile Sitemap: din robots.txt, apoi /sitemap.xml) si adauga fiecare URL listat ca adresa de pornire.
+Citeşte harta sitului (liniile Sitemap: din robots.txt, apoi /sitemap.xml) şi adaugă fiecare URL listat ca adresă de pornire.
 Sitemap address:
-Adresa hartii sitului:
+Adresa hărţii sitului:
 Address of a sitemap to read instead of probing the site; leave blank to probe robots.txt then /sitemap.xml.
-Adresa unei harti a sitului care sa fie citita în loc de sondarea sitului; lasati gol pentru a sonda robots.txt, apoi /sitemap.xml.
+Adresa unei hărţi a sitului care să fie citită în loc de sondarea sitului; lăsaţi gol pentru a sonda robots.txt, apoi /sitemap.xml.
 Write a CDXJ index of the WARC archive
 Scrie un index CDXJ al arhivei WARC
 Also write a sorted CDXJ index listing every record in the WARC archive, for replay tools.
-Scrie si un index CDXJ sortat cu toate inregistrarile arhivei WARC, pentru instrumentele de redare.
+Scrie şi un index CDXJ sortat cu toate înregistrările arhivei WARC, pentru instrumentele de redare.
 Package the crawl as a WACZ file
-Impacheteaza parcurgerea intr-un fisier WACZ
+Împachetează parcurgerea într-un fişier WACZ
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Reuneste arhiva WARC, indexul sau CDXJ si paginile oglindite intr-un singur fisier WACZ; implica arhiva WARC si indexul CDXJ.
+Reuneşte arhiva WARC, indexul său CDXJ şi paginile clonate într-un singur fişier WACZ; implică arhiva WARC şi indexul CDXJ.
 WARC segment size limit:
-Dimensiunea maxima a unui segment WARC:
+Dimensiunea maximă a unui segment WARC:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
-Incepe un nou segment WARC cand cel curent depaseste acest numar de octeti; lasati gol sau 0 pentru un singur fisier.
+Începe un nou segment WARC când cel curent depăşeşte acest număr de octeţi; lăsaţi gol sau 0 pentru un singur fişier.
 Host aliases:
 Alias-uri gazdă:
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1065,7 +1065,7 @@ Clasică
 Accept headers
 Antete Accept
 The Accept header sent for each kind of link. Automatic sends what the chosen browser sends.
-Antetul Accept trimis pentru fiecare tip de legătură. Automat trimite ce trimite browserul ales.
+Antetul Accept trimis pentru fiecare tip de link. Automat trimite ce trimite browserul ales.
 Automatic
 Automat
 Old HTTrack value
@@ -1093,7 +1093,7 @@ Video
 Objects
 Obiecte
 Embedded content
-Conținut încorporat
+Conţinut încorporat
 Log in with a browser...
 Autentificare cu un browser...
 Log in to the site in a browser, and crawl with the cookies and the browser identity it was given
@@ -1121,7 +1121,7 @@ Autentificarea nu a putut fi scrisă în %s.
 %d of the browser's cookies were left out, because the engine would not read them.
 %d dintre cookies-urile browserului au fost lăsate deoparte, deoarece HTTrack nu le-a putut citi.
 Log in to the site in another tab of this browser. Open the developer tools (F12), then the Network tab, reload the page, right-click the first request and choose Copy as cURL (bash). Paste the text here. A cookies.txt export also works, for the first address in the list.
-Autentificați-vă pe site într-o altă filă a acestui browser. Deschideți instrumentele pentru dezvoltatori (F12), apoi fila Rețea, reîncărcați pagina, faceți clic dreapta pe prima cerere și alegeți Copy as cURL (bash). Lipiți textul aici. Merge și un export cookies.txt, pentru prima adresă din listă.
+Autentificaţi-vă pe site într-o altă filă a acestui browser. Deschideţi instrumentele pentru dezvoltatori (F12), apoi fila Reţea, reîncărcaţi pagina, faceţi clic dreapta pe prima cerere şi alegeţi Copy as cURL (bash). Lipiţi textul aici. Merge şi un export cookies.txt, pentru prima adresă din listă.
 Cookies for: %s. Browser identity: %s.
 Cookies pentru: %s. Identitatea browserului: %s.
 A login cannot be saved for this address, so nothing was kept.

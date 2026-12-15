@@ -979,7 +979,7 @@ Proxy protokoll. HTTP: szabványos proxy. HTTP (CONNECT alagút): minden kérés
 Load cookies from file:
 Sütik betöltése fájlból:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
-Sütik előzetes betöltése egy Netscape cookies.txt fájlból a tükrözés előtt.
+Netscape formátumú cookies.txt fájl használata a sütik tárolására. A HTTrack a tükrözés előtt betölti, és a végén visszaírja, kivéve, ha valamelyik sorát nem sikerült betölteni.
 Pause between files:
 Szünet a fájlok között:
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
@@ -1007,7 +1007,7 @@ Minden letöltött válasz mentése ISO-28500 WARC/1.1 archívumba is, a tükör
 WARC archive name:
 WARC archívum neve:
 Optional base name for the WARC archive; leave blank to auto-name it under the output directory.
-A WARC archívum opcionális alapneve; hagyja üresen az automatikus elnevezéshez a kimeneti könyvtárban.
+A WARC archívum opcionális alapneve; hagyja üresen az automatikus elnevezéshez a kimeneti mappában.
 Report what changed since the previous mirror
 Jelentés arról, mi változott az előző tükrözés óta
 Also write hts-changes.json listing what this crawl left new, changed, unchanged and gone compared to the previous mirror.
@@ -1097,13 +1097,13 @@ Beágyazott tartalom
 Log in with a browser...
 Bejelentkezés böngészővel...
 Log in to the site in a browser, and crawl with the cookies and the browser identity it was given
-Jelentkezzen be a webhelyre egy böngészőben, és a tükrözés a kapott sütikkel és böngésző-beazonosítással fut
+Jelentkezzen be a webhelyre egy böngészőben, és a tükrözés a kapott sütikkel és böngészőazonosítóval fut
 No Microsoft Edge WebView2 runtime is installed on this computer
 Ezen a számítógépen nincs telepítve Microsoft Edge WebView2 futtatókörnyezet
 Log in with a browser
 Bejelentkezés böngészővel
 Go
-Ugrás
+Mehet
 Done
 Kész
 Clear login

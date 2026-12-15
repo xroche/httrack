@@ -369,7 +369,7 @@ Luo aloitussivu
 Create a word database of all html pages
 Luo sanatietokanta kaikista html-sivuista
 Build a complete RFC822 mail (MHT/EML) archive of the mirror
-Luo peilistä täydellinen RFC822-postiarkisto (MHT/EML)
+Luo peilistä täydellinen RFC822-sähköpostiarkisto (MHT/EML)
 Create error logging and report files
 Luo virheloki- ja raporttitiedostot
 Generate DOS 8-3 filenames ONLY
@@ -423,7 +423,7 @@ Selaimen hyväksymät kielet
 Additional HTTP headers to be sent in each requests
 Lisäotsakkeet, jotka lähetetään jokaisessa HTTP-pyynnössä
 HTTP referer to be sent for initial URLs
-Alkuperäisille URL-osoitteille lähetettävä HTTP-referer
+Aloitus-URL-osoitteille lähetettävä HTTP-referer
 Back to starting page
 Palaa aloitussivulle
 Save current preferences as default values
@@ -485,7 +485,7 @@ Tee indeksi
 Make a word database
 Tee sanatietokanta
 Build a mail archive
-Tee postiarkisto
+Tee sähköpostiarkisto
 Log files
 Lokitiedostot
 DOS names (8+3)
@@ -979,7 +979,7 @@ Välityspalvelimen protokolla. HTTP: tavallinen välityspalvelin. HTTP (CONNECT-
 Load cookies from file:
 Lataa evästeet tiedostosta:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
-Lataa evästeet Netscape cookies.txt -tiedostosta ennen sivuston läpikäyntiä.
+Käytä Netscape-muotoista cookies.txt-tiedostoa evästeiden säilönä. HTTrack lataa sen ennen peilausta ja kirjoittaa sen takaisin lopuksi, paitsi jos jotakin sen riviä ei voitu ladata.
 Pause between files:
 Tauko tiedostojen välillä:
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
@@ -989,9 +989,9 @@ Säilytä www.-etuliite (älä yhdistä www.host- ja host-osoitteita)
 Do not treat www.host and host as the same site.
 Älä käsittele www.host- ja host-osoitteita samana sivustona.
 Keep double slashes in URLs
-Säilytä kaksoiskenoviivat URL-osoitteissa
+Säilytä kaksoiskauttaviivat URL-osoitteissa
 Do not collapse duplicate slashes in URLs.
-Älä yhdistä toistuvia kenoviivoja URL-osoitteissa.
+Älä yhdistä toistuvia kauttaviivoja URL-osoitteissa.
 Keep the original query-string order
 Säilytä kyselymerkkijonon alkuperäinen järjestys
 Do not reorder query-string parameters when deduplicating URLs.
@@ -1029,13 +1029,13 @@ Sivukartan osoite:
 Address of a sitemap to read instead of probing the site; leave blank to probe robots.txt then /sitemap.xml.
 Luettavan sivukartan osoite sivuston luotaamisen sijaan; jätä tyhjäksi, jolloin tarkistetaan robots.txt ja sitten /sitemap.xml.
 Write a CDXJ index of the WARC archive
-Kirjoita WARC-arkiston CDXJ-hakemisto
+Kirjoita WARC-arkiston CDXJ-indeksi
 Also write a sorted CDXJ index listing every record in the WARC archive, for replay tools.
-Kirjoita myös lajiteltu CDXJ-hakemisto, jossa on kaikki WARC-arkiston tietueet, toistotyökaluja varten.
+Kirjoita myös lajiteltu CDXJ-indeksi, jossa on kaikki WARC-arkiston tietueet, toistotyökaluja varten.
 Package the crawl as a WACZ file
 Paketoi imurointi WACZ-tiedostoksi
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Kokoa WARC-arkisto, sen CDXJ-hakemisto ja peilatut sivut yhteen WACZ-tiedostoon; ottaa käyttöön myös WARC-arkiston ja CDXJ-hakemiston.
+Kokoa WARC-arkisto, sen CDXJ-indeksi ja peilatut sivut yhteen WACZ-tiedostoon; ottaa käyttöön myös WARC-arkiston ja CDXJ-indeksin.
 WARC segment size limit:
 WARC-osan enimmäiskoko:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.

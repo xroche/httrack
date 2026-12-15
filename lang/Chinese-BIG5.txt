@@ -975,11 +975,11 @@ HTTrack：無法儲存「%s」的設定檔！
 Proxy type:
 proxy 類型:
 Proxy protocol. HTTP: standard proxy. HTTP (CONNECT tunnel): sends every request through a CONNECT tunnel, for CONNECT-only proxies like Tor's HTTPTunnelPort. SOCKS5: default port 1080.
-代理協定。HTTP：標準代理。HTTP（CONNECT 隧道）：透過 CONNECT 隧道傳送每個請求，用於僅支援 CONNECT 的代理，例如 Tor 的 HTTPTunnelPort。SOCKS5：預設連接埠 1080。
+proxy 協定。HTTP：標準 proxy。HTTP（CONNECT 隧道）：透過 CONNECT 隧道傳送每個要求，用於僅支援 CONNECT 的 proxy，例如 Tor 的 HTTPTunnelPort。SOCKS5：預設連接埠 1080。
 Load cookies from file:
 從檔案載入 cookies:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
-在抓取前從 Netscape 格式的 cookies.txt 檔案預先載入 cookies。
+使用 Netscape 格式的 cookies.txt 檔案作為 cookies 的存放處。HTTrack 會在抓取前載入該檔案，並在結束時寫回；但若其中有任何一行無法載入，則不會寫回。
 Pause between files:
 檔案之間暫停:
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
@@ -1009,25 +1009,25 @@ WARC 封存檔名稱：
 Optional base name for the WARC archive; leave blank to auto-name it under the output directory.
 WARC 封存檔的選用基本名稱；留空則於輸出目錄中自動命名。
 Report what changed since the previous mirror
-回報自上次鏡射以來的變更
+回報自上次鏡像以來的變更
 Also write hts-changes.json listing what this crawl left new, changed, unchanged and gone compared to the previous mirror.
-同時寫入 hts-changes.json，列出這次擷取相對於上次鏡射的新增、變更、未變更與消失的項目。
+同時寫入 hts-changes.json，列出這次抓取相對於上次鏡像的新增、變更、未變更與消失的項目。
 Inline assets as data: URIs (self-contained pages)
 將資源內嵌為 data: URI（獨立網頁）
 Once the mirror is finished, rewrite every saved page with its stylesheets, scripts, images and fonts embedded, so a page can also be opened on its own.
-鏡射完成後，重寫每個已儲存的網頁，將樣式表、指令碼、圖片與字型內嵌其中，讓網頁也能單獨開啟。
+鏡像完成後，重寫每個已儲存的網頁，將樣式表、指令碼、圖片與字型內嵌其中，讓網頁也能單獨開啟。
 Largest inlined asset (bytes):
 內嵌資源大小上限（位元組）：
 An asset above this size keeps an ordinary link; leave blank for the 10485760-byte default.
-超過此大小的資源會保留一般連結；留空則使用預設的 10485760 位元組。
+超過此大小的資源會保留一般鏈結；留空則使用預設的 10485760 位元組。
 Seed the crawl from the site's sitemap
-從網站的 Sitemap 開始擷取
+從網站的 Sitemap 開始抓取
 Read the site's sitemap (robots.txt Sitemap: lines, then /sitemap.xml) and add every URL it lists as a start URL.
 讀取網站的 Sitemap（robots.txt 中的 Sitemap: 行，然後 /sitemap.xml），並將其中列出的每個網址加入為起始網址。
 Sitemap address:
-Sitemap 位址：
+Sitemap 網址：
 Address of a sitemap to read instead of probing the site; leave blank to probe robots.txt then /sitemap.xml.
-要讀取的 Sitemap 位址，用來取代自動探測；留空則先探測 robots.txt 再探測 /sitemap.xml。
+要讀取的 Sitemap 網址，用來取代自動探測；留空則先探測 robots.txt 再探測 /sitemap.xml。
 Write a CDXJ index of the WARC archive
 寫入 WARC 封存檔的 CDXJ 索引
 Also write a sorted CDXJ index listing every record in the WARC archive, for replay tools.
@@ -1055,7 +1055,7 @@ Max Retry-After(s)
 Longest delay to obey when a server sends a Retry-After header. Use 0 to retry without waiting.
 伺服器送出 Retry-After 標頭時，最長願意等待的秒數。填 0 表示不等待就重試。
 The rules you set here apply to the mirror now running. Removing a rule lets new links through again, but a link it already refused will not come back in this run.
-在此設定的規則會套用到目前正在執行的鏡像。移除規則後，新的連結會再次通過，但已被該規則拒絕的連結在本次鏡像中不會再回來。
+在此設定的規則會套用到目前正在執行的鏡像。移除規則後，新的鏈結會再次通過，但已被該規則拒絕的鏈結在本次鏡像中不會再回來。
 This scan rule cannot be used. A rule starts with + or -, then a pattern, and holds one short line.
 無法使用此掃描規則。規則以 + 或 - 開頭，後接比對模式，且必須是一行簡短文字。
 Theme:
@@ -1065,7 +1065,7 @@ Classic
 Accept headers
 Accept 標頭
 The Accept header sent for each kind of link. Automatic sends what the chosen browser sends.
-為每種連結傳送的 Accept 標頭。「自動」會傳送所選瀏覽器傳送的值。
+為每種鏈結傳送的 Accept 標頭。「自動」會傳送所選瀏覽器傳送的值。
 Automatic
 自動
 Old HTTrack value
@@ -1097,7 +1097,7 @@ Embedded content
 Log in with a browser...
 使用瀏覽器登入...
 Log in to the site in a browser, and crawl with the cookies and the browser identity it was given
-在瀏覽器中登入網站，然後使用它取得的 cookies 與瀏覽器身份進行擷取
+在瀏覽器中登入網站，然後使用它取得的 cookies 與瀏覽器身份進行抓取
 No Microsoft Edge WebView2 runtime is installed on this computer
 此電腦上未安裝 Microsoft Edge WebView2 執行階段
 Log in with a browser
@@ -1111,7 +1111,7 @@ Clear login
 The browser did not open: %s.
 瀏覽器無法開啟：%s。
 The browser came back with no cookies. The address and the browser identity are saved with the project when the wizard finishes.
-瀏覽器未傳回任何 cookies。精靈完成後，位址和瀏覽器身份會與專案一起儲存。
+瀏覽器未傳回任何 cookies。精靈完成後，網址和瀏覽器身份會與專案一起儲存。
 Cookies collected: %d. They are used when you press OK.
 已收集的 cookies：%d。按「確定」後將會使用。
 Cookies collected: %d. They are saved with the project when the wizard finishes.
@@ -1121,11 +1121,11 @@ The login could not be written to %s.
 %d of the browser's cookies were left out, because the engine would not read them.
 瀏覽器的 cookies 中有 %d 個被略過，因為 HTTrack 無法讀取。
 Log in to the site in another tab of this browser. Open the developer tools (F12), then the Network tab, reload the page, right-click the first request and choose Copy as cURL (bash). Paste the text here. A cookies.txt export also works, for the first address in the list.
-在此瀏覽器的另一個分頁中登入網站。開啟開發人員工具（F12），再開啟「網路」分頁，重新載入頁面，在第一個請求上按右鍵，選擇 Copy as cURL (bash)。將文字貼到這裡。也可以使用 cookies.txt 匯出檔，它會用於清單中的第一個位址。
+在此瀏覽器的另一個分頁中登入網站。開啟開發人員工具（F12），再開啟「網路」分頁，重新載入頁面，在第一個要求上按右鍵，選擇 Copy as cURL (bash)。將文字貼到這裡。也可以使用 cookies.txt 匯出檔，它會用於清單中的第一個網址。
 Cookies for: %s. Browser identity: %s.
 Cookies 適用於：%s。瀏覽器身份：%s。
 A login cannot be saved for this address, so nothing was kept.
-無法為此位址儲存登入資訊，因此未保留任何內容。
+無法為此網址儲存登入資訊，因此未保留任何內容。
 Yes
 是
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.

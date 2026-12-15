@@ -419,7 +419,7 @@ Browser identity
 Comment to be placed in each HTML file
 Коментар, розташовуваний у кожному HTML файлі
 Languages accepted by the browser
-Мови, що приймаються броузером
+Мови, які приймає браузер
 Additional HTTP headers to be sent in each requests
 Додаткові HTTP заголовки, що надсилаються у кожному запиті
 HTTP referer to be sent for initial URLs
@@ -979,7 +979,7 @@ Proxy protocol. HTTP: standard proxy. HTTP (CONNECT tunnel): sends every request
 Load cookies from file:
 Завантажити cookies з файлу:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
-Попередньо завантажити cookies з файлу Netscape cookies.txt перед завантаженням.
+Використовувати файл cookies.txt у форматі Netscape для зберігання cookies. HTTrack завантажує його перед обходом сайту і записує назад наприкінці, якщо тільки якийсь його рядок не вдалося завантажити.
 Pause between files:
 Пауза між файлами:
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
@@ -1071,7 +1071,7 @@ Automatic
 Old HTTrack value
 Старе значення HTTrack
 Default
-Типово
+За замовчуванням
 Pages
 Сторінки
 Inline frames
@@ -1091,7 +1091,7 @@ Audio
 Video
 Відео
 Objects
-Об’єкти
+Об'єкти
 Embedded content
 Вбудований вміст
 Log in with a browser...
@@ -1111,7 +1111,7 @@ Clear login
 The browser did not open: %s.
 Браузер не відкрився: %s.
 The browser came back with no cookies. The address and the browser identity are saved with the project when the wizard finishes.
-Браузер не повернув жодного cookie. Адресу та ідентифікатор браузера буде збережено разом із проектом після завершення майстра.
+Браузер не повернув жодного cookie. Адресу та ідентифікацію браузера буде збережено разом із проектом після завершення майстра.
 Cookies collected: %d. They are used when you press OK.
 Зібрано cookies: %d. Вони будуть застосовані, коли ви натиснете ОК.
 Cookies collected: %d. They are saved with the project when the wizard finishes.
@@ -1123,7 +1123,7 @@ The login could not be written to %s.
 Log in to the site in another tab of this browser. Open the developer tools (F12), then the Network tab, reload the page, right-click the first request and choose Copy as cURL (bash). Paste the text here. A cookies.txt export also works, for the first address in the list.
 Увійдіть на сайт в іншій вкладці цього браузера. Відкрийте інструменти розробника (F12), потім вкладку «Мережа», перезавантажте сторінку, клацніть правою кнопкою на першому запиті та виберіть Copy as cURL (bash). Вставте текст сюди. Підійде й експорт cookies.txt, для першої адреси у списку.
 Cookies for: %s. Browser identity: %s.
-Cookies для: %s. Ідентифікатор браузера: %s.
+Cookies для: %s. Ідентифікація браузера: %s.
 A login cannot be saved for this address, so nothing was kept.
 Для цієї адреси не можна зберегти дані входу, тому нічого не збережено.
 Yes

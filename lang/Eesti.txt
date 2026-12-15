@@ -975,11 +975,11 @@ HTTrack: profiili "%s" ei õnnestunud salvestada!
 Proxy type:
 Proxy tüüp:
 Proxy protocol. HTTP: standard proxy. HTTP (CONNECT tunnel): sends every request through a CONNECT tunnel, for CONNECT-only proxies like Tor's HTTPTunnelPort. SOCKS5: default port 1080.
-Puhverserveri protokoll. HTTP: tavaline puhverserver. HTTP (CONNECT-tunnel): saadab iga päringu läbi CONNECT-tunneli, ainult CONNECT-it toetavate puhverserverite jaoks nagu Tori HTTPTunnelPort. SOCKS5: vaikeport 1080.
+Proxy protokoll. HTTP: tavaline proxy. HTTP (CONNECT-tunnel): saadab iga päringu läbi CONNECT-tunneli, ainult CONNECT-it toetavate proxyde jaoks nagu Tori HTTPTunnelPort. SOCKS5: vaikeport 1080.
 Load cookies from file:
 Lae küpsised failist:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
-Lae küpsised eelnevalt Netscape cookies.txt failist enne kopeerimist.
+Kasuta küpsiste hoidlana Netscape'i vormingus cookies.txt faili. HTTrack laadib selle enne kopeerimist ja kirjutab lõpus tagasi, välja arvatud juhul, kui mõnda selle rida ei õnnestunud laadida.
 Pause between files:
 Paus failide vahel:
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
@@ -1001,27 +1001,27 @@ Eemalda päringuvõtmed:
 Comma-separated query keys to drop from the saved-file naming (e.g. sid,utm_source).
 Komadega eraldatud päringuvõtmed, mis jäetakse salvestatud faili nimest välja (nt sid,utm_source).
 Write a WARC archive of the crawl
-Kirjuta läbimise WARC-arhiiv
+Kirjuta kopeerimisest WARC-arhiiv
 Also save every fetched response into an ISO-28500 WARC/1.1 archive, next to the mirror.
-Salvesta iga alla laaditud vastus ka ISO-28500 WARC/1.1 arhiivi peegli kõrvale.
+Salvesta iga alla laaditud vastus ka ISO-28500 WARC/1.1 arhiivi koopia kõrvale.
 WARC archive name:
 WARC-arhiivi nimi:
 Optional base name for the WARC archive; leave blank to auto-name it under the output directory.
-WARC-arhiivi valikuline põhinimi; jäta tühjaks, et see väljundkataloogis automaatselt nimetada.
+WARC-arhiivi valikuline põhinimi; jäta tühjaks, et see väljundkaustas automaatselt nimetada.
 Report what changed since the previous mirror
-Teata, mis on eelmisest peegeldusest saadik muutunud
+Teata, mis on eelmisest kopeerimisest saadik muutunud
 Also write hts-changes.json listing what this crawl left new, changed, unchanged and gone compared to the previous mirror.
-Kirjuta ka hts-changes.json, mis loetleb, mis on võrreldes eelmise peegeldusega uus, muutunud, muutumatu või kadunud.
+Kirjuta ka hts-changes.json, mis loetleb, mis on võrreldes eelmise koopiaga uus, muutunud, muutumatu või kadunud.
 Inline assets as data: URIs (self-contained pages)
 Manusta ressursid data: URI-dena (iseseisvad lehed)
 Once the mirror is finished, rewrite every saved page with its stylesheets, scripts, images and fonts embedded, so a page can also be opened on its own.
-Pärast peegelduse lõppu kirjuta iga salvestatud leht ümber, manustades selle laaditabelid, skriptid, pildid ja fondid, nii et lehte saab avada ka eraldi.
+Pärast kopeerimise lõppu kirjuta iga salvestatud leht ümber, manustades selle laaditabelid, skriptid, pildid ja fondid, nii et lehte saab avada ka eraldi.
 Largest inlined asset (bytes):
 Suurim manustatud ressurss (baiti):
 An asset above this size keeps an ordinary link; leave blank for the 10485760-byte default.
 Sellest suurem ressurss säilitab tavalise lingi; jäta tühjaks vaikeväärtuse 10485760 baiti jaoks.
 Seed the crawl from the site's sitemap
-Alusta kogumist saidi saidikaardist
+Alusta kopeerimist saidi saidikaardist
 Read the site's sitemap (robots.txt Sitemap: lines, then /sitemap.xml) and add every URL it lists as a start URL.
 Loe saidi saidikaarti (robots.txt-i Sitemap:-read, seejärel /sitemap.xml) ja lisa iga seal loetletud URL alguslingina.
 Sitemap address:
@@ -1033,9 +1033,9 @@ Kirjuta WARC-arhiivi CDXJ-indeks
 Also write a sorted CDXJ index listing every record in the WARC archive, for replay tools.
 Kirjuta ka sorditud CDXJ-indeks kõigi WARC-arhiivi kirjetega, taasesituse tööriistade jaoks.
 Package the crawl as a WACZ file
-Paki läbimine WACZ-failiks
+Paki kopeerimine WACZ-failiks
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Koonda WARC-arhiiv, selle CDXJ-indeks ja peegeldatud lehed ühte WACZ-faili; eeldab WARC-arhiivi ja CDXJ-indeksit.
+Koonda WARC-arhiiv, selle CDXJ-indeks ja kopeeritud lehed ühte WACZ-faili; lülitab sisse ka WARC-arhiivi ja CDXJ-indeksi.
 WARC segment size limit:
 WARC-segmendi suurim maht:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
@@ -1121,7 +1121,7 @@ Sisselogimist ei saanud kirjutada asukohta %s.
 %d of the browser's cookies were left out, because the engine would not read them.
 %d brauseri küpsist jäeti välja, sest mootor ei lugenud neid.
 Log in to the site in another tab of this browser. Open the developer tools (F12), then the Network tab, reload the page, right-click the first request and choose Copy as cURL (bash). Paste the text here. A cookies.txt export also works, for the first address in the list.
-Logige saidile sisse selle brauseri teisel vahelehel. Avage arendaja tööriistad (F12) ja seejärel vaheleht Võrk, laadige leht uuesti, paremklõpsake esimesel päringul ja valige Copy as cURL (bash). Kleepige tekst siia. Sobib ka cookies.txt eksport, loendi esimese aadressi jaoks.
+Logi saidile sisse selle brauseri teisel vahelehel. Ava arendaja tööriistad (F12) ja seejärel vaheleht Võrk, laadi leht uuesti, paremklõpsa esimesel päringul ja vali Copy as cURL (bash). Kleebi tekst siia. Sobib ka cookies.txt eksport, loendi esimese aadressi jaoks.
 Cookies for: %s. Browser identity: %s.
 Küpsised saitidele: %s. Brauseri identiteet: %s.
 A login cannot be saved for this address, so nothing was kept.
