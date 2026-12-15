@@ -108,4 +108,17 @@ for run in control launch; do
             fail "a launch rule did not override robots.txt at -s1"
     fi
 done
+# The crawl starts paused in the start URL's type probe, where an add waits. A
+# stop now ends the run first, and the add is answered not_applied.
+ctl="${tmpdir}/end.jsonl"
+out="${tmpdir}/end"
+control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
+control_send "$ctl" "{\"v\":1,\"id\":\"n\",\"cmd\":\"add_url\",\"urls\":[\"${BASEURL}/new.html\"]}"
+control_await '"n"'
+control_send "$ctl" '{"v":1,"id":"s","cmd":"stop","keep_resume":true}'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+grep -qF '"event":"applied","id":"n","cmd":"add_url","result":{"status":"not_applied"}' \
+    "$CONTROL_EVENTS" || fail "no not_applied line: $(<"$CONTROL_EVENTS")"
 ok "add_url adds inside the envelope only, and robots.txt holds against setfilters"

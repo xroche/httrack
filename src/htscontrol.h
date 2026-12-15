@@ -240,7 +240,8 @@ typedef hts_add_result (*hts_control_add_fn)(void *arg, const char *url);
 
 /* Apply the add_url and setfilters commands queued, in order, dropping the
    queued links after ptr that new rules refuse, and write an applied event for
-   each. With add NULL, stop at the first add_url. Crawl thread only. */
+   each. With add NULL, stop at the first add_url. Nothing is applied once
+   the run is stopping. Crawl thread only. */
 void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
                        hts_control_add_fn add, void *arg);
 

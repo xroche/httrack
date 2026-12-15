@@ -1719,6 +1719,9 @@ void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
                        hts_control_add_fn add, void *arg) {
   hts_control *const st = control_of(opt);
 
+  /* a stopping run answers them not_applied at its end */
+  if (hts_run_is_ending(opt))
+    return;
   while (st != NULL && st->pending != NULL) {
     control_pending *const p = st->pending;
     String result = STRING_EMPTY;
