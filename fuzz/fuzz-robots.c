@@ -26,7 +26,7 @@ Please visit our Website: http://www.httrack.com
    checkrobots() then matches every fetch path against them with the RFC 9309
    wildcard matcher ('*' any run, '$' anchors the end). The input's last byte
    picks the parse variants (keep_root_disallow), the rest is the body, and
-   the first body lines double as matched paths, plus a probe host for the
+   the first 8 body lines double as matched paths, plus a probe host for the
    per-host list walk. The raw rule-store path (checkrobots_set) runs on the
    same bytes. The body is attacker-written on every mirror, so memory safety
    in the parser, the token store and the matcher is the point. */
@@ -35,7 +35,7 @@ Please visit our Website: http://www.httrack.com
 #include "htscore.h"
 #include "htsrobots.h"
 
-/* A check costs rules x path length, so bound both against the timeout. */
+/* A check costs rules x path length, so cap both to avoid timeouts. */
 #define ROBOTS_MAX_PROBES 8
 #define ROBOTS_MAX_PATH 512
 
@@ -65,8 +65,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   robots_sink += (unsigned long) strlen(info);
   robots_sink += (unsigned long) strlen(sitemaps);
 
-  /* The first body lines double as fetch paths for the wildcard matcher, and a
-     probe host walks the per-host list. */
+  /* The first body lines are fetch paths, tried on two hosts. */
   p = body;
   for (nprobe = 0; nprobe < ROBOTS_MAX_PROBES && p != NULL && *p != '\0';
        nprobe++) {
