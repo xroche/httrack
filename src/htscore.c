@@ -3736,7 +3736,7 @@ static void robots_txt_fetch_now(httrackp *opt, struct_back *sback,
   int b;
 
   if (!hts_wait_available_socket(sback, opt, cache, ptr) ||
-      hts_is_exiting(opt) ||
+      hts_run_is_ending(opt) ||
       back_add_if_not_exists(sback, opt, cache, adr, "/robots.txt", "",
                              heap_adr(opt, ptr), heap_fil(opt, ptr), 0,
                              NULL) == -1)
@@ -3749,13 +3749,18 @@ static void robots_txt_fetch_now(httrackp *opt, struct_back *sback,
   back_set_locked(sback, b);
   while (back_in_flight(&back[b])) {
     back_wait(sback, opt, cache, 0);
-    (void) !hts_poll_abort_request(opt); /* hts_is_exiting() acts on it */
+    (void) !hts_poll_abort_request(opt); /* hts_run_is_ending() acts on it */
     if (!hts_loop_tick(sback, opt, b, ptr) || opt->state._hts_cancel ||
-        !back_checkmirror(opt) || hts_is_exiting(opt) ||
+        !back_checkmirror(opt) || hts_run_is_ending(opt) ||
         !hts_mono_before(hts_mono_now(), deadline))
       break;
   }
   back_set_unlocked(sback, b);
+  /* ^C waits for transfers in flight, so it must not wait for this one */
+  if (back_in_flight(&back[b]) && hts_run_is_ending(opt)) {
+    back_delete(opt, cache, sback, b);
+    return;
+  }
   /* the main loop takes over a transfer this wait gave up on */
   if (back_in_flight(&back[b]))
     return;
@@ -3769,9 +3774,11 @@ static void robots_txt_fetch_now(httrackp *opt, struct_back *sback,
 
 /* A page's links wait this long for robots.txt files when -T is 0. */
 #define HTS_ROBOTS_WAIT_DEFAULT_S 120
+/* Past that, a new host still gets this long, so a hung one cannot hide it. */
+#define HTS_ROBOTS_GRACE_MS 1000
 
-/* Read the pending robots.txt of adr now, unless the links of page ptr have
-   already waited one -T for theirs. */
+/* Read the pending robots.txt of adr now. The links of page ptr share one -T
+   of waiting, and each host gets at least HTS_ROBOTS_GRACE_MS of it. */
 static void robots_txt_read_now(httrackp *opt, struct_back *sback,
                                 cache_back *cache, int ptr, const char *adr) {
   robots_wizard *const robots = (robots_wizard *) opt->robotsptr;
@@ -3779,21 +3786,25 @@ static void robots_txt_read_now(httrackp *opt, struct_back *sback,
       (TStamp) (opt->timeout > 0 ? opt->timeout : HTS_ROBOTS_WAIT_DEFAULT_S) *
       1000;
   const hts_mono start = hts_mono_now();
+  TStamp allow_ms, waited_ms;
 
   if (robots->wait_page != ptr) {
     robots->wait_page = ptr;
     robots->wait_ms = 0;
   }
-  if (robots->wait_ms >= budget_ms) {
-    hts_log_print(opt, LOG_INFO,
-                  "Following a link to %s before its robots.txt, because "
-                  "this page waited too long already",
-                  adr_nologin(opt, adr));
-    return;
-  }
+  allow_ms = hts_max_i64(budget_ms - robots->wait_ms,
+                         hts_min_i64(budget_ms, HTS_ROBOTS_GRACE_MS));
   robots_txt_fetch_now(opt, sback, cache, ptr, adr,
-                       hts_mono_add_ms(start, budget_ms - robots->wait_ms));
-  robots->wait_ms += hts_mono_diff_ms(hts_mono_now(), start);
+                       hts_mono_add_ms(start, allow_ms));
+  waited_ms = hts_mono_diff_ms(hts_mono_now(), start);
+  robots->wait_ms += waited_ms;
+  if (robots_awaitable(robots, adr)) {
+    robots_waited_out(robots, adr);
+    hts_log_print(opt, LOG_INFO,
+                  "Following links to %s before its robots.txt, which did not "
+                  "answer in %d ms",
+                  adr_nologin(opt, adr), (int) waited_ms);
+  }
 }
 
 hts_boolean hts_robots_refuse_unread(httrackp *opt, struct_back *sback,
@@ -3813,7 +3824,7 @@ hts_boolean hts_robots_refuse_unread(httrackp *opt, struct_back *sback,
         !hts_record_robots_txt(opt, adr, ptr, numero_passe))
       return HTS_FALSE;
   }
-  if (!robots_pending(robots, adr))
+  if (!robots_awaitable(robots, adr))
     return HTS_FALSE;
   robots_txt_read_now(opt, sback, cache, ptr, adr);
   jok = filters_match_url(*opt->filters.filters, *opt->filters.filptr, adr, fil,

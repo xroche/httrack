@@ -24,7 +24,8 @@ local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$doc"
 other="http://localhost:${SRV_PORT}"
 printf '<html><body><a href="%s/nobots/p.html">n</a> <a href="%s/lh/ok.html">o</a> <a href="%s/lh/ok2.html">o</a></body></html>\n' \
     "$other" "$other" "$other" >"${doc}/links.html"
-printf '<html><body><a href="/hops/tolocal.html">n</a> <a href="/hops/tolocalok.html">o</a> <a href="/hops/tolocal.php">p</a></body></html>\n' \
+printf '<html><body><a href="/hops/tolocal.html">n</a> <a href="/hops/tolocalok.html">o</a> <a href="/hops/tolocal.php">p</a>
+<a href="/hops/tolocal2.php">p</a> <a href="/hops/tonobots.php">p</a> <a href="/hops/toblocked.php">p</a></body></html>\n' \
     >"${doc}/moves.html"
 printf '<html><body><a href="%s/lh/f.zip">z</a></body></html>\n' "$other" >"${doc}/lone.html"
 printf '<html><body><a href="ftp://127.0.0.1:1/f.html">f</a></body></html>\n' >"${doc}/ftp.html"
@@ -73,13 +74,22 @@ for mode in -s2 -s1 "-s2 -%N0" "-s2 -%N1"; do
     ok "${mode}: a link to a new host waits for its robots.txt"
 
     # shellcheck disable=SC2086 # likewise
-    crawl "move$name" "${BASEURL}/moves.html" $mode
+    crawl "move$name" "${BASEURL}/moves.html" $mode '-*/blocked/*'
     requested /lh/moved.html || fail "${mode}: the allowed move was not fetched: ${reqs}"
     for p in /nobots/moved.html /nobots/probed.html; do
         if requested "$p"; then
             fail "${mode}: a move robots.txt forbids was fetched: ${reqs}"
         fi
         refused_robots "move$name" "${other}${p}"
+    done
+    # No request at all, HEAD included, for a refused target the probe could name.
+    # At -s1 the start URL's own filter overrides robots.txt on its host.
+    refused=(/nobots/probed.php /blocked/f.php)
+    test "$mode" = -s1 || refused+=(/nobots/same.php)
+    for p in "${refused[@]}"; do
+        if requested "$p"; then
+            fail "${mode}: a refused move target was requested: ${reqs}"
+        fi
     done
     ok "${mode}: a move to a new host waits for its robots.txt"
 done
@@ -125,19 +135,28 @@ for i in 1 2; do
 done
 SRV_LOG=$main_log BASEURL=$main_url
 links=''
-for h in "${hosts[@]}"; do links="${links}<a href=\"http://${h}/lh/hop.html\">h</a> "; done
-printf '<html><body>%s</body></html>\n' "$links" >"${doc}/hang.html"
+for h in "${hosts[@]}"; do
+    links="${links}<a href=\"http://${h}/lh/hop.html\">h</a> <a href=\"http://${h}/lh/ok.html\">o</a> "
+done
+printf '<html><body>%s<a href="%s/nobots/p.html">n</a></body></html>\n' "$links" "$other" >"${doc}/hang.html"
 
-# A page waits one -T in all for the robots.txt files of its links. Each hop.html
-# then links within its host, whose robots.txt the main loop has given up on.
-crawl cap "${BASEURL}/hang.html" -s2 -T2 -c8
-waited=$(grep -c 'Reading robots.txt of .* first' "${tmpdir}/cap/hts-log.txt" || true)
-skipped=$(grep -c 'before its robots.txt, because' "${tmpdir}/cap/hts-log.txt" || true)
-if test "$waited" -gt 2 || test "$skipped" -lt 2; then
-    fail_dump "waited for ${waited} robots.txt, skipped ${skipped}, of ${#hosts[@]}" \
-        "${tmpdir}/cap/hts-log.txt"
+# Each hung host is waited for once, and a fast one after them is still read.
+crawl cap "${BASEURL}/hang.html" -s2 -T3 -c8
+log="${tmpdir}/cap/hts-log.txt"
+if requested /nobots/p.html; then
+    fail "a page robots.txt forbids was fetched past hung hosts: ${reqs}"
+fi
+refused_robots cap "${other}/nobots/p.html"
+waited=$(grep -c 'Reading robots.txt of .* first' "$log" || true)
+test "$waited" -eq $((${#hosts[@]} + 1)) || fail_dump "waited ${waited} times for robots.txt" "$log"
+# The first hung host may use the whole -T, or time out within it. Each later
+# one only gets 1000 ms, because the page has already spent its -T.
+gaveup=$(grep -o 'which did not answer in [0-9]* ms' "$log" | awk '{n++; if ($6 > 2200) long++} END {print n + 0, long + 0}')
+read -r n long <<<"$gaveup"
+if test "$n" -lt $((${#hosts[@]} - 1)) || test "$long" -gt 1; then
+    fail_dump "gave up on ${n} robots.txt, ${long} of them after more than 2200 ms" "$log"
 fi
 fetched=$(cat "${tmpdir}"/hang[12].log | grep -c '"GET /lh/ok2.html ' || true)
 test "$fetched" -eq "${#hosts[@]}" ||
     fail "${fetched} of ${#hosts[@]} pages were fetched past the wait"
-ok "a page waits for robots.txt files at most one timeout"
+ok "a page waits about one timeout for hung robots.txt files"

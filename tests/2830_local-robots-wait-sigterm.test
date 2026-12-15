@@ -1,5 +1,5 @@
 #!/bin/bash
-# SIGTERM must end a parse that waits for a new host's robots.txt.
+# SIGTERM and ^C must end a parse that waits for a new host's robots.txt.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -23,21 +23,29 @@ printf '<html><body><a href="http://127.0.0.1:%s/p.html">p</a></body></html>\n' 
 printf '<html><body>p</body></html>\n' >"${doc}/p.html"
 local_server_start --root "$doc"
 
-httrack "${BASEURL}/index.html" -O "${tmpdir}/out" --quiet -e -s2 -T15 \
-    --max-time=60 >"${tmpdir}/log" 2>&1 &
-crawlpid=$!
-wait_until_still_running "test -s '$hang'" \
-    "the crawl never asked for the new host's robots.txt" "$crawlpid"
-# Control: without a signal, the wait outlives the bound asserted below.
-sleep 5
-kill -0 "$crawlpid" 2>/dev/null ||
-    fail "the crawl ended without waiting: $(<"${tmpdir}/log")"
-started=$SECONDS
-kill -TERM "$crawlpid"
-rc=0
-wait_bounded "$crawlpid" 30 || rc=$?
-crawlpid=
-test "$rc" -ne 124 || fail "the crawl outlived SIGTERM by 30s"
-took=$((SECONDS - started))
-test "$took" -le 5 || fail "the crawl took ${took}s to exit after SIGTERM"
-ok "SIGTERM ended the robots.txt wait in ${took}s"
+# stop_during_wait SIGNAL fails unless SIGNAL ends the robots.txt wait at once.
+stop_during_wait() {
+    : >"$hang"
+    httrack "${BASEURL}/index.html" -O "${tmpdir}/out-$1" --quiet -e -s2 -T15 \
+        --max-time=60 >"${tmpdir}/log-$1" 2>&1 &
+    crawlpid=$!
+    wait_until_still_running "test -s '$hang'" \
+        "the crawl never asked for the new host's robots.txt" "$crawlpid"
+    # Control: without a signal, the wait outlives the bound asserted below.
+    sleep 5
+    kill -0 "$crawlpid" 2>/dev/null ||
+        fail "the crawl ended without waiting: $(<"${tmpdir}/log-$1")"
+    started=$SECONDS
+    kill "-$1" "$crawlpid"
+    rc=0
+    wait_bounded "$crawlpid" 30 || rc=$?
+    crawlpid=
+    test "$rc" -ne 124 || fail "the crawl outlived SIG$1 by 30s"
+    took=$((SECONDS - started))
+    test "$took" -le 5 || fail "the crawl took ${took}s to exit after SIG$1"
+    ok "SIG$1 ended the robots.txt wait in ${took}s"
+}
+
+stop_during_wait TERM
+# ^C lets transfers in flight finish, so the robots.txt one must not be.
+stop_during_wait INT

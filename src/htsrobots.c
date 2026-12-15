@@ -354,17 +354,24 @@ void robots_claim(httrackp *opt, robots_wizard *robots, const char *adr) {
     node->pending = HTS_TRUE;
 }
 
-hts_boolean robots_pending(const robots_wizard *robots, const char *adr) {
-  const robots_wizard *const node = robots_host(robots, adr);
-
-  return node != NULL && node->pending;
-}
-
 void robots_answered(robots_wizard *robots, const char *adr) {
   robots_wizard *const node = robots_host(robots, adr);
 
   if (node != NULL)
     node->pending = HTS_FALSE;
+}
+
+hts_boolean robots_awaitable(const robots_wizard *robots, const char *adr) {
+  const robots_wizard *const node = robots_host(robots, adr);
+
+  return node != NULL && node->pending && !node->waited_out;
+}
+
+void robots_waited_out(robots_wizard *robots, const char *adr) {
+  robots_wizard *const node = robots_host(robots, adr);
+
+  if (node != NULL)
+    node->waited_out = HTS_TRUE;
 }
 
 void checkrobots_free(robots_wizard * robots) {

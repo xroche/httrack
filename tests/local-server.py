@@ -3440,6 +3440,10 @@ class Handler(SimpleHTTPRequestHandler):
         "tolocal.html": (302, "http://localhost:{port}/nobots/moved.html"),
         "tolocalok.html": (302, "http://localhost:{port}/lh/moved.html"),
         "tolocal.php": (302, "http://localhost:{port}/nobots/probed.html"),
+        # -%N0 probes these refused .php targets unless it knows not to.
+        "tolocal2.php": (302, "http://localhost:{port}/nobots/probed.php"),
+        "tonobots.php": (302, "/nobots/same.php"),
+        "toblocked.php": (302, "/blocked/f.php"),
     }
 
     def route_hops(self):
@@ -5723,6 +5727,9 @@ class Handler(SimpleHTTPRequestHandler):
         "/hops/tolocal.html": route_hops,
         "/hops/tolocalok.html": route_hops,
         "/hops/tolocal.php": route_hops,
+        "/hops/tolocal2.php": route_hops,
+        "/hops/tonobots.php": route_hops,
+        "/hops/toblocked.php": route_hops,
         "/hops/turn.html": route_hops_turn,
         "/hops/heavy": route_hops_heavy,
         "/cssparen/index.html": route_cssparen_index,
