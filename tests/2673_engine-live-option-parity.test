@@ -12,11 +12,15 @@ set -euo pipefail
 dir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_liveopt.XXXXXX") || exit 1
 cleanup_push rm -rf "$dir"
 
-# The nested mirror prints its own lines first, so only the tail is ours.
+# The nested mirror prints its own lines first, so only the tail is ours. The
+# self-test escapes ARG, or Windows text mode turns its LF into CRLF.
 same() { # same ARG OPTION...
-    local arg=$1
+    local arg=$1 bs=\\ label
     shift
-    selftest_queue_tail "liveopt-parity $arg: OK same" liveopt-parity "$dir" "$arg" "$@"
+    label=${arg//"$bs"/"$bs$bs"}
+    label=${label//"$SELFTEST_CR"/"${bs}x0d"}
+    label=${label//"$TESTLIB_NL"/"${bs}x0a"}
+    selftest_queue_tail "liveopt-parity $label: OK same" liveopt-parity "$dir" "$arg" "$@"
 }
 
 same --sockets=3 -c3
