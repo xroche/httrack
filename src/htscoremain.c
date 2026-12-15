@@ -804,9 +804,10 @@ static hts_boolean live_long_known(hts_span name) {
 
 HTSEXT_API hts_live_result hts_set_live_option(httrackp *opt, const char *arg) {
   char BIGSTK argbuf[2][HTS_CDLMAXSIZE];
+  char BIGSTK word[HTS_CDLMAXSIZE];
   char *ret_argv[2] = {argbuf[0], argbuf[1]};
   char name[8];
-  const char *val;
+  char *val;
   const live_row *row = NULL;
   live_value v = {0, 0, HTS_FALSE, HTS_FALSE, 0, NULL};
   hts_security_capped capped;
@@ -820,13 +821,16 @@ HTSEXT_API hts_live_result hts_set_live_option(httrackp *opt, const char *arg) {
   /* --max-rate=50000 becomes -A50000, --user-agent=X becomes -F and X */
   if (arg[1] == '-') {
     const char *const eq = strchr(arg + 2, '=');
-    const char *const argv[1] = {arg};
+    const char *const argv[1] = {word};
     char error[256];
     int ret_argc = 0;
 
     if (!live_long_known(hts_span_at(
             arg + 2, eq != NULL ? (size_t) (eq - (arg + 2)) : strlen(arg + 2))))
       return HTS_LIVE_UNKNOWN;
+    /* --user-agent=X is one word to the command line, cleaned whole */
+    strcpybuff(word, arg);
+    cmdl_clean_word(word);
     if (optalias_check(1, argv, 0, &ret_argc, ret_argv, HTS_CDLMAXSIZE,
                        HTS_BUF(error)) == 0)
       return HTS_LIVE_BAD_VALUE;
@@ -850,9 +854,11 @@ HTSEXT_API hts_live_result hts_set_live_option(httrackp *opt, const char *arg) {
     return optreal_find(name) >= 0 ? HTS_LIVE_NOT_LIVE : HTS_LIVE_UNKNOWN;
   if (val == NULL) {
     val = argbuf[0] + strlen(name);
-    /* -F Mozilla, as the command line's -F takes the next word */
+    /* -F Mozilla: the value is the command line's next word, cleaned alone */
     if (row->kind == LIVE_STRING && *val == ' ')
-      val++;
+      cmdl_clean_word(++val);
+    else
+      cmdl_clean_word(argbuf[0]);
   } else if (argbuf[0][strlen(name)] != '\0')
     return HTS_LIVE_BAD_VALUE;
   if (!live_read(row->kind, val, &v))
@@ -1068,6 +1074,16 @@ static hts_boolean cmdl_value_fits(httrackp *opt, const char *name,
   return why == NULL;
 }
 
+/* Does VAL hold no blank inside its host or port? Blanks around VAL and in the
+   password are allowed. */
+static hts_boolean cmdl_proxy_ok(const char *val) {
+  const hts_span v = hts_span_trim(hts_span_of(val), " ", " ");
+  const char *const at = strrchr(val, '@');
+  const hts_span host = at != NULL ? hts_span_between(at + 1, v.p + v.len) : v;
+
+  return hts_span_find(host, ' ') == host.len;
+}
+
 /* Would the command line take val as the value of the short option name? */
 static hts_live_result check_detached(const char *name, const char *val) {
   double pmin = 0, pmax = 0;
@@ -1084,6 +1100,8 @@ static hts_live_result check_detached(const char *name, const char *val) {
     ok = cmdl_pause_range(val, &pmin, &pmax);
   else if (strcmp(name, "-%X") == 0)
     ok = val[0] != '\0';
+  else if (strcmp(name, "-P") == 0)
+    ok = cmdl_proxy_ok(val);
   return ok && cmdl_value_too_long(name, val) == NULL ? HTS_LIVE_OK
                                                       : HTS_LIVE_BAD_VALUE;
 }
@@ -3644,6 +3662,11 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
             } else {
               char BIGSTK pname[HTS_URLMAXSIZE * 2];
 
+              if (!cmdl_proxy_ok(argv[na])) {
+                cmdl_panic_value(
+                    opt, "Invalid proxy: blank in its host or port", argv[na]);
+                return -1;
+              }
               opt->proxy.active = 1;
               hts_parse_proxy(argv[na], HTS_BUF(pname), &opt->proxy.port);
               StringCopy(opt->proxy.name, pname);

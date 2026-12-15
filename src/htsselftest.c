@@ -36,6 +36,10 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsselftest_int.h"
 #include "htsarrays.h"
+#ifdef _WIN32
+#include <io.h>
+#include <fcntl.h>
+#endif
 
 /* ------------------------------------------------------------ */
 /* Batch runner: many self-tests in one process.                */
@@ -52,6 +56,10 @@ Please visit our Website: http://www.httrack.com
 static char *st_batch_slurp(size_t *size) {
   TypedArray(char) buff = EMPTY_TYPED_ARRAY;
 
+#ifdef _WIN32
+  /* Text mode turns a case argument's CRLF into LF. */
+  _setmode(_fileno(stdin), _O_BINARY);
+#endif
   for (;;) {
     size_t n;
 

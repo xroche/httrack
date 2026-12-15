@@ -141,6 +141,10 @@ HTS_CHECK_RESULT hts_boolean st_sized_clip_ok(const char *buf, size_t cap,
 /* UTF-16 units s costs, which is what Windows measures MAX_PATH in. */
 size_t st_utf16_units(hts_span s);
 
+/* Print s to stdout with each control byte, high byte and backslash as an
+   escape, so Windows text mode cannot rewrite it. */
+void st_print_escaped(hts_span s);
+
 /* Build a tree under `dir` whose deepest path clears MAX_PATH; 0 on failure.
  *baselen is where teardown must stop, and is written on every path. */
 size_t st_mkdeep(hts_buf buf, const char *dir, const char *nseg,

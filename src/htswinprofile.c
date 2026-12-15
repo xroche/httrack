@@ -49,6 +49,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsurlport.h"
 #include "winprofile-keys.h"
 
+#include <float.h>
 #include <limits.h>
 #include <stdint.h>
 #include <string.h>
@@ -116,8 +117,9 @@ static void wp_store(wp_ctx *c, hts_span line) {
   }
 }
 
-/* Split the text as linput() would: CR, TAB and FF dropped, a NUL ending the
-   line, and the bytes past WP_LINE_MAX lost. An empty line ends the file. */
+/* Split the text as linput() would: CR, TAB and FF dropped and a NUL ending the
+   line. A line past WP_LINE_MAX fails the call rather than losing its tail. An
+   empty line ends the file. */
 static void wp_read_lines(wp_ctx *c, hts_span rest) {
   String line = STRING_EMPTY;
 
@@ -130,9 +132,13 @@ static void wp_read_lines(wp_ctx *c, hts_span rest) {
     for (i = 0; i < raw.len && raw.p[i] != '\0'; i++) {
       const char ch = raw.p[i];
 
-      if (ch != '\r' && ch != '\t' && ch != '\f' &&
-          StringLength(line) < WP_LINE_MAX)
-        StringAddchar(line, ch);
+      if (ch == '\r' || ch == '\t' || ch == '\f')
+        continue;
+      if (StringLength(line) == WP_LINE_MAX) {
+        c->failed = HTS_TRUE;
+        break;
+      }
+      StringAddchar(line, ch);
     }
     if (StringLength(line) == 0)
       break;
@@ -142,7 +148,8 @@ static void wp_read_lines(wp_ctx *c, hts_span rest) {
 }
 
 /* An older spelling of a key stands in for it when the file lacks the key.
-   Iso9660, one bit of Dos rather than a new name, is read in wp_compact(). */
+   The ISO 9660 keys, one bit of Dos rather than a new name, are read in
+   wp_compact(). */
 static void wp_legacy(wp_ctx *c) {
   int i;
 
@@ -338,13 +345,14 @@ static const struct {
 
 #define WP_GLUE_COUNT ((int) (sizeof(wp_glue) / sizeof(wp_glue[0])))
 
-/* Append V to OUT when it is digits up to MAX, or a RATE the engine reads. */
+/* Append V to OUT when it is digits, capped at MAX, or a RATE, capped at the
+   engine's FLT_MAX. */
 static hts_boolean wp_glue_number(hts_span v, LLint max, hts_boolean rate,
                                   String *out) {
   hts_span whole = v, frac = hts_span_of("");
   const hts_boolean dot = rate && hts_span_split(v, '.', &whole, &frac);
   const size_t start = StringLength(*out);
-  char num[32];
+  char num[64];
   double r;
   LLint n;
 
@@ -353,7 +361,7 @@ static hts_boolean wp_glue_number(hts_span v, LLint max, hts_boolean rate,
     return HTS_FALSE;
   if (!rate) {
     if (!hts_span_parse_llint(whole, 0, max, &n))
-      return HTS_FALSE;
+      n = max;
     hts_buf_printf_clip(HTS_BUF(num), LLintP, n);
     StringCat(*out, num);
     return HTS_TRUE;
@@ -365,9 +373,15 @@ static hts_boolean wp_glue_number(hts_span v, LLint max, hts_boolean rate,
     StringAddchar(*out, '.');
     StringCatSpan(out, frac);
   }
-  return optrate_read(StringBuff(*out) + start, &r) ==
-             (size_t) StringLength(*out) - start &&
-         r >= 0;
+  if (optrate_read(StringBuff(*out) + start, &r) !=
+          (size_t) StringLength(*out) - start ||
+      r < 0) {
+    /* digits the engine refuses can only be past FLT_MAX */
+    StringSetLength(*out, (int) start);
+    hts_buf_printf_clip(HTS_BUF(num), "%.0f", (double) FLT_MAX);
+    StringCat(*out, num);
+  }
+  return HTS_TRUE;
 }
 
 /* Push row G's flag glued to its key's value, read as a number. */
@@ -633,16 +647,15 @@ static void wp_proxy(wp_ctx *c) {
   String host = STRING_EMPTY, port = STRING_EMPTY, w = STRING_EMPTY;
   const int type = wp_int(c, "ProxyType");
 
-  wp_text(c, "Proxy", &host);
-  wp_text(c, "Port", &port);
+  wp_text_trimmed(c, "Proxy", &host);
+  wp_text_trimmed(c, "Port", &port);
   if (StringLength(host) != 0) {
     StringCat(w, type >= 0 && type < 3 ? schemes[type] : "");
     StringCat(w, StringBuff(host));
     StringCat(w, ":");
     StringCat(w, StringBuff(port) != NULL ? StringBuff(port) : "");
-    /* a host and a port hold no space */
-    if (wp_printable(StringBuff(w), HTS_FALSE))
-      wp_pair(c, "-P", StringBuff(w), HTS_CDLMAXSIZE);
+    if (!wp_pair(c, "-P", StringBuff(w), HTS_CDLMAXSIZE))
+      c->failed = HTS_TRUE;
   }
   StringFree(host);
   StringFree(port);
@@ -786,7 +799,8 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
   StringFree(option);
 }
 
-/* Push each --assume pair, its halves trimmed so " php " names php. */
+/* Push each --assume pair, its halves trimmed so " php " names php. A pair
+   missing a half is skipped. */
 static void wp_mime(wp_ctx *c) {
   String key = STRING_EMPTY, ext = STRING_EMPTY, mime = STRING_EMPTY,
          w = STRING_EMPTY;
@@ -799,12 +813,12 @@ static void wp_mime(wp_ctx *c) {
     StringClear(key);
     StringSprintf(key, "MIMEDefsMime%d", i);
     wp_text_trimmed(c, StringBuff(key), &mime);
-    if (StringLength(ext) + StringLength(mime) == 0)
+    if (StringLength(ext) == 0 || StringLength(mime) == 0)
       continue;
     StringClear(w);
-    StringCat(w, StringBuff(ext) != NULL ? StringBuff(ext) : "");
+    StringCat(w, StringBuff(ext));
     StringCat(w, "=");
-    StringCat(w, StringBuff(mime) != NULL ? StringBuff(mime) : "");
+    StringCat(w, StringBuff(mime));
     wp_pair(c, "--assume", StringBuff(w), HTS_CDLMAXSIZE);
   }
   StringFree(key);
@@ -843,7 +857,7 @@ static hts_boolean wp_max_files(hts_span other, hts_span html, String *w) {
 /* WinHTTrack's compacted first word, one flag per word here. */
 static void wp_compact(wp_ctx *c) {
   String v = STRING_EMPTY, h = STRING_EMPTY, w = STRING_EMPTY;
-  int dos, iso, buildno, primary, host;
+  int dos, i, buildno, primary, host;
 
   wp_glued_flag(c, "-r");
   wp_glued_flag(c, "-%e");
@@ -875,10 +889,11 @@ static void wp_compact(wp_ctx *c) {
     wp_pair(c, "-N", StringBuff(v), HTS_USERDEF_MAXSIZE);
 
   dos = wp_int(c, "Dos");
-  /* raw, as wp_set() would mark this Android-only row read */
-  iso = wp_find(hts_span_of("Iso9660"));
-  if (iso >= 0 && c->raw[iso] != NULL && wp_parse_int(c->raw[iso], 0) != 0)
-    dos |= 2;
+  /* raw, as wp_set() would mark these read-only rows read */
+  for (i = 0; i < WINPROFILE_KEY_COUNT; i++)
+    if (strcmp(winprofile_keys[i].legacy_of, "Dos") == 0 && c->raw[i] != NULL &&
+        wp_parse_int(c->raw[i], 0) != 0)
+      dos |= 2;
   if ((dos & 1) != 0)
     wp_flag(c, "-L0");
   else if ((dos & 2) != 0)

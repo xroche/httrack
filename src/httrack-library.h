@@ -724,8 +724,9 @@ HTSEXT_API void hts_winprofile_argv_free(char **argv);
     project and pass the copy. For "continue, cache priority", replace
     --cache=N with -C1. @p argc, if not NULL, gets the word count. @return a
     NULL-terminated array with no program name, released with
-    hts_winprofile_argv_free(), or NULL for a NULL @p text or on failure; ""
-    gives the defaults. Any thread may call this. */
+    hts_winprofile_argv_free(), or NULL for a NULL @p text or on failure, such
+    as a line over 31999 bytes or a proxy the engine refuses; "" gives the
+    defaults. Any thread may call this. */
 HTS_CHECK_RESULT HTS_OWNED HTS_FREED_BY(hts_winprofile_argv_free) HTSEXT_API
     char **hts_winprofile_argv(const char *text, size_t len, int *argc);
 
