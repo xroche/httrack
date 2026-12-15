@@ -2783,10 +2783,14 @@ field of a status reply does not see a pause from
 crawl past its envelope. The envelope is the start hosts,
 widened by <i>-d</i>, <i>-l</i> or <i>-e</i>, or the hosts
 of <i>--control-hosts</i>. The filters given at launch stay,
-and robots.txt is obeyed even at <i>-s1</i>. An added URL
-waits until HTTrack has read the robots.txt of its host. A
-resume read together with earlier commands takes effect
-before they apply. The commands and replies are described in
+and robots.txt is obeyed even at <i>-s1</i>. From
+<i>-s1</i>, an added URL whose host has no robots.txt read
+yet is not added, nor is one that redirects to such a host.
+HTTrack fetches that robots.txt and answers
+<i>robots_pending</i>, so send the URL again. A robots.txt
+that fails or redirects leaves the URL pending. A resume
+read together with earlier commands takes effect before they
+apply. The commands and replies are described in
 <i>output.html</i>.</p>
 
 <p style="margin-left:9%;"><i>--control-hosts

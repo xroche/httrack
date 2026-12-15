@@ -295,8 +295,14 @@ HTS_CHECK_RESULT hts_link_origin hts_control_origin(const httrackp *opt,
                                                     int ptr);
 
 /* Mark the links judged from now on as found by an added URL, until a call
-   with on HTS_FALSE. Calls nest. Crawl thread only. */
-void hts_control_adding(httrackp *opt, hts_boolean on);
+   with on HTS_FALSE and the same clamp. clamp: the add came from --control.
+   Calls nest. Crawl thread only. */
+void hts_control_adding(httrackp *opt, hts_boolean on, hts_boolean clamp);
+
+/* Is the robots.txt of adr unread at -s1 or above, inside an add from
+   --control? Such an add fetches nothing on adr yet. Crawl thread only. */
+HTS_CHECK_RESULT hts_boolean hts_control_robots_unread(httrackp *opt,
+                                                       const char *adr);
 
 /* Count the host of adr, a start URL's redirect the crawl took, in the
    envelope, unless --control-hosts gave the hosts. Crawl thread only. */

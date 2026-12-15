@@ -732,7 +732,7 @@ static hts_add_result add_url_envelope(add_url_ctx *ctx,
     return HTS_ADD_ROBOTS;
   }
   /* a host's unread robots.txt forbids nothing, so judge once it is read */
-  if (!opt->robots || robots_loaded((robots_wizard *) opt->robotsptr, af->adr))
+  if (!hts_control_robots_unread(opt, af->adr))
     return HTS_ADD_ADDED;
   if (!hts_record_robots_txt(opt, af->adr, *ctx->str->ptr_,
                              ctx->str->numero_passe))
@@ -825,9 +825,9 @@ static hts_add_result add_url_one(add_url_ctx *ctx, const char *url) {
   hts_add_result r;
 
   /* its probe's redirects are links, never start URLs */
-  hts_control_adding(opt, HTS_TRUE);
+  hts_control_adding(opt, HTS_TRUE, ctx->clamp);
   r = add_url_one_(ctx, url);
-  hts_control_adding(opt, HTS_FALSE);
+  hts_control_adding(opt, HTS_FALSE, ctx->clamp);
   return r;
 }
 
@@ -1615,6 +1615,17 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                       mov_url[0] = '\0';
                       break;
                     }
+                  }
+                  /* the add then queues that robots.txt, and answers pending */
+                  if (hts_control_robots_unread(opt, moved.adr)) {
+                    *forbidden_url = 1;
+                    hts_log_print(opt, LOG_DEBUG,
+                                  "redirect not followed before robots.txt of "
+                                  "%s is read",
+                                  adr_nologin(opt, moved.adr));
+                    strcpybuff(afs->af.adr, moved.adr);
+                    strcpybuff(afs->af.fil, moved.fil);
+                    break;
                   }
 
                   // ftp: stop!

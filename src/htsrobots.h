@@ -55,7 +55,7 @@ typedef struct httrackp httrackp;
 struct robots_wizard {
   char *adr;   /* host; NULL on the list head, which holds no rules */
   char *token; /* per-host blob, one rule per line: 'A'/'D' then the pattern */
-  hts_boolean loaded; /* robots.txt was read, or answered 4xx */
+  hts_boolean loaded; /* robots.txt was read, or it answered 4xx */
   struct robots_wizard *next;
 };
 

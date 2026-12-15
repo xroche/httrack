@@ -2464,6 +2464,85 @@ static int st_backnew(httrackp *opt, int argc, char **argv) {
 #endif
 }
 
+/* The loop callback of st_probewait: note whether the front end's rule is still
+   queued, and lift the pause. */
+static int __cdecl st_probewait_loop(t_hts_callbackarg *carg, httrackp *opt,
+                                     lien_back *back, int back_max,
+                                     int back_index, int lien_tot,
+                                     int lien_ntot, int stat_time,
+                                     hts_stat_struct *stats) {
+  hts_boolean *const queued = (hts_boolean *) CALLBACKARG_USERDEF(carg);
+
+  *queued = opt->live_filters != NULL;
+  opt->state._hts_setpause = 0;
+  return 1;
+}
+
+/* A paused crawl waiting for a socket in a type probe leaves the front end's
+   rules queued, for the parser's own call between links. */
+static int st_probewait(httrackp *opt, int argc, char **argv) {
+  struct_back *sback = NULL;
+  hash_struct hash;
+  cache_back cache;
+  char **filters;
+  int filptr = 0;
+  hts_boolean queued = HTS_FALSE;
+  hts_boolean waited;
+  int err;
+
+  memset(&cache, 0, sizeof(cache));
+  st_mirror_wiring(opt, &sback, &hash, HTS_TRUE);
+  assertf(filters_init(&filters, opt->maxfilter, 0) != 0);
+  filters_bind(opt, &filters, &filptr);
+  assertf(hts_record_link(opt, "www.example.com", "/a.html", "/p/a.html", "",
+                          "", NULL));
+  assertf(hts_addfilter(opt, "-*.zip"));
+  CHAIN_FUNCTION(opt, loop, st_probewait_loop, &queued);
+  opt->state._hts_setpause = 1;
+  waited = hts_wait_available_socket(sback, opt, &cache, 0);
+  err = !waited || !queued || opt->live_filters == NULL || filptr != 0;
+  hts_addurl_free(hts_addfilter_take(opt));
+  freet(filters[0]);
+  freet(filters);
+  st_mirror_wiring_free(opt, &cache, &sback, &hash);
+  return st_verdict("probewait", err);
+}
+
+/* A queued robots.txt is fetched in the pass, and with the referer, of the link
+   that queued it, and only once per host. */
+static int st_robotsrecord(httrackp *opt, int argc, char **argv) {
+  struct_back *sback = NULL;
+  hash_struct hash;
+  cache_back cache;
+  robots_wizard robots;
+  const lien_url *top;
+  int err = 0;
+  int i, before;
+
+  memset(&cache, 0, sizeof(cache));
+  memset(&robots, 0, sizeof(robots));
+  st_mirror_wiring(opt, &sback, &hash, HTS_FALSE);
+  opt->robotsptr = &robots;
+  for (i = 0; i < 3; i++)
+    assertf(hts_record_link(opt, "www.example.com", "/a.html", "/p/a.html", "",
+                            "", NULL));
+  assertf(hts_record_robots_txt(opt, "www.example.com", 1, 1));
+  top = heap_top(opt);
+  err |= strcmp(top->fil, "/robots.txt") != 0 || top->precedent != 1 ||
+         top->pass2 != 1 || top->premier != heap_top_index(opt) ||
+         top->depth != 0 || top->testmode != 0;
+  before = opt->lien_tot;
+  assertf(hts_record_robots_txt(opt, "www.example.com", 2, 0));
+  err |= opt->lien_tot != before;
+  /* a negative pass, before the crawl starts, counts as the first */
+  assertf(hts_record_robots_txt(opt, "other.example.com", 2, -1));
+  err |= heap_top(opt)->precedent != 2 || heap_top(opt)->pass2 != 0;
+  checkrobots_free(&robots);
+  opt->robotsptr = NULL;
+  st_mirror_wiring_free(opt, &cache, &sback, &hash);
+  return st_verdict("robotsrecord", err);
+}
+
 /* A link whose strings cannot be copied is dropped whole, not left half-built.
  */
 static int st_recordoom(httrackp *opt, int argc, char **argv) {
@@ -4430,6 +4509,11 @@ const struct selftest_entry selftests_back[] = {
      st_waitstopped},
     {"backnew", "",
      "a backing table too big to allocate is a NULL, not an abort", st_backnew},
+    {"probewait", "", "a paused type probe leaves the front end's rules queued",
+     st_probewait},
+    {"robotsrecord", "",
+     "a queued robots.txt takes its link's pass and referer, once per host",
+     st_robotsrecord},
     {"recordoom", "",
      "a link whose strings cannot be allocated is dropped, not an abort",
      st_recordoom},

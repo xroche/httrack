@@ -41,6 +41,7 @@ Please visit our Website: http://www.httrack.com
 #include "htslib.h"
 #include "htsmono.h"
 #include "htsrandom.h"
+#include "htsrobots.h"
 #include "htssandbox.h"
 
 #include <errno.h>
@@ -1543,6 +1544,7 @@ typedef struct hts_control {
   control_hosts hosts;     /* the envelope's hosts */
   hts_boolean hosts_given; /* from --control-hosts, else start URLs */
   int adding;              /* hts_control_adding() depth */
+  int clamped;             /* the adds among them from --control */
   int filters;             /* rules of setfilters, after the user's */
   struct control_pending *pending, **pending_end; /* add_url, setfilters */
 } hts_control;
@@ -1648,11 +1650,23 @@ hts_link_origin hts_control_origin(const httrackp *opt, int ptr) {
                                                      : HTS_ORIGIN_LINK;
 }
 
-void hts_control_adding(httrackp *opt, hts_boolean on) {
+void hts_control_adding(httrackp *opt, hts_boolean on, hts_boolean clamp) {
   hts_control *const st = (hts_control *) opt->control_state;
+  const int step = on ? 1 : -1;
 
-  if (st != NULL)
-    st->adding += on ? 1 : -1;
+  if (st == NULL)
+    return;
+  st->adding += step;
+  if (clamp)
+    st->clamped += step;
+}
+
+hts_boolean hts_control_robots_unread(httrackp *opt, const char *adr) {
+  const hts_control *const st = control_of(opt);
+
+  return st != NULL && st->clamped > 0 && opt->robots &&
+         opt->robotsptr != NULL &&
+         !robots_loaded((const robots_wizard *) opt->robotsptr, adr);
 }
 
 void hts_control_start_host(httrackp *opt, const char *adr) {

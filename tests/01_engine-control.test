@@ -546,4 +546,7 @@ for id in a1 f1; do
     n=$(count_matching_lines "\"event\":\"applied\",\"id\":\"${id}\"," "$envx")
     test "$n" = 1 || fail "${n} applied events for ${id}: $(<"$envx")"
 done
+# Only --control rules apply in a paused type probe: the front end's wait.
+out=$(httrack -O /dev/null -#test=probewait)
+grep -q "probewait: OK" <<<"$out" || fail "probewait: ${out}"
 ok "control requests, file reader, idle clock, channel and envelope"

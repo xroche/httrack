@@ -34,6 +34,9 @@ require_httrack
     done
 } >"${root}/index.html"
 printf '<a href="p.html">p</a>\n' >"${root}/short.html"
+for i in 4 5 6 7; do
+    printf '<a href="statperiod/p%d.html">s</a>\n' "$i"
+done >"${root}/more.html"
 for f in p new; do
     printf '%s\n' "$f" >"${root}/${f}.html"
 done
@@ -61,6 +64,13 @@ finish() {
     wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
     crawlpid=
     test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
+}
+
+# taken_p OUT: wait until the crawl took p.html. It queued the start host's
+# robots.txt before p.html, so that robots.txt was handled by then.
+taken_p() {
+    wait_until_still_running "grep -q '/p.html\"' '$1/hts-manifest.jsonl' 2>/dev/null" \
+        "p.html never taken" "$crawlpid"
 }
 
 # With this User-Agent, the server's robots.txt disallows /sitemap.xml.
@@ -124,4 +134,65 @@ assert_match 'new.html","status":"robots_pending"' "$CONTROL_APPLIED" "add befor
 add_until b "\"${BASEURL}/new.html\"" added
 finish
 test "$(requested new.html)" = 1 || fail "the add after a 404 robots.txt was not fetched"
+
+# An add whose probe redirects to a host with no robots.txt read stops there,
+# and is judged once that robots.txt, which disallows the target, is read.
+: >"$SRV_LOG"
+ctl="${tmpdir}/redirect.jsonl"
+out="${tmpdir}/redirect"
+control_start "$out" "$ctl" -c1 -%N1 -s2 -F "$ua" --manifest \
+    --control-hosts "127.0.0.1:${SRV_PORT},localhost:${SRV_PORT}" \
+    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
+control_send "$ctl" '{"v":1,"id":"f","cmd":"setfilters","rules":["+*"]}'
+control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+taken_p "$out"
+urls="\"${BASEURL}/hops/tolocalmap\""
+# robots.txt is not prefetched, so the slow pages that outlast it are the links
+# of more.html, found only once the crawl took it.
+slow="${urls},\"${BASEURL}/more.html\""
+control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[${slow}]}"
+control_await_applied '"a"'
+assert_match 'tolocalmap","status":"robots_pending"' "$CONTROL_APPLIED" \
+    "add redirecting to a host with no robots.txt read"
+add_until b "$urls" robots
+finish
+test "$(requested robots.txt)" = 2 || fail "localhost's robots.txt was not requested"
+test "$(requested sitemap.xml)" = 0 || fail "the redirect was followed: $(<"$SRV_LOG")"
+
+# An add outside the envelope is refused before its robots.txt is queued.
+: >"$SRV_LOG"
+ctl="${tmpdir}/outside.jsonl"
+out="${tmpdir}/outside"
+control_start "$out" "$ctl" -c1 -%N1 -s2 -F "$ua" \
+    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
+control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+# shellcheck disable=SC2016 # $(requested ...) is evaluated at each poll
+wait_until_still_running 'test "$(requested p.html)" = 1' \
+    "the crawl never resumed" "$crawlpid"
+control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"http://localhost:${SRV_PORT}/new.html\"]}"
+control_await_applied '"a"'
+assert_match 'new.html","status":"envelope"' "$CONTROL_APPLIED" "add off the envelope"
+finish
+test "$(requested robots.txt)" = 1 || fail "robots.txt requests: $(<"$SRV_LOG")"
+
+# A robots.txt that answers 503, redirects or never answers leaves its host
+# unread, so the add stays pending.
+for mode in robots503 robots302 robotshang; do
+    : >"$SRV_LOG"
+    ctl="${tmpdir}/${mode}.jsonl"
+    out="${tmpdir}/${mode}"
+    control_start "$out" "$ctl" -c1 -%N1 -s2 -T2 -R0 --manifest \
+        -F "Mozilla/5.0 ${mode}" --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
+    urls="\"${BASEURL}/new.html\""
+    control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[${urls}]}"
+    control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+    control_await_applied '"a"'
+    assert_match 'new.html","status":"robots_pending"' "$CONTROL_APPLIED" "${mode}: first add"
+    taken_p "$out"
+    control_send "$ctl" "{\"v\":1,\"id\":\"b\",\"cmd\":\"add_url\",\"urls\":[${urls}]}"
+    control_await_applied '"b"'
+    assert_match 'new.html","status":"robots_pending"' "$CONTROL_APPLIED" "${mode}: add after robots.txt"
+    finish
+    test "$(requested new.html)" = 0 || fail "${mode}: the add was fetched"
+done
 ok "add_url waits for robots.txt, and is then judged by it"

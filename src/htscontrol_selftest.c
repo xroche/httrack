@@ -457,11 +457,11 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
     } else if (strncmp(op, "origin:", 7) == 0) {
       /* the origin of a link on link 0, inside an add with origin:add */
       if (strcmp(arg, "add") == 0)
-        hts_control_adding(o, HTS_TRUE);
+        hts_control_adding(o, HTS_TRUE, HTS_TRUE);
       printf("origin=%s\n",
              hts_control_origin(o, 0) == HTS_ORIGIN_START ? "start" : "link");
       if (strcmp(arg, "add") == 0)
-        hts_control_adding(o, HTS_FALSE);
+        hts_control_adding(o, HTS_FALSE, HTS_TRUE);
     } else if (strcmp(op, "apply") == 0) {
       /* no link is queued past ptr, so no backing pool is needed */
       hts_control_apply(o, NULL, o->lien_tot - 1, st_add, o);

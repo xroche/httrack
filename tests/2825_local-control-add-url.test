@@ -39,7 +39,7 @@ ua='Mozilla/5.0 denysitemap'
 # A start page below the root, so that only a rule takes the crawl up to
 # sitemap.xml: the start folder's own rule would pass robots.txt at -s1.
 printf '<a href="p.html">p</a><a href="../sitemap.xml">s</a>\n' >"${root}/sub/index.html"
-# Two slow pages, so -c8 always has free sockets.
+# Two slow pages leave -c8 with free sockets.
 printf '<a href="statperiod/p0.html">s</a><a href="statperiod/p1.html">s</a>\n' \
     >"${root}/running.html"
 for f in p new new2 blocked/b sub/p; do
@@ -132,7 +132,7 @@ control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
 # shellcheck disable=SC2016 # $(fetched ...) is evaluated at each poll
 wait_until_still_running 'test "$(fetched running.html)" = 1' \
     "the crawl never resumed" "$crawlpid"
-# past the -%c window after the last connection, when no socket wait runs
+# The add waits past the -%c window, so that no socket wait runs.
 sleep 0.5
 control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${BASEURL}/new.html\"]}"
 control_await_applied '"a"'

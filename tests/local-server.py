@@ -772,6 +772,11 @@ class Handler(SimpleHTTPRequestHandler):
     # a quote it keeps because is_realspace() does not take one.
     CLASS_ROBOTS_UA = "classrobots"
     CLASS_ROBOTS_BODY = b'User-agent: *\nDisallow:\v/vtab/\nDisallow: "/quoted/\n'
+    # ... and robots.txt answers 503, redirects, or never answers.
+    UNAVAILABLE_ROBOTS_UA = "robots503"
+    MOVED_ROBOTS_UA = "robots302"
+    HANGING_ROBOTS_UA = "robotshang"
+    ROBOTS_HANG_SECONDS = 30
 
     def tail_robots_body(self, own_line):
         phantom = "Allow: /secret/"
@@ -811,6 +816,18 @@ class Handler(SimpleHTTPRequestHandler):
     def route_robots(self):
         # The Sitemap: record is group-independent; only --sitemap acts on it.
         ua = self.headers.get("User-Agent") or ""
+        if self.UNAVAILABLE_ROBOTS_UA in ua:
+            self.send_error(503)
+            return
+        if self.MOVED_ROBOTS_UA in ua:
+            self.send_response(302)
+            self.send_header("Location", "/moved-robots.txt")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if self.HANGING_ROBOTS_UA in ua:
+            time.sleep(self.ROBOTS_HANG_SECONDS)
+            return
         if self.ERROR_ROBOTS_UA in ua:
             body = b"# " + b"x" * 4000 + b"\n"
             self.send_response(404, "Not Found")
@@ -3425,8 +3442,10 @@ class Handler(SimpleHTTPRequestHandler):
         "old.html": (301, "/hops/final.html"),
         "abs.html": (302, "http://{host}/hops/final.html"),
         "self.html": (302, "self.html"),
-        # localhost is a second host name of this server
+        # localhost is a second host name of this server, and an extensionless
+        # name makes an add_url probe its type
         "tolocal.html": (302, "http://localhost:{port}/hops/lhtarget.html"),
+        "tolocalmap": (302, "http://localhost:{port}/sitemap.xml"),
     }
 
     def route_hops(self):
@@ -5691,6 +5710,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/redir/target.html": route_redir_target,
         "/hops/r1": route_hops,
         "/hops/tolocal.html": route_hops,
+        "/hops/tolocalmap": route_hops,
         "/hops/r2": route_hops,
         "/hops/pic.gif": route_hops,
         "/hops/old.html": route_hops,
