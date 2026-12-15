@@ -288,6 +288,19 @@ size_t st_utf16_units(hts_span s) {
   return units;
 }
 
+void st_print_escaped(hts_span s) {
+  for (size_t i = 0; i < s.len; i++) {
+    const unsigned char c = (unsigned char) s.p[i];
+
+    if (c == '\\')
+      printf("\\\\");
+    else if (c < 0x20 || c >= 0x7f)
+      printf("\\x%02x", c);
+    else
+      putchar(c);
+  }
+}
+
 // Build a tree under dir whose deepest path clears MAX_PATH (260): an optional
 // non-ASCII first segment, then ASCII ones (#133). 0 on failure; *baselen is
 // where teardown must stop, and is written on every path.

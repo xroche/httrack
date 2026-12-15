@@ -3897,6 +3897,16 @@ class Handler(SimpleHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(self.CHALLENGE_BODY)
 
+    # --- /typeprobe/: a -%N0 type probe meets a redirect the filters refuse
+    def route_typeprobe_index(self):
+        self.send_html('<a href="go.php">go</a> <a href="page.html">page</a>\n')
+
+    def route_typeprobe_go(self):
+        self.send_redirect("secret/s.html")
+
+    def route_typeprobe_page(self):
+        self.send_raw(b"<html><body>page</body></html>", "text/html")
+
     # --- delayed-type degenerate paths (issues #5/#107) --------------------
     def route_delayed_index(self):
         self.send_html(
@@ -5664,6 +5674,10 @@ class Handler(SimpleHTTPRequestHandler):
         "/bigtrunc/index.html": route_bigtrunc_index,
         "/bigtrunc/fast.bin": route_bigfile,
         "/bigtrunc/slow.bin": route_bigtrunc_slow,
+        "/typeprobe/index.html": route_typeprobe_index,
+        "/typeprobe/go.php": route_typeprobe_go,
+        "/typeprobe/page.html": route_typeprobe_page,
+        "/typeprobe/secret/s.html": route_typeprobe_page,
         "/delayed/noloc.php": route_delayed_noloc,
         "/delayed/selfloop.php": route_delayed_selfloop,
         "/delayed/redir.php": route_delayed_redir,

@@ -979,7 +979,7 @@ Proxy protocol. HTTP: standard proxy. HTTP (CONNECT tunnel): sends every request
 Load cookies from file:
 Вчитај колачиња од датотека:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
-Однапред вчитај колачиња од датотека Netscape cookies.txt пред преземањето.
+Користи датотека cookies.txt во Netscape формат како складиште за колачиња. HTTrack ја вчитува пред копирањето и на крајот ја запишува назад, освен ако некој ред во неа не можел да се вчита.
 Pause between files:
 Пауза меѓу датотеки:
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
@@ -1003,23 +1003,23 @@ Comma-separated query keys to drop from the saved-file naming (e.g. sid,utm_sour
 Write a WARC archive of the crawl
 Запиши WARC архива на пребарувањето
 Also save every fetched response into an ISO-28500 WARC/1.1 archive, next to the mirror.
-Зачувај го секој преземен одговор и во ISO-28500 WARC/1.1 архива, покрај огледалото.
+Зачувај го секој преземен одговор и во ISO-28500 WARC/1.1 архива, покрај копијата на сајтот.
 WARC archive name:
 Име на WARC архивата:
 Optional base name for the WARC archive; leave blank to auto-name it under the output directory.
 Изборно основно име за WARC архивата; оставете празно за автоматско именување во излезниот директориум.
 Report what changed since the previous mirror
-Извести што е променето од претходното огледало
+Извести што е променето од претходната копија
 Also write hts-changes.json listing what this crawl left new, changed, unchanged and gone compared to the previous mirror.
-Запиши и hts-changes.json со список на тоа што е ново, променето, непроменето или исчезнато во однос на претходното огледало.
+Запиши и hts-changes.json со список на тоа што е ново, променето, непроменето или исчезнато во однос на претходната копија.
 Inline assets as data: URIs (self-contained pages)
 Вгради ги ресурсите како data: URI (самостојни страници)
 Once the mirror is finished, rewrite every saved page with its stylesheets, scripts, images and fonts embedded, so a page can also be opened on its own.
-По завршување на огледалото, секоја зачувана страница се препишува со вградени стилски листови, скрипти, слики и фонтови, за да може страницата да се отвори и самостојно.
+По завршување на копирањето, секоја зачувана страница се препишува со вградени стилски листови, скрипти, слики и фонтови, за да може страницата да се отвори и самостојно.
 Largest inlined asset (bytes):
 Најголем вграден ресурс (бајти):
 An asset above this size keeps an ordinary link; leave blank for the 10485760-byte default.
-Ресурс поголем од оваа големина задржува обична врска; оставете празно за стандардните 10485760 бајти.
+Ресурс поголем од оваа големина задржува обичен линк; оставете празно за стандардните 10485760 бајти.
 Seed the crawl from the site's sitemap
 Започни го пребарувањето од картата на сајтот
 Read the site's sitemap (robots.txt Sitemap: lines, then /sitemap.xml) and add every URL it lists as a start URL.
@@ -1035,7 +1035,7 @@ Also write a sorted CDXJ index listing every record in the WARC archive, for rep
 Package the crawl as a WACZ file
 Спакувај го пребарувањето како WACZ датотека
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Собери ги WARC архивата, нејзиниот CDXJ индекс и огледаните страници во една WACZ датотека; ги вклучува WARC архивата и CDXJ индексот.
+Собери ги WARC архивата, нејзиниот CDXJ индекс и копираните страници во една WACZ датотека; ги вклучува WARC архивата и CDXJ индексот.
 WARC segment size limit:
 Најголема големина на WARC сегмент:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
@@ -1055,7 +1055,7 @@ Max Retry-After(s)
 Longest delay to obey when a server sends a Retry-After header. Use 0 to retry without waiting.
 Најдолго чекање што се почитува кога серверот испраќа заглавје Retry-After. Внесете 0 за нов обид без чекање.
 The rules you set here apply to the mirror now running. Removing a rule lets new links through again, but a link it already refused will not come back in this run.
-Правилата што ги поставувате тука важат за копирањето на сајтот што е во тек. Отстранувањето на правило повторно ги пропушта новите врски, но врската што правилото веќе ја одбило нема да се врати во ова копирање.
+Правилата што ги поставувате тука важат за копирањето на сајтот што е во тек. Отстранувањето на правило повторно ги пропушта новите линкови, но линкот што правилото веќе го одбило нема да се врати во ова копирање.
 This scan rule cannot be used. A rule starts with + or -, then a pattern, and holds one short line.
 Ова правило за филтрирање не може да се користи. Правилото започнува со + или -, потоа следи шаблон, и мора да се смести во еден краток ред.
 Theme:
@@ -1065,7 +1065,7 @@ Classic
 Accept headers
 Заглавја Accept
 The Accept header sent for each kind of link. Automatic sends what the chosen browser sends.
-Заглавјето Accept што се испраќа за секој вид врска. Автоматски испраќа она што го испраќа избраниот прелистувач.
+Заглавјето Accept што се испраќа за секој вид линк. Автоматски испраќа она што го испраќа избраниот прелистувач.
 Automatic
 Автоматски
 Old HTTrack value
@@ -1111,7 +1111,7 @@ Clear login
 The browser did not open: %s.
 Прелистувачот не се отвори: %s.
 The browser came back with no cookies. The address and the browser identity are saved with the project when the wizard finishes.
-Прелистувачот не врати ниту едно колаче. Адресата и идентитетот на прелистувачот ќе се зачуваат со проектот кога ќе заврши волшебникот.
+Прелистувачот не врати ниту едно колаче. Адресата и идентификацијата на прелистувачот ќе се зачуваат со проектот кога ќе заврши волшебникот.
 Cookies collected: %d. They are used when you press OK.
 Собрани колачиња: %d. Ќе се користат кога ќе притиснете „Добро“.
 Cookies collected: %d. They are saved with the project when the wizard finishes.
@@ -1121,9 +1121,9 @@ The login could not be written to %s.
 %d of the browser's cookies were left out, because the engine would not read them.
 Изоставени колачиња на прелистувачот: %d, бидејќи HTTrack не би можел да ги прочита.
 Log in to the site in another tab of this browser. Open the developer tools (F12), then the Network tab, reload the page, right-click the first request and choose Copy as cURL (bash). Paste the text here. A cookies.txt export also works, for the first address in the list.
-Најавете се на страницата во друго јазиче на овој прелистувач. Отворете ги алатките за развивачи (F12), па јазичето Мрежа, повторно вчитајте ја страницата, кликнете со десното копче на првото барање и изберете Copy as cURL (bash). Залепете го текстот тука. Работи и извоз во cookies.txt, за првата адреса во списокот.
+Најавете се на сајтот во друго јазиче на овој прелистувач. Отворете ги алатките за развивачи (F12), па јазичето Мрежа, повторно вчитајте ја страницата, кликнете со десното копче на првото барање и изберете Copy as cURL (bash). Залепете го текстот тука. Работи и извоз во cookies.txt, за првата адреса во списокот.
 Cookies for: %s. Browser identity: %s.
-Колачиња за: %s. Идентитет на прелистувачот: %s.
+Колачиња за: %s. Идентификација на прелистувачот: %s.
 A login cannot be saved for this address, so nothing was kept.
 За оваа адреса не може да се зачува најава, затоа ништо не е зачувано.
 Yes

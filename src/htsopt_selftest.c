@@ -503,7 +503,9 @@ static int st_liveoptparity(httrackp *opt, int argc, char **argv) {
     printf("liveopt-parity %s: no mirror ran\n", argv[1]);
     return 1;
   }
-  printf("liveopt-parity %s: %s", argv[1], st_live_result_name(live.result));
+  printf("liveopt-parity ");
+  st_print_escaped(hts_span_of(argv[1]));
+  printf(": %s", st_live_result_name(live.result));
   same = live_snap_same(&cmdline.snap, &live.snap);
   if (live.other >= 0) {
     printf(" other@%ld", live.other);

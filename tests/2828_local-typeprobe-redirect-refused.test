@@ -1,0 +1,43 @@
+#!/bin/bash
+# Under -%N0 a link whose type probe redirects to a refused URL is refused once,
+# as under -%N1, and the refused target is never fetched.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_typeprobe.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1
+require_httrack
+
+# check_mirror NAME: the link points at the refused URL online, reported once
+check_mirror() {
+    local out="${tmpdir}/$1" page
+    page=$(find "$out" -path '*/typeprobe/index.html')
+    test -n "$page" || fail_dump "$1: no mirrored index" "${tmpdir}/$1.log"
+    grep -q "href=\"${BASEURL}/typeprobe/secret/s.html\"" "$page" ||
+        fail_dump "$1: link not rewritten to the online target" "$page"
+    test "$(count_matching_lines '"refusals":1,' "${out}/hts-events.jsonl")" -eq 1 ||
+        fail_dump "$1: refusal not reported once" "${out}/hts-events.jsonl"
+}
+
+for mode in N1 N0; do
+    local_crawl --log "${tmpdir}/${mode}.log" --quiet --events --timeout=30 \
+        "-%${mode}" -O "${tmpdir}/${mode}" "${BASEURL}/typeprobe/index.html" \
+        '-*/secret/*'
+    check_mirror "$mode"
+done
+
+# the probe ran, and the crawl fetched the other link
+test "$(count_matching_lines '"HEAD /typeprobe/go.php ' "$SRV_LOG")" -ge 1 ||
+    fail_dump "go.php was never probed" "$SRV_LOG"
+test "$(count_matching_lines '"GET /typeprobe/page.html ' "$SRV_LOG")" -eq 2 ||
+    fail_dump "page.html was not fetched" "$SRV_LOG"
+test "$(count_matching_lines '/typeprobe/secret/' "$SRV_LOG")" -eq 0 ||
+    fail_dump "the refused redirect target was fetched" "$SRV_LOG"
+echo "refused redirect target not fetched OK"

@@ -12,11 +12,15 @@ set -euo pipefail
 dir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_liveopt.XXXXXX") || exit 1
 cleanup_push rm -rf "$dir"
 
-# The nested mirror prints its own lines first, so only the tail is ours.
+# The nested mirror prints its own lines first, so only the tail is ours. The
+# self-test escapes ARG, or Windows text mode turns its LF into CRLF.
 same() { # same ARG OPTION...
-    local arg=$1
+    local arg=$1 bs=\\ label
     shift
-    selftest_queue_tail "liveopt-parity $arg: OK same" liveopt-parity "$dir" "$arg" "$@"
+    label=${arg//"$bs"/"$bs$bs"}
+    label=${label//"$SELFTEST_CR"/"${bs}x0d"}
+    label=${label//"$TESTLIB_NL"/"${bs}x0a"}
+    selftest_queue_tail "liveopt-parity $label: OK same" liveopt-parity "$dir" "$arg" "$@"
 }
 
 same --sockets=3 -c3
@@ -40,6 +44,14 @@ same -G5000 --max-pause=5000
 same --user-agent=Live/1.0 -F Live/1.0
 # An empty user agent sends none.
 same --user-agent= -F ''
+# CR and LF become spaces, so they cannot start a header.
+same $'--user-agent=a\r\nX-Evil: 1' -F $'a\r\nX-Evil: 1'
+same $'-Fa\nX-Evil: 1' -F $'a\nX-Evil: 1'
+same '-F (none)' -F '(none)'
+# The command line cleans whole words, so --user-agent=(none) keeps (none).
+same '--user-agent=(none)' '--user-agent=(none)'
+same '--user-agent=-&x' '--user-agent=-&x'
+same $'--user-agent=a\r\nX-Evil: 1' $'--user-agent=a\r\nX-Evil: 1'
 same --extended-parsing=0 -%P0
 same -t --test
 same --purge-old=0 -X0

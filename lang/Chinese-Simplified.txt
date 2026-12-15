@@ -423,7 +423,7 @@ Languages accepted by the browser
 Additional HTTP headers to be sent in each requests
 每次请求时额外发送的 HTTP 头
 HTTP referer to be sent for initial URLs
-起始网址所发送的 HTTP referer
+起始 URL 所发送的 HTTP referer
 Back to starting page
 回到起始页面
 Save current preferences as default values
@@ -519,7 +519,7 @@ Languages
 Additional HTTP Headers
 额外的 HTTP 头
 Default referer URL
-默认的 referer 网址
+缺省的 referer URL
 N# connections
 连接数
 Abandon host if error
@@ -975,11 +975,11 @@ HTTrack：无法保存“%s”的配置文件！
 Proxy type:
 代理类型:
 Proxy protocol. HTTP: standard proxy. HTTP (CONNECT tunnel): sends every request through a CONNECT tunnel, for CONNECT-only proxies like Tor's HTTPTunnelPort. SOCKS5: default port 1080.
-代理协议。HTTP：标准代理。HTTP（CONNECT 隧道）：通过 CONNECT 隧道发送每个请求，用于仅支持 CONNECT 的代理，例如 Tor 的 HTTPTunnelPort。SOCKS5：默认端口 1080。
+代理协议。HTTP：标准代理。HTTP（CONNECT 隧道）：通过 CONNECT 隧道发送每个请求，用于仅支持 CONNECT 的代理，例如 Tor 的 HTTPTunnelPort。SOCKS5：缺省端口 1080。
 Load cookies from file:
 从文件加载 cookies:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
-在抓取前从 Netscape 格式的 cookies.txt 文件预加载 cookies。
+使用 Netscape 格式的 cookies.txt 文件作为 cookies 的存放处。HTTrack 会在抓取前加载该文件，并在结束时写回；但如果其中有任何一行无法加载，则不会写回。
 Pause between files:
 文件间暂停:
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
@@ -1019,11 +1019,11 @@ Once the mirror is finished, rewrite every saved page with its stylesheets, scri
 Largest inlined asset (bytes):
 内嵌资源大小上限（字节）：
 An asset above this size keeps an ordinary link; leave blank for the 10485760-byte default.
-超过此大小的资源会保留普通链接；留空则使用默认的 10485760 字节。
+超过此大小的资源会保留普通链接；留空则使用缺省的 10485760 字节。
 Seed the crawl from the site's sitemap
 从网站的 Sitemap 开始抓取
 Read the site's sitemap (robots.txt Sitemap: lines, then /sitemap.xml) and add every URL it lists as a start URL.
-读取网站的 Sitemap（robots.txt 中的 Sitemap: 行，然后 /sitemap.xml），并将其中列出的每个网址添加为起始网址。
+读取网站的 Sitemap（robots.txt 中的 Sitemap: 行，然后 /sitemap.xml），并将其中列出的每个 URL 添加为起始 URL。
 Sitemap address:
 Sitemap 地址：
 Address of a sitemap to read instead of probing the site; leave blank to probe robots.txt then /sitemap.xml.
@@ -1053,7 +1053,7 @@ Manual
 Max Retry-After(s)
 最长 Retry-After(秒)
 Longest delay to obey when a server sends a Retry-After header. Use 0 to retry without waiting.
-服务器发送 Retry-After 标头时，最长愿意等待的秒数。填 0 表示不等待就重试。
+服务器发送 Retry-After 头时，最长愿意等待的秒数。填 0 表示不等待就重试。
 The rules you set here apply to the mirror now running. Removing a rule lets new links through again, but a link it already refused will not come back in this run.
 在此设置的规则会应用到当前正在运行的镜像。删除规则后，新的链接会再次通过，但已被该规则拒绝的链接在本次镜像中不会再回来。
 This scan rule cannot be used. A rule starts with + or -, then a pattern, and holds one short line.
@@ -1063,15 +1063,15 @@ Theme:
 Classic
 经典
 Accept headers
-Accept 标头
+Accept 头
 The Accept header sent for each kind of link. Automatic sends what the chosen browser sends.
-为每种链接发送的 Accept 标头。“自动”发送所选浏览器发送的值。
+为每种链接发送的 Accept 头。“自动”发送所选浏览器发送的值。
 Automatic
 自动
 Old HTTrack value
 旧版 HTTrack 值
 Default
-默认
+缺省
 Pages
 网页
 Inline frames

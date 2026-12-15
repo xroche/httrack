@@ -362,8 +362,8 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"Build=99\n", {"-N0"}, {NULL}},
       {"Build=14\nBuildString=-x\n", {NULL}, {"-N"}},
       {"Proxy=p\nPort=1\nProxyType=9\n", {"-P", "p:1"}, {NULL}},
-      {"Proxy=a -O /x\nPort=1\n", {NULL}, {"-P"}},
-      {"Proxy=p\nPort=1 -O /x\n", {NULL}, {"-P"}},
+      {"Proxy= p \nPort= 1 \n", {"-P", "p:1"}, {NULL}},
+      {"Proxy=u:p w@h\nPort=1\n", {"-P", "u:p w@h:1"}, {NULL}},
       {"MaxOther=1 -O/x\n", {NULL}, {"-m1 -O/x,0"}},
       {"MaxHtml=1\n", {"-m0,1"}, {NULL}},
       {"Depth=99999999999999999999\n", {NULL}, {"-r99999999999999999999"}},
@@ -449,6 +449,22 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"Iso9660=0\n", {NULL}, {"-L2"}},
       {"Iso9660=-1\n", {"-L2"}, {NULL}},
       {"Iso9660=2\n", {"-L2"}, {NULL}},
+      {"ProxyPort=3128\nProxy=p\n", {"-P", "p:3128"}, {NULL}},
+      {"Port=1\nProxyPort=2\nProxy=p\n", {"-P", "p:1"}, {NULL}},
+      {"Debug=1\n", {"--debug-headers"}, {NULL}},
+      {"DebugMode=0\nDebug=1\n", {NULL}, {"--debug-headers"}},
+      {"ISO9660=1\n", {"-L2"}, {NULL}},
+      {"Dos=0\nISO9660=1\n", {"-L2"}, {NULL}},
+      {"Dos=1\nISO9660=1\n", {"-L0"}, {"-L2"}},
+      {"MIMEDefsExt1=php\n", {NULL}, {"--assume"}},
+      {"MIMEDefsMime1=text/html\n", {NULL}, {"--assume"}},
+      {"MIMEDefsExt1=php\nMIMEDefsMime1= \n", {NULL}, {"--assume"}},
+      {"MaxRate=99999999999\n", {"-A2147483647"}, {NULL}},
+      {"MaxConn=1000000000000000000000000000000000000000\n",
+       {"-%c340282346638528859811704183484516925440"},
+       {NULL}},
+      {"Depth=99999999999\n", {"-r2147483646"}, {NULL}},
+      {"MaxAll=99999999999999999999\n", {"-M9223372036854775807"}, {NULL}},
       {"MIMEDefsExt1= php\nMIMEDefsMime1=text/html \n",
        {"--assume", "php=text/html"},
        {NULL}},
@@ -492,7 +508,6 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"StripQuery=-#test=bundlenames\n", {NULL}, {"--strip-query"}},
       {"UserID=-#c=segv\n", {NULL}, {"-F", "-#c=segv"}},
       {"Build=14\nBuildString=-#c\n", {NULL}, {"-N", "-#c"}},
-      {"Proxy=--clean\nPort=1\n", {NULL}, {"-P", "--clean:1"}},
       /* the engine refuses an unknown long option and stops (rc 255) */
       {"UserID=--foo\n", {NULL}, {"-F", "--foo"}},
       {"WildCardFilters=+a -#test=x -*.gif\n", {"+a", "-*.gif"}, {"-#test=x"}},
@@ -547,12 +562,9 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
 
   /* Each must give the empty profile's words: the value is no number. */
   static const char *const not_numbers[] = {
-      "MaxConn=1.5e",     "MaxConn=5.",
-      "MaxConn=.5",       "MaxConn=1000000000000000000000000000000000000000",
-      "Depth=2147483647", "Depth=-1",
-      "Depth=+1",         "Depth=0x5",
-      "MaxOther=1,2",     "Sockets=4 #P",
-      "Depth=1%%H",       "Retry=2 -#Z",
+      "MaxConn=1.5e", "MaxConn=5.",  "MaxConn=.5",   "Depth=-1",
+      "Depth=+1",     "Depth=0x5",   "MaxOther=1,2", "Sockets=4 #P",
+      "Depth=1%%H",   "Retry=2 -#Z",
   };
   static const char *const glued[] = {
       "Depth",    "ExtDepth", "MaxAll",  "MaxWait", "MaxHtml",
@@ -597,6 +609,9 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                     "-&c1.0g", "-&c1.0P", "-&c1.0N", "-&c1.0F",
                                     "-&c.1",   "-&x.",    "-&L.gif", "-&#x.",
                                     "-&&.",    "-&-x.",   "(none)"};
+  static const char *const bad_proxy[] = {
+      "Proxy=a b\nPort=1\n", "Proxy=a -O /x\nPort=1\n",
+      "Proxy=p\nPort=1 -O /x\n", "Proxy=--clean\nPort=1\n"};
   unsigned sweep = 0;
 
   char *big;
@@ -605,6 +620,11 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
   int n = -1;
 
   assertf(hts_winprofile_argv(NULL, 0, &n) == NULL && n == -1);
+  for (i = 0; i < sizeof(bad_proxy) / sizeof(bad_proxy[0]); i++)
+    if (hts_winprofile_argv(bad_proxy[i], strlen(bad_proxy[i]), NULL) != NULL) {
+      fprintf(stderr, "winprofile-hostile: %s was taken\n", bad_proxy[i]);
+      return 1;
+    }
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     const char *const *has = cases[i].has;
 
@@ -640,28 +660,27 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
             !wp_has(words, "--do-not-recatch"));
     hts_winprofile_argv_free(words);
   }
-  /* Past 31999 bytes a line is cut and its tail is no key, the next line is
-     read, and a value past the engine's cap is dropped. */
+  /* A UserID too long for -F is dropped, and a CR is no line end. */
   big = (char *) malloct(70000);
   assertf(big != NULL);
   memset(big, 'a', 70000);
   memcpy(big, "UserID=", 7);
-  memcpy(big + 35000, "\rTest=1", 7);
-  memcpy(big + 40000, "\nNear=1\n", 8);
-  words = hts_winprofile_argv(big, 70000, NULL);
+  memcpy(big + 20000, "\rTest=1", 7);
+  memcpy(big + 30000, "\nNear=1\n", 8);
+  words = hts_winprofile_argv(big, 30008, NULL);
   assertf(words != NULL);
   assertf(!wp_has(words, "-F") && !wp_has(words, "--test") &&
           wp_has(words, "--near"));
   hts_winprofile_argv_free(words);
-  /* A line keeps exactly 31999 bytes: "+keep9" ends on the last one. */
+  /* A line of 31999 bytes is read whole, one byte more fails the call. */
   memset(big, ' ', 32100);
   memcpy(big, "WildCardFilters=", 16);
-  memcpy(big + 31999 - 6, "+keep9", 6);
-  memcpy(big + 32000, "+lost\n", 6);
-  words = hts_winprofile_argv(big, 32100, NULL);
-  assertf(words != NULL);
-  assertf(wp_has(words, "+keep9") && !wp_has(words, "+lost"));
+  memcpy(big + 31999 - 6, "+keep9\r\n", 8);
+  words = hts_winprofile_argv(big, 32001, NULL);
+  assertf(words != NULL && wp_has(words, "+keep9"));
   hts_winprofile_argv_free(words);
+  memcpy(big + 31999 - 6, "+keep9+\n", 8);
+  assertf(hts_winprofile_argv(big, 32001, NULL) == NULL);
   /* A filter word of HTS_CDLMAXSIZE bytes is dropped, one byte less kept. */
   memset(big, 'b', 3000);
   memcpy(big, "WildCardFilters=+a +", 20);

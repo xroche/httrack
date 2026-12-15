@@ -129,3 +129,6 @@ KeepWwwPrefix		setting	string							KeepWww
 Pause		setting	string							PauseFiles
 ProxyProtocol		setting	string							ProxyType
 Iso9660		read_only	checkbox				none			Dos
+Debug		setting	string							DebugMode
+ProxyPort		setting	string							Port
+ISO9660		read_only	checkbox				none			Dos

@@ -82,22 +82,6 @@ static FILE *st_lines_file(hts_span data) {
   return fp;
 }
 
-/* Print s, control bytes and the backslash escaped. */
-static void st_lines_print(hts_span s) {
-  size_t i;
-
-  for (i = 0; i < s.len; i++) {
-    const unsigned char c = (unsigned char) s.p[i];
-
-    if (c == '\\')
-      printf("\\\\");
-    else if (c < 0x20 || c >= 0x7f)
-      printf("\\x%02x", c);
-    else
-      putchar(c);
-  }
-}
-
 /* readline CAP FLAGS TEXT [cpp|alloc|linput|shared]: every line a caller's
    feof() loop gets, as [line], or "!" for a cut one. alloc keeps CAP bytes and
    shows them. linput ignores FLAGS, shared reads "n" as HTS_LINPUT_SKIP_NUL and
@@ -134,7 +118,7 @@ static int st_readline(httrackp *opt, int argc, char **argv) {
 
       cut = hts_readline_alloc(fp, &sline, (size_t) cap, flags);
       printf("%s[", cut ? "!" : "");
-      st_lines_print(hts_span_at(StringBuff(sline), StringLength(sline)));
+      st_print_escaped(hts_span_at(StringBuff(sline), StringLength(sline)));
       printf("]");
       StringFree(sline);
       continue;
@@ -168,7 +152,7 @@ static int st_readline(httrackp *opt, int argc, char **argv) {
       printf("!");
     } else {
       printf("[");
-      st_lines_print(hts_span_at(line, n));
+      st_print_escaped(hts_span_at(line, n));
       printf("]");
     }
   }
@@ -306,7 +290,7 @@ static void st_diff_fail(struct st_diff_counts *k, const char *why, int r,
   if (++k->failures <= 5) {
     printf("linediff: %s, %s cap %d input [", why, st_reader_names[r],
            (int) cap);
-    st_lines_print(data);
+    st_print_escaped(data);
     printf("]\n");
   }
 }
