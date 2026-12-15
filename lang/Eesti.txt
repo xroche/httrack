@@ -1129,10 +1129,10 @@ Selle aadressi jaoks ei saa sisselogimist salvestada, seega midagi ei salvestatu
 Yes
 Jah
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
-Kopeerimisoperatsioon peatati enne lõppu.\nJuba alla laaditud failid säilitatakse.\nVajadusel vaata logifaili.
+Kopeerimisoperatsioon peatati enne lõppu.\nJuba tiritud failid säilitatakse.\nVajadusel vaata logifaili.
 Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
-Kopeerimisoperatsioon peatati mahu- või ajapiirangu tõttu.\nJuba alla laaditud failid säilitatakse.\nVajadusel vaata logifaili.
+Kopeerimisoperatsioon peatati mahu- või ajapiirangu tõttu.\nJuba tiritud failid säilitatakse.\nVajadusel vaata logifaili.
 The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
-Uuendus ei laadinud midagi uut alla, seega taastati eelmine koopia.\nPõhjust vaata logifailist.
+Uuendus ei tirinud midagi uut, seega taastati eelmine koopia.\nPõhjust vaata logifailist.
 Mirroring operation failed.\nSee log file(s) for the reason.
 Kopeerimisoperatsioon ebaõnnestus.\nPõhjust vaata logifailist.

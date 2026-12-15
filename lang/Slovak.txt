@@ -1131,7 +1131,7 @@ Yes
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
 Kopírovanie bolo zastavené pred koncom.\nUž stiahnuté súbory zostávajú zachované.\nV prípade potreby si pozrite protokoly.
 Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
-Kopírovanie sa zastavilo na limite veľkosti alebo času.\nUž stiahnuté súbory zostávajú zachované.\nV prípade potreby si pozrite protokoly.
+Kopírovanie sa zastavilo po dosiahnutí limitu veľkosti alebo času.\nUž stiahnuté súbory zostávajú zachované.\nV prípade potreby si pozrite protokoly.
 The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
 Aktualizácia nestiahla nič nové, preto bola obnovená predchádzajúca kópia.\nPríčinu nájdete v protokoloch.
 Mirroring operation failed.\nSee log file(s) for the reason.

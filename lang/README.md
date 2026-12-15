@@ -2,7 +2,7 @@
 
 Interface strings live here, one `.txt` file per language. `English.txt` is the reference: every other file maps each English string to its translation.
 
-**Send a translation only into a language you read natively, and never send machine or LLM output.** Nobody here can check it, and a bad string is worse than the English it would replace.
+**A native speaker's translation is preferred.** For a machine translation, use two of the strongest models available, each on its own. Settle every difference between them, and name both models in the pull request. Nobody here can check the result, and a bad string is worse than the English.
 
 ## File format
 
