@@ -3700,14 +3700,19 @@ capture_link(parse_state *const ps, const parse_link *const lk,
             r_sv = url_savename(&afs, &former, heap_at(opt, ptr)->adr,
                                 heap_at(opt, ptr)->fil, opt, sback, cache, hash,
                                 ptr, numero_passe, NULL);
-            if (strcmp(jump_identification_const(last_adr),
-                       jump_identification_const(afs.af.adr)) !=
-                0) { // the address moved, so retest it against the filters
+            const hts_boolean host_moved =
+                strcmp(jump_identification_const(last_adr),
+                       jump_identification_const(afs.af.adr)) != 0;
+
+            /* A redirect followed while naming may land on a refused URL. */
+            if (host_moved || former.adr[0] != '\0') {
               if (ptr > 0 && afs.af.adr[0] != '\0') { // check the filters
                 hts_log_print(opt, LOG_DEBUG,
                               "wizard moved link retest at %s%s..",
                               adr_nologin(opt, afs.af.adr), afs.af.fil);
-                forbidden_url = hts_acceptlink(
+                /* the probe already reported a refused redirect target */
+                forbidden_url = (former.adr[0] != '\0' ? hts_acceptlink_quiet
+                                                       : hts_acceptlink)(
                     opt, ptr, afs.af.adr, afs.af.fil, ps->tag.intag_name,
                     ps->tag.intag_name ? tag_attr_start : NULL,
                     ps->script.css_file, &set_prio_to, &just_test_it);
@@ -3715,7 +3720,9 @@ capture_link(parse_state *const ps, const parse_link *const lk,
                               "result for wizard moved link retest: %d",
                               forbidden_url);
               }
-              meme_adresse = 0; // on a changé
+            }
+            if (host_moved) { // a same-host redirect keeps its chain root
+              meme_adresse = 0;
             }
           } else {
             strcpybuff(afs.save, ""); // dummy
