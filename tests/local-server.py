@@ -3444,6 +3444,8 @@ class Handler(SimpleHTTPRequestHandler):
         "tolocal2.php": (302, "http://localhost:{port}/nobots/probed.php"),
         "tonobots.php": (302, "/nobots/same.php"),
         "toblocked.php": (302, "/blocked/f.php"),
+        # Another server, named by HOPS_AWAY_PORT (test 2830).
+        "away.php": (302, "http://127.0.0.1:{away}/secret/x.html"),
     }
 
     def route_hops(self):
@@ -3451,7 +3453,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_response(code)
         port = self.server.server_address[1]
         self.send_header(
-            "Location", location.format(host=self.headers["Host"], port=port)
+            "Location",
+            location.format(
+                host=self.headers["Host"],
+                port=port,
+                away=os.environ.get("HOPS_AWAY_PORT", ""),
+            ),
         )
         self.send_header("Content-Length", "0")
         self.end_headers()
@@ -5730,6 +5737,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/hops/tolocal2.php": route_hops,
         "/hops/tonobots.php": route_hops,
         "/hops/toblocked.php": route_hops,
+        "/hops/away.php": route_hops,
         "/hops/turn.html": route_hops_turn,
         "/hops/heavy": route_hops_heavy,
         "/cssparen/index.html": route_cssparen_index,

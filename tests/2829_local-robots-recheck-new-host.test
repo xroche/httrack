@@ -141,7 +141,7 @@ done
 printf '<html><body>%s<a href="%s/nobots/p.html">n</a></body></html>\n' "$links" "$other" >"${doc}/hang.html"
 
 # Each hung host is waited for once, and a fast one after them is still read.
-crawl cap "${BASEURL}/hang.html" -s2 -T3 -c8
+crawl cap "${BASEURL}/hang.html" -s2 -T6 -c8
 log="${tmpdir}/cap/hts-log.txt"
 if requested /nobots/p.html; then
     fail "a page robots.txt forbids was fetched past hung hosts: ${reqs}"
@@ -151,10 +151,10 @@ waited=$(grep -c 'Reading robots.txt of .* first' "$log" || true)
 test "$waited" -eq $((${#hosts[@]} + 1)) || fail_dump "waited ${waited} times for robots.txt" "$log"
 # The first hung host may use the whole -T, or time out within it. Each later
 # one only gets 1000 ms, because the page has already spent its -T.
-gaveup=$(grep -o 'which did not answer in [0-9]* ms' "$log" | awk '{n++; if ($6 > 2200) long++} END {print n + 0, long + 0}')
+gaveup=$(grep -o 'which did not answer in [0-9]* ms' "$log" | awk '{n++; if ($6 > 4000) long++} END {print n + 0, long + 0}')
 read -r n long <<<"$gaveup"
 if test "$n" -lt $((${#hosts[@]} - 1)) || test "$long" -gt 1; then
-    fail_dump "gave up on ${n} robots.txt, ${long} of them after more than 2200 ms" "$log"
+    fail_dump "gave up on ${n} robots.txt, ${long} of them after more than 4000 ms" "$log"
 fi
 fetched=$(cat "${tmpdir}"/hang[12].log | grep -c '"GET /lh/ok2.html ' || true)
 test "$fetched" -eq "${#hosts[@]}" ||

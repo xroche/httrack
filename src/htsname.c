@@ -1209,7 +1209,9 @@ static int url_savename_try(lien_adrfilsave *const afs,
                                                    NULL) == 1 ||
                                     hts_robots_refuse_unread(
                                         opt, sback, cache, ptr, numero_passe,
-                                        moved.adr, moved.fil)) { /* forbidden */
+                                        moved.adr, moved.fil) ||
+                                    hts_run_is_ending(opt)) {
+                                  /* forbidden, or the run is stopping */
                                   has_been_moved = 1;
                                   refused_hop = HTS_TRUE;
                                   back_maydelete(opt, cache, sback, b); // ok

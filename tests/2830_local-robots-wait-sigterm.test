@@ -17,35 +17,50 @@ cleanup_push kill_crawl
 doc="${tmpdir}/doc"
 mkdir -p "$doc"
 hang="${tmpdir}/hang.log"
-local_server_start --env "HANG_ROBOTS_LOG=${hang}" --log "${tmpdir}/hang-srv.log" --root "$doc"
+hangsrv="${tmpdir}/hang-srv.log"
+local_server_start --env "HANG_ROBOTS_LOG=${hang}" --env LOCAL_SERVER_VERBOSE=1 \
+    --log "$hangsrv" --root "$doc"
+hangport=$SRV_PORT
 printf '<html><body><a href="http://127.0.0.1:%s/p.html">p</a></body></html>\n' \
-    "$SRV_PORT" >"${doc}/index.html"
+    "$hangport" >"${doc}/index.html"
 printf '<html><body>p</body></html>\n' >"${doc}/p.html"
-local_server_start --root "$doc"
+printf '<html><body><a href="/hops/away.php">h</a></body></html>\n' >"${doc}/hop.html"
+local_server_start --env "HOPS_AWAY_PORT=${hangport}" --root "$doc"
 
-# stop_during_wait SIGNAL fails unless SIGNAL ends the robots.txt wait at once.
+# stop_during_wait SIGNAL [PAGE [ARGS...]]: SIGNAL must end the robots.txt wait at once.
 stop_during_wait() {
+    local sig=$1 page=${2:-index.html}
+    shift
+    test $# -eq 0 || shift
     : >"$hang"
-    httrack "${BASEURL}/index.html" -O "${tmpdir}/out-$1" --quiet -e -s2 -T15 \
-        --max-time=60 >"${tmpdir}/log-$1" 2>&1 &
+    httrack "${BASEURL}/${page}" -O "${tmpdir}/out-${sig}${page}" --quiet -e -s2 -T15 \
+        --max-time=60 "$@" >"${tmpdir}/log-$sig" 2>&1 &
     crawlpid=$!
     wait_until_still_running "test -s '$hang'" \
         "the crawl never asked for the new host's robots.txt" "$crawlpid"
     # Control: without a signal, the wait outlives the bound asserted below.
     sleep 5
     kill -0 "$crawlpid" 2>/dev/null ||
-        fail "the crawl ended without waiting: $(<"${tmpdir}/log-$1")"
+        fail "the crawl ended without waiting: $(<"${tmpdir}/log-$sig")"
     started=$SECONDS
-    kill "-$1" "$crawlpid"
+    kill "-$sig" "$crawlpid"
     rc=0
     wait_bounded "$crawlpid" 30 || rc=$?
     crawlpid=
-    test "$rc" -ne 124 || fail "the crawl outlived SIG$1 by 30s"
+    test "$rc" -ne 124 || fail "the crawl outlived SIG$sig by 30s"
     took=$((SECONDS - started))
-    test "$took" -le 5 || fail "the crawl took ${took}s to exit after SIG$1"
-    ok "SIG$1 ended the robots.txt wait in ${took}s"
+    test "$took" -le 5 || fail "the crawl took ${took}s to exit after SIG$sig"
+    ok "SIG$sig ended the robots.txt wait in ${took}s"
 }
 
 stop_during_wait TERM
 # ^C lets transfers in flight finish, so the robots.txt one must not be.
 stop_during_wait INT
+
+# A redirect hop that waits for the target's robots.txt must not probe it on TERM.
+stop_during_wait TERM hop.html -%N0
+sleep 1
+if command grep -q ' /secret/x.html' "$hangsrv"; then
+    fail "a stopping crawl probed the redirect target: $(<"$hangsrv")"
+fi
+ok "TERM during a redirect's robots.txt wait sent no request for the target"
