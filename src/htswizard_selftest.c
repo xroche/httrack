@@ -496,6 +496,15 @@ static int st_wizardreply(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* Prints the -l verdict for hosts <a> <b>: 1 same TLD, 0 not, -1 unknown. */
+static int st_wizardtld(httrackp *opt, int argc, char **argv) {
+  (void) opt;
+  if (argc != 2)
+    return 1;
+  printf("%d\n", hts_travel_same_tld(argv[0], argv[1]));
+  return 0;
+}
+
 /* Asserts the prompt asked about (adr, fil) is `expect`. */
 static void asks(const char *adr, const char *fil, const char *expect,
                  int line) {
@@ -783,6 +792,7 @@ const struct selftest_entry selftests_wizard[] = {
      st_wizardprompt},
     {"wizardreply", "[<text>]", "answer code of a wizard reply",
      st_wizardreply},
+    {"wizardtld", "<a> <b>", "-l verdict on two hosts", st_wizardtld},
     {"wizardinsert", "[<adr> <fil> [answer...] [@ filter...]]",
      "where a wizard answer lands in the filter array", st_wizardinsert},
     {"wizardnonhtml", "<getmode> <near> <adr> <fil>",

@@ -6078,6 +6078,7 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   StringCopy(opt->control_file, "");
   opt->control_idle = HTS_CONTROL_IDLE_DEFAULT;
   opt->control_state = NULL;
+  StringCopy(opt->control_hosts, "");
   opt->single_file = HTS_FALSE;
   opt->single_file_max_size = SINGLEFILE_DEFAULT_MAX_SIZE;
   opt->singlefile_state = NULL;
@@ -6312,6 +6313,7 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
     StringFree(opt->host_alias);
     StringFree(opt->sandbox_read);
     StringFree(opt->control_file);
+    StringFree(opt->control_hosts);
     StringFree(opt->cookies_file);
     StringFree(opt->why_url);
     StringFree(opt->warc_file);

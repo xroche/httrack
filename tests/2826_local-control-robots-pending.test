@@ -1,0 +1,204 @@
+#!/bin/bash
+#
+# --control: add_url waits for its host's robots.txt. Before that file is read,
+# an add is answered robots_pending and queues it. Sent again once it is read,
+# the add is judged against its rules:
+# - the start host, paused at start,
+# - a second host of --control-hosts, which no link reached,
+# - a host whose robots.txt answers 404, which then sets no rules.
+# The disallowed path is never requested.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_control.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    set +e
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "$root"
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$root"
+require_httrack
+# The slow /statperiod/ pages keep the crawl running after robots.txt is read.
+{
+    printf '<a href="p.html">p</a>\n'
+    for i in 0 1 2 3; do
+        printf '<a href="statperiod/p%d.html">s</a>\n' "$i"
+    done
+} >"${root}/index.html"
+# The slow links keep the crawl running until the pause after p.html lands.
+{
+    printf '<a href="p.html">p</a>\n'
+    for i in 8 9; do
+        printf '<a href="statperiod/p%d.html">s</a>\n' "$i"
+    done
+} >"${root}/short.html"
+for i in 4 5 6 7; do
+    printf '<a href="statperiod/p%d.html">s</a>\n' "$i"
+done >"${root}/more.html"
+for f in p new; do
+    printf '%s\n' "$f" >"${root}/${f}.html"
+done
+requested() { count_matching_lines "\"GET /$1 " "$SRV_LOG"; }
+
+# add_until ID URLS STATUS: send add_url ID with URLS until its first URL is no
+# longer robots_pending, and check that it is then STATUS.
+add_until() {
+    local id=$1 urls=$2 want=$3 n
+    for n in $(seq 1 100); do
+        control_send "$ctl" "{\"v\":1,\"id\":\"${id}${n}\",\"cmd\":\"add_url\",\"urls\":[${urls}]}"
+        control_await_applied "\"${id}${n}\""
+        case $CONTROL_APPLIED in
+        *'"status":"robots_pending"'*) sleep 0.1 ;;
+        *) break ;;
+        esac
+    done
+    assert_match "\"result\":\\[\\{\"url\":\"[^\"]*\",\"status\":\"${want}\"" \
+        "$CONTROL_APPLIED" "${id} once robots.txt is read"
+}
+
+# finish: let the crawl end, and check its exit status.
+finish() {
+    local rc=0
+    wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+    crawlpid=
+    test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
+}
+
+# taken_p OUT: wait until p.html, queued after the start host's robots.txt, is taken.
+taken_p() {
+    wait_until_still_running "grep -q '/p.html\"' '$1/hts-manifest.jsonl' 2>/dev/null" \
+        "p.html never taken" "$crawlpid"
+}
+
+# With this User-Agent, the server's robots.txt disallows /sitemap.xml.
+ua='Mozilla/5.0 denysitemap'
+
+# The start host, paused at start: its robots.txt is queued, not read.
+: >"$SRV_LOG"
+ctl="${tmpdir}/start.jsonl"
+out="${tmpdir}/start"
+control_start "$out" "$ctl" -c1 -%N1 -s2 -F "$ua" \
+    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
+urls="\"${BASEURL}/sitemap.xml\",\"${BASEURL}/new.html\""
+control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[${urls}]}"
+control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+control_await_applied '"a"'
+assert_match 'sitemap.xml","status":"robots_pending"\},\{"url":"[^"]*/new.html","status":"robots_pending"' \
+    "$CONTROL_APPLIED" "add before robots.txt"
+add_until b "$urls" robots
+assert_match 'new.html","status":"added"' "$CONTROL_APPLIED" "allowed add"
+finish
+test "$(requested sitemap.xml)" = 0 || fail "a disallowed add was fetched"
+test "$(requested new.html)" = 1 || fail "the allowed add was not fetched"
+
+# A second host, which no link reached: the add queues its robots.txt.
+: >"$SRV_LOG"
+ctl="${tmpdir}/second.jsonl"
+out="${tmpdir}/second"
+control_start "$out" "$ctl" -c1 -%N1 -s2 -F "$ua" \
+    --control-hosts "127.0.0.1:${SRV_PORT},localhost:${SRV_PORT}" \
+    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/short.html"
+control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+# shellcheck disable=SC2016 # $(requested ...) is evaluated at each poll
+wait_until_still_running 'test "$(requested p.html)" = 1' \
+    "the crawl never resumed" "$crawlpid"
+control_send "$ctl" '{"v":1,"id":"p","cmd":"pause"}'
+control_await '"p"'
+test "$(requested robots.txt)" = 1 || fail "robots.txt requests: $(<"$SRV_LOG")"
+# The slow pages on the start host, whose robots.txt is read, keep it running.
+urls="\"http://localhost:${SRV_PORT}/sitemap.xml\""
+slow="${urls},\"${BASEURL}/statperiod/p0.html\",\"${BASEURL}/statperiod/p1.html\""
+control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[${slow}]}"
+control_await_applied '"a"'
+assert_match 'sitemap.xml","status":"robots_pending"\},\{"url":"[^"]*p0.html","status":"added"' \
+    "$CONTROL_APPLIED" "add on a second host"
+control_send "$ctl" '{"v":1,"id":"r2","cmd":"resume"}'
+add_until b "$urls" robots
+finish
+test "$(requested robots.txt)" = 2 || fail "localhost's robots.txt was not requested"
+test "$(requested sitemap.xml)" = 0 || fail "a disallowed add was fetched"
+
+# A robots.txt that answers 404 sets no rules, so the add goes in.
+: >"$SRV_LOG"
+ctl="${tmpdir}/missing.jsonl"
+out="${tmpdir}/missing"
+control_start "$out" "$ctl" -c1 -%N1 -s2 -F 'Mozilla/5.0 errorrobots' \
+    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
+control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${BASEURL}/new.html\"]}"
+control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+control_await_applied '"a"'
+assert_match 'new.html","status":"robots_pending"' "$CONTROL_APPLIED" "add before a 404"
+add_until b "\"${BASEURL}/new.html\"" added
+finish
+test "$(requested new.html)" = 1 || fail "the add after a 404 robots.txt was not fetched"
+
+# An add redirects, in one hop or two, to a host whose robots.txt is unread.
+for src in tolocalmap tolocalmap2; do
+    : >"$SRV_LOG"
+    ctl="${tmpdir}/${src}.jsonl"
+    out="${tmpdir}/${src}"
+    control_start "$out" "$ctl" -c1 -%N1 -s2 -F "$ua" --manifest \
+        --control-hosts "127.0.0.1:${SRV_PORT},localhost:${SRV_PORT}" \
+        --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
+    control_send "$ctl" '{"v":1,"id":"f","cmd":"setfilters","rules":["+*"]}'
+    control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+    taken_p "$out"
+    urls="\"${BASEURL}/hops/${src}\""
+    # The slow links of more.html outlast localhost's robots.txt.
+    slow="${urls},\"${BASEURL}/more.html\""
+    control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[${slow}]}"
+    control_await_applied '"a"'
+    assert_match "${src}\",\"status\":\"robots_pending\"" "$CONTROL_APPLIED" \
+        "${src}: add before robots.txt"
+    add_until b "$urls" robots
+    finish
+    test "$(requested "hops/${src}")" = 1 || fail "${src} was not requested once"
+    test "$(requested robots.txt)" = 2 || fail "${src}: localhost's robots.txt was not requested"
+    test "$(requested sitemap.xml/x)" = 0 || fail "${src}: the redirect was followed: $(<"$SRV_LOG")"
+done
+
+# An add outside the envelope is refused before its robots.txt is queued.
+: >"$SRV_LOG"
+ctl="${tmpdir}/outside.jsonl"
+out="${tmpdir}/outside"
+control_start "$out" "$ctl" -c1 -%N1 -s2 -F "$ua" \
+    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
+control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+# shellcheck disable=SC2016 # $(requested ...) is evaluated at each poll
+wait_until_still_running 'test "$(requested p.html)" = 1' \
+    "the crawl never resumed" "$crawlpid"
+control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"http://localhost:${SRV_PORT}/new.html\"]}"
+control_await_applied '"a"'
+assert_match 'new.html","status":"envelope"' "$CONTROL_APPLIED" "add off the envelope"
+finish
+test "$(requested robots.txt)" = 1 || fail "robots.txt requests: $(<"$SRV_LOG")"
+
+# A robots.txt that answers 503, redirects or never answers leaves its host
+# unread, so the add stays pending.
+for mode in robots503 robots302 robotshang; do
+    : >"$SRV_LOG"
+    ctl="${tmpdir}/${mode}.jsonl"
+    out="${tmpdir}/${mode}"
+    control_start "$out" "$ctl" -c1 -%N1 -s2 -T2 -R0 --manifest \
+        -F "Mozilla/5.0 ${mode}" --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
+    urls="\"${BASEURL}/new.html\""
+    control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[${urls}]}"
+    control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+    control_await_applied '"a"'
+    assert_match 'new.html","status":"robots_pending"' "$CONTROL_APPLIED" "${mode}: first add"
+    taken_p "$out"
+    control_send "$ctl" "{\"v\":1,\"id\":\"b\",\"cmd\":\"add_url\",\"urls\":[${urls}]}"
+    control_await_applied '"b"'
+    assert_match 'new.html","status":"robots_pending"' "$CONTROL_APPLIED" "${mode}: add after robots.txt"
+    finish
+    test "$(requested new.html)" = 0 || fail "${mode}: the add was fetched"
+done
+ok "add_url waits for robots.txt, and is then judged by it"

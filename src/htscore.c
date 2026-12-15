@@ -390,6 +390,32 @@ hts_boolean hts_record_link(httrackp *opt, const char *address,
   return success;
 }
 
+hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr, int ptr,
+                                  int numero_passe) {
+  robots_wizard *const robots = (robots_wizard *) opt->robotsptr;
+
+  /* a known host has its robots.txt queued already */
+  if (checkrobots(robots, adr, "") == -1)
+    return HTS_TRUE;
+  robots_claim(opt, robots, adr);
+  if (checkrobots(robots, adr, "") != -1) {
+    hts_log_print(opt, LOG_ERROR, "Unexpected robots.txt error at %d",
+                  __LINE__);
+    return HTS_TRUE;
+  }
+  if (!hts_record_link(opt, adr, "/robots.txt", "", "", "", NULL))
+    return HTS_FALSE;
+  heap_top(opt)->testmode = 0;
+  heap_top(opt)->premier = heap_top_index(opt);
+  heap_top(opt)->precedent = ptr;
+  heap_top(opt)->depth = 0;
+  heap_top(opt)->pass2 = hts_max_int(0, numero_passe);
+  heap_top(opt)->retry = 0;
+  hts_log_print(opt, LOG_DEBUG, "robots.txt added at %s",
+                adr_nologin(opt, adr));
+  return HTS_TRUE;
+}
+
 void hts_link_set_self_parented(httrackp *opt, int depth, int pass2) {
   lien_url *const link = heap_top(opt);
 
@@ -1458,9 +1484,21 @@ static void mirror_robots_txt(httrackp *opt, int ptr, robots_wizard *robots,
                     adr_nologin(opt, heap_adr(opt, ptr)), infobuff);
     }
   }
+  if (HTTP_IS_OK(r->statuscode))
+    robots_mark_loaded(opt, robots, heap_adr(opt, ptr));
   /* robots_parse ran, so this body's rules gate the sitemap fetch.
      A failed probe still falls back to the well-known location. */
   hts_sitemap_robots(opt, heap_adr(opt, ptr), sitemaps);
+}
+
+/* A 4xx robots.txt sets no rules (RFC 9309), so the host's rules are known. */
+static void mirror_robots_answered(httrackp *opt, int ptr,
+                                   robots_wizard *robots, const htsblk *r) {
+  if (ptr < opt->lien_tot && heap_at(opt, ptr) != NULL &&
+      strnotempty(heap_sav(opt, ptr)) == 0 &&
+      strcmp(heap_fil(opt, ptr), "/robots.txt") == 0 && r->statuscode >= 400 &&
+      r->statuscode < 500)
+    robots_mark_loaded(opt, robots, heap_adr(opt, ptr));
 }
 
 /* Write a readme beside an HTML page stored without being scanned. */
@@ -2056,6 +2094,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   /* Before the first XH_extuninit, whose checkrobots_free() frees these. */
   robots.adr = NULL; // list head, holds no rules
   robots.token = NULL;
+  robots.loaded = HTS_FALSE;
   robots.next = NULL;
   opt->robotsptr = &robots;
   /* The first XH_extuninit may run before hash_init(), and frees it. */
@@ -2243,7 +2282,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   }
   mirror_run_begin(opt);
   run_begun = HTS_TRUE;
-  if (!hts_control_start(opt)) {
+  if (!hts_control_start(opt, primary)) {
     retcode = -1;
     goto cleanup;
   }
@@ -2498,6 +2537,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     hts_manifest_record(opt, ptr, &r, &end, cancelled);
 
   jump_if_done:
+    mirror_robots_answered(opt, ptr, &robots, &r);
     // libérer les liens
     if (r.adr) {
       freet(r.adr);
@@ -2645,6 +2685,8 @@ cleanup:
                                .rollback = rollback,
                                .completed = completed,
                                .lost = lost};
+  /* before the summary closes hts-events.jsonl */
+  hts_control_drain(opt);
   mirror_run_end(opt, run_begun, &run_end);
   /* after the run record, which --events gates, since it turns that back off */
   hts_control_end(opt);
@@ -2864,12 +2906,13 @@ static hts_boolean queued_link_refused_(httrackp *opt, int lpos, int *rule) {
                            link->adr, link->fil, rule) == -1;
 }
 
-/* Insert rule at the end of the user's rules. */
-static hts_boolean filters_append_user_(httrackp *opt, const char *rule) {
+/* Insert rule at the end of the layer [first, first + *count). */
+static hts_boolean filters_append_layer_(httrackp *opt, int first, int *count,
+                                         const char *rule) {
   filters_make_room(opt, 1);
-  if (!filters_insert(opt, opt->wizard_filters + opt->user_filters, rule))
+  if (!filters_insert(opt, first + *count, rule))
     return HTS_FALSE;
-  opt->user_filters++;
+  (*count)++;
   return HTS_TRUE;
 }
 
@@ -2904,14 +2947,14 @@ static hts_boolean live_cancel_link_(httrackp *opt, struct_back *sback, int i) {
   return HTS_TRUE;
 }
 
-/* Is rule index r one this change brought in? A rule of a set that the old
-   user rules already held is not, so resending it drops nothing. */
+/* Is rule r new in this change? A rule the old layer already held is not, so
+   resending it drops no link. */
 static hts_boolean live_rule_is_new_(httrackp *opt, int r, int first_new,
-                                     int first_add, char **old) {
+                                     int end, int first_add, char **old) {
   const char *const rule = (*opt->filters.filters)[r];
   size_t k;
 
-  if (r < first_new || r >= opt->wizard_filters + opt->user_filters)
+  if (r < first_new || r >= end)
     return HTS_FALSE;
   if (r >= first_add)
     return HTS_TRUE;
@@ -2923,22 +2966,19 @@ static hts_boolean live_rule_is_new_(httrackp *opt, int r, int first_new,
   return old != NULL;
 }
 
-void hts_apply_live_filters(httrackp *opt, struct_back *sback, int ptr) {
-  char **set, **rules, **old = NULL;
+/* Replace the layer [first, first + *count) with set when not NULL, append
+   adds, then drop the queued links after ptr that the change makes refused.
+   Takes set and adds. */
+static hts_live_counts live_change_(httrackp *opt, struct_back *sback, int ptr,
+                                    int first, int *count, char **set,
+                                    char **adds) {
+  char **old = NULL;
   hts_boolean *was_refused = NULL;
   const int queued = opt->lien_tot - (ptr + 1);
-  int added = 0, dropped = 0, first_new, first_add, i;
+  hts_live_counts counts = {0, 0, 0};
+  int first_new, first_add, i;
   size_t k;
 
-  /* take both under one lock, so a set lands before later adds */
-  hts_mutexlock(&opt->state.lock);
-  set = opt->live_filters_set;
-  opt->live_filters_set = NULL;
-  rules = opt->live_filters;
-  opt->live_filters = NULL;
-  hts_mutexrelease(&opt->state.lock);
-  if (set == NULL && rules == NULL)
-    return;
   /* A start URL, added URL or +mime: accept may sit queued though the rules
      refuse it. Only a new rule may drop it. ptr is being fetched or parsed. */
   if (queued > 0) {
@@ -2948,52 +2988,83 @@ void hts_apply_live_filters(httrackp *opt, struct_back *sback, int ptr) {
     for (i = 0; was_refused != NULL && i < queued; i++)
       was_refused[i] = queued_link_refused_(opt, ptr + 1 + i, NULL);
   }
-  /* the rules this change inserts end the user's rules */
-  first_new = opt->wizard_filters + (set != NULL ? 0 : opt->user_filters);
+  /* the rules this change inserts end the layer */
+  first_new = first + (set != NULL ? 0 : *count);
   if (set != NULL) {
-    /* old user rules tell a resent rule from a new one */
-    old = (char **) calloct(opt->user_filters + 1, sizeof(char *));
-    for (i = 0; old != NULL && i < opt->user_filters; i++) {
-      old[i] = strdupt((*opt->filters.filters)[opt->wizard_filters + i]);
+    /* old rules tell a resent rule from a new one */
+    old = (char **) calloct(*count + 1, sizeof(char *));
+    for (i = 0; old != NULL && i < *count; i++) {
+      old[i] = strdupt((*opt->filters.filters)[first + i]);
       if (old[i] == NULL) {
         hts_addurl_free(old); /* NULL-terminated, as calloct zeroed it */
         old = NULL;
       }
     }
-    filters_remove(opt, opt->wizard_filters, opt->user_filters);
-    opt->user_filters = 0;
+    filters_remove(opt, first, *count);
+    *count = 0;
     for (k = 0; set[k] != NULL; k++)
-      filters_append_user_(opt, set[k]);
+      if (filters_append_layer_(opt, first, count, set[k]))
+        counts.set++;
   }
-  first_add = opt->wizard_filters + opt->user_filters;
-  for (k = 0; rules != NULL && rules[k] != NULL; k++) {
-    if (filters_append_user_(opt, rules[k])) {
-      hts_log_print(opt, LOG_NOTICE, "Scan rule added by user: %s", rules[k]);
-      added++;
+  first_add = first + *count;
+  for (k = 0; adds != NULL && adds[k] != NULL; k++) {
+    if (filters_append_layer_(opt, first, count, adds[k])) {
+      hts_log_print(opt, LOG_NOTICE, "Scan rule added by user: %s", adds[k]);
+      counts.added++;
     }
   }
   hts_addurl_free(set); /* frees any NULL-terminated string list */
-  hts_addurl_free(rules);
+  hts_addurl_free(adds);
   for (i = 0; was_refused != NULL && i < queued; i++) {
     int rule = 0;
 
     if (queued_link_refused_(opt, ptr + 1 + i, &rule) &&
         (!was_refused[i] ||
-         live_rule_is_new_(opt, rule, first_new, first_add, old)) &&
+         live_rule_is_new_(opt, rule, first_new, first + *count, first_add,
+                           old)) &&
         live_cancel_link_(opt, sback, ptr + 1 + i))
-      dropped++;
+      counts.dropped++;
   }
   freet(was_refused);
   hts_addurl_free(old);
+  return counts;
+}
+
+hts_live_counts hts_apply_live_filters(httrackp *opt, struct_back *sback,
+                                       int ptr) {
+  char **set, **rules;
+  hts_live_counts counts;
+
+  /* take both under one lock, so a set lands before later adds */
+  hts_mutexlock(&opt->state.lock);
+  set = opt->live_filters_set;
+  opt->live_filters_set = NULL;
+  rules = opt->live_filters;
+  opt->live_filters = NULL;
+  hts_mutexrelease(&opt->state.lock);
+  if (set == NULL && rules == NULL) {
+    const hts_live_counts none = {0, 0, 0};
+
+    return none;
+  }
+  counts = live_change_(opt, sback, ptr, opt->wizard_filters,
+                        &opt->user_filters, set, rules);
   if (set != NULL)
     hts_log_print(opt, LOG_NOTICE,
                   "%d scan rule(s) set and %d added by user, %d queued link(s) "
                   "dropped",
-                  opt->user_filters - added, added, dropped);
+                  counts.set, counts.added, counts.dropped);
   else
     hts_log_print(opt, LOG_NOTICE,
                   "%d scan rule(s) added by user, %d queued link(s) dropped",
-                  added, dropped);
+                  counts.added, counts.dropped);
+  return counts;
+}
+
+hts_live_counts hts_set_control_filters(httrackp *opt, struct_back *sback,
+                                        int ptr, int *count, char **rules) {
+  return live_change_(opt, sback, ptr, opt->wizard_filters + opt->user_filters,
+                      count, rules, NULL);
 }
 
 void filters_bind(httrackp *opt, char ***ptrfilters, int *filptr) {
@@ -3690,6 +3761,8 @@ hts_boolean hts_wait_available_socket(struct_back *sback, httrackp *opt,
     /* time limit (-E) exceeded, or an exit: stop waiting for a socket (#481) */
     if (!back_checkmirror(opt) || hts_is_exiting(opt))
       break;
+    /* a paused crawl parks here in a type probe, so --control rules apply */
+    hts_control_apply(opt, sback, ptr, NULL, NULL);
     if (!hts_loop_tick(sback, opt, -1, ptr)) {
       opt->state._hts_in_html_parsing = prev;
       return HTS_FALSE;
@@ -4146,8 +4219,7 @@ static hts_boolean filter_rule_normalize_(const char *rule, char *norm) {
   return filter_rule_decode_(rule, hts_buf_at(norm, HTS_FILTER_MAXLEN + 1));
 }
 
-/* Returns a normalized copy, or NULL if refused or out of memory. */
-static char *filter_rule_dup_(const char *rule) {
+char *hts_filter_rule_copy(const char *rule) {
   char BIGSTK norm[HTS_FILTER_MAXLEN + 1];
 
   return filter_rule_normalize_(rule, norm) ? strdupt(norm) : NULL;
@@ -4181,7 +4253,7 @@ HTSEXT_API hts_boolean hts_setfilters(httrackp *opt, const char *const *rules) {
   if ((copy = (char **) calloct(n + 1, sizeof(char *))) == NULL)
     return HTS_FALSE;
   for (i = 0; i < n; i++) {
-    if ((copy[i] = filter_rule_dup_(rules[i])) == NULL) {
+    if ((copy[i] = hts_filter_rule_copy(rules[i])) == NULL) {
       hts_addurl_free(copy);
       return HTS_FALSE;
     }
@@ -4203,7 +4275,7 @@ HTSEXT_API hts_boolean hts_addfilter(httrackp *opt, const char *rule) {
   char **list;
   size_t n = 0;
 
-  if (opt == NULL || (copy = filter_rule_dup_(rule)) == NULL)
+  if (opt == NULL || (copy = hts_filter_rule_copy(rule)) == NULL)
     return HTS_FALSE;
   hts_mutexlock(&opt->state.lock);
   while (opt->live_filters != NULL && opt->live_filters[n] != NULL)

@@ -33,6 +33,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htscore.h"
 #include "htswizard.h"
+#include "htscontrol.h"
 #include "htschanges.h"
 #include "htsevents.h"
 
@@ -135,6 +136,24 @@ static int acceptlink_report(httrackp *opt, int ptr, const char *adr,
       forbidden_url = test_url;
       if (set_prio_to)
         *set_prio_to = prev_prio;
+    }
+  }
+
+  /* Run last: no rule, mode or callback may widen the --control envelope. */
+  if (forbidden_url != 1) {
+    const hts_link_origin origin = hts_control_origin(opt, ptr);
+    const hts_envelope env = hts_control_envelope(opt, origin, adr, fil);
+
+    if (env != HTS_ENVELOPE_IN) {
+      forbidden_url = 1;
+      upper_refused = 0;
+      why = env == HTS_ENVELOPE_ROBOTS ? HTS_REFUSAL_ROBOTS
+                                       : HTS_REFUSAL_ENVELOPE;
+      rule[0] = '\0';
+      hts_log_print(opt, LOG_DEBUG, "(control) outside the envelope: %s%s",
+                    adr_nologin(opt, adr), fil);
+    } else if (origin == HTS_ORIGIN_START) {
+      hts_control_start_host(opt, adr);
     }
   }
 
@@ -499,10 +518,25 @@ static const char *travel_last_two_labels(const char *host) {
   return NULL;
 }
 
-/* 1 when a and b share a domain for -d, 0 when they do not, -1 when one of
-   them has no domain. A host without a registrable domain (an address, a
-   public suffix) compares its last two labels. */
-static int travel_same_domain(const char *a, const char *b) {
+/* The offset of the last '.' of host, or 0 when it has none past its first
+   byte. */
+static size_t travel_tld_offset(const char *host) {
+  size_t i = hts_lastcharoffset(host);
+
+  while (i > 0 && host[i] != '.')
+    i--;
+  return i;
+}
+
+int hts_travel_same_tld(const char *a, const char *b) {
+  const size_t i = travel_tld_offset(a), j = travel_tld_offset(b);
+
+  if (i == 0 || j == 0)
+    return -1;
+  return hts_streq_ci(a + i, b + j) ? 1 : 0;
+}
+
+int hts_travel_same_domain(const char *a, const char *b) {
   char ha[HTS_URLMAXSIZE], hb[HTS_URLMAXSIZE];
   char ra[HTS_URLMAXSIZE], rb[HTS_URLMAXSIZE];
   const char *la, *lb;
@@ -593,8 +627,8 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
     }
   }
 
-  /* Niveau 1: ne pas parser suivant! */
-  if (ptr > 0) {
+  /* A --control add is a new root, so the depth of ptr does not limit it. */
+  if (ptr > 0 && !hts_control_in_add(opt)) {
     if ((heap_at(opt, ptr)->depth <= 0) ||
         (heap_at(opt, ptr)->depth <= 1 && !embedded_triggered)) {
       forbidden_url = 1;        // interdire récupération du lien
@@ -736,7 +770,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
       }
       break;                    // interdicton de sortir au dela de l'adresse
     case HTS_TRAVEL_SAME_DOMAIN: {
-      const int same = travel_same_domain(adr, heap_adr(opt, ptr));
+      const int same = hts_travel_same_domain(adr, heap_adr(opt, ptr));
 
       if (same == 0) {
         foreign_why = HTS_REFUSAL_OTHER_DOMAIN;
@@ -758,15 +792,10 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
       }
     } break;
     case HTS_TRAVEL_SAME_TLD: {
-      size_t i = hts_lastcharoffset(adr);
-      size_t j = hts_lastcharoffset(heap_adr(opt, ptr));
+      const int same = hts_travel_same_tld(adr, heap_adr(opt, ptr));
 
-      while ((i > 0) && (adr[i] != '.'))
-        i--;
-      while ((j > 0) && (heap_adr(opt, ptr)[j] != '.'))
-        j--;
-      if ((i > 0) && (j > 0)) {
-        if (!hts_streq_ci(adr + i, heap_adr(opt, ptr) + j)) { // !-
+      if (same >= 0) {
+        if (same == 0) {
           foreign_why = HTS_REFUSAL_OTHER_TLD;
           if (!opt->wizard) {                    // mode non wizard
             forbidden_url = 1; // pas même .xx
@@ -1110,6 +1139,18 @@ int hts_acceptmime(httrackp * opt, int ptr,
       forbidden_url = test_url;
     }
   }
+  /* No --control rule or callback may pass a lower rule's refusal. */
+  {
+    const int below = hts_control_rules_below(opt);
+
+    if (forbidden_url != 1 && below > 0 &&
+        fa_strjoker(HTS_JOKER_MIME, _FILTERS, below, mime, NULL, NULL,
+                    &jokDepth) == -1) {
+      forbidden_url = 1;
+      mdepth = _FILTERS[jokDepth];
+      why = HTS_REFUSAL_MIME;
+    }
+  }
   /* This skips hts_link_refused(), because a probe's page can be unknown. */
   if (forbidden_url == 1)
     hts_changes_refused(opt, adr, fil, hts_refusal_name(why));
@@ -1173,6 +1214,20 @@ int hts_testlinksize(httrackp * opt, const char *adr, const char *fil, LLint siz
     jok =
         fa_strjoker_dual(HTS_JOKER_URL, *opt->filters.filters,
                          *opt->filters.filptr, lfull, l, &sz, &size_flag, NULL);
+    /* A --control rule cannot pass a size limit set below its layer. */
+    if (jok != -1 || !size_flag) {
+      const int below = hts_control_rules_below(opt);
+      LLint below_sz = size;
+      int below_flag = 0;
+
+      if (below > 0 &&
+          fa_strjoker_dual(HTS_JOKER_URL, *opt->filters.filters, below, lfull,
+                           l, &below_sz, &below_flag, NULL) == -1) {
+        jok = -1;
+        sz = below_sz;
+        size_flag = below_flag;
+      }
+    }
     if (jok == 1) {
       hts_log_print(opt, LOG_DEBUG,
                     "File confirmed (size test): %s%s (" LLintP ")",

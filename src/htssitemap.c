@@ -32,6 +32,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htscore.h"
 #include "htssitemap.h"
+#include "htscontrol.h"
 
 #include "htsbase.h"
 #include "htscodec.h"
@@ -275,7 +276,7 @@ static hts_boolean sitemap_fetch_allowed(httrackp *opt, const char *adr,
                                          const char *fil,
                                          hts_sitemap_source src) {
   int jokdepth = 0, jok;
-
+  hts_envelope env;
   hts_boolean refused;
 
   /* The user naming a sitemap is the same intent as naming a start URL, which
@@ -288,6 +289,15 @@ static hts_boolean sitemap_fetch_allowed(httrackp *opt, const char *adr,
   if (refused) {
     hts_log_print(opt, LOG_NOTICE, "Sitemap: filter rule #%d refuses %s%s",
                   jokdepth + 1, adr_nologin(opt, adr), fil);
+    return HTS_FALSE;
+  }
+  /* a --control rule must not reach what the rules below it refuse */
+  env = hts_control_envelope(opt, HTS_ORIGIN_LINK, adr, fil);
+  if (env != HTS_ENVELOPE_IN &&
+      (env != HTS_ENVELOPE_ROBOTS || src == HTS_SITEMAP_SRC_GUESSED)) {
+    hts_log_print(opt, LOG_NOTICE,
+                  "Sitemap: outside the --control envelope %s%s",
+                  adr_nologin(opt, adr), fil);
     return HTS_FALSE;
   }
   /* A Sitemap: line, or a sitemapindex entry, is the site inviting the fetch;

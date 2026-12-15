@@ -408,6 +408,12 @@ hts_boolean hts_record_link(httrackp *opt, const char *address,
                             const char *ref_address, const char *ref_file,
                             const char *codebase);
 
+/* Queue the robots.txt of host adr, once per host, as a link of ptr in pass
+   numero_passe. HTS_FALSE when hts_record_link() failed. Crawl thread only. */
+HTS_CHECK_RESULT hts_boolean hts_record_robots_txt(httrackp *opt,
+                                                   const char *adr, int ptr,
+                                                   int numero_passe);
+
 /* Make the most recently recorded link its own parent: a normal fetch (no
    test, no import) at the given depth and pass, with the full retry budget. */
 void hts_link_set_self_parented(httrackp *opt, int depth, int pass2);
@@ -645,10 +651,29 @@ void hts_url_forms(htsbuff *nologin, htsbuff *full, const char *adr,
 int filters_match_url(char **filters, int nfil, const char *adr,
                       const char *fil, int *depth);
 
+/* What a change of scan rules did: rules set, rules added, and queued links
+   dropped. */
+typedef struct hts_live_counts {
+  int set;
+  int added;
+  int dropped;
+} hts_live_counts;
+
 /* Apply the queued list and rules to the user's rules, then drop the queued
    links after ptr that the change makes them refuse. Crawl thread only, as it
    alone reads the filters. */
-void hts_apply_live_filters(httrackp *opt, struct_back *sback, int ptr);
+hts_live_counts hts_apply_live_filters(httrackp *opt, struct_back *sback,
+                                       int ptr);
+
+/* Replace the *count rules that follow the user's rules with rules, which it
+   takes, and drop the queued links after ptr the change refuses, as
+   hts_apply_live_filters() does. Crawl thread only. */
+hts_live_counts hts_set_control_filters(httrackp *opt, struct_back *sback,
+                                        int ptr, int *count, char **rules);
+
+/* The rule decoded as hts_addfilter() stores it, or NULL when
+   hts_filter_rule_ok() refuses it or memory runs out. */
+HTS_OWNED char *hts_filter_rule_copy(const char *rule);
 
 /* Write the time and TYPE (capitalized) that start a log line to FP. */
 void fspc(FILE *fp, const char *type);

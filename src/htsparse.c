@@ -3192,31 +3192,9 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
           if (!hts_starts_with_ci(afs->af.adr, "ftp://") &&
               !hts_starts_with_ci(afs->af.adr, "file://")) {
             if (opt->robots) {
-              if (ishtml(opt, afs->af.fil) != 0) { // not for a lone file
-                if (checkrobots(_ROBOTS, afs->af.adr, "") !=
-                    -1) { // robots.txt ?
-                  robots_claim(opt, _ROBOTS, afs->af.adr);
-                  if (checkrobots(_ROBOTS, afs->af.adr, "") ==
-                      -1) { // robots.txt ?
-                    if (!hts_record_link(opt, afs->af.adr, "/robots.txt", "",
-                                         "", "", NULL)) {
-                      return HTS_FALSE;
-                    }
-                    heap_top(opt)->testmode = 0; // not test mode
-                    heap_top(opt)->premier = heap_top_index(opt);
-                    heap_top(opt)->precedent = ptr;
-                    heap_top(opt)->depth = 0;
-                    heap_top(opt)->pass2 = hts_max_int(0, numero_passe);
-                    heap_top(opt)->retry = 0;
-                    hts_log_print(opt, LOG_DEBUG, "robots.txt added at %s",
-                                  adr_nologin(opt, afs->af.adr));
-                  } else {
-                    hts_log_print(opt, LOG_ERROR,
-                                  "Unexpected robots.txt error at %d",
-                                  __LINE__);
-                  }
-                }
-              }
+              if (ishtml(opt, afs->af.fil) != 0 && // not for a lone file
+                  !hts_record_robots_txt(opt, afs->af.adr, ptr, numero_passe))
+                return HTS_FALSE;
             }
           }
         }

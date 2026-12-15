@@ -1086,12 +1086,15 @@ static hts_boolean cmdl_proxy_ok(const char *val) {
 
 /* Would the command line take val as the value of the short option name? */
 static hts_live_result check_detached(const char *name, const char *val) {
+  char why[256];
   double pmin = 0, pmax = 0;
   LLint size;
   hts_boolean ok = HTS_TRUE;
 
   if (strcmp(name, "-%C") == 0)
     ok = hts_host_alias_rule_ok(val);
+  else if (strcmp(name, "-@H") == 0)
+    ok = hts_control_hosts_ok(val, HTS_BUF(why));
   else if (strcmp(name, "-%rs") == 0)
     ok = !hts_is_quoted(hts_span_of(val)) && cmdl_warc_size(val, &size);
   else if (strcmp(name, "-%Zs") == 0)
@@ -3409,6 +3412,26 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   opt->events = HTS_TRUE;
                 break;
 
+              case 'H': // --control-hosts: the hosts commands may reach
+                if (!cmdl_take_value(
+                        opt, x_cmd, &na,
+                        "Option control-hosts needs a blank space "
+                        "and a list of hosts",
+                        "--control-hosts example.com,cdn.example.com"))
+                  return -1;
+                {
+                  char why[256], msg[300];
+
+                  if (!hts_control_hosts_ok(argv[na], HTS_BUF(why))) {
+                    snprintf(msg, sizeof(msg), "Invalid --control-hosts: %s",
+                             why);
+                    cmdl_panic_value(opt, msg, argv[na]);
+                    return -1;
+                  }
+                }
+                StringCopy(opt->control_hosts, argv[na]);
+                break;
+
               case 'I': // --control-idle: seconds a paused crawl waits
                 if (!hts_isdigit((unsigned char) *(com + 1)))
                   opt->control_idle = HTS_CONTROL_IDLE_DEFAULT;
@@ -4256,7 +4279,8 @@ static void cmdl_quote_unit(String *out, const cmdl_argv *cmd, int i) {
 
 /* Is name an option that only the run it was typed for may use? */
 static hts_boolean cmdl_run_only(const char *name) {
-  return strcmp(name, "-@C") == 0 || strcmp(name, "-@I") == 0;
+  return strcmp(name, "-@C") == 0 || strcmp(name, "-@I") == 0 ||
+         strcmp(name, "-@H") == 0;
 }
 
 /* Append the cluster of short options at i without its run-only ones, and mark
@@ -4295,8 +4319,8 @@ static void cmdl_doit_cluster(String *out, const cmdl_argv *cmd, int i,
   StringFree(kept);
 }
 
-/* Append the unit at i as cmdl_quote_unit() does, without --control and
-   --control-idle, which a later --continue must not replay unattended. */
+/* Append the unit at i as cmdl_quote_unit() does, without the --control
+   options, which a later --continue must not replay unattended. */
 static void cmdl_doit_unit(String *out, const cmdl_argv *cmd, int i) {
   const char *const word = cmd->argv[i];
   const int end = i + (cmd->span[i] > 1 ? cmd->span[i] : 1);

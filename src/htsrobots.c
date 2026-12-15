@@ -340,6 +340,35 @@ void robots_claim(httrackp *opt, robots_wizard *robots, const char *adr) {
                   adr_nologin(opt, adr));
 }
 
+/* The node of `adr`, or NULL. */
+static robots_wizard *robots_node(robots_wizard *robots, const char *adr) {
+  for (; robots != NULL; robots = robots->next) {
+    if (robots->adr != NULL && hts_streq_ci(robots->adr, adr))
+      return robots;
+  }
+  return NULL;
+}
+
+void robots_mark_loaded(httrackp *opt, robots_wizard *robots, const char *adr) {
+  robots_wizard *node = robots_node(robots, adr);
+
+  if (node == NULL && checkrobots_set(robots, adr, ""))
+    node = robots_node(robots, adr);
+  if (node != NULL)
+    node->loaded = HTS_TRUE;
+  else
+    hts_log_print(opt, LOG_WARNING, "No memory to record robots.txt for %s",
+                  adr_nologin(opt, adr));
+}
+
+hts_boolean robots_loaded(const robots_wizard *robots, const char *adr) {
+  for (; robots != NULL; robots = robots->next) {
+    if (robots->adr != NULL && hts_streq_ci(robots->adr, adr))
+      return robots->loaded;
+  }
+  return HTS_FALSE;
+}
+
 void checkrobots_free(robots_wizard * robots) {
   if (robots->next) {
     checkrobots_free(robots->next);
