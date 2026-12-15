@@ -451,10 +451,11 @@ selftest_queue_lines 'started events=1 paused=1 idle=600
 http://other.com/ in
 http://other.org/ host
 http://box/ host
+http://a.intranet/ host
 http://intranet/a in' control-channel "${tmpdir}/envl" travel:l \
     starts:http://example.com/ starts:http://intranet/ start \
     link:http://other.com/ link:http://other.org/ link:http://box/ \
-    link:http://intranet/a
+    link:http://a.intranet/ link:http://intranet/a
 selftest_queue_lines 'started events=1 paused=1 idle=600
 http://mirror.example/a in' control-channel "${tmpdir}/envw" \
     alias:mirror.example=example.com starts:http://example.com/ start \

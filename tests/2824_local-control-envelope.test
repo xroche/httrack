@@ -6,7 +6,7 @@
 #   envelope nothing for the links found later,
 # - a setfilters rule does not fetch a sitemap a launch rule refuses.
 # The same crawls with that host in --control-hosts, or without the launch
-# rule, do fetch it.
+# rule, do fetch it, and so does a start URL that redirects there.
 
 set -euo pipefail
 
@@ -32,7 +32,8 @@ printf '<a href="http://localhost:%s/other.html">o</a><a href="p.html">p</a>\n' 
 printf 'other\n' >"${root}/other.html"
 printf 'p\n' >"${root}/p.html"
 # /hops/tolocal.html redirects here, on localhost.
-printf 'target\n' >"${root}/hops/lhtarget.html"
+printf '<a href="lhchild.html">c</a>\n' >"${root}/hops/lhtarget.html"
+printf 'child\n' >"${root}/hops/lhchild.html"
 # requested PATH: how many requests for /PATH reached the server
 requested() { count_matching_lines "\"[A-Z]* /$1 " "$SRV_LOG"; }
 
@@ -83,6 +84,19 @@ test -s "${tmpdir}/listed/localhost_${SRV_PORT}/other.html" ||
     fail "--control-hosts listed localhost, yet other.html was not fetched"
 test "$(count_matching_lines '"reason":"envelope"' "$CONTROL_EVENTS")" = 0 ||
     fail "an envelope refusal with localhost listed: $(<"$CONTROL_EVENTS")"
+
+# A start URL's own redirect sets the envelope, so it may lead to localhost.
+: >"$SRV_LOG"
+control_start "${tmpdir}/start" "${tmpdir}/start.jsonl" \
+    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/hops/tolocal.html"
+control_send "${tmpdir}/start.jsonl" '{"v":1,"id":"r","cmd":"resume"}'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "start: httrack exited ${rc}: $(<"${tmpdir}/start.log")"
+# lhchild.html is a link of the redirect target, judged against the envelope
+test -s "${tmpdir}/start/localhost_${SRV_PORT}/hops/lhchild.html" ||
+    fail "a start URL's redirect did not join the envelope: $(<"$CONTROL_EVENTS")"
 
 # The robots.txt of this server names /sitemapdir/index.xml.
 envelope_crawl sitemap '["+*/sitemapdir/*"]' '' -%m '-*/sitemapdir/*'
