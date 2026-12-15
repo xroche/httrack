@@ -1125,7 +1125,7 @@ Connectez-vous au site dans un autre onglet de ce navigateur. Ouvrez les outils 
 Cookies for: %s. Browser identity: %s.
 Cookies pour : %s. Identité du navigateur : %s.
 A login cannot be saved for this address, so nothing was kept.
-Impossible d'enregistrer une connexion pour cette adresse, rien n'a donc été conservé.
+Impossible d'enregistrer des informations de connexion pour cette adresse, rien n'a donc été conservé.
 Yes
 Oui
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.

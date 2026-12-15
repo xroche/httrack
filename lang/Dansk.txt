@@ -1125,7 +1125,7 @@ Log ind på webstedet i en anden fane i denne browser. Åbn udviklerværktøjern
 Cookies for: %s. Browser identity: %s.
 Cookies til: %s. Browseridentitet: %s.
 A login cannot be saved for this address, so nothing was kept.
-Et login kan ikke gemmes for denne adresse, så intet blev gemt.
+Der kan ikke gemmes login-oplysninger for denne adresse, så intet blev gemt.
 Yes
 Ja
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.

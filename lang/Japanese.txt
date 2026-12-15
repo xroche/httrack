@@ -1125,7 +1125,7 @@ Log in to the site in another tab of this browser. Open the developer tools (F12
 Cookies for: %s. Browser identity: %s.
 クッキーの対象: %s。ブラウザID: %s。
 A login cannot be saved for this address, so nothing was kept.
-このアドレスにはログインを保存できないため、何も保存しませんでした。
+このアドレスにはログイン情報を保存できないため、何も保存しませんでした。
 Yes
 はい
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.

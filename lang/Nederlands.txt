@@ -1125,7 +1125,7 @@ Log in op de site in een ander tabblad van deze browser. Open de ontwikkelaarshu
 Cookies for: %s. Browser identity: %s.
 Cookies voor: %s. Browseridentiteit: %s.
 A login cannot be saved for this address, so nothing was kept.
-Voor dit adres kan geen login worden opgeslagen, dus er is niets bewaard.
+Voor dit adres kan geen aanmelding worden opgeslagen, dus er is niets bewaard.
 Yes
 Ja
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
