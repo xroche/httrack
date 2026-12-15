@@ -1,0 +1,69 @@
+#!/bin/bash
+# A link to a host whose robots.txt is unread must wait for it, and obey it.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_2829.XXXXXX") || exit 1
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+doc="${tmpdir}/doc"
+mkdir -p "${doc}/nobots" "${doc}/lh"
+for f in nobots/p.html nobots/moved.html lh/ok.html lh/moved.html; do
+    printf '<html><body>%s</body></html>\n' "$f" >"${doc}/${f}"
+done
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$doc"
+# The same server under a second name, whose robots.txt the crawl reads late.
+other="http://localhost:${SRV_PORT}"
+printf '<html><body><a href="%s/nobots/p.html">n</a> <a href="%s/lh/ok.html">o</a></body></html>\n' \
+    "$other" "$other" >"${doc}/links.html"
+printf '<html><body><a href="/hops/tolocal.html">n</a> <a href="/hops/tolocalok.html">o</a></body></html>\n' \
+    >"${doc}/moves.html"
+
+# crawl NAME PAGE [httrack argument...]: the requests the crawl made, in $reqs.
+crawl() {
+    local name=$1 page=$2 before
+    shift 2
+    before=$(wc -l <"$SRV_LOG")
+    local_crawl --log "${tmpdir}/log-${name}" --quiet --events -c1 -r3 -e \
+        -F 'Mozilla nobotsrobots' -O "${tmpdir}/${name}" "${BASEURL}/${page}" "$@" ||
+        fail "crawl ${name} failed: $(<"${tmpdir}/log-${name}")"
+    reqs=$(tail -n "+$((before + 1))" "$SRV_LOG")
+}
+
+requested() { grep -q "\"GET $1 " <<<"$reqs"; }
+
+# refused_robots NAME URL: --events reports URL refused for robots.txt.
+refused_robots() {
+    local events="${tmpdir}/${1}/hts-events.jsonl"
+    grep -F "\"url\":\"$2\"" "$events" | grep -q '"reason":"robots"' ||
+        fail_dump "$1: $2 not refused for robots" "$events"
+}
+
+for s in 2 1; do
+    crawl "link$s" links.html "-s$s"
+    requested /lh/ok.html || fail "-s$s: the allowed page was not fetched: ${reqs}"
+    if requested /nobots/p.html; then
+        fail "-s$s: a page robots.txt forbids was fetched: ${reqs}"
+    fi
+    refused_robots "link$s" "${other}/nobots/p.html"
+    ok "-s$s: a link to a new host waits for its robots.txt"
+
+    crawl "move$s" moves.html "-s$s"
+    requested /lh/moved.html || fail "-s$s: the allowed move was not fetched: ${reqs}"
+    if requested /nobots/moved.html; then
+        fail "-s$s: a move robots.txt forbids was fetched: ${reqs}"
+    fi
+    refused_robots "move$s" "${other}/nobots/moved.html"
+    ok "-s$s: a move to a new host waits for its robots.txt"
+done
+
+# At -s1 a filter that accepts the link still beats robots.txt.
+crawl filter1 links.html -s1 "+localhost:${SRV_PORT}/nobots/*"
+requested /nobots/p.html || fail "-s1: the filter lost to robots.txt: ${reqs}"
+ok "-s1: an explicit filter still overrides robots.txt"

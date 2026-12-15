@@ -56,6 +56,7 @@ struct robots_wizard {
   char *adr;   /* host; NULL on the list head, which holds no rules */
   char *token; /* per-host blob, one rule per line: 'A'/'D' then the pattern */
   struct robots_wizard *next;
+  hts_boolean pending; /* robots.txt queued but not read yet */
 };
 
 /* Library internal definictions */
@@ -72,9 +73,14 @@ void checkrobots_free(robots_wizard * robots);
    the allocation failed. */
 HTS_CHECK_RESULT hts_boolean checkrobots_set(robots_wizard *robots,
                                              const char *adr, const char *data);
-/* Record an empty rule set for `adr`, so robots.txt is queued once; a failure
-   is logged through `opt`. */
+/* Record an empty rule set for `adr`, so robots.txt is queued once, and mark
+   it pending until robots_answered(); a failure is logged through `opt`. */
 void robots_claim(httrackp *opt, robots_wizard *robots, const char *adr);
+/* Is the robots.txt of `adr` queued but not read yet? */
+HTS_CHECK_RESULT hts_boolean robots_pending(robots_wizard *robots,
+                                            const char *adr);
+/* The robots.txt of `adr` was read, or failed: it is no longer pending. */
+void robots_answered(robots_wizard *robots, const char *adr);
 /* Parse robots.txt `body` for `adr`, storing the HTTrack group's rules; `info`
    (size 0: none) gets a summary of the disallows actually kept,
    `keep_root_disallow` FALSE drops "Disallow: /", and `sitemaps` (size 0:

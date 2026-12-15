@@ -1530,7 +1530,10 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
 
                     if (hts_acceptlink(opt, ptr, moved.adr, moved.fil, NULL,
                                        NULL, HTS_FALSE, &set_prio_to,
-                                       NULL) == 1) { /* forbidden */
+                                       NULL) == 1 ||
+                        hts_robots_refuse_unread(opt, sback, cache, ptr,
+                                                 numero_passe, moved.adr,
+                                                 moved.fil)) { /* forbidden */
                       /* Note: the cache 'cached_tests' system will remember
                        * this error, and we'll only issue ONE request */
                       *forbidden_url = 1; /* Forbidden! */

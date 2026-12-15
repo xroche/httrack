@@ -334,10 +334,38 @@ hts_boolean checkrobots_set(robots_wizard *robots, const char *adr,
   return HTS_FALSE;
 }
 
+static robots_wizard *robots_host(robots_wizard *robots, const char *adr) {
+  for (; robots != NULL; robots = robots->next) {
+    if (robots->adr != NULL && hts_streq_ci(robots->adr, adr))
+      return robots;
+  }
+  return NULL;
+}
+
 void robots_claim(httrackp *opt, robots_wizard *robots, const char *adr) {
-  if (!checkrobots_set(robots, adr, ""))
+  robots_wizard *node;
+
+  if (!checkrobots_set(robots, adr, "")) {
     hts_log_print(opt, LOG_WARNING, "No memory to record robots.txt for %s",
                   adr_nologin(opt, adr));
+    return;
+  }
+  node = robots_host(robots, adr);
+  if (node != NULL)
+    node->pending = HTS_TRUE;
+}
+
+hts_boolean robots_pending(robots_wizard *robots, const char *adr) {
+  const robots_wizard *const node = robots_host(robots, adr);
+
+  return node != NULL && node->pending;
+}
+
+void robots_answered(robots_wizard *robots, const char *adr) {
+  robots_wizard *const node = robots_host(robots, adr);
+
+  if (node != NULL)
+    node->pending = HTS_FALSE;
 }
 
 void checkrobots_free(robots_wizard * robots) {

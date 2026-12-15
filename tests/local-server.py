@@ -772,6 +772,8 @@ class Handler(SimpleHTTPRequestHandler):
     # a quote it keeps because is_realspace() does not take one.
     CLASS_ROBOTS_UA = "classrobots"
     CLASS_ROBOTS_BODY = b'User-agent: *\nDisallow:\v/vtab/\nDisallow: "/quoted/\n'
+    # ... and one that forbids /nobots/ on every host name the server answers.
+    NOBOTS_UA = "nobotsrobots"
 
     def tail_robots_body(self, own_line):
         phantom = "Allow: /secret/"
@@ -826,6 +828,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if self.CLASS_ROBOTS_UA in ua:
             self.send_raw(self.CLASS_ROBOTS_BODY, "text/plain")
+            return
+        if self.NOBOTS_UA in ua:
+            self.send_raw(b"User-agent: *\nDisallow: /nobots/\n", "text/plain")
             return
         if self.TAIL_ROBOTS_UA in ua or self.TAIL_ONLINE_UA in ua:
             self.send_raw(
@@ -3425,12 +3430,18 @@ class Handler(SimpleHTTPRequestHandler):
         "old.html": (301, "/hops/final.html"),
         "abs.html": (302, "http://{host}/hops/final.html"),
         "self.html": (302, "self.html"),
+        # to the same server under another host name
+        "tolocal.html": (302, "http://localhost:{port}/nobots/moved.html"),
+        "tolocalok.html": (302, "http://localhost:{port}/lh/moved.html"),
     }
 
     def route_hops(self):
         code, location = self.HOPS[urlsplit(self.path).path[len("/hops/") :]]
         self.send_response(code)
-        self.send_header("Location", location.format(host=self.headers["Host"]))
+        port = self.server.server_address[1]
+        self.send_header(
+            "Location", location.format(host=self.headers["Host"], port=port)
+        )
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -5688,6 +5699,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/hops/old.html": route_hops,
         "/hops/abs.html": route_hops,
         "/hops/self.html": route_hops,
+        "/hops/tolocal.html": route_hops,
+        "/hops/tolocalok.html": route_hops,
         "/hops/turn.html": route_hops_turn,
         "/hops/heavy": route_hops_heavy,
         "/cssparen/index.html": route_cssparen_index,

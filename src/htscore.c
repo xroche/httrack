@@ -1430,6 +1430,16 @@ static void detect_page_charset(httrackp *opt, int ptr, const htsblk *r,
   }
 }
 
+/* Should robots_parse() keep a "Disallow: /"? */
+static hts_boolean robots_keep_root(const httrackp *opt) {
+#ifdef IGNORE_RESTRICTIVE_ROBOTS
+  return opt->robots >= HTS_ROBOTS_ALWAYS_STRICT ? HTS_TRUE : HTS_FALSE;
+#else
+  (void) opt;
+  return HTS_TRUE;
+#endif
+}
+
 /* Read the rules of a fetched robots.txt, and pass on its sitemaps. */
 static void mirror_robots_txt(httrackp *opt, int ptr, robots_wizard *robots,
                               const htsblk *r) {
@@ -1438,15 +1448,9 @@ static void mirror_robots_txt(httrackp *opt, int ptr, robots_wizard *robots,
   sitemaps[0] = '\0';
   if (r->adr) {
     char BIGSTK infobuff[8192];
-#ifdef IGNORE_RESTRICTIVE_ROBOTS
-    hts_boolean keep_root =
-        (opt->robots >= HTS_ROBOTS_ALWAYS_STRICT) ? HTS_TRUE : HTS_FALSE;
-#else
-    hts_boolean keep_root = HTS_TRUE;
-#endif
 
     robots_parse(opt, robots, heap_adr(opt, ptr), hts_blk_body(r),
-                 HTS_BUF(infobuff), keep_root, HTS_BUF(sitemaps));
+                 HTS_BUF(infobuff), robots_keep_root(opt), HTS_BUF(sitemaps));
     if (strnotempty(infobuff)) {
       hts_log_print(opt, LOG_INFO,
                     "Note: robots.txt forbidden links for %s are: %s",
@@ -2498,6 +2502,10 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     hts_manifest_record(opt, ptr, &r, &end, cancelled);
 
   jump_if_done:
+    /* whatever its outcome, a robots.txt the main loop is done with is read */
+    if (ptr < opt->lien_tot && heap_at(opt, ptr) != NULL &&
+        strcmp(heap_fil(opt, ptr), "/robots.txt") == 0)
+      robots_answered(&robots, heap_adr(opt, ptr));
     // libérer les liens
     if (r.adr) {
       freet(r.adr);
@@ -3696,6 +3704,97 @@ hts_boolean hts_wait_available_socket(struct_back *sback, httrackp *opt,
     }
   }
   opt->state._hts_in_html_parsing = prev;
+  return HTS_TRUE;
+}
+
+hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr, int ptr,
+                                  int numero_passe) {
+  robots_wizard *const robots = (robots_wizard *) opt->robotsptr;
+
+  robots_claim(opt, robots, adr);
+  if (checkrobots(robots, adr, "") != -1) {
+    hts_log_print(opt, LOG_ERROR, "Unexpected robots.txt error at %d",
+                  __LINE__);
+    return HTS_TRUE;
+  }
+  if (!hts_record_link(opt, adr, "/robots.txt", "", "", "", NULL))
+    return HTS_FALSE;
+  heap_top(opt)->testmode = 0;
+  heap_top(opt)->premier = heap_top_index(opt);
+  heap_top(opt)->precedent = ptr;
+  heap_top(opt)->depth = 0;
+  heap_top(opt)->pass2 = hts_max_int(0, numero_passe);
+  heap_top(opt)->retry = 0;
+  hts_log_print(opt, LOG_DEBUG, "robots.txt added at %s",
+                adr_nologin(opt, adr));
+  return HTS_TRUE;
+}
+
+/* Fetch the pending robots.txt of adr now, for page ptr, and read its rules.
+   It stays pending when the mirror stops first. The slot is left for the main
+   loop, which reads it again in turn. */
+static void robots_txt_read_now(httrackp *opt, struct_back *sback,
+                                cache_back *cache, int ptr, const char *adr) {
+  lien_back *const back = sback->lnk;
+  int b;
+
+  if (!hts_wait_available_socket(sback, opt, cache, ptr) ||
+      hts_is_exiting(opt) ||
+      back_add_if_not_exists(sback, opt, cache, adr, "/robots.txt", "",
+                             heap_adr(opt, ptr), heap_fil(opt, ptr), 0,
+                             NULL) == -1)
+    return;
+  b = back_index(opt, sback, adr, "/robots.txt", "");
+  if (b < 0)
+    return;
+  hts_log_print(opt, LOG_DEBUG, "Reading robots.txt of %s first",
+                adr_nologin(opt, adr));
+  back_set_locked(sback, b);
+  while (back_in_flight(&back[b])) {
+    back_wait(sback, opt, cache, 0);
+    if (!hts_loop_tick(sback, opt, b, ptr) || opt->state._hts_cancel ||
+        !back_checkmirror(opt))
+      break;
+  }
+  back_set_unlocked(sback, b);
+  if (back_in_flight(&back[b]))
+    return;
+  /* no opt: the main loop logs what the parse drops */
+  if (back[b].r.statuscode == HTTP_OK && back[b].r.adr != NULL)
+    robots_parse(NULL, (robots_wizard *) opt->robotsptr, adr,
+                 hts_blk_body(&back[b].r), hts_buf_none(),
+                 robots_keep_root(opt), hts_buf_none());
+  robots_answered((robots_wizard *) opt->robotsptr, adr);
+}
+
+hts_boolean hts_robots_refuse_unread(httrackp *opt, struct_back *sback,
+                                     cache_back *cache, int ptr,
+                                     int numero_passe, const char *adr,
+                                     const char *fil) {
+  robots_wizard *const robots = (robots_wizard *) opt->robotsptr;
+  int jok;
+
+  /* seeds keep being fetched before their robots.txt */
+  if (!opt->robots || robots == NULL || ptr <= 0 ||
+      hts_starts_with_ci(adr, "ftp://") || hts_starts_with_ci(adr, "file://"))
+    return HTS_FALSE;
+  if (checkrobots(robots, adr, "") != -1) {
+    /* no robots.txt is queued for a lone file */
+    if (ishtml(opt, fil) == 0 ||
+        !hts_record_robots_txt(opt, adr, ptr, numero_passe))
+      return HTS_FALSE;
+  }
+  if (!robots_pending(robots, adr))
+    return HTS_FALSE;
+  robots_txt_read_now(opt, sback, cache, ptr, adr);
+  jok = filters_match_url(*opt->filters.filters, *opt->filters.filptr, adr, fil,
+                          NULL);
+  if (!hts_robots_forbids(opt, adr, fil, jok != 0 ? HTS_TRUE : HTS_FALSE,
+                          jok == -1 ? HTS_TRUE : HTS_FALSE))
+    return HTS_FALSE;
+  hts_log_print(opt, LOG_DEBUG, "(robots.txt) forbidden link: %s%s",
+                adr_nologin(opt, adr), fil);
+  hts_link_refused(opt, ptr, adr, fil, HTS_REFUSAL_ROBOTS, NULL);
   return HTS_TRUE;
 }
 
