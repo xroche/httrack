@@ -679,15 +679,15 @@ HTS_CHECK_RESULT hts_boolean hts_wait_available_socket(struct_back *sback,
                                                        cache_back *cache,
                                                        int ptr);
 
-/* Queue the robots.txt of `adr` ahead of a link found on page `ptr`.
-   HTS_FALSE when the link table could not take it. */
+/* Queue the robots.txt of `adr` ahead of a link found on page `ptr`. It
+   returns HTS_FALSE when the link table cannot take it. */
 HTS_CHECK_RESULT hts_boolean hts_record_robots_txt(httrackp *opt,
                                                    const char *adr, int ptr,
                                                    int numero_passe);
 
 /* Should robots.txt refuse `adr` `fil`, a link page `ptr` was allowed to
-   follow while the host's rules were unknown? Fetches that robots.txt first,
-   and reports a refusal. Crawl thread only. */
+   follow while the host's rules were unknown? It fetches that robots.txt
+   first and reports a refusal. Only the crawl thread may call it. */
 HTS_CHECK_RESULT hts_boolean hts_robots_refuse_unread(
     httrackp *opt, struct_back *sback, cache_back *cache, int ptr,
     int numero_passe, const char *adr, const char *fil);

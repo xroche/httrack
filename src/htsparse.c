@@ -3698,11 +3698,6 @@ capture_link(parse_state *const ps, const parse_link *const lk,
                 hts_log_print(opt, LOG_DEBUG,
                               "result for wizard moved link retest: %d",
                               forbidden_url);
-                if (forbidden_url != 1 && !just_test_it &&
-                    hts_robots_refuse_unread(opt, sback, cache, ptr,
-                                             numero_passe, afs.af.adr,
-                                             afs.af.fil))
-                  forbidden_url = 1;
               }
               meme_adresse = 0; // on a changé
             }

@@ -1433,7 +1433,7 @@ static void detect_page_charset(httrackp *opt, int ptr, const htsblk *r,
 /* Should robots_parse() keep a "Disallow: /"? */
 static hts_boolean robots_keep_root(const httrackp *opt) {
 #ifdef IGNORE_RESTRICTIVE_ROBOTS
-  return opt->robots >= HTS_ROBOTS_ALWAYS_STRICT ? HTS_TRUE : HTS_FALSE;
+  return opt->robots >= HTS_ROBOTS_ALWAYS_STRICT;
 #else
   (void) opt;
   return HTS_TRUE;
@@ -2058,9 +2058,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   cookie.auth.next = NULL;
   cookie.auth.auth[0] = cookie.auth.prefix[0] = '\0';
   /* Before the first XH_extuninit, whose checkrobots_free() frees these. */
-  robots.adr = NULL; // list head, holds no rules
-  robots.token = NULL;
-  robots.next = NULL;
+  memset(&robots, 0, sizeof(robots)); // the list head holds no rules
   opt->robotsptr = &robots;
   /* The first XH_extuninit may run before hash_init(), and frees it. */
   memset(&hash, 0, sizeof(hash));
@@ -2502,7 +2500,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     hts_manifest_record(opt, ptr, &r, &end, cancelled);
 
   jump_if_done:
-    /* whatever its outcome, a robots.txt the main loop is done with is read */
+    /* a robots.txt the main loop is done with counts as answered */
     if (ptr < opt->lien_tot && heap_at(opt, ptr) != NULL &&
         strcmp(heap_fil(opt, ptr), "/robots.txt") == 0)
       robots_answered(&robots, heap_adr(opt, ptr));
@@ -3730,11 +3728,10 @@ hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr, int ptr,
   return HTS_TRUE;
 }
 
-/* Fetch the pending robots.txt of adr now, for page ptr, and read its rules.
-   It stays pending when the mirror stops first. The slot is left for the main
-   loop, which reads it again in turn. */
-static void robots_txt_read_now(httrackp *opt, struct_back *sback,
-                                cache_back *cache, int ptr, const char *adr) {
+/* Fetch the pending robots.txt of adr for page ptr, until the deadline. */
+static void robots_txt_fetch_now(httrackp *opt, struct_back *sback,
+                                 cache_back *cache, int ptr, const char *adr,
+                                 hts_mono deadline) {
   lien_back *const back = sback->lnk;
   int b;
 
@@ -3747,24 +3744,56 @@ static void robots_txt_read_now(httrackp *opt, struct_back *sback,
   b = back_index(opt, sback, adr, "/robots.txt", "");
   if (b < 0)
     return;
-  hts_log_print(opt, LOG_DEBUG, "Reading robots.txt of %s first",
+  hts_log_print(opt, LOG_INFO, "Reading robots.txt of %s first",
                 adr_nologin(opt, adr));
   back_set_locked(sback, b);
   while (back_in_flight(&back[b])) {
     back_wait(sback, opt, cache, 0);
+    (void) !hts_poll_abort_request(opt); /* hts_is_exiting() acts on it */
     if (!hts_loop_tick(sback, opt, b, ptr) || opt->state._hts_cancel ||
-        !back_checkmirror(opt))
+        !back_checkmirror(opt) || hts_is_exiting(opt) ||
+        !hts_mono_before(hts_mono_now(), deadline))
       break;
   }
   back_set_unlocked(sback, b);
+  /* the main loop takes over a transfer this wait gave up on */
   if (back_in_flight(&back[b]))
     return;
-  /* no opt: the main loop logs what the parse drops */
+  /* the main loop logs what this parse drops, so it gets no opt */
   if (back[b].r.statuscode == HTTP_OK && back[b].r.adr != NULL)
     robots_parse(NULL, (robots_wizard *) opt->robotsptr, adr,
                  hts_blk_body(&back[b].r), hts_buf_none(),
                  robots_keep_root(opt), hts_buf_none());
   robots_answered((robots_wizard *) opt->robotsptr, adr);
+}
+
+/* A page's links wait this long for robots.txt files when -T is 0. */
+#define HTS_ROBOTS_WAIT_DEFAULT_S 120
+
+/* Read the pending robots.txt of adr now, unless the links of page ptr have
+   already waited one -T for theirs. */
+static void robots_txt_read_now(httrackp *opt, struct_back *sback,
+                                cache_back *cache, int ptr, const char *adr) {
+  robots_wizard *const robots = (robots_wizard *) opt->robotsptr;
+  const TStamp budget_ms =
+      (TStamp) (opt->timeout > 0 ? opt->timeout : HTS_ROBOTS_WAIT_DEFAULT_S) *
+      1000;
+  const hts_mono start = hts_mono_now();
+
+  if (robots->wait_page != ptr) {
+    robots->wait_page = ptr;
+    robots->wait_ms = 0;
+  }
+  if (robots->wait_ms >= budget_ms) {
+    hts_log_print(opt, LOG_INFO,
+                  "Following a link to %s before its robots.txt, because "
+                  "this page waited too long already",
+                  adr_nologin(opt, adr));
+    return;
+  }
+  robots_txt_fetch_now(opt, sback, cache, ptr, adr,
+                       hts_mono_add_ms(start, budget_ms - robots->wait_ms));
+  robots->wait_ms += hts_mono_diff_ms(hts_mono_now(), start);
 }
 
 hts_boolean hts_robots_refuse_unread(httrackp *opt, struct_back *sback,
@@ -3774,7 +3803,7 @@ hts_boolean hts_robots_refuse_unread(httrackp *opt, struct_back *sback,
   robots_wizard *const robots = (robots_wizard *) opt->robotsptr;
   int jok;
 
-  /* seeds keep being fetched before their robots.txt */
+  /* page 0 lists the seeds, which are fetched before their robots.txt */
   if (!opt->robots || robots == NULL || ptr <= 0 ||
       hts_starts_with_ci(adr, "ftp://") || hts_starts_with_ci(adr, "file://"))
     return HTS_FALSE;

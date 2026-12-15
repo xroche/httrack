@@ -1205,7 +1205,10 @@ static int url_savename_try(lien_adrfilsave *const afs,
                                 if (hts_acceptlink(opt, ptr, moved.adr,
                                                    moved.fil, NULL, NULL,
                                                    HTS_FALSE, &set_prio_to,
-                                                   NULL) == 1) { /* forbidden */
+                                                   NULL) == 1 ||
+                                    hts_robots_refuse_unread(
+                                        opt, sback, cache, ptr, numero_passe,
+                                        moved.adr, moved.fil)) { /* forbidden */
                                   has_been_moved = 1;
                                   back_maydelete(opt, cache, sback, b); // ok
                                   strcpybuff(current.adr, moved.adr);

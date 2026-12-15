@@ -772,7 +772,7 @@ class Handler(SimpleHTTPRequestHandler):
     # a quote it keeps because is_realspace() does not take one.
     CLASS_ROBOTS_UA = "classrobots"
     CLASS_ROBOTS_BODY = b'User-agent: *\nDisallow:\v/vtab/\nDisallow: "/quoted/\n'
-    # ... and one that forbids /nobots/ on every host name the server answers.
+    # This one forbids /nobots/ on every host name the server answers.
     NOBOTS_UA = "nobotsrobots"
 
     def tail_robots_body(self, own_line):
@@ -813,6 +813,12 @@ class Handler(SimpleHTTPRequestHandler):
     def route_robots(self):
         # The Sitemap: record is group-independent; only --sitemap acts on it.
         ua = self.headers.get("User-Agent") or ""
+        hang = os.environ.get("HANG_ROBOTS_LOG")
+        if hang:
+            # Logged on arrival, because this robots.txt never answers.
+            self.append_log(hang, "%s\n" % self.headers.get("Host"))
+            time.sleep(3600)
+            return
         if self.ERROR_ROBOTS_UA in ua:
             body = b"# " + b"x" * 4000 + b"\n"
             self.send_response(404, "Not Found")
@@ -3430,9 +3436,10 @@ class Handler(SimpleHTTPRequestHandler):
         "old.html": (301, "/hops/final.html"),
         "abs.html": (302, "http://{host}/hops/final.html"),
         "self.html": (302, "self.html"),
-        # to the same server under another host name
+        # These go to the same server under another name. -%N0 probes the .php one.
         "tolocal.html": (302, "http://localhost:{port}/nobots/moved.html"),
         "tolocalok.html": (302, "http://localhost:{port}/lh/moved.html"),
+        "tolocal.php": (302, "http://localhost:{port}/nobots/probed.html"),
     }
 
     def route_hops(self):
@@ -5701,6 +5708,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/hops/self.html": route_hops,
         "/hops/tolocal.html": route_hops,
         "/hops/tolocalok.html": route_hops,
+        "/hops/tolocal.php": route_hops,
         "/hops/turn.html": route_hops_turn,
         "/hops/heavy": route_hops_heavy,
         "/cssparen/index.html": route_cssparen_index,

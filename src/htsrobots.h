@@ -56,7 +56,9 @@ struct robots_wizard {
   char *adr;   /* host; NULL on the list head, which holds no rules */
   char *token; /* per-host blob, one rule per line: 'A'/'D' then the pattern */
   struct robots_wizard *next;
-  hts_boolean pending; /* robots.txt queued but not read yet */
+  hts_boolean pending; /* is robots.txt queued but not read yet? */
+  int wait_page;  /* the list head keeps the page whose links waited last */
+  TStamp wait_ms; /* it also keeps how long they waited for robots.txt */
 };
 
 /* Library internal definictions */
@@ -77,9 +79,9 @@ HTS_CHECK_RESULT hts_boolean checkrobots_set(robots_wizard *robots,
    it pending until robots_answered(); a failure is logged through `opt`. */
 void robots_claim(httrackp *opt, robots_wizard *robots, const char *adr);
 /* Is the robots.txt of `adr` queued but not read yet? */
-HTS_CHECK_RESULT hts_boolean robots_pending(robots_wizard *robots,
+HTS_CHECK_RESULT hts_boolean robots_pending(const robots_wizard *robots,
                                             const char *adr);
-/* The robots.txt of `adr` was read, or failed: it is no longer pending. */
+/* Mark the robots.txt of `adr` as answered, whether it was read or failed. */
 void robots_answered(robots_wizard *robots, const char *adr);
 /* Parse robots.txt `body` for `adr`, storing the HTTrack group's rules; `info`
    (size 0: none) gets a summary of the disallows actually kept,

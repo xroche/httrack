@@ -13,57 +13,131 @@ cleanup_push cleanup
 
 doc="${tmpdir}/doc"
 mkdir -p "${doc}/nobots" "${doc}/lh"
-for f in nobots/p.html nobots/moved.html lh/ok.html lh/moved.html; do
+for f in nobots/p.html nobots/moved.html nobots/probed.html nobots/seed.html \
+    lh/ok.html lh/ok2.html lh/moved.html lh/f.zip; do
     printf '<html><body>%s</body></html>\n' "$f" >"${doc}/${f}"
 done
+printf '<html><body><a href="ok2.html">o</a></body></html>\n' >"${doc}/lh/hop.html"
 
 local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$doc"
-# The same server under a second name, whose robots.txt the crawl reads late.
+# The server answers a second name too, and the crawl reads its robots.txt late.
 other="http://localhost:${SRV_PORT}"
-printf '<html><body><a href="%s/nobots/p.html">n</a> <a href="%s/lh/ok.html">o</a></body></html>\n' \
-    "$other" "$other" >"${doc}/links.html"
-printf '<html><body><a href="/hops/tolocal.html">n</a> <a href="/hops/tolocalok.html">o</a></body></html>\n' \
+printf '<html><body><a href="%s/nobots/p.html">n</a> <a href="%s/lh/ok.html">o</a> <a href="%s/lh/ok2.html">o</a></body></html>\n' \
+    "$other" "$other" "$other" >"${doc}/links.html"
+printf '<html><body><a href="/hops/tolocal.html">n</a> <a href="/hops/tolocalok.html">o</a> <a href="/hops/tolocal.php">p</a></body></html>\n' \
     >"${doc}/moves.html"
+printf '<html><body><a href="%s/lh/f.zip">z</a></body></html>\n' "$other" >"${doc}/lone.html"
+printf '<html><body><a href="ftp://127.0.0.1:1/f.html">f</a></body></html>\n' >"${doc}/ftp.html"
 
-# crawl NAME PAGE [httrack argument...]: the requests the crawl made, in $reqs.
+# crawl NAME URL [httrack argument...] puts the requests the crawl made in $reqs.
 crawl() {
-    local name=$1 page=$2 before
+    local name=$1 url=$2 before
     shift 2
     before=$(wc -l <"$SRV_LOG")
-    local_crawl --log "${tmpdir}/log-${name}" --quiet --events -c1 -r3 -e \
-        -F 'Mozilla nobotsrobots' -O "${tmpdir}/${name}" "${BASEURL}/${page}" "$@" ||
+    local_crawl --log "${tmpdir}/log-${name}" --quiet --events -c1 -r3 -e -z \
+        -F 'Mozilla nobotsrobots' -O "${tmpdir}/${name}" "$url" "$@" ||
         fail "crawl ${name} failed: $(<"${tmpdir}/log-${name}")"
     reqs=$(tail -n "+$((before + 1))" "$SRV_LOG")
 }
 
-requested() { grep -q "\"GET $1 " <<<"$reqs"; }
+# requested PATH: did the crawl send any request for PATH, HEAD included?
+requested() { grep -qE "\"[A-Z]+ $1 " <<<"$reqs"; }
 
-# refused_robots NAME URL: --events reports URL refused for robots.txt.
+# robots_reads N fails unless the crawl asked for robots.txt N times.
+robots_reads() {
+    local n
+    n=$(grep -c '"GET /robots.txt ' <<<"$reqs" || true)
+    test "$n" -eq "$1" || fail "robots.txt was read ${n} times, not $1: ${reqs}"
+}
+
+# refused_robots NAME URL fails unless --events reports URL refused for robots.txt.
 refused_robots() {
     local events="${tmpdir}/${1}/hts-events.jsonl"
     grep -F "\"url\":\"$2\"" "$events" | grep -q '"reason":"robots"' ||
         fail_dump "$1: $2 not refused for robots" "$events"
 }
 
-for s in 2 1; do
-    crawl "link$s" links.html "-s$s"
-    requested /lh/ok.html || fail "-s$s: the allowed page was not fetched: ${reqs}"
+for mode in -s2 -s1 "-s2 -%N0" "-s2 -%N1"; do
+    name=${mode//[^a-zA-Z0-9]/}
+    # shellcheck disable=SC2086 # $mode holds one or two options
+    crawl "link$name" "${BASEURL}/links.html" $mode
+    requested /lh/ok.html || fail "${mode}: the allowed page was not fetched: ${reqs}"
     if requested /nobots/p.html; then
-        fail "-s$s: a page robots.txt forbids was fetched: ${reqs}"
+        fail "${mode}: a page robots.txt forbids was fetched: ${reqs}"
     fi
-    refused_robots "link$s" "${other}/nobots/p.html"
-    ok "-s$s: a link to a new host waits for its robots.txt"
+    refused_robots "link$name" "${other}/nobots/p.html"
+    # Each host name gets one robots.txt request and one wait, whatever its links.
+    robots_reads 2
+    waits=$(grep -c 'Reading robots.txt of localhost' "${tmpdir}/link${name}/hts-log.txt" || true)
+    test "$waits" -eq 1 || fail "${mode}: the parse waited ${waits} times for one robots.txt"
+    ok "${mode}: a link to a new host waits for its robots.txt"
 
-    crawl "move$s" moves.html "-s$s"
-    requested /lh/moved.html || fail "-s$s: the allowed move was not fetched: ${reqs}"
-    if requested /nobots/moved.html; then
-        fail "-s$s: a move robots.txt forbids was fetched: ${reqs}"
-    fi
-    refused_robots "move$s" "${other}/nobots/moved.html"
-    ok "-s$s: a move to a new host waits for its robots.txt"
+    # shellcheck disable=SC2086 # likewise
+    crawl "move$name" "${BASEURL}/moves.html" $mode
+    requested /lh/moved.html || fail "${mode}: the allowed move was not fetched: ${reqs}"
+    for p in /nobots/moved.html /nobots/probed.html; do
+        if requested "$p"; then
+            fail "${mode}: a move robots.txt forbids was fetched: ${reqs}"
+        fi
+        refused_robots "move$name" "${other}${p}"
+    done
+    ok "${mode}: a move to a new host waits for its robots.txt"
 done
 
 # At -s1 a filter that accepts the link still beats robots.txt.
-crawl filter1 links.html -s1 "+localhost:${SRV_PORT}/nobots/*"
+crawl filter1 "${BASEURL}/links.html" -s1 "+localhost:${SRV_PORT}/nobots/*"
 requested /nobots/p.html || fail "-s1: the filter lost to robots.txt: ${reqs}"
 ok "-s1: an explicit filter still overrides robots.txt"
+
+# A start URL is fetched before its robots.txt, even on a second host.
+crawl seed "${BASEURL}/lh/ok.html" -s2 "${other}/nobots/seed.html"
+requested /nobots/seed.html || fail "a start URL robots.txt forbids was not fetched: ${reqs}"
+ok "a start URL is not held back by its robots.txt"
+
+# A lone file on a new host queues no robots.txt there.
+crawl lone "${BASEURL}/lone.html" -s2
+requested /lh/f.zip || fail "the lone file was not fetched: ${reqs}"
+robots_reads 1
+ok "a lone file reads no robots.txt"
+
+# A robots.txt that fails (404) leaves the host without rules.
+crawl missing "${BASEURL}/links.html" -s2 -F 'Mozilla errorrobots'
+requested /nobots/p.html || fail "a host without robots.txt lost a page: ${reqs}"
+robots_reads 2
+ok "a missing robots.txt forbids nothing"
+
+# An ftp link reads no robots.txt. The link crawl shows that the log line exists.
+crawl ftp "${BASEURL}/ftp.html" -s2
+grep -q 'Reading robots.txt of localhost' "${tmpdir}/links2/hts-log.txt" ||
+    fail_dump "no robots.txt reading is logged" "${tmpdir}/links2/hts-log.txt"
+if grep -q 'robots.txt of ftp:' "${tmpdir}/ftp/hts-log.txt"; then
+    fail_dump "an ftp link read a robots.txt" "${tmpdir}/ftp/hts-log.txt"
+fi
+ok "an ftp link reads no robots.txt"
+
+# Two more servers, under two names each, never answer robots.txt.
+main_log=$SRV_LOG main_url=$BASEURL
+hosts=()
+for i in 1 2; do
+    local_server_start --env LOCAL_SERVER_VERBOSE=1 --env "HANG_ROBOTS_LOG=${tmpdir}/hang.log" \
+        --log "${tmpdir}/hang${i}.log" --root "$doc"
+    hosts+=("127.0.0.1:${SRV_PORT}" "localhost:${SRV_PORT}")
+done
+SRV_LOG=$main_log BASEURL=$main_url
+links=''
+for h in "${hosts[@]}"; do links="${links}<a href=\"http://${h}/lh/hop.html\">h</a> "; done
+printf '<html><body>%s</body></html>\n' "$links" >"${doc}/hang.html"
+
+# A page waits one -T in all for the robots.txt files of its links. Each hop.html
+# then links within its host, whose robots.txt the main loop has given up on.
+crawl cap "${BASEURL}/hang.html" -s2 -T2 -c8
+waited=$(grep -c 'Reading robots.txt of .* first' "${tmpdir}/cap/hts-log.txt" || true)
+skipped=$(grep -c 'before its robots.txt, because' "${tmpdir}/cap/hts-log.txt" || true)
+if test "$waited" -gt 2 || test "$skipped" -lt 2; then
+    fail_dump "waited for ${waited} robots.txt, skipped ${skipped}, of ${#hosts[@]}" \
+        "${tmpdir}/cap/hts-log.txt"
+fi
+fetched=$(cat "${tmpdir}"/hang[12].log | grep -c '"GET /lh/ok2.html ' || true)
+test "$fetched" -eq "${#hosts[@]}" ||
+    fail "${fetched} of ${#hosts[@]} pages were fetched past the wait"
+ok "a page waits for robots.txt files at most one timeout"
