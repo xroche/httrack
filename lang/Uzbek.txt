@@ -369,7 +369,7 @@ Boshlang’ich sahifani yaratmoq
 Create a word database of all html pages
 Создать базу данных слов, содержащихся в html-страницах
 Build a complete RFC822 mail (MHT/EML) archive of the mirror
-Nusxaning to’liq RFC822 pochta arxivini (MHT/EML) yaratmoq
+Ko’zguning to’liq RFC822 pochta arxivini (MHT/EML) yaratmoq
 Create error logging and report files
 Создать лог файлы с информацией о работе и ошибках
 Generate DOS 8-3 filenames ONLY
@@ -943,43 +943,43 @@ Server terminated
 A fatal error has occurred during this mirror
 Joriy ko’chirish vaqtida jiddiy xatolik yuz berdi
 View Documentation
-Hujjatlarni ko'rish
+Hujjatlarni ko’rish
 Go To HTTrack Website
-HTTrack veb-saytiga o'tish
+HTTrack veb-saytiga o’tish
 Go To HTTrack Forum
-HTTrack forumiga o'tish
+HTTrack forumiga o’tish
 View License
-Litsenziyani ko'rish
+Litsenziyani ko’rish
 Beware: you local browser might be unable to browse files with embedded filenames
-Diqqat: mahalliy brauzeringiz nomi ichiga joylangan fayllarni ocholmasligi mumkin
+Diqqat: mahalliy brauzeringiz ichiga fayl nomlari joylangan fayllarni ocha olmasligi mumkin
 Recreated HTTrack internal cached resources
 HTTrack ichki kesh resurslari qayta yaratildi
 Could not create internal cached resources
-Ichki kesh resurslarini yaratib bo'lmadi
+Ichki kesh resurslarini yaratib bo’lmadi
 Could not get the system external storage directory
-Tizimning tashqi xotira jildini topib bo'lmadi
+Tizimning tashqi xotira jildini topib bo’lmadi
 Could not write to:
-Quyidagiga yozib bo'lmadi:
+Quyidagiga yozib bo’lmadi:
 Read-only media (SDCARD)
-Faqat o'qish uchun tashuvchi (SDCARD)
+Faqat o’qish uchun tashuvchi (SDCARD)
 No storage media (SDCARD)
-Xotira tashuvchisi yo'q (SDCARD)
+Xotira tashuvchisi yo’q (SDCARD)
 HTTrack may not be able to download websites until this problem is fixed
 Bu muammo bartaraf etilmaguncha HTTrack veb-saytlarni yuklab ololmasligi mumkin
 HTTrack: mirror '%s' stopped!
-HTTrack: "%s" nusxasi to'xtatildi!
+HTTrack: "%s" ko’zgusi to’xtatildi!
 Click on this notification to restart the interrupted mirror
 Uzilgan nusxani davom ettirish uchun bu bildirishnomani bosing
 HTTrack: could not save profile for '%s'!
-HTTrack: "%s" uchun profilni saqlab bo'lmadi!
+HTTrack: "%s" uchun profilni saqlab bo’lmadi!
 Proxy type:
 Proksi turi:
 Proxy protocol. HTTP: standard proxy. HTTP (CONNECT tunnel): sends every request through a CONNECT tunnel, for CONNECT-only proxies like Tor's HTTPTunnelPort. SOCKS5: default port 1080.
-Proksi protokoli. HTTP: oddiy proksi. HTTP (CONNECT tuneli): har bir so'rovni CONNECT tuneli orqali yuboradi; faqat CONNECT'ni qo'llab-quvvatlaydigan proksilar uchun, masalan Tor HTTPTunnelPort. SOCKS5: standart port 1080.
+Proksi protokoli. HTTP: oddiy proksi. HTTP (CONNECT tuneli): har bir so’rovni CONNECT tuneli orqali yuboradi; faqat CONNECT’ni qo’llab-quvvatlaydigan proksilar uchun, masalan Tor HTTPTunnelPort. SOCKS5: standart port 1080.
 Load cookies from file:
 Fayldan cookies yuklamoq:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
-Ko’chirib olishdan oldin Netscape cookies.txt faylidan cookies’ni oldindan yuklamoq.
+Cookies’ni saqlash uchun Netscape formatidagi cookies.txt faylidan foydalanmoq. HTTrack uni ko’chirib olishdan oldin yuklaydi va oxirida qayta yozadi. Undagi biror satr yuklanmagan bo’lsa, qayta yozmaydi.
 Pause between files:
 Fayllar orasidagi pauza:
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
@@ -1001,27 +1001,27 @@ Olib tashlanadigan so’rov kalitlari:
 Comma-separated query keys to drop from the saved-file naming (e.g. sid,utm_source).
 Saqlangan fayl nomidan olib tashlanadigan, vergul bilan ajratilgan so’rov kalitlari (masalan, sid,utm_source).
 Write a WARC archive of the crawl
-Qidiruvning WARC arxivini yozish
+Ko’chirib olishning WARC arxivini yozish
 Also save every fetched response into an ISO-28500 WARC/1.1 archive, next to the mirror.
-Har bir yuklab olingan javobni ISO-28500 WARC/1.1 arxiviga ham, ko'zgu yonida saqlash.
+Har bir yuklab olingan javobni ISO-28500 WARC/1.1 arxiviga ham, ko’zgu yonida saqlash.
 WARC archive name:
 WARC arxivi nomi:
 Optional base name for the WARC archive; leave blank to auto-name it under the output directory.
-WARC arxivi uchun ixtiyoriy asosiy nom; chiqish katalogida avtomatik nomlash uchun bo'sh qoldiring.
+WARC arxivi uchun ixtiyoriy asosiy nom; chiqish jildida avtomatik nomlash uchun bo’sh qoldiring.
 Report what changed since the previous mirror
-Oldingi nusxadan beri nima o’zgarganini xabar qilish
+Oldingi ko’zgudan beri nima o’zgarganini xabar qilish
 Also write hts-changes.json listing what this crawl left new, changed, unchanged and gone compared to the previous mirror.
-hts-changes.json ham yoziladi: unda ushbu yig’ish oldingi nusxaga nisbatan nimani yangi, o’zgargan, o’zgarmagan yoki yo’qolgan holda qoldirgani ro’yxati bo’ladi.
+hts-changes.json ham yoziladi: unda ushbu ko’chirib olish oldingi ko’zguga nisbatan nimani yangi, o’zgargan, o’zgarmagan yoki yo’qolgan holda qoldirgani ro’yxati bo’ladi.
 Inline assets as data: URIs (self-contained pages)
 Resurslarni data: URI sifatida joylash (mustaqil sahifalar)
 Once the mirror is finished, rewrite every saved page with its stylesheets, scripts, images and fonts embedded, so a page can also be opened on its own.
-Nusxalash tugagach, har bir saqlangan sahifa uslublar jadvallari, skriptlar, rasmlar va shriftlar joylangan holda qayta yoziladi, shunda sahifani alohida ham ochish mumkin.
+Ko’zgu yaratish tugagach, har bir saqlangan sahifa uslublar jadvallari, skriptlar, rasmlar va shriftlar joylangan holda qayta yoziladi, shunda sahifani alohida ham ochish mumkin.
 Largest inlined asset (bytes):
 Eng katta joylangan resurs (bayt):
 An asset above this size keeps an ordinary link; leave blank for the 10485760-byte default.
 Bu o’lchamdan katta resurs oddiy havolani saqlab qoladi; standart 10485760 bayt uchun bo’sh qoldiring.
 Seed the crawl from the site's sitemap
-Yig’ishni saytning sayt xaritasidan boshlash
+Ko’chirib olishni saytning sayt xaritasidan boshlash
 Read the site's sitemap (robots.txt Sitemap: lines, then /sitemap.xml) and add every URL it lists as a start URL.
 Saytning sayt xaritasini o’qish (robots.txt dagi Sitemap: qatorlari, so’ngra /sitemap.xml) va unda ko’rsatilgan har bir URL manzilni boshlang’ich manzil sifatida qo’shish.
 Sitemap address:
@@ -1033,7 +1033,7 @@ WARC arxivining CDXJ indeksini yozish
 Also write a sorted CDXJ index listing every record in the WARC archive, for replay tools.
 WARC arxividagi barcha yozuvlarni ro’yxatlovchi tartiblangan CDXJ indeksini ham yozish, qayta ijro vositalari uchun.
 Package the crawl as a WACZ file
-Qidiruvni WACZ fayliga paketlash
+Ko’chirib olishni WACZ fayliga paketlash
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
 WARC arxivi, uning CDXJ indeksi va ko’zgu sahifalarini bitta WACZ fayliga jamlash; WARC arxivi va CDXJ indeksini yoqadi.
 WARC segment size limit:
@@ -1045,9 +1045,9 @@ Xost taxalluslari:
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 Shu saytga xizmat qiluvchi va bittaga birlashtiriladigan boshqa xost nomlari; har satrda bitta qoida (masalan www2.example.com,m.example.com=example.com).
 Mirror %s and every host below it
-%s va uning ostidagi barcha xostlardan nusxa olish
+%s va uning ostidagi barcha xostlarning ko’zgusini yaratish
 Ignore %s and every host below it
-%s va uning ostidagi barcha xostlarni e'tiborsiz qoldirish
+%s va uning ostidagi barcha xostlarni e’tiborsiz qoldirish
 Manual
 Qo’llanma
 Max Retry-After(s)

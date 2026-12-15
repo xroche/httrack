@@ -979,7 +979,7 @@ Proxyprotokol. HTTP: standardproxy. HTTP (CONNECT-tunnel): sender hver forespør
 Load cookies from file:
 Indlæs cookies fra fil:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
-Indlæs cookies fra en Netscape cookies.txt-fil, før crawlingen starter.
+Brug en Netscape cookies.txt-fil som lager for cookies. HTTrack indlæser den før spejlkopieringen og skriver den tilbage til sidst, medmindre en linje i den ikke kunne indlæses.
 Pause between files:
 Pause mellem filer:
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
@@ -995,33 +995,33 @@ Sammenfold ikke gentagne skråstreger i URL'er.
 Keep the original query-string order
 Behold den oprindelige rækkefølge i forespørgselsstrengen
 Do not reorder query-string parameters when deduplicating URLs.
-Omorden ikke forespørgselsstrengens parametre, når dublerede URL'er fjernes.
+Omarrangér ikke forespørgselsstrengens parametre, når dublerede URL'er fjernes.
 Strip query keys:
 Fjern forespørgselsnøgler:
 Comma-separated query keys to drop from the saved-file naming (e.g. sid,utm_source).
 Kommaseparerede forespørgselsnøgler, der udelades i navngivningen af gemte filer (f.eks. sid,utm_source).
 Write a WARC archive of the crawl
-Skriv et WARC-arkiv af gennemsøgningen
+Skriv et WARC-arkiv af spejlkopieringen
 Also save every fetched response into an ISO-28500 WARC/1.1 archive, next to the mirror.
-Gem også hvert hentet svar i et ISO-28500 WARC/1.1-arkiv ved siden af spejlet.
+Gem også hvert hentet svar i et ISO-28500 WARC/1.1-arkiv ved siden af spejlkopien.
 WARC archive name:
 Navn på WARC-arkiv:
 Optional base name for the WARC archive; leave blank to auto-name it under the output directory.
 Valgfrit basisnavn til WARC-arkivet; lad feltet stå tomt for automatisk navngivning i outputmappen.
 Report what changed since the previous mirror
-Rapportér hvad der er ændret siden den forrige spejling
+Rapportér hvad der er ændret siden den forrige spejlkopiering
 Also write hts-changes.json listing what this crawl left new, changed, unchanged and gone compared to the previous mirror.
-Skriv også hts-changes.json med en liste over, hvad denne gennemgang efterlader som nyt, ændret, uændret eller forsvundet i forhold til den forrige spejling.
+Skriv også hts-changes.json med en liste over, hvad denne gennemgang efterlader som nyt, ændret, uændret eller forsvundet i forhold til den forrige spejlkopiering.
 Inline assets as data: URIs (self-contained pages)
 Indlejr ressourcer som data:-URI'er (selvstændige sider)
 Once the mirror is finished, rewrite every saved page with its stylesheets, scripts, images and fonts embedded, so a page can also be opened on its own.
-Når spejlingen er færdig, omskrives hver gemt side med dens typografiark, scripts, billeder og skrifttyper indlejret, så en side også kan åbnes alene.
+Når spejlkopieringen er færdig, omskrives hver gemt side med dens typografiark, scripts, billeder og skrifttyper indlejret, så en side også kan åbnes alene.
 Largest inlined asset (bytes):
 Største indlejrede ressource (byte):
 An asset above this size keeps an ordinary link; leave blank for the 10485760-byte default.
 En ressource over denne størrelse beholder et almindeligt link; lad feltet stå tomt for standardværdien på 10485760 byte.
 Seed the crawl from the site's sitemap
-Start gennemgangen fra webstedets sitemap
+Start spejlkopieringen fra webstedets sitemap
 Read the site's sitemap (robots.txt Sitemap: lines, then /sitemap.xml) and add every URL it lists as a start URL.
 Læs webstedets sitemap (Sitemap:-linjer i robots.txt, derefter /sitemap.xml) og tilføj hver angivet URL som startadresse.
 Sitemap address:
@@ -1033,9 +1033,9 @@ Skriv et CDXJ-indeks over WARC-arkivet
 Also write a sorted CDXJ index listing every record in the WARC archive, for replay tools.
 Skriv også et sorteret CDXJ-indeks over hver post i WARC-arkivet, til afspilningsværktøjer.
 Package the crawl as a WACZ file
-Pak gennemsøgningen som en WACZ-fil
+Pak spejlkopieringen som en WACZ-fil
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Saml WARC-arkivet, dets CDXJ-indeks og de spejlede sider i én WACZ-fil; medfører WARC-arkivet og CDXJ-indekset.
+Saml WARC-arkivet, dets CDXJ-indeks og de spejlkopierede sider i én WACZ-fil; medfører WARC-arkivet og CDXJ-indekset.
 WARC segment size limit:
 Største størrelse på WARC-segment:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
@@ -1097,7 +1097,7 @@ Indlejret indhold
 Log in with a browser...
 Log ind med en browser...
 Log in to the site in a browser, and crawl with the cookies and the browser identity it was given
-Log ind på webstedet i en browser, og crawl med de cookies og den browser-identitet, browseren fik
+Log ind på webstedet i en browser, og spejlkopiér med de cookies og den browser-identitet, browseren fik
 No Microsoft Edge WebView2 runtime is installed on this computer
 Der er ikke installeret nogen Microsoft Edge WebView2-runtime på denne computer
 Log in with a browser
@@ -1111,7 +1111,7 @@ Log ud
 The browser did not open: %s.
 Browseren blev ikke åbnet: %s.
 The browser came back with no cookies. The address and the browser identity are saved with the project when the wizard finishes.
-Browseren kom tilbage uden cookies. Adressen og browseridentiteten gemmes med projektet, når guiden er færdig.
+Browseren kom tilbage uden cookies. Adressen og browser-identiteten gemmes med projektet, når guiden er færdig.
 Cookies collected: %d. They are used when you press OK.
 Indsamlede cookies: %d. De bruges, når du trykker på OK.
 Cookies collected: %d. They are saved with the project when the wizard finishes.
@@ -1121,9 +1121,9 @@ Login-oplysningerne kunne ikke skrives til %s.
 %d of the browser's cookies were left out, because the engine would not read them.
 %d af browserens cookies blev udeladt, fordi HTTrack ikke kunne læse dem.
 Log in to the site in another tab of this browser. Open the developer tools (F12), then the Network tab, reload the page, right-click the first request and choose Copy as cURL (bash). Paste the text here. A cookies.txt export also works, for the first address in the list.
-Log ind på webstedet i en anden fane i denne browser. Åbn udviklerværktøjerne (F12) og derefter fanen Netværk, genindlæs siden, højreklik på den første anmodning og vælg Copy as cURL (bash). Indsæt teksten her. En cookies.txt-eksport virker også, for den første adresse på listen.
+Log ind på webstedet i en anden fane i denne browser. Åbn udviklerværktøjerne (F12) og derefter fanen Netværk, genindlæs siden, højreklik på den første forespørgsel og vælg Copy as cURL (bash). Indsæt teksten her. En cookies.txt-eksport virker også, for den første adresse på listen.
 Cookies for: %s. Browser identity: %s.
-Cookies til: %s. Browseridentitet: %s.
+Cookies til: %s. Browser-identitet: %s.
 A login cannot be saved for this address, so nothing was kept.
 Der kan ikke gemmes login-oplysninger for denne adresse, så intet blev gemt.
 Yes

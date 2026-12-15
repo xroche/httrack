@@ -965,9 +965,9 @@ Médium len na čítanie (SDCARD)
 No storage media (SDCARD)
 Žiadne úložné médium (SDCARD)
 HTTrack may not be able to download websites until this problem is fixed
-Kým sa tento problém nevyrieši, HTTrack nemusí sťahovať webové stránky
+Kým sa tento problém nevyrieši, HTTrack možno nebude môcť sťahovať webové stránky
 HTTrack: mirror '%s' stopped!
-HTTrack: zrkadlenie „%s“ bolo zastavené!
+HTTrack: kopírovanie „%s“ bolo zastavené!
 Click on this notification to restart the interrupted mirror
 Ťuknutím na toto oznámenie obnovíte prerušené zrkadlenie
 HTTrack: could not save profile for '%s'!
@@ -979,7 +979,7 @@ Protokol proxy. HTTP: štandardné proxy. HTTP (tunel CONNECT): odošle každú 
 Load cookies from file:
 Načítať cookies zo súboru:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
-Načítať cookies zo súboru Netscape cookies.txt pred začatím sťahovania.
+Použiť súbor cookies.txt vo formáte Netscape ako úložisko cookies. HTTrack ho načíta pred sťahovaním a na konci ho zapíše späť, okrem prípadu, keď sa v ňom niektorý riadok nepodarilo načítať.
 Pause between files:
 Prestávka medzi súbormi:
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
@@ -1009,19 +1009,19 @@ Názov archívu WARC:
 Optional base name for the WARC archive; leave blank to auto-name it under the output directory.
 Voliteľný základný názov archívu WARC; ponechajte prázdne pre automatické pomenovanie vo výstupnom adresári.
 Report what changed since the previous mirror
-Oznámiť, čo sa od predchádzajúceho zrkadlenia zmenilo
+Oznámiť, čo sa od predchádzajúceho kopírovania zmenilo
 Also write hts-changes.json listing what this crawl left new, changed, unchanged and gone compared to the previous mirror.
-Zapísať aj hts-changes.json so zoznamom toho, čo je oproti predchádzajúcemu zrkadleniu nové, zmenené, nezmenené alebo chýbajúce.
+Zapísať aj hts-changes.json so zoznamom toho, čo je oproti predchádzajúcemu kopírovaniu nové, zmenené, nezmenené alebo chýbajúce.
 Inline assets as data: URIs (self-contained pages)
 Vložiť zdroje ako URI data: (samostatné stránky)
 Once the mirror is finished, rewrite every saved page with its stylesheets, scripts, images and fonts embedded, so a page can also be opened on its own.
-Po dokončení zrkadlenia prepísať každú uloženú stránku s vloženými štýlmi, skriptmi, obrázkami a písmami, aby sa stránka dala otvoriť aj samostatne.
+Po dokončení kopírovania prepísať každú uloženú stránku s vloženými štýlmi, skriptmi, obrázkami a písmami, aby sa stránka dala otvoriť aj samostatne.
 Largest inlined asset (bytes):
 Najväčší vložený zdroj (bajty):
 An asset above this size keeps an ordinary link; leave blank for the 10485760-byte default.
 Zdroj väčší než táto veľkosť si ponechá bežný odkaz; ponechajte prázdne pre predvolených 10485760 bajtov.
 Seed the crawl from the site's sitemap
-Začať prehliadanie z mapy stránok
+Začať prehľadávanie z mapy stránok
 Read the site's sitemap (robots.txt Sitemap: lines, then /sitemap.xml) and add every URL it lists as a start URL.
 Načítať mapu stránok (riadky Sitemap: v súbore robots.txt, potom /sitemap.xml) a pridať každú uvedenú adresu URL ako počiatočnú.
 Sitemap address:
@@ -1035,7 +1035,7 @@ Zapísať aj zoradený index CDXJ so všetkými záznamami archívu WARC, pre n�
 Package the crawl as a WACZ file
 Zabaliť prehľadávanie do súboru WACZ
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Zlúčiť archív WARC, jeho index CDXJ a zrkadlené stránky do jedného súboru WACZ; vyžaduje archív WARC a index CDXJ.
+Zlúčiť archív WARC, jeho index CDXJ a skopírované stránky do jedného súboru WACZ; zapína aj archív WARC a index CDXJ.
 WARC segment size limit:
 Najväčšia veľkosť segmentu WARC:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
@@ -1045,7 +1045,7 @@ Aliasy hostiteľa:
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
 Ďalšie názvy hostiteľov poskytujúce tú istú lokalitu, zlúčené do jedného, jedno pravidlo na riadok (napr. www2.example.com,m.example.com=example.com).
 Mirror %s and every host below it
-Zrkadliť %s a všetkých hostiteľov pod ním
+Kopírovať %s a všetkých hostiteľov pod ním
 Ignore %s and every host below it
 Ignorovať %s a všetkých hostiteľov pod ním
 Manual
@@ -1055,7 +1055,7 @@ Max. Retry-After (s)
 Longest delay to obey when a server sends a Retry-After header. Use 0 to retry without waiting.
 Najdlhšie čakanie, ktoré sa dodrží, keď server pošle hlavičku Retry-After. Zadajte 0 na opakovanie bez čakania.
 The rules you set here apply to the mirror now running. Removing a rule lets new links through again, but a link it already refused will not come back in this run.
-Pravidlá, ktoré tu nastavíte, platia pre práve prebiehajúce zrkadlenie. Odstránenie pravidla znova prepustí nové odkazy, ale odkaz, ktorý pravidlo už odmietlo, sa v tomto zrkadlení nevráti.
+Pravidlá, ktoré tu nastavíte, platia pre práve prebiehajúce kopírovanie. Odstránenie pravidla znova prepustí nové odkazy, ale odkaz, ktorý pravidlo už odmietlo, sa v tomto kopírovaní nevráti.
 This scan rule cannot be used. A rule starts with + or -, then a pattern, and holds one short line.
 Toto pravidlo pre vyhľadávanie nemožno použiť. Pravidlo začína znakom + alebo -, za ním nasleduje vzor a musí sa zmestiť na jeden krátky riadok.
 Theme:
@@ -1111,11 +1111,11 @@ Odhlásiť
 The browser did not open: %s.
 Prehliadač sa nepodarilo otvoriť: %s.
 The browser came back with no cookies. The address and the browser identity are saved with the project when the wizard finishes.
-Prehliadač nevrátil žiadne cookies. Adresa a identita prehliadača sa po dokončení sprievodcu uložia s projektom.
+Prehliadač nevrátil žiadne cookies. Adresa a identifikácia prehliadača sa po dokončení pomocníka uložia s projektom.
 Cookies collected: %d. They are used when you press OK.
 Získaných cookies: %d. Použijú sa po stlačení OK.
 Cookies collected: %d. They are saved with the project when the wizard finishes.
-Získaných cookies: %d. Po dokončení sprievodcu sa uložia s projektom.
+Získaných cookies: %d. Po dokončení pomocníka sa uložia s projektom.
 The login could not be written to %s.
 Prihlásenie sa nepodarilo zapísať do %s.
 %d of the browser's cookies were left out, because the engine would not read them.
@@ -1123,7 +1123,7 @@ Cookies z prehliadača boli vynechané v počte %d, pretože ich HTTrack nedoká
 Log in to the site in another tab of this browser. Open the developer tools (F12), then the Network tab, reload the page, right-click the first request and choose Copy as cURL (bash). Paste the text here. A cookies.txt export also works, for the first address in the list.
 Prihláste sa na stránku na inej karte tohto prehliadača. Otvorte nástroje pre vývojárov (F12) a potom kartu Sieť, znova načítajte stránku, kliknite pravým tlačidlom na prvú požiadavku a zvoľte Copy as cURL (bash). Vložte text sem. Funguje aj export cookies.txt, pre prvú adresu v zozname.
 Cookies for: %s. Browser identity: %s.
-Cookies pre: %s. Identita prehliadača: %s.
+Cookies pre: %s. Identifikácia prehliadača: %s.
 A login cannot be saved for this address, so nothing was kept.
 Pre túto adresu nie je možné uložiť prihlásenie, takže sa nič neuložilo.
 Yes

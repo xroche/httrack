@@ -979,7 +979,7 @@ Protokol posrednika. HTTP: standardni posrednik. HTTP (CONNECT tunel): šalje sv
 Load cookies from file:
 Učitati kolačiće iz datoteke:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
-Prije zrcaljenja učitati kolačiće iz datoteke Netscape cookies.txt.
+Koristiti datoteku cookies.txt u Netscape formatu kao spremište kolačića. HTTrack je učitava prije zrcaljenja i na kraju je ponovno zapisuje, osim ako neki njezin redak nije bilo moguće učitati.
 Pause between files:
 Stanka između datoteka:
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
@@ -987,7 +987,7 @@ Nasumična odgoda između preuzimanja datoteka, u sekundama. Za nasumični raspo
 Keep the www. prefix (do not merge www.host with host)
 Zadržati www. predmetak (ne spajati www.host s host)
 Do not treat www.host and host as the same site.
-www.host i host ne smatrati istim web-mjestom.
+www.host i host ne smatrati istim mrežnim mjestom.
 Keep double slashes in URLs
 Zadržati dvostruke kose crte u URL-ovima
 Do not collapse duplicate slashes in URLs.
@@ -1001,45 +1001,45 @@ Ukloniti ključeve upita:
 Comma-separated query keys to drop from the saved-file naming (e.g. sid,utm_source).
 Zarezom odvojeni ključevi upita koji se izostavljaju iz naziva spremljenih datoteka (npr. sid,utm_source).
 Write a WARC archive of the crawl
-Zapiši WARC arhivu obilaska
+Zapisati WARC arhivu obilaska
 Also save every fetched response into an ISO-28500 WARC/1.1 archive, next to the mirror.
-Spremi i svaki preuzeti odgovor u ISO-28500 WARC/1.1 arhivu, uz zrcalo.
+Spremiti i svaki preuzeti odgovor u ISO-28500 WARC/1.1 arhivu, uz zrcalo.
 WARC archive name:
 Naziv WARC arhive:
 Optional base name for the WARC archive; leave blank to auto-name it under the output directory.
-Neobavezni osnovni naziv WARC arhive; ostavite prazno za automatsko imenovanje u izlaznom direktoriju.
+Neobavezni osnovni naziv WARC arhive; ostavite prazno za automatsko imenovanje u izlaznoj mapi.
 Report what changed since the previous mirror
-Prijavi što se promijenilo od prethodnog zrcaljenja
+Prijaviti što se promijenilo od prethodnog zrcaljenja
 Also write hts-changes.json listing what this crawl left new, changed, unchanged and gone compared to the previous mirror.
-Zapiši i hts-changes.json s popisom onoga što je u odnosu na prethodno zrcaljenje novo, promijenjeno, nepromijenjeno ili nestalo.
+Zapisati i hts-changes.json s popisom onoga što je u odnosu na prethodno zrcaljenje novo, promijenjeno, nepromijenjeno ili nestalo.
 Inline assets as data: URIs (self-contained pages)
-Ugradi resurse kao data: URI-je (samostalne stranice)
+Ugraditi resurse kao data: URI-je (samostalne stranice)
 Once the mirror is finished, rewrite every saved page with its stylesheets, scripts, images and fonts embedded, so a page can also be opened on its own.
-Nakon dovršetka zrcaljenja ponovno zapiši svaku spremljenu stranicu s ugrađenim stilskim listovima, skriptama, slikama i fontovima, tako da se stranica može otvoriti i zasebno.
+Nakon dovršetka zrcaljenja ponovno zapisati svaku spremljenu stranicu s ugrađenim stilskim listovima, skriptama, slikama i fontovima, tako da se stranica može otvoriti i zasebno.
 Largest inlined asset (bytes):
 Najveći ugrađeni resurs (bajtovi):
 An asset above this size keeps an ordinary link; leave blank for the 10485760-byte default.
 Resurs veći od ove veličine zadržava običnu poveznicu; ostavite prazno za zadanih 10485760 bajtova.
 Seed the crawl from the site's sitemap
-Pokreni pretraživanje iz karte web-mjesta
+Pokrenuti obilazak iz karte mrežnog mjesta
 Read the site's sitemap (robots.txt Sitemap: lines, then /sitemap.xml) and add every URL it lists as a start URL.
-Pročitaj kartu web-mjesta (retke Sitemap: iz robots.txt, zatim /sitemap.xml) i dodaj svaki navedeni URL kao početnu adresu.
+Pročitati kartu mrežnog mjesta (retke Sitemap: iz robots.txt, zatim /sitemap.xml) i dodati svaki navedeni URL kao početnu adresu.
 Sitemap address:
-Adresa karte web-mjesta:
+Adresa karte mrežnog mjesta:
 Address of a sitemap to read instead of probing the site; leave blank to probe robots.txt then /sitemap.xml.
-Adresa karte web-mjesta koju treba pročitati umjesto ispitivanja web-mjesta; ostavite prazno za ispitivanje robots.txt pa /sitemap.xml.
+Adresa karte mrežnog mjesta koju treba pročitati umjesto ispitivanja mrežnog mjesta; ostavite prazno za ispitivanje robots.txt pa /sitemap.xml.
 Write a CDXJ index of the WARC archive
-Zapiši CDXJ indeks WARC arhive
+Zapisati CDXJ indeks WARC arhive
 Also write a sorted CDXJ index listing every record in the WARC archive, for replay tools.
-Zapiši i sortirani CDXJ indeks sa svim zapisima WARC arhive, za alate za reprodukciju.
+Zapisati i sortirani CDXJ indeks sa svim zapisima WARC arhive, za alate za reprodukciju.
 Package the crawl as a WACZ file
-Zapakiraj obilazak u WACZ datoteku
+Zapakirati obilazak u WACZ datoteku
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Objedini WARC arhivu, njezin CDXJ indeks i zrcaljene stranice u jednu WACZ datoteku; uključuje WARC arhivu i CDXJ indeks.
+Objediniti WARC arhivu, njezin CDXJ indeks i zrcaljene stranice u jednu WACZ datoteku; uključuje WARC arhivu i CDXJ indeks.
 WARC segment size limit:
 Najveća veličina WARC segmenta:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
-Započni novi WARC segment kada trenutni prijeđe ovaj broj bajtova; ostavite prazno ili 0 za jednu datoteku.
+Započeti novi WARC segment kada trenutni prijeđe ovaj broj bajtova; ostavite prazno ili 0 za jednu datoteku.
 Host aliases:
 Aliasi poslužitelja:
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
@@ -1111,9 +1111,9 @@ Odjava
 The browser did not open: %s.
 Preglednik se nije otvorio: %s.
 The browser came back with no cookies. The address and the browser identity are saved with the project when the wizard finishes.
-Preglednik nije vratio nijedan kolačić. Adresa i identitet preglednika spremit će se s projektom kada pomoćnik završi.
+Preglednik nije vratio nijedan kolačić. Adresa i pregledničko obilježje spremit će se s projektom kada pomoćnik završi.
 Cookies collected: %d. They are used when you press OK.
-Prikupljeni kolačići: %d. Upotrijebit će se kada stisnete U redu.
+Prikupljeni kolačići: %d. Upotrijebit će se kada stisnete OK.
 Cookies collected: %d. They are saved with the project when the wizard finishes.
 Prikupljeni kolačići: %d. Spremit će se s projektom kada pomoćnik završi.
 The login could not be written to %s.
@@ -1123,7 +1123,7 @@ Prijavu nije moguće zapisati u %s.
 Log in to the site in another tab of this browser. Open the developer tools (F12), then the Network tab, reload the page, right-click the first request and choose Copy as cURL (bash). Paste the text here. A cookies.txt export also works, for the first address in the list.
 Prijavite se na stranicu u drugoj kartici ovog preglednika. Otvorite alate za razvojne programere (F12), zatim karticu Mreža, ponovno učitajte stranicu, desnom tipkom kliknite prvi zahtjev i odaberite Copy as cURL (bash). Zalijepite tekst ovdje. Radi i izvoz cookies.txt, za prvu adresu na popisu.
 Cookies for: %s. Browser identity: %s.
-Kolačići za: %s. Identitet preglednika: %s.
+Kolačići za: %s. Pregledničko obilježje: %s.
 A login cannot be saved for this address, so nothing was kept.
 Prijava se ne može spremiti za ovu adresu, pa ništa nije spremljeno.
 Yes

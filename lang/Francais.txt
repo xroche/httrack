@@ -979,7 +979,7 @@ Protocole du proxy. HTTP : proxy standard. HTTP (tunnel CONNECT) : envoie chaque
 Load cookies from file:
 Charger les cookies depuis un fichier :
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
-Précharger les cookies depuis un fichier Netscape cookies.txt avant la copie du site.
+Utiliser un fichier cookies.txt au format Netscape pour stocker les cookies. HTTrack le charge avant la copie du site et le réécrit à la fin, sauf si une de ses lignes n'a pas pu être chargée.
 Pause between files:
 Pause entre les fichiers :
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
@@ -1001,7 +1001,7 @@ Supprimer les clés de query string :
 Comma-separated query keys to drop from the saved-file naming (e.g. sid,utm_source).
 Clés de query string à retirer du nommage des fichiers enregistrés, séparées par des virgules (par ex. sid,utm_source).
 Write a WARC archive of the crawl
-Écrire une archive WARC du crawl
+Écrire une archive WARC de la copie
 Also save every fetched response into an ISO-28500 WARC/1.1 archive, next to the mirror.
 Enregistrer aussi chaque réponse téléchargée dans une archive WARC/1.1 (ISO-28500), à côté du miroir.
 WARC archive name:
@@ -1009,9 +1009,9 @@ Nom de l'archive WARC :
 Optional base name for the WARC archive; leave blank to auto-name it under the output directory.
 Nom de base optionnel pour l'archive WARC ; laissez vide pour le générer automatiquement dans le répertoire de sortie.
 Report what changed since the previous mirror
-Signaler ce qui a changé depuis le miroir précédent
+Signaler ce qui a changé depuis la copie précédente
 Also write hts-changes.json listing what this crawl left new, changed, unchanged and gone compared to the previous mirror.
-Écrire aussi hts-changes.json, qui liste ce que ce crawl laisse nouveau, modifié, inchangé ou disparu par rapport au miroir précédent.
+Écrire aussi hts-changes.json, qui liste ce que cette copie laisse nouveau, modifié, inchangé ou disparu par rapport à la copie précédente.
 Inline assets as data: URIs (self-contained pages)
 Intégrer les ressources en URI data: (pages autonomes)
 Once the mirror is finished, rewrite every saved page with its stylesheets, scripts, images and fonts embedded, so a page can also be opened on its own.
@@ -1033,7 +1033,7 @@ Write a CDXJ index of the WARC archive
 Also write a sorted CDXJ index listing every record in the WARC archive, for replay tools.
 Écrire aussi un index CDXJ trié listant chaque enregistrement de l'archive WARC, pour les outils de relecture.
 Package the crawl as a WACZ file
-Empaqueter le crawl dans un fichier WACZ
+Empaqueter la copie dans un fichier WACZ
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
 Regrouper l'archive WARC, son index CDXJ et les pages du miroir dans un seul fichier WACZ ; implique l'archive WARC et l'index CDXJ.
 WARC segment size limit:
@@ -1113,7 +1113,7 @@ Le navigateur ne s'est pas ouvert : %s.
 The browser came back with no cookies. The address and the browser identity are saved with the project when the wizard finishes.
 Le navigateur n'a renvoyé aucun cookie. L'adresse et l'identité du navigateur seront enregistrées avec le projet à la fin du Compagnon.
 Cookies collected: %d. They are used when you press OK.
-Cookies récupérés : %d. Ils seront utilisés quand vous cliquerez sur Oui.
+Cookies récupérés : %d. Ils seront utilisés quand vous cliquerez sur OK.
 Cookies collected: %d. They are saved with the project when the wizard finishes.
 Cookies récupérés : %d. Ils seront enregistrés avec le projet à la fin du Compagnon.
 The login could not be written to %s.

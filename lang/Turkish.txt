@@ -973,13 +973,13 @@ Yarım kalan yansıyı sürdürmek için bu bildirime dokunun
 HTTrack: could not save profile for '%s'!
 HTTrack: "%s" için profil kaydedilemedi!
 Proxy type:
-Proxy türü:
+Vekil sunucu türü:
 Proxy protocol. HTTP: standard proxy. HTTP (CONNECT tunnel): sends every request through a CONNECT tunnel, for CONNECT-only proxies like Tor's HTTPTunnelPort. SOCKS5: default port 1080.
-Proxy protokolü. HTTP: standart proxy. HTTP (CONNECT tüneli): her isteği bir CONNECT tüneli üzerinden gönderir; Tor'un HTTPTunnelPort gibi yalnızca CONNECT destekleyen proxy'ler için. SOCKS5: varsayılan bağlantı noktası 1080.
+Vekil sunucu protokolü. HTTP: standart vekil sunucu. HTTP (CONNECT tüneli): her isteği bir CONNECT tüneli üzerinden gönderir; Tor'un HTTPTunnelPort'u gibi yalnızca CONNECT destekleyen vekil sunucular içindir. SOCKS5: varsayılan bağlantı noktası 1080.
 Load cookies from file:
 Çerezleri dosyadan yükle:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
-Taramadan önce bir Netscape cookies.txt dosyasından çerezleri önceden yükle.
+Çerez deposu olarak Netscape biçiminde bir cookies.txt dosyası kullan. HTTrack bu dosyayı yansı işleminden önce yükler ve sonunda geri yazar; ancak içindeki bir satır yüklenemediyse geri yazmaz.
 Pause between files:
 Dosyalar arasında bekleme:
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
@@ -1003,19 +1003,19 @@ Kaydedilen dosya adlandırmasından çıkarılacak, virgülle ayrılmış sorgu 
 Write a WARC archive of the crawl
 Taramanın WARC arşivini yaz
 Also save every fetched response into an ISO-28500 WARC/1.1 archive, next to the mirror.
-İndirilen her yanıtı ayrıca aynanın yanına bir ISO-28500 WARC/1.1 arşivine kaydet.
+İndirilen her yanıtı ayrıca yansının yanına bir ISO-28500 WARC/1.1 arşivine kaydet.
 WARC archive name:
 WARC arşivi adı:
 Optional base name for the WARC archive; leave blank to auto-name it under the output directory.
 WARC arşivi için isteğe bağlı temel ad; çıktı dizininde otomatik adlandırma için boş bırakın.
 Report what changed since the previous mirror
-Önceki yansımadan bu yana değişenleri bildir
+Önceki yansıdan bu yana değişenleri bildir
 Also write hts-changes.json listing what this crawl left new, changed, unchanged and gone compared to the previous mirror.
-Ayrıca hts-changes.json yazarak bu taramanın önceki yansımaya göre neyi yeni, değişmiş, değişmemiş veya kaybolmuş bıraktığını listele.
+Ayrıca hts-changes.json yazarak bu taramanın önceki yansıya göre neyi yeni, değişmiş, değişmemiş veya kaybolmuş bıraktığını listele.
 Inline assets as data: URIs (self-contained pages)
 Kaynakları data: URI olarak göm (kendi kendine yeten sayfalar)
 Once the mirror is finished, rewrite every saved page with its stylesheets, scripts, images and fonts embedded, so a page can also be opened on its own.
-Yansılama bittiğinde, kaydedilen her sayfa stil sayfaları, betikleri, görselleri ve yazı tipleri gömülü olarak yeniden yazılır; böylece sayfa tek başına da açılabilir.
+Yansılama bittiğinde, kaydedilen her sayfa stil sayfaları, betikleri, resimleri ve yazı tipleri gömülü olarak yeniden yazılır; böylece sayfa tek başına da açılabilir.
 Largest inlined asset (bytes):
 En büyük gömülü kaynak (bayt):
 An asset above this size keeps an ordinary link; leave blank for the 10485760-byte default.
@@ -1035,7 +1035,7 @@ WARC arşivindeki tüm kayıtları listeleyen sıralı bir CDXJ dizini de yaz; y
 Package the crawl as a WACZ file
 Taramayı WACZ dosyası olarak paketle
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-WARC arşivini, CDXJ dizinini ve aynalanan sayfaları tek bir WACZ dosyasında topla; WARC arşivini ve CDXJ dizinini gerektirir.
+WARC arşivini, CDXJ dizinini ve yansılanan sayfaları tek bir WACZ dosyasında topla; WARC arşivini ve CDXJ dizinini de etkinleştirir.
 WARC segment size limit:
 WARC parça boyutu sınırı:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
@@ -1063,9 +1063,9 @@ Tema:
 Classic
 Klasik
 Accept headers
-Accept üstbilgileri
+Accept başlıkları
 The Accept header sent for each kind of link. Automatic sends what the chosen browser sends.
-Her bağlantı türü için gönderilen Accept üstbilgisi. Otomatik, seçilen tarayıcının gönderdiğini gönderir.
+Her bağlantı türü için gönderilen Accept başlığı. Otomatik, seçilen tarayıcının gönderdiğini gönderir.
 Automatic
 Otomatik
 Old HTTrack value
@@ -1079,7 +1079,7 @@ Satır içi çerçeveler
 Frames
 Çerçeveler
 Images
-Görüntüler
+Resimler
 Style sheets
 Stil sayfaları
 Scripts
@@ -1121,7 +1121,7 @@ Oturum açma bilgisi %s dosyasına yazılamadı.
 %d of the browser's cookies were left out, because the engine would not read them.
 Tarayıcının çerezlerinden %d tanesi dışarıda bırakıldı, çünkü HTTrack onları okuyamazdı.
 Log in to the site in another tab of this browser. Open the developer tools (F12), then the Network tab, reload the page, right-click the first request and choose Copy as cURL (bash). Paste the text here. A cookies.txt export also works, for the first address in the list.
-Bu tarayıcının başka bir sekmesinde siteye giriş yapın. Geliştirici araçlarını (F12) ve ardından Ağ sekmesini açın, sayfayı yeniden yükleyin, ilk isteğe sağ tıklayın ve Copy as cURL (bash) seçeneğini seçin. Metni buraya yapıştırın. Bir cookies.txt dışa aktarımı da kullanılabilir; listedeki ilk adres için kullanılır.
+Bu tarayıcının başka bir sekmesinde siteye oturum açın. Geliştirici araçlarını (F12) ve ardından Ağ sekmesini açın, sayfayı yeniden yükleyin, ilk isteğe sağ tıklayın ve Copy as cURL (bash) seçeneğini seçin. Metni buraya yapıştırın. Bir cookies.txt dışa aktarımı da kullanılabilir; listedeki ilk adres için kullanılır.
 Cookies for: %s. Browser identity: %s.
 Çerezlerin ait olduğu siteler: %s. Tarayıcı kimliği: %s.
 A login cannot be saved for this address, so nothing was kept.
