@@ -112,13 +112,13 @@ typedef enum hts_break_status {
 typedef struct hts_breakpoint {
   String name;
   hts_break_on on;
-  char *url;        /* the rule "+glob", or NULL for any URL */
-  char *mime;       /* the rule "+mime:glob", or NULL for any type */
+  char *url;  /* the rule "+glob", or NULL for any URL */
+  char *mime; /* the rule "+mime:glob", or NULL for any type */
   hts_break_status status_is;
   int status;         /* the code, or N of "Nxx" */
   hts_refusal reason; /* HTS_REFUSAL_NONE for any */
   LLint count;        /* the match that fires it */
-  LLint hits;       /* the matches so far */
+  LLint hits;         /* the matches so far */
 } hts_breakpoint;
 
 /* One event a breakpoint can match. A link has adr and fil, or only text when

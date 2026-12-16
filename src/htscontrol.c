@@ -1834,6 +1834,7 @@ typedef struct hts_control {
     hts_boolean due;
     control_pause_cause cause;
   } idle_line;
+
   hts_breakpoint breaks[HTS_CONTROL_BREAKPOINTS_MAX];
   int nbreaks;
 } hts_control;
