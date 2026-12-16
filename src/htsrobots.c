@@ -125,54 +125,60 @@ static hts_boolean robots_pattern_match(const char *pattern, const char *path) {
   return HTS_TRUE;
 }
 
+/* Find the node below the list head `head` that holds the rules of `adr`. */
+static robots_wizard *robots_host(const robots_wizard *head, const char *adr) {
+  robots_wizard *node;
+
+  for (node = head != NULL ? head->next : NULL; node != NULL;
+       node = node->next) {
+    if (node->adr != NULL && hts_streq_ci(node->adr, adr))
+      return node;
+  }
+  return NULL;
+}
+
 /* fil="": is a rule set already recorded for this host? */
 int checkrobots(const robots_wizard *robots, const char *adr, const char *fil) {
-  while(robots) {
-    if (robots->adr != NULL && hts_streq_ci(robots->adr, adr)) {
-      if (fil[0]) {
-        /* RFC 9309: longest pattern wins, Allow beats Disallow on ties. */
-        int ptr = 0;
-        char line[HTS_ROBOTS_LINE_SIZE + 2];
-        size_t toklen = robots->token != NULL ? strlen(robots->token) : 0;
-        size_t best_len = 0;
-        hts_boolean matched = HTS_FALSE;
-        hts_boolean best_allow = HTS_FALSE;
+  const robots_wizard *const host = robots_host(robots, adr);
+  /* RFC 9309: longest pattern wins, Allow beats Disallow on ties. */
+  int ptr = 0;
+  char line[HTS_ROBOTS_LINE_SIZE + 2];
+  const size_t toklen =
+      host != NULL && host->token != NULL ? strlen(host->token) : 0;
+  size_t best_len = 0;
+  hts_boolean matched = HTS_FALSE;
+  hts_boolean best_allow = HTS_FALSE;
 
-        while (ptr < (int) toklen) {
-          int adv;
-          const hts_boolean cut = binput_line(
-              robots->token + ptr, robots->token + toklen, HTS_BUF(line), &adv);
+  if (host == NULL)
+    return 0;
+  if (!fil[0])
+    return -1;
+  while (ptr < (int) toklen) {
+    int adv;
+    const hts_boolean cut = binput_line(host->token + ptr, host->token + toklen,
+                                        HTS_BUF(line), &adv);
 
-          ptr += adv;
-          /* fail closed: keep a cut Disallow, which only forbids more, and
-             skip a cut Allow, which would permit more */
-          if ((cut && line[0] == 'A') || (line[0] != 'A' && line[0] != 'D'))
-            continue;
-          {
-            const hts_boolean is_allow =
-                (line[0] == 'A') ? HTS_TRUE : HTS_FALSE;
-            const char *pat = line + 1;
+    ptr += adv;
+    /* fail closed: keep a cut Disallow, which only forbids more, and
+       skip a cut Allow, which would permit more */
+    if ((cut && line[0] == 'A') || (line[0] != 'A' && line[0] != 'D'))
+      continue;
+    {
+      const hts_boolean is_allow = line[0] == 'A';
+      const char *pat = line + 1;
 
-            if (robots_pattern_match(pat, fil)) {
-              const size_t len = strlen(pat);
+      if (robots_pattern_match(pat, fil)) {
+        const size_t len = strlen(pat);
 
-              if (!matched || len > best_len || (len == best_len && is_allow)) {
-                matched = HTS_TRUE;
-                best_len = len;
-                best_allow = is_allow;
-              }
-            }
-          }
+        if (!matched || len > best_len || (len == best_len && is_allow)) {
+          matched = HTS_TRUE;
+          best_len = len;
+          best_allow = is_allow;
         }
-        if (matched && !best_allow)
-          return -1; // forbidden
-      } else {
-        return -1;
       }
     }
-    robots = robots->next;
   }
-  return 0;
+  return matched && !best_allow ? -1 : 0;
 }
 
 /* Append "<marker><pattern>\n" to the rule blob; HTS_FALSE past the cap. */
@@ -304,56 +310,75 @@ void robots_parse(httrackp *opt, robots_wizard *robots, const char *adr,
 
 hts_boolean checkrobots_set(robots_wizard *robots, const char *adr,
                             const char *data) {
-  while(robots) {
-    if (robots->adr != NULL && hts_streq_ci(robots->adr, adr)) {
-      char *const token = strdupt(data);
+  robots_wizard *const host = robots_host(robots, adr);
+  robots_wizard *node;
 
-      if (token == NULL)
-        return HTS_FALSE;
-      freet(robots->token);
-      robots->token = token;
-      return HTS_TRUE;
-    } else if (!robots->next) {
-      robots_wizard *node = (robots_wizard *) calloct(1, sizeof(robots_wizard));
+  if (host != NULL) {
+    char *const token = strdupt(data);
 
-      if (node == NULL)
-        return HTS_FALSE;
-      node->adr = strdupt(adr);
-      node->token = strdupt(data);
-      if (node->adr == NULL || node->token == NULL) {
-        freet(node->adr);
-        freet(node->token);
-        freet(node);
-        return HTS_FALSE;
-      }
-      robots->next = node;
-      return HTS_TRUE;
-    }
-    robots = robots->next;
+    if (token == NULL)
+      return HTS_FALSE;
+    freet(host->token);
+    host->token = token;
+    return HTS_TRUE;
   }
-  return HTS_FALSE;
+  if (robots == NULL)
+    return HTS_FALSE;
+  while (robots->next != NULL)
+    robots = robots->next;
+  node = (robots_wizard *) calloct(1, sizeof(robots_wizard));
+  if (node == NULL)
+    return HTS_FALSE;
+  node->adr = strdupt(adr);
+  node->token = strdupt(data);
+  if (node->adr == NULL || node->token == NULL) {
+    freet(node->adr);
+    freet(node->token);
+    freet(node);
+    return HTS_FALSE;
+  }
+  robots->next = node;
+  return HTS_TRUE;
 }
 
 void robots_claim(httrackp *opt, robots_wizard *robots, const char *adr) {
-  if (!checkrobots_set(robots, adr, ""))
+  robots_wizard *node;
+
+  if (!checkrobots_set(robots, adr, "")) {
     hts_log_print(opt, LOG_WARNING, "No memory to record robots.txt for %s",
                   adr_nologin(opt, adr));
+    return;
+  }
+  node = robots_host(robots, adr);
+  if (node != NULL)
+    node->pending = HTS_TRUE;
 }
 
-/* The node of `adr`, or NULL. */
-static robots_wizard *robots_node(robots_wizard *robots, const char *adr) {
-  for (; robots != NULL; robots = robots->next) {
-    if (robots->adr != NULL && hts_streq_ci(robots->adr, adr))
-      return robots;
-  }
-  return NULL;
+void robots_answered(robots_wizard *robots, const char *adr) {
+  robots_wizard *const node = robots_host(robots, adr);
+
+  if (node != NULL)
+    node->pending = HTS_FALSE;
+}
+
+hts_boolean robots_awaitable(const robots_wizard *robots, const char *adr) {
+  const robots_wizard *const node = robots_host(robots, adr);
+
+  return node != NULL && node->pending && !node->waited_out;
+}
+
+void robots_waited_out(robots_wizard *robots, const char *adr) {
+  robots_wizard *const node = robots_host(robots, adr);
+
+  if (node != NULL)
+    node->waited_out = HTS_TRUE;
 }
 
 void robots_mark_loaded(httrackp *opt, robots_wizard *robots, const char *adr) {
-  robots_wizard *node = robots_node(robots, adr);
+  robots_wizard *node = robots_host(robots, adr);
 
   if (node == NULL && checkrobots_set(robots, adr, ""))
-    node = robots_node(robots, adr);
+    node = robots_host(robots, adr);
   if (node != NULL)
     node->loaded = HTS_TRUE;
   else
@@ -362,11 +387,9 @@ void robots_mark_loaded(httrackp *opt, robots_wizard *robots, const char *adr) {
 }
 
 hts_boolean robots_loaded(const robots_wizard *robots, const char *adr) {
-  for (; robots != NULL; robots = robots->next) {
-    if (robots->adr != NULL && hts_streq_ci(robots->adr, adr))
-      return robots->loaded;
-  }
-  return HTS_FALSE;
+  const robots_wizard *const node = robots_host(robots, adr);
+
+  return node != NULL && node->loaded;
 }
 
 void checkrobots_free(robots_wizard * robots) {

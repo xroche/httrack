@@ -1,0 +1,74 @@
+#!/bin/bash
+# SIGTERM, ^C and the abort lock file must end a parse that waits for a new host's robots.txt.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+skip_on_windows "MSYS cannot signal a native httrack.exe"
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_2830.XXXXXX") || exit 1
+crawlpid=
+cleanup_push rm -rf "$tmpdir"
+kill_crawl() { test -z "$crawlpid" || kill_tree "$crawlpid"; }
+cleanup_push kill_crawl
+
+doc="${tmpdir}/doc"
+mkdir -p "$doc"
+hang="${tmpdir}/hang.log"
+hangsrv="${tmpdir}/hang-srv.log"
+local_server_start --env "HANG_ROBOTS_LOG=${hang}" --env LOCAL_SERVER_VERBOSE=1 \
+    --log "$hangsrv" --root "$doc"
+hangport=$SRV_PORT
+printf '<html><body><a href="http://127.0.0.1:%s/p.html">p</a></body></html>\n' \
+    "$hangport" >"${doc}/index.html"
+printf '<html><body>p</body></html>\n' >"${doc}/p.html"
+printf '<html><body><a href="/hops/away.php">h</a></body></html>\n' >"${doc}/hop.html"
+local_server_start --env "HOPS_AWAY_PORT=${hangport}" --root "$doc"
+
+# stop_during_wait SIGNAL [PAGE [ARGS...]]: SIGNAL, or ABORT for the abort lock file, must end the robots.txt wait at once.
+stop_during_wait() {
+    local sig=$1 page=${2:-index.html}
+    shift
+    test $# -eq 0 || shift
+    : >"$hang"
+    httrack "${BASEURL}/${page}" -O "${tmpdir}/out-${sig}${page}" --quiet -e -s2 -T15 \
+        --max-time=60 "$@" >"${tmpdir}/log-$sig" 2>&1 &
+    crawlpid=$!
+    wait_until_still_running "test -s '$hang'" \
+        "the crawl never asked for the new host's robots.txt" "$crawlpid"
+    # Control: without a signal, the wait outlives the bound asserted below.
+    sleep 5
+    kill -0 "$crawlpid" 2>/dev/null ||
+        fail "the crawl ended without waiting: $(<"${tmpdir}/log-$sig")"
+    what=SIG$sig
+    test "$sig" != ABORT || what="the abort lock file"
+    started=$SECONDS
+    if test "$sig" = ABORT; then
+        : >"${tmpdir}/out-${sig}${page}/hts-abort.lock"
+    else
+        kill "-$sig" "$crawlpid"
+    fi
+    rc=0
+    wait_bounded "$crawlpid" 30 || rc=$?
+    crawlpid=
+    test "$rc" -ne 124 || fail "the crawl outlived ${what} by 30s"
+    took=$((SECONDS - started))
+    test "$took" -le 5 || fail "the crawl took ${took}s to exit after ${what}"
+    ok "${what} ended the robots.txt wait in ${took}s"
+}
+
+stop_during_wait TERM
+# ^C lets transfers in flight finish, so the robots.txt one must not be.
+stop_during_wait INT
+# WinHTTrack and WebHTTrack stop a crawl with this lock file.
+stop_during_wait ABORT
+
+# A redirect hop that waits for the target's robots.txt must not probe it on TERM.
+stop_during_wait TERM hop.html -%N0
+sleep 1
+if command grep -q ' /secret/x.html' "$hangsrv"; then
+    fail "a stopping crawl probed the redirect target: $(<"$hangsrv")"
+fi
+ok "TERM during a redirect's robots.txt wait sent no request for the target"

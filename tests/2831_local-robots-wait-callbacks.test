@@ -1,0 +1,69 @@
+#!/bin/bash
+# A loop callback's abort ends the robots.txt wait, and check_link still has the last word over robots.txt.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+if [ -z "${MIRRORVERDICT_BIN:-}" ]; then
+    echo "MIRRORVERDICT_BIN unset, no automake environment, skipping" >&2
+    exit 77
+fi
+[ -r "$MIRRORVERDICT_BIN" ] || fail "$MIRRORVERDICT_BIN was not built"
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_2831.XXXXXX") || exit 1
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+doc="${tmpdir}/doc"
+mkdir -p "${doc}/nobots"
+printf '<html><body>p</body></html>\n' >"${doc}/p.html"
+printf '<html><body>n</body></html>\n' >"${doc}/nobots/p.html"
+hang="${tmpdir}/hang.log"
+hangsrv="${tmpdir}/hang-srv.log"
+local_server_start --env "HANG_ROBOTS_LOG=${hang}" --env LOCAL_SERVER_VERBOSE=1 \
+    --log "$hangsrv" --root "$doc"
+hangport=$SRV_PORT
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$doc"
+other="http://localhost:${SRV_PORT}"
+printf '<html><body><a href="http://127.0.0.1:%s/p.html">p</a></body></html>\n' \
+    "$hangport" >"${doc}/hang.html"
+printf '<html><body><a href="%s/nobots/p.html">n</a></body></html>\n' "$other" \
+    >"${doc}/allow.html"
+
+# verdict CASE PAGE [ARGS...] runs mirrorverdict CASE on PAGE and sets $reply.
+verdict() {
+    local name=$1 page=$2
+    shift 2
+    reply=$(run_with_timeout "$(crawl_deadline)" "$MIRRORVERDICT_BIN" "$name" \
+        "${BASEURL}/${page}" "$(nativepath "${tmpdir}/out-${name}-${page}")" \
+        -s2 -e -T10 -F 'Mozilla nobotsrobots' "$@" 2>"${tmpdir}/err") ||
+        fail "mirrorverdict ${name} failed: $reply $(<"${tmpdir}/err")"
+}
+
+# A callback abort during the wait must stop the run, not follow the link.
+verdict robots-quit hang.html
+grep -q '^quit: requested in the robots.txt wait$' <<<"$reply" ||
+    fail "the callback never ran during the robots.txt wait: $reply"
+test -s "$hang" || fail "the crawl never asked for the new host's robots.txt"
+if command grep -q ' /p.html' "$hangsrv"; then
+    fail "the link was fetched after the callback asked to abort: $(<"$hangsrv")"
+fi
+ok "a loop callback abort during the robots.txt wait fetched nothing more"
+
+# Control: robots.txt forbids the link when no callback overrides it.
+before=$(wc -l <"$SRV_LOG")
+verdict finish allow.html
+tail -n "+$((before + 1))" "$SRV_LOG" >"${tmpdir}/control.log"
+command grep -q '"GET /robots.txt ' "${tmpdir}/control.log" ||
+    fail_dump "the control never read robots.txt" "${tmpdir}/control.log"
+if command grep -q '"GET /nobots/p.html ' "${tmpdir}/control.log"; then
+    fail_dump "robots.txt did not forbid the link" "${tmpdir}/control.log"
+fi
+before=$(wc -l <"$SRV_LOG")
+verdict robots-allow allow.html
+tail -n "+$((before + 1))" "$SRV_LOG" >"${tmpdir}/allow.log"
+command grep -q '"GET /nobots/p.html ' "${tmpdir}/allow.log" ||
+    fail_dump "check_link did not override robots.txt" "${tmpdir}/allow.log"
+ok "check_link allows a link that a new host's robots.txt forbids"

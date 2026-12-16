@@ -772,6 +772,8 @@ class Handler(SimpleHTTPRequestHandler):
     # a quote it keeps because is_realspace() does not take one.
     CLASS_ROBOTS_UA = "classrobots"
     CLASS_ROBOTS_BODY = b'User-agent: *\nDisallow:\v/vtab/\nDisallow: "/quoted/\n'
+    # This one forbids /nobots/ on every host name the server answers.
+    NOBOTS_UA = "nobotsrobots"
     # ... and robots.txt answers 503, redirects, or never answers.
     UNAVAILABLE_ROBOTS_UA = "robots503"
     MOVED_ROBOTS_UA = "robots302"
@@ -816,6 +818,12 @@ class Handler(SimpleHTTPRequestHandler):
     def route_robots(self):
         # The Sitemap: record is group-independent; only --sitemap acts on it.
         ua = self.headers.get("User-Agent") or ""
+        hang = os.environ.get("HANG_ROBOTS_LOG")
+        if hang:
+            # Logged on arrival, because this robots.txt never answers.
+            self.append_log(hang, "%s\n" % self.headers.get("Host"))
+            time.sleep(3600)
+            return
         if self.UNAVAILABLE_ROBOTS_UA in ua:
             self.send_error(503)
             return
@@ -843,6 +851,9 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if self.CLASS_ROBOTS_UA in ua:
             self.send_raw(self.CLASS_ROBOTS_BODY, "text/plain")
+            return
+        if self.NOBOTS_UA in ua:
+            self.send_raw(b"User-agent: *\nDisallow: /nobots/\n", "text/plain")
             return
         if self.TAIL_ROBOTS_UA in ua or self.TAIL_ONLINE_UA in ua:
             self.send_raw(
@@ -3447,15 +3458,28 @@ class Handler(SimpleHTTPRequestHandler):
         "tolocal.html": (302, "http://localhost:{port}/hops/lhtarget.html"),
         "tolocalmap": (302, "http://localhost:{port}/sitemap.xml/x"),
         "tolocalmap2": (302, "/hops/tolocalmap"),
+        # These go to the same server under another name. -%N0 probes the .php one.
+        "tolocalnobots.html": (302, "http://localhost:{port}/nobots/moved.html"),
+        "tolocalok.html": (302, "http://localhost:{port}/lh/moved.html"),
+        "tolocal.php": (302, "http://localhost:{port}/nobots/probed.html"),
+        # -%N0 probes these refused .php targets unless it knows not to.
+        "tolocal2.php": (302, "http://localhost:{port}/nobots/probed.php"),
+        "tonobots.php": (302, "/nobots/same.php"),
+        "toblocked.php": (302, "/blocked/f.php"),
+        # Another server, named by HOPS_AWAY_PORT (test 2830).
+        "away.php": (302, "http://127.0.0.1:{away}/secret/x.html"),
     }
 
     def route_hops(self):
         code, location = self.HOPS[urlsplit(self.path).path[len("/hops/") :]]
         self.send_response(code)
+        port = self.server.server_address[1]
         self.send_header(
             "Location",
             location.format(
-                host=self.headers["Host"], port=self.server.server_address[1]
+                host=self.headers["Host"],
+                port=port,
+                away=os.environ.get("HOPS_AWAY_PORT", ""),
             ),
         )
         self.send_header("Content-Length", "0")
@@ -5725,6 +5749,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/redir/target.html": route_redir_target,
         "/hops/r1": route_hops,
         "/hops/tolocal.html": route_hops,
+        "/hops/tolocalnobots.html": route_hops,
         "/hops/tolocalmap": route_hops,
         "/hops/tolocalmap2": route_hops,
         "/hops/r2": route_hops,
@@ -5732,6 +5757,12 @@ class Handler(SimpleHTTPRequestHandler):
         "/hops/old.html": route_hops,
         "/hops/abs.html": route_hops,
         "/hops/self.html": route_hops,
+        "/hops/tolocalok.html": route_hops,
+        "/hops/tolocal.php": route_hops,
+        "/hops/tolocal2.php": route_hops,
+        "/hops/tonobots.php": route_hops,
+        "/hops/toblocked.php": route_hops,
+        "/hops/away.php": route_hops,
         "/hops/turn.html": route_hops_turn,
         "/hops/heavy": route_hops_heavy,
         "/cssparen/index.html": route_cssparen_index,

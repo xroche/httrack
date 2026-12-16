@@ -285,8 +285,9 @@ ci_suite_heartbeat() {
 # memresume, repaircache and resume-recovery interrupt pass 1 with a signal
 # MSYS cannot deliver to a native exe;
 # ftp-deadhost-interrupt, ftp-sigterm, abort-purge, signal-receive,
-# stop-keeps-type and ftp-stop-window need that same signal (deadhost's
-# --timeout half runs as 245, abort-purge's --max-time half as 268);
+# stop-keeps-type, ftp-stop-window and robots-wait-sigterm need that same
+# signal (deadhost's --timeout half runs as 245, abort-purge's --max-time half
+# as 268);
 # close-once, ftp-cancel-closes-sockets, threadattr-leak, maxtime-dns-stall and
 # dns-nonblocking interpose through LD_PRELOAD, which MSYS has no equivalent
 # for, and this job sets no interposer's path;
@@ -306,8 +307,8 @@ ci_suite_heartbeat() {
 # mirror-completed drives a helper binary that only the automake build produces,
 # so MIRRORVERDICT_BIN is unset here and the test skips itself. copyopt-caps-logged
 # and linkfailed-hook drive the same helper, as do ftp-cancel-not-failure,
-# second-stop-cuts, stop-during-start-wait, challenge-hook and
-# mirror-outcome-reuse.
+# second-stop-cuts, stop-during-start-wait, challenge-hook,
+# mirror-outcome-reuse and robots-wait-callbacks.
 # transfer-poll, cancel-transfer, live-login and pause-holds-requests drive a
 # helper binary too, so
 # TRANSFERPOLL_BIN is unset and they skip themselves.
@@ -395,6 +396,7 @@ expected_skips_msys="01_engine-usercommand.test
 2684_local-linkfailed-hook.test
 2812_local-challenge-hook.test
 2817_local-mirror-outcome-reuse.test
+2831_local-robots-wait-callbacks.test
 481_local-chunked-oom.test
 494_local-mptcp.test
 01_engine-mptcp.test
@@ -409,7 +411,8 @@ expected_skips_msys="01_engine-usercommand.test
 2703_local-ftp-cancel-not-failure.test
 2706_local-second-stop-cuts.test
 2810_local-stop-during-start-wait.test
-2815_local-pause-holds-requests.test"
+2815_local-pause-holds-requests.test
+2830_local-robots-wait-sigterm.test"
 
 # This list comes from windows-build run 33927128153 and is written out, so a
 # name leaving the msys list must be a visible edit here too.
@@ -421,8 +424,8 @@ expected_skips_msys="01_engine-usercommand.test
 # mirror-completed drives a helper binary that only the automake build produces,
 # so MIRRORVERDICT_BIN is unset here and the test skips itself. copyopt-caps-logged
 # and linkfailed-hook drive the same helper, as do ftp-cancel-not-failure,
-# second-stop-cuts, stop-during-start-wait, challenge-hook and
-# mirror-outcome-reuse.
+# second-stop-cuts, stop-during-start-wait, challenge-hook,
+# mirror-outcome-reuse and robots-wait-callbacks.
 # transfer-poll, cancel-transfer, live-login and pause-holds-requests drive a
 # helper binary too, so
 # TRANSFERPOLL_BIN is unset and they skip themselves.
@@ -506,6 +509,7 @@ expected_skips_wsl2="01_engine-usercommand.test
 2684_local-linkfailed-hook.test
 2812_local-challenge-hook.test
 2817_local-mirror-outcome-reuse.test
+2831_local-robots-wait-callbacks.test
 294_local-wizard-eof.test
 481_local-chunked-oom.test
 494_local-mptcp.test
@@ -521,7 +525,8 @@ expected_skips_wsl2="01_engine-usercommand.test
 2703_local-ftp-cancel-not-failure.test
 2706_local-second-stop-cuts.test
 2810_local-stop-during-start-wait.test
-2815_local-pause-holds-requests.test"
+2815_local-pause-holds-requests.test
+2830_local-robots-wait-sigterm.test"
 
 # Sets ci_skip_list to the pinned skip set for backend $1, failing loudly if
 # there is none: an unknown backend must never fall back to an empty list,

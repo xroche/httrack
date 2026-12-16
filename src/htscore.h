@@ -704,6 +704,13 @@ HTS_CHECK_RESULT hts_boolean hts_wait_available_socket(struct_back *sback,
                                                        cache_back *cache,
                                                        int ptr);
 
+/* Should robots.txt refuse `adr` `fil`, a link page `ptr` was allowed to
+   follow while the host's rules were unknown? It fetches that robots.txt
+   first and reports a refusal. Only the crawl thread may call it. */
+HTS_CHECK_RESULT hts_boolean hts_robots_refuse_unread(
+    httrackp *opt, struct_back *sback, cache_back *cache, int ptr,
+    int numero_passe, const char *adr, const char *fil);
+
 /* Is this run stopping (^C, a cap, hts_request_stop) or exiting (a signal)? */
 hts_boolean hts_run_is_ending(httrackp *opt);
 

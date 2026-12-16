@@ -1115,6 +1115,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
             //
             int hihp = opt->state._hts_in_html_parsing;
             int has_been_moved = 0;
+            hts_boolean refused_hop = HTS_FALSE;
             lien_adrfil current;
 
             /* Wait for an available test slot, honoring the connection limits
@@ -1205,8 +1206,14 @@ static int url_savename_try(lien_adrfilsave *const afs,
                                 if (hts_acceptlink(opt, ptr, moved.adr,
                                                    moved.fil, NULL, NULL,
                                                    HTS_FALSE, &set_prio_to,
-                                                   NULL) == 1) { /* forbidden */
+                                                   NULL) == 1 ||
+                                    hts_robots_refuse_unread(
+                                        opt, sback, cache, ptr, numero_passe,
+                                        moved.adr, moved.fil) ||
+                                    hts_run_is_ending(opt)) {
+                                  /* forbidden, or the run is stopping */
                                   has_been_moved = 1;
+                                  refused_hop = HTS_TRUE;
                                   back_maydelete(opt, cache, sback, b); // ok
                                   strcpybuff(current.adr, moved.adr);
                                   strcpybuff(current.fil, moved.fil);
@@ -1328,10 +1335,10 @@ static int url_savename_try(lien_adrfilsave *const afs,
                   strcpybuff(afs->af.fil, current.fil);
                   // copier adr, fil
 
-                  return url_savename(afs, NULL,
-                                      referer_adr, referer_fil, opt, 
-                                      sback, cache, hash, ptr,
-                                      numero_passe, NULL);
+                  /* a refused target is named without probing it */
+                  return url_savename(afs, NULL, referer_adr, referer_fil, opt,
+                                      refused_hop ? NULL : sback, cache, hash,
+                                      ptr, numero_passe, NULL);
                 }
                 // --- --- ---
 

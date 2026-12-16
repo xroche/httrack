@@ -27,7 +27,8 @@ Please visit our Website: http://www.httrack.com
    per case named by argv[1]: finish, stop, why or refuse. 2678 runs caps,
    2684 linkfailed, 2703 ftp-stop, ftp-cut and ftp-skip, 2706 http-cut, 2801
    parse-quit and parse-fault, 2802 ready-quit, 2810 wait-stop (stop during a
-   -#u wait), 2812 challenge, 2817 outcome-reuse. */
+   -#u wait), 2812 challenge, 2817 outcome-reuse,
+   2831 robots-quit and robots-allow. */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -119,6 +120,34 @@ static int quit_in_parse(t_hts_callbackarg *carg, httrackp *opt,
   if (fault_mode)
     opt->state.exit_xh = -1;
   return 0;
+}
+
+/* Quit once, while the parser waits for a new host's robots.txt. */
+static int quit_in_robots_wait(t_hts_callbackarg *carg, httrackp *opt,
+                               lien_back *back, int back_max, int back_index,
+                               int lien_tot, int lien_ntot, int stat_time,
+                               hts_stat_struct *stats) {
+  (void) carg;
+  (void) back_max;
+  (void) lien_tot;
+  (void) lien_ntot;
+  (void) stat_time;
+  (void) stats;
+  if (stop_asked || back_index < 0 || opt->state._hts_in_html_parsing != 1 ||
+      strcmp(back[back_index].url_fil, "/robots.txt") != 0)
+    return 1;
+  stop_asked = 1;
+  printf("quit: requested in the robots.txt wait\n");
+  return 0;
+}
+
+/* A wrapper that allows every /nobots/ link, whatever robots.txt says. */
+static int allow_nobots(t_hts_callbackarg *carg, httrackp *opt, const char *adr,
+                        const char *fil, int status) {
+  (void) carg;
+  (void) opt;
+  (void) adr;
+  return strncmp(fil, "/nobots/", 8) == 0 ? 0 : status;
 }
 
 /* Quit once a transfer has fully arrived, before the parser takes it. */
@@ -346,7 +375,8 @@ int main(int argc, char **argv) {
             "usage: mirrorverdict"
             " finish|stop|why|refuse|transport|transport-twice|caps|linkfailed|"
             "ftp-stop|ftp-cut|ftp-skip|http-cut|wait-stop|parse-quit|"
-            "parse-fault|ready-quit|challenge|outcome-reuse"
+            "parse-fault|ready-quit|challenge|outcome-reuse|robots-quit|"
+            "robots-allow"
             " <url>"
             " <outdir>"
             " [url...]\n");
@@ -373,6 +403,10 @@ int main(int argc, char **argv) {
   }
   if (strcmp(argv[1], "ready-quit") == 0)
     CHAIN_FUNCTION(opt, loop, quit_when_ready, NULL);
+  if (strcmp(argv[1], "robots-quit") == 0)
+    CHAIN_FUNCTION(opt, loop, quit_in_robots_wait, NULL);
+  if (strcmp(argv[1], "robots-allow") == 0)
+    CHAIN_FUNCTION(opt, check_link, allow_nobots, NULL);
   if (strcmp(argv[1], "refuse") == 0)
     CHAIN_FUNCTION(opt, start, refuse_start, NULL);
   if (strncmp(argv[1], "transport", 9) == 0)

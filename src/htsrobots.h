@@ -57,6 +57,10 @@ struct robots_wizard {
   char *token; /* per-host blob, one rule per line: 'A'/'D' then the pattern */
   hts_boolean loaded; /* robots.txt was read, or it answered 4xx */
   struct robots_wizard *next;
+  hts_boolean pending;    /* is robots.txt queued but not read yet? */
+  hts_boolean waited_out; /* did a parse stop waiting for it? */
+  int wait_page;  /* the list head keeps the page whose links waited last */
+  TStamp wait_ms; /* it also keeps how long they waited for robots.txt */
 };
 
 /* Library internal definictions */
@@ -73,9 +77,16 @@ void checkrobots_free(robots_wizard * robots);
    the allocation failed. */
 HTS_CHECK_RESULT hts_boolean checkrobots_set(robots_wizard *robots,
                                              const char *adr, const char *data);
-/* Record an empty rule set for `adr`, so robots.txt is queued once; a failure
-   is logged through `opt`. */
+/* Record an empty rule set for `adr`, so robots.txt is queued once, and mark
+   it pending until robots_answered(); a failure is logged through `opt`. */
 void robots_claim(httrackp *opt, robots_wizard *robots, const char *adr);
+/* Mark the robots.txt of `adr` as answered, whether it was read or failed. */
+void robots_answered(robots_wizard *robots, const char *adr);
+/* Should a parse still wait for the unread robots.txt of `adr`? */
+HTS_CHECK_RESULT hts_boolean robots_awaitable(const robots_wizard *robots,
+                                              const char *adr);
+/* Record that a parse stopped waiting for the robots.txt of `adr`. */
+void robots_waited_out(robots_wizard *robots, const char *adr);
 /* Note that the rules of `adr` are known, adding the host if new. A failure
    is logged through `opt`. */
 void robots_mark_loaded(httrackp *opt, robots_wizard *robots, const char *adr);

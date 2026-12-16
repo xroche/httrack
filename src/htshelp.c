@@ -580,8 +580,11 @@ void help(const char *app, int more) {
     ("  u  check document type if unknown (cgi,asp..) (u0 don't check, * u1 check but /, u2 check always)");
   infomsg("  j *parse scripts (j0 don't parse, bitmask: |1 parse default, |4 "
           "don't parse .js |8 don't be aggressive)");
-  infomsg
-    ("  sN follow robots.txt and meta robots tags (0=never,1=sometimes,* 2=always, 3=always (even strict rules))");
+  infomsg("  sN follow robots.txt and meta robots tags (0=never,1=sometimes,* "
+          "2=always, 3=always (even strict rules)); a link to a new host "
+          "waits for its robots.txt, up to one -T per page plus 1s per host, "
+          "then is followed anyway; at a low -c, waiting for a socket can "
+          "still cost one -T per host");
   infomsg
     (" %h  force HTTP/1.0 requests (reduce update features, only for old servers or proxies)");
   infomsg
