@@ -50,6 +50,7 @@ GlobalTravel	win,web,droid	setting	list:0:4				agreed	0
 HTMLFirst	win,web,droid	setting	checkbox	--priority=7			agreed	0		
 HTTP10	win,web,droid	setting	checkbox	--http-10			agreed	0		
 HostAlias	win,web,droid	setting	string				agreed		absent	
+IPVersion	qt	setting	list:0:3				agreed	0		
 Index	win,web,droid	setting	checkbox		--index=0		agreed	1		
 KeepAlive	win,web,droid	setting	checkbox	--keep-alive	--keep-alive=0		agreed	1		
 KeepQueryOrder	win,web,droid	setting	checkbox	--keep-query-order			agreed	0		
@@ -100,7 +101,6 @@ Port	win,web,droid	setting	string			ProxyType,Proxy	agreed		absent
 PrimaryScan	win,web,droid	setting	list:0:5				agreed	3		
 ProfileFormat	win,web	write_only	number				none		absent	
 ProjectName	droid	setting	string				none			
-Protocol	qt	setting	list:0:3				agreed	0		
 Proxy	win,web,droid	setting	string			ProxyType,Port	agreed		absent	
 ProxyType	win,web,droid	setting	list:0:3	socks5		Proxy,Port	agreed	0	absent	
 RateOut	win,web,droid	setting	string				agreed		absent	
@@ -108,7 +108,7 @@ RemoveRateout	win,web,droid	setting	checkbox	--host-control=2		RemoveTimeout	agr
 RemoveTimeout	win,web,droid	setting	checkbox	--host-control=1		RemoveRateout	agreed	0		
 Retry	win,web,droid	setting	string				agreed		absent	
 RewriteLinks	win,web,droid	setting	list:0:4				agreed	0		
-Sandbox	qt	setting	list:0:3			SandboxRead	agreed	0		
+Sandbox	qt	setting	list:0:2			SandboxRead	agreed	0		
 SandboxRead	qt	setting	string			Sandbox	agreed		absent	
 SingleFile	win,web,droid	setting	checkbox	--single-file		SingleFileMaxSize	agreed	0		
 SingleFileMaxSize	win,web,droid	setting	string			SingleFile	agreed		absent	
@@ -126,8 +126,8 @@ UpdateHack	win,web,droid	setting	checkbox	--updatehack			agreed	1
 UseHTTPProxyForFTP	win,web,droid	setting	checkbox	--httpproxy-ftp	--httpproxy-ftp=0		agreed	1		
 UserID	win,web,droid	setting	string				derived		literal	
 Utf8Conversion	qt	setting	checkbox		--utf8-conversion=0		agreed	1		
-Wacz	win,web	setting	checkbox	--wacz			agreed	0		
-Warc	win,web,droid	setting	checkbox	--warc		WarcFile,WarcMaxSize,WarcCdx	agreed	0		
+Wacz	win,web	setting	checkbox	--wacz		Warc	agreed	0		
+Warc	win,web,droid	setting	checkbox	--warc		WarcFile,WarcMaxSize,WarcCdx,Wacz	agreed	0		
 WarcCdx	win,web	setting	checkbox	--warc-cdx		Warc	agreed	0		
 WarcFile	web,droid	setting	string			Warc	none			
 WarcMaxSize	web	setting	string			Warc	none			

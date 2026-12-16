@@ -552,10 +552,11 @@ static void wp_gated(wp_ctx *c) {
   if (wp_set(c, "Warc") && wp_warc_name_ok(StringBuff(t)))
     wp_pair(c, "--warc-file", StringBuff(t), HTS_CDLMAXSIZE);
   StringClear(t);
-  /* WarcCdx is read even when Warc is off, so the table check counts it. */
+  /* Both are read even when Warc is off, so the table check counts them. */
   if (wp_set(c, "WarcCdx") && wp_set(c, "Warc"))
     wp_box(c, "WarcCdx");
-  wp_box(c, "Wacz");
+  if (wp_set(c, "Wacz") && wp_set(c, "Warc"))
+    wp_box(c, "Wacz");
 
   wp_text(c, "SitemapUrl", &v);
   wp_trimmed(&v, &t);
@@ -837,10 +838,11 @@ static const char *const wp_scan[] = {"-p0", "-p1", "-p2", "-p3", "-p7"};
 static const char *const wp_travel[] = {"-S", "-D", "-U", "-B"};
 static const char *const wp_travel2[] = {"-a", "-d", "-l", "-e"};
 static const char *const wp_links[] = {"-K0", "-K", "-K3", "-K4"};
-/* Entry 0 of these three leaves the engine's own default. */
-static const char *const wp_protocol[] = {"", "--protocol=4", "--protocol=6"};
+/* Entry 0 sends nothing and keeps the engine default, so it is not "off". */
+static const char *const wp_ipversion[] = {"", "--protocol=4", "--protocol=6"};
 static const char *const wp_mptcp[] = {"", "--mptcp", "--mptcp=0"};
-static const char *const wp_sandbox[] = {"", "--sandbox", "--sandbox=0"};
+/* No "off" entry, so a profile cannot lift the CLI's write confinement. */
+static const char *const wp_sandbox[] = {"", "--sandbox"};
 
 /* Append V to W as a -m number, an empty one as 0. */
 static hts_boolean wp_files_number(hts_span v, String *w) {
@@ -958,14 +960,16 @@ static void wp_engine(wp_ctx *c) {
   wp_box(c, "BrowserHeaders");
   wp_box(c, "Utf8Conversion");
   wp_box(c, "NoCompression");
-  wp_keyed(c, "--from", "FromEmail", HTS_CDLMAXSIZE);
+  wp_text_trimmed(c, "FromEmail", &v);
+  wp_pair(c, "--from", StringBuff(v), HTS_CDLMAXSIZE);
   wp_text_trimmed(c, "BindAddress", &v);
   wp_pair(c, "--bind", StringBuff(v), HTS_CDLMAXSIZE);
-  wp_ladder(c, wp_int(c, "Protocol"), wp_protocol, 3);
+  wp_ladder(c, wp_int(c, "IPVersion"), wp_ipversion, 3);
   wp_ladder(c, wp_int(c, "Mptcp"), wp_mptcp, 3);
-  wp_ladder(c, sandbox, wp_sandbox, 3);
-  /* Only the strict sandbox confines reads. */
+  wp_ladder(c, sandbox, wp_sandbox, 2);
+  /* Read whatever Sandbox is, so the table check counts the row. */
   wp_text_trimmed(c, "SandboxRead", &v);
+  /* Only the strict sandbox confines reads. */
   if (sandbox == 1)
     wp_pair(c, "--sandbox-read", StringBuff(v), HTS_CDLMAXSIZE);
   StringFree(v);
@@ -1063,8 +1067,8 @@ static hts_boolean wp_flag_known(const char *w) {
        wp_in(w, wp_checktype, 3) || wp_in(w, wp_logtype + 1, 2) ||
        wp_in(w, wp_build, WP_BUILD_USERDEF) || wp_in(w, wp_scan, 5) ||
        wp_in(w, wp_travel, 4) || wp_in(w, wp_travel2, 4) ||
-       wp_in(w, wp_links, 4) || wp_in(w, wp_protocol + 1, 2) ||
-       wp_in(w, wp_mptcp + 1, 2) || wp_in(w, wp_sandbox + 1, 2);
+       wp_in(w, wp_links, 4) || wp_in(w, wp_ipversion + 1, 2) ||
+       wp_in(w, wp_mptcp + 1, 2) || wp_in(w, wp_sandbox + 1, 1);
   /* a glued number must read back as the same word */
   for (i = 0; i < WP_GLUE_COUNT && !ok; i++) {
     const size_t len = strlen(wp_glue[i].flag);

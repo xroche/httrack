@@ -277,19 +277,29 @@ static const struct {
     {"BrowserHeaders=0", {"--browser-headers=0"}, NULL},
     {"Utf8Conversion=0", {"--utf8-conversion=0"}, NULL},
     {"NoCompression=1", {"--disable-compression"}, NULL},
-    {"FromEmail=me@example.com", {"--from", "me@example.com"}, NULL},
+    {"FromEmail= me@example.com ", {"--from", "me@example.com"}, NULL},
+    /* (none) is the engine's empty value */
+    {"FromEmail=(none)", {"--from", ""}, NULL},
     {"BindAddress= 192.0.2.1 ", {"--bind", "192.0.2.1"}, NULL},
-    {"Protocol=1", {"--protocol=4"}, NULL},
-    {"Protocol=2", {"--protocol=6"}, NULL},
+    {"IPVersion=1", {"--protocol=4"}, NULL},
+    {"IPVersion=2", {"--protocol=6"}, NULL},
     {"Mptcp=1", {"--mptcp"}, NULL},
     {"Mptcp=2", {"--mptcp=0"}, NULL},
-    {"Sandbox=1\r\nSandboxRead=/mnt/lib",
+    {"Sandbox=1\r\nSandboxRead= /mnt/lib ",
      {"--sandbox", "--sandbox-read", "/mnt/lib"},
      NULL},
-    {"Sandbox=2\r\nSandboxRead=/mnt/lib", {"--sandbox=0"}, "--sandbox-read"},
+    /* a profile cannot turn the sandbox off */
+    {"Sandbox=2\r\nSandboxRead=/mnt/lib", {NULL}, "--sandbox-read"},
+    {"Sandbox=2", {NULL}, "--sandbox=0"},
+    {"Mptcp=3", {NULL}, "--mptcp"},
+    /* hostile values are dropped with their option */
+    {"FromEmail=--sandbox=0", {NULL}, "--from"},
+    {"BindAddress=-#L1", {NULL}, "--bind"},
+    {"FromEmail=a@b%0d%0aX: y", {NULL}, "--from"},
+    {"Sandbox=1\r\nSandboxRead=/a%0a/etc", {"--sandbox"}, "--sandbox-read"},
     /* each default sends nothing */
     {"CheckCert=0\r\nBrowserHeaders=1\r\nUtf8Conversion=1\r\n"
-     "NoCompression=0\r\nProtocol=0\r\nMptcp=0\r\nSandbox=0\r\n"
+     "NoCompression=0\r\nIPVersion=0\r\nMptcp=0\r\nSandbox=0\r\n"
      "SandboxRead=/mnt/lib",
      {NULL},
      "--sandbox-read"},
@@ -322,6 +332,23 @@ static int wp_qt_keys(void) {
       fail = 1;
     }
     hts_winprofile_argv_free(words);
+  }
+  /* a value past the engine's cap is dropped with its option */
+  {
+    String prof = STRING_EMPTY;
+    char **words;
+    int argc = -1;
+
+    StringCat(prof, "FromEmail=");
+    for (i = 0; i < HTS_CDLMAXSIZE; i++)
+      StringAddchar(prof, 'a');
+    words = hts_winprofile_argv(StringBuff(prof), StringLength(prof), &argc);
+    if (words == NULL || argc != (int) base || wp_has(words, "--from")) {
+      fprintf(stderr, "qt key: an over-long FromEmail was sent\n");
+      fail = 1;
+    }
+    hts_winprofile_argv_free(words);
+    StringFree(prof);
   }
 #ifdef _WIN32
   /* no certificate check here, so the call fails rather than trust all */
@@ -493,7 +520,8 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"MaxRetryAfter=3601\n", {NULL}, {"--max-retry-after"}},
       {"MaxRetryAfter=3600\n", {"--max-retry-after", "3600"}, {NULL}},
       {"HostAlias=bad rule\n", {NULL}, {"--host-alias"}},
-      {"Wacz=1\n", {"--wacz"}, {"--warc"}},
+      {"Wacz=1\n", {NULL}, {"--wacz"}},
+      {"Warc=1\nWacz=1\n", {"--warc", "--wacz"}, {NULL}},
       {"WarcCdx=1\n", {NULL}, {"--warc-cdx"}},
       {"RemoveTimeout=1\n", {"--host-control=1"}, {NULL}},
       {"RemoveRateout=1\n", {"--host-control=2"}, {NULL}},

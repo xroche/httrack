@@ -310,7 +310,7 @@ listvar = dict(re.findall(r"\$\{listid:([a-z0-9_]+):(LISTDEF_\d+)", pages))
 
 COMPOSED = {"Build", "BuildString", "ProxyType", "Proxy", "Port",
             "Sitemap", "SitemapUrl", "SingleFile", "SingleFileMaxSize",
-            "Warc", "WarcFile", "WarcMaxSize", "WarcCdx",
+            "Warc", "WarcFile", "WarcMaxSize", "WarcCdx", "Wacz",
             "RemoveTimeout", "RemoveRateout", "Sandbox", "SandboxRead"}
 if set(k for k, r in rows.items() if r["composed_with"]) != COMPOSED:
     sys.exit("composed_with is set on %s, expected %s"

@@ -65,6 +65,8 @@ front ends write it, its scope and kind, the engine options it produces, its
 default, what a present-but-empty value means, and the key it is an old spelling
 of. `data/winprofile-escapes.tsv` does the same for the codec, carrying the vectors
 all three encode identically and marking the cases where they diverge.
+The `owners` column names the writers: `win` for WinHTTrack, `web` for
+WebHTTrack, `droid` for HTTrack for Android and `qt` for HTTraQt.
 
 `composed_with` names the other keys a row is read with, in either of two
 senses. One is a value split across keys that mean nothing apart. `Proxy`,
@@ -80,13 +82,12 @@ cleared box keeps the typed value in the file and emits no flag, so reopening
 the project finds the field as the user left it. The relation is symmetric,
 and `tools/gen-winprofile-keys.py` rejects an edge only one end names.
 
-`Wacz` is deliberately not in that group, though WinHTTrack gates it. `--wacz`
-fills in an automatic archive name of its own. It needs no `Warc`, and the
-tooltip on the box says it implies the WARC archive. WinHTTrack can gate it
-because its dialog nests the box under WARC. WebHTTrack and Android list the
-three as siblings, where the same rule drops a flag with nothing on screen to
-explain it. `WarcCdx` is in the group because `--warc-cdx` only
-indexes an archive it cannot name.
+`Warc` gates `Wacz` in WinHTTrack, whose dialog nests the box under WARC, and
+in the engine call. WebHTTrack and Android list the three boxes as siblings and
+still send `--wacz` alone. `--wacz` names an archive of its own and needs no
+`--warc`. There the gate would drop a flag with nothing on screen to
+explain it. `WarcCdx` is gated everywhere, because `--warc-cdx` only indexes
+an archive it cannot name.
 
 Necessary is not sufficient, and the column says nothing about which flags
 appear together. A ticked box does not oblige a front end to emit the value:
@@ -148,14 +149,18 @@ The `qt` rows carry engine options WinHTTrack has no field for. Only HTTraQt
 writes them, and the engine call reads them:
 
 - `CheckCert`, `BrowserHeaders`, `Utf8Conversion` and `NoCompression` are
-  checkboxes with the flags in the table.
-- `FromEmail` sends `--from`, and `BindAddress`, trimmed, sends `--bind`.
-- `Protocol`, `Mptcp` and `Sandbox` are lists of three entries, and entry 0
-  sends nothing, so the engine's own default applies. `Protocol` 1 sends
-  `--protocol=4` and 2 sends `--protocol=6`. `Mptcp` and `Sandbox` 1 send
-  `--mptcp` and `--sandbox`, and 2 sends `--mptcp=0` and `--sandbox=0`. A
+  checkboxes with the flags in the table. `BrowserHeaders` and
+  `Utf8Conversion` are on by default, so only a cleared box sends `=0`.
+- `FromEmail` sends `--from`, and `BindAddress` sends `--bind`. Both are
+  trimmed.
+- `IPVersion`, `Mptcp` and `Sandbox` are lists. Entry 0 sends nothing and keeps
+  the engine's own default, so `Sandbox=0` is not `--sandbox=0`. `IPVersion=1`
+  sends `--protocol=4` and `IPVersion=2` sends `--protocol=6`. `Mptcp=1` sends
+  `--mptcp` and `Mptcp=2` sends `--mptcp=0`. `Sandbox=1` sends `--sandbox`. A
   checkbox cannot say "the default" here, because the MPTCP default depends on
   the system and the sandbox default on the program.
+- `Sandbox` has no "off" entry. The command line confines writes by default,
+  and a profile from someone else must not lift that.
 - `SandboxRead` sends one folder as `--sandbox-read`, only when `Sandbox` is
   1, since only the strict sandbox confines reads.
 - The engine call fails on `CheckCert=1` where the engine cannot check
@@ -163,8 +168,8 @@ writes them, and the engine call reads them:
   certificate.
 
 `--filterlist` has no key. It reads every word of a local file named by the
-profile as a URL or a scan rule. That skips the checks on `WildCardFilters`. Also, a profile from another machine names a file that is
-not there.
+profile as a URL or a scan rule. That skips the checks on `WildCardFilters`.
+Also, a profile from another machine names a file that is not there.
 
 The engine call trims the blanks around each `Accept*` value and around each
 half of a `MIMEDefs` pair, so `MIMEDefsExt1= php ` still sends `php=...`. A
