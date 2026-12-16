@@ -838,7 +838,7 @@ static const char *const wp_scan[] = {"-p0", "-p1", "-p2", "-p3", "-p7"};
 static const char *const wp_travel[] = {"-S", "-D", "-U", "-B"};
 static const char *const wp_travel2[] = {"-a", "-d", "-l", "-e"};
 static const char *const wp_links[] = {"-K0", "-K", "-K3", "-K4"};
-/* Entry 0 sends nothing and keeps the engine default, so it is not "off". */
+/* In both lists, entry 0 sends nothing and keeps the engine default. */
 static const char *const wp_ipversion[] = {"", "--protocol=4", "--protocol=6"};
 static const char *const wp_mptcp[] = {"", "--mptcp", "--mptcp=0"};
 /* No "off" entry, so a profile cannot lift the CLI's write confinement. */

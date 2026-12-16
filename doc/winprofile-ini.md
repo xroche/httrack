@@ -83,8 +83,8 @@ the project finds the field as the user left it. The relation is symmetric,
 and `tools/gen-winprofile-keys.py` rejects an edge only one end names.
 
 `Warc` gates `Wacz` in WinHTTrack, whose dialog nests the box under WARC, and
-in the engine call. WebHTTrack and Android list the three boxes as siblings and
-still send `--wacz` alone. `--wacz` names an archive of its own and needs no
+in the engine call. WebHTTrack lists the three boxes as siblings and still
+sends `--wacz` alone, and Android has no `Wacz` box. `--wacz` names an archive of its own and needs no
 `--warc`. There the gate would drop a flag with nothing on screen to
 explain it. `WarcCdx` is gated everywhere, because `--warc-cdx` only indexes
 an archive it cannot name.
