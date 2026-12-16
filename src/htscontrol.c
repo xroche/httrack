@@ -1846,6 +1846,8 @@ typedef struct hts_control {
   struct control_pending *pending, **pending_end; /* add_url, setfilters */
   coucal fetched_urls;  /* the URLs counted in fetched */
   coucal queued_urls;   /* the URLs a queued breakpoint has seen */
+  String deferred;      /* links met while paused: adr NUL fil NUL, in order */
+  size_t deferred_at;   /* the first of them not tested yet */
   LLint fetched;        /* fetches ended, one per URL */
   hts_boolean stepping; /* a step runs */
   String step_id;       /* id of the last step */
@@ -2197,16 +2199,13 @@ static void break_fields(const hts_breakpoint *b, const hts_break_event *ev,
 }
 
 /* Write one held paused event, unless an idle event is still due: the
-   challenge first, then the breakpoints. */
-static void control_release(hts_control *st) {
+   challenge first, then the breakpoints. HTS_TRUE if one was written. */
+static hts_boolean control_release_one(hts_control *st) {
   String extra = STRING_EMPTY;
+  hts_boolean written = HTS_TRUE;
 
-  if (st->idle_line.due)
-    return;
-  if (hts_run_is_ending(st->opt)) {
-    StringClear(st->held.challenge);
-    StringClear(st->held.fields);
-    StringClear(st->held.also);
+  if (st->idle_line.due) {
+    written = HTS_FALSE;
   } else if (StringNotEmpty(st->held.challenge)) {
     hts_json_field_string(&extra, "url", StringBuff(st->held.challenge));
     StringClear(st->held.challenge);
@@ -2223,8 +2222,18 @@ static void control_release(hts_control *st) {
     StringClear(st->held.fields);
     StringClear(st->held.also);
     control_paused(st, CONTROL_PAUSE_BREAKPOINT, &extra);
+  } else {
+    written = HTS_FALSE;
   }
   StringFree(extra);
+  return written;
+}
+
+/* control_release_one, but once the run ends hts_control_drain() writes them,
+   after the transfers. */
+static void control_release(hts_control *st) {
+  if (!hts_run_is_ending(st->opt))
+    (void) !control_release_one(st); /* nothing held is a no-op */
 }
 
 /* Test ev against every breakpoint, and fire those at their count. They join
@@ -2287,6 +2296,28 @@ void hts_control_fetched(httrackp *opt, const char *adr, const char *fil,
   control_step_check(st, hts_mono_now());
 }
 
+/* Test the links met during a pause, until one pauses the crawl again. */
+static void control_queued_flush(hts_control *st) {
+  httrackp *const opt = st->opt;
+
+  while (st->deferred_at < StringLength(st->deferred) &&
+         !opt->state._hts_setpause && !hts_run_is_ending(opt)) {
+    const char *const adr = StringBuff(st->deferred) + st->deferred_at;
+    const char *const fil = adr + strlen(adr) + 1;
+    const hts_break_event ev = {.on = HTS_BREAK_QUEUED, .adr = adr, .fil = fil};
+
+    st->deferred_at = (size_t) (fil + strlen(fil) + 1 - StringBuff(st->deferred));
+    /* a rule set during the pause refuses it before any request */
+    if (hts_control_refusing_rule(opt, adr, fil) == NULL)
+      control_break(st, &ev);
+  }
+  if (st->deferred_at == StringLength(st->deferred) ||
+      hts_run_is_ending(opt)) {
+    StringClear(st->deferred);
+    st->deferred_at = 0;
+  }
+}
+
 void hts_control_queued(httrackp *opt, const char *adr, const char *fil) {
   hts_control *const st = control_of(opt);
   char BIGSTK url[HTS_URLMAXSIZE * 2];
@@ -2294,12 +2325,20 @@ void hts_control_queued(httrackp *opt, const char *adr, const char *fil) {
 
   if (st == NULL || adr[0] == '\0' || strcmp(fil, "/robots.txt") == 0)
     return;
+  control_queued_flush(st);
   /* a probed link is recorded after its probe */
   hts_link_url_nologin(adr, fil, HTS_BUF(url));
   if (coucal_exists(st->queued_urls, url))
     return;
   coucal_write(st->queued_urls, url, 0);
-  control_break(st, &ev);
+  /* no request leaves during a pause, so test it against the breakpoints set
+     by its end */
+  if (opt->state._hts_setpause) {
+    StringMemcat(st->deferred, adr, strlen(adr) + 1);
+    StringMemcat(st->deferred, fil, strlen(fil) + 1);
+  } else {
+    control_break(st, &ev);
+  }
 }
 
 void hts_control_refused(httrackp *opt, const char *adr, const char *fil,
@@ -2407,6 +2446,10 @@ void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
     control_pending *const p = st->pending;
     String result = STRING_EMPTY;
 
+    /* inside an add, the commands behind it run only while a pause holds it */
+    if (hts_control_in_add(opt) && !opt->state._hts_setpause)
+      break;
+
     if (p->verb == HTS_CONTROL_ADD_URL) {
       size_t n = 0, i;
       hts_add_result *r;
@@ -2465,9 +2508,16 @@ void hts_apply_user_changes(httrackp *opt, struct_back *sback, int ptr,
 void hts_control_drain(httrackp *opt) {
   hts_control *const st = control_of(opt);
 
-  /* no transfer is left once the run ends */
-  if (st != NULL && st->idle_line.due && opt->state._hts_setpause)
-    control_idle(st);
+  /* no transfer is left once the run ends, so each paused line held gets its
+     idle line */
+  if (st != NULL && st->idle_line.due && !opt->state._hts_setpause)
+    st->idle_line.due = HTS_FALSE;
+  while (st != NULL) {
+    if (st->idle_line.due)
+      control_idle(st);
+    else if (!control_release_one(st))
+      break;
+  }
   while (st != NULL && st->pending != NULL) {
     String result = STRING_EMPTY;
 
@@ -2779,6 +2829,7 @@ void hts_control_tick(httrackp *opt, int queued, int in_flight) {
   /* any resume ends the pause an idle event waits for */
   if (st->idle_line.due && !opt->state._hts_setpause)
     st->idle_line.due = HTS_FALSE;
+  control_queued_flush(st);
   control_step_check(st, now);
   if (st->idle_line.due && in_flight == 0)
     control_idle(st);
@@ -2836,6 +2887,7 @@ void hts_control_end(httrackp *opt) {
   StringFree(st->held.challenge);
   StringFree(st->held.fields);
   StringFree(st->held.also);
+  StringFree(st->deferred);
   freet(st);
   opt->control_state = NULL;
 }

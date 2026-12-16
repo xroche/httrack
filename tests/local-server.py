@@ -4485,15 +4485,17 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_html("late page")
 
     # --control breakpoints: pages, a PDF, an image, 404s and files of unknown
-    # type, in link order, each answered after BP_SECONDS. r.bin redirects,
-    # and err.html links a port nothing listens on.
+    # type, in link order, each answered after BP_SECONDS. r.bin and the
+    # BP_REDIRECTS redirect, and err.html links a port nothing listens on.
     BP_LINKS = {
         "/bp/index.html": "a.html doc.pdf b.html m1.html c.html m2.html "
         "d.html m3.html e.html f.html",
         "/bp/cal.html": "k1.html cal/x.html k2.html no/n.html k3.html",
         "/bp/bin.html": "x0.bin r.bin e404.bin x2.bin",
         "/bp/err.html": "a.png http://127.0.0.1:%d/gone.html",
+        "/bp/win.html": "w1 w4",
     }
+    BP_REDIRECTS = {"/bp/w1": "w2", "/bp/w2": "w3.html", "/bp/w4": "w5.pdf"}
     BP_SECONDS = 0.2
 
     def route_bp(self):
@@ -4511,6 +4513,8 @@ class Handler(SimpleHTTPRequestHandler):
         time.sleep(self.BP_SECONDS)
         if path == "/bp/r.bin":
             self.send_redirect("x1.bin")
+        elif path in self.BP_REDIRECTS:
+            self.send_redirect(self.BP_REDIRECTS[path])
         elif path.endswith("404.bin"):
             self.send_html("missing", status=404)
         elif path.endswith(".png"):

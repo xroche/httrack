@@ -140,4 +140,58 @@ wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
 crawlpid=
 test "$rc" = 0 || fail "add_url: httrack exited ${rc}: $(<"${out}.log")"
 test "$(requested x0.bin)" = 0 || fail "add_url: x0.bin was asked: $(<"$SRV_LOG")"
+# With no pause, an add_url runs before a setfilters written after it, at any
+# -c: the rule cannot overtake the add while its probe waits for a socket.
+for conn in 1 4; do
+    : >"$SRV_LOG"
+    ctl="${tmpdir}/ctlo${conn}.jsonl"
+    out="${tmpdir}/outo${conn}"
+    control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" "-c${conn}" \
+        --control-idle=5 -s0 "${BASEURL}/bp/cal.html" '-*/k*' '-*/cal/*'
+    printf '%s\n' \
+        "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${BASEURL}/bp/x2.bin\"]}" \
+        '{"v":1,"id":"s","cmd":"setfilters","rules":["-*/x2.bin"]}' \
+        '{"v":1,"id":"r1","cmd":"resume"}' >>"$ctl"
+    control_await_applied '"a"'
+    assert_match '"status":"added"' "$CONTROL_APPLIED" "-c${conn} add_url"
+    control_await_applied '"s"'
+    rc=0
+    wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+    crawlpid=
+    test "$rc" = 0 || fail "-c${conn}: httrack exited ${rc}: $(<"${out}.log")"
+    a=$(grep -nF -m1 '"event":"applied","id":"a",' "$CONTROL_EVENTS" | cut -d: -f1)
+    s=$(grep -nF -m1 '"event":"applied","id":"s",' "$CONTROL_EVENTS" | cut -d: -f1)
+    test "$a" -lt "$s" || fail "-c${conn}: s applied before a: $(<"$CONTROL_EVENTS")"
+    test "$(asked x2.bin)" = 1 || fail "-c${conn}: x2.bin: $(<"$SRV_LOG")"
+done
+# A link met while the crawl is paused is tested against the breakpoints set
+# by the resume: y, set during x's pause, holds w4 before its first request.
+for mode in 0 1 2; do
+    : >"$SRV_LOG"
+    ctl="${tmpdir}/ctlw${mode}.jsonl"
+    out="${tmpdir}/outw${mode}"
+    control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=5 \
+        -s0 "-%N${mode}" "${BASEURL}/bp/win.html"
+    printf '%s\n' \
+        '{"v":1,"id":"q","cmd":"breakpoint","name":"x","on":"queued","url":"*/w3.html"}' \
+        '{"v":1,"id":"r1","cmd":"resume"}' >>"$ctl"
+    control_await_event '"event":"paused","cause":"breakpoint","name":"x",'
+    control_await_event '"event":"idle","cause":"breakpoint"'
+    # an agent's answer comes later than the parse
+    sleep 1
+    printf '%s\n' \
+        '{"v":1,"id":"y","cmd":"breakpoint","name":"y","on":"queued","url":"*/w4"}' \
+        '{"v":1,"id":"r2","cmd":"resume"}' >>"$ctl"
+    control_await_event '"event":"paused","cause":"breakpoint","name":"y",'
+    control_send "$ctl" '{"v":1,"id":"s","cmd":"setfilters","rules":["-*/w4"]}'
+    control_await_applied '"s"'
+    control_send "$ctl" '{"v":1,"id":"r3","cmd":"resume"}'
+    rc=0
+    wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+    crawlpid=
+    test "$rc" = 0 || fail "win -%N${mode}: httrack exited ${rc}: $(<"${out}.log")"
+    test "$(requested w4)" = 0 || fail "win -%N${mode}: w4 was asked: $(<"$SRV_LOG")"
+    test "$(requested w5.pdf)" = 0 || fail "win -%N${mode}: w5.pdf: $(<"$SRV_LOG")"
+    test "$(asked w3.html)" = 1 || fail "win -%N${mode}: w3.html: $(<"$SRV_LOG")"
+done
 ok "a queued breakpoint held the link, its redirect target and an added URL for setfilters, a refused one named the rule, a cleared one never fired"

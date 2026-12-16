@@ -664,7 +664,7 @@ ended events=0 paused=0' control-channel "${tmpdir}/envm" \
 # step pauses at its budget and writes one idle line once no transfer is left.
 # A URL counts once and robots.txt never, a new step replaces the old one, and
 # resume ends a step.
-mkdir -p "${tmpdir}"/step{a,b,c,d,e,f,g,h,i,j,k}/out
+mkdir -p "${tmpdir}"/step{a,b,c,d,e,f,g,h,i,j,k,l,m}/out
 selftest_queue_lines 'started events=1 paused=1 idle=600
 started: stop=0
 after-1: paused=0
@@ -842,6 +842,35 @@ idle-2: stop=0' control-channel "${tmpdir}/stepk" start \
     'event:fetched 200 - http://a.com/1' tick:0:1@window \
     'challenge:http://a.com/c' 'event:fetched 200 - http://a.com/2' tick:0:0@idle \
     'send:{"v":1,"id":"st","cmd":"status"}' tick:0:0@status tick:0:0@idle-2 drain
+# Links met during x's pause are tested at the resume, so y, set then, fires
+# on /2. /3 waits for the next resume, and a rule set meanwhile refuses it.
+selftest_queue_lines 'started events=1 paused=1 idle=600
+armed: stop=0
+x-fired: paused=1
+idle: stop=0
+resumed: stop=0
+y-fired: paused=1
+resumed-2: stop=0
+after-3: paused=0
+stop=0' control-channel "${tmpdir}/stepl" start \
+    'send:{"v":1,"id":"x","cmd":"breakpoint","name":"x","on":"queued","url":"*/1"}' \
+    'send:{"v":1,"id":"r","cmd":"resume"}' tick:0:0@armed \
+    'event:queued http://a.com/1' paused@x-fired 'event:queued http://a.com/2' \
+    'event:queued http://a.com/3' tick:0:0@idle \
+    'send:{"v":1,"id":"y","cmd":"breakpoint","name":"y","on":"queued","url":"*/2"}' \
+    'send:{"v":1,"id":"z","cmd":"breakpoint","name":"z","on":"queued","url":"*/3"}' \
+    'send:{"v":1,"id":"r2","cmd":"resume"}' tick:0:0@resumed paused@y-fired \
+    crule:-*/3 'send:{"v":1,"id":"r3","cmd":"resume"}' tick:0:0@resumed-2 \
+    paused@after-3 'send:{"v":1,"id":"st","cmd":"status"}' tick:0:0
+# A breakpoint fired before a stop, between a paused line and its idle line,
+# still gets its paused line and its own idle line at the run end.
+selftest_queue_lines 'started events=1 paused=1 idle=600
+stepping: stop=0
+window: stop=0' control-channel "${tmpdir}/stepm" start \
+    'send:{"v":1,"id":"b","cmd":"breakpoint","name":"b","on":"fetched","url":"*/2"}' \
+    'send:{"v":1,"id":"s","cmd":"step","files":1}' tick:0:0@stepping \
+    'event:fetched 200 - http://a.com/1' tick:0:1@window \
+    'event:fetched 200 - http://a.com/2' stop drain
 
 # SipHash-2-4 reference vectors, and a key drawn per reader.
 selftest_queue_lines '726fdb47dd0e0e31
@@ -960,6 +989,14 @@ test "$(event_lines stepk '"event":"paused"')" = 3 || fail "stepk: not three pau
 want_event steph '"paused","cause":"breakpoint","name":"q","on":"queued","url":"http://a.com/x","hits":1,'
 want_event steph '"paused","cause":"breakpoint","name":"t","on":"refused","url":"http://a.com/zzz?q","reason":"too_long","hits":1,'
 test "$(event_lines steph '"event":"paused"')" = 2 || fail "steph: not two paused lines"
+want_event stepl '"paused","cause":"breakpoint","name":"y","on":"queued","url":"http://a.com/2","hits":1,'
+grep -qF '"breakpoints":["z"]}' "${tmpdir}/stepl/out/hts-events.jsonl" ||
+    fail "stepl: z fired: $(<"${tmpdir}/stepl/out/hts-events.jsonl")"
+test "$(event_lines stepl '"event":"paused"')" = 2 || fail "stepl: not two paused lines"
+event_order stepm '"event":"idle","cause":"step"' '"cause":"breakpoint","name":"b"'
+event_order stepm '"cause":"breakpoint","name":"b"' '"event":"idle","cause":"breakpoint"'
+test "$(event_lines stepm '"event":"paused"')" = 2 || fail "stepm: not two paused lines"
+test "$(event_lines stepm '"event":"idle"')" = 2 || fail "stepm: not two idle lines"
 # Only --control rules apply in a paused type probe: the front end's wait.
 out=$(httrack -O /dev/null -#test=probewait)
 grep -q "probewait: OK" <<<"$out" || fail "probewait: ${out}"
