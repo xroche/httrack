@@ -4484,6 +4484,33 @@ class Handler(SimpleHTTPRequestHandler):
         time.sleep(self.LATENCY_SECONDS)
         self.send_html("late page")
 
+    # --control breakpoints (tests 2832, 2833): pages, a PDF and 404s, in link
+    # order, each answered late.
+    BP_LINKS = {
+        "/bp/index.html": "a.html doc.pdf b.html m1.html c.html m2.html "
+        "d.html m3.html e.html f.html",
+        "/bp/cal.html": "k1.html cal/x.html k2.html no/n.html k3.html",
+    }
+    BP_SECONDS = 0.2
+
+    def route_bp(self):
+        path = self.path.split("?")[0]
+        if path in self.BP_LINKS:
+            self.send_html(
+                "".join(
+                    '<a href="%s">%s</a>\n' % (n, n)
+                    for n in self.BP_LINKS[path].split()
+                )
+            )
+            return
+        time.sleep(self.BP_SECONDS)
+        if path.endswith(".pdf"):
+            self.send_raw(b"%PDF-1.4 fake\n", "application/pdf")
+        elif path.split("/")[-1].startswith("m"):
+            self.send_html("missing", status=404)
+        else:
+            self.send_html("bp page")
+
     # A crawl that outlasts the one-minute -#Z statistics period (test 2601).
     STATPERIOD_SECONDS = 1.0
     STATPERIOD_PAGES = 64
@@ -6025,6 +6052,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/latency/"):
             self.route_latency()
+            return True
+        if path.startswith("/bp/"):
+            self.route_bp()
             return True
         if path.startswith("/statperiod/"):
             self.route_statperiod()

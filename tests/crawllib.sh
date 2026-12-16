@@ -372,6 +372,15 @@ control_await() { # control_await ID
     CONTROL_REPLY=$(grep -F "$key" "$CONTROL_EVENTS")
 }
 
+# Wait for the event line holding the fixed string KEY, and set CONTROL_EVENT
+# to it. It reads the crawlpid and CONTROL_EVENTS control_start set.
+# shellcheck disable=SC2034 # CONTROL_EVENT is set here for the caller
+control_await_event() { # control_await_event KEY
+    wait_until_still_running "grep -qF '$1' '$CONTROL_EVENTS'" \
+        "no line with $1 in $(cat "$CONTROL_EVENTS")" "$crawlpid"
+    CONTROL_EVENT=$(grep -F "$1" "$CONTROL_EVENTS")
+}
+
 # Wait for the applied event of ID, as control_await does, check it is the
 # only one, and set CONTROL_APPLIED to its line.
 # shellcheck disable=SC2034 # CONTROL_APPLIED is set here for the caller

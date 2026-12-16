@@ -61,7 +61,7 @@ wait_until_still_running "grep -qF '\"event\":\"control_error\",\"code\":\"too_b
 # One write, so one poll reads every line.
 {
     printf '%s\n' '{"v":1,"id":1,"cmd":"status"}' 'not json' \
-        '{"v":1,"id":"3","cmd":"step","files":1}'
+        '{"v":1,"id":"3","cmd":"frob","files":1}'
     printf '{"v":1,"id":"long","cmd":"status","pad":"%s"}\n' \
         "$(repeat_chars 65536 x)"
     printf '%s\n' '{"v":1,"id":"p4","cmd":"pause","x":1}' \

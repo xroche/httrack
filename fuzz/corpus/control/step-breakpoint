@@ -1,0 +1,8 @@
+{"v":1,"id":"s","cmd":"step","files":3}
+{"v":1,"id":"b","cmd":"step","bytes":1000000,"seconds":30}
+{"v":1,"id":"p","cmd":"breakpoint","name":"pdf","on":"fetched","url":"*.pdf","count":1}
+{"v":1,"id":"e","cmd":"breakpoint","name":"5xx","on":"fetched","status":"5xx","mime":"text/*","count":5}
+{"v":1,"id":"q","cmd":"breakpoint","name":"cal","on":"queued","url":"*/calendar/*"}
+{"v":1,"id":"r","cmd":"breakpoint","name":"rb","on":"refused","reason":"robots"}
+{"v":1,"id":"c","cmd":"clear_breakpoint","name":"pdf"}
+{"v":1,"id":"a","cmd":"clear_breakpoint","all":true}

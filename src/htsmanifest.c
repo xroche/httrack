@@ -33,6 +33,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsmanifest.h"
 
 #include "htscharset.h"
+#include "htscontrol.h"
 #include "htscore.h"
 #include "htsctype.h"
 #include "htsencoding.h"
@@ -500,6 +501,7 @@ void hts_manifest_hop(httrackp *opt, int parent, const char *adr,
   hts_manifest_entry e;
   manifest_strings BIGSTK str;
 
+  hts_control_fetched(opt, adr, fil, r->statuscode, r->contenttype);
   if (!line_start(opt, adr, fil, &m, &e, &str))
     return;
   e.status = r->statuscode;
@@ -613,10 +615,14 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
   manifest_strings BIGSTK str;
   String line = STRING_EMPTY;
 
-  if (!opt->manifest || index <= 0 || index >= opt->lien_tot)
+  if (index <= 0 || index >= opt->lien_tot)
     return;
   link = heap_at(opt, index);
   if (link == NULL || link->testmode || link->adr == NULL || link->fil == NULL)
+    return;
+  /* --control counts fetches without --manifest */
+  hts_control_fetched(opt, link->adr, link->fil, r->statuscode, r->contenttype);
+  if (!opt->manifest)
     return;
   /* a URL keeps its first written line */
   if (!line_start(opt, link->adr, link->fil, &m, &e, &str))
@@ -692,6 +698,7 @@ void hts_manifest_orphan(httrackp *opt, const char *adr, const char *fil,
   hts_manifest_entry e;
   manifest_strings BIGSTK str;
 
+  hts_control_fetched(opt, adr, fil, r->statuscode, r->contenttype);
   if (!line_start(opt, adr, fil, &m, &e, &str))
     return;
   e.status = r->statuscode;

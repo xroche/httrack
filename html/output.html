@@ -163,7 +163,8 @@ it refuses a URL, and a summary line when the crawl ends. Each line has a
 <tt>seq</tt>, which counts the lines of the file from 1, and an
 <tt>event</tt>, which is <tt>refused</tt> or <tt>summary</tt>. With
 <tt>--control</tt>, it can also be <tt>control_ready</tt>, <tt>reply</tt>,
-<tt>applied</tt>, <tt>control_error</tt> or <tt>control_idle</tt>, which
+<tt>applied</tt>, <tt>paused</tt>, <tt>idle</tt>, <tt>control_error</tt> or
+<tt>control_idle</tt>, which
 <a href="#control">the control file</a> describes.</p>
 
 <p>A refusal is a decision about one link where it was found. The same URL can
@@ -232,7 +233,8 @@ line of a URL names only the reason of its first refusal.</li>
 <h2 id="control">The control file: --control</h2>
 
 <p>With <tt>--control FILE</tt> (<tt>-@C</tt>), a program can pause, resume,
-stop or query the crawl, add URLs to it and change its filters. It writes one JSON command per line to FILE, and
+stop or query the crawl, add URLs to it, change its filters, and let it run a
+step or up to a breakpoint. It writes one JSON command per line to FILE, and
 HTTrack answers each one in <tt>hts-events.jsonl</tt>. So <tt>--control</tt>
 turns on <tt>--events</tt>.</p>
 
@@ -299,7 +301,10 @@ end.</li>
 <tt>stop</tt> cuts them. With <tt>"keep_resume":true</tt>, the crawl stops now
 and keeps its cache, so <tt>--continue</tt> can resume it.</li>
 <li><tt>status</tt>: report <tt>paused</tt>, <tt>files</tt>, <tt>bytes</tt>,
-<tt>queued</tt>, <tt>in_flight</tt> and <tt>elapsed_s</tt>. With a cap, it
+<tt>queued</tt>, <tt>in_flight</tt>, <tt>elapsed_s</tt>, <tt>fetched</tt> (the
+URLs fetched, as <a href="#step">step</a> counts them) and
+<tt>breakpoints</tt> (the names of those set). While a step runs, it also
+reports <tt>step</tt> as a <tt>paused</tt> line does. With a cap, it
 also reports <tt>max_bytes</tt> and <tt>bytes_left</tt> (<tt>-M</tt>),
 <tt>max_seconds</tt> and <tt>seconds_left</tt> (<tt>-E</tt>), or
 <tt>max_links</tt> and <tt>links_left</tt> (<tt>-#L</tt>). <tt>paused</tt>
@@ -318,6 +323,25 @@ takes links found from then on. A wrong filter fails the whole command, and
 nothing changes. The reply says how many are <tt>queued</tt>, and lists in
 <tt>wide</tt> the <tt>+</tt> filters whose host part has a wildcard: those
 reach only the hosts the envelope allows.</li>
+<li><tt>step</tt>: end the pause, and pause again once the crawl has fetched
+<tt>files</tt> URLs or received <tt>bytes</tt> bytes, or after
+<tt>seconds</tt> seconds, whichever comes first. Give at least one of them.
+The reply echoes them as <tt>{"step":{...}}</tt>.
+<a href="#step">Steps and breakpoints</a> tells more.</li>
+<li><tt>breakpoint</tt>: pause the crawl at the <tt>count</tt>th event
+(default 1) that matches. <tt>name</tt> (1 to 64 bytes) names it, and a
+breakpoint of the same name is replaced. <tt>on</tt> is <tt>fetched</tt> (a
+URL whose fetch ended), <tt>queued</tt> (a link the crawl takes) or
+<tt>refused</tt> (a refused link). <tt>url</tt> is a glob, as in a filter,
+such as <tt>*.pdf</tt>. With <tt>fetched</tt>, <tt>status</tt> is a code
+such as <tt>429</tt> or a class such as <tt>"5xx"</tt>, and <tt>mime</tt> is a
+glob such as <tt>image/*</tt>. With <tt>refused</tt>, <tt>reason</tt> is one
+of the reasons of a <tt>refused</tt> line. An event must match every field
+given. At most 32 breakpoints are set at once. The reply holds the
+<tt>name</tt> and the number of <tt>breakpoints</tt> set.</li>
+<li><tt>clear_breakpoint</tt>: remove the breakpoint <tt>name</tt>, or every
+breakpoint with <tt>"all":true</tt>. The reply says how many were
+<tt>cleared</tt>.</li>
 </ul>
 
 <p><tt>add_url</tt> and <tt>setfilters</tt> also get one <tt>applied</tt>
@@ -355,11 +379,43 @@ or wrong, or a field is unknown.</li>
 <li><tt>unknown_cmd</tt>: no such command.</li>
 <li><tt>bad_arg</tt>: a field has the wrong type, or a list is empty.</li>
 <li><tt>bad_rule</tt>: a filter of <tt>setfilters</tt> is not valid.</li>
-<li><tt>limit</tt>: too many URLs or filters.</li>
+<li><tt>limit</tt>: too many URLs, filters or breakpoints.</li>
 <li><tt>no_memory</tt>: HTTrack ran out of memory.</li>
 <li><tt>ending</tt>: a command other than <tt>stop</tt> or <tt>status</tt>
 came after a stop.</li>
 </ul>
+
+<h3 id="step">Steps and breakpoints</h3>
+
+<p><tt>fetched</tt> counts each URL once, when its transfer ends, whatever
+its status. robots.txt does not count. HTTrack asks for most links while it
+parses the page that holds them, to learn their type, so a URL counts before
+the page that links to it gets its manifest line. A page whose parse a pause
+holds gets its manifest line after the resume.</p>
+
+<p>When a step meets its budget, or a breakpoint fires, HTTrack pauses the
+crawl and writes a <tt>paused</tt> line. Its <tt>cause</tt> is
+<tt>step</tt>, with the <tt>id</tt> of the step, or <tt>breakpoint</tt>, with
+the <tt>name</tt>, <tt>on</tt> and <tt>url</tt> of the breakpoint, the
+<tt>status</tt> or the <tt>reason</tt> of the event, and the <tt>hits</tt>.
+A breakpoint fires once, and is then removed. A step ends at its budget, at
+a <tt>pause</tt> or a <tt>resume</tt>, at a new step, or when a breakpoint
+fires. When a front end pauses the crawl on a bot challenge, the
+<tt>cause</tt> is <tt>challenge</tt>, with the <tt>url</tt>.</p>
+
+<p>The transfers in progress still end, up to <tt>-c</tt> of them. So
+HTTrack writes an <tt>idle</tt> line once no transfer is left, with the same
+counters. That is the place to read the counts and the manifest. A
+<tt>resume</tt> or a <tt>step</tt> before it cancels it. A <tt>paused</tt> or
+<tt>idle</tt> line holds <tt>fetched</tt> and <tt>bytes</tt> for the run, and
+after a step, <tt>step</tt> with its <tt>id</tt> and the <tt>files</tt> and
+<tt>bytes</tt> it counted, overshoot included.</p>
+
+<p>A <tt>queued</tt> breakpoint fires before the first request for the link.
+While the crawl is paused there, a <tt>setfilters</tt> rule that refuses the
+link keeps it from being fetched, and the link gets a <tt>refused</tt> line.
+Nothing fires once the run is stopping. A pause spends the <tt>-E</tt> time
+budget.</p>
 
 <h3 id="envelope">The envelope</h3>
 
@@ -404,6 +460,9 @@ unattended.</p>
 {"v":1,"seq":3,"event":"reply","id":2,"cmd":"stop","ok":false,"error":{"code":"bad_arg","message":"keep_resume must be true or false"}}
 {"v":1,"seq":4,"event":"reply","id":"a","cmd":"add_url","ok":true,"result":{"queued":1}}
 {"v":1,"seq":5,"event":"applied","id":"a","cmd":"add_url","result":[{"url":"https://example.com/docs/","status":"added"}]}
+{"v":1,"seq":6,"event":"reply","id":"n","cmd":"step","ok":true,"result":{"step":{"files":3}}}
+{"v":1,"seq":7,"event":"paused","cause":"step","id":"n","step":{"id":"n","files":3,"bytes":2273},"fetched":3,"bytes":2273}
+{"v":1,"seq":8,"event":"idle","cause":"step","step":{"id":"n","files":4,"bytes":2752},"fetched":4,"bytes":2752}
 </pre>
 
 <h2 id="run">The run record: hts-run.json</h2>

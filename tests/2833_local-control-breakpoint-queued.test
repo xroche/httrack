@@ -1,0 +1,86 @@
+#!/bin/bash
+#
+# --control: a queued breakpoint pauses the crawl before its first request for
+# the link, so setfilters can still refuse it, a refused breakpoint names the
+# refusal, and clear_breakpoint removes a breakpoint before it fires.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_control.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    set +e
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1
+require_httrack
+asked() { count_matching_lines "\"GET /bp/$1 " "$SRV_LOG"; }
+
+ctl="${tmpdir}/ctl.jsonl"
+out="${tmpdir}/out"
+control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=5 \
+    "${BASEURL}/bp/cal.html" '-*/no/*'
+events=$CONTROL_EVENTS
+printf '%s\n' \
+    '{"v":1,"id":"q","cmd":"breakpoint","name":"cal","on":"queued","url":"*/cal/*"}' \
+    '{"v":1,"id":"f","cmd":"breakpoint","name":"rule","on":"refused","reason":"filter"}' \
+    '{"v":1,"id":"z","cmd":"breakpoint","name":"k3","on":"fetched","url":"*/k3.html"}' \
+    '{"v":1,"id":"c1","cmd":"clear_breakpoint","name":"k3"}' \
+    '{"v":1,"id":"c2","cmd":"clear_breakpoint","name":"nope"}' \
+    '{"v":1,"id":"r1","cmd":"resume"}' >>"$ctl"
+control_await '"c1"'
+assert_match '"ok":true,"result":\{"cleared":1\}' "$CONTROL_REPLY" c1
+control_await '"c2"'
+assert_match '"ok":true,"result":\{"cleared":0\}' "$CONTROL_REPLY" c2
+
+# The pause comes before the link's first request, its type probe, so a rule
+# set then refuses it.
+control_await_event '"event":"paused","cause":"breakpoint","name":"cal",'
+assert_match "\"on\":\"queued\",\"url\":\"${BASEURL}/bp/cal/x.html\",\"hits\":1," \
+    "$CONTROL_EVENT" queued
+control_send "$ctl" '{"v":1,"id":"s","cmd":"setfilters","rules":["-*/cal/*"]}'
+control_await_applied '"s"'
+control_send "$ctl" '{"v":1,"id":"r2","cmd":"resume"}'
+control_await_event "\"event\":\"refused\",\"url\":\"${BASEURL}/bp/cal/x.html\",\"reason\":\"filter\",\"rule\":\"-*/cal/*\""
+control_await_event '"event":"paused","cause":"breakpoint","name":"rule",'
+assert_match "\"on\":\"refused\",\"url\":\"${BASEURL}/bp/cal/x.html\",\"reason\":\"filter\",\"hits\":1," \
+    "$CONTROL_EVENT" refused
+control_send "$ctl" '{"v":1,"id":"r3","cmd":"resume"}'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
+grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
+    fail "the crawl did not complete: $(<"${out}/hts-run.json") $(<"$events")"
+test "$(asked cal/x.html)" = 0 || fail "cal/x.html was fetched: $(<"$SRV_LOG")"
+test "$(asked k3.html)" = 1 || fail "k3.html: $(<"$SRV_LOG")"
+test "$(count_matching_lines '"event":"paused"' "$events")" = 2 ||
+    fail "not two paused lines: $(<"$events")"
+# At -%N0 no probe runs, so the link is recorded first, and setfilters drops it
+# from the queue.
+: >"$SRV_LOG"
+ctl="${tmpdir}/ctl0.jsonl"
+out="${tmpdir}/out0"
+control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=5 \
+    -%N0 "${BASEURL}/bp/cal.html"
+printf '%s\n' \
+    '{"v":1,"id":"q","cmd":"breakpoint","name":"cal","on":"queued","url":"*/cal/*"}' \
+    '{"v":1,"id":"r1","cmd":"resume"}' >>"$ctl"
+control_await_event '"event":"paused","cause":"breakpoint","name":"cal",'
+control_send "$ctl" '{"v":1,"id":"s","cmd":"setfilters","rules":["-*/cal/*"]}'
+control_await_applied '"s"'
+assert_match '"result":\{"dropped":1,' "$CONTROL_APPLIED" "-%N0 setfilters"
+control_send "$ctl" '{"v":1,"id":"r2","cmd":"resume"}'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "-%N0: httrack exited ${rc}: $(<"${out}.log")"
+test "$(asked cal/x.html)" = 0 || fail "-%N0: cal/x.html was fetched: $(<"$SRV_LOG")"
+test "$(asked k3.html)" = 1 || fail "-%N0: k3.html: $(<"$SRV_LOG")"
+ok "a queued breakpoint held the link for setfilters, a refused one named the rule, a cleared one never fired"

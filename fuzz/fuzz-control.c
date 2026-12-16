@@ -45,6 +45,19 @@ static void on_line(void *arg, hts_span line, hts_control_request *req) {
     abort();
   if (req->error != HTS_CONTROL_OK)
     hts_control_reply_error(req, &fields);
+  /* the agent's globs reach the matcher */
+  if (req->error == HTS_CONTROL_OK && req->verb == HTS_CONTROL_BREAKPOINT) {
+    static const hts_break_event events[] = {
+        {HTS_BREAK_FETCHED, "example.com", "/a/b.pdf", NULL, 404, "text/html",
+         -1},
+        {HTS_BREAK_QUEUED, "u:p@example.com", "/calendar/2026", NULL, 0, NULL,
+         -1},
+        {HTS_BREAK_REFUSED, NULL, NULL, "http://x/y?z", 0, NULL, 11}};
+    size_t i;
+
+    for (i = 0; i < sizeof(events) / sizeof(events[0]); i++)
+      control_sink += hts_breakpoint_hit(&req->brk, &events[i]) ? 1 : 0;
+  }
   control_sink += (unsigned long) StringLength(fields) + req->error;
   StringFree(fields);
   (*calls)++;

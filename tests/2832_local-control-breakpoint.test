@@ -1,0 +1,84 @@
+#!/bin/bash
+#
+# --control: a fetched breakpoint pauses the crawl at its URL or at its Nth
+# status match, before the rest of the site, and fires once.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_control.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    set +e
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1
+require_httrack
+asked() { count_matching_lines "\"GET /bp/$1 " "$SRV_LOG"; }
+
+# No request goes out for a second and a half.
+assert_held() { # assert_held LABEL
+    local held
+    held=$(count_matching_lines '"GET ' "$SRV_LOG")
+    sleep 1.5
+    test "$(count_matching_lines '"GET ' "$SRV_LOG")" = "$held" ||
+        fail "$1: requests went out while paused: $(<"$SRV_LOG")"
+}
+
+ctl="${tmpdir}/ctl.jsonl"
+out="${tmpdir}/out"
+# -c1 fetches the links of /bp/index.html in page order.
+control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=5 \
+    "${BASEURL}/bp/index.html"
+events=$CONTROL_EVENTS
+printf '%s\n' \
+    '{"v":1,"id":"b1","cmd":"breakpoint","name":"pdf","on":"fetched","url":"*.pdf"}' \
+    '{"v":1,"id":"b2","cmd":"breakpoint","name":"404","on":"fetched","status":404,"count":2}' \
+    '{"v":1,"id":"b3","cmd":"breakpoint","name":"type","on":"fetched","mime":"image/*"}' \
+    '{"v":1,"id":"st","cmd":"status"}' '{"v":1,"id":"r1","cmd":"resume"}' >>"$ctl"
+control_await '"b1"'
+assert_match '"ok":true,"result":\{"name":"pdf","breakpoints":1\}' "$CONTROL_REPLY" b1
+control_await '"st"'
+assert_match '"breakpoints":\["pdf","404","type"\]\}' "$CONTROL_REPLY" status
+
+# The PDF pauses the crawl, so the page after it is never asked for.
+control_await_event '"event":"paused","cause":"breakpoint","name":"pdf",'
+assert_match "\"on\":\"fetched\",\"url\":\"${BASEURL}/bp/doc.pdf\",\"status\":200,\"hits\":1," \
+    "$CONTROL_EVENT" "pdf"
+control_await_event '"event":"idle","cause":"breakpoint",'
+assert_held "after the PDF"
+test "$(asked b.html)" = 0 || fail "b.html was fetched past the PDF: $(<"$SRV_LOG")"
+test "$(asked m1.html)" = 0 || fail "m1.html was fetched past the PDF: $(<"$SRV_LOG")"
+
+# The second 404 fires, not the first, and the page after it waits.
+control_send "$ctl" '{"v":1,"id":"r2","cmd":"resume"}'
+control_await_event '"event":"paused","cause":"breakpoint","name":"404",'
+assert_match "\"url\":\"${BASEURL}/bp/m2.html\",\"status\":404,\"hits\":2," \
+    "$CONTROL_EVENT" "second 404"
+control_await_event '"event":"idle","cause":"breakpoint","fetched":'
+test "$(count_matching_lines '"event":"idle"' "$events")" = 2 ||
+    fail "not two idle lines: $(<"$events")"
+assert_held "after the second 404"
+test "$(asked m1.html)" = 1 || fail "m1.html: $(<"$SRV_LOG")"
+test "$(asked d.html)" = 0 || fail "d.html was fetched past the second 404: $(<"$SRV_LOG")"
+control_send "$ctl" '{"v":1,"id":"s2","cmd":"status"}'
+control_await '"s2"'
+assert_match '"breakpoints":\["type"\]\}' "$CONTROL_REPLY" "status after both fired"
+
+# Each fired once: the third 404 passes, and the crawl ends.
+control_send "$ctl" '{"v":1,"id":"r3","cmd":"resume"}'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
+grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
+    fail "the crawl did not complete: $(<"${out}/hts-run.json") $(<"$events")"
+test "$(asked m3.html)" = 1 || fail "m3.html: $(<"$SRV_LOG")"
+test "$(count_matching_lines '"event":"paused"' "$events")" = 2 ||
+    fail "not two paused lines: $(<"$events")"
+ok "breakpoints paused at a URL and at the second 404, once each"
