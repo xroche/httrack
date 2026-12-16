@@ -1325,13 +1325,11 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
       !hts_load_acquire_int(&opt->state.stop)) {
     int loops;
     int continue_loop;
-    const char *rule;
     char BIGSTK
         cookie_before[16384]; /* #15: this URL's Cookie header, pre-request */
 
     hts_log_print(opt, LOG_DEBUG, "Waiting for type to be known: %s%s",
                   adr_nologin(opt, afs->af.adr), afs->af.fil);
-    /* the probe is the link's first request */
     hts_control_queued(opt, afs->af.adr, afs->af.fil);
 
     /* Follow while type is unknown and redirects occurs */
@@ -1354,11 +1352,16 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
         break;
       }
       /* a pause can hold the probe while setfilters refuses the link */
-      if (hts_control_rule_refuses(opt, afs->af.adr, afs->af.fil, &rule)) {
-        hts_link_refused(opt, ptr, afs->af.adr, afs->af.fil, HTS_REFUSAL_FILTER,
-                         rule);
-        *forbidden_url = 1;
-        break;
+      {
+        const char *const rule =
+            hts_control_refusing_rule(opt, afs->af.adr, afs->af.fil);
+
+        if (rule != NULL) {
+          hts_link_refused(opt, ptr, afs->af.adr, afs->af.fil,
+                           HTS_REFUSAL_FILTER, rule);
+          *forbidden_url = 1;
+          break;
+        }
       }
 
       /* We can lookup directly in the cache to speedup this mess */

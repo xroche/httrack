@@ -4484,12 +4484,13 @@ class Handler(SimpleHTTPRequestHandler):
         time.sleep(self.LATENCY_SECONDS)
         self.send_html("late page")
 
-    # --control breakpoints (tests 2832, 2833): pages, a PDF and 404s, in link
-    # order, each answered late.
+    # --control breakpoints: pages, a PDF, 404s and files of unknown type, in
+    # link order, each answered after BP_SECONDS. r.bin redirects.
     BP_LINKS = {
         "/bp/index.html": "a.html doc.pdf b.html m1.html c.html m2.html "
         "d.html m3.html e.html f.html",
         "/bp/cal.html": "k1.html cal/x.html k2.html no/n.html k3.html",
+        "/bp/bin.html": "x0.bin r.bin x2.bin",
     }
     BP_SECONDS = 0.2
 
@@ -4504,7 +4505,11 @@ class Handler(SimpleHTTPRequestHandler):
             )
             return
         time.sleep(self.BP_SECONDS)
-        if path.endswith(".pdf"):
+        if path == "/bp/r.bin":
+            self.send_redirect("x1.bin")
+        elif path.endswith(".bin"):
+            self.send_raw(b"bin\n", "application/octet-stream")
+        elif path.endswith(".pdf"):
             self.send_raw(b"%PDF-1.4 fake\n", "application/pdf")
         elif path.split("/")[-1].startswith("m"):
             self.send_html("missing", status=404)

@@ -21,15 +21,6 @@ local_server_start --env LOCAL_SERVER_VERBOSE=1
 require_httrack
 asked() { count_matching_lines "\"GET /bp/$1 " "$SRV_LOG"; }
 
-# No request goes out for a second and a half.
-assert_held() { # assert_held LABEL
-    local held
-    held=$(count_matching_lines '"GET ' "$SRV_LOG")
-    sleep 1.5
-    test "$(count_matching_lines '"GET ' "$SRV_LOG")" = "$held" ||
-        fail "$1: requests went out while paused: $(<"$SRV_LOG")"
-}
-
 ctl="${tmpdir}/ctl.jsonl"
 out="${tmpdir}/out"
 # -c1 fetches the links of /bp/index.html in page order.
@@ -60,9 +51,7 @@ control_send "$ctl" '{"v":1,"id":"r2","cmd":"resume"}'
 control_await_event '"event":"paused","cause":"breakpoint","name":"404",'
 assert_match "\"url\":\"${BASEURL}/bp/m2.html\",\"status\":404,\"hits\":2," \
     "$CONTROL_EVENT" "second 404"
-control_await_event '"event":"idle","cause":"breakpoint","fetched":'
-test "$(count_matching_lines '"event":"idle"' "$events")" = 2 ||
-    fail "not two idle lines: $(<"$events")"
+control_await_count '"event":"idle","cause":"breakpoint",' 2
 assert_held "after the second 404"
 test "$(asked m1.html)" = 1 || fail "m1.html: $(<"$SRV_LOG")"
 test "$(asked d.html)" = 0 || fail "d.html was fetched past the second 404: $(<"$SRV_LOG")"
@@ -81,4 +70,32 @@ grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
 test "$(asked m3.html)" = 1 || fail "m3.html: $(<"$SRV_LOG")"
 test "$(count_matching_lines '"event":"paused"' "$events")" = 2 ||
     fail "not two paused lines: $(<"$events")"
-ok "breakpoints paused at a URL and at the second 404, once each"
+
+# At -%N0 a HEAD probe comes first. A GET follows it, so only the GET counts,
+# unless the HEAD redirects.
+rm -rf "$out"
+: >"$ctl"
+control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=5 \
+    '-%N0' "${BASEURL}/bp/bin.html"
+events=$CONTROL_EVENTS
+printf '%s\n' \
+    '{"v":1,"id":"h1","cmd":"breakpoint","name":"x0","on":"fetched","url":"*/x0.bin"}' \
+    '{"v":1,"id":"h2","cmd":"breakpoint","name":"r","on":"fetched","status":302}' \
+    '{"v":1,"id":"h3","cmd":"resume"}' >>"$ctl"
+control_await_event '"event":"paused","cause":"breakpoint","name":"r",'
+assert_match "\"url\":\"${BASEURL}/bp/r.bin\",\"status\":302," "$CONTROL_EVENT" "redirect"
+test "$(count_matching_lines '"GET /bp/r.bin ' "$SRV_LOG")" = 0 ||
+    fail "r.bin was asked with GET: $(<"$SRV_LOG")"
+control_send "$ctl" '{"v":1,"id":"h4","cmd":"resume"}'
+control_await_event '"event":"paused","cause":"breakpoint","name":"x0",'
+# the server logs a request once it answered it
+wait_until_still_running "grep -qF '\"GET /bp/x0.bin ' '$SRV_LOG'" \
+    "x0.bin fired before its GET: $(<"$SRV_LOG")" "$crawlpid"
+control_send "$ctl" '{"v":1,"id":"h5","cmd":"resume"}'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "-%N0: httrack exited ${rc}: $(<"${out}.log")"
+grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
+    fail "-%N0: the crawl did not complete: $(<"${out}/hts-run.json") $(<"$events")"
+ok "breakpoints paused at a URL, at the second 404 and after a GET, once each"

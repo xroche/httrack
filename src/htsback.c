@@ -2705,9 +2705,10 @@ void back_set_finished(httrackp *opt, struct_back *sback, const int p) {
       if (!closed)
         back_report_write_failure(opt, &back[p]);
     }
-    /* a type probe ends here, before its page's manifest line */
-    hts_control_fetched(opt, back[p].url_adr, back[p].url_fil,
-                        back[p].r.statuscode, back[p].r.contenttype);
+    /* a GET follows a HEAD probe, unless it redirects */
+    if (back[p].head_request != 1 || HTTP_IS_REDIRECT(back[p].r.statuscode))
+      hts_control_fetched(opt, back[p].url_adr, back[p].url_fil,
+                          back[p].r.statuscode, back[p].r.contenttype);
   }
 }
 

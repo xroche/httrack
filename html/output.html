@@ -326,19 +326,23 @@ reach only the hosts the envelope allows.</li>
 <li><tt>step</tt>: end the pause, and pause again once the crawl has fetched
 <tt>files</tt> URLs or received <tt>bytes</tt> bytes, or after
 <tt>seconds</tt> seconds, whichever comes first. Give at least one of them.
-The reply echoes them as <tt>{"step":{...}}</tt>.
-<a href="#step">Steps and breakpoints</a> tells more.</li>
-<li><tt>breakpoint</tt>: pause the crawl at the <tt>count</tt>th event
-(default 1) that matches. <tt>name</tt> (1 to 64 bytes) names it, and a
-breakpoint of the same name is replaced. <tt>on</tt> is <tt>fetched</tt> (a
-URL whose fetch ended), <tt>queued</tt> (a link the crawl takes) or
-<tt>refused</tt> (a refused link). <tt>url</tt> is a glob, as in a filter,
-such as <tt>*.pdf</tt>. With <tt>fetched</tt>, <tt>status</tt> is a code
-such as <tt>429</tt> or a class such as <tt>"5xx"</tt>, and <tt>mime</tt> is a
-glob such as <tt>image/*</tt>. With <tt>refused</tt>, <tt>reason</tt> is one
-of the reasons of a <tt>refused</tt> line. An event must match every field
-given. At most 32 breakpoints are set at once. The reply holds the
-<tt>name</tt> and the number of <tt>breakpoints</tt> set.</li>
+<tt>files</tt> and <tt>seconds</tt> are at most 1000000000, and
+<tt>bytes</tt> at most 1000000000000000. The reply echoes them as
+<tt>{"step":{...}}</tt>. <a href="#step">Steps and breakpoints</a> tells
+more.</li>
+<li><tt>breakpoint</tt>: pause the crawl at the Nth matching event, where N
+is <tt>count</tt> (default 1, at most 1000000000). <tt>name</tt> (1 to 64
+bytes) names it, and a breakpoint of the same name is replaced. <tt>on</tt>
+is <tt>fetched</tt> (a fetch of a URL ended), <tt>queued</tt> (a link the
+crawl takes) or <tt>refused</tt> (a refused link). <tt>url</tt> is a glob, as
+in a filter, such as <tt>*.pdf</tt>. With <tt>fetched</tt>, <tt>status</tt>
+is a code such as <tt>429</tt>, a class such as <tt>"5xx"</tt>, or
+<tt>"error"</tt>: no HTTP answer, such as a timeout or a refused connection.
+<tt>mime</tt> is a glob such as <tt>image/*</tt>. With <tt>refused</tt>,
+<tt>reason</tt> is one of the reasons of a <tt>refused</tt> line. An event
+must match every field given. At most 32 breakpoints are set at once. The
+reply holds the <tt>name</tt> and the number of <tt>breakpoints</tt>
+set.</li>
 <li><tt>clear_breakpoint</tt>: remove the breakpoint <tt>name</tt>, or every
 breakpoint with <tt>"all":true</tt>. The reply says how many were
 <tt>cleared</tt>.</li>
@@ -387,35 +391,51 @@ came after a stop.</li>
 
 <h3 id="step">Steps and breakpoints</h3>
 
-<p><tt>fetched</tt> counts each URL once, when its transfer ends, whatever
-its status. robots.txt does not count. HTTrack asks for most links while it
-parses the page that holds them, to learn their type, so a URL counts before
-the page that links to it gets its manifest line. A page whose parse a pause
-holds gets its manifest line after the resume.</p>
+<p><tt>fetched</tt> counts each URL once, when its transfer ends, from the
+network or the cache, whatever its status. A step counts the same way, so a
+retry spends no budget. A <tt>fetched</tt> breakpoint sees every transfer, a
+retry and the fetch again after a challenge included. robots.txt does not
+count. At <tt>-%N0</tt>, a HEAD request learns the type of a link, and the
+GET after it is the fetch. A HEAD that redirects is the fetch, as no GET
+follows it.</p>
+
+<p>HTTrack asks for most links while it parses the page that holds them, to
+learn their type. So a URL counts before the page that links to it gets its
+manifest line. If a pause holds the parse of a page, its manifest line comes
+after the resume.</p>
 
 <p>When a step meets its budget, or a breakpoint fires, HTTrack pauses the
-crawl and writes a <tt>paused</tt> line. Its <tt>cause</tt> is
-<tt>step</tt>, with the <tt>id</tt> of the step, or <tt>breakpoint</tt>, with
-the <tt>name</tt>, <tt>on</tt> and <tt>url</tt> of the breakpoint, the
-<tt>status</tt> or the <tt>reason</tt> of the event, and the <tt>hits</tt>.
-A breakpoint fires once, and is then removed. A step ends at its budget, at
-a <tt>pause</tt> or a <tt>resume</tt>, at a new step, or when a breakpoint
-fires. When a front end pauses the crawl on a bot challenge, the
-<tt>cause</tt> is <tt>challenge</tt>, with the <tt>url</tt>.</p>
+crawl and writes a <tt>paused</tt> line, with a <tt>cause</tt>:</p>
+<ul>
+<li><tt>step</tt>, with the <tt>id</tt> of the step.</li>
+<li><tt>breakpoint</tt>, with the <tt>name</tt>, <tt>on</tt> and
+<tt>url</tt> of the breakpoint, the <tt>status</tt> or the <tt>reason</tt> of
+the event, and the <tt>hits</tt>. When other breakpoints fire on the same
+event, <tt>also</tt> lists their names.</li>
+<li><tt>challenge</tt>, with the <tt>url</tt>, when a front end pauses the
+crawl on a bot challenge.</li>
+</ul>
+<p>A breakpoint fires once, and is then removed. A step ends at its budget,
+at a <tt>pause</tt> or a <tt>resume</tt>, at a new step, or when a breakpoint
+fires.</p>
 
 <p>The transfers in progress still end, up to <tt>-c</tt> of them. So
 HTTrack writes an <tt>idle</tt> line once no transfer is left, with the same
-counters. That is the place to read the counts and the manifest. A
-<tt>resume</tt> or a <tt>step</tt> before it cancels it. A <tt>paused</tt> or
-<tt>idle</tt> line holds <tt>fetched</tt> and <tt>bytes</tt> for the run, and
-after a step, <tt>step</tt> with its <tt>id</tt> and the <tt>files</tt> and
-<tt>bytes</tt> it counted, overshoot included.</p>
+counters. Read the counts and the manifest at that line. Until it, HTTrack
+tests no breakpoint and writes no other <tt>paused</tt> line. A
+<tt>resume</tt> or a <tt>step</tt> sent before the idle line cancels it. If
+the run ends first, the idle line comes before the <tt>summary</tt> line. A
+<tt>paused</tt> or <tt>idle</tt> line holds <tt>fetched</tt> and
+<tt>bytes</tt> for the run. After a step, it also holds <tt>step</tt>, with
+its <tt>id</tt> and the <tt>files</tt> and <tt>bytes</tt> it counted,
+overshoot included.</p>
 
 <p>A <tt>queued</tt> breakpoint fires before the first request for the link.
 While the crawl is paused there, a <tt>setfilters</tt> rule that refuses the
 link keeps it from being fetched, and the link gets a <tt>refused</tt> line.
-Nothing fires once the run is stopping. A pause spends the <tt>-E</tt> time
-budget.</p>
+The rules a front end changes during the run do not do that. Nothing fires
+once the run is stopping. The time of a pause still counts against
+<tt>-E</tt>.</p>
 
 <h3 id="envelope">The envelope</h3>
 

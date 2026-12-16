@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# --control: a step ends at its byte or its time budget, and once a stop came,
-# step and breakpoint are refused.
+# --control: a step ends at its file, byte or time budget, a new step replaces
+# the last, resume ends one, and after a stop step and breakpoint are refused.
 
 set -euo pipefail
 
@@ -19,44 +19,73 @@ cleanup_push cleanup
 
 local_server_start --env LOCAL_SERVER_VERBOSE=1
 require_httrack
-pages() { count_matching_lines '"GET /latency/p' "$SRV_LOG"; }
-
-# The last number FIELD of LINE.
-num() { # num FIELD LINE
-    local v
-    v=$(sed -n "s/.*\"$1\":\([0-9]*\)[,}].*/\1/p" <<<"$2")
-    test -n "$v" || fail "no $1 in $2"
-    printf '%s\n' "$v"
-}
+gets() { count_matching_lines '"GET ' "$SRV_LOG"; }
 
 ctl="${tmpdir}/ctl.jsonl"
 out="${tmpdir}/out"
-# -c1 asks for the 24 pages one at a time, a quarter second each.
+# -c1 asks for the 24 pages one at a time, a quarter second each. A pause the
+# test forgets stops the crawl in 5 seconds.
 control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=5 \
     "${BASEURL}/latency/index.html"
 events=$CONTROL_EVENTS
 
-# The bytes received count, headers included.
-control_send "$ctl" '{"v":1,"id":"b","cmd":"step","bytes":2500}'
+# The transfer in flight at the pause lands before the idle line.
+control_send "$ctl" '{"v":1,"id":"s1","cmd":"step","files":3}'
+control_await '"s1"'
+assert_match '"ok":true,"result":\{"step":\{"files":3\}\}' "$CONTROL_REPLY" step
+control_await_event '"event":"paused","cause":"step","id":"s1",'
+assert_match '"step":\{"id":"s1","files":3,' "$CONTROL_EVENT" paused
+control_await_count '"event":"idle",' 1
+files=$(json_num files "$CONTROL_EVENT")
+if test "$files" -lt 3 || test "$files" -gt 4; then
+    fail "step s1 fetched ${files} files: ${CONTROL_EVENT}"
+fi
+test "$(json_num fetched "$CONTROL_EVENT")" = "$files" ||
+    fail "fetched is not the step's files: ${CONTROL_EVENT}"
+# robots.txt is the one GET more.
+test "$(gets)" = $((files + 1)) || fail "$(gets) GETs for ${files} files: $(<"$SRV_LOG")"
+assert_held "after the idle line"
+control_send "$ctl" '{"v":1,"id":"st","cmd":"status"}'
+control_await '"st"'
+assert_match "\"paused\":true,.*\"fetched\":${files},\"breakpoints\":\\[\\]\\}" \
+    "$CONTROL_REPLY" status
+
+# A new step replaces the one before it, and counts from its own start.
+printf '%s\n' '{"v":1,"id":"s2","cmd":"step","files":1}' \
+    '{"v":1,"id":"s3","cmd":"step","files":3}' >>"$ctl"
+control_await_event '"event":"paused","cause":"step","id":"s3",'
+control_await_count '"event":"idle",' 2
+files3=$(json_num files "$CONTROL_EVENT")
+if test "$files3" -lt 3 || test "$files3" -gt 4; then
+    fail "step s3 fetched ${files3} files: ${CONTROL_EVENT}"
+fi
+fetched=$(json_num fetched "$CONTROL_EVENT")
+test "$fetched" = $((files + files3)) ||
+    fail "fetched is not the sum of the steps: ${CONTROL_EVENT}"
+
+# A byte budget counts from its step, not from the run's start. A page is
+# about 200 bytes with its headers.
+control_send "$ctl" '{"v":1,"id":"b","cmd":"step","bytes":700}'
 control_await_event '"event":"paused","cause":"step","id":"b",'
-test "$(num files "$CONTROL_EVENT")" -ge 1 || fail "bytes step: ${CONTROL_EVENT}"
-control_await_event '"event":"idle","cause":"step","step":{"id":"b",'
+control_await_count '"event":"idle",' 3
 bytes=$(sed -n 's/.*"step":{"id":"b","files":[0-9]*,"bytes":\([0-9]*\)}.*/\1/p' \
     <<<"$CONTROL_EVENT")
-test "${bytes:-0}" -ge 2500 || fail "bytes step ended early: ${CONTROL_EVENT}"
-test "$(pages)" -lt 12 || fail "the bytes step ran on: $(pages) pages"
+test "${bytes:-0}" -ge 700 || fail "bytes step ended early: ${CONTROL_EVENT}"
+filesb=$(json_num files "$CONTROL_EVENT")
+if test "$filesb" -lt 2 || test "$filesb" -gt 6; then
+    fail "step b fetched ${filesb} files: ${CONTROL_EVENT}"
+fi
 
 # One second at four pages a second.
-held=$(pages)
+held=$(gets)
 control_send "$ctl" '{"v":1,"id":"t","cmd":"step","seconds":1}'
 control_await_event '"event":"paused","cause":"step","id":"t",'
-control_await_event '"event":"idle","cause":"step","step":{"id":"t",'
-files=$(sed -n 's/.*"step":{"id":"t","files":\([0-9]*\),.*/\1/p' <<<"$CONTROL_EVENT")
-if test "${files:-0}" -lt 1 || test "$files" -gt 7; then
-    fail "the time step fetched ${files:-no} files: ${CONTROL_EVENT}"
+control_await_count '"event":"idle",' 4
+filest=$(json_num files "$CONTROL_EVENT")
+if test "$filest" -lt 1 || test "$filest" -gt 7; then
+    fail "the time step fetched ${filest} files: ${CONTROL_EVENT}"
 fi
-test "$(pages)" -lt 24 || fail "the time step ran to the end"
-test "$(pages)" -gt "$held" || fail "the time step fetched nothing"
+test "$(gets)" -gt "$held" || fail "the time step fetched nothing"
 
 # After a stop, step and breakpoint answer ending, and the run ends.
 printf '%s\n' '{"v":1,"id":"x","cmd":"stop"}' \
@@ -73,8 +102,27 @@ crawlpid=
 test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
 grep -q '"outcome":"interrupted"' "${out}/hts-run.json" ||
     fail "the run was not interrupted: $(<"${out}/hts-run.json")"
-test "$(count_matching_lines '"event":"idle"' "$events")" = 2 ||
-    fail "not two idle lines: $(<"$events")"
-test "$(count_matching_lines '"event":"paused"' "$events")" = 2 ||
-    fail "not two paused lines: $(<"$events")"
-ok "steps ended at their byte and time budgets, and nothing was set after the stop"
+! grep -qF '"event":"paused","cause":"step","id":"s2"' "$events" ||
+    fail "the replaced step paused: $(<"$events")"
+test "$(count_matching_lines '"event":"idle"' "$events")" = 4 ||
+    fail "not four idle lines: $(<"$events")"
+test "$(count_matching_lines '"event":"paused"' "$events")" = 4 ||
+    fail "not four paused lines: $(<"$events")"
+
+# resume ends a step, so a second crawl runs to its end.
+rm -rf "$out"
+: >"$ctl"
+control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=5 \
+    "${BASEURL}/latency/index.html"
+events=$CONTROL_EVENTS
+printf '%s\n' '{"v":1,"id":"s4","cmd":"step","files":2}' \
+    '{"v":1,"id":"r","cmd":"resume"}' >>"$ctl"
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
+grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
+    fail "the crawl did not complete: $(<"${out}/hts-run.json") $(<"$events")"
+test "$(count_matching_lines '"event":"paused"' "$events")" = 0 ||
+    fail "a step paused after resume: $(<"$events")"
+ok "steps ended at their file, byte and time budgets, and nothing was set after the stop"

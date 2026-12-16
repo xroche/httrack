@@ -42,6 +42,7 @@ static void print_request(const hts_control_request *req) {
       "pause",      "resume", "stop",       "status",          "add_url",
       "setfilters", "step",   "breakpoint", "clear_breakpoint"};
   static const char *const ons[] = {"fetched", "queued", "refused"};
+  static const char *const statuses[] = {"any", "code", "class", "error"};
   const hts_breakpoint *const b = &req->brk;
   String fields = STRING_EMPTY;
   size_t i;
@@ -58,11 +59,12 @@ static void print_request(const hts_control_request *req) {
       printf(" files=" LLintP " bytes=" LLintP " seconds=" LLintP, req->files,
              req->bytes, req->seconds);
     if (req->verb == HTS_CONTROL_BREAKPOINT)
-      printf(" name=%s on=%s url=%s mime=%s status=%d class=%d reason=%d "
+      printf(" name=%s on=%s url=%s mime=%s status=%s%d reason=%s "
              "count=" LLintP,
              StringBuff(b->name), ons[b->on], b->url != NULL ? b->url : "-",
-             b->mime != NULL ? b->mime : "-", b->status, b->status_class,
-             b->reason, b->count);
+             b->mime != NULL ? b->mime : "-", statuses[b->status_is], b->status,
+             b->reason != HTS_REFUSAL_NONE ? hts_refusal_name(b->reason) : "-",
+             b->count);
     if (req->verb == HTS_CONTROL_CLEAR_BREAKPOINT)
       printf(" name=%s all=%d",
              StringNotEmpty(b->name) ? StringBuff(b->name) : "-",
@@ -84,7 +86,7 @@ static hts_boolean st_break_event(const char *text, String *copy,
 
   StringCopy(*copy, text);
   memset(ev, 0, sizeof(*ev));
-  ev->reason = -1;
+  /* the last word keeps its spaces */
   for (p = StringBuffRW(*copy); n < 4 && p != NULL; n++) {
     word[n] = p;
     if ((p = strchr(p, ' ')) != NULL && n < 3)
@@ -100,14 +102,16 @@ static hts_boolean st_break_event(const char *text, String *copy,
     url = word[1];
   } else if (n >= 3 && (strcmp(word[0], "refused") == 0 ||
                         strcmp(word[0], "text") == 0)) {
+    int i;
+
     ev->on = HTS_BREAK_REFUSED;
-    for (ev->reason = 0;
-         ev->reason < HTS_REFUSAL_COUNT &&
-         strcmp(hts_refusal_name((hts_refusal) ev->reason), word[1]) != 0;
-         ev->reason++)
+    for (i = 0; i < HTS_REFUSAL_COUNT &&
+                strcmp(hts_refusal_name((hts_refusal) i), word[1]) != 0;
+         i++)
       ;
-    if (ev->reason == HTS_REFUSAL_COUNT)
+    if (i == HTS_REFUSAL_COUNT)
       return HTS_FALSE;
+    ev->reason = (hts_refusal) i;
     url = word[2];
     if (word[0][0] == 't') {
       ev->text = url;
@@ -467,6 +471,10 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
     const char *const op = argv[i];
     const char *const arg = strchr(op, ':') != NULL ? strchr(op, ':') + 1 : "";
     const char *const file = StringBuff(o->control_file);
+    /* tick and paused print "LABEL: " first when written op@LABEL */
+    const char *const at = strchr(op, '@');
+    const int label_len = at != NULL ? (int) strlen(at + 1) : 0;
+    const char *const label_sep = at != NULL ? ": " : "";
 
     if (strncmp(op, "idle:", 5) == 0) {
       o->control_idle = atoi(arg);
@@ -509,7 +517,8 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
 
       Sleep(ST_TICK_WAIT_MS);
       hts_control_tick(o, atoi(arg), f != NULL ? atoi(f + 1) : 0);
-      printf("stop=%d\n", hts_load_acquire_int(&o->state.stop));
+      printf("%.*s%sstop=%d\n", label_len, at != NULL ? at + 1 : "", label_sep,
+             hts_load_acquire_int(&o->state.stop));
     } else if (strcmp(op, "unlink") == 0) {
       ret = UNLINK(file) == 0 ? 0 : 1;
     } else if (strncmp(op, "sleep:", 6) == 0) {
@@ -614,8 +623,36 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
       StringFree(copy);
     } else if (strncmp(op, "challenge:", 10) == 0) {
       hts_control_challenge(o, arg);
-    } else if (strcmp(op, "paused") == 0) {
-      printf("paused=%d\n", o->state._hts_setpause);
+    } else if (strncmp(op, "paused", 6) == 0 &&
+               (op[6] == '\0' || op[6] == '@')) {
+      printf("%.*s%spaused=%d\n", label_len, at != NULL ? at + 1 : "",
+             label_sep, o->state._hts_setpause);
+    } else if (strncmp(op, "refused-text:", 13) == 0) {
+      /* refused-text:REASON TEXT, as the parser reports a link it cannot read
+       */
+      hts_span rest = hts_span_of(arg);
+      const hts_span reason = hts_span_take_until(&rest, " ");
+      int why;
+
+      for (why = 0;
+           why < HTS_REFUSAL_COUNT &&
+           !hts_span_eq(hts_span_of(hts_refusal_name((hts_refusal) why)),
+                        reason);
+           why++)
+        ;
+      ret = why < HTS_REFUSAL_COUNT && rest.len != 0 ? 0 : 1;
+      if (ret == 0)
+        hts_events_refused_text(o, 0, hts_span_skip(rest, 1),
+                                (hts_refusal) why);
+    } else if (strncmp(op, "refusing:", 9) == 0) {
+      lien_adrfil af;
+      const char *rule;
+
+      ret = ident_url_absolute(arg, &af) < 0 ? 1 : 0;
+      if (ret == 0) {
+        rule = hts_control_refusing_rule(o, af.adr, af.fil);
+        printf("refusing %s %s\n", arg, rule != NULL ? rule : "-");
+      }
     } else if (strcmp(op, "unpause") == 0) {
       hts_setpause(o, 0); /* as a front end does */
     } else if (strcmp(op, "stop") == 0) {

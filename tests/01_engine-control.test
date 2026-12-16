@@ -370,15 +370,15 @@ err 1 step bad_arg 'bytes must be an integer from 1 to 1000000000000000' \
 err 1 step bad_arg 'seconds must be an integer from 1 to 1000000000' '{"v":1,"id":1,"cmd":"step","seconds":"1"}'
 err 1 step bad_request 'unknown field count' '{"v":1,"id":1,"cmd":"step","files":1,"count":1}'
 bp='{"v":1,"id":1,"cmd":"breakpoint"'
-json 'ok breakpoint keep_resume=0 id=1 name=pdf on=fetched url=+*.pdf mime=- status=0 class=0 reason=-1 count=1' \
+json 'ok breakpoint keep_resume=0 id=1 name=pdf on=fetched url=+*.pdf mime=- status=any0 reason=- count=1' \
     "${bp},\"name\":\"pdf\",\"on\":\"fetched\",\"url\":\"*.pdf\"}"
-json 'ok breakpoint keep_resume=0 id=1 name=e on=fetched url=- mime=+mime:text/* status=0 class=5 reason=-1 count=5' \
+json 'ok breakpoint keep_resume=0 id=1 name=e on=fetched url=- mime=+mime:text/* status=class5 reason=- count=5' \
     "${bp},\"name\":\"e\",\"on\":\"fetched\",\"status\":\"5XX\",\"mime\":\"text/*\",\"count\":5}"
-json 'ok breakpoint keep_resume=0 id=1 name=t on=fetched url=- mime=- status=429 class=0 reason=-1 count=1' \
+json 'ok breakpoint keep_resume=0 id=1 name=t on=fetched url=- mime=- status=code429 reason=- count=1' \
     "${bp},\"name\":\"t\",\"on\":\"fetched\",\"status\":429}"
-json 'ok breakpoint keep_resume=0 id=1 name=r on=refused url=- mime=- status=0 class=0 reason=11 count=1' \
+json 'ok breakpoint keep_resume=0 id=1 name=r on=refused url=- mime=- status=any0 reason=robots count=1' \
     "${bp},\"name\":\"r\",\"on\":\"refused\",\"reason\":\"robots\"}"
-json "ok breakpoint keep_resume=0 id=1 name=${id64} on=queued url=+*/cal/* mime=- status=0 class=0 reason=-1 count=1" \
+json "ok breakpoint keep_resume=0 id=1 name=${id64} on=queued url=+*/cal/* mime=- status=any0 reason=- count=1" \
     "${bp},\"name\":\"${id64}\",\"on\":\"queued\",\"url\":\"*/cal/*\"}"
 err 1 breakpoint bad_arg 'name must be a string of 1 to 64 bytes' "${bp},\"name\":\"${id64}x\",\"on\":\"queued\"}"
 err 1 breakpoint bad_arg 'name must be a string of 1 to 64 bytes' "${bp},\"name\":\"\",\"on\":\"queued\"}"
@@ -391,11 +391,18 @@ err 1 breakpoint bad_arg 'status and mime need on fetched, and reason on refused
     "${bp},\"name\":\"a\",\"on\":\"refused\",\"mime\":\"a/b\"}"
 err 1 breakpoint bad_arg 'status and mime need on fetched, and reason on refused' \
     "${bp},\"name\":\"a\",\"on\":\"fetched\",\"reason\":\"robots\"}"
-for st in 99 600 '"6xx"' '"0xx"' '"5x"' '"5xxx"' '"abc"' true; do
-    err 1 breakpoint bad_arg 'status must be a code from 100 to 599, or a class such as \"5xx\"' \
+json 'ok breakpoint keep_resume=0 id=1 name=e on=fetched url=- mime=- status=code599 reason=- count=1' \
+    "${bp},\"name\":\"e\",\"on\":\"fetched\",\"status\":599}"
+json 'ok breakpoint keep_resume=0 id=1 name=e on=fetched url=- mime=- status=error0 reason=- count=1' \
+    "${bp},\"name\":\"e\",\"on\":\"fetched\",\"status\":\"error\"}"
+for st in 99 600 -4 '"6xx"' '"0xx"' '"5x"' '"5xxx"' '"5ab"' '"abc"' '"Error"' true; do
+    err 1 breakpoint bad_arg 'status must be a code from 100 to 599, a class such as \"5xx\", or \"error\"' \
         "${bp},\"name\":\"a\",\"on\":\"fetched\",\"status\":${st}}"
 done
 err 1 breakpoint bad_arg 'reason must name a refusal' "${bp},\"name\":\"a\",\"on\":\"refused\",\"reason\":\"none\"}"
+err 1 breakpoint bad_arg 'reason must name a refusal' "${bp},\"name\":\"a\",\"on\":\"refused\",\"reason\":11}"
+err 1 breakpoint bad_arg 'name must be a string of 1 to 64 bytes' "${bp},\"name\":5,\"on\":\"queued\"}"
+err 1 breakpoint bad_arg 'on must be fetched, queued or refused' "${bp},\"name\":\"a\",\"on\":1}"
 err 1 breakpoint bad_arg 'bad glob in url' "${bp},\"name\":\"a\",\"on\":\"queued\",\"url\":\"\"}"
 err 1 breakpoint bad_arg 'bad glob in url' "${bp},\"name\":\"a\",\"on\":\"queued\",\"url\":\"MIME:x\"}"
 err 1 breakpoint bad_arg 'bad glob in mime' "${bp},\"name\":\"a\",\"on\":\"fetched\",\"mime\":1}"
@@ -408,6 +415,7 @@ err 1 clear_breakpoint bad_arg 'all must be true' '{"v":1,"id":1,"cmd":"clear_br
 err 1 clear_breakpoint bad_arg 'give name or all, not both' \
     '{"v":1,"id":1,"cmd":"clear_breakpoint","all":true,"name":"a"}'
 err 1 clear_breakpoint bad_arg 'name must be a string of 1 to 64 bytes' '{"v":1,"id":1,"cmd":"clear_breakpoint"}'
+err 1 clear_breakpoint bad_request 'unknown field on' '{"v":1,"id":1,"cmd":"clear_breakpoint","name":"a","on":"queued"}'
 
 # The breakpoint matcher: a glob on either URL form, a status or its class, a
 # MIME glob, a refusal reason, and the Nth match.
@@ -454,6 +462,12 @@ miss' '"on":"refused","reason":"robots","url":"*/private/*"' \
     'text robots http://a.com/private/y' 'fetched 200 - http://a.com/private/z'
 brk 'match
 fire' '"on":"queued","count":2' 'queued http://a.com/1' 'queued http://b.com/2'
+brk 'miss
+miss
+match
+fire' '"on":"fetched","status":"error","count":2' 'fetched 200 - http://a.com/1' \
+    'fetched 503 - http://a.com/2' 'fetched -4 - http://a.com/3' \
+    'fetched -2 - http://a.com/4'
 
 # --control-hosts: a host or host:port, case and IDN folded, bare names too.
 selftest_queue_lines 'ok
@@ -633,35 +647,36 @@ ended events=0 paused=0' control-channel "${tmpdir}/envm" \
 # step pauses at its budget and writes one idle line once no transfer is left.
 # A URL counts once and robots.txt never, a new step replaces the old one, and
 # resume ends a step.
-mkdir -p "${tmpdir}"/step{a,b,c,d,e}/out
+mkdir -p "${tmpdir}"/step{a,b,c,d,e,f,g,h,i}/out
 selftest_queue_lines 'started events=1 paused=1 idle=600
-stop=0
-paused=0
-paused=0
-paused=0
-paused=1
-stop=0
-stop=0
-stop=0
-stop=0
-paused=0
-paused=1
-stop=0
-stop=0
-paused=0
-stop=0' control-channel "${tmpdir}/stepa" start \
-    'send:{"v":1,"id":"s1","cmd":"step","files":2}' tick:0:0 \
-    'event:fetched 200 text/html http://a.com/1' paused \
-    'event:fetched 200 text/html http://a.com/1' paused \
-    'event:fetched 404 - http://a.com/robots.txt' paused \
-    'event:fetched 404 - http://a.com/2' paused tick:0:2 tick:0:0 tick:0:0 \
+started: stop=0
+after-1: paused=0
+after-1-again: paused=0
+after-robots: paused=0
+after-2: paused=1
+one-in-flight: stop=0
+idle: stop=0
+no-second-idle: stop=0
+replaced: stop=0
+after-3: paused=0
+after-4: paused=1
+settled: stop=0
+resumed: stop=0
+after-5: paused=0' control-channel "${tmpdir}/stepa" start \
+    'send:{"v":1,"id":"s1","cmd":"step","files":2}' tick:0:0@started \
+    'event:fetched 200 text/html http://a.com/1' paused@after-1 \
+    'event:fetched 200 text/html http://a.com/1' paused@after-1-again \
+    'event:fetched 404 - http://a.com/robots.txt' paused@after-robots \
+    'event:fetched 404 - http://a.com/2' paused@after-2 tick:0:2@one-in-flight \
+    tick:0:0@idle tick:0:0@no-second-idle \
     'send:{"v":1,"id":"s2","cmd":"step","files":1}' \
     'send:{"v":1,"id":"s3","cmd":"step","files":2}' \
-    'send:{"v":1,"id":"st","cmd":"status"}' tick:0:3 \
-    'event:fetched 200 - http://a.com/3' paused 'event:fetched 200 - http://a.com/4' \
-    paused tick:0:0 'send:{"v":1,"id":"s4","cmd":"step","files":1}' \
-    'send:{"v":1,"id":"r","cmd":"resume"}' tick:0:0 \
-    'event:fetched 200 - http://a.com/5' paused tick:0:0
+    'send:{"v":1,"id":"st","cmd":"status"}' tick:0:3@replaced \
+    'event:fetched 200 - http://a.com/3' paused@after-3 \
+    'event:fetched 200 - http://a.com/4' paused@after-4 tick:0:0@settled \
+    'send:{"v":1,"id":"s4","cmd":"step","files":1}' \
+    'send:{"v":1,"id":"r","cmd":"resume"}' tick:0:0@resumed \
+    'event:fetched 200 - http://a.com/5' paused@after-5
 # A step of one second, and a breakpoint that fires during a step ends it.
 selftest_queue_lines 'started events=1 paused=1 idle=600
 stop=0
@@ -723,6 +738,59 @@ paused=1' control-channel "${tmpdir}/stepe" start \
     'send:{"v":1,"id":"q","cmd":"breakpoint","name":"q","on":"queued","count":2}' \
     tick:0:0 'event:queued http://a.com/1' 'event:queued http://a.com/1' paused \
     'event:queued http://a.com/2' paused
+# pause ends a step, so a later fetch meets no budget.
+selftest_queue_lines 'started events=1 paused=1 idle=600
+stepping: stop=0
+paused: stop=0
+after-fetch: paused=1' control-channel "${tmpdir}/stepf" start \
+    'send:{"v":1,"id":"s","cmd":"step","files":1}' tick:0:0@stepping \
+    'send:{"v":1,"id":"p","cmd":"pause"}' tick:0:0@paused \
+    'event:fetched 200 - http://a.com/1' paused@after-fetch
+# Breakpoints firing on one event write one paused line. Until its idle line,
+# a fetch tests no breakpoint, so z waits for the next fetch of /c. A
+# breakpoint left set is freed at the end.
+selftest_queue_lines 'started events=1 paused=1 idle=600
+armed: stop=0
+fired: paused=1
+one-in-flight: stop=0
+idle: stop=0
+resumed: stop=0
+fired-again: paused=1' control-channel "${tmpdir}/stepg" start \
+    'send:{"v":1,"id":"x","cmd":"breakpoint","name":"x","on":"fetched","url":"*/b"}' \
+    'send:{"v":1,"id":"y","cmd":"breakpoint","name":"y","on":"fetched","url":"*/b"}' \
+    'send:{"v":1,"id":"z","cmd":"breakpoint","name":"z","on":"fetched","url":"*/c"}' \
+    'send:{"v":1,"id":"l","cmd":"breakpoint","name":"left","on":"queued","url":"*/no"}' \
+    'send:{"v":1,"id":"r","cmd":"resume"}' tick:0:0@armed \
+    'event:fetched 200 - http://a.com/b' paused@fired \
+    'event:fetched 503 - http://a.com/c' tick:0:1@one-in-flight tick:0:0@idle \
+    'send:{"v":1,"id":"st","cmd":"status"}' \
+    'send:{"v":1,"id":"r2","cmd":"resume"}' tick:0:0@resumed \
+    'event:fetched 200 - http://a.com/c' paused@fired-again
+# A queued breakpoint skips robots.txt. A refused breakpoint sees a link the
+# page wrote but the parser could not read.
+selftest_queue_lines 'started events=1 paused=1 idle=600
+armed: stop=0
+after-robots: paused=0
+after-link: paused=1
+idle: stop=0
+resumed: stop=0
+after-text: paused=1' control-channel "${tmpdir}/steph" start \
+    'send:{"v":1,"id":"q","cmd":"breakpoint","name":"q","on":"queued"}' \
+    'send:{"v":1,"id":"t","cmd":"breakpoint","name":"t","on":"refused","reason":"robots","url":"*zzz*"}' \
+    'send:{"v":1,"id":"r","cmd":"resume"}' tick:0:0@armed \
+    'event:queued http://a.com/robots.txt' paused@after-robots \
+    'event:queued http://a.com/x' paused@after-link tick:0:0@idle \
+    'send:{"v":1,"id":"r2","cmd":"resume"}' tick:0:0@resumed \
+    'refused-text:robots http://a.com/zzz?q' paused@after-text
+# A held probe is dropped only by a --control rule, never by a launch rule,
+# and nothing is dropped without --control.
+selftest_queue_lines 'refusing http://a.com/no/a -
+started events=1 paused=1 idle=600
+refusing http://a.com/no/a -
+refusing http://a.com/x/a -*/x/*
+refusing http://a.com/y -' control-channel "${tmpdir}/stepi" rule:-*/no/* \
+    refusing:http://a.com/no/a start crule:-*/x/* refusing:http://a.com/no/a \
+    refusing:http://a.com/x/a refusing:http://a.com/y
 
 # SipHash-2-4 reference vectors, and a key drawn per reader.
 selftest_queue_lines '726fdb47dd0e0e31
@@ -809,6 +877,17 @@ want_event stepe '"paused","cause":"challenge","url":"http://a.com/c","fetched":
 want_event stepe '"idle","cause":"challenge","fetched":0,"bytes":0}'
 want_event stepe '"paused","cause":"breakpoint","name":"q","on":"queued","url":"http://a.com/2","hits":2,'
 test "$(event_lines stepe '"event":"idle"')" = 1 || fail "stepe: an idle line after the resume"
+test "$(event_lines stepf '"event":"paused"')" = 0 || fail "stepf: the step ran on after pause"
+want_event stepg '"paused","cause":"breakpoint","name":"x","on":"fetched","url":"http://a.com/b","status":200,"hits":1,"also":["y"],"fetched":1,'
+want_event stepg '"reply","id":"st","cmd":"status","ok":true,'
+grep -qF '"breakpoints":["z","left"]}' "${tmpdir}/stepg/out/hts-events.jsonl" ||
+    fail "stepg: z did not wait: $(<"${tmpdir}/stepg/out/hts-events.jsonl")"
+want_event stepg '"paused","cause":"breakpoint","name":"z","on":"fetched","url":"http://a.com/c","status":200,"hits":1,"fetched":2,'
+test "$(event_lines stepg '"event":"paused"')" = 2 || fail "stepg: not two paused lines"
+test "$(event_lines stepg '"event":"idle"')" = 1 || fail "stepg: not one idle line"
+want_event steph '"paused","cause":"breakpoint","name":"q","on":"queued","url":"http://a.com/x","hits":1,'
+want_event steph '"paused","cause":"breakpoint","name":"t","on":"refused","url":"http://a.com/zzz?q","reason":"robots","hits":1,'
+test "$(event_lines steph '"event":"paused"')" = 2 || fail "steph: not two paused lines"
 # Only --control rules apply in a paused type probe: the front end's wait.
 out=$(httrack -O /dev/null -#test=probewait)
 grep -q "probewait: OK" <<<"$out" || fail "probewait: ${out}"
