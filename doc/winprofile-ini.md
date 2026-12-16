@@ -1,10 +1,11 @@
 # hts-cache/winprofile.ini
 
-The project settings a HTTrack front end saves beside a mirror, so reopening the project restores the wizard. Four programs touch it, in three repositories:
+The project settings a HTTrack front end saves beside a mirror, so reopening the project restores the wizard. Five programs touch it, in four repositories:
 
 - **WinHTTrack** (httrack-windows, `WinHTTrack/Shell.cpp`) writes it from the dialog fields and reads it back. It is the original writer, and its conventions are the ones below.
 - **WebHTTrack** (`src/htsserver.c`, `html/server/step[24].html`) writes it from the posted form and reads it into the wizard's session state.
 - **HTTrack for Android** (httrack-android, `app/src/main/java/com/httrack/android/OptionsMapper.java`) reads and writes the same keys, with its own table of key to flag and key to default.
+- **HTTraQt** (xroche/httraqt) writes WinHTTrack's keys and the `qt` rows of the table, and passes the file to `hts_winprofile_argv()`.
 - The **engine** reads two keys with its own reader: the first occurrence wins, and the key name ignores case (`src/htstools.c`). It groups projects in the top index by `Category`, which it decodes with `unescapehttp` rather than `unescapeini`, so a `+` becomes a space. It reads `Charset` to know how that category is encoded.
 
 Neither GUI needs the file to run a mirror: the command line the wizard builds is what the engine takes, and `hts-cache/doit.log` records it. Getting the file wrong loses settings on reopen; it does not corrupt a mirror.
@@ -64,6 +65,8 @@ front ends write it, its scope and kind, the engine options it produces, its
 default, what a present-but-empty value means, and the key it is an old spelling
 of. `data/winprofile-escapes.tsv` does the same for the codec, carrying the vectors
 all three encode identically and marking the cases where they diverge.
+The `owners` column names the writers: `win` for WinHTTrack, `web` for
+WebHTTrack, `droid` for HTTrack for Android and `qt` for HTTraQt.
 
 `composed_with` names the other keys a row is read with, in either of two
 senses. One is a value split across keys that mean nothing apart. `Proxy`,
@@ -73,18 +76,18 @@ two bits of one `--host-control`, so both set send `--host-control=3`: a second
 `--host-control` would replace the first. The other is a gate: the checkbox is
 necessary for its value to reach the command line (`ini_gated_values[]` in
 `src/htsserver.c`). `Warc` gates `WarcFile`, `WarcMaxSize` and `WarcCdx`,
-`Sitemap` gates `SitemapUrl`, `SingleFile` gates `SingleFileMaxSize`. A
+`Sitemap` gates `SitemapUrl`, `SingleFile` gates `SingleFileMaxSize`, and
+`Sandbox` set to 1 gates `SandboxRead`. A
 cleared box keeps the typed value in the file and emits no flag, so reopening
 the project finds the field as the user left it. The relation is symmetric,
 and `tools/gen-winprofile-keys.py` rejects an edge only one end names.
 
-`Wacz` is deliberately not in that group, though WinHTTrack gates it. `--wacz`
-fills in an automatic archive name of its own. It needs no `Warc`, and the
-tooltip on the box says it implies the WARC archive. WinHTTrack can gate it
-because its dialog nests the box under WARC. WebHTTrack and Android list the
-three as siblings, where the same rule drops a flag with nothing on screen to
-explain it. `WarcCdx` is in the group because `--warc-cdx` only
-indexes an archive it cannot name.
+`Warc` gates `Wacz` in WinHTTrack, whose dialog nests the box under WARC, and
+in the engine call. WebHTTrack lists the three boxes as siblings and still
+sends `--wacz` alone, and Android has no `Wacz` box. `--wacz` names an archive of its own and needs no
+`--warc`. There the gate would drop a flag with nothing on screen to
+explain it. `WarcCdx` is gated everywhere, because `--warc-cdx` only indexes
+an archive it cannot name.
 
 Necessary is not sufficient, and the column says nothing about which flags
 appear together. A ticked box does not oblige a front end to emit the value:
@@ -141,6 +144,32 @@ reads it, after the engine turns `-&` into `-%` and `(none)` into `""`.
 - WinHTTrack sends the proxy as typed. The engine call trims the blanks around
   `Proxy` and `Port`. It fails when the engine refuses the proxy, because
   without `-P` the mirror would connect directly.
+
+The `qt` rows carry engine options WinHTTrack has no field for. Only HTTraQt
+writes them, and the engine call reads them:
+
+- `CheckCert`, `BrowserHeaders`, `Utf8Conversion` and `NoCompression` are
+  checkboxes with the flags in the table. `BrowserHeaders` and
+  `Utf8Conversion` are on by default, so only a cleared box sends `=0`.
+- `FromEmail` sends `--from`, and `BindAddress` sends `--bind`. Both are
+  trimmed.
+- `IPVersion`, `Mptcp` and `Sandbox` are lists. Entry 0 sends nothing and keeps
+  the engine's own default, so `Sandbox=0` is not `--sandbox=0`. `IPVersion=1`
+  sends `--protocol=4` and `IPVersion=2` sends `--protocol=6`. `Mptcp=1` sends
+  `--mptcp` and `Mptcp=2` sends `--mptcp=0`. `Sandbox=1` sends `--sandbox`. A
+  checkbox cannot say "the default" here, because the MPTCP default depends on
+  the system and the sandbox default on the program.
+- `Sandbox` has no "off" entry. The command line confines writes by default,
+  and a profile from someone else must not lift that.
+- `SandboxRead` sends one folder as `--sandbox-read`, only when `Sandbox` is
+  1, since only the strict sandbox confines reads.
+- The engine call fails on `CheckCert=1` where the engine cannot check
+  certificates (Windows), rather than run a mirror that trusts any
+  certificate.
+
+`--filterlist` has no key. It reads every word of a local file named by the
+profile as a URL or a scan rule. That skips the checks on `WildCardFilters`.
+Also, a profile from another machine names a file that is not there.
 
 The engine call trims the blanks around each `Accept*` value and around each
 half of a `MIMEDefs` pair, so `MIMEDefsExt1= php ` still sends `php=...`. A

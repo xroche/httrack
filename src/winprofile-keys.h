@@ -17,7 +17,7 @@ typedef struct {
   const char *legacy_of;
 } winprofile_key_t;
 
-#define WINPROFILE_KEY_COUNT 124
+#define WINPROFILE_KEY_COUNT 134
 
 /* clang-format off */
 static const winprofile_key_t winprofile_keys[WINPROFILE_KEY_COUNT] = {
@@ -34,12 +34,15 @@ static const winprofile_key_t winprofile_keys[WINPROFILE_KEY_COUNT] = {
   {"AcceptObject", "win,web,droid", "setting", "string", "", "", "", "agreed", "", "absent", ""},
   {"AcceptEmbed", "win,web,droid", "setting", "string", "", "", "", "agreed", "", "absent", ""},
   {"AcceptLanguage", "win,droid", "setting", "string", "", "", "", "derived", "", "literal", ""},
+  {"BindAddress", "qt", "setting", "string", "", "", "", "agreed", "", "absent", ""},
+  {"BrowserHeaders", "qt", "setting", "checkbox", "", "--browser-headers=0", "", "agreed", "1", "", ""},
   {"Build", "win,web,droid", "setting", "list:0:15", "", "", "BuildString", "agreed", "0", "", ""},
   {"BuildString", "win,web,droid", "setting", "string", "", "", "Build", "agreed", "%h%p/%n%q.%t", "literal", ""},
   {"Cache", "win,web,droid", "setting", "checkbox", "--cache=2", "--cache=0", "", "agreed", "1", "", ""},
   {"Category", "win,web,droid", "setting", "string", "", "", "", "agreed", "", "absent", ""},
   {"Changes", "win,web,droid", "setting", "checkbox", "--changes", "", "", "agreed", "0", "", ""},
   {"Charset", "", "read_only", "string", "", "", "", "none", "", "absent", ""},
+  {"CheckCert", "qt", "setting", "checkbox", "--check-cert", "", "", "agreed", "0", "", ""},
   {"CheckType", "win,web,droid", "setting", "list:0:3", "", "", "", "agreed", "1", "", ""},
   {"Cookies", "win,web,droid", "setting", "checkbox", "", "--cookies=0", "", "agreed", "1", "", ""},
   {"CookiesFile", "win,web,droid", "setting", "string", "", "", "", "agreed", "", "absent", ""},
@@ -56,10 +59,12 @@ static const winprofile_key_t winprofile_keys[WINPROFILE_KEY_COUNT] = {
   {"ExtDepth", "win,web,droid", "setting", "string", "", "", "", "agreed", "", "absent", ""},
   {"FollowRobotsTxt", "win,web,droid", "setting", "list:0:3", "", "", "", "agreed", "2", "", ""},
   {"Footer", "win,web,droid", "setting", "string", "", "", "", "agreed", "<!-- Mirrored from {url} by HTTrack Website Copier/3.x [XR&CO], {date} -->", "literal", ""},
+  {"FromEmail", "qt", "setting", "string", "", "", "", "agreed", "", "absent", ""},
   {"GlobalTravel", "win,web,droid", "setting", "list:0:4", "", "", "", "agreed", "0", "", ""},
   {"HTMLFirst", "win,web,droid", "setting", "checkbox", "--priority=7", "", "", "agreed", "0", "", ""},
   {"HTTP10", "win,web,droid", "setting", "checkbox", "--http-10", "", "", "agreed", "0", "", ""},
   {"HostAlias", "win,web,droid", "setting", "string", "", "", "", "agreed", "", "absent", ""},
+  {"IPVersion", "qt", "setting", "list:0:3", "", "", "", "agreed", "0", "", ""},
   {"Index", "win,web,droid", "setting", "checkbox", "", "--index=0", "", "agreed", "1", "", ""},
   {"KeepAlive", "win,web,droid", "setting", "checkbox", "--keep-alive", "--keep-alive=0", "", "agreed", "1", "", ""},
   {"KeepQueryOrder", "win,web,droid", "setting", "checkbox", "--keep-query-order", "", "", "agreed", "0", "", ""},
@@ -93,7 +98,9 @@ static const winprofile_key_t winprofile_keys[WINPROFILE_KEY_COUNT] = {
   {"MaxRetryAfter", "win,web", "setting", "string", "", "", "", "none", "", "absent", ""},
   {"MaxTime", "win,web,droid", "setting", "string", "", "", "", "agreed", "", "absent", ""},
   {"MaxWait", "win,web", "setting", "string", "", "", "", "agreed", "", "absent", ""},
+  {"Mptcp", "qt", "setting", "list:0:3", "", "", "", "agreed", "0", "", ""},
   {"Near", "win,web,droid", "setting", "checkbox", "--near", "", "", "agreed", "0", "", ""},
+  {"NoCompression", "qt", "setting", "checkbox", "--disable-compression", "", "", "agreed", "0", "", ""},
   {"NoErrorPages", "win,web,droid", "setting", "checkbox", "--generate-errors=0", "", "", "agreed", "0", "", ""},
   {"NoExternalPages", "win,web,droid", "setting", "checkbox", "--replace-external", "", "", "agreed", "0", "", ""},
   {"NoPurgeOldFiles", "win,web,droid", "setting", "checkbox", "--purge-old=0", "", "", "agreed", "0", "", ""},
@@ -115,6 +122,8 @@ static const winprofile_key_t winprofile_keys[WINPROFILE_KEY_COUNT] = {
   {"RemoveTimeout", "win,web,droid", "setting", "checkbox", "--host-control=1", "", "RemoveRateout", "agreed", "0", "", ""},
   {"Retry", "win,web,droid", "setting", "string", "", "", "", "agreed", "", "absent", ""},
   {"RewriteLinks", "win,web,droid", "setting", "list:0:4", "", "", "", "agreed", "0", "", ""},
+  {"Sandbox", "qt", "setting", "list:0:2", "", "", "SandboxRead", "agreed", "0", "", ""},
+  {"SandboxRead", "qt", "setting", "string", "", "", "Sandbox", "agreed", "", "absent", ""},
   {"SingleFile", "win,web,droid", "setting", "checkbox", "--single-file", "", "SingleFileMaxSize", "agreed", "0", "", ""},
   {"SingleFileMaxSize", "win,web,droid", "setting", "string", "", "", "SingleFile", "agreed", "", "absent", ""},
   {"Sitemap", "win,web,droid", "setting", "checkbox", "--sitemap", "", "SitemapUrl", "agreed", "0", "", ""},
@@ -130,8 +139,9 @@ static const winprofile_key_t winprofile_keys[WINPROFILE_KEY_COUNT] = {
   {"UpdateHack", "win,web,droid", "setting", "checkbox", "--updatehack", "", "", "agreed", "1", "", ""},
   {"UseHTTPProxyForFTP", "win,web,droid", "setting", "checkbox", "--httpproxy-ftp", "--httpproxy-ftp=0", "", "agreed", "1", "", ""},
   {"UserID", "win,web,droid", "setting", "string", "", "", "", "derived", "", "literal", ""},
-  {"Wacz", "win,web", "setting", "checkbox", "--wacz", "", "", "agreed", "0", "", ""},
-  {"Warc", "win,web,droid", "setting", "checkbox", "--warc", "", "WarcFile,WarcMaxSize,WarcCdx", "agreed", "0", "", ""},
+  {"Utf8Conversion", "qt", "setting", "checkbox", "", "--utf8-conversion=0", "", "agreed", "1", "", ""},
+  {"Wacz", "win,web", "setting", "checkbox", "--wacz", "", "Warc", "agreed", "0", "", ""},
+  {"Warc", "win,web,droid", "setting", "checkbox", "--warc", "", "WarcFile,WarcMaxSize,WarcCdx,Wacz", "agreed", "0", "", ""},
   {"WarcCdx", "win,web", "setting", "checkbox", "--warc-cdx", "", "Warc", "agreed", "0", "", ""},
   {"WarcFile", "web,droid", "setting", "string", "", "", "Warc", "none", "", "", ""},
   {"WarcMaxSize", "web", "setting", "string", "", "", "Warc", "none", "", "", ""},

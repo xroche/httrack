@@ -717,7 +717,8 @@ HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_reload_status(httrackp *opt,
 HTSEXT_API void hts_winprofile_argv_free(char **argv);
 
 /** Build the options WinHTTrack passes the engine for the winprofile.ini in
-    the @p len bytes at @p text, keys read as WinHTTrack reads them. A value
+    the @p len bytes at @p text, keys read as WinHTTrack reads them, and the
+    options of the keys only HTTraQt writes. A value
     the engine would refuse is dropped. Unlike WinHTTrack, the filter field
     gives only its scan rules and URLs, never an option. URLs, the output
     path and --cookies-file are the caller's: copy the cookies file into the
@@ -725,7 +726,8 @@ HTSEXT_API void hts_winprofile_argv_free(char **argv);
     --cache=N with -C1. @p argc, if not NULL, gets the word count. @return a
     NULL-terminated array with no program name, released with
     hts_winprofile_argv_free(), or NULL for a NULL @p text or on failure, such
-    as a line over 31999 bytes or a proxy the engine refuses; "" gives the
+    as a line over 31999 bytes, a proxy the engine refuses, or CheckCert=1
+    where the engine cannot check certificates; "" gives the
     defaults. Any thread may call this. */
 HTS_CHECK_RESULT HTS_OWNED HTS_FREED_BY(hts_winprofile_argv_free) HTSEXT_API
     char **hts_winprofile_argv(const char *text, size_t len, int *argc);
