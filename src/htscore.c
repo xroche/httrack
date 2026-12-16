@@ -1495,13 +1495,18 @@ static void mirror_robots_txt(httrackp *opt, int ptr, robots_wizard *robots,
   hts_sitemap_robots(opt, heap_adr(opt, ptr), sitemaps);
 }
 
-/* A 4xx robots.txt sets no rules (RFC 9309), so the host's rules are known. */
+/* Does a robots.txt with this status set no rules? Yes for 4xx (RFC 9309). */
+static hts_boolean robots_status_sets_none(int code) {
+  return code >= 400 && code < 500;
+}
+
+/* A 4xx robots.txt sets no rules, so the host's rules are known. */
 static void mirror_robots_answered(httrackp *opt, int ptr,
                                    robots_wizard *robots, const htsblk *r) {
   if (ptr < opt->lien_tot && heap_at(opt, ptr) != NULL &&
       strnotempty(heap_sav(opt, ptr)) == 0 &&
-      strcmp(heap_fil(opt, ptr), "/robots.txt") == 0 && r->statuscode >= 400 &&
-      r->statuscode < 500)
+      strcmp(heap_fil(opt, ptr), "/robots.txt") == 0 &&
+      robots_status_sets_none(r->statuscode))
     robots_mark_loaded(opt, robots, heap_adr(opt, ptr));
 }
 
@@ -3818,10 +3823,14 @@ static void robots_txt_fetch_now(httrackp *opt, struct_back *sback,
   if (back_in_flight(&back[b]))
     return;
   /* the main loop logs what this parse drops, so it gets no opt */
-  if (back[b].r.statuscode == HTTP_OK && back[b].r.adr != NULL)
+  if (back[b].r.statuscode == HTTP_OK && back[b].r.adr != NULL) {
     robots_parse(NULL, (robots_wizard *) opt->robotsptr, adr,
                  hts_blk_body(&back[b].r), hts_buf_none(),
                  robots_keep_root(opt), hts_buf_none());
+    robots_mark_loaded(opt, (robots_wizard *) opt->robotsptr, adr);
+  } else if (robots_status_sets_none(back[b].r.statuscode)) {
+    robots_mark_loaded(opt, (robots_wizard *) opt->robotsptr, adr);
+  }
   robots_answered((robots_wizard *) opt->robotsptr, adr);
 }
 

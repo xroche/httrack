@@ -6,6 +6,7 @@
 # - the start host, paused at start,
 # - a second host of --control-hosts, which no link reached,
 # - a host whose robots.txt answers 404, which then sets no rules.
+# A host whose robots.txt the parser read first is judged at once.
 # The disallowed path is never requested.
 
 set -euo pipefail
@@ -202,4 +203,36 @@ for mode in robots503 robots302 robotshang; do
     finish
     test "$(requested new.html)" = 0 || fail "${mode}: the add was fetched"
 done
+
+# A host whose robots.txt the parser read before following a link to it
+# counts as read: an allowed add is judged at once, not robots_pending.
+a_log=$SRV_LOG a_port=$SRV_PORT a_pid=$SRV_PID a_base=$BASEURL
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$root" \
+    --log "${tmpdir}/b-srv.log"
+b_log=$SRV_LOG b_port=$SRV_PORT
+SRV_LOG=$a_log SRV_PORT=$a_port SRV_PID=$a_pid BASEURL=$a_base
+{
+    printf '<a href="p.html">p</a>\n'
+    for i in 0 1 2 3; do
+        printf '<a href="statperiod/p%d.html">s</a>\n' "$i"
+    done
+    printf '<a href="http://127.0.0.1:%s/p.html">b</a>\n' "$b_port"
+    for i in 4 5 6; do
+        printf '<a href="statperiod/p%d.html">s</a>\n' "$i"
+    done
+} >"${root}/read.html"
+ctl="${tmpdir}/read.jsonl"
+out="${tmpdir}/read"
+control_start "$out" "$ctl" -c1 -%N1 -s2 -T20 -F "$ua" \
+    --control-hosts "127.0.0.1:${SRV_PORT},127.0.0.1:${b_port}" \
+    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/read.html"
+control_send "$ctl" '{"v":1,"id":"f","cmd":"setfilters","rules":["+*"]}'
+control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+wait_until_still_running "grep -q '\"GET /robots.txt ' '$b_log'" \
+    "the parser never read the second host's robots.txt" "$crawlpid"
+control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"http://127.0.0.1:${b_port}/new.html\"]}"
+control_await_applied '"a"'
+assert_match 'new.html","status":"added"' "$CONTROL_APPLIED" "add after the parser read robots.txt"
+finish
+
 ok "add_url waits for robots.txt, and is then judged by it"
