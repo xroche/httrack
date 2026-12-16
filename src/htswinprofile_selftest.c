@@ -268,8 +268,79 @@ static const char *const wp_empty_argv[] = {
     "-mime:application/foobar",
     NULL};
 
+/* Each HTTraQt key alone, and the words it adds to the empty profile's. */
+static const struct {
+  const char *profile;
+  const char *words[3];
+  const char *absent;
+} wp_qt_cases[] = {
+    {"BrowserHeaders=0", {"--browser-headers=0"}, NULL},
+    {"Utf8Conversion=0", {"--utf8-conversion=0"}, NULL},
+    {"NoCompression=1", {"--disable-compression"}, NULL},
+    {"FromEmail=me@example.com", {"--from", "me@example.com"}, NULL},
+    {"BindAddress= 192.0.2.1 ", {"--bind", "192.0.2.1"}, NULL},
+    {"Protocol=1", {"--protocol=4"}, NULL},
+    {"Protocol=2", {"--protocol=6"}, NULL},
+    {"Mptcp=1", {"--mptcp"}, NULL},
+    {"Mptcp=2", {"--mptcp=0"}, NULL},
+    {"Sandbox=1\r\nSandboxRead=/mnt/lib",
+     {"--sandbox", "--sandbox-read", "/mnt/lib"},
+     NULL},
+    {"Sandbox=2\r\nSandboxRead=/mnt/lib", {"--sandbox=0"}, "--sandbox-read"},
+    /* each default sends nothing */
+    {"CheckCert=0\r\nBrowserHeaders=1\r\nUtf8Conversion=1\r\n"
+     "NoCompression=0\r\nProtocol=0\r\nMptcp=0\r\nSandbox=0\r\n"
+     "SandboxRead=/mnt/lib",
+     {NULL},
+     "--sandbox-read"},
+#ifndef _WIN32
+    {"CheckCert=1", {"--check-cert"}, NULL},
+#endif
+};
+
+/* Do the HTTraQt keys each add their words, and nothing else? */
+static int wp_qt_keys(void) {
+  const size_t base = sizeof(wp_empty_argv) / sizeof(char *) - 1;
+  size_t i;
+  int fail = 0;
+
+  for (i = 0; i < sizeof(wp_qt_cases) / sizeof(wp_qt_cases[0]); i++) {
+    const char *const prof = wp_qt_cases[i].profile;
+    const char *const *want = wp_qt_cases[i].words;
+    size_t n = 0;
+    int argc = -1;
+    char **words = hts_winprofile_argv(prof, strlen(prof), &argc);
+
+    while (n < 3 && want[n] != NULL)
+      n++;
+    if (words == NULL || argc != (int) (base + n) ||
+        (n != 0 && !wp_holds(words, want, n)) ||
+        (wp_qt_cases[i].absent != NULL &&
+         wp_has(words, wp_qt_cases[i].absent))) {
+      fprintf(stderr, "qt key: [%s] gave %d words, want %u more than empty\n",
+              prof, argc, (unsigned) n);
+      fail = 1;
+    }
+    hts_winprofile_argv_free(words);
+  }
+#ifdef _WIN32
+  /* no certificate check here, so the call fails rather than trust all */
+  {
+    char **words = hts_winprofile_argv("CheckCert=1", 11, NULL);
+
+    if (words != NULL) {
+      fprintf(stderr, "qt key: CheckCert=1 did not fail\n");
+      fail = 1;
+    }
+    hts_winprofile_argv_free(words);
+  }
+#endif
+  return fail;
+}
+
 /* winprofile-argv: the full and the empty profile against WinHTTrack's
-   mapping, and every WinHTTrack setting row of the table read, no other. */
+   mapping, the HTTraQt keys, and every WinHTTrack or HTTraQt setting row of
+   the table read, no other. */
 static int st_winprofile_argv(httrackp *opt, int argc, char **argv) {
   hts_boolean used[WINPROFILE_KEY_COUNT];
   char **words;
@@ -284,13 +355,14 @@ static int st_winprofile_argv(httrackp *opt, int argc, char **argv) {
     const winprofile_key_t *const r = &winprofile_keys[i];
     /* WarcFile is sent too, though WinHTTrack never sends it */
     const hts_boolean want =
-        (wp_owned_by(r->owners, "win") || strcmp(r->key, "WarcFile") == 0) &&
+        (wp_owned_by(r->owners, "win") || wp_owned_by(r->owners, "qt") ||
+         strcmp(r->key, "WarcFile") == 0) &&
         strcmp(r->scope, "setting") == 0;
 
     if (used[i] != want) {
       fprintf(stderr, "row %s: %s\n", r->key,
-              want ? "a WinHTTrack setting nothing reads"
-                   : "read, but no WinHTTrack setting");
+              want ? "a WinHTTrack or HTTraQt setting nothing reads"
+                   : "read, but no WinHTTrack or HTTraQt setting");
       fail = 1;
     }
     rows += used[i] ? 1 : 0;
@@ -298,6 +370,7 @@ static int st_winprofile_argv(httrackp *opt, int argc, char **argv) {
   words = hts_winprofile_argv("", 0, NULL);
   fail |= wp_expect("empty", words, wp_empty_argv);
   hts_winprofile_argv_free(words);
+  fail |= wp_qt_keys();
   if (fail)
     return 1;
   printf("winprofile-argv self-test OK, %d rows\n", rows);

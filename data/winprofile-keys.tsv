@@ -20,12 +20,15 @@ AcceptVideo	win,web,droid	setting	string				agreed		absent
 AcceptObject	win,web,droid	setting	string				agreed		absent	
 AcceptEmbed	win,web,droid	setting	string				agreed		absent	
 AcceptLanguage	win,droid	setting	string				derived		literal	
+BindAddress	qt	setting	string				agreed		absent	
+BrowserHeaders	qt	setting	checkbox		--browser-headers=0		agreed	1		
 Build	win,web,droid	setting	list:0:15			BuildString	agreed	0		
 BuildString	win,web,droid	setting	string			Build	agreed	%h%p/%n%q.%t	literal	
 Cache	win,web,droid	setting	checkbox	--cache=2	--cache=0		agreed	1		
 Category	win,web,droid	setting	string				agreed		absent	
 Changes	win,web,droid	setting	checkbox	--changes			agreed	0		
 Charset		read_only	string				none		absent	
+CheckCert	qt	setting	checkbox	--check-cert			agreed	0		
 CheckType	win,web,droid	setting	list:0:3				agreed	1		
 Cookies	win,web,droid	setting	checkbox		--cookies=0		agreed	1		
 CookiesFile	win,web,droid	setting	string				agreed		absent	
@@ -42,6 +45,7 @@ Dos	win,web,droid	setting	bitmask				agreed	0
 ExtDepth	win,web,droid	setting	string				agreed		absent	
 FollowRobotsTxt	win,web,droid	setting	list:0:3				agreed	2		
 Footer	win,web,droid	setting	string				agreed	<!-- Mirrored from {url} by HTTrack Website Copier/3.x [XR&CO], {date} -->	literal	
+FromEmail	qt	setting	string				agreed		absent	
 GlobalTravel	win,web,droid	setting	list:0:4				agreed	0		
 HTMLFirst	win,web,droid	setting	checkbox	--priority=7			agreed	0		
 HTTP10	win,web,droid	setting	checkbox	--http-10			agreed	0		
@@ -79,7 +83,9 @@ MaxRate	win,web,droid	setting	number				none		absent
 MaxRetryAfter	win,web	setting	string				none		absent	
 MaxTime	win,web,droid	setting	string				agreed		absent	
 MaxWait	win,web	setting	string				agreed		absent	
+Mptcp	qt	setting	list:0:3				agreed	0		
 Near	win,web,droid	setting	checkbox	--near			agreed	0		
+NoCompression	qt	setting	checkbox	--disable-compression			agreed	0		
 NoErrorPages	win,web,droid	setting	checkbox	--generate-errors=0			agreed	0		
 NoExternalPages	win,web,droid	setting	checkbox	--replace-external			agreed	0		
 NoPurgeOldFiles	win,web,droid	setting	checkbox	--purge-old=0			agreed	0		
@@ -94,6 +100,7 @@ Port	win,web,droid	setting	string			ProxyType,Proxy	agreed		absent
 PrimaryScan	win,web,droid	setting	list:0:5				agreed	3		
 ProfileFormat	win,web	write_only	number				none		absent	
 ProjectName	droid	setting	string				none			
+Protocol	qt	setting	list:0:3				agreed	0		
 Proxy	win,web,droid	setting	string			ProxyType,Port	agreed		absent	
 ProxyType	win,web,droid	setting	list:0:3	socks5		Proxy,Port	agreed	0	absent	
 RateOut	win,web,droid	setting	string				agreed		absent	
@@ -101,6 +108,8 @@ RemoveRateout	win,web,droid	setting	checkbox	--host-control=2		RemoveTimeout	agr
 RemoveTimeout	win,web,droid	setting	checkbox	--host-control=1		RemoveRateout	agreed	0		
 Retry	win,web,droid	setting	string				agreed		absent	
 RewriteLinks	win,web,droid	setting	list:0:4				agreed	0		
+Sandbox	qt	setting	list:0:3			SandboxRead	agreed	0		
+SandboxRead	qt	setting	string			Sandbox	agreed		absent	
 SingleFile	win,web,droid	setting	checkbox	--single-file		SingleFileMaxSize	agreed	0		
 SingleFileMaxSize	win,web,droid	setting	string			SingleFile	agreed		absent	
 Sitemap	win,web,droid	setting	checkbox	--sitemap		SitemapUrl	agreed	0		
@@ -116,6 +125,7 @@ URLHack	win,web,droid	setting	checkbox	--urlhack	--urlhack=0		agreed	1
 UpdateHack	win,web,droid	setting	checkbox	--updatehack			agreed	1		
 UseHTTPProxyForFTP	win,web,droid	setting	checkbox	--httpproxy-ftp	--httpproxy-ftp=0		agreed	1		
 UserID	win,web,droid	setting	string				derived		literal	
+Utf8Conversion	qt	setting	checkbox		--utf8-conversion=0		agreed	1		
 Wacz	win,web	setting	checkbox	--wacz			agreed	0		
 Warc	win,web,droid	setting	checkbox	--warc		WarcFile,WarcMaxSize,WarcCdx	agreed	0		
 WarcCdx	win,web	setting	checkbox	--warc-cdx		Warc	agreed	0		

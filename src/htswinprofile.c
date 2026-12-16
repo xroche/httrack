@@ -837,6 +837,10 @@ static const char *const wp_scan[] = {"-p0", "-p1", "-p2", "-p3", "-p7"};
 static const char *const wp_travel[] = {"-S", "-D", "-U", "-B"};
 static const char *const wp_travel2[] = {"-a", "-d", "-l", "-e"};
 static const char *const wp_links[] = {"-K0", "-K", "-K3", "-K4"};
+/* Entry 0 of these three leaves the engine's own default. */
+static const char *const wp_protocol[] = {"", "--protocol=4", "--protocol=6"};
+static const char *const wp_mptcp[] = {"", "--mptcp", "--mptcp=0"};
+static const char *const wp_sandbox[] = {"", "--sandbox", "--sandbox=0"};
 
 /* Append V to W as a -m number, an empty one as 0. */
 static hts_boolean wp_files_number(hts_span v, String *w) {
@@ -943,6 +947,30 @@ static void wp_compact(wp_ctx *c) {
   StringFree(w);
 }
 
+/* The options HTTraQt adds, which WinHTTrack has no field for. */
+static void wp_engine(wp_ctx *c) {
+  String v = STRING_EMPTY;
+  const int sandbox = wp_int(c, "Sandbox");
+
+  /* Without the check the mirror would trust any certificate. */
+  if (wp_set(c, "CheckCert") && !wp_opt(c, "--check-cert"))
+    c->failed = HTS_TRUE;
+  wp_box(c, "BrowserHeaders");
+  wp_box(c, "Utf8Conversion");
+  wp_box(c, "NoCompression");
+  wp_keyed(c, "--from", "FromEmail", HTS_CDLMAXSIZE);
+  wp_text_trimmed(c, "BindAddress", &v);
+  wp_pair(c, "--bind", StringBuff(v), HTS_CDLMAXSIZE);
+  wp_ladder(c, wp_int(c, "Protocol"), wp_protocol, 3);
+  wp_ladder(c, wp_int(c, "Mptcp"), wp_mptcp, 3);
+  wp_ladder(c, sandbox, wp_sandbox, 3);
+  /* Only the strict sandbox confines reads. */
+  wp_text_trimmed(c, "SandboxRead", &v);
+  if (sandbox == 1)
+    wp_pair(c, "--sandbox-read", StringBuff(v), HTS_CDLMAXSIZE);
+  StringFree(v);
+}
+
 /* The words lance() adds after the compacted one. */
 static void wp_args(wp_ctx *c) {
   String v = STRING_EMPTY, t = STRING_EMPTY;
@@ -956,6 +984,7 @@ static void wp_args(wp_ctx *c) {
   wp_accept(c);
   wp_headers(c);
   wp_proxy(c);
+  wp_engine(c);
   /* Read only so the table check counts the row. */
   wp_text(c, "CookiesFile", &v);
   wp_text(c, "PauseFiles", &v);
@@ -995,6 +1024,9 @@ static const char *const wp_valued[] = {"-N",
                                         "--sitemap-url",
                                         "--single-file-max-size",
                                         "--warc-file",
+                                        "--from",
+                                        "--bind",
+                                        "--sandbox-read",
                                         NULL};
 
 /* The flags sent alone, beside the table's and the ladders'. */
@@ -1031,7 +1063,8 @@ static hts_boolean wp_flag_known(const char *w) {
        wp_in(w, wp_checktype, 3) || wp_in(w, wp_logtype + 1, 2) ||
        wp_in(w, wp_build, WP_BUILD_USERDEF) || wp_in(w, wp_scan, 5) ||
        wp_in(w, wp_travel, 4) || wp_in(w, wp_travel2, 4) ||
-       wp_in(w, wp_links, 4);
+       wp_in(w, wp_links, 4) || wp_in(w, wp_protocol + 1, 2) ||
+       wp_in(w, wp_mptcp + 1, 2) || wp_in(w, wp_sandbox + 1, 2);
   /* a glued number must read back as the same word */
   for (i = 0; i < WP_GLUE_COUNT && !ok; i++) {
     const size_t len = strlen(wp_glue[i].flag);
