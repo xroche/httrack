@@ -143,6 +143,13 @@ HTS_CHECK_RESULT int hts_testlinksize(httrackp *opt, const char *adr,
  */
 int hts_acceptmime(httrackp * opt, int ptr,
                    const char *adr, const char *fil, const char *mime);
+/* 1 when the hosts of a and b share a domain for -d, 0 when they do not, -1
+   when one of them has no domain. A host without a registrable domain (an
+   address, a public suffix) compares its last two labels. */
+HTS_CHECK_RESULT int hts_travel_same_domain(const char *a, const char *b);
+/* 1 when the hosts of a and b end with the same label for -l, 0 when they do
+   not, -1 when one of them has no dot. */
+HTS_CHECK_RESULT int hts_travel_same_tld(const char *a, const char *b);
 #endif
 
 #endif

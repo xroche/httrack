@@ -33,18 +33,24 @@ Please visit our Website: http://www.httrack.com
 #include "htsselftest_int.h"
 
 #include "htscontrol.h"
+#include "htsrobots.h"
 
 /* Print req as its error reply fields, or as "ok <verb> ...". */
 static void print_request(const hts_control_request *req) {
-  static const char *const verbs[] = {"pause", "resume", "stop", "status"};
+  static const char *const verbs[] = {"pause",  "resume",  "stop",
+                                      "status", "add_url", "setfilters"};
   String fields = STRING_EMPTY;
+  size_t i;
 
   if (req->error != HTS_CONTROL_OK) {
     hts_control_reply_error(req, &fields);
     printf("%s\n", StringBuff(fields));
   } else {
-    printf("ok %s keep_resume=%d id=%s\n", verbs[req->verb],
+    printf("ok %s keep_resume=%d id=%s", verbs[req->verb],
            req->keep_resume ? 1 : 0, StringBuff(req->id));
+    for (i = 0; i < req->count; i++)
+      printf(" [%s]", req->list[i]);
+    printf("\n");
   }
   StringFree(fields);
 }
@@ -278,9 +284,62 @@ static int st_control_idle(httrackp *opt, int argc, char **argv) {
    the CLI does before its sandbox), readonly (chmod 0400), exists (print
    whether the file exists), start, send:LINE (append LINE), replace:LINE
    (another file holding LINE), tick:Q:F (the next tick, with Q queued links
-   and F in flight), unlink, sleep:MS, end. */
+   and F in flight), unlink, sleep:MS, end, mime:TYPE and size:KB:URL (is it
+   refused?). */
+/* The crawl state an envelope self-test needs. */
+typedef struct st_envelope {
+  char **filters;
+  int filptr;
+  robots_wizard robots;
+} st_envelope;
+
+/* Bind a filter array and a robots list to o. */
+static void st_envelope_bind(httrackp *o, st_envelope *e) {
+  memset(e, 0, sizeof(*e));
+  assertf(filters_init(&e->filters, o->maxfilter, 0) != 0);
+  filters_bind(o, &e->filters, &e->filptr);
+  o->robotsptr = &e->robots;
+}
+
+static void st_envelope_free(httrackp *o, st_envelope *e) {
+  checkrobots_free(&e->robots);
+  o->robotsptr = NULL;
+  freet(e->filters[0]);
+  freet(e->filters);
+}
+
+/* Print the verdict on url. A start URL taken joins the envelope. */
+static int st_envelope_test(httrackp *o, hts_link_origin origin,
+                            const char *url) {
+  hts_envelope env;
+  static const char *const names[] = {"in", "host", "rule", "robots"};
+  lien_adrfil af;
+
+  if (ident_url_absolute(url, &af) < 0) {
+    fprintf(stderr, "control-envelope: bad URL %s\n", url);
+    return 1;
+  }
+  env = hts_control_envelope(o, origin, af.adr, af.fil);
+  if (origin == HTS_ORIGIN_START && env == HTS_ENVELOPE_IN)
+    hts_control_start_host(o, af.adr);
+  printf("%s %s\n", url, names[env]);
+  return 0;
+}
+
+/* Print the URL and add nothing. A URL holding "stop" stops the run. */
+static hts_add_result st_add(void *arg, const char *url) {
+  httrackp *const o = (httrackp *) arg;
+
+  printf("add %s\n", url);
+  if (strstr(url, "stop") != NULL)
+    hts_store_release_int(&o->state.stop, 1);
+  return strstr(url, "exists") != NULL ? HTS_ADD_EXISTS : HTS_ADD_ADDED;
+}
+
 static int st_control_channel(httrackp *opt, int argc, char **argv) {
   httrackp *const o = hts_create_opt();
+  st_envelope env;
+  String starts = STRING_EMPTY;
   int ret = 0;
   int i;
 
@@ -290,6 +349,7 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
     hts_free_opt(o);
     return 1;
   }
+  st_envelope_bind(o, &env);
   hts_log_off(o);
   StringCopy(o->path_log, argv[0]);
   StringCat(o->path_log, "/out");
@@ -327,7 +387,7 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
     } else if (strcmp(op, "exists") == 0) {
       printf("exists=%d\n", fexist_utf8(file) ? 1 : 0);
     } else if (strcmp(op, "start") == 0) {
-      if (hts_control_start(o))
+      if (hts_control_start(o, StringBuff(starts)))
         printf("started events=%d paused=%d idle=%d\n", o->events ? 1 : 0,
                o->state._hts_setpause, o->control_idle);
       else
@@ -351,14 +411,145 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
       hts_control_end(o);
       printf("ended events=%d paused=%d\n", o->events ? 1 : 0,
              o->state._hts_setpause);
+    } else if (strncmp(op, "hosts:", 6) == 0) {
+      StringCopy(o->control_hosts, arg);
+    } else if (strncmp(op, "travel:", 7) == 0) {
+      o->travel = *arg == 'e'   ? HTS_TRAVEL_EVERYWHERE
+                  : *arg == 'd' ? HTS_TRAVEL_SAME_DOMAIN
+                  : *arg == 'l' ? HTS_TRAVEL_SAME_TLD
+                                : HTS_TRAVEL_SAME_ADDRESS;
+    } else if (strncmp(op, "alias:", 6) == 0) {
+      StringCopy(o->host_alias, arg);
+    } else if (strncmp(op, "robots:", 7) == 0) {
+      o->robots = atoi(arg);
+    } else if (strncmp(op, "rule:", 5) == 0) {
+      /* a rule given at launch */
+      ret = filters_insert(o, o->wizard_filters + o->user_filters, arg) ? 0 : 1;
+      o->user_filters++;
+    } else if (strncmp(op, "crule:", 6) == 0) {
+      /* a rule after the launch ones, as setfilters puts it */
+      ret = filters_insert(o, env.filptr, arg) ? 0 : 1;
+    } else if (strncmp(op, "deny:", 5) == 0) {
+      /* deny:host:/path writes host's robots.txt */
+      const char *const path = strchr(arg, '/');
+      String host = STRING_EMPTY, body = STRING_EMPTY;
+
+      StringMemcat(host, arg, path != NULL ? (size_t) (path - arg - 1) : 0);
+      StringCat(body, "User-agent: *\nDisallow: ");
+      StringCat(body, path != NULL ? path : "/");
+      StringCat(body, "\n");
+      robots_parse(NULL, &env.robots, StringBuff(host),
+                   hts_span_at(StringBuff(body), StringLength(body)),
+                   hts_buf_at(NULL, 0), HTS_TRUE, hts_buf_at(NULL, 0));
+      StringFree(host);
+      StringFree(body);
+    } else if (strncmp(op, "read:", 5) == 0) {
+      robots_mark_loaded(o, &env.robots, arg);
+    } else if (strncmp(op, "unread:", 7) == 0) {
+      /* Print unread with no add, a front-end add, then a --control add. */
+      int unread[3];
+
+      unread[0] = hts_control_robots_unread(o, arg);
+      hts_control_adding(o, HTS_TRUE, HTS_FALSE);
+      unread[1] = hts_control_robots_unread(o, arg);
+      hts_control_adding(o, HTS_FALSE, HTS_FALSE);
+      hts_control_adding(o, HTS_TRUE, HTS_TRUE);
+      unread[2] = hts_control_robots_unread(o, arg);
+      hts_control_adding(o, HTS_FALSE, HTS_TRUE);
+      printf("%s unread=%d%d%d\n", arg, unread[0], unread[1], unread[2]);
+    } else if (strncmp(op, "starts:", 7) == 0) {
+      /* the start URLs, before start */
+      StringCat(starts, arg);
+      StringCat(starts, "\n");
+    } else if (strncmp(op, "seed:", 5) == 0) {
+      ret = st_envelope_test(o, HTS_ORIGIN_START, arg);
+    } else if (strncmp(op, "link:", 5) == 0) {
+      ret = st_envelope_test(o, HTS_ORIGIN_LINK, arg);
+    } else if (strncmp(op, "add:", 4) == 0) {
+      ret = st_envelope_test(o, HTS_ORIGIN_ADD_URL, arg);
+    } else if (strncmp(op, "origin:", 7) == 0) {
+      /* the origin of a link on link 0, inside an add with origin:add */
+      if (strcmp(arg, "add") == 0)
+        hts_control_adding(o, HTS_TRUE, HTS_TRUE);
+      printf("origin=%s\n",
+             hts_control_origin(o, 0) == HTS_ORIGIN_START ? "start" : "link");
+      if (strcmp(arg, "add") == 0)
+        hts_control_adding(o, HTS_FALSE, HTS_TRUE);
+    } else if (strncmp(op, "mime:", 5) == 0) {
+      const hts_boolean events = o->events;
+
+      o->events = HTS_FALSE; /* no crawl exists to report the refusal on */
+      printf("mime %s refused=%d\n", arg,
+             hts_acceptmime(o, -1, "example.com", "/x", arg) == 1);
+      o->events = events;
+    } else if (strncmp(op, "size:", 5) == 0) {
+      const char *const url =
+          strchr(arg, ':') != NULL ? strchr(arg, ':') + 1 : "";
+      lien_adrfil af;
+
+      ret = ident_url_absolute(url, &af) < 0 ? 1 : 0;
+      if (ret == 0)
+        printf("size %ld %s refused=%d\n", atol(arg), url,
+               hts_testlinksize(o, af.adr, af.fil, atol(arg)) == -1);
+    } else if (strcmp(op, "apply") == 0) {
+      /* no link is queued past ptr, so no backing pool is needed */
+      hts_control_apply(o, NULL, o->lien_tot - 1, st_add, o);
+      printf("rules=%d\n", env.filptr);
+    } else if (strcmp(op, "apply-rules") == 0) {
+      hts_control_apply(o, NULL, o->lien_tot - 1, NULL, NULL);
+      printf("rules=%d\n", env.filptr);
+    } else if (strcmp(op, "drain") == 0) {
+      hts_control_drain(o);
     } else {
       fprintf(stderr, "control-channel: unknown op %s\n", op);
       ret = 1;
     }
   }
   hts_control_end(o);
+  StringFree(starts);
+  st_envelope_free(o, &env);
   hts_free_opt(o);
   return ret;
+}
+
+/* -#test=control-siphash: the SipHash-2-4 reference vectors of 0, 8 and 15
+   bytes, then whether two readers draw two keys. */
+static int st_control_siphash(httrackp *opt, int argc, char **argv) {
+  /* key 00 01 .. 0f, read little-endian */
+  const uint64_t k[2] = {0x0706050403020100ULL, 0x0f0e0d0c0b0a0908ULL};
+  const char msg[15] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14};
+  static const size_t lens[] = {0, 8, 15};
+  hts_control_reader a, b;
+  size_t i;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  for (i = 0; i < sizeof(lens) / sizeof(lens[0]); i++)
+    printf("%016llx\n", (unsigned long long) hts_control_siphash24(
+                            k, hts_span_at(msg, lens[i])));
+  memset(&a, 0, sizeof(a));
+  memset(&b, 0, sizeof(b));
+  hts_control_reader_key(&a);
+  hts_control_reader_key(&b);
+  printf("keys differ=%d\n", memcmp(a.key, b.key, sizeof(a.key)) != 0 ? 1 : 0);
+  return 0;
+}
+
+/* -#test=control-hosts <list>...: check each --control-hosts value. */
+static int st_control_hosts(httrackp *opt, int argc, char **argv) {
+  int i;
+
+  (void) opt;
+  for (i = 0; i < argc; i++) {
+    char why[256];
+
+    if (hts_control_hosts_ok(argv[i], HTS_BUF(why)))
+      printf("ok\n");
+    else
+      printf("bad: %s\n", why);
+  }
+  return 0;
 }
 
 const struct selftest_entry selftests_control[] = {
@@ -372,6 +563,13 @@ const struct selftest_entry selftests_control[] = {
      "drive the --control-idle clock over timed commands and ticks",
      st_control_idle},
     {"control-channel", "<dir> <op>...",
-     "drive --control on a fresh opt: start, commands, ticks and end",
+     "drive --control on a fresh opt: start, commands, ticks, the envelope, "
+     "apply and end",
      st_control_channel},
+    {"control-hosts", "<list>...", "check each --control-hosts value",
+     st_control_hosts},
+    {"control-siphash", "",
+     "print SipHash-2-4 reference vectors and whether two readers draw two "
+     "keys",
+     st_control_siphash},
     {NULL, NULL, NULL, NULL}};

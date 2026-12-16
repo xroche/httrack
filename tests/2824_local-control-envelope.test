@@ -1,0 +1,114 @@
+#!/bin/bash
+#
+# --control: no command takes the crawl to a host outside the envelope:
+# - a setfilters "+*" leaves a link to a second host name refused,
+# - an add_url whose redirect leads there adds nothing, and teaches the
+#   envelope nothing for the links found later,
+# - a setfilters rule does not fetch a sitemap a launch rule refuses.
+# The same crawls with that host in --control-hosts, or without the launch
+# rule, do fetch it, and so does a start URL that redirects there.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_control.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    set +e
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "${root}/hops"
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$root"
+require_httrack
+# The server answers on 127.0.0.1 and localhost, two hosts to the engine.
+printf '<a href="http://localhost:%s/other.html">o</a><a href="p.html">p</a>\n' \
+    "$SRV_PORT" >"${root}/index.html"
+printf 'other\n' >"${root}/other.html"
+printf 'p\n' >"${root}/p.html"
+printf 'new\n' >"${root}/new.html"
+# /hops/tolocal.html redirects here, on localhost.
+printf '<a href="lhchild.html">c</a>\n' >"${root}/hops/lhtarget.html"
+printf 'child\n' >"${root}/hops/lhchild.html"
+# requested PATH: how many requests for /PATH reached the server
+requested() { count_matching_lines "\"[A-Z]* /$1 " "$SRV_LOG"; }
+
+# envelope_crawl NAME RULES ADD [ARG...]: crawl after a setfilters RULES and,
+# with ADD set, an add_url of /hops/tolocal.html, both sent while paused.
+envelope_crawl() {
+    local name=$1 rules=$2 add=$3 rc=0
+    shift 3
+    : >"$SRV_LOG"
+    control_start "${tmpdir}/${name}" "${tmpdir}/${name}.jsonl" "$@" \
+        --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
+    control_send "${tmpdir}/${name}.jsonl" \
+        "{\"v\":1,\"id\":\"f\",\"cmd\":\"setfilters\",\"rules\":${rules}}"
+    test -z "$add" || control_send "${tmpdir}/${name}.jsonl" \
+        "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${BASEURL}/hops/tolocal.html\"]}"
+    # The rule applies while the crawl is still paused.
+    control_await_applied '"f"'
+    control_send "${tmpdir}/${name}.jsonl" '{"v":1,"id":"r","cmd":"resume"}'
+    test -z "$add" || control_await_applied '"a"'
+    wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+    crawlpid=
+    test "$rc" = 0 || fail "${name}: httrack exited ${rc}: $(<"${tmpdir}/${name}.log")"
+    test -s "${tmpdir}/${name}/127.0.0.1_${SRV_PORT}/p.html" ||
+        fail "${name}: p.html missing"
+}
+
+# -s0: an add would otherwise wait for robots.txt, and never reach its redirect.
+envelope_crawl inside '["+*"]' add -s0
+assert_match '"ok":true,"result":\{"queued":1,"wide":\["\+\*"\]\}' \
+    "$(grep -F '"event":"reply","id":"f"' "$CONTROL_EVENTS")" "setfilters reply"
+assert_match '"result":\{"dropped":0,"rules":\["\+\*"\]\}' \
+    "$(grep -F '"event":"applied","id":"f"' "$CONTROL_EVENTS")" "setfilters applied"
+assert_match 'tolocal.html","status":"envelope"' "$CONTROL_APPLIED" "add_url applied"
+test "$(requested hops/lhtarget.html)" = 0 ||
+    fail "an add_url redirect reached localhost: $(<"$SRV_LOG")"
+test "$(requested other.html)" = 0 ||
+    fail "a +* rule took the crawl outside the envelope: $(<"$SRV_LOG")"
+test ! -e "${tmpdir}/inside/localhost_${SRV_PORT}" || fail "the crawl reached localhost"
+assert_match '"event":"refused","url":"http://localhost:[0-9]+/other.html","reason":"envelope"' \
+    "$(<"$CONTROL_EVENTS")" "no envelope refusal"
+
+# Control: a bare host name lets the same crawl fetch both, so the test sees a
+# fetch on localhost when the envelope allows one.
+envelope_crawl listed '["+*"]' add -s0 --control-hosts 127.0.0.1,localhost
+assert_match 'tolocal.html","status":"added"' "$CONTROL_APPLIED" "listed add_url"
+test "$(requested hops/lhtarget.html)" -ge 1 ||
+    fail "--control-hosts listed localhost, yet lhtarget.html was not fetched"
+test -s "${tmpdir}/listed/localhost_${SRV_PORT}/other.html" ||
+    fail "--control-hosts listed localhost, yet other.html was not fetched"
+test "$(count_matching_lines '"reason":"envelope"' "$CONTROL_EVENTS")" = 0 ||
+    fail "an envelope refusal with localhost listed: $(<"$CONTROL_EVENTS")"
+
+# A start URL's own redirect sets the envelope, so it may lead to localhost.
+# The add applies after the first start URL's probe, before the second's.
+: >"$SRV_LOG"
+control_start "${tmpdir}/start" "${tmpdir}/start.jsonl" -s0 \
+    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html" "${BASEURL}/hops/tolocal.html"
+control_send "${tmpdir}/start.jsonl" \
+    "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${BASEURL}/new.html\"]}"
+control_send "${tmpdir}/start.jsonl" '{"v":1,"id":"r","cmd":"resume"}'
+control_await_applied '"a"'
+assert_match 'new.html","status":"added"' "$CONTROL_APPLIED" "add before a start redirect"
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "start: httrack exited ${rc}: $(<"${tmpdir}/start.log")"
+# lhchild.html is a link of the redirect target, judged against the envelope
+test -s "${tmpdir}/start/localhost_${SRV_PORT}/hops/lhchild.html" ||
+    fail "a start URL's redirect did not join the envelope: $(<"$CONTROL_EVENTS")"
+
+# The robots.txt of this server names /sitemapdir/index.xml.
+envelope_crawl sitemap '["+*/sitemapdir/*"]' '' -%m '-*/sitemapdir/*'
+test "$(requested sitemapdir/index.xml)" = 0 ||
+    fail "a setfilters rule fetched a sitemap a launch rule refuses"
+envelope_crawl sitemap-free '["+*/sitemapdir/*"]' '' -%m
+test "$(requested sitemapdir/index.xml)" -ge 1 || fail "the sitemap was not fetched"
+ok "commands stay inside the envelope, and a listed host is fetched"

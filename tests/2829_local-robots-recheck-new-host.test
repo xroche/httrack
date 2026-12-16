@@ -24,7 +24,7 @@ local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$doc"
 other="http://localhost:${SRV_PORT}"
 printf '<html><body><a href="%s/nobots/p.html">n</a> <a href="%s/lh/ok.html">o</a> <a href="%s/lh/ok2.html">o</a></body></html>\n' \
     "$other" "$other" "$other" >"${doc}/links.html"
-printf '<html><body><a href="/hops/tolocal.html">n</a> <a href="/hops/tolocalok.html">o</a> <a href="/hops/tolocal.php">p</a>
+printf '<html><body><a href="/hops/tolocalnobots.html">n</a> <a href="/hops/tolocalok.html">o</a> <a href="/hops/tolocal.php">p</a>
 <a href="/hops/tolocal2.php">p</a> <a href="/hops/tonobots.php">p</a> <a href="/hops/toblocked.php">p</a></body></html>\n' \
     >"${doc}/moves.html"
 printf '<html><body><a href="%s/lh/f.zip">z</a></body></html>\n' "$other" >"${doc}/lone.html"

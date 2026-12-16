@@ -82,7 +82,7 @@ err null stop bad_request 'id must be an integer or a string of at most 64 bytes
     '{"v":1,"id":true,"cmd":"stop"}'
 err 1 '' bad_request 'cmd is missing' '{"v":1,"id":1}'
 err 1 '' bad_request 'cmd must be a string' '{"v":1,"id":1,"cmd":["stop"]}'
-err 1 add_url unknown_cmd 'unknown command add_url' '{"v":1,"id":1,"cmd":"add_url","urls":["/x"]}'
+err 1 step unknown_cmd 'unknown command step' '{"v":1,"id":1,"cmd":"step","files":1}'
 err 1 Stop unknown_cmd 'unknown command Stop' '{"v":1,"id":1,"cmd":"Stop"}'
 err 1 '' unknown_cmd "unknown command $(repeat_chars 64 c)" \
     "{\"v\":1,\"id\":1,\"cmd\":\"$(repeat_chars 65 c)\"}"
@@ -326,6 +326,219 @@ if ! target_is_windows; then
     selftest_queue 'start failed' control-channel "${tmpdir}/fifo" fifo start
 fi
 
+# add_url and setfilters: the list, its bounds, and each rule checked.
+urls101=$(printf '"u%d",' $(seq 1 101))
+rules201=$(printf '"+r%d",' $(seq 1 201))
+urls100=$(printf '"u%d",' $(seq 1 100))
+rules200=$(printf '"+r%d",' $(seq 1 200))
+json "ok add_url keep_resume=0 id=4 $(printf '[u%d] ' $(seq 1 100) | sed 's/ $//')" \
+    "{\"v\":1,\"id\":4,\"cmd\":\"add_url\",\"urls\":[${urls100%,}]}"
+json "ok setfilters keep_resume=0 id=5 $(printf '[+r%d] ' $(seq 1 200) | sed 's/ $//')" \
+    "{\"v\":1,\"id\":5,\"cmd\":\"setfilters\",\"rules\":[${rules200%,}]}"
+err '"a"' status bad_request 'unknown field x' \
+    "{\"v\":1,\"id\":\"a\",\"cmd\":\"status\",\"x\":[$(printf '"",%.0s' $(seq 1 999))\"\"]}"
+json 'ok add_url keep_resume=0 id=1 [http://a/] [b]' \
+    '{"v":1,"id":1,"cmd":"add_url","urls":["http://a/","b"]}'
+json 'ok setfilters keep_resume=0 id=2 [+*] [-*A*]' \
+    '{"v":1,"id":2,"cmd":"setfilters","rules":["+*","-*%41*"]}'
+json 'ok setfilters keep_resume=0 id=3' '{"v":1,"id":3,"cmd":"setfilters","rules":[]}'
+err 4 add_url bad_arg 'urls is empty' '{"v":1,"id":4,"cmd":"add_url","urls":[]}'
+err 4 add_url bad_arg 'a URL is empty' '{"v":1,"id":4,"cmd":"add_url","urls":["a",""]}'
+err 4 add_url bad_arg 'urls must be an array of strings' '{"v":1,"id":4,"cmd":"add_url"}'
+err 4 add_url bad_arg 'urls must be an array of strings' '{"v":1,"id":4,"cmd":"add_url","urls":"a"}'
+err 4 add_url limit 'urls holds at most 100 URLs' \
+    "{\"v\":1,\"id\":4,\"cmd\":\"add_url\",\"urls\":[${urls101%,}]}"
+err 5 setfilters bad_rule 'bad rule x' '{"v":1,"id":5,"cmd":"setfilters","rules":["+a","x"]}'
+err 5 setfilters bad_rule 'bad rule +' '{"v":1,"id":5,"cmd":"setfilters","rules":["+"]}'
+err 5 setfilters bad_arg 'rules must be an array of strings' '{"v":1,"id":5,"cmd":"setfilters"}'
+err 5 setfilters limit 'rules holds at most 200 rules' \
+    "{\"v\":1,\"id\":5,\"cmd\":\"setfilters\",\"rules\":[${rules201%,}]}"
+err 6 pause bad_request 'unknown field urls' '{"v":1,"id":6,"cmd":"pause","urls":["a"]}'
+err 6 add_url bad_request 'unknown field rules' '{"v":1,"id":6,"cmd":"add_url","rules":["+a"]}'
+err '"a"' '' bad_json 'an array holds at most 1000 strings' \
+    "{\"v\":1,\"id\":\"a\",\"x\":[$(printf '"",%.0s' $(seq 1 1000))\"\"]}"
+
+# --control-hosts: a host or host:port, case and IDN folded, bare names too.
+selftest_queue_lines 'ok
+ok
+ok
+ok
+bad: a/b is not a host or host:port
+bad: x:99999 is not a host or host:port
+bad: u@x is not a host or host:port
+ok' control-hosts 'a.com,B.com:8080' 'localhost' '[::1]:80' ' a , ,b ' a/b \
+    x:99999 u@x ''
+
+# The envelope is the start hosts, widened by the travel mode, or the hosts of
+# --control-hosts. Launch rules and robots.txt hold against any later rule, and
+# a seed: is a start URL's redirect, which joins the envelope.
+mkdir -p "${tmpdir}"/env{a,d,e,h,r,s,l,w,g,x,m,t}/out
+selftest_queue_lines 'started events=1 paused=1 idle=600
+http://Example.COM:80/ in
+http://xn--bcher-kva.example/ in
+http://example.com/a in
+http://example.com:8080/a host
+http://www.example.com/a host
+http://EXAMPLE.com./b in
+http://bücher.example/ in
+http://other.example/ host
+http://example.com/no/x rule
+http://example.com/no/x in
+http://example.com/no/x rule
+http://example.com/yes in
+http://other.example/x host
+http://example.com/private/a robots
+http://example.com/private/a robots
+http://example.com/private/a in' control-channel "${tmpdir}/enva" start \
+    seed:http://Example.COM:80/ seed:http://xn--bcher-kva.example/ \
+    link:http://example.com/a \
+    link:http://example.com:8080/a link:http://www.example.com/a \
+    link:http://EXAMPLE.com./b link:http://bücher.example/ \
+    link:http://other.example/ rule:-*/no/* link:http://example.com/no/x \
+    seed:http://example.com/no/x crule:+* link:http://example.com/no/x \
+    link:http://example.com/yes \
+    add:http://other.example/x deny:example.com:/private/ \
+    link:http://example.com/private/a robots:1 \
+    link:http://example.com/private/a rule:+*/private/* \
+    link:http://example.com/private/a
+# The scheme does not count: an https start URL or link joins its host.
+if test "${HTTPS_SUPPORT:-yes}" != "no"; then
+    selftest_queue_lines 'started events=1 paused=1 idle=600
+http://example.com/ in
+https://xn--bcher-kva.example/ in
+https://example.com/a in
+http://bücher.example/ in' control-channel "${tmpdir}/envt" start \
+        seed:http://example.com/ seed:https://xn--bcher-kva.example/ \
+        link:https://example.com/a link:http://bücher.example/
+fi
+selftest_queue_lines 'started events=1 paused=1 idle=600
+http://127.0.0.1:8080/ in
+http://127.0.0.1:8080/a in
+http://127.0.0.1:9090/a host
+http://www.example.com/ in
+http://cdn.example.com/a in
+http://example.org/ host' control-channel "${tmpdir}/envd" travel:d start \
+    seed:http://127.0.0.1:8080/ link:http://127.0.0.1:8080/a \
+    link:http://127.0.0.1:9090/a seed:http://www.example.com/ \
+    link:http://cdn.example.com/a link:http://example.org/
+selftest_queue_lines 'started events=1 paused=1 idle=600
+http://example.com/ in
+http://anything.example/a in
+http://example.com/no in' control-channel "${tmpdir}/enve" travel:e start \
+    seed:http://example.com/ link:http://anything.example/a \
+    link:http://example.com/no
+selftest_queue_lines 'started events=1 paused=1 idle=600
+http://start.example/ host
+http://localhost:5/a in
+http://localhost:6/a in
+http://cdn.example:81/ in
+http://cdn.example:82/ host
+http://www.cdn.example:81/ host
+http://xn--bcher-kva.example/ in' control-channel "${tmpdir}/envh" \
+    'hosts:localhost, cdn.example:81,Bücher.example' travel:e start \
+    seed:http://start.example/ link:http://localhost:5/a \
+    link:http://localhost:6/a link:http://cdn.example:81/ \
+    link:http://cdn.example:82/ link:http://www.cdn.example:81/ \
+    link:http://xn--bcher-kva.example/
+# Only a --control add waits for an unread robots.txt.
+selftest_queue_lines 'started events=1 paused=1 idle=600
+read.example unread=000
+new.example unread=001' control-channel "${tmpdir}/envr" robots:1 start \
+    read:read.example unread:read.example unread:new.example
+# The start URLs fix the hosts before any command, and an add learns none.
+selftest_queue_lines 'started events=1 paused=1 idle=600
+http://127.0.0.1:8080/a in
+origin=start
+origin=link
+http://localhost:8080/ host
+http://localhost:8080/ host
+http://localhost:8080/b host
+http://localhost:8080/ in
+http://localhost:8080/b in' control-channel "${tmpdir}/envs" \
+    starts:http://127.0.0.1:8080/ start link:http://127.0.0.1:8080/a origin: \
+    origin:add add:http://localhost:8080/ add:http://localhost:8080/ \
+    link:http://localhost:8080/b seed:http://localhost:8080/ \
+    link:http://localhost:8080/b
+# -l widens to the last label, never from a dotless host, and --host-alias
+# makes two names one.
+selftest_queue_lines 'started events=1 paused=1 idle=600
+http://other.com/ in
+http://other.org/ host
+http://box/ host
+http://a.intranet/ host
+http://intranet/a in' control-channel "${tmpdir}/envl" travel:l \
+    starts:http://example.com/ starts:http://intranet/ start \
+    link:http://other.com/ link:http://other.org/ link:http://box/ \
+    link:http://a.intranet/ link:http://intranet/a
+selftest_queue_lines 'started events=1 paused=1 idle=600
+http://mirror.example/a in' control-channel "${tmpdir}/envw" \
+    alias:mirror.example=example.com starts:http://example.com/ start \
+    link:http://mirror.example/a
+# --control-hosts is exact: -d, -l and --host-alias widen none of its hosts.
+selftest_queue_lines 'started events=1 paused=1 idle=600
+http://cdn.example.com/ host
+http://other.com/ host
+http://mirror.example/ host
+http://example.com/ in' control-channel "${tmpdir}/envg" hosts:example.com \
+    travel:d alias:mirror.example=example.com start \
+    link:http://cdn.example.com/ travel:l link:http://other.com/ \
+    link:http://mirror.example/ link:http://example.com/
+# A stop during an add's probe leaves its next URLs and the next commands
+# not_applied.
+selftest_queue_lines 'started events=1 paused=1 idle=600
+stop=0
+add http://a.example/
+add http://stop.example/
+rules=0' control-channel "${tmpdir}/envx" start \
+    'send:{"v":1,"id":"a1","cmd":"add_url","urls":["http://a.example/","http://stop.example/","http://c.example/"]}' \
+    'send:{"v":1,"id":"f1","cmd":"setfilters","rules":["+a?.com/*","+[ab].com/x","+a.com/x?"]}' \
+    tick:0:0 apply drain
+# setfilters replaces its own layer after the launch rules, add_url waits for
+# the add step, and what is left when the run ends is answered not_applied.
+selftest_queue_lines 'started events=1 paused=1 idle=600
+stop=0
+rules=3
+add http://a.example/
+add http://a.example/exists
+add http://joe:hunter2@a.example/x
+rules=1
+stop=0
+rules=1' control-channel "${tmpdir}/envr" rule:-*.zip start \
+    'send:{"v":1,"id":"f1","cmd":"setfilters","rules":["+*/x/*","-*.gif"]}' \
+    'send:{"v":1,"id":"a1","cmd":"add_url","urls":["http://a.example/","http://a.example/exists","http://joe:hunter2@a.example/x"]}' \
+    'send:{"v":1,"id":"f2","cmd":"setfilters","rules":["+*/y/*","+*","-*.png"]}' \
+    'send:{"v":1,"id":"f3","cmd":"setfilters","rules":[]}' \
+    tick:0:0 apply-rules apply \
+    'send:{"v":1,"id":"a2","cmd":"add_url","urls":["http://b.example/"]}' \
+    tick:0:0 apply-rules drain
+
+# A launch mime or size rule outlasts a --control rule, which may still narrow.
+# The size test leaves a rule with no size to URL admission.
+selftest_queue_lines 'mime image/png refused=0
+size 30 http://example.com/big.html refused=0
+started events=1 paused=1 idle=600
+mime image/png refused=1
+mime text/html refused=0
+mime text/css refused=1
+size 30 http://example.com/big.html refused=1
+size 5 http://example.com/big.html refused=0
+size 30 http://example.com/big.css refused=0
+size 30 http://example.com/big.js refused=1
+size 30 http://example.com/no/a.css refused=0
+ended events=0 paused=0' control-channel "${tmpdir}/envm" \
+    rule:-mime:image/png 'rule:-*.html*[>10]' rule:-*/no/* crule:+mime:image/png \
+    'crule:+*.html*[<100]' crule:-mime:text/css 'crule:-*.js*[>20]' \
+    mime:image/png size:30:http://example.com/big.html start mime:image/png \
+    mime:text/html mime:text/css size:30:http://example.com/big.html \
+    size:5:http://example.com/big.html size:30:http://example.com/big.css \
+    size:30:http://example.com/big.js size:30:http://example.com/no/a.css end
+
+# SipHash-2-4 reference vectors, and a key drawn per reader.
+selftest_queue_lines '726fdb47dd0e0e31
+93f5f5799a932462
+a129ca6149be45e5
+keys differ=1' control-siphash
+
 selftest_run_queued
 idle=$(count_matching_lines '"event":"control_idle","seconds":1}' \
     "${tmpdir}/idle/out/hts-events.jsonl")
@@ -343,4 +556,34 @@ grep -qF '"event":"control_ready"' <<<"$first" ||
     fail "a command ran before the start: $(<"${tmpdir}/prep/out/hts-events.jsonl")"
 ! grep -qF '"id":"old"' "${tmpdir}/prep/out/hts-events.jsonl" ||
     fail "prepare kept the stale stop: $(<"${tmpdir}/prep/out/hts-events.jsonl")"
-ok "control requests, file reader, idle clock and channel"
+envr="${tmpdir}/envr/out/hts-events.jsonl"
+for want in '"id":"f1","cmd":"setfilters","ok":true,"result":{"queued":2,"wide":["+*/x/*"]}' \
+    '"id":"f2","cmd":"setfilters","ok":true,"result":{"queued":3,"wide":["+*/y/*","+*"]}' \
+    '"id":"a1","cmd":"add_url","ok":true,"result":{"queued":3}' \
+    '"event":"applied","id":"f1","cmd":"setfilters","result":{"dropped":0,"rules":["+*/x/*","-*.gif"]}' \
+    '"event":"applied","id":"a1","cmd":"add_url","result":[{"url":"http://a.example/","status":"added"},{"url":"http://a.example/exists","status":"exists"},{"url":"http://joe:***@a.example/x","status":"added"}]' \
+    '"event":"applied","id":"f2","cmd":"setfilters","result":{"dropped":0,"rules":["+*/y/*","+*","-*.png"]}' \
+    '"event":"applied","id":"f3","cmd":"setfilters","result":{"dropped":0,"rules":[]}' \
+    '"event":"applied","id":"a2","cmd":"add_url","result":{"status":"not_applied"}'; do
+    grep -qF "$want" "$envr" || fail "no ${want} in: $(<"$envr")"
+done
+envx="${tmpdir}/envx/out/hts-events.jsonl"
+for want in '"id":"f1","cmd":"setfilters","ok":true,"result":{"queued":3,"wide":["+a?.com/*","+[ab].com/x"]}' \
+    '"event":"applied","id":"a1","cmd":"add_url","result":[{"url":"http://a.example/","status":"added"},{"url":"http://stop.example/","status":"added"},{"url":"http://c.example/","status":"not_applied"}]' \
+    '"event":"applied","id":"f1","cmd":"setfilters","result":{"status":"not_applied"}'; do
+    grep -qF "$want" "$envx" || fail "no ${want} in: $(<"$envx")"
+done
+! grep -qF hunter2 "$envr" || fail "a login in: $(<"$envr")"
+# exactly one applied event per command
+for id in f1 a1 f2 f3 a2; do
+    n=$(count_matching_lines "\"event\":\"applied\",\"id\":\"${id}\"," "$envr")
+    test "$n" = 1 || fail "${n} applied events for ${id}: $(<"$envr")"
+done
+for id in a1 f1; do
+    n=$(count_matching_lines "\"event\":\"applied\",\"id\":\"${id}\"," "$envx")
+    test "$n" = 1 || fail "${n} applied events for ${id}: $(<"$envx")"
+done
+# Only --control rules apply in a paused type probe: the front end's wait.
+out=$(httrack -O /dev/null -#test=probewait)
+grep -q "probewait: OK" <<<"$out" || fail "probewait: ${out}"
+ok "control requests, file reader, idle clock, channel and envelope"

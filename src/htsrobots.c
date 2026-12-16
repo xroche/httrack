@@ -374,6 +374,24 @@ void robots_waited_out(robots_wizard *robots, const char *adr) {
     node->waited_out = HTS_TRUE;
 }
 
+void robots_mark_loaded(httrackp *opt, robots_wizard *robots, const char *adr) {
+  robots_wizard *node = robots_host(robots, adr);
+
+  if (node == NULL && checkrobots_set(robots, adr, ""))
+    node = robots_host(robots, adr);
+  if (node != NULL)
+    node->loaded = HTS_TRUE;
+  else
+    hts_log_print(opt, LOG_WARNING, "No memory to record robots.txt for %s",
+                  adr_nologin(opt, adr));
+}
+
+hts_boolean robots_loaded(const robots_wizard *robots, const char *adr) {
+  const robots_wizard *const node = robots_host(robots, adr);
+
+  return node != NULL && node->loaded;
+}
+
 void checkrobots_free(robots_wizard * robots) {
   if (robots->next) {
     checkrobots_free(robots->next);

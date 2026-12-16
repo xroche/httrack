@@ -72,6 +72,7 @@ typedef enum hts_refusal {
   HTS_REFUSAL_CALLBACK,     /* the check_link callback */
   HTS_REFUSAL_MIME,         /* a -mime: rule; the line names it */
   HTS_REFUSAL_SIZE,         /* the file is over -m, or a size rule refused it */
+  HTS_REFUSAL_ENVELOPE,     /* outside what --control commands may reach */
   HTS_REFUSAL_COUNT
 } hts_refusal;
 

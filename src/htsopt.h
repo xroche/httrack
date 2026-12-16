@@ -720,6 +720,9 @@ struct httrackp {
   int control_idle;    /**< --control-idle seconds, 0 never. ABI tail field */
   void *control_state; /**< the open --control, engine-owned, which
                             copy_htsopt skips. ABI tail field */
+  String control_hosts; /**< --control-hosts: the hosts --control commands
+                             may reach, comma-separated, or empty for the
+                             start hosts. ABI tail field */
 };
 
 /** Running statistics for a mirror. */

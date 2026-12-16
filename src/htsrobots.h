@@ -55,6 +55,7 @@ typedef struct httrackp httrackp;
 struct robots_wizard {
   char *adr;   /* host; NULL on the list head, which holds no rules */
   char *token; /* per-host blob, one rule per line: 'A'/'D' then the pattern */
+  hts_boolean loaded; /* robots.txt was read, or it answered 4xx */
   struct robots_wizard *next;
   hts_boolean pending;    /* is robots.txt queued but not read yet? */
   hts_boolean waited_out; /* did a parse stop waiting for it? */
@@ -86,6 +87,12 @@ HTS_CHECK_RESULT hts_boolean robots_awaitable(const robots_wizard *robots,
                                               const char *adr);
 /* Record that a parse stopped waiting for the robots.txt of `adr`. */
 void robots_waited_out(robots_wizard *robots, const char *adr);
+/* Note that the rules of `adr` are known, adding the host if new. A failure
+   is logged through `opt`. */
+void robots_mark_loaded(httrackp *opt, robots_wizard *robots, const char *adr);
+/* Are the rules of `adr` known? HTS_FALSE until robots_mark_loaded(). */
+HTS_CHECK_RESULT hts_boolean robots_loaded(const robots_wizard *robots,
+                                           const char *adr);
 /* Parse robots.txt `body` for `adr`, storing the HTTrack group's rules; `info`
    (size 0: none) gets a summary of the disallows actually kept,
    `keep_root_disallow` FALSE drops "Disallow: /", and `sitemaps` (size 0:

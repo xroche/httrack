@@ -3192,11 +3192,9 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
           if (!hts_starts_with_ci(afs->af.adr, "ftp://") &&
               !hts_starts_with_ci(afs->af.adr, "file://")) {
             if (opt->robots) {
-              if (ishtml(opt, afs->af.fil) != 0) { // not for a lone file
-                if (checkrobots(_ROBOTS, afs->af.adr, "") != -1 &&
-                    !hts_record_robots_txt(opt, afs->af.adr, ptr, numero_passe))
-                  return HTS_FALSE;
-              }
+              if (ishtml(opt, afs->af.fil) != 0 && // not for a lone file
+                  !hts_record_robots_txt(opt, afs->af.adr, ptr, numero_passe))
+                return HTS_FALSE;
             }
           }
         }
