@@ -81,6 +81,7 @@ events=$CONTROL_EVENTS
 printf '%s\n' \
     '{"v":1,"id":"h1","cmd":"breakpoint","name":"x0","on":"fetched","url":"*/x0.bin"}' \
     '{"v":1,"id":"h2","cmd":"breakpoint","name":"r","on":"fetched","status":302}' \
+    '{"v":1,"id":"h6","cmd":"breakpoint","name":"nf","on":"fetched","status":404}' \
     '{"v":1,"id":"h3","cmd":"resume"}' >>"$ctl"
 control_await_event '"event":"paused","cause":"breakpoint","name":"r",'
 assert_match "\"url\":\"${BASEURL}/bp/r.bin\",\"status\":302," "$CONTROL_EVENT" "redirect"
@@ -92,10 +93,41 @@ control_await_event '"event":"paused","cause":"breakpoint","name":"x0",'
 wait_until_still_running "grep -qF '\"GET /bp/x0.bin ' '$SRV_LOG'" \
     "x0.bin fired before its GET: $(<"$SRV_LOG")" "$crawlpid"
 control_send "$ctl" '{"v":1,"id":"h5","cmd":"resume"}'
+# A HEAD answered 404 is followed by a GET, which is the one that fires.
+control_await_event '"event":"paused","cause":"breakpoint","name":"nf",'
+assert_match "\"url\":\"${BASEURL}/bp/e404.bin\",\"status\":404," "$CONTROL_EVENT" "404 HEAD"
+wait_until_still_running "grep -qF '\"GET /bp/e404.bin ' '$SRV_LOG'" \
+    "e404.bin fired before its GET: $(<"$SRV_LOG")" "$crawlpid"
+control_send "$ctl" '{"v":1,"id":"h7","cmd":"resume"}'
 rc=0
 wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
 crawlpid=
 test "$rc" = 0 || fail "-%N0: httrack exited ${rc}: $(<"${out}.log")"
 grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
     fail "-%N0: the crawl did not complete: $(<"${out}/hts-run.json") $(<"$events")"
-ok "breakpoints paused at a URL, at the second 404 and after a GET, once each"
+
+# "error" skips a.png, which -mime: refuses after its answer, and fires on a
+# port nothing listens on.
+rm -rf "$out"
+: >"$ctl"
+: >"$SRV_LOG"
+control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=5 -s0 \
+    --control-hosts=127.0.0.1 \
+    "${BASEURL}/bp/err.html" '-mime:image/*' '+*/gone.html'
+events=$CONTROL_EVENTS
+printf '%s\n' \
+    '{"v":1,"id":"e1","cmd":"breakpoint","name":"err","on":"fetched","status":"error"}' \
+    '{"v":1,"id":"e2","cmd":"resume"}' >>"$ctl"
+control_await_event '"event":"paused","cause":"breakpoint","name":"err",'
+assert_match '/gone.html","status":-4,' "$CONTROL_EVENT" "connection refused"
+test "$(asked a.png)" = 1 || fail "a.png was not fetched: $(<"$SRV_LOG")"
+grep -qF "\"event\":\"refused\",\"url\":\"${BASEURL}/bp/a.png\",\"reason\":\"mime\"" "$events" ||
+    fail "a.png was not refused for its type: $(<"$events")"
+control_send "$ctl" '{"v":1,"id":"e3","cmd":"resume"}'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "error: httrack exited ${rc}: $(<"${out}.log")"
+test "$(count_matching_lines '"event":"paused"' "$events")" = 1 ||
+    fail "error: not one paused line: $(<"$events")"
+ok "breakpoints paused at a URL, at the second 404, after a GET and on no answer, once each"

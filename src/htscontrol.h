@@ -100,12 +100,12 @@ typedef enum hts_break_on {
 
 #define HTS_BREAK_ON_COUNT (HTS_BREAK_REFUSED + 1)
 
-/* What the status of a fetched breakpoint matches. */
+/* Kinds of status a fetched breakpoint matches. */
 typedef enum hts_break_status {
   HTS_BREAK_STATUS_ANY,
   HTS_BREAK_STATUS_CODE,  /* one HTTP code */
   HTS_BREAK_STATUS_CLASS, /* an HTTP class such as 5xx */
-  HTS_BREAK_STATUS_ERROR  /* an engine failure: no HTTP answer */
+  HTS_BREAK_STATUS_ERROR  /* no HTTP answer, such as a timeout */
 } hts_break_status;
 
 /* A --control breakpoint: it pauses the crawl at its count-th match. */
@@ -391,8 +391,9 @@ HTS_CHECK_RESULT hts_boolean hts_control_hosts_ok(const char *list,
 void hts_control_fetched(httrackp *opt, const char *adr, const char *fil,
                          int status, const char *mime);
 
-/* The crawl takes the link adr fil: its type probe starts, or it is recorded.
-   Test the queued breakpoints, once per URL. Crawl thread only. */
+/* The crawl takes the link adr fil: a probe of it or of a redirect target is
+   about to wait for a slot, or it is recorded. Test the queued breakpoints,
+   once per URL. Crawl thread only. */
 void hts_control_queued(httrackp *opt, const char *adr, const char *fil);
 
 /* The link adr fil, or the page's text when adr is NULL, was refused for why:
@@ -401,8 +402,8 @@ void hts_control_queued(httrackp *opt, const char *adr, const char *fil);
 void hts_control_refused(httrackp *opt, const char *adr, const char *fil,
                          const char *text, hts_refusal why);
 
-/* A challenge at url, with no login, paused the crawl: say so. Crawl thread
-   only. */
+/* A challenge at url, with no login, paused the crawl: say so, after the idle
+   event due if any. Crawl thread only. */
 void hts_control_challenge(httrackp *opt, const char *url);
 
 /* Close --control, free its state, and undo the --events and the pause it

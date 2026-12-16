@@ -4484,29 +4484,37 @@ class Handler(SimpleHTTPRequestHandler):
         time.sleep(self.LATENCY_SECONDS)
         self.send_html("late page")
 
-    # --control breakpoints: pages, a PDF, 404s and files of unknown type, in
-    # link order, each answered after BP_SECONDS. r.bin redirects.
+    # --control breakpoints: pages, a PDF, an image, 404s and files of unknown
+    # type, in link order, each answered after BP_SECONDS. r.bin redirects,
+    # and err.html links a port nothing listens on.
     BP_LINKS = {
         "/bp/index.html": "a.html doc.pdf b.html m1.html c.html m2.html "
         "d.html m3.html e.html f.html",
         "/bp/cal.html": "k1.html cal/x.html k2.html no/n.html k3.html",
-        "/bp/bin.html": "x0.bin r.bin x2.bin",
+        "/bp/bin.html": "x0.bin r.bin e404.bin x2.bin",
+        "/bp/err.html": "a.png http://127.0.0.1:%d/gone.html",
     }
     BP_SECONDS = 0.2
 
     def route_bp(self):
         path = self.path.split("?")[0]
         if path in self.BP_LINKS:
+            links = self.BP_LINKS[path]
+            if "%d" in links:
+                with socket.socket() as s:
+                    s.bind(("127.0.0.1", 0))
+                    links = links % s.getsockname()[1]
             self.send_html(
-                "".join(
-                    '<a href="%s">%s</a>\n' % (n, n)
-                    for n in self.BP_LINKS[path].split()
-                )
+                "".join('<a href="%s">%s</a>\n' % (n, n) for n in links.split())
             )
             return
         time.sleep(self.BP_SECONDS)
         if path == "/bp/r.bin":
             self.send_redirect("x1.bin")
+        elif path.endswith("404.bin"):
+            self.send_html("missing", status=404)
+        elif path.endswith(".png"):
+            self.send_raw(b"\x89PNG\r\n\x1a\n", "image/png")
         elif path.endswith(".bin"):
             self.send_raw(b"bin\n", "application/octet-stream")
         elif path.endswith(".pdf"):

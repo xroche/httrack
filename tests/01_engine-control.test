@@ -373,7 +373,7 @@ bp='{"v":1,"id":1,"cmd":"breakpoint"'
 json 'ok breakpoint keep_resume=0 id=1 name=pdf on=fetched url=+*.pdf mime=- status=any0 reason=- count=1' \
     "${bp},\"name\":\"pdf\",\"on\":\"fetched\",\"url\":\"*.pdf\"}"
 json 'ok breakpoint keep_resume=0 id=1 name=e on=fetched url=- mime=+mime:text/* status=class5 reason=- count=5' \
-    "${bp},\"name\":\"e\",\"on\":\"fetched\",\"status\":\"5XX\",\"mime\":\"text/*\",\"count\":5}"
+    "${bp},\"name\":\"e\",\"on\":\"fetched\",\"status\":\"5xx\",\"mime\":\"text/*\",\"count\":5}"
 json 'ok breakpoint keep_resume=0 id=1 name=t on=fetched url=- mime=- status=code429 reason=- count=1' \
     "${bp},\"name\":\"t\",\"on\":\"fetched\",\"status\":429}"
 json 'ok breakpoint keep_resume=0 id=1 name=r on=refused url=- mime=- status=any0 reason=robots count=1' \
@@ -395,7 +395,7 @@ json 'ok breakpoint keep_resume=0 id=1 name=e on=fetched url=- mime=- status=cod
     "${bp},\"name\":\"e\",\"on\":\"fetched\",\"status\":599}"
 json 'ok breakpoint keep_resume=0 id=1 name=e on=fetched url=- mime=- status=error0 reason=- count=1' \
     "${bp},\"name\":\"e\",\"on\":\"fetched\",\"status\":\"error\"}"
-for st in 99 600 -4 '"6xx"' '"0xx"' '"5x"' '"5xxx"' '"5ab"' '"abc"' '"Error"' true; do
+for st in 99 600 -4 '"6xx"' '"0xx"' '"5x"' '"5xxx"' '"5ab"' '"5XX"' '"abc"' '"Error"' true; do
     err 1 breakpoint bad_arg 'status must be a code from 100 to 599, a class such as \"5xx\", or \"error\"' \
         "${bp},\"name\":\"a\",\"on\":\"fetched\",\"status\":${st}}"
 done
@@ -462,12 +462,29 @@ miss' '"on":"refused","reason":"robots","url":"*/private/*"' \
     'text robots http://a.com/private/y' 'fetched 200 - http://a.com/private/z'
 brk 'match
 fire' '"on":"queued","count":2' 'queued http://a.com/1' 'queued http://b.com/2'
+# "error" is a fetch with no HTTP answer: not a cancel, a type refused after
+# the answer, a live link in --test mode, a challenge or a failed write.
 brk 'miss
 miss
+miss
+miss
+miss
+miss
+miss
+miss
+miss
 match
-fire' '"on":"fetched","status":"error","count":2' 'fetched 200 - http://a.com/1' \
-    'fetched 503 - http://a.com/2' 'fetched -4 - http://a.com/3' \
-    'fetched -2 - http://a.com/4'
+match
+match
+match
+fire' '"on":"fetched","status":"error","count":5' 'fetched 200 - http://a.com/1' \
+    'fetched 503 - http://a.com/2' 'fetched -1 - http://a.com/c' \
+    'fetched -7 - http://a.com/c' 'fetched -10 - http://a.com/c' \
+    'fetched -11 - http://a.com/c' 'fetched -12 - http://a.com/c' \
+    'fetched -13 - http://a.com/c' 'fetched -14 - http://a.com/c' \
+    'fetched -4 - http://a.com/3' 'fetched -2 - http://a.com/4' \
+    'fetched -3 - http://a.com/5' 'fetched -5 - http://a.com/6' \
+    'fetched -6 - http://a.com/7'
 
 # --control-hosts: a host or host:port, case and IDN folded, bare names too.
 selftest_queue_lines 'ok
@@ -647,7 +664,7 @@ ended events=0 paused=0' control-channel "${tmpdir}/envm" \
 # step pauses at its budget and writes one idle line once no transfer is left.
 # A URL counts once and robots.txt never, a new step replaces the old one, and
 # resume ends a step.
-mkdir -p "${tmpdir}"/step{a,b,c,d,e,f,g,h,i}/out
+mkdir -p "${tmpdir}"/step{a,b,c,d,e,f,g,h,i,j,k}/out
 selftest_queue_lines 'started events=1 paused=1 idle=600
 started: stop=0
 after-1: paused=0
@@ -746,16 +763,17 @@ after-fetch: paused=1' control-channel "${tmpdir}/stepf" start \
     'send:{"v":1,"id":"s","cmd":"step","files":1}' tick:0:0@stepping \
     'send:{"v":1,"id":"p","cmd":"pause"}' tick:0:0@paused \
     'event:fetched 200 - http://a.com/1' paused@after-fetch
-# Breakpoints firing on one event write one paused line. Until its idle line,
-# a fetch tests no breakpoint, so z waits for the next fetch of /c. A
-# breakpoint left set is freed at the end.
+# Breakpoints firing on one event write one paused line. z fires on the 503
+# before that line's idle line, so its paused line follows the idle line, and
+# the next fetch of /c finds it gone. A breakpoint left set is freed at the
+# end.
 selftest_queue_lines 'started events=1 paused=1 idle=600
 armed: stop=0
 fired: paused=1
 one-in-flight: stop=0
 idle: stop=0
 resumed: stop=0
-fired-again: paused=1' control-channel "${tmpdir}/stepg" start \
+not-again: paused=0' control-channel "${tmpdir}/stepg" start \
     'send:{"v":1,"id":"x","cmd":"breakpoint","name":"x","on":"fetched","url":"*/b"}' \
     'send:{"v":1,"id":"y","cmd":"breakpoint","name":"y","on":"fetched","url":"*/b"}' \
     'send:{"v":1,"id":"z","cmd":"breakpoint","name":"z","on":"fetched","url":"*/c"}' \
@@ -765,7 +783,7 @@ fired-again: paused=1' control-channel "${tmpdir}/stepg" start \
     'event:fetched 503 - http://a.com/c' tick:0:1@one-in-flight tick:0:0@idle \
     'send:{"v":1,"id":"st","cmd":"status"}' \
     'send:{"v":1,"id":"r2","cmd":"resume"}' tick:0:0@resumed \
-    'event:fetched 200 - http://a.com/c' paused@fired-again
+    'event:fetched 200 - http://a.com/c' paused@not-again
 # A queued breakpoint skips robots.txt. A refused breakpoint sees a link the
 # page wrote but the parser could not read.
 selftest_queue_lines 'started events=1 paused=1 idle=600
@@ -776,12 +794,12 @@ idle: stop=0
 resumed: stop=0
 after-text: paused=1' control-channel "${tmpdir}/steph" start \
     'send:{"v":1,"id":"q","cmd":"breakpoint","name":"q","on":"queued"}' \
-    'send:{"v":1,"id":"t","cmd":"breakpoint","name":"t","on":"refused","reason":"robots","url":"*zzz*"}' \
+    'send:{"v":1,"id":"t","cmd":"breakpoint","name":"t","on":"refused","reason":"too_long","url":"*zzz*"}' \
     'send:{"v":1,"id":"r","cmd":"resume"}' tick:0:0@armed \
     'event:queued http://a.com/robots.txt' paused@after-robots \
     'event:queued http://a.com/x' paused@after-link tick:0:0@idle \
     'send:{"v":1,"id":"r2","cmd":"resume"}' tick:0:0@resumed \
-    'refused-text:robots http://a.com/zzz?q' paused@after-text
+    'refused-text:too_long http://a.com/zzz?q' paused@after-text
 # A held probe is dropped only by a --control rule, never by a launch rule,
 # and nothing is dropped without --control.
 selftest_queue_lines 'refusing http://a.com/no/a -
@@ -791,6 +809,39 @@ refusing http://a.com/x/a -*/x/*
 refusing http://a.com/y -' control-channel "${tmpdir}/stepi" rule:-*/no/* \
     refusing:http://a.com/no/a start crule:-*/x/* refusing:http://a.com/no/a \
     refusing:http://a.com/x/a refusing:http://a.com/y
+# Between a paused line and its idle line, fetches still advance every count.
+# b fires on /2, and c on its second 404, there too: one paused line names
+# both right after the idle line, so /3 finds no breakpoint left.
+selftest_queue_lines 'started events=1 paused=1 idle=600
+stepping: stop=0
+step-met: paused=1
+window: stop=0
+after-2: paused=1
+idle: stop=0
+resumed: stop=0
+after-3: paused=0
+stop=0' control-channel "${tmpdir}/stepj" start \
+    'send:{"v":1,"id":"b","cmd":"breakpoint","name":"b","on":"fetched","url":"*/2"}' \
+    'send:{"v":1,"id":"c","cmd":"breakpoint","name":"c","on":"fetched","status":"4xx","count":2}' \
+    'send:{"v":1,"id":"s","cmd":"step","files":1}' tick:0:0@stepping \
+    'event:fetched 404 - http://a.com/1' paused@step-met tick:0:1@window \
+    'event:fetched 404 - http://a.com/2' paused@after-2 tick:0:0@idle \
+    'send:{"v":1,"id":"r","cmd":"resume"}' tick:0:0@resumed \
+    'event:fetched 404 - http://a.com/3' paused@after-3 \
+    'send:{"v":1,"id":"st","cmd":"status"}' tick:0:0 drain
+# A challenge before the idle line of a step is said right after it, and a
+# breakpoint fired there too waits for the challenge's own idle line.
+selftest_queue_lines 'started events=1 paused=1 idle=600
+stepping: stop=0
+window: stop=0
+idle: stop=0
+status: stop=0
+idle-2: stop=0' control-channel "${tmpdir}/stepk" start \
+    'send:{"v":1,"id":"b","cmd":"breakpoint","name":"b","on":"fetched","url":"*/2"}' \
+    'send:{"v":1,"id":"s","cmd":"step","files":1}' tick:0:0@stepping \
+    'event:fetched 200 - http://a.com/1' tick:0:1@window \
+    'challenge:http://a.com/c' 'event:fetched 200 - http://a.com/2' tick:0:0@idle \
+    'send:{"v":1,"id":"st","cmd":"status"}' tick:0:0@status tick:0:0@idle-2 drain
 
 # SipHash-2-4 reference vectors, and a key drawn per reader.
 selftest_queue_lines '726fdb47dd0e0e31
@@ -849,6 +900,16 @@ want_event() {
     grep -qF "\"event\":$2" "${tmpdir}/$1/out/hts-events.jsonl" ||
         fail "$1: no $2 in: $(<"${tmpdir}/$1/out/hts-events.jsonl")"
 }
+# event_order DIR FIRST NEXT: the first line holding NEXT follows the first
+# line holding FIRST.
+event_order() {
+    local f="${tmpdir}/$1/out/hts-events.jsonl" a b
+    a=$(grep -nF -m1 "$2" "$f" | cut -d: -f1)
+    b=$(grep -nF -m1 "$3" "$f" | cut -d: -f1)
+    if test -z "$a" || test -z "$b" || test "$a" -ge "$b"; then
+        fail "$1: $3 does not follow $2: $(<"$f")"
+    fi
+}
 want_event stepa '"paused","cause":"step","id":"s1","step":{"id":"s1","files":2,"bytes":0},"fetched":2,"bytes":0}'
 want_event stepa '"idle","cause":"step","step":{"id":"s1","files":2,"bytes":0},"fetched":2,"bytes":0}'
 want_event stepa '"reply","id":"s3","cmd":"step","ok":true,"result":{"step":{"files":2}}}'
@@ -880,13 +941,24 @@ test "$(event_lines stepe '"event":"idle"')" = 1 || fail "stepe: an idle line af
 test "$(event_lines stepf '"event":"paused"')" = 0 || fail "stepf: the step ran on after pause"
 want_event stepg '"paused","cause":"breakpoint","name":"x","on":"fetched","url":"http://a.com/b","status":200,"hits":1,"also":["y"],"fetched":1,'
 want_event stepg '"reply","id":"st","cmd":"status","ok":true,'
-grep -qF '"breakpoints":["z","left"]}' "${tmpdir}/stepg/out/hts-events.jsonl" ||
-    fail "stepg: z did not wait: $(<"${tmpdir}/stepg/out/hts-events.jsonl")"
-want_event stepg '"paused","cause":"breakpoint","name":"z","on":"fetched","url":"http://a.com/c","status":200,"hits":1,"fetched":2,'
+grep -qF '"breakpoints":["left"]}' "${tmpdir}/stepg/out/hts-events.jsonl" ||
+    fail "stepg: z still set: $(<"${tmpdir}/stepg/out/hts-events.jsonl")"
+want_event stepg '"paused","cause":"breakpoint","name":"z","on":"fetched","url":"http://a.com/c","status":503,"hits":1,"fetched":2,'
 test "$(event_lines stepg '"event":"paused"')" = 2 || fail "stepg: not two paused lines"
 test "$(event_lines stepg '"event":"idle"')" = 1 || fail "stepg: not one idle line"
+event_order stepg '"event":"idle"' '"cause":"breakpoint","name":"z"'
+want_event stepj '"paused","cause":"breakpoint","name":"b","on":"fetched","url":"http://a.com/2","status":404,"hits":1,"also":["c"],"fetched":2,'
+event_order stepj '"event":"idle","cause":"step"' '"cause":"breakpoint","name":"b"'
+grep -qF '"fetched":3,"breakpoints":[]}' "${tmpdir}/stepj/out/hts-events.jsonl" ||
+    fail "stepj: a breakpoint left: $(<"${tmpdir}/stepj/out/hts-events.jsonl")"
+test "$(event_lines stepj '"event":"paused"')" = 2 || fail "stepj: not two paused lines"
+want_event stepk '"paused","cause":"challenge","url":"http://a.com/c","fetched":2,'
+event_order stepk '"event":"idle","cause":"step"' '"cause":"challenge","url"'
+event_order stepk '"event":"idle","cause":"challenge"' '"cause":"breakpoint","name":"b"'
+want_event stepk '"reply","id":"st","cmd":"status","ok":true,"result":{"paused":true,'
+test "$(event_lines stepk '"event":"paused"')" = 3 || fail "stepk: not three paused lines"
 want_event steph '"paused","cause":"breakpoint","name":"q","on":"queued","url":"http://a.com/x","hits":1,'
-want_event steph '"paused","cause":"breakpoint","name":"t","on":"refused","url":"http://a.com/zzz?q","reason":"robots","hits":1,'
+want_event steph '"paused","cause":"breakpoint","name":"t","on":"refused","url":"http://a.com/zzz?q","reason":"too_long","hits":1,'
 test "$(event_lines steph '"event":"paused"')" = 2 || fail "steph: not two paused lines"
 # Only --control rules apply in a paused type probe: the front end's wait.
 out=$(httrack -O /dev/null -#test=probewait)

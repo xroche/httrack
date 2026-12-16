@@ -799,6 +799,9 @@ static hts_add_result add_url_one_(add_url_ctx *ctx, const char *url) {
   /* the name resolution may have moved it */
   if (ctx->clamp && (verdict = add_url_envelope(ctx, &add.af)) != HTS_ADD_ADDED)
     return verdict;
+  /* a --control rule set while the probe waited */
+  if (hts_control_refusing_rule(opt, add.af.adr, add.af.fil) != NULL)
+    return HTS_ADD_FILTERED;
   /* a refused type, or a name the probe left unresolved, is not recorded */
   if (forbidden_url == 1 || IS_DELAYED_EXT(add.save)) {
     hts_log_print(opt, LOG_NOTICE, "Link %s%s not added after user request",
@@ -1330,7 +1333,6 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
 
     hts_log_print(opt, LOG_DEBUG, "Waiting for type to be known: %s%s",
                   adr_nologin(opt, afs->af.adr), afs->af.fil);
-    hts_control_queued(opt, afs->af.adr, afs->af.fil);
 
     /* Follow while type is unknown and redirects occurs */
     for (loops = 0, continue_loop = 1;
@@ -1343,6 +1345,8 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
         http_cookie_header(opt->cookie, afs->af.adr, afs->af.fil,
                            HTS_BUF(cookie_before));
 
+      /* a redirect target too, before the wait a pause holds */
+      hts_control_queued(opt, afs->af.adr, afs->af.fil);
       /* Wait for an available slot */
       if (!hts_wait_available_socket(sback, opt, cache, ptr))
         return -1;

@@ -1,8 +1,9 @@
 #!/bin/bash
 #
 # --control: a queued breakpoint pauses the crawl before its first request for
-# the link, so setfilters can still refuse it, a refused breakpoint names the
-# refusal, and clear_breakpoint removes a breakpoint before it fires.
+# the link or a redirect target, so setfilters can still refuse it, a refused
+# breakpoint names the refusal, and clear_breakpoint removes a breakpoint
+# before it fires.
 
 set -euo pipefail
 
@@ -83,4 +84,60 @@ crawlpid=
 test "$rc" = 0 || fail "-%N0: httrack exited ${rc}: $(<"${out}.log")"
 test "$(asked cal/x.html)" = 0 || fail "-%N0: cal/x.html was fetched: $(<"$SRV_LOG")"
 test "$(asked k3.html)" = 1 || fail "-%N0: k3.html: $(<"$SRV_LOG")"
-ok "a queued breakpoint held the link for setfilters, a refused one named the rule, a cleared one never fired"
+# Any request: a type probe is a HEAD at -%N0.
+requested() { count_matching_lines " /bp/$1 HTTP" "$SRV_LOG"; }
+# The link and each redirect target are held before their first request: at
+# the type probe by default, and at the naming probe at -%N0.
+for mode in 2 0; do
+    : >"$SRV_LOG"
+    ctl="${tmpdir}/ctlr${mode}.jsonl"
+    out="${tmpdir}/outr${mode}"
+    control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=5 \
+        -s0 "-%N${mode}" "${BASEURL}/bp/bin.html"
+    printf '%s\n' \
+        '{"v":1,"id":"q0","cmd":"breakpoint","name":"x0","on":"queued","url":"*/x0.bin"}' \
+        '{"v":1,"id":"q1","cmd":"breakpoint","name":"x1","on":"queued","url":"*/x1.bin"}' \
+        '{"v":1,"id":"r1","cmd":"resume"}' >>"$ctl"
+    control_await_event '"event":"paused","cause":"breakpoint","name":"x0",'
+    control_send "$ctl" '{"v":1,"id":"s0","cmd":"setfilters","rules":["-*/x0.bin"]}'
+    control_await_applied '"s0"'
+    control_send "$ctl" '{"v":1,"id":"r2","cmd":"resume"}'
+    control_await_event '"event":"paused","cause":"breakpoint","name":"x1",'
+    control_send "$ctl" '{"v":1,"id":"s1","cmd":"setfilters","rules":["-*/x0.bin","-*/x1.bin"]}'
+    control_await_applied '"s1"'
+    control_send "$ctl" '{"v":1,"id":"r3","cmd":"resume"}'
+    rc=0
+    wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+    crawlpid=
+    test "$rc" = 0 || fail "-%N${mode}: httrack exited ${rc}: $(<"${out}.log")"
+    test "$(requested x0.bin)" = 0 || fail "-%N${mode}: x0.bin was asked: $(<"$SRV_LOG")"
+    test "$(requested x1.bin)" = 0 || fail "-%N${mode}: x1.bin was asked: $(<"$SRV_LOG")"
+    test "$(requested r.bin)" = 1 || fail "-%N${mode}: r.bin: $(<"$SRV_LOG")"
+    test "$(requested x2.bin)" -ge 1 || fail "-%N${mode}: x2.bin: $(<"$SRV_LOG")"
+    grep -qF "\"event\":\"refused\",\"url\":\"${BASEURL}/bp/x1.bin\",\"reason\":\"filter\"" \
+        "$CONTROL_EVENTS" || fail "-%N${mode}: x1.bin not refused: $(<"$CONTROL_EVENTS")"
+done
+# A setfilters sent while a queued breakpoint holds an add_url's probe applies
+# then, and the add is filtered.
+: >"$SRV_LOG"
+ctl="${tmpdir}/ctla.jsonl"
+out="${tmpdir}/outa"
+control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=5 -s0 \
+    "${BASEURL}/bp/cal.html" '-*/k*' '-*/cal/*'
+printf '%s\n' \
+    '{"v":1,"id":"q","cmd":"breakpoint","name":"x0","on":"queued","url":"*/x0.bin"}' \
+    "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${BASEURL}/bp/x0.bin\"]}" \
+    '{"v":1,"id":"r1","cmd":"resume"}' >>"$ctl"
+control_await_event '"event":"paused","cause":"breakpoint","name":"x0",'
+control_send "$ctl" '{"v":1,"id":"s","cmd":"setfilters","rules":["-*/x0.bin"]}'
+control_await_applied '"s"'
+assert_match '"result":\{"dropped":0,' "$CONTROL_APPLIED" "setfilters during the add"
+control_send "$ctl" '{"v":1,"id":"r2","cmd":"resume"}'
+control_await_applied '"a"'
+assert_match '"status":"filtered"' "$CONTROL_APPLIED" "add_url"
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "add_url: httrack exited ${rc}: $(<"${out}.log")"
+test "$(requested x0.bin)" = 0 || fail "add_url: x0.bin was asked: $(<"$SRV_LOG")"
+ok "a queued breakpoint held the link, its redirect target and an added URL for setfilters, a refused one named the rule, a cleared one never fired"

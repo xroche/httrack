@@ -337,7 +337,8 @@ is <tt>fetched</tt> (a fetch of a URL ended), <tt>queued</tt> (a link the
 crawl takes) or <tt>refused</tt> (a refused link). <tt>url</tt> is a glob, as
 in a filter, such as <tt>*.pdf</tt>. With <tt>fetched</tt>, <tt>status</tt>
 is a code such as <tt>429</tt>, a class such as <tt>"5xx"</tt>, or
-<tt>"error"</tt>: no HTTP answer, such as a timeout or a refused connection.
+<tt>"error"</tt>. <tt>"error"</tt> means that the fetch got no HTTP answer,
+for example after a timeout, a refused connection or a failed TLS handshake.
 <tt>mime</tt> is a glob such as <tt>image/*</tt>. With <tt>refused</tt>,
 <tt>reason</tt> is one of the reasons of a <tt>refused</tt> line. An event
 must match every field given. At most 32 breakpoints are set at once. The
@@ -408,8 +409,8 @@ after the resume.</p>
 crawl and writes a <tt>paused</tt> line, with a <tt>cause</tt>:</p>
 <ul>
 <li><tt>step</tt>, with the <tt>id</tt> of the step.</li>
-<li><tt>breakpoint</tt>, with the <tt>name</tt>, <tt>on</tt> and
-<tt>url</tt> of the breakpoint, the <tt>status</tt> or the <tt>reason</tt> of
+<li><tt>breakpoint</tt>, with the <tt>name</tt> and <tt>on</tt> of the
+breakpoint, the <tt>url</tt> and the <tt>status</tt> or the <tt>reason</tt> of
 the event, and the <tt>hits</tt>. When other breakpoints fire on the same
 event, <tt>also</tt> lists their names.</li>
 <li><tt>challenge</tt>, with the <tt>url</tt>, when a front end pauses the
@@ -421,8 +422,11 @@ fires.</p>
 
 <p>The transfers in progress still end, up to <tt>-c</tt> of them. So
 HTTrack writes an <tt>idle</tt> line once no transfer is left, with the same
-counters. Read the counts and the manifest at that line. Until it, HTTrack
-tests no breakpoint and writes no other <tt>paused</tt> line. A
+counters. Read the counts and the manifest at that line. Until then, HTTrack
+writes no other <tt>paused</tt> line, but it still tests the breakpoints. A
+breakpoint that fires meanwhile, or a challenge, gets its <tt>paused</tt> line
+right after the idle line, and the crawl stays paused. A challenge comes
+first, and breakpoints come after its own idle line. A
 <tt>resume</tt> or a <tt>step</tt> sent before the idle line cancels it. If
 the run ends first, the idle line comes before the <tt>summary</tt> line. A
 <tt>paused</tt> or <tt>idle</tt> line holds <tt>fetched</tt> and
@@ -430,10 +434,11 @@ the run ends first, the idle line comes before the <tt>summary</tt> line. A
 its <tt>id</tt> and the <tt>files</tt> and <tt>bytes</tt> it counted,
 overshoot included.</p>
 
-<p>A <tt>queued</tt> breakpoint fires before the first request for the link.
-While the crawl is paused there, a <tt>setfilters</tt> rule that refuses the
-link keeps it from being fetched, and the link gets a <tt>refused</tt> line.
-The rules a front end changes during the run do not do that. Nothing fires
+<p>A <tt>queued</tt> breakpoint fires before the first request for the link,
+and before the first request for each URL a redirect sends it to. While the
+crawl is paused there, a <tt>setfilters</tt> rule that refuses the link keeps
+it from being fetched, and the link gets a <tt>refused</tt> line. A rule that
+a front end sets during the run does not drop a held link. Nothing fires
 once the run is stopping. The time of a pause still counts against
 <tt>-E</tt>.</p>
 
@@ -476,7 +481,7 @@ unattended.</p>
 
 <pre>
 {"v":1,"seq":1,"event":"control_ready","paused":true}
-{"v":1,"seq":2,"event":"reply","id":"s","cmd":"status","ok":true,"result":{"paused":true,"files":0,"bytes":0,"queued":0,"in_flight":0,"elapsed_s":1}}
+{"v":1,"seq":2,"event":"reply","id":"s","cmd":"status","ok":true,"result":{"paused":true,"files":0,"bytes":0,"queued":0,"in_flight":0,"elapsed_s":1,"fetched":0,"breakpoints":[]}}
 {"v":1,"seq":3,"event":"reply","id":2,"cmd":"stop","ok":false,"error":{"code":"bad_arg","message":"keep_resume must be true or false"}}
 {"v":1,"seq":4,"event":"reply","id":"a","cmd":"add_url","ok":true,"result":{"queued":1}}
 {"v":1,"seq":5,"event":"applied","id":"a","cmd":"add_url","result":[{"url":"https://example.com/docs/","status":"added"}]}

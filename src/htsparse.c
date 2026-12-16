@@ -67,6 +67,7 @@ Please visit our Website: http://www.httrack.com
 // arrays
 #include "htsarrays.h"
 #include "htsevents.h"
+#include "htscontrol.h"
 
 /* Room a later stage still needs inside lien[]: a scheme it may prepend
    ("http://") plus a ".class" it may append, and the NUL. */
@@ -3701,6 +3702,17 @@ capture_link(parse_state *const ps, const parse_link *const lk,
             }
             if (host_moved) { // a same-host redirect keeps its chain root
               meme_adresse = 0;
+            }
+            /* a --control rule set while naming waited */
+            if (forbidden_url != 1) {
+              const char *const rule =
+                  hts_control_refusing_rule(opt, afs.af.adr, afs.af.fil);
+
+              if (rule != NULL) {
+                hts_link_refused(opt, ptr, afs.af.adr, afs.af.fil,
+                                 HTS_REFUSAL_FILTER, rule);
+                forbidden_url = 1;
+              }
             }
           } else {
             strcpybuff(afs.save, ""); // dummy

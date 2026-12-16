@@ -112,7 +112,7 @@ static const char *const verb_fields[HTS_CONTROL_VERB_COUNT] = {
     [HTS_CONTROL_BREAKPOINT] = "name on url status mime reason count",
     [HTS_CONTROL_CLEAR_BREAKPOINT] = "name all"};
 
-/* Why the engine paused the crawl. */
+/* Causes of an engine pause. */
 typedef enum control_pause_cause {
   CONTROL_PAUSE_STEP,
   CONTROL_PAUSE_BREAKPOINT,
@@ -653,7 +653,7 @@ static hts_boolean request_status(const json_member *m,
     return HTS_TRUE;
   }
   if (m->type == JSON_STRING && StringLength(m->str) == 3 && s[0] >= '1' &&
-      s[0] <= '5' && hts_streq_ci(s + 1, "xx")) {
+      s[0] <= '5' && strcmp(s + 1, "xx") == 0) {
     req->brk.status_is = HTS_BREAK_STATUS_CLASS;
     req->brk.status = s[0] - '0';
     return HTS_TRUE;
@@ -846,6 +846,30 @@ static hts_boolean break_url_matches(const hts_breakpoint *b,
          fa_strjoker(HTS_JOKER_URL, rule, 1, ev->text, NULL, NULL, NULL) == 1;
 }
 
+/* Did the fetch that ended with status get no HTTP answer at all? */
+static hts_boolean status_is_unanswered(int status) {
+  if (!statuscode_is_internal(status))
+    return HTS_FALSE;
+  switch ((BackStatusCode) status) {
+  case STATUSCODE_TIMEOUT:
+  case STATUSCODE_SLOW:
+  case STATUSCODE_CONNERROR:
+  case STATUSCODE_NON_FATAL: /* DNS, TLS verification, unsupported scheme */
+  case STATUSCODE_SSL_HANDSHAKE:
+    return HTS_TRUE;
+  /* the server answered, or the failure is local */
+  case STATUSCODE_INVALID: /* also a cancel or a decoding failure */
+  case STATUSCODE_TOO_BIG:
+  case STATUSCODE_TEST_OK:
+  case STATUSCODE_EXCLUDED:
+  case STATUSCODE_IO_FATAL:
+  case STATUSCODE_IO_ERROR:
+  case STATUSCODE_CHALLENGE:
+    return HTS_FALSE;
+  }
+  return HTS_FALSE;
+}
+
 /* Does the status of b take the status of ev? */
 static hts_boolean break_status_matches(const hts_breakpoint *b,
                                         const hts_break_event *ev) {
@@ -857,7 +881,7 @@ static hts_boolean break_status_matches(const hts_breakpoint *b,
   case HTS_BREAK_STATUS_CLASS:
     return ev->status / 100 == b->status;
   case HTS_BREAK_STATUS_ERROR:
-    return statuscode_is_internal(ev->status);
+    return status_is_unanswered(ev->status);
   }
   return HTS_FALSE;
 }
@@ -1835,6 +1859,13 @@ typedef struct hts_control {
     control_pause_cause cause;
   } idle_line;
 
+  /* paused events held until that idle event: a challenge, then breakpoints */
+  struct {
+    String challenge; /* its url, or empty */
+    String fields;    /* the fields of the first breakpoint, or empty */
+    String also;      /* the names of the others, joined by ',' */
+  } held;
+
   hts_breakpoint breaks[HTS_CONTROL_BREAKPOINTS_MAX];
   int nbreaks;
 } hts_control;
@@ -2043,17 +2074,26 @@ static void control_applied_urls(hts_control *st, const control_pending *p,
   StringFree(result);
 }
 
-/* Unlink and free the first pending command. */
-static void control_pending_pop(hts_control *st) {
-  control_pending *p = st->pending;
+/* Unlink the first pending command, and return it. */
+static control_pending *control_pending_unlink(hts_control *st) {
+  control_pending *const p = st->pending;
 
   st->pending = p->next;
   if (st->pending == NULL)
     st->pending_end = &st->pending;
+  return p;
+}
+
+static void control_pending_free(control_pending *p) {
   StringFree(p->id);
   StringFree(p->cmd);
   hts_addurl_free(p->list);
   freet(p);
+}
+
+/* Unlink and free the first pending command. */
+static void control_pending_pop(hts_control *st) {
+  control_pending_free(control_pending_unlink(st));
 }
 
 /* ------------------------------------------------------------ */
@@ -2156,15 +2196,43 @@ static void break_fields(const hts_breakpoint *b, const hts_break_event *ev,
   hts_json_field_number(extra, "hits", b->hits);
 }
 
-/* Test ev against every breakpoint, and fire those at their count: one paused
-   event names the first, and the others in "also". */
-static void control_break(hts_control *st, const hts_break_event *ev) {
+/* Write one held paused event, unless an idle event is still due: the
+   challenge first, then the breakpoints. */
+static void control_release(hts_control *st) {
   String extra = STRING_EMPTY;
-  int fired = 0;
+
+  if (st->idle_line.due)
+    return;
+  if (hts_run_is_ending(st->opt)) {
+    StringClear(st->held.challenge);
+    StringClear(st->held.fields);
+    StringClear(st->held.also);
+  } else if (StringNotEmpty(st->held.challenge)) {
+    hts_json_field_string(&extra, "url", StringBuff(st->held.challenge));
+    StringClear(st->held.challenge);
+    control_paused(st, CONTROL_PAUSE_CHALLENGE, &extra);
+  } else if (StringNotEmpty(st->held.fields)) {
+    StringMemcat(extra, StringBuff(st->held.fields),
+                 StringLength(st->held.fields));
+    if (StringNotEmpty(st->held.also)) {
+      StringCat(extra, ",\"also\":[");
+      StringMemcat(extra, StringBuff(st->held.also),
+                   StringLength(st->held.also));
+      StringAddchar(extra, ']');
+    }
+    StringClear(st->held.fields);
+    StringClear(st->held.also);
+    control_paused(st, CONTROL_PAUSE_BREAKPOINT, &extra);
+  }
+  StringFree(extra);
+}
+
+/* Test ev against every breakpoint, and fire those at their count. They join
+   one paused event, written once no idle event is due. */
+static void control_break(hts_control *st, const hts_break_event *ev) {
   int i = 0;
 
-  /* until its idle event, a paused event stands for this pause */
-  if (st->idle_line.due || hts_run_is_ending(st->opt))
+  if (hts_run_is_ending(st->opt))
     return;
   while (i < st->nbreaks) {
     hts_breakpoint *const b = &st->breaks[i];
@@ -2173,19 +2241,16 @@ static void control_break(hts_control *st, const hts_break_event *ev) {
       i++;
       continue;
     }
-    if (fired++ == 0) {
-      break_fields(b, ev, &extra);
+    if (!StringNotEmpty(st->held.fields)) {
+      break_fields(b, ev, &st->held.fields);
     } else {
-      StringCat(extra, fired == 2 ? ",\"also\":[" : ",");
-      hts_json_string(&extra, StringBuff(b->name));
+      if (StringNotEmpty(st->held.also))
+        StringAddchar(st->held.also, ',');
+      hts_json_string(&st->held.also, StringBuff(b->name));
     }
     control_break_remove(st, i);
   }
-  if (fired > 1)
-    StringAddchar(extra, ']');
-  if (fired != 0)
-    control_paused(st, CONTROL_PAUSE_BREAKPOINT, &extra);
-  StringFree(extra);
+  control_release(st);
 }
 
 /* The index of the breakpoint named name, or -1. */
@@ -2252,13 +2317,13 @@ void hts_control_refused(httrackp *opt, const char *adr, const char *fil,
 
 void hts_control_challenge(httrackp *opt, const char *url) {
   hts_control *const st = control_of(opt);
-  String extra = STRING_EMPTY;
 
-  if (st == NULL || st->idle_line.due || hts_run_is_ending(opt))
+  /* a second challenge is fetched again on resume, and challenges again */
+  if (st == NULL || hts_run_is_ending(opt) ||
+      StringNotEmpty(st->held.challenge))
     return;
-  hts_json_field_string(&extra, "url", url);
-  control_paused(st, CONTROL_PAUSE_CHALLENGE, &extra);
-  StringFree(extra);
+  StringCopy(st->held.challenge, url);
+  control_release(st);
 }
 
 /* Append the budgets of req to result as {"step":{...}}. */
@@ -2346,17 +2411,21 @@ void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
       size_t n = 0, i;
       hts_add_result *r;
 
-      if (add == NULL)
+      /* adds never nest */
+      if (add == NULL || hts_control_in_add(opt))
         break;
       while (p->list[n] != NULL)
         n++;
       if ((r = calloct(n, sizeof(*r))) == NULL)
         break; /* tried again at the next call */
+      /* a pause in its probe applies the commands behind it */
+      (void) control_pending_unlink(st);
       for (i = 0; i < n; i++)
         r[i] =
             hts_run_is_ending(opt) ? HTS_ADD_NOT_APPLIED : add(arg, p->list[i]);
       control_applied_urls(st, p, r);
       freet(r);
+      control_pending_free(p);
     } else {
       const int first = opt->wizard_filters + opt->user_filters;
       const hts_live_counts counts =
@@ -2380,9 +2449,9 @@ void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
       }
       StringCat(result, "]}");
       control_applied(st, p, &result);
+      control_pending_pop(st);
     }
     StringFree(result);
-    control_pending_pop(st);
   }
 }
 
@@ -2713,6 +2782,7 @@ void hts_control_tick(httrackp *opt, int queued, int in_flight) {
   control_step_check(st, now);
   if (st->idle_line.due && in_flight == 0)
     control_idle(st);
+  control_release(st);
   /* once stopping, the idle stop has nothing left to do */
   if (!hts_run_is_ending(opt) &&
       hts_control_idle_tick(&st->idle, opt->state._hts_setpause != 0,
@@ -2763,6 +2833,9 @@ void hts_control_end(httrackp *opt) {
   while (st->nbreaks != 0)
     control_break_remove(st, 0);
   StringFree(st->step_id);
+  StringFree(st->held.challenge);
+  StringFree(st->held.fields);
+  StringFree(st->held.also);
   freet(st);
   opt->control_state = NULL;
 }

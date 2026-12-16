@@ -628,8 +628,7 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
       printf("%.*s%spaused=%d\n", label_len, at != NULL ? at + 1 : "",
              label_sep, o->state._hts_setpause);
     } else if (strncmp(op, "refused-text:", 13) == 0) {
-      /* refused-text:REASON TEXT, as the parser reports a link it cannot read
-       */
+      /* refused-text:REASON TEXT: a link the parser cannot read */
       hts_span rest = hts_span_of(arg);
       const hts_span reason = hts_span_take_until(&rest, " ");
       int why;
