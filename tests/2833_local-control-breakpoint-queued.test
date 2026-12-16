@@ -3,7 +3,8 @@
 # --control: a queued breakpoint pauses the crawl before its first request for
 # the link or a redirect target, so setfilters can still refuse it, a refused
 # breakpoint names the refusal, and clear_breakpoint removes a breakpoint
-# before it fires.
+# before it fires. A link met during a pause meets the breakpoints set by its
+# end, and an add_url runs before a setfilters written after it.
 
 set -euo pipefail
 
@@ -194,4 +195,4 @@ for mode in 0 1 2; do
     test "$(requested w5.pdf)" = 0 || fail "win -%N${mode}: w5.pdf: $(<"$SRV_LOG")"
     test "$(asked w3.html)" = 1 || fail "win -%N${mode}: w3.html: $(<"$SRV_LOG")"
 done
-ok "a queued breakpoint held the link, its redirect target and an added URL for setfilters, a refused one named the rule, a cleared one never fired"
+ok "a queued breakpoint held the link, its redirect target, an added URL and a link met during a pause, a refused one named the rule, a cleared one never fired, and an add ran before a later setfilters"

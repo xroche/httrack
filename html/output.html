@@ -350,7 +350,9 @@ breakpoint with <tt>"all":true</tt>. The reply says how many were
 </ul>
 
 <p><tt>add_url</tt> and <tt>setfilters</tt> also get one <tt>applied</tt>
-line once HTTrack has done the work, which can come after later replies. For
+line once HTTrack has done the work, which can come after later replies.
+While a pause holds an <tt>add_url</tt>, the commands behind it apply first,
+so match <tt>applied</tt> lines by <tt>id</tt>. For
 <tt>setfilters</tt>, its <tt>result</tt> holds <tt>dropped</tt>, the queued
 links it dropped, and <tt>rules</tt>, the filters now set. For
 <tt>add_url</tt>, it is an array with the <tt>url</tt> and the
@@ -359,7 +361,8 @@ links it dropped, and <tt>rules</tt>, the filters now set. For
 <tt>-s1</tt>, the robots.txt of its host, or of the host it redirects to, is
 not read yet. HTTrack fetches it, so send the URL again later. A robots.txt
 that fails or redirects keeps the URL pending), <tt>filtered</tt> (a filter given at
-launch refuses it), <tt>bad_url</tt>, <tt>max_links</tt> (<tt>-#L</tt> is
+launch refuses it, or a <tt>setfilters</tt> rule set while a pause holds the
+add), <tt>bad_url</tt>, <tt>max_links</tt> (<tt>-#L</tt> is
 reached), <tt>mime</tt> (its type is refused), <tt>no_memory</tt> or
 <tt>not_applied</tt> (the run stopped before that URL). When the run ends
 first, the <tt>result</tt> is <tt>{"status":"not_applied"}</tt>. A paused crawl still changes its filters
@@ -427,15 +430,20 @@ writes no other <tt>paused</tt> line, but it still tests the breakpoints. A
 breakpoint that fires meanwhile, or a challenge, gets its <tt>paused</tt> line
 right after the idle line, and the crawl stays paused. A challenge comes
 first, and breakpoints come after its own idle line. A
-<tt>resume</tt> or a <tt>step</tt> sent before the idle line cancels it. If
-the run ends first, the idle line comes before the <tt>summary</tt> line. A
+<tt>resume</tt> or a <tt>step</tt> sent before the idle line cancels it, and
+a <tt>paused</tt> line held then comes right after the reply, with no idle
+line before it. If the run ends first, the idle line comes before the
+<tt>summary</tt> line, and so does each held <tt>paused</tt> line, with its
+own idle line. A
 <tt>paused</tt> or <tt>idle</tt> line holds <tt>fetched</tt> and
 <tt>bytes</tt> for the run. After a step, it also holds <tt>step</tt>, with
 its <tt>id</tt> and the <tt>files</tt> and <tt>bytes</tt> it counted,
 overshoot included.</p>
 
 <p>A <tt>queued</tt> breakpoint fires before the first request for the link,
-and before the first request for each URL a redirect sends it to. While the
+and before the first request for each URL a redirect sends it to. A link
+that HTTrack meets while the crawl is paused is tested when the pause ends,
+against the breakpoints set by then. While the
 crawl is paused there, a <tt>setfilters</tt> rule that refuses the link keeps
 it from being fetched, and the link gets a <tt>refused</tt> line. A rule that
 a front end sets during the run does not drop a held link. Nothing fires

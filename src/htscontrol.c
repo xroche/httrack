@@ -2306,13 +2306,13 @@ static void control_queued_flush(hts_control *st) {
     const char *const fil = adr + strlen(adr) + 1;
     const hts_break_event ev = {.on = HTS_BREAK_QUEUED, .adr = adr, .fil = fil};
 
-    st->deferred_at = (size_t) (fil + strlen(fil) + 1 - StringBuff(st->deferred));
+    st->deferred_at =
+        (size_t) (fil + strlen(fil) + 1 - StringBuff(st->deferred));
     /* a rule set during the pause refuses it before any request */
     if (hts_control_refusing_rule(opt, adr, fil) == NULL)
       control_break(st, &ev);
   }
-  if (st->deferred_at == StringLength(st->deferred) ||
-      hts_run_is_ending(opt)) {
+  if (st->deferred_at == StringLength(st->deferred) || hts_run_is_ending(opt)) {
     StringClear(st->deferred);
     st->deferred_at = 0;
   }
