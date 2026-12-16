@@ -1,0 +1,9 @@
+{"v":1,"id":1,"cmd":"step"}
+{"v":1,"id":2,"cmd":"step","files":0}
+{"v":1,"id":3,"cmd":"breakpoint","name":"x","on":"queued","status":404}
+{"v":1,"id":4,"cmd":"breakpoint","name":"x","on":"fetched","status":"9xx"}
+{"v":1,"id":5,"cmd":"breakpoint","name":"x","on":"refused","reason":"nope"}
+{"v":1,"id":6,"cmd":"breakpoint","name":"","on":"fetched"}
+{"v":1,"id":7,"cmd":"breakpoint","name":"x","on":"fetched","url":"mime:x"}
+{"v":1,"id":8,"cmd":"clear_breakpoint","all":true,"name":"x"}
+{"v":1,"id":9,"cmd":"clear_breakpoint","all":false}

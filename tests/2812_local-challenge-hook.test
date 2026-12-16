@@ -121,3 +121,12 @@ assert_saved flaky.html "FLAKY CONTENT"
 run_hook noretry --retries=0 -%N0
 assert_saved page.html "PAGE CONTENT"
 assert_saved busy.html "BUSY CONTENT"
+
+# With --control, each pause is a paused line naming the challenge.
+run_hook control --retries=1 --control "$(nativepath "$tmpdir/ctl.jsonl")"
+grep -q '^challenge-pauses: 12 ' <<<"$reply" || fail "--control: pauses: $reply"
+events="$tmpdir/control/hts-events.jsonl"
+n=$(count_matching_lines '"event":"paused","cause":"challenge","url":"' "$events")
+test "$n" = 12 || fail "--control: ${n} paused lines: $(<"$events")"
+grep -qF "\"event\":\"paused\",\"cause\":\"challenge\",\"url\":\"${base}/page.html\"," "$events" ||
+    fail "--control: no paused line for page.html: $(<"$events")"

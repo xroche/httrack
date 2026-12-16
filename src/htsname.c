@@ -44,6 +44,8 @@ Please visit our Website: http://www.httrack.com
 #include "htszlib.h"
 #include "htsmirror.h"
 #include "htsmanifest.h"
+#include "htscontrol.h"
+#include "htsevents.h"
 #include <limits.h>
 #include <stdint.h>
 
@@ -1117,7 +1119,10 @@ static int url_savename_try(lien_adrfilsave *const afs,
             int has_been_moved = 0;
             hts_boolean refused_hop = HTS_FALSE;
             lien_adrfil current;
+            const char *rule;
 
+            /* before the wait a pause holds */
+            hts_control_queued(opt, adr_complete, fil_complete);
             /* Wait for an available test slot, honoring the connection limits
              */
             if (!hts_wait_available_socket(sback, opt, cache, ptr))
@@ -1134,6 +1139,9 @@ static int url_savename_try(lien_adrfilsave *const afs,
             // savename: rien car en mode test
             if (hts_is_exiting(opt)) {
               /* an exit names the link untested rather than probe it */
+            } else if (hts_control_refusing_rule(opt, adr_complete,
+                                                 fil_complete) != NULL) {
+              /* a rule set during that wait refuses it: the caller drops it */
             } else if (back_add(sback, opt, cache, current.adr, current.fil,
                                 BACK_ADD_TEST, referer_adr, referer_fil, 1,
                                 HTS_FALSE, NULL) != -1) {
@@ -1242,16 +1250,29 @@ static int url_savename_try(lien_adrfilsave *const afs,
                                                 adr_nologin(opt, current.adr),
                                                 current.fil);
                                 }
+                                hts_control_queued(opt, moved.adr, moved.fil);
                                 if (!hts_wait_available_socket(sback, opt,
                                                                cache, ptr)) {
                                   back_maydelete(opt, cache, sback, b);
                                   opt->state._hts_in_html_parsing = hihp;
                                   return -1;
                                 }
-                                if (back_add(sback, opt, cache, moved.adr,
-                                             moved.fil, methode, referer_adr,
-                                             referer_fil, 1, HTS_FALSE,
-                                             NULL) != -1) { // OK
+                                /* as a forbidden target, for the caller */
+                                if ((rule = hts_control_refusing_rule(
+                                         opt, moved.adr, moved.fil)) != NULL) {
+                                  hts_link_refused(opt, ptr, moved.adr,
+                                                   moved.fil,
+                                                   HTS_REFUSAL_FILTER, rule);
+                                  has_been_moved = 1;
+                                  back_maydelete(opt, cache, sback, b);
+                                  strcpybuff(current.adr, moved.adr);
+                                  strcpybuff(current.fil, moved.fil);
+                                  stop_looping = 1;
+                                } else if (back_add(sback, opt, cache,
+                                                    moved.adr, moved.fil,
+                                                    methode, referer_adr,
+                                                    referer_fil, 1, HTS_FALSE,
+                                                    NULL) != -1) { // OK
                                   hts_log_print(
                                       opt, LOG_DEBUG,
                                       "(during prefetch) %s (%d) to link %s at "

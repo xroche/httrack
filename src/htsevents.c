@@ -35,6 +35,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsarrays.h"
 #include "htschanges.h"
 #include "htscharset.h"
+#include "htscontrol.h"
 #include "htscore.h"
 #include "htsio.h"
 #include "htslib.h"
@@ -297,6 +298,7 @@ void hts_events_refused(httrackp *opt, int found_on, const char *adr,
     return;
   hts_link_url_nologin(adr, fil, HTS_BUF(url));
   events_refused_url(opt, found_on, url, why, rule);
+  hts_control_refused(opt, adr, fil, NULL, why);
 }
 
 void hts_link_refused(httrackp *opt, int found_on, const char *adr,
@@ -316,6 +318,7 @@ void hts_events_refused_text(httrackp *opt, int found_on, hts_span link,
   (void) !hts_buf_put_span_clip(HTS_BUF(text), link);
   events_refused_url(opt, found_on, url_nologin_r(HTS_BUF(url), text), why,
                      NULL);
+  hts_control_refused(opt, NULL, NULL, text, why);
 }
 
 void hts_events_line(httrackp *opt, const char *event, const String *fields) {

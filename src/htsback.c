@@ -34,6 +34,7 @@ Please visit our Website: http://www.httrack.com
 /* specific definitions */
 #include "htsnet.h"
 #include "htsbundle.h"
+#include "htscontrol.h"
 #include "htscore.h"
 #include "htsio.h"
 #include "htswarc.h"
@@ -2704,6 +2705,10 @@ void back_set_finished(httrackp *opt, struct_back *sback, const int p) {
       if (!closed)
         back_report_write_failure(opt, &back[p]);
     }
+    /* a GET follows a HEAD probe, unless it redirects */
+    if (back[p].head_request != 1 || HTTP_IS_REDIRECT(back[p].r.statuscode))
+      hts_control_fetched(opt, back[p].url_adr, back[p].url_fil,
+                          back[p].r.statuscode, back[p].r.contenttype);
   }
 }
 
@@ -5522,6 +5527,7 @@ static hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
                 bot ? "bot challenge" : "redirect",
                 adr_nologin(opt, back->url_adr), back->url_fil);
   (void) hts_setpause(opt, 1);
+  hts_control_challenge(opt, url);
   back_slot_close_fail(opt, sback, i, STATUSCODE_CHALLENGE,
                        "Challenge, fetched again on resume");
   return HTS_TRUE;

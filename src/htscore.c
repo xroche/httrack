@@ -379,6 +379,8 @@ hts_boolean hts_record_link(httrackp *opt, const char *address,
   hts_secret_add_login(opt, address);
   success = hts_record_link_(opt, address, file, save, ref_address, ref_file,
                              codebase);
+  if (success)
+    hts_control_queued(opt, address, file);
   if (!success && opt->maxlink > 0 && opt->lien_tot >= opt->maxlink) {
     hts_log_print(opt, LOG_PANIC, "Too many links (links=%ld, limit=%ld)",
                   (long int) heap_top_index(opt), (long int) opt->maxlink);

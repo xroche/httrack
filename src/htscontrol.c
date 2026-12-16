@@ -34,6 +34,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsarrays.h"
 #include "htscharset.h"
+#include "coucal/coucal.h"
 #include "htscore.h"
 #include "htsctype.h"
 #include "htsencoding.h"
@@ -80,6 +81,11 @@ Please visit our Website: http://www.httrack.com
 #define CONTROL_URLS_MAX 100
 #define CONTROL_RULES_MAX 200
 
+/* A step budget or a breakpoint count is at most this, and bytes at most
+   CONTROL_BYTES_MAX. */
+#define CONTROL_COUNT_MAX 1000000000
+#define CONTROL_BYTES_MAX 1000000000000000LL
+
 #define CONTROL_STR_(x) #x
 #define CONTROL_STR(x) CONTROL_STR_(x)
 
@@ -87,8 +93,36 @@ static const char *const error_names[HTS_CONTROL_ERROR_COUNT] = {
     "ok",      "bad_json", "too_long", "bad_request", "unknown_cmd",
     "bad_arg", "ending",   "bad_rule", "limit",       "no_memory"};
 
-static const char *const verb_names[] = {HTS_SPAN_WORDS(
-    "pause", "resume", "stop", "status", "add_url", "setfilters")};
+static const char *const verb_names[HTS_CONTROL_VERB_COUNT + 1] = {
+    HTS_SPAN_WORDS("pause", "resume", "stop", "status", "add_url", "setfilters",
+                   "step", "breakpoint", "clear_breakpoint")};
+
+static const char *const break_on_names[HTS_BREAK_ON_COUNT + 1] = {
+    HTS_SPAN_WORDS("fetched", "queued", "refused")};
+
+/* The fields each verb takes besides v, id and cmd. */
+static const char *const verb_fields[HTS_CONTROL_VERB_COUNT] = {
+    [HTS_CONTROL_PAUSE] = "",
+    [HTS_CONTROL_RESUME] = "",
+    [HTS_CONTROL_STOP] = "keep_resume",
+    [HTS_CONTROL_STATUS] = "",
+    [HTS_CONTROL_ADD_URL] = "urls",
+    [HTS_CONTROL_SETFILTERS] = "rules",
+    [HTS_CONTROL_STEP] = "files bytes seconds",
+    [HTS_CONTROL_BREAKPOINT] = "name on url status mime reason count",
+    [HTS_CONTROL_CLEAR_BREAKPOINT] = "name all"};
+
+/* Causes of an engine pause. */
+typedef enum control_pause_cause {
+  CONTROL_PAUSE_STEP,
+  CONTROL_PAUSE_BREAKPOINT,
+  CONTROL_PAUSE_CHALLENGE
+} control_pause_cause;
+
+static const char *const pause_cause_names[CONTROL_PAUSE_CHALLENGE + 1] = {
+    [CONTROL_PAUSE_STEP] = "step",
+    [CONTROL_PAUSE_BREAKPOINT] = "breakpoint",
+    [CONTROL_PAUSE_CHALLENGE] = "challenge"};
 
 static const char *const add_result_names[HTS_ADD_RESULT_COUNT] = {
     "added",          "exists",    "envelope",   "robots",
@@ -530,6 +564,185 @@ static void request_rules(const json_member *m, hts_control_request *req) {
   req->count = m->count;
 }
 
+/* Does verb take the field key? */
+static hts_boolean field_of_verb(hts_control_verb verb, hts_span key) {
+  hts_span rest = hts_span_of(verb_fields[verb]), word;
+
+  while (hts_span_next_in(&rest, ' ', &word))
+    if (hts_span_eq(word, key))
+      return HTS_TRUE;
+  return HTS_FALSE;
+}
+
+/* Read the field key of obj, an integer from 1 to max, into *out, or 0 when
+   it is missing. Return HTS_FALSE and fail req when it is not valid. */
+static hts_boolean request_positive(json_object *obj, const char *key,
+                                    LLint max, LLint *out,
+                                    hts_control_request *req) {
+  const json_member *const m = json_find(obj, key);
+  char msg[128];
+
+  *out = 0;
+  if (m == NULL)
+    return HTS_TRUE;
+  if (m->type == JSON_INT && m->num >= 1 && m->num <= max) {
+    *out = m->num;
+    return HTS_TRUE;
+  }
+  snprintf(msg, sizeof(msg), "%s must be an integer from 1 to " LLintP, key,
+           max);
+  request_fail(req, HTS_CONTROL_BAD_ARG, msg, NULL);
+  return HTS_FALSE;
+}
+
+/* Take the budgets of a step from obj into req. */
+static void request_step(json_object *obj, hts_control_request *req) {
+  if (request_positive(obj, "files", CONTROL_COUNT_MAX, &req->files, req) &&
+      request_positive(obj, "bytes", CONTROL_BYTES_MAX, &req->bytes, req) &&
+      request_positive(obj, "seconds", CONTROL_COUNT_MAX, &req->seconds, req) &&
+      req->files == 0 && req->bytes == 0 && req->seconds == 0)
+    request_fail(req, HTS_CONTROL_BAD_ARG, "step needs files, bytes or seconds",
+                 NULL);
+}
+
+/* Read the name field of obj into req's breakpoint. */
+static hts_boolean request_name(json_object *obj, hts_control_request *req) {
+  const json_member *const m = json_find(obj, "name");
+
+  if (m == NULL || m->type != JSON_STRING || StringLength(m->str) == 0 ||
+      StringLength(m->str) > CONTROL_NAME_MAX) {
+    request_fail(
+        req, HTS_CONTROL_BAD_ARG,
+        "name must be a string of 1 to " CONTROL_STR(CONTROL_NAME_MAX) " bytes",
+        NULL);
+    return HTS_FALSE;
+  }
+  StringCopy(req->brk.name, StringBuff(m->str));
+  return HTS_TRUE;
+}
+
+/* Store prefix and the glob of field m as a rule in *rule. Return HTS_FALSE
+   and fail req when it is not a valid glob. */
+static hts_boolean request_glob(const json_member *m, const char *prefix,
+                                char **rule, hts_control_request *req) {
+  String text = STRING_EMPTY;
+
+  if (m->type == JSON_STRING && StringLength(m->str) != 0 &&
+      !hts_starts_with_ci(StringBuff(m->str), "mime:")) {
+    StringCopy(text, prefix);
+    StringCat(text, StringBuff(m->str));
+    *rule = hts_filter_rule_copy(StringBuff(text));
+  }
+  StringFree(text);
+  if (*rule == NULL) {
+    request_fail(req, HTS_CONTROL_BAD_ARG, "bad glob in ", StringBuff(m->key));
+    return HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
+
+/* Read a status field: a code from 100 to 599, a class such as "5xx", or
+   "error". */
+static hts_boolean request_status(const json_member *m,
+                                  hts_control_request *req) {
+  const char *const s = m->type == JSON_STRING ? StringBuff(m->str) : "";
+
+  if (m->type == JSON_INT && m->num >= 100 && m->num <= 599) {
+    req->brk.status_is = HTS_BREAK_STATUS_CODE;
+    req->brk.status = (int) m->num;
+    return HTS_TRUE;
+  }
+  if (m->type == JSON_STRING && StringLength(m->str) == 3 && s[0] >= '1' &&
+      s[0] <= '5' && strcmp(s + 1, "xx") == 0) {
+    req->brk.status_is = HTS_BREAK_STATUS_CLASS;
+    req->brk.status = s[0] - '0';
+    return HTS_TRUE;
+  }
+  if (m->type == JSON_STRING && strcmp(s, "error") == 0) {
+    req->brk.status_is = HTS_BREAK_STATUS_ERROR;
+    return HTS_TRUE;
+  }
+  request_fail(req, HTS_CONTROL_BAD_ARG,
+               "status must be a code from 100 to 599, a class such as "
+               "\"5xx\", or \"error\"",
+               NULL);
+  return HTS_FALSE;
+}
+
+/* Read a reason field: the name of a refusal. */
+static hts_boolean request_reason(const json_member *m,
+                                  hts_control_request *req) {
+  int i;
+
+  for (i = HTS_REFUSAL_NONE + 1;
+       m->type == JSON_STRING && i < HTS_REFUSAL_COUNT; i++) {
+    if (strcmp(StringBuff(m->str), hts_refusal_name((hts_refusal) i)) == 0) {
+      req->brk.reason = (hts_refusal) i;
+      return HTS_TRUE;
+    }
+  }
+  request_fail(req, HTS_CONTROL_BAD_ARG, "reason must name a refusal", NULL);
+  return HTS_FALSE;
+}
+
+/* Take a breakpoint from obj into req. */
+static void request_breakpoint(json_object *obj, hts_control_request *req) {
+  const json_member *const on = json_find(obj, "on");
+  const json_member *m;
+  int which;
+
+  if (!request_name(obj, req))
+    return;
+  which = on != NULL && on->type == JSON_STRING
+              ? hts_span_index(hts_span_of(StringBuff(on->str)), break_on_names)
+              : -1;
+  if (which < 0) {
+    request_fail(req, HTS_CONTROL_BAD_ARG,
+                 "on must be fetched, queued or refused", NULL);
+    return;
+  }
+  req->brk.on = (hts_break_on) which;
+  /* status and mime describe a fetch, reason a refusal */
+  if ((req->brk.on != HTS_BREAK_FETCHED &&
+       (json_find(obj, "status") != NULL || json_find(obj, "mime") != NULL)) ||
+      (req->brk.on != HTS_BREAK_REFUSED && json_find(obj, "reason") != NULL)) {
+    request_fail(req, HTS_CONTROL_BAD_ARG,
+                 "status and mime need on fetched, and reason on refused",
+                 NULL);
+    return;
+  }
+  if ((m = json_find(obj, "url")) != NULL &&
+      !request_glob(m, "+", &req->brk.url, req))
+    return;
+  if ((m = json_find(obj, "mime")) != NULL &&
+      !request_glob(m, "+mime:", &req->brk.mime, req))
+    return;
+  if ((m = json_find(obj, "status")) != NULL && !request_status(m, req))
+    return;
+  if ((m = json_find(obj, "reason")) != NULL && !request_reason(m, req))
+    return;
+  if (request_positive(obj, "count", CONTROL_COUNT_MAX, &req->brk.count, req) &&
+      req->brk.count == 0)
+    req->brk.count = 1;
+}
+
+/* Take the name, or all, of a clear_breakpoint from obj into req. */
+static void request_clear(json_object *obj, hts_control_request *req) {
+  const json_member *const all = json_find(obj, "all");
+
+  if (all != NULL && (all->type != JSON_BOOL || !all->flag)) {
+    request_fail(req, HTS_CONTROL_BAD_ARG, "all must be true", NULL);
+    return;
+  }
+  if (all != NULL && json_find(obj, "name") != NULL) {
+    request_fail(req, HTS_CONTROL_BAD_ARG, "give name or all, not both", NULL);
+    return;
+  }
+  req->all = all != NULL;
+  if (!req->all)
+    (void) request_name(obj, req); /* a failure is in req */
+}
+
 /* Check the fields of a parsed request, and set its verb. */
 static void request_check(json_object *obj, hts_control_request *req) {
   const json_member *const v = json_find(obj, "v");
@@ -574,9 +787,7 @@ static void request_check(json_object *obj, hts_control_request *req) {
 
     if (strcmp(key, "v") != 0 && strcmp(key, "id") != 0 &&
         strcmp(key, "cmd") != 0 &&
-        !(req->verb == HTS_CONTROL_STOP && strcmp(key, "keep_resume") == 0) &&
-        !(req->verb == HTS_CONTROL_ADD_URL && strcmp(key, "urls") == 0) &&
-        !(req->verb == HTS_CONTROL_SETFILTERS && strcmp(key, "rules") == 0)) {
+        !field_of_verb(req->verb, hts_span_of(key))) {
       request_fail(req, HTS_CONTROL_BAD_REQUEST, "unknown field ", key);
       return;
     }
@@ -592,6 +803,12 @@ static void request_check(json_object *obj, hts_control_request *req) {
     request_urls(json_find(obj, "urls"), req);
   else if (req->verb == HTS_CONTROL_SETFILTERS)
     request_rules(json_find(obj, "rules"), req);
+  else if (req->verb == HTS_CONTROL_STEP)
+    request_step(obj, req);
+  else if (req->verb == HTS_CONTROL_BREAKPOINT)
+    request_breakpoint(obj, req);
+  else if (req->verb == HTS_CONTROL_CLEAR_BREAKPOINT)
+    request_clear(obj, req);
 }
 
 void hts_control_parse(hts_span line, hts_control_request *req) {
@@ -611,7 +828,86 @@ void hts_control_parse(hts_span line, hts_control_request *req) {
   json_object_free(&obj);
 }
 
+static void breakpoint_free(hts_breakpoint *b) {
+  StringFree(b->name);
+  freet(b->url);
+  freet(b->mime);
+}
+
+/* Does the url rule of b take the link of ev? */
+static hts_boolean break_url_matches(const hts_breakpoint *b,
+                                     const hts_break_event *ev) {
+  char *rule[1];
+
+  rule[0] = b->url;
+  if (ev->adr != NULL)
+    return filters_match_url(rule, 1, ev->adr, ev->fil, NULL) == 1;
+  return ev->text != NULL &&
+         fa_strjoker(HTS_JOKER_URL, rule, 1, ev->text, NULL, NULL, NULL) == 1;
+}
+
+/* Did the fetch that ended with status get no HTTP answer at all? */
+static hts_boolean status_is_unanswered(int status) {
+  if (!statuscode_is_internal(status))
+    return HTS_FALSE;
+  switch ((BackStatusCode) status) {
+  case STATUSCODE_TIMEOUT:
+  case STATUSCODE_SLOW:
+  case STATUSCODE_CONNERROR:
+  case STATUSCODE_NON_FATAL: /* DNS, TLS verification, unsupported scheme */
+  case STATUSCODE_SSL_HANDSHAKE:
+    return HTS_TRUE;
+  /* the server answered, or the failure is local */
+  case STATUSCODE_INVALID: /* also a cancel or a decoding failure */
+  case STATUSCODE_TOO_BIG:
+  case STATUSCODE_TEST_OK:
+  case STATUSCODE_EXCLUDED:
+  case STATUSCODE_IO_FATAL:
+  case STATUSCODE_IO_ERROR:
+  case STATUSCODE_CHALLENGE:
+    return HTS_FALSE;
+  }
+  return HTS_FALSE;
+}
+
+/* Does the status of b take the status of ev? */
+static hts_boolean break_status_matches(const hts_breakpoint *b,
+                                        const hts_break_event *ev) {
+  switch (b->status_is) {
+  case HTS_BREAK_STATUS_ANY:
+    return HTS_TRUE;
+  case HTS_BREAK_STATUS_CODE:
+    return ev->status == b->status;
+  case HTS_BREAK_STATUS_CLASS:
+    return ev->status / 100 == b->status;
+  case HTS_BREAK_STATUS_ERROR:
+    return status_is_unanswered(ev->status);
+  }
+  return HTS_FALSE;
+}
+
+hts_boolean hts_breakpoint_hit(hts_breakpoint *b, const hts_break_event *ev) {
+  char *rule[1];
+
+  if (ev->on != b->on)
+    return HTS_FALSE;
+  if (b->url != NULL && !break_url_matches(b, ev))
+    return HTS_FALSE;
+  if (b->mime != NULL) {
+    rule[0] = b->mime;
+    if (ev->mime == NULL ||
+        fa_strjoker(HTS_JOKER_MIME, rule, 1, ev->mime, NULL, NULL, NULL) != 1)
+      return HTS_FALSE;
+  }
+  if (!break_status_matches(b, ev) ||
+      (b->reason != HTS_REFUSAL_NONE && ev->reason != b->reason))
+    return HTS_FALSE;
+  /* one-shot: the caller removes it when it fires */
+  return ++b->hits == b->count;
+}
+
 void hts_control_request_free(hts_control_request *req) {
+  breakpoint_free(&req->brk);
   StringFree(req->message);
   StringFree(req->id);
   StringFree(req->cmd);
@@ -1548,6 +1844,32 @@ typedef struct hts_control {
   int clamped;             /* the adds among them from --control */
   int filters;             /* rules of setfilters, after the user's */
   struct control_pending *pending, **pending_end; /* add_url, setfilters */
+  coucal fetched_urls;  /* the URLs counted in fetched */
+  coucal queued_urls;   /* the URLs a queued breakpoint has seen */
+  String deferred;      /* links met while paused: adr NUL fil NUL, in order */
+  size_t deferred_at;   /* the first of them not tested yet */
+  LLint fetched;        /* fetches ended, one per URL */
+  hts_boolean stepping; /* a step runs */
+  String step_id;       /* id of the last step */
+  LLint step_files, step_bytes, step_seconds; /* its budgets, 0 for none */
+  LLint step_fetched0, step_bytes0;           /* the counters at its start */
+  hts_mono step_start;
+
+  /* the engine wrote a paused event, and its idle event is not written yet */
+  struct {
+    hts_boolean due;
+    control_pause_cause cause;
+  } idle_line;
+
+  /* paused events held until that idle event: a challenge, then breakpoints */
+  struct {
+    String challenge; /* its url, or empty */
+    String fields;    /* the fields of the first breakpoint, or empty */
+    String also;      /* the names of the others, joined by ',' */
+  } held;
+
+  hts_breakpoint breaks[HTS_CONTROL_BREAKPOINTS_MAX];
+  int nbreaks;
 } hts_control;
 
 /* An add_url or a setfilters waiting for hts_control_apply(). */
@@ -1667,6 +1989,20 @@ void hts_control_adding(httrackp *opt, hts_boolean on, hts_boolean clamp) {
     st->clamped += step;
 }
 
+const char *hts_control_refusing_rule(const httrackp *opt, const char *adr,
+                                      const char *fil) {
+  const int below = hts_control_rules_below(opt);
+  int depth = -1;
+
+  /* a rule below the layer is the user's, which the engine already applied */
+  if (below < 0 ||
+      filters_match_url(*opt->filters.filters, *opt->filters.filptr, adr, fil,
+                        &depth) != -1 ||
+      depth < below)
+    return NULL;
+  return (*opt->filters.filters)[depth];
+}
+
 hts_boolean hts_control_in_add(const httrackp *opt) {
   const hts_control *const st = control_of(opt);
 
@@ -1740,17 +2076,365 @@ static void control_applied_urls(hts_control *st, const control_pending *p,
   StringFree(result);
 }
 
-/* Unlink and free the first pending command. */
-static void control_pending_pop(hts_control *st) {
-  control_pending *p = st->pending;
+/* Unlink the first pending command, and return it. */
+static control_pending *control_pending_unlink(hts_control *st) {
+  control_pending *const p = st->pending;
 
   st->pending = p->next;
   if (st->pending == NULL)
     st->pending_end = &st->pending;
+  return p;
+}
+
+static void control_pending_free(control_pending *p) {
   StringFree(p->id);
   StringFree(p->cmd);
   hts_addurl_free(p->list);
   freet(p);
+}
+
+/* Unlink and free the first pending command. */
+static void control_pending_pop(hts_control *st) {
+  control_pending_free(control_pending_unlink(st));
+}
+
+/* ------------------------------------------------------------ */
+/* step and breakpoints                                         */
+/* ------------------------------------------------------------ */
+
+/* Append the run's fetched and bytes counters to fields. */
+static void counters_fields(const hts_control *st, String *fields) {
+  hts_json_field_number(fields, "fetched", st->fetched);
+  hts_json_field_number(fields, "bytes", hts_stat_recv_get());
+}
+
+/* Append "step":{...}: the id of the last step and what it counted. */
+static void step_fields(const hts_control *st, String *fields) {
+  StringCat(*fields, ",\"step\":{\"id\":");
+  StringCat(*fields, StringBuff(st->step_id));
+  hts_json_field_number(fields, "files", st->fetched - st->step_fetched0);
+  hts_json_field_number(fields, "bytes", hts_stat_recv_get() - st->step_bytes0);
+  StringAddchar(*fields, '}');
+}
+
+/* Pause the crawl for cause, and write a paused event with the fields extra.
+   An idle event follows once no transfer is left. */
+static void control_paused(hts_control *st, control_pause_cause cause,
+                           const String *extra) {
+  String fields = STRING_EMPTY;
+
+  hts_setpause(st->opt, 1);
+  st->paused_by_us = HTS_TRUE;
+  st->stepping = HTS_FALSE;
+  st->idle_line.due = HTS_TRUE;
+  st->idle_line.cause = cause;
+  hts_json_field_string(&fields, "cause", pause_cause_names[cause]);
+  StringMemcat(fields, StringBuff(*extra), StringLength(*extra));
+  counters_fields(st, &fields);
+  hts_events_line(st->opt, "paused", &fields);
+  StringFree(fields);
+}
+
+/* Write the idle event the last paused event waits for. */
+static void control_idle(hts_control *st) {
+  String fields = STRING_EMPTY;
+
+  st->idle_line.due = HTS_FALSE;
+  hts_json_field_string(&fields, "cause",
+                        pause_cause_names[st->idle_line.cause]);
+  if (st->idle_line.cause == CONTROL_PAUSE_STEP)
+    step_fields(st, &fields);
+  counters_fields(st, &fields);
+  hts_events_line(st->opt, "idle", &fields);
+  StringFree(fields);
+}
+
+/* Pause when the running step met one of its budgets. */
+static void control_step_check(hts_control *st, hts_mono now) {
+  String extra = STRING_EMPTY;
+
+  if (!st->stepping || hts_run_is_ending(st->opt))
+    return;
+  if (!((st->step_files != 0 &&
+         st->fetched - st->step_fetched0 >= st->step_files) ||
+        (st->step_bytes != 0 &&
+         hts_stat_recv_get() - st->step_bytes0 >= st->step_bytes) ||
+        (st->step_seconds != 0 &&
+         hts_timeout_elapsed(st->step_start, now, (int) st->step_seconds))))
+    return;
+  StringCat(extra, ",\"id\":");
+  StringCat(extra, StringBuff(st->step_id));
+  step_fields(st, &extra);
+  control_paused(st, CONTROL_PAUSE_STEP, &extra);
+  StringFree(extra);
+}
+
+/* Remove breakpoint i of st. */
+static void control_break_remove(hts_control *st, int i) {
+  breakpoint_free(&st->breaks[i]);
+  memmove(&st->breaks[i], &st->breaks[i + 1],
+          (size_t) (st->nbreaks - i - 1) * sizeof(st->breaks[0]));
+  st->nbreaks--;
+  memset(&st->breaks[st->nbreaks], 0, sizeof(st->breaks[0]));
+}
+
+/* Append the fields of a paused event for b, which ev fired. */
+static void break_fields(const hts_breakpoint *b, const hts_break_event *ev,
+                         String *extra) {
+  char BIGSTK buf[HTS_URLMAXSIZE * 2];
+  const char *url = buf;
+
+  if (ev->adr != NULL)
+    hts_link_url_nologin(ev->adr, ev->fil, HTS_BUF(buf));
+  else
+    url = url_nologin_r(HTS_BUF(buf), ev->text);
+  hts_json_field_string(extra, "name", StringBuff(b->name));
+  hts_json_field_string(extra, "on", break_on_names[b->on]);
+  hts_json_field_string(extra, "url", url);
+  if (b->on == HTS_BREAK_FETCHED)
+    hts_json_field_number(extra, "status", ev->status);
+  if (b->on == HTS_BREAK_REFUSED)
+    hts_json_field_string(extra, "reason", hts_refusal_name(ev->reason));
+  hts_json_field_number(extra, "hits", b->hits);
+}
+
+/* Write one held paused event, unless an idle event is still due: the
+   challenge first, then the breakpoints. HTS_TRUE if one was written. */
+static hts_boolean control_release_one(hts_control *st) {
+  String extra = STRING_EMPTY;
+  hts_boolean written = HTS_TRUE;
+
+  if (st->idle_line.due) {
+    written = HTS_FALSE;
+  } else if (StringNotEmpty(st->held.challenge)) {
+    hts_json_field_string(&extra, "url", StringBuff(st->held.challenge));
+    StringClear(st->held.challenge);
+    control_paused(st, CONTROL_PAUSE_CHALLENGE, &extra);
+  } else if (StringNotEmpty(st->held.fields)) {
+    StringMemcat(extra, StringBuff(st->held.fields),
+                 StringLength(st->held.fields));
+    if (StringNotEmpty(st->held.also)) {
+      StringCat(extra, ",\"also\":[");
+      StringMemcat(extra, StringBuff(st->held.also),
+                   StringLength(st->held.also));
+      StringAddchar(extra, ']');
+    }
+    StringClear(st->held.fields);
+    StringClear(st->held.also);
+    control_paused(st, CONTROL_PAUSE_BREAKPOINT, &extra);
+  } else {
+    written = HTS_FALSE;
+  }
+  StringFree(extra);
+  return written;
+}
+
+/* control_release_one, but once the run ends hts_control_drain() writes them,
+   after the transfers. */
+static void control_release(hts_control *st) {
+  if (!hts_run_is_ending(st->opt))
+    (void) !control_release_one(st); /* nothing held is a no-op */
+}
+
+/* Test ev against every breakpoint, and fire those at their count. They join
+   one paused event, written once no idle event is due. */
+static void control_break(hts_control *st, const hts_break_event *ev) {
+  int i = 0;
+
+  if (hts_run_is_ending(st->opt))
+    return;
+  while (i < st->nbreaks) {
+    hts_breakpoint *const b = &st->breaks[i];
+
+    if (!hts_breakpoint_hit(b, ev)) {
+      i++;
+      continue;
+    }
+    if (!StringNotEmpty(st->held.fields)) {
+      break_fields(b, ev, &st->held.fields);
+    } else {
+      if (StringNotEmpty(st->held.also))
+        StringAddchar(st->held.also, ',');
+      hts_json_string(&st->held.also, StringBuff(b->name));
+    }
+    control_break_remove(st, i);
+  }
+  control_release(st);
+}
+
+/* The index of the breakpoint named name, or -1. */
+static int control_break_find(const hts_control *st, const char *name) {
+  int i;
+
+  for (i = 0; i < st->nbreaks; i++)
+    if (strcmp(StringBuff(st->breaks[i].name), name) == 0)
+      return i;
+  return -1;
+}
+
+void hts_control_fetched(httrackp *opt, const char *adr, const char *fil,
+                         int status, const char *mime) {
+  hts_control *const st = control_of(opt);
+  char BIGSTK url[HTS_URLMAXSIZE * 2];
+  const hts_break_event ev = {.on = HTS_BREAK_FETCHED,
+                              .adr = adr,
+                              .fil = fil,
+                              .status = status,
+                              .mime = mime};
+
+  /* robots.txt is not counted: it has no manifest line */
+  if (st == NULL || adr[0] == '\0' || fil[0] == '\0' ||
+      strcmp(fil, "/robots.txt") == 0)
+    return;
+  /* a step counts a URL once, so a retry spends no budget */
+  hts_link_url_nologin(adr, fil, HTS_BUF(url));
+  if (!coucal_exists(st->fetched_urls, url)) {
+    coucal_write(st->fetched_urls, url, 0);
+    st->fetched++;
+  }
+  control_break(st, &ev);
+  control_step_check(st, hts_mono_now());
+}
+
+/* Test the links met during a pause, until one pauses the crawl again. */
+static void control_queued_flush(hts_control *st) {
+  httrackp *const opt = st->opt;
+
+  while (st->deferred_at < StringLength(st->deferred) &&
+         !opt->state._hts_setpause && !hts_run_is_ending(opt)) {
+    const char *const adr = StringBuff(st->deferred) + st->deferred_at;
+    const char *const fil = adr + strlen(adr) + 1;
+    const hts_break_event ev = {.on = HTS_BREAK_QUEUED, .adr = adr, .fil = fil};
+
+    st->deferred_at =
+        (size_t) (fil + strlen(fil) + 1 - StringBuff(st->deferred));
+    /* a rule set during the pause refuses it before any request */
+    if (hts_control_refusing_rule(opt, adr, fil) == NULL)
+      control_break(st, &ev);
+  }
+  if (st->deferred_at == StringLength(st->deferred) || hts_run_is_ending(opt)) {
+    StringClear(st->deferred);
+    st->deferred_at = 0;
+  }
+}
+
+void hts_control_queued(httrackp *opt, const char *adr, const char *fil) {
+  hts_control *const st = control_of(opt);
+  char BIGSTK url[HTS_URLMAXSIZE * 2];
+  const hts_break_event ev = {.on = HTS_BREAK_QUEUED, .adr = adr, .fil = fil};
+
+  if (st == NULL || adr[0] == '\0' || strcmp(fil, "/robots.txt") == 0)
+    return;
+  control_queued_flush(st);
+  /* a probed link is recorded after its probe */
+  hts_link_url_nologin(adr, fil, HTS_BUF(url));
+  if (coucal_exists(st->queued_urls, url))
+    return;
+  coucal_write(st->queued_urls, url, 0);
+  /* no request leaves during a pause, so test it against the breakpoints set
+     by its end */
+  if (opt->state._hts_setpause) {
+    StringMemcat(st->deferred, adr, strlen(adr) + 1);
+    StringMemcat(st->deferred, fil, strlen(fil) + 1);
+  } else {
+    control_break(st, &ev);
+  }
+}
+
+void hts_control_refused(httrackp *opt, const char *adr, const char *fil,
+                         const char *text, hts_refusal why) {
+  hts_control *const st = control_of(opt);
+  const hts_break_event ev = {.on = HTS_BREAK_REFUSED,
+                              .adr = adr,
+                              .fil = fil,
+                              .text = text,
+                              .reason = why};
+
+  if (st != NULL)
+    control_break(st, &ev);
+}
+
+void hts_control_challenge(httrackp *opt, const char *url) {
+  hts_control *const st = control_of(opt);
+
+  /* a second challenge is fetched again on resume, and challenges again */
+  if (st == NULL || hts_run_is_ending(opt) ||
+      StringNotEmpty(st->held.challenge))
+    return;
+  StringCopy(st->held.challenge, url);
+  control_release(st);
+}
+
+/* Append the budgets of req to result as {"step":{...}}. */
+static void step_budgets(const hts_control_request *req, String *result) {
+  static const char *const names[] = {"files", "bytes", "seconds"};
+  const LLint budgets[] = {req->files, req->bytes, req->seconds};
+  const char *sep = "";
+  char field[64];
+  size_t i;
+
+  StringCat(*result, "{\"step\":{");
+  for (i = 0; i < sizeof(budgets) / sizeof(budgets[0]); i++) {
+    if (budgets[i] != 0) {
+      snprintf(field, sizeof(field), "%s\"%s\":" LLintP, sep, names[i],
+               budgets[i]);
+      StringCat(*result, field);
+      sep = ",";
+    }
+  }
+  StringCat(*result, "}}");
+}
+
+/* Start the step req: clear the pause and count from now. */
+static void control_step(hts_control *st, const hts_control_request *req) {
+  StringCopy(st->step_id, StringBuff(req->id));
+  st->step_files = req->files;
+  st->step_bytes = req->bytes;
+  st->step_seconds = req->seconds;
+  st->step_fetched0 = st->fetched;
+  st->step_bytes0 = hts_stat_recv_get();
+  st->step_start = hts_mono_now();
+  st->stepping = HTS_TRUE;
+  st->idle_line.due = HTS_FALSE;
+  hts_setpause(st->opt, 0);
+  st->paused_by_us = HTS_FALSE;
+}
+
+/* Set the breakpoint of req, which it takes, replacing one of its name. */
+static void control_break_set(hts_control *st, hts_control_request *req,
+                              String *result) {
+  int i = control_break_find(st, StringBuff(req->brk.name));
+
+  if (i >= 0)
+    breakpoint_free(&st->breaks[i]);
+  else
+    i = st->nbreaks++;
+  st->breaks[i] = req->brk;
+  memset(&req->brk, 0, sizeof(req->brk));
+  StringCat(*result, "{\"name\":");
+  hts_json_string(result, StringBuff(st->breaks[i].name));
+  hts_json_field_number(result, "breakpoints", st->nbreaks);
+  StringAddchar(*result, '}');
+}
+
+/* Clear the breakpoint req names, or all of them. */
+static void control_break_clear(hts_control *st, const hts_control_request *req,
+                                String *result) {
+  int cleared = 0;
+  char num[32];
+  int i;
+
+  if (req->all) {
+    while (st->nbreaks != 0) {
+      control_break_remove(st, 0);
+      cleared++;
+    }
+  } else if ((i = control_break_find(st, StringBuff(req->brk.name))) >= 0) {
+    control_break_remove(st, i);
+    cleared = 1;
+  }
+  snprintf(num, sizeof(num), "{\"cleared\":%d}", cleared);
+  StringCat(*result, num);
 }
 
 void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
@@ -1762,21 +2446,29 @@ void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
     control_pending *const p = st->pending;
     String result = STRING_EMPTY;
 
+    /* inside an add, the commands behind it run only while a pause holds it */
+    if (hts_control_in_add(opt) && !opt->state._hts_setpause)
+      break;
+
     if (p->verb == HTS_CONTROL_ADD_URL) {
       size_t n = 0, i;
       hts_add_result *r;
 
-      if (add == NULL)
+      /* adds never nest */
+      if (add == NULL || hts_control_in_add(opt))
         break;
       while (p->list[n] != NULL)
         n++;
       if ((r = calloct(n, sizeof(*r))) == NULL)
         break; /* tried again at the next call */
+      /* a pause in its probe applies the commands behind it */
+      (void) control_pending_unlink(st);
       for (i = 0; i < n; i++)
         r[i] =
             hts_run_is_ending(opt) ? HTS_ADD_NOT_APPLIED : add(arg, p->list[i]);
       control_applied_urls(st, p, r);
       freet(r);
+      control_pending_free(p);
     } else {
       const int first = opt->wizard_filters + opt->user_filters;
       const hts_live_counts counts =
@@ -1800,9 +2492,9 @@ void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
       }
       StringCat(result, "]}");
       control_applied(st, p, &result);
+      control_pending_pop(st);
     }
     StringFree(result);
-    control_pending_pop(st);
   }
 }
 
@@ -1816,6 +2508,16 @@ void hts_apply_user_changes(httrackp *opt, struct_back *sback, int ptr,
 void hts_control_drain(httrackp *opt) {
   hts_control *const st = control_of(opt);
 
+  /* no transfer is left once the run ends, so each paused line held gets its
+     idle line */
+  if (st != NULL && st->idle_line.due && !opt->state._hts_setpause)
+    st->idle_line.due = HTS_FALSE;
+  while (st != NULL) {
+    if (st->idle_line.due)
+      control_idle(st);
+    else if (!control_release_one(st))
+      break;
+  }
   while (st != NULL && st->pending != NULL) {
     String result = STRING_EMPTY;
 
@@ -1864,6 +2566,7 @@ static void status_result(const hts_control *st, String *result) {
   const LLint bytes = hts_stat_recv_get();
   const LLint elapsed = (LLint) (hts_mirror_elapsed_ms() / 1000);
   const int links = opt->lien_tot;
+  int i;
 
   StringCat(*result, "{\"paused\":");
   StringCat(*result, opt->state._hts_setpause ? "true" : "false");
@@ -1887,7 +2590,16 @@ static void status_result(const hts_control *st, String *result) {
     hts_json_field_number(result, "links_left",
                           hts_max_i64(0, (LLint) opt->maxlink - links));
   }
-  StringAddchar(*result, '}');
+  hts_json_field_number(result, "fetched", st->fetched);
+  if (st->stepping)
+    step_fields(st, result);
+  StringCat(*result, ",\"breakpoints\":[");
+  for (i = 0; i < st->nbreaks; i++) {
+    if (i != 0)
+      StringAddchar(*result, ',');
+    hts_json_string(result, StringBuff(st->breaks[i].name));
+  }
+  StringCat(*result, "]}");
 }
 
 /* Run req and append its reply fields to fields. */
@@ -1899,6 +2611,13 @@ static void control_run(hts_control *st, hts_control_request *req,
   if (req->error == HTS_CONTROL_OK && req->verb != HTS_CONTROL_STOP &&
       req->verb != HTS_CONTROL_STATUS && hts_run_is_ending(opt))
     request_fail(req, HTS_CONTROL_ENDING, "the run is stopping", NULL);
+  if (req->error == HTS_CONTROL_OK && req->verb == HTS_CONTROL_BREAKPOINT &&
+      st->nbreaks == HTS_CONTROL_BREAKPOINTS_MAX &&
+      control_break_find(st, StringBuff(req->brk.name)) < 0)
+    request_fail(req, HTS_CONTROL_LIMIT,
+                 "at most " CONTROL_STR(
+                     HTS_CONTROL_BREAKPOINTS_MAX) " breakpoints are set",
+                 NULL);
   if (req->error == HTS_CONTROL_OK && (req->verb == HTS_CONTROL_ADD_URL ||
                                        req->verb == HTS_CONTROL_SETFILTERS)) {
     String wide = STRING_EMPTY;
@@ -1930,12 +2649,25 @@ static void control_run(hts_control *st, hts_control_request *req,
   case HTS_CONTROL_PAUSE:
     hts_setpause(opt, 1);
     st->paused_by_us = HTS_TRUE;
+    st->stepping = HTS_FALSE;
     StringCat(result, "{\"paused\":true}");
     break;
   case HTS_CONTROL_RESUME:
     hts_setpause(opt, 0);
     st->paused_by_us = HTS_FALSE;
+    st->stepping = HTS_FALSE;
+    st->idle_line.due = HTS_FALSE;
     StringCat(result, "{\"paused\":false}");
+    break;
+  case HTS_CONTROL_STEP:
+    control_step(st, req);
+    step_budgets(req, &result);
+    break;
+  case HTS_CONTROL_BREAKPOINT:
+    control_break_set(st, req, &result);
+    break;
+  case HTS_CONTROL_CLEAR_BREAKPOINT:
+    control_break_clear(st, req, &result);
     break;
   case HTS_CONTROL_STOP:
     hts_request_stop(opt, req->keep_resume);
@@ -2013,6 +2745,14 @@ hts_boolean hts_control_start(httrackp *opt, const char *starts) {
   }
   st = (hts_control *) opt->control_state;
   st->pending_end = &st->pending;
+  if ((st->fetched_urls = coucal_new(0)) == NULL ||
+      (st->queued_urls = coucal_new(0)) == NULL) {
+    hts_log_print(opt, LOG_ERROR, "control: out of memory");
+    hts_control_end(opt);
+    return HTS_FALSE;
+  }
+  coucal_set_name(st->fetched_urls, "control_fetched");
+  coucal_set_name(st->queued_urls, "control_queued");
   st->hosts_given = StringNotEmpty(opt->control_hosts);
   if (!control_hosts_parse(StringBuff(opt->control_hosts), &st->hosts,
                            HTS_BUF(why))) {
@@ -2086,6 +2826,14 @@ void hts_control_tick(httrackp *opt, int queued, int in_flight) {
     st->poll_failure_logged = HTS_TRUE;
     break;
   }
+  /* any resume ends the pause an idle event waits for */
+  if (st->idle_line.due && !opt->state._hts_setpause)
+    st->idle_line.due = HTS_FALSE;
+  control_queued_flush(st);
+  control_step_check(st, now);
+  if (st->idle_line.due && in_flight == 0)
+    control_idle(st);
+  control_release(st);
   /* once stopping, the idle stop has nothing left to do */
   if (!hts_run_is_ending(opt) &&
       hts_control_idle_tick(&st->idle, opt->state._hts_setpause != 0,
@@ -2129,6 +2877,17 @@ void hts_control_end(httrackp *opt) {
     control_pending_pop(st);
   hts_control_reader_free(&st->reader);
   TypedArrayFree(st->hosts);
+  if (st->fetched_urls != NULL)
+    coucal_delete(&st->fetched_urls);
+  if (st->queued_urls != NULL)
+    coucal_delete(&st->queued_urls);
+  while (st->nbreaks != 0)
+    control_break_remove(st, 0);
+  StringFree(st->step_id);
+  StringFree(st->held.challenge);
+  StringFree(st->held.fields);
+  StringFree(st->held.also);
+  StringFree(st->deferred);
   freet(st);
   opt->control_state = NULL;
 }

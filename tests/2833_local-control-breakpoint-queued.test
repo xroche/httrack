@@ -1,0 +1,198 @@
+#!/bin/bash
+#
+# --control: a queued breakpoint pauses the crawl before its first request for
+# the link or a redirect target, so setfilters can still refuse it, a refused
+# breakpoint names the refusal, and clear_breakpoint removes a breakpoint
+# before it fires. A link met during a pause meets the breakpoints set by its
+# end, and an add_url runs before a setfilters written after it.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_control.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    set +e
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1
+require_httrack
+asked() { count_matching_lines "\"GET /bp/$1 " "$SRV_LOG"; }
+
+ctl="${tmpdir}/ctl.jsonl"
+out="${tmpdir}/out"
+control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=5 \
+    "${BASEURL}/bp/cal.html" '-*/no/*'
+events=$CONTROL_EVENTS
+printf '%s\n' \
+    '{"v":1,"id":"q","cmd":"breakpoint","name":"cal","on":"queued","url":"*/cal/*"}' \
+    '{"v":1,"id":"f","cmd":"breakpoint","name":"rule","on":"refused","reason":"filter"}' \
+    '{"v":1,"id":"z","cmd":"breakpoint","name":"k3","on":"fetched","url":"*/k3.html"}' \
+    '{"v":1,"id":"c1","cmd":"clear_breakpoint","name":"k3"}' \
+    '{"v":1,"id":"c2","cmd":"clear_breakpoint","name":"nope"}' \
+    '{"v":1,"id":"r1","cmd":"resume"}' >>"$ctl"
+control_await '"c1"'
+assert_match '"ok":true,"result":\{"cleared":1\}' "$CONTROL_REPLY" c1
+control_await '"c2"'
+assert_match '"ok":true,"result":\{"cleared":0\}' "$CONTROL_REPLY" c2
+
+# The pause comes before the link's first request, its type probe, so a rule
+# set then refuses it.
+control_await_event '"event":"paused","cause":"breakpoint","name":"cal",'
+assert_match "\"on\":\"queued\",\"url\":\"${BASEURL}/bp/cal/x.html\",\"hits\":1," \
+    "$CONTROL_EVENT" queued
+control_send "$ctl" '{"v":1,"id":"s","cmd":"setfilters","rules":["-*/cal/*"]}'
+control_await_applied '"s"'
+control_send "$ctl" '{"v":1,"id":"r2","cmd":"resume"}'
+control_await_event "\"event\":\"refused\",\"url\":\"${BASEURL}/bp/cal/x.html\",\"reason\":\"filter\",\"rule\":\"-*/cal/*\""
+control_await_event '"event":"paused","cause":"breakpoint","name":"rule",'
+assert_match "\"on\":\"refused\",\"url\":\"${BASEURL}/bp/cal/x.html\",\"reason\":\"filter\",\"hits\":1," \
+    "$CONTROL_EVENT" refused
+control_send "$ctl" '{"v":1,"id":"r3","cmd":"resume"}'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${out}.log")"
+grep -q '"outcome":"complete"' "${out}/hts-run.json" ||
+    fail "the crawl did not complete: $(<"${out}/hts-run.json") $(<"$events")"
+test "$(asked cal/x.html)" = 0 || fail "cal/x.html was fetched: $(<"$SRV_LOG")"
+test "$(asked k3.html)" = 1 || fail "k3.html: $(<"$SRV_LOG")"
+test "$(count_matching_lines '"event":"paused"' "$events")" = 2 ||
+    fail "not two paused lines: $(<"$events")"
+# At -%N0 no probe runs, so the link is recorded first, and setfilters drops it
+# from the queue.
+: >"$SRV_LOG"
+ctl="${tmpdir}/ctl0.jsonl"
+out="${tmpdir}/out0"
+control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=5 \
+    -%N0 "${BASEURL}/bp/cal.html"
+printf '%s\n' \
+    '{"v":1,"id":"q","cmd":"breakpoint","name":"cal","on":"queued","url":"*/cal/*"}' \
+    '{"v":1,"id":"r1","cmd":"resume"}' >>"$ctl"
+control_await_event '"event":"paused","cause":"breakpoint","name":"cal",'
+control_send "$ctl" '{"v":1,"id":"s","cmd":"setfilters","rules":["-*/cal/*"]}'
+control_await_applied '"s"'
+assert_match '"result":\{"dropped":1,' "$CONTROL_APPLIED" "-%N0 setfilters"
+control_send "$ctl" '{"v":1,"id":"r2","cmd":"resume"}'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "-%N0: httrack exited ${rc}: $(<"${out}.log")"
+test "$(asked cal/x.html)" = 0 || fail "-%N0: cal/x.html was fetched: $(<"$SRV_LOG")"
+test "$(asked k3.html)" = 1 || fail "-%N0: k3.html: $(<"$SRV_LOG")"
+# Any request: a type probe is a HEAD at -%N0.
+requested() { count_matching_lines " /bp/$1 HTTP" "$SRV_LOG"; }
+# The link and each redirect target are held before their first request: at
+# the type probe by default, and at the naming probe at -%N0.
+for mode in 2 0; do
+    : >"$SRV_LOG"
+    ctl="${tmpdir}/ctlr${mode}.jsonl"
+    out="${tmpdir}/outr${mode}"
+    control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=5 \
+        -s0 "-%N${mode}" "${BASEURL}/bp/bin.html"
+    printf '%s\n' \
+        '{"v":1,"id":"q0","cmd":"breakpoint","name":"x0","on":"queued","url":"*/x0.bin"}' \
+        '{"v":1,"id":"q1","cmd":"breakpoint","name":"x1","on":"queued","url":"*/x1.bin"}' \
+        '{"v":1,"id":"r1","cmd":"resume"}' >>"$ctl"
+    control_await_event '"event":"paused","cause":"breakpoint","name":"x0",'
+    control_send "$ctl" '{"v":1,"id":"s0","cmd":"setfilters","rules":["-*/x0.bin"]}'
+    control_await_applied '"s0"'
+    control_send "$ctl" '{"v":1,"id":"r2","cmd":"resume"}'
+    control_await_event '"event":"paused","cause":"breakpoint","name":"x1",'
+    control_send "$ctl" '{"v":1,"id":"s1","cmd":"setfilters","rules":["-*/x0.bin","-*/x1.bin"]}'
+    control_await_applied '"s1"'
+    control_send "$ctl" '{"v":1,"id":"r3","cmd":"resume"}'
+    rc=0
+    wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+    crawlpid=
+    test "$rc" = 0 || fail "-%N${mode}: httrack exited ${rc}: $(<"${out}.log")"
+    test "$(requested x0.bin)" = 0 || fail "-%N${mode}: x0.bin was asked: $(<"$SRV_LOG")"
+    test "$(requested x1.bin)" = 0 || fail "-%N${mode}: x1.bin was asked: $(<"$SRV_LOG")"
+    test "$(requested r.bin)" = 1 || fail "-%N${mode}: r.bin: $(<"$SRV_LOG")"
+    test "$(requested x2.bin)" -ge 1 || fail "-%N${mode}: x2.bin: $(<"$SRV_LOG")"
+    grep -qF "\"event\":\"refused\",\"url\":\"${BASEURL}/bp/x1.bin\",\"reason\":\"filter\"" \
+        "$CONTROL_EVENTS" || fail "-%N${mode}: x1.bin not refused: $(<"$CONTROL_EVENTS")"
+done
+# A setfilters sent while a queued breakpoint holds an add_url's probe applies
+# then, and the add is filtered.
+: >"$SRV_LOG"
+ctl="${tmpdir}/ctla.jsonl"
+out="${tmpdir}/outa"
+control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=5 -s0 \
+    "${BASEURL}/bp/cal.html" '-*/k*' '-*/cal/*'
+printf '%s\n' \
+    '{"v":1,"id":"q","cmd":"breakpoint","name":"x0","on":"queued","url":"*/x0.bin"}' \
+    "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${BASEURL}/bp/x0.bin\"]}" \
+    '{"v":1,"id":"r1","cmd":"resume"}' >>"$ctl"
+control_await_event '"event":"paused","cause":"breakpoint","name":"x0",'
+control_send "$ctl" '{"v":1,"id":"s","cmd":"setfilters","rules":["-*/x0.bin"]}'
+control_await_applied '"s"'
+assert_match '"result":\{"dropped":0,' "$CONTROL_APPLIED" "setfilters during the add"
+control_send "$ctl" '{"v":1,"id":"r2","cmd":"resume"}'
+control_await_applied '"a"'
+assert_match '"status":"filtered"' "$CONTROL_APPLIED" "add_url"
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "add_url: httrack exited ${rc}: $(<"${out}.log")"
+test "$(requested x0.bin)" = 0 || fail "add_url: x0.bin was asked: $(<"$SRV_LOG")"
+# With no pause, an add_url runs before a setfilters written after it, at any
+# -c: the rule cannot overtake the add while its probe waits for a socket.
+for conn in 1 4; do
+    : >"$SRV_LOG"
+    ctl="${tmpdir}/ctlo${conn}.jsonl"
+    out="${tmpdir}/outo${conn}"
+    control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" "-c${conn}" \
+        --control-idle=5 -s0 "${BASEURL}/bp/cal.html" '-*/k*' '-*/cal/*'
+    printf '%s\n' \
+        "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${BASEURL}/bp/x2.bin\"]}" \
+        '{"v":1,"id":"s","cmd":"setfilters","rules":["-*/x2.bin"]}' \
+        '{"v":1,"id":"r1","cmd":"resume"}' >>"$ctl"
+    control_await_applied '"a"'
+    assert_match '"status":"added"' "$CONTROL_APPLIED" "-c${conn} add_url"
+    control_await_applied '"s"'
+    rc=0
+    wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+    crawlpid=
+    test "$rc" = 0 || fail "-c${conn}: httrack exited ${rc}: $(<"${out}.log")"
+    a=$(grep -nF -m1 '"event":"applied","id":"a",' "$CONTROL_EVENTS" | cut -d: -f1)
+    s=$(grep -nF -m1 '"event":"applied","id":"s",' "$CONTROL_EVENTS" | cut -d: -f1)
+    test "$a" -lt "$s" || fail "-c${conn}: s applied before a: $(<"$CONTROL_EVENTS")"
+    test "$(asked x2.bin)" = 1 || fail "-c${conn}: x2.bin: $(<"$SRV_LOG")"
+done
+# A link met while the crawl is paused is tested against the breakpoints set
+# by the resume: y, set during x's pause, holds w4 before its first request.
+for mode in 0 1 2; do
+    : >"$SRV_LOG"
+    ctl="${tmpdir}/ctlw${mode}.jsonl"
+    out="${tmpdir}/outw${mode}"
+    control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=5 \
+        -s0 "-%N${mode}" "${BASEURL}/bp/win.html"
+    printf '%s\n' \
+        '{"v":1,"id":"q","cmd":"breakpoint","name":"x","on":"queued","url":"*/w3.html"}' \
+        '{"v":1,"id":"r1","cmd":"resume"}' >>"$ctl"
+    control_await_event '"event":"paused","cause":"breakpoint","name":"x",'
+    control_await_event '"event":"idle","cause":"breakpoint"'
+    # an agent's answer comes later than the parse
+    sleep 1
+    printf '%s\n' \
+        '{"v":1,"id":"y","cmd":"breakpoint","name":"y","on":"queued","url":"*/w4"}' \
+        '{"v":1,"id":"r2","cmd":"resume"}' >>"$ctl"
+    control_await_event '"event":"paused","cause":"breakpoint","name":"y",'
+    control_send "$ctl" '{"v":1,"id":"s","cmd":"setfilters","rules":["-*/w4"]}'
+    control_await_applied '"s"'
+    control_send "$ctl" '{"v":1,"id":"r3","cmd":"resume"}'
+    rc=0
+    wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+    crawlpid=
+    test "$rc" = 0 || fail "win -%N${mode}: httrack exited ${rc}: $(<"${out}.log")"
+    test "$(requested w4)" = 0 || fail "win -%N${mode}: w4 was asked: $(<"$SRV_LOG")"
+    test "$(requested w5.pdf)" = 0 || fail "win -%N${mode}: w5.pdf: $(<"$SRV_LOG")"
+    test "$(asked w3.html)" = 1 || fail "win -%N${mode}: w3.html: $(<"$SRV_LOG")"
+done
+ok "a queued breakpoint held the link, its redirect target, an added URL and a link met during a pause, a refused one named the rule, a cleared one never fired, and an add ran before a later setfilters"

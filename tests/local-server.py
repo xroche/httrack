@@ -4508,6 +4508,50 @@ class Handler(SimpleHTTPRequestHandler):
         time.sleep(self.LATENCY_SECONDS)
         self.send_html("late page")
 
+    # --control breakpoints: pages, a PDF, an image, 404s and files of unknown
+    # type, in link order, each answered after BP_SECONDS. r.bin and the
+    # BP_REDIRECTS redirect, and err.html links a port nothing listens on.
+    BP_LINKS = {
+        "/bp/index.html": "a.html doc.pdf b.html m1.html c.html m2.html "
+        "d.html m3.html e.html f.html",
+        "/bp/cal.html": "k1.html cal/x.html k2.html no/n.html k3.html",
+        "/bp/bin.html": "x0.bin r.bin e404.bin x2.bin",
+        "/bp/err.html": "a.png http://127.0.0.1:%d/gone.html",
+        "/bp/win.html": "w1 w4",
+    }
+    BP_REDIRECTS = {"/bp/w1": "w2", "/bp/w2": "w3.html", "/bp/w4": "w5.pdf"}
+    BP_SECONDS = 0.2
+
+    def route_bp(self):
+        path = self.path.split("?")[0]
+        if path in self.BP_LINKS:
+            links = self.BP_LINKS[path]
+            if "%d" in links:
+                with socket.socket() as s:
+                    s.bind(("127.0.0.1", 0))
+                    links = links % s.getsockname()[1]
+            self.send_html(
+                "".join('<a href="%s">%s</a>\n' % (n, n) for n in links.split())
+            )
+            return
+        time.sleep(self.BP_SECONDS)
+        if path == "/bp/r.bin":
+            self.send_redirect("x1.bin")
+        elif path in self.BP_REDIRECTS:
+            self.send_redirect(self.BP_REDIRECTS[path])
+        elif path.endswith("404.bin"):
+            self.send_html("missing", status=404)
+        elif path.endswith(".png"):
+            self.send_raw(b"\x89PNG\r\n\x1a\n", "image/png")
+        elif path.endswith(".bin"):
+            self.send_raw(b"bin\n", "application/octet-stream")
+        elif path.endswith(".pdf"):
+            self.send_raw(b"%PDF-1.4 fake\n", "application/pdf")
+        elif path.split("/")[-1].startswith("m"):
+            self.send_html("missing", status=404)
+        else:
+            self.send_html("bp page")
+
     # A crawl that outlasts the one-minute -#Z statistics period (test 2601).
     STATPERIOD_SECONDS = 1.0
     STATPERIOD_PAGES = 64
@@ -6056,6 +6100,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/latency/"):
             self.route_latency()
+            return True
+        if path.startswith("/bp/"):
+            self.route_bp()
             return True
         if path.startswith("/statperiod/"):
             self.route_statperiod()

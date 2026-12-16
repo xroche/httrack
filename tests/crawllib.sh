@@ -372,6 +372,39 @@ control_await() { # control_await ID
     CONTROL_REPLY=$(grep -F "$key" "$CONTROL_EVENTS")
 }
 
+# Wait for the event line holding the fixed string KEY, and set CONTROL_EVENT
+# to it.
+control_await_event() { # control_await_event KEY
+    control_await_count "$1" 1
+}
+
+# Wait until N event lines hold the fixed string KEY, and set CONTROL_EVENT to
+# the last of them.
+# shellcheck disable=SC2034 # CONTROL_EVENT is set here for the caller
+control_await_count() { # control_await_count KEY N
+    wait_until_still_running \
+        "test \$(grep -acF '$1' '$CONTROL_EVENTS' || true) -ge $2" \
+        "not $2 lines with $1 in $(cat "$CONTROL_EVENTS")" "$crawlpid"
+    CONTROL_EVENT=$(grep -F "$1" "$CONTROL_EVENTS" | tail -n 1)
+}
+
+# Print the last number FIELD holds in the JSON line LINE.
+json_num() { # json_num FIELD LINE
+    local v
+    v=$(sed -n "s/.*\"$1\":\([0-9]*\)[,}].*/\1/p" <<<"$2")
+    test -n "$v" || fail "no $1 in $2"
+    printf '%s\n' "$v"
+}
+
+# Check that no GET reaches the test server for a second and a half.
+assert_held() { # assert_held LABEL
+    local held
+    held=$(count_matching_lines '"GET ' "$SRV_LOG")
+    sleep 1.5
+    test "$(count_matching_lines '"GET ' "$SRV_LOG")" = "$held" ||
+        fail "$1: requests went out while paused: $(<"$SRV_LOG")"
+}
+
 # Wait for the applied event of ID, as control_await does, check it is the
 # only one, and set CONTROL_APPLIED to its line.
 # shellcheck disable=SC2034 # CONTROL_APPLIED is set here for the caller

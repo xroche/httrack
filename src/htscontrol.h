@@ -34,6 +34,7 @@ Please visit our Website: http://www.httrack.com
 #define HTS_CONTROL_DEFH
 
 #include "htsbuf.h"
+#include "htsevents.h"
 #include "htsmono.h"
 #include "htsopt.h"
 #include "htsstrings.h"
@@ -68,7 +69,7 @@ typedef enum hts_control_error {
   HTS_CONTROL_BAD_ARG,     /* a field of the wrong type */
   HTS_CONTROL_ENDING,      /* the run is stopping */
   HTS_CONTROL_BAD_RULE,    /* hts_filter_rule_ok() refuses a rule */
-  HTS_CONTROL_LIMIT,       /* too many URLs or rules */
+  HTS_CONTROL_LIMIT,       /* too many URLs, rules or breakpoints */
   HTS_CONTROL_NO_MEMORY,
   HTS_CONTROL_ERROR_COUNT
 } hts_control_error;
@@ -79,8 +80,62 @@ typedef enum hts_control_verb {
   HTS_CONTROL_STOP,
   HTS_CONTROL_STATUS,
   HTS_CONTROL_ADD_URL,
-  HTS_CONTROL_SETFILTERS
+  HTS_CONTROL_SETFILTERS,
+  HTS_CONTROL_STEP,
+  HTS_CONTROL_BREAKPOINT,
+  HTS_CONTROL_CLEAR_BREAKPOINT
 } hts_control_verb;
+
+#define HTS_CONTROL_VERB_COUNT (HTS_CONTROL_CLEAR_BREAKPOINT + 1)
+
+/* At most this many breakpoints are set at once. */
+#define HTS_CONTROL_BREAKPOINTS_MAX 32
+
+/* Events a breakpoint can watch. */
+typedef enum hts_break_on {
+  HTS_BREAK_FETCHED, /* a fetch of a URL ended */
+  HTS_BREAK_QUEUED,  /* a link the crawl takes */
+  HTS_BREAK_REFUSED  /* a link refused */
+} hts_break_on;
+
+#define HTS_BREAK_ON_COUNT (HTS_BREAK_REFUSED + 1)
+
+/* Kinds of status a fetched breakpoint matches. */
+typedef enum hts_break_status {
+  HTS_BREAK_STATUS_ANY,
+  HTS_BREAK_STATUS_CODE,  /* one HTTP code */
+  HTS_BREAK_STATUS_CLASS, /* an HTTP class such as 5xx */
+  HTS_BREAK_STATUS_ERROR  /* no HTTP answer, such as a timeout */
+} hts_break_status;
+
+/* A --control breakpoint: it pauses the crawl at its count-th match. */
+typedef struct hts_breakpoint {
+  String name;
+  hts_break_on on;
+  char *url;  /* the rule "+glob", or NULL for any URL */
+  char *mime; /* the rule "+mime:glob", or NULL for any type */
+  hts_break_status status_is;
+  int status;         /* the code, or N of "Nxx" */
+  hts_refusal reason; /* HTS_REFUSAL_NONE for any */
+  LLint count;        /* the match that fires it */
+  LLint hits;         /* the matches so far */
+} hts_breakpoint;
+
+/* One event a breakpoint can match. A link has adr and fil, or only text when
+   it is unparsed. */
+typedef struct hts_break_event {
+  hts_break_on on;
+  const char *adr;
+  const char *fil;
+  const char *text;
+  int status;         /* fetched */
+  const char *mime;   /* fetched, or NULL */
+  hts_refusal reason; /* refused */
+} hts_break_event;
+
+/* Count ev against b. Return HTS_TRUE when ev is its count-th match. */
+HTS_CHECK_RESULT hts_boolean hts_breakpoint_hit(hts_breakpoint *b,
+                                                const hts_break_event *ev);
 
 typedef struct hts_control_request {
   hts_control_error error;
@@ -91,6 +146,9 @@ typedef struct hts_control_request {
   hts_boolean keep_resume; /* stop now and keep the cache for --continue */
   char **list;  /* add_url's URLs, or setfilters' rules as stored, or NULL */
   size_t count; /* in list */
+  LLint files, bytes, seconds; /* step's budgets, 0 when not given */
+  hts_breakpoint brk;          /* breakpoint's, or clear_breakpoint's name */
+  hts_boolean all;             /* clear_breakpoint clears every breakpoint */
 } hts_control_request;
 
 /* Parse and check line into req, which the caller frees. req->error says
@@ -303,6 +361,13 @@ void hts_control_adding(httrackp *opt, hts_boolean on, hts_boolean clamp);
    layer? -1 without --control. Crawl thread only. */
 HTS_CHECK_RESULT int hts_control_rules_below(const httrackp *opt);
 
+/* The rule of the --control layer that refuses adr fil, or NULL when none
+   decides or without --control. It is valid until the next
+   hts_control_apply(). Crawl thread only. */
+HTS_CHECK_RESULT const char *hts_control_refusing_rule(const httrackp *opt,
+                                                       const char *adr,
+                                                       const char *fil);
+
 /* Is an add from --control in progress? Crawl thread only. */
 HTS_CHECK_RESULT hts_boolean hts_control_in_add(const httrackp *opt);
 
@@ -319,6 +384,27 @@ void hts_control_start_host(httrackp *opt, const char *adr);
    in dst. */
 HTS_CHECK_RESULT hts_boolean hts_control_hosts_ok(const char *list,
                                                   hts_buf dst);
+
+/* A fetch of adr fil ended with status and mime (NULL when unknown), from the
+   network or the cache. Count it once per URL for step, and test the fetched
+   breakpoints on every call. Crawl thread only. */
+void hts_control_fetched(httrackp *opt, const char *adr, const char *fil,
+                         int status, const char *mime);
+
+/* The crawl takes the link adr fil: a probe of it or of a redirect target is
+   about to wait for a slot, or it is recorded. Test the queued breakpoints,
+   once per URL. Crawl thread only. */
+void hts_control_queued(httrackp *opt, const char *adr, const char *fil);
+
+/* The link adr fil, or the page's text when adr is NULL, was refused for why:
+   test the refused breakpoints. --events must be on, as --control makes it.
+   Crawl thread only. */
+void hts_control_refused(httrackp *opt, const char *adr, const char *fil,
+                         const char *text, hts_refusal why);
+
+/* A challenge at url, with no login, paused the crawl: say so, after the idle
+   event due if any. Crawl thread only. */
+void hts_control_challenge(httrackp *opt, const char *url);
 
 /* Close --control, free its state, and undo the --events and the pause it
    turned on. Remove the file if this run made it and never started. Safe to

@@ -33,12 +33,17 @@ Please visit our Website: http://www.httrack.com
 #include "htsselftest_int.h"
 
 #include "htscontrol.h"
+#include "htsevents.h"
 #include "htsrobots.h"
 
 /* Print req as its error reply fields, or as "ok <verb> ...". */
 static void print_request(const hts_control_request *req) {
-  static const char *const verbs[] = {"pause",  "resume",  "stop",
-                                      "status", "add_url", "setfilters"};
+  static const char *const verbs[] = {
+      "pause",      "resume", "stop",       "status",          "add_url",
+      "setfilters", "step",   "breakpoint", "clear_breakpoint"};
+  static const char *const ons[] = {"fetched", "queued", "refused"};
+  static const char *const statuses[] = {"any", "code", "class", "error"};
+  const hts_breakpoint *const b = &req->brk;
   String fields = STRING_EMPTY;
   size_t i;
 
@@ -50,9 +55,115 @@ static void print_request(const hts_control_request *req) {
            req->keep_resume ? 1 : 0, StringBuff(req->id));
     for (i = 0; i < req->count; i++)
       printf(" [%s]", req->list[i]);
+    if (req->verb == HTS_CONTROL_STEP)
+      printf(" files=" LLintP " bytes=" LLintP " seconds=" LLintP, req->files,
+             req->bytes, req->seconds);
+    if (req->verb == HTS_CONTROL_BREAKPOINT)
+      printf(" name=%s on=%s url=%s mime=%s status=%s%d reason=%s "
+             "count=" LLintP,
+             StringBuff(b->name), ons[b->on], b->url != NULL ? b->url : "-",
+             b->mime != NULL ? b->mime : "-", statuses[b->status_is], b->status,
+             b->reason != HTS_REFUSAL_NONE ? hts_refusal_name(b->reason) : "-",
+             b->count);
+    if (req->verb == HTS_CONTROL_CLEAR_BREAKPOINT)
+      printf(" name=%s all=%d",
+             StringNotEmpty(b->name) ? StringBuff(b->name) : "-",
+             req->all ? 1 : 0);
     printf("\n");
   }
   StringFree(fields);
+}
+
+/* Read the event text, "fetched STATUS MIME URL", "queued URL", "refused
+   REASON URL" or "text REASON TEXT", into ev, whose strings point into
+   copy. A MIME of "-" is none, and REASON names a refusal. */
+static hts_boolean st_break_event(const char *text, String *copy,
+                                  hts_break_event *ev, lien_adrfil *af) {
+  char *word[4];
+  int n = 0;
+  char *p;
+  const char *url;
+
+  StringCopy(*copy, text);
+  memset(ev, 0, sizeof(*ev));
+  /* the last word keeps its spaces */
+  for (p = StringBuffRW(*copy); n < 4 && p != NULL; n++) {
+    word[n] = p;
+    if ((p = strchr(p, ' ')) != NULL && n < 3)
+      *p++ = '\0';
+  }
+  if (n >= 4 && strcmp(word[0], "fetched") == 0) {
+    ev->on = HTS_BREAK_FETCHED;
+    ev->status = atoi(word[1]);
+    ev->mime = strcmp(word[2], "-") != 0 ? word[2] : NULL;
+    url = word[3];
+  } else if (n >= 2 && strcmp(word[0], "queued") == 0) {
+    ev->on = HTS_BREAK_QUEUED;
+    url = word[1];
+  } else if (n >= 3 && (strcmp(word[0], "refused") == 0 ||
+                        strcmp(word[0], "text") == 0)) {
+    int i;
+
+    ev->on = HTS_BREAK_REFUSED;
+    for (i = 0; i < HTS_REFUSAL_COUNT &&
+                strcmp(hts_refusal_name((hts_refusal) i), word[1]) != 0;
+         i++)
+      ;
+    if (i == HTS_REFUSAL_COUNT)
+      return HTS_FALSE;
+    ev->reason = (hts_refusal) i;
+    url = word[2];
+    if (word[0][0] == 't') {
+      ev->text = url;
+      return HTS_TRUE;
+    }
+  } else {
+    return HTS_FALSE;
+  }
+  if (ident_url_absolute(url, af) < 0)
+    return HTS_FALSE;
+  ev->adr = af->adr;
+  ev->fil = af->fil;
+  return HTS_TRUE;
+}
+
+/* -#test=control-break <breakpoint command> <event>...: print "miss",
+   "match" or "fire" for each event, as st_break_event reads it. */
+static int st_control_break(httrackp *opt, int argc, char **argv) {
+  hts_control_request req;
+  int ret = 0;
+  int i;
+
+  (void) opt;
+  if (argc < 1) {
+    fprintf(stderr, "control-break: takes <command> <event>...\n");
+    return 1;
+  }
+  hts_control_parse(hts_span_of(argv[0]), &req);
+  if (req.error != HTS_CONTROL_OK || req.verb != HTS_CONTROL_BREAKPOINT) {
+    print_request(&req);
+    hts_control_request_free(&req);
+    return 1;
+  }
+  for (i = 1; i < argc && ret == 0; i++) {
+    String copy = STRING_EMPTY;
+    hts_break_event ev;
+    lien_adrfil af;
+
+    if (st_break_event(argv[i], &copy, &ev, &af)) {
+      const LLint hits = req.brk.hits;
+
+      printf("%s\n", hts_breakpoint_hit(&req.brk, &ev) ? "fire"
+                     : req.brk.hits != hits            ? "match"
+                                                       : "miss");
+    } else {
+      fprintf(stderr, "control-break: bad event %s\n", argv[i]);
+      ret = 1;
+    }
+    StringFree(copy);
+  }
+  hts_control_request_free(&req);
+  return ret;
 }
 
 /* -#test=control-json <line>...: parse each line as a command. */
@@ -360,6 +471,10 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
     const char *const op = argv[i];
     const char *const arg = strchr(op, ':') != NULL ? strchr(op, ':') + 1 : "";
     const char *const file = StringBuff(o->control_file);
+    /* tick and paused print "LABEL: " first when written op@LABEL */
+    const char *const at = strchr(op, '@');
+    const int label_len = at != NULL ? (int) strlen(at + 1) : 0;
+    const char *const label_sep = at != NULL ? ": " : "";
 
     if (strncmp(op, "idle:", 5) == 0) {
       o->control_idle = atoi(arg);
@@ -402,7 +517,8 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
 
       Sleep(ST_TICK_WAIT_MS);
       hts_control_tick(o, atoi(arg), f != NULL ? atoi(f + 1) : 0);
-      printf("stop=%d\n", hts_load_acquire_int(&o->state.stop));
+      printf("%.*s%sstop=%d\n", label_len, at != NULL ? at + 1 : "", label_sep,
+             hts_load_acquire_int(&o->state.stop));
     } else if (strcmp(op, "unlink") == 0) {
       ret = UNLINK(file) == 0 ? 0 : 1;
     } else if (strncmp(op, "sleep:", 6) == 0) {
@@ -491,6 +607,55 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
       if (ret == 0)
         printf("size %ld %s refused=%d\n", atol(arg), url,
                hts_testlinksize(o, af.adr, af.fil, atol(arg)) == -1);
+    } else if (strncmp(op, "event:", 6) == 0) {
+      /* an event of the crawl, as control-break reads it */
+      String copy = STRING_EMPTY;
+      hts_break_event ev;
+      lien_adrfil af;
+
+      ret = st_break_event(arg, &copy, &ev, &af) ? 0 : 1;
+      if (ret == 0 && ev.on == HTS_BREAK_FETCHED)
+        hts_control_fetched(o, ev.adr, ev.fil, ev.status, ev.mime);
+      else if (ret == 0 && ev.on == HTS_BREAK_QUEUED)
+        hts_control_queued(o, ev.adr, ev.fil);
+      else if (ret == 0)
+        hts_control_refused(o, ev.adr, ev.fil, ev.text, ev.reason);
+      StringFree(copy);
+    } else if (strncmp(op, "challenge:", 10) == 0) {
+      hts_control_challenge(o, arg);
+    } else if (strncmp(op, "paused", 6) == 0 &&
+               (op[6] == '\0' || op[6] == '@')) {
+      printf("%.*s%spaused=%d\n", label_len, at != NULL ? at + 1 : "",
+             label_sep, o->state._hts_setpause);
+    } else if (strncmp(op, "refused-text:", 13) == 0) {
+      /* refused-text:REASON TEXT: a link the parser cannot read */
+      hts_span rest = hts_span_of(arg);
+      const hts_span reason = hts_span_take_until(&rest, " ");
+      int why;
+
+      for (why = 0;
+           why < HTS_REFUSAL_COUNT &&
+           !hts_span_eq(hts_span_of(hts_refusal_name((hts_refusal) why)),
+                        reason);
+           why++)
+        ;
+      ret = why < HTS_REFUSAL_COUNT && rest.len != 0 ? 0 : 1;
+      if (ret == 0)
+        hts_events_refused_text(o, 0, hts_span_skip(rest, 1),
+                                (hts_refusal) why);
+    } else if (strncmp(op, "refusing:", 9) == 0) {
+      lien_adrfil af;
+      const char *rule;
+
+      ret = ident_url_absolute(arg, &af) < 0 ? 1 : 0;
+      if (ret == 0) {
+        rule = hts_control_refusing_rule(o, af.adr, af.fil);
+        printf("refusing %s %s\n", arg, rule != NULL ? rule : "-");
+      }
+    } else if (strcmp(op, "unpause") == 0) {
+      hts_setpause(o, 0); /* as a front end does */
+    } else if (strcmp(op, "stop") == 0) {
+      hts_store_release_int(&o->state.stop, 1);
     } else if (strcmp(op, "apply") == 0) {
       /* no link is queued past ptr, so no backing pool is needed */
       hts_control_apply(o, NULL, o->lien_tot - 1, st_add, o);
@@ -568,6 +733,8 @@ const struct selftest_entry selftests_control[] = {
      st_control_channel},
     {"control-hosts", "<list>...", "check each --control-hosts value",
      st_control_hosts},
+    {"control-break", "<command> <event>...",
+     "test events against one --control breakpoint", st_control_break},
     {"control-siphash", "",
      "print SipHash-2-4 reference vectors and whether two readers draw two "
      "keys",

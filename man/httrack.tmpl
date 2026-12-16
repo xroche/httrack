@@ -262,6 +262,12 @@ HTTrack fetches that robots.txt and answers
 so send the URL again.
 A robots.txt that fails or redirects leaves the URL pending.
 A resume read together with earlier commands takes effect before they apply.
+A step lets the crawl fetch a number of files or bytes, or run for some
+seconds, and then pauses it. A breakpoint pauses the crawl when a fetched,
+queued or refused link matches it. Each of these pauses writes a paused line,
+and then an idle line once no transfer is left. The time of a pause still
+counts against
+.IR \-E .
 The commands and replies are described in
 .IR output.html .
 .TP
