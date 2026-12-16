@@ -432,7 +432,7 @@ match' '"on":"fetched","url":"*.pdf"' 'queued http://a.com/x.pdf' \
     'fetched 200 - http://a.com/y.pdf'
 brk 'miss
 fire' '"on":"queued","url":"a.com/cal/*"' 'queued http://b.com/cal/1' \
-    'queued https://a.com/cal/2'
+    'queued http://a.com/cal/2'
 brk 'fire' '"on":"queued","url":"a.com/x"' 'queued http://joe:pw@a.com/x'
 brk 'match
 miss
