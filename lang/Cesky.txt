@@ -1034,8 +1034,8 @@ Also write a sorted CDXJ index listing every record in the WARC archive, for rep
 Zapsat také seřazený index CDXJ se všemi záznamy archivu WARC, pro nástroje pro přehrávání.
 Package the crawl as a WACZ file
 Zabalit procházení do souboru WACZ
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Sloučit archiv WARC, jeho index CDXJ a stažené stránky do jednoho souboru WACZ; zapíná i archiv WARC a index CDXJ.
+Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file. It needs the WARC archive and always writes the CDXJ index.
+Sloučit archiv WARC, jeho index CDXJ a stažené stránky do jednoho souboru WACZ. Vyžaduje archiv WARC a vždy zapíše index CDXJ.
 WARC segment size limit:
 Největší velikost segmentu WARC:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.

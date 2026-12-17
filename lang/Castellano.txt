@@ -1034,8 +1034,8 @@ Also write a sorted CDXJ index listing every record in the WARC archive, for rep
 Escribir también un índice CDXJ ordenado con todos los registros del archivo WARC, para las herramientas de reproducción.
 Package the crawl as a WACZ file
 Empaquetar el volcado en un fichero WACZ
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Agrupar el archivo WARC, su índice CDXJ y las páginas volcadas en un único fichero WACZ; implica el archivo WARC y el índice CDXJ.
+Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file. It needs the WARC archive and always writes the CDXJ index.
+Agrupar el archivo WARC, su índice CDXJ y las páginas volcadas en un único fichero WACZ. Requiere el archivo WARC y siempre escribe el índice CDXJ.
 WARC segment size limit:
 Tamaño máximo de segmento WARC:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
