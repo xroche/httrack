@@ -1034,8 +1034,8 @@ Also write a sorted CDXJ index listing every record in the WARC archive, for rep
 Εγγραφή και ταξινομημένου ευρετηρίου CDXJ με όλες τις εγγραφές του αρχείου WARC, για εργαλεία αναπαραγωγής.
 Package the crawl as a WACZ file
 Συσκευασία της ανίχνευσης σε αρχείο WACZ
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Συγκέντρωση του αρχείου WARC, του ευρετηρίου CDXJ και των σελίδων του αντιγράφου σε ένα αρχείο WACZ. Ενεργοποιεί και το αρχείο WARC και το ευρετήριο CDXJ.
+Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file. It needs the WARC archive and always writes the CDXJ index.
+Συγκέντρωση του αρχείου WARC, του ευρετηρίου CDXJ και των σελίδων του αντιγράφου σε ένα αρχείο WACZ. Απαιτεί το αρχείο WARC και γράφει πάντα το ευρετήριο CDXJ.
 WARC segment size limit:
 Μέγιστο μέγεθος τμήματος WARC:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.

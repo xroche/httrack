@@ -31,7 +31,8 @@ crawl() {
     dir="$tmpdir/crawl$n"
     mkdir "$dir"
     local_crawl --log "$tmpdir/log$n" -O "$dir" --quiet --robots=0 \
-        --timeout=30 --retries=0 -%F '' "$BASEURL/fetchmeta/index.html" "$@" ||
+        --timeout=30 --retries=0 -%F '' --disable-security-limits -%c0 \
+        "$BASEURL/fetchmeta/index.html" "$@" ||
         fail "crawl $n failed: $(cat "$tmpdir/log$n")"
     root="$dir/127.0.0.1_$SRV_PORT/fetchmeta"
 }

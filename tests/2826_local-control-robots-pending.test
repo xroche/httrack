@@ -65,6 +65,12 @@ add_until() {
         "$CONTROL_APPLIED" "${id} once robots.txt is read"
 }
 
+# drop_slow [RULE]: once checked, drop the queued slow pages so the crawl ends
+# sooner. RULE keeps the rule an earlier setfilters set, which this one replaces.
+drop_slow() {
+    control_send "$ctl" "{\"v\":1,\"id\":\"d\",\"cmd\":\"setfilters\",\"rules\":[${1:+$1,}\"-*/statperiod/*\"]}"
+}
+
 # finish: let the crawl end, and check its exit status.
 finish() {
     local rc=0
@@ -96,6 +102,7 @@ assert_match 'sitemap.xml","status":"robots_pending"\},\{"url":"[^"]*/new.html",
     "$CONTROL_APPLIED" "add before robots.txt"
 add_until b "$urls" robots
 assert_match 'new.html","status":"added"' "$CONTROL_APPLIED" "allowed add"
+drop_slow
 finish
 test "$(requested sitemap.xml)" = 0 || fail "a disallowed add was fetched"
 test "$(requested new.html)" = 1 || fail "the allowed add was not fetched"
@@ -123,6 +130,7 @@ assert_match 'sitemap.xml","status":"robots_pending"\},\{"url":"[^"]*p0.html","s
     "$CONTROL_APPLIED" "add on a second host"
 control_send "$ctl" '{"v":1,"id":"r2","cmd":"resume"}'
 add_until b "$urls" robots
+drop_slow
 finish
 test "$(requested robots.txt)" = 2 || fail "localhost's robots.txt was not requested"
 test "$(requested sitemap.xml)" = 0 || fail "a disallowed add was fetched"
@@ -138,6 +146,7 @@ control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
 control_await_applied '"a"'
 assert_match 'new.html","status":"robots_pending"' "$CONTROL_APPLIED" "add before a 404"
 add_until b "\"${BASEURL}/new.html\"" added
+drop_slow
 finish
 test "$(requested new.html)" = 1 || fail "the add after a 404 robots.txt was not fetched"
 
@@ -161,6 +170,7 @@ for src in tolocalmap tolocalmap2; do
     assert_match "${src}\",\"status\":\"robots(_pending)?\"" "$CONTROL_APPLIED" \
         "${src}: add before robots.txt"
     add_until b "$urls" robots
+    drop_slow '"+*"'
     finish
     test "$(requested "hops/${src}")" = 1 || fail "${src} was not requested once"
     test "$(requested robots.txt)" = 2 || fail "${src}: localhost's robots.txt was not requested"
@@ -180,6 +190,7 @@ wait_until_still_running 'test "$(requested p.html)" = 1' \
 control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"http://localhost:${SRV_PORT}/new.html\"]}"
 control_await_applied '"a"'
 assert_match 'new.html","status":"envelope"' "$CONTROL_APPLIED" "add off the envelope"
+drop_slow
 finish
 test "$(requested robots.txt)" = 1 || fail "robots.txt requests: $(<"$SRV_LOG")"
 
@@ -200,6 +211,7 @@ for mode in robots503 robots302 robotshang; do
     control_send "$ctl" "{\"v\":1,\"id\":\"b\",\"cmd\":\"add_url\",\"urls\":[${urls}]}"
     control_await_applied '"b"'
     assert_match 'new.html","status":"robots_pending"' "$CONTROL_APPLIED" "${mode}: add after robots.txt"
+    drop_slow
     finish
     test "$(requested new.html)" = 0 || fail "${mode}: the add was fetched"
 done
@@ -233,6 +245,7 @@ wait_until_still_running "grep -q '\"GET /robots.txt ' '$b_log'" \
 control_send "$ctl" "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"http://127.0.0.1:${b_port}/new.html\"]}"
 control_await_applied '"a"'
 assert_match 'new.html","status":"added"' "$CONTROL_APPLIED" "add after the parser read robots.txt"
+drop_slow '"+*"'
 finish
 
 ok "add_url waits for robots.txt, and is then judged by it"

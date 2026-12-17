@@ -316,7 +316,7 @@ elif test -n "$outdir_intl"; then
 fi
 # Localhost is fast; disable the rate/bandwidth safety limits but keep the
 # engine cap so a hang cannot wedge the suite.
-declare -a moreargs=(--quiet "--max-time=$CRAWL_MAX_TIME" --timeout=30 --disable-security-limits --robots=0)
+declare -a moreargs=(--quiet "--max-time=$CRAWL_MAX_TIME" --timeout=30 --disable-security-limits -%c0 -A0 --robots=0)
 console="${tmpdir}/console"
 
 # run_pass CONSOLE LABEL ARGS... is backgrounded here, because local_crawl

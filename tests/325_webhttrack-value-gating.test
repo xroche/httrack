@@ -80,8 +80,8 @@ for gate, gateflag, field, value, flag, key in CASES:
         if "\n%s=%s\n" % (key, value) not in ini:
             sys.exit("%s=%r: the profile lost %s\n%s" % (gate, state, key, ini))
 
-# --warc-cdx indexes an archive it cannot name, so the Warc box gates it.
-for box, flag, key in (("warccdx", "--warc-cdx", "WarcCdx"),):
+# The Warc box gates --warc-cdx and --wacz, as WinHTTrack does.
+for box, flag, key in (("warccdx", "--warc-cdx", "WarcCdx"), ("wacz", "--wacz", "Wacz")):
     for warc in ("on", ""):
         got = step4([("sid", sid), ("warc", warc), (box, "on")])
         lines = set(l.strip() for l in got["command"].split("\n"))
@@ -92,18 +92,6 @@ for box, flag, key in (("warccdx", "--warc-cdx", "WarcCdx"),):
         ini = got["winprofile"].replace("\r\n", "\n")
         if "\n%s=1\n" % key not in ini:
             sys.exit("warc=%r: the profile lost %s\n%s" % (warc, key, ini))
-
-# The Wacz box gates --wacz, and the Warc box does not.
-for warc, wacz in (("on", "on"), ("", "on"), ("", "")):
-    got = step4([("sid", sid), ("warc", warc), ("wacz", wacz)])
-    lines = set(l.strip() for l in got["command"].split("\n"))
-    if ("--wacz" in lines) != (wacz == "on"):
-        sys.exit("warc=%r wacz=%r: --wacz is %sin the command line\n%s"
-                 % (warc, wacz, "" if "--wacz" in lines else "not ",
-                    got["command"]))
-    ini = got["winprofile"].replace("\r\n", "\n")
-    if "\nWacz=%s\n" % ("1" if wacz else "0") not in ini:
-        sys.exit("warc=%r wacz=%r: the profile lost Wacz\n%s" % (warc, wacz, ini))
 
 # A request can write any session variable, so the derived one is rebuilt on
 # every render rather than trusted.
