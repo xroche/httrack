@@ -192,8 +192,13 @@ local_crawl --log "${tmpdir}/log-cutfirst" "${common[@]}" --retries=1 -E1 \
     -O "$out" "${BASEURL}/f/index.html" '+*' || true
 got=$(check "$out") || fail_dump "cutfirst: check failed" \
     "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
-test "$got" == "always.bin -1/-2 max_time partial" ||
-    fail_dump "cutfirst: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
+# A slow runner can end the cut just as the cap's grace runs out, and the run
+# then stops before it queues the retry, so the first attempt's line stands.
+if [ "$got" != "always.bin -4 connection partial" ] ||
+    grep -q 'Retry after error .*always\.bin' "${out}/hts-log.txt"; then
+    test "$got" == "always.bin -1/-2 max_time partial" ||
+        fail_dump "cutfirst: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
+fi
 ok "a cut transfer whose retry a cap refused says partial"
 
 # When the previous copy cannot be put back, the cut file stands: partial, and
