@@ -989,7 +989,7 @@ static void wp_args(wp_ctx *c) {
   wp_headers(c);
   wp_proxy(c);
   wp_engine(c);
-  /* any path, as WinHTTrack: the crawl writes the jar back there */
+  /* The crawl saves the jar back here, as in WinHTTrack. */
   wp_text_trimmed(c, "CookiesFile", &v);
   wp_pair(c, "--cookies-file", StringBuff(v), HTS_CDLMAXSIZE);
   wp_text(c, "PauseFiles", &v);

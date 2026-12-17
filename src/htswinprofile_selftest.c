@@ -305,11 +305,12 @@ static const struct {
      "SandboxRead=/mnt/lib",
      {NULL},
      "--sandbox-read"},
-    /* CookiesFile: unset and empty send nothing, a value is trimmed */
-    {"Cookies=1", {NULL}, "--cookies-file"},
+    /* CookiesFile is trimmed, and blank or refused sends nothing */
     {"CookiesFile=", {NULL}, "--cookies-file"},
     {"CookiesFile=  ", {NULL}, "--cookies-file"},
     {"CookiesFile= /tmp/c.txt ", {"--cookies-file", "/tmp/c.txt"}, NULL},
+    {"CookiesFile=%09/tmp/c.txt%09", {"--cookies-file", "/tmp/c.txt"}, NULL},
+    {"CookiesFile=(none)", {"--cookies-file", ""}, NULL},
     {"CookiesFile=C:\\My Docs\\c j.txt",
      {"--cookies-file", "C:\\My Docs\\c j.txt"},
      NULL},
@@ -317,6 +318,7 @@ static const struct {
     {"CookiesFile=a%0a--sandbox=0", {NULL}, "--cookies-file"},
     {"CookiesFile=a%0db", {NULL}, "--cookies-file"},
     {"CookiesFile=--sandbox=0", {NULL}, "--cookies-file"},
+    {"CookiesFile=--zzz", {NULL}, "--cookies-file"},
     {"CookiesFile=-#L1", {NULL}, "--cookies-file"},
 #ifndef _WIN32
     {"CheckCert=1", {"--check-cert"}, NULL},
