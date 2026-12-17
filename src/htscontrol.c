@@ -1938,7 +1938,7 @@ static void control_add_start_addrs(httrackp *opt, hts_control *st,
     const hts_span raw = hts_addr_raw(&dns.addr[i]);
     control_addr e;
 
-    if (raw.len == 0 || !hts_addr_is_local(raw))
+    if (!hts_addr_is_local(raw))
       continue;
     memcpy(e.raw, raw.p, raw.len);
     e.len = raw.len;

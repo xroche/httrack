@@ -641,7 +641,8 @@ const char *hts_dns_strerror(const hts_dns_result *res);
    htsblk.msg. */
 #define HTS_DNS_FAIL_PREFIX "Unable to get server's address: "
 #define HTS_DNS_BIND_PREFIX "Unable to bind the local address: "
-/* The message beside STATUSCODE_ADDR_REFUSED, for people: never test it. */
+/* People read this message beside STATUSCODE_ADDR_REFUSED, and code must
+   never test it. */
 #define HTS_ADDR_REFUSED_MSG "Refused: the server's address is private"
 
 /* The IP address of a, in network order: 4 bytes for IPv4 and for an

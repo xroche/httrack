@@ -261,7 +261,8 @@ HTTrack fetches that robots.txt and answers
 .IR robots_pending ,
 so send the URL again.
 A robots.txt that fails or redirects leaves the URL pending.
-HTTrack does not connect to a private, loopback or link-local address unless
+HTTrack does not connect to a local address (private, loopback, link-local,
+multicast, reserved, or an IPv6 form of one) unless
 a start URL resolved to it, and reports such a link as
 .IR private_address .
 A connection to a proxy is not checked.

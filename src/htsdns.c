@@ -904,7 +904,7 @@ static hts_boolean addr_in(hts_span raw, const addr_net *nets, size_t n) {
 
 /* The IPv4 address an IPv6 one carries, or an empty span. */
 static hts_span addr_embedded_v4(hts_span raw) {
-  /* the IPv4 address sits in the last 4 bytes, but for 6to4 */
+  /* the IPv4 address sits in the last 4 bytes, except in 6to4 */
   static const addr_net last4[] = {
       {{0}, 96},                                         /* IPv4-compatible */
       {{0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff}, 96},        /* IPv4-translated */

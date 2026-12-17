@@ -3644,7 +3644,8 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
                          "ftp:// is not supported over a SOCKS proxy");
           return 0;
         }
-        if (hts_connects_direct(opt, back[p].url_adr)) { // direct, in a thread
+        // a worker thread connects directly
+        if (hts_connects_direct(opt, back[p].url_adr)) {
           FTPDownloadStruct *str = calloct(1, sizeof(FTPDownloadStruct));
           if (str == NULL) {
             back_slot_fail(opt, sback, p, STATUSCODE_CONNERROR,
