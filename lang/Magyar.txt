@@ -731,9 +731,9 @@ Kilépés
 Load default options
 Alapértelmezett opciók betöltése
 Save default options
-Alapértelmezett opciók visszaállítása
+Alapértelmezett opciók mentése
 Reset to default options
-Alaértelmezett opciók visszaállítása
+Alapértelmezett opciók visszaállítása
 Load options...
 Opciók betöltése...
 Save options as...
