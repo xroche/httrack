@@ -39,8 +39,8 @@ glued 'glued-int: 13230 compared, 10668 signed or spaced now unread, 560 too lar
 
 selftest_run_queued
 
-# The same options on a real command line. Port 1 refuses at once, so each run
-# ends before any transfer.
+# The same options on a real command line. Port 0 is refused before any
+# connect, so each run ends before any transfer.
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_glued.XXXXXX")
 cleanup_push rm -rf "$tmp"
 n=0
@@ -49,7 +49,7 @@ run() { # run WANT_RC OPTION...: the output of one run, its exit status checked
     local want_rc=$1 rc=0 out
     shift
     n=$((n + 1))
-    out=$(httrack -q -O "$tmp/$n" 'http://127.0.0.1:1/' "$@" 2>&1) || rc=$?
+    out=$(httrack -q -O "$tmp/$n" 'http://127.0.0.1:0/' "$@" 2>&1) || rc=$?
     test "$rc" -eq "$want_rc" || fail "httrack $* exited $rc, not $want_rc: $out"
     printf '%s\n' "$out"
 }
