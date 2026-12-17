@@ -989,8 +989,9 @@ static void wp_args(wp_ctx *c) {
   wp_headers(c);
   wp_proxy(c);
   wp_engine(c);
-  /* Read only so the table check counts the row. */
-  wp_text(c, "CookiesFile", &v);
+  /* any path, as WinHTTrack: the crawl writes the jar back there */
+  wp_text_trimmed(c, "CookiesFile", &v);
+  wp_pair(c, "--cookies-file", StringBuff(v), HTS_CDLMAXSIZE);
   wp_text(c, "PauseFiles", &v);
   if (StringLength(v) != 0)
     wp_checked(c, "--pause", StringBuff(v));
@@ -1020,6 +1021,7 @@ static const char *const wp_valued[] = {"-N",
                                         "--accept",
                                         "-%X",
                                         "-P",
+                                        "--cookies-file",
                                         "--pause",
                                         "--max-retry-after",
                                         "--strip-query",
