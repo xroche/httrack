@@ -27,7 +27,7 @@ ctl="${tmpdir}/ctl.jsonl"
 out="${tmpdir}/out"
 # -%N1 queues the known .html links at once, without a type probe each.
 control_start "$out" "$ctl" -c1 -%N1 --max-time="$CRAWL_MAX_TIME" \
-    "${BASEURL}/latency/index.html"
+    --stats-patterns "${BASEURL}/latency/index.html"
 control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
 # shellcheck disable=SC2016 # $gets is evaluated at each poll
 wait_until_still_running 'test "$(gets)" -ge 4' "the crawl never resumed" \
@@ -64,4 +64,8 @@ for i in 0 9 20 23; do
     test -s "${out}/127.0.0.1_${SRV_PORT}/latency/p${i}.html" ||
         fail "p${i}.html missing"
 done
+# --stats-patterns counts the dropped pages as neither fetched nor queued.
+log="${out}/hts-log.txt"
+grep -Eq 'latency/p20\.html: 1 URL .* 1 fetched' "$log" || fail_dump "no p20 row" "$log"
+! grep -Eq 'latency/p1[0-9]\.html:' "$log" || fail_dump "a dropped page counted" "$log"
 ok "setfilters dropped the ten queued pages it refuses, and none was fetched"

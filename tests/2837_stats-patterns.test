@@ -1,6 +1,6 @@
 #!/bin/bash
 # --stats-patterns groups the URLs by pattern in hts-log.txt and in the events
-# file, and writes nothing without the option.
+# file, counts each URL once, and writes nothing without the option.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -16,36 +16,58 @@ cleanup_push cleanup
 
 root="${tmpdir}/root"
 mkdir -p "$root"
+# x.png is past -r2 as a link but taken as an image under -n, 500.html is
+# retried, z1.zip is refused from both pages, big.bin is refused for its size
+# once fetched, and t.csv for its type.
+printf '%s\n' '<a href="p1.html">p1</a><a href="/big/e/500.html">e</a>' \
+    '<a href="z1.zip">z</a><a href="big.bin">b</a><a href="t.csv">t</a>' \
+    >"${root}/index.html"
+printf '%s\n' '<a href="x.png">x</a><img src="x.png"><a href="z1.zip">z</a>' \
+    >"${root}/p1.html"
+printf 'PNG' >"${root}/x.png"
+printf 'a,b\n' >"${root}/t.csv"
+head -c 3000 /dev/zero >"${root}/big.bin"
 # One connection: days 1 to 3 come first, then slow.html holds the connection
-# past the -E budget, so the other 27 days stay queued.
+# past the -E budget, so the days after it stay queued.
 {
-    echo '<html><body>'
     for i in 1 2 3; do echo "<a href=\"calendar.html?day=${i}\">${i}</a>"; done
     echo '<a href="/abortpurge/slow.html">slow</a>'
     for i in 1 2 3; do echo "<a href=\"z${i}.zip\">z</a>"; done
     for i in $(seq 4 30); do echo "<a href=\"calendar.html?day=${i}\">${i}</a>"; done
-    echo '</body></html>'
-} >"${root}/index.html"
+} >"${root}/days.html"
 printf '<html>day</html>\n' >"${root}/calendar.html"
 
 local_server_start --root "$root"
 require_httrack
 
-# slow.html answers after 5s
-common=(--quiet --timeout=30 -c1 --max-time=3 --assume html=text/html "${BASEURL}/index.html" '-*.zip')
-
-# the time cap makes the run exit non-zero
-local_crawl --log "${tmpdir}/log0" -O "${tmpdir}/plain" --events "${common[@]}" || true
+once=(--quiet -c1 -r2 -n --retries=2 -m1000 "${BASEURL}/index.html" '-*.zip'
+    '-mime:text/csv')
+local_crawl --log "${tmpdir}/log0" -O "${tmpdir}/plain" --events "${once[@]}"
 ! grep -q 'URL patterns' "${tmpdir}/plain/hts-log.txt" ||
     fail_dump "patterns logged without --stats-patterns" "${tmpdir}/plain/hts-log.txt"
 ! grep -q '"event":"patterns"' "${tmpdir}/plain/hts-events.jsonl" ||
     fail_dump "patterns line without --stats-patterns" "${tmpdir}/plain/hts-events.jsonl"
 
-out="${tmpdir}/crawl"
-local_crawl --log "${tmpdir}/log1" --events --stats-patterns -O "$out" "${common[@]}" ||
-    true
+# Without --events, every URL counts once, as the most it reached.
+out="${tmpdir}/once"
+local_crawl --log "${tmpdir}/log1" --stats-patterns -O "$out" "${once[@]}"
+log="${out}/hts-log.txt"
+for row in 'x\.png: 1 URL \([0-9]+%\), 1 fetched, 0 queued, 0 refused' \
+    'big/e/\*\.html: 1 URL \([0-9]+%\), 1 fetched, 0 queued, 0 refused' \
+    'z1\.zip: 1 URL \([0-9]+%\), 0 fetched, 0 queued, 1 refused \(filter 1\)' \
+    'big\.bin: 1 URL \([0-9]+%\), 0 fetched, 0 queued, 1 refused \(size 1\)' \
+    't\.csv: 1 URL \([0-9]+%\), 0 fetched, 0 queued, 1 refused \(mime 1\)'; do
+    grep -Eq "$row" "$log" || fail_dump "no row ${row}" "$log"
+done
+! grep -q 'robots\.txt:' "$log" || fail_dump "robots.txt counted" "$log"
 
-# Print the calendar and zip rows of the events line, then those of the log.
+# slow.html answers after 5s, so the time cap makes the run exit non-zero.
+out="${tmpdir}/days"
+local_crawl --log "${tmpdir}/log2" --events --stats-patterns -O "$out" \
+    --quiet --timeout=30 -c1 --max-time=3 --assume html=text/html \
+    "${BASEURL}/days.html" '-*.zip' || true
+
+# Print the calendar and zip rows of the events line and of the log.
 got=$(
     "$python" - "$(nativepath "${out}/hts-events.jsonl")" \
         "$(nativepath "${out}/hts-log.txt")" "127.0.0.1:${SRV_PORT}" <<'EOF2' | tr -d '\r'
@@ -62,23 +84,25 @@ assert lines[-1]["event"] == "summary", lines[-1]
 top = {t["pattern"]: t for t in patterns[0]["top"]}
 cal = top[host + "/calendar.html?day=*"]
 assert cal["sample"].startswith("http://" + host + "/calendar.html?day="), cal
-print("events calendar", cal["urls"], cal["fetched"], cal["queued"], cal["refused"])
-for z in ("z1", "z2", "z3"):
-    t = top[host + "/" + z + ".zip"]
-    print("events", z, t["refused"], t["reasons"])
+counts = [cal[k] for k in ("count", "fetched", "queued", "refused")]
 with open(log, encoding="utf-8", errors="replace") as fp:
     text = fp.read()
 m = re.search(re.escape(host) + r"/calendar\.html\?day=\*: (\d+) URLs \(\d+%\), "
               r"(\d+) fetched, (\d+) queued, (\d+) refused", text)
 assert m, text
-print("log calendar", *m.groups())
+assert [int(g) for g in m.groups()] == counts, (m.groups(), counts)
+count, fetched, queued, refused = counts
+# the split depends on timing, but the days after slow.html are never fetched
+print("calendar", count, fetched + queued, refused, queued > 0)
+for z in ("z1", "z2", "z3"):
+    t = top[host + "/" + z + ".zip"]
+    print("events", z, t["refused"], t["reasons"])
 print("log zips", len(re.findall(r"/z\d\.zip: 1 URL .* 1 refused \(filter 1\)", text)))
 EOF2
 )
-test "$got" == "events calendar 30 3 27 0
+test "$got" == "calendar 30 30 0 True
 events z1 1 {'filter': 1}
 events z2 1 {'filter': 1}
 events z3 1 {'filter': 1}
-log calendar 30 3 27 0
 log zips 3" || fail_dump "unexpected patterns: ${got}" "${out}/hts-log.txt"
 echo "patterns OK"

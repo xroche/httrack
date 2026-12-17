@@ -43,47 +43,46 @@ Please visit our Website: http://www.httrack.com
 extern "C" {
 #endif
 
-/* Past this many distinct patterns, new ones are only counted. */
-#define HTS_PATTERNS_MAX 1000
-
-/* The report lists this many patterns, the most URLs first. */
-#define HTS_PATTERNS_TOP 25
-
-/* What happened to a counted URL. */
+/* What happened to a counted URL. A URL counts once, as the last kind it
+   reached in this order. */
 typedef enum hts_pattern_kind {
-  HTS_PATTERN_FETCHED = 0, /* an answer came back, error or not */
-  HTS_PATTERN_QUEUED,      /* taken, but not fetched when the crawl ended */
-  HTS_PATTERN_REFUSED      /* refused, for a hts_refusal reason */
+  HTS_PATTERN_REFUSED = 0, /* a link to it was refused, for a hts_refusal */
+  HTS_PATTERN_QUEUED,      /* it was taken, but not fetched when the crawl
+                              ended */
+  HTS_PATTERN_FETCHED,     /* an answer came back, error or not */
+  HTS_PATTERN_DROPPED      /* its fetch refused it, for a hts_refusal */
 } hts_pattern_kind;
 
-/* The patterns of the URLs counted so far. */
+/* hts_patterns holds the patterns of the URLs counted so far. */
 typedef struct hts_patterns hts_patterns;
 
-/* A new, empty set that holds at most `max_patterns` patterns. */
+/* Return a new, empty set that holds at most `max_patterns` patterns, or NULL
+   when memory runs out. */
 HTS_CHECK_RESULT hts_patterns *hts_patterns_new(size_t max_patterns);
 
 /* Free `*p` and set it to NULL. Safe on NULL. */
 void hts_patterns_free(hts_patterns **p);
 
 /* Count the URL `adr` `fil` (a stored address and path) as `kind`, with `why`
-   for a refusal. The caller counts each URL once per kind. */
+   for a refusal. The counts are best effort: memory running out loses some. */
 void hts_patterns_add(hts_patterns *p, const char *adr, const char *fil,
                       hts_pattern_kind kind, hts_refusal why);
 
 /* Replace `text` with the report of the `top` largest patterns, one line per
-   '\n', for the log. */
+   '\n', for the log. A share of the URLs is a percentage rounded down. */
 void hts_patterns_table(hts_patterns *p, size_t top, String *text);
 
 /* Append the JSON fields of that report to `fields`, each after a ','. */
 void hts_patterns_json(hts_patterns *p, size_t top, String *fields);
 
-/* Count the link `index` as fetched once, unless `cut` says its transfer
-   was stopped or cancelled. Does nothing without --stats-patterns. Crawl
-   thread only. */
-void hts_patterns_fetched(httrackp *opt, int index, hts_boolean cut);
+/* Count the link `index` as fetched, or as refused when its fetch ended in
+   the refusal `status`. A transfer `cut` short is left to the queued count.
+   Does nothing without --stats-patterns. Crawl thread only. */
+void hts_patterns_fetched(httrackp *opt, int index, int status,
+                          hts_boolean cut);
 
-/* Count the refusal of `adr` `fil` once per URL. Does nothing without
-   --stats-patterns. Crawl thread only. */
+/* Count the refusal of `adr` `fil`. Does nothing without --stats-patterns.
+   Crawl thread only. */
 void hts_patterns_refused(httrackp *opt, const char *adr, const char *fil,
                           hts_refusal why);
 

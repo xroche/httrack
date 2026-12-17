@@ -35,7 +35,8 @@ Please visit our Website: http://www.httrack.com
 #include "htspatterns.h"
 
 /* Count each <kind>:<host>/<path> of argv in a new set of `cap` patterns:
-   f fetched, q queued, r<N> refused for reason N. NULL on a bad argument. */
+   f fetched, q queued, r<N> refused for reason N, d<N> dropped at its fetch
+   for reason N. Return NULL on a bad argument. */
 static hts_patterns *st_patterns_fill(int argc, char **argv) {
   hts_patterns *p;
   int i;
@@ -51,15 +52,15 @@ static hts_patterns *st_patterns_fill(int argc, char **argv) {
     char adr[HTS_URLMAXSIZE];
     hts_pattern_kind kind;
 
-    if (slash == NULL ||
-        (argv[i][0] != 'f' && argv[i][0] != 'q' && argv[i][0] != 'r')) {
+    if (slash == NULL || strchr("fqrd", argv[i][0]) == NULL) {
       fprintf(stderr, "patterns: bad item %s\n", argv[i]);
       hts_patterns_free(&p);
       return NULL;
     }
     kind = argv[i][0] == 'f'   ? HTS_PATTERN_FETCHED
            : argv[i][0] == 'q' ? HTS_PATTERN_QUEUED
-                               : HTS_PATTERN_REFUSED;
+           : argv[i][0] == 'r' ? HTS_PATTERN_REFUSED
+                               : HTS_PATTERN_DROPPED;
     if (!hts_buf_put_span(HTS_BUF(adr), hts_span_between(colon + 1, slash))) {
       hts_patterns_free(&p);
       return NULL;
@@ -100,7 +101,8 @@ static int st_patterns_json(httrackp *opt, int argc, char **argv) {
 
 const struct selftest_entry selftests_patterns[] = {
     {"patterns", "<cap> <top> [<kind>:<url>]...",
-     "--stats-patterns table for URLs (kind f, q, or r<reason>)", st_patterns},
+     "--stats-patterns table for URLs (kind f, q, r<reason> or d<reason>)",
+     st_patterns},
     {"patterns-json", "<cap> <top> [<kind>:<url>]...",
      "--stats-patterns JSON fields for URLs", st_patterns_json},
     {NULL, NULL, NULL, NULL},

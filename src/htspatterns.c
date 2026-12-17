@@ -33,18 +33,23 @@ Please visit our Website: http://www.httrack.com
 #include "htspatterns.h"
 
 #include "htsarrays.h"
+#include "htsbuf.h"
 #include "htscharset.h"
 #include "htscore.h"
 #include "htsctype.h"
-#include "htshash.h"
 #include "htslib.h"
 #include "htssafe.h"
 #include "coucal/coucal.h"
 
+#include <inttypes.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+/* The patterns a crawl keeps, and how many the report lists. */
+#define PATTERNS_MAX 1000
+#define PATTERNS_TOP 25
 
 /* A position holding this many distinct values under one prefix is a listing
    (tags, names, slugs) rather than a few fixed sections, so it folds to "*". */
@@ -53,20 +58,21 @@ Please visit our Website: http://www.httrack.com
 /* Positions tracked for folding. A new one past this never folds. */
 #define PATTERNS_MAX_POSITIONS 4096
 
-/* Refused URLs remembered so each counts once. Past this, a repeat counts. */
-#define PATTERNS_MAX_REFUSED 50000
+/* URLs remembered per pattern of the cap. Past this, a URL counts each time
+   it is seen. */
+#define PATTERNS_URLS_PER_PATTERN 1000
 
-/* The URLs counted under one pattern. */
+/* The URLs counted under one stored pattern. */
 typedef struct pattern_tally {
   LLint fetched;
   LLint queued;
   LLint refused[HTS_REFUSAL_COUNT];
-  char *sample; /* the first URL counted, no login, or NULL */
+  char *sample; /* the first URL counted here, password masked, or NULL */
 } pattern_tally;
 
 /* The distinct values seen at one position, by hash. */
 typedef struct pattern_position {
-  uint32_t seen[PATTERNS_FOLD];
+  coucal_hashkey seen[PATTERNS_FOLD];
   size_t nseen; /* PATTERNS_FOLD once folded */
 } pattern_position;
 
@@ -75,6 +81,7 @@ struct hts_patterns {
   TypedArray(pattern_tally) tallies;
   coucal positions; /* position key -> its slot in folds */
   TypedArray(pattern_position) folds;
+  coucal urls; /* URL hash -> its record, as url_record() packs it */
   size_t max_patterns;
   LLint over_cap; /* URLs whose pattern came past the cap */
 };
@@ -88,6 +95,8 @@ hts_patterns *hts_patterns_new(size_t max_patterns) {
   coucal_set_name(p->slots, "patterns");
   p->positions = coucal_new(0);
   coucal_set_name(p->positions, "pattern_positions");
+  p->urls = coucal_new(0);
+  coucal_set_name(p->urls, "pattern_urls");
   p->max_patterns = max_patterns;
   return p;
 }
@@ -101,6 +110,7 @@ void hts_patterns_free(hts_patterns **p) {
     freet(TypedArrayAt((*p)->tallies, i).sample);
   coucal_delete(&(*p)->slots);
   coucal_delete(&(*p)->positions);
+  coucal_delete(&(*p)->urls);
   TypedArrayFree((*p)->tallies);
   TypedArrayFree((*p)->folds);
   freet(*p);
@@ -115,10 +125,44 @@ static LLint tally_total(const pattern_tally *t) {
   return total;
 }
 
+/* Add `delta` to the count of `kind` in `t`. */
+static void tally_count(pattern_tally *t, hts_pattern_kind kind,
+                        hts_refusal why, LLint delta) {
+  switch (kind) {
+  case HTS_PATTERN_FETCHED:
+    t->fetched += delta;
+    break;
+  case HTS_PATTERN_QUEUED:
+    t->queued += delta;
+    break;
+  case HTS_PATTERN_REFUSED:
+  case HTS_PATTERN_DROPPED:
+    t->refused[why] += delta;
+    break;
+  }
+}
+
+/* Return `s` hashed into `seed`. */
+static uint64_t hash_mix(uint64_t seed, hts_span s) {
+  const coucal_hashkeys k = coucal_hash_data(s.p, s.len);
+
+  return (seed * UINT64_C(0x100000001b3)) ^ ((uint64_t) k.hash1 << 32) ^
+         (uint64_t) k.hash2;
+}
+
+/* Replace `key` with `h` in hex, then `tag`. */
+static void hash_key(String *key, uint64_t h, const char *tag) {
+  char hex[32];
+
+  snprintf(hex, sizeof(hex), "%016" PRIx64, h);
+  StringCopy(*key, hex);
+  StringCat(*key, tag);
+}
+
 /* Does `s` look like a value that changes from URL to URL: a number, a date,
    a time, or a hex id of 8 digits or more such as a hash or a UUID? */
 static hts_boolean looks_variable(hts_span s) {
-  size_t digits = 0, letters = 0, dashes = 0, others = 0, i;
+  size_t digits = 0, letters = 0, others = 0, i;
 
   if (s.len == 0)
     return HTS_FALSE;
@@ -129,11 +173,9 @@ static hts_boolean looks_variable(hts_span s) {
       digits++;
     else if (hts_isxdigit(c))
       letters++;
-    else if (c == '-')
-      dashes++;
     else if (c == '_' || c == '.' || c == ':')
       others++;
-    else
+    else if (c != '-')
       return HTS_FALSE;
   }
   /* 42, 2024-01-15, 12:30 */
@@ -143,8 +185,8 @@ static hts_boolean looks_variable(hts_span s) {
   return digits != 0 && others == 0 && digits + letters >= 8;
 }
 
-/* The extension of a last segment, as ".html": 1 to 5 letters or digits, one
-   a letter. Empty when there is none. */
+/* Return the extension of a last segment, as ".html": 1 to 5 letters or
+   digits, one a letter. It is empty when there is none. */
 static hts_span segment_ext(hts_span seg) {
   size_t dot = seg.len, i;
   hts_boolean letter = HTS_FALSE;
@@ -164,29 +206,13 @@ static hts_span segment_ext(hts_span seg) {
                 : hts_span_at(seg.p + seg.len, 0);
 }
 
-static void string_cat_span(String *out, hts_span s) {
-  /* api-lint: pair StringMemcat(s.p, s.len) ok: String has no span appender */
-  StringMemcat(*out, s.p, s.len);
-}
-
-static uint32_t span_hash(hts_span s) {
-  uint32_t h = 2166136261u; /* FNV-1a */
-  size_t i;
-
-  for (i = 0; i < s.len; i++) {
-    h ^= (unsigned char) s.p[i];
-    h *= 16777619u;
-  }
-  return h;
-}
-
 /* Has the position `key` folded? With `record`, `value` first counts as seen
    there, which may fold it. */
 static hts_boolean position_folded(hts_patterns *p, const char *key,
                                    hts_span value, hts_boolean record) {
   pattern_position *pos;
   intptr_t slot;
-  uint32_t h;
+  coucal_hashkey h;
   size_t i;
 
   if (!coucal_read(p->positions, key, &slot)) {
@@ -205,7 +231,7 @@ static hts_boolean position_folded(hts_patterns *p, const char *key,
     return HTS_TRUE;
   if (!record)
     return HTS_FALSE;
-  h = span_hash(value);
+  h = coucal_hash_data(value.p, value.len).hash1;
   for (i = 0; i < pos->nseen; i++)
     if (pos->seen[i] == h)
       return HTS_FALSE;
@@ -214,23 +240,27 @@ static hts_boolean position_folded(hts_patterns *p, const char *key,
 }
 
 /* Append `value`, or "*" when it looks variable or its position folded. The
-   position is `prefix` bytes of `out`, then `kind`. */
-static void put_value(hts_patterns *p, String *out, size_t prefix,
-                      const char *kind, hts_span value, hts_boolean record,
+   position is the pattern hashed as `prefix`, then `tag`. */
+static void put_value(hts_patterns *p, String *out, uint64_t prefix,
+                      const char *tag, hts_span value, hts_boolean record,
                       String *key) {
   if (value.len == 0)
     return;
   if (!looks_variable(value)) {
-    StringClear(*key);
-    StringMemcat(*key, StringBuff(*out), prefix);
-    StringAddchar(*key, '\n');
-    StringCat(*key, kind);
+    hash_key(key, prefix, tag);
     if (!position_folded(p, StringBuff(*key), value, record)) {
-      string_cat_span(out, value);
+      StringCatSpan(out, value);
       return;
     }
   }
   StringAddchar(*out, '*');
+}
+
+/* Hash into `*h` what `out` gained since `*hashed` bytes. */
+static void hash_more(const String *out, size_t *hashed, uint64_t *h) {
+  *h = hash_mix(*h, hts_span_at(StringBuff(*out) + *hashed,
+                                StringLength(*out) - *hashed));
+  *hashed = StringLength(*out);
 }
 
 /* Write into `out` the pattern of the URL `host` `path`, its query included.
@@ -238,10 +268,11 @@ static void put_value(hts_patterns *p, String *out, size_t prefix,
 static void generalize(hts_patterns *p, hts_span host, hts_span path,
                        hts_boolean record, String *out) {
   String key = STRING_EMPTY;
-  String kind = STRING_EMPTY;
+  String tag = STRING_EMPTY;
   const size_t q = hts_span_find(path, '?');
   hts_span rest = hts_span_at(path.p, q);
-  size_t i;
+  uint64_t prefix = 0;
+  size_t hashed = 0, i;
 
   StringClear(*out);
   for (i = 0; i < host.len; i++)
@@ -249,25 +280,26 @@ static void generalize(hts_patterns *p, hts_span host, hts_span path,
   for (;;) {
     const hts_span seg = hts_span_take_until(&rest, "/");
 
+    hash_more(out, &hashed, &prefix);
     if (rest.len == 0) { /* the last segment keeps its extension */
       const hts_span ext = segment_ext(seg);
 
-      StringCopy(kind, "f");
-      string_cat_span(&kind, ext);
-      put_value(p, out, StringLength(*out), StringBuff(kind),
+      StringCopy(tag, "f");
+      StringCatSpan(&tag, ext);
+      put_value(p, out, prefix, StringBuff(tag),
                 hts_span_at(seg.p, seg.len - ext.len), record, &key);
-      string_cat_span(out, ext);
+      StringCatSpan(out, ext);
       break;
     }
-    put_value(p, out, StringLength(*out), "d", seg, record, &key);
+    put_value(p, out, prefix, "d", seg, record, &key);
     StringAddchar(*out, '/');
     rest = hts_span_skip(rest, 1);
   }
   if (q < path.len) {
-    const size_t prefix = StringLength(*out);
     hts_span query = hts_span_skip(path, q + 1);
     hts_boolean first = HTS_TRUE;
 
+    hash_more(out, &hashed, &prefix);
     StringAddchar(*out, '?');
     while (query.len != 0 || first) {
       hts_span value = hts_span_take_until(&query, "&");
@@ -276,35 +308,38 @@ static void generalize(hts_patterns *p, hts_span host, hts_span path,
       if (!first)
         StringAddchar(*out, '&');
       first = HTS_FALSE;
-      string_cat_span(out, name);
+      StringCatSpan(out, name);
       if (value.len != 0) { /* the '=' */
         StringAddchar(*out, '=');
-        StringCopy(kind, "?");
-        string_cat_span(&kind, name);
-        put_value(p, out, prefix, StringBuff(kind), hts_span_skip(value, 1),
+        StringCopy(tag, "?");
+        StringCatSpan(&tag, name);
+        put_value(p, out, prefix, StringBuff(tag), hts_span_skip(value, 1),
                   record, &key);
       }
       query = hts_span_skip(query, 1);
     }
   }
   StringFree(key);
-  StringFree(kind);
+  StringFree(tag);
 }
 
-void hts_patterns_add(hts_patterns *p, const char *adr, const char *fil,
-                      hts_pattern_kind kind, hts_refusal why) {
+/* Return the record of a URL counted in the tally `slot` (-1 past the cap),
+   as `kind` for `why`. */
+static intptr_t url_record(intptr_t slot, hts_pattern_kind kind,
+                           hts_refusal why) {
+  return ((slot + 1) << 8) | ((intptr_t) kind << 5) | (intptr_t) why;
+}
+
+/* Return the tally slot of the new URL `adr` `fil`, created if need be, or -1
+   past the cap. `url` is its sample. */
+static intptr_t pattern_slot(hts_patterns *p, const char *adr, const char *fil,
+                             const char *url) {
   String pattern = STRING_EMPTY;
-  pattern_tally *t;
   intptr_t slot;
 
-  if (p == NULL)
-    return;
   generalize(p, hts_span_of(jump_identification_const(adr)), hts_span_of(fil),
-             HTS_TRUE, &pattern);
-  if (coucal_read(p->slots, StringBuff(pattern), &slot)) {
-    t = &TypedArrayAt(p->tallies, (size_t) slot);
-  } else {
-    char BIGSTK url[HTS_URLMAXSIZE * 2];
+             /* record */ HTS_TRUE, &pattern);
+  if (!coucal_read(p->slots, StringBuff(pattern), &slot)) {
     pattern_tally fresh;
 
     memset(&fresh, 0, sizeof(fresh));
@@ -312,26 +347,60 @@ void hts_patterns_add(hts_patterns *p, const char *adr, const char *fil,
         !TypedArrayPush(p->tallies, fresh)) {
       p->over_cap++;
       StringFree(pattern);
-      return;
+      return -1;
     }
     slot = (intptr_t) TypedArraySize(p->tallies) - 1;
     coucal_write(p->slots, StringBuff(pattern), slot);
-    t = &TypedArrayAt(p->tallies, (size_t) slot);
-    hts_link_url_nologin(adr, fil, HTS_BUF(url));
-    t->sample = strdupt(url);
-  }
-  switch (kind) {
-  case HTS_PATTERN_FETCHED:
-    t->fetched++;
-    break;
-  case HTS_PATTERN_QUEUED:
-    t->queued++;
-    break;
-  case HTS_PATTERN_REFUSED:
-    t->refused[(unsigned) why < HTS_REFUSAL_COUNT ? why : HTS_REFUSAL_NONE]++;
-    break;
+    TypedArrayAt(p->tallies, (size_t) slot).sample = strdupt(url);
   }
   StringFree(pattern);
+  return slot;
+}
+
+void hts_patterns_add(hts_patterns *p, const char *adr, const char *fil,
+                      hts_pattern_kind kind, hts_refusal why) {
+  char BIGSTK url[HTS_URLMAXSIZE * 2];
+  String key = STRING_EMPTY;
+  const char *scheme;
+  intptr_t record, slot;
+  size_t host_end, i;
+
+  if (p == NULL)
+    return;
+  if ((unsigned) why >= HTS_REFUSAL_COUNT)
+    why = HTS_REFUSAL_NONE;
+  hts_link_url_nologin(adr, fil, HTS_BUF(url));
+  /* the URL's identity, with its scheme and host in lower case */
+  scheme = strstr(url, "://");
+  host_end = scheme != NULL ? (size_t) (scheme - url) + 3 : 0;
+  host_end += strcspn(url + host_end, "/");
+  for (i = 0; i < host_end; i++)
+    StringAddchar(key, (char) hts_tolower((unsigned char) url[i]));
+  hash_key(&key,
+           hash_mix(hash_mix(0, hts_span_at(StringBuff(key), host_end)),
+                    hts_span_of(url + host_end)),
+           "");
+  if (coucal_read(p->urls, StringBuff(key), &record)) {
+    const hts_pattern_kind was = (hts_pattern_kind) ((record >> 5) & 7);
+
+    slot = (record >> 8) - 1;
+    if (kind > was) {
+      if (slot >= 0) {
+        pattern_tally *const t = &TypedArrayAt(p->tallies, (size_t) slot);
+
+        tally_count(t, was, (hts_refusal) (record & 31), -1);
+        tally_count(t, kind, why, 1);
+      }
+      coucal_write(p->urls, StringBuff(key), url_record(slot, kind, why));
+    }
+  } else {
+    slot = pattern_slot(p, adr, fil, url);
+    if (slot >= 0)
+      tally_count(&TypedArrayAt(p->tallies, (size_t) slot), kind, why, 1);
+    if (coucal_nitems(p->urls) < p->max_patterns * PATTERNS_URLS_PER_PATTERN)
+      coucal_write(p->urls, StringBuff(key), url_record(slot, kind, why));
+  }
+  StringFree(key);
 }
 
 /* A pattern of the report, its stored patterns merged under their folds. */
@@ -377,7 +446,8 @@ static LLint patterns_rank(hts_patterns *p, ranked_patterns *out) {
 
     all += total;
     generalize(p, hts_span_at(stored, host),
-               hts_span_skip(hts_span_of(stored), host), HTS_FALSE, &pattern);
+               hts_span_skip(hts_span_of(stored), host), /* record */ HTS_FALSE,
+               &pattern);
     if (coucal_read(merged, StringBuff(pattern), &slot)) {
       r = &TypedArrayAt(*out, (size_t) slot);
     } else {
@@ -397,7 +467,8 @@ static LLint patterns_rank(hts_patterns *p, ranked_patterns *out) {
     r->t.queued += t->queued;
     for (i = 0; i < HTS_REFUSAL_COUNT; i++)
       r->t.refused[i] += t->refused[i];
-    /* the sample of the largest part, whatever the order of the table */
+    /* the sample of the largest stored pattern, the first by name on a tie,
+       whatever the order of the table */
     if (r->sample_source == NULL || total > r->sample_total ||
         (total == r->sample_total && strcmp(stored, r->sample_source) < 0)) {
       r->t.sample = t->sample;
@@ -431,7 +502,7 @@ void hts_patterns_table(hts_patterns *p, size_t top, String *text) {
   ranked_patterns ranked = EMPTY_TYPED_ARRAY;
   const LLint all = patterns_rank(p, &ranked);
   const size_t n = TypedArraySize(ranked);
-  LLint rest = all;
+  LLint rest = all - p->over_cap;
   char num[256];
   size_t i, k;
 
@@ -472,8 +543,7 @@ void hts_patterns_table(hts_patterns *p, size_t top, String *text) {
   }
   if (n > top) {
     snprintf(num, sizeof(num), "  %d more patterns, " LLintP " %s\n",
-             (int) (n - top), rest - p->over_cap,
-             urls_word(rest - p->over_cap));
+             (int) (n - top), rest, urls_word(rest));
     StringCat(*text, num);
   }
   if (p->over_cap != 0) {
@@ -488,7 +558,7 @@ void hts_patterns_json(hts_patterns *p, size_t top, String *fields) {
   ranked_patterns ranked = EMPTY_TYPED_ARRAY;
   const LLint all = patterns_rank(p, &ranked);
   const size_t n = TypedArraySize(ranked);
-  size_t i, k;
+  size_t i;
 
   hts_json_field_number(fields, "patterns", (LLint) n);
   hts_json_field_number(fields, "urls", all);
@@ -502,28 +572,12 @@ void hts_patterns_json(hts_patterns *p, size_t top, String *fields) {
       StringAddchar(*fields, ',');
     StringCat(*fields, "{\"pattern\":");
     hts_json_string(fields, r->pattern);
-    hts_json_field_number(fields, "urls", tally_total(&r->t));
+    hts_json_field_number(fields, "count", tally_total(&r->t));
     hts_json_field_number(fields, "fetched", r->t.fetched);
     hts_json_field_number(fields, "queued", r->t.queued);
     hts_json_field_number(fields, "refused", refused);
-    if (refused != 0) {
-      hts_boolean first = HTS_TRUE;
-
-      StringCat(*fields, ",\"reasons\":{");
-      for (k = 0; k < HTS_REFUSAL_COUNT; k++) {
-        char num[32];
-
-        if (r->t.refused[k] == 0)
-          continue;
-        if (!first)
-          StringAddchar(*fields, ',');
-        first = HTS_FALSE;
-        hts_json_string(fields, hts_refusal_name((hts_refusal) k));
-        snprintf(num, sizeof(num), ":" LLintP, r->t.refused[k]);
-        StringCat(*fields, num);
-      }
-      StringAddchar(*fields, '}');
-    }
+    if (refused != 0)
+      hts_events_reasons_field(fields, r->t.refused);
     hts_json_field_string(fields, "sample", r->t.sample);
     StringAddchar(*fields, '}');
   }
@@ -531,110 +585,80 @@ void hts_patterns_json(hts_patterns *p, size_t top, String *fields) {
   ranked_free(&ranked);
 }
 
-/* The --stats-patterns state of a crawl. */
-typedef struct patterns_state {
-  hts_patterns *p;
-  TypedArray(unsigned char) done; /* by link index: its fetch is counted */
-  coucal refused;                 /* the refused URLs counted */
-} patterns_state;
-
-static patterns_state *patterns_open(httrackp *opt) {
-  patterns_state *st = (patterns_state *) opt->patterns_state;
-
+/* Return the --stats-patterns state of a crawl, opened if need be, or NULL
+   without the option. */
+static hts_patterns *patterns_open(httrackp *opt) {
   if (!opt->stats_patterns)
     return NULL;
-  if (st == NULL) {
-    st = calloct(1, sizeof(*st));
-    if (st == NULL)
-      return NULL;
-    st->p = hts_patterns_new(HTS_PATTERNS_MAX);
-    st->refused = coucal_new(0);
-    coucal_set_name(st->refused, "patterns_refused");
-    opt->patterns_state = st;
-  }
-  return st->p != NULL ? st : NULL;
+  if (opt->patterns_state == NULL)
+    opt->patterns_state = hts_patterns_new(PATTERNS_MAX);
+  return (hts_patterns *) opt->patterns_state;
 }
 
-void hts_patterns_fetched(httrackp *opt, int index, hts_boolean cut) {
-  patterns_state *const st = patterns_open(opt);
-  char BIGSTK url[HTS_URLMAXSIZE * 2];
+/* Return the refusal a fetch that ended with `status` was, or
+   HTS_REFUSAL_NONE. */
+static hts_refusal fetch_refusal(int status) {
+  switch (status) {
+  case STATUSCODE_TOO_BIG:
+    return HTS_REFUSAL_SIZE;
+  case STATUSCODE_EXCLUDED:
+    return HTS_REFUSAL_MIME;
+  case STATUSCODE_ADDR_REFUSED:
+    return HTS_REFUSAL_PRIVATE_ADDRESS;
+  default:
+    return HTS_REFUSAL_NONE;
+  }
+}
+
+void hts_patterns_fetched(httrackp *opt, int index, int status,
+                          hts_boolean cut) {
+  hts_patterns *const p = patterns_open(opt);
+  const hts_refusal why = fetch_refusal(status);
   const lien_url *link;
 
-  if (st == NULL || index <= 0 || index >= opt->lien_tot || cut)
+  if (p == NULL || index <= 0 || index >= opt->lien_tot || cut)
     return;
   link = heap_at(opt, index);
-  if (link == NULL || link->testmode || link->adr == NULL || link->fil == NULL)
+  /* a probe, or the engine's own robots.txt */
+  if (link->testmode || strcmp(link->fil, "/robots.txt") == 0)
     return;
-  if ((size_t) index < TypedArraySize(st->done) &&
-      TypedArrayAt(st->done, (size_t) index))
-    return;
-  while (TypedArraySize(st->done) <= (size_t) index)
-    if (!TypedArrayPush(st->done, 0))
-      return;
-  TypedArrayAt(st->done, (size_t) index) = 1;
-  hts_link_url_nologin(link->adr, link->fil, HTS_BUF(url));
-  /* the engine's own robots.txt, or a file refused for its size */
-  if (strcmp(link->fil, "/robots.txt") == 0 || coucal_exists(st->refused, url))
-    return;
-  hts_patterns_add(st->p, link->adr, link->fil, HTS_PATTERN_FETCHED,
-                   HTS_REFUSAL_NONE);
+  hts_patterns_add(
+      p, link->adr, link->fil,
+      why != HTS_REFUSAL_NONE ? HTS_PATTERN_DROPPED : HTS_PATTERN_FETCHED, why);
 }
 
 void hts_patterns_refused(httrackp *opt, const char *adr, const char *fil,
                           hts_refusal why) {
-  patterns_state *const st = patterns_open(opt);
-  char BIGSTK url[HTS_URLMAXSIZE * 2];
-
-  if (st == NULL)
-    return;
-  hts_link_url_nologin(adr, fil, HTS_BUF(url));
-  if (coucal_exists(st->refused, url))
-    return;
-  if (coucal_nitems(st->refused) < PATTERNS_MAX_REFUSED)
-    coucal_write(st->refused, url, 0);
-  hts_patterns_add(st->p, adr, fil, HTS_PATTERN_REFUSED, why);
+  hts_patterns_add(patterns_open(opt), adr, fil, HTS_PATTERN_REFUSED, why);
 }
 
 /* Count the links taken but never fetched. */
-static void patterns_count_queued(httrackp *opt, patterns_state *st) {
-  char BIGSTK url[HTS_URLMAXSIZE * 2];
+static void patterns_count_queued(httrackp *opt, hts_patterns *p) {
   int i;
 
   for (i = 1; i < opt->lien_tot; i++) {
     const lien_url *const link = heap_at(opt, i);
-    int owner;
 
-    /* skip the done, the cancelled and the HEAD-only links */
-    if (link == NULL || link->testmode || link->pass2 == -1 ||
-        link->adr == NULL || link->fil == NULL || link->adr[0] == '\0' ||
-        link->adr[0] == '!' || link->fil[0] == '\0' ||
-        strcmp(link->fil, "/robots.txt") == 0 ||
-        ((size_t) i < TypedArraySize(st->done) &&
-         TypedArrayAt(st->done, (size_t) i)))
+    /* a probe, a cancelled link, a link with no path, or robots.txt */
+    if (link->testmode || link->pass2 == -1 || link->adr[0] == '\0' ||
+        link->fil[0] == '\0' || strcmp(link->fil, "/robots.txt") == 0)
       continue;
-    /* a retry queues a URL again: count its latest link only */
-    owner = hash_read(opt->hash, link->adr, link->fil, HASH_STRUCT_ADR_PATH);
-    if (owner >= 0 && owner != i)
-      continue;
-    hts_link_url_nologin(link->adr, link->fil, HTS_BUF(url));
-    if (coucal_exists(st->refused, url))
-      continue;
-    hts_patterns_add(st->p, link->adr, link->fil, HTS_PATTERN_QUEUED,
+    hts_patterns_add(p, link->adr, link->fil, HTS_PATTERN_QUEUED,
                      HTS_REFUSAL_NONE);
   }
 }
 
 void hts_patterns_finish(httrackp *opt) {
-  patterns_state *const st = patterns_open(opt);
+  hts_patterns *const p = patterns_open(opt);
   String text = STRING_EMPTY;
   const char *row;
 
-  if (st == NULL) {
+  if (p == NULL) {
     hts_patterns_free_opt(opt);
     return;
   }
-  patterns_count_queued(opt, st);
-  hts_patterns_table(st->p, HTS_PATTERNS_TOP, &text);
+  patterns_count_queued(opt, p);
+  hts_patterns_table(p, PATTERNS_TOP, &text);
   for (row = StringBuff(text); *row != '\0';) {
     const char *const end = strchr(row, '\n');
     const int len = end != NULL ? (int) (end - row) : (int) strlen(row);
@@ -643,21 +667,18 @@ void hts_patterns_finish(httrackp *opt) {
     row += len + (end != NULL ? 1 : 0);
   }
   StringClear(text);
-  hts_patterns_json(st->p, HTS_PATTERNS_TOP, &text);
+  hts_patterns_json(p, PATTERNS_TOP, &text);
   hts_events_line(opt, "patterns", &text);
   StringFree(text);
   hts_patterns_free_opt(opt);
 }
 
 void hts_patterns_free_opt(httrackp *opt) {
-  patterns_state *st;
+  hts_patterns *p;
 
-  if (opt == NULL || opt->patterns_state == NULL)
+  if (opt == NULL)
     return;
-  st = (patterns_state *) opt->patterns_state;
-  hts_patterns_free(&st->p);
-  TypedArrayFree(st->done);
-  coucal_delete(&st->refused);
-  freet(st);
+  p = (hts_patterns *) opt->patterns_state;
+  hts_patterns_free(&p);
   opt->patterns_state = NULL;
 }

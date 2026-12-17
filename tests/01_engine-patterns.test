@@ -6,26 +6,55 @@ set -euo pipefail
 # shellcheck source=tests/testlib.sh
 . "${0%"${0##*/}"}./testlib.sh"
 
-# Numbers, dates, versions and hex ids of 8 or more with a digit become "*".
-# Words, a 7-character id and an all-letter one stay, and so do query keys.
-selftest_queue_lines 'URL patterns: 8 for 8 URLs, the largest first
-  ex.com/blog/*.html: 1 URL (12%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/blog/12.html
-  ex.com/d/*/x: 1 URL (12%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/d/2024-01-15/x
-  ex.com/h/*: 1 URL (12%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/h/abc12345
-  ex.com/h/abc1234: 1 URL (12%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/h/abc1234
-  ex.com/h/deadbeef: 1 URL (12%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/h/deadbeef
-  ex.com/s?year=*&month=*&sort=asc: 1 URL (12%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/s?year=2024&month=05&sort=asc
-  ex.com/u/*: 1 URL (12%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/u/550E8400-E29B-41D4-A716-446655440000
-  ex.com/v/*: 1 URL (12%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/v/1.2.3' \
-    patterns 100 10 'f:ex.com/s?year=2024&month=05&sort=asc' f:ex.com/h/abc1234 \
+# Numbers, dates, times, versions and hex ids of 8 or more with a digit become
+# "*". Words, a 7-character id, an all-letter one and mixes stay, and so do
+# query keys. An extension has 1 to 5 letters or digits.
+selftest_queue_lines 'URL patterns: 14 for 14 URLs, the largest first
+  ex.com/blog/*.html: 1 URL (7%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/blog/12.html
+  ex.com/d/*/x: 1 URL (7%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/d/2024-01-15/x
+  ex.com/f/*.xhtml: 1 URL (7%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/f/12.xhtml
+  ex.com/f/12.h-m: 1 URL (7%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/f/12.h-m
+  ex.com/h/*: 1 URL (7%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/h/abc12345
+  ex.com/h/1a2: 1 URL (7%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/h/1a2
+  ex.com/h/abc1234: 1 URL (7%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/h/abc1234
+  ex.com/h/abc_12345: 1 URL (7%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/h/abc_12345
+  ex.com/h/deadbeef: 1 URL (7%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/h/deadbeef
+  ex.com/n/12-: 1 URL (7%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/n/12-
+  ex.com/s?year=*&month=*&sort=asc: 1 URL (7%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/s?year=2024&month=05&sort=asc
+  ex.com/t/*: 1 URL (7%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/t/12:30
+  ex.com/u/*: 1 URL (7%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/u/550E8400-E29B-41D4-A716-446655440000
+  ex.com/v/*: 1 URL (7%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/v/1.2.3' \
+    patterns 100 14 'f:ex.com/s?year=2024&month=05&sort=asc' f:ex.com/h/abc1234 \
     f:ex.com/h/abc12345 f:ex.com/h/deadbeef f:ex.com/d/2024-01-15/x \
     f:ex.com/u/550E8400-E29B-41D4-A716-446655440000 f:ex.com/blog/12.html \
-    f:ex.com/v/1.2.3
+    f:ex.com/v/1.2.3 f:ex.com/t/12:30 f:ex.com/f/12.xhtml f:ex.com/f/12.h-m \
+    f:ex.com/h/1a2 f:ex.com/n/12- f:ex.com/h/abc_12345
 
-# The host is folded to lower case, and the sample keeps the URL as it was.
-selftest_queue_lines 'URL patterns: 1 for 2 URLs, the largest first
-  ex.com/a: 2 URLs (100%), 1 fetched, 1 queued, 0 refused, e.g. http://Ex.COM/a' \
-    patterns 100 10 f:Ex.COM/a q:ex.com/a
+# A URL counts once whatever the case of its host, but its path keeps its case.
+# The sample keeps the URL as it was, its password masked.
+selftest_queue_lines 'URL patterns: 3 for 3 URLs, the largest first
+  ex.com/A: 1 URL (33%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/A
+  ex.com/a: 1 URL (33%), 1 fetched, 0 queued, 0 refused, e.g. http://Ex.COM/a
+  ex.com/b: 1 URL (33%), 1 fetched, 0 queued, 0 refused, e.g. http://u:***@ex.com/b' \
+    patterns 100 10 f:Ex.COM/a q:ex.com/a f:ex.com/A f:u:pw@ex.com/b
+
+# A URL counts once, as the last of refused, queued, fetched and refused at its
+# fetch that it reached: a retry, a refusal from another link, a refusal before
+# it was taken, a fetch that refuses it. A refusal keeps its first reason.
+selftest_queue_lines 'URL patterns: 5 for 5 URLs, the largest first
+  ex.com/big: 1 URL (20%), 0 fetched, 0 queued, 1 refused (size 1), e.g. http://ex.com/big
+  ex.com/e: 1 URL (20%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/e
+  ex.com/q: 1 URL (20%), 0 fetched, 1 queued, 0 refused, e.g. http://ex.com/q
+  ex.com/r: 1 URL (20%), 0 fetched, 0 queued, 1 refused (filter 1), e.g. http://ex.com/r
+  ex.com/x.png: 1 URL (20%), 1 fetched, 0 queued, 0 refused, e.g. http://ex.com/x.png' \
+    patterns 100 10 f:ex.com/e f:ex.com/e q:ex.com/e r9:ex.com/r r9:ex.com/r \
+    r11:ex.com/r r2:ex.com/x.png f:ex.com/x.png r2:ex.com/x.png q:ex.com/q \
+    r9:ex.com/big f:ex.com/big d15:ex.com/big q:ex.com/big
+
+# A cap of 1 pattern remembers 1000 URLs. Past them, a URL counts each time.
+mapfile -t many < <(for ((i = 1; i <= 1000; i++)); do echo "f:ex.com/n/$i"; done)
+selftest_queue_head 'URL patterns: 1 for 1002 URLs,' patterns 1 1 "${many[@]}" \
+    f:ex.com/n/1 f:ex.com/n/1001 f:ex.com/n/1001
 
 # The 32nd distinct name under one folder folds the position, and the names
 # counted before it merge into the same pattern. 31 do not fold.
@@ -36,9 +65,10 @@ names() { # names PREFIX COUNT [STEM]: one fetched URL per name
 mapfile -t names31 < <(names ex.com/tag/ 31)
 mapfile -t names32 < <(names ex.com/tag/ 32)
 selftest_queue_head 'URL patterns: 31 for 31 URLs,' patterns 100 1 "${names31[@]}"
-selftest_queue_lines 'URL patterns: 1 for 32 URLs, the largest first
-  ex.com/tag/*: 32 URLs (100%), 32 fetched, 0 queued, 0 refused, e.g. http://ex.com/tag/name-32' \
-    patterns 100 10 "${names32[@]}"
+# The sample comes from the largest stored pattern: the folded one holds 2.
+selftest_queue_lines 'URL patterns: 1 for 33 URLs, the largest first
+  ex.com/tag/*: 33 URLs (100%), 33 fetched, 0 queued, 0 refused, e.g. http://ex.com/tag/name-32' \
+    patterns 100 10 "${names32[@]}" f:ex.com/tag/name-33
 
 # The count is per folder: 20 other names in each of two folders fold neither.
 mapfile -t two < <(names ex.com/a/ 20 && names ex.com/b/ 20 other)
@@ -53,22 +83,22 @@ selftest_queue_lines 'URL patterns: 2 for 64 URLs, the largest first
     patterns 100 10 "${pages[@]}" "${query[@]}"
 
 # Past the cap of 2 patterns, a new pattern is only counted, and the patterns
-# already held keep counting.
+# already held keep counting. The rest line leaves the URLs past the cap out.
 selftest_queue_lines 'URL patterns: 2 for 6 URLs, the largest first
-  a.com/x: 3 URLs (50%), 2 fetched, 1 queued, 0 refused, e.g. http://a.com/x
-  b.com/y: 1 URL (16%), 1 fetched, 0 queued, 0 refused, e.g. http://b.com/y
+  a.com/*: 3 URLs (50%), 2 fetched, 1 queued, 0 refused, e.g. http://a.com/1
+  1 more patterns, 1 URL
   2 URLs past the cap of 2 patterns' \
-    patterns 2 10 f:a.com/x f:b.com/y f:c.com/z f:a.com/x q:a.com/x f:d.com/w
+    patterns 2 1 f:a.com/1 f:b.com/y f:c.com/z f:a.com/2 q:a.com/3 f:d.com/w
 
 # The most URLs first, of any kind, then by pattern. The rest is one line.
 selftest_queue_lines 'URL patterns: 4 for 8 URLs, the largest first
-  ex.com/z/a.zip: 3 URLs (37%), 0 fetched, 0 queued, 3 refused (filter 2, robots 1), e.g. http://ex.com/z/a.zip
-  ex.com/b: 2 URLs (25%), 1 fetched, 1 queued, 0 refused, e.g. http://ex.com/b
+  ex.com/z/*.zip: 3 URLs (37%), 0 fetched, 0 queued, 3 refused (filter 2, robots 1), e.g. http://ex.com/z/1.zip
+  ex.com/b?i=*: 2 URLs (25%), 1 fetched, 1 queued, 0 refused, e.g. http://ex.com/b?i=1
   2 more patterns, 3 URLs' \
-    patterns 100 2 r9:ex.com/z/a.zip r9:ex.com/z/a.zip r11:ex.com/z/a.zip \
-    f:ex.com/d q:ex.com/c f:ex.com/c f:ex.com/b q:ex.com/b
+    patterns 100 2 r9:ex.com/z/1.zip r9:ex.com/z/2.zip r11:ex.com/z/3.zip \
+    f:ex.com/d 'q:ex.com/c?i=1' 'f:ex.com/c?i=2' 'f:ex.com/b?i=1' 'q:ex.com/b?i=2'
 
-selftest_queue ',"patterns":2,"urls":3,"over_cap":0,"top":[{"pattern":"ex.com/day?d=*","urls":2,"fetched":1,"queued":1,"refused":0,"sample":"http://ex.com/day?d=1"},{"pattern":"ex.com/f.zip","urls":1,"fetched":0,"queued":0,"refused":1,"reasons":{"filter":1},"sample":"http://ex.com/f.zip"}]' \
-    patterns-json 100 5 f:ex.com/day?d=1 q:ex.com/day?d=2 r9:ex.com/f.zip
+selftest_queue ',"patterns":2,"urls":4,"over_cap":1,"top":[{"pattern":"ex.com/day?d=*","count":2,"fetched":1,"queued":1,"refused":0,"sample":"http://ex.com/day?d=1"},{"pattern":"ex.com/f.zip","count":1,"fetched":0,"queued":0,"refused":1,"reasons":{"filter":1},"sample":"http://ex.com/f.zip"}]' \
+    patterns-json 2 5 'f:ex.com/day?d=1' 'q:ex.com/day?d=2' r9:ex.com/f.zip f:b.com/z
 
 selftest_run_queued

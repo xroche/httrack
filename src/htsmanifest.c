@@ -616,8 +616,8 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
   manifest_strings BIGSTK str;
   String line = STRING_EMPTY;
 
-  /* every fetch of a link ends here */
-  hts_patterns_fetched(opt, index, cancelled || end->stop_reason != 0);
+  hts_patterns_fetched(opt, index, r->statuscode,
+                       cancelled || end->stop_reason != 0);
   if (!opt->manifest || index <= 0 || index >= opt->lien_tot)
     return;
   link = heap_at(opt, index);

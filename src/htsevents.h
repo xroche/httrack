@@ -106,6 +106,10 @@ HTS_CHECK_RESULT hts_boolean hts_events_add(hts_events *ev,
 /* Write the summary line of `ev` into `line`, replacing what it held. */
 void hts_events_summary(hts_events *ev, String *line);
 
+/* Append ,"reasons":{...} to `line`, with the non-zero ones of the
+   HTS_REFUSAL_COUNT `counts`, named by reason. */
+void hts_events_reasons_field(String *line, const LLint *counts);
+
 /* Report that the URL `adr` `fil`, found on the page of link `found_on`, was
    refused, to --events and --stats-patterns. Crawl thread only. */
 void hts_events_refused(httrackp *opt, int found_on, const char *adr,
