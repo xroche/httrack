@@ -171,8 +171,9 @@ The engine call trims the blanks around each `Accept*` value and around each
 half of a `MIMEDefs` pair, so `MIMEDefsExt1= php ` still sends `php=...`. A
 pair with an empty half sends nothing.
 
-`CookiesFile` sends `--cookies-file` with the trimmed path, or nothing when
-blank. The crawl writes the jar back there.
+The engine call sends nothing for `CookiesFile`, because the crawl rewrites
+the jar when it ends. As WinHTTrack does, copy the file into the project and
+pass the copy with `--cookies-file`.
 
 A `default_state` of `derived` means the value is computed at run time, so no
 fixed default can be stated. Two rows have one: `AcceptLanguage`, built from the
