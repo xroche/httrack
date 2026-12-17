@@ -29,20 +29,16 @@ function info(str) {
 function box(name) {
 	return document.getElementById(name + '_box');
 }
-/* --warc-cdx indexes an archive it cannot name, so it follows the WARC box. */
+/* The CDXJ and WACZ boxes follow the WARC box, as in WinHTTrack. */
 function warc_gate() {
 	var off = !box('warc').checked;
-	box('warccdx').disabled = off;
-	/* a disabled box posts nothing, so its companion carries the state */
-	document.getElementById('warccdx_keep').value =
-		off && box('warccdx').checked ? '1' : '';
-}
-/* --wacz names its own archive, so it is never gated; it only turns WARC on. */
-function wacz_click() {
-	if (box('wacz').checked) {
-		box('warc').checked = true;
+	var names = ['warccdx', 'wacz'];
+	for (var i = 0; i < names.length; i++) {
+		box(names[i]).disabled = off;
+		/* a disabled box posts nothing, so its companion carries the state */
+		document.getElementById(names[i] + '_keep').value =
+			off && box(names[i]).checked ? '1' : '';
 	}
-	warc_gate();
 }
 // -->
 </script>
@@ -159,7 +155,8 @@ ${LANG_WARCMAXSIZE}
 > ${LANG_WARCCDX}
 <br><br>
 
-<input type="checkbox" name="wacz" ${checked:wacz} id="wacz_box" onClick="wacz_click(); return true"
+<input type="hidden" name="wacz" value="${do:if-empty:warc}${ztest:wacz::1}${do:end-if}" id="wacz_keep">
+<input type="checkbox" name="wacz" ${checked:wacz} id="wacz_box"${do:if-empty:warc} disabled${do:end-if}
 			title='${html:LANG_WACZTIP}' onMouseOver="info('${js:LANG_WACZTIP}'); return true" onMouseOut="info('&nbsp;'); return true"
 > ${LANG_WACZ}
 <br><br>

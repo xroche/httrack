@@ -18,17 +18,16 @@ printf -- '-*.gif\n' >"$tmp/cwd/-rules.txt"
 printf -- '-*.gif\n' >"$tmp/cwd/rules.txt"
 : >"$tmp/cwd/-cookies.txt"
 
-url='http://127.0.0.1:1/'
+# Port 0 is refused before any connect, where a dead port costs a second on Windows.
+url='http://127.0.0.1:0/'
 out=$tmp/mirror
 
-# Parse the command line, then dial the dead URL once: --testscan still fetches,
-# so robots.txt and retries would dial it four times. The streams are kept apart:
-# the run dies before any log file exists, so stderr is the only channel the
-# diagnosis has.
+# Parse the command line. The streams are kept apart: the run dies before any
+# log file exists, so stderr is the only channel the diagnosis has.
 parse() {
     rc=0
     rm -rf "$out"
-    stdout=$(cd "$tmp/cwd" && "$bin" -O "$out" --quiet --testscan --robots=0 --retries=0 "$url" "$@" 2>"$tmp/err") || rc=$?
+    stdout=$(cd "$tmp/cwd" && "$bin" -O "$out" --quiet --testscan "$url" "$@" 2>"$tmp/err") || rc=$?
     stderr=$(cat "$tmp/err")
 }
 
@@ -39,7 +38,7 @@ noparam() { # noparam LABEL ARG...
     shift
     rc=0
     rm -rf "$out"
-    stdout=$(cd "$tmp/bare" && "$bin" --quiet --testscan --robots=0 --retries=0 "$url" "$@" 2>"$tmp/err") || rc=$?
+    stdout=$(cd "$tmp/bare" && "$bin" --quiet --testscan "$url" "$@" 2>"$tmp/err") || rc=$?
     stderr=$(cat "$tmp/err")
     test -z "$(ls -A "$tmp/bare")" || fail "$label: mirrored into $(ls -A "$tmp/bare")"
 }
@@ -254,7 +253,7 @@ echo OK
 # re-inserts its words one by one, past the checks the first run went through.
 printf '[a dash value survives doit.log and --continue] ..\t'
 rm -rf "$tmp/resume"
-(cd "$tmp/cwd" && "$bin" -O "$tmp/resume" --quiet --timeout=1 --retries=0 \
+(cd "$tmp/cwd" && "$bin" -O "$tmp/resume" --quiet \
     "$url" --assume '-foo=text/html' --user-agent '-mybot/1.0' >/dev/null 2>&1) ||
     fail "the run that writes doit.log failed"
 doit=$(cat "$tmp/resume/hts-cache/doit.log")

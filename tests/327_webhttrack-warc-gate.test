@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# --warc-cdx follows the WARC box, --wacz never does: it only turns WARC on.
+# --warc-cdx and --wacz follow the WARC box, as in WinHTTrack.
 
 set -euo pipefail
 
@@ -13,7 +13,7 @@ htsserver_require
 work=$(mktemp -d "${TMPDIR:-/tmp}/webhttrack_warcgate.XXXXXX") || fail "no tmpdir"
 cleanup_push htsserver_cleanup_dir "${work}"
 
-printf '[the CDXJ box follows the WARC box] ..\t'
+printf '[the CDXJ and WACZ boxes follow the WARC box] ..\t'
 htsserver_start --home "${work}"
 
 htsserver_python - "${HTS_URL}" <<'PY' || fail "the WARC gate is broken (see above)"
@@ -40,64 +40,68 @@ def tag(page, name):
     return m.group(0)
 
 
-def companion(page):
-    m = re.search(r'<input type="hidden" name="warccdx" value="([^"]*)"'
-                  r' id="warccdx_keep">', page)
+def companion(page, name):
+    m = re.search(r'<input type="hidden" name="%s" value="([^"]*)"'
+                  r' id="%s_keep">' % (name, name), page)
     if m is None:
-        sys.exit("no warccdx companion in the rendered option9.html")
+        sys.exit("no %s companion in the rendered option9.html" % name)
     return m.group(1)
+
+
+GATED = (("warccdx", "--warc-cdx", "WarcCdx", "CDXJ"),
+         ("wacz", "--wacz", "Wacz", "WACZ"))
 
 
 # A headless check cannot see a greyed control or run the click handlers, so this asserts the wiring directly.
 page = s.get("option9.html?sid=" + s.sid)
-for want in ("function warc_gate()", "function wacz_click()",
-             "var off = !box('warc').checked", "box('warccdx').disabled = off",
-             "box('warc').checked = true", 'onLoad="do_load();"'):
+for want in ("function warc_gate()", "var off = !box('warc').checked",
+             "var names = ['warccdx', 'wacz'];", "box(names[i]).disabled = off",
+             "off && box(names[i]).checked ? '1' : ''",
+             'onLoad="do_load();"'):
     check(want in page, "option9.html carries %r" % want)
-# A profile with WARC clear and CDXJ set must open greyed on load too.
+# WinHTTrack's WACZ box cannot turn WARC on either.
+for name in ("warccdx", "wacz"):
+    check("onClick" not in tag(page, name), "the %s box has no click handler" % name)
+# A profile with WARC clear and a child box set must open greyed on load too.
 check(re.search(r"function do_load\(\)[^}]*warc_gate\(\);", page) is not None,
       "do_load() sets the initial state")
-for name, handler in (("warc", "warc_gate"), ("wacz", "wacz_click")):
-    check('onClick="%s()' % handler in tag(page, name),
-          "the %s box calls %s() on click" % (name, handler))
+check('onClick="warc_gate()' in tag(page, "warc"), "the warc box calls warc_gate() on click")
 # box() builds each id by hand, so it has to be the one the tag carries.
 for name in ("warc", "warccdx", "wacz"):
     check('id="%s_box"' % name in tag(page, name),
           "the %s box carries id=\"%s_box\"" % (name, name))
 
-# Both rendered states. warc_gate() re-greys on untick, which runs only in JS.
-for warc, greyed in (("", True), ("on", False), ("", True)):
-    s.post("step4.html", [("warc", warc), ("warccdx", "on")])
-    page = s.get("option9.html?sid=" + s.sid)
-    label = "WARC %s" % ("set" if warc else "clear")
-    check((" disabled" in tag(page, "warccdx")) == greyed,
-          "%s: the CDXJ box is %s" % (label, "greyed" if greyed else "available"))
-    check("disabled" not in tag(page, "wacz"),
-          "%s: the WACZ box stays available" % label)
-    check("checked" in tag(page, "warccdx"),
-          "%s: the CDXJ box is still drawn ticked" % label)
-    check(companion(page) == ("1" if greyed else ""),
-          "%s: the companion holds %r" % (label, "1" if greyed else ""))
+for name, flag, key, what in GATED:
+    # Both rendered states. warc_gate() re-greys on untick, which runs only in JS.
+    for warc, greyed in (("", True), ("on", False), ("", True)):
+        s.post("step4.html", [("warc", warc), (name, "on")])
+        page = s.get("option9.html?sid=" + s.sid)
+        label = "WARC %s" % ("set" if warc else "clear")
+        check((" disabled" in tag(page, name)) == greyed,
+              "%s: the %s box is %s" % (label, what, "greyed" if greyed else "available"))
+        check("checked" in tag(page, name),
+              "%s: the %s box is still drawn ticked" % (label, what))
+        check(companion(page, name) == ("1" if greyed else ""),
+              "%s: the %s companion holds %r" % (label, what, "1" if greyed else ""))
 
-# A browser posts the two companions and no box from that greyed page.
-rendered = s.post("step4.html",
-                  [("warc", ""), ("warccdx", ""), ("warccdx", companion(page))])
-check("WarcCdx=1" in textarea(rendered, "winprofile").splitlines(),
-      "a greyed CDXJ box keeps its stored value")
-cmd = textarea(rendered, "command").split()
-# --user-agent is unconditional: an empty textarea holds no flag either.
-check("--user-agent" in cmd and "--warc-cdx" not in cmd,
-      "a greyed CDXJ box emits no flag")
+    # A browser posts the two companions and no box from that greyed page.
+    rendered = s.post("step4.html",
+                      [("warc", ""), (name, ""), (name, companion(page, name))])
+    check("%s=1" % key in textarea(rendered, "winprofile").splitlines(),
+          "a greyed %s box keeps its stored value" % what)
+    cmd = textarea(rendered, "command").split()
+    # --user-agent is unconditional: an empty textarea holds no flag either.
+    check("--user-agent" in cmd and flag not in cmd,
+          "a greyed %s box emits no flag" % what)
 
-# Ungreyed, the box decides again: the companion is empty and the box posts.
-rendered = s.post("step4.html", [("warc", "on"), ("warccdx", ""), ("warccdx", "")])
-check("WarcCdx=0" in textarea(rendered, "winprofile").splitlines(),
-      "an unticked CDXJ box clears the stored value")
-rendered = s.post("step4.html", [("warc", "on"), ("warccdx", ""), ("warccdx", ""),
-                                 ("warccdx", "on")])
-check("--warc-cdx" in textarea(rendered, "command").split(),
-      "a ticked CDXJ box under a set WARC box emits the flag")
-
+    # Ungreyed, the box decides again: the companion is empty and the box posts.
+    rendered = s.post("step4.html", [("warc", "on"), (name, ""), (name, "")])
+    check("%s=0" % key in textarea(rendered, "winprofile").splitlines(),
+          "an unticked %s box clears the stored value" % what)
+    rendered = s.post("step4.html", [("warc", "on"), (name, ""), (name, ""),
+                                     (name, "on")])
+    check(flag in textarea(rendered, "command").split(),
+          "a ticked %s box under a set WARC box emits the flag" % what)
 sys.exit(rc)
 PY
 echo OK

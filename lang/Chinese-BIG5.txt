@@ -1034,8 +1034,8 @@ Also write a sorted CDXJ index listing every record in the WARC archive, for rep
 同時寫入排序過的 CDXJ 索引，列出 WARC 封存檔中的每筆記錄，供重播工具使用。
 Package the crawl as a WACZ file
 將此次抓取封裝為 WACZ 檔案
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-將 WARC 封存檔、CDXJ 索引與鏡像頁面封裝成單一 WACZ 檔案；會一併啟用 WARC 封存檔與 CDXJ 索引。
+Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file. It needs the WARC archive and always writes the CDXJ index.
+將 WARC 封存檔、CDXJ 索引與鏡像頁面封裝成單一 WACZ 檔案。需要啟用 WARC 封存檔，且一律會寫入 CDXJ 索引。
 WARC segment size limit:
 WARC 分段大小上限：
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.

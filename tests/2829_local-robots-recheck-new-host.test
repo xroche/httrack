@@ -36,6 +36,7 @@ crawl() {
     shift 2
     before=$(wc -l <"$SRV_LOG")
     local_crawl --log "${tmpdir}/log-${name}" --quiet --events -c1 -r3 -e -z \
+        --disable-security-limits -%c0 \
         -F 'Mozilla nobotsrobots' -O "${tmpdir}/${name}" "$url" "$@" ||
         fail "crawl ${name} failed: $(<"${tmpdir}/log-${name}")"
     reqs=$(tail -n "+$((before + 1))" "$SRV_LOG")

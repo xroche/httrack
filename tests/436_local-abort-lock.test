@@ -117,7 +117,8 @@ echo "OK"
 
 # The links the abort left online are what --continue fetches.
 printf '[a --continue after the abort finishes the mirror] ..	'
-local_crawl --log "$crawllog" -O "$out" "${common[@]}" --continue \
+# -A0 lifts the rate limit, under which these 5 MB take about 50s.
+local_crawl --log "$crawllog" -O "$out" "${common[@]}" --continue -A0 \
     "${BASEURL}/bigfiles/index.html" || fail "the --continue crawl failed"
 for i in 0 1 2 3 4 5 6 7; do
     test -f "${bigdir}/p${i}.bin" || fail "the --continue did not fetch p${i}.bin"

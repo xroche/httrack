@@ -75,19 +75,15 @@ senses. One is a value split across keys that mean nothing apart. `Proxy`,
 two bits of one `--host-control`, so both set send `--host-control=3`: a second
 `--host-control` would replace the first. The other is a gate: the checkbox is
 necessary for its value to reach the command line (`ini_gated_values[]` in
-`src/htsserver.c`). `Warc` gates `WarcFile`, `WarcMaxSize` and `WarcCdx`,
+`src/htsserver.c`). `Warc` gates `WarcFile`, `WarcMaxSize`, `WarcCdx` and `Wacz`,
 `Sitemap` gates `SitemapUrl`, `SingleFile` gates `SingleFileMaxSize`, and
 `Sandbox` set to 1 gates `SandboxRead`. A
 cleared box keeps the typed value in the file and emits no flag, so reopening
 the project finds the field as the user left it. The relation is symmetric,
 and `tools/gen-winprofile-keys.py` rejects an edge only one end names.
 
-`Warc` gates `Wacz` in WinHTTrack, whose dialog nests the box under WARC, and
-in the engine call. WebHTTrack lists the three boxes as siblings and still
-sends `--wacz` alone, and Android has no `Wacz` box. `--wacz` names an archive of its own and needs no
-`--warc`. There the gate would drop a flag with nothing on screen to
-explain it. `WarcCdx` is gated everywhere, because `--warc-cdx` only indexes
-an archive it cannot name.
+Both GUIs grey out the `WarcCdx` and `Wacz` boxes while WARC is off, and
+`hts_winprofile_argv` gates both on `Warc` too. Android has no `Wacz` box.
 
 Necessary is not sufficient, and the column says nothing about which flags
 appear together. A ticked box does not oblige a front end to emit the value:
@@ -174,6 +170,9 @@ Also, a profile from another machine names a file that is not there.
 The engine call trims the blanks around each `Accept*` value and around each
 half of a `MIMEDefs` pair, so `MIMEDefsExt1= php ` still sends `php=...`. A
 pair with an empty half sends nothing.
+
+`CookiesFile` sends `--cookies-file` with the trimmed path, or nothing when
+blank. The crawl writes the jar back there.
 
 A `default_state` of `derived` means the value is computed at run time, so no
 fixed default can be stated. Two rows have one: `AcceptLanguage`, built from the
