@@ -171,9 +171,6 @@ The engine call trims the blanks around each `Accept*` value and around each
 half of a `MIMEDefs` pair, so `MIMEDefsExt1= php ` still sends `php=...`. A
 pair with an empty half sends nothing.
 
-`CookiesFile` sends `--cookies-file` with the trimmed path, or nothing when
-blank. The crawl writes the jar back there.
-
 A `default_state` of `derived` means the value is computed at run time, so no
 fixed default can be stated. Two rows have one: `AcceptLanguage`, built from the
 device locale, and `UserID`, which carries the engine's own version. A consumer
