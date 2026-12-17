@@ -165,6 +165,18 @@ const char *hash_url_key(hash_struct *hash, const char *adr, const char *fil,
   return url_key_split(hash, adr, fil, dst, &host_len);
 }
 
+/* see htshash.h */
+coucal_hashkeys hash_url_hashes(hash_struct *hash, const char *adr,
+                                const char *fil, hts_buf dst) {
+  size_t host_len, i;
+
+  (void) url_key_split(hash, adr, fil, dst, &host_len);
+  /* the compare ignores the host's case, so the hash must too */
+  for (i = 0; i < host_len; i++)
+    dst.p[i] = (char) hts_tolower((unsigned char) dst.p[i]);
+  return coucal_hash_string(dst.p);
+}
+
 /* Pseudo-key (lien_url structure) hash function */
 static coucal_hashkeys
 key_adrfil_hashes_generic(void *arg, coucal_key_const value, const int former) {
@@ -172,13 +184,8 @@ key_adrfil_hashes_generic(void *arg, coucal_key_const value, const int former) {
   const lien_url *const lien = (const lien_url *) value;
   const char *const adr = !former ? lien->adr : lien->former_adr;
   const char *const fil = !former ? lien->fil : lien->former_fil;
-  size_t host_len, i;
 
-  (void) url_key_split(hash, adr, fil, HTS_BUF(hash->normfil), &host_len);
-  /* the compare ignores the host's case, so the hash must too */
-  for (i = 0; i < host_len; i++)
-    hash->normfil[i] = (char) hts_tolower((unsigned char) hash->normfil[i]);
-  return coucal_hash_string(hash->normfil);
+  return hash_url_hashes(hash, adr, fil, HTS_BUF(hash->normfil));
 }
 
 /* Compare as key_adrfil_equals_generic() with aliases and keys resolved. */

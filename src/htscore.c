@@ -432,7 +432,7 @@ void hts_link_set_self_parented(httrackp *opt, int depth, int pass2) {
 }
 
 void hts_invalidate_link(httrackp * opt, int lpos) {
-  hts_patterns_cancelled(opt, lpos);
+  /* devalidate entry  */
   opt->liens[lpos]->pass2 = -1;
 }
 
@@ -2850,6 +2850,8 @@ void host_ban(httrackp * opt, int ptr,
       hts_log_print(opt, LOG_DEBUG, "Cancel: %s%s",
                     adr_nologin(opt, heap_at(opt, i)->adr),
                     heap_at(opt, i)->fil);
+      /* failed, as the timeout that banned the host */
+      hts_patterns_fetched(opt, i, STATUSCODE_TIMEOUT, HTS_FALSE);
       // keep the hash entry, so meeting the link again re-checks its save name
       hts_invalidate_link(opt, i);
     }
@@ -2955,6 +2957,8 @@ static hts_boolean live_cancel_link_(httrackp *opt, struct_back *sback, int i) {
   }
   hts_log_print(opt, LOG_DEBUG, "Cancel: %s%s",
                 adr_nologin(opt, heap_at(opt, i)->adr), heap_at(opt, i)->fil);
+  hts_patterns_refused(opt, heap_at(opt, i)->adr, heap_at(opt, i)->fil,
+                       HTS_REFUSAL_FILTER);
   hts_invalidate_link(opt, i);
   /* the main loop takes every cancelled link out of this count */
   HTS_STAT.stat_background++;

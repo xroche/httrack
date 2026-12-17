@@ -545,6 +545,9 @@ int main(int argc, char **argv) {
   args[argn++] = av[5];
   if (pause_mode)
     args[argn++] = av[6];
+  /* one more option, such as --stats-patterns */
+  if (getenv("TRANSFERPOLL_ARG") != NULL)
+    args[argn++] = getenv("TRANSFERPOLL_ARG");
   args[argn] = NULL;
 
   /* the first call only turns the copy on */

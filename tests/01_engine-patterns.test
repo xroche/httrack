@@ -39,6 +39,14 @@ selftest_queue_lines 'URL patterns: 3 for 3 URLs, the largest first
     patterns 100 10 f:Ex.COM/a q:ex.com/a f:ex.com/A f:u:pw@ex.com/b \
     q:HTTPS://ex.com/b r9:http://v:pw@ex.com/b
 
+# Two URLs are one when the link table holds them as one: by default it drops
+# a www. prefix and sorts the query. The first spelling names the pattern.
+selftest_queue_lines 'URL patterns: 2 for 2 URLs, the largest first
+  ex.com/q.zip?a=*&b=*: 1 URL (50%), 0 fetched, 0 failed, 0 queued, 1 refused (filter 1), e.g. http://ex.com/q.zip?a=1&b=2
+  www.ex.com/w.zip: 1 URL (50%), 0 fetched, 0 failed, 0 queued, 1 refused (filter 1), e.g. http://www.ex.com/w.zip' \
+    patterns 100 10 r9:www.ex.com/w.zip r9:ex.com/w.zip 'r9:ex.com/q.zip?a=1&b=2' \
+    'r9:ex.com/q.zip?b=2&a=1'
+
 # A URL counts once, as the furthest of refused, queued, failed, fetched and
 # refused at its fetch that it reached: a retry, a refusal from another link, a
 # refusal before it was taken, a fetch that refuses it. Within that, its first
@@ -61,16 +69,16 @@ seq_urls() { # seq_urls PREFIX FIRST LAST [SUFFIX]: one fetched URL per number
     for ((i = $2; i <= $3; i++)); do printf 'f:%s%s%s\n' "$1" "$i" "${4:-}"; done
 }
 
-# A cap of 1 pattern remembers 1000 URLs. Past them, a new URL is not counted,
+# A cap of 2 patterns remembers 2000 URLs. Past them, a new URL is not counted,
 # and the report says so.
-IFS=$'\n' read -r -d '' -a many < <(seq_urls ex.com/n/ 1 1000) || true
-selftest_queue_lines 'URL patterns: 1 for 1000 URLs, the largest first
-  ex.com/n/*: 1000 URLs (100%), 1000 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/n/1
-  URLs past the first 1000 were not counted' \
-    patterns 1 1 "${many[@]}" f:ex.com/n/1000 f:ex.com/n/1 f:ex.com/n/1001 \
-    f:ex.com/n/1001
-selftest_queue_head ',"patterns":1,"urls":1000,"over_cap":0,"urls_full":true,"top":[' \
-    patterns-json 1 1 "${many[@]}" f:ex.com/n/1001
+IFS=$'\n' read -r -d '' -a many < <(seq_urls ex.com/n/ 1 2000) || true
+selftest_queue_lines 'URL patterns: 1 for 2000 URLs, the largest first
+  ex.com/n/*: 2000 URLs (100%), 2000 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/n/1
+  URLs past the first 2000 were not counted' \
+    patterns 2 1 "${many[@]}" f:ex.com/n/2000 f:ex.com/n/1 f:ex.com/n/2001 \
+    f:ex.com/n/2001
+selftest_queue_head ',"patterns":1,"urls":2000,"over_cap":0,"urls_full":true,"top":[' \
+    patterns-json 2 1 "${many[@]}" f:ex.com/n/2001
 
 # The 32nd distinct name under one folder folds the position, and the names
 # counted before it merge into the same pattern. 31 do not fold.
@@ -144,7 +152,8 @@ selftest_queue_lines 'URL patterns: 4 for 8 URLs, the largest first
     patterns 100 2 r9:ex.com/z/1.zip r9:ex.com/z/2.zip r11:ex.com/z/3.zip \
     f:ex.com/d 'q:ex.com/c?i=1' 'f:ex.com/c?i=2' 'f:ex.com/b?i=1' 'q:ex.com/b?i=2'
 
-selftest_queue ',"patterns":2,"urls":4,"over_cap":1,"urls_full":false,"top":[{"pattern":"ex.com/day?d=*","count":2,"fetched":1,"failed":0,"queued":1,"refused":0,"sample":"http://ex.com/day?d=1"},{"pattern":"ex.com/f.zip","count":1,"fetched":0,"failed":0,"queued":0,"refused":1,"reasons":{"filter":1},"sample":"http://ex.com/f.zip"}]' \
-    patterns-json 2 5 'f:ex.com/day?d=1' 'q:ex.com/day?d=2' r9:ex.com/f.zip f:b.com/z
+selftest_queue ',"patterns":2,"urls":5,"over_cap":1,"urls_full":false,"top":[{"pattern":"ex.com/day?d=*","count":3,"fetched":1,"failed":1,"queued":1,"refused":0,"sample":"http://ex.com/day?d=1"},{"pattern":"ex.com/f.zip","count":1,"fetched":0,"failed":0,"queued":0,"refused":1,"reasons":{"filter":1},"sample":"http://ex.com/f.zip"}]' \
+    patterns-json 2 5 'f:ex.com/day?d=1' 'q:ex.com/day?d=2' 'e:ex.com/day?d=3' \
+    r9:ex.com/f.zip f:b.com/z
 
 selftest_run_queued

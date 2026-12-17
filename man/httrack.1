@@ -327,7 +327,7 @@ write hts\-manifest.jsonl, one JSON line per fetched file: URL, local path, stat
 .IP \-@E
 write hts\-events.jsonl, one JSON line per refused URL with the reason, then a summary of the refusals (\-\-events[=0])
 .IP \-@P
-at the end, report the URLs fetched, failed, queued and refused, grouped by pattern such as example.com/calendar?day=*, in hts\-log.txt and as a patterns line in hts\-events.jsonl. A link on a page not parsed before a cap or a stop is not counted (\-\-stats\-patterns[=0])
+at the end, report the URLs fetched, failed, queued and refused, grouped by pattern such as example.com/calendar?day=*, in hts\-log.txt and as a patterns line in hts\-events.jsonl. Links on pages never parsed are not counted (\-\-stats\-patterns[=0])
 .IP \-@C
 read JSON commands (pause, resume, stop, status, add_url, setfilters) from a file outside the folders the crawl writes. No link deeper in the mirror may lead to its folder. Each line runs once by its id, and the answer goes to hts\-events.jsonl, so the option turns on \-\-events. The crawl starts paused (\-\-control /tmp/agent.jsonl) (\-\-control <param>)
 .IP \-@H

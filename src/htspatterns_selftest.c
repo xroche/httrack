@@ -35,9 +35,11 @@ Please visit our Website: http://www.httrack.com
 #include "htspatterns.h"
 
 /* Count each <kind>:[<scheme>://]<host>/<path> of argv in a new set of `cap`
-   patterns: f fetched, e failed, q queued, r<N> refused for reason N, d<N>
-   refused at its fetch for reason N. Return NULL on a bad argument. */
-static hts_patterns *st_patterns_fill(int argc, char **argv) {
+   patterns, which tells URLs apart by `hash`: f fetched, e failed, q queued,
+   r<N> refused for reason N, d<N> refused at its fetch for reason N. Return
+   NULL on a bad argument. */
+static hts_patterns *st_patterns_fill(hash_struct *hash, int argc,
+                                      char **argv) {
   hts_patterns *p;
   int i;
 
@@ -45,7 +47,7 @@ static hts_patterns *st_patterns_fill(int argc, char **argv) {
     fprintf(stderr, "patterns: takes <cap> <top> [<kind>:<url>]...\n");
     return NULL;
   }
-  p = hts_patterns_new((size_t) atoi(argv[0]));
+  p = hts_patterns_new((size_t) atoi(argv[0]), hash);
   for (i = 2; p != NULL && i < argc; i++) {
     const char *const colon = strchr(argv[i], ':');
     const char *const scheme = colon != NULL ? strstr(colon, "://") : NULL;
@@ -75,31 +77,43 @@ static hts_patterns *st_patterns_fill(int argc, char **argv) {
 
 /* -#test=patterns <cap> <top> [<kind>:<url>]...: print the report table. */
 static int st_patterns(httrackp *opt, int argc, char **argv) {
-  hts_patterns *p = st_patterns_fill(argc, argv);
+  hash_struct hash;
+  hts_patterns *p;
   String text = STRING_EMPTY;
+  int ret = 1;
 
-  if (p == NULL)
-    return 1;
-  hts_patterns_table(p, (size_t) atoi(argv[1]), &text);
-  fputs(StringBuff(text), stdout);
+  hash_init(opt, &hash, opt->urlhack);
+  p = st_patterns_fill(&hash, argc, argv);
+  if (p != NULL) {
+    ret = 0;
+    hts_patterns_table(p, (size_t) atoi(argv[1]), &text);
+    fputs(StringBuff(text), stdout);
+  }
   StringFree(text);
   hts_patterns_free(&p);
-  return 0;
+  hash_free(&hash);
+  return ret;
 }
 
 /* -#test=patterns-json <cap> <top> [<kind>:<url>]...: print the JSON fields
    of the report. */
 static int st_patterns_json(httrackp *opt, int argc, char **argv) {
-  hts_patterns *p = st_patterns_fill(argc, argv);
+  hash_struct hash;
+  hts_patterns *p;
   String text = STRING_EMPTY;
+  int ret = 1;
 
-  if (p == NULL)
-    return 1;
-  hts_patterns_json(p, (size_t) atoi(argv[1]), &text);
-  puts(StringBuff(text));
+  hash_init(opt, &hash, opt->urlhack);
+  p = st_patterns_fill(&hash, argc, argv);
+  if (p != NULL) {
+    ret = 0;
+    hts_patterns_json(p, (size_t) atoi(argv[1]), &text);
+    puts(StringBuff(text));
+  }
   StringFree(text);
   hts_patterns_free(&p);
-  return 0;
+  hash_free(&hash);
+  return ret;
 }
 
 const struct selftest_entry selftests_patterns[] = {

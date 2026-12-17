@@ -42,6 +42,17 @@ head -c 3000 /dev/zero >"${root}/big.bin"
     for i in $(seq 4 30); do echo "<a href=\"calendar.html?day=${i}\">${i}</a>"; done
 } >"${root}/days.html"
 printf '<html>day</html>\n' >"${root}/calendar.html"
+# /hops/ redirects: r1 to r2 to final.html, pic.gif to real.gif, self.html to
+# itself. slow.html outlasts -T2, so -H1 bans the host with a1 to a3 queued.
+mkdir -p "${root}/hops" "${root}/abortpurge"
+printf 'final' >"${root}/hops/final.html"
+printf 'GIF' >"${root}/hops/real.gif"
+printf '%s\n' '<a href="/hops/r1">r</a><img src="/hops/pic.gif">' \
+    '<a href="/hops/self.html">s</a>' >"${root}/hops.html"
+{
+    echo '<a href="slow.html">s</a>'
+    printf '<a href="a%d.html">a</a>\n' 1 2 3
+} >"${root}/abortpurge/ban.html"
 
 local_server_start --root "$root"
 require_httrack
@@ -116,4 +127,28 @@ events z1 1 {'filter': 1}
 events z2 1 {'filter': 1}
 events z3 1 {'filter': 1}
 log zips 3" || fail_dump "unexpected patterns: ${got}" "${out}/hts-log.txt"
+
+# A redirect source counts as fetched, the type check's probe included.
+out="${tmpdir}/hops"
+local_crawl --log "${tmpdir}/log3" --stats-patterns -O "$out" --quiet -c1 -r3 \
+    "${BASEURL}/hops.html"
+log="${out}/hts-log.txt"
+grep -q 'URL patterns: 7 for 7 URLs, the largest first' "$log" ||
+    fail_dump "wrong redirect totals" "$log"
+for f in r1 r2 pic\\.gif self\\.html; do
+    grep -Eq "/hops/${f}: 1 URL \([0-9]+%\), 1 fetched, 0 failed" "$log" ||
+        fail_dump "redirect ${f} not fetched" "$log"
+done
+
+# A host banned for its timeouts leaves its queued links failed, not refused,
+# and its robots.txt uncounted.
+out="${tmpdir}/ban"
+local_crawl --log "${tmpdir}/log4" --stats-patterns -O "$out" --quiet -c1 -T2 \
+    -R0 -H1 "${BASEURL}/abortpurge/ban.html" || true
+log="${out}/hts-log.txt"
+for f in a1 a2 a3; do
+    grep -Eq "/abortpurge/${f}\.html: 1 URL \([0-9]+%\), 0 fetched, 1 failed, 0 queued, 0 refused" "$log" ||
+        fail_dump "banned ${f} not failed" "$log"
+done
+! grep -q 'robots\.txt:' "$log" || fail_dump "robots.txt counted" "$log"
 echo "patterns OK"

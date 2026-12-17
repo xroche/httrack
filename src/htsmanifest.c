@@ -501,6 +501,7 @@ void hts_manifest_hop(httrackp *opt, int parent, const char *adr,
   hts_manifest_entry e;
   manifest_strings BIGSTK str;
 
+  hts_patterns_answered(opt, adr, fil, r->statuscode);
   if (!line_start(opt, adr, fil, &m, &e, &str))
     return;
   e.status = r->statuscode;

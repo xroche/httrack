@@ -96,7 +96,8 @@ void hts_manifest_kept(httrackp *opt, const char *adr, const char *fil,
 void hts_manifest_listed(httrackp *opt, const char *save);
 
 /* Append the line for adr/fil, a redirect `r` that a type check followed to
-   moved_adr/moved_fil while page `parent` was parsed. Crawl thread only. */
+   moved_adr/moved_fil while page `parent` was parsed, and count it for
+   --stats-patterns. Crawl thread only. */
 void hts_manifest_hop(httrackp *opt, int parent, const char *adr,
                       const char *fil, const htsblk *r, const char *moved_adr,
                       const char *moved_fil);
