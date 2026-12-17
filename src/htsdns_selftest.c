@@ -1206,6 +1206,7 @@ static int addr_class_selftests(void) {
       {"feff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", HTS_TRUE},
       {"ff00::", HTS_TRUE},
       {"ff02::1", HTS_TRUE},
+      {"ffff::", HTS_TRUE},
       {"fbff:ffff::", HTS_FALSE},
       {"fc00::", HTS_TRUE},
       {"fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", HTS_TRUE},
@@ -1235,6 +1236,7 @@ static int addr_class_selftests(void) {
       {"2002:7f00:2::1", HTS_TRUE},
       {"2002:a00:1::", HTS_TRUE},
       {"2002:a9fe:a9fe::", HTS_TRUE},
+      {"2002:a08:808::", HTS_TRUE}, /* 10.8.8.8 */
       {"2002:808:808::", HTS_FALSE},
       {"2003:7f00:2::", HTS_FALSE},
 #endif

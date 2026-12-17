@@ -3,7 +3,8 @@
 # --control: a host name that resolves to a local address other than a start
 # URL's is never connected to, whether a link, an add_url, a redirect, a type
 # probe, an FTP link or a fallback to the host's next address leads there. A
-# crawl without --control, or one started on that address, does fetch it.
+# crawl without --control, through a proxy, or started on that address, does
+# fetch it.
 
 set -euo pipefail
 
@@ -64,8 +65,10 @@ local_server_start --env LOCAL_SERVER_VERBOSE=1 --env "HOPS_AWAY_PORT=${pport}" 
 
 # private_requests: how many requests reached the private servers
 private_requests() {
-    echo $(($(count_matching_lines '"[A-Z]* /' "${tmpdir}/private.log") +
-        $(count_matching_lines . "${tmpdir}/ftp.log")))
+    local http ftp
+    http=$(count_matching_lines '"[A-Z]* /' "${tmpdir}/private.log")
+    ftp=$(count_matching_lines . "${tmpdir}/ftp.log")
+    echo $((http + ftp))
 }
 reset_logs() { : >"${tmpdir}/private.log" && : >"${tmpdir}/ftp.log"; }
 # refusals EVENTS URL: how many private_address refusals EVENTS has for URL
@@ -74,8 +77,9 @@ refusals() {
 }
 
 # A link, a link's redirect, an add_url and an add_url's probed redirect.
+# -%N0 probes an unknown type with a HEAD before the GET.
 reset_logs
-control_start "${tmpdir}/ctl" "${tmpdir}/ctl.jsonl" -s0 -R3 \
+control_start "${tmpdir}/ctl" "${tmpdir}/ctl.jsonl" -s0 -R3 -%N0 \
     --control-hosts "127.0.0.1,private.test,[::1],[64:ff9b::7f00:2]" \
     --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
 control_send "${tmpdir}/ctl.jsonl" '{"v":1,"id":"f","cmd":"setfilters","rules":["+*"]}'
@@ -89,12 +93,17 @@ crawlpid=
 test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${tmpdir}/ctl.log")"
 test "$(private_requests)" = 0 ||
     fail "--control reached a private address: $(<"${tmpdir}/private.log") $(<"${tmpdir}/ftp.log")"
-# once each, so -R3 retried none
+# one event line per URL
 for u in "${private}/p/"{link,added,moved,probed}.html "${private}/p/bare" \
     "ftp://private.test:${FTP_PORT}/f.bin" "http://[::1]:${pport}/p/v6.html" \
     "http://[64:ff9b::7f00:2]:${pport}/p/nat64.html"; do
     assert_eq 1 "$(refusals "$CONTROL_EVENTS" "$u")" "private_address refusals of ${u}"
 done
+# The summary counts every refusal: bare twice, its HEAD probe then its GET.
+summary=$(grep -a '"event":"summary"' "$CONTROL_EVENTS") || fail "no summary line"
+re='"refusals":([0-9]+),"urls":([0-9]+),'
+[[ $summary =~ $re ]] || fail "unexpected summary: ${summary}"
+assert_eq "$((BASH_REMATCH[2] + 1))" "${BASH_REMATCH[1]}" "a refusal repeated: ${summary}"
 assert_eq 0 "$(count_matching_lines 'spoof.html","reason"' "$CONTROL_EVENTS")" \
     "a server's reason phrase made a refusal"
 test -s "${tmpdir}/ctl/127.0.0.1_${SRV_PORT}/index.html" || fail "the start page is missing"
@@ -110,6 +119,7 @@ for f in link.html moved.html bare; do
 done
 test -s "${tmpdir}/plain/private.test_${FTP_PORT}/f.bin" ||
     fail "the plain crawl did not fetch f.bin: $(<"${tmpdir}/ftp.log")"
+test "$(private_requests)" -gt 2 || fail "the request count misses the plain crawl"
 test -s "${tmpdir}/plain/hts-events.jsonl" || fail "the plain crawl wrote no events"
 assert_eq 0 "$(count_matching_lines 'private_address' "${tmpdir}/plain/hts-events.jsonl")" \
     "a plain crawl reported a private address"
@@ -131,6 +141,18 @@ test "$(private_requests)" = 0 ||
     fail "the fallback reached a private address: $(<"${tmpdir}/private.log")"
 assert_eq 1 "$(refusals "$CONTROL_EVENTS" "http://multi.test:${pport}/p/multi.html")" \
     "private_address refusals after the fallback"
+
+# The proxy is the user's choice, so a connect to it is not checked.
+reset_logs
+control_start "${tmpdir}/proxy" "${tmpdir}/proxy.jsonl" -s0 -P "127.0.0.2:${pport}" \
+    --max-time="$CRAWL_MAX_TIME" "${private}/p/index.html"
+control_send "${tmpdir}/proxy.jsonl" '{"v":1,"id":"r","cmd":"resume"}'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "proxy: httrack exited ${rc}: $(<"${tmpdir}/proxy.log")"
+test "$(count_matching_lines -F "GET ${private}/p/index.html" "${tmpdir}/private.log")" -gt 0 ||
+    fail "the crawl did not reach its proxy: $(<"$CONTROL_EVENTS")"
 
 # A start URL on the private address keeps that address open to --control.
 reset_logs
