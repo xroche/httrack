@@ -150,7 +150,7 @@ want("--debug-headers")
 want("--host-control=2")
 reject("--warc")
 reject("--replace-external")
-# A cleared box gates its value out of the command line and keeps it on disk.
+# A cleared box gates its dependants out of the command line and keeps them on disk.
 reject("--wacz")
 reject('--warc-file "keepme"')
 if ini.get("WarcFile") != "keepme":
