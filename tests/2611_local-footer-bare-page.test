@@ -59,7 +59,8 @@ crawl() { # crawl LABEL [httrack args...], leaving the mirrored pages in $mir
     local label=$1
     shift
     local_crawl --log "$tmpdir/log-$label" -O "$tmpdir/$label" --quiet \
-        --robots=0 --timeout=30 --retries=0 "$@" "$BASEURL/footer/index.html" ||
+        --robots=0 --timeout=30 --retries=0 --disable-security-limits -%c0 \
+        "$@" "$BASEURL/footer/index.html" ||
         fail "$label crawl failed"
 }
 
