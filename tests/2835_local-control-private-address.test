@@ -1,0 +1,101 @@
+#!/bin/bash
+#
+# --control: a host name that resolves to a private address other than a start
+# URL's is never connected to, whether a link, an add_url, a redirect or an
+# add_url's type probe leads there. A crawl without --control, or one started
+# on that address, does fetch it.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+if test "${V6_SUPPORT:-}" == "no"; then
+    echo "no IPv6 support (resolver override compiled out), skipping"
+    exit 77
+fi
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_private.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    set +e
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+test -n "${SRV_PYTHON:-}" || SRV_PYTHON=$(find_python) || skip "python3 not found"
+# WSL2's httrack.exe cannot see WSL's 127.0.0.2, and Hurd has one loopback IP
+if ! test "$HTS_OS" = Linux || ! test "$(suite_backend)" = posix ||
+    ! "$SRV_PYTHON" -c 'import socket; socket.socket().bind(("127.0.0.2", 0))' 2>/dev/null; then
+    skip "127.0.0.2 is not a local address here"
+fi
+require_httrack
+
+root="${tmpdir}/root"
+mkdir -p "${root}/p"
+for f in index link added probed moved; do
+    printf '%s\n' "$f" >"${root}/p/${f}.html"
+done
+
+# The private server, at 127.0.0.2, which private.test resolves to.
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --log "${tmpdir}/private.log" \
+    --root "$root" --bind 127.0.0.2
+pport=$SRV_PORT
+private="http://private.test:${pport}"
+export HTTRACK_DEBUG_RESOLVE="private.test:127.0.0.2"
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --env "HOPS_AWAY_PORT=${pport}" \
+    --root "$root"
+printf '<a href="%s/p/link.html">l</a><a href="/hops/toprivate.html">r</a>\n' \
+    "$private" >"${root}/index.html"
+
+# private_requests: how many requests reached the private server
+private_requests() { count_matching_lines '"[A-Z]* /' "${tmpdir}/private.log"; }
+
+# A link, a link's redirect, an add_url and an add_url's probed redirect.
+: >"${tmpdir}/private.log"
+control_start "${tmpdir}/ctl" "${tmpdir}/ctl.jsonl" -s0 \
+    --control-hosts "127.0.0.1,private.test" --max-time="$CRAWL_MAX_TIME" \
+    "${BASEURL}/index.html"
+control_send "${tmpdir}/ctl.jsonl" '{"v":1,"id":"f","cmd":"setfilters","rules":["+*"]}'
+control_send "${tmpdir}/ctl.jsonl" \
+    "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${private}/p/added.html\",\"${BASEURL}/hops/toprivate\"]}"
+control_send "${tmpdir}/ctl.jsonl" '{"v":1,"id":"r","cmd":"resume"}'
+control_await_applied '"a"'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${tmpdir}/ctl.log")"
+test "$(private_requests)" = 0 ||
+    fail "--control reached a private address: $(<"${tmpdir}/private.log")"
+for f in link added moved probed; do
+    assert_match "\"event\":\"refused\",\"url\":\"http://private.test:${pport}/p/${f}.html\",\"reason\":\"private_address\"" \
+        "$(<"$CONTROL_EVENTS")" "no private_address refusal for ${f}.html"
+done
+test -s "${tmpdir}/ctl/127.0.0.1_${SRV_PORT}/index.html" || fail "the start page is missing"
+
+# Control: without --control, the same crawl fetches from the private server.
+: >"${tmpdir}/private.log"
+local_crawl --log "${tmpdir}/plain.log" -O "${tmpdir}/plain" -s0 -r3 "+private.test*" \
+    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html" || true
+test -s "${tmpdir}/plain/private.test_${pport}/p/link.html" ||
+    fail "the plain crawl did not fetch link.html: $(<"${tmpdir}/private.log")"
+test -s "${tmpdir}/plain/private.test_${pport}/p/moved.html" ||
+    fail "the plain crawl did not follow the redirect: $(<"${tmpdir}/private.log")"
+
+# A start URL on the private address keeps that address open to --control.
+: >"${tmpdir}/private.log"
+control_start "${tmpdir}/start" "${tmpdir}/start.jsonl" -s0 \
+    --max-time="$CRAWL_MAX_TIME" "${private}/p/index.html"
+control_send "${tmpdir}/start.jsonl" \
+    "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${private}/p/added.html\"]}"
+control_send "${tmpdir}/start.jsonl" '{"v":1,"id":"r","cmd":"resume"}'
+control_await_applied '"a"'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "start: httrack exited ${rc}: $(<"${tmpdir}/start.log")"
+test -s "${tmpdir}/start/private.test_${pport}/p/added.html" ||
+    fail "a start URL's own address was refused: $(<"$CONTROL_EVENTS")"
+ok "--control connects to no private address but a start URL's"

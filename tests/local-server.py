@@ -3468,6 +3468,9 @@ class Handler(SimpleHTTPRequestHandler):
         "toblocked.php": (302, "/blocked/f.php"),
         # Another server, named by HOPS_AWAY_PORT (test 2830).
         "away.php": (302, "http://127.0.0.1:{away}/secret/x.html"),
+        # A host name HTTRACK_DEBUG_RESOLVE pins to a private address (2835).
+        "toprivate": (302, "http://private.test:{away}/p/probed.html"),
+        "toprivate.html": (302, "http://private.test:{away}/p/moved.html"),
     }
 
     def route_hops(self):
@@ -5807,6 +5810,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/hops/tonobots.php": route_hops,
         "/hops/toblocked.php": route_hops,
         "/hops/away.php": route_hops,
+        "/hops/toprivate": route_hops,
+        "/hops/toprivate.html": route_hops,
         "/hops/turn.html": route_hops_turn,
         "/hops/heavy": route_hops_heavy,
         "/cssparen/index.html": route_cssparen_index,

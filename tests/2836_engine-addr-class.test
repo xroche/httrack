@@ -1,0 +1,13 @@
+#!/bin/bash
+#
+# --control tells private, loopback and link-local addresses from public ones.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+out=$(httrack -#test=addrclass run)
+test "$out" = "addr-class-selftest: OK" ||
+    fail "expected 'addr-class-selftest: OK', got: $out"
+ok "the address classifier passes"

@@ -2775,6 +2775,13 @@ static T_SOC newhttp_open(httrackp *opt, htsblk *retour, SOCaddr *server,
   // make a copy for external clients
   SOCaddr_copy_SOCaddr(retour->address, *server);
   retour->address_size = SOCaddr_size(retour->address);
+  /* checked on the address used, so no later lookup can change it. A proxy
+     the user chose resolves the origin itself. */
+  if (!retour->req.proxy.active && !hts_control_addr_ok(opt, server)) {
+    htsblk_failf(retour, "%s", HTS_ADDR_REFUSED_MSG);
+    *try_next = HTS_TRUE;
+    return INVALID_SOCKET;
+  }
 
   if (bind_dns != NULL) {
     hts_boolean family_seen = HTS_FALSE;
@@ -2961,6 +2968,8 @@ T_SOC newhttp_addrs(httrackp *opt, const char *_iadr, htsblk *retour, int port,
       if (skipped != NULL) {
         *skipped = t;
       }
+    } else if (strcmp(retour->msg, HTS_ADDR_REFUSED_MSG) == 0) {
+      retour->statuscode = STATUSCODE_INVALID; // a retry meets the same check
     }
 
   } else {                      // on doit ouvrir un fichier local!

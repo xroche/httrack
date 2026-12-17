@@ -2705,6 +2705,9 @@ void back_set_finished(httrackp *opt, struct_back *sback, const int p) {
       if (!closed)
         back_report_write_failure(opt, &back[p]);
     }
+    if (strcmp(back[p].r.msg, HTS_ADDR_REFUSED_MSG) == 0)
+      hts_link_refused(opt, 0, back[p].url_adr, back[p].url_fil,
+                       HTS_REFUSAL_PRIVATE_ADDRESS, NULL);
     /* a GET follows a HEAD probe, unless it redirects */
     if (back[p].head_request != 1 || HTTP_IS_REDIRECT(back[p].r.statuscode))
       hts_control_fetched(opt, back[p].url_adr, back[p].url_fil,

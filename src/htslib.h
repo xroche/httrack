@@ -636,6 +636,18 @@ const char *hts_dns_strerror(const hts_dns_result *res);
    htsblk.msg. */
 #define HTS_DNS_FAIL_PREFIX "Unable to get server's address: "
 #define HTS_DNS_BIND_PREFIX "Unable to bind the local address: "
+/* The message of a connect --control refuses, see hts_control_addr_ok(). */
+#define HTS_ADDR_REFUSED_MSG "Refused: the server's address is private"
+
+/* The IP address of a, in network order: 4 bytes for IPv4 and for an
+   IPv4-mapped IPv6 address, 16 for IPv6, empty for any other family. The span
+   points into a. */
+HTS_CHECK_RESULT hts_span hts_addr_raw(const SOCaddr *a);
+
+/* Is raw, as hts_addr_raw() gives it, an address a --control crawl must not
+   reach: private, loopback, link-local, CGNAT or unspecified? Any length but
+   4 or 16 is. */
+HTS_CHECK_RESULT hts_boolean hts_addr_is_private(hts_span raw);
 
 /* Cached resolver: fill res with iadr's addresses and return res->status.
    Resolves once per host; later calls read the DNS cache. Must hold no lock

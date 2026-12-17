@@ -1121,6 +1121,138 @@ static int dns_timeout_selftests(httrackp *opt) { return 0; }
 
 #endif
 
+/* Parse text, a dotted IPv4 or (IPv6 builds) an IPv6 address, into raw. */
+static hts_boolean addr_parse(const char *text, unsigned char raw[16],
+                              size_t *len) {
+  unsigned int q[4];
+  char end;
+
+  if (sscanf(text, "%u.%u.%u.%u%c", &q[0], &q[1], &q[2], &q[3], &end) == 4 &&
+      q[0] < 256 && q[1] < 256 && q[2] < 256 && q[3] < 256) {
+    raw[0] = (unsigned char) q[0];
+    raw[1] = (unsigned char) q[1];
+    raw[2] = (unsigned char) q[2];
+    raw[3] = (unsigned char) q[3];
+    *len = 4;
+    return HTS_TRUE;
+  }
+#if HTS_INET6 != 0
+  if (inet_pton(AF_INET6, text, raw) == 1) {
+    *len = 16;
+    return HTS_TRUE;
+  }
+#endif
+  return HTS_FALSE;
+}
+
+/* Each range's first and last address, and its neighbours outside. */
+static int addr_class_selftests(void) {
+  static const struct {
+    const char *addr;
+    hts_boolean private_;
+  } cases[] = {
+      {"0.0.0.0", HTS_TRUE},
+      {"0.255.255.255", HTS_TRUE},
+      {"1.0.0.0", HTS_FALSE},
+      {"9.255.255.255", HTS_FALSE},
+      {"10.0.0.0", HTS_TRUE},
+      {"10.255.255.255", HTS_TRUE},
+      {"11.0.0.0", HTS_FALSE},
+      {"100.63.255.255", HTS_FALSE},
+      {"100.64.0.0", HTS_TRUE},
+      {"100.127.255.255", HTS_TRUE},
+      {"100.128.0.0", HTS_FALSE},
+      {"126.255.255.255", HTS_FALSE},
+      {"127.0.0.0", HTS_TRUE},
+      {"127.0.0.2", HTS_TRUE},
+      {"127.255.255.255", HTS_TRUE},
+      {"128.0.0.0", HTS_FALSE},
+      {"169.253.255.255", HTS_FALSE},
+      {"169.254.0.0", HTS_TRUE},
+      {"169.254.169.254", HTS_TRUE},
+      {"169.254.255.255", HTS_TRUE},
+      {"169.255.0.0", HTS_FALSE},
+      {"172.15.255.255", HTS_FALSE},
+      {"172.16.0.0", HTS_TRUE},
+      {"172.31.255.255", HTS_TRUE},
+      {"172.32.0.0", HTS_FALSE},
+      {"192.167.255.255", HTS_FALSE},
+      {"192.168.0.0", HTS_TRUE},
+      {"192.168.255.255", HTS_TRUE},
+      {"192.169.0.0", HTS_FALSE},
+      {"8.8.8.8", HTS_FALSE},
+      {"255.255.255.255", HTS_FALSE},
+#if HTS_INET6 != 0
+      {"::", HTS_TRUE},
+      {"::1", HTS_TRUE},
+      {"::2", HTS_FALSE},
+      {"fe7f:ffff:ffff:ffff::", HTS_FALSE},
+      {"fe80::", HTS_TRUE},
+      {"fe80::1", HTS_TRUE},
+      {"febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff", HTS_TRUE},
+      {"fec0::", HTS_FALSE},
+      {"fbff:ffff::", HTS_FALSE},
+      {"fc00::", HTS_TRUE},
+      {"fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", HTS_TRUE},
+      {"fe00::", HTS_FALSE},
+      {"2001:db8::1", HTS_FALSE},
+      {"::ffff:127.0.0.1", HTS_TRUE},
+      {"::ffff:10.1.2.3", HTS_TRUE},
+      {"::ffff:169.254.169.254", HTS_TRUE},
+      {"::ffff:8.8.8.8", HTS_FALSE},
+      {"::fffe:127.0.0.1", HTS_FALSE},
+#endif
+  };
+  int failures = 0;
+  size_t i;
+
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    unsigned char raw[16];
+    size_t len = 0;
+
+    if (!addr_parse(cases[i].addr, raw, &len) ||
+        hts_addr_is_private(hts_span_at((const char *) raw, len)) !=
+            cases[i].private_) {
+      printf("  FAIL addrclass: %s\n", cases[i].addr);
+      failures = 1;
+    }
+  }
+  /* an address of unknown length is refused */
+  ST_CHECK(failures, hts_addr_is_private(hts_span_at("", 0)));
+  ST_CHECK(failures,
+           hts_addr_is_private(hts_span_at("\x08\x08\x08\x08\x08", 5)));
+  {
+    SOCaddr a;
+    hts_span raw;
+
+    SOCaddr_clear(a);
+    ST_CHECK(failures, hts_addr_raw(&a).len == 0);
+    a.m_addr.in.sin_family = AF_INET;
+    memcpy(&a.m_addr.in.sin_addr, "\x0a\x01\x02\x03", 4);
+    raw = hts_addr_raw(&a);
+    ST_CHECK(failures,
+             raw.len == 4 && memcmp(raw.p, "\x0a\x01\x02\x03", 4) == 0);
+#if HTS_INET6 != 0
+    /* a mapped address compares as its IPv4 form */
+    SOCaddr_clear(a);
+    a.m_addr.in6.sin6_family = AF_INET6;
+    ST_CHECK(failures, inet_pton(AF_INET6, "::ffff:10.1.2.3",
+                                 &a.m_addr.in6.sin6_addr) == 1);
+    raw = hts_addr_raw(&a);
+    ST_CHECK(failures,
+             raw.len == 4 && memcmp(raw.p, "\x0a\x01\x02\x03", 4) == 0);
+    ST_CHECK(failures,
+             inet_pton(AF_INET6, "fe80::1", &a.m_addr.in6.sin6_addr) == 1);
+    ST_CHECK(failures, hts_addr_raw(&a).len == 16);
+#endif
+  }
+  return failures;
+}
+
+static int st_addrclass(httrackp *opt, int argc, char **argv) {
+  return st_verdict("addr-class-selftest", addr_class_selftests());
+}
+
 static int st_dns(httrackp *opt, int argc, char **argv) {
   const int err = dns_selftests(opt);
 
@@ -1155,5 +1287,8 @@ const struct selftest_entry selftests_dns[] = {
      st_dnstimeout},
     {"dnsstatus", "", "each DNS outcome reports its own status and message",
      st_dnsstatus},
+    {"addrclass", "",
+     "private, loopback and link-local addresses are told from public ones",
+     st_addrclass},
     {NULL, NULL, NULL, NULL},
 };

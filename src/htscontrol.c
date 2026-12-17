@@ -1743,6 +1743,14 @@ typedef struct control_host {
 
 typedef TypedArray(control_host) control_hosts;
 
+/* An address a start URL resolved to, as hts_addr_raw() gives it. */
+typedef struct control_addr {
+  unsigned char raw[16];
+  size_t len;
+} control_addr;
+
+typedef TypedArray(control_addr) control_addrs;
+
 /* Read the host of url, lowercase and in its ASCII form, into h. Its port is
    the one given, or with given_only CONTROL_PORT_ANY, else the scheme's. */
 static hts_boolean control_host_of(const char *url, hts_boolean given_only,
@@ -1840,6 +1848,7 @@ typedef struct hts_control {
   int in_flight;
   control_hosts hosts;     /* the envelope's hosts */
   hts_boolean hosts_given; /* from --control-hosts, else start URLs */
+  control_addrs start_addrs; /* the private addresses commands may reach */
   int adding;              /* hts_control_adding() depth */
   int clamped;             /* the adds among them from --control */
   int filters;             /* rules of setfilters, after the user's */
@@ -1907,6 +1916,47 @@ static void control_add_start_host(httrackp *opt, hts_control *st,
   if (!TypedArrayPush(st->hosts, h))
     hts_log_print(opt, LOG_WARNING, "control: no memory to keep the host %s",
                   h.name);
+}
+
+/* Keep each private address the host of the start URL url resolves to. */
+static void control_add_start_addrs(httrackp *opt, hts_control *st,
+                                    const char *url) {
+  control_host h;
+  hts_dns_result dns;
+  int i;
+
+  if (!control_host_of(url, HTS_FALSE, &h) ||
+      hts_dns_resolve(opt, h.name, opt->timeout, &opt->state.stop, &dns) !=
+          HTS_DNS_OK)
+    return;
+  for (i = 0; i < dns.count; i++) {
+    const hts_span raw = hts_addr_raw(&dns.addr[i]);
+    control_addr e;
+
+    if (!hts_addr_is_private(raw) || raw.len > sizeof(e.raw))
+      continue;
+    memcpy(e.raw, raw.p, raw.len);
+    e.len = raw.len;
+    if (!TypedArrayPush(st->start_addrs, e))
+      hts_log_print(opt, LOG_WARNING,
+                    "control: no memory to keep an address of %s", h.name);
+  }
+}
+
+hts_boolean hts_control_addr_ok(const httrackp *opt, const SOCaddr *addr) {
+  const hts_control *const st = control_of(opt);
+  const hts_span raw = hts_addr_raw(addr);
+  size_t i;
+
+  if (st == NULL || !hts_addr_is_private(raw))
+    return HTS_TRUE;
+  for (i = 0; i < TypedArraySize(st->start_addrs); i++) {
+    const control_addr *const e = &TypedArrayNth(st->start_addrs, i);
+
+    if (e->len == raw.len && memcmp(e->raw, raw.p, raw.len) == 0)
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
 }
 
 /* Does the host of adr pass the envelope's host test? */
@@ -2761,14 +2811,19 @@ hts_boolean hts_control_start(httrackp *opt, const char *starts) {
     return HTS_FALSE;
   }
   /* fixed before any command can apply, so that no add_url widens it */
-  if (!st->hosts_given && starts != NULL) {
+  if (starts != NULL) {
     hts_span rest = hts_span_of(starts), line;
 
     while (hts_span_next_in(&rest, '\n', &line)) {
       char url[HTS_URLMAXSIZE * 2];
 
-      if (hts_buf_put_span(HTS_BUF(url), line))
+      if (!hts_buf_put_span(HTS_BUF(url), line))
+        continue;
+      if (!st->hosts_given)
         control_add_start_host(opt, st, url);
+      /* a proxy resolves the origin, so a lookup here would leak it */
+      if (!opt->proxy.active)
+        control_add_start_addrs(opt, st, url);
     }
   }
   st->started = HTS_TRUE;
@@ -2877,6 +2932,7 @@ void hts_control_end(httrackp *opt) {
     control_pending_pop(st);
   hts_control_reader_free(&st->reader);
   TypedArrayFree(st->hosts);
+  TypedArrayFree(st->start_addrs);
   if (st->fetched_urls != NULL)
     coucal_delete(&st->fetched_urls);
   if (st->queued_urls != NULL)
