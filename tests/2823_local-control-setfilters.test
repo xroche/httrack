@@ -64,8 +64,12 @@ for i in 0 9 20 23; do
     test -s "${out}/127.0.0.1_${SRV_PORT}/latency/p${i}.html" ||
         fail "p${i}.html missing"
 done
-# --stats-patterns counts the dropped pages as neither fetched nor queued.
+# --stats-patterns counts the dropped pages as refused by a filter.
 log="${out}/hts-log.txt"
-grep -Eq 'latency/p20\.html: 1 URL .* 1 fetched' "$log" || fail_dump "no p20 row" "$log"
-! grep -Eq 'latency/p1[0-9]\.html:' "$log" || fail_dump "a dropped page counted" "$log"
+grep -Eq 'latency/p20\.html: 1 URL .*, 1 fetched, 0 failed' "$log" ||
+    fail_dump "no p20 row" "$log"
+for i in $(seq 10 19); do
+    grep -Eq "latency/p${i}\.html: 1 URL .*, 0 fetched, 0 failed, 0 queued, 1 refused \(filter 1\)" \
+        "$log" || fail_dump "no refused p${i} row" "$log"
+done
 ok "setfilters dropped the ten queued pages it refuses, and none was fetched"

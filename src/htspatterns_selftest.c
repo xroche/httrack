@@ -34,9 +34,9 @@ Please visit our Website: http://www.httrack.com
 
 #include "htspatterns.h"
 
-/* Count each <kind>:<host>/<path> of argv in a new set of `cap` patterns:
-   f fetched, q queued, r<N> refused for reason N, d<N> dropped at its fetch
-   for reason N. Return NULL on a bad argument. */
+/* Count each <kind>:[<scheme>://]<host>/<path> of argv in a new set of `cap`
+   patterns: f fetched, e failed, q queued, r<N> refused for reason N, d<N>
+   refused at its fetch for reason N. Return NULL on a bad argument. */
 static hts_patterns *st_patterns_fill(int argc, char **argv) {
   hts_patterns *p;
   int i;
@@ -48,19 +48,22 @@ static hts_patterns *st_patterns_fill(int argc, char **argv) {
   p = hts_patterns_new((size_t) atoi(argv[0]));
   for (i = 2; p != NULL && i < argc; i++) {
     const char *const colon = strchr(argv[i], ':');
-    const char *const slash = colon != NULL ? strchr(colon, '/') : NULL;
+    const char *const scheme = colon != NULL ? strstr(colon, "://") : NULL;
+    const char *const slash =
+        colon != NULL ? strchr(scheme != NULL ? scheme + 3 : colon, '/') : NULL;
     char adr[HTS_URLMAXSIZE];
     hts_pattern_kind kind;
 
-    if (slash == NULL || strchr("fqrd", argv[i][0]) == NULL) {
+    if (slash == NULL || strchr("feqrd", argv[i][0]) == NULL) {
       fprintf(stderr, "patterns: bad item %s\n", argv[i]);
       hts_patterns_free(&p);
       return NULL;
     }
     kind = argv[i][0] == 'f'   ? HTS_PATTERN_FETCHED
+           : argv[i][0] == 'e' ? HTS_PATTERN_FAILED
            : argv[i][0] == 'q' ? HTS_PATTERN_QUEUED
            : argv[i][0] == 'r' ? HTS_PATTERN_REFUSED
-                               : HTS_PATTERN_DROPPED;
+                               : HTS_PATTERN_FETCH_REFUSED;
     if (!hts_buf_put_span(HTS_BUF(adr), hts_span_between(colon + 1, slash))) {
       hts_patterns_free(&p);
       return NULL;
@@ -101,7 +104,7 @@ static int st_patterns_json(httrackp *opt, int argc, char **argv) {
 
 const struct selftest_entry selftests_patterns[] = {
     {"patterns", "<cap> <top> [<kind>:<url>]...",
-     "--stats-patterns table for URLs (kind f, q, r<reason> or d<reason>)",
+     "--stats-patterns table for URLs (kind f, e, q, r<reason> or d<reason>)",
      st_patterns},
     {"patterns-json", "<cap> <top> [<kind>:<url>]...",
      "--stats-patterns JSON fields for URLs", st_patterns_json},

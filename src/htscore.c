@@ -432,7 +432,7 @@ void hts_link_set_self_parented(httrackp *opt, int depth, int pass2) {
 }
 
 void hts_invalidate_link(httrackp * opt, int lpos) {
-  /* devalidate entry  */
+  hts_patterns_cancelled(opt, lpos);
   opt->liens[lpos]->pass2 = -1;
 }
 

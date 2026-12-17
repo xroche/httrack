@@ -50,7 +50,7 @@ Please visit our Website: http://www.httrack.com
 #define ST_BATCH_RS "\036"
 
 /* Per case, so a bad length field cannot make us walk off the script. */
-#define ST_BATCH_MAXARGS 1024
+#define ST_BATCH_MAXARGS 8192
 
 /* Read stdin to EOF, NUL-terminated; *size excludes that terminator. */
 static char *st_batch_slurp(size_t *size) {

@@ -16,15 +16,21 @@ cleanup_push cleanup
 
 root="${tmpdir}/root"
 mkdir -p "$root"
-# x.png is past -r2 as a link but taken as an image under -n, 500.html is
+# x.gif is past -r2 as a link but taken as an image under -n, 500.html is
 # retried, z1.zip is refused from both pages, big.bin is refused for its size
-# once fetched, and t.csv for its type.
+# once fetched, t.csv for its type, gen.php (assumed a page) for the type its
+# answer gives, and gone.html gets no answer.
+dead=$("$python" -c 'import socket
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+print(s.getsockname()[1])')
 printf '%s\n' '<a href="p1.html">p1</a><a href="/big/e/500.html">e</a>' \
     '<a href="z1.zip">z</a><a href="big.bin">b</a><a href="t.csv">t</a>' \
-    >"${root}/index.html"
-printf '%s\n' '<a href="x.png">x</a><img src="x.png"><a href="z1.zip">z</a>' \
+    '<a href="/types/gen.php">g</a>' \
+    "<a href=\"http://127.0.0.1:${dead}/gone.html\">x</a>" >"${root}/index.html"
+printf '%s\n' '<a href="x.gif">x</a><img src="x.gif"><a href="z1.zip">z</a>' \
     >"${root}/p1.html"
-printf 'PNG' >"${root}/x.png"
+printf 'PNG' >"${root}/x.gif"
 printf 'a,b\n' >"${root}/t.csv"
 head -c 3000 /dev/zero >"${root}/big.bin"
 # One connection: days 1 to 3 come first, then slow.html holds the connection
@@ -41,7 +47,7 @@ local_server_start --root "$root"
 require_httrack
 
 once=(--quiet -c1 -r2 -n --retries=2 -m1000 "${BASEURL}/index.html" '-*.zip'
-    '-mime:text/csv')
+    '-mime:text/csv' '-mime:image/png' '+*/gone.html' --assume php=text/html)
 local_crawl --log "${tmpdir}/log0" -O "${tmpdir}/plain" --events "${once[@]}"
 ! grep -q 'URL patterns' "${tmpdir}/plain/hts-log.txt" ||
     fail_dump "patterns logged without --stats-patterns" "${tmpdir}/plain/hts-log.txt"
@@ -52,11 +58,16 @@ local_crawl --log "${tmpdir}/log0" -O "${tmpdir}/plain" --events "${once[@]}"
 out="${tmpdir}/once"
 local_crawl --log "${tmpdir}/log1" --stats-patterns -O "$out" "${once[@]}"
 log="${out}/hts-log.txt"
-for row in 'x\.png: 1 URL \([0-9]+%\), 1 fetched, 0 queued, 0 refused' \
-    'big/e/\*\.html: 1 URL \([0-9]+%\), 1 fetched, 0 queued, 0 refused' \
-    'z1\.zip: 1 URL \([0-9]+%\), 0 fetched, 0 queued, 1 refused \(filter 1\)' \
-    'big\.bin: 1 URL \([0-9]+%\), 0 fetched, 0 queued, 1 refused \(size 1\)' \
-    't\.csv: 1 URL \([0-9]+%\), 0 fetched, 0 queued, 1 refused \(mime 1\)'; do
+# The totals line counts every row, so a row counted by mistake shows there.
+grep -q 'URL patterns: 9 for 9 URLs, the largest first' "$log" ||
+    fail_dump "wrong totals" "$log"
+for row in 'x\.gif: 1 URL \([0-9]+%\), 1 fetched, 0 failed, 0 queued, 0 refused' \
+    'big/e/\*\.html: 1 URL \([0-9]+%\), 1 fetched, 0 failed, 0 queued, 0 refused' \
+    'gone\.html: 1 URL \([0-9]+%\), 0 fetched, 1 failed, 0 queued, 0 refused' \
+    'z1\.zip: 1 URL \([0-9]+%\), 0 fetched, 0 failed, 0 queued, 1 refused \(filter 1\)' \
+    'big\.bin: 1 URL \([0-9]+%\), 0 fetched, 0 failed, 0 queued, 1 refused \(size 1\)' \
+    'gen\.php: 1 URL \([0-9]+%\), 0 fetched, 0 failed, 0 queued, 1 refused \(mime 1\)' \
+    't\.csv: 1 URL \([0-9]+%\), 0 fetched, 0 failed, 0 queued, 1 refused \(mime 1\)'; do
     grep -Eq "$row" "$log" || fail_dump "no row ${row}" "$log"
 done
 ! grep -q 'robots\.txt:' "$log" || fail_dump "robots.txt counted" "$log"
@@ -84,16 +95,16 @@ assert lines[-1]["event"] == "summary", lines[-1]
 top = {t["pattern"]: t for t in patterns[0]["top"]}
 cal = top[host + "/calendar.html?day=*"]
 assert cal["sample"].startswith("http://" + host + "/calendar.html?day="), cal
-counts = [cal[k] for k in ("count", "fetched", "queued", "refused")]
+counts = [cal[k] for k in ("count", "fetched", "failed", "queued", "refused")]
 with open(log, encoding="utf-8", errors="replace") as fp:
     text = fp.read()
 m = re.search(re.escape(host) + r"/calendar\.html\?day=\*: (\d+) URLs \(\d+%\), "
-              r"(\d+) fetched, (\d+) queued, (\d+) refused", text)
+              r"(\d+) fetched, (\d+) failed, (\d+) queued, (\d+) refused", text)
 assert m, text
 assert [int(g) for g in m.groups()] == counts, (m.groups(), counts)
-count, fetched, queued, refused = counts
+count, fetched, failed, queued, refused = counts
 # the split depends on timing, but the days after slow.html are never fetched
-print("calendar", count, fetched + queued, refused, queued > 0)
+print("calendar", count, fetched + queued, failed + refused, queued > 0)
 for z in ("z1", "z2", "z3"):
     t = top[host + "/" + z + ".zip"]
     print("events", z, t["refused"], t["reasons"])

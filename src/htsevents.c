@@ -315,7 +315,7 @@ void hts_events_refused_text(httrackp *opt, int found_on, hts_span link,
   char BIGSTK text[HTS_URLMAXSIZE + 1];
   char BIGSTK url[HTS_URLMAXSIZE * 2];
 
-  /* --stats-patterns leaves it out: unresolved, it has no host to group by */
+  /* unresolved, so --stats-patterns has no host to group it by */
   if (!opt->events || link.len == 0)
     return;
   /* a link past the buffer is the case reported, so clipping is expected */
