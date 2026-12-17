@@ -212,6 +212,8 @@ static const char *const wp_full_argv[] = {
     "X-B: 2",
     "-P",
     "socks5://proxy.example:3128",
+    "--cookies-file",
+    "/tmp/c.txt",
     "--pause",
     "1:3",
     "--max-retry-after",
@@ -303,6 +305,21 @@ static const struct {
      "SandboxRead=/mnt/lib",
      {NULL},
      "--sandbox-read"},
+    /* CookiesFile is trimmed, and blank or refused sends nothing */
+    {"CookiesFile=", {NULL}, "--cookies-file"},
+    {"CookiesFile=  ", {NULL}, "--cookies-file"},
+    {"CookiesFile= /tmp/c.txt ", {"--cookies-file", "/tmp/c.txt"}, NULL},
+    {"CookiesFile=%09/tmp/c.txt%09", {"--cookies-file", "/tmp/c.txt"}, NULL},
+    {"CookiesFile=(none)", {"--cookies-file", ""}, NULL},
+    {"CookiesFile=C:\\My Docs\\c j.txt",
+     {"--cookies-file", "C:\\My Docs\\c j.txt"},
+     NULL},
+    {"CookiesFile=\"a b\".txt", {"--cookies-file", "\"a b\".txt"}, NULL},
+    {"CookiesFile=a%0a--sandbox=0", {NULL}, "--cookies-file"},
+    {"CookiesFile=a%0db", {NULL}, "--cookies-file"},
+    {"CookiesFile=--sandbox=0", {NULL}, "--cookies-file"},
+    {"CookiesFile=--zzz", {NULL}, "--cookies-file"},
+    {"CookiesFile=-#L1", {NULL}, "--cookies-file"},
 #ifndef _WIN32
     {"CheckCert=1", {"--check-cert"}, NULL},
 #endif
@@ -335,20 +352,26 @@ static int wp_qt_keys(void) {
   }
   /* a value past the engine's cap is dropped with its option */
   {
-    String prof = STRING_EMPTY;
-    char **words;
-    int argc = -1;
+    static const char *const keys[][2] = {{"FromEmail=", "--from"},
+                                          {"CookiesFile=", "--cookies-file"}};
+    size_t k;
 
-    StringCat(prof, "FromEmail=");
-    for (i = 0; i < HTS_CDLMAXSIZE; i++)
-      StringAddchar(prof, 'a');
-    words = hts_winprofile_argv(StringBuff(prof), StringLength(prof), &argc);
-    if (words == NULL || argc != (int) base || wp_has(words, "--from")) {
-      fprintf(stderr, "qt key: an over-long FromEmail was sent\n");
-      fail = 1;
+    for (k = 0; k < sizeof(keys) / sizeof(keys[0]); k++) {
+      String prof = STRING_EMPTY;
+      char **words;
+      int argc = -1;
+
+      StringCat(prof, keys[k][0]);
+      for (i = 0; i < HTS_CDLMAXSIZE; i++)
+        StringAddchar(prof, 'a');
+      words = hts_winprofile_argv(StringBuff(prof), StringLength(prof), &argc);
+      if (words == NULL || argc != (int) base || wp_has(words, keys[k][1])) {
+        fprintf(stderr, "qt key: an over-long %s was sent\n", keys[k][0]);
+        fail = 1;
+      }
+      hts_winprofile_argv_free(words);
+      StringFree(prof);
     }
-    hts_winprofile_argv_free(words);
-    StringFree(prof);
   }
 #ifdef _WIN32
   /* no certificate check here, so the call fails rather than trust all */
@@ -471,7 +494,7 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       {"ParseAll=\n", {"--extended-parsing"}, {NULL}},
       {"OtherHeaders=%0a%0a  %0a\n", {NULL}, {"-%X"}},
       {"OtherHeaders=X-A: 1%0dEvil: 2\n", {NULL}, {"-%X"}},
-      {"CookiesFile=/tmp/c.txt\n", {NULL}, {"--cookies-file"}},
+      {"CookiesFile=/tmp/c.txt\n", {"--cookies-file", "/tmp/c.txt"}, {NULL}},
       {"Warc=1\nWarcFile= a.warc \n", {"--warc-file", "a.warc"}, {NULL}},
       {"Warc=1\nWarcFile=sub/a\n", {"--warc"}, {"--warc-file"}},
       {"Warc=0\nWarcFile=a.warc\n", {NULL}, {"--warc-file"}},
