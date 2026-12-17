@@ -338,8 +338,7 @@ ci_suite_heartbeat() {
 # zipclose-diskfull caps the file size with ulimit -f, which Windows lacks.
 # local-sandbox needs Landlock or unveil, which Windows lacks.
 # local-file-links serves a page linking a POSIX path.
-# control-private-address needs a server on 127.0.0.2, which the native
-# httrack.exe cannot reach.
+# control-private-address runs on Linux only.
 expected_skips_msys="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test
@@ -454,8 +453,7 @@ expected_skips_msys="01_engine-usercommand.test
 # zipclose-diskfull caps the file size with ulimit -f, which Windows lacks.
 # local-sandbox needs Landlock or unveil, which Windows lacks.
 # local-file-links serves a page linking a POSIX path.
-# control-private-address needs a server on 127.0.0.2, which the native
-# httrack.exe cannot reach.
+# control-private-address runs on Linux only.
 expected_skips_wsl2="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test

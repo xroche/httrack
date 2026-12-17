@@ -835,11 +835,6 @@ static int ftp_wait_left(const httrackp *opt, int timeout) {
   return timeout;
 }
 
-/* Did ftp_connect() refuse the address, which its message then says? */
-static hts_boolean ftp_refused(const lien_back *back) {
-  return strcmp(back->r.msg, HTS_ADDR_REFUSED_MSG) == 0;
-}
-
 /* Connect honoring the stop flag, --timeout and --max-time: a blocking
    connect() to a black hole sits for the kernel's own two minutes (#1059). */
 static hts_boolean ftp_connect(lien_back *back, T_SOC soc, SOCaddr *server,
@@ -849,7 +844,8 @@ static hts_boolean ftp_connect(lien_back *back, T_SOC soc, SOCaddr *server,
 
   timeout = ftp_wait_left(opt, timeout);
   if (!hts_control_addr_ok(opt, server)) {
-    ftp_fail(&back->r, "%s", HTS_ADDR_REFUSED_MSG);
+    htsblk_failf(&back->r, "%s", HTS_ADDR_REFUSED_MSG);
+    back->r.statuscode = STATUSCODE_ADDR_REFUSED;
     return HTS_FALSE;
   }
   if (!socket_set_nonblocking(soc, HTS_TRUE))
@@ -1057,7 +1053,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
                   adr_nologin_r(HTS_BUF(masked), _adr), port);
 
     if (!ftp_connect(back, soc_ctl, &server, timeout, opt)) {
-      if (!ftp_refused(back))
+      if (back->r.statuscode != STATUSCODE_ADDR_REFUSED)
         ftp_fail(&back->r, "Unable to connect to the server");
       goto done;
     }
@@ -1275,8 +1271,10 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
               printf("Data: unable to connect\n");
 #endif
               deletesoc_invalidate(&soc_dat);
-              if (!ftp_refused(back))
-                ftp_fail(&back->r, "Unable to connect");
+              // the end of the transfer would turn a refusal into a 200
+              if (back->r.statuscode == STATUSCODE_ADDR_REFUSED)
+                goto done;
+              ftp_fail(&back->r, "Unable to connect");
             }
           } else {
             ftp_fail(&back->r, "Unable to create a socket");

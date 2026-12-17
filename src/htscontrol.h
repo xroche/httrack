@@ -385,10 +385,10 @@ HTS_CHECK_RESULT hts_boolean hts_control_robots_unread(httrackp *opt,
    envelope, unless --control-hosts gave the hosts. Crawl thread only. */
 void hts_control_start_host(httrackp *opt, const char *adr);
 
-/* May the crawl connect to addr? Under --control, a private address is
-   refused unless a start URL resolved to it at the start. Always HTS_TRUE
-   without --control. Read-only, so any thread may call it while the crawl
-   runs. */
+/* May the crawl connect to addr? Under --control, a local address (see
+   hts_addr_is_local) is refused unless a start URL resolved to it at the
+   start. Without --control, every address may. Read-only, so any thread may
+   call it while the crawl runs. */
 HTS_CHECK_RESULT hts_boolean hts_control_addr_ok(const httrackp *opt,
                                                  const SOCaddr *addr);
 

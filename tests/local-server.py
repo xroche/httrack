@@ -3488,6 +3488,12 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    # A reason phrase that reads as the engine's own refusal (2835).
+    def route_hops_spoof(self):
+        self.send_html(
+            "", status=404, extra_status="Refused: the server's address is private"
+        )
+
     # A page on the first fetch, then a 301 into the r2 chain.
     def route_hops_turn(self):
         if self.refetch_pass() == 1:
@@ -5813,6 +5819,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/hops/toprivate": route_hops,
         "/hops/toprivate.html": route_hops,
         "/hops/turn.html": route_hops_turn,
+        "/hops/spoof.html": route_hops_spoof,
         "/hops/heavy": route_hops_heavy,
         "/cssparen/index.html": route_cssparen_index,
         "/cssparen/bg (2).png": route_cssparen_png,

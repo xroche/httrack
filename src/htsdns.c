@@ -880,7 +880,7 @@ hts_span hts_addr_raw(const SOCaddr *a) {
   }
 }
 
-/* A network: its first bits bits, in network order. */
+/* A network: the first bits of net, in network order. */
 typedef struct addr_net {
   unsigned char net[16];
   int bits;
@@ -902,21 +902,43 @@ static hts_boolean addr_in(hts_span raw, const addr_net *nets, size_t n) {
   return HTS_FALSE;
 }
 
-hts_boolean hts_addr_is_private(hts_span raw) {
+/* The IPv4 address an IPv6 one carries, or an empty span. */
+static hts_span addr_embedded_v4(hts_span raw) {
+  /* the IPv4 address sits in the last 4 bytes, but for 6to4 */
+  static const addr_net last4[] = {
+      {{0}, 96},                                         /* IPv4-compatible */
+      {{0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff}, 96},        /* IPv4-translated */
+      {{0, 0x64, 0xff, 0x9b}, 96},                       /* NAT64 */
+      {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xff, 0xff}, 96}}; /* IPv4-mapped */
+  static const addr_net six_to_four[] = {{{0x20, 0x02}, 16}};
+
+  if (addr_in(raw, last4, sizeof(last4) / sizeof(last4[0])))
+    return hts_span_at(raw.p + 12, 4);
+  if (addr_in(raw, six_to_four, 1))
+    return hts_span_at(raw.p + 2, 4);
+  return hts_span_at(raw.p, 0);
+}
+
+hts_boolean hts_addr_is_local(hts_span raw) {
+  /* the last two are multicast and reserved, up to 255.255.255.255 */
   static const addr_net v4[] = {
-      {{0}, 8},         {{10}, 8},       {{100, 64}, 10}, {{127}, 8},
-      {{169, 254}, 16}, {{172, 16}, 12}, {{192, 168}, 16}};
+      {{0}, 8},         {{10}, 8},       {{100, 64}, 10},   {{127}, 8},
+      {{169, 254}, 16}, {{172, 16}, 12}, {{192, 0, 0}, 24}, {{192, 168}, 16},
+      {{198, 18}, 15},  {{224}, 4},      {{240}, 4}};
   static const addr_net v6[] = {
-      {{0}, 128},                                              /* :: */
-      {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1}, 128}, /* ::1 */
       {{0xfe, 0x80}, 10},
-      {{0xfc}, 7}};
+      {{0xfe, 0xc0}, 10}, /* site-local, deprecated */
+      {{0xfc}, 7},
+      {{0xff}, 8},                        /* multicast */
+      {{0, 0x64, 0xff, 0x9b, 0, 1}, 48}}; /* NAT64, local use */
 
   if (raw.len == 4)
     return addr_in(raw, v4, sizeof(v4) / sizeof(v4[0]));
-  if (raw.len == 16 && memcmp(raw.p, addr_mapped, sizeof(addr_mapped)) == 0)
-    return hts_addr_is_private(hts_span_at(raw.p + sizeof(addr_mapped), 4));
-  if (raw.len == 16)
-    return addr_in(raw, v6, sizeof(v6) / sizeof(v6[0]));
+  if (raw.len == 16) {
+    const hts_span v4in6 = addr_embedded_v4(raw);
+
+    return v4in6.len != 0 ? hts_addr_is_local(v4in6)
+                          : addr_in(raw, v6, sizeof(v6) / sizeof(v6[0]));
+  }
   return HTS_TRUE;
 }

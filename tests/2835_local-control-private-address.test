@@ -1,9 +1,9 @@
 #!/bin/bash
 #
-# --control: a host name that resolves to a private address other than a start
-# URL's is never connected to, whether a link, an add_url, a redirect or an
-# add_url's type probe leads there. A crawl without --control, or one started
-# on that address, does fetch it.
+# --control: a host name that resolves to a local address other than a start
+# URL's is never connected to, whether a link, an add_url, a redirect, a type
+# probe, an FTP link or a fallback to the host's next address leads there. A
+# crawl without --control, or one started on that address, does fetch it.
 
 set -euo pipefail
 
@@ -25,7 +25,8 @@ cleanup() {
 cleanup_push cleanup
 
 test -n "${SRV_PYTHON:-}" || SRV_PYTHON=$(find_python) || skip "python3 not found"
-# WSL2's httrack.exe cannot see WSL's 127.0.0.2, and Hurd has one loopback IP
+# Linux only: WSL2's httrack.exe cannot see WSL's 127.0.0.2, Hurd has one
+# loopback IP, and macOS routes no 127.0.0.2 by default.
 if ! test "$HTS_OS" = Linux || ! test "$(suite_backend)" = posix ||
     ! "$SRV_PYTHON" -c 'import socket; socket.socket().bind(("127.0.0.2", 0))' 2>/dev/null; then
     skip "127.0.0.2 is not a local address here"
@@ -34,30 +35,49 @@ require_httrack
 
 root="${tmpdir}/root"
 mkdir -p "${root}/p"
-for f in index link added probed moved; do
+for f in index link added probed moved bare multi; do
     printf '%s\n' "$f" >"${root}/p/${f}.html"
 done
+mv "${root}/p/bare.html" "${root}/p/bare"
+printf 'ftp\n' >"${root}/f.bin"
 
-# The private server, at 127.0.0.2, which private.test resolves to.
+# The private servers, at 127.0.0.2, which private.test resolves to.
 local_server_start --env LOCAL_SERVER_VERBOSE=1 --log "${tmpdir}/private.log" \
     --root "$root" --bind 127.0.0.2
 pport=$SRV_PORT
 private="http://private.test:${pport}"
+ftp_server_start --root "$root" --bind 127.0.0.2 --log "$(nativepath "${tmpdir}/ftp.log")"
 export HTTRACK_DEBUG_RESOLVE="private.test:127.0.0.2"
 
 local_server_start --env LOCAL_SERVER_VERBOSE=1 --env "HOPS_AWAY_PORT=${pport}" \
     --root "$root"
-printf '<a href="%s/p/link.html">l</a><a href="/hops/toprivate.html">r</a>\n' \
-    "$private" >"${root}/index.html"
+# A link, a link's redirect, a type probe, an FTP link, IPv6 forms, and a page
+# whose reason phrase reads as the refusal.
+{
+    printf '<a href="%s/p/link.html">l</a><a href="/hops/toprivate.html">r</a>\n' "$private"
+    printf '<a href="%s/p/bare">b</a><a href="ftp://private.test:%s/f.bin">f</a>\n' \
+        "$private" "$FTP_PORT"
+    printf '<a href="http://[::1]:%s/p/v6.html">6</a>\n' "$pport"
+    printf '<a href="http://[64:ff9b::7f00:2]:%s/p/nat64.html">n</a>\n' "$pport"
+    printf '<a href="/hops/spoof.html">s</a>\n'
+} >"${root}/index.html"
 
-# private_requests: how many requests reached the private server
-private_requests() { count_matching_lines '"[A-Z]* /' "${tmpdir}/private.log"; }
+# private_requests: how many requests reached the private servers
+private_requests() {
+    echo $(($(count_matching_lines '"[A-Z]* /' "${tmpdir}/private.log") +
+        $(count_matching_lines . "${tmpdir}/ftp.log")))
+}
+reset_logs() { : >"${tmpdir}/private.log" && : >"${tmpdir}/ftp.log"; }
+# refusals EVENTS URL: how many private_address refusals EVENTS has for URL
+refusals() {
+    count_matching_lines -F "\"event\":\"refused\",\"url\":\"$2\",\"reason\":\"private_address\"" "$1"
+}
 
 # A link, a link's redirect, an add_url and an add_url's probed redirect.
-: >"${tmpdir}/private.log"
-control_start "${tmpdir}/ctl" "${tmpdir}/ctl.jsonl" -s0 \
-    --control-hosts "127.0.0.1,private.test" --max-time="$CRAWL_MAX_TIME" \
-    "${BASEURL}/index.html"
+reset_logs
+control_start "${tmpdir}/ctl" "${tmpdir}/ctl.jsonl" -s0 -R3 \
+    --control-hosts "127.0.0.1,private.test,[::1],[64:ff9b::7f00:2]" \
+    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
 control_send "${tmpdir}/ctl.jsonl" '{"v":1,"id":"f","cmd":"setfilters","rules":["+*"]}'
 control_send "${tmpdir}/ctl.jsonl" \
     "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"${private}/p/added.html\",\"${BASEURL}/hops/toprivate\"]}"
@@ -68,24 +88,52 @@ wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
 crawlpid=
 test "$rc" = 0 || fail "httrack exited ${rc}: $(<"${tmpdir}/ctl.log")"
 test "$(private_requests)" = 0 ||
-    fail "--control reached a private address: $(<"${tmpdir}/private.log")"
-for f in link added moved probed; do
-    assert_match "\"event\":\"refused\",\"url\":\"http://private.test:${pport}/p/${f}.html\",\"reason\":\"private_address\"" \
-        "$(<"$CONTROL_EVENTS")" "no private_address refusal for ${f}.html"
+    fail "--control reached a private address: $(<"${tmpdir}/private.log") $(<"${tmpdir}/ftp.log")"
+# once each, so -R3 retried none
+for u in "${private}/p/"{link,added,moved,probed}.html "${private}/p/bare" \
+    "ftp://private.test:${FTP_PORT}/f.bin" "http://[::1]:${pport}/p/v6.html" \
+    "http://[64:ff9b::7f00:2]:${pport}/p/nat64.html"; do
+    assert_eq 1 "$(refusals "$CONTROL_EVENTS" "$u")" "private_address refusals of ${u}"
 done
+assert_eq 0 "$(count_matching_lines 'spoof.html","reason"' "$CONTROL_EVENTS")" \
+    "a server's reason phrase made a refusal"
 test -s "${tmpdir}/ctl/127.0.0.1_${SRV_PORT}/index.html" || fail "the start page is missing"
 
-# Control: without --control, the same crawl fetches from the private server.
-: >"${tmpdir}/private.log"
-local_crawl --log "${tmpdir}/plain.log" -O "${tmpdir}/plain" -s0 -r3 "+private.test*" \
-    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html" || true
-test -s "${tmpdir}/plain/private.test_${pport}/p/link.html" ||
-    fail "the plain crawl did not fetch link.html: $(<"${tmpdir}/private.log")"
-test -s "${tmpdir}/plain/private.test_${pport}/p/moved.html" ||
-    fail "the plain crawl did not follow the redirect: $(<"${tmpdir}/private.log")"
+# Control: without --control, the same crawl fetches from the private servers,
+# and the spoofed reason phrase makes no refusal either.
+reset_logs
+local_crawl --log "${tmpdir}/plain.log" -O "${tmpdir}/plain" -s0 -r3 --events \
+    "+private.test*" --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html" || true
+for f in link.html moved.html bare; do
+    test -s "${tmpdir}/plain/private.test_${pport}/p/${f}" ||
+        fail "the plain crawl did not fetch ${f}: $(<"${tmpdir}/private.log")"
+done
+test -s "${tmpdir}/plain/private.test_${FTP_PORT}/f.bin" ||
+    fail "the plain crawl did not fetch f.bin: $(<"${tmpdir}/ftp.log")"
+test -s "${tmpdir}/plain/hts-events.jsonl" || fail "the plain crawl wrote no events"
+assert_eq 0 "$(count_matching_lines 'private_address' "${tmpdir}/plain/hts-events.jsonl")" \
+    "a plain crawl reported a private address"
+
+# multi.test is 127.0.0.1, a start address with no server on that port, then
+# two refused ones: the fallback to them must report the refusal.
+reset_logs
+printf '<a href="http://multi.test:%s/p/multi.html">m</a>\n' "$pport" >"${root}/multi.html"
+HTTRACK_DEBUG_RESOLVE="multi.test:127.0.0.1,127.0.0.2,::ffff:127.0.0.3" \
+    control_start "${tmpdir}/multi" "${tmpdir}/multi.jsonl" -s0 \
+    --control-hosts "127.0.0.1,multi.test" --max-time="$CRAWL_MAX_TIME" "+multi.test*" \
+    "${BASEURL}/multi.html"
+control_send "${tmpdir}/multi.jsonl" '{"v":1,"id":"r","cmd":"resume"}'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "multi: httrack exited ${rc}: $(<"${tmpdir}/multi.log")"
+test "$(private_requests)" = 0 ||
+    fail "the fallback reached a private address: $(<"${tmpdir}/private.log")"
+assert_eq 1 "$(refusals "$CONTROL_EVENTS" "http://multi.test:${pport}/p/multi.html")" \
+    "private_address refusals after the fallback"
 
 # A start URL on the private address keeps that address open to --control.
-: >"${tmpdir}/private.log"
+reset_logs
 control_start "${tmpdir}/start" "${tmpdir}/start.jsonl" -s0 \
     --max-time="$CRAWL_MAX_TIME" "${private}/p/index.html"
 control_send "${tmpdir}/start.jsonl" \

@@ -511,6 +511,7 @@ static int back_connect_next(httrackp *opt, struct_back *sback, int i,
       keep_pending && strnotempty(back[i].r.req.proxy.bindhost);
   SOCaddr address;
   const int address_size = back[i].r.address_size;
+  const int statuscode = back[i].r.statuscode;
   char msg[sizeof(back[i].r.msg)];
   int skipped = 0;
   T_SOC soc;
@@ -536,6 +537,7 @@ static int back_connect_next(httrackp *opt, struct_back *sback, int i,
     // failing to open another address says nothing about the pending connect
     SOCaddr_copy_SOCaddr(back[i].r.address, address);
     back[i].r.address_size = address_size;
+    back[i].r.statuscode = statuscode;
     strcpybuff(back[i].r.msg, msg);
     return 1;
   }
@@ -2705,7 +2707,7 @@ void back_set_finished(httrackp *opt, struct_back *sback, const int p) {
       if (!closed)
         back_report_write_failure(opt, &back[p]);
     }
-    if (strcmp(back[p].r.msg, HTS_ADDR_REFUSED_MSG) == 0)
+    if (back[p].r.statuscode == STATUSCODE_ADDR_REFUSED)
       hts_link_refused(opt, 0, back[p].url_adr, back[p].url_fil,
                        HTS_REFUSAL_PRIVATE_ADDRESS, NULL);
     /* a GET follows a HEAD probe, unless it redirects */
@@ -2747,6 +2749,16 @@ static void back_slot_close_fail(httrackp *opt, struct_back *sback, const int p,
                                  const int statuscode, const char *msg) {
   deletehttp(&sback->lnk[p].r);
   back_slot_fail(opt, sback, p, statuscode, msg);
+}
+
+/* Fail slot p, out of addresses. A refused address keeps its status. */
+static void back_connect_fail(httrackp *opt, struct_back *sback, const int p) {
+  const hts_boolean refused =
+      sback->lnk[p].r.statuscode == STATUSCODE_ADDR_REFUSED;
+
+  back_slot_close_fail(opt, sback, p,
+                       refused ? STATUSCODE_ADDR_REFUSED : STATUSCODE_CONNERROR,
+                       refused ? NULL : "Connect Error");
 }
 
 void back_slot_fail_nonfatal(httrackp *opt, struct_back *sback, const int p,
@@ -4373,10 +4385,8 @@ static void back_wait_connect(back_wait_state *w, httrackp *opt,
     if (connect_socket_error(back[i].r.soc) != 0) {
       if (back_reconnect_reused(opt, sback, i))
         return;
-      if (!back_connect_next(opt, sback, i, HTS_FALSE)) {
-        back_slot_close_fail(opt, sback, i, STATUSCODE_CONNERROR,
-                             "Connect Error");
-      }
+      if (!back_connect_next(opt, sback, i, HTS_FALSE))
+        back_connect_fail(opt, sback, i);
       return; // reconnected (stay connecting) or failed
     }
     // Start next time at a fallback or skipped address that worked.
@@ -5855,10 +5865,8 @@ static void back_wait_check_timeouts(httrackp *opt, struct_back *sback,
           if (back_connect_fallback_due(cf->addr_index, cf->addr_count,
                                         cf->timeout_since, act_mono,
                                         back[i].timeout)) {
-            if (!back_connect_next(opt, sback, i, HTS_TRUE)) {
-              back_slot_close_fail(opt, sback, i, STATUSCODE_CONNERROR,
-                                   "Connect Error");
-            }
+            if (!back_connect_next(opt, sback, i, HTS_TRUE))
+              back_connect_fail(opt, sback, i);
             continue;
           }
         }

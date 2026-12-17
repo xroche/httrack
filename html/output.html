@@ -153,6 +153,8 @@ the file.</li>
 header or a body that would not decode.</li>
 <li><tt>challenge</tt>: the challenge hook paused the crawl, and the link
 is fetched again on resume.</li>
+<li><tt>private_address</tt>: with <tt>--control</tt>, HTTrack refused to
+connect to a local address.</li>
 <li><tt>error</tt>: any other failure.</li>
 </ul>
 
@@ -216,7 +218,7 @@ robots.txt is never listed, because it is not a link.</li>
 <li><tt>envelope</tt>: with <tt>--control</tt>, the link is outside what
 commands may reach, as <a href="#envelope">the envelope</a> says.</li>
 <li><tt>private_address</tt>: with <tt>--control</tt>, the host resolved to
-a private address, as <a href="#envelope">the envelope</a> says.</li>
+a local address, as <a href="#envelope">the envelope</a> says.</li>
 </ul>
 
 <p>The <tt>summary</tt> line has these fields:</p>
@@ -479,14 +481,16 @@ same way before it asks the server anything. The limits <tt>-M</tt>,
 <tt>-%c</tt>, <tt>-r</tt>, <tt>-%e</tt> and <tt>-s</tt> are never changed by
 a command.</p>
 
-<p>HTTrack also refuses to connect to a private, loopback or link-local
-address, such as <tt>10.0.0.1</tt>, <tt>127.0.0.1</tt>,
-<tt>169.254.169.254</tt> or <tt>fd00::1</tt>. The only exception is an address
-that a start URL resolved to when the crawl started. The check is made on the
-address of each connection, so it also holds for redirects, type probes and a
-host name whose address changes. Such a link gets a <tt>refused</tt> line with
-the reason <tt>private_address</tt>. Behind a proxy, the proxy resolves the
-host names, so HTTrack cannot check the address.</p>
+<p>HTTrack also refuses to connect to a local address: a private, loopback,
+link-local, multicast or reserved one, such as <tt>10.0.0.1</tt>,
+<tt>127.0.0.1</tt>, <tt>169.254.169.254</tt> or <tt>fd00::1</tt>, or an IPv6
+address that carries one, such as <tt>64:ff9b::a00:1</tt>. The only exception
+is an address that a start URL resolved to when the crawl started. The check is
+made on the address of each connection, so it also holds for redirects, type
+probes, FTP, the next address of a host and a host name whose address changes.
+Such a link gets a <tt>refused</tt> line with the reason
+<tt>private_address</tt>. Behind a proxy, the proxy resolves the host names,
+so HTTrack cannot check the address.</p>
 
 <p>A paused crawl that gets no command for <tt>--control-idle</tt> seconds
 stops as <tt>keep_resume</tt> does, after a <tt>control_idle</tt> line. The

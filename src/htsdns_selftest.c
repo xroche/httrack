@@ -1180,17 +1180,32 @@ static int addr_class_selftests(void) {
       {"192.168.0.0", HTS_TRUE},
       {"192.168.255.255", HTS_TRUE},
       {"192.169.0.0", HTS_FALSE},
+      {"191.255.255.255", HTS_FALSE},
+      {"192.0.0.0", HTS_TRUE},
+      {"192.0.0.255", HTS_TRUE},
+      {"192.0.1.0", HTS_FALSE},
+      {"198.17.255.255", HTS_FALSE},
+      {"198.18.0.0", HTS_TRUE},
+      {"198.19.255.255", HTS_TRUE},
+      {"198.20.0.0", HTS_FALSE},
+      {"223.255.255.255", HTS_FALSE},
+      {"224.0.0.0", HTS_TRUE},
+      {"239.255.255.255", HTS_TRUE},
+      {"240.0.0.0", HTS_TRUE},
+      {"255.255.255.255", HTS_TRUE},
       {"8.8.8.8", HTS_FALSE},
-      {"255.255.255.255", HTS_FALSE},
 #if HTS_INET6 != 0
       {"::", HTS_TRUE},
       {"::1", HTS_TRUE},
-      {"::2", HTS_FALSE},
+      {"::2", HTS_TRUE}, /* IPv4-compatible 0.0.0.2 */
       {"fe7f:ffff:ffff:ffff::", HTS_FALSE},
       {"fe80::", HTS_TRUE},
       {"fe80::1", HTS_TRUE},
       {"febf:ffff:ffff:ffff:ffff:ffff:ffff:ffff", HTS_TRUE},
-      {"fec0::", HTS_FALSE},
+      {"fec0::", HTS_TRUE},
+      {"feff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", HTS_TRUE},
+      {"ff00::", HTS_TRUE},
+      {"ff02::1", HTS_TRUE},
       {"fbff:ffff::", HTS_FALSE},
       {"fc00::", HTS_TRUE},
       {"fdff:ffff:ffff:ffff:ffff:ffff:ffff:ffff", HTS_TRUE},
@@ -1201,6 +1216,27 @@ static int addr_class_selftests(void) {
       {"::ffff:169.254.169.254", HTS_TRUE},
       {"::ffff:8.8.8.8", HTS_FALSE},
       {"::fffe:127.0.0.1", HTS_FALSE},
+      /* IPv4 inside IPv6: judged as the IPv4 address */
+      {"::127.0.0.2", HTS_TRUE},
+      {"::10.0.0.1", HTS_TRUE},
+      {"::8.8.8.8", HTS_FALSE},
+      {"::1:7f00:2", HTS_FALSE},
+      {"::ffff:0:127.0.0.2", HTS_TRUE},
+      {"::ffff:0:8.8.8.8", HTS_FALSE},
+      {"::ffff:1:127.0.0.2", HTS_FALSE},
+      {"64:ff9b::127.0.0.2", HTS_TRUE},
+      {"64:ff9b::10.0.0.1", HTS_TRUE},
+      {"64:ff9b::8.8.8.8", HTS_FALSE},
+      {"64:ff9b:0:0:0:1:7f00:2", HTS_FALSE},
+      {"64:ff9a::127.0.0.2", HTS_FALSE},
+      {"64:ff9b:1::", HTS_TRUE},
+      {"64:ff9b:1:ffff:ffff:ffff:ffff:ffff", HTS_TRUE},
+      {"64:ff9b:2::", HTS_FALSE},
+      {"2002:7f00:2::1", HTS_TRUE},
+      {"2002:a00:1::", HTS_TRUE},
+      {"2002:a9fe:a9fe::", HTS_TRUE},
+      {"2002:808:808::", HTS_FALSE},
+      {"2003:7f00:2::", HTS_FALSE},
 #endif
   };
   int failures = 0;
@@ -1211,16 +1247,15 @@ static int addr_class_selftests(void) {
     size_t len = 0;
 
     if (!addr_parse(cases[i].addr, raw, &len) ||
-        hts_addr_is_private(hts_span_at((const char *) raw, len)) !=
+        hts_addr_is_local(hts_span_at((const char *) raw, len)) !=
             cases[i].private_) {
       printf("  FAIL addrclass: %s\n", cases[i].addr);
       failures = 1;
     }
   }
   /* an address of unknown length is refused */
-  ST_CHECK(failures, hts_addr_is_private(hts_span_at("", 0)));
-  ST_CHECK(failures,
-           hts_addr_is_private(hts_span_at("\x08\x08\x08\x08\x08", 5)));
+  ST_CHECK(failures, hts_addr_is_local(hts_span_at("", 0)));
+  ST_CHECK(failures, hts_addr_is_local(hts_span_at("\x08\x08\x08\x08\x08", 5)));
   {
     SOCaddr a;
     hts_span raw;

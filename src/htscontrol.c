@@ -865,6 +865,7 @@ static hts_boolean status_is_unanswered(int status) {
   case STATUSCODE_IO_FATAL:
   case STATUSCODE_IO_ERROR:
   case STATUSCODE_CHALLENGE:
+  case STATUSCODE_ADDR_REFUSED:
     return HTS_FALSE;
   }
   return HTS_FALSE;
@@ -1848,7 +1849,7 @@ typedef struct hts_control {
   int in_flight;
   control_hosts hosts;     /* the envelope's hosts */
   hts_boolean hosts_given; /* from --control-hosts, else start URLs */
-  control_addrs start_addrs; /* the private addresses commands may reach */
+  control_addrs start_addrs; /* the local addresses commands may reach */
   int adding;              /* hts_control_adding() depth */
   int clamped;             /* the adds among them from --control */
   int filters;             /* rules of setfilters, after the user's */
@@ -1918,7 +1919,8 @@ static void control_add_start_host(httrackp *opt, hts_control *st,
                   h.name);
 }
 
-/* Keep each private address the host of the start URL url resolves to. */
+/* Keep each local address the host of the start URL url resolves to. It runs
+   once before any fetch, so a later DNS answer cannot add one. */
 static void control_add_start_addrs(httrackp *opt, hts_control *st,
                                     const char *url) {
   control_host h;
@@ -1933,7 +1935,7 @@ static void control_add_start_addrs(httrackp *opt, hts_control *st,
     const hts_span raw = hts_addr_raw(&dns.addr[i]);
     control_addr e;
 
-    if (!hts_addr_is_private(raw) || raw.len > sizeof(e.raw))
+    if (raw.len == 0 || !hts_addr_is_local(raw))
       continue;
     memcpy(e.raw, raw.p, raw.len);
     e.len = raw.len;
@@ -1948,12 +1950,13 @@ hts_boolean hts_control_addr_ok(const httrackp *opt, const SOCaddr *addr) {
   const hts_span raw = hts_addr_raw(addr);
   size_t i;
 
-  if (st == NULL || !hts_addr_is_private(raw))
+  if (st == NULL || (raw.len != 0 && !hts_addr_is_local(raw)))
     return HTS_TRUE;
   for (i = 0; i < TypedArraySize(st->start_addrs); i++) {
     const control_addr *const e = &TypedArrayNth(st->start_addrs, i);
 
-    if (e->len == raw.len && memcmp(e->raw, raw.p, raw.len) == 0)
+    if (raw.len != 0 && e->len == raw.len &&
+        memcmp(e->raw, raw.p, raw.len) == 0)
       return HTS_TRUE;
   }
   return HTS_FALSE;
@@ -2821,7 +2824,8 @@ hts_boolean hts_control_start(httrackp *opt, const char *starts) {
         continue;
       if (!st->hosts_given)
         control_add_start_host(opt, st, url);
-      /* a proxy resolves the origin, so a lookup here would leak it */
+      /* a proxy resolves the origin, so a lookup here would leak the host
+         name. A connect that bypasses it then finds no exception. */
       if (!opt->proxy.active)
         control_add_start_addrs(opt, st, url);
     }
