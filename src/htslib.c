@@ -2775,6 +2775,13 @@ static T_SOC newhttp_open(httrackp *opt, htsblk *retour, SOCaddr *server,
   // make a copy for external clients
   SOCaddr_copy_SOCaddr(retour->address, *server);
   retour->address_size = SOCaddr_size(retour->address);
+  /* a proxy resolves the origin itself, so only a direct connect is checked */
+  if (!retour->req.proxy.active && !hts_control_addr_ok(opt, server)) {
+    htsblk_failf(retour, "%s", HTS_ADDR_REFUSED_MSG);
+    retour->statuscode = STATUSCODE_ADDR_REFUSED;
+    *try_next = HTS_TRUE;
+    return INVALID_SOCKET;
+  }
 
   if (bind_dns != NULL) {
     hts_boolean family_seen = HTS_FALSE;
@@ -2870,6 +2877,7 @@ T_SOC newhttp_addrs(httrackp *opt, const char *_iadr, htsblk *retour, int port,
     const hts_dns_result *bind_dns = NULL;
     hts_boolean try_next = HTS_FALSE;
     char msg[sizeof(retour->msg)];
+    int statuscode;
     int t;
 
     // tester un éventuel id:pass et virer id:pass@ si détecté
@@ -2946,6 +2954,7 @@ T_SOC newhttp_addrs(httrackp *opt, const char *_iadr, htsblk *retour, int port,
     /* A first connect skips addresses it cannot bind for or connect to at
        once, and back_connect_next() does the same for a fallback. */
     strcpybuff(msg, retour->msg);
+    statuscode = retour->statuscode;
     for (t = 0; t < tries && t < dns.count; t++) {
       SOCaddr_copy_SOCaddr(server, dns.addr[(addr_index + t) % dns.count]);
       soc = newhttp_open(opt, retour, &server, port, bind_dns, &try_next);
@@ -2958,6 +2967,7 @@ T_SOC newhttp_addrs(httrackp *opt, const char *_iadr, htsblk *retour, int port,
     if (soc != INVALID_SOCKET) {
       // a skipped address must not leave its reason on a working connect
       strcpybuff(retour->msg, msg);
+      retour->statuscode = statuscode;
       if (skipped != NULL) {
         *skipped = t;
       }
@@ -4847,6 +4857,14 @@ hts_boolean hts_proxy_is_socks(const char *name) {
     return HTS_FALSE;
   return hts_starts_with_ci(name, "socks5h:") ||
          hts_starts_with_ci(name, "socks5:");
+}
+
+hts_boolean hts_connects_direct(const httrackp *opt, const char *adr) {
+  if (!opt->proxy.active)
+    return HTS_TRUE;
+  /* FTP goes around an HTTP proxy under -%f0, and fails over SOCKS */
+  return hts_starts_with_ci(adr, "ftp://") && !opt->ftp_proxy &&
+         !hts_proxy_is_socks(StringBuff(opt->proxy.name));
 }
 
 hts_boolean hts_proxy_is_connect(const char *name) {

@@ -2791,15 +2791,19 @@ and robots.txt is obeyed even at <i>-s1</i>. From
 yet is not added, nor is one that redirects to such a host.
 HTTrack fetches that robots.txt and answers
 <i>robots_pending</i>, so send the URL again. A robots.txt
-that fails or redirects leaves the URL pending. A resume
-read together with earlier commands takes effect before they
-apply. A step lets the crawl fetch a number of files or
-bytes, or run for some seconds, and then pauses it. A
-breakpoint pauses the crawl when a fetched, queued or
-refused link matches it. Each of these pauses writes a
-paused line, and then an idle line once no transfer is left.
-The time of a pause still counts against <i>-E</i>. The
-commands and replies are described in
+that fails or redirects leaves the URL pending. HTTrack does
+not connect to a local address (private, loopback,
+link-local, multicast, reserved, or an IPv6 form of one)
+unless a start URL resolved to it, and reports such a link
+as <i>private_address</i>. A connection to a proxy is not
+checked. A resume read together with earlier commands takes
+effect before they apply. A step lets the crawl fetch a
+number of files or bytes, or run for some seconds, and then
+pauses it. A breakpoint pauses the crawl when a fetched,
+queued or refused link matches it. Each of these pauses
+writes a paused line, and then an idle line once no transfer
+is left. The time of a pause still counts against <i>-E</i>.
+The commands and replies are described in
 <i>output.html</i>.</p>
 
 <p style="margin-left:9%;"><i>--control-hosts

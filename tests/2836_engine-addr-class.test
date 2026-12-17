@@ -1,0 +1,40 @@
+#!/bin/bash
+#
+# --control tells local addresses (private, loopback, link-local, reserved, and
+# IPv6 forms that carry one) from public ones, and refuses each local one but
+# a start URL's.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_addrclass.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+mkdir -p "${tmpdir}/out"
+
+selftest_queue 'addr-class-selftest: OK' addrclass run
+selftest_queue private_address manifest-error-code -15 none
+# before the start every address may; after it, only a start URL's local one
+selftest_queue_lines 'addr 127.0.0.3 ok
+started events=1 paused=1 idle=600
+addr 127.0.0.2 ok
+addr 127.0.0.3 refused
+addr 10.0.0.1 refused
+addr 8.8.8.8 ok
+addr unspec refused
+ended events=0 paused=0' control-channel "$tmpdir" addr:127.0.0.3 \
+    starts:http://127.0.0.2:8080/ start addr:127.0.0.2 addr:127.0.0.3 \
+    addr:10.0.0.1 addr:8.8.8.8 addr:unspec end
+if test "${V6_SUPPORT:-}" != "no"; then
+    # the start's IPv4 address, not the IPv6 forms that carry it
+    selftest_queue_lines 'started events=1 paused=1 idle=600
+addr ::ffff:127.0.0.2 ok
+addr 64:ff9b::7f00:2 refused
+addr ::1 refused
+addr 2002:808:808:: ok
+ended events=0 paused=0' control-channel "$tmpdir" \
+        starts:http://127.0.0.2:8080/ start addr:::ffff:127.0.0.2 \
+        addr:64:ff9b::7f00:2 addr:::1 addr:2002:808:808:: end
+fi
+selftest_run_queued

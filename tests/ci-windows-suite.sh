@@ -338,6 +338,7 @@ ci_suite_heartbeat() {
 # zipclose-diskfull caps the file size with ulimit -f, which Windows lacks.
 # local-sandbox needs Landlock or unveil, which Windows lacks.
 # local-file-links serves a page linking a POSIX path.
+# control-private-address runs on Linux only.
 expected_skips_msys="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test
@@ -412,7 +413,8 @@ expected_skips_msys="01_engine-usercommand.test
 2706_local-second-stop-cuts.test
 2810_local-stop-during-start-wait.test
 2815_local-pause-holds-requests.test
-2830_local-robots-wait-sigterm.test"
+2830_local-robots-wait-sigterm.test
+2835_local-control-private-address.test"
 
 # This list comes from windows-build run 33927128153 and is written out, so a
 # name leaving the msys list must be a visible edit here too.
@@ -451,6 +453,7 @@ expected_skips_msys="01_engine-usercommand.test
 # zipclose-diskfull caps the file size with ulimit -f, which Windows lacks.
 # local-sandbox needs Landlock or unveil, which Windows lacks.
 # local-file-links serves a page linking a POSIX path.
+# control-private-address runs on Linux only.
 expected_skips_wsl2="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test
@@ -526,7 +529,8 @@ expected_skips_wsl2="01_engine-usercommand.test
 2706_local-second-stop-cuts.test
 2810_local-stop-during-start-wait.test
 2815_local-pause-holds-requests.test
-2830_local-robots-wait-sigterm.test"
+2830_local-robots-wait-sigterm.test
+2835_local-control-private-address.test"
 
 # Sets ci_skip_list to the pinned skip set for backend $1, failing loudly if
 # there is none: an unknown backend must never fall back to an empty list,

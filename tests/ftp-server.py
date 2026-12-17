@@ -51,6 +51,7 @@ TRICKLE_PAUSE = 0.2
 
 
 PASV_HOST = "127.0.0.1"
+BIND_HOST = "127.0.0.1"
 
 
 def reply(conn, text):
@@ -95,7 +96,7 @@ class Session(threading.Thread):
 
     def open_pasv(self):
         srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        srv.bind(("127.0.0.1", 0))
+        srv.bind((BIND_HOST, 0))
         srv.listen(1)
         self.pasv = srv
         port = srv.getsockname()[1]
@@ -299,9 +300,11 @@ def main():
     ap.add_argument(
         "--pasv-host", default="127.0.0.1", help="address the 227 reply names"
     )
+    ap.add_argument("--bind", default="127.0.0.1", help="address to listen on")
     args = ap.parse_args()
-    global PASV_HOST
+    global PASV_HOST, BIND_HOST
     PASV_HOST = args.pasv_host
+    BIND_HOST = args.bind
 
     # newline="\n": the shell greps these lines and Windows text mode adds a CR.
     logfp = open(args.log, "a", encoding="utf-8", newline="\n") if args.log else None
@@ -315,7 +318,7 @@ def main():
 
     srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    srv.bind(("127.0.0.1", 0))
+    srv.bind((BIND_HOST, 0))
     srv.listen(16)
     sys.stdout.reconfigure(newline="\n")  # the launcher parses PORT, CRLF breaks it
     sys.stdout.write("PORT %d\n" % srv.getsockname()[1])

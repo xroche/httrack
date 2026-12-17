@@ -34,6 +34,7 @@ Please visit our Website: http://www.httrack.com
 // Version .05 (01/2000)
 
 #include "htsftp.h"
+#include "htscontrol.h"
 
 #include "htscore.h"
 #include "htsio.h"
@@ -842,6 +843,11 @@ static hts_boolean ftp_connect(lien_back *back, T_SOC soc, SOCaddr *server,
   hts_boolean pending;
 
   timeout = ftp_wait_left(opt, timeout);
+  if (!hts_control_addr_ok(opt, server)) {
+    htsblk_failf(&back->r, "%s", HTS_ADDR_REFUSED_MSG);
+    back->r.statuscode = STATUSCODE_ADDR_REFUSED;
+    return HTS_FALSE;
+  }
   if (!socket_set_nonblocking(soc, HTS_TRUE))
     return HTS_FALSE;
   if (!hts_socket_connect_started(soc, server, opt, &pending))
@@ -1047,7 +1053,8 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
                   adr_nologin_r(HTS_BUF(masked), _adr), port);
 
     if (!ftp_connect(back, soc_ctl, &server, timeout, opt)) {
-      ftp_fail(&back->r, "Unable to connect to the server");
+      if (back->r.statuscode != STATUSCODE_ADDR_REFUSED)
+        ftp_fail(&back->r, "Unable to connect to the server");
       goto done;
     }
     if (stop_ftp(back))
@@ -1264,7 +1271,9 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
               printf("Data: unable to connect\n");
 #endif
               deletesoc_invalidate(&soc_dat);
-              //
+              // the end of the transfer would turn a refusal into a 200
+              if (back->r.statuscode == STATUSCODE_ADDR_REFUSED)
+                goto done;
               ftp_fail(&back->r, "Unable to connect");
             }
           } else {

@@ -571,6 +571,11 @@ hts_boolean hts_host_is_address(hts_span host);
 /* TRUE if this -P proxy name (which keeps its scheme) is a SOCKS5 proxy. */
 HTS_CHECK_RESULT hts_boolean hts_proxy_is_socks(const char *name);
 
+/* TRUE if a fetch of ADR, an adr or a URL, connects to its own host rather
+   than to OPT's proxy. */
+HTS_CHECK_RESULT hts_boolean hts_connects_direct(const httrackp *opt,
+                                                 const char *adr);
+
 /* TRUE if this -P proxy name is a "connect://" CONNECT-only proxy (#564). */
 HTS_CHECK_RESULT hts_boolean hts_proxy_is_connect(const char *name);
 
@@ -636,6 +641,19 @@ const char *hts_dns_strerror(const hts_dns_result *res);
    htsblk.msg. */
 #define HTS_DNS_FAIL_PREFIX "Unable to get server's address: "
 #define HTS_DNS_BIND_PREFIX "Unable to bind the local address: "
+/* People read this message beside STATUSCODE_ADDR_REFUSED, and code must
+   never test it. */
+#define HTS_ADDR_REFUSED_MSG "Refused: the server's address is private"
+
+/* The IP address of a, in network order: 4 bytes for IPv4 and for an
+   IPv4-mapped IPv6 address, 16 for IPv6, empty for any other family. The span
+   points into a. */
+HTS_CHECK_RESULT hts_span hts_addr_raw(const SOCaddr *a);
+
+/* Is raw, as hts_addr_raw() gives it, an address a --control crawl must not
+   reach: private, loopback, link-local, CGNAT, multicast, reserved, or an
+   IPv6 address carrying such an IPv4 one? Any length but 4 or 16 is. */
+HTS_CHECK_RESULT hts_boolean hts_addr_is_local(hts_span raw);
 
 /* Cached resolver: fill res with iadr's addresses and return res->status.
    Resolves once per host; later calls read the DNS cache. Must hold no lock

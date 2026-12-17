@@ -630,6 +630,10 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
             r.statuscode = STATUSCODE_INVALID;
             strcpybuff(r.msg, "Cache Read Error : NUL In Header");
           }
+          /* The cache stores only server answers, never an internal code. */
+          if (!statuscode_is_http(r.statuscode)) {
+            r.statuscode = STATUSCODE_INVALID;
+          }
 
           if (!hts_location_is_safe(r.location)) {
             hts_log_print(opt, LOG_WARNING,

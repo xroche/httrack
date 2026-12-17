@@ -437,6 +437,25 @@ static int st_envelope_test(httrackp *o, hts_link_origin origin,
   return 0;
 }
 
+/* Print whether the crawl may connect to text, an IP address or "unspec". */
+static int st_addr_ok(const httrackp *o, const char *text) {
+  SOCaddr a;
+
+  SOCaddr_clear(a);
+  if (inet_pton(AF_INET, text, &a.m_addr.in.sin_addr) == 1) {
+    a.m_addr.in.sin_family = AF_INET;
+#if HTS_INET6 != 0
+  } else if (inet_pton(AF_INET6, text, &a.m_addr.in6.sin6_addr) == 1) {
+    a.m_addr.in6.sin6_family = AF_INET6;
+#endif
+  } else if (strcmp(text, "unspec") != 0) {
+    fprintf(stderr, "control-channel: bad address %s\n", text);
+    return 1;
+  }
+  printf("addr %s %s\n", text, hts_control_addr_ok(o, &a) ? "ok" : "refused");
+  return 0;
+}
+
 /* Print the URL and add nothing. A URL holding "stop" stops the run. */
 static hts_add_result st_add(void *arg, const char *url) {
   httrackp *const o = (httrackp *) arg;
@@ -665,6 +684,8 @@ static int st_control_channel(httrackp *opt, int argc, char **argv) {
       printf("rules=%d\n", env.filptr);
     } else if (strcmp(op, "drain") == 0) {
       hts_control_drain(o);
+    } else if (strncmp(op, "addr:", 5) == 0) {
+      ret = st_addr_ok(o, arg);
     } else {
       fprintf(stderr, "control-channel: unknown op %s\n", op);
       ret = 1;

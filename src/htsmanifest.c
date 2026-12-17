@@ -574,6 +574,8 @@ const char *hts_manifest_error_code(int status, int stop_reason,
     return "invalid";
   case STATUSCODE_CHALLENGE:
     return "challenge";
+  case STATUSCODE_ADDR_REFUSED:
+    return "private_address";
   case STATUSCODE_TEST_OK: /* a live link, not a failure */
     return NULL;
   case STATUSCODE_NON_FATAL:

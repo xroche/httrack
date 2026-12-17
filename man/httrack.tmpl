@@ -261,6 +261,11 @@ HTTrack fetches that robots.txt and answers
 .IR robots_pending ,
 so send the URL again.
 A robots.txt that fails or redirects leaves the URL pending.
+HTTrack does not connect to a local address (private, loopback, link-local,
+multicast, reserved, or an IPv6 form of one) unless
+a start URL resolved to it, and reports such a link as
+.IR private_address .
+A connection to a proxy is not checked.
 A resume read together with earlier commands takes effect before they apply.
 A step lets the crawl fetch a number of files or bytes, or run for some
 seconds, and then pauses it. A breakpoint pauses the crawl when a fetched,
