@@ -530,7 +530,7 @@ string	LANG_WARCFILETIP	Optional base name for the WARC archive; leave blank to 
 string	LANG_WARCCDX	Write a CDXJ index of the WARC archive
 string	LANG_WARCCDXTIP	Also write a sorted CDXJ index listing every record in the WARC archive, for replay tools.
 string	LANG_WACZ	Package the crawl as a WACZ file
-string	LANG_WACZTIP	Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+string	LANG_WACZTIP	Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file. It needs the WARC archive and always writes the CDXJ index.
 string	LANG_WARCMAXSIZE	WARC segment size limit:
 string	LANG_WARCMAXSIZETIP	Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
 string	LANG_CHANGES	Report what changed since the previous mirror

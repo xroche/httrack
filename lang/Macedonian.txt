@@ -1034,8 +1034,8 @@ Also write a sorted CDXJ index listing every record in the WARC archive, for rep
 Запиши и сортиран CDXJ индекс со сите записи од WARC архивата, за алатките за репродукција.
 Package the crawl as a WACZ file
 Спакувај го пребарувањето како WACZ датотека
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Собери ги WARC архивата, нејзиниот CDXJ индекс и копираните страници во една WACZ датотека; ги вклучува WARC архивата и CDXJ индексот.
+Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file. It needs the WARC archive and always writes the CDXJ index.
+Собери ги WARC архивата, нејзиниот CDXJ индекс и копираните страници во една WACZ датотека. Бара WARC архива и секогаш го запишува CDXJ индексот.
 WARC segment size limit:
 Најголема големина на WARC сегмент:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
