@@ -79,21 +79,26 @@ killer='
 p=$PPID
 first=
 n=0
+walk=
 while [ -n "$p" ] && [ "$p" -gt 1 ]; do
-    case "$(ps -o args= -p "$p" 2>/dev/null)" in
+    args=$(ps -o args= -p "$p" 2>&1) && arc=0 || arc=$?
+    case "$args" in
     *ci-windows-suite.sh*)
         n=$((n + 1))
         [ -n "$first" ] || first=$p
         ;;
     esac
-    p=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d " ")
+    q=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d " ")
+    # Kept so a failed walk reports each pid and what ps returned.
+    walk="$walk [$p rc=$arc ppid=$q args=$(printf %s "$args" | cut -c1-80)]"
+    p=$q
 done
 if [ "$n" -ge 2 ]; then
     echo "$first" >"$POOLSHARE/killed"
     kill -9 "$first"
     exit 0
 fi
-echo "none ($n ancestors run the driver)" >"$POOLSHARE/killed"'
+echo "none ($n ancestors run the driver) walk:$walk" >"$POOLSHARE/killed"'
 
 # The arms the budget is paced against. The console counts ride on the first two, so
 # they sit after the second and survive a run that paces out.
