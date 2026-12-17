@@ -4859,6 +4859,14 @@ hts_boolean hts_proxy_is_socks(const char *name) {
          hts_starts_with_ci(name, "socks5:");
 }
 
+hts_boolean hts_connects_direct(const httrackp *opt, const char *adr) {
+  if (!opt->proxy.active)
+    return HTS_TRUE;
+  /* FTP bypasses an HTTP proxy without -%f, and fails over SOCKS */
+  return hts_starts_with_ci(adr, "ftp://") && !opt->ftp_proxy &&
+         !hts_proxy_is_socks(StringBuff(opt->proxy.name));
+}
+
 hts_boolean hts_proxy_is_connect(const char *name) {
   if (name == NULL)
     return HTS_FALSE;

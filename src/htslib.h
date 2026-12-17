@@ -571,6 +571,11 @@ hts_boolean hts_host_is_address(hts_span host);
 /* TRUE if this -P proxy name (which keeps its scheme) is a SOCKS5 proxy. */
 HTS_CHECK_RESULT hts_boolean hts_proxy_is_socks(const char *name);
 
+/* TRUE if a fetch of ADR, an adr or a URL, connects to its own host rather
+   than to OPT's proxy. */
+HTS_CHECK_RESULT hts_boolean hts_connects_direct(const httrackp *opt,
+                                                 const char *adr);
+
 /* TRUE if this -P proxy name is a "connect://" CONNECT-only proxy (#564). */
 HTS_CHECK_RESULT hts_boolean hts_proxy_is_connect(const char *name);
 

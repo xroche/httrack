@@ -1925,9 +1925,12 @@ static void control_add_start_addrs(httrackp *opt, hts_control *st,
                                     const char *url) {
   control_host h;
   hts_dns_result dns;
+  lien_adrfil af;
   int i;
 
-  if (!control_host_of(url, HTS_FALSE, &h) ||
+  /* the engine connects to the --host-alias target, so resolve that */
+  if (ident_url_absolute(url, &af) < 0 ||
+      !control_host_of(hts_host_alias_fold(opt, &af), HTS_FALSE, &h) ||
       hts_dns_resolve(opt, h.name, opt->timeout, &opt->state.stop, &dns) !=
           HTS_DNS_OK)
     return;
@@ -2824,9 +2827,8 @@ hts_boolean hts_control_start(httrackp *opt, const char *starts) {
         continue;
       if (!st->hosts_given)
         control_add_start_host(opt, st, url);
-      /* a proxy resolves the origin, so a lookup here would leak the host
-         name. A connect that bypasses it then finds no exception. */
-      if (!opt->proxy.active)
+      /* a proxy resolves the origin, so a lookup here would leak the name */
+      if (hts_connects_direct(opt, url))
         control_add_start_addrs(opt, st, url);
     }
   }

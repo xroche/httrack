@@ -168,4 +168,31 @@ crawlpid=
 test "$rc" = 0 || fail "start: httrack exited ${rc}: $(<"${tmpdir}/start.log")"
 test -s "${tmpdir}/start/private.test_${pport}/p/added.html" ||
     fail "a start URL's own address was refused: $(<"$CONTROL_EVENTS")"
+# A start URL's --host-alias target is the start address, not the alias.
+reset_logs
+control_start "${tmpdir}/alias" "${tmpdir}/alias.jsonl" -s0 \
+    --host-alias "alias.example.invalid=private.test:${pport}" \
+    --max-time="$CRAWL_MAX_TIME" "http://alias.example.invalid/p/index.html"
+control_send "${tmpdir}/alias.jsonl" '{"v":1,"id":"r","cmd":"resume"}'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "alias: httrack exited ${rc}: $(<"${tmpdir}/alias.log")"
+test "$(count_matching_lines -F "GET /p/index.html" "${tmpdir}/private.log")" -gt 0 ||
+    fail "an aliased start URL's address was refused: $(<"$CONTROL_EVENTS")"
+
+# -%f0 sends FTP around the proxy, so its start address is kept.
+reset_logs
+control_start "${tmpdir}/ftpdirect" "${tmpdir}/ftpdirect.jsonl" -s0 \
+    -P "127.0.0.2:${pport}" -%f0 --max-time="$CRAWL_MAX_TIME" \
+    "ftp://private.test:${FTP_PORT}/f.bin"
+control_send "${tmpdir}/ftpdirect.jsonl" '{"v":1,"id":"r","cmd":"resume"}'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "ftpdirect: httrack exited ${rc}: $(<"${tmpdir}/ftpdirect.log")"
+test -s "${tmpdir}/ftpdirect/private.test_${FTP_PORT}/f.bin" ||
+    fail "an FTP start URL past the proxy was refused: $(<"$CONTROL_EVENTS")"
+test "$(count_matching_lines -F "GET" "${tmpdir}/private.log")" = 0 ||
+    fail "FTP went through the proxy: $(<"${tmpdir}/private.log")"
 ok "--control connects to no private address but a start URL's"
