@@ -56,10 +56,12 @@ GATED = (("warccdx", "--warc-cdx", "WarcCdx", "CDXJ"),
 page = s.get("option9.html?sid=" + s.sid)
 for want in ("function warc_gate()", "var off = !box('warc').checked",
              "var names = ['warccdx', 'wacz'];", "box(names[i]).disabled = off",
+             "off && box(names[i]).checked ? '1' : ''",
              'onLoad="do_load();"'):
     check(want in page, "option9.html carries %r" % want)
 # WinHTTrack's WACZ box cannot turn WARC on either.
-check("box('warc').checked = true" not in page, "no box turns WARC on")
+for name in ("warccdx", "wacz"):
+    check("onClick" not in tag(page, name), "the %s box has no click handler" % name)
 # A profile with WARC clear and a child box set must open greyed on load too.
 check(re.search(r"function do_load\(\)[^}]*warc_gate\(\);", page) is not None,
       "do_load() sets the initial state")
