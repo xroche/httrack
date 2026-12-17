@@ -1053,7 +1053,7 @@ Also write a sorted CDXJ index listing every record in the WARC archive, for rep
 LANG_WACZ
 Package the crawl as a WACZ file
 LANG_WACZTIP
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file. It needs the WARC archive and always writes the CDXJ index.
 LANG_WARCMAXSIZE
 WARC segment size limit:
 LANG_WARCMAXSIZETIP

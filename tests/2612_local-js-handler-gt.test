@@ -145,7 +145,7 @@ check() {
     shift
     out=$tmp/out-$mode
     local_crawl --log "$tmp/$mode.log" "$BASEURL/index.html" -O "$out" \
-        -r3 -c4 --robots=0 --quiet -%F '' "$@" || true
+        -r3 -c4 --robots=0 --quiet -%F '' --disable-security-limits -%c0 "$@" || true
     site=$out/127.0.0.1_$SRV_PORT
     test -f "$site/index.html" || fail_dump "$mode: no index.html" "$tmp/$mode.log"
     # name every wrong link, so a failure lists each pattern it breaks

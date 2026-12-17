@@ -1034,8 +1034,8 @@ Also write a sorted CDXJ index listing every record in the WARC archive, for rep
 Ook een gesorteerde CDXJ-index schrijven met elk record uit het WARC-archief, voor replaytools.
 Package the crawl as a WACZ file
 De spiegeling als WACZ-bestand verpakken
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Het WARC-archief, de CDXJ-index en de gespiegelde pagina's in één WACZ-bestand bundelen; impliceert het WARC-archief en de CDXJ-index.
+Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file. It needs the WARC archive and always writes the CDXJ index.
+Het WARC-archief, de CDXJ-index en de gespiegelde pagina's in één WACZ-bestand bundelen. Vereist het WARC-archief en schrijft altijd de CDXJ-index.
 WARC segment size limit:
 Maximale grootte van een WARC-segment:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
