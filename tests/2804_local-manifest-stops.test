@@ -194,10 +194,20 @@ got=$(check "$out") || fail_dump "cutfirst: check failed" \
     "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
 # A slow runner can end the cut just as the cap's grace runs out: the hard stop
 # then exits before it queues the retry, so the first attempt's line stands.
-log="${out}/hts-log.txt"
-if [ "$got" == "always.bin -4 connection partial" ] &&
-    grep -q 'Exit requested by shell or user' "$log" &&
-    ! grep -q 'Retry after error .*always\.bin' "$log"; then
+# That stop comes 6s in (-E1 plus 5s of grace), and a normal run ends near 4s.
+secs=$(
+    "$python" - "$(nativepath "${out}/hts-run.json")" <<'EOF' | tr -d '\r'
+import datetime
+import json
+import sys
+
+run = json.load(open(sys.argv[1]))
+t = [datetime.datetime.strptime(run[k], "%Y-%m-%dT%H:%M:%SZ") for k in ("start", "end")]
+print(int((t[1] - t[0]).total_seconds()))
+EOF
+)
+if [ "$got" == "always.bin -4 connection partial" ] && [ "$secs" -ge 5 ] &&
+    ! grep -q 'Retry after error .*always\.bin' "${out}/hts-log.txt"; then
     ok "cutfirst: the hard stop came before the retry"
 else
     test "$got" == "always.bin -1/-2 max_time partial" ||
