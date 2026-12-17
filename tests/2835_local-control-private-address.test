@@ -125,20 +125,22 @@ test -s "${tmpdir}/plain/hts-events.jsonl" || fail "the plain crawl wrote no eve
 assert_eq 0 "$(count_matching_lines 'private_address' "${tmpdir}/plain/hts-events.jsonl")" \
     "a plain crawl reported a private address"
 
-# A cached status that reads as the refusal is no answer: --continue refetches.
-local_crawl -O "${tmpdir}/cont" -s0 "${private}/p/index.html" || fail "the cache crawl failed"
-for z in new old; do
-    test ! -f "${tmpdir}/cont/hts-cache/${z}.zip" ||
-        perl -pi -e 's/X-StatusCode: 200/X-StatusCode: -15/g' "${tmpdir}/cont/hts-cache/${z}.zip"
+# A cached status no server sent is no answer: --continue refetches.
+for code in -15 -10; do
+    local_crawl -O "${tmpdir}/cont${code}" -s0 "${private}/p/index.html" || fail "the cache crawl failed"
+    for z in new old; do
+        test ! -f "${tmpdir}/cont${code}/hts-cache/${z}.zip" ||
+            perl -pi -e "s/X-StatusCode: 200/X-StatusCode: ${code}/g" "${tmpdir}/cont${code}/hts-cache/${z}.zip"
+    done
+    assert_eq 1 "$(count_matching_lines -a -F "X-StatusCode: ${code}" "${tmpdir}/cont${code}/hts-cache/new.zip")" \
+        "the cache entry was not patched to ${code}"
+    reset_logs
+    local_crawl -O "${tmpdir}/cont${code}" -s0 --continue --events || true
+    assert_eq 0 "$(count_matching_lines -E 'refused|private_address' "${tmpdir}/cont${code}/hts-events.jsonl")" \
+        "a cached status ${code} reported a refusal"
+    test "$(count_matching_lines -F "GET /p/index.html" "${tmpdir}/private.log")" -gt 0 ||
+        fail "--continue did not refetch a cache entry holding ${code}: $(<"${tmpdir}/cont${code}/hts-log.txt")"
 done
-assert_eq 1 "$(count_matching_lines -a -F 'X-StatusCode: -15' "${tmpdir}/cont/hts-cache/new.zip")" \
-    "the cache entry was not patched"
-reset_logs
-local_crawl -O "${tmpdir}/cont" -s0 --continue --events || true
-assert_eq 0 "$(count_matching_lines -E 'refused|private_address' "${tmpdir}/cont/hts-events.jsonl")" \
-    "a cached status reported a refusal"
-test "$(count_matching_lines -F "GET /p/index.html" "${tmpdir}/private.log")" -gt 0 ||
-    fail "--continue did not refetch the invalid cache entry: $(<"${tmpdir}/cont/hts-log.txt")"
 
 # multi.test is 127.0.0.1, a start address with no server on that port, then
 # two refused ones: the fallback to them must report the refusal.
