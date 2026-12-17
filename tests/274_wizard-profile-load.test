@@ -144,14 +144,14 @@ if maxrate is None or maxrate.group(1) != "0":
              % (maxrate and maxrate.group(1)))
 
 # The writer spells a cleared checkbox as 0, which must not come back as a
-# flag. Wacz is the ungated control on the same page.
+# flag.
 want("--debug-headers")
 # WinHTTrack ticks a box for any number but 0.
 want("--host-control=2")
 reject("--warc")
 reject("--replace-external")
-want("--wacz")
 # A cleared box gates its value out of the command line and keeps it on disk.
+reject("--wacz")
 reject('--warc-file "keepme"')
 if ini.get("WarcFile") != "keepme":
     sys.exit("the cleared box lost WarcFile: %r" % ini.get("WarcFile"))
