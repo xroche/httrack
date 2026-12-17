@@ -45,6 +45,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsmanifest.h"
 #include "htscontrol.h"
 #include "htsevents.h"
+#include "htspatterns.h"
 #include "htsrun.h"
 #include "htssinglefile.h"
 
@@ -2699,6 +2700,7 @@ cleanup:
                                .lost = lost};
   /* before the summary closes hts-events.jsonl */
   hts_control_drain(opt);
+  hts_patterns_finish(opt);
   mirror_run_end(opt, run_begun, &run_end);
   /* after the run record, which --events gates, since it turns that back off */
   hts_control_end(opt);

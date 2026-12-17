@@ -1154,7 +1154,7 @@ int hts_acceptmime(httrackp * opt, int ptr,
   /* This skips hts_link_refused(), because a probe's page can be unknown. */
   if (forbidden_url == 1)
     hts_changes_refused(opt, adr, fil, hts_refusal_name(why));
-  if (forbidden_url == 1 && opt->events) {
+  if (forbidden_url == 1 && (opt->events || opt->stats_patterns)) {
     int found_on = ptr;
 
     /* a transfer names the queued link's page; a type probe is not queued

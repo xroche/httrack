@@ -39,6 +39,7 @@ Please visit our Website: http://www.httrack.com
 #include "htscore.h"
 #include "htsio.h"
 #include "htslib.h"
+#include "htspatterns.h"
 #include "htssafe.h"
 #include "coucal/coucal.h"
 
@@ -294,8 +295,10 @@ void hts_events_refused(httrackp *opt, int found_on, const char *adr,
                         const char *fil, hts_refusal why, const char *rule) {
   char BIGSTK url[HTS_URLMAXSIZE * 2];
 
-  if (!opt->events || adr == NULL || fil == NULL || adr[0] == '\0' ||
-      fil[0] == '\0')
+  if (adr == NULL || fil == NULL || adr[0] == '\0' || fil[0] == '\0')
+    return;
+  hts_patterns_refused(opt, adr, fil, why);
+  if (!opt->events)
     return;
   hts_link_url_nologin(adr, fil, HTS_BUF(url));
   events_refused_url(opt, found_on, url, why, rule);

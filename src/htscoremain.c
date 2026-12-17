@@ -3350,6 +3350,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 opt->events = glued_onoff(&com);
                 break;
 
+              case 'P': // --stats-patterns: the URLs grouped by pattern
+                opt->stats_patterns = glued_onoff(&com);
+                break;
+
               case 'X': // --exit-outcome: a non-zero status per outcome
                 opt->exit_outcome = glued_onoff(&com);
                 break;

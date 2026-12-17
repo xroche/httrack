@@ -43,6 +43,7 @@ LIBHTTRACK_SOURCES = \
 	htsname.c \
 	htsnet.c \
 	htsparse.c \
+	htspatterns.c \
 	htsproxy.c \
 	htspsl.c \
 	htspsl_data.c \
@@ -96,6 +97,7 @@ LIBHTTRACK_SELFTEST_SOURCES = \
 	htsnet_selftest.c \
 	htsopt_selftest.c \
 	htsparse_selftest.c \
+	htspatterns_selftest.c \
 	htspsl_selftest.c \
 	htsrun_selftest.c \
 	htssandbox_selftest.c \

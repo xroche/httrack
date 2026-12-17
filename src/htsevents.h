@@ -107,7 +107,7 @@ HTS_CHECK_RESULT hts_boolean hts_events_add(hts_events *ev,
 void hts_events_summary(hts_events *ev, String *line);
 
 /* Report that the URL `adr` `fil`, found on the page of link `found_on`, was
-   refused. Does nothing without --events. Crawl thread only. */
+   refused, to --events and --stats-patterns. Crawl thread only. */
 void hts_events_refused(httrackp *opt, int found_on, const char *adr,
                         const char *fil, hts_refusal why, const char *rule);
 

@@ -1,0 +1,84 @@
+#!/bin/bash
+# --stats-patterns groups the URLs by pattern in hts-log.txt and in the events
+# file, and writes nothing without the option.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_patterns.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "$root"
+# One connection: days 1 to 3 come first, then slow.html holds the connection
+# past the -E budget, so the other 27 days stay queued.
+{
+    echo '<html><body>'
+    for i in 1 2 3; do echo "<a href=\"calendar.html?day=${i}\">${i}</a>"; done
+    echo '<a href="/abortpurge/slow.html">slow</a>'
+    for i in 1 2 3; do echo "<a href=\"z${i}.zip\">z</a>"; done
+    for i in $(seq 4 30); do echo "<a href=\"calendar.html?day=${i}\">${i}</a>"; done
+    echo '</body></html>'
+} >"${root}/index.html"
+printf '<html>day</html>\n' >"${root}/calendar.html"
+
+local_server_start --root "$root"
+require_httrack
+
+# slow.html answers after 5s
+common=(--quiet --timeout=30 -c1 --max-time=3 --assume html=text/html "${BASEURL}/index.html" '-*.zip')
+
+# the time cap makes the run exit non-zero
+local_crawl --log "${tmpdir}/log0" -O "${tmpdir}/plain" --events "${common[@]}" || true
+! grep -q 'URL patterns' "${tmpdir}/plain/hts-log.txt" ||
+    fail_dump "patterns logged without --stats-patterns" "${tmpdir}/plain/hts-log.txt"
+! grep -q '"event":"patterns"' "${tmpdir}/plain/hts-events.jsonl" ||
+    fail_dump "patterns line without --stats-patterns" "${tmpdir}/plain/hts-events.jsonl"
+
+out="${tmpdir}/crawl"
+local_crawl --log "${tmpdir}/log1" --events --stats-patterns -O "$out" "${common[@]}" ||
+    true
+
+# Print the calendar and zip rows of the events line, then those of the log.
+got=$(
+    "$python" - "$(nativepath "${out}/hts-events.jsonl")" \
+        "$(nativepath "${out}/hts-log.txt")" "127.0.0.1:${SRV_PORT}" <<'EOF2' | tr -d '\r'
+import json
+import re
+import sys
+
+events, log, host = sys.argv[1:4]
+with open(events, encoding="utf-8") as fp:
+    lines = [json.loads(line) for line in fp]
+patterns = [e for e in lines if e["event"] == "patterns"]
+assert len(patterns) == 1, patterns
+assert lines[-1]["event"] == "summary", lines[-1]
+top = {t["pattern"]: t for t in patterns[0]["top"]}
+cal = top[host + "/calendar.html?day=*"]
+assert cal["sample"].startswith("http://" + host + "/calendar.html?day="), cal
+print("events calendar", cal["urls"], cal["fetched"], cal["queued"], cal["refused"])
+for z in ("z1", "z2", "z3"):
+    t = top[host + "/" + z + ".zip"]
+    print("events", z, t["refused"], t["reasons"])
+with open(log, encoding="utf-8", errors="replace") as fp:
+    text = fp.read()
+m = re.search(re.escape(host) + r"/calendar\.html\?day=\*: (\d+) URLs \(\d+%\), "
+              r"(\d+) fetched, (\d+) queued, (\d+) refused", text)
+assert m, text
+print("log calendar", *m.groups())
+print("log zips", len(re.findall(r"/z\d\.zip: 1 URL .* 1 refused \(filter 1\)", text)))
+EOF2
+)
+test "$got" == "events calendar 30 3 27 0
+events z1 1 {'filter': 1}
+events z2 1 {'filter': 1}
+events z3 1 {'filter': 1}
+log calendar 30 3 27 0
+log zips 3" || fail_dump "unexpected patterns: ${got}" "${out}/hts-log.txt"
+echo "patterns OK"

@@ -118,7 +118,8 @@ offline browser : copy websites to a local directory</p>
 --browser-headers[=0]</b> ] [ <b>-C, --cache[=N]</b> ] [
 <b>-k, --store-all-in-cache</b> ] [ <b>-%r, --warc</b> ] [
 <b>-%d, --changes[=0]</b> ] [ <b>-@M, --manifest[=0]</b> ] [
-<b>-@E, --events[=0]</b> ] [ <b>-@C, --control</b> ] [
+<b>-@E, --events[=0]</b> ] [ <b>-@P,
+--stats-patterns[=0]</b> ] [ <b>-@C, --control</b> ] [
 <b>-@H, --control-hosts</b> ] [ <b>-@IN,
 --control-idle[=N]</b> ] [ <b>-@X, --exit-outcome[=0]</b> ]
 [ <b>-%n, --do-not-recatch[=0]</b> ] [ <b>-%v,
@@ -1343,6 +1344,20 @@ and referrer (--manifest[=0])</p></td></tr>
 <p>write hts-events.jsonl, one JSON line per refused URL
 with the reason, then a summary of the refusals
 (--events[=0])</p> </td></tr>
+<tr valign="top" align="left">
+<td width="9%"></td>
+<td width="5%">
+
+
+<p>-@P</p></td>
+<td width="4%"></td>
+<td width="82%">
+
+
+<p>at the end, report the URLs fetched, queued and refused,
+grouped by pattern such as /calendar?day=*, in hts-log.txt
+and as a patterns line in hts-events.jsonl
+(--stats-patterns[=0])</p> </td></tr>
 <tr valign="top" align="left">
 <td width="9%"></td>
 <td width="5%">
