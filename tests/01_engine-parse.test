@@ -491,4 +491,43 @@ httrack "file://$sitebind/index.html" -O "$outbind" --quiet -r2 >"$outbind/.log"
 found "plain.gif" "$outbind"
 for f in 'item*' 'onload*' 'hero*'; do notfound "$f" "$outbind"; done
 
+# A quote after a '/' in a stylesheet opens a string, as in content:attr(x)/"".
+# Every url() after one must still be found, and a /* */ comment must still
+# hide its url().
+sitesq="$tmp/cssslashquote"
+mkdir -p "$sitesq"
+for f in sq1 sq2 sq3 sq4 sq5 cmt; do gif "$sitesq/$f.gif"; done
+cat >"$sitesq/style.css" <<'EOF'
+.a{content:attr(data-next)/""}.b{background:url(sq1.gif)}
+.c{content:"x"/'y'}.d{background:url(sq2.gif)}
+.e{content:a/\"}.f{background:url(sq3.gif)}
+.g{x:a//"b"}.h{background:url(sq4.gif)}
+.i{content:a/"b"}/* url(cmt.gif) */.j{background:url(sq5.gif)}
+EOF
+outsq="$tmp/cssslashquote-out"
+crawl "$sitesq/style.css" "$outsq"
+for f in sq1 sq2 sq3 sq4 sq5; do found "$f.gif" "$outsq"; done
+notfound "cmt.gif" "$outsq"
+
+# The same in a <style> block or a style= attribute. There // still opens a
+# comment up to the end of the line, so the // case puts its url() on the next
+# line.
+for f in isq1 isq2 isq3 isq4 isq5 icmt asq; do gif "$sitesq/$f.gif"; done
+cat >"$sitesq/index.html" <<'EOF'
+<html><head><style>
+.a{content:attr(data-next)/""}.b{background:url(isq1.gif)}
+.c{content:"x"/'y'}.d{background:url(isq2.gif)}
+.e{content:a/\"}.f{background:url(isq3.gif)}
+.g{x:a//"b"}
+.h{background:url(isq4.gif)}
+.i{content:a/"b"}/* url(icmt.gif) */.j{background:url(isq5.gif)}
+</style></head><body>
+<p style='content:attr(x)/"";background:url(asq.gif)'>x</p>
+</body></html>
+EOF
+outisq="$tmp/cssslashquote-inline-out"
+crawl "$sitesq/index.html" "$outisq"
+for f in isq1 isq2 isq3 isq4 isq5 asq; do found "$f.gif" "$outisq"; done
+notfound "icmt.gif" "$outisq"
+
 exit 0

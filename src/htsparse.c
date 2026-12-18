@@ -138,6 +138,7 @@ static const unsigned char inscript_table[INSCRIPT_NSTATES][257] = {
 /* The helpers below drive the parser's automaton locals through this view. */
 typedef struct {
   const int *inscript;             /* nonzero while inside a script body */
+  const int *incss;                /* set in a stylesheet, <style> or style= */
   const hts_boolean *css_file;     /* is the whole document a stylesheet? */
   INSCRIPT *pos;                   /* current state */
   const char **html;               /* parse cursor */
@@ -146,16 +147,22 @@ typedef struct {
 /* Feed the current *html byte to the automaton. No-op outside a script body. */
 static void hts_automate_lookup(const script_automate *aut) {
   if (*aut->inscript) {
-    int next = inscript_table[*aut->pos][(unsigned char) **aut->html];
+    const unsigned char c = (unsigned char) **aut->html;
+    INSCRIPT from = *aut->pos;
+    int next;
+
+    /* In CSS, '/' starts a comment only when followed by '*' (#2712).
+       Outside .css files, '//' is still treated as a comment (#139) because
+       an unclosed <style> can contain a <script>. */
+    if (from == INSCRIPT_SLASH && c != '*' &&
+        (c == '/' ? *aut->css_file : *aut->incss)) {
+      from = INSCRIPT_START;
+    }
+    next = inscript_table[from][c];
     if (next == INSCRIPT_DEFAULT) {
-      next = inscript_table[*aut->pos][INSCRIPT_ANY_CHAR];
+      next = inscript_table[from][INSCRIPT_ANY_CHAR];
     }
     assertf(next > INSCRIPT_DEFAULT && next < INSCRIPT_NSTATES);
-    /* CSS has no // comment, and the one in http:// would otherwise kill the
-       rest of the line, url() calls included (#139). */
-    if (next == INSCRIPT_SLASHSLASH && *aut->css_file) {
-      next = INSCRIPT_SLASH;
-    }
     *aut->pos = (INSCRIPT) next;
   }
 }
@@ -3926,8 +3933,11 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       ps->sink.inscriptgen = &ps->script.inscriptgen;
       ps->lastsaved = ps->html;
 
-      const script_automate saut = {&ps->script.inscript, &ps->script.css_file,
-                                    &ps->script.inscript_state_pos, &ps->html};
+      const script_automate saut = {.inscript = &ps->script.inscript,
+                                    .incss = &ps->script.incss,
+                                    .css_file = &ps->script.css_file,
+                                    .pos = &ps->script.inscript_state_pos,
+                                    .html = &ps->html};
 
       /* Primary list or URLs */
       if (ptr == 0) {
