@@ -1,0 +1,40 @@
+#!/bin/bash
+# A -mime: rule refusing robots.txt's type does not report the engine's own
+# robots.txt as refused, nor a page's link to it, but still reports a.txt.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_robotsmime.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "$root"
+printf '%s\n' '<a href="a.txt">a</a> <a href="/robots.txt">r</a>' \
+    '<a href="b.html">b</a>' >"${root}/index.html"
+printf 'hello\n' >"${root}/a.txt"
+printf '<html>b</html>\n' >"${root}/b.html"
+
+local_server_start --root "$root"
+require_httrack
+
+out="${tmpdir}/out"
+local_crawl --log "${tmpdir}/log" -O "$out" --quiet --timeout=30 --events \
+    --stats-patterns '-mime:text/plain' "${BASEURL}/index.html"
+
+events="${out}/hts-events.jsonl"
+log="${out}/hts-log.txt"
+test -s "$events" || fail_dump "no events file" "$log"
+# the server answers robots.txt as text/plain, so the rule did meet it
+grep -q 'MIME type filter (text/plain): .*/robots\.txt' "$log" ||
+    fail_dump "robots.txt not met by the rule" "$log"
+grep -q '"url":"[^"]*/a\.txt","reason":"mime"' "$events" ||
+    fail_dump "a.txt not refused by mime" "$events"
+grep -q 'a\.txt: 1 URL .* 1 refused (mime 1)' "$log" ||
+    fail_dump "a.txt not counted refused" "$log"
+! grep -q 'robots\.txt' "$events" || fail_dump "robots.txt reported" "$events"
+! grep -q 'robots\.txt: ' "$log" || fail_dump "robots.txt counted" "$log"
