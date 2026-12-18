@@ -45,6 +45,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsmanifest.h"
 #include "htscontrol.h"
 #include "htsevents.h"
+#include "htspatterns.h"
 #include "htsrun.h"
 #include "htssinglefile.h"
 
@@ -2699,6 +2700,7 @@ cleanup:
                                .lost = lost};
   /* before the summary closes hts-events.jsonl */
   hts_control_drain(opt);
+  hts_patterns_finish(opt);
   mirror_run_end(opt, run_begun, &run_end);
   /* after the run record, which --events gates, since it turns that back off */
   hts_control_end(opt);
@@ -2812,7 +2814,8 @@ void host_ban(httrackp * opt, int ptr,
     htsbuff_cpy(&fb, "-");
     htsbuff_cat(&fb, host);
     htsbuff_cat(&fb, "/*"); // forbid host/*
-    (void) !filters_insert(opt, *_FILTERS_PTR, rule); // it logs a drop
+    if (filters_insert(opt, *_FILTERS_PTR, rule) && opt->hash != NULL)
+      coucal_write(opt->hash->ban_rules, rule, 1);
   }
   // oups
   if (strlen(host) <= 1) {      // euhh?? longueur <= 1
@@ -2848,10 +2851,19 @@ void host_ban(httrackp * opt, int ptr,
       hts_log_print(opt, LOG_DEBUG, "Cancel: %s%s",
                     adr_nologin(opt, heap_at(opt, i)->adr),
                     heap_at(opt, i)->fil);
+      /* failed, as the timeout that banned the host */
+      hts_patterns_link_done(opt, i, STATUSCODE_TIMEOUT, /* cut */ HTS_FALSE);
       // keep the hash entry, so meeting the link again re-checks its save name
       hts_invalidate_link(opt, i);
     }
   }
+}
+
+hts_boolean hts_is_ban_rule(const httrackp *opt, const char *rule) {
+  intptr_t unused;
+
+  return opt->hash != NULL && rule != NULL &&
+         coucal_read(opt->hash->ban_rules, rule, &unused);
 }
 
 hts_boolean filters_may_grow(int maxfilter) {
@@ -2953,6 +2965,8 @@ static hts_boolean live_cancel_link_(httrackp *opt, struct_back *sback, int i) {
   }
   hts_log_print(opt, LOG_DEBUG, "Cancel: %s%s",
                 adr_nologin(opt, heap_at(opt, i)->adr), heap_at(opt, i)->fil);
+  hts_patterns_refused(opt, heap_at(opt, i)->adr, heap_at(opt, i)->fil,
+                       HTS_REFUSAL_FILTER);
   hts_invalidate_link(opt, i);
   /* the main loop takes every cancelled link out of this count */
   HTS_STAT.stat_background++;

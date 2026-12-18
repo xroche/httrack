@@ -657,6 +657,10 @@ void help(const char *app, int more) {
           "local path, status, type, size, SHA-256, title and referrer");
   infomsg(" @E  write hts-events.jsonl, one JSON line per refused URL with the "
           "reason, then a summary of the refusals");
+  infomsg(" @P  at the end, report the URLs fetched, failed, queued and "
+          "refused, grouped by pattern such as example.com/calendar?day=*, "
+          "in hts-log.txt and as a patterns line in hts-events.jsonl. Links "
+          "on pages never parsed are not counted");
   infomsg(" @C  read JSON commands (pause, resume, stop, status, add_url, "
           "setfilters) from a file "
           "outside the folders the crawl writes. No link deeper in the mirror "

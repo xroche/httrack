@@ -28,7 +28,7 @@ env:
   HTTRAQT_REF: a1175565c61ab9afd7bda2dc96ed1182c2d44ec3  # 1.4.11 + cmake patch, upstream HEAD since 2023-01-06
   # Our maintained fork. Move this pin when an engine API change needs a GUI fix.
   HTTRAQT_FORK_REPO: https://github.com/xroche/httraqt.git
-  HTTRAQT_FORK_REF: b1c5edd9b13a8d78ada76904771f753cbe92ac77  # xroche/httraqt#19, the engine builds the command line from the profile
+  HTTRAQT_FORK_REF: caecfcaa06bc4780cdbc2334b6ef0210ec902be3  # xroche/httraqt#27, HTTraQt copies the cookies file into the project
 
 jobs:
   build:

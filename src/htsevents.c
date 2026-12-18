@@ -39,6 +39,7 @@ Please visit our Website: http://www.httrack.com
 #include "htscore.h"
 #include "htsio.h"
 #include "htslib.h"
+#include "htspatterns.h"
 #include "htssafe.h"
 #include "coucal/coucal.h"
 
@@ -64,10 +65,10 @@ struct hts_events {
 };
 
 static const char *const refusal_names[HTS_REFUSAL_COUNT] = {
-    "none",       "not_html",     "depth",          "lower",    "upper",
-    "other_host", "other_domain", "other_tld",      "too_long", "filter",
-    "no_rule",    "robots",       "wizard",         "callback", "mime",
-    "size",       "envelope",     "private_address"};
+    "none",       "not_html",     "depth",           "lower",      "upper",
+    "other_host", "other_domain", "other_tld",       "too_long",   "filter",
+    "no_rule",    "robots",       "wizard",          "callback",   "mime",
+    "size",       "envelope",     "private_address", "host_banned"};
 
 const char *hts_refusal_name(hts_refusal why) {
   return (unsigned) why < HTS_REFUSAL_COUNT ? refusal_names[why] : "unknown";
@@ -164,8 +165,7 @@ static hts_boolean ranks_before(const ranked_url *a, const ranked_url *b) {
   return strcmp(a->url, b->url) < 0;
 }
 
-/* Append ,"reasons":{...} with the non-zero counts of `counts`. */
-static void reasons_field(String *line, const LLint *counts) {
+void hts_events_reasons_field(String *line, const LLint *counts) {
   hts_boolean first = HTS_TRUE;
   size_t i;
 
@@ -214,7 +214,7 @@ void hts_events_summary(hts_events *ev, String *line) {
   hts_json_field_number(line, "refusals", ev->refusals);
   hts_json_field_number(line, "urls", (LLint) coucal_nitems(ev->slots));
   hts_json_field_number(line, "over_cap", ev->over_cap);
-  reasons_field(line, ev->reasons);
+  hts_events_reasons_field(line, ev->reasons);
   StringCat(*line, ",\"top\":[");
   for (i = 0; i < ntop; i++) {
     if (i != 0)
@@ -222,7 +222,7 @@ void hts_events_summary(hts_events *ev, String *line) {
     StringCat(*line, "{\"url\":");
     hts_json_string(line, top[i].url);
     hts_json_field_number(line, "count", top[i].tally->total);
-    reasons_field(line, top[i].tally->reasons);
+    hts_events_reasons_field(line, top[i].tally->reasons);
     StringAddchar(*line, '}');
   }
   StringCat(*line, "]}\n");
@@ -294,8 +294,10 @@ void hts_events_refused(httrackp *opt, int found_on, const char *adr,
                         const char *fil, hts_refusal why, const char *rule) {
   char BIGSTK url[HTS_URLMAXSIZE * 2];
 
-  if (!opt->events || adr == NULL || fil == NULL || adr[0] == '\0' ||
-      fil[0] == '\0')
+  if (adr == NULL || fil == NULL || adr[0] == '\0' || fil[0] == '\0')
+    return;
+  hts_patterns_refused(opt, adr, fil, why);
+  if (!opt->events)
     return;
   hts_link_url_nologin(adr, fil, HTS_BUF(url));
   events_refused_url(opt, found_on, url, why, rule);
@@ -313,6 +315,7 @@ void hts_events_refused_text(httrackp *opt, int found_on, hts_span link,
   char BIGSTK text[HTS_URLMAXSIZE + 1];
   char BIGSTK url[HTS_URLMAXSIZE * 2];
 
+  /* unresolved, so --stats-patterns has no host to group it by */
   if (!opt->events || link.len == 0)
     return;
   /* a link past the buffer is the case reported, so clipping is expected */

@@ -1,0 +1,202 @@
+#!/bin/bash
+# --stats-patterns groups the URLs by pattern in hts-log.txt and in the events
+# file, counts each URL once, and writes nothing without the option.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_patterns.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "$root"
+# x.gif is past -r2 as a link but taken as an image under -n, 500.html is
+# retried, z1.zip is refused from both pages, big.bin is refused for its size
+# once fetched, t.csv for its type, gen.php (assumed a page) for the type its
+# answer gives, and gone.html gets no answer.
+dead=$("$python" -c 'import socket
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+print(s.getsockname()[1])')
+printf '%s\n' '<a href="p1.html">p1</a><a href="/big/e/500.html">e</a>' \
+    '<a href="z1.zip">z</a><a href="big.bin">b</a><a href="t.csv">t</a>' \
+    '<a href="/types/gen.php">g</a>' \
+    "<a href=\"http://127.0.0.1:${dead}/gone.html\">x</a>" >"${root}/index.html"
+printf '%s\n' '<a href="x.gif">x</a><img src="x.gif"><a href="z1.zip">z</a>' \
+    >"${root}/p1.html"
+printf 'PNG' >"${root}/x.gif"
+printf 'a,b\n' >"${root}/t.csv"
+head -c 3000 /dev/zero >"${root}/big.bin"
+# One connection: days 1 to 3 come first, then slow.html holds the connection
+# past the -E budget, so the days after it stay queued.
+{
+    for i in 1 2 3; do echo "<a href=\"calendar.html?day=${i}\">${i}</a>"; done
+    echo '<a href="/abortpurge/slow.html">slow</a>'
+    for i in 1 2 3; do echo "<a href=\"z${i}.zip\">z</a>"; done
+    for i in $(seq 4 30); do echo "<a href=\"calendar.html?day=${i}\">${i}</a>"; done
+} >"${root}/days.html"
+printf '<html>day</html>\n' >"${root}/calendar.html"
+# /hops/ redirects: r1 to r2 to final.html, pic.gif to real.gif, self.html to
+# itself, and heavy is a 301 whose body passes -M20000. slow.html outlasts
+# -T2, so -H1 bans the host once a1 to a3 have their 404s.
+mkdir -p "${root}/hops" "${root}/abortpurge"
+printf 'final' >"${root}/hops/final.html"
+printf 'GIF' >"${root}/hops/real.gif"
+printf '%s\n' '<a href="/hops/r1">r</a><img src="/hops/pic.gif">' \
+    '<a href="/hops/self.html">s</a>' >"${root}/hops.html"
+printf '<a href="heavy">heavy</a>\n' >"${root}/hops/heavy.html"
+printf '%s\n' '<a href="/abortpurge/slow.html">s</a>' \
+    '<a href="/slowprobe/p1.bin">p</a>' >"${root}/cut.html"
+{
+    echo '<a href="slow.html">s</a>'
+    printf '<a href="a%d.html">a</a>\n' 1 2 3
+} >"${root}/abortpurge/ban.html"
+
+local_server_start --root "$root"
+require_httrack
+
+once=(--quiet -c1 -r2 -n --retries=2 -m1000 "${BASEURL}/index.html" '-*.zip'
+    '-mime:text/csv' '-mime:image/png' '+*/gone.html' --assume php=text/html)
+local_crawl --log "${tmpdir}/log0" -O "${tmpdir}/plain" --events "${once[@]}"
+! grep -q 'URL patterns' "${tmpdir}/plain/hts-log.txt" ||
+    fail_dump "patterns logged without --stats-patterns" "${tmpdir}/plain/hts-log.txt"
+! grep -q '"event":"patterns"' "${tmpdir}/plain/hts-events.jsonl" ||
+    fail_dump "patterns line without --stats-patterns" "${tmpdir}/plain/hts-events.jsonl"
+
+# Without --events, every URL counts once, as the most it reached.
+out="${tmpdir}/once"
+local_crawl --log "${tmpdir}/log1" --stats-patterns -O "$out" "${once[@]}"
+log="${out}/hts-log.txt"
+# The totals line counts every row, so a row counted by mistake shows there.
+grep -q 'URL patterns: 9 for 9 URLs, the largest first' "$log" ||
+    fail_dump "wrong totals" "$log"
+for row in 'x\.gif: 1 URL \([0-9]+%\), 1 fetched, 0 failed, 0 queued, 0 refused' \
+    'big/e/\*\.html: 1 URL \([0-9]+%\), 1 fetched, 0 failed, 0 queued, 0 refused' \
+    'gone\.html: 1 URL \([0-9]+%\), 0 fetched, 1 failed, 0 queued, 0 refused' \
+    'z1\.zip: 1 URL \([0-9]+%\), 0 fetched, 0 failed, 0 queued, 1 refused \(filter 1\)' \
+    'big\.bin: 1 URL \([0-9]+%\), 0 fetched, 0 failed, 0 queued, 1 refused \(size 1\)' \
+    'gen\.php: 1 URL \([0-9]+%\), 0 fetched, 0 failed, 0 queued, 1 refused \(mime 1\)' \
+    't\.csv: 1 URL \([0-9]+%\), 0 fetched, 0 failed, 0 queued, 1 refused \(mime 1\)'; do
+    grep -Eq "$row" "$log" || fail_dump "no row ${row}" "$log"
+done
+! grep -q 'robots\.txt:' "$log" || fail_dump "robots.txt counted" "$log"
+
+# slow.html answers after 5s, so the time cap makes the run exit non-zero.
+out="${tmpdir}/days"
+local_crawl --log "${tmpdir}/log2" --events --stats-patterns -O "$out" \
+    --quiet --timeout=30 -c1 --max-time=3 --assume html=text/html \
+    "${BASEURL}/days.html" '-*.zip' || true
+
+# Print the calendar and zip rows of the events line and of the log.
+got=$(
+    "$python" - "$(nativepath "${out}/hts-events.jsonl")" \
+        "$(nativepath "${out}/hts-log.txt")" "127.0.0.1:${SRV_PORT}" <<'EOF2' | tr -d '\r'
+import json
+import re
+import sys
+
+events, log, host = sys.argv[1:4]
+with open(events, encoding="utf-8") as fp:
+    lines = [json.loads(line) for line in fp]
+patterns = [e for e in lines if e["event"] == "patterns"]
+assert len(patterns) == 1, patterns
+assert lines[-1]["event"] == "summary", lines[-1]
+top = {t["pattern"]: t for t in patterns[0]["top"]}
+cal = top[host + "/calendar.html?day=*"]
+assert cal["sample"].startswith("http://" + host + "/calendar.html?day="), cal
+counts = [cal[k] for k in ("count", "fetched", "failed", "queued", "refused")]
+with open(log, encoding="utf-8", errors="replace") as fp:
+    text = fp.read()
+m = re.search(re.escape(host) + r"/calendar\.html\?day=\*: (\d+) URLs \(\d+%\), "
+              r"(\d+) fetched, (\d+) failed, (\d+) queued, (\d+) refused", text)
+assert m, text
+assert [int(g) for g in m.groups()] == counts, (m.groups(), counts)
+count, fetched, failed, queued, refused = counts
+# the split depends on timing, but the days after slow.html are never fetched
+print("calendar", count, fetched + queued, failed + refused, queued > 0)
+for z in ("z1", "z2", "z3"):
+    t = top[host + "/" + z + ".zip"]
+    print("events", z, t["refused"], t["reasons"])
+print("log zips", len(re.findall(r"/z\d\.zip: 1 URL .* 1 refused \(filter 1\)", text)))
+EOF2
+)
+test "$got" == "calendar 30 30 0 True
+events z1 1 {'filter': 1}
+events z2 1 {'filter': 1}
+events z3 1 {'filter': 1}
+log zips 3" || fail_dump "unexpected patterns: ${got}" "${out}/hts-log.txt"
+
+# A redirect source counts as fetched, pic.gif, probed as an image, included.
+out="${tmpdir}/hops"
+local_crawl --log "${tmpdir}/log3" --stats-patterns -O "$out" --quiet -c1 -r3 \
+    "${BASEURL}/hops.html"
+log="${out}/hts-log.txt"
+grep -q 'URL patterns: 7 for 7 URLs, the largest first' "$log" ||
+    fail_dump "wrong redirect totals" "$log"
+for f in r1 r2 pic\\.gif self\\.html; do
+    grep -Eq "/hops/${f}: 1 URL \([0-9]+%\), 1 fetched, 0 failed" "$log" ||
+        fail_dump "redirect ${f} not fetched" "$log"
+done
+
+# The -M stop holds heavy's answer in a slot no link owns, and it still counts.
+out="${tmpdir}/heavy"
+local_crawl --log "${tmpdir}/log6" --stats-patterns -O "$out" --quiet -M20000 \
+    "${BASEURL}/hops/heavy.html" || true
+grep -Eq "/hops/heavy: 1 URL \([0-9]+%\), 1 fetched, 0 failed" "${out}/hts-log.txt" ||
+    fail_dump "heavy not counted" "${out}/hts-log.txt"
+
+# --max-time cuts slow.html and the type check of p1.bin, and both stay queued.
+out="${tmpdir}/cut"
+local_crawl --log "${tmpdir}/log7" --stats-patterns -O "$out" --quiet -c4 \
+    --max-time=3 -%N1 "${BASEURL}/cut.html" || true
+for f in abortpurge/slow\\.html slowprobe/p1\\.bin; do
+    grep -Eq "/${f}: 1 URL \([0-9]+%\), 0 fetched, 0 failed, 1 queued, 0 refused" \
+        "${out}/hts-log.txt" || fail_dump "${f} not queued" "${out}/hts-log.txt"
+done
+
+# Under -%N2 a host ban leaves a1 to a3 fetched, as --manifest shows. Under
+# -%N1 it fails them. Its robots.txt is not counted.
+for n in 2 1; do
+    out="${tmpdir}/ban${n}"
+    local_crawl --log "${tmpdir}/log4-${n}" --stats-patterns --manifest -O "$out" \
+        --quiet -c1 -T2 -R0 -H1 "-%N${n}" "${BASEURL}/abortpurge/ban.html" || true
+    log="${out}/hts-log.txt"
+    if test "$n" -eq 2; then
+        want="1 fetched, 0 failed"
+    else
+        want="0 fetched, 1 failed"
+    fi
+    for f in a1 a2 a3; do
+        grep -Eq "/abortpurge/${f}\.html: 1 URL \([0-9]+%\), ${want}, 0 queued, 0 refused" "$log" ||
+            fail_dump "-%N${n}: ${f} not ${want}" "$log"
+        if test "$n" -eq 2; then
+            grep -q "/abortpurge/${f}.html\",\"status\":404," \
+                "${out}/hts-manifest.jsonl" ||
+                fail_dump "${f} not 404 in the manifest" "${out}/hts-manifest.jsonl"
+        fi
+    done
+    ! grep -q 'robots\.txt:' "$log" || fail_dump "robots.txt counted" "$log"
+done
+
+# A link to the banned host found after the ban is refused as host_banned, not
+# filter, in both reports.
+ip="127.0.0.1:${SRV_PORT}"
+printf '%s\n' "<a href=\"http://${ip}/abortpurge/slow.html\">s</a>" \
+    '<a href="p2.html">p</a>' >"${root}/two.html"
+printf '%s\n' "<a href=\"http://${ip}/abortpurge/a4.html\">a</a>" >"${root}/p2.html"
+out="${tmpdir}/late"
+local_crawl --log "${tmpdir}/log5" --stats-patterns --events -O "$out" --quiet \
+    -c1 -T2 -R0 -H1 "http://localhost:${SRV_PORT}/two.html" '+*' || true
+log="${out}/hts-log.txt"
+grep -Eq "/abortpurge/a4\.html: 1 URL \([0-9]+%\), 0 fetched, 0 failed, 0 queued, 1 refused \(host_banned 1\)" "$log" ||
+    fail_dump "late a4 not refused for the ban" "$log"
+grep -q "\"url\":\"http://${ip}/abortpurge/a4.html\",\"reason\":\"host_banned\"" \
+    "${out}/hts-events.jsonl" ||
+    fail_dump "late a4 event not host_banned" "${out}/hts-events.jsonl"
+echo "patterns OK"

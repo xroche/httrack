@@ -74,6 +74,7 @@ typedef enum hts_refusal {
   HTS_REFUSAL_SIZE,         /* the file is over -m, or a size rule refused it */
   HTS_REFUSAL_ENVELOPE,     /* outside what --control commands may reach */
   HTS_REFUSAL_PRIVATE_ADDRESS, /* a private address, under --control */
+  HTS_REFUSAL_HOST_BANNED,     /* -H banned the host */
   HTS_REFUSAL_COUNT
 } hts_refusal;
 
@@ -106,8 +107,12 @@ HTS_CHECK_RESULT hts_boolean hts_events_add(hts_events *ev,
 /* Write the summary line of `ev` into `line`, replacing what it held. */
 void hts_events_summary(hts_events *ev, String *line);
 
+/* Append ,"reasons":{...} to `line`, with the non-zero ones of the
+   HTS_REFUSAL_COUNT `counts`, named by reason. */
+void hts_events_reasons_field(String *line, const LLint *counts);
+
 /* Report that the URL `adr` `fil`, found on the page of link `found_on`, was
-   refused. Does nothing without --events. Crawl thread only. */
+   refused, to --events and --stats-patterns. Crawl thread only. */
 void hts_events_refused(httrackp *opt, int found_on, const char *adr,
                         const char *fil, hts_refusal why, const char *rule);
 
