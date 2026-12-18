@@ -1770,8 +1770,8 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 
         return;
       } else {                  // testmode
-        /* Store 3XX, 4XX, 5XX test response codes, but NOT 2XX. Not a -t
-           probe's: a later fetch of its URL would take that answer. */
+        /* Store 3XX, 4XX, 5XX test response codes, but NOT 2XX. A -t
+           probe's answer is not stored, or a later fetch would take it. */
         if (back[p].r.statuscode / 100 >= 3 && back[p].url_sav[0] != '\0') {
           /* Cache */
           cache_mayadd(opt, cache, &back[p].r, back[p].url_adr, back[p].url_fil,

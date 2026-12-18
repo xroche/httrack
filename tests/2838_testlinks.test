@@ -7,9 +7,6 @@ set -eu
 # shellcheck source=tests/crawllib.sh
 . "${0%"${0##*/}"}./crawllib.sh"
 
-[ -n "${REFUSELINK_LIB:-}" ] || skip "REFUSELINK_LIB unset, no automake environment"
-[ -r "${REFUSELINK_LIB}" ] || skip "nothing built at ${REFUSELINK_LIB}"
-
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_testlinks.XXXXXX") || exit 1
 crawlpid=
 cleanup() {
@@ -223,6 +220,12 @@ grep -aq 'Receive Time Out.*/abortpurge/slow\.html' \
 expect_requests banned /abortpurge/a4.html 0
 ban unbanned
 expect_requests unbanned /abortpurge/a4.html 1
+
+# The last leg needs the test plugin, which only make check builds.
+if [ -z "${REFUSELINK_LIB:-}" ] || [ ! -r "${REFUSELINK_LIB}" ]; then
+    echo "skipping the callback leg: no plugin at ${REFUSELINK_LIB:-(unset)}"
+    exit 0
+fi
 
 # A check_link callback refuses home.html, which the crawl fetched already, so
 # it is not probed. It refuses gone.html, then takes it from p.html, which
