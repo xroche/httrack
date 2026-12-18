@@ -274,6 +274,8 @@ struct hash_struct {
   char *strip_query;
   /* host-alias rules (owned); copied from opt->host_alias at hash_init */
   char *host_alias;
+  /* host_ban inserts these filter rules */
+  coucal ban_rules;
   /* scratch: the hash key is a host plus a path, the compare one a path */
   char normfil[HTS_URLMAXSIZE * 4];
   char normfil2[HTS_URLMAXSIZE * 2];
@@ -515,6 +517,9 @@ void hts_io_fatal_abort(httrackp *opt);
 HTS_CHECK_RESULT hts_boolean engine_stats_tick(unsigned int *calls);
 
 void host_ban(httrackp * opt, int ptr, struct_back * sback, const char *host);
+
+/* Is `rule` a filter rule host_ban inserted? */
+hts_boolean hts_is_ban_rule(const httrackp *opt, const char *rule);
 
 /* Open local file s for writing (filecreate, truncate) or appending
    (fileappend), creating parent directories as needed. Return an open FILE*

@@ -936,7 +936,8 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
           question = 0;         // ne pas poser de question:
           forbidden_url = 1;    // URL forbidden
           upper_refused = 0;
-          *why_out = HTS_REFUSAL_FILTER;
+          *why_out = hts_is_ban_rule(opt, mdepth) ? HTS_REFUSAL_HOST_BANNED
+                                                  : HTS_REFUSAL_FILTER;
           strlcpybuff(rule.p, mdepth, rule.size);
           hts_log_print(
               opt, LOG_DEBUG,
@@ -1154,7 +1155,7 @@ int hts_acceptmime(httrackp * opt, int ptr,
   /* This skips hts_link_refused(), because a probe's page can be unknown. */
   if (forbidden_url == 1)
     hts_changes_refused(opt, adr, fil, hts_refusal_name(why));
-  if (forbidden_url == 1 && opt->events) {
+  if (forbidden_url == 1 && (opt->events || opt->stats_patterns)) {
     int found_on = ptr;
 
     /* a transfer names the queued link's page; a type probe is not queued

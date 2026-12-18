@@ -26,8 +26,8 @@ local_server_start
 
 # long.bin trickles for 60s and short.bin for 8s, so they run at once.
 rc=0
-reply=$(run_with_timeout "$(crawl_deadline)" "$TRANSFERPOLL_BIN" --cancel \
-    /canceltwo/long.bin "${BASEURL}/canceltwo/index.html" \
+reply=$(run_with_timeout "$(crawl_deadline)" env TRANSFERPOLL_ARG=--stats-patterns \
+    "$TRANSFERPOLL_BIN" --cancel /canceltwo/long.bin "${BASEURL}/canceltwo/index.html" \
     "$(nativepath "${tmpdir}/out")" 2>"${tmpdir}/err") || rc=$?
 test "$rc" -lt 128 ||
     fail "transferpoll died on SIG$(kill -l $((rc - 128))): ${reply} $(cat "${tmpdir}/err")"
@@ -51,6 +51,10 @@ long=$(find "${tmpdir}/out" -name long.bin -type f)
 if [ -n "$long" ]; then
     test "$(wc -c <"$long")" -lt 120 || fail "long.bin was not cancelled: ${reply}"
 fi
+# --stats-patterns counts a file skipped in flight as queued, not failed.
+grep -Eq 'canceltwo/long\.bin: 1 URL \([0-9]+%\), 0 fetched, 0 failed, 1 queued' \
+    "${tmpdir}/out/hts-log.txt" ||
+    fail_dump "long.bin not counted as queued" "${tmpdir}/out/hts-log.txt"
 echo "OK: long.bin cancelled, short.bin complete in ${secs}s"
 
 # A real failure after the cancel still counts: cut.bin ends short, and is

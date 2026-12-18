@@ -141,6 +141,8 @@ const char *const hts_optalias[][4] = {
    "write hts-manifest.jsonl: one JSON line per fetched file"},
   {"events", "-@E", "onoff",
    "write hts-events.jsonl: one JSON line per refused URL, and a summary"},
+  {"stats-patterns", "-@P", "onoff",
+   "report the crawl's URLs grouped by pattern, in the log and in --events"},
   {"control", "-@C", "param1",
    "read JSON commands from this file: pause, resume, stop, status, add_url, "
    "setfilters"},

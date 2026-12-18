@@ -38,6 +38,7 @@ Please visit our Website: http://www.httrack.com
 #include "htswarc.h"
 #include "htschanges.h"
 #include "htsmanifest.h"
+#include "htspatterns.h"
 #include "htscontrol.h"
 #include "htsevents.h"
 #include "htsrun.h"
@@ -6093,6 +6094,8 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   opt->manifest_state = NULL;
   opt->events = HTS_FALSE;
   opt->events_state = NULL;
+  opt->stats_patterns = HTS_FALSE;
+  opt->patterns_state = NULL;
   StringCopy(opt->control_file, "");
   opt->control_idle = HTS_CONTROL_IDLE_DEFAULT;
   opt->control_state = NULL;
@@ -6345,6 +6348,7 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
     /* backstop: httpmirror's own close has judged the file */
     (void) !hts_manifest_close_opt(opt);
     hts_events_free_opt(opt);
+    hts_patterns_free_opt(opt);
     back_transfers_free(opt);
     freet(opt->stats_copy);
 

@@ -723,6 +723,9 @@ struct httrackp {
   String control_hosts; /**< --control-hosts: the hosts --control commands
                              may reach, comma-separated, or empty for the
                              start hosts. ABI tail field */
+  hts_boolean stats_patterns; /**< --stats-patterns. ABI tail field */
+  void *patterns_state; /**< its counts (hts_patterns*), engine-owned, which
+                             copy_htsopt skips. ABI tail field */
 };
 
 /** Running statistics for a mirror. */

@@ -96,7 +96,8 @@ void hts_manifest_kept(httrackp *opt, const char *adr, const char *fil,
 void hts_manifest_listed(httrackp *opt, const char *save);
 
 /* Append the line for adr/fil, a redirect `r` that a type check followed to
-   moved_adr/moved_fil while page `parent` was parsed. Crawl thread only. */
+   moved_adr/moved_fil while page `parent` was parsed, and count it for
+   --stats-patterns. Crawl thread only. */
 void hts_manifest_hop(httrackp *opt, int parent, const char *adr,
                       const char *fil, const htsblk *r, const char *moved_adr,
                       const char *moved_fil);
@@ -115,9 +116,10 @@ hts_manifest_error_code(int status, int stop_reason, hts_boolean cancelled);
    its referrer as theirs. Crawl thread only. */
 void hts_manifest_redirected(httrackp *opt, int index);
 
-/* Append the line for adr/fil, a transfer with no link of its own, answered
-   as `r`, ended as `end` and found on the page referer_adr/referer_fil. Crawl
-   thread only. */
+/* Append the line for adr/fil, a transfer with no link found on
+   referer_adr/referer_fil, answered as `r` and ended as `end`. Count it for
+   --stats-patterns, as queued when the user or a stop cut it. Crawl thread
+   only. */
 void hts_manifest_orphan(httrackp *opt, const char *adr, const char *fil,
                          const char *referer_adr, const char *referer_fil,
                          const htsblk *r, const hts_fetch_end *end,

@@ -1,0 +1,175 @@
+#!/bin/bash
+# --stats-patterns: variable values, folding, the pattern cap and the ranking.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# Numbers, dates, times, versions and hex ids of 8 or more with a digit become
+# "*". Words, a 7-character id, an all-letter one and mixes stay, and so do
+# query keys. An extension has 1 to 5 letters or digits.
+selftest_queue_lines 'URL patterns: 14 for 14 URLs, the largest first
+  ex.com/blog/*.html: 1 URL (7%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/blog/12.html
+  ex.com/d/*/x: 1 URL (7%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/d/2024-01-15/x
+  ex.com/f/*.xhtml: 1 URL (7%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/f/12.xhtml
+  ex.com/f/12.h-m: 1 URL (7%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/f/12.h-m
+  ex.com/h/*: 1 URL (7%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/h/abc12345
+  ex.com/h/1a2: 1 URL (7%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/h/1a2
+  ex.com/h/abc1234: 1 URL (7%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/h/abc1234
+  ex.com/h/abc_12345: 1 URL (7%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/h/abc_12345
+  ex.com/h/deadbeef: 1 URL (7%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/h/deadbeef
+  ex.com/n/12-: 1 URL (7%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/n/12-
+  ex.com/s?year=*&month=*&sort=asc: 1 URL (7%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/s?year=2024&month=05&sort=asc
+  ex.com/t/*: 1 URL (7%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/t/12:30
+  ex.com/u/*: 1 URL (7%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/u/550E8400-E29B-41D4-A716-446655440000
+  ex.com/v/*: 1 URL (7%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/v/1.2.3' \
+    patterns 100 14 'f:ex.com/s?year=2024&month=05&sort=asc' f:ex.com/h/abc1234 \
+    f:ex.com/h/abc12345 f:ex.com/h/deadbeef f:ex.com/d/2024-01-15/x \
+    f:ex.com/u/550E8400-E29B-41D4-A716-446655440000 f:ex.com/blog/12.html \
+    f:ex.com/v/1.2.3 f:ex.com/t/12:30 f:ex.com/f/12.xhtml f:ex.com/f/12.h-m \
+    f:ex.com/h/1a2 f:ex.com/n/12- f:ex.com/h/abc_12345
+
+# A URL counts once whatever the case of its host, its scheme or its login, but
+# its path keeps its case. The sample keeps the first URL, its password masked.
+selftest_queue_lines 'URL patterns: 3 for 3 URLs, the largest first
+  ex.com/A: 1 URL (33%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/A
+  ex.com/a: 1 URL (33%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://Ex.COM/a
+  ex.com/b: 1 URL (33%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://u:***@ex.com/b' \
+    patterns 100 10 f:Ex.COM/a q:ex.com/a f:ex.com/A f:u:pw@ex.com/b \
+    q:HTTPS://ex.com/b r9:http://v:pw@ex.com/b
+
+# Two URLs are one when the link table holds them as one: by default it drops
+# a www. prefix and sorts the query. The first spelling names the pattern.
+selftest_queue_lines 'URL patterns: 2 for 2 URLs, the largest first
+  ex.com/q.zip?a=*&b=*: 1 URL (50%), 0 fetched, 0 failed, 0 queued, 1 refused (filter 1), e.g. http://ex.com/q.zip?a=1&b=2
+  www.ex.com/w.zip: 1 URL (50%), 0 fetched, 0 failed, 0 queued, 1 refused (filter 1), e.g. http://www.ex.com/w.zip' \
+    patterns 100 10 r9:www.ex.com/w.zip r9:ex.com/w.zip 'r9:ex.com/q.zip?a=1&b=2' \
+    'r9:ex.com/q.zip?b=2&a=1'
+
+# A URL counts once, as the furthest of refused, queued, failed, fetched and
+# refused at its fetch that it reached: a retry, a refusal from another link, a
+# refusal before it was taken, a fetch that refuses it. Within that, its first
+# reason stays.
+selftest_queue_lines 'URL patterns: 6 for 6 URLs, the largest first
+  ex.com/big: 1 URL (16%), 0 fetched, 0 failed, 0 queued, 1 refused (size 1), e.g. http://ex.com/big
+  ex.com/e: 1 URL (16%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/e
+  ex.com/q: 1 URL (16%), 0 fetched, 0 failed, 1 queued, 0 refused, e.g. http://ex.com/q
+  ex.com/r: 1 URL (16%), 0 fetched, 0 failed, 0 queued, 1 refused (filter 1), e.g. http://ex.com/r
+  ex.com/t: 1 URL (16%), 0 fetched, 1 failed, 0 queued, 0 refused, e.g. http://ex.com/t
+  ex.com/x.png: 1 URL (16%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/x.png' \
+    patterns 100 10 e:ex.com/e f:ex.com/e e:ex.com/e q:ex.com/e r9:ex.com/r \
+    r9:ex.com/r r11:ex.com/r r2:ex.com/x.png f:ex.com/x.png r2:ex.com/x.png \
+    q:ex.com/q r9:ex.com/big f:ex.com/big d15:ex.com/big q:ex.com/big \
+    q:ex.com/t e:ex.com/t q:ex.com/t
+# Queued outranks refused, whichever comes first.
+selftest_queue_lines 'URL patterns: 2 for 2 URLs, the largest first
+  ex.com/qr: 1 URL (50%), 0 fetched, 0 failed, 1 queued, 0 refused, e.g. http://ex.com/qr
+  ex.com/rq: 1 URL (50%), 0 fetched, 0 failed, 1 queued, 0 refused, e.g. http://ex.com/rq' \
+    patterns 100 10 r9:ex.com/rq q:ex.com/rq q:ex.com/qr r9:ex.com/qr
+
+# bash 3.2 has no mapfile, so the URL lists below are read into arrays.
+seq_urls() { # seq_urls PREFIX FIRST LAST [SUFFIX]: one fetched URL per number
+    local i
+    for ((i = $2; i <= $3; i++)); do printf 'f:%s%s%s\n' "$1" "$i" "${4:-}"; done
+}
+
+# A cap of 2 patterns remembers 2000 URLs. Past them, a new URL is not counted,
+# and the report says so.
+IFS=$'\n' read -r -d '' -a many < <(seq_urls ex.com/n/ 1 2000) || true
+selftest_queue_lines 'URL patterns: 1 for 2000 URLs, the largest first
+  ex.com/n/*: 2000 URLs (100%), 2000 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/n/1
+  URLs past the first 2000 were not counted' \
+    patterns 2 1 "${many[@]}" f:ex.com/n/2000 f:ex.com/n/1 f:ex.com/n/2001 \
+    f:ex.com/n/2001
+selftest_queue_head ',"patterns":1,"urls":2000,"over_cap":0,"urls_full":true,"top":[' \
+    patterns-json 2 1 "${many[@]}" f:ex.com/n/2001
+
+# The 32nd distinct name under one folder folds the position, and the names
+# counted before it merge into the same pattern. 31 do not fold.
+names() { # names PREFIX COUNT [STEM]: one fetched URL per name
+    local i
+    for ((i = 1; i <= $2; i++)); do printf 'f:%s%s\n' "$1" "${3:-name}-$i"; done
+}
+IFS=$'\n' read -r -d '' -a names31 < <(names ex.com/tag/ 31) || true
+IFS=$'\n' read -r -d '' -a names32 < <(names ex.com/tag/ 32) || true
+selftest_queue_head 'URL patterns: 31 for 31 URLs,' patterns 100 1 "${names31[@]}"
+# The sample comes from the largest stored pattern: the folded one holds 2.
+selftest_queue_lines 'URL patterns: 1 for 33 URLs, the largest first
+  ex.com/tag/*: 33 URLs (100%), 33 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/tag/name-32' \
+    patterns 100 10 "${names32[@]}" f:ex.com/tag/name-33
+# The report's own "*" is not a 32nd name.
+selftest_queue_head 'URL patterns: 32 for 32 URLs,' patterns 100 1 \
+    "${names31[@]}" f:ex.com/tag/12
+
+# The count is per folder: 20 other names in each of two folders fold neither.
+IFS=$'\n' read -r -d '' -a two < <(names ex.com/a/ 20 && names ex.com/b/ 20 other) || true
+selftest_queue_head 'URL patterns: 40 for 40 URLs,' patterns 100 1 "${two[@]}"
+
+# Each position counts apart, 16 names each: two extensions, two query keys,
+# folders and files, and one query key under two paths.
+IFS=$'\n' read -r -d '' -a apart < <(
+    names ex.com/e/ 16 | sed 's/$/.html/'
+    names ex.com/e/ 16 other | sed 's/$/.png/'
+    names 'ex.com/q?a=' 16
+    names 'ex.com/q?b=' 16 other
+    names ex.com/m/ 16 | sed 's/$/\/x/'
+    names ex.com/m/ 16 other
+    names 'ex.com/p0?a=' 16
+    names 'ex.com/p1?a=' 16 other
+) || true
+selftest_queue_head 'URL patterns: 128 for 128 URLs,' patterns 200 1 "${apart[@]}"
+
+# Past 4096 positions, a new one never folds.
+IFS=$'\n' read -r -d '' -a hosts < <(seq_urls h 1 4100 .com/x) || true
+selftest_queue_head 'URL patterns: 4132 for 4132 URLs,' patterns 5000 1 \
+    "${hosts[@]}" "${names32[@]/tag/late}"
+
+# Two hosts with one path are two URLs.
+selftest_queue_head 'URL patterns: 2 for 2 URLs,' patterns 100 1 f:a.com/x f:b.com/x
+
+# A folded file name keeps its extension, and a query value folds by its key.
+IFS=$'\n' read -r -d '' -a pages < <(names ex.com/p/ 32 | sed 's/$/.html/') || true
+IFS=$'\n' read -r -d '' -a query < <(names 'ex.com/s?q=' 32) || true
+selftest_queue_lines 'URL patterns: 2 for 64 URLs, the largest first
+  ex.com/p/*.html: 32 URLs (50%), 32 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/p/name-32.html
+  ex.com/s?q=*: 32 URLs (50%), 32 fetched, 0 failed, 0 queued, 0 refused, e.g. http://ex.com/s?q=name-32' \
+    patterns 100 10 "${pages[@]}" "${query[@]}"
+
+# Past the cap of 2 patterns, a new pattern is only counted, and the patterns
+# already held keep counting. The rest line leaves the URLs past the cap out.
+selftest_queue_lines 'URL patterns: 2 for 6 URLs, the largest first
+  a.com/*: 3 URLs (50%), 2 fetched, 0 failed, 1 queued, 0 refused, e.g. http://a.com/1
+  1 more patterns, 1 URL
+  2 URLs past the cap of 2 patterns' \
+    patterns 2 1 f:a.com/1 f:b.com/y f:c.com/z f:a.com/2 q:a.com/3 f:d.com/w
+# A URL past the cap counts once, whatever it reaches later.
+selftest_queue_lines 'URL patterns: 1 for 2 URLs, the largest first
+  a.com/x: 1 URL (50%), 1 fetched, 0 failed, 0 queued, 0 refused, e.g. http://a.com/x
+  1 URL past the cap of 1 patterns' \
+    patterns 1 5 f:a.com/x r9:b.com/y f:b.com/y f:b.com/y
+
+# The most URLs first, of any kind, then by pattern. The rest is one line.
+selftest_queue_lines 'URL patterns: 4 for 8 URLs, the largest first
+  ex.com/z/*.zip: 3 URLs (37%), 0 fetched, 0 failed, 0 queued, 3 refused (filter 2, robots 1), e.g. http://ex.com/z/1.zip
+  ex.com/b?i=*: 2 URLs (25%), 1 fetched, 0 failed, 1 queued, 0 refused, e.g. http://ex.com/b?i=1
+  2 more patterns, 3 URLs' \
+    patterns 100 2 r9:ex.com/z/1.zip r9:ex.com/z/2.zip r11:ex.com/z/3.zip \
+    f:ex.com/d 'q:ex.com/c?i=1' 'f:ex.com/c?i=2' 'f:ex.com/b?i=1' 'q:ex.com/b?i=2'
+
+selftest_queue ',"patterns":2,"urls":5,"over_cap":1,"urls_full":false,"top":[{"pattern":"ex.com/day?d=*","count":3,"fetched":1,"failed":1,"queued":1,"refused":0,"sample":"http://ex.com/day?d=1"},{"pattern":"ex.com/f.zip","count":1,"fetched":0,"failed":0,"queued":0,"refused":1,"reasons":{"filter":1},"sample":"http://ex.com/f.zip"}]' \
+    patterns-json 2 5 'f:ex.com/day?d=1' 'q:ex.com/day?d=2' 'e:ex.com/day?d=3' \
+    r9:ex.com/f.zip f:b.com/z
+
+# The last reason, host_banned, is accepted.
+selftest_queue_lines 'URL patterns: 1 for 1 URL, the largest first
+  ex.com/x: 1 URL (100%), 0 fetched, 0 failed, 0 queued, 1 refused (host_banned 1), e.g. http://ex.com/x' \
+    patterns 100 1 r18:ex.com/x
+
+selftest_run_queued
+
+# Reason 19 (HTS_REFUSAL_COUNT) is past the last.
+rc=0
+got=$(httrack -O /dev/null -#test=patterns 100 1 r19:ex.com/x 2>&1) || rc=$?
+test "$rc" -ne 0 || fail "reason 19 accepted: ${got}"
+grep -q 'bad item r19:ex.com/x' <<<"$got" || fail "reason 19: ${got}"

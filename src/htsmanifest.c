@@ -38,6 +38,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsencoding.h"
 #include "htshash.h"
 #include "htsio.h"
+#include "htspatterns.h"
 #include "htsrun.h"
 #include "htslib.h"
 #include "htssafe.h"
@@ -500,6 +501,7 @@ void hts_manifest_hop(httrackp *opt, int parent, const char *adr,
   hts_manifest_entry e;
   manifest_strings BIGSTK str;
 
+  hts_patterns_url_done(opt, adr, fil, r->statuscode, HTS_FALSE);
   if (!line_start(opt, adr, fil, &m, &e, &str))
     return;
   e.status = r->statuscode;
@@ -604,6 +606,12 @@ static const char *fetch_error_code(const htsblk *r, const hts_fetch_end *end,
   return hts_manifest_error_code(status, end->stop_reason, cancelled);
 }
 
+/* Did the user or a stop cut the transfer short? */
+static hts_boolean fetch_was_cut(const hts_fetch_end *end,
+                                 hts_boolean cancelled) {
+  return cancelled || end->stop_reason != HTS_RUN_REASON_NONE;
+}
+
 void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
                          const hts_fetch_end *end, hts_boolean cancelled) {
   const lien_url *link;
@@ -615,6 +623,8 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
   manifest_strings BIGSTK str;
   String line = STRING_EMPTY;
 
+  hts_patterns_link_done(opt, index, r->statuscode,
+                         fetch_was_cut(end, cancelled));
   if (!opt->manifest || index <= 0 || index >= opt->lien_tot)
     return;
   link = heap_at(opt, index);
@@ -694,6 +704,8 @@ void hts_manifest_orphan(httrackp *opt, const char *adr, const char *fil,
   hts_manifest_entry e;
   manifest_strings BIGSTK str;
 
+  hts_patterns_url_done(opt, adr, fil, r->statuscode,
+                        fetch_was_cut(end, cancelled));
   if (!line_start(opt, adr, fil, &m, &e, &str))
     return;
   e.status = r->statuscode;
