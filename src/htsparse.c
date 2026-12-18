@@ -138,7 +138,6 @@ static const unsigned char inscript_table[INSCRIPT_NSTATES][257] = {
 /* The helpers below drive the parser's automaton locals through this view. */
 typedef struct {
   const int *inscript;             /* nonzero while inside a script body */
-  const int *incss;                /* set in a stylesheet, <style> or style= */
   const hts_boolean *css_file;     /* is the whole document a stylesheet? */
   INSCRIPT *pos;                   /* current state */
   const char **html;               /* parse cursor */
@@ -151,11 +150,9 @@ static void hts_automate_lookup(const script_automate *aut) {
     INSCRIPT from = *aut->pos;
     int next;
 
-    /* In CSS, '/' starts a comment only when followed by '*' (#2712).
-       Outside .css files, '//' is still treated as a comment (#139) because
-       an unclosed <style> can contain a <script>. */
-    if (from == INSCRIPT_SLASH && c != '*' &&
-        (c == '/' ? *aut->css_file : *aut->incss)) {
+    /* In a stylesheet only '/' '*' opens a comment, so read the next byte
+       afresh (#139, #2712). Not in <style>, which can run over javascript. */
+    if (from == INSCRIPT_SLASH && c != '*' && *aut->css_file) {
       from = INSCRIPT_START;
     }
     next = inscript_table[from][c];
@@ -3933,11 +3930,8 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       ps->sink.inscriptgen = &ps->script.inscriptgen;
       ps->lastsaved = ps->html;
 
-      const script_automate saut = {.inscript = &ps->script.inscript,
-                                    .incss = &ps->script.incss,
-                                    .css_file = &ps->script.css_file,
-                                    .pos = &ps->script.inscript_state_pos,
-                                    .html = &ps->html};
+      const script_automate saut = {&ps->script.inscript, &ps->script.css_file,
+                                    &ps->script.inscript_state_pos, &ps->html};
 
       /* Primary list or URLs */
       if (ptr == 0) {
