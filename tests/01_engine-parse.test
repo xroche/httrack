@@ -491,9 +491,7 @@ httrack "file://$sitebind/index.html" -O "$outbind" --quiet -r2 >"$outbind/.log"
 found "plain.gif" "$outbind"
 for f in 'item*' 'onload*' 'hero*'; do notfound "$f" "$outbind"; done
 
-# A quote after a '/' in a stylesheet opens a string, as in content:attr(x)/"".
-# Every url() after one must still be found, and a /* */ comment must still
-# hide its url().
+# A quote after '/' in CSS opens a string (#2712).
 sitesq="$tmp/cssslashquote"
 mkdir -p "$sitesq"
 for f in sq1 sq2 sq3 sq4 sq5 cmt; do gif "$sitesq/$f.gif"; done
@@ -509,7 +507,7 @@ crawl "$sitesq/style.css" "$outsq"
 for f in sq1 sq2 sq3 sq4 sq5; do found "$f.gif" "$outsq"; done
 notfound "cmt.gif" "$outsq"
 
-# The same in a <style> block or a style= attribute.
+# A quote after '/' in <style> or style= opens a string (#2712).
 for f in isq1 isq2 isq3 isq5 icmt asq; do gif "$sitesq/$f.gif"; done
 cat >"$sitesq/index.html" <<'EOF'
 <html><head><style>
