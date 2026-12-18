@@ -71,6 +71,15 @@ Please visit our Website: http://www.httrack.com
 // arrays
 #include "htsarrays.h"
 
+/* Queue adr/fil again under the save name of link ptr, as a probe if ptr
+   is one. */
+static hts_boolean record_again(httrackp *opt, int ptr, const char *adr,
+                                const char *fil, const char *codebase) {
+  if (heap_at(opt, ptr)->testmode)
+    return hts_record_probe(opt, adr, fil);
+  return hts_record_link(opt, adr, fil, heap_sav(opt, ptr), "", "", codebase);
+}
+
 /* Copy src into dst, clipped, with the secrets of opt masked. */
 static void mask_into(httrackp *opt, hts_buf dst, const char *src) {
   (void) !hts_buf_cpy_clip(dst, src); /* a clipped value is still masked */
@@ -293,8 +302,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                     hash_read(hash, savedmoved.save, NULL,
                               HASH_STRUCT_FILENAME) < 0) { // n'existe pas déja
                   // enregistrer lien avec SAV IDENTIQUE
-                  if (hts_record_link(opt, moved->adr, moved->fil,
-                                      heap_at(opt, ptr)->sav, "", "", NULL)) {
+                  if (record_again(opt, ptr, moved->adr, moved->fil, NULL)) {
                     // mode test?
                     heap_top(opt)->testmode = heap_at(opt, ptr)->testmode;
                     heap_top(opt)->link_import = 0; // mode normal
@@ -399,8 +407,8 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
         hts_log_print(opt, LOG_DEBUG, "Partial file reget (%s) for %s%s",
                       r->msg, adr_nologin(opt, heap_adr(opt, ptr)),
                       heap_fil(opt, ptr));
-        if (hts_record_link(opt, heap_at(opt, ptr)->adr, heap_at(opt, ptr)->fil,
-                            heap_at(opt, ptr)->sav, "", "", NULL)) {
+        if (record_again(opt, ptr, heap_at(opt, ptr)->adr,
+                         heap_at(opt, ptr)->fil, NULL)) {
           heap_top(opt)->testmode = heap_at(opt, ptr)->testmode;
           heap_top(opt)->link_import = 0;
           heap_top(opt)->depth = heap_at(opt, ptr)->depth;
@@ -617,8 +625,8 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                 heap_at(opt, heap_at(opt, ptr)->precedent)->fil);
           }
           // re-request the file
-          if (hts_record_link(opt, heap_adr(opt, ptr), heap_fil(opt, ptr),
-                              heap_sav(opt, ptr), "", "", codebase)) {
+          if (record_again(opt, ptr, heap_adr(opt, ptr), heap_fil(opt, ptr),
+                           codebase)) {
             heap_top(opt)->testmode = heap_at(opt, ptr)->testmode; // mode test?
             heap_top(opt)->link_import = 0; // pas mode import
             heap_top(opt)->depth = heap_at(opt, ptr)->depth;

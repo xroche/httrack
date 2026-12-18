@@ -3144,8 +3144,9 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
     hts_log_print(opt, LOG_WARNING, "Link is too long: %s", afs->save);
   }
 
+  /* -t: a refused link is still recorded, to be probed and never saved */
   if ((afs->af.adr[0] != '\0') && !link_role_is_base(lk->p_type) &&
-      (forbidden_url != 1)) { // if the file does not exist, add it to the list
+      (forbidden_url != 1 || just_test_it)) {
     /* A front end's hts_addurl() can fill the cap after the
        gate above. Skip to keep room for the records below. */
     if (hts_maxlinks_no_room(opt)) {
@@ -3167,7 +3168,10 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
 
       // already recorded? keep the larger of the two depths
       {
-        int i = hash_read(hash, afs->save, NULL, 0); // look up by save name
+        /* a probe has no save name, and only meets other probes */
+        int i = just_test_it ? hash_read(hash, afs->af.adr, afs->af.fil,
+                                         HASH_STRUCT_PROBE)
+                             : hash_read(hash, afs->save, NULL, 0);
 
         if (i >= 0) {
           if ((opt->debug > 1) && (opt->log != NULL)) {
@@ -3201,8 +3205,10 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
         }
 
         // record the link
-        if (!hts_record_link(opt, afs->af.adr, afs->af.fil, afs->save,
-                             former->adr, former->fil, codebase)) {
+        if (just_test_it
+                ? !hts_record_probe(opt, afs->af.adr, afs->af.fil)
+                : !hts_record_link(opt, afs->af.adr, afs->af.fil, afs->save,
+                                   former->adr, former->fil, codebase)) {
           return HTS_FALSE;
         }
         heap_top(opt)->fetch = *link_fetch;

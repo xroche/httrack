@@ -1,0 +1,119 @@
+#!/bin/bash
+# -t fetches the links the crawl refuses, to report broken ones, but saves
+# none of them. Without -t a refused link is never requested.
+set -eu
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_testlinks.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "${root}/out" "${root}/sub" "${root}/nobots"
+cat >"${root}/index.html" <<'EOF'
+<html><body>
+<a href="in.html">in</a>
+<a href="sub/deep.html">deep</a>
+<a href="out/x.html">x</a>
+<a href="out/gone.html">gone</a>
+<img src="out/pic.gif">
+<a href="nobots/p.html">nobots</a>
+</body></html>
+EOF
+# The second link to x.html must not probe it twice.
+printf '<html><body><a href="out/x.html">x again</a></body></html>\n' \
+    >"${root}/in.html"
+printf '<html><body>deep</body></html>\n' >"${root}/sub/deep.html"
+printf '<html><body><a href="../leak.html">leak</a></body></html>\n' \
+    >"${root}/out/x.html"
+printf '<html><body>leak</body></html>\n' >"${root}/leak.html"
+printf 'GIF89a' >"${root}/out/pic.gif"
+printf '<html><body>nobots</body></html>\n' >"${root}/nobots/p.html"
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$root"
+host="127.0.0.1_${SRV_PORT}"
+
+require_httrack
+
+crawl() { # crawl <label> [httrack args...]
+    local label=$1
+    shift
+    wc -l <"$SRV_LOG" >"${tmpdir}/mark-${label}"
+    local_crawl --log "${tmpdir}/crawl-${label}.log" \
+        "${BASEURL}/index.html" -O "${tmpdir}/out-${label}" --quiet \
+        --max-time=120 --timeout=30 --robots=2 -F nobotsrobots "$@" ||
+        fail "crawl ${label} failed"
+}
+
+# requests <label> <path>: how many times the crawl <label> asked for <path>
+requests() {
+    local from
+    from=$(($(<"${tmpdir}/mark-$1") + 1))
+    tail -n "+${from}" "$SRV_LOG" |
+        awk -v p="\"GET $2 HTTP/" 'index($0, p) { n++ } END { print n + 0 }'
+}
+
+expect_requests() { # expect_requests <label> <path> <count>
+    local got
+    got=$(requests "$1" "$2")
+    test "$got" -eq "$3" ||
+        fail "$1: $2 was requested ${got} times, expected $3"
+}
+
+mirrored() { # mirrored <label>
+    local dir="${tmpdir}/out-$1/${host}"
+    test -d "$dir" || return 0
+    find "$dir" -type f | sed "s#^${dir}/##" | LC_ALL=C sort
+}
+
+log_has() { # log_has <label> <ERE>
+    grep -aEq "$2" "${tmpdir}/out-$1/hts-log.txt" ||
+        fail "$1: hts-log.txt lacks /$2/"
+}
+
+saved="in.html
+index.html
+sub/deep.html"
+
+# Control: a refused link is never requested.
+crawl plain '-*/out/*'
+for p in /out/x.html /out/gone.html /out/pic.gif /nobots/p.html; do
+    expect_requests plain "$p" 0
+done
+test "$(mirrored plain)" = "$saved" || fail "plain: mirror holds $(mirrored plain)"
+
+# -t probes each refused link once, and saves none of them.
+crawl probe '-*/out/*' -t --manifest --stats-patterns
+expect_requests probe /out/x.html 1
+expect_requests probe /out/gone.html 1
+expect_requests probe /out/pic.gif 1
+# robots.txt refusals are not probed, nor what a probed page links to.
+expect_requests probe /nobots/p.html 0
+expect_requests probe /leak.html 0
+test "$(mirrored probe)" = "$saved" || fail "probe: mirror holds $(mirrored probe)"
+log_has probe '"Test: File not found" \(404\) at link [^ ]*/out/gone\.html'
+# A probe stops at the headers, which is no truncated transfer.
+! grep -aq 'incomplete transfer' "${tmpdir}/out-probe/hts-log.txt" ||
+    fail "probe: a probe was logged as a truncated transfer"
+# A probe neither leaves a manifest line nor turns a refused URL into fetched.
+! grep -aq '/out/' "${tmpdir}/out-probe/hts-manifest.jsonl" ||
+    fail "probe: a probed link reached the manifest"
+log_has probe '/out/x\.html: 1 URL .*, 0 fetched, 0 failed, 0 queued, 1 refused'
+# The links to probed pages still point at the site, as without -t.
+grep -aq "href=\"${BASEURL}/out/x.html\"" \
+    "${tmpdir}/out-probe/${host}/in.html" ||
+    fail "probe: in.html no longer links to the site's x.html"
+
+# --testlinks (-r1p0C0I0t) probes the start page's links and saves nothing.
+crawl testlinks --testlinks
+expect_requests testlinks /in.html 1
+expect_requests testlinks /sub/deep.html 1
+expect_requests testlinks /out/gone.html 1
+expect_requests testlinks /nobots/p.html 0
+test -z "$(mirrored testlinks)" ||
+    fail "testlinks: mirror holds $(mirrored testlinks)"
+log_has testlinks '"Test: File not found" \(404\) at link [^ ]*/out/gone\.html'

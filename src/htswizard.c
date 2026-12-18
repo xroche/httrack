@@ -74,9 +74,8 @@ static void travel_accepted(httrackp *opt, const char *adr, const char *fil,
 static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
                            const char *fil, const char *tag,
                            const char *attribute, hts_boolean in_css_file,
-                           int *set_prio_to, int *just_test_it,
-                           int *upper_refused_out, hts_refusal *why_out,
-                           hts_buf rule);
+                           int *set_prio_to, int *upper_refused_out,
+                           hts_refusal *why_out, hts_buf rule);
 
 hts_boolean hts_upper_links_note(httrackp *opt, hts_buf dst) {
   if (dst.size == 0)
@@ -111,6 +110,44 @@ retour:
 -1 pas d'avis
 */
 
+/* Should -t probe adr/fil, refused for why? Not past robots.txt or a rule
+   that guards the host, and never over ftp. */
+static hts_boolean may_probe(httrackp *opt, const char *adr, const char *fil,
+                             hts_refusal why) {
+  if ((opt->travel & HTS_TRAVEL_TEST_ALL) == 0 ||
+      hts_starts_with_ci(adr, "ftp://"))
+    return HTS_FALSE;
+  /* a depth or type refusal comes before the robots.txt test */
+  if (opt->robots &&
+      checkrobots((robots_wizard *) opt->robotsptr, adr, fil) == -1)
+    return HTS_FALSE;
+  switch (why) {
+  case HTS_REFUSAL_NOT_HTML:
+  case HTS_REFUSAL_DEPTH:
+  case HTS_REFUSAL_LOWER:
+  case HTS_REFUSAL_UPPER:
+  case HTS_REFUSAL_OTHER_HOST:
+  case HTS_REFUSAL_OTHER_DOMAIN:
+  case HTS_REFUSAL_OTHER_TLD:
+  case HTS_REFUSAL_FILTER:
+  case HTS_REFUSAL_NO_RULE:
+  case HTS_REFUSAL_WIZARD:
+  case HTS_REFUSAL_CALLBACK:
+    return HTS_TRUE;
+  case HTS_REFUSAL_NONE:
+  case HTS_REFUSAL_TOO_LONG:
+  case HTS_REFUSAL_ROBOTS:
+  case HTS_REFUSAL_MIME:
+  case HTS_REFUSAL_SIZE:
+  case HTS_REFUSAL_ENVELOPE:
+  case HTS_REFUSAL_PRIVATE_ADDRESS:
+  case HTS_REFUSAL_HOST_BANNED:
+  case HTS_REFUSAL_COUNT:
+    break;
+  }
+  return HTS_FALSE;
+}
+
 static int acceptlink_report(httrackp *opt, int ptr, const char *adr,
                              const char *fil, const char *tag,
                              const char *attribute, hts_boolean in_css_file,
@@ -119,9 +156,9 @@ static int acceptlink_report(httrackp *opt, int ptr, const char *adr,
   int upper_refused = 0;
   hts_refusal why = HTS_REFUSAL_NONE;
   char BIGSTK rule[HTS_FILTER_SLOT_SIZE];
-  int forbidden_url = hts_acceptlink_(opt, ptr, adr, fil, tag, attribute,
-                                      in_css_file, set_prio_to, just_test_it,
-                                      &upper_refused, &why, HTS_BUF(rule));
+  int forbidden_url =
+      hts_acceptlink_(opt, ptr, adr, fil, tag, attribute, in_css_file,
+                      set_prio_to, &upper_refused, &why, HTS_BUF(rule));
   int prev_prio = set_prio_to ? *set_prio_to : 0;
 
   // -------------------- PHASE 6 --------------------
@@ -162,6 +199,12 @@ static int acceptlink_report(httrackp *opt, int ptr, const char *adr,
     opt->upper_links_refused = HTS_TRUE;
   if (forbidden_url == 1 && report)
     hts_link_refused(opt, ptr, adr, fil, why, rule);
+  if (just_test_it != NULL) {
+    *just_test_it = forbidden_url == 1 && may_probe(opt, adr, fil, why);
+    if (*just_test_it)
+      hts_log_print(opt, LOG_DEBUG, "Testing link %s%s", adr_nologin(opt, adr),
+                    fil);
+  }
 
   return forbidden_url;
 }
@@ -571,9 +614,8 @@ static hts_boolean hts_wizard_url_fits(const char *adr, const char *fil) {
 static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
                            const char *fil, const char *tag,
                            const char *attribute, hts_boolean in_css_file,
-                           int *set_prio_to, int *just_test_it,
-                           int *upper_refused_out, hts_refusal *why_out,
-                           hts_buf rule) {
+                           int *set_prio_to, int *upper_refused_out,
+                           hts_refusal *why_out, hts_buf rule) {
   int forbidden_url = -1;
   int meme_adresse;
   /* the reason an ambiguous foreign link is refused under -%W */
@@ -1073,21 +1115,6 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
     }                           // test du wizard sur l'url
   } // fin du test wizard..
 
-  // -------------------- PHASE 5 --------------------
-
-  // lien non autorisé, peut-on juste le tester?
-  if (just_test_it) {
-    if (forbidden_url == 1) {
-      if (opt->travel & HTS_TRAVEL_TEST_ALL) { // tester tout de même
-        if (!hts_starts_with_ci(adr, "ftp://")) { // not ftp
-          forbidden_url = 1;    // oui oui toujours interdit (note: sert à rien car ==1 mais c pour comprendre)
-          *just_test_it = 1;    // mais on teste
-          hts_log_print(opt, LOG_DEBUG, "Testing link %s%s",
-                        adr_nologin(opt, adr), fil);
-        }
-      }
-    }
-  }
   // -------------------- FINAL PHASE --------------------
   // Test if the "Near" test won
   if (may_set_prio_to && forbidden_url == 0) {

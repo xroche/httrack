@@ -262,6 +262,8 @@ struct hash_struct {
   coucal adrfil;
   /* former address+path -> link index (renamed/moved entries) */
   coucal former_adrfil;
+  /* address+path -> link index of a -t probe, which saves nothing */
+  coucal probes;
   /* taken save-name -> the suffix its collision walk reached (htsname.c) */
   coucal savename_next;
   /* save-names the collision walk probed; a self-test reads it */
@@ -409,6 +411,12 @@ hts_boolean hts_record_link(httrackp *opt, const char *address,
                             const char *file, const char *save,
                             const char *ref_address, const char *ref_file,
                             const char *codebase);
+
+/* Record a -t probe of address/file: fetched to check it, never saved, and
+   invisible to the lookups of the links the mirror saves. */
+HTS_CHECK_RESULT hts_boolean hts_record_probe(httrackp *opt,
+                                              const char *address,
+                                              const char *file);
 
 /* Queue the robots.txt of host adr, once per host, as a link of ptr in pass
    numero_passe. HTS_FALSE when hts_record_link() failed. Crawl thread only. */
