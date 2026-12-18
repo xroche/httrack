@@ -55,7 +55,7 @@ Please visit our Website: http://www.httrack.com
 /* catch url */
 #include "htscatchurl.h"
 
-/* How socinput() ended a line. */
+/* socinput() returns one of these. */
 typedef enum {
   SOCLINE_OK,  /* a full line, or the text before the peer closed */
   SOCLINE_CUT, /* the line did not fit and was drained */
@@ -177,30 +177,6 @@ HTSEXT_API hts_boolean catch_url(T_SOC soc, char *url, char *method,
                          CATCH_URL_METHOD_SIZE, data, CATCH_URL_DATA_SIZE);
 }
 
-/* Did accept() fail only for this one connection, so the next may work? */
-static hts_boolean accept_error_is_transient(void) {
-  const int err = hts_socket_errno();
-
-#ifdef _WIN32
-  return err == WSAEINTR || err == WSAECONNRESET;
-#else
-  return err == EINTR || err == ECONNABORTED || err == EPROTO;
-#endif
-}
-
-/* Accept one client on soc, retrying a few transient errors only. */
-static T_SOC catch_url_accept(T_SOC soc) {
-  int tries;
-
-  for (tries = 0; tries < 16; tries++) {
-    const T_SOC client = (T_SOC) accept(soc, NULL, NULL);
-
-    if (client != INVALID_SOCKET || !accept_error_is_transient())
-      return client;
-  }
-  return INVALID_SOCKET;
-}
-
 /* Contract in htscatchurl.h. */
 catch_url_status catch_url_capture(T_SOC soc, hts_buf url, hts_buf method,
                                    hts_buf data) {
@@ -216,14 +192,12 @@ catch_url_status catch_url_capture_timeout(T_SOC soc, hts_buf url,
   url.p[0] = '\0';
   if (soc != INVALID_SOCKET) {
     /* the caller owns and closes the listener */
-    soc = catch_url_accept(soc);
+    soc = hts_accept_retrying(soc);
     if (soc == INVALID_SOCKET)
       return CATCH_URL_ERR_ACCEPT;
     socket_set_nosigpipe(soc);
-    if (!hts_socket_set_rcvtimeo(soc, timeout)) {
-      hts_closesocket(soc);
-      return CATCH_URL_ERR_RECV;
-    }
+    /* a stack that refuses the timeout keeps the old unbounded wait */
+    (void) hts_socket_set_rcvtimeo(soc, timeout);
     /* INFOS */
     {
       SOCaddr server2;
@@ -297,7 +271,7 @@ catch_url_status catch_url_capture_timeout(T_SOC soc, hts_buf url,
                     (int) hts_min_i64(blkretour.totalsize,
                                       (LLint) (data.size - 1 - (size_t) pos));
 
-                // the POST body, cut short only if the browser closes
+                // a browser that closes early leaves the POST body short
                 while ((len > 0) &&
                        ((r = (int) recv(soc, data.p + pos, len, 0)) > 0)) {
                   pos += r;
@@ -327,7 +301,6 @@ catch_url_status catch_url_capture_timeout(T_SOC soc, hts_buf url,
   return status;
 }
 
-/* Contract at the declaration. */
 static socline_status socinput(T_SOC soc, hts_buf s) {
   socline_status ret = SOCLINE_OK;
   int c;

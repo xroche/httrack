@@ -1508,15 +1508,14 @@ static void seed_default_values(hts_boolean path_from_cmdline) {
   }
 }
 
-/* Wait for the next client, then bound its reads. */
+/* Wait for the next client, then bound its reads. INVALID_SOCKET when the
+   listener failed. */
 static T_SOC accept_client(T_SOC soc, int timeout) {
-  T_SOC soc_c;
-
-  while ((soc_c = (T_SOC) accept(soc, NULL, NULL)) == INVALID_SOCKET) {
-  }
+  const T_SOC soc_c = hts_accept_retrying(soc);
 
   /* A stalled client must not wedge the single-threaded server */
-  (void) hts_socket_set_rcvtimeo(soc_c, timeout);
+  if (soc_c != INVALID_SOCKET)
+    (void) hts_socket_set_rcvtimeo(soc_c, timeout);
 
   return soc_c;
 }
@@ -3026,6 +3025,14 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
 #endif
 
     req.soc = accept_client(soc, timeout);
+    /* stop on a dead listener and let the caller report it */
+    if (req.soc == INVALID_SOCKET) {
+      const int err = errno;
+
+      webhttrack_lock();
+      errno = err;
+      break;
+    }
 
     /* Ping */
     client_event(SMALLSERVER_CLIENT_REQUEST, NULL);

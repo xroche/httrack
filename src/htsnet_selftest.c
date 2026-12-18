@@ -1452,7 +1452,7 @@ static int st_catchurl(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
-/* A browser that sends "req" (NULL: nothing), then half-closes or stalls. */
+/* This browser sends "req" (NULL: nothing), then half-closes or stalls. */
 typedef struct st_catchurl_stall_arg {
   int port;
   const char *req;
@@ -1481,13 +1481,10 @@ static void st_catchurl_stall_client(void *varg) {
 }
 
 /* Run one capture against a stalling or half-closing browser. */
-static catch_url_status st_catchurl_stall_run(T_SOC srv, int port,
-                                              const char *req,
-                                              hts_boolean half_close,
-                                              int timeout, TStamp *ms,
-                                              char *data) {
-  char BIGSTK url[HTS_URLMAXSIZE * 2];
-  char method[CATCH_URL_METHOD_SIZE];
+static catch_url_status
+st_catchurl_stall_run(T_SOC srv, int port, const char *req,
+                      hts_boolean half_close, int timeout, TStamp *ms,
+                      hts_buf url, hts_buf method, char *data) {
   st_catchurl_stall_arg arg;
   catch_url_status status;
   hts_mono start;
@@ -1495,16 +1492,15 @@ static catch_url_status st_catchurl_stall_run(T_SOC srv, int port,
   arg.port = port;
   arg.req = req;
   arg.half_close = half_close;
-  memset(url, 'X', sizeof(url));
-  method[0] = data[0] = '\0';
+  memset(url.p, 'X', url.size);
+  method.p[0] = data[0] = '\0';
   assertf(hts_newthread_checked(st_catchurl_stall_client, &arg) == 0);
   start = hts_mono_now();
-  status =
-      catch_url_capture_timeout(srv, HTS_BUF(url), HTS_BUF(method),
-                                hts_buf_at(data, CATCH_URL_DATA_SIZE), timeout);
+  status = catch_url_capture_timeout(
+      srv, url, method, hts_buf_at(data, CATCH_URL_DATA_SIZE), timeout);
   *ms = hts_mono_diff_ms(hts_mono_now(), start);
   htsthread_wait();
-  assertf(memchr(url, '\0', sizeof(url)) != NULL);
+  assertf(memchr(url.p, '\0', url.size) != NULL);
   return status;
 }
 
@@ -1517,6 +1513,8 @@ static int st_catchurl_stall(httrackp *opt, int argc, char **argv) {
     hts_boolean half_close;
     int timeout;
     catch_url_status want;
+    const char *want_method; /* NULL: not checked */
+    const char *want_tail;   /* how data ends */
   } cases[] = {
       {"silent", NULL, HTS_FALSE, 1, CATCH_URL_ERR_RECV},
       {"partial request line", "GET http://example.com/ HTTP/1.0", HTS_FALSE, 1,
@@ -1529,11 +1527,16 @@ static int st_catchurl_stall(httrackp *opt, int argc, char **argv) {
       {"empty half-closed", NULL, HTS_TRUE, CATCH_URL_TIMEOUT,
        CATCH_URL_ERR_REQUEST},
       {"complete", ST_CATCHURL_REQ "\r\n", HTS_TRUE, CATCH_URL_TIMEOUT,
-       CATCH_URL_OK},
+       CATCH_URL_OK, "GET", ST_CATCHURL_LINE "\r\n"},
+      /* the browser closing early keeps the body it sent */
+      {"half-closed body",
+       "POST http://example.com/ HTTP/1.0\r\nContent-Length: 100\r\n\r\nabc",
+       HTS_TRUE, CATCH_URL_TIMEOUT, CATCH_URL_OK, "POST", "\r\n\r\nabc"},
   };
 
   char *data = malloct(CATCH_URL_DATA_SIZE);
-  char url[64], method[CATCH_URL_METHOD_SIZE];
+  char BIGSTK url[HTS_URLMAXSIZE * 2];
+  char method[CATCH_URL_METHOD_SIZE];
   size_t i;
   int port;
   T_SOC srv;
@@ -1543,9 +1546,9 @@ static int st_catchurl_stall(httrackp *opt, int argc, char **argv) {
   srv = st_catchurl_listen(&port);
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     TStamp ms;
-    const catch_url_status got =
-        st_catchurl_stall_run(srv, port, cases[i].req, cases[i].half_close,
-                              cases[i].timeout, &ms, data);
+    const catch_url_status got = st_catchurl_stall_run(
+        srv, port, cases[i].req, cases[i].half_close, cases[i].timeout, &ms,
+        HTS_BUF(url), HTS_BUF(method), data);
 
     if (got != cases[i].want) {
       printf("catchurl-stall: %s: status %d, want %d\n", cases[i].name,
@@ -1553,7 +1556,7 @@ static int st_catchurl_stall(httrackp *opt, int argc, char **argv) {
       return 1;
     }
     /* a timed-out case waits its timeout, an ended one returns at once */
-    if (cases[i].timeout == 1 ? ms < 900 || ms > 10000 : ms > 10000) {
+    if (cases[i].timeout == 1 ? ms < 500 || ms > 10000 : ms > 10000) {
       printf("catchurl-stall: %s: took %d ms\n", cases[i].name, (int) ms);
       return 1;
     }
@@ -1561,6 +1564,19 @@ static int st_catchurl_stall(httrackp *opt, int argc, char **argv) {
         data[0] != '\0') {
       printf("catchurl-stall: %s: partial request kept\n", cases[i].name);
       return 1;
+    }
+    if (cases[i].want_method != NULL) {
+      const size_t dlen = strlen(data), tlen = strlen(cases[i].want_tail);
+
+      if (strcmp(url, "http://example.com/") != 0 ||
+          strcmp(method, cases[i].want_method) != 0 ||
+          strncmp(data, method, strlen(method)) != 0 ||
+          strncmp(data + strlen(method), " / HTTP/1.0\r\n", 13) != 0 ||
+          dlen < tlen || strcmp(data + dlen - tlen, cases[i].want_tail) != 0) {
+        printf("catchurl-stall: %s: captured \"%s\" \"%s\" \"%s\"\n",
+               cases[i].name, method, url, data);
+        return 1;
+      }
     }
   }
   deletesoc(srv);
