@@ -521,7 +521,7 @@ void help(const char *app, int more) {
     (" %P *extended parsing, attempt to parse all links, even in unknown tags or Javascript (%P0 don't use)");
   infomsg
     ("  n  get non-html files 'near' an html file (ex: an image located outside)");
-  infomsg("  t  test all URLs (even forbidden ones)");
+  infomsg("  t  also test refused URLs, without saving them");
   infomsg
     (" %L <file> add all URL located in this text file (one URL per line)");
   infomsg

@@ -3905,10 +3905,10 @@ static void robots_txt_read_now(httrackp *opt, struct_back *sback,
   }
 }
 
-hts_boolean hts_robots_refuse_unread(httrackp *opt, struct_back *sback,
-                                     cache_back *cache, int ptr,
-                                     int numero_passe, const char *adr,
-                                     const char *fil) {
+hts_boolean hts_robots_unread_forbids(httrackp *opt, struct_back *sback,
+                                      cache_back *cache, int ptr,
+                                      int numero_passe, const char *adr,
+                                      const char *fil) {
   robots_wizard *const robots = (robots_wizard *) opt->robotsptr;
   int jok;
 
@@ -3931,7 +3931,15 @@ hts_boolean hts_robots_refuse_unread(httrackp *opt, struct_back *sback,
                           jok == -1 ? HTS_TRUE : HTS_FALSE))
     return HTS_FALSE;
   /* check_link overrides robots.txt here as it does in hts_acceptlink */
-  if (RUN_CALLBACK3(opt, check_link, adr, fil, 1) == 0)
+  return RUN_CALLBACK3(opt, check_link, adr, fil, 1) != 0;
+}
+
+hts_boolean hts_robots_refuse_unread(httrackp *opt, struct_back *sback,
+                                     cache_back *cache, int ptr,
+                                     int numero_passe, const char *adr,
+                                     const char *fil) {
+  if (!hts_robots_unread_forbids(opt, sback, cache, ptr, numero_passe, adr,
+                                 fil))
     return HTS_FALSE;
   hts_log_print(opt, LOG_DEBUG, "(robots.txt) forbidden link: %s%s",
                 adr_nologin(opt, adr), fil);

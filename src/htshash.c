@@ -443,20 +443,12 @@ int hash_read(const hash_struct * hash, const char *nom1, const char *nom2,
     }
     break;
   case HASH_STRUCT_ADR_PATH:
-    memset(&lien, 0, sizeof(lien));
-    lien.adr = key_duphandler(NULL, nom1);
-    lien.fil = key_duphandler(NULL, nom2);
-    if (coucal_read(hash->adrfil, (char*) &lien, &intvalue)) {
-      return (int) intvalue;
-    } else {
-      return -1;
-    }
-    break;
   case HASH_STRUCT_PROBE:
     memset(&lien, 0, sizeof(lien));
     lien.adr = key_duphandler(NULL, nom1);
     lien.fil = key_duphandler(NULL, nom2);
-    if (coucal_read(hash->probes, (char *) &lien, &intvalue)) {
+    if (coucal_read(type == HASH_STRUCT_PROBE ? hash->probes : hash->adrfil,
+                    (char *) &lien, &intvalue)) {
       return (int) intvalue;
     } else {
       return -1;
@@ -506,11 +498,11 @@ void hash_savename_next_set(hash_struct *hash, char kind, const char *name,
   coucal_write(hash->savename_next, key, (intptr_t) n);
 }
 
-// record link lpos in this hash's tables
 void hash_write_probe(hash_struct *hash, size_t lpos) {
   coucal_write(hash->probes, (*hash->liens)[lpos], lpos);
 }
 
+// record link lpos in this hash's tables
 void hash_write(hash_struct *hash, size_t lpos) {
   /* first entry: destination filename (lowercased) */
   coucal_write(hash->sav, (*hash->liens)[lpos]->sav, lpos);

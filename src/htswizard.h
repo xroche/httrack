@@ -126,8 +126,8 @@ HTS_CHECK_RESULT hts_boolean hts_upper_links_note(httrackp *opt, hts_buf dst);
 
 /* `tag` and `attribute` name the markup the link came from, or are NULL where
    there is none. `in_css_file` says it came from a stylesheet, where url() has
-   no tag to match. A non-NULL `just_test_it` is set when -t probes the refused
-   link. */
+   no tag to match. A non-NULL `just_test_it` receives whether -t probes the
+   refused link. */
 int hts_acceptlink(httrackp *opt, int ptr, const char *adr, const char *fil,
                    const char *tag, const char *attribute,
                    hts_boolean in_css_file, int *set_prio_to_0,

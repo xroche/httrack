@@ -110,17 +110,26 @@ retour:
 -1 pas d'avis
 */
 
-/* Should -t probe adr/fil, refused for why? Not past robots.txt or a rule
-   that guards the host, and never over ftp. */
-static hts_boolean may_probe(httrackp *opt, const char *adr, const char *fil,
-                             hts_refusal why) {
+/* Is adr/fil refused by a -H ban, the rule host_ban() adds for a failing
+   host? */
+static hts_boolean host_banned(httrackp *opt, const char *adr,
+                               const char *fil) {
+  int rule = 0;
+
+  return filters_match_url(*opt->filters.filters, *opt->filters.filptr, adr,
+                           fil, &rule) == -1 &&
+         hts_is_ban_rule(opt, (*opt->filters.filters)[rule]);
+}
+
+/* Should -t probe adr/fil, which page ptr links to and the crawl refused for
+   why? Never over ftp, out of the --control envelope, against robots.txt or
+   to a -H banned host, which a depth or type refusal never reached. */
+static hts_boolean may_probe(httrackp *opt, int ptr, const char *adr,
+                             const char *fil, hts_refusal why) {
   if ((opt->travel & HTS_TRAVEL_TEST_ALL) == 0 ||
       hts_starts_with_ci(adr, "ftp://"))
     return HTS_FALSE;
-  /* a depth or type refusal comes before the robots.txt test */
-  if (opt->robots &&
-      checkrobots((robots_wizard *) opt->robotsptr, adr, fil) == -1)
-    return HTS_FALSE;
+  /* MIME, SIZE and PRIVATE_ADDRESS are reported elsewhere, never here */
   switch (why) {
   case HTS_REFUSAL_NOT_HTML:
   case HTS_REFUSAL_DEPTH:
@@ -133,7 +142,7 @@ static hts_boolean may_probe(httrackp *opt, const char *adr, const char *fil,
   case HTS_REFUSAL_NO_RULE:
   case HTS_REFUSAL_WIZARD:
   case HTS_REFUSAL_CALLBACK:
-    return HTS_TRUE;
+    break;
   case HTS_REFUSAL_NONE:
   case HTS_REFUSAL_TOO_LONG:
   case HTS_REFUSAL_ROBOTS:
@@ -143,9 +152,12 @@ static hts_boolean may_probe(httrackp *opt, const char *adr, const char *fil,
   case HTS_REFUSAL_PRIVATE_ADDRESS:
   case HTS_REFUSAL_HOST_BANNED:
   case HTS_REFUSAL_COUNT:
-    break;
+    return HTS_FALSE;
   }
-  return HTS_FALSE;
+  return hts_control_envelope(opt, hts_control_origin(opt, ptr), adr, fil) ==
+             HTS_ENVELOPE_IN &&
+         !hts_robots_forbids(opt, adr, fil, HTS_FALSE, HTS_FALSE) &&
+         !host_banned(opt, adr, fil);
 }
 
 static int acceptlink_report(httrackp *opt, int ptr, const char *adr,
@@ -200,7 +212,7 @@ static int acceptlink_report(httrackp *opt, int ptr, const char *adr,
   if (forbidden_url == 1 && report)
     hts_link_refused(opt, ptr, adr, fil, why, rule);
   if (just_test_it != NULL) {
-    *just_test_it = forbidden_url == 1 && may_probe(opt, adr, fil, why);
+    *just_test_it = forbidden_url == 1 && may_probe(opt, ptr, adr, fil, why);
     if (*just_test_it)
       hts_log_print(opt, LOG_DEBUG, "Testing link %s%s", adr_nologin(opt, adr),
                     fil);

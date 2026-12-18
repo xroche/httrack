@@ -3168,12 +3168,18 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
 
       // already recorded? keep the larger of the two depths
       {
-        /* a probe has no save name, and only meets other probes */
+        /* a probe has no save name and only meets other probes, but a URL
+           the crawl fetches anyway needs none */
+        const hts_boolean fetched =
+            just_test_it && hash_read(hash, afs->af.adr, afs->af.fil,
+                                      HASH_STRUCT_ADR_PATH) >= 0;
         int i = just_test_it ? hash_read(hash, afs->af.adr, afs->af.fil,
                                          HASH_STRUCT_PROBE)
                              : hash_read(hash, afs->save, NULL, 0);
 
-        if (i >= 0) {
+        if (fetched) {
+          dejafait = 1;
+        } else if (i >= 0) {
           if ((opt->debug > 1) && (opt->log != NULL)) {
             if (strcmp(afs->af.adr, heap_at(opt, i)->adr) != 0 ||
                 strcmp(afs->af.fil, heap_at(opt, i)->fil) != 0) {
@@ -3212,10 +3218,6 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
           return HTS_FALSE;
         }
         heap_top(opt)->fetch = *link_fetch;
-        if (!just_test_it)
-          heap_top(opt)->testmode = 0; // not test mode
-        else
-          heap_top(opt)->testmode = 1; // test mode
         if ((meme_adresse) && (heap_at(opt, ptr)->premier != 0))
           heap_top(opt)->premier = heap_at(opt, ptr)->premier;
         else // else the new link starts its own chain
@@ -3805,6 +3807,11 @@ capture_link(parse_state *const ps, const parse_link *const lk,
               add_class_dots_to_patch, quote, noquote, *p_flush, sf_tag,
               sf_tagless_body, tag_attr_start);
 
+          /* a probe, too, waits for its host's robots.txt */
+          if (just_test_it &&
+              hts_robots_unread_forbids(opt, sback, cache, ptr, numero_passe,
+                                        afs.af.adr, afs.af.fil))
+            just_test_it = 0;
           if (!capture_record(opt, stre, hash, numero_passe, ptr, codebase, lk,
                               &afs, &former, link_fetch, forbidden_url,
                               just_test_it, set_prio_to, meme_adresse)) {

@@ -303,8 +303,6 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                               HASH_STRUCT_FILENAME) < 0) { // n'existe pas déja
                   // enregistrer lien avec SAV IDENTIQUE
                   if (record_again(opt, ptr, moved->adr, moved->fil, NULL)) {
-                    // mode test?
-                    heap_top(opt)->testmode = heap_at(opt, ptr)->testmode;
                     heap_top(opt)->link_import = 0; // mode normal
                     if (!set_prio_to)
                       heap_top(opt)->depth = heap_at(opt, ptr)->depth;
@@ -409,7 +407,6 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                       heap_fil(opt, ptr));
         if (record_again(opt, ptr, heap_at(opt, ptr)->adr,
                          heap_at(opt, ptr)->fil, NULL)) {
-          heap_top(opt)->testmode = heap_at(opt, ptr)->testmode;
           heap_top(opt)->link_import = 0;
           heap_top(opt)->depth = heap_at(opt, ptr)->depth;
           heap_top(opt)->pass2 =
@@ -627,7 +624,6 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           // re-request the file
           if (record_again(opt, ptr, heap_adr(opt, ptr), heap_fil(opt, ptr),
                            codebase)) {
-            heap_top(opt)->testmode = heap_at(opt, ptr)->testmode; // mode test?
             heap_top(opt)->link_import = 0; // pas mode import
             heap_top(opt)->depth = heap_at(opt, ptr)->depth;
             heap_top(opt)->pass2 =
@@ -1033,6 +1029,15 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
     hts_log_print(opt, LOG_DEBUG, "Link is now ready %s%s",
                   adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
     // We are ready
+    return HTS_NEXT_FILE_DONE;
+  }
+
+  /* a probe of a URL the crawl queued since would fetch it twice */
+  if (heap_at(opt, ptr)->testmode &&
+      hash_read(opt->hash, heap_adr(opt, ptr), heap_fil(opt, ptr),
+                HASH_STRUCT_ADR_PATH) >= 0) {
+    hts_log_print(opt, LOG_DEBUG, "No probe of %s%s, which the crawl fetches",
+                  adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
     return HTS_NEXT_FILE_DONE;
   }
   // si le fichier n'est pas en backing, le mettre..
