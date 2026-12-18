@@ -2851,8 +2851,8 @@ void host_ban(httrackp * opt, int ptr,
       hts_log_print(opt, LOG_DEBUG, "Cancel: %s%s",
                     adr_nologin(opt, heap_at(opt, i)->adr),
                     heap_at(opt, i)->fil);
-      /* failed, as the timeout that banned the host */
-      hts_patterns_link_done(opt, i, STATUSCODE_TIMEOUT, /* cut */ HTS_FALSE);
+      /* never requested, so refused as a link found after the ban is */
+      hts_patterns_link_refused(opt, i, HTS_REFUSAL_HOST_BANNED);
       // keep the hash entry, so meeting the link again re-checks its save name
       hts_invalidate_link(opt, i);
     }

@@ -672,6 +672,12 @@ void hts_patterns_link_done(httrackp *opt, int index, int status,
                           heap_at(opt, index)->fil, status, HTS_FALSE);
 }
 
+void hts_patterns_link_refused(httrackp *opt, int index, hts_refusal why) {
+  if (index > 0 && link_counted(opt, index))
+    hts_patterns_refused(opt, heap_at(opt, index)->adr,
+                         heap_at(opt, index)->fil, why);
+}
+
 void hts_patterns_refused(httrackp *opt, const char *adr, const char *fil,
                           hts_refusal why) {
   hts_patterns_add(patterns_open(opt), adr, fil, HTS_PATTERN_REFUSED, why);

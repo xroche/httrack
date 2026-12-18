@@ -91,6 +91,11 @@ void hts_patterns_link_done(httrackp *opt, int index, int status,
 void hts_patterns_url_done(httrackp *opt, const char *adr, const char *fil,
                            int status, hts_boolean cut);
 
+/* Count link `index`, dropped from the queue, as refused for `why`.
+   /robots.txt is not counted. Does nothing without --stats-patterns. Crawl
+   thread only. */
+void hts_patterns_link_refused(httrackp *opt, int index, hts_refusal why);
+
 /* Count the refusal of `adr` `fil`. Does nothing without --stats-patterns.
    Crawl thread only. */
 void hts_patterns_refused(httrackp *opt, const char *adr, const char *fil,
