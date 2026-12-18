@@ -146,16 +146,20 @@ typedef struct {
 /* Feed the current *html byte to the automaton. No-op outside a script body. */
 static void hts_automate_lookup(const script_automate *aut) {
   if (*aut->inscript) {
-    int next = inscript_table[*aut->pos][(unsigned char) **aut->html];
+    const unsigned char c = (unsigned char) **aut->html;
+    INSCRIPT from = *aut->pos;
+    int next;
+
+    /* In a stylesheet only '/' '*' opens a comment, so read the next byte
+       afresh (#139, #2712). Not in <style>, which can run over javascript. */
+    if (from == INSCRIPT_SLASH && c != '*' && *aut->css_file) {
+      from = INSCRIPT_START;
+    }
+    next = inscript_table[from][c];
     if (next == INSCRIPT_DEFAULT) {
-      next = inscript_table[*aut->pos][INSCRIPT_ANY_CHAR];
+      next = inscript_table[from][INSCRIPT_ANY_CHAR];
     }
     assertf(next > INSCRIPT_DEFAULT && next < INSCRIPT_NSTATES);
-    /* CSS has no // comment, and the one in http:// would otherwise kill the
-       rest of the line, url() calls included (#139). */
-    if (next == INSCRIPT_SLASHSLASH && *aut->css_file) {
-      next = INSCRIPT_SLASH;
-    }
     *aut->pos = (INSCRIPT) next;
   }
 }
