@@ -55,8 +55,15 @@ Please visit our Website: http://www.httrack.com
 /* catch url */
 #include "htscatchurl.h"
 
-/* Read one line off a socket; HTS_TRUE if it did not fit "s". */
-static hts_boolean socinput(T_SOC soc, hts_buf s);
+/* socinput() returns one of these. */
+typedef enum {
+  SOCLINE_OK,  /* a full line, or the text before the peer closed */
+  SOCLINE_CUT, /* the line did not fit and was drained */
+  SOCLINE_FAIL /* recv() failed or timed out: the line is not usable */
+} socline_status;
+
+/* Read one line off a socket into "s". */
+static socline_status socinput(T_SOC soc, hts_buf s);
 
 // URL Link catcher
 
@@ -109,9 +116,15 @@ static catch_url_status catch_url_headers(T_SOC soc, hts_buf data,
   do {
     size_t need;
 
-    /* Skipping a clipped line would let a peer hold this loop open for free. */
-    if (socinput(soc, HTS_BUF(line)))
+    switch (socinput(soc, HTS_BUF(line))) {
+    case SOCLINE_OK:
+      break;
+    case SOCLINE_CUT:
+      /* Skipping a clipped line would let a peer hold this loop open. */
       return CATCH_URL_ERR_HEADER;
+    case SOCLINE_FAIL:
+      return CATCH_URL_ERR_RECV;
+    }
     treathead(NULL, NULL, NULL, blkretour, line); // traiter
     need = strlen(line) + 2;                      // the CRLF this line carries
     if (need >= data.size - used)
@@ -137,6 +150,10 @@ const char *catch_url_strerror(catch_url_status status) {
   case CATCH_URL_ERR_BLOCK:
     return "the request headers were over " CATCH_URL_STR(
         CATCH_URL_DATA_SIZE) " bytes in total";
+  case CATCH_URL_ERR_ACCEPT:
+    return "the proxy could not accept the browser's connection";
+  case CATCH_URL_ERR_RECV:
+    return "the browser stopped sending before the request ended";
   case CATCH_URL_ERR_REQUEST:
     break;
   }
@@ -163,15 +180,24 @@ HTSEXT_API hts_boolean catch_url(T_SOC soc, char *url, char *method,
 /* Contract in htscatchurl.h. */
 catch_url_status catch_url_capture(T_SOC soc, hts_buf url, hts_buf method,
                                    hts_buf data) {
+  return catch_url_capture_timeout(soc, url, method, data, CATCH_URL_TIMEOUT);
+}
+
+/* Contract in htscatchurl.h. */
+catch_url_status catch_url_capture_timeout(T_SOC soc, hts_buf url,
+                                           hts_buf method, hts_buf data,
+                                           int timeout) {
   catch_url_status status = CATCH_URL_ERR_REQUEST;
 
-  // connexion (accept)
+  url.p[0] = '\0';
   if (soc != INVALID_SOCKET) {
-    T_SOC soc2;
-
-    while((soc2 = (T_SOC) accept(soc, NULL, NULL)) == INVALID_SOCKET) ;
-    socket_set_nosigpipe(soc2);
-    soc = soc2;
+    /* the caller owns and closes the listener */
+    soc = hts_accept_retrying(soc);
+    if (soc == INVALID_SOCKET)
+      return CATCH_URL_ERR_ACCEPT;
+    socket_set_nosigpipe(soc);
+    /* a stack that refuses the timeout keeps the old unbounded wait */
+    (void) hts_socket_set_rcvtimeo(soc, timeout);
     /* INFOS */
     {
       SOCaddr server2;
@@ -192,10 +218,14 @@ catch_url_status catch_url_capture(T_SOC soc, hts_buf url, hts_buf method,
       char BIGSTK wire_url[HTS_URLMAXSIZE * 2];
       char wire_method[CATCH_URL_METHOD_SIZE];
       char protocol[256];
+      socline_status got;
 
       line[0] = protocol[0] = '\0';
+      got = socinput(soc, HTS_BUF(line));
+      if (got == SOCLINE_FAIL)
+        status = CATCH_URL_ERR_RECV;
       // a clipped request-line names a URL the browser did not ask for
-      if (!socinput(soc, HTS_BUF(line)) && strnotempty(line)) {
+      else if (got == SOCLINE_OK && strnotempty(line)) {
         int method_end = 0, url_end = 0;
 
         // a clipped method or URL names another request: refuse what won't fit
@@ -241,15 +271,18 @@ catch_url_status catch_url_capture(T_SOC soc, hts_buf url, hts_buf method,
                     (int) hts_min_i64(blkretour.totalsize,
                                       (LLint) (data.size - 1 - (size_t) pos));
 
-                // Copier le reste (post éventuel)
+                // a browser that closes early leaves the POST body short
                 while ((len > 0) &&
                        ((r = (int) recv(soc, data.p + pos, len, 0)) > 0)) {
                   pos += r;
                   len -= r;
                   data.p[pos] = '\0'; // terminer par NULL
                 }
+                if (r < 0)
+                  status = CATCH_URL_ERR_RECV;
               }
-              // Envoyer page
+            }
+            if (status == CATCH_URL_OK) {
               hts_send_nosignal(soc, CATCH_RESPONSE,
                                 sizeof(CATCH_RESPONSE) - 1);
             } else {
@@ -268,16 +301,16 @@ catch_url_status catch_url_capture(T_SOC soc, hts_buf url, hts_buf method,
   return status;
 }
 
-// Read one line off a socket; HTS_TRUE if it did not fit "s".
-static hts_boolean socinput(T_SOC soc, hts_buf s) {
-  hts_boolean cut = HTS_FALSE;
+static socline_status socinput(T_SOC soc, hts_buf s) {
+  socline_status ret = SOCLINE_OK;
   int c;
   size_t j = 0;
 
   do {
     unsigned char b;
+    const int got = (int) recv(soc, (char *) &b, 1, 0);
 
-    if (recv(soc, (char *) &b, 1, 0) == 1) {
+    if (got == 1) {
       c = b;
       switch (c) {
       case 13:
@@ -292,12 +325,15 @@ static hts_boolean socinput(T_SOC soc, hts_buf s) {
         if (j + 1 < s.size)
           s.p[j++] = (char) c;
         else
-          cut = HTS_TRUE; // keep draining: the tail is not a new line
+          ret = SOCLINE_CUT; // keep draining: the tail is not a new line
         break;
       }
-    } else
+    } else {
+      if (got < 0)
+        ret = SOCLINE_FAIL;
       c = EOF;
+    }
   } while ((c != -1) && (c != EOF));
   s.p[j] = '\0';
-  return cut;
+  return ret;
 }

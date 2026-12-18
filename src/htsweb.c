@@ -573,9 +573,8 @@ static int help_server(char *dest_path, int defaultPort, const char *bindAddr) {
     if (!smallserver(soc, url, method, data, dest_path)) {
       int last_errno = errno;
 
-      fprintf(stderr, "Unable to create the server: %s\n",
-              strerror(last_errno));
-      hts_closesocket(soc);
+      /* smallserver() closed soc */
+      fprintf(stderr, "The server stopped: %s\n", strerror(last_errno));
       printf("Done\n");
       returncode = 1;
     } else {

@@ -63,14 +63,29 @@ typedef enum {
   CATCH_URL_ERR_REQUEST, /* no request line, or one too long or malformed */
   CATCH_URL_ERR_URL,     /* the request line named no absolute URL */
   CATCH_URL_ERR_HEADER,  /* one header line did not fit CATCH_URL_LINE_SIZE */
-  CATCH_URL_ERR_BLOCK    /* the headers did not fit CATCH_URL_DATA_SIZE */
+  CATCH_URL_ERR_BLOCK,   /* the headers did not fit CATCH_URL_DATA_SIZE */
+  CATCH_URL_ERR_ACCEPT,  /* accept() failed with a lasting error */
+  CATCH_URL_ERR_RECV     /* the browser stalled or failed mid-request */
 } catch_url_status;
 
+/* A capture gives up on a browser silent for this many seconds. */
+#define CATCH_URL_TIMEOUT 30
+
 /* Like catch_url(), but returns why the capture failed. A method or URL too
-   long for its buffer is refused. data is left untouched on
-   CATCH_URL_ERR_REQUEST, and emptied on CATCH_URL_ERR_BLOCK. */
+   long for its buffer is refused. url is always NUL-terminated. It is empty on
+   CATCH_URL_ERR_ACCEPT, and otherwise holds the browser's "ip:port" until the
+   request line parses into it. On CATCH_URL_OK, data holds the request line,
+   the headers and any POST body. data is emptied on CATCH_URL_ERR_HEADER,
+   CATCH_URL_ERR_BLOCK and a CATCH_URL_ERR_RECV after the request line, and
+   left untouched on the other failures. */
 catch_url_status catch_url_capture(T_SOC soc, hts_buf url, hts_buf method,
                                    hts_buf data);
+
+/* Like catch_url_capture(), but gives up after timeout seconds of silence.
+   The listener soc stays open. */
+catch_url_status catch_url_capture_timeout(T_SOC soc, hts_buf url,
+                                           hts_buf method, hts_buf data,
+                                           int timeout);
 
 /* Describes a catch_url_capture() status to the user. */
 const char *catch_url_strerror(catch_url_status status);

@@ -137,6 +137,74 @@ static HTS_INLINE HTS_UNUSED hts_boolean hts_socket_would_block(void) {
 #endif
 }
 
+/** Make each recv() on soc fail after seconds of silence rather than wait
+    forever. Did the option take? */
+static HTS_INLINE HTS_UNUSED hts_boolean hts_socket_set_rcvtimeo(T_SOC soc,
+                                                                 int seconds) {
+#ifdef _WIN32
+  const DWORD tv = (DWORD) seconds * 1000;
+#else
+  struct timeval tv;
+
+  tv.tv_sec = seconds;
+  tv.tv_usec = 0;
+#endif
+  return setsockopt(soc, SOL_SOCKET, SO_RCVTIMEO, (const char *) &tv,
+                    sizeof(tv)) == 0
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
+/** Did accept() fail with err for one connection only, so the next may work?
+    Linux reports a pending network error of the new connection this way. */
+static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT hts_boolean
+hts_accept_error_is_transient(int err) {
+#ifdef _WIN32
+  return err == WSAECONNRESET ? HTS_TRUE : HTS_FALSE;
+#else
+  switch (err) {
+  case ECONNABORTED:
+  case EPROTO:
+#ifdef __linux__
+  case ENETDOWN:
+  case ENOPROTOOPT:
+  case EHOSTDOWN:
+  case ENONET:
+  case EHOSTUNREACH:
+  case EOPNOTSUPP:
+  case ENETUNREACH:
+#endif
+    return HTS_TRUE;
+  default:
+    return HTS_FALSE;
+  }
+#endif
+}
+
+/** Accept one client on soc. EINTR is retried, and so are up to 16 errors
+    that hit one connection only. INVALID_SOCKET means the listener failed. */
+static HTS_INLINE HTS_UNUSED T_SOC hts_accept_retrying(T_SOC soc) {
+  int tries = 0;
+
+  for (;;) {
+    const T_SOC client = (T_SOC) accept(soc, NULL, NULL);
+    int err;
+
+    if (client != INVALID_SOCKET)
+      return client;
+    err = hts_socket_errno();
+#ifdef _WIN32
+    if (err == WSAEINTR)
+      continue;
+#else
+    if (err == EINTR)
+      continue;
+#endif
+    if (!hts_accept_error_is_transient(err) || ++tries >= 16)
+      return INVALID_SOCKET;
+  }
+}
+
 /** Did the last connect on a non-blocking socket fail only because it is
     still in progress? POSIX says EINPROGRESS there, never EAGAIN. */
 static HTS_INLINE HTS_UNUSED hts_boolean hts_socket_connect_pending(void) {
