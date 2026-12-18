@@ -161,9 +161,14 @@ selftest_queue ',"patterns":2,"urls":5,"over_cap":1,"urls_full":false,"top":[{"p
     patterns-json 2 5 'f:ex.com/day?d=1' 'q:ex.com/day?d=2' 'e:ex.com/day?d=3' \
     r9:ex.com/f.zip f:b.com/z
 
+# The last reason, host_banned, is accepted.
+selftest_queue_lines 'URL patterns: 1 for 1 URL, the largest first
+  ex.com/x: 1 URL (100%), 0 fetched, 0 failed, 0 queued, 1 refused (host_banned 1), e.g. http://ex.com/x' \
+    patterns 100 1 r18:ex.com/x
+
 selftest_run_queued
 
-# Reason 19, HTS_REFUSAL_COUNT, is past the last reason.
+# One past the last reason (HTS_REFUSAL_COUNT).
 rc=0
 got=$(httrack -O /dev/null -#test=patterns 100 1 r19:ex.com/x 2>&1) || rc=$?
 test "$rc" -ne 0 || fail "reason 19 accepted: ${got}"

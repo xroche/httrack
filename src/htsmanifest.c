@@ -501,7 +501,7 @@ void hts_manifest_hop(httrackp *opt, int parent, const char *adr,
   hts_manifest_entry e;
   manifest_strings BIGSTK str;
 
-  hts_patterns_url_done(opt, adr, fil, r->statuscode);
+  hts_patterns_url_done(opt, adr, fil, r->statuscode, HTS_FALSE);
   if (!line_start(opt, adr, fil, &m, &e, &str))
     return;
   e.status = r->statuscode;
@@ -698,8 +698,8 @@ void hts_manifest_orphan(httrackp *opt, const char *adr, const char *fil,
   hts_manifest_entry e;
   manifest_strings BIGSTK str;
 
-  if (!cancelled)
-    hts_patterns_url_done(opt, adr, fil, r->statuscode);
+  hts_patterns_url_done(opt, adr, fil, r->statuscode,
+                        cancelled || end->stop_reason != 0);
   if (!line_start(opt, adr, fil, &m, &e, &str))
     return;
   e.status = r->statuscode;

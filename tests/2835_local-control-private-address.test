@@ -100,7 +100,7 @@ for u in "${private}/p/"{link,added,moved,probed}.html "${private}/p/bare" \
     "http://[64:ff9b::7f00:2]:${pport}/p/nat64.html"; do
     assert_eq 1 "$(refusals "$CONTROL_EVENTS" "$u")" "private_address refusals of ${u}"
 done
-# The report counts it refused too.
+# --stats-patterns reports it as refused too.
 grep -Eq "private\.test:${pport}/p/link\.html: 1 URL \([0-9]+%\), 0 fetched, 0 failed, 0 queued, 1 refused \(private_address 1\)" \
     "${tmpdir}/ctl/hts-log.txt" || fail "link.html not refused: $(<"${tmpdir}/ctl/hts-log.txt")"
 # The summary counts every refusal: bare twice, its HEAD probe then its GET.

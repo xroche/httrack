@@ -274,7 +274,7 @@ struct hash_struct {
   char *strip_query;
   /* host-alias rules (owned); copied from opt->host_alias at hash_init */
   char *host_alias;
-  /* host_ban inserted these filter rules */
+  /* host_ban inserts these filter rules */
   coucal ban_rules;
   /* scratch: the hash key is a host plus a path, the compare one a path */
   char normfil[HTS_URLMAXSIZE * 4];

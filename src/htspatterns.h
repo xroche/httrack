@@ -85,11 +85,11 @@ void hts_patterns_json(hts_patterns *p, size_t top, String *fields);
 void hts_patterns_link_done(httrackp *opt, int index, int status,
                             hts_boolean cut);
 
-/* Count `adr` `fil` as answered with `status`. A redirect hop calls this,
-   because its link then moves to the target. Does nothing without
-   --stats-patterns. Crawl thread only. */
+/* Count `adr` `fil` as answered with `status`, or as queued when the transfer
+   was `cut` short. A redirect hop calls this, because its link then moves to
+   the target. Does nothing without --stats-patterns. Crawl thread only. */
 void hts_patterns_url_done(httrackp *opt, const char *adr, const char *fil,
-                           int status);
+                           int status, hts_boolean cut);
 
 /* Count the refusal of `adr` `fil`. Does nothing without --stats-patterns.
    Crawl thread only. */

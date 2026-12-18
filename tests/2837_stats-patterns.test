@@ -51,6 +51,8 @@ printf 'GIF' >"${root}/hops/real.gif"
 printf '%s\n' '<a href="/hops/r1">r</a><img src="/hops/pic.gif">' \
     '<a href="/hops/self.html">s</a>' >"${root}/hops.html"
 printf '<a href="heavy">heavy</a>\n' >"${root}/hops/heavy.html"
+printf '%s\n' '<a href="/abortpurge/slow.html">s</a>' \
+    '<a href="/slowprobe/p1.bin">p</a>' >"${root}/cut.html"
 {
     echo '<a href="slow.html">s</a>'
     printf '<a href="a%d.html">a</a>\n' 1 2 3
@@ -149,22 +151,35 @@ local_crawl --log "${tmpdir}/log6" --stats-patterns -O "$out" --quiet -M20000 \
 grep -Eq "/hops/heavy: 1 URL \([0-9]+%\), 1 fetched, 0 failed" "${out}/hts-log.txt" ||
     fail_dump "heavy not counted" "${out}/hts-log.txt"
 
-# A host banned for its timeouts leaves the links it already answered fetched,
-# as --manifest says, and fails those still waiting behind slow.html under
-# -%N1. Its robots.txt is uncounted.
+# --max-time cuts slow.html and the type check of p1.bin, and both stay queued.
+out="${tmpdir}/cut"
+local_crawl --log "${tmpdir}/log7" --stats-patterns -O "$out" --quiet -c4 \
+    --max-time=3 -%N1 "${BASEURL}/cut.html" || true
+for f in abortpurge/slow\\.html slowprobe/p1\\.bin; do
+    grep -Eq "/${f}: 1 URL \([0-9]+%\), 0 fetched, 0 failed, 1 queued, 0 refused" \
+        "${out}/hts-log.txt" || fail_dump "${f} not queued" "${out}/hts-log.txt"
+done
+
+# Under -%N2 a host ban leaves a1 to a3 fetched, as --manifest shows. Under
+# -%N1 it fails them. Its robots.txt is not counted.
 for n in 2 1; do
     out="${tmpdir}/ban${n}"
     local_crawl --log "${tmpdir}/log4-${n}" --stats-patterns --manifest -O "$out" \
         --quiet -c1 -T2 -R0 -H1 "-%N${n}" "${BASEURL}/abortpurge/ban.html" || true
     log="${out}/hts-log.txt"
-    want="1 fetched, 0 failed"
-    test "$n" -eq 2 || want="0 fetched, 1 failed"
+    if test "$n" -eq 2; then
+        want="1 fetched, 0 failed"
+    else
+        want="0 fetched, 1 failed"
+    fi
     for f in a1 a2 a3; do
         grep -Eq "/abortpurge/${f}\.html: 1 URL \([0-9]+%\), ${want}, 0 queued, 0 refused" "$log" ||
             fail_dump "-%N${n}: ${f} not ${want}" "$log"
-        test "$n" -eq 1 || grep -q "/abortpurge/${f}.html\",\"status\":404," \
-            "${out}/hts-manifest.jsonl" ||
-            fail_dump "${f} not 404 in the manifest" "${out}/hts-manifest.jsonl"
+        if test "$n" -eq 2; then
+            grep -q "/abortpurge/${f}.html\",\"status\":404," \
+                "${out}/hts-manifest.jsonl" ||
+                fail_dump "${f} not 404 in the manifest" "${out}/hts-manifest.jsonl"
+        fi
     done
     ! grep -q 'robots\.txt:' "$log" || fail_dump "robots.txt counted" "$log"
 done

@@ -344,7 +344,6 @@ HTS_STATIC_ASSERT(HTS_REFUSAL_COUNT <= 32, patterns_reason_fits_5_bits);
 
 /* A URL's record packs its slot + 1, or 0 when its pattern came past the
    pattern cap, then its kind in 3 bits, then its reason in 5 bits. */
-
 static intptr_t url_record(intptr_t slot, hts_pattern_kind kind,
                            hts_refusal why) {
   return ((slot + 1) << 8) | ((intptr_t) kind << 5) | (intptr_t) why;
@@ -655,11 +654,12 @@ static hts_boolean link_counted(httrackp *opt, int index) {
 }
 
 void hts_patterns_url_done(httrackp *opt, const char *adr, const char *fil,
-                           int status) {
-  const hts_refusal why = fetch_refusal(status);
+                           int status, hts_boolean cut) {
+  const hts_refusal why = cut ? HTS_REFUSAL_NONE : fetch_refusal(status);
 
   hts_patterns_add(patterns_open(opt), adr, fil,
-                   why != HTS_REFUSAL_NONE      ? HTS_PATTERN_FETCH_REFUSED
+                   cut                          ? HTS_PATTERN_QUEUED
+                   : why != HTS_REFUSAL_NONE    ? HTS_PATTERN_FETCH_REFUSED
                    : statuscode_is_http(status) ? HTS_PATTERN_FETCHED
                                                 : HTS_PATTERN_FAILED,
                    why);
@@ -669,7 +669,7 @@ void hts_patterns_link_done(httrackp *opt, int index, int status,
                             hts_boolean cut) {
   if (index > 0 && !cut && link_counted(opt, index))
     hts_patterns_url_done(opt, heap_at(opt, index)->adr,
-                          heap_at(opt, index)->fil, status);
+                          heap_at(opt, index)->fil, status, HTS_FALSE);
 }
 
 void hts_patterns_refused(httrackp *opt, const char *adr, const char *fil,
