@@ -112,8 +112,7 @@ void hts_events_summary(hts_events *ev, String *line);
 void hts_events_reasons_field(String *line, const LLint *counts);
 
 /* Report that the URL `adr` `fil`, found on the page of link `found_on`, was
-   refused, to --events and --stats-patterns. A /robots.txt is never
-   reported. Crawl thread only. */
+   refused, to --events and --stats-patterns. Crawl thread only. */
 void hts_events_refused(httrackp *opt, int found_on, const char *adr,
                         const char *fil, hts_refusal why, const char *rule);
 

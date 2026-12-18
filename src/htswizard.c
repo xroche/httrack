@@ -1167,7 +1167,8 @@ int hts_acceptmime(httrackp * opt, int ptr,
       if (link >= 0 && found_on == link) /* a self-parented seed */
         found_on = 0;
     }
-    if (found_on >= 0)
+    /* the engine's own robots.txt fetch is not a crawl refusal */
+    if (found_on >= 0 && strcmp(fil, "/robots.txt") != 0)
       hts_events_refused(opt, found_on, adr, fil, why,
                          why == HTS_REFUSAL_MIME ? mdepth : NULL);
   }

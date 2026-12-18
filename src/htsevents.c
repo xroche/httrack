@@ -294,9 +294,7 @@ void hts_events_refused(httrackp *opt, int found_on, const char *adr,
                         const char *fil, hts_refusal why, const char *rule) {
   char BIGSTK url[HTS_URLMAXSIZE * 2];
 
-  /* the engine fetches /robots.txt for itself, even when a page links it */
-  if (adr == NULL || fil == NULL || adr[0] == '\0' || fil[0] == '\0' ||
-      strcmp(fil, "/robots.txt") == 0)
+  if (adr == NULL || fil == NULL || adr[0] == '\0' || fil[0] == '\0')
     return;
   hts_patterns_refused(opt, adr, fil, why);
   if (!opt->events)

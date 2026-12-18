@@ -1,6 +1,7 @@
 #!/bin/bash
 # A -mime: rule refusing robots.txt's type does not report the engine's own
-# robots.txt as refused, nor a page's link to it, but still reports a.txt.
+# robots.txt as refused, nor a page's link to it, but still reports a.txt and
+# another host's robots.txt.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -15,6 +16,7 @@ cleanup_push cleanup
 root="${tmpdir}/root"
 mkdir -p "$root"
 printf '%s\n' '<a href="a.txt">a</a> <a href="/robots.txt">r</a>' \
+    '<a href="http://otherhost.invalid/robots.txt">o</a>' \
     '<a href="b.html">b</a>' >"${root}/index.html"
 printf 'hello\n' >"${root}/a.txt"
 printf '<html>b</html>\n' >"${root}/b.html"
@@ -36,5 +38,8 @@ grep -q '"url":"[^"]*/a\.txt","reason":"mime"' "$events" ||
     fail_dump "a.txt not refused by mime" "$events"
 grep -q 'a\.txt: 1 URL .* 1 refused (mime 1)' "$log" ||
     fail_dump "a.txt not counted refused" "$log"
-! grep -q 'robots\.txt' "$events" || fail_dump "robots.txt reported" "$events"
-! grep -q 'robots\.txt: ' "$log" || fail_dump "robots.txt counted" "$log"
+grep -q 'otherhost\.invalid/robots\.txt","reason":"other_host"' "$events" ||
+    fail_dump "the other host's robots.txt not refused" "$events"
+self="${BASEURL#*://}/robots.txt"
+! grep -qF "${self}\"" "$events" || fail_dump "robots.txt reported" "$events"
+! grep -qF "${self}: " "$log" || fail_dump "robots.txt counted" "$log"
