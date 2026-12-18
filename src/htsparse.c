@@ -3168,18 +3168,13 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
 
       // already recorded? keep the larger of the two depths
       {
-        /* a probe has no save name and only meets other probes, but a URL
-           the crawl fetches anyway needs none */
-        const hts_boolean fetched =
-            just_test_it && hash_read(hash, afs->af.adr, afs->af.fil,
-                                      HASH_STRUCT_ADR_PATH) >= 0;
+        /* a probe has no save name and only meets other probes; the
+           dispatch skips one whose URL the crawl fetches anyway */
         int i = just_test_it ? hash_read(hash, afs->af.adr, afs->af.fil,
                                          HASH_STRUCT_PROBE)
                              : hash_read(hash, afs->save, NULL, 0);
 
-        if (fetched) {
-          dejafait = 1;
-        } else if (i >= 0) {
+        if (i >= 0) {
           if ((opt->debug > 1) && (opt->log != NULL)) {
             if (strcmp(afs->af.adr, heap_at(opt, i)->adr) != 0 ||
                 strcmp(afs->af.fil, heap_at(opt, i)->fil) != 0) {

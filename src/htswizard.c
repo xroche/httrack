@@ -122,14 +122,13 @@ static hts_boolean host_banned(httrackp *opt, const char *adr,
 }
 
 /* Should -t probe adr/fil, which page ptr links to and the crawl refused for
-   why? Never over ftp, out of the --control envelope, against robots.txt or
-   to a -H banned host, which a depth or type refusal never reached. */
+   why? Not over ftp, outside the --control envelope, against a known
+   robots.txt rule or to a -H banned host. */
 static hts_boolean may_probe(httrackp *opt, int ptr, const char *adr,
                              const char *fil, hts_refusal why) {
   if ((opt->travel & HTS_TRAVEL_TEST_ALL) == 0 ||
       hts_starts_with_ci(adr, "ftp://"))
     return HTS_FALSE;
-  /* MIME, SIZE and PRIVATE_ADDRESS are reported elsewhere, never here */
   switch (why) {
   case HTS_REFUSAL_NOT_HTML:
   case HTS_REFUSAL_DEPTH:
@@ -146,11 +145,12 @@ static hts_boolean may_probe(httrackp *opt, int ptr, const char *adr,
   case HTS_REFUSAL_NONE:
   case HTS_REFUSAL_TOO_LONG:
   case HTS_REFUSAL_ROBOTS:
+  case HTS_REFUSAL_ENVELOPE:
+  case HTS_REFUSAL_HOST_BANNED:
+  /* never set by acceptlink: the fetch reports them */
   case HTS_REFUSAL_MIME:
   case HTS_REFUSAL_SIZE:
-  case HTS_REFUSAL_ENVELOPE:
   case HTS_REFUSAL_PRIVATE_ADDRESS:
-  case HTS_REFUSAL_HOST_BANNED:
   case HTS_REFUSAL_COUNT:
     return HTS_FALSE;
   }

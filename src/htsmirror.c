@@ -277,6 +277,10 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             } /* sinon traité normalement */
           }
 
+          /* a probe reports the redirect and stops there */
+          if (get_it == 1 && heap_at(opt, ptr)->testmode)
+            get_it = 0;
+
           if (get_it == 1) {
             // court-circuiter le reste du traitement
             // et reculer pour mieux sauter
@@ -499,6 +503,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
         can_retry = r->retry_after >= 0;
         break;
       }
+      /* a probe is a check, so its first answer is its result */
+      if (heap_at(opt, ptr)->testmode)
+        can_retry = 0;
 
       /* Restarting a resume the server refused is not a retry of a failed
          transfer: free, but latched to one per link so an always-unusable
@@ -1032,7 +1039,7 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
     return HTS_NEXT_FILE_DONE;
   }
 
-  /* a probe of a URL the crawl queued since would fetch it twice */
+  /* Skip a probe of a URL the crawl queued since, or it is fetched twice. */
   if (heap_at(opt, ptr)->testmode &&
       hash_read(opt->hash, heap_adr(opt, ptr), heap_fil(opt, ptr),
                 HASH_STRUCT_ADR_PATH) >= 0) {
