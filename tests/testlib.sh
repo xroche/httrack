@@ -1405,11 +1405,15 @@ run_with_timeout() {
     ! shell_is_msys || is_msys=1
     case "$-" in *m*) had_m=1 ;; esac
     test -n "$is_msys" || set -m # own process group, so kill_tree can signal the group
-    case $stdin in
-    '') "$@" & ;;
-    closed) "$@" <&- & ;;
-    *) "$@" <"$stdin" & ;;
-    esac
+    # The forked shell reports a failed setpgid on its stderr before the job's own
+    # redirections apply, and macOS can refuse it, so only the job writes to ours.
+    {
+        case $stdin in
+        '') "$@" 2>&7 7>&- & ;;
+        closed) "$@" 2>&7 7>&- <&- & ;;
+        *) "$@" 2>&7 7>&- <"$stdin" & ;;
+        esac
+    } 7>&2 2>/dev/null
     local pid=$!
     test -n "$had_m" || test -n "$is_msys" || set +m
     # Read while the job is certainly alive: by kill time /proc/<pid>/winpid is gone.
