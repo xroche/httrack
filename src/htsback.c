@@ -3825,7 +3825,7 @@ static void back_manifest_slot(httrackp *opt, const lien_back *back,
   }
   if (index >= 0)
     hts_manifest_record(opt, index, &r, &end, cancelled);
-  else /* a slot no link owns: a delayed fetch or a held answer */
+  else /* no link owns a type check or a held answer */
     hts_manifest_orphan(opt, back->url_adr, back->url_fil, back->referer_adr,
                         back->referer_fil, &r, &end, cancelled);
 }

@@ -168,7 +168,7 @@ selftest_queue_lines 'URL patterns: 1 for 1 URL, the largest first
 
 selftest_run_queued
 
-# One past the last reason (HTS_REFUSAL_COUNT).
+# Reason 19 (HTS_REFUSAL_COUNT) is past the last.
 rc=0
 got=$(httrack -O /dev/null -#test=patterns 100 1 r19:ex.com/x 2>&1) || rc=$?
 test "$rc" -ne 0 || fail "reason 19 accepted: ${got}"
