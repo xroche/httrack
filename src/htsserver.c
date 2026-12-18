@@ -1510,8 +1510,26 @@ static void seed_default_values(hts_boolean path_from_cmdline) {
 
 /* Wait for the next client, then bound its reads. INVALID_SOCKET when the
    listener failed. */
+/* Did accept() fail for lack of descriptors or memory, which can pass? */
+static hts_boolean accept_lacked_resources(void) {
+  const int err = hts_socket_errno();
+
+#ifdef _WIN32
+  return err == WSAEMFILE || err == WSAENOBUFS ? HTS_TRUE : HTS_FALSE;
+#else
+  return err == EMFILE || err == ENFILE || err == ENOBUFS || err == ENOMEM
+             ? HTS_TRUE
+             : HTS_FALSE;
+#endif
+}
+
 static T_SOC accept_client(T_SOC soc, int timeout) {
-  const T_SOC soc_c = hts_accept_retrying(soc);
+  T_SOC soc_c;
+
+  /* a crawl in this process may hold every descriptor for a moment */
+  while ((soc_c = hts_accept_retrying(soc)) == INVALID_SOCKET &&
+         accept_lacked_resources())
+    Sleep(100);
 
   /* A stalled client must not wedge the single-threaded server */
   if (soc_c != INVALID_SOCKET)
@@ -2991,6 +3009,7 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
     fprintf(stderr, "unable to find lang.def and/or lang/ strings in %s\n",
             path);
     freet(buffer);
+    hts_closesocket(soc);
     return 0;
   }
   LANG_T(path, 0);

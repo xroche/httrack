@@ -49,6 +49,8 @@ Please visit our Website: http://www.httrack.com
    error. */
 T_SOC smallserver_init_std(int *port_prox, hts_buf adr_prox, int defaultPort,
                            const char *bindAddr);
+/* Serve the UI on soc until it asks to quit, and close soc on every path. 0
+   on failure. */
 int smallserver(T_SOC soc, char *url, char *method, char *data, char *path);
 
 #define CATCH_RESPONSE \

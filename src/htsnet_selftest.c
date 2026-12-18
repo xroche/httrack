@@ -1493,6 +1493,7 @@ st_catchurl_stall_run(T_SOC srv, int port, const char *req,
   arg.req = req;
   arg.half_close = half_close;
   memset(url.p, 'X', url.size);
+  memset(data, 'X', CATCH_URL_DATA_SIZE);
   method.p[0] = data[0] = '\0';
   assertf(hts_newthread_checked(st_catchurl_stall_client, &arg) == 0);
   start = hts_mono_now();
