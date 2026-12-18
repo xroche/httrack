@@ -138,7 +138,7 @@ static const unsigned char inscript_table[INSCRIPT_NSTATES][257] = {
 /* The helpers below drive the parser's automaton locals through this view. */
 typedef struct {
   const int *inscript;             /* nonzero while inside a script body */
-  const hts_boolean *css_file;     /* is the whole document a stylesheet? */
+  const hts_boolean *css_lexer;    /* is the body CSS, not javascript? */
   INSCRIPT *pos;                   /* current state */
   const char **html;               /* parse cursor */
 } script_automate;
@@ -146,16 +146,20 @@ typedef struct {
 /* Feed the current *html byte to the automaton. No-op outside a script body. */
 static void hts_automate_lookup(const script_automate *aut) {
   if (*aut->inscript) {
-    int next = inscript_table[*aut->pos][(unsigned char) **aut->html];
+    const unsigned char c = (unsigned char) **aut->html;
+    INSCRIPT from = *aut->pos;
+    int next;
+
+    /* CSS has no // comment, so read the byte after a lone '/' afresh, as a
+       quote or a backslash (#139, #2712). */
+    if (from == INSCRIPT_SLASH && c != '*' && *aut->css_lexer) {
+      from = INSCRIPT_START;
+    }
+    next = inscript_table[from][c];
     if (next == INSCRIPT_DEFAULT) {
-      next = inscript_table[*aut->pos][INSCRIPT_ANY_CHAR];
+      next = inscript_table[from][INSCRIPT_ANY_CHAR];
     }
     assertf(next > INSCRIPT_DEFAULT && next < INSCRIPT_NSTATES);
-    /* CSS has no // comment, and the one in http:// would otherwise kill the
-       rest of the line, url() calls included (#139). */
-    if (next == INSCRIPT_SLASHSLASH && *aut->css_file) {
-      next = INSCRIPT_SLASH;
-    }
     *aut->pos = (INSCRIPT) next;
   }
 }
@@ -1694,6 +1698,7 @@ typedef struct parse_state {
     int inscriptgen;         /* inside generated HTML, as in obj.write("...") */
     const char *scriptgen_end; /* the closing quote of that string */
     hts_boolean css_file;    /* the whole document is a stylesheet */
+    hts_boolean css_lexer;   /* lex the body as CSS, see hts_automate_lookup */
   } script;
 
   struct {                /* facts about the whole page */
@@ -2093,6 +2098,7 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
         ps->script.inscript_name = "style";
         ps->script.incss = 1;
       }
+      ps->script.css_lexer = ps->script.incss ? HTS_TRUE : HTS_FALSE;
       ps->script.inscript = 1;
       ps->script.inscript_state_pos = INSCRIPT_START;
       ps->tag.intag = 1; // as after a <script> tag
@@ -2575,6 +2581,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
         /* now inside JavaScript code */
         ps->script.inscript_name = "";
         ps->script.incss = at != NULL && at->kind == HTS_ATTR_STYLE;
+        ps->script.css_lexer = ps->script.incss ? HTS_TRUE : HTS_FALSE;
         ps->script.inscript = ps->script.inscript_tag = 1;
         ps->script.inscript_state_pos = INSCRIPT_START;
         if (opt->parsedebug) {
@@ -2672,6 +2679,13 @@ static HTS_ALWAYS_INLINE void detect_script(parse_state *const ps,
                                             httrackp *const opt,
                                             const htsblk *const r) {
   assertf(ps->script.inscript_name != NULL);
+  /* A <style> body holding <script> was never one, as in a <textarea>, so
+     lex what follows as javascript (#2716). */
+  if (*ps->html == '<' && ps->script.css_lexer &&
+      hts_starts_with_ci(ps->html + 1, "script") &&
+      hts_starts_with_ci(ps->script.inscript_name, "style")) {
+    ps->script.css_lexer = HTS_FALSE;
+  }
   if (*ps->html == '/' &&
       ((hts_starts_with_ci(ps->html, "/script") &&
         hts_starts_with_ci(ps->script.inscript_name, "script")) ||
@@ -3926,7 +3940,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       ps->sink.inscriptgen = &ps->script.inscriptgen;
       ps->lastsaved = ps->html;
 
-      const script_automate saut = {&ps->script.inscript, &ps->script.css_file,
+      const script_automate saut = {&ps->script.inscript, &ps->script.css_lexer,
                                     &ps->script.inscript_state_pos, &ps->html};
 
       /* Primary list or URLs */
@@ -3943,6 +3957,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         ps->script.incss =
             (compare_mime(opt, r->contenttype, str->url_file, "text/css") != 0);
         ps->script.css_file = ps->script.incss ? HTS_TRUE : HTS_FALSE;
+        ps->script.css_lexer = ps->script.css_file;
         ps->script.inscript_locked = 1; /* Don't exit js space upon </script> */
         if (opt->parsedebug) {
           sink_add(&ps->sink, "<@@ inscript @@>");
@@ -4213,6 +4228,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                 /* A javascript: URL is JavaScript, whatever an earlier
                    <style> left in incss. */
                 ps->script.incss = 0;
+                ps->script.css_lexer = HTS_FALSE;
                 ps->script.inscript_tag = ps->script.inscript = 1;
                 ps->script.inscript_state_pos = INSCRIPT_START;
                 /* the quote that ends it */

@@ -491,4 +491,24 @@ httrack "file://$sitebind/index.html" -O "$outbind" --quiet -r2 >"$outbind/.log"
 found "plain.gif" "$outbind"
 for f in 'item*' 'onload*' 'hero*'; do notfound "$f" "$outbind"; done
 
+# In a <style> body or a style= value, a quote after '/' opens a string (#2712).
+sitess2="$tmp/styleslash"
+mkdir -p "$sitess2"
+for f in st1 st2 st3 st4 sa1 sa2 stcmt; do gif "$sitess2/$f.gif"; done
+cat >"$sitess2/index.html" <<'EOF'
+<html><head>
+<style>.a{content:attr(x)/""}.b{background:url(st1.gif)}</style>
+<style>.e{content:a/\"}.f{background:url(st2.gif)}</style>
+<style>.i{content:a/"b"}/* url(stcmt.gif) */.j{background:url(st3.gif)}</style>
+<style>.g{x:a//"b"}.h{background:url(st4.gif)}</style>
+</head><body>
+<div style='content:attr(x)/"";background:url(sa1.gif)'>a</div>
+<div style="x:a/\';background:url(sa2.gif)">b</div>
+</body></html>
+EOF
+outss2="$tmp/styleslash-out"
+crawl "$sitess2/index.html" "$outss2"
+for f in st1 st2 st3 st4 sa1 sa2; do found "$f.gif" "$outss2"; done
+notfound "stcmt.gif" "$outss2"
+
 exit 0
