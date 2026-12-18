@@ -936,7 +936,8 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
           question = 0;         // ne pas poser de question:
           forbidden_url = 1;    // URL forbidden
           upper_refused = 0;
-          *why_out = HTS_REFUSAL_FILTER;
+          *why_out = hts_is_ban_rule(opt, mdepth) ? HTS_REFUSAL_HOST_BANNED
+                                                  : HTS_REFUSAL_FILTER;
           strlcpybuff(rule.p, mdepth, rule.size);
           hts_log_print(
               opt, LOG_DEBUG,

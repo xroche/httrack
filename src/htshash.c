@@ -339,6 +339,9 @@ void hash_init(httrackp *opt, hash_struct *hash, hts_boolean normalized) {
   hash->savename_probes = 0;
   hts_set_hash_handler(hash->savename_next, opt);
   coucal_set_name(hash->savename_next, "hash->savename_next");
+  hash->ban_rules = coucal_new(0);
+  hts_set_hash_handler(hash->ban_rules, opt);
+  coucal_set_name(hash->ban_rules, "hash->ban_rules");
 
   /* Case-insensitive comparison ; keys are direct char* filenames */
   coucal_value_set_key_handler(hash->sav,
@@ -384,6 +387,7 @@ void hash_free(hash_struct *hash) {
     coucal_delete(&hash->adrfil);
     coucal_delete(&hash->former_adrfil);
     coucal_delete(&hash->savename_next);
+    coucal_delete(&hash->ban_rules);
     freet(hash->strip_query);
     freet(hash->host_alias);
   }

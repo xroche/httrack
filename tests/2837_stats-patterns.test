@@ -43,7 +43,8 @@ head -c 3000 /dev/zero >"${root}/big.bin"
 } >"${root}/days.html"
 printf '<html>day</html>\n' >"${root}/calendar.html"
 # /hops/ redirects: r1 to r2 to final.html, pic.gif to real.gif, self.html to
-# itself. slow.html outlasts -T2, so -H1 bans the host with a1 to a3 queued.
+# itself. slow.html outlasts -T2, so -H1 bans the host after the type checks
+# of a1 to a3 got their 404 answers.
 mkdir -p "${root}/hops" "${root}/abortpurge"
 printf 'final' >"${root}/hops/final.html"
 printf 'GIF' >"${root}/hops/real.gif"
@@ -128,7 +129,7 @@ events z2 1 {'filter': 1}
 events z3 1 {'filter': 1}
 log zips 3" || fail_dump "unexpected patterns: ${got}" "${out}/hts-log.txt"
 
-# A redirect source counts as fetched, the type check's probe included.
+# A redirect source counts as fetched, pic.gif, probed as an image, included.
 out="${tmpdir}/hops"
 local_crawl --log "${tmpdir}/log3" --stats-patterns -O "$out" --quiet -c1 -r3 \
     "${BASEURL}/hops.html"
@@ -140,15 +141,31 @@ for f in r1 r2 pic\\.gif self\\.html; do
         fail_dump "redirect ${f} not fetched" "$log"
 done
 
-# A host banned for its timeouts leaves its queued links failed, not refused,
-# and its robots.txt uncounted.
+# A host banned for its timeouts leaves the links it already answered fetched,
+# as --manifest says, and its robots.txt uncounted.
 out="${tmpdir}/ban"
 local_crawl --log "${tmpdir}/log4" --stats-patterns -O "$out" --quiet -c1 -T2 \
     -R0 -H1 "${BASEURL}/abortpurge/ban.html" || true
 log="${out}/hts-log.txt"
 for f in a1 a2 a3; do
-    grep -Eq "/abortpurge/${f}\.html: 1 URL \([0-9]+%\), 0 fetched, 1 failed, 0 queued, 0 refused" "$log" ||
-        fail_dump "banned ${f} not failed" "$log"
+    grep -Eq "/abortpurge/${f}\.html: 1 URL \([0-9]+%\), 1 fetched, 0 failed, 0 queued, 0 refused" "$log" ||
+        fail_dump "answered ${f} not fetched" "$log"
 done
 ! grep -q 'robots\.txt:' "$log" || fail_dump "robots.txt counted" "$log"
+
+# A link to the banned host found after the ban is refused for the ban, in
+# both reports: the ban's rule is not one the user wrote.
+ip="127.0.0.1:${SRV_PORT}"
+printf '%s\n' "<a href=\"http://${ip}/abortpurge/slow.html\">s</a>" \
+    '<a href="p2.html">p</a>' >"${root}/two.html"
+printf '%s\n' "<a href=\"http://${ip}/abortpurge/a4.html\">a</a>" >"${root}/p2.html"
+out="${tmpdir}/late"
+local_crawl --log "${tmpdir}/log5" --stats-patterns --events -O "$out" --quiet \
+    -c1 -T2 -R0 -H1 "http://localhost:${SRV_PORT}/two.html" '+*' || true
+log="${out}/hts-log.txt"
+grep -Eq "/abortpurge/a4\.html: 1 URL \([0-9]+%\), 0 fetched, 0 failed, 0 queued, 1 refused \(host_banned 1\)" "$log" ||
+    fail_dump "late a4 not refused for the ban" "$log"
+grep -q "\"url\":\"http://${ip}/abortpurge/a4.html\",\"reason\":\"host_banned\"" \
+    "${out}/hts-events.jsonl" ||
+    fail_dump "late a4 event not host_banned" "${out}/hts-events.jsonl"
 echo "patterns OK"

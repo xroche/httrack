@@ -3798,9 +3798,9 @@ static hts_boolean back_answer_unsaved(const lien_back *back,
          !back->r.is_write && !end->wrote;
 }
 
-/* Write the --manifest line of slot `back`, whose disk state is final. A
-   transfer still running, or a page still in memory and so never saved, is
-   recorded as stopped. */
+/* Write the --manifest line and --stats-patterns count of slot `back`, whose
+   disk state is final. A transfer still running, or a page still in memory and
+   so never saved, is recorded as stopped. */
 static void back_manifest_slot(httrackp *opt, const lien_back *back,
                                const hts_fetch_end *slot_end,
                                hts_boolean cancelled) {
@@ -3850,7 +3850,7 @@ void back_finish_stopped(httrackp *opt, cache_back *cache, struct_back *sback,
   back_finalize(opt, cache, sback, i);
   if (!back->testmode && back_answer_unsaved(back, &sback->end[i]))
     (void) back_note_previous_copy(opt, back); /* none may stand */
-  if (opt->manifest)
+  if (opt->manifest || opt->stats_patterns)
     back_manifest_slot(opt, back, &sback->end[i], sback->cancelled[i]);
 }
 
@@ -3892,7 +3892,7 @@ int back_finish_leftovers(httrackp *opt, cache_back *cache,
           hts_changes_unfinished(opt, itemback->url_sav);
         else if (back_answer_unsaved(itemback, &spooled->end))
           (void) back_note_previous_copy(opt, itemback); /* none may stand */
-        if (opt->manifest)
+        if (opt->manifest || opt->stats_patterns)
           back_manifest_slot(opt, itemback, &spooled->end, spooled->cancelled);
         uncounted += back_uncount_leftover(opt, itemback);
         back_clear_entry(itemback);

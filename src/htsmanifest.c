@@ -501,7 +501,7 @@ void hts_manifest_hop(httrackp *opt, int parent, const char *adr,
   hts_manifest_entry e;
   manifest_strings BIGSTK str;
 
-  hts_patterns_answered(opt, adr, fil, r->statuscode);
+  hts_patterns_url_done(opt, adr, fil, r->statuscode);
   if (!line_start(opt, adr, fil, &m, &e, &str))
     return;
   e.status = r->statuscode;
@@ -617,8 +617,8 @@ void hts_manifest_record(httrackp *opt, int index, const htsblk *r,
   manifest_strings BIGSTK str;
   String line = STRING_EMPTY;
 
-  hts_patterns_fetched(opt, index, r->statuscode,
-                       cancelled || end->stop_reason != 0);
+  hts_patterns_link_done(opt, index, r->statuscode,
+                         cancelled || end->stop_reason != 0);
   if (!opt->manifest || index <= 0 || index >= opt->lien_tot)
     return;
   link = heap_at(opt, index);

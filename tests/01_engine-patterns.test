@@ -62,6 +62,11 @@ selftest_queue_lines 'URL patterns: 6 for 6 URLs, the largest first
     r9:ex.com/r r11:ex.com/r r2:ex.com/x.png f:ex.com/x.png r2:ex.com/x.png \
     q:ex.com/q r9:ex.com/big f:ex.com/big d15:ex.com/big q:ex.com/big \
     q:ex.com/t e:ex.com/t q:ex.com/t
+# Queued outranks refused, whichever comes first.
+selftest_queue_lines 'URL patterns: 2 for 2 URLs, the largest first
+  ex.com/qr: 1 URL (50%), 0 fetched, 0 failed, 1 queued, 0 refused, e.g. http://ex.com/qr
+  ex.com/rq: 1 URL (50%), 0 fetched, 0 failed, 1 queued, 0 refused, e.g. http://ex.com/rq' \
+    patterns 100 10 r9:ex.com/rq q:ex.com/rq q:ex.com/qr r9:ex.com/qr
 
 # bash 3.2 has no mapfile, so the URL lists below are read into arrays.
 seq_urls() { # seq_urls PREFIX FIRST LAST [SUFFIX]: one fetched URL per number

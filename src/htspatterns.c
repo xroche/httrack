@@ -255,21 +255,25 @@ static hts_boolean position_folded(hts_patterns *p, const char *key,
   return pos->nseen >= PATTERNS_FOLD;
 }
 
-/* Append `value`, or "*" when it looks variable or its position folded. The
-   position is the pattern hashed as `prefix`, then `tag`. */
-static void put_value(hts_patterns *p, String *out, uint64_t prefix,
-                      const char *tag, hts_span value, hts_boolean learn,
-                      String *key) {
+/* Append `value`, or "*" when it looks variable or its position folded.
+   `prefix_hash` hashes the pattern so far, and `tag` names the position under
+   it. */
+static void put_value(hts_patterns *p, String *out, uint64_t prefix_hash,
+                      const char *tag, hts_span value, hts_boolean learn) {
+  String key = STRING_EMPTY;
+  hts_boolean folded = HTS_TRUE;
+
   if (value.len == 0)
     return;
   if (!looks_variable(value)) {
-    hash_key(key, prefix, tag);
-    if (!position_folded(p, StringBuff(*key), value, learn)) {
-      StringCatSpan(out, value);
-      return;
-    }
+    hash_key(&key, prefix_hash, tag);
+    folded = position_folded(p, StringBuff(key), value, learn);
+    StringFree(key);
   }
-  StringAddchar(*out, '*');
+  if (folded)
+    StringAddchar(*out, '*');
+  else
+    StringCatSpan(out, value);
 }
 
 /* Hash into `*h` what `out` gained since `*hashed` bytes. */
@@ -283,11 +287,10 @@ static void hash_more(const String *out, size_t *hashed, uint64_t *h) {
    With `learn`, its values count toward folding their positions. */
 static void generalize(hts_patterns *p, hts_span host, hts_span path,
                        hts_boolean learn, String *out) {
-  String key = STRING_EMPTY;
   String tag = STRING_EMPTY;
   const size_t q = hts_span_find(path, '?');
   hts_span rest = hts_span_at(path.p, q);
-  uint64_t prefix = 0;
+  uint64_t prefix_hash = 0;
   size_t hashed = 0;
 
   StringClear(*out);
@@ -295,18 +298,18 @@ static void generalize(hts_patterns *p, hts_span host, hts_span path,
   for (;;) {
     const hts_span seg = hts_span_take_until(&rest, "/");
 
-    hash_more(out, &hashed, &prefix);
+    hash_more(out, &hashed, &prefix_hash);
     if (rest.len == 0) { /* the last segment keeps its extension */
       const hts_span ext = segment_ext(seg);
 
       StringCopy(tag, "f");
       StringCatSpan(&tag, ext);
-      put_value(p, out, prefix, StringBuff(tag),
-                hts_span_at(seg.p, seg.len - ext.len), learn, &key);
+      put_value(p, out, prefix_hash, StringBuff(tag),
+                hts_span_at(seg.p, seg.len - ext.len), learn);
       StringCatSpan(out, ext);
       break;
     }
-    put_value(p, out, prefix, "d", seg, learn, &key);
+    put_value(p, out, prefix_hash, "d", seg, learn);
     StringAddchar(*out, '/');
     rest = hts_span_skip(rest, 1);
   }
@@ -314,7 +317,7 @@ static void generalize(hts_patterns *p, hts_span host, hts_span path,
     hts_span query = hts_span_skip(path, q + 1);
     hts_boolean first = HTS_TRUE;
 
-    hash_more(out, &hashed, &prefix);
+    hash_more(out, &hashed, &prefix_hash);
     StringAddchar(*out, '?');
     while (query.len != 0 || first) {
       hts_span value = hts_span_take_until(&query, "&");
@@ -328,18 +331,19 @@ static void generalize(hts_patterns *p, hts_span host, hts_span path,
         StringAddchar(*out, '=');
         StringCopy(tag, "?");
         StringCatSpan(&tag, name);
-        put_value(p, out, prefix, StringBuff(tag), hts_span_skip(value, 1),
-                  learn, &key);
+        put_value(p, out, prefix_hash, StringBuff(tag), hts_span_skip(value, 1),
+                  learn);
       }
       query = hts_span_skip(query, 1);
     }
   }
-  StringFree(key);
   StringFree(tag);
 }
 
 /* A URL's record packs its slot + 1, or 0 when its pattern came past the
    pattern cap, then its kind in 3 bits, then its reason in 5 bits. */
+HTS_STATIC_ASSERT(HTS_REFUSAL_COUNT <= 32, patterns_reason_fits_5_bits);
+
 static intptr_t url_record(intptr_t slot, hts_pattern_kind kind,
                            hts_refusal why) {
   return ((slot + 1) << 8) | ((intptr_t) kind << 5) | (intptr_t) why;
@@ -401,14 +405,11 @@ void hts_patterns_add(hts_patterns *p, const char *adr, const char *fil,
 
   if (p == NULL)
     return;
-  if ((unsigned) why >= HTS_REFUSAL_COUNT)
-    why = HTS_REFUSAL_NONE;
   url_key(p, adr, fil, &key);
   if (coucal_read(p->urls, StringBuff(key), &record)) {
     const intptr_t slot = url_record_slot(record);
     const hts_pattern_kind was = url_record_kind(record);
 
-    /* the first reason of a kind stays */
     if (kind > was) {
       if (slot >= 0) {
         pattern_tally *const t = &TypedArrayAt(p->tallies, (size_t) slot);
@@ -647,13 +648,12 @@ static hts_refusal fetch_refusal(int status) {
   }
 }
 
-/* Is the link `index` one the report counts? The engine's own robots.txt is
-   not. */
+/* Is the link `index` one the report counts? A /robots.txt is not. */
 static hts_boolean link_counted(httrackp *opt, int index) {
   return strcmp(heap_at(opt, index)->fil, "/robots.txt") != 0;
 }
 
-void hts_patterns_answered(httrackp *opt, const char *adr, const char *fil,
+void hts_patterns_url_done(httrackp *opt, const char *adr, const char *fil,
                            int status) {
   const hts_refusal why = fetch_refusal(status);
 
@@ -664,10 +664,10 @@ void hts_patterns_answered(httrackp *opt, const char *adr, const char *fil,
                    why);
 }
 
-void hts_patterns_fetched(httrackp *opt, int index, int status,
-                          hts_boolean cut) {
+void hts_patterns_link_done(httrackp *opt, int index, int status,
+                            hts_boolean cut) {
   if (index > 0 && !cut && link_counted(opt, index))
-    hts_patterns_answered(opt, heap_at(opt, index)->adr,
+    hts_patterns_url_done(opt, heap_at(opt, index)->adr,
                           heap_at(opt, index)->fil, status);
 }
 

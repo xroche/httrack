@@ -74,6 +74,7 @@ typedef enum hts_refusal {
   HTS_REFUSAL_SIZE,         /* the file is over -m, or a size rule refused it */
   HTS_REFUSAL_ENVELOPE,     /* outside what --control commands may reach */
   HTS_REFUSAL_PRIVATE_ADDRESS, /* a private address, under --control */
+  HTS_REFUSAL_HOST_BANNED,     /* -H banned the host */
   HTS_REFUSAL_COUNT
 } hts_refusal;
 

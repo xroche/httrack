@@ -44,8 +44,8 @@ Please visit our Website: http://www.httrack.com
 extern "C" {
 #endif
 
-/* What happened to a counted URL. A URL counts once, as the furthest kind it
-   reached. */
+/* What happened to a counted URL. A URL counts once, as the last kind in this
+   list it reached. */
 typedef enum hts_pattern_kind {
   HTS_PATTERN_REFUSED = 0,  /* a link to it was refused, for a hts_refusal */
   HTS_PATTERN_QUEUED,       /* it was taken but not fetched by the end */
@@ -58,8 +58,8 @@ typedef enum hts_pattern_kind {
 typedef struct hts_patterns hts_patterns;
 
 /* Return a new, empty set that holds at most `max_patterns` patterns, or NULL
-   when memory runs out. Two URLs are one when `hash`, a link table that must
-   outlive the set, holds them as one. */
+   when memory runs out. `hash` is the link table, which decides when two URLs
+   are the same, and must outlive the set. */
 HTS_CHECK_RESULT hts_patterns *hts_patterns_new(size_t max_patterns,
                                                 hash_struct *hash);
 
@@ -67,8 +67,8 @@ HTS_CHECK_RESULT hts_patterns *hts_patterns_new(size_t max_patterns,
 void hts_patterns_free(hts_patterns **p);
 
 /* Count the URL `adr` `fil` (a stored address and path) as `kind`, with `why`
-   for a refusal. A URL seen again keeps the first reason of its kind. Running
-   out of memory loses some counts. */
+   for a refusal. A URL seen again moves only to a later kind, and keeps its
+   first reason within a kind. Running out of memory loses some counts. */
 void hts_patterns_add(hts_patterns *p, const char *adr, const char *fil,
                       hts_pattern_kind kind, hts_refusal why);
 
@@ -79,16 +79,16 @@ void hts_patterns_table(hts_patterns *p, size_t top, String *text);
 /* Append the JSON fields of that report to `fields`, each after a ','. */
 void hts_patterns_json(hts_patterns *p, size_t top, String *fields);
 
-/* Count the end of the fetch of link `index`, which ended with `status`. A
-   transfer `cut` short is left to the queued count. Does nothing without
-   --stats-patterns. Crawl thread only. */
-void hts_patterns_fetched(httrackp *opt, int index, int status,
-                          hts_boolean cut);
+/* Count link `index` as ended with `status`. A transfer `cut` short is left to
+   the queued count. Does nothing without --stats-patterns. Crawl thread only.
+ */
+void hts_patterns_link_done(httrackp *opt, int index, int status,
+                            hts_boolean cut);
 
-/* Count `adr` `fil` as answered with `status`, as a redirect is before the
-   link moves to its target. Does nothing without --stats-patterns. Crawl
-   thread only. */
-void hts_patterns_answered(httrackp *opt, const char *adr, const char *fil,
+/* Count `adr` `fil` as answered with `status`. A redirect hop calls this,
+   because its link then moves to the target. Does nothing without
+   --stats-patterns. Crawl thread only. */
+void hts_patterns_url_done(httrackp *opt, const char *adr, const char *fil,
                            int status);
 
 /* Count the refusal of `adr` `fil`. Does nothing without --stats-patterns.

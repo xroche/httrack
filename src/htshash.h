@@ -69,8 +69,8 @@ hts_boolean hash_url_equals_in(hash_struct *hash, const char *adra,
    It only feeds the hash, which also folds the host's case. */
 const char *hash_url_key(hash_struct *hash, const char *adr, const char *fil,
                          hts_buf dst);
-/* Return the hashes the link table files ADR/FIL under, so two spellings it
-   holds as one URL hash the same. DST is scratch for the key. */
+/* Return the hashes the link table files ADR/FIL under. Two spellings of one
+   URL get the same hash. DST is scratch for the key. */
 coucal_hashkeys hash_url_hashes(hash_struct *hash, const char *adr,
                                 const char *fil, hts_buf dst);
 HTS_CHECK_RESULT int hash_read(const hash_struct *hash, const char *nom1,

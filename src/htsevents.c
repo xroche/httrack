@@ -65,10 +65,10 @@ struct hts_events {
 };
 
 static const char *const refusal_names[HTS_REFUSAL_COUNT] = {
-    "none",       "not_html",     "depth",          "lower",    "upper",
-    "other_host", "other_domain", "other_tld",      "too_long", "filter",
-    "no_rule",    "robots",       "wizard",         "callback", "mime",
-    "size",       "envelope",     "private_address"};
+    "none",       "not_html",     "depth",           "lower",      "upper",
+    "other_host", "other_domain", "other_tld",       "too_long",   "filter",
+    "no_rule",    "robots",       "wizard",          "callback",   "mime",
+    "size",       "envelope",     "private_address", "host_banned"};
 
 const char *hts_refusal_name(hts_refusal why) {
   return (unsigned) why < HTS_REFUSAL_COUNT ? refusal_names[why] : "unknown";

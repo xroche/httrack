@@ -53,10 +53,12 @@ static hts_patterns *st_patterns_fill(hash_struct *hash, int argc,
     const char *const scheme = colon != NULL ? strstr(colon, "://") : NULL;
     const char *const slash =
         colon != NULL ? strchr(scheme != NULL ? scheme + 3 : colon, '/') : NULL;
+    const int why = atoi(argv[i] + 1);
     char adr[HTS_URLMAXSIZE];
     hts_pattern_kind kind;
 
-    if (slash == NULL || strchr("feqrd", argv[i][0]) == NULL) {
+    if (slash == NULL || strchr("feqrd", argv[i][0]) == NULL || why < 0 ||
+        why >= HTS_REFUSAL_COUNT) {
       fprintf(stderr, "patterns: bad item %s\n", argv[i]);
       hts_patterns_free(&p);
       return NULL;
@@ -70,7 +72,7 @@ static hts_patterns *st_patterns_fill(hash_struct *hash, int argc,
       hts_patterns_free(&p);
       return NULL;
     }
-    hts_patterns_add(p, adr, slash, kind, (hts_refusal) atoi(argv[i] + 1));
+    hts_patterns_add(p, adr, slash, kind, (hts_refusal) why);
   }
   return p;
 }
