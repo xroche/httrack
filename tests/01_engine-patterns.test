@@ -162,3 +162,9 @@ selftest_queue ',"patterns":2,"urls":5,"over_cap":1,"urls_full":false,"top":[{"p
     r9:ex.com/f.zip f:b.com/z
 
 selftest_run_queued
+
+# Reason 19, HTS_REFUSAL_COUNT, is past the last reason.
+rc=0
+got=$(httrack -O /dev/null -#test=patterns 100 1 r19:ex.com/x 2>&1) || rc=$?
+test "$rc" -ne 0 || fail "reason 19 accepted: ${got}"
+grep -q 'bad item r19:ex.com/x' <<<"$got" || fail "reason 19: ${got}"

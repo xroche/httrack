@@ -2814,7 +2814,6 @@ void host_ban(httrackp * opt, int ptr,
     htsbuff_cpy(&fb, "-");
     htsbuff_cat(&fb, host);
     htsbuff_cat(&fb, "/*"); // forbid host/*
-    /* it logs a drop */
     if (filters_insert(opt, *_FILTERS_PTR, rule) && opt->hash != NULL)
       coucal_write(opt->hash->ban_rules, rule, 1);
   }

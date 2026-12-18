@@ -43,13 +43,14 @@ head -c 3000 /dev/zero >"${root}/big.bin"
 } >"${root}/days.html"
 printf '<html>day</html>\n' >"${root}/calendar.html"
 # /hops/ redirects: r1 to r2 to final.html, pic.gif to real.gif, self.html to
-# itself. slow.html outlasts -T2, so -H1 bans the host after the type checks
-# of a1 to a3 got their 404 answers.
+# itself, and heavy is a 301 whose body passes -M20000. slow.html outlasts
+# -T2, so -H1 bans the host once a1 to a3 have their 404s.
 mkdir -p "${root}/hops" "${root}/abortpurge"
 printf 'final' >"${root}/hops/final.html"
 printf 'GIF' >"${root}/hops/real.gif"
 printf '%s\n' '<a href="/hops/r1">r</a><img src="/hops/pic.gif">' \
     '<a href="/hops/self.html">s</a>' >"${root}/hops.html"
+printf '<a href="heavy">heavy</a>\n' >"${root}/hops/heavy.html"
 {
     echo '<a href="slow.html">s</a>'
     printf '<a href="a%d.html">a</a>\n' 1 2 3
@@ -141,20 +142,35 @@ for f in r1 r2 pic\\.gif self\\.html; do
         fail_dump "redirect ${f} not fetched" "$log"
 done
 
-# A host banned for its timeouts leaves the links it already answered fetched,
-# as --manifest says, and its robots.txt uncounted.
-out="${tmpdir}/ban"
-local_crawl --log "${tmpdir}/log4" --stats-patterns -O "$out" --quiet -c1 -T2 \
-    -R0 -H1 "${BASEURL}/abortpurge/ban.html" || true
-log="${out}/hts-log.txt"
-for f in a1 a2 a3; do
-    grep -Eq "/abortpurge/${f}\.html: 1 URL \([0-9]+%\), 1 fetched, 0 failed, 0 queued, 0 refused" "$log" ||
-        fail_dump "answered ${f} not fetched" "$log"
-done
-! grep -q 'robots\.txt:' "$log" || fail_dump "robots.txt counted" "$log"
+# The -M stop holds heavy's answer in a slot no link owns, and it still counts.
+out="${tmpdir}/heavy"
+local_crawl --log "${tmpdir}/log6" --stats-patterns -O "$out" --quiet -M20000 \
+    "${BASEURL}/hops/heavy.html" || true
+grep -Eq "/hops/heavy: 1 URL \([0-9]+%\), 1 fetched, 0 failed" "${out}/hts-log.txt" ||
+    fail_dump "heavy not counted" "${out}/hts-log.txt"
 
-# A link to the banned host found after the ban is refused for the ban, in
-# both reports: the ban's rule is not one the user wrote.
+# A host banned for its timeouts leaves the links it already answered fetched,
+# as --manifest says, and fails those still waiting behind slow.html under
+# -%N1. Its robots.txt is uncounted.
+for n in 2 1; do
+    out="${tmpdir}/ban${n}"
+    local_crawl --log "${tmpdir}/log4-${n}" --stats-patterns --manifest -O "$out" \
+        --quiet -c1 -T2 -R0 -H1 "-%N${n}" "${BASEURL}/abortpurge/ban.html" || true
+    log="${out}/hts-log.txt"
+    want="1 fetched, 0 failed"
+    test "$n" -eq 2 || want="0 fetched, 1 failed"
+    for f in a1 a2 a3; do
+        grep -Eq "/abortpurge/${f}\.html: 1 URL \([0-9]+%\), ${want}, 0 queued, 0 refused" "$log" ||
+            fail_dump "-%N${n}: ${f} not ${want}" "$log"
+        test "$n" -eq 1 || grep -q "/abortpurge/${f}.html\",\"status\":404," \
+            "${out}/hts-manifest.jsonl" ||
+            fail_dump "${f} not 404 in the manifest" "${out}/hts-manifest.jsonl"
+    done
+    ! grep -q 'robots\.txt:' "$log" || fail_dump "robots.txt counted" "$log"
+done
+
+# A link to the banned host found after the ban is refused as host_banned, not
+# filter, in both reports.
 ip="127.0.0.1:${SRV_PORT}"
 printf '%s\n' "<a href=\"http://${ip}/abortpurge/slow.html\">s</a>" \
     '<a href="p2.html">p</a>' >"${root}/two.html"

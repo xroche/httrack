@@ -340,9 +340,10 @@ static void generalize(hts_patterns *p, hts_span host, hts_span path,
   StringFree(tag);
 }
 
+HTS_STATIC_ASSERT(HTS_REFUSAL_COUNT <= 32, patterns_reason_fits_5_bits);
+
 /* A URL's record packs its slot + 1, or 0 when its pattern came past the
    pattern cap, then its kind in 3 bits, then its reason in 5 bits. */
-HTS_STATIC_ASSERT(HTS_REFUSAL_COUNT <= 32, patterns_reason_fits_5_bits);
 
 static intptr_t url_record(intptr_t slot, hts_pattern_kind kind,
                            hts_refusal why) {

@@ -80,8 +80,8 @@ void hts_patterns_table(hts_patterns *p, size_t top, String *text);
 void hts_patterns_json(hts_patterns *p, size_t top, String *fields);
 
 /* Count link `index` as ended with `status`. A transfer `cut` short is left to
-   the queued count. Does nothing without --stats-patterns. Crawl thread only.
- */
+   the queued count. Does nothing without --stats-patterns. Crawl thread
+   only. */
 void hts_patterns_link_done(httrackp *opt, int index, int status,
                             hts_boolean cut);
 

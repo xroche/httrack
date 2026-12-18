@@ -117,8 +117,8 @@ hts_manifest_error_code(int status, int stop_reason, hts_boolean cancelled);
 void hts_manifest_redirected(httrackp *opt, int index);
 
 /* Append the line for adr/fil, a transfer with no link of its own, answered
-   as `r`, ended as `end` and found on the page referer_adr/referer_fil. Crawl
-   thread only. */
+   as `r`, ended as `end` and found on the page referer_adr/referer_fil. Count
+   it for --stats-patterns too unless `cancelled`. Crawl thread only. */
 void hts_manifest_orphan(httrackp *opt, const char *adr, const char *fil,
                          const char *referer_adr, const char *referer_fil,
                          const htsblk *r, const hts_fetch_end *end,

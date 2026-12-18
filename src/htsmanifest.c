@@ -698,6 +698,8 @@ void hts_manifest_orphan(httrackp *opt, const char *adr, const char *fil,
   hts_manifest_entry e;
   manifest_strings BIGSTK str;
 
+  if (!cancelled)
+    hts_patterns_url_done(opt, adr, fil, r->statuscode);
   if (!line_start(opt, adr, fil, &m, &e, &str))
     return;
   e.status = r->statuscode;
