@@ -161,7 +161,8 @@ for f in abortpurge/slow\\.html slowprobe/p1\\.bin; do
 done
 
 # Under -%N2 a host ban leaves a1 to a3 fetched, as --manifest shows. Under
-# -%N1 it fails them. Its robots.txt is not counted.
+# -%N1 it drops them unrequested, so they are refused and have no manifest
+# line. Its robots.txt is not counted.
 for n in 2 1; do
     out="${tmpdir}/ban${n}"
     local_crawl --log "${tmpdir}/log4-${n}" --stats-patterns --manifest -O "$out" \
@@ -170,17 +171,26 @@ for n in 2 1; do
     if test "$n" -eq 2; then
         want="1 fetched, 0 failed"
     else
-        want="0 fetched, 1 failed"
+        want="0 fetched, 0 failed"
     fi
     for f in a1 a2 a3; do
-        grep -Eq "/abortpurge/${f}\.html: 1 URL \([0-9]+%\), ${want}, 0 queued, 0 refused" "$log" ||
-            fail_dump "-%N${n}: ${f} not ${want}" "$log"
         if test "$n" -eq 2; then
+            grep -Eq "/abortpurge/${f}\.html: 1 URL \([0-9]+%\), ${want}, 0 queued, 0 refused" "$log" ||
+                fail_dump "-%N${n}: ${f} not ${want}" "$log"
             grep -q "/abortpurge/${f}.html\",\"status\":404," \
                 "${out}/hts-manifest.jsonl" ||
                 fail_dump "${f} not 404 in the manifest" "${out}/hts-manifest.jsonl"
+        else
+            grep -Eq "/abortpurge/${f}\.html: 1 URL \([0-9]+%\), ${want}, 0 queued, 1 refused \(host_banned 1\)" "$log" ||
+                fail_dump "-%N${n}: ${f} not refused for the ban" "$log"
+            ! grep -q "/abortpurge/${f}.html\"" "${out}/hts-manifest.jsonl" ||
+                fail_dump "${f} in the manifest" "${out}/hts-manifest.jsonl"
         fi
     done
+    # the timeout that banned the host was tried, so it keeps its line
+    grep -q '/abortpurge/slow.html","status":-2,' "${out}/hts-manifest.jsonl" ||
+        fail_dump "-%N${n}: slow.html not timed out in the manifest" \
+            "${out}/hts-manifest.jsonl"
     ! grep -q 'robots\.txt:' "$log" || fail_dump "robots.txt counted" "$log"
 done
 
