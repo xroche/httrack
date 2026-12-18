@@ -41,12 +41,14 @@ cat >"${tmpdir}/aroot/index.html" <<HTML
 HTML
 
 # The parser never leaves this <style>, so it reads the script below in CSS
-# state. The // must still hide its URL there.
+# state. It must still lex it as javascript: // and a regex holding a quote.
 cat >"${tmpdir}/aroot/stray.html" <<HTML
 <html><body><textarea><style></textarea>
 <script>
 // var hidden = "http://127.0.0.1:${bport}/webfont/strayhidden.webp";
 var seen = "http://127.0.0.1:${bport}/webfont/strayseen.webp";
+var esc = seen.replace(/"/g, "");
+var after = "http://127.0.0.1:${bport}/webfont/strayregex.webp";
 </script>
 </body></html>
 HTML
@@ -75,6 +77,9 @@ command grep -q "webfont asset strayseen.webp" "${out}/strayseen.webp" \
     fail "a javascript URL after an unclosed <style> was not mirrored"
 ! test -e "${out}/strayhidden.webp" ||
     fail "an unclosed <style> made a javascript // comment scannable"
+command grep -q "webfont asset strayregex.webp" "${out}/strayregex.webp" \
+    2>/dev/null ||
+    fail "a quote in a javascript regex after an unclosed <style> opened a string"
 
 sheet=$(ls "${out}"/css* 2>/dev/null) ||
     fail "the stylesheet itself was not mirrored"
