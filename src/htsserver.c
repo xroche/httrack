@@ -1516,23 +1516,7 @@ static T_SOC accept_client(T_SOC soc, int timeout) {
   }
 
   /* A stalled client must not wedge the single-threaded server */
-#ifdef _WIN32
-  {
-    DWORD tv = (DWORD) timeout * 1000;
-
-    (void) setsockopt(soc_c, SOL_SOCKET, SO_RCVTIMEO, (const char *) &tv,
-                      sizeof(tv));
-  }
-#else
-  {
-    struct timeval tv;
-
-    tv.tv_sec = timeout;
-    tv.tv_usec = 0;
-    (void) setsockopt(soc_c, SOL_SOCKET, SO_RCVTIMEO, (const void *) &tv,
-                      sizeof(tv));
-  }
-#endif
+  (void) hts_socket_set_rcvtimeo(soc_c, timeout);
 
   return soc_c;
 }

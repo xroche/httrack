@@ -1,0 +1,11 @@
+#!/bin/bash
+#
+# The capture proxy gives up on a silent browser, ends at once on an empty
+# half-closed connection, and fails rather than spins when accept() fails.
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+selftest_queue "catchurl stall self-test OK (6 cases, accept error reported)" catchurl-stall
+selftest_run_queued

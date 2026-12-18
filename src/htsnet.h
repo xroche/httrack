@@ -137,6 +137,24 @@ static HTS_INLINE HTS_UNUSED hts_boolean hts_socket_would_block(void) {
 #endif
 }
 
+/** Make each recv() on soc fail after seconds of silence rather than wait
+    forever. Did the option take? */
+static HTS_INLINE HTS_UNUSED hts_boolean hts_socket_set_rcvtimeo(T_SOC soc,
+                                                                 int seconds) {
+#ifdef _WIN32
+  const DWORD tv = (DWORD) seconds * 1000;
+#else
+  struct timeval tv;
+
+  tv.tv_sec = seconds;
+  tv.tv_usec = 0;
+#endif
+  return setsockopt(soc, SOL_SOCKET, SO_RCVTIMEO, (const char *) &tv,
+                    sizeof(tv)) == 0
+             ? HTS_TRUE
+             : HTS_FALSE;
+}
+
 /** Did the last connect on a non-blocking socket fail only because it is
     still in progress? POSIX says EINPROGRESS there, never EAGAIN. */
 static HTS_INLINE HTS_UNUSED hts_boolean hts_socket_connect_pending(void) {
