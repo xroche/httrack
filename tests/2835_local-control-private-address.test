@@ -42,9 +42,10 @@ done
 mv "${root}/p/bare.html" "${root}/p/bare"
 printf 'ftp\n' >"${root}/f.bin"
 
-# The private servers, at 127.0.0.2, which private.test resolves to.
+# The private servers, at 127.0.0.2, which private.test resolves to. The HTTP
+# port is held on 127.0.0.1 too, so multi.test's first address refuses.
 local_server_start --env LOCAL_SERVER_VERBOSE=1 --log "${tmpdir}/private.log" \
-    --root "$root" --bind 127.0.0.2
+    --root "$root" --bind 127.0.0.2 --hold 127.0.0.1
 pport=$SRV_PORT
 private="http://private.test:${pport}"
 ftp_server_start --root "$root" --bind 127.0.0.2 --log "$(nativepath "${tmpdir}/ftp.log")"
