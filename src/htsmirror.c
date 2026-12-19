@@ -71,6 +71,15 @@ Please visit our Website: http://www.httrack.com
 // arrays
 #include "htsarrays.h"
 
+/* Queue adr/fil again under the save name of link ptr, as a probe if ptr
+   is one. */
+static hts_boolean record_again(httrackp *opt, int ptr, const char *adr,
+                                const char *fil, const char *codebase) {
+  if (heap_at(opt, ptr)->testmode)
+    return hts_record_probe(opt, adr, fil);
+  return hts_record_link(opt, adr, fil, heap_sav(opt, ptr), "", "", codebase);
+}
+
 /* Copy src into dst, clipped, with the secrets of opt masked. */
 static void mask_into(httrackp *opt, hts_buf dst, const char *src) {
   (void) !hts_buf_cpy_clip(dst, src); /* a clipped value is still masked */
@@ -268,6 +277,10 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             } /* sinon traité normalement */
           }
 
+          /* a probe reports the redirect and stops there */
+          if (get_it == 1 && heap_at(opt, ptr)->testmode)
+            get_it = 0;
+
           if (get_it == 1) {
             // court-circuiter le reste du traitement
             // et reculer pour mieux sauter
@@ -293,10 +306,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                     hash_read(hash, savedmoved.save, NULL,
                               HASH_STRUCT_FILENAME) < 0) { // n'existe pas déja
                   // enregistrer lien avec SAV IDENTIQUE
-                  if (hts_record_link(opt, moved->adr, moved->fil,
-                                      heap_at(opt, ptr)->sav, "", "", NULL)) {
-                    // mode test?
-                    heap_top(opt)->testmode = heap_at(opt, ptr)->testmode;
+                  if (record_again(opt, ptr, moved->adr, moved->fil, NULL)) {
                     heap_top(opt)->link_import = 0; // mode normal
                     if (!set_prio_to)
                       heap_top(opt)->depth = heap_at(opt, ptr)->depth;
@@ -399,9 +409,8 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
         hts_log_print(opt, LOG_DEBUG, "Partial file reget (%s) for %s%s",
                       r->msg, adr_nologin(opt, heap_adr(opt, ptr)),
                       heap_fil(opt, ptr));
-        if (hts_record_link(opt, heap_at(opt, ptr)->adr, heap_at(opt, ptr)->fil,
-                            heap_at(opt, ptr)->sav, "", "", NULL)) {
-          heap_top(opt)->testmode = heap_at(opt, ptr)->testmode;
+        if (record_again(opt, ptr, heap_at(opt, ptr)->adr,
+                         heap_at(opt, ptr)->fil, NULL)) {
           heap_top(opt)->link_import = 0;
           heap_top(opt)->depth = heap_at(opt, ptr)->depth;
           heap_top(opt)->pass2 =
@@ -494,6 +503,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
         can_retry = r->retry_after >= 0;
         break;
       }
+      /* a probe is a check, so its first answer is its result */
+      if (heap_at(opt, ptr)->testmode)
+        can_retry = 0;
 
       /* Restarting a resume the server refused is not a retry of a failed
          transfer: free, but latched to one per link so an always-unusable
@@ -617,9 +629,8 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                 heap_at(opt, heap_at(opt, ptr)->precedent)->fil);
           }
           // re-request the file
-          if (hts_record_link(opt, heap_adr(opt, ptr), heap_fil(opt, ptr),
-                              heap_sav(opt, ptr), "", "", codebase)) {
-            heap_top(opt)->testmode = heap_at(opt, ptr)->testmode; // mode test?
+          if (record_again(opt, ptr, heap_adr(opt, ptr), heap_fil(opt, ptr),
+                           codebase)) {
             heap_top(opt)->link_import = 0; // pas mode import
             heap_top(opt)->depth = heap_at(opt, ptr)->depth;
             heap_top(opt)->pass2 =
@@ -1025,6 +1036,15 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
     hts_log_print(opt, LOG_DEBUG, "Link is now ready %s%s",
                   adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
     // We are ready
+    return HTS_NEXT_FILE_DONE;
+  }
+
+  /* Skip a probe of a URL the crawl queued since, or it is fetched twice. */
+  if (heap_at(opt, ptr)->testmode &&
+      hash_read(opt->hash, heap_adr(opt, ptr), heap_fil(opt, ptr),
+                HASH_STRUCT_ADR_PATH) >= 0) {
+    hts_log_print(opt, LOG_DEBUG, "No probe of %s%s, which the crawl fetches",
+                  adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
     return HTS_NEXT_FILE_DONE;
   }
   // si le fichier n'est pas en backing, le mettre..

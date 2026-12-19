@@ -3144,8 +3144,9 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
     hts_log_print(opt, LOG_WARNING, "Link is too long: %s", afs->save);
   }
 
+  /* -t: a refused link is still recorded, to be probed and never saved */
   if ((afs->af.adr[0] != '\0') && !link_role_is_base(lk->p_type) &&
-      (forbidden_url != 1)) { // if the file does not exist, add it to the list
+      (forbidden_url != 1 || just_test_it)) {
     /* A front end's hts_addurl() can fill the cap after the
        gate above. Skip to keep room for the records below. */
     if (hts_maxlinks_no_room(opt)) {
@@ -3167,7 +3168,11 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
 
       // already recorded? keep the larger of the two depths
       {
-        int i = hash_read(hash, afs->save, NULL, 0); // look up by save name
+        /* a probe has no save name and only meets other probes; the
+           dispatch skips one whose URL the crawl fetches anyway */
+        int i = just_test_it ? hash_read(hash, afs->af.adr, afs->af.fil,
+                                         HASH_STRUCT_PROBE)
+                             : hash_read(hash, afs->save, NULL, 0);
 
         if (i >= 0) {
           if ((opt->debug > 1) && (opt->log != NULL)) {
@@ -3201,15 +3206,13 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
         }
 
         // record the link
-        if (!hts_record_link(opt, afs->af.adr, afs->af.fil, afs->save,
-                             former->adr, former->fil, codebase)) {
+        if (just_test_it
+                ? !hts_record_probe(opt, afs->af.adr, afs->af.fil)
+                : !hts_record_link(opt, afs->af.adr, afs->af.fil, afs->save,
+                                   former->adr, former->fil, codebase)) {
           return HTS_FALSE;
         }
         heap_top(opt)->fetch = *link_fetch;
-        if (!just_test_it)
-          heap_top(opt)->testmode = 0; // not test mode
-        else
-          heap_top(opt)->testmode = 1; // test mode
         if ((meme_adresse) && (heap_at(opt, ptr)->premier != 0))
           heap_top(opt)->premier = heap_at(opt, ptr)->premier;
         else // else the new link starts its own chain
@@ -3799,6 +3802,11 @@ capture_link(parse_state *const ps, const parse_link *const lk,
               add_class_dots_to_patch, quote, noquote, *p_flush, sf_tag,
               sf_tagless_body, tag_attr_start);
 
+          /* a probe, too, waits for its host's robots.txt */
+          if (just_test_it &&
+              hts_robots_unread_forbids(opt, sback, cache, ptr, numero_passe,
+                                        afs.af.adr, afs.af.fil))
+            just_test_it = 0;
           if (!capture_record(opt, stre, hash, numero_passe, ptr, codebase, lk,
                               &afs, &former, link_fetch, forbidden_url,
                               just_test_it, set_prio_to, meme_adresse)) {
