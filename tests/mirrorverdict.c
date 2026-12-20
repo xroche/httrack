@@ -329,7 +329,7 @@ static hts_challenge_action on_challenge(t_hts_callbackarg *carg, httrackp *opt,
   if (!reload_asked && getenv("MIRRORVERDICT_RELOAD") != NULL &&
       strcmp(challenge->url, getenv("MIRRORVERDICT_RELOAD")) == 0)
     reload_url_paused = 1;
-  /* a second challenge keeps the first baseline; the hook runs paused */
+  /* the hook runs paused, so a flag keeps the first challenge's baseline */
   if (!baseline_taken) {
     baseline_taken = 1;
     srvlog_at_pause = srvlog_size();

@@ -4230,16 +4230,10 @@ char *hts_errmsg(httrackp * opt) {
 
 // mode pause transfer
 HTSEXT_API int hts_setpause(httrackp * opt, int p) {
-  /* atomic, and only 0 or 1, so back_wait_challenge() sees any write */
-  if (p >= 0) {
-    const int v = p != 0 ? 1 : 0;
-    int cur;
-
-    do {
-      cur = hts_load_acquire_int(&opt->state._hts_setpause);
-    } while (!hts_cas_int(&opt->state._hts_setpause, cur, v));
-  }
-  return hts_load_acquire_int(&opt->state._hts_setpause);
+  /* atomic, so back_wait_challenge() sees any write. Its mark reads as 1. */
+  if (p >= 0)
+    hts_store_release_int(&opt->state._hts_setpause, p != 0 ? 1 : 0);
+  return hts_load_acquire_int(&opt->state._hts_setpause) != 0 ? 1 : 0;
 }
 
 // ask for termination

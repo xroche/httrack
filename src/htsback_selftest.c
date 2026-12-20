@@ -2605,6 +2605,7 @@ static int st_challengepause(httrackp *opt, int argc, char **argv) {
       {1, -1, HTS_CHALLENGE_CONTINUE, 1},
       {1, 0, HTS_CHALLENGE_CONTINUE, 0},
       {1, -1, HTS_CHALLENGE_PAUSE, 1},
+      {1, 0, HTS_CHALLENGE_PAUSE, 0},
   };
 
   struct_back *sback = back_new(opt, 1);
@@ -2633,7 +2634,7 @@ static int st_challengepause(httrackp *opt, int argc, char **argv) {
     h.answer = cases[i].answer;
     h.seen = 0;
     (void) hts_setpause(opt, cases[i].before);
-    if (back_wait_challenge(opt, sback, 0, HTS_TRUE) != paused || h.seen == 0 ||
+    if (back_wait_challenge(opt, sback, 0, HTS_TRUE) != paused || h.seen != 1 ||
         hts_setpause(opt, -1) != cases[i].after) {
       fprintf(stderr, "challengepause: case %d: hook saw %d, pause now %d\n",
               (int) i, h.seen, hts_setpause(opt, -1));
@@ -2653,7 +2654,7 @@ static int __cdecl st_pausedreload_loop(t_hts_callbackarg *carg, httrackp *opt,
                                         hts_stat_struct *stats) {
   unsigned int *const done = (unsigned int *) CALLBACKARG_USERDEF(carg);
 
-  (void) !hts_reload_status(opt, done, NULL, 0); /* only the count matters */
+  (void) !hts_reload_status(opt, done, NULL, 0);
   return 1;
 }
 
@@ -2663,7 +2664,7 @@ static int st_pausedreload(httrackp *opt, int argc, char **argv) {
   struct_back *sback = NULL;
   hash_struct hash;
   cache_back cache;
-  unsigned int before = 0, done = 0;
+  unsigned int before = 0, queued = 0, done = 0;
   int err;
 
   (void) argc;
@@ -2678,6 +2679,8 @@ static int st_pausedreload(httrackp *opt, int argc, char **argv) {
   (void) hts_setpause(opt, 1);
   (void) !hts_reload_status(opt, &before, NULL, 0); /* only the count matters */
   err = hts_reload_bundles(opt) != HTS_LIVE_OK;
+  (void) !hts_reload_status(opt, &queued, NULL, 0);
+  err |= queued != before; /* queued, not applied yet */
   err |= !hts_loop_tick(sback, opt, -1, 0);
   err |= done != before + 1 || hts_setpause(opt, -1) == 0;
   if (err)
@@ -2688,6 +2691,97 @@ static int st_pausedreload(httrackp *opt, int argc, char **argv) {
   hts_live_login_free(opt);
   st_mirror_wiring_free(opt, &cache, &sback, &hash);
   return st_verdict("pausedreload", err);
+}
+
+/* -#test=reloadidentity <old> <new> <bare>: a slot added before a login
+   reload sends the UA and headers of the reloaded bundle, read from <new>,
+   and the global UA when the reloaded bundle, read from <bare>, has none. */
+static int st_reloadidentity(httrackp *opt, int argc, char **argv) {
+#ifndef _WIN32
+  static const struct {
+    const char *ua, *header;
+  } want[] = {{"User-Agent: New/2\r\n", "X-New: 1\r\n"},
+              {"User-Agent: Global/1\r\n", NULL}};
+
+  size_t k;
+  int err = 0;
+
+  assertf(argc == 3);
+  opt->log = NULL; /* a reload logs a notice */
+  opt->maxsoc = 2;
+  opt->timeout = 0;
+  opt->rateout = 0;
+  opt->state.stop = 0;
+  opt->state._hts_in_mirror = 1;
+  StringCopy(opt->user_agent, "Global/1");
+  for (k = 0; k < sizeof(want) / sizeof(want[0]); k++) {
+    char url[] = "http://www.example.com/#httrack-bundle=site";
+    char why[1024], head[8192];
+    struct_back *sback = back_new(opt, 2);
+    cache_back cache;
+    hash_struct hash;
+    htsblk live;
+    int sv[2], b;
+    ssize_t n;
+
+    assertf(sback != NULL);
+    hts_bundle_free(opt);
+    StringCopy(opt->bundle_dir, argv[0]);
+    assertf(hts_bundle_take(opt, url) == NULL);
+    assertf(hts_bundle_load_all(opt, NULL, HTS_BUF(why)));
+    memset(&cache, 0, sizeof(cache));
+    cache.hashtable = coucal_new(0);
+    hash_init(opt, &hash, opt->urlhack);
+    opt->hash = &hash;
+    assertf(socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
+    memset(&live, 0, sizeof(live));
+    live.soc = sv[0];
+    live.keep_alive = 1;
+    live.keep_alive_max = 10;
+    live.keep_alive_t = 1000;
+    back_slot_attach(sback, 0, STATUS_ALIVE, &live, "www.example.com", "/");
+    sback->lnk[0].ka_time_start = time_local();
+    sback->lnk[0].finalized = 1;
+    assertf(back_add(sback, opt, &cache, "www.example.com", "/a.html", "a.html",
+                     NULL, NULL, 0, HTS_FALSE, NULL) == 0);
+    b = back_index(opt, sback, "www.example.com", "/a.html", "a.html");
+    assertf(b >= 0);
+    ST_CHECK(err, strcmp(sback->lnk[b].r.req.user_agent, "Old/1") == 0);
+    sback->connect_fallback[b].addr_count = 0; /* no DNS for a socketpair */
+
+    StringCopy(opt->bundle_dir, argv[1 + k]);
+    ST_CHECK(err, hts_reload_bundles(opt) == HTS_LIVE_OK);
+    hts_live_login_apply(opt);
+    back_wait(sback, opt, &cache, 0);
+    ST_CHECK(err, sback->lnk[b].status == STATUS_WAIT_HEADERS);
+    n = recv(sv[1], head, sizeof(head) - 1, MSG_DONTWAIT);
+    head[n > 0 ? (size_t) n : 0] = '\0';
+    ST_CHECK(err, strstr(head, want[k].ua) != NULL);
+    ST_CHECK(err,
+             want[k].header == NULL || strstr(head, want[k].header) != NULL);
+    ST_CHECK(err, strstr(head, "Old") == NULL);
+    if (err)
+      fprintf(stderr, "reloadidentity: case %u sent:\n%s\n", (unsigned) k,
+              head);
+
+    back_delete(opt, &cache, sback, b);
+    close(sv[1]);
+    back_free(&sback);
+    hash_free(&hash);
+    opt->hash = NULL;
+    coucal_delete(&cache.hashtable);
+  }
+  opt->state._hts_in_mirror = 0;
+  hts_live_login_free(opt);
+  hts_bundle_free(opt);
+  StringCopy(opt->bundle_dir, "");
+  return st_verdict("reloadidentity", err);
+#else
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  return 77;
+#endif
 }
 
 /* A robots.txt is queued once per host, in its link's pass, under that link. */
@@ -4697,6 +4791,9 @@ const struct selftest_entry selftests_back[] = {
      st_challengepause},
     {"pausedreload", "", "a loop tick applies a reload queued while paused",
      st_pausedreload},
+    {"reloadidentity", "<old> <new> <bare>",
+     "a slot added before a login reload sends the reloaded UA and headers",
+     st_reloadidentity},
     {"robotsrecord", "",
      "a queued robots.txt takes its link's pass and referer, once per host",
      st_robotsrecord},

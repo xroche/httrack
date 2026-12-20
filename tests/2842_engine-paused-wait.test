@@ -1,7 +1,8 @@
 #!/bin/bash
 #
-# A resume made while the challenge hook runs is kept, and a login reload
-# queued during a pause applies in every wait the pause parks in.
+# A resume made while the challenge hook runs is kept, a login reload queued
+# during a pause applies in every wait the pause parks in, and a slot added
+# before the reload sends the reloaded identity.
 
 set -euo pipefail
 
@@ -10,4 +11,16 @@ set -euo pipefail
 
 selftest_queue "challengepause: OK" challengepause
 selftest_queue "pausedreload: OK" pausedreload
+if ! target_is_windows; then # the case sends into a socketpair
+    tmpdir=$(mktemp -d)
+    cleanup_push rm -rf "$tmpdir"
+    mkdir "$tmpdir/old" "$tmpdir/new" "$tmpdir/bare"
+    printf '%s\n' '# HTTrack bundle 1' 'ua Old/1' 'header X-Old: 1' \
+        >"$tmpdir/old/site.hts"
+    printf '%s\n' '# HTTrack bundle 1' 'ua New/2' 'header X-New: 1' \
+        >"$tmpdir/new/site.hts"
+    printf '%s\n' '# HTTrack bundle 1' >"$tmpdir/bare/site.hts"
+    selftest_queue "reloadidentity: OK" reloadidentity \
+        "$tmpdir/old/" "$tmpdir/new/" "$tmpdir/bare/"
+fi
 selftest_run_queued
