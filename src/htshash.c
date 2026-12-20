@@ -312,6 +312,7 @@ void hash_init(httrackp *opt, hash_struct *hash, hts_boolean normalized) {
   hash->sav = coucal_new(0);
   hash->adrfil = coucal_new(0);
   hash->former_adrfil = coucal_new(0);
+  hash->probes = coucal_new(0);
   /* urlhack sets all three, and each negative opts one out */
   hash->norm_host = normalized && !opt->no_www_dedup;
   hash->norm_slash = normalized && !opt->no_slash_dedup;
@@ -330,10 +331,12 @@ void hash_init(httrackp *opt, hash_struct *hash, hts_boolean normalized) {
   hts_set_hash_handler(hash->sav, opt);
   hts_set_hash_handler(hash->adrfil, opt);
   hts_set_hash_handler(hash->former_adrfil, opt);
+  hts_set_hash_handler(hash->probes, opt);
 
   coucal_set_name(hash->sav, "hash->sav");
   coucal_set_name(hash->adrfil, "hash->adrfil");
   coucal_set_name(hash->former_adrfil, "hash->former_adrfil");
+  coucal_set_name(hash->probes, "hash->probes");
   /* keys are plain strings, which coucal copies */
   hash->savename_next = coucal_new(0);
   hash->savename_probes = 0;
@@ -359,6 +362,8 @@ void hash_init(httrackp *opt, hash_struct *hash, hts_boolean normalized) {
                                 key_adrfil_hashes,
                                 key_adrfil_equals,
                                 hash);
+  coucal_value_set_key_handler(hash->probes, key_duphandler, key_freehandler,
+                               key_adrfil_hashes, key_adrfil_equals, hash);
   coucal_value_set_key_handler(hash->former_adrfil,
                                 key_duphandler,
                                 key_freehandler,
@@ -386,6 +391,7 @@ void hash_free(hash_struct *hash) {
     coucal_delete(&hash->sav);
     coucal_delete(&hash->adrfil);
     coucal_delete(&hash->former_adrfil);
+    coucal_delete(&hash->probes);
     coucal_delete(&hash->savename_next);
     coucal_delete(&hash->ban_rules);
     freet(hash->strip_query);
@@ -437,10 +443,12 @@ int hash_read(const hash_struct * hash, const char *nom1, const char *nom2,
     }
     break;
   case HASH_STRUCT_ADR_PATH:
+  case HASH_STRUCT_PROBE:
     memset(&lien, 0, sizeof(lien));
     lien.adr = key_duphandler(NULL, nom1);
     lien.fil = key_duphandler(NULL, nom2);
-    if (coucal_read(hash->adrfil, (char*) &lien, &intvalue)) {
+    if (coucal_read(type == HASH_STRUCT_PROBE ? hash->probes : hash->adrfil,
+                    (char *) &lien, &intvalue)) {
       return (int) intvalue;
     } else {
       return -1;
@@ -488,6 +496,10 @@ void hash_savename_next_set(hash_struct *hash, char kind, const char *name,
 
   savename_next_key(HTS_BUF(key), kind, name);
   coucal_write(hash->savename_next, key, (intptr_t) n);
+}
+
+void hash_write_probe(hash_struct *hash, size_t lpos) {
+  coucal_write(hash->probes, (*hash->liens)[lpos], lpos);
 }
 
 // record link lpos in this hash's tables

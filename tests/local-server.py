@@ -3488,6 +3488,13 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    # /NOBOTS/x moves to /nobots/x, which robots.txt forbids (2838).
+    def route_nobots_upper(self):
+        self.send_response(301)
+        self.send_header("Location", urlsplit(self.path).path.lower())
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     # A reason phrase that reads as the engine's own refusal (2835).
     def route_hops_spoof(self):
         self.send_html(
@@ -6109,6 +6116,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/xmlbase/"):
             self.route_xmlbase()
+            return True
+        if path.startswith("/NOBOTS/"):
+            self.route_nobots_upper()
             return True
         if path.startswith("/latency/"):
             self.route_latency()
