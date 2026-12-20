@@ -1,0 +1,13 @@
+#!/bin/bash
+#
+# A resume made while the challenge hook runs is kept, and a login reload
+# queued during a pause applies in every wait the pause parks in.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+selftest_queue "challengepause: OK" challengepause
+selftest_queue "pausedreload: OK" pausedreload
+selftest_run_queued

@@ -293,6 +293,7 @@ static int quiet_resumes = 0;
 static int paused_ticks = 0;
 static int resumed = 0;
 static long srvlog_at_pause = -1;
+static int baseline_taken = 0; /* srvlog_at_pause is this pause's */
 static int reloads_in_pause = 0;
 static int reload_url_paused = 0; /* the $MIRRORVERDICT_RELOAD URL paused */
 static int reload_asked = 0;
@@ -328,8 +329,11 @@ static hts_challenge_action on_challenge(t_hts_callbackarg *carg, httrackp *opt,
   if (!reload_asked && getenv("MIRRORVERDICT_RELOAD") != NULL &&
       strcmp(challenge->url, getenv("MIRRORVERDICT_RELOAD")) == 0)
     reload_url_paused = 1;
-  if (!hts_setpause(opt, -1)) /* a second challenge keeps the first baseline */
+  /* a second challenge keeps the first baseline; the hook runs paused */
+  if (!baseline_taken) {
+    baseline_taken = 1;
     srvlog_at_pause = srvlog_size();
+  }
   return HTS_CHALLENGE_PAUSE;
 }
 
@@ -368,6 +372,7 @@ static int resume_challenge(t_hts_callbackarg *carg, httrackp *opt,
     if (srvlog_at_pause >= 0 && srvlog_size() == srvlog_at_pause)
       quiet_resumes++;
     paused_ticks = 0;
+    baseline_taken = 0;
     reload_url_paused = 0;
     (void) hts_setpause(opt, 0);
   }

@@ -246,6 +246,13 @@ HTS_CHECK_RESULT hts_boolean back_is_bot_challenge(const htsblk *r);
 HTS_CHECK_RESULT hts_boolean back_location_is_login(hts_span location);
 /* Is location, resolved against adr and fil, the login page? See
    hts_challenge.hits_login. */
+/* Ask the challenge hook about slot i when its answer is a bot challenge or
+   a redirect. HTS_TRUE when the hook paused the crawl, which closes the slot
+   for a retry on resume. The crawl is paused while the hook runs, and a
+   hts_setpause() call made meanwhile, by the hook too, wins over its answer. */
+HTS_CHECK_RESULT hts_boolean back_wait_challenge(httrackp *opt,
+                                                 struct_back *sback, int i,
+                                                 hts_boolean bot);
 HTS_CHECK_RESULT hts_boolean back_location_hits_login(const char *login,
                                                       const char *adr,
                                                       const char *fil,

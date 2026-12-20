@@ -5561,16 +5561,18 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
   }
 }
 
-/* Ask the challenge hook about slot i when its answer is a bot challenge or
-   a redirect. HTS_TRUE when the hook paused the crawl, which closes the slot
-   for a retry on resume. */
-static hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
-                                       hts_boolean bot) {
+/* The pause value held while the challenge hook runs. hts_setpause() writes
+   only 0 or 1, so a mark still there means nobody touched the pause. */
+#define CHALLENGE_PAUSE_MARK 2
+
+hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
+                                hts_boolean bot) {
   lien_back *const back = &sback->lnk[i];
   const int code = back->r.statuscode;
   const char *const location = back->r.location != NULL ? back->r.location : "";
   char url[HTS_URLMAXSIZE * 2];
   hts_challenge challenge;
+  hts_boolean marked;
 
   if (!HAS_CALLBACK(opt, challenge) || (!bot && !HTTP_IS_REDIRECT(code)))
     return HTS_FALSE;
@@ -5585,10 +5587,15 @@ static hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
   hts_bundle_login(opt, back->url_adr, &challenge.bundle, &challenge.login);
   challenge.hits_login = back_location_hits_login(
       challenge.login, back->url_adr, back->url_fil, location);
-  if (RUN_CALLBACK1(opt, challenge, &challenge) != HTS_CHALLENGE_PAUSE)
+  /* paused before the hook, so a resume from inside it is kept */
+  marked = hts_cas_int(&opt->state._hts_setpause, 0, CHALLENGE_PAUSE_MARK);
+  if (RUN_CALLBACK1(opt, challenge, &challenge) != HTS_CHALLENGE_PAUSE) {
+    if (marked)
+      (void) hts_cas_int(&opt->state._hts_setpause, CHALLENGE_PAUSE_MARK, 0);
     return HTS_FALSE;
-  // pause before logging, to narrow the window where a resume is overwritten
-  (void) hts_setpause(opt, 1);
+  }
+  if (marked)
+    (void) hts_cas_int(&opt->state._hts_setpause, CHALLENGE_PAUSE_MARK, 1);
   hts_log_print(opt, LOG_NOTICE,
                 "Crawl paused on a %s at %s%s, which is fetched again on "
                 "resume",
