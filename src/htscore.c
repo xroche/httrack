@@ -3766,10 +3766,13 @@ int back_pluggable_sockets_strict(struct_back *sback, httrackp *opt) {
   return hts_connect_pace(opt, n, may_wait);
 }
 
-/* One engine-loop tick: apply queued cancels, refresh the transfer stats and
-   the hts_get_transfers() and hts_get_stats_copy() copies, and run the loop
-   callback for slot b (-1 = none). HTS_FALSE = the callback asked to abort. */
+/* One engine-loop tick: apply queued cancels and login reloads, refresh the
+   transfer stats and the hts_get_transfers() and hts_get_stats_copy() copies,
+   and run the loop callback for slot b (-1 = none). HTS_FALSE = the callback
+   asked to abort. No caller holds a pointer into the bundles or the jar. */
 hts_boolean hts_loop_tick(struct_back *sback, httrackp *opt, int b, int ptr) {
+  /* here, so a reload lands in every wait a pause can park in */
+  hts_live_login_apply(opt);
   /* here, so a command is read wherever a pause parks the crawl */
   hts_control_tick(opt, hts_max_int(0, opt->lien_tot - (ptr + 1)),
                    back_nsoc(sback));
@@ -3809,7 +3812,6 @@ hts_boolean hts_wait_available_socket(struct_back *sback, httrackp *opt,
       break;
     /* a paused crawl waits here, so --control and login reloads must apply */
     hts_control_apply(opt, sback, ptr, NULL, NULL);
-    hts_live_login_apply(opt);
     if (!hts_loop_tick(sback, opt, -1, ptr)) {
       opt->state._hts_in_html_parsing = prev;
       return HTS_FALSE;
@@ -4228,9 +4230,10 @@ char *hts_errmsg(httrackp * opt) {
 
 // mode pause transfer
 HTSEXT_API int hts_setpause(httrackp * opt, int p) {
+  /* Atomic, so back_wait_challenge() sees every write. Its mark reads 1. */
   if (p >= 0)
-    opt->state._hts_setpause = p;
-  return opt->state._hts_setpause;
+    hts_store_release_int(&opt->state._hts_setpause, p != 0 ? 1 : 0);
+  return hts_load_acquire_int(&opt->state._hts_setpause) != 0 ? 1 : 0;
 }
 
 // ask for termination

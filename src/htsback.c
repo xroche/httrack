@@ -426,6 +426,18 @@ void hts_slot_strings_take(httrackp *opt, hts_slot_strings *dst,
   hts_mutexrelease(&opt->state.lock);
 }
 
+/* Give slot p's request the UA, headers, referer and From of opt, or those of
+   the login bundle holding its host. */
+static void back_slot_identity(httrackp *opt, struct_back *sback, int p) {
+  htsrequest *const req = &sback->lnk[p].r.req;
+
+  hts_slot_strings_take(opt, &sback->strings[p], req);
+  req->referer = StringBuff(opt->referer);
+  req->from = StringBuff(opt->from);
+  req->headers = StringBuff(opt->headers);
+  hts_bundle_identity(opt, sback->lnk[p].url_adr, &sback->strings[p], req);
+}
+
 void hts_slot_strings_free(hts_slot_strings *s) {
   StringFree(s->user_agent);
   StringFree(s->accept);
@@ -3664,13 +3676,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
           back[p].r.req.proxy.name = StringBuff(opt->proxy.name);
         back[p].r.req.proxy.port = opt->proxy.port;
       }
-      // et user-agent
-      hts_slot_strings_take(opt, &sback->strings[p], &back[p].r.req);
-      back[p].r.req.referer = StringBuff(opt->referer);
-      back[p].r.req.from = StringBuff(opt->from);
-      back[p].r.req.headers = StringBuff(opt->headers);
-      /* a login bundle's site gets the bundle's UA and headers */
-      hts_bundle_identity(opt, adr, &sback->strings[p], &back[p].r.req);
+      back_slot_identity(opt, sback, p);
       // et http11
       back[p].r.req.http11 = back[p].http11;
       back[p].r.req.nocompression = opt->nocompression;
@@ -4560,6 +4566,8 @@ static void back_wait_connect(back_wait_state *w, httrackp *opt,
       }
       // envoyer header
       HTS_STAT.stat_nrequests++;
+      /* taken with the cookies, so a login reload never mixes two logins */
+      back_slot_identity(opt, sback, i);
       const int sent = http_sendhead(
           opt, opt->cookie, back[i].head_request == 1, back[i].send_too,
           back[i].url_adr, back[i].url_fil, back[i].referer_adr,
@@ -5561,16 +5569,17 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
   }
 }
 
-/* Ask the challenge hook about slot i when its answer is a bot challenge or
-   a redirect. HTS_TRUE when the hook paused the crawl, which closes the slot
-   for a retry on resume. */
-static hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
-                                       hts_boolean bot) {
+/* Pause value held while the hook runs. hts_setpause() never writes it. */
+#define CHALLENGE_PAUSE_MARK 2
+
+hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
+                                hts_boolean bot) {
   lien_back *const back = &sback->lnk[i];
   const int code = back->r.statuscode;
   const char *const location = back->r.location != NULL ? back->r.location : "";
   char url[HTS_URLMAXSIZE * 2];
   hts_challenge challenge;
+  hts_boolean marked;
 
   if (!HAS_CALLBACK(opt, challenge) || (!bot && !HTTP_IS_REDIRECT(code)))
     return HTS_FALSE;
@@ -5585,10 +5594,15 @@ static hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
   hts_bundle_login(opt, back->url_adr, &challenge.bundle, &challenge.login);
   challenge.hits_login = back_location_hits_login(
       challenge.login, back->url_adr, back->url_fil, location);
-  if (RUN_CALLBACK1(opt, challenge, &challenge) != HTS_CHALLENGE_PAUSE)
+  /* paused before the hook, so a resume from inside it is kept */
+  marked = hts_cas_int(&opt->state._hts_setpause, 0, CHALLENGE_PAUSE_MARK);
+  if (RUN_CALLBACK1(opt, challenge, &challenge) != HTS_CHALLENGE_PAUSE) {
+    if (marked)
+      (void) hts_cas_int(&opt->state._hts_setpause, CHALLENGE_PAUSE_MARK, 0);
     return HTS_FALSE;
-  // pause before logging, to narrow the window where a resume is overwritten
-  (void) hts_setpause(opt, 1);
+  }
+  if (marked)
+    (void) hts_cas_int(&opt->state._hts_setpause, CHALLENGE_PAUSE_MARK, 1);
   hts_log_print(opt, LOG_NOTICE,
                 "Crawl paused on a %s at %s%s, which is fetched again on "
                 "resume",

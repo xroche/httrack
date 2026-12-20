@@ -244,6 +244,11 @@ HTS_CHECK_RESULT hts_boolean back_is_bot_challenge(const htsblk *r);
    login_page_names, in any case and with any extension? A query or fragment
    never counts. */
 HTS_CHECK_RESULT hts_boolean back_location_is_login(hts_span location);
+/* Ask the challenge hook about slot i. HTS_TRUE when it answers PAUSE, which
+   closes the slot for a retry. A hts_setpause() made during the hook wins. */
+HTS_CHECK_RESULT hts_boolean back_wait_challenge(httrackp *opt,
+                                                 struct_back *sback, int i,
+                                                 hts_boolean bot);
 /* Is location, resolved against adr and fil, the login page? See
    hts_challenge.hits_login. */
 HTS_CHECK_RESULT hts_boolean back_location_hits_login(const char *login,

@@ -844,7 +844,7 @@ HTSEXT_API void hts_hide_secrets(httrackp *opt, char *s, size_t size);
 /** Get or set the pause flag. A second argument >= 0 sets it, where nonzero
     means paused, and a negative one only queries. A paused mirror sends no new
     request, lets running transfers finish, and still ends on a stop.
-    @return the flag as it now stands. */
+    @return the flag as it now stands, 0 or 1. */
 HTSEXT_API int hts_setpause(httrackp *opt, int);
 
 /** Ask the running mirror to stop. Safe to call from any thread, and every call
