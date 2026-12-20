@@ -1790,8 +1790,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 
         return;
       } else {                  // testmode
-        if (back[p].r.statuscode / 100 >=
-            3) { /* Store 3XX, 4XX, 5XX test response codes, but NOT 2XX */
+        if (back[p].r.statuscode / 100 >= 3) {  /* Store 3XX, 4XX, 5XX test response codes, but NOT 2XX */
           /* Cache */
           cache_mayadd(opt, cache, &back[p].r, back[p].url_adr, back[p].url_fil,
                        NULL);
@@ -5564,12 +5563,13 @@ static hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
       challenge.login, back->url_adr, back->url_fil, location);
   if (RUN_CALLBACK1(opt, challenge, &challenge) != HTS_CHALLENGE_PAUSE)
     return HTS_FALSE;
+  // pause at once, because a resume that lands before this line is lost
+  (void) hts_setpause(opt, 1);
   hts_log_print(opt, LOG_NOTICE,
                 "Crawl paused on a %s at %s%s, which is fetched again on "
                 "resume",
                 bot ? "bot challenge" : "redirect",
                 adr_nologin(opt, back->url_adr), back->url_fil);
-  (void) hts_setpause(opt, 1);
   hts_control_challenge(opt, url);
   back_slot_close_fail(opt, sback, i, STATUSCODE_CHALLENGE,
                        "Challenge, fetched again on resume");

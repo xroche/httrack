@@ -293,6 +293,9 @@ static int quiet_resumes = 0;
 static int paused_ticks = 0;
 static int resumed = 0;
 static long srvlog_at_pause = -1;
+static int reloads_in_pause = 0;
+static int reload_url_paused = 0; /* the $MIRRORVERDICT_RELOAD URL paused */
+static int reload_asked = 0;
 
 /* Bytes in the server log $MIRRORVERDICT_SRVLOG, or -1. */
 static long srvlog_size(void) {
@@ -321,6 +324,9 @@ static hts_challenge_action on_challenge(t_hts_callbackarg *carg, httrackp *opt,
   if (challenge->reason != HTS_CHALLENGE_BOT && !challenge->looks_like_login)
     return HTS_CHALLENGE_CONTINUE;
   challenge_paused++;
+  if (getenv("MIRRORVERDICT_RELOAD") != NULL &&
+      strcmp(challenge->url, getenv("MIRRORVERDICT_RELOAD")) == 0)
+    reload_url_paused = 1;
   if (!hts_setpause(opt, -1)) /* a second challenge keeps the first baseline */
     srvlog_at_pause = srvlog_size();
   return HTS_CHALLENGE_PAUSE;
@@ -341,6 +347,18 @@ static int resume_challenge(t_hts_callbackarg *carg, httrackp *opt,
   (void) lien_ntot;
   (void) stat_time;
   (void) stats;
+  /* a GUI's re-login: reload during the pause reload_url asked for */
+  if (reload_url_paused && hts_setpause(opt, -1)) {
+    unsigned int done = 0;
+
+    if (!reload_asked) {
+      reload_asked = 1;
+      if (hts_reload_bundles(opt) != HTS_LIVE_OK)
+        printf("reload: not queued\n");
+    } else if (hts_reload_status(opt, &done, NULL, 0) && done > 0) {
+      reloads_in_pause = (int) done;
+    }
+  }
   if (hts_setpause(opt, -1) && ++paused_ticks >= (resumed ? 3 : 30)) {
     resumed = 1;
     if (srvlog_at_pause >= 0 && srvlog_size() == srvlog_at_pause)
@@ -459,7 +477,8 @@ int main(int argc, char **argv) {
            after != NULL ? after->stat_transport_failures : -1);
   }
   if (strcmp(argv[1], "challenge") == 0)
-    printf("challenge-pauses: %d quiet: %d\n", challenge_paused, quiet_resumes);
+    printf("challenge-pauses: %d quiet: %d reloads-in-pause: %d\n",
+           challenge_paused, quiet_resumes, reloads_in_pause);
   if (strncmp(argv[1], "transport", 9) == 0) {
     /* The count is zeroed only when the next mirror starts, so it survives
        past hts_main2()'s return. */

@@ -87,7 +87,7 @@ if grep -q '^challenge-bundle:' <<<"$reply"; then
     fail "hook: a bundle was named with none loaded: $reply"
 fi
 # Each pause held every new request until the resume.
-grep -q '^challenge-pauses: 12 quiet: 12$' <<<"$reply" ||
+grep -q '^challenge-pauses: 12 quiet: 12 reloads-in-pause: 0$' <<<"$reply" ||
     fail_dump "hook: not 12 quiet pauses: $reply" "$tmpdir/srv.out"
 assert_saved page.html "PAGE CONTENT"
 assert_saved busy.html "BUSY CONTENT"
@@ -114,7 +114,7 @@ test "$(hits /page.html)" -eq 2 || fail_dump "page not fetched twice" "$tmpdir/s
 
 # -%N0 names each link before its fetch, so the requeue of the main loop runs.
 run_hook nodelay --retries=1 -%N0
-grep -q '^challenge-pauses: 12 quiet: 12$' <<<"$reply" || fail "-%N0: pauses: $reply"
+grep -q '^challenge-pauses: 12 quiet: 12 reloads-in-pause: 0$' <<<"$reply" || fail "-%N0: pauses: $reply"
 # The type probe asks again after a pause, so the image is still named .png.
 assert_png nodelay
 assert_saved page.html "PAGE CONTENT"
@@ -140,7 +140,12 @@ grep -qF "\"event\":\"paused\",\"cause\":\"challenge\",\"url\":\"${base}/page.ht
 mkdir "$tmpdir/bundled"
 printf '%s\n' '# HTTrack bundle 1' "login $base/account/login.php?next=1" \
     cookies >"$tmpdir/bundled/site.hts"
-start="$base/index.html#httrack-bundle=site" run_hook bundled --retries=1
+# A pause applies a bundle reload, as a re-login needs, also in the type
+# probe of img, which has no extension.
+start="$base/index.html#httrack-bundle=site" \
+    MIRRORVERDICT_RELOAD="$base/img" run_hook bundled --retries=1
+grep -q '^challenge-pauses: .* reloads-in-pause: 1$' <<<"$reply" ||
+    fail "bundled: the reload did not apply during the pause: $reply"
 login="$base/account/login.php"
 for line in "$base/members.html site $login hits" \
     "$base/signin.html site $login hits" "$base/old.html site $login -" \

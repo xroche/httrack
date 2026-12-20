@@ -67,6 +67,7 @@ agent=" paste "$dir/out" "$dir/paste.txt" url:https://ex.com/ "login:$2"
 written 'login https://ex.com:8443/signin' 'https://ex.com:8443/signin?code=1#a'
 written 'login http://ex.com/' 'http://ex.com'
 written 'login https://[::1]:8080/a' 'https://[::1]:8080/a?b'
+written 'login https://ex.com/@me/login' 'https://ex.com/@me/login'
 assert_selftest "refused: the login page is not an http or https URL" \
     paste "$dir/out" "$dir/paste.txt" url:https://ex.com/ login:javascript:x dry
 assert_selftest "refused: the login page holds a text direction control" \
