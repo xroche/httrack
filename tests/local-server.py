@@ -5384,7 +5384,20 @@ class Handler(SimpleHTTPRequestHandler):
                 b"<html><body>I love caf\xc3\xa9!</body></html>\n", "text/html"
             )
 
+    # A "//host:port" link, which must keep the page's scheme (#2726).
+    def route_protorel_index(self):
+        link = "//127.0.0.1:%d/protorel/a.html" % self.server.server_port
+        self.send_raw(
+            ('<html><body><a href="%s">a</a></body></html>' % link).encode(),
+            "text/html",
+        )
+
+    def route_protorel_a(self):
+        self.send_raw(b"<html><body>PROTOREL-TARGET</body></html>", "text/html")
+
     ROUTES = {
+        "/protorel/index.html": route_protorel_index,
+        "/protorel/a.html": route_protorel_a,
         "/nulhdr/index.html": route_nulhdr_index,
         "/nulhdr/clean.bin": route_nulhdr_file,
         "/nulhdr/in-list.bin": route_nulhdr_file,

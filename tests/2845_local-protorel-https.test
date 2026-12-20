@@ -1,0 +1,17 @@
+#!/bin/bash
+#
+# A "//host:port" link on an https page is fetched over https.
+
+set -e
+
+: "${top_srcdir:=..}"
+
+if test "$HTTPS_SUPPORT" == "no"; then
+    echo "no https support compiled, skipping"
+    exit 77
+fi
+
+bash "$top_srcdir/tests/local-crawl.sh" --tls --errors 0 --files 2 \
+    --found protorel/a.html \
+    --file-matches protorel/a.html PROTOREL-TARGET \
+    httrack 'BASEURL/protorel/index.html'

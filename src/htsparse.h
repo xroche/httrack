@@ -118,9 +118,10 @@ struct htsmoduleStructExtended {
 HTS_CHECK_RESULT int htsparse(htsmoduleStruct *str,
                               htsmoduleStructExtended *stre);
 
-/* Strip a default ":80" (any spelling) from an absolute link's authority, in
-   place. */
-void hts_strip_default_port(hts_buf link);
+/* Strip the scheme's default port from an absolute link's authority, in
+   place. A "//" link takes the scheme of origin_adr, the address it resolves
+   against, which may be NULL for http. */
+void hts_strip_default_port(hts_buf link, const char *origin_adr);
 
 /* Self-test hook: 's' through escape_url_parens (in place) or html_inline_safe
    into 'out'. Returns out.p. */

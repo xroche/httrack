@@ -119,13 +119,6 @@ url=https://app.ex.com/#httrack-bundle=ex.com
 agent=" paste "$dir" "$dir/paste.txt" url:https://app.ex.com/ name:../x \
     loginsize dry
 
-# A cURL paste without the flag writes no scope line.
-old 'url https://other.org/x' 'scope sso.ex.net'
-assert_selftest "$ok
-agent=" paste "$dir" "$dir/curl.txt"
-is ex.com '# HTTrack bundle 1' 'header Authorization: Bearer new' cookies \
-    ".ex.com${tab}TRUE${tab}/${tab}TRUE${tab}0${tab}a${tab}1"
-
 # The UA comes from the new login only, so an old one goes.
 old 'ua OldUA' 'url https://other.org/x'
 assert_selftest "$ok
@@ -147,24 +140,59 @@ assert_selftest "$ok
 agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
 is ex.com '# HTTrack bundle 1' "header $big" cookies "$(cookie SID new)"
 
-# No scope line can name a single-label host, so the url lines carry the scope.
+# No scope line can name a single-label host, so a merge would let the old url
+# lines carry the scope of the whole file. It writes the plain bundle instead.
+scope_note="note=replaced the old bundle, because its scope cannot be written as scope lines"
 old 'url http://intranet/a' 'url https://other.org/x'
 assert_selftest "$ok
-agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
-is ex.com '# HTTrack bundle 1' 'url http://intranet/a' \
-    'url https://other.org/x' cookies "$(cookie SID new)"
-assert_selftest "url http://intranet/a
-url https://other.org/x
-cookie .ex.com SID=new
-login intranet bundle=ex.com login=-
-login ex.com bundle=ex.com login=-" bundle "$dir" \
-    'https://ex.com/#httrack-bundle=ex.com' login:intranet login:ex.com
-printf '.localhost%sTRUE%s/%sFALSE%s0%sSID%snew\n' "$tab" "$tab" "$tab" \
-    "$tab" "$tab" "$tab" >"$tmpdir/local.txt"
-printf '%s\n' '# HTTrack bundle 1' 'url https://other.org/x' cookies \
-    >"$tmpdir/localhost.hts"
-assert_selftest "name=localhost cookies=1 hosts=localhost
-url=http://localhost/#httrack-bundle=localhost
-agent=" paste "$dir" "$dir/local.txt" url:http://localhost/ merge
-is localhost '# HTTrack bundle 1' 'url https://other.org/x' cookies \
-    "localhost${tab}FALSE${tab}/${tab}FALSE${tab}0${tab}SID${tab}new"
+agent=
+$scope_note" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
+is ex.com '# HTTrack bundle 1' cookies "$(cookie SID new)"
+printf '.intranet%sTRUE%s/%sFALSE%s0%sSID%snew\n' "$tab" "$tab" "$tab" \
+    "$tab" "$tab" "$tab" >"$tmpdir/intranet.txt"
+printf '%s\n' '# HTTrack bundle 1' 'header Authorization: Bearer S' \
+    'url https://other.org/x' 'scope sso.ex.net' cookies \
+    >"$tmpdir/intranet.hts"
+assert_selftest "name=intranet cookies=1 hosts=intranet
+url=http://intranet/#httrack-bundle=intranet
+agent=
+$scope_note" paste "$dir" "$dir/intranet.txt" url:http://intranet/ merge
+is intranet '# HTTrack bundle 1' cookies \
+    "intranet${tab}FALSE${tab}/${tab}FALSE${tab}0${tab}SID${tab}new"
+assert_selftest "cookie intranet SID=new
+login other.org bundle=- login=-
+login sso.ex.net bundle=- login=-" bundle "$dir" \
+    'http://intranet/#httrack-bundle=intranet' login:other.org login:sso.ex.net
+
+# A merge never keeps fewer cookies than the plain write. An old address scope
+# cannot be written, and a full scope has no room for the hosts.
+org=".ex.org${tab}TRUE${tab}/${tab}FALSE${tab}0${tab}B${tab}2"
+printf '%s\n' "$(cookie A 1)" "$org" >"$tmpdir/two.txt"
+two="name=ex.com cookies=2 hosts=ex.com,ex.org
+url=https://ex.com/#httrack-bundle=ex.com
+agent=
+dropped=0"
+plain=('# HTTrack bundle 1' 'scope ex.com' 'scope ex.org' cookies
+    "$(cookie A 1)" "$org")
+old 'url http://[::1]:81/b'
+assert_selftest "$two
+$scope_note" paste "$dir" "$dir/two.txt" url:https://ex.com/ hosts:ex.org merge
+is ex.com "${plain[@]}"
+urls=()
+for i in $(seq 255); do urls+=("url https://d$i.org/"); done
+old "${urls[@]}"
+assert_selftest "$two
+note=replaced the old bundle, because merging it would keep fewer cookies" \
+    paste "$dir" "$dir/two.txt" url:https://ex.com/ hosts:ex.org merge
+is ex.com "${plain[@]}"
+# Without the hosts the merge loses nothing the plain write keeps, so it
+# merges, and counts the old scope entry that did not fit.
+scopes=()
+for i in $(seq 256); do scopes+=("scope s$i.org"); done
+old "${scopes[@]}"
+assert_selftest "$ok
+agent=
+lost=1" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
+got=$(tr -d '\r' <"$tmpdir/ex.com.hts")
+test "$(grep -c '^scope ' <<<"$got")" = 256 || fail "not 256 scope lines"
+! grep -q '^scope s256\.org$' <<<"$got" || fail "s256.org kept"

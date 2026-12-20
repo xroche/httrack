@@ -469,6 +469,10 @@ static int st_paste(httrackp *opt, int argc, char **argv) {
            res->cookies, res->hosts, res->url, res->agent);
     if (hosts != NULL)
       printf("dropped=%d\n", res->dropped);
+    if (res->note[0] != '\0')
+      printf("note=%s\n", res->note);
+    if (res->lost != 0)
+      printf("lost=%d\n", res->lost);
   }
 done:
   for (i = 0; i < (int) nheaders; i++)

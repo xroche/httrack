@@ -1929,7 +1929,7 @@ static const char *paste_load_records(httrackp *opt, bundle *b,
 }
 
 /* Append scope lines for b's first keep entries and those covering jar,
-   unless every one is among the first own. */
+   unless all of them are among the first own entries. */
 static void paste_scope_text(const bundle *b, size_t own, size_t keep,
                              const t_cookie *jar, String *text) {
   char buffer[8192];
@@ -2175,7 +2175,7 @@ HTSEXT_API hts_boolean hts_bundle_from_paste_hosts(
 #define PASTE_FLAGS_OLD (HTS_PASTE_DRY_RUN | HTS_PASTE_KEEP_EMPTY)
 
 static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
-                               hts_paste_result *result);
+                               hts_paste_result *result, String *kept);
 
 /* Why line may not follow the header block headers in a written bundle, or
    NULL. */
@@ -2225,8 +2225,10 @@ static hts_boolean paste_merge_read(httrackp *opt, bundle *old,
   return HTS_TRUE;
 }
 
-/* Add to b's scope each entry of old's that a scope line gives back. */
-static void paste_merge_scope(bundle *b, const bundle *old) {
+/* Add to b's scope each entry of old's that a scope line gives back, and
+   return how many did not fit. */
+static int paste_merge_scope(bundle *b, const bundle *old) {
+  int lost = 0;
   size_t i;
 
   for (i = 0; i < TypedArraySize(old->scope); i++) {
@@ -2235,8 +2237,25 @@ static void paste_merge_scope(bundle *b, const bundle *old) {
 
     if (bundle_scope_entry(SCOPE_ENTRY_HOST(e), entry) == NULL &&
         strcmp(entry, e) == 0 && bundle_scope_add(b, e) != NULL)
-      return; // the scope is full
+      lost++;
   }
+  return lost;
+}
+
+/* Does jar hold each record line of kept? */
+static hts_boolean paste_jar_holds(const char *jar, const char *kept) {
+  hts_span rest = hts_span_of(kept), line;
+
+  while (hts_span_next_in(&rest, '\n', &line)) {
+    hts_span all = hts_span_of(jar), have;
+    hts_boolean found = HTS_FALSE;
+
+    while (!found && hts_span_next_in(&all, '\n', &have))
+      found = hts_span_eq(have, line);
+    if (!found)
+      return HTS_FALSE;
+  }
+  return HTS_TRUE;
 }
 
 /* Append to extra, and to text as header lines, each header line of old whose
@@ -2279,21 +2298,57 @@ HTSEXT_API hts_boolean hts_bundle_from_paste_hosts_checked(
                                 .hosts = hosts,
                                 .flags = flags};
 
-  return paste_write(&args, PASTE_FLAGS_OLD, result);
+  return paste_write(&args, PASTE_FLAGS_OLD, result, NULL);
 }
 
 /* See httrack-library.h. */
 HTSEXT_API hts_boolean hts_bundle_write(const hts_bundle_args *args,
                                         hts_paste_result *result) {
-  return paste_write(args, PASTE_FLAGS_OLD | HTS_PASTE_MERGE, result);
+  return paste_write(args, PASTE_FLAGS_OLD | HTS_PASTE_MERGE, result, NULL);
 }
 
-/* hts_bundle_write(), refusing a flag outside known. */
+/* Copy args into plain, without HTS_PASTE_MERGE and with extra flags. */
+static void paste_plain_args(const hts_bundle_args *args, unsigned int extra,
+                             hts_bundle_args *plain) {
+  const size_t n = args->size < sizeof(*plain) ? args->size : sizeof(*plain);
+
+  memset(plain, 0, sizeof(*plain));
+  memcpy(plain, args, n);
+  plain->size = n;
+  plain->flags = (args->flags & ~HTS_PASTE_MERGE) | extra;
+}
+
+/* Why the merged bundle keeping jar would lose a record the plain write of
+   args keeps, or NULL. */
+static const char *paste_merge_loss(const hts_bundle_args *args,
+                                    unsigned int known, const t_cookie *jar) {
+  hts_bundle_args plain;
+  hts_paste_result *res;
+  String kept = STRING_EMPTY;
+  const char *why = NULL;
+
+  res = calloct(1, sizeof(*res));
+  if (res == NULL)
+    return "replaced the old bundle, because memory ran out";
+  res->size = sizeof(*res);
+  paste_plain_args(args, HTS_PASTE_DRY_RUN, &plain);
+  if (paste_write(&plain, known, res, &kept) &&
+      !paste_jar_holds(jar->data, StringBuff(kept)))
+    why = "replaced the old bundle, because merging it would keep fewer "
+          "cookies";
+  StringFree(kept);
+  freet(res);
+  return why;
+}
+
+/* hts_bundle_write(), refusing a flag outside known. kept, when not NULL,
+   gets the records of the bundle. */
 static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
-                               hts_paste_result *result) {
+                               hts_paste_result *result, String *kept) {
   const char *paste, *folder, *agent, *url, *hosts, *given;
   unsigned int flags;
   hts_boolean dry_run, keep_empty, merged = HTS_FALSE;
+  const char *unmerged = NULL;
   String extra = STRING_EMPTY;
   String fresh = STRING_EMPTY;
   paste_curl c;
@@ -2312,7 +2367,7 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
   const char *why;
   text_src src;
   hts_boolean curl, ok = HTS_TRUE;
-  int count = 0, dropped = 0, line;
+  int count = 0, dropped = 0, lost = 0, line;
   size_t len, i, own = 0, keep = 0, size = 0, clear;
 
   memset(&c, 0, sizeof(c));
@@ -2507,7 +2562,7 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
     if (merged) { // its own scope, written beside the old file's
       (void) bundle_note_url(&b, base);
       own = TypedArraySize(b.scope);
-      paste_merge_scope(&b, &old);
+      lost = paste_merge_scope(&b, &old);
       keep = TypedArraySize(b.scope);
     }
   } else {
@@ -2519,7 +2574,7 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
     }
     own = TypedArraySize(b.scope);
     if (merged)
-      paste_merge_scope(&b, &old);
+      lost = paste_merge_scope(&b, &old);
     keep = TypedArraySize(b.scope);
     why = paste_load_records(opt, &b, &records, jar, hosts, &dropped, &line);
     if (why != NULL) {
@@ -2528,16 +2583,23 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
     }
   }
 
+  // no scope line names a single-label host, so the old url lines would carry
+  // the scope of the whole file
+  if (merged &&
+      (!paste_scope_round_trips(&b) || !paste_scope_round_trips(&old))) {
+    unmerged = "replaced the old bundle, because its scope cannot be written "
+               "as scope lines";
+    goto done; // the plain write, below
+  }
   StringCat(text, "# HTTrack bundle 1" LF);
   if (ua != NULL) {
     StringCat(text, "ua ");
     StringCat(text, ua);
     StringCat(text, LF);
   }
-  // an old login too long to copy whole is left out
-  if (login[0] == '\0' && merged && old.login != NULL &&
-      !hts_buf_try_cpy(HTS_BUF(login), old.login))
-    login[0] = '\0';
+  // bundle_parse() already bounds it to HTS_URLMAXSIZE
+  if (login[0] == '\0' && merged && old.login != NULL)
+    (void) hts_buf_cpy_clip(HTS_BUF(login), old.login);
   if (login[0] != '\0') {
     StringCat(text, "login ");
     StringCat(text, login);
@@ -2562,9 +2624,7 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
       StringCat(text, LF);
     }
   }
-  // no scope line names a single-label host, so the url lines carry the scope
-  if (!merged || (paste_scope_round_trips(&b) && paste_scope_round_trips(&old)))
-    paste_scope_text(&b, own, keep, jar, &text);
+  paste_scope_text(&b, own, keep, jar, &text);
   if (!keep_empty || jar->data[0] != '\0') {
     StringCat(text, "cookies" LF);
     cookie_records_text(jar, &text);
@@ -2579,6 +2639,13 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
     paste_fail(result, "%s", err);
     goto fail;
   }
+  if (merged) {
+    unmerged = paste_merge_loss(args, known, jar);
+    if (unmerged != NULL)
+      goto done; // the plain write, below
+  }
+  if (kept != NULL)
+    StringCopy(*kept, jar->data);
   paste_jar_summary(jar, &count, result->hosts);
   if (count == 0 && c.auth == NULL && !keep_empty) {
     paste_fail(result, "the paste holds no cookie for %s", name);
@@ -2604,6 +2671,8 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
   result->cookies = count;
   if (size >= PASTE_RESULT_MIN + sizeof(result->dropped))
     result->dropped = dropped;
+  if (size >= offsetof(hts_paste_result, lost) + sizeof(result->lost))
+    result->lost = lost;
 
   goto done;
 
@@ -2633,5 +2702,13 @@ done:
   StringFree(text);
   StringFree(extra);
   StringFree(fresh);
+  if (unmerged != NULL) {
+    hts_bundle_args plain;
+
+    paste_plain_args(args, 0, &plain);
+    ok = paste_write(&plain, known, result, kept);
+    if (ok && size >= offsetof(hts_paste_result, note) + sizeof(result->note))
+      strcpybuff(result->note, unmerged);
+  }
   return ok;
 }

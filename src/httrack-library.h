@@ -1317,6 +1317,12 @@ typedef struct hts_paste_result {
   /** the cookies of hosts that hts_bundle_from_paste_hosts left out, because
       the jar was full or a cookie was too long */
   int dropped;
+  /** HTS_PASTE_MERGE only: why the old file was replaced rather than merged,
+      or "". An engine without hts_has_feature("challenge-target") lacks it. */
+  char note[HTS_PASTE_ERROR_SIZE];
+  /** HTS_PASTE_MERGE only: the old file's scope entries left out because the
+      merged scope was full */
+  int lost;
 } hts_paste_result;
 
 /** Turn paste, a DevTools "Copy as cURL (bash)" text or a cookies.txt export,
@@ -1344,7 +1350,9 @@ HTSEXT_API hts_boolean hts_bundle_from_paste(const char *paste,
    returned none, rather than refuse it, and paste may then be NULL. Check
    result->cookies to tell a mistaken paste from an empty login. MERGE, for
    hts_bundle_write() only, keeps the old file's url, scope and login lines and
-   the header lines the new login does not replace. */
+   the header lines the new login does not replace. When the merged bundle
+   would keep fewer cookies than a plain write, or its scope cannot be written
+   as scope lines, it writes the plain bundle and says why in result->note. */
 #define HTS_PASTE_DRY_RUN 1u
 #define HTS_PASTE_KEEP_EMPTY 2u
 #define HTS_PASTE_MERGE 4u

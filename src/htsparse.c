@@ -1128,9 +1128,12 @@ char *hts_parse_sink_selftest(const hts_boolean enabled, const int inscript,
   return copy;
 }
 
-/* Default port for lien's scheme (case-insensitive), 80 if absent/unknown; so
-   schemeless and protocol-relative //host links default to 80 (known gap). */
-static int scheme_default_port(const char *lien) {
+/* Default port for lien's scheme (case-insensitive), 80 if absent/unknown. A
+   "//" link is https on an https origin_adr and http otherwise, as resolved. */
+static int scheme_default_port(const char *lien, const char *origin_adr) {
+  if (strncmp(lien, "//", 2) == 0)
+    return origin_adr != NULL && hts_starts_with_ci(origin_adr, "https:") ? 443
+                                                                          : 80;
   if (hts_starts_with_ci(lien, "https:"))
     return 443;
   if (hts_starts_with_ci(lien, "ftp:"))
@@ -1140,7 +1143,7 @@ static int scheme_default_port(const char *lien) {
 
 /* Strip the scheme's own default port (80 http, 443 https, 21 ftp) from lien's
    authority in place; :80 on https/ftp stays as a real port (#638, #614). */
-void hts_strip_default_port(hts_buf link) {
+void hts_strip_default_port(hts_buf link, const char *origin_adr) {
   char *const lien = link.p;
   char *a;
 
@@ -1162,8 +1165,8 @@ void hts_strip_default_port(hts_buf link) {
       b++;
     saved = *b;
     *b = '\0';
-    is_default =
-        hts_parse_url_port(a + 1, &port) && port == scheme_default_port(lien);
+    is_default = hts_parse_url_port(a + 1, &port) &&
+                 port == scheme_default_port(lien, origin_adr);
     *b = saved;
     if (is_default) { // default port, strip it
       char BIGSTK tempo[HTS_URLMAXSIZE * 2];
@@ -3573,8 +3576,9 @@ capture_link(parse_state *const ps, const parse_link *const lk,
           } while ((b != a) && (b));
         }
       }
-      // drop a default :80 port from the authority
-      hts_strip_default_port(HTS_BUF(lien));
+      // drop the scheme's default port from the authority
+      hts_strip_default_port(HTS_BUF(lien),
+                             heap_relative_adr(opt, ptr, from_parent));
       // vérifier que l'on ne doit pas ajouter de .class
       if (!*stre->error_) {
         if (lk->add_class) {
