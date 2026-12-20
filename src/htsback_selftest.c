@@ -792,6 +792,55 @@ static int st_loginhits(httrackp *opt, int argc, char **argv) {
 #undef HTTPS_HIT
 }
 
+/* back_challenge_target(): the page a browser opens, with no login. */
+static int st_challengetarget(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *adr, *fil, *location;
+    hts_boolean bot;
+    const char *target;
+  } cases[] = {
+      {NULL, NULL, "/elsewhere", HTS_TRUE, "https://login.example.com/x"},
+      {NULL, "/a/x?q", "", HTS_FALSE, "https://login.example.com/a/x?q"},
+      {NULL, NULL, "/account/login?next=/x#f", HTS_FALSE,
+       "https://login.example.com/account/login?next=/x"},
+      {NULL, "/account/x", "login", HTS_FALSE,
+       "https://login.example.com/account/login"},
+      {NULL, "/a/b", "../c", HTS_FALSE, "https://login.example.com/c"},
+      {NULL, NULL, "#top", HTS_FALSE, "https://login.example.com/x"},
+      {NULL, NULL, "https://sso.example.org/auth?a=1#f", HTS_FALSE,
+       "https://sso.example.org/auth?a=1"},
+      {NULL, NULL, "https://u:p@sso.example.org/a", HTS_FALSE,
+       "https://sso.example.org/a"},
+      {"u:p@a.example", NULL, "", HTS_FALSE, "http://a.example/x"},
+      {"https://u:p@a.example", NULL, "/y", HTS_TRUE, "https://a.example/x"},
+      {"u:p@a.example", NULL, "/y", HTS_FALSE, "http://a.example/y"},
+      {"a.example", NULL, "//b.example/p", HTS_FALSE, "http://b.example/p"},
+      {"a.example", NULL, "http://b.example", HTS_FALSE, "http://b.example/"},
+  };
+
+  size_t i;
+  int err = 0;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const char *const adr =
+        cases[i].adr != NULL ? cases[i].adr : "https://login.example.com";
+    const char *const fil = cases[i].fil != NULL ? cases[i].fil : "/x";
+    char out[HTS_URLMAXSIZE * 2];
+
+    back_challenge_target(adr, fil, cases[i].location, cases[i].bot,
+                          HTS_BUF(out));
+    if (strcmp(out, cases[i].target) != 0) {
+      fprintf(stderr, "challengetarget: case %d (%s from %s%s) gave %s\n",
+              (int) i, cases[i].location, adr, fil, out);
+      err = 1;
+    }
+  }
+  return st_verdict("challengetarget", err);
+}
+
 /* back_is_bot_challenge(): an error status with cf-mitigated, nothing else. */
 static int st_botchallenge(httrackp *opt, int argc, char **argv) {
   static const struct {
@@ -4632,6 +4681,9 @@ const struct selftest_entry selftests_back[] = {
     {"botchallenge", "",
      "a bot challenge is an error status with a cf-mitigated header",
      st_botchallenge},
+    {"challengetarget", "",
+     "the page a browser opens for a challenge, without a login",
+     st_challengetarget},
     {"dnsdrop", "", "a slot that ends while it resolves lets go of the job",
      st_dnsdrop},
     {"transfers", "",

@@ -376,6 +376,16 @@ typedef struct hts_challenge {
   /** Is location, resolved against url, on the login page? Only the host,
       in any case, and the exact path count. */
   hts_boolean hits_login;
+  /* Read the two fields below only when hts_has_feature("challenge-target"),
+     because an older engine's struct ends here. */
+  /** is the page a browser should open: location resolved against the URL
+      asked, without its fragment, or the URL asked for a bot challenge or an
+      empty location. It carries no user name or password. */
+  const char *target;
+  /** is the start URL that names the bundle, without "#httrack-bundle=" and
+      the name, to pass as hts_bundle_args.url on a re-login, or NULL when
+      bundle is NULL */
+  const char *bundle_url;
 } hts_challenge;
 
 /** Fires on a bot challenge and on every redirect, before the body is read.

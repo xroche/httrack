@@ -250,6 +250,10 @@ HTS_CHECK_RESULT hts_boolean back_location_hits_login(const char *login,
                                                       const char *adr,
                                                       const char *fil,
                                                       const char *location);
+/* Write into out the page a browser opens for the challenge of adr and fil.
+   See hts_challenge.target. */
+void back_challenge_target(const char *adr, const char *fil,
+                           const char *location, hts_boolean bot, hts_buf out);
 /* Commit a decoded body size onto r, refusing in memory what http_xfread1()
    refuses. A refusal drops the coded body and returns HTS_FALSE. */
 HTS_CHECK_RESULT hts_boolean back_set_decoded_size(htsblk *r, LLint size);

@@ -237,7 +237,7 @@ int main(void) {
                                    &res);
   printf("%d %s %d\n", ok, res.name, res.cookies);
   ok = hts_bundle_from_paste_flags(paste, NULL, NULL, NULL,
-                                   HTS_PASTE_DRY_RUN | 4u, &res);
+                                   HTS_PASTE_DRY_RUN | 8u, &res);
   printf("%d %s\n", ok, res.error);
   {
     const char *lines[] = {"Accept-Language: fr", "Host: x"};
@@ -295,7 +295,7 @@ refused
 1 1 b.example 7
 0 nothing was pasted 7
 1 example.co.uk 0
-0 unknown flags 0x5
+0 unknown flags 0x9
 1 example.co.uk 1
 0 header line 2: Host and Cookie are the engine's
 0 header line 2: a header line is missing
