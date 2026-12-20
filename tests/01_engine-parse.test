@@ -491,4 +491,31 @@ httrack "file://$sitebind/index.html" -O "$outbind" --quiet -r2 >"$outbind/.log"
 found "plain.gif" "$outbind"
 for f in 'item*' 'onload*' 'hero*'; do notfound "$f" "$outbind"; done
 
+# In a stylesheet, a quote after '/' opens a string (#2712).
+sitesq="$tmp/cssslashquote"
+mkdir -p "$sitesq"
+for f in sq1 sq2 sq3 sq4 sq5 cmt; do gif "$sitesq/$f.gif"; done
+cat >"$sitesq/style.css" <<'EOF'
+.a{content:attr(data-next)/""}.b{background:url(sq1.gif)}
+.c{content:"x"/'y'}.d{background:url(sq2.gif)}
+.e{content:a/\"}.f{background:url(sq3.gif)}
+.g{x:a//"b"}.h{background:url(sq4.gif)}
+.i{content:a/"b"}/* url(cmt.gif) */.j{background:url(sq5.gif)}
+EOF
+outsq="$tmp/cssslashquote-out"
+crawl "$sitesq/style.css" "$outsq"
+for f in sq1 sq2 sq3 sq4 sq5; do found "$f.gif" "$outsq"; done
+notfound "cmt.gif" "$outsq"
+
+# In <style>, '//' still opens a comment, unlike in a stylesheet.
+gif "$sitesq/scm.gif"
+gif "$sitesq/sok.gif"
+cat >"$sitesq/index.html" <<'EOF'
+<html><head><style>.x{} // url(scm.gif)
+.y{background:url(sok.gif)}</style></head></html>
+EOF
+crawl "$sitesq/index.html" "$outsq"
+found "sok.gif" "$outsq"
+notfound "scm.gif" "$outsq"
+
 exit 0
