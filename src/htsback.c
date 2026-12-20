@@ -1118,6 +1118,16 @@ hts_boolean back_location_hits_login(const char *login, const char *adr,
   char BIGSTK link[HTS_URLMAXSIZE * 2];
   hts_span lpath, tpath;
 
+  // the scheme does not count, and a build without TLS refuses https
+  if (login == NULL ||
+      !hts_buf_try_cpy(HTS_BUF(link), hts_starts_with_ci(login, "https://")
+                                          ? "http://"
+                                          : "") ||
+      !hts_buf_try_cat(HTS_BUF(link), hts_starts_with_ci(login, "https://")
+                                          ? login + 8
+                                          : login) ||
+      ident_url_absolute(link, &page) < 0)
+    return HTS_FALSE;
   // as the engine follows a redirect: without its fragment
   if (!hts_buf_try_cpy(HTS_BUF(link), location))
     return HTS_FALSE;
@@ -1129,8 +1139,7 @@ hts_boolean back_location_hits_login(const char *login, const char *adr,
   } else if (ident_url_relatif(link, adr, fil, &target) != 0) {
     return HTS_FALSE;
   }
-  return login != NULL && ident_url_absolute(login, &page) >= 0 &&
-         back_host_path(&page, lhost, &lpath) &&
+  return back_host_path(&page, lhost, &lpath) &&
          back_host_path(&target, thost, &tpath) && strcmp(lhost, thost) == 0 &&
          hts_span_eq(lpath, tpath);
 }

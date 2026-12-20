@@ -731,6 +731,7 @@ static int st_loginlocation(httrackp *opt, int argc, char **argv) {
 /* The asked page is https://login.example.com/x unless a case sets adr or fil.
  */
 static int st_loginhits(httrackp *opt, int argc, char **argv) {
+#define HTTPS_HIT (HTS_USEOPENSSL ? HTS_TRUE : HTS_FALSE)
   static const char login[] = "https://Login.Example.com/account/login";
 
   static const struct {
@@ -738,10 +739,13 @@ static int st_loginhits(httrackp *opt, int argc, char **argv) {
     hts_boolean hit;
   } cases[] = {
       {login, NULL, NULL, "/account/login?next=/x", HTS_TRUE},
+      {"http://login.example.com/account/login", NULL, NULL, "/account/login",
+       HTS_TRUE},
       {login, NULL, "/account/x", "login", HTS_TRUE},
       {login, NULL, NULL, "/x/../account/login", HTS_TRUE},
+      // a build without TLS cannot follow an https redirect
       {login, "http://login.example.com", NULL,
-       "https://LOGIN.example.com:8443/account/login#f", HTS_TRUE},
+       "https://LOGIN.example.com:8443/account/login#f", HTTPS_HIT},
       {login, "https://example.com", NULL, "/account/login", HTS_FALSE},
       {login, NULL, NULL, "https://login.example.com@evil.test/account/login",
        HTS_FALSE},
@@ -752,7 +756,7 @@ static int st_loginhits(httrackp *opt, int argc, char **argv) {
       {login, NULL, "/account/login", "", HTS_FALSE},
       {login, NULL, "/account/login", "#top", HTS_TRUE},
       {"https://login.example.com/", NULL, NULL, "https://login.example.com?a",
-       HTS_TRUE},
+       HTTPS_HIT},
       {"https://login.example.com/", NULL, NULL, "#top", HTS_FALSE},
       {"https://login.example.com/", NULL, NULL, "/a", HTS_FALSE},
       {login, NULL, NULL, "https://login.example.com.evil.test/account/login",
@@ -785,6 +789,7 @@ static int st_loginhits(httrackp *opt, int argc, char **argv) {
     }
   }
   return st_verdict("loginhits", err);
+#undef HTTPS_HIT
 }
 
 /* back_is_bot_challenge(): an error status with cf-mitigated, nothing else. */
