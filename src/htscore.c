@@ -4230,7 +4230,7 @@ char *hts_errmsg(httrackp * opt) {
 
 // mode pause transfer
 HTSEXT_API int hts_setpause(httrackp * opt, int p) {
-  /* atomic, so back_wait_challenge() sees any write. Its mark reads as 1. */
+  /* Atomic, so back_wait_challenge() sees every write. The hook's mark reads as 1. */
   if (p >= 0)
     hts_store_release_int(&opt->state._hts_setpause, p != 0 ? 1 : 0);
   return hts_load_acquire_int(&opt->state._hts_setpause) != 0 ? 1 : 0;
