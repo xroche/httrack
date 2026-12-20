@@ -244,6 +244,12 @@ HTS_CHECK_RESULT hts_boolean back_is_bot_challenge(const htsblk *r);
    login_page_names, in any case and with any extension? A query or fragment
    never counts. */
 HTS_CHECK_RESULT hts_boolean back_location_is_login(hts_span location);
+/* Is location, resolved against adr and fil, on the page login? See
+   hts_challenge.hits_login. */
+HTS_CHECK_RESULT hts_boolean back_location_hits_login(const char *login,
+                                                      const char *adr,
+                                                      const char *fil,
+                                                      const char *location);
 /* Commit a decoded body size onto r, refusing in memory what http_xfread1()
    refuses. A refusal drops the coded body and returns HTS_FALSE. */
 HTS_CHECK_RESULT hts_boolean back_set_decoded_size(htsblk *r, LLint size);

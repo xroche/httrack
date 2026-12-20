@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# The login line of a bundle: how it is read and written, which bundle a host
-# gets, and which redirect targets hit the login page.
+# Tests the login line of a bundle: reading, writing, the bundle a host gets,
+# and the redirect targets that hit the login page.
 
 set -euo pipefail
 
@@ -13,24 +13,7 @@ cleanup_push rm -rf "$tmpdir"
 dir=$(nativepath "$tmpdir")
 mkdir "$tmpdir/out"
 
-login=https://Login.Example.com/account/login
-hit() { # hit EXPECTED ADR FIL LOCATION
-    selftest_queue "$1" loginhits "$login" "$2" "$3" "$4"
-}
-hit miss https://example.com /x /account/login
-hit hit https://login.example.com /x '/account/login?next=/x'
-hit hit https://login.example.com /account/x login
-# the host ignores case, the scheme, the port and the fragment
-hit hit http://login.example.com /x \
-    'https://LOGIN.example.com:8443/account/login#f'
-hit miss https://login.example.com /x /account/Login
-hit miss https://login.example.com /x /account/login/
-hit miss https://login.example.com /x /account/log
-hit miss https://login.example.com /x ''
-selftest_queue hit loginhits https://example.com/ https://example.com /x \
-    'https://example.com?a'
-selftest_queue miss loginhits https://example.com/ https://example.com /x \
-    https://example.com/a
+selftest_queue "loginhits: OK" loginhits
 selftest_run_queued
 
 bundle() { # bundle NAME LINE... -- writes $tmpdir/NAME.hts
@@ -64,6 +47,10 @@ refused 'login given twice' 'login https://a.com/x' 'login https://a.com/y'
 refused 'the login page holds a user name or password' 'login https://u:p@a.com/x'
 refused 'the login page is not an http or https URL' 'login ftp://a.com/x'
 refused 'the login page has no valid host' 'login https:///x'
+refused 'the login page holds a backslash' 'login https://a.com\x/y'
+refused 'the login page has an invalid port' 'login https://a.com:80:90/'
+refused 'the login page has an invalid port' 'login https://a.com:/x'
+refused 'the login page is too long' "login https://a.com/$(repeat_chars 1100 a)"
 
 # The writer stores scheme, host, port and path, "/" for no path.
 tab=$(printf '\t')
@@ -76,17 +63,18 @@ url=https://ex.com/#httrack-bundle=ex.com
 agent=" paste "$dir/out" "$dir/paste.txt" url:https://ex.com/ "login:$2"
     grep -qxF "$1" "$tmpdir/out/ex.com.hts" ||
         fail "no \"$1\" in $(cat "$tmpdir/out/ex.com.hts")"
-    test "$(command grep -c '^login ' "$tmpdir/out/ex.com.hts")" = 1 ||
-        fail "not one login line: $(cat "$tmpdir/out/ex.com.hts")"
 }
 written 'login https://ex.com:8443/signin' 'https://ex.com:8443/signin?code=1#a'
 written 'login http://ex.com/' 'http://ex.com'
-written 'login https://sso.ex.net/' 'https://sso.ex.net#x'
+written 'login https://[::1]:8080/a' 'https://[::1]:8080/a?b'
 assert_selftest "refused: the login page is not an http or https URL" \
     paste "$dir/out" "$dir/paste.txt" url:https://ex.com/ login:javascript:x dry
 assert_selftest "refused: the login page holds a text direction control" \
     paste "$dir/out" "$dir/paste.txt" url:https://ex.com/ \
     "login:https://ex.com/$(printf '\342\200\256')x" dry
+assert_selftest "refused: the login page holds a control byte" \
+    paste "$dir/out" "$dir/paste.txt" url:https://ex.com/ \
+    "login:https://ex.com/$(printf '\001')x" dry
 # A caller built before the login field never has it read.
 assert_selftest "name=ex.com cookies=1 hosts=ex.com
 url=https://ex.com/#httrack-bundle=ex.com

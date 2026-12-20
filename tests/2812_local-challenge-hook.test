@@ -55,13 +55,14 @@ grep -q "CHALLENGE BODY" "$tmpdir/plain/127.0.0.1_$port/page.html" ||
 cache_has "$tmpdir/plain" "CHALLENGE BODY" || fail "no hook: the cache probe is blind"
 test "$(hits /page.html)" -eq 1 || fail_dump "no hook: page retried" "$tmpdir/srv.out"
 
-# run_hook NAME [option...] sets $reply and $mirror.
+# run_hook NAME [option...] sets $reply and $mirror. $start overrides the URL.
 run_hook() {
     local name=$1
     shift
     : >"$tmpdir/srv.out"
     reply=$(MIRRORVERDICT_SRVLOG=$(nativepath "$tmpdir/srv.out") \
-        run_with_timeout 120 "$MIRRORVERDICT_BIN" challenge "$base/index.html" \
+        run_with_timeout 120 "$MIRRORVERDICT_BIN" challenge \
+        "${start:-$base/index.html}" \
         "$(nativepath "$tmpdir/$name")" "$@" 2>"$tmpdir/err") ||
         fail "$name: mirrorverdict failed: $reply $(cat "$tmpdir/err")"
     grep -q '^rc: 0$' <<<"$reply" || fail "$name: the mirror did not return 0: $reply"
@@ -139,17 +140,11 @@ grep -qF "\"event\":\"paused\",\"cause\":\"challenge\",\"url\":\"${base}/page.ht
 mkdir "$tmpdir/bundled"
 printf '%s\n' '# HTTrack bundle 1' "login $base/account/login.php?next=1" \
     cookies >"$tmpdir/bundled/site.hts"
-: >"$tmpdir/srv.out"
-reply=$(MIRRORVERDICT_SRVLOG=$(nativepath "$tmpdir/srv.out") \
-    run_with_timeout 120 "$MIRRORVERDICT_BIN" challenge \
-    "$base/index.html#httrack-bundle=site" "$(nativepath "$tmpdir/bundled")" \
-    --retries=1 2>"$tmpdir/err") ||
-    fail "bundled: mirrorverdict failed: $reply $(cat "$tmpdir/err")"
-grep -q '^rc: 0$' <<<"$reply" || fail "bundled: the mirror did not return 0: $reply"
+start="$base/index.html#httrack-bundle=site" run_hook bundled --retries=1
 login="$base/account/login.php"
 for line in "$base/members.html site $login hits" \
     "$base/signin.html site $login hits" "$base/old.html site $login -" \
-    "$base/page.html site $login -"; do
+    "$base/page.html site $login -"; do # page.html is a bot challenge
     grep -qxF "challenge-bundle: $line" <<<"$reply" ||
         fail "bundled: no \"$line\": $reply"
 done

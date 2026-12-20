@@ -35,7 +35,6 @@ Please visit our Website: http://www.httrack.com
 #include "htscore.h"
 #include "htscmdline.h"
 #include "htslib.h"
-#include "htstools.h"
 #include "htslines.h"
 #include "htspsl.h"
 #include "htsio.h"
@@ -428,28 +427,37 @@ static hts_boolean bundle_scope_line(bundle *b, const char *value, int lineno,
   return HTS_TRUE;
 }
 
-/* Copy into dst the scheme, authority and path of the login page url, a
-   missing path as "/". NULL, or why it cannot be a login line. */
+/* Copy into dst the scheme, authority and path of the login page url, with
+   "/" for no path. Returns NULL, or why url cannot be a login line. */
 static const char *bundle_login_url(const char *url, hts_buf dst) {
   char host[COOKIE_MAX_DOMAIN];
-  const char *const auth = strstr(url, "://");
-  size_t alen, plen;
+  hts_span rest, auth, port;
+  size_t i;
 
   if (!hts_starts_with_ci(url, "http://") &&
       !hts_starts_with_ci(url, "https://"))
     return "the login page is not an http or https URL";
   if (hts_bundle_has_control(hts_span_of(url)))
     return "the login page holds a control byte";
-  alen = strcspn(auth + 3, "/?#\\");
-  // the query can hold a secret, and the match ignores it
-  plen = strcspn(auth + 3 + alen, "?#");
-  if (memchr(auth + 3, '@', alen) != NULL)
+  if (strchr(url, '\\') != NULL)
+    return "the login page holds a backslash";
+  rest = hts_span_of(strstr(url, "://") + 3);
+  auth = hts_span_take_until(&rest, "/?#");
+  if (hts_span_find(auth, '@') < auth.len)
     return "the login page holds a user name or password";
+  port = hts_span_skip(
+      auth, hts_span_first(auth) == '[' ? hts_span_find(auth, ']') : 0);
+  port = hts_span_skip(port, hts_span_find(port, ':'));
+  for (i = 1; i < port.len && hts_isdigit((unsigned char) port.p[i]); i++)
+    ;
+  if (port.len != 0 && (i != port.len || port.len < 2 || port.len > 6))
+    return "the login page has an invalid port";
   if (!cookie_url_host(url, HTS_BUF(host)))
     return "the login page has no valid host";
+  // the query can hold a secret
   if (!hts_buf_put_span(
-          dst, hts_span_at(url, (size_t) (auth + 3 - url) + alen + plen)) ||
-      (plen == 0 && !hts_buf_try_cat(dst, "/")))
+          dst, hts_span_between(url, rest.p + hts_span_find_any(rest, "?#"))) ||
+      (hts_span_find_any(rest, "?#") == 0 && !hts_buf_try_cat(dst, "/")))
     return "the login page is too long";
   return NULL;
 }
@@ -904,71 +912,45 @@ const char *hts_bundle_url(httrackp *opt, size_t i) {
   return NULL;
 }
 
+/* The first bundle whose scope holds adr's host, or NULL. */
+static const bundle *bundle_of_host(httrackp *opt, const char *adr) {
+  const hts_bundle_state *const st = (hts_bundle_state *) opt->bundle_state;
+  char host[COOKIE_MAX_DOMAIN];
+  size_t i;
+
+  if (st == NULL || !cookie_host(adr, HTS_SIZED(host)))
+    return NULL;
+  for (i = 0; i < TypedArraySize(st->items); i++) {
+    if (bundle_in_scope(&TypedArrayNth(st->items, i), host))
+      return &TypedArrayNth(st->items, i);
+  }
+  return NULL;
+}
+
 void hts_bundle_identity(httrackp *opt, const char *adr,
                          struct hts_slot_strings *slot, htsrequest *req) {
-  const hts_bundle_state *const st = (hts_bundle_state *) opt->bundle_state;
-  char host[COOKIE_MAX_DOMAIN];
-  size_t i;
+  const bundle *const b = bundle_of_host(opt, adr);
 
-  if (st == NULL || !cookie_host(adr, HTS_SIZED(host)))
+  if (b == NULL)
     return;
-  for (i = 0; i < TypedArraySize(st->items); i++) {
-    const bundle *const b = &TypedArrayNth(st->items, i);
-
-    if (bundle_in_scope(b, host)) {
-      if (b->ua != NULL) {
-        StringCopy(slot->user_agent, b->ua);
-        req->user_agent = StringBuff(slot->user_agent);
-        req->user_agent_send = HTS_TRUE;
-      }
-      if (StringNotEmpty(b->headers) &&
-          (!b->https_only || hts_starts_with_ci(adr, "https://"))) {
-        StringCopyS(slot->headers, b->headers);
-        req->headers = StringBuff(slot->headers);
-      }
-      return;
-    }
+  if (b->ua != NULL) {
+    StringCopy(slot->user_agent, b->ua);
+    req->user_agent = StringBuff(slot->user_agent);
+    req->user_agent_send = HTS_TRUE;
+  }
+  if (StringNotEmpty(b->headers) &&
+      (!b->https_only || hts_starts_with_ci(adr, "https://"))) {
+    StringCopyS(slot->headers, b->headers);
+    req->headers = StringBuff(slot->headers);
   }
 }
 
-void hts_bundle_login(httrackp *opt, const char *adr, const char **name,
+void hts_bundle_login(httrackp *opt, const char *adr, const char **bundle_name,
                       const char **login) {
-  const hts_bundle_state *const st = (hts_bundle_state *) opt->bundle_state;
-  char host[COOKIE_MAX_DOMAIN];
-  size_t i;
+  const bundle *const b = bundle_of_host(opt, adr);
 
-  *name = NULL;
-  *login = NULL;
-  if (st == NULL || !cookie_host(adr, HTS_SIZED(host)))
-    return;
-  for (i = 0; i < TypedArraySize(st->items); i++) {
-    const bundle *const b = &TypedArrayNth(st->items, i);
-
-    if (bundle_in_scope(b, host)) {
-      *name = b->name;
-      *login = b->login;
-      return;
-    }
-  }
-}
-
-hts_boolean hts_bundle_login_hits(const char *login, const char *location,
-                                  const char *adr, const char *fil) {
-  char lhost[COOKIE_MAX_DOMAIN], thost[COOKIE_MAX_DOMAIN];
-  lien_adrfil BIGSTK af;
-  const char *lpath;
-  size_t tlen;
-
-  if (login == NULL || location == NULL || location[0] == '\0' ||
-      ident_url_relatif(location, adr, fil, &af) != 0 ||
-      !cookie_url_host(login, HTS_BUF(lhost)) ||
-      !cookie_host(af.adr, HTS_SIZED(thost)) || strcmp(lhost, thost) != 0)
-    return HTS_FALSE;
-  lpath = strstr(login, "://") + 3;
-  lpath += strcspn(lpath, "/");
-  // the resolved path always starts with '/'
-  tlen = strcspn(af.fil, "?#");
-  return strlen(lpath) == tlen && strncmp(lpath, af.fil, tlen) == 0;
+  *bundle_name = b != NULL ? b->name : NULL;
+  *login = b != NULL ? b->login : NULL;
 }
 
 typedef enum live_login_kind {
@@ -2166,7 +2148,6 @@ HTSEXT_API hts_boolean hts_bundle_from_paste_hosts(
 
 /* The size of an hts_bundle_args with the headers field. */
 #define BUNDLE_ARGS_MIN (offsetof(hts_bundle_args, nheaders) + sizeof(size_t))
-/* The size of an hts_bundle_args with the login field. */
 #define BUNDLE_ARGS_LOGIN                                                      \
   (offsetof(hts_bundle_args, login) + sizeof(const char *))
 

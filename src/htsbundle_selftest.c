@@ -185,20 +185,6 @@ done:
   return 0;
 }
 
-/* -#test=loginhits <login> <adr> <fil> <location>: "hit" when location,
-   resolved against adr and fil, is on the login page, else "miss". */
-static int st_loginhits(httrackp *opt, int argc, char **argv) {
-  (void) opt;
-  if (argc != 4) {
-    fprintf(stderr, "loginhits: takes <login> <adr> <fil> <location>\n");
-    return 1;
-  }
-  printf("%s\n", hts_bundle_login_hits(argv[0], argv[3], argv[1], argv[2])
-                     ? "hit"
-                     : "miss");
-  return 0;
-}
-
 /* -#test=regdomain <host>...: each host's registrable domain, or "none". */
 static int st_regdomain(httrackp *opt, int argc, char **argv) {
   int i;
@@ -833,8 +819,6 @@ const struct selftest_entry selftests_bundle[] = {
      "<dir> <url>... [host:<adr>]... [login:<adr>]... [hide:<text>]... "
      "[jar:<file>] [twice] [b0]",
      "load login bundles and print the identity each host gets", st_bundle},
-    {"loginhits", "<login> <adr> <fil> <location>",
-     "is a redirect target on a bundle's login page?", st_loginhits},
     {"regdomain", "[host]...", "the registrable domain of each host",
      st_regdomain},
     {"bundlename", "<name>", "is name a login bundle name?", st_bundlename},

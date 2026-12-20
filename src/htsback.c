@@ -1102,6 +1102,31 @@ hts_boolean back_location_is_login(hts_span location) {
   return HTS_FALSE;
 }
 
+/* Copy af's host into host, and point path at its path without the query and
+   the fragment. */
+static hts_boolean back_host_path(const lien_adrfil *af,
+                                  char host[COOKIE_MAX_DOMAIN],
+                                  hts_span *path) {
+  *path = hts_span_at(af->fil, strcspn(af->fil, "?#"));
+  return cookie_host(af->adr, host, COOKIE_MAX_DOMAIN);
+}
+
+hts_boolean back_location_hits_login(const char *login, const char *adr,
+                                     const char *fil, const char *location) {
+  char lhost[COOKIE_MAX_DOMAIN], thost[COOKIE_MAX_DOMAIN];
+  lien_adrfil BIGSTK page, target;
+  hts_span lpath, tpath;
+
+  // a bare fragment stays on the asked page
+  if (location[0] == '#')
+    location = fil;
+  return login != NULL && ident_url_absolute(login, &page) >= 0 &&
+         ident_url_relatif(location, adr, fil, &target) == 0 &&
+         back_host_path(&page, lhost, &lpath) &&
+         back_host_path(&target, thost, &tpath) && strcmp(lhost, thost) == 0 &&
+         hts_span_eq(lpath, tpath);
+}
+
 hts_boolean back_transfer_failed(const int statuscode) {
   switch (statuscode) {
   case STATUSCODE_TOO_BIG:
@@ -1765,7 +1790,8 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 
         return;
       } else {                  // testmode
-        if (back[p].r.statuscode / 100 >= 3) {  /* Store 3XX, 4XX, 5XX test response codes, but NOT 2XX */
+        if (back[p].r.statuscode / 100 >=
+            3) { /* Store 3XX, 4XX, 5XX test response codes, but NOT 2XX */
           /* Cache */
           cache_mayadd(opt, cache, &back[p].r, back[p].url_adr, back[p].url_fil,
                        NULL);
@@ -5534,8 +5560,8 @@ static hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
       !bot && back_location_is_login(hts_span_of(location)) &&
       !back_location_is_login(hts_span_of(back->url_fil));
   hts_bundle_login(opt, back->url_adr, &challenge.bundle, &challenge.login);
-  challenge.hits_login = hts_bundle_login_hits(challenge.login, location,
-                                               back->url_adr, back->url_fil);
+  challenge.hits_login = back_location_hits_login(
+      challenge.login, back->url_adr, back->url_fil, location);
   if (RUN_CALLBACK1(opt, challenge, &challenge) != HTS_CHALLENGE_PAUSE)
     return HTS_FALSE;
   hts_log_print(opt, LOG_NOTICE,
