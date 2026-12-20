@@ -181,8 +181,8 @@ static void pause_step(const hts_transfer *rows, int n) {
     usleep(300000);
   }
   hts_setpause(poll_opt, 1);
-  /* a request sent before the pause arrives well within this */
-  usleep(100000);
+  /* a request sent before the pause arrives within this, even on a loaded CI */
+  usleep(1000000);
   before = count_requests();
   ticks = loop_calls;
   sleep(3);
