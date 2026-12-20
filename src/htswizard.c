@@ -1078,11 +1078,10 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
   // lien non autorisé, peut-on juste le tester?
   if (just_test_it) {
     if (forbidden_url == 1) {
-      if (opt->travel & HTS_TRAVEL_TEST_ALL) {    // tester tout de même
+      if (opt->travel & HTS_TRAVEL_TEST_ALL) { // tester tout de même
         if (!hts_starts_with_ci(adr, "ftp://")) { // not ftp
-          forbidden_url = 1; // oui oui toujours interdit (note: sert à rien car
-                             // ==1 mais c pour comprendre)
-          *just_test_it = 1; // mais on teste
+          forbidden_url = 1;    // oui oui toujours interdit (note: sert à rien car ==1 mais c pour comprendre)
+          *just_test_it = 1;    // mais on teste
           hts_log_print(opt, LOG_DEBUG, "Testing link %s%s",
                         adr_nologin(opt, adr), fil);
         }

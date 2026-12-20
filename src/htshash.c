@@ -353,8 +353,12 @@ void hash_init(httrackp *opt, hash_struct *hash, hts_boolean normalized) {
 
   /* URL-style comparison ; keys are lien_url structure pointers casted 
      to char* */
-  coucal_value_set_key_handler(hash->adrfil, key_duphandler, key_freehandler,
-                               key_adrfil_hashes, key_adrfil_equals, hash);
+  coucal_value_set_key_handler(hash->adrfil,
+                                key_duphandler,
+                                key_freehandler,
+                                key_adrfil_hashes,
+                                key_adrfil_equals,
+                                hash);
   coucal_value_set_key_handler(hash->former_adrfil,
                                 key_duphandler,
                                 key_freehandler,
@@ -436,7 +440,7 @@ int hash_read(const hash_struct * hash, const char *nom1, const char *nom2,
     memset(&lien, 0, sizeof(lien));
     lien.adr = key_duphandler(NULL, nom1);
     lien.fil = key_duphandler(NULL, nom2);
-    if (coucal_read(hash->adrfil, (char *) &lien, &intvalue)) {
+    if (coucal_read(hash->adrfil, (char*) &lien, &intvalue)) {
       return (int) intvalue;
     } else {
       return -1;

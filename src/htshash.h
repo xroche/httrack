@@ -75,7 +75,7 @@ coucal_hashkeys hash_url_hashes(hash_struct *hash, const char *adr,
                                 const char *fil, hts_buf dst);
 HTS_CHECK_RESULT int hash_read(const hash_struct *hash, const char *nom1,
                                const char *nom2, hash_struct_type type);
-void hash_write(hash_struct *hash, size_t lpos);
+void hash_write(hash_struct * hash, size_t lpos);
 /* Return the suffix the collision walk from taken save-name NAME reached,
    every name between being taken, or 0 if unknown. KIND is the naming mode. */
 int hash_savename_next(hash_struct *hash, char kind, const char *name);
