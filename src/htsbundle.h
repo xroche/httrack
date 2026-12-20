@@ -76,6 +76,19 @@ struct hts_slot_strings;
 void hts_bundle_identity(httrackp *opt, const char *adr,
                          struct hts_slot_strings *slot, htsrequest *req);
 
+/* Set *name and *login to the name and the login line of the first bundle
+   whose scope holds adr's host, or to NULL. Both live until the bundles are
+   reloaded or freed. Crawl thread only. */
+void hts_bundle_login(httrackp *opt, const char *adr, const char **name,
+                      const char **login);
+
+/* Is location, resolved against adr and fil, on the login page login: same
+   host without case, same path, the query ignored? */
+HTS_CHECK_RESULT hts_boolean hts_bundle_login_hits(const char *login,
+                                                   const char *location,
+                                                   const char *adr,
+                                                   const char *fil);
+
 /* Forget the bundles named for opt. */
 void hts_bundle_free(httrackp *opt);
 

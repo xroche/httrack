@@ -82,6 +82,9 @@ for line in "1 bot 403 $base/page.html - -" "1 bot 503 $base/busy.html - -" \
     n=$(command grep -cxF "challenge: ${line#* }" <<<"$reply" || true)
     test "$n" = "${line%% *}" || fail "hook: saw \"${line#* }\" $n times: $reply"
 done
+if grep -q '^challenge-bundle:' <<<"$reply"; then
+    fail "hook: a bundle was named with none loaded: $reply"
+fi
 # Each pause held every new request until the resume.
 grep -q '^challenge-pauses: 12 quiet: 12$' <<<"$reply" ||
     fail_dump "hook: not 12 quiet pauses: $reply" "$tmpdir/srv.out"
@@ -130,3 +133,23 @@ n=$(count_matching_lines '"event":"paused","cause":"challenge","url":"' "$events
 test "$n" = 12 || fail "--control: ${n} paused lines: $(<"$events")"
 grep -qF "\"event\":\"paused\",\"cause\":\"challenge\",\"url\":\"${base}/page.html\"," "$events" ||
     fail "--control: no paused line for page.html: $(<"$events")"
+
+# A bundle covering the host names itself and its login page, and a redirect to
+# that page hits it whatever the query.
+mkdir "$tmpdir/bundled"
+printf '%s\n' '# HTTrack bundle 1' "login $base/account/login.php?next=1" \
+    cookies >"$tmpdir/bundled/site.hts"
+: >"$tmpdir/srv.out"
+reply=$(MIRRORVERDICT_SRVLOG=$(nativepath "$tmpdir/srv.out") \
+    run_with_timeout 120 "$MIRRORVERDICT_BIN" challenge \
+    "$base/index.html#httrack-bundle=site" "$(nativepath "$tmpdir/bundled")" \
+    --retries=1 2>"$tmpdir/err") ||
+    fail "bundled: mirrorverdict failed: $reply $(cat "$tmpdir/err")"
+grep -q '^rc: 0$' <<<"$reply" || fail "bundled: the mirror did not return 0: $reply"
+login="$base/account/login.php"
+for line in "$base/members.html site $login hits" \
+    "$base/signin.html site $login hits" "$base/old.html site $login -" \
+    "$base/page.html site $login -"; do
+    grep -qxF "challenge-bundle: $line" <<<"$reply" ||
+        fail "bundled: no \"$line\": $reply"
+done

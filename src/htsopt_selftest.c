@@ -1739,6 +1739,7 @@ static int st_hasfeature(httrackp *opt, int argc, char **argv) {
                       !hts_has_feature("Bundle-Headers") ||
                       hts_has_feature("bundle"));
   ST_FAIL_IF(err, !hts_has_feature("Challenge-Hook"));
+  ST_FAIL_IF(err, !hts_has_feature("bundle-login"));
   ST_FAIL_IF(err, (strstr(avail, "-nossl") != NULL) == hts_has_feature("tls"));
   ST_FAIL_IF(err, (strstr(avail, "-noV6") != NULL) == hts_has_feature("ipv6"));
   ST_FAIL_IF(err, hts_has_feature(NULL) || hts_has_feature("") ||

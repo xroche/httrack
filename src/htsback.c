@@ -5533,6 +5533,9 @@ static hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
   challenge.looks_like_login =
       !bot && back_location_is_login(hts_span_of(location)) &&
       !back_location_is_login(hts_span_of(back->url_fil));
+  hts_bundle_login(opt, back->url_adr, &challenge.bundle, &challenge.login);
+  challenge.hits_login = hts_bundle_login_hits(challenge.login, location,
+                                               back->url_adr, back->url_fil);
   if (RUN_CALLBACK1(opt, challenge, &challenge) != HTS_CHALLENGE_PAUSE)
     return HTS_FALSE;
   hts_log_print(opt, LOG_NOTICE,

@@ -1396,6 +1396,10 @@ typedef struct hts_bundle_args {
       Accept-Language. headers may be NULL when nheaders is 0. */
   const char *const *headers;
   size_t nheaders;
+  /** The login page, written as the bundle's login line with its query and
+      fragment dropped, or NULL for none. hts_has_feature("bundle-login")
+      tells whether the engine reads it. */
+  const char *login;
 } hts_bundle_args;
 
 /** Do what hts_bundle_from_paste_hosts_checked() does, and write args->headers

@@ -84,6 +84,7 @@ static const struct hts_feature {
     {"zstd", feature_zstd, NULL},
     {"mptcp", hts_mptcp_available, NULL},
     {"bundle-headers", feature_always, NULL},
+    {"bundle-login", feature_always, NULL},
     {"live-login", feature_always, NULL},
     {"challenge-hook", feature_always, NULL},
 };

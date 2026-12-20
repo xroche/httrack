@@ -1,0 +1,102 @@
+#!/bin/bash
+#
+# The login line of a bundle: how it is read and written, which bundle a host
+# gets, and which redirect targets hit the login page.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+tmpdir=$(mktemp -d)
+cleanup_push rm -rf "$tmpdir"
+dir=$(nativepath "$tmpdir")
+mkdir "$tmpdir/out"
+
+login=https://Login.Example.com/account/login
+hit() { # hit EXPECTED ADR FIL LOCATION
+    selftest_queue "$1" loginhits "$login" "$2" "$3" "$4"
+}
+hit miss https://example.com /x /account/login
+hit hit https://login.example.com /x '/account/login?next=/x'
+hit hit https://login.example.com /account/x login
+# the host ignores case, the scheme, the port and the fragment
+hit hit http://login.example.com /x \
+    'https://LOGIN.example.com:8443/account/login#f'
+hit miss https://login.example.com /x /account/Login
+hit miss https://login.example.com /x /account/login/
+hit miss https://login.example.com /x /account/log
+hit miss https://login.example.com /x ''
+selftest_queue hit loginhits https://example.com/ https://example.com /x \
+    'https://example.com?a'
+selftest_queue miss loginhits https://example.com/ https://example.com /x \
+    https://example.com/a
+selftest_run_queued
+
+bundle() { # bundle NAME LINE... -- writes $tmpdir/NAME.hts
+    local name=$1
+    shift
+    printf '%s\n' "$@" >"$tmpdir/$name.hts"
+}
+
+# The query and the fragment are dropped as the line is read. A host outside
+# every scope gets no bundle, even the login page's own host.
+bundle site '# HTTrack bundle 1' \
+    'login https://sso.example.org/auth/login?token=SECRET#x' cookies
+bundle old '# HTTrack bundle 1' cookies
+assert_selftest "login https://www.example.com bundle=site login=https://sso.example.org/auth/login
+login https://b.com bundle=old login=-
+login https://other.net bundle=- login=-
+login https://sso.example.org bundle=- login=-" \
+    bundle "$dir" 'https://www.example.com/#httrack-bundle=site' \
+    'https://b.com/#httrack-bundle=old' login:https://www.example.com \
+    login:https://b.com login:https://other.net login:https://sso.example.org
+rm "$tmpdir/old.hts"
+
+refused() { # refused REASON LOGIN-LINE...
+    local why=$1
+    shift
+    bundle site '# HTTrack bundle 1' "$@"
+    assert_selftest "refused: /site.hts, line $(($# + 1)): $why" \
+        bundle "$dir" 'https://a.com/#httrack-bundle=site'
+}
+refused 'login given twice' 'login https://a.com/x' 'login https://a.com/y'
+refused 'the login page holds a user name or password' 'login https://u:p@a.com/x'
+refused 'the login page is not an http or https URL' 'login ftp://a.com/x'
+refused 'the login page has no valid host' 'login https:///x'
+
+# The writer stores scheme, host, port and path, "/" for no path.
+tab=$(printf '\t')
+printf '.ex.com%sTRUE%s/%sFALSE%s0%sSID%sv\n' "$tab" "$tab" "$tab" "$tab" \
+    "$tab" "$tab" >"$tmpdir/paste.txt"
+written() { # written EXPECTED-LINE LOGIN
+    rm -f "$tmpdir/out/ex.com.hts"
+    assert_selftest "name=ex.com cookies=1 hosts=ex.com
+url=https://ex.com/#httrack-bundle=ex.com
+agent=" paste "$dir/out" "$dir/paste.txt" url:https://ex.com/ "login:$2"
+    grep -qxF "$1" "$tmpdir/out/ex.com.hts" ||
+        fail "no \"$1\" in $(cat "$tmpdir/out/ex.com.hts")"
+    test "$(command grep -c '^login ' "$tmpdir/out/ex.com.hts")" = 1 ||
+        fail "not one login line: $(cat "$tmpdir/out/ex.com.hts")"
+}
+written 'login https://ex.com:8443/signin' 'https://ex.com:8443/signin?code=1#a'
+written 'login http://ex.com/' 'http://ex.com'
+written 'login https://sso.ex.net/' 'https://sso.ex.net#x'
+assert_selftest "refused: the login page is not an http or https URL" \
+    paste "$dir/out" "$dir/paste.txt" url:https://ex.com/ login:javascript:x dry
+assert_selftest "refused: the login page holds a text direction control" \
+    paste "$dir/out" "$dir/paste.txt" url:https://ex.com/ \
+    "login:https://ex.com/$(printf '\342\200\256')x" dry
+# A caller built before the login field never has it read.
+assert_selftest "name=ex.com cookies=1 hosts=ex.com
+url=https://ex.com/#httrack-bundle=ex.com
+agent=" paste "$dir/out" "$dir/paste.txt" url:https://ex.com/ \
+    login:javascript:x oldsize dry
+# No login, no line.
+rm -f "$tmpdir/out/ex.com.hts"
+assert_selftest "name=ex.com cookies=1 hosts=ex.com
+url=https://ex.com/#httrack-bundle=ex.com
+agent=" paste "$dir/out" "$dir/paste.txt" url:https://ex.com/
+if grep -q '^login' "$tmpdir/out/ex.com.hts"; then
+    fail "a login line with no login given"
+fi

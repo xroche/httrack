@@ -367,6 +367,16 @@ typedef struct hts_challenge {
       reached from a page that is not one? A guess only, so a GUI that knows
       its login URL should compare location instead. */
   hts_boolean looks_like_login;
+  /** The name of the loaded bundle whose scope holds the host of url, or
+      NULL when none does. */
+  const char *bundle;
+  /** The login line of that bundle, or NULL. A bundle written before
+      hts_has_feature("bundle-login") has none, and NULL is then the normal
+      case, not an error. Both follow hts_reload_bundles(). */
+  const char *login;
+  /** Is location, resolved against url, on the login page: same host without
+      case, same path, the query ignored? HTS_FALSE when login is NULL. */
+  hts_boolean hits_login;
 } hts_challenge;
 
 /** Fires on a bot challenge and on every redirect, before the body is read.

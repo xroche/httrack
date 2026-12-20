@@ -35,6 +35,7 @@ Please visit our Website: http://www.httrack.com
 #include "htscore.h"
 #include "htscmdline.h"
 #include "htslib.h"
+#include "htstools.h"
 #include "htslines.h"
 #include "htspsl.h"
 #include "htsio.h"
@@ -75,6 +76,7 @@ typedef struct bundle {
   strlist scope;
   strlist home; /* the entries its start URLs and url lines alone give */
   char *ua; /* NULL when it gives none */
+  char *login; /* its login line, NULL when it gives none */
   String headers;
   hts_boolean https_only;  /* Are its headers for https alone? */
   hts_boolean scope_given; /* Do scope lines replace the default scope? */
@@ -107,6 +109,7 @@ static void bundle_clear(bundle *b) {
   strlist_free(&b->scope);
   strlist_free(&b->home);
   freet(b->ua);
+  freet(b->login);
   StringClear(b->headers);
   b->https_only = HTS_FALSE;
   b->scope_given = HTS_FALSE;
@@ -425,13 +428,39 @@ static hts_boolean bundle_scope_line(bundle *b, const char *value, int lineno,
   return HTS_TRUE;
 }
 
+/* Copy into dst the scheme, authority and path of the login page url, a
+   missing path as "/". NULL, or why it cannot be a login line. */
+static const char *bundle_login_url(const char *url, hts_buf dst) {
+  char host[COOKIE_MAX_DOMAIN];
+  const char *const auth = strstr(url, "://");
+  size_t alen, plen;
+
+  if (!hts_starts_with_ci(url, "http://") &&
+      !hts_starts_with_ci(url, "https://"))
+    return "the login page is not an http or https URL";
+  if (hts_bundle_has_control(hts_span_of(url)))
+    return "the login page holds a control byte";
+  alen = strcspn(auth + 3, "/?#\\");
+  // the query can hold a secret, and the match ignores it
+  plen = strcspn(auth + 3 + alen, "?#");
+  if (memchr(auth + 3, '@', alen) != NULL)
+    return "the login page holds a user name or password";
+  if (!cookie_url_host(url, HTS_BUF(host)))
+    return "the login page has no valid host";
+  if (!hts_buf_put_span(
+          dst, hts_span_at(url, (size_t) (auth + 3 - url) + alen + plen)) ||
+      (plen == 0 && !hts_buf_try_cat(dst, "/")))
+    return "the login page is too long";
+  return NULL;
+}
+
 /* Read b's lines up to "cookies", leaving fp at its jar. *cookies_line gets
    the number of that line, or 0 when b has no cookies. */
 static hts_boolean bundle_parse(httrackp *opt, bundle *b, text_src *src,
                                 int *cookies_line, hts_buf err) {
   static const char bom[] = "\xEF\xBB\xBF";
   static const char *const keys[] = {
-      HTS_SPAN_WORDS("url", "ua", "header", "scope")};
+      HTS_SPAN_WORDS("url", "ua", "header", "scope", "login")};
   char BIGSTK line[BUNDLE_LINE_MAX + 1];
   int lineno = 1;
   int version;
@@ -515,6 +544,18 @@ static hts_boolean bundle_parse(httrackp *opt, bundle *b, text_src *src,
                            b->file, lineno, BUNDLE_HEADERS_MAX);
       StringCat(b->headers, value);
       StringCat(b->headers, "\r\n");
+    } else if (hts_span_eq(key, hts_span_of("login"))) {
+      char BIGSTK login[HTS_URLMAXSIZE];
+
+      if (b->login != NULL)
+        return bundle_fail(err, "%s, line %d: login given twice", b->file,
+                           lineno);
+      why = bundle_login_url(value, HTS_BUF(login));
+      if (why != NULL)
+        return bundle_fail(err, "%s, line %d: %s", b->file, lineno, why);
+      b->login = strdupt(login);
+      if (b->login == NULL)
+        return bundle_fail(err, "%s: out of memory", b->file);
     } else {
       b->scope_given = HTS_TRUE;
       if (!bundle_scope_line(b, value, lineno, err))
@@ -888,6 +929,46 @@ void hts_bundle_identity(httrackp *opt, const char *adr,
       return;
     }
   }
+}
+
+void hts_bundle_login(httrackp *opt, const char *adr, const char **name,
+                      const char **login) {
+  const hts_bundle_state *const st = (hts_bundle_state *) opt->bundle_state;
+  char host[COOKIE_MAX_DOMAIN];
+  size_t i;
+
+  *name = NULL;
+  *login = NULL;
+  if (st == NULL || !cookie_host(adr, HTS_SIZED(host)))
+    return;
+  for (i = 0; i < TypedArraySize(st->items); i++) {
+    const bundle *const b = &TypedArrayNth(st->items, i);
+
+    if (bundle_in_scope(b, host)) {
+      *name = b->name;
+      *login = b->login;
+      return;
+    }
+  }
+}
+
+hts_boolean hts_bundle_login_hits(const char *login, const char *location,
+                                  const char *adr, const char *fil) {
+  char lhost[COOKIE_MAX_DOMAIN], thost[COOKIE_MAX_DOMAIN];
+  lien_adrfil BIGSTK af;
+  const char *lpath;
+  size_t tlen;
+
+  if (login == NULL || location == NULL || location[0] == '\0' ||
+      ident_url_relatif(location, adr, fil, &af) != 0 ||
+      !cookie_url_host(login, HTS_BUF(lhost)) ||
+      !cookie_host(af.adr, HTS_SIZED(thost)) || strcmp(lhost, thost) != 0)
+    return HTS_FALSE;
+  lpath = strstr(login, "://") + 3;
+  lpath += strcspn(lpath, "/");
+  // the resolved path always starts with '/'
+  tlen = strcspn(af.fil, "?#");
+  return strlen(lpath) == tlen && strncmp(lpath, af.fil, tlen) == 0;
 }
 
 typedef enum live_login_kind {
@@ -2085,6 +2166,9 @@ HTSEXT_API hts_boolean hts_bundle_from_paste_hosts(
 
 /* The size of an hts_bundle_args with the headers field. */
 #define BUNDLE_ARGS_MIN (offsetof(hts_bundle_args, nheaders) + sizeof(size_t))
+/* The size of an hts_bundle_args with the login field. */
+#define BUNDLE_ARGS_LOGIN                                                      \
+  (offsetof(hts_bundle_args, login) + sizeof(const char *))
 
 /* Why line may not follow the header block headers in a written bundle, or
    NULL. */
@@ -2135,6 +2219,7 @@ HTSEXT_API hts_boolean hts_bundle_write(const hts_bundle_args *args,
   char base[HTS_URLMAXSIZE];
   char path[HTS_URLMAXSIZE * 2];
   char ua_buf[HTS_PASTE_AGENT_SIZE];
+  char login[HTS_URLMAXSIZE];
   char err[512];
   const char *ua;
   const char *why;
@@ -2267,6 +2352,16 @@ HTSEXT_API hts_boolean hts_bundle_write(const hts_bundle_args *args,
     goto fail;
   }
 
+  login[0] = '\0';
+  if (args->size >= BUNDLE_ARGS_LOGIN && args->login != NULL) {
+    why = paste_has_bidi(hts_span_of(args->login))
+              ? "the login page holds a text direction control"
+              : bundle_login_url(args->login, HTS_BUF(login));
+    if (why != NULL) {
+      paste_fail(result, "%s", why);
+      goto fail;
+    }
+  }
   if (args->nheaders != 0 && args->headers == NULL) {
     paste_fail(result, "no header lines");
     goto fail;
@@ -2325,6 +2420,11 @@ HTSEXT_API hts_boolean hts_bundle_write(const hts_bundle_args *args,
   if (ua != NULL) {
     StringCat(text, "ua ");
     StringCat(text, ua);
+    StringCat(text, LF);
+  }
+  if (login[0] != '\0') {
+    StringCat(text, "login ");
+    StringCat(text, login);
     StringCat(text, LF);
   }
   if (c.auth != NULL) {

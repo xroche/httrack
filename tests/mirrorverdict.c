@@ -314,6 +314,10 @@ static hts_challenge_action on_challenge(t_hts_callbackarg *carg, httrackp *opt,
          challenge->status, challenge->url,
          challenge->location[0] != '\0' ? challenge->location : "-",
          challenge->looks_like_login ? "login" : "-");
+  if (challenge->bundle != NULL)
+    printf("challenge-bundle: %s %s %s %s\n", challenge->url, challenge->bundle,
+           challenge->login != NULL ? challenge->login : "-",
+           challenge->hits_login ? "hits" : "-");
   if (challenge->reason != HTS_CHALLENGE_BOT && !challenge->looks_like_login)
     return HTS_CHALLENGE_CONTINUE;
   challenge_paused++;
