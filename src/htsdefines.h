@@ -393,7 +393,7 @@ typedef struct hts_challenge {
     The strings live for the call only. On HTS_CHALLENGE_PAUSE the engine saves
     nothing for the URL, queues it again without spending a retry, and holds
     new transfers with hts_setpause(opt, 1). Any thread may resume with
-    hts_setpause(opt, 0), once the hook has returned. A challenge that comes
+    hts_setpause(opt, 0), the hook itself included. A challenge that comes
    back pauses again each time, with no cap, and a pause nobody resumes waits
    forever: the caller owns the limit. hts_has_feature("challenge-hook") tells
    whether the engine calls it. */
