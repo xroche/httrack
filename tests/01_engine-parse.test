@@ -518,4 +518,23 @@ crawl "$sitesq/index.html" "$outsq"
 found "sok.gif" "$outsq"
 notfound "scm.gif" "$outsq"
 
+# In a stylesheet, a raw newline ends a string, but an escaped one does not.
+sitenl="$tmp/cssnewline"
+mkdir -p "$sitenl"
+for f in nl1 nl2 nl3 esc1 esc2 after1 after2 cr1 cr2 ff1; do gif "$sitenl/$f.gif"; done
+{
+    printf '.a{content:"x\n.b{background:url(nl1.gif)}\n'
+    printf ".c{content:'x\n.d{background:url(nl2.gif)}\n"
+    printf '.e{content:"x\r\n.f{background:url(nl3.gif)}\n'
+    printf '.g{content:"a\\\nurl(esc1.gif)"}.h{background:url(after1.gif)}\n'
+    printf ".i{content:'a\\\\\r\nurl(esc2.gif)'}.j{background:url(after2.gif)}\n"
+    printf '.k{content:"a\\\r"}.l{background:url(cr1.gif)}\n'
+    printf '.m{content:"x\r.n{background:url(cr2.gif)}\n'
+    printf ".o{content:'x\f.p{background:url(ff1.gif)}\n"
+} >"$sitenl/style.css"
+outnl="$tmp/cssnewline-out"
+crawl "$sitenl/style.css" "$outnl"
+for f in nl1 nl2 nl3 after1 after2 cr1 cr2 ff1; do found "$f.gif" "$outnl"; done
+for f in esc1 esc2; do notfound "$f.gif" "$outnl"; done
+
 exit 0
