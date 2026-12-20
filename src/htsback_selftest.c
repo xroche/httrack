@@ -806,6 +806,8 @@ static int st_challengetarget(httrackp *opt, int argc, char **argv) {
       {NULL, "/account/x", "login", HTS_FALSE,
        "https://login.example.com/account/login"},
       {NULL, "/a/b", "../c", HTS_FALSE, "https://login.example.com/c"},
+      {NULL, "/a b/x", "", HTS_FALSE, "https://login.example.com/a%20b/x"},
+      {NULL, "/a/b", "c d", HTS_FALSE, "https://login.example.com/a/c%20d"},
       {NULL, NULL, "#top", HTS_FALSE, "https://login.example.com/x"},
       {NULL, NULL, "https://sso.example.org/auth?a=1#f", HTS_FALSE,
        "https://sso.example.org/auth?a=1"},
@@ -815,6 +817,8 @@ static int st_challengetarget(httrackp *opt, int argc, char **argv) {
       {"https://u:p@a.example", NULL, "/y", HTS_TRUE, "https://a.example/x"},
       {"u:p@a.example", NULL, "/y", HTS_FALSE, "http://a.example/y"},
       {"a.example", NULL, "//b.example/p", HTS_FALSE, "http://b.example/p"},
+      {"https://a.example", "/d/x", "//b.example/p", HTS_FALSE,
+       HTS_USEOPENSSL ? "https://b.example/p" : "https://a.example/d/x"},
       {"a.example", NULL, "http://b.example", HTS_FALSE, "http://b.example/"},
   };
 

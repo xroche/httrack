@@ -308,7 +308,7 @@ ci_suite_heartbeat() {
 # so MIRRORVERDICT_BIN is unset here and the test skips itself. copyopt-caps-logged
 # and linkfailed-hook drive the same helper, as do ftp-cancel-not-failure,
 # second-stop-cuts, stop-during-start-wait, challenge-hook,
-# mirror-outcome-reuse and robots-wait-callbacks.
+# mirror-outcome-reuse, robots-wait-callbacks and challenge-target.
 # transfer-poll, cancel-transfer, live-login and pause-holds-requests drive a
 # helper binary too, so
 # TRANSFERPOLL_BIN is unset and they skip themselves.
@@ -398,6 +398,7 @@ expected_skips_msys="01_engine-usercommand.test
 2812_local-challenge-hook.test
 2817_local-mirror-outcome-reuse.test
 2831_local-robots-wait-callbacks.test
+2844_local-challenge-target.test
 481_local-chunked-oom.test
 494_local-mptcp.test
 01_engine-mptcp.test
@@ -427,7 +428,7 @@ expected_skips_msys="01_engine-usercommand.test
 # so MIRRORVERDICT_BIN is unset here and the test skips itself. copyopt-caps-logged
 # and linkfailed-hook drive the same helper, as do ftp-cancel-not-failure,
 # second-stop-cuts, stop-during-start-wait, challenge-hook,
-# mirror-outcome-reuse and robots-wait-callbacks.
+# mirror-outcome-reuse, robots-wait-callbacks and challenge-target.
 # transfer-poll, cancel-transfer, live-login and pause-holds-requests drive a
 # helper binary too, so
 # TRANSFERPOLL_BIN is unset and they skip themselves.
@@ -513,6 +514,7 @@ expected_skips_wsl2="01_engine-usercommand.test
 2812_local-challenge-hook.test
 2817_local-mirror-outcome-reuse.test
 2831_local-robots-wait-callbacks.test
+2844_local-challenge-target.test
 294_local-wizard-eof.test
 481_local-chunked-oom.test
 494_local-mptcp.test

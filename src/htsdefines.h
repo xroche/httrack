@@ -384,7 +384,7 @@ typedef struct hts_challenge {
   const char *target;
   /** is the start URL that names the bundle, without "#httrack-bundle=" and
       the name, to pass as hts_bundle_args.url on a re-login, or NULL when
-      bundle is NULL */
+      bundle is NULL. It carries no user name or password. */
   const char *bundle_url;
 } hts_challenge;
 

@@ -5617,8 +5617,11 @@ static hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
   back_challenge_target(back->url_adr, back->url_fil, location, bot,
                         HTS_BUF(target));
   challenge.target = target;
-  hts_bundle_start_url(opt, back->url_adr, HTS_BUF(bundle_url));
-  challenge.bundle_url = challenge.bundle != NULL ? bundle_url : NULL;
+  challenge.bundle_url = NULL;
+  if (challenge.bundle != NULL) {
+    hts_bundle_start_url(opt, back->url_adr, HTS_BUF(bundle_url));
+    challenge.bundle_url = bundle_url;
+  }
   if (RUN_CALLBACK1(opt, challenge, &challenge) != HTS_CHALLENGE_PAUSE)
     return HTS_FALSE;
   // pause before logging, to narrow the window where a resume is overwritten

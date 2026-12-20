@@ -118,3 +118,53 @@ assert_selftest "name=ex.com cookies=1 hosts=ex.com
 url=https://app.ex.com/#httrack-bundle=ex.com
 agent=" paste "$dir" "$dir/paste.txt" url:https://app.ex.com/ name:../x \
     loginsize dry
+
+# A cURL paste without the flag writes no scope line.
+old 'url https://other.org/x' 'scope sso.ex.net'
+assert_selftest "$ok
+agent=" paste "$dir" "$dir/curl.txt"
+is ex.com '# HTTrack bundle 1' 'header Authorization: Bearer new' cookies \
+    ".ex.com${tab}TRUE${tab}/${tab}TRUE${tab}0${tab}a${tab}1"
+
+# The UA comes from the new login only, so an old one goes.
+old 'ua OldUA' 'url https://other.org/x'
+assert_selftest "$ok
+agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
+is ex.com '# HTTrack bundle 1' 'url https://other.org/x' 'scope ex.com' \
+    'scope other.org' cookies "$(cookie SID new)"
+
+# An old header the writer refuses, or one past the header budget, goes.
+big=$(printf 'X-Big: %08000d' 0)
+old 'header Accept-Encoding: gzip' "header $big" 'header X-Old: 1'
+assert_selftest "$ok
+agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge \
+    "header:X-New: $(printf '%0300d' 0)"
+is ex.com '# HTTrack bundle 1' "header X-New: $(printf '%0300d' 0)" \
+    'header X-Old: 1' cookies "$(cookie SID new)"
+# Without the new header the big one fits.
+old "header $big"
+assert_selftest "$ok
+agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
+is ex.com '# HTTrack bundle 1' "header $big" cookies "$(cookie SID new)"
+
+# No scope line can name a single-label host, so the url lines carry the scope.
+old 'url http://intranet/a' 'url https://other.org/x'
+assert_selftest "$ok
+agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
+is ex.com '# HTTrack bundle 1' 'url http://intranet/a' \
+    'url https://other.org/x' cookies "$(cookie SID new)"
+assert_selftest "url http://intranet/a
+url https://other.org/x
+cookie .ex.com SID=new
+login intranet bundle=ex.com login=-
+login ex.com bundle=ex.com login=-" bundle "$dir" \
+    'https://ex.com/#httrack-bundle=ex.com' login:intranet login:ex.com
+printf '.localhost%sTRUE%s/%sFALSE%s0%sSID%snew\n' "$tab" "$tab" "$tab" \
+    "$tab" "$tab" "$tab" >"$tmpdir/local.txt"
+printf '%s\n' '# HTTrack bundle 1' 'url https://other.org/x' cookies \
+    >"$tmpdir/localhost.hts"
+assert_selftest "name=localhost cookies=1 hosts=localhost
+url=http://localhost/#httrack-bundle=localhost
+agent=" paste "$dir" "$dir/local.txt" url:http://localhost/ merge
+is localhost '# HTTrack bundle 1' 'url https://other.org/x' cookies \
+    "localhost${tab}FALSE${tab}/${tab}FALSE${tab}0${tab}SID${tab}new"

@@ -1343,10 +1343,8 @@ HTSEXT_API hts_boolean hts_bundle_from_paste(const char *paste,
    KEEP_EMPTY keeps a bundle with no cookie, such as a browser login that
    returned none, rather than refuse it, and paste may then be NULL. Check
    result->cookies to tell a mistaken paste from an empty login. MERGE, for
-   hts_bundle_write() alone, keeps from the bundle file it replaces the url
-   and scope lines, the login line when the new one gives none, and each
-   header line whose name the new headers lack. A file that cannot be read is
-   replaced as without MERGE. */
+   hts_bundle_write() only, keeps the old file's url, scope and login lines and
+   the header lines the new login does not replace. */
 #define HTS_PASTE_DRY_RUN 1u
 #define HTS_PASTE_KEEP_EMPTY 2u
 #define HTS_PASTE_MERGE 4u
