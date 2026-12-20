@@ -65,7 +65,8 @@ written() { # written EXPECTED-LINE LOGIN
     assert_selftest "name=ex.com cookies=1 hosts=ex.com
 url=https://ex.com/#httrack-bundle=ex.com
 agent=" paste "$dir/out" "$dir/paste.txt" url:https://ex.com/ "login:$2"
-    grep -qxF "$1" "$tmpdir/out/ex.com.hts" ||
+    # CRLF on Windows
+    grep -qxF "$1" <<<"$(tr -d '\r' <"$tmpdir/out/ex.com.hts")" ||
         fail "no \"$1\" in $(cat "$tmpdir/out/ex.com.hts")"
 }
 written 'login https://ex.com:8443/signin' 'https://ex.com:8443/signin?code=1#a'
