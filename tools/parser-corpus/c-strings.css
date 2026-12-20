@@ -1,0 +1,7 @@
+.a{content:attr(x)/"b"}.b{background:url(c-st-slashq.gif)}
+.c{content:"unclosed
+.d{background:url(c-st-newline.gif)}
+.e{content:"unclosed
+.f{background:url(c-st-crlf.gif)}
+.g{content:"a\
+url(c-st-escaped.gif)"}.h{background:url(c-st-after.gif)}

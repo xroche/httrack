@@ -160,6 +160,16 @@ static void hts_automate_lookup(const script_automate *aut) {
       next = inscript_table[from][INSCRIPT_ANY_CHAR];
     }
     assertf(next > INSCRIPT_DEFAULT && next < INSCRIPT_NSTATES);
+    /* A raw newline ends a CSS string, and '\' CR LF escapes one newline. */
+    if (*aut->css_file) {
+      if (c == '\n' &&
+          (from == INSCRIPT_INQUOTE || from == INSCRIPT_INQUOTE2)) {
+        next = INSCRIPT_START;
+      } else if (c == '\r' && (from == INSCRIPT_ANTISLASH_IN_QUOTE ||
+                               from == INSCRIPT_ANTISLASH_IN_QUOTE2)) {
+        next = from;
+      }
+    }
     *aut->pos = (INSCRIPT) next;
   }
 }
