@@ -39,7 +39,7 @@ url=https://ex.com/#httrack-bundle=ex.com"
 full=('ua OldUA' 'login https://sso.ex.com/login'
     'header Authorization: Bearer old' 'header X-Old: 1'
     'header Accept-Language: fr' 'url https://ex.com/members/'
-    'url https://other.org/x' 'scope sso.ex.net')
+    'url https://other.org/x' 'scope ex.com' 'scope sso.ex.net')
 
 # Without the flag the old file is replaced whole.
 old "${full[@]}"
@@ -68,7 +68,8 @@ is ex.com '# HTTrack bundle 1' 'login https://ex.com/signin' \
     "$(cookie SID new)"
 
 # A cURL paste's Authorization replaces the old one rather than doubling it.
-old 'header Authorization: Bearer old' 'header X-Old: 1' 'scope sso.ex.net'
+old 'header Authorization: Bearer old' 'header X-Old: 1' 'scope ex.com' \
+    'scope sso.ex.net'
 assert_selftest "$ok
 agent=" paste "$dir" "$dir/curl.txt" merge
 is ex.com '# HTTrack bundle 1' 'header Authorization: Bearer new' \
@@ -196,3 +197,23 @@ lost=1" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
 got=$(tr -d '\r' <"$tmpdir/ex.com.hts")
 test "$(grep -c '^scope ' <<<"$got")" = 256 || fail "not 256 scope lines"
 ! grep -q '^scope s256\.org$' <<<"$got" || fail "s256.org kept"
+
+# An old header never reaches a host the old file did not cover, so a merge
+# that widens the scope of one writes the plain bundle.
+header_note="note=replaced the old bundle, because merging it would send its header lines to a new host"
+old 'header Authorization: Bearer OLD'
+assert_selftest "$two
+$header_note" paste "$dir" "$dir/two.txt" url:https://ex.com/ hosts:ex.org merge
+is ex.com "${plain[@]}"
+old 'header X-Secret: s' 'scope sso.ex.net'
+assert_selftest "$ok
+agent=
+$header_note" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
+is ex.com '# HTTrack bundle 1' cookies "$(cookie SID new)"
+# Within the old scope the header stays, and so do the old url lines.
+old 'header X-Secret: s' 'url https://other.org/x' 'scope ex.com' \
+    'scope other.org'
+assert_selftest "$ok
+agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
+is ex.com '# HTTrack bundle 1' 'header X-Secret: s' 'url https://other.org/x' \
+    'scope ex.com' 'scope other.org' cookies "$(cookie SID new)"

@@ -5384,11 +5384,24 @@ class Handler(SimpleHTTPRequestHandler):
                 b"<html><body>I love caf\xc3\xa9!</body></html>\n", "text/html"
             )
 
-    # A "//host:port" link, which must keep the page's scheme (#2726).
+    # "//host:port" links, which keep the page's scheme unless a base names
+    # one, and lose the port only when it is that scheme's default (#2726).
     def route_protorel_index(self):
         link = "//127.0.0.1:%d/protorel/a.html" % self.server.server_port
         self.send_raw(
-            ('<html><body><a href="%s">a</a></body></html>' % link).encode(),
+            (
+                '<html><body><a href="%s">a</a>'
+                '<a href="//127.0.0.1:443/skip/s.html">s</a>'
+                '<a href="//127.0.0.1:80/skip/k.html">k</a>'
+                '<a href="base.html">base</a></body></html>' % link
+            ).encode(),
+            "text/html",
+        )
+
+    def route_protorel_base(self):
+        self.send_raw(
+            b'<html><head><base href="http://127.0.0.1:1/x/"></head><body>'
+            b'<a href="//127.0.0.1:80/skip/b.html">b</a></body></html>',
             "text/html",
         )
 
@@ -5398,6 +5411,7 @@ class Handler(SimpleHTTPRequestHandler):
     ROUTES = {
         "/protorel/index.html": route_protorel_index,
         "/protorel/a.html": route_protorel_a,
+        "/protorel/base.html": route_protorel_base,
         "/nulhdr/index.html": route_nulhdr_index,
         "/nulhdr/clean.bin": route_nulhdr_file,
         "/nulhdr/in-list.bin": route_nulhdr_file,

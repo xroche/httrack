@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html><head><title>base scheme for // links</title>
+<base href="https://example.invalid/dir/">
+</head>
+<body>
+<a href="//example.invalid:443/https-default-port.html">takes https from the base, so :443 goes</a>
+<a href="//example.invalid:80/http-port.html">takes https from the base, so :80 stays</a>
+<a href="//example.invalid/plain.html">no port</a>
+</body></html>

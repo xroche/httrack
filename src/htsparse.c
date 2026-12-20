@@ -3299,6 +3299,20 @@ typedef enum {
   CAPTURE_LINK_FAIL  // capture_record() failed, so abort the parse
 } capture_link_status;
 
+/* The address a "//" link takes its scheme from: the base that applies, when
+   it names http or https, or else page_adr. */
+static const char *link_scheme_origin(const htsmoduleStructExtended *stre,
+                                      const hts_link_role p_type,
+                                      const char *page_adr) {
+  const char *const b =
+      p_type == HTS_LINK_APPLET_CODE ? stre->codebase : stre->base;
+
+  if (!link_role_is_base(p_type) &&
+      (hts_starts_with_ci(b, "http:") || hts_starts_with_ci(b, "https:")))
+    return b;
+  return page_adr;
+}
+
 /* Cut, resolve, rewrite and record the link at ps->html, given the scan
    state OK. Moves ps->html through SAUT, writes ps->sink, ps->lastsaved
    and ps->page, and updates *LINK_FETCH, *ADD_CLASS_DOTS_TO_PATCH and
@@ -3321,6 +3335,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
   hts_boolean gen_cut = HTS_FALSE; /* stopped at a write string's end */
   hts_boolean escaped_slash = HTS_FALSE; /* stopped at a script's \/ */
   hts_boolean too_long = HTS_FALSE;
+  const char *origin = NULL; /* the address a link resolves against */
 
   /* srcset: skip leading whitespace/commas before each candidate;
      the skipped bytes flush verbatim below */
@@ -3576,9 +3591,11 @@ capture_link(parse_state *const ps, const parse_link *const lk,
           } while ((b != a) && (b));
         }
       }
+      origin = heap_relative_adr(opt, ptr, from_parent);
+      if (strncmp(lien, "//", 2) == 0)
+        origin = link_scheme_origin(stre, lk->p_type, origin);
       // drop the scheme's default port from the authority
-      hts_strip_default_port(HTS_BUF(lien),
-                             heap_relative_adr(opt, ptr, from_parent));
+      hts_strip_default_port(HTS_BUF(lien), origin);
       // vérifier que l'on ne doit pas ajouter de .class
       if (!*stre->error_) {
         if (lk->add_class) {
@@ -3603,8 +3620,8 @@ capture_link(parse_state *const ps, const parse_link *const lk,
             heap_relative_fil(opt, ptr, from_parent));
         // the start page (ptr 0) holds the typed URLs, which may be local
         if ((reponse = (ptr == 0 ? ident_url_relatif_start : ident_url_relatif)(
-                 lien, heap_relative_adr(opt, ptr, from_parent),
-                 heap_relative_fil(opt, ptr, from_parent), &afs.af)) < 0) {
+                 lien, origin, heap_relative_fil(opt, ptr, from_parent),
+                 &afs.af)) < 0) {
           afs.af.adr[0] = '\0'; // erreur
           if (reponse == HTS_URL_TOO_LONG) {
             report_too_long(opt, ps, lk, ptr, written);

@@ -2258,6 +2258,23 @@ static hts_boolean paste_jar_holds(const char *jar, const char *kept) {
   return HTS_TRUE;
 }
 
+/* Does an entry of outer cover each host an entry of inner covers? */
+static hts_boolean scope_list_within(const strlist *outer,
+                                     const strlist *inner) {
+  size_t i, j;
+
+  for (i = 0; i < TypedArraySize(*inner); i++) {
+    const char *const e = TypedArrayNth(*inner, i);
+    hts_boolean covered = HTS_FALSE;
+
+    for (j = 0; j < TypedArraySize(*outer) && !covered; j++)
+      covered = scope_covers(TypedArrayNth(*outer, j), SCOPE_ENTRY_HOST(e));
+    if (!covered)
+      return HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
+
 /* Append to extra, and to text as header lines, each header line of old whose
    name the new block fresh lacks, while it is allowed and fits. */
 static void paste_merge_headers(const bundle *old, const char *fresh,
@@ -2342,12 +2359,12 @@ static const char *paste_merge_loss(const hts_bundle_args *args,
 }
 
 /* hts_bundle_write(), refusing a flag outside known. kept, when not NULL,
-   gets the records of the bundle. */
+   receives a copy of the cookie records written. */
 static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
                                hts_paste_result *result, String *kept) {
   const char *paste, *folder, *agent, *url, *hosts, *given;
   unsigned int flags;
-  hts_boolean dry_run, keep_empty, merged = HTS_FALSE;
+  hts_boolean dry_run, keep_empty, merged = HTS_FALSE, carried = HTS_FALSE;
   const char *unmerged = NULL;
   String extra = STRING_EMPTY;
   String fresh = STRING_EMPTY;
@@ -2589,7 +2606,7 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
       (!paste_scope_round_trips(&b) || !paste_scope_round_trips(&old))) {
     unmerged = "replaced the old bundle, because its scope cannot be written "
                "as scope lines";
-    goto done; // the plain write, below
+    goto done; // falls back to the plain write
   }
   StringCat(text, "# HTTrack bundle 1" LF);
   if (ua != NULL) {
@@ -2597,7 +2614,6 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
     StringCat(text, ua);
     StringCat(text, LF);
   }
-  // bundle_parse() already bounds it to HTS_URLMAXSIZE
   if (login[0] == '\0' && merged && old.login != NULL)
     (void) hts_buf_cpy_clip(HTS_BUF(login), old.login);
   if (login[0] != '\0') {
@@ -2618,6 +2634,7 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
   if (merged) {
     StringCopyS(fresh, extra);
     paste_merge_headers(&old, StringBuff(fresh), &extra, &text);
+    carried = StringLength(extra) > StringLength(fresh);
     for (i = 0; i < TypedArraySize(old.urls); i++) {
       StringCat(text, "url ");
       StringCat(text, TypedArrayNth(old.urls, i));
@@ -2640,9 +2657,12 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
     goto fail;
   }
   if (merged) {
-    unmerged = paste_merge_loss(args, known, jar);
+    unmerged = carried && !scope_list_within(&old.scope, &check.scope)
+                   ? "replaced the old bundle, because merging it would send "
+                     "its header lines to a new host"
+                   : paste_merge_loss(args, known, jar);
     if (unmerged != NULL)
-      goto done; // the plain write, below
+      goto done; // falls back to the plain write
   }
   if (kept != NULL)
     StringCopy(*kept, jar->data);

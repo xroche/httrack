@@ -1,6 +1,7 @@
 #!/bin/bash
 #
-# A "//host:port" link on an https page is fetched over https.
+# A "//host:port" link on an https page is fetched over https, keeps a port
+# that is not the default of https, and takes the scheme of a <base>.
 
 set -e
 
@@ -11,7 +12,11 @@ if test "$HTTPS_SUPPORT" == "no"; then
     exit 77
 fi
 
-bash "$top_srcdir/tests/local-crawl.sh" --tls --errors 0 --files 2 \
+bash "$top_srcdir/tests/local-crawl.sh" --tls --errors 0 --files 3 \
     --found protorel/a.html \
     --file-matches protorel/a.html PROTOREL-TARGET \
-    httrack 'BASEURL/protorel/index.html'
+    --log-found 'https://127\.0\.0\.1:[0-9]*/protorel/a\.html' \
+    --file-matches protorel/index.html '"https://127\.0\.0\.1/skip/s\.html"' \
+    --file-matches protorel/index.html '"https://127\.0\.0\.1:80/skip/k\.html"' \
+    --file-matches protorel/base.html '"http://127\.0\.0\.1/skip/b\.html"' \
+    httrack 'BASEURL/protorel/index.html' '-*/skip/*' -z
