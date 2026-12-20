@@ -39,6 +39,7 @@ Please visit our Website: http://www.httrack.com
    --pause-abort LOG drops an hts-abort.lock in the project).
  */
 
+#include <limits.h>
 #include <pthread.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -143,26 +144,41 @@ static void cancel_step(const hts_transfer *rows, int n) {
   }
 }
 
-/* Requests under poll_want the server LOG noted on arrival. */
-static int count_requests(void) {
+/* Requests under poll_want the server LOG noted on arrival. From the skip-th
+   on, those not in the n rows of inflight add to *fresh. */
+static int count_requests(int skip, const hts_transfer *inflight, int n,
+                          int *fresh) {
   char line[1024];
-  int n = 0;
+  int count = 0;
   FILE *const fp = fopen(pause_log, "r");
 
   if (fp == NULL)
     return -1;
   while (fgets(line, sizeof(line), fp) != NULL) {
-    if (strstr(line, poll_want) != NULL)
-      n++;
+    const char *const path = strchr(line, ' ');
+    int i;
+
+    if (strstr(line, poll_want) == NULL)
+      continue;
+    if (count++ < skip || path == NULL)
+      continue;
+    line[strcspn(line, "\r\n")] = '\0';
+    for (i = 0; i < n; i++) {
+      if (strcmp(inflight[i].url_fil, path + 1) == 0)
+        break;
+    }
+    if (i == n)
+      (*fresh)++;
   }
   fclose(fp);
-  return n;
+  return count;
 }
 
 /* --pause: hold the mirror once a row shows, let the in-flight requests land,
    then count what reaches the server during a quiet window. */
 static void pause_step(const hts_transfer *rows, int n) {
-  int i, before, after, ticks;
+  static hts_transfer inflight[POLL_ROWS];
+  int i, before, after, ticks, held, fresh = 0;
 
   for (i = 0; i < n && i < POLL_ROWS; i++) {
     if (strncmp(rows[i].url_fil, poll_want, strlen(poll_want)) == 0)
@@ -181,15 +197,21 @@ static void pause_step(const hts_transfer *rows, int n) {
     usleep(300000);
   }
   hts_setpause(poll_opt, 1);
-  /* a request sent before the pause arrives within this, even on a loaded CI */
-  usleep(1000000);
-  before = count_requests();
+  /* a request sent before the pause arrives within this, or is still a row */
+  usleep(100000);
+  held = HTS_GET_TRANSFERS(poll_opt, inflight, POLL_ROWS);
+  if (held < 0)
+    held = 0;
+  else if (held > POLL_ROWS)
+    held = POLL_ROWS;
+  before = count_requests(INT_MAX, inflight, 0, &fresh);
   ticks = loop_calls;
   sleep(3);
-  after = count_requests();
+  after = count_requests(before, inflight, held, &fresh);
   ticks = loop_calls - ticks;
-  printf("paused: %d requests before, %d during the pause\n", before,
-         after - before);
+  printf("paused: %d requests before, %d during the pause\n", after - fresh,
+         fresh);
+  printf("paused: %d late from before the pause\n", after - before - fresh);
   printf("paused ticks: %d\n", ticks);
   if (pause_mode == 2) {
     printf("stopping while paused\n");
