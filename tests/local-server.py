@@ -5393,7 +5393,9 @@ class Handler(SimpleHTTPRequestHandler):
                 '<html><body><a href="%s">a</a>'
                 '<a href="//127.0.0.1:443/skip/s.html">s</a>'
                 '<a href="//127.0.0.1:80/skip/k.html">k</a>'
-                '<a href="base.html">base</a></body></html>' % link
+                '<a href="base.html">base</a><a href="relbase.html">rb</a>'
+                '<a href="rootbase.html">ro</a><a href="twobase.html">tw</a>'
+                "</body></html>" % link
             ).encode(),
             "text/html",
         )
@@ -5405,6 +5407,29 @@ class Handler(SimpleHTTPRequestHandler):
             "text/html",
         )
 
+    # a relative base, and a base after another
+    def route_protorel_relbase(self):
+        self.send_raw(
+            b'<html><head><base href="sub/"></head><body>'
+            b'<a href="//127.0.0.1:80/skip/r1.html">r1</a></body></html>',
+            "text/html",
+        )
+
+    def route_protorel_rootbase(self):
+        self.send_raw(
+            b'<html><head><base href="/"></head><body>'
+            b'<a href="//127.0.0.1:80/skip/r2.html">r2</a></body></html>',
+            "text/html",
+        )
+
+    def route_protorel_twobase(self):
+        self.send_raw(
+            b'<html><head><base href="http://127.0.0.1:1/x/">'
+            b'<base href="//127.0.0.1:80/skip/"></head><body>'
+            b'<a href="r3.html">r3</a></body></html>',
+            "text/html",
+        )
+
     def route_protorel_a(self):
         self.send_raw(b"<html><body>PROTOREL-TARGET</body></html>", "text/html")
 
@@ -5412,6 +5437,9 @@ class Handler(SimpleHTTPRequestHandler):
         "/protorel/index.html": route_protorel_index,
         "/protorel/a.html": route_protorel_a,
         "/protorel/base.html": route_protorel_base,
+        "/protorel/relbase.html": route_protorel_relbase,
+        "/protorel/rootbase.html": route_protorel_rootbase,
+        "/protorel/twobase.html": route_protorel_twobase,
         "/nulhdr/index.html": route_nulhdr_index,
         "/nulhdr/clean.bin": route_nulhdr_file,
         "/nulhdr/in-list.bin": route_nulhdr_file,

@@ -94,5 +94,9 @@ else
     ident '//localhost:80/z.html' 'https://a.example' '/d/x' 'adr=https://localhost:80 fil=/z.html'
 fi
 ident '//b.example/p' 'a.example' '/d/x' 'adr=b.example fil=/p'
+# an empty host is an error on any page
+for l in '///x' '//' '//?q' '//#f'; do
+    ident "$l" 'https://a.example' '/d/x' 'error=-1'
+done
 
 selftest_run_queued

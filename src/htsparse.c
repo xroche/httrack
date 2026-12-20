@@ -1384,7 +1384,8 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
         hts_log_print(opt, LOG_WARNING, "Link is too long once resolved: %s",
                       url_nologin(opt, lien));
       } else {
-        hts_buf_cpy(link, "http://");
+        // an https page's address already names its scheme
+        hts_buf_cpy(link, link_has_authority(af2.adr) ? "" : "http://");
         hts_buf_cat(link, af2.adr);
         if (*af2.fil != '/')
           hts_buf_cat(link, "/");
@@ -3304,9 +3305,9 @@ typedef enum {
 static const char *link_scheme_origin(const htsmoduleStructExtended *stre,
                                       const hts_link_role p_type,
                                       const char *page_adr) {
-  const char *const b =
-      p_type == HTS_LINK_APPLET_CODE ? stre->codebase : stre->base;
+  const char *const b = stre->base;
 
+  // a base itself resolves against the page, as in a browser
   if (!link_role_is_base(p_type) &&
       (hts_starts_with_ci(b, "http:") || hts_starts_with_ci(b, "https:")))
     return b;

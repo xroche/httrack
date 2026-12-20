@@ -1929,20 +1929,21 @@ static const char *paste_load_records(httrackp *opt, bundle *b,
 }
 
 /* Append scope lines for b's first keep entries and those covering jar,
-   unless all of them are among the first own entries. */
+   unless all of them are among the first own entries and force is false. */
 static void paste_scope_text(const bundle *b, size_t own, size_t keep,
-                             const t_cookie *jar, String *text) {
+                             hts_boolean force, const t_cookie *jar,
+                             String *text) {
   char buffer[8192];
   char line[8192];
   char host[COOKIE_MAX_DOMAIN];
   hts_boolean *used;
-  hts_boolean any = keep > own;
+  hts_boolean any = force || keep > own;
   const char *a = jar->data;
   const strlist *const scope = &b->scope;
   const size_t n = TypedArraySize(*scope);
   size_t i;
 
-  if (n == own)
+  if (n == own && !force)
     return;
   used = calloct(n, sizeof(*used));
   if (used == NULL)
@@ -2641,7 +2642,8 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
       StringCat(text, LF);
     }
   }
-  paste_scope_text(&b, own, keep, jar, &text);
+  // an old header stays within scope lines, as in the old file
+  paste_scope_text(&b, own, keep, carried && old.scope_given, jar, &text);
   if (!keep_empty || jar->data[0] != '\0') {
     StringCat(text, "cookies" LF);
     cookie_records_text(jar, &text);
@@ -2657,7 +2659,9 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
     goto fail;
   }
   if (merged) {
-    unmerged = carried && !scope_list_within(&old.scope, &check.scope)
+    // without scope lines, a start URL naming the bundle widens its scope
+    unmerged = carried && !(old.scope_given && check.scope_given &&
+                            scope_list_within(&old.scope, &check.scope))
                    ? "replaced the old bundle, because merging it would send "
                      "its header lines to a new host"
                    : paste_merge_loss(args, known, jar);

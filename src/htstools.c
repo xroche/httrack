@@ -119,7 +119,9 @@ static int ident_url_resolve(const char *lien, const char *origin_adr,
     char BIGSTK abs[HTS_URLMAXSIZE * 2];
 #endif
 
-    if (origin_adr != NULL && hts_starts_with_ci(origin_adr, "https:")) {
+    // an empty host stays an error, as on an http page
+    if (origin_adr != NULL && hts_starts_with_ci(origin_adr, "https:") &&
+        strchr("/?#", lien[2]) == NULL) {
 #if HTS_USEOPENSSL
       if (!hts_buf_try_cpy(HTS_BUF(abs), "https:") ||
           !hts_buf_try_cat(HTS_BUF(abs), lien))
