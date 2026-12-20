@@ -762,6 +762,7 @@ static int st_loginhits(httrackp *opt, int argc, char **argv) {
       {"https://evil.test/account/login", NULL, "//evil.test/account/login",
        "#", HTS_FALSE},
       {login, NULL, "/account/login?a#b", "#top", HTS_TRUE},
+      {login, NULL, NULL, "/zzz#/../account/login", HTS_FALSE},
       {NULL, NULL, NULL, "/account/login", HTS_FALSE},
   };
 

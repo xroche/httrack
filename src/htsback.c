@@ -1115,13 +1115,18 @@ hts_boolean back_location_hits_login(const char *login, const char *adr,
                                      const char *fil, const char *location) {
   char lhost[COOKIE_MAX_DOMAIN], thost[COOKIE_MAX_DOMAIN];
   lien_adrfil BIGSTK page, target;
+  char BIGSTK link[HTS_URLMAXSIZE * 2];
   hts_span lpath, tpath;
 
-  if (location[0] == '#') { // a bare fragment stays on the asked page
+  // as the engine follows a redirect: without its fragment
+  if (!hts_buf_try_cpy(HTS_BUF(link), location))
+    return HTS_FALSE;
+  url_drop_fragment(link);
+  if (link[0] == '\0' && location[0] == '#') { // stays on the asked page
     if (!hts_buf_try_cpy(HTS_BUF(target.adr), adr) ||
         !hts_buf_try_cpy(HTS_BUF(target.fil), fil))
       return HTS_FALSE;
-  } else if (ident_url_relatif(location, adr, fil, &target) != 0) {
+  } else if (ident_url_relatif(link, adr, fil, &target) != 0) {
     return HTS_FALSE;
   }
   return login != NULL && ident_url_absolute(login, &page) >= 0 &&
