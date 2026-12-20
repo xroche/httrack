@@ -2259,8 +2259,9 @@ static hts_boolean paste_jar_holds(const char *jar, const char *kept) {
   return HTS_TRUE;
 }
 
-/* Does an entry of outer cover each host an entry of inner covers? */
-static hts_boolean scope_list_within(const strlist *outer,
+/* Does one of the first n entries of outer cover each host an entry of inner
+   covers? */
+static hts_boolean scope_list_within(const strlist *outer, size_t n,
                                      const strlist *inner) {
   size_t i, j;
 
@@ -2268,7 +2269,7 @@ static hts_boolean scope_list_within(const strlist *outer,
     const char *const e = TypedArrayNth(*inner, i);
     hts_boolean covered = HTS_FALSE;
 
-    for (j = 0; j < TypedArraySize(*outer) && !covered; j++)
+    for (j = 0; j < n && j < TypedArraySize(*outer) && !covered; j++)
       covered = scope_covers(TypedArrayNth(*outer, j), SCOPE_ENTRY_HOST(e));
     if (!covered)
       return HTS_FALSE;
@@ -2660,11 +2661,17 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
   }
   if (merged) {
     // without scope lines, a start URL naming the bundle widens its scope
-    unmerged = carried && !(old.scope_given && check.scope_given &&
-                            scope_list_within(&old.scope, &check.scope))
-                   ? "replaced the old bundle, because merging it would send "
-                     "its header lines to a new host"
-                   : paste_merge_loss(args, known, jar);
+    if (carried && !(old.scope_given && check.scope_given &&
+                     scope_list_within(&old.scope, TypedArraySize(old.scope),
+                                       &check.scope)))
+      unmerged = "replaced the old bundle, because merging it would send its "
+                 "header lines to a new host";
+    else if (StringNotEmpty(fresh) &&
+             !scope_list_within(&b.scope, own, &check.scope))
+      unmerged = "replaced the old bundle, because merging it would send the "
+                 "new header lines to the old file's hosts";
+    else
+      unmerged = paste_merge_loss(args, known, jar);
     if (unmerged != NULL)
       goto done; // falls back to the plain write
   }

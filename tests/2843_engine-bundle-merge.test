@@ -47,16 +47,24 @@ assert_selftest "$ok
 agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/
 is ex.com '# HTTrack bundle 1' cookies "$(cookie SID new)"
 
-# The url and scope lines, the login and the headers the new set lacks stay.
-# The UA, the cookies and a header the new set names, in any case, are new.
+# The url and scope lines, the login and the old headers stay. The UA and
+# the cookies are new.
 old "${full[@]}"
 assert_selftest "$ok
 agent=NewUA" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge \
-    agent:NewUA 'header:accept-language: en'
+    agent:NewUA
 is ex.com '# HTTrack bundle 1' 'ua NewUA' 'login https://sso.ex.com/login' \
-    'header accept-language: en' 'header Authorization: Bearer old' \
-    'header X-Old: 1' 'url https://ex.com/members/' 'url https://other.org/x' \
-    'scope ex.com' 'scope sso.ex.net' cookies "$(cookie SID new)"
+    'header Authorization: Bearer old' 'header X-Old: 1' \
+    'header Accept-Language: fr' 'url https://ex.com/members/' \
+    'url https://other.org/x' 'scope ex.com' 'scope sso.ex.net' cookies \
+    "$(cookie SID new)"
+# A header the new set names, in any case, is new, and the others stay.
+old 'header Accept-Language: fr' 'header X-Old: 1' 'scope ex.com'
+assert_selftest "$ok
+agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge \
+    'header:accept-language: en'
+is ex.com '# HTTrack bundle 1' 'header accept-language: en' \
+    'header X-Old: 1' 'scope ex.com' cookies "$(cookie SID new)"
 
 # A new login line wins. With no scope line, the url lines give the scope.
 old 'login https://sso.ex.com/login' 'url https://other.org/x'
@@ -68,13 +76,20 @@ is ex.com '# HTTrack bundle 1' 'login https://ex.com/signin' \
     "$(cookie SID new)"
 
 # A cURL paste's Authorization replaces the old one rather than doubling it.
-old 'header Authorization: Bearer old' 'header X-Old: 1' 'scope ex.com' \
-    'scope sso.ex.net'
+curl_jar=".ex.com${tab}TRUE${tab}/${tab}TRUE${tab}0${tab}a${tab}1"
+old 'header Authorization: Bearer old' 'header X-Old: 1' 'scope ex.com'
 assert_selftest "$ok
 agent=" paste "$dir" "$dir/curl.txt" merge
 is ex.com '# HTTrack bundle 1' 'header Authorization: Bearer new' \
-    'header X-Old: 1' 'scope ex.com' 'scope sso.ex.net' cookies \
-    ".ex.com${tab}TRUE${tab}/${tab}TRUE${tab}0${tab}a${tab}1"
+    'header X-Old: 1' 'scope ex.com' cookies "$curl_jar"
+# A new header never reaches an old host the new login does not cover.
+old 'url https://other.org/x' 'scope ex.com' 'scope other.org'
+assert_selftest "$ok
+agent=
+note=replaced the old bundle, because merging it would send the new header lines to the old file's hosts" \
+    paste "$dir" "$dir/curl.txt" merge
+is ex.com '# HTTrack bundle 1' 'header Authorization: Bearer new' cookies \
+    "$curl_jar"
 
 # A missing or unreadable old file is a plain write, and a dry run writes none.
 for prior in none bad; do
