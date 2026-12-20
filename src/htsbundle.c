@@ -1929,10 +1929,11 @@ static const char *paste_load_records(httrackp *opt, bundle *b,
 }
 
 /* Append scope lines for b's first keep entries and those covering jar,
-   unless all of them are among the first own entries and force is false. */
-static void paste_scope_text(const bundle *b, size_t own, size_t keep,
-                             hts_boolean force, const t_cookie *jar,
-                             String *text) {
+   unless all of them are among the first own entries and force is false.
+   Returns HTS_FALSE when out of memory. */
+static hts_boolean paste_scope_text(const bundle *b, size_t own, size_t keep,
+                                    hts_boolean force, const t_cookie *jar,
+                                    String *text) {
   char buffer[8192];
   char line[8192];
   char host[COOKIE_MAX_DOMAIN];
@@ -1943,11 +1944,11 @@ static void paste_scope_text(const bundle *b, size_t own, size_t keep,
   const size_t n = TypedArraySize(*scope);
   size_t i;
 
-  if (n == own && !force)
-    return;
+  if (n == 0 || (n == own && !force))
+    return HTS_TRUE;
   used = calloct(n, sizeof(*used));
   if (used == NULL)
-    return;
+    return HTS_FALSE;
   while (*a != '\0') {
     a += binput(a, HTS_BUF(line));
     if (!cookie_host(cookie_get(HTS_SIZED(buffer), line, 0), HTS_SIZED(host)))
@@ -1969,6 +1970,7 @@ static void paste_scope_text(const bundle *b, size_t own, size_t keep,
     }
   }
   freet(used);
+  return HTS_TRUE;
 }
 
 /* Count the records of jar into *count, and list their domains in hosts,
@@ -2643,8 +2645,11 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
       StringCat(text, LF);
     }
   }
-  // an old header stays within scope lines, as in the old file
-  paste_scope_text(&b, own, keep, carried && old.scope_given, jar, &text);
+  // old scope lines stay, or the url lines and start URLs would widen them
+  if (!paste_scope_text(&b, own, keep, merged && old.scope_given, jar, &text)) {
+    paste_fail(result, "out of memory");
+    goto fail;
+  }
   if (!keep_empty || jar->data[0] != '\0') {
     StringCat(text, "cookies" LF);
     cookie_records_text(jar, &text);
@@ -2661,7 +2666,7 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
   }
   if (merged) {
     // without scope lines, a start URL naming the bundle widens its scope
-    if (carried && !(old.scope_given && check.scope_given &&
+    if (carried && !(old.scope_given &&
                      scope_list_within(&old.scope, TypedArraySize(old.scope),
                                        &check.scope)))
       unmerged = "replaced the old bundle, because merging it would send its "

@@ -234,6 +234,22 @@ assert_selftest "$ok
 agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
 is ex.com '# HTTrack bundle 1' 'header X-Secret: s' 'url https://other.org/x' \
     'scope ex.com' 'scope other.org' cookies "$(cookie SID new)"
+# Old scope lines always stay, so the url lines and a start URL naming the
+# bundle never widen what the new UA reaches.
+old 'url https://other.org/x' 'scope ex.com'
+assert_selftest "$ok
+agent=NewUA" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge \
+    agent:NewUA
+is ex.com '# HTTrack bundle 1' 'ua NewUA' 'url https://other.org/x' \
+    'scope ex.com' cookies "$(cookie SID new)"
+assert_selftest "url https://other.org/x
+cookie .ex.com SID=new
+https://ex.com ua=NewUA headers=global
+https://other.org ua=global headers=global
+https://evil.org ua=global headers=global" bundle "$dir" \
+    'https://ex.com/#httrack-bundle=ex.com' \
+    'https://evil.org/#httrack-bundle=ex.com' host:https://ex.com \
+    host:https://other.org host:https://evil.org
 # Without scope lines a start URL naming the bundle widens its scope, so the
 # old header stays only within scope lines, written even when the new login
 # needs none.
