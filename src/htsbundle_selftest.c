@@ -101,7 +101,8 @@ static int st_bundle(httrackp *opt, int argc, char **argv) {
 
   if (argc < 2 || jar == NULL) {
     fprintf(stderr, "bundle: takes <dir> <url>... [host:<adr>]... "
-                    "[hide:<text>]... [jar:<file>] [twice] [b0]\n");
+                    "[login:<adr>]... [hide:<text>]... [jar:<file>] [twice] "
+                    "[b0]\n");
     freet(jar);
     return 1;
   }
@@ -122,6 +123,7 @@ static int st_bundle(httrackp *opt, int argc, char **argv) {
       opt->cookie = NULL;
     } else if (strncmp(argv[i], "host:", 5) != 0 &&
                strncmp(argv[i], "hide:", 5) != 0 &&
+               strncmp(argv[i], "login:", 6) != 0 &&
                hts_buf_try_cpy(HTS_BUF(buff), argv[i])) {
       assertf(hts_bundle_take(opt, buff) == NULL);
     }
@@ -160,6 +162,12 @@ static int st_bundle(httrackp *opt, int argc, char **argv) {
       }
       putchar('\n');
       hts_slot_strings_free(&slot);
+    } else if (strncmp(argv[i], "login:", 6) == 0) {
+      const char *name, *login;
+
+      hts_bundle_login(opt, argv[i] + 6, &name, &login);
+      printf("login %s bundle=%s login=%s\n", argv[i] + 6,
+             name != NULL ? name : "-", login != NULL ? login : "-");
     } else if (strncmp(argv[i], "hide:", 5) == 0) {
       char shown[HTS_URLMAXSIZE * 2];
 
@@ -346,13 +354,13 @@ static void paste_unescape(char *s) {
   *d = '\0';
 }
 
-/* -#test=paste <dir> <file> [agent:<ua>] [url:<url>] [hosts:<list>] [dry]
-   [keep] [header:<line>]... [headerfile:<file>]...: turn the paste held in
-   file into a bundle in dir, and print what came back. keep passes
-   HTS_PASTE_KEEP_EMPTY. A header line has its \r and \n decoded, and a
-   header file is one line as it stands. */
+/* -#test=paste <dir> <file> [agent:<ua>] [url:<url>] [hosts:<list>]
+   [login:<url>] [oldsize] [dry] [keep] [header:<line>]...
+   [headerfile:<file>]...: turn the paste held in file into a bundle in dir, and
+   print what came back. keep passes HTS_PASTE_KEEP_EMPTY. A header line has its
+   \r and \n decoded, and a header file is one line as it stands. */
 static int st_paste(httrackp *opt, int argc, char **argv) {
-  const char *agent = NULL, *url = NULL, *hosts = NULL;
+  const char *agent = NULL, *url = NULL, *hosts = NULL, *login = NULL;
   hts_boolean dry = HTS_FALSE, keep = HTS_FALSE;
   hts_bundle_args args = {.size = sizeof(hts_bundle_args)};
   const char *headers[16];
@@ -371,7 +379,7 @@ static int st_paste(httrackp *opt, int argc, char **argv) {
     file = readfile2_utf8(argv[1], &filesize);
   if (file == NULL || res == NULL) {
     fprintf(stderr, "paste: takes <dir> <file> [agent:<ua>] [url:<url>] "
-                    "[hosts:<list>] "
+                    "[hosts:<list>] [login:<url>] [oldsize] "
                     "[dry] [keep] [header:<line>]... [headerfile:<file>]...\n");
     freet(file);
     freet(res);
@@ -386,6 +394,10 @@ static int st_paste(httrackp *opt, int argc, char **argv) {
       url = argv[i] + 4;
     else if (strncmp(argv[i], "hosts:", 6) == 0)
       hosts = argv[i] + 6;
+    else if (strncmp(argv[i], "login:", 6) == 0)
+      login = argv[i] + 6;
+    else if (strcmp(argv[i], "oldsize") == 0)
+      args.size = offsetof(hts_bundle_args, login);
     else if (strcmp(argv[i], "dry") == 0)
       dry = HTS_TRUE;
     else if (strcmp(argv[i], "keep") == 0)
@@ -425,6 +437,7 @@ static int st_paste(httrackp *opt, int argc, char **argv) {
       (keep ? HTS_PASTE_KEEP_EMPTY : 0) | (dry ? HTS_PASTE_DRY_RUN : 0);
   args.headers = headers;
   args.nheaders = nheaders;
+  args.login = login;
   if (strlen(StringBuff(paste)) != StringLength(paste)) {
     printf("refused: the file holds a NUL\n");
   } else if (!hts_bundle_write(&args, res)) {
@@ -803,8 +816,8 @@ static int st_livelogin(httrackp *opt, int argc, char **argv) {
 const struct selftest_entry selftests_bundle[] = {
     {"bundlecut", "<url>", "the login bundle a start URL names", st_bundlecut},
     {"bundle",
-     "<dir> <url>... [host:<adr>]... [hide:<text>]... [jar:<file>] [twice] "
-     "[b0]",
+     "<dir> <url>... [host:<adr>]... [login:<adr>]... [hide:<text>]... "
+     "[jar:<file>] [twice] [b0]",
      "load login bundles and print the identity each host gets", st_bundle},
     {"regdomain", "[host]...", "the registrable domain of each host",
      st_regdomain},
@@ -818,7 +831,8 @@ const struct selftest_entry selftests_bundle[] = {
      "each _checked bundle form and its deprecated twin agree",
      st_bundlechecked},
     {"paste",
-     "<dir> <file> [agent:<ua>] [url:<url>] [hosts:<list>] [dry] [keep] "
+     "<dir> <file> [agent:<ua>] [url:<url>] [hosts:<list>] [login:<url>] "
+     "[oldsize] [dry] [keep] "
      "[header:<line>]... [headerfile:<file>]...",
      "turn a pasted cURL command or cookies.txt into a login bundle", st_paste},
     {"pasterace", "<dir> <rounds>",

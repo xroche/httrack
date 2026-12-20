@@ -416,11 +416,11 @@ hts_set_log_vprint_callback(void (*callback)(httrackp *opt, int type,
 HTSEXT_API const char *hts_is_available(void);
 
 /** Is the optional feature @p name built in? The names, in any case, are
-    "ipv6", "tls", "brotli", "zstd", "mptcp", "bundle-headers", "live-login"
-    and "challenge-hook". "bundle-headers" names the hts_bundle_write() call,
-    and "live-login" hts_add_cookie() and hts_reload_bundles(). "mptcp" also
-    asks the running system, so it is valid after hts_init(). An unknown name
-    or NULL is HTS_FALSE. */
+    "ipv6", "tls", "brotli", "zstd", "mptcp", "bundle-headers", "live-login",
+    "challenge-hook" and "bundle-login". "bundle-headers" names the
+   hts_bundle_write() call, and "live-login" hts_add_cookie() and
+   hts_reload_bundles(). "mptcp" also asks the running system, so it is valid
+   after hts_init(). An unknown name or NULL is HTS_FALSE. */
 HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_has_feature(const char *name);
 
 /** HTTrack version id string. Static storage; do not free. */
@@ -1396,6 +1396,10 @@ typedef struct hts_bundle_args {
       Accept-Language. headers may be NULL when nheaders is 0. */
   const char *const *headers;
   size_t nheaders;
+  /** is the login page, or NULL. The bundle's login line keeps its scheme,
+      host, port and path. An engine without hts_has_feature("bundle-login")
+      ignores it. */
+  const char *login;
 } hts_bundle_args;
 
 /** Do what hts_bundle_from_paste_hosts_checked() does, and write args->headers

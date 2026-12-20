@@ -1102,6 +1102,48 @@ hts_boolean back_location_is_login(hts_span location) {
   return HTS_FALSE;
 }
 
+/* Copy af's host into host, and point path at its path without the query and
+   the fragment. */
+static hts_boolean back_host_path(const lien_adrfil *af,
+                                  char host[COOKIE_MAX_DOMAIN],
+                                  hts_span *path) {
+  *path = hts_span_at(af->fil, strcspn(af->fil, "?#"));
+  return cookie_host(af->adr, host, COOKIE_MAX_DOMAIN);
+}
+
+hts_boolean back_location_hits_login(const char *login, const char *adr,
+                                     const char *fil, const char *location) {
+  char lhost[COOKIE_MAX_DOMAIN], thost[COOKIE_MAX_DOMAIN];
+  lien_adrfil BIGSTK page, target;
+  char BIGSTK link[HTS_URLMAXSIZE * 2];
+  hts_span lpath, tpath;
+
+  // the scheme does not count, and a build without TLS refuses https
+  if (login == NULL ||
+      !hts_buf_try_cpy(HTS_BUF(link), hts_starts_with_ci(login, "https://")
+                                          ? "http://"
+                                          : "") ||
+      !hts_buf_try_cat(HTS_BUF(link), hts_starts_with_ci(login, "https://")
+                                          ? login + 8
+                                          : login) ||
+      ident_url_absolute(link, &page) < 0)
+    return HTS_FALSE;
+  // as the engine follows a redirect: without its fragment
+  if (!hts_buf_try_cpy(HTS_BUF(link), location))
+    return HTS_FALSE;
+  url_drop_fragment(link);
+  if (link[0] == '\0' && location[0] == '#') { // stays on the asked page
+    if (!hts_buf_try_cpy(HTS_BUF(target.adr), adr) ||
+        !hts_buf_try_cpy(HTS_BUF(target.fil), fil))
+      return HTS_FALSE;
+  } else if (ident_url_relatif(link, adr, fil, &target) != 0) {
+    return HTS_FALSE;
+  }
+  return back_host_path(&page, lhost, &lpath) &&
+         back_host_path(&target, thost, &tpath) && strcmp(lhost, thost) == 0 &&
+         hts_span_eq(lpath, tpath);
+}
+
 hts_boolean back_transfer_failed(const int statuscode) {
   switch (statuscode) {
   case STATUSCODE_TOO_BIG:
@@ -5540,14 +5582,18 @@ static hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
   challenge.looks_like_login =
       !bot && back_location_is_login(hts_span_of(location)) &&
       !back_location_is_login(hts_span_of(back->url_fil));
+  hts_bundle_login(opt, back->url_adr, &challenge.bundle, &challenge.login);
+  challenge.hits_login = back_location_hits_login(
+      challenge.login, back->url_adr, back->url_fil, location);
   if (RUN_CALLBACK1(opt, challenge, &challenge) != HTS_CHALLENGE_PAUSE)
     return HTS_FALSE;
+  // pause before logging, to narrow the window where a resume is overwritten
+  (void) hts_setpause(opt, 1);
   hts_log_print(opt, LOG_NOTICE,
                 "Crawl paused on a %s at %s%s, which is fetched again on "
                 "resume",
                 bot ? "bot challenge" : "redirect",
                 adr_nologin(opt, back->url_adr), back->url_fil);
-  (void) hts_setpause(opt, 1);
   hts_control_challenge(opt, url);
   back_slot_close_fail(opt, sback, i, STATUSCODE_CHALLENGE,
                        "Challenge, fetched again on resume");

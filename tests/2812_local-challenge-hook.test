@@ -55,13 +55,14 @@ grep -q "CHALLENGE BODY" "$tmpdir/plain/127.0.0.1_$port/page.html" ||
 cache_has "$tmpdir/plain" "CHALLENGE BODY" || fail "no hook: the cache probe is blind"
 test "$(hits /page.html)" -eq 1 || fail_dump "no hook: page retried" "$tmpdir/srv.out"
 
-# run_hook NAME [option...] sets $reply and $mirror.
+# run_hook NAME [option...] sets $reply and $mirror. $start overrides the URL.
 run_hook() {
     local name=$1
     shift
     : >"$tmpdir/srv.out"
     reply=$(MIRRORVERDICT_SRVLOG=$(nativepath "$tmpdir/srv.out") \
-        run_with_timeout 120 "$MIRRORVERDICT_BIN" challenge "$base/index.html" \
+        run_with_timeout 120 "$MIRRORVERDICT_BIN" challenge \
+        "${start:-$base/index.html}" \
         "$(nativepath "$tmpdir/$name")" "$@" 2>"$tmpdir/err") ||
         fail "$name: mirrorverdict failed: $reply $(cat "$tmpdir/err")"
     grep -q '^rc: 0$' <<<"$reply" || fail "$name: the mirror did not return 0: $reply"
@@ -82,8 +83,11 @@ for line in "1 bot 403 $base/page.html - -" "1 bot 503 $base/busy.html - -" \
     n=$(command grep -cxF "challenge: ${line#* }" <<<"$reply" || true)
     test "$n" = "${line%% *}" || fail "hook: saw \"${line#* }\" $n times: $reply"
 done
+if grep -q '^challenge-bundle:' <<<"$reply"; then
+    fail "hook: a bundle was named with none loaded: $reply"
+fi
 # Each pause held every new request until the resume.
-grep -q '^challenge-pauses: 12 quiet: 12$' <<<"$reply" ||
+grep -q '^challenge-pauses: 12 quiet: 12 reloads-in-pause: 0$' <<<"$reply" ||
     fail_dump "hook: not 12 quiet pauses: $reply" "$tmpdir/srv.out"
 assert_saved page.html "PAGE CONTENT"
 assert_saved busy.html "BUSY CONTENT"
@@ -110,7 +114,7 @@ test "$(hits /page.html)" -eq 2 || fail_dump "page not fetched twice" "$tmpdir/s
 
 # -%N0 names each link before its fetch, so the requeue of the main loop runs.
 run_hook nodelay --retries=1 -%N0
-grep -q '^challenge-pauses: 12 quiet: 12$' <<<"$reply" || fail "-%N0: pauses: $reply"
+grep -q '^challenge-pauses: 12 quiet: 12 reloads-in-pause: 0$' <<<"$reply" || fail "-%N0: pauses: $reply"
 # The type probe asks again after a pause, so the image is still named .png.
 assert_png nodelay
 assert_saved page.html "PAGE CONTENT"
@@ -130,3 +134,22 @@ n=$(count_matching_lines '"event":"paused","cause":"challenge","url":"' "$events
 test "$n" = 12 || fail "--control: ${n} paused lines: $(<"$events")"
 grep -qF "\"event\":\"paused\",\"cause\":\"challenge\",\"url\":\"${base}/page.html\"," "$events" ||
     fail "--control: no paused line for page.html: $(<"$events")"
+
+# A bundle covering the host names itself and its login page, and a redirect to
+# that page hits it whatever the query.
+mkdir "$tmpdir/bundled"
+printf '%s\n' '# HTTrack bundle 1' "login $base/account/login.php?next=1" \
+    cookies >"$tmpdir/bundled/site.hts"
+# A pause applies a bundle reload, as a re-login needs, also in the type
+# probe of img, which has no extension.
+start="$base/index.html#httrack-bundle=site" \
+    MIRRORVERDICT_RELOAD="$base/img" run_hook bundled --retries=1
+grep -q '^challenge-pauses: .* reloads-in-pause: 1$' <<<"$reply" ||
+    fail "bundled: the reload did not apply during the pause: $reply"
+login="$base/account/login.php"
+for line in "$base/members.html site $login hits" \
+    "$base/signin.html site $login hits" "$base/old.html site $login -" \
+    "$base/page.html site $login -"; do # page.html is a bot challenge
+    grep -qxF "challenge-bundle: $line" <<<"$reply" ||
+        fail "bundled: no \"$line\": $reply"
+done

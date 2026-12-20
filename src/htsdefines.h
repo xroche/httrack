@@ -367,6 +367,15 @@ typedef struct hts_challenge {
       reached from a page that is not one? A guess only, so a GUI that knows
       its login URL should compare location instead. */
   hts_boolean looks_like_login;
+  /* Read the three fields below only when hts_has_feature("bundle-login"),
+     because an older engine's struct ends here. */
+  /** names the loaded bundle whose scope holds url's host, or is NULL */
+  const char *bundle;
+  /** is that bundle's login line, or NULL when it has none */
+  const char *login;
+  /** Is location, resolved against url, on the login page? Only the host,
+      in any case, and the exact path count. */
+  hts_boolean hits_login;
 } hts_challenge;
 
 /** Fires on a bot challenge and on every redirect, before the body is read.
@@ -374,10 +383,10 @@ typedef struct hts_challenge {
     The strings live for the call only. On HTS_CHALLENGE_PAUSE the engine saves
     nothing for the URL, queues it again without spending a retry, and holds
     new transfers with hts_setpause(opt, 1). Any thread may resume with
-    hts_setpause(opt, 0). A challenge that comes back pauses again each time,
-    with no cap, and a pause nobody resumes waits forever: the caller owns the
-    limit. hts_has_feature("challenge-hook") tells whether the engine calls
-    it. */
+    hts_setpause(opt, 0), once the hook has returned. A challenge that comes
+   back pauses again each time, with no cap, and a pause nobody resumes waits
+   forever: the caller owns the limit. hts_has_feature("challenge-hook") tells
+   whether the engine calls it. */
 typedef hts_challenge_action (*t_hts_htmlcheck_challenge)(
     t_hts_callbackarg *carg, httrackp *opt, const hts_challenge *challenge);
 

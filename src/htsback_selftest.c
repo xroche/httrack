@@ -728,6 +728,70 @@ static int st_loginlocation(httrackp *opt, int argc, char **argv) {
   return st_verdict("loginlocation", err);
 }
 
+/* The asked page is https://login.example.com/x unless a case sets adr or fil.
+ */
+static int st_loginhits(httrackp *opt, int argc, char **argv) {
+#define HTTPS_HIT (HTS_USEOPENSSL ? HTS_TRUE : HTS_FALSE)
+  static const char login[] = "https://Login.Example.com/account/login";
+
+  static const struct {
+    const char *login, *adr, *fil, *location;
+    hts_boolean hit;
+  } cases[] = {
+      {login, NULL, NULL, "/account/login?next=/x", HTS_TRUE},
+      {"http://login.example.com/account/login", NULL, NULL, "/account/login",
+       HTS_TRUE},
+      {login, NULL, "/account/x", "login", HTS_TRUE},
+      {login, NULL, NULL, "/x/../account/login", HTS_TRUE},
+      // a build without TLS cannot follow an https redirect
+      {login, "http://login.example.com", NULL,
+       "https://LOGIN.example.com:8443/account/login#f", HTTPS_HIT},
+      {login, "https://example.com", NULL, "/account/login", HTS_FALSE},
+      {login, NULL, NULL, "https://login.example.com@evil.test/account/login",
+       HTS_FALSE},
+      {login, NULL, NULL, "/account/Login", HTS_FALSE},
+      {login, NULL, NULL, "/account/login/", HTS_FALSE},
+      {login, NULL, NULL, "/account/log", HTS_FALSE},
+      {login, NULL, NULL, "", HTS_FALSE},
+      {login, NULL, "/account/login", "", HTS_FALSE},
+      {login, NULL, "/account/login", "#top", HTS_TRUE},
+      {"https://login.example.com/", NULL, NULL, "https://login.example.com?a",
+       HTTPS_HIT},
+      {"https://login.example.com/", NULL, NULL, "#top", HTS_FALSE},
+      {"https://login.example.com/", NULL, NULL, "/a", HTS_FALSE},
+      {login, NULL, NULL, "https://login.example.com.evil.test/account/login",
+       HTS_FALSE},
+      {"https://login.example.com:8443/account/login?a=1", NULL, NULL,
+       "/account/login", HTS_TRUE},
+      {"https://evil.test/account/login", NULL, "//evil.test/account/login",
+       "#", HTS_FALSE},
+      {login, NULL, "/account/login?a#b", "#top", HTS_TRUE},
+      {login, NULL, NULL, "/zzz#/../account/login", HTS_FALSE},
+      {NULL, NULL, NULL, "/account/login", HTS_FALSE},
+  };
+
+  size_t i;
+  int err = 0;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const char *const adr =
+        cases[i].adr != NULL ? cases[i].adr : "https://login.example.com";
+    const char *const fil = cases[i].fil != NULL ? cases[i].fil : "/x";
+
+    if (back_location_hits_login(cases[i].login, adr, fil, cases[i].location) !=
+        cases[i].hit) {
+      fprintf(stderr, "loginhits: case %d (%s from %s%s) is wrong\n", (int) i,
+              cases[i].location, adr, fil);
+      err = 1;
+    }
+  }
+  return st_verdict("loginhits", err);
+#undef HTTPS_HIT
+}
+
 /* back_is_bot_challenge(): an error status with cf-mitigated, nothing else. */
 static int st_botchallenge(httrackp *opt, int argc, char **argv) {
   static const struct {
@@ -4563,6 +4627,8 @@ const struct selftest_entry selftests_back[] = {
     {"loginlocation", "",
      "which redirect targets the challenge hook takes for a login page",
      st_loginlocation},
+    {"loginhits", "", "which redirect targets are on a bundle's login page",
+     st_loginhits},
     {"botchallenge", "",
      "a bot challenge is an error status with a cf-mitigated header",
      st_botchallenge},
