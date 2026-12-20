@@ -1,0 +1,240 @@
+#!/bin/bash
+# -t fetches the links the crawl refuses, to report broken ones, but saves
+# none of them. Without -t a refused link is never requested. A probe never
+# leaves the --control envelope, nor bypasses robots.txt or a -H ban.
+set -eu
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_testlinks.XXXXXX") || exit 1
+crawlpid=
+cleanup() {
+    set +e
+    test -z "$crawlpid" || kill_tree "$crawlpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="${tmpdir}/root"
+mkdir -p "${root}/out" "${root}/sub" "${root}/nobots" "${root}/hops" \
+    "${root}/lh" "${root}/cb"
+# The second link to x.html must not probe it twice.
+printf '<html><body><a href="out/x.html">x again</a></body></html>\n' \
+    >"${root}/in.html"
+# Under -r2 -n the <a> is refused for depth and the <img> taken as an embed.
+printf '<html><body><a href="g7.gif">g</a><img src="g7.gif"></body></html>\n' \
+    >"${root}/sub/deep.html"
+printf 'GIF89a' >"${root}/sub/g7.gif"
+printf '<html><body>x</body></html>\n' >"${root}/out/x.html"
+printf 'GIF89a' >"${root}/out/pic.gif"
+printf '<html><body>nobots</body></html>\n' >"${root}/nobots/p.html"
+printf 'final\n' >"${root}/hops/final.html"
+printf 'ok\n' >"${root}/lh/ok.html"
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$root"
+host="127.0.0.1_${SRV_PORT}"
+# localhost is a second name of the server, whose robots.txt nobody read yet.
+# /hops/old.html answers 301, /NOBOTS/a.html 301 to /nobots/a.html, which
+# robots.txt forbids, and /big/e/500.html 500.
+lh="http://localhost:${SRV_PORT}"
+cat >"${root}/index.html" <<EOF
+<html><body>
+<a href="index.html">self</a>
+<a href="in.html">in</a>
+<a href="sub/deep.html">deep</a>
+<a href="out/x.html">x</a>
+<a href="out/gone.html">gone</a>
+<img src="out/pic.gif">
+<a href="nobots/p.html">nobots</a>
+<a href="${lh}/nobots/q.html">nobots elsewhere</a>
+<a href="${lh}/env.html">elsewhere</a>
+<a href="${lh}/lh/ok.html">taken elsewhere</a>
+<a href="hops/old.html">moved</a>
+<a href="NOBOTS/a.html">moved case</a>
+<a href="/big/e/500.html">error</a>
+<a href="ftp://127.0.0.1:1/f.zip">ftp</a>
+</body></html>
+EOF
+# Every crawl but --testlinks refuses these, and takes localhost's /lh/.
+rules=('-*/out/*' '-*/hops/*' '-*/big/*' "+localhost:${SRV_PORT}/lh/*")
+
+require_httrack
+
+mark() { wc -l <"$SRV_LOG" >"${tmpdir}/mark-$1"; }
+
+crawl() { # crawl <label> [httrack args...]
+    local label=$1
+    shift
+    mark "$label"
+    local_crawl --log "${tmpdir}/crawl-${label}.log" \
+        "${BASEURL}/index.html" -O "${tmpdir}/out-${label}" --quiet \
+        --max-time=120 --timeout=30 --robots=2 -F nobotsrobots -R1 "$@" ||
+        fail "crawl ${label} failed"
+}
+
+# requests <label> <path>: how many times the crawl <label> asked for <path>
+requests() {
+    local from
+    from=$(($(<"${tmpdir}/mark-$1") + 1))
+    tail -n "+${from}" "$SRV_LOG" |
+        awk -v p="\"GET $2 HTTP/" 'index($0, p) { n++ } END { print n + 0 }'
+}
+
+expect_requests() { # expect_requests <label> <path> <count>
+    local got
+    got=$(requests "$1" "$2")
+    test "$got" -eq "$3" ||
+        fail "$1: $2 was requested ${got} times, expected $3"
+}
+
+# mirrored <label>: the files saved under a host directory, on any host
+mirrored() {
+    local dir="${tmpdir}/out-$1"
+    find "$dir" -path "${dir}/hts-cache" -prune -o -type f -path "${dir}/*/*" \
+        -print | sed "s#^${dir}/##" | LC_ALL=C sort
+}
+
+log_has() { # log_has <label> <ERE>
+    grep -aEq "$2" "${tmpdir}/out-$1/hts-log.txt" ||
+        fail "$1: hts-log.txt lacks /$2/"
+}
+
+saved="${host}/in.html
+${host}/index.html
+${host}/sub/deep.html
+${host}/sub/g7.gif
+localhost_${SRV_PORT}/lh/ok.html"
+
+# Control: a refused link is never requested.
+crawl plain "${rules[@]}"
+for p in /out/x.html /out/gone.html /out/pic.gif /nobots/p.html \
+    /nobots/q.html /env.html /hops/old.html /big/e/500.html; do
+    expect_requests plain "$p" 0
+done
+test "$(mirrored plain)" = "$saved" || fail "plain: mirror holds $(mirrored plain)"
+
+# -t probes each refused link once, and saves none of them.
+crawl probe "${rules[@]}" -t --manifest --stats-patterns
+expect_requests probe /out/x.html 1
+expect_requests probe /out/gone.html 1
+expect_requests probe /out/pic.gif 1
+expect_requests probe /env.html 1
+# A probe neither follows its redirect nor turns into a saved link on retry.
+expect_requests probe /hops/old.html 1
+expect_requests probe /hops/final.html 0
+expect_requests probe /big/e/500.html 1
+# A probe never retries, so -R1 logs its first answer.
+! grep -aq 'Retry after error .*/big/e/500\.html' \
+    "${tmpdir}/out-probe/hts-log.txt" || fail "probe: a probe was retried"
+log_has probe '"Test: [^"]+" \(500\) at link [^ ]*/big/e/500\.html'
+# robots.txt-refused links are not probed. The robots.txt of localhost is read
+# before its link is probed.
+expect_requests probe /nobots/p.html 0
+expect_requests probe /nobots/q.html 0
+# A link taken by a rule after another refused it is saved, not probed.
+expect_requests probe /lh/ok.html 1
+test "$(mirrored probe)" = "$saved" || fail "probe: mirror holds $(mirrored probe)"
+! grep -aEq '(for|link) ftp://' "${tmpdir}/out-probe/hts-log.txt" ||
+    fail "probe: an ftp link was probed"
+log_has probe '"Test: File not found" \(404\) at link [^ ]*/out/gone\.html'
+# A probe stops at the headers, which is no truncated transfer.
+! grep -aq 'incomplete transfer' "${tmpdir}/out-probe/hts-log.txt" ||
+    fail "probe: a probe was logged as a truncated transfer"
+# A probe neither leaves a manifest line nor turns a refused URL into fetched.
+! grep -aEq '/(out|hops|big)/' "${tmpdir}/out-probe/hts-manifest.jsonl" ||
+    fail "probe: a probed link reached the manifest"
+log_has probe '/out/x\.html: 1 URL .*, 0 fetched, 0 failed, 0 queued, 1 refused'
+# The links to probed pages still point at the site, as without -t.
+grep -aq "href=\"${BASEURL}/out/x.html\"" \
+    "${tmpdir}/out-probe/${host}/in.html" ||
+    fail "probe: in.html no longer links to the site's x.html"
+
+# A link refused, then taken as an embed on the same page, is fetched once.
+crawl near "${rules[@]}" -t -r2 -n
+expect_requests near /sub/g7.gif 1
+test -s "${tmpdir}/out-near/${host}/sub/g7.gif" || fail "near: g7.gif not saved"
+
+# -p1 refuses non-html files, which -t probes.
+crawl nothtml "${rules[@]}" -t -p1
+expect_requests nothtml /sub/g7.gif 1
+test ! -e "${tmpdir}/out-nothtml/${host}/sub/g7.gif" ||
+    fail "nothtml: a probed image was saved"
+
+# -S refuses sub/deep.html, which a later rule takes, so it is saved.
+crawl lower "${rules[@]}" -t -S '+*/sub/*'
+test -s "${tmpdir}/out-lower/${host}/sub/deep.html" ||
+    fail "lower: a link taken by a rule was probed instead"
+
+# --testlinks (-r1p0C0I0t) probes the start page's links and saves nothing.
+crawl testlinks --testlinks
+expect_requests testlinks /in.html 1
+expect_requests testlinks /sub/deep.html 1
+expect_requests testlinks /out/gone.html 1
+expect_requests testlinks /env.html 1
+expect_requests testlinks /nobots/p.html 0
+expect_requests testlinks /nobots/q.html 0
+# A probe does not follow a redirect, even one differing only in case.
+expect_requests testlinks /NOBOTS/a.html 1
+expect_requests testlinks /nobots/a.html 0
+test -z "$(mirrored testlinks)" ||
+    fail "testlinks: mirror holds $(mirrored testlinks)"
+log_has testlinks '"Test: File not found" \(404\) at link [^ ]*/out/gone\.html'
+
+# --control: a depth refusal is probed inside the envelope, never outside it
+# (another host, or a launch rule), and a probe is not reported as queued.
+ctl="${tmpdir}/env.jsonl"
+mark env
+control_start "${tmpdir}/out-env" "$ctl" --control-hosts "127.0.0.1:${SRV_PORT}" \
+    --control-idle=5 --robots=2 -F nobotsrobots -t -r1 '-*/sub/*' \
+    --max-time="$CRAWL_MAX_TIME" "${BASEURL}/index.html"
+control_send "$ctl" \
+    '{"v":1,"id":"b","cmd":"breakpoint","name":"q","on":"queued","url":"*/out/*"}'
+control_send "$ctl" '{"v":1,"id":"r","cmd":"resume"}'
+rc=0
+wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
+crawlpid=
+test "$rc" = 0 || fail "env: httrack exited ${rc}: $(<"${tmpdir}/out-env.log")"
+expect_requests env /out/x.html 1
+expect_requests env /sub/deep.html 0
+expect_requests env /env.html 0
+expect_requests env /lh/ok.html 0
+! grep -aqF '"cause":"breakpoint","name":"q"' "$CONTROL_EVENTS" ||
+    fail "env: a probe fired the queued breakpoint: $(<"$CONTROL_EVENTS")"
+
+# -H1 bans the server once slow.html outlasts -T2. a4.html, refused for depth
+# on the next page, is then not probed. Without -H1 it is.
+printf '%s\n' "<a href=\"${BASEURL}/abortpurge/slow.html\">s</a>" \
+    '<a href="p2.html">p</a>' >"${root}/two.html"
+printf '<a href="%s/abortpurge/a4.html">a</a>\n' "$BASEURL" >"${root}/p2.html"
+ban() { # ban <label> [httrack args...]
+    local label=$1
+    shift
+    mark "$label"
+    local_crawl --log "${tmpdir}/crawl-${label}.log" -O "${tmpdir}/out-${label}" \
+        --quiet -c1 -T2 -R0 -r2 --robots=0 -t "$@" "${lh}/two.html" '+*' || true
+}
+ban banned -H1
+grep -aq 'Receive Time Out.*/abortpurge/slow\.html' \
+    "${tmpdir}/out-banned/hts-log.txt" || fail "banned: slow.html did not time out"
+expect_requests banned /abortpurge/a4.html 0
+ban unbanned
+expect_requests unbanned /abortpurge/a4.html 1
+
+# The last leg needs the test plugin, which only make check builds.
+if [ -z "${REFUSELINK_LIB:-}" ] || [ ! -r "${REFUSELINK_LIB}" ]; then
+    echo "skipping the callback leg: no plugin at ${REFUSELINK_LIB:-(unset)}"
+    exit 0
+fi
+
+# A check_link callback refuses home.html, which the crawl fetched already, so
+# it is not probed. It refuses gone.html, then takes it from p.html, which
+# fetches it again rather than reuse the probe's 404.
+printf '<a href="gone.html">g</a><a href="p.html">p</a>\n' >"${root}/cb/home.html"
+printf '<a href="home.html">h</a><a href="gone.html">g</a>\n' >"${root}/cb/p.html"
+mark cb
+local_crawl --log "${tmpdir}/crawl-cb.log" -O "${tmpdir}/out-cb" --quiet \
+    --robots=0 -R0 -t --wrapper "$REFUSELINK_LIB" "${BASEURL}/cb/home.html" ||
+    fail "crawl cb failed"
+expect_requests cb /cb/home.html 1
+expect_requests cb /cb/gone.html 2

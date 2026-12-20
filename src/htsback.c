@@ -1332,7 +1332,12 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
             ? HTS_TRUE
             : HTS_FALSE;
 
-    if ((short_body || cut_chunked) &&
+    /* a -t probe, unlike a type probe, has no save name and stops at the
+       headers on purpose */
+    const hts_boolean link_probe =
+        back[p].testmode && back[p].url_sav[0] == '\0';
+
+    if ((short_body || cut_chunked) && !link_probe &&
         statuscode_is_http(back[p].r.statuscode) && !opt->tolerant) {
       if (cut_chunked) {
         hts_log_print(
@@ -1765,7 +1770,9 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 
         return;
       } else {                  // testmode
-        if (back[p].r.statuscode / 100 >= 3) {  /* Store 3XX, 4XX, 5XX test response codes, but NOT 2XX */
+        /* Store 3XX, 4XX, 5XX test response codes, but NOT 2XX. A -t
+           probe's answer is not stored, or a later fetch would take it. */
+        if (back[p].r.statuscode / 100 >= 3 && back[p].url_sav[0] != '\0') {
           /* Cache */
           cache_mayadd(opt, cache, &back[p].r, back[p].url_adr, back[p].url_fil,
                        NULL);

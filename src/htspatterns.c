@@ -648,9 +648,11 @@ static hts_refusal fetch_refusal(int status) {
   }
 }
 
-/* Is the link `index` one the report counts? A /robots.txt is not. */
+/* Is the link `index` one the report counts? A /robots.txt is not, and a -t
+   probe stays counted as refused. */
 static hts_boolean link_counted(httrackp *opt, int index) {
-  return strcmp(heap_at(opt, index)->fil, "/robots.txt") != 0;
+  return !heap_at(opt, index)->testmode &&
+         strcmp(heap_at(opt, index)->fil, "/robots.txt") != 0;
 }
 
 void hts_patterns_url_done(httrackp *opt, const char *adr, const char *fil,
@@ -670,6 +672,12 @@ void hts_patterns_link_done(httrackp *opt, int index, int status,
   if (index > 0 && !cut && link_counted(opt, index))
     hts_patterns_url_done(opt, heap_at(opt, index)->adr,
                           heap_at(opt, index)->fil, status, HTS_FALSE);
+}
+
+void hts_patterns_link_refused(httrackp *opt, int index, hts_refusal why) {
+  if (index > 0 && link_counted(opt, index))
+    hts_patterns_refused(opt, heap_at(opt, index)->adr,
+                         heap_at(opt, index)->fil, why);
 }
 
 void hts_patterns_refused(httrackp *opt, const char *adr, const char *fil,

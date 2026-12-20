@@ -1508,31 +1508,32 @@ static void seed_default_values(hts_boolean path_from_cmdline) {
   }
 }
 
-/* Wait for the next client, then bound its reads. */
+/* Wait for the next client, then bound its reads. INVALID_SOCKET when the
+   listener failed. */
+/* Did accept() fail for lack of descriptors or memory, which can pass? */
+static hts_boolean accept_lacked_resources(void) {
+  const int err = hts_socket_errno();
+
+#ifdef _WIN32
+  return err == WSAEMFILE || err == WSAENOBUFS ? HTS_TRUE : HTS_FALSE;
+#else
+  return err == EMFILE || err == ENFILE || err == ENOBUFS || err == ENOMEM
+             ? HTS_TRUE
+             : HTS_FALSE;
+#endif
+}
+
 static T_SOC accept_client(T_SOC soc, int timeout) {
   T_SOC soc_c;
 
-  while ((soc_c = (T_SOC) accept(soc, NULL, NULL)) == INVALID_SOCKET) {
-  }
+  /* a crawl in this process may hold every descriptor for a moment */
+  while ((soc_c = hts_accept_retrying(soc)) == INVALID_SOCKET &&
+         accept_lacked_resources())
+    Sleep(100);
 
   /* A stalled client must not wedge the single-threaded server */
-#ifdef _WIN32
-  {
-    DWORD tv = (DWORD) timeout * 1000;
-
-    (void) setsockopt(soc_c, SOL_SOCKET, SO_RCVTIMEO, (const char *) &tv,
-                      sizeof(tv));
-  }
-#else
-  {
-    struct timeval tv;
-
-    tv.tv_sec = timeout;
-    tv.tv_usec = 0;
-    (void) setsockopt(soc_c, SOL_SOCKET, SO_RCVTIMEO, (const void *) &tv,
-                      sizeof(tv));
-  }
-#endif
+  if (soc_c != INVALID_SOCKET)
+    (void) hts_socket_set_rcvtimeo(soc_c, timeout);
 
   return soc_c;
 }
@@ -3008,6 +3009,7 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
     fprintf(stderr, "unable to find lang.def and/or lang/ strings in %s\n",
             path);
     freet(buffer);
+    hts_closesocket(soc);
     return 0;
   }
   LANG_T(path, 0);
@@ -3042,6 +3044,14 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
 #endif
 
     req.soc = accept_client(soc, timeout);
+    /* stop on a dead listener and let the caller report it */
+    if (req.soc == INVALID_SOCKET) {
+      const int err = errno;
+
+      webhttrack_lock();
+      errno = err;
+      break;
+    }
 
     /* Ping */
     client_event(SMALLSERVER_CLIENT_REQUEST, NULL);

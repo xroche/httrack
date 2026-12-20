@@ -330,8 +330,8 @@ void hts_record_free(httrackp *opt) {
 static hts_boolean hts_record_link_(httrackp *opt, const char *address,
                                     const char *file, const char *save,
                                     const char *ref_address,
-                                    const char *ref_file,
-                                    const char *codebase) {
+                                    const char *ref_file, const char *codebase,
+                                    hts_boolean probe) {
   // create a new entry
   const size_t lien_tot = hts_record_link_alloc(opt);
   lien_url*const link = lien_tot != (size_t) -1 ? opt->liens[lien_tot] : NULL;
@@ -361,7 +361,10 @@ static hts_boolean hts_record_link_(httrackp *opt, const char *address,
   }
 
   // add entry in the hashtables
-  hash_write(opt->hash, lien_tot);
+  if (probe)
+    hash_write_probe(opt->hash, lien_tot);
+  else
+    hash_write(opt->hash, lien_tot);
 
   return HTS_TRUE;
 }
@@ -371,16 +374,17 @@ hts_boolean hts_maxlinks_no_room(const httrackp *opt) {
   return opt->maxlink > 0 && opt->lien_tot + 2 > opt->maxlink;
 }
 
-hts_boolean hts_record_link(httrackp *opt, const char *address,
-                            const char *file, const char *save,
-                            const char *ref_address, const char *ref_file,
-                            const char *codebase) {
+/* hts_record_link(), or hts_record_probe() when probe is set. */
+static hts_boolean record_link(httrackp *opt, const char *address,
+                               const char *file, const char *save,
+                               const char *ref_address, const char *ref_file,
+                               const char *codebase, hts_boolean probe) {
   hts_boolean success;
 
   hts_secret_add_login(opt, address);
   success = hts_record_link_(opt, address, file, save, ref_address, ref_file,
-                             codebase);
-  if (success)
+                             codebase, probe);
+  if (success && !probe)
     hts_control_queued(opt, address, file);
   if (!success && opt->maxlink > 0 && opt->lien_tot >= opt->maxlink) {
     hts_log_print(opt, LOG_PANIC, "Too many links (links=%ld, limit=%ld)",
@@ -391,6 +395,22 @@ hts_boolean hts_record_link(httrackp *opt, const char *address,
     hts_log_print(opt, LOG_PANIC, "Not enough memory to record a link");
   }
   return success;
+}
+
+hts_boolean hts_record_link(httrackp *opt, const char *address,
+                            const char *file, const char *save,
+                            const char *ref_address, const char *ref_file,
+                            const char *codebase) {
+  return record_link(opt, address, file, save, ref_address, ref_file, codebase,
+                     HTS_FALSE);
+}
+
+hts_boolean hts_record_probe(httrackp *opt, const char *address,
+                             const char *file) {
+  if (!record_link(opt, address, file, "", "", "", NULL, HTS_TRUE))
+    return HTS_FALSE;
+  heap_top(opt)->testmode = 1;
+  return HTS_TRUE;
 }
 
 hts_boolean hts_record_robots_txt(httrackp *opt, const char *adr, int ptr,
@@ -2851,8 +2871,8 @@ void host_ban(httrackp * opt, int ptr,
       hts_log_print(opt, LOG_DEBUG, "Cancel: %s%s",
                     adr_nologin(opt, heap_at(opt, i)->adr),
                     heap_at(opt, i)->fil);
-      /* failed, as the timeout that banned the host */
-      hts_patterns_link_done(opt, i, STATUSCODE_TIMEOUT, /* cut */ HTS_FALSE);
+      /* refused, unless a request already sent later counts it failed */
+      hts_patterns_link_refused(opt, i, HTS_REFUSAL_HOST_BANNED);
       // keep the hash entry, so meeting the link again re-checks its save name
       hts_invalidate_link(opt, i);
     }
@@ -3885,10 +3905,10 @@ static void robots_txt_read_now(httrackp *opt, struct_back *sback,
   }
 }
 
-hts_boolean hts_robots_refuse_unread(httrackp *opt, struct_back *sback,
-                                     cache_back *cache, int ptr,
-                                     int numero_passe, const char *adr,
-                                     const char *fil) {
+hts_boolean hts_robots_unread_forbids(httrackp *opt, struct_back *sback,
+                                      cache_back *cache, int ptr,
+                                      int numero_passe, const char *adr,
+                                      const char *fil) {
   robots_wizard *const robots = (robots_wizard *) opt->robotsptr;
   int jok;
 
@@ -3911,7 +3931,15 @@ hts_boolean hts_robots_refuse_unread(httrackp *opt, struct_back *sback,
                           jok == -1 ? HTS_TRUE : HTS_FALSE))
     return HTS_FALSE;
   /* check_link overrides robots.txt here as it does in hts_acceptlink */
-  if (RUN_CALLBACK3(opt, check_link, adr, fil, 1) == 0)
+  return RUN_CALLBACK3(opt, check_link, adr, fil, 1) != 0;
+}
+
+hts_boolean hts_robots_refuse_unread(httrackp *opt, struct_back *sback,
+                                     cache_back *cache, int ptr,
+                                     int numero_passe, const char *adr,
+                                     const char *fil) {
+  if (!hts_robots_unread_forbids(opt, sback, cache, ptr, numero_passe, adr,
+                                 fil))
     return HTS_FALSE;
   hts_log_print(opt, LOG_DEBUG, "(robots.txt) forbidden link: %s%s",
                 adr_nologin(opt, adr), fil);

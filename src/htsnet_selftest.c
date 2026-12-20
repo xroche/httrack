@@ -1452,6 +1452,161 @@ static int st_catchurl(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* This browser sends "req" (NULL: nothing), then half-closes or stalls. */
+typedef struct st_catchurl_stall_arg {
+  int port;
+  const char *req;
+  hts_boolean half_close;
+} st_catchurl_stall_arg;
+
+static void st_catchurl_stall_client(void *varg) {
+  const st_catchurl_stall_arg *const arg = (const st_catchurl_stall_arg *) varg;
+  T_SOC cli = st_catchurl_connect(arg->port);
+  char buf[256];
+
+  if (arg->req != NULL)
+    assertf(send(cli, arg->req, (int) strlen(arg->req), 0) ==
+            (int) strlen(arg->req));
+  if (arg->half_close) {
+#ifdef _WIN32
+    assertf(shutdown(cli, SD_SEND) == 0);
+#else
+    assertf(shutdown(cli, SHUT_WR) == 0);
+#endif
+  }
+  /* hold the connection until the capture drops it */
+  while (recv(cli, buf, (int) sizeof(buf), 0) > 0) {
+  }
+  deletesoc(cli);
+}
+
+/* Run one capture against a stalling or half-closing browser. */
+static catch_url_status
+st_catchurl_stall_run(T_SOC srv, int port, const char *req,
+                      hts_boolean half_close, int timeout, TStamp *ms,
+                      hts_buf url, hts_buf method, char *data) {
+  st_catchurl_stall_arg arg;
+  catch_url_status status;
+  hts_mono start;
+
+  arg.port = port;
+  arg.req = req;
+  arg.half_close = half_close;
+  memset(url.p, 'X', url.size);
+  memset(data, 'X', CATCH_URL_DATA_SIZE);
+  method.p[0] = data[0] = '\0';
+  assertf(hts_newthread_checked(st_catchurl_stall_client, &arg) == 0);
+  start = hts_mono_now();
+  status = catch_url_capture_timeout(
+      srv, url, method, hts_buf_at(data, CATCH_URL_DATA_SIZE), timeout);
+  *ms = hts_mono_diff_ms(hts_mono_now(), start);
+  htsthread_wait();
+  assertf(memchr(url.p, '\0', url.size) != NULL);
+  return status;
+}
+
+/* A silent or stalled browser times out, a half-closed one returns at once,
+   and a listener that cannot accept fails rather than spins. */
+static int st_catchurl_stall(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *name;
+    const char *req;
+    hts_boolean half_close;
+    int timeout;
+    catch_url_status want;
+    const char *want_method; /* NULL: not checked */
+    const char *want_tail;   /* how data ends */
+  } cases[] = {
+      {"silent", NULL, HTS_FALSE, 1, CATCH_URL_ERR_RECV},
+      {"partial request line", "GET http://example.com/ HTTP/1.0", HTS_FALSE, 1,
+       CATCH_URL_ERR_RECV},
+      {"partial headers", ST_CATCHURL_REQ "Host: example.com\r\n", HTS_FALSE, 1,
+       CATCH_URL_ERR_RECV},
+      {"partial body",
+       "POST http://example.com/ HTTP/1.0\r\nContent-Length: 100\r\n\r\nabc",
+       HTS_FALSE, 1, CATCH_URL_ERR_RECV},
+      {"empty half-closed", NULL, HTS_TRUE, CATCH_URL_TIMEOUT,
+       CATCH_URL_ERR_REQUEST},
+      {"complete", ST_CATCHURL_REQ "\r\n", HTS_TRUE, CATCH_URL_TIMEOUT,
+       CATCH_URL_OK, "GET", ST_CATCHURL_LINE "\r\n"},
+      /* the browser closing early keeps the body it sent */
+      {"half-closed body",
+       "POST http://example.com/ HTTP/1.0\r\nContent-Length: 100\r\n\r\nabc",
+       HTS_TRUE, CATCH_URL_TIMEOUT, CATCH_URL_OK, "POST", "\r\n\r\nabc"},
+  };
+
+  char *data = malloct(CATCH_URL_DATA_SIZE);
+  char BIGSTK url[HTS_URLMAXSIZE * 2];
+  char method[CATCH_URL_METHOD_SIZE];
+  size_t i;
+  int port;
+  T_SOC srv;
+
+  assertf(data != NULL);
+  /* every case reuses the listener, which the capture must leave open */
+  srv = st_catchurl_listen(&port);
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    TStamp ms;
+    const catch_url_status got = st_catchurl_stall_run(
+        srv, port, cases[i].req, cases[i].half_close, cases[i].timeout, &ms,
+        HTS_BUF(url), HTS_BUF(method), data);
+
+    if (got != cases[i].want) {
+      printf("catchurl-stall: %s: status %d, want %d\n", cases[i].name,
+             (int) got, (int) cases[i].want);
+      return 1;
+    }
+    /* a timed-out case waits its timeout, an ended one returns at once */
+    if (cases[i].timeout == 1 ? ms < 500 || ms > 10000 : ms > 10000) {
+      printf("catchurl-stall: %s: took %d ms\n", cases[i].name, (int) ms);
+      return 1;
+    }
+    if (got != CATCH_URL_OK && got != CATCH_URL_ERR_REQUEST &&
+        data[0] != '\0') {
+      printf("catchurl-stall: %s: partial request kept\n", cases[i].name);
+      return 1;
+    }
+    if (cases[i].want_method != NULL) {
+      const size_t dlen = strlen(data), tlen = strlen(cases[i].want_tail);
+
+      if (strcmp(url, "http://example.com/") != 0 ||
+          strcmp(method, cases[i].want_method) != 0 ||
+          strncmp(data, method, strlen(method)) != 0 ||
+          strncmp(data + strlen(method), " / HTTP/1.0\r\n", 13) != 0 ||
+          dlen < tlen || strcmp(data + dlen - tlen, cases[i].want_tail) != 0) {
+        printf("catchurl-stall: %s: captured \"%s\" \"%s\" \"%s\"\n",
+               cases[i].name, method, url, data);
+        return 1;
+      }
+    }
+  }
+  deletesoc(srv);
+
+  /* a socket that never listened fails accept() for good */
+  srv = (T_SOC) socket(AF_INET, SOCK_STREAM, 0);
+  assertf(srv != INVALID_SOCKET);
+  memset(url, 'X', sizeof(url));
+  if (catch_url_capture(srv, HTS_BUF(url), HTS_BUF(method),
+                        hts_buf_at(data, CATCH_URL_DATA_SIZE)) !=
+          CATCH_URL_ERR_ACCEPT ||
+      url[0] != '\0') {
+    printf("catchurl-stall: accept error not reported\n");
+    return 1;
+  }
+  memset(url, 'X', sizeof(url));
+  if (catch_url_sized(srv, HTS_SIZED(url), HTS_SIZED(method), data,
+                      CATCH_URL_DATA_SIZE) ||
+      url[0] != '\0') {
+    printf("catchurl-stall: catch_url_sized did not fail cleanly\n");
+    return 1;
+  }
+  deletesoc(srv);
+  freet(data);
+  printf("catchurl stall self-test OK (%u cases, accept error reported)\n",
+         (unsigned) (sizeof(cases) / sizeof(cases[0])));
+  return 0;
+}
+
 /* One send() carries the over-long line, so no write follows the hang-up. */
 static void st_catchurl_over_client(void *varg) {
   const st_catchurl_arg *const arg = (const st_catchurl_arg *) varg;
@@ -2195,6 +2350,9 @@ const struct selftest_entry selftests_net[] = {
     {"catchurl-overlong", "",
      "a request header line the line buffer cannot hold fails the capture",
      st_catchurl_overlong},
+    {"catchurl-stall", "",
+     "a silent browser times out, a half-closed one ends the capture at once",
+     st_catchurl_stall},
     {"catchurl-bind", "",
      "the capture proxy binds loopback and advertises the address it bound",
      st_catchurl_bind},

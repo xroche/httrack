@@ -262,6 +262,8 @@ struct hash_struct {
   coucal adrfil;
   /* former address+path -> link index (renamed/moved entries) */
   coucal former_adrfil;
+  /* address+path -> link index of a -t probe, which saves nothing */
+  coucal probes;
   /* taken save-name -> the suffix its collision walk reached (htsname.c) */
   coucal savename_next;
   /* save-names the collision walk probed; a self-test reads it */
@@ -409,6 +411,13 @@ hts_boolean hts_record_link(httrackp *opt, const char *address,
                             const char *file, const char *save,
                             const char *ref_address, const char *ref_file,
                             const char *codebase);
+
+/* Record a -t probe of address/file, which is fetched but never saved and
+   which the mirror's own lookups never see. HTS_FALSE when the table is full.
+   Crawl thread only. */
+HTS_CHECK_RESULT hts_boolean hts_record_probe(httrackp *opt,
+                                              const char *address,
+                                              const char *file);
 
 /* Queue the robots.txt of host adr, once per host, as a link of ptr in pass
    numero_passe. HTS_FALSE when hts_record_link() failed. Crawl thread only. */
@@ -709,9 +718,14 @@ HTS_CHECK_RESULT hts_boolean hts_wait_available_socket(struct_back *sback,
                                                        cache_back *cache,
                                                        int ptr);
 
-/* Should robots.txt refuse `adr` `fil`, a link page `ptr` was allowed to
-   follow while the host's rules were unknown? It fetches that robots.txt
-   first and reports a refusal. Only the crawl thread may call it. */
+/* Does robots.txt forbid `adr` `fil`, a link page `ptr` found while the
+   host's rules were unknown? It fetches that robots.txt first, but reports
+   nothing. Only the crawl thread may call it. */
+HTS_CHECK_RESULT hts_boolean hts_robots_unread_forbids(
+    httrackp *opt, struct_back *sback, cache_back *cache, int ptr,
+    int numero_passe, const char *adr, const char *fil);
+
+/* hts_robots_unread_forbids(), which also reports the refusal. */
 HTS_CHECK_RESULT hts_boolean hts_robots_refuse_unread(
     httrackp *opt, struct_back *sback, cache_back *cache, int ptr,
     int numero_passe, const char *adr, const char *fil);
