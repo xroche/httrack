@@ -371,12 +371,10 @@ typedef struct hts_challenge {
      because an older engine's struct ends here. */
   /** names the loaded bundle whose scope holds url's host, or is NULL */
   const char *bundle;
-  /** is that bundle's login line, or NULL when it has none, as in a bundle
-      written by an older engine */
+  /** is that bundle's login line, or NULL when it has none */
   const char *login;
-  /** Is location, resolved against url, on the login page? The host ignores
-      case, the path must be equal, and the scheme, port and query do not
-      count. */
+  /** Is location, resolved against url, on the login page? Only the host,
+      in any case, and the exact path count. */
   hts_boolean hits_login;
 } hts_challenge;
 

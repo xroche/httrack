@@ -3787,8 +3787,7 @@ hts_boolean hts_wait_available_socket(struct_back *sback, httrackp *opt,
     /* time limit (-E) exceeded, or an exit: stop waiting for a socket (#481) */
     if (!back_checkmirror(opt) || hts_is_exiting(opt))
       break;
-    /* a paused crawl parks here in a type probe, so --control rules and
-       login reloads apply */
+    /* a paused crawl waits here, so --control and login reloads must apply */
     hts_control_apply(opt, sback, ptr, NULL, NULL);
     hts_live_login_apply(opt);
     if (!hts_loop_tick(sback, opt, -1, ptr)) {

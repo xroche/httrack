@@ -728,8 +728,8 @@ static int st_loginlocation(httrackp *opt, int argc, char **argv) {
   return st_verdict("loginlocation", err);
 }
 
-/* back_location_hits_login(): the asked page is https://login.example.com/x
-   unless adr or fil says otherwise. */
+/* The asked page is https://login.example.com/x unless a case sets adr or fil.
+ */
 static int st_loginhits(httrackp *opt, int argc, char **argv) {
   static const char login[] = "https://Login.Example.com/account/login";
 
@@ -755,6 +755,13 @@ static int st_loginhits(httrackp *opt, int argc, char **argv) {
        HTS_TRUE},
       {"https://login.example.com/", NULL, NULL, "#top", HTS_FALSE},
       {"https://login.example.com/", NULL, NULL, "/a", HTS_FALSE},
+      {login, NULL, NULL, "https://login.example.com.evil.test/account/login",
+       HTS_FALSE},
+      {"https://login.example.com:8443/account/login?a=1", NULL, NULL,
+       "/account/login", HTS_TRUE},
+      {"https://evil.test/account/login", NULL, "//evil.test/account/login",
+       "#", HTS_FALSE},
+      {login, NULL, "/account/login?a#b", "#top", HTS_TRUE},
       {NULL, NULL, NULL, "/account/login", HTS_FALSE},
   };
 

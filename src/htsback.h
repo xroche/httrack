@@ -244,7 +244,7 @@ HTS_CHECK_RESULT hts_boolean back_is_bot_challenge(const htsblk *r);
    login_page_names, in any case and with any extension? A query or fragment
    never counts. */
 HTS_CHECK_RESULT hts_boolean back_location_is_login(hts_span location);
-/* Is location, resolved against adr and fil, on the page login? See
+/* Is location, resolved against adr and fil, the login page? See
    hts_challenge.hits_login. */
 HTS_CHECK_RESULT hts_boolean back_location_hits_login(const char *login,
                                                       const char *adr,

@@ -445,9 +445,14 @@ static const char *bundle_login_url(const char *url, hts_buf dst) {
   auth = hts_span_take_until(&rest, "/?#");
   if (hts_span_find(auth, '@') < auth.len)
     return "the login page holds a user name or password";
-  port = hts_span_skip(
-      auth, hts_span_first(auth) == '[' ? hts_span_find(auth, ']') : 0);
-  port = hts_span_skip(port, hts_span_find(port, ':'));
+  if (hts_span_first(auth) == '[') { // an IPv6 address, maybe with a port
+    port = hts_span_skip(auth, hts_span_find(auth, ']') + 1);
+    if (hts_span_find(auth, ']') == auth.len ||
+        (port.len != 0 && port.p[0] != ':'))
+      return "the login page has no valid host";
+  } else {
+    port = hts_span_skip(auth, hts_span_find(auth, ':'));
+  }
   for (i = 1; i < port.len && hts_isdigit((unsigned char) port.p[i]); i++)
     ;
   if (port.len != 0 && (i != port.len || port.len < 2 || port.len > 6))

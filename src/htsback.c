@@ -1117,11 +1117,14 @@ hts_boolean back_location_hits_login(const char *login, const char *adr,
   lien_adrfil BIGSTK page, target;
   hts_span lpath, tpath;
 
-  // a bare fragment stays on the asked page
-  if (location[0] == '#')
-    location = fil;
+  if (location[0] == '#') { // a bare fragment stays on the asked page
+    if (!hts_buf_try_cpy(HTS_BUF(target.adr), adr) ||
+        !hts_buf_try_cpy(HTS_BUF(target.fil), fil))
+      return HTS_FALSE;
+  } else if (ident_url_relatif(location, adr, fil, &target) != 0) {
+    return HTS_FALSE;
+  }
   return login != NULL && ident_url_absolute(login, &page) >= 0 &&
-         ident_url_relatif(location, adr, fil, &target) == 0 &&
          back_host_path(&page, lhost, &lpath) &&
          back_host_path(&target, thost, &tpath) && strcmp(lhost, thost) == 0 &&
          hts_span_eq(lpath, tpath);
@@ -5563,7 +5566,7 @@ static hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
       challenge.login, back->url_adr, back->url_fil, location);
   if (RUN_CALLBACK1(opt, challenge, &challenge) != HTS_CHALLENGE_PAUSE)
     return HTS_FALSE;
-  // pause at once, because a resume that lands before this line is lost
+  // pause before logging, to narrow the window where a resume is overwritten
   (void) hts_setpause(opt, 1);
   hts_log_print(opt, LOG_NOTICE,
                 "Crawl paused on a %s at %s%s, which is fetched again on "

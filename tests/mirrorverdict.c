@@ -296,6 +296,7 @@ static long srvlog_at_pause = -1;
 static int reloads_in_pause = 0;
 static int reload_url_paused = 0; /* the $MIRRORVERDICT_RELOAD URL paused */
 static int reload_asked = 0;
+static unsigned int reloads_at_ask = 0;
 
 /* Bytes in the server log $MIRRORVERDICT_SRVLOG, or -1. */
 static long srvlog_size(void) {
@@ -324,7 +325,7 @@ static hts_challenge_action on_challenge(t_hts_callbackarg *carg, httrackp *opt,
   if (challenge->reason != HTS_CHALLENGE_BOT && !challenge->looks_like_login)
     return HTS_CHALLENGE_CONTINUE;
   challenge_paused++;
-  if (getenv("MIRRORVERDICT_RELOAD") != NULL &&
+  if (!reload_asked && getenv("MIRRORVERDICT_RELOAD") != NULL &&
       strcmp(challenge->url, getenv("MIRRORVERDICT_RELOAD")) == 0)
     reload_url_paused = 1;
   if (!hts_setpause(opt, -1)) /* a second challenge keeps the first baseline */
@@ -347,16 +348,19 @@ static int resume_challenge(t_hts_callbackarg *carg, httrackp *opt,
   (void) lien_ntot;
   (void) stat_time;
   (void) stats;
-  /* a GUI's re-login: reload during the pause reload_url asked for */
+  /* a GUI's re-login: reload during that one pause, and count it only if it
+     is done before the resume */
   if (reload_url_paused && hts_setpause(opt, -1)) {
     unsigned int done = 0;
 
     if (!reload_asked) {
       reload_asked = 1;
+      (void) !hts_reload_status(opt, &reloads_at_ask, NULL, 0);
       if (hts_reload_bundles(opt) != HTS_LIVE_OK)
         printf("reload: not queued\n");
-    } else if (hts_reload_status(opt, &done, NULL, 0) && done > 0) {
-      reloads_in_pause = (int) done;
+    } else if (hts_reload_status(opt, &done, NULL, 0) &&
+               done > reloads_at_ask) {
+      reloads_in_pause = (int) (done - reloads_at_ask);
     }
   }
   if (hts_setpause(opt, -1) && ++paused_ticks >= (resumed ? 3 : 30)) {
@@ -364,6 +368,7 @@ static int resume_challenge(t_hts_callbackarg *carg, httrackp *opt,
     if (srvlog_at_pause >= 0 && srvlog_size() == srvlog_at_pause)
       quiet_resumes++;
     paused_ticks = 0;
+    reload_url_paused = 0;
     (void) hts_setpause(opt, 0);
   }
   return 1;
