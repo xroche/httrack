@@ -1,0 +1,140 @@
+#!/bin/bash
+#
+# On a page declared ISO-2022-JP, the ASCII bytes of its two-byte characters
+# are text to a browser, never markup, and the mirror must read them alike.
+
+set -e
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_2902.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+
+root="$tmpdir/docroot"
+mkdir -p "$root/jp/x" "$root/jp/sub"
+local_server_start --root "$root"
+require_httrack
+
+# the bytes of seventeen characters, which read as a tag; then the escapes
+tag='<BASE"HREF="HTTP://EVIL.EXAMPLE/">'
+# shellcheck disable=SC2016 # the $ is a byte of the escape, not a variable
+jb='\033$B' ja='\033$@' kana='\033(I' ascii='\033(B' roman='\033(J'
+meta='<meta charset="iso-2022-jp">'
+js='<script src="a.js"></script>'
+
+pages=()
+page() { # page NAME HEAD BODY: the page's script follows BODY
+    printf '%b' "<html><head>$2</head><body>$3$js</body></html>\n" \
+        >"$root/jp/$1.html"
+    pages+=("$1")
+}
+page two-byte "$meta" "<p>$jb$tag$ascii</p>"
+page two-byte-old "$meta" "<p>$ja$tag$ascii</p>"
+page katakana "$meta" "<p>$kana$tag$ascii</p>"
+page http-equiv \
+    '<meta http-equiv="Content-Type" content="text/html; charset=ISO-2022-JP">' \
+    "<p>$jb$tag$ascii</p>"
+page label "<meta charset=csISO2022JP>" "<p>$jb$tag$ascii</p>"
+# the characters go on until ESC ( B or ESC ( J, and no other escape ends them
+page mixed "$meta" "<p>$kana$tag$jb$tag\033XY$tag\033\033\$\033$tag$roman</p>"
+page unended "$meta" "<p>$jb$tag</p>"
+# the HTTP header alone declares it
+printf '%b' "<html><head></head><body><p>$jb$tag$ascii</p>$js</body></html>\n" \
+    >"$root/jp/header.jis"
+pages+=(header.jis)
+# no quote, '>' or end tag of theirs closes a value, a comment or a script
+page value "$meta" "<p title=\"$jb\">$tag$ascii\">x</p>"
+page comment "$meta" "<!-- $jb!-->$tag$ascii -->"
+page script "$meta" "<script>var s = \"$jb\"!!</SCRIPT>$tag$ascii\";</script>"
+# and a search of the whole tag finds no attribute in them either
+refresh="<meta name=\"description\" content=\"$jb!\"HTTP-EQUIV=\"REFRESH\"!!0;URL=X.HTML!!$ascii\">"
+nofollow="<meta content=\"$jb\"CONTENT=\"NOFOLLOW\"$ascii\" name=\"robots\">"
+codebase="$jb!\"CODEBASE=\"X\"ONLOAD=\"ALERT(1)\">!$ascii"
+page refresh "$meta$refresh" ''
+page nofollow "$meta$nofollow" '<a href="followed.html">x</a>'
+page applet "$meta" "<applet code=\"a.class\" alt=\"$codebase\">x</applet>"
+# controls: in UTF-8 these bytes do make a tag, and after the text comes markup
+page utf8 '<meta charset="utf-8">' "<p>$jb$tag$ascii</p>"
+page bom "$meta" "<p>$jb$tag$ascii</p>" # its byte order mark overrides the meta
+# with no charset declared, an escape is no reason to hide anything
+page undeclared '' "<p>$jb$tag$ascii</p>"
+page stray '' "<p>$jb text</p><a href=\"later.html\">x</a>"
+printf '%b' '\0357\0273\0277' | cat - "$root/jp/bom.html" >"$tmpdir/bom"
+mv "$tmpdir/bom" "$root/jp/bom.html"
+page after "$meta" \
+    "<p>$jb$tag$ascii<a href=\"ascii.html\">x</a>$roman<a href=\"sub/\">x</a></p>"
+# a link value keeps all of them, and a tag around them is rewritten as usual
+page link "$meta" "<a href=\"$jb\">$tag$ascii.html\">x</a>"
+page swap "$meta" \
+    "<applet code=\"a.class\" alt=\"$jb$tag$ascii\" codebase=\"x/\">x</applet>"
+{
+    # the first page of the crawl: its title is copied to the mirror's index
+    printf '%b' "<html><head>$meta<title>$jb!!</TITLE><B>!!$ascii</title></head>\n"
+    for p in "${pages[@]}"; do
+        case $p in *.*) ;; *) p=$p.html ;; esac
+        printf '<a href="%s">%s</a>\n' "$p" "$p"
+    done
+} >"$root/jp/index.html"
+echo 'var a = 1;' >"$root/jp/a.js"
+for f in ascii.html sub/index.html later.html followed.html a.class x/a.class; do
+    echo "$f" >"$root/jp/$f"
+done
+
+mir="$tmpdir/out/127.0.0.1_$SRV_PORT"
+# robots are left on: one page has a robots meta that must not stop the crawl
+local_crawl --log "$tmpdir/log" -O "$tmpdir/out" --quiet --timeout=30 \
+    --retries=0 -%F '<!--F-->' "$BASEURL/jp/index.html" || fail "crawl failed"
+
+F='\n<!--F-->\n'
+bad=
+expect() { # expect NAME HEAD BODY [END]: the mirror holds the page as served
+    printf '%b' "<html>$F<head>$2</head><body>$3$js${4-</body>$F</html>}\n" \
+        >"$tmpdir/want"
+    if ! cmp -s "$tmpdir/want" "$mir/jp/$1.html"; then
+        echo "$1: got $(od -An -c "$mir/jp/$1.html"), want $(od -An -c "$tmpdir/want")"
+        bad="$bad $1"
+    fi
+}
+expect two-byte "$meta" "<p>$jb$tag$ascii</p>"
+expect two-byte-old "$meta" "<p>$ja$tag$ascii</p>"
+expect katakana "$meta" "<p>$kana$tag$ascii</p>"
+expect http-equiv \
+    '<meta http-equiv="Content-Type" content="text/html; charset=ISO-2022-JP">' \
+    "<p>$jb$tag$ascii</p>"
+expect label "<meta charset=csISO2022JP>" "<p>$jb$tag$ascii</p>"
+expect mixed "$meta" "<p>$kana$tag$jb$tag\033XY$tag\033\033\$\033$tag$roman</p>"
+expect unended "$meta" "<p>$jb$tag</p>" '</body></html>' # all text from there
+expect value "$meta" "<p title=\"$jb\">$tag$ascii\">x</p>"
+expect comment "$meta" "<!-- $jb!-->$tag$ascii -->"
+expect script "$meta" "<script>var s = \"$jb\"!!</SCRIPT>$tag$ascii\";</script>"
+expect refresh "$meta$refresh" ''
+expect nofollow "$meta$nofollow" '<a href="followed.html">x</a>'
+expect applet "$meta" "<applet code=\"a.class\" alt=\"$codebase\">x</applet>"
+test -z "$bad" || fail "ISO-2022-JP text was read as markup on:$bad"
+
+# codebase is moved ahead of code, and the characters in between are kept
+grep -qF "$(printf '%b' "codebase=\"x/\" code=\"a.class\" alt=\"$jb$tag$ascii\">")" \
+    "$mir/jp/swap.html" || fail "swap: got $(od -An -c "$mir/jp/swap.html")"
+
+test -f "$mir/jp/followed.html" || fail "nofollow: the link was not followed"
+test -f "$mir/jp/x/a.class" || fail "swap: the applet's codebase was not applied"
+for p in utf8 bom undeclared; do
+    grep -q '<script src="http://evil.example/a.js">' "$mir/jp/$p.html" ||
+        fail "$p: the <base> of a page not in ISO-2022-JP was not applied"
+done
+test -f "$mir/jp/ascii.html" || fail "after: the link after ESC ( B was not followed"
+grep -q 'href="sub/index.html"' "$mir/jp/after.html" ||
+    fail "after: the link after ESC ( J was not rewritten"
+test -f "$mir/jp/later.html" || fail "stray: the link after the escape was lost"
+for f in "$mir"/jp/header.*; do
+    grep -q "$js" "$f" || fail "header: the script moved in $f"
+done
+grep -q "$js" "$mir/jp/after.html" || fail "after: the script moved"
+grep -q "$js" "$mir/jp/link.html" || fail "link: the script moved"
+! grep -q '<BASE' "$mir/jp/link.html" ||
+    fail "link: the value was cut inside its characters"
+# a link value and the index title come from the bytes as served
+! grep -q xxxxxxxx "$mir/jp/link.html" || fail "link: the value lost its bytes"
+! grep -q xxxxxxxx "$tmpdir/out/index.html" || fail "index: the title lost its bytes"
+! grep -q '<B>' "$tmpdir/out/index.html" ||
+    fail "index: the title brought a tag into the index of the mirror"

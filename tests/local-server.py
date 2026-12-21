@@ -659,6 +659,12 @@ DEEPDIR = "/trickle/deep/a-long-directory-segment/another-long-segment"
 
 
 class Handler(SimpleHTTPRequestHandler):
+    # a docroot page whose charset only the HTTP header declares
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        ".jis": "text/html; charset=ISO-2022-JP",
+    }
+
     # Quieter logging; the launcher captures httrack's own log anyway.
     def log_message(self, fmt, *args):
         if os.environ.get("LOCAL_SERVER_VERBOSE"):
