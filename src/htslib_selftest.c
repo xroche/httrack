@@ -5720,6 +5720,27 @@ static int st_contentid(httrackp *opt, int argc, char **argv) {
     }
   }
 
+  /* the login never reaches the id, and the scheme always does */
+  {
+    static const char *const logins[][2] = {
+        {"alice:S3cretPw@127.0.0.1:8080", "127.0.0.1:8080"},
+        {"https://alice:S3cretPw@h", "https://h"},
+        {"alice@h", "h"},
+        {"https:x@h", "h"},
+        {"https://h", "https://h"},
+    };
+    size_t k;
+
+    for (k = 0; k < sizeof(logins) / sizeof(logins[0]); k++) {
+      make_content_id(logins[k][0], "/", HTS_BUF(cid));
+      snprintf(url, sizeof(url), "%s/", logins[k][1]);
+      if (!cid_unescape(cid, HTS_BUF(back)) || strcmp(back, url) != 0) {
+        printf("contentid: '%s' -> '%s' -> '%s'\n", logins[k][0], cid, back);
+        failures++;
+      }
+    }
+  }
+
   /* every byte a path can carry, so no unescaped character is missed */
   for (c = 1; c <= 255; c++) {
     snprintf(fil, sizeof(fil), "/a%cb", c);
