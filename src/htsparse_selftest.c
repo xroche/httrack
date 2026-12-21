@@ -110,8 +110,10 @@ static hts_boolean dirtylink_model(httrackp *opt, const char *str, char lastc,
     else if (hts_starts_with_ci(cut, "https:"))
       skip = 6;
 #endif
+    /* a host starts with no blank and no path separator */
     if (skip != 0 && strncmp(cut + skip, "//", 2) == 0 &&
-        cut[skip + 2] != '\0' && cut[skip + 2] != '/')
+        cut[skip + 2] != '\0' && cut[skip + 2] != '/' &&
+        cut[skip + 2] != '\\' && !hts_isspace((unsigned char) cut[skip + 2]))
       return HTS_TRUE;
     for (i = 0; i < len; i++) {
       if (cut[i] == '/')
@@ -253,6 +255,9 @@ static int parse_selftest_dirtylink(httrackp *opt, hts_boolean dump) {
       {"ftp:///", ')', HTS_FALSE, HTS_FALSE},
       {"http://#top", ')', HTS_TRUE, HTS_FALSE},
       {"http://x", ')', HTS_TRUE, HTS_TRUE},
+      {"http:// x/", ')', HTS_TRUE, HTS_FALSE},
+      {"http://\\x", ')', HTS_TRUE, HTS_FALSE},
+      {"http://?q", ')', HTS_TRUE, HTS_FALSE},
       {"http:a/b/", ')', HTS_TRUE, HTS_FALSE},
       {"a/b:c/", ')', HTS_TRUE, HTS_TRUE},
       /* a path holds no blank and no regex byte, so these are not links */

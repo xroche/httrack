@@ -442,7 +442,7 @@ static hts_boolean dirty_scheme_names_host(const char *s) {
 
     if (hts_skip_prefix_ci(&rest, schemes[i]))
       return rest[0] == '/' && rest[1] == '/' && rest[2] != '\0' &&
-             rest[2] != '/';
+             strchr("/\\ \t\r\n\v\f", rest[2]) == NULL;
   }
   return HTS_FALSE;
 }
@@ -496,7 +496,8 @@ hts_boolean hts_dirty_link_is_url(httrackp *opt, hts_span str, char lastc,
     else if (hts_lastchar(tempo) == '/') {
       /* A trailing slash alone is no evidence inside a script, where "/" and
          "image/" are ordinary strings. A blank means prose, a byte RFC 3986
-         forbids in a path means a regex such as "/[0-9]+/", and a colon
+         forbids in a path (those not refused above) means a regex such as
+         "/[0-9]+/", and a colon
          before the first slash means a scheme with no host. The host of a
          "//host/" link may hold brackets. */
       const char *const path = tempo[0] == '/' && tempo[1] == '/'
