@@ -137,10 +137,10 @@ static HTS_INLINE HTS_UNUSED hts_boolean hts_socket_would_block(void) {
 #endif
 }
 
-/** Make each recv() on soc fail after seconds of silence rather than wait
-    forever. Did the option take? */
-static HTS_INLINE HTS_UNUSED hts_boolean hts_socket_set_rcvtimeo(T_SOC soc,
-                                                                 int seconds) {
+/** Set the SO_RCVTIMEO or SO_SNDTIMEO option of soc. Did it take? */
+static HTS_INLINE HTS_UNUSED hts_boolean hts_socket_set_timeo(T_SOC soc,
+                                                              int option,
+                                                              int seconds) {
 #ifdef _WIN32
   const DWORD tv = (DWORD) seconds * 1000;
 #else
@@ -149,10 +149,24 @@ static HTS_INLINE HTS_UNUSED hts_boolean hts_socket_set_rcvtimeo(T_SOC soc,
   tv.tv_sec = seconds;
   tv.tv_usec = 0;
 #endif
-  return setsockopt(soc, SOL_SOCKET, SO_RCVTIMEO, (const char *) &tv,
-                    sizeof(tv)) == 0
-             ? HTS_TRUE
-             : HTS_FALSE;
+  const int rc =
+      setsockopt(soc, SOL_SOCKET, option, (const char *) &tv, sizeof(tv));
+
+  return rc == 0 ? HTS_TRUE : HTS_FALSE;
+}
+
+/** Make each recv() on soc fail after seconds of silence rather than wait
+    forever. Did the option take? */
+static HTS_INLINE HTS_UNUSED hts_boolean hts_socket_set_rcvtimeo(T_SOC soc,
+                                                                 int seconds) {
+  return hts_socket_set_timeo(soc, SO_RCVTIMEO, seconds);
+}
+
+/** Make each send() on soc fail after seconds without progress rather than
+    wait forever on a peer that stopped reading. Did the option take? */
+static HTS_INLINE HTS_UNUSED hts_boolean hts_socket_set_sndtimeo(T_SOC soc,
+                                                                 int seconds) {
+  return hts_socket_set_timeo(soc, SO_SNDTIMEO, seconds);
 }
 
 /** Did accept() fail with err for one connection only, so the next may work?
