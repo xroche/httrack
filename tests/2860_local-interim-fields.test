@@ -20,4 +20,5 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
 
 bash "$top_srcdir/tests/local-crawl.sh" \
     --file-bytes resumechunked/file.bin 8192 \
+    --files-identical resumechunked/file.bin resumechunked/whole.bin \
     httrack 'BASEURL/resumechunked/index.html'

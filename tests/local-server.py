@@ -5321,7 +5321,10 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.flush()
 
     def route_resume_chunked_index(self):
-        self.send_html('\t<a href="file.bin">file</a>\n')
+        self.send_html('\t<a href="file.bin">file</a><a href="whole.bin">whole</a>\n')
+
+    def route_resume_chunked_whole(self):
+        self.send_raw(self.RESUME_CHUNKED_BODY, "application/octet-stream")
 
     # Raw responses for the header reader, sent whole or one byte per write. A
     # reader that takes bytes past the blank line corrupts the body.
@@ -5535,6 +5538,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/interim/plain-sized.html": route_interim_page,
         "/resumechunked/index.html": route_resume_chunked_index,
         "/resumechunked/file.bin": route_resume_chunked,
+        "/resumechunked/whole.bin": route_resume_chunked_whole,
         "/cookies/entrance.php": route_entrance,
         "/cookies/second.php": route_second,
         "/cookies/third.php": route_third,

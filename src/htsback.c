@@ -4903,7 +4903,7 @@ static void back_wait_chunk_line(httrackp *opt, cache_back *cache,
         *chstrip = '\0';
       while ((chstrip = strchr(chunk_data, '\r')))
         *chstrip = '\0';
-      /* count from the bytes held: a resume or a header-less start */
+      /* count from the bytes held, as a 206 resume starts at its offset */
       if (back[i].r.totalsize < 0)
         back[i].r.totalsize = back[i].r.size;
       if (back_status(&back[i]) == STATUS_CHUNK_WAIT) {
