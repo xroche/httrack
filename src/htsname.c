@@ -87,9 +87,23 @@ static const char *const hts_tbreserved[] = {"hts-cache", "hts-tmp", ""};
 
 /* Files a later run reads from the project folder, so a layout without a host
    directory must not let a server write them. */
-static const char *const hts_tbroot[] = {
-    ".httrackrc",           "httrackrc", "cookies.txt", "httrack-plugin",
-    "libhttrack-plugin.so", ""};
+static const char *const hts_tbroot[] = {".httrackrc",
+                                         "httrackrc",
+                                         "cookies.txt",
+                                         "httrack-plugin",
+                                         "httrack-plugin.dll",
+                                         "libhttrack-plugin.so",
+                                         ""};
+
+/* True when spaces then an extension, or the component's end, follow: Windows
+   drops those spaces, so "nul .txt" is NUL. */
+static hts_boolean spacesToExtension(const char *s) {
+  if (*s != ' ')
+    return HTS_FALSE;
+  while (*s == ' ')
+    s++;
+  return *s == '\0' || *s == '/' || *s == '.' ? HTS_TRUE : HTS_FALSE;
+}
 
 /* True once the component holds only what cleanEndingSpaceOrDot() strips. */
 static hts_boolean strippedToComponentEnd(const char *s) {
@@ -110,8 +124,9 @@ static size_t reservedNameAt(const char *save, const char *c,
       continue;
     if (c == save) {
       /* The first component usually holds the hostname (#842), so only a
-         trailing run ends it, or aux.example.com would be renamed. */
-      if (strippedToComponentEnd(c + len))
+         trailing run ends it, or aux.example.com would be renamed. A hostname
+         holds no space. */
+      if (strippedToComponentEnd(c + len) || spacesToExtension(c + len))
         return len;
     } else {
       switch ((int) c[len]) {
@@ -119,17 +134,10 @@ static size_t reservedNameAt(const char *save, const char *c,
       case '/':
       case '.':
         return len;
-      case ' ': {
-        /* Windows drops the spaces before the extension, so "nul .txt" is
-           NUL; a trailing run is stripped by cleanEndingSpaceOrDot() */
-        const char *e = c + len;
-
-        while (*e == ' ')
-          e++;
-        if (*e == '\0' || *e == '/' || *e == '.')
+      case ' ':
+        if (spacesToExtension(c + len))
           return len;
         break;
-      }
       }
     }
   }
@@ -2092,7 +2100,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
       }
     }
   }
-  /* The cuts above can blank a directory, or leave a reserved name. */
+  /* The cleanup, 8.3 and cut passes above can blank a directory or rebuild
+     a reserved name, so check the final name again. */
   cleanDoubleSlash(afs->save);
   stripLeadingSlashes(afs->save);
   {
