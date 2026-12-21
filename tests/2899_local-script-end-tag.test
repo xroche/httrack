@@ -26,7 +26,7 @@ page() { # page NAME BODY: the page's own script comes after BODY
 # The base is script or style text, so the page is saved as served, except
 # for the written script link of the first two, which is rewritten.
 text=(nested nested-escaped nested-case lookalike vtab style unended
-    self-closed self-closed-nested style-self-closed)
+    self-closed self-closed-nested style-self-closed spaced)
 page nested "<script><!--\ndocument.write(\"<script src='/c1.js'></script>\");\nvar s = \"$base\";\n//--></script>"
 page nested-escaped "<script><!--\ndocument.write(\"<script src='/c2.js'><\\\\/script>\");\nvar s = \"$base\";\n//--></script>"
 page nested-case "<SCRIPT><!-- <Script\tdefer></sCRIPT\n> var s = \"$base\"; --></SCRIPT>"
@@ -37,6 +37,7 @@ page self-closed "<script/>var s = \"$base\";</script>"
 page style-self-closed "<style/>/* $base */</style>"
 page style "<style>/* </styled>$base</style\v> */</style>"
 page unended "<script><!-- <script> </script> var s = \"$base\";"
+page spaced "< script>var s = \"$base\";</script>"
 
 # The base follows a real end tag, so it is a tag and moves the script.
 tags=(plain escaped closed closed-empty closed-nested twice blank slash
@@ -54,8 +55,9 @@ page style-blank "<style>a{}</STYLE\n>$base"
 page style-comment "<style><!-- <style> </style>$base"
 
 # No body opens here, so the link after it is followed.
-follow=(custom vtab-open svg-script svg-style math-style)
+follow=(custom style-custom vtab-open svg-script svg-style math-style)
 page custom "<script-x>x</script-x><a href=\"custom-t.html\">t</a>"
+page style-custom "<style-x>x</style-x><a href=\"style-custom-t.html\">t</a>"
 page vtab-open "<script\v>x<a href=\"vtab-open-t.html\">t</a>"
 page svg-script "<svg><script/></svg><a href=\"svg-script-t.html\">t</a>"
 page svg-style "<svg><style/></svg><a href=\"svg-style-t.html\">t</a>"
