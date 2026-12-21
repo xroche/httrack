@@ -1346,15 +1346,15 @@ static int st_sink(httrackp *opt, int argc, char **argv) {
     static const struct {
       hts_boolean url;
       const char *want;
-    } footer[] = {{HTS_TRUE, "a%22b%27c%3Cd%3Ee&f%20g%09h%0Ai"},
-                  {HTS_FALSE, "a%22b%27c%3Cd%3Ee&f g\th\ni"}};
+    } footer[] = {{HTS_TRUE, "a%22b%27c%3Cd%3Ee&f%20g%09h%0Ai%0Cj%0Dk"},
+                  {HTS_FALSE, "a%22b%27c%3Cd%3Ee&f g\th\ni\fj\rk"}};
 
     size_t k;
 
     for (k = 0; k < sizeof(footer) / sizeof(footer[0]); k++) {
       char buf[64];
       const char *got = hts_parse_escape_selftest(
-          HTS_FALSE, footer[k].url, "a\"b'c<d>e&f g\th\ni", HTS_BUF(buf));
+          HTS_FALSE, footer[k].url, "a\"b'c<d>e&f g\th\ni\fj\rk", HTS_BUF(buf));
 
       if (strcmp(got, footer[k].want) != 0) {
         fprintf(stderr, "footer escape case %d: got \"%s\", wanted \"%s\"\n",
