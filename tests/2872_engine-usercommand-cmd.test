@@ -100,9 +100,11 @@ refused 'type $0' 'a!CMDCMDLINE!b' '!'
 refused 'type $0' 'a"b' '"'
 refused 'type $0' $'a\001b' 'control'
 refused 'echo ^$0' 'a' '^'
-# the template's own unpaired % or ! would wrap the name in a variable
-refused 'echo %$0%' 'PATH' 'unpaired'
-refused 'echo !$0!' 'PATH' 'unpaired'
+# a template % or ! on both sides of $0 could wrap the name in a variable
+refused 'echo %$0%' 'PATH' 'both sides'
+refused 'echo !$0!' 'PATH' 'both sides'
+refused 'type "%A%$0%"' 'PATH' 'both sides'
+refused 'echo "x^!!$0!"' 'PATH' 'both sides'
 expect 'echo %X% $0 !Y!' 'a' '"echo %X% "a" !Y!"' '%%!!'
 # a name with only & ^ ' ( ) or a space still runs
 expect 'type $0' 'a b.html' '"type "a b.html""' ''
