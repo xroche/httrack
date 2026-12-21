@@ -27,7 +27,7 @@ Please visit our Website: http://www.httrack.com
    per case named by argv[1]: finish, stop, why or refuse. 2678 runs caps,
    2684 linkfailed, 2703 ftp-stop, ftp-cut and ftp-skip, 2706 http-cut, 2801
    parse-quit and parse-fault, 2802 ready-quit, 2810 wait-stop (stop during a
-   -#u wait), 2812 challenge, 2817 outcome-reuse,
+   -#u wait), 2812 and 2844 challenge, 2817 outcome-reuse,
    2831 robots-quit and robots-allow. */
 
 #include <stdio.h>
@@ -323,6 +323,8 @@ static hts_challenge_action on_challenge(t_hts_callbackarg *carg, httrackp *opt,
     printf("challenge-bundle: %s %s %s %s\n", challenge->url, challenge->bundle,
            challenge->login != NULL ? challenge->login : "-",
            challenge->hits_login ? "hits" : "-");
+  printf("challenge-target: %s %s %s\n", challenge->url, challenge->target,
+         challenge->bundle_url != NULL ? challenge->bundle_url : "-");
   if (challenge->reason != HTS_CHALLENGE_BOT && !challenge->looks_like_login)
     return HTS_CHALLENGE_CONTINUE;
   challenge_paused++;

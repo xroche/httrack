@@ -915,6 +915,9 @@ const char *url_nologin_r(hts_buf buf, const char *url);
    adr_nologin_r(), its path escaped as it is sent, and clipped to fit. */
 void hts_link_url_nologin(const char *adr, const char *fil, hts_buf out);
 
+/* Like hts_link_url_nologin(), with the login dropped rather than masked. */
+void hts_link_url_bare(const char *adr, const char *fil, hts_buf out);
+
 /* adr_nologin_r() and url_nologin_r() into a rotating buffer of opt, which
    they take only when there is a login. A NULL opt drops the login, and a
    NULL adr returns "". */

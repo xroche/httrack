@@ -1,0 +1,26 @@
+#!/bin/bash
+#
+# A "//host:port" link on an https page is fetched over https, keeps a port
+# that is not the default of https, and takes the scheme of a <base>. A
+# relative base keeps the page's https.
+
+set -e
+
+: "${top_srcdir:=..}"
+
+if test "$HTTPS_SUPPORT" == "no"; then
+    echo "no https support compiled, skipping"
+    exit 77
+fi
+
+bash "$top_srcdir/tests/local-crawl.sh" --tls --errors 0 --files 6 \
+    --found protorel/a.html \
+    --file-matches protorel/a.html PROTOREL-TARGET \
+    --log-found 'https://127\.0\.0\.1:[0-9]*/protorel/a\.html' \
+    --file-matches protorel/index.html '"https://127\.0\.0\.1/skip/s\.html"' \
+    --file-matches protorel/index.html '"https://127\.0\.0\.1:80/skip/k\.html"' \
+    --file-matches protorel/base.html '"http://127\.0\.0\.1/skip/b\.html"' \
+    --file-matches protorel/relbase.html '"https://127\.0\.0\.1:80/skip/r1\.html"' \
+    --file-matches protorel/rootbase.html '"https://127\.0\.0\.1:80/skip/r2\.html"' \
+    --file-matches protorel/twobase.html '"https://127\.0\.0\.1:80/skip/r3\.html"' \
+    httrack 'BASEURL/protorel/index.html' '-*/skip/*' -z

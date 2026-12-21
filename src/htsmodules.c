@@ -87,6 +87,7 @@ static const struct hts_feature {
     {"bundle-login", feature_always, NULL},
     {"live-login", feature_always, NULL},
     {"challenge-hook", feature_always, NULL},
+    {"challenge-target", feature_always, NULL},
 };
 
 /* <<< */

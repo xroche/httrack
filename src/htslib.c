@@ -3941,6 +3941,16 @@ void hts_link_url_nologin(const char *adr, const char *fil, hts_buf out) {
                       adr_nologin_r(HTS_BUF(masked), adr), path);
 }
 
+void hts_link_url_bare(const char *adr, const char *fil, hts_buf out) {
+  char BIGSTK path[HTS_URLMAXSIZE * 2];
+  const char *const scheme = adr_login_start(adr);
+
+  (void) escape_check_url(fil, path, sizeof(path));
+  hts_buf_printf_clip(out, "%s%.*s%s%s",
+                      link_has_authority(adr) ? "" : "http://",
+                      (int) (scheme - adr), adr, adr_login_end(adr), path);
+}
+
 const char *url_nologin_r(hts_buf buf, const char *url) {
   const char *const scheme = login_start(url);
 

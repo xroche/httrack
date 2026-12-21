@@ -1,0 +1,288 @@
+#!/bin/bash
+#
+# hts_bundle_write() with HTS_PASTE_MERGE keeps what the old bundle file adds
+# to the new login, and with a name writes exactly that bundle.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+tmpdir=$(mktemp -d)
+cleanup_push rm -rf "$tmpdir"
+dir=$(nativepath "$tmpdir")
+tab=$(printf '\t')
+cookie() { # cookie NAME VALUE -- a cookies.txt line for .ex.com
+    printf '.ex.com%sTRUE%s/%sFALSE%s0%s%s%s%s\n' "$tab" "$tab" "$tab" \
+        "$tab" "$tab" "$1" "$tab" "$2"
+}
+cookie SID new >"$tmpdir/paste.txt"
+printf "curl 'https://ex.com/' -H 'Authorization: Bearer new' -b 'a=1'\n" \
+    >"$tmpdir/curl.txt"
+
+old() { # old LINE... -- writes the bundle ex.com.hts, with an old cookie
+    {
+        printf '%s\n' '# HTTrack bundle 1' "$@" cookies
+        cookie SID old
+    } >"$tmpdir/ex.com.hts"
+}
+# is NAME LINE... -- NAME.hts holds exactly these lines, CRLF or not
+is() {
+    local name=$1 got
+    shift
+    got=$(tr -d '\r' <"$tmpdir/$name.hts")
+    test "$got" = "$(printf '%s\n' "$@")" || fail "$name.hts: $got"
+}
+ok="name=ex.com cookies=1 hosts=ex.com
+url=https://ex.com/#httrack-bundle=ex.com"
+
+full=('ua OldUA' 'login https://sso.ex.com/login'
+    'header Authorization: Bearer old' 'header X-Old: 1'
+    'header Accept-Language: fr' 'url https://ex.com/members/'
+    'url https://other.org/x' 'scope ex.com' 'scope sso.ex.net')
+
+# Without the flag the old file is replaced whole.
+old "${full[@]}"
+assert_selftest "$ok
+agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/
+is ex.com '# HTTrack bundle 1' cookies "$(cookie SID new)"
+
+# The url and scope lines, the login and the old headers stay. The UA and
+# the cookies are new.
+old "${full[@]}"
+assert_selftest "$ok
+agent=NewUA" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge \
+    agent:NewUA
+is ex.com '# HTTrack bundle 1' 'ua NewUA' 'login https://sso.ex.com/login' \
+    'header Authorization: Bearer old' 'header X-Old: 1' \
+    'header Accept-Language: fr' 'url https://ex.com/members/' \
+    'url https://other.org/x' 'scope ex.com' 'scope sso.ex.net' cookies \
+    "$(cookie SID new)"
+# A header the new set names, in any case, is new, and the others stay.
+old 'header Accept-Language: fr' 'header X-Old: 1' 'scope ex.com'
+assert_selftest "$ok
+agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge \
+    'header:accept-language: en'
+is ex.com '# HTTrack bundle 1' 'header accept-language: en' \
+    'header X-Old: 1' 'scope ex.com' cookies "$(cookie SID new)"
+
+# A new login line wins. With no scope line, the url lines give the scope.
+old 'login https://sso.ex.com/login' 'url https://other.org/x'
+assert_selftest "$ok
+agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge \
+    login:https://ex.com/signin
+is ex.com '# HTTrack bundle 1' 'login https://ex.com/signin' \
+    'url https://other.org/x' 'scope ex.com' 'scope other.org' cookies \
+    "$(cookie SID new)"
+
+# A cURL paste's Authorization replaces the old one rather than doubling it.
+curl_jar=".ex.com${tab}TRUE${tab}/${tab}TRUE${tab}0${tab}a${tab}1"
+old 'header Authorization: Bearer old' 'header X-Old: 1' 'scope ex.com'
+assert_selftest "$ok
+agent=" paste "$dir" "$dir/curl.txt" merge
+is ex.com '# HTTrack bundle 1' 'header Authorization: Bearer new' \
+    'header X-Old: 1' 'scope ex.com' cookies "$curl_jar"
+# A new header never reaches an old host the new login does not cover.
+old 'url https://other.org/x' 'scope ex.com' 'scope other.org'
+assert_selftest "$ok
+agent=
+note=replaced the old bundle, because merging it would send the new header lines to the old file's hosts" \
+    paste "$dir" "$dir/curl.txt" merge
+is ex.com '# HTTrack bundle 1' 'header Authorization: Bearer new' cookies \
+    "$curl_jar"
+
+# A missing or unreadable old file is a plain write, and a dry run writes none.
+for prior in none bad; do
+    rm -f "$tmpdir/ex.com.hts"
+    if [ "$prior" = bad ]; then
+        printf '%s\n' '# not a bundle' 'url https://other.org/x' \
+            >"$tmpdir/ex.com.hts"
+    fi
+    assert_selftest "$ok
+agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
+    is ex.com '# HTTrack bundle 1' cookies "$(cookie SID new)"
+done
+old 'url https://other.org/x'
+assert_selftest "$ok
+agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge dry
+is ex.com '# HTTrack bundle 1' 'url https://other.org/x' cookies \
+    "$(cookie SID old)"
+
+# A name picks the file, which paste_name() would have made ex.com.hts.
+assert_selftest "name=app cookies=1 hosts=ex.com
+url=https://app.ex.com/#httrack-bundle=app
+agent=" paste "$dir" "$dir/paste.txt" url:https://app.ex.com/ name:app
+is app '# HTTrack bundle 1' cookies "$(cookie SID new)"
+is ex.com '# HTTrack bundle 1' 'url https://other.org/x' cookies \
+    "$(cookie SID old)"
+# It merges with the file it names.
+printf '%s\n' '# HTTrack bundle 1' 'url https://app.ex.com/a' cookies \
+    >"$tmpdir/app.hts"
+assert_selftest "name=app cookies=1 hosts=ex.com
+url=https://app.ex.com/#httrack-bundle=app
+agent=" paste "$dir" "$dir/paste.txt" url:https://app.ex.com/ name:app merge
+is app '# HTTrack bundle 1' 'url https://app.ex.com/a' cookies \
+    "$(cookie SID new)"
+chars="use letters, digits, '.', '_' and '-'"
+for bad in "../x:$chars" "con:a Windows device name" ":$chars" \
+    ".app:it starts with '.' or holds \"..\""; do
+    assert_selftest "refused: invalid login bundle name: ${bad#*:}" \
+        paste "$dir" "$dir/paste.txt" url:https://app.ex.com/ "name:${bad%%:*}" dry
+done
+# A caller built before the name field never has it read.
+assert_selftest "name=ex.com cookies=1 hosts=ex.com
+url=https://app.ex.com/#httrack-bundle=ex.com
+agent=" paste "$dir" "$dir/paste.txt" url:https://app.ex.com/ name:../x \
+    loginsize dry
+
+# The UA comes from the new login only, so an old one goes.
+old 'ua OldUA' 'url https://other.org/x'
+assert_selftest "$ok
+agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
+is ex.com '# HTTrack bundle 1' 'url https://other.org/x' 'scope ex.com' \
+    'scope other.org' cookies "$(cookie SID new)"
+
+# An old header the writer refuses, or one past the header budget, goes.
+big=$(printf 'X-Big: %08000d' 0)
+old 'header Accept-Encoding: gzip' "header $big" 'header X-Old: 1' \
+    'scope ex.com'
+assert_selftest "$ok
+agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge \
+    "header:X-New: $(printf '%0300d' 0)"
+is ex.com '# HTTrack bundle 1' "header X-New: $(printf '%0300d' 0)" \
+    'header X-Old: 1' 'scope ex.com' cookies "$(cookie SID new)"
+# Without the new header the big one fits.
+old "header $big" 'scope ex.com'
+assert_selftest "$ok
+agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
+is ex.com '# HTTrack bundle 1' "header $big" 'scope ex.com' cookies \
+    "$(cookie SID new)"
+
+# No scope line can name a single-label host, so a merge would let the old url
+# lines carry the scope of the whole file. It writes the plain bundle instead.
+scope_note="note=replaced the old bundle, because its scope cannot be written as scope lines"
+old 'url http://intranet/a' 'url https://other.org/x'
+assert_selftest "$ok
+agent=
+$scope_note" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
+is ex.com '# HTTrack bundle 1' cookies "$(cookie SID new)"
+printf '.intranet%sTRUE%s/%sFALSE%s0%sSID%snew\n' "$tab" "$tab" "$tab" \
+    "$tab" "$tab" "$tab" >"$tmpdir/intranet.txt"
+printf '%s\n' '# HTTrack bundle 1' 'header Authorization: Bearer S' \
+    'url https://other.org/x' 'scope sso.ex.net' cookies \
+    >"$tmpdir/intranet.hts"
+assert_selftest "name=intranet cookies=1 hosts=intranet
+url=http://intranet/#httrack-bundle=intranet
+agent=
+$scope_note" paste "$dir" "$dir/intranet.txt" url:http://intranet/ merge
+is intranet '# HTTrack bundle 1' cookies \
+    "intranet${tab}FALSE${tab}/${tab}FALSE${tab}0${tab}SID${tab}new"
+assert_selftest "cookie intranet SID=new
+login other.org bundle=- login=-
+login sso.ex.net bundle=- login=-" bundle "$dir" \
+    'http://intranet/#httrack-bundle=intranet' login:other.org login:sso.ex.net
+
+# A merge never keeps fewer cookies than the plain write. An old address scope
+# cannot be written, and a full scope has no room for the hosts.
+org=".ex.org${tab}TRUE${tab}/${tab}FALSE${tab}0${tab}B${tab}2"
+printf '%s\n' "$(cookie A 1)" "$org" >"$tmpdir/two.txt"
+two="name=ex.com cookies=2 hosts=ex.com,ex.org
+url=https://ex.com/#httrack-bundle=ex.com
+agent=
+dropped=0"
+plain=('# HTTrack bundle 1' 'scope ex.com' 'scope ex.org' cookies
+    "$(cookie A 1)" "$org")
+old 'url http://[::1]:81/b'
+assert_selftest "$two
+$scope_note" paste "$dir" "$dir/two.txt" url:https://ex.com/ hosts:ex.org merge
+is ex.com "${plain[@]}"
+urls=()
+for i in $(seq 255); do urls+=("url https://d$i.org/"); done
+old "${urls[@]}"
+assert_selftest "$two
+note=replaced the old bundle, because merging it would keep fewer cookies" \
+    paste "$dir" "$dir/two.txt" url:https://ex.com/ hosts:ex.org merge
+is ex.com "${plain[@]}"
+# Without the hosts the merge loses nothing the plain write keeps, so it
+# merges, and counts the old scope entry that did not fit.
+scopes=()
+for i in $(seq 256); do scopes+=("scope s$i.org"); done
+old "${scopes[@]}"
+assert_selftest "$ok
+agent=
+lost=1" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
+got=$(tr -d '\r' <"$tmpdir/ex.com.hts")
+test "$(grep -c '^scope ' <<<"$got")" = 256 || fail "not 256 scope lines"
+! grep -q '^scope s256\.org$' <<<"$got" || fail "s256.org kept"
+
+# An old header never reaches a host the old file did not cover, so a merge
+# that widens the scope of one writes the plain bundle.
+header_note="note=replaced the old bundle, because merging it would send its header lines to a new host"
+old 'header Authorization: Bearer OLD'
+assert_selftest "$two
+$header_note" paste "$dir" "$dir/two.txt" url:https://ex.com/ hosts:ex.org merge
+is ex.com "${plain[@]}"
+old 'header X-Secret: s' 'scope sso.ex.net'
+assert_selftest "$ok
+agent=
+$header_note" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
+is ex.com '# HTTrack bundle 1' cookies "$(cookie SID new)"
+# Within the old scope the header stays, and so do the old url lines.
+old 'header X-Secret: s' 'url https://other.org/x' 'scope ex.com' \
+    'scope other.org'
+assert_selftest "$ok
+agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
+is ex.com '# HTTrack bundle 1' 'header X-Secret: s' 'url https://other.org/x' \
+    'scope ex.com' 'scope other.org' cookies "$(cookie SID new)"
+# Old scope lines always stay, so the url lines and a start URL naming the
+# bundle never widen what the new UA reaches.
+old 'url https://other.org/x' 'scope ex.com'
+assert_selftest "$ok
+agent=NewUA" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge \
+    agent:NewUA
+is ex.com '# HTTrack bundle 1' 'ua NewUA' 'url https://other.org/x' \
+    'scope ex.com' cookies "$(cookie SID new)"
+assert_selftest "url https://other.org/x
+cookie .ex.com SID=new
+https://ex.com ua=NewUA headers=global
+https://other.org ua=global headers=global
+https://evil.org ua=global headers=global" bundle "$dir" \
+    'https://ex.com/#httrack-bundle=ex.com' \
+    'https://evil.org/#httrack-bundle=ex.com' host:https://ex.com \
+    host:https://other.org host:https://evil.org
+# Without scope lines a start URL naming the bundle widens its scope, so the
+# old header stays only within scope lines, written even when the new login
+# needs none.
+old 'header X-Secret: s' 'url https://ex.com/members/' 'scope ex.com'
+assert_selftest "$ok
+agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
+is ex.com '# HTTrack bundle 1' 'header X-Secret: s' \
+    'url https://ex.com/members/' 'scope ex.com' cookies "$(cookie SID new)"
+evil='https://evil.org ua=global headers=global'
+assert_selftest "url https://ex.com/members/
+cookie .ex.com SID=new
+https://ex.com ua=global headers=X-Secret: s|
+$evil" bundle "$dir" 'https://ex.com/#httrack-bundle=ex.com' \
+    'https://evil.org/#httrack-bundle=ex.com' host:https://ex.com \
+    host:https://evil.org
+# An old file without scope lines takes its scope from the new start URL, so
+# neither its url lines nor its login line let the header stay.
+printf '.b.example\tTRUE\t/\tFALSE\t0\tSID\tnew\n' >"$tmpdir/b.txt"
+for line in 'url https://a.example/' 'login https://a.example/login'; do
+    printf '%s\n' '# HTTrack bundle 1' 'header X-Secret: s' "$line" cookies \
+        >"$tmpdir/b.example.hts"
+    assert_selftest "name=b.example cookies=1 hosts=b.example
+url=https://b.example/#httrack-bundle=b.example
+agent=
+$header_note" paste "$dir" "$dir/b.txt" url:https://b.example/ merge
+    is b.example '# HTTrack bundle 1' cookies \
+        "$(printf '.b.example\tTRUE\t/\tFALSE\t0\tSID\tnew')"
+    assert_selftest "cookie .b.example SID=new
+https://b.example ua=global headers=global
+https://a.example ua=global headers=global
+$evil" bundle "$dir" \
+        'https://b.example/#httrack-bundle=b.example' \
+        'https://evil.org/#httrack-bundle=b.example' host:https://b.example \
+        host:https://a.example host:https://evil.org
+    rm -f "$tmpdir/b.example.hts"
+done

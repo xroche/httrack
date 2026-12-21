@@ -417,10 +417,12 @@ HTSEXT_API const char *hts_is_available(void);
 
 /** Is the optional feature @p name built in? The names, in any case, are
     "ipv6", "tls", "brotli", "zstd", "mptcp", "bundle-headers", "live-login",
-    "challenge-hook" and "bundle-login". "bundle-headers" names the
-   hts_bundle_write() call, and "live-login" hts_add_cookie() and
-   hts_reload_bundles(). "mptcp" also asks the running system, so it is valid
-   after hts_init(). An unknown name or NULL is HTS_FALSE. */
+    "challenge-hook", "bundle-login" and "challenge-target". "bundle-headers"
+   names the hts_bundle_write() call, "live-login" hts_add_cookie() and
+   hts_reload_bundles(), and "challenge-target" HTS_PASTE_MERGE,
+   hts_bundle_args.name and the target and bundle_url of hts_challenge. "mptcp"
+   also asks the running system, so it is valid after hts_init(). An unknown
+   name or NULL is HTS_FALSE. */
 HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_has_feature(const char *name);
 
 /** HTTrack version id string. Static storage; do not free. */
@@ -1315,6 +1317,12 @@ typedef struct hts_paste_result {
   /** the cookies of hosts that hts_bundle_from_paste_hosts left out, because
       the jar was full or a cookie was too long */
   int dropped;
+  /** HTS_PASTE_MERGE only: why the old file was replaced rather than merged,
+      or "". An engine without hts_has_feature("challenge-target") lacks it. */
+  char note[HTS_PASTE_ERROR_SIZE];
+  /** HTS_PASTE_MERGE only: the old file's scope entries left out because the
+      merged scope was full */
+  int lost;
 } hts_paste_result;
 
 /** Turn paste, a DevTools "Copy as cURL (bash)" text or a cookies.txt export,
@@ -1340,9 +1348,14 @@ HTSEXT_API hts_boolean hts_bundle_from_paste(const char *paste,
 /* The flags of hts_bundle_from_paste_flags. DRY_RUN writes nothing.
    KEEP_EMPTY keeps a bundle with no cookie, such as a browser login that
    returned none, rather than refuse it, and paste may then be NULL. Check
-   result->cookies to tell a mistaken paste from an empty login. */
+   result->cookies to tell a mistaken paste from an empty login. MERGE, for
+   hts_bundle_write() only, keeps the old file's url, scope and login lines and
+   the header lines the new login does not replace. When the merged bundle
+   would keep fewer cookies than a plain write, or its scope cannot be written
+   as scope lines, it writes the plain bundle and says why in result->note. */
 #define HTS_PASTE_DRY_RUN 1u
 #define HTS_PASTE_KEEP_EMPTY 2u
+#define HTS_PASTE_MERGE 4u
 
 /** Do what hts_bundle_from_paste_checked does, with dry_run and the other
     choices as HTS_PASTE_* bits in flags. An unknown bit is refused. A bundle
@@ -1400,6 +1413,10 @@ typedef struct hts_bundle_args {
       host, port and path. An engine without hts_has_feature("bundle-login")
       ignores it. */
   const char *login;
+  /** is the bundle name, such as hts_challenge.bundle, or NULL to derive it
+      from url. The bundle is then written to <folder>/<name>.hts. An engine
+      without hts_has_feature("challenge-target") ignores it. */
+  const char *name;
 } hts_bundle_args;
 
 /** Do what hts_bundle_from_paste_hosts_checked() does, and write args->headers

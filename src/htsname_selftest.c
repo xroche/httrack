@@ -207,14 +207,35 @@ static int st_stripport(httrackp *opt, int argc, char **argv) {
       {"http://[::1]:80/x", "http://[::1]/x"},
   };
 
+  static const struct {
+    const char *in, *origin, *out;
+  } slashes[] = {
+      {"//localhost:80/z", "https://a.example", "//localhost:80/z"},
+      {"//b.example:443/p", "https://a.example", "//b.example/p"},
+      {"//b.example:443/p", "HTTPS://a.example", "//b.example/p"},
+      {"//localhost:80/z", "a.example", "//localhost/z"},
+      {"//localhost:80/z", NULL, "//localhost/z"},
+      {"//b.example:443/p", "a.example", "//b.example:443/p"},
+      {"//b.example:21/p", "ftp://a.example", "//b.example:21/p"},
+      {"//b.example:80/p", "ftp://a.example", "//b.example/p"},
+  };
+
   size_t k;
 
   for (k = 0; k < sizeof(cases) / sizeof(cases[0]); k++) {
     char BIGSTK buff[HTS_URLMAXSIZE * 2];
 
     strcpybuff(buff, cases[k].in);
-    hts_strip_default_port(HTS_BUF(buff));
+    hts_strip_default_port(HTS_BUF(buff), NULL);
     assertf(strcmp(buff, cases[k].out) == 0);
+  }
+  // a "//" link takes the scheme it resolves to
+  for (k = 0; k < sizeof(slashes) / sizeof(slashes[0]); k++) {
+    char BIGSTK buff[HTS_URLMAXSIZE * 2];
+
+    strcpybuff(buff, slashes[k].in);
+    hts_strip_default_port(HTS_BUF(buff), slashes[k].origin);
+    assertf(strcmp(buff, slashes[k].out) == 0);
   }
   printf("stripport self-test OK\n");
   return 0;

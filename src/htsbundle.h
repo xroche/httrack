@@ -82,6 +82,11 @@ void hts_bundle_identity(httrackp *opt, const char *adr,
 void hts_bundle_login(httrackp *opt, const char *adr, const char **bundle_name,
                       const char **login);
 
+/* Write into url the first start URL naming the bundle whose scope holds
+   adr's host, its suffix cut, with "http://" when it has no scheme and
+   without its login, or "" when no bundle holds it. Crawl thread only. */
+void hts_bundle_start_url(httrackp *opt, const char *adr, hts_buf url);
+
 /* Forget the bundles named for opt. */
 void hts_bundle_free(httrackp *opt);
 

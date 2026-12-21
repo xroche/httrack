@@ -109,11 +109,30 @@ static int ident_url_resolve(const char *lien, const char *origin_adr,
   // scheme+authority (//)
   if ((hts_starts_with_ci(lien, "http://"))    // scheme+//
       || (hts_starts_with_ci(lien, "file://")) // scheme+//
-      || (strncmp(lien, "//", 2) == 0) // "//" with no scheme (-> default)
   ) {
     if (ident_url_absolute(lien, adrfil) == -1) {
       ok = -1;                  // erreur URL
     }
+  } else if (strncmp(lien, "//", 2) == 0) {
+    // a "//" link keeps an https page's scheme, and is http otherwise
+#if HTS_USEOPENSSL
+    char BIGSTK abs[HTS_URLMAXSIZE * 2];
+#endif
+
+    // an empty host stays an error, as on an http page
+    if (origin_adr != NULL && hts_starts_with_ci(origin_adr, "https:") &&
+        strchr("/?#", lien[2]) == NULL) {
+#if HTS_USEOPENSSL
+      if (!hts_buf_try_cpy(HTS_BUF(abs), "https:") ||
+          !hts_buf_try_cat(HTS_BUF(abs), lien))
+        return HTS_URL_TOO_LONG;
+      lien = abs;
+#else
+      return HTS_URL_UNSUPPORTED;
+#endif
+    }
+    if (ident_url_absolute(lien, adrfil) == -1)
+      ok = -1;
   } else if (hts_starts_with_ci(lien, "ftp://")) {
     // Note: ftp:foobar.gif is not valid
     if (ident_url_absolute(lien, adrfil) == -1) {

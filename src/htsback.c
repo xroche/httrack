@@ -1123,6 +1123,43 @@ static hts_boolean back_host_path(const lien_adrfil *af,
   return cookie_host(af->adr, host, COOKIE_MAX_DOMAIN);
 }
 
+/* Resolve location against adr and fil into target, as the engine follows a
+   redirect: without its fragment. */
+static hts_boolean back_location_resolve(const char *adr, const char *fil,
+                                         const char *location,
+                                         lien_adrfil *target) {
+  char BIGSTK link[HTS_URLMAXSIZE * 2];
+
+  if (!hts_buf_try_cpy(HTS_BUF(link), location))
+    return HTS_FALSE;
+  url_drop_fragment(link);
+  if (link[0] == '\0' && location[0] == '#') // stays on the asked page
+    return hts_buf_try_cpy(HTS_BUF(target->adr), adr) &&
+           hts_buf_try_cpy(HTS_BUF(target->fil), fil);
+  return ident_url_relatif(link, adr, fil, target) == 0;
+}
+
+void back_challenge_target(const char *adr, const char *fil,
+                           const char *location, hts_boolean bot, hts_buf out) {
+  lien_adrfil BIGSTK target;
+  char BIGSTK link[HTS_URLMAXSIZE * 2];
+
+  if (bot || location[0] == '\0') {
+    hts_link_url_bare(adr, fil, out);
+  } else if (back_location_resolve(adr, fil, location, &target)) {
+    hts_link_url_bare(target.adr, target.fil, out);
+  } else if ((hts_starts_with_ci(location, "http://") ||
+              hts_starts_with_ci(location, "https://")) &&
+             hts_buf_try_cpy(HTS_BUF(link), location)) {
+    // a build without TLS cannot resolve an https URL, which a browser opens
+    url_drop_fragment(link);
+    hts_buf_printf_clip(out, "%.*s%s", (int) (login_start(link) - link), link,
+                        login_end(link));
+  } else {
+    hts_link_url_bare(adr, fil, out);
+  }
+}
+
 hts_boolean back_location_hits_login(const char *login, const char *adr,
                                      const char *fil, const char *location) {
   char lhost[COOKIE_MAX_DOMAIN], thost[COOKIE_MAX_DOMAIN];
@@ -1138,19 +1175,9 @@ hts_boolean back_location_hits_login(const char *login, const char *adr,
       !hts_buf_try_cat(HTS_BUF(link), hts_starts_with_ci(login, "https://")
                                           ? login + 8
                                           : login) ||
-      ident_url_absolute(link, &page) < 0)
+      ident_url_absolute(link, &page) < 0 ||
+      !back_location_resolve(adr, fil, location, &target))
     return HTS_FALSE;
-  // as the engine follows a redirect: without its fragment
-  if (!hts_buf_try_cpy(HTS_BUF(link), location))
-    return HTS_FALSE;
-  url_drop_fragment(link);
-  if (link[0] == '\0' && location[0] == '#') { // stays on the asked page
-    if (!hts_buf_try_cpy(HTS_BUF(target.adr), adr) ||
-        !hts_buf_try_cpy(HTS_BUF(target.fil), fil))
-      return HTS_FALSE;
-  } else if (ident_url_relatif(link, adr, fil, &target) != 0) {
-    return HTS_FALSE;
-  }
   return back_host_path(&page, lhost, &lpath) &&
          back_host_path(&target, thost, &tpath) && strcmp(lhost, thost) == 0 &&
          hts_span_eq(lpath, tpath);
@@ -5578,6 +5605,8 @@ hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
   const int code = back->r.statuscode;
   const char *const location = back->r.location != NULL ? back->r.location : "";
   char url[HTS_URLMAXSIZE * 2];
+  char BIGSTK target[HTS_URLMAXSIZE * 2];
+  char BIGSTK bundle_url[HTS_URLMAXSIZE * 2];
   hts_challenge challenge;
   hts_boolean marked;
 
@@ -5594,6 +5623,14 @@ hts_boolean back_wait_challenge(httrackp *opt, struct_back *sback, int i,
   hts_bundle_login(opt, back->url_adr, &challenge.bundle, &challenge.login);
   challenge.hits_login = back_location_hits_login(
       challenge.login, back->url_adr, back->url_fil, location);
+  back_challenge_target(back->url_adr, back->url_fil, location, bot,
+                        HTS_BUF(target));
+  challenge.target = target;
+  challenge.bundle_url = NULL;
+  if (challenge.bundle != NULL) {
+    hts_bundle_start_url(opt, back->url_adr, HTS_BUF(bundle_url));
+    challenge.bundle_url = bundle_url;
+  }
   /* paused before the hook, so a resume from inside it is kept */
   marked = hts_cas_int(&opt->state._hts_setpause, 0, CHALLENGE_PAUSE_MARK);
   if (RUN_CALLBACK1(opt, challenge, &challenge) != HTS_CHALLENGE_PAUSE) {
