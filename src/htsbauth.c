@@ -110,10 +110,12 @@ hts_boolean cookie_host(const char *adr, char *dst, size_t dst_size) {
   if (host[0] == '[') { // bracketed IPv6 literal, [::1]:8080
     const char *const end = strchr(host, ']');
 
-    /* Only a port may follow, and only an IPv6 literal goes inside, or
-       "[a.test].b.test" would take the cookies of a.test. */
+    // an IPv6 literal, then a port at most, or "[a.test].b" takes a.test's
+    const size_t addr_len = end != NULL ? strcspn(host + 1, "%]") : 0;
+
     if (end == NULL || (end[1] != '\0' && end[1] != ':') ||
-        memchr(host, ':', (size_t) (end - host)) == NULL)
+        memchr(host, ':', (size_t) (end - host)) == NULL ||
+        strspn(host + 1, "0123456789abcdefABCDEF:.") != addr_len)
       return HTS_FALSE;
     literal = HTS_TRUE;
     host++;
