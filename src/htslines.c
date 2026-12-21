@@ -54,8 +54,8 @@ static hts_boolean private_as_is(int fd, const struct stat *st, uid_t owner) {
          (st->st_mode & 077) == 0;
 }
 
-/* Returns existing name opened for writing, or -1 unless private_as_is();
-   then *replace says whether a new file may take its place. */
+/* Open existing name for writing if private_as_is() allows it. On -1,
+ *replace says whether a new file may take its place. */
 static int open_existing(const char *name, uid_t owner, hts_boolean *replace) {
   struct stat st;
   /* without O_NONBLOCK, a pipe with no reader blocks forever */
@@ -63,15 +63,14 @@ static int open_existing(const char *name, uid_t owner, hts_boolean *replace) {
   int fl, err;
 
   if (fd == -1) {
-    /* a file we may not write, or a link going nowhere */
-    *replace = errno == EACCES || errno == ELOOP || errno == ENOENT;
+    *replace = errno == EACCES;
     return -1;
   }
   *replace = HTS_FALSE;
   if (fstat(fd, &st) != 0) {
     err = errno;
   } else if (!private_as_is(fd, &st, owner)) {
-    *replace = S_ISREG(st.st_mode); /* never a device or a pipe */
+    *replace = HTS_TRUE;
     err = EPERM;
   } else if ((fl = fcntl(fd, F_GETFL)) == -1 ||
              fcntl(fd, F_SETFL, fl & ~O_NONBLOCK) == -1) {
@@ -97,8 +96,11 @@ FILE *hts_fopen_private_as(const char *name, const char *mode, hts_boolean excl,
   if (fd == -1 && errno == EEXIST && !excl) {
     hts_boolean replace;
 
+    struct stat st;
+
     fd = open_existing(path, owner, &replace);
-    if (fd == -1 && replace)
+    /* only a file is replaced, never a link, a pipe or a device */
+    if (fd == -1 && replace && lstat(path, &st) == 0 && S_ISREG(st.st_mode))
       fd = unlink(path) == 0 ? open(path, flags, HTS_PROTECT_FILE) : -1;
   }
   if (fd == -1)

@@ -468,7 +468,7 @@ static int st_fopen_case(const char *dir, const char *name, mode_t perm,
   return ok ? 0 : 1;
 }
 
-/* Another user is faked by naming another owner. */
+/* What hts_fopen_private_as() does with each kind of existing name. */
 static int st_fopen_foreign(const char *dir) {
   const uid_t me = geteuid();
   char sub[HTS_URLMAXSIZE * 2];
@@ -479,7 +479,6 @@ static int st_fopen_foreign(const char *dir) {
   /* a reader that opened it earlier would see the secret */
   failures += st_fopen_case(dir, "mine", 0600, me, HTS_FALSE);
   failures += st_fopen_case(dir, "loose", 0644, me, HTS_FALSE);
-  failures += st_fopen_case(dir, "theirs", 0600, me + 1, HTS_FALSE);
   failures += st_fopen_case(dir, "readonly", 0400, me, HTS_FALSE);
 
   /* root may unlink in a read-only folder */
@@ -488,33 +487,59 @@ static int st_fopen_foreign(const char *dir) {
   if (me == 0) {
     printf("fopen-private: locked-folder case skipped as root\n");
   } else {
-    failures += st_fopen_case(sub, "theirs", 0600, me + 1, HTS_TRUE);
+    failures += st_fopen_case(sub, "mine", 0600, me, HTS_TRUE);
   }
 
-  /* a pipe others may open is refused, not replaced */
-  snprintf(sub, sizeof(sub), "%s/fifo", dir);
-  (void) unlink(sub);
-  if (mkfifo(sub, 0644) != 0) {
-    printf("fopen-private: pipe case skipped\n");
-  } else {
-    fp = hts_fopen_private_as(sub, "wb", HTS_FALSE, me);
-    if (fp != NULL || lstat(sub, &st) != 0 || !S_ISFIFO(st.st_mode)) {
-      printf("fopen-private: a shared pipe was not refused\n");
-      failures++;
+  /* a pipe with a reader: used if ours and owner-only, else refused */
+  {
+    static const struct {
+      mode_t perm;
+      hts_boolean foreign, used;
+    } pipes[] = {{0600, HTS_FALSE, HTS_TRUE},
+                 {0644, HTS_FALSE, HTS_FALSE},
+                 {0600, HTS_TRUE, HTS_FALSE}};
+
+    size_t i;
+
+    snprintf(sub, sizeof(sub), "%s/fifo", dir);
+    for (i = 0; i < sizeof(pipes) / sizeof(pipes[0]); i++) {
+      int rd;
+      hts_boolean ok;
+
+      (void) unlink(sub);
+      if (mkfifo(sub, 0600) != 0 || chmod(sub, pipes[i].perm) != 0 ||
+          (rd = open(sub, O_RDONLY | O_NONBLOCK)) == -1) {
+        printf("fopen-private: pipe case skipped\n");
+        break;
+      }
+      errno = 0;
+      fp = hts_fopen_private_as(sub, "wb", HTS_FALSE,
+                                pipes[i].foreign ? me + 1 : me);
+      ok = pipes[i].used
+               ? fp != NULL && (fcntl(fileno(fp), F_GETFL) & O_NONBLOCK) == 0
+               : fp == NULL && errno == EPERM && lstat(sub, &st) == 0 &&
+                     S_ISFIFO(st.st_mode);
+      if (!ok) {
+        printf("fopen-private: pipe %zu was wrongly %s\n", i,
+               fp != NULL ? "used" : "refused");
+        failures++;
+      }
+      if (fp != NULL)
+        fclose(fp);
+      close(rd);
     }
-    if (fp != NULL)
-      fclose(fp);
   }
 
-  /* a dangling link is replaced by a file */
-  snprintf(sub, sizeof(sub), "%s/dangling", dir);
+  /* a link is refused, and left alone with its target */
+  snprintf(sub, sizeof(sub), "%s/link", dir);
   (void) unlink(sub);
-  if (symlink("nowhere/at/all", sub) != 0) {
-    printf("fopen-private: dangling-link case skipped\n");
+  if (symlink("mine.old", sub) != 0) {
+    printf("fopen-private: link case skipped\n");
   } else {
     fp = hts_fopen_private_as(sub, "wb", HTS_FALSE, me);
-    if (fp == NULL || lstat(sub, &st) != 0 || !S_ISREG(st.st_mode)) {
-      printf("fopen-private: a dangling link was not replaced\n");
+    if (fp != NULL || lstat(sub, &st) != 0 || !S_ISLNK(st.st_mode) ||
+        !st_holds(sub, "old")) {
+      printf("fopen-private: a link was not refused\n");
       failures++;
     }
     if (fp != NULL)
@@ -583,8 +608,7 @@ static int st_fopen_private(httrackp *opt, int argc, char **argv) {
     const mode_t old = umask(022);
     static const char *const names[] = {"fresh", "kept"};
 
-    /* "kept" is 0644 from older runs, so it must come back 0600 and empty
-     */
+    /* "kept" is 0644 from older runs and must come back 0600 and empty */
     snprintf(path, sizeof(path), "%s/kept", argv[0]);
     (void) chmod(path, 0644);
     for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
