@@ -434,12 +434,10 @@ static hts_boolean st_holds(const char *path, const char *text) {
   return n == strlen(text) && memcmp(data, text, n) == 0;
 }
 
-enum st_fate { ST_REPLACED, ST_REUSED, ST_REFUSED };
-
-/* Open dir/name, holding "old" at mode perm, as if owner were us. Refused
-   cases run with dir read-only. */
+/* Open dir/name, holding "old" at mode perm, as if owner were us: it must be
+   replaced by a new file, or refused, with dir read-only, and left intact. */
 static int st_fopen_case(const char *dir, const char *name, mode_t perm,
-                         uid_t owner, enum st_fate want) {
+                         uid_t owner, hts_boolean refused) {
   char path[HTS_URLMAXSIZE * 2];
   struct stat st, before;
   hts_boolean ok;
@@ -447,29 +445,26 @@ static int st_fopen_case(const char *dir, const char *name, mode_t perm,
 
   if (!st_linked_file(dir, name, "old", path, sizeof(path)) ||
       chmod(path, perm) != 0 || stat(path, &before) != 0 ||
-      (want == ST_REFUSED && chmod(dir, 0500) != 0)) {
+      (refused && chmod(dir, 0500) != 0)) {
     printf("fopen-private: cannot write %s\n", path);
     return 1;
   }
   errno = 0;
   fp = hts_fopen_private_as(path, "wb", HTS_FALSE, owner);
-  if (want == ST_REFUSED) {
+  if (refused) {
     ok = fp == NULL && errno == EACCES && st_holds(path, "old");
     (void) chmod(dir, 0700);
   } else {
     ok = fp != NULL && fstat(fileno(fp), &st) == 0 && st.st_size == 0 &&
-         (st.st_mode & 0777) == 0600 &&
-         (st.st_ino == before.st_ino) == (want == ST_REUSED);
+         (st.st_mode & 0777) == 0600 && st.st_ino != before.st_ino;
     strcatbuff(path, ".old");
-    ok = ok && (want == ST_REUSED || st_holds(path, "old"));
+    ok = ok && st_holds(path, "old");
   }
   if (fp != NULL)
     fclose(fp);
   if (!ok)
     printf("fopen-private: %s was not %s\n", name,
-           want == ST_REPLACED ? "replaced"
-           : want == ST_REUSED ? "reused"
-                               : "refused");
+           refused ? "refused" : "replaced");
   return ok ? 0 : 1;
 }
 
@@ -481,23 +476,54 @@ static int st_fopen_foreign(const char *dir) {
   int failures = 0;
   FILE *fp;
 
-  failures += st_fopen_case(dir, "mine", 0600, me, ST_REUSED);
-  /* an earlier open of a readable file would see the secret */
-  failures += st_fopen_case(dir, "loose", 0644, me, ST_REPLACED);
-  failures += st_fopen_case(dir, "theirs", 0600, me + 1, ST_REPLACED);
+  /* a reader that opened it earlier would see the secret */
+  failures += st_fopen_case(dir, "mine", 0600, me, HTS_FALSE);
+  failures += st_fopen_case(dir, "loose", 0644, me, HTS_FALSE);
+  failures += st_fopen_case(dir, "theirs", 0600, me + 1, HTS_FALSE);
+  failures += st_fopen_case(dir, "readonly", 0400, me, HTS_FALSE);
 
-  /* root may unlink in a read-only folder, and write a read-only file */
+  /* root may unlink in a read-only folder */
   snprintf(sub, sizeof(sub), "%s/locked", dir);
   (void) mkdir(sub, 0700);
   if (me == 0) {
     printf("fopen-private: locked-folder case skipped as root\n");
   } else {
-    failures += st_fopen_case(sub, "theirs", 0600, me + 1, ST_REFUSED);
-    failures += st_fopen_case(dir, "readonly", 0400, me, ST_REPLACED);
+    failures += st_fopen_case(sub, "theirs", 0600, me + 1, HTS_TRUE);
   }
 
-  /* a device that is not a terminal is a sink, whoever owns it */
-  if (stat("/dev/null", &before) != 0) {
+  /* a pipe others may open is refused, not replaced */
+  snprintf(sub, sizeof(sub), "%s/fifo", dir);
+  (void) unlink(sub);
+  if (mkfifo(sub, 0644) != 0) {
+    printf("fopen-private: pipe case skipped\n");
+  } else {
+    fp = hts_fopen_private_as(sub, "wb", HTS_FALSE, me);
+    if (fp != NULL || lstat(sub, &st) != 0 || !S_ISFIFO(st.st_mode)) {
+      printf("fopen-private: a shared pipe was not refused\n");
+      failures++;
+    }
+    if (fp != NULL)
+      fclose(fp);
+  }
+
+  /* a dangling link is replaced by a file */
+  snprintf(sub, sizeof(sub), "%s/dangling", dir);
+  (void) unlink(sub);
+  if (symlink("nowhere/at/all", sub) != 0) {
+    printf("fopen-private: dangling-link case skipped\n");
+  } else {
+    fp = hts_fopen_private_as(sub, "wb", HTS_FALSE, me);
+    if (fp == NULL || lstat(sub, &st) != 0 || !S_ISREG(st.st_mode)) {
+      printf("fopen-private: a dangling link was not replaced\n");
+      failures++;
+    }
+    if (fp != NULL)
+      fclose(fp);
+  }
+
+  /* a device that is not a terminal is a sink, whoever owns it. As root, a
+     bug would turn /dev/null into a file. */
+  if (me == 0 || stat("/dev/null", &before) != 0) {
     printf("fopen-private: device case skipped\n");
   } else {
     fp = hts_fopen_private_as("/dev/null", "wb", HTS_FALSE, me + 1);
@@ -557,7 +583,7 @@ static int st_fopen_private(httrackp *opt, int argc, char **argv) {
     const mode_t old = umask(022);
     static const char *const names[] = {"fresh", "kept"};
 
-    /* "kept" exists at 0644 from older runs: it must be tightened and emptied
+    /* "kept" is 0644 from older runs, so it must come back 0600 and empty
      */
     snprintf(path, sizeof(path), "%s/kept", argv[0]);
     (void) chmod(path, 0644);

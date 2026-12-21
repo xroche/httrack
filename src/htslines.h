@@ -44,7 +44,8 @@ Please visit our Website: http://www.httrack.com
 
 /* Open UTF-8 path name for writing ("w" or "wb" only), owner-only on Unix,
    truncating it; NULL on failure. An existing file, or a link to one, is
-   replaced by a new file unless it is ours and owner-only already. */
+   replaced by a new file. A device is written as is, unless it is another
+   user's terminal. NULL when the old file cannot be removed. */
 FILE *hts_fopen_private(const char *name, const char *mode);
 
 /* Like hts_fopen_private(), but fails if name exists, a link included. */
@@ -53,8 +54,8 @@ FILE *hts_fopen_private_new(const char *name, const char *mode);
 #ifndef _WIN32
 #include <sys/types.h>
 
-/* hts_fopen_private(), or _new() when excl, with owner taken as the effective
-   user. For self-tests. */
+/* hts_fopen_private(), or _new() when excl, treating owner as us. Only
+   self-tests call it. */
 HTS_CHECK_RESULT FILE *hts_fopen_private_as(const char *name, const char *mode,
                                             hts_boolean excl, uid_t owner);
 #endif

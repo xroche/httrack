@@ -44,32 +44,44 @@ Please visit our Website: http://www.httrack.com
 #endif
 
 #ifndef _WIN32
-/* May a secret go into fd as it is? Only into a device that is not another
-   user's terminal, or a file of owner that nobody else may open. */
+/* May a secret go into fd as it is? A regular file never, because a reader
+   that opened it earlier keeps reading. Otherwise a device that is not
+   another user's terminal, or a pipe of owner that nobody else may open. */
 static hts_boolean private_as_is(int fd, const struct stat *st, uid_t owner) {
   if (S_ISCHR(st->st_mode) || S_ISBLK(st->st_mode))
     return !isatty(fd) || st->st_uid == 0 || st->st_uid == owner;
-  return S_ISREG(st->st_mode) && st->st_uid == owner &&
+  return S_ISFIFO(st->st_mode) && st->st_uid == owner &&
          (st->st_mode & 077) == 0;
 }
 
-/* Open name, which exists, emptied, if private_as_is(); -1 otherwise. */
-static int open_existing(const char *name, uid_t owner) {
+/* Returns existing name opened for writing, or -1 unless private_as_is();
+   then *replace says whether a new file may take its place. */
+static int open_existing(const char *name, uid_t owner, hts_boolean *replace) {
   struct stat st;
-  /* O_NONBLOCK: a FIFO with no reader would block forever */
-  const int fd = open(name, O_WRONLY | O_NONBLOCK);
-  int fl;
+  /* without O_NONBLOCK, a pipe with no reader blocks forever */
+  const int fd = open(name, O_WRONLY | O_NONBLOCK | O_NOCTTY);
+  int fl, err;
 
-  if (fd == -1)
-    return -1;
-  if (fstat(fd, &st) != 0 || !private_as_is(fd, &st, owner) ||
-      (fl = fcntl(fd, F_GETFL)) == -1 ||
-      fcntl(fd, F_SETFL, fl & ~O_NONBLOCK) == -1 ||
-      (S_ISREG(st.st_mode) && ftruncate(fd, 0) != 0)) {
-    close(fd);
+  if (fd == -1) {
+    /* a file we may not write, or a link going nowhere */
+    *replace = errno == EACCES || errno == ELOOP || errno == ENOENT;
     return -1;
   }
-  return fd;
+  *replace = HTS_FALSE;
+  if (fstat(fd, &st) != 0) {
+    err = errno;
+  } else if (!private_as_is(fd, &st, owner)) {
+    *replace = S_ISREG(st.st_mode); /* never a device or a pipe */
+    err = EPERM;
+  } else if ((fl = fcntl(fd, F_GETFL)) == -1 ||
+             fcntl(fd, F_SETFL, fl & ~O_NONBLOCK) == -1) {
+    err = errno;
+  } else {
+    return fd;
+  }
+  close(fd);
+  errno = err;
+  return -1;
 }
 
 FILE *hts_fopen_private_as(const char *name, const char *mode, hts_boolean excl,
@@ -83,16 +95,21 @@ FILE *hts_fopen_private_as(const char *name, const char *mode, hts_boolean excl,
   /* O_EXCL makes a file only we can open, so only an existing one is checked */
   fd = open(path, flags, HTS_PROTECT_FILE);
   if (fd == -1 && errno == EEXIST && !excl) {
-    fd = open_existing(path, owner);
-    /* an earlier open of it, or its owner, could read the secret */
-    if (fd == -1)
+    hts_boolean replace;
+
+    fd = open_existing(path, owner, &replace);
+    if (fd == -1 && replace)
       fd = unlink(path) == 0 ? open(path, flags, HTS_PROTECT_FILE) : -1;
   }
   if (fd == -1)
     return NULL;
   fp = fdopen(fd, mode);
-  if (fp == NULL)
-    close(fd); /* fdopen failed: don't leak the descriptor */
+  if (fp == NULL) {
+    const int err = errno;
+
+    close(fd);
+    errno = err;
+  }
   return fp;
 }
 #endif
