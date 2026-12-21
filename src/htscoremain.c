@@ -61,7 +61,6 @@ Please visit our Website: http://www.httrack.com
 #include "htsbundle.h"
 #include "htssandbox.h"
 #include "htsencoding.h"
-#include "htsctype.h"
 
 /* hts_self_path() */
 #ifdef __APPLE__
@@ -4231,22 +4230,15 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
 // main() subroutines
 
-/* Where does the >post: data of a typed URL start? NULL when it has none. The
-   engine decodes entities before it looks, so &gt; counts as > here. */
+/* Where must a folder name taken from url stop, so it holds no >post: data?
+   The engine decodes entities first, so a '?' or '&' may start that data. */
 static const char *typed_post_start(const char *url) {
-  const char *q;
+  char BIGSTK decoded[HTS_URLMAXSIZE * 2];
 
-  for (q = strchr(url, '?'); q != NULL; q = strchr(q + 1, '?')) {
-    char head[32];
-    const char *p = head;
-
-    (void) strclipbuff(head, sizeof(head), q + 1);
-    if (hts_unescapeEntities(head, HTS_BUF(head)) == 0 &&
-        (hts_skip_prefix_ci(&p, ">") || hts_skip_prefix_ci(&p, "%3e")) &&
-        strncmp(p, "post", 4) == 0)
-      return q;
-  }
-  return NULL;
+  if (hts_unescapeEntities(url, HTS_BUF(decoded)) == 0 &&
+      strstr(decoded, POSTTOK) == NULL)
+    return NULL;
+  return url + strcspn(url, "?&");
 }
 
 /* See htscoremain.h. */
