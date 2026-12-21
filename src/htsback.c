@@ -1408,11 +1408,12 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
        If the file is partial, the next run will attempt to continue it with compression too.
      */
     const hts_boolean cut_chunked = back_chunked_unterminated(&back[p]);
-    /* http_xfread1() kept only the announced bytes of a longer body, which
-       the FTP worker does not do */
+    /* http_xfread1() cut a longer body at totalsize, but the FTP worker
+       does not */
     const hts_boolean long_body =
         back[p].r.totalsize >= 0 && back[p].r.size > back[p].r.totalsize &&
-        !hts_starts_with_ci(back[p].url_adr, "ftp://");
+        !(hts_starts_with_ci(back[p].url_adr, "ftp://") &&
+          hts_connects_direct(opt, back[p].url_adr));
     const hts_boolean bad_length = back[p].r.totalsize >= 0 &&
                                    back[p].r.size != back[p].r.totalsize &&
                                    !long_body;
@@ -4842,9 +4843,6 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
       strcpybuff(back[i].r.msg, "No data (connection closed)");
     back[i].r.statuscode = STATUSCODE_CONNERROR;
   }
-  /* the bytes past a Content-Length leave the next reply unframed */
-  if (back[i].r.totalsize >= 0 && back[i].r.size > back[i].r.totalsize)
-    back[i].r.keep_alive = 0;
   // Close socket
   if (back[i].r.soc != INVALID_SOCKET) {
     /*KA deletehttp(&back[i].r); */
