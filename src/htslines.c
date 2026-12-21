@@ -46,11 +46,11 @@ Please visit our Website: http://www.httrack.com
 #ifndef _WIN32
 /* May a secret go into fd as it is? A regular file never, because a reader
    that opened it earlier keeps reading. Otherwise a device that is not
-   another user's terminal, or a pipe of owner that nobody else may open. */
+   another user's terminal, or a pipe of owner or root nobody else may open. */
 static hts_boolean private_as_is(int fd, const struct stat *st, uid_t owner) {
   if (S_ISCHR(st->st_mode) || S_ISBLK(st->st_mode))
-    return !isatty(fd) || st->st_uid == 0 || st->st_uid == owner;
-  return S_ISFIFO(st->st_mode) && st->st_uid == owner &&
+    return !isatty(fd) || st->st_uid == owner;
+  return S_ISFIFO(st->st_mode) && (st->st_uid == owner || st->st_uid == 0) &&
          (st->st_mode & 077) == 0;
 }
 

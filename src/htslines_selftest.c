@@ -530,6 +530,22 @@ static int st_fopen_foreign(const char *dir) {
     }
   }
 
+  /* a pipe with no reader fails at once */
+  snprintf(sub, sizeof(sub), "%s/fifo", dir);
+  (void) unlink(sub);
+  if (mkfifo(sub, 0600) != 0) {
+    printf("fopen-private: lone pipe case skipped\n");
+  } else {
+    errno = 0;
+    fp = hts_fopen_private_as(sub, "wb", HTS_FALSE, me);
+    if (fp != NULL || errno != ENXIO) {
+      printf("fopen-private: a pipe with no reader was not refused\n");
+      failures++;
+      if (fp != NULL)
+        fclose(fp);
+    }
+  }
+
   /* a link is refused, and left alone with its target */
   snprintf(sub, sizeof(sub), "%s/link", dir);
   (void) unlink(sub);
