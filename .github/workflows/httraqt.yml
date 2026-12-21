@@ -28,7 +28,7 @@ env:
   HTTRAQT_REF: a1175565c61ab9afd7bda2dc96ed1182c2d44ec3  # 1.4.11 + cmake patch, upstream HEAD since 2023-01-06
   # Our maintained fork. Move this pin when an engine API change needs a GUI fix.
   HTTRAQT_FORK_REPO: https://github.com/xroche/httraqt.git
-  HTTRAQT_FORK_REF: ed4c969f5eb71db0160000a543d09f557cba0b08  # xroche/httraqt#36, HTTraQt updates its bundle in place on a re-login
+  HTTRAQT_FORK_REF: aa52e76a2d5eeb4c1d723011e74130967d66edd1  # xroche/httraqt#37, HTTraQt Help opens the engine's html folder
 
 jobs:
   build:
