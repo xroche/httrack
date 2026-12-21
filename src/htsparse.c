@@ -1590,6 +1590,8 @@ static void makeindex_add_entry(htsmoduleStruct *str,
             /* UTF-8 can expand past s[]; truncate to fit */
             snprintf(s, sizeof(s), "%s", sUtf);
             freet(sUtf);
+            /* a charset can decode another byte to '<' (EBCDIC 0x4C) */
+            s[strcspn(s, "<")] = '\0';
           }
         }
       }
