@@ -843,8 +843,9 @@ HTSEXT_API char *hts_errmsg(httrackp *opt);
     A NULL @p opt does nothing, and out of memory empties @p s. */
 HTSEXT_API void hts_hide_secrets(httrackp *opt, char *s, size_t size);
 
-/** Refuse every crawl connection to @p port on an address of this host, the
-    port a WebHTTrack panel listens on. 0 lifts it. Any thread may call it. */
+/** Refuse every direct crawl connection to @p port on an address of this
+    host, the port a WebHTTrack panel listens on. A proxy is not checked. 0
+    lifts it. Any thread may call it. */
 HTSEXT_API void hts_set_panel_port(int port);
 
 /** Get or set the pause flag. A second argument >= 0 sets it, where nonzero

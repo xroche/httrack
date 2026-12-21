@@ -48,7 +48,7 @@ done
 # Control: the crawl ran and saved the other site.
 test -f "${out}/127.0.0.1_${cport}/page.html" || fail "the control page was not saved"
 ! grep -rqF "${sid}" "${out}" || fail "a saved file holds the session id"
-grep -qF "WebHTTrack panel's own address" "${log}" ||
-    fail "no refusal logged: $(tail -n 20 "${log}")"
+refused=$(grep -cF "WebHTTrack panel's own address" "${log}" || true)
+test "${refused}" -ge 2 || fail "${refused} of 2 panel URLs refused: $(tail -n 20 "${log}")"
 
 echo "PASS"

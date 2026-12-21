@@ -6728,6 +6728,39 @@ static int st_loghook_run(httrackp *unused, int argc, char **argv) {
   return st_verdict("loghook", err);
 }
 
+/* Print, for each "address port", whether a crawl may connect to it while a
+   panel listens on argv[0]. */
+static int st_panel(httrackp *opt, int argc, char **argv) {
+  int i;
+
+  (void) opt;
+  if (argc < 3 || argc % 2 != 1) {
+    fprintf(stderr, "usage: -#test=panel <panel-port> <address> <port>...\n");
+    return 1;
+  }
+  hts_set_panel_port(atoi(argv[0]));
+  for (i = 1; i + 1 < argc; i += 2) {
+    SOCaddr a;
+
+    SOCaddr_clear(a);
+    if (inet_pton(AF_INET, argv[i], &a.m_addr.in.sin_addr) == 1) {
+      a.m_addr.in.sin_family = AF_INET;
+#if HTS_INET6 != 0
+    } else if (inet_pton(AF_INET6, argv[i], &a.m_addr.in6.sin6_addr) == 1) {
+      a.m_addr.in6.sin6_family = AF_INET6;
+#endif
+    } else {
+      fprintf(stderr, "panel: bad address %s\n", argv[i]);
+      hts_set_panel_port(0);
+      return 1;
+    }
+    printf("%s %s %s\n", argv[i], argv[i + 1],
+           hts_addr_is_panel(&a, atoi(argv[i + 1])) ? "refused" : "ok");
+  }
+  hts_set_panel_port(0);
+  return 0;
+}
+
 const struct selftest_entry selftests_lib[] = {
     {"loghook", "", "the per-opt log hook sees what the opt logs",
      st_loghook_run},
@@ -6757,6 +6790,9 @@ const struct selftest_entry selftests_lib[] = {
      "the browser whose header tables this User-Agent gets", st_browserfamily},
     {"headerorder", "<none|chrome|firefox> <dest>",
      "the header order of a request from that browser", st_headerorder},
+    {"panel", "<panel-port> <address> <port>...",
+     "whether a crawl may connect to an address while a panel listens",
+     st_panel},
     {"hashtable", "<count|file>", "coucal hashtable stress test", st_hashtable},
     {"strsafe", "[overflow|overflow-buff|overflow-src [str]]",
      "bounded string-op self-test", st_strsafe},
