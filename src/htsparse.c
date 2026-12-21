@@ -817,10 +817,13 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
                  a[i] == '\n') {
           a = NULL;
           break;
-        } else if (a[i] != ' ') {
+        } else if (!is_space(a[i])) {
           first = 0;
         }
       }
+      // blanks only: htsparse() would take the closing quote for the opening
+      if (first)
+        a = NULL;
     }
     if (a == NULL)
       return HTS_FALSE;
@@ -4226,11 +4229,11 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
             else if (ps->script.inscript && !lk.unquoted_script)
               noquote = 1;
 
-            // sauter éventuel \" ou \' javascript
+            // skip an escaped quote ahead of the value, unless it closes it
             if (ps->script.inscript) { // inside obj.write("..
               if (*ps->html == '\\') {
-                if ((*(ps->html + 1) == '\'') ||
-                    (*(ps->html + 1) == '"')) { // \" or \'
+                if ((*(ps->html + 1) == '\'' || *(ps->html + 1) == '"') &&
+                    *(ps->html + 1) != quote) {
                   hts_automate_increment(&saut, 2);
                 }
               }

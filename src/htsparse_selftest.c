@@ -519,10 +519,12 @@ matched:
     } else if (a[i] == '"' || a[i] == '\'' || a[i] == '\t' || a[i] == '\r' ||
                a[i] == '\n') {
       return HTS_FALSE;
-    } else if (a[i] != ' ') {
+    } else if (!is_space(a[i])) {
       n++;
     }
   }
+  if (n == 0) /* blanks only */
+    return HTS_FALSE;
   *offset = (int) (a - cursor);
   *length = len;
   return HTS_TRUE;
@@ -589,8 +591,8 @@ static void jsscan_sweep(httrackp *opt, selftest_sweep *sw) {
   static const char *const sep[] = {"=", "(", ",", "", " ="};
   static const char *const quote[] = {"\"", "'", ""};
   static const char *const operand[] = {
-      "a.gif", "text/html", "GET",     ",x",    "x;y",    "",
-      "a b",   "./a.js",    "../a.js", "/a.js", "..x.js", "http://h/a.js"};
+      "a.gif",  "text/html", "GET",   ",x",     "x;y",           "",  "a b",
+      "./a.js", "../a.js",   "/a.js", "..x.js", "http://h/a.js", " ", "\f"};
   static const char *const tail[] = {";", ")", ",", "\n", " ;", "", "x"};
   char text[128];
   size_t p, w, s, q, o, t;
@@ -721,6 +723,12 @@ static int parse_selftest_jsscan(httrackp *opt, hts_boolean dump) {
       /* an operand holding code is not a URL */
       {"x.src=\",a.gif\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
       {"x.src=\"\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      /* nor one of blanks only */
+      {"x.src=\" \";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"x.src=\" \f\v\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"w.open(' ')", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"url(\" \")", 0, HTS_FALSE, HTS_TRUE, HTS_FALSE, 0, 0},
+      {"x.src=\" a.gif\";", 1, HTS_FALSE, HTS_FALSE, HTS_TRUE, 6, 6},
       /* a script inside a tag ends on the attribute's own quote */
       {"x.src='a.gif'\"", 1, HTS_TRUE, HTS_FALSE, HTS_TRUE, 6, 5},
       /* a module specifier is followed when it is a path, and export takes
