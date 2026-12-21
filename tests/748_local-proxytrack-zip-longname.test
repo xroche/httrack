@@ -39,16 +39,21 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
         z.writestr(zi, b"<html>x</html>")
 EOF
 
-proxytrack --convert "$dir/out.arc" "$dir/in.zip" >"$dir/log" 2>&1 ||
+# Converted to a .zip, which keeps every name in full: an .arc leaves out an
+# entry whose name is too long for a record line.
+proxytrack --convert "$dir/out.zip" "$dir/in.zip" >"$dir/log" 2>&1 ||
     fail "proxytrack died converting the zip: $(<"$dir/log")"
 log=$(<"$dir/log")
 grep -qF '(3 items added)' <<<"$log" ||
     fail "expected short, upper and the 4101-byte name only: $log"
 
-urls=$(grep -a '^http://' "$dir/out.arc" | cut -d' ' -f1)
-for url in "http://example.com/short" "http://example.com/upper" "http://$kept"; do
+# written as bytes: on Windows a text-mode stdout would put a CR after each name
+urls=$("$python" -c 'import sys, zipfile
+names = zipfile.ZipFile(sys.argv[1]).namelist()
+sys.stdout.buffer.write("\n".join(names).encode())' "$(nativepath "$dir/out.zip")")
+for url in "example.com/short" "example.com/upper" "$kept"; do
     grep -qxF "$url" <<<"$urls" ||
-        fail "no record for ${url:0:40}... (length ${#url})"
+        fail "no entry for ${url:0:40}... (length ${#url})"
 done
 grep -qF 'DDDD' <<<"$urls" && fail "the 4102-byte name was indexed clipped"
 grep -qF 'HHHH' <<<"$urls" && fail "the 5000-byte name was indexed clipped"

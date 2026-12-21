@@ -2582,6 +2582,33 @@ static hts_boolean arc_headers_cat(hts_buf headers, const char *src) {
   return strlen(src) <= left ? HTS_TRUE : HTS_FALSE;
 }
 
+/* Copies src into field as one URL-record field, blanks and control bytes as
+   %XX. Returns HTS_FALSE, field empty, when the whole value does not fit. */
+static hts_boolean arc_field_cpy(hts_buf field, const char *src) {
+  static const char hex[] = "0123456789ABCDEF";
+  size_t len = 0;
+
+  for (; *src != '\0'; src++) {
+    const unsigned char c = (unsigned char) *src;
+    const size_t need = (c <= ARC_SP || c == 0x7f) ? 3 : 1;
+
+    /* one byte stays free for the terminator */
+    if (need >= field.size - len) {
+      field.p[0] = '\0';
+      return HTS_FALSE;
+    }
+    if (need == 3) {
+      field.p[len++] = '%';
+      field.p[len++] = hex[c >> 4];
+      field.p[len++] = hex[c & 15];
+    } else {
+      field.p[len++] = (char) c;
+    }
+  }
+  field.p[len] = '\0';
+  return HTS_TRUE;
+}
+
 static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element) {
   PT_SaveCache__Arc_t *st = (PT_SaveCache__Arc_t *) arg;
   FILE *const fp = st->fp;
@@ -2590,6 +2617,8 @@ static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element)
   struct tm unknown_date;
   /* the two strcatbuff calls closing the block rely on these 4 bytes */
   const hts_buf room = HTS_BUF_N(st->headers, sizeof(st->headers) - 4);
+  char uri[ARC_LINE_MAX + 1], mime[3 * sizeof(element->contenttype)];
+  char location[ARC_LINE_MAX + 1], line[ARC_LINE_MAX + 1];
   hts_boolean fit;
   int size_headers;
 
@@ -2651,20 +2680,34 @@ static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element)
   } else {
     strcpybuff(st->md5, "-");
   }
-  fprintf(fp,
-          /* nl */
-          "\n"
-          /* URL-record */
-          "%s%s %s %04d%02d%02d%02d%02d%02d %s %d %s %s %ld %s %ld"
-          /* nl */
-          "\n",
-          /* args */
-          (hts_shared_link_has_authority(url) ? "" : "http://"), url, "0.0.0.0",
-          tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour,
-          tm->tm_min, tm->tm_sec, hts_effective_mime(element->contenttype),
-          element->statuscode, st->md5,
-          (element->location ? element->location : "-"), (long int) ftell(fp),
-          st->filename, (long int) (size_headers + body_size));
+  /* the loader counts fields to the length and reads ARC_LINE_MAX bytes */
+  if (element->location == NULL || element->location[0] == '\0' ||
+      !arc_field_cpy(HTS_BUF(location), element->location)) {
+    strcpybuff(location, "-");
+  }
+  fit = arc_field_cpy(HTS_BUF(uri), url) &&
+        arc_field_cpy(HTS_BUF(mime), hts_effective_mime(element->contenttype));
+  while (fit &&
+         !hts_buf_printf(
+             HTS_BUF(line),
+             "%s%s %s %04d%02d%02d%02d%02d%02d %s %d %s %s %ld %s %ld",
+             (hts_shared_link_has_authority(url) ? "" : "http://"), uri,
+             "0.0.0.0", tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday,
+             tm->tm_hour, tm->tm_min, tm->tm_sec, mime, element->statuscode,
+             st->md5, location, (long int) ftell(fp), st->filename,
+             (long int) (size_headers + body_size))) {
+    /* drop the Location first, as the header block carries it as well */
+    fit = strcmp(location, "-") != 0;
+    strcpybuff(location, "-");
+  }
+  if (!fit) {
+    /* the loader could not read any line naming this entry in full */
+    fprintf(stderr, "Entry %s does not fit an .arc record line, skipped" LF,
+            url);
+    return 0;
+  }
+  /* nl, URL-record, nl */
+  fprintf(fp, "\n%s\n", line);
   /* network_doc */
   if (!hts_fwrite_exact(st->headers, size_headers, fp) ||
       (body_size != 0 && !hts_fwrite_exact(element->adr, body_size, fp))) {
