@@ -1086,6 +1086,22 @@ static void PT_resolve_previous_save(hts_buf dst, const char *root,
   }
 }
 
+/* Returns url without its login ("user:pass@"), built in dst when it has one.
+   Index names are shown to every client, so no entry is keyed with a login. */
+static const char *url_without_login(hts_buf dst, const char *url) {
+  /* "ftp://host/" starts with a scheme, "ftp:pass@host/" with a user name */
+  const char *const authority =
+      hts_shared_link_has_authority(url) ? strstr(url, "//") + 2 : url;
+  /* same end as the engine's hts_authority_end(): a later '@' is no login */
+  const char *const host =
+      strrchr_limit(authority, '@', authority + strcspn(authority, "/?#\\"));
+
+  if (host == NULL)
+    return url;
+  hts_buf_printf_clip(dst, "%.*s%s", (int) (authority - url), url, host);
+  return dst.p;
+}
+
 typedef struct index_walk_new {
   PT_Index__New index;
   hts_boolean firstSeen;
@@ -1093,7 +1109,9 @@ typedef struct index_walk_new {
 
 static void index_entry_new(void *arg, const char *name, long pos) {
   index_walk_new *const walk = (index_walk_new *) arg;
+  char BIGSTK key[CACHE_ENTRYNAME_SIZE];
 
+  name = url_without_login(HTS_BUF(key), name);
   coucal_add(walk->index->hash, name, pos);
   /* First link as starting URL */
   if (!walk->firstSeen && strstr(name, "/robots.txt") == NULL) {
@@ -1147,7 +1165,12 @@ hts_boolean PT_LoadCache__New(PT_Index index_, const char *filename) {
 /* Append "name: value\r\n" to *headers, doubling its *cap-byte block.
    Unlike StringCat, it drops the line on allocation failure. */
 static void PT_AppendHeader(char **headers, size_t *len, size_t *cap,
-                            const char *name, const char *value) {
+                            const char *name, const char *raw) {
+  char BIGSTK addr[HTS_CACHE_LINE_SIZE];
+  /* the engine records each entry's address here, login included */
+  const char *const value = hts_streq_ci(name, "X-Addr")
+                                ? url_without_login(HTS_BUF(addr), raw)
+                                : raw;
   const size_t nameLen = strlen(name);
   const size_t valueLen = strlen(value);
   const size_t need = nameLen + valueLen + sizeof(": \r\n"); /* NUL included */
@@ -1708,7 +1731,9 @@ static hts_boolean PT_LoadCache__Old(PT_Index index_, const char *filename) {
         /* Create hash table for the cache (MUCH FASTER!) */
         if (use) {
           char line[HTS_URLMAXSIZE * 2];
+          char key[sizeof(line)];
           char linepos[256];
+          const char *name;
           int pos;
           int firstSeen = 0;
 
@@ -1727,17 +1752,18 @@ static hts_boolean PT_LoadCache__Old(PT_Index index_, const char *filename) {
                 pos = 0;
 
               /* Add entry */
-              coucal_add(cache->hash, line, pos);
+              name = url_without_login(HTS_BUF(key), line);
+              coucal_add(cache->hash, name, pos);
 
               /* First link as starting URL */
               if (!firstSeen) {
-                if (strstr(line, "/robots.txt") == NULL) {
+                if (strstr(name, "/robots.txt") == NULL) {
                   PT_Index__Old index = cache;
                   const char *scheme =
-                      hts_shared_link_has_authority(line) ? "" : "http://";
+                      hts_shared_link_has_authority(name) ? "" : "http://";
 
                   /* dropped rather than truncated; try the next entry */
-                  if (sprintfbuff(index->startUrl, "%s%s", scheme, line))
+                  if (sprintfbuff(index->startUrl, "%s%s", scheme, name))
                     firstSeen = 1;
                   else
                     index->startUrl[0] = '\0';
@@ -2341,10 +2367,12 @@ hts_boolean PT_LoadCache__Arc(PT_Index index_, const char *filename) {
                   HTS_BUF_N(index->filenameIndexBuff,
                             sizeof(index->filenameIndexBuff) - 1);
               const char *filenameIndex = copyArcField(index->line, 0, fn);
+              char key[sizeof(index->filenameIndexBuff)];
 
               if (strncmp(filenameIndex, "http://", 7) == 0) {
                 filenameIndex += 7;
               }
+              filenameIndex = url_without_login(HTS_BUF(key), filenameIndex);
               if (*filenameIndex != 0) {
                 const long int dataStart = ftell(index->file);
                 long int dataEnd;
@@ -2590,6 +2618,33 @@ static hts_boolean arc_headers_cat(hts_buf headers, const char *src) {
   return strlen(src) <= left ? HTS_TRUE : HTS_FALSE;
 }
 
+/* Copies src into field as one URL-record field, blanks and control bytes as
+   %XX. Returns HTS_FALSE, field empty, when the whole value does not fit. */
+static hts_boolean arc_field_cpy(hts_buf field, const char *src) {
+  static const char hex[] = "0123456789ABCDEF";
+  size_t len = 0;
+
+  for (; *src != '\0'; src++) {
+    const unsigned char c = (unsigned char) *src;
+    const size_t need = (c <= ARC_SP || c == 0x7f) ? 3 : 1;
+
+    /* one byte stays free for the terminator */
+    if (need >= field.size - len) {
+      field.p[0] = '\0';
+      return HTS_FALSE;
+    }
+    if (need == 3) {
+      field.p[len++] = '%';
+      field.p[len++] = hex[c >> 4];
+      field.p[len++] = hex[c & 15];
+    } else {
+      field.p[len++] = (char) c;
+    }
+  }
+  field.p[len] = '\0';
+  return HTS_TRUE;
+}
+
 static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element) {
   PT_SaveCache__Arc_t *st = (PT_SaveCache__Arc_t *) arg;
   FILE *const fp = st->fp;
@@ -2598,6 +2653,8 @@ static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element)
   struct tm unknown_date;
   /* the two strcatbuff calls closing the block rely on these 4 bytes */
   const hts_buf room = HTS_BUF_N(st->headers, sizeof(st->headers) - 4);
+  char uri[ARC_LINE_MAX + 1], mime[3 * sizeof(element->contenttype)];
+  char location[ARC_LINE_MAX + 1], line[ARC_LINE_MAX + 1];
   hts_boolean fit;
   int size_headers;
 
@@ -2659,20 +2716,34 @@ static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element)
   } else {
     strcpybuff(st->md5, "-");
   }
-  fprintf(fp,
-          /* nl */
-          "\n"
-          /* URL-record */
-          "%s%s %s %04d%02d%02d%02d%02d%02d %s %d %s %s %ld %s %ld"
-          /* nl */
-          "\n",
-          /* args */
-          (hts_shared_link_has_authority(url) ? "" : "http://"), url, "0.0.0.0",
-          tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday, tm->tm_hour,
-          tm->tm_min, tm->tm_sec, hts_effective_mime(element->contenttype),
-          element->statuscode, st->md5,
-          (element->location ? element->location : "-"), (long int) ftell(fp),
-          st->filename, (long int) (size_headers + body_size));
+  /* the loader counts fields to the length and reads ARC_LINE_MAX bytes */
+  if (element->location == NULL || element->location[0] == '\0' ||
+      !arc_field_cpy(HTS_BUF(location), element->location)) {
+    strcpybuff(location, "-");
+  }
+  fit = arc_field_cpy(HTS_BUF(uri), url) &&
+        arc_field_cpy(HTS_BUF(mime), hts_effective_mime(element->contenttype));
+  while (fit &&
+         !hts_buf_printf(
+             HTS_BUF(line),
+             "%s%s %s %04d%02d%02d%02d%02d%02d %s %d %s %s %ld %s %ld",
+             (hts_shared_link_has_authority(url) ? "" : "http://"), uri,
+             "0.0.0.0", tm->tm_year + 1900, tm->tm_mon + 1, tm->tm_mday,
+             tm->tm_hour, tm->tm_min, tm->tm_sec, mime, element->statuscode,
+             st->md5, location, (long int) ftell(fp), st->filename,
+             (long int) (size_headers + body_size))) {
+    /* drop the Location first, as the header block carries it as well */
+    fit = strcmp(location, "-") != 0;
+    strcpybuff(location, "-");
+  }
+  if (!fit) {
+    /* the loader could not read any line naming this entry in full */
+    fprintf(stderr, "Entry %s does not fit an .arc record line, skipped" LF,
+            url);
+    return 0;
+  }
+  /* nl, URL-record, nl */
+  fprintf(fp, "\n%s\n", line);
   /* network_doc */
   if (!hts_fwrite_exact(st->headers, size_headers, fp) ||
       (body_size != 0 && !hts_fwrite_exact(element->adr, body_size, fp))) {
