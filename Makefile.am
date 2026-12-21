@@ -24,6 +24,7 @@ EXTRA_DIST = INSTALL.Linux \
 		tools/tsan-suppressions.txt \
 		tools/downstream-drift.sh \
 		tools/windows-kill-grade.sh \
+		tools/ci-scope.sh \
 		tools/hurd-vm.sh \
 		tools/parser-diff.sh \
 		$(PARSER_CORPUS_LIST)
