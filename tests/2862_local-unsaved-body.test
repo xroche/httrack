@@ -27,4 +27,6 @@ assert_match 'GET /unsaved/overlong.m3u' "$reqs" "over-long playlist fetched"
 case "$reqs" in
 *STALE-*) fail "a stale file was parsed as a reply: $reqs" ;;
 esac
+assert_eq "/unsaved/STALE-A" "$(cat "${dir}/emptygz.m3u")" "previous copy kept"
+assert_eq "/unsaved/STALE-B" "$(cat "${dir}/overlong.m3u")" "previous copy kept"
 ok "no stale file stood for a reply"
