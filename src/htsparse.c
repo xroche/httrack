@@ -1708,7 +1708,7 @@ typedef struct parse_state {
     int inscript_locked; /* a .js or .css file: </script> does not exit */
     INSCRIPT inscript_state_pos; /* automaton state */
     const char *inscript_name;   /* the tag that opened the script */
-    const char *body_end;        /* '<' of the body's end tag, or page end */
+    const char *body_end;    /* '<' of the last body's end tag, or page end */
     int inscript_tag;        /* inside an event handler such as onLoad="..." */
     char inscript_tag_lastc; /* the quote that ends that handler */
     const char *handler_value_end; /* Where does that value end, if known? */
@@ -2120,6 +2120,12 @@ static const char *raw_text_end(const char *s, const char *const end,
   return end;
 }
 
+/* Does the tag at s open a script or style body? check_tag() reads a '/'
+   into the name, but a browser ends the name there, as in <script/>. */
+static hts_boolean opens_raw_text(const char *s, const char *name) {
+  return check_tag(s, name) || raw_text_tag(s + 1, name);
+}
+
 /* End the tag, event handler or comment this '>' closes, entering a script
    or style body. */
 static void parse_tag_close(parse_state *const ps, const httrackp *const opt,
@@ -2141,9 +2147,9 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt,
 
     // enter the script or style body only now, once its src= is parsed
     if ((ps->tag.intag_start_valid) &&
-        (check_tag(ps->tag.intag_start, "script") ||
-         check_tag(ps->tag.intag_start, "style"))) {
-      if (check_tag(ps->tag.intag_start, "script")) {
+        (opens_raw_text(ps->tag.intag_start, "script") ||
+         opens_raw_text(ps->tag.intag_start, "style"))) {
+      if (opens_raw_text(ps->tag.intag_start, "script")) {
         ps->script.inscript_name = "script";
         ps->script.incss = 0;
       } else {
@@ -2495,8 +2501,7 @@ static HTS_ALWAYS_INLINE void detect_js_write(parse_state *const ps,
        unterminated, and the </script> ending an inline script stops it. */
     for (a = b; a < end && *a != q && *a != '\n' && *a != '\r'; a++) {
       if (*a == '<' && !ps->script.inscript_locked &&
-          hts_starts_with_ci(a, "</script") &&
-          (ps->script.inscript_tag || a >= ps->script.body_end))
+          hts_starts_with_ci(a, "</script") && a >= ps->script.body_end)
         return;
       if (*a == '\\') {
         if (end - a < 2)
@@ -4001,7 +4006,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       parse_state ps_store = {
           .html = r->adr,
           .tag = {.intag_start = r->adr},
-          .script = {.inscript_state_pos = INSCRIPT_START},
+          .script = {.inscript_state_pos = INSCRIPT_START, .body_end = r->adr},
           .page = {.link_frame = -1,
                    .sf_may_mark = sf_may_mark,
                    .back_add_stats = opt->state.back_add_stats}};

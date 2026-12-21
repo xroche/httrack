@@ -25,22 +25,27 @@ page() { # page NAME BODY: the page's own script comes after BODY
 
 # The base is script or style text, so the page is saved as served, except
 # for the written script link of the first two, which is rewritten.
-text=(nested nested-escaped nested-case lookalike vtab style unended)
+text=(nested nested-escaped nested-case lookalike vtab style unended
+    self-closed style-self-closed)
 page nested "<script><!--\ndocument.write(\"<script src='/c1.js'></script>\");\nvar s = \"$base\";\n//--></script>"
 page nested-escaped "<script><!--\ndocument.write(\"<script src='/c2.js'><\\\\/script>\");\nvar s = \"$base\";\n//--></script>"
 page nested-case "<SCRIPT><!-- <Script\tdefer></sCRIPT\n> var s = \"$base\"; --></SCRIPT>"
 page lookalike "<script>var s = \"</scripted>$base\";</script>"
 page vtab "<script>var s = \"</script\v>$base\";</script>"
+page self-closed "<script/>var s = \"$base\";</script>"
+page style-self-closed "<style/>/* $base */</style>"
 page style "<style>/* </styled>$base</style\v> */</style>"
 page unended "<script><!-- <script> </script> var s = \"$base\";"
 
 # The base follows a real end tag, so it is a tag and moves the script.
-tags=(plain escaped closed closed-empty twice blank slash style-blank
-    style-comment)
+tags=(plain escaped closed closed-empty closed-nested twice blank slash
+    style-blank style-comment write-end)
 page plain "<script>var s = \"<script>\";</script>$base"
 page escaped "<script><!-- x </script>$base"
 page closed "<script><!-- x --> var s = \"<script>\";</script>$base"
 page closed-empty "<script><!--> var s = \"<script>\";</script>$base"
+page closed-nested "<script><!--<script>--></script>$base"
+page write-end "<script>document.write(\"<b></script>$base\");</script>"
 page twice "<script><!-- <script> </script> </script>$base"
 page blank "<script>x()</SCRIPT\t>$base"
 page slash "<script>x()</script/>$base"
@@ -58,7 +63,7 @@ local_server_start --root "$root" --log "$tmp/server.log"
 
 # check MODE [httrack args]: crawl, then assert every page
 check() {
-    local mode=$1 mir p c want bad=
+    local mode=$1 mir p c bad=
     shift
     local_crawl --log "$tmp/$mode.log" "$BASEURL/index.html" -O "$tmp/$mode" \
         --quiet --robots=0 -%F '' "$@" || fail_dump "$mode: crawl failed" "$tmp/$mode.log"
@@ -70,8 +75,12 @@ check() {
     done
 
     for p in "${text[@]}"; do
-        want=$(sed "s|src='/c\([12]\).js'|src='c\1.js'|" "$root/$p.html")
-        test "$want" = "$(cat "$mir/$p.html")" || {
+        # only the nested pages hold a written link to rewrite
+        case $p in
+        nested*) sed "s|src='/c\([12]\).js'|src='c\1.js'|" "$root/$p.html" ;;
+        *) cat "$root/$p.html" ;;
+        esac >"$tmp/want"
+        cmp -s "$tmp/want" "$mir/$p.html" || {
             echo "$mode $p: got $(od -An -c "$mir/$p.html")" >&2
             bad="$bad $p"
         }
