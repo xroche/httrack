@@ -2100,7 +2100,9 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
   for (ps->tag.intag_name = ps->html + 1; is_realspace(*ps->tag.intag_name);
        ps->tag.intag_name++)
     ;
-  // never back: a '<' inside a value at_tag_attr() read is text to a browser
+  // a '<' inside a value of the open tag is text to a browser
+  if (in_tag && ps->tag.intag_start_valid)
+    (void) at_tag_attr(ps, r);
   if (ps->html >= ps->tag.attr_scan)
     ps->tag.attr_scan = ps->tag.intag_name;
   ps->tag.intag_start_valid = 1;
@@ -2590,15 +2592,14 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
     if (lk->p) { // is it a <base href>?
       if ((ps->tag.intag_start_valid) &&
           check_tag(ps->tag.intag_start, "base")) {
-        if (ps->script.inscriptgen || at_tag_attr(ps, r)) {
+        if (at_tag_attr(ps, r)) {
           lk->p_type = HTS_LINK_BASE;
         } else {
           lk->p = 0; // a word in a quoted value
         }
       }
     }
-    // XML Base, document-wide: later elements inherit it. It is emptied in
-    // quotes of our own, so only a real attribute of markup qualifies.
+    // xml:base is document-wide, and xml:base="" would end a script string
     if (lk->p == 0 && !ps->script.inscriptgen && ps->tag.intag_start_valid) {
       const int p = rech_tageq(ps->html, "xml:base");
 
