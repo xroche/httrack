@@ -66,6 +66,11 @@ ident 'http://file:///etc/x' 'file://' '/p.html' 'error=-1'
 ident '//file:///etc/x' 'www.foo.com' '/p.html' 'error=-1'
 ident 'http://file://srv/x' 'www.foo.com' '/p.html' 'error=-1'
 ident 'http://file:///C:/x' 'www.foo.com' '/p.html' 'error=-1'
+# a scheme-only link leaving https drops the login; staying keeps it
+ident 'http:p.html' 'https://al:pw@h.com' '/i.html' 'adr=h.com fil=/p.html'
+ident 'ftp:p.html' 'https://al:pw@h.com' '/i.html' 'adr=ftp://h.com fil=/p.html'
+ident 'https:p.html' 'https://al:pw@h.com' '/i.html' 'adr=https://al:pw@h.com fil=/p.html'
+ident 'http:p.html' 'al:pw@h.com' '/i.html' 'adr=al:pw@h.com fil=/p.html'
 ident 'ftp://file:///etc/x' 'www.foo.com' '/p.html' 'error=-1'
 # a typed start URL may be local, but not a nested scheme
 selftest_queue 'adr=file:// fil=/etc/x' resolve 'file:///etc/x' 'primary' '/primary' start
