@@ -236,8 +236,8 @@ reads=1 feeds=1 parses=1
 reads=1 feeds=1 parses=1
 line 29: ok status keep_resume=0 id=2" "${pinned[@]}" wait:999 poll stats \
     wait:1 poll
-# Within the same second, the fraction tells two writes apart. It is a tenth of
-# a second, because some filesystems keep only microseconds (s390x on qemu).
+# Within the same second, the fraction tells two writes apart (0.1 s, as some
+# filesystems keep only microseconds).
 reader "${ok}
 line 29: ok status keep_resume=0 id=2" reset "write:${ok_line}" \
     stamp:1000000000.100000000 poll "write:${id2}" stamp:1000000000.200000000 poll

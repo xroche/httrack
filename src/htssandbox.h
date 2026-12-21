@@ -127,7 +127,7 @@ HTS_CHECK_RESULT hts_boolean hts_write_folders(const httrackp *opt,
 #ifndef _WIN32
 #include <limits.h>
 
-/* The size hts_path_resolve_planned() writes. GNU Hurd has no PATH_MAX. */
+/* Buffer size for a resolved path. GNU Hurd has no PATH_MAX. */
 #ifdef PATH_MAX
 #define HTS_PATH_MAX PATH_MAX
 #else

@@ -1187,7 +1187,7 @@ static int control_open(const char *path, hts_boolean create,
   if (fd == -1)
     fd = open(path, (create ? O_RDWR : O_RDONLY) | flags);
   if (fd == -1) {
-    /* O_NOFOLLOW refuses a link: ELOOP, EMLINK on FreeBSD, EFTYPE on NetBSD */
+    /* O_NOFOLLOW refuses a link with ELOOP, EMLINK or EFTYPE (BSDs) */
     if (errno == ELOOP || errno == EMLINK
 #ifdef EFTYPE
         || errno == EFTYPE
