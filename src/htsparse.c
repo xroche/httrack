@@ -2590,8 +2590,11 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
     if (lk->p) { // is it a <base href>?
       if ((ps->tag.intag_start_valid) &&
           check_tag(ps->tag.intag_start, "base")) {
-        // base href and codebase do not mix well
-        lk->p_type = HTS_LINK_BASE;
+        if (ps->script.inscriptgen || at_tag_attr(ps, r)) {
+          lk->p_type = HTS_LINK_BASE;
+        } else {
+          lk->p = 0; // a word in a quoted value
+        }
       }
     }
     // XML Base, document-wide: later elements inherit it. It is emptied in
