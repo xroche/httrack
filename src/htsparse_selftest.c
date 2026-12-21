@@ -1357,6 +1357,72 @@ static int st_sink(httrackp *opt, int argc, char **argv) {
       }
     }
   }
+  /* A write past the limit is turned down whole, and so is every later one.
+     An escaped write of "abcd" reserves 6 * 4 + 1024 = 1048 bytes. */
+  {
+    static const struct {
+      size_t limit;
+      hts_boolean escaped;
+      int count;
+      const char *tail;
+      size_t want;
+      hts_boolean want_capped;
+    } lim[] = {
+        {8, HTS_FALSE, 2, NULL, 8, HTS_FALSE}, /* exactly full fits */
+        {8, HTS_FALSE, 3, NULL, 8, HTS_TRUE},
+        {7, HTS_FALSE, 2, NULL, 4, HTS_TRUE},
+        {9, HTS_FALSE, 2, "a", 9, HTS_FALSE},
+        {9, HTS_FALSE, 3, "a", 8, HTS_TRUE}, /* "a" fits, but after a refusal */
+        {0, HTS_FALSE, 1, NULL, 0, HTS_TRUE},
+        {1048, HTS_TRUE, 1, NULL, 4, HTS_FALSE},
+        {1047, HTS_TRUE, 1, NULL, 0, HTS_TRUE},
+        {8192, HTS_TRUE, 1787, NULL, 7148, HTS_FALSE},
+        {8192, HTS_TRUE, 1788, NULL, 7148, HTS_TRUE},
+        {8192, HTS_TRUE, 100000, NULL, 7148, HTS_TRUE},
+    };
+
+    size_t k;
+
+    for (k = 0; k < sizeof(lim) / sizeof(lim[0]); k++) {
+      hts_boolean capped = HTS_FALSE;
+      const size_t got =
+          hts_parse_sink_limit_selftest(lim[k].limit, lim[k].escaped, "abcd",
+                                        lim[k].count, lim[k].tail, &capped);
+
+      if (got != lim[k].want || capped != lim[k].want_capped) {
+        fprintf(stderr, "sink limit case %d: kept %d bytes, capped %d\n",
+                (int) k, (int) got, (int) capped);
+        err = 1;
+      }
+    }
+  }
+  /* 256 MiB up to a 64 MiB page, then four times the page, at most INT_MAX. */
+  {
+    static const struct {
+      LLint page_size;
+      LLint want;
+    } pol[] = {
+        {-1, (LLint) 256 * 1024 * 1024},
+        {0, (LLint) 256 * 1024 * 1024},
+        {(LLint) 64 * 1024 * 1024, (LLint) 256 * 1024 * 1024},
+        {(LLint) 64 * 1024 * 1024 + 1, (LLint) 256 * 1024 * 1024 + 4},
+        {INT_MAX / 4, (LLint) (INT_MAX / 4) * 4},
+        {INT_MAX / 4 + 1, INT_MAX},
+        {(LLint) INT_MAX * 4096, INT_MAX},
+    };
+
+    size_t k;
+
+    for (k = 0; k < sizeof(pol) / sizeof(pol[0]); k++) {
+      const size_t got = hts_parse_sink_limit(pol[k].page_size);
+
+      if (got != (size_t) pol[k].want) {
+        fprintf(stderr, "sink limit for page case %d: got " LLintP "\n",
+                (int) k, (LLint) got);
+        err = 1;
+      }
+    }
+  }
   if (err) {
     printf("sink self-test FAILED\n");
     return 1;

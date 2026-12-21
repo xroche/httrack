@@ -977,6 +977,10 @@ typedef struct parse_sink {
   TypedArray(char) buf;
   /* Latched when buf cannot grow. */
   hts_boolean oom;
+  /* Latched when a write would take buf past limit: later writes are dropped
+     and the page is saved as rewritten so far. */
+  hts_boolean capped;
+  size_t limit;
   /* Every write is dropped when the page is not saved as HTML. */
   hts_boolean enabled;
   /* The parser's script state: script text is raw, but a handler and the
@@ -989,8 +993,32 @@ typedef struct parse_sink {
 typedef size_t (*sink_escaper)(const char *const s, char *const dest,
                                const size_t size);
 
+/* Rewriting can turn a three-byte link into a thousand bytes, so a small page
+   does not bound its copy. The postprocess callback takes the size as an int.
+ */
+#define PARSE_SINK_MIN_LIMIT ((LLint) 256 * 1024 * 1024)
+#define PARSE_SINK_MAX_RATIO 4
+
+size_t hts_parse_sink_limit(const LLint page_size) {
+  if (page_size > INT_MAX / PARSE_SINK_MAX_RATIO)
+    return (size_t) INT_MAX;
+  if (page_size > PARSE_SINK_MIN_LIMIT / PARSE_SINK_MAX_RATIO)
+    return (size_t) (page_size * PARSE_SINK_MAX_RATIO);
+  return (size_t) PARSE_SINK_MIN_LIMIT;
+}
+
+/* Can 'want' more bytes go in under the limit? Latches capped when not. */
+static hts_boolean sink_has_room(parse_sink *const sink, const size_t want) {
+  const size_t size = TypedArraySize(sink->buf);
+
+  if (!sink->capped && size <= sink->limit && want <= sink->limit - size)
+    return HTS_TRUE;
+  sink->capped = HTS_TRUE;
+  return HTS_FALSE;
+}
+
 static void sink_add_n(parse_sink *const sink, const hts_span s) {
-  if (!sink->enabled)
+  if (!sink->enabled || !sink_has_room(sink, s.len))
     return;
   if (TypedArrayReserve(sink->buf, s.len)) {
     TypedArrayAppend(sink->buf, s.p, s.len);
@@ -1017,9 +1045,11 @@ static void sink_add_escaped(parse_sink *const sink, const char *const s,
                              const sink_escaper escape, const size_t factor) {
   size_t want;
 
-  if (!sink->enabled)
+  if (!sink->enabled || sink->capped)
     return;
   want = strlen(s) * factor + 1024;
+  if (!sink_has_room(sink, want))
+    return;
   if (TypedArrayReserve(sink->buf, want)) {
     TypedArraySize(sink->buf) +=
         escape(s, &TypedArrayTail(sink->buf), TypedArrayRoom(sink->buf));
@@ -1105,6 +1135,7 @@ char *hts_parse_sink_selftest(const hts_boolean enabled, const int inscript,
                               const char *const s) {
   parse_sink sink = {.buf = EMPTY_TYPED_ARRAY,
                      .oom = HTS_FALSE,
+                     .limit = hts_parse_sink_limit(0),
                      .enabled = enabled,
                      .inscript = &inscript,
                      .inscript_tag = &inscript_tag,
@@ -1126,6 +1157,36 @@ char *hts_parse_sink_selftest(const hts_boolean enabled, const int inscript,
   copy[TypedArraySize(sink.buf)] = '\0';
   TypedArrayFree(sink.buf);
   return copy;
+}
+
+size_t hts_parse_sink_limit_selftest(const size_t limit,
+                                     const hts_boolean escaped,
+                                     const char *const s, const int count,
+                                     const char *const tail,
+                                     hts_boolean *const capped) {
+  const int inscript = 0;
+  parse_sink sink = {.buf = EMPTY_TYPED_ARRAY,
+                     .limit = limit,
+                     .enabled = HTS_TRUE,
+                     .inscript = &inscript,
+                     .inscript_tag = &inscript,
+                     .inscriptgen = &inscript};
+  size_t size;
+  int i;
+
+  for (i = 0; i < count; i++) {
+    if (escaped)
+      sink_add_htmlescaped_full(&sink, s);
+    else
+      sink_add(&sink, s);
+  }
+  if (tail != NULL)
+    sink_add(&sink, tail);
+  assertf(!sink.oom);
+  *capped = sink.capped;
+  size = TypedArraySize(sink.buf);
+  TypedArrayFree(sink.buf);
+  return size;
 }
 
 /* Default port for lien's scheme (case-insensitive), 80 if absent/unknown. A
@@ -3967,6 +4028,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       parse_state *const ps = &ps_store;
 
       ps->sink.enabled = (opt->getmode & HTS_GETMODE_HTML) && ptr > 0;
+      ps->sink.limit = hts_parse_sink_limit(r->size);
       ps->sink.inscript = &ps->script.inscript;
       ps->sink.inscript_tag = &ps->script.inscript_tag;
       ps->sink.inscriptgen = &ps->script.inscriptgen;
@@ -4313,6 +4375,13 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       opt->state._hts_cancel = 0;       // pas de cancel
 
       if (ps->sink.enabled) {
+        if (ps->sink.capped) {
+          hts_log_print(opt, LOG_WARNING,
+                        "Rewritten copy of %s%s passed %d MiB, saved truncated",
+                        adr_nologin(opt, heap_adr(opt, ptr)),
+                        heap_fil(opt, ptr), (int) (ps->sink.limit >> 20));
+          ps->sink.capped = HTS_FALSE; // check the callback reply afresh
+        }
         if (!ps->sink.oom) {
           char *cAddr = TypedArrayElts(ps->sink.buf);
           int cSize = (int) TypedArraySize(ps->sink.buf);
