@@ -287,9 +287,9 @@ const char *hts_memstr(hts_span hay, hts_span needle) {
   return NULL;
 }
 
-// créer dans s, à partir du chemin courant curr_fil, le lien vers link (absolu)
-// un ident_url_relatif a déja été fait avant, pour que link ne soit pas un chemin relatif
-int lienrelatif(hts_buf s, const char *link, const char *curr_fil) {
+/* Both paths are already absolute (ident_url_relatif ran first). */
+static int relative_link(hts_buf s, const char *link, const char *curr_fil,
+                         const hts_boolean fold_case) {
   char BIGSTK _curr[HTS_URLMAXSIZE * 2];
   char BIGSTK newcurr_fil[HTS_URLMAXSIZE * 2], newlink[HTS_URLMAXSIZE * 2];
   char *curr;
@@ -339,8 +339,8 @@ int lienrelatif(hts_buf s, const char *link, const char *curr_fil) {
     if (*curr == '/')
       curr++;
     l = link;
-    // couper ce qui est commun
-    while((streql(*link, *curr)) && (*link != 0)) {
+    // skip the shared prefix
+    while ((fold_case ? streql(*link, *curr) : *link == *curr) && *link != 0) {
       link++;
       curr++;
     }
@@ -375,6 +375,14 @@ int lienrelatif(hts_buf s, const char *link, const char *curr_fil) {
 
   // on a maintenant une chaine de la forme ../../test/truc.html  
   return 0;
+}
+
+int lienrelatif(hts_buf s, const char *link, const char *curr_fil) {
+  return relative_link(s, link, curr_fil, HTS_FALSE);
+}
+
+int lienrelatif_ci(hts_buf s, const char *link, const char *curr_fil) {
+  return relative_link(s, link, curr_fil, HTS_TRUE);
 }
 
 /* Is the link absolute (http://www..) or relative (/bar/foo.html) ? */

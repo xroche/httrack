@@ -31,6 +31,13 @@ rel 'img.cdn/photo.jpg' 'www.site/articles/2020/post.html' '../../../img.cdn/pho
 rel 'h/a/' 'h/a/sub/page.html' '../' # link is ancestor dir
 rel 'x.html' 'page.html' 'x.html'
 rel 'dir/page.html?x=1' 'dir/index.html?y=2' 'page.html' # ? stripped
+# folders differing only in case are two folders on a case-sensitive disk
+rel 'c9b/a/index-2.html' 'c9b/A/index.html' '../a/index-2.html'
+rel 'h/Dir/x.jpg' 'h/dir/page.html' '../Dir/x.jpg'
+rel 'c9b/A/Index-2.html' 'c9b/A/index.html' 'Index-2.html'
+rel 'c9b/A/index-2.html' 'c9b/A/index.html' 'index-2.html'
+# the travel rules still fold case
+selftest_queue "relative=index-2.html" relative 'c9b/a/index-2.html' 'c9b/A/index.html' ci
 # the result must stay under HTS_URLMAXSIZE (1024)
 long=$(printf '%01023d' 0)
 rel "$long" 'index.html' "$long"

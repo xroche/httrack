@@ -65,7 +65,9 @@ static int st_expandhome(httrackp *opt, int argc, char **argv) {
 static int st_relative(httrackp *opt, int argc, char **argv) {
   char s[HTS_URLMAXSIZE * 2];
 
-  if (lienrelatif(HTS_BUF(s), argv[0], argv[1]) == 0)
+  // a third argument "ci" ignores case, as the travel rules do
+  if ((argc > 2 && strcmp(argv[2], "ci") == 0 ? lienrelatif_ci : lienrelatif)(
+          HTS_BUF(s), argv[0], argv[1]) == 0)
     printf("relative=%s\n", s);
   else
     printf("relative=<ERROR>\n");
@@ -2296,7 +2298,7 @@ const struct selftest_entry selftests_name[] = {
      st_hashdiff},
     {"redirect-samefile", "", "same-file redirect detection self-test (#159)",
      st_redirect_samefile},
-    {"relative", "<link> <curr-file>", "relative link between two paths",
+    {"relative", "<link> <curr-file> [ci]", "relative link between two paths",
      st_relative},
     {"resolve", "<link> <adr> <fil> [start]",
      "resolve a link against an origin", st_resolve},

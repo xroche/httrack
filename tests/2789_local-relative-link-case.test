@@ -1,0 +1,50 @@
+#!/bin/bash
+#
+# Folders a/ and A/ are two folders on a case-sensitive disk, so every link
+# rewritten between them must open the file it names.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+skip_on_windows "NTFS folds case, so a/ and A/ are one folder"
+
+tmpdir=$(mktemp -d)
+cleanup() {
+    rm -rf "$tmpdir"
+}
+trap 'set +e; cleanup' EXIT
+
+mkdir -p "$tmpdir/probe/a"
+mkdir "$tmpdir/probe/A" 2>/dev/null || skip "this disk folds case"
+
+site=$tmpdir/site/c
+mkdir -p "$site/a" "$site/A"
+# Each page holds a marker, and each link's text names the page it targets.
+page() { printf '<html><body>page:%s %s</body></html>\n' "$1" "$2" >"$site/$1"; }
+page index.html '<a href="a/x.html">a/x.html</a><a href="A/y.html">A/y.html</a><a href="A/x.html">A/x.html</a>'
+page a/x.html '<a href="../A/y.html">A/y.html</a><a href="../A/x.html">A/x.html</a>'
+page A/y.html '<a href="../a/x.html">a/x.html</a>'
+page A/x.html '<a href="y.html">A/y.html</a><a href="../a/x.html">a/x.html</a>'
+
+local_server_start --root "$tmpdir/site"
+local_crawl --log "$tmpdir/crawl.out" "$BASEURL/c/index.html" \
+    -O "$tmpdir/m" -r4 --robots=0 --retries=0 --quiet ||
+    fail_dump "crawl failed" "$tmpdir/crawl.out"
+mirror=$tmpdir/m/127.0.0.1_$SRV_PORT/c
+for d in a A; do
+    test -d "$mirror/$d" || fail_dump "$d/ was not saved" "$tmpdir/crawl.out"
+done
+
+checked=0
+while IFS= read -r f; do
+    while IFS='>' read -r href want; do
+        target=$(dirname "$f")/$href
+        grep -qF "page:$want " "$target" 2>/dev/null ||
+            fail "${f#"$mirror"/} links $href, which does not open $want"
+        checked=$((checked + 1))
+    done < <(grep -o 'href="[^"#]*\.html">[^<]*' "$f" | sed 's/^href="//; s/">/>/')
+done < <(find "$mirror" -name '*.html')
+test "$checked" -ge 8 || fail "only $checked links checked, expected 8"
+echo "checked $checked links"
