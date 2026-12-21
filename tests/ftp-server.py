@@ -11,6 +11,7 @@ directory). Each line is "<path> <mode>...", path "*" matching everything:
   stall     send a prefix, then hold the data connection open and go quiet
   trickle   send the body in small chunks, slowly enough to stay in flight
   norest    answer REST with 500, so the client re-fetches from scratch
+  restzero  accept REST, then send the file from its first byte
   nomdtm    answer MDTM with 500, like a server predating RFC 3659
   hold      never answer RETR, leaving the client's data connection idle
   sizecut   answer SIZE with half a line, then drop the control connection
@@ -164,7 +165,7 @@ class Session(threading.Thread):
             )
         else:
             reply(self.conn, "150 opening binary mode")
-        self.send_body(body[self.rest :], modes)
+        self.send_body(body if "restzero" in modes else body[self.rest :], modes)
         self.rest = 0
 
     def do_list(self, arg):

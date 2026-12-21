@@ -1397,8 +1397,12 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
                   }
                 } else { // Erreur ou terminé
                   back->r.statuscode = 0;
+                  /* a resumed body must end exactly at SIZE, or it was not
+                     the tail of the local copy */
                   if (back->r.totalsize > 0 &&
-                      back->r.size < back->r.totalsize) {
+                      (back->r.size < back->r.totalsize ||
+                       (rest_understood &&
+                        back->r.size != back->r.totalsize))) {
                     ftp_fail(&back->r, "FTP file incomplete");
                     pStruct->pEnd->cut_short = HTS_TRUE;
                   }
