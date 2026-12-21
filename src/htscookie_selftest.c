@@ -292,6 +292,13 @@ static int st_cookieport(httrackp *opt, int argc, char **argv) {
       {"", NULL}, // an empty domain is a suffix of every host
       {":8080", NULL},
       {"[]:80", NULL},
+      // a bracket holds an IPv6 literal, and only a port may follow it
+      {"[victim.test].evil.test", NULL},
+      {"[::1].evil.test", NULL},
+      {"[::1]x", NULL},
+      {"[victim.test]", NULL},
+      {"[victim.test]:80", NULL},
+      {"[::1", NULL},
       // a URI spells a zone id's '%' as "%25" and a jar carries it bare
       {"[fe80::1%25eth0]:8080", "fe80::1%eth0"},
       {"[fe80::1%25eth0]", "fe80::1%eth0"},
