@@ -4,6 +4,7 @@
 # and strings trade places for the rest of the script: the k, r and t links are
 # missed and the markup the script holds in a string is rewritten. The d links
 # sit behind divisions, and the c links in CSS, where a backtick is no quote.
+# The m links sit in scripts that are not JavaScript, where "in /" is prose.
 
 set -euo pipefail
 
@@ -12,19 +13,19 @@ set -euo pipefail
 
 out=$(httrack -#test=jsstates) || fail "httrack -#test=jsstates exited non-zero: $out"
 case "$out" in
-"jsstates self-test OK (76 cases)") ;;
-*) fail "expected 'jsstates self-test OK (76 cases)', got: $out" ;;
+"jsstates self-test OK (79 cases)") ;;
+*) fail "expected 'jsstates self-test OK (79 cases)', got: $out" ;;
 esac
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_jsregex.XXXXXX") || exit 1
 cleanup_push rm -rf "$tmp"
 root=$tmp/root
 mkdir -p "$root"
-code=(k1 k2 r1 r2 r3 r4 r5 r6 r7 r8 d1 d2 d3 d4 d5 t1 t2 t3 t4 c1 c2 c3 c4)
-for f in "${code[@]}" p; do
+code=(k1 k2 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 r11 r12 d1 d2 d3 d4 d5 t1 t2 t3 t4 c1 c2 c3 c4)
+for f in "${code[@]}" p m3; do
     printf 'GIF89a' >"$root/$f.gif"
 done
-for f in k3 k4 k5 k6 tt1; do
+for f in k3 k4 k5 k6 tt1 m1 m2 m4; do
     echo "$f" >"$root/$f.html"
 done
 
@@ -48,6 +49,14 @@ b.src = "k2.gif";
 <script>/a"/.test(s); z.src = "r6.gif";</script>
 <script>v = "x" in /a"/; z.src = "r7.gif";</script>
 <script>v = a - /"/; z.src = "r8.gif";</script>
+<script type="text/javascript; charset=utf-8">v = "x" in /a"/; z.src = "r9.gif";</script>
+<script type=module>/a"/.test(s); z.src = "r10.gif";</script>
+<script language="JavaScript1.2">/a"/.test(s); z.src = "r11.gif";</script>
+<script type="">/a"/.test(s); z.src = "r12.gif";</script>
+<script type="text/template"><div>Sign in / <a href="m1.html">Sign up</a></div></script>
+<script type="text/x-template"><p>Do / <a href="m2.html">x</a></p></script>
+<script type=text/html><li>Check in / <img src="m3.gif"> out</li></script>
+<script language="VBScript">Log in / <a href="m4.html">x</a></script>
 <a href="k5.html" onclick="/a'/.test(this.title) && go('k6.html')">j</a>
 <script>v = w / h; z.src = "d1.gif"; v = h / w;</script>
 <script>v = i++ / 2; z.src = "d2.gif"; v = 4 / 2;</script>
@@ -70,7 +79,7 @@ sed -e 's|url(/c1.gif)|url(c1.gif)|' -e 's|url(/c3.gif)|url(c3.gif)|' \
 
 local_server_start --root "$root" --log "$tmp/server.log"
 
-# k4, k6 and tt1 sit in strings, where only the default -%P scan looks
+# k4, k6, tt1 and the m links sit where only the default -%P scan looks
 for opt in default -%P0; do
     out=$tmp/out$opt
     extra=()
@@ -90,8 +99,9 @@ for opt in default -%P0; do
         test -f "$site/$f.html" || fail "$f.html not loaded ($opt)"
     done
     if [ "$opt" = default ]; then
-        for f in k4 k6 tt1; do
+        for f in k4 k6 tt1 m1 m2 m4; do
             test -f "$site/$f.html" || fail "$f.html not loaded ($opt)"
         done
+        test -f "$site/m3.gif" || fail "m3.gif not loaded ($opt)"
     fi
 done

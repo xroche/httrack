@@ -1217,7 +1217,7 @@ static int st_jsscan(httrackp *opt, int argc, char **argv) {
    case ends with x="y" so a lost string parity shows. Classes are those of
    hts_script_states_selftest(), '.' for any. */
 static int st_jsstates(httrackp *opt, int argc, char **argv) {
-  enum { SCRIPT_JS, SCRIPT_STYLE, SCRIPT_CSS_FILE };
+  enum { SCRIPT_JS, SCRIPT_STYLE, SCRIPT_CSS_FILE, SCRIPT_TEMPLATE };
 
   static const struct {
     int mode;
@@ -1294,6 +1294,9 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       {SCRIPT_JS, "margin / 2;x=\"y\"", "ccccccc/cccccqqc"},
       {SCRIPT_JS, "x.of / 2;x=\"y\"", "ccccc/cccccqqc"},
       {SCRIPT_JS, "v=a+-/a\"/;x=\"y\"", "cccccrrrccccqqc"},
+      {SCRIPT_JS, " /a\"/;x=\"y\"", "crrrccccqqc"},
+      {SCRIPT_TEMPLATE, "Sign in / <a href=\"x\">", "......../cccccccccqqcc"},
+      {SCRIPT_TEMPLATE, "Do, / `<a href=\"x\">", "..../ccccccccccqqcc"},
       {SCRIPT_STYLE, "a { b: `x\"; }", "cccccccccqqqq"},
       {SCRIPT_STYLE, "a { b: url(/a\"b) }", "ccccccccccc/cqqqqq"},
       {SCRIPT_CSS_FILE, "a { b: url(/a\"b) }", "ccccccccccc/cqqqqq"},
@@ -1310,8 +1313,10 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     char buf[256];
     const char *got = hts_script_states_selftest(
-        cases[i].in, cases[i].mode != SCRIPT_JS,
-        cases[i].mode == SCRIPT_CSS_FILE, HTS_BUF(buf));
+        cases[i].in,
+        cases[i].mode == SCRIPT_STYLE || cases[i].mode == SCRIPT_CSS_FILE,
+        cases[i].mode == SCRIPT_CSS_FILE, cases[i].mode != SCRIPT_TEMPLATE,
+        HTS_BUF(buf));
 
     assertf(strlen(cases[i].want) == strlen(cases[i].in));
     for (k = 0; cases[i].want[k] != '\0'; k++) {
@@ -1343,7 +1348,8 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
     }
     memcpy(in + at, ";x=\"y\"", 7);
     memcpy(want + at, "cccqqc", 7);
-    hts_script_states_selftest(in, HTS_FALSE, HTS_FALSE, HTS_BUF(got));
+    hts_script_states_selftest(in, HTS_FALSE, HTS_FALSE, HTS_TRUE,
+                               HTS_BUF(got));
     if (strcmp(got, want) != 0) {
       fprintf(stderr, "jsstates depth %d: got %s, wanted %s\n", (int) n, got,
               want);

@@ -188,6 +188,7 @@ typedef struct {
   const int *inscript;             /* nonzero while inside a script body */
   const hts_boolean *css_file;     /* is the whole document a stylesheet? */
   const int *incss;                /* is the body CSS rather than JavaScript? */
+  const hts_boolean *js_literals;  /* is it JavaScript with its literals? */
   INSCRIPT *pos;                   /* current state */
   script_substs *substs;           /* the ${...} the cursor is in */
   const char **html;               /* parse cursor */
@@ -198,7 +199,9 @@ typedef struct {
    body start, after an operator or punctuator, and after a keyword such as
    return or in. After ) ] } a name, a number, x++ or x-- it stays a division,
    and so it does after < or >, which also delimit the HTML a script holds.
-   Reads only the bytes from "body" up to "slash". */
+   Known limit: yield, await and of may also be plain names, and then a '/'
+   after them is a division read as a regex. Reads only the bytes from "body"
+   up to "slash". */
 static hts_boolean js_slash_opens_regex(const char *slash, const char *body);
 
 /* Feed the current *html byte to the automaton. No-op outside a script body. */
@@ -218,11 +221,12 @@ static void hts_automate_lookup(const script_automate *aut) {
       next = inscript_table[from][INSCRIPT_ANY_CHAR];
     }
     assertf(next > INSCRIPT_DEFAULT && next < INSCRIPT_NSTATES);
-    /* CSS has neither regex nor template literal */
-    if (next == INSCRIPT_SLASH && !*aut->incss &&
+    /* CSS and a non-JavaScript script have neither regex nor template */
+    if (next == INSCRIPT_SLASH && *aut->js_literals && !*aut->incss &&
         js_slash_opens_regex(*aut->html, *aut->body)) {
       next = INSCRIPT_SLASH_REGEX;
-    } else if (next == INSCRIPT_TEMPLATE && *aut->incss) {
+    } else if (next == INSCRIPT_TEMPLATE &&
+               (*aut->incss || !*aut->js_literals)) {
       next = INSCRIPT_START;
     }
     /* track each ${ until the '}' that pairs with it */
@@ -683,6 +687,71 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body) {
       return HTS_TRUE;
   }
   return HTS_FALSE;
+}
+
+/* Is a <script> whose type= attribute holds "type" JavaScript? Only then does
+   its body have regex and template literals: a text/template body is markup,
+   where "Sign in / <a href=...>" holds no regex. A language= value counts as
+   "text/" + value, as in the HTML Standard. */
+static hts_boolean script_type_is_js(hts_span type,
+                                     const hts_boolean language) {
+  /* the JavaScript MIME types of the WHATWG MIME Sniffing standard */
+  static const char *const types[] = {"module",
+                                      "application/ecmascript",
+                                      "application/javascript",
+                                      "application/x-ecmascript",
+                                      "application/x-javascript",
+                                      "text/ecmascript",
+                                      "text/javascript",
+                                      "text/javascript1.0",
+                                      "text/javascript1.1",
+                                      "text/javascript1.2",
+                                      "text/javascript1.3",
+                                      "text/javascript1.4",
+                                      "text/javascript1.5",
+                                      "text/jscript",
+                                      "text/livescript",
+                                      "text/x-ecmascript",
+                                      "text/x-javascript"};
+  const hts_span text = hts_span_of("text/");
+  hts_span rest = type;
+  size_t i;
+
+  /* a parameter such as charset= or the '>' of an unquoted value ends it */
+  type = hts_span_trim(hts_span_take_until(&rest, ";>"), HTS_REALSPACES,
+                       HTS_REALSPACES);
+  if (hts_span_empty(type))
+    return HTS_TRUE;
+  for (i = 0; i < sizeof(types) / sizeof(types[0]); i++) {
+    hts_span t = hts_span_of(types[i]);
+
+    if (language) {
+      if (!hts_span_starts_with(t, text))
+        continue;
+      t = hts_span_skip(t, text.len);
+    }
+    if (hts_span_eq_ci(type, t))
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
+/* Does the <script> tag at "tag" hold JavaScript? */
+static hts_boolean script_tag_is_js(const char *tag) {
+  const char *value = NULL;
+  int pos;
+
+  if ((pos = rech_tageq_all(tag, "type")) != 0) {
+    const int len = rech_endtoken(tag + pos, &value);
+
+    return script_type_is_js(hts_span_at(value, (size_t) len), HTS_FALSE);
+  }
+  if ((pos = rech_tageq_all(tag, "language")) != 0) {
+    const int len = rech_endtoken(tag + pos, &value);
+
+    return script_type_is_js(hts_span_at(value, (size_t) len), HTS_TRUE);
+  }
+  return HTS_TRUE;
 }
 
 /* Is this module specifier a URL, or a module id the loader resolves for
@@ -1258,6 +1327,7 @@ static char script_state_class(const INSCRIPT pos) {
 const char *hts_script_states_selftest(const char *const s,
                                        const hts_boolean incss,
                                        const hts_boolean css_file,
+                                       const hts_boolean js_literals,
                                        hts_buf out) {
   const int inscript = 1;
   const int incss_int = incss ? 1 : 0;
@@ -1265,8 +1335,8 @@ const char *hts_script_states_selftest(const char *const s,
   script_substs substs = EMPTY_TYPED_ARRAY;
   const char *html = s;
   const char *const body = s;
-  const script_automate aut = {&inscript, &css_file, &incss_int, &pos,
-                               &substs,   &html,     &body};
+  const script_automate aut = {&inscript, &css_file, &incss_int, &js_literals,
+                               &pos,      &substs,   &html,      &body};
   size_t i = 0;
 
   assertf(out.size != 0);
@@ -1887,6 +1957,7 @@ typedef struct parse_state {
     int inscript_locked; /* a .js or .css file: </script> does not exit */
     INSCRIPT inscript_state_pos; /* automaton state */
     script_substs substs;        /* the ${...} still open */
+    hts_boolean js_literals;     /* Is it JavaScript, not text/template? */
     const char *body;            /* where the script body begins */
     const char *inscript_name;   /* the tag that opened the script */
     int inscript_tag;        /* inside an event handler such as onLoad="..." */
@@ -1924,6 +1995,7 @@ static void script_state_reset(parse_state *const ps, const char *body) {
   ps->script.inscript_state_pos = INSCRIPT_START;
   TypedArraySize(ps->script.substs) = 0;
   ps->script.body = body;
+  ps->script.js_literals = HTS_TRUE;
 }
 
 /* What htsparse() knows about the link at the cursor, reset for each byte. */
@@ -2304,6 +2376,8 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
       }
       ps->script.inscript = 1;
       script_state_reset(ps, ps->html + 1);
+      if (!ps->script.incss)
+        ps->script.js_literals = script_tag_is_js(ps->tag.intag_start);
       ps->tag.intag = 1; // as after a <script> tag
       // the body is code, so the tag start is spent
       ps->tag.intag_start_valid = 0;
@@ -4152,7 +4226,9 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       parse_state ps_store = {
           .html = r->adr,
           .tag = {.intag_start = r->adr},
-          .script = {.inscript_state_pos = INSCRIPT_START, .body = r->adr},
+          .script = {.inscript_state_pos = INSCRIPT_START,
+                     .body = r->adr,
+                     .js_literals = HTS_TRUE},
           .page = {.link_frame = -1,
                    .sf_may_mark = sf_may_mark,
                    .back_add_stats = opt->state.back_add_stats}};
@@ -4164,11 +4240,14 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       ps->sink.inscriptgen = &ps->script.inscriptgen;
       ps->lastsaved = ps->html;
 
-      const script_automate saut = {
-          &ps->script.inscript, &ps->script.css_file,
-          &ps->script.incss,    &ps->script.inscript_state_pos,
-          &ps->script.substs,   &ps->html,
-          &ps->script.body};
+      const script_automate saut = {&ps->script.inscript,
+                                    &ps->script.css_file,
+                                    &ps->script.incss,
+                                    &ps->script.js_literals,
+                                    &ps->script.inscript_state_pos,
+                                    &ps->script.substs,
+                                    &ps->html,
+                                    &ps->script.body};
 
       /* Primary list or URLs */
       if (ptr == 0) {

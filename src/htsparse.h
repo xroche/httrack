@@ -129,12 +129,15 @@ const char *hts_parse_escape_selftest(const hts_boolean parens,
                                       const char *const s, hts_buf out);
 
 /* Self-test hook: run the script automaton over 's' as JavaScript, or as CSS
-   when "incss" is set ("css_file" for a whole stylesheet). Writes per byte the
+   when "incss" is set ("css_file" for a whole stylesheet), or as a script of
+   another type when "js_literals" is not set. Writes per byte the
    state it leaves: c code, / division, q string, m comment, r regex, t
    template text. Returns out.p. */
 const char *hts_script_states_selftest(const char *const s,
                                        const hts_boolean incss,
-                                       const hts_boolean css_file, hts_buf out);
+                                       const hts_boolean css_file,
+                                       const hts_boolean js_literals,
+                                       hts_buf out);
 
 /* Self-test hook: 's' through each parser output writer, joined by '|', for a
    page saved as HTML or not and the given script state. The caller freet()s. */
