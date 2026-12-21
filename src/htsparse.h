@@ -128,6 +128,10 @@ void hts_strip_default_port(hts_buf link, const char *origin_adr);
 const char *hts_parse_escape_selftest(const hts_boolean parens,
                                       const char *const s, hts_buf out);
 
+/* Self-test hook: 'tag' (from its name) with a '|' where each attribute and
+   the closing '>' start, as at_tag_attr() sees them. The caller freet()s. */
+HTS_OWNED char *hts_parse_attr_walk_selftest(const char *const tag);
+
 /* Self-test hook: 's' through each parser output writer, joined by '|', for a
    page saved as HTML or not and the given script state. The caller freet()s. */
 HTS_OWNED char *hts_parse_sink_selftest(const hts_boolean enabled,

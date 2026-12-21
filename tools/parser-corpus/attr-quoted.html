@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html><head><title>attribute names inside quoted values</title></head>
+<body>
+<applet code="v-applet.class" alt="a > b" codebase="applets/" title="c > d"></applet>
+<applet code="applets/v-applet.class" alt="my codebase=x onfocus=f() y"></applet>
+<applet alt="my code=applets/v-applet.class onfocus=f() y"></applet>
+<img src="cbdir/index.html" alt="see xml:base=u onload=f() x">
+<p xml:base="cbdir/">e</p>
+<script>document.write('<li>see xml:base=u\');f()//</li>');</script>
+</body></html>
