@@ -38,6 +38,33 @@ Please visit our Website: http://www.httrack.com
 #include <stdio.h>
 #include <string.h>
 
+/* May a directory-like string be a relative path? Past a "//host", every
+   printable ASCII byte must be a path character of RFC 3986 (pchar or '/'),
+   and a first segment holding ':' would be a scheme (RFC 3986 4.2). */
+static hts_boolean dirtylink_path_ok(const char *s) {
+  static const char pchar[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUV"
+                              "WXYZ0123456789-._~!$&'()*+,;=:@%/";
+  const char *p = s;
+  const char *const slash = strchr(s, '/');
+
+  if (slash != NULL && slash > s && memchr(s, ':', (size_t) (slash - s)))
+    return HTS_FALSE;
+  if (slash == NULL && strchr(s, ':') != NULL)
+    return HTS_FALSE;
+  if (p[0] == '/' && p[1] == '/') {
+    p += 2;
+    while (*p != '\0' && *p != '/')
+      p++;
+  }
+  for (; *p != '\0'; p++) {
+    const unsigned char c = (unsigned char) *p;
+
+    if (c >= 0x20 && c < 0x7f && strchr(pchar, c) == NULL)
+      return HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
+
 /* This models hts_dirty_link_is_url from the parser's intent. */
 static hts_boolean dirtylink_model(httrackp *opt, const char *str, char lastc,
                                    hts_boolean inscript) {
@@ -92,9 +119,7 @@ static hts_boolean dirtylink_model(httrackp *opt, const char *str, char lastc,
       else
         named++;
     }
-    /* prose, regexes and a hostless scheme hold bytes a path never does */
-    if (cut[len - 1] == '/' && inscript && strpbrk(cut, " []\\^|{}`") == NULL &&
-        memchr(cut, ':', strcspn(cut, "/")) == NULL &&
+    if (cut[len - 1] == '/' && inscript && dirtylink_path_ok(cut) &&
         (opens_path || (slashes >= 2 && named != 0)))
       return HTS_TRUE;
   }
@@ -143,7 +168,7 @@ static void dirtylink_case(httrackp *opt, selftest_sweep *sw, const char *str) {
 
 /* This tries every string of up to four bytes over the predicate's alphabet. */
 static void dirtylink_enumerate_bytes(httrackp *opt, selftest_sweep *sw) {
-  static const char alphabet[] = "/?#&.:+*<>,\"'a@ [\\";
+  static const char alphabet[] = "/?#&.:+*<>,\"'a@ [\\]^|{}`";
   const size_t n = sizeof(alphabet) - 1;
   char buf[8];
   size_t len;
@@ -235,6 +260,14 @@ static int parse_selftest_dirtylink(httrackp *opt, hts_boolean dump) {
       {"/a\\d/b/", ')', HTS_TRUE, HTS_FALSE},
       {"/^a|b/", ')', HTS_TRUE, HTS_FALSE},
       {"/{id}/x/", ')', HTS_TRUE, HTS_FALSE},
+      {"/a]b/x/", ')', HTS_TRUE, HTS_FALSE},
+      {"a|b/c/", ')', HTS_TRUE, HTS_FALSE},
+      {"/{x/y/", ')', HTS_TRUE, HTS_FALSE},
+      {"/x}/y/", ')', HTS_TRUE, HTS_FALSE},
+      {"a`b/c/", ')', HTS_TRUE, HTS_FALSE},
+      /* a bracket in a host is no regex */
+      {"//[::1]/a/", ')', HTS_TRUE, HTS_TRUE},
+      {"//[::1]/a[/", ')', HTS_TRUE, HTS_FALSE},
       {"See http://ex.co/guides/", ')', HTS_TRUE, HTS_FALSE},
       /* while an extension still speaks for such a string */
       {"a b/c.gif", ')', HTS_TRUE, HTS_TRUE},

@@ -497,8 +497,13 @@ hts_boolean hts_dirty_link_is_url(httrackp *opt, hts_span str, char lastc,
       /* A trailing slash alone is no evidence inside a script, where "/" and
          "image/" are ordinary strings. A blank means prose, a byte RFC 3986
          forbids in a path means a regex such as "/[0-9]+/", and a colon
-         before the first slash means a scheme with no host. */
-      if (inscript && strpbrk(tempo, " []\\^|{}`") == NULL &&
+         before the first slash means a scheme with no host. The host of a
+         "//host/" link may hold brackets. */
+      const char *const path = tempo[0] == '/' && tempo[1] == '/'
+                                   ? tempo + 2 + strcspn(tempo + 2, "/")
+                                   : tempo;
+
+      if (inscript && strpbrk(path, " []\\^|{}`") == NULL &&
           memchr(tempo, ':', strcspn(tempo, "/")) == NULL &&
           (had_fragment_or_query || link_dir_is_multisegment(tempo)))
         url_ok = HTS_TRUE;
