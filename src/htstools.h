@@ -164,10 +164,9 @@ static HTS_ALWAYS_INLINE HTS_UNUSED int rech_tageqbegdigits(const char *adr,
              : 0;
 }
 
-/* Most bytes rech_endtoken() reads: blanks and value share it. */
 #define HTS_ENDTOKEN_MAX 4096
-/* Length of the attribute value at adr, stored at *start, cut at
-   HTS_ENDTOKEN_MAX bytes read. */
+/* Returns the length of the value at adr and sets *start to its first byte.
+   Reads at most HTS_ENDTOKEN_MAX bytes, blanks included. */
 HTS_INLINE int rech_endtoken(const char *adr, const char **start);
 /* Is the tag name at name (no leading blank skipped) equal to tag, ignoring
    case? Reads at most 255 bytes. */

@@ -634,7 +634,9 @@ HTS_INLINE int rech_tageq_all(const char *adr, const char *s) {
           if (hts_strncasecmp(&adr[p], s, s_len) == 0 &&
               (is_realspace(adr[p + s_len]) || adr[p + s_len] == '=')) {
             p += s_len;
-            p += (int) strspn(&adr[p], HTS_REALSPACES "=");
+            /* Within the window too, as each tag before it rescans these. */
+            while (p < 4096 && (is_realspace(adr[p]) || adr[p] == '='))
+              p++;
             return p;
           }
           token = &adr[p];

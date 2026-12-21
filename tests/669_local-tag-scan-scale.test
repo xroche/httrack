@@ -44,13 +44,16 @@ put("big-meta.html", b"<meta a=b " * 60000)
 put("big-comment.html", b"<!--[if IE]>" * 165000)
 put("big-css.html", b"<style>@import url(" * 135000)
 # Blanks before the tag name, then many attributes with no link.
-put("big-blanks.html", b"<" + b" " * 500000 + b"a" + b" x" * 250000)
+# An attribute value that never ends, read once per tag.
+put("big-equiv.html", b"<meta=http-equiv=x" * 40000)
+put("big-blanks.html", b"<" + b" " * 1000000 + b"a" + b" x" * 500000)
 # Twins with every tag closed.
 put("ok.html", b"<applet code=a>" * 30000 + b"<meta name=a>" * 30000)
 put("ok-meta.html", b"<meta a=b >" * 60000)
 put("ok-comment.html", b"<!--[if IE]-->" * 165000)
 put("ok-css.html", b"<style>@import url(x) " * 135000)
-put("ok-blanks.html", b"<a" + b" " * 500000 + b" x" * 250000)
+put("ok-equiv.html", b"<meta=http-equiv=x " * 40000)
+put("ok-blanks.html", b"<a" + b" " * 1000000 + b" x" * 500000)
 
 
 def at(head, offset):  # pad head so that '>' lands at offset
@@ -89,8 +92,8 @@ crawl_page() { # crawl_page PAGE DIR: leaves the elapsed seconds in $secs
     secs=$((SECONDS - start))
 }
 
-left=5
-for kind in "" -meta -comment -css -blanks; do
+left=6
+for kind in "" -meta -comment -css -blanks -equiv; do
     printf '[big%s.html parses as fast as its closed twin] ..\t' "$kind"
     crawl_page "ok$kind.html" "ok$kind"
     twin=$secs
@@ -101,7 +104,7 @@ for kind in "" -meta -comment -css -blanks; do
         fail "big$kind.html took ${secs}s, its twin ${twin}s"
     echo OK
     left=$((left - 1))
-    pace "$left" $((secs + twin)) "the hostile page pairs still to crawl (meta, comment, css url, blanks)"
+    pace "$left" $((secs + twin)) "the hostile page pairs still to crawl (meta, comment, css url, blanks, equiv)"
 done
 
 out="${tmpdir}/crawl"

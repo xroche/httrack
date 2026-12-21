@@ -49,6 +49,18 @@ tok 12 'Content-Type' '"Content-Type" content="text/html">'
 tok 12 'content-type' '" content-type" x'
 tok 7 'Refresh' '" Refresh" content="0; url=b.html">'
 
+# rech_tageq_all() finds the attribute and skips the blanks and '=' after it,
+# within its 4096-byte window so that each tag before it cannot rescan them.
+teq() { # teq POS ATTR TAG
+    selftest_queue "pos=$1" tageqall "$2" "$3"
+}
+
+teq 17 http-equiv '<meta http-equiv="refresh">'
+teq 19 http-equiv '<meta http-equiv = "refresh">'
+teq 0 http-equiv '<meta name="http-equiv">'
+SP4096=$(printf ' %.0s' $(seq 4096))
+teq 4096 http-equiv "<meta http-equiv${SP4096}x"
+
 # What the single-file caller does with the value: a multi-word rel still names
 # a stylesheet, which is the bug reported in #1915.
 cls() { # cls CLASS TAG
