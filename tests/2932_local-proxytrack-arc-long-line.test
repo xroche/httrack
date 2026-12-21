@@ -53,10 +53,7 @@ proxytrack --convert "$dir/out.arc" "$dir/in.arc" >"$dir/log" 2>&1 ||
 items=$(sed -n 's/^processed: .*(\([0-9]*\) items added)$/\1/p' "$dir/log")
 test "$items" = 4 || fail "$items records loaded, not the 4 before the over-long line: $(<"$dir/log")"
 
-# the .arc writer keeps its lines short, so read the long name in a .zip
-proxytrack --convert "$dir/out.zip" "$dir/in.arc" >"$dir/zlog" 2>&1 ||
-    fail "proxytrack died: $(<"$dir/zlog")"
-grep -aqF "${longurl#http://}" "$dir/out.zip" || fail "the 3000-byte URL record was lost"
+grep -aqF "$longurl " "$dir/out.arc" || fail "the 3000-byte URL record was lost"
 grep -aq '^http://d.example/d.html ' "$dir/out.arc" ||
     fail "the record after the long URL was lost"
 grep -q 'is too long, aborting read' "$dir/log" ||

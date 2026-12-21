@@ -2111,11 +2111,15 @@ static time_t getArcTimestamp(const char *const line) {
   return (time_t) - 1;
 }
 
-/* Longest line the walk reads whole, and where the scan clips one. */
+/* Where the walk and the scan clip a line: a line this long may be cut. */
 #define ARC_LINE_MAX ((int) sizeof(((PT_Index__Arc) NULL)->line) - 2)
 
-/* The writer's bound, which older loaders also read whole. */
-#define ARC_WRITE_LINE_MAX 2046
+/* The longest line the writer emits, which the loader reads whole. */
+#define ARC_WRITE_LINE_MAX (ARC_LINE_MAX - 1)
+
+/* The engine's longest URL, every byte escaped, leaves 1 KB for the rest. */
+HTS_STATIC_ASSERT(3 * (2 * HTS_URLMAXSIZE - 1) + 1024 <= ARC_WRITE_LINE_MAX,
+                  arc_line_holds_any_url);
 
 /* Read a line into index->line. HTS_FALSE when it may be cut: its tail is
    dropped, never read as a line. */

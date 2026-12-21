@@ -8,13 +8,15 @@ export LC_ALL=C
 
 # shellcheck source=tests/testlib.sh
 . "${0%"${0##*/}"}./testlib.sh"
+# shellcheck source=tests/arclib.sh
+. "${0%"${0##*/}"}./arclib.sh"
 
 dir=$(mktemp -d)
 cleanup() { rm -rf "$dir"; }
 cleanup_push cleanup
 
 # the longest record line the writer emits: ARC_WRITE_LINE_MAX in store.c
-LINEMAX=2046
+LINEMAX=8189
 BODY=BODYMARKER
 printf '%s' "$BODY" >"$dir/body"
 
@@ -65,16 +67,44 @@ convert() {
     items=$(sed -n 's/^processed: .*(\([0-9]*\) items added)$/\1/p' "$dir/log")
 }
 
+# Start an .arc cache, $dir/c.arc, with no entry.
+arc_new() { arc_filedesc >"$dir/c.arc"; }
+
+# Append one entry to it: $1 the URL without "http://", $2 the Location.
+arc_add() {
+    {
+        printf 'HTTP/1.0 200 OK\r\nContent-Type: text/html\r\n'
+        test -z "$2" || printf 'Location: %s\r\n' "$2"
+        printf 'Content-Length: %d\r\n\r\n' "$(size_of "$dir/body")"
+    } >"$dir/hdr"
+    {
+        arc_record "http://$1" text/html 200 "$dir/hdr" "$dir/body"
+        printf '\n'
+    } >>"$dir/c.arc"
+}
+
+# Convert the cache $2 of a single entry, for the case named $1, and parse it.
+one_converted() {
+    convert "$1" "$2" "$dir/out.arc"
+    test "$items" = 1 || fail "$1: the cache itself did not load"
+    parse_rec "$1"
+}
+
 # Convert a cache of a single entry: the case name, then the cache_add
-# arguments. Sets rec to the record line and f1 to f10 to its fields. There must
-# be ten of them, and the tenth must equal the number of bytes after the line.
+# arguments.
 one_entry() {
-    local name=$1 off total
+    local name=$1
     shift
     cache_new
     cache_add "$@"
-    convert "$name" "$dir/c.ndx" "$dir/out.arc"
-    test "$items" = 1 || fail "$name: the cache itself did not load"
+    one_converted "$name" "$dir/c.ndx"
+}
+
+# Set rec to the record line of example.com in $dir/out.arc, and f1 to f10 to
+# its fields. There must be ten of them, and the tenth must equal the number of
+# bytes after the line.
+parse_rec() {
+    local name=$1 off total
     rec=$(grep -a -m1 '^http://example.com/' "$dir/out.arc") ||
         fail "$name: entry dropped from the .arc: $(<"$dir/log")"
     # shellcheck disable=SC2034 # each case uses only some of the fields
@@ -100,12 +130,9 @@ one_entry "plain entry" example.com/p.html "" text/html /next.html "$dir/body"
 test "$f1 $f4 $f7" = "http://example.com/p.html text/html /next.html" ||
     fail "a plain entry was rewritten: $rec"
 reread "plain entry"
-# the same with no Location: both sweeps below start from its line length
+# the same with no Location writes "-"
 one_entry "short entry" example.com/p.html "" text/html "" "$dir/body"
 test "$f7" = - || fail "an entry without Location did not write '-': $rec"
-base=${#rec}
-# the part of the line that is not the URL
-fixed=$((${#rec} - ${#f1}))
 
 # A blank in each of the values that come from a cache entry. Left as it is, it
 # moves every later field by one, and the loader reads the length in the tenth.
@@ -128,6 +155,35 @@ test "$f7" = "/a%09b%0Ahttp://example.com/c" ||
     fail "control bytes in the Location were not escaped: $rec"
 reread "controls in the Location"
 
+# The longest URL the engine accepts is written whole, even with every byte
+# escaped: the reader keeps 1024 bytes of the first index field and 1023 of the
+# second.
+first=example.com/$(repeat_chars 1012 f)
+one_entry "longest URL" "$first" "$(repeat_chars 1023 s)" text/html "" "$dir/body"
+test "$f1" = "http://$first$(repeat_chars 1023 s)" ||
+    fail "the longest URL was not written whole: ${#f1} bytes"
+reread "longest URL"
+blanks=$(repeat_chars 1023 ' ')
+one_entry "longest escaped URL" "$first" "$blanks" text/html "" "$dir/body"
+test "$f1" = "http://$first${blanks// /%20}" ||
+    fail "the longest escaped URL was not written whole: ${#f1} bytes"
+reread "longest escaped URL"
+
+# The sweeps below need lines longer than any .ndx entry gives, so they read an
+# .arc cache. Measure its line with no Location first.
+arc_new
+arc_add example.com/p.html ""
+one_converted "short .arc entry" "$dir/c.arc"
+test "$f7" = - || fail "an .arc entry without Location did not write '-': $rec"
+# the part of the line that is not the URL
+fixed=$((${#rec} - ${#f1}))
+# a URL that leaves about 1000 bytes of the line to the Location
+pad=example.com/p$(repeat_chars $((LINEMAX - ${#rec} - 1000)) p)
+arc_new
+arc_add "$pad" ""
+one_converted "padded .arc entry" "$dir/c.arc"
+base=${#rec}
+
 # When the Location makes the line too long, "-" is written for it and the
 # header block still carries it. Step the line over the loader's bound one byte
 # at a time: the loader clips a line a single byte too long, and then reads the
@@ -137,7 +193,9 @@ dropped=0
 longest=0
 for n in $(seq $((LINEMAX - base - 2)) $((LINEMAX - base + 5))); do
     loc=/$(repeat_chars $((n - 1)) L)
-    one_entry "$n-byte Location" example.com/p.html "" text/html "$loc" "$dir/body"
+    arc_new
+    arc_add "$pad" "$loc"
+    one_converted "$n-byte Location" "$dir/c.arc"
     test "${#rec}" -le "$LINEMAX" ||
         fail "a $n-byte Location made a ${#rec}-byte record line"
     got=$(runlen "$dir/out.arc" L)
@@ -166,22 +224,20 @@ test "$longest" = "$LINEMAX" ||
 kept=0
 skipped=0
 longest=0
-first=example.com/$(repeat_chars 1012 f)
 for n in $(seq $((LINEMAX - fixed - 2)) $((LINEMAX - fixed + 5))); do
-    # "http://" takes 7 bytes and the first index field 1024
-    second=$(repeat_chars $((n - 1031)) s)
-    cache_new
-    cache_add "$first" "$second" text/html "" "$dir/body"
-    cache_add example.org/other.html "" text/html "" "$dir/body"
-    convert "$n-byte URL" "$dir/c.ndx" "$dir/out.arc"
+    # "http://example.com/" takes 19 bytes
+    url=example.com/$(repeat_chars $((n - 19)) u)
+    arc_new
+    arc_add "$url" ""
+    arc_add example.org/other.html ""
+    convert "$n-byte URL" "$dir/c.arc" "$dir/out.arc"
     test "$items" = 2 || fail "$n-byte URL: the cache itself did not load"
     grep -aq '^http://example.org/other.html ' "$dir/out.arc" ||
         fail "$n-byte URL: the entry beside it was lost"
-    if rec=$(grep -a -m1 '^http://example.com/f' "$dir/out.arc"); then
+    if rec=$(grep -a -m1 '^http://example.com/u' "$dir/out.arc"); then
         test "${#rec}" -le "$LINEMAX" ||
             fail "a $n-byte URL made a ${#rec}-byte record line"
-        test "${rec%% *}" = "http://$first$second" ||
-            fail "a $n-byte URL was cut"
+        test "${rec%% *}" = "http://$url" || fail "a $n-byte URL was cut"
         kept=$((kept + 1))
         longest=${#rec}
         want=2
