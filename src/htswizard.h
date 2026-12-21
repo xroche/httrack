@@ -69,7 +69,8 @@ HTS_CHECK_RESULT hts_boolean hts_robots_forbids(httrackp *opt, const char *adr,
 /* Builds into `f` the `slot`-th filter answer `n` adds for the link (adr,fil),
    and leaves `f` empty past the last one. Only host-scope answers emit a
    second, because their starred form misses the apex. `seeker_up` is
-   opt->seeker's HTS_SEEKER_UP bit. `f` needs HTS_FILTER_SLOT_SIZE bytes. */
+   opt->seeker's HTS_SEEKER_UP bit. `f` needs HTS_FILTER_SLOT_SIZE bytes. A '*'
+   of the link matches only itself, and a link with too many gets no filter. */
 void hts_wizard_answer_filter(htsbuff *f, int slot, int n, const char *adr,
                               const char *fil, hts_boolean seeker_up);
 

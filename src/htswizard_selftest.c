@@ -88,6 +88,9 @@ static size_t wizardfilter_emits(htsbuff *f, char *expect, const char *adr,
   return longest;
 }
 
+/* WIZARD_STARS_MAX of htswizard.c */
+#define WIZARD_TEST_STARS 32
+
 /* Asserts answer `n` in `slot` emits `expect` for (adr, fil). */
 static void emits(htsbuff *f, int slot, int n, const char *adr, const char *fil,
                   hts_boolean up, const char *expect, int line) {
@@ -181,6 +184,39 @@ static int st_wizardfilter(httrackp *opt, int argc, char **argv) {
     freet(adr);
     freet(fil);
     freet(expect);
+  }
+
+  /* a '*' of the link stays a literal byte in the rule, never a wildcard */
+  emits(&f, 0, 5, "h.example", "/a*b/r", HTS_FALSE, "+h.example/a*(\\*)b/*",
+        __LINE__);
+  assertf(strjoker("h.example/a*b/x", pattern + 1, NULL, NULL) != NULL);
+  assertf(strjoker("h.example/aZZb/x", pattern + 1, NULL, NULL) == NULL);
+  assertf(strjoker("h.example/a**b/x", pattern + 1, NULL, NULL) == NULL);
+  emits(&f, 0, 2, "u:p*@h*.example", "/x", HTS_FALSE, "-h*(\\*).example/*",
+        __LINE__);
+  emits(&f, 0, HTS_WIZARD_SCOPE_INCLUDE, "w*.example.org", "/x", HTS_FALSE,
+        "+*.w*(\\*).example.org/*", __LINE__);
+  /* so a server cannot make every later link pay for its pattern */
+  {
+    char fil[3 * WIZARD_TEST_STARS + 8], url[512];
+    size_t i, steps = 0, maxsteps = 0;
+
+    fil[0] = '/';
+    for (i = 0; i < WIZARD_TEST_STARS; i++)
+      memcpy(fil + 1 + 2 * i, "*a", 2);
+    memcpy(fil + 1 + 2 * WIZARD_TEST_STARS, "0/r", 4);
+    hts_wizard_answer_filter(&f, 0, 5, "h.example", fil, HTS_FALSE);
+    strcpybuff(url, "h.example/");
+    for (i = 0; i < 200; i++)
+      strcatbuff(url, "a");
+    strcatbuff(url, "/b");
+    assertf(strjoker_bounds(url, pattern + 1, &steps, &maxsteps, NULL, NULL) ==
+            NULL);
+    assertf(steps < maxsteps / 1000);
+    /* one star more than a rule copies: no rule at all */
+    memmove(fil + 3, fil + 1, strlen(fil + 1) + 1);
+    memcpy(fil + 1, "*a", 2);
+    emits(&f, 0, 5, "h.example", fil, HTS_FALSE, "", __LINE__);
   }
 
   /* the answers that add no filter at all */

@@ -2831,10 +2831,10 @@ void host_ban(httrackp * opt, int ptr,
     char BIGSTK rule[HTS_FILTER_SLOT_SIZE + 4];
     htsbuff fb = htsbuff_array(rule);
 
-    htsbuff_cpy(&fb, "-");
-    htsbuff_cat(&fb, host);
-    htsbuff_cat(&fb, "/*"); // forbid host/*
-    if (filters_insert(opt, *_FILTERS_PTR, rule) && opt->hash != NULL)
+    // forbid host/*, with any '*' of the host escaped
+    hts_wizard_answer_filter(&fb, 0, 2, host, "/", HTS_FALSE);
+    if (fb.len != 0 && filters_insert(opt, *_FILTERS_PTR, rule) &&
+        opt->hash != NULL)
       coucal_write(opt->hash->ban_rules, rule, 1);
   }
   // oups
