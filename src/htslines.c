@@ -81,6 +81,13 @@ FILE *hts_fopen_private_new(const char *name, const char *mode) {
   return fopen_private(name, mode, HTS_TRUE);
 }
 
+void hts_create_private(const char *name) {
+  FILE *const fp = hts_fopen_private(name, "wb");
+
+  if (fp != NULL)
+    fclose(fp);
+}
+
 /* Is c one of the bytes flags drop? */
 static hts_boolean line_drops(int c, int flags) {
   return c == '\r' || ((flags & HTS_LINE_DROP_TAB) != 0 && c == '\t') ||

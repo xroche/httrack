@@ -38,6 +38,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsckd.h"
 #include "htscodec.h"
 #include "htszlib.h"
+#include "htslines.h"
 
 /* zlib */
 /*
@@ -231,10 +232,13 @@ hts_boolean hts_extract_meta(const char *path) {
   unzFile zFile = hts_fpath_join(HTS_BUF(catbuff), path, "hts-cache/new.zip")
                       ? hts_unzOpen_utf8(catbuff)
                       : NULL;
-  zipFile zFileOut =
-      hts_fpath_join(HTS_BUF(catbuff), path, "hts-cache/meta.zip")
-          ? hts_zipOpen_utf8(catbuff, 0)
-          : NULL;
+  zipFile zFileOut = NULL;
+
+  /* its entries name the URLs of new.zip */
+  if (hts_fpath_join(HTS_BUF(catbuff), path, "hts-cache/meta.zip")) {
+    hts_create_private(catbuff);
+    zFileOut = hts_zipOpen_utf8(catbuff, 0);
+  }
 
   if (zFile != NULL && zFileOut != NULL) {
     hts_boolean ok = HTS_TRUE;

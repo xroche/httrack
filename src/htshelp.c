@@ -424,17 +424,22 @@ void help_catchurl(const char *dest_path) {
       char BIGSTK dest[HTS_URLMAXSIZE * 2];
       int i = 0;
 
-      do {
+      FILE *fp;
+
+      /* owner-only, as it holds the browser's cookies and form fields; a
+         dangling link counts as taken */
+      for (;;) {
         snprintf(dest, sizeof(dest), "%s%s%d", dest_path, "hts-post", i);
         i++;
-      } while (fexist_utf8(dest));
-      {
-        FILE *fp = FOPEN(dest, "wb");
-
-        if (fp) {
-          (void) hts_fwrite_exact(data, strlen(data), fp);
-          fclose(fp);
-        }
+        if (fexist_utf8(dest))
+          continue;
+        fp = hts_fopen_private_new(dest, "wb");
+        if (fp != NULL || errno != EEXIST)
+          break;
+      }
+      if (fp != NULL) {
+        (void) hts_fwrite_exact(data, strlen(data), fp);
+        fclose(fp);
       }
       // former URL!
       {

@@ -62,6 +62,7 @@ static int back_checksize(httrackp *opt, lien_back *eback,
 #include "htsrun.h"
 #include "htscodec.h"
 #include "htsproxy.h"
+#include "htslines.h"
 
 #ifdef _WIN32
 #ifndef __cplusplus
@@ -207,9 +208,12 @@ const char *back_spooled_file(const void *spooled) {
 static hts_boolean back_spool_put(httrackp *opt, const char *filename,
                                   const lien_back *back,
                                   const back_spooled *rec) {
-  FILE *const fp = filecreate(NULL, filename);
+  /* the record holds the URL and referer with their logins */
+  FILE *fp = hts_fopen_private(filename, "wb");
   hts_boolean written;
 
+  if (fp == NULL && structcheck_utf8(filename) == 0)
+    fp = hts_fopen_private(filename, "wb");
   if (fp == NULL) {
     hts_log_print(
         opt, LOG_WARNING | LOG_ERRNO,
@@ -218,7 +222,7 @@ static hts_boolean back_spool_put(httrackp *opt, const char *filename,
         adr_nologin(opt, back->url_adr), back->url_fil, filename,
         dir_exists(filename) ? "directory exists" : "directory does NOT exist!",
         fexist_utf8(filename) ? "file already exists!" : "file does not exist");
-    back_tmpdir_drop(filename); /* filecreate() may have made the directory */
+    back_tmpdir_drop(filename); /* structcheck_utf8() may have made it */
     return HTS_FALSE;
   }
   if (rec != NULL)
@@ -2498,11 +2502,12 @@ int back_serialize_ref(httrackp * opt, const lien_back * src) {
   FILE *fp;
 
   url_savename_refname_written(opt, filename);
-  fp = FOPEN(filename, "wb");
+  /* the record holds the URL and referer with their logins */
+  fp = hts_fopen_private(filename, "wb");
   if (fp == NULL && MKDIR(hts_logpath(opt, CACHE_REFNAME)) == 0) {
     /* note: local filename */
     filename = url_savename_refname_fullpath(opt, src->url_adr, src->url_fil);
-    fp = FOPEN(filename, "wb");
+    fp = hts_fopen_private(filename, "wb");
   }
   if (fp != NULL) {
     const int ser = ref_put_record(fp, src) && fflush(fp) == 0 ? 0 : 1;

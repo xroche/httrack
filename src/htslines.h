@@ -49,6 +49,10 @@ FILE *hts_fopen_private(const char *name, const char *mode);
 /* Like hts_fopen_private(), but fails if name exists, a link included. */
 FILE *hts_fopen_private_new(const char *name, const char *mode);
 
+/* Create name empty and owner-only, so that a later "wb" open by code that
+   cannot use hts_fopen_private() keeps that mode. Failure is left to it. */
+void hts_create_private(const char *name);
+
 /* Flags for the readers below, which always drop CR. */
 #define HTS_LINE_DROP_TAB 1 /* TAB */
 #define HTS_LINE_DROP_NUL 2 /* NUL */

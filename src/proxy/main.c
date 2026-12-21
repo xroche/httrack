@@ -67,6 +67,7 @@ static HTS_PRINTF_FUN(3, 0) void proxytrack_coucal_loghandler(
 
 #ifndef _WIN32
 #include <signal.h>
+#include <sys/stat.h>
 static void sig_brpipe(int code) {
   /* ignore */
 }
@@ -235,6 +236,10 @@ int main(int argc, char *argv[]) {
   if (strcmp(argv[1], "--convert") != 0) {
     ret = proxytrack_main(proxyAddr, proxyPort, icpAddr, icpPort, index);
   } else {
+#ifndef _WIN32
+    /* the archive names each URL with its login */
+    umask(077);
+#endif
     if ((ret = PT_SaveCache(index, argv[2])) == 0) {
       fprintf(stderr, "processed: '%s'\n", argv[2]);
     } else {

@@ -57,10 +57,11 @@ grep -q '^fopen-private: OK$' "$tmpdir/st.log" ||
     fail "fopen-private self-test said: $(<"$tmpdir/st.log")"
 
 # -f splits the errors into hts-err.txt, -%H writes hts-ioinfo.txt, and the
-# WARC keeps the request headers.
+# WARC keeps the request headers. --changes, --manifest and -#T list URLs.
 out="$tmpdir/mirror"
 files=(hts-cache/doit.log hts-log.txt hts-err.txt hts-ioinfo.txt
-    hts-cache/new.txt hts-cache/new.zip out.warc.gz out.cdx)
+    hts-cache/new.txt hts-cache/new.zip out.warc.gz out.cdx
+    hts-changes.json hts-run.json hts-track.txt)
 wacz=()
 # --wacz needs OpenSSL, so its self-test marks the builds that have it.
 registry=$(httrack -#test 2>&1 || true)
@@ -70,10 +71,22 @@ if grep -q '^  warc-wacz' <<<"$registry"; then
 fi
 local_crawl --log "$tmpdir/log1" -O "$out" --quiet --robots=0 --timeout=30 \
     --retries=0 -f -%H --warc-file "$out/out" --warc-cdx ${wacz[@]+"${wacz[@]}"} \
+    --changes --manifest -#T \
     "http://user:secret@127.0.0.1:$SRV_PORT/fetchmeta/index.html" ||
     fail "crawl failed: $(<"$tmpdir/log1")"
 grep -q secret "$out/hts-cache/doit.log" || fail "doit.log does not hold the URL"
 assert_private "first crawl" "$out" "${files[@]}"
+grep -q secret "$out/hts-changes.json" || fail "hts-changes.json does not hold the URL"
+
+# Copies of the cache: --extract-cache, --repair-cache and proxytrack --convert.
+httrack -O "$out" --extract-cache >"$tmpdir/log-e" 2>&1 ||
+    fail "--extract-cache failed: $(<"$tmpdir/log-e")"
+httrack -O "$out" --repair-cache >"$tmpdir/log-r" 2>&1 ||
+    fail "--repair-cache failed: $(<"$tmpdir/log-r")"
+proxytrack --convert "$tmpdir/merged.zip" "$out/hts-cache/new.zip" \
+    >"$tmpdir/log-c" 2>&1 || fail "proxytrack --convert failed: $(<"$tmpdir/log-c")"
+assert_private "cache copies" "$tmpdir" mirror/hts-cache/meta.zip \
+    mirror/hts-cache/new.zip merged.zip
 
 # doit.log is rewritten in place, so a 0644 one from an older run must be
 # tightened. The logs are unlinked before they are made, so they cannot test it.
@@ -85,6 +98,9 @@ assert_private "update" "$out" hts-cache/doit.log
 # A crawl held on a trickling page: the lock exists only while it runs, and a
 # file made private only at the end of the run is still 644 here.
 slow="$tmpdir/slow"
+# an existing ref folder, as WebHTTrack leaves, takes the resume record's
+# first open
+mkdir -p "$slow/hts-cache/ref"
 httrack -O "$slow" --quiet --robots=0 --timeout=120 --retries=0 -c1 \
     "$BASEURL/trickle/index.html" >"$tmpdir/log3" 2>&1 &
 crawlpid=$!
@@ -97,6 +113,54 @@ for _ in $(seq 1 300); do
 done
 assert_private "running crawl" "$slow" hts-in_progress.lock hts-cache/doit.log \
     hts-log.txt hts-cache/new.txt hts-cache/new.zip
+# a non-HTML download in progress keeps a resume record
+ref=
+for _ in $(seq 1 300); do
+    for f in "$slow"/hts-cache/ref/*.ref; do
+        test -f "$f" && ref=${f#"$slow/"} && break 2
+    done
+    sleep 0.1
+done
+test -n "$ref" || fail "no resume record during the trickle crawl"
+assert_private "running crawl" "$slow" "$ref"
+
+# --catchurl saves the browser's request, cookies and form fields included.
+# A dangling link at hts-post0 is passed over, not followed.
+catch="$tmpdir/catch"
+mkdir "$catch"
+ln -s "$tmpdir/catch-target" "$catch/hts-post0"
+"$(find_python)" - "$(command -v httrack)" "$catch" >"$tmpdir/catch.log" 2>&1 <<'PYEOF' ||
+import os, pty, re, socket, sys, time
+
+httrack = os.path.abspath(sys.argv[1])
+pid, fd = pty.fork()
+if pid == 0:
+    os.chdir(sys.argv[2])
+    os.execv(httrack, [httrack, "--catchurl"])
+seen, sent, deadline = b"", False, time.time() + 60
+while b"You can capture it through" not in seen and time.time() < deadline:
+    try:
+        seen += os.read(fd, 4096)
+    except OSError:
+        break
+    port = re.search(rb"Proxy's port: \t(\d+)", seen)
+    if port and not sent:
+        body = b"user=alice&password=secret"
+        s = socket.create_connection(("127.0.0.1", int(port.group(1))))
+        s.sendall(b"POST http://127.0.0.1:1/login HTTP/1.0\r\n"
+                  b"Cookie: session=secret\r\n"
+                  b"Content-Length: %d\r\n\r\n%s" % (len(body), body))
+        s.recv(4096)
+        s.close()
+        sent = True
+os.waitpid(pid, 0)
+print(seen.decode("latin-1"))
+sys.exit(0 if b"You can capture it through" in seen else 1)
+PYEOF
+    fail "--catchurl capture failed: $(<"$tmpdir/catch.log")"
+test ! -e "$tmpdir/catch-target" || fail "--catchurl followed the dangling hts-post0"
+grep -q 'password=secret' "$catch/hts-post1" || fail "hts-post1 does not hold the form"
+assert_private "--catchurl" "$catch" hts-post1
 
 # WebHTTrack saves the project's winprofile.ini, which can carry a proxy password.
 web="$tmpdir/web"
