@@ -1708,7 +1708,8 @@ typedef struct parse_state {
     int inscript_locked; /* a .js or .css file: </script> does not exit */
     INSCRIPT inscript_state_pos; /* automaton state */
     const char *inscript_name;   /* the tag that opened the script */
-    const char *body_end;    /* '<' of the last body's end tag, or page end */
+    const char
+        *body_end; /* '<' ending the last body, page end, or page start */
     int inscript_tag;        /* inside an event handler such as onLoad="..." */
     char inscript_tag_lastc; /* the quote that ends that handler */
     const char *handler_value_end; /* Where does that value end, if known? */
@@ -2120,10 +2121,13 @@ static const char *raw_text_end(const char *s, const char *const end,
   return end;
 }
 
-/* Does the tag at s open a script or style body? check_tag() reads a '/'
-   into the name, but a browser ends the name there, as in <script/>. */
-static hts_boolean opens_raw_text(const char *s, const char *name) {
-  return check_tag(s, name) || raw_text_tag(s + 1, name);
+/* Does a tag named tag (with its '<') start in [s, end)? */
+static hts_boolean raw_text_tag_in(const char *s, const char *const end,
+                                   const char *tag) {
+  for (; s < end; s++)
+    if (*s == '<' && raw_text_tag(s, tag))
+      return HTS_TRUE;
+  return HTS_FALSE;
 }
 
 /* End the tag, event handler or comment this '>' closes, entering a script
@@ -2145,19 +2149,29 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt,
   } else if (!ps->script.incomment) {
     ps->tag.intag = 0;
 
-    // enter the script or style body only now, once its src= is parsed
-    if ((ps->tag.intag_start_valid) &&
-        (opens_raw_text(ps->tag.intag_start, "script") ||
-         opens_raw_text(ps->tag.intag_start, "style"))) {
-      if (opens_raw_text(ps->tag.intag_start, "script")) {
-        ps->script.inscript_name = "script";
-        ps->script.incss = 0;
-      } else {
-        ps->script.inscript_name = "style";
-        ps->script.incss = 1;
-      }
-      ps->script.body_end =
-          raw_text_end(ps->html + 1, r->adr + r->size, ps->script.incss);
+    const char *const end = r->adr + r->size;
+    hts_boolean css = HTS_FALSE;
+    const char *body_end = NULL;
+
+    if (ps->tag.intag_start_valid) {
+      // "< style>" stays a tag, as on master, but "<style-x>" is none
+      const char *const name =
+          ps->tag.intag_start + 1 + strspn(ps->tag.intag_start + 1, HTS_SPACES);
+
+      css = !raw_text_tag(name, "script");
+      if (!css || raw_text_tag(name, "style"))
+        body_end = raw_text_end(ps->html + 1, end, css);
+    }
+
+    // enter the script or style body only now, once its src= is parsed; a
+    // "/>" with no end tag before the next start tag is <svg> content: no body
+    if (body_end != NULL &&
+        (ps->html[-1] != '/' ||
+         (body_end != end && !raw_text_tag_in(ps->html + 1, body_end,
+                                              css ? "<style" : "<script")))) {
+      ps->script.inscript_name = css ? "style" : "script";
+      ps->script.incss = css ? 1 : 0;
+      ps->script.body_end = body_end;
       ps->script.inscript = 1;
       ps->script.inscript_state_pos = INSCRIPT_START;
       ps->tag.intag = 1; // as after a <script> tag

@@ -26,12 +26,13 @@ page() { # page NAME BODY: the page's own script comes after BODY
 # The base is script or style text, so the page is saved as served, except
 # for the written script link of the first two, which is rewritten.
 text=(nested nested-escaped nested-case lookalike vtab style unended
-    self-closed style-self-closed)
+    self-closed self-closed-nested style-self-closed)
 page nested "<script><!--\ndocument.write(\"<script src='/c1.js'></script>\");\nvar s = \"$base\";\n//--></script>"
 page nested-escaped "<script><!--\ndocument.write(\"<script src='/c2.js'><\\\\/script>\");\nvar s = \"$base\";\n//--></script>"
 page nested-case "<SCRIPT><!-- <Script\tdefer></sCRIPT\n> var s = \"$base\"; --></SCRIPT>"
 page lookalike "<script>var s = \"</scripted>$base\";</script>"
 page vtab "<script>var s = \"</script\v>$base\";</script>"
+page self-closed-nested "<script/>var s = \"<script>$base\";</script>"
 page self-closed "<script/>var s = \"$base\";</script>"
 page style-self-closed "<style/>/* $base */</style>"
 page style "<style>/* </styled>$base</style\v> */</style>"
@@ -52,10 +53,21 @@ page slash "<script>x()</script/>$base"
 page style-blank "<style>a{}</STYLE\n>$base"
 page style-comment "<style><!-- <style> </style>$base"
 
+# No body opens here, so the link after it is followed.
+follow=(custom vtab-open svg-script svg-style math-style)
+page custom "<script-x>x</script-x><a href=\"custom-t.html\">t</a>"
+page vtab-open "<script\v>x<a href=\"vtab-open-t.html\">t</a>"
+page svg-script "<svg><script/></svg><a href=\"svg-script-t.html\">t</a>"
+page svg-style "<svg><style/></svg><a href=\"svg-style-t.html\">t</a>"
+page math-style "<math><style/></math><a href=\"math-style-t.html\">t</a>"
+
 for p in "${pages[@]}"; do
     printf '<a href="%s.html">%s</a>\n' "$p" "$p"
 done >"$root/index.html"
 echo 'var a = 1;' >"$root/a.js"
+for p in "${follow[@]}"; do
+    echo '<html>t</html>' >"$root/$p-t.html"
+done
 echo 'var c = 1;' >"$root/c1.js"
 echo 'var c = 2;' >"$root/c2.js"
 
@@ -73,6 +85,11 @@ check() {
     for c in c1 c2; do
         test -f "$mir/$c.js" || fail "$mode: the written $c.js was not fetched"
     done
+
+    for p in "${follow[@]}"; do
+        test -f "$mir/$p-t.html" || bad="$bad $p"
+    done
+    test -z "$bad" || fail "$mode: a link after a tag opening no body was lost on:$bad"
 
     for p in "${text[@]}"; do
         # only the nested pages hold a written link to rewrite
