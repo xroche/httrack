@@ -56,8 +56,18 @@ bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp/b")" \
     httrack BASEURL/index.html -q -%I1
 
 # the start URLs, and their login, are not mirror content
+# ("!" ends the password, so the tokenizer keeps "seedpass" as a word)
 bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp/a")" \
     --file-matches ../index.txt '^alpha' \
     --file-not-matches ../index.txt '^(http|seeduser|seedpass)' \
     httrack 'http://seeduser:seedpass!@BASEHOST/index.html' -q -%I1 \
     --disable-passwords
+
+# a run that indexes no page still removes the previous run's index
+mkdir "$tmp/c"
+echo staleword >"$tmp/c/index.txt"
+httrack -q -O "$(nativepath "$tmp/c")" -%I1 http://127.0.0.1:1/ >/dev/null 2>&1 || true
+if grep -q staleword "$tmp/c/index.txt" 2>/dev/null; then
+    echo "stale index.txt kept" >&2
+    exit 1
+fi
