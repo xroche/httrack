@@ -650,15 +650,21 @@ HTS_INLINE int rech_tageq_all(const char *adr, const char *s) {
 HTS_INLINE int rech_endtoken(const char *adr, const char **start) {
   char quote = '\0';
   int length = 0;
+  /* One budget for the blanks and the value, so an unterminated value is not
+     read to the page end once per tag. */
+  int left = HTS_ENDTOKEN_MAX;
 
   /* HTS_SPACES would eat the quote, so trim only whitespace here (#1915). */
-  adr += strspn(adr, HTS_REALSPACES);
+  for (; left > 0 && is_realspace(*adr); left--)
+    adr++;
   if (*adr == '"' || *adr == '\'') {
     quote = *adr++;
-    adr += strspn(adr, HTS_REALSPACES);
+    for (; left > 0 && is_realspace(*adr); left--)
+      adr++;
   }
   *start = adr;
-  while(*adr != 0 && *adr != quote && (quote != '\0' || !is_space(*adr))) {
+  while (length < left && *adr != 0 && *adr != quote &&
+         (quote != '\0' || !is_space(*adr))) {
     length++;
     adr++;
   }
@@ -680,13 +686,11 @@ HTS_INLINE int __rech_tageqbegdigits(const char *adr, const char *s) {
   return 0;
 }
 
-// teste si le tag contenu dans from est égal à "tag"
-HTS_INLINE int check_tag(const char *from, const char *tag) {
-  const char *a = from + 1;
+HTS_INLINE int check_tag_name(const char *name, const char *tag) {
+  const char *a = name;
   size_t i = 0;
   char s[256];
 
-  a += strspn(a, HTS_SPACES);
   for (; (hts_isalnum((unsigned char) *a) || (*a == '/')) && i + 1 < sizeof(s);
        i++, a++) {
     s[i] = *a;

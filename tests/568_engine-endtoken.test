@@ -32,8 +32,16 @@ tok 0 '' ''
 tok 11 'stylesheet>' 'stylesheet>'
 tok 10 'stylesheet' 'stylesheet href=x>'
 tok 10 'stylesheet' 'stylesheet" href=x>'
-# A quote left open runs to the end of the document.
+# A quote left open runs to the end of the document, up to the read cap.
 tok 21 'stylesheet href=x.css' '"stylesheet href=x.css'
+# The cap is 4096 bytes read, blanks around the opening quote included, so an
+# endless value is not read to the page end once per tag.
+A4095=$(printf 'a%.0s' $(seq 4095))
+tok 4095 "$A4095" "$A4095 x"
+tok 4096 "${A4095}a" "${A4095}a x"
+tok 4096 "${A4095}a" "${A4095}aa"
+tok 4096 "${A4095}a" "\"${A4095}aa"
+tok 4076 "${A4095:0:4076}" "          \"          ${A4095}"
 tok 10 'stylesheet' '"stylesheet"'
 # What the <meta http-equiv="..."> caller reads. The caller matches a prefix and
 # drops the length, so a padded pragma must still arrive trimmed.
