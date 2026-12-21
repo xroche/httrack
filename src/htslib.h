@@ -873,6 +873,9 @@ void hts_secret_fprintf(httrackp *opt, FILE *fp,
    malloct, or NULL when out of memory. */
 HTS_OWNED char *secret_masked_copy(httrackp *opt, hts_span s);
 
+/* Test-only: the work the masking of s with the secrets of opt costs. */
+size_t secret_mask_steps(httrackp *opt, hts_span s);
+
 /* vfprintf() to fp, with each secret of opt as ***. */
 void secret_vfprintf(httrackp *opt, FILE *fp,
                      HTS_FORMAT_STRING const char *format, va_list args)

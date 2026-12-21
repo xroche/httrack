@@ -2407,6 +2407,45 @@ static int st_secretslices(httrackp *opt, int argc, char **argv) {
   return err;
 }
 
+/* The work of masking a line must grow linearly with it, even when every
+   secret matches at every other byte and only the word start decides. */
+static int secrets_cost(void) {
+  httrackp *const o = hts_create_opt();
+  char line[2048];
+  size_t steps[2], k;
+  int i, err = 0;
+
+  if (o == NULL) {
+    fprintf(stderr, "secrets: out of memory\n");
+    return 1;
+  }
+  for (i = 0; i < 32; i++) {
+    char url[256];
+    int j;
+
+    strcpybuff(url, "http://u:x");
+    for (j = 0; j < i; j++)
+      strcatbuff(url, "@:x");
+    strcatbuff(url, "@h/");
+    hts_secret_add_login(o, url);
+  }
+  for (k = 0; k < 2; k++) {
+    const int reps = k == 0 ? 300 : 600;
+
+    strcpybuff(line, "a/b?");
+    for (i = 0; i < reps; i++)
+      strcatbuff(line, ":x@");
+    steps[k] = secret_mask_steps(o, hts_span_of(line));
+  }
+  if (steps[0] == 0 || steps[1] >= 3 * steps[0]) {
+    fprintf(stderr, "secrets: masking cost %lu then %lu steps\n",
+            (unsigned long) steps[0], (unsigned long) steps[1]);
+    err = 1;
+  }
+  hts_free_opt(o);
+  return err;
+}
+
 static int st_secrets(httrackp *opt, int argc, char **argv) {
   httrackp *const o = hts_create_opt();
   FILE *const fp = tmpfile();
@@ -2527,6 +2566,7 @@ static int st_secrets(httrackp *opt, int argc, char **argv) {
   fclose(fp);
   hts_free_opt(o);
   err |= secrets_full();
+  err |= secrets_cost();
   return st_verdict("secrets self-test", err);
 }
 
