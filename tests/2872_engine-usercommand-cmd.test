@@ -1,0 +1,143 @@
+#!/bin/bash
+#
+# shellcheck disable=SC2016 # the templates are for the engine to expand, not us
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# On Windows -V runs through "cmd /c", with the save name written into the line.
+# -#test=usercmdcmd shows that line on any platform.
+
+usercmdcmd() { # usercmdcmd TEMPLATE FILENAME
+    local out rc=0
+    out=$(httrack -O /dev/null -#test=usercmdcmd "$1" "$2") || rc=$?
+    test "$rc" -eq 0 || fail "usercmdcmd '$1' '$2': exited $rc"
+    out=${out//$'\r'/}
+    VERDICT=${out%%$'\n'*}
+    LINE=
+    case $out in *$'\n'"LINE "*) LINE=${out#*$'\n'LINE } ;; esac
+}
+
+# The command separators and redirections cmd.exe would act on, read by the
+# rules of "cmd /?": strip the first and last quote, then only " toggles
+# quoting, and outside quotes ^ makes the next character literal.
+cmd_operators() { # cmd_operators LINE
+    local s=$1 c i out='' quoted=0 caret=0
+    test "${s:0:1}" = '"' || fail "line does not start with a quote: $s"
+    s=${s:1}
+    s="${s%\"*}${s##*\"}"
+    for ((i = 0; i < ${#s}; i++)); do
+        c=${s:i:1}
+        if ((caret)); then
+            caret=0
+        elif test "$c" = '"'; then
+            quoted=$((!quoted))
+        elif ((!quoted)); then
+            case $c in
+            '^') caret=1 ;;
+            '&' | '|' | '<' | '>' | '(' | ')' | '%' | '!') out+=$c ;;
+            esac
+        fi
+    done
+    printf '%s\n' "$out"
+}
+
+expect() { # expect TEMPLATE FILENAME LINE OPERATORS
+    usercmdcmd "$1" "$2"
+    test "$VERDICT" = OK || fail "'$1' '$2': expected OK, got: $VERDICT"
+    test "$LINE" = "$3" || fail "'$1' '$2': line is [$LINE], not [$3]"
+    test "$(cmd_operators "$LINE")" = "$4" ||
+        fail "'$1' '$2': cmd.exe acts on [$(cmd_operators "$LINE")] in [$LINE]"
+}
+
+refused() { # refused TEMPLATE FILENAME WORD
+    usercmdcmd "$1" "$2"
+    case $VERDICT in
+    "REFUSED "*"$3"*) ;;
+    *) fail "'$1' '$2': expected a refusal naming $3, got: $VERDICT" ;;
+    esac
+}
+
+name='C:/m/h/a&calc&(x)|y.html'
+
+# Each template shape, with the name's & | ( ) left for cmd.exe to see.
+expect 'type $0' "$name" "\"type \"$name\"\"" ''
+expect 'type "$0"' "$name" "\"type \"$name\"\"" ''
+# the usual quoted program path, written for cmd /c stripping its outer quotes
+expect '""C:\Program Files\T\t.exe" "$0""' "$name" \
+    "\"\"C:\\Program Files\\T\\t.exe\" \"$name\"\"" ''
+expect '"C:\Program Files\T\t.exe" $0' "$name" \
+    "\"C:\\Program Files\\T\\t.exe \"$name\"\"" ''
+expect '"type $0"' "$name" "\"type \"$name\"\"" ''
+expect '  "type" $0' "$name" "\"  type \"$name\"\"" ''
+# a backslash does not escape a quote, and an apostrophe opens nothing
+expect 'cd /d "D:\w d\" && t.exe $0' "$name" \
+    "\"cd /d \"D:\\w d\\\" && t.exe \"$name\"\"" '&&'
+expect 'echo \"$0' "$name" "\"echo \\\"$name\"" ''
+expect "C:\\O'N\\t.exe \"\$0\"" "$name" "\"C:\\O'N\\t.exe \"$name\"\"" ''
+expect "echo it's \"\$0\"" "$name" "\"echo it's \"$name\"\"" ''
+# a ^ outside quotes escapes a quote, so the next one opens
+expect 'echo ^"$0' "$name" "\"echo ^\"\"$name\"\"" ''
+expect 'echo "^"$0' "$name" "\"echo \"^\"\"$name\"\"" ''
+expect 'type $0 $0' 'a&b' '"type "a&b" "a&b""' ''
+expect 'type $0 ^' 'a&b' '"type "a&b" ^"' ''
+expect 'type "$0' 'a&b' '"type "a&b"' ''
+# the template's own % and ^ are the user's and pass through
+expect 'type $0 > %TEMP%\o' 'a' '"type "a" > %TEMP%\o"' '>%%'
+expect 'type $0 ^& x' 'a' '"type "a" ^& x"' ''
+# and with no $0 the line is left alone
+usercmdcmd 'echo "x" & y' 'a%b'
+test "$VERDICT" = OK || fail "a template without \$0 was refused: $VERDICT"
+test "$LINE" = 'echo "x" & y' || fail "a template without \$0 changed: $LINE"
+
+# cmd.exe expands %VAR% and, with delayed expansion, !VAR! between quotes, so
+# such a name is not run rather than rewritten into another file's name.
+refused 'type $0' 'a&b&%CMDCMDLINE%/x.html' '%'
+refused 'type "$0"' 'C:/100%/x.html' '%'
+refused 'type $0' 'a!CMDCMDLINE!b' '!'
+refused 'type $0' 'a"b' '"'
+refused 'type $0' $'a\001b' 'control'
+refused 'echo ^$0' 'a' '^'
+# a name with only & ^ ' ( ) still runs
+expect 'type $0' "a^b'c&d" "\"type \"a^b'c&d\"\"" ''
+
+# A native engine runs that same line through cmd.exe.
+if target_is_windows; then
+    out=$(httrack -O /dev/null -#test=usercmd 'type $0' "$name")
+    out=${out//$'\r'/}
+    case $out in
+    *"ARG 2 \"type \"$name\"\""*) ;;
+    *) fail "the Windows engine does not run the cmd.exe line: $out" ;;
+    esac
+fi
+
+# Real cmd.exe checks need the msys shell: under wsl2 its cwd is not Windows'.
+test "$(suite_backend)" = msys || exit 0
+
+hts=$(command -v httrack) || fail "no httrack on PATH"
+run_cmd() { # run_cmd TEMPLATE FILENAME
+    OUTPUT=$("$hts" -O /dev/null -#test=usercmdrun "$1" "$2" 2>&1) || true
+    OUTPUT=${OUTPUT//$'\r'/}
+}
+for t in "echo it's \"\$0\"" '"echo $0"' 'type $0' 'echo "$0"'; do
+    for n in 'a&echo INJECTED&b.html' 'a&echo INJECTED&%CMDCMDLINE%.html'; do
+        run_cmd "$t" "$n"
+        case $'\n'$OUTPUT$'\n' in
+        *$'\n'INJECTED$'\n'*) fail "cmd.exe ran a command from '$n' in '$t'" ;;
+        esac
+    done
+done
+
+# A program named without a folder is not looked up in the current directory.
+work=$(mktemp -d) || fail "mktemp failed"
+trap 'set +e; rm -rf "$work"' EXIT
+printf '@echo PLANTED\r\n' >"$work/hts2872probe.cmd"
+unset NoDefaultCurrentDirectoryInExePath
+cd "$work"
+run_cmd 'hts2872probe $0' x.html
+case $OUTPUT in *PLANTED*) fail "cmd.exe ran a program from the current directory" ;; esac
+# the control: named with its folder, it runs
+run_cmd '.\hts2872probe $0' x.html
+case $OUTPUT in *PLANTED*) ;; *) fail "the probe did not run as .\\: $OUTPUT" ;; esac
