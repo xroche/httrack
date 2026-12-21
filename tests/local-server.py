@@ -1650,7 +1650,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_raw(body, content_type)
         elif start >= len(body):
             self.send_response(416, "Requested Range Not Satisfiable")
-            self.send_header("Content-Type", content_type)
+            # A real server labels its 416 error page text/html.
+            self.send_header("Content-Type", "text/html")
             self.send_header("Content-Range", "bytes */%d" % len(body))
             self.send_header("Content-Length", "0")
             self.end_headers()

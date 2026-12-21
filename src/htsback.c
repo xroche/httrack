@@ -4222,9 +4222,7 @@ static hts_boolean back_reply_parsed(httrackp *opt, const lien_back *b,
   char saved[HTS_MIMETYPE_SIZE];
 
   if (with_reply && (is_hypertext_mime(opt, b->r.contenttype, b->url_fil) ||
-                     may_be_hypertext_mime(opt, b->r.contenttype, b->url_fil) ||
-                     is_hypertext_mime(opt, b->r.contenttype, b->url_sav) ||
-                     may_be_hypertext_mime(opt, b->r.contenttype, b->url_sav)))
+                     may_be_hypertext_mime(opt, b->r.contenttype, b->url_fil)))
     return HTS_TRUE;
   saved[0] = '\0';
   if (!get_httptype_sized(opt, saved, sizeof(saved), b->url_sav, 1))
@@ -5575,8 +5573,8 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
                     adr_nologin(opt, back[i].url_adr), back[i].url_fil,
                     (LLint) sz, back[i].r.crange_start, back[i].r.crange_end,
                     back[i].r.crange);
-      /* keep a saved page or another URL's file: the refetch may fail (#581) */
-      if (!rewritten && !foreign) {
+      /* keep a saved page: the refetch sends no Range and may fail (#581) */
+      if (!rewritten) {
         (void) !url_savename_refname_remove(opt, back[i].url_adr,
                                             back[i].url_fil);
         UNLINK(back[i].url_sav);
