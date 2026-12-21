@@ -408,10 +408,10 @@ static int st_linediff(httrackp *opt, int argc, char **argv) {
 }
 
 #ifndef _WIN32
-/* Write text into dir/name, with a hard link dir/name.old keeping its inode. */
-static hts_boolean st_foreign_file(const char *dir, const char *name,
-                                   const char *text, char *path, size_t size) {
-  char old[HTS_URLMAXSIZE * 2];
+/* Write text into dir/name, hard-linked as name.old to keep the inode. */
+static hts_boolean st_linked_file(const char *dir, const char *name,
+                                  const char *text, char *path, size_t size) {
+  char old[HTS_URLMAXSIZE * 2 + 8];
   FILE *fp;
 
   snprintf(path, size, "%s/%s", dir, name);
@@ -434,61 +434,73 @@ static hts_boolean st_holds(const char *path, const char *text) {
   return n == strlen(text) && memcmp(data, text, n) == 0;
 }
 
-/* Files another user owns, faked by naming another owner: a file is replaced
-   by ours, left intact when it cannot be, and a device is used as is. */
-static int st_fopen_foreign(const char *dir) {
-  const uid_t other = geteuid() + 1;
+enum st_fate { ST_REPLACED, ST_REUSED, ST_REFUSED };
+
+/* Open dir/name, holding "old" at mode perm, as if owner were us. Refused
+   cases run with dir read-only. */
+static int st_fopen_case(const char *dir, const char *name, mode_t perm,
+                         uid_t owner, enum st_fate want) {
   char path[HTS_URLMAXSIZE * 2];
-  char sub[HTS_URLMAXSIZE * 2];
   struct stat st, before;
-  int failures = 0;
+  hts_boolean ok;
   FILE *fp;
 
-  if (!st_foreign_file(dir, "theirs", "old", path, sizeof(path)) ||
-      stat(path, &before) != 0) {
+  if (!st_linked_file(dir, name, "old", path, sizeof(path)) ||
+      chmod(path, perm) != 0 || stat(path, &before) != 0 ||
+      (want == ST_REFUSED && chmod(dir, 0500) != 0)) {
     printf("fopen-private: cannot write %s\n", path);
     return 1;
   }
-  fp = hts_fopen_private_as(path, "wb", HTS_FALSE, other);
-  if (fp == NULL || fstat(fileno(fp), &st) != 0 || st.st_ino == before.st_ino ||
-      (st.st_mode & 0777) != 0600) {
-    printf("fopen-private: another user's file was not replaced\n");
-    failures++;
+  errno = 0;
+  fp = hts_fopen_private_as(path, "wb", HTS_FALSE, owner);
+  if (want == ST_REFUSED) {
+    ok = fp == NULL && errno == EACCES && st_holds(path, "old");
+    (void) chmod(dir, 0700);
+  } else {
+    ok = fp != NULL && fstat(fileno(fp), &st) == 0 && st.st_size == 0 &&
+         (st.st_mode & 0777) == 0600 &&
+         (st.st_ino == before.st_ino) == (want == ST_REUSED);
+    strcatbuff(path, ".old");
+    ok = ok && (want == ST_REUSED || st_holds(path, "old"));
   }
   if (fp != NULL)
     fclose(fp);
-  strcatbuff(path, ".old");
-  if (!st_holds(path, "old")) {
-    printf("fopen-private: another user's file was written\n");
-    failures++;
-  }
+  if (!ok)
+    printf("fopen-private: %s was not %s\n", name,
+           want == ST_REPLACED ? "replaced"
+           : want == ST_REUSED ? "reused"
+                               : "refused");
+  return ok ? 0 : 1;
+}
 
-  /* root may unlink in a read-only folder */
+/* Another user is faked by naming another owner. */
+static int st_fopen_foreign(const char *dir) {
+  const uid_t me = geteuid();
+  char sub[HTS_URLMAXSIZE * 2];
+  struct stat before, st;
+  int failures = 0;
+  FILE *fp;
+
+  failures += st_fopen_case(dir, "mine", 0600, me, ST_REUSED);
+  /* an earlier open of a readable file would see the secret */
+  failures += st_fopen_case(dir, "loose", 0644, me, ST_REPLACED);
+  failures += st_fopen_case(dir, "theirs", 0600, me + 1, ST_REPLACED);
+
+  /* root may unlink in a read-only folder, and write a read-only file */
   snprintf(sub, sizeof(sub), "%s/locked", dir);
   (void) mkdir(sub, 0700);
-  if (geteuid() == 0) {
+  if (me == 0) {
     printf("fopen-private: locked-folder case skipped as root\n");
-  } else if (!st_foreign_file(sub, "theirs", "old", path, sizeof(path)) ||
-             chmod(sub, 0500) != 0) {
-    printf("fopen-private: cannot write %s\n", path);
-    failures++;
   } else {
-    errno = 0;
-    fp = hts_fopen_private_as(path, "wb", HTS_FALSE, other);
-    if (fp != NULL || errno != EPERM || !st_holds(path, "old")) {
-      printf("fopen-private: another user's file was not refused\n");
-      failures++;
-    }
-    if (fp != NULL)
-      fclose(fp);
+    failures += st_fopen_case(sub, "theirs", 0600, me + 1, ST_REFUSED);
+    failures += st_fopen_case(dir, "readonly", 0400, me, ST_REPLACED);
   }
-  (void) chmod(sub, 0700);
 
-  /* as root, a wrong chmod would break the machine's /dev/null */
-  if (geteuid() == 0 || stat("/dev/null", &before) != 0) {
+  /* a device that is not a terminal is a sink, whoever owns it */
+  if (stat("/dev/null", &before) != 0) {
     printf("fopen-private: device case skipped\n");
   } else {
-    fp = hts_fopen_private_as("/dev/null", "wb", HTS_FALSE, other);
+    fp = hts_fopen_private_as("/dev/null", "wb", HTS_FALSE, me + 1);
     if (fp == NULL || stat("/dev/null", &st) != 0 ||
         st.st_mode != before.st_mode) {
       printf("fopen-private: /dev/null was refused or changed\n");

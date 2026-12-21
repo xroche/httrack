@@ -44,25 +44,30 @@ Please visit our Website: http://www.httrack.com
 #endif
 
 #ifndef _WIN32
-/* Open name, which exists, if a secret written into it stays with owner: a
-   device, or a file owner owns. -1 otherwise, the file left untouched. */
+/* May a secret go into fd as it is? Only into a device that is not another
+   user's terminal, or a file of owner that nobody else may open. */
+static hts_boolean private_as_is(int fd, const struct stat *st, uid_t owner) {
+  if (S_ISCHR(st->st_mode) || S_ISBLK(st->st_mode))
+    return !isatty(fd) || st->st_uid == 0 || st->st_uid == owner;
+  return S_ISREG(st->st_mode) && st->st_uid == owner &&
+         (st->st_mode & 077) == 0;
+}
+
+/* Open name, which exists, emptied, if private_as_is(); -1 otherwise. */
 static int open_existing(const char *name, uid_t owner) {
   struct stat st;
-  const int fd = open(name, O_WRONLY);
+  /* O_NONBLOCK: a FIFO with no reader would block forever */
+  const int fd = open(name, O_WRONLY | O_NONBLOCK);
+  int fl;
 
   if (fd == -1)
     return -1;
-  if (fstat(fd, &st) != 0 || (!S_ISCHR(st.st_mode) && st.st_uid != owner)) {
+  if (fstat(fd, &st) != 0 || !private_as_is(fd, &st, owner) ||
+      (fl = fcntl(fd, F_GETFL)) == -1 ||
+      fcntl(fd, F_SETFL, fl & ~O_NONBLOCK) == -1 ||
+      (S_ISREG(st.st_mode) && ftruncate(fd, 0) != 0)) {
     close(fd);
-    errno = EPERM;
     return -1;
-  }
-  if (!S_ISCHR(st.st_mode)) {
-    (void) fchmod(fd, HTS_PROTECT_FILE); /* a FAT mount refuses it */
-    if (S_ISREG(st.st_mode) && ftruncate(fd, 0) != 0) {
-      close(fd);
-      return -1;
-    }
   }
   return fd;
 }
@@ -75,17 +80,13 @@ FILE *hts_fopen_private_as(const char *name, const char *mode, hts_boolean excl,
   int fd;
   FILE *fp;
 
-  /* O_EXCL makes a file of ours, so only an existing one needs checking */
+  /* O_EXCL makes a file only we can open, so only an existing one is checked */
   fd = open(path, flags, HTS_PROTECT_FILE);
   if (fd == -1 && errno == EEXIST && !excl) {
     fd = open_existing(path, owner);
-    /* another user's file: put one of ours in its place, if we may */
-    if (fd == -1 && errno == EPERM) {
-      if (unlink(path) == 0)
-        fd = open(path, flags, HTS_PROTECT_FILE);
-      else
-        errno = EPERM;
-    }
+    /* an earlier open of it, or its owner, could read the secret */
+    if (fd == -1)
+      fd = unlink(path) == 0 ? open(path, flags, HTS_PROTECT_FILE) : -1;
   }
   if (fd == -1)
     return NULL;
