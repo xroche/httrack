@@ -3649,6 +3649,30 @@ void hts_owned_withdraw(httrackp *opt, const char *save) {
   owned_update(opt, save, 0, HTS_OWNED_THIS_RUN);
 }
 
+/* Is key one of the engine's own files, which a link's save name can reach in
+   a layout without the host folder? Over-refusing a page's hts-* file costs
+   only its inlining. */
+static hts_boolean owned_engine_file(httrackp *opt, const String *key) {
+  String other = STRING_EMPTY;
+  const char *rest = StringBuff(*key);
+  hts_boolean engine = HTS_FALSE;
+
+  if (strnotempty(StringBuff(opt->cookies_file))) {
+    owned_key(StringBuff(opt->cookies_file), &other);
+    engine = hts_streq_ci(StringBuff(other), rest);
+  }
+  owned_key(StringBuff(opt->path_log), &other);
+  if (!engine && hts_skip_prefix_ci(&rest, StringBuff(other)) &&
+      (StringLength(other) == 0 || *rest == '/')) {
+    if (*rest == '/')
+      rest++;
+    engine =
+        hts_starts_with_ci(rest, "hts-") || hts_streq_ci(rest, "cookies.txt");
+  }
+  StringFree(other);
+  return engine;
+}
+
 hts_boolean hts_owned_file(httrackp *opt, const char *save) {
   String key = STRING_EMPTY;
   hts_boolean owned;
@@ -3657,7 +3681,9 @@ hts_boolean hts_owned_file(httrackp *opt, const char *save) {
     return HTS_FALSE;
   owned_key(save, &key);
   hts_mutexlock(&owned_mutex);
-  if (opt->owned_files != NULL)
+  if (owned_engine_file(opt, &key))
+    owned = HTS_FALSE;
+  else if (opt->owned_files != NULL)
     owned = coucal_exists((coucal) opt->owned_files, StringBuff(key))
                 ? HTS_TRUE
                 : HTS_FALSE;
