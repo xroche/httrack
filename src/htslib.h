@@ -219,8 +219,8 @@ size_t inplace_escape_uri_utf(char *const dest, const size_t size);
 char *escape_check_url_addr(const char *const src, hts_buf dest);
 
 /** Build one opaque MIME/MHTML content-id token in @p dest from @p adr and
-    @p fil: escape_in_url() escaping with '-' for '%', so two URLs never share
-    a token. */
+    @p fil, leaving out any login in @p adr: escape_in_url() escaping with '-'
+    for '%', so two URLs never share a token. */
 size_t make_content_id(const char *const adr, const char *const fil,
                        hts_buf dest);
 
