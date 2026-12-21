@@ -103,9 +103,31 @@ def check_sandboxed(path, marker):
 
 def check_unsandboxed(path, marker, when):
     hdrs, body = fetch(path)
-    check("Content-Security-Policy" not in hdrs,
+    check("sandbox" not in hdrs.get("Content-Security-Policy", ""),
           "%s is not sandboxed %s" % (path, when))
     check(marker in body, "%s served its content %s" % (path, when))
+
+
+def framing(got):
+    """The X-Frame-Options and frame-ancestors values, None when absent."""
+    head = got.split(b"\r\n\r\n")[0].decode("latin-1")
+    xfo = re.search(r"\r\nX-Frame-Options: ([^\r]*)", head)
+    fa = re.search(r"\r\nContent-Security-Policy: frame-ancestors ([^\r]*)", head)
+    return (xfo.group(1) if xfo else None, fa.group(1) if fa else None)
+
+
+# A panel page another site can frame lends it the user's clicks.
+def check_framing(what, got, want):
+    check(framing(got) == want, "%s framing is %r (got %r, %r)"
+          % (what, want, got.split(b"\r\n")[0], framing(got)))
+
+
+deny = ("DENY", "'none'")
+for path in ("/server/index.html", "/server/step3.html", "/server/step4.html",
+             "/server/style.css", "/index.html", "/no/such/page"):
+    check_framing(path, get(path), deny)
+# ping.js falls back to loading /ping in a frame of the panel.
+check_framing("/ping", get("/ping?w=1"), ("SAMEORIGIN", "'self'"))
 
 
 # Before any project is set: index.html renders the sid a sandbox would hide.
@@ -130,6 +152,7 @@ for origin in ("null", "http://crawled.example"):
     check(got.startswith(b"HTTP/1.0 403 "), "Origin: %s is refused (got %r)"
           % (origin, got.split(b"\r\n")[0]))
     check(body_is_complete(got), "the refusal delivers the body it announces")
+    check_framing("refusal for Origin: %s" % origin, got, deny)
 check(get("/website/page.html").startswith(b"HTTP/1.0 404 "),
       "the refused save bound no mirror")
 
@@ -139,8 +162,10 @@ check(not post("/server/step4.html", body).startswith(b"HTTP/1.0 403 "),
 check(get("/website/page.html").startswith(b"HTTP/1.0 200 "),
       "the accepted save bound the mirror")
 # The panel's own forms carry a matching Origin, so refusing every one is wrong.
-check(not post("/server/step4.html", body, url).startswith(b"HTTP/1.0 403 "),
+got = post("/server/step4.html", body, url)
+check(not got.startswith(b"HTTP/1.0 403 "),
       "a POST from the panel's own origin is accepted")
+check_framing("reply to the panel's POST", got, deny)
 
 check_sandboxed("/website/page.html", b"MIRROR-HTML-OK")
 check_sandboxed("/website/site.example/deep.html", b"MIRROR-SUB-OK")
@@ -150,6 +175,9 @@ check_sandboxed("/website/data.bin", b"MIRROR-BLOB-OK")
 # Repeat with a project bound, so a gate keyed on server state is caught.
 check_unsandboxed("/server/ping.js", b"function", "after the save")
 check_unsandboxed("/server/finished.html", b"/website/index.html", "after the save")
+check_framing("/server/finished.html", get("/server/finished.html"), deny)
+# A mirrored frameset frames its own pages.
+check_framing("/website/page.html", get("/website/page.html"), (None, None))
 
 # urllib joins folded headers and hides framing, so read the raw block once.
 head = get("/website/page.html").split(b"\r\n\r\n")[0]
