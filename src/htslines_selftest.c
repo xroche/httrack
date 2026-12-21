@@ -407,6 +407,100 @@ static int st_linediff(httrackp *opt, int argc, char **argv) {
   return k.failures == 0 ? 0 : 1;
 }
 
+#ifndef _WIN32
+/* Write text into dir/name, with a hard link dir/name.old keeping its inode. */
+static hts_boolean st_foreign_file(const char *dir, const char *name,
+                                   const char *text, char *path, size_t size) {
+  char old[HTS_URLMAXSIZE * 2];
+  FILE *fp;
+
+  snprintf(path, size, "%s/%s", dir, name);
+  snprintf(old, sizeof(old), "%s.old", path);
+  (void) unlink(path);
+  (void) unlink(old);
+  fp = FOPEN(path, "wb");
+  return fp != NULL && fputs(text, fp) != EOF && fclose(fp) == 0 &&
+         link(path, old) == 0;
+}
+
+/* Does path hold exactly text? */
+static hts_boolean st_holds(const char *path, const char *text) {
+  char data[64];
+  FILE *const fp = FOPEN(path, "rb");
+  const size_t n = fp != NULL ? fread(data, 1, sizeof(data), fp) : 0;
+
+  if (fp != NULL)
+    fclose(fp);
+  return n == strlen(text) && memcmp(data, text, n) == 0;
+}
+
+/* Files another user owns, faked by naming another owner: a file is replaced
+   by ours, left intact when it cannot be, and a device is used as is. */
+static int st_fopen_foreign(const char *dir) {
+  const uid_t other = geteuid() + 1;
+  char path[HTS_URLMAXSIZE * 2];
+  char sub[HTS_URLMAXSIZE * 2];
+  struct stat st, before;
+  int failures = 0;
+  FILE *fp;
+
+  if (!st_foreign_file(dir, "theirs", "old", path, sizeof(path)) ||
+      stat(path, &before) != 0) {
+    printf("fopen-private: cannot write %s\n", path);
+    return 1;
+  }
+  fp = hts_fopen_private_as(path, "wb", HTS_FALSE, other);
+  if (fp == NULL || fstat(fileno(fp), &st) != 0 || st.st_ino == before.st_ino ||
+      (st.st_mode & 0777) != 0600) {
+    printf("fopen-private: another user's file was not replaced\n");
+    failures++;
+  }
+  if (fp != NULL)
+    fclose(fp);
+  strcatbuff(path, ".old");
+  if (!st_holds(path, "old")) {
+    printf("fopen-private: another user's file was written\n");
+    failures++;
+  }
+
+  /* root may unlink in a read-only folder */
+  snprintf(sub, sizeof(sub), "%s/locked", dir);
+  (void) mkdir(sub, 0700);
+  if (geteuid() == 0) {
+    printf("fopen-private: locked-folder case skipped as root\n");
+  } else if (!st_foreign_file(sub, "theirs", "old", path, sizeof(path)) ||
+             chmod(sub, 0500) != 0) {
+    printf("fopen-private: cannot write %s\n", path);
+    failures++;
+  } else {
+    errno = 0;
+    fp = hts_fopen_private_as(path, "wb", HTS_FALSE, other);
+    if (fp != NULL || errno != EPERM || !st_holds(path, "old")) {
+      printf("fopen-private: another user's file was not refused\n");
+      failures++;
+    }
+    if (fp != NULL)
+      fclose(fp);
+  }
+  (void) chmod(sub, 0700);
+
+  /* as root, a wrong chmod would break the machine's /dev/null */
+  if (geteuid() == 0 || stat("/dev/null", &before) != 0) {
+    printf("fopen-private: device case skipped\n");
+  } else {
+    fp = hts_fopen_private_as("/dev/null", "wb", HTS_FALSE, other);
+    if (fp == NULL || stat("/dev/null", &st) != 0 ||
+        st.st_mode != before.st_mode) {
+      printf("fopen-private: /dev/null was refused or changed\n");
+      failures++;
+    }
+    if (fp != NULL)
+      fclose(fp);
+  }
+  return failures;
+}
+#endif
+
 /* hts_fopen_private() under umask 022: fstat() right after the open, before any
    write, so a file made private only once written fails too. Arg: a directory.
  */
@@ -505,30 +599,7 @@ static int st_fopen_private(httrackp *opt, int argc, char **argv) {
       (void) unlink(path);
       (void) unlink(lnk);
     }
-    /* /dev/null is writable but not ours. Skip where fchmod, tried with its
-       own mode, succeeds: as root it would change the device. */
-    {
-      struct stat st;
-      const int nfd = open("/dev/null", O_WRONLY);
-      const hts_boolean foreign = nfd != -1 && fstat(nfd, &st) == 0 &&
-                                  st.st_uid != geteuid() &&
-                                  fchmod(nfd, st.st_mode & 07777) != 0;
-
-      if (nfd != -1)
-        close(nfd);
-      if (foreign) {
-        errno = 0;
-        fp = hts_fopen_private("/dev/null", "wb");
-        if (fp != NULL || errno != EPERM) {
-          printf("fopen-private: another user's file was not refused\n");
-          failures++;
-          if (fp != NULL)
-            fclose(fp);
-        }
-      } else {
-        printf("fopen-private: foreign-file case skipped\n");
-      }
-    }
+    failures += st_fopen_foreign(argv[0]);
     (void) umask(old);
   }
 #endif

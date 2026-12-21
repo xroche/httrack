@@ -44,48 +44,75 @@ Please visit our Website: http://www.httrack.com
 #endif
 
 #ifndef _WIN32
-/* Is fd ours? A FAT mount refuses fchmod even on our own files. */
-static hts_boolean fd_is_ours(int fd) {
+/* Open name, which exists, if a secret written into it stays with owner: a
+   device, or a file owner owns. -1 otherwise, the file left untouched. */
+static int open_existing(const char *name, uid_t owner) {
   struct stat st;
+  const int fd = open(name, O_WRONLY);
 
-  return fstat(fd, &st) == 0 && st.st_uid == geteuid();
+  if (fd == -1)
+    return -1;
+  if (fstat(fd, &st) != 0 || (!S_ISCHR(st.st_mode) && st.st_uid != owner)) {
+    close(fd);
+    errno = EPERM;
+    return -1;
+  }
+  if (!S_ISCHR(st.st_mode)) {
+    (void) fchmod(fd, HTS_PROTECT_FILE); /* a FAT mount refuses it */
+    if (S_ISREG(st.st_mode) && ftruncate(fd, 0) != 0) {
+      close(fd);
+      return -1;
+    }
+  }
+  return fd;
+}
+
+FILE *hts_fopen_private_as(const char *name, const char *mode, hts_boolean excl,
+                           uid_t owner) {
+  char catbuff[CATBUFF_SIZE];
+  const char *const path = fconv(catbuff, sizeof(catbuff), name);
+  const int flags = O_WRONLY | O_CREAT | O_EXCL;
+  int fd;
+  FILE *fp;
+
+  /* O_EXCL makes a file of ours, so only an existing one needs checking */
+  fd = open(path, flags, HTS_PROTECT_FILE);
+  if (fd == -1 && errno == EEXIST && !excl) {
+    fd = open_existing(path, owner);
+    /* another user's file: put one of ours in its place, if we may */
+    if (fd == -1 && errno == EPERM) {
+      if (unlink(path) == 0)
+        fd = open(path, flags, HTS_PROTECT_FILE);
+      else
+        errno = EPERM;
+    }
+  }
+  if (fd == -1)
+    return NULL;
+  fp = fdopen(fd, mode);
+  if (fp == NULL)
+    close(fd); /* fdopen failed: don't leak the descriptor */
+  return fp;
 }
 #endif
 
 /* excl: fail if name exists. */
 static FILE *fopen_private(const char *name, const char *mode,
                            hts_boolean excl) {
-  char catbuff[CATBUFF_SIZE];
-
-  /* O_TRUNC below would silently turn an append into a rewrite */
+  /* "a" would silently become a rewrite */
   if (strcmp(mode, "w") != 0 && strcmp(mode, "wb") != 0) {
     errno = EINVAL;
     return NULL;
   }
 #ifdef _WIN32
-  (void) excl;
-  return FOPEN(fconv(catbuff, sizeof(catbuff), name), mode);
-#else
   {
-    const int flags = O_WRONLY | O_CREAT | (excl ? O_EXCL : O_TRUNC);
-    int fd;
-    FILE *fp;
+    char catbuff[CATBUFF_SIZE];
 
-    fd = open(fconv(catbuff, sizeof(catbuff), name), flags, HTS_PROTECT_FILE);
-    if (fd == -1)
-      return NULL;
-    /* O_CREAT's mode skips pre-existing files, so tighten those. Refuse
-       another user's file, which stays readable to them. */
-    if (fchmod(fd, HTS_PROTECT_FILE) != 0 && !fd_is_ours(fd)) {
-      close(fd);
-      errno = EPERM;
-      return NULL;
-    }
-    fp = fdopen(fd, mode);
-    if (fp == NULL)
-      close(fd); /* fdopen failed: don't leak the descriptor */
-    return fp;
+    (void) excl;
+    return FOPEN(fconv(catbuff, sizeof(catbuff), name), mode);
   }
+#else
+  return hts_fopen_private_as(name, mode, excl, geteuid());
 #endif
 }
 

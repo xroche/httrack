@@ -44,11 +44,20 @@ Please visit our Website: http://www.httrack.com
 
 /* Open UTF-8 path name for writing ("w" or "wb" only), owner-only on Unix,
    truncating it; NULL on failure. Links are followed, as fopen() does.
-   Fails with EPERM on another user's file that cannot be made owner-only. */
+   A file another user owns is replaced by one of ours, or refused. */
 FILE *hts_fopen_private(const char *name, const char *mode);
 
 /* Like hts_fopen_private(), but fails if name exists, a link included. */
 FILE *hts_fopen_private_new(const char *name, const char *mode);
+
+#ifndef _WIN32
+#include <sys/types.h>
+
+/* hts_fopen_private() or, with excl, _new(), as if owner were the effective
+   user. Self-tests use it to fake another user's file. */
+HTS_CHECK_RESULT FILE *hts_fopen_private_as(const char *name, const char *mode,
+                                            hts_boolean excl, uid_t owner);
+#endif
 
 /* Flags for the readers below, which always drop CR. */
 #define HTS_LINE_DROP_TAB 1 /* TAB */
