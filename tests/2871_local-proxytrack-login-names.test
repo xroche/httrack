@@ -1,0 +1,173 @@
+#!/bin/bash
+#
+# A crawl of http://user:pass@host/ leaves the login in the name of every cache
+# entry. ProxyTrack must file each entry under the URL a client requests, so
+# that its listings, its catalog and the archives it converts hold no login.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+# shellcheck source=tests/arclib.sh
+. "${0%"${0##*/}"}./arclib.sh"
+
+python=$(find_python) || skip "python3 missing"
+
+dir=$(mktemp -d)
+ptpid=
+cleanup() {
+    stop_server "$ptpid"
+    rm -rf "$dir"
+}
+cleanup_push cleanup
+
+# as long as an index name gets (748): the key buffer has to hold all of it
+longname=http://u:s3cret-long@long.example/
+longpath=$(printf 'K%.0s' $(seq 1 $((4101 - ${#longname}))))
+
+# "s3cret" is part of every password, so a single grep catches any of them.
+"$python" - "$(nativepath "$dir/in.zip")" "$longname$longpath" <<'EOF'
+import sys, warnings, zipfile
+
+warnings.simplefilter("ignore")  # zipfile warns about the duplicate name
+entries = [
+    # entry name in the engine's form, X-Addr, body
+    ("http://alice:s3cret-zip@example.com/a.html", "alice:s3cret-zip@example.com", "zip-a"),
+    ("https://bob:s3cret-tls@secure.example/b.html", "https://bob:s3cret-tls@secure.example", "zip-b"),
+    # a user called "ftp" is a login all the same, not a scheme
+    ("http://ftp:s3cret-ftp@named.example/c.html", "ftp:s3cret-ftp@named.example", "zip-c"),
+    # the engine's own index serves the later of two entries with one name
+    ("http://eve:s3cret-eve@twice.example/d.html", "eve:s3cret-eve@twice.example", "first-d"),
+    ("http://eve:s3cret-eve@twice.example/d.html", "eve:s3cret-eve@twice.example", "later-d"),
+    (sys.argv[2], "u:s3cret-long@long.example", "zip-e"),
+    # control: an '@' after the host belongs to the path
+    ("http://plain.example/f@g.html", "plain.example", "zip-f"),
+]
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    for name, addr, body in entries:
+        zi = zipfile.ZipInfo(name)
+        zi.extra = (
+            "HTTP/1.1 200 OK\r\nX-In-Cache: 1\r\nX-StatusCode: 200\r\n"
+            "X-StatusMessage: OK\r\nX-Size: %d\r\nContent-Type: text/html\r\n"
+            "X-Addr: %s\r\nX-Fil: /\r\n" % (len(body), addr)
+        ).encode("ascii")
+        z.writestr(zi, body.encode("ascii"))
+EOF
+
+# What an earlier proxytrack made of such a cache, and a record from elsewhere
+# with its '@' in the query, where the host stops at the '?'.
+printf 'HTTP/1.0 200 OK\r\nContent-Type: text/html\r\nX-Addr: carol:s3cret-arc@arc.example\r\nContent-Length: 5\r\n\r\n' >"$dir/hdr"
+printf 'arc-h' >"$dir/body"
+printf 'HTTP/1.0 200 OK\r\nContent-Type: text/html\r\nContent-Length: 5\r\n\r\n' >"$dir/hdr-query"
+printf 'arc-q' >"$dir/body-query"
+{
+    arc_filedesc
+    arc_record http://carol:s3cret-arc@arc.example/h.html text/html 200 "$dir/hdr" "$dir/body"
+    # the next record starts after a newline that ends this one's data
+    printf '\n'
+    arc_record 'http://query.example?x@other.example/q.html' text/html 200 "$dir/hdr-query" "$dir/body-query"
+} >"$dir/in.arc"
+
+# The old .ndx index: two header fields, each after its length, then for every
+# entry its address, its path, its offset and a line that is not read.
+{
+    printf '9\nCACHE-1.4'
+    printf '29\nWed, 01 Jan 2025 00:00:00 GMT'
+    printf '\n-\n'
+    printf 'dave:s3cret-ndx@old.example\n/i.html\n10\n-\n'
+} >"$dir/in.ndx"
+: >"$dir/in.dat"
+
+for src in in.zip in.arc in.ndx; do
+    grep -qa 's3cret' "$dir/$src" || fail "fixture $src holds no login, so it proves nothing"
+done
+
+# --convert writes out the index names and the headers it passes through.
+for src in in.zip in.arc in.ndx; do
+    for out in arc zip; do
+        proxytrack --convert "$dir/$src.$out" "$dir/$src" >"$dir/log" 2>&1 ||
+            fail "proxytrack died converting $src to .$out: $(<"$dir/log")"
+        test -s "$dir/$src.$out" || fail "$src converted to an empty .$out"
+        if grep -qa 's3cret' "$dir/$src.$out" || grep -q 's3cret' "$dir/log"; then
+            fail "$src converted to .$out still gives a login"
+        fi
+    done
+done
+for url in http://example.com/a.html https://secure.example/b.html \
+    http://named.example/c.html http://twice.example/d.html \
+    http://plain.example/f@g.html; do
+    grep -qaF "$url " "$dir/in.zip.arc" ||
+        fail "no record for ${url:0:40} out of in.zip"
+done
+# an .arc leaves out a name too long for a record line, and a .zip keeps it
+grep -qaF "long.example/$longpath" "$dir/in.zip.zip" ||
+    fail "no entry for http://long.example/KKK... out of in.zip"
+grep -qaF 'http://arc.example/h.html ' "$dir/in.arc.arc" ||
+    fail "no record for http://arc.example/h.html out of in.arc"
+grep -qaF 'http://query.example?x@other.example/q.html ' "$dir/in.arc.arc" ||
+    fail "an '@' in the query was taken for the end of a login"
+grep -qaF 'http://old.example/i.html ' "$dir/in.ndx.arc" ||
+    fail "no record for http://old.example/i.html out of in.ndx"
+# X-Addr is still written, with the login gone.
+for addr in example.com https://secure.example named.example; do
+    grep -qaxF "X-Addr: $addr"$'\r' "$dir/in.zip.arc" ||
+        fail "X-Addr: $addr was not passed through out of in.zip"
+done
+grep -qaxF 'X-Addr: arc.example'$'\r' "$dir/in.arc.arc" ||
+    fail "X-Addr: arc.example was not passed through out of in.arc"
+grep -qaF 'later-d' "$dir/in.zip.arc" || fail "the later entry of a name stored twice was lost"
+if grep -qaF 'first-d' "$dir/in.zip.arc"; then
+    fail "the first entry of a name stored twice replaced the later one"
+fi
+
+# The client's side: both listings, the catalog, and every page at its URL.
+launch_proxytrack() {
+    proxytrack "127.0.0.1:$proxyport" "127.0.0.1:$icpport" \
+        "$dir/in.zip" "$dir/in.arc" "$dir/in.ndx" >"$ptlog" 2>&1 &
+    ptpid=$!
+}
+start_proxytrack "$dir/pt" launch_proxytrack
+
+"$python" - "$proxyport" <<'EOF' || fail_dump "proxytrack served a login, or lost a page" "$ptlog"
+import http.client, sys
+
+
+def ask(method, url, **headers):
+    c = http.client.HTTPConnection("127.0.0.1", int(sys.argv[1]), timeout=30)
+    c.request(method, url, headers=headers)
+    r = c.getresponse()
+    reply = r.status, r.read().decode("latin-1")
+    c.close()
+    return reply
+
+
+ok = True
+for folder in ("", "example.com/", "arc.example/", "old.example/"):
+    status, listing = ask("PROPFIND", "http://example.com/webdav/" + folder, Depth="1")
+    if status != 207 or "s3cret" in listing:
+        print("PROPFIND /webdav/%s: %d %s" % (folder, status, listing), file=sys.stderr)
+        ok = False
+    if folder == "":
+        for host in ("example.com", "named.example", "arc.example", "old.example"):
+            if "<displayname>%s</displayname>" % host not in listing:
+                print("%s is not listed: %s" % (host, listing), file=sys.stderr)
+                ok = False
+# a listing of no folder is answered 404 with the catalog of start URLs
+status, catalog = ask("PROPFIND", "/proxytrack/", Depth="1")
+if status != 404 or "s3cret" in catalog or 'href="http://example.com/a.html"' not in catalog:
+    print("PROPFIND /proxytrack/: %d %s" % (status, catalog), file=sys.stderr)
+    ok = False
+for url, body in (("http://example.com/a.html", "zip-a"),
+                  ("https://secure.example/b.html", "zip-b"),
+                  ("http://named.example/c.html", "zip-c"),
+                  ("http://twice.example/d.html", "later-d"),
+                  ("http://plain.example/f@g.html", "zip-f"),
+                  ("http://arc.example/h.html", "arc-h")):
+    reply = ask("GET", url)
+    if reply != (200, body):
+        print("GET %s: %r" % (url, reply), file=sys.stderr)
+        ok = False
+sys.exit(0 if ok else 1)
+EOF
+
+echo "OK: ProxyTrack indexes a cached URL without its login"
