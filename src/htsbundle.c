@@ -610,6 +610,7 @@ typedef struct bundle_jar {
   int clashed;          /* records skipped for a clash */
   int left_out;         /* records skipped by give_way */
   int admitted;         /* records let through, repeats aside */
+  size_t evicted;       /* jar records dropped to make room */
 } bundle_jar;
 /* The cookie_filter admit callback: keep a record in the bundle's scope, and
    stop on one another bundle gives another value. */
@@ -673,6 +674,16 @@ static hts_boolean bundle_admit(cookie_filter *filter, t_cookie *cookie,
     filter->why = "the cookie jar did not store a cookie";
     return HTS_FALSE;
   }
+  /* The bundles fit an empty jar, so the jar's other records give way, those
+     no bundle names first. Servers write cookies.txt, so they may fill it. */
+  if (ctx->alone != NULL &&
+      !cookie_set_making_room(cookie, name, value, domain, path, attr,
+                              ctx->all_bundles, &ctx->evicted) &&
+      !cookie_set_making_room(cookie, name, value, domain, path, attr,
+                              ctx->alone, &ctx->evicted)) {
+    filter->why = "the cookie jar did not store a cookie";
+    return HTS_FALSE;
+  }
   if (!repeat)
     ctx->admitted++;
   return HTS_TRUE;
@@ -717,8 +728,6 @@ static hts_boolean bundle_load_src(httrackp *opt, bundle *b, text_src *src,
   filter.admit = bundle_admit;
   filter.ctx = &ctx;
   filter.line = cookies_line;
-  // alone took the record, so only the -%K records leave no room for it
-  filter.full_skips = alone != NULL;
   if (cookies_line != 0 && opt->cookie == NULL) {
     hts_log_print(opt, LOG_WARNING,
                   "Cookies are disabled, so the cookies of %s are not sent",
@@ -747,6 +756,11 @@ static hts_boolean bundle_load_src(httrackp *opt, bundle *b, text_src *src,
         "Bundle %s: %d cookie(s) left out, because another bundle gives "
         "them another value",
         b->file, ctx.clashed);
+  if (ctx.evicted != 0)
+    hts_log_print(opt, LOG_WARNING,
+                  "Bundle %s: the cookie jar was full, so %d older cookie(s) "
+                  "were dropped for its cookies",
+                  b->file, (int) ctx.evicted);
   if (filter.why != NULL)
     return bundle_fail(err, "%s, line %d: %s", b->file, filter.line,
                        filter.why);

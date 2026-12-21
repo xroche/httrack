@@ -183,6 +183,14 @@ hts_boolean cookie_fields_ok(const char *cook_name, const char *cook_value,
                              HTS_BUF(host));
 }
 
+/* The room a record takes in the jar's accounting. The lengths are bounded
+   by cookie_fields_check, so the sum cannot wrap. */
+static size_t cookie_need(const char *cook_name, const char *cook_value,
+                          const char *domain, const char *path) {
+  return strlen(cook_value) + strlen(cook_name) + strlen(domain) +
+         strlen(path) + COOKIE_HEADROOM;
+}
+
 /* See htsbauth.h. Records are kept longest path first. */
 static int cookie_set_impl(t_cookie *cookie, const char *cook_name,
                            const char *cook_value, const char *domain,
@@ -210,10 +218,8 @@ static int cookie_set_impl(t_cookie *cookie, const char *cook_name,
   // a public suffix such as "com" reaches only that host (RFC 6265 5.3 step 5)
   host_only = attr->host_only || cookie_domain_is_suffix(domain);
   /* The record this one replaces still holds its room, so count it free, but
-     remove it only once the new one is known to fit. The lengths are bounded
-     above, so the sum cannot wrap. */
-  need = strlen(cook_value) + strlen(cook_name) + strlen(domain) +
-         strlen(path) + COOKIE_HEADROOM;
+     remove it only once the new one is known to fit. */
+  need = cookie_need(cook_name, cook_value, domain, path);
   if (cap_host && !cookie_fits(cookie, domain, cook_name, path, need))
     (void) cookie_make_room(cookie, domain, cook_name, path, need);
   old = cookie_find_exact(cookie->data, cook_name, domain, path);
@@ -291,6 +297,107 @@ static hts_span cookie_bare(hts_span d) {
 /* Do two jar domains name the same domain? */
 static hts_boolean cookie_same_domain(hts_span a, const char *b) {
   return hts_span_eq_ci(cookie_bare(a), cookie_bare(hts_span_of(b)));
+}
+
+/* Has keep a record with rec's name, domain and path? */
+static hts_boolean cookie_key_in(t_cookie *keep, const char *rec) {
+  const hts_span name = cookie_field(rec, 5);
+  const hts_span dom = cookie_bare(cookie_field(rec, 0));
+  const hts_span path = cookie_field(rec, 2);
+  char *k;
+
+  for (k = keep->data; *k != '\0'; k = cookie_nextfield(k)) {
+    if (hts_span_eq(cookie_field(k, 5), name) &&
+        hts_span_eq(cookie_field(k, 2), path) &&
+        hts_span_eq_ci(cookie_bare(cookie_field(k, 0)), dom))
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
+/* Evict records keep has no key of until need more bytes fit, the host with
+   the most such bytes first, its shortest path first. Returns the count. */
+static size_t cookie_evict_unkept(t_cookie *cookie, t_cookie *keep,
+                                  size_t need) {
+  char *const data = cookie->data;
+  size_t n = 0, total = strlen(data), evicted = 0, i, j;
+  size_t *off = NULL, *len = NULL, *host = NULL, *bytes = NULL;
+  unsigned char *gone = NULL;
+  char *a, *dst;
+
+  for (a = data; *a != '\0'; a = cookie_nextfield(a))
+    n++;
+  off = calloct(n + 1, sizeof(*off));
+  len = calloct(n + 1, sizeof(*len));
+  host = calloct(n + 1, sizeof(*host));
+  bytes = calloct(n + 1, sizeof(*bytes));
+  gone = calloct(n + 1, 1);
+  if (off == NULL || len == NULL || host == NULL || bytes == NULL ||
+      gone == NULL)
+    goto done;
+  // host[i] is the index of the first unkept record of i's host, n if kept
+  for (a = data, i = 0; *a != '\0'; a = cookie_nextfield(a), i++) {
+    off[i] = (size_t) (a - data);
+    len[i] = (size_t) (cookie_nextfield(a) - a);
+    host[i] = n;
+    if (cookie_key_in(keep, a))
+      continue;
+    for (j = 0; j < i; j++) {
+      if (host[j] == j &&
+          hts_span_eq_ci(cookie_bare(cookie_field(data + off[j], 0)),
+                         cookie_bare(cookie_field(a, 0))))
+        break;
+    }
+    host[i] = j < i ? j : i;
+    bytes[host[i]] += len[i];
+  }
+  while (need > cookie->max_len || total > cookie->max_len - need) {
+    size_t big = n;
+
+    for (j = 0; j < n; j++) {
+      if (bytes[j] != 0 && (big == n || bytes[j] > bytes[big]))
+        big = j;
+    }
+    if (big == n)
+      break;
+    // records are kept longest path first, so the last has the shortest
+    for (i = n; i-- > 0;) {
+      if (host[i] == big && !gone[i])
+        break;
+    }
+    gone[i] = 1;
+    bytes[big] -= len[i];
+    total -= len[i];
+    evicted++;
+  }
+  for (dst = data, i = 0; i < n; i++) {
+    if (!gone[i]) {
+      memmove(dst, data + off[i], len[i]);
+      dst += len[i];
+    }
+  }
+  *dst = '\0';
+done:
+  freet(off);
+  freet(len);
+  freet(host);
+  freet(bytes);
+  freet(gone);
+  return evicted;
+}
+
+/* See htsbundle.h. */
+hts_boolean cookie_set_making_room(t_cookie *cookie, const char *cook_name,
+                                   const char *cook_value, const char *domain,
+                                   const char *path, const cookie_attr *attr,
+                                   t_cookie *keep, size_t *evicted) {
+  // the record it replaces still counts, so this frees at least enough
+  const size_t need = cookie_need(cook_name, cook_value, domain, path);
+
+  if (cookie_set(cookie, cook_name, cook_value, domain, path, attr) == 0)
+    return HTS_TRUE;
+  *evicted += cookie_evict_unkept(cookie, keep, need);
+  return cookie_set(cookie, cook_name, cook_value, domain, path, attr) == 0;
 }
 
 /* A host may hold this many records, or this many bytes of them (a quarter of

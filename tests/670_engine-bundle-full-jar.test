@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# A bundle loaded over a full -%K jar warns instead of failing.
+# A bundle loaded over a full jar drops older jar records to fit.
 
 set -euo pipefail
 
@@ -20,26 +20,64 @@ records() { # records DOMAIN COUNT -- COUNT jar lines of about 130 bytes
             "$tab" "$tab" "$i" "$tab" "$value"
     done
 }
-# 300 records pass the 30000 bytes the jar holds
+# 300 records pass the 30000 bytes the jar holds, which keeps C1 to C224
 records other.test 300 >"$tmpdir/cookies.txt"
 # a 500-byte cookie does not fit in what the full jar has left
 sid=".alpha.test${tab}TRUE${tab}/${tab}FALSE${tab}0${tab}SID${tab}$(repeat_chars 500 s)"
 printf '%s\n' '# HTTrack bundle 1' 'ua FullUA' cookies "$sid" >"$tmpdir/full.hts"
 
-rc=0
-out=$(httrack -O /dev/null '-#test=bundle' "$dir" \
-    'http://www.alpha.test/#httrack-bundle=full' "jar:$dir/cookies.txt" \
-    host:http://www.alpha.test 2>"$tmpdir/err") || rc=$?
-test "$rc" -eq 0 || fail_dump "exited $rc: $out" "$tmpdir/err"
-out=$(tr -d '\r' <<<"$out")
-grep -q '^refused' <<<"$out" && fail_dump "bundle refused: $out" "$tmpdir/err"
-grep -qx 'http://www.alpha.test ua=FullUA headers=global' <<<"$out" ||
-    fail "the bundle UA was not applied: $out"
+full() { # full JAR -- load full.hts over JAR, and check its cookie got in
+    local rc=0
+    out=$(httrack -O /dev/null '-#test=bundle' "$dir" \
+        'http://www.alpha.test/#httrack-bundle=full' "jar:$dir/$1" \
+        host:http://www.alpha.test 2>"$tmpdir/err") || rc=$?
+    test "$rc" -eq 0 || fail_dump "exited $rc: $out" "$tmpdir/err"
+    out=$(tr -d '\r' <<<"$out")
+    grep -q '^refused' <<<"$out" && fail_dump "bundle refused: $out" "$tmpdir/err"
+    grep -qx 'http://www.alpha.test ua=FullUA headers=global' <<<"$out" ||
+        fail "the bundle UA was not applied: $out"
+    grep -q "^cookie \.alpha\.test SID=$(repeat_chars 500 s)\$" <<<"$out" ||
+        fail_dump "the bundle cookie is not in the full jar: $out" "$tmpdir/err"
+}
+full cookies.txt
 grep -q '^cookie \.other\.test C1=' <<<"$out" || fail "the jar was not loaded"
-grep -q '^cookie \.alpha\.test SID=' <<<"$out" &&
-    fail "the full jar stored the bundle cookie, so the test proves nothing"
-grep -q 'full.hts, line 4: the cookie jar is full, so a cookie is left out' \
-    "$tmpdir/err" || fail_dump "no warning for the cookie left out" "$tmpdir/err"
+grep -q '^cookie \.other\.test C224=' <<<"$out" &&
+    fail "the last record, the one with the shortest path, was kept: $out"
+grep -q 'full.hts: the cookie jar was full, so 4 older cookie(s) were dropped' \
+    "$tmpdir/err" || fail_dump "no warning for the dropped cookies" "$tmpdir/err"
+# a same-name cookie planted in the full jar does not stand in for the bundle's
+{
+    records alpha.test 299
+    printf '.alpha.test%sTRUE%s/%sFALSE%s0%sSID%smallory\n' "$tab" "$tab" \
+        "$tab" "$tab" "$tab" "$tab"
+} >"$tmpdir/planted.txt"
+# the bundle is the newer file, so it wins the cookie both hold
+touch -t 202001010000 "$tmpdir/planted.txt"
+full planted.txt
+grep -q 'SID=mallory' <<<"$out" && fail "the planted cookie was kept: $out"
+# the host holding the most of the jar gives way, not the small one at its end
+{
+    records other.test 223
+    records small.test 1
+} >"$tmpdir/mixed.txt"
+touch -t 202001010000 "$tmpdir/mixed.txt"
+full mixed.txt
+grep -q '^cookie \.small\.test C1=' <<<"$out" ||
+    fail "a small host lost its cookie to a flood: $out"
+# a record another bundle names gives way last, even where the jar wins it
+printf '%s\n' '# HTTrack bundle 1' cookies >"$tmpdir/keep.hts"
+records other.test 224 | tail -4 >>"$tmpdir/keep.hts"
+touch -t 202001010000 "$tmpdir/keep.hts"
+out=$(httrack -O /dev/null '-#test=bundle' "$dir" \
+    'http://www.other.test/#httrack-bundle=keep' \
+    'http://www.alpha.test/#httrack-bundle=full' "jar:$dir/cookies.txt" \
+    2>"$tmpdir/err" | tr -d '\r')
+grep -q '^cookie \.alpha\.test SID=s' <<<"$out" ||
+    fail_dump "the bundle cookie is not in the full jar: $out" "$tmpdir/err"
+grep -q '^cookie \.other\.test C224=' <<<"$out" ||
+    fail "a record another bundle names was dropped: $out"
+grep -q '^cookie \.other\.test C220=' <<<"$out" &&
+    fail "the record dropped in its place was kept: $out"
 
 # with no -%K jar, a bundle too big for the jar on its own is refused
 {
@@ -112,4 +150,4 @@ grep -qx 'cookie \.alpha\.test C1=1' <<<"$out" || fail "the newer jar lost: $(fi
 } >"$tmpdir/b0.hts"
 assert_selftest 'refused: /b0.hts, line 219: the cookie jar did not store a cookie' \
     bundle "$dir" 'http://www.alpha.test/#httrack-bundle=b0' b0
-ok "a full jar warns about a bundle cookie, a bundle that overflows it alone is refused"
+ok "a full jar makes room for a bundle cookie, a bundle that overflows it alone is refused"
