@@ -88,9 +88,6 @@ static size_t wizardfilter_emits(htsbuff *f, char *expect, const char *adr,
   return longest;
 }
 
-/* WIZARD_STARS_MAX of htswizard.c */
-#define WIZARD_TEST_STARS 32
-
 /* Asserts answer `n` in `slot` emits `expect` for (adr, fil). */
 static void emits(htsbuff *f, int slot, int n, const char *adr, const char *fil,
                   hts_boolean up, const char *expect, int line) {
@@ -198,14 +195,18 @@ static int st_wizardfilter(httrackp *opt, int argc, char **argv) {
         "+*.w*(\\*).example.org/*", __LINE__);
   /* so a server cannot make every later link pay for its pattern */
   {
-    char fil[3 * WIZARD_TEST_STARS + 8], url[512];
+    char fil[3 * HTS_WIZARD_STARS_MAX + 8], url[512], want[512];
     size_t i, steps = 0, maxsteps = 0;
 
     fil[0] = '/';
-    for (i = 0; i < WIZARD_TEST_STARS; i++)
+    strcpybuff(want, "+h.example/");
+    for (i = 0; i < HTS_WIZARD_STARS_MAX; i++) {
       memcpy(fil + 1 + 2 * i, "*a", 2);
-    memcpy(fil + 1 + 2 * WIZARD_TEST_STARS, "0/r", 4);
-    hts_wizard_answer_filter(&f, 0, 5, "h.example", fil, HTS_FALSE);
+      strcatbuff(want, "*(\\*)a");
+    }
+    memcpy(fil + 1 + 2 * HTS_WIZARD_STARS_MAX, "0/r", 4);
+    strcatbuff(want, "0/*");
+    emits(&f, 0, 5, "h.example", fil, HTS_FALSE, want, __LINE__);
     strcpybuff(url, "h.example/");
     for (i = 0; i < 200; i++)
       strcatbuff(url, "a");
@@ -217,6 +218,15 @@ static int st_wizardfilter(httrackp *opt, int argc, char **argv) {
     memmove(fil + 3, fil + 1, strlen(fil + 1) + 1);
     memcpy(fil + 1, "*a", 2);
     emits(&f, 0, 5, "h.example", fil, HTS_FALSE, "", __LINE__);
+    /* a '*' the rule does not copy does not count */
+    strcpybuff(fil, "/d/p?q=");
+    for (i = 0; i <= HTS_WIZARD_STARS_MAX; i++)
+      strcatbuff(fil, "*");
+    emits(&f, 0, 5, "h.example", fil, HTS_FALSE, "+h.example/d/*", __LINE__);
+    emits(&f, 0, 6, "h.example", fil, HTS_FALSE, "+h.example/*", __LINE__);
+    emits(&f, 0, 7, "h.example", fil, HTS_FALSE, "+h.example/d/*[file]",
+          __LINE__);
+    emits(&f, 0, 0, "h.example", fil, HTS_FALSE, "", __LINE__);
   }
 
   /* the answers that add no filter at all */

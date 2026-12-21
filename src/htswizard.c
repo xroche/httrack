@@ -274,11 +274,8 @@ hts_boolean hts_robots_forbids(httrackp *opt, const char *adr, const char *fil,
   return HTS_TRUE;
 }
 
-/* A '*' copied from a link, as a class of exactly that one byte. */
+/* A rule copies a link's '*' as this class, which matches that one byte. */
 #define WIZARD_STAR "*(\\*)"
-
-/* Most '*' a rule copies from a link, because each one nests the matcher. */
-#define WIZARD_STARS_MAX 32
 
 /* Appends s with each '*' as WIZARD_STAR, so a link adds no wildcard. */
 static void wizard_cat_literal(htsbuff *f, hts_span s) {
@@ -294,28 +291,27 @@ static void wizard_cat_literal(htsbuff *f, hts_span s) {
   htsbuff_catn(f, s.p + from, s.len - from);
 }
 
-static size_t wizard_stars(const char *s) {
-  size_t n = 0;
+static size_t wizard_stars(hts_span s) {
+  size_t i, n = 0;
 
-  for (; *s != '\0'; s++)
-    n += *s == '*';
+  for (i = 0; i < s.len; i++)
+    n += s.p[i] == '*';
   return n;
 }
 
-/* Can a rule for (adr, fil) hold every escaped '*' in a slot of cap bytes? */
-static hts_boolean wizard_rule_fits(size_t cap, const char *adr,
-                                    const char *fil) {
+/* Can a rule copying the host and fil hold its escaped '*' in cap bytes? */
+static hts_boolean wizard_rule_fits(size_t cap, const char *adr, hts_span fil) {
   const char *const host = jump_identification_const(adr);
-  const size_t stars = wizard_stars(host) + wizard_stars(fil);
-  const size_t hostlen = strlen(host), fillen = strlen(fil);
+  const size_t stars = wizard_stars(hts_span_of(host)) + wizard_stars(fil);
+  const size_t hostlen = strlen(host), fillen = fil.len;
   /* sign, '/', "*." and the longest suffix, NUL included */
   const size_t extra = 4 + HTS_FILTER_SUFFIX_MAX;
   const size_t grow = stars * (sizeof(WIZARD_STAR) - 2);
 
   if (stars == 0)
     return HTS_TRUE; /* a slot holds any link copied as it stands */
-  return stars <= WIZARD_STARS_MAX && hostlen < cap && fillen < cap - hostlen &&
-         extra < cap - hostlen - fillen &&
+  return stars <= HTS_WIZARD_STARS_MAX && hostlen < cap &&
+         fillen < cap - hostlen && extra < cap - hostlen - fillen &&
          grow < cap - hostlen - fillen - extra;
 }
 
@@ -439,6 +435,27 @@ static void wizard_cat_scope(htsbuff *f, const char *sign, const char *adr,
   htsbuff_cat(f, "/*");
 }
 
+/* Returns the part of fil that answer n copies into its rule. */
+static hts_span wizard_copied_fil(int n, const char *fil, size_t dir,
+                                  hts_boolean seeker_up) {
+  const hts_span dirpart = hts_span_at(fil, fil[dir] == '/' ? dir + 1 : 0);
+
+  if (hts_wizard_scope_answer(n) != HTS_DEFAULT)
+    return hts_span_at(fil, 0);
+  switch (n) {
+  case 0:
+  case -999:
+    return hts_span_of(fil);
+  case 1:
+  case 7:
+    return dirpart;
+  case 5:
+    return seeker_up ? hts_span_at(fil, 0) : dirpart;
+  default: /* the host-wide answers copy no path */
+    return hts_span_at(fil, 0);
+  }
+}
+
 void hts_wizard_answer_filter(htsbuff *f, int slot, int n, const char *adr,
                               const char *fil, hts_boolean seeker_up) {
   size_t dir = hts_lastcharoffset(fil);
@@ -449,7 +466,7 @@ void hts_wizard_answer_filter(htsbuff *f, int slot, int n, const char *adr,
   /* a clipped pattern would be a wider rule than the answer asked for */
   assertf(f->cap >= HTS_FILTER_SLOT_SIZE);
   htsbuff_cpy(f, "");
-  if (!wizard_rule_fits(f->cap, adr, fil))
+  if (!wizard_rule_fits(f->cap, adr, wizard_copied_fil(n, fil, dir, seeker_up)))
     return; /* a link this starry gets no rule, rather than a costly one */
   if (hts_wizard_scope_answer(n) != HTS_DEFAULT) {
     wizard_cat_scope(f, hts_wizard_scope_answer(n) == HTS_TRUE ? "-" : "+", adr,
