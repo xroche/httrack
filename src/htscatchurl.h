@@ -100,10 +100,17 @@ typedef enum {
 /* Write into out the quoted "<url>" POSTTOK "file:<dest>" argument, which no
    shell of that kind expands. Bytes outside printable ASCII, and those the
    quoting cannot hold, are percent-encoded. FALSE, with out emptied, unless
-   it all fits. */
+   it all fits, or for Windows when url holds a '%'. */
 HTS_CHECK_RESULT hts_boolean catch_url_shell_arg(hts_buf out, const char *url,
                                                  const char *dest,
                                                  catch_url_shell shell);
+
+/* Write into out the lines --catchurl prints for a capture: the URL and the
+   command line to run, or for Windows, when url holds a '%', the URL and a
+   note to quote it by hand. FALSE, with out emptied, unless it all fits. */
+HTS_CHECK_RESULT hts_boolean catch_url_command(hts_buf out, const char *url,
+                                               const char *dest,
+                                               catch_url_shell shell);
 
 #define CATCH_RESPONSE \
   "HTTP/1.0 200 OK\r\n"\

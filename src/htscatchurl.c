@@ -345,23 +345,69 @@ static hts_boolean shell_put_quoted(hts_buf out, size_t *pos, const char *s,
   return HTS_TRUE;
 }
 
+/* Append the start URL for url and dest, escaped, between quote. */
+static hts_boolean shell_put_arg(hts_buf out, size_t *pos, const char *url,
+                                 const char *dest, catch_url_shell shell,
+                                 const char *quote) {
+  return shell_put(out, pos, quote, strlen(quote)) &&
+         shell_put_quoted(out, pos, url, shell) &&
+         shell_put_quoted(out, pos, POSTTOK "file:", shell) &&
+         shell_put_quoted(out, pos, dest, shell) &&
+         shell_put(out, pos, quote, strlen(quote));
+}
+
+/* cmd.exe expands %NAME% even between double quotes, and that can yield a
+   quote, so a URL holding a '%' gets no ready-made Windows command line. */
+static hts_boolean shell_can_quote(const char *url, catch_url_shell shell) {
+  return shell == CATCH_URL_SHELL_POSIX || strchr(url, '%') == NULL;
+}
+
 /* Contract in htscatchurl.h. */
 hts_boolean catch_url_shell_arg(hts_buf out, const char *url, const char *dest,
                                 catch_url_shell shell) {
-  const char *const quote = shell == CATCH_URL_SHELL_POSIX ? "'" : "\"";
   size_t pos = 0;
 
   if (out.size == 0)
     return HTS_FALSE;
   out.p[0] = '\0';
-  if (shell_put(out, &pos, quote, 1) &&
-      shell_put_quoted(out, &pos, url, shell) &&
-      shell_put_quoted(out, &pos, POSTTOK "file:", shell) &&
-      shell_put_quoted(out, &pos, dest, shell) &&
-      shell_put(out, &pos, quote, 1))
+  if (shell_can_quote(url, shell) &&
+      shell_put_arg(out, &pos, url, dest, shell,
+                    shell == CATCH_URL_SHELL_POSIX ? "'" : "\""))
     return HTS_TRUE;
   out.p[0] = '\0';
   return HTS_FALSE;
+}
+
+#define CATCH_URL_NOTE                                                         \
+  "It holds a %, which cmd.exe would expand, so quote it by hand before "      \
+  "passing it to httrack.\n"
+
+/* Contract in htscatchurl.h. */
+hts_boolean catch_url_command(hts_buf out, const char *url, const char *dest,
+                              catch_url_shell shell) {
+  static const char url_is[] = "\nThe URL is: ";
+  static const char run[] = "\nYou can capture it through: httrack ";
+  const char *const quote = shell == CATCH_URL_SHELL_POSIX ? "'" : "\"";
+  size_t pos = 0;
+  hts_boolean ok;
+
+  if (out.size == 0)
+    return HTS_FALSE;
+  out.p[0] = '\0';
+  if (shell_can_quote(url, shell))
+    ok = shell_put(out, &pos, url_is, sizeof(url_is) - 1) &&
+         shell_put_arg(out, &pos, url, dest, shell, quote) &&
+         shell_put(out, &pos, run, sizeof(run) - 1) &&
+         shell_put_arg(out, &pos, url, dest, shell, quote) &&
+         shell_put(out, &pos, "\n", 1);
+  else
+    ok = shell_put(out, &pos, url_is, sizeof(url_is) - 1) &&
+         shell_put_arg(out, &pos, url, dest, shell, "") &&
+         shell_put(out, &pos, "\n", 1) &&
+         shell_put(out, &pos, CATCH_URL_NOTE, sizeof(CATCH_URL_NOTE) - 1);
+  if (!ok)
+    out.p[0] = '\0';
+  return ok;
 }
 
 static socline_status socinput(T_SOC soc, hts_buf s) {

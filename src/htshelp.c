@@ -438,8 +438,8 @@ void help_catchurl(const char *dest_path) {
       }
       // former URL!
       {
-        /* each byte of url and dest takes at most 4, plus quotes and POSTTOK */
-        char BIGSTK finalurl[(sizeof(url) + sizeof(dest)) * 4 + 32];
+        /* the start URL twice, each byte of url and dest taking at most 4 */
+        char BIGSTK finalurl[(sizeof(url) + sizeof(dest)) * 8 + 256];
 #ifdef _WIN32
         const catch_url_shell shell = CATCH_URL_SHELL_WINDOWS;
 #else
@@ -447,10 +447,9 @@ void help_catchurl(const char *dest_path) {
 #endif
 
         inplace_escape_check_url(dest, sizeof(dest));
-        if (catch_url_shell_arg(HTS_BUF(finalurl), url, dest, shell)) {
-          printf("\nThe URL is: %s\n", finalurl);
-          printf("You can capture it through: httrack %s\n", finalurl);
-        } else
+        if (catch_url_command(HTS_BUF(finalurl), url, dest, shell))
+          printf("%s", finalurl);
+        else
           printf("The captured URL is too long to print\n");
       }
     } else

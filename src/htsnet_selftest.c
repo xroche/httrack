@@ -1813,13 +1813,68 @@ static void st_catchurl_quote_print(const char *want, const char *arg) {
   printf("\t%s\n", arg);
 }
 
+/* Does f(out of cap bytes) fit want exactly, and fail empty one byte short? */
+static hts_boolean st_catchurl_fits(char *out, size_t cap, const char *url,
+                                    catch_url_shell shell, hts_boolean command,
+                                    const char *want) {
+  const size_t need = strlen(want) + 1;
+  hts_boolean ok;
+
+  assertf(need <= cap);
+  ok =
+      command
+          ? catch_url_command(hts_buf_at(out, need), url, "hts-post0", shell)
+          : catch_url_shell_arg(hts_buf_at(out, need), url, "hts-post0", shell);
+  if (!ok || strcmp(out, want) != 0)
+    return HTS_FALSE;
+  memset(out, 'X', need);
+  ok = command ? catch_url_command(hts_buf_at(out, need - 1), url, "hts-post0",
+                                   shell)
+               : catch_url_shell_arg(hts_buf_at(out, need - 1), url,
+                                     "hts-post0", shell);
+  return !ok && out[0] == '\0';
+}
+
+/* The lines --catchurl prints, at their exact size and one byte short. */
+static int st_catchurl_command(char *out, size_t cap) {
+  static const char url[] = "http://ex.com/it's";
+  static const char pct[] = "http://ex.com/%PATH%";
+
+  if (!st_catchurl_fits(out, cap, url, CATCH_URL_SHELL_POSIX, HTS_FALSE,
+                        "'http://ex.com/it'\\''s?>postfile:hts-post0'") ||
+      !st_catchurl_fits(out, cap, url, CATCH_URL_SHELL_WINDOWS, HTS_FALSE,
+                        "\"http://ex.com/it's?>postfile:hts-post0\"") ||
+      !st_catchurl_fits(
+          out, cap, url, CATCH_URL_SHELL_POSIX, HTS_TRUE,
+          "\nThe URL is: 'http://ex.com/it'\\''s?>postfile:hts-post0'\n"
+          "You can capture it through: httrack "
+          "'http://ex.com/it'\\''s?>postfile:hts-post0'\n") ||
+      !st_catchurl_fits(out, cap, url, CATCH_URL_SHELL_WINDOWS, HTS_TRUE,
+                        "\nThe URL is: \"http://ex.com/it's?>postfile:hts-"
+                        "post0\"\nYou can capture it through: httrack "
+                        "\"http://ex.com/it's?>postfile:hts-post0\"\n") ||
+      !st_catchurl_fits(out, cap, pct, CATCH_URL_SHELL_POSIX, HTS_TRUE,
+                        "\nThe URL is: 'http://ex.com/%PATH%?>postfile:hts-"
+                        "post0'\nYou can capture it through: httrack "
+                        "'http://ex.com/%PATH%?>postfile:hts-post0'\n") ||
+      !st_catchurl_fits(out, cap, pct, CATCH_URL_SHELL_WINDOWS, HTS_TRUE,
+                        "\nThe URL is: http://ex.com/%PATH%?>postfile:hts-"
+                        "post0\nIt holds a %, which cmd.exe would expand, so "
+                        "quote it by hand before passing it to httrack.\n")) {
+    printf("catchurl-quote: printed lines wrong: %s\n", out);
+    return 1;
+  }
+  return 0;
+}
+
 /* The printed command line quotes the captured URL. Each case's POSIX form
    goes to the calling test, which pastes it into every shell it has. */
 static int st_catchurl_quote(httrackp *opt, int argc, char **argv) {
   static const struct {
     const char *url;
     const char *posix;   /* what the shell must pass to httrack */
-    const char *windows; /* the printed argument, quotes included */
+    const char *windows; /* the printed argument, quotes included; NULL:
+                            none, as cmd.exe expands a '%' inside quotes */
   } cases[] = {
       {"http://ex.com/a?b=$(echo$IFS$HOME)",
        "http://ex.com/a?b=$(echo$IFS$HOME)?>postfile:hts-post0",
@@ -1840,7 +1895,7 @@ static int st_catchurl_quote(httrackp *opt, int argc, char **argv) {
        "http://ex.com/%1B[2K%7F%C3%A9!x?>postfile:hts-post0",
        "\"http://ex.com/%1B[2K%7F%C3%A9%21x?>postfile:hts-post0\""},
       {"http://ex.com/%41%PATH%", "http://ex.com/%41%PATH%?>postfile:hts-post0",
-       "\"http://ex.com/%41%PATH%?>postfile:hts-post0\""},
+       NULL},
   };
 
   char BIGSTK out[HTS_URLMAXSIZE * 8];
@@ -1850,9 +1905,11 @@ static int st_catchurl_quote(httrackp *opt, int argc, char **argv) {
   int c;
 
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    if (!catch_url_shell_arg(HTS_BUF(out), cases[i].url, "hts-post0",
-                             CATCH_URL_SHELL_WINDOWS) ||
-        strcmp(out, cases[i].windows) != 0) {
+    const hts_boolean win = catch_url_shell_arg(
+        HTS_BUF(out), cases[i].url, "hts-post0", CATCH_URL_SHELL_WINDOWS);
+
+    if (cases[i].windows == NULL ? win || out[0] != '\0'
+                                 : !win || strcmp(out, cases[i].windows) != 0) {
       printf("catchurl-quote: windows form of \"%s\" is %s\n", cases[i].url,
              out);
       return 1;
@@ -1882,12 +1939,7 @@ static int st_catchurl_quote(httrackp *opt, int argc, char **argv) {
                            CATCH_URL_SHELL_POSIX))
     return 1;
   st_catchurl_quote_print(want, out);
-  /* too small a buffer leaves it empty */
-  if (catch_url_shell_arg(HTS_BUF_N(out, 8), sweep, "hts-post0",
-                          CATCH_URL_SHELL_POSIX) ||
-      out[0] != '\0')
-    return 1;
-  return 0;
+  return st_catchurl_command(out, sizeof(out));
 }
 
 static int st_catchurl_bind(httrackp *opt, int argc, char **argv) {
