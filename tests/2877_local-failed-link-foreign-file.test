@@ -143,14 +143,19 @@ printf '[single-file: an earlier 404 vouches for no file] ..\t'
     fail "$(grep -o "id=\"[a-z]*\" src=\"data:[^\"]\{0,40\}" "${out}/page.html")"
 echo OK
 
-# The engine's files are found under any spelling of their folder.
+# The engine's files are found under any spelling of their folder: here the
+# log folder is a link to the folder the pages are saved in.
 out="${tmpdir}/flatsp"
-flat_o 200 drop "$out" "${out},${out}/../flatsp" "${out}/cookies.txt" \
-    --single-file
-printf '[single-file: a second spelling of -O hides no engine file] ..\t'
-! grep -q "$engine" "${out}/page.html" ||
-    fail "$(grep -o "id=\"[a-z]*\" src=\"data:[^\"]\{0,40\}" "${out}/page.html")"
-echo OK
+mkdir -p "${out}/sub"
+ln -s "${out}/sub" "${tmpdir}/flatln" 2>/dev/null || true
+if test -L "${tmpdir}/flatln"; then
+    flat_o 200 drop "${out}/sub" "${out},${tmpdir}/flatln" \
+        "${out}/sub/cookies.txt" --single-file -N 'sub/%n.%t'
+    printf '[single-file: a linked log folder hides no engine file] ..\t'
+    ! grep -q "$engine" "${out}/sub/page.html" ||
+        fail "$(grep -o "id=\"[a-z]*\" src=\"data:[^\"]\{0,40\}" "${out}/sub/page.html")"
+    echo OK
+fi
 
 out="${tmpdir}/c"
 flat_o 200 drop "$out" "$out" "${out}/notes.txt" --single-file \
@@ -158,4 +163,23 @@ flat_o 200 drop "$out" "$out" "${out}/notes.txt" --single-file \
 printf '[single-file: the --cookies-file jar is never inlined] ..\t'
 ! grep -q "$engine" "${out}/page.html" ||
     fail "$(grep -o "id=\"[a-z]*\" src=\"data:[^\"]\{0,40\}" "${out}/page.html")"
+echo OK
+
+# A 304 on a link saved over the jar, which has the size the cache records,
+# must not hand the jar to -V.
+out="${tmpdir}/v304"
+vcopy="${tmpdir}/v304.copy"
+mkdir -p "${tmpdir}/v304jar"
+printf '200\n' >"${jarroot}/ownedjar.mode"
+local_crawl --log "${tmpdir}/v304.log0" -O "${tmpdir}/v304jar" --quiet \
+    --robots=0 --timeout=5 --retries=0 -N '%n.%t' "${BASEURL}/ownedjar/page.html"
+# a public body as long as the jar, so the cache's size check passes
+jarsize=$(wc -c <"${tmpdir}/v304jar/cookies.txt")
+printf "%${jarsize}s" '' | tr ' ' x >"${jarroot}/ownedjar.body"
+flat jar 304 "$out" --mime-html -V "cat \$0 >>'$vcopy'"
+printf '[-V: a 304 never hands over the engine'"'"'s files] ..\t'
+test -s "$vcopy" || fail "-V ran on no file"
+! grep -q "JAR-SECRET\|HTTrack3" "$vcopy" || fail "$(grep -c . "$vcopy") lines"
+grep -q 'id="jar"' "$vcopy" || fail "-V skipped the page"
+grep -q xxxxxxxx "$vcopy" || fail "-V skipped the 304 on notes.txt"
 echo OK

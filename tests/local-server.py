@@ -4878,7 +4878,8 @@ class Handler(SimpleHTTPRequestHandler):
     def route_ownedjar(self, path):
         """A page linking names a flat layout saves over the engine's own files.
         The mode file at the root picks what those links get: a 200 or (by
-        default) a 404 setting a cookie, or a dropped connection."""
+        default) a 404 setting a cookie, a dropped connection, a 304, or
+        "jar": a binary 200 whose body is the file ownedjar.body."""
         if path.endswith("/page.html"):
             self.send_html(
                 '<script id="jar" src="cookies.txt"></script>'
@@ -4894,9 +4895,19 @@ class Handler(SimpleHTTPRequestHandler):
         if mode == "drop":
             self.close_connection = True
             return
-        body = b"PUBLIC\n" if mode == "200" else b"gone\n"
-        self.send_response(200 if mode == "200" else 404)
-        self.send_header("Content-Type", "text/plain")
+        if mode == "304":
+            self.send_response(304)
+            self.end_headers()
+            return
+        ctype = "text/plain"
+        if mode == "jar":
+            with open(os.path.join(self.directory, "ownedjar.body"), "rb") as f:
+                body = f.read()
+            ctype = "application/octet-stream"
+        else:
+            body = b"PUBLIC\n" if mode == "200" else b"gone\n"
+        self.send_response(404 if mode == "404" else 200)
+        self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Set-Cookie", "sid=JAR-SECRET; Path=/")
         self.end_headers()

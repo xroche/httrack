@@ -492,6 +492,9 @@ void hts_finish_makeindex(httrackp *opt, int *makeindex_done,
       fflush(*makeindex_fp);
       fclose(*makeindex_fp);
       *makeindex_fp = NULL;
+      hts_owned_note(
+          opt, hts_optpath(opt, StringBuff(opt->path_html_utf8), "index.html"),
+          HTS_OWNED_THIS_RUN);
       usercommand(
           opt, 0, NULL,
           hts_optpath(opt, StringBuff(opt->path_html_utf8), "index.html"), adr,
@@ -1558,6 +1561,7 @@ static void write_unscanned_readme(httrackp *opt, int ptr, const htsblk *r) {
                 "recurse level, ");
     fprintf(fp, "and to rescan the URL." CRLF);
     fclose(fp);
+    hts_owned_note(opt, tempo, HTS_OWNED_THIS_RUN);
     usercommand(opt, 0, NULL,
                 fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), tempo), "",
                 "");
@@ -3731,22 +3735,18 @@ void usercommand(httrackp * opt, int _exe, const char *_cmd, const char *file,
 
   mimehtml_add_file(opt, file, adr, fil);
 
-  if (file != NULL && strnotempty(file)) {
-    RUN_CALLBACK1(opt, filesave, file);
-  }
+  /* a name the crawl did not write may hold the jar or a file of the user */
+  if (file == NULL || !strnotempty(file) || !hts_owned_file(opt, file))
+    return;
+  RUN_CALLBACK1(opt, filesave, file);
+  if (strc->exe && strnotempty(strc->cmd)) {
+    const int status = usercommand_exe(opt, strc->cmd, file);
 
-  if (strc->exe) {
-    if (file != NULL && strnotempty(file)) {
-      if (strnotempty(strc->cmd)) {
-        const int status = usercommand_exe(opt, strc->cmd, file);
-
-        /* -1 was logged by usercommand_exe() */
-        if (status > 0)
-          hts_log_print(opt, LOG_WARNING,
-                        "User command exited with status %d: %.64s", status,
-                        strc->cmd);
-      }
-    }
+    /* -1 was logged by usercommand_exe() */
+    if (status > 0)
+      hts_log_print(opt, LOG_WARNING,
+                    "User command exited with status %d: %.64s", status,
+                    strc->cmd);
   }
 }
 

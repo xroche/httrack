@@ -2871,6 +2871,10 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
                 (void) hts_fwrite_exact(cat_data, (size_t) cat_data_len, fp);
               }
               fclose(fp);
+              hts_owned_note(
+                  opt,
+                  hts_optpath(opt, StringBuff(opt->path_html_utf8), cat_name),
+                  HTS_OWNED_THIS_RUN);
               usercommand(
                   opt, 0, NULL,
                   hts_optpath(opt, StringBuff(opt->path_html_utf8), cat_name),
