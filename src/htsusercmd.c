@@ -174,11 +174,12 @@ static const char *usercommand_cmd_unsafe(const char *file) {
 
 int usercommand_expand_cmd(hts_buf dest, const char *cmd, const char *file,
                            const char **why) {
-  /* indexes of the template quotes cmd /c would strip; none when past the end
-   */
+  /* template quotes cmd /c strips, (size_t) -1 when none */
   size_t drop_first = (size_t) -1, drop_last = (size_t) -1;
   hts_boolean quoted = HTS_FALSE;
   hts_boolean caret = HTS_FALSE;
+  /* an odd count before $0 lets a %VAR% or !VAR! span the name */
+  hts_boolean open_percent = HTS_FALSE, open_bang = HTS_FALSE;
   size_t pos = 0;
   size_t i;
 
@@ -217,6 +218,10 @@ int usercommand_expand_cmd(hts_buf dest, const char *cmd, const char *file,
       if (caret)
         return usercommand_refuse(why, "$0 must not follow a ^, which would "
                                        "escape the quote that opens it");
+      if (open_percent || open_bang)
+        return usercommand_refuse(why, "$0 follows an unpaired % or ! of the "
+                                       "template, so cmd.exe could read the "
+                                       "name as a variable");
       if (!quoted && !usercommand_append_char(dest, &pos, '\"'))
         return USERCOMMAND_EXPAND_TOOLONG;
       if (!usercommand_append(dest, &pos, hts_span_of(file)))
@@ -228,6 +233,10 @@ int usercommand_expand_cmd(hts_buf dest, const char *cmd, const char *file,
     }
     /* Only " toggles quoting. Outside quotes ^ makes the next character
        literal, and inside them it is literal itself. */
+    if (c == '%')
+      open_percent = !open_percent;
+    else if (c == '!')
+      open_bang = !open_bang;
     if (caret)
       caret = HTS_FALSE;
     else if (c == '\"')
