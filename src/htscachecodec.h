@@ -308,6 +308,7 @@ hts_cache_seek_entry(unzFile zFile, intptr_t pos, const char *key) {
   unz_file_info64 zfi;
   const char *name = filename;
 
+  /* no index holds 0, and -INTPTR_MIN would overflow */
   if (pos == 0 || pos == INTPTR_MIN ||
       unzSetOffset64(zFile, (ZPOS64_T) (pos > 0 ? pos : -pos)) != UNZ_OK ||
       unzGetCurrentFileInfo64(zFile, &zfi, filename, sizeof(filename) - 2, NULL,
@@ -315,6 +316,7 @@ hts_cache_seek_entry(unzFile zFile, intptr_t pos, const char *key) {
       zfi.size_filename >= sizeof(filename) - 2)
     return HTS_FALSE;
   filename[zfi.size_filename] = '\0';
+  /* the walk keys names without it; most names lack it */
   (void) !hts_skip_prefix_ci(&name, "http://");
   return strcmp(name, key) == 0;
 }
