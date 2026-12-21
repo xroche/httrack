@@ -62,7 +62,7 @@ port=$(discover_server_port "$tmpdir/server.out" "$serverpid") || exit 1
 
 # A query before the token belongs to the page, so it stays.
 for query in '' '?a=1'; do
-    out=$tmpdir/out$query
+    out=$tmpdir/out${query:+-q}
     : >"$wire"
     run_with_timeout 120 httrack \
         "http://127.0.0.1:$port/form.html$query?>post:user=alice&pass=$SECRET" \
