@@ -144,6 +144,9 @@ run_with_timeout 120 httrack -O "$out" --quiet --disable-security-limits \
     --robots=0 --timeout=30 -c1 --retries=0 --continue \
     "${BASEURL}/resume206rm/index.html" >"${out}.log2" 2>&1 || rc=$?
 test "$rc" -ne 124 || fail "the crawl never terminated"
+# Emptying the log must leave no NUL gap, because BSD awk drops the next line.
+test "$(tr -d '\000' <"$SRV_LOG" | wc -c)" -eq "$(wc -c <"$SRV_LOG")" ||
+    fail "the server log has a NUL gap"
 got=$(awk 'index($0, "\"GET /resume206rm/clip.rm HTTP") { print $(NF - 1) }' \
     "$SRV_LOG" | tr '\n' ' ')
 test "$got" = "206 " || fail "clip.rm: not resumed by Range: ${got}"
