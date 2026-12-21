@@ -3100,7 +3100,7 @@ int ident_url_absolute(const char *url, lien_adrfil *adrfil) {
   return 0;
 }
 
-/* Length of the dot at p, written '.' or "%2e" (RFC 3986 6.2.2.2), else 0. */
+/* Returns the length of the dot at p, written "." or "%2e", else 0. */
 static size_t fil_dot_len(const char *p) {
   if (p[0] == '.')
     return 1;

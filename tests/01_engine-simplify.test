@@ -44,6 +44,7 @@ simp 'a/b/..' 'a/'              # trailing bare '..'
 simp 'a/../b?x=../y' 'b?x=../y' # '?' freezes simplification
 # a percent-encoded dot is a dot, or "a/%2e%2e/b" escapes "a/" on the server
 simp '/a/%2e%2e/b' '/b'
+simp '/%2e%2e/%2E%2E/x' '/x'
 simp '/a/%2E%2e/b' '/b'
 simp '/a/.%2e/b' '/b'
 simp '/a/%2e./b' '/b'
