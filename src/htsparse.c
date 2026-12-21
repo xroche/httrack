@@ -999,12 +999,20 @@ typedef size_t (*sink_escaper)(const char *const s, char *const dest,
 #define PARSE_SINK_MIN_LIMIT ((LLint) 256 * 1024 * 1024)
 #define PARSE_SINK_MAX_RATIO 4
 
+/* Lowered only by a self-test, to cap a crawl without a huge page. */
+static LLint sink_min_limit = PARSE_SINK_MIN_LIMIT;
+
+void hts_parse_sink_set_min_limit(const LLint limit) {
+  sink_min_limit =
+      limit > 0 && limit <= PARSE_SINK_MIN_LIMIT ? limit : PARSE_SINK_MIN_LIMIT;
+}
+
 size_t hts_parse_sink_limit(const LLint page_size) {
   if (page_size > INT_MAX / PARSE_SINK_MAX_RATIO)
     return (size_t) INT_MAX;
-  if (page_size > PARSE_SINK_MIN_LIMIT / PARSE_SINK_MAX_RATIO)
+  if (page_size > sink_min_limit / PARSE_SINK_MAX_RATIO)
     return (size_t) (page_size * PARSE_SINK_MAX_RATIO);
-  return (size_t) PARSE_SINK_MIN_LIMIT;
+  return (size_t) sink_min_limit;
 }
 
 /* Can 'want' more bytes go in under the limit? Latches capped when not. */
@@ -4377,9 +4385,10 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       if (ps->sink.enabled) {
         if (ps->sink.capped) {
           hts_log_print(opt, LOG_WARNING,
-                        "Rewritten copy of %s%s passed %d MiB, saved truncated",
+                        "Rewritten copy of %s%s passed " LLintP
+                        " bytes, saved truncated",
                         adr_nologin(opt, heap_adr(opt, ptr)),
-                        heap_fil(opt, ptr), (int) (ps->sink.limit >> 20));
+                        heap_fil(opt, ptr), (LLint) ps->sink.limit);
           ps->sink.capped = HTS_FALSE; // check the callback reply afresh
         }
         if (!ps->sink.oom) {
@@ -4406,14 +4415,24 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                             heap_fil(opt, ptr));
               sink_set_size(&ps->sink, 0);
               *stre->error_ = 1;
-            } else if (hts_postprocess_reply_inplace(
-                           cAddr, TypedArrayElts(ps->sink.buf),
-                           TypedArrayCapa(ps->sink.buf))) {
-              memmove(TypedArrayElts(ps->sink.buf), cAddr, (size_t) cSize);
-              sink_set_size(&ps->sink, (size_t) cSize);
             } else {
-              sink_set_size(&ps->sink, 0);
-              sink_add_n(&ps->sink, hts_span_at(cAddr, (size_t) cSize));
+              if ((size_t) cSize > ps->sink.limit) {
+                hts_log_print(opt, LOG_WARNING,
+                              "engine: postprocess-html: callback returned %d "
+                              "bytes for %s%s, saved truncated",
+                              cSize, adr_nologin(opt, heap_adr(opt, ptr)),
+                              heap_fil(opt, ptr));
+                cSize = (int) ps->sink.limit;
+              }
+              if (hts_postprocess_reply_inplace(cAddr,
+                                                TypedArrayElts(ps->sink.buf),
+                                                TypedArrayCapa(ps->sink.buf))) {
+                memmove(TypedArrayElts(ps->sink.buf), cAddr, (size_t) cSize);
+                sink_set_size(&ps->sink, (size_t) cSize);
+              } else {
+                sink_set_size(&ps->sink, 0);
+                sink_add_n(&ps->sink, hts_span_at(cAddr, (size_t) cSize));
+              }
             }
           }
         }

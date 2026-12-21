@@ -1431,6 +1431,69 @@ static int st_sink(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* A postprocess hook that hands back its own buffer, carg's hts_buf. */
+static int __cdecl sink_crawl_postprocess(t_hts_callbackarg *carg,
+                                          httrackp *opt, char **html, int *len,
+                                          const char *adr, const char *fil) {
+  const hts_buf *const reply = (const hts_buf *) CALLBACKARG_USERDEF(carg);
+
+  (void) opt;
+  (void) adr;
+  (void) fil;
+  *html = reply->p;
+  *len = (int) reply->size;
+  return 1;
+}
+
+/* -#test=sink-crawl <min-limit> <reply-bytes> <url> <dir> [word]...: mirrors
+   url with hts_parse_sink_limit()'s floor lowered to min-limit, and with a
+   postprocess hook replying reply-bytes of 'z' unless that is 0. */
+static int st_sinkcrawl(httrackp *opt, int argc, char **argv) {
+  /* -q without Q: the shell reads hts-log.txt */
+  char name[] = "httrack", o[] = "-O", quiet[] = "-q", nosandbox[] = "-@s0";
+  char *args[16];
+  int nargs = 0, i;
+  long min_limit, reply_size;
+  hts_buf reply = {NULL, 0};
+  httrackp *run;
+
+  (void) opt;
+  if (argc < 4 || argc > 4 + 8) {
+    printf("usage: -#test=sink-crawl <min-limit> <reply-bytes> <url> <dir> "
+           "[word]...\n");
+    return 1;
+  }
+  min_limit = strtol(argv[0], NULL, 10);
+  reply_size = strtol(argv[1], NULL, 10);
+  if (min_limit <= 0 || reply_size < 0) {
+    printf("sink-crawl: bad size\n");
+    return 1;
+  }
+  args[nargs++] = name;
+  args[nargs++] = argv[2];
+  args[nargs++] = o;
+  args[nargs++] = argv[3];
+  args[nargs++] = quiet;
+  args[nargs++] = nosandbox;
+  for (i = 4; i < argc; i++)
+    args[nargs++] = argv[i];
+  run = hts_create_opt();
+  if (reply_size != 0) {
+    reply.size = (size_t) reply_size;
+    reply.p = (char *) malloct(reply.size);
+    assertf(reply.p != NULL);
+    memset(reply.p, 'z', reply.size);
+    CHAIN_FUNCTION(run, postprocess, sink_crawl_postprocess, &reply);
+  }
+  hts_parse_sink_set_min_limit((LLint) min_limit);
+  (void) hts_main2(nargs, args, run); /* the shell reads the mirror */
+  hts_parse_sink_set_min_limit(0);
+  hts_free_opt(run);
+  freet(reply.p);
+  printf("sink-crawl: done\n");
+  return 0;
+}
+
 /* engine_stats_tick() refreshes in full every HTS_STATS_TICK calls only. */
 static int st_statstick(httrackp *opt, int argc, char **argv) {
   const hts_stat_struct saved = HTS_STAT;
@@ -2188,6 +2251,10 @@ const struct selftest_entry selftests_parse[] = {
      "the parser's output writers: escaping per script state, and nothing "
      "buffered for a page not saved as HTML",
      st_sink},
+    {"sink-crawl", "<min-limit> <reply-bytes> <url> <dir> [word]...",
+     "mirror url with a lowered rewritten-page cap, and an optional "
+     "postprocess reply",
+     st_sinkcrawl},
     {"statstick", "",
      "engine_stats_tick throttle: a full engine_stats() every "
      "HTS_STATS_TICK calls, the counter resets on each",
