@@ -3945,8 +3945,8 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       }
     }
 
-    // Indexing!
-    if (opt->kindex != HTS_KINDEX_OFF) {
+    // link 0 lists the start URLs, logins included, and is not mirror content
+    if (opt->kindex != HTS_KINDEX_OFF && ptr > 0) {
       if (index_keyword(hts_span_at(r->adr, (size_t) r->size), r->contenttype,
                         heap_sav(opt, ptr), StringBuff(opt->path_html_utf8))) {
         hts_log_print(opt, LOG_DEBUG, "indexing file..done");

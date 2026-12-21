@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# -%I1 folds UTF-8 accents and case, counts each word once per page, and
-# leaves no stale bytes at the end of index.txt.
+# -%I1 folds UTF-8 accents and case, counts each word once per page, leaves
+# no stale bytes at the end of index.txt, and keeps the start URLs out of it.
 
 set -euo pipefail
 
@@ -54,3 +54,10 @@ bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp/b")" \
     --file-matches ../index.txt '^.ignored' \
     --file-not-matches ../index.txt '^.(=|[0-9]+ )' \
     httrack BASEURL/index.html -q -%I1
+
+# the start URLs, and their login, are not mirror content
+bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp/a")" \
+    --file-matches ../index.txt '^alpha' \
+    --file-not-matches ../index.txt '^(http|seeduser|seedpass)' \
+    httrack 'http://seeduser:seedpass!@BASEHOST/index.html' -q -%I1 \
+    --disable-passwords
