@@ -1310,11 +1310,11 @@ static hts_boolean fix_bogus_mime(httrackp *opt, int ptr, htsblk *r) {
   return HTS_FALSE;
 }
 
-/* Type an untyped script or style sheet by its loading element, not its URL,
-   as an untyped page may live at node.js. A type the URL overrides counts. */
+/* Type an untyped script or sheet by its loading element, never its URL. */
 static void type_untyped_body(httrackp *opt, int ptr, htsblk *r) {
   if (!hts_streq_ci(r->contenttype, HTS_UNKNOWN_MIME) &&
-      !may_unknown(opt, r->contenttype))
+      (!may_unknown(opt, r->contenttype) ||
+       may_be_hypertext_mime__(r->contenttype)))
     return;
   switch (heap_at(opt, ptr)->fetch.dest) {
   case HTS_FETCH_DEST_SCRIPT:

@@ -4,7 +4,8 @@
 # quiet/q.js must match q.bin, and json/d.json must stay unscanned.
 # Untyped, or typed as text/plain or octet-stream, a script or style sheet is
 # read as its element loads it. An untyped page at page/node.js stays a page,
-# and a declared JSON type stays unscanned under a script element.
+# and under a script element a declared JSON type stays unscanned while a
+# declared page or playlist keeps its own parser.
 
 set -euo pipefail
 
@@ -29,6 +30,7 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
     --files-identical 'jsmime/quiet/octet.htm' 'jsmime/quiet/sheet.bin' \
     --found 'jsmime/unt1.html' --found 'jsmime/unt2.html' \
     --not-found 'jsmime/jsn2.html' \
+    --found 'jsmime/htm1.html' --found 'jsmime/pls1.html' \
     --found 'jsmime/json/d.json' --not-found 'jsmime/jsn1.html' \
-    --files 36 \
+    --files 40 \
     httrack 'BASEURL/jsmime/index.html'

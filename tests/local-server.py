@@ -1099,6 +1099,9 @@ class Handler(SimpleHTTPRequestHandler):
             body += '\t<link rel="stylesheet" href="quiet/linkedsheet" />\n'
             # a declared non-script type stays unscanned
             body += '\t<script src="quiet/data.htm"></script>\n'
+            # a declared page or playlist keeps its own parser
+            body += '\t<script src="quiet/page.htm"></script>\n'
+            body += '\t<script src="quiet/list.htm"></script>\n'
             body += '\t<a href="json/d.json">data</a>\n'
             self.send_html(body)
             return
@@ -1118,6 +1121,8 @@ class Handler(SimpleHTTPRequestHandler):
             "quiet/linked": (b'var u = "/jsmime/unt1.html";\n', None),
             "quiet/linkedsheet": (b"a { background: url(../unt2.html); }\n", None),
             "quiet/data.htm": (b'var u = "/jsmime/jsn2.html";\n', "application/json"),
+            "quiet/page.htm": (b"<a href=/jsmime/htm1.html>x</a>\n", "text/html"),
+            "quiet/list.htm": (b"/jsmime/pls1.html\n", "audio/x-mpegurl"),
         }
         if rest in untyped:
             self.send_raw(*untyped[rest])
