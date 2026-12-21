@@ -359,7 +359,7 @@ regen:
   "\tdo not share these files/folders if you want these information to remain private" LF
 
 /* Written verbatim, not through hts_template_format: no %s, no doubled %.
-   Anyone can link here, so the script shows link= only as a web URL, and as data. */
+   Anyone can link here, so the script shows link= only as a web URL, set through the DOM. */
 #define HTS_DATA_UNKNOWN_HTML \
   "<html xmlns=\"http://www.w3.org/1999/xhtml\" lang=\"en\">" LF\
   "" LF\

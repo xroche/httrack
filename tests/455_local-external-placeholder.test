@@ -4,7 +4,6 @@
 # choice knew only .gif/.jpg/.xbm, so a .png <img> was handed an HTML page.
 # The page.html line is a control for the ishtml() path this change leaves alone.
 # f.zzzz has no known type, which is what the get_httptype_sized() guard is for.
-# The last three: external.html shows only a web URL from link=, never as markup.
 set -e
 
 : "${top_srcdir:=..}"
@@ -22,6 +21,48 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
     --file-matches '../external.gif' '^GIF89a' \
     --file-not-matches '../external.html' '^GIF89a' \
     --file-matches 'extplaceholder/index.html' 'external\.html\?link=http://[^"]*/page\.html' \
-    --file-matches '../external.html' '/\^\(https\?\|ftp\|file\):\\/\\//i\.test\(link\)' \
-    --file-not-matches '../external.html' 'href=[^ >]*\+' \
     httrack 'BASEURL/extplaceholder/index.html' -r1 -x
+
+# external.html links to link= only when it is a web URL, and never as markup.
+js=$(awk '{ sub(/\r$/, "") }
+    /^#define HTS_DATA_UNKNOWN_HTML \\/ { on = 1; next }
+    on && /<script/ { s = 1; next }
+    on && /<\/script>/ { exit }
+    s' "$top_srcdir/src/hts-indextmpl.h" |
+    sed -e 's/^[[:space:]]*"//' -e 's/" LF\\$//' -e 's/\\"/"/g' -e 's/\\\\/\\/g')
+grep -qF 'document.location' <<<"$js" || {
+    echo "no script in external.html" >&2
+    exit 1
+}
+if command -v node >/dev/null 2>&1; then
+    out=$(node -e '
+const js = process.argv[1];
+function run(link) {
+    const a = { kids: [], appendChild(n) { this.kids.push(n.text); } };
+    const out = [];
+    const document = {
+        location: "file:///m/external.html?link=" + link,
+        write(s) { out.push(s); },
+        getElementById() { return a; },
+        createTextNode(t) { return { text: t }; },
+    };
+    new Function("document", js)(document);
+    return { a, out: out.join("") };
+}
+const bad = run("javascript:alert(1)");
+if ("href" in bad.a || !bad.out.includes("no location defined"))
+    throw new Error("a javascript: link was shown");
+const url = "http://a/\"><b>x";
+const ok = run(url);
+if (ok.a.href !== url || ok.a.kids.join("") !== url || "innerHTML" in ok.a ||
+    ok.out.includes("<b>x"))
+    throw new Error("a web link was not shown as data");
+console.log("ok");
+' "$js")
+    test "$out" = ok || {
+        echo "external.html script: $out" >&2
+        exit 1
+    }
+else
+    echo "no node, so the external.html script check did not run"
+fi
