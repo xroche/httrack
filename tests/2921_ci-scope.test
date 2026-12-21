@@ -69,37 +69,52 @@ expect true "configure.ac on page two" "[{\"filename\": \"src/a.c\", $c}][{\"fil
 
 test -z "$bad" || fail "ci-scope picked the wrong scope:$bad"
 
-# ci-scope-pr.sh against a gh stub that fails its first $dir/fails calls.
+# ci-scope-pr.sh against a gh stub whose calls to $dir/failon fail $dir/fails
+# times, each after printing a page that would say "full".
 mkdir "$dir/bin"
 cat >"$dir/bin/gh" <<'STUB'
 #!/bin/bash
-n=$(($(cat "$STUB_DIR/calls") + 1))
-echo "$n" >"$STUB_DIR/calls"
-if test "$n" -le "$(cat "$STUB_DIR/fails")"; then
-    echo "gh: Server Error (HTTP 502)" >&2
-    exit 1
-fi
+echo "$*" >>"$STUB_DIR/calls"
 case "$*" in
-*/labels*) echo bug ;;
-*/files*) echo '[{"filename": "src/htsparse.c", "patch": "+a"}]' ;;
+*/labels*) out=bug ;;
+*/files*) out='[{"filename": "src/htsparse.c", "patch": "+a"}]' ;;
 esac
+case "$*" in
+*"/$(cat "$STUB_DIR/failon")"*)
+    n=$(cat "$STUB_DIR/fails")
+    if test "$n" -gt 0; then
+        echo $((n - 1)) >"$STUB_DIR/fails"
+        echo '[{"filename": "configure.ac", "patch": "+a"}]'
+        echo "gh: Server Error (HTTP 502)" >&2
+        exit 1
+    fi
+    ;;
+esac
+echo "$out"
 STUB
-pr_scope() { # pr_scope <failing calls>: prints "<answer> <gh calls>"
+cat >"$dir/bin/sleep" <<'STUB'
+#!/bin/bash
+echo "$1" >>"$STUB_DIR/sleeps"
+STUB
+chmod +x "$dir/bin/gh" "$dir/bin/sleep"
+pr_scope() { # pr_scope <labels|files> <failures> <want: answer, gh calls, sleeps>
     local got
-    echo 0 >"$dir/calls"
-    echo "$1" >"$dir/fails"
-    got=$(PATH="$dir/bin:$PATH" STUB_DIR=$dir CI_SCOPE_RETRY_DELAYS="0 0" \
+    : >"$dir/calls"
+    : >"$dir/sleeps"
+    echo "$1" >"$dir/failon"
+    echo "$2" >"$dir/fails"
+    got=$(PATH="$dir/bin:$PATH" STUB_DIR=$dir \
         bash "$top/tools/ci-scope-pr.sh" o/r 1 "$dir" 2>"$dir/stderr") || got="exit $?"
-    echo "$got $(cat "$dir/calls")"
+    got="$got $(wc -l <"$dir/calls" | tr -d ' ') $(tr '\n' ' ' <"$dir/sleeps")"
+    test "$got" = "$3" || fail "ci-scope-pr.sh with $2 failed $1 calls: got '$got', want '$3'"
 }
-chmod +x "$dir/bin/gh"
-got=$(pr_scope 0)
-test "$got" = "false 2" || fail "ci-scope-pr.sh with a working API: got $got, want false 2"
-got=$(pr_scope 1)
-test "$got" = "false 3" || fail "ci-scope-pr.sh after one 502: got $got, want false 3"
+pr_scope files 0 "false 2 "
+pr_scope labels 1 "false 3 5 "
 command grep -q retrying "$dir/stderr" || fail "ci-scope-pr.sh did not say it retried"
-got=$(pr_scope 99)
-test "$got" = "true 3" || fail "ci-scope-pr.sh with a dead API: got $got, want true 3"
+pr_scope files 1 "false 3 5 "
+pr_scope files 2 "false 4 5 15 "
+pr_scope labels 99 "true 3 5 15 "
+pr_scope files 99 "true 4 5 15 "
 command grep -q '^::warning::' "$dir/stderr" || fail "ci-scope-pr.sh fell back to every leg silently"
 
 echo "ci-scope OK ($n cases, and the API retry)"

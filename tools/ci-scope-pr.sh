@@ -7,8 +7,7 @@ repo=$1
 pr=$2
 tmp=$3
 here=$(dirname "$0")
-# Seconds to wait before each retry, overridable so a test need not sleep.
-delays=${CI_SCOPE_RETRY_DELAYS:-5 15}
+delays="5 15" # seconds before each retry
 
 # fetch <out> <gh api args...>: retries a failed call, and fails after the last.
 fetch() {
