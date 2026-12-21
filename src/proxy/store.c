@@ -934,6 +934,41 @@ static void index_base_path(hts_buf path, const char *filename) {
   }
 }
 
+/* index_base_path() in UTF-8, as the X-Save names joined to it: a Windows
+   command line gives the archive name in the ANSI code page. */
+static void index_base_path_utf8(hts_buf path, const char *filename) {
+#ifdef _WIN32
+  WCHAR wname[CATBUFF_SIZE];
+  char name[CATBUFF_SIZE];
+
+  path.p[0] = '\0';
+  if (MultiByteToWideChar(CP_ACP, 0, filename, -1, wname,
+                          (int) (sizeof(wname) / sizeof(wname[0]))) > 0 &&
+      WideCharToMultiByte(CP_UTF8, 0, wname, -1, name, (int) sizeof(name), NULL,
+                          NULL) > 0) {
+    index_base_path(path, name);
+  }
+#else
+  index_base_path(path, filename);
+#endif
+}
+
+/* Opens a file the engine saved under a UTF-8 name, as its FOPEN() does,
+   since ProxyTrack does not link hts_fopen_utf8(). */
+static FILE *fopen_saved(const char *name) {
+#ifdef _WIN32
+  WCHAR wname[CATBUFF_SIZE];
+
+  if (MultiByteToWideChar(CP_UTF8, 0, name, -1, wname,
+                          (int) (sizeof(wname) / sizeof(wname[0]))) <= 0) {
+    return NULL;
+  }
+  return _wfopen(wname, L"rb");
+#else
+  return FOPEN(name, "rb");
+#endif
+}
+
 /* The engine lowercases the host directory but not the key, so ignore case.
    ProxyTrack does not link strstrcase(). */
 static const char *save_find_host(const char *save, const char *host) {
@@ -1092,7 +1127,7 @@ hts_boolean PT_LoadCache__New(PT_Index index_, const char *filename) {
 
       walk.index = index;
       walk.firstSeen = HTS_FALSE;
-      index_base_path(HTS_BUF(index->path), filename);
+      index_base_path_utf8(HTS_BUF(index->path), filename);
 
       /* Ready directory entries */
       if (hts_cache_walk_index(zFile, index_entry_new, index_bad_new, &walk,
@@ -1275,8 +1310,8 @@ static PT_Element PT_ReadCache__New(PT_Index index_, const char *url,
                     r->statuscode = STATUSCODE_INVALID;
                     strcpybuff(r->msg, "Cache Read Error : Bad Size");
                   } else {
-                    FILE *fp = fopen(
-                        file_convert(HTS_BUF(catbuff), previous_save), "rb");
+                    FILE *fp = fopen_saved(
+                        file_convert(HTS_BUF(catbuff), previous_save));
 
                     if (fp != NULL &&
                         !cache_fits(fp, stream_size(fp), r->size)) {
@@ -1884,6 +1919,7 @@ static PT_Element PT_ReadCache__Old(PT_Index index_, const char *url,
           r->adr = NULL;
           if (pos < 0) {
             if (flags & FETCH_BODY) {
+              /* plain fopen(): .dat caches are older than UTF-8 save names */
               FILE *fp = fopen(previous_save, "rb");
 
               if (fp != NULL) {
