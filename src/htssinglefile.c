@@ -618,7 +618,7 @@ static hts_boolean sf_inline(sf_ctx *ctx, const char *base_dir, hts_span ref,
                           (size + 2) / 3 * 4,
                       depth);
   if (cost > ctx->budget) { /* the page has inlined all it may */
-    sf_warn_oversize(ctx, StringBuff(path), size, ctx->budget);
+    sf_warn_oversize(ctx, StringBuff(path), cost, ctx->budget);
     goto fallback;
   }
   file = sf_readfile(StringBuff(path), &file_len);
