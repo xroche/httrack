@@ -83,6 +83,62 @@ for i in 1 4 221 224; do
 done
 grep -q '^cookie \.other\.test C5=' <<<"$out" &&
     fail "the record dropped in its place was kept: $out"
+# a key on another host does not keep a record of the same name and path
+{
+    printf '%s\n' '# HTTrack bundle 1' cookies
+    records elsewhere.test 4
+} >"$tmpdir/dom.hts"
+touch -t 202001010000 "$tmpdir/dom.hts"
+out=$(httrack -O /dev/null '-#test=bundle' "$dir" \
+    'http://www.alpha.test/#httrack-bundle=full' \
+    'http://www.elsewhere.test/#httrack-bundle=dom' "jar:$dir/cookies.txt" \
+    2>"$tmpdir/err" | tr -d '\r')
+grep -q '^cookie \.other\.test C1=' <<<"$out" &&
+    fail "a key on another host kept C1: $out"
+# dom.hts drops C5 to C8 for its own records
+grep -q '^cookie \.other\.test C9=' <<<"$out" ||
+    fail_dump "C9 was dropped in place of C1: $out" "$tmpdir/err"
+# a record a newer bundle replaces may go, in either load order
+for i in $(seq 1 7); do
+    printf '.big.test%sTRUE%s/%sFALSE%s0%sK%d%s%s\n' "$tab" "$tab" "$tab" \
+        "$tab" "$tab" "$i" "$tab" "$(repeat_chars 4050 k)"
+done >"$tmpdir/big.txt"
+touch -t 201901010000 "$tmpdir/big.txt"
+printf '%s\n' '# HTTrack bundle 1' cookies >"$tmpdir/k2.hts"
+sed "s/k*\$/new/" "$tmpdir/big.txt" >>"$tmpdir/k2.hts"
+printf '%s\n' '# HTTrack bundle 1' cookies \
+    ".alpha.test${tab}TRUE${tab}/${tab}FALSE${tab}0${tab}SID${tab}$(repeat_chars 1500 s)" \
+    >"$tmpdir/sid.hts"
+for order in 'sid k2' 'k2 sid'; do
+    urls=()
+    for b in $order; do
+        test "$b" = k2 && host=big || host=alpha
+        urls+=("http://www.$host.test/#httrack-bundle=$b")
+    done
+    out=$(httrack -O /dev/null '-#test=bundle' "$dir" "${urls[@]}" \
+        "jar:$dir/big.txt" 2>"$tmpdir/err" | tr -d '\r')
+    grep -q '^refused' <<<"$out" && fail_dump "$order refused: $out" "$tmpdir/err"
+    grep -q '^cookie \.alpha\.test SID' <<<"$out" ||
+        fail_dump "$order lost the SID: $out" "$tmpdir/err"
+    for i in $(seq 1 7); do
+        grep -qx "cookie \.big\.test K$i=new" <<<"$out" ||
+            fail_dump "$order lost K$i: $out" "$tmpdir/err"
+    done
+done
+# a record an earlier bundle loaded stays, though its shorter path goes first
+sed "s|${tab}/${tab}|${tab}/x${tab}|" "$tmpdir/big.txt" >"$tmpdir/bigx.txt"
+touch -t 201901010000 "$tmpdir/bigx.txt"
+printf '%s\n' '# HTTrack bundle 1' cookies \
+    ".big.test${tab}TRUE${tab}/${tab}FALSE${tab}0${tab}N${tab}$(repeat_chars 4050 n)" \
+    >"$tmpdir/n.hts"
+out=$(httrack -O /dev/null '-#test=bundle' "$dir" \
+    'http://www.big.test/#httrack-bundle=n' \
+    'http://www.alpha.test/#httrack-bundle=sid' "jar:$dir/bigx.txt" \
+    2>"$tmpdir/err" | tr -d '\r')
+grep -q '^cookie \.alpha\.test SID' <<<"$out" ||
+    fail_dump "n sid lost the SID: $out" "$tmpdir/err"
+grep -qx "cookie \.big\.test N=$(repeat_chars 4050 n)" <<<"$out" ||
+    fail_dump "an earlier bundle lost N: $(firstline "$out")" "$tmpdir/err"
 
 # hosts under their share keep their records, so a bundle that needs them stops
 {

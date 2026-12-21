@@ -597,7 +597,9 @@ typedef struct bundle_jar {
   const bundle *b;
   t_cookie *all_bundles; /* every bundle's records so far */
   t_cookie *alone;       /* the same in a jar of opt->cookie's size, or NULL */
-  t_cookie *named;       /* every bundle's keys, kept when the jar is full */
+  /* Keys kept when the jar is full: bundles' records so far, and every key a
+     bundle the jar wins over names. */
+  t_cookie *named;
   /* Hosts of skipped clashes, checked after every bundle loads. NULL refuses at
      once. */
   bundle_clashes *clashes;
@@ -658,6 +660,8 @@ static hts_boolean bundle_admit(cookie_filter *filter, t_cookie *cookie,
     // mine holds fewer records than all_bundles, so it has room
     (void) cookie_set(ctx->mine, name, value, domain, path, NULL);
   }
+  if (filter->why == NULL && ctx->named != NULL)
+    (void) cookie_set(ctx->named, name, "", domain, path, NULL);
   if (filter->why != NULL) {
     if (!ctx->give_way)
       return HTS_FALSE;
@@ -832,9 +836,10 @@ static hts_boolean bundle_note_key(cookie_filter *filter, t_cookie *cookie,
   return HTS_FALSE;
 }
 
-/* Add the name, domain and path of b's cookies to named, quietly: bundle_load
-   reads b again and reports. */
-static void bundle_name_keys(httrackp *opt, bundle *b, t_cookie *named) {
+/* Add the name, domain and path of b's cookies to named when jar_file is newer
+   than b, quietly: bundle_load reads b again and reports. */
+static void bundle_name_keys(httrackp *opt, bundle *b, const char *jar_file,
+                             t_cookie *named) {
   char err[256];
   FILE *const fp = bundle_open(opt, b, HTS_BUF(err));
   cookie_filter filter;
@@ -843,6 +848,11 @@ static void bundle_name_keys(httrackp *opt, bundle *b, t_cookie *named) {
 
   if (fp == NULL)
     return;
+  // a newer bundle replaces the jar's copy, which may go first
+  if (!bundle_jar_wins(b, jar_file)) {
+    fclose(fp);
+    return;
+  }
   src = text_src_file(fp);
   if (bundle_read_head(HTS_LOG_QUIET, b, &src, &cookies_line, HTS_BUF(err)) &&
       cookies_line != 0) {
@@ -931,9 +941,9 @@ hts_boolean hts_bundle_load_all(httrackp *opt, const char *jar_file,
   if (alone != NULL) {
     alone->max_len = opt->cookie->max_len;
     named->max_len = sizeof(named->data);
-    // a bundle loaded first must not evict what a later one names
+    // a bundle loaded first must not evict what a later one keeps from the jar
     for (i = 0; i < n; i++)
-      bundle_name_keys(opt, &items[i], named);
+      bundle_name_keys(opt, &items[i], jar_file, named);
   }
   for (i = 0; i < n; i++)
     group[i] = i;
