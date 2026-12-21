@@ -85,8 +85,15 @@ httrack -O "$out" --repair-cache >"$tmpdir/log-r" 2>&1 ||
     fail "--repair-cache failed: $(<"$tmpdir/log-r")"
 proxytrack --convert "$tmpdir/merged.zip" "$out/hts-cache/new.zip" \
     >"$tmpdir/log-c" 2>&1 || fail "proxytrack --convert failed: $(<"$tmpdir/log-c")"
+# an output left 0644 by an older run is tightened, in both formats
+for f in old.zip old.arc; do
+    : >"$tmpdir/$f"
+    chmod 644 "$tmpdir/$f"
+    proxytrack --convert "$tmpdir/$f" "$out/hts-cache/new.zip" \
+        >"$tmpdir/log-c" 2>&1 || fail "proxytrack --convert $f failed: $(<"$tmpdir/log-c")"
+done
 assert_private "cache copies" "$tmpdir" mirror/hts-cache/meta.zip \
-    mirror/hts-cache/new.zip merged.zip
+    mirror/hts-cache/new.zip merged.zip old.zip old.arc
 
 # doit.log is rewritten in place, so a 0644 one from an older run must be
 # tightened. The logs are unlinked before they are made, so they cannot test it.
@@ -98,9 +105,6 @@ assert_private "update" "$out" hts-cache/doit.log
 # A crawl held on a trickling page: the lock exists only while it runs, and a
 # file made private only at the end of the run is still 644 here.
 slow="$tmpdir/slow"
-# an existing ref folder, as WebHTTrack leaves, takes the resume record's
-# first open
-mkdir -p "$slow/hts-cache/ref"
 httrack -O "$slow" --quiet --robots=0 --timeout=120 --retries=0 -c1 \
     "$BASEURL/trickle/index.html" >"$tmpdir/log3" 2>&1 &
 crawlpid=$!
@@ -114,15 +118,30 @@ done
 assert_private "running crawl" "$slow" hts-in_progress.lock hts-cache/doit.log \
     hts-log.txt hts-cache/new.txt hts-cache/new.zip
 # a non-HTML download in progress keeps a resume record
-ref=
-for _ in $(seq 1 300); do
-    for f in "$slow"/hts-cache/ref/*.ref; do
-        test -f "$f" && ref=${f#"$slow/"} && break 2
+wait_ref() { # wait_ref DIR: print the first resume record's path under DIR
+    local f
+    for _ in $(seq 1 300); do
+        for f in "$1"/hts-cache/ref/*.ref; do
+            test -f "$f" && echo "${f#"$1/"}" && return 0
+        done
+        sleep 0.1
     done
-    sleep 0.1
-done
-test -n "$ref" || fail "no resume record during the trickle crawl"
+    return 1
+}
+ref=$(wait_ref "$slow") || fail "no resume record during the trickle crawl"
 assert_private "running crawl" "$slow" "$ref"
+kill_tree "$crawlpid"
+wait "$crawlpid" 2>/dev/null || true
+crawlpid=
+
+# An existing ref folder, as WebHTTrack leaves, takes the record's first open.
+slow2="$tmpdir/slow2"
+mkdir -p "$slow2/hts-cache/ref"
+httrack -O "$slow2" --quiet --robots=0 --timeout=120 --retries=0 -c1 \
+    "$BASEURL/trickle/index.html" >"$tmpdir/log4" 2>&1 &
+crawlpid=$!
+ref=$(wait_ref "$slow2") || fail "no resume record in an existing ref folder"
+assert_private "running crawl, ref folder there" "$slow2" "$ref"
 
 # --catchurl saves the browser's request, cookies and form fields included.
 # A dangling link at hts-post0 is passed over, not followed.
