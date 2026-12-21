@@ -107,15 +107,17 @@ bundle plainm '# HTTrack bundle 1' 'ua M' 'header X-M: 1'
 selftest_queue "http://mixed.test ua=M headers=X-M: 1|" bundle "$dir" \
     'http://mixed.test/#httrack-bundle=plainm' host:http://mixed.test
 # Blanks before a start URL are skipped by the crawl, so the bundle reads its
-# https and its host behind them. A command-line space arrives as %20.
+# https, host and start URL behind them. A command-line space arrives as %20.
 bundle blank '# HTTrack bundle 1' 'ua B' 'header X-B: 1'
 bundle blanks '# HTTrack bundle 1' 'scope blank.test' 'ua B' 'header X-B: 1'
 for pre in ' ' "$tab" '%20' ' %20 '; do
     for name in blank blanks; do
         selftest_queue_lines "http://www.blank.test ua=B headers=global
-https://www.blank.test ua=B headers=X-B: 1|" bundle "$dir" \
+https://www.blank.test ua=B headers=X-B: 1|
+start http://www.blank.test https://www.blank.test/" bundle "$dir" \
             "${pre}https://www.blank.test/#httrack-bundle=$name" \
-            host:http://www.blank.test host:https://www.blank.test
+            host:http://www.blank.test host:https://www.blank.test \
+            start:http://www.blank.test
     done
 done
 bundle blanku '# HTTrack bundle 1' 'url %20https://www.blank.test/' 'ua B' \

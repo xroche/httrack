@@ -967,7 +967,7 @@ void hts_bundle_start_url(httrackp *opt, const char *adr, hts_buf url) {
   url.p[0] = '\0';
   if (b == NULL || TypedArraySize(b->start_urls) == 0)
     return;
-  start = TypedArrayNth(b->start_urls, 0);
+  start = hts_typed_url_start(TypedArrayNth(b->start_urls, 0));
   scheme = login_start(start);
   hts_buf_printf_clip(url, "%s%.*s%s", scheme == start ? "http://" : "",
                       (int) (scheme - start), start, login_end(start));
