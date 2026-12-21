@@ -5029,16 +5029,17 @@ class Handler(SimpleHTTPRequestHandler):
 
     # --- a URL whose type changes between crawls ----------------------------
     # /typeflip/<mode>/: "topdf" and "tohtml" flip about and about.php after the
-    # first crawl, "pdf" and "html" never do, and "keep" holds PDFs that answer 304.
+    # first crawl, "pdf" and "html" never do. In "keep", doc.pdf and file answer
+    # 304 on the update, while gone.pdf, lost and page answer 404. In "redir", a
+    # becomes a redirect to old, which becomes a PDF.
 
     def route_typeflip(self):
         parts = urlsplit(self.path).path.split("/")
         mode, name = parts[2], "/".join(parts[3:])
-        links = (
-            ("doc.pdf", "file", "gone.pdf")
-            if mode == "keep"
-            else ("about", "about.php")
-        )
+        links = {
+            "keep": ("doc.pdf", "file", "gone.pdf", "lost", "page"),
+            "redir": ("a", "old"),
+        }.get(mode, ("about", "about.php"))
         if name == "index.html":
             self.refetch_pass()  # counts the crawls of this mode
             self.send_html("".join('\t<a href="%s">x</a>\n' % n for n in links))
@@ -5048,13 +5049,22 @@ class Handler(SimpleHTTPRequestHandler):
             return
         crawl = Handler.REFETCH_SEEN.get("/typeflip/%s/index.html" % mode, 1)
         if mode == "keep":
-            if name == "gone.pdf" and crawl > 1:
+            if name in ("gone.pdf", "lost", "page") and crawl > 1:
                 self.send_error(404)
+            elif name == "page":
+                self.send_html("\t<p>TYPEFLIP-PAGE</p>\n")
             else:
                 self.big_send(b"%PDF-1.4\nTYPEFLIP-KEEP\n", "application/pdf")
             return
-        first = {"topdf": "html", "tohtml": "pdf"}.get(mode, mode)
-        later = {"topdf": "pdf", "tohtml": "html"}.get(mode, mode)
+        if mode == "redir" and name == "a" and crawl > 1:
+            self.send_response(301)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Location", "old")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        first = {"topdf": "html", "tohtml": "pdf", "redir": "html"}.get(mode, mode)
+        later = {"topdf": "pdf", "tohtml": "html", "redir": "pdf"}.get(mode, mode)
         kind = first if crawl <= 1 else later
         marker = "TYPEFLIP-%s-%s" % (name, kind)
         if kind == "pdf":

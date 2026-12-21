@@ -53,6 +53,17 @@ check tohtml html
 grep -q 'href="about\.html"' "${tmpdir}/tohtml/127.0.0.1_${SRV_PORT}/typeflip/tohtml/index.html" ||
     fail "the home page does not link about.html"
 
+# A redirect's reply does not confirm the type cached for its target.
+out="${tmpdir}/redir"
+dir="${out}/127.0.0.1_${SRV_PORT}/typeflip/redir"
+local_crawl --log "${tmpdir}/redir1" "${common[@]}" -O "$out" "${BASEURL}/typeflip/redir/index.html"
+local_crawl --log "${tmpdir}/redir2" "${common[@]}" -O "$out" --update "${BASEURL}/typeflip/redir/index.html"
+if ! test -f "${dir}/old.pdf" || test -e "${dir}/old.html"; then
+    fail "the redirect target was not renamed: $(find "$dir" -type f | LC_ALL=C sort)"
+fi
+grep -q 'href="old\.pdf"' "${dir}/index.html" || fail "the home page does not link old.pdf"
+ok "a redirect to a changed cached page renames it"
+
 # An unchanged update answered 304 keeps every cache entry, so the next update
 # can ask again rather than fetch it all.
 out="${tmpdir}/mini304"
@@ -72,6 +83,7 @@ grep -qE '"GET /mini304/page\.html HTTP/1\.[01]" 304' "${tmpdir}/server.log" ||
 ok "a 304 update keeps its cache entries"
 
 # Files that answer 304, or 404 where a copy exists, keep their name and bytes.
+# page.html is deleted before the update, so there is no copy to keep.
 out="${tmpdir}/keep"
 dir="${out}/127.0.0.1_${SRV_PORT}/typeflip/keep"
 for pass in 1 2; do
@@ -79,8 +91,9 @@ for pass in 1 2; do
     test "$pass" = 1 || up=(--update)
     local_crawl --log "${tmpdir}/keep${pass}" "${common[@]}" -O "$out" \
         ${up[@]+"${up[@]}"} "${BASEURL}/typeflip/keep/index.html"
+    test "$pass" != 1 || rm "${dir}/page.html"
 done
-for f in doc.pdf file.pdf gone.pdf; do
+for f in doc.pdf file.pdf gone.pdf lost.pdf; do
     test "$(cat "${dir}/${f}" 2>/dev/null)" = "$(printf '%%PDF-1.4\nTYPEFLIP-KEEP')" ||
         fail "the update lost ${f}: $(find "$dir" -type f | LC_ALL=C sort)"
     grep -q "href=\"${f}\"" "${dir}/index.html" ||
@@ -90,6 +103,10 @@ for f in doc.pdf file; do
     grep -qE "\"GET /typeflip/keep/${f} HTTP/1\\.[01]\" 304" "${tmpdir}/server.log" ||
         fail "the server never answered 304 for ${f}"
 done
-grep -q 'Kept existing file .*gone\.pdf after error 404' "${out}/hts-log.txt" ||
-    fail "the log does not say gone.pdf was kept"
+for f in gone lost; do
+    grep -q "Kept existing file .*${f}\\.pdf after error 404" "${out}/hts-log.txt" ||
+        fail "the log does not say ${f}.pdf was kept"
+done
+! grep -q 'Kept existing file .*page' "${out}/hts-log.txt" ||
+    fail "the log says the deleted page.html was kept"
 ok "a 304 or a 404 on update keeps the previous file"

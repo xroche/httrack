@@ -2916,15 +2916,15 @@ static hts_boolean back_has_previous_copy(const lien_back *b) {
          b->url_sav[0] != '\0' && fexist_utf8(b->url_sav);
 }
 
-/* Writes where the previous copy of an update is, which a -%D0 placeholder
-   learns from the cache. Is there one? */
+/* Finds an update's previous copy, through the cache for a -%D0 placeholder.
+   Is there one? */
 static hts_boolean back_previous_copy(httrackp *opt, cache_back *cache,
                                       const lien_back *b, hts_buf where) {
   hts_buf_cpy(where, "");
   if (back_has_previous_copy(b)) {
     hts_buf_cpy(where, b->url_sav);
   } else if (b->is_update && !b->testmode && b->range_req_size == 0 &&
-             cache_update_asks_type(opt) && IS_DELAYED_EXT(b->url_sav)) {
+             hts_placeholder_awaits_type(opt, b->url_sav)) {
     const htsblk r = cache_read_including_broken(
         opt, cache, b->url_adr, b->url_fil, where, hts_buf_none());
 
@@ -5504,7 +5504,7 @@ static void back_wait_cache_hit(httrackp *opt, cache_back *cache,
 
     /* hts_wait_delayed() finalizes a -%D0 placeholder under its real name */
     if (statuscode_is_http(back[i].r.statuscode) &&
-        !(cache_update_asks_type(opt) && IS_DELAYED_EXT(back[i].url_sav))) {
+        !hts_placeholder_awaits_type(opt, back[i].url_sav)) {
       hts_log_print(opt, LOG_TRACE, "finalizing after cache load");
       back_finalize(opt, cache, sback, i);
     }

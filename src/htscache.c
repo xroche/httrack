@@ -452,10 +452,6 @@ void cache_add(httrackp *opt, cache_back *cache, const htsblk *r,
                path_prefix, HTS_FALSE);
 }
 
-hts_boolean cache_update_asks_type(const httrackp *opt) {
-  return opt->cache == HTS_CACHE_TEST_UPDATE && !opt->delayed_cached;
-}
-
 htsblk cache_read(httrackp *opt, cache_back *cache, const char *adr,
                   const char *fil, const char *save, hts_buf location) {
   return cache_readex(opt, cache, adr, fil, save, location, hts_buf_none(), 0);
@@ -739,10 +735,11 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
 
               // Data is supposed to be on disk
               if (!dataincache) {
-                /* a -%D0 placeholder must not take the file's name */
-                const hts_boolean keep_name =
-                    cache_update_asks_type(opt) && IS_DELAYED_EXT(target_save);
-                const char *on_disk = keep_name ? previous_save : target_save;
+                /* hts_wait_delayed() renames it once the type is known */
+                const hts_boolean keep_previous =
+                    hts_placeholder_awaits_type(opt, target_save);
+                const char *on_disk =
+                    keep_previous ? previous_save : target_save;
 
                 r.msg[0] = '\0';
 
@@ -753,9 +750,10 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                       fconv(catbuff, sizeof(catbuff), previous_save));
                   if (fsize == r.size) {
                     // Target name is the previous name, and the file looks good: nothing to do!
-                    if (keep_name || strcmp(previous_save, target_save) == 0) {
+                    if (keep_previous ||
+                        strcmp(previous_save, target_save) == 0) {
                       // So far so good
-                      ok = 1;   // plus rien à faire
+                      ok = 1;
                     }
                     // Different filenames: rename now!
                     else {
