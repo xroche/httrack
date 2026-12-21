@@ -27,6 +27,10 @@ proj="${work}/websites/proj"
 mkdir -p "${proj}"
 printf 'MIRROR-PROBE-OK\n' >"${proj}/probe.txt"
 printf '<html><body>MIRROR-INDEX-OK</body></html>\n' >"${proj}/index.html"
+# A name the saved link escapes, and a file named like that escaped link.
+printf 'MIRROR-SPACE-OK\n' >"${proj}/site menu.js"
+printf 'MIRROR-PERCENT-OK\n' >"${proj}/site%20menu.js"
+printf 'MIRROR-UTF8-OK\n' >"${proj}/caf"$'\303\251'.txt
 
 htsserver_start --home "${work}"
 
@@ -98,6 +102,22 @@ urllib.request.urlopen(urllib.request.Request(
 check(get("/website/probe.txt") == b"MIRROR-PROBE-OK\n", "mirror file over http")
 check("MIRROR-INDEX-OK" in get("/website/index.html").decode("latin-1"),
       "mirror index over http")
+
+# The engine saves a file under its decoded name and links it encoded.
+check(get("/website/site%20menu.js") == b"MIRROR-SPACE-OK\n",
+      "an escaped link opens the decoded name")
+check(get("/website/site%2520menu.js") == b"MIRROR-PERCENT-OK\n",
+      "an escaped percent sign opens the literal name")
+check(get("/website/caf%C3%A9.txt") == b"MIRROR-UTF8-OK\n",
+      "an escaped UTF-8 name opens the decoded name")
+with urllib.request.urlopen(url + "/website/site%20menu%2Ejs", timeout=20) as r:
+    check(r.headers.get("Content-type", "") == "text/javascript",
+          "the type comes from the decoded name")
+# Each climbs out and back to a real file, so only the ".." test refuses it.
+check(status("/website/%2e%2e/proj/probe.txt") == 404, "an escaped .. is refused")
+check(status("/website/.%2E/proj/probe.txt") == 404, "a half-escaped .. is refused")
+# A decoded NUL would cut the name back to probe.txt.
+check(status("/website/probe.txt%00.html") == 404, "an escaped NUL is not decoded")
 
 body = get("/server/finished.html").decode("latin-1")
 # Match the anchor by its mirror-path label: the list below it links /website/
