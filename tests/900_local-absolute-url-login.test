@@ -1,6 +1,6 @@
 #!/bin/bash
 # The absolute writers (default external, -K, -x ?link=) keep the scheme and
-# the login, and -%x drops the login.
+# the login, and -%x drops the login. "http:////host" is never written "//host".
 set -e
 
 : "${top_srcdir:=..}"
@@ -31,6 +31,7 @@ for opts in "" -K -x; do
         --file-matches "$page" "${pre}http://user:pw@example\.invalid/login\.html\"" \
         --file-matches "$page" "${pre}ftp://example\.invalid/f\.txt\"" \
         --file-matches "$page" "${pre}http://user:pw@example\.invalid/\"" \
+        --file-not-matches "$page" '[^:/]//slashes\.invalid' \
         "${https_login[@]}" "${raw[@]}" \
         httrack "BASEURL/$page" -r2 $opts
     # shellcheck disable=SC2086 # $opts is one option or none

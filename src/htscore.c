@@ -859,9 +859,11 @@ static const char *bundle_jar_file(httrackp *opt, char buff[CATBUFF_SIZE]) {
   return buff;
 }
 
-/* Does a start URL lack a scheme? "//host" counts too, so it still becomes
-   http:////host. */
-static hts_boolean seed_needs_scheme(const char *url) {
+/* The scheme to put before a start URL: "http:" before "//host", "http://"
+   when it has none, else "". */
+static const char *seed_scheme(const char *url) {
+  if (strncmp(url, "//", 2) == 0)
+    return "http:";
   for (;;) {
     if (*url == ' ')
       url++;
@@ -870,13 +872,13 @@ static hts_boolean seed_needs_scheme(const char *url) {
     else
       break;
   }
-  return !link_has_authority(url) || strncmp(url, "//", 2) == 0;
+  return !link_has_authority(url) || strncmp(url, "//", 2) == 0 ? "http://"
+                                                                : "";
 }
 
 /* Append one start URL and its newline, defaulting to http://. */
 static void seed_append(htsbuff *primarybuff, const char *url) {
-  if (seed_needs_scheme(url))
-    htsbuff_cat(primarybuff, "http://");
+  htsbuff_cat(primarybuff, seed_scheme(url));
   htsbuff_cat(primarybuff, url);
   htsbuff_cat(primarybuff, "\n");
 }
@@ -1063,10 +1065,8 @@ static void mirror_why(httrackp *opt, char **filters, int filptr) {
 
   char BIGSTK typed[HTS_URLMAXSIZE * 2];
 
-  if (seed_needs_scheme(StringBuff(opt->why_url)))
-    snprintf(typed, sizeof(typed), "http://%s", StringBuff(opt->why_url));
-  else
-    snprintf(typed, sizeof(typed), "%s", StringBuff(opt->why_url));
+  snprintf(typed, sizeof(typed), "%s%s", seed_scheme(StringBuff(opt->why_url)),
+           StringBuff(opt->why_url));
   // a typed login reads up to the last '@' before the first '/'
   if (!hts_escape_typed_login(typed, HTS_BUF(url)))
     strcpybuff(url, typed);

@@ -3024,8 +3024,12 @@ int ident_url_absolute(const char *url, lien_adrfil *adrfil) {
   }
 
   // 2. optional "//" authority
-  if (strncmp(rest, "//", 2) == 0)
+  if (strncmp(rest, "//", 2) == 0) {
     rest += 2;
+    // a third slash leaves the host empty, else "//host" goes out schemeless
+    if (*rest == '/' && !hts_starts_with_ci(adrfil->adr, "file:"))
+      return -1;
+  }
 
   // rest now points to the path (not net path)
 
