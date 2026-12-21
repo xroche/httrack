@@ -81,3 +81,17 @@ fi
 grep -q 'Handshake Time Out' "$tmpdir/crawl3/hts-log.txt" ||
     fail_dump "crawl ended in ${wall}s but not on a handshake timeout" "$tmpdir/crawl3/hts-log.txt"
 echo "OK: flooded TLS handshake reaped by --timeout after ${wall}s"
+
+# 4. past the handshake: endless session tickets, never data, reaped on the read path.
+stop_server "$serverpid"
+make_tls_pem "$tmpdir"
+start_stall_server tickets tickets "$(nativepath "$tmpdir/both.pem")"
+wall=$(crawl_wall crawl4 "https://127.0.0.1:$port/" --timeout=5)
+if test "$wall" -ge 20 || test "$wall" -lt 3; then
+    echo "FAIL: ticket flood reaped after ${wall}s, expected about 5s" >&2
+    cat "$tmpdir/log" >&2
+    exit 1
+fi
+grep -q 'Receive Time Out' "$tmpdir/crawl4/hts-log.txt" ||
+    fail_dump "crawl ended in ${wall}s but not on a receive timeout" "$tmpdir/crawl4/hts-log.txt"
+echo "OK: post-handshake ticket flood reaped by --timeout after ${wall}s"
