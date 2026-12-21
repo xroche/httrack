@@ -2747,6 +2747,72 @@ static int st_cookiejar(httrackp *opt, int argc, char **argv) {
     (void) UNLINK(link);
     (void) UNLINK(target);
   }
+
+  /* The kernel's fs.protected_symlinks rule, refusing a link in a sticky,
+     world-writable folder unless we or the folder's owner made it. */
+  {
+    static const struct {
+      uid_t link, dir;
+      mode_t mode;
+      hts_boolean foreign;
+    } rules[] = {
+        {2, 0, 01777, HTS_TRUE},  {1, 0, 01777, HTS_FALSE},
+        {0, 0, 01777, HTS_FALSE}, {2, 0, 01775, HTS_FALSE},
+        {2, 0, 0777, HTS_FALSE},  {2, 2, 01777, HTS_FALSE},
+    };
+
+    size_t i;
+
+    for (i = 0; i < sizeof(rules) / sizeof(rules[0]); i++) {
+      if (cookie_link_foreign(rules[i].link, rules[i].dir, rules[i].mode, 1) !=
+          rules[i].foreign) {
+        printf("%s: link rule %u got it wrong\n", LABEL, (unsigned) i);
+        err = 1;
+      }
+    }
+  }
+
+  /* Making another user's link takes root. */
+  if (geteuid() == 0) {
+    char shared[HTS_URLMAXSIZE * 2];
+    char link[HTS_URLMAXSIZE * 2];
+    char target[HTS_URLMAXSIZE * 2];
+    FILE *fp;
+
+    assertf(sprintfbuff(shared, "%sshared", fpath));
+    assertf(sprintfbuff(link, "%s/jar.txt", shared));
+    assertf(sprintfbuff(target, "%sforeign-target.txt", fpath));
+    fp = FOPEN(target, "wb");
+    assertf(fp != NULL);
+    fclose(fp);
+    assertf(mkdir(shared, 0700) == 0 && chmod(shared, 01777) == 0);
+    assertf(symlink("../foreign-target.txt", link) == 0);
+    // root in a user namespace may have no second user to give the link to
+    if (lchown(link, 1, (gid_t) -1) == 0) {
+      int ret;
+
+      jar.data[0] = '\0';
+      assertf(cookie_add(&jar, "foreign", "1", "jar.test", "/") == 0);
+      ret = cookie_save(NULL, &jar, link);
+      cookiejar_slurp(target, HTS_BUF(text));
+      if (ret != -1 || text[0] != '\0') {
+        printf("%s: another user's link in a shared folder left [%s]\n", LABEL,
+               text);
+        err = 1;
+      }
+      // the shared folder's owner may link from it
+      assertf(chown(shared, 1, (gid_t) -1) == 0 && chmod(shared, 01777) == 0);
+      ret = cookie_save(NULL, &jar, link);
+      cookiejar_slurp(target, HTS_BUF(text));
+      if (ret != 0 || strstr(text, "\tforeign\t1") == NULL) {
+        printf("%s: the shared folder owner's link left [%s]\n", LABEL, text);
+        err = 1;
+      }
+    }
+    (void) UNLINK(link);
+    (void) UNLINK(target);
+    (void) RMDIR(shared);
+  }
 #endif
 
   /* An empty jar empties an existing project jar, and creates none when it is

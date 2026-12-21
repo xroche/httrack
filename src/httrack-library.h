@@ -807,7 +807,8 @@ typedef enum hts_cookies_verdict {
   HTS_COOKIES_KEPT_UNREADABLE = 3,
   /** The file is kept, because it is not a regular file. */
   HTS_COOKIES_KEPT_NOT_A_FILE = 4,
-  /** The file is kept, because it is a symbolic link to a missing file. */
+  /** The file is kept, because it is a symbolic link to a missing file, or
+      another user's link in a shared folder such as /tmp. */
   HTS_COOKIES_KEPT_DANGLING_LINK = 5,
   /** The file is not created, because its .bak exists. */
   HTS_COOKIES_KEPT_MISSING_BESIDE_BAK = 6,

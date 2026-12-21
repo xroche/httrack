@@ -912,25 +912,63 @@ static hts_boolean cookie_known_comment(const char *line) {
   return HTS_FALSE;
 }
 
-/* Copy into file the path that name names once symbolic links are followed,
-   so the load and the save find the same .bak. Returns HTS_FALSE when name
-   is a dangling link or the path does not fit. */
-static hts_boolean cookie_resolve(hts_buf file, const char *name) {
+/* The longest chain of links cookie_resolve follows, as the kernel does. */
+#define COOKIE_MAX_LINKS 40
+
 #ifndef _WIN32
-  char *real = realpath(name, NULL);
-  struct stat st;
+/* See htscookie_selftest.h. */
+hts_boolean cookie_link_foreign(uid_t link_uid, uid_t dir_uid, mode_t dir_mode,
+                                uid_t euid) {
+  return link_uid != euid && link_uid != dir_uid &&
+         (dir_mode & (S_ISVTX | S_IWOTH)) == (S_ISVTX | S_IWOTH);
+}
+#endif
 
-  if (real != NULL) {
-    const hts_boolean fits = hts_buf_try_cpy(file, real);
+/* Copy into file the path that name names once the links at name itself are
+   followed, so the load and the save find the same .bak. Folders on the way
+   are left to the kernel. Returns NULL, or the words saying why name is
+   refused. */
+static const char *cookie_resolve(hts_buf file, const char *name) {
+  static const char too_long[] = "too long a name";
+#ifndef _WIN32
+  static const char dangling[] = "a symbolic link to a missing file";
+  static const char foreign[] =
+      "another user's symbolic link in a shared folder";
+  char BIGSTK target[CATBUFF_SIZE];
+  struct stat st, dir;
+  int links;
+#endif
 
-    freet(real);
-    return fits;
+  if (!hts_buf_try_cpy(file, name))
+    return too_long;
+#ifndef _WIN32
+  // links are read here, so the kernel's fs.protected_symlinks rule is too
+  for (links = 0; lstat(file.p, &st) == 0 && S_ISLNK(st.st_mode); links++) {
+    const ssize_t len = readlink(file.p, target, sizeof(target) - 1);
+    char *const slash = strrchr(file.p, '/');
+
+    if (len <= 0 || links == COOKIE_MAX_LINKS)
+      return dangling;
+    target[len] = '\0';
+    // a relative target starts in the folder holding the link
+    if (slash != NULL)
+      slash[1] = '\0';
+    else
+      file.p[0] = '\0';
+    if (stat(file.p[0] != '\0' ? file.p : ".", &dir) != 0)
+      return dangling;
+    if (cookie_link_foreign(st.st_uid, dir.st_uid, dir.st_mode, geteuid()))
+      return foreign;
+    if (target[0] == '/')
+      file.p[0] = '\0';
+    if (!hts_buf_try_cat(file, target))
+      return too_long;
   }
   // a save would replace the link by a plain file
-  if (lstat(name, &st) == 0 && S_ISLNK(st.st_mode))
-    return HTS_FALSE;
+  if (links != 0 && stat(file.p, &st) != 0)
+    return dangling;
 #endif
-  return hts_buf_printf(file, "%s", name);
+  return NULL;
 }
 
 /* Warn, naming shown, and return HTS_TRUE when file is missing beside bak or
@@ -1359,15 +1397,15 @@ static int cookie_load_file(httrackp *opt, t_cookie *cookie, const char *given,
                             const char *start_url, hts_cookies_verdict *why) {
   char file[CATBUFF_SIZE];
   char bak[CATBUFF_SIZE];
+  const char *refused;
   int quote = 0;
   FILE *fp;
 
   *why = HTS_COOKIES_REWRITTEN;
-  if (!cookie_resolve(HTS_BUF(file), given)) {
+  refused = cookie_resolve(HTS_BUF(file), given);
+  if (refused != NULL) {
     hts_log_print(opt, LOG_WARNING,
-                  "Cookies: %s is a symbolic link to a missing file, so it "
-                  "is left unchanged",
-                  given);
+                  "Cookies: %s is %s, so it is left unchanged", given, refused);
     *why = HTS_COOKIES_KEPT_DANGLING_LINK;
     return COOKIE_LOAD_KEEP;
   }
@@ -1596,12 +1634,13 @@ static int cookie_save_to(httrackp *opt, t_cookie *cookie, const char *name,
                           hts_boolean keep_bak) {
   char file[CATBUFF_SIZE];
   char bak[CATBUFF_SIZE];
+  const char *const refused =
+      cookie_resolve(HTS_BUF(file), fconv(bak, sizeof(bak), name));
 
-  if (!cookie_resolve(HTS_BUF(file), fconv(bak, sizeof(bak), name))) {
+  if (refused != NULL) {
     hts_log_print(opt, LOG_WARNING,
-                  "Cookies: cannot rewrite %s, because it is a symbolic link "
-                  "to a missing file",
-                  name);
+                  "Cookies: cannot rewrite %s, because it is %s", name,
+                  refused);
     return -1;
   }
   // an empty jar still empties an existing file, or a deleted cookie survives
