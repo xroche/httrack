@@ -2408,11 +2408,12 @@ static int st_secretslices(httrackp *opt, int argc, char **argv) {
 }
 
 /* The work of masking a line must grow linearly with it, even when every
-   secret matches at every other byte and only the word start decides. */
+   secret matches at every other byte and only the word start decides. Only the
+   bytes before an '@', one in three here, may be compared with a secret. */
 static int secrets_cost(void) {
   httrackp *const o = hts_create_opt();
   char line[2048];
-  size_t steps[2], k;
+  size_t steps[2], budget = 0, secret_bytes = 0, k;
   int i, err = 0;
 
   if (o == NULL) {
@@ -2428,6 +2429,7 @@ static int secrets_cost(void) {
       strcatbuff(url, "@:x");
     strcatbuff(url, "@h/");
     hts_secret_add_login(o, url);
+    secret_bytes += 1 + 3 * (size_t) i;
   }
   for (k = 0; k < 2; k++) {
     const int reps = k == 0 ? 300 : 600;
@@ -2436,8 +2438,10 @@ static int secrets_cost(void) {
     for (i = 0; i < reps; i++)
       strcatbuff(line, ":x@");
     steps[k] = secret_mask_steps(o, hts_span_of(line));
+    if (k == 0)
+      budget = strlen(line) * (32 + 1 + secret_bytes / 2);
   }
-  if (steps[0] == 0 || steps[1] >= 3 * steps[0]) {
+  if (steps[0] == 0 || steps[0] > budget || steps[1] >= 3 * steps[0]) {
     fprintf(stderr, "secrets: masking cost %lu then %lu steps\n",
             (unsigned long) steps[0], (unsigned long) steps[1]);
     err = 1;

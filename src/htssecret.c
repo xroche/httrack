@@ -160,33 +160,40 @@ static hts_boolean word_start(const char *s, size_t i) {
              : HTS_FALSE;
 }
 
-/* Is c a byte where a login's userinfo cannot reach back past? */
+/* Does c end the word a login's userinfo starts in? */
 static hts_boolean login_stop(char c) {
   return strchr("/ \t\r\n", c) != NULL ? HTS_TRUE : HTS_FALSE;
 }
 
 /* Does the n bytes at s.p + i stand as a login, as in "SECRET@" or
    "user:SECRET@", whose userinfo starts a word? word is the offset just past
-   the last login_stop() byte before i, or 0. */
-static hts_boolean login_at(hts_span s, size_t i, size_t n, size_t word) {
+   the last login_stop() byte before i, or 0. *steps counts the bytes read. */
+static hts_boolean login_at(hts_span s, size_t i, size_t n, size_t word,
+                            size_t *steps) {
   // schemes whose "name:local@host" is an address, not a login
   static const char *const opaque[] = {"mailto", "news", "sip",
                                        "sips",   "tel",  "xmpp"};
   size_t u = i, k;
 
+  (*steps)++;
   if (i != 0 && s.p[i - 1] == ':') {
     u = word;
-    for (k = 0; k < sizeof(opaque) / sizeof(opaque[0]); k++)
-      if (hts_span_eq_ci(hts_span_at(s.p + u, i - 1 - u),
-                         hts_span_of(opaque[k])))
-        return HTS_FALSE;
+    for (k = 0; k < sizeof(opaque) / sizeof(opaque[0]); k++) {
+      const hts_span scheme = hts_span_of(opaque[k]);
+
+      if (scheme.len == i - 1 - u) {
+        *steps += scheme.len;
+        if (hts_span_eq_ci(hts_span_at(s.p + u, scheme.len), scheme))
+          return HTS_FALSE;
+      }
+    }
   }
   return word_start(s.p, u);
 }
 
 /* Returns the length of the longest secret of set standing at s.p + i, or 0. A
    URL password counts only as a login, a header token anywhere. word is as for
-   login_at(), and *steps counts the secrets tried. */
+   login_at(), and *steps counts the secrets tried and the bytes compared. */
 static size_t secret_at(const hts_secret_set *set, hts_span s, size_t i,
                         size_t word, size_t *steps) {
   size_t best = 0;
@@ -198,10 +205,12 @@ static size_t secret_at(const hts_secret_set *set, hts_span s, size_t i,
 
     (*steps)++;
     if (n <= best || n > s.len - i ||
-        (login && (n == s.len - i || s.p[i + n] != '@')) ||
-        memcmp(s.p + i, set->item[k], n) != 0)
+        (login && (n == s.len - i || s.p[i + n] != '@')))
       continue;
-    if (!login || login_at(s, i, n, word))
+    *steps += n;
+    if (memcmp(s.p + i, set->item[k], n) != 0)
+      continue;
+    if (!login || login_at(s, i, n, word, steps))
       best = n;
   }
   return best;
