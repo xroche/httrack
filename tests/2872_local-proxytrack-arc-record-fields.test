@@ -13,7 +13,7 @@ dir=$(mktemp -d)
 cleanup() { rm -rf "$dir"; }
 cleanup_push cleanup
 
-# the longest line the loader reads in full: sizeof(_PT_Index__Arc.line) - 2
+# the longest record line the writer emits: ARC_WRITE_LINE_MAX in store.c
 LINEMAX=2046
 BODY=BODYMARKER
 printf '%s' "$BODY" >"$dir/body"

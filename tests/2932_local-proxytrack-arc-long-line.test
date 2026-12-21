@@ -1,0 +1,73 @@
+#!/bin/bash
+#
+# ProxyTrack's .arc loader reads a long record line whole, and refuses a line
+# too long for its buffer rather than read its tail as a line of its own.
+
+set -euo pipefail
+export LC_ALL=C
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+# shellcheck source=tests/arclib.sh
+. "${0%"${0##*/}"}./arclib.sh"
+
+dir=$(mktemp -d)
+cleanup() { rm -rf "$dir"; }
+cleanup_push cleanup
+
+# sizeof(_PT_Index__Arc.line) - 2: a line this long may have been cut
+LINEMAX=8190
+
+page() { # page FILE BODY [EXTRA_HEADER]
+    printf 'HTTP/1.0 200 OK\r\nContent-Type: text/html\r\n%sContent-Length: %d\r\n\r\n' \
+        "${3:-}" "${#2}" >"$1.hdr"
+    printf '%s' "$2" >"$1.body"
+}
+
+longurl=http://b.example/$(repeat_chars 3000 b)
+# the tail past the buffer starts exactly at "Location:"
+longhdr="X-Long: $(repeat_chars $((LINEMAX - 8)) A)Location: http://evil.example/"$'\r\n'
+page "$dir/a" AAAA
+page "$dir/b" BBBB
+page "$dir/c" CCCC "$longhdr"
+page "$dir/d" DDDD
+page "$dir/e" EEEE
+{
+    arc_filedesc
+    arc_record http://a.example/a.html text/html 200 "$dir/a.hdr" "$dir/a.body"
+    printf '\n'
+    arc_record "$longurl" text/html 200 "$dir/b.hdr" "$dir/b.body"
+    printf '\n'
+    arc_record http://c.example/c.html text/html 200 "$dir/c.hdr" "$dir/c.body"
+    printf '\n'
+    arc_record http://d.example/d.html text/html 200 "$dir/d.hdr" "$dir/d.body"
+    printf '\n'
+    arc_record "http://e.example/$(repeat_chars $LINEMAX e)" text/html 200 \
+        "$dir/e.hdr" "$dir/e.body"
+    printf '\n'
+    arc_record http://f.example/f.html text/html 200 "$dir/a.hdr" "$dir/a.body"
+} >"$dir/in.arc"
+
+proxytrack --convert "$dir/out.arc" "$dir/in.arc" >"$dir/log" 2>&1 ||
+    fail "proxytrack died: $(<"$dir/log")"
+items=$(sed -n 's/^processed: .*(\([0-9]*\) items added)$/\1/p' "$dir/log")
+test "$items" = 4 || fail "$items records loaded, not the 4 before the over-long line: $(<"$dir/log")"
+
+# the .arc writer keeps its lines short, so read the long name in a .zip
+proxytrack --convert "$dir/out.zip" "$dir/in.arc" >"$dir/zlog" 2>&1 ||
+    fail "proxytrack died: $(<"$dir/zlog")"
+grep -aqF "${longurl#http://}" "$dir/out.zip" || fail "the 3000-byte URL record was lost"
+grep -aq '^http://d.example/d.html ' "$dir/out.arc" ||
+    fail "the record after the long URL was lost"
+grep -q 'is too long, aborting read' "$dir/log" ||
+    fail "the over-long record line was not reported: $(<"$dir/log")"
+! grep -aq '^http://[ef]\.example/' "$dir/out.arc" ||
+    fail "a record at or past the over-long line was loaded"
+
+# Control: the record carrying the long header is read, with its body.
+grep -aq '^http://c.example/c.html ' "$dir/out.arc" || fail "the long-header record was lost"
+grep -aqF CCCC "$dir/out.arc" || fail "the long-header record lost its body"
+! grep -aqF evil.example "$dir/out.arc" || fail "the tail of a cut header was read as a header"
+! grep -aq '^X-Long:' "$dir/out.arc" || fail "a cut header was kept clipped"
+
+echo "OK: long .arc lines are read whole or refused"

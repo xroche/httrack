@@ -278,7 +278,7 @@ cases = {
 probe = archive(b"straddle", v10 % b"straddle" + b"\n")
 # exactly as long as linput() will return, so a scan reading one character less
 # loses the length field and stops seeing the line
-LINPUT_MAX = 2046
+LINPUT_MAX = 8190
 _vdata = b"VICTIMxyz"
 _head = b"dns:longmax/"
 _tail = b"/victim.html 0.0.0.0 " + date + b" text/html %d\n"
