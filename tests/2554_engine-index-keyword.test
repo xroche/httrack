@@ -38,4 +38,6 @@ selftest_queue_lines "indexkw 1${nl}cafe${ign} (500)${nl}naive${ign} (500)" \
 selftest_queue_lines "indexkw 1" indexkw text/css 'body { color: red }'
 selftest_queue_lines "indexkw 0" indexkw image/png 'alpha beta'
 selftest_queue_lines "indexkw 0" indexkw text/html hex:
+# Short words must not grow the keyword table out of proportion.
+selftest_queue_lines "indexshortkeys OK" indexshortkeys
 selftest_run_queued

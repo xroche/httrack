@@ -33,6 +33,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsselftest_int.h"
 
 #include "htsindex.h"
+#include "coucal.h"
 
 #ifndef _WIN32
 #include <sys/mman.h>
@@ -132,9 +133,38 @@ static int st_indexkw(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* -#test=indexshortkeys: distinct words of four letters or less must not grow
+   the keyword table out of proportion, whatever their hashes share. */
+static int st_indexshortkeys(httrackp *opt, int argc, char **argv) {
+  enum { NWORDS = 6000 };
+
+  coucal h = coucal_new(0);
+  size_t i, mem;
+
+  assertf(h != NULL);
+  for (i = 0; i < NWORDS; i++) {
+    const char word[5] = {(char) ('a' + i % 26), (char) ('a' + i / 26 % 26),
+                          (char) ('a' + i / 676 % 26), 'x', '\0'};
+
+    assertf(coucal_inc(h, word) == 1);
+  }
+  mem = coucal_memory_size(h);
+  coucal_delete(&h);
+  /* 64 slots a word; unbounded growth took over 4 million slots here */
+  if (mem > (size_t) NWORDS * 64 * sizeof(coucal_item)) {
+    fprintf(stderr, "indexshortkeys: %u words took %lu bytes\n",
+            (unsigned) NWORDS, (unsigned long) mem);
+    return 1;
+  }
+  printf("indexshortkeys OK\n");
+  return 0;
+}
+
 const struct selftest_entry selftests_index[] = {
     {"indexfd", "", "keyword index temp file is closed", st_indexfd},
     {"indexkw", "<mime> <body>", "index one page and print index.txt",
      st_indexkw},
+    {"indexshortkeys", "", "short keywords keep the table size bounded",
+     st_indexshortkeys},
     {NULL, NULL, NULL, NULL},
 };
