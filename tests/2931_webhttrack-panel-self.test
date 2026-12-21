@@ -1,0 +1,54 @@
+#!/bin/bash
+#
+# A crawl started from WebHTTrack must not fetch the panel's own pages, which
+# hold the session id.
+
+set -euo pipefail
+
+# shellcheck source=tests/webhttracklib.sh
+. "${0%"${0##*/}"}./webhttracklib.sh"
+
+htsserver_require
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/webhttrack_panel_self.XXXXXX") || fail "no tmpdir"
+csrv=
+cleanup_push htsserver_cleanup_dir "${work}"
+cleanup_push htsserver_reap_vars csrv
+
+export HOME="${work}" # no ~/.httrack.ini of the developer's in the store
+
+mkdir -p "${work}/docroot"
+echo '<html><body>control page</body></html>' >"${work}/docroot/page.html"
+clog="${work}/content.log"
+"${HTS_PYTHON}" "${testdir}/local-server.py" --root "${work}/docroot" \
+    >"${clog}" 2>&1 &
+csrv=$!
+cport=$(discover_server_port "${clog}" "${csrv}") || fail "no content server"
+
+htsserver_start
+sid=$(htsserver_sid)
+test "${#sid}" -eq 32 || fail "no session id in the panel (got '${sid}')"
+
+out="${work}/crawl"
+panel="127.0.0.1:${HTS_PORT}/server/index.html localhost:${HTS_PORT}/server/index.html"
+htsserver_client --path /step4.html --field "sid=${sid}" --field "path=${work}" \
+    --field projname=crawl --field winprofile=x --field command_do=start \
+    --field "command=httrack --robots=0 -r1 http://127.0.0.1:${cport}/page.html ${panel} -O ${out}" \
+    >/dev/null
+
+log="${out}/hts-log.txt"
+start=$SECONDS
+until test -f "${log}" &&
+    grep -qE "HTTrack Website Copier/[^ ]* mirror (complete in|aborted after)" "${log}"; do
+    htsserver_alive || fail "htsserver died"
+    test "$((SECONDS - start))" -lt 120 || fail "the crawl did not end"
+    poll_wait 0.2
+done
+
+# Control: the crawl ran and saved the other site.
+test -f "${out}/127.0.0.1_${cport}/page.html" || fail "the control page was not saved"
+! grep -rqF "${sid}" "${out}" || fail "a saved file holds the session id"
+grep -qF "WebHTTrack panel's own address" "${log}" ||
+    fail "no refusal logged: $(tail -n 20 "${log}")"
+
+echo "PASS"

@@ -848,6 +848,11 @@ static hts_boolean ftp_connect(lien_back *back, T_SOC soc, SOCaddr *server,
     back->r.statuscode = STATUSCODE_ADDR_REFUSED;
     return HTS_FALSE;
   }
+  if (hts_addr_is_panel(server, ntohs(SOCaddr_sinport(*server)))) {
+    htsblk_failf(&back->r, "%s", HTS_ADDR_PANEL_MSG);
+    back->r.statuscode = STATUSCODE_ADDR_REFUSED;
+    return HTS_FALSE;
+  }
   if (!socket_set_nonblocking(soc, HTS_TRUE))
     return HTS_FALSE;
   if (!hts_socket_connect_started(soc, server, opt, &pending))

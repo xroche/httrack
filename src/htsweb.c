@@ -557,6 +557,8 @@ static int help_server(char *dest_path, int defaultPort, const char *bindAddr) {
     char data[32768];
 
     url[0] = method[0] = data[0] = '\0';
+    /* A crawl of the panel would save pages holding the session id. */
+    hts_set_panel_port(port_prox);
     //
     printf("Okay, temporary server installed.\nThe URL is:\n");
     printf("URL=http://%s:%d/\n", adr_prox, port_prox);
