@@ -229,6 +229,7 @@ void cache_keep_previous(httrackp *opt, cache_back *cache, const char *url_adr,
       strcmp(previous_save, url_save) == 0) {
     hts_log_print(opt, LOG_DEBUG, "keeping the previous cache entry for %s%s",
                   adr_nologin(opt, url_adr), url_fil);
+    hts_owned_note(opt, url_save, HTS_OWNED_EARLIER);
     cache_add_ex(opt, cache, &r, url_adr, url_fil, url_save, opt->all_in_cache,
                  StringBuff(opt->path_html_utf8), HTS_TRUE);
   }

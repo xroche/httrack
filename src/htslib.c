@@ -6106,6 +6106,7 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   opt->events_state = NULL;
   opt->stats_patterns = HTS_FALSE;
   opt->patterns_state = NULL;
+  opt->owned_files = NULL;
   StringCopy(opt->control_file, "");
   opt->control_idle = HTS_CONTROL_IDLE_DEFAULT;
   opt->control_state = NULL;
@@ -6251,6 +6252,7 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
     /* An FTP worker reads opt for its whole run, and not every caller drains
        its threads the way httrack.c does before getting here. */
     ftp_stop_workers();
+    hts_owned_end(opt);
     hts_bundle_free(opt);
     hts_live_login_free(opt);
 

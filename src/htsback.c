@@ -1214,6 +1214,8 @@ hts_boolean back_finalize_backup(httrackp *opt, lien_back *const back,
       fclose(back->r.out);
       back->r.out = NULL;
     }
+    /* the name goes back to what it held before this run */
+    hts_owned_withdraw(opt, back->url_sav);
     /* On failure keep the backup: an orphaned temp beats losing the good copy.
      */
     if (!hts_rename_over(opt, back->tmpfile, back->url_sav)) {
@@ -2916,6 +2918,7 @@ static void back_write_moved_page(httrackp *opt, const lien_back *b) {
     hts_log_print(opt, LOG_NOTICE, "Wrote a moved page to the live URL at %s",
                   b->url_sav);
   } else {
+    hts_owned_withdraw(opt, b->url_sav);
     hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "Unable to save file %s",
                   b->url_sav);
   }
@@ -3604,6 +3607,8 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
           back[p].http11 = 1;   /* 1.1 */
           back[p].range_req_size = (LLint) file_size;
           back[p].is_update = 1; /* this is an update of a file */
+          /* the resume record says an earlier run wrote this partial */
+          hts_owned_note(opt, itemback->url_sav, HTS_OWNED_EARLIER);
         } else {
           /* broken ; remove */
           (void) !url_savename_refname_remove(opt, adr, fil);
@@ -4735,6 +4740,7 @@ static void back_wait_direct_disk(httrackp *opt, struct_back *sback, int i) {
                         adr_nologin(opt, back[i].url_adr), back[i].url_fil);
 
                     if (back[i].r.out == NULL) {
+                      hts_owned_withdraw(opt, back[i].url_sav);
                       hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
                                     "Unable to save file %s", back[i].url_sav);
                       if (fcheck) {

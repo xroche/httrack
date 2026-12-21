@@ -218,6 +218,8 @@ RUN_CALLBACK0(opt, end); \
   } while (0)
 #define XH_uninit do { XH_extuninit; if (r.adr) { freet(r.adr); r.adr=NULL; } } while(0)
 
+static void owned_begin(httrackp *opt);
+
 struct lien_buffers {
   /* Main array of pointers. 
      This is the real "lien_url **liens" pointer base. */
@@ -542,6 +544,7 @@ void hts_finish_html_file(httrackp *opt, cache_back *cache, htsblk *r,
   } else {
     int fcheck = check_fatal_io_errno();
 
+    hts_owned_withdraw(opt, save); /* what lies there is not this page */
     if (fcheck)
       hts_io_fatal_abort(opt);
     hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "Unable to save file %s", save);
@@ -1594,6 +1597,7 @@ static void mirror_save_file(httrackp *opt, int ptr, htsblk *r,
                                 heap_adr(opt, ptr), heap_fil(opt, ptr)) != 0) {
       int fcheck;
 
+      hts_owned_withdraw(opt, heap_sav(opt, ptr));
       if ((fcheck = check_fatal_io_errno())) {
         hts_io_fatal_abort(opt);
       }
@@ -1610,6 +1614,7 @@ static void mirror_parse_externals(httrackp *opt, int ptr,
                                    const htsmoduleStruct *str_base,
                                    int numero_passe, htsblk *r) {
   if (opt->parsejava && (opt->parsejava & HTSPARSE_NO_CLASS) == 0 &&
+      hts_owned_file(opt, heap_sav(opt, ptr)) &&
       fexist_utf8(heap_sav(opt, ptr))) {
     char BIGSTK buff_err_msg[1024];
     htsmoduleStruct BIGSTK str;
@@ -2196,6 +2201,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
   // initialiser hachage
   hash_init(opt, &hash, opt->urlhack);
+  owned_begin(opt);
   // note: we need a cast because of the const
   hash.liens = (const lien_url *const*const*) &opt->liens;
 
@@ -2557,7 +2563,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       }
 
       /* Post-processing */
-      if (fexist_utf8(heap_sav(opt, ptr))) {
+      if (hts_owned_file(opt, heap_sav(opt, ptr)) &&
+          fexist_utf8(heap_sav(opt, ptr))) {
         usercommand(opt, 0, NULL, heap_sav(opt, ptr), heap_adr(opt, ptr),
                     heap_fil(opt, ptr));
       }
@@ -2726,6 +2733,7 @@ cleanup:
   hts_control_end(opt);
   hts_sitemap_free(opt);
   url_savename_refnames_free(opt);
+  hts_owned_end(opt);
   hts_security_caps_flush(opt); /* the log closes after we return */
 
   // désallocation mémoire & buffers
@@ -3563,9 +3571,112 @@ void filenote(filenote_strc *strc, const char *s, filecreate_params *params) {
   }
 }
 
+/* FTP transfers note their files from a thread of their own. */
+static htsmutex owned_mutex = HTSMUTEX_INIT;
+
+/* The key of save: '/' separators, without empty or "." components. */
+static void owned_key(const char *save, String *key) {
+  const char *p = save;
+  hts_boolean sep = *p == '/' || *p == '\\';
+
+  StringClear(*key);
+  while (*p != '\0') {
+    const char *const start = p;
+    size_t len;
+
+    while (*p != '\0' && *p != '/' && *p != '\\')
+      p++;
+    len = (size_t) (p - start);
+    if (*p != '\0')
+      p++;
+    if (len == 0 || (len == 1 && start[0] == '.'))
+      continue;
+    if (sep)
+      StringAddchar(*key, '/');
+    StringMemcat(*key, start, len);
+    sep = HTS_TRUE;
+  }
+}
+
+/* Start an empty record for the mirror about to run. */
+static void owned_begin(httrackp *opt) {
+  coucal files = coucal_new(0);
+
+  hts_mutexlock(&owned_mutex);
+  if (opt->owned_files != NULL)
+    coucal_delete((coucal *) &opt->owned_files);
+  opt->owned_files = files;
+  hts_mutexrelease(&owned_mutex);
+}
+
+void hts_owned_end(httrackp *opt) {
+  hts_mutexlock(&owned_mutex);
+  if (opt->owned_files != NULL)
+    coucal_delete((coucal *) &opt->owned_files);
+  opt->owned_files = NULL;
+  hts_mutexrelease(&owned_mutex);
+}
+
+/* Set the claims in set and clear those in clear. */
+static void owned_update(httrackp *opt, const char *save, intptr_t set,
+                         intptr_t clear) {
+  String key = STRING_EMPTY;
+
+  if (save == NULL || save[0] == '\0')
+    return;
+  owned_key(save, &key);
+  hts_mutexlock(&owned_mutex);
+  if (opt->owned_files != NULL) {
+    const coucal files = (coucal) opt->owned_files;
+    intptr_t claims = 0;
+
+    (void) !coucal_read(files, StringBuff(key), &claims);
+    claims = (claims | set) & ~clear;
+    if (claims != 0)
+      coucal_write(files, StringBuff(key), claims);
+    else
+      (void) !coucal_remove(files, StringBuff(key));
+  }
+  hts_mutexrelease(&owned_mutex);
+  StringFree(key);
+}
+
+void hts_owned_note(httrackp *opt, const char *save, hts_owned_claim claim) {
+  owned_update(opt, save, (intptr_t) claim, 0);
+}
+
+void hts_owned_withdraw(httrackp *opt, const char *save) {
+  owned_update(opt, save, 0, HTS_OWNED_THIS_RUN);
+}
+
+hts_boolean hts_owned_file(httrackp *opt, const char *save) {
+  String key = STRING_EMPTY;
+  hts_boolean owned;
+
+  if (save == NULL || save[0] == '\0')
+    return HTS_FALSE;
+  owned_key(save, &key);
+  hts_mutexlock(&owned_mutex);
+  if (opt->owned_files != NULL)
+    owned = coucal_exists((coucal) opt->owned_files, StringBuff(key))
+                ? HTS_TRUE
+                : HTS_FALSE;
+  else /* a mirror whose record could not be made trusts nothing */
+    owned = opt->hash == NULL ? HTS_TRUE : HTS_FALSE;
+  hts_mutexrelease(&owned_mutex);
+  StringFree(key);
+  return owned;
+}
+
 /* Note: utf-8 */
 void file_notify(httrackp * opt, const char *adr, const char *fil,
                  const char *save, int create, int modify, int not_updated) {
+  /* A resume, or a file merely found in place, claims nothing: nothing says
+     where the bytes it holds came from. */
+  if (create)
+    hts_owned_note(opt, save, HTS_OWNED_THIS_RUN);
+  else if (not_updated)
+    hts_owned_note(opt, save, HTS_OWNED_EARLIER);
   hts_manifest_listed(opt, save);
   hts_changes_notify(opt, adr, fil, save,
                      (create || modify) ? HTS_TRUE : HTS_FALSE,
