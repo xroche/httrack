@@ -1,0 +1,29 @@
+#!/bin/bash
+#
+# A link named 300 times whose redirect leaves the mirror is replayed from
+# memory after the first fetch: the replays must not render the cookie jar.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_cookiereplay.XXXXXX") || exit 1
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --log "${tmpdir}/server.log"
+
+local_crawl --log "${tmpdir}/out" --quiet --robots=0 -c1 --timeout=20 \
+    -Z -Z -O "${tmpdir}/mirror" "${BASEURL}/cookiereplay/index.html"
+log="${tmpdir}/mirror/hts-log.txt"
+
+assert_eq 1 "$(count_matching_lines 'GET /cookiereplay/a\.php' "${tmpdir}/server.log")" \
+    "requests for a.php"
+# One snapshot per request sent; the cookie wall itself is test 49's.
+snapshots=$(count_matching_lines 'cookie snapshot for .*cookiereplay/a\.php' "$log")
+[ "$snapshots" -le 1 ] ||
+    fail_dump "${snapshots} cookie snapshots for a.php, want at most 1" "$log"
+ok "a redirect replayed from memory leaves the cookie jar alone"

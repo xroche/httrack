@@ -4058,6 +4058,17 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self._wall_redirect(location, set_cookie)
 
+    # A cookie, then one URL named many times whose redirect leaves the
+    # mirror: each mention is replayed from memory and must not walk the jar.
+    COOKIEREPLAY_MENTIONS = 300
+
+    def route_cookiereplay_index(self):
+        self._set_cookies.append("c=1; Path=/")
+        self.send_html('<img src="a.php">\n' * self.COOKIEREPLAY_MENTIONS)
+
+    def route_cookiereplay_a(self):
+        self._wall_redirect("http://127.0.0.2/x.gif", None)
+
     # No-cookie self-redirect: the jar never changes, so httrack must give up at
     # once rather than re-fetch (proves the cookie-wall retry stays gated on #15).
     def route_cookiewall3_index(self):
@@ -5845,6 +5856,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/cookiewall/wall.php": route_cookiewall_wall,
         "/cookiewall2/index.html": route_cookiewall2_index,
         "/cookiewall2/wall.html": route_cookiewall2_wall,
+        "/cookiereplay/index.html": route_cookiereplay_index,
+        "/cookiereplay/a.php": route_cookiereplay_a,
         "/cookiewall3/index.html": route_cookiewall3_index,
         "/cookiewall3/wall.php": route_cookiewall3_wall,
         "/cookiewall4/index.html": route_cookiewall4_index,
