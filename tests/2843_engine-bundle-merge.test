@@ -108,6 +108,7 @@ for prior in none bad locked; do
         old 'url https://other.org/x'
         chmod 000 "$tmpdir/ex.com.hts"
         if [ -r "$tmpdir/ex.com.hts" ]; then # root, or no POSIX modes
+            chmod 644 "$tmpdir/ex.com.hts"   # WSL on a Windows drive
             continue
         fi
         ;;
