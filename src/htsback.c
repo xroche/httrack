@@ -5383,7 +5383,6 @@ static void back_wait_cache_hit(httrackp *opt, cache_back *cache,
   if (back[i].r.statuscode == STATUSCODE_INVALID) {
     if (server_sent_304) {
       deletehttp(&back[i].r);
-      deleteaddr(&back[i].r);
       back[i].r.statuscode = STATUSCODE_NON_FATAL;
       back[i].r.refetch_wholefile = HTS_TRUE; // retry whole, no Range (#581)
       strcpybuff(back[i].r.msg, "Not modified, but no cached copy: restarting");
@@ -5391,8 +5390,6 @@ static void back_wait_cache_hit(httrackp *opt, cache_back *cache,
       return;
     }
     if (fexist_utf8(back[i].url_sav)) {
-      deletehttp(&back[i].r); // a file slot never closes its socket
-      deleteaddr(&back[i].r);
       back[i].r.statuscode = HTTP_OK; // OK
       strcpybuff(back[i].r.msg, "OK (cached)");
       back[i].r.is_file = 1;
