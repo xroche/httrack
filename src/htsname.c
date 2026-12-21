@@ -932,11 +932,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
   // pour changement d'extension ou de nom (content-disposition)
   int ext_chg = 0, ext_chg_delayed = 0;
   hts_boolean mime_refused = HTS_FALSE;
-  /* -%D0 waits for the server's type on an update, since it may have changed
-     since the previous mirror: neither the cache nor its files name it */
-  const hts_boolean ask_server = headers == NULL &&
-                                 opt->cache == HTS_CACHE_TEST_UPDATE &&
-                                 !opt->delayed_cached;
+  /* -%D0 dropped the cache entry to wait for the server's type */
+  hts_boolean cache_skipped = HTS_FALSE;
   int is_html = 0;
   char ext[256];
   int max_char = 0;
@@ -1101,19 +1098,15 @@ static int url_savename_try(lien_adrfilsave *const afs,
           htsblk r;
 
           previous_save[0] = '\0';
-          if (ask_server) {
-            memset(&r, 0, sizeof(r));
+          r = cache_read_including_broken(opt, cache, adr, fil,
+                                          HTS_BUF(previous_save),
+                                          hts_buf_none()); // test only
+          /* -%D0 takes the cached type only once the server confirms it */
+          if (r.statuscode != -1 && cache_update_asks_type(opt) &&
+              (headers == NULL ||
+               hts_strcasecmp(r.contenttype, headers->r.contenttype) != 0)) {
             r.statuscode = -1;
-          } else {
-            r = cache_read_including_broken(opt, cache, adr, fil,
-                                            HTS_BUF(previous_save),
-                                            hts_buf_none()); // test only
-            /* the reply's own type, when it changed, names the file */
-            if (r.statuscode != -1 && headers != NULL &&
-                HTTP_IS_OK(headers->r.statuscode) &&
-                strnotempty(headers->r.contenttype) &&
-                hts_strcasecmp(r.contenttype, headers->r.contenttype) != 0)
-              r.statuscode = -1;
+            cache_skipped = HTS_TRUE;
           }
 
           /* A cached type a -mime: filter refuses keeps the placeholder, so
@@ -2165,7 +2158,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
   }
   // Before the collision search, so a name already taken this run still moves.
   // a refused type keeps its .delayed placeholder
-  if (ext_chg_delayed && !mime_refused && !ask_server)
+  if (ext_chg_delayed && !mime_refused && !cache_skipped)
     url_savename_undelay(opt, HTS_BUF(afs->save), ext);
 
   // rename on collision: the ADR_PATH lookup at the top of url_savename()

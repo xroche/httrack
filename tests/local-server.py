@@ -5028,21 +5028,31 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_raw(b"<html><body><p>NAMEDRIFT-STALE</p></body></html>", "text/html")
 
     # --- a URL whose type changes between crawls ----------------------------
-    # /typeflip/<mode>/: "topdf" serves about and about.php as pages on the
-    # first crawl and as PDFs after, "tohtml" the reverse. "pdf" and "html"
-    # always serve that type, for the fresh crawl to compare with.
+    # /typeflip/<mode>/: "topdf" and "tohtml" flip about and about.php after the
+    # first crawl, "pdf" and "html" never do, and "keep" holds PDFs that answer 304.
 
     def route_typeflip(self):
         parts = urlsplit(self.path).path.split("/")
         mode, name = parts[2], "/".join(parts[3:])
+        links = (
+            ("doc.pdf", "file", "gone.pdf")
+            if mode == "keep"
+            else ("about", "about.php")
+        )
         if name == "index.html":
             self.refetch_pass()  # counts the crawls of this mode
-            self.send_html('\t<a href="about">a</a>\n\t<a href="about.php">b</a>\n')
+            self.send_html("".join('\t<a href="%s">x</a>\n' % n for n in links))
             return
-        if name not in ("about", "about.php"):
+        if name not in links:
             self.send_error(404)
             return
         crawl = Handler.REFETCH_SEEN.get("/typeflip/%s/index.html" % mode, 1)
+        if mode == "keep":
+            if name == "gone.pdf" and crawl > 1:
+                self.send_error(404)
+            else:
+                self.big_send(b"%PDF-1.4\nTYPEFLIP-KEEP\n", "application/pdf")
+            return
         first = {"topdf": "html", "tohtml": "pdf"}.get(mode, mode)
         later = {"topdf": "pdf", "tohtml": "html"}.get(mode, mode)
         kind = first if crawl <= 1 else later

@@ -1,8 +1,7 @@
 #!/bin/bash
 #
-# A URL whose type changed since the last crawl: --update -%D0, which asks the
-# server for the type, must name it the way a fresh crawl does, rename the old
-# file and fix the links to it.
+# With --update -%D0, a URL whose type changed is named as a fresh crawl names
+# it, and the links to it follow.
 
 set -euo pipefail
 
@@ -17,9 +16,9 @@ cleanup_push cleanup
 
 common=(--quiet --disable-security-limits --robots=0 --retries=1 -c1 --timeout=20 -%F "" -%D0)
 
-local_server_start --log "${tmpdir}/server.log"
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --log "${tmpdir}/server.log"
 
-# tree DIR: each file under DIR with its checksum.
+# tree DIR prints each file under DIR with its checksum.
 tree() {
     local f
     find "$1" -type f | LC_ALL=C sort | while read -r f; do
@@ -27,8 +26,7 @@ tree() {
     done
 }
 
-# check FLIP FRESH: crawl mode FLIP twice, the second time with --update, then
-# compare with a single crawl of mode FRESH.
+# check FLIP FRESH crawls mode FLIP, updates it, and compares it with mode FRESH.
 check() {
     local flip="$1" fresh="$2" got want
     local_crawl --log "${tmpdir}/${flip}1" "${common[@]}" -O "${tmpdir}/${flip}" \
@@ -69,4 +67,29 @@ import sys, zipfile
 print(len(zipfile.ZipFile(sys.argv[1]).infolist()))
 ' "$(nativepath "${out}/hts-cache/new.zip")")
 test "$entries" = 2 || fail "the 304 update cached ${entries} entries, not 2"
+grep -qE '"GET /mini304/page\.html HTTP/1\.[01]" 304' "${tmpdir}/server.log" ||
+    fail "the server never answered 304 for page.html"
 ok "a 304 update keeps its cache entries"
+
+# Files that answer 304, or 404 where a copy exists, keep their name and bytes.
+out="${tmpdir}/keep"
+dir="${out}/127.0.0.1_${SRV_PORT}/typeflip/keep"
+for pass in 1 2; do
+    up=()
+    test "$pass" = 1 || up=(--update)
+    local_crawl --log "${tmpdir}/keep${pass}" "${common[@]}" -O "$out" \
+        ${up[@]+"${up[@]}"} "${BASEURL}/typeflip/keep/index.html"
+done
+for f in doc.pdf file.pdf gone.pdf; do
+    test "$(cat "${dir}/${f}" 2>/dev/null)" = "$(printf '%%PDF-1.4\nTYPEFLIP-KEEP')" ||
+        fail "the update lost ${f}: $(find "$dir" -type f | LC_ALL=C sort)"
+    grep -q "href=\"${f}\"" "${dir}/index.html" ||
+        fail "the home page does not link ${f}"
+done
+for f in doc.pdf file; do
+    grep -qE "\"GET /typeflip/keep/${f} HTTP/1\\.[01]\" 304" "${tmpdir}/server.log" ||
+        fail "the server never answered 304 for ${f}"
+done
+grep -q 'Kept existing file .*gone\.pdf after error 404' "${out}/hts-log.txt" ||
+    fail "the log does not say gone.pdf was kept"
+ok "a 304 or a 404 on update keeps the previous file"

@@ -95,6 +95,8 @@ htsblk cache_read_including_broken(httrackp *opt, cache_back *cache,
 htsblk cache_readex(httrackp *opt, cache_back *cache, const char *adr,
                     const char *fil, const char *save, hts_buf location,
                     hts_buf return_save, int readonly);
+/* Does this update ask the server for each cached link's type (-%D0)? */
+hts_boolean cache_update_asks_type(const httrackp *opt);
 /* Read the cache entry of adr/fil into r, saving nothing. Was it there? */
 HTS_CHECK_RESULT hts_boolean cache_header(httrackp *opt, cache_back *cache,
                                           const char *adr, const char *fil,

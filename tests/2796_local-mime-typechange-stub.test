@@ -35,14 +35,21 @@ for mode in '' '-%N0'; do
         httrack 'BASEURL/mimechg/index.html' ${opts[@]+"${opts[@]}"}
 done
 
-# -%D0 asks the server for the type, so the first update links the live URL as
-# a fresh crawl does, and leaves no stub.
-bash "$top_srcdir/tests/local-crawl.sh" \
-    --rerun-args "--update -mime:image/gif -%D0" \
-    --log-not-found 'moved page' \
-    --not-found 'mimechg/chg.html' \
-    --file-matches 'mimechg/index.html' "HREF=\"$live|href=\"$live" \
-    httrack 'BASEURL/mimechg/index.html' -%D0
+# -%D0 asks the server for the type, so each update links the live URLs as a
+# fresh crawl does, and leaves no stub.
+update='--update -mime:image/gif -%D0'
+for reruns in 1 2; do
+    passes=(--rerun-args "$update")
+    test "$reruns" = 1 || passes+=(--rerun-args "$update")
+    bash "$top_srcdir/tests/local-crawl.sh" "${passes[@]}" \
+        --log-not-found 'moved page' \
+        --not-found 'mimechg/chg.html' \
+        --not-found 'mimechg/chged04.html' \
+        --file-matches 'mimechg/index.html' "HREF=\"$live|href=\"$live" \
+        --file-matches 'mimechg/index.html' \
+        'href="http://[^"]*/mimechg/chg\.php\?a=1&amp;b=2"' \
+        httrack 'BASEURL/mimechg/index.html' -%D0
+done
 
 # pic.php is named pic.html, but has no previous copy, so it gets no stub.
 bash "$top_srcdir/tests/local-crawl.sh" \
