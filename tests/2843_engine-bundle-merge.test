@@ -91,15 +91,29 @@ note=replaced the old bundle, because merging it would send the new header lines
 is ex.com '# HTTrack bundle 1' 'header Authorization: Bearer new' cookies \
     "$curl_jar"
 
-# A missing or unreadable old file is a plain write, and a dry run writes none.
-for prior in none bad; do
+# A missing or unreadable old file is a plain write, and only an unreadable
+# one sets a note. A dry run writes none.
+unread="
+note=replaced the old bundle, because it could not be read"
+for prior in none bad locked; do
     rm -f "$tmpdir/ex.com.hts"
-    if [ "$prior" = bad ]; then
+    note=$unread
+    case $prior in
+    none) note= ;;
+    bad)
         printf '%s\n' '# not a bundle' 'url https://other.org/x' \
             >"$tmpdir/ex.com.hts"
-    fi
+        ;;
+    locked)
+        old 'url https://other.org/x'
+        chmod 000 "$tmpdir/ex.com.hts"
+        if [ -r "$tmpdir/ex.com.hts" ]; then # root, or no POSIX modes
+            continue
+        fi
+        ;;
+    esac
     assert_selftest "$ok
-agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
+agent=$note" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
     is ex.com '# HTTrack bundle 1' cookies "$(cookie SID new)"
 done
 old 'url https://other.org/x'

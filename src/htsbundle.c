@@ -2197,10 +2197,16 @@ static const char *paste_header_refusal(const char *headers, const char *line) {
   return why != NULL ? why : http_bundle_header_refusal(headers, line);
 }
 
+typedef enum merge_read {
+  MERGE_READ_OK,
+  MERGE_READ_ABSENT,
+  MERGE_READ_BAD
+} merge_read;
+
 /* Read the bundle file folder/<old->name>.hts up to its cookies into old,
-   with its scope. HTS_FALSE, old cleared, when it cannot be read. */
-static hts_boolean paste_merge_read(httrackp *opt, bundle *old,
-                                    const char *folder) {
+   with its scope. Clears old unless it returns MERGE_READ_OK. */
+static merge_read paste_merge_read(httrackp *opt, bundle *old,
+                                   const char *folder) {
   char err[512];
   const char *why = NULL;
   int cookies_line;
@@ -2210,10 +2216,10 @@ static hts_boolean paste_merge_read(httrackp *opt, bundle *old,
   size_t i;
 
   if (!bundle_path(HTS_BUF(old->file), folder, old->name))
-    return HTS_FALSE;
+    return MERGE_READ_ABSENT;
   fp = FOPEN(old->file, "rb");
   if (fp == NULL)
-    return HTS_FALSE;
+    return errno == ENOENT ? MERGE_READ_ABSENT : MERGE_READ_BAD;
   src = text_src_file(fp);
   ok = bundle_parse(opt, old, &src, &cookies_line, HTS_BUF(err));
   fclose(fp);
@@ -2223,9 +2229,9 @@ static hts_boolean paste_merge_read(httrackp *opt, bundle *old,
     why = bundle_note_url(old, TypedArrayNth(old->urls, i));
   if (!ok || why != NULL) {
     bundle_clear(old);
-    return HTS_FALSE;
+    return MERGE_READ_BAD;
   }
-  return HTS_TRUE;
+  return MERGE_READ_OK;
 }
 
 /* Add to b's scope each entry of old's that a scope line gives back, and
@@ -2570,7 +2576,16 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
       paste_fail(result, "out of memory");
       goto fail;
     }
-    merged = paste_merge_read(opt, &old, folder);
+    switch (paste_merge_read(opt, &old, folder)) {
+    case MERGE_READ_OK:
+      merged = HTS_TRUE;
+      break;
+    case MERGE_READ_ABSENT:
+      break;
+    case MERGE_READ_BAD: // the GUI shows only the note, so say what was lost
+      unmerged = "replaced the old bundle, because it could not be read";
+      goto done;
+    }
   }
 
   // the cookies, into jar

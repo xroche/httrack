@@ -1350,9 +1350,10 @@ HTSEXT_API hts_boolean hts_bundle_from_paste(const char *paste,
    returned none, rather than refuse it, and paste may then be NULL. Check
    result->cookies to tell a mistaken paste from an empty login. MERGE, for
    hts_bundle_write() only, keeps the old file's url, scope and login lines and
-   the header lines the new login does not replace. When the merged bundle
-   would keep fewer cookies than a plain write, or its scope cannot be written
-   as scope lines, it writes the plain bundle and says why in result->note. */
+   the header lines the new login does not replace. It writes the plain bundle
+   instead, and says why in result->note, when the old file cannot be read or
+   merging would keep fewer cookies, move a header line to a new host, or
+   write a scope that scope lines cannot hold. A missing file sets none. */
 #define HTS_PASTE_DRY_RUN 1u
 #define HTS_PASTE_KEEP_EMPTY 2u
 #define HTS_PASTE_MERGE 4u
