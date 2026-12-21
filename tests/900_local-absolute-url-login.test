@@ -31,7 +31,7 @@ for opts in "" -K -x; do
         --file-matches "$page" "${pre}http://user:pw@example\.invalid/login\.html\"" \
         --file-matches "$page" "${pre}ftp://example\.invalid/f\.txt\"" \
         --file-matches "$page" "${pre}http://user:pw@example\.invalid/\"" \
-        --file-not-matches "$page" '[^:/]//slashes\.invalid' \
+        --file-matches "$page" '"http:////slashes\.invalid/s\.html"' \
         "${https_login[@]}" "${raw[@]}" \
         httrack "BASEURL/$page" -r2 $opts
     # shellcheck disable=SC2086 # $opts is one option or none

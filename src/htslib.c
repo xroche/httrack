@@ -3026,7 +3026,7 @@ int ident_url_absolute(const char *url, lien_adrfil *adrfil) {
   // 2. optional "//" authority
   if (strncmp(rest, "//", 2) == 0) {
     rest += 2;
-    // a third slash leaves the host empty, else "//host" goes out schemeless
+    // a third slash empties the host, which the mirror wrote as "//host"
     if (*rest == '/' && !hts_starts_with_ci(adrfil->adr, "file:"))
       return -1;
   }
