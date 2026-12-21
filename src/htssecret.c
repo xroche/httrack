@@ -165,11 +165,10 @@ static hts_boolean login_stop(char c) {
   return strchr("/ \t\r\n", c) != NULL ? HTS_TRUE : HTS_FALSE;
 }
 
-/* Does the n bytes at s.p + i stand as a login, as in "SECRET@" or
+/* Does the secret at s.p + i stand as a login, as in "SECRET@" or
    "user:SECRET@", whose userinfo starts a word? word is the offset just past
    the last login_stop() byte before i, or 0. *steps counts the bytes read. */
-static hts_boolean login_at(hts_span s, size_t i, size_t n, size_t word,
-                            size_t *steps) {
+static hts_boolean login_at(hts_span s, size_t i, size_t word, size_t *steps) {
   // schemes whose "name:local@host" is an address, not a login
   static const char *const opaque[] = {"mailto", "news", "sip",
                                        "sips",   "tel",  "xmpp"};
@@ -210,7 +209,7 @@ static size_t secret_at(const hts_secret_set *set, hts_span s, size_t i,
     *steps += n;
     if (memcmp(s.p + i, set->item[k], n) != 0)
       continue;
-    if (!login || login_at(s, i, n, word, steps))
+    if (!login || login_at(s, i, word, steps))
       best = n;
   }
   return best;
