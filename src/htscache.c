@@ -1144,8 +1144,8 @@ static hts_boolean cache_new_generation_usable(httrackp *opt) {
     return HTS_FALSE;
   }
   hts_log_print(opt, LOG_WARNING,
-                "Cache: %d bytes successfully recovered in %d entries",
-                (int) bytes, (int) entries);
+                "Cache: %lu bytes successfully recovered in %lu entries", bytes,
+                entries);
   return HTS_TRUE;
 }
 
@@ -1250,9 +1250,10 @@ void cache_init(cache_back * cache, httrackp * opt) {
         if (why != NULL) {
           hts_log_print(opt, LOG_WARNING | LOG_ERRNO, "Cache: %s", why);
         } else if ((cache->zipInput = hts_unzOpen_utf8(name)) != NULL) {
-          hts_log_print(opt, LOG_WARNING,
-                        "Cache: %d bytes successfully recovered in %d entries",
-                        (int) repairedBytes, (int) repaired);
+          hts_log_print(
+              opt, LOG_WARNING,
+              "Cache: %lu bytes successfully recovered in %lu entries",
+              repairedBytes, repaired);
         } else {
           hts_log_print(opt, LOG_WARNING,
                         "Cache: the repaired cache could not be reopened");

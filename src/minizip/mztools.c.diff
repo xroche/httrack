@@ -1,5 +1,5 @@
---- mztools.c.orig	2026-11-15 22:04:45.654393472 +0100
-+++ mztools.c	2026-11-15 22:10:02.370542762 +0100
+--- mztools.c.orig	2026-12-21 11:05:09.853786116 +0100
++++ mztools.c	2026-12-21 11:13:33.788715414 +0100
 @@ -13,6 +13,7 @@
  #include <string.h>
  #include "zlib.h"
@@ -22,7 +22,22 @@
  
        /* File entry */
        if (READ_32(header) == 0x04034b50) {
-@@ -113,39 +114,34 @@
+@@ -58,6 +59,14 @@
+         unsigned int uncpsize = READ_32(header + 22); /* uncompressed sz */
+         unsigned int fnsize = READ_16(header + 26); /* file name length */
+         unsigned int extsize = READ_16(header + 28); /* extra field length */
++        /* The directory below has 32-bit fields and no ZIP64 record, so stop
++           before a member that takes one to 0xffffffff (the ZIP64 marker). */
++        const ZPOS64_T localSize = (ZPOS64_T) 30 + fnsize + extsize +
++                                   (cpsize != 0 ? cpsize : uncpsize);
++        const ZPOS64_T centralSize = (ZPOS64_T) 46 + fnsize + extsize;
++        if (localSize >= MAXU32 - offset || centralSize >= MAXU32 - offsetCD) {
++          break;
++        }
+         filename[0] = extra[0] = '\0';
+ 
+         /* Header */
+@@ -113,39 +122,34 @@
  
          /* Data */
          {
@@ -79,7 +94,7 @@
            WRITE_32(central, 0x02014b50);
            WRITE_16(central + 4, version);
            WRITE_16(central + 6, version);
-@@ -192,7 +188,7 @@
+@@ -192,7 +196,7 @@
  
              /* Comment field */
              if (comsize > 0) {
@@ -88,7 +103,7 @@
                  offsetCD += comsize;
                } else {
                  err = Z_ERRNO;
-@@ -219,8 +215,8 @@
+@@ -219,8 +223,8 @@
      {
        int entriesZip = entries;
        char end[22];
@@ -99,7 +114,7 @@
        if (entriesZip > 0xffff) {
          entriesZip = 0xffff;
        }
-@@ -238,7 +234,7 @@
+@@ -238,7 +242,7 @@
  
          /* Comment field */
          if (comsize > 0) {
@@ -108,7 +123,7 @@
              err = Z_ERRNO;
            }
          }
-@@ -249,7 +245,10 @@
+@@ -249,7 +253,10 @@
      }
  
      /* Final merge (file + central directory) */
@@ -120,7 +135,7 @@
      if (err == Z_OK) {
        fpOutCD = fopen(fileOutTmp, "rb");
        if (fpOutCD != NULL) {
-@@ -262,12 +261,16 @@
+@@ -262,12 +269,16 @@
            }
          }
          fclose(fpOutCD);
@@ -138,7 +153,7 @@
  
      /* Wipe temporary file */
      (void)remove(fileOutTmp);
-@@ -282,12 +285,17 @@
+@@ -282,12 +293,17 @@
        }
      }
    } else {

@@ -4311,6 +4311,83 @@ static int st_zip_repair_size(httrackp *opt, int argc, char **argv) {
   return fails != 0;
 }
 
+/* Writes a stored member NAME whose header claims SIZE bytes, 16 following. */
+static hts_boolean zip_repair_4gb_member(FILE *fp, char name, uLong size) {
+  unsigned char header[31] = {0x50, 0x4b, 0x03, 0x04, 0x14};
+  int i;
+
+  for (i = 0; i < 4; i++)
+    header[18 + i] = header[22 + i] = (unsigned char) (size >> (8 * i));
+  header[26] = 1; /* filename length */
+  header[30] = (unsigned char) name;
+  if (!hts_fwrite_exact(header, sizeof(header), fp))
+    return HTS_FALSE;
+  return hts_fwrite_exact("xxxxxxxxxxxxxxxx", 16, fp);
+}
+
+/* A repair must end before the member that would wrap a 32-bit offset or put
+   0xffffffff (the ZIP64 marker) in the directory, keeping the ones before. */
+static int st_zip_repair_4gb(httrackp *opt, int argc, char **argv) {
+  /* 78 bytes come before the data of "b": 31 + 16 of "a", 31 of its header */
+  static const struct {
+    uLong b_size;
+    int err;
+  } cases[] = {
+      {0xfffffffeUL - 78, Z_ERRNO}, /* fits: copied, and found truncated */
+      {0xffffffffUL - 78, Z_OK},    /* would end on the ZIP64 marker */
+      {0xffffffffUL, Z_OK},         /* would end past 4GB */
+  };
+
+  char in[HTS_URLMAXSIZE], out[HTS_URLMAXSIZE], tmp[HTS_URLMAXSIZE];
+  int fails = 0;
+  size_t i;
+
+  assertf(argc >= 1);
+  assertf(hts_fpath_join(HTS_BUF(in), argv[0], "damaged.zip"));
+  assertf(hts_fpath_join(HTS_BUF(out), argv[0], "repair.zip"));
+  assertf(hts_fpath_join(HTS_BUF(tmp), argv[0], "repair.tmp"));
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    char name[8];
+    uLong nrec = 0, bytes = 0;
+    int err = Z_ERRNO;
+    unzFile zf;
+    FILE *fp = fopen(in, "wb");
+    hts_boolean ok = fp != NULL && zip_repair_4gb_member(fp, 'a', 16) &&
+                     zip_repair_4gb_member(fp, 'b', cases[i].b_size);
+
+    if (fp != NULL && fclose(fp) != 0)
+      ok = HTS_FALSE;
+    if (ok)
+      err = unzRepair(in, out, tmp, &nrec, &bytes);
+    if (!ok || err != cases[i].err) {
+      printf("zip-repair-4gb: FAIL row %lu err=%d\n", (unsigned long) i, err);
+      fails++;
+      continue;
+    }
+    if (err != Z_OK)
+      continue;
+    /* Only "a" is kept, and it reads where the directory says. */
+    zf = unzOpen(out);
+    if (nrec != 1 || bytes != 16 || zf == NULL ||
+        unzGoToFirstFile(zf) != UNZ_OK ||
+        unzGetCurrentFileInfo(zf, NULL, name, sizeof(name), NULL, 0, NULL, 0) !=
+            UNZ_OK ||
+        strcmp(name, "a") != 0 || unzOpenCurrentFile(zf) != UNZ_OK ||
+        unzGoToNextFile(zf) != UNZ_END_OF_LIST_OF_FILE) {
+      printf("zip-repair-4gb: FAIL row %lu kept nrec=%lu bytes=%lu\n",
+             (unsigned long) i, (unsigned long) nrec, (unsigned long) bytes);
+      fails++;
+    }
+    if (zf != NULL)
+      unzClose(zf);
+  }
+  (void) UNLINK(in);
+  (void) UNLINK(out);
+  if (fails == 0)
+    printf("zip-repair-4gb: OK\n");
+  return fails != 0;
+}
+
 #ifdef _WIN32
 #define HTS_FILENO(fp) _fileno(fp)
 #else
@@ -5588,6 +5665,9 @@ const struct selftest_entry selftests_cache[] = {
     {"zip-repair-openfail", "<dir>",
      "cache zip-repair must not write through an output it failed to open",
      st_zip_repair_openfail},
+    {"zip-repair-4gb", "<dir>",
+     "cache zip-repair must end before an offset its directory cannot hold",
+     st_zip_repair_4gb},
     {"zip-abandon", "<dir>",
      "an abandoned member leaves the archive byte-identical", st_zip_abandon},
     {"zip-abandon-notrunc", "<dir>",

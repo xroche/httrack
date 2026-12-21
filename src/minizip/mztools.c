@@ -59,6 +59,14 @@ extern int ZEXPORT unzRepair(const char* file, const char* fileOut, const char* 
         unsigned int uncpsize = READ_32(header + 22); /* uncompressed sz */
         unsigned int fnsize = READ_16(header + 26); /* file name length */
         unsigned int extsize = READ_16(header + 28); /* extra field length */
+        /* The directory below has 32-bit fields and no ZIP64 record, so stop
+           before a member that takes one to 0xffffffff (the ZIP64 marker). */
+        const ZPOS64_T localSize = (ZPOS64_T) 30 + fnsize + extsize +
+                                   (cpsize != 0 ? cpsize : uncpsize);
+        const ZPOS64_T centralSize = (ZPOS64_T) 46 + fnsize + extsize;
+        if (localSize >= MAXU32 - offset || centralSize >= MAXU32 - offsetCD) {
+          break;
+        }
         filename[0] = extra[0] = '\0';
 
         /* Header */
