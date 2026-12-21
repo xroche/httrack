@@ -3315,8 +3315,7 @@ static const char *link_scheme_origin(const htsmoduleStructExtended *stre,
 }
 
 const char *hts_srcset_skip(const hts_span rest, const char quote,
-                            const hts_boolean unquoted,
-                            const hts_boolean noquote, const char **next) {
+                            const hts_boolean unquoted, const char **next) {
   const char *const endp = rest.p + rest.len;
   const char *q = rest.p;
   const char *desc_end;
@@ -3325,8 +3324,7 @@ const char *hts_srcset_skip(const hts_span rest, const char quote,
   /* the descriptor ends where the URL cut would, so a stray quote in an
      unquoted value never rescans the rest of the tag */
   while (q < endp && *q != '\0' && *q != ',' && *q != quote && *q != '<' &&
-         *q != '>' && (unsigned char) *q >= 32 && !(unquoted && is_space(*q)) &&
-         !(noquote && (*q == '"' || *q == '\'')))
+         *q != '>' && (unsigned char) *q >= 32 && !(unquoted && is_space(*q)))
     q++;
   desc_end = q;
   if (q < endp && *q == ',') {
@@ -3897,7 +3895,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
     const char *next = NULL;
 
     hts_srcset_skip(hts_span_between(ps->html, r->adr + r->size), quote,
-                    unquoted, noquote != 0 ? HTS_TRUE : HTS_FALSE, &next);
+                    unquoted, &next);
     if (next != NULL) {
       hts_automate_increment(
           saut, (int) (next - ps->html)); // keep the automate in sync

@@ -120,6 +120,8 @@ are plain script strings, which only -%P follows for 65 to 67 -->
 <!-- whitespace ends an unquoted srcset list, after a comma or a descriptor -->
 <script>document.write("<img srcset=/w90.gif, alt='a b'>");</script>
 <script>document.write('<img srcset=/w91.gif 2x, alt="a b">');</script>
+<!-- an escaped quote inside a quoted list does not end it, so 93 is loaded -->
+<script>document.write('<img srcset="/w92.gif 2x\\'y, /w93.gif">');</script>
 <!-- 83 to 88 point off-site, so they are rewritten, not fetched. A written URL
 is escaped as in a tag: the t lines are the same links outside any script. -->
 <iframe src="//ext.invalid/t83.php?a=1&amp;send=false"></iframe>
@@ -153,7 +155,7 @@ printf 'document.write("<img src=\x27/w57.gif\x27>\\\n<b>");\n' >>"$root/w55.js"
 
 all="01 02 03 04 05 06 07 08 09 10 11 12 14 15 17 18 19 20 21 24 25 26 27 28 29
 30 31 33 34 36 37 38 42 43 44 52 53 54 56 57 60 61 62 63 64 65 66 67 68
-69 70 71 72 73 74 75 76 77 78 79 80 81 82 90 91 99"
+69 70 71 72 73 74 75 76 77 78 79 80 81 82 90 91 92 93 99"
 for n in $all 22 23 35 48 49 51 55; do
     printf 'GIF89a' >"$root/w$n.gif"
     printf '<html>t</html>\n' >"$root/w$n.html"
@@ -165,7 +167,7 @@ writes="w01.gif w02.gif w03.gif w04.gif w05.gif w06.gif w07.gif w08.gif w09.gif
 w10.gif w11.html w15.js w20.gif w23.gif w24.gif w25.gif w29.html w30.gif
 w31.gif w33.html w34.gif w35.js w36.gif w52.gif w53.gif w54.gif w55.gif
 w56.gif w57.gif w68.gif w69.html w72.gif w73.html w74.gif w75.gif
-w77.html w78.gif w79.gif w80.html w90.gif w91.gif"
+w77.html w78.gif w79.gif w80.html w90.gif w91.gif w92.gif w93.gif"
 # shellcheck disable=SC2034 # read by name in check
 want_P0="$writes w38.html w44.html"
 # shellcheck disable=SC2034

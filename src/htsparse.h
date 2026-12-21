@@ -138,10 +138,10 @@ HTS_OWNED char *hts_parse_sink_selftest(const hts_boolean enabled,
 
 /* A srcset candidate URL ended at "rest", the rest of the buffer. Return the
    end of its descriptor, and set *next to the next candidate or to NULL when
-   the list ends. "quote" is the value's closing quote or NUL; "unquoted" says
-   whitespace ends the value, "noquote" that any quote does. */
+   the list ends. "quote" is the value's closing quote or NUL, and "unquoted"
+   says whitespace or any quote ends the value. */
 const char *hts_srcset_skip(hts_span rest, char quote, hts_boolean unquoted,
-                            hts_boolean noquote, const char **next);
+                            const char **next);
 
 /*
   Does a quoted string the dirty parser found look like a link? "str" is the

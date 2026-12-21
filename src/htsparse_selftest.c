@@ -1212,25 +1212,23 @@ static int st_srcset(httrackp *opt, int argc, char **argv) {
     const char *rest;
     char quote;
     hts_boolean unquoted;
-    hts_boolean noquote;
     int desc_end;
     int next;
   } cases[] = {
-      {" 2x, b.gif 1x\">", '"', HTS_FALSE, HTS_FALSE, 3, 5},
-      {",  ,b.gif\">", '"', HTS_FALSE, HTS_FALSE, 0, 4},
-      {" 2x\" alt=\"a, b\">", '"', HTS_FALSE, HTS_FALSE, 3, -1},
-      {",b.gif 2x>", '\0', HTS_TRUE, HTS_FALSE, 0, 1},
-      {",,b.gif>", '\0', HTS_TRUE, HTS_FALSE, 0, 2},
+      {" 2x, b.gif 1x\">", '"', HTS_FALSE, 3, 5},
+      {",  ,b.gif\">", '"', HTS_FALSE, 0, 4},
+      {" 2x\" alt=\"a, b\">", '"', HTS_FALSE, 3, -1},
+      /* a quoted value runs past a quote of the other kind */
+      {" 2x'y, b.gif\">", '"', HTS_FALSE, 5, 7},
+      {",b.gif 2x>", '\0', HTS_TRUE, 0, 1},
+      {",,b.gif>", '\0', HTS_TRUE, 0, 2},
       /* whitespace closes an unquoted value, after a comma or a descriptor */
-      {", alt=\"x\">", '\0', HTS_TRUE, HTS_FALSE, 0, -1},
-      {" 2x, alt=\"x\">", '\0', HTS_TRUE, HTS_FALSE, 0, -1},
-      {",\talt=\"x\">", '\0', HTS_TRUE, HTS_FALSE, 0, -1},
-      /* document.write markup: unquoted, and any quote ends it */
-      {", alt='a b'>", '\0', HTS_TRUE, HTS_TRUE, 0, -1},
-      {"'srcset=a'srcset=a'>", '\0', HTS_TRUE, HTS_TRUE, 0, -1},
+      {", alt=\"x\">", '\0', HTS_TRUE, 0, -1},
+      {" 2x, alt=\"x\">", '\0', HTS_TRUE, 0, -1},
+      {",\talt=\"x\">", '\0', HTS_TRUE, 0, -1},
+      {", alt='a b'>", '\0', HTS_TRUE, 0, -1},
       /* a stray quote stops the walk rather than the tag's end */
-      {"'srcset=a'srcset=a'srcset=a'>", '\0', HTS_TRUE, HTS_FALSE, 0, -1},
-      {"x'srcset=a,b>", '\0', HTS_FALSE, HTS_TRUE, 1, -1},
+      {"'srcset=a'srcset=a'srcset=a'>", '\0', HTS_TRUE, 0, -1},
   };
 
   (void) opt;
@@ -1239,9 +1237,8 @@ static int st_srcset(httrackp *opt, int argc, char **argv) {
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     const char *const rest = cases[i].rest;
     const char *next = NULL;
-    const char *const end =
-        hts_srcset_skip(hts_span_of(rest), cases[i].quote, cases[i].unquoted,
-                        cases[i].noquote, &next);
+    const char *const end = hts_srcset_skip(hts_span_of(rest), cases[i].quote,
+                                            cases[i].unquoted, &next);
     const int got_end = (int) (end - rest);
     const int got_next = next != NULL ? (int) (next - rest) : -1;
 
