@@ -43,6 +43,15 @@ Please visit our Website: http://www.httrack.com
 #include <unistd.h>
 #endif
 
+#ifndef _WIN32
+/* Is fd ours? A FAT mount refuses fchmod even on our own files. */
+static hts_boolean fd_is_ours(int fd) {
+  struct stat st;
+
+  return fstat(fd, &st) == 0 && st.st_uid == geteuid();
+}
+#endif
+
 /* excl: fail if name exists. */
 static FILE *fopen_private(const char *name, const char *mode,
                            hts_boolean excl) {
@@ -63,11 +72,18 @@ static FILE *fopen_private(const char *name, const char *mode,
     FILE *fp;
 
     fd = open(fconv(catbuff, sizeof(catbuff), name), flags, HTS_PROTECT_FILE);
-    fp = fd != -1 ? fdopen(fd, mode) : NULL;
-    if (fd != -1 && fp == NULL)
-      close(fd);    /* fdopen failed: don't leak the descriptor */
-    if (fp != NULL) /* O_CREAT's mode skips pre-existing files: tighten those */
-      (void) fchmod(fd, HTS_PROTECT_FILE);
+    if (fd == -1)
+      return NULL;
+    /* O_CREAT's mode skips pre-existing files, so tighten those. Refuse
+       another user's file, which stays readable to them. */
+    if (fchmod(fd, HTS_PROTECT_FILE) != 0 && !fd_is_ours(fd)) {
+      close(fd);
+      errno = EPERM;
+      return NULL;
+    }
+    fp = fdopen(fd, mode);
+    if (fp == NULL)
+      close(fd); /* fdopen failed: don't leak the descriptor */
     return fp;
   }
 #endif

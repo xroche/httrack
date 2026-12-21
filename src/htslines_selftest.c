@@ -505,6 +505,30 @@ static int st_fopen_private(httrackp *opt, int argc, char **argv) {
       (void) unlink(path);
       (void) unlink(lnk);
     }
+    /* /dev/null is writable but not ours. Skip where fchmod, tried with its
+       own mode, succeeds: as root it would change the device. */
+    {
+      struct stat st;
+      const int nfd = open("/dev/null", O_WRONLY);
+      const hts_boolean foreign = nfd != -1 && fstat(nfd, &st) == 0 &&
+                                  st.st_uid != geteuid() &&
+                                  fchmod(nfd, st.st_mode & 07777) != 0;
+
+      if (nfd != -1)
+        close(nfd);
+      if (foreign) {
+        errno = 0;
+        fp = hts_fopen_private("/dev/null", "wb");
+        if (fp != NULL || errno != EPERM) {
+          printf("fopen-private: another user's file was not refused\n");
+          failures++;
+          if (fp != NULL)
+            fclose(fp);
+        }
+      } else {
+        printf("fopen-private: foreign-file case skipped\n");
+      }
+    }
     (void) umask(old);
   }
 #endif

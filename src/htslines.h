@@ -43,7 +43,8 @@ Please visit our Website: http://www.httrack.com
 #include <stdio.h>
 
 /* Open UTF-8 path name for writing ("w" or "wb" only), owner-only on Unix,
-   truncating it; NULL on failure. Links are followed, as fopen() does. */
+   truncating it; NULL on failure. Links are followed, as fopen() does.
+   Fails with EPERM on another user's file that cannot be made owner-only. */
 FILE *hts_fopen_private(const char *name, const char *mode);
 
 /* Like hts_fopen_private(), but fails if name exists, a link included. */

@@ -1308,8 +1308,10 @@ void cache_init(cache_back * cache, httrackp * opt) {
 
         if (zfp != NULL)
           fclose(zfp);
-        cache->zipOutput =
-            (void *) hts_zipOpen_utf8(hts_logpath(opt, "hts-cache/new.zip"), 0);
+        cache->zipOutput = zfp != NULL
+                               ? (void *) hts_zipOpen_utf8(
+                                     hts_logpath(opt, "hts-cache/new.zip"), 0)
+                               : NULL;
 
         if (cache->zipOutput == NULL) {
           cache->cacheLost = HTS_TRUE;
