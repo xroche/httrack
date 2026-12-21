@@ -1,0 +1,108 @@
+#!/bin/bash
+#
+# A file on disk with no cache record may be another URL's, so a 416, a
+# same-size 200 or a 206 must not make it a parsed reply. Binary files keep it.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_2864.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+
+require_httrack
+
+mkdir -p "${tmpdir}/root"
+repeat_chars 8192 P >"${tmpdir}/root/plain.bin"
+local_server_start --root "${tmpdir}/root" --env LOCAL_SERVER_VERBOSE=1
+host="127.0.0.1_${SRV_PORT}"
+
+crawl() { # crawl <label> <outdir> [urls and args...]
+    local label=$1 out=$2
+    shift 2
+    local_crawl --log "${tmpdir}/crawl-${label}.log" -O "$out" --quiet \
+        --robots=0 --timeout=30 --retries=0 -%N0 "$@" ||
+        fail "${label}: crawl failed"
+}
+
+poison() { # poison <file> <size> <text>: TEXT padded with blanks to SIZE bytes
+    mkdir -p "${1%/*}"
+    {
+        printf '%s' "$3"
+        repeat_chars "$(($2 - ${#3}))" ' '
+    } >"$1"
+}
+
+statuses() { # statuses <path>: the status of each GET of PATH, in order
+    awk -v p="\"GET $1 HTTP" 'index($0, p) { print $(NF - 1) }' "$SRV_LOG" |
+        tr '\n' ' '
+}
+
+ref="${tmpdir}/ref"
+crawl ref "$ref" "${BASEURL}/lmram/big.rm" "${BASEURL}/ranged/asset.gif" -C0
+for f in lmram/big.rm ranged/asset.gif; do
+    assert_file "${ref}/${host}/${f}" "reference"
+done
+
+out="${tmpdir}/out"
+dir="${out}/${host}"
+# Parsed types, each holding a link only a reused file would carry.
+poison "${dir}/u16resume/u8.css" 7200 '@import "STALE-416.css";'
+poison "${dir}/lmram/rlist.m3u" 18020 'STALE-416.mp3'
+poison "${dir}/lmram/list.ram" 9 'STALE-1'
+mkdir -p "${dir}/lmram" "${dir}/ranged"
+dd if="${ref}/${host}/lmram/big.rm" of="${dir}/lmram/big.rm" bs=4096 count=1 \
+    2>/dev/null
+# Binary controls: a full-size copy for the 416, a prefix for the 206, and a
+# same-size file for the 200 that ignores Range.
+poison "${dir}/ranged/asset.bin" 8199 'POISON'
+cp "${tmpdir}/root/plain.bin" "${dir}/plain.bin"
+dd if="${ref}/${host}/ranged/asset.gif" of="${dir}/ranged/asset.gif" bs=4096 \
+    count=1 2>/dev/null
+
+: >"$SRV_LOG"
+crawl update "$out" --sizehack \
+    "${BASEURL}/u16resume/u8.css" "${BASEURL}/lmram/rlist.m3u" \
+    "${BASEURL}/lmram/list.ram" "${BASEURL}/lmram/big.rm" \
+    "${BASEURL}/ranged/asset.bin" "${BASEURL}/ranged/asset.gif" \
+    "${BASEURL}/plain.bin"
+
+test "$(count_matching_lines STALE- "$SRV_LOG")" = 0 ||
+    fail "a file on disk was parsed as a reply: $(grep -a STALE- "$SRV_LOG")"
+
+test "$(statuses /u16resume/u8.css)" = "416 200 " ||
+    fail "u8.css: not refetched after the 416: $(statuses /u16resume/u8.css)"
+ok "416: the uncached page is refetched"
+
+# The refetch sends no Range, so its same-size 200 must not keep the file.
+test "$(statuses /lmram/rlist.m3u)" = "416 200 " ||
+    fail "rlist.m3u: $(statuses /lmram/rlist.m3u)"
+test "$(statuses /lmram/wide.cgi)" = "200 " ||
+    fail "rlist.m3u: the server's list was not parsed"
+ok "416 then 200: a same-size reply replaces the uncached list"
+
+test "$(statuses /lmram/list.ram)" = "200 " ||
+    fail "list.ram: $(statuses /lmram/list.ram)"
+test "$(statuses /lmram/song.mp3)" = "200 " ||
+    fail "list.ram: the server's list was not parsed"
+ok "200 to a Range: the reply replaces the uncached list"
+
+test "$(statuses /lmram/big.rm)" = "206 200 " ||
+    fail "big.rm: not refetched whole: $(statuses /lmram/big.rm)"
+cmp -s "${ref}/${host}/lmram/big.rm" "${dir}/lmram/big.rm" ||
+    fail "big.rm: does not match the server's copy"
+ok "206: the uncached list is refetched whole"
+
+test "$(statuses /ranged/asset.bin)" = "416 " ||
+    fail "asset.bin: $(statuses /ranged/asset.bin)"
+test "$(statuses /plain.bin)" = "200 " || fail "plain.bin: $(statuses /plain.bin)"
+test "$(statuses /ranged/asset.gif)" = "206 " ||
+    fail "asset.gif: not resumed: $(statuses /ranged/asset.gif)"
+cmp -s "${ref}/${host}/ranged/asset.gif" "${dir}/ranged/asset.gif" ||
+    fail "asset.gif: does not match the server's copy"
+assert_match 'Kept existing file .*asset\.bin.*matching size and timestamp' \
+    "$(<"${out}/hts-log.txt")" "asset.bin kept"
+assert_match 'Kept existing file .*plain\.bin.*range ignored' \
+    "$(<"${out}/hts-log.txt")" "plain.bin kept"
+ok "binary files keep the bandwidth hacks"

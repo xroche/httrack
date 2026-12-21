@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # A media list saved as text is our rewritten copy, so a Range reply is never
-# appended to it, whatever its name. A binary RealMedia partial still resumes.
+# appended to it, whatever its name. Only a type nothing parses resumes.
 
 set -euo pipefail
 
@@ -56,8 +56,8 @@ for name in rlist.dat rlist.m3u rwide.ram; do
     ok "${name}: refetched whole, not extended"
 done
 
-# A prefix on disk and no cache resumes with a Range when it is the server's
-# bytes: a binary RealMedia clip, or text that is not a media list.
+# A prefix on disk with no cache record resumes only for a type nothing parses:
+# a RealMedia clip is refetched whole, since the prefix may be another URL's.
 for asset in lmram/big.rm lmram/notes.txt; do
     ref="${tmpdir}/ref-${asset##*/}"
     crawl "ref-${asset##*/}" "$ref" "$asset" -C0
@@ -68,11 +68,13 @@ for asset in lmram/big.rm lmram/notes.txt; do
         count=4096 2>/dev/null
     : >"$reqlog"
     crawl "part-${asset##*/}" "$part" "$asset"
-    if ! test "$(grep -c . "$reqlog")" = 1 ||
-        ! grep -q $'^bytes=4096-\t' "$reqlog"; then
-        fail "${asset}: not one Range resume: $(cat "$reqlog")"
-    fi
+    case $asset in
+    *.rm) want="bytes=4096- - " what="refetched whole" ;;
+    *) want="bytes=4096- " what="resumed with a Range" ;;
+    esac
+    test "$(cut -f1 "$reqlog" | tr '\n' ' ')" = "$want" ||
+        fail "${asset}: not ${what}: $(cat "$reqlog")"
     cmp -s "${part}/${host}/${asset}" "${ref}/${host}/${asset}" ||
-        fail "${asset}: the resumed file does not match the server's copy"
-    ok "${asset}: resumed with a Range"
+        fail "${asset}: the file does not match the server's copy"
+    ok "${asset}: ${what}"
 done

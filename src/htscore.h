@@ -213,6 +213,7 @@ struct struct_back {
                        (may also hold free ones); see back_busy_mark() */
   unsigned int *ids; /**< per-slot transfer id, count+1 entries */
   hts_boolean *cancelled; /**< per-slot: did the user cancel the transfer? */
+  hts_boolean *uncached;  /**< per-slot: no cache or ref record for the URL */
   hts_fetch_end *end;     /**< per-slot: how did the transfer end? */
 };
 
