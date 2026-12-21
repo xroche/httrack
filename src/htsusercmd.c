@@ -232,7 +232,11 @@ int usercommand_expand_cmd(hts_buf dest, const char *cmd, const char *file,
       if (usercommand_cmd_spanned(cmd, i))
         return usercommand_refuse(why, "$0 has a % or a ! on both sides, so "
                                        "cmd.exe could read the name as part "
-                                       "of a variable");
+                                       "of a variable; keep them on one side");
+      /* delayed expansion drops the carets of a token holding a ! */
+      if (strchr(file, '^') != NULL && strchr(cmd, '!') != NULL)
+        return usercommand_refuse(why, "the file name holds a ^, which cmd.exe "
+                                       "may drop in a template holding a !");
       if (!quoted && !usercommand_append_char(dest, &pos, '\"'))
         return USERCOMMAND_EXPAND_TOOLONG;
       if (!usercommand_append(dest, &pos, hts_span_of(file)))

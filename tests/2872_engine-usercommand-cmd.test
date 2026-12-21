@@ -105,6 +105,8 @@ refused 'echo %$0%' 'PATH' 'both sides'
 refused 'echo !$0!' 'PATH' 'both sides'
 refused 'type "%A%$0%"' 'PATH' 'both sides'
 refused 'echo "x^!!$0!"' 'PATH' 'both sides'
+refused 'echo %A% $0 %B%' 'PATH' 'both sides'
+refused 'echo !Y!$0' 'a^b' '^'
 expect 'echo %X% $0 !Y!' 'a' '"echo %X% "a" !Y!"' '%%!!'
 # a name with only & ^ ' ( ) or a space still runs
 expect 'type $0' 'a b.html' '"type "a b.html""' ''
