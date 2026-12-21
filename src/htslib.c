@@ -5154,10 +5154,27 @@ DECLARE_INPLACE_ESCAPE_VERSION(escape_uri)
 
 #undef DECLARE_INPLACE_ESCAPE_VERSION
 
+/* Returns adr without its login: adr itself when it has none, else its scheme
+   and host copied into out, clipped to fit. */
+static const char *adr_drop_login(hts_buf out, const char *adr) {
+  const char *const scheme = adr_login_start(adr);
+  const char *const host = adr_login_end(adr);
+  size_t len = 0;
+
+  if (host <= scheme || out.size == 0)
+    return adr;
+  append_clipped(out, &len, hts_span_between(adr, scheme));
+  append_clipped(out, &len, hts_span_of(host));
+  return out.p;
+}
+
 size_t make_content_id(const char *const adr, const char *const fil,
                        hts_buf dest) {
+  /* Whoever gets index.mht reads the id, so it never holds a login. */
+  char BIGSTK nologin[HTS_URLMAXSIZE * 2];
   char *a;
-  size_t esc_size = escape_in_url(adr, dest.p, dest.size);
+  size_t esc_size =
+      escape_in_url(adr_drop_login(HTS_BUF(nologin), adr), dest.p, dest.size);
   /* the append form takes a remainder the size check would misread */
   if (esc_size < dest.size)
     esc_size += append_escape_in_url(fil, dest);
