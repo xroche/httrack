@@ -34,6 +34,7 @@ Please visit our Website: http://www.httrack.com
 #include "htssinglefile.h"
 
 #include "htscore.h"
+#include "htsback.h"
 #include "htslib.h"
 #include "htsio.h"
 #include "htssafe.h"
@@ -78,11 +79,59 @@ typedef struct sf_ctx {
 /* Marks                                                         */
 /* ------------------------------------------------------------ */
 
-/* This run's mark secret. In memory only: persisting it would put a forgery
-   key inside a tree people publish. */
+/* This run's mark secret, and the limits of the pass running now. The secret
+   stays in memory only: persisting it would put a forgery key inside a tree
+   people publish. */
 struct hts_singlefile_state {
   char intro[sizeof(SINGLEFILE_MARK_INTRO) + SINGLEFILE_SECRET_HEX];
+  hts_boolean in_pass; /* between singlefile_pass_begin() and _end() */
+  int asked;           /* sf_end_asked() as the pass began */
+  TStamp deadline_ms;  /* -E's end of the pass on the mirror clock, or 0 */
 };
+
+/* How many of the two ways to end a run are pending: a stop (first ^C, a cap
+   reached) and an exit (SIGTERM, a second cancel). 0, 1 or 2. */
+static int sf_end_asked(httrackp *opt) {
+  return (hts_load_acquire_int(&opt->state.stop) != 0 ? 1 : 0) +
+         (hts_is_exiting(opt) != 0 ? 1 : 0);
+}
+
+void singlefile_pass_begin(httrackp *opt) {
+  struct hts_singlefile_state *st;
+
+  if (singlefile_intro(opt) == NULL)
+    return;
+  st = (struct hts_singlefile_state *) opt->singlefile_state;
+  st->in_pass = HTS_TRUE;
+  /* a request that already ended the crawl must not also cancel the pass */
+  st->asked = sf_end_asked(opt);
+  st->deadline_ms =
+      back_maxtime_deadline_ms(opt->maxtime, hts_mirror_elapsed_ms());
+}
+
+void singlefile_pass_set_deadline(httrackp *opt, TStamp deadline_ms) {
+  if (opt->singlefile_state != NULL)
+    ((struct hts_singlefile_state *) opt->singlefile_state)->deadline_ms =
+        deadline_ms;
+}
+
+void singlefile_pass_end(httrackp *opt) {
+  if (opt->singlefile_state != NULL)
+    ((struct hts_singlefile_state *) opt->singlefile_state)->in_pass =
+        HTS_FALSE;
+}
+
+/* Must the pass leave what is left as links? The crawl's own -E and stop
+   checks are over by the time it runs. */
+static hts_boolean sf_must_stop(httrackp *opt) {
+  const struct hts_singlefile_state *const st =
+      (const struct hts_singlefile_state *) opt->singlefile_state;
+
+  if (st == NULL || !st->in_pass)
+    return HTS_FALSE;
+  return (st->deadline_ms != 0 && hts_mirror_elapsed_ms() >= st->deadline_ms) ||
+         sf_end_asked(opt) > st->asked;
+}
 
 void singlefile_free(httrackp *opt) {
   if (opt != NULL && opt->singlefile_state != NULL) {
@@ -516,6 +565,14 @@ static size_t sf_strip_marks(const char *intro, hts_buf body);
    data: URI appended to out. rebase_dir re-expresses an un-inlinable asset
    relative to that directory, for a lenient resolver's base. Returns HTS_TRUE
    if out received a data: URI. */
+/* Bytes the page gains from len bytes written depth stylesheets deep: each
+   enclosing stylesheet is base64-encoded into its parent. */
+static LLint sf_page_cost(LLint len, int depth) {
+  for (; depth > 0; depth--)
+    len = (len + 2) / 3 * 4;
+  return len;
+}
+
 static hts_boolean sf_inline(sf_ctx *ctx, const char *base_dir, hts_span ref,
                              const char *rebase_dir, int depth, char want,
                              hts_boolean *resolved, String *out) {
@@ -523,7 +580,7 @@ static hts_boolean sf_inline(sf_ctx *ctx, const char *base_dir, hts_span ref,
   char mime[HTS_MIMETYPE_SIZE];
   char *file;
   size_t file_len = 0;
-  LLint size, cap;
+  LLint size, cap, cost;
   int cls;
   hts_boolean done = HTS_FALSE;
 
@@ -549,13 +606,18 @@ static hts_boolean sf_inline(sf_ctx *ctx, const char *base_dir, hts_span ref,
   }
   cap = ctx->opt->single_file_max_size;
   size = fsize_utf8(StringBuff(path));
-  if (cls == 0 || size < 0)
+  if (cls == 0 || size < 0 || sf_must_stop(ctx->opt))
     goto fallback;
   if (size > cap || size > SINGLEFILE_HARD_MAX_SIZE) {
     sf_warn_oversize(ctx, StringBuff(path), size, cap);
     goto fallback;
   }
-  if (size > ctx->budget) { /* the page has inlined all it may */
+  /* What the page gains: the data: URI, re-encoded by every enclosing
+     stylesheet. The file size alone lets nested @import fan out unbounded. */
+  cost = sf_page_cost((LLint) (sizeof("data:;base64,") - 1 + strlen(mime)) +
+                          (size + 2) / 3 * 4,
+                      depth);
+  if (cost > ctx->budget) { /* the page has inlined all it may */
     sf_warn_oversize(ctx, StringBuff(path), size, ctx->budget);
     goto fallback;
   }
@@ -564,7 +626,7 @@ static hts_boolean sf_inline(sf_ctx *ctx, const char *base_dir, hts_span ref,
     goto fallback;
   /* Charged before the nested expansion: an @import chain otherwise spends
      what its ancestors already claimed, and the budget ends up negative. */
-  ctx->budget -= size;
+  ctx->budget -= cost;
   /* Encode into a scratch String, so a failed encode leaves out unchanged. */
   {
     String payload = STRING_EMPTY;
@@ -607,19 +669,28 @@ static hts_boolean sf_inline(sf_ctx *ctx, const char *base_dir, hts_span ref,
     StringFree(path);
     return HTS_TRUE;
   }
-  ctx->budget += size;
+  ctx->budget += cost;
 
 fallback:
   if (rebase_dir != NULL) {
     String rel = STRING_EMPTY;
 
+    String link = STRING_EMPTY;
+
     StringClear(rel);
+    StringClear(link);
     sf_relative_from(rebase_dir, StringBuff(path), &rel);
-    if (StringLength(rel) > 0) {
-      sf_append_escaped(out, hts_span_at(StringBuff(rel), StringLength(rel)),
-                        HTS_FALSE);
+    sf_append_escaped(&link, hts_span_at(StringBuff(rel), StringLength(rel)),
+                      HTS_FALSE);
+    /* The rebased link can be far longer than the reference, so it is charged
+       too. Past the budget, the caller keeps the reference as it was. */
+    cost = sf_page_cost((LLint) StringLength(link), depth);
+    if (StringLength(link) > 0 && cost <= ctx->budget) {
+      ctx->budget -= cost;
+      StringMemcat(*out, StringBuff(link), StringLength(link));
       done = HTS_TRUE;
     }
+    StringFree(link);
     StringFree(rel);
   }
   StringFree(path);
@@ -862,13 +933,15 @@ static hts_boolean sf_strip_marks_file(httrackp *opt, const char *path) {
 void singlefile_process_mirror(httrackp *opt) {
   const char *root;
   int i, pages = 0;
+  hts_boolean cut;
 
   if (opt == NULL || !opt->single_file)
     return;
   root = StringBuff(opt->path_html_utf8);
   if (root == NULL || root[0] == '\0')
     return;
-  for (i = 0; i < opt->lien_tot; i++) {
+  singlefile_pass_begin(opt);
+  for (i = 0; i < opt->lien_tot && !sf_must_stop(opt); i++) {
     const lien_url *const link = opt->liens[i];
 
     if (link == NULL || link->sav == NULL || link->sav[0] == '\0')
@@ -878,6 +951,12 @@ void singlefile_process_mirror(httrackp *opt) {
     if (singlefile_rewrite_file(opt, root, link->sav))
       pages++;
   }
+  cut = sf_must_stop(opt);
+  singlefile_pass_end(opt);
+  if (cut)
+    hts_log_print(opt, LOG_WARNING,
+                  "single-file: out of time (-E) or asked to stop, so the "
+                  "assets not inlined yet stay links");
   /* Strip marks only after every page is done, because a stylesheet expands
      from the marks in its copy on disk. */
   for (i = 0; i < opt->lien_tot; i++) {
@@ -889,7 +968,7 @@ void singlefile_process_mirror(httrackp *opt) {
       continue;
     (void) sf_strip_marks_file(opt, link->sav);
   }
-  if (pages == 0) {
+  if (pages == 0 && !cut) {
     /* Nothing to inline means the saved pages carry no relative asset links,
        which is what --keep-links and --preserve produce. Say so: a silent
        no-op looks like the option was ignored. */
