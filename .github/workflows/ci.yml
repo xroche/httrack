@@ -21,7 +21,7 @@ env:
   CHECK_JOBS: 16
 
 jobs:
-  # A pull request skips the legs marked full unless ci-scope asks for them.
+  # A pull request skips the legs marked full, unless ci-scope asks for them.
   scope:
     name: scope (pull-request subset or full)
     runs-on: ubuntu-24.04
@@ -42,16 +42,14 @@ jobs:
         id: legs
         env:
           FULL: ${{ steps.scope.outputs.full }}
-        # cflags is spelled out everywhere: an exported empty CFLAGS reads as
-        # "set" to configure, which then drops its own -g -O2.
-        # werror is per-leg: these four run pinned images, so a new warning is
-        # our own. The -O3 -flto leg is left out, since a distribution builds
-        # that way and we do not pick its optimizer's warnings.
-        # One clang leg keeps 64-to-32 narrowing a warning, so vendored code builds,
-        # and a step below makes it fatal for ours.
-        # Ubuntu builds httrack the -O3 -flto way; no other leg does.
         run: |
           set -euo pipefail
+          # cflags is spelled out everywhere: an exported empty CFLAGS reads as
+          # "set" to configure, which then drops its own -g -O2.
+          # werror is on every leg but -O3 -flto, the way Ubuntu builds httrack,
+          # because we do not pick that optimizer's warnings.
+          # The clang x86-64 leg keeps 64-to-32 narrowing a warning, so vendored
+          # code builds, and the build job makes it fatal for ours.
           legs=$(jq -c --argjson full "$FULL" '[.[] | select($full or (.full | not)) | del(.full)]' <<'JSON'
           [
             {"arch": "x86-64", "runner": "ubuntu-24.04", "cc": "gcc", "cflags": "-g -O2", "werror": "--enable-werror"},
@@ -1121,7 +1119,7 @@ jobs:
       - uses: ./.github/actions/gate
         with:
           needs: ${{ toJSON(needs) }}
-          # A push skips the pull-request-only jobs, and a pull request outside
+          # A push skips the pull-request-only jobs. A pull request outside
           # ci-scope skips the full-only ones.
           allow-skipped: >-
             ${{ github.event_name != 'pull_request' && 'dco format man-page-sync'
