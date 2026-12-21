@@ -724,7 +724,6 @@ void hts_manifest_orphan(httrackp *opt, const char *adr, const char *fil,
   manifest_put(opt, m, &e);
 }
 
-/* Order held lines by URL. */
 static int held_cmp(const void *a, const void *b) {
   const coucal_item *const *const ia = (const coucal_item *const *) a;
   const coucal_item *const *const ib = (const coucal_item *const *) b;
@@ -740,22 +739,23 @@ hts_boolean hts_manifest_close_opt(httrackp *opt) {
     return HTS_TRUE;
   m = (hts_manifest *) opt->manifest_state;
   {
-    /* coucal's order changes with its random key: sort for a stable file */
+    /* Sort, because coucal's order changes with its random key. */
     TypedArray(const coucal_item *) held = EMPTY_TYPED_ARRAY;
     struct_coucal_enum it = coucal_enum_new(m->held);
     const coucal_item *item;
     size_t i;
 
-    /* out of memory, a line goes out unsorted rather than not at all */
     while ((item = coucal_enum_next(&it)) != NULL) {
+      /* Out of memory: write the line unsorted rather than drop it. */
       if (!TypedArrayPush(held, item)) {
         const char *const line = (const char *) item->value.ptr;
 
         manifest_write(opt, m, line, strlen(line));
       }
     }
-    qsort(TypedArrayElts(held), TypedArraySize(held),
-          sizeof(const coucal_item *), held_cmp);
+    if (TypedArraySize(held) > 1)
+      qsort(TypedArrayElts(held), TypedArraySize(held),
+            sizeof(const coucal_item *), held_cmp);
     for (i = 0; i < TypedArraySize(held); i++) {
       const char *const line = (const char *) TypedArrayNth(held, i)->value.ptr;
 

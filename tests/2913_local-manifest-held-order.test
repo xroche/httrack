@@ -22,7 +22,7 @@ echo '<html><body>start</body></html>' >"${root}/start.html"
 local_server_start --root "$root"
 require_httrack
 
-# the index lists its sitemaps against URL order
+# the index lists its sitemaps in reverse URL order
 {
     echo '<?xml version="1.0" encoding="UTF-8"?>'
     echo '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
