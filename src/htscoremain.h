@@ -71,9 +71,9 @@ void hts_resolve_datadir(hts_buf dst, const char *selfpath,
 #include "htsstrings.h"
 
 /* Expand a leading ~ of the output path s, turn '\' into '/' and end it with
-   '/'. A trailing '#' becomes defaultname without its login or >post: data,
-   and defaultname is cut at its first '#' after the login. Returns 1 when '#'
-   was expanded. */
+   '/'. A trailing '#' becomes defaultname, entities decoded, without its
+   login or >post: data. defaultname is cut at its first '#' after the login.
+   Returns 1 when '#' was expanded. */
 int check_path(String *s, char *defaultname);
 
 #endif

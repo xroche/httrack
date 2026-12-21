@@ -4230,17 +4230,6 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
 // main() subroutines
 
-/* Where must a folder name taken from url stop, so it holds no >post: data?
-   The engine decodes entities first, so a '?' or '&' may start that data. */
-static const char *typed_post_start(const char *url) {
-  char BIGSTK decoded[HTS_URLMAXSIZE * 2];
-
-  if (hts_unescapeEntities(url, HTS_BUF(decoded)) == 0 &&
-      strstr(decoded, POSTTOK) == NULL)
-    return NULL;
-  return url + strcspn(url, "?&");
-}
-
 /* See htscoremain.h. */
 int check_path(String *s, char *defaultname) {
   int i;
@@ -4262,24 +4251,28 @@ int check_path(String *s, char *defaultname) {
       if (strnotempty((defaultname ? defaultname : ""))) {
         // others may read the folder name, so it carries no login or post data
         const char *const start = login_start(defaultname);
-        char *const after_login =
-            defaultname + (typed_login_end(defaultname) - defaultname);
-        char *a = strchr(after_login, '#'); // we never know..
+        char *a =
+            strchr(defaultname + (typed_login_end(defaultname) - defaultname),
+                   '#'); // we never know..
+        /* name it after the URL as the engine reads it, entities decoded */
+        char BIGSTK name[HTS_URLMAXSIZE * 2];
         const char *end, *slash, *host;
 
         if (a)
           *a = '\0';
-        /* an entity can hide post data, and its '@', in what looks like a login */
-        end = typed_post_start(after_login);
-        if (end == NULL)
-          end = typed_post_start(start);
-        if (end == NULL)
-          end = start + strlen(start);
-        slash = strchr(start, '/');
-        host = strrchr_limit(start, '@',
+        if (hts_unescapeEntities(start, HTS_BUF(name)) == 0) {
+          end = strstr(name, POSTTOK);
+          if (end == NULL)
+            end = name + strlen(name);
+        } else {
+          (void) strclipbuff(name, sizeof(name), start);
+          end = name + strcspn(name, "?&");
+        }
+        slash = strchr(name, '/');
+        host = strrchr_limit(name, '@',
                              slash != NULL && slash < end ? slash : end);
         if (host == NULL)
-          host = start;
+          host = name;
         StringPopRight(*s);
         StringMemcat(*s, defaultname, start - defaultname);
         StringMemcat(*s, host, end - host);
