@@ -6,18 +6,19 @@ set -euo pipefail
 list=$1
 labels=$2
 
-# A rename counts under both names. An added file under tools/, data/ or doc/
-# needs its own Makefile.am entry, which only distcheck checks.
+# A rename counts under both names. A file added, removed, renamed or copied
+# under tools/, data/ or doc/ moves a Makefile.am entry, which only distcheck checks.
 paths=$(jq -r '.[] | .filename, (.previous_filename // empty),
-    (select(.status == "added") | .filename
+    (select(.status != "modified" and .status != "changed")
+        | .filename, (.previous_filename // empty)
         | select(test("^(tools|data|doc)/") and (test("^tools/parser-corpus/") | not))
-        | "added:" + .)' "$list")
+        | "moved:" + .)' "$list")
 count=$(jq -s 'map(length) | add // 0' "$list")
 # GitHub leaves out the patch of a large diff, and of a binary file.
 nopatch=$(jq -r '.[] | select(.patch == null) | .filename | select(test("[.][ch]$"))' "$list")
 tls=$(jq -r '.[].patch // ""' "$list" |
     command grep -cE '^[-+].*(HTS_USEOPENSSL|HTTPS_SUPPORT|openssl|SSL_)' || true)
-build=$(command grep -E '^(added:|configure\.ac|(.*/)?Makefile\.am|m4/|debian/|\.github/|src/vcpkg\.json|.*\.vcxproj)' <<<"$paths" || true)
+build=$(command grep -E '^(moved:|configure\.ac|(.*/)?Makefile\.am|m4/|debian/|\.github/|src/vcpkg\.json|.*\.vcxproj)' <<<"$paths" || true)
 
 if command grep -qx full-ci "$labels"; then
     echo "full: the full-ci label" >&2

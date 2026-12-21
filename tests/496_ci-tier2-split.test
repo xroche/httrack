@@ -289,7 +289,7 @@ scope_gaps() { # scope_gaps <workflow>: prints the gap, or the job count
                     flush(); id = $0; sub(/:.*/, "", id); sub(/^  /, "", id); needs = iff = 0
                 }
                 injobs && /^    needs: scope[ \t]*$/ { needs = 1 }
-                injobs && /^    if:.*needs\.scope\.outputs\.full/ { iff = 1 }
+                injobs && /^    if: (\$\{\{ )?needs\.scope\.outputs\.full == .true.( \}\})?[ \t]*$/ { iff = 1 }
                 END { flush() }' "$wf")
     gated=$(awk '$3 == 1 { print $1 }' <<<"$jobs" | sort)
     if awk '$3 == 1 && $2 == 0 { found = 1; print $1 } END { exit !found }' <<<"$jobs"; then
