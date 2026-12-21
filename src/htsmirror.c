@@ -177,8 +177,8 @@ char *hts_moved_page_to(const char *url) {
   return hts_moved_page(html);
 }
 
-/* Most same-file alias redirects one link may follow: they keep the save name,
-   so no taken name ends the chain. */
+/* A link follows at most this many redirects that keep its save name, because
+   no taken name ends such a chain. */
 #define HTS_ALIAS_HOPS_MAX 7
 
 /*

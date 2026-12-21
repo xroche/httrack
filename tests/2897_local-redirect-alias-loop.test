@@ -1,8 +1,7 @@
 #!/bin/bash
 #
 # A redirect loop between two spellings of one URL is given up after seven
-# redirects; it used to run until the link table was full. Seven such redirects
-# in a row that do end are still followed to their target.
+# redirects. Seven such redirects in a row that do end are still followed.
 
 set -euo pipefail
 
