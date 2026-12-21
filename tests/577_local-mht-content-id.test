@@ -33,12 +33,16 @@ httrack '-#test=contentid' >/dev/null 2>&1 || fail "the contentid self-test fail
 
 local_server_start --root "${tmpdir}/root" --log "${tmpdir}/server.log"
 
-local_crawl --log "${tmpdir}/crawl.log" "http://127.0.0.1:${SRV_PORT}/index.html" \
+# The login must stay out of every id, while links still find their part.
+local_crawl --log "${tmpdir}/crawl.log" "http://alice:S3cretPw@127.0.0.1:${SRV_PORT}/index.html" \
     -O "${tmpdir}/out" --quiet --max-time=120 --timeout=30 --robots=0 '-%M' ||
     fail "crawl failed"
 
 mht="${tmpdir}/out/index.mht"
 test -s "$mht" || fail "no .mht archive was written"
+
+leaks=$(command grep -rl --exclude-dir=hts-cache --exclude=hts-log.txt S3cretPw "${tmpdir}/out" || true)
+test -z "$leaks" || fail "the login is in ${leaks}"
 
 # Both <img> must still be rewritten, or the distinctness below is vacuous.
 refs=$(command grep -ao 'cid:[A-Za-z0-9-]*' "$mht" | sed 's/^cid://' | sort)

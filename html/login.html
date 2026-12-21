@@ -29,6 +29,7 @@
 	<ul>
 		<li><a href="#when">When to use this method</a></li>
 		<li><a href="#win-login">WinHTTrack: log in with the built-in browser</a></li>
+		<li><a href="#httraqt">HTTraQt: log in with the built-in browser</a></li>
 		<li><a href="#webhttrack">WebHTTrack: paste the request of your browser</a></li>
 		<li><a href="#android">Android: log in inside the app</a></li>
 		<li><a href="#after">What HTTrack keeps, and what to do next</a></li>
@@ -118,6 +119,25 @@ you. Check the address before you go on.</p>
 have. It does not work on Windows 7. When the button is greyed out, its tooltip tells
 you why.</p>
 
+<h2 id="httraqt">HTTraQt: log in with the built-in browser</h2>
+
+<ol>
+<li>Start a new project. On the page with the address box, type the address of the
+site.</li>
+<li>Click "Log in with a browser...". A browser window opens on this address.</li>
+<li>Log in to the site as usual. If there is a CAPTCHA, solve it. Then click
+"Done".</li>
+<li>HTTraQt saves the login when the crawl starts.</li>
+</ol>
+
+<p>If the site asks you to log in again during the crawl, HTTraQt pauses the crawl and
+asks "Log in now in a browser window?". Log in again in that window. HTTraQt adds the new
+cookies to the same login, and the crawl goes on.</p>
+
+<p>The button needs Qt WebEngine. The macOS app and the usual Linux builds have it. A
+Linux package built without Qt WebEngine has no button, so use the
+<a href="#manual">manual method</a> instead.</p>
+
 <h2 id="webhttrack">WebHTTrack: paste the request of your browser</h2>
 
 <p>WebHTTrack runs in your browser, so it can take the login from that browser.</p>
@@ -159,10 +179,12 @@ signs you out of all the sites in the browser of the app.</p>
 the site, for example <code>example.com.hts</code>. It holds the cookies and the
 User-Agent of the browser. They also add <code>#httrack-bundle=example.com</code> to the
 address, so the mirror uses this login. HTTrack sends the login only to this site and its
-subdomains.</p>
+subdomains. HTTraQt does the same, but it keeps the file in the
+<code>hts-bundles</code> folder of the project, for example
+<code>hts-bundles/example.com.hts</code>.</p>
 
-<p>Then start the mirror. In WinHTTrack and WebHTTrack, two settings protect your
-session:</p>
+<p>Then start the mirror. In WinHTTrack, HTTraQt and WebHTTrack, two settings protect
+your session:</p>
 <ul>
 <li>In "Set options", on the "Flow Control" tab, set "N# connections" to 2. Many fast
 requests from one logged-in user look like abuse, and the site can then end your

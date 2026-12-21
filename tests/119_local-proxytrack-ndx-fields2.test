@@ -63,8 +63,8 @@ mime_of() {
 record audio/midi ZERO ZEROBODY >"$dir/r0"
 posA=$(wc -c <"$dir/r0")
 
-convert() {
-    proxytrack --convert "$dir/out.arc" "$1" >"$dir/log" 2>&1 ||
+convert() { # convert CACHE CASE [OUTPUT]
+    proxytrack --convert "${3:-$dir/out.arc}" "$1" >"$dir/log" 2>&1 ||
         fail "$2: proxytrack died on the cache"
 }
 
@@ -91,7 +91,8 @@ convert "$dir/first.ndx" "first entry"
 test "$(mime_of "$dir/out.arc" example.com/a.html)" = audio/midi ||
     fail "an unparseable position on the first entry did not read as 0"
 
-# Length of the URL proxytrack builds from index fields of $1 and $2 bytes.
+# Length of the URL proxytrack builds from index fields of $1 and $2 bytes. It
+# is read from a .zip: an .arc leaves out a URL too long for a record line.
 url_len() {
     record audio/midi ZERO ZEROBODY >"$dir/u.dat"
     {
@@ -100,8 +101,8 @@ url_len() {
         printf 'X\nexample.com/%s\n%s\n0\n' "$(repeat_chars $(($1 - 12)) f)" \
             "$(repeat_chars "$2" s)"
     } >"$dir/u.ndx"
-    convert "$dir/u.ndx" "index fields of $1 and $2 bytes"
-    grep -a -m1 '^http://example.com/f' "$dir/out.arc" | awk '{ print length($1) - 7 }'
+    convert "$dir/u.ndx" "index fields of $1 and $2 bytes" "$dir/out.zip"
+    grep -ao 'example\.com/f[fs]*' "$dir/out.zip" | awk 'NR == 1 { print length($0) }'
 }
 
 # The first field keeps 1024 bytes, and both share a 2048-byte line.
