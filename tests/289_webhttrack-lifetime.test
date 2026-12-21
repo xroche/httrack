@@ -18,8 +18,10 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/webhttrack_life.XXXXXX") || fail "no tmpdir"
 pinger=
 csrv=
 sleeper=
+holder=
+queued=
 cleanup_push htsserver_cleanup_dir "${work}"
-cleanup_push htsserver_reap_vars pinger csrv sleeper
+cleanup_push htsserver_reap_vars pinger csrv sleeper holder queued
 
 export HOME="${work}"
 
@@ -134,7 +136,7 @@ died_within "${bye_pid}" $((timeout - 1)) ||
 test "$((SECONDS - bye_at))" -le $((grace + 3)) ||
     fail "the last window took $((SECONDS - bye_at))s, past the ${grace}s grace"
 
-# The four cases below share one wait, so they cost one timeout, not four.
+# The five cases below share one wait, so they cost one timeout, not five.
 
 # 6. A window that stops pinging without a goodbye has crashed with its browser.
 start_case
@@ -174,9 +176,25 @@ kill "${sleeper}" 2>/dev/null || true
 wait "${sleeper}" 2>/dev/null || true # absorb bash's async "Terminated" notice
 sleeper=
 
+# 12. A client holding the single server thread is not the window going
+# silent: its heartbeats only queue. The hold stays under the server's 30s
+# limit on a client, and a heartbeat waits behind it.
+start_case
+busy_pid=${HTS_PID}
+busy_port=${HTS_PORT}
+ping "${busy_port}" w1
+busy_at=${SECONDS}
+"${HTS_PYTHON}" -c 'import socket, sys, time
+s = socket.create_connection(("127.0.0.1", int(sys.argv[1])))
+time.sleep(float(sys.argv[2]))' "${busy_port}" $((timeout * 2 + 5)) &
+holder=$!
+poll_wait 0.5
+ping "${busy_port}" w1 &
+queued=$!
+
 # The crashed window must outlive its setup, or the floor asserted below could
-# be met by the time these four servers took to start.
-still_in_window "${lost_at}" "starting the four servers"
+# be met by the time these five servers took to start.
+still_in_window "${lost_at}" "starting the five servers"
 kill -0 "${lost_pid}" 2>/dev/null ||
     fail "the idle timeout fired during setup, $((SECONDS - lost_at))s in"
 
@@ -189,7 +207,8 @@ died_within "${legacy_pid}" $((timeout * 3)) ||
 
 # Wait two timeouts, because a broken refresh would still be inside its first.
 while test "$((SECONDS - live_at))" -le $((timeout * 2)) ||
-    test "$((SECONDS - quiet_at))" -le $((timeout * 2)); do
+    test "$((SECONDS - quiet_at))" -le $((timeout * 2)) ||
+    test "$((SECONDS - busy_at))" -le $((timeout * 2)); do
     poll_wait 0.5
 done
 # Check aliveness first, or a dead server reports only as failed pings.
@@ -197,6 +216,12 @@ kill -0 "${live_pid}" 2>/dev/null || fail "a pinged server was killed anyway"
 kill -0 "${quiet_pid}" 2>/dev/null ||
     fail "a server whose client never pings was killed under a live launcher"
 ! test -f "${pingfail}" || fail "the probe's own pings failed; nothing was proven"
+kill -0 "${busy_pid}" 2>/dev/null ||
+    fail "a server busy with one client gave up on a window still pinging"
+# Control: the heartbeat was held up, and the server still answers it.
+kill -0 "${queued}" 2>/dev/null || fail "the heartbeat was not held behind the client"
+wait "${holder}" || fail "the holding client failed"
+wait "${queued}" || fail "the queued heartbeat went unanswered"
 kill "${pinger}" 2>/dev/null || true
 pinger=
 

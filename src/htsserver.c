@@ -1526,6 +1526,8 @@ static hts_boolean accept_lacked_resources(void) {
 static T_SOC accept_client(T_SOC soc, int timeout) {
   T_SOC soc_c;
 
+  /* The watchdog counts time only while the server waits here. */
+  client_event(SMALLSERVER_CLIENT_IDLE, NULL);
   /* a crawl in this process may hold every descriptor for a moment */
   while ((soc_c = hts_accept_retrying(soc)) == INVALID_SOCKET &&
          accept_lacked_resources())
