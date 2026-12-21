@@ -11,7 +11,7 @@ selftest_queue "catchurl-target self-test OK (14 cases)" catchurl-target
 selftest_run_queued
 
 out=$(httrack -#test=catchurl-quote) || fail "catchurl-quote self-test failed: $out"
-lines=$(wc -l <<<"$out")
+lines=$(($(wc -l <<<"$out")))
 assert_eq 8 "$lines" "catchurl-quote cases"
 
 shells=()
