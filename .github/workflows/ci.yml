@@ -21,32 +21,57 @@ env:
   CHECK_JOBS: 16
 
 jobs:
+  # A pull request skips the legs marked full, unless ci-scope asks for them.
+  scope:
+    name: scope (pull-request subset or full)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+      build-legs: ${{ steps.legs.outputs.legs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .github/actions
+            tools
+          persist-credentials: false
+      - id: scope
+        uses: ./.github/actions/ci-scope
+      - name: Pick the build legs
+        id: legs
+        env:
+          FULL: ${{ steps.scope.outputs.full }}
+        run: |
+          set -euo pipefail
+          # cflags is spelled out everywhere: an exported empty CFLAGS reads as
+          # "set" to configure, which then drops its own -g -O2.
+          # werror is on every leg but -O3 -flto, the way Ubuntu builds httrack,
+          # because we do not pick that optimizer's warnings.
+          # The clang x86-64 leg keeps 64-to-32 narrowing a warning, so vendored
+          # code builds, and the build job makes it fatal for ours.
+          legs=$(jq -c --argjson full "$FULL" '[.[] | select($full or (.full | not)) | del(.full)]' <<'JSON'
+          [
+            {"arch": "x86-64", "runner": "ubuntu-24.04", "cc": "gcc", "cflags": "-g -O2", "werror": "--enable-werror"},
+            {"arch": "x86-64", "runner": "ubuntu-24.04", "cc": "clang", "cflags": "-g -O2 -Wshorten-64-to-32 -Wno-error=shorten-64-to-32", "werror": "--enable-werror"},
+            {"arch": "arm64", "runner": "ubuntu-24.04-arm", "cc": "gcc", "cflags": "-g -O2", "werror": "--enable-werror"},
+            {"arch": "arm64", "runner": "ubuntu-24.04-arm", "cc": "clang", "cflags": "-g -O2", "werror": "--enable-werror", "full": true},
+            {"arch": "x86-64", "runner": "ubuntu-24.04", "cc": "gcc", "label": " -O3 -flto", "cflags": "-g -O3 -flto=auto -ffat-lto-objects", "full": true}
+          ]
+          JSON
+          )
+          echo "legs=$legs" | tee -a "$GITHUB_OUTPUT"
+
   build:
     name: build (${{ matrix.arch }}, ${{ matrix.cc }}${{ matrix.label }})
+    needs: scope
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        # cflags is spelled out everywhere: an exported empty CFLAGS reads as
-        # "set" to configure, which then drops its own -g -O2.
-        # werror is per-leg: these four run pinned images, so a new warning is
-        # our own. The -O3 -flto leg is left out, since a distribution builds
-        # that way and we do not pick its optimizer's warnings.
-        # One clang leg keeps 64-to-32 narrowing a warning, so vendored code builds,
-        # and a step below makes it fatal for ours.
-        include:
-          - { arch: x86-64, runner: ubuntu-24.04, cc: gcc, cflags: -g -O2, werror: --enable-werror }
-          - { arch: x86-64, runner: ubuntu-24.04, cc: clang, cflags: -g -O2 -Wshorten-64-to-32 -Wno-error=shorten-64-to-32, werror: --enable-werror }
-          - { arch: arm64, runner: ubuntu-24.04-arm, cc: gcc, cflags: -g -O2, werror: --enable-werror }
-          - { arch: arm64, runner: ubuntu-24.04-arm, cc: clang, cflags: -g -O2, werror: --enable-werror }
-          # Ubuntu builds httrack this way; no other leg here does.
-          - {
-              arch: x86-64,
-              runner: ubuntu-24.04,
-              cc: gcc,
-              label: " -O3 -flto",
-              cflags: -g -O3 -flto=auto -ffat-lto-objects,
-            }
+        include: ${{ fromJSON(needs.scope.outputs.build-legs) }}
     env:
       CC: ${{ matrix.cc }}
       CFLAGS: ${{ matrix.cflags }}
@@ -157,6 +182,8 @@ jobs:
   # This job removes python3, as Debian buildds lack it, so the tests must skip.
   buildd-no-python3:
     name: build (no python3, Debian buildd)
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -320,6 +347,8 @@ jobs:
   # out of cross mode, so the i386 binary still runs the test suite here.
   linux-i386:
     name: build (linux i386, gcc -m32)
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -566,6 +595,8 @@ jobs:
   # This leg also installs no libssl, so configure cannot turn HTTPS back on.
   no-ssl:
     name: build (no openssl, --disable-https)
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -669,6 +700,8 @@ jobs:
   # lintian itself, because debuild drops lintian's exit status.
   deb:
     name: deb package (lintian)
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
     runs-on: ubuntu-24.04
     # sid is the upload target, so its dpkg-deb and lintian match the archive.
     container: debian:sid
@@ -704,6 +737,8 @@ jobs:
   # runner tracks, so build it here the way Launchpad does: Build-Depends only.
   deb-ubuntu:
     name: deb package (Ubuntu devel)
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
     runs-on: ubuntu-24.04
     container: ubuntu:devel
     steps:
@@ -730,6 +765,8 @@ jobs:
   # distcheck builds the tarball out of tree, so it catches a file it lacks.
   distcheck:
     name: distcheck (release tarball)
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -1050,6 +1087,7 @@ jobs:
     name: ci gate
     if: always()
     needs:
+      - scope
       - build
       - buildd-no-python3
       - macos
@@ -1083,5 +1121,9 @@ jobs:
       - uses: ./.github/actions/gate
         with:
           needs: ${{ toJSON(needs) }}
-          # These run on pull requests only, so only a push may skip them.
-          allow-skipped: ${{ github.event_name != 'pull_request' && 'dco format man-page-sync' || '' }}
+          # A push skips the pull-request-only jobs. A pull request outside
+          # ci-scope skips the full-only ones.
+          allow-skipped: >-
+            ${{ github.event_name != 'pull_request' && 'dco format man-page-sync'
+            || needs.scope.outputs.full != 'true' && 'buildd-no-python3 linux-i386 no-ssl deb deb-ubuntu distcheck'
+            || '' }}
