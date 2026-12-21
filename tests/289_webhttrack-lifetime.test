@@ -186,9 +186,14 @@ ping "${busy_port}" w1
 busy_at=${SECONDS}
 "${HTS_PYTHON}" -c 'import socket, sys, time
 s = socket.create_connection(("127.0.0.1", int(sys.argv[1])))
-time.sleep(float(sys.argv[2]))' "${busy_port}" $((timeout * 2 + 5)) &
+open(sys.argv[3], "w").close()
+time.sleep(float(sys.argv[2]))' "${busy_port}" $((timeout * 2 + 5)) "${work}/held" &
 holder=$!
-poll_wait 0.5
+# the heartbeat must connect after the holder, or it is answered at once
+until test -f "${work}/held"; do
+    kill -0 "${holder}" 2>/dev/null || fail "the holding client did not connect"
+    poll_wait 0.1
+done
 ping "${busy_port}" w1 &
 queued=$!
 
