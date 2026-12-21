@@ -277,6 +277,24 @@ static int st_filterbounds(httrackp *opt, int argc, char **argv) {
                             NULL) != NULL);
     assertf(steps < maxsteps / 4);
   }
+  /* A failed star must not walk the same tail again from a later start, so a
+     two-star rule costs linear work in the URL length, not quadratic. */
+  {
+    const char *seg = ".com/";
+    const size_t seglen = strlen(seg), shortn = 95, longn = 190;
+    size_t steps2 = 0;
+
+    for (i = 0; i < longn; i++)
+      memcpy(subj + i * seglen, seg, seglen);
+    subj[shortn * seglen] = '\0';
+    assertf(strjoker_bounds(subj, "*.com/*.jpg", &steps, &maxsteps, NULL,
+                            NULL) == NULL);
+    subj[shortn * seglen] = seg[0];
+    subj[longn * seglen] = '\0';
+    assertf(strjoker_bounds(subj, "*.com/*.jpg", &steps2, &maxsteps, NULL,
+                            NULL) == NULL);
+    assertf(steps2 < 3 * steps);
+  }
   freet(pat);
   freet(subj);
   printf("filterbounds: OK\n");
