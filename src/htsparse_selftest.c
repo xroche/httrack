@@ -1274,17 +1274,34 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       {SCRIPT_JS, "`${a/b}\"`;x=\"y\"", "ttcc/cttccccqqc"},
       {SCRIPT_JS, "function f(){return `${a}`;}x=\"y\"",
        "ccccccccccccccccccccttcctcccccqqc"},
-      {SCRIPT_JS, "`${`${`${`${`${`${`${`${`x}`}`}`}`}`}`}`}`;x=\"y\"",
-       "..........................................cccqqc"},
-      {SCRIPT_JS, "`${`${`${`${`${`${`${`${`${`x}`}`}`}`}`}`}`}`}`;x=\"y\"",
-       "....................................................."},
+      {SCRIPT_JS, "v=\"x\" in /a\"/;x=\"y\"", "ccqqcccccrrrccccqqc"},
+      {SCRIPT_JS, "of /a\"/;x=\"y\"", "cccrrrccccqqc"},
+      {SCRIPT_JS, "instanceof /a\"/;x=\"y\"", "cccccccccccrrrccccqqc"},
+      {SCRIPT_JS, "void /a\"/;x=\"y\"", "cccccrrrccccqqc"},
+      {SCRIPT_JS, "delete /a\"/;x=\"y\"", "cccccccrrrccccqqc"},
+      {SCRIPT_JS, "throw /a\"/;x=\"y\"", "ccccccrrrccccqqc"},
+      {SCRIPT_JS, "new /a\"/;x=\"y\"", "ccccrrrccccqqc"},
+      {SCRIPT_JS, "do /a\"/;x=\"y\"", "cccrrrccccqqc"},
+      {SCRIPT_JS, "yield /a\"/;x=\"y\"", "ccccccrrrccccqqc"},
+      {SCRIPT_JS, "await /a\"/;x=\"y\"", "ccccccrrrccccqqc"},
+      {SCRIPT_JS, "v=a-/a\"/;x=\"y\"", "ccccrrrccccqqc"},
+      {SCRIPT_JS, "v=a*/a\"/;x=\"y\"", "ccccrrrccccqqc"},
+      {SCRIPT_JS, "v=a%/a\"/;x=\"y\"", "ccccrrrccccqqc"},
+      {SCRIPT_JS, "v=a^/a\"/;x=\"y\"", "ccccrrrccccqqc"},
+      {SCRIPT_JS, "v=~/a\"/;x=\"y\"", "cccrrrccccqqc"},
+      {SCRIPT_JS, "v=x-- / 2;x=\"y\"", "cccccc/cccccqqc"},
+      {SCRIPT_JS, "x.in / 2;x=\"y\"", "ccccc/cccccqqc"},
+      {SCRIPT_JS, "margin / 2;x=\"y\"", "ccccccc/cccccqqc"},
+      {SCRIPT_JS, "x.of / 2;x=\"y\"", "ccccc/cccccqqc"},
+      {SCRIPT_JS, "v=a+-/a\"/;x=\"y\"", "cccccrrrccccqqc"},
       {SCRIPT_STYLE, "a { b: `x\"; }", "cccccccccqqqq"},
       {SCRIPT_STYLE, "a { b: url(/a\"b) }", "ccccccccccc/cqqqqq"},
       {SCRIPT_CSS_FILE, "a { b: url(/a\"b) }", "ccccccccccc/cqqqqq"},
       {SCRIPT_CSS_FILE, "a { b: `x\"; }", "cccccccccqqqq"},
   };
 
-  size_t i;
+  static const size_t depths[] = {1, 8, 9, 150};
+  size_t i, k;
   int err = 0;
 
   (void) opt;
@@ -1295,7 +1312,6 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
     const char *got = hts_script_states_selftest(
         cases[i].in, cases[i].mode != SCRIPT_JS,
         cases[i].mode == SCRIPT_CSS_FILE, HTS_BUF(buf));
-    size_t k;
 
     assertf(strlen(cases[i].want) == strlen(cases[i].in));
     for (k = 0; cases[i].want[k] != '\0'; k++) {
@@ -1305,6 +1321,33 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
         err = 1;
         break;
       }
+    }
+  }
+  /* `${`${...`x"`}"`...}"` nests n deep, and no depth may lose its '}' */
+  for (k = 0; k < sizeof(depths) / sizeof(depths[0]); k++, i++) {
+    static char in[2048], want[2048], got[2048];
+    const size_t n = depths[k];
+    size_t j, at = 0;
+
+    assertf(12 * n + 16 < sizeof(in));
+    for (j = 0; j < n; j++, at += 3) {
+      memcpy(in + at, "`${", 3);
+      memcpy(want + at, "ttc", 3);
+    }
+    memcpy(in + at, "`x\"`", 4);
+    memcpy(want + at, "tttc", 4);
+    at += 4;
+    for (j = 0; j < n; j++, at += 3) {
+      memcpy(in + at, "}\"`", 3);
+      memcpy(want + at, "ttc", 3);
+    }
+    memcpy(in + at, ";x=\"y\"", 7);
+    memcpy(want + at, "cccqqc", 7);
+    hts_script_states_selftest(in, HTS_FALSE, HTS_FALSE, HTS_BUF(got));
+    if (strcmp(got, want) != 0) {
+      fprintf(stderr, "jsstates depth %d: got %s, wanted %s\n", (int) n, got,
+              want);
+      err = 1;
     }
   }
   if (err) {

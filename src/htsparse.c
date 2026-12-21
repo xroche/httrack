@@ -142,7 +142,7 @@ static const unsigned char inscript_table[INSCRIPT_NSTATES][257] = {
                            ['*'] = INSCRIPT_COMMENT2},
     [INSCRIPT_ANTISLASH_IN_QUOTE] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_INQUOTE},
     [INSCRIPT_ANTISLASH_IN_QUOTE2] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_INQUOTE2},
-    /* a '/' that may start a regex, or a comment if the next byte says so */
+    /* this '/' starts a regex, unless the next byte opens a comment */
     [INSCRIPT_SLASH_REGEX] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_REGEX,
                               ['/'] = INSCRIPT_SLASHSLASH,
                               ['*'] = INSCRIPT_COMMENT,
@@ -164,7 +164,7 @@ static const unsigned char inscript_table[INSCRIPT_NSTATES][257] = {
         {[INSCRIPT_ANY_CHAR] = INSCRIPT_REGEX, ['\n'] = INSCRIPT_START},
     [INSCRIPT_ANTISLASH_IN_REGEX_CLASS] =
         {[INSCRIPT_ANY_CHAR] = INSCRIPT_REGEX_CLASS, ['\n'] = INSCRIPT_START},
-    /* the text of a `...` literal, where quotes are plain bytes */
+    /* in the text of a `...` literal, quotes are plain bytes */
     [INSCRIPT_TEMPLATE] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_TEMPLATE,
                            ['`'] = INSCRIPT_START,
                            ['\\'] = INSCRIPT_ANTISLASH_IN_TEMPLATE,
@@ -179,12 +179,9 @@ static const unsigned char inscript_table[INSCRIPT_NSTATES][257] = {
                                   ['{'] = INSCRIPT_START},
 };
 
-/* The ${...} open at the cursor, each with the '{' its code left open, so the
-   '}' that closes it is told from one of its code. Deeper ones stay text. */
-typedef struct {
-  size_t depth;
-  unsigned int braces[8];
-} script_substs;
+/* Each ${...} open at the cursor counts the '{' its code left open, so the '}'
+   that closes it is told from a '}' of its code. */
+typedef TypedArray(size_t) script_substs;
 
 /* The helpers below drive the parser's automaton locals through this view. */
 typedef struct {
@@ -194,14 +191,15 @@ typedef struct {
   INSCRIPT *pos;                   /* current state */
   script_substs *substs;           /* the ${...} the cursor is in */
   const char **html;               /* parse cursor */
-  const char *buffer;              /* the document's first byte */
+  const char *const *body;         /* the first byte of the script body */
 } script_automate;
 
-/* Can the '/' at "slash" start a regex rather than a division? Only after the
-   document start, one of ( , = : [ ! & | ? ; a lone + or {, the => of an arrow,
-   or case, else, return or typeof. After ) ] } a name or a number it stays a
-   division. Reads only the bytes from "buffer" up to "slash". */
-static hts_boolean js_slash_opens_regex(const char *slash, const char *buffer);
+/* Can the '/' at "slash" start a regex rather than a division? It can at the
+   body start, after an operator or punctuator, and after a keyword such as
+   return or in. After ) ] } a name, a number, x++ or x-- it stays a division,
+   and so it does after < or >, which also delimit the HTML a script holds.
+   Reads only the bytes from "body" up to "slash". */
+static hts_boolean js_slash_opens_regex(const char *slash, const char *body);
 
 /* Feed the current *html byte to the automaton. No-op outside a script body. */
 static void hts_automate_lookup(const script_automate *aut) {
@@ -222,23 +220,20 @@ static void hts_automate_lookup(const script_automate *aut) {
     assertf(next > INSCRIPT_DEFAULT && next < INSCRIPT_NSTATES);
     /* CSS has neither regex nor template literal */
     if (next == INSCRIPT_SLASH && !*aut->incss &&
-        js_slash_opens_regex(*aut->html, aut->buffer)) {
+        js_slash_opens_regex(*aut->html, *aut->body)) {
       next = INSCRIPT_SLASH_REGEX;
     } else if (next == INSCRIPT_TEMPLATE && *aut->incss) {
       next = INSCRIPT_START;
     }
     /* track each ${ until the '}' that pairs with it */
     if (from == INSCRIPT_TEMPLATE_DOLLAR && c == '{') {
-      script_substs *const ss = aut->substs;
-
-      if (ss->depth < sizeof(ss->braces) / sizeof(ss->braces[0]))
-        ss->braces[ss->depth++] = 0;
-      else
+      /* when memory runs out, the ${ stays text */
+      if (!TypedArrayPush(*aut->substs, 0))
         next = INSCRIPT_TEMPLATE;
-    } else if (aut->substs->depth != 0 &&
+    } else if (TypedArraySize(*aut->substs) != 0 &&
                (from == INSCRIPT_START || from == INSCRIPT_SLASH)) {
-      script_substs *const ss = aut->substs;
-      unsigned int *const braces = &ss->braces[ss->depth - 1];
+      size_t *const braces =
+          &TypedArrayAt(*aut->substs, TypedArraySize(*aut->substs) - 1);
 
       if (c == '{') {
         (*braces)++;
@@ -246,7 +241,7 @@ static void hts_automate_lookup(const script_automate *aut) {
         if (*braces != 0) {
           (*braces)--;
         } else {
-          ss->depth--;
+          TypedArraySize(*aut->substs)--;
           next = INSCRIPT_TEMPLATE;
         }
       }
@@ -654,32 +649,37 @@ hts_boolean hts_js_quote_is_import_arg(const char *quote, const char *buffer) {
   return !js_glues_keyword(buffer + i, buffer);
 }
 
-/* Contract at its declaration; indexed so no pointer leaves the buffer. */
-static hts_boolean js_slash_opens_regex(const char *slash, const char *buffer) {
-  /* not "in", "do" or "new": template prose says "sign in / sign up" */
-  static const char *const keywords[] = {"case", "else", "return", "typeof"};
-  size_t i = (size_t) (slash - buffer);
+/* The contract is at the declaration, and indexing keeps reads in the body. */
+static hts_boolean js_slash_opens_regex(const char *slash, const char *body) {
+  /* an expression may follow these keywords */
+  static const char *const keywords[] = {
+      "await", "case", "delete", "do",    "else",   "in",   "instanceof",
+      "new",   "of",   "return", "throw", "typeof", "void", "yield"};
+  size_t i;
   size_t k;
   char c;
 
-  while (i != 0 && is_realspace(buffer[i - 1]))
+  if (slash <= body)
+    return HTS_TRUE;
+  i = (size_t) (slash - body);
+  while (i != 0 && is_realspace(body[i - 1]))
     i--;
   if (i == 0)
     return HTS_TRUE;
-  c = buffer[i - 1];
-  /* doubled, it is the x++ of a division or the {{/if}} of a template */
-  if (c == '+' || c == '{')
-    return i < 2 || buffer[i - 2] != c;
-  /* only the arrow: a bare '>' ends a tag, as in </a> / <a> */
+  c = body[i - 1];
+  /* a doubled one is the x++ before a division, or the {{/if}} of a template */
+  if (c == '+' || c == '-' || c == '{')
+    return i < 2 || body[i - 2] != c;
+  /* only => counts, because a bare '>' ends a tag, as in </a> / <a> */
   if (c == '>')
-    return i >= 2 && buffer[i - 2] == '=';
-  if (c != '\0' && strchr("(,=:[!&|?;", c) != NULL)
+    return i >= 2 && body[i - 2] == '=';
+  if (c != '\0' && strchr("(,=:[!&|?;*%^~", c) != NULL)
     return HTS_TRUE;
   for (k = 0; k < sizeof(keywords) / sizeof(keywords[0]); k++) {
     const size_t n = strlen(keywords[k]);
 
-    if (i >= n && memcmp(buffer + i - n, keywords[k], n) == 0 &&
-        !js_glues_keyword(buffer + i - n, buffer))
+    if (i >= n && memcmp(body + i - n, keywords[k], n) == 0 &&
+        !js_glues_keyword(body + i - n, body))
       return HTS_TRUE;
   }
   return HTS_FALSE;
@@ -1262,10 +1262,11 @@ const char *hts_script_states_selftest(const char *const s,
   const int inscript = 1;
   const int incss_int = incss ? 1 : 0;
   INSCRIPT pos = INSCRIPT_START;
-  script_substs substs = {0};
+  script_substs substs = EMPTY_TYPED_ARRAY;
   const char *html = s;
+  const char *const body = s;
   const script_automate aut = {&inscript, &css_file, &incss_int, &pos,
-                               &substs,   &html,     s};
+                               &substs,   &html,     &body};
   size_t i = 0;
 
   assertf(out.size != 0);
@@ -1274,6 +1275,7 @@ const char *hts_script_states_selftest(const char *const s,
     out.p[i] = script_state_class(pos);
   }
   out.p[i] = '\0';
+  TypedArrayFree(substs);
   return out.p;
 }
 
@@ -1885,6 +1887,7 @@ typedef struct parse_state {
     int inscript_locked; /* a .js or .css file: </script> does not exit */
     INSCRIPT inscript_state_pos; /* automaton state */
     script_substs substs;        /* the ${...} still open */
+    const char *body;            /* where the script body begins */
     const char *inscript_name;   /* the tag that opened the script */
     int inscript_tag;        /* inside an event handler such as onLoad="..." */
     char inscript_tag_lastc; /* the quote that ends that handler */
@@ -1915,10 +1918,12 @@ typedef struct parse_state {
   parse_sink sink; /* output HTML */
 } parse_state;
 
-/* Put the script automaton back in code, outside any ${...}. */
-static void script_state_reset(parse_state *const ps) {
+/* Put the script automaton back in code, outside any ${...}, for a body that
+   begins at "body" or later. */
+static void script_state_reset(parse_state *const ps, const char *body) {
   ps->script.inscript_state_pos = INSCRIPT_START;
-  ps->script.substs.depth = 0;
+  TypedArraySize(ps->script.substs) = 0;
+  ps->script.body = body;
 }
 
 /* What htsparse() knows about the link at the cursor, reset for each byte. */
@@ -2274,7 +2279,7 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
   if (ps->script.inscript_tag) {
     ps->script.inscript_tag = ps->script.inscript = 0;
     // reset the automaton on exit or its state leaks into plain HTML
-    script_state_reset(ps);
+    script_state_reset(ps, ps->html);
     ps->script.inscriptgen = 0;
     ps->tag.intag = 0;
     ps->script.incomment = 0;
@@ -2298,7 +2303,7 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
         ps->script.incss = 1;
       }
       ps->script.inscript = 1;
-      script_state_reset(ps);
+      script_state_reset(ps, ps->html + 1);
       ps->tag.intag = 1; // as after a <script> tag
       // the body is code, so the tag start is spent
       ps->tag.intag_start_valid = 0;
@@ -2782,7 +2787,8 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
         ps->script.inscript_name = "";
         ps->script.incss = at != NULL && at->kind == HTS_ATTR_STYLE;
         ps->script.inscript = ps->script.inscript_tag = 1;
-        script_state_reset(ps);
+        script_state_reset(
+            ps, v < r->adr + r->size && (*v == '"' || *v == '\'') ? v + 1 : v);
         if (opt->parsedebug) {
           sink_add(&ps->sink, "<@@ inscript @@>");
         }
@@ -2887,7 +2893,7 @@ static HTS_ALWAYS_INLINE void detect_script(parse_state *const ps,
     if (ps->html[-1] == '<') { // really a tag?
       ps->script.inscript = 0;
       ps->script.inscriptgen = 0;
-      script_state_reset(ps);
+      script_state_reset(ps, ps->html);
       if (opt->parsedebug) {
         sink_add(&ps->sink, "<@@ /inscript @@>");
       }
@@ -4146,7 +4152,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       parse_state ps_store = {
           .html = r->adr,
           .tag = {.intag_start = r->adr},
-          .script = {.inscript_state_pos = INSCRIPT_START},
+          .script = {.inscript_state_pos = INSCRIPT_START, .body = r->adr},
           .page = {.link_frame = -1,
                    .sf_may_mark = sf_may_mark,
                    .back_add_stats = opt->state.back_add_stats}};
@@ -4158,13 +4164,11 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       ps->sink.inscriptgen = &ps->script.inscriptgen;
       ps->lastsaved = ps->html;
 
-      const script_automate saut = {&ps->script.inscript,
-                                    &ps->script.css_file,
-                                    &ps->script.incss,
-                                    &ps->script.inscript_state_pos,
-                                    &ps->script.substs,
-                                    &ps->html,
-                                    r->adr};
+      const script_automate saut = {
+          &ps->script.inscript, &ps->script.css_file,
+          &ps->script.incss,    &ps->script.inscript_state_pos,
+          &ps->script.substs,   &ps->html,
+          &ps->script.body};
 
       /* Primary list or URLs */
       if (ptr == 0) {
@@ -4304,7 +4308,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
             if (ps->script.inscript_tag && handler_ends_here(ps)) {
               ps->script.inscript_tag = ps->script.inscript = 0;
               ps->script.inscriptgen = 0;
-              script_state_reset(ps);
+              script_state_reset(ps, ps->html);
               ps->script.incomment = 0;
               if (opt->parsedebug) {
                 sink_add(&ps->sink, "<@@ /inscript @@>");
@@ -4451,7 +4455,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                    <style> left in incss. */
                 ps->script.incss = 0;
                 ps->script.inscript_tag = ps->script.inscript = 1;
-                script_state_reset(ps);
+                script_state_reset(ps, ps->html);
                 /* the quote that ends it */
                 ps->script.inscript_tag_lastc = quote;
                 ps->script.handler_value_end =
@@ -4473,6 +4477,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
               goto srcset_next;
             case CAPTURE_LINK_FAIL:
               TypedArrayFree(ps->sink.buf);
+              TypedArrayFree(ps->script.substs);
               return -1;
             case CAPTURE_LINK_DONE:
               break;
@@ -4488,6 +4493,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         parse_flush(ps, r);
         if (!parse_poll(ps, opt, sback, cache, stre, r, ptr, numero_passe)) {
           TypedArrayFree(ps->sink.buf);
+          TypedArrayFree(ps->script.substs);
           return -1; // user exit
         }
       }
@@ -4556,6 +4562,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       }
       /* outside the write: mimehtml appends whatever the output mode is */
       TypedArrayFree(ps->sink.buf);
+      TypedArrayFree(ps->script.substs);
       //
       //
       //

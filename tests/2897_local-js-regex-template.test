@@ -12,19 +12,19 @@ set -euo pipefail
 
 out=$(httrack -#test=jsstates) || fail "httrack -#test=jsstates exited non-zero: $out"
 case "$out" in
-"jsstates self-test OK (54 cases)") ;;
-*) fail "expected 'jsstates self-test OK (54 cases)', got: $out" ;;
+"jsstates self-test OK (76 cases)") ;;
+*) fail "expected 'jsstates self-test OK (76 cases)', got: $out" ;;
 esac
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_jsregex.XXXXXX") || exit 1
 cleanup_push rm -rf "$tmp"
 root=$tmp/root
 mkdir -p "$root"
-code=(k1 k2 r1 r2 r3 r4 r5 d1 d2 d3 d4 d5 t1 t2 t3 t4 c1 c2 c3 c4)
+code=(k1 k2 r1 r2 r3 r4 r5 r6 r7 r8 d1 d2 d3 d4 d5 t1 t2 t3 t4 c1 c2 c3 c4)
 for f in "${code[@]}" p; do
     printf 'GIF89a' >"$root/$f.gif"
 done
-for f in k3 k4 tt1; do
+for f in k3 k4 k5 k6 tt1; do
     echo "$f" >"$root/$f.html"
 done
 
@@ -45,6 +45,10 @@ b.src = "k2.gif";
 <script>function f(s) { return /a"/.test(s); } z.src = "r3.gif";</script>
 <script>v = s ? /a"/ : 0; z.src = "r4.gif";</script>
 <script>v = /``"/; z.src = "r5.gif";</script>
+<script>/a"/.test(s); z.src = "r6.gif";</script>
+<script>v = "x" in /a"/; z.src = "r7.gif";</script>
+<script>v = a - /"/; z.src = "r8.gif";</script>
+<a href="k5.html" onclick="/a'/.test(this.title) && go('k6.html')">j</a>
 <script>v = w / h; z.src = "d1.gif"; v = h / w;</script>
 <script>v = i++ / 2; z.src = "d2.gif"; v = 4 / 2;</script>
 <script>v = (w + h) / 2; z.src = "d3.gif"; v = 4 / 2;</script>
@@ -66,7 +70,7 @@ sed -e 's|url(/c1.gif)|url(c1.gif)|' -e 's|url(/c3.gif)|url(c3.gif)|' \
 
 local_server_start --root "$root" --log "$tmp/server.log"
 
-# k4 and tt1 sit in strings, where only the default -%P scan looks
+# k4, k6 and tt1 sit in strings, where only the default -%P scan looks
 for opt in default -%P0; do
     out=$tmp/out$opt
     extra=()
@@ -82,9 +86,11 @@ for opt in default -%P0; do
     for f in "${code[@]}"; do
         test -f "$site/$f.gif" || fail "$f.gif not loaded ($opt)"
     done
-    test -f "$site/k3.html" || fail "k3.html not loaded ($opt)"
+    for f in k3 k5; do
+        test -f "$site/$f.html" || fail "$f.html not loaded ($opt)"
+    done
     if [ "$opt" = default ]; then
-        for f in k4 tt1; do
+        for f in k4 k6 tt1; do
             test -f "$site/$f.html" || fail "$f.html not loaded ($opt)"
         done
     fi
