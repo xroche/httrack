@@ -2,6 +2,8 @@
 #
 # An external script is link-scanned under every JavaScript type (#302).
 # quiet/q.js must match q.bin, and json/d.json must stay unscanned.
+# Untyped, a script or style sheet is read as its element loads it, while an
+# untyped page at page/node.js stays a page.
 
 set -euo pipefail
 
@@ -19,6 +21,9 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
     --found 'jsmime/mod/s.mjs' \
     --found 'jsmime/mod1.html' --found 'jsmime/mod2.html' --found 'jsmime/mod3.html' \
     --files-identical 'jsmime/quiet/q.js' 'jsmime/quiet/q.bin' \
+    --files-identical 'jsmime/quiet/notype.html' 'jsmime/quiet/q.bin' \
+    --files-identical 'jsmime/quiet/sheet.html' 'jsmime/quiet/sheet.bin' \
+    --found 'jsmime/nod1.html' \
     --found 'jsmime/json/d.json' --not-found 'jsmime/jsn1.html' \
-    --files 24 \
+    --files 29 \
     httrack 'BASEURL/jsmime/index.html'
