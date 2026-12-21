@@ -1153,7 +1153,7 @@ Size
 Create Log files
 Create Log files
 Ok
-Ano
+Ok
 Ready
 Ready
 waiting

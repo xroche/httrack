@@ -1161,7 +1161,7 @@ waiting
 Paused (select [File]/[Pause transfer] to continue)
 Paused (select [File]/[Pause transfer] to continue)
 Site mirroring in progress [%s, %s]
-站点镜像进行中 [%s, %s 字节]
+Site mirroring in progress [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
 Error deleting a hts-cache/new.* file, please do it manually
 Stop

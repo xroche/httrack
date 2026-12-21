@@ -10,19 +10,19 @@
 # catalogs had no translation, so most counts here include them.
 #
 # catalog                 identical empty
-Bulgarian.txt             77        3
-Castellano.txt            85        0
-Cesky.txt                 80        23
-Chinese-BIG5.txt          75        4
-Chinese-Simplified.txt    75        23
+Bulgarian.txt             78        3
+Castellano.txt            86        0
+Cesky.txt                 81        23
+Chinese-BIG5.txt          77        4
+Chinese-Simplified.txt    76        23
 Croatian.txt              87        0
 Dansk.txt                 88        0
 Deutsch.txt               80        4
 Eesti.txt                 84        18
 Finnish.txt               78        0
-Francais.txt              84        0
+Francais.txt              85        0
 Greek.txt                 80        0
-Italiano.txt              90        1
+Italiano.txt              91        1
 Japanese.txt              79        23
 Macedonian.txt            84        6
 Magyar.txt                79        4
@@ -33,7 +33,7 @@ Portugues-Brasil.txt      82        0
 Portugues.txt             82        26
 Romanian.txt              87        4
 Russian.txt               37        0
-Slovak.txt                86        18
+Slovak.txt                87        18
 Slovenian.txt             87        25
 Svenska.txt               85        23
 Turkish.txt               76        0

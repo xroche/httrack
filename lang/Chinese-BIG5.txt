@@ -1147,7 +1147,7 @@ Operation
 Activate Debugging Mode (httraqt.log)
 啟動調試模式 (新增httraqt.log)
 Max size of any HTML file
-單個HTML檔案的最大size
+Max size of any HTML file
 Size
 Size
 Create Log files
@@ -1161,7 +1161,7 @@ waiting
 Paused (select [File]/[Pause transfer] to continue)
 Paused (select [File]/[Pause transfer] to continue)
 Site mirroring in progress [%s, %s]
-站點鏡像進行中 [%s, %s byts]
+Site mirroring in progress [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
 Error deleting a hts-cache/new.* file, please do it manually
 Stop

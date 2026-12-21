@@ -1163,7 +1163,7 @@ Paused (select [File]/[Pause transfer] to continue)
 Site mirroring in progress [%s, %s]
 Mirror in corso [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
-Errore durante la cancellazione del contenuto della cartella hts-cache, è necessario completare l'operazione manualmente
+Error deleting a hts-cache/new.* file, please do it manually
 Stop
 Stop
 No
