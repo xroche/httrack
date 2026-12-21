@@ -5482,8 +5482,9 @@ static void back_wait_cache_hit(httrackp *opt, cache_back *cache,
     hts_log_print(opt, LOG_DEBUG, "File loaded after test from cache: %s%s",
                   adr_nologin(opt, back[i].url_adr), back[i].url_fil);
 
-    // finalize
-    if (statuscode_is_http(back[i].r.statuscode)) {
+    /* a placeholder is finalized by whoever names it, so it is cached */
+    if (statuscode_is_http(back[i].r.statuscode) &&
+        !IS_DELAYED_EXT(back[i].url_sav)) {
       hts_log_print(opt, LOG_TRACE, "finalizing after cache load");
       back_finalize(opt, cache, sback, i);
     }

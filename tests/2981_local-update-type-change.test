@@ -1,0 +1,72 @@
+#!/bin/bash
+#
+# A URL whose type changed since the last crawl: --update -%D0, which asks the
+# server for the type, must name it the way a fresh crawl does, rename the old
+# file and fix the links to it.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_typechange.XXXXXX")
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+common=(--quiet --disable-security-limits --robots=0 --retries=1 -c1 --timeout=20 -%F "" -%D0)
+
+local_server_start --log "${tmpdir}/server.log"
+
+# tree DIR: each file under DIR with its checksum.
+tree() {
+    local f
+    find "$1" -type f | LC_ALL=C sort | while read -r f; do
+        printf '%s %s\n' "${f#"$1"}" "$(cksum <"$f")"
+    done
+}
+
+# check FLIP FRESH: crawl mode FLIP twice, the second time with --update, then
+# compare with a single crawl of mode FRESH.
+check() {
+    local flip="$1" fresh="$2" got want
+    local_crawl --log "${tmpdir}/${flip}1" "${common[@]}" -O "${tmpdir}/${flip}" \
+        "${BASEURL}/typeflip/${flip}/index.html"
+    local_crawl --log "${tmpdir}/${flip}2" "${common[@]}" -O "${tmpdir}/${flip}" \
+        --update "${BASEURL}/typeflip/${flip}/index.html"
+    local_crawl --log "${tmpdir}/${fresh}1" "${common[@]}" -O "${tmpdir}/${fresh}" \
+        "${BASEURL}/typeflip/${fresh}/index.html"
+    got=$(tree "${tmpdir}/${flip}/127.0.0.1_${SRV_PORT}/typeflip/${flip}")
+    want=$(tree "${tmpdir}/${fresh}/127.0.0.1_${SRV_PORT}/typeflip/${fresh}")
+    test "$got" = "$want" ||
+        fail "--update after a type change (${flip}) differs from a fresh crawl:
+got:
+${got}
+want:
+${want}"
+    ok "--update renamed the ${flip} files as a fresh crawl does"
+}
+
+check topdf pdf
+grep -q 'href="about\.pdf"' "${tmpdir}/topdf/127.0.0.1_${SRV_PORT}/typeflip/topdf/index.html" ||
+    fail "the home page does not link about.pdf"
+check tohtml html
+grep -q 'href="about\.html"' "${tmpdir}/tohtml/127.0.0.1_${SRV_PORT}/typeflip/tohtml/index.html" ||
+    fail "the home page does not link about.html"
+
+# An unchanged update answered 304 keeps every cache entry, so the next update
+# can ask again rather than fetch it all.
+out="${tmpdir}/mini304"
+for pass in 1 2; do
+    up=()
+    test "$pass" = 1 || up=(--update)
+    local_crawl --log "${tmpdir}/mini${pass}" "${common[@]}" -O "$out" \
+        ${up[@]+"${up[@]}"} "${BASEURL}/mini304/index.html"
+done
+entries=$("${SRV_PYTHON:?}" -c '
+import sys, zipfile
+print(len(zipfile.ZipFile(sys.argv[1]).infolist()))
+' "$(nativepath "${out}/hts-cache/new.zip")")
+test "$entries" = 2 || fail "the 304 update cached ${entries} entries, not 2"
+ok "a 304 update keeps its cache entries"

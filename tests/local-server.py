@@ -5027,6 +5027,33 @@ class Handler(SimpleHTTPRequestHandler):
     def route_namedrift_stale(self):
         self.send_raw(b"<html><body><p>NAMEDRIFT-STALE</p></body></html>", "text/html")
 
+    # --- a URL whose type changes between crawls ----------------------------
+    # /typeflip/<mode>/: "topdf" serves about and about.php as pages on the
+    # first crawl and as PDFs after, "tohtml" the reverse. "pdf" and "html"
+    # always serve that type, for the fresh crawl to compare with.
+
+    def route_typeflip(self):
+        parts = urlsplit(self.path).path.split("/")
+        mode, name = parts[2], "/".join(parts[3:])
+        if name == "index.html":
+            self.refetch_pass()  # counts the crawls of this mode
+            self.send_html('\t<a href="about">a</a>\n\t<a href="about.php">b</a>\n')
+            return
+        if name not in ("about", "about.php"):
+            self.send_error(404)
+            return
+        crawl = Handler.REFETCH_SEEN.get("/typeflip/%s/index.html" % mode, 1)
+        first = {"topdf": "html", "tohtml": "pdf"}.get(mode, mode)
+        later = {"topdf": "pdf", "tohtml": "html"}.get(mode, mode)
+        kind = first if crawl <= 1 else later
+        marker = "TYPEFLIP-%s-%s" % (name, kind)
+        if kind == "pdf":
+            self.send_raw(("%%PDF-1.4\n%s\n" % marker).encode(), "application/pdf")
+        else:
+            self.send_raw(
+                ("<html><body><p>%s</p></body></html>" % marker).encode(), "text/html"
+            )
+
     # --- two URLs whose save names collide, in flipping order (#1421) -------
     # dupe.php answers text/html, so it wants dupe.html, which dupe.html also
     # wants. Whichever the index lists first takes it, and the index reorders
@@ -6193,6 +6220,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/filelink/"):
             self.route_filelink()
+            return True
+        if path.startswith("/typeflip/"):
+            self.route_typeflip()
             return True
         if path.startswith("/foreign/"):
             self.route_foreign()

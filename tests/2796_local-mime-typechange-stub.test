@@ -9,7 +9,7 @@ set -euo pipefail
 : "${top_srcdir:=..}"
 
 live='http://[^"]*/mimechg/chg\.php"'
-for mode in '' '-%D0' '-%N0'; do
+for mode in '' '-%N0'; do
     read -ra opts <<<"$mode"
     update="--update -mime:image/gif $mode"
     # only a changed entry carries previous_size
@@ -34,6 +34,15 @@ for mode in '' '-%D0' '-%N0'; do
         --file-not-matches 'mimechg/index.html' 'href="chg\.html"' \
         httrack 'BASEURL/mimechg/index.html' ${opts[@]+"${opts[@]}"}
 done
+
+# -%D0 asks the server for the type, so the first update links the live URL as
+# a fresh crawl does, and leaves no stub.
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --rerun-args "--update -mime:image/gif -%D0" \
+    --log-not-found 'moved page' \
+    --not-found 'mimechg/chg.html' \
+    --file-matches 'mimechg/index.html' "HREF=\"$live|href=\"$live" \
+    httrack 'BASEURL/mimechg/index.html' -%D0
 
 # pic.php is named pic.html, but has no previous copy, so it gets no stub.
 bash "$top_srcdir/tests/local-crawl.sh" \
