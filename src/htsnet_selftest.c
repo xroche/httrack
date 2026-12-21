@@ -1206,8 +1206,8 @@ static int st_ftpcmdlen(httrackp *opt, int argc, char **argv) {
   memset(path, 'q', FTP_LINE_SIZE);
   path[FTP_LINE_SIZE] = '\0';
   assertf(st_socketpair(sv) == 0);
-  assertf(!send_line(NULL, sv[0], path, 5,
-                     NULL)); /* one byte too long: never sent */
+  /* one byte too long, so never sent */
+  assertf(!send_line(NULL, sv[0], path, 5, NULL));
   path[FTP_LINE_SIZE - 1] = '\0';
   assertf(send_line(NULL, sv[0], path, 5, NULL));
   deletesoc(sv[0]);
@@ -1289,9 +1289,14 @@ static int st_ftpsendstall(httrackp *opt, int argc, char **argv) {
   hts_store_release_int(&back->stop_ftp, FTP_STOP_USER);
   assertf(!send_line(back, sv[0], "NOOP", INT_MAX, NULL));
   assertf(!send_line(NULL, sv[0], "NOOP", 1, NULL));
+  /* --max-time cuts a write the server never reads, whatever --timeout is */
+  opt->maxtime = 1;
+  hts_mirror_clock_start();
+  assertf(!send_line(NULL, sv[0], "NOOP", INT_MAX, opt));
+  opt->maxtime = 0;
 #ifndef _WIN32
-  assertf((fcntl(sv[0], F_GETFL) & O_NONBLOCK) ==
-          0); /* replies read blocking */
+  /* replies are read blocking */
+  assertf((fcntl(sv[0], F_GETFL) & O_NONBLOCK) == 0);
 #endif
 
   memset(&drain, 0, sizeof(drain));
