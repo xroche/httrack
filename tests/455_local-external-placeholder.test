@@ -4,6 +4,7 @@
 # choice knew only .gif/.jpg/.xbm, so a .png <img> was handed an HTML page.
 # The page.html line is a control for the ishtml() path this change leaves alone.
 # f.zzzz has no known type, which is what the get_httptype_sized() guard is for.
+# The last three: external.html shows only a web URL from link=, never as markup.
 set -e
 
 : "${top_srcdir:=..}"
@@ -20,4 +21,7 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
     --file-matches 'extplaceholder/index.html' 'external\.html\?link=[^"]*/page\.html' \
     --file-matches '../external.gif' '^GIF89a' \
     --file-not-matches '../external.html' '^GIF89a' \
+    --file-matches 'extplaceholder/index.html' 'external\.html\?link=http://[^"]*/page\.html' \
+    --file-matches '../external.html' '/\^\(https\?\|ftp\|file\):\\/\\//i\.test\(link\)' \
+    --file-not-matches '../external.html' 'href=[^ >]*\+' \
     httrack 'BASEURL/extplaceholder/index.html' -r1 -x
