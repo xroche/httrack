@@ -919,6 +919,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
   const char *const adr = jump_identification_const(adr_complete);
   // copy of fil, used for lookups (see urlhack)
   const char *normfil = fil_complete;
+  const char *hash_fil;
   /* query keys to strip for this URL (NULL = none); decoupled from urlhack */
   char BIGSTK stripkeys[HTS_URLMAXSIZE];
   const char *const strip_rules = hts_strip_query_rules(opt);
@@ -967,6 +968,10 @@ static int url_savename_try(lien_adrfilsave *const afs,
     if (strip != NULL)
       normfil = fil_normalized_filtered_ex(fil_complete, normfil_, strip, 0, 0);
   }
+  /* fil whose query hashes into the name: the stripped one once -%g emptied
+     the query (#2785) */
+  hash_fil =
+      strip != NULL && strchr(normfil, '?') == NULL ? normfil : fil_complete;
 
   if (adr_scheme_is(adr_complete, "https")) {
     protocol = PROTOCOL_HTTPS;
@@ -1666,7 +1671,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
         {
           char md5[32 + 2];
 
-          tmpl_tailn(&t, url_md5(HTS_BUF(md5), fil_complete),
+          tmpl_tailn(&t, url_md5(HTS_BUF(md5), hash_fil),
                      (tok == 'Q') ? 32 : 4);
         } break;
         case 'r':
@@ -1721,7 +1726,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
     /* add name */
     ADD_STANDARD_PATH;
-    add_standard_name(afs, dot_pos, nom_pos, fil_complete);
+    add_standard_name(afs, dot_pos, nom_pos, hash_fil);
 
   }
   //
@@ -1778,7 +1783,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                               a + 1);
         strcatbuff(afs->save, "/");
       }
-      add_standard_name(afs, dot_pos, nom_pos, fil_complete);
+      add_standard_name(afs, dot_pos, nom_pos, hash_fil);
     } break;
     case 99:{                  // 'codé' .. c'est un gadget
         size_t i;
@@ -1813,7 +1818,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
         }
     } break;
     default: // the file name alone, without its directories
-      add_standard_name(afs, dot_pos, nom_pos, fil_complete);
+      add_standard_name(afs, dot_pos, nom_pos, hash_fil);
       break;
     }
 
