@@ -278,4 +278,27 @@ sed '/^  gate:/,$ { /^      - lint$/d; }' "$wfdir/ci.yml" >"$mut"
 cmp -s "$wfdir/ci.yml" "$mut" && fail "the dropped-need mutant changed nothing, so it proves nothing"
 gate_gaps "$mut" >/dev/null && fail "a job dropped from the ci gate's needs: went unreported"
 
-echo "tier-2 split OK ($(printf '%s' "$required" | count_matching_lines .) required contexts still on the PR path, no orphaned callable workflow, gates need every job:$gates)"
+# Fourth invariant: the ci gate lets a pull request skip exactly the jobs
+# ci-scope can switch off. One it forgets reds every PR outside the scope.
+scope_gaps() { # scope_gaps <workflow>: prints the gap, or the job count
+    local wf=$1 gated allowed
+    gated=$(awk '/^jobs:/ { injobs = 1; next }
+                 injobs && /^  [A-Za-z0-9_-]+:/ { id = $0; sub(/:.*/, "", id); sub(/^  /, "", id) }
+                 injobs && /^    if: needs\.scope\.outputs\.full == .true.[ \t]*$/ { print id }' "$wf" | sort)
+    allowed=$(sed -n "s/.*needs\.scope\.outputs\.full != 'true' && '\([^']*\)'.*/\1/p" "$wf" |
+        tr ' ' '\n' | sed '/^$/d' | sort)
+    test -n "$gated" || { echo "no job waits on ci-scope" && return 1; }
+    test "$gated" = "$allowed" || {
+        echo "the gate's pull-request skip list differs from the jobs ci-scope gates.
+gated:   $(tr '\n' ' ' <<<"$gated")
+allowed: $(tr '\n' ' ' <<<"$allowed")"
+        return 1
+    }
+    printf '%s' "$gated" | count_matching_lines .
+}
+nscoped=$(scope_gaps "$wfdir/ci.yml") || fail "ci.yml: $nscoped"
+sed "s/'buildd-no-python3 /'/" "$wfdir/ci.yml" >"$mut"
+cmp -s "$wfdir/ci.yml" "$mut" && fail "the skip-list mutant changed nothing, so it proves nothing"
+scope_gaps "$mut" >/dev/null && fail "a scoped job missing from the gate's skip list went unreported"
+
+echo "tier-2 split OK ($(printf '%s' "$required" | count_matching_lines .) required contexts still on the PR path, no orphaned callable workflow, gates need every job:$gates, $nscoped jobs ci-scope may skip)"

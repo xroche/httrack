@@ -22,12 +22,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A pull request builds x64 only, unless ci-scope asks for every platform.
+  scope:
+    name: scope (pull-request subset or full)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/actions
+          persist-credentials: false
+      - id: scope
+        uses: ./.github/actions/ci-scope
+
   libhttrack:
+    needs: scope
     runs-on: windows-2022
     strategy:
       fail-fast: false
       matrix:
-        platform: [x64, Win32, ARM64]
+        platform: ${{ fromJSON(needs.scope.outputs.full == 'true' && '["x64", "Win32", "ARM64"]' || '["x64"]') }}
         configuration: [Release]
     # No job cap: #1228 showed the starvation it guarded against was not real (#1213).
     # Test 226 sizes the step timeouts.
@@ -518,6 +536,7 @@ jobs:
     name: windows gate
     if: always()
     needs:
+      - scope
       - libhttrack
     runs-on: ubuntu-24.04
     steps:

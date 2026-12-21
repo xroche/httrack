@@ -1,0 +1,47 @@
+# Should this run build every leg, or only the pull-request subset?
+name: ci-scope
+description: >-
+  Outputs full=true on a push or dispatch, and on a pull request that carries
+  the full-ci label or touches the build system, packaging, CI or TLS code.
+
+outputs:
+  full:
+    description: true or false
+    value: ${{ steps.scope.outputs.full }}
+
+runs:
+  using: composite
+  steps:
+    - name: Decide the scope
+      id: scope
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        EVENT: ${{ github.event_name }}
+        REPO: ${{ github.repository }}
+        PR: ${{ github.event.pull_request.number }}
+      run: |
+        set -euo pipefail
+        full=true
+        if test "$EVENT" = pull_request; then
+            # Read live rather than from the event, so a re-run sees a label
+            # added after the push.
+            labels=$(gh api "repos/$REPO/issues/$PR/labels" --jq '.[].name')
+            list="$RUNNER_TEMP/ci-scope-files.json"
+            gh api --paginate "repos/$REPO/pulls/$PR/files" >"$list"
+            files=$(jq -r '.[].filename' "$list")
+            test -n "$files" || { echo "::error::the PR lists no file"; exit 1; }
+            tls=$(jq -r '.[].patch // ""' "$list" |
+                command grep -cE '^[-+].*(HTS_USEOPENSSL|openssl|SSL_)' || true)
+            if command grep -qx full-ci <<<"$labels"; then
+                echo "full: the full-ci label"
+            elif command grep -E '^(configure\.ac|(.*/)?Makefile\.am|m4/|debian/|\.github/|src/vcpkg\.json|.*\.vcxproj)' <<<"$files"; then
+                echo "full: the files above"
+            elif test "$tls" -gt 0; then
+                echo "full: $tls changed lines touch TLS"
+            else
+                full=false
+                echo "PR subset: no build, packaging, CI or TLS change"
+            fi
+        fi
+        echo "full=$full" >>"$GITHUB_OUTPUT"
