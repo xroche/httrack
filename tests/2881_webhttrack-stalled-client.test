@@ -1,0 +1,124 @@
+#!/bin/bash
+#
+# The crawl takes the GUI lock on every tick, so htsserver must not hold it
+# while it waits on a slow or silent client.
+
+set -euo pipefail
+
+# shellcheck source=tests/webhttracklib.sh
+. "${0%"${0##*/}"}./webhttracklib.sh"
+
+htsserver_require
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/webhttrack_stall.XXXXXX") || fail "no tmpdir"
+csrv=
+cleanup_push htsserver_cleanup_dir "${work}"
+cleanup_push htsserver_reap_vars csrv
+
+htsserver_start --home "${work}"
+
+clog="${work}/content.log"
+"${HTS_PYTHON}" "${testdir}/local-server.py" --root "${work}" >"${clog}" 2>&1 &
+csrv=$!
+cport=$(discover_server_port "${clog}" "${csrv}") ||
+    fail "content server did not come up"
+
+out="${work}/crawl"
+htsserver_python - "${HTS_URL}" "${HTS_PORT}" "${cport}" "$(nativepath "${out}")" "${out}" <<'PY' || fail "see above"
+import os
+import socket
+import sys
+import time
+
+from webtestlib import Session
+
+url, port, cport, native, out = sys.argv[1:6]
+port = int(port)
+
+# Too big for any socket buffer, so send() blocks while the client reads nothing.
+os.makedirs(os.path.join(out, "crawl"))
+with open(os.path.join(out, "crawl", "big.bin"), "wb") as f:
+    f.truncate(32 << 20)
+
+# The rate cap keeps the mirror running, and growing, past the end of the test.
+Session(url, timeout=60).post("step4.html", [
+    ("path", native), ("projname", "crawl"), ("winprofile", "x"),
+    ("command_do", "start"),
+    ("command", "httrack --quiet --robots=0 -c1 --max-rate=25000 "
+     "http://127.0.0.1:%s/bigfiles/index.html -O %s" % (cport, native)),
+])
+
+
+def mirror_size():
+    total = 0
+    for folder, _, names in os.walk(out):
+        for name in names:
+            try:
+                total += os.path.getsize(os.path.join(folder, name))
+            except OSError:  # renamed or removed by the engine meanwhile
+                pass
+    return total
+
+
+def grows_within(seconds):
+    start, size = time.monotonic(), mirror_size()
+    while mirror_size() == size:
+        if time.monotonic() - start > seconds:
+            return False
+        time.sleep(0.1)
+    return True
+
+
+def reply_head(client, size):
+    """The first SIZE bytes of the reply, or None while the server says nothing."""
+    got = b""
+    client.settimeout(2)
+    try:
+        while len(got) < size:
+            chunk = client.recv(size - len(got))
+            if not chunk:
+                break
+            got += chunk
+    except socket.timeout:
+        return None
+    return got
+
+
+# Every verdict comes well before the server's 30s limit on a client.
+SETTLE = 2
+WINDOW = 8
+
+
+def stalled(what, request, want):
+    """WANT is the reply start of a server that reached the wait under test."""
+    sys.stdout.write("[a client that %s leaves the mirror running] ..\t" % what)
+    sys.stdout.flush()
+    # Control: only a running mirror can be seen to freeze.
+    if not grows_within(60):
+        sys.exit("the mirror is not running")
+    client = socket.create_connection(("127.0.0.1", port), 10)
+    client.sendall(request)
+    # A frozen engine still writes its last read before it stops.
+    time.sleep(SETTLE)
+    if not grows_within(WINDOW - SETTLE):
+        sys.exit("the mirror froze")
+    # Control: the client did go down the path under test.
+    got = reply_head(client, len(want or b"x"))
+    if got != want:
+        sys.exit("the client was not held: expected %r, got %r" % (want, got))
+    client.close()
+    print("OK")
+
+
+stalled("sends no request", b"", None)
+stalled("withholds a refused body",
+        b"POST / HTTP/1.0\r\nContent-length: 99999999\r\n\r\n",
+        b"HTTP/1.0 413 ")
+stalled("does not read its reply",
+        b"GET /website/big.bin HTTP/1.0\r\n\r\n", b"HTTP/1.0 200 ")
+PY
+
+htsserver_cleanup
+htsserver_assert_reaped
+
+echo "PASS"

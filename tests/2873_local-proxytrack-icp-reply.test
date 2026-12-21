@@ -1,0 +1,95 @@
+#!/bin/bash
+#
+# proxytrack's ICP server never answers an ICP reply, or two of them could
+# answer each other without end.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+# shellcheck source=tests/arclib.sh
+. "${0%"${0##*/}"}./arclib.sh"
+
+python=$(find_python) || skip "python3 missing"
+
+dir=$(mktemp -d)
+ptpid=
+cleanup() {
+    stop_server "$ptpid"
+    rm -rf "$dir"
+}
+cleanup_push cleanup
+
+printf 'HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 5\r\n\r\n' >"$dir/hdr"
+printf 'hello' >"$dir/body"
+{
+    arc_filedesc
+    arc_record http://example.com/page.html text/html 200 "$dir/hdr" "$dir/body"
+} >"$dir/in.arc"
+
+launch_proxytrack() {
+    proxytrack "127.0.0.1:$proxyport" "127.0.0.1:$icpport" "$dir/in.arc" >"$ptlog" 2>&1 &
+    ptpid=$!
+}
+start_proxytrack "$dir/pt" launch_proxytrack
+
+"$python" - "$icpport" <<'PY' || fail_dump "proxytrack answered an ICP reply" "$ptlog"
+import socket, struct, sys
+
+QUERY, HIT, MISS, ERR, SECHO, DECHO, MISS_NOFETCH, DENIED, HIT_OBJ = 1, 2, 3, 4, 10, 11, 21, 22, 23
+UNASSIGNED = 5
+URL = b"http://example.com/page.html"
+
+server = ("127.0.0.1", int(sys.argv[1]))
+sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+sock.settimeout(10)
+
+
+# An ICP datagram is a 20-byte header (opcode, version, message length, request
+# number, 12 bytes left at zero) and a payload: four bytes of requester
+# address, then the URL. The length field can be set apart from the real size.
+def datagram(opcode, number, version=2, length=None):
+    payload = b"\x00" * 4 + URL + b"\x00"
+    if length is None:
+        length = 20 + len(payload)
+    return struct.pack("!BBHI", opcode, version, length, number) + b"\x00" * 12 + payload
+
+
+# Datagrams are handled one after the other. Send the probe, then a query for
+# the cached URL: if the first thing that comes back carries the probe's
+# request number the probe was answered, and if it is the query's hit it was
+# not. The query also shows that the server still runs after the probe.
+def first_answer(number, **probe):
+    sock.sendto(datagram(number=number, **probe), server)
+    sock.sendto(datagram(QUERY, 0x1000 + number), server)
+    try:
+        reply, _ = sock.recvfrom(65535)
+    except socket.timeout:
+        sys.exit("no ICP answer at all after %r" % probe)
+    opcode, _, _, answered = struct.unpack("!BBHI", reply[:8])
+    if answered == number:
+        sock.recvfrom(65535)  # the query's own answer, out of the next probe's way
+    elif (opcode, answered) != (HIT, 0x1000 + number):
+        sys.exit("unexpected answer after %r: opcode %d, request %#x" % (probe, opcode, answered))
+    return opcode if answered == number else None
+
+
+number = 0
+for opcode in (HIT, MISS, ERR, SECHO, DECHO, MISS_NOFETCH, DENIED, HIT_OBJ):
+    # a well-formed header first, then a wrong version and a length field past
+    # the limit, which both draw ICP_OP_ERR from a request
+    for extra in ({}, {"version": 3}, {"length": 0xFFFF}):
+        number += 1
+        answer = first_answer(number, opcode=opcode, **extra)
+        if answer is not None:
+            sys.exit("opcode %d %r was answered with opcode %d" % (opcode, extra, answer))
+
+# The other way round: a request that is wrong must still be told so.
+for probe in ({"opcode": UNASSIGNED}, {"opcode": QUERY, "version": 3}, {"opcode": QUERY, "length": 0xFFFF}):
+    number += 1
+    answer = first_answer(number, **probe)
+    if answer != ERR:
+        sys.exit("%r was answered with %r, not with ICP_OP_ERR" % (probe, answer))
+PY
+
+echo "OK: proxytrack answers no ICP reply, and still answers a bad request with an error"
