@@ -1,0 +1,58 @@
+#!/bin/bash
+#
+# An FTP body longer than its SIZE is cut there, and the previous copy is never
+# put back in its place, where it would pass as the new body.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+python=$(find_python) || skip "python3 not found"
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_ftplong.XXXXXX")
+cleanup_push rm -rf "$tmpdir"
+
+root="${tmpdir}/root"
+out="${tmpdir}/out"
+mode="${tmpdir}/mode"
+mkdir -p "$root" "$out"
+printf 'SECRET-A' >"${root}/cut.bin"
+printf 'SECRET-B' >"${root}/zero.bin"
+: >"$mode"
+
+ftp_server_start --root "$root" --mode-file "$(nativepath "$mode")"
+furl="ftp://127.0.0.1:${FTP_PORT}"
+mirror="${out}/127.0.0.1_${FTP_PORT}"
+crawl() {
+    run_with_timeout 300 httrack "${furl}/cut.bin" "${furl}/zero.bin" \
+        -O "$out" --quiet --robots=0 --timeout=20 --retries=0 -c1 "$@"
+}
+
+crawl >"${tmpdir}/log1" 2>&1
+assert_eq "SECRET-A" "$(<"${mirror}/cut.bin")" "pass 1 saved cut.bin"
+
+# SIZE announces 16 bytes for cut.bin and none for zero.bin, then more come.
+printf 'NEW-16-BYTES-AAAEXTRA-A' >"${root}/cut.bin"
+printf 'EXTRA-B' >"${root}/zero.bin"
+touch -d '+1 min' "${root}/cut.bin" "${root}/zero.bin"
+printf '/cut.bin size=16\n/zero.bin sizezero\n' >"$mode"
+crawl --update >"${tmpdir}/log2" 2>&1
+
+assert_eq "NEW-16-BYTES-AAA" "$(<"${mirror}/cut.bin")" "cut.bin cut at its SIZE"
+if ! test -f "${mirror}/zero.bin" || test -s "${mirror}/zero.bin"; then
+    fail "zero.bin is missing or not empty"
+fi
+log=$(<"${out}/hts-log.txt")
+for f in cut.bin zero.bin; do
+    assert_match "Warning:.*extra bytes dropped.*/${f}" "$log" "${f} warned"
+    ! command grep -E "Error:.*/${f}" <<<"$log" || fail "${f} counted as an error"
+done
+cached=$("$python" -c 'import sys, zipfile
+print("\n".join(zipfile.ZipFile(sys.argv[1]).namelist()))' \
+    "$(nativepath "${out}/hts-cache/new.zip")")
+case "$cached" in
+*cut.bin* | *zero.bin*) fail "a cut body was cached: $cached" ;;
+esac
+ok "a long FTP body is cut at its SIZE, never swapped for the previous copy"

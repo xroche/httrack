@@ -1370,11 +1370,19 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
               if (len) {
                 len = (int) recv(soc_dat, buff, read_len, 0);
                 if (len > 0) {
+                  /* Bytes past the SIZE are dropped, as http_xfread1() does.
+                     r.size still counts them, so back_finalize() warns. */
+                  const LLint room =
+                      back->r.totalsize >= 0
+                          ? hts_max_i64(back->r.totalsize - back->r.size, 0)
+                          : len;
+                  const size_t keep = (size_t) hts_min_i64(len, room);
+
                   /* This worker is the only writer, so its read is safe. */
                   hts_store_relaxed_llint(&back->r.size, back->r.size + len);
                   hts_stat_recv_add(len);
                   if (back->r.fp) {
-                    if (!hts_fwrite_exact(buff, (size_t) len, back->r.fp)) {
+                    if (keep > 0 && !hts_fwrite_exact(buff, keep, back->r.fp)) {
                       /*
                          int fcheck;
                          if ((fcheck=check_fatal_io_errno())) {
@@ -1389,8 +1397,8 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
                   }
                 } else { // Erreur ou terminé
                   back->r.statuscode = 0;
-                  if (back->r.totalsize > 0
-                      && back->r.size != back->r.totalsize) {
+                  if (back->r.totalsize > 0 &&
+                      back->r.size < back->r.totalsize) {
                     ftp_fail(&back->r, "FTP file incomplete");
                     pStruct->pEnd->cut_short = HTS_TRUE;
                   }
