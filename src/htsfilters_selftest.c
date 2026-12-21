@@ -293,6 +293,8 @@ static int st_filterbounds(httrackp *opt, int argc, char **argv) {
     subj[longn * seglen] = '\0';
     assertf(strjoker_bounds(subj, "*.com/*.jpg", &steps2, &maxsteps, NULL,
                             NULL) == NULL);
+    /* Under the budget, or NULL could be a cut-off rather than a no-match. */
+    assertf(steps2 < maxsteps);
     assertf(steps2 < 3 * steps);
   }
   freet(pat);
