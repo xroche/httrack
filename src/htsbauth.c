@@ -925,9 +925,9 @@ hts_boolean cookie_link_foreign(uid_t link_uid, uid_t dir_uid, mode_t dir_mode,
 #endif
 
 /* Copy into file the path that name names once the links at name itself are
-   followed, so the load and the save find the same .bak. Folders on the way
-   are left to the kernel. Returns NULL, or the words saying why name is
-   refused. */
+   followed, so the load and the save find the same .bak. As in the kernel's
+   rule, only those links are checked, and the folders are trusted as named.
+   Returns NULL, or the words saying why name is refused. */
 static const char *cookie_resolve(hts_buf file, const char *name) {
   static const char too_long[] = "too long a name";
 #ifndef _WIN32
@@ -949,6 +949,8 @@ static const char *cookie_resolve(hts_buf file, const char *name) {
 
     if (len <= 0 || links == COOKIE_MAX_LINKS)
       return dangling;
+    if ((size_t) len >= sizeof(target) - 1)
+      return too_long;
     target[len] = '\0';
     // a relative target starts in the folder holding the link
     if (slash != NULL)

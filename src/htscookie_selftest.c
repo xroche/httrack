@@ -2800,6 +2800,21 @@ static int st_cookiejar(httrackp *opt, int argc, char **argv) {
                text);
         err = 1;
       }
+      // reached through a link of our own, it is refused too
+      {
+        char mine[HTS_URLMAXSIZE * 2];
+
+        assertf(sprintfbuff(mine, "%smine.txt", fpath));
+        assertf(symlink("shared/jar.txt", mine) == 0);
+        ret = cookie_save(NULL, &jar, mine);
+        cookiejar_slurp(target, HTS_BUF(text));
+        if (ret != -1 || text[0] != '\0') {
+          printf("%s: our link to another user's link left [%s]\n", LABEL,
+                 text);
+          err = 1;
+        }
+        (void) UNLINK(mine);
+      }
       // the shared folder's owner may link from it
       assertf(chown(shared, 1, (gid_t) -1) == 0 && chmod(shared, 01777) == 0);
       ret = cookie_save(NULL, &jar, link);
