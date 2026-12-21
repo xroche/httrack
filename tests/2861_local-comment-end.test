@@ -1,0 +1,68 @@
+#!/bin/bash
+#
+# A comment ends where a browser ends it: at "-->", and at "--!>" past "<!--".
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_commentend.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+root=$tmp/root
+mkdir -p "$root"
+
+base='<base href=http://evil.example/>'
+js='<script src="a.js"></script>'
+string="<script>var s = \"-->$base\";</script>"
+
+pages=()
+page() { # page NAME BODY: a page of BODY followed by the relative script
+    printf '%s\n' "<html><body>$2$js</body></html>" >"$root/$1.html"
+    pages+=("$1")
+}
+
+# Here the base sits in a comment or in a script string: nothing is rewritten.
+text=(plain bang bang-dashes bang-gt open-dash open-bang)
+page plain "<!-- x -->$string"
+page bang "<!-- x --!>$string"
+page bang-dashes "<!----!>$string"
+page bang-gt "<!-- a > $base --!>"
+page open-dash "<!---!>$base-->"
+page open-bang "<!--!>$base-->"
+
+# Here the base comes after the comment has ended: it is a tag and is obeyed.
+tags=(plain-tag bang-tag empty-tag empty-dash-tag)
+page plain-tag "<!-- x -->$base<!-- y -->"
+page bang-tag "<!-- x --!>$base<!-- y -->"
+page empty-tag "<!-->$base<!-- y -->"
+page empty-dash-tag "<!--->$base<!-- y -->"
+
+for p in "${pages[@]}"; do
+    printf '<a href="%s.html">%s</a>\n' "$p" "$p"
+done >"$root/index.html"
+echo 'var a = 1;' >"$root/a.js"
+
+local_server_start --root "$root" --log "$tmp/server.log"
+local_crawl --log "$tmp/log" "$BASEURL/index.html" -O "$tmp/out" \
+    --quiet --robots=0 -%F '' || fail_dump "crawl failed" "$tmp/log"
+mir=$tmp/out/127.0.0.1_$SRV_PORT
+
+bad=
+for p in "${text[@]}"; do
+    cmp -s "$root/$p.html" "$mir/$p.html" || {
+        echo "$p: got $(od -An -c "$mir/$p.html")" >&2
+        bad="$bad $p"
+    }
+done
+test -z "$bad" || fail "a base inside a comment or a script was obeyed on:$bad"
+
+for p in "${tags[@]}"; do
+    grep -q '<script src="http://evil.example/a.js">' "$mir/$p.html" || {
+        echo "$p: got $(od -An -c "$mir/$p.html")" >&2
+        bad="$bad $p"
+    }
+done
+test -z "$bad" || fail "a base after the end of a comment was ignored on:$bad"
+
+exit 0

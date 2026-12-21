@@ -1701,8 +1701,8 @@ typedef struct parse_state {
 
   struct {                        /* script, style and comment state */
     int incomment;                /* inside <!-- */
-    const char *comment_close;    /* cached "-->" at or after html */
-    hts_boolean comment_unclosed; /* no "-->" left in the page */
+    const char *comment_close;    /* cached end of comment at or after html */
+    hts_boolean comment_unclosed; /* no end of comment left in the page */
     int inscript;                 /* inside a script or style body */
     int incss;                    /* CSS lets url(x) go unquoted */
     int inscript_locked; /* a .js or .css file: </script> does not exit */
@@ -2084,6 +2084,13 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
       }
 }
 
+/* Is the '>' at gt the end of the comment opened at start? A browser ends one
+   at "-->", and at "--!>" if those two dashes are not the ones of "<!--". */
+static hts_boolean comment_ends_at(const char *gt, const char *start) {
+  return (gt[-1] == '-' && gt[-2] == '-') ||
+         (gt - start >= 7 && gt[-1] == '!' && gt[-2] == '-' && gt[-3] == '-');
+}
+
 /* End the tag, event handler or comment this '>' closes, entering a script
    or style body. */
 static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
@@ -2123,8 +2130,8 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
       }
     }
   } else {
-    // a proper "-->" ending
-    if ((*(ps->html - 1) == '-') && (*(ps->html - 2) == '-')) {
+    // the comment ends here, at "-->" or at "--!>"
+    if (comment_ends_at(ps->html, ps->tag.intag_start)) {
       ps->tag.intag = 0;
       ps->script.incomment = 0;
       ps->tag.intag_start_valid = 0;
@@ -2133,11 +2140,16 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
 #if GT_ENDS_COMMENT
     /* wrong comment ending */
     else {
-      // browsers accept <!-- foo > when no "-->" follows in the page
+      // browsers accept <!-- foo > when no comment end follows in the page
       if (!ps->script.comment_unclosed &&
           (ps->script.comment_close == NULL ||
            ps->script.comment_close < ps->html)) {
-        ps->script.comment_close = strstr(ps->html, "-->");
+        const char *gt = ps->html;
+
+        do {
+          gt = strchr(gt + 1, '>');
+        } while (gt != NULL && !comment_ends_at(gt, ps->tag.intag_start));
+        ps->script.comment_close = gt;
         if (ps->script.comment_close == NULL)
           ps->script.comment_unclosed = HTS_TRUE;
       }
