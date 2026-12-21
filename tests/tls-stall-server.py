@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Peers that accept a connection and never speak TLS (#607).
+"""Peers that accept a connection and never complete a TLS handshake (#607).
 
 Modes: "direct" stalls the handshake straight away; "proxy <secs>" answers a
 CONNECT after <secs> before stalling, so the handshake starts on a clock the
-connect has already eaten into. Prints "PORT <n>" once listening.
-Usage: tls-stall-server.py [direct | proxy <secs>]
+connect has already eaten into; "flood <secs>" replies to the ClientHello with
+<secs> of records that a client skips. Prints "PORT <n>" once listening.
+Usage: tls-stall-server.py [direct | proxy <secs> | flood <secs>]
 """
 import os
 import sys
@@ -17,6 +18,20 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from proxytestlib import bind_ephemeral  # noqa: E402
 
 held = []  # keep every socket open: a close would fail the handshake outright
+
+# One byte of an empty HelloRequest, which a client mid-handshake ignores.
+HELLO_REQUEST_BYTE = b"\x16\x03\x03\x00\x01\x00"
+
+
+def flood(conn, secs):
+    conn.recv(4096)  # the ClientHello
+    end = time.monotonic() + secs
+    try:
+        while time.monotonic() < end:
+            conn.sendall(HELLO_REQUEST_BYTE * 10000)
+    except OSError:
+        pass  # the client hung up first
+    held.append(conn)
 
 
 def stall(conn, delay):
@@ -31,13 +46,14 @@ def stall(conn, delay):
 
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "direct"
-    delay = float(sys.argv[2]) if mode == "proxy" else None
+    delay = float(sys.argv[2]) if mode in ("proxy", "flood") else None
+    serve = flood if mode == "flood" else stall
     srv, port = bind_ephemeral()
     sys.stdout.reconfigure(newline="\n")  # Windows would emit \r\n
     print("PORT %d" % port, flush=True)
     while True:
         conn, _ = srv.accept()
-        threading.Thread(target=stall, args=(conn, delay), daemon=True).start()
+        threading.Thread(target=serve, args=(conn, delay), daemon=True).start()
 
 
 main()

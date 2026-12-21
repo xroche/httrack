@@ -2165,9 +2165,12 @@ static int hts_peek(htsblk *r, hts_buf buff) {
 #if HTS_USEOPENSSL
   if (r->ssl) {
     sigpipe_mask m;
+    hts_ssl_read_cap cap;
 
     sigpipe_hold(&m);
+    hts_ssl_read_cap_hold(&cap, r->ssl_con);
     ret = SSL_peek(r->ssl_con, buff.p, hts_sat_int(buff.size));
+    hts_ssl_read_cap_release(&cap);
     sigpipe_release(&m);
     if (ret <= 0) {
       const int err_code = SSL_get_error(r->ssl_con, ret);
@@ -3654,10 +3657,14 @@ int sendc(htsblk * r, const char *s) {
 
 #if HTS_USEOPENSSL
   if (r->ssl) {
+    /* A write reads too, once the peer restarts the handshake. */
     sigpipe_mask m;
+    hts_ssl_read_cap cap;
 
     sigpipe_hold(&m);
+    hts_ssl_read_cap_hold(&cap, r->ssl_con);
     n = SSL_write(r->ssl_con, s, ssz);
+    hts_ssl_read_cap_release(&cap);
     sigpipe_release(&m);
   } else
 #endif
@@ -4621,6 +4628,64 @@ hts_boolean hts_ssl_check_cert(SSL *ssl, const char *url_adr) {
   SSL_set_verify(ssl, SSL_VERIFY_PEER, NULL);
   return HTS_TRUE;
 }
+
+/* Far above one record or an honest handshake. */
+#define HTS_SSL_READ_CAP (256 * 1024)
+
+/* Before a read past the cap: refuse it as "would block". */
+static long ssl_read_cap_answer(BIO *bio, int oper, long ret) {
+  const hts_ssl_read_cap *const cap = (const void *) BIO_get_callback_arg(bio);
+
+  if (oper == BIO_CB_READ &&
+      (uint32_t) BIO_number_read(bio) - cap->start >= HTS_SSL_READ_CAP) {
+    BIO_clear_retry_flags(bio);
+    BIO_set_retry_read(bio);
+    return -1;
+  }
+  return ret;
+}
+
+/* OpenSSL 3.0 deprecates BIO_set_callback, but LibreSSL has only that one. */
+#if OPENSSL_VERSION_NUMBER >= 0x10101000L && !defined(LIBRESSL_VERSION_NUMBER)
+#define HTS_SSL_BIO_SET_CALLBACK BIO_set_callback_ex
+
+static long ssl_read_cap_callback(BIO *bio, int oper, const char *argp,
+                                  size_t len, int argi, long argl, int ret,
+                                  size_t *processed) {
+  (void) argp;
+  (void) len;
+  (void) argi;
+  (void) argl;
+  (void) processed;
+  return ssl_read_cap_answer(bio, oper, ret);
+}
+#else
+#define HTS_SSL_BIO_SET_CALLBACK BIO_set_callback
+
+static long ssl_read_cap_callback(BIO *bio, int oper, const char *argp,
+                                  int argi, long argl, long ret) {
+  (void) argp;
+  (void) argi;
+  (void) argl;
+  return ssl_read_cap_answer(bio, oper, ret);
+}
+#endif
+
+void hts_ssl_read_cap_hold(hts_ssl_read_cap *cap, SSL *ssl) {
+  cap->bio = SSL_get_rbio(ssl);
+  if (cap->bio == NULL)
+    return;
+  cap->start = (uint32_t) BIO_number_read(cap->bio);
+  BIO_set_callback_arg(cap->bio, (char *) cap);
+  HTS_SSL_BIO_SET_CALLBACK(cap->bio, ssl_read_cap_callback);
+}
+
+void hts_ssl_read_cap_release(hts_ssl_read_cap *cap) {
+  if (cap->bio == NULL)
+    return;
+  HTS_SSL_BIO_SET_CALLBACK(cap->bio, NULL);
+  BIO_set_callback_arg(cap->bio, NULL);
+}
 #endif
 
 const char *hts_authority_end(const char *s) { return s + strcspn(s, "/?#\\"); }
@@ -5493,9 +5558,12 @@ static int hts_read(htsblk *r, hts_buf buff) {
     if (r->ssl) {
       /* It writes: the SSL_ERROR_WANT_WRITE arm below is that case. */
       sigpipe_mask m;
+      hts_ssl_read_cap cap;
 
       sigpipe_hold(&m);
+      hts_ssl_read_cap_hold(&cap, r->ssl_con);
       retour = SSL_read(r->ssl_con, buff.p, size);
+      hts_ssl_read_cap_release(&cap);
       sigpipe_release(&m);
       if (retour <= 0) {
         int err_code = SSL_get_error(r->ssl_con, retour);

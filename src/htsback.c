@@ -4628,9 +4628,12 @@ static void back_wait_ssl_handshake(back_wait_state *w, httrackp *opt,
   if (back[i].r.ssl) {
     int conn_code;
     sigpipe_mask ssl_m;
+    hts_ssl_read_cap cap;
 
     sigpipe_hold(&ssl_m);
+    hts_ssl_read_cap_hold(&cap, back[i].r.ssl_con);
     conn_code = SSL_connect(back[i].r.ssl_con);
+    hts_ssl_read_cap_release(&cap);
     sigpipe_release(&ssl_m);
     if (conn_code <= 0) {
       /* non blocking I/O, will retry */

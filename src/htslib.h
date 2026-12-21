@@ -563,6 +563,18 @@ HTS_CHECK_RESULT hts_boolean hts_sni_hostname(const char *url_adr, hts_buf out);
    system CA store and its certificate names url_adr's host (--check-cert).
    FALSE when the checks could not be armed: the caller must not connect. */
 HTS_CHECK_RESULT hts_boolean hts_ssl_check_cert(SSL *ssl, const char *url_adr);
+
+/* Bound the socket bytes one OpenSSL call may read, so a peer streaming
+   messages OpenSSL skips cannot hold the crawl past its limits. Hold it around
+   every call that may read, writes included: past the cap the call returns
+   SSL_ERROR_WANT_READ. */
+typedef struct {
+  BIO *bio;       /* ssl's read side, borrowed */
+  uint32_t start; /* its byte count when the call began, modulo 2^32 */
+} hts_ssl_read_cap;
+
+void hts_ssl_read_cap_hold(hts_ssl_read_cap *cap, SSL *ssl);
+void hts_ssl_read_cap_release(hts_ssl_read_cap *cap);
 #endif
 
 /* TRUE if HOST is an IPv4 or IPv6 address literal. */
