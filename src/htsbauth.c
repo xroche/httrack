@@ -516,7 +516,7 @@ static hts_boolean cookie_make_room(t_cookie *cookie, const char *domain,
            (recs[best->cur].pos == self_pos || recs[best->cur].kept))
       best->cur++;
     if (best->cur >= best->end) {
-      best->count = best->bytes = 0; // only the replaced record is left
+      best->count = best->bytes = 0; // only kept or replaced records are left
       continue;
     }
     evict[recs[best->cur].pos] = 1;
