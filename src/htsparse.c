@@ -183,6 +183,17 @@ static const unsigned char inscript_table[INSCRIPT_NSTATES][257] = {
    that closes it is told from a '}' of its code. */
 typedef TypedArray(size_t) script_substs;
 
+/* The ( { and ternary ? open at the cursor, and the kind of the last bracket
+   closed: 'k' the parenthesis of if, while, for or with, 'p' another one, 'b'
+   a block, 'o' an object literal, '?' a ? whose : is still to come. A '/'
+   after the ) of 'k' or the } of 'b' starts a regex. "colon" is the kind of a
+   { after the last ':', 'b' after a label or case, else 'o'. */
+typedef struct {
+  TypedArray(char) open;
+  char closed;
+  char colon;
+} script_brackets;
+
 /* The helpers below drive the parser's automaton locals through this view. */
 typedef struct {
   const int *inscript;             /* nonzero while inside a script body */
@@ -191,6 +202,7 @@ typedef struct {
   const hts_boolean *js_literals;  /* is the body JavaScript? */
   INSCRIPT *pos;                   /* current state */
   script_substs *substs;           /* the ${...} the cursor is in */
+  script_brackets *brackets;       /* the ( and { the cursor is in */
   const char **html;               /* parse cursor */
   const char *const *body;         /* the first byte of the script body */
 } script_automate;
@@ -198,10 +210,18 @@ typedef struct {
 /* Can the '/' at "slash" start a regex rather than a division? It can at the
    body start, after an operator or punctuator, and after a keyword such as
    return or in. After ) ] } a name, a number, x++ or x-- it stays a division,
-   and so it does after < or >, which also delimit the HTML a script holds.
-   Reads only the bytes from "body" up to "slash". Known limit: a division
-   after yield, await or of used as a plain name reads as a regex. */
-static hts_boolean js_slash_opens_regex(const char *slash, const char *body);
+   and so it does in markup a script holds: after the '>' of a tag, and in </.
+   The exceptions are the ) of if (...) and the } of a block, given by "closed"
+   (see script_brackets). Reads only the bytes from "body" up to "slash". Known
+   limit: a division after yield, await or of used as a plain name reads as a
+   regex, and so does one after the body of a function expression. */
+static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
+                                        char closed);
+
+/* Record in "b" the code byte at "at": push ( { and ?, pop ) } and the ? of
+   ?. ?? and of a ternary's ':'. Reads only the bytes from "body" up to "at". */
+static void js_track_bracket(script_brackets *b, const char *at,
+                             const char *body);
 
 /* Feed the current *html byte to the automaton. No-op outside a script body. */
 static void hts_automate_lookup(const script_automate *aut) {
@@ -222,7 +242,7 @@ static void hts_automate_lookup(const script_automate *aut) {
     assertf(next > INSCRIPT_DEFAULT && next < INSCRIPT_NSTATES);
     /* CSS and a non-JavaScript script have neither regex nor template */
     if (next == INSCRIPT_SLASH && *aut->js_literals && !*aut->incss &&
-        js_slash_opens_regex(*aut->html, *aut->body)) {
+        js_slash_opens_regex(*aut->html, *aut->body, aut->brackets->closed)) {
       next = INSCRIPT_SLASH_REGEX;
     } else if (next == INSCRIPT_TEMPLATE &&
                (*aut->incss || !*aut->js_literals)) {
@@ -248,6 +268,10 @@ static void hts_automate_lookup(const script_automate *aut) {
           next = INSCRIPT_TEMPLATE;
         }
       }
+    }
+    if ((from == INSCRIPT_START || from == INSCRIPT_SLASH) &&
+        next != INSCRIPT_TEMPLATE && *aut->js_literals && !*aut->incss) {
+      js_track_bracket(aut->brackets, *aut->html, *aut->body);
     }
     /* A raw LF, CR or FF ends a CSS string, and '\' CR LF escapes one
        newline. */
@@ -663,7 +687,8 @@ static hts_boolean js_ends_entity(const char *body, size_t i) {
 }
 
 /* The contract is at the declaration, and indexing keeps reads in the body. */
-static hts_boolean js_slash_opens_regex(const char *slash, const char *body) {
+static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
+                                        const char closed) {
   /* an expression may follow these keywords */
   static const char *const keywords[] = {
       "await", "case", "delete", "do",    "else",   "in",   "instanceof",
@@ -680,12 +705,31 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body) {
   if (i == 0)
     return HTS_TRUE;
   c = body[i - 1];
+  if (c == ')')
+    return closed == 'k';
+  if (c == '}')
+    return closed == 'b';
   /* a doubled one is the x++ before a division, or the {{/if}} of a template */
   if (c == '+' || c == '-' || c == '{')
     return i < 2 || body[i - 2] != c;
-  /* only => counts, because a bare '>' ends a tag, as in </a> / <a> */
-  if (c == '>')
-    return i >= 2 && body[i - 2] == '=';
+  /* a '>' that ends a tag such as </a> or <b>, or a "-->", is no operator */
+  if (c == '>') {
+    size_t j = i - 1;
+
+    if (j != 0 && body[j - 1] == '=')
+      return HTS_TRUE;
+    if (j != 0 && body[j - 1] != '\0' && strchr("\"'/-", body[j - 1]) != NULL)
+      return HTS_FALSE;
+    while (j != 0 && (hts_isalnum((unsigned char) body[j - 1]) ||
+                      body[j - 1] == '-' || body[j - 1] == '_'))
+      j--;
+    if (j != 0 && body[j - 1] == '/')
+      j--;
+    return j == 0 || body[j - 1] != '<';
+  }
+  /* a '<' right before the '/' opens an end tag such as </a> */
+  if (c == '<')
+    return i != (size_t) (slash - body);
   /* in a handler, the ';' of &quot; is no operator: f(&quot;/a&quot;) */
   if (c == ';' && js_ends_entity(body, i))
     return HTS_FALSE;
@@ -699,6 +743,79 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body) {
       return HTS_TRUE;
   }
   return HTS_FALSE;
+}
+
+/* Does body[0..i) end with "word", not glued to a name before it? */
+static hts_boolean js_ends_word(const char *body, size_t i,
+                                const char *const word) {
+  const size_t n = strlen(word);
+
+  return i >= n && memcmp(body + i - n, word, n) == 0 &&
+         !js_glues_keyword(body + i - n, body);
+}
+
+static void js_track_bracket(script_brackets *const b, const char *const at,
+                             const char *const body) {
+  static const char *const statement_parens[] = {"if", "while", "for", "with"};
+  static const char *const block_keywords[] = {"else", "do", "try", "finally"};
+  const char c = *at;
+  const size_t n = TypedArraySize(b->open);
+  const char top = n != 0 ? TypedArrayAt(b->open, n - 1) : '\0';
+  size_t i = (size_t) (at - body);
+  size_t k;
+  char kind;
+
+  if (c == ')' || c == '}') {
+    /* a mismatched one is harmless: ) reads only 'k' and } only 'b' */
+    b->closed = top;
+    if (n != 0)
+      TypedArraySize(b->open)--;
+    return;
+  }
+  /* the second byte of ?. or ?? undoes the ? its first one pushed */
+  if ((c == '.' || c == '?') && i != 0 && body[i - 1] == '?') {
+    if (top == '?')
+      TypedArraySize(b->open)--;
+    return;
+  }
+  if (c == ':') {
+    if (top == '?')
+      TypedArraySize(b->open)--;
+    b->colon = top == '?' || top == 'o' || top == 'p' || top == 'k' ? 'o' : 'b';
+    return;
+  }
+  if (c != '(' && c != '{' && c != '?')
+    return;
+  while (i != 0 && is_realspace(body[i - 1]))
+    i--;
+  if (c == '?') {
+    kind = '?';
+  } else if (c == '(') {
+    kind = 'p';
+    for (k = 0; k < sizeof(statement_parens) / sizeof(statement_parens[0]);
+         k++) {
+      if (js_ends_word(body, i, statement_parens[k]))
+        kind = 'k';
+    }
+  } else if (i != 0 && body[i - 1] == ':') {
+    kind = b->colon;
+  } else if (i >= 2 && body[i - 1] == '{' && body[i - 2] == '$') {
+    kind = 'o'; /* the code of a ${...} is an expression */
+  } else if (i == 0 ||
+             (body[i - 1] != '\0' && strchr(";{})", body[i - 1]) != NULL) ||
+             (i >= 2 && body[i - 1] == '>' && body[i - 2] == '=')) {
+    kind = 'b';
+  } else {
+    /* where an expression may start, a { opens an object literal */
+    kind = js_slash_opens_regex(at, body, '\0') ? 'o' : 'b';
+    for (k = 0; k < sizeof(block_keywords) / sizeof(block_keywords[0]); k++) {
+      if (js_ends_word(body, i, block_keywords[k]))
+        kind = 'b';
+    }
+  }
+  /* when memory runs out, the bracket is forgotten and a '/' after its
+     closing one stays a division */
+  (void) !TypedArrayPush(b->open, kind);
 }
 
 /* Is a <script> whose type= attribute holds "type" JavaScript, so that its
@@ -1344,10 +1461,12 @@ const char *hts_script_states_selftest(const char *const s,
   const int incss_int = incss ? 1 : 0;
   INSCRIPT pos = INSCRIPT_START;
   script_substs substs = EMPTY_TYPED_ARRAY;
+  script_brackets brackets = {EMPTY_TYPED_ARRAY, '\0', 'o'};
   const char *html = s;
   const char *const body = s;
-  const script_automate aut = {&inscript, &css_file, &incss_int, &js_literals,
-                               &pos,      &substs,   &html,      &body};
+  const script_automate aut = {&inscript,    &css_file, &incss_int,
+                               &js_literals, &pos,      &substs,
+                               &brackets,    &html,     &body};
   size_t i = 0;
 
   assertf(out.size != 0);
@@ -1357,6 +1476,7 @@ const char *hts_script_states_selftest(const char *const s,
   }
   out.p[i] = '\0';
   TypedArrayFree(substs);
+  TypedArrayFree(brackets.open);
   return out.p;
 }
 
@@ -1968,6 +2088,7 @@ typedef struct parse_state {
     int inscript_locked; /* a .js or .css file: </script> does not exit */
     INSCRIPT inscript_state_pos; /* automaton state */
     script_substs substs;        /* the ${...} still open */
+    script_brackets brackets;    /* the ( and { still open */
     hts_boolean js_literals;     /* is the body JavaScript? */
     const char *body;            /* where the script body begins */
     const char *inscript_name;   /* the tag that opened the script */
@@ -2005,6 +2126,9 @@ typedef struct parse_state {
 static void script_state_reset(parse_state *const ps, const char *body) {
   ps->script.inscript_state_pos = INSCRIPT_START;
   TypedArraySize(ps->script.substs) = 0;
+  TypedArraySize(ps->script.brackets.open) = 0;
+  ps->script.brackets.closed = '\0';
+  ps->script.brackets.colon = 'o';
   ps->script.body = body;
   ps->script.js_literals = HTS_TRUE;
 }
@@ -4270,6 +4394,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                                     &ps->script.js_literals,
                                     &ps->script.inscript_state_pos,
                                     &ps->script.substs,
+                                    &ps->script.brackets,
                                     &ps->html,
                                     &ps->script.body};
 
@@ -4583,6 +4708,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
             case CAPTURE_LINK_FAIL:
               TypedArrayFree(ps->sink.buf);
               TypedArrayFree(ps->script.substs);
+              TypedArrayFree(ps->script.brackets.open);
               return -1;
             case CAPTURE_LINK_DONE:
               break;
@@ -4599,6 +4725,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         if (!parse_poll(ps, opt, sback, cache, stre, r, ptr, numero_passe)) {
           TypedArrayFree(ps->sink.buf);
           TypedArrayFree(ps->script.substs);
+          TypedArrayFree(ps->script.brackets.open);
           return -1; // user exit
         }
       }
@@ -4668,6 +4795,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       /* outside the write: mimehtml appends whatever the output mode is */
       TypedArrayFree(ps->sink.buf);
       TypedArrayFree(ps->script.substs);
+      TypedArrayFree(ps->script.brackets.open);
       //
       //
       //

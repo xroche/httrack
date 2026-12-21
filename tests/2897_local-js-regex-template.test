@@ -13,15 +13,15 @@ set -euo pipefail
 
 out=$(httrack -#test=jsstates) || fail "httrack -#test=jsstates exited non-zero: $out"
 case "$out" in
-"jsstates self-test OK (82 cases)") ;;
-*) fail "expected 'jsstates self-test OK (82 cases)', got: $out" ;;
+"jsstates self-test OK (113 cases)") ;;
+*) fail "expected 'jsstates self-test OK (113 cases)', got: $out" ;;
 esac
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_jsregex.XXXXXX") || exit 1
 cleanup_push rm -rf "$tmp"
 root=$tmp/root
 mkdir -p "$root"
-code=(k1 k2 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 r11 r12 r13 j2 d1 d2 d3 d4 d5 t1 t2 t3 t4 c1 c2 c3 c4)
+code=(k1 k2 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 r11 r12 r13 r14 r15 r16 r17 j2 d1 d2 d3 d4 d5 t1 t2 t3 t4 c1 c2 c3 c4)
 for f in "${code[@]}" p m3; do
     printf 'GIF89a' >"$root/$f.gif"
 done
@@ -55,6 +55,11 @@ b.src = "k2.gif";
 <script language="JavaScript1.2">/a"/.test(s); z.src = "r11.gif";</script>
 <script type="">/a"/.test(s); z.src = "r12.gif";</script>
 <script type=" text/javascript ;charset=utf-8">/a"/.test(s); z.src = "r13.gif";</script>
+<script>if (a) {} /a.`q[|//]/i.test(s);
+z.src = "r14.gif";</script>
+<script>if (a) /x`/.test(s); z.src = "r15.gif";</script>
+<script>if (a) {</script><script>} / 2; z.src = "r16.gif"; v = 4 / 2;</script>
+<script>if (n > /a"/.exec(s)) {} z.src = "r17.gif";</script>
 <script src="j1.js"></script>
 <script type="text/template"><div>Sign in / <a href="m1.html">Sign up</a></div></script>
 <script type="text/x-template"><p>Do / <a href="m2.html">x</a></p></script>
@@ -69,7 +74,7 @@ b.src = "k2.gif";
 <script>v = i++ / 2; z.src = "d2.gif"; v = 4 / 2;</script>
 <script>v = (w + h) / 2; z.src = "d3.gif"; v = 4 / 2;</script>
 <script>v = o.return / 2; z.src = "d4.gif"; v = 4 / 2;</script>
-<script>if(a)/b/.test(c); z.src = "d5.gif"; v = 4 / 2;</script>
+<script>v = {a: 1} / 2; z.src = "d5.gif"; v = 4 / 2;</script>
 <script>v = `a${ "}" }b"`; z.src = "t1.gif";</script>
 <script>v = `a${ `in ${x}"` }b"`; z.src = "t2.gif";</script>
 <script>v = `\${"`; z.src = "t3.gif";</script>
