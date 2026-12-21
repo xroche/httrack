@@ -155,3 +155,29 @@ test -n "$clip" || fail "clip.rm not saved"
 test "$(wc -c <"$clip")" -eq "$resume_full" ||
     fail "clip.rm is not the server's ${resume_full} bytes"
 echo "OK"
+
+# --- a temp-ref naming another file ------------------------------------------
+# A new -N moves the save name, so the ref says nothing of the file now there.
+printf '[a ref for another save name is not trusted] ..\t'
+out="${tmpdir}/rmx"
+mkdir "$out"
+interrupt_pass1 "$out" resume206rmx --retries=0
+full=$(find "$out" -name clip.rm | head -1)
+test -n "$full" || fail "pass 1 left no clip.rm"
+"$python" -c 'import sys; open(sys.argv[1], "ab").write(b"\0" * int(sys.argv[2]))' \
+    "$full" "$((resume_full - $(wc -c <"$full")))"
+printf 'STALE-REF.mp3\n' >"${full%/*}/Xclip.rm"
+: >"$SRV_LOG"
+rc=0
+run_with_timeout 120 httrack -O "$out" --quiet --disable-security-limits \
+    --robots=0 --timeout=30 -c1 --retries=0 --continue -N "%h%p/X%n.%t" \
+    "${BASEURL}/resume206rmx/index.html" >"${out}.log2" 2>&1 || rc=$?
+test "$rc" -ne 124 || fail "the crawl never terminated"
+test "$(count_matching_lines STALE- "$SRV_LOG")" = 0 ||
+    fail "the other file was parsed as the reply"
+got=$(awk 'index($0, "\"GET /resume206rmx/clip.rm HTTP") { print $(NF - 1) }' \
+    "$SRV_LOG" | tr '\n' ' ')
+test "$got" = "200 " || fail "clip.rm: not fetched whole: ${got}"
+test "$(wc -c <"${full%/*}/Xclip.rm")" -eq "$resume_full" ||
+    fail "Xclip.rm is not the server's ${resume_full} bytes"
+echo "OK"

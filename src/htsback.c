@@ -3583,9 +3583,11 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
          "url_sav" (skipped on a forced whole refetch, #581) */
       else if (!refetch_whole &&
                back_unserialize_ref(opt, adr, fil, &itemback) == 0) {
-        const LLint file_size = fsize_utf8(itemback->url_sav);
+        /* a ref naming another file says nothing of the one at save */
+        const hts_boolean same_file = strcmp(itemback->url_sav, save) == 0;
+        const LLint file_size = same_file ? fsize_utf8(itemback->url_sav) : -1;
 
-        sback->uncached[p] = HTS_FALSE;
+        sback->uncached[p] = !same_file;
         /* Found file on disk */
         if (file_size > 0) {
           char *const send_too = back[p].send_too;

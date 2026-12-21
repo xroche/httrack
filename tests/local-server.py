@@ -2752,8 +2752,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     # A parsed type, so only its temp-ref lets the resume reuse the partial.
     def route_resume206rm(self):
-        if "rm" not in Handler._resume206_started:
-            Handler._resume206_started.add("rm")
+        if self.path not in Handler._resume206_started:
+            Handler._resume206_started.add(self.path)
             return self._resume206_stall("audio/x-pn-realaudio")
         self.send_ranged(self.RESUME206_BODY, "audio/x-pn-realaudio")
 
@@ -5659,6 +5659,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/resume206loop/index.html": route_resume206loop_index,
         "/resume206rm/index.html": route_resume206rm_index,
         "/resume206rm/clip.rm": route_resume206rm,
+        "/resume206rmx/index.html": route_resume206rm_index,
+        "/resume206rmx/clip.rm": route_resume206rm,
         "/resume206loop/blob.bin": route_resume206loop,
         "/alias206/index.html": route_alias206_index,
         "/alias206/Blob.bin": route_alias206_upper,
