@@ -941,6 +941,17 @@ static int st_ftpline(httrackp *opt, int argc, char **argv) {
     }
   }
 
+  // control bytes past the code never reach the log the reply text goes to
+  assertf(st_socketpair(sv) == 0);
+  assertf(send(sv[1],
+               "530 a\x1b[2Kb\tc\x07"
+               "d\r\n",
+               16, 0) == 16);
+  assertf(get_ftp_line(NULL, sv[0], HTS_BUF(line), 5, NULL) == HTS_FTP_LINE_OK);
+  assertf(strcmp(line, "530 a[2Kbcd") == 0);
+  deletesoc(sv[1]);
+  deletesoc(sv[0]);
+
   // a silent peer times out; sv[1] stays open, so this is not a close
   assertf(st_socketpair(sv) == 0);
   assertf(send(sv[1], "220 par", 7, 0) == 7);
