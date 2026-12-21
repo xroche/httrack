@@ -20,5 +20,13 @@ selftest_queue_tail "l/hts-cache_/doit.log" savename \
     "/hts-cache$(dots 230)$x/doit.log" application/octet-stream type=100
 selftest_queue_tail "l/hts-cache_/doit.log" savename \
     "/hts-cache/doit.log" application/octet-stream type=100
+selftest_queue_tail "l/d/nul_/f.bin" savename \
+    "/d/nul$(dots 240)$x/f.bin" application/octet-stream type=100
+# The cap cut leaves hts-cache at depth 3, and a full budget overwrites a byte.
+if ! target_is_windows; then
+    selftest_queue_tail "a/b/hts-cach_/hts-tmpzz/f.bin" savename \
+        "/$(printf "%0300d" 0 | tr 0 a)/*/hts-cacheyyyy/hts-tmpzz/f.bin" \
+        application/octet-stream type=100 filpad=600 padunit=b htmlpad=1955
+fi
 
 selftest_run_queued
