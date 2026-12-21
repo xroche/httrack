@@ -4862,7 +4862,7 @@ hts_boolean hts_host_is_ipv4(hts_span host) {
 hts_boolean hts_host_is_address(hts_span host) {
   size_t i = host.len;
 
-  if (hts_span_find(host, ':') < host.len)
+  if (hts_span_find(host, ':') < host.len || hts_host_is_ipv4(host))
     return HTS_TRUE;
   if (i > 1 && host.p[i - 1] == '.')
     i--;

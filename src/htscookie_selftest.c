@@ -1445,6 +1445,10 @@ static int st_cookiesetscope(httrackp *opt, int argc, char **argv) {
        HTS_FALSE},
       {"127.0.0.0x1", "Set-Cookie: if=1; Domain=0.0x1", "127.1.0.0x1", "if=1",
        HTS_FALSE},
+      {"127.0.0.1", "Set-Cookie: ih=1; Domain=127.0.0.1", "a.127.0.0.1.",
+       "ih=1", HTS_FALSE},
+      {"2130706433", "Set-Cookie: ii=1; Domain=2130706433", "a.2130706433",
+       "ii=1", HTS_FALSE},
       // a digit inside the last label is still a name
       {"www.a1.test", "Set-Cookie: ig=1; Domain=a1.test", "x.a1.test", "ig=1",
        HTS_TRUE},
