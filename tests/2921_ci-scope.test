@@ -1,0 +1,71 @@
+#!/bin/bash
+#
+# tools/ci-scope.sh decides which pull requests run every CI leg. A wrong
+# "false" lets a build or packaging break through to master.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+top=${abs_top_srcdir:-$(cd "$testdir/.." && pwd)}
+scope="$top/tools/ci-scope.sh"
+command -v jq >/dev/null || skip "no jq here, and the scope script is written in it"
+
+dir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_ciscope.XXXXXX")
+cleanup_push rm -rf "$dir"
+printf 'bug\n' >"$dir/labels"
+printf 'bug\nfull-ci\n' >"$dir/labels-full"
+
+bad=
+n=0
+expect() { # expect <true|false> <case> <files JSON> [labels file]
+    local got
+    n=$((n + 1))
+    printf '%s' "$3" >"$dir/files.json"
+    got=$(bash "$scope" "$dir/files.json" "${4:-$dir/labels}" 2>/dev/null) || got="exit $?"
+    test "$got" = "$1" || bad="$bad
+  $2: got $got, want $1"
+}
+
+c='"patch": "@@ -1 +1 @@\n-a\n+b"'
+expect false "a source-only change" "[{\"filename\": \"src/htsparse.c\", $c}]"
+expect true "the full-ci label" "[{\"filename\": \"src/htsparse.c\", $c}]" "$dir/labels-full"
+printf 'not-full-ci\n' >"$dir/labels-near"
+expect false "a label that only contains full-ci" "[{\"filename\": \"src/htsparse.c\", $c}]" "$dir/labels-near"
+expect true "configure.ac" "[{\"filename\": \"configure.ac\", $c}]"
+expect true "the top Makefile.am" "[{\"filename\": \"Makefile.am\", $c}]"
+expect true "src/Makefile.am" "[{\"filename\": \"src/Makefile.am\", $c}]"
+expect true "m4/" "[{\"filename\": \"m4/x.m4\", $c}]"
+expect true "debian/" "[{\"filename\": \"debian/rules\", $c}]"
+expect true "a workflow" "[{\"filename\": \".github/workflows/ci.yml\", $c}]"
+expect true "src/vcpkg.json" "[{\"filename\": \"src/vcpkg.json\", $c}]"
+expect true "a vcxproj" "[{\"filename\": \"src/libhttrack.vcxproj\", $c}]"
+expect true "a rename out of debian/" "[{\"filename\": \"x/rules\", \"previous_filename\": \"debian/rules\", $c}]"
+expect true "a new tool" "[{\"filename\": \"tools/x.py\", \"status\": \"added\", $c}]"
+expect true "new data" "[{\"filename\": \"data/x.tsv\", \"status\": \"added\", $c}]"
+expect true "a new doc" "[{\"filename\": \"doc/x.md\", \"status\": \"added\", $c}]"
+expect true "a removed tool" "[{\"filename\": \"tools/x.py\", \"status\": \"removed\", $c}]"
+expect true "a tool renamed out of tools/" "[{\"filename\": \"x.py\", \"previous_filename\": \"tools/x.py\", \"status\": \"renamed\", $c}]"
+expect false "an edited tool" "[{\"filename\": \"tools/x.py\", \"status\": \"modified\", $c}]"
+expect false "a new parser-corpus page" "[{\"filename\": \"tools/parser-corpus/x.html\", \"status\": \"added\", $c}]"
+expect true "an added SSL_ line" '[{"filename": "src/htslib.c", "patch": "@@ -1 +1 @@\n-a\n+  SSL_free(s);"}]'
+expect true "a removed SSL_ line" '[{"filename": "src/htslib.c", "patch": "@@ -1 +1 @@\n-  SSL_free(s);\n+a"}]'
+expect true "an HTS_USEOPENSSL line" '[{"filename": "src/htslib.c", "patch": "@@ -1 +1 @@\n+#if HTS_USEOPENSSL"}]'
+expect true "an openssl line" '[{"filename": "src/htslib.c", "patch": "@@ -1 +1 @@\n+#include <openssl/err.h>"}]'
+expect true "an HTTPS_SUPPORT line" '[{"filename": "tests/x.test", "patch": "@@ -1 +1 @@\n+require HTTPS_SUPPORT"}]'
+expect false "SSL_ in a context line" '[{"filename": "src/htslib.c", "patch": "@@ -1,2 +1,2 @@\n SSL_free(s);\n-a\n+b"}]'
+expect true "a C file with no patch" '[{"filename": "src/htslib.c"}]'
+expect true "a header with no patch" '[{"filename": "src/htslib.h"}]'
+expect false "a binary file with no patch" '[{"filename": "tools/parser-corpus/x.gif"}]'
+expect true "no file" '[]'
+# The API stops at 3000 files, so a list that long may hide configure.ac.
+files() { jq -n -c --argjson n "$1" '[range($n) | {filename: "src/x\(.).c", patch: "+a"}]'; }
+expect true "3000 source files" "$(files 3000)"
+expect true "3000 source files on two pages" "$(files 1500)$(files 1500)"
+expect false "2999 source files" "$(files 2999)"
+# Pages of the files list arrive as concatenated arrays.
+expect true "configure.ac on page two" "[{\"filename\": \"src/a.c\", $c}][{\"filename\": \"configure.ac\", $c}]"
+
+test -z "$bad" || fail "ci-scope picked the wrong scope:$bad"
+echo "ci-scope OK ($n cases)"
