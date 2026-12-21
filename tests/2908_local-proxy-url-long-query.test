@@ -1,6 +1,5 @@
 #!/bin/bash
-# A -K5 link whose save name plus query passes 2047 bytes is written whole,
-# without aborting the crawl.
+# With -K5, a save name plus query longer than 2047 bytes is written whole.
 set -euo pipefail
 
 : "${top_srcdir:=..}"
@@ -9,9 +8,8 @@ set -euo pipefail
 
 skip_on_windows "MAX_PATH cuts the save name far below the buffer"
 
-# The pattern pins the 750 bytes of directories and the 1293 of query. The
-# host folder and the file name make the whole link 2081 bytes long.
+# 750 bytes of folders and 1293 of query make a link of about 2080 bytes.
 bash "$top_srcdir/tests/local-crawl.sh" \
     --file-matches 'proxyloc/index.html' \
-    'href="http://127\.0\.0\.1_[0-9]+/proxyloc/(con_/){150}page[0-9a-f]+\.html\?q=(a{215}){6}"' \
+    'href="http://127\.0\.0\.1_[0-9]+/proxyloc/(con_/){150}page[0-9a-f]+\.html\?q=(a{214}){6}aa&amp;b=1"' \
     httrack -K5 'BASEURL/proxyloc/index.html'

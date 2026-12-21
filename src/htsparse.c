@@ -2993,7 +2993,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
 
       sink_add_url_htmlescaped(&ps->sink, tempo);
 
-      // then the query, apart: each fits tempo, but the server picks the sum
+      // The query goes on its own, because the server sets its length.
       pos = strchr(afs->af.fil, '?');
       if (pos != NULL) {
         sink_add_url_htmlescaped(&ps->sink, pos);

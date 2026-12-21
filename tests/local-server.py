@@ -3590,8 +3590,7 @@ class Handler(SimpleHTTPRequestHandler):
     def route_cidloc_target(self):
         self.send_html("cid target")
 
-    # A redirect whose -K5 link outgrows its own URL: the link is the save name
-    # followed by the query, and every reserved "con" folder is saved as "con_".
+    # Each "con" folder is saved as "con_", so the -K5 link outgrows the URL.
     PROXYLOC_TARGET = "/proxyloc/" + "con/" * 150 + "page.php"
 
     def route_proxyloc_index(self):
@@ -3600,7 +3599,9 @@ class Handler(SimpleHTTPRequestHandler):
     def route_proxyloc_go(self):
         base = "http://127.0.0.1:%d" % self.server.server_address[1]
         self.send_response(302, "Found")
-        self.send_header("Location", base + self.PROXYLOC_TARGET + "?q=" + "a" * 1290)
+        self.send_header(
+            "Location", base + self.PROXYLOC_TARGET + "?q=" + "a" * 1286 + "&b=1"
+        )
         self.send_header("Content-Length", "0")
         self.end_headers()
 
