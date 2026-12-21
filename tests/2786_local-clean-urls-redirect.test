@@ -1,0 +1,107 @@
+#!/bin/bash
+#
+# --clean-urls (#2784, section 4.4): /a and /a/ are one file only when a
+# redirect says so, a bounce between them stops at its second hop, and a
+# refused target refuses the source too. Each /cN/ of the fixture is one case.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+python=$(find_python) || skip "python3 missing"
+
+server=$(nativepath "$top_srcdir/tests/clean-urls-redirect-server.py")
+tmpdir=$(mktemp -d)
+serverpid=
+
+cleanup() {
+    stop_server "$serverpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+"$python" "$server" >"$tmpdir/srv.out" 2>"$tmpdir/srv.err" &
+serverpid=$!
+port=$(discover_server_port "$tmpdir/srv.out" "$serverpid") || exit 1
+
+crawl() { # crawl NAME [extra httrack args...]
+    local name=$1 rc=0
+    shift
+    run_with_timeout 120 httrack "http://127.0.0.1:$port/" -O "$tmpdir/$name" \
+        -%v0 -q -s0 -r9 -f2 -z "-*/c6/a/*" "-*/c7/a" "$@" \
+        >"$tmpdir/$name.out" 2>&1 || rc=$?
+    test "$rc" -eq 0 || fail_dump "$name: crawl exited $rc" "$tmpdir/$name.out"
+    (cd "$tmpdir/$name/127.0.0.1_$port" && find . -type f | LC_ALL=C sort) \
+        >"$tmpdir/$name.files"
+}
+
+mirror() { # mirror NAME FILE -- the saved file's path
+    printf '%s\n' "$tmpdir/$1/127.0.0.1_$port/$2"
+}
+
+has_file() { # has_file NAME FILE
+    command grep -qxF "./$2" "$tmpdir/$1.files" ||
+        fail_dump "$1: $2 missing" "$tmpdir/$1.files"
+}
+
+no_file() { # no_file NAME FILE
+    if command grep -qxF "./$2" "$tmpdir/$1.files"; then
+        fail_dump "$1: $2 saved" "$tmpdir/$1.files"
+    fi
+}
+
+has_text() { # has_text NAME FILE TEXT
+    command grep -qF "$3" "$(mirror "$1" "$2")" ||
+        fail_dump "$1: $2 lacks $3" "$(mirror "$1" "$2")"
+}
+
+log_count() { # log_count NAME TEXT -- log lines holding TEXT
+    local n
+    n=$(command grep -cF "$2" "$tmpdir/$1/hts-log.txt" || true)
+    echo "$n"
+}
+
+crawl on --clean-urls
+
+# c1: /a -> 301 /a/ follows onto one file, with no "moved" page
+has_text on c1/a/index.html "<h1>c1 folder</h1>"
+# c2: /a/ -> 301 /a, through an already named link
+has_text on c2/a/index.html "<h1>c2 page</h1>"
+# c2b: /a was saved first, so /a/ holds the collision name and a moved page
+has_text on c2b/a/index.html "<h1>c2b page</h1>"
+has_text on c2b/a/index-2.html 'URL=index.html'
+# c3: two 200 pages on one name are both saved
+has_text on c3/a/index.html "<h1>c3 noslash</h1>"
+has_text on c3/a/index-2.html "<h1>c3 slash</h1>"
+# c4: a PDF at /a beside an index at /a/
+has_file on c4/a.pdf
+has_text on c4/a/index.html "<h1>c4 slash</h1>"
+# c5, c5b: a bounce saves nothing, on both paths
+no_file on c5/a/index.html
+no_file on c5b/a/index.html
+test "$(log_count on 'Redirect loop between two URLs of one file')" -eq 2 ||
+    fail_dump "on: expected 2 loop errors" "$tmpdir/on/hts-log.txt"
+# c6, c7: a refused target refuses its source
+no_file on c6/a/index.html
+no_file on c7/a/index.html
+test "$(log_count on 'Redirect target refused, not saved')" -eq 1 ||
+    fail_dump "on: expected 1 refusal" "$tmpdir/on/hts-log.txt"
+# c8: the chain /a -> /a/ -> /b reaches /b
+has_text on c8/b/index.html "<h1>c8 b</h1>"
+has_text on c8/a/index.html 'URL=../b/index.html'
+# c9, c9b: a letter-case replay is no same-file hop, so neither stops
+has_text on c9/a/index.html "<h1>c9 folder</h1>"
+test "$(command grep -lF '<h1>c9b page</h1>' -r "$(mirror on c9b)" | wc -l)" -eq 1 ||
+    fail "on: c9b page not saved"
+
+crawl off
+
+# Without the option, /a stays a.html beside a/index.html
+has_text off c2/a.html "<h1>c2 page</h1>"
+has_text off c3/a.html "<h1>c3 noslash</h1>"
+has_text off c3/a/index.html "<h1>c3 slash</h1>"
+test "$(log_count off 'Redirect loop between two URLs')" -eq 0 ||
+    fail_dump "off: loop error" "$tmpdir/off/hts-log.txt"
+test "$(log_count off 'does not answer at its URL')" -eq 0 ||
+    fail_dump "off: clean-urls warning" "$tmpdir/off/hts-log.txt"

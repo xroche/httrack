@@ -1,0 +1,9 @@
+#!/bin/bash
+#
+
+set -euo pipefail
+
+# --clean-urls (#2784): a redirect stays on one file when the two saved names
+# match, with today's URL comparison when the option is off.
+out=$(httrack -O /dev/null -#test=redirect-samefile clean=1)
+grep -q "redirect-samefile clean self-test OK" <<<"$out"

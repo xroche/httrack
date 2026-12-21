@@ -106,6 +106,12 @@ url_savename(lien_adrfilsave *const afs, lien_adrfil *const former,
              const char *referer_adr, const char *referer_fil, httrackp *opt,
              struct_back *sback, cache_back *cache, hash_struct *hash, int ptr,
              int numero_passe, const lien_back *headers);
+/* The name afs's URL holds in the link table, or else the one it would get as
+   a 200 HTML page, ignoring collisions. HTS_FALSE when no name results. Crawl
+   thread only. */
+HTS_CHECK_RESULT hts_boolean url_savename_page(lien_adrfilsave *const afs,
+                                               httrackp *opt,
+                                               hash_struct *hash);
 void standard_name(hts_buf b, const char *dot_pos, const char *nom_pos,
                    const char *fil_complete, int short_ver);
 /* Does url's query have a field with an '=' whose key is exactly name? Its

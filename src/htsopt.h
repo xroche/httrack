@@ -731,6 +731,9 @@ struct httrackp {
                              field */
   hts_boolean refuse_root; /**< refuse to run as root; --allow-root clears it.
                                 ABI tail field */
+  /** --clean-urls: a page is saved as a folder holding index.html. ABI tail
+      field */
+  hts_boolean clean_urls;
 };
 
 /** Running statistics for a mirror. */
@@ -931,6 +934,9 @@ struct lien_url {
                              is copied. Tail: ABI */
   int alias_hops; /**< same-file alias redirects this link's chain has taken;
                        copy it wherever retry is copied. Tail: ABI */
+  /** --clean-urls redirects followed onto the same saved name; copy it
+      wherever retry is copied. Tail: ABI */
+  int samefile_hops;
 };
 
 /** A file being fetched in the background. */

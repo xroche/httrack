@@ -900,6 +900,29 @@ hts_boolean hts_placeholder_awaits_type(const httrackp *opt, const char *save) {
  */
 #define URL_SAVENAME_REPROBE 1
 
+/* Does the --clean-urls layout rule save this page as a folder? Only a 2xx
+   HTML page with no query, whose last segment has no page extension. */
+static hts_boolean clean_urls_folds(const httrackp *opt, const char *adr,
+                                    const char *fil_complete, const char *fil,
+                                    int ext_chg, const char *ext,
+                                    int resolved_status) {
+  const char *dot;
+
+  if (!opt->clean_urls || !HTTP_IS_OK(resolved_status) || ext_chg != 1 ||
+      hts_strcasecmp(ext, "html") != 0 || strchr(fil_complete, '?') != NULL ||
+      hts_starts_with_ci(adr, "ftp://") || !strnotempty(fil) ||
+      hts_lastchar(fil) == '/')
+    return HTS_FALSE;
+  dot = hts_path_ext_dot(fil, "/");
+  if (dot != NULL) {
+    const hts_span seg_ext = hts_span_of(dot + 1);
+
+    if (ishtml_ext(seg_ext) == 1 || is_dyntype(seg_ext))
+      return HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
+
 // Build the local save name (save) from adr/fil; renames on collision
 // (e.g. INDEX.HTML vs index.html).
 static int url_savename_try(lien_adrfilsave *const afs,
@@ -907,7 +930,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                             const char *referer_fil, httrackp *opt,
                             struct_back *sback, cache_back *cache,
                             hash_struct *hash, int ptr, int numero_passe,
-                            const lien_back *headers) {
+                            const lien_back *headers, hts_boolean page_name) {
   char catbuff[CATBUFF_SIZE];
   const int is_redirect = headers != NULL && HTTP_IS_REDIRECT(headers->r.statuscode);
   const char *mime_type = headers != NULL && !is_redirect ? headers->r.contenttype : NULL;
@@ -941,6 +964,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
   // pour changement d'extension ou de nom (content-disposition)
   int ext_chg = 0, ext_chg_delayed = 0;
+  int resolved_status = 0; /* status of the reply that gave the type, or 0 */
   hts_boolean mime_refused = HTS_FALSE;
   /* -%D0 dropped the cache entry to wait for the server's type */
   hts_boolean type_unconfirmed = HTS_FALSE;
@@ -1112,9 +1136,14 @@ static int url_savename_try(lien_adrfilsave *const afs,
           htsblk r;
 
           previous_save[0] = '\0';
-          r = cache_read_including_broken(opt, cache, adr, fil,
-                                          HTS_BUF(previous_save),
-                                          hts_buf_none()); // test only
+          if (!page_name)
+            r = cache_read_including_broken(opt, cache, adr, fil,
+                                            HTS_BUF(previous_save),
+                                            hts_buf_none()); // test only
+          else { // the caller's headers decide
+            memset(&r, 0, sizeof(r));
+            r.statuscode = -1;
+          }
           /* -%D0 takes the cached type only once the link's own 2xx reply
              confirms it, so a redirect's reply never does */
           if (r.statuscode != -1 && cache_update_asks_type(opt) &&
@@ -1136,6 +1165,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
             if (!HTTP_IS_REDIRECT(r.statuscode)) {
               const sniff_src src = {sback, NULL, adr, fil, previous_save};
 
+              resolved_status = r.statuscode;
               ext_chg = resolve_extension(opt, &src, r.cdispo, r.contenttype,
                                           fil, HTS_BUF(ext));
             }
@@ -1157,10 +1187,12 @@ static int url_savename_try(lien_adrfilsave *const afs,
                 !is_redirect) {
               const sniff_src src = {sback, headers, adr, fil, NULL};
 
+              resolved_status = headers->r.statuscode;
               ext_chg = resolve_extension(opt, &src, headers->r.cdispo,
                                           headers->r.contenttype,
                                           headers->url_fil, HTS_BUF(ext));
             } else if (mime_type != NULL) {
+              resolved_status = headers->r.statuscode;
               ext[0] = '\0';
               if (*mime_type) {
                 give_mimext(HTS_BUF(ext), mime_type);
@@ -1418,6 +1450,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                   }
 
                   // no error: change the type?
+                  resolved_status = back[b].r.statuscode;
                   ext_chg = resolve_extension(opt, NULL, back[b].r.cdispo,
                                               back[b].r.contenttype,
                                               back[b].url_fil, HTS_BUF(ext));
@@ -1461,6 +1494,12 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
   // - - - DEBUT NOMMAGE - - -
 
+  // --clean-urls: a page becomes a folder holding index.html
+  if (clean_urls_folds(opt, adr_complete, fil_complete, fil, ext_chg, ext,
+                       resolved_status)) {
+    (void) !hts_buf_try_cat(HTS_BUF(fil), "/");
+    ext_chg = 0;
+  }
   // a directory URL gets a default file name
   if (hts_lastchar(fil) == '/') {
     if (!hts_starts_with_ci(adr_complete, "ftp://")) {
@@ -2178,7 +2217,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
   // rename on collision: the ADR_PATH lookup at the top of url_savename()
   // returned any link this URL already is, so the name's holder is another URL
-  if (opt->liens != NULL &&
+  if (!page_name && opt->liens != NULL &&
       hash_read(hash, afs->save, NULL, HASH_STRUCT_FILENAME) >= 0) {
     /* the naming mode, which decides each name the walk tries */
     const char kind = (char) ('0' + opt->savename_83);
@@ -2202,6 +2241,10 @@ static int url_savename_try(lien_adrfilsave *const afs,
                                        &regular);
       }
     }
+    if (opt->clean_urls && !IS_DELAYED_EXT(afs->save))
+      hts_log_print(opt, LOG_WARNING,
+                    "%s%s saved as %s, which does not answer at its URL",
+                    adr_nologin(opt, adr_complete), fil_complete, afs->save);
   }
 
   return 0;
@@ -2220,12 +2263,29 @@ int url_savename(lien_adrfilsave *const afs, lien_adrfil *const former,
   if (former != NULL)
     kept = *former;
   while ((r = url_savename_try(afs, former, referer_adr, referer_fil, opt,
-                               sback, cache, hash, ptr, numero_passe,
-                               headers)) == URL_SAVENAME_REPROBE) {
+                               sback, cache, hash, ptr, numero_passe, headers,
+                               HTS_FALSE)) == URL_SAVENAME_REPROBE) {
     if (former != NULL) /* the redirect seen before the pause may not recur */
       *former = kept;
   }
   return r;
+}
+
+/* See htsname.h. */
+hts_boolean url_savename_page(lien_adrfilsave *const afs, httrackp *opt,
+                              hash_struct *hash) {
+  lien_back *page = calloct(1, sizeof(*page));
+  int r;
+
+  if (page == NULL)
+    return HTS_FALSE;
+  page->status = STATUS_FREE;
+  page->r.statuscode = HTTP_OK;
+  strcpybuff(page->r.contenttype, "text/html");
+  r = url_savename_try(afs, NULL, "", "", opt, NULL, NULL, hash, -1, 0, page,
+                       HTS_TRUE);
+  freet(page);
+  return r == 0 && !IS_DELAYED_EXT(afs->save);
 }
 
 /* Build the md5-based name into b. */

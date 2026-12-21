@@ -3387,6 +3387,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                 opt->stats_patterns = glued_onoff(&com);
                 break;
 
+              case 'U': // --clean-urls
+                opt->clean_urls = HTS_TRUE;
+                break;
+
               case 'X': // --exit-outcome: a non-zero status per outcome
                 opt->exit_outcome = glued_onoff(&com);
                 break;
