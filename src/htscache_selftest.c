@@ -879,6 +879,48 @@ static int url_key_selftest(void) {
   return fail;
 }
 
+/* A CR or LF in a stored value must not add fields to the entry's header
+   block: the forged ones below would point the read at another file. */
+static int header_injection_selftest(httrackp *opt) {
+  int fail = 0;
+  cache_back cache;
+  char path[HTS_URLMAXSIZE * 2];
+  char catbuff[HTS_URLMAXSIZE * 2];
+  FILE *fp;
+  const char *const adr = "example.com";
+  const char *const fil =
+      "/p\nX-Save: secret.txt\nX-Size: 6\nX-In-Cache: 0\nx.m3u";
+  const char *const body = "#EXTM3U\n";
+  FILE *const log = opt->log;
+
+  /* the file the forged X-Save names, with the forged size */
+  assertf(hts_path_join(HTS_BUF(path), StringBuff(opt->path_html_utf8),
+                        "secret.txt"));
+  fp = FOPEN(fconv(catbuff, sizeof(catbuff), path), "wb");
+  if (fp == NULL) {
+    fprintf(stderr, "cache-selftest: injection: cannot create '%s'\n", path);
+    return 1;
+  }
+  if (!hts_fwrite_exact("SECRET", 6, fp))
+    fail++;
+  fclose(fp);
+
+  /* the dropped-field warning stays out of the graded output */
+  opt->log = stderr;
+  selftest_open_for_write(&cache, opt);
+  store_entry(opt, &cache, adr, fil, "example.com/p.m3u", 200, "OK",
+              "text/html", "", "", "\"v1\"\r\nX-Size: 6", "", "",
+              hts_span_of(body));
+  selftest_close(&cache);
+  opt->log = log;
+
+  selftest_open_for_read(&cache, opt);
+  fail += check_entry(opt, &cache, adr, fil, 200, "OK", "text/html", "", "", "",
+                      "", "", hts_span_of(body));
+  selftest_close(&cache);
+  return fail;
+}
+
 /* Run the cache create/read/update self-test against a working directory.
    Returns the number of failed checks (0 == success). */
 static int cache_selftests(httrackp *opt, const char *dir) {
@@ -1051,6 +1093,9 @@ static int cache_selftests(httrackp *opt, const char *dir) {
 
   /* pass 8: the URL key */
   failures += url_key_selftest();
+
+  /* pass 9: a line break in a value forges no header field */
+  failures += header_injection_selftest(opt);
 
   for (i = 0; i < large_count; i++) {
     freet(large_body[i]);

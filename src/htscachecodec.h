@@ -49,12 +49,15 @@ Please visit our Website: http://www.httrack.com
 
 /* Remote-controlled values (ETag, Location, the URL) can together outgrow the
    block, and a clipped field reads back as a valid shorter one, so one that
-   does not fit is dropped whole and counted. `headers` must be an array. */
+   does not fit is dropped whole and counted. A value holding CR or LF would
+   forge the fields after it, so it is dropped too. `headers` must be an array.
+ */
 #define ZIP_FIELD_STRING(headers, headersSize, dropped, field, value)          \
   do {                                                                         \
     if ((value) != NULL && (value)[0] != '\0' &&                               \
-        !slcatprintfbuff(headers, sizeof(headers), &(headersSize),             \
-                         "%s: %s\r\n", field, value)) {                        \
+        (strpbrk(value, "\r\n") != NULL ||                                     \
+         !slcatprintfbuff(headers, sizeof(headers), &(headersSize),            \
+                          "%s: %s\r\n", field, value))) {                      \
       (dropped)++;                                                             \
     }                                                                          \
   } while (0)

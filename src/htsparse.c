@@ -1194,6 +1194,25 @@ void maxlinks_give_up(httrackp *opt, volatile int *exit_xh) {
   hts_store_release_int(exit_xh, -1);
 }
 
+/* Percent-encode the control bytes of a link in place, as a browser does
+   (#982). A byte grows to three, so a link that outgrows the buffer is dropped
+   (*stre->error_ set, HTS_FALSE returned) rather than clipped. */
+static hts_boolean escape_link_controls(httrackp *opt,
+                                        htsmoduleStructExtended *stre,
+                                        hts_buf link) {
+  char BIGSTK tempo[HTS_URLMAXSIZE * 2];
+
+  if (escape_control_url(link.p, HTS_BUF(tempo)) <
+      sizeof(tempo) - HTS_LINK_TAIL_ROOM) {
+    hts_buf_cpy(link, tempo);
+    return HTS_TRUE;
+  }
+  *stre->error_ = 1;
+  hts_log_print(opt, LOG_DEBUG, "link rejected (control bytes do not fit) %s",
+                url_nologin(opt, link.p));
+  return HTS_FALSE;
+}
+
 /* Decode the escapes and entities of a link, convert its path to UTF-8 and
    re-escape its query. Sets *stre->error_ and returns HTS_TRUE when the link
    no longer fits. */
@@ -1226,23 +1245,8 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
               unescape_http_unharm(catbuff.p, catbuff.size, lien,
                                    1 | 2)); /* note: '%' is still escaped */
 
-  // Percent-encode the control bytes as a browser does (#982);
-  // a byte grows to three, so a link that outgrows the buffer
-  // is dropped rather than clipped to a URL nobody wrote.
-  {
-    char BIGSTK tempo[HTS_URLMAXSIZE * 2];
-
-    if (escape_control_url(lien, HTS_BUF(tempo)) <
-        sizeof(tempo) - HTS_LINK_TAIL_ROOM) {
-      hts_buf_cpy(link, tempo);
-    } else {
-      *stre->error_ = 1;
-      too_long = HTS_TRUE;
-      hts_log_print(opt, LOG_DEBUG,
-                    "link rejected (control bytes do not fit) %s",
-                    url_nologin(opt, lien));
-    }
-  }
+  if (!escape_link_controls(opt, stre, link))
+    too_long = HTS_TRUE;
 
   // charset conversion for the URI filename (not the query
   // string), unless the bytes already are valid UTF-8:
@@ -1302,6 +1306,11 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
     hts_log_print(opt, LOG_WARNING, "could not URL-decode string '%s'",
                   url_nologin(opt, lien));
   }
+
+  // an entity or the charset conversion can yield a raw CR or LF, which would
+  // split every line-based record of the URL (cache headers, logs, WARC)
+  if (!escape_link_controls(opt, stre, link))
+    too_long = HTS_TRUE;
 
   // we need to encode query string non-ascii chars,
   // leaving the encoding as-is (unlike the file part)

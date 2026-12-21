@@ -349,7 +349,8 @@ static void cache_add_ex(httrackp *opt, cache_back *cache, const htsblk *r,
                    url_fil); // Original URI filename
   if (headersDropped != 0) {
     hts_log_print(opt, LOG_WARNING,
-                  "cached headers too large, %d field(s) dropped: %s%s",
+                  "cached headers too large or holding a line break, %d "
+                  "field(s) dropped: %s%s",
                   headersDropped, adr_nologin(opt, url_adr), url_fil);
   }
 
