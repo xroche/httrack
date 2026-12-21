@@ -1056,7 +1056,7 @@ typedef struct index_walk_new {
   hts_boolean firstSeen;
 } index_walk_new;
 
-static void index_entry_new(void *arg, const char *name, long pos) {
+static void index_entry_new(void *arg, const char *name, intptr_t pos) {
   index_walk_new *const walk = (index_walk_new *) arg;
 
   coucal_add(walk->index->hash, name, pos);
@@ -1174,14 +1174,7 @@ static PT_Element PT_ReadCache__New(PT_Index index_, const char *url,
   hash_pos_return = coucal_read(index->hash, url, &hash_pos);
 
   if (hash_pos_return) {
-    uLong posInZip;
-
-    if (hash_pos > 0) {
-      posInZip = (uLong) hash_pos;
-    } else {
-      posInZip = (uLong) - hash_pos;
-    }
-    if (unzSetOffset(index->zFile, posInZip) == Z_OK) {
+    if (hts_cache_seek_entry(index->zFile, hash_pos, url)) {
       /* Read header (Max 8KiB) */
       if (unzOpenCurrentFile(index->zFile) == Z_OK) {
         char headerBuff[8192 + 2];
