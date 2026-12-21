@@ -70,7 +70,7 @@ has_text on c1/a/index.html "<h1>c1 folder</h1>"
 has_text on c2/a/index.html "<h1>c2 page</h1>"
 # c2b: /a was saved first, so /a/ holds the collision name and a moved page
 has_text on c2b/a/index.html "<h1>c2b page</h1>"
-has_text on c2b/a/index-2.html 'URL=index.html'
+has_text on c2b/a/index-2.html 'URL=./"'
 # c3: two 200 pages on one name are both saved
 has_text on c3/a/index.html "<h1>c3 noslash</h1>"
 has_text on c3/a/index-2.html "<h1>c3 slash</h1>"
@@ -93,7 +93,7 @@ test "$(log_count on 'unexpected duplicate')" -eq 0 ||
     fail_dump "on: duplicate entry" "$tmpdir/on/hts-log.txt"
 # c8: the chain /a -> /a/ -> /b reaches /b
 has_text on c8/b/index.html "<h1>c8 b</h1>"
-has_text on c8/a/index.html 'URL=../b/index.html'
+has_text on c8/a/index.html 'URL=../b/"'
 # c9, c9b: a letter-case replay is no same-file hop, so neither stops
 has_text on c9/a/index.html "<h1>c9 folder</h1>"
 test "$(command grep -lF '<h1>c9b page</h1>' -r "$(mirror on c9b)" | wc -l)" -eq 1 ||

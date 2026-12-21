@@ -253,6 +253,129 @@ static void cleanEndingSpaceOrDot(char *s) {
   }
 }
 
+/* Does --clean-urls keep ':', '~' and a final '.' in names? Not on Windows,
+   which forbids them. */
+static hts_boolean clean_urls_keeps_chars(const httrackp *opt) {
+#ifdef _WIN32
+  (void) opt;
+  return HTS_FALSE;
+#else
+  return opt->clean_urls;
+#endif
+}
+
+/* Strip each component's ending spaces, and its ending dots only when it
+   holds nothing else, so "D.C." keeps its name and ".." still goes. */
+static void cleanEndingSpace(char *s) {
+  char *const end = s + strlen(s);
+  char *seg = s, *out = s;
+
+  while (seg <= end) {
+    char *const stop = seg + strcspn(seg, "/");
+    char *last = stop;
+
+    while (last > seg && last[-1] == ' ')
+      last--;
+    if (strippedToComponentEnd(seg) || seg == last)
+      last = seg;
+    memmove(out, seg, (size_t) (last - seg));
+    out += last - seg;
+    if (*stop == '\0')
+      break;
+    *out++ = '/';
+    seg = stop + 1;
+  }
+  *out = '\0';
+}
+
+/* Strip the ending dots or spaces of each component that Windows forbids. */
+static void clean_ending(const httrackp *opt, char *s) {
+  if (clean_urls_keeps_chars(opt))
+    cleanEndingSpace(s);
+  else
+    cleanEndingSpaceOrDot(s);
+}
+
+/* httrack's own temporary folder, which no URL may land in (#774) */
+#define HTS_TMPDIR_NAME "~hts-tmp"
+
+/* Rename a component named like httrack's temporary folder, whose '~' the
+   --clean-urls cleanup kept. */
+static void escapeTmpDir(char *s) {
+  char *c = s;
+  const size_t len = sizeof(HTS_TMPDIR_NAME) - 1;
+
+  for (;;) {
+    if (hts_starts_with_ci(c, HTS_TMPDIR_NAME) &&
+        (c[len] == '/' || c[len] == '\0'))
+      c[0] = '_';
+    c = strchr(c, '/');
+    if (c == NULL)
+      break;
+    c++;
+  }
+}
+
+/* The host as --clean-urls saves it: its folder keeps today's name, since it
+   is the folder people deploy rather than a part of the URL path. */
+static const char *clean_urls_host(const httrackp *opt, hts_buf buf,
+                                   const char *host) {
+  char *c;
+
+  if (!clean_urls_keeps_chars(opt) || !hts_buf_try_cpy(buf, host))
+    return host;
+  for (c = buf.p; *c != '\0'; c++) {
+    if (*c == ':' || *c == '~')
+      *c = '_';
+  }
+  cleanEndingSpaceOrDot(buf.p);
+  return buf.p;
+}
+
+/* bit of opt->state.debug_state: the Windows-copy warning was logged */
+#define CLEAN_URLS_COLON_WARNED 2u
+
+/* Does name end with the component path, on a component boundary? */
+static hts_boolean ends_with_path(const char *name, const char *path) {
+  const size_t nl = strlen(name), pl = strlen(path);
+
+  return nl >= pl && strcmp(name + nl - pl, path) == 0 &&
+         (nl == pl || name[nl - pl - 1] == '/');
+}
+
+/* --clean-urls: warn about a page whose saved path differs from its URL path
+   url_path, which a web server serving the mirror then cannot answer. */
+static void clean_urls_check_page(httrackp *opt, const char *adr,
+                                  const char *fil_complete,
+                                  const char *url_path, const char *save) {
+  const char *rel = save;
+  const char *path = url_path;
+  char BIGSTK folder[HTS_URLMAXSIZE * 2];
+
+  if (strncmp(rel, StringBuff(opt->path_html_utf8),
+              StringLength(opt->path_html_utf8)) == 0)
+    rel += StringLength(opt->path_html_utf8);
+  while (*path == '/')
+    path++;
+  /* the page itself, or the folder index a server answers it with; whatever
+     folder precedes it is the one to deploy */
+  strcpybuff(folder, path);
+  if (folder[0] != '\0' && hts_lastchar(folder) != '/')
+    (void) !hts_buf_try_cat(HTS_BUF(folder), "/");
+  (void) !hts_buf_try_cat(HTS_BUF(folder), DEFAULT_HTML);
+  if (!ends_with_path(rel, folder) && !ends_with_path(rel, path))
+    hts_log_print(opt, LOG_WARNING,
+                  "%s%s saved as %s, which does not answer at its URL",
+                  adr_nologin(opt, adr), fil_complete, save);
+  if (strchr(rel, ':') != NULL &&
+      (opt->state.debug_state & CLEAN_URLS_COLON_WARNED) == 0) {
+    opt->state.debug_state |= CLEAN_URLS_COLON_WARNED;
+    hts_log_print(opt, LOG_WARNING,
+                  "%s holds a ':', so this mirror cannot be copied to Windows",
+                  save);
+  }
+}
+
 /* Wire Content-Type vs URL extension. A patchable wire type beats a generic
    ext, HTS_UNKNOWN_MIME keeps a specific non-HTML ext (#267), and a declared
    disagreement is CONTESTED and sniffed below. */
@@ -925,8 +1048,8 @@ static hts_boolean clean_urls_folds(const httrackp *opt, const char *adr,
 
 /* Is the name free, or held by link ptr as the source of the redirect
    chain being named? --clean-urls then gives the chain one name. */
-static hts_boolean savename_free_for_chain(const httrackp *opt, int holder, int ptr,
-                                           const lien_adrfil *former) {
+static hts_boolean savename_free_for_chain(const httrackp *opt, int holder,
+                                           int ptr, const lien_adrfil *former) {
   if (holder < 0)
     return HTS_TRUE;
   return opt->clean_urls && former != NULL && holder == ptr &&
@@ -970,7 +1093,10 @@ static int url_savename_try(lien_adrfilsave *const afs,
       strip_rules != NULL ? hts_query_strip_keys(strip_rules, adr, fil_complete,
                                                  HTS_BUF(stripkeys))
                           : NULL;
-  const char *const print_adr = adr_jump_protocol(adr);
+  char BIGSTK host_buf[HTS_URLMAXSIZE * 2];
+  const char *const print_adr =
+      clean_urls_host(opt, HTS_BUF(host_buf), adr_jump_protocol(adr));
+  char BIGSTK url_path[HTS_URLMAXSIZE * 2]; /* decoded, for --clean-urls */
   const char *start_pos = NULL, *nom_pos = NULL, *dot_pos = NULL;     // Position nom et point
 
   // pour changement d'extension ou de nom (content-disposition)
@@ -1104,6 +1230,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
     hts_log_print(opt, LOG_WARNING,
       "could not URL-decode string '%s'", fil);
   }
+  strcpybuff(url_path, fil);
 
   /* replace shtml to html.. */
   /* HARD delays every type, except one the user pinned with --assume: honor it
@@ -1147,7 +1274,14 @@ static int url_savename_try(lien_adrfilsave *const afs,
           htsblk r;
 
           previous_save[0] = '\0';
-          if (!page_name)
+          /* --clean-urls names a page apart from a file, so a type that
+             changed since the cache was written must rename it: a reply,
+             or a probe for one, decides rather than the cache */
+          const hts_boolean replied = headers != NULL &&
+                                      HTTP_IS_OK(headers->r.statuscode) &&
+                                      strnotempty(headers->r.contenttype);
+
+          if (!page_name && !(opt->clean_urls && (headers == NULL || replied)))
             r = cache_read_including_broken(opt, cache, adr, fil,
                                             HTS_BUF(previous_save),
                                             hts_buf_none()); // test only
@@ -1917,20 +2051,21 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
   /* Cleanup reserved or forbidden characters. */
   {
+    const hts_boolean keep = clean_urls_keeps_chars(opt);
     size_t i;
     for(i = 0 ; afs->save[i] != '\0' ; i++) {
       unsigned char c = (unsigned char) afs->save[i];
-      if (c < 32       // control
-          || c == 127  // unwise
-          || c == '~'  // unix unwise
-          || c == '\\' // windows separator
-          || c == ':'  // windows forbidden
-          || c == '*'  // windows forbidden
-          || c == '?'  // windows forbidden
-          || c == '\"' // windows forbidden
-          || c == '<'  // windows forbidden
-          || c == '>'  // windows forbidden
-          || c == '|'  // windows forbidden
+      if (c < 32                 // control
+          || c == 127            // unwise
+          || (c == '~' && !keep) // unix unwise
+          || c == '\\'           // windows separator
+          || (c == ':' && !keep) // windows forbidden
+          || c == '*'            // windows forbidden
+          || c == '?'            // windows forbidden
+          || c == '\"'           // windows forbidden
+          || c == '<'            // windows forbidden
+          || c == '>'            // windows forbidden
+          || c == '|'            // windows forbidden
           //|| c == '@' // ?
           || (opt->savename_83 == HTS_SAVENAME_83_ISO9660 // CDROM
               && (c == '-' || c == '=' || c == '+'))) {
@@ -1947,9 +2082,11 @@ static int url_savename_try(lien_adrfilsave *const afs,
   url_savename_escape_reserved(HTS_BUF(afs->save));
 
   /* Strip ending . or ' ' forbidden on windoz */
-  cleanEndingSpaceOrDot(afs->save);
+  clean_ending(opt, afs->save);
   /* Blanking a dots-only component leaves '//' behind. */
   cleanDoubleSlash(afs->save);
+  if (clean_urls_keeps_chars(opt))
+    escapeTmpDir(afs->save);
 
   // conversion 8-3 .. y compris pour les répertoires
   if (opt->savename_83) {
@@ -2183,7 +2320,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
         } else {
           afs->save[utf8_cut(afs->save, budget)] = '\0';
         }
-        cleanEndingSpaceOrDot(afs->save);
+        clean_ending(opt, afs->save);
       }
     }
   }
@@ -2229,10 +2366,9 @@ static int url_savename_try(lien_adrfilsave *const afs,
   // rename on collision: the ADR_PATH lookup at the top of url_savename()
   // returned any link this URL already is, so the name's holder is another URL
   if (!page_name && opt->liens != NULL &&
-      !savename_free_for_chain(opt,
-                               hash_read(hash, afs->save, NULL,
-                                         HASH_STRUCT_FILENAME),
-                               ptr, former)) {
+      !savename_free_for_chain(
+          opt, hash_read(hash, afs->save, NULL, HASH_STRUCT_FILENAME), ptr,
+          former)) {
     /* the naming mode, which decides each name the walk tries */
     const char kind = (char) ('0' + opt->savename_83);
     char BIGSTK first[HTS_URLMAXSIZE * 2];
@@ -2255,10 +2391,15 @@ static int url_savename_try(lien_adrfilsave *const afs,
                                        &regular);
       }
     }
-    if (opt->clean_urls && !IS_DELAYED_EXT(afs->save))
-      hts_log_print(opt, LOG_WARNING,
-                    "%s%s saved as %s, which does not answer at its URL",
-                    adr_nologin(opt, adr_complete), fil_complete, afs->save);
+  }
+  if (opt->clean_urls && !page_name && opt->liens != NULL &&
+      !IS_DELAYED_EXT(afs->save) &&
+      (resolved_status == 0 || HTTP_IS_OK(resolved_status))) {
+    const char *const dot = hts_path_ext_dot(afs->save, "/");
+
+    if (dot != NULL && ishtml_ext(hts_span_of(dot + 1)) == 1)
+      clean_urls_check_page(opt, adr_complete, fil_complete, url_path,
+                            afs->save);
   }
 
   return 0;

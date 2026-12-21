@@ -17,7 +17,7 @@ typedef struct {
   const char *legacy_of;
 } winprofile_key_t;
 
-#define WINPROFILE_KEY_COUNT 134
+#define WINPROFILE_KEY_COUNT 135
 
 /* clang-format off */
 static const winprofile_key_t winprofile_keys[WINPROFILE_KEY_COUNT] = {
@@ -44,6 +44,7 @@ static const winprofile_key_t winprofile_keys[WINPROFILE_KEY_COUNT] = {
   {"Charset", "", "read_only", "string", "", "", "", "none", "", "absent", ""},
   {"CheckCert", "qt", "setting", "checkbox", "--check-cert", "", "", "agreed", "0", "", ""},
   {"CheckType", "win,web,droid", "setting", "list:0:3", "", "", "", "agreed", "1", "", ""},
+  {"CleanUrls", "", "setting", "checkbox", "--clean-urls", "", "", "agreed", "0", "", ""},
   {"Cookies", "win,web,droid", "setting", "checkbox", "", "--cookies=0", "", "agreed", "1", "", ""},
   {"CookiesFile", "win,web,droid", "setting", "string", "", "", "", "agreed", "", "absent", ""},
   {"CurrentAction", "win,web,droid", "project", "list:0:7", "", "", "", "agreed", "0", "", ""},

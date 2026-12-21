@@ -5644,7 +5644,8 @@ static void back_wait_cache_hit(httrackp *opt, cache_back *cache,
 
     /* hts_wait_delayed() finalizes a -%D0 placeholder under its real name */
     if (statuscode_is_http(back[i].r.statuscode) &&
-        !hts_placeholder_awaits_type(opt, back[i].url_sav)) {
+        !hts_placeholder_awaits_type(opt, back[i].url_sav) &&
+        !(opt->clean_urls && IS_DELAYED_EXT(back[i].url_sav))) {
       hts_log_print(opt, LOG_TRACE, "finalizing after cache load");
       back_finalize(opt, cache, sback, i);
     }

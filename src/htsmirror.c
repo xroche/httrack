@@ -205,10 +205,10 @@ static samefile_target samefile_resolve(htsmoduleStruct *str,
   afs.af = *moved;
   strcpybuff(former.adr, heap_adr(opt, ptr));
   strcpybuff(former.fil, heap_fil(opt, ptr));
-  named = url_savename(&afs, &former, heap_adr(opt, ptr), heap_fil(opt, ptr),
-                       opt, (struct_back *) str->sback,
-                       (cache_back *) str->cache, stre->hash_, ptr,
-                       str->numero_passe, NULL);
+  named =
+      url_savename(&afs, &former, heap_adr(opt, ptr), heap_fil(opt, ptr), opt,
+                   (struct_back *) str->sback, (cache_back *) str->cache,
+                   stre->hash_, ptr, str->numero_passe, NULL);
   if (named != -1 && IS_DELAYED_EXT(afs.save))
     named = hts_wait_delayed(str, &afs, heap_adr(opt, ptr), heap_fil(opt, ptr),
                              &former, &forbidden, NULL, hops);
@@ -222,8 +222,8 @@ static samefile_target samefile_resolve(htsmoduleStruct *str,
   if (hash_read(stre->hash_, afs.save, NULL, HASH_STRUCT_FILENAME) < 0 &&
       hts_record_link(opt, afs.af.adr, afs.af.fil, afs.save, "", "", NULL)) {
     heap_top(opt)->depth = heap_at(opt, ptr)->depth;
-    heap_top(opt)->pass2 = hts_max_int(heap_at(opt, ptr)->pass2,
-                                       str->numero_passe);
+    heap_top(opt)->pass2 =
+        hts_max_int(heap_at(opt, ptr)->pass2, str->numero_passe);
     heap_top(opt)->retry = opt->retry;
     heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
     heap_top(opt)->premier = heap_at(opt, ptr)->premier;
@@ -1487,7 +1487,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
       }
 
       /* We can lookup directly in the cache to speedup this mess */
-      if (opt->delayed_cached) {
+      if (opt->delayed_cached && !opt->clean_urls) {
         lien_back back;
 
         memset(&back, 0, sizeof(back));

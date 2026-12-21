@@ -343,6 +343,7 @@ ci_suite_heartbeat() {
 # control-private-address runs on Linux only.
 # local-long-link-log saves pages 341 directories down, past MAX_PATH.
 # proxy-url-long-query needs a 788-byte save name, which MAX_PATH cuts.
+# clean-urls-crawl expects ':' and '~' kept in names, which Windows forbids.
 expected_skips_msys="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test
@@ -423,7 +424,8 @@ expected_skips_msys="01_engine-usercommand.test
 2835_local-control-private-address.test
 2861_local-coded-reply-mode.test
 2864_local-long-link-log.test
-2908_local-proxy-url-long-query.test"
+2908_local-proxy-url-long-query.test
+2787_local-clean-urls-crawl.test"
 
 # This list comes from windows-build run 33927128153 and is written out, so a
 # name leaving the msys list must be a visible edit here too.
@@ -466,6 +468,7 @@ expected_skips_msys="01_engine-usercommand.test
 # control-private-address runs on Linux only.
 # local-long-link-log saves pages 341 directories down, past MAX_PATH.
 # proxy-url-long-query needs a 788-byte save name, which MAX_PATH cuts.
+# clean-urls-crawl expects ':' and '~' kept in names, which Windows forbids.
 expected_skips_wsl2="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test
@@ -547,7 +550,8 @@ expected_skips_wsl2="01_engine-usercommand.test
 2835_local-control-private-address.test
 2861_local-coded-reply-mode.test
 2864_local-long-link-log.test
-2908_local-proxy-url-long-query.test"
+2908_local-proxy-url-long-query.test
+2787_local-clean-urls-crawl.test"
 
 # Sets ci_skip_list to the pinned skip set for backend $1, failing loudly if
 # there is none: an unknown backend must never fall back to an empty list,

@@ -2,8 +2,76 @@
 #
 
 set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
 
 # --clean-urls (#2784): a redirect stays on one file when the two saved names
 # match, with today's URL comparison when the option is off.
 out=$(httrack -O /dev/null -#test=redirect-samefile clean=1)
 grep -q "redirect-samefile clean self-test OK" <<<"$out"
+
+# The layout rule: each name with the option off, then on.
+HTTRACK_PATH=$(httrack_path)
+scratch=$(mktemp -d)
+cleanup_push rm -rf "$scratch"
+cd "$scratch"
+
+both() { # both FIL CTYPE OFF ON [key=value...]
+    local fil=$1 ctype=$2 off=$3 on=$4
+    shift 4
+    selftest_queue_tail "/$off" savename "$fil" "$ctype" clean=0 "$@"
+    selftest_queue_tail "/$on" savename "$fil" "$ctype" clean=1 "$@"
+}
+
+host=www.example.com
+both / text/html $host/index.html $host/index.html
+both /blog/ text/html $host/blog/index.html $host/blog/index.html
+both /about text/html $host/about.html $host/about/index.html
+both /node/12 text/html $host/node/12.html $host/node/12/index.html
+both /wiki/Node.js text/html $host/wiki/Node.html $host/wiki/Node.js/index.html
+both /old/page.html text/html $host/old/page.html $host/old/page.html
+both /about.php text/html $host/about.html $host/about.html
+both '/forum?page=2' text/html $host/forum4658.html $host/forum4658.html
+both /logo.png image/png $host/logo.png $host/logo.png
+both /feed application/rss+xml $host/feed $host/feed
+# a page extension, in any case, keeps the name
+both /a.htm text/html $host/a.htm $host/a.htm
+both /A.HTML text/html $host/A.HTML $host/A.HTML
+both /x.shtml text/html $host/x.shtml $host/x.shtml
+both /x.PHP text/html $host/x.html $host/x.html
+# queries: two on one path, one on two paths
+both '/a?x=1' text/html $host/aa255.html $host/aa255.html
+both '/a?x=2' text/html $host/a5661.html $host/a5661.html
+both '/b?x=1' text/html $host/ba255.html $host/ba255.html
+# a -N pattern sees the page as a folder URL
+both /a/about text/html a/about.html a/about/index.html 'userdef=%p/%n%q.%t'
+# the delayed placeholder of a redirect, and an error page
+both /about text/html $host/about.0.delayed $host/about.0.delayed statuscode=301
+both /about text/html $host/about.html $host/about.html statuscode=404
+# the host folder keeps today's name
+both /about text/html ${host}_8080/about.html ${host}_8080/about/index.html \
+    adr=$host:8080
+# a case collision takes the next name
+both /about text/html $host/about-2.html $host/about/index-2.html first=/About
+
+# Characters: ':', '~' and a final '.' stay, except on Windows; httrack's own
+# temporary folder and the reserved names never do
+if target_is_windows; then
+    talk=Talk_Foo jdoe=_jdoe dc=D.C v1=v1
+else
+    talk=Talk:Foo jdoe=~jdoe dc=D.C. v1=v1.
+fi
+both /wiki/Talk:Foo text/html $host/wiki/Talk_Foo.html \
+    $host/wiki/$talk/index.html
+both '/wiki/Talk%3AFoo' text/html $host/wiki/Talk_Foo.html \
+    $host/wiki/$talk/index.html
+both /~jdoe/ text/html $host/_jdoe/index.html $host/$jdoe/index.html
+both /wiki/D.C. text/html $host/wiki/D.C.html $host/wiki/$dc/index.html
+both /v1./x.png image/png $host/v1/x.png $host/$v1/x.png
+both /~hts-tmp/x.png image/png $host/_hts-tmp/x.png $host/_hts-tmp/x.png
+both /~HTS-TMP/ text/html $host/_HTS-TMP/index.html $host/_HTS-TMP/index.html
+both /.../x.png image/png $host/x.png $host/x.png
+both /aux text/html $host/aux_.html $host/aux_/index.html
+both '/a*b' text/html $host/a_b.html $host/a_b/index.html
+
+selftest_run_queued

@@ -1710,10 +1710,65 @@ static hts_boolean control_file_usable(httrackp *opt) {
                                 hts_control_file_check(opt, HTS_FALSE, NULL));
 }
 
+/* Name in buf the option --clean-urls cannot work with, and return why, or
+   return NULL when there is none. */
+static const char *clean_urls_conflict(const httrackp *opt, hts_buf buf) {
+  if (opt->savename_type > 0 && opt->savename_type % 100 != 0) {
+    hts_buf_printf_clip(buf, "-N%d", opt->savename_type);
+    return "its structure drops the URL path";
+  }
+  if (opt->single_file || opt->mimehtml) {
+    (void) !hts_buf_try_cpy(buf, opt->single_file ? "-%Z" : "-%M");
+    return "it makes a mirror that works without a web server";
+  }
+  if (opt->savename_83 == HTS_SAVENAME_83_DOS ||
+      opt->savename_83 == HTS_SAVENAME_83_ISO9660) {
+    (void) !hts_buf_try_cpy(
+        buf, opt->savename_83 == HTS_SAVENAME_83_DOS ? "-L0" : "-L2");
+    return "its short names cannot keep a URL's folder names";
+  }
+  if (opt->savename_delayed == HTS_SAVENAME_DELAYED_NONE) {
+    (void) !hts_buf_try_cpy(buf, "-%N0");
+    return "a page's type would then be guessed from its URL";
+  }
+  return NULL;
+}
+
+/* Does the stored hts-cache/doit.log hold --clean-urls? HTS_DEFAULT when
+   there is none to read. */
+static hts_tristate stored_clean_urls(httrackp *opt) {
+  FILE *const fp = FOPEN(hts_logpath(opt, "hts-cache/doit.log"), "rb");
+  String line = STRING_EMPTY;
+  hts_tristate found = HTS_DEFAULT;
+  char **tokens;
+  int ntokens = 0, i;
+
+  if (fp == NULL)
+    return HTS_DEFAULT;
+  (void) !hts_readline_alloc(fp, &line, HTS_READLINE_ALLOC_MAX,
+                             HTS_LINE_DROP_FF);
+  fclose(fp);
+  tokens = hts_split_args(StringBuffRW(line), &ntokens,
+                          HTS_SPLIT_STRIP_QUOTES | HTS_SPLIT_DROP_EMPTY);
+  if (tokens != NULL) {
+    found = HTS_FALSE;
+    for (i = 0; i < ntokens; i++) {
+      if (strcmp(tokens[i], "-@U") == 0 ||
+          strcmp(tokens[i], "--clean-urls") == 0)
+        found = HTS_TRUE;
+    }
+  }
+  freet(tokens);
+  StringFree(line);
+  return found;
+}
+
 /* The caller frees x_cmd and *url, the start URLs, on every return. */
 static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                         char **url) {
   int argv_url = -1;          // 0: use the cache and doit.log
+  /* the stored doit.log's --clean-urls differs from this run's */
+  hts_boolean clean_urls_switched = HTS_FALSE;
   char *argv_firsturl = NULL; // names the project by default
   size_t url_sz = 65535;
 
@@ -3839,6 +3894,23 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     cmdl_panic(opt, "Not enough memory");
     return -1;
   }
+  if (opt->clean_urls) {
+    char other[16];
+    const char *const why = clean_urls_conflict(opt, HTS_BUF(other));
+
+    if (why != NULL) {
+      hts_buf_printf_clip(HTS_BUF(opt->state._hts_errmsg),
+                          "--clean-urls cannot be used with %s: %s", other,
+                          why);
+      return -1;
+    }
+  }
+  {
+    const hts_tristate stored = stored_clean_urls(opt);
+
+    clean_urls_switched =
+        stored != HTS_DEFAULT && (stored == HTS_TRUE) != opt->clean_urls;
+  }
 
   if (hts_running_as_root()) {
     printf("WARNING! You are running this program as root!\n");
@@ -4076,6 +4148,18 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
         fprintf(opt->log, HTS_LOG_SECURITY_WARNING);
         fprintf(opt->log, LF);
       }
+      if (clean_urls_switched) {
+        const char *const now = opt->clean_urls ? "on" : "off";
+
+        hts_log_print(opt, LOG_WARNING,
+                      "--clean-urls is %s since the last run, so every page "
+                      "is renamed and the purge deletes the old names",
+                      now);
+      }
+      if (opt->clean_urls && opt->urlmode == HTS_URLMODE_KEEP_ORIGINAL)
+        hts_log_print(opt, LOG_WARNING,
+                      "--clean-urls with -K4 or -%%p keeps the original links, "
+                      "so only the page layout changes");
 
       if (httrack_logmode) {
         printf("Mirror launched on %s by HTTrack Website Copier/"
