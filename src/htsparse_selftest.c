@@ -1212,6 +1212,109 @@ static int st_jsscan(httrackp *opt, int argc, char **argv) {
       opt, (argc > 0 && strcmp(argv[0], "dump") == 0) ? HTS_TRUE : HTS_FALSE);
 }
 
+/* The script automaton, byte by byte: a quote inside a regex or a template
+   literal opens no string, and a '/' a division may stand on stays one. Each
+   case ends with x="y" so a lost string parity shows. Classes are those of
+   hts_script_states_selftest(), '.' for any. */
+static int st_jsstates(httrackp *opt, int argc, char **argv) {
+  enum { SCRIPT_JS, SCRIPT_STYLE, SCRIPT_CSS_FILE };
+
+  static const struct {
+    int mode;
+    const char *in;
+    const char *want;
+  } cases[] = {
+      {SCRIPT_JS, "f(/\"/);x=\"y\"", "ccrrcccccqqc"},
+      {SCRIPT_JS, "/a\"/;x=\"y\"", "rrrccccqqc"},
+      {SCRIPT_JS, "s.replace(/[&<>\"]/g,f);x=\"y\"",
+       "ccccccccccrrrrrrrccccccccqqc"},
+      {SCRIPT_JS, "a = b / c;x=\"y\"", "cccccc/cccccqqc"},
+      {SCRIPT_JS, "a[i] / 2;x=\"y\"", "ccccc/cccccqqc"},
+      {SCRIPT_JS, "f(x) / 2;x=\"y\"", "ccccc/cccccqqc"},
+      {SCRIPT_JS, "i++ / 2;x=\"y\"", "cccc/cccccqqc"},
+      {SCRIPT_JS, "x.return / 2;x=\"y\"", "ccccccccc/cccccqqc"},
+      {SCRIPT_JS, "myreturn / 2;x=\"y\"", "ccccccccc/cccccqqc"},
+      {SCRIPT_JS, "w/h/2;x=\"y\"", "c/c/ccccqqc"},
+      {SCRIPT_JS, "if(a)/\\s/.test(b);x=\"y\"", "ccccc/cc/cccccccccccqqc"},
+      {SCRIPT_JS, "}/a\"", "c/cq"},
+      {SCRIPT_JS, "x = y\n/a\"", "cccccc/cq"},
+      {SCRIPT_JS, "</a> / <a href=\"x\">", "...../cccccccccqqcc"},
+      {SCRIPT_JS, "{{/if}}\"x\"", "cc/ccccqqc"},
+      {SCRIPT_JS, "return /a\"/;x=\"y\"", "cccccccrrrccccqqc"},
+      {SCRIPT_JS, "typeof /a\"/;x=\"y\"", "cccccccrrrccccqqc"},
+      {SCRIPT_JS, "case /a\"/:x=\"y\"", "cccccrrrccccqqc"},
+      {SCRIPT_JS, "else /a\"/;x=\"y\"", "cccccrrrccccqqc"},
+      {SCRIPT_JS, "v=s=>/a\"/;x=\"y\"", "cccccrrrccccqqc"},
+      {SCRIPT_JS, "v=\"^\"+/a\"/;x=\"y\"", "ccqqccrrrccccqqc"},
+      {SCRIPT_JS, "{ /a\"/ }x=\"y\"", "ccrrrcccccqqc"},
+      {SCRIPT_JS, "v=[/a\"/];x=\"y\"", "cccrrrcccccqqc"},
+      {SCRIPT_JS, "v=!/a\"/;x=\"y\"", "cccrrrccccqqc"},
+      {SCRIPT_JS, "v=a&&/a\"/;x=\"y\"", "cccccrrrccccqqc"},
+      {SCRIPT_JS, "v=a||/a\"/;x=\"y\"", "cccccrrrccccqqc"},
+      {SCRIPT_JS, "v=a?/a\"/:0;x=\"y\"", "ccccrrrccccccqqc"},
+      {SCRIPT_JS, "{a:/a\"/};x=\"y\"", "cccrrrcccccqqc"},
+      {SCRIPT_JS, "f(a,/a\"/);x=\"y\"", "ccccrrrcccccqqc"},
+      {SCRIPT_JS, "go();/a\"/;x=\"y\"", "cccccrrrccccqqc"},
+      {SCRIPT_JS, "v=/[/]\"/;x=\"y\"", "ccrrrrrccccqqc"},
+      {SCRIPT_JS, "v=/\\/\"/;x=\"y\"", "ccrrrrccccqqc"},
+      {SCRIPT_JS, "v=/[\\]/\"]/;x=\"y\"", "ccrrrrrrrccccqqc"},
+      {SCRIPT_JS, "v=/[^`\"]/;x=\"y\"", "ccrrrrrrccccqqc"},
+      {SCRIPT_JS, "v=/a\"\nx=\"y\"", "ccrrrcccqqc"},
+      {SCRIPT_JS, "v=/[a\"\nx=\"y\"", "ccrrrrcccqqc"},
+      {SCRIPT_JS, "v=/``\"/;x=\"y\"", "ccrrrrccccqqc"},
+      {SCRIPT_JS, "v=(/*it's*/1);x=\"y\"", "ccc.mmmmmmccccccqqc"},
+      {SCRIPT_JS, "v=//it's\nx=\"y\"", "cc.mmmmmcccqqc"},
+      {SCRIPT_JS, "`24\" wide`;x=\"y\"", "tttttttttccccqqc"},
+      {SCRIPT_JS, "`a${\"}\"}\"`;x=\"y\"", "tttcqqcttccccqqc"},
+      {SCRIPT_JS, "`a${ {a:1}.a }\"`;x=\"y\"", "tttccccccccccttccccqqc"},
+      {SCRIPT_JS, "`a${`in ${x}\"`}\"`;x=\"y\"", "tttctttttccttcttccccqqc"},
+      {SCRIPT_JS, "`\\${\"`;x=\"y\"", "tttttccccqqc"},
+      {SCRIPT_JS, "`$${\"}\"}`;x=\"y\"", "tttcqqctccccqqc"},
+      {SCRIPT_JS, "`${ /}/.test(s) }\"`;x=\"y\"", "ttccrrccccccccccttccccqqc"},
+      {SCRIPT_JS, "`${a/b}\"`;x=\"y\"", "ttcc/cttccccqqc"},
+      {SCRIPT_JS, "function f(){return `${a}`;}x=\"y\"",
+       "ccccccccccccccccccccttcctcccccqqc"},
+      {SCRIPT_JS, "`${`${`${`${`${`${`${`${`x}`}`}`}`}`}`}`}`;x=\"y\"",
+       "..........................................cccqqc"},
+      {SCRIPT_JS, "`${`${`${`${`${`${`${`${`${`x}`}`}`}`}`}`}`}`}`;x=\"y\"",
+       "....................................................."},
+      {SCRIPT_STYLE, "a { b: `x\"; }", "cccccccccqqqq"},
+      {SCRIPT_STYLE, "a { b: url(/a\"b) }", "ccccccccccc/cqqqqq"},
+      {SCRIPT_CSS_FILE, "a { b: url(/a\"b) }", "ccccccccccc/cqqqqq"},
+      {SCRIPT_CSS_FILE, "a { b: `x\"; }", "cccccccccqqqq"},
+  };
+
+  size_t i;
+  int err = 0;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    char buf[256];
+    const char *got = hts_script_states_selftest(
+        cases[i].in, cases[i].mode != SCRIPT_JS,
+        cases[i].mode == SCRIPT_CSS_FILE, HTS_BUF(buf));
+    size_t k;
+
+    assertf(strlen(cases[i].want) == strlen(cases[i].in));
+    for (k = 0; cases[i].want[k] != '\0'; k++) {
+      if (cases[i].want[k] != '.' && cases[i].want[k] != got[k]) {
+        fprintf(stderr, "jsstates case %d at %d: got %s, wanted %s\n", (int) i,
+                (int) k, got, cases[i].want);
+        err = 1;
+        break;
+      }
+    }
+  }
+  if (err) {
+    printf("jsstates self-test FAILED\n");
+    return 1;
+  }
+  printf("jsstates self-test OK (%d cases)\n", (int) i);
+  return 0;
+}
+
 static int st_jsimport(httrackp *opt, int argc, char **argv) {
   return parse_selftest_jsimport(opt);
 }
@@ -2106,6 +2209,10 @@ const struct selftest_entry selftests_parse[] = {
      "does a script statement hand a URL to .src, .location, .open, url() and "
      "friends? sweeps the shapes against a model",
      st_jsscan},
+    {"jsstates", "",
+     "the script automaton per byte: a quote in a regex or a template literal "
+     "opens no string, and a division stays one",
+     st_jsstates},
     {"jsimport", "",
      "is a quoted string the operand of a dynamic import(), whose base is the "
      "script and not the page?",

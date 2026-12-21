@@ -1,0 +1,91 @@
+#!/bin/bash
+#
+# A quote inside a regex or a template literal opens no string. Otherwise code
+# and strings trade places for the rest of the script: the k, r and t links are
+# missed and the markup the script holds in a string is rewritten. The d links
+# sit behind divisions, and the c links in CSS, where a backtick is no quote.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+out=$(httrack -#test=jsstates) || fail "httrack -#test=jsstates exited non-zero: $out"
+case "$out" in
+"jsstates self-test OK (54 cases)") ;;
+*) fail "expected 'jsstates self-test OK (54 cases)', got: $out" ;;
+esac
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_jsregex.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+root=$tmp/root
+mkdir -p "$root"
+code=(k1 k2 r1 r2 r3 r4 r5 d1 d2 d3 d4 d5 t1 t2 t3 t4 c1 c2 c3 c4)
+for f in "${code[@]}" p; do
+    printf 'GIF89a' >"$root/$f.gif"
+done
+for f in k3 k4 tt1; do
+    echo "$f" >"$root/$f.html"
+done
+
+cat >"$root/index.html" <<'EOF2'
+<html><body>
+<script>
+function esc(s) { return s.replace(/[&<>"]/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+card.innerHTML = '<img src="p.gif" alt="x.src=" title="; y">';
+a.src = "k1.gif";
+</script>
+<script>
+card.innerHTML = `<p>24" wide</p><img src="p.gif" alt="x.src=" title="; y">`;
+b.src = "k2.gif";
+</script>
+<a href="k3.html" onclick="if (/^'/.test(this.title)) go('k4.html')">i</a>
+<script>v = s.split(/[/"]/); z.src = "r1.gif";</script>
+<script>v = s => /["]/.test(s); z.src = "r2.gif";</script>
+<script>function f(s) { return /a"/.test(s); } z.src = "r3.gif";</script>
+<script>v = s ? /a"/ : 0; z.src = "r4.gif";</script>
+<script>v = /``"/; z.src = "r5.gif";</script>
+<script>v = w / h; z.src = "d1.gif"; v = h / w;</script>
+<script>v = i++ / 2; z.src = "d2.gif"; v = 4 / 2;</script>
+<script>v = (w + h) / 2; z.src = "d3.gif"; v = 4 / 2;</script>
+<script>v = o.return / 2; z.src = "d4.gif"; v = 4 / 2;</script>
+<script>if(a)/b/.test(c); z.src = "d5.gif"; v = 4 / 2;</script>
+<script>v = `a${ "}" }b"`; z.src = "t1.gif";</script>
+<script>v = `a${ `in ${x}"` }b"`; z.src = "t2.gif";</script>
+<script>v = `\${"`; z.src = "t3.gif";</script>
+<script>v = `${ /}"/.test(s) }"`; z.src = "t4.gif";</script>
+<script>el.innerHTML = `<a href="tt1.html">x</a>`;</script>
+<style>.a { background: url(/c1.gif) } .b { x: ` } .c { background: url("c2.gif") }</style>
+<p style="background: url(/c3.gif); x: `"><span style="background: url('c4.gif')">s</span></p>
+</body></html>
+EOF2
+
+# an absolute link is the only one the copy spells differently
+sed -e 's|url(/c1.gif)|url(c1.gif)|' -e 's|url(/c3.gif)|url(c3.gif)|' \
+    "$root/index.html" >"$tmp/expect"
+
+local_server_start --root "$root" --log "$tmp/server.log"
+
+# k4 and tt1 sit in strings, where only the default -%P scan looks
+for opt in default -%P0; do
+    out=$tmp/out$opt
+    extra=()
+    test "$opt" = default || extra=("$opt")
+    local_crawl --log "$tmp/crawl$opt.log" "$BASEURL/index.html" -O "$out" \
+        -r2 --robots=0 --quiet -%F '' "${extra[@]}" || true
+    site=$out/127.0.0.1_$SRV_PORT
+    test -f "$site/index.html" || fail_dump "no index.html ($opt)" "$tmp/crawl$opt.log"
+    cmp -s "$tmp/expect" "$site/index.html" || {
+        diff "$tmp/expect" "$site/index.html" | cut -c1-200 >&2 || true
+        fail "index.html differs ($opt)"
+    }
+    for f in "${code[@]}"; do
+        test -f "$site/$f.gif" || fail "$f.gif not loaded ($opt)"
+    done
+    test -f "$site/k3.html" || fail "k3.html not loaded ($opt)"
+    if [ "$opt" = default ]; then
+        for f in k4 tt1; do
+            test -f "$site/$f.html" || fail "$f.html not loaded ($opt)"
+        done
+    fi
+done
