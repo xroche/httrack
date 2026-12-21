@@ -5204,14 +5204,15 @@ class Handler(SimpleHTTPRequestHandler):
     WARC100_INTERIM_BODY = b"<html><body><p>WARC100-INTERIM</p></body></html>\r\n\r\n"
     WARC100_PLAIN_BODY = b"<html><body><p>WARC100-NOINTER</p></body></html>\r\n\r\n"
 
-    def send_bare_body(self, body, interim=False):
+    def send_bare_body(self, body, interim_fields=None):
         """HTTP/0.9-style reply: no status line and no headers, end-of-body is
-        the close. httrack takes its "bogus server" branch on the leading '<'."""
+        the close. httrack takes its "bogus server" branch on the leading '<'.
+        INTERIM_FIELDS, when given, go in a 100 Continue sent first."""
         self.close_connection = True
         try:
-            if interim:
+            if interim_fields is not None:
                 self.wfile.write(
-                    b"HTTP/1.1 100 Continue\r\nX-Interim-Header: yes\r\n\r\n"
+                    b"HTTP/1.1 100 Continue\r\n" + interim_fields + b"\r\n\r\n"
                 )
                 self.wfile.flush()
             self.wfile.write(body)
@@ -5228,7 +5229,9 @@ class Handler(SimpleHTTPRequestHandler):
         )
 
     def route_warc100_interim(self):
-        self.send_bare_body(self.WARC100_INTERIM_BODY, interim=True)
+        self.send_bare_body(
+            self.WARC100_INTERIM_BODY, interim_fields=b"X-Interim-Header: yes"
+        )
 
     def route_warc100_plain(self):
         self.send_bare_body(self.WARC100_PLAIN_BODY)
@@ -5253,6 +5256,7 @@ class Handler(SimpleHTTPRequestHandler):
     # --- framing fields inside an interim 100 ------------------------------
     # Each /interim/ page equals its /interim/plain- twin, sent without the 100.
     INTERIM_BARE = {
+        # a 1-byte chunk size, far below the bytes already held
         "chunked": (b"Transfer-Encoding: chunked", b"<html>\n\n1\r\n" + b"B" * 2000),
         "empty": (b"Content-Length: 0", b"<p>INTERIM-EMPTY " + b"A" * 30 + b"</p>"),
     }
@@ -5269,24 +5273,21 @@ class Handler(SimpleHTTPRequestHandler):
         name = self.path.rsplit("/", 1)[-1][: -len(".html")]
         plain = name.startswith("plain-")
         name = name[len("plain-") :] if plain else name
+        if name != "sized":
+            field, body = self.INTERIM_BARE[name]
+            self.send_bare_body(body, None if plain else field)
+            return
         self.close_connection = True
         try:
-            if name == "sized":
-                if not plain:
-                    self.wfile.write(
-                        b"HTTP/1.1 100 Continue\r\nTransfer-Encoding: chunked\r\n\r\n"
-                    )
-                body = b"<p>INTERIM-SIZED</p>\n"
+            if not plain:
                 self.wfile.write(
-                    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n"
-                    b"Connection: close\r\nContent-Length: %d\r\n\r\n" % len(body)
-                    + body
+                    b"HTTP/1.1 100 Continue\r\nTransfer-Encoding: chunked\r\n\r\n"
                 )
-            else:
-                field, body = self.INTERIM_BARE[name]
-                if not plain:
-                    self.wfile.write(b"HTTP/1.1 100 Continue\r\n" + field + b"\r\n\r\n")
-                self.wfile.write(body)
+            body = b"<p>INTERIM-SIZED</p>\n"
+            self.wfile.write(
+                b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n"
+                b"Connection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body
+            )
             self.wfile.flush()
             self.connection.shutdown(socket.SHUT_WR)
         except OSError:
