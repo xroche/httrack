@@ -1967,6 +1967,12 @@ static int corrupt_expect_victim_fil(httrackp *opt, const char *fil,
             selftest_tag, what, v.msg, wantmsg);
     fail++;
   }
+  /* a rejected read must not hand back a body sized for another file */
+  if (v.adr != NULL) {
+    fprintf(stderr, "%s: %s: victim: rejected read kept a body\n", selftest_tag,
+            what);
+    fail++;
+  }
   c = cache_read_ro(opt, &cache, CORRUPT_ADR, "/canary.html", "", HTS_BUF(lc));
   if (c.statuscode != 200 || c.adr == NULL ||
       c.size != (LLint) strlen(corrupt_body_a) ||
@@ -2238,6 +2244,12 @@ static int cache_corruption_selftest(httrackp *opt, const char *dir) {
   failures += corrupt_expect_victim_fil(opt, "/victim.bin",
                                         "Cache Read Error : Bad Size",
                                         "in-memory X-Size at INT_MAX");
+
+  /* a body file shorter than X-Size, whose message holds an errno */
+  corrupt_build_disk(opt);
+  assertf(corrupt_resize_disk(opt, (LLint) sizeof(corrupt_body_b) - 2) == 0);
+  failures += corrupt_expect_victim_fil(opt, "/victim.bin", NULL,
+                                        "in-memory body file cut short");
 
   /* the negative check must stay global, headers-only included */
   corrupt_build_disk(opt);

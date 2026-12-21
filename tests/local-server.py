@@ -5250,6 +5250,27 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             pass
 
+    # A playlist already on disk, with no cache entry: a plain GET gets a 304.
+    def route_stale_index(self):
+        self.send_html('\t<a href="nm.m3u">a</a>\n')
+
+    def route_stale_notmodified(self):
+        self.close_connection = True
+        m = re.match(r"bytes=(\d+)-$", self.headers.get("Range", ""))
+        if m:  # a 206 typed as a page is refused, and the retry has no Range
+            start = int(m.group(1))
+            self.send_response(206)
+            self.send_header("Content-Type", "text/html")
+            self.send_header(
+                "Content-Range", "bytes %d-%d/%d" % (start, start, start + 1)
+            )
+            self.send_header("Content-Length", "1")
+            self.end_headers()
+            self.wfile.write(b"x")
+        else:
+            self.send_response(304)
+            self.end_headers()
+
     # Raw responses for the header reader, sent whole or one byte per write. A
     # reader that takes bytes past the blank line corrupts the body.
     FRAG_BODY = (
@@ -5453,6 +5474,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/warc100/interim.html": route_warc100_interim,
         "/warc100/plain.html": route_warc100_plain,
         "/warc100/normal.html": route_warc100_normal,
+        "/stale/index.html": route_stale_index,
+        "/stale/nm.m3u": route_stale_notmodified,
         "/cookies/entrance.php": route_entrance,
         "/cookies/second.php": route_second,
         "/cookies/third.php": route_third,

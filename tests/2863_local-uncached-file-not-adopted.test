@@ -1,0 +1,28 @@
+#!/bin/bash
+#
+# A 304 for a URL with no cache entry must not make the file on disk its
+# body, since that file may be another URL's.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_stale.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1
+out="${tmpdir}/out"
+dir="${out}/127.0.0.1_${SRV_PORT}/stale"
+mkdir -p "$dir"
+printf '/stale/STALE-NM\n' >"${dir}/nm.m3u"
+
+local_crawl --log "${tmpdir}/crawl.log" -O "$out" -q \
+    "${BASEURL}/stale/index.html" || true
+
+reqs=$(<"$SRV_LOG")
+assert_match 'GET /stale/nm.m3u' "$reqs" "304 playlist fetched"
+case "$reqs" in
+*STALE-*) fail "a file on disk was parsed as a reply: $reqs" ;;
+esac
+ok "no uncached file stood for a reply"
