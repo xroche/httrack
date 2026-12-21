@@ -95,10 +95,13 @@ for src in in.zip in.arc in.ndx; do
 done
 for url in http://example.com/a.html https://secure.example/b.html \
     http://named.example/c.html http://twice.example/d.html \
-    "http://long.example/$longpath" http://plain.example/f@g.html; do
+    http://plain.example/f@g.html; do
     grep -qaF "$url " "$dir/in.zip.arc" ||
         fail "no record for ${url:0:40} out of in.zip"
 done
+# an .arc leaves out a name too long for a record line, and a .zip keeps it
+grep -qaF "long.example/$longpath" "$dir/in.zip.zip" ||
+    fail "no entry for http://long.example/KKK... out of in.zip"
 grep -qaF 'http://arc.example/h.html ' "$dir/in.arc.arc" ||
     fail "no record for http://arc.example/h.html out of in.arc"
 grep -qaF 'http://query.example?x@other.example/q.html ' "$dir/in.arc.arc" ||
