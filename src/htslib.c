@@ -327,6 +327,12 @@ static void print_buffer(buff_struct *const str,
   assertf(str->pos < str->capacity);
 }
 
+static volatile int cookie_jar_walks;
+
+int hts_cookie_jar_walks(void) {
+  return hts_load_acquire_int(&cookie_jar_walks);
+}
+
 /* Append a "Cookie:" request line for every stored cookie matching adr/path.
    Only an "https://" adr gets Secure cookies, and its port is ignored. Pairs
    use the RFC 6265 form, because modern servers reject RFC 2965 $Version and
@@ -350,6 +356,7 @@ static int append_cookie_header(buff_struct *bstr, t_cookie *cookie,
     *skipped = 0;
   if (cookie == NULL || bstr->overflow)
     return 0;
+  hts_increment_int(&cookie_jar_walks);
   if (!cookie_host(adr, HTS_SIZED(host)))
     return 0;
   domain = host;

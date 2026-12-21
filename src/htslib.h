@@ -448,6 +448,8 @@ HTS_CHECK_RESULT int http_sendhead(httrackp *opt, t_cookie *cookie, int mode,
    port in adr is ignored (see cookie_host). Returns cookies emitted. */
 int http_cookie_header(t_cookie *cookie, const char *adr, const char *path,
                        hts_buf dst);
+/* How many times this process has walked a cookie jar for a Cookie header. */
+int hts_cookie_jar_walks(void);
 
 /* True if the raw CRLF-separated header block, a request one we build or a
    response one we received, starts a line with `field_name`, given without the

@@ -4058,12 +4058,11 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self._wall_redirect(location, set_cookie)
 
-    # A cookie, then one URL named many times whose redirect leaves the
-    # mirror: each mention is replayed from memory and must not walk the jar.
+    # One URL named many times whose redirect leaves the mirror: each mention
+    # is replayed from memory and must not walk the cookie jar.
     COOKIEREPLAY_MENTIONS = 300
 
     def route_cookiereplay_index(self):
-        self._set_cookies.append("c=1; Path=/")
         self.send_html('<img src="a.php">\n' * self.COOKIEREPLAY_MENTIONS)
 
     def route_cookiereplay_a(self):

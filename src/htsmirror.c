@@ -1495,21 +1495,16 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                         delayed_back.r.contenttype);
         }
 
-        /* #15: snapshot the Cookie header THIS url would send, so only its own
-           self-redirect Set-Cookie trips the retry, not a concurrent slot's.
-           Only a transfer in flight can set one: a hop replayed from memory
-           sends nothing, and a page may repeat its URL thousands of times. */
+        /* #15: snapshot this URL's own Cookie header, unless the hop is
+           replayed from memory: nothing is sent, so no cookie can arrive. */
         const hts_boolean cookie_watch = opt->accept_cookie &&
                                          opt->cookie != NULL && b >= 0 &&
                                          back_in_flight(&back[b]);
 
         cookie_before[0] = '\0';
-        if (cookie_watch) {
-          hts_log_print(opt, LOG_TRACE, "cookie snapshot for %s%s",
-                        adr_nologin(opt, afs->af.adr), afs->af.fil);
+        if (cookie_watch)
           http_cookie_header(opt->cookie, afs->af.adr, afs->af.fil,
                              HTS_BUF(cookie_before));
-        }
 
         /* Wait for headers to be received */
         if (b >= 0) {
