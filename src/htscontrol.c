@@ -1425,8 +1425,7 @@ static hts_boolean control_inside(const String *path, const char *root) {
   return inside;
 }
 
-/* Are a and b the same file, or will they be once created? */
-static hts_boolean control_same_file(const char *a, const char *b) {
+hts_boolean hts_same_file(const char *a, const char *b) {
   String ra = STRING_EMPTY, rb = STRING_EMPTY;
   const hts_boolean same = !control_resolve(a, &ra) ||
                            !control_resolve(b, &rb) ||
@@ -1537,8 +1536,7 @@ static hts_boolean control_under(const char *folder,
   }
 }
 
-/* Are a and b the same file, or will they be once created? */
-static hts_boolean control_same_file(const char *a, const char *b) {
+hts_boolean hts_same_file(const char *a, const char *b) {
   char ra[PATH_MAX], rb[PATH_MAX];
   struct stat sa, sb;
   const hts_boolean a_exists = stat(a, &sa) == 0;
@@ -1591,7 +1589,7 @@ static void link_check(void *arg, const char *path, const struct stat *target) {
   ssize_t n;
 
   if (target != NULL) {
-    if (!S_ISDIR(target->st_mode) && control_same_file(c->path, path))
+    if (!S_ISDIR(target->st_mode) && hts_same_file(c->path, path))
       c->hit = HTS_TRUE;
     return;
   }
@@ -1608,7 +1606,7 @@ static void link_check(void *arg, const char *path, const struct stat *target) {
   } else {
     StringCopy(folder, to);
   }
-  if (control_same_file(c->path, StringBuff(folder)))
+  if (hts_same_file(c->path, StringBuff(folder)))
     c->hit = HTS_TRUE;
   StringFree(folder);
 }
@@ -1632,7 +1630,7 @@ static hts_boolean control_crawl_file(const httrackp *opt) {
   const char *const path = StringBuff(opt->control_file);
   hts_boolean is = control_engine_name(control_split(path, &folder)) ||
                    (StringNotEmpty(opt->cookies_file) &&
-                    control_same_file(path, StringBuff(opt->cookies_file)));
+                    hts_same_file(path, StringBuff(opt->cookies_file)));
 
 #ifndef _WIN32
   is = is || control_link_target(opt);

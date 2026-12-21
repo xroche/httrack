@@ -570,7 +570,7 @@ void hts_owned_note(httrackp *opt, const char *save, hts_owned_claim claim);
 void hts_owned_withdraw(httrackp *opt, const char *save);
 
 /* Does the running mirror vouch for the file save? Outside a mirror the
-   caller vouches for its own tree, so HTS_TRUE. Crawl thread only. */
+   caller vouches for its own tree, so HTS_TRUE. */
 HTS_CHECK_RESULT hts_boolean hts_owned_file(httrackp *opt, const char *save);
 
 void usercommand(httrackp * opt, int exe, const char *cmd, const char *file,

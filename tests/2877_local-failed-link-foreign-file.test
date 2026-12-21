@@ -98,16 +98,20 @@ jarroot="${tmpdir}/jarroot"
 mkdir -p "$jarroot"
 local_server_start --root "$jarroot" --log "${tmpdir}/jar.log"
 flat() { # <run 1 mode> <run 2 mode> <output folder> [more httrack options]
-    local mode1=$1 mode2=$2 out=$3
-    shift 3
+    flat_o "$1" "$2" "$3" "$3" "$3/cookies.txt" "${@:4}"
+}
+flat_o() { # <run 1 mode> <run 2 mode> <output folder> <-O> <jar> [options]
+    local mode1=$1 mode2=$2 out=$3 o=$4 jar=$5
+    shift 5
+    mkdir -p "$out"
     printf '%s\n' "$mode1" >"${jarroot}/ownedjar.mode"
-    local_crawl --log "${out}.log1" -O "$out" --quiet --robots=0 --timeout=5 \
+    local_crawl --log "${out}.log1" -O "$o" --quiet --robots=0 --timeout=5 \
         --retries=0 -N '%n.%t' "$@" "${BASEURL}/ownedjar/page.html"
-    test -f "${out}/cookies.txt" || fail "no cookie jar in $out"
+    grep -q JAR-SECRET "$jar" || fail "no cookie in the jar $jar"
     # a 404 under -o0 wrote nothing, so the name is free for a file of the user
     test -f "${out}/notes.txt" || printf 'USER-NOTE\n' >"${out}/notes.txt"
     printf '%s\n' "$mode2" >"${jarroot}/ownedjar.mode"
-    local_crawl --log "${out}.log2" -O "$out" --quiet --robots=0 --timeout=5 \
+    local_crawl --log "${out}.log2" -O "$o" --quiet --robots=0 --timeout=5 \
         --retries=0 -N '%n.%t' --update "$@" "${BASEURL}/ownedjar/page.html"
 }
 # the jar, the log and the user's note, plain and base64-encoded
@@ -135,6 +139,23 @@ echo OK
 out="${tmpdir}/flat404"
 flat 404 drop "$out" --single-file -o0
 printf '[single-file: an earlier 404 vouches for no file] ..\t'
+! grep -q "$engine" "${out}/page.html" ||
+    fail "$(grep -o "id=\"[a-z]*\" src=\"data:[^\"]\{0,40\}" "${out}/page.html")"
+echo OK
+
+# The engine's files are found under any spelling of their folder.
+out="${tmpdir}/flatsp"
+flat_o 200 drop "$out" "${out},${out}/../flatsp" "${out}/cookies.txt" \
+    --single-file
+printf '[single-file: a second spelling of -O hides no engine file] ..\t'
+! grep -q "$engine" "${out}/page.html" ||
+    fail "$(grep -o "id=\"[a-z]*\" src=\"data:[^\"]\{0,40\}" "${out}/page.html")"
+echo OK
+
+out="${tmpdir}/c"
+flat_o 200 drop "$out" "$out" "${out}/notes.txt" --single-file \
+    --cookies-file "${out}/../c/notes.txt"
+printf '[single-file: the --cookies-file jar is never inlined] ..\t'
 ! grep -q "$engine" "${out}/page.html" ||
     fail "$(grep -o "id=\"[a-z]*\" src=\"data:[^\"]\{0,40\}" "${out}/page.html")"
 echo OK
