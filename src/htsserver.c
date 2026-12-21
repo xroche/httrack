@@ -226,12 +226,36 @@ static hts_boolean send_all(T_SOC soc, const char *buf, size_t len) {
   "Cache-Control: no-cache, must-revalidate, private\r\n"                      \
   "Pragma: no-cache\r\n"
 
-/* Starts a reply head: status line, then the Server line, then "extra". */
+/* Who may show a reply in a frame. */
+typedef enum smallserver_framing {
+  /* A framed panel page posts our own Origin and the session id, so another
+     site could hide it and borrow the user's clicks. */
+  SMALLSERVER_FRAME_NONE,
+  /* ping.js falls back to loading /ping in a frame of the panel. */
+  SMALLSERVER_FRAME_SELF,
+  /* A mirrored site may frame its own pages, and holds no session id. */
+  SMALLSERVER_FRAME_ANY
+} smallserver_framing;
+
+/* Starts a reply head: status line, the Server line, the framing policy, then
+   "extra". */
 static void smallserver_head(String *headers, const char *status,
-                             const char *extra) {
+                             smallserver_framing framing, const char *extra) {
   StringCat(*headers, "HTTP/1.0 ");
   StringCat(*headers, status);
   StringCat(*headers, "\r\nServer: httrack small server\r\n");
+  switch (framing) {
+  case SMALLSERVER_FRAME_NONE:
+    StringCat(*headers, "X-Frame-Options: DENY\r\n"
+                        "Content-Security-Policy: frame-ancestors 'none'\r\n");
+    break;
+  case SMALLSERVER_FRAME_SELF:
+    StringCat(*headers, "X-Frame-Options: SAMEORIGIN\r\n"
+                        "Content-Security-Policy: frame-ancestors 'self'\r\n");
+    break;
+  case SMALLSERVER_FRAME_ANY:
+    break;
+  }
   StringCat(*headers, extra);
 }
 
@@ -2063,7 +2087,8 @@ static void send_reply(T_SOC soc, hts_boolean is_head, String *headers,
                        String *output) {
   /* Nothing matched: an unknown page or method, or a target not a path. */
   if (StringLength(*headers) == 0) {
-    smallserver_head(headers, "404 Not Found", "Content-type: text/html\r\n");
+    smallserver_head(headers, "404 Not Found", SMALLSERVER_FRAME_NONE,
+                     "Content-type: text/html\r\n");
     StringCat(*output, "Page not found.\r\n");
   }
   {
@@ -2277,7 +2302,8 @@ static void redirect_post(String *headers, const char *file) {
       newfile = newadr;
     }
   }
-  smallserver_head(headers, "302 Redirect", "Connection: close\r\n");
+  smallserver_head(headers, "302 Redirect", SMALLSERVER_FRAME_NONE,
+                   "Connection: close\r\n");
   /* client-supplied: a CR/LF here would split the response */
   if (newfile[strcspn(newfile, "\r\n")] == '\0') {
     StringCat(*headers, "Location: ");
@@ -2832,7 +2858,8 @@ static void serve_template(FILE *fp, const smallserver_reply *reply) {
                       .mode = TPL_MODE_RAW};
 
   ini_publish_gated_values();
-  smallserver_head(reply->headers, "200 OK", smallserver_ok_html);
+  smallserver_head(reply->headers, "200 OK", SMALLSERVER_FRAME_NONE,
+                   smallserver_ok_html);
   while (!feof(fp) && !ferror(fp)) {
     char *str = line;
     size_t prevlen = StringLength(*ctx.output);
@@ -2878,14 +2905,17 @@ static void serve_template(FILE *fp, const smallserver_reply *reply) {
 static void serve_file(FILE *fp, const smallserver_reply *reply,
                        const smallserver_page *page) {
   String *const headers = reply->headers;
+  const smallserver_framing framing =
+      page->virtualpath ? SMALLSERVER_FRAME_ANY : SMALLSERVER_FRAME_NONE;
   char line[8192];
 
   if (is_html(page->file)) {
-    smallserver_head(headers, "200 OK", smallserver_ok_html);
+    smallserver_head(headers, "200 OK", framing, smallserver_ok_html);
   } else {
     const char *const type = server_content_type(page->file);
 
-    smallserver_head(headers, "200 OK", "Connection: close\r\nContent-type: ");
+    smallserver_head(headers, "200 OK", framing,
+                     "Connection: close\r\nContent-type: ");
     StringCat(*headers, type != NULL ? type : "application/octet-stream");
     StringCat(*headers, "\r\n");
   }
@@ -2910,7 +2940,7 @@ static void serve_file(FILE *fp, const smallserver_reply *reply,
 static void serve_theme_css(const smallserver_reply *reply) {
   const char *const theme = effective_theme(reply->path);
 
-  smallserver_head(reply->headers, "200 OK",
+  smallserver_head(reply->headers, "200 OK", SMALLSERVER_FRAME_NONE,
                    "Content-type: text/css\r\n" SMALLSERVER_NO_CACHE);
   if (strcmp(theme, THEME_CLASSIC) != 0) {
     StringCat(*reply->output, "@import url(themes/");
@@ -2925,7 +2955,7 @@ static void serve_ping(const smallserver_request *req, String *headers,
                        const char *query) {
   char window[SMALLSERVER_WINDOW_ID_MAX + 1];
 
-  smallserver_head(headers, "200 Pong",
+  smallserver_head(headers, "200 Pong", SMALLSERVER_FRAME_SELF,
                    "Content-type: text/html\r\n" SMALLSERVER_NO_CACHE);
   if (query_alnum_value(HTS_BUF(window), query, "w")) {
     char verb[SMALLSERVER_WINDOW_ID_MAX + 1];
@@ -3084,7 +3114,7 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
 
         build_reply(&req, &reply);
       } else if (req.denied != NULL) {
-        smallserver_head(&headers, req.denied_status,
+        smallserver_head(&headers, req.denied_status, SMALLSERVER_FRAME_NONE,
                          "Content-type: text/html\r\n");
         StringCat(output, req.denied);
         StringCat(output, "\r\n");
