@@ -4903,8 +4903,9 @@ static void back_wait_chunk_line(httrackp *opt, cache_back *cache,
         *chstrip = '\0';
       while ((chstrip = strchr(chunk_data, '\r')))
         *chstrip = '\0';
+      /* count from the bytes held: a resume or a header-less start */
       if (back[i].r.totalsize < 0)
-        back[i].r.totalsize = 0; // -1 == unknown
+        back[i].r.totalsize = back[i].r.size;
       if (back_status(&back[i]) == STATUS_CHUNK_WAIT) {
         /* Parse the hostile chunk size wide, because sscanf "%x"
            maps 80000000 to INT_MIN. */
@@ -5154,7 +5155,8 @@ static void back_wait_read_fields(httrackp *opt, struct_back *sback, int i,
       }
       if (hts_starts_with_ci(rcvd, "Transfer-Encoding:"))
         has_te = HTS_TRUE;
-      if (strnotempty(rcvd))
+      /* an interim 100's fields do not describe the final response */
+      if (strnotempty(rcvd) && back[i].r.statuscode != HTTP_CONTINUE)
         treathead_opt(opt, opt->cookie, back[i].url_adr, back[i].url_fil,
                       &back[i].r, rcvd);
 

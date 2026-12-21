@@ -5250,6 +5250,79 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             pass
 
+    # --- framing fields inside an interim 100 ------------------------------
+    # Each /interim/ page equals its /interim/plain- twin, sent without the 100.
+    INTERIM_BARE = {
+        "chunked": (b"Transfer-Encoding: chunked", b"<html>\n\n1\r\n" + b"B" * 2000),
+        "empty": (b"Content-Length: 0", b"<p>INTERIM-EMPTY " + b"A" * 30 + b"</p>"),
+    }
+
+    def route_interim_index(self):
+        self.send_html(
+            "".join(
+                '\t<a href="%s.html">x</a><a href="plain-%s.html">y</a>\n' % (n, n)
+                for n in ("chunked", "empty", "sized")
+            )
+        )
+
+    def route_interim_page(self):
+        name = self.path.rsplit("/", 1)[-1][: -len(".html")]
+        plain = name.startswith("plain-")
+        name = name[len("plain-") :] if plain else name
+        self.close_connection = True
+        try:
+            if name == "sized":
+                if not plain:
+                    self.wfile.write(
+                        b"HTTP/1.1 100 Continue\r\nTransfer-Encoding: chunked\r\n\r\n"
+                    )
+                body = b"<p>INTERIM-SIZED</p>\n"
+                self.wfile.write(
+                    b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n"
+                    b"Connection: close\r\nContent-Length: %d\r\n\r\n" % len(body)
+                    + body
+                )
+            else:
+                field, body = self.INTERIM_BARE[name]
+                if not plain:
+                    self.wfile.write(b"HTTP/1.1 100 Continue\r\n" + field + b"\r\n\r\n")
+                self.wfile.write(body)
+            self.wfile.flush()
+            self.connection.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
+    # A 200 cut at half, then a chunked 206 with the rest on the Range retry.
+    RESUME_CHUNKED_BODY = bytes(range(256)) * 32
+
+    def route_resume_chunked(self):
+        body = self.RESUME_CHUNKED_BODY
+        half = len(body) // 2
+        self.close_connection = True
+        if self.headers.get("Range") == "bytes=%d-" % half:
+            self.send_response(206)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header(
+                "Content-Range", "bytes %d-%d/%d" % (half, len(body) - 1, len(body))
+            )
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            rest = body[half:]
+            for i in range(0, len(rest), 1000):
+                piece = rest[i : i + 1000]
+                self.wfile.write(b"%X\r\n" % len(piece) + piece + b"\r\n")
+            self.wfile.write(b"0\r\n\r\n")
+        else:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body[:half])
+        self.wfile.flush()
+
+    def route_resume_chunked_index(self):
+        self.send_html('\t<a href="file.bin">file</a>\n')
+
     # Raw responses for the header reader, sent whole or one byte per write. A
     # reader that takes bytes past the blank line corrupts the body.
     FRAG_BODY = (
@@ -5453,6 +5526,15 @@ class Handler(SimpleHTTPRequestHandler):
         "/warc100/interim.html": route_warc100_interim,
         "/warc100/plain.html": route_warc100_plain,
         "/warc100/normal.html": route_warc100_normal,
+        "/interim/index.html": route_interim_index,
+        "/interim/chunked.html": route_interim_page,
+        "/interim/plain-chunked.html": route_interim_page,
+        "/interim/empty.html": route_interim_page,
+        "/interim/plain-empty.html": route_interim_page,
+        "/interim/sized.html": route_interim_page,
+        "/interim/plain-sized.html": route_interim_page,
+        "/resumechunked/index.html": route_resume_chunked_index,
+        "/resumechunked/file.bin": route_resume_chunked,
         "/cookies/entrance.php": route_entrance,
         "/cookies/second.php": route_second,
         "/cookies/third.php": route_third,
