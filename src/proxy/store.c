@@ -711,7 +711,7 @@ int PT_SaveCache(PT_Indexes indexes, const char *filename) {
 
   if (type != PT_CACHE_UNDEFINED) {
     /* never write logins into a file others can read */
-    if (PT_CreatePrivate(filename) && _IndexFuncts[type].PT_SaveCache != NULL) {
+    if (_IndexFuncts[type].PT_SaveCache != NULL && PT_CreatePrivate(filename)) {
       int ret = _IndexFuncts[type].PT_SaveCache(indexes, filename);
 
       if (ret == 0) {

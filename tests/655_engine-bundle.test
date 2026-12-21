@@ -466,7 +466,7 @@ selftest_run_queued
 # because WSL2 can splice one stream of a Windows binary into a line of the other.
 bundle_out() {
     httrack -#test=bundle "$dir" "https://www.alpha.test/#httrack-bundle=$1" \
-        >"$tmpdir/bundle.out" 2>"$tmpdir/bundle.err"
+        >"$tmpdir/bundle.out" 2>"$tmpdir/bundle.err" || return
     cat "$tmpdir/bundle.err" "$tmpdir/bundle.out" | tr -d '\r'
 }
 out=$(bundle_out alpha)
