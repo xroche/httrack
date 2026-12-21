@@ -47,7 +47,8 @@ done
 
 out="${tmpdir}/out"
 dir="${out}/${host}"
-# Parsed types, each holding a link only a reused file would carry.
+# Parsed types, each holding a link only a reused file would carry. A kept
+# file is not parsed again, so the status checks below pin the 416 cases.
 poison "${dir}/u16resume/u8.css" 7200 '@import "STALE-416.css";'
 poison "${dir}/lmram/rlist.m3u" 18020 'STALE-416.mp3'
 poison "${dir}/lmram/list.ram" 9 'STALE-1'
