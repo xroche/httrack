@@ -5379,9 +5379,7 @@ static void back_wait_cache_hit(httrackp *opt, cache_back *cache,
     warc_move_request(&tmp, &back[i].r);
   }
 
-  /* No cached copy: a server's 304 then vouches for nothing on disk, which
-     may be another URL's file, so fetch the whole body again. Only our own
-     keep-existing hacks take the file on disk. */
+  /* without our cached copy, a server's 304 cannot vouch for a file on disk */
   if (back[i].r.statuscode == STATUSCODE_INVALID) {
     if (server_sent_304) {
       deletehttp(&back[i].r);

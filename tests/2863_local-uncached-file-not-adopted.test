@@ -25,4 +25,6 @@ assert_match 'GET /stale/nm.m3u' "$reqs" "304 playlist fetched"
 case "$reqs" in
 *STALE-*) fail "a file on disk was parsed as a reply: $reqs" ;;
 esac
+n=$(grep -c 'GET /stale/nm.m3u HTTP/1.1" 304' "$SRV_LOG" || true)
+test "$n" -ge 2 || fail "the 304 was not followed by a refetch ($n)"
 ok "no uncached file stood for a reply"
