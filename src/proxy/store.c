@@ -953,8 +953,8 @@ static void index_base_path_utf8(hts_buf path, const char *filename) {
 #endif
 }
 
-/* Opens a file the engine saved under a UTF-8 name, as its FOPEN() does,
-   since ProxyTrack does not link hts_fopen_utf8(). */
+/* Opens a file the engine saved under a UTF-8 name. Unlike FOPEN(), it never
+   falls back to ANSI, which could open a look-alike name. */
 static FILE *fopen_saved(const char *name) {
 #ifdef _WIN32
   WCHAR wname[CATBUFF_SIZE];
