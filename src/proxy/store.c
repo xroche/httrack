@@ -688,17 +688,21 @@ static char *read_zip_entry(unzFile z, size_t size, hts_boolean *short_read) {
 }
 
 /* Make filename exist owner-only, as the archive names each URL with its
-   login; the "wb" opens after it truncate the file and keep that mode. */
-static void PT_CreatePrivate(const char *filename) {
+   login; the "wb" opens after it truncate the file and keep that mode.
+   Returns HTS_FALSE when the file cannot be made owner-only. */
+static hts_boolean PT_CreatePrivate(const char *filename) {
 #ifndef _WIN32
   const int fd = open(filename, O_WRONLY | O_CREAT, 0600);
+  hts_boolean ok;
 
-  if (fd != -1) {
-    (void) fchmod(fd, 0600);
-    close(fd);
-  }
+  if (fd == -1)
+    return HTS_FALSE;
+  ok = fchmod(fd, 0600) == 0;
+  close(fd);
+  return ok;
 #else
   (void) filename;
+  return HTS_TRUE;
 #endif
 }
 
@@ -706,8 +710,8 @@ int PT_SaveCache(PT_Indexes indexes, const char *filename) {
   int type = PT_GetType(filename);
 
   if (type != PT_CACHE_UNDEFINED) {
-    PT_CreatePrivate(filename);
-    if (_IndexFuncts[type].PT_SaveCache != NULL) {
+    /* never write logins into a file others can read */
+    if (PT_CreatePrivate(filename) && _IndexFuncts[type].PT_SaveCache != NULL) {
       int ret = _IndexFuncts[type].PT_SaveCache(indexes, filename);
 
       if (ret == 0) {
