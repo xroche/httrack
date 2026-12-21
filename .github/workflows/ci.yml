@@ -34,7 +34,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          sparse-checkout: .github/actions
+          sparse-checkout: |
+            .github/actions
+            tools
           persist-credentials: false
       - id: scope
         uses: ./.github/actions/ci-scope

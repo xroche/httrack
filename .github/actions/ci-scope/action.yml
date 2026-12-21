@@ -1,7 +1,7 @@
 name: ci-scope
 description: >-
-  Outputs full=true on a push or dispatch, and on a pull request that carries
-  the full-ci label or touches the build system, packaging, CI or TLS code.
+  Outputs full=true on a push or dispatch, and on a pull request that
+  tools/ci-scope.sh says needs every leg. The caller checks out tools/ci-scope.sh.
 
 outputs:
   full:
@@ -24,31 +24,8 @@ runs:
         full=true
         if test "$EVENT" = pull_request; then
             # Read the label live, so a re-run sees one added after the push.
-            labels=$(gh api --paginate "repos/$REPO/issues/$PR/labels" --jq '.[].name')
-            list="$RUNNER_TEMP/ci-scope-files.json"
-            gh api --paginate "repos/$REPO/pulls/$PR/files" >"$list"
-            # A rename counts under both names, and an added file under tools/,
-            # data/ or doc/ needs its Makefile.am entry, which distcheck checks.
-            paths=$(jq -r '.[] | .filename, (.previous_filename // empty),
-                (select(.status == "added") | .filename | select(test("^(tools|data|doc)/") and (test("^tools/parser-corpus/") | not)) | "added:" + .)' "$list")
-            count=$(jq -s 'map(length) | add // 0' "$list")
-            # GitHub leaves out the patch of a large diff, and of a binary file.
-            nopatch=$(jq -r '.[] | select(.patch == null) | .filename | select(test("[.](c|h)$"))' "$list")
-            tls=$(jq -r '.[].patch // ""' "$list" |
-                command grep -cE '^[-+].*(HTS_USEOPENSSL|HTTPS_SUPPORT|openssl|SSL_)' || true)
-            if command grep -qx full-ci <<<"$labels"; then
-                echo "full: the full-ci label"
-            elif test "$count" -eq 0 || test "$count" -ge 3000; then
-                echo "full: the API lists $count files, so the list may be cut"
-            elif command grep -E '^(added:|configure\.ac|(.*/)?Makefile\.am|m4/|debian/|\.github/|src/vcpkg\.json|.*\.vcxproj)' <<<"$paths"; then
-                echo "full: build, packaging or CI files changed (above)"
-            elif test -n "$nopatch"; then
-                echo "full: no patch to scan for TLS in $(tr '\n' ' ' <<<"$nopatch")"
-            elif test "$tls" -gt 0; then
-                echo "full: $tls changed lines touch TLS"
-            else
-                full=false
-                echo "PR subset: no build, packaging, CI or TLS change"
-            fi
+            gh api --paginate "repos/$REPO/issues/$PR/labels" --jq '.[].name' >"$RUNNER_TEMP/ci-scope-labels"
+            gh api --paginate "repos/$REPO/pulls/$PR/files" >"$RUNNER_TEMP/ci-scope-files.json"
+            full=$(bash tools/ci-scope.sh "$RUNNER_TEMP/ci-scope-files.json" "$RUNNER_TEMP/ci-scope-labels")
         fi
         echo "full=$full" >>"$GITHUB_OUTPUT"
