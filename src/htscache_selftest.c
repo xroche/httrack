@@ -4142,17 +4142,14 @@ static int st_zip_repair_shift(httrackp *opt, int argc, char **argv) {
   return (err == Z_OK && nrec == 1) ? 0 : 1;
 }
 
-/* Repairs one local file header claiming CPSIZE, or UNCPSIZE when CPSIZE is 0,
-   carrying EXTRA if not NULL, followed by PAYLOAD bytes of data, writing to
-   OUT_OVERRIDE if not NULL. */
-static int zip_repair_size_case(const char *dir, const char *out_override,
-                                const char *extra, uLong cpsize, uLong uncpsize,
-                                size_t payload, uLong *nrec, uLong *bytes) {
+/* Writes a stored member NAME whose header claims CPSIZE, or UNCPSIZE when
+   CPSIZE is 0, carrying EXTRA if not NULL, then PAYLOAD bytes of 'x'. */
+static hts_boolean zip_write_member(FILE *fp, char name, const char *extra,
+                                    uLong cpsize, uLong uncpsize,
+                                    size_t payload) {
   unsigned char header[31] = {0x50, 0x4b, 0x03, 0x04, 0x14};
-  char in[HTS_URLMAXSIZE], out[HTS_URLMAXSIZE], tmp[HTS_URLMAXSIZE];
   hts_boolean ok;
   size_t i;
-  FILE *fp;
 
   for (i = 0; i < 4; i++) {
     header[18 + i] = (unsigned char) (cpsize >> (8 * i)); /* compressed size */
@@ -4160,17 +4157,30 @@ static int zip_repair_size_case(const char *dir, const char *out_override,
   }
   header[26] = 1; /* filename length */
   header[28] = (unsigned char) (extra != NULL ? strlen(extra) : 0);
-  header[30] = 'a';
+  header[30] = (unsigned char) name;
+  ok = hts_fwrite_exact(header, sizeof(header), fp) &&
+       (extra == NULL || hts_fwrite_exact(extra, strlen(extra), fp));
+  for (i = 0; ok && i < payload; i++)
+    ok = fputc('x', fp) != EOF;
+  return ok;
+}
+
+/* Repairs one member "a" built by zip_write_member, writing to OUT_OVERRIDE if
+   not NULL. */
+static int zip_repair_size_case(const char *dir, const char *out_override,
+                                const char *extra, uLong cpsize, uLong uncpsize,
+                                size_t payload, uLong *nrec, uLong *bytes) {
+  char in[HTS_URLMAXSIZE], out[HTS_URLMAXSIZE], tmp[HTS_URLMAXSIZE];
+  hts_boolean ok;
+  FILE *fp;
+
   snprintf(in, sizeof(in), "%s/damaged.zip", dir);
   snprintf(out, sizeof(out), "%s/repair.zip", dir);
   snprintf(tmp, sizeof(tmp), "%s/repair.tmp", dir);
   fp = fopen(in, "wb");
   if (fp == NULL)
     return Z_ERRNO;
-  ok = hts_fwrite_exact(header, sizeof(header), fp) &&
-       (extra == NULL || hts_fwrite_exact(extra, strlen(extra), fp));
-  for (i = 0; ok && i < payload; i++)
-    ok = fputc('x', fp) != EOF;
+  ok = zip_write_member(fp, 'a', extra, cpsize, uncpsize, payload);
   fclose(fp);
   if (!ok)
     return Z_ERRNO;
@@ -4311,31 +4321,26 @@ static int st_zip_repair_size(httrackp *opt, int argc, char **argv) {
   return fails != 0;
 }
 
-/* Writes a stored member NAME whose header claims SIZE bytes, 16 following. */
-static hts_boolean zip_repair_4gb_member(FILE *fp, char name, uLong size) {
-  unsigned char header[31] = {0x50, 0x4b, 0x03, 0x04, 0x14};
-  int i;
-
-  for (i = 0; i < 4; i++)
-    header[18 + i] = header[22 + i] = (unsigned char) (size >> (8 * i));
-  header[26] = 1; /* filename length */
-  header[30] = (unsigned char) name;
-  if (!hts_fwrite_exact(header, sizeof(header), fp))
-    return HTS_FALSE;
-  return hts_fwrite_exact("xxxxxxxxxxxxxxxx", 16, fp);
-}
-
 /* A repair must end before the member that would wrap a 32-bit offset or put
    0xffffffff (the ZIP64 marker) in the directory, keeping the ones before. */
 static int st_zip_repair_4gb(httrackp *opt, int argc, char **argv) {
-  /* 78 bytes come before the data of "b": 31 + 16 of "a", 31 of its header */
+  /* 78 bytes come before the data of "b": 31 + 16 of "a", 31 of its header,
+     and 82 with a 4-byte extra field */
   static const struct {
-    uLong b_size;
+    const char *extra;
+    uLong cpsize, uncpsize;
     int err;
   } cases[] = {
-      {0xfffffffeUL - 78, Z_ERRNO}, /* fits: copied, and found truncated */
-      {0xffffffffUL - 78, Z_OK},    /* would end on the ZIP64 marker */
-      {0xffffffffUL, Z_OK},         /* would end past 4GB */
+      /* fits: copied, and found truncated */
+      {NULL, 0xfffffffeUL - 78, 0xfffffffeUL - 78, Z_ERRNO},
+      /* would end on the ZIP64 marker */
+      {NULL, 0xffffffffUL - 78, 0xffffffffUL - 78, Z_OK},
+      /* would end past 4GB */
+      {NULL, 0xffffffffUL, 0xffffffffUL, Z_OK},
+      /* the size comes from uncpsize */
+      {NULL, 0, 0xffffffffUL - 78, Z_OK},
+      /* the extra field counts */
+      {"XYZW", 0xffffffffUL - 82, 0xffffffffUL - 82, Z_OK},
   };
 
   char in[HTS_URLMAXSIZE], out[HTS_URLMAXSIZE], tmp[HTS_URLMAXSIZE];
@@ -4347,13 +4352,15 @@ static int st_zip_repair_4gb(httrackp *opt, int argc, char **argv) {
   assertf(hts_fpath_join(HTS_BUF(out), argv[0], "repair.zip"));
   assertf(hts_fpath_join(HTS_BUF(tmp), argv[0], "repair.tmp"));
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    char name[8];
+    char name[8], data[17];
     uLong nrec = 0, bytes = 0;
     int err = Z_ERRNO;
     unzFile zf;
     FILE *fp = fopen(in, "wb");
-    hts_boolean ok = fp != NULL && zip_repair_4gb_member(fp, 'a', 16) &&
-                     zip_repair_4gb_member(fp, 'b', cases[i].b_size);
+    hts_boolean ok = fp != NULL &&
+                     zip_write_member(fp, 'a', NULL, 16, 16, 16) &&
+                     zip_write_member(fp, 'b', cases[i].extra, cases[i].cpsize,
+                                      cases[i].uncpsize, 16);
 
     if (fp != NULL && fclose(fp) != 0)
       ok = HTS_FALSE;
@@ -4373,7 +4380,11 @@ static int st_zip_repair_4gb(httrackp *opt, int argc, char **argv) {
         unzGetCurrentFileInfo(zf, NULL, name, sizeof(name), NULL, 0, NULL, 0) !=
             UNZ_OK ||
         strcmp(name, "a") != 0 || unzOpenCurrentFile(zf) != UNZ_OK ||
-        unzGoToNextFile(zf) != UNZ_END_OF_LIST_OF_FILE) {
+        unzReadCurrentFile(zf, data, sizeof(data)) != 16 ||
+        memcmp(data, "xxxxxxxxxxxxxxxx", 16) != 0 ||
+        /* the CRC is 0, so closing reports a mismatch */
+        ((void) unzCloseCurrentFile(zf), unzGoToNextFile(zf)) !=
+            UNZ_END_OF_LIST_OF_FILE) {
       printf("zip-repair-4gb: FAIL row %lu kept nrec=%lu bytes=%lu\n",
              (unsigned long) i, (unsigned long) nrec, (unsigned long) bytes);
       fails++;
