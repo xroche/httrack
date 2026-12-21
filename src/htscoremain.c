@@ -4261,18 +4261,28 @@ int check_path(String *s, char *defaultname) {
     if (StringRight(*s, 1) == '#') {
       if (strnotempty((defaultname ? defaultname : ""))) {
         // others may read the folder name, so it carries no login or post data
-        char *const host =
+        const char *const start = login_start(defaultname);
+        char *const after_login =
             defaultname + (typed_login_end(defaultname) - defaultname);
-        char *a = strchr(host, '#'); // we never know..
-        const char *post;
+        char *a = strchr(after_login, '#'); // we never know..
+        const char *end, *slash, *host;
 
         if (a)
           *a = '\0';
-        post = typed_post_start(host);
+        /* an entity can hide post data, and its '@', in what looks like a login */
+        end = typed_post_start(after_login);
+        if (end == NULL)
+          end = typed_post_start(start);
+        if (end == NULL)
+          end = start + strlen(start);
+        slash = strchr(start, '/');
+        host = strrchr_limit(start, '@',
+                             slash != NULL && slash < end ? slash : end);
+        if (host == NULL)
+          host = start;
         StringPopRight(*s);
-        StringMemcat(*s, defaultname, login_start(defaultname) - defaultname);
-        StringMemcat(*s, host,
-                     post != NULL ? (size_t) (post - host) : strlen(host));
+        StringMemcat(*s, defaultname, start - defaultname);
+        StringMemcat(*s, host, end - host);
       } else {
         StringClear(*s);        // Clear path (no name/default url given)
       }
