@@ -817,6 +817,10 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
                  a[i] == '\n') {
           a = NULL;
           break;
+        } else if (first && a[i] == '\\' && i + 1 == size) {
+          // a lone backslash escapes the closing quote: htsparse() skips both
+          a = NULL;
+          break;
         } else if (!is_space(a[i])) {
           first = 0;
         }

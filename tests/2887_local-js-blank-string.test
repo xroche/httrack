@@ -1,6 +1,7 @@
 #!/bin/bash
 #
-# A script string of blanks names no link, so the page comes back byte for byte.
+# A script string of blanks or a lone backslash names no link, so the page
+# comes back byte for byte.
 
 set -euo pipefail
 
@@ -25,6 +26,9 @@ mkdir -p "$root"
 <script>import " ";c.textContent=`/../n6"`;</script>
 <a href="#" onclick="p.src=' ';t=`/../n7'`">h</a>
 <script>p.src=" ";</script><p>n8</p><p class="c">t</p>
+<script>x.src = "\"; y.z = "q/../n11";</script>
+<script>x.src = " \"; y.z = "q/../n12";</script>
+<script>x.src = '\'; y.z = 'q/../n13';</script>
 EOF
     printf '<script>p.src="\f";c.textContent=`/../n9"`;</script>\n'
     printf '<script>p.src=" \v ";c.textContent=`/../n10"`;</script>\n'

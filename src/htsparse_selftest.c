@@ -519,6 +519,8 @@ matched:
     } else if (a[i] == '"' || a[i] == '\'' || a[i] == '\t' || a[i] == '\r' ||
                a[i] == '\n') {
       return HTS_FALSE;
+    } else if (n == 0 && a[i] == '\\' && i + 1 == (size_t) len) {
+      return HTS_FALSE;
     } else if (!is_space(a[i])) {
       n++;
     }
@@ -728,6 +730,10 @@ static int parse_selftest_jsscan(httrackp *opt, hts_boolean dump) {
       {"x.src=\" \f\v\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
       {"w.open(' ')", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
       {"url(\" \")", 0, HTS_FALSE, HTS_TRUE, HTS_FALSE, 0, 0},
+      /* nor a lone backslash, which escapes the closing quote */
+      {"x.src=\"\\\";y=\"q\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"x.src=\" \\\";y=\"q\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"w.open('\\');y='q';", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
       {"x.src=\" a.gif\";", 1, HTS_FALSE, HTS_FALSE, HTS_TRUE, 6, 6},
       /* a script inside a tag ends on the attribute's own quote */
       {"x.src='a.gif'\"", 1, HTS_TRUE, HTS_FALSE, HTS_TRUE, 6, 5},
