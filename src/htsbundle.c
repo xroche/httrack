@@ -363,6 +363,8 @@ static const char *bundle_note_url(bundle *b, const char *url) {
   const char *reg;
   const char *why;
 
+  // read the scheme and host where the crawl does, past the leading blanks
+  url = hts_typed_url_start(url);
   if (hts_starts_with_ci(url, "https:"))
     b->https_only = HTS_TRUE;
   if (!cookie_url_host(url, HTS_BUF(host)))
@@ -534,7 +536,7 @@ static hts_boolean bundle_parse(httrackp *opt, bundle *b, text_src *src,
           !hts_escape_typed_login(value, HTS_BUF(typed)) ||
           strlen(typed) >= HTS_URLMAXSIZE ||
           strstr(typed, HTS_BUNDLE_SUFFIX) != NULL ||
-          !cookie_url_host(typed, HTS_BUF(host)))
+          !cookie_url_host(hts_typed_url_start(typed), HTS_BUF(host)))
         return bundle_fail(err, "%s, line %d: invalid url", b->file, lineno);
       if (TypedArraySize(b->urls) >= BUNDLE_LIST_MAX)
         return bundle_fail(err, "%s, line %d: more than %d url lines", b->file,

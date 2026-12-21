@@ -51,6 +51,8 @@ printf '%s\n' "$seed" >"$tmpdir/list.txt"
 crawl list -%L "$tmpdir/list.txt"
 printf '  %s\n' "http://127.0.0.1:$port/page.html" >"$tmpdir/indented.txt"
 crawl indented -%L "$tmpdir/indented.txt"
+printf '\t%s\n' "http://127.0.0.1:$port/page.html" >"$tmpdir/tabbed.txt"
+crawl tabbed -%L "$tmpdir/tabbed.txt"
 mkdir "$tmpdir/logins"
 printf '%s\n' '# HTTrack bundle 1' "url $seed" >"$tmpdir/logins/seed.hts"
 # A bundle loads only when a start URL names it.

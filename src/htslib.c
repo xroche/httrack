@@ -3866,6 +3866,17 @@ const char *login_start(const char *adr) {
   return scheme_end(adr, jump_protocol_const);
 }
 
+const char *hts_typed_url_start(const char *url) {
+  for (;;) {
+    if (hts_isspace((unsigned char) *url))
+      url++;
+    else if (strncmp(url, "%20", 3) == 0)
+      url += 3;
+    else
+      return url;
+  }
+}
+
 /* Returns adr past its login, or login_start(adr) when it has none. */
 const char *login_end(const char *adr) {
   const char *s = adr;
