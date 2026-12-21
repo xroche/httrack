@@ -2058,8 +2058,18 @@ static int url_savename_try(lien_adrfilsave *const afs,
       }
     }
   }
-  /* The cuts above can blank a directory too. */
+  /* The cuts above can blank a directory, or leave a reserved name. */
   cleanDoubleSlash(afs->save);
+  stripLeadingSlashes(afs->save);
+  {
+    /* bounded so an added '_' keeps parent+name under the cap */
+    const size_t parentBytes = strlen(StringBuff(opt->path_html_utf8));
+
+    url_savename_escape_reserved(
+        parentBytes < HTS_SAVENAME_CAP
+            ? hts_buf_at(afs->save, HTS_SAVENAME_CAP - parentBytes + 1)
+            : HTS_BUF(afs->save));
+  }
 #undef MAX_UTF8_SEQ_CHARS
 #undef MIN_LAST_SEG_RESERVE
 #undef MAX_LAST_SEG_RESERVE

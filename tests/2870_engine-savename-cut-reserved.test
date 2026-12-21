@@ -1,0 +1,24 @@
+#!/bin/bash
+#
+# Shortening a long directory must not leave an absolute or reserved save name.
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+dots() { printf "%0${1}d" 0 | tr 0 .; }
+x=xxxxxxxxxxxxxxxxx
+
+# A directory cut down to its leading dots disappears. The "l" is the end of
+# the -O path (/dev/null, or nul on Windows), so a doubled slash fails it.
+selftest_queue_tail "l/home/user/.bashrc" savename \
+    "/$(dots 239)$x/home/user/.bashrc" application/octet-stream type=100
+selftest_queue_tail "l/a/b" savename \
+    "/a/$(dots 239)$x/b" application/octet-stream type=100
+# A directory cut down to an engine name is escaped like the uncut name.
+selftest_queue_tail "l/hts-cache_/doit.log" savename \
+    "/hts-cache$(dots 230)$x/doit.log" application/octet-stream type=100
+selftest_queue_tail "l/hts-cache_/doit.log" savename \
+    "/hts-cache/doit.log" application/octet-stream type=100
+
+selftest_run_queued
