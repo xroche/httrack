@@ -352,15 +352,17 @@ int lienrelatif(hts_buf s, const char *link, const char *curr_fil) {
   a = curr;
   if (*a == '/')
     a++;
+  // "../" outgrows the "a/" it replaces, so two legal paths can overflow s
   while(*a)
-    if (*(a++) == '/')
-      hts_buf_cat(s, "../");
+    if (*(a++) == '/' && !hts_buf_try_cat(s, "../"))
+      return -1;
 
-  if (slash)
-    hts_buf_cat(s, "/"); // keep it absolute!
+  if (slash && !hts_buf_try_cat(s, "/")) // keep it absolute!
+    return -1;
 
   // we are in the starting directory, copy
-  hts_buf_cat(s, link + ((*link == '/') ? 1 : 0));
+  if (!hts_buf_try_cat(s, link + ((*link == '/') ? 1 : 0)))
+    return -1;
 
   /* Security check */
   if (strlen(s.p) >= HTS_URLMAXSIZE)

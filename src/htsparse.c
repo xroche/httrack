@@ -1732,6 +1732,8 @@ typedef struct parse_state {
     time_t user_interact_timestamp; /* last user-interaction poll */
     int back_add_stats;       /* opt->state.back_add_stats at the last check */
     unsigned int stats_calls; /* engine_stats_tick() counter */
+    hts_boolean warned_too_long; /* "Link is too long" already warned */
+    hts_boolean warned_relative; /* "Error building relative" already warned */
   } page;
 
   parse_sink sink; /* output HTML */
@@ -2675,7 +2677,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
       if (opt->robots) {
         if ((ps->tag.intag_start_valid) &&
             check_tag(ps->tag.intag_start, "meta")) {
-          if (rech_tageq(ps->html, "name") &&
+          if (!ps->page.nofollow && rech_tageq(ps->html, "name") &&
               meta_robots_nofollow(str, ps->tag.intag_start, ps->html))
             // follow no link of this page
             ps->page.nofollow = 1;
@@ -2732,6 +2734,14 @@ static HTS_ALWAYS_INLINE void detect_script(parse_state *const ps,
         lk->ending_p = jslink.unquoted_end;
     }
   }
+}
+
+/* LOG_WARNING once a page, then LOG_DEBUG: no limit counts the log. */
+static int warn_once_level(hts_boolean *const warned) {
+  const int level = *warned ? LOG_DEBUG : LOG_WARNING;
+
+  *warned = HTS_TRUE;
+  return level;
 }
 
 /* Write the captured link into the output as opt->urlmode asks. Writes
@@ -3134,8 +3144,9 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
       // last written + 1, before the ++ that follows
       ps->lastsaved = eadr - 1;
     } else {
-      hts_log_print(opt, LOG_WARNING, "Error building relative link %s and %s",
-                    afs->save, heap_relative_sav(opt, ptr, from_parent));
+      hts_log_print(opt, warn_once_level(&ps->page.warned_relative),
+                    "Error building relative link %s and %s", afs->save,
+                    heap_relative_sav(opt, ptr, from_parent));
     }
   }
   *add_class_dots_to_patch_io = add_class_dots_to_patch;
@@ -3147,8 +3158,9 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
    stops the crawl when the table is full. Returns HTS_FALSE when recording
    fails, and the parse must then end. */
 static hts_boolean
-capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
-               hash_struct *const hash, const int numero_passe, const int ptr,
+capture_record(parse_state *const ps, httrackp *const opt,
+               htsmoduleStructExtended *const stre, hash_struct *const hash,
+               const int numero_passe, const int ptr,
                const char *const codebase, const parse_link *const lk,
                lien_adrfilsave *const afs, const lien_adrfil *const former,
                const hts_fetch_meta *const link_fetch, const int forbidden_url,
@@ -3161,7 +3173,8 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
       hts_link_refused(opt, ptr, afs->af.adr, afs->af.fil, HTS_REFUSAL_TOO_LONG,
                        NULL);
     afs->af.adr[0] = '\0';
-    hts_log_print(opt, LOG_WARNING, "Link is too long: %s", afs->save);
+    hts_log_print(opt, warn_once_level(&ps->page.warned_too_long),
+                  "Link is too long: %s", afs->save);
   }
 
   /* -t: a refused link is still recorded, to be probed and never saved */
@@ -3845,8 +3858,8 @@ capture_link(parse_state *const ps, const parse_link *const lk,
               hts_robots_unread_forbids(opt, sback, cache, ptr, numero_passe,
                                         afs.af.adr, afs.af.fil))
             just_test_it = 0;
-          if (!capture_record(opt, stre, hash, numero_passe, ptr, codebase, lk,
-                              &afs, &former, link_fetch, forbidden_url,
+          if (!capture_record(ps, opt, stre, hash, numero_passe, ptr, codebase,
+                              lk, &afs, &former, link_fetch, forbidden_url,
                               just_test_it, set_prio_to, meme_adresse)) {
             return CAPTURE_LINK_FAIL;
           }

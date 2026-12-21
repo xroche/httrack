@@ -35,6 +35,13 @@ rel 'dir/page.html?x=1' 'dir/index.html?y=2' 'page.html' # ? stripped
 long=$(printf '%01023d' 0)
 rel "$long" 'index.html' "$long"
 rel "${long}0" 'index.html' '<ERROR>'
+# each directory of the page path ("a/") turns into a longer "../", so two legal
+# paths can exceed the caller's 2048 bytes, while going up or at the link itself
+up=$(printf '../%.0s' $(seq 340))
+rel 'abc' "$(printf 'a/%.0s' $(seq 340))p.html" "${up}abc" # longest kept: 1023
+rel 'x' "$(printf 'a/%.0s' $(seq 683))p.html" '<ERROR>'    # the ../ alone: 2049
+far=$(printf 'b/%.0s' $(seq 505))
+rel "${far}x.html" "$(printf 'a/%.0s' $(seq 480))p.html" '<ERROR>' # with the link: 2456
 
 ### ident_url_relatif
 
