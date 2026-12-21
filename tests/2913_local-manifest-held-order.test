@@ -1,0 +1,57 @@
+#!/bin/bash
+# --manifest writes the lines held until the crawl ends in URL order, so the
+# same crawl gives the same file.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_manifest_held.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+# a sitemap file has no saved copy, so its line waits for the close
+root="${tmpdir}/root"
+mkdir -p "${root}/held"
+echo '<html><body>start</body></html>' >"${root}/start.html"
+
+local_server_start --root "$root"
+require_httrack
+
+# the index lists its sitemaps against URL order
+{
+    echo '<?xml version="1.0" encoding="UTF-8"?>'
+    echo '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+    for n in 7 6 5 4 3 2 1 0; do
+        echo "<sitemap><loc>${BASEURL}/held/s${n}.xml</loc></sitemap>"
+        printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' \
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>' \
+            >"${root}/held/s${n}.xml"
+    done
+    echo '</sitemapindex>'
+} >"${root}/held/index.xml"
+
+out="${tmpdir}/crawl"
+manifest="${out}/hts-manifest.jsonl"
+local_crawl --log "${tmpdir}/log" --quiet --timeout=30 --manifest --sitemap \
+    -r3 -F 'heldsitemap-agent' -O "$out" "${BASEURL}/start.html"
+
+got=$(
+    "$python" - "$(nativepath "$manifest")" <<'EOF2' | tr -d '\r'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as fp:
+    urls = [json.loads(line)["url"] for line in fp]
+held = [u.rsplit("/", 1)[-1] for u in urls if "/held/" in u]
+print(" ".join(held))
+EOF2
+)
+want="index.xml s0.xml s1.xml s2.xml s3.xml s4.xml s5.xml s6.xml s7.xml"
+test "$got" = "$want" ||
+    fail_dump "held lines out of URL order: got [$got], want [$want]" "$manifest"
+ok "held manifest lines come out in URL order"

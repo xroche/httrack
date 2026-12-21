@@ -752,6 +752,8 @@ class Handler(SimpleHTTPRequestHandler):
     # ... and one that points the sitemap at the site root, to check a subtree
     # crawl is not widened by where the site chooses to put its sitemap.
     SCOPE_SITEMAP_UA = "scopesitemap"
+    # ... and one that names held/index.xml, which the test serves from --root.
+    HELD_SITEMAP_UA = "heldsitemap"
     # ... and one whose probe fails, with a body past the 1070 bytes that
     # issue #769's over-read needed.
     ERROR_ROBOTS_UA = "errorrobots"
@@ -871,6 +873,8 @@ class Handler(SimpleHTTPRequestHandler):
             body = "User-agent: *\nDisallow: /sitemap.xml\n"
         elif self.SCOPE_SITEMAP_UA in ua:
             body += f"Sitemap: http://{host}/scopesitemap.xml\n"
+        elif self.HELD_SITEMAP_UA in ua:
+            body += f"Sitemap: http://{host}/held/index.xml\n"
         elif self.NO_SITEMAP_UA not in ua:
             body += f"Sitemap: http://{host}/sitemapdir/index.xml\n"
         body = body.encode()
