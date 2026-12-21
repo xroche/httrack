@@ -881,6 +881,9 @@ void secret_vfprintf(httrackp *opt, FILE *fp,
 /* Skip the blanks and scheme of a URL a user typed, then its login. */
 const char *login_start(const char *adr);
 const char *login_end(const char *adr);
+/* Returns url, a URL a user typed, past its login, which runs to the last '@'
+   before the first '/', or login_start(url) when it has none. */
+const char *typed_login_end(const char *url);
 /* Copies url, a URL a user typed, to dst with each '?', '#'
    and '\' before the last '@' preceding the first '/' written as %XX, so its
    login reads as it always has. Returns HTS_FALSE when dst was too small. */

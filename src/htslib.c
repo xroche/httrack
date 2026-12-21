@@ -3893,12 +3893,19 @@ static const char *adr_login_end(const char *adr) {
   return hts_span_present(v.userinfo) ? v.host.p : adr_login_start(adr);
 }
 
-hts_boolean hts_escape_typed_login(const char *url, hts_buf dst) {
+const char *typed_login_end(const char *url) {
   const char *const start = login_start(url);
   const char *const at = strrchr_limit(start, '@', strchr(start, '/'));
 
+  return at != NULL ? at : start;
+}
+
+hts_boolean hts_escape_typed_login(const char *url, hts_buf dst) {
+  const char *const start = login_start(url);
+  const char *const end = typed_login_end(url);
+
   return hts_escape_span(hts_span_of(url),
-                         hts_span_between(start, at != NULL ? at - 1 : start),
+                         hts_span_between(start, end > start ? end - 1 : start),
                          "?#\\", dst);
 }
 

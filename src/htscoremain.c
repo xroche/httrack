@@ -1264,7 +1264,6 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 static hts_boolean cmdl_shortopt_has(const char *s, char c);
 static hts_boolean cmdl_shortopt_named(const char *s, const char *opt);
 static void cmdl_doit_line(String *line, const cmdl_argv *cmd);
-static int check_path(String *s, char *defaultname);
 
 // Main, récupère les paramètres et appelle le robot
 HTSEXT_API int hts_main2(int argc, char **argv, httrackp * opt) {
@@ -4230,8 +4229,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
 // main() subroutines
 
-// vérifier chemin path
-static int check_path(String *s, char *defaultname) {
+/* See htscoremain.h. */
+int check_path(String *s, char *defaultname) {
   int i;
   int return_value = 0;
 
@@ -4249,12 +4248,16 @@ static int check_path(String *s, char *defaultname) {
   if (StringNotEmpty(*s)) {
     if (StringRight(*s, 1) == '#') {
       if (strnotempty((defaultname ? defaultname : ""))) {
-        char *a = strchr(defaultname, '#');     // we never know..
+        // others may read the folder name, so it carries no login
+        char *const host =
+            defaultname + (typed_login_end(defaultname) - defaultname);
+        char *a = strchr(host, '#'); // we never know..
 
         if (a)
           *a = '\0';
         StringPopRight(*s);
-        StringCat(*s, defaultname);
+        StringMemcat(*s, defaultname, login_start(defaultname) - defaultname);
+        StringCat(*s, host);
       } else {
         StringClear(*s);        // Clear path (no name/default url given)
       }
