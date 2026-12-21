@@ -34,6 +34,7 @@ INDEX_LINKS = [
     "/c8/a",  # chain /a -> /a/ -> /b
     "/c9/A",  # case replay /A -> /a -> /a/, delayed path
     "/c9b/A/",  # case replay /A/ -> /a/ -> /a, check_moved path
+    "/c10/a/",  # -> /c10/a, a PDF (check_moved path)
 ]
 
 ROUTES = {
@@ -66,6 +67,8 @@ ROUTES = {
     "/c9b/A/": (301, "/c9b/a/", None),
     "/c9b/a/": (301, "/c9b/a", None),
     "/c9b/a": (200, "text/html", page("c9b page")),
+    "/c10/a/": (301, "/c10/a", None),
+    "/c10/a": (200, "application/pdf", PDF),
 }
 
 

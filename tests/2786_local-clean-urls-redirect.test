@@ -2,7 +2,7 @@
 #
 # --clean-urls (#2784, section 4.4): /a and /a/ are one file only when a
 # redirect says so, a bounce between them stops at its second hop, and a
-# refused target refuses the source too. Each /cN/ of the fixture is one case.
+# refused target keeps today's handling. Each /cN/ of the fixture is one case.
 
 set -euo pipefail
 
@@ -82,11 +82,15 @@ no_file on c5/a/index.html
 no_file on c5b/a/index.html
 test "$(log_count on 'Redirect loop between two URLs of one file')" -eq 2 ||
     fail_dump "on: expected 2 loop errors" "$tmpdir/on/hts-log.txt"
-# c6, c7: a refused target refuses its source
+# c6, c7: a refused target keeps today's absolute link, or "moved" page
 no_file on c6/a/index.html
-no_file on c7/a/index.html
-test "$(log_count on 'Redirect target refused, not saved')" -eq 1 ||
-    fail_dump "on: expected 1 refusal" "$tmpdir/on/hts-log.txt"
+has_text on index.html "href=\"http://127.0.0.1:$port/c6/a/\""
+has_text on c7/a/index.html "URL=http://127.0.0.1:$port/c7/a"
+# c10: a same-file target that is no page leaves a "moved" page at the name
+has_text on c10/a/index.html 'URL=../a.pdf'
+has_text on c10/a.pdf '%PDF'
+test "$(log_count on 'unexpected duplicate')" -eq 0 ||
+    fail_dump "on: duplicate entry" "$tmpdir/on/hts-log.txt"
 # c8: the chain /a -> /a/ -> /b reaches /b
 has_text on c8/b/index.html "<h1>c8 b</h1>"
 has_text on c8/a/index.html 'URL=../b/index.html'

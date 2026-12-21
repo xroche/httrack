@@ -923,6 +923,17 @@ static hts_boolean clean_urls_folds(const httrackp *opt, const char *adr,
   return HTS_TRUE;
 }
 
+/* Is the name free, or held by link ptr as the source of the redirect
+   chain being named? --clean-urls then gives the chain one name. */
+static hts_boolean savename_free_for_chain(const httrackp *opt, int holder, int ptr,
+                                           const lien_adrfil *former) {
+  if (holder < 0)
+    return HTS_TRUE;
+  return opt->clean_urls && former != NULL && holder == ptr &&
+         strcmp(heap_at(opt, holder)->adr, former->adr) == 0 &&
+         strcmp(heap_at(opt, holder)->fil, former->fil) == 0;
+}
+
 // Build the local save name (save) from adr/fil; renames on collision
 // (e.g. INDEX.HTML vs index.html).
 static int url_savename_try(lien_adrfilsave *const afs,
@@ -2218,7 +2229,10 @@ static int url_savename_try(lien_adrfilsave *const afs,
   // rename on collision: the ADR_PATH lookup at the top of url_savename()
   // returned any link this URL already is, so the name's holder is another URL
   if (!page_name && opt->liens != NULL &&
-      hash_read(hash, afs->save, NULL, HASH_STRUCT_FILENAME) >= 0) {
+      !savename_free_for_chain(opt,
+                               hash_read(hash, afs->save, NULL,
+                                         HASH_STRUCT_FILENAME),
+                               ptr, former)) {
     /* the naming mode, which decides each name the walk tries */
     const char kind = (char) ('0' + opt->savename_83);
     char BIGSTK first[HTS_URLMAXSIZE * 2];
