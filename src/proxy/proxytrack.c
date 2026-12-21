@@ -1310,10 +1310,20 @@ static int proxytrack_start_ICP(PT_Indexes indexes, T_SOC soc) {
         unsigned short Message_Length = READ_NET16(&buffer[2]);
         unsigned int Request_Number = READ_NET32(&buffer[4]); /* Session ID */
         unsigned char *Payload = &buffer[20];
+        /* Opcodes a cache receives in return, from a peer or an echo port */
+        const hts_boolean isReply =
+            Opcode == ICP_OP_HIT || Opcode == ICP_OP_MISS ||
+            Opcode == ICP_OP_ERR || Opcode == ICP_OP_SECHO ||
+            Opcode == ICP_OP_DECHO || Opcode == ICP_OP_MISS_NOFETCH ||
+            Opcode == ICP_OP_DENIED || Opcode == ICP_OP_HIT_OBJ;
 
         /* Clear past the datagram, or strlen() reads the previous one */
         memset(&buffer[n], 0, (size_t) (bufferSize + 1 - n));
-        if (Message_Length <= bufferSize - 20) {
+        if (isReply) {
+          /* never answered (RFC 2186), or two caches could loop */
+          LogRequest = "REPLY";
+          LogReply = "IGNORED";
+        } else if (Message_Length <= bufferSize - 20) {
           if (Opcode >= ICP_OP_MIN && Opcode <= ICP_OP_MAX) {
             if (Version == 2) {
               switch (Opcode) {
@@ -1359,17 +1369,7 @@ static int proxytrack_start_ICP(PT_Indexes indexes, T_SOC soc) {
                               0, 0, 0, UrlRequest);
                     LogReply = "ICP_OP_MISS_NOFETCH";
                   }
-                }
-                break;
-              case ICP_OP_SECHO:
-                {
-                  UrlRequest = &Payload[4];
-                  LogRequest = "ICP_OP_QUERY";
-                  LogReply = "ICP_OP_QUERY";
-                  ICP_reply(&SOCaddr_sockaddr(clientAddr), clientAddrLen, soc, ICP_OP_SECHO,
-                            Version, 0, Request_Number, 0, 0, 0, UrlRequest);
-                }
-                break;
+              } break;
               default:
                 LogRequest = "NOTIMPLEMENTED";
                 LogReply = "ICP_OP_ERR";
