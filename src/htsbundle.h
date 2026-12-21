@@ -118,9 +118,9 @@ hts_span cookie_field(const char *line, int n);
 HTS_CHECK_RESULT char *cookie_find_exact(char *s, const char *cook_name,
                                          const char *domain, const char *path);
 
-/* cookie_set, but when the jar is full, evict records whose name, domain and
-   path keep lacks first, adding their count to *evicted. keep must hold the
-   record already, so it is known to fit an empty jar. */
+/* cookie_set, but when the jar is full, first evict records whose name, domain
+   and path keep lacks from hosts over their share, adding their count to
+   *evicted. HTS_FALSE when that frees too little. */
 HTS_CHECK_RESULT hts_boolean cookie_set_making_room(
     t_cookie *cookie, const char *cook_name, const char *cook_value,
     const char *domain, const char *path, const cookie_attr *attr,

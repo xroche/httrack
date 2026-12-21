@@ -674,13 +674,11 @@ static hts_boolean bundle_admit(cookie_filter *filter, t_cookie *cookie,
     filter->why = "the cookie jar did not store a cookie";
     return HTS_FALSE;
   }
-  /* The bundles fit an empty jar, so the jar's other records give way, those
-     no bundle names first. Servers write cookies.txt, so they may fill it. */
+  /* Servers write cookies.txt and may fill the jar, so a host over its share
+     gives way, but never a record a bundle names. */
   if (ctx->alone != NULL &&
       !cookie_set_making_room(cookie, name, value, domain, path, attr,
-                              ctx->all_bundles, &ctx->evicted) &&
-      !cookie_set_making_room(cookie, name, value, domain, path, attr,
-                              ctx->alone, &ctx->evicted)) {
+                              ctx->all_bundles, &ctx->evicted)) {
     filter->why = "the cookie jar did not store a cookie";
     return HTS_FALSE;
   }

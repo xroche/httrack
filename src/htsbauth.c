@@ -151,6 +151,7 @@ static hts_boolean cookie_fits(t_cookie *cookie, const char *domain,
 static hts_boolean cookie_make_room(t_cookie *cookie, const char *domain,
                                     const char *cook_name, const char *path,
                                     size_t need);
+static hts_boolean cookie_over_share(size_t count, size_t bytes);
 
 /* Write domain into host as cookie_host does, and say whether a jar can
    store the record's fields. */
@@ -315,14 +316,15 @@ static hts_boolean cookie_key_in(t_cookie *keep, const char *rec) {
   return HTS_FALSE;
 }
 
-/* Evict records keep has no key of until need more bytes fit, the host with
-   the most such bytes first, its shortest path first. Returns the count. */
+/* Evict records keep has no key of until need more bytes fit, taken only from
+   hosts over their share, the largest first, its shortest path first, as
+   cookie_make_room does. Returns the count. */
 static size_t cookie_evict_unkept(t_cookie *cookie, t_cookie *keep,
                                   size_t need) {
   char *const data = cookie->data;
   size_t n = 0, total = strlen(data), evicted = 0, i, j;
-  size_t *off = NULL, *len = NULL, *host = NULL, *bytes = NULL;
-  unsigned char *gone = NULL;
+  size_t *off = NULL, *len = NULL, *host = NULL, *bytes = NULL, *count = NULL;
+  unsigned char *kept = NULL, *gone = NULL;
   char *a, *dst;
 
   for (a = data; *a != '\0'; a = cookie_nextfield(a))
@@ -331,43 +333,48 @@ static size_t cookie_evict_unkept(t_cookie *cookie, t_cookie *keep,
   len = calloct(n + 1, sizeof(*len));
   host = calloct(n + 1, sizeof(*host));
   bytes = calloct(n + 1, sizeof(*bytes));
+  count = calloct(n + 1, sizeof(*count));
+  kept = calloct(n + 1, 1);
   gone = calloct(n + 1, 1);
   if (off == NULL || len == NULL || host == NULL || bytes == NULL ||
-      gone == NULL)
+      count == NULL || kept == NULL || gone == NULL)
     goto done;
-  // host[i] is the index of the first unkept record of i's host, n if kept
+  // host[i] is the index of the first record of i's host, which tallies it
   for (a = data, i = 0; *a != '\0'; a = cookie_nextfield(a), i++) {
     off[i] = (size_t) (a - data);
     len[i] = (size_t) (cookie_nextfield(a) - a);
-    host[i] = n;
-    if (cookie_key_in(keep, a))
-      continue;
+    kept[i] = cookie_key_in(keep, a) ? 1 : 0;
     for (j = 0; j < i; j++) {
       if (host[j] == j &&
           hts_span_eq_ci(cookie_bare(cookie_field(data + off[j], 0)),
                          cookie_bare(cookie_field(a, 0))))
         break;
     }
-    host[i] = j < i ? j : i;
-    bytes[host[i]] += len[i];
+    host[i] = j;
+    bytes[j] += len[i];
+    count[j]++;
   }
   while (need > cookie->max_len || total > cookie->max_len - need) {
-    size_t big = n;
+    size_t big = n, victim = n;
 
     for (j = 0; j < n; j++) {
-      if (bytes[j] != 0 && (big == n || bytes[j] > bytes[big]))
-        big = j;
+      if (host[j] == j && cookie_over_share(count[j], bytes[j]) &&
+          (big == n || bytes[j] > bytes[big])) {
+        // a host whose records keep holds alone has nothing to give
+        for (i = n; i-- > 0;) {
+          if (host[i] == j && !kept[i] && !gone[i])
+            break;
+        }
+        if (i != (size_t) -1)
+          big = j, victim = i;
+      }
     }
-    if (big == n)
+    if (victim == n)
       break;
-    // records are kept longest path first, so the last has the shortest
-    for (i = n; i-- > 0;) {
-      if (host[i] == big && !gone[i])
-        break;
-    }
-    gone[i] = 1;
-    bytes[big] -= len[i];
-    total -= len[i];
+    gone[victim] = 1;
+    bytes[big] -= len[victim];
+    count[big]--;
+    total -= len[victim];
     evicted++;
   }
   for (dst = data, i = 0; i < n; i++) {
@@ -382,6 +389,8 @@ done:
   freet(len);
   freet(host);
   freet(bytes);
+  freet(count);
+  freet(kept);
   freet(gone);
   return evicted;
 }

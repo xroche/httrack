@@ -704,9 +704,9 @@ control byte or is too long, in the cookie jar too and even under
 .IR \-b0 .
 A second
 .I ua
-line, header lines over 8192 bytes, or more cookies than an empty cookie jar
-holds stop the run too. When older cookies fill the jar, HTTrack drops some of
-them to make room for the bundle cookies, and warns. A
+line, header lines over 8192 bytes, or a full cookie jar stops the run too,
+unless a host holds more than its share of the jar. HTTrack then drops
+some of that host's older cookies for the bundle cookies, and warns. A
 repeated cookie line or an unknown key only warns, and so does an unknown #
 line in the cookie jar. Before the
 .I cookies
