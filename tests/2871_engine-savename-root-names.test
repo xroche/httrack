@@ -39,3 +39,19 @@ tail_is '/d/con%20ference.txt' 'www.example.com/d/con ference.txt'
 tail_is '/nul%20.txt' 'nul_ .txt' type=100
 
 selftest_run_queued
+
+# A placeholder must not resolve to the project's own file on disk.
+HTTRACK_PATH=$(httrack_path)
+proj=$(mktemp -d)
+cleanup_push rm -rf "$proj"
+printf 'x\n' >"$proj/cookies.txt"
+printf 'x\n' >"$proj/p.bin"
+for want in 'p.bin' 'cookies.txt.0.delayed'; do
+    fil=/${want%.0.delayed}
+    got=$("$HTTRACK_PATH" -O "$proj" '-#test=savename' "$fil" text/plain \
+        type=100 statuscode=301) || fail "savename $fil: the engine failed"
+    case $got in
+    *"/$want") ;;
+    *) fail "savename $fil: expected a name ending [/$want], got [$got]" ;;
+    esac
+done

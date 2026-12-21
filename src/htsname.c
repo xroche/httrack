@@ -669,6 +669,19 @@ static hts_boolean url_savename_undelay(httrackp *opt, hts_buf save,
   /* back_add()'s on-disk resume skips HTML, its links having moved */
   if (ishtml(opt, candidate) == 1)
     return HTS_FALSE;
+  /* the placeholder passed the reserved-name check, the bare name may not */
+  {
+    const char *const html = StringBuff(opt->path_html_utf8);
+    const size_t hlen = strlen(html);
+    char BIGSTK rel[HTS_URLMAXSIZE * 2];
+
+    if (strncmp(candidate, html, hlen) == 0) {
+      strcpybuff(rel, candidate + hlen);
+      url_savename_escape_reserved(HTS_BUF(rel));
+      if (strcmp(rel, candidate + hlen) != 0)
+        return HTS_FALSE;
+    }
+  }
   if (fsize_utf8(fconv(catbuff, sizeof(catbuff), candidate)) <= 0)
     return HTS_FALSE;
   hts_log_print(opt, LOG_DEBUG,
