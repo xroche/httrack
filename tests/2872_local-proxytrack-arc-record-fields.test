@@ -1,0 +1,254 @@
+#!/bin/bash
+# A URL-record line of the .arc writer must hold each value as a single field,
+# and must be no longer than what the loader reads. If not, a cached entry
+# chooses its own record length, and its body is loaded as a record for any URL.
+
+set -euo pipefail
+export LC_ALL=C
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+dir=$(mktemp -d)
+cleanup() { rm -rf "$dir"; }
+cleanup_push cleanup
+
+# the longest line the loader reads in full: sizeof(_PT_Index__Arc.line) - 2
+LINEMAX=2046
+BODY=BODYMARKER
+printf '%s' "$BODY" >"$dir/body"
+
+enc() { printf '%d\n%s' "${#1}" "$1"; }
+
+# A version-1.4 .dat record, framed as cache_rstr() reads it. $1 is the
+# content-type, $2 the Location and $3 a file with the body.
+record() {
+    local size
+    size=$(size_of "$3")
+    enc 200
+    enc "$size"
+    enc OK
+    enc "$1"
+    enc ""
+    enc ""
+    enc ""
+    enc "$2"
+    enc ""
+    enc ""
+    enc ""
+    enc ""
+    enc HTS
+    enc "$size"
+    cat "$3"
+}
+
+# Start an empty cache, $dir/c.ndx with $dir/c.dat.
+cache_new() {
+    : >"$dir/c.dat"
+    {
+        enc CACHE-1.4
+        enc "Wed, 01 Jan 2025 00:00:00 GMT"
+    } >"$dir/c.ndx"
+}
+
+# Append one entry. Its URL is the two index fields $1 and $2 joined, and the
+# reader keeps 1024 bytes of the first. $3 content-type, $4 Location, $5 body.
+cache_add() {
+    printf 'X\n%s\n%s\n%d\n' "$1" "$2" "$(size_of "$dir/c.dat")" >>"$dir/c.ndx"
+    record "$3" "$4" "$5" >>"$dir/c.dat"
+}
+
+# Convert $2 into $3 for the case named $1. Sets items to the entries read.
+convert() {
+    proxytrack --convert "$3" "$2" >"$dir/log" 2>&1 ||
+        fail "$1: proxytrack died: $(<"$dir/log")"
+    items=$(sed -n 's/^processed: .*(\([0-9]*\) items added)$/\1/p' "$dir/log")
+}
+
+# Convert a cache of a single entry: the case name, then the cache_add
+# arguments. Sets rec to the record line and f1 to f10 to its fields. There must
+# be ten of them, and the tenth must equal the number of bytes after the line.
+one_entry() {
+    local name=$1 off total
+    shift
+    cache_new
+    cache_add "$@"
+    convert "$name" "$dir/c.ndx" "$dir/out.arc"
+    test "$items" = 1 || fail "$name: the cache itself did not load"
+    rec=$(grep -a -m1 '^http://example.com/' "$dir/out.arc") ||
+        fail "$name: entry dropped from the .arc: $(<"$dir/log")"
+    # shellcheck disable=SC2034 # each case uses only some of the fields
+    read -r f1 f2 f3 f4 f5 f6 f7 f8 f9 f10 extra <<<"$rec"
+    { test -n "$f10" && test -z "$extra"; } ||
+        fail "$name: the record line does not hold ten fields: $rec"
+    off=$(grep -abo -m1 '^http://example.com/' "$dir/out.arc" | cut -d: -f1)
+    total=$(size_of "$dir/out.arc")
+    test "$((total - off - ${#rec} - 1))" = "$f10" ||
+        fail "$name: the length field does not count the record's bytes: $rec"
+}
+
+# Loading the archive again must give the record under the name it was written.
+reread() {
+    convert "$1" "$dir/out.arc" "$dir/again.arc"
+    test "$items" = 1 || fail "$1: the record was not read back: $(<"$dir/log")"
+    grep -aqF -- "$f1 " "$dir/again.arc" ||
+        fail "$1: the record was read back under another name"
+}
+
+# Control: values with nothing to escape must be written unchanged.
+one_entry "plain entry" example.com/p.html "" text/html /next.html "$dir/body"
+test "$f1 $f4 $f7" = "http://example.com/p.html text/html /next.html" ||
+    fail "a plain entry was rewritten: $rec"
+reread "plain entry"
+# the same with no Location: both sweeps below start from its line length
+one_entry "short entry" example.com/p.html "" text/html "" "$dir/body"
+test "$f7" = - || fail "an entry without Location did not write '-': $rec"
+base=${#rec}
+# the part of the line that is not the URL
+fixed=$((${#rec} - ${#f1}))
+
+# A blank in each of the values that come from a cache entry. Left as it is, it
+# moves every later field by one, and the loader reads the length in the tenth.
+one_entry "blank in the URL" "example.com/b c.html" "" text/html "" "$dir/body"
+test "$f1" = "http://example.com/b%20c.html" ||
+    fail "a blank in the URL was not escaped: $rec"
+reread "blank in the URL"
+one_entry "blank in the type" example.com/p.html "" "text/html 0 f 9" "" "$dir/body"
+test "$f4" = "text/html%200%20f%209" ||
+    fail "a blank in the content type was not escaped: $rec"
+reread "blank in the type"
+one_entry "blank in the Location" example.com/p.html "" text/html "/t 0 f 9" "$dir/body"
+test "$f7" = "/t%200%20f%209" ||
+    fail "a blank in the Location was not escaped: $rec"
+reread "blank in the Location"
+# a newline would end the record line, and a tab is dropped by the loader
+one_entry "controls in the Location" example.com/p.html "" text/html \
+    $'/a\tb\nhttp://example.com/c' "$dir/body"
+test "$f7" = "/a%09b%0Ahttp://example.com/c" ||
+    fail "control bytes in the Location were not escaped: $rec"
+reread "controls in the Location"
+
+# When the Location makes the line too long, "-" is written for it and the
+# header block still carries it. Step the line over the loader's bound one byte
+# at a time: the loader clips a line a single byte too long, and then reads the
+# length from a different field.
+kept=0
+dropped=0
+longest=0
+for n in $(seq $((LINEMAX - base - 2)) $((LINEMAX - base + 5))); do
+    loc=/$(repeat_chars $((n - 1)) L)
+    one_entry "$n-byte Location" example.com/p.html "" text/html "$loc" "$dir/body"
+    test "${#rec}" -le "$LINEMAX" ||
+        fail "a $n-byte Location made a ${#rec}-byte record line"
+    got=$(runlen "$dir/out.arc" L)
+    test "${got:-0}" = "$((n - 1))" ||
+        fail "a $n-byte Location left the header block"
+    if test "$f7" = -; then
+        # with the Location in place of the "-", the line would be this long
+        test "$((${#rec} - 1 + n))" -gt "$LINEMAX" ||
+            fail "a $n-byte Location was dropped from a line it fits"
+        dropped=$((dropped + 1))
+    else
+        test "$f7" = "$loc" || fail "a $n-byte Location was cut: ${#f7} bytes"
+        kept=$((kept + 1))
+        longest=${#rec}
+    fi
+    reread "$n-byte Location"
+done
+{ test "$kept" -ge 2 && test "$dropped" -ge 2; } ||
+    fail "the Location sweep kept $kept and dropped $dropped: it missed the bound"
+test "$longest" = "$LINEMAX" ||
+    fail "the longest line with a Location is $longest bytes, not $LINEMAX"
+
+# When the URL alone makes the line too long, no line can name the entry: it is
+# skipped, and the other entries of the cache are written all the same. The
+# walk over the bound is the same as above.
+kept=0
+skipped=0
+longest=0
+first=example.com/$(repeat_chars 1012 f)
+for n in $(seq $((LINEMAX - fixed - 2)) $((LINEMAX - fixed + 5))); do
+    # "http://" takes 7 bytes and the first index field 1024
+    second=$(repeat_chars $((n - 1031)) s)
+    cache_new
+    cache_add "$first" "$second" text/html "" "$dir/body"
+    cache_add example.org/other.html "" text/html "" "$dir/body"
+    convert "$n-byte URL" "$dir/c.ndx" "$dir/out.arc"
+    test "$items" = 2 || fail "$n-byte URL: the cache itself did not load"
+    grep -aq '^http://example.org/other.html ' "$dir/out.arc" ||
+        fail "$n-byte URL: the entry beside it was lost"
+    if rec=$(grep -a -m1 '^http://example.com/f' "$dir/out.arc"); then
+        test "${#rec}" -le "$LINEMAX" ||
+            fail "a $n-byte URL made a ${#rec}-byte record line"
+        test "${rec%% *}" = "http://$first$second" ||
+            fail "a $n-byte URL was cut"
+        kept=$((kept + 1))
+        longest=${#rec}
+        want=2
+    else
+        test "$((fixed + n))" -gt "$LINEMAX" ||
+            fail "a $n-byte URL was skipped from a line it fits"
+        grep -aq 'does not fit an .arc record line' "$dir/log" ||
+            fail "a skipped $n-byte URL was not reported"
+        skipped=$((skipped + 1))
+        want=1
+    fi
+    convert "$n-byte URL, read back" "$dir/out.arc" "$dir/again.arc"
+    test "$items" = "$want" ||
+        fail "$n-byte URL: $items of $want records read back: $(<"$dir/log")"
+done
+{ test "$kept" -ge 2 && test "$skipped" -ge 2; } ||
+    fail "the URL sweep kept $kept and skipped $skipped: it missed the bound"
+test "$longest" = "$LINEMAX" ||
+    fail "the longest line with a URL is $longest bytes, not $LINEMAX"
+
+# The forgery itself. After a blank, the URL carries on with the remaining
+# fields of a record line, and ends with a length that stops the record at the
+# start of the body. The body holds a separator, then a complete record for a
+# page of another host.
+FORGED=http://bank.example/login.html
+{
+    printf 'HTTP/1.0 200 OK\r\nContent-Type: text/html\r\n'
+    printf 'Content-Length: 6\r\n\r\nFORGED'
+} >"$dir/reply"
+{
+    printf '\n%s 0.0.0.0 20240101000000 text/html 200 - - 0 f %d\n' "$FORGED" \
+        "$(size_of "$dir/reply")"
+    cat "$dir/reply"
+} >"$dir/carrier"
+CARRIER="example.com/x 0.0.0.0 20240101000000 text/html 200 - - 0 f"
+
+# Convert a cache of two entries: the carrier, whose URL ends with the length
+# $1, and an honest one. Sets block to the size of the header block written
+# before the carrier's body. The last field of the line is always the length,
+# whatever else the line holds.
+carrier() {
+    cache_new
+    cache_add "$CARRIER $1" "" text/html "" "$dir/carrier"
+    cache_add example.org/other.html "" text/html "" "$dir/body"
+    convert "carrier" "$dir/c.ndx" "$dir/out.arc"
+    test "$items" = 2 || fail "carrier: the cache itself did not load"
+    rec=$(grep -a -m1 '^http://example.com/x' "$dir/out.arc") ||
+        fail "carrier: entry dropped from the .arc: $(<"$dir/log")"
+    block=$((${rec##* } - $(size_of "$dir/carrier")))
+}
+
+# a first run measures the block, and the second puts that size in the URL
+carrier 000
+named=$block
+test "${#named}" = 3 || fail "the header block is $named bytes, not three digits"
+carrier "$named"
+# An attack that is not armed would fail for any writer and prove nothing, so
+# the length named in the URL must be the offset of the body.
+test "$block" = "$named" ||
+    fail "carrier: the header block is $block bytes, and the URL names $named"
+test "${rec%% *}" = "http://${CARRIER// /%20}%20$named" ||
+    fail "carrier: the URL is not one field: $rec"
+convert "carrier, read back" "$dir/out.arc" "$dir/again.arc"
+# a record line from the writer has the writer's own file name before the length
+! grep -aqE "^$FORGED .* httrack_[0-9]+\\.arc [0-9]+\$" "$dir/again.arc" ||
+    fail "the body of one entry was loaded as a record for $FORGED"
+grep -aq '^http://example.org/other.html ' "$dir/again.arc" ||
+    fail "carrier: the entry beside it was not read back: $(<"$dir/log")"
+
+echo "OK: the .arc writer keeps each value in one field and the line within the loader's bound"
