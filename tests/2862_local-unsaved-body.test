@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# A reply whose body never reaches its save name must not pass off the file
-# already there as its body.
+# A reply must not pass off the file already at its save name as its body, and
+# bytes past its Content-Length are dropped.
 
 set -euo pipefail
 
@@ -27,6 +27,16 @@ assert_match 'GET /unsaved/overlong.m3u' "$reqs" "over-long playlist fetched"
 case "$reqs" in
 *STALE-*) fail "a stale file was parsed as a reply: $reqs" ;;
 esac
+case "$reqs" in
+*EXTRA*) fail "bytes past the Content-Length were parsed: $reqs" ;;
+esac
 assert_eq "/unsaved/STALE-A" "$(cat "${dir}/emptygz.m3u")" "previous copy kept"
-assert_eq "/unsaved/STALE-B" "$(cat "${dir}/overlong.m3u")" "previous copy kept"
+assert_eq "AAAAAAAAAA" "$(<"${dir}/overlong.bin")" "binary cut at its Content-Length"
+# the parser rewrites the saved playlist, so check what it kept
+saved=$(<"${dir}/overlong.m3u")
+assert_match 'track-1' "$saved" "announced bytes saved"
+case "$saved" in
+*EXTRA*) fail "bytes past the Content-Length were saved: $saved" ;;
+esac
+assert_match 'extra bytes dropped' "$(<"${out}/hts-log.txt")" "cut body warned"
 ok "no stale file stood for a reply"

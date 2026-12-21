@@ -5250,10 +5250,12 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             pass
 
-    # Playlists whose body never reaches their save name: an empty gzip-coded
-    # one, and one a byte longer than its Content-Length.
+    # An empty gzip-coded playlist, and replies longer than their Content-Length.
     def route_unsaved_index(self):
-        self.send_html('\t<a href="emptygz.m3u">a</a><a href="overlong.m3u">b</a>\n')
+        self.send_html(
+            '\t<a href="emptygz.m3u">a</a><a href="overlong.m3u">b</a>'
+            '<a href="overlong.bin">c</a>\n'
+        )
 
     def route_unsaved_emptygz(self):
         # no Content-Length: the close ends the empty body
@@ -5268,9 +5270,18 @@ class Handler(SimpleHTTPRequestHandler):
         self.close_connection = True
         self.send_response(200)
         self.send_header("Content-Type", "audio/x-mpegurl")
-        self.send_header("Content-Length", str(len(body) - 1))
+        self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        self.wfile.write(body + b"/unsaved/EXTRA\n")
+
+    def route_unsaved_overlong_bin(self):
+        body = b"A" * 10
+        self.close_connection = True
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body + b"EXTRA")
 
     # Raw responses for the header reader, sent whole or one byte per write. A
     # reader that takes bytes past the blank line corrupts the body.
@@ -5478,6 +5489,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/unsaved/index.html": route_unsaved_index,
         "/unsaved/emptygz.m3u": route_unsaved_emptygz,
         "/unsaved/overlong.m3u": route_unsaved_overlong,
+        "/unsaved/overlong.bin": route_unsaved_overlong_bin,
         "/cookies/entrance.php": route_entrance,
         "/cookies/second.php": route_second,
         "/cookies/third.php": route_third,

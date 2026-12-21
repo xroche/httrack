@@ -1408,17 +1408,39 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
        If the file is partial, the next run will attempt to continue it with compression too.
      */
     const hts_boolean cut_chunked = back_chunked_unterminated(&back[p]);
-    const hts_boolean short_body =
-        back[p].r.totalsize >= 0 && back[p].r.size != back[p].r.totalsize
-            ? HTS_TRUE
-            : HTS_FALSE;
+    /* http_xfread1() kept only the announced bytes of a longer body, which
+       the FTP worker does not do */
+    const hts_boolean long_body =
+        back[p].r.totalsize >= 0 && back[p].r.size > back[p].r.totalsize &&
+        !hts_starts_with_ci(back[p].url_adr, "ftp://");
+    const hts_boolean bad_length = back[p].r.totalsize >= 0 &&
+                                   back[p].r.size != back[p].r.totalsize &&
+                                   !long_body;
 
     /* a -t probe, unlike a type probe, has no save name and stops at the
        headers on purpose */
     const hts_boolean link_probe =
         back[p].testmode && back[p].url_sav[0] == '\0';
 
-    if ((short_body || cut_chunked) && !link_probe &&
+    /* A cut body is still this reply's, so keep it rather than restore the
+       previous copy, which would then pass as this reply. */
+    const hts_boolean skip_cache = long_body && !link_probe &&
+                                   statuscode_is_http(back[p].r.statuscode) &&
+                                   !opt->tolerant;
+
+    if (skip_cache) {
+      hts_log_print(opt, LOG_WARNING,
+                    "incomplete transfer (expected " LLintP
+                    " bytes, got " LLintP
+                    "): extra bytes dropped, file not cached, will be retried"
+                    " on the next update (use -%%B to cache anyway): %s%s",
+                    back[p].r.totalsize, back[p].r.size,
+                    adr_nologin(opt, back[p].url_adr), back[p].url_fil);
+    }
+    if (long_body)
+      back[p].r.size = back[p].r.totalsize;
+
+    if ((bad_length || cut_chunked) && !link_probe &&
         statuscode_is_http(back[p].r.statuscode) && !opt->tolerant) {
       if (cut_chunked) {
         hts_log_print(
@@ -1822,7 +1844,9 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
         }
 
         /* Cache */
-        if (!IS_DELAYED_EXT(back[p].url_sav)) {
+        if (skip_cache) {
+          /* warned above */
+        } else if (!IS_DELAYED_EXT(back[p].url_sav)) {
           cache_mayadd(opt, cache, &back[p].r, back[p].url_adr, back[p].url_fil,
                        back[p].url_sav);
         } else {
@@ -4818,6 +4842,9 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
       strcpybuff(back[i].r.msg, "No data (connection closed)");
     back[i].r.statuscode = STATUSCODE_CONNERROR;
   }
+  /* the bytes past a Content-Length leave the next reply unframed */
+  if (back[i].r.totalsize >= 0 && back[i].r.size > back[i].r.totalsize)
+    back[i].r.keep_alive = 0;
   // Close socket
   if (back[i].r.soc != INVALID_SOCKET) {
     /*KA deletehttp(&back[i].r); */
@@ -4855,10 +4882,8 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
     if (back[i].r.totalsize != back[i].r.size) { // mismatch
       if (!opt->tolerant) {
         deleteaddr(&back[i].r);
-        /* retry a short body, and drop a long one */
-        back[i].r.statuscode = back[i].r.size < back[i].r.totalsize
-                                   ? STATUSCODE_CONNERROR
-                                   : STATUSCODE_INVALID;
+        if (back[i].r.size < back[i].r.totalsize)
+          back[i].r.statuscode = STATUSCODE_CONNERROR; // recatch
         htsblk_failf(&back[i].r,
                      "Incorrect length (" LLintP " Bytes, " LLintP " expected)",
                      (LLint) back[i].r.size, (LLint) back[i].r.totalsize);
