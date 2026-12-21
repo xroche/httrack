@@ -1462,7 +1462,9 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 
         /* Undo the content coding */
         if (back[p].r.compressed) {
-          if (back[p].r.size > 0) {
+          /* an empty spool is decoded too, or a stale file at the save name
+             would stand for this body */
+          if (back[p].r.size > 0 || back[p].r.is_write) {
             // stats
             back[p].compressed_size = back[p].r.size;
             // en mémoire -> passage sur disque
@@ -4853,8 +4855,10 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
     if (back[i].r.totalsize != back[i].r.size) { // mismatch
       if (!opt->tolerant) {
         deleteaddr(&back[i].r);
-        if (back[i].r.size < back[i].r.totalsize)
-          back[i].r.statuscode = STATUSCODE_CONNERROR; // recatch
+        /* retry a short body, and drop a long one */
+        back[i].r.statuscode = back[i].r.size < back[i].r.totalsize
+                                   ? STATUSCODE_CONNERROR
+                                   : STATUSCODE_INVALID;
         htsblk_failf(&back[i].r,
                      "Incorrect length (" LLintP " Bytes, " LLintP " expected)",
                      (LLint) back[i].r.size, (LLint) back[i].r.totalsize);

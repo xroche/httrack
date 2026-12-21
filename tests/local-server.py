@@ -5250,6 +5250,28 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             pass
 
+    # Playlists whose body never reaches their save name: an empty gzip-coded
+    # one, and one a byte longer than its Content-Length.
+    def route_unsaved_index(self):
+        self.send_html('\t<a href="emptygz.m3u">a</a><a href="overlong.m3u">b</a>\n')
+
+    def route_unsaved_emptygz(self):
+        # no Content-Length: the close ends the empty body
+        self.close_connection = True
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/x-mpegurl")
+        self.send_header("Content-Encoding", "gzip")
+        self.end_headers()
+
+    def route_unsaved_overlong(self):
+        body = b"/unsaved/track-1\n"
+        self.close_connection = True
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/x-mpegurl")
+        self.send_header("Content-Length", str(len(body) - 1))
+        self.end_headers()
+        self.wfile.write(body)
+
     # Raw responses for the header reader, sent whole or one byte per write. A
     # reader that takes bytes past the blank line corrupts the body.
     FRAG_BODY = (
@@ -5453,6 +5475,9 @@ class Handler(SimpleHTTPRequestHandler):
         "/warc100/interim.html": route_warc100_interim,
         "/warc100/plain.html": route_warc100_plain,
         "/warc100/normal.html": route_warc100_normal,
+        "/unsaved/index.html": route_unsaved_index,
+        "/unsaved/emptygz.m3u": route_unsaved_emptygz,
+        "/unsaved/overlong.m3u": route_unsaved_overlong,
         "/cookies/entrance.php": route_entrance,
         "/cookies/second.php": route_second,
         "/cookies/third.php": route_third,

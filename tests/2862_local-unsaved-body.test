@@ -1,0 +1,30 @@
+#!/bin/bash
+#
+# A reply whose body never reaches its save name must not pass off the file
+# already there as its body.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_unsaved.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1
+out="${tmpdir}/out"
+dir="${out}/127.0.0.1_${SRV_PORT}/unsaved"
+mkdir -p "$dir"
+printf '/unsaved/STALE-A\n' >"${dir}/emptygz.m3u"
+printf '/unsaved/STALE-B\n' >"${dir}/overlong.m3u"
+
+local_crawl --log "${tmpdir}/crawl.log" -O "$out" -q \
+    "${BASEURL}/unsaved/index.html" || true
+
+reqs=$(<"$SRV_LOG")
+assert_match 'GET /unsaved/emptygz.m3u' "$reqs" "empty coded playlist fetched"
+assert_match 'GET /unsaved/overlong.m3u' "$reqs" "over-long playlist fetched"
+case "$reqs" in
+*STALE-*) fail "a stale file was parsed as a reply: $reqs" ;;
+esac
+ok "no stale file stood for a reply"
