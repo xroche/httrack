@@ -1495,8 +1495,8 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                         delayed_back.r.contenttype);
         }
 
-        /* #15: snapshot this URL's own Cookie header, unless the hop is
-           replayed from memory: nothing is sent, so no cookie can arrive. */
+        /* #15: snapshot this URL's own Cookie header, so only its own
+           Set-Cookie retries it. A hop replayed from memory sends nothing. */
         const hts_boolean cookie_watch = opt->accept_cookie &&
                                          opt->cookie != NULL && b >= 0 &&
                                          back_in_flight(&back[b]);
