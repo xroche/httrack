@@ -4257,6 +4257,18 @@ static void back_keep_existing(httrackp *opt, struct_back *sback, int i,
       b->url_sav, size_on_disk, why, adr_nologin(opt, b->url_adr), b->url_fil);
 }
 
+/* End the transfer so the slot is fetched again whole, with no Range. */
+static void back_restart_whole(httrackp *opt, struct_back *sback, int i,
+                               const char *msg) {
+  lien_back *const b = &sback->lnk[i];
+
+  deletehttp(&b->r);
+  b->r.statuscode = STATUSCODE_NON_FATAL;
+  b->r.refetch_wholefile = HTS_TRUE; // retry whole, no Range (#581)
+  strcpybuff(b->r.msg, msg);
+  back_set_finished(opt, sback, i);
+}
+
 // attente (gestion des buffers des sockets)
 /* Fail a slot whose socket cannot go into an fd_set, rather than overflow it.
  */
@@ -5248,13 +5260,10 @@ static void back_wait_status_hacks(httrackp *opt, cache_back *cache,
       if (back_may_reuse_disk(opt, sback, i, HTS_FALSE)) {
         back_keep_existing(opt, sback, i, back[i].range_req_size,
                            "matching size and timestamp");
-      } else { // keep the file, which may be another URL's
-        deletehttp(&back[i].r);
-        back[i].r.statuscode = STATUSCODE_NON_FATAL;
-        back[i].r.refetch_wholefile = HTS_TRUE; // retry whole, no Range (#581)
-        strcpybuff(back[i].r.msg, "Range not satisfiable, no cached copy: "
-                                  "restarting");
-        back_set_finished(opt, sback, i);
+      } else { // the file may be another URL's: refetch it whole
+        back_restart_whole(opt, sback, i,
+                           "Range not satisfiable, no cached copy: "
+                           "restarting");
       }
     }
   }
@@ -5481,18 +5490,18 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
         (back[i].r.totalsize < 0 ||
          back[i].r.totalsize == back[i].r.crange_end - resume + 1);
 
-    /* a media list saved as text may be our rewritten or converted copy,
-       and an uncached file may be another URL's */
+    /* a media list saved as text may be our rewritten or converted copy */
     const hts_boolean rewritten =
         is_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav) ||
         (may_be_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav) &&
-         back_saved_looks_text(back[i].url_sav)) ||
-        !back_may_reuse_disk(opt, sback, i, HTS_TRUE);
+         back_saved_looks_text(back[i].url_sav));
+    /* an uncached file may be another URL's */
+    const hts_boolean foreign = !back_may_reuse_disk(opt, sback, i, HTS_TRUE);
 
     if (sz >= 0 && range_ok) {
       char catbuff[CATBUFF_SIZE];
 
-      if (!rewritten) {
+      if (!rewritten && !foreign) {
         if (opt->getmode & HTS_GETMODE_NONHTML) {
           filenote(&opt->state.strc, back[i].url_sav,
                    NULL); // mark the file as known
@@ -5542,6 +5551,13 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
                                  hts_inmem_size_fits(back[i].r.totalsize))) {
         // the whole body, and it fits in memory: take it as a 200
         back[i].r.statuscode = HTTP_OK;
+      } else if (foreign) {
+        hts_log_print(opt, LOG_NOTICE,
+                      "Partial content for %s%s with no cached copy, "
+                      "restarting",
+                      adr_nologin(opt, back[i].url_adr), back[i].url_fil);
+        back_set_finished(opt, sback, i);
+        strcpybuff(back[i].r.msg, "Partial file not cached, restarting");
       } else {
         /* the hypertext on disk is our rewritten copy, not the server's */
         hts_log_print(opt, LOG_NOTICE,
@@ -5559,8 +5575,8 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
                     adr_nologin(opt, back[i].url_adr), back[i].url_fil,
                     (LLint) sz, back[i].r.crange_start, back[i].r.crange_end,
                     back[i].r.crange);
-      /* keep a saved page: the refetch sends no Range and may fail (#581) */
-      if (!rewritten) {
+      /* keep a saved page or another URL's file: the refetch may fail (#581) */
+      if (!rewritten && !foreign) {
         (void) !url_savename_refname_remove(opt, back[i].url_adr,
                                             back[i].url_fil);
         UNLINK(back[i].url_sav);
@@ -5817,11 +5833,7 @@ static hts_boolean back_wait_headers(httrackp *opt, cache_back *cache,
         (void) !url_savename_refname_remove(opt, back[i].url_adr,
                                             back[i].url_fil);
         UNLINK(back[i].url_sav);
-        deletehttp(&back[i].r);
-        back[i].r.statuscode = STATUSCODE_NON_FATAL;
-        back[i].r.refetch_wholefile = HTS_TRUE; // retry whole, no Range (#581)
-        strcpybuff(back[i].r.msg, "Bogus 304 on resume, restarting");
-        back_set_finished(opt, sback, i);
+        back_restart_whole(opt, sback, i, "Bogus 304 on resume, restarting");
       }
 
       // HEAD request: done

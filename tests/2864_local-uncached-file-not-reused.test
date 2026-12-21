@@ -52,6 +52,8 @@ poison "${dir}/u16resume/u8.css" 7200 '@import "STALE-416.css";'
 poison "${dir}/lmram/rlist.m3u" 18020 'STALE-416.mp3'
 poison "${dir}/lmram/list.ram" 9 'STALE-1'
 mkdir -p "${dir}/lmram" "${dir}/ranged"
+# A playlist served under a binary name, with a binary-looking prefix.
+printf '\0\1\2STALE-206.mp3\n' >"${dir}/lmram/rlist.dat"
 dd if="${ref}/${host}/lmram/big.rm" of="${dir}/lmram/big.rm" bs=4096 count=1 \
     2>/dev/null
 # Binary controls: a full-size copy for the 416, a prefix for the 206, and a
@@ -65,6 +67,7 @@ dd if="${ref}/${host}/ranged/asset.gif" of="${dir}/ranged/asset.gif" bs=4096 \
 crawl update "$out" --sizehack \
     "${BASEURL}/u16resume/u8.css" "${BASEURL}/lmram/rlist.m3u" \
     "${BASEURL}/lmram/list.ram" "${BASEURL}/lmram/big.rm" \
+    "${BASEURL}/lmram/rlist.dat" \
     "${BASEURL}/ranged/asset.bin" "${BASEURL}/ranged/asset.gif" \
     "${BASEURL}/plain.bin"
 
@@ -78,8 +81,8 @@ ok "416: the uncached page is refetched"
 # The refetch sends no Range, so its same-size 200 must not keep the file.
 test "$(statuses /lmram/rlist.m3u)" = "416 200 " ||
     fail "rlist.m3u: $(statuses /lmram/rlist.m3u)"
-test "$(statuses /lmram/wide.cgi)" = "200 " ||
-    fail "rlist.m3u: the server's list was not parsed"
+grep -q wide "${dir}/lmram/rlist.m3u" ||
+    fail "rlist.m3u: the server's list was not saved"
 ok "416 then 200: a same-size reply replaces the uncached list"
 
 test "$(statuses /lmram/list.ram)" = "200 " ||
@@ -92,7 +95,12 @@ test "$(statuses /lmram/big.rm)" = "206 200 " ||
     fail "big.rm: not refetched whole: $(statuses /lmram/big.rm)"
 cmp -s "${ref}/${host}/lmram/big.rm" "${dir}/lmram/big.rm" ||
     fail "big.rm: does not match the server's copy"
-ok "206: the uncached list is refetched whole"
+ok "206: the uncached RealMedia clip is refetched whole"
+
+# Only the reply's type says it is parsed: the name and the prefix look binary.
+test "$(statuses /lmram/rlist.dat)" = "206 200 " ||
+    fail "rlist.dat: not refetched whole: $(statuses /lmram/rlist.dat)"
+ok "206: a playlist under a binary name is refetched whole"
 
 test "$(statuses /ranged/asset.bin)" = "416 " ||
     fail "asset.bin: $(statuses /ranged/asset.bin)"

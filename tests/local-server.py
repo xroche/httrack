@@ -2697,9 +2697,9 @@ class Handler(SimpleHTTPRequestHandler):
     RESUME206_HAVE = 3000
     _resume206_started = set()
 
-    def _resume206_stall(self):
+    def _resume206_stall(self, content_type="application/octet-stream"):
         self.send_response(200)
-        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(self.RESUME206_BODY)))
         self.send_header("Accept-Ranges", "bytes")
         self.end_headers()
@@ -2745,6 +2745,16 @@ class Handler(SimpleHTTPRequestHandler):
         if self.headers.get("Range") is not None:
             return self._resume206_unusable()
         return self._resume206_whole()
+
+    def route_resume206rm_index(self):
+        self.send_html('\t<a href="clip.rm">clip</a>')
+
+    # A parsed type, so only its temp-ref lets the resume reuse the partial.
+    def route_resume206rm(self):
+        if "rm" not in Handler._resume206_started:
+            Handler._resume206_started.add("rm")
+            return self._resume206_stall("audio/x-pn-realaudio")
+        self.send_ranged(self.RESUME206_BODY, "audio/x-pn-realaudio")
 
     def route_resume206loop_index(self):
         self.send_html('\t<a href="blob.bin">blob</a>')
@@ -5646,6 +5656,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/resume206/index.html": route_resume206_index,
         "/resume206/blob.bin": route_resume206,
         "/resume206loop/index.html": route_resume206loop_index,
+        "/resume206rm/index.html": route_resume206rm_index,
+        "/resume206rm/clip.rm": route_resume206rm,
         "/resume206loop/blob.bin": route_resume206loop,
         "/alias206/index.html": route_alias206_index,
         "/alias206/Blob.bin": route_alias206_upper,

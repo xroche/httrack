@@ -23,7 +23,7 @@ cleanup() {
 }
 cleanup_push cleanup
 
-local_server_start
+local_server_start --env LOCAL_SERVER_VERBOSE=1
 
 require_httrack
 
@@ -131,3 +131,24 @@ test "$restarts" -eq 1 || fail "${restarts} free restarts across the alias hops,
 retries=$(count_matching_lines 'Retry after error' <"$log")
 test "$retries" -eq 1 || fail "${retries} retries, expected 1; the free restart spent the budget"
 echo "OK (1 free restart, budget intact)"
+
+# --- a parsed type with its temp-ref resumes ---------------------------------
+# The ref is the record a cacheless file lacks, so the partial is ours to extend.
+printf '[parsed partial with a temp-ref resumes] ..\t'
+out="${tmpdir}/rm"
+mkdir "$out"
+interrupt_pass1 "$out" resume206rm --retries=0
+: >"$SRV_LOG"
+rc=0
+run_with_timeout 120 httrack -O "$out" --quiet --disable-security-limits \
+    --robots=0 --timeout=30 -c1 --retries=0 --continue \
+    "${BASEURL}/resume206rm/index.html" >"${out}.log2" 2>&1 || rc=$?
+test "$rc" -ne 124 || fail "the crawl never terminated"
+got=$(awk 'index($0, "\"GET /resume206rm/clip.rm HTTP") { print $(NF - 1) }' \
+    "$SRV_LOG" | tr '\n' ' ')
+test "$got" = "206 " || fail "clip.rm: not resumed by Range: ${got}"
+clip=$(find "$out" -name clip.rm | head -1)
+test -n "$clip" || fail "clip.rm not saved"
+test "$(wc -c <"$clip")" -eq "$resume_full" ||
+    fail "clip.rm is not the server's ${resume_full} bytes"
+echo "OK"
