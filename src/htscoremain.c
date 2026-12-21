@@ -4248,16 +4248,19 @@ int check_path(String *s, char *defaultname) {
   if (StringNotEmpty(*s)) {
     if (StringRight(*s, 1) == '#') {
       if (strnotempty((defaultname ? defaultname : ""))) {
-        // others may read the folder name, so it carries no login
+        // others may read the folder name, so it carries no login or post data
         char *const host =
             defaultname + (typed_login_end(defaultname) - defaultname);
         char *a = strchr(host, '#'); // we never know..
+        const char *post;
 
         if (a)
           *a = '\0';
+        post = strstr(host, POSTTOK);
         StringPopRight(*s);
         StringMemcat(*s, defaultname, login_start(defaultname) - defaultname);
-        StringCat(*s, host);
+        StringMemcat(*s, host,
+                     post != NULL ? (size_t) (post - host) : strlen(host));
       } else {
         StringClear(*s);        // Clear path (no name/default url given)
       }

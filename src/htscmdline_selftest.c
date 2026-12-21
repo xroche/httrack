@@ -765,6 +765,11 @@ static int st_projectpath(httrackp *opt, int argc, char **argv) {
       {"/x/#", "u:a#b@c@host/p#f", "/x/host/p/", "u:a#b@c@host/p"},
       {"/x/#", "user@host", "/x/host/", "user@host"},
       {"/x/#", "host/a@b#f", "/x/host/a@b/", "host/a@b"},
+      {"/x/#", "u:p@host/a?>post:pw=s#f", "/x/host/a/",
+       "u:p@host/a?>post:pw=s"},
+      {"/x/#", "host/a?q=1?>postfile:hts-post0", "/x/host/a?q=1/",
+       "host/a?q=1?>postfile:hts-post0"},
+      {"/x/#", "host/a?q>post:pw", "/x/host/a?q>post:pw/", "host/a?q>post:pw"},
       {"/x/#", "", "", ""},
       {"/x", "u:p@h", "/x/", "u:p@h"},
   };
