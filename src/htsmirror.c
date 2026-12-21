@@ -177,6 +177,10 @@ char *hts_moved_page_to(const char *url) {
   return hts_moved_page(html);
 }
 
+/* Most same-file alias redirects one link may follow: they keep the save name,
+   so no taken name ends the chain. */
+#define HTS_ALIAS_HOPS_MAX 7
+
 /*
 Check 301, 302, .. statuscodes (moved)
 */
@@ -281,6 +285,19 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           if (get_it == 1 && heap_at(opt, ptr)->testmode)
             get_it = 0;
 
+          // two aliases pointing at each other would never stop being followed
+          if (get_it == 1 && same_savefile &&
+              heap_at(opt, ptr)->alias_hops >= HTS_ALIAS_HOPS_MAX) {
+            *stre->error_ = 1;
+            get_it = -1; // do nothing
+            hts_log_print(opt, LOG_WARNING,
+                          "Too many redirects between same-file aliases, "
+                          "giving up: %s%s -> %s%s",
+                          adr_nologin(opt, heap_adr(opt, ptr)),
+                          heap_fil(opt, ptr), adr_nologin(opt, moved->adr),
+                          moved->fil);
+          }
+
           if (get_it == 1) {
             // court-circuiter le reste du traitement
             // et reculer pour mieux sauter
@@ -319,6 +336,8 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                     heap_top(opt)->pass2 =
                         hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
                     heap_top(opt)->retry = heap_at(opt, ptr)->retry;
+                    heap_top(opt)->alias_hops =
+                        heap_at(opt, ptr)->alias_hops + (same_savefile ? 1 : 0);
                     // same transfer under another name: carry the restart latch
                     // too, else a 206/alias alternation restarts for free
                     heap_top(opt)->refetch_whole =
@@ -417,6 +436,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
               hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
           heap_top(opt)->retry = heap_at(opt, ptr)->retry;
           heap_top(opt)->refetch_whole = heap_at(opt, ptr)->refetch_whole;
+          heap_top(opt)->alias_hops = heap_at(opt, ptr)->alias_hops;
           heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
           heap_top(opt)->premier = heap_at(opt, ptr)->premier;
           heap_top(opt)->precedent = heap_at(opt, ptr)->precedent;
@@ -638,6 +658,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             heap_top(opt)->retry = restart_whole || hook_paused
                                        ? heap_at(opt, ptr)->retry
                                        : heap_at(opt, ptr)->retry - 1;
+            heap_top(opt)->alias_hops = heap_at(opt, ptr)->alias_hops;
             heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
             heap_top(opt)->premier = heap_at(opt, ptr)->premier;
             heap_top(opt)->precedent = heap_at(opt, ptr)->precedent;
