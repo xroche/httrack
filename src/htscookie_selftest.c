@@ -1434,6 +1434,20 @@ static int st_cookiesetscope(httrackp *opt, int argc, char **argv) {
        HTS_TRUE},
       {"192.168.1.1", "Set-Cookie: ip=1; Domain=1.1", "192.168.1.1", "ip=1",
        HTS_FALSE},
+      // nor any name ending in it, and a resolver reads hexadecimal as IPv4
+      {"127.0.0.9", "Set-Cookie: ia=1; Domain=127.0.0.9", "a.127.0.0.9", "ia=1",
+       HTS_FALSE},
+      {"a.127.0.0.9", "Set-Cookie: ib=1; Domain=127.0.0.9", "127.0.0.9", "ib=1",
+       HTS_FALSE},
+      {"127.9", "Set-Cookie: ic=1; Domain=127.9", "0x7f.1.127.9", "ic=1",
+       HTS_FALSE},
+      {"0x7f.0.0.1", "Set-Cookie: id=1; Domain=0.1", "0x7f.1.0.1", "id=1",
+       HTS_FALSE},
+      {"127.0.0.0x1", "Set-Cookie: if=1; Domain=0.0x1", "127.1.0.0x1", "if=1",
+       HTS_FALSE},
+      // a digit inside the last label is still a name
+      {"www.a1.test", "Set-Cookie: ig=1; Domain=a1.test", "x.a1.test", "ig=1",
+       HTS_TRUE},
       // no Domain= stays on its host
       {"del.test", "Set-Cookie: y=1", "del.test", "y=1", HTS_TRUE},
       // an empty or "." Domain=, and an empty Path=, are ignored
