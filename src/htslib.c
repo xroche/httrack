@@ -1013,9 +1013,12 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
      at their own source buffers, so the worst case emitted does not grow. */
   char BIGSTK esc[HTS_URLMAXSIZE * 2];
 
-  /* Only a user-supplied URL has no referer, so a crawled page cannot name
-     >postfile: below and have the engine send it a local file. */
-  const char *const post_fil = strnotempty(referer_adr) ? "" : fil;
+  /* Only a start URL is fetched as if typed in, so a crawled page, a sitemap
+     or a module cannot name >postfile: below and send a local file. */
+  const char *const post_fil = !strnotempty(referer_adr) && fetch != NULL &&
+                                       fetch->site == HTS_FETCH_SITE_NONE
+                                   ? fil
+                                   : "";
 
   // Initialize buffer
   buffer_head_request[0] = '\0';

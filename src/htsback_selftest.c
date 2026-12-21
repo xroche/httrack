@@ -38,6 +38,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsstats.h"
 #include "htsrun.h"
 #include "htsbundle.h"
+#include "htsfetch.h"
 
 /* The verdict is HTS_DEFAULT until a mirror runs, so a GUI does not read an
    early exit as an abort. copy_htsopt() must not copy it. */
@@ -4582,6 +4583,11 @@ static int st_reqstrings(httrackp *opt, int argc, char **argv) {
   return err ? 1 : 0;
 }
 
+/* What a start URL is fetched with, the only request that obeys a post token */
+static const hts_fetch_meta st_typed_fetch = {.dest = HTS_FETCH_DEST_DOCUMENT,
+                                              .site = HTS_FETCH_SITE_NONE,
+                                              .user = HTS_TRUE};
+
 /* -#test=postfilewire <dir>: a >postfile: request clips at the request block,
    one byte short of its capacity for the NUL. */
 static int st_postfilewire(httrackp *opt, int argc, char **argv) {
@@ -4616,8 +4622,8 @@ static int st_postfilewire(httrackp *opt, int argc, char **argv) {
     (void) setsockopt(sv[1], SOL_SOCKET, SO_RCVBUF, &sz, sizeof(sz));
     memset(&r, 0, sizeof(r));
     r.soc = sv[0];
-    if (http_sendhead(opt, NULL, 0, NULL, "example.com", fil, NULL, NULL, NULL,
-                      &r) != 0) {
+    if (http_sendhead(opt, NULL, 0, NULL, "example.com", fil, NULL, NULL,
+                      &st_typed_fetch, &r) != 0) {
       printf("postfilewire: body %u refused\n", (unsigned) cases[k].body);
       err = 1;
     }
@@ -4641,10 +4647,11 @@ static int st_postfilewire(httrackp *opt, int argc, char **argv) {
 }
 
 #ifndef _WIN32
-/* Send fil through http_sendhead() into a socketpair, and read back the wire
-   into buf. Returns http_sendhead()'s result. */
-static int st_postname_send(httrackp *opt, const char *fil, htsblk *r,
-                            hts_buf buf) {
+/* Send fil through http_sendhead() into a socketpair, as fetched with fm, and
+   read back the wire into buf. Returns http_sendhead()'s result. */
+static int st_postname_send_as(httrackp *opt, const char *fil,
+                               const hts_fetch_meta *fm, htsblk *r,
+                               hts_buf buf) {
   int sv[2];
   ssize_t n;
   int ret;
@@ -4652,14 +4659,20 @@ static int st_postname_send(httrackp *opt, const char *fil, htsblk *r,
   assertf(socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
   memset(r, 0, sizeof(*r));
   r->soc = sv[0];
-  ret = http_sendhead(opt, NULL, 0, NULL, "example.com", fil, NULL, NULL, NULL,
-                      r);
+  ret =
+      http_sendhead(opt, NULL, 0, NULL, "example.com", fil, NULL, NULL, fm, r);
   n = recv(sv[1], buf.p, buf.size - 1, MSG_DONTWAIT);
   buf.p[n > 0 ? (size_t) n : 0] = '\0';
   if (r->soc != INVALID_SOCKET)
     close(sv[0]);
   close(sv[1]);
   return ret;
+}
+
+/* st_postname_send_as() for a start URL */
+static int st_postname_send(httrackp *opt, const char *fil, htsblk *r,
+                            hts_buf buf) {
+  return st_postname_send_as(opt, fil, &st_typed_fetch, r, buf);
 }
 #endif
 
@@ -4738,6 +4751,32 @@ static int st_postfilename(httrackp *opt, int argc, char **argv) {
           strstr(wire, "q=1") == NULL) {
         printf("postfilename: %s not sent (wire \"%s\")\n", sent[k], wire);
         err = 1;
+      }
+    }
+  }
+
+  /* A link the crawl found, from a page, a sitemap or a module, is no start
+     URL even without a referer, so its tokens stay part of the query. */
+  {
+    static const hts_fetch_meta crawled = {.dest = HTS_FETCH_DEST_DOCUMENT,
+                                           .site = HTS_FETCH_SITE_SAME_ORIGIN};
+    const hts_fetch_meta *const metas[] = {NULL, &crawled};
+    size_t m, t;
+
+    for (m = 0; m < sizeof(metas) / sizeof(metas[0]); m++) {
+      for (t = 0; t < 2; t++) {
+        char tok[HTS_URLMAXSIZE];
+
+        if (t == 0)
+          snprintf(tok, sizeof(tok), ">postfile:%s/hts-post0", argv[0]);
+        else
+          snprintf(tok, sizeof(tok), ">post:a=1");
+        snprintf(fil, sizeof(fil), "/p?%s", tok);
+        if (st_postname_send_as(opt, fil, metas[m], &r, HTS_BUF(wire)) != 0 ||
+            strncmp(wire, "GET /p?>post", 12) != 0) {
+          printf("postfilename: crawled %s obeyed (wire \"%s\")\n", tok, wire);
+          err = 1;
+        }
       }
     }
   }
