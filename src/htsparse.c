@@ -2214,6 +2214,18 @@ static const char *handler_end_at(const char *const s, const char quote,
              : NULL;
 }
 
+/* Can the automaton read the handler value [from, end) as JavaScript? Not when
+   an entity such as &quot; quotes a string it holds, or its end is unknown. */
+static hts_boolean handler_is_plain_js(const char *from, const char *end) {
+  if (end == NULL)
+    return HTS_FALSE;
+  for (; from < end; from++) {
+    if (*from == '&' && html_entity_quote(from, NULL) != '\0')
+      return HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
+
 /* Is the cursor inside a quoted attribute value, where '<' and '>' are text? */
 static hts_boolean in_quoted_value(const parse_state *const ps) {
   return ps->tag.quoted_value_end != NULL &&
@@ -2873,6 +2885,8 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
         ps->script.inscript = ps->script.inscript_tag = 1;
         script_state_reset(
             ps, v < r->adr + r->size && (*v == '"' || *v == '\'') ? v + 1 : v);
+        ps->script.js_literals =
+            handler_is_plain_js(ps->html, ps->script.handler_value_end);
         if (opt->parsedebug) {
           sink_add(&ps->sink, "<@@ inscript @@>");
         }
@@ -4549,6 +4563,8 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                 ps->script.inscript_tag_lastc = quote;
                 ps->script.handler_value_end =
                     handler_end_at(ps->html, quote, r);
+                ps->script.js_literals =
+                    handler_is_plain_js(ps->html, ps->script.handler_value_end);
                 if (opt->parsedebug) {
                   sink_add(&ps->sink, "<@@ inscript @@>");
                 }
