@@ -427,6 +427,26 @@ static hts_boolean is_http_method(hts_span s) {
   return hts_span_index_ci(s, methods) >= 0;
 }
 
+/* Does s open with a scheme we fetch, then "//" and a host? A bare "https:"
+   is a protocol name in code, not a link. */
+static hts_boolean dirty_scheme_names_host(const char *s) {
+  static const char *const schemes[] = {"http:", "ftp:",
+#if HTS_USEOPENSSL
+                                        "https:",
+#endif
+                                        NULL};
+  size_t i;
+
+  for (i = 0; schemes[i] != NULL; i++) {
+    const char *rest = s;
+
+    if (hts_skip_prefix_ci(&rest, schemes[i]))
+      return rest[0] == '/' && rest[1] == '/' && rest[2] != '\0' &&
+             rest[2] != '/';
+  }
+  return HTS_FALSE;
+}
+
 /* Contract in htsparse.h. */
 hts_boolean hts_dirty_link_is_url(httrackp *opt, hts_span str, char lastc,
                                   hts_boolean inscript) {
@@ -471,17 +491,15 @@ hts_boolean hts_dirty_link_is_url(httrackp *opt, hts_span str, char lastc,
 
   // a trailing '+' concatenates, so only an extension speaks for the string
   if (lastc != '+') {
-    // "Comparisons of scheme names MUST be case-insensitive" (RFC2616)
-    if (hts_starts_with_ci(tempo, "http:") || hts_starts_with_ci(tempo, "ftp:")
-#if HTS_USEOPENSSL
-        || hts_starts_with_ci(tempo, "https:")
-#endif
-    )
+    if (dirty_scheme_names_host(tempo))
       url_ok = HTS_TRUE;
     else if (hts_lastchar(tempo) == '/') {
       /* A trailing slash alone is no evidence inside a script, where "/" and
-         "image/" are ordinary strings. */
-      if (inscript &&
+         "image/" are ordinary strings. A blank means prose, a byte RFC 3986
+         forbids in a path means a regex such as "/[0-9]+/", and a colon
+         before the first slash means a scheme with no host. */
+      if (inscript && strpbrk(tempo, " []\\^|{}`") == NULL &&
+          memchr(tempo, ':', strcspn(tempo, "/")) == NULL &&
           (had_fragment_or_query || link_dir_is_multisegment(tempo)))
         url_ok = HTS_TRUE;
     }
