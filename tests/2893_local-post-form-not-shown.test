@@ -1,0 +1,83 @@
+#!/bin/bash
+#
+# A form posted through a start URL's >post: token, a password perhaps, must
+# not reach the saved page's footer nor the Referer of the page's own links.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+SECRET=s3cret-of-alice
+
+python=$(find_python) || skip "python3 missing"
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_postform.XXXXXX") || exit 1
+serverpid=
+cleanup() {
+    stop_server "$serverpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+wire=$tmpdir/wire
+fail_dump_var wire
+cat >"$tmpdir/server.py" <<'PYEOF'
+import sys
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, ctype, body):
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        with open(sys.argv[1], "a") as log:
+            log.write("%s\n%s\n" % (self.requestline, self.headers))
+        self.rfile.read(int(self.headers.get("Content-Length", "0")))
+        self.reply("text/html", b'<html><body><img src="pic.gif"></body></html>')
+
+    def do_GET(self):
+        with open(sys.argv[1], "a") as log:
+            log.write("%s\n%s\n" % (self.requestline, self.headers))
+        self.reply("image/gif", b"GIF89a")
+
+    def log_message(self, *args):
+        pass
+
+
+srv = HTTPServer(("127.0.0.1", 0), Handler)
+print("PORT %d" % srv.server_address[1], flush=True)
+srv.serve_forever()
+PYEOF
+"$python" "$(nativepath "$tmpdir/server.py")" "$(nativepath "$wire")" \
+    >"$tmpdir/server.out" 2>"$tmpdir/server.err" &
+serverpid=$!
+port=$(discover_server_port "$tmpdir/server.out" "$serverpid") || exit 1
+
+out=$tmpdir/out
+run_with_timeout 120 httrack \
+    "http://127.0.0.1:$port/form.html?>post:user=alice&pass=$SECRET" \
+    -O "$out" --robots=0 --retries=0 -c1 --quiet -%v0 >"$tmpdir/crawl.log" 2>&1 ||
+    true
+
+test "$(count_matching_lines '^POST /form\.html ' "$wire")" -ne 0 ||
+    fail "the start URL's form was not posted"
+test "$(count_matching_lines '^GET /pic\.gif ' "$wire")" -ne 0 ||
+    fail "the answer page's image was not fetched"
+assert_eq 0 "$(count_matching_lines "^Referer:.*$SECRET" "$wire")" \
+    "Referer lines carrying the posted form"
+test "$(count_matching_lines "^Referer: http://127\.0\.0\.1:$port/form\.html\$" "$wire")" \
+    -ne 0 || fail "the image's Referer does not name the page"
+
+page=$(find "$out/127.0.0.1_$port" -name 'form*.html' -print -quit)
+test -n "$page" || fail "the answer page was not saved"
+test "$(count_matching_lines 'Mirrored from' "$page")" -ne 0 ||
+    fail "the saved page has no footer"
+assert_eq 0 "$(count_matching_lines "$SECRET" "$page")" \
+    "lines of the saved page carrying the posted form"

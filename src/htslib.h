@@ -94,6 +94,8 @@ typedef struct lien_adrfilsave lien_adrfilsave;
 // Attention, définition existante également dans le shell
 // (à modifier avec celle-ci)
 #define POSTTOK "?>post"
+/* FIL cut at its POSTTOK form, which only the request itself may carry. */
+hts_span fil_without_post(const char *fil);
 
 /* Is this Location free of the >post: tokens? A redirect naming one makes the
    engine send a local file back to whoever chose the value, so every place
