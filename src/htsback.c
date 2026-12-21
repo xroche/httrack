@@ -4747,9 +4747,8 @@ static void back_wait_direct_disk(httrackp *opt, struct_back *sback, int i) {
                         deletehttp(&back[i].r);
                       }
                     } else {
-#ifndef _WIN32
-                      chmod(back[i].url_sav, HTS_ACCESS_FILE);
-#endif
+                      /* filecreate() set the mode, and a coded body is
+                         spooled elsewhere */
                       /* create a temporary reference file in case of broken
                        * mirror */
                       if (back[i].r.out != NULL && opt->cache != 0) {

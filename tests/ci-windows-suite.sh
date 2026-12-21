@@ -324,6 +324,7 @@ ci_suite_heartbeat() {
 # engine-sigterm-noatexit forks a child per case and raises SIGINT at it, and
 # Windows has neither fork() nor that disposition.
 # private-run-files checks POSIX file modes, which Windows does not have.
+# coded-reply-mode checks POSIX file modes too.
 # fd-setsize tests the POSIX fd_set ceiling, and a Winsock fd_set has none.
 # syscall-trim traces the engine with strace, which only a Linux engine has.
 # connect-sync-fallback needs addresses that fail a connect at once, and nobody
@@ -415,7 +416,8 @@ expected_skips_msys="01_engine-usercommand.test
 2810_local-stop-during-start-wait.test
 2815_local-pause-holds-requests.test
 2830_local-robots-wait-sigterm.test
-2835_local-control-private-address.test"
+2835_local-control-private-address.test
+2861_local-coded-reply-mode.test"
 
 # This list comes from windows-build run 33927128153 and is written out, so a
 # name leaving the msys list must be a visible edit here too.
@@ -442,6 +444,7 @@ expected_skips_msys="01_engine-usercommand.test
 # engine-sigterm-noatexit forks a child per case and raises SIGINT at it, and
 # Windows has neither fork() nor that disposition.
 # private-run-files checks POSIX file modes, which Windows does not have.
+# coded-reply-mode checks POSIX file modes too.
 # fd-setsize tests the POSIX fd_set ceiling, and a Winsock fd_set has none.
 # syscall-trim traces the engine with strace, which only a Linux engine has.
 # connect-sync-fallback needs addresses that fail a connect at once, and nobody
@@ -532,7 +535,8 @@ expected_skips_wsl2="01_engine-usercommand.test
 2810_local-stop-during-start-wait.test
 2815_local-pause-holds-requests.test
 2830_local-robots-wait-sigterm.test
-2835_local-control-private-address.test"
+2835_local-control-private-address.test
+2861_local-coded-reply-mode.test"
 
 # Sets ci_skip_list to the pinned skip set for backend $1, failing loudly if
 # there is none: an unknown backend must never fall back to an empty list,
