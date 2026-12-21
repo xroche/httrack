@@ -5255,9 +5255,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_html('\t<a href="notes.txt">notes</a>\n')
 
     def route_codedfail_notes(self):
-        self.send_raw(
-            b"\x1f\x8b\x08\x00broken", "text/plain", [("Content-Encoding", "gzip")]
-        )
+        self.send_coded(b"\x1f\x8b\x08\x00broken", "text/plain")
 
     # Raw responses for the header reader, sent whole or one byte per write. A
     # reader that takes bytes past the blank line corrupts the body.

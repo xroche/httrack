@@ -23,6 +23,8 @@ chmod 600 "$saved"
 local_crawl --log "${tmpdir}/crawl.log" -O "$out" -q \
     "${BASEURL}/codedfail/index.html" || true
 
+grep -q 'decompressing.*codedfail/notes.txt' "${out}/hts-log.txt" ||
+    fail "notes.txt was not fetched and failed to decode"
 test -n "$(find "$saved" -perm 600)" ||
     fail "the file at the save name lost its mode 600"
 assert_eq "private" "$(cat "$saved")" "content of the file at the save name"
