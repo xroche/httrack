@@ -1512,20 +1512,20 @@ static hts_boolean page_is_iso2022jp(const htsblk *const r) {
     return HTS_FALSE;
 
   char *meta = r->charset[0] == '\0' && is_html_mime_type(r->contenttype)
-                   ? hts_getCharsetFromMeta(hts_blk_body(r))
+                   ? hts_getCharsetFromMetaPrescan(hts_blk_body(r))
                    : NULL;
   const char *const charset = meta != NULL ? meta : r->charset;
+  static const char *const blank = " \t\n\f\r";
+  const hts_span label = hts_span_trim(hts_span_of(charset), blank, blank);
   const hts_boolean declared =
-      hts_span_index_ci(hts_span_of(charset), labels) >= 0 ? HTS_TRUE
-                                                           : HTS_FALSE;
+      hts_span_index_ci(label, labels) >= 0 ? HTS_TRUE : HTS_FALSE;
 
   freet(meta);
   return declared;
 }
 
-/* Mask ISO-2022-JP character bytes, which spell '<' and quotes, so every scan
-   reads them as text. Returns the served bytes to write out from, or NULL when
-   nothing was masked. On *OOM the page is left untouched. */
+/* Mask ISO-2022-JP character bytes so no scan reads them as markup. Return the
+   served copy, or NULL if nothing was masked. */
 static char *iso2022jp_hide_text(htsblk *const r, hts_boolean *const oom) {
   const char *const end = r->adr + r->size;
   hts_boolean text = HTS_FALSE;
@@ -1536,7 +1536,7 @@ static char *iso2022jp_hide_text(htsblk *const r, hts_boolean *const oom) {
   if (memchr(r->adr, '\x1b', (size_t) r->size) == NULL || !page_is_iso2022jp(r))
     return NULL;
   for (s = r->adr; s < end; s++) {
-    // a browser ignores every other escape sequence, and so does this
+    // a browser ignores any other escape sequence
     if (s[0] == '\x1b' && end - s >= 3 &&
         ((s[1] == '(' && (s[2] == 'B' || s[2] == 'J' || s[2] == 'I')) ||
          (s[1] == '$' && (s[2] == '@' || s[2] == 'B')))) {

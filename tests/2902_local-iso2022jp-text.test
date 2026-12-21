@@ -35,6 +35,10 @@ page http-equiv \
     '<meta http-equiv="Content-Type" content="text/html; charset=ISO-2022-JP">' \
     "<p>$jb$tag$ascii</p>"
 page label "<meta charset=csISO2022JP>" "<p>$jb$tag$ascii</p>"
+page padded '<meta charset=" iso-2022-jp\t">' "<p>$jb$tag$ascii</p>"
+# a <meta> in a comment declares nothing, either way
+page commented-utf8 "<!-- <meta charset=\"utf-8\"> -->$meta" "<p>$jb$tag$ascii</p>"
+page commented-jis "<!-- $meta -->" "<p>$jb text</p><a href=\"later2.html\">x</a>"
 # the characters go on until ESC ( B or ESC ( J, and no other escape ends them
 page mixed "$meta" "<p>$kana$tag$jb$tag\033XY$tag\033\033\$\033$tag$roman</p>"
 page unended "$meta" "<p>$jb$tag</p>"
@@ -76,7 +80,7 @@ page swap "$meta" \
     done
 } >"$root/jp/index.html"
 echo 'var a = 1;' >"$root/jp/a.js"
-for f in ascii.html sub/index.html later.html followed.html a.class x/a.class; do
+for f in ascii.html sub/index.html later.html later2.html followed.html a.class x/a.class; do
     echo "$f" >"$root/jp/$f"
 done
 
@@ -102,6 +106,8 @@ expect http-equiv \
     '<meta http-equiv="Content-Type" content="text/html; charset=ISO-2022-JP">' \
     "<p>$jb$tag$ascii</p>"
 expect label "<meta charset=csISO2022JP>" "<p>$jb$tag$ascii</p>"
+expect padded '<meta charset=" iso-2022-jp\t">' "<p>$jb$tag$ascii</p>"
+expect commented-utf8 "<!-- <meta charset=\"utf-8\"> -->$meta" "<p>$jb$tag$ascii</p>"
 expect mixed "$meta" "<p>$kana$tag$jb$tag\033XY$tag\033\033\$\033$tag$roman</p>"
 expect unended "$meta" "<p>$jb$tag</p>" '</body></html>' # all text from there
 expect value "$meta" "<p title=\"$jb\">$tag$ascii\">x</p>"
@@ -126,6 +132,7 @@ test -f "$mir/jp/ascii.html" || fail "after: the link after ESC ( B was not foll
 grep -q 'href="sub/index.html"' "$mir/jp/after.html" ||
     fail "after: the link after ESC ( J was not rewritten"
 test -f "$mir/jp/later.html" || fail "stray: the link after the escape was lost"
+test -f "$mir/jp/later2.html" || fail "commented-jis: the link after the escape was lost"
 for f in "$mir"/jp/header.*; do
     grep -q "$js" "$f" || fail "header: the script moved in $f"
 done
