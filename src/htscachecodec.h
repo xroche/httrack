@@ -44,6 +44,7 @@ Please visit our Website: http://www.httrack.com
 #include "minizip/zip.h"
 #include "minizip/unzip.h"
 
+#include <stdint.h>
 #include <string.h>
 #include <time.h>
 
@@ -299,12 +300,17 @@ static HTS_UNUSED int hts_cache_walk_index(unzFile zFile,
   return Z_OK;
 }
 
+/* Maps an entry name (without "http://") to its index key, built in dst when
+   it differs. */
+typedef const char *(*hts_cache_entry_key)(hts_buf dst, const char *name);
+
 /* Moves zFile to the entry hts_cache_walk_index() indexed at POS. False unless
-   that entry is named KEY (without "http://"), so a wrong offset never serves
-   another entry. */
-static HTS_UNUSED HTS_CHECK_RESULT hts_boolean
-hts_cache_seek_entry(unzFile zFile, intptr_t pos, const char *key) {
+   that entry is keyed KEY, through KEYOF when not NULL, so a wrong offset never
+   serves another entry. */
+static HTS_UNUSED HTS_CHECK_RESULT hts_boolean hts_cache_seek_entry(
+    unzFile zFile, intptr_t pos, const char *key, hts_cache_entry_key keyof) {
   char BIGSTK filename[CACHE_ENTRYNAME_SIZE];
+  char BIGSTK keyed[CACHE_ENTRYNAME_SIZE];
   unz_file_info64 zfi;
   const char *name = filename;
 
@@ -318,6 +324,8 @@ hts_cache_seek_entry(unzFile zFile, intptr_t pos, const char *key) {
   filename[zfi.size_filename] = '\0';
   /* the walk keys names without it; most names lack it */
   (void) !hts_skip_prefix_ci(&name, "http://");
+  if (keyof != NULL)
+    name = keyof(HTS_BUF(keyed), name);
   return strcmp(name, key) == 0;
 }
 

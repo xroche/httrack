@@ -572,7 +572,7 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
   }
 
   if (hash_pos_return != 0) {
-    if (hts_cache_seek_entry((unzFile) cache->zipInput, hash_pos, buff)) {
+    if (hts_cache_seek_entry((unzFile) cache->zipInput, hash_pos, buff, NULL)) {
       /* Read header (Max 8KiB) */
       if (unzOpenCurrentFile((unzFile) cache->zipInput) == Z_OK) {
         char BIGSTK headerBuff[8192 + 2];

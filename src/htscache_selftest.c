@@ -5325,10 +5325,12 @@ static void walk_far_bad(void *arg, const char *what, int entry) {
 static hts_boolean walk_far_reads(httrackp *opt, cache_back *cache,
                                   const char *fil, const char *etag) {
   char location[HTS_LOCATION_SIZE];
-  const htsblk r =
+  htsblk r =
       cache_read_ro(opt, cache, "example.com", fil, "", HTS_BUF(location));
+  const hts_boolean found = r.statuscode == 200 && strcmp(r.etag, etag) == 0;
 
-  return r.statuscode == 200 && strcmp(r.etag, etag) == 0;
+  freet(r.adr);
+  return found;
 }
 
 /* Each entry reads back from its full offset, or is refused where the index is

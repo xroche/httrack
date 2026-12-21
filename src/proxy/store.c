@@ -1197,7 +1197,7 @@ static PT_Element PT_ReadCache__New(PT_Index index_, const char *url,
   hash_pos_return = coucal_read(index->hash, url, &hash_pos);
 
   if (hash_pos_return) {
-    if (hts_cache_seek_entry(index->zFile, hash_pos, url)) {
+    if (hts_cache_seek_entry(index->zFile, hash_pos, url, url_without_login)) {
       /* Read header (Max 8KiB) */
       if (unzOpenCurrentFile(index->zFile) == Z_OK) {
         char headerBuff[8192 + 2];
