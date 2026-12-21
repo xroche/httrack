@@ -218,6 +218,8 @@ static int st_wizardfilter(httrackp *opt, int argc, char **argv) {
     memmove(fil + 3, fil + 1, strlen(fil + 1) + 1);
     memcpy(fil + 1, "*a", 2);
     emits(&f, 0, 5, "h.example", fil, HTS_FALSE, "", __LINE__);
+    emits(&f, 0, 1, "h.example", fil, HTS_FALSE, "", __LINE__);
+    emits(&f, 0, 7, "h.example", fil, HTS_FALSE, "", __LINE__);
     /* a '*' the rule does not copy does not count */
     strcpybuff(fil, "/d/p?q=");
     for (i = 0; i <= HTS_WIZARD_STARS_MAX; i++)
