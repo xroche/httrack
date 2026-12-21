@@ -1290,8 +1290,10 @@ static hts_boolean fix_bogus_mime(httrackp *opt, int ptr, htsblk *r) {
         // patch it
         strcpybuff(r->contenttype, "application/octet-stream");
         return HTS_TRUE;
-      } else if (is_html_mime_type(r->contenttype)
+      } else if (is_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)) &&
                  /* a declared script or style sheet keeps its type */
+                 !is_javascript_mime_type(r->contenttype) &&
+                 !hts_streq_ci(r->contenttype, "text/css")
                  /* NO - real media is real media, not HTML */
                  /*|| (may_be_hypertext_mime(r->contenttype, heap_fil(opt, ptr))
                     && (r->adr) ) */

@@ -3450,6 +3450,7 @@ class Handler(SimpleHTTPRequestHandler):
     CDTYPE_SHEET = b"body { background: url(bg.png); }\n"
     CDTYPE_EXPORT = b'<html><body><a href="unseen.html">x</a></body></html>\n'
     CDTYPE_NAMED = b'<html><body><a href="seen.html">x</a></body></html>\n'
+    CDTYPE_SVG = b'<svg xmlns="http://www.w3.org/2000/svg"><a href="%s">x</a></svg>\n'
     # last URL component: body, Content-Type, Content-Disposition file name
     CDTYPE_FILES = {
         "comments.htm": (CDTYPE_SCRIPT, "text/javascript", "comments.js"),
@@ -3460,6 +3461,9 @@ class Handler(SimpleHTTPRequestHandler):
         "export.htm": (CDTYPE_EXPORT, "text/html", "export.xls"),
         "export.bin": (CDTYPE_EXPORT, "application/octet-stream", None),
         "named.htm": (CDTYPE_NAMED, "text/html", "named.html"),
+        "pic.svg": (CDTYPE_SVG % b"svgunseen.html", "image/svg+xml", "pic.jpg"),
+        "pic.bin": (CDTYPE_SVG % b"svgunseen.html", "application/octet-stream", None),
+        "plain.svg": (CDTYPE_SVG % b"svgseen.html", "image/svg+xml", None),
     }
 
     def route_cdtype_index(self):
@@ -3471,6 +3475,9 @@ class Handler(SimpleHTTPRequestHandler):
             '\t<a href="export.htm">export</a>\n'
             '\t<a href="export.bin">reference copy</a>\n'
             '\t<a href="named.htm">named</a>\n'
+            '\t<img src="pic.svg" />\n'
+            '\t<a href="pic.bin">reference copy</a>\n'
+            '\t<img src="plain.svg" />\n'
         )
 
     def route_cdtype(self):
@@ -5790,6 +5797,11 @@ class Handler(SimpleHTTPRequestHandler):
         "/cdispo/export.htm": route_cdtype,
         "/cdispo/export.bin": route_cdtype,
         "/cdispo/named.htm": route_cdtype,
+        "/cdispo/pic.svg": route_cdtype,
+        "/cdispo/pic.bin": route_cdtype,
+        "/cdispo/plain.svg": route_cdtype,
+        "/cdispo/svgseen.html": route_cdtype_target,
+        "/cdispo/svgunseen.html": route_cdtype_target,
         "/cdispo/fromscript.html": route_cdtype_target,
         "/cdispo/seen.html": route_cdtype_target,
         "/cdispo/unseen.html": route_cdtype_target,
