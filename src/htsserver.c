@@ -1556,8 +1556,10 @@ static T_SOC accept_client(T_SOC soc, int timeout) {
     Sleep(100);
 
   /* A stalled client must not wedge the single-threaded server */
-  if (soc_c != INVALID_SOCKET)
+  if (soc_c != INVALID_SOCKET) {
     (void) hts_socket_set_rcvtimeo(soc_c, timeout);
+    (void) hts_socket_set_sndtimeo(soc_c, timeout);
+  }
 
   return soc_c;
 }
@@ -3021,6 +3023,8 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
   /* /website/ serves only from this project directory, kept across requests. */
   String website = STRING_EMPTY;
   hts_boolean path_from_cmdline;
+  /* why accept() stopped the loop, or 0 */
+  int accept_errno = 0;
 
   /* Not at bind time: the launcher prints the URL the moment smallserver_init
      returns, and a stalled resolver would hold that line back. */
@@ -3047,10 +3051,8 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
   seed_default_values(path_from_cmdline);
   load_ui_settings();
 
-  /* Lock */
-  webhttrack_lock();
-
-  // connexion (accept)
+  /* The GUI lock is held only while a request touches shared state, never
+     while waiting on a client: the crawl thread takes it on every tick. */
   while (!willexit && buffer != NULL && soc != INVALID_SOCKET) {
     smallserver_request req = {.denied_status = "403 Forbidden"};
     const char *error_redirect = NULL;
@@ -3065,9 +3067,6 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
     StringCat(output, "");
     StringCat(fspath, "");
 
-    /* UnLock */
-    webhttrack_release();
-
     /* sigpipe */
 #ifndef _WIN32
     signal(SIGPIPE, sig_brpipe);
@@ -3076,23 +3075,18 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
     req.soc = accept_client(soc, timeout);
     /* stop on a dead listener and let the caller report it */
     if (req.soc == INVALID_SOCKET) {
-      const int err = errno;
-
-      webhttrack_lock();
-      errno = err;
+      accept_errno = errno;
       break;
     }
 
     /* Ping */
     client_event(SMALLSERVER_CLIENT_REQUEST, NULL);
 
-    /* Lock */
-    webhttrack_lock();
-
     /* One total deadline for the whole request, against a slow drip */
     req.deadline = time(NULL) + timeout;
 
     if (read_request(&req, &buffer, &buffer_size)) {
+      webhttrack_lock();
       publish_generated_values();
       check_request(&req, buffer);
       if (req.meth && buffer[0])
@@ -3119,6 +3113,7 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
         StringCat(output, req.denied);
         StringCat(output, "\r\n");
       }
+      webhttrack_release();
       send_reply(req.soc, req.is_head, &headers, &output);
     }
 
@@ -3141,12 +3136,14 @@ int smallserver(T_SOC soc, char *url, char *method, char *data, char *path) {
 
   freet(buffer);
 
+  webhttrack_lock();
   freet(commandReturnMsg);
   freet(commandReturnCmdl);
-
-  /* Unlock */
   webhttrack_release();
 
+  /* the caller reports why the listener died */
+  if (accept_errno != 0)
+    errno = accept_errno;
   return retour;
 }
 
