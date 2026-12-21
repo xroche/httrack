@@ -40,9 +40,11 @@ full() { # full JAR -- load full.hts over JAR, and check its cookie got in
         fail_dump "the bundle cookie is not in the full jar: $out" "$tmpdir/err"
 }
 full cookies.txt
-grep -q '^cookie \.other\.test C1=' <<<"$out" || fail "the jar was not loaded"
-grep -q '^cookie \.other\.test C224=' <<<"$out" &&
-    fail "the last record, the one with the shortest path, was kept: $out"
+grep -q '^cookie \.other\.test C224=' <<<"$out" || fail "the jar was not loaded"
+grep -q '^cookie \.other\.test C4=' <<<"$out" &&
+    fail "the earliest record of the shortest path was kept: $out"
+grep -q '^cookie \.other\.test C5=' <<<"$out" ||
+    fail "more records were dropped than needed: $out"
 grep -q 'full.hts: the cookie jar was full, so 4 older cookie(s) were dropped' \
     "$tmpdir/err" || fail_dump "no warning for the dropped cookies" "$tmpdir/err"
 # a same-name cookie planted in the full jar does not stand in for the bundle's
@@ -64,19 +66,22 @@ touch -t 202001010000 "$tmpdir/mixed.txt"
 full mixed.txt
 grep -q '^cookie \.small\.test C1=' <<<"$out" ||
     fail "a small host lost its cookie to a flood: $out"
-# a record another bundle names gives way last, even where the jar wins it
+# a record a later bundle names stays, and the newer jar keeps its value
 printf '%s\n' '# HTTrack bundle 1' cookies >"$tmpdir/keep.hts"
-records other.test 224 | tail -4 >>"$tmpdir/keep.hts"
-touch -t 202001010000 "$tmpdir/keep.hts"
+records other.test 224 | sed -n '1,4p;221,224p' |
+    sed "s/$value\$/BUNDLEOLD/" >>"$tmpdir/keep.hts"
+touch -t 202001010000 "$tmpdir/full.hts" "$tmpdir/keep.hts"
 out=$(httrack -O /dev/null '-#test=bundle' "$dir" \
-    'http://www.other.test/#httrack-bundle=keep' \
-    'http://www.alpha.test/#httrack-bundle=full' "jar:$dir/cookies.txt" \
+    'http://www.alpha.test/#httrack-bundle=full' \
+    'http://www.other.test/#httrack-bundle=keep' "jar:$dir/cookies.txt" \
     2>"$tmpdir/err" | tr -d '\r')
 grep -q '^cookie \.alpha\.test SID=s' <<<"$out" ||
     fail_dump "the bundle cookie is not in the full jar: $out" "$tmpdir/err"
-grep -q '^cookie \.other\.test C224=' <<<"$out" ||
-    fail "a record another bundle names was dropped: $out"
-grep -q '^cookie \.other\.test C220=' <<<"$out" &&
+for i in 1 4 221 224; do
+    grep -qx "cookie \.other\.test C$i=$value" <<<"$out" ||
+        fail_dump "the jar lost C$i, which a later bundle names: $out" "$tmpdir/err"
+done
+grep -q '^cookie \.other\.test C5=' <<<"$out" &&
     fail "the record dropped in its place was kept: $out"
 
 # hosts under their share keep their records, so a bundle that needs them stops
