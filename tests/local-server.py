@@ -1092,6 +1092,13 @@ class Handler(SimpleHTTPRequestHandler):
             body += '\t<link rel="stylesheet" href="quiet/sheet" />\n'
             body += '\t<a href="quiet/sheet.bin">reference copy</a>\n'
             body += '\t<a href="page/node.js">page</a>\n'
+            # a type the URL would override, then links that prove a scan
+            body += '\t<script src="quiet/plain.htm"></script>\n'
+            body += '\t<link rel="stylesheet" href="quiet/octet.htm" />\n'
+            body += '\t<script src="quiet/linked"></script>\n'
+            body += '\t<link rel="stylesheet" href="quiet/linkedsheet" />\n'
+            # a declared non-script type stays unscanned
+            body += '\t<script src="quiet/data.htm"></script>\n'
             body += '\t<a href="json/d.json">data</a>\n'
             self.send_html(body)
             return
@@ -1106,6 +1113,11 @@ class Handler(SimpleHTTPRequestHandler):
             "quiet/sheet": (self.JSMIME_SHEET, None),
             "quiet/sheet.bin": (self.JSMIME_SHEET, "application/octet-stream"),
             "page/node.js": (self.JSMIME_NODE, None),
+            "quiet/plain.htm": (self.JSMIME_QUIET, "text/plain"),
+            "quiet/octet.htm": (self.JSMIME_SHEET, "application/octet-stream"),
+            "quiet/linked": (b'var u = "/jsmime/unt1.html";\n', None),
+            "quiet/linkedsheet": (b"a { background: url(../unt2.html); }\n", None),
+            "quiet/data.htm": (b'var u = "/jsmime/jsn2.html";\n', "application/json"),
         }
         if rest in untyped:
             self.send_raw(*untyped[rest])
