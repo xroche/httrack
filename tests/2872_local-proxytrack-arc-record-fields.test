@@ -186,8 +186,7 @@ base=${#rec}
 
 # When the Location makes the line too long, "-" is written for it and the
 # header block still carries it. Step the line over the loader's bound one byte
-# at a time: the loader clips a line a single byte too long, and then reads the
-# length from a different field.
+# at a time: the loader refuses a line a single byte too long.
 kept=0
 dropped=0
 longest=0
