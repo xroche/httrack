@@ -1342,11 +1342,29 @@ static int st_sink(httrackp *opt, int argc, char **argv) {
                {HTS_FALSE, 8, "a%3C"},
                {HTS_FALSE, 9, "a%3Cb"}};
 
+    /* A footer URL cannot close any attribute; a header value keeps blanks. */
+    static const struct {
+      hts_boolean url;
+      const char *want;
+    } footer[] = {{HTS_TRUE, "a%22b%27c%3Cd%3Ee&f%20g%09h%0Ai"},
+                  {HTS_FALSE, "a%22b%27c%3Cd%3Ee&f g\th\ni"}};
+
     size_t k;
 
+    for (k = 0; k < sizeof(footer) / sizeof(footer[0]); k++) {
+      char buf[64];
+      const char *got = hts_parse_escape_selftest(
+          HTS_FALSE, footer[k].url, "a\"b'c<d>e&f g\th\ni", HTS_BUF(buf));
+
+      if (strcmp(got, footer[k].want) != 0) {
+        fprintf(stderr, "footer escape case %d: got \"%s\", wanted \"%s\"\n",
+                (int) k, got, footer[k].want);
+        err = 1;
+      }
+    }
     for (k = 0; k < sizeof(esc) / sizeof(esc[0]); k++) {
       char buf[16];
-      const char *got = hts_parse_escape_selftest(esc[k].parens,
+      const char *got = hts_parse_escape_selftest(esc[k].parens, HTS_TRUE,
                                                   esc[k].parens ? "a(b" : "a<b",
                                                   hts_buf_at(buf, esc[k].size));
 

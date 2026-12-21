@@ -337,22 +337,22 @@ static void hts_automate_increment(const script_automate *aut, int steps) {
   }
 }
 
-/* Percent-encode the angle brackets of a string so it is safe to embed inside
-   an HTML comment (the default footer) or any other HTML context. A URL holding
-   "-->" would otherwise close the footer comment and inject markup (issue #165).
-   Raw '<' and '>' are not valid URL characters, so encoding them is harmless. */
-static const char *html_inline_safe(const char *src, hts_buf dst) {
+/* Percent-encode what lets a footer value leave its comment (#165), text or
+   quoted attribute, and with 'url' blanks and controls for an unquoted one. */
+static const char *html_inline_safe(const char *src, hts_buf dst,
+                                    const hts_boolean url) {
+  static const char hex[] = "0123456789ABCDEF";
   size_t i, j;
 
   for (i = 0, j = 0; src[i] != '\0' && j + 4 < dst.size; i++) {
-    const char c = src[i];
+    const unsigned char c = (unsigned char) src[i];
 
-    if (c == '<' || c == '>') {
+    if (c == '<' || c == '>' || c == '"' || c == '\'' || (url && c <= ' ')) {
       dst.p[j++] = '%';
-      dst.p[j++] = '3';
-      dst.p[j++] = (c == '<') ? 'C' : 'E';
+      dst.p[j++] = hex[c / 16];
+      dst.p[j++] = hex[c % 16];
     } else {
-      dst.p[j++] = c;
+      dst.p[j++] = (char) c;
     }
   }
   dst.p[j] = '\0';
@@ -1092,9 +1092,10 @@ static void sink_add_absolute_url(parse_sink *const sink, const char *const adr,
 }
 
 const char *hts_parse_escape_selftest(const hts_boolean parens,
+                                      const hts_boolean url,
                                       const char *const s, hts_buf out) {
   if (!parens)
-    return html_inline_safe(s, out);
+    return html_inline_safe(s, out, url);
   hts_buf_cpy(out, s);
   escape_url_parens(out);
   return out.p;
@@ -1789,8 +1790,8 @@ static void parse_emit_footer(parse_state *const ps, const httrackp *const opt,
 
       // credentials are already stripped and the scheme is a literal, so no
       // re-escaping
-      html_inline_safe(url_host, HTS_BUF(safe_adr));
-      html_inline_safe(heap_fil(opt, ptr), HTS_BUF(safe_fil));
+      html_inline_safe(url_host, HTS_BUF(safe_adr), HTS_TRUE);
+      html_inline_safe(heap_fil(opt, ptr), HTS_BUF(safe_fil), HTS_TRUE);
       snprintf(safe_url, sizeof(safe_url), "%s%s%s", url_scheme, safe_adr,
                safe_fil);
       snprintf(status_str, sizeof(status_str), "%d", r->statuscode);
@@ -1807,12 +1808,12 @@ static void parse_emit_footer(parse_state *const ps, const httrackp *const opt,
         values[HTS_FOOTER_URL] = safe_url;
         values[HTS_FOOTER_DATE] = gmttime;
         values[HTS_FOOTER_LASTMODIFIED] =
-            html_inline_safe(r->lastmodified, HTS_BUF(safe_lastmod));
+            html_inline_safe(r->lastmodified, HTS_BUF(safe_lastmod), HTS_FALSE);
         values[HTS_FOOTER_VERSION] = HTTRACK_VERSIONID;
         values[HTS_FOOTER_MIME] =
-            html_inline_safe(r->contenttype, HTS_BUF(safe_ctype));
+            html_inline_safe(r->contenttype, HTS_BUF(safe_ctype), HTS_FALSE);
         values[HTS_FOOTER_CHARSET] =
-            html_inline_safe(r->charset, HTS_BUF(safe_charset));
+            html_inline_safe(r->charset, HTS_BUF(safe_charset), HTS_FALSE);
         values[HTS_FOOTER_STATUS] = status_str;
         values[HTS_FOOTER_SIZE] = size_str;
 
