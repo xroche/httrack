@@ -1,0 +1,39 @@
+#!/bin/bash
+#
+# --catchurl captures only an absolute http or https URL, and the command line
+# it prints passes that URL to httrack unchanged in every POSIX shell.
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+selftest_queue "catchurl-target self-test OK (14 cases)" catchurl-target
+selftest_run_queued
+
+out=$(httrack -#test=catchurl-quote) || fail "catchurl-quote self-test failed: $out"
+lines=$(wc -l <<<"$out")
+assert_eq 8 "$lines" "catchurl-quote cases"
+
+shells=()
+for sh in sh bash dash; do
+    if command -v "$sh" >/dev/null; then
+        shells+=("$sh")
+    fi
+done
+if command -v busybox >/dev/null; then
+    shells+=("busybox sh")
+fi
+
+checked=0
+while IFS=$'\t' read -r want arg; do
+    for sh in "${shells[@]}"; do
+        # shellcheck disable=SC2086 # "busybox sh" is two words
+        got=$($sh -c "printf %s $arg" | od -An -tx1 | tr -d ' \n')
+        if [ "$got" != "$want" ]; then
+            fail "$sh made $got of $arg, want $want"
+        fi
+        checked=$((checked + 1))
+    done
+done <<<"$out"
+[ "$checked" -ge 24 ] || fail "only $checked pastes checked"
+echo "catchurl-quote: $checked pastes checked in ${shells[*]}"

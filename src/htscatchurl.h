@@ -65,7 +65,8 @@ typedef enum {
   CATCH_URL_ERR_HEADER,  /* one header line did not fit CATCH_URL_LINE_SIZE */
   CATCH_URL_ERR_BLOCK,   /* the headers did not fit CATCH_URL_DATA_SIZE */
   CATCH_URL_ERR_ACCEPT,  /* accept() failed with a lasting error */
-  CATCH_URL_ERR_RECV     /* the browser stalled or failed mid-request */
+  CATCH_URL_ERR_RECV,    /* the browser stalled or failed mid-request */
+  CATCH_URL_ERR_TUNNEL   /* the browser asked for an https tunnel (CONNECT) */
 } catch_url_status;
 
 /* A capture gives up on a browser silent for this many seconds. */
@@ -89,6 +90,20 @@ catch_url_status catch_url_capture_timeout(T_SOC soc, hts_buf url,
 
 /* Describes a catch_url_capture() status to the user. */
 const char *catch_url_strerror(catch_url_status status);
+
+/* The shell a printed command line is meant to be pasted into. */
+typedef enum {
+  CATCH_URL_SHELL_POSIX,  /* sh, bash, dash, zsh: single quotes */
+  CATCH_URL_SHELL_WINDOWS /* cmd.exe and PowerShell: double quotes */
+} catch_url_shell;
+
+/* Write into out the quoted "<url>" POSTTOK "file:<dest>" argument, which no
+   shell of that kind expands. Bytes outside printable ASCII, and those the
+   quoting cannot hold, are percent-encoded. FALSE, with out emptied, unless
+   it all fits. */
+HTS_CHECK_RESULT hts_boolean catch_url_shell_arg(hts_buf out, const char *url,
+                                                 const char *dest,
+                                                 catch_url_shell shell);
 
 #define CATCH_RESPONSE \
   "HTTP/1.0 200 OK\r\n"\

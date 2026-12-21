@@ -1753,6 +1753,143 @@ static void st_catchurl_check_bind(T_SOC srv, int port, const char *adr,
 }
 
 /* Every entry point, and the CLI's 8080 and ephemeral binds, use loopback. */
+/* Only a request naming an absolute http or https URL is captured, and a
+   CONNECT is reported as a tunnel. */
+static int st_catchurl_target(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *line;
+    catch_url_status want;
+  } cases[] = {
+      {"GET http://example.com/ HTTP/1.0", CATCH_URL_OK},
+      {"POST HTTP://example.com/a?b=c HTTP/1.1", CATCH_URL_OK},
+      {"GET https://example.com/ HTTP/1.1", CATCH_URL_OK},
+      {"CONNECT example.com:443 HTTP/1.1", CATCH_URL_ERR_TUNNEL},
+      {"CONNECT --userdef-cmd=id;:443 HTTP/1.1", CATCH_URL_ERR_TUNNEL},
+      {"connect http://example.com/ HTTP/1.1", CATCH_URL_ERR_TUNNEL},
+      {"GET --userdef-cmd=id;:443 HTTP/1.1", CATCH_URL_ERR_URL},
+      {"GET http:443 HTTP/1.1", CATCH_URL_ERR_URL},
+      {"GET example.com/ HTTP/1.1", CATCH_URL_ERR_URL},
+      {"GET //example.com/ HTTP/1.1", CATCH_URL_ERR_URL},
+      {"GET / HTTP/1.1", CATCH_URL_ERR_URL},
+      {"GET * HTTP/1.1", CATCH_URL_ERR_URL},
+      {"GET ftp://example.com/ HTTP/1.1", CATCH_URL_ERR_URL},
+      {"GET -http://example.com/ HTTP/1.1", CATCH_URL_ERR_URL},
+  };
+
+  char *data = malloct(CATCH_URL_DATA_SIZE);
+  char BIGSTK url[HTS_URLMAXSIZE * 2];
+  char method[CATCH_URL_METHOD_SIZE];
+  char req[256];
+  size_t i;
+  int port;
+  T_SOC srv;
+
+  assertf(data != NULL);
+  srv = st_catchurl_listen(&port);
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    TStamp ms;
+    catch_url_status got;
+
+    snprintf(req, sizeof(req), "%s\r\n\r\n", cases[i].line);
+    got = st_catchurl_stall_run(srv, port, req, HTS_FALSE, CATCH_URL_TIMEOUT,
+                                &ms, HTS_BUF(url), HTS_BUF(method), data);
+    if (got != cases[i].want) {
+      printf("catchurl-target: \"%s\": status %d, want %d\n", cases[i].line,
+             (int) got, (int) cases[i].want);
+      return 1;
+    }
+  }
+  deletesoc(srv);
+  freet(data);
+  printf("catchurl-target self-test OK (%d cases)\n",
+         (int) (sizeof(cases) / sizeof(cases[0])));
+  return 0;
+}
+
+/* Print "hex<TAB>arg": what a POSIX shell must make of arg, as hex. */
+static void st_catchurl_quote_print(const char *want, const char *arg) {
+  for (; *want != '\0'; want++)
+    printf("%02x", (unsigned char) *want);
+  printf("\t%s\n", arg);
+}
+
+/* The printed command line quotes the captured URL. Each case's POSIX form
+   goes to the calling test, which pastes it into every shell it has. */
+static int st_catchurl_quote(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *url;
+    const char *posix;   /* what the shell must pass to httrack */
+    const char *windows; /* the printed argument, quotes included */
+  } cases[] = {
+      {"http://ex.com/a?b=$(echo$IFS$HOME)",
+       "http://ex.com/a?b=$(echo$IFS$HOME)?>postfile:hts-post0",
+       "\"http://ex.com/a?b=%24(echo%24IFS%24HOME)?>postfile:hts-post0\""},
+      {"http://ex.com/`id`;${HOME}",
+       "http://ex.com/`id`;${HOME}?>postfile:hts-post0",
+       "\"http://ex.com/%60id%60;%24{HOME}?>postfile:hts-post0\""},
+      {"http://ex.com/it's'$(id)'",
+       "http://ex.com/it's'$(id)'?>postfile:hts-post0",
+       "\"http://ex.com/it's'%24(id)'?>postfile:hts-post0\""},
+      {"http://ex.com/a\"b\"&calc",
+       "http://ex.com/a\"b\"&calc?>postfile:hts-post0",
+       "\"http://ex.com/a%22b%22&calc?>postfile:hts-post0\""},
+      {"http://ex.com/a\\'(id)'",
+       "http://ex.com/a%5C'(id)'?>postfile:hts-post0",
+       "\"http://ex.com/a%5C'(id)'?>postfile:hts-post0\""},
+      {"http://ex.com/\x1b[2K\x7f\xc3\xa9!x",
+       "http://ex.com/%1B[2K%7F%C3%A9!x?>postfile:hts-post0",
+       "\"http://ex.com/%1B[2K%7F%C3%A9%21x?>postfile:hts-post0\""},
+      {"http://ex.com/%41%PATH%", "http://ex.com/%41%PATH%?>postfile:hts-post0",
+       "\"http://ex.com/%41%PATH%?>postfile:hts-post0\""},
+  };
+
+  char BIGSTK out[HTS_URLMAXSIZE * 8];
+  char sweep[256];
+  char want[256 * 3 + 32];
+  size_t i, n = 0;
+  int c;
+
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    if (!catch_url_shell_arg(HTS_BUF(out), cases[i].url, "hts-post0",
+                             CATCH_URL_SHELL_WINDOWS) ||
+        strcmp(out, cases[i].windows) != 0) {
+      printf("catchurl-quote: windows form of \"%s\" is %s\n", cases[i].url,
+             out);
+      return 1;
+    }
+    if (!catch_url_shell_arg(HTS_BUF(out), cases[i].url, "hts-post0",
+                             CATCH_URL_SHELL_POSIX))
+      return 1;
+    st_catchurl_quote_print(cases[i].posix, out);
+  }
+  /* every byte a request line can carry */
+  for (c = 1; c < 256; c++) {
+    if (c != ' ')
+      sweep[n++] = (char) c;
+  }
+  sweep[n] = '\0';
+  want[0] = '\0';
+  for (i = 0; i < n; i++) {
+    const unsigned char b = (unsigned char) sweep[i];
+
+    if (b > 0x20 && b < 0x7f && b != '\\')
+      snprintf(want + strlen(want), sizeof(want) - strlen(want), "%c", b);
+    else
+      snprintf(want + strlen(want), sizeof(want) - strlen(want), "%%%02X", b);
+  }
+  strcatbuff(want, "?>postfile:hts-post0");
+  if (!catch_url_shell_arg(HTS_BUF(out), sweep, "hts-post0",
+                           CATCH_URL_SHELL_POSIX))
+    return 1;
+  st_catchurl_quote_print(want, out);
+  /* too small a buffer leaves it empty */
+  if (catch_url_shell_arg(HTS_BUF_N(out, 8), sweep, "hts-post0",
+                          CATCH_URL_SHELL_POSIX) ||
+      out[0] != '\0')
+    return 1;
+  return 0;
+}
+
 static int st_catchurl_bind(httrackp *opt, int argc, char **argv) {
   char adr[128];
   T_SOC srv;
@@ -2353,6 +2490,12 @@ const struct selftest_entry selftests_net[] = {
     {"catchurl-stall", "",
      "a silent browser times out, a half-closed one ends the capture at once",
      st_catchurl_stall},
+    {"catchurl-target", "",
+     "only an absolute http or https URL is captured, and a CONNECT is not",
+     st_catchurl_target},
+    {"catchurl-quote", "",
+     "the printed command line quotes the captured URL for each shell",
+     st_catchurl_quote},
     {"catchurl-bind", "",
      "the capture proxy binds loopback and advertises the address it bound",
      st_catchurl_bind},
