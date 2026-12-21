@@ -3100,6 +3100,15 @@ int ident_url_absolute(const char *url, lien_adrfil *adrfil) {
   return 0;
 }
 
+/* Length of the dot at p, written '.' or "%2e" (RFC 3986 6.2.2.2), else 0. */
+static size_t fil_dot_len(const char *p) {
+  if (p[0] == '.')
+    return 1;
+  if (p[0] == '%' && p[1] == '2' && (p[2] == 'e' || p[2] == 'E'))
+    return 3;
+  return 0;
+}
+
 /* Contract in htslib.h. */
 void fil_simplifie(char *f) {
   char *a, *b;
@@ -3108,15 +3117,19 @@ void fil_simplifie(char *f) {
   int wasAbsolute = (*f == '/');
 
   for(a = b = f; *a != '\0';) {
+    const size_t d1 = lc == '/' ? fil_dot_len(a) : 0;
+    const size_t d2 = d1 != 0 ? fil_dot_len(a + d1) : 0;
+
     if (*a == '?')
       query = 1;
-    if (query == 0 && lc == '/' && a[0] == '.' && a[1] == '/') {        /* foo/./bar or ./foo  */
-      a += 2;
-    } else if (query == 0 && lc == '/' && a[0] == '.' && a[1] == '.' && (a[2] == '/' || a[2] == '\0')) {        /* foo/../bar or ../foo or .. */
-      if (a[2] == '\0')
-        a += 2;
-      else
-        a += 3;
+    if (query == 0 && d1 != 0 && a[d1] == '/') { /* foo/./bar or ./foo  */
+      a += d1 + 1;
+    } else if (query == 0 && d2 != 0 &&
+               (a[d1 + d2] == '/' ||
+                a[d1 + d2] == '\0')) { /* foo/../bar or ../foo or .. */
+      a += d1 + d2;
+      if (*a == '/')
+        a++;
       /* drop the last segment written, never past the root */
       if (b > f)
         b--;
