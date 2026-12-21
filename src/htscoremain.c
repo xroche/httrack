@@ -4264,9 +4264,9 @@ int check_path(String *s, char *defaultname) {
           end = strstr(name, POSTTOK);
           if (end == NULL)
             end = name + strlen(name);
-        } else {
-          (void) strclipbuff(name, sizeof(name), start);
-          end = name + strcspn(name, "?&");
+        } else { /* fail closed: no name rather than a raw one */
+          name[0] = '\0';
+          end = name;
         }
         slash = strchr(name, '/');
         host = strrchr_limit(name, '@',
