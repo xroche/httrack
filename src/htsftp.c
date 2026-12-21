@@ -493,6 +493,20 @@ static HTS_CHECK_RESULT hts_boolean ftp_reply(lien_back *back, T_SOC soc,
   return HTS_FALSE;
 }
 
+/* Send cmd, which may be line itself, then read its reply into line. Fails
+   the transfer as ftp_reply() does. */
+static HTS_CHECK_RESULT hts_boolean ftp_exchange(lien_back *back, T_SOC soc,
+                                                 const char *cmd, hts_buf line,
+                                                 int timeout,
+                                                 const httrackp *opt) {
+  if (!send_line(back, soc, cmd, timeout, opt)) {
+    if (!stop_ftp(back))
+      ftp_fail(&back->r, "FTP write error");
+    return HTS_FALSE;
+  }
+  return ftp_reply(back, soc, line, timeout, opt);
+}
+
 /* Start of the authority in a URL address (see htsftp.h). */
 char *ftp_jump_authority(char *url_adr) {
   char *a = jump_protocol(url_adr);
@@ -867,7 +881,8 @@ static hts_boolean ftp_connect(lien_back *back, T_SOC soc, SOCaddr *server,
     if (ready == HTS_POLL_ERROR || connect_socket_error(soc) != 0)
       return HTS_FALSE;
   }
-  /* the rest of the session reads and writes this socket blocking */
+  /* the rest of the session reads this socket blocking; send_line() switches
+     it for each write */
   return socket_set_nonblocking(soc, HTS_FALSE);
 }
 
@@ -999,7 +1014,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
     }
   }
 
-  // fail here, or send_line() drops the command and the reply read times out.
+  // fail here, or send_line() drops the command as an FTP write error.
   // Every command below is a literal verb plus one of these three.
   if (!hts_is_control_free(user) || !hts_is_control_free(pass) ||
       !hts_is_control_free(ftp_path)) {
@@ -1076,8 +1091,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
       if (line[0] == '2') {     // ok, connecté
         strcpybuff(back->info, "login: user");
         snprintf(line, sizeof(line), "USER %s", user);
-        send_line(soc_ctl, line);
-        if (!ftp_reply(back, soc_ctl, HTS_BUF(line), timeout, opt) ||
+        if (!ftp_exchange(back, soc_ctl, line, HTS_BUF(line), timeout, opt) ||
             stop_ftp(back))
           goto done;
         if ((line[0] == '3') || (line[0] == '2')) {
@@ -1085,14 +1099,14 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
           if (line[0] == '3') {
             strcpybuff(back->info, "login: pass");
             snprintf(line, sizeof(line), "PASS %s", pass);
-            send_line(soc_ctl, line);
-            if (!ftp_reply(back, soc_ctl, HTS_BUF(line), timeout, opt) ||
+            if (!ftp_exchange(back, soc_ctl, line, HTS_BUF(line), timeout,
+                              opt) ||
                 stop_ftp(back))
               goto done;
           }
           if (line[0] == '2') { // ok
-            send_line(soc_ctl, "TYPE I");
-            if (!ftp_reply(back, soc_ctl, HTS_BUF(line), timeout, opt) ||
+            if (!ftp_exchange(back, soc_ctl, "TYPE I", HTS_BUF(line), timeout,
+                              opt) ||
                 stop_ftp(back))
               goto done;
             if (line[0] == '2') {
@@ -1121,8 +1135,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
         if (SOCaddr_getproto(server) == '1') {
           strcpybuff(back->info, "pasv");
           snprintf(line, sizeof(line), "PASV");
-          send_line(soc_ctl, line);
-          if (!ftp_reply(back, soc_ctl, HTS_BUF(line), timeout, opt))
+          if (!ftp_exchange(back, soc_ctl, line, HTS_BUF(line), timeout, opt))
             goto done;
         } else {                /* ipv6 */
           line[0] = '\0';
@@ -1142,8 +1155,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
            */
           strcpybuff(back->info, "pasv");
           snprintf(line, sizeof(line), "EPSV");
-          send_line(soc_ctl, line);
-          if (!ftp_reply(back, soc_ctl, HTS_BUF(line), timeout, opt) ||
+          if (!ftp_exchange(back, soc_ctl, line, HTS_BUF(line), timeout, opt) ||
               stop_ftp(back))
             goto done;
           if (line[0] == '2') { /* got it */
@@ -1168,8 +1180,8 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
             if (!transfer_list && ftp_command_line(line, "SIZE", ftp_path)) {
               // SIZE?
               strcpybuff(back->info, "size");
-              send_line(soc_ctl, line);
-              if (!ftp_reply(back, soc_ctl, HTS_BUF(line), timeout, opt) ||
+              if (!ftp_exchange(back, soc_ctl, line, HTS_BUF(line), timeout,
+                                opt) ||
                   stop_ftp(back))
                 goto done;
               if (line[0] == '2') {     // SIZE compris, ALORS tester REST (sinon pas tester: cf probleme des txt.gz decompresses a la volee)
@@ -1184,8 +1196,8 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
                 // MDTM?
                 if (ftp_command_line(line, "MDTM", ftp_path)) {
                   strcpybuff(back->info, "mdtm");
-                  send_line(soc_ctl, line);
-                  if (!ftp_reply(back, soc_ctl, HTS_BUF(line), timeout, opt) ||
+                  if (!ftp_exchange(back, soc_ctl, line, HTS_BUF(line), timeout,
+                                    opt) ||
                       stop_ftp(back))
                     goto done;
                   if (ftp_parse_mdtm(line, &remote_tm)) {
@@ -1212,8 +1224,8 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
                   strcpybuff(back->info, "rest");
                   snprintf(line, sizeof(line), "REST " LLintP,
                            (LLint) back->range_req_size);
-                  send_line(soc_ctl, line);
-                  if (!ftp_reply(back, soc_ctl, HTS_BUF(line), timeout, opt) ||
+                  if (!ftp_exchange(back, soc_ctl, line, HTS_BUF(line), timeout,
+                                    opt) ||
                       stop_ftp(back))
                     goto done;
                   if ((line[0] == '3') || (line[0] == '2')) {   // ok
@@ -1255,8 +1267,8 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
               strcpybuff(back->info, "retr");
               // clip, never abort: this line is built from a crawled URL
               strclipbuff(line, sizeof(line), line_retr);
-              send_line(soc_ctl, line);
-              if (!ftp_reply(back, soc_ctl, HTS_BUF(line), timeout, opt) ||
+              if (!ftp_exchange(back, soc_ctl, line, HTS_BUF(line), timeout,
+                                opt) ||
                   stop_ftp(back))
                 goto done;
               if (line[0] == '1') {
@@ -1288,16 +1300,15 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
         if ((soc_servdat = get_datasocket(HTS_BUF(line))) != INVALID_SOCKET) {
           if (stop_ftp(back))
             goto done;
-          send_line(soc_ctl, line);     // envoi du RETR
-          if (!ftp_reply(back, soc_ctl, HTS_BUF(line), timeout, opt) ||
+          if (!ftp_exchange(back, soc_ctl, line, HTS_BUF(line), timeout, opt) ||
               stop_ftp(back))
             goto done;
           if (line[0] == '2') { // ok
             strcpybuff(back->info, "retr");
             // clip, never abort: this line is built from a crawled URL
             strclipbuff(line, sizeof(line), line_retr);
-            send_line(soc_ctl, line);
-            if (!ftp_reply(back, soc_ctl, HTS_BUF(line), timeout, opt) ||
+            if (!ftp_exchange(back, soc_ctl, line, HTS_BUF(line), timeout,
+                              opt) ||
                 stop_ftp(back))
               goto done;
             if (line[0] == '1') {
@@ -1438,7 +1449,8 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
     if (stop_ftp(back))
       goto done;
     strcpybuff(back->info, "quit");
-    send_line(soc_ctl, "QUIT"); // bye bye
+    // bye bye; an unsent QUIT changes nothing, the transfer is over
+    (void) !send_line(back, soc_ctl, "QUIT", timeout, opt);
     /* A stopped mirror skips the second --timeout window this courtesy reply
        costs on a silent server; its text is discarded anyway (#1096). */
     if (!hts_load_acquire_int(&opt->state.stop) &&
@@ -1500,15 +1512,41 @@ T_SOC get_datasocket(hts_buf to_send) {
 FILE *dd = NULL;
 #endif
 
-// routines de réception/émission
-// 0 = ERROR
-int send_line(T_SOC soc, const char *data) {
+/* Write all len bytes of buf to the non-blocking soc. A stop on back, the
+   timeout or --max-time ends a peer that stops reading. */
+static hts_boolean ftp_send_all(lien_back *back, T_SOC soc, const char *buf,
+                                size_t len, int timeout, const httrackp *opt) {
+  const hts_mono started = hts_mono_now();
+
+  timeout = ftp_wait_left(opt, timeout);
+  while (len > 0) {
+    const int n = hts_send_nosignal(soc, buf, len);
+
+    if (n > 0) {
+      buf += n;
+      len -= (size_t) n;
+    } else if (n < 0 && hts_socket_would_block()) {
+      // a sleep, not a select: a socket can poll writable and still refuse
+      if ((back != NULL && hts_load_acquire_int(&back->stop_ftp)) ||
+          hts_timeout_elapsed(started, hts_mono_now(), timeout))
+        return HTS_FALSE;
+      Sleep(100);
+    } else {
+      return HTS_FALSE;
+    }
+  }
+  return HTS_TRUE;
+}
+
+hts_boolean send_line(lien_back *back, T_SOC soc, const char *data, int timeout,
+                      const httrackp *opt) {
   char BIGSTK line[FTP_LINE_SIZE + 2]; // room for the CRLF of a maximal command
   int n;
+  hts_boolean sent;
 
   // backstop: the driver fails earlier, but no injected byte reaches the wire
   if (!hts_is_control_free(data))
-    return 0;
+    return HTS_FALSE;
 
   if (_DEBUG_HEAD) {
     if (ioinfo) {
@@ -1532,25 +1570,18 @@ int send_line(T_SOC soc, const char *data) {
   // an unterminated command would blend into whatever the server reads next
   n = snprintf(line, sizeof(line), "%s\x0d\x0a", data);
   if (n < 0 || n >= (int) sizeof(line))
-    return 0;
-  // check_socket_connect() refuses it too, but the analyzer does not follow it
-  if (!hts_soc_selectable(soc) || check_socket_connect(soc) != HTS_POLL_READY) {
+    return HTS_FALSE;
+  if (!socket_set_nonblocking(soc, HTS_TRUE))
+    return HTS_FALSE;
+  sent = ftp_send_all(back, soc, line, (size_t) n, timeout, opt);
 #if FTP_DEBUG
-    printf("!SOC WRITE ERROR\n");
+  printf("%s\x0d\x0a", data);
+  fflush(stdout);
 #endif
-    return 0;                   // erreur, plus connecté!
-  }
-#if FTP_DEBUG
-  {
-    int r = hts_send_nosignal(soc, line, (size_t) n) == n;
-
-    printf("%s\x0d\x0a", data);
-    fflush(stdout);
-    return r;
-  }
-#else
-  return hts_send_nosignal(soc, line, (size_t) n) == n;
-#endif
+  // replies are read blocking
+  if (!socket_set_nonblocking(soc, HTS_FALSE))
+    sent = HTS_FALSE;
+  return sent;
 }
 
 /* Does this line start with a reply code, 3 digits then a space, a '-' or the
