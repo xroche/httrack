@@ -133,8 +133,8 @@ static int st_indexkw(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
-/* -#test=indexshortkeys: distinct words of four letters or less must not grow
-   the keyword table out of proportion, whatever their hashes share. */
+/* -#test=indexshortkeys: 4-byte words share their second hash under Murmur,
+   and must still keep the table small. */
 static int st_indexshortkeys(httrackp *opt, int argc, char **argv) {
   enum { NWORDS = 6000 };
 
