@@ -188,7 +188,7 @@ typedef struct {
   const int *inscript;             /* nonzero while inside a script body */
   const hts_boolean *css_file;     /* is the whole document a stylesheet? */
   const int *incss;                /* is the body CSS rather than JavaScript? */
-  const hts_boolean *js_literals;  /* is it JavaScript with its literals? */
+  const hts_boolean *js_literals;  /* is the body JavaScript? */
   INSCRIPT *pos;                   /* current state */
   script_substs *substs;           /* the ${...} the cursor is in */
   const char **html;               /* parse cursor */
@@ -199,9 +199,8 @@ typedef struct {
    body start, after an operator or punctuator, and after a keyword such as
    return or in. After ) ] } a name, a number, x++ or x-- it stays a division,
    and so it does after < or >, which also delimit the HTML a script holds.
-   Known limit: yield, await and of may also be plain names, and then a '/'
-   after them is a division read as a regex. Reads only the bytes from "body"
-   up to "slash". */
+   Reads only the bytes from "body" up to "slash". Known limit: a division
+   after yield, await or of used as a plain name reads as a regex. */
 static hts_boolean js_slash_opens_regex(const char *slash, const char *body);
 
 /* Feed the current *html byte to the automaton. No-op outside a script body. */
@@ -653,6 +652,16 @@ hts_boolean hts_js_quote_is_import_arg(const char *quote, const char *buffer) {
   return !js_glues_keyword(buffer + i, buffer);
 }
 
+/* Does body[0..i) end with an HTML entity such as &quot; or &#39; ? */
+static hts_boolean js_ends_entity(const char *body, size_t i) {
+  size_t j = i - 1; /* the ';' */
+
+  while (j != 0 &&
+         (hts_isalnum((unsigned char) body[j - 1]) || body[j - 1] == '#'))
+    j--;
+  return j != 0 && body[j - 1] == '&';
+}
+
 /* The contract is at the declaration, and indexing keeps reads in the body. */
 static hts_boolean js_slash_opens_regex(const char *slash, const char *body) {
   /* an expression may follow these keywords */
@@ -677,6 +686,9 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body) {
   /* only => counts, because a bare '>' ends a tag, as in </a> / <a> */
   if (c == '>')
     return i >= 2 && body[i - 2] == '=';
+  /* in a handler, the ';' of &quot; is no operator: f(&quot;/a&quot;) */
+  if (c == ';' && js_ends_entity(body, i))
+    return HTS_FALSE;
   if (c != '\0' && strchr("(,=:[!&|?;*%^~", c) != NULL)
     return HTS_TRUE;
   for (k = 0; k < sizeof(keywords) / sizeof(keywords[0]); k++) {
@@ -689,10 +701,9 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body) {
   return HTS_FALSE;
 }
 
-/* Is a <script> whose type= attribute holds "type" JavaScript? Only then does
-   its body have regex and template literals: a text/template body is markup,
-   where "Sign in / <a href=...>" holds no regex. A language= value counts as
-   "text/" + value, as in the HTML Standard. */
+/* Is a <script> whose type= attribute holds "type" JavaScript, so that its
+   body has regex and template literals? A language= value counts as "text/" +
+   value. Unlike is_javascript_mime_type(), this follows the HTML Standard. */
 static hts_boolean script_type_is_js(hts_span type,
                                      const hts_boolean language) {
   /* the JavaScript MIME types of the WHATWG MIME Sniffing standard */
@@ -1957,7 +1968,7 @@ typedef struct parse_state {
     int inscript_locked; /* a .js or .css file: </script> does not exit */
     INSCRIPT inscript_state_pos; /* automaton state */
     script_substs substs;        /* the ${...} still open */
-    hts_boolean js_literals;     /* Is it JavaScript, not text/template? */
+    hts_boolean js_literals;     /* is the body JavaScript? */
     const char *body;            /* where the script body begins */
     const char *inscript_name;   /* the tag that opened the script */
     int inscript_tag;        /* inside an event handler such as onLoad="..." */
@@ -2376,8 +2387,7 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
       }
       ps->script.inscript = 1;
       script_state_reset(ps, ps->html + 1);
-      if (!ps->script.incss)
-        ps->script.js_literals = script_tag_is_js(ps->tag.intag_start);
+      ps->script.js_literals = script_tag_is_js(ps->tag.intag_start);
       ps->tag.intag = 1; // as after a <script> tag
       // the body is code, so the tag start is spent
       ps->tag.intag_start_valid = 0;

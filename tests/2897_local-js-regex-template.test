@@ -13,22 +13,23 @@ set -euo pipefail
 
 out=$(httrack -#test=jsstates) || fail "httrack -#test=jsstates exited non-zero: $out"
 case "$out" in
-"jsstates self-test OK (79 cases)") ;;
-*) fail "expected 'jsstates self-test OK (79 cases)', got: $out" ;;
+"jsstates self-test OK (82 cases)") ;;
+*) fail "expected 'jsstates self-test OK (82 cases)', got: $out" ;;
 esac
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_jsregex.XXXXXX") || exit 1
 cleanup_push rm -rf "$tmp"
 root=$tmp/root
 mkdir -p "$root"
-code=(k1 k2 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 r11 r12 d1 d2 d3 d4 d5 t1 t2 t3 t4 c1 c2 c3 c4)
+code=(k1 k2 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 r11 r12 r13 j2 d1 d2 d3 d4 d5 t1 t2 t3 t4 c1 c2 c3 c4)
 for f in "${code[@]}" p m3; do
     printf 'GIF89a' >"$root/$f.gif"
 done
-for f in k3 k4 k5 k6 tt1 m1 m2 m4; do
+for f in k3 k4 k5 k6 k7 k8 tt1 m1 m2 m4; do
     echo "$f" >"$root/$f.html"
 done
 
+echo '/a"/.test(s); z.src = "j2.gif";' >"$root/j1.js"
 cat >"$root/index.html" <<'EOF2'
 <html><body>
 <script>
@@ -53,11 +54,15 @@ b.src = "k2.gif";
 <script type=module>/a"/.test(s); z.src = "r10.gif";</script>
 <script language="JavaScript1.2">/a"/.test(s); z.src = "r11.gif";</script>
 <script type="">/a"/.test(s); z.src = "r12.gif";</script>
+<script type=" text/javascript ;charset=utf-8">/a"/.test(s); z.src = "r13.gif";</script>
+<script src="j1.js"></script>
 <script type="text/template"><div>Sign in / <a href="m1.html">Sign up</a></div></script>
 <script type="text/x-template"><p>Do / <a href="m2.html">x</a></p></script>
 <script type=text/html><li>Check in / <img src="m3.gif"> out</li></script>
 <script language="VBScript">Log in / <a href="m4.html">x</a></script>
 <a href="k5.html" onclick="/a'/.test(this.title) && go('k6.html')">j</a>
+<a href="#" onclick="track(&quot;/about&quot;); location.href='k7.html'">e</a>
+<a href="javascript:track(&#39;/about&#39;);go('k8.html')">e</a>
 <script>v = w / h; z.src = "d1.gif"; v = h / w;</script>
 <script>v = i++ / 2; z.src = "d2.gif"; v = 4 / 2;</script>
 <script>v = (w + h) / 2; z.src = "d3.gif"; v = 4 / 2;</script>
@@ -85,7 +90,7 @@ for opt in default -%P0; do
     extra=()
     test "$opt" = default || extra=("$opt")
     local_crawl --log "$tmp/crawl$opt.log" "$BASEURL/index.html" -O "$out" \
-        -r2 --robots=0 --quiet -%F '' "${extra[@]}" || true
+        -r3 --robots=0 --quiet -%F '' "${extra[@]}" || true
     site=$out/127.0.0.1_$SRV_PORT
     test -f "$site/index.html" || fail_dump "no index.html ($opt)" "$tmp/crawl$opt.log"
     cmp -s "$tmp/expect" "$site/index.html" || {
@@ -99,7 +104,7 @@ for opt in default -%P0; do
         test -f "$site/$f.html" || fail "$f.html not loaded ($opt)"
     done
     if [ "$opt" = default ]; then
-        for f in k4 k6 tt1 m1 m2 m4; do
+        for f in k4 k6 k7 k8 tt1 m1 m2 m4; do
             test -f "$site/$f.html" || fail "$f.html not loaded ($opt)"
         done
         test -f "$site/m3.gif" || fail "m3.gif not loaded ($opt)"
