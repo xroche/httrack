@@ -2111,15 +2111,14 @@ static time_t getArcTimestamp(const char *const line) {
   return (time_t) - 1;
 }
 
-/* The scan must clip a long line exactly as the walk's linput does. */
+/* Longest line the walk reads whole, and where the scan clips one. */
 #define ARC_LINE_MAX ((int) sizeof(((PT_Index__Arc) NULL)->line) - 2)
 
 /* The writer's bound, which older loaders also read whole. */
 #define ARC_WRITE_LINE_MAX 2046
 
-/* Read a line into index->line. HTS_FALSE when it fills the buffer, because
-   it may then be cut, and the rest of it is dropped rather than read as a line
-   of its own. */
+/* Read a line into index->line. HTS_FALSE when it may be cut: its tail is
+   dropped, never read as a line. */
 static hts_boolean readArcLine(PT_Index__Arc index) {
   return hts_shared_linput(
              index->file, HTS_BUF_N(index->line, sizeof(index->line) - 1),
