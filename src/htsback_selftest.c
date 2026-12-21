@@ -4647,9 +4647,10 @@ static int st_postfilewire(httrackp *opt, int argc, char **argv) {
 }
 
 #ifndef _WIN32
-/* Send fil through http_sendhead() into a socketpair, as fetched with fm, and
-   read back the wire into buf. Returns http_sendhead()'s result. */
-static int st_postname_send_as(httrackp *opt, const char *fil,
+/* Send fil through http_sendhead() in mode (0 GET, 1 HEAD) into a socketpair,
+   as fetched with fm, and read back the wire into buf. Returns
+   http_sendhead()'s result. */
+static int st_postname_send_as(httrackp *opt, int mode, const char *fil,
                                const hts_fetch_meta *fm, htsblk *r,
                                hts_buf buf) {
   int sv[2];
@@ -4659,8 +4660,8 @@ static int st_postname_send_as(httrackp *opt, const char *fil,
   assertf(socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
   memset(r, 0, sizeof(*r));
   r->soc = sv[0];
-  ret =
-      http_sendhead(opt, NULL, 0, NULL, "example.com", fil, NULL, NULL, fm, r);
+  ret = http_sendhead(opt, NULL, mode, NULL, "example.com", fil, NULL, NULL, fm,
+                      r);
   n = recv(sv[1], buf.p, buf.size - 1, MSG_DONTWAIT);
   buf.p[n > 0 ? (size_t) n : 0] = '\0';
   if (r->soc != INVALID_SOCKET)
@@ -4672,7 +4673,7 @@ static int st_postname_send_as(httrackp *opt, const char *fil,
 /* st_postname_send_as() for a start URL */
 static int st_postname_send(httrackp *opt, const char *fil, htsblk *r,
                             hts_buf buf) {
-  return st_postname_send_as(opt, fil, &st_typed_fetch, r, buf);
+  return st_postname_send_as(opt, 0, fil, &st_typed_fetch, r, buf);
 }
 #endif
 
@@ -4772,13 +4773,23 @@ static int st_postfilename(httrackp *opt, int argc, char **argv) {
         else
           snprintf(tok, sizeof(tok), ">post:a=1");
         snprintf(fil, sizeof(fil), "/p?%s", tok);
-        if (st_postname_send_as(opt, fil, metas[m], &r, HTS_BUF(wire)) != 0 ||
+        if (st_postname_send_as(opt, 0, fil, metas[m], &r, HTS_BUF(wire)) !=
+                0 ||
             strncmp(wire, "GET /p?>post", 12) != 0) {
           printf("postfilename: crawled %s obeyed (wire \"%s\")\n", tok, wire);
           err = 1;
         }
       }
     }
+  }
+
+  /* A start URL's type probe has no metadata, and its HEAD still hides the
+     form while posting nothing. */
+  if (st_postname_send_as(opt, 1, "/p?>post:a=1", NULL, &r, HTS_BUF(wire)) !=
+          0 ||
+      strstr(wire, "a=1") != NULL || strstr(wire, " /p HTTP/") == NULL) {
+    printf("postfilename: a HEAD probe showed its form (wire \"%s\")\n", wire);
+    err = 1;
   }
 
   /* >post: carries its body inline and reads no file */
