@@ -60,24 +60,30 @@ PYEOF
 serverpid=$!
 port=$(discover_server_port "$tmpdir/server.out" "$serverpid") || exit 1
 
-out=$tmpdir/out
-run_with_timeout 120 httrack \
-    "http://127.0.0.1:$port/form.html?>post:user=alice&pass=$SECRET" \
-    -O "$out" --robots=0 --retries=0 -c1 --quiet -%v0 >"$tmpdir/crawl.log" 2>&1 ||
-    true
+# A query before the token belongs to the page, so it stays.
+for query in '' '?a=1'; do
+    out=$tmpdir/out$query
+    : >"$wire"
+    run_with_timeout 120 httrack \
+        "http://127.0.0.1:$port/form.html$query?>post:user=alice&pass=$SECRET" \
+        -O "$out" --robots=0 --retries=0 -c1 --quiet -%v0 \
+        >"$tmpdir/crawl.log" 2>&1 || true
 
-test "$(count_matching_lines '^POST /form\.html ' "$wire")" -ne 0 ||
-    fail "the start URL's form was not posted"
-test "$(count_matching_lines '^GET /pic\.gif ' "$wire")" -ne 0 ||
-    fail "the answer page's image was not fetched"
-assert_eq 0 "$(count_matching_lines "^Referer:.*$SECRET" "$wire")" \
-    "Referer lines carrying the posted form"
-test "$(count_matching_lines "^Referer: http://127\.0\.0\.1:$port/form\.html\$" "$wire")" \
-    -ne 0 || fail "the image's Referer does not name the page"
+    test "$(count_matching_lines "^POST /form\.html$query " "$wire")" -ne 0 ||
+        fail "$query: the start URL's form was not posted"
+    test "$(count_matching_lines '^GET /pic\.gif ' "$wire")" -ne 0 ||
+        fail "$query: the answer page's image was not fetched"
+    assert_eq 0 "$(count_matching_lines "^Referer:.*$SECRET" "$wire")" \
+        "$query: Referer lines carrying the posted form"
+    test "$(count_matching_lines \
+        "^Referer: http://127\.0\.0\.1:$port/form\.html$query\$" "$wire")" \
+        -ne 0 || fail "$query: the image's Referer does not name the page"
 
-page=$(find "$out/127.0.0.1_$port" -name 'form*.html' -print -quit)
-test -n "$page" || fail "the answer page was not saved"
-test "$(count_matching_lines 'Mirrored from' "$page")" -ne 0 ||
-    fail "the saved page has no footer"
-assert_eq 0 "$(count_matching_lines "$SECRET" "$page")" \
-    "lines of the saved page carrying the posted form"
+    page=$(find "$out/127.0.0.1_$port" -name 'form*.html' -print -quit)
+    test -n "$page" || fail "$query: the answer page was not saved"
+    test "$(count_matching_lines \
+        "Mirrored from [a-z:/]*127\.0\.0\.1:$port/form\.html$query by " "$page")" \
+        -ne 0 || fail "$query: the saved page's footer does not name the page"
+    assert_eq 0 "$(count_matching_lines "$SECRET" "$page")" \
+        "$query: lines of the saved page carrying the posted form"
+done
