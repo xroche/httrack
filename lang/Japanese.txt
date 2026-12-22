@@ -1155,7 +1155,7 @@ Create Log files
 Ok
 OK
 Ready
-完了
+準備完了
 waiting
 待機中
 Paused (select [File]/[Pause transfer] to continue)

@@ -1269,7 +1269,7 @@ Local address to send requests from:
 Send the other headers of the chosen browser
 Seçilen tarayıcının diğer başlıklarını gönder
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Tarayıcının Accept değerlerini, başlık sırasını ve Sec-Fetch başlıklarını, HTTPS üzerinden ise istemci ipuçlarını da gönder.
+Tarayıcının Accept değerlerini, başlık sırasını ve Sec-Fetch başlıklarını, HTTPS üzerinden ise Client Hints başlıklarını da gönder.
 E-mail address for the From header:
 From başlığı için e-posta adresi:
 Convert links to UTF-8

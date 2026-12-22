@@ -1225,7 +1225,7 @@ Save File
 &Language
 &Γλώσσα
 Stop?
-Διακοπή;
+Να σταματήσει;
 No directory
 Δεν υπάρχει φάκελος
 Creating error

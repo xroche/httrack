@@ -1223,7 +1223,7 @@ Any subdirectory not empty!
 Save File
 保存檔案
 &Language
-語言(&L)
+&語言
 Stop?
 停止?
 No directory

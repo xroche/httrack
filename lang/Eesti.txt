@@ -1269,7 +1269,7 @@ Kohalik aadress, millelt päringud saadetakse:
 Send the other headers of the chosen browser
 Saada ka valitud brauseri muud päised
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Saada ka brauseri Accept-väärtused, päiste järjekord ja Sec-Fetch päised ning HTTPS-i kaudu selle kliendivihjed.
+Saada ka brauseri Accept-väärtused, päiste järjekord ja Sec-Fetch päised ning HTTPS-i kaudu selle Client Hints päised.
 E-mail address for the From header:
 E-posti aadress From-päise jaoks:
 Convert links to UTF-8
