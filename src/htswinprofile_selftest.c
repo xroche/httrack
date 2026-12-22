@@ -365,6 +365,44 @@ static int wp_qt_keys(void) {
   return fail;
 }
 
+/* hts_winprofile_argv_dropped() returns the refused scan-rule words. */
+static int wp_dropped(void) {
+  static const char mixed[] =
+      "WildCardFilters=+*.png \"+*.gif\" -r6 -O /x www.x.com/ file:///etc "
+      "-*.zip -localhost -&r6\n";
+  static const char *const kept[] = {"+*.png", "www.x.com/", "-*.zip", NULL};
+  static const char *const refused[] = {
+      "\"+*.gif\"",  "-r6",        "-O",   "/x",
+      "file:///etc", "-localhost", "-&r6", NULL};
+  static const char *const none[] = {NULL};
+  static const char clean[] = "WildCardFilters=+*.png -*.gif\n";
+  char *poison = NULL;
+  char **dropped = NULL, **words, **plain;
+  int fail = 0, n = -1, pn = -1;
+
+  if (!hts_has_feature("winprofile-dropped")) {
+    fprintf(stderr, "winprofile-dropped: feature not advertised\n");
+    return 1;
+  }
+  words = hts_winprofile_argv_dropped(mixed, sizeof(mixed) - 1, &n, &dropped);
+  plain = hts_winprofile_argv(mixed, sizeof(mixed) - 1, &pn);
+  assertf(words != NULL && plain != NULL && n == pn);
+  fail |= wp_expect("dropped mixed", dropped, refused);
+  fail |= wp_expect("dropped mixed argv", words, (const char *const *) plain);
+  fail |= !wp_holds(words, kept, 3);
+  hts_winprofile_argv_free(words);
+  hts_winprofile_argv_free(plain);
+  hts_winprofile_argv_free(dropped);
+  words = hts_winprofile_argv_dropped(clean, sizeof(clean) - 1, NULL, &dropped);
+  fail |= wp_expect("dropped clean", dropped, none);
+  hts_winprofile_argv_free(words);
+  hts_winprofile_argv_free(dropped);
+  dropped = &poison; /* must be reset on failure */
+  assertf(hts_winprofile_argv_dropped(NULL, 0, NULL, &dropped) == NULL);
+  assertf(dropped == NULL);
+  return fail;
+}
+
 /* winprofile-argv: the full and the empty profile against WinHTTrack's
    mapping, the HTTraQt keys, and every WinHTTrack or HTTraQt setting row of
    the table read, no other. */
@@ -374,7 +412,8 @@ static int st_winprofile_argv(httrackp *opt, int argc, char **argv) {
   int n = -1, rows = 0, i, fail;
 
   memset(used, 0, sizeof(used));
-  words = hts_winprofile_argv_used(wp_full, sizeof(wp_full) - 1, &n, used);
+  words =
+      hts_winprofile_argv_used(wp_full, sizeof(wp_full) - 1, &n, used, NULL);
   fail = wp_expect("full", words, wp_full_argv);
   assertf(fail || n == (int) (sizeof(wp_full_argv) / sizeof(char *)) - 1);
   hts_winprofile_argv_free(words);
@@ -398,6 +437,7 @@ static int st_winprofile_argv(httrackp *opt, int argc, char **argv) {
   fail |= wp_expect("empty", words, wp_empty_argv);
   hts_winprofile_argv_free(words);
   fail |= wp_qt_keys();
+  fail |= wp_dropped();
   if (fail)
     return 1;
   printf("winprofile-argv self-test OK, %d rows\n", rows);

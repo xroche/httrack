@@ -382,6 +382,9 @@ where the crawl can. The sandbox does not stop a crawl from changing the
 permissions of your files. The next crawl of the project reads what this one
 left in its folders, such as the cache.</p>
 
+<p>The <tt>httrack</tt> command refuses to run as root. Add
+<tt>--allow-root</tt> when you must, for example in a container.</p>
+
 <h3 id="update">9. Update and cache</h3>
 
 <p>Every project keeps a cache under <tt>hts-cache/</tt>. It records every URL that

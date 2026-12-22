@@ -77,7 +77,7 @@ command -v python3 >/dev/null || die "python3 is needed to serve the corpus"
 # Two floors, because httrack exits 0 having fetched nothing and two empty
 # mirrors agree. The corpus count only ever grows, so a lost corpus file cannot
 # shrink the mirror floor with it.
-min_corpus=217
+min_corpus=229
 corpus_files=$(find "$corpus" -type f | wc -l)
 [ "$corpus_files" -ge "$min_corpus" ] ||
     die "the corpus at $corpus holds $corpus_files files, under its own $min_corpus"

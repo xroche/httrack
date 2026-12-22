@@ -324,6 +324,7 @@ ci_suite_heartbeat() {
 # engine-sigterm-noatexit forks a child per case and raises SIGINT at it, and
 # Windows has neither fork() nor that disposition.
 # private-run-files checks POSIX file modes, which Windows does not have.
+# coded-reply-mode checks POSIX file modes too.
 # fd-setsize tests the POSIX fd_set ceiling, and a Winsock fd_set has none.
 # syscall-trim traces the engine with strace, which only a Linux engine has.
 # connect-sync-fallback needs addresses that fail a connect at once, and nobody
@@ -340,6 +341,7 @@ ci_suite_heartbeat() {
 # local-file-links serves a page linking a POSIX path.
 # control-private-address runs on Linux only.
 # local-long-link-log saves pages 341 directories down, past MAX_PATH.
+# proxy-url-long-query needs a 788-byte save name, which MAX_PATH cuts.
 expected_skips_msys="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test
@@ -417,7 +419,9 @@ expected_skips_msys="01_engine-usercommand.test
 2815_local-pause-holds-requests.test
 2830_local-robots-wait-sigterm.test
 2835_local-control-private-address.test
-2864_local-long-link-log.test"
+2861_local-coded-reply-mode.test
+2864_local-long-link-log.test
+2908_local-proxy-url-long-query.test"
 
 # This list comes from windows-build run 33927128153 and is written out, so a
 # name leaving the msys list must be a visible edit here too.
@@ -444,6 +448,7 @@ expected_skips_msys="01_engine-usercommand.test
 # engine-sigterm-noatexit forks a child per case and raises SIGINT at it, and
 # Windows has neither fork() nor that disposition.
 # private-run-files checks POSIX file modes, which Windows does not have.
+# coded-reply-mode checks POSIX file modes too.
 # fd-setsize tests the POSIX fd_set ceiling, and a Winsock fd_set has none.
 # syscall-trim traces the engine with strace, which only a Linux engine has.
 # connect-sync-fallback needs addresses that fail a connect at once, and nobody
@@ -458,6 +463,7 @@ expected_skips_msys="01_engine-usercommand.test
 # local-file-links serves a page linking a POSIX path.
 # control-private-address runs on Linux only.
 # local-long-link-log saves pages 341 directories down, past MAX_PATH.
+# proxy-url-long-query needs a 788-byte save name, which MAX_PATH cuts.
 expected_skips_wsl2="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test
@@ -536,7 +542,9 @@ expected_skips_wsl2="01_engine-usercommand.test
 2815_local-pause-holds-requests.test
 2830_local-robots-wait-sigterm.test
 2835_local-control-private-address.test
-2864_local-long-link-log.test"
+2861_local-coded-reply-mode.test
+2864_local-long-link-log.test
+2908_local-proxy-url-long-query.test"
 
 # Sets ci_skip_list to the pinned skip set for backend $1, failing loudly if
 # there is none: an unknown backend must never fall back to an empty list,

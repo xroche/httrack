@@ -276,6 +276,8 @@ int main(int argc, char **argv) {
 
   /* Only the command line confines its writes by default. */
   opt->sandbox = HTS_SANDBOX_MODE_WRITES;
+  /* Only the command line refuses root, so library callers keep a warning. */
+  opt->refuse_root = HTS_TRUE;
   ret = hts_main2(argc, argv, opt);
   if (ret) {
     fprintf(stderr, "* %s\n", hts_errmsg(opt));
