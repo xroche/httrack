@@ -236,12 +236,12 @@ reads=1 feeds=1 parses=1
 reads=1 feeds=1 parses=1
 line 29: ok status keep_resume=0 id=2" "${pinned[@]}" wait:999 poll stats \
     wait:1 poll
-# Within the same second, the fraction tells two writes apart (0.1 s, as some
-# filesystems keep only microseconds). Hurd's ext2fs keeps whole seconds.
-if ! is_hurd; then
+# Within the same second, the nanoseconds tell two writes apart. Hurd's ext2fs
+# and the emulated legs lose them.
+if ! is_hurd && ! is_emulated; then
     reader "${ok}
 line 29: ok status keep_resume=0 id=2" reset "write:${ok_line}" \
-        stamp:1000000000.100000000 poll "write:${id2}" stamp:1000000000.200000000 poll
+        stamp:1000000000.100 poll "write:${id2}" stamp:1000000000.200 poll
 fi
 # A file written under 2 seconds before its read is read again at each poll,
 # and an older one is not.
