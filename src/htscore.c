@@ -77,6 +77,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsarrays.h"
 #include "htsarena.h"
 #include "htscmdline.h"
+#include "htslines.h"
 
 /* Schedule more links from the heap into free slots. */
 static void back_fill(struct_back *sback, httrackp *opt, cache_back *cache,
@@ -2040,7 +2041,8 @@ static struct_back *mirror_back_setup(httrackp *opt) {
 static FILE *mirror_report_open(httrackp *opt, const char *name,
                                 const char *title) {
   const char *const path = hts_logpath(opt, name);
-  FILE *const fp = FOPEN(path, "wb");
+  /* the tracking report lists URLs with their logins */
+  FILE *const fp = hts_fopen_private(path, "wb");
 
   if (fp != NULL) {
     fprintf(fp, "%s, every minutes" LF LF, title);
