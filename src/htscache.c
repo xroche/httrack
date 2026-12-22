@@ -991,6 +991,11 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
     r.statuscode = STATUSCODE_INVALID;
     strcpybuff(r.msg, "File Cache Entry Not Found");
   }
+  /* a failed read returns no body, whatever it had loaded */
+  if (r.statuscode == STATUSCODE_INVALID && r.adr != NULL) {
+    freet(r.adr);
+    r.size = 0;
+  }
   if (r.location == location_default) { /* don't export internal buffer */
     r.location = NULL;
   }
