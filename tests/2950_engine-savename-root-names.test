@@ -1,0 +1,57 @@
+#!/bin/bash
+#
+# A crawled file must not take the name of one a later run reads from the
+# project folder, nor of a DOS device written with spaces before its extension.
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# The "l" is the end of the -O path (/dev/null, or nul on Windows).
+tail_is() { # tail_is FIL WANT [ARGS...]
+    local fil=$1 want=$2
+    shift 2
+    selftest_queue_tail "l/$want" savename "$fil" application/octet-stream "$@"
+}
+
+for name in .httrackrc httrackrc cookies.txt httrack-plugin \
+    httrack-plugin.dll libhttrack-plugin.so; do
+    tail_is "/$name" "${name}_" type=1003
+    tail_is "/$name" "${name}_" type=100
+done
+tail_is '/.HTTRACKRC.' '.httrackrc_' type=1003
+tail_is '/cookies.txt%20' 'cookies.txt_' type=100
+# A first directory the cleanup empties, and an 8.3 name, are checked too.
+tail_is '/.../cookies.txt' 'cookies.txt_' type=100
+tail_is '/%20/.httrackrc' '.httrackrc_' type=100
+tail_is '/cookies.txt' 'COOKIES.TXT_' type=100 n83=1
+# Only at the root, and only the whole name.
+tail_is '/d/.httrackrc' 'd/.httrackrc' type=100
+tail_is '/cookies.txt.bak' 'cookies.txt.bak' type=100
+tail_is '/my-cookies.txt' 'my-cookies.txt' type=100
+tail_is '/cookies.txt' 'www.example.com/cookies.txt'
+
+# Windows reads "nul .txt" as NUL.
+tail_is '/d/nul%20.txt' 'www.example.com/d/nul_ .txt'
+tail_is '/com1%20%20.txt' 'www.example.com/com1_  .txt'
+tail_is '/con%20.html' 'www.example.com/con_ .html'
+tail_is '/d/con%20ference.txt' 'www.example.com/d/con ference.txt'
+tail_is '/nul%20.txt' 'nul_ .txt' type=100
+
+selftest_run_queued
+
+# A placeholder must not resolve to the project's own file on disk.
+HTTRACK_PATH=$(httrack_path)
+proj=$(mktemp -d)
+cleanup_push rm -rf "$proj"
+printf 'x\n' >"$proj/cookies.txt"
+printf 'x\n' >"$proj/p.bin"
+for want in 'p.bin' 'cookies.txt.0.delayed'; do
+    fil=/${want%.0.delayed}
+    got=$("$HTTRACK_PATH" -O "$proj" '-#test=savename' "$fil" text/plain \
+        type=100 statuscode=301) || fail "savename $fil: the engine failed"
+    case $got in
+    *"/$want") ;;
+    *) fail "savename $fil: expected a name ending [/$want], got [$got]" ;;
+    esac
+done
