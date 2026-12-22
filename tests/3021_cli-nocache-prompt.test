@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # A folder holding an index.html but no cache makes httrack ask before
-# crawling. The question must say once which folder it means (#230).
+# crawling. The no-cache question must name its folder once (#230).
 
 set -eu
 
@@ -30,4 +30,6 @@ out=$(cat "$cap")
 assert_match 'but no cache' "$out" "no no-cache question"
 n=$(grep -c '^There is an index.html in the directory' <<<"$out" || true)
 test "$n" = 1 || fail "the question named its folder $n times, not once: $out"
+grep -qE '^There is an index.html in the directory .+ but no cache' <<<"$out" ||
+    fail "the question does not name its folder: $out"
 echo OK

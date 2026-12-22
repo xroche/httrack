@@ -695,7 +695,7 @@ void help(const char *app, int more) {
   infomsg("  I *make an index (I0 don't make)");
   infomsg(" %i  make a top index for a project folder (* %i0 don't make)");
   infomsg(" %I  make a searchable index: %I1 index.txt, %I2 sindex.html (* %I0 "
-          "none)");
+          "don't make)");
   infomsg("");
   infomsg("Expert options:");
   infomsg("  pN priority mode: (* p3)");
