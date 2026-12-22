@@ -34,6 +34,8 @@ Please visit our Website: http://www.httrack.com
 #include "htsselftest_int.h"
 #include "htsshared.h"
 
+#include <limits.h>
+
 #ifndef _WIN32
 #include <fcntl.h>
 #endif
@@ -1253,7 +1255,9 @@ static void st_drain_peer(void *arg) {
   }
 }
 
-/* Fill soc's send path until a write would block and stays blocked. */
+/* Fill soc's send path until even a 1-byte write would block and stays
+   blocked. A refused 4 KB write is not enough: BSD still takes a write smaller
+   than the free space, and Windows grows the buffers on its own. */
 static size_t st_fill_socket(T_SOC soc) {
   char buf[4096];
   size_t total = 0, before;
@@ -1261,16 +1265,30 @@ static size_t st_fill_socket(T_SOC soc) {
   memset(buf, 'f', sizeof(buf));
   assertf(socket_set_nonblocking(soc, HTS_TRUE));
   do { /* loopback may still move bytes to the peer after a would-block */
-    int n;
+    size_t chunk;
 
     before = total;
-    while ((n = hts_send_nosignal(soc, buf, sizeof(buf))) > 0)
-      total += (size_t) n;
-    assertf(n < 0 && hts_socket_would_block());
+    for (chunk = sizeof(buf); chunk > 0; chunk /= 2) {
+      int n;
+
+      while ((n = hts_send_nosignal(soc, buf, chunk)) > 0)
+        total += (size_t) n;
+      assertf(n < 0 && hts_socket_would_block());
+    }
     Sleep(200);
   } while (total != before);
   assertf(socket_set_nonblocking(soc, HTS_FALSE));
   return total;
+}
+
+/* Pin both buffers so the stack cannot grow them while a write waits. */
+static void st_fix_buffers(T_SOC snd, T_SOC rcv) {
+  const int sz = 8192;
+
+  assertf(setsockopt(snd, SOL_SOCKET, SO_SNDBUF, (const void *) &sz,
+                     sizeof(sz)) == 0);
+  assertf(setsockopt(rcv, SOL_SOCKET, SO_RCVBUF, (const void *) &sz,
+                     sizeof(sz)) == 0);
 }
 
 /* send_line() to a peer that reads nothing must end on a stop or the timeout,
@@ -1283,13 +1301,16 @@ static int st_ftpsendstall(httrackp *opt, int argc, char **argv) {
 
   assertf(back != NULL);
   assertf(st_socketpair(sv) == 0);
+  st_fix_buffers(sv[0], sv[1]);
   filled = st_fill_socket(sv[0]);
 
   /* a blocking send() would sleep here for as long as the peer wants */
   hts_store_release_int(&back->stop_ftp, FTP_STOP_USER);
   assertf(!send_line(back, sv[0], "NOOP", INT_MAX, NULL));
+  filled += st_fill_socket(sv[0]);
   assertf(!send_line(NULL, sv[0], "NOOP", 1, NULL));
   /* --max-time cuts a write the server never reads, whatever --timeout is */
+  filled += st_fill_socket(sv[0]);
   opt->maxtime = 1;
   hts_mirror_clock_start();
   assertf(!send_line(NULL, sv[0], "NOOP", INT_MAX, opt));
