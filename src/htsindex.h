@@ -45,6 +45,7 @@ Please visit our Website: http://www.httrack.com
    indexed, 0 when skipped. */
 HTS_CHECK_RESULT int index_keyword(hts_span html, const char *mime,
                                    const char *filename, const char *indexpath);
+/* Start a run: remove the index files a previous run left in INDEXPATH. */
 void index_init(const char *indexpath);
 void index_finish(const char *indexpath, hts_kindex mode);
 #endif
