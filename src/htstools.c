@@ -583,6 +583,7 @@ int verif_backblue(httrackp *opt, const char *base) {
       if (!hts_fwrite_exact(gifs[i].data, gifs[i].size, fp))
         ret = 1;
       fclose(fp);
+      hts_owned_note(opt, path, HTS_OWNED_THIS_RUN);
       usercommand(opt, 0, NULL, hts_optpath(opt, base, gifs[i].name), "", "");
     } else
       ret = 1;
