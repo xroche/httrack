@@ -870,7 +870,7 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
   if (c < 'a' || c > 'z' || strchr("defnotw", c) == NULL)
     return HTS_FALSE;
   for (k = 0; k < sizeof(keywords) / sizeof(keywords[0]); k++) {
-    if (keywords[k][strlen(keywords[k]) - 1] == c &&
+    if (hts_lastchar(keywords[k]) == c &&
         js_ends_word(body, i, keywords[k]))
       return HTS_TRUE;
   }
