@@ -3422,20 +3422,28 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b"x" * 100000)
             self.close_connection = True
-        elif name == "rst":
-            # a reset once past the limit, so the page is spilled, then cut
-            body = oversize_body(b"OVERSIZE-RST")
+        elif name in ("rst", "hold"):
+            # half a spilled page, then a reset (rst) or a stall the client ends
+            body = oversize_body(b"OVERSIZE-" + name.upper().encode())
             self.send_response(200)
             self.send_header("Content-Type", CHUNKCAP_HTML)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body[: len(body) // 2])
             self.wfile.flush()
-            time.sleep(0.3)  # let the client read past the limit first
-            self.connection.setsockopt(
-                socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0)
-            )
-            self.connection.close()
+            if name == "hold":
+                self.connection.settimeout(30)
+                try:
+                    while self.connection.recv(4096):
+                        pass
+                except OSError:
+                    pass
+            else:
+                time.sleep(0.3)  # let the client read past the limit first
+                self.connection.setsockopt(
+                    socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0)
+                )
+                self.connection.close()
             self.close_connection = True
         elif path.endswith(".css"):
             body = oversize_body(

@@ -1516,7 +1516,8 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
             adr_nologin(opt, back[p].url_adr), back[p].url_fil);
       }
       (void) !back_finalize_backup(opt, &back[p], HTS_FALSE, &sback->end[p]);
-      back_drop_cut_spill(opt, &back[p], &sback->end[p]); // short of its length
+      /* first, or the check below lists the cut page in new.lst */
+      back_drop_cut_spill(opt, &back[p], &sback->end[p]);
       hts_changes_unfinished(opt, back[p].url_sav);
       /* the restore failed, so the cut file stands */
       if (sback->end[p].wrote)

@@ -74,12 +74,13 @@ env "$inmem" bash "$top_srcdir/tests/local-crawl.sh" \
     httrack 'BASEURL/oversize/sized.html' 'BASEURL/oversize/cut.bin' \
     'BASEURL/oversize/rst.html' -c1 -R0
 
-# A crawl stopped by -M in a spill removes the cut page.
+# A crawl stopped by -M in a spill removes the cut page. hold.html stalls
+# rather than resets, so only -M can end it.
 env "$inmem" bash "$top_srcdir/tests/local-crawl.sh" \
-    --log-found 'saved without parsing its links: .*/oversize/rst\.html' \
-    --log-found 'Mirror Size Limit.*/oversize/rst\.html' \
-    --not-found 'oversize/rst.html' \
-    httrack 'BASEURL/oversize/rst.html' -R0 -M120000
+    --log-found 'saved without parsing its links: .*/oversize/hold\.html' \
+    --log-found 'Mirror Size Limit.*/oversize/hold\.html' \
+    --not-found 'oversize/hold.html' \
+    httrack 'BASEURL/oversize/hold.html' -R0 -M120000
 
 # A page that cannot be saved is an error, never parsed from what memory holds.
 env "$inmem" bash "$top_srcdir/tests/local-crawl.sh" \
