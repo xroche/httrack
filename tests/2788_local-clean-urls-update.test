@@ -75,7 +75,7 @@ diff "$tmpdir/tree1" "$tmpdir/tree2" >"$tmpdir/tree.diff" ||
 # a redirect to the page /c2.
 test -f "$mirror/b.pdf" || fail "first: b.pdf missing"
 touch "$tmpdir/switch"
-# /a/ is fetched again because its new name is still in use when it moves.
+# /a/ is fetched again, because the name it moves to is still taken.
 mark
 run update2 --update -O "$tmpdir/m" -%v0 -q
 assert_eq 'REQ GET /a 200
@@ -95,7 +95,8 @@ assert_match '<h1>c2 page</h1>' "$(cat "$mirror/c2/index.html")" "update2 c2/"
 assert_eq 'href="about/" href="node/12/" href="wiki/Main_Page/" href="blog/" href="docs/" href="old/page.html" href="about.html" href="forum4658.html?page=2" href="feed" href="about/" href="missing.html" href="a.pdf" href="a/" href="pdf/a.pdf" href="pdf/a/" href="~jdoe/" href="_hts-tmp/" href="Upper.HTM" href="x.shtml" href="b/" href="c2/" ' \
     "$(links index.html)" "update2 home"
 
-# The same command without the option: a warning, today's names, a purge.
+# The same command without the option prints a warning, keeps today's names
+# and purges the old ones.
 # /about moves onto the name /about.php holds, so both are fetched again.
 mark
 run off "$url" -O "$tmpdir/m" "${common[@]}"

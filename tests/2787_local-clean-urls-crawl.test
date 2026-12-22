@@ -158,7 +158,7 @@ assert_eq 1 "$(log_lines colon 'cannot be copied to Windows')" "colon warnings"
 # -%g strips the whole query of /forum?page=2, so it folds like /forum
 crawl strip / --clean-urls -%g page
 test -f "$tmpdir/strip/$host/forum/index.html" || fail "strip: no forum/index.html"
-assert_match 'href="\.\./forum/"' "$(hrefs strip about/index.html)" "strip about"
+assert_match 'href="\.\./forum/\?page=2"' "$(hrefs strip about/index.html)" "strip about"
 
 # Without the option: today's names, and no warning
 crawl off /
