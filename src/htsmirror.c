@@ -264,14 +264,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
   hash_struct *const hash = stre->hash_;
   char *const codebase = stre->codebase;
 
-  // DEBUT rattrapage des 301,302,307..
-  // ------------------------------------------------------------
   if (!*stre->error_) {
 
-    // ------------------------------------------------------------
-    // Rattrapage des 301,302,307 (moved) et 412,416 - les 304 le sont dans le
-    // backing
-    // ------------------------------------------------------------
+    // redirects, then 412 and 416 (the backing handles 304)
     if (HTTP_IS_REDIRECT(r->statuscode)) {
 
       hts_log_print(opt, LOG_WARNING, "%s for %s%s", r->msg,
@@ -285,7 +280,6 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
         lien_adrfil *const moved = &savedmoved.af;
         int get_it = 0; // by default, do not fetch the file at the new URL
         int reponse = 0;
-        // the moved page points at the live URL rather than at itself
         hts_boolean moved_to_live = HTS_FALSE;
 
         mov_url[0] = '\0';
@@ -403,12 +397,10 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                           adr_nologin(opt, heap_adr(opt, ptr)),
                           heap_fil(opt, ptr), adr_nologin(opt, moved->adr),
                           moved->fil);
-            // canceller lien actuel
             *stre->error_ = 1;
             hts_invalidate_link(opt, ptr); // invalidate hashtable entry
-            // noter NOUVEAU lien
+            // record the new link
             {
-              // calculer lien et éventuellement modifier addresse/fichier
               if (url_savename(&savedmoved, NULL,
                                heap_at(opt, heap_at(opt, ptr)->precedent)->adr,
                                heap_at(opt, heap_at(opt, ptr)->precedent)->fil,
@@ -433,16 +425,11 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                 }
               }
             }
-
-            // note métaphysique: il se peut qu'il y ait un index.html et un
-            // INDEX.HTML sous DOS ca marche pas très bien... mais comme je suis
-            // génial url_savename() est à même de régler ce problème
           }
         } // ident_url_xx
 
-        if (get_it == 0) { // adresse vraiment différente et potentiellement en
-                           // html (pas de possibilité de bouger la page tel
-                           // quel à cause des <img src..> et cie)
+        // an HTML page cannot move as is, because of its relative links
+        if (get_it == 0) {
           hts_log_print(opt, LOG_WARNING, "File has moved from %s%s to %s",
                         adr_nologin(opt, heap_adr(opt, ptr)),
                         heap_fil(opt, ptr), url_nologin(opt, mov_url));
@@ -450,7 +437,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           // The scanner rewrites this URL afterwards, to mirror it.
           if (moved_to_live) {
             // saved unscanned, so the scanner cannot turn it into "./"
-            *stre->store_errpage_ = 1;
+            *stre->store_errpage_ = HTS_ERRPAGE_MOVED;
             rn = hts_moved_page_to(moved_live_url(opt, ptr, HTS_BUF(mov_url)));
           } else if (!opt->mimehtml) {
             rn = hts_moved_page_to(mov_url);
@@ -471,9 +458,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             strcpybuff(r->contenttype, "text/html");
           }
         } // get_it==0
-
-      } // bloc
-      // erreur HTTP (ex: 404, not found)
+      }
     } else if ((r->statuscode == HTTP_PRECONDITION_FAILED) ||
                (r->statuscode == HTTP_REQUESTED_RANGE_NOT_SATISFIABLE)) {
       // 412/416: the resume partial is stale; re-get the whole file (#206)
@@ -659,9 +644,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           // This prevent the engine from wiping all data if the website has
           // been deleted (or moved) since last time (which is quite annoying)
           if (heap_at(opt, ptr)->precedent != 0) {
-            // ici on teste si on doit enregistrer la page tout de même
+            // save the error page itself when asked to
             if (opt->errpage) {
-              *stre->store_errpage_ = 1;
+              *stre->store_errpage_ = HTS_ERRPAGE_ERROR;
             }
           } else {
             if (strcmp(heap_fil(opt, ptr), "/robots.txt") != 0) {

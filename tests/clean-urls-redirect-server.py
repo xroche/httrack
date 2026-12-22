@@ -5,9 +5,10 @@ Each /cN/ folder is one case. /c15/ links an endless chain
 /jN/ -> /jN/index.php -> /j(N+1)/, which the index does not link.
 Prints "PORT <n>" once listening, then "REQ <method> <path>" per
 request on stderr. Once the file named by the
-optional argument exists, /c13/r turns into a loop.
+optional argument exists, /c13/r turns into a loop. --tls PEM serves HTTPS.
 """
 
+import argparse
 import os
 import re
 import sys
@@ -44,6 +45,7 @@ INDEX_LINKS = [
     "/c11b/r/",  # chain /r/ -> /r -> /r/index.php, check_moved path
     "/c12/r",  # loop /r -> /r/ -> /r/index.php -> /r
     "/c13/r",  # a page, then a loop /r <-> /r/ once the switch exists
+    "/c16/a?k=1&amp;m=2",  # loop /a?q <-> /a/?q, with & in the query
 ]
 
 ROUTES = {
@@ -86,6 +88,8 @@ ROUTES = {
     "/c12/r/index.php": (301, "/c12/r", None),
     "/c13/r": (200, "text/html", page("c13 page")),
     "/c15/": (200, "text/html", page("c15 start", ["j0/"])),
+    "/c16/a": (301, "/c16/a/?k=1&m=2", None),
+    "/c16/a/": (301, "/c16/a?k=1&m=2", None),
 }
 
 SWITCHED = {
@@ -93,7 +97,11 @@ SWITCHED = {
     "/c13/r/": (301, "/c13/r", None),
 }
 
-SWITCH = sys.argv[1] if len(sys.argv) > 1 else None
+ARGS = argparse.ArgumentParser()
+ARGS.add_argument("switch", nargs="?")
+ARGS.add_argument("--tls", metavar="PEM", help="serve HTTPS with this key+cert")
+ARGS = ARGS.parse_args()
+SWITCH = ARGS.switch
 
 
 def chain(path):
@@ -154,5 +162,11 @@ sys.stdout.reconfigure(newline="\n")
 sys.stderr.reconfigure(newline="\n")
 
 srv = Server(("127.0.0.1", 0), H)
+if ARGS.tls:
+    import ssl
+
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(certfile=ARGS.tls)
+    srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
 print("PORT %d" % srv.server_address[1], flush=True)
 srv.serve_forever()

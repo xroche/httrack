@@ -61,6 +61,13 @@ typedef struct hash_struct hash_struct;
 #define HTS_DEF_FWSTRUCT_htsmoduleStructExtended
 typedef struct htsmoduleStructExtended htsmoduleStructExtended;
 #endif
+/* How a body that the engine wrote itself is saved. */
+typedef enum hts_errpage {
+  HTS_ERRPAGE_NONE = 0,  /* not an error page */
+  HTS_ERRPAGE_ERROR = 1, /* an error page, saved unscanned as a non-HTML file */
+  HTS_ERRPAGE_MOVED = 2 /* a --clean-urls moved page, saved unscanned as HTML */
+} hts_errpage;
+
 struct htsmoduleStructExtended {
   /* Main object */
   htsblk *r_;
@@ -68,7 +75,7 @@ struct htsmoduleStructExtended {
   /* Error handling */
   int *error_;
   volatile int *exit_xh_;
-  int *store_errpage_;
+  hts_errpage *store_errpage_;
   hts_boolean *cancelled_; /* did the user cut r's transfer? */
   hts_fetch_end *end_;     /* how r's transfer ended */
 
