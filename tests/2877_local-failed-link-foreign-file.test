@@ -131,7 +131,9 @@ echo OK
 out="${tmpdir}/flatmht"
 flat 200 drop "$out" --mime-html
 printf '[mime-html: an update never archives the engine'"'"'s files] ..\t'
-! grep -q "filename=.*cookies\\|filename=.*hts-log\\|$engine" "${out}/index.mht" ||
+# the crawl's own copy of the cookies.txt link is saved as cookies.txt_
+! grep -q "filename=\"cookies\\.txt\"\\|filename=.*hts-log\\|$engine" \
+    "${out}/index.mht" ||
     fail "$(grep 'filename=' "${out}/index.mht")"
 grep -q 'filename="notes.txt"' "${out}/index.mht" || fail "notes.txt missing"
 echo OK
