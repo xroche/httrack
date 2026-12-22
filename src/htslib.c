@@ -234,16 +234,16 @@ T_SOC http_xfopen(httrackp *opt, const char *adr, const char *fil,
     retour->is_file = 1;
 
     // file:///C|... : retry without the leading slash
-    if (!fexist(fconv(
+    if (!fexist_utf8(fconv(
             OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
             unescape_http(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), fil))))
-      if (fexist(fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
-                       unescape_http(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
-                                     fil + 1)))) {
+      if (fexist_utf8(fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
+                            unescape_http(OPT_GET_BUFF(opt),
+                                          OPT_GET_BUFF_SIZE(opt), fil + 1)))) {
         strcpybuff(tempo_fil, fil + 1);
         fil = tempo_fil;
       }
-    retour->totalsize = fsize(
+    retour->totalsize = fsize_utf8(
         fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
               unescape_http(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), fil)));
     retour->msg[0] = '\0';
