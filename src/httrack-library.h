@@ -417,9 +417,10 @@ HTSEXT_API const char *hts_is_available(void);
 
 /** Is the optional feature @p name built in? The names, in any case, are
     "ipv6", "tls", "brotli", "zstd", "mptcp", "bundle-headers", "live-login",
-    "challenge-hook", "bundle-login" and "challenge-target". "bundle-headers"
-   names the hts_bundle_write() call, "live-login" hts_add_cookie() and
-   hts_reload_bundles(), and "challenge-target" HTS_PASTE_MERGE,
+    "challenge-hook", "bundle-login", "challenge-target" and
+    "winprofile-dropped". "bundle-headers" names the hts_bundle_write() call,
+   "live-login" hts_add_cookie() and hts_reload_bundles(), "winprofile-dropped"
+   hts_winprofile_argv_dropped(), and "challenge-target" HTS_PASTE_MERGE,
    hts_bundle_args.name and the target and bundle_url of hts_challenge. "mptcp"
    also asks the running system, so it is valid after hts_init(). An unknown
    name or NULL is HTS_FALSE. */
@@ -715,8 +716,8 @@ HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_reload_status(httrackp *opt,
                                                           char *error,
                                                           size_t error_size);
 
-/** Release an array hts_winprofile_argv() returned, and every word in it.
-    NULL is a no-op. */
+/** Release an array hts_winprofile_argv() returned, or the *dropped array of
+    hts_winprofile_argv_dropped(), and every word in it. NULL is a no-op. */
 HTSEXT_API void hts_winprofile_argv_free(char **argv);
 
 /** Build the options WinHTTrack passes the engine for the winprofile.ini in
@@ -734,6 +735,18 @@ HTSEXT_API void hts_winprofile_argv_free(char **argv);
     defaults. Any thread may call this. */
 HTS_CHECK_RESULT HTS_OWNED HTS_FREED_BY(hts_winprofile_argv_free) HTSEXT_API
     char **hts_winprofile_argv(const char *text, size_t len, int *argc);
+
+/** Do what hts_winprofile_argv() does. If @p dropped is not NULL, set
+    *@p dropped to a NULL-terminated array of the words of the WildCardFilters
+    scan-rule box that were refused, as typed, so a front end can warn: an
+    option such as -r6, the word after it, a quoted rule such as "+*.gif", and
+    an address the engine would not crawl. The array is empty when nothing was
+    refused and is released with hts_winprofile_argv_free(). *@p dropped is
+    NULL whenever the call returns NULL. hts_has_feature("winprofile-dropped")
+    tells whether the engine has this call. */
+HTS_CHECK_RESULT HTS_OWNED HTS_FREED_BY(hts_winprofile_argv_free) HTSEXT_API
+    char **hts_winprofile_argv_dropped(const char *text, size_t len, int *argc,
+                                       char ***dropped);
 
 /** Whether @p rule is one well-formed "[scheme://]alias[,...]=[scheme://]host",
     so a front end can refuse it while the user can still edit it. Only the

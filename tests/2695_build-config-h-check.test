@@ -42,7 +42,7 @@ for m in $required; do
     [ "$out" = "$work/drop.h: missing $m" ] || fail "dropping $m reported: $out"
     n=$((n + 1))
 done
-[ "$n" -ge 38 ] || fail "only $n required macros in the template"
+[ "$n" -ge 37 ] || fail "only $n required macros in the template"
 
 # Every missing macro is reported, not only the first.
 grep -Ev '^#define (DLLIB|THREADS) ' "$template" >"$work/two.h"

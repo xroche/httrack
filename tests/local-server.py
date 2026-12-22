@@ -298,6 +298,14 @@ def chunkcap_body(marker, size):
     return (head + b"abcdefgh" * (size // 8 + 1))[:size]
 
 
+OVERSIZE_LIMIT = 100000
+
+
+def oversize_body(marker):
+    head = b"<!-- " + marker + b' --><a href="hidden.html">hidden</a>\n'
+    return head + b"<p>" + b"oversize " * (OVERSIZE_LIMIT // 9 * 3) + b"</p>\n"
+
+
 def big_asset(name):
     ext = name.rsplit(".", 1)[-1]
     size = 200 + int(hashlib.sha256(name.encode()).hexdigest(), 16) % 3800
@@ -758,6 +766,8 @@ class Handler(SimpleHTTPRequestHandler):
     # ... and one that points the sitemap at the site root, to check a subtree
     # crawl is not widened by where the site chooses to put its sitemap.
     SCOPE_SITEMAP_UA = "scopesitemap"
+    # ... and one that names held/index.xml, which the test serves from --root.
+    HELD_SITEMAP_UA = "heldsitemap"
     # ... and one whose probe fails, with a body past the 1070 bytes that
     # issue #769's over-read needed.
     ERROR_ROBOTS_UA = "errorrobots"
@@ -877,6 +887,8 @@ class Handler(SimpleHTTPRequestHandler):
             body = "User-agent: *\nDisallow: /sitemap.xml\n"
         elif self.SCOPE_SITEMAP_UA in ua:
             body += f"Sitemap: http://{host}/scopesitemap.xml\n"
+        elif self.HELD_SITEMAP_UA in ua:
+            body += f"Sitemap: http://{host}/held/index.xml\n"
         elif self.NO_SITEMAP_UA not in ua:
             body += f"Sitemap: http://{host}/sitemapdir/index.xml\n"
         body = body.encode()
@@ -3476,6 +3488,117 @@ class Handler(SimpleHTTPRequestHandler):
             chunkcap_body(b"OVERHTML", CHUNKCAP_LIMIT + 1), CHUNKCAP_HTML
         )
 
+    # Pages past the in-memory limit that 3027 lowers to OVERSIZE_LIMIT: each
+    # links to a page that only a parse would find.
+    def route_oversize_index(self):
+        self.send_html(
+            '\t<a href="sized.html">sized</a>\n'
+            '\t<a href="sized.css">css</a>\n'
+            '\t<a href="chunked.html">chunked</a>\n'
+            '\t<a href="close.html">close</a>\n'
+            '\t<a href="small.html">small</a>\n'
+            '\t<a href="missing.html">missing</a>\n'
+            '\t<a href="pic.jpg">contested</a>\n'
+            '\t<a href="gzip.html">gzip</a>\n'
+            '\t<a href="cut.html">cut</a>\n'
+            '\t<a href="cutupd.html">cut on update</a>\n'
+        )
+
+    oversize_cutupd_seen = 0
+
+    def route_oversize_page(self, path):
+        name = path.rsplit("/", 1)[-1].split(".")[0]
+        lastmod = (("Last-Modified", BIG_LASTMOD),)
+        if name == "cutupd":
+            Handler.oversize_cutupd_seen += 1
+        if name == "sized" and self.headers.get("If-Modified-Since"):
+            self.send_response(304)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif path.endswith(".bin"):
+            # a cut file never spilled, so it stays
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", "200000")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(b"x" * 100000)
+            self.close_connection = True
+        elif name in ("rst", "hold"):
+            # half a spilled page, then a reset (rst) or a stall the client ends
+            body = oversize_body(b"OVERSIZE-" + name.upper().encode())
+            self.send_response(200)
+            self.send_header("Content-Type", CHUNKCAP_HTML)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body[: len(body) // 2])
+            self.wfile.flush()
+            if name == "hold":
+                self.connection.settimeout(30)
+                try:
+                    while self.connection.recv(4096):
+                        pass
+                except OSError:
+                    pass
+            else:
+                time.sleep(0.3)  # let the client read past the limit first
+                self.connection.setsockopt(
+                    socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0)
+                )
+                self.connection.close()
+            self.close_connection = True
+        elif path.endswith(".css"):
+            body = oversize_body(
+                b"/* OVERSIZE-SIZED-CSS */ @import url(hidden-css.css);"
+            )
+            self.send_raw(body, "text/css", lastmod)
+        elif name == "sized":
+            self.send_raw(oversize_body(b"OVERSIZE-SIZED"), CHUNKCAP_HTML, lastmod)
+        elif name == "gzip":
+            # small on the wire, past the limit once decoded
+            body = gzip.compress(oversize_body(b"OVERSIZE-GZIP"))
+            self.send_raw(body, CHUNKCAP_HTML, (("Content-Encoding", "gzip"),))
+        elif name == "pic":
+            # a contested extension, whose slot stays locked for the type sniff
+            self.send_raw(oversize_body(b"OVERSIZE-PIC"), CHUNKCAP_HTML)
+        elif name == "chunked":
+            self.send_chunked_pieces(
+                oversize_body(b"OVERSIZE-CHUNKED"), CHUNKCAP_HTML, piece=8192
+            )
+        elif name == "close":
+            # no Content-Length: the close ends the body
+            self.send_response(200)
+            self.send_header("Content-Type", CHUNKCAP_HTML)
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(oversize_body(b"OVERSIZE-CLOSE"))
+            self.close_connection = True
+        elif name == "cut" or (name == "cutupd" and Handler.oversize_cutupd_seen > 1):
+            # half the announced body, then close (cutupd after its 1st fetch)
+            body = oversize_body(b"OVERSIZE-CUT")
+            self.send_response(200)
+            self.send_header("Content-Type", CHUNKCAP_HTML)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body[: len(body) // 2])
+            self.close_connection = True
+        elif name == "cutupd":
+            body = oversize_body(b"OVERSIZE-CUTUPD")
+            self.send_raw(body, CHUNKCAP_HTML, lastmod)
+        elif name == "missing":
+            # an error page is never saved to disk, so the refusal stands
+            body = oversize_body(b"OVERSIZE-MISSING")
+            self.send_response(404)
+            self.send_header("Content-Type", CHUNKCAP_HTML)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif name == "small":
+            self.send_html('<p>OVERSIZE-SMALL</p><a href="small-found.html">x</a>')
+        else:
+            self.send_html("<p>OVERSIZE-%s</p>" % name.upper())
+
     # Aborts the chunked body with an RST, so the read fails rather than seeing a
     # clean EOF and the transfer is already in error before the framing check.
     def route_chunktrunc_reset(self):
@@ -5521,14 +5644,15 @@ class Handler(SimpleHTTPRequestHandler):
     WARC100_INTERIM_BODY = b"<html><body><p>WARC100-INTERIM</p></body></html>\r\n\r\n"
     WARC100_PLAIN_BODY = b"<html><body><p>WARC100-NOINTER</p></body></html>\r\n\r\n"
 
-    def send_bare_body(self, body, interim=False):
+    def send_bare_body(self, body, interim_fields=None):
         """HTTP/0.9-style reply: no status line and no headers, end-of-body is
-        the close. httrack takes its "bogus server" branch on the leading '<'."""
+        the close. httrack takes its "bogus server" branch on the leading '<'.
+        INTERIM_FIELDS, when given, go in a 100 Continue sent first."""
         self.close_connection = True
         try:
-            if interim:
+            if interim_fields is not None:
                 self.wfile.write(
-                    b"HTTP/1.1 100 Continue\r\nX-Interim-Header: yes\r\n\r\n"
+                    b"HTTP/1.1 100 Continue\r\n" + interim_fields + b"\r\n\r\n"
                 )
                 self.wfile.flush()
             self.wfile.write(body)
@@ -5545,7 +5669,9 @@ class Handler(SimpleHTTPRequestHandler):
         )
 
     def route_warc100_interim(self):
-        self.send_bare_body(self.WARC100_INTERIM_BODY, interim=True)
+        self.send_bare_body(
+            self.WARC100_INTERIM_BODY, interim_fields=b"X-Interim-Header: yes"
+        )
 
     def route_warc100_plain(self):
         self.send_bare_body(self.WARC100_PLAIN_BODY)
@@ -5566,6 +5692,87 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.flush()
         except OSError:
             pass
+
+    # --- framing fields inside an interim 100 ------------------------------
+    # Each /interim/ page equals its /interim/plain- twin, sent without the 100.
+    INTERIM_BARE = {
+        # a 1-byte chunk size, far below the bytes already held
+        "chunked": (b"Transfer-Encoding: chunked", b"<html>\n\n1\r\n" + b"B" * 2000),
+        "empty": (b"Content-Length: 0", b"<p>INTERIM-EMPTY " + b"A" * 30 + b"</p>"),
+    }
+
+    def route_interim_index(self):
+        self.send_html(
+            "".join(
+                '\t<a href="%s.html">x</a><a href="plain-%s.html">y</a>\n' % (n, n)
+                for n in ("chunked", "empty", "sized")
+            )
+        )
+
+    def route_interim_page(self):
+        name = self.path.rsplit("/", 1)[-1][: -len(".html")]
+        plain = name.startswith("plain-")
+        name = name[len("plain-") :] if plain else name
+        if name != "sized":
+            field, body = self.INTERIM_BARE[name]
+            self.send_bare_body(body, None if plain else field)
+            return
+        self.close_connection = True
+        try:
+            if not plain:
+                self.wfile.write(
+                    b"HTTP/1.1 100 Continue\r\nTransfer-Encoding: chunked\r\n\r\n"
+                )
+            body = b"<p>INTERIM-SIZED</p>\n"
+            self.wfile.write(
+                b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n"
+                b"Connection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body
+            )
+            self.wfile.flush()
+            self.connection.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
+    # A 200 cut at half, then a chunked 206 with the rest on the Range retry.
+    RESUME_CHUNKED_BODY = bytes(range(256)) * 32
+
+    def route_resume_chunked(self):
+        body = self.RESUME_CHUNKED_BODY
+        half = len(body) // 2
+        self.close_connection = True
+        if self.headers.get("Range") == "bytes=%d-" % half:
+            self.send_response(206)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header(
+                "Content-Range", "bytes %d-%d/%d" % (half, len(body) - 1, len(body))
+            )
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            rest = body[half:]
+            for i in range(0, len(rest), 1000):
+                piece = rest[i : i + 1000]
+                self.wfile.write(b"%X\r\n" % len(piece) + piece + b"\r\n")
+            self.wfile.write(b"0\r\n\r\n")
+        else:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body[:half])
+        self.wfile.flush()
+
+    def route_resume_chunked_index(self):
+        self.send_html('\t<a href="file.bin">file</a><a href="whole.bin">whole</a>\n')
+
+    def route_resume_chunked_whole(self):
+        self.send_raw(self.RESUME_CHUNKED_BODY, "application/octet-stream")
+
+    # A gzip-labelled text file whose body does not decode.
+    def route_codedfail_index(self):
+        self.send_html('\t<a href="notes.txt">notes</a>\n')
+
+    def route_codedfail_notes(self):
+        self.send_coded(b"\x1f\x8b\x08\x00broken", "text/plain")
 
     # A playlist already on disk, with no cache entry: a plain GET gets a 304.
     def route_stale_index(self):
@@ -5824,6 +6031,18 @@ class Handler(SimpleHTTPRequestHandler):
         "/warc100/interim.html": route_warc100_interim,
         "/warc100/plain.html": route_warc100_plain,
         "/warc100/normal.html": route_warc100_normal,
+        "/interim/index.html": route_interim_index,
+        "/interim/chunked.html": route_interim_page,
+        "/interim/plain-chunked.html": route_interim_page,
+        "/interim/empty.html": route_interim_page,
+        "/interim/plain-empty.html": route_interim_page,
+        "/interim/sized.html": route_interim_page,
+        "/interim/plain-sized.html": route_interim_page,
+        "/resumechunked/index.html": route_resume_chunked_index,
+        "/resumechunked/file.bin": route_resume_chunked,
+        "/resumechunked/whole.bin": route_resume_chunked_whole,
+        "/codedfail/index.html": route_codedfail_index,
+        "/codedfail/notes.txt": route_codedfail_notes,
         "/stale/index.html": route_stale_index,
         "/stale/nm.m3u": route_stale_notmodified,
         "/unsaved/index.html": route_unsaved_index,
@@ -6557,6 +6776,12 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith(("/keepalive/", "/kalist/")):
             self.route_keepalive(path)
+            return True
+        if path.startswith("/oversize/"):
+            if path == "/oversize/index.html":
+                self.route_oversize_index()
+            else:
+                self.route_oversize_page(path)
             return True
         if path.startswith("/telist/"):
             self.route_telist(path)

@@ -153,6 +153,21 @@ full '/page.php?id=3&sid=42' 'text/html' '/dev/null/www.example.com/page475b.htm
 full '/page.php?id=3&sid=42' 'text/html' '/dev/null/www.example.com/page475b.html' \
     strip=sid 'prior=www.example.com|/page.php?id=4|/dev/null/www.example.com/PAGE-PRIOR.html'
 
+# #2785: a query -%g strips whole adds no hash; a kept key hashes the query as sent.
+full '/style.css?ver=6.4' 'text/css' '/dev/null/www.example.com/style.css' strip=ver
+full '/style.css?ver=6.4' 'text/css' '/dev/null/www.example.com/style.css' strip=ver urlhack=0
+full '/style.css?ver=6.4' 'text/css' '/dev/null/www.example.com/stylea149.css'
+full '/style.css?ver=6.4&a=1' 'text/css' '/dev/null/www.example.com/style8124.css' strip=ver
+full '/style.css?ver=6.4&a=1' 'text/css' '/dev/null/www.example.com/style8124.css'
+full '/style.css?ver=6.4' 'text/css' '/dev/null/web/style.css' strip=ver type=3
+full '/style.css?ver=6.4' 'text/css' '/dev/null/web/css/style.css' strip=ver type=4
+# In -N, %q and %Q follow the name, but %k keeps the query as sent.
+full '/style.css?ver=6.4' 'text/css' '/dev/null/style.css' strip=ver 'userdef=%n%q.%t'
+full '/style.css?ver=6.4' 'text/css' '/dev/null/style.css' strip=ver 'userdef=%n%Q.%t'
+full '/style.css?ver=6.4&a=1' 'text/css' '/dev/null/style8124.css' strip=ver 'userdef=%n%q.%t'
+full '/style.css?ver=6.4' 'text/css' '/dev/null/stylea149.css' 'userdef=%n%q.%t'
+full '/style.css?ver=6.4' 'text/css' '/dev/null/style_ver=6.4.css' strip=ver 'userdef=%n%k.%t'
+
 # A link that moved is found by its former fil, with or without the trailing /.
 moved='prior=www.example.com|/new.html|/dev/null/www.example.com/MOVED.html|www.example.com'
 full /x text/html /dev/null/www.example.com/MOVED.html "$moved|/x/"

@@ -35,10 +35,12 @@ Please visit our Website: http://www.httrack.com
 
 #include "httrack-library.h"
 
-/* hts_winprofile_argv(), also setting used[i] for each row of winprofile_keys[]
-   the conversion read, so the self-test can hold the code against the table. */
+/* hts_winprofile_argv_dropped(), also setting used[i] for each row of
+   winprofile_keys[] the conversion read, so the self-test can hold the code
+   against the table. USED and DROPPED may be NULL. */
 HTS_CHECK_RESULT char **hts_winprofile_argv_used(const char *text, size_t len,
-                                                 int *argc, hts_boolean *used);
+                                                 int *argc, hts_boolean *used,
+                                                 char ***dropped);
 
 /* Is every option in the N WORDS one hts_winprofile_argv() can send, with a
    value it builds itself? Its last check, exposed to the self-test. */

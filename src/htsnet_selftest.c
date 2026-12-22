@@ -152,6 +152,20 @@ static int st_ftpaddr(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* -#test=tlslib: the TLS library version linked at run time, or "none". */
+static int st_tlslib(httrackp *opt, int argc, char **argv) {
+#if !HTS_USEOPENSSL
+  printf("none\n");
+#elif OPENSSL_VERSION_NUMBER < 0x10100000L ||                                  \
+    (defined(LIBRESSL_VERSION_NUMBER) &&                                       \
+     LIBRESSL_VERSION_NUMBER < 0x2070000fL)
+  printf("%s\n", SSLeay_version(SSLEAY_VERSION));
+#else
+  printf("%s\n", OpenSSL_version(OPENSSL_VERSION));
+#endif
+  return 0;
+}
+
 /* Print the SNI host name a URL address yields. */
 static int st_sniname(httrackp *opt, int argc, char **argv) {
   int i;
@@ -706,6 +720,55 @@ static int st_xfread_lines(httrackp *opt, int argc, char **argv) {
   deletesoc(bytewise[1]);
   freet(stream);
   printf("xfread-lines self-test OK\n");
+  return 0;
+}
+
+/* xfread-budget: one in-memory read of a body larger than bufl, with and
+   without a Content-Length, prints the most bytes any single call took. */
+static int st_xfread_budget(httrackp *opt, int argc, char **argv) {
+  /* TAIL follows a known-length body and must stay unread. */
+  enum { BODY = 20500, BUDGET = 1000, TAIL = 600 };
+
+  char *body = malloct(BODY + TAIL);
+  int known;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  assertf(body != NULL);
+  memset(body, 'x', BODY + TAIL);
+  for (known = 1; known >= 0; known--) {
+    T_SOC sv[2];
+    htsblk r;
+    LLint most = 0;
+    int calls = 0;
+    int n;
+    const time_t deadline = time(NULL) + 10;
+    const int sent = known ? BODY + TAIL : BODY;
+
+    assertf(st_socketpair(sv) == 0);
+    assertf(send(sv[0], body, sent, 0) == sent);
+    /* macOS loopback delivers asynchronously */
+    while ((n = (int) recv(sv[1], body, sent, MSG_PEEK)) < sent)
+      assertf(n > 0 && time(NULL) < deadline);
+    hts_init_htsblk(&r);
+    r.soc = sv[1];
+    r.totalsize = known ? BODY : -1;
+    while (r.size < BODY && calls < BODY) {
+      const LLint before = r.size;
+
+      assertf(http_xfread1(&r, BUDGET) != READ_ERROR);
+      most = hts_max_i64(most, r.size - before);
+      calls++;
+    }
+    printf("%s: size=%d calls=%d most=%d\n", known ? "known" : "unknown",
+           (int) r.size, calls, (int) most);
+    r.soc = INVALID_SOCKET;
+    freet(r.adr);
+    deletesoc(sv[0]);
+    deletesoc(sv[1]);
+  }
+  freet(body);
   return 0;
 }
 
@@ -2703,6 +2766,9 @@ const struct selftest_entry selftests_net[] = {
     {"xfread-lines", "",
      "peeked line reads match the bytewise fallback on random streams",
      st_xfread_lines},
+    {"xfread-budget", "",
+     "an in-memory body read never takes more than the --max-rate budget",
+     st_xfread_budget},
 #ifndef _WIN32
     {"selectable", "", "which socket numbers may go into an fd_set",
      st_selectable},
@@ -2717,6 +2783,7 @@ const struct selftest_entry selftests_net[] = {
      st_adrauth},
     {"sniname", "[url-address]...", "TLS SNI name taken from a URL address",
      st_sniname},
+    {"tlslib", "", "TLS library version linked at run time", st_tlslib},
     {"ftp-pasv", "pasv|epsv <reply>",
      "the address and port a PASV or EPSV reply parses into", st_ftppasv},
     {"proxyurl", "<proxy-arg> [size]", "parse a -P proxy URL into host/port",

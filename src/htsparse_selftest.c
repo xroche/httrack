@@ -39,6 +39,33 @@ Please visit our Website: http://www.httrack.com
 #include <stdio.h>
 #include <string.h>
 
+/* May a directory-like string be a relative path? Past a "//host", every
+   printable ASCII byte must be a path character of RFC 3986 (pchar or '/'),
+   and a first segment holding ':' would be a scheme (RFC 3986 4.2). */
+static hts_boolean dirtylink_path_ok(const char *s) {
+  static const char pchar[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUV"
+                              "WXYZ0123456789-._~!$&'()*+,;=:@%/";
+  const char *p = s;
+  const char *const slash = strchr(s, '/');
+
+  if (slash != NULL && slash > s && memchr(s, ':', (size_t) (slash - s)))
+    return HTS_FALSE;
+  if (slash == NULL && strchr(s, ':') != NULL)
+    return HTS_FALSE;
+  if (p[0] == '/' && p[1] == '/') {
+    p += 2;
+    while (*p != '\0' && *p != '/')
+      p++;
+  }
+  for (; *p != '\0'; p++) {
+    const unsigned char c = (unsigned char) *p;
+
+    if (c >= 0x20 && c < 0x7f && strchr(pchar, c) == NULL)
+      return HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
+
 /* This models hts_dirty_link_is_url from the parser's intent. */
 static hts_boolean dirtylink_model(httrackp *opt, const char *str, char lastc,
                                    hts_boolean inscript) {
@@ -75,11 +102,19 @@ static hts_boolean dirtylink_model(httrackp *opt, const char *str, char lastc,
   /* a string the source continues with '+' is an expression, so only an
      extension speaks for it */
   if (lastc != '+') {
-    if (hts_starts_with_ci(cut, "http:") || hts_starts_with_ci(cut, "ftp:")
+    /* a scheme counts only with a host after its "//" */
+    size_t skip = 0;
+
+    if (hts_starts_with_ci(cut, "http:") || hts_starts_with_ci(cut, "ftp:"))
+      skip = cut[3] == ':' ? 4 : 5;
 #if HTS_USEOPENSSL
-        || hts_starts_with_ci(cut, "https:")
+    else if (hts_starts_with_ci(cut, "https:"))
+      skip = 6;
 #endif
-    )
+    /* a host starts with no blank and no path separator */
+    if (skip != 0 && strncmp(cut + skip, "//", 2) == 0 &&
+        cut[skip + 2] != '\0' && cut[skip + 2] != '/' &&
+        cut[skip + 2] != '\\' && !hts_isspace((unsigned char) cut[skip + 2]))
       return HTS_TRUE;
     for (i = 0; i < len; i++) {
       if (cut[i] == '/')
@@ -87,7 +122,7 @@ static hts_boolean dirtylink_model(httrackp *opt, const char *str, char lastc,
       else
         named++;
     }
-    if (cut[len - 1] == '/' && inscript &&
+    if (cut[len - 1] == '/' && inscript && dirtylink_path_ok(cut) &&
         (opens_path || (slashes >= 2 && named != 0)))
       return HTS_TRUE;
   }
@@ -136,7 +171,7 @@ static void dirtylink_case(httrackp *opt, selftest_sweep *sw, const char *str) {
 
 /* This tries every string of up to four bytes over the predicate's alphabet. */
 static void dirtylink_enumerate_bytes(httrackp *opt, selftest_sweep *sw) {
-  static const char alphabet[] = "/?#&.:+*<>,\"'a@ ";
+  static const char alphabet[] = "/?#&.:+*<>,\"'a@ [\\]^|{}`";
   const size_t n = sizeof(alphabet) - 1;
   char buf[8];
   size_t len;
@@ -162,9 +197,9 @@ static void dirtylink_enumerate_bytes(httrackp *opt, selftest_sweep *sw) {
 /* These tokens reach what four bytes cannot: a scheme, a name, an extension. */
 static void dirtylink_enumerate_tokens(httrackp *opt, selftest_sweep *sw) {
   static const char *const tok[] = {
-      "",      "http:", "HTTPS:", "ftp:", "mailto:", "a",  ".gif",
-      ".php",  "a.gif", "/",      "//",   "#x",      "?q", "&amp;",
-      "&#35;", "@",     ".",      ":",    "+",       " "};
+      "",      "http:", "HTTPS:", "ftp:", "mailto:", "a",     ".gif",  ".php",
+      "a.gif", "/",     "//",     "#x",   "?q",      "&amp;", "&#35;", "@",
+      ".",     ":",     "+",      " ",    "//",      "x",     "^"};
   const size_t n = sizeof(tok) / sizeof(tok[0]);
   char buf[64];
   size_t i, j, k;
@@ -214,6 +249,34 @@ static int parse_selftest_dirtylink(httrackp *opt, hts_boolean dump) {
       {"HTTP://ex.co/", ')', HTS_FALSE, HTS_TRUE},
       {"ftp://ex.co/", ')', HTS_FALSE, HTS_TRUE},
       {"mailto:a@b.c", ')', HTS_TRUE, HTS_FALSE},
+      /* but a scheme alone names no host: url.replace(/^http:/, "https:") */
+      {"https:", ')', HTS_TRUE, HTS_FALSE},
+      {"HTTP:", ';', HTS_TRUE, HTS_FALSE},
+      {"http://", ';', HTS_TRUE, HTS_FALSE},
+      {"ftp:///", ')', HTS_FALSE, HTS_FALSE},
+      {"http://#top", ')', HTS_TRUE, HTS_FALSE},
+      {"http://x", ')', HTS_TRUE, HTS_TRUE},
+      {"http:// x/", ')', HTS_TRUE, HTS_FALSE},
+      {"http://\\x", ')', HTS_TRUE, HTS_FALSE},
+      {"http://?q", ')', HTS_TRUE, HTS_FALSE},
+      {"http:a/b/", ')', HTS_TRUE, HTS_FALSE},
+      {"a/b:c/", ')', HTS_TRUE, HTS_TRUE},
+      /* a path holds no blank and no regex byte, so these are not links */
+      {"/[0-9]+/", ')', HTS_TRUE, HTS_FALSE},
+      {"/a\\d/b/", ')', HTS_TRUE, HTS_FALSE},
+      {"/^a|b/", ')', HTS_TRUE, HTS_FALSE},
+      {"/{id}/x/", ')', HTS_TRUE, HTS_FALSE},
+      {"/a]b/x/", ')', HTS_TRUE, HTS_FALSE},
+      {"a|b/c/", ')', HTS_TRUE, HTS_FALSE},
+      {"/{x/y/", ')', HTS_TRUE, HTS_FALSE},
+      {"/x}/y/", ')', HTS_TRUE, HTS_FALSE},
+      {"a`b/c/", ')', HTS_TRUE, HTS_FALSE},
+      /* a bracket in a host is no regex */
+      {"//[::1]/a/", ')', HTS_TRUE, HTS_TRUE},
+      {"//[::1]/a[/", ')', HTS_TRUE, HTS_FALSE},
+      {"See http://ex.co/guides/", ')', HTS_TRUE, HTS_FALSE},
+      /* while an extension still speaks for such a string */
+      {"a b/c.gif", ')', HTS_TRUE, HTS_TRUE},
       {"javascript:void(0)", ')', HTS_TRUE, HTS_FALSE},
       /* an extension names a file, even where the string is concatenated */
       {"a.gif", '+', HTS_TRUE, HTS_TRUE},

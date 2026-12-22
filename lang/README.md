@@ -4,6 +4,8 @@ Interface strings live here, one `.txt` file per language. `English.txt` is the 
 
 **A native speaker's translation is preferred.** For a machine translation, use two of the strongest models available, each on its own. Settle every difference between them, and name both models in the pull request. Nobody here can check the result, and a bad string is worse than the English.
 
+`machine-translated.tsv` lists every string a model translated, by catalog, English string and models. If you read the language, check those strings first, and delete a row once you have checked or fixed its string.
+
 ## File format
 
 Plain text, entries in consecutive pairs of lines:

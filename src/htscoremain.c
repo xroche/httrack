@@ -1162,7 +1162,8 @@ HTSEXT_API hts_live_result hts_check_option(const char *raw) {
       return strcmp(argbuf[0] + 2, "clean") == 0 ||
                      strcmp(argbuf[0] + 2, "tide") == 0 ||
                      strcmp(argbuf[0] + 2, "catchurl") == 0 ||
-                     strcmp(argbuf[0] + 2, "bundle-dir") == 0
+                     strcmp(argbuf[0] + 2, "bundle-dir") == 0 ||
+                     strcmp(argbuf[0] + 2, "allow-root") == 0
                  ? HTS_LIVE_OK
                  : HTS_LIVE_BAD_VALUE;
     if (ret_argc == 2)
@@ -1351,6 +1352,36 @@ static int cmdl_next_unit(const cmdl_argv *cmd, int na) {
       return next < cmd->argc ? next + 1 : next;
   }
   return next;
+}
+
+/* Does root run this process, as its user or its effective user? */
+static hts_boolean hts_running_as_root(void) {
+#if !defined(_WIN32) && !defined(HTS_DO_NOT_USE_UID)
+  return getuid() == 0 || geteuid() == 0;
+#else
+  return HTS_FALSE;
+#endif
+}
+
+/* May this run go on? Takes --allow-root out of CMD, and sets the error when
+   root runs without it. */
+static hts_boolean cmdl_root_allowed(httrackp *opt, cmdl_argv *cmd) {
+  int i = 1;
+
+  while (i < cmd->argc) {
+    if (strcmp(cmd->argv[i], "--allow-root") == 0) {
+      opt->refuse_root = HTS_FALSE;
+      cmdl_del(cmd, i);
+    } else {
+      i = cmdl_next_unit(cmd, i);
+    }
+  }
+  if (opt->refuse_root && hts_running_as_root()) {
+    cmdl_panic(opt, "refusing to run as root: run as another user, or pass "
+                    "--allow-root to run anyway");
+    return HTS_FALSE;
+  }
+  return HTS_TRUE;
 }
 
 /* Copies to CMD each word, from ARGV[FIRST] on, that an option of cluster WORD
@@ -1866,6 +1897,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     argv = x_cmd->argv;
     argc = x_cmd->argc;
   }
+  /* typed words only, so a project's doit.log or rc file cannot grant it */
+  if (!cmdl_root_allowed(opt, x_cmd))
+    return -1;
+  argc = x_cmd->argc; /* without --allow-root */
 
   // Option O and includerc
   {
@@ -3801,21 +3836,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     return -1;
   }
 
-#ifdef _WIN32
-#else
-#ifndef HTS_DO_NOT_USE_UID
-  /* Check we do not run as r00t */
-  {
-    uid_t userid = getuid();
-
-    if (userid == 0) {              /* running as r00t */
-      printf("WARNING! You are running this program as root!\n");
-      printf
-        ("It might be a good idea to run as a different user\n");
-    }
+  if (hts_running_as_root()) {
+    printf("WARNING! You are running this program as root!\n");
+    printf("It might be a good idea to run as a different user\n");
   }
-#endif
-#endif
 
   io_flush;
 

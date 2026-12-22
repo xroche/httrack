@@ -120,6 +120,7 @@ hts_uninit
 hts_version
 hts_wait_stopped
 hts_winprofile_argv
+hts_winprofile_argv_dropped
 hts_winprofile_argv_free
 hts_wizard_host_scope
 htsthread_wait

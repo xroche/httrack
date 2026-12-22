@@ -205,7 +205,7 @@ Zrcaljenje je dovršeno.\nKliknite na Svršetak za okončavanje rada s WinHTTrac
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * POGREŠKA PRI ZRCALJENJU! * *\r\nHTTrack je zapazio da je tekuće zrcalo prazno. Ukoliko je to bila neka dogradnja, onda je prethodno zrcalo ponovno uspostavljeno.\r\nRazlog: ili prva stranica nije mogla biti pronađena, ili se pak pojavio neki problem.\r\n=> Uvjerite se da dotično mrežno mjesto još uvijek postoji, i/ili provjerite postavke Vašeg usmjerivača! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+Zrcaljenje je zaustavljeno prije kraja.\nVeć preuzete datoteke su sačuvane.\nPo potrebi pogledajte u zapisnik(e).\n\nHvala Vam na uporabi WinHTTracka!
 \n\nTip: Click [View log file] to see warning or error messages
 \n\nPreporuka: Kliknite na [Prikazati zapisničke datoteke], kako bi vidjeli upozorenja ili dojave pogreški
 Do you really want to quit WinHTTrack Website Copier?
@@ -871,9 +871,9 @@ Nepoznata operacija!
 Add this URL?\r\n
 Dodati taj URL?\r\n
 Warning: main process is still not responding, cannot add URL(s)..
-Warning: main process is still not responding, cannot add URL(s)..
+Upozorenje: glavni proces još uvijek ne odgovara, nije moguće dodati URL(-e)..
 Type/MIME associations
-Type/MIME associations
+Pridruživanja vrsta/MIME
 File types:
 Vrste datoteka:
 MIME identity:
@@ -917,11 +917,11 @@ Preuzimanje spletnih sadržaja\nPreuzimanje spletnih sadržaja + pitanja\nDobavl
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
 Relativni URI / Apsolutni URL (polazno)\nApsolutni URL / Apsolutni URL\nApsolutni URI / Apsolutni URL\nIzvorni URL / Izvorni URL
 Open Source offline browser
-Open Source offline browser
+Preglednik mjesnih sadržaja otvorenog koda
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
 Preslikavatelj spletnih sadržaja/Preglednik mjesnih sadržaja. Preslikavanje internetskih sadržaja na Vaše računalo. Besplatno.
 httrack, winhttrack, webhttrack, offline browser
-httrack, winhttrack, webhttrack, offline browser
+httrack, winhttrack, webhttrack, preglednik mjesnih sadržaja
 URL list (.txt)
 Spisak URL-a (.txt)
 Previous
@@ -1137,162 +1137,162 @@ Ažuriranje nije preuzelo ništa novo, pa je vraćeno prethodno zrcalo.\nRazlog 
 Mirroring operation failed.\nSee log file(s) for the reason.
 Zrcaljenje nije uspjelo.\nRazlog potražite u zapisniku(cima).
 Select font size
-Select font size
+Odabrati veličinu fonta
 Minimum transfer rate
-Minimum transfer rate
+Minimum stope prijenosa
 Operation system Identity
-Operation system Identity
+Obilježje operacijskog sustava
 Operation
-Operation
+Radnja
 Activate Debugging Mode (httraqt.log)
-Activate Debugging Mode (httraqt.log)
+Aktivirati postupak traženja pogrešaka (httraqt.log)
 Max size of any HTML file
-Max size of any HTML file
+Najveća veličina datoteka HTML-a
 Size
-Size
+Veličina
 Create Log files
-Create Log files
+Napraviti zapisničke datoteke
 Ok
-Ok
+U redu
 Ready
-Ready
+Gotovo
 waiting
-waiting
+čeka se
 Paused (select [File]/[Pause transfer] to continue)
-Paused (select [File]/[Pause transfer] to continue)
+Stanka (za nastavak odaberite [Datoteka]/[Napraviti stanku prijenosa])
 Site mirroring in progress [%s, %s]
-Site mirroring in progress [%s, %s]
+Zrcaljenje sadržaja je u tijeku [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
-Error deleting a hts-cache/new.* file, please do it manually
+Pogreška pri brisanju datoteke hts-cache/new.*, izbrišite je molim ručno
 Stop
-Stop
+Zaustaviti
 No
-No
+Ne
 Progress
-Progress
+Napredak
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
-Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+Primjerice:\t%h%p/%n%q.%t\n->\t\t%HOME%/zrcaljenje/www.nekisplet.com/nekeslike/slika.gif
 URL list (*.txt)
-URL list (*.txt)
+Spisak URL-a (*.txt)
 Wrong URL(s)!
-Wrong URL(s)!
+Neispravni URL(-i)!
 How You can thank a developer:
-How You can thank a developer:
+Kako možete zahvaliti programeru:
 Share the link to this program or to this project
-Share the link to this program or to this project
+Podijelite poveznicu na ovaj program ili ovaj projekt
 Report to developer about bugs or mistakes in the program
-Report to developer about bugs or mistakes in the program
+Prijavite programeru pogreške ili propuste u programu
 Donate
-Donate
+Donirajte
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
-\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(Molimo da nas obavijestite o svim pogreškama i poteškoćama)\n\nRazvoj:\nSučelje (Windows): Xavier Roche\nSučelje (temeljeno na Qt4/Qt5): Eduard Kalinowski\nPauk: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche i drugi suradnici\nPUNO HVALA za prijevodne preporuke upućujemo:\nRobert Lagadec (rlagadec@yahoo.fr)
 Get from the clipboard
-Get from the clipboard
+Zalijepiti iz međuspremnika
 Documents
-Documents
+Dokumenti
 Archives
-Archives
+Arhive
 Multimedia
-Multimedia
+Multimedija
 Open new GUI
-Open new GUI
+Otvoriti novo sučelje
 Browse exists projects
-Browse exists projects
+Pregledati postojeće projekte
 Step by step...
-Step by step...
+Korak po korak...
 To the project page...
-To the project page...
+Na stranicu projekta...
 About HTTraQt Website Copier...
-About HTTraQt Website Copier...
+O programu HTTraQt Website Copier...
 About Qt
-About Qt
+O Qt-u
 Question
-Question
+Pitanje
 Open File
-Open File
+Otvoriti datoteku
 No URL!
-No URL!
+Nema URL-a!
 The URL list is not complete!
-The URL list is not complete!
+Spisak URL-a nije potpun!
 remove
-remove
+ukloniti
 are you sure?
-are you sure?
+jeste li sigurni?
 Any subdirectory not empty!
-Any subdirectory not empty!
+Neka podmapa nije prazna!
 Save File
-Save File
+Pohraniti datoteku
 &Language
-&Language
+&Jezik
 Stop?
-Stop?
+Zaustaviti?
 No directory
-No directory
+Nema mape
 Creating error
-Creating error
+Pogreška pri stvaranju
 Can not create directory!
-Can not create directory!
+Nije moguće stvoriti mapu!
 No project
-No project
+Nema projekta
 Waiting for specific hour to start
-Waiting for specific hour to start
+Čeka se zadano vrijeme za početak
 Mirror waiting [%d seconds]
-Mirror waiting [%d seconds]
+Zrcaljenje čeka [%d sekundi]
 Error
-Error
+Pogreška
 Build top Index
-Build top Index
+Napraviti glavno kazalo
 Open
-Open
+Otvoriti
 Make or correct translation
-Make or correct translation
+Izradite ili ispravite prijevod
 Browser name
-Browser name
+Naziv preglednika
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+Objediniti WARC arhivu, njezin CDXJ indeks i zrcaljene stranice u jednu WACZ datoteku; podrazumijeva WARC arhivu i CDXJ indeks.
 Check HTTPS certificates
-Check HTTPS certificates
+Provjeravati HTTPS certifikate
 Refuse a server whose certificate the system does not trust or that names another host.
-Refuse a server whose certificate the system does not trust or that names another host.
+Odbiti poslužitelj čijem certifikatu sustav ne vjeruje ili čiji je certifikat izdan za drugog poslužitelja.
 Do not ask servers for compressed pages
-Do not ask servers for compressed pages
+Ne tražiti od poslužitelja komprimirane stranice
 Internet protocol:
-Internet protocol:
+Internetski protokol:
 IPv4 and IPv6\nIPv4 only\nIPv6 only
-IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 i IPv6\nSamo IPv4\nSamo IPv6
 Multipath TCP:
 Multipath TCP:
 System default\nUse it where the system offers it\nDo not use it
-System default\nUse it where the system offers it\nDo not use it
+Zadano u sustavu\nKoristiti gdje ga sustav nudi\nNe koristiti
 Local address to send requests from:
-Local address to send requests from:
+Mjesna adresa s koje se šalju zahtjevi:
 Send the other headers of the chosen browser
-Send the other headers of the chosen browser
+Slati i ostala zaglavlja odabranog preglednika
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+Slati i preglednikove vrijednosti Accept, redoslijed zaglavlja i zaglavlja Sec-Fetch te, putem HTTPS-a, njegove klijentske naznake (client hints).
 E-mail address for the From header:
-E-mail address for the From header:
+Adresa e-pošte za zaglavlje From:
 Convert links to UTF-8
-Convert links to UTF-8
+Pretvarati poveznice u UTF-8
 The cookies file could not be copied into the project, so the cookies you chose were not used.
-The cookies file could not be copied into the project, so the cookies you chose were not used.
+Datoteku s kolačićima nije bilo moguće preslikati u projekt, pa odabrani kolačići nisu korišteni.
 Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
-Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+Otvara okno preglednika na adresi pod kursorom. Prijavite se ondje, a zatim ga zatvorite: HTTrack koristi Vašu prijavu za ovaj projekt.
 Put the address of the login page in the box, with the cursor on its line.
-Put the address of the login page in the box, with the cursor on its line.
+Upišite adresu stranice za prijavu u polje i postavite kursor u njezin redak.
 Certificate error, the page was not loaded:
-Certificate error, the page was not loaded:
+Pogreška certifikata, stranica nije učitana:
 The browser stopped working. Click Done to keep what it had.
-The browser stopped working. Click Done to keep what it had.
+Preglednik je prestao raditi. Kliknite na Gotovo kako biste zadržali ono što je prikupio.
 The login was not kept:
-The login was not kept:
+Prijava nije zadržana:
 The login could not be saved in the project, so the mirror runs without it:
-The login could not be saved in the project, so the mirror runs without it:
+Prijavu nije bilo moguće spremiti u projekt, pa se zrcaljenje izvodi bez nje:
 Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
-Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+Odaberite protokol posrednika. Koristite CONNECT tunel za posrednike koji prihvaćaju samo CONNECT, poput Torovog HTTPTunnelPorta. SOCKS5 posrednici obično slušaju na portu 1080.
 No errors or warnings.
-No errors or warnings.
+Nema pogrešaka ni upozorenja.
 Finish
-Finish
+Završiti
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
-The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+Obilazak je na stanci jer mrežno mjesto traži novu prijavu. Prijaviti se sada u oknu preglednika? Ako odgovorite ne, obilazak se nastavlja bez nje.

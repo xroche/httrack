@@ -88,6 +88,7 @@ static const struct hts_feature {
     {"live-login", feature_always, NULL},
     {"challenge-hook", feature_always, NULL},
     {"challenge-target", feature_always, NULL},
+    {"winprofile-dropped", feature_always, NULL},
 };
 
 /* <<< */

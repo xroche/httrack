@@ -316,6 +316,8 @@ const char *const hts_optalias[][4] = {
    "update HTTrack Website Copier"},
   {"clean", "--clean", "single", "clean up log files and cache"},
   {"tide", "--clean", "single", "clean up log files and cache"},
+  {"allow-root", "--allow-root", "single",
+   "run as root, which is refused otherwise"},
   {"autotest", "-#t", "single", ""},
   /* */
 
@@ -1170,6 +1172,18 @@ hts_boolean cmdl_ins(cmdl_argv *cmd, const char *token, int pos) {
   cmd->span[pos] = 0;
   cmd->argc++;
   return HTS_TRUE;
+}
+
+void cmdl_del(cmdl_argv *cmd, int pos) {
+  int i;
+
+  assertf(pos >= 0 && pos < cmd->argc);
+  for (i = pos; i + 1 < cmd->argc; i++) {
+    cmd->argv[i] = cmd->argv[i + 1];
+    cmd->param[i] = cmd->param[i + 1];
+    cmd->span[i] = cmd->span[i + 1];
+  }
+  cmd->argc--;
 }
 
 hts_boolean cmdl_add(cmdl_argv *cmd, const char *token) {
