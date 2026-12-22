@@ -191,7 +191,7 @@ typedef struct {
   TypedArray(char) open;
   char closed;
   char colon;
-  /* "last" is the last code byte; blanks, comments and a division skip */
+  /* "last" is the last byte not in a blank, comment or division */
   const char *last;
   const char *before_word; /* this byte comes before the word ending at last */
   const char *scanned; /* this "last" has its markup or entity scan cached */
@@ -249,7 +249,7 @@ static size_t js_space_length(const unsigned char *const p) {
   return 0;
 }
 
-/* Is the byte at "at" part of a UTF-8 space? Reads from "body" on. */
+/* Is "at" in a UTF-8 space? It reads no byte before "body". */
 static hts_boolean js_in_space(const char *const at, const char *const body) {
   size_t k;
 
@@ -348,9 +348,8 @@ static void hts_automate_lookup(const script_automate *aut) {
       js_track_bracket(b, *aut->html, *aut->body);
     }
     /* remember the last code byte, so that a comment reads as a blank */
-    if (js && !b->html_comment && !eol && next == INSCRIPT_START &&
-        !is_realspace(c) && from != INSCRIPT_COMMENT2 &&
-        !js_in_space(*aut->html, *aut->body)) {
+    if (js && !b->html_comment && next == INSCRIPT_START && !is_realspace(c) &&
+        from != INSCRIPT_COMMENT2 && !js_in_space(*aut->html, *aut->body)) {
       const char *const prev = b->last;
 
       if (!(js_is_name_byte(c) && prev != NULL && prev + 1 == *aut->html &&
@@ -866,7 +865,7 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
     return body + i != slash;
   if (c != '\0' && strchr("(,=:[!&|?;*%^~", c) != NULL)
     return HTS_TRUE;
-  /* the last letters of the keywords */
+  /* keywords end in these */
   if (c < 'a' || c > 'z' || strchr("defnotw", c) == NULL)
     return HTS_FALSE;
   for (k = 0; k < sizeof(keywords) / sizeof(keywords[0]); k++) {

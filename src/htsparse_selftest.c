@@ -1266,9 +1266,26 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       {SCRIPT_JS, "<!-- x\n/\"/;x=\"y\"", "cccccccrrccccqqc"},
       {SCRIPT_JS, "<!-- x\r/\"/;x=\"y\"", "cccccccrrccccqqc"},
       {SCRIPT_JS, "f(a)\n<!-- a /\n/x/", "cccccccccccc/c/c/"},
+      {SCRIPT_JS, "<!-- x\xe2\x80\xa9/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "<!-- \xe2\x82\xa8{/\"/;x=\"y\"", "ccccccccc/c/cccqqc"},
+      {SCRIPT_JS, "<!-- \xe3\x80\xa8{/\"/;x=\"y\"", "ccccccccc/c/cccqqc"},
+      /* a line end leaves a block comment or a template open */
+      {SCRIPT_JS, "/* a\n\" */x=\"y\"", "rmmmmmmmcccqqc"},
+      {SCRIPT_JS, "`a\n\"`;x=\"y\"", "ttttccccqqc"},
       /* a Unicode space is a blank before a slash */
       {SCRIPT_JS, "while (a)\xe2\x80\xa8/\"/;x=\"y\"", "ccccccccccccrrccccqqc"},
       {SCRIPT_JS, "if (a)\xc2\xa0/\"/;x=\"y\"", "ccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xe3\x80\x80/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xef\xbb\xbf/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xe1\x9a\x80/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xe2\x80\x80/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xe2\x80\x8a/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xe2\x80\xa9/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xe2\x80\xaf/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xe2\x81\x9f/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "\xc2\xa0/\"/;x=\"y\"", "ccrrccccqqc"},
+      /* other non-ASCII bytes are not blanks */
+      {SCRIPT_JS, "of\xc3\xa9 / 2;x=\"y\"", "ccccc/cccccqqc"},
       /* a quote or a brace on such a line ends with it */
       {SCRIPT_JS, "<!-- don't\nx=/\"/;y=\"z\"", "ccccccccqqcccrrccccqqc"},
       {SCRIPT_JS, "x = <!-- c\xe2\x80\xa8/\"/;y=\"z\"",
@@ -1286,6 +1303,8 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       {SCRIPT_JS, "f(a)\n<!-- a / b\n/x/", "cccccccccccc/ccc/c/"},
       /* &lt; &gt; and &amp; are operators, but &lt;/ is an end tag */
       {SCRIPT_JS, "i &lt; /\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_JS, "a &LT; /\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_JS, "a &AMP; /\"/;x=\"y\"", "ccccccccrrccccqqc"},
       {SCRIPT_JS, "a &amp;&amp; /\"/;x=\"y\"", "cccccccccccccrrccccqqc"},
       {SCRIPT_JS, "a&#X3C; /\"/;x=\"y\"", "ccccccccrrccccqqc"},
       {SCRIPT_JS, "a&lt;/b&gt; \"x\"", "ccccc/ccccccqqc"},
