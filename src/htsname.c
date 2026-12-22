@@ -1272,18 +1272,11 @@ static int url_savename_try(lien_adrfilsave *const afs,
           htsblk r;
 
           previous_save[0] = '\0';
-          /* --clean-urls names a page apart from a file, so a type that
-             changed since the cache was written must rename it. A reply, or
-             a probe for one, decides the type rather than the cache. */
-          const hts_boolean replied = headers != NULL &&
-                                      HTTP_IS_OK(headers->r.statuscode) &&
-                                      strnotempty(headers->r.contenttype);
-
-          if (!(opt->clean_urls && (headers == NULL || replied)))
+          if (cache != NULL)
             r = cache_read_including_broken(opt, cache, adr, fil,
                                             HTS_BUF(previous_save),
                                             hts_buf_none()); // test only
-          else { // the caller's headers decide
+          else { // url_savename_page(): its own reply gives the type
             memset(&r, 0, sizeof(r));
             r.statuscode = -1;
           }

@@ -763,10 +763,6 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
 
               // Data is supposed to be on disk
               if (!dataincache) {
-                /* --clean-urls probes a cached file's type under a
-                   placeholder name, so the file stays at its old name */
-                const char *on_disk = target_save;
-
                 r.msg[0] = '\0';
 
                 // File exists on disk with declared cache name (this is expected!)
@@ -779,10 +775,7 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                     // Target name is the previous name, and the file looks good: nothing to do!
                     if (strcmp(previous_save, target_save) == 0) {
                       // So far so good
-                      ok = 1; // nothing left to do
-                    } else if (opt->clean_urls && IS_DELAYED_EXT(target_save)) {
-                      ok = 1;
-                      on_disk = previous_save;
+                      ok = 1;   // plus rien à faire
                     }
                     // Different filenames: rename now!
                     else {
@@ -826,8 +819,8 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                 // File is present and sane ?
                 if (ok) {
                   // Register file not to wipe it later
-                  filenote(&opt->state.strc, on_disk, NULL);    // known
-                  file_notify(opt, adr, fil, on_disk, 0, 0, 1); // data in cache
+                  filenote(&opt->state.strc, target_save, NULL);        // noter comme connu
+                  file_notify(opt, adr, fil, target_save, 0, 0, 1);     // data in cache
                 }
                 // Nope
                 else {

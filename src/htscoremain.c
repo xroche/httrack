@@ -3918,6 +3918,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                           other, why);
       return -1;
     }
+    /* an update names each page from its own reply, as -%D0 does */
+    opt->delayed_cached = HTS_FALSE;
   }
   {
     const hts_tristate stored = stored_clean_urls(opt);

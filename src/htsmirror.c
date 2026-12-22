@@ -1468,7 +1468,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
       }
 
       /* We can lookup directly in the cache to speedup this mess */
-      if (opt->delayed_cached && !opt->clean_urls) {
+      if (opt->delayed_cached) {
         lien_back back;
 
         memset(&back, 0, sizeof(back));
