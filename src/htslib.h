@@ -647,6 +647,10 @@ const char *hts_dns_strerror(const hts_dns_result *res);
 /* People read this message beside STATUSCODE_ADDR_REFUSED, and code must
    never test it. */
 #define HTS_ADDR_REFUSED_MSG "Refused: the server's address is private"
+#define HTS_ADDR_PANEL_MSG "Refused: the WebHTTrack panel's own address"
+
+/* Is addr, at port, the panel hts_set_panel_port() named? */
+HTS_CHECK_RESULT hts_boolean hts_addr_is_panel(const SOCaddr *addr, int port);
 
 /* The IP address of a, in network order: 4 bytes for IPv4 and for an
    IPv4-mapped IPv6 address, 16 for IPv6, empty for any other family. The span

@@ -2779,6 +2779,45 @@ static hts_dns_status newhttp_bind_resolve(httrackp *opt, const char *host,
   return hts_dns_resolve(opt, host, opt->timeout, &opt->state.stop, res);
 }
 
+/* The WebHTTrack panel's port, 0 when this process serves none. */
+static int hts_panel_port = 0;
+
+void hts_set_panel_port(int port) {
+  hts_store_release_int(&hts_panel_port, port > 0 && port <= 65535 ? port : 0);
+}
+
+hts_boolean hts_addr_is_panel(const SOCaddr *addr, int port) {
+  const int panel = hts_load_acquire_int(&hts_panel_port);
+  const hts_span raw = hts_addr_raw(addr);
+  SOCaddr local;
+  T_SOC soc;
+  hts_boolean own;
+
+  if (panel == 0 || port != panel)
+    return HTS_FALSE;
+  if (raw.len == 4) { /* IPv4, or IPv4-mapped, which reaches an IPv4 listener */
+    (void) SOCaddr_initany_(&local, __FILE__, __LINE__);
+    memcpy(&local.m_addr.in.sin_addr, raw.p, raw.len);
+#if HTS_INET6 != 0
+  } else if (raw.len == 16) {
+    /* Only the address and scope: Windows refuses a bind with a stray field. */
+    memset(&local, 0, sizeof(local));
+    local.m_addr.in6.sin6_family = AF_INET6;
+    memcpy(&local.m_addr.in6.sin6_addr, raw.p, raw.len);
+    local.m_addr.in6.sin6_scope_id = addr->m_addr.in6.sin6_scope_id;
+#endif
+  } else {
+    return HTS_TRUE;
+  }
+  /* Only an address of this host binds. */
+  soc = (T_SOC) socket(SOCaddr_sinfamily(local), SOCK_DGRAM, 0);
+  if (soc == INVALID_SOCKET)
+    return HTS_TRUE;
+  own = bind(soc, &SOCaddr_sockaddr(local), SOCaddr_size(local)) == 0;
+  deletesoc(soc);
+  return own;
+}
+
 /* Open a non-blocking connect to *server from the first bind_dns address of
    its family that binds. On failure, set retour's message, and set *try_next
    when the next address may work. */
@@ -2798,6 +2837,12 @@ static T_SOC newhttp_open(httrackp *opt, htsblk *retour, SOCaddr *server,
   /* a proxy resolves the origin itself, so only a direct connect is checked */
   if (!retour->req.proxy.active && !hts_control_addr_ok(opt, server)) {
     htsblk_failf(retour, "%s", HTS_ADDR_REFUSED_MSG);
+    retour->statuscode = STATUSCODE_ADDR_REFUSED;
+    *try_next = HTS_TRUE;
+    return INVALID_SOCKET;
+  }
+  if (!retour->req.proxy.active && hts_addr_is_panel(server, port)) {
+    htsblk_failf(retour, "%s", HTS_ADDR_PANEL_MSG);
     retour->statuscode = STATUSCODE_ADDR_REFUSED;
     *try_next = HTS_TRUE;
     return INVALID_SOCKET;
