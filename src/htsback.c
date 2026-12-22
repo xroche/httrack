@@ -2920,6 +2920,7 @@ static hts_boolean back_has_previous_copy(const lien_back *b) {
 static hts_boolean back_previous_copy(httrackp *opt, cache_back *cache,
                                       const lien_back *b, hts_buf where) {
   hts_buf_cpy(where, "");
+  /* A stale placeholder left on disk by an earlier run is not the copy. */
   if (b->is_update && !b->testmode && b->range_req_size == 0 &&
       hts_placeholder_awaits_type(opt, b->url_sav)) {
     const htsblk r = cache_read_including_broken(
@@ -3061,11 +3062,10 @@ void back_delayed_move_previous(httrackp *opt, cache_back *cache,
   char catbuff[CATBUFF_SIZE];
   char catbuff2[CATBUFF_SIZE];
 
-  /* never over another file: two links swapping names would mix their bytes */
+  /* Refuse to overwrite, so two links swapping names never mix bytes. */
   if (!back->r.notmodified ||
       !hts_placeholder_awaits_type(opt, back->url_sav) ||
-      strcmp(back->url_sav, newname) == 0 || !fexist_utf8(back->url_sav) ||
-      fexist_utf8(newname))
+      !fexist_utf8(back->url_sav) || fexist_utf8(newname))
     return;
   /* a link saved this run under the previous name may have overwritten it */
   prev[0] = '\0';

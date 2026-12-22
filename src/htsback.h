@@ -223,8 +223,8 @@ hts_boolean back_delayed_settled_empty(const lien_back *back);
    back is renamed to newname. A placeholder being written is kept. */
 void back_delayed_drop_stale(httrackp *opt, const lien_back *back,
                              const char *newname);
-/* Move the copy a -%D0 placeholder kept from the previous mirror (on a 304, or
-   after an error) to its final name newname, unless a file already has it. */
+/* Move the copy a -%D0 placeholder kept after a 304 or an error to newname.
+   It refuses when newname exists, or when a link took the old name this run. */
 void back_delayed_move_previous(httrackp *opt, cache_back *cache,
                                 const lien_back *back, const char *newname);
 /* Release back's socket, buffers and temporary file, and mark it free. NULL

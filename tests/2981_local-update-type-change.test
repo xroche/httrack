@@ -139,8 +139,43 @@ test "$files" = "x-doc.pdf x-file.pdf x-gone.pdf x-index.html x-lost.pdf x-page.
     fail "the -N update left other files: ${files}"
 ok "a -N update moves the kept files"
 
+# A -N into a folder the mirror does not have yet moves them there too.
+local_crawl --log "${tmpdir}/keep4" "${common[@]}" -O "$out" --update \
+    -N "%h%p/new/%n.%t" "${BASEURL}/typeflip/keep/index.html"
+for f in doc.pdf file.pdf gone.pdf lost.pdf; do
+    test "$(cat "${dir}/new/${f}" 2>/dev/null)" = "$(printf '%%PDF-1.4\nTYPEFLIP-KEEP')" ||
+        fail "-N did not move ${f} to new/: $(find "$dir" -type f | LC_ALL=C sort)"
+    grep -q "href=\"${f}\"" "${dir}/new/index.html" ||
+        fail "new/index.html does not link ${f}"
+done
+files=$(find "$dir" -type f | LC_ALL=C sort | sed "s|^${dir}/||" | tr '\n' ' ')
+test "$files" = "new/doc.pdf new/file.pdf new/gone.pdf new/index.html new/lost.pdf new/page.html " ||
+    fail "the -N update into new/ left other files: ${files}"
+ok "a -N update moves the kept files into a new folder"
+
+# own_bytes DIR STRICT checks that each link of DIR/index.html reaches a file
+# holding that link's own bytes. Without STRICT, a missing file passes.
+own_bytes() {
+    local dir="$1" strict="$2" href q n=0
+    while read -r href; do
+        href=${href#href=\"}
+        href=${href%\"}
+        q=${href#*\?}
+        q=${q//&amp;/\&}
+        n=$((n + 1))
+        if test -e "${dir}/${href%%\?*}"; then
+            test "$(cat "${dir}/${href%%\?*}")" = "$(printf '%%PDF-1.4\nTYPEFLIP-%s' "$q")" ||
+                fail "${href} holds another link's bytes: $(cat "${dir}/${href%%\?*}")"
+        elif test -n "$strict"; then
+            fail "${href} is missing: $(find "$dir" -type f | LC_ALL=C sort)"
+        fi
+    done < <(grep -o 'href="p[^"]*"' "${dir}/index.html")
+    test "$n" = 2 || fail "${dir}/index.html has ${n} links, not 2"
+}
+
 # Two files whose names swap under a new -N never take each other's bytes,
-# whether both answer 304 or one is fetched again with a new type.
+# whether both answer 304 or one is fetched again with a new type. A refused
+# move leaves a placeholder that the next update moves.
 for mode in swap swapflip; do
     out="${tmpdir}/${mode}"
     dir="${out}/127.0.0.1_${SRV_PORT}/typeflip/${mode}"
@@ -148,17 +183,19 @@ for mode in swap swapflip; do
         -N "%h%p/%n%[a].%t" "${BASEURL}/typeflip/${mode}/index.html"
     local_crawl --log "${tmpdir}/${mode}2" "${common[@]}" -O "$out" --update \
         -N "%h%p/%n%[b].%t" "${BASEURL}/typeflip/${mode}/index.html"
-    # p<b>.pdf is the name of p?a=<a>&b=<b>
-    while read -r a b; do
-        f="${dir}/p${b}.pdf"
-        test ! -e "$f" ||
-            test "$(cat "$f")" = "$(printf '%%PDF-1.4\nTYPEFLIP-a=%s&b=%s' "$a" "$b")" ||
-            fail "${mode}: p${b}.pdf holds another link's bytes: $(cat "$f")"
-        # a move never overwrites, so each 304 copy is still on disk
-        test "$mode" != swap || grep -rqF "TYPEFLIP-a=${a}&b=${b}" "$dir" ||
-            fail "swap: the update lost the bytes of p?a=${a}&b=${b}"
-    done <<<$'1 2\n2 1'
+    own_bytes "$dir" ""
+    # a move never overwrites, so each 304 copy is still on disk
+    for q in 'a=1&b=2' 'a=2&b=1'; do
+        test "$mode" != swap || grep -rqF "TYPEFLIP-${q}" "$dir" ||
+            fail "swap: the update lost the bytes of p?${q}"
+    done
+    local_crawl --log "${tmpdir}/${mode}3" "${common[@]}" -O "$out" --update \
+        -N "%h%p/%n%[b].%t" "${BASEURL}/typeflip/${mode}/index.html"
+    own_bytes "$dir" strict
+    files=$(find "$dir" -type f | LC_ALL=C sort | sed "s|^${dir}/||" | tr '\n' ' ')
+    test "$files" = "index.html p1.pdf p2.pdf " ||
+        fail "${mode}: the second update left other files: ${files}"
 done
 grep -qE '"GET /typeflip/swap/p\?a=1&b=2 HTTP/1\.[01]" 304' "${tmpdir}/server.log" ||
     fail "the server never answered 304 for swap/p?a=1&b=2"
-ok "files whose names swap keep their own bytes"
+ok "files whose names swap keep their own bytes, and the next update moves them"
