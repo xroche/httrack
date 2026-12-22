@@ -149,7 +149,7 @@ echo OK
 # log folder is a link to the folder the pages are saved in.
 out="${tmpdir}/flatsp"
 mkdir -p "${out}/sub"
-# Skipped on Windows: the engine cannot follow a WSL2 link.
+# Skipped on Windows: the shim translates only the first path of -O a,b.
 target_is_windows || ln -s "${out}/sub" "${tmpdir}/flatln" 2>/dev/null || true
 if test -L "${tmpdir}/flatln"; then
     flat_o 200 drop "${out}/sub" "${out},${tmpdir}/flatln" \
