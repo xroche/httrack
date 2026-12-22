@@ -191,13 +191,14 @@ typedef struct {
   TypedArray(char) open;
   char closed;
   char colon;
-  const char *last; /* the last code byte, past blanks, comments, a division */
-  const char *before_word; /* the code byte before the word ending at last */
-  const char *scanned; /* the "last" whose markup or entity scan is cached */
-  hts_boolean scanned_operator; /* the cached verdict for "scanned" */
-  hts_boolean line_start;       /* no code byte yet on this line */
-  hts_boolean html_comment;     /* in a <!-- or a line-start --> comment line */
-  hts_boolean division;         /* a division sign follows "last" */
+  /* "last" is the last code byte; blanks, comments and a division skip */
+  const char *last;
+  const char *before_word; /* this byte comes before the word ending at last */
+  const char *scanned; /* this "last" has its markup or entity scan cached */
+  hts_boolean scanned_operator; /* is "scanned" an operator? */
+  hts_boolean line_start;       /* has this line no code byte yet? */
+  hts_boolean html_comment;     /* is the cursor in a <!-- or --> line? */
+  hts_boolean division;         /* does a division sign follow "last"? */
 } script_brackets;
 
 /* The helpers below drive the parser's automaton locals through this view. */
@@ -246,14 +247,24 @@ static void hts_automate_lookup(const script_automate *aut) {
     int next;
     script_brackets *const b = aut->brackets;
     const hts_boolean js = *aut->js_literals && !*aut->incss;
+    /* LF, CR, and the last byte of U+2028 or U+2029 end a line */
+    const hts_boolean eol =
+        c == '\n' || c == '\r' ||
+        ((c == 0xA8 || c == 0xA9) && *aut->html - *aut->body >= 2 &&
+         (unsigned char) (*aut->html)[-1] == 0x80 &&
+         (unsigned char) (*aut->html)[-2] == 0xE2);
+    hts_boolean comment_ends = HTS_FALSE;
 
-    /* <!-- and a --> that starts a line comment out the rest of the line in
-       JavaScript; scan that line as before, with no regex or template */
+    /* In JavaScript, <!-- comments out the rest of its line, and so does a
+       --> at the start of a line. That line opens no regex, template or
+       bracket, and it leaves "last" alone. A quote or comment it opens ends
+       with it. */
     if (js) {
-      if (c == '\n' || c == '\r') {
+      if (eol) {
+        comment_ends = b->html_comment;
         b->html_comment = HTS_FALSE;
         b->line_start = HTS_TRUE;
-      } else if (from == INSCRIPT_START &&
+      } else if ((from == INSCRIPT_START || from == INSCRIPT_SLASH) &&
                  ((c == '<' && strncmp(*aut->html + 1, "!--", 3) == 0) ||
                   (c == '-' && b->line_start &&
                    strncmp(*aut->html + 1, "->", 2) == 0))) {
@@ -270,6 +281,8 @@ static void hts_automate_lookup(const script_automate *aut) {
       next = inscript_table[from][INSCRIPT_ANY_CHAR];
     }
     assertf(next > INSCRIPT_DEFAULT && next < INSCRIPT_NSTATES);
+    if (comment_ends)
+      next = INSCRIPT_START;
     /* CSS and a non-JavaScript script have neither regex nor template */
     if (next == INSCRIPT_SLASH && js && !b->html_comment &&
         js_slash_opens_regex(*aut->html, *aut->body, b, b->closed)) {
@@ -282,7 +295,7 @@ static void hts_automate_lookup(const script_automate *aut) {
       /* when memory runs out, the ${ stays text */
       if (!TypedArrayPush(*aut->substs, 0))
         next = INSCRIPT_TEMPLATE;
-    } else if (TypedArraySize(*aut->substs) != 0 &&
+    } else if (TypedArraySize(*aut->substs) != 0 && !b->html_comment &&
                (from == INSCRIPT_START || from == INSCRIPT_SLASH)) {
       size_t *const braces =
           &TypedArrayAt(*aut->substs, TypedArraySize(*aut->substs) - 1);
@@ -299,15 +312,15 @@ static void hts_automate_lookup(const script_automate *aut) {
       }
     }
     if (from == INSCRIPT_SLASH && next == INSCRIPT_START && js &&
-        !b->html_comment)
+        !b->html_comment && !comment_ends)
       b->division = HTS_TRUE;
     if ((from == INSCRIPT_START || from == INSCRIPT_SLASH) &&
         next != INSCRIPT_TEMPLATE && js && !b->html_comment) {
       js_track_bracket(b, *aut->html, *aut->body);
     }
     /* remember the last code byte, so that a comment reads as a blank */
-    if (js && !b->html_comment && next == INSCRIPT_START && !is_realspace(c) &&
-        from != INSCRIPT_COMMENT2) {
+    if (js && !b->html_comment && !eol && next == INSCRIPT_START &&
+        !is_realspace(c) && from != INSCRIPT_COMMENT2) {
       const char *const prev = b->last;
 
       if (!(js_is_name_byte(c) && prev == *aut->html - 1 &&
@@ -723,8 +736,9 @@ hts_boolean hts_js_quote_is_import_arg(const char *quote, const char *buffer) {
 /* Does body[0..i) end with an HTML entity such as &quot; or &#39;, other
    than one of an operator? */
 static hts_boolean js_ends_entity(const char *body, size_t i) {
-  static const char *const operators[] = {"lt",  "gt",   "amp",  "#60", "#62",
-                                          "#38", "#x3c", "#x3e", "#x26"};
+  static const char *const operators[] = {"lt",  "LT",  "gt",  "GT", "amp",
+                                          "AMP", "#60", "#62", "#38"};
+  static const char *const hex_operators[] = {"#x3c", "#x3e", "#x26"};
   size_t j = i - 1; /* the ';' */
   char name[8];
   size_t k;
@@ -739,7 +753,11 @@ static hts_boolean js_ends_entity(const char *body, size_t i) {
     memcpy(name, body + j, i - 1 - j);
     name[i - 1 - j] = '\0';
     for (k = 0; k < sizeof(operators) / sizeof(operators[0]); k++) {
-      if (hts_streq_ci(name, operators[k]))
+      if (strcmp(name, operators[k]) == 0)
+        return HTS_FALSE;
+    }
+    for (k = 0; k < sizeof(hex_operators) / sizeof(hex_operators[0]); k++) {
+      if (hts_streq_ci(name, hex_operators[k]))
         return HTS_FALSE;
     }
   }

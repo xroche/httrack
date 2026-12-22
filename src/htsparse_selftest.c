@@ -1264,6 +1264,14 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       {SCRIPT_JS, "a>/x\"/;x=\"y\"", "ccrrrccccqqc"},
       /* <!-- and a line-start --> comment out their line */
       {SCRIPT_JS, "<!-- x\n/\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_JS, "<!-- x\r/\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_JS, "f(a)\n<!-- a /\n/x/", "cccccccccccc/c/c/"},
+      /* a quote or a brace on such a line ends with it */
+      {SCRIPT_JS, "<!-- don't\nx=/\"/;y=\"z\"", "ccccccccqqcccrrccccqqc"},
+      {SCRIPT_JS, "x = <!-- c\xe2\x80\xa8/\"/;y=\"z\"",
+       "cccccccccccccrrccccqqc"},
+      {SCRIPT_JS, "t = `${ a <!-- {\n}`;x=\"y\"", "ccccttccccccccccctccccqqc"},
+      {SCRIPT_JS, "x = a /<!-- `\nb;y=\"z\"", "cccccc/cccccccccccqqc"},
       {SCRIPT_JS, "x=1;\n--> x\n/\"/;x=\"y\"", "cccccccccccrrccccqqc"},
       {SCRIPT_JS, "for /*c*/ await (v of y) /\"/;x=\"y\"",
        "cccc/mmmcccccccccccccccccrrccccqqc"},
@@ -1275,13 +1283,17 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       {SCRIPT_JS, "f(a)\n<!-- a / b\n/x/", "cccccccccccc/ccc/c/"},
       /* &lt; &gt; and &amp; are operators, but &lt;/ is an end tag */
       {SCRIPT_JS, "i &lt; /\"/;x=\"y\"", "cccccccrrccccqqc"},
-      {SCRIPT_JS, "a &amp;&amp; /\"/;x=\"y\"",
-       "ccccccccccccc"
-       "rrccccqqc"},
-      {SCRIPT_JS, "a&#X3C; /\"/;x=\"y\"",
-       "cccccccc"
-       "rrccccqqc"},
+      {SCRIPT_JS, "a &amp;&amp; /\"/;x=\"y\"", "cccccccccccccrrccccqqc"},
+      {SCRIPT_JS, "a&#X3C; /\"/;x=\"y\"", "ccccccccrrccccqqc"},
       {SCRIPT_JS, "a&lt;/b&gt; \"x\"", "ccccc/ccccccqqc"},
+      {SCRIPT_JS, "a&gt; /\"/;x=\"y\"", "ccccccrrccccqqc"},
+      {SCRIPT_JS, "a&GT; /\"/;x=\"y\"", "ccccccrrccccqqc"},
+      {SCRIPT_JS, "a&Gt; /\"/;x=\"y\"", "cccccc/c/cccqqc"},
+      {SCRIPT_JS, "a&#62; /\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_JS, "a&#60; /\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_JS, "a&#38;&#38; /\"/;x=\"y\"", "ccccccccccccrrccccqqc"},
+      {SCRIPT_JS, "a&#x3E; /\"/;x=\"y\"", "ccccccccrrccccqqc"},
+      {SCRIPT_JS, "a&#x26;&#x26; /\"/;x=\"y\"", "ccccccccccccccrrccccqqc"},
       {SCRIPT_JS, "a&#x3c;/b \"x\"", "ccccccc/ccqqc"},
       {SCRIPT_JS, "a&#60;/b \"x\"", "cccccc/ccqqc"},
       /* after a division an operand starts: an object or a regex */

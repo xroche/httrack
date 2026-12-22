@@ -13,15 +13,15 @@ set -euo pipefail
 
 out=$(httrack -#test=jsstates) || fail "httrack -#test=jsstates exited non-zero: $out"
 case "$out" in
-"jsstates self-test OK (148 cases)") ;;
-*) fail "expected 'jsstates self-test OK (148 cases)', got: $out" ;;
+"jsstates self-test OK (162 cases)") ;;
+*) fail "expected 'jsstates self-test OK (162 cases)', got: $out" ;;
 esac
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_jsregex.XXXXXX") || exit 1
 cleanup_push rm -rf "$tmp"
 root=$tmp/root
 mkdir -p "$root"
-code=(k1 k2 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 r11 r12 r13 r14 r15 r16 r17 j2 d1 d2 d3 d4 d5 t1 t2 t3 t4 c1 c2 c3 c4)
+code=(k1 k2 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 r11 r12 r13 r14 r15 r16 r17 r18 j2 d1 d2 d3 d4 d5 t1 t2 t3 t4 c1 c2 c3 c4)
 for f in "${code[@]}" p m3; do
     printf 'GIF89a' >"$root/$f.gif"
 done
@@ -60,6 +60,7 @@ z.src = "r14.gif";</script>
 <script>if (a) /x`/.test(s); z.src = "r15.gif";</script>
 <script>if (a) {</script><script>} / 2; z.src = "r16.gif"; v = 4 / 2;</script>
 <script>if (n > /a"/.exec(s)) {} z.src = "r17.gif";</script>
+<script><!-- x</script><script>v = /a"/; z.src = "r18.gif";</script>
 <script src="j1.js"></script>
 <script type="text/template"><div>Sign in / <a href="m1.html">Sign up</a></div></script>
 <script type="text/x-template"><p>Do / <a href="m2.html">x</a></p></script>
