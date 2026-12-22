@@ -3288,6 +3288,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
   const int back_max = sback->count;
   int p = 0;
   char catbuff[CATBUFF_SIZE];
+  char catbuff2[CATBUFF_SIZE];
   lien_back *itemback = NULL;
 
 #if (defined(_DEBUG) || defined(DEBUG))
@@ -3444,7 +3445,9 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
                   if (strcmp(previous_save, save) != 0 &&
                       fexist_utf8(
                           fconv(catbuff, sizeof(catbuff), previous_save))) {
-                    if (cache_move_previous(opt, previous_save, save)) {
+                    RENAME(fconv(catbuff, sizeof(catbuff), previous_save),
+                           fconv(catbuff2, sizeof(catbuff2), save));
+                    if (fexist_utf8(fconv(catbuff, sizeof(catbuff), save))) {
                       found = 1;
                       hts_log_print(opt, LOG_DEBUG,
                                     "File '%s' has been renamed since last "
@@ -3566,7 +3569,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
           htsblk r;
           const hts_boolean cached = cache_header(opt, cache, adr, fil, &r);
 
-          /* Interdiction taille par le wizard? */
+          /* Over the size limit? */
           {
             LLint save_totalsize = back[p].r.totalsize;
 
@@ -5443,6 +5446,13 @@ static void back_wait_cache_hit(httrackp *opt, cache_back *cache,
                                 struct_back *sback, int i,
                                 hts_boolean server_sent_304) {
   lien_back *const back = sback->lnk;
+
+  /* another link may have taken a name since the request went out */
+  if (back_kept_copy_blocked(opt, cache, back[i].url_adr, back[i].url_fil,
+                             back[i].url_sav)) {
+    back_restart_whole(opt, sback, i, "Kept copy cannot move, fetching again");
+    return;
+  }
 
   // read it from the cache
   // NOTE: no size check here

@@ -87,10 +87,6 @@ void cache_keep_previous(httrackp *opt, cache_back *cache, const char *url_adr,
 HTS_CHECK_RESULT hts_boolean cache_may_move_previous(httrackp *opt,
                                                      const char *from,
                                                      const char *to);
-/* Move a kept copy when cache_may_move_previous allows it. Did it move? */
-HTS_CHECK_RESULT hts_boolean cache_move_previous(httrackp *opt,
-                                                 const char *from,
-                                                 const char *to);
 htsblk cache_read_ro(httrackp *opt, cache_back *cache, const char *adr,
                      const char *fil, const char *save, hts_buf location);
 /* Like cache_read, but also yields broken and kept entries (#1421). Optional

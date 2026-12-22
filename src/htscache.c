@@ -514,8 +514,9 @@ hts_boolean cache_may_move_previous(httrackp *opt, const char *from,
           hash_read(opt->hash, from, NULL, HASH_STRUCT_FILENAME) < 0);
 }
 
-hts_boolean cache_move_previous(httrackp *opt, const char *from,
-                                const char *to) {
+/* Move a kept copy when cache_may_move_previous allows it. Did it move? */
+static hts_boolean cache_move_previous(httrackp *opt, const char *from,
+                                       const char *to) {
   char catbuff[CATBUFF_SIZE];
   char catbuff2[CATBUFF_SIZE];
 
@@ -759,7 +760,8 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                 r.msg[0] = '\0';
 
                 // File exists on disk with declared cache name (this is expected!)
-                if (fexist_utf8(fconv(catbuff, sizeof(catbuff), previous_save))) {       // un fichier existe déja
+                if (fexist_utf8(
+                        fconv(catbuff, sizeof(catbuff), previous_save))) {
                   // Expected size ?
                   const LLint fsize = fsize_utf8(
                       fconv(catbuff, sizeof(catbuff), previous_save));
@@ -767,7 +769,7 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                     // Target name is the previous name, and the file looks good: nothing to do!
                     if (strcmp(previous_save, target_save) == 0) {
                       // So far so good
-                      ok = 1;   // plus rien à faire
+                      ok = 1; // nothing left to do
                     }
                     // Different filenames: rename now!
                     else {
@@ -792,14 +794,15 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                 }
                 // File exists with the target name and not previous one ?
                 // Suppose a broken mirror, with a file being renamed: OK
-                else if (fexist_utf8(fconv(catbuff, sizeof(catbuff), target_save))) {
+                else if (fexist_utf8(
+                             fconv(catbuff, sizeof(catbuff), target_save))) {
                   // Expected size ?
                   const LLint fsize =
                       fsize_utf8(fconv(catbuff, sizeof(catbuff), target_save));
 
                   if (fsize == r.size) {
                     // So far so good
-                    ok = 1;     // plus rien à faire
+                    ok = 1; // nothing left to do
                   } else {
                     hts_log_print(opt, LOG_WARNING,
                                   "warning: renamed file size on disk (" LLintP
