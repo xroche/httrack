@@ -1,0 +1,16 @@
+#!/bin/bash
+#
+# Pins hts_srcset_skip, the walk from one srcset candidate to the next: an
+# unquoted value ends at whitespace or a stray quote, never at the tag's end.
+
+set -euo pipefail
+
+out=$(httrack -#test=srcset) || {
+    echo "httrack -#test=srcset exited non-zero: $out" >&2
+    exit 1
+}
+
+test "$out" = "srcset self-test OK" || {
+    echo "expected 'srcset self-test OK', got: $out" >&2
+    exit 1
+}

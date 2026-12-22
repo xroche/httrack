@@ -3314,6 +3314,30 @@ static const char *link_scheme_origin(const htsmoduleStructExtended *stre,
   return page_adr;
 }
 
+const char *hts_srcset_skip(const hts_span rest, const char quote,
+                            const hts_boolean unquoted, const char **next) {
+  const char *const endp = rest.p + rest.len;
+  const char *q = rest.p;
+  const char *desc_end;
+
+  *next = NULL;
+  /* the descriptor ends where the URL cut would, so a stray quote in an
+     unquoted value never rescans the rest of the tag */
+  while (q < endp && *q != '\0' && *q != ',' && *q != quote && *q != '<' &&
+         *q != '>' && (unsigned char) *q >= 32 && !(unquoted && is_space(*q)))
+    q++;
+  desc_end = q;
+  if (q < endp && *q == ',') {
+    q++;
+    while (q < endp && (*q == ',' || (!unquoted && is_realspace(*q))))
+      q++; // empty candidates, and whitespace in a quoted value
+    if (q < endp && *q != '\0' && *q != ',' && *q != quote && *q != '<' &&
+        *q != '>' && (unsigned char) *q >= 32 && !is_realspace(*q))
+      *next = q;
+  }
+  return desc_end;
+}
+
 /* Cut, resolve, rewrite and record the link at ps->html, given the scan
    state OK. Moves ps->html through SAUT, writes ps->sink, ps->lastsaved
    and ps->page, and updates *LINK_FETCH, *ADD_CLASS_DOTS_TO_PATCH and
@@ -3331,6 +3355,9 @@ capture_link(parse_state *const ps, const parse_link *const lk,
              const char *const tag_attr_start, const char *const sf_tag,
              const int sf_tagless_body, hts_fetch_meta *const link_fetch,
              int *const add_class_dots_to_patch, const char **const p_flush) {
+  /* whitespace ends a value without quotes, and its srcset list with it */
+  const hts_boolean unquoted =
+      (!noquote || ps->script.inscriptgen) && quote == '\0';
   const char *eadr = NULL; /* end of the URL */
   hts_boolean not_url = HTS_FALSE;
   hts_boolean gen_cut = HTS_FALSE; /* stopped at a write string's end */
@@ -3338,11 +3365,11 @@ capture_link(parse_state *const ps, const parse_link *const lk,
   hts_boolean too_long = HTS_FALSE;
   const char *origin = NULL; /* the address a link resolves against */
 
-  /* srcset: skip leading whitespace/commas before each candidate;
-     the skipped bytes flush verbatim below */
+  /* srcset: skip leading commas, and whitespace in a quoted value, before
+     each candidate; the skipped bytes flush verbatim below */
   if (lk->srcset_p) {
     while (ps->html < r->adr + r->size &&
-           (is_realspace(*ps->html) || *ps->html == ','))
+           (*ps->html == ',' || (!unquoted && is_realspace(*ps->html))))
       hts_automate_increment(saut, 1);
   }
   eadr = ps->html;
@@ -3382,11 +3409,9 @@ capture_link(parse_state *const ps, const parse_link *const lk,
                (!quoteinscript || *(eadr - 1) == '\\')) // end quote
               ||
               (noquote && (*eadr == '\"' || *eadr == '\'')) // end at any quote
-              || ((!noquote || ps->script.inscriptgen) && quote == '\0' &&
-                  is_realspace(*eadr)) // unquoted href
-              || lk->srcset_p          // whitespace ends a srcset candidate URL
-              ) // si pas d'attente de quote spéciale ou si quote
-                // atteinte
+              || (unquoted && is_realspace(*eadr))          // unquoted href
+              || lk->srcset_p // whitespace ends a srcset candidate URL
+              )               // no closing quote to wait for, or it is here
             ok = 0;
         } else if (lk->ending_p && (*eadr == lk->ending_p))
           ok = 0;
@@ -3867,25 +3892,14 @@ capture_link(parse_state *const ps, const parse_link *const lk,
   /* srcset candidate loop: skip the descriptor and comma, then
      have the caller re-enter the capture for the next URL. */
   if (lk->srcset_p && ok == 0) {
-    const char *const endp = r->adr + r->size;
-    const char *q = ps->html;
-    /* whitespace ends an unquoted value, so its descriptor too */
-    const hts_boolean unquoted = !noquote && quote == '\0';
+    const char *next = NULL;
 
-    while (q < endp && *q != '\0' && *q != ',' && *q != quote && *q != '<' &&
-           *q != '>' && (unsigned char) *q >= 32 &&
-           !(unquoted && is_realspace(*q)))
-      q++; // skip the descriptor
-    if (q < endp && *q == ',') {
-      q++;
-      while (q < endp && (is_realspace(*q) || *q == ','))
-        q++; // skip whitespace and empty candidates
-      if (q < endp && *q != '\0' && *q != ',' && *q != quote && *q != '<' &&
-          *q != '>' && (unsigned char) *q >= 32) {
-        hts_automate_increment(
-            saut, (int) (q - ps->html)); // keep the automate in sync
-        return CAPTURE_LINK_NEXT;
-      }
+    hts_srcset_skip(hts_span_between(ps->html, r->adr + r->size), quote,
+                    unquoted, &next);
+    if (next != NULL) {
+      hts_automate_increment(
+          saut, (int) (next - ps->html)); // keep the automate in sync
+      return CAPTURE_LINK_NEXT;
     }
   }
   return CAPTURE_LINK_DONE;
