@@ -1630,6 +1630,7 @@ hts_ftp_line_status get_ftp_line(lien_back *back, T_SOC soc, hts_buf line,
     }
   } while(!ok);
   data[i] = '\0';
+  escape_remove_control(data); // this text reaches the log and the terminal
 
   if (_DEBUG_HEAD) {
     if (ioinfo) {

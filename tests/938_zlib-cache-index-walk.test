@@ -24,6 +24,10 @@ out=$(tail -n1 "$dir/out")
 test "$out" = "cache-walk: OK" ||
     fail_dump "expected 'cache-walk: OK', got: $out" "$dir/out" "$dir/err"
 
+# An entry past 2GB and 4GB is read at its full offset, and only as itself.
+mkdir "$dir/far"
+assert_selftest 'cache-walk-far: OK' cache-walk-far "$dir/far"
+
 # ProxyTrack walks the same zip: every entry reaches the ARC
 proxytrack --convert "$dir/out.arc" "$dir/hts-cache/new.zip" >"$dir/log" 2>&1 ||
     fail_dump "proxytrack died reading the cache" "$dir/log"
