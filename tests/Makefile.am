@@ -253,7 +253,7 @@ $(check_SCRIPTS): Makefile stderrwrap$(EXEEXT)
 	  } >$@ && chmod +x $@
 
 clean-local:
-	-rm -rf $(STDERR_WRAP_DIR)
+	-rm -rf $(STDERR_WRAP_DIR) root-bin
 
 TEST_EXTENSIONS = .test
 # Run tests through bash, so they work on a noexec tree without an exec bit.

@@ -1451,21 +1451,23 @@ wait_bounded() {
     wait "$pid"
 }
 
-# Root must pass --allow-root to crawl, and the Debian package job runs the suite
-# as root, so a wrapper that adds it goes first on PATH. HTTRACK_UNWRAPPED keeps
-# the real binary, for a test that wants the refusal.
+# Root must pass --allow-root to httrack, and the Debian package job runs the
+# suite as root, so a wrapper that adds it goes first on PATH. HTTRACK_UNWRAPPED
+# keeps the real binary, for a test that wants the refusal.
 if test -z "${HTTRACK_UNWRAPPED:-}" && test "$(id -u)" = 0 &&
     ! target_is_windows && HTTRACK_UNWRAPPED=$(command -v httrack); then
     HTTRACK_UNWRAPPED=$(cd "$(dirname "$HTTRACK_UNWRAPPED")" && pwd)/httrack
-    testlib_rootbin=${TMPDIR:-/tmp}/httrack-allow-root.$(printf '%s' "$HTTRACK_UNWRAPPED" | cksum | cut -d' ' -f1)
-    if ! test -r "$testlib_rootbin/httrack"; then
-        mkdir -p "$testlib_rootbin"
-        # renamed into place, since parallel tests race to write it
-        printf '#!/bin/sh\nexec "%s" --allow-root "$@"\n' "$HTTRACK_UNWRAPPED" \
-            >"$testlib_rootbin/httrack.$$"
-        chmod 755 "$testlib_rootbin/httrack.$$"
-        mv -f "$testlib_rootbin/httrack.$$" "$testlib_rootbin/httrack"
+    # the build tree under make check, as a per-test TMPDIR comes later
+    testlib_rootbin=${abs_top_builddir:-}/tests/root-bin
+    if test -z "${abs_top_builddir:-}" || ! mkdir -p "$testlib_rootbin"; then
+        testlib_rootbin=$(mktemp -d "${TMPDIR:-/tmp}/httrack-allow-root.XXXXXX")
     fi
+    # renamed into place, since parallel tests race to write it
+    printf '#!/bin/sh\nexec '"'%s'"' --allow-root "$@"\n' \
+        "$(printf '%s' "$HTTRACK_UNWRAPPED" | sed "s/'/'\\\\''/g")" \
+        >"$testlib_rootbin/httrack.$$"
+    chmod 755 "$testlib_rootbin/httrack.$$"
+    mv -f "$testlib_rootbin/httrack.$$" "$testlib_rootbin/httrack"
     PATH=$testlib_rootbin:$PATH
     export HTTRACK_UNWRAPPED PATH
 fi

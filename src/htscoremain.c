@@ -1363,26 +1363,20 @@ static hts_boolean hts_running_as_root(void) {
 #endif
 }
 
-/* Should this run go on under root? Takes --allow-root out of CMD, and sets
-   the error when the run must stop. A self-test needs no flag. */
-static hts_boolean cmdl_root_ok(httrackp *opt, cmdl_argv *cmd) {
-  hts_boolean selftest = HTS_FALSE;
+/* May this run go on? Takes --allow-root out of CMD, and sets the error when
+   root runs without it. */
+static hts_boolean cmdl_root_allowed(httrackp *opt, cmdl_argv *cmd) {
   int i = 1;
 
   while (i < cmd->argc) {
-    const char *const a = cmd->argv[i];
-
-    if (strcmp(a, "--allow-root") == 0) {
+    if (strcmp(cmd->argv[i], "--allow-root") == 0) {
       opt->refuse_root = HTS_FALSE;
       cmdl_del(cmd, i);
-      continue;
+    } else {
+      i = cmdl_next_unit(cmd, i);
     }
-    if (a[0] == '-' && a[1] == '#' && strncmp(a + 2, "test", 4) == 0 &&
-        (a[6] == '\0' || a[6] == '='))
-      selftest = HTS_TRUE;
-    i = cmdl_next_unit(cmd, i);
   }
-  if (opt->refuse_root && !selftest && hts_running_as_root()) {
+  if (opt->refuse_root && hts_running_as_root()) {
     cmdl_panic(opt, "refusing to run as root: run as another user, or pass "
                     "--allow-root to run anyway");
     return HTS_FALSE;
@@ -1903,6 +1897,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     argv = x_cmd->argv;
     argc = x_cmd->argc;
   }
+  /* typed words only, so a project's doit.log or rc file cannot grant it */
+  if (!cmdl_root_allowed(opt, x_cmd))
+    return -1;
+  argc = x_cmd->argc; /* without --allow-root */
 
   // Option O and includerc
   {
@@ -2103,10 +2101,6 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
       }
     }
   }
-  /* before --clean below deletes anything */
-  if (!cmdl_root_ok(opt, x_cmd))
-    return -1;
-  argc = x_cmd->argc;
   // remplacer "macros" comme --spider
   // permet de lancer httrack sans a avoir à se rappeler de syntaxes comme
   // p0C0I0Qc32 ..

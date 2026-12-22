@@ -41,23 +41,39 @@ as_root "$tmpdir/log-clean" --clean -O "$tmpdir/clean" || rc=$?
 assert_eq 255 "$rc" "a root --clean without --allow-root"
 assert_file "$tmpdir/clean/hts-log.txt" "the refused --clean"
 
+# the cache is reconciled on start, which must not happen either
+mkdir -p "$tmpdir/cache/hts-cache"
+echo keep >"$tmpdir/cache/hts-cache/old.zip"
+rc=0
+as_root "$tmpdir/log-cache" "$url" -O "$tmpdir/cache" "${common[@]}" || rc=$?
+assert_eq 255 "$rc" "a root run over a cache"
+assert_file "$tmpdir/cache/hts-cache/old.zip" "the refused run over a cache"
+test ! -e "$tmpdir/cache/hts-cache/new.zip" || fail "the refused run promoted the cache"
+
+# only a typed --allow-root counts, so a project folder cannot grant it
+echo "$url -O $tmpdir/cache ${common[*]} --allow-root" >"$tmpdir/cache/hts-cache/doit.log"
+rc=0
+as_root "$tmpdir/log-doit" -i -O "$tmpdir/cache" || rc=$?
+assert_eq 255 "$rc" "a root resume whose doit.log says --allow-root"
+test ! -e "$tmpdir/cache/hts-log.txt" || fail "a doit.log granted --allow-root"
+
 as_root "$tmpdir/log-allowed" --allow-root "$url" -O "$tmpdir/allowed" \
     "${common[@]}" || fail_dump "--allow-root did not run" "$tmpdir/log-allowed"
 grep -q 'WARNING! You are running this program as root!' "$tmpdir/log-allowed" ||
     fail_dump "--allow-root lost the warning" "$tmpdir/log-allowed"
 assert_file "$tmpdir/allowed/hts-log.txt" "the --allow-root run"
 # the flag covers this run only, so a resume must pass it again
+doit=$tmpdir/allowed/hts-cache/doit.log
+assert_file "$doit" "the --allow-root run"
+grep -q -- "^$url -O $tmpdir/allowed ${common[*]}\$" "$doit" ||
+    fail_dump "doit.log lost a word next to --allow-root" "$doit"
 if grep -q -- 'allow-root' "$tmpdir/allowed/hts-cache/doit.log"; then
     fail_dump "doit.log keeps --allow-root" "$tmpdir/allowed/hts-cache/doit.log"
 fi
 
-# a self-test and the help write nothing, so root needs no flag for them
-as_root "$tmpdir/log-help" --help || fail_dump "--help refused" "$tmpdir/log-help"
-as_root "$tmpdir/log-test" -O /dev/null -#test=filtercap ||
-    fail_dump "a self-test refused" "$tmpdir/log-test"
-
-# and an ordinary user is not affected
-test "$(id -u)" != 0 || exit 0
-"$bin" "$url" -O "$tmpdir/user" "${common[@]}" >"$tmpdir/log-user" 2>&1 ||
-    fail_dump "a non-root run failed" "$tmpdir/log-user"
-assert_file "$tmpdir/user/hts-log.txt" "the non-root run"
+# a self-test too, since --clean and the cache steps run before it
+rc=0
+as_root "$tmpdir/log-test" -O /dev/null -#test=filtercap || rc=$?
+assert_eq 255 "$rc" "a root self-test without --allow-root"
+as_root "$tmpdir/log-test-allowed" --allow-root -O /dev/null -#test=filtercap ||
+    fail_dump "a self-test with --allow-root failed" "$tmpdir/log-test-allowed"
