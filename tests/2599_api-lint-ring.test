@@ -18,6 +18,7 @@ cleanup_push rm -rf "${work}"
 cp -R "${srcdir}/src" "${work}/src"
 # Plain cp: a tar pipe failed with "tar: Write error" on macOS.
 (cd "${srcdir}" && find fuzz libtest tests tools -name '*.c') >"${work}/c.list"
+subshell_ok $?
 while IFS= read -r f; do
     mkdir -p "${work}/${f%/*}"
     cp "${srcdir}/${f}" "${work}/${f}"
