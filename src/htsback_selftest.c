@@ -1824,6 +1824,15 @@ static int st_spoolmem_round(httrackp *opt, const char *dir, LLint max,
                       st_in_memory(in_memory, k));
     ST_CHECK(err, st_in_memory(in_memory, k) ||
                       fexist_utf8(back_spooled_file(spooled)));
+#ifndef _WIN32
+    /* the record holds the URL with its login */
+    if (!st_in_memory(in_memory, k)) {
+      struct stat st;
+
+      ST_CHECK(err, stat(back_spooled_file(spooled), &st) == 0 &&
+                        (st.st_mode & 0777) == 0600);
+    }
+#endif
   }
   for (k = 0; k < 3; k++)
     err += st_spoolmem_wake(opt, sback, dir, k);
@@ -1935,6 +1944,10 @@ static int st_spoolmem(httrackp *opt, int argc, char **argv) {
   }
   snprintf(base, sizeof(base), "%s/", argv[0]);
   StringCopy(opt->path_html_utf8, base);
+#ifndef _WIN32
+  /* so that a spool file that is not owner-only shows */
+  (void) umask(022);
+#endif
   memset(&cache, 0, sizeof(cache));
   /* one entry's cost, under opt->maxcache */
   if ((sback = back_new(opt, 4)) == NULL)
@@ -2591,6 +2604,7 @@ static int __cdecl st_probewait_loop(t_hts_callbackarg *carg, httrackp *opt,
                                      hts_stat_struct *stats) {
   hts_boolean *const queued = (hts_boolean *) CALLBACKARG_USERDEF(carg);
 
+  assertf(queued != NULL);
   *queued = opt->live_filters != NULL;
   opt->state._hts_setpause = 0;
   return 1;
@@ -2636,6 +2650,7 @@ static hts_challenge_action __cdecl st_challenge_hook_fn(
     t_hts_callbackarg *carg, httrackp *opt, const hts_challenge *challenge) {
   st_challenge_hook *const h = (st_challenge_hook *) CALLBACKARG_USERDEF(carg);
 
+  assertf(h != NULL);
   (void) challenge;
   h->seen = hts_setpause(opt, -1);
   if (h->set >= 0)

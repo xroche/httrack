@@ -1,0 +1,12 @@
+#!/bin/bash
+#
+# One in-memory read of a page must keep to the --max-rate budget (#2834).
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# 20500 bytes at 1000 per call: 21 calls, the last one short.
+assert_selftest "known: size=20500 calls=21 most=1000
+unknown: size=20500 calls=21 most=1000" xfread-budget

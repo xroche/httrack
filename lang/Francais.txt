@@ -205,7 +205,7 @@ la copie du site est terminée\nCliquez sur OK pour quitter WinHTTrack\nConsulte
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * ERREUR DE COPIE! * *\r\nHTTrack a détecté que la copie courante était vide. Si il s'agissait d'une mise à jour, l'ancienne copie a été restaurée.\r\nRaison: soit la (les) première(s) page(s) n'ont pu être téléchargées, soit un problème de connexion est survenu.\r\n=> Vérifiez que le site existe toujours, et/ou vérifiez les réglages du proxy! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+La copie du site a été arrêtée avant la fin.\nLes fichiers déjà téléchargés sont conservés.\nConsultez au besoin les fichiers journaux.\n\nMerci d'utiliser WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
 \nConseil: sélectionnez la commande 'Voir le fichier journal' pour visionner les messages d'erreur et d'avertissement
 Do you really want to quit WinHTTrack Website Copier?
@@ -533,7 +533,7 @@ Configurer
 Use proxy for ftp transfers
 Utiliser le serveur proxy pour les transferts FTP
 TimeOut(s)
-TimeOut(s)
+Délai d'attente (s)
 Persistent connections (Keep-Alive)
 Connexions persistantes (Keep-Alive)
 Reduce connection time and type lookup time using persistent connections
@@ -649,7 +649,7 @@ Déconnecter à la fin de l'opération
 Disconnect modem on completion
 Déconnecter le modem lorsque l'opération sera finie
 \r\n(Please notify us of any bug or problem)\r\n\r\nDevelopment:\r\nEngine and interfaces: Xavier Roche\r\nCode, documentation and packaging: many contributors\r\n\r\n(C) Xavier Roche and other contributors\r\nMANY THANKS for English translations to:\r\nXavier Roche, Robert Lagadec
-\r\n(signalez-nous tout bug ou problème)\r\n\r\nDéveloppement:\r\nInterface (Windows): Xavier Roche\r\nMoteur: Xavier Roche\r\n\r\n(C) Xavier Roche and other contributors\r\nMERCI pour la relecture à:\r\nRobert Lagadec
+\r\n(signalez-nous tout bug ou problème)\r\n\r\nDéveloppement:\r\nInterface (Windows): Xavier Roche\r\nMoteur: Xavier Roche\r\n\r\n(C) Xavier Roche and other contributors\r\nMERCI pour les suggestions de traduction à:\r\nRobert Lagadec
 About WinHTTrack Website Copier
 A propos de WinHTTrack Website Copier
 Please visit our Web page
@@ -1137,162 +1137,162 @@ La mise à jour n'a rien téléchargé de nouveau, la copie précédente a donc 
 Mirroring operation failed.\nSee log file(s) for the reason.
 La copie du site a échoué.\nConsultez les fichiers journaux pour en connaître la raison.
 Select font size
-Select font size
+Choisir la taille de police
 Minimum transfer rate
 Taux de transfert minimum
 Operation system Identity
-Operation system Identity
+Système d'exploitation
 Operation
-Operation
+Opération
 Activate Debugging Mode (httraqt.log)
 Activer le mode de débogage (httraqt.log)
 Max size of any HTML file
 Taille maximale des fichiers HTML
 Size
-Size
+Taille
 Create Log files
-Create Log files
+Créer les fichiers journaux
 Ok
-Ok
+OK
 Ready
-Ready
+Prêt
 waiting
-waiting
+en attente
 Paused (select [File]/[Pause transfer] to continue)
-Paused (select [File]/[Pause transfer] to continue)
+En pause (sélectionnez [Fichier]/[Suspendre les téléchargements] pour continuer)
 Site mirroring in progress [%s, %s]
 Copie du site en cours (%s, %s)
 Error deleting a hts-cache/new.* file, please do it manually
 Erreur lors de l'effacement d'un fichier hts-cache/new.*, veuillez l'effacer manuellement
 Stop
-Stop
+Arrêter
 No
 Non
 Progress
-Progress
+Progression
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
-Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+Exemple:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
 URL list (*.txt)
 Liste d'URLs (*.txt)
 Wrong URL(s)!
-Wrong URL(s)!
+URL(s) incorrecte(s)!
 How You can thank a developer:
-How You can thank a developer:
+Comment remercier un développeur :
 Share the link to this program or to this project
-Share the link to this program or to this project
+Partagez le lien vers ce programme ou vers ce projet
 Report to developer about bugs or mistakes in the program
-Report to developer about bugs or mistakes in the program
+Signalez au développeur les bugs ou les erreurs du programme
 Donate
-Donate
+Faites un don
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
-\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(signalez-nous tout bug ou problème)\n\nDéveloppement:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5): Eduard Kalinowski\nMoteur: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche et autres contributeurs\nMERCI pour les suggestions de traduction à:\nRobert Lagadec (rlagadec@yahoo.fr)
 Get from the clipboard
-Get from the clipboard
+Coller du presse-papiers
 Documents
 Documents
 Archives
 Archives
 Multimedia
-Multimedia
+Multimédia
 Open new GUI
-Open new GUI
+Ouvrir une nouvelle fenêtre
 Browse exists projects
-Browse exists projects
+Parcourir les projets existants
 Step by step...
-Step by step...
+Pas à pas...
 To the project page...
-To the project page...
+Vers la page du projet...
 About HTTraQt Website Copier...
-About HTTraQt Website Copier...
+A propos de HTTraQt Website Copier...
 About Qt
-About Qt
+A propos de Qt
 Question
 Question
 Open File
-Open File
+Ouvrir un fichier
 No URL!
-No URL!
+Aucune URL!
 The URL list is not complete!
-The URL list is not complete!
+La liste des URLs est incomplète!
 remove
-remove
+Supprimer
 are you sure?
-are you sure?
+Êtes-vous sûr?
 Any subdirectory not empty!
-Any subdirectory not empty!
+Un sous-dossier n'est pas vide!
 Save File
-Save File
+Enregistrer le fichier
 &Language
-&Language
+&Langue
 Stop?
-Stop?
+Arrêter?
 No directory
-No directory
+Aucun dossier
 Creating error
-Creating error
+Erreur de création
 Can not create directory!
-Can not create directory!
+Impossible de créer le dossier!
 No project
-No project
+Aucun projet
 Waiting for specific hour to start
-Waiting for specific hour to start
+Attente de l'heure programmée pour démarrer
 Mirror waiting [%d seconds]
-Mirror waiting [%d seconds]
+Copie du site en attente (%d secondes)
 Error
-Error
+Erreur
 Build top Index
-Build top Index
+Constituer un Index général
 Open
-Open
+Ouvrir
 Make or correct translation
-Make or correct translation
+Créez ou corrigez une traduction
 Browser name
-Browser name
+Nom du navigateur
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+Regrouper l'archive WARC, son index CDXJ et les pages du miroir dans un seul fichier WACZ ; implique l'archive WARC et l'index CDXJ.
 Check HTTPS certificates
-Check HTTPS certificates
+Vérifier les certificats HTTPS
 Refuse a server whose certificate the system does not trust or that names another host.
-Refuse a server whose certificate the system does not trust or that names another host.
+Refuser un serveur dont le certificat n'est pas reconnu par le système ou désigne un autre hôte.
 Do not ask servers for compressed pages
-Do not ask servers for compressed pages
+Ne pas demander de pages compressées aux serveurs
 Internet protocol:
-Internet protocol:
+Protocole Internet :
 IPv4 and IPv6\nIPv4 only\nIPv6 only
-IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 et IPv6\nIPv4 uniquement\nIPv6 uniquement
 Multipath TCP:
-Multipath TCP:
+Multipath TCP :
 System default\nUse it where the system offers it\nDo not use it
-System default\nUse it where the system offers it\nDo not use it
+Réglage du système\nL'utiliser quand le système le propose\nNe pas l'utiliser
 Local address to send requests from:
-Local address to send requests from:
+Adresse locale d'envoi des requêtes :
 Send the other headers of the chosen browser
-Send the other headers of the chosen browser
+Envoyer les autres en-têtes du navigateur choisi
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+Envoyer aussi les valeurs Accept, l'ordre des en-têtes et les en-têtes Sec-Fetch du navigateur, ainsi que ses indications client (client hints) en HTTPS.
 E-mail address for the From header:
-E-mail address for the From header:
+Adresse e-mail pour l'en-tête From :
 Convert links to UTF-8
-Convert links to UTF-8
+Convertir les liens en UTF-8
 The cookies file could not be copied into the project, so the cookies you chose were not used.
-The cookies file could not be copied into the project, so the cookies you chose were not used.
+Le fichier de cookies n'a pas pu être copié dans le projet, les cookies choisis n'ont donc pas été utilisés.
 Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
-Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+Ouvre une fenêtre de navigateur sur l'adresse sous le curseur. Connectez-vous, puis fermez-la : HTTrack utilisera votre connexion pour ce projet.
 Put the address of the login page in the box, with the cursor on its line.
-Put the address of the login page in the box, with the cursor on its line.
+Entrez l'adresse de la page de connexion dans la zone de saisie, avec le curseur sur sa ligne.
 Certificate error, the page was not loaded:
-Certificate error, the page was not loaded:
+Erreur de certificat, la page n'a pas été chargée :
 The browser stopped working. Click Done to keep what it had.
-The browser stopped working. Click Done to keep what it had.
+Le navigateur a cessé de fonctionner. Cliquez sur Terminé pour conserver ce qu'il avait récupéré.
 The login was not kept:
-The login was not kept:
+Les informations de connexion n'ont pas été conservées :
 The login could not be saved in the project, so the mirror runs without it:
-The login could not be saved in the project, so the mirror runs without it:
+Les informations de connexion n'ont pas pu être enregistrées dans le projet, la copie du site se fait donc sans elles :
 Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
-Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+Choisissez le protocole du proxy. Utilisez le tunnel CONNECT pour les proxys qui n'acceptent que CONNECT, comme le HTTPTunnelPort de Tor. Les proxys SOCKS5 écoutent généralement sur le port 1080.
 No errors or warnings.
-No errors or warnings.
+Aucune erreur ni avertissement.
 Finish
-Finish
+Terminer
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
-The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+La copie du site est suspendue car le site demande une nouvelle connexion. Se connecter maintenant dans une fenêtre de navigateur? Si vous répondez non, la copie continue sans connexion.

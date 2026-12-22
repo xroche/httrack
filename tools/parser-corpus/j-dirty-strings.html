@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html><head><title>j-dirty-strings</title></head>
+<body>
+<script>
+// protocol names, not links
+var u = url.replace(/^http:/, "https:");
+var port = (proto == "http:") ? 80 : 443;
+var prefix = "http://";
+// regexes held in strings
+var re1 = new RegExp("/[0-9]+/", "g");
+var re2 = check("/[\\t \\r\\n]+/");
+var re3 = check("/^jdirty|sub/");
+// prose quoting an address
+warn("isDSTShifted is deprecated. See http://example.com/guides/#/warnings/ for more");
+// control: a directory path is still a link
+var dir = "jdirty/sub/";
+</script>
+</body></html>

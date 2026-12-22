@@ -1,0 +1,26 @@
+#!/bin/bash
+#
+# A file:// URL whose path is not ASCII is opened, and so is the page it links.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+require_httrack
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_fileutf8.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+
+site="$tmp/dé"
+mkdir -p "$site"
+echo '<html><body>start-marker <a href="sübpage.html">s</a></body></html>' >"$site/pagé.html"
+echo '<html><body>linked-marker</body></html>' >"$site/sübpage.html"
+
+rc=0
+httrack "file://$site/pagé.html" -O "$tmp/out" -q -%v0 >"$tmp/log" 2>&1 || rc=$?
+assert_eq 0 "$rc" "httrack exit status"
+for m in start-marker linked-marker; do
+    grep -rqs --include="*.html" "$m" "$tmp/out" ||
+        fail "$m page was not mirrored: $(<"$tmp/log")"
+done

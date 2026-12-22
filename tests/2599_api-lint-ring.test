@@ -16,8 +16,14 @@ test -r "${lint}" || fail "missing ${lint}"
 work=$(mktemp -d "${TMPDIR:-/tmp}/apiring.XXXXXX") || fail "no tmpdir"
 cleanup_push rm -rf "${work}"
 cp -R "${srcdir}/src" "${work}/src"
-(cd "${srcdir}" && find fuzz libtest tests tools -name '*.c' | tar -cf - -T -) |
-    tar -xf - -C "${work}"
+# Plain cp: a tar pipe failed with "tar: Write error" on macOS.
+(cd "${srcdir}" && find fuzz libtest tests tools -name '*.c') >"${work}/c.list"
+subshell_ok $?
+while IFS= read -r f; do
+    mkdir -p "${work}/${f%/*}"
+    cp "${srcdir}/${f}" "${work}/${f}"
+done <"${work}/c.list"
+rm -f "${work}/c.list"
 chmod -R u+w "${work}"
 
 # Worker, helper, inner and both tails run off the crawl thread, and the crawl helper does not.
