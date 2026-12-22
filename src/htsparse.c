@@ -183,14 +183,21 @@ static const unsigned char inscript_table[INSCRIPT_NSTATES][257] = {
    that closes it is told from a '}' of its code. */
 typedef TypedArray(size_t) script_substs;
 
-/* The ( { and ternary ? open, as 'k' the ( of if/while/for/with, 'p' another
-   (, 'b' a block, 'o' an object, '?'. "closed" is the last ) or } closed, and
-   "colon" the kind of a { after the last ':' (a label or case gives 'b'). */
+/* "open" holds the ( { and ternary ? still open: 'k' is the ( of
+   if/while/for/with, 'p' another (, 'b' a block, 'o' an object, '?' a ?.
+   "closed" is the last ) or } closed, and "colon" the kind of a { after the
+   last ':' (a label or case gives 'b'). */
 typedef struct {
   TypedArray(char) open;
   char closed;
   char colon;
-  const char *last; /* the last code byte, skipping blanks and comments */
+  const char *last; /* the last code byte, past blanks, comments, a division */
+  const char *before_word; /* the code byte before the word ending at last */
+  const char *scanned; /* the "last" whose markup or entity scan is cached */
+  hts_boolean scanned_operator; /* the cached verdict for "scanned" */
+  hts_boolean line_start;       /* no code byte yet on this line */
+  hts_boolean html_comment;     /* in a <!-- or a line-start --> comment line */
+  hts_boolean division;         /* a division sign follows "last" */
 } script_brackets;
 
 /* The helpers below drive the parser's automaton locals through this view. */
@@ -211,14 +218,14 @@ typedef struct {
    return or in. After ) ] } a name, a number, x++ or x-- it stays a division,
    and so it does in markup a script holds: after the '>' of a tag, and in </.
    The exceptions are the ) of if (...) and the } of a block, given by "closed"
-   (see script_brackets). "last" is the code byte before "slash", past blanks
+   (see script_brackets). b->last is the code byte before "slash", past blanks
    and comments, or NULL. Reads only the bytes from "body" up to "slash". Known
    limit: a division after yield, await or of used as a plain name reads as a
    regex, and so does one after the body of a function or class expression.
    A regex compared with < or > right after markup-like text, as in a</re/,
    n-->/re/ or y<b>/re/, reads as a division. */
 static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
-                                        const char *last, char closed);
+                                        script_brackets *b, char closed);
 
 /* Record in "b" the code byte at "at": push ( { and ?, pop ) } and the ? of
    ?. ?? and of a ternary's ':'. Reads the bytes from "body" up to "at", and the
@@ -226,13 +233,33 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
 static void js_track_bracket(script_brackets *b, const char *at,
                              const char *body);
 
+/* Can byte "c" be part of a JavaScript name? Above 127 it may be Unicode. */
+static hts_boolean js_is_name_byte(const unsigned char c) {
+  return hts_isalnum(c) || c == '_' || c == '$' || c >= 0x80;
+}
+
 /* Feed the current *html byte to the automaton. No-op outside a script body. */
 static void hts_automate_lookup(const script_automate *aut) {
   if (*aut->inscript) {
     const unsigned char c = (unsigned char) **aut->html;
     INSCRIPT from = *aut->pos;
     int next;
+    script_brackets *const b = aut->brackets;
+    const hts_boolean js = *aut->js_literals && !*aut->incss;
 
+    /* <!-- and a --> that starts a line comment out the rest of the line in
+       JavaScript; scan that line as before, with no regex or template */
+    if (js) {
+      if (c == '\n' || c == '\r') {
+        b->html_comment = HTS_FALSE;
+        b->line_start = HTS_TRUE;
+      } else if (from == INSCRIPT_START &&
+                 ((c == '<' && strncmp(*aut->html + 1, "!--", 3) == 0) ||
+                  (c == '-' && b->line_start &&
+                   strncmp(*aut->html + 1, "->", 2) == 0))) {
+        b->html_comment = HTS_TRUE;
+      }
+    }
     /* In a stylesheet only '/' '*' opens a comment, so read the next byte
        afresh (#139, #2712). Not in <style>, which can run over javascript. */
     if (from == INSCRIPT_SLASH && c != '*' && *aut->css_file) {
@@ -244,12 +271,10 @@ static void hts_automate_lookup(const script_automate *aut) {
     }
     assertf(next > INSCRIPT_DEFAULT && next < INSCRIPT_NSTATES);
     /* CSS and a non-JavaScript script have neither regex nor template */
-    if (next == INSCRIPT_SLASH && *aut->js_literals && !*aut->incss &&
-        js_slash_opens_regex(*aut->html, *aut->body, aut->brackets->last,
-                             aut->brackets->closed)) {
+    if (next == INSCRIPT_SLASH && js && !b->html_comment &&
+        js_slash_opens_regex(*aut->html, *aut->body, b, b->closed)) {
       next = INSCRIPT_SLASH_REGEX;
-    } else if (next == INSCRIPT_TEMPLATE &&
-               (*aut->incss || !*aut->js_literals)) {
+    } else if (next == INSCRIPT_TEMPLATE && (!js || b->html_comment)) {
       next = INSCRIPT_START;
     }
     /* track each ${ until the '}' that pairs with it */
@@ -273,15 +298,24 @@ static void hts_automate_lookup(const script_automate *aut) {
         }
       }
     }
+    if (from == INSCRIPT_SLASH && next == INSCRIPT_START && js &&
+        !b->html_comment)
+      b->division = HTS_TRUE;
     if ((from == INSCRIPT_START || from == INSCRIPT_SLASH) &&
-        next != INSCRIPT_TEMPLATE && *aut->js_literals && !*aut->incss) {
-      js_track_bracket(aut->brackets, *aut->html, *aut->body);
+        next != INSCRIPT_TEMPLATE && js && !b->html_comment) {
+      js_track_bracket(b, *aut->html, *aut->body);
     }
     /* remember the last code byte, so that a comment reads as a blank */
-    if (*aut->js_literals && !*aut->incss) {
-      if (next == INSCRIPT_START && !is_realspace(c) &&
-          from != INSCRIPT_COMMENT2)
-        aut->brackets->last = *aut->html;
+    if (js && !b->html_comment && next == INSCRIPT_START && !is_realspace(c) &&
+        from != INSCRIPT_COMMENT2) {
+      const char *const prev = b->last;
+
+      if (!(js_is_name_byte(c) && prev == *aut->html - 1 &&
+            js_is_name_byte((unsigned char) *prev)))
+        b->before_word = prev;
+      b->last = *aut->html;
+      b->line_start = HTS_FALSE;
+      b->division = HTS_FALSE;
     }
     /* A raw LF, CR or FF ends a CSS string, and '\' CR LF escapes one
        newline. */
@@ -705,33 +739,13 @@ static hts_boolean js_ends_word(const char *body, size_t i,
          !js_glues_keyword(body + i - n, body);
 }
 
-/* The contract is at the declaration, and indexing keeps reads in the body. */
-static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
-                                        const char *const last,
-                                        const char closed) {
-  /* an expression may follow these keywords */
-  static const char *const keywords[] = {
-      "await", "case", "delete", "do",    "else",   "in",   "instanceof",
-      "new",   "of",   "return", "throw", "typeof", "void", "yield"};
-  size_t i;
-  size_t k;
-  char c;
-
-  if (last == NULL || last < body || last >= slash)
-    return HTS_TRUE;
-  i = (size_t) (last + 1 - body);
-  c = body[i - 1];
-  if (c == ')')
-    return closed == 'k';
-  if (c == '}')
-    return closed == 'b';
-  /* a doubled one is the x++ before a division, or the {{/if}} of a template */
-  if (c == '+' || c == '-' || c == '{')
-    return i < 2 || body[i - 2] != c;
-  /* a '>' that ends a tag such as <a href=x> or a "-->" is no operator */
-  if (c == '>') {
+/* Is the '>' or ';' at body[i - 1] an operator rather than the end of a tag
+   or of an entity? Each call scans back, so the caller caches the verdict. */
+static hts_boolean js_markup_end_is_operator(const char *body, size_t i) {
+  if (body[i - 1] == '>') {
     size_t j = i - 1;
 
+    /* a '>' that ends a tag such as <a href=x> or a "-->" is no operator */
     if (j != 0 && (body[j - 1] == '=' || body[j - 1] == '-'))
       return body[j - 1] == '=';
     /* stopping at the previous '>' keeps the scan linear */
@@ -742,12 +756,46 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
            !(hts_isalpha((unsigned char) body[j]) || body[j] == '/' ||
              body[j] == '!');
   }
+  /* in a handler, the ';' of &quot; is no operator: f(&quot;/a&quot;) */
+  return !js_ends_entity(body, i);
+}
+
+/* The contract is at the declaration, and indexing keeps reads in the body. */
+static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
+                                        script_brackets *const b,
+                                        const char closed) {
+  const char *const last = b->last;
+  /* an expression may follow these keywords */
+  static const char *const keywords[] = {
+      "await", "case", "delete", "do",    "else",   "in",   "instanceof",
+      "new",   "of",   "return", "throw", "typeof", "void", "yield"};
+  size_t i;
+  size_t k;
+  char c;
+
+  if (last == NULL || last < body || last >= slash || b->division)
+    return HTS_TRUE;
+  i = (size_t) (last + 1 - body);
+  c = body[i - 1];
+  if (c == ')')
+    return closed == 'k';
+  if (c == '}')
+    return closed == 'b';
+  /* a doubled one is the x++ before a division, or the {{/if}} of a template */
+  if (c == '+' || c == '-' || c == '{')
+    return i < 2 || body[i - 2] != c;
+  /* a comment run keeps "last", so scan back once per "last", not per '/' */
+  if (c == '>' || c == ';') {
+    if (b->scanned != last) {
+      b->scanned = last;
+      b->scanned_operator = js_markup_end_is_operator(body, i);
+    }
+    if (c == '>' || !b->scanned_operator)
+      return b->scanned_operator;
+  }
   /* a '<' right before the '/' opens an end tag such as </a> */
   if (c == '<')
     return body + i != slash;
-  /* in a handler, the ';' of &quot; is no operator: f(&quot;/a&quot;) */
-  if (c == ';' && js_ends_entity(body, i))
-    return HTS_FALSE;
   if (c != '\0' && strchr("(,=:[!&|?;*%^~", c) != NULL)
     return HTS_TRUE;
   for (k = 0; k < sizeof(keywords) / sizeof(keywords[0]); k++) {
@@ -805,14 +853,10 @@ static void js_track_bracket(script_brackets *const b, const char *const at,
         kind = 'k';
     }
     /* for await (...) */
-    if (js_ends_word(body, i, "await")) {
-      size_t j = i - 5;
-
-      while (j != 0 && is_realspace(body[j - 1]))
-        j--;
-      if (js_ends_word(body, j, "for"))
-        kind = 'k';
-    }
+    if (js_ends_word(body, i, "await") && b->before_word != NULL &&
+        b->before_word >= body && b->before_word < b->last &&
+        js_ends_word(body, (size_t) (b->before_word + 1 - body), "for"))
+      kind = 'k';
   } else if (i != 0 && body[i - 1] == ':') {
     kind = b->colon;
   } else if (i >= 2 && body[i - 1] == '{' && body[i - 2] == '$') {
@@ -823,7 +867,7 @@ static void js_track_bracket(script_brackets *const b, const char *const at,
     kind = 'b';
   } else {
     /* where an expression may start, a { opens an object literal */
-    kind = js_slash_opens_regex(at, body, b->last, '\0') ? 'o' : 'b';
+    kind = js_slash_opens_regex(at, body, b, '\0') ? 'o' : 'b';
     for (k = 0; k < sizeof(block_keywords) / sizeof(block_keywords[0]); k++) {
       if (js_ends_word(body, i, block_keywords[k]))
         kind = 'b';
@@ -1478,7 +1522,8 @@ const char *hts_script_states_selftest(const char *const s,
   const int incss_int = incss ? 1 : 0;
   INSCRIPT pos = INSCRIPT_START;
   script_substs substs = EMPTY_TYPED_ARRAY;
-  script_brackets brackets = {EMPTY_TYPED_ARRAY, '\0', 'o'};
+  script_brackets brackets = {
+      .open = EMPTY_TYPED_ARRAY, .colon = 'o', .line_start = HTS_TRUE};
   const char *html = s;
   const char *const body = s;
   const script_automate aut = {&inscript,    &css_file, &incss_int,
@@ -2144,6 +2189,14 @@ static void script_state_reset(parse_state *const ps, const char *body) {
   ps->script.inscript_state_pos = INSCRIPT_START;
   TypedArraySize(ps->script.substs) = 0;
   TypedArraySize(ps->script.brackets.open) = 0;
+  ps->script.brackets.closed = '\0';
+  ps->script.brackets.colon = 'o';
+  ps->script.brackets.last = NULL;
+  ps->script.brackets.before_word = NULL;
+  ps->script.brackets.scanned = NULL;
+  ps->script.brackets.line_start = HTS_TRUE;
+  ps->script.brackets.html_comment = HTS_FALSE;
+  ps->script.brackets.division = HTS_FALSE;
   ps->script.body = body;
   ps->script.js_literals = HTS_TRUE;
 }

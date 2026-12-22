@@ -1262,6 +1262,29 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       {SCRIPT_JS, "if(a?.5:{}/a\")", "cccccccccc/cqq"},
       {SCRIPT_JS, "a > /x\"/;x=\"y\"", "ccccrrrccccqqc"},
       {SCRIPT_JS, "a>/x\"/;x=\"y\"", "ccrrrccccqqc"},
+      /* <!-- and a line-start --> comment out their line */
+      {SCRIPT_JS, "<!-- x\n/\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_JS, "x=1;\n--> x\n/\"/;x=\"y\"", "cccccccccccrrccccqqc"},
+      {SCRIPT_JS, "for /*c*/ await (v of y) /\"/;x=\"y\"",
+       "cccc/mmmcccccccccccccccccrrccccqqc"},
+      /* a --> after code on its line is a decrement and a comparison */
+      {SCRIPT_JS, "a-->b;x=/\"/;y=\"z\"", "ccccccccrrccccqqc"},
+      /* a <!-- line is read as before: no template, no bracket */
+      {SCRIPT_JS, "<!-- a`b\nx=\"y\"", "cccccccccccqqc"},
+      {SCRIPT_JS, "if (a)\n<!-- )\n/\"/;x=\"y\"", "ccccccccccccccrrccccqqc"},
+      {SCRIPT_JS, "f(a)\n<!-- a / b\n/x/", "cccccccccccc/ccc/c/"},
+      /* after a division an operand starts: an object or a regex */
+      {SCRIPT_JS, "v = n / {valueOf: f} / 2; z = \"k\"",
+       "cccccc/cccccccccccccc/ccccccccqqc"},
+      {SCRIPT_JS, "a / /\"/;x=\"y\"", "cc/crrccccqqc"},
+      /* a comment before a bracket, and await alone */
+      {SCRIPT_JS, "if/*c*/(a)/\"/;x=\"y\"", "cc/mmmccccrrccccqqc"},
+      {SCRIPT_JS, "x;/*c*/{}/\"/;x=\"y\"", "ccrmmmcccrrccccqqc"},
+      {SCRIPT_JS, "v = await (p) / 2; w = \"x\"", "cccccccccccccc/ccccccccqqc"},
+      /* the tag scan stops at a newline */
+      {SCRIPT_JS, "x = a<b\ny = c>/\"/;z=\"w\"", "ccccccccccccccrrccccqqc"},
+      /* each '>' is judged on its own: a tag end, then an operator */
+      {SCRIPT_JS, "<b> / \"x\";a > /x\"/;x=\"y\"", "...c/cqqccccccrrrccccqqc"},
       {SCRIPT_JS, "a < /x\"/;x=\"y\"", "ccccrrrccccqqc"},
       {SCRIPT_JS, "<my-el> / \"x\"", ".......c/cqqc"},
       {SCRIPT_JS, "<br/> / \"x\"", ".....c/cqqc"},
@@ -1273,7 +1296,7 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       {SCRIPT_JS, "a?.5:{}/a\";x=\"y\"", "ccccccc/cqqqqccq"},
       {SCRIPT_JS, "for(;;)/a\"/;x=\"y\"", "cccccccrrrccccqqc"},
       {SCRIPT_JS, "with(o)/a\"/;x=\"y\"", "cccccccrrrccccqqc"},
-      {SCRIPT_JS, "do{}/a\"/;x=\"y\"", "ccccrrrccccqqc"},
+      {SCRIPT_JS, "do{a:{}/\"/}while(0);x=\"y\"", "cccccccrrcccccccccccccqqc"},
       {SCRIPT_JS, "if(a/(b))/a\"/;x=\"y\"", "cccc/ccccrrrccccqqc"},
       {SCRIPT_JS, "x.if(a)/a\";x=\"y\"", "ccccccc/cqqqqccq"},
       {SCRIPT_JS, "{{}/a\"/;x=\"y\"", "cccrrrccccqqc"},
