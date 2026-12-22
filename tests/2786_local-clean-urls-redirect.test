@@ -59,8 +59,9 @@ has_text() { # has_text NAME FILE TEXT
 
 no_dead() { # no_dead NAME -- every relative link of a saved page names a file
     # c9b links across a letter-case folder split, which is #2819
-    "$python" "$serve" dead "$(nativepath "$tmpdir/$1/127.0.0.1_$port")" |
-        { command grep -v '^c9b/' || true; } >"$tmpdir/$1.dead"
+    "$python" "$serve" dead "$(nativepath "$tmpdir/$1/127.0.0.1_$port")" \
+        >"$tmpdir/$1.links"
+    command grep -v '^c9b/' "$tmpdir/$1.links" >"$tmpdir/$1.dead" || true
     test ! -s "$tmpdir/$1.dead" || fail_dump "$1: dead links" "$tmpdir/$1.dead"
 }
 
