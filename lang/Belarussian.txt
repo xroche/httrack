@@ -61,13 +61,13 @@ Add
 Scan Rules
 Фільтры
 Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
-Use wildcards to exclude or include URLs or links.\nYou can put several scan strings on the same line.\nUse spaces as separators.\n\nExample: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
+Выкарыстоўваючы маскі, вы можаце выключыць/уключыць адразу некалькі адрасаў.\nУ адным радку можна задаць некалькі фільтраў.\nУ якасці раздзяляльніка выкарыстоўвайце прабелы.\n\nПрыклад: +*.zip -www.*.com -www.*.edu/cgi-bin/*.cgi
 Exclude links
 Выключыць спасылкі
 Include link(s)
 Уключыць спасылку(і)
 Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
-Tip: To have ALL GIF files included, use something like +www.someweb.com/*.gif. \n(+*.gif / -*.gif will include/exclude ALL GIFs from ALL sites)
+Парада: Калі вы хочаце спампаваць усе gif-файлы, выкарыстоўвайце, напрыклад, такі фільтр: +www.someweb.com/*.gif.\n(+*.gif/-*.gif дазваляе/забараняе для запампоўкі УСЕ gif-файлы на ЎСІХ сайтах)
 Save prefs
 Захаваць налады
 Matching links will be excluded:
@@ -151,7 +151,7 @@ Warning/Errors log file
 Unable to initialize the OLE system
 Немагчыма ініцыялізаваць OLE сістэму
 WinHTTrack could not find any interrupted download file cache in the specified folder!
-WinHTTrack could not find any interrupted download file cache in the specified folder!
+Ва ўказаным каталогу WinHTTrack не можа знайсці ні воднага кэша перапыненай запампоўкі!
 Could not connect to provider
 Няма сувязі з правайдэрам
 receive
@@ -183,7 +183,7 @@ Finishing pending transfers - Select [Cancel] to stop now!
 scanning
 сканаванне
 Waiting for scheduled time..
-Waiting for scheduled time..
+Чаканне запланаванага часу..
 Transferring data..
 Перадача дадзеных..
 Connecting to provider
@@ -201,9 +201,9 @@ A problem occurred during the mirroring operation\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
-Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
+Люстраванне скончана.\nНацісніце Выхад, каб выйсці з WinHTTrack.\nКаб упэўніцца ў паспяховасці запампоўкі, зазірніце ў лог файл.\n\nДзякуй за карыстанне WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
-* * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
+* * ПАМЫЛКА ЛЮСТЭРКА! * *\r\nБягучае люстэрка пустое. Калі гэта было абнаўленне, папярэдняя версія люстэрка адноўлена.\r\nПрычына: першая старонка(і) або не знойдзена, або былі праблемы са злучэннем.\r\n=> Пераканайцеся, што вэбсайт усё яшчэ існуе, і/або праверце налады проксі-сервера! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
@@ -283,7 +283,7 @@ Save user-default options?
 Reset all default options?
 Пераўсталяваць ўсе параметры па змаўчанні?
 Welcome to WinHTTrack!
-Welcome to WinHTTrack!
+WinHTTrack вітае вас!
 Action:
 Тып працы:
 Max Depth
@@ -309,7 +309,7 @@ Add a URL...
 Web Addresses: (URL)
 Вэб адрасы: (URL)
 Stop WinHTTrack?
-Stop WinHTTrack?
+Перапыніць WinHTTrack?
 No log files in %s!
 Няма лог файлаў у %s!
 Pause Download?
@@ -451,7 +451,7 @@ Log file type (if generated)
 Maximum mirroring depth from root address
 Макс. глыбіня стварэння люстэрка ад пачатковага адрасу
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
-Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
+Максімальная глыбіня запампоўкі для знешніх/забароненых адрасоў (0, г.зн. ніякай, па змаўчанні)
 Create a debugging file
 Стварыць файл пратаколу
 Use non-standard requests to get round some server bugs
@@ -505,7 +505,7 @@ These options should be modified only exceptionally
 Activate Debugging Mode (winhttrack.log)
 Activate Debugging Mode (winhttrack.log)
 Rewrite links: internal / external
-Rewrite links: internal / external
+Перапісваць спасылкі: унутраныя / вонкавыя
 Flow control
 Кантроль патокаў
 Limits
@@ -533,7 +533,7 @@ Configure
 Use proxy for ftp transfers
 Выкарыстоўваць проксі для ftp-запампоўкі
 TimeOut(s)
-TimeOut(s)
+Тайм-аўт
 Persistent connections (Keep-Alive)
 Пастаянныя злучэнні (Keep-Alive)
 Reduce connection time and type lookup time using persistent connections
@@ -575,9 +575,9 @@ Update hack (абмежаванне паўторных запамповак)
 URL hacks (join similar URLs)
 Хак URL (аб'ядналі аналагічныя URLs)
 Force old HTTP/1.0 requests (no 1.1)
-Force old HTTP/1.0 requests (no 1.1)
+Выкарыстоўваць стары пратакол HTTP/1.0 (не 1.1)
 Max connections / seconds
-Max connections / seconds
+Макс. лік злучэнняў / сек.
 Maximum number of links
 Максімальны лік спасылак
 Pause after downloading..
@@ -609,7 +609,7 @@ Proxy
 MIME Types
 MIME (Тыпы файлаў)
 Do you really want to quit WinHTTrack Website Copier?
-Do you really want to quit WinHTTrack Website Copier?
+Вы сапраўды жадаеце завяршыць працу з праграмай?
 Do not connect to a provider (already connected)
 Не злучаецца з правайдэрам (злучэнне ўжо ўстаноўлена)
 Do not use remote access connection
@@ -617,7 +617,7 @@ Do not use remote access connection
 Schedule the mirroring operation
 Запампоўванне па раскладзе
 Quit WinHTTrack Website Copier
-Quit WinHTTrack Website Copier
+Выйсці з WinHTTrack Website Copier
 Back to starting page
 Назад да пачатковай старонцы
 Click to start!
@@ -637,7 +637,7 @@ Save settings only, do not launch download now.
 On hold
 Утрымліваць
 Transfer scheduled for: (hh/mm/ss)
-Transfer scheduled for: (hh/mm/ss)
+Запампоўка запланавана на: (hh/mm/ss)
 Start
 Пачаць!
 Connect to provider (RAS)
@@ -705,7 +705,7 @@ View file transfers
 Hide
 Схаваць
 About WinHTTrack Website Copier
-About WinHTTrack Website Copier
+Аб праграме...
 Check program updates...
 Праверыць наяўнасць абнаўленняў праграмы...
 &Toolbar
@@ -755,7 +755,7 @@ Save &As...
 &Delete...
 &Delete...
 &Browse sites...
-&Browse sites...
+&Прагляд сайтаў...
 User-defined structure
 Заданне структуры
 %n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)
@@ -807,7 +807,7 @@ Project category:
 C:\\My Web Sites
 C:\\My Web Sites
 Type a new project name, \r\nor select existing project to update/resume
-Type a new project name, \r\nor select existing project to update/resume
+Задайце назву новага праекта, \r\nці вылучыце існуючы праект для яго актуалізацыі/працягу
 New project
 Новы праект
 Insert URL
@@ -873,7 +873,7 @@ Add this URL?\r\n
 Warning: main process is still not responding, cannot add URL(s)..
 Увага: праграма не адказвае на запыты, не магчыма дадаць URL'ы...
 Type/MIME associations
-Type/MIME associations
+Адпаведнасць тыпу файлаў (Type/MIME)
 File types:
 Тыпы файлаў:
 MIME identity:
@@ -893,7 +893,7 @@ Freeze Window
 More information:
 Дадатковая інфармацыя:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
-Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
+Сардэчна запрашаем у праграму WinHTTrack Website Copier!\n\nКалі ласка націсніце кнопку ДАЛЕЙ для таго, каб\n\n- пачаць новы праект\n- ці аднавіць частковую запампоўку
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
 Імёны файлаў з пашырэннем:\nІмёны файлаў, якія змяшчаюць:\nГэты файл:\nІмёны тэчак утрымліваюць:\nГэтую тэчку:\nСпасылкі з гэтага дамена:\nСпасылкі з даменаў, якія змяшчаюць:\nСпасылкі з гэтага хаста:\nСпасылкі якія змяшчаюць:\nГэты лінк:\nУсе Лінкі
 Show all\nHide debug\nHide infos\nHide debug and infos
@@ -903,11 +903,11 @@ Site-structure (default)\nHtml in web/,       images/other files in web/images/\
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
 Толькі сканаваць\nЗахаваць html файлы\nЗахаваць  не html файлы\nЗахаваць усе файлы (па змаўчанні)\nЗахаваць спачатку html файлы
 Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
-Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
+Заставацца ў той жа дырэкторыі\nМожна рухацца ўніз (па змаўчанні)\nМожна рухацца ўверх\nМожна рухацца ўверх і ўніз
 Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web
 Заставацца на тым жа адрасе (па змаўчанні)\nЗаставацца на тым жа дамене\nЗаставацца на тым жа дамене верхняга ўзроўню\nІсці куды заўгодна
 Never\nIf unknown (except /)\nIf unknown
-Never\nIf unknown (except /)\nIf unknown
+Ніколі\nКалі невядома (акрамя /)\nКалі невядома
 no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules
 не падпарадкоўвацца правілам robots.txt\nrobots.txt акрамя Майстры\nпадпарадкоўвацца правілам robots.txt
 normal\nextended\ndebug
@@ -915,7 +915,7 @@ normal\nextended\ndebug
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
 Загрузіць сайт(ы)\nЦі хочаце атрымаць сайт(ы) + пытанні\nЦі хочаце атрымаць асобныя файлы\nЦі хочаце атрымаць усе сайты са старонкі (некалькі люстэркаў)\nТэставаць спасылкі са старонкі (тэст закладак)\n* Працягнуць перапыненую загрузку\n* Абнавіць існуючую запампоўку
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
-Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
+Адносны URI / Абсалютны URL (па змаўчанні)\nАбсалютны URL / Абсалютны URL\nАбсалютны URI / Абсалютны URL\nПершапачатковы URL / Першапачатковы URL
 Open Source offline browser
 Open Source афлайн браўзэр
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
@@ -1163,7 +1163,7 @@ Paused (select [File]/[Pause transfer] to continue)
 Site mirroring in progress [%s, %s]
 Ствараецца люстэрка [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
-Error deleting a hts-cache/new.* file, please do it manually
+Памылка выдалення файла hts-cache/new.*, калі ласка, выдаліце яго ўручную
 Stop
 Stop
 No
@@ -1185,7 +1185,7 @@ Report to developer about bugs or mistakes in the program
 Donate
 Ахвяраваць
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
-\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(Паведаміце нам калі ласка пра заўважаныя праблемы і памылкі)\n\nРаспрацоўка:\nІнтэрфейс (Windows): Xavier Roche\nІнтэрфейс (Qt4/Qt5): Eduard Kalinowski\nПавук (spider): Xavier Roche\nПарсер Java-класаў: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for Belarussian translations to:\nMudroŭ Maxim (dretles@mail.ru)
 Get from the clipboard
 Get from the clipboard
 Documents
