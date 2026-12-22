@@ -1187,9 +1187,10 @@ static int control_open(const char *path, hts_boolean create,
   if (fd == -1)
     fd = open(path, (create ? O_RDWR : O_RDONLY) | flags);
   if (fd == -1) {
-    /* O_NOFOLLOW refuses a link with ELOOP */
-    if (errno == ELOOP)
-      errno = EINVAL;
+    const int err = errno;
+
+    /* the errno for a link or a FIFO differs by system (Hurd, BSDs) */
+    errno = lstat(path, &st) == 0 && !S_ISREG(st.st_mode) ? EINVAL : err;
     return -1;
   }
   if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
@@ -1513,7 +1514,7 @@ static void roots_add_link(void *arg, const char *path,
    at counts as one. */
 static hts_boolean control_under(const char *folder,
                                  const control_roots *roots) {
-  char real[PATH_MAX];
+  char real[HTS_PATH_MAX];
 
   if (roots->failed ||
       !hts_path_resolve_planned(folder[0] != '\0' ? folder : ".", real))
@@ -1539,7 +1540,7 @@ static hts_boolean control_under(const char *folder,
 
 /* Are a and b the same file, or will they be once created? */
 static hts_boolean control_same_file(const char *a, const char *b) {
-  char ra[PATH_MAX], rb[PATH_MAX];
+  char ra[HTS_PATH_MAX], rb[HTS_PATH_MAX];
   struct stat sa, sb;
   const hts_boolean a_exists = stat(a, &sa) == 0;
   const hts_boolean b_exists = stat(b, &sb) == 0;

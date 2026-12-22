@@ -2591,6 +2591,7 @@ static int __cdecl st_probewait_loop(t_hts_callbackarg *carg, httrackp *opt,
                                      hts_stat_struct *stats) {
   hts_boolean *const queued = (hts_boolean *) CALLBACKARG_USERDEF(carg);
 
+  assertf(queued != NULL);
   *queued = opt->live_filters != NULL;
   opt->state._hts_setpause = 0;
   return 1;
@@ -2636,6 +2637,7 @@ static hts_challenge_action __cdecl st_challenge_hook_fn(
     t_hts_callbackarg *carg, httrackp *opt, const hts_challenge *challenge) {
   st_challenge_hook *const h = (st_challenge_hook *) CALLBACKARG_USERDEF(carg);
 
+  assertf(h != NULL);
   (void) challenge;
   h->seen = hts_setpause(opt, -1);
   if (h->set >= 0)
