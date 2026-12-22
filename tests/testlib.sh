@@ -1422,15 +1422,15 @@ run_with_timeout() {
     local pid=$!
     test -n "$had_m" || test -n "$is_msys" || set +m
     # Read while the job is certainly alive: by kill time /proc/<pid>/winpid is gone.
-    local winpid=''
-    ! target_is_windows || winpid=$(win_pid "$pid")
+    win_capture "$pid"
+    local winpid=$WIN_PID winimage=$WIN_IMAGE
     local start=$SECONDS
     while kill -0 "$pid" 2>/dev/null; do
         if test "$((SECONDS - start))" -gt "$secs"; then
             # Seconds from launch to the kill decision, so a test can time it apart from the reap.
             WATCHDOG_FIRED_AT=$((SECONDS - start))
             dump_overrun "$pid" "$secs" "$*"
-            kill_tree "$pid" "$winpid"
+            kill_tree "$pid" "$winpid" "$winimage"
             reap_bounded "$pid" || true
             return 124
         fi

@@ -479,6 +479,23 @@ got=$(env -u IS_WINDOWS bash "$tmpdir/win.sh")
 test "$got" = "$want" || fail "target_is_windows on this host is [$got], want [$want]"
 ok "target_is_windows agrees with the host's own uname -s ($want)"
 
+# The watchdog's kill must carry the image too, or a reused PID gets killed.
+(
+    # shellcheck disable=SC2317 # called from run_with_timeout
+    win_capture() { WIN_PID=4242 WIN_IMAGE=probe.exe; }
+    # shellcheck disable=SC2317
+    kill_tree() { printf '%s\n' "$*" >"$tmpdir/killed"; }
+    # shellcheck disable=SC2317
+    dump_overrun() { :; }
+    rc=0
+    run_with_timeout 1 sleep 5 || rc=$?
+    assert_eq 124 "$rc" "run_with_timeout on a wedge"
+    read -r _ got <"$tmpdir/killed"
+    assert_eq "4242 probe.exe" "$got" "what the watchdog handed kill_tree"
+)
+subshell_ok $?
+ok "run_with_timeout hands kill_tree the image it captured"
+
 # skip_on_emulated deletes tests when it fires, and a skip is green, so an
 # inverted guard would empty every leg with nothing going red.
 holds 'unset EMULATED_ARCH; skip_on_emulated why; printf ok'
