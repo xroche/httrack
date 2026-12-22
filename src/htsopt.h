@@ -924,6 +924,8 @@ struct lien_url {
                    free restart, so copy it wherever retry is copied (#1052) */
   hts_fetch_meta fetch; /**< how a browser fetches it; copy it wherever retry
                              is copied. Tail: ABI */
+  int alias_hops; /**< same-file alias redirects this link's chain has taken;
+                       copy it wherever retry is copied. Tail: ABI */
 };
 
 /** A file being fetched in the background. */

@@ -11,6 +11,7 @@ directory). Each line is "<path> <mode>...", path "*" matching everything:
   stall     send a prefix, then hold the data connection open and go quiet
   trickle   send the body in small chunks, slowly enough to stay in flight
   norest    answer REST with 500, so the client re-fetches from scratch
+  restzero  accept REST, then send the file from its first byte
   nomdtm    answer MDTM with 500, like a server predating RFC 3659
   hold      never answer RETR, leaving the client's data connection idle
   sizecut   answer SIZE with half a line, then drop the control connection
@@ -19,6 +20,7 @@ directory). Each line is "<path> <mode>...", path "*" matching everything:
   sizemulti answer SIZE with a multiline reply holding a line of another code
   sizedrip  answer SIZE with a multiline reply that drips one byte at a time
   sizezero  answer SIZE with 0, as for a file that grew since it was listed
+  size=N    answer SIZE with N, whatever the file holds
   banner    greet and log in with multiline 220 and 230 replies holding text
             lines that start with another reply code, which are not the end
   long150   answer RETR with a 150 line far over the client's 1023-byte bound,
@@ -163,7 +165,7 @@ class Session(threading.Thread):
             )
         else:
             reply(self.conn, "150 opening binary mode")
-        self.send_body(body[self.rest :], modes)
+        self.send_body(body if "restzero" in modes else body[self.rest :], modes)
         self.rest = 0
 
     def do_list(self, arg):
@@ -225,6 +227,10 @@ class Session(threading.Thread):
                 time.sleep(LATE_SECONDS)
             if "sizezero" in modes:
                 reply(conn, "213 0")
+                return True
+            forced = [m[5:] for m in modes if m.startswith("size=")]
+            if forced:
+                reply(conn, "213 %s" % forced[0])
                 return True
             if path and os.path.isfile(path):
                 reply(conn, "213 %d" % os.path.getsize(path))

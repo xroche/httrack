@@ -77,6 +77,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsarrays.h"
 #include "htsarena.h"
 #include "htscmdline.h"
+#include "htslines.h"
 
 /* Schedule more links from the heap into free slots. */
 static void back_fill(struct_back *sback, httrackp *opt, cache_back *cache,
@@ -864,14 +865,7 @@ static const char *bundle_jar_file(httrackp *opt, char buff[CATBUFF_SIZE]) {
 static const char *seed_scheme(const char *url) {
   if (strncmp(url, "//", 2) == 0)
     return "http:";
-  for (;;) {
-    if (*url == ' ')
-      url++;
-    else if (strncmp(url, "%20", 3) == 0) /* argv spaces arrive escaped */
-      url += 3;
-    else
-      break;
-  }
+  url = hts_typed_url_start(url);
   return !link_has_authority(url) || strncmp(url, "//", 2) == 0 ? "http://"
                                                                 : "";
 }
@@ -1279,8 +1273,8 @@ static int mirror_skip_ready(httrackp *opt, int ptr) {
 }
 
 /* Retype a body whose MIME type lies, such as text/html served with a
-   Content-Disposition naming foo.jpg. HTS_TRUE for a bogus SVG, which is
-   binary. */
+   Content-Disposition naming foo.jpg. HTS_TRUE once retyped, so the URL
+   cannot bring the old type back. */
 static hts_boolean fix_bogus_mime(httrackp *opt, int ptr, htsblk *r) {
   if (r->statuscode == HTTP_OK) { // OK, or a 304 in the background
     if (r->adr) {                 // Written file
@@ -1290,8 +1284,10 @@ static hts_boolean fix_bogus_mime(httrackp *opt, int ptr, htsblk *r) {
         // patch it
         strcpybuff(r->contenttype, "application/octet-stream");
         return HTS_TRUE;
-      } else if ((is_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)))
-                 /* Is HTML or Js, .. */
+      } else if (is_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)) &&
+                 /* a declared script or style sheet keeps its type */
+                 !is_javascript_mime_type(r->contenttype) &&
+                 !hts_streq_ci(r->contenttype, "text/css")
                  /* NO - real media is real media, not HTML */
                  /*|| (may_be_hypertext_mime(r->contenttype, heap_fil(opt, ptr))
                     && (r->adr) ) */
@@ -1301,12 +1297,35 @@ static hts_boolean fix_bogus_mime(httrackp *opt, int ptr, htsblk *r) {
           if (ishtml(opt, heap_sav(opt, ptr)) == 0) { // not HTML
             // patch it!
             strcpybuff(r->contenttype, "application/octet-stream");
+            return HTS_TRUE;
           }
         }
       }
     }
   }
   return HTS_FALSE;
+}
+
+/* Type an untyped script or sheet by its loading element, never its URL.
+   An error answer or a body found binary keeps its type. */
+static void type_untyped_body(httrackp *opt, int ptr, htsblk *r,
+                              hts_boolean is_binary) {
+  if (is_binary || !HTTP_IS_OK(r->statuscode))
+    return;
+  if (!hts_streq_ci(r->contenttype, HTS_UNKNOWN_MIME) &&
+      (!may_unknown(opt, r->contenttype) ||
+       may_be_hypertext_mime__(r->contenttype)))
+    return;
+  switch (heap_at(opt, ptr)->fetch.dest) {
+  case HTS_FETCH_DEST_SCRIPT:
+    strcpybuff(r->contenttype, "text/javascript");
+    break;
+  case HTS_FETCH_DEST_STYLE:
+    strcpybuff(r->contenttype, "text/css");
+    break;
+  default:
+    break;
+  }
 }
 
 /* Normalize the bytes of a hypertext body: convert UTF-16 to UTF-8, retype a
@@ -1884,6 +1903,9 @@ static void mirror_log_summary(httrackp *opt, hts_boolean aborted,
 
   // Log
   fprintf(opt->log, LF "%s", finalInfo);
+  /* Test hook: lets a test bound jar walks by the requests sent */
+  if (getenv("HTTRACK_DEBUG_COOKIE_WALKS") != NULL)
+    fprintf(stderr, "cookie jar walks: %d" LF, hts_cookie_jar_walks());
   /* on disk now: the teardown in httpmirror() holds the only other flush,
      and a ^C or a kill arriving in it would drop this verdict. */
   fflush(opt->log);
@@ -2044,7 +2066,8 @@ static struct_back *mirror_back_setup(httrackp *opt) {
 static FILE *mirror_report_open(httrackp *opt, const char *name,
                                 const char *title) {
   const char *const path = hts_logpath(opt, name);
-  FILE *const fp = FOPEN(path, "wb");
+  /* the tracking report lists URLs with their logins */
+  FILE *const fp = hts_fopen_private(path, "wb");
 
   if (fp != NULL) {
     fprintf(fp, "%s, every minutes" LF LF, title);
@@ -2506,6 +2529,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       if (opt->sitemap_state != NULL &&
           hts_sitemap_pending(opt, heap_adr(opt, ptr), heap_fil(opt, ptr)))
         mirror_sitemap_ingest(opt, ptr, &str_base, numero_passe, &r);
+
+      type_untyped_body(opt, ptr, &r, is_binary);
 
       drop_foreign_asset_depth(opt, ptr, &r, is_binary);
 

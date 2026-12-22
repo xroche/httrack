@@ -752,11 +752,13 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                     else {
                       char catbuff2[CATBUFF_SIZE];
 
-                      if (RENAME
-                          (fconv(catbuff, sizeof(catbuff), previous_save),
-                           fconv(catbuff2, sizeof(catbuff2), target_save)) == 0) {
+                      /* the new name may sit in a folder not made yet */
+                      if (structcheck_utf8(target_save) == 0 &&
+                          RENAME(fconv(catbuff, sizeof(catbuff), previous_save),
+                                 fconv(catbuff2, sizeof(catbuff2),
+                                       target_save)) == 0) {
                         // So far so good
-                        ok = 1; // plus rien à faire
+                        ok = 1;
 
                         hts_log_print(opt, LOG_DEBUG,
                                       "File '%s' has been renamed since last mirror to '%s' ; applying changes",
@@ -991,6 +993,11 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
     r.statuscode = STATUSCODE_INVALID;
     strcpybuff(r.msg, "File Cache Entry Not Found");
   }
+  /* a failed read returns no body, whatever it had loaded */
+  if (r.statuscode == STATUSCODE_INVALID && r.adr != NULL) {
+    freet(r.adr);
+    r.size = 0;
+  }
   if (r.location == location_default) { /* don't export internal buffer */
     r.location = NULL;
   }
@@ -1099,6 +1106,10 @@ const char *cache_repair(httrackp *opt, const char *name,
   if (!slprintfbuff(repairname, sizeof(repairname), "%s%s",
                     StringBuff(opt->path_log), "hts-cache/repair.zip"))
     return "the repair path is too long";
+  /* both list the URLs of new.zip */
+  if (!hts_create_private(repairname) ||
+      !hts_create_private(hts_logpath(opt, "hts-cache/repair.tmp")))
+    return "could not create the repair files";
   if (unzRepair(name, repairname, hts_logpath(opt, "hts-cache/repair.tmp"),
                 entries, bytes) != Z_OK)
     return "could not repair the cache";
@@ -1298,15 +1309,11 @@ void cache_init(cache_back * cache, httrackp * opt) {
 
       {
         /* owner-only before an entry names a URL: zip's "wb" keeps the mode */
-        FILE *const zfp =
-            hts_fopen_private(hts_logpath(opt, "hts-cache/new.zip"), "wb");
-
-        if (zfp != NULL)
-          fclose(zfp);
-        cache->zipOutput = zfp != NULL
-                               ? (void *) hts_zipOpen_utf8(
-                                     hts_logpath(opt, "hts-cache/new.zip"), 0)
-                               : NULL;
+        cache->zipOutput =
+            hts_create_private(hts_logpath(opt, "hts-cache/new.zip"))
+                ? (void *) hts_zipOpen_utf8(
+                      hts_logpath(opt, "hts-cache/new.zip"), 0)
+                : NULL;
 
         if (cache->zipOutput == NULL) {
           cache->cacheLost = HTS_TRUE;
