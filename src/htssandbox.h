@@ -37,6 +37,8 @@ Please visit our Website: http://www.httrack.com
 #include "htsarrays.h"
 #include "htsbuf.h"
 
+#include <limits.h>
+
 /* What a policy grants below one path. WRITE and EXEC include READ, so test
    them with ==. Granting a path twice adds up. */
 typedef enum hts_sandbox_access {
@@ -125,7 +127,14 @@ HTS_CHECK_RESULT hts_boolean hts_write_folders(const httrackp *opt,
                                                void *arg);
 
 #ifndef _WIN32
-/* Resolve path into real[PATH_MAX] as it will be once the crawl creates its
+/* Buffer size for a resolved path. GNU Hurd has no PATH_MAX. */
+#ifdef PATH_MAX
+#define HTS_PATH_MAX PATH_MAX
+#else
+#define HTS_PATH_MAX 4096
+#endif
+
+/* Resolve path into real[HTS_PATH_MAX] as it will be once the crawl creates its
    missing folders: through the links of its longest existing prefix, with "."
    and ".." applied. HTS_FALSE when it cannot. */
 HTS_CHECK_RESULT hts_boolean hts_path_resolve_planned(const char *path,

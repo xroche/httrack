@@ -358,9 +358,13 @@ control_start() { # control_start OUT CTL ARGS...
         "no control_ready line in ${CONTROL_EVENTS}" "$crawlpid"
 }
 
-# Append the command LINE to CTL in one write.
-control_send() { # control_send CTL LINE
-    printf '%s\n' "$2" >>"$1"
+# Append the command LINEs to CTL in one write, so the engine reads them all
+# at once. Bash's printf writes each line on its own, so cat does the write.
+control_send() { # control_send CTL LINE...
+    local ctl=$1 lines
+    shift
+    lines=$(printf '%s\n' "$@")
+    cat >>"$ctl" <<<"$lines"
 }
 
 # Wait for the reply to ID, written as JSON ("p1" or 7), and set CONTROL_REPLY

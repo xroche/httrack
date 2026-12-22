@@ -1,0 +1,36 @@
+#!/bin/bash
+#
+# An --update that switches to -N1 must move a file the server answers 304 for
+# to its new name, in a folder the first crawl never made (#2808).
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_n1_304.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start
+
+out="${tmpdir}/crawl"
+url="http://127.0.0.1:${SRV_PORT}/mime304/index.html"
+common=(-O "$out" --quiet --disable-security-limits --robots=0 --timeout=30 --retries=1 -c1)
+
+local_crawl --log "${tmpdir}/log1" "${common[@]}" "$url" || true
+test -f "${out}/127.0.0.1_${SRV_PORT}/mime304/pic.gif" || fail "first pass did not save pic.gif"
+
+local_crawl --log "${tmpdir}/log2" "${common[@]}" --update -N1 "$url" || true
+log=$(<"${out}/hts-log.txt")
+! grep -q 'Unable to rename file on disk' <<<"$log" || fail "rename failed: $log"
+test -f "${out}/web/images/pic.gif" || fail "pic.gif is missing after the -N1 update"
+test "$(od -An -c -N 6 "${out}/web/images/pic.gif" | tr -d ' ')" = GIF89a ||
+    fail "web/images/pic.gif is not the GIF"
+grep -q 'href="images/pic.gif"' "${out}/web/index.html" ||
+    fail "index.html does not link images/pic.gif"
+test -f "${out}/web/page.html" || fail "page.html is missing after the -N1 update"
+echo "OK"

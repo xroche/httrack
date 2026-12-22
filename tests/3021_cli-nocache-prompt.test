@@ -1,0 +1,35 @@
+#!/bin/bash
+#
+# A folder holding an index.html but no cache makes httrack ask before
+# crawling. The no-cache question must name its folder once (#230).
+
+set -eu
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+ttyrun=$(nativepath "${0%"${0##*/}"}./ttyrun.py")
+
+skip_on_windows "no pty on Windows"
+python=$(find_python) || skip "python3 not found"
+
+bin=$(httrack_path)
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_nocache.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+
+echo '<html><body>hi</body></html>' >"$tmp/page.html"
+mkdir "$tmp/out"
+echo '<html><body>old</body></html>' >"$tmp/out/index.html"
+
+printf '[the no-cache question names its folder once] ..\t'
+cap="$tmp/cap"
+# The question needs a terminal, and one ENTER answers it.
+"$python" "$ttyrun" "$cap" --stdin tty --send enter -- \
+    sh -c "cd '$tmp/out' && exec '$bin' 'file://$tmp/page.html' -n -O ." \
+    >/dev/null 2>&1 || true
+out=$(cat "$cap")
+assert_match 'but no cache' "$out" "no no-cache question"
+n=$(grep -c '^There is an index.html in the directory' <<<"$out" || true)
+test "$n" = 1 || fail "the question named its folder $n times, not once: $out"
+grep -qE '^There is an index.html in the directory .+ but no cache' <<<"$out" ||
+    fail "the question does not name its folder: $out"
+echo OK

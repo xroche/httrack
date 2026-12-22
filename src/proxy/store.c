@@ -39,7 +39,10 @@ Please visit our Website: http://www.httrack.com
 #ifdef _WIN32
 #include <process.h>            /* _beginthread, _endthread */
 #else
+#include <fcntl.h>
 #include <pthread.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #endif
 
 #define HTSSAFE_ABORT_FUNCTION(A,B,C)
@@ -684,11 +687,31 @@ static char *read_zip_entry(unzFile z, size_t size, hts_boolean *short_read) {
   return buf;
 }
 
+/* Make filename exist owner-only, as the archive names each URL with its
+   login; the "wb" opens after it truncate the file and keep that mode.
+   Returns HTS_FALSE when the file cannot be made owner-only. */
+static hts_boolean PT_CreatePrivate(const char *filename) {
+#ifndef _WIN32
+  const int fd = open(filename, O_WRONLY | O_CREAT, 0600);
+  hts_boolean ok;
+
+  if (fd == -1)
+    return HTS_FALSE;
+  ok = fchmod(fd, 0600) == 0;
+  close(fd);
+  return ok;
+#else
+  (void) filename;
+  return HTS_TRUE;
+#endif
+}
+
 int PT_SaveCache(PT_Indexes indexes, const char *filename) {
   int type = PT_GetType(filename);
 
   if (type != PT_CACHE_UNDEFINED) {
-    if (_IndexFuncts[type].PT_SaveCache != NULL) {
+    /* never write logins into a file others can read */
+    if (_IndexFuncts[type].PT_SaveCache != NULL && PT_CreatePrivate(filename)) {
       int ret = _IndexFuncts[type].PT_SaveCache(indexes, filename);
 
       if (ret == 0) {
