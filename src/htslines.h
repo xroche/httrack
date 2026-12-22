@@ -42,16 +42,29 @@ Please visit our Website: http://www.httrack.com
 #include <stddef.h>
 #include <stdio.h>
 
-/* Open UTF-8 path name for writing ("w" or "wb" only), owner-only on Unix,
-   truncating it; NULL on failure. Links are followed, as fopen() does. */
+/* Open UTF-8 path name for writing ("w" or "wb" only); NULL on failure. On
+   Unix the file is owner-only: an existing file is replaced by a new one, so
+   the open fails when it cannot be removed, and a link is refused unless it
+   leads to a device that is not another user's terminal, or to an owner-only
+   pipe. Windows truncates in place, keeping the folder's permissions. */
 FILE *hts_fopen_private(const char *name, const char *mode);
 
-/* Like hts_fopen_private(), but fails if name exists, a link included. */
+/* Like hts_fopen_private(), but on Unix fails if name exists, a link
+   included. */
 FILE *hts_fopen_private_new(const char *name, const char *mode);
 
 /* Create name empty and owner-only, so that a later "wb" open by code that
-   cannot use hts_fopen_private() keeps that mode. Failure is left to it. */
-void hts_create_private(const char *name);
+   cannot use hts_fopen_private() keeps that mode. HTS_FALSE on failure. */
+HTS_CHECK_RESULT hts_boolean hts_create_private(const char *name);
+
+#ifndef _WIN32
+#include <sys/types.h>
+
+/* hts_fopen_private(), or _new() when excl, treating owner as us. Declared
+   for the self-tests. */
+HTS_CHECK_RESULT FILE *hts_fopen_private_as(const char *name, const char *mode,
+                                            hts_boolean excl, uid_t owner);
+#endif
 
 /* Flags for the readers below, which always drop CR. */
 #define HTS_LINE_DROP_TAB 1 /* TAB */

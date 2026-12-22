@@ -235,10 +235,9 @@ hts_boolean hts_extract_meta(const char *path) {
   zipFile zFileOut = NULL;
 
   /* its entries name the URLs of new.zip */
-  if (hts_fpath_join(HTS_BUF(catbuff), path, "hts-cache/meta.zip")) {
-    hts_create_private(catbuff);
+  if (hts_fpath_join(HTS_BUF(catbuff), path, "hts-cache/meta.zip") &&
+      hts_create_private(catbuff))
     zFileOut = hts_zipOpen_utf8(catbuff, 0);
-  }
 
   if (zFile != NULL && zFileOut != NULL) {
     hts_boolean ok = HTS_TRUE;
