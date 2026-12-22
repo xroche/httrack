@@ -181,7 +181,7 @@ Gepauzeerd (Kies [Spiegeling]/[Pauzeer transfer] om verder te gaan)
 Finishing pending transfers - Select [Cancel] to stop now!
 Beëindig lopende transfers - Kies [Cancel] om direkt te stoppen!
 scanning
-scanning
+scannen
 Waiting for scheduled time..
 Wacht op voorgegeven uur om te starten
 Transferring data..
@@ -205,7 +205,7 @@ De spiegeling is uitgevoerd.\nKlik OK om WinHTTrack te beëindigen.\nIndien nodi
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * FOUT MET DE SPIEGELING * *\r\nHTTrack heeft vastgesteld dat de aktuele spiegeling leeg is. Indien het een update was, is de vorige copie terug actueel.\r\nReden: de eerste pagina(s) konden ofwel niet gevonden worden, of er was een probleem met de connectie.\r\n=> Verzeker je ervan, dat de website nog steeds bestaat en/of je proxy settings correct zijn! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+De spiegeling is voor het einde gestopt.\nDe al gedownloade bestanden blijven bewaard.\nZie indien nodig protocolbestand(en).\n\nAlvast bedankt voor het gebruik van WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
 :\r\n\n\nTip: Klik [Toon protocolbestand] voor de fouten en mededelingen\r\n
 Do you really want to quit WinHTTrack Website Copier?
@@ -293,7 +293,7 @@ Maximum externe diepte:
 Filters (refuse/accept links) :
 Filters (links uitsluiten/aanvaarden):
 Paths
-Paths
+Paden
 Save prefs
 Instellingen wegschrijven
 Define..
@@ -461,7 +461,7 @@ Gebruik de oude HTTP/1.0 aanvragen (beperkt de zoekfunctie)
 Attempt to limit retransfers through several tricks (file size test..)
 Probeer, met verschillende trukjes, het aantal 're-transfers' te beperken (test grootte van het bestand...)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
-
+Probeer het aantal links te beperken door vergelijkbare URLs over te slaan (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
 Schrijf externe links zonder login/wachtwoord
 Write internal links without query string
@@ -533,7 +533,7 @@ Instellen
 Use proxy for ftp transfers
 Gebruik de proxy voor ftp transfers
 TimeOut(s)
-TimeOut(s)
+Timeout(s)
 Persistent connections (Keep-Alive)
 Aanhoudende verbindingen (Keep-Alive)
 Reduce connection time and type lookup time using persistent connections
@@ -573,7 +573,7 @@ Tolerante aanvragen (voor servers)
 Update hack (limit re-transfers)
 Update hack (limiteert de re-transfers)
 URL hacks (join similar URLs)
-
+URL-hacks (vergelijkbare URLs samenvoegen)
 Force old HTTP/1.0 requests (no 1.1)
 Gebruik oude HTTP/1.0 verzoeken (geen 1.0)
 Max connections / seconds
@@ -597,7 +597,7 @@ Stroomcontrole
 Limits
 Beperkingen
 Browser ID
-Browser ID
+Browser-ID
 Scan Rules
 Filters
 Spider
@@ -747,7 +747,7 @@ Over WinHTTrack Website Copier...
 New project\tCtrl+N
 Nieuw project\tCtrl+N
 &Open...\tCtrl+O
-&Open...\tCtrl+O
+&Openen...\tCtrl+O
 &Save\tCtrl+S
 Weg&Schrijven\tCtrl+S
 Save &As...
@@ -791,7 +791,7 @@ Kies hier een bestaand project voor update
 Click here to select path
 Klik hier om een pad te kiezen
 Select or create a new category name, to sort your mirrors in categories
-
+Kies of maak een categorienaam om je spiegelingen in categorieën te ordenen
 HTTrack Project Wizard...
 HTTrack project wizard
 New project name:
@@ -803,7 +803,7 @@ Projectnaam:
 Base path:
 Basis pad
 Project category:
-
+Projectcategorie:
 C:\\My Web Sites
 C:\\Mijn Web paginas
 Type a new project name, \r\nor select existing project to update/resume
@@ -1137,162 +1137,162 @@ De update heeft niets nieuws gedownload, dus de vorige spiegeling is hersteld.\n
 Mirroring operation failed.\nSee log file(s) for the reason.
 De spiegeling is mislukt.\nZie protocolbestand(en) voor de reden.
 Select font size
-Select font size
+Kies lettergrootte
 Minimum transfer rate
 Minimum transfer snelheid
 Operation system Identity
-Operation system Identity
+Identiteit van het besturingssysteem
 Operation
-Operation
+Bewerking
 Activate Debugging Mode (httraqt.log)
 Aktiveer de debug modus (httraqt.log)
 Max size of any HTML file
-Max size of any HTML file
+Maximale grootte van een HTML-bestand
 Size
 Grootte
 Create Log files
-Create Log files
+Protocolbestanden aanmaken
 Ok
-Ok
+OK
 Ready
-Ready
+Klaar
 waiting
-waiting
+wachten
 Paused (select [File]/[Pause transfer] to continue)
-Paused (select [File]/[Pause transfer] to continue)
+Gepauzeerd (kies [Bestand]/[Pauzeer transfer] om verder te gaan)
 Site mirroring in progress [%s, %s]
 Spiegeling is bezig... [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
 Het wissen van hts-cache/new.* bestanden is niet gelukt, gelieve dit manueel te doen
 Stop
-Stop
+Stoppen
 No
 Neen
 Progress
-Progress
+Voortgang
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
-Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+Voorbeeld:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
 URL list (*.txt)
 URL lijst (*.txt)
 Wrong URL(s)!
-Wrong URL(s)!
+Ongeldige URL(s)!
 How You can thank a developer:
-How You can thank a developer:
+Zo kun je een ontwikkelaar bedanken:
 Share the link to this program or to this project
-Share the link to this program or to this project
+Deel de link naar dit programma of naar dit project
 Report to developer about bugs or mistakes in the program
-Report to developer about bugs or mistakes in the program
+Meld fouten of vergissingen in het programma aan de ontwikkelaar
 Donate
-Donate
+Doneren
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
-\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(Meld ons elke fout of elk probleem)\n\nOntwikkeling:\nInterface (Windows): Xavier Roche\nInterface (op basis van Qt4/Qt5): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche en andere bijdragers\nVEEL DANK voor vertaaltips aan:\nRobert Lagadec (rlagadec@yahoo.fr)
 Get from the clipboard
-Get from the clipboard
+Van het klembord halen
 Documents
-Documents
+Documenten
 Archives
-Archives
+Archieven
 Multimedia
 Multimedia
 Open new GUI
-Open new GUI
+Nieuwe GUI openen
 Browse exists projects
-Browse exists projects
+Bestaande projecten bekijken
 Step by step...
-Step by step...
+Stap voor stap...
 To the project page...
-To the project page...
+Naar de projectpagina...
 About HTTraQt Website Copier...
-About HTTraQt Website Copier...
+Over HTTraQt Website Copier...
 About Qt
-About Qt
+Over Qt
 Question
-Question
+Vraag
 Open File
-Open File
+Bestand openen
 No URL!
-No URL!
+Geen URL!
 The URL list is not complete!
-The URL list is not complete!
+De URL-lijst is niet volledig!
 remove
-remove
+verwijderen
 are you sure?
-are you sure?
+weet je het zeker?
 Any subdirectory not empty!
-Any subdirectory not empty!
+Een subdirectory is niet leeg!
 Save File
-Save File
+Bestand opslaan
 &Language
-&Language
+&Taal
 Stop?
-Stop?
+Stoppen?
 No directory
-No directory
+Geen directory
 Creating error
-Creating error
+Fout bij aanmaken
 Can not create directory!
-Can not create directory!
+Kan de directory niet aanmaken!
 No project
-No project
+Geen project
 Waiting for specific hour to start
-Waiting for specific hour to start
+Wacht op voorgegeven uur om te starten
 Mirror waiting [%d seconds]
-Mirror waiting [%d seconds]
+Spiegeling wachtend [%d seconden]
 Error
-Error
+Fout
 Build top Index
-Build top Index
+Maak een hoofdindex
 Open
-Open
+Openen
 Make or correct translation
-Make or correct translation
+Maak of verbeter een vertaling
 Browser name
-Browser name
+Browsernaam
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+Het WARC-archief, de CDXJ-index en de gespiegelde pagina's in één WACZ-bestand bundelen; dit schakelt ook het WARC-archief en de CDXJ-index in.
 Check HTTPS certificates
-Check HTTPS certificates
+HTTPS-certificaten controleren
 Refuse a server whose certificate the system does not trust or that names another host.
-Refuse a server whose certificate the system does not trust or that names another host.
+Een server weigeren als het systeem zijn certificaat niet vertrouwt of als het certificaat een andere host noemt.
 Do not ask servers for compressed pages
-Do not ask servers for compressed pages
+Servers niet om gecomprimeerde pagina's vragen
 Internet protocol:
-Internet protocol:
+Internetprotocol:
 IPv4 and IPv6\nIPv4 only\nIPv6 only
-IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 en IPv6\nAlleen IPv4\nAlleen IPv6
 Multipath TCP:
 Multipath TCP:
 System default\nUse it where the system offers it\nDo not use it
-System default\nUse it where the system offers it\nDo not use it
+Systeemstandaard\nGebruiken waar het systeem het aanbiedt\nNiet gebruiken
 Local address to send requests from:
-Local address to send requests from:
+Lokaal adres om verzoeken vanaf te versturen:
 Send the other headers of the chosen browser
-Send the other headers of the chosen browser
+De andere headers van de gekozen browser versturen
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+Ook de Accept-waarden, de headervolgorde en de Sec-Fetch-headers van de browser versturen, en de client hints via HTTPS.
 E-mail address for the From header:
-E-mail address for the From header:
+E-mailadres voor de From-header:
 Convert links to UTF-8
-Convert links to UTF-8
+Links naar UTF-8 omzetten
 The cookies file could not be copied into the project, so the cookies you chose were not used.
-The cookies file could not be copied into the project, so the cookies you chose were not used.
+Het cookiesbestand kon niet naar het project worden gekopieerd, dus de gekozen cookies zijn niet gebruikt.
 Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
-Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+Open een browservenster op het adres onder de cursor. Meld je daar aan en sluit het dan: HTTrack gebruikt je aanmelding voor dit project.
 Put the address of the login page in the box, with the cursor on its line.
-Put the address of the login page in the box, with the cursor on its line.
+Zet het adres van de aanmeldpagina in het vak, met de cursor op die regel.
 Certificate error, the page was not loaded:
-Certificate error, the page was not loaded:
+Certificaatfout, de pagina is niet geladen:
 The browser stopped working. Click Done to keep what it had.
-The browser stopped working. Click Done to keep what it had.
+De browser werkt niet meer. Klik op Klaar om te bewaren wat hij had.
 The login was not kept:
-The login was not kept:
+De aanmelding is niet bewaard:
 The login could not be saved in the project, so the mirror runs without it:
-The login could not be saved in the project, so the mirror runs without it:
+De aanmelding kon niet in het project worden opgeslagen, dus de spiegeling loopt zonder:
 Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
-Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+Kies het proxyprotocol. Gebruik de CONNECT-tunnel voor proxy's die alleen CONNECT aanvaarden, zoals de HTTPTunnelPort van Tor. SOCKS5-proxy's luisteren meestal op poort 1080.
 No errors or warnings.
-No errors or warnings.
+Geen fouten of waarschuwingen.
 Finish
-Finish
+Voltooien
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
-The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+De spiegeling is gepauzeerd omdat de site om een nieuwe aanmelding vraagt. Nu aanmelden in een browservenster? Als je nee zegt, gaat de spiegeling zonder verder.

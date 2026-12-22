@@ -205,7 +205,7 @@ Kopiervorgang abgeschlossen.\n'Beenden' beendet WinHTTrack.\nIn den Protokolldat
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * FEHLER BEIM KOPIEREN! * *\r\nDie aktuelle Webseitenkopie ist leer. Wenn es sich um eine Aktualisierung gehandelt hat, ist die letzte Kopie wiederhergestellt worden.\r\nMögliche Ursachen: Entweder wurde(n) die erste(n) Seite(n) nicht gefunden, oder es gab ein Problem mit der Verbindung.\r\n=> Vergewissern Sie sich, dass die Website noch existiert, und/oder überprüfen Sie die Einstellungen für den Proxy! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+Der Kopiervorgang wurde vorzeitig beendet.\nDie bereits heruntergeladenen Dateien bleiben erhalten.\nPrüfen Sie bei Bedarf die Protokolldateien.\n\nDanke, dass Sie WinHTTrack benutzt haben!
 \n\nTip: Click [View log file] to see warning or error messages
 \r\n\n\nTipp: Ein Klick auf [Protokoll zeigen] zeigt Warnungen und Fehlermeldungen an
 Do you really want to quit WinHTTrack Website Copier?
@@ -339,7 +339,7 @@ Transfer rate
 SKIP
 AUSLASSEN
 Information
-Information
+Informationen
 Files written:
 Geschriebene Dateien:
 Files updated:
@@ -461,7 +461,7 @@ Alten Standard HTTP/1.0 benutzen (begrenzt das Arbeitstempo!)
 Attempt to limit retransfers through several tricks (file size test..)
 Versuche, mit verschiedenen Tricks die Zahl der Re-Transfers zu begrenzen (Prüfung der Dateigröße...)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
-
+Versucht, die Zahl der Links zu begrenzen, indem ähnliche URLs übersprungen werden (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
 Externe Verknüpfungen ohne Benutzername/Passwort eintragen
 Write internal links without query string
@@ -573,7 +573,7 @@ Tolerante Anfragen (für Server)
 Update hack (limit re-transfers)
 Aktualisierungstrick (Re-Transfers begrenzen)
 URL hacks (join similar URLs)
-
+URL-Tricks (ähnliche URLs zusammenfassen)
 Force old HTTP/1.0 requests (no 1.1)
 Alte HTTP/1.0-Anfragen erzwingen (nicht 1.1)
 Max connections / seconds
@@ -597,7 +597,7 @@ Flusskontrolle
 Limits
 Grenzwerte
 Browser ID
-Browser ID
+Browser-Kennung
 Scan Rules
 Filterregeln
 Spider
@@ -791,7 +791,7 @@ Vorhandenes Projekt zum Aktualisieren auswählen
 Click here to select path
 Hier klicken, um einen Pfad auszuwählen
 Select or create a new category name, to sort your mirrors in categories
-
+Kategorienamen auswählen oder neu anlegen, um Ihre Kopien in Kategorien zu ordnen
 HTTrack Project Wizard...
 HTTrack Projektassistent
 New project name:
@@ -803,7 +803,7 @@ Projektname:
 Base path:
 Basisverzeichnis:
 Project category:
-
+Projektkategorie:
 C:\\My Web Sites
 C:\\Meine Webseiten
 Type a new project name, \r\nor select existing project to update/resume
@@ -921,7 +921,7 @@ Open source Offline-Browser
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
 Webseiten-Kopierer/Offline-Browser. Kopien kompletter Internetangebote auf dem eigenen PC erstellen. Freeware
 httrack, winhttrack, webhttrack, offline browser
-httrack, winhttrack, webhttrack, offline browser
+httrack, winhttrack, webhttrack, Offline-Browser
 URL list (.txt)
 URL Liste (.txt)
 Previous
@@ -1137,13 +1137,13 @@ Die Aktualisierung hat nichts Neues heruntergeladen, daher wurde die vorherige K
 Mirroring operation failed.\nSee log file(s) for the reason.
 Der Kopiervorgang ist fehlgeschlagen.\nDen Grund finden Sie in den Protokolldateien.
 Select font size
-Select font size
+Schriftgröße wählen
 Minimum transfer rate
 Minimale Übertragungsrate
 Operation system Identity
-Operation system Identity
+Betriebssystem-Kennung
 Operation
-Operation
+Vorgang
 Activate Debugging Mode (httraqt.log)
 Fehlersuch-Modus aktivieren (httraqt.log)
 Max size of any HTML file
@@ -1151,31 +1151,31 @@ Max. Anzahl Bytes von HTML-Dateien
 Size
 Größe
 Create Log files
-Create Log files
+Protokolldateien erstellen
 Ok
-Ok
+OK
 Ready
-Ready
+Fertig
 waiting
-waiting
+wartet
 Paused (select [File]/[Pause transfer] to continue)
-Paused (select [File]/[Pause transfer] to continue)
+Angehalten (fortfahren mit [Datei]/[Übertragung anhalten])
 Site mirroring in progress [%s, %s]
 Spiegelung der Website läuft [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
 Fehler beim Löschen einer Datei hts-cache/new.*. Bitte löschen Sie sie von Hand.
 Stop
-Stop
+Stopp
 No
 Nein
 Progress
-Progress
+Fortschritt
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
-Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+Beispiel:\t%h%p/%n%q.%t\n->\t\t%HOME%/Spiegelung/www.someweb.com/Bilder/Bild.gif
 URL list (*.txt)
 URL Liste (*.txt)
 Wrong URL(s)!
-Wrong URL(s)!
+Ungültige URL(s)!
 How You can thank a developer:
 Wie kann man sich beim Entwickler bedanken:
 Share the link to this program or to this project
@@ -1185,114 +1185,114 @@ Berichten über Fehler und Ungenauigkeiten im Programm
 Donate
 Spenden
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
-\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(Bitte benachrichtigen Sie uns über Fehler und Probleme)\n\nEntwicklung:\nOberfläche (Windows): Xavier Roche\nOberfläche (Qt4/Qt5-basiert): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche und andere Mitwirkende\nVIELEN DANK für Übersetzungstipps an:\nRobert Lagadec (rlagadec@yahoo.fr)
 Get from the clipboard
 Aus Zwischenablage
 Documents
-Documents
+Dokumente
 Archives
-Archives
+Archive
 Multimedia
 Multimedia
 Open new GUI
-Open new GUI
+Neues Programmfenster öffnen
 Browse exists projects
-Browse exists projects
+Vorhandene Projekte anzeigen
 Step by step...
-Step by step...
+Schritt für Schritt...
 To the project page...
-To the project page...
+Zur Projektseite...
 About HTTraQt Website Copier...
-About HTTraQt Website Copier...
+Über HTTraQt Website Copier...
 About Qt
-About Qt
+Über Qt
 Question
-Question
+Frage
 Open File
-Open File
+Datei öffnen
 No URL!
-No URL!
+Keine URL!
 The URL list is not complete!
-The URL list is not complete!
+Die URL-Liste ist unvollständig!
 remove
-remove
+Entfernen
 are you sure?
-are you sure?
+Sind Sie sicher?
 Any subdirectory not empty!
-Any subdirectory not empty!
+Ein Unterordner ist nicht leer!
 Save File
-Save File
+Datei speichern
 &Language
-&Language
+&Sprache
 Stop?
-Stop?
+Stoppen?
 No directory
-No directory
+Kein Ordner
 Creating error
-Creating error
+Fehler beim Erstellen
 Can not create directory!
-Can not create directory!
+Ordner kann nicht erstellt werden!
 No project
-No project
+Kein Projekt
 Waiting for specific hour to start
-Waiting for specific hour to start
+Eingestellte Startzeit abwarten
 Mirror waiting [%d seconds]
-Mirror waiting [%d seconds]
+Kopie wartet [%d Sekunden]
 Error
-Error
+Fehler
 Build top Index
-Build top Index
+Hauptindex erstellen
 Open
 Öffnen
 Make or correct translation
-Make or correct translation
+Übersetzung erstellen oder korrigieren
 Browser name
-Browser name
+Browsername
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+WARC-Archiv, CDXJ-Index und die kopierten Seiten in einer einzigen WACZ-Datei bündeln; aktiviert auch das WARC-Archiv und den CDXJ-Index.
 Check HTTPS certificates
-Check HTTPS certificates
+HTTPS-Zertifikate prüfen
 Refuse a server whose certificate the system does not trust or that names another host.
-Refuse a server whose certificate the system does not trust or that names another host.
+Einen Server ablehnen, dessen Zertifikat vom System nicht als vertrauenswürdig eingestuft wird oder auf einen anderen Host ausgestellt ist.
 Do not ask servers for compressed pages
-Do not ask servers for compressed pages
+Keine komprimierten Seiten von Servern anfordern
 Internet protocol:
-Internet protocol:
+Internetprotokoll:
 IPv4 and IPv6\nIPv4 only\nIPv6 only
-IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 und IPv6\nNur IPv4\nNur IPv6
 Multipath TCP:
 Multipath TCP:
 System default\nUse it where the system offers it\nDo not use it
-System default\nUse it where the system offers it\nDo not use it
+Systemstandard\nVerwenden, wenn das System es anbietet\nNicht verwenden
 Local address to send requests from:
-Local address to send requests from:
+Lokale Adresse, von der Anfragen gesendet werden:
 Send the other headers of the chosen browser
-Send the other headers of the chosen browser
+Die übrigen Header des gewählten Browsers senden
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+Zusätzlich die Accept-Werte, die Header-Reihenfolge und die Sec-Fetch-Header des Browsers senden, über HTTPS auch seine Client Hints.
 E-mail address for the From header:
-E-mail address for the From header:
+E-Mail-Adresse für den From-Header:
 Convert links to UTF-8
-Convert links to UTF-8
+Verknüpfungen in UTF-8 umwandeln
 The cookies file could not be copied into the project, so the cookies you chose were not used.
-The cookies file could not be copied into the project, so the cookies you chose were not used.
+Die Cookie-Datei konnte nicht in das Projekt kopiert werden, daher wurden die gewählten Cookies nicht verwendet.
 Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
-Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+Öffnet ein Browserfenster mit der Adresse unter dem Cursor. Melden Sie sich dort an und schließen Sie es dann: HTTrack verwendet Ihre Anmeldung für dieses Projekt.
 Put the address of the login page in the box, with the cursor on its line.
-Put the address of the login page in the box, with the cursor on its line.
+Tragen Sie die Adresse der Anmeldeseite in das Feld ein und setzen Sie den Cursor in ihre Zeile.
 Certificate error, the page was not loaded:
-Certificate error, the page was not loaded:
+Zertifikatsfehler, die Seite wurde nicht geladen:
 The browser stopped working. Click Done to keep what it had.
-The browser stopped working. Click Done to keep what it had.
+Der Browser funktioniert nicht mehr. Klicken Sie auf Fertig, um das bisher Erhaltene zu übernehmen.
 The login was not kept:
-The login was not kept:
+Die Anmeldung wurde nicht übernommen:
 The login could not be saved in the project, so the mirror runs without it:
-The login could not be saved in the project, so the mirror runs without it:
+Die Anmeldung konnte nicht im Projekt gespeichert werden, daher läuft die Kopie ohne sie:
 Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
-Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+Wählen Sie das Proxy-Protokoll. Verwenden Sie den CONNECT-Tunnel für Proxys, die nur CONNECT akzeptieren, wie Tors HTTPTunnelPort. SOCKS5-Proxys lauschen meist auf Port 1080.
 No errors or warnings.
-No errors or warnings.
+Keine Fehler oder Warnungen.
 Finish
-Finish
+Fertig stellen
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
-The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+Der Kopiervorgang ist angehalten, weil die Website eine neue Anmeldung verlangt. Jetzt in einem Browserfenster anmelden? Wenn Sie Nein wählen, läuft der Kopiervorgang ohne Anmeldung weiter.

@@ -173,7 +173,7 @@ Parsing HTML file..
 Purging files..
 Ta bort filer..
 Loading cache in progress..
-
+Läser in cachen..
 Parsing HTML file (testing links)..
 Överför HTML fil (testar länkar)....
 Pause - Toggle [Mirror]/[Pause download] to resume operation
@@ -205,7 +205,7 @@ Webb kopieringen är utförd. \nKlicka OK för att avsluta WinHTTrack.\nGranska 
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * KOPIERINGSFEL! * *\r\nWinHTTrack har upptäckt att den nuvarande webb-kopieringen är tom. Om det var en uppdatering du utförde, har den gamla kopian återskapats.\r\nMöjlig fel: Den första sidan kunde antingen inte hittas eller uppstod det ett problem med förbindelsen.\r\n=> Kontrollera att webbservern finns och/eller kontrollera Proxy-inställningen! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+Kopieringen stoppades innan den var klar.\nDe filer som redan har hämtats behålls.\nGranska log-fil(erna) vid behov.\n\nTack för att du använder WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
 \n\nTips: Klicka [Granska log fil]  för att granska varning/fel-meddelande
 Do you really want to quit WinHTTrack Website Copier?
@@ -375,7 +375,7 @@ Skapa felloggning och rapport-filer
 Generate DOS 8-3 filenames ONLY
 Skapa ENDAST filnamn i DOS 8-3-format
 Generate ISO9660 filenames ONLY for CDROM medias
-
+Skapa ENDAST ISO9660-filnamn för CD-ROM-medier
 Do not create HTML error pages
 Skapa inte sidor med HTML felrapporter
 Select file types to be saved to disk
@@ -461,7 +461,7 @@ Använder gamla HTTP/1.0 förfrågningar (begränsar effektiviteten!)
 Attempt to limit retransfers through several tricks (file size test..)
 Försöker att begränsa omsändningar genom att använda flera 'trick' (file size test..)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
-
+Försök att begränsa antalet länkar genom att hoppa över liknande URL:er (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
 Skriver externa länkar utan att använda login/lösenord
 Write internal links without query string
@@ -491,7 +491,7 @@ Log filer
 DOS names (8+3)
 DOS namn (8+3)*/
 ISO9660 names (CDROM)
-
+ISO9660-namn (CD-ROM)
 No error pages
 Ingen felsida
 Primary Scan Rule
@@ -533,11 +533,11 @@ Konfigurera
 Use proxy for ftp transfers
 Använd proxy för FTP-överföringar
 TimeOut(s)
-TimeOut(s)
+Timeout
 Persistent connections (Keep-Alive)
-
+Beständiga förbindelser (Keep-Alive)
 Reduce connection time and type lookup time using persistent connections
-
+Minska anslutningstiden och tiden för typkontroll med hjälp av beständiga förbindelser
 Retries
 Antal försök
 Size limit
@@ -573,7 +573,7 @@ Acceptera förfrågningar (från server)
 Update hack (limit re-transfers)
 Uppdatera avbrott (begränsa omsändningar)
 URL hacks (join similar URLs)
-
+URL-hack (slå ihop liknande URL:er)
 Force old HTTP/1.0 requests (no 1.1)
 Forcera gamla HTTP/1.0 förfrågningar (inte 1.1)
 Max connections / seconds
@@ -603,11 +603,11 @@ Sökregler
 Spider
 Webbrobot
 Log, Index, Cache
-Log, Index, Cache
+Logg, index, cache
 Proxy
 Proxy
 MIME Types
-
+MIME-typer
 Do you really want to quit WinHTTrack Website Copier?
 Vill du verklingen avsluta WinHTTTrack Website Copier?
 Do not connect to a provider (already connected)
@@ -767,7 +767,7 @@ Proxy inställningar
 Proxy address:
 Proxy adress
 Proxy port:
-Proxy port:
+Proxyport:
 Authentication (only if needed)
 Identifikation (om nödvändigt)
 Login
@@ -791,7 +791,7 @@ Välj ett existerande projektnamn att uppdatera
 Click here to select path
 Klicka här för att välja sökväg
 Select or create a new category name, to sort your mirrors in categories
-
+Välj eller skapa ett nytt kategorinamn för att sortera dina kopior i kategorier
 HTTrack Project Wizard...
 HTTrack Projektassistent
 New project name:
@@ -803,7 +803,7 @@ Projektnamn:
 Base path:
 Välj en fast sökväg till dina projekt:
 Project category:
-
+Projektkategori:
 C:\\My Web Sites
 C:\\Mina webbsidor
 Type a new project name, \r\nor select existing project to update/resume
@@ -917,31 +917,31 @@ Ladda ner webbplats(er)\nLadda ner webplats(er) + frågor\nHämta separata filer
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
 Relativ URI / Fullständig URL (default)\nFullständig URL / Fullständig URL\nFullständig URI / Fullständig URL\nUrsprunglig URL / Ursprunglig URL
 Open Source offline browser
-
+Offlinewebbläsare med öppen källkod
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
-
+Webbplatskopierare/offlinewebbläsare. Kopiera webbplatser till din dator. Gratis.
 httrack, winhttrack, webhttrack, offline browser
-
+httrack, winhttrack, webhttrack, offlinewebbläsare
 URL list (.txt)
-
+URL-lista (.txt)
 Previous
-
+Föregående
 Next
-
+Nästa
 URLs
-
+URL:er
 Warning
-
+Varning
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
-
+Din webbläsare stöder för närvarande inte javascript. Använd en webbläsare med javascript-stöd för bättre resultat.
 Thank you
-
+Tack
 You can now close this window
-
+Du kan nu stänga det här fönstret
 Server terminated
-
+Servern har avslutats
 A fatal error has occurred during this mirror
-
+Ett allvarligt fel uppstod under den här kopieringen
 View Documentation
 Visa dokumentationen
 Go To HTTrack Website
@@ -1137,13 +1137,13 @@ Uppdateringen hämtade inget nytt, så den tidigare kopian återställdes.\nGran
 Mirroring operation failed.\nSee log file(s) for the reason.
 Kopieringen misslyckades.\nGranska log-fil(erna) för orsaken.
 Select font size
-Select font size
+Välj teckenstorlek
 Minimum transfer rate
 Min. överföringshastighet
 Operation system Identity
-Operation system Identity
+Operativsystemets identitet
 Operation
-Operation
+Åtgärd
 Activate Debugging Mode (httraqt.log)
 Aktivera felsökningsloggen (httraqt.log)
 Max size of any HTML file
@@ -1151,148 +1151,148 @@ Max storlek för HTML-fil
 Size
 Storlek
 Create Log files
-Create Log files
+Skapa loggfiler
 Ok
-Ok
+OK
 Ready
-Ready
+Klar
 waiting
-waiting
+väntar
 Paused (select [File]/[Pause transfer] to continue)
-Paused (select [File]/[Pause transfer] to continue)
+Pausad (välj [Fil]/[Pause överföring] för att fortsätta)
 Site mirroring in progress [%s, %s]
 Webb kopieras nu  [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
 Det uppstod ett fel vid radering av hts-cache/new.*-filen, radera filen manuellt.
 Stop
-Stop
+Stoppa
 No
 Nej
 Progress
-Progress
+Förlopp
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
-Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+Exempel:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
 URL list (*.txt)
-URL list (*.txt)
+URL-lista (*.txt)
 Wrong URL(s)!
-Wrong URL(s)!
+Felaktig(a) URL(er)!
 How You can thank a developer:
-How You can thank a developer:
+Så kan du tacka en utvecklare:
 Share the link to this program or to this project
-Share the link to this program or to this project
+Dela länken till det här programmet eller det här projektet
 Report to developer about bugs or mistakes in the program
-Report to developer about bugs or mistakes in the program
+Rapportera buggar eller fel i programmet till utvecklaren
 Donate
-Donate
+Donera
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
-\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(Hittar du fel eller uppstår det problem, kontakta oss)\n\nUtveckling:\nGränssnitt (Windows): Xavier Roche\nGränssnitt (Qt4/Qt5-baserat): Eduard Kalinowski\nWebbrobot: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche och andra bidragsgivare\nSTORT TACK för översättningstips till:\nRobert Lagadec (rlagadec@yahoo.fr)
 Get from the clipboard
-Get from the clipboard
+Hämta från urklipp
 Documents
-Documents
+Dokument
 Archives
-Archives
+Arkiv
 Multimedia
 Multimedia
 Open new GUI
-Open new GUI
+Öppna ett nytt fönster
 Browse exists projects
-Browse exists projects
+Bläddra bland befintliga projekt
 Step by step...
-Step by step...
+Steg för steg...
 To the project page...
-To the project page...
+Till projektsidan...
 About HTTraQt Website Copier...
-About HTTraQt Website Copier...
+Om HTTraQt Website Copier...
 About Qt
-About Qt
+Om Qt
 Question
-Question
+Fråga
 Open File
-Open File
+Öppna fil
 No URL!
-No URL!
+Ingen URL!
 The URL list is not complete!
-The URL list is not complete!
+URL-listan är inte komplett!
 remove
-remove
+Ta bort
 are you sure?
-are you sure?
+Är du säker?
 Any subdirectory not empty!
-Any subdirectory not empty!
+En undermapp är inte tom!
 Save File
-Save File
+Spara fil
 &Language
-&Language
+&Språk
 Stop?
-Stop?
+Stoppa?
 No directory
-No directory
+Ingen mapp
 Creating error
-Creating error
+Fel vid skapande
 Can not create directory!
-Can not create directory!
+Kan inte skapa mappen!
 No project
-No project
+Inget projekt
 Waiting for specific hour to start
-Waiting for specific hour to start
+Väntar på angiven starttid
 Mirror waiting [%d seconds]
-Mirror waiting [%d seconds]
+Kopieringen väntar [%d sekunder]
 Error
-Error
+Fel
 Build top Index
-Build top Index
+Skapa toppindex
 Open
-Open
+Öppna
 Make or correct translation
-Make or correct translation
+Gör eller rätta en översättning
 Browser name
-Browser name
+Webbläsarens namn
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+Samla WARC-arkivet, dess CDXJ-index och de kopierade sidorna i en enda WACZ-fil; innebär även WARC-arkivet och CDXJ-indexet.
 Check HTTPS certificates
-Check HTTPS certificates
+Kontrollera HTTPS-certifikat
 Refuse a server whose certificate the system does not trust or that names another host.
-Refuse a server whose certificate the system does not trust or that names another host.
+Avvisa en server vars certifikat systemet inte litar på eller som anger en annan värd.
 Do not ask servers for compressed pages
-Do not ask servers for compressed pages
+Be inte servrar om komprimerade sidor
 Internet protocol:
-Internet protocol:
+Internetprotokoll:
 IPv4 and IPv6\nIPv4 only\nIPv6 only
-IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 och IPv6\nEndast IPv4\nEndast IPv6
 Multipath TCP:
 Multipath TCP:
 System default\nUse it where the system offers it\nDo not use it
-System default\nUse it where the system offers it\nDo not use it
+Systemets standard\nAnvänd det där systemet erbjuder det\nAnvänd det inte
 Local address to send requests from:
-Local address to send requests from:
+Lokal adress att skicka begäranden från:
 Send the other headers of the chosen browser
-Send the other headers of the chosen browser
+Skicka den valda webbläsarens övriga huvuden
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+Skicka även webbläsarens Accept-värden, huvudordning och Sec-Fetch-huvuden, samt dess Client Hints över HTTPS.
 E-mail address for the From header:
-E-mail address for the From header:
+E-postadress för From-huvudet:
 Convert links to UTF-8
-Convert links to UTF-8
+Konvertera länkar till UTF-8
 The cookies file could not be copied into the project, so the cookies you chose were not used.
-The cookies file could not be copied into the project, so the cookies you chose were not used.
+Cookie-filen kunde inte kopieras till projektet, så de cookies du valde användes inte.
 Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
-Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+Öppna ett webbläsarfönster på adressen under markören. Logga in där och stäng det sedan: HTTrack använder din inloggning för det här projektet.
 Put the address of the login page in the box, with the cursor on its line.
-Put the address of the login page in the box, with the cursor on its line.
+Skriv inloggningssidans adress i rutan, med markören på dess rad.
 Certificate error, the page was not loaded:
-Certificate error, the page was not loaded:
+Certifikatfel, sidan lästes inte in:
 The browser stopped working. Click Done to keep what it had.
-The browser stopped working. Click Done to keep what it had.
+Webbläsaren slutade fungera. Klicka på Klar för att behålla det den hade.
 The login was not kept:
-The login was not kept:
+Inloggningen behölls inte:
 The login could not be saved in the project, so the mirror runs without it:
-The login could not be saved in the project, so the mirror runs without it:
+Inloggningen kunde inte sparas i projektet, så kopieringen körs utan den:
 Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
-Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+Välj proxyprotokoll. Använd CONNECT-tunneln för proxyservrar som bara accepterar CONNECT, som Tors HTTPTunnelPort. SOCKS5-proxyservrar lyssnar oftast på port 1080.
 No errors or warnings.
-No errors or warnings.
+Inga fel eller varningar.
 Finish
-Finish
+Slutför
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
-The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+Kopieringen är pausad eftersom webbplatsen begär en ny inloggning. Logga in nu i ett webbläsarfönster? Om du svarar nej fortsätter kopieringen utan den.
