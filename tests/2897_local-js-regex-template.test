@@ -13,8 +13,8 @@ set -euo pipefail
 
 out=$(httrack -#test=jsstates) || fail "httrack -#test=jsstates exited non-zero: $out"
 case "$out" in
-"jsstates self-test OK (210 cases)") ;;
-*) fail "expected 'jsstates self-test OK (210 cases)', got: $out" ;;
+"jsstates self-test OK (211 cases)") ;;
+*) fail "expected 'jsstates self-test OK (211 cases)', got: $out" ;;
 esac
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_jsregex.XXXXXX") || exit 1

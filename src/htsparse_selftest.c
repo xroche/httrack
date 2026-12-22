@@ -1324,8 +1324,8 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       {SCRIPT_JS, "a&#x26;&#x26; /\"/;x=\"y\"", "ccccccccccccccrrccccqqc"},
       {SCRIPT_JS, "a&#x3c;/b \"x\"", "ccccccc/ccqqc"},
       {SCRIPT_JS, "a&#60;/b \"x\"", "cccccc/ccqqc"},
-      /* a handler decodes &lt &gt and &amp with no ';' too, a script does not
-       */
+      {SCRIPT_JS, "x=&#8217;/a/;x=\"y\"", "ccccccccc/c/cccqqc"},
+      /* a handler decodes &lt &gt &amp with no ';', but a script does not */
       {SCRIPT_HANDLER, "i &lt /\"/;x=\"y\"", "ccccccrrccccqqc"},
       {SCRIPT_HANDLER, "i &LT /\"/;x=\"y\"", "ccccccrrccccqqc"},
       {SCRIPT_HANDLER, "i &gt /\"/;x=\"y\"", "ccccccrrccccqqc"},

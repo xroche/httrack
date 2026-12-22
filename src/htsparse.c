@@ -147,23 +147,18 @@ static const unsigned char inscript_table[INSCRIPT_NSTATES][257] = {
                               ['/'] = INSCRIPT_SLASHSLASH,
                               ['*'] = INSCRIPT_COMMENT,
                               ['['] = INSCRIPT_REGEX_CLASS,
-                              ['\\'] = INSCRIPT_ANTISLASH_IN_REGEX,
-                              ['\n'] = INSCRIPT_START},
-    /* no regex spans a line, so LF undoes a '/' misread as one */
+                              ['\\'] = INSCRIPT_ANTISLASH_IN_REGEX},
     [INSCRIPT_REGEX] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_REGEX,
                         ['/'] = INSCRIPT_START,
                         ['['] = INSCRIPT_REGEX_CLASS,
-                        ['\\'] = INSCRIPT_ANTISLASH_IN_REGEX,
-                        ['\n'] = INSCRIPT_START},
+                        ['\\'] = INSCRIPT_ANTISLASH_IN_REGEX},
     /* in [...], a '/' does not end the regex */
     [INSCRIPT_REGEX_CLASS] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_REGEX_CLASS,
                               [']'] = INSCRIPT_REGEX,
-                              ['\\'] = INSCRIPT_ANTISLASH_IN_REGEX_CLASS,
-                              ['\n'] = INSCRIPT_START},
-    [INSCRIPT_ANTISLASH_IN_REGEX] =
-        {[INSCRIPT_ANY_CHAR] = INSCRIPT_REGEX, ['\n'] = INSCRIPT_START},
-    [INSCRIPT_ANTISLASH_IN_REGEX_CLASS] =
-        {[INSCRIPT_ANY_CHAR] = INSCRIPT_REGEX_CLASS, ['\n'] = INSCRIPT_START},
+                              ['\\'] = INSCRIPT_ANTISLASH_IN_REGEX_CLASS},
+    [INSCRIPT_ANTISLASH_IN_REGEX] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_REGEX},
+    [INSCRIPT_ANTISLASH_IN_REGEX_CLASS] = {[INSCRIPT_ANY_CHAR] =
+                                               INSCRIPT_REGEX_CLASS},
     /* in the text of a `...` literal, quotes are plain bytes */
     [INSCRIPT_TEMPLATE] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_TEMPLATE,
                            ['`'] = INSCRIPT_START,
@@ -199,7 +194,8 @@ typedef struct {
   hts_boolean line_start;       /* has this line no code byte yet? */
   hts_boolean html_comment;     /* is the cursor in a <!-- or --> line? */
   hts_boolean division;         /* does a division sign follow "last"? */
-  hts_boolean entities; /* does it decode entities, as a handler does? */
+  hts_boolean entities; /* is it a handler or javascript: URL, which decodes
+                           entities? */
 } script_brackets;
 
 /* The helpers below drive the parser's automaton locals through this view. */
@@ -310,7 +306,8 @@ static void hts_automate_lookup(const script_automate *aut) {
       next = inscript_table[from][INSCRIPT_ANY_CHAR];
     }
     assertf(next > INSCRIPT_DEFAULT && next < INSCRIPT_NSTATES);
-    /* any line terminator ends a // comment, and a regex cannot span one */
+    /* a line terminator ends a // comment, and it ends a regex too, because no
+       regex spans a line, so it undoes a '/' misread as one */
     if (comment_ends ||
         (js && eol &&
          (from == INSCRIPT_SLASHSLASH || from == INSCRIPT_SLASH_REGEX ||
@@ -789,7 +786,7 @@ static hts_boolean js_entity_is_operator(const char *body, size_t j, size_t i) {
 }
 
 /* Where does the entity name ending at body[i - 1] start, or 0 when no '&'
-   comes before it? Scans back at most "max" bytes. */
+   comes before it? It scans back at most "max" bytes. */
 static size_t js_entity_start(const char *body, size_t i, const size_t max) {
   size_t j = i;
 
@@ -875,8 +872,9 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
               hts_strncasecmp(body + i - 4, "#60;", 4) == 0 ||
               hts_strncasecmp(body + i - 4, "x3c;", 4) == 0));
   }
-  /* In a handler, &lt &gt and &amp work with no ';' unless a name byte or
-     '=' follows, and "last" is followed by neither. */
+  /* A handler or javascript: URL decodes &lt, &#60 and the other operator
+     entities with no ';' unless a name byte or '=' follows, and "last" is
+     followed by neither. */
   if (b->entities && hts_isalnum((unsigned char) c)) {
     const size_t j = js_entity_start(body, i, 4);
 
