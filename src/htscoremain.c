@@ -2300,8 +2300,6 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
           ht_print(opt, "There is an index.html in the directory ");
           ht_print(opt, StringBuff(opt->path_log));
           ht_print(opt, " but no cache" LF);
-          ht_print(opt,
-                   "There is an index.html in the directory, but no cache" LF);
           ht_print(opt, "A site may have been mirrored here, and erased.." LF);
           ht_print(opt, "Be sure parameters are ok" LF);
           HT_REQUEST_END;
@@ -3744,42 +3742,53 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
       } else { // URL/filters
         char catbuff[CATBUFF_SIZE];
-        /* doit.log keeps argv, so the bundle suffix is cut from a copy */
-        char word[HTS_CDLMAXSIZE];
+        const hts_boolean rule = argv[na][0] == '+' || argv[na][0] == '-';
         const size_t urlSize = strlen(argv[na]);
-        const size_t capa = strlen(*url) + urlSize + 32;
+        /* an escaped space takes three bytes */
+        const size_t capa = strlen(*url) + 3 * urlSize + 32;
+        char *word;
 
         if (hts_is_quoted(hts_span_at(argv[na], urlSize))) {
           cmdl_panic_value(opt, "Argument refused", argv[na]);
           return -1;
         }
         /* a filter may hold a quote on purpose, but usually it is a leftover */
-        if ((argv[na][0] == '+' || argv[na][0] == '-') &&
-            strchr(argv[na], '"') != NULL)
+        if (rule && strchr(argv[na], '"') != NULL)
           fprintf(stderr, "* Warning: filter %s holds a quote, kept as is\n",
                   argv[na]);
-        assertf(urlSize < HTS_URLMAXSIZE);
-        strcpybuff(word, argv[na]);
-        if (argv[na][0] != '+' && argv[na][0] != '-') {
+        /* doit.log may replay a longer URL or filter than the command line
+         * takes */
+        if (!rule && urlSize >= HTS_URLMAXSIZE) {
+          cmdl_panic(opt, "URL too long");
+          return -1;
+        }
+        /* doit.log keeps argv, so the bundle suffix is cut from a copy */
+        word = strdupt(argv[na]);
+        if (word == NULL) {
+          cmdl_panic(opt, "Error, not enough memory");
+          return -1;
+        }
+        if (!rule) {
           const char *const why = hts_bundle_take(opt, word);
 
           if (why != NULL) {
             cmdl_panic_value(opt, why, argv[na]);
+            freet(word);
             return -1;
           }
         }
-        if (urlSize < HTS_URLMAXSIZE) {
-          if (!ensure_url_capacity(opt, url, &url_sz, capa))
-            return -1;
-          if (strnotempty(*url))
-            strlcatbuff(*url, " ", url_sz); // separator space
-          /* a rule is decoded once, where the engine splits the rules */
-          append_escape_spc_url(
-              word[0] == '+' || word[0] == '-'
-                  ? word
-                  : unescape_http_unharm(catbuff, sizeof(catbuff), word, 1),
-              hts_buf_at(*url, url_sz));
+        if (!ensure_url_capacity(opt, url, &url_sz, capa)) {
+          freet(word);
+          return -1;
         }
+        if (strnotempty(*url))
+          strlcatbuff(*url, " ", url_sz); // separator space
+        /* a rule is decoded once, where the engine splits the rules */
+        append_escape_spc_url(
+            rule ? word
+                 : unescape_http_unharm(catbuff, sizeof(catbuff), word, 1),
+            hts_buf_at(*url, url_sz));
+        freet(word);
       } // if argv=- etc.
 
     }                           // for

@@ -90,8 +90,7 @@ if test "$queued" -le "$queued0" || test "$queued" -gt 24; then
 fi
 test "$(field elapsed_s)" -gt "$elapsed0" || fail "elapsed_s: ${CONTROL_REPLY}"
 
-printf '%s\n' '{"v":1,"id":3,"cmd":"resume"}' '{"v":1,"id":"s3","cmd":"status"}' \
-    >>"$ctl"
+control_send "$ctl" '{"v":1,"id":3,"cmd":"resume"}' '{"v":1,"id":"s3","cmd":"status"}'
 control_await '"s3"'
 assert_match '"result":\{"paused":false,' "$CONTROL_REPLY" "status after the resume"
 rc=0

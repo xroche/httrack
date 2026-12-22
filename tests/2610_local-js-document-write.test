@@ -133,6 +133,10 @@ document.write('<iframe src="//ext.invalid/w84.php?a=1&amp;b=2">');
 document.write("<a href='//ext.invalid/w85.php?x=1&copy=1'>c</a>");
 document.write('<a href="//ext.invalid/w88.php?x=&quot;1">c</a>');
 </script>
+<!-- An empty written value gets the "#" of an empty link in a tag. -->
+<script>document.write("<img src=\"\" alt=\"a b\"><a href=\"\" title='c d'>x</a>");</script>
+<script>document.write('<img srcset=\'\' alt=\'a b\'>');</script>
+<a onclick="document.write('<img src=\'\' alt=\'a b\'>')" href="#">k</a>
 <p>end</p>
 </body>
 </html>
@@ -142,6 +146,7 @@ EOF
 cat >"$root/w23.js" <<'EOF'
 document.write("<img src='/w23.gif'>");
 document.write('<script src="/w35.js"></script><img src="/w36.gif">');
+document.write("<img src=\"\" alt=\"a b\">");
 EOF
 # Truncated at the end of the file, so none loads: 22 and 51 lack the closing
 # quote, 48 ends on a backslash, 49 on the open parenthesis.
@@ -206,10 +211,11 @@ check() {
         fail_dump "$mode: errors" "$out/hts-log.txt"
 
     # The expected page, as -%F '' drops the footer: the source with each
-    # fetched /wNN link made relative.
+    # fetched /wNN link made relative, and a "#" put in each empty \"\" or \'\'.
     for name in index.html w22.js w23.js w48.js w49.js w51.js w55.js; do
         sed -e 's|//ext.invalid/|http://ext.invalid/|' -e 's|&copy=1|\&amp;copy=1|' \
-            -e 's|&quot;1|%221|' "$root/$name" >"$tmp/expect"
+            -e 's|&quot;1|%221|' -e 's|=\(\\.\)\1|=\1#\1|g' \
+            "$root/$name" >"$tmp/expect"
         for f in "$site"/w*; do
             f=${f##*/}
             sed "s|/$f|$f|g" "$tmp/expect" >"$tmp/expect.new"
