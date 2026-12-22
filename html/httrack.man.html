@@ -1551,8 +1551,8 @@ make) (--build-top-index[=0])</p></td></tr>
 <td width="82%">
 
 
-<p>make an searchable index for this mirror (* %I0
-don&rsquo;t make) (--search-index[=N])</p></td></tr>
+<p>make a searchable index: %I1 index.txt, %I2 sindex.html
+(* %I0 don&rsquo;t make) (--search-index[=N])</p></td></tr>
 </table>
 
 <h3>Expert options:
@@ -2522,6 +2522,11 @@ capture an URL or a form post URL</p>
 
 <p style="margin-left:18%;">erase cache &amp; log files</p>
 
+<p style="margin-left:9%;">--allow-root</p>
+
+<p style="margin-left:18%;">run as root, which is refused
+otherwise</p>
+
 <p style="margin-left:9%;">--http10</p>
 
 <p style="margin-left:18%;">force http/1.0 requests
@@ -2872,6 +2877,14 @@ if the <i>-v</i> option was specified.</p>
 (run a command) and <i>-%W</i> (load a plugin). Run
 <b>httrack</b> only on folders and in directories you trust.
 Your own ~/.httrackrc is yours and fine.</p>
+
+<p style="margin-left:9%; margin-top: 1em"><b>httrack</b>
+refuses to run as root, which is user ID 0 or effective user
+ID 0, and exits with status 255 before it writes anything.
+Only <i>--help</i> and <i>--version</i> still work. Pass
+<i>--allow-root</i> to run as root anyway, for example in a
+container. Programs that embed the library, such as
+WebHTTrack, only print a warning.</p>
 
 <p style="margin-left:9%; margin-top: 1em">In a URL you
 type, the login runs up to the last @ before the first /.

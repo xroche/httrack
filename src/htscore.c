@@ -219,6 +219,8 @@ RUN_CALLBACK0(opt, end); \
   } while (0)
 #define XH_uninit do { XH_extuninit; if (r.adr) { freet(r.adr); r.adr=NULL; } } while(0)
 
+static void owned_begin(httrackp *opt);
+
 struct lien_buffers {
   /* Main array of pointers. 
      This is the real "lien_url **liens" pointer base. */
@@ -491,6 +493,9 @@ void hts_finish_makeindex(httrackp *opt, int *makeindex_done,
       fflush(*makeindex_fp);
       fclose(*makeindex_fp);
       *makeindex_fp = NULL;
+      hts_owned_note(
+          opt, hts_optpath(opt, StringBuff(opt->path_html_utf8), "index.html"),
+          HTS_OWNED_THIS_RUN);
       usercommand(
           opt, 0, NULL,
           hts_optpath(opt, StringBuff(opt->path_html_utf8), "index.html"), adr,
@@ -543,6 +548,7 @@ void hts_finish_html_file(httrackp *opt, cache_back *cache, htsblk *r,
   } else {
     int fcheck = check_fatal_io_errno();
 
+    hts_owned_withdraw(opt, save); /* what lies there is not this page */
     if (fcheck)
       hts_io_fatal_abort(opt);
     hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "Unable to save file %s", save);
@@ -1273,8 +1279,8 @@ static int mirror_skip_ready(httrackp *opt, int ptr) {
 }
 
 /* Retype a body whose MIME type lies, such as text/html served with a
-   Content-Disposition naming foo.jpg. HTS_TRUE for a bogus SVG, which is
-   binary. */
+   Content-Disposition naming foo.jpg. HTS_TRUE once retyped, so the URL
+   cannot bring the old type back. */
 static hts_boolean fix_bogus_mime(httrackp *opt, int ptr, htsblk *r) {
   if (r->statuscode == HTTP_OK) { // OK, or a 304 in the background
     if (r->adr) {                 // Written file
@@ -1284,8 +1290,10 @@ static hts_boolean fix_bogus_mime(httrackp *opt, int ptr, htsblk *r) {
         // patch it
         strcpybuff(r->contenttype, "application/octet-stream");
         return HTS_TRUE;
-      } else if ((is_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)))
-                 /* Is HTML or Js, .. */
+      } else if (is_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)) &&
+                 /* a declared script or style sheet keeps its type */
+                 !is_javascript_mime_type(r->contenttype) &&
+                 !hts_streq_ci(r->contenttype, "text/css")
                  /* NO - real media is real media, not HTML */
                  /*|| (may_be_hypertext_mime(r->contenttype, heap_fil(opt, ptr))
                     && (r->adr) ) */
@@ -1295,12 +1303,35 @@ static hts_boolean fix_bogus_mime(httrackp *opt, int ptr, htsblk *r) {
           if (ishtml(opt, heap_sav(opt, ptr)) == 0) { // not HTML
             // patch it!
             strcpybuff(r->contenttype, "application/octet-stream");
+            return HTS_TRUE;
           }
         }
       }
     }
   }
   return HTS_FALSE;
+}
+
+/* Type an untyped script or sheet by its loading element, never its URL.
+   An error answer or a body found binary keeps its type. */
+static void type_untyped_body(httrackp *opt, int ptr, htsblk *r,
+                              hts_boolean is_binary) {
+  if (is_binary || !HTTP_IS_OK(r->statuscode))
+    return;
+  if (!hts_streq_ci(r->contenttype, HTS_UNKNOWN_MIME) &&
+      (!may_unknown(opt, r->contenttype) ||
+       may_be_hypertext_mime__(r->contenttype)))
+    return;
+  switch (heap_at(opt, ptr)->fetch.dest) {
+  case HTS_FETCH_DEST_SCRIPT:
+    strcpybuff(r->contenttype, "text/javascript");
+    break;
+  case HTS_FETCH_DEST_STYLE:
+    strcpybuff(r->contenttype, "text/css");
+    break;
+  default:
+    break;
+  }
 }
 
 /* Normalize the bytes of a hypertext body: convert UTF-16 to UTF-8, retype a
@@ -1549,6 +1580,7 @@ static void write_unscanned_readme(httrackp *opt, int ptr, const htsblk *r) {
                 "recurse level, ");
     fprintf(fp, "and to rescan the URL." CRLF);
     fclose(fp);
+    hts_owned_note(opt, tempo, HTS_OWNED_THIS_RUN);
     usercommand(opt, 0, NULL,
                 fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), tempo), "",
                 "");
@@ -1588,6 +1620,7 @@ static void mirror_save_file(httrackp *opt, int ptr, htsblk *r,
                                 heap_adr(opt, ptr), heap_fil(opt, ptr)) != 0) {
       int fcheck;
 
+      hts_owned_withdraw(opt, heap_sav(opt, ptr));
       if ((fcheck = check_fatal_io_errno())) {
         hts_io_fatal_abort(opt);
       }
@@ -1604,6 +1637,7 @@ static void mirror_parse_externals(httrackp *opt, int ptr,
                                    const htsmoduleStruct *str_base,
                                    int numero_passe, htsblk *r) {
   if (opt->parsejava && (opt->parsejava & HTSPARSE_NO_CLASS) == 0 &&
+      hts_owned_file(opt, heap_sav(opt, ptr)) &&
       fexist_utf8(heap_sav(opt, ptr))) {
     char BIGSTK buff_err_msg[1024];
     htsmoduleStruct BIGSTK str;
@@ -2194,6 +2228,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
 
   // initialiser hachage
   hash_init(opt, &hash, opt->urlhack);
+  owned_begin(opt);
   // note: we need a cast because of the const
   hash.liens = (const lien_url *const*const*) &opt->liens;
 
@@ -2505,6 +2540,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
           hts_sitemap_pending(opt, heap_adr(opt, ptr), heap_fil(opt, ptr)))
         mirror_sitemap_ingest(opt, ptr, &str_base, numero_passe, &r);
 
+      type_untyped_body(opt, ptr, &r, is_binary);
+
       drop_foreign_asset_depth(opt, ptr, &r, is_binary);
 
       if (mirror_should_parse(opt, ptr, &r, is_binary, store_errpage)) {
@@ -2555,7 +2592,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       }
 
       /* Post-processing */
-      if (fexist_utf8(heap_sav(opt, ptr))) {
+      if (hts_owned_file(opt, heap_sav(opt, ptr)) &&
+          fexist_utf8(heap_sav(opt, ptr))) {
         usercommand(opt, 0, NULL, heap_sav(opt, ptr), heap_adr(opt, ptr),
                     heap_fil(opt, ptr));
       }
@@ -2724,6 +2762,7 @@ cleanup:
   hts_control_end(opt);
   hts_sitemap_free(opt);
   url_savename_refnames_free(opt);
+  hts_owned_end(opt);
   hts_security_caps_flush(opt); /* the log closes after we return */
 
   // désallocation mémoire & buffers
@@ -3561,9 +3600,143 @@ void filenote(filenote_strc *strc, const char *s, filecreate_params *params) {
   }
 }
 
+/* FTP transfers note their files from a thread of their own. */
+static htsmutex owned_mutex = HTSMUTEX_INIT;
+
+/* The key of save: '/' separators, without empty or "." components. */
+static void owned_key(const char *save, String *key) {
+  const char *p = save;
+  hts_boolean sep = *p == '/' || *p == '\\';
+
+  StringClear(*key);
+  while (*p != '\0') {
+    const char *const start = p;
+    size_t len;
+
+    while (*p != '\0' && *p != '/' && *p != '\\')
+      p++;
+    len = (size_t) (p - start);
+    if (*p != '\0')
+      p++;
+    if (len == 0 || (len == 1 && start[0] == '.'))
+      continue;
+    if (sep)
+      StringAddchar(*key, '/');
+    StringMemcat(*key, start, len);
+    sep = HTS_TRUE;
+  }
+}
+
+/* Start an empty record for the mirror about to run. */
+static void owned_begin(httrackp *opt) {
+  coucal files = coucal_new(0);
+
+  hts_mutexlock(&owned_mutex);
+  if (opt->owned_files != NULL)
+    coucal_delete((coucal *) &opt->owned_files);
+  opt->owned_files = files;
+  hts_mutexrelease(&owned_mutex);
+}
+
+void hts_owned_end(httrackp *opt) {
+  hts_mutexlock(&owned_mutex);
+  if (opt->owned_files != NULL)
+    coucal_delete((coucal *) &opt->owned_files);
+  opt->owned_files = NULL;
+  hts_mutexrelease(&owned_mutex);
+}
+
+/* Set the claims in set and clear those in clear. */
+static void owned_update(httrackp *opt, const char *save, intptr_t set,
+                         intptr_t clear) {
+  String key = STRING_EMPTY;
+
+  if (save == NULL || save[0] == '\0')
+    return;
+  owned_key(save, &key);
+  hts_mutexlock(&owned_mutex);
+  if (opt->owned_files != NULL) {
+    const coucal files = (coucal) opt->owned_files;
+    intptr_t claims = 0;
+
+    (void) !coucal_read(files, StringBuff(key), &claims);
+    claims = (claims | set) & ~clear;
+    if (claims != 0)
+      coucal_write(files, StringBuff(key), claims);
+    else
+      (void) !coucal_remove(files, StringBuff(key));
+  }
+  hts_mutexrelease(&owned_mutex);
+  StringFree(key);
+}
+
+void hts_owned_note(httrackp *opt, const char *save, hts_owned_claim claim) {
+  owned_update(opt, save, (intptr_t) claim, 0);
+}
+
+void hts_owned_withdraw(httrackp *opt, const char *save) {
+  owned_update(opt, save, 0, HTS_OWNED_THIS_RUN);
+}
+
+/* Is save one of the engine's own files: the --cookies-file jar, or a
+   cookies.txt or hts-* file right inside an -O folder or the working folder?
+   A link's save name reaches them in a layout without the host folder, under
+   any spelling of the folder, so files are compared, not names. Over-refusing
+   a page's hts-* file costs only its inlining. */
+static hts_boolean owned_engine_file(httrackp *opt, const char *save) {
+  const char *const roots[] = {StringBuff(opt->path_log),
+                               StringBuff(opt->path_html), ""};
+  const char *name = save;
+  const char *p;
+  char BIGSTK dir[HTS_URLMAXSIZE * 2];
+  size_t i;
+
+  if (StringNotEmpty(opt->cookies_file) &&
+      hts_same_file(save, StringBuff(opt->cookies_file)))
+    return HTS_TRUE;
+  for (p = save; *p != '\0'; p++)
+    if (*p == '/' || *p == '\\')
+      name = p + 1;
+  if (!hts_starts_with_ci(name, "hts-") && !hts_streq_ci(name, "cookies.txt"))
+    return HTS_FALSE;
+  if (hts_dirname_of(HTS_BUF(dir), save) == NULL)
+    strcpybuff(dir, ".");
+  for (i = 0; i < sizeof(roots) / sizeof(roots[0]); i++)
+    if (hts_same_file(dir, roots[i][0] != '\0' ? roots[i] : "."))
+      return HTS_TRUE;
+  return HTS_FALSE;
+}
+
+hts_boolean hts_owned_file(httrackp *opt, const char *save) {
+  String key = STRING_EMPTY;
+  hts_boolean owned;
+
+  if (save == NULL || save[0] == '\0')
+    return HTS_FALSE;
+  if (owned_engine_file(opt, save))
+    return HTS_FALSE;
+  owned_key(save, &key);
+  hts_mutexlock(&owned_mutex);
+  if (opt->owned_files != NULL)
+    owned = coucal_exists((coucal) opt->owned_files, StringBuff(key))
+                ? HTS_TRUE
+                : HTS_FALSE;
+  else /* a mirror whose record could not be made trusts nothing */
+    owned = opt->hash == NULL ? HTS_TRUE : HTS_FALSE;
+  hts_mutexrelease(&owned_mutex);
+  StringFree(key);
+  return owned;
+}
+
 /* Note: utf-8 */
 void file_notify(httrackp * opt, const char *adr, const char *fil,
                  const char *save, int create, int modify, int not_updated) {
+  /* A resume, or a file merely found in place, claims nothing: nothing says
+     where the bytes it holds came from. */
+  if (create)
+    hts_owned_note(opt, save, HTS_OWNED_THIS_RUN);
+  else if (not_updated)
+    hts_owned_note(opt, save, HTS_OWNED_EARLIER);
   hts_manifest_listed(opt, save);
   hts_changes_notify(opt, adr, fil, save,
                      (create || modify) ? HTS_TRUE : HTS_FALSE,
@@ -3587,22 +3760,18 @@ void usercommand(httrackp * opt, int _exe, const char *_cmd, const char *file,
 
   mimehtml_add_file(opt, file, adr, fil);
 
-  if (file != NULL && strnotempty(file)) {
-    RUN_CALLBACK1(opt, filesave, file);
-  }
+  /* a name the crawl did not write may hold the jar or a file of the user */
+  if (file == NULL || !strnotempty(file) || !hts_owned_file(opt, file))
+    return;
+  RUN_CALLBACK1(opt, filesave, file);
+  if (strc->exe && strnotempty(strc->cmd)) {
+    const int status = usercommand_exe(opt, strc->cmd, file);
 
-  if (strc->exe) {
-    if (file != NULL && strnotempty(file)) {
-      if (strnotempty(strc->cmd)) {
-        const int status = usercommand_exe(opt, strc->cmd, file);
-
-        /* -1 was logged by usercommand_exe() */
-        if (status > 0)
-          hts_log_print(opt, LOG_WARNING,
-                        "User command exited with status %d: %.64s", status,
-                        strc->cmd);
-      }
-    }
+    /* -1 was logged by usercommand_exe() */
+    if (status > 0)
+      hts_log_print(opt, LOG_WARNING,
+                    "User command exited with status %d: %.64s", status,
+                    strc->cmd);
   }
 }
 

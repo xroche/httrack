@@ -234,16 +234,16 @@ T_SOC http_xfopen(httrackp *opt, const char *adr, const char *fil,
     retour->is_file = 1;
 
     // file:///C|... : retry without the leading slash
-    if (!fexist(fconv(
+    if (!fexist_utf8(fconv(
             OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
             unescape_http(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), fil))))
-      if (fexist(fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
-                       unescape_http(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
-                                     fil + 1)))) {
+      if (fexist_utf8(fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
+                            unescape_http(OPT_GET_BUFF(opt),
+                                          OPT_GET_BUFF_SIZE(opt), fil + 1)))) {
         strcpybuff(tempo_fil, fil + 1);
         fil = tempo_fil;
       }
-    retour->totalsize = fsize(
+    retour->totalsize = fsize_utf8(
         fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
               unescape_http(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), fil)));
     retour->msg[0] = '\0';
@@ -1199,8 +1199,13 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
         print_buffer(&hdr, "Referer: %s%s", scheme,
                      escape_check_url_addr(
                          jump_identification_const(referer_adr), HTS_BUF(esc)));
+        char BIGSTK ref_fil[HTS_URLMAXSIZE * 2];
+
+        // a posted form stays in the request that posts it
+        if (!hts_buf_put_span(HTS_BUF(ref_fil), fil_without_post(referer_fil)))
+          ref_fil[0] = '\0';
         print_buffer(&hdr, "%s" H_CRLF,
-                     escape_check_url_addr(referer_fil, HTS_BUF(esc)));
+                     escape_check_url_addr(ref_fil, HTS_BUF(esc)));
         slots[HDR_REFERER].end = hdr.pos;
       }
     }
@@ -2132,8 +2137,16 @@ static void classify_write_error(htsblk *r) {
   strcpybuff(r->msg, "Write error on disk");
 }
 
+/* Lowered only by the HTTRACK_DEBUG_INMEM_MAX test hook. */
+static LLint hts_inmem_max = INT32_MAX;
+
 hts_boolean hts_inmem_size_fits(LLint size) {
-  return size >= 0 && size < INT32_MAX ? HTS_TRUE : HTS_FALSE;
+  return size >= 0 && size < hts_inmem_max ? HTS_TRUE : HTS_FALSE;
+}
+
+/* See htslib.h. */
+hts_boolean hts_inmem_read_fits(const htsblk *r, int bufl) {
+  return hts_inmem_size_fits(r->totalsize >= 0 ? r->totalsize : r->size + bufl);
 }
 
 /* A line-mode call reads at most this many bytes, CRs included. */
@@ -2179,9 +2192,12 @@ static int hts_peek(htsblk *r, hts_buf buff) {
 #if HTS_USEOPENSSL
   if (r->ssl) {
     sigpipe_mask m;
+    hts_ssl_read_cap cap;
 
     sigpipe_hold(&m);
+    hts_ssl_read_cap_hold(&cap, r->ssl_con);
     ret = SSL_peek(r->ssl_con, buff.p, hts_sat_int(buff.size));
+    hts_ssl_read_cap_release(&cap);
     sigpipe_release(&m);
     if (ret <= 0) {
       const int err_code = SSL_get_error(r->ssl_con, ret);
@@ -2313,10 +2329,8 @@ LLint http_xfread1(htsblk * r, int bufl) {
   if (bufl > 0) {
     if (!r->is_write) {         // stocker en mémoire
       // Reject a hostile Content-Length, or an endless stream.
-      const LLint inmem_want =
-          (r->totalsize >= 0) ? r->totalsize : (r->size + bufl);
-      if (!hts_inmem_size_fits(inmem_want)) {
-        r->statuscode = STATUSCODE_INVALID;
+      if (!hts_inmem_read_fits(r, bufl)) {
+        r->statuscode = STATUSCODE_TOO_BIG;
         strcpybuff(r->msg, "In-memory content too large");
         return READ_ERROR;
       }
@@ -2330,7 +2344,9 @@ LLint http_xfread1(htsblk * r, int bufl) {
           /* Signed first: a body longer than its announced totalsize makes
              this negative, and as a size_t it would drive a read past adr. */
           const LLint remaining = r->totalsize - r->size;
-          const size_t req_size = remaining > 0 ? (size_t) remaining : 0;
+          /* bufl carries the --max-rate budget, as on the disk path. */
+          const LLint want = hts_min_i64(remaining, bufl);
+          const size_t req_size = want > 0 ? (size_t) want : 0;
           const hts_buf rb = hts_buf_at(r->adr + (int) r->size, req_size);
 
           nl = req_size > 0 ? hts_read(r, rb) : 0;
@@ -2779,6 +2795,45 @@ static hts_dns_status newhttp_bind_resolve(httrackp *opt, const char *host,
   return hts_dns_resolve(opt, host, opt->timeout, &opt->state.stop, res);
 }
 
+/* The WebHTTrack panel's port, 0 when this process serves none. */
+static int hts_panel_port = 0;
+
+void hts_set_panel_port(int port) {
+  hts_store_release_int(&hts_panel_port, port > 0 && port <= 65535 ? port : 0);
+}
+
+hts_boolean hts_addr_is_panel(const SOCaddr *addr, int port) {
+  const int panel = hts_load_acquire_int(&hts_panel_port);
+  const hts_span raw = hts_addr_raw(addr);
+  SOCaddr local;
+  T_SOC soc;
+  hts_boolean own;
+
+  if (panel == 0 || port != panel)
+    return HTS_FALSE;
+  if (raw.len == 4) { /* IPv4, or IPv4-mapped, which reaches an IPv4 listener */
+    (void) SOCaddr_initany_(&local, __FILE__, __LINE__);
+    memcpy(&local.m_addr.in.sin_addr, raw.p, raw.len);
+#if HTS_INET6 != 0
+  } else if (raw.len == 16) {
+    /* Only the address and scope: Windows refuses a bind with a stray field. */
+    memset(&local, 0, sizeof(local));
+    local.m_addr.in6.sin6_family = AF_INET6;
+    memcpy(&local.m_addr.in6.sin6_addr, raw.p, raw.len);
+    local.m_addr.in6.sin6_scope_id = addr->m_addr.in6.sin6_scope_id;
+#endif
+  } else {
+    return HTS_TRUE;
+  }
+  /* Only an address of this host binds. */
+  soc = (T_SOC) socket(SOCaddr_sinfamily(local), SOCK_DGRAM, 0);
+  if (soc == INVALID_SOCKET)
+    return HTS_TRUE;
+  own = bind(soc, &SOCaddr_sockaddr(local), SOCaddr_size(local)) == 0;
+  deletesoc(soc);
+  return own;
+}
+
 /* Open a non-blocking connect to *server from the first bind_dns address of
    its family that binds. On failure, set retour's message, and set *try_next
    when the next address may work. */
@@ -2798,6 +2853,12 @@ static T_SOC newhttp_open(httrackp *opt, htsblk *retour, SOCaddr *server,
   /* a proxy resolves the origin itself, so only a direct connect is checked */
   if (!retour->req.proxy.active && !hts_control_addr_ok(opt, server)) {
     htsblk_failf(retour, "%s", HTS_ADDR_REFUSED_MSG);
+    retour->statuscode = STATUSCODE_ADDR_REFUSED;
+    *try_next = HTS_TRUE;
+    return INVALID_SOCKET;
+  }
+  if (!retour->req.proxy.active && hts_addr_is_panel(server, port)) {
+    htsblk_failf(retour, "%s", HTS_ADDR_PANEL_MSG);
     retour->statuscode = STATUSCODE_ADDR_REFUSED;
     *try_next = HTS_TRUE;
     return INVALID_SOCKET;
@@ -3130,6 +3191,13 @@ static size_t fil_dot_len(const char *p) {
   if (p[0] == '%' && p[1] == '2' && (p[2] == 'e' || p[2] == 'E'))
     return 3;
   return 0;
+}
+
+/* Contract in htslib.h. */
+hts_span fil_without_post(const char *fil) {
+  const char *const tok = strstr(fil, POSTTOK);
+
+  return hts_span_at(fil, tok != NULL ? (size_t) (tok - fil) : strlen(fil));
 }
 
 /* Contract in htslib.h. */
@@ -3690,10 +3758,14 @@ int sendc(htsblk * r, const char *s) {
 
 #if HTS_USEOPENSSL
   if (r->ssl) {
+    /* A write reads too, once the peer restarts the handshake. */
     sigpipe_mask m;
+    hts_ssl_read_cap cap;
 
     sigpipe_hold(&m);
+    hts_ssl_read_cap_hold(&cap, r->ssl_con);
     n = SSL_write(r->ssl_con, s, ssz);
+    hts_ssl_read_cap_release(&cap);
     sigpipe_release(&m);
   } else
 #endif
@@ -4675,6 +4747,64 @@ hts_boolean hts_ssl_check_cert(SSL *ssl, const char *url_adr) {
   SSL_set_verify(ssl, SSL_VERIFY_PEER, NULL);
   return HTS_TRUE;
 }
+
+/* Far above one record or an honest handshake. */
+#define HTS_SSL_READ_CAP (256 * 1024)
+
+/* Before a read past the cap: refuse it as "would block". */
+static long ssl_read_cap_answer(BIO *bio, int oper, long ret) {
+  const hts_ssl_read_cap *const cap = (const void *) BIO_get_callback_arg(bio);
+
+  if (oper == BIO_CB_READ &&
+      (uint32_t) BIO_number_read(bio) - cap->start >= HTS_SSL_READ_CAP) {
+    BIO_clear_retry_flags(bio);
+    BIO_set_retry_read(bio);
+    return -1;
+  }
+  return ret;
+}
+
+/* OpenSSL 3.0 deprecates BIO_set_callback, but LibreSSL has only that one. */
+#if OPENSSL_VERSION_NUMBER >= 0x10101000L && !defined(LIBRESSL_VERSION_NUMBER)
+#define HTS_SSL_BIO_SET_CALLBACK BIO_set_callback_ex
+
+static long ssl_read_cap_callback(BIO *bio, int oper, const char *argp,
+                                  size_t len, int argi, long argl, int ret,
+                                  size_t *processed) {
+  (void) argp;
+  (void) len;
+  (void) argi;
+  (void) argl;
+  (void) processed;
+  return ssl_read_cap_answer(bio, oper, ret);
+}
+#else
+#define HTS_SSL_BIO_SET_CALLBACK BIO_set_callback
+
+static long ssl_read_cap_callback(BIO *bio, int oper, const char *argp,
+                                  int argi, long argl, long ret) {
+  (void) argp;
+  (void) argi;
+  (void) argl;
+  return ssl_read_cap_answer(bio, oper, ret);
+}
+#endif
+
+void hts_ssl_read_cap_hold(hts_ssl_read_cap *cap, SSL *ssl) {
+  cap->bio = SSL_get_rbio(ssl);
+  if (cap->bio == NULL)
+    return;
+  cap->start = (uint32_t) BIO_number_read(cap->bio);
+  BIO_set_callback_arg(cap->bio, (char *) cap);
+  HTS_SSL_BIO_SET_CALLBACK(cap->bio, ssl_read_cap_callback);
+}
+
+void hts_ssl_read_cap_release(hts_ssl_read_cap *cap) {
+  if (cap->bio == NULL)
+    return;
+  HTS_SSL_BIO_SET_CALLBACK(cap->bio, NULL);
+  BIO_set_callback_arg(cap->bio, NULL);
+}
 #endif
 
 const char *hts_authority_end(const char *s) { return s + strcspn(s, "/?#\\"); }
@@ -5574,9 +5704,12 @@ static int hts_read(htsblk *r, hts_buf buff) {
     if (r->ssl) {
       /* It writes: the SSL_ERROR_WANT_WRITE arm below is that case. */
       sigpipe_mask m;
+      hts_ssl_read_cap cap;
 
       sigpipe_hold(&m);
+      hts_ssl_read_cap_hold(&cap, r->ssl_con);
       retour = SSL_read(r->ssl_con, buff.p, size);
+      hts_ssl_read_cap_release(&cap);
       sigpipe_release(&m);
       if (retour <= 0) {
         int err_code = SSL_get_error(r->ssl_con, retour);
@@ -5776,6 +5909,17 @@ HTSEXT_API int hts_init(void) {
   /* Test hook: read header lines byte by byte, as when peeking is unsafe */
   if (getenv("HTTRACK_DEBUG_NO_PEEK") != NULL)
     hts_peek_force_off(HTS_TRUE);
+  /* Test hook: lower the in-memory body limit */
+  {
+    const char *const max = getenv("HTTRACK_DEBUG_INMEM_MAX");
+
+    if (max != NULL && hts_isdigit((unsigned char) max[0])) {
+      const LLint v = (LLint) strtoll(max, NULL, 10);
+
+      if (v > 0 && v < hts_inmem_max)
+        hts_inmem_max = v;
+    }
+  }
   hts_psl_init();
 
   /* Ensure external modules are loaded */
@@ -6187,6 +6331,7 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   opt->events_state = NULL;
   opt->stats_patterns = HTS_FALSE;
   opt->patterns_state = NULL;
+  opt->owned_files = NULL;
   StringCopy(opt->control_file, "");
   opt->control_idle = HTS_CONTROL_IDLE_DEFAULT;
   opt->control_state = NULL;
@@ -6201,6 +6346,7 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   opt->browser_headers = HTS_DEFAULT;
   opt->check_cert = HTS_DEFAULT;
   opt->sandbox = HTS_SANDBOX_MODE_UNSET;
+  opt->refuse_root = HTS_FALSE;
   opt->mptcp_connections = 0;
   opt->mptcp_fallbacks = 0;
   opt->conn_ipv4 = 0;
@@ -6332,6 +6478,7 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
     /* An FTP worker reads opt for its whole run, and not every caller drains
        its threads the way httrack.c does before getting here. */
     ftp_stop_workers();
+    hts_owned_end(opt);
     hts_bundle_free(opt);
     hts_live_login_free(opt);
 

@@ -173,7 +173,7 @@ Analýza HTML souboru..
 Purging files..
 Uvolnění souborů..
 Loading cache in progress..
-
+Probíhá načítání cache..
 Parsing HTML file (testing links)..
 Analýza HTML souboru (test odkazů)..
 Pause - Toggle [Mirror]/[Pause download] to resume operation
@@ -205,7 +205,7 @@ Stahování skončeno.\nKlikni na Konec pro ukončení programu WinHTTrack.\nZob
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * CHYBA PŘI STAHOVÁNÍ! * *\r\nHTTrack zjistil, že se nestáhla žádná data. Pokud se jednalo o aktualizaci, pak předešlá data byla obnovena.\r\nDůvod: Nemohla být nalezena první stránka nebo se vyskytl problém se spojením.\r\n=>Prověř zda zadaná adresa existuje anebo zkontroluj nastavení proxy! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+Stahování bylo zastaveno před dokončením.\nJiž stažené soubory zůstávají zachovány.\nV případě potřeby si zobraz protokoly.\n\nDíky za použití programu WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
 \n\nTip: Klikni [Zobraz protokoly] pro zobrazení upozornění a chyb
 Do you really want to quit WinHTTrack Website Copier?
@@ -375,7 +375,7 @@ Vytvořit protokol s chybami a hlášeními
 Generate DOS 8-3 filenames ONLY
 Vytvářet názvy souborů v DOS 8+3
 Generate ISO9660 filenames ONLY for CDROM medias
-
+Vytvářet názvy souborů POUZE podle ISO9660 pro média CDROM
 Do not create HTML error pages
 Nevytvářet HTML stránky s chybami
 Select file types to be saved to disk
@@ -461,7 +461,7 @@ Použít starší verze HTTP/1.0 požadavků (omezuje výkonost stroje)
 Attempt to limit retransfers through several tricks (file size test..)
 Pokus k zamezení opětovného přenosu pomocí různých způsobů (test velikosti souboru,..)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
-
+Pokus o omezení počtu odkazů přeskakováním podobných URL (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
 Zápis externích odkazů bez přihlášení/hesla
 Write internal links without query string
@@ -491,7 +491,7 @@ Protokoly
 DOS names (8+3)
 Jména souborů v DOS (8+3)
 ISO9660 names (CDROM)
-
+Názvy ISO9660 (CDROM)
 No error pages
 Žádné chybové stránky
 Primary Scan Rule
@@ -535,9 +535,9 @@ Použít proxy pro FTP přenos
 TimeOut(s)
 Časové limity
 Persistent connections (Keep-Alive)
-
+Trvalá spojení (Keep-Alive)
 Reduce connection time and type lookup time using persistent connections
-
+Zkrátit dobu připojování a zjišťování typu pomocí trvalých spojení
 Retries
 Počet opakování
 Size limit
@@ -573,7 +573,7 @@ Přípustné požadavky (pro servery)
 Update hack (limit re-transfers)
 Aktualizovat chytrou obnovu (zabrání znovu přenosu souborů)
 URL hacks (join similar URLs)
-
+Úpravy URL (sloučit podobné URL)
 Force old HTTP/1.0 requests (no 1.1)
 Použít pouze staré HTTP/1.0 požadavky (ne HTTP/1.1)
 Max connections / seconds
@@ -607,7 +607,7 @@ Protokol, rejstřík, cache
 Proxy
 Proxy
 MIME Types
-
+Typy MIME
 Do you really want to quit WinHTTrack Website Copier?
 Opravdu ukončit WinHTTrack Website Copier?
 Do not connect to a provider (already connected)
@@ -791,7 +791,7 @@ Zvolt existující projekt pro aktualizaci
 Click here to select path
 Klikni pro výběr cesty
 Select or create a new category name, to sort your mirrors in categories
-
+Vyber nebo vytvoř nový název kategorie pro roztřídění stažených webů do kategorií
 HTTrack Project Wizard...
 Pomocník HTTrack projektu..
 New project name:
@@ -803,7 +803,7 @@ Název projektu:
 Base path:
 Základní cesta:
 Project category:
-
+Kategorie projektu:
 C:\\My Web Sites
 C:\\Temp\\Projekty
 Type a new project name, \r\nor select existing project to update/resume
@@ -917,31 +917,31 @@ Stažení web stránek\nStažení web stránek + otázky\nStažení souborů\nSt
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
 Relativní URI/Absolutní URL (výchozí)\nAbsolutní URL/Absolutní URL\nAbsolutní URI/Absolutní URL\nPůvodní URL/Původní URL
 Open Source offline browser
-
+Open Source offline prohlížeč
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
-
+Website Copier/Offline prohlížeč. Zkopíruj si vzdálené weby do počítače. Zdarma.
 httrack, winhttrack, webhttrack, offline browser
-
+httrack, winhttrack, webhttrack, offline prohlížeč
 URL list (.txt)
-
+Seznam URL (.txt)
 Previous
-
+Předchozí
 Next
-
+Další
 URLs
-
+URL adresy
 Warning
-
+Upozornění
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
-
+Tvůj prohlížeč momentálně nepodporuje javascript. Pro lepší výsledky použij prohlížeč s podporou javascriptu.
 Thank you
-
+Děkujeme
 You can now close this window
-
+Nyní můžeš toto okno zavřít
 Server terminated
-
+Server byl ukončen
 A fatal error has occurred during this mirror
-
+Při tomto stahování došlo k závažné chybě
 View Documentation
 Zobrazit dokumentaci
 Go To HTTrack Website
@@ -1137,162 +1137,162 @@ Aktualizace nestáhla nic nového, proto byla obnovena předchozí kopie.\nPří
 Mirroring operation failed.\nSee log file(s) for the reason.
 Stahování selhalo.\nPříčinu najdeš v protokolech.
 Select font size
-Select font size
+Vyber velikost písma
 Minimum transfer rate
 Minimální přenosová rychlost
 Operation system Identity
-Operation system Identity
+Totožnost operačního systému
 Operation
-Operation
+Operace
 Activate Debugging Mode (httraqt.log)
 Aktivuj mód ladění (httraqt.log)
 Max size of any HTML file
 Maximální velikost HTML souboru
 Size
-Size
+Velikost
 Create Log files
-Create Log files
+Vytvářet protokoly
 Ok
-Ok
+OK
 Ready
-Ready
+Hotovo
 waiting
-waiting
+čekání
 Paused (select [File]/[Pause transfer] to continue)
-Paused (select [File]/[Pause transfer] to continue)
+Přerušeno (pro pokračování zvol [Soubor]/[Přerušit přenos])
 Site mirroring in progress [%s, %s]
 Probíhá stahování stránek [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
 Chyba při mazání hts-cache/new.* souborů, udělej to ručně
 Stop
-Stop
+Zastavit
 No
 Ne
 Progress
-Progress
+Průběh
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
-Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+Příklad:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
 URL list (*.txt)
-URL list (*.txt)
+Seznam URL (*.txt)
 Wrong URL(s)!
-Wrong URL(s)!
+Chybná URL adresa(y)!
 How You can thank a developer:
-How You can thank a developer:
+Jak můžeš poděkovat vývojáři:
 Share the link to this program or to this project
-Share the link to this program or to this project
+Sdílej odkaz na tento program nebo na tento projekt
 Report to developer about bugs or mistakes in the program
-Report to developer about bugs or mistakes in the program
+Nahlas vývojáři chyby nebo nepřesnosti v programu
 Donate
-Donate
+Přispěj
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
-\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(Prosíme o podání hlášení o jakýchkoliv chybách)\n\nVývoj:\nRozhraní (Windows): Xavier Roche\nRozhraní (založené na Qt4/Qt5): Eduard Kalinowski\nPavouk: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche a ostatní, kdo přispěli\nVELKÉ DÍKY za rady k překladu:\nRobert Lagadec (rlagadec@yahoo.fr)
 Get from the clipboard
-Get from the clipboard
+Vložit ze schránky
 Documents
-Documents
+Dokumenty
 Archives
-Archives
+Archivy
 Multimedia
-Multimedia
+Multimédia
 Open new GUI
-Open new GUI
+Otevřít nové okno programu
 Browse exists projects
-Browse exists projects
+Procházet existující projekty
 Step by step...
-Step by step...
+Krok za krokem...
 To the project page...
-To the project page...
+Na stránku projektu...
 About HTTraQt Website Copier...
-About HTTraQt Website Copier...
+O programu HTTraQt Website Copier...
 About Qt
-About Qt
+O Qt
 Question
-Question
+Otázka
 Open File
-Open File
+Otevřít soubor
 No URL!
-No URL!
+Chybí URL!
 The URL list is not complete!
-The URL list is not complete!
+Seznam URL není úplný!
 remove
-remove
+odstranit
 are you sure?
-are you sure?
+opravdu?
 Any subdirectory not empty!
-Any subdirectory not empty!
+Některý podadresář není prázdný!
 Save File
-Save File
+Uložit soubor
 &Language
-&Language
+&Jazyk
 Stop?
-Stop?
+Zastavit?
 No directory
-No directory
+Chybí adresář
 Creating error
-Creating error
+Chyba při vytváření
 Can not create directory!
-Can not create directory!
+Nelze vytvořit adresář!
 No project
-No project
+Chybí projekt
 Waiting for specific hour to start
-Waiting for specific hour to start
+Čekání na naplánovaný čas spuštění
 Mirror waiting [%d seconds]
-Mirror waiting [%d seconds]
+Stahování čeká [%d sekund]
 Error
-Error
+Chyba
 Build top Index
-Build top Index
+Vytvořit hlavní rejstřík
 Open
-Open
+Otevřít
 Make or correct translation
-Make or correct translation
+Vytvoř nebo oprav překlad
 Browser name
-Browser name
+Název prohlížeče
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+Sloučit archiv WARC, jeho index CDXJ a stažené stránky do jednoho souboru WACZ; zapne i archiv WARC a index CDXJ.
 Check HTTPS certificates
-Check HTTPS certificates
+Ověřovat certifikáty HTTPS
 Refuse a server whose certificate the system does not trust or that names another host.
-Refuse a server whose certificate the system does not trust or that names another host.
+Odmítnout server, jehož certifikátu systém nedůvěřuje nebo jehož certifikát je vydán pro jiného hostitele.
 Do not ask servers for compressed pages
-Do not ask servers for compressed pages
+Nežádat servery o komprimované stránky
 Internet protocol:
-Internet protocol:
+Internetový protokol:
 IPv4 and IPv6\nIPv4 only\nIPv6 only
-IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 a IPv6\nPouze IPv4\nPouze IPv6
 Multipath TCP:
 Multipath TCP:
 System default\nUse it where the system offers it\nDo not use it
-System default\nUse it where the system offers it\nDo not use it
+Výchozí nastavení systému\nPoužít, kde to systém nabízí\nNepoužívat
 Local address to send requests from:
-Local address to send requests from:
+Místní adresa pro odesílání požadavků:
 Send the other headers of the chosen browser
-Send the other headers of the chosen browser
+Odesílat i ostatní hlavičky zvoleného prohlížeče
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+Odesílat také hodnoty Accept, pořadí hlaviček a hlavičky Sec-Fetch daného prohlížeče a přes HTTPS i jeho client hints.
 E-mail address for the From header:
-E-mail address for the From header:
+E-mailová adresa pro hlavičku From:
 Convert links to UTF-8
-Convert links to UTF-8
+Převést odkazy do UTF-8
 The cookies file could not be copied into the project, so the cookies you chose were not used.
-The cookies file could not be copied into the project, so the cookies you chose were not used.
+Soubor s cookies se nepodařilo zkopírovat do projektu, takže zvolené cookies nebyly použity.
 Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
-Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+Otevře okno prohlížeče na adrese pod kurzorem. Přihlas se tam a pak je zavři: HTTrack použije tvoje přihlášení pro tento projekt.
 Put the address of the login page in the box, with the cursor on its line.
-Put the address of the login page in the box, with the cursor on its line.
+Zadej do pole adresu přihlašovací stránky a umísti kurzor na její řádek.
 Certificate error, the page was not loaded:
-Certificate error, the page was not loaded:
+Chyba certifikátu, stránka nebyla načtena:
 The browser stopped working. Click Done to keep what it had.
-The browser stopped working. Click Done to keep what it had.
+Prohlížeč přestal fungovat. Klikni na Hotovo, aby se zachovalo, co získal.
 The login was not kept:
-The login was not kept:
+Přihlášení nebylo uloženo:
 The login could not be saved in the project, so the mirror runs without it:
-The login could not be saved in the project, so the mirror runs without it:
+Přihlášení se nepodařilo uložit do projektu, takže stahování poběží bez něj:
 Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
-Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+Zvol protokol proxy. Tunel CONNECT použij pro proxy, které přijímají jen CONNECT, jako je HTTPTunnelPort sítě Tor. Proxy SOCKS5 obvykle naslouchají na portu 1080.
 No errors or warnings.
-No errors or warnings.
+Žádné chyby ani upozornění.
 Finish
-Finish
+Dokončit
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
-The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+Stahování je přerušeno, protože web vyžaduje nové přihlášení. Přihlásit se nyní v okně prohlížeče? Pokud zvolíš ne, stahování bude pokračovat bez něj.

@@ -299,6 +299,14 @@ def chunkcap_body(marker, size):
     return (head + b"abcdefgh" * (size // 8 + 1))[:size]
 
 
+OVERSIZE_LIMIT = 100000
+
+
+def oversize_body(marker):
+    head = b"<!-- " + marker + b' --><a href="hidden.html">hidden</a>\n'
+    return head + b"<p>" + b"oversize " * (OVERSIZE_LIMIT // 9 * 3) + b"</p>\n"
+
+
 def big_asset(name):
     ext = name.rsplit(".", 1)[-1]
     size = 200 + int(hashlib.sha256(name.encode()).hexdigest(), 16) % 3800
@@ -759,6 +767,8 @@ class Handler(SimpleHTTPRequestHandler):
     # ... and one that points the sitemap at the site root, to check a subtree
     # crawl is not widened by where the site chooses to put its sitemap.
     SCOPE_SITEMAP_UA = "scopesitemap"
+    # ... and one that names held/index.xml, which the test serves from --root.
+    HELD_SITEMAP_UA = "heldsitemap"
     # ... and one whose probe fails, with a body past the 1070 bytes that
     # issue #769's over-read needed.
     ERROR_ROBOTS_UA = "errorrobots"
@@ -878,6 +888,8 @@ class Handler(SimpleHTTPRequestHandler):
             body = "User-agent: *\nDisallow: /sitemap.xml\n"
         elif self.SCOPE_SITEMAP_UA in ua:
             body += f"Sitemap: http://{host}/scopesitemap.xml\n"
+        elif self.HELD_SITEMAP_UA in ua:
+            body += f"Sitemap: http://{host}/held/index.xml\n"
         elif self.NO_SITEMAP_UA not in ua:
             body += f"Sitemap: http://{host}/sitemapdir/index.xml\n"
         body = body.encode()
@@ -1068,8 +1080,13 @@ class Handler(SimpleHTTPRequestHandler):
         b'function join(a, b) { return a + "/" + b; }\n'
         b"var re = /^[a-z]+\\.[a-z]+$/;\n"
         b'var tpl = "<div class=\\"x\\">no link here</div>";\n'
-        b"console.log(join(cfg.name, tpl), re);\n"
+        b'var img = "<img srcset=\\"x";\n'
+        b"console.log(join(cfg.name, tpl), re, img);\n"
     )
+    # The same string in a style sheet; sheet.bin is its reference.
+    JSMIME_SHEET = b'a::after { content: "<img srcset=\\"x"; }\n'
+    # An untyped page whose URL looks like a script: still a page.
+    JSMIME_NODE = b"<html><body><a href=../nod1.html>x</a></body></html>\n"
 
     @staticmethod
     def jsmime_script(key):
@@ -1089,6 +1106,21 @@ class Handler(SimpleHTTPRequestHandler):
                 body += '\t<script%s src="%s/s.%s"></script>\n' % (attr, key, ext)
             body += '\t<script src="quiet/q.js"></script>\n'
             body += '\t<a href="quiet/q.bin">reference copy</a>\n'
+            # sent with no Content-Type
+            body += '\t<script src="quiet/notype"></script>\n'
+            body += '\t<link rel="stylesheet" href="quiet/sheet" />\n'
+            body += '\t<a href="quiet/sheet.bin">reference copy</a>\n'
+            body += '\t<a href="page/node.js">page</a>\n'
+            # a type the URL would override, then links that prove a scan
+            body += '\t<script src="quiet/plain.htm"></script>\n'
+            body += '\t<link rel="stylesheet" href="quiet/octet.htm" />\n'
+            body += '\t<script src="quiet/linked"></script>\n'
+            body += '\t<link rel="stylesheet" href="quiet/linkedsheet" />\n'
+            # a declared non-script type stays unscanned
+            body += '\t<script src="quiet/data.htm"></script>\n'
+            # a declared page or playlist keeps its own parser
+            body += '\t<script src="quiet/page.htm"></script>\n'
+            body += '\t<script src="quiet/list.htm"></script>\n'
             body += '\t<a href="json/d.json">data</a>\n'
             self.send_html(body)
             return
@@ -1097,6 +1129,47 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if rest == "quiet/q.bin":
             self.send_raw(self.JSMIME_QUIET, "application/octet-stream")
+            return
+        untyped = {
+            "quiet/notype": (self.JSMIME_QUIET, None),
+            "quiet/sheet": (self.JSMIME_SHEET, None),
+            "quiet/sheet.bin": (self.JSMIME_SHEET, "application/octet-stream"),
+            "page/node.js": (self.JSMIME_NODE, None),
+            "quiet/plain.htm": (self.JSMIME_QUIET, "text/plain"),
+            "quiet/octet.htm": (self.JSMIME_SHEET, "application/octet-stream"),
+            "quiet/linked": (b'var u = "/jsmime/unt1.html";\n', None),
+            "quiet/linkedsheet": (b"a { background: url(../unt2.html); }\n", None),
+            "quiet/data.htm": (b'var u = "/jsmime/jsn2.html";\n', "application/json"),
+            "quiet/page.htm": (b"<a href=/jsmime/htm1.html>x</a>\n", "text/html"),
+            "quiet/list.htm": (b"/jsmime/pls1.html\n", "audio/x-mpegurl"),
+        }
+        if rest in untyped:
+            self.send_raw(*untyped[rest])
+            return
+        # Loaded by a script or a style sheet, yet each keeps its own type.
+        if rest == "keep/index.html":
+            self.send_html(
+                '<script src="gone"></script><link rel="stylesheet" href="fail" />'
+                '<script src="pic"></script><script src="nul"></script>\n'
+            )
+            return
+        if rest in ("keep/gone", "keep/fail"):
+            body = b"no such file\n"
+            self.send_response(404 if rest == "keep/gone" else 500)
+            if rest == "keep/gone":
+                self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+            return
+        if rest == "keep/nul":
+            # untyped, and binary by its NULs
+            self.send_raw(b"var a = 1;\n" + b"\0" * 64, None)
+            return
+        if rest == "keep/pic":
+            cdispo = [("Content-Disposition", 'attachment; filename="pic.jpg"')]
+            self.send_raw(self.JSMIME_QUIET, "text/html", cdispo)
             return
         if rest == "json/d.json":
             # Not a script type: widening the JS set must not reach this one.
@@ -3473,6 +3546,117 @@ class Handler(SimpleHTTPRequestHandler):
     def route_maxclose_sized(self):
         self.send_raw(chunkcap_body(b"SIZED", MAXCLOSE_LIMIT * 3 // 2), CHUNKCAP_HTML)
 
+    # Pages past the in-memory limit that 3027 lowers to OVERSIZE_LIMIT: each
+    # links to a page that only a parse would find.
+    def route_oversize_index(self):
+        self.send_html(
+            '\t<a href="sized.html">sized</a>\n'
+            '\t<a href="sized.css">css</a>\n'
+            '\t<a href="chunked.html">chunked</a>\n'
+            '\t<a href="close.html">close</a>\n'
+            '\t<a href="small.html">small</a>\n'
+            '\t<a href="missing.html">missing</a>\n'
+            '\t<a href="pic.jpg">contested</a>\n'
+            '\t<a href="gzip.html">gzip</a>\n'
+            '\t<a href="cut.html">cut</a>\n'
+            '\t<a href="cutupd.html">cut on update</a>\n'
+        )
+
+    oversize_cutupd_seen = 0
+
+    def route_oversize_page(self, path):
+        name = path.rsplit("/", 1)[-1].split(".")[0]
+        lastmod = (("Last-Modified", BIG_LASTMOD),)
+        if name == "cutupd":
+            Handler.oversize_cutupd_seen += 1
+        if name == "sized" and self.headers.get("If-Modified-Since"):
+            self.send_response(304)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif path.endswith(".bin"):
+            # a cut file never spilled, so it stays
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", "200000")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(b"x" * 100000)
+            self.close_connection = True
+        elif name in ("rst", "hold"):
+            # half a spilled page, then a reset (rst) or a stall the client ends
+            body = oversize_body(b"OVERSIZE-" + name.upper().encode())
+            self.send_response(200)
+            self.send_header("Content-Type", CHUNKCAP_HTML)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body[: len(body) // 2])
+            self.wfile.flush()
+            if name == "hold":
+                self.connection.settimeout(30)
+                try:
+                    while self.connection.recv(4096):
+                        pass
+                except OSError:
+                    pass
+            else:
+                time.sleep(0.3)  # let the client read past the limit first
+                self.connection.setsockopt(
+                    socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0)
+                )
+                self.connection.close()
+            self.close_connection = True
+        elif path.endswith(".css"):
+            body = oversize_body(
+                b"/* OVERSIZE-SIZED-CSS */ @import url(hidden-css.css);"
+            )
+            self.send_raw(body, "text/css", lastmod)
+        elif name == "sized":
+            self.send_raw(oversize_body(b"OVERSIZE-SIZED"), CHUNKCAP_HTML, lastmod)
+        elif name == "gzip":
+            # small on the wire, past the limit once decoded
+            body = gzip.compress(oversize_body(b"OVERSIZE-GZIP"))
+            self.send_raw(body, CHUNKCAP_HTML, (("Content-Encoding", "gzip"),))
+        elif name == "pic":
+            # a contested extension, whose slot stays locked for the type sniff
+            self.send_raw(oversize_body(b"OVERSIZE-PIC"), CHUNKCAP_HTML)
+        elif name == "chunked":
+            self.send_chunked_pieces(
+                oversize_body(b"OVERSIZE-CHUNKED"), CHUNKCAP_HTML, piece=8192
+            )
+        elif name == "close":
+            # no Content-Length: the close ends the body
+            self.send_response(200)
+            self.send_header("Content-Type", CHUNKCAP_HTML)
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(oversize_body(b"OVERSIZE-CLOSE"))
+            self.close_connection = True
+        elif name == "cut" or (name == "cutupd" and Handler.oversize_cutupd_seen > 1):
+            # half the announced body, then close (cutupd after its 1st fetch)
+            body = oversize_body(b"OVERSIZE-CUT")
+            self.send_response(200)
+            self.send_header("Content-Type", CHUNKCAP_HTML)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body[: len(body) // 2])
+            self.close_connection = True
+        elif name == "cutupd":
+            body = oversize_body(b"OVERSIZE-CUTUPD")
+            self.send_raw(body, CHUNKCAP_HTML, lastmod)
+        elif name == "missing":
+            # an error page is never saved to disk, so the refusal stands
+            body = oversize_body(b"OVERSIZE-MISSING")
+            self.send_response(404)
+            self.send_header("Content-Type", CHUNKCAP_HTML)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif name == "small":
+            self.send_html('<p>OVERSIZE-SMALL</p><a href="small-found.html">x</a>')
+        else:
+            self.send_html("<p>OVERSIZE-%s</p>" % name.upper())
+
     # Aborts the chunked body with an RST, so the read fails rather than seeing a
     # clean EOF and the transfer is already in error before the framing check.
     def route_chunktrunc_reset(self):
@@ -3517,6 +3701,54 @@ class Handler(SimpleHTTPRequestHandler):
             "application/pdf",
             extra_headers=[("Content-Disposition", cdispo)],
         )
+
+    # Content-Disposition beside a Content-Type, under URLs that look like a
+    # page: a script or style sheet keeps its type, and a page named as a
+    # spreadsheet is not parsed. Each .bin is a never-scanned reference.
+    CDTYPE_SCRIPT = b'var c = [{"text": "see <img srcset=\\"}];alert(1)//"}];\n'
+    CDTYPE_LINKED = b'var page = "fromscript.html";\n'
+    CDTYPE_SHEET = b"body { background: url(bg.png); }\n"
+    CDTYPE_EXPORT = b'<html><body><a href="unseen.html">x</a></body></html>\n'
+    CDTYPE_NAMED = b'<html><body><a href="seen.html">x</a></body></html>\n'
+    CDTYPE_SVG = b'<svg xmlns="http://www.w3.org/2000/svg"><a href="%s">x</a></svg>\n'
+    # last URL component: body, Content-Type, Content-Disposition file name
+    CDTYPE_FILES = {
+        "comments.htm": (CDTYPE_SCRIPT, "text/javascript", "comments.js"),
+        "comments.bin": (CDTYPE_SCRIPT, "application/octet-stream", None),
+        "noext": (CDTYPE_LINKED, "text/javascript", "noext.js"),
+        "sheet.html": (CDTYPE_SHEET, "text/css", "sheet.css"),
+        "bg.png": (FAKE_PNG, "image/png", None),
+        "export.htm": (CDTYPE_EXPORT, "text/html", "export.xls"),
+        "export.bin": (CDTYPE_EXPORT, "application/octet-stream", None),
+        "named.htm": (CDTYPE_NAMED, "text/html", "named.html"),
+        "pic.svg": (CDTYPE_SVG % b"svgunseen.html", "image/svg+xml", "pic.jpg"),
+        "pic.bin": (CDTYPE_SVG % b"svgunseen.html", "application/octet-stream", None),
+        "plain.svg": (CDTYPE_SVG % b"svgseen.html", "image/svg+xml", None),
+    }
+
+    def route_cdtype_index(self):
+        self.send_html(
+            '\t<script src="comments.htm"></script>\n'
+            '\t<a href="comments.bin">reference copy</a>\n'
+            '\t<script src="noext"></script>\n'
+            '\t<link rel="stylesheet" href="sheet.html" />\n'
+            '\t<a href="export.htm">export</a>\n'
+            '\t<a href="export.bin">reference copy</a>\n'
+            '\t<a href="named.htm">named</a>\n'
+            '\t<img src="pic.svg" />\n'
+            '\t<a href="pic.bin">reference copy</a>\n'
+            '\t<img src="plain.svg" />\n'
+        )
+
+    def route_cdtype(self):
+        body, ctype, filename = self.CDTYPE_FILES[self.path.rsplit("/", 1)[1]]
+        extra = []
+        if filename is not None:
+            extra.append(("Content-Disposition", 'inline; filename="%s"' % filename))
+        self.send_raw(body, ctype, extra_headers=extra)
+
+    def route_cdtype_target(self):
+        self.send_html("\tTarget %s reached.\n" % self.path)
 
     # 302 whose Location carries a #fragment (#204): the fragment is a UA anchor
     # that must be dropped before the target is fetched. A leaked '#' reaches the
@@ -3891,6 +4123,35 @@ class Handler(SimpleHTTPRequestHandler):
 
     def route_mini304_page(self):
         self.big_send(b"<html><body>tiny cacheable page</body></html>\n", "text/html")
+
+    # --- /nswap/: an --update -N change makes kept PDFs trade names (#2809)
+    NSWAP_PAGES = {
+        "/nswap/swap.html": ("p?a=1&b=2", "p?a=2&b=1"),
+        "/nswap/chain.html": ("p?a=1&b=2", "p?a=2&b=3", "p?a=3&b=4"),
+        "/nswap/dir.html": ("p?a=1&b=2",),
+        "/nswap/late.html": ("late2.html", "p?a=1&b=3"),
+        "/nswap/late2.html": ("p?a=2&b=1",),
+        "/nswap/stray.html": ("p?a=1&b=2",),
+    }
+
+    def route_nswap_page(self):
+        links = "".join(
+            '<a href="%s">p</a>\n' % href.replace("&", "&amp;")
+            for href in self.NSWAP_PAGES[urlsplit(self.path).path]
+        )
+        self.big_send(
+            ("<html><body>\n%s</body></html>\n" % links).encode(), "text/html"
+        )
+
+    def route_nswap_p(self):
+        query = urlsplit(self.path).query
+        # hold this 304 until late2.html has named its partner
+        if self.headers.get("If-Modified-Since"):
+            sys.stderr.write("NSWAP-COND %s\n" % query)
+            sys.stderr.flush()
+            if query == "a=1&b=3":
+                time.sleep(2)
+        self.big_send(b"%PDF-1.4\nnswap " + query.encode() + b"\n", "application/pdf")
 
     # --- /mime304/: a -mime: filter must hold when the server answers 304 ---
     def route_mime304_index(self):
@@ -5015,6 +5276,45 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.send_raw(self.FAKE_PNG, "image/png")
 
+    def route_ownedjar(self, path):
+        """A page linking names a flat layout saves over the engine's own files.
+        The mode file at the root picks what those links get: a 200 or (by
+        default) a 404 setting a cookie, a dropped connection, a 304, or
+        "jar": a binary 200 whose body is the file ownedjar.body."""
+        if path.endswith("/page.html"):
+            self.send_html(
+                '<script id="jar" src="cookies.txt"></script>'
+                '<script id="log" src="hts-log.txt"></script>'
+                '<script id="note" src="notes.txt"></script>'
+            )
+            return
+        try:
+            with open(os.path.join(self.directory, "ownedjar.mode")) as f:
+                mode = f.read().strip()
+        except OSError:
+            mode = "404"
+        if mode == "drop":
+            self.close_connection = True
+            return
+        if mode == "304":
+            self.send_response(304)
+            self.end_headers()
+            return
+        ctype = "text/plain"
+        if mode == "jar":
+            with open(os.path.join(self.directory, "ownedjar.body"), "rb") as f:
+                body = f.read()
+            ctype = "application/octet-stream"
+        else:
+            body = b"PUBLIC\n" if mode == "200" else b"gone\n"
+        self.send_response(404 if mode == "404" else 200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Set-Cookie", "sid=JAR-SECRET; Path=/")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
     # --- a web-font stylesheet, Google Fonts' shape (#139) -----------------
     # The <link> names an extension-less path, which no default scan rule can
     # match, and the sheet's own url() assets sit on this same foreign host.
@@ -5149,6 +5449,64 @@ class Handler(SimpleHTTPRequestHandler):
 
     def route_namedrift_stale(self):
         self.send_raw(b"<html><body><p>NAMEDRIFT-STALE</p></body></html>", "text/html")
+
+    # --- a URL whose type changes between crawls ----------------------------
+    # /typeflip/<mode>/: "topdf" and "tohtml" flip about and about.php after the
+    # first crawl, "pdf" and "html" never do. In "keep", doc.pdf and file answer
+    # 304 on the update, while gone.pdf, lost and page answer 404. In "redir", a
+    # becomes a redirect to old, which becomes a PDF. In "swap" and "swapflip",
+    # p?QUERY is a PDF holding QUERY, but swapflip's p?a=2&b=1 starts as HTML.
+
+    def route_typeflip(self):
+        parts = urlsplit(self.path).path.split("/")
+        mode, name = parts[2], "/".join(parts[3:])
+        links = {
+            "keep": ("doc.pdf", "file", "gone.pdf", "lost", "page"),
+            "redir": ("a", "old"),
+            "swap": ("p?a=1&b=2", "p?a=2&b=1"),
+            "swapflip": ("p?a=2&b=1", "p?a=1&b=2"),
+        }.get(mode, ("about", "about.php"))
+        if name == "index.html":
+            self.refetch_pass()  # counts the crawls of this mode
+            self.send_html("".join('\t<a href="%s">x</a>\n' % n for n in links))
+            return
+        crawl = Handler.REFETCH_SEEN.get("/typeflip/%s/index.html" % mode, 1)
+        query = urlsplit(self.path).query
+        if mode in ("swap", "swapflip") and name == "p":
+            if mode == "swapflip" and query == "a=2&b=1" and crawl <= 1:
+                self.send_html("\t<p>TYPEFLIP-%s</p>\n" % query)
+            else:
+                body = "%%PDF-1.4\nTYPEFLIP-%s\n" % query
+                self.big_send(body.encode(), "application/pdf")
+            return
+        if name not in links:
+            self.send_error(404)
+            return
+        if mode == "keep":
+            if name in ("gone.pdf", "lost", "page") and crawl > 1:
+                self.send_error(404)
+            elif name == "page":
+                self.send_html("\t<p>TYPEFLIP-PAGE</p>\n")
+            else:
+                self.big_send(b"%PDF-1.4\nTYPEFLIP-KEEP\n", "application/pdf")
+            return
+        if mode == "redir" and name == "a" and crawl > 1:
+            self.send_response(301)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Location", "old")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        first = {"topdf": "html", "tohtml": "pdf", "redir": "html"}.get(mode, mode)
+        later = {"topdf": "pdf", "tohtml": "html", "redir": "pdf"}.get(mode, mode)
+        kind = first if crawl <= 1 else later
+        marker = "TYPEFLIP-%s-%s" % (name, kind)
+        if kind == "pdf":
+            self.send_raw(("%%PDF-1.4\n%s\n" % marker).encode(), "application/pdf")
+        else:
+            self.send_raw(
+                ("<html><body><p>%s</p></body></html>" % marker).encode(), "text/html"
+            )
 
     # --- two URLs whose save names collide, in flipping order (#1421) -------
     # dupe.php answers text/html, so it wants dupe.html, which dupe.html also
@@ -5344,14 +5702,15 @@ class Handler(SimpleHTTPRequestHandler):
     WARC100_INTERIM_BODY = b"<html><body><p>WARC100-INTERIM</p></body></html>\r\n\r\n"
     WARC100_PLAIN_BODY = b"<html><body><p>WARC100-NOINTER</p></body></html>\r\n\r\n"
 
-    def send_bare_body(self, body, interim=False):
+    def send_bare_body(self, body, interim_fields=None):
         """HTTP/0.9-style reply: no status line and no headers, end-of-body is
-        the close. httrack takes its "bogus server" branch on the leading '<'."""
+        the close. httrack takes its "bogus server" branch on the leading '<'.
+        INTERIM_FIELDS, when given, go in a 100 Continue sent first."""
         self.close_connection = True
         try:
-            if interim:
+            if interim_fields is not None:
                 self.wfile.write(
-                    b"HTTP/1.1 100 Continue\r\nX-Interim-Header: yes\r\n\r\n"
+                    b"HTTP/1.1 100 Continue\r\n" + interim_fields + b"\r\n\r\n"
                 )
                 self.wfile.flush()
             self.wfile.write(body)
@@ -5368,7 +5727,9 @@ class Handler(SimpleHTTPRequestHandler):
         )
 
     def route_warc100_interim(self):
-        self.send_bare_body(self.WARC100_INTERIM_BODY, interim=True)
+        self.send_bare_body(
+            self.WARC100_INTERIM_BODY, interim_fields=b"X-Interim-Header: yes"
+        )
 
     def route_warc100_plain(self):
         self.send_bare_body(self.WARC100_PLAIN_BODY)
@@ -5389,6 +5750,87 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.flush()
         except OSError:
             pass
+
+    # --- framing fields inside an interim 100 ------------------------------
+    # Each /interim/ page equals its /interim/plain- twin, sent without the 100.
+    INTERIM_BARE = {
+        # a 1-byte chunk size, far below the bytes already held
+        "chunked": (b"Transfer-Encoding: chunked", b"<html>\n\n1\r\n" + b"B" * 2000),
+        "empty": (b"Content-Length: 0", b"<p>INTERIM-EMPTY " + b"A" * 30 + b"</p>"),
+    }
+
+    def route_interim_index(self):
+        self.send_html(
+            "".join(
+                '\t<a href="%s.html">x</a><a href="plain-%s.html">y</a>\n' % (n, n)
+                for n in ("chunked", "empty", "sized")
+            )
+        )
+
+    def route_interim_page(self):
+        name = self.path.rsplit("/", 1)[-1][: -len(".html")]
+        plain = name.startswith("plain-")
+        name = name[len("plain-") :] if plain else name
+        if name != "sized":
+            field, body = self.INTERIM_BARE[name]
+            self.send_bare_body(body, None if plain else field)
+            return
+        self.close_connection = True
+        try:
+            if not plain:
+                self.wfile.write(
+                    b"HTTP/1.1 100 Continue\r\nTransfer-Encoding: chunked\r\n\r\n"
+                )
+            body = b"<p>INTERIM-SIZED</p>\n"
+            self.wfile.write(
+                b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n"
+                b"Connection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body
+            )
+            self.wfile.flush()
+            self.connection.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
+    # A 200 cut at half, then a chunked 206 with the rest on the Range retry.
+    RESUME_CHUNKED_BODY = bytes(range(256)) * 32
+
+    def route_resume_chunked(self):
+        body = self.RESUME_CHUNKED_BODY
+        half = len(body) // 2
+        self.close_connection = True
+        if self.headers.get("Range") == "bytes=%d-" % half:
+            self.send_response(206)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header(
+                "Content-Range", "bytes %d-%d/%d" % (half, len(body) - 1, len(body))
+            )
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            rest = body[half:]
+            for i in range(0, len(rest), 1000):
+                piece = rest[i : i + 1000]
+                self.wfile.write(b"%X\r\n" % len(piece) + piece + b"\r\n")
+            self.wfile.write(b"0\r\n\r\n")
+        else:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body[:half])
+        self.wfile.flush()
+
+    def route_resume_chunked_index(self):
+        self.send_html('\t<a href="file.bin">file</a><a href="whole.bin">whole</a>\n')
+
+    def route_resume_chunked_whole(self):
+        self.send_raw(self.RESUME_CHUNKED_BODY, "application/octet-stream")
+
+    # A gzip-labelled text file whose body does not decode.
+    def route_codedfail_index(self):
+        self.send_html('\t<a href="notes.txt">notes</a>\n')
+
+    def route_codedfail_notes(self):
+        self.send_coded(b"\x1f\x8b\x08\x00broken", "text/plain")
 
     # A playlist already on disk, with no cache entry: a plain GET gets a 304.
     def route_stale_index(self):
@@ -5647,6 +6089,18 @@ class Handler(SimpleHTTPRequestHandler):
         "/warc100/interim.html": route_warc100_interim,
         "/warc100/plain.html": route_warc100_plain,
         "/warc100/normal.html": route_warc100_normal,
+        "/interim/index.html": route_interim_index,
+        "/interim/chunked.html": route_interim_page,
+        "/interim/plain-chunked.html": route_interim_page,
+        "/interim/empty.html": route_interim_page,
+        "/interim/plain-empty.html": route_interim_page,
+        "/interim/sized.html": route_interim_page,
+        "/interim/plain-sized.html": route_interim_page,
+        "/resumechunked/index.html": route_resume_chunked_index,
+        "/resumechunked/file.bin": route_resume_chunked,
+        "/resumechunked/whole.bin": route_resume_chunked_whole,
+        "/codedfail/index.html": route_codedfail_index,
+        "/codedfail/notes.txt": route_codedfail_notes,
         "/stale/index.html": route_stale_index,
         "/stale/nm.m3u": route_stale_notmodified,
         "/unsaved/index.html": route_unsaved_index,
@@ -5900,6 +6354,13 @@ class Handler(SimpleHTTPRequestHandler):
         "/errpage/good.html": route_errpage_good,
         "/errpage/missing.html": route_errpage_missing,
         "/errpage/empty.html": route_errpage_empty,
+        "/nswap/swap.html": route_nswap_page,
+        "/nswap/chain.html": route_nswap_page,
+        "/nswap/dir.html": route_nswap_page,
+        "/nswap/late.html": route_nswap_page,
+        "/nswap/late2.html": route_nswap_page,
+        "/nswap/stray.html": route_nswap_page,
+        "/nswap/p": route_nswap_p,
         "/mime304/index.html": route_mime304_index,
         "/mime304/pic.gif": route_mime304_pic,
         "/mime304/page.html": route_mime304_page,
@@ -5917,6 +6378,23 @@ class Handler(SimpleHTTPRequestHandler):
         "/cdispo/index.html": route_cdispo_index,
         "/cdispo/fetch.php": route_cdispo,
         "/cdispo/evil.php": route_cdispo,
+        "/cdispo/typed.html": route_cdtype_index,
+        "/cdispo/comments.htm": route_cdtype,
+        "/cdispo/comments.bin": route_cdtype,
+        "/cdispo/noext": route_cdtype,
+        "/cdispo/sheet.html": route_cdtype,
+        "/cdispo/bg.png": route_cdtype,
+        "/cdispo/export.htm": route_cdtype,
+        "/cdispo/export.bin": route_cdtype,
+        "/cdispo/named.htm": route_cdtype,
+        "/cdispo/pic.svg": route_cdtype,
+        "/cdispo/pic.bin": route_cdtype,
+        "/cdispo/plain.svg": route_cdtype,
+        "/cdispo/svgseen.html": route_cdtype_target,
+        "/cdispo/svgunseen.html": route_cdtype_target,
+        "/cdispo/fromscript.html": route_cdtype_target,
+        "/cdispo/seen.html": route_cdtype_target,
+        "/cdispo/unseen.html": route_cdtype_target,
         "/hostalias/moved.html": route_hostalias_moved,
         "/hostalias/noext": route_hostalias_noext,
         "/hostalias/sitemap.xml": route_hostalias_sitemap,
@@ -6354,6 +6832,9 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith("/filelink/"):
             self.route_filelink()
             return True
+        if path.startswith("/typeflip/"):
+            self.route_typeflip()
+            return True
         if path.startswith("/foreign/"):
             self.route_foreign()
             return True
@@ -6362,6 +6843,12 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith(("/keepalive/", "/kalist/")):
             self.route_keepalive(path)
+            return True
+        if path.startswith("/oversize/"):
+            if path == "/oversize/index.html":
+                self.route_oversize_index()
+            else:
+                self.route_oversize_page(path)
             return True
         if path.startswith("/telist/"):
             self.route_telist(path)
@@ -6374,6 +6861,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/fetchmeta/"):
             self.route_fetchmeta()
+            return True
+        if path.startswith("/ownedjar/"):
+            self.route_ownedjar(path)
             return True
         if path.startswith("/webfont/"):
             self.route_webfont()

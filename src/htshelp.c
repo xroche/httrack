@@ -699,7 +699,8 @@ void help(const char *app, int more) {
   infomsg("  f2 *one single log file");
   infomsg("  I *make an index (I0 don't make)");
   infomsg(" %i  make a top index for a project folder (* %i0 don't make)");
-  infomsg(" %I  make an searchable index for this mirror (* %I0 don't make)");
+  infomsg(" %I  make a searchable index: %I1 index.txt, %I2 sindex.html (* %I0 "
+          "don't make)");
   infomsg("");
   infomsg("Expert options:");
   infomsg("  pN priority mode: (* p3)");
@@ -837,6 +838,7 @@ void help(const char *app, int more) {
   infomsg
     ("--catchurl            create a temporary proxy to capture an URL or a form post URL");
   infomsg("--clean               erase cache & log files");
+  infomsg("--allow-root          run as root, which is refused otherwise");
   infomsg("");
   infomsg("--http10              force http/1.0 requests (-%h)");
   infomsg("");

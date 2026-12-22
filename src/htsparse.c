@@ -429,6 +429,26 @@ static hts_boolean is_http_method(hts_span s) {
   return hts_span_index_ci(s, methods) >= 0;
 }
 
+/* Does s open with a scheme we fetch, then "//" and a host? A bare "https:"
+   is a protocol name in code, not a link. */
+static hts_boolean dirty_scheme_names_host(const char *s) {
+  static const char *const schemes[] = {"http:", "ftp:",
+#if HTS_USEOPENSSL
+                                        "https:",
+#endif
+                                        NULL};
+  size_t i;
+
+  for (i = 0; schemes[i] != NULL; i++) {
+    const char *rest = s;
+
+    if (hts_skip_prefix_ci(&rest, schemes[i]))
+      return rest[0] == '/' && rest[1] == '/' && rest[2] != '\0' &&
+             strchr("/\\ \t\r\n\v\f", rest[2]) == NULL;
+  }
+  return HTS_FALSE;
+}
+
 /* Contract in htsparse.h. */
 hts_boolean hts_dirty_link_is_url(httrackp *opt, hts_span str, char lastc,
                                   hts_boolean inscript) {
@@ -473,17 +493,21 @@ hts_boolean hts_dirty_link_is_url(httrackp *opt, hts_span str, char lastc,
 
   // a trailing '+' concatenates, so only an extension speaks for the string
   if (lastc != '+') {
-    // "Comparisons of scheme names MUST be case-insensitive" (RFC2616)
-    if (hts_starts_with_ci(tempo, "http:") || hts_starts_with_ci(tempo, "ftp:")
-#if HTS_USEOPENSSL
-        || hts_starts_with_ci(tempo, "https:")
-#endif
-    )
+    if (dirty_scheme_names_host(tempo))
       url_ok = HTS_TRUE;
     else if (hts_lastchar(tempo) == '/') {
       /* A trailing slash alone is no evidence inside a script, where "/" and
-         "image/" are ordinary strings. */
-      if (inscript &&
+         "image/" are ordinary strings. A blank means prose, a byte RFC 3986
+         forbids in a path (those not refused above) means a regex such as
+         "/[0-9]+/", and a colon
+         before the first slash means a scheme with no host. The host of a
+         "//host/" link may hold brackets. */
+      const char *const path = tempo[0] == '/' && tempo[1] == '/'
+                                   ? tempo + 2 + strcspn(tempo + 2, "/")
+                                   : tempo;
+
+      if (inscript && strpbrk(path, " []\\^|{}`") == NULL &&
+          memchr(tempo, ':', strcspn(tempo, "/")) == NULL &&
           (had_fragment_or_query || link_dir_is_multisegment(tempo)))
         url_ok = HTS_TRUE;
     }
@@ -1855,6 +1879,7 @@ typedef struct parse_state {
     int intag;                   /* inside a tag */
     const char *intag_start;     /* the '<' of the current tag */
     const char *intag_name;      /* the current tag's name */
+    const char *intag_name_lax;  /* the name past blanks and quotes too */
     const char *intag_startattr; /* start of the current attribute */
     int intag_start_valid;       /* intag_start points at a real tag */
     int intag_ctype; /* meta http-equiv: 1 content-type, 2 refresh */
@@ -1934,6 +1959,7 @@ static void parse_emit_footer(parse_state *const ps, const httrackp *const opt,
       char BIGSTK tempo[1024 + HTS_URLMAXSIZE * 2];
       char gmttime[256];
       char BIGSTK safe_adr[HTS_URLMAXSIZE * 3 + 4];
+      char BIGSTK plain_fil[HTS_URLMAXSIZE * 2];
       char BIGSTK safe_fil[HTS_URLMAXSIZE * 3 + 4];
       char BIGSTK safe_url[HTS_URLMAXSIZE * 6 + 16];
       char safe_lastmod[sizeof(r->lastmodified) * 3 + 4];
@@ -1954,7 +1980,11 @@ static void parse_emit_footer(parse_state *const ps, const httrackp *const opt,
       // credentials are already stripped and the scheme is a literal, so no
       // re-escaping
       html_inline_safe(url_host, HTS_BUF(safe_adr), HTS_TRUE);
-      html_inline_safe(heap_fil(opt, ptr), HTS_BUF(safe_fil), HTS_TRUE);
+      // a posted form, a password perhaps, stays out of the saved page
+      if (!hts_buf_put_span(HTS_BUF(plain_fil),
+                            fil_without_post(heap_fil(opt, ptr))))
+        plain_fil[0] = '\0';
+      html_inline_safe(plain_fil, HTS_BUF(safe_fil), HTS_TRUE);
       snprintf(safe_url, sizeof(safe_url), "%s%s%s", url_scheme, safe_adr,
                safe_fil);
       snprintf(status_str, sizeof(status_str), "%d", r->statuscode);
@@ -2187,11 +2217,14 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
   for (ps->tag.intag_name = ps->html + 1; is_realspace(*ps->tag.intag_name);
        ps->tag.intag_name++)
     ;
+  /* Skipped once here, because each attribute asks for the name again. */
+  ps->tag.intag_name_lax =
+      ps->tag.intag_start + 1 + strspn(ps->tag.intag_start + 1, HTS_SPACES);
   ps->tag.intag_start_valid = 1;
   codebase[0] = '\0'; // a codebase belongs to one tag
 
   // meta http-equiv: remember which header it overrides
-  if (check_tag(ps->tag.intag_start, "meta")) {
+  if (check_tag_name(ps->tag.intag_name_lax, "meta")) {
     int pos;
 
     // <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
@@ -2275,9 +2308,9 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
 
     // enter the script or style body only now, once its src= is parsed
     if ((ps->tag.intag_start_valid) &&
-        (check_tag(ps->tag.intag_start, "script") ||
-         check_tag(ps->tag.intag_start, "style"))) {
-      if (check_tag(ps->tag.intag_start, "script")) {
+        (check_tag_name(ps->tag.intag_name_lax, "script") ||
+         check_tag_name(ps->tag.intag_name_lax, "style"))) {
+      if (check_tag_name(ps->tag.intag_name_lax, "script")) {
         ps->script.inscript_name = "script";
         ps->script.incss = 0;
       } else {
@@ -2685,7 +2718,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
     lk->p = rech_tageq(ps->html, "href");
     if (lk->p) { // is it a <base href>?
       if ((ps->tag.intag_start_valid) &&
-          check_tag(ps->tag.intag_start, "base")) {
+          check_tag_name(ps->tag.intag_name_lax, "base")) {
         // base href and codebase do not mix well
         lk->p_type = HTS_LINK_BASE;
       }
@@ -2785,7 +2818,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
       if (lk->p) {
         // inside an <applet>
         if ((ps->tag.intag_start_valid) &&
-            check_tag(ps->tag.intag_start, "applet")) {
+            check_tag_name(ps->tag.intag_name_lax, "applet")) {
           // the codebase is written before it
           lk->p_type = HTS_LINK_APPLET_CODE;
           lk->add_class = 1; // add .class if missing
@@ -2848,7 +2881,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
       if (lk->p) {
         // inside an <applet>
         if ((ps->tag.intag_start_valid) &&
-            check_tag(ps->tag.intag_start, "applet")) {
+            check_tag_name(ps->tag.intag_name_lax, "applet")) {
           lk->p_type = HTS_LINK_CODEBASE;
         } else
           lk->p = -1; // stop looking
@@ -2859,7 +2892,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
     if (lk->p == 0) {
       if (opt->robots) {
         if ((ps->tag.intag_start_valid) &&
-            check_tag(ps->tag.intag_start, "meta")) {
+            check_tag_name(ps->tag.intag_name_lax, "meta")) {
           if (!ps->page.nofollow && rech_tageq(ps->html, "name") &&
               meta_robots_nofollow(str, ps->tag.intag_start, ps->html))
             // follow no link of this page
@@ -3064,6 +3097,10 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
                 (void) hts_fwrite_exact(cat_data, (size_t) cat_data_len, fp);
               }
               fclose(fp);
+              hts_owned_note(
+                  opt,
+                  hts_optpath(opt, StringBuff(opt->path_html_utf8), cat_name),
+                  HTS_OWNED_THIS_RUN);
               usercommand(
                   opt, 0, NULL,
                   hts_optpath(opt, StringBuff(opt->path_html_utf8), cat_name),

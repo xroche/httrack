@@ -94,6 +94,8 @@ typedef struct lien_adrfilsave lien_adrfilsave;
 // Attention, définition existante également dans le shell
 // (à modifier avec celle-ci)
 #define POSTTOK "?>post"
+/* Returns fil cut at its POSTTOK form, which only the request may carry. */
+hts_span fil_without_post(const char *fil);
 
 /* Is this Location free of the >post: tokens? A redirect naming one makes the
    engine send a local file back to whoever chose the value, so every place
@@ -565,6 +567,18 @@ HTS_CHECK_RESULT hts_boolean hts_sni_hostname(const char *url_adr, hts_buf out);
    system CA store and its certificate names url_adr's host (--check-cert).
    FALSE when the checks could not be armed: the caller must not connect. */
 HTS_CHECK_RESULT hts_boolean hts_ssl_check_cert(SSL *ssl, const char *url_adr);
+
+/* Bound the socket bytes one OpenSSL call may read, so a peer streaming
+   messages OpenSSL skips cannot hold the crawl past its limits. Hold it around
+   every call that may read, writes included: past the cap the call returns
+   SSL_ERROR_WANT_READ. */
+typedef struct {
+  BIO *bio;       /* ssl's read side, borrowed */
+  uint32_t start; /* its byte count when the call began, modulo 2^32 */
+} hts_ssl_read_cap;
+
+void hts_ssl_read_cap_hold(hts_ssl_read_cap *cap, SSL *ssl);
+void hts_ssl_read_cap_release(hts_ssl_read_cap *cap);
 #endif
 
 /* TRUE if HOST is an IPv6 literal, or ends in a number as an IPv4 address
@@ -618,6 +632,8 @@ int hts_xfread_bytewise_count(void);
    downstream and its allocations add a trailing NUL, so every producer of
    r->size must refuse where http_xfread1() does. */
 HTS_CHECK_RESULT hts_boolean hts_inmem_size_fits(LLint size);
+/* Would the next in-memory read of up to bufl bytes into r still fit? */
+HTS_CHECK_RESULT hts_boolean hts_inmem_read_fits(const htsblk *r, int bufl);
 
 /* How did a resolve end? */
 typedef enum hts_dns_status {
@@ -647,6 +663,10 @@ const char *hts_dns_strerror(const hts_dns_result *res);
 /* People read this message beside STATUSCODE_ADDR_REFUSED, and code must
    never test it. */
 #define HTS_ADDR_REFUSED_MSG "Refused: the server's address is private"
+#define HTS_ADDR_PANEL_MSG "Refused: the WebHTTrack panel's own address"
+
+/* Is addr, at port, the panel hts_set_panel_port() named? */
+HTS_CHECK_RESULT hts_boolean hts_addr_is_panel(const SOCaddr *addr, int port);
 
 /* The IP address of a, in network order: 4 bytes for IPv4 and for an
    IPv4-mapped IPv6 address, 16 for IPv6, empty for any other family. The span

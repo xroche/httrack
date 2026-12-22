@@ -1,0 +1,70 @@
+#!/bin/bash
+#
+# ProxyTrack opens a saved file by its UTF-8 X-Save name, not as ANSI. Only
+# the Windows legs can fail it, since a POSIX name is bytes.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+# make check puts a relative src/ on PATH, so resolve it before any cd
+bin=$(command -v proxytrack) || fail "proxytrack not found on PATH"
+case "$bin" in
+/*) ;;
+*) bin="$(cd "$(dirname "$bin")" && pwd)/$(basename "$bin")" ;;
+esac
+
+dir=$(mktemp -d)
+cleanup_push rm -rf "$dir"
+
+body='<rss>honest feed</rss>'
+
+# The files are named from Python, which keeps the shell's and the console's
+# code pages out of it. With X-In-Cache: 0 the body is on disk only, which is
+# how the engine stores anything but HTML.
+make_mirror() { # $1 = mirror root
+    "$python" -I - "$(nativepath "$1")" "$body" <<'PY'
+import os
+import sys
+import zipfile
+
+root, body = sys.argv[1], sys.argv[2].encode("ascii")
+# xn--efvy88h.com's folder: the engine spells the host in Unicode
+save = "新闻.com/feed.xml"
+os.makedirs(os.path.join(root, os.path.dirname(save)))
+with open(os.path.join(root, save), "wb") as f:
+    f.write(body)
+os.makedirs(os.path.join(root, "hts-cache"))
+zi = zipfile.ZipInfo("http://xn--efvy88h.com/feed.xml")
+zi.extra = (
+    "X-In-Cache: 0\r\nX-StatusCode: 200\r\nX-StatusMessage: OK\r\n"
+    "X-Size: %d\r\nContent-Type: application/xml\r\nX-Save: %s\r\n"
+    % (len(body), save)
+).encode("utf-8")
+with zipfile.ZipFile(os.path.join(root, "hts-cache", "new.zip"), "w") as z:
+    z.writestr(zi, b"")
+PY
+}
+
+# ProxyTrack gets the archive's name on its command line, which Windows hands
+# over in the ANSI code page. The "café" round puts a non-ASCII root in front
+# of the UTF-8 save name, and the joined path must still name the file.
+for root in plain 'café'; do
+    mkdir "$dir/$root"
+    make_mirror "$dir/$root"
+    rm -f "$dir/out.arc"
+    (
+        cd "$dir" || exit 1
+        "$bin" --convert out.arc "$root/hts-cache/new.zip"
+    ) >"$dir/log" 2>&1
+    subshell_ok $? "proxytrack died under $root: $(cat "$dir/log")"
+    grep -qF '(1 items added)' "$dir/log" ||
+        fail "the cache under $root did not load: $(cat "$dir/log")"
+    grep -qaF -- "$body" "$dir/out.arc" ||
+        fail "the file saved under a UTF-8 name is not served under $root: $(cat "$dir/log")"
+done
+
+echo "OK: ProxyTrack serves a file saved under a UTF-8 name"

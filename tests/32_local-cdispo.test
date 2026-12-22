@@ -15,3 +15,16 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
     --found 'cdispo/evil.pdf' \
     --not-found 'evil.pdf' \
     httrack 'BASEURL/cdispo/index.html'
+
+# A Content-Disposition name keeps a declared script or style sheet as such,
+# and stops a page or SVG named as a non-page from being parsed.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --files-identical 'cdispo/comments.js' 'cdispo/comments.bin' \
+    --found 'cdispo/noext.js' --found 'cdispo/fromscript.html' \
+    --found 'cdispo/sheet.css' --found 'cdispo/bg.png' \
+    --files-identical 'cdispo/export.xls' 'cdispo/export.bin' \
+    --not-found 'cdispo/unseen.html' \
+    --found 'cdispo/named.html' --found 'cdispo/seen.html' \
+    --files-identical 'cdispo/pic.jpg' 'cdispo/pic.bin' \
+    --not-found 'cdispo/svgunseen.html' --found 'cdispo/svgseen.html' \
+    httrack 'BASEURL/cdispo/typed.html'

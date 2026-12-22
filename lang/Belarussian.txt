@@ -83,7 +83,7 @@ blue\r\nЗнойдзе ўсе файлы, якія змяшчаюць у сва�
 bigfile.mov\r\nWill match the file 'bigfile.mov', but not 'bigfile2.mov'
 bigfile.mov\r\nЗнойдзе файл 'bigfile.mov', але прапусціць 'bigfile2.mov'
 cgi\r\nWill find links with folder name matching sub-string 'cgi' such as /cgi-bin/somecgi.cgi
-cgi\r\nWill find links with folder name matching sub-string 'cgi' such as /cgi-bin/somecgi.cgi
+cgi\r\nЗнойдзе адрасы з тэчкай, назва якой змяшчае 'cgi', напрыклад /cgi-bin/somecgi.cgi
 cgi-bin\r\nWill find links with folder name matching whole 'cgi-bin' string (but not cgi-bin-2, for example)
 cgi-bin\r\nЗнойдзе адрасы з тэчкай 'cgi-bin' (але не cgi-bin-2, напрыклад)
 someweb.com\r\nWill find links with matching sub-string such as www.someweb.com, private.someweb.com etc.
@@ -91,11 +91,11 @@ someweb.com\r\nЗнойдзе адрасы, якія змяшчаюць слов
 someweb\r\nWill find links with matching folder sub-string such as www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.
 someweb\r\nЗнойдзе адрасы накшталт www.someweb.com, www.someweb.edu, private.someweb.otherweb.com etc.
 www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)
-www.someweb.com\r\nWill find links matching whole 'www.someweb.com' sub-string (but not links such as private.someweb.com/..)
+www.someweb.com\r\nЗнойдзе адрасы, якія змяшчаюць увесь радок 'www.someweb.com' (але не адрасы накшталт private.someweb.com/..)
 someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
-someweb\r\nWill find any links with matching sub-string such as www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html etc.
+someweb\r\nЗнойдзе любыя адрасы, якія змяшчаюць гэты радок, напрыклад www.someweb.com/.., www.test.abc/fromsomeweb/index.html, www.test.abc/test/someweb.html і г.д.
 www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)
-www.test.com/test/someweb.html\r\nWill only find the 'www.test.com/test/someweb.html' file. Note that you have to type the complete path (URL + site path)
+www.test.com/test/someweb.html\r\nЗнойдзе толькі файл 'www.test.com/test/someweb.html'. Звярніце ўвагу, што трэба ўвесці поўны шлях (URL + шлях на сайце)
 All links will match
 Усе спасылкі дазваляльныя
 Add exclusion filter
@@ -115,7 +115,7 @@ No log files in %s!
 No 'index.html' file in %s!
 Няма 'index.html' файла ў %s!
 Click to quit WinHTTrack Website Copier
-Click to quit WinHTTrack Website Copier
+Выйсці з WinHTTrack Website Copier
 View log files
 Прагляд лог файлаў
 Browse HTML start page
@@ -147,7 +147,7 @@ Find a word
 Info log file
 Інфармацыйная справаздача
 Warning/Errors log file
-Warning/Errors log file
+Лог памылак/папярэджанняў
 Unable to initialize the OLE system
 Немагчыма ініцыялізаваць OLE сістэму
 WinHTTrack could not find any interrupted download file cache in the specified folder!
@@ -177,7 +177,7 @@ Loading cache in progress..
 Parsing HTML file (testing links)..
 Аналізуем HTML файл (тэставанне спасылак)..
 Pause - Toggle [Mirror]/[Pause download] to resume operation
-Pause - Toggle [Mirror]/[Pause download] to resume operation
+Паўза - каб працягнуць, выберыце [Люстэрка]/[Прыпыніць запампоўку]
 Finishing pending transfers - Select [Cancel] to stop now!
 Завяршаюцца адкладзеныя запампоўкі - каб перапыніць, націсніце [Скасаваць]!
 scanning
@@ -191,21 +191,21 @@ Connecting to provider
 [%d seconds] to go before start of operation
 Да пачатку аперацыі засталося [%d сэкундаў]
 Site mirroring in progress [%s, %s bytes]
-Site mirroring in progress [%s, %s bytes]
+Ствараецца люстэрка [%s, %s байт]
 Site mirroring finished!
 Стварэнне люстэрка скончана!
 A problem occurred during the mirroring operation\n
-A problem occurred during the mirroring operation\n
+Падчас стварэння люстэрка ўзнікла праблема\n
 \nDuring:\n
 \nНа працягу:\n
 \nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
-\nSee the log file if necessary.\n\nClick FINISH to quit WinHTTrack Website Copier.\n\nThanks for using WinHTTrack!
+\nПры неабходнасці зазірніце ў лог файл.\n\nНацісніце ЗАВЯРШЫЦЬ, каб выйсці з WinHTTrack Website Copier.\n\nДзякуй за карыстанне WinHTTrack!
 Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) if necessary to ensure that everything is OK.\n\nThanks for using WinHTTrack!
 Люстраванне скончана.\nНацісніце Выхад, каб выйсці з WinHTTrack.\nКаб упэўніцца ў паспяховасці запампоўкі, зазірніце ў лог файл.\n\nДзякуй за карыстанне WinHTTrack!
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * ПАМЫЛКА ЛЮСТЭРКА! * *\r\nБягучае люстэрка пустое. Калі гэта было абнаўленне, папярэдняя версія люстэрка адноўлена.\r\nПрычына: першая старонка(і) або не знойдзена, або былі праблемы са злучэннем.\r\n=> Пераканайцеся, што вэбсайт усё яшчэ існуе, і/або праверце налады проксі-сервера! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+Люстраванне спынена да завяршэння.\nУжо запампаваныя файлы захаваны.\nПры неабходнасці зазірніце ў лог файл(ы).\n\nДзякуй за карыстанне WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
 \n\nПадказка: Для прагляду паведамленняў пра памылкі і папярэджанні націсніце [Прагляд лог файла]
 Do you really want to quit WinHTTrack Website Copier?
@@ -229,7 +229,7 @@ Path
 - Links List Mode -\n\nUse URL box to enter address(es) of page(s) containing links to mirror
 - Рэжым стварэння люстэркаў з спісу -\n\nУ полі URL запоўніце адрасы старонак, якія змяшчаюць URL'ы, якія вы хочаце люстраваць
 New project / Import?
-New project / Import?
+Новы праект / Імпарт?
 Choose criterion
 Абярыце дзеянне
 Maximum link scanning depth
@@ -257,7 +257,7 @@ Select Path
 Quit WinHTTrack Website Copier
 Выйсці з WinHTTrack Website Copier
 About WinHTTrack
-About WinHTTrack
+Аб праграме WinHTTrack
 Save current preferences as default values
 Захаваць налады як значэнні па змаўчанні
 Click to continue
@@ -269,13 +269,13 @@ Click to add a URL
 Load URL(s) from text file
 Загрузіць URL(ы) з тэкставага файла
 WinHTTrack preferences (*.opt)|*.opt||
-WinHTTrack preferences (*.opt)|*.opt||
+Налады WinHTTrack (*.opt)|*.opt||
 Address List text file (*.txt)|*.txt||
 Тэкставы файл спісу адрасоў (*.txt)|*.txt||
 File not found!
 Файл не знойдзены!
 Do you really want to change the project name/path?
-Do you really want to change the project name/path?
+Вы сапраўды хочаце змяніць назву/шлях праекта?
 Load user-default options?
 Загрузіць ўстаноўкі па змаўчанні?
 Save user-default options?
@@ -291,7 +291,7 @@ Max Depth
 Maximum external depth:
 Максімальная глыбіня знешніх сайтаў:
 Filters (refuse/accept links) :
-Filters (refuse/accept links) :
+Фільтры (забараніць/дазволіць спасылкі) :
 Paths
 Шляхі
 Save prefs
@@ -369,7 +369,7 @@ Create a Start Page
 Create a word database of all html pages
 Стварыць базу дадзеных слоў, якія змяшчаюцца ў html -старонках
 Build a complete RFC822 mail (MHT/EML) archive of the mirror
-Build a complete RFC822 mail (MHT/EML) archive of the mirror
+Стварыць поўны паштовы архіў люстэрка ў фармаце RFC822 (MHT/EML)
 Create error logging and report files
 Стварыць лог файлы з інфармацыяй аб працы і памылках
 Generate DOS 8-3 filenames ONLY
@@ -411,7 +411,7 @@ Maximum duration time for the mirroring operation
 Maximum transfer rate
 Макс. хуткасць запампоўкі
 Maximum connections/seconds (avoid server overload)
-Maximum connections/seconds (avoid server overload)
+Максімальны лік злучэнняў у секунду (каб не перагружаць сервер)
 Maximum number of links that can be tested (not saved!)
 Максімальны лік тэставых лінкаў (тэставых, якія не захоўваюцца!)
 Browser identity
@@ -419,11 +419,11 @@ Browser identity
 Comment to be placed in each HTML file
 Каментар, які размяшчаецца ў кожным HTML файле
 Languages accepted by the browser
-Languages accepted by the browser
+Мовы, якія прымае браўзэр
 Additional HTTP headers to be sent in each requests
-Additional HTTP headers to be sent in each requests
+Дадатковыя HTTP-загалоўкі, якія дасылаюцца ў кожным запыце
 HTTP referer to be sent for initial URLs
-HTTP referer to be sent for initial URLs
+HTTP referer, які дасылаецца для пачатковых URL
 Back to starting page
 Назад да пачатковай старонцы
 Save current preferences as default values
@@ -447,7 +447,7 @@ Parse java applets to retrieve included files that must be downloaded?
 Store all files in cache instead of HTML only
 Прымусова захоўваць усе файлы ў кэшы, а не толькі файлы HTML
 Log file type (if generated)
-Log file type (if generated)
+Тып лог файла (калі ён ствараецца)
 Maximum mirroring depth from root address
 Макс. глыбіня стварэння люстэрка ад пачатковага адрасу
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
@@ -457,13 +457,13 @@ Create a debugging file
 Use non-standard requests to get round some server bugs
 Паспрабаваць абысці памылкі некаторых сервераў, выкарыстоўваючы нестандартныя запыты
 Use old HTTP/1.0 requests (limits engine power!)
-Use old HTTP/1.0 requests (limits engine power!)
+Выкарыстоўваць стары пратакол HTTP/1.0 (абмяжоўвае магчымасці праграмы!)
 Attempt to limit retransfers through several tricks (file size test..)
 Спроба абмежаваць перапампоўку выкарыстоўвая некаторыя прыёмы (тэст на памер файла..)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
 Абмежаваць лік лінкаў, выдаляючы аналагічныя спасылкі (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
-Write external links without login/password
+Запісваць знешнія спасылкі без лагіна/пароля
 Write internal links without query string
 Захоўваць ўнутраныя спасылкі ўсечаным (да пытальніку?)
 Get non-HTML files related to a link, eg external .ZIP or pictures
@@ -471,7 +471,7 @@ Get non-HTML files related to a link, eg external .ZIP or pictures
 Test all links (even forbidden ones)
 Правяраць усе спасылкі (нават забароненыя да запампоўкі)
 Try to catch all URLs (even in unknown tags/code)
-Try to catch all URLs (even in unknown tags/code)
+Старацца знайсці ўсе URL (нават у невядомых тэгах/кодзе)
 Get HTML files first!
 Атрымаць спачатку HTML файлы!
 Structure type (how links are saved)
@@ -485,7 +485,7 @@ Make an index
 Make a word database
 Стварыць базу дадзеных слоў
 Build a mail archive
-Build a mail archive
+Стварыць паштовы архіў
 Log files
 Лог файлы
 DOS names (8+3)
@@ -503,7 +503,7 @@ Global travel mode
 These options should be modified only exceptionally
 Як правіла, гэтыя налады мяняць не варта
 Activate Debugging Mode (winhttrack.log)
-Activate Debugging Mode (winhttrack.log)
+Уключыць рэжым адладкі (winhttrack.log)
 Rewrite links: internal / external
 Перапісваць спасылкі: унутраныя / вонкавыя
 Flow control
@@ -515,17 +515,17 @@ Identity
 HTML footer
 Ніжні HTML калантытул
 Languages
-Languages
+Мовы
 Additional HTTP Headers
-Additional HTTP Headers
+Дадатк. HTTP-загалоўкі
 Default referer URL
-Default referer URL
+Referer па змаўчанні
 N# connections
 N# злучэнняў
 Abandon host if error
 Спыніць запампоўку з хаста, у выпадку памылкі
 Minimum transfer rate (B/s)
-Minimum transfer rate (B/s)
+Мін. хуткасць (Б/с)
 Abandon host if too slow
 Спыніць запампоўку з хаста, калі яна занадта павольная
 Configure
@@ -543,7 +543,7 @@ Retries
 Size limit
 Абмежаванне па памерах
 Max size of any HTML file (B)
-Max size of any HTML file (B)
+Макс. памер html-файла (Б)
 Max size of any non-HTML file
 Макс. памер не-html:
 Max site size
@@ -631,7 +631,7 @@ Select a connection provider
 Start
 Пачаць!
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
-Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
+Пры неабходнасці змяніце параметры злучэння,\nзатым націсніце ЗАВЯРШЫЦЬ, каб пачаць люстраванне.
 Save settings only, do not launch download now.
 Толькі захаваць ўстаноўкі, не пачынаць запампоўку.
 On hold
@@ -649,7 +649,7 @@ Disconnect when finished
 Disconnect modem on completion
 Раз'яднаць пры завяршэнні
 \r\n(Please notify us of any bug or problem)\r\n\r\nDevelopment:\r\nEngine and interfaces: Xavier Roche\r\nCode, documentation and packaging: many contributors\r\n\r\n(C) Xavier Roche and other contributors\r\nMANY THANKS for English translations to:\r\nXavier Roche, Robert Lagadec
-\r\n(Please notify us of any bug or problem)\r\n\r\nDevelopment:\r\nEngine and interfaces: Xavier Roche\r\nCode, documentation and packaging: many contributors\r\n\r\n(C) Xavier Roche and other contributors\r\nMANY THANKS for English translations to:\r\nXavier Roche, Robert Lagadec
+\r\n(Паведаміце нам, калі ласка, пра заўважаныя памылкі і праблемы)\r\n\r\nРаспрацоўка:\r\nРухавік і інтэрфейсы: Xavier Roche\r\nКод, дакументацыя і пакеты: шмат удзельнікаў\r\n\r\n(C) Xavier Roche and other contributors\r\nMANY THANKS for Belarussian translations to:\r\nMudroŭ Maxim (dretles@mail.ru)
 About WinHTTrack Website Copier
 Аб праграме...
 Please visit our Web page
@@ -709,11 +709,11 @@ About WinHTTrack Website Copier
 Check program updates...
 Праверыць наяўнасць абнаўленняў праграмы...
 &Toolbar
-&Toolbar
+&Панэль інструментаў
 &Status Bar
-&Status Bar
+&Радок стану
 S&plit
-S&plit
+&Падзяліць
 File
 Файл
 Preferences
@@ -743,25 +743,25 @@ Language preference...
 Contents...
 Змест...
 About WinHTTrack...
-About WinHTTrack...
+Аб праграме WinHTTrack...
 New project\tCtrl+N
 Новы праект\tCtrl+N
 &Open...\tCtrl+O
-&Open...\tCtrl+O
+&Адчыніць...\tCtrl+O
 &Save\tCtrl+S
-&Save\tCtrl+S
+&Захаваць\tCtrl+S
 Save &As...
-Save &As...
+Захаваць &як...
 &Delete...
-&Delete...
+&Выдаліць...
 &Browse sites...
 &Прагляд сайтаў...
 User-defined structure
 Заданне структуры
 %n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)
-%n\tName of file without file type (ex: image)\r\n%N\tName of file including file type (ex: image.gif)\r\n%t\tFile type only (ex: gif)\r\n%p\tPath [without ending /] (ex: /someimages)\r\n%h\tHost name (ex: www.someweb.com)\r\n%M\tMD5 URL (128 bits, 32 ascii bytes)\r\n%Q\tMD5 query string (128 bits, 32 ascii bytes)\r\n%q\tMD5 small query string (16 bits, 4 ascii bytes)\r\n\r\n%s?\tShort name (ex: %sN)
+%n\tІмя файла без пашырэння (напр.: image)\r\n%N\tІмя файла з пашырэннем (напр.: image.gif)\r\n%t\tТолькі пашырэнне (напр.: gif)\r\n%p\tШлях [без апошняга /] (напр.: /someimages)\r\n%h\tІмя хаста (напр.: www.someweb.com)\r\n%M\tMD5 URL (128 біт, 32 ascii байты)\r\n%Q\tMD5 радка запыту (128 біт, 32 ascii байты)\r\n%q\tMD5 кароткага радка запыту (16 біт, 4 ascii байты)\r\n\r\n%s?\tКароткае імя (напр.: %sN)
 Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
-Example:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
+Прыклад:\t%h%p/%n%q.%t\n->\t\tc:\\mirror\\www.someweb.com\\someimages\\image.gif
 Proxy settings
 Наладжванне проксі
 Proxy address:
@@ -793,7 +793,7 @@ Click here to select path
 Select or create a new category name, to sort your mirrors in categories
 Выбраць або стварыць новую катэгорыю для сартавання люстэркаў па катэгорыях
 HTTrack Project Wizard...
-HTTrack Project Wizard...
+Майстар праектаў HTTrack...
 New project name:
 Імя новага праекта:
 Existing project name:
@@ -837,13 +837,13 @@ Choose language according to preference
 Catch URL!
 Злавіць URL!
 Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.
-Please set temporary browser proxy settings to the following values (Copy/Paste Proxy Address and Port).\nThen click on the Form SUBMIT button in your browser page, or click on the specific link you want to capture.
+Калі ласка, часова задайце ў наладах проксі браўзэра наступныя значэнні (скапіруйце і ўстаўце адрас і порт проксі).\nЗатым націсніце кнопку адпраўкі формы (SUBMIT) на старонцы ў браўзэры або пстрыкніце патрэбную спасылку.
 This will send the desired link from your browser to WinHTTrack.
-This will send the desired link from your browser to WinHTTrack.
+Так патрэбная спасылка будзе перададзена з браўзэра ў WinHTTrack.
 ABORT
 Адмена
 Copy/Paste the temporary proxy parameters here
-Copy/Paste the temporary proxy parameters here
+Скапіруйце/ўстаўце гэтыя часовыя параметры проксі
 Cancel
 Адмена
 Unable to find Help files!
@@ -899,7 +899,7 @@ File names with extension:\nFile names containing:\nThis file name:\nFolder name
 Show all\nHide debug\nHide infos\nHide debug and infos
 Паказаць усё\nСхаваць адладку\nСхаваць інфу\nСхаваць адладку і інфу
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
-Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
+Структура сайта (па змаўчанні)\nHtml у web/,       выявы/іншыя файлы ў web/images/\nHtml у web/html,   выявы/іншыя ў web/images\nHtml у web/,       выявы/іншыя ў web/\nHtml у web/,       выявы/іншыя ў web/xxx, дзе xxx - пашырэнне файла\nHtml у web/html,   выявы/іншыя ў web/xxx\nСтруктура сайта, без www.domain.xxx/\nHtml у site_name/, выявы/іншыя файлы ў site_name/images/\nHtml у site_name/html, выявы/іншыя ў site_name/images\nHtml у site_name/, выявы/іншыя ў site_name/\nHtml у site_name/, выявы/іншыя ў site_name/xxx\nHtml у site_name/html, выявы/іншыя ў site_name/xxx\nУсе файлы ў web/, з выпадковымі імёнамі (gadget !)\nУсе файлы ў site_name/, з выпадковымі імёнамі (gadget !)\nЗаданне структуры..
 Just scan\nStore html files\nStore non html files\nStore all files (default)\nStore html files first
 Толькі сканаваць\nЗахаваць html файлы\nЗахаваць  не html файлы\nЗахаваць усе файлы (па змаўчанні)\nЗахаваць спачатку html файлы
 Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
@@ -919,17 +919,17 @@ Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI
 Open Source offline browser
 Open Source афлайн браўзэр
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
-Website Copier/Offline Browser. Copy remote websites to your computer. Free.
+Капіраванне сайтаў/афлайн браўзэр. Капіруйце аддаленыя вэб-сайты на свой камп'ютар. Бясплатна.
 httrack, winhttrack, webhttrack, offline browser
-httrack, winhttrack, webhttrack, offline browser
+httrack, winhttrack, webhttrack, афлайн браўзэр
 URL list (.txt)
-URL list (.txt)
+Спіс URL'аў (.txt)
 Previous
 Назад
 Next
 Далей
 URLs
-URLs
+URL'ы
 Warning
 Папярэджанне
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
@@ -939,211 +939,211 @@ Thank you
 You can now close this window
 Зараз Вы можаце зачыніць гэтае акно
 Server terminated
-Server terminated
+Сервер спынены
 A fatal error has occurred during this mirror
-A fatal error has occurred during this mirror
+Падчас стварэння гэтага люстэрка адбылася фатальная памылка
 View Documentation
-View Documentation
+Прагляд дакументацыі
 Go To HTTrack Website
-Go To HTTrack Website
+Перайсці на сайт HTTrack
 Go To HTTrack Forum
-Go To HTTrack Forum
+Перайсці на форум HTTrack
 View License
-View License
+Прагляд ліцэнзіі
 Beware: you local browser might be unable to browse files with embedded filenames
-Beware: you local browser might be unable to browse files with embedded filenames
+Увага: ваш лакальны браўзэр можа не адчыніць файлы з убудаванымі імёнамі файлаў
 Recreated HTTrack internal cached resources
-Recreated HTTrack internal cached resources
+Унутраныя кэшаваныя рэсурсы HTTrack створаны нанова
 Could not create internal cached resources
-Could not create internal cached resources
+Не ўдалося стварыць унутраныя кэшаваныя рэсурсы
 Could not get the system external storage directory
-Could not get the system external storage directory
+Не ўдалося атрымаць сістэмны каталог знешняга сховішча
 Could not write to:
-Could not write to:
+Не ўдалося запісаць у:
 Read-only media (SDCARD)
-Read-only media (SDCARD)
+Носьбіт толькі для чытання (SDCARD)
 No storage media (SDCARD)
-No storage media (SDCARD)
+Няма носьбіта (SDCARD)
 HTTrack may not be able to download websites until this problem is fixed
-HTTrack may not be able to download websites until this problem is fixed
+HTTrack, магчыма, не зможа запампоўваць сайты, пакуль гэтую праблему не выправяць
 HTTrack: mirror '%s' stopped!
-HTTrack: mirror '%s' stopped!
+HTTrack: люстэрка '%s' спынена!
 Click on this notification to restart the interrupted mirror
-Click on this notification to restart the interrupted mirror
+Націсніце на гэтае апавяшчэнне, каб перазапусціць перапыненае люстэрка
 HTTrack: could not save profile for '%s'!
-HTTrack: could not save profile for '%s'!
+HTTrack: не ўдалося захаваць профіль для '%s'!
 Proxy type:
-Proxy type:
+Тып проксі:
 Proxy protocol. HTTP: standard proxy. HTTP (CONNECT tunnel): sends every request through a CONNECT tunnel, for CONNECT-only proxies like Tor's HTTPTunnelPort. SOCKS5: default port 1080.
-Proxy protocol. HTTP: standard proxy. HTTP (CONNECT tunnel): sends every request through a CONNECT tunnel, for CONNECT-only proxies like Tor's HTTPTunnelPort. SOCKS5: default port 1080.
+Пратакол проксі. HTTP: звычайны проксі. HTTP (CONNECT tunnel): дасылае кожны запыт праз тунэль CONNECT, для проксі, якія падтрымліваюць толькі CONNECT, напрыклад HTTPTunnelPort у Tor. SOCKS5: порт па змаўчанні 1080.
 Load cookies from file:
-Load cookies from file:
+Загрузіць cookies з файла:
 Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
-Use a Netscape cookies.txt file as the cookie jar. HTTrack loads it before crawling, and writes it back at the end unless a line in it could not be loaded.
+Выкарыстоўваць файл cookies.txt фармату Netscape як сховішча cookies. HTTrack загружае яго перад запампоўкай і запісвае назад у канцы, акрамя выпадку, калі нейкі яго радок не ўдалося загрузіць.
 Pause between files:
-Pause between files:
+Паўза паміж файламі:
 Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
-Random delay between file downloads, in seconds. Use MIN:MAX for a random range (e.g. 2:8).
+Выпадковая затрымка паміж запампоўкамі файлаў, у секундах. Задайце MIN:MAX для выпадковага дыяпазону (напр. 2:8).
 Keep the www. prefix (do not merge www.host with host)
-Keep the www. prefix (do not merge www.host with host)
+Захоўваць прэфікс www. (не аб'ядноўваць www.host і host)
 Do not treat www.host and host as the same site.
-Do not treat www.host and host as the same site.
+Не лічыць www.host і host адным сайтам.
 Keep double slashes in URLs
-Keep double slashes in URLs
+Захоўваць падвойныя касыя рысы ў URL
 Do not collapse duplicate slashes in URLs.
-Do not collapse duplicate slashes in URLs.
+Не скарачаць паўторныя касыя рысы ў URL.
 Keep the original query-string order
-Keep the original query-string order
+Захоўваць зыходны парадак параметраў запыту
 Do not reorder query-string parameters when deduplicating URLs.
-Do not reorder query-string parameters when deduplicating URLs.
+Не мяняць парадак параметраў радка запыту пры выдаленні дублікатаў URL.
 Strip query keys:
-Strip query keys:
+Выдаляць ключы запыту:
 Comma-separated query keys to drop from the saved-file naming (e.g. sid,utm_source).
-Comma-separated query keys to drop from the saved-file naming (e.g. sid,utm_source).
+Ключы запыту праз коску, якія не ўлічваюцца ў імёнах захаваных файлаў (напр. sid,utm_source).
 Write a WARC archive of the crawl
-Write a WARC archive of the crawl
+Запісаць запампоўку ў архіў WARC
 Also save every fetched response into an ISO-28500 WARC/1.1 archive, next to the mirror.
-Also save every fetched response into an ISO-28500 WARC/1.1 archive, next to the mirror.
+Таксама захоўваць кожны атрыманы адказ у архіў WARC/1.1 (ISO-28500), побач з люстэркам.
 WARC archive name:
-WARC archive name:
+Імя архіва WARC:
 Optional base name for the WARC archive; leave blank to auto-name it under the output directory.
-Optional base name for the WARC archive; leave blank to auto-name it under the output directory.
+Неабавязковае базавае імя архіва WARC; пакіньце пустым, каб імя было зададзена аўтаматычна ў выходным каталогу.
 Report what changed since the previous mirror
-Report what changed since the previous mirror
+Паведамляць, што змянілася з часу папярэдняга люстэрка
 Also write hts-changes.json listing what this crawl left new, changed, unchanged and gone compared to the previous mirror.
-Also write hts-changes.json listing what this crawl left new, changed, unchanged and gone compared to the previous mirror.
+Таксама запісваць hts-changes.json са спісам таго, што пасля гэтай запампоўкі стала новым, змененым, нязменным і зніклым у параўнанні з папярэднім люстэркам.
 Inline assets as data: URIs (self-contained pages)
-Inline assets as data: URIs (self-contained pages)
+Убудоўваць рэсурсы як data: URI (аўтаномныя старонкі)
 Once the mirror is finished, rewrite every saved page with its stylesheets, scripts, images and fonts embedded, so a page can also be opened on its own.
-Once the mirror is finished, rewrite every saved page with its stylesheets, scripts, images and fonts embedded, so a page can also be opened on its own.
+Пасля завяршэння люстэрка перапісаць кожную захаваную старонку з убудаванымі табліцамі стыляў, скрыптамі, выявамі і шрыфтамі, каб старонку можна было адчыніць і асобна.
 Largest inlined asset (bytes):
-Largest inlined asset (bytes):
+Макс. убудаваны рэсурс (байт):
 An asset above this size keeps an ordinary link; leave blank for the 10485760-byte default.
-An asset above this size keeps an ordinary link; leave blank for the 10485760-byte default.
+Рэсурс, большы за гэты памер, застаецца звычайнай спасылкай; пакіньце пустым для значэння па змаўчанні 10485760 байт.
 Seed the crawl from the site's sitemap
-Seed the crawl from the site's sitemap
+Пачынаць запампоўку з карты сайта (sitemap)
 Read the site's sitemap (robots.txt Sitemap: lines, then /sitemap.xml) and add every URL it lists as a start URL.
-Read the site's sitemap (robots.txt Sitemap: lines, then /sitemap.xml) and add every URL it lists as a start URL.
+Прачытаць карту сайта (радкі Sitemap: у robots.txt, затым /sitemap.xml) і дадаць кожны пералічаны ў ёй URL як пачатковы.
 Sitemap address:
-Sitemap address:
+Адрас карты сайта:
 Address of a sitemap to read instead of probing the site; leave blank to probe robots.txt then /sitemap.xml.
-Address of a sitemap to read instead of probing the site; leave blank to probe robots.txt then /sitemap.xml.
+Адрас карты сайта, якую трэба прачытаць замест пошуку на сайце; пакіньце пустым, каб праверыць robots.txt, затым /sitemap.xml.
 Write a CDXJ index of the WARC archive
-Write a CDXJ index of the WARC archive
+Запісаць індэкс CDXJ архіва WARC
 Also write a sorted CDXJ index listing every record in the WARC archive, for replay tools.
-Also write a sorted CDXJ index listing every record in the WARC archive, for replay tools.
+Таксама запісваць адсартаваны індэкс CDXJ са спісам усіх запісаў архіва WARC, для сродкаў прайгравання.
 Package the crawl as a WACZ file
-Package the crawl as a WACZ file
+Упакаваць запампоўку ў файл WACZ
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file. It needs the WARC archive and always writes the CDXJ index.
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file. It needs the WARC archive and always writes the CDXJ index.
+Аб'яднаць архіў WARC, яго індэкс CDXJ і старонкі люстэрка ў адзін файл WACZ. Для гэтага патрэбны архіў WARC, а індэкс CDXJ запісваецца заўсёды.
 WARC segment size limit:
-WARC segment size limit:
+Макс. памер сегмента WARC:
 Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
-Start a new WARC segment once the current one grows past this many bytes; leave blank or 0 to keep a single file.
+Пачынаць новы сегмент WARC, калі бягучы перавысіць гэтую колькасць байтаў; пакіньце пустым або 0, каб быў адзін файл.
 Host aliases:
-Host aliases:
+Псеўданімы хастоў:
 Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
-Other hostnames serving this same site, folded onto one, one rule per line (e.g. www2.example.com,m.example.com=example.com).
+Іншыя імёны хастоў гэтага ж сайта, якія аб'ядноўваюцца ў адно, па адным правіле ў радку (напр. www2.example.com,m.example.com=example.com).
 Mirror %s and every host below it
-Mirror %s and every host below it
+Адлюстраваць %s і ўсе хасты ніжэй
 Ignore %s and every host below it
-Ignore %s and every host below it
+Ігнараваць %s і ўсе хасты ніжэй
 Manual
-Manual
+Кіраўніцтва
 Max Retry-After(s)
-Max Retry-After(s)
+Макс. Retry-After (с)
 Longest delay to obey when a server sends a Retry-After header. Use 0 to retry without waiting.
-Longest delay to obey when a server sends a Retry-After header. Use 0 to retry without waiting.
+Найбольшая затрымка, якой трэба прытрымлівацца, калі сервер дасылае загаловак Retry-After. Задайце 0, каб паўтараць без чакання.
 The rules you set here apply to the mirror now running. Removing a rule lets new links through again, but a link it already refused will not come back in this run.
-The rules you set here apply to the mirror now running. Removing a rule lets new links through again, but a link it already refused will not come back in this run.
+Правілы, зададзеныя тут, дзейнічаюць на бягучае люстэрка. Калі выдаліць правіла, новыя спасылкі зноў будуць дазволены, але спасылка, ужо адхіленая ім, у гэтым запуску не вернецца.
 This scan rule cannot be used. A rule starts with + or -, then a pattern, and holds one short line.
-This scan rule cannot be used. A rule starts with + or -, then a pattern, and holds one short line.
+Гэты фільтр нельга выкарыстаць. Правіла пачынаецца з + або -, затым ідзе шаблон, і яно займае адзін кароткі радок.
 Theme:
-Theme:
+Тэма:
 Classic
-Classic
+Класічная
 Accept headers
-Accept headers
+Загалоўкі Accept
 The Accept header sent for each kind of link. Automatic sends what the chosen browser sends.
-The Accept header sent for each kind of link. Automatic sends what the chosen browser sends.
+Загаловак Accept, які дасылаецца для кожнага віду спасылак. Аўтаматычна - дасылаецца тое, што дасылае выбраны браўзэр.
 Automatic
-Automatic
+Аўтаматычна
 Old HTTrack value
-Old HTTrack value
+Старое значэнне HTTrack
 Default
-Default
+Па змаўчанні
 Pages
-Pages
+Старонкі
 Inline frames
-Inline frames
+Фрэймы iframe
 Frames
-Frames
+Фрэймы
 Images
-Images
+Выявы
 Style sheets
-Style sheets
+Табліцы стыляў
 Scripts
-Scripts
+Скрыпты
 Fonts
-Fonts
+Шрыфты
 Audio
-Audio
+Аўдыё
 Video
-Video
+Відэа
 Objects
-Objects
+Аб'екты
 Embedded content
-Embedded content
+Убудаваны змест
 Log in with a browser...
-Log in with a browser...
+Увайсці праз браўзэр...
 Log in to the site in a browser, and crawl with the cookies and the browser identity it was given
-Log in to the site in a browser, and crawl with the cookies and the browser identity it was given
+Увайсці на сайт у браўзэры і пампаваць з cookies і ідэнтыфікацыяй браўзэра, якія ён атрымаў
 No Microsoft Edge WebView2 runtime is installed on this computer
-No Microsoft Edge WebView2 runtime is installed on this computer
+На гэтым камп'ютары не ўсталяваны Microsoft Edge WebView2 runtime
 Log in with a browser
-Log in with a browser
+Уваход праз браўзэр
 Go
-Go
+Перайсці
 Done
-Done
+Гатова
 Clear login
-Clear login
+Выйсці з акаўнта
 The browser did not open: %s.
-The browser did not open: %s.
+Браўзэр не адчыніўся: %s.
 The browser came back with no cookies. The address and the browser identity are saved with the project when the wizard finishes.
-The browser came back with no cookies. The address and the browser identity are saved with the project when the wizard finishes.
+Браўзэр не вярнуў ніводнага cookie. Адрас і ідэнтыфікацыя браўзэра будуць захаваны з праектам, калі майстар завершыць працу.
 Cookies collected: %d. They are used when you press OK.
-Cookies collected: %d. They are used when you press OK.
+Сабрана cookies: %d. Яны будуць выкарыстаны, калі вы націснеце Файна.
 Cookies collected: %d. They are saved with the project when the wizard finishes.
-Cookies collected: %d. They are saved with the project when the wizard finishes.
+Сабрана cookies: %d. Яны будуць захаваны з праектам, калі майстар завершыць працу.
 The login could not be written to %s.
-The login could not be written to %s.
+Не ўдалося запісаць даныя ўваходу ў %s.
 %d of the browser's cookies were left out, because the engine would not read them.
-%d of the browser's cookies were left out, because the engine would not read them.
+Cookies браўзэра, якія былі прапушчаны, бо рухавік не змог бы іх прачытаць: %d.
 Log in to the site in another tab of this browser. Open the developer tools (F12), then the Network tab, reload the page, right-click the first request and choose Copy as cURL (bash). Paste the text here. A cookies.txt export also works, for the first address in the list.
-Log in to the site in another tab of this browser. Open the developer tools (F12), then the Network tab, reload the page, right-click the first request and choose Copy as cURL (bash). Paste the text here. A cookies.txt export also works, for the first address in the list.
+Увайдзіце на сайт у іншай укладцы гэтага браўзэра. Адчыніце інструменты распрацоўшчыка (F12), затым укладку Network, перазагрузіце старонку, пстрыкніце правай кнопкай па першым запыце і выберыце Copy as cURL (bash). Устаўце тэкст сюды. Экспарт cookies.txt таксама падыходзіць, для першага адраса ў спісе.
 Cookies for: %s. Browser identity: %s.
-Cookies for: %s. Browser identity: %s.
+Cookies для: %s. Ідэнтыфікацыя браўзэра: %s.
 A login cannot be saved for this address, so nothing was kept.
-A login cannot be saved for this address, so nothing was kept.
+Для гэтага адраса нельга захаваць уваход, таму нічога не захавана.
 Yes
 Так
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Люстраванне спынена да завяршэння.\nУжо запампаваныя файлы захаваны.\nПры неабходнасці зазірніце ў лог файл(ы).
 Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
-Mirroring operation stopped at its size or time limit.\nThe files already downloaded are kept.\nSee log file(s) if necessary.
+Люстраванне спынена па абмежаванні памеру або часу.\nУжо запампаваныя файлы захаваны.\nПры неабходнасці зазірніце ў лог файл(ы).
 The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
-The update downloaded nothing new, so the previous mirror was restored.\nSee log file(s) for the reason.
+Абнаўленне не запампавала нічога новага, таму папярэдняе люстэрка адноўлена.\nПрычыну глядзіце ў лог файлах.
 Mirroring operation failed.\nSee log file(s) for the reason.
-Mirroring operation failed.\nSee log file(s) for the reason.
+Люстраванне не ўдалося.\nПрычыну глядзіце ў лог файлах.
 Select font size
-Select font size
+Выбар памеру шрыфту
 Minimum transfer rate
 Мінімальная хуткасць запампоўкі
 Operation system Identity
-Operation system Identity
+Ідэнтыфікацыя аперацыйнай сістэмы
 Operation
-Operation
+Аперацыя
 Activate Debugging Mode (httraqt.log)
 Ўключыць рэжым адладкі (httraqt.log)
 Max size of any HTML file
@@ -1157,25 +1157,25 @@ Ok
 Ready
 напагатове
 waiting
-waiting
+чаканне
 Paused (select [File]/[Pause transfer] to continue)
-Paused (select [File]/[Pause transfer] to continue)
+Паўза (каб працягнуць, выберыце [Файл]/[Прыпыніць запампоўку])
 Site mirroring in progress [%s, %s]
 Ствараецца люстэрка [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
 Памылка выдалення файла hts-cache/new.*, калі ласка, выдаліце яго ўручную
 Stop
-Stop
+Спыніць
 No
 Не
 Progress
-Progress
+Прагрэс
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
-Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+Прыклад:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
 URL list (*.txt)
 Спіс URL'аў (*.txt)
 Wrong URL(s)!
-Wrong URL(s)!
+Няправільны(я) URL!
 How You can thank a developer:
 Як Вы можаце падзякаваць распрацоўніка:
 Share the link to this program or to this project
@@ -1187,112 +1187,112 @@ Donate
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
 \n(Паведаміце нам калі ласка пра заўважаныя праблемы і памылкі)\n\nРаспрацоўка:\nІнтэрфейс (Windows): Xavier Roche\nІнтэрфейс (Qt4/Qt5): Eduard Kalinowski\nПавук (spider): Xavier Roche\nПарсер Java-класаў: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for Belarussian translations to:\nMudroŭ Maxim (dretles@mail.ru)
 Get from the clipboard
-Get from the clipboard
+Узяць з буфера абмену
 Documents
-Documents
+Дакументы
 Archives
-Archives
+Архівы
 Multimedia
-Multimedia
+Мультымедыя
 Open new GUI
-Open new GUI
+Адчыніць новае акно праграмы
 Browse exists projects
-Browse exists projects
+Прагляд існуючых праектаў
 Step by step...
-Step by step...
+Крок за крокам...
 To the project page...
-To the project page...
+На старонку праекта...
 About HTTraQt Website Copier...
-About HTTraQt Website Copier...
+Аб праграме HTTraQt Website Copier...
 About Qt
-About Qt
+Аб Qt
 Question
-Question
+Пытанне
 Open File
-Open File
+Адчыніць файл
 No URL!
-No URL!
+Няма URL!
 The URL list is not complete!
-The URL list is not complete!
+Спіс URL'аў няпоўны!
 remove
-remove
+Выдаленне
 are you sure?
-are you sure?
+вы ўпэўнены?
 Any subdirectory not empty!
-Any subdirectory not empty!
+Адзін з падкаталогаў не пусты!
 Save File
-Save File
+Захаваць файл
 &Language
-&Language
+&Мова
 Stop?
-Stop?
+Спыніць?
 No directory
-No directory
+Няма каталога
 Creating error
-Creating error
+Памылка стварэння
 Can not create directory!
-Can not create directory!
+Немагчыма стварыць каталог!
 No project
-No project
+Няма праекта
 Waiting for specific hour to start
-Waiting for specific hour to start
+Чаканне запланаванага часу запуску
 Mirror waiting [%d seconds]
-Mirror waiting [%d seconds]
+Люстэрка чакае [%d секунд]
 Error
 памылка
 Build top Index
-Build top Index
+Стварыць галоўны індэкс
 Open
 Адчыніць
 Make or correct translation
 Зрабіце/выпраўце файл-пераклад
 Browser name
-Browser name
+Назва браўзэра
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+Аб'яднаць архіў WARC, яго індэкс CDXJ і старонкі люстэрка ў адзін файл WACZ; уключае таксама архіў WARC і індэкс CDXJ.
 Check HTTPS certificates
-Check HTTPS certificates
+Правяраць сертыфікаты HTTPS
 Refuse a server whose certificate the system does not trust or that names another host.
-Refuse a server whose certificate the system does not trust or that names another host.
+Адхіляць сервер, сертыфікату якога сістэма не давярае або які выдадзены для іншага хаста.
 Do not ask servers for compressed pages
-Do not ask servers for compressed pages
+Не запытваць у сервераў сціснутыя старонкі
 Internet protocol:
-Internet protocol:
+Інтэрнэт-пратакол:
 IPv4 and IPv6\nIPv4 only\nIPv6 only
-IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 і IPv6\nТолькі IPv4\nТолькі IPv6
 Multipath TCP:
 Multipath TCP:
 System default\nUse it where the system offers it\nDo not use it
-System default\nUse it where the system offers it\nDo not use it
+Па змаўчанні сістэмы\nВыкарыстоўваць, калі сістэма падтрымлівае\nНе выкарыстоўваць
 Local address to send requests from:
-Local address to send requests from:
+Лакальны адрас для адпраўкі запытаў:
 Send the other headers of the chosen browser
-Send the other headers of the chosen browser
+Дасылаць астатнія загалоўкі выбранага браўзэра
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+Таксама дасылаць значэнні Accept, парадак загалоўкаў і загалоўкі Sec-Fetch браўзэра, а па HTTPS - яго client hints.
 E-mail address for the From header:
-E-mail address for the From header:
+Адрас e-mail для загалоўка From:
 Convert links to UTF-8
-Convert links to UTF-8
+Пераўтвараць спасылкі ў UTF-8
 The cookies file could not be copied into the project, so the cookies you chose were not used.
-The cookies file could not be copied into the project, so the cookies you chose were not used.
+Файл cookies не ўдалося скапіраваць у праект, таму выбраныя вамі cookies не выкарыстоўваліся.
 Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
-Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+Адчыніць акно браўзэра на адрасе пад курсорам. Увайдзіце там, затым зачыніце яго: HTTrack выкарыстае ваш уваход для гэтага праекта.
 Put the address of the login page in the box, with the cursor on its line.
-Put the address of the login page in the box, with the cursor on its line.
+Увядзіце ў поле адрас старонкі ўваходу і пастаўце курсор на яго радок.
 Certificate error, the page was not loaded:
-Certificate error, the page was not loaded:
+Памылка сертыфіката, старонка не загружана:
 The browser stopped working. Click Done to keep what it had.
-The browser stopped working. Click Done to keep what it had.
+Браўзэр перастаў працаваць. Націсніце Гатова, каб захаваць тое, што ён атрымаў.
 The login was not kept:
-The login was not kept:
+Уваход не захаваны:
 The login could not be saved in the project, so the mirror runs without it:
-The login could not be saved in the project, so the mirror runs without it:
+Не ўдалося захаваць уваход у праекце, таму люстэрка ствараецца без яго:
 Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
-Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+Выберыце пратакол проксі. Выкарыстоўвайце тунэль CONNECT для проксі, якія прымаюць толькі CONNECT, напрыклад HTTPTunnelPort у Tor. Проксі SOCKS5 звычайна працуюць на порце 1080.
 No errors or warnings.
-No errors or warnings.
+Няма памылак і папярэджанняў.
 Finish
-Finish
+Завяршыць
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
-The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+Запампоўка прыпынена, бо сайт патрабуе новага ўваходу. Увайсці зараз у акне браўзэра? Калі вы адмовіцеся, запампоўка працягнецца без яго.

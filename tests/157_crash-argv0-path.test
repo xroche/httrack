@@ -39,10 +39,11 @@ cd "${work}"
 out=${work}/trace
 rc=0
 # LC_ALL=C: addr2line translates its " at " separator, which the frame match below pins.
+# --allow-root: testlib's root wrapper does not cover this binary.
 PATH="${stage}${bindir}:${PATH}" \
     LC_ALL=C \
     LD_LIBRARY_PATH="${stage}${libdir%/}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" \
-    run_with_timeout 60 httrack -#test=strsafe overflow \
+    run_with_timeout 60 httrack --allow-root -#test=strsafe overflow \
     "this string is far too long for the buffer" >"${out}" 2>&1 || rc=$?
 test "${rc}" -ne 124 || fail "the crash handler did not finish within the deadline"
 grep -q '^Caught signal ' "${out}" || fail "the installed binary printed no backtrace"

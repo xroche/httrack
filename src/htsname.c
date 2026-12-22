@@ -887,6 +887,15 @@ static void add_standard_name(lien_adrfilsave *const afs, const char *dot_pos,
   save_append_tail(HTS_BUF(afs->save), tail);
 }
 
+/* Does this update ask the server for each cached link's type (-%D0)? */
+static hts_boolean cache_update_asks_type(const httrackp *opt) {
+  return opt->cache == HTS_CACHE_TEST_UPDATE && !opt->delayed_cached;
+}
+
+hts_boolean hts_placeholder_awaits_type(const httrackp *opt, const char *save) {
+  return cache_update_asks_type(opt) && IS_DELAYED_EXT(save);
+}
+
 /* url_savename_try() result: a challenge paused the type probe, so ask again.
  */
 #define URL_SAVENAME_REPROBE 1
@@ -919,6 +928,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
   const char *const adr = jump_identification_const(adr_complete);
   // copy of fil, used for lookups (see urlhack)
   const char *normfil = fil_complete;
+  const char *hash_fil;
   /* query keys to strip for this URL (NULL = none); decoupled from urlhack */
   char BIGSTK stripkeys[HTS_URLMAXSIZE];
   const char *const strip_rules = hts_strip_query_rules(opt);
@@ -932,6 +942,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
   // pour changement d'extension ou de nom (content-disposition)
   int ext_chg = 0, ext_chg_delayed = 0;
   hts_boolean mime_refused = HTS_FALSE;
+  /* -%D0 dropped the cache entry to wait for the server's type */
+  hts_boolean type_unconfirmed = HTS_FALSE;
   int is_html = 0;
   char ext[256];
   int max_char = 0;
@@ -967,6 +979,10 @@ static int url_savename_try(lien_adrfilsave *const afs,
     if (strip != NULL)
       normfil = fil_normalized_filtered_ex(fil_complete, normfil_, strip, 0, 0);
   }
+  /* fil whose query hashes into the name: the stripped one once -%g emptied
+     the query (#2785) */
+  hash_fil =
+      strip != NULL && strchr(normfil, '?') == NULL ? normfil : fil_complete;
 
   if (adr_scheme_is(adr_complete, "https")) {
     protocol = PROTOCOL_HTTPS;
@@ -1099,6 +1115,14 @@ static int url_savename_try(lien_adrfilsave *const afs,
           r = cache_read_including_broken(opt, cache, adr, fil,
                                           HTS_BUF(previous_save),
                                           hts_buf_none()); // test only
+          /* -%D0 takes the cached type only once the link's own 2xx reply
+             confirms it, so a redirect's reply never does */
+          if (r.statuscode != -1 && cache_update_asks_type(opt) &&
+              (headers == NULL || !HTTP_IS_OK(headers->r.statuscode) ||
+               hts_strcasecmp(r.contenttype, headers->r.contenttype) != 0)) {
+            r.statuscode = -1;
+            type_unconfirmed = HTS_TRUE;
+          }
 
           /* A cached type a -mime: filter refuses keeps the placeholder, so
              hts_wait_delayed() applies the filter as a fresh crawl does, and
@@ -1666,7 +1690,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
         {
           char md5[32 + 2];
 
-          tmpl_tailn(&t, url_md5(HTS_BUF(md5), fil_complete),
+          tmpl_tailn(&t, url_md5(HTS_BUF(md5), hash_fil),
                      (tok == 'Q') ? 32 : 4);
         } break;
         case 'r':
@@ -1721,7 +1745,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
     /* add name */
     ADD_STANDARD_PATH;
-    add_standard_name(afs, dot_pos, nom_pos, fil_complete);
+    add_standard_name(afs, dot_pos, nom_pos, hash_fil);
 
   }
   //
@@ -1778,7 +1802,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                               a + 1);
         strcatbuff(afs->save, "/");
       }
-      add_standard_name(afs, dot_pos, nom_pos, fil_complete);
+      add_standard_name(afs, dot_pos, nom_pos, hash_fil);
     } break;
     case 99:{                  // 'codé' .. c'est un gadget
         size_t i;
@@ -1813,7 +1837,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
         }
     } break;
     default: // the file name alone, without its directories
-      add_standard_name(afs, dot_pos, nom_pos, fil_complete);
+      add_standard_name(afs, dot_pos, nom_pos, hash_fil);
       break;
     }
 
@@ -2149,7 +2173,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
   }
   // Before the collision search, so a name already taken this run still moves.
   // a refused type keeps its .delayed placeholder
-  if (ext_chg_delayed && !mime_refused)
+  if (ext_chg_delayed && !mime_refused && !type_unconfirmed)
     url_savename_undelay(opt, HTS_BUF(afs->save), ext);
 
   // rename on collision: the ADR_PATH lookup at the top of url_savename()

@@ -1565,10 +1565,12 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
             (HTTP_IS_REDIRECT(back[b].r.statuscode) && st > 0) ||
             /* Same for errors */
             (HTTP_IS_ERROR(back[b].r.statuscode) && st > 0) ||
-            /* Contested type: wait for a sniffable body head (or EOF) */
+            /* Contested type: wait for a sniffable body head (or EOF), but
+               not on a body too large to read in memory */
             (back[b].r.statuscode == HTTP_OK && st > 0 &&
              strnotempty(back[b].r.cdispo) == 0 &&
              back[b].r.size < HTS_SNIFF_LEN &&
+             hts_inmem_read_fits(&back[b].r, TAILLE_BUFFER) &&
              hts_ext_sniff_wanted(opt, back[b].r.contenttype,
                                   back[b].url_fil)));
         if (b >= 0) {
@@ -1772,6 +1774,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
           if (b >= 0) {
             /* before the url_sav patch blinds every cleanup to it (#483) */
             back_delayed_drop_stale(opt, &back[b], afs->save);
+            back_delayed_move_previous(opt, cache, &back[b], afs->save);
             /* patch url_sav BEFORE finalize: it records/caches under this name
              */
             strcpybuff(back[b].url_sav, afs->save);
@@ -1802,8 +1805,9 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
            would never process it again, and it would be refetched endlessly */
         if (in_error == STATUSCODE_TOO_BIG) {
           hts_log_print(opt, LOG_INFO,
-                        "link not taken because of its size (%d bytes) at %s%s",
-                        (int) in_error_size, adr_nologin(opt, afs->af.adr),
+                        "link not taken because of its size (" LLintP
+                        " bytes) at %s%s",
+                        (LLint) in_error_size, adr_nologin(opt, afs->af.adr),
                         afs->af.fil);
         } else {
           hts_log_print(opt, LOG_INFO,
