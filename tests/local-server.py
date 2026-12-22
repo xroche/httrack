@@ -3833,6 +3833,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/nswap/swap.html": ("p?a=1&b=2", "p?a=2&b=1"),
         "/nswap/chain.html": ("p?a=1&b=2", "p?a=2&b=3", "p?a=3&b=4"),
         "/nswap/dir.html": ("p?a=1&b=2",),
+        "/nswap/late.html": ("late2.html", "p?a=1&b=3"),
+        "/nswap/late2.html": ("p?a=2&b=1",),
     }
 
     def route_nswap_page(self):
@@ -3846,6 +3848,9 @@ class Handler(SimpleHTTPRequestHandler):
 
     def route_nswap_p(self):
         query = urlsplit(self.path).query
+        # hold this 304 until late2.html has named its partner
+        if query == "a=1&b=3" and self.headers.get("If-Modified-Since"):
+            time.sleep(2)
         self.big_send(b"%PDF-1.4\nnswap " + query.encode() + b"\n", "application/pdf")
 
     # --- /mime304/: a -mime: filter must hold when the server answers 304 ---
@@ -5840,6 +5845,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/nswap/swap.html": route_nswap_page,
         "/nswap/chain.html": route_nswap_page,
         "/nswap/dir.html": route_nswap_page,
+        "/nswap/late.html": route_nswap_page,
+        "/nswap/late2.html": route_nswap_page,
         "/nswap/p": route_nswap_p,
         "/mime304/index.html": route_mime304_index,
         "/mime304/pic.gif": route_mime304_pic,

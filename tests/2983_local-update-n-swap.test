@@ -17,8 +17,8 @@ cleanup_push cleanup
 
 local_server_start
 
-# check_own DIR PAGE LINKS: each of the LINKS links of PAGE must name a file
-# holding the bytes of the query it keeps.
+# check_own DIR PAGE LINKS: each of the LINKS links of PAGE and of the pages
+# named after it must name a file holding the bytes of the query it keeps.
 check_own() {
     local dir="$1" page="$2" links="$3" n=0 file query
     local base="${dir}/127.0.0.1_${SRV_PORT}/nswap"
@@ -27,7 +27,7 @@ check_own() {
         grep -qxF "nswap ${query}" "${base}/${file}" ||
             fail_dump "${page}: ${file} does not hold ${query}" "${base}/${file}"
         n=$((n + 1))
-    done < <(sed -n 's/&amp;/\&/g; s/.*href="\([^"]*\.pdf?[^"]*\)".*/\1/p' "${base}/${page}.html")
+    done < <(sed -n 's/&amp;/\&/g; s/.*href="\([^"]*\.pdf?[^"]*\)".*/\1/p' "${base}/${page}"*.html)
     test "$n" -eq "$links" || fail "${page}: ${n} links, want ${links}"
 }
 
@@ -41,15 +41,16 @@ assert_unchanged() {
 crawl() {
     local_crawl --log "${tmpdir}/log_${page}_$1" -O "$out" --quiet \
         --disable-security-limits --robots=0 --timeout=30 --retries=1 \
-        -c1 "${@:2}" "$url" || true
+        "-c$conn" "${@:2}" "$url" || true
 }
 
 na='%h%p/%n%[a].%t'
 nb='%h%p/%n%[b].%t'
 nd='%h%p/%[b]/%n.%t'
-# PAGE:LINKS:MOVED, where MOVED says the first update moves files, not fetches.
-for spec in swap:2:0 chain:3:0 dir:1:1; do
-    IFS=: read -r page links moved <<<"$spec"
+# PAGE:LINKS:MOVED:CONN, where MOVED says the first update moves files rather
+# than fetching them. late finds its partner while its own 304 is held.
+for spec in swap:2:0:1 chain:3:0:1 dir:1:1:1 late:2:0:4; do
+    IFS=: read -r page links moved conn <<<"$spec"
     printf '[%s] ..\t' "$page"
     out="${tmpdir}/${page}"
     mkdir "$out"
