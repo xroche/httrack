@@ -1,0 +1,76 @@
+#!/bin/bash
+#
+# A page whose rewritten copy outgrows its cap is saved cut, with one warning,
+# and the cap does not carry over to the next page or to a postprocess reply.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d)
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root=$tmpdir/root
+mkdir "$root"
+printf '<html><body><a href="big.html">b</a> <a href="small.html">s</a></body></html>\n' \
+    >"$root/index.html"
+printf '<html><body><a href="index.html">home</a></body></html>\n' >"$root/small.html"
+# A deep <base> makes each 3-byte candidate a link of 200 bytes.
+{
+    printf '<html><head><base href="/'
+    for _ in $(seq 100); do printf 'd/'; done
+    printf '"></head><body><img srcset="'
+    for _ in $(seq 1000); do printf 'x, '; done
+    printf '"></body></html>\n'
+} >"$root/big.html"
+big_size=$(size_of "$root/big.html")
+min=4096
+
+local_server_start --root "$root"
+url="http://127.0.0.1:$SRV_PORT/index.html"
+
+# crawl NAME REPLY_BYTES
+crawl() {
+    local out
+    out=$(httrack -O /dev/null '-#test=sink-crawl' "$min" "$2" "$url" \
+        "$tmpdir/$1" -r2 --robots=0 --retries=0 2>&1) ||
+        fail "-#test=sink-crawl $1 failed: $out"
+    assert_eq "sink-crawl: done" "${out##*$'\n'}" "the $1 crawl's verdict"
+    mirror=$tmpdir/$1/127.0.0.1_$SRV_PORT
+    log=$tmpdir/$1/hts-log.txt
+}
+
+# count PATTERN: lines of the log matching PATTERN
+count() {
+    local n
+    n=$(grep -c -- "$1" "$log" || true)
+    echo "$n"
+}
+
+crawl plain 0
+# The cap is four times this page, over the floor: the parser asked
+# hts_parse_sink_limit() about this page's own size.
+size=$(size_of "$mirror/big.html")
+test "$size" -gt "$min" || fail_dump "big.html cut at $size, not above $min" "$log"
+test "$size" -le "$((big_size * 4))" ||
+    fail_dump "big.html is $size bytes, over 4 x $big_size" "$log"
+grep -q '<img srcset="[^"]*/d/d/d/' "$mirror/big.html" ||
+    fail "big.html lost its rewritten start"
+assert_eq 1 "$(count 'Rewritten copy of .*big\.html passed')" "warnings for big.html"
+assert_eq 1 "$(count 'Rewritten copy of ')" "cap warnings in the crawl"
+# small.html came after big.html, and is whole
+grep -q '</html>' "$mirror/small.html" || fail "small.html was cut"
+
+# A postprocess reply over the cap is saved cut to the cap, not dropped.
+crawl reply 10000
+assert_eq "$min" "$(size_of "$mirror/small.html")" "small.html reply size"
+assert_eq "" "$(tr -d z <"$mirror/small.html")" "small.html reply bytes"
+assert_eq 10000 "$(size_of "$mirror/big.html")" "big.html reply size"
+assert_eq 1 "$(count 'callback returned 10000 bytes for .*small\.html, saved truncated')" \
+    "reply warnings for small.html"
+assert_eq 0 "$(count 'callback returned 10000 bytes for .*big\.html')" \
+    "reply warnings for big.html"

@@ -32,6 +32,9 @@ selftest_queue drop bundlescope httrack.com. https://www.httrack.com/
 # the suffix naming the bundle does not change its scope
 selftest_queue keep bundlescope httrack.com 'https://www.httrack.com/#httrack-bundle=httrack.com'
 selftest_queue drop bundlescope httrack.com 'https://www.httrack.com/#httrack-bundle=../x'
+# the host is read behind a blank the crawl skips before a start URL
+selftest_queue keep bundlescope httrack.com ' https://www.httrack.com/'
+selftest_queue keep bundlescope httrack.com '%20https://www.httrack.com/'
 selftest_queue drop bundlescope httrack.com
 # the engine refuses a bundle with one URL whose host it cannot read
 selftest_queue drop bundlescope httrack.com https://www.httrack.com/ /no/host

@@ -106,6 +106,25 @@ http://mixed.test ua=M headers=global" bundle "$dir" \
 bundle plainm '# HTTrack bundle 1' 'ua M' 'header X-M: 1'
 selftest_queue "http://mixed.test ua=M headers=X-M: 1|" bundle "$dir" \
     'http://mixed.test/#httrack-bundle=plainm' host:http://mixed.test
+# Blanks before a start URL are skipped by the crawl, so the bundle reads its
+# https, host and start URL behind them. A command-line space arrives as %20.
+bundle blank '# HTTrack bundle 1' 'ua B' 'header X-B: 1'
+bundle blanks '# HTTrack bundle 1' 'scope blank.test' 'ua B' 'header X-B: 1'
+for pre in ' ' "$tab" '%20' ' %20 '; do
+    for name in blank blanks; do
+        selftest_queue_lines "http://www.blank.test ua=B headers=global
+https://www.blank.test ua=B headers=X-B: 1|
+start http://www.blank.test https://www.blank.test/" bundle "$dir" \
+            "${pre}https://www.blank.test/#httrack-bundle=$name" \
+            host:http://www.blank.test host:https://www.blank.test \
+            start:http://www.blank.test
+    done
+done
+bundle blanku '# HTTrack bundle 1' 'url %20https://www.blank.test/' 'ua B' \
+    'header X-B: 1'
+selftest_queue_tail "
+http://blank.test ua=B headers=global" bundle "$dir" \
+    'http://blank.test/#httrack-bundle=blanku' host:http://blank.test
 # a typed login ends at the last '@', so the scope is the host after it
 bundle tq '# HTTrack bundle 1' 'ua TQ'
 selftest_queue_lines "http://h2.test ua=TQ headers=global
@@ -201,10 +220,10 @@ if touch -d '2026-01-01T10:00:00.5' "$tmpdir/subsecond" 2>/dev/null &&
     test "$tmpdir/subsecond" -nt "$tmpdir/order3.txt"; then
     order order4 202601011000.00 202601011000.00 jar
     touch -d '2026-01-01T10:00:00.5' "$tmpdir/order4.txt"
-    want_rows=141
+    want_rows=151
 else
     echo "skipping the sub-second jar order row: touch cannot set fractions" >&2
-    want_rows=140
+    want_rows=150
 fi
 
 # A control byte in a -%K or cookies.txt jar loads as it always did.
@@ -332,6 +351,8 @@ refused ', line 2: invalid scope' '# HTTrack bundle 1' 'scope .'
 refused ', line 2: invalid url' '# HTTrack bundle 1' 'url ftp:///'
 refused ', line 2: invalid url' '# HTTrack bundle 1' \
     'url http://a.test/#httrack-bundle=x'
+# a url line of skipped blanks alone names no host
+refused ', line 2: invalid url' '# HTTrack bundle 1' 'url %20'
 refused ', line 2: no value' '# HTTrack bundle 1' 'ua'
 selftest_queue "refused: /uk.hts: cannot work out the bundle's scope" \
     bundle "$dir" 'http:///#httrack-bundle=uk'
@@ -462,7 +483,14 @@ selftest_run_queued
 
 # Warnings name the line, and never a byte of it that could be a secret: a
 # key in lowercase letters alone is named.
-out=$(httrack -#test=bundle "$dir" 'https://www.alpha.test/#httrack-bundle=alpha' 2>&1 | tr -d '\r')
+# bundle_out NAME: stderr then stdout of a bundle load, without CRs. Two files,
+# because WSL2 can splice one stream of a Windows binary into a line of the other.
+bundle_out() {
+    httrack -#test=bundle "$dir" "https://www.alpha.test/#httrack-bundle=$1" \
+        >"$tmpdir/bundle.out" 2>"$tmpdir/bundle.err" || return
+    cat "$tmpdir/bundle.err" "$tmpdir/bundle.out" | tr -d '\r'
+}
+out=$(bundle_out alpha)
 for want in 'alpha.hts, line 7: unknown key$' 'alpha.hts, line 8: unknown key nakedkey$' \
     'alpha.hts, line 13: a cookie appears twice$' 'alpha.hts, line 14: an unknown comment$' \
     'alpha.hts: 1 cookie\(s\) outside its scope left out'; do
@@ -474,7 +502,7 @@ bundle warns '# HTTrack bundle 1' 'headers X: 1' 'abc123 v' \
     "$(jar alpha.test B b)${tab}x${tab}y" \
     ".alpha.test${tab}TRUE${tab}/${tab}FALSE${tab}soon${tab}C${tab}c" \
     "$(jar "$(repeat_chars 300 d).alpha.test" D d)"
-out=$(httrack -#test=bundle "$dir" 'https://www.alpha.test/#httrack-bundle=warns' 2>&1 | tr -d '\r')
+out=$(bundle_out warns)
 for want in 'line 2: unknown key headers' 'line 3: unknown key' \
     'line 4: unknown key' "line 5: unknown key $(repeat_chars 32 k)" \
     'line 7: a cookie line has fewer than 7 fields or no name' \
@@ -499,7 +527,7 @@ sec s5 cookies "#$secret" "$(jar alpha.test "$secret" 1)" \
 sec control "url http://www.alpha.test/?t=$secret"
 sec keys "token $secret"
 for s in s1 s2 s3 s4 s5 keys control; do
-    out=$(httrack -#test=bundle "$dir" "https://www.alpha.test/#httrack-bundle=$s" 2>&1 | tr -d '\r')
+    out=$(bundle_out "$s")
     case $s in
     control) grep -qF "$secret" <<<"$out" || fail "the probe cannot see a secret: $out" ;;
     *) grep -qF "$secret" <<<"$out" && fail "$s shows the secret: $out" ;;

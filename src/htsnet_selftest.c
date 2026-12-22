@@ -34,6 +34,12 @@ Please visit our Website: http://www.httrack.com
 #include "htsselftest_int.h"
 #include "htsshared.h"
 
+#include <limits.h>
+
+#ifndef _WIN32
+#include <fcntl.h>
+#endif
+
 static int st_ipfamily(httrackp *opt, int argc, char **argv) {
   httrackp *from = hts_create_opt();
   httrackp *to = hts_create_opt();
@@ -544,8 +550,10 @@ static int st_addrport(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
-/* Connected stream pair over loopback; Windows has no socketpair(). */
-static int st_socketpair(T_SOC sv[2]) {
+/* Connected stream pair over loopback; Windows has no socketpair(). A
+   non-zero bufsize pins both buffers, the receive one before connect() so the
+   window starts small. */
+static int st_socketpair_sized(T_SOC sv[2], int bufsize) {
   struct sockaddr_in sa;
   socklen_t len = sizeof(sa);
   T_SOC srv, cli, acc;
@@ -565,17 +573,29 @@ static int st_socketpair(T_SOC sv[2]) {
     deletesoc(srv);
     return -1;
   }
-  if (connect(cli, (struct sockaddr *) &sa, sizeof(sa)) != 0 ||
+  if ((bufsize != 0 &&
+       setsockopt(cli, SOL_SOCKET, SO_RCVBUF, (const void *) &bufsize,
+                  sizeof(bufsize)) != 0) ||
+      connect(cli, (struct sockaddr *) &sa, sizeof(sa)) != 0 ||
       (acc = (T_SOC) accept(srv, NULL, NULL)) == INVALID_SOCKET) {
     deletesoc(cli);
     deletesoc(srv);
     return -1;
   }
   deletesoc(srv);
+  if (bufsize != 0 &&
+      setsockopt(acc, SOL_SOCKET, SO_SNDBUF, (const void *) &bufsize,
+                 sizeof(bufsize)) != 0) {
+    deletesoc(acc);
+    deletesoc(cli);
+    return -1;
+  }
   sv[0] = acc;
   sv[1] = cli;
   return 0;
 }
+
+static int st_socketpair(T_SOC sv[2]) { return st_socketpair_sized(sv, 0); }
 
 static uint64_t st_fnv(uint64_t h, const void *p, size_t n) {
   size_t i;
@@ -1213,9 +1233,10 @@ static int st_ftpcmdlen(httrackp *opt, int argc, char **argv) {
   memset(path, 'q', FTP_LINE_SIZE);
   path[FTP_LINE_SIZE] = '\0';
   assertf(st_socketpair(sv) == 0);
-  assertf(send_line(sv[0], path) == 0); /* one byte too long: never sent */
+  /* one byte too long, so never sent */
+  assertf(!send_line(NULL, sv[0], path, 5, NULL));
   path[FTP_LINE_SIZE - 1] = '\0';
-  assertf(send_line(sv[0], path) != 0);
+  assertf(send_line(NULL, sv[0], path, 5, NULL));
   deletesoc(sv[0]);
   for (;;) {
     const int n = (int) recv(sv[1], wire + got, (int) (sizeof(wire) - got), 0);
@@ -1229,6 +1250,116 @@ static int st_ftpcmdlen(httrackp *opt, int argc, char **argv) {
   assertf(memcmp(wire, path, FTP_LINE_SIZE - 1) == 0);
   assertf(memcmp(wire + FTP_LINE_SIZE - 1, "\r\n", 2) == 0);
   printf("ftp-cmdlen self-test OK (%d bytes sent)\n", (int) got);
+  return 0;
+}
+
+/* The peer of a stalled FTP control connection, reading nothing until it
+   wakes, then everything. */
+typedef struct st_drain {
+  T_SOC soc;
+  size_t got;
+  char tail[6]; /* "NOOP\r\n" */
+} st_drain;
+
+static void st_drain_peer(void *arg) {
+  st_drain *const d = arg;
+  char buf[4096];
+  int n;
+
+  Sleep(500); /* well past send_line()'s first would-block */
+  while ((n = (int) recv(d->soc, buf, sizeof(buf), 0)) > 0) {
+    const size_t keep = sizeof(d->tail);
+
+    if ((size_t) n >= keep) {
+      memcpy(d->tail, buf + n - keep, keep);
+    } else {
+      memmove(d->tail, d->tail + n, keep - (size_t) n);
+      memcpy(d->tail + keep - (size_t) n, buf, (size_t) n);
+    }
+    d->got += (size_t) n;
+  }
+}
+
+/* Fill soc's send path until even a 1-byte write would block and stays
+   blocked. A refused 4 KB write is not enough: BSD still takes a write smaller
+   than the free space, and Windows grows the buffers on its own. */
+static size_t st_fill_socket(T_SOC soc) {
+  char buf[4096];
+  size_t total = 0, before;
+
+  memset(buf, 'f', sizeof(buf));
+  assertf(socket_set_nonblocking(soc, HTS_TRUE));
+  do { /* loopback may still move bytes to the peer after a would-block */
+    size_t chunk;
+
+    before = total;
+    for (chunk = sizeof(buf); chunk > 0; chunk /= 2) {
+      int n;
+
+      while ((n = hts_send_nosignal(soc, buf, chunk)) > 0)
+        total += (size_t) n;
+      assertf(n < 0 && hts_socket_would_block());
+    }
+    Sleep(200);
+  } while (total != before);
+  assertf(socket_set_nonblocking(soc, HTS_FALSE));
+  return total;
+}
+
+/* Fill soc, then send_line() must fail. Windows still trickles bytes to a
+   peer that reads nothing, so a command that got through is counted and the
+   stall retried. */
+static hts_boolean st_send_stalls(T_SOC soc, lien_back *back, int timeout,
+                                  httrackp *opt, size_t *filled) {
+  int tries;
+
+  for (tries = 0; tries < 5; tries++) {
+    *filled += st_fill_socket(soc);
+    if (opt != NULL)
+      hts_mirror_clock_start();
+    if (!send_line(back, soc, "NOOP", timeout, opt))
+      return HTS_TRUE;
+    *filled += 6; /* "NOOP\r\n" */
+  }
+  return HTS_FALSE;
+}
+
+/* send_line() to a peer that reads nothing must end on a stop or the timeout,
+   and must finish the line once the peer reads again (ANT-2026-SKSRWN0H). */
+static int st_ftpsendstall(httrackp *opt, int argc, char **argv) {
+  lien_back *back = calloct(1, sizeof(lien_back));
+  st_drain drain;
+  T_SOC sv[2];
+  size_t filled;
+
+  assertf(back != NULL);
+  assertf(st_socketpair_sized(sv, 8192) == 0);
+  filled = 0;
+
+  /* a blocking send() would sleep here for as long as the peer wants */
+  hts_store_release_int(&back->stop_ftp, FTP_STOP_USER);
+  assertf(st_send_stalls(sv[0], back, INT_MAX, NULL, &filled));
+  assertf(st_send_stalls(sv[0], NULL, 1, NULL, &filled));
+  /* --max-time cuts a write the server never reads, whatever --timeout is */
+  opt->maxtime = 1;
+  assertf(st_send_stalls(sv[0], NULL, INT_MAX, opt, &filled));
+  opt->maxtime = 0;
+#ifndef _WIN32
+  /* replies are read blocking */
+  assertf((fcntl(sv[0], F_GETFL) & O_NONBLOCK) == 0);
+#endif
+
+  memset(&drain, 0, sizeof(drain));
+  drain.soc = sv[1];
+  assertf(hts_newthread_checked(st_drain_peer, &drain) == 0);
+  assertf(send_line(NULL, sv[0], "NOOP", 30, NULL));
+  deletesoc(sv[0]); /* EOF ends the drain */
+  htsthread_wait();
+  deletesoc(sv[1]);
+  assertf(drain.got == filled + sizeof(drain.tail));
+  assertf(memcmp(drain.tail, "NOOP\r\n", sizeof(drain.tail)) == 0);
+  freet(back);
+  printf("ftp-sendstall self-test OK (%d bytes queued)\n", (int) filled);
   return 0;
 }
 
@@ -1313,17 +1444,18 @@ static int st_ftpctrl(httrackp *opt, int argc, char **argv) {
 
   expect[0] = '\0';
   assertf(st_socketpair(sv) == 0);
-  assertf(send_line(sv[0], "USER bob\001") == 0); // any field, not just a path
+  assertf(!send_line(NULL, sv[0], "USER bob\001", 5,
+                     NULL)); // any field, not just a path
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     assertf(
         ftp_command(HTS_BUF(cmd), cases[i].verb,
                     unescape_http(catbuff, sizeof(catbuff), cases[i].path)));
     if (cases[i].sent == NULL) {
       assertf(strstr(cmd, "DELE") != NULL); // the payload did reach the builder
-      assertf(send_line(sv[0], cmd) == 0);
+      assertf(!send_line(NULL, sv[0], cmd, 5, NULL));
       dropped++;
     } else {
-      assertf(send_line(sv[0], cmd) != 0);
+      assertf(send_line(NULL, sv[0], cmd, 5, NULL));
       strcatbuff(expect, cases[i].sent);
       strcatbuff(expect, "\r\n");
     }
@@ -1773,7 +1905,8 @@ static int st_catchurl_target(httrackp *opt, int argc, char **argv) {
   } cases[] = {
       {"GET http://example.com/ HTTP/1.0", CATCH_URL_OK},
       {"POST HTTP://example.com/a?b=c HTTP/1.1", CATCH_URL_OK},
-      {"GET https://example.com/ HTTP/1.1", CATCH_URL_OK},
+      {"GET https://example.com/ HTTP/1.1",
+       HTS_USEOPENSSL ? CATCH_URL_OK : CATCH_URL_ERR_URL},
       {"CONNECT example.com:443 HTTP/1.1", CATCH_URL_ERR_TUNNEL},
       {"CONNECT --userdef-cmd=id;:443 HTTP/1.1", CATCH_URL_ERR_TUNNEL},
       {"connect http://example.com/ HTTP/1.1", CATCH_URL_ERR_TUNNEL},
@@ -2601,6 +2734,9 @@ const struct selftest_entry selftests_net[] = {
      st_ftpctrl},
     {"ftp-cmdlen", "",
      "an FTP command too long for its control line is refused", st_ftpcmdlen},
+    {"ftp-sendstall", "",
+     "send_line ends on a stop or timeout when the peer stops reading",
+     st_ftpsendstall},
     {"ftp-bufs", "",
      "FTP host, port error and PASV address stay inside their buffers",
      st_ftpbufs},
