@@ -3638,6 +3638,24 @@ class Handler(SimpleHTTPRequestHandler):
     def route_cidloc_target(self):
         self.send_html("cid target")
 
+    # Each "con" folder is saved as "con_", so the -K5 link outgrows the URL.
+    PROXYLOC_TARGET = "/proxyloc/" + "con/" * 150 + "page.php"
+
+    def route_proxyloc_index(self):
+        self.send_html('\t<a href="go.php">go</a>')
+
+    def route_proxyloc_go(self):
+        base = "http://127.0.0.1:%d" % self.server.server_address[1]
+        self.send_response(302, "Found")
+        self.send_header(
+            "Location", base + self.PROXYLOC_TARGET + "?q=" + "a" * 1286 + "&b=1"
+        )
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def route_proxyloc_target(self):
+        self.send_html("proxy url target")
+
     # Serves a quoted CSS url() whose file name holds "(2)".
     def route_cssparen_index(self):
         self.send_html(
@@ -6006,6 +6024,9 @@ class Handler(SimpleHTTPRequestHandler):
         "/cidloc/index.html": route_cidloc_index,
         "/cidloc/go.html": route_cidloc_go,
         "/cidloc/target.html": route_cidloc_target,
+        "/proxyloc/index.html": route_proxyloc_index,
+        "/proxyloc/go.php": route_proxyloc_go,
+        PROXYLOC_TARGET: route_proxyloc_target,
         "/shortloc/index.html": route_shortloc_index,
         "/shortloc/go.php": route_shortloc_go,
         "/shortloc/target.html": route_shortloc_target,

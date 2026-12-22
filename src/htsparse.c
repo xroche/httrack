@@ -3083,14 +3083,13 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
         }
       }
 
-      // put original query string if any (ex:
-      // "www.example.com/foo4242.html?q=45)
+      sink_add_url_htmlescaped(&ps->sink, tempo);
+
+      // The query goes on its own, because the server sets its length.
       pos = strchr(afs->af.fil, '?');
       if (pos != NULL) {
-        strcatbuff(tempo, pos);
+        sink_add_url_htmlescaped(&ps->sink, pos);
       }
-      // write it
-      sink_add_url_htmlescaped(&ps->sink, tempo);
     }
     // last written + 1, before the ++ that follows
     ps->lastsaved = eadr - 1;
