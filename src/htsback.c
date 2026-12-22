@@ -6131,6 +6131,13 @@ static int back_maxtime_grace(const int maxtime) {
   return hts_max_int(5, hts_min_int(30, maxtime / 10));
 }
 
+TStamp back_maxtime_deadline_ms(const int maxtime, const TStamp from_ms) {
+  if (maxtime <= 0)
+    return 0;
+  return hts_max_i64((TStamp) maxtime * 1000, from_ms) +
+         (TStamp) back_maxtime_grace(maxtime) * 1000;
+}
+
 /* Bytes the smooth stop may overrun before in-flight transfers are aborted. */
 static LLint back_maxsize_grace(const LLint maxsite) { return maxsite / 10; }
 
