@@ -20,6 +20,8 @@ mode="${tmpdir}/mode"
 mkdir -p "$root" "$out"
 printf 'SECRET-A' >"${root}/cut.bin"
 printf 'SECRET-B' >"${root}/zero.bin"
+# an old stamp, so the rewrite below changes the MDTM
+touch -t 200001010000 "${root}/cut.bin" "${root}/zero.bin"
 head -c 8000 /dev/zero | tr '\0' r >"${root}/res.bin"
 # res.bin is cut in pass 1, so pass 2 resumes it
 printf '/res.bin truncate\n' >"$mode"
@@ -38,7 +40,6 @@ assert_eq "SECRET-A" "$(<"${mirror}/cut.bin")" "pass 1 saved cut.bin"
 # SIZE announces 16 bytes for cut.bin and none for zero.bin, then more come.
 printf 'NEW-16-BYTES-AAAEXTRA-A' >"${root}/cut.bin"
 printf 'EXTRA-B' >"${root}/zero.bin"
-touch -d '+1 min' "${root}/cut.bin" "${root}/zero.bin"
 printf '/cut.bin size=16\n/zero.bin sizezero\n/res.bin restzero\n' >"$mode"
 crawl --update >"${tmpdir}/log2" 2>&1 || true
 
