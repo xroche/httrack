@@ -1411,12 +1411,9 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
        If the file is partial, the next run will attempt to continue it with compression too.
      */
     const hts_boolean cut_chunked = back_chunked_unterminated(&back[p]);
-    /* http_xfread1() cut a longer body at totalsize, but the FTP worker
-       does not */
+    /* the reader dropped the bytes past totalsize */
     const hts_boolean long_body =
-        back[p].r.totalsize >= 0 && back[p].r.size > back[p].r.totalsize &&
-        !(hts_starts_with_ci(back[p].url_adr, "ftp://") &&
-          hts_connects_direct(opt, back[p].url_adr));
+        back[p].r.totalsize >= 0 && back[p].r.size > back[p].r.totalsize;
     const hts_boolean bad_length = back[p].r.totalsize >= 0 &&
                                    back[p].r.size != back[p].r.totalsize &&
                                    !long_body;
