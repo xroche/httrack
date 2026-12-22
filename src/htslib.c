@@ -4896,7 +4896,17 @@ hts_boolean hts_host_is_ipv4(hts_span host) {
 }
 
 hts_boolean hts_host_is_address(hts_span host) {
-  return hts_span_find(host, ':') < host.len || hts_host_is_ipv4(host);
+  size_t i = host.len;
+
+  if (hts_span_find(host, ':') < host.len || hts_host_is_ipv4(host))
+    return HTS_TRUE;
+  if (i > 1 && host.p[i - 1] == '.')
+    i--;
+  /* A resolver reads "0x7f.1" or "2130706433" as IPv4, and no top-level
+     domain starts with a digit. */
+  while (i > 0 && host.p[i - 1] != '.')
+    i--;
+  return i < host.len && hts_isdigit((unsigned char) host.p[i]);
 }
 
 hts_boolean hts_proxy_is_socks(const char *name) {
