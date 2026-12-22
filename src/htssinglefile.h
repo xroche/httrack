@@ -52,8 +52,9 @@ extern "C" {
 /* Never base64 more than this, whatever the cap, to bound an asset's memory. */
 #define SINGLEFILE_HARD_MAX_SIZE (256 * 1024 * 1024)
 
-/* Total bytes one page may inline. Nested @import fans out multiplicatively,
-   so a few hundred bytes of hostile CSS can otherwise ask for gigabytes. */
+/* Total bytes one page may grow by from inlining, each nested stylesheet's
+   re-encoding included. Nested @import fans out multiplicatively, so a few
+   hundred bytes of hostile CSS can otherwise ask for gigabytes. */
 #define SINGLEFILE_MAX_PAGE_SIZE (64 * 1024 * 1024)
 
 /* The mark htsparse appends to a saved reference the pass may inline:
@@ -113,6 +114,16 @@ char singlefile_ref_class(const char *tag_name, const char *attr,
    the assets. No-op unless opt->single_file; call once the tree is final,
    after the update purge. */
 void singlefile_process_mirror(httrackp *opt);
+
+/* Bound the pages rewritten from now on by -E, with its grace counted from
+   now at the earliest, and by a stop or an exit asked for from now on.
+   singlefile_process_mirror() calls both, and a self-test may. */
+void singlefile_pass_begin(httrackp *opt);
+void singlefile_pass_end(httrackp *opt);
+
+/* Test helper: move the running pass's -E end to deadline_ms on the mirror
+   clock. */
+void singlefile_pass_set_deadline(httrackp *opt, TStamp deadline_ms);
 
 /* Expand the marks in the document held in memory, appending the result to
    out. root is the mirror directory that references may not escape; page_path
