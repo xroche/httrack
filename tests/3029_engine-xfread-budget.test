@@ -1,0 +1,15 @@
+#!/bin/bash
+#
+# One in-memory read of a page must keep to the --max-rate budget, whether the
+# page announces its length or not (#2834).
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+out=$(httrack -O /dev/null '-#test=xfread-budget' 2>&1) ||
+    fail "-#test=xfread-budget failed: $out"
+# 20500 bytes at 1000 per call: 21 calls, the last one short.
+assert_eq "known: size=20500 calls=21 most=1000
+unknown: size=20500 calls=21 most=1000" "$out" "bytes taken per read"
