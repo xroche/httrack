@@ -10,7 +10,7 @@
 # catalogs had no translation, so most counts here include them.
 #
 # catalog                 identical empty
-Belarussian.txt           217       0
+Belarussian.txt           214       0
 Bulgarian.txt             77        3
 Castellano.txt            86        0
 Cesky.txt                 80        23
@@ -36,7 +36,7 @@ Romanian.txt              86        4
 Russian.txt               36        0
 Slovak.txt                86        18
 Slovenian.txt             87        25
-Svenska.txt               84        23
+Svenska.txt               82        23
 Turkish.txt               75        0
 Ukrainian.txt             75        21
 Uzbek.txt                 91        0
