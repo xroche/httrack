@@ -58,13 +58,15 @@ cmp -s "${tmpdir}/u16.css" "${host}/u16.css" ||
     fail "update: u16.css changed ($(size_of "${host}/u16.css") bytes)"
 ok "a converted UTF-16 page is refetched whole, not resumed"
 
-# A same-size copy is kept on the 416, with no refetch.
+# With no cache record, a same-size page is fetched again after the 416, since
+# the file may be another URL's (343 keeps a binary one).
 got=$(requests u8.css)
-test "$got" = "bytes=$(size_of "${tmpdir}/u8.css")- 416" ||
-    fail "update: u8.css requests were:
+want="bytes=$(size_of "${tmpdir}/u8.css")- 416
+- 200"
+test "$got" = "$want" || fail "update: u8.css requests were:
 $got"
 cmp -s "${tmpdir}/u8.css" "${host}/u8.css" || fail "update: u8.css changed"
-ok "an unconverted page is kept on a 416"
+ok "an uncached page is refetched after a 416"
 
 # A 206 from byte 0 is the whole body, so the page updates.
 got=$(requests zero.css)

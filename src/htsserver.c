@@ -1224,11 +1224,12 @@ static void cat_cmdline_arglist(String *output, const char *value,
    the selected value. Both are attribute-escaped. */
 static void cat_liststr_close(String *output, const String *item,
                               const String *selected) {
-  StringCat(*output,
-            StringNotEmpty(*selected) &&
-                    strcmp(StringBuff(*item), StringBuff(*selected)) == 0
-                ? "\" selected>"
-                : "\">");
+  const hts_boolean is_selected =
+      StringNotEmpty(*selected) &&
+      hts_span_eq(hts_span_at(StringBuff(*item), StringLength(*item)),
+                  hts_span_at(StringBuff(*selected), StringLength(*selected)));
+
+  StringCat(*output, is_selected ? "\" selected>" : "\">");
 }
 
 /* Append one <select> entry, unless its id is the hidden one. Ids reach
@@ -1550,6 +1551,8 @@ static hts_boolean accept_lacked_resources(void) {
 static T_SOC accept_client(T_SOC soc, int timeout) {
   T_SOC soc_c;
 
+  /* The watchdog counts time only while the server waits here. */
+  client_event(SMALLSERVER_CLIENT_IDLE, NULL);
   /* a crawl in this process may hold every descriptor for a moment */
   while ((soc_c = hts_accept_retrying(soc)) == INVALID_SOCKET &&
          accept_lacked_resources())
@@ -2153,11 +2156,15 @@ typedef struct smallserver_reply {
 /* The page a request maps to, and the file on disk that holds it. */
 typedef struct smallserver_page {
   const char *file;
+  /* the name on disk: file, percent-decoded under /website/ */
+  const char *name;
   const char *query;
   /* empty when nothing on disk may be served */
   char fsfile[1024];
   /* under /website/, the project's mirror */
   hts_boolean virtualpath;
+  /* backs name; the size of the request line, so it always fits */
+  char decoded[1024];
 } smallserver_page;
 
 static const char smallserver_ok_html[] =
@@ -2264,6 +2271,14 @@ static hts_boolean choose_page(smallserver_request *req,
     }
   }
   page->file = file;
+  page->name = file;
+  /* The engine saves a file under its decoded name and links it encoded. A
+     decoded NUL would cut the name short, so it names no file. */
+  if (page->virtualpath) {
+    if (strstr(file, "%00") != NULL)
+      return HTS_TRUE;
+    page->name = unescape_http(page->decoded, sizeof(page->decoded), file);
+  }
 
   /* user.css and the user's themes override the shipped files */
   overridden = !page->virtualpath &&
@@ -2278,7 +2293,7 @@ static hts_boolean choose_page(smallserver_request *req,
   } else if (page->virtualpath && StringNotEmpty(*reply->website)) {
     /* Never the posted "projpath": a client root reads any file. */
     if (!hts_buf_printf(HTS_BUF(page->fsfile), "%s/%s",
-                        StringBuff(*reply->website), file + 9)) {
+                        StringBuff(*reply->website), page->name + 9)) {
       page->fsfile[0] = '\0';
     }
   }
@@ -2911,10 +2926,10 @@ static void serve_file(FILE *fp, const smallserver_reply *reply,
       page->virtualpath ? SMALLSERVER_FRAME_ANY : SMALLSERVER_FRAME_NONE;
   char line[8192];
 
-  if (is_html(page->file)) {
+  if (is_html(page->name)) {
     smallserver_head(headers, "200 OK", framing, smallserver_ok_html);
   } else {
-    const char *const type = server_content_type(page->file);
+    const char *const type = server_content_type(page->name);
 
     smallserver_head(headers, "200 OK", framing,
                      "Connection: close\r\nContent-type: ");
@@ -2983,7 +2998,7 @@ static void build_reply(smallserver_request *req,
     return;
   /* Regular files only: reading a directory or FIFO never ends, and
      "path" may hold "..", so only the untrusted halves are checked. */
-  if (page.fsfile[0] && strstr(page.file, "..") == NULL &&
+  if (page.fsfile[0] && strstr(page.name, "..") == NULL &&
       hts_shared_fexist(page.fsfile) && (fp = fopen(page.fsfile, "rb"))) {
     /* register current page */
     coucal_write(NewLangList, "thisfile", (intptr_t) strdupt(page.file));
