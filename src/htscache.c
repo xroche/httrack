@@ -752,11 +752,13 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                     else {
                       char catbuff2[CATBUFF_SIZE];
 
-                      if (RENAME
-                          (fconv(catbuff, sizeof(catbuff), previous_save),
-                           fconv(catbuff2, sizeof(catbuff2), target_save)) == 0) {
+                      /* the new name may sit in a folder not made yet */
+                      if (structcheck_utf8(target_save) == 0 &&
+                          RENAME(fconv(catbuff, sizeof(catbuff), previous_save),
+                                 fconv(catbuff2, sizeof(catbuff2),
+                                       target_save)) == 0) {
                         // So far so good
-                        ok = 1; // plus rien à faire
+                        ok = 1;
 
                         hts_log_print(opt, LOG_DEBUG,
                                       "File '%s' has been renamed since last mirror to '%s' ; applying changes",
