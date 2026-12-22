@@ -1199,8 +1199,13 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
         print_buffer(&hdr, "Referer: %s%s", scheme,
                      escape_check_url_addr(
                          jump_identification_const(referer_adr), HTS_BUF(esc)));
+        char BIGSTK ref_fil[HTS_URLMAXSIZE * 2];
+
+        // a posted form stays in the request that posts it
+        if (!hts_buf_put_span(HTS_BUF(ref_fil), fil_without_post(referer_fil)))
+          ref_fil[0] = '\0';
         print_buffer(&hdr, "%s" H_CRLF,
-                     escape_check_url_addr(referer_fil, HTS_BUF(esc)));
+                     escape_check_url_addr(ref_fil, HTS_BUF(esc)));
         slots[HDR_REFERER].end = hdr.pos;
       }
     }
@@ -3177,6 +3182,13 @@ static size_t fil_dot_len(const char *p) {
   if (p[0] == '%' && p[1] == '2' && (p[2] == 'e' || p[2] == 'E'))
     return 3;
   return 0;
+}
+
+/* Contract in htslib.h. */
+hts_span fil_without_post(const char *fil) {
+  const char *const tok = strstr(fil, POSTTOK);
+
+  return hts_span_at(fil, tok != NULL ? (size_t) (tok - fil) : strlen(fil));
 }
 
 /* Contract in htslib.h. */

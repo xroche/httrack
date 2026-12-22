@@ -1935,6 +1935,7 @@ static void parse_emit_footer(parse_state *const ps, const httrackp *const opt,
       char BIGSTK tempo[1024 + HTS_URLMAXSIZE * 2];
       char gmttime[256];
       char BIGSTK safe_adr[HTS_URLMAXSIZE * 3 + 4];
+      char BIGSTK plain_fil[HTS_URLMAXSIZE * 2];
       char BIGSTK safe_fil[HTS_URLMAXSIZE * 3 + 4];
       char BIGSTK safe_url[HTS_URLMAXSIZE * 6 + 16];
       char safe_lastmod[sizeof(r->lastmodified) * 3 + 4];
@@ -1955,7 +1956,11 @@ static void parse_emit_footer(parse_state *const ps, const httrackp *const opt,
       // credentials are already stripped and the scheme is a literal, so no
       // re-escaping
       html_inline_safe(url_host, HTS_BUF(safe_adr), HTS_TRUE);
-      html_inline_safe(heap_fil(opt, ptr), HTS_BUF(safe_fil), HTS_TRUE);
+      // a posted form, a password perhaps, stays out of the saved page
+      if (!hts_buf_put_span(HTS_BUF(plain_fil),
+                            fil_without_post(heap_fil(opt, ptr))))
+        plain_fil[0] = '\0';
+      html_inline_safe(plain_fil, HTS_BUF(safe_fil), HTS_TRUE);
       snprintf(safe_url, sizeof(safe_url), "%s%s%s", url_scheme, safe_adr,
                safe_fil);
       snprintf(status_str, sizeof(status_str), "%d", r->statuscode);
