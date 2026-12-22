@@ -1021,15 +1021,15 @@ hts_boolean hts_placeholder_awaits_type(const httrackp *opt, const char *save) {
 #define URL_SAVENAME_REPROBE 1
 
 /* Does the --clean-urls layout rule save this page as a folder? It does for a
-   2xx HTML page with no query whose last segment has no page extension. */
-static hts_boolean clean_urls_folds(const httrackp *opt,
-                                    const char *fil_complete, const char *fil,
-                                    int ext_chg, const char *ext,
-                                    int resolved_status) {
+   2xx HTML page with no query left after -%g whose last segment has no page
+   extension. hash_fil is the path the name is built from. */
+static hts_boolean clean_urls_folds(const httrackp *opt, const char *hash_fil,
+                                    const char *fil, int ext_chg,
+                                    const char *ext, int resolved_status) {
   const char *dot;
 
   if (!opt->clean_urls || !HTTP_IS_OK(resolved_status) || ext_chg != 1 ||
-      hts_strcasecmp(ext, "html") != 0 || strchr(fil_complete, '?') != NULL)
+      hts_strcasecmp(ext, "html") != 0 || strchr(hash_fil, '?') != NULL)
     return HTS_FALSE;
   dot = hts_path_ext_dot(fil, "/");
   if (dot != NULL) {
@@ -1631,7 +1631,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
   // - - - DEBUT NOMMAGE - - -
 
   // under --clean-urls a page becomes a folder holding index.html
-  if (clean_urls_folds(opt, fil_complete, fil, ext_chg, ext, resolved_status))
+  if (clean_urls_folds(opt, hash_fil, fil, ext_chg, ext, resolved_status))
     (void) !hts_buf_try_cat(HTS_BUF(fil), "/");
   // a directory URL gets a default file name
   if (hts_lastchar(fil) == '/') {
