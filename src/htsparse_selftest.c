@@ -1266,6 +1266,9 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       {SCRIPT_JS, "<!-- x\n/\"/;x=\"y\"", "cccccccrrccccqqc"},
       {SCRIPT_JS, "<!-- x\r/\"/;x=\"y\"", "cccccccrrccccqqc"},
       {SCRIPT_JS, "f(a)\n<!-- a /\n/x/", "cccccccccccc/c/c/"},
+      /* a Unicode space is a blank before a slash */
+      {SCRIPT_JS, "while (a)\xe2\x80\xa8/\"/;x=\"y\"", "ccccccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xc2\xa0/\"/;x=\"y\"", "ccccccccrrccccqqc"},
       /* a quote or a brace on such a line ends with it */
       {SCRIPT_JS, "<!-- don't\nx=/\"/;y=\"z\"", "ccccccccqqcccrrccccqqc"},
       {SCRIPT_JS, "x = <!-- c\xe2\x80\xa8/\"/;y=\"z\"",

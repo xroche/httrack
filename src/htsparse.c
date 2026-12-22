@@ -234,6 +234,34 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
 static void js_track_bracket(script_brackets *b, const char *at,
                              const char *body);
 
+/* How long is the UTF-8 JavaScript space or line terminator at "p", or 0? */
+static size_t js_space_length(const unsigned char *const p) {
+  if (p[0] == 0xC2 && p[1] == 0xA0)
+    return 2;
+  if ((p[0] == 0xE1 && p[1] == 0x9A && p[2] == 0x80) ||
+      (p[0] == 0xE2 && p[1] == 0x80 &&
+       ((p[2] >= 0x80 && p[2] <= 0x8A) || p[2] == 0xA8 || p[2] == 0xA9 ||
+        p[2] == 0xAF)) ||
+      (p[0] == 0xE2 && p[1] == 0x81 && p[2] == 0x9F) ||
+      (p[0] == 0xE3 && p[1] == 0x80 && p[2] == 0x80) ||
+      (p[0] == 0xEF && p[1] == 0xBB && p[2] == 0xBF))
+    return 3;
+  return 0;
+}
+
+/* Is the byte at "at" part of a UTF-8 space? Reads from "body" on. */
+static hts_boolean js_in_space(const char *const at, const char *const body) {
+  size_t k;
+
+  if ((unsigned char) *at < 0x80)
+    return HTS_FALSE;
+  for (k = 0; k < 3 && k <= (size_t) (at - body); k++) {
+    if (js_space_length((const unsigned char *) at - k) > k)
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
 /* Can byte "c" be part of a JavaScript name? Above 127 it may be Unicode. */
 static hts_boolean js_is_name_byte(const unsigned char c) {
   return hts_isalnum(c) || c == '_' || c == '$' || c >= 0x80;
@@ -315,15 +343,17 @@ static void hts_automate_lookup(const script_automate *aut) {
         !b->html_comment && !comment_ends)
       b->division = HTS_TRUE;
     if ((from == INSCRIPT_START || from == INSCRIPT_SLASH) &&
-        next != INSCRIPT_TEMPLATE && js && !b->html_comment) {
+        next != INSCRIPT_TEMPLATE && js && !b->html_comment &&
+        strchr("(){}?.:", c) != NULL && c != '\0') {
       js_track_bracket(b, *aut->html, *aut->body);
     }
     /* remember the last code byte, so that a comment reads as a blank */
     if (js && !b->html_comment && !eol && next == INSCRIPT_START &&
-        !is_realspace(c) && from != INSCRIPT_COMMENT2) {
+        !is_realspace(c) && from != INSCRIPT_COMMENT2 &&
+        !js_in_space(*aut->html, *aut->body)) {
       const char *const prev = b->last;
 
-      if (!(js_is_name_byte(c) && prev == *aut->html - 1 &&
+      if (!(js_is_name_byte(c) && prev != NULL && prev + 1 == *aut->html &&
             js_is_name_byte((unsigned char) *prev)))
         b->before_word = prev;
       b->last = *aut->html;
@@ -836,8 +866,12 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
     return body + i != slash;
   if (c != '\0' && strchr("(,=:[!&|?;*%^~", c) != NULL)
     return HTS_TRUE;
+  /* the last letters of the keywords */
+  if (c < 'a' || c > 'z' || strchr("defnotw", c) == NULL)
+    return HTS_FALSE;
   for (k = 0; k < sizeof(keywords) / sizeof(keywords[0]); k++) {
-    if (js_ends_word(body, i, keywords[k]))
+    if (keywords[k][strlen(keywords[k]) - 1] == c &&
+        js_ends_word(body, i, keywords[k]))
       return HTS_TRUE;
   }
   return HTS_FALSE;
@@ -885,14 +919,17 @@ static void js_track_bracket(script_brackets *const b, const char *const at,
     kind = '?';
   } else if (c == '(') {
     kind = 'p';
-    for (k = 0; k < sizeof(statement_parens) / sizeof(statement_parens[0]);
+    /* every keyword checked here ends in a letter */
+    for (k = 0; i != 0 && hts_isalpha((unsigned char) body[i - 1]) &&
+                k < sizeof(statement_parens) / sizeof(statement_parens[0]);
          k++) {
       if (js_ends_word(body, i, statement_parens[k]))
         kind = 'k';
     }
     /* for await (...) */
-    if (js_ends_word(body, i, "await") && b->before_word != NULL &&
-        b->before_word >= body && b->before_word < b->last &&
+    if (i != 0 && body[i - 1] == 't' && js_ends_word(body, i, "await") &&
+        b->before_word != NULL && b->before_word >= body &&
+        b->before_word < b->last &&
         js_ends_word(body, (size_t) (b->before_word + 1 - body), "for"))
       kind = 'k';
   } else if (i != 0 && body[i - 1] == ':') {
@@ -906,7 +943,11 @@ static void js_track_bracket(script_brackets *const b, const char *const at,
   } else {
     /* where an expression may start, a { opens an object literal */
     kind = js_slash_opens_regex(at, body, b, '\0') ? 'o' : 'b';
-    for (k = 0; k < sizeof(block_keywords) / sizeof(block_keywords[0]); k++) {
+    /* else and do end in 'e' and 'o' */
+    for (k = 0;
+         kind == 'o' && i != 0 && (body[i - 1] == 'e' || body[i - 1] == 'o') &&
+         k < sizeof(block_keywords) / sizeof(block_keywords[0]);
+         k++) {
       if (js_ends_word(body, i, block_keywords[k]))
         kind = 'b';
     }
