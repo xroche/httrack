@@ -282,6 +282,7 @@ ci_suite_heartbeat() {
 # and needs the loader variable libtool picked, neither of which this job has;
 # link-control-bytes names its fixtures with the raw control bytes the requests
 # decode back to, which NTFS refuses;
+# relative-link-case needs a/ and A/ to be two folders, which NTFS folds into one;
 # memresume, repaircache and resume-recovery interrupt pass 1 with a signal
 # MSYS cannot deliver to a native exe;
 # ftp-deadhost-interrupt, ftp-sigterm, abort-purge, signal-receive,
@@ -353,6 +354,7 @@ expected_skips_msys="01_engine-usercommand.test
 100_local-purge-longpath.test
 553_local-purge-split-tail.test
 158_local-link-control-bytes.test
+2789_local-relative-link-case.test
 114_local-update-304-leak.test
 283_engine-cmdline-leak.test
 2428_local-connect-sync-fallback.test
@@ -475,6 +477,7 @@ expected_skips_wsl2="01_engine-usercommand.test
 100_local-purge-longpath.test
 553_local-purge-split-tail.test
 158_local-link-control-bytes.test
+2789_local-relative-link-case.test
 114_local-update-304-leak.test
 283_engine-cmdline-leak.test
 2428_local-connect-sync-fallback.test
