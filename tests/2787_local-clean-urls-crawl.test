@@ -160,6 +160,13 @@ crawl strip / --clean-urls -%g page
 test -f "$tmpdir/strip/$host/forum/index.html" || fail "strip: no forum/index.html"
 assert_match 'href="\.\./forum/\?page=2"' "$(hrefs strip about/index.html)" "strip about"
 
+# A query -%g only partly strips keeps a file name
+crawl part /query/ --clean-urls -%g page
+test -f "$tmpdir/part/$host/query/full/index.html" || fail "part: no full/index.html"
+test ! -e "$tmpdir/part/$host/query/part" || fail "part: the partly stripped page folded"
+assert_match 'href="full/\?page=2" href="part[0-9a-f]{4}\.html\?' \
+    "$(hrefs part query/index.html)" "part links"
+
 # Without the option: today's names, and no warning
 crawl off /
 test -f "$tmpdir/off/$host/about.html" || fail "off: no about.html"

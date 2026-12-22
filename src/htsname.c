@@ -1021,8 +1021,8 @@ hts_boolean hts_placeholder_awaits_type(const httrackp *opt, const char *save) {
 #define URL_SAVENAME_REPROBE 1
 
 /* Does the --clean-urls layout rule save this page as a folder? It does for a
-   2xx HTML page with no query left after -%g whose last segment has no page
-   extension. hash_fil is the path the name is built from. */
+   2xx HTML page whose last segment has no page extension and whose name path
+   hash_fil keeps no query after -%g. */
 static hts_boolean clean_urls_folds(const httrackp *opt, const char *hash_fil,
                                     const char *fil, int ext_chg,
                                     const char *ext, int resolved_status) {

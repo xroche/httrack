@@ -107,6 +107,10 @@ PAGES = {
     "/colon/Help:A": ("help a", [], ""),
     "/colon/Help:B": ("help b", [], ""),
     "/colon/myindex.html": ("my index", [], ""),
+    # -%g page strips the whole first query and part of the second
+    "/query/": ("query", ["/query/full?page=2", "/query/part?page=2&sort=x"], ""),
+    "/query/full": ("full", [], ""),
+    "/query/part": ("part", [], ""),
 }
 
 FILES = {
