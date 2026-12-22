@@ -328,6 +328,12 @@ mkcmdline "$tmpdir/cl" httrack.exe -O "C:/t/httrack_local.AbCdEf" \
     "--user-agent=httrack 3.50.1 local (Linux 7.0.0-22-generic x86_64)" \
     "http://127.0.0.1:41917/" -q
 assert_eq "C:/t/httrack_local.AbCdEf" "$(win_marker "$tmpdir/cl")" "a shared --user-agent"
+# WSL's /init relay also carries the exe path and repeats the exe name.
+mkcmdline "$tmpdir/cl" /init /mnt/c/hostedtoolcache/windows/Python/3.12.10/x64/python.exe \
+    python.exe C:/t/doc -q
+assert_eq C:/t/doc "$(win_marker "$tmpdir/cl")" "behind WSL's /init relay"
+mkcmdline "$tmpdir/cl" python.exe C:/t/doc -q
+assert_eq C:/t/doc "$(win_marker "$tmpdir/cl")" "argv[1] without the relay"
 ok "win_marker picks the launch's own output directory, never argv[0]"
 
 ## The wsl2 PATH shim lets tests name a Windows program bare. It is copied
@@ -397,7 +403,13 @@ set -euo pipefail
 . "$testdir/testlib.sh"
 # win_marker returns the longest argv element, so the marker must beat the
 # 11-byte "sleep 30; :". The ':' stops bash from exec'ing a lone command.
-/bin/sh -c 'sleep 30; :' "\$1" &
+if test "\${2:-}" = init; then
+    # Mimic WSL: /init in argv[0], then the exe path.
+    printf 'for _ in 1 2 3 4 5 6 7 8 9 10; do sleep 1; done\\n' >"\$3"
+    (exec -a /init /bin/sh "\$3" "\$1") >/dev/null &
+else
+    /bin/sh -c 'sleep 30; :' "\$1" &
+fi
 v=\$!
 # Until the exec lands the child still carries this script's argv, whose cap.sh
 # path outranks the marker, so wait as argv0_is_the_program does below.
@@ -437,6 +449,10 @@ EOF
     }
     if argv0_is_the_program; then
         assert_eq sh "${got#*|}" "the image win_capture resolved"
+        # kill_tree compares this image with tasklist before it kills (#1228).
+        got=$(env -u IS_WINDOWS HTTRACK_SUITE_BACKEND=wsl2 PSREC="$tmpdir/ps" \
+            PATH="$pathbin:$PATH" bash "$tmpdir/cap.sh" "$marker" init "$tmpdir/python.exe")
+        assert_eq "4242|python.exe" "$got" "the pid and image behind WSL's /init"
     else
         echo "this host hands argv[0] to a binfmt interpreter, so the relay's" \
             "cmdline cannot name the image; the pid half still ran" >&2
@@ -462,6 +478,23 @@ esac
 got=$(env -u IS_WINDOWS bash "$tmpdir/win.sh")
 test "$got" = "$want" || fail "target_is_windows on this host is [$got], want [$want]"
 ok "target_is_windows agrees with the host's own uname -s ($want)"
+
+# The watchdog's kill must carry the image too, or a reused PID gets killed.
+(
+    # shellcheck disable=SC2317 # called from run_with_timeout
+    win_capture() { WIN_PID=4242 WIN_IMAGE=probe.exe; }
+    # shellcheck disable=SC2317
+    kill_tree() { printf '%s\n' "$*" >"$tmpdir/killed"; }
+    # shellcheck disable=SC2317
+    dump_overrun() { :; }
+    rc=0
+    run_with_timeout 1 sleep 5 || rc=$?
+    assert_eq 124 "$rc" "run_with_timeout on a wedge"
+    read -r _ got <"$tmpdir/killed"
+    assert_eq "4242 probe.exe" "$got" "what the watchdog handed kill_tree"
+)
+subshell_ok $?
+ok "run_with_timeout hands kill_tree the image it captured"
 
 # skip_on_emulated deletes tests when it fires, and a skip is green, so an
 # inverted guard would empty every leg with nothing going red.

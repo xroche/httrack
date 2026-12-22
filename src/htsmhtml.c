@@ -148,7 +148,7 @@ void mimehtml_add_file(httrackp *opt, const char *save, const char *adr,
       adr = NULL;
     }
     if (save != NULL && opt != NULL && adr != NULL && adr[0] &&
-        strnotempty(save) && fexist_utf8(save)) {
+        strnotempty(save) && hts_owned_file(opt, save) && fexist_utf8(save)) {
       const char *rsc_save = save;
       const char *rsc_fil = strrchr(fil, '/');
       /* Read the part before naming it as start=, since a part that fails to
