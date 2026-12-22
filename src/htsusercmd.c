@@ -44,6 +44,7 @@ Please visit our Website: http://www.httrack.com
 #endif
 #endif
 
+#ifndef _WIN32
 /* Shell quoting in force at the point of the template where "$0" appears. */
 typedef enum {
   SHELL_CTX_PLAIN,  /* not inside quotes */
@@ -95,6 +96,7 @@ static hts_boolean usercommand_push(shell_frame_t *stack, size_t *depth,
   (*depth)++;
   return HTS_TRUE;
 }
+#endif
 
 /* Appends src at *pos in dest and keeps it NUL-terminated.
    Returns HTS_FALSE and parks *pos at dest.size when it does not fit. */
@@ -137,34 +139,6 @@ static const char *usercommand_param(shell_ctx_t ctx) {
   }
   return NULL;
 }
-#else
-/*
- * Append "value" quoted for the context it lands in, so cmd.exe reads it as
- * one literal word. Windows keeps this route because "cmd /c" has no
- * positional parameters to hand the name to.
- */
-static hts_boolean usercommand_append_quoted(hts_buf dest, size_t *pos,
-                                             const char *value,
-                                             shell_ctx_t ctx) {
-  size_t i;
-
-  /* cmd.exe has no single-quote syntax and no escape inside a quoted string,
-     but & | < > ( ) ^ are inert between double quotes. A " would end that
-     protection and cannot be escaped portably, so it is replaced. */
-  if (ctx != SHELL_CTX_DOUBLE) {
-    if (!usercommand_append_char(dest, pos, '\"'))
-      return HTS_FALSE;
-  }
-  for (i = 0; value[i] != '\0'; i++) {
-    if (!usercommand_append_char(dest, pos, value[i] == '\"' ? '_' : value[i]))
-      return HTS_FALSE;
-  }
-  if (ctx != SHELL_CTX_DOUBLE) {
-    if (!usercommand_append_char(dest, pos, '\"'))
-      return HTS_FALSE;
-  }
-  return HTS_TRUE;
-}
 #endif
 
 /* Name the cause of a refusal, so the user is told what to change. */
@@ -172,6 +146,120 @@ static int usercommand_refuse(const char **why, const char *reason) {
   if (why != NULL)
     *why = reason;
   return USERCOMMAND_EXPAND_REFUSED;
+}
+
+/* Why cmd.exe would not read "file" literally even between quotes, or NULL. */
+static const char *usercommand_cmd_unsafe(const char *file) {
+  size_t i;
+
+  for (i = 0; file[i] != '\0'; i++) {
+    switch (file[i]) {
+    case '%':
+      return "the file name holds a %, which cmd.exe expands even between "
+             "quotes";
+    case '!':
+      /* expanded between quotes too when delayed expansion is on */
+      return "the file name holds a !, which cmd.exe may expand even between "
+             "quotes";
+    case '\"':
+      return "the file name holds a \", which would end its quotes";
+    default:
+      if ((unsigned char) file[i] < ' ')
+        return "the file name holds a control character";
+      break;
+    }
+  }
+  return NULL;
+}
+
+/* Can a %VAR% or !VAR! of the template enclose the $0 at cmd[at]? */
+static hts_boolean usercommand_cmd_spanned(const char *cmd, size_t at) {
+  static const char marks[] = "%!";
+  size_t k;
+
+  for (k = 0; k < sizeof(marks) - 1; k++) {
+    if (memchr(cmd, marks[k], at) != NULL &&
+        strchr(cmd + at + 2, marks[k]) != NULL)
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
+int usercommand_expand_cmd(hts_buf dest, const char *cmd, const char *file,
+                           const char **why) {
+  /* These are the template quotes cmd /c strips, or (size_t) -1. */
+  size_t drop_first = (size_t) -1, drop_last = (size_t) -1;
+  hts_boolean quoted = HTS_FALSE;
+  hts_boolean caret = HTS_FALSE;
+  size_t pos = 0;
+  size_t i;
+
+  if (dest.size == 0)
+    return USERCOMMAND_EXPAND_TOOLONG;
+  dest.p[0] = '\0';
+  if (strstr(cmd, "$0") == NULL) {
+    return usercommand_append(dest, &pos, hts_span_of(cmd))
+               ? USERCOMMAND_EXPAND_OK
+               : USERCOMMAND_EXPAND_TOOLONG;
+  }
+  {
+    const char *const unsafe = usercommand_cmd_unsafe(file);
+
+    if (unsafe != NULL)
+      return usercommand_refuse(why, unsafe);
+  }
+
+  /* The template was written for cmd /c, which drops a leading quote and the
+     line's last one. Drop them here, then wrap the line in a pair of our own,
+     so that pair is always the one cmd /c strips. */
+  i = strspn(cmd, " \t");
+  if (cmd[i] == '\"') {
+    drop_first = i;
+    drop_last = (size_t) (strrchr(cmd, '\"') - cmd);
+  }
+  if (!usercommand_append_char(dest, &pos, '\"'))
+    return USERCOMMAND_EXPAND_TOOLONG;
+  for (i = 0; cmd[i] != '\0'; i++) {
+    const char c = cmd[i];
+
+    if (i == drop_first || i == drop_last)
+      continue;
+    if (c == '$' && cmd[i + 1] == '0') {
+      /* the ^ would escape the quote opening the name */
+      if (caret)
+        return usercommand_refuse(why, "$0 must not follow a ^, which would "
+                                       "escape the quote that opens it");
+      if (usercommand_cmd_spanned(cmd, i))
+        return usercommand_refuse(why, "$0 has a % or a ! on both sides, so "
+                                       "cmd.exe could read the name as part "
+                                       "of a variable; keep them on one side");
+      /* delayed expansion drops the carets of a token holding a ! */
+      if (strchr(file, '^') != NULL && strchr(cmd, '!') != NULL)
+        return usercommand_refuse(why, "the file name holds a ^, which cmd.exe "
+                                       "may drop in a template holding a !");
+      if (!quoted && !usercommand_append_char(dest, &pos, '\"'))
+        return USERCOMMAND_EXPAND_TOOLONG;
+      if (!usercommand_append(dest, &pos, hts_span_of(file)))
+        return USERCOMMAND_EXPAND_TOOLONG;
+      if (!quoted && !usercommand_append_char(dest, &pos, '\"'))
+        return USERCOMMAND_EXPAND_TOOLONG;
+      i++;
+      continue;
+    }
+    /* Only " toggles quoting. Outside quotes ^ makes the next character
+       literal, and inside them it is literal itself. */
+    if (caret)
+      caret = HTS_FALSE;
+    else if (c == '\"')
+      quoted = !quoted;
+    else if (c == '^' && !quoted)
+      caret = HTS_TRUE;
+    if (!usercommand_append_char(dest, &pos, c))
+      return USERCOMMAND_EXPAND_TOOLONG;
+  }
+  if (!usercommand_append_char(dest, &pos, '\"'))
+    return USERCOMMAND_EXPAND_TOOLONG;
+  return USERCOMMAND_EXPAND_OK;
 }
 
 /*
@@ -183,6 +271,9 @@ static int usercommand_refuse(const char **why, const char *reason) {
  */
 int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
                        const char **why) {
+#ifdef _WIN32
+  return usercommand_expand_cmd(dest, cmd, file, why);
+#else
   static const char too_deep[] = "the template nests substitutions deeper than "
                                  "the scanner tracks";
   shell_frame_t stack[SHELL_CTX_MAX_DEPTH];
@@ -192,9 +283,7 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
   size_t pos = 0;
   size_t i;
 
-#ifndef _WIN32
   (void) file; /* the name travels as a parameter, not in the command text */
-#endif
   if (dest.size == 0)
     return USERCOMMAND_EXPAND_TOOLONG;
   dest.p[0] = '\0';
@@ -210,7 +299,6 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
                                        "substitution, an expansion, "
                                        "arithmetic, a subscript or [[ ]], "
                                        "where the shell reads it again");
-#ifndef _WIN32
       /* Drop a backslash an outer shell left, or it eats the parameter's first
          character. This keeps the documented -V "rm \$0" working. */
       if (escaped) {
@@ -225,10 +313,6 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
             !usercommand_append(dest, &pos, hts_span_of(param)))
           return USERCOMMAND_EXPAND_TOOLONG;
       }
-#else
-      if (!usercommand_append_quoted(dest, &pos, file, ctx))
-        return USERCOMMAND_EXPAND_TOOLONG;
-#endif
       /* the backslash applied to this $0 and is spent; leaving it set would
          suppress the next character's quote transition, and on the next $0
          would delete the closing quote just emitted */
@@ -347,6 +431,7 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
   }
 
   return USERCOMMAND_EXPAND_OK;
+#endif
 }
 
 #ifndef _WIN32
@@ -431,6 +516,18 @@ int usercommand_exe(httrackp *opt, const char *cmd, const char *file) {
   }
 
 #ifdef _WIN32
+  /* cmd.exe looks up a bare program name in the current directory, which can
+     be the mirror, before PATH; this variable existing turns that off. */
+  if (_putenv_s("NoDefaultCurrentDirectoryInExePath", "1") != 0) {
+    printf("User command not run, can not set "
+           "NoDefaultCurrentDirectoryInExePath: %.64s\n",
+           cmd);
+    hts_log_print(opt, LOG_ERROR,
+                  "User command not run, can not set "
+                  "NoDefaultCurrentDirectoryInExePath: %.64s",
+                  cmd);
+    return -1;
+  }
   return system(temp);
 #else
   return usercommand_spawn(opt, temp, file);

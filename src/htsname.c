@@ -85,6 +85,26 @@ static const char *const hts_tbdev[] = {
 /* A URL naming an engine directory would destroy the cache (#774). */
 static const char *const hts_tbreserved[] = {"hts-cache", "hts-tmp", ""};
 
+/* Files a later run reads from the project folder, so a layout without a host
+   directory must not let a server write them. */
+static const char *const hts_tbroot[] = {".httrackrc",
+                                         "httrackrc",
+                                         "cookies.txt",
+                                         "httrack-plugin",
+                                         "httrack-plugin.dll",
+                                         "libhttrack-plugin.so",
+                                         ""};
+
+/* True when spaces then an extension, or the component's end, follow: Windows
+   drops those spaces, so "nul .txt" is NUL. */
+static hts_boolean spacesToExtension(const char *s) {
+  if (*s != ' ')
+    return HTS_FALSE;
+  while (*s == ' ')
+    s++;
+  return *s == '\0' || *s == '/' || *s == '.' ? HTS_TRUE : HTS_FALSE;
+}
+
 /* True once the component holds only what cleanEndingSpaceOrDot() strips. */
 static hts_boolean strippedToComponentEnd(const char *s) {
   while (*s == ' ' || *s == '.')
@@ -104,8 +124,9 @@ static size_t reservedNameAt(const char *save, const char *c,
       continue;
     if (c == save) {
       /* The first component usually holds the hostname (#842), so only a
-         trailing run ends it, or aux.example.com would be renamed. */
-      if (strippedToComponentEnd(c + len))
+         trailing run ends it, or aux.example.com would be renamed. A hostname
+         holds no space. */
+      if (strippedToComponentEnd(c + len) || spacesToExtension(c + len))
         return len;
     } else {
       switch ((int) c[len]) {
@@ -114,14 +135,26 @@ static size_t reservedNameAt(const char *save, const char *c,
       case '.':
         return len;
       case ' ':
-        /* cleanEndingSpaceOrDot() runs after us and hands the name back */
-        if (strippedToComponentEnd(c + len))
+        if (spacesToExtension(c + len))
           return len;
         break;
       }
     }
   }
   return 0;
+}
+
+/* Append '_' to the LEN-byte name at C. */
+static void escapeNameAt(hts_buf save, char *c, size_t len) {
+  const size_t total = strlen(save.p);
+
+  /* a full buffer loses the name's last byte, never the path's tail */
+  if (total < save.size - 1) {
+    memmove(c + len + 1, c + len, total - (size_t) (c - save.p) - len + 1);
+    c[len] = '_';
+  } else {
+    c[len - 1] = '_';
+  }
 }
 
 /* Replace foo/<reserved>/bar by foo/<reserved>_/bar, matching a whole path
@@ -134,17 +167,8 @@ static void escapeReservedNames(hts_buf save, const char *const *names) {
   for (;;) {
     const size_t len = reservedNameAt(save.p, c, names);
 
-    if (len != 0) {
-      const size_t total = strlen(save.p);
-
-      /* a full buffer loses the name's last byte, never the path's tail */
-      if (total < save.size - 1) {
-        memmove(c + len + 1, c + len, total - (size_t) (c - save.p) - len + 1);
-        c[len] = '_';
-      } else {
-        c[len - 1] = '_';
-      }
-    }
+    if (len != 0)
+      escapeNameAt(save, c, len);
     c = strchr(c, '/');
     if (c == NULL)
       break;
@@ -152,9 +176,27 @@ static void escapeReservedNames(hts_buf save, const char *const *names) {
   }
 }
 
+/* Same as escapeReservedNames(), for the first component alone. */
+static void escapeRootNames(hts_buf save, const char *const *names) {
+  int i;
+
+  if (save.size == 0)
+    return;
+  for (i = 0; names[i][0] != '\0'; i++) {
+    const size_t len = strlen(names[i]);
+
+    if (hts_starts_with_ci(save.p, names[i]) &&
+        strippedToComponentEnd(save.p + len)) {
+      escapeNameAt(save, save.p, len);
+      return;
+    }
+  }
+}
+
 void url_savename_escape_reserved(hts_buf save) {
   escapeReservedNames(save, hts_tbreserved);
   escapeReservedNames(save, hts_tbdev);
+  escapeRootNames(save, hts_tbroot);
 }
 
 /* Strip all // */
@@ -627,6 +669,19 @@ static hts_boolean url_savename_undelay(httrackp *opt, hts_buf save,
   /* back_add()'s on-disk resume skips HTML, its links having moved */
   if (ishtml(opt, candidate) == 1)
     return HTS_FALSE;
+  /* the placeholder passed the reserved-name check, the bare name may not */
+  {
+    const char *const html = StringBuff(opt->path_html_utf8);
+    const size_t hlen = strlen(html);
+    char BIGSTK rel[HTS_URLMAXSIZE * 2];
+
+    if (strncmp(candidate, html, hlen) == 0) {
+      strcpybuff(rel, candidate + hlen);
+      url_savename_escape_reserved(HTS_BUF(rel));
+      if (strcmp(rel, candidate + hlen) != 0)
+        return HTS_FALSE;
+    }
+  }
   if (fsize_utf8(fconv(catbuff, sizeof(catbuff), candidate)) <= 0)
     return HTS_FALSE;
   hts_log_print(opt, LOG_DEBUG,
@@ -2058,8 +2113,19 @@ static int url_savename_try(lien_adrfilsave *const afs,
       }
     }
   }
-  /* The cuts above can blank a directory too. */
+  /* The cleanup, 8.3 and cut passes above can blank a directory or rebuild
+     a reserved name, so check the final name again. */
   cleanDoubleSlash(afs->save);
+  stripLeadingSlashes(afs->save);
+  {
+    /* bounded so an added '_' keeps parent+name under the cap */
+    const size_t parentBytes = strlen(StringBuff(opt->path_html_utf8));
+
+    url_savename_escape_reserved(
+        parentBytes < HTS_SAVENAME_CAP
+            ? hts_buf_at(afs->save, HTS_SAVENAME_CAP - parentBytes + 1)
+            : HTS_BUF(afs->save));
+  }
 #undef MAX_UTF8_SEQ_CHARS
 #undef MIN_LAST_SEG_RESERVE
 #undef MAX_LAST_SEG_RESERVE

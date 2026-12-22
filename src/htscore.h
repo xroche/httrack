@@ -213,6 +213,7 @@ struct struct_back {
                        (may also hold free ones); see back_busy_mark() */
   unsigned int *ids; /**< per-slot transfer id, count+1 entries */
   hts_boolean *cancelled; /**< per-slot: did the user cancel the transfer? */
+  hts_boolean *uncached;  /**< per-slot: no cache or ref record for the URL */
   hts_fetch_end *end;     /**< per-slot: how did the transfer end? */
 };
 
@@ -589,6 +590,11 @@ void mimehtml_add_file(httrackp *opt, const char *save, const char *adr,
    passes it to the shell as $1, so the rewrite does not depend on it. */
 HTS_CHECK_RESULT int usercommand_expand(hts_buf dest, const char *cmd,
                                         const char *file, const char **why);
+/* The Windows rewrite, which usercommand_expand() uses there: "file" is
+   quoted by cmd.exe rules and the line wrapped in the pair "cmd /c" strips.
+   Built everywhere so the self-test can check it. */
+HTS_CHECK_RESULT int usercommand_expand_cmd(hts_buf dest, const char *cmd,
+                                            const char *file, const char **why);
 /* Run a -V template against a save name; returns the shell's exit status, or
    -1 when the command was not run at all. */
 HTS_CHECK_RESULT int usercommand_exe(httrackp *opt, const char *cmd,

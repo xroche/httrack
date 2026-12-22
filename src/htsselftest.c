@@ -213,6 +213,7 @@ static const struct selftest_entry *const selftest_tables[] = {
     selftests_ckd,        selftests_base,     selftests_sandbox,
     selftests_winprofile, selftests_manifest, selftests_events,
     selftests_run,        selftests_control,  selftests_patterns,
+    selftests_mhtml,
 };
 
 static void list_selftests(void) {

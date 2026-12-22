@@ -873,6 +873,9 @@ void hts_secret_fprintf(httrackp *opt, FILE *fp,
    malloct, or NULL when out of memory. */
 HTS_OWNED char *secret_masked_copy(httrackp *opt, hts_span s);
 
+/* Test-only: the work the masking of s with the secrets of opt costs. */
+size_t secret_mask_steps(httrackp *opt, hts_span s);
+
 /* vfprintf() to fp, with each secret of opt as ***. */
 void secret_vfprintf(httrackp *opt, FILE *fp,
                      HTS_FORMAT_STRING const char *format, va_list args)
@@ -881,6 +884,9 @@ void secret_vfprintf(httrackp *opt, FILE *fp,
 /* Skip the blanks and scheme of a URL a user typed, then its login. */
 const char *login_start(const char *adr);
 const char *login_end(const char *adr);
+/* Returns url, a URL a user typed, past its login, which runs to the last '@'
+   before the first '/', or login_start(url) when it has none. */
+const char *typed_login_end(const char *url);
 /* Copies url, a URL a user typed, to dst with each '?', '#'
    and '\' before the last '@' preceding the first '/' written as %XX, so its
    login reads as it always has. Returns HTS_FALSE when dst was too small. */
