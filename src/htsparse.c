@@ -78,8 +78,9 @@ Please visit our Website: http://www.httrack.com
 #define HT_add_adr                                                             \
   do {                                                                         \
     if (ps->sink.enabled && ps->html != ps->lastsaved) {                       \
-      sink_add_n(&ps->sink, hts_span_at(ps->lastsaved,                         \
-                                        (size_t) (ps->html - ps->lastsaved))); \
+      sink_add_n(&ps->sink,                                                    \
+                 hts_span_at(served_at(ps->served, r, ps->lastsaved),          \
+                             (size_t) (ps->html - ps->lastsaved)));            \
       ps->lastsaved = ps->html;                                                \
     }                                                                          \
   } while (0)
@@ -1589,6 +1590,74 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
   return too_long;
 }
 
+/* Does the HTTP charset, or else the page's meta, declare ISO-2022-JP? A UTF-8
+   byte order mark overrides both. */
+static hts_boolean page_is_iso2022jp(const htsblk *const r) {
+  static const char *const labels[] = {"iso-2022-jp", "csiso2022jp", NULL};
+
+  if (r->size >= 3 && memcmp(r->adr, "\xEF\xBB\xBF", 3) == 0)
+    return HTS_FALSE;
+
+  char *meta = r->charset[0] == '\0' && is_html_mime_type(r->contenttype)
+                   ? hts_getCharsetFromMetaPrescan(hts_blk_body(r))
+                   : NULL;
+  const char *const charset = meta != NULL ? meta : r->charset;
+  static const char *const blank = " \t\n\f\r";
+  const hts_span label = hts_span_trim(hts_span_of(charset), blank, blank);
+  const hts_boolean declared =
+      hts_span_index_ci(label, labels) >= 0 ? HTS_TRUE : HTS_FALSE;
+
+  freet(meta);
+  return declared;
+}
+
+/* Mask ISO-2022-JP character bytes so no scan reads them as markup. Return the
+   served copy, or NULL if nothing was masked. */
+static char *iso2022jp_hide_text(htsblk *const r, hts_boolean *const oom) {
+  const char *const end = r->adr + r->size;
+  hts_boolean text = HTS_FALSE;
+  char *served = NULL;
+  char *s;
+
+  *oom = HTS_FALSE;
+  if (memchr(r->adr, '\x1b', (size_t) r->size) == NULL || !page_is_iso2022jp(r))
+    return NULL;
+  for (s = r->adr; s < end; s++) {
+    // a browser ignores any other escape sequence
+    if (s[0] == '\x1b' && end - s >= 3 &&
+        ((s[1] == '(' && (s[2] == 'B' || s[2] == 'J' || s[2] == 'I')) ||
+         (s[1] == '$' && (s[2] == '@' || s[2] == 'B')))) {
+      text = s[1] == '$' || s[2] == 'I' ? HTS_TRUE : HTS_FALSE;
+      s += 2;
+    } else if (text) {
+      if (served == NULL) {
+        served = malloct((size_t) r->size + 1);
+        if (served == NULL) {
+          *oom = HTS_TRUE;
+          return NULL;
+        }
+        memcpy(served, r->adr, (size_t) r->size + 1);
+      }
+      *s = 'x';
+    }
+  }
+  return served;
+}
+
+/* Put back the bytes that iso2022jp_hide_text() replaced in the page. */
+static void iso2022jp_show_text(htsblk *const r, char **const served) {
+  if (*served != NULL) {
+    memcpy(r->adr, *served, (size_t) r->size);
+    freet(*served);
+  }
+}
+
+/* P points into the page: return it, or its twin in SERVED if there is one. */
+static const char *served_at(const char *const served, const htsblk *const r,
+                             const char *const p) {
+  return served != NULL ? served + (p - r->adr) : p;
+}
+
 /* Write the index.html entry of the page, under its title if it has one. */
 static void makeindex_add_entry(htsmoduleStruct *str,
                                 htsmoduleStructExtended *stre, const char *html,
@@ -1695,7 +1764,8 @@ static void makeindex_add_entry(htsmoduleStruct *str,
    deeper page comes. */
 static void makeindex_add_page(htsmoduleStruct *str,
                                htsmoduleStructExtended *stre, const char *html,
-                               int *detect_title, const char *in_media) {
+                               const char *served, int *detect_title,
+                               const char *in_media) {
   httrackp *const opt = (httrackp *) str->opt;
   const int ptr = *str->ptr_;
   htsblk *const r = stre->r_;
@@ -1725,8 +1795,10 @@ static void makeindex_add_page(htsmoduleStruct *str,
         } else
           p = 0;
 
+        // the served title stops at its first '<', so none reaches the index
         if (p)
-          makeindex_add_entry(str, stre, html, p > 0, detect_title);
+          makeindex_add_entry(str, stre, served_at(served, r, html), p > 0,
+                              detect_title);
       }
     }
 
@@ -1777,6 +1849,7 @@ static hts_boolean meta_robots_nofollow(htsmoduleStruct *str,
 typedef struct parse_state {
   const char *html;      /* parse cursor */
   const char *lastsaved; /* one past the last byte copied to the sink */
+  char *served; /* the page as served while its text is hidden, else NULL */
 
   struct {                       /* the tag being scanned */
     int intag;                   /* inside a tag */
@@ -2748,6 +2821,15 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
                 if (strlen(tempo) == (size_t) (b - ps->html)) {
                   // overwrites the tag in place, so no NUL
                   memcpy(modify, tempo, strlen(tempo));
+                  if (ps->served != NULL) { // swap the served bytes alike
+                    char *const raw = ps->served + offset;
+                    const size_t head = a - ps->html - 1, tail = b - a;
+
+                    memcpy(tempo, raw, head);
+                    memmove(raw, raw + head + 1, tail);
+                    raw[tail] = ' ';
+                    memcpy(raw + tail + 1, tempo, head);
+                  }
                   /* the tag changed */
                   ps->page.fetch_tag.name = NULL;
                   lk->p = 0; // the link moved, so drop it
@@ -3040,7 +3122,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
              goes to the growable output. */
           if (p_flush > ps->lastsaved) {
             sink_add_n(&ps->sink,
-                       hts_span_at(ps->lastsaved,
+                       hts_span_at(served_at(ps->served, r, ps->lastsaved),
                                    htssafe_strnlen_(
                                        ps->lastsaved,
                                        (size_t) (p_flush - ps->lastsaved))));
@@ -3183,7 +3265,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
              goes to the growable output. */
           if (p_flush > ps->lastsaved) {
             sink_add_n(&ps->sink,
-                       hts_span_at(ps->lastsaved,
+                       hts_span_at(served_at(ps->served, r, ps->lastsaved),
                                    htssafe_strnlen_(
                                        ps->lastsaved,
                                        (size_t) (p_flush - ps->lastsaved))));
@@ -3614,7 +3696,8 @@ capture_link(parse_state *const ps, const parse_link *const lk,
   if (ok == 0 && !not_url) { // test a link
     char BIGSTK lien[HTS_URLMAXSIZE * 2];
     int meme_adresse = 0; // 0 par défaut pour primary
-    const hts_span written = hts_span_at(ps->html, eadr - ps->html - 1);
+    const hts_span written =
+        hts_span_at(served_at(ps->served, r, ps->html), eadr - ps->html - 1);
 
     // an over-long link is left empty
     if (hts_buf_put_span(HTS_BUF_N(lien, HTS_URLMAXSIZE), written)) {
@@ -3645,7 +3728,8 @@ capture_link(parse_state *const ps, const parse_link *const lk,
 
       // external check
       if (!RUN_CALLBACK1(opt, linkdetected, lien) ||
-          !RUN_CALLBACK2(opt, linkdetected2, lien, ps->tag.intag_start)) {
+          !RUN_CALLBACK2(opt, linkdetected2, lien,
+                         served_at(ps->served, r, ps->tag.intag_start))) {
         *stre->error_ = 1;
         hts_log_print(opt, LOG_ERROR, "Link %s refused by external wrapper",
                       url_nologin(opt, lien));
@@ -4160,6 +4244,17 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       // Hack to prevent any problems with ram files of other files
       *(r->adr + r->size) = '\0';
 
+      // bytes of ISO-2022-JP characters are text, never markup
+      {
+        hts_boolean oom;
+
+        ps->served = iso2022jp_hide_text(r, &oom);
+        if (oom) { // give up on the page, like a sink that cannot grow
+          ps->sink.oom = HTS_TRUE;
+          ps->html = r->adr + r->size;
+        }
+      }
+
       // ------------------------------------------------------------
       // analyser ce qu'il y a en mémoire (fichier html)
       // on scanne les balises
@@ -4193,8 +4288,8 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         // inline pre-test: the out-of-line helper would run on every byte
         if (!*stre->makeindex_done_ && !ps->page.detect_title &&
             (opt->makeindex || heap_at(opt, ptr)->depth < opt->depth))
-          makeindex_add_page(str, stre, ps->html, &ps->page.detect_title,
-                             ps->page.in_media);
+          makeindex_add_page(str, stre, ps->html, ps->served,
+                             &ps->page.detect_title, ps->page.in_media);
 
         /* Parse */
         if ((*ps->html == '<')         /* No starting tag */
@@ -4409,6 +4504,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
               ok = 1;
               goto srcset_next;
             case CAPTURE_LINK_FAIL:
+              iso2022jp_show_text(r, &ps->served);
               TypedArrayFree(ps->sink.buf);
               return -1;
             case CAPTURE_LINK_DONE:
@@ -4424,10 +4520,12 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         parse_advance(ps, r, ptr);
         parse_flush(ps, r);
         if (!parse_poll(ps, opt, sback, cache, stre, r, ptr, numero_passe)) {
+          iso2022jp_show_text(r, &ps->served);
           TypedArrayFree(ps->sink.buf);
           return -1; // user exit
         }
       }
+      iso2022jp_show_text(r, &ps->served);
 
       // </html> but no <head>, <body> or <meta>: one footer at the very end
       if (ps->page.emited_footer == 0 && ps->page.bare_html_end &&
