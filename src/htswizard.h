@@ -63,13 +63,17 @@ HTS_CHECK_RESULT hts_boolean hts_robots_forbids(httrackp *opt, const char *adr,
    caller stops at the first empty one. */
 #define HTS_WIZARD_MAX_FILTERS 2
 
+/* A rule copies at most this many link '*', since each nests the matcher. */
+#define HTS_WIZARD_STARS_MAX 32
+
 /* The longest suffix an answer appends after the link (answer 7). */
 #define HTS_WIZARD_FILTER_SUFFIX "*[file]"
 
 /* Builds into `f` the `slot`-th filter answer `n` adds for the link (adr,fil),
    and leaves `f` empty past the last one. Only host-scope answers emit a
    second, because their starred form misses the apex. `seeker_up` is
-   opt->seeker's HTS_SEEKER_UP bit. `f` needs HTS_FILTER_SLOT_SIZE bytes. */
+   opt->seeker's HTS_SEEKER_UP bit. `f` needs HTS_FILTER_SLOT_SIZE bytes. A '*'
+   of the link matches only itself, and a link with too many gets no filter. */
 void hts_wizard_answer_filter(htsbuff *f, int slot, int n, const char *adr,
                               const char *fil, hts_boolean seeker_up);
 

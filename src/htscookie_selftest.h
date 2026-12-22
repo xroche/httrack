@@ -47,6 +47,15 @@ Please visit our Website: http://www.httrack.com
 /* The self-tests set the faults to inject here. It stays 0 otherwise. */
 extern int cookie_save_fault_selftest;
 
+#ifndef _WIN32
+#include <sys/types.h>
+
+/* Must a link owned by link_uid, in a folder of dir_uid with dir_mode, be
+   refused to euid? This is the kernel's fs.protected_symlinks rule. */
+hts_boolean cookie_link_foreign(uid_t link_uid, uid_t dir_uid, mode_t dir_mode,
+                                uid_t euid);
+#endif
+
 #endif
 
 #endif

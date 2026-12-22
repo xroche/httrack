@@ -96,11 +96,12 @@ local_server_start() {
     fi
 
     # Stdin off the terminal: run_with_timeout toggles job control, and a
-    # background job that touches the tty is stopped with SIGTTIN.
+    # background job that touches the tty is stopped with SIGTTIN. Append, so
+    # emptying the log leaves no NUL gap, which BSD awk reads as an empty line.
     env ${wslenv[@]+"${wslenv[@]}"} ${envs[@]+"${envs[@]}"} "$SRV_PYTHON" \
         "$(nativepath "${testdir}/local-server.py")" \
         --root "$(nativepath "$root")" ${tls[@]+"${tls[@]}"} "$@" \
-        >"$SRV_LOG" 2>&1 </dev/null &
+        >>"$SRV_LOG" 2>&1 </dev/null &
     SRV_PID=$!
     SRV_PIDS+=("$SRV_PID")
     cleanup_push local_server_reap "$((${#SRV_PIDS[@]} - 1))"

@@ -6,33 +6,37 @@
 # Romanian's About blurb counts as translated on both columns while its body
 # is still English: only the credit line was fixed (#1454).
 #
+# The HTTraQt strings at the end of English.txt stay English where its own
+# catalogs had no translation, so most counts here include them.
+#
 # catalog                 identical empty
-Bulgarian.txt             5         3
-Castellano.txt            11        0
-Cesky.txt                 6         23
-Chinese-BIG5.txt          2         4
-Chinese-Simplified.txt    1         23
-Croatian.txt              7         0
-Dansk.txt                 13        0
-Deutsch.txt               13        4
-Eesti.txt                 9         18
-Finnish.txt               4         0
-Francais.txt              11        0
-Greek.txt                 6         0
-Italiano.txt              16        1
-Japanese.txt              4         23
-Macedonian.txt            4         6
-Magyar.txt                5         4
-Nederlands.txt            22        4
-Norsk.txt                 7         21
-Polski.txt                7         0
-Portugues-Brasil.txt      7         0
-Portugues.txt             7         26
-Romanian.txt              9         4
-Russian.txt               6         0
-Slovak.txt                9         18
-Slovenian.txt             9         25
-Svenska.txt               11        23
-Turkish.txt               3         0
-Ukrainian.txt             1         21
-Uzbek.txt                 11        0
+Belarussian.txt           214       0
+Bulgarian.txt             77        3
+Castellano.txt            86        0
+Cesky.txt                 80        23
+Chinese-BIG5.txt          76        4
+Chinese-Simplified.txt    75        23
+Croatian.txt              87        0
+Dansk.txt                 87        0
+Deutsch.txt               79        4
+Eesti.txt                 83        18
+Finnish.txt               77        0
+Francais.txt              84        0
+Greek.txt                 79        0
+Italiano.txt              91        1
+Japanese.txt              78        23
+Macedonian.txt            84        6
+Magyar.txt                78        4
+Nederlands.txt            95        4
+Norsk.txt                 81        21
+Polski.txt                83        0
+Portugues-Brasil.txt      81        0
+Portugues.txt             81        26
+Romanian.txt              86        4
+Russian.txt               36        0
+Slovak.txt                86        18
+Slovenian.txt             87        25
+Svenska.txt               82        23
+Turkish.txt               75        0
+Ukrainian.txt             75        21
+Uzbek.txt                 91        0
