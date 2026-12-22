@@ -165,6 +165,7 @@
     <ClCompile Include="htsio_selftest.c" />
     <ClCompile Include="htslib_selftest.c" />
     <ClCompile Include="htslines_selftest.c" />
+    <ClCompile Include="htsmhtml_selftest.c" />
     <ClCompile Include="htsmime_selftest.c" />
     <ClCompile Include="htsname_selftest.c" />
     <ClCompile Include="htsnet_selftest.c" />

@@ -160,63 +160,85 @@ static hts_boolean word_start(const char *s, size_t i) {
              : HTS_FALSE;
 }
 
-/* Does the n bytes at s.p + i stand as a login, as in "SECRET@" or
-   "user:SECRET@", whose userinfo starts a word? */
-static hts_boolean login_at(hts_span s, size_t i, size_t n) {
+/* Does c end the word a login's userinfo starts in? */
+static hts_boolean login_stop(char c) {
+  return strchr("/ \t\r\n", c) != NULL ? HTS_TRUE : HTS_FALSE;
+}
+
+/* Does the secret at s.p + i stand as a login, as in "SECRET@" or
+   "user:SECRET@", whose userinfo starts a word? word is the offset just past
+   the last login_stop() byte before i, or 0. *steps counts the bytes read. */
+static hts_boolean login_at(hts_span s, size_t i, size_t word, size_t *steps) {
   // schemes whose "name:local@host" is an address, not a login
   static const char *const opaque[] = {"mailto", "news", "sip",
                                        "sips",   "tel",  "xmpp"};
   size_t u = i, k;
 
-  if (i + n >= s.len || s.p[i + n] != '@')
-    return HTS_FALSE;
+  (*steps)++;
   if (i != 0 && s.p[i - 1] == ':') {
-    u = i - 1;
-    while (u != 0 && strchr("/ \t\r\n", s.p[u - 1]) == NULL)
-      u--;
-    for (k = 0; k < sizeof(opaque) / sizeof(opaque[0]); k++)
-      if (hts_span_eq_ci(hts_span_at(s.p + u, i - 1 - u),
-                         hts_span_of(opaque[k])))
-        return HTS_FALSE;
+    u = word;
+    for (k = 0; k < sizeof(opaque) / sizeof(opaque[0]); k++) {
+      const hts_span scheme = hts_span_of(opaque[k]);
+
+      if (scheme.len == i - 1 - u) {
+        *steps += scheme.len;
+        if (hts_span_eq_ci(hts_span_at(s.p + u, scheme.len), scheme))
+          return HTS_FALSE;
+      }
+    }
   }
   return word_start(s.p, u);
 }
 
 /* Returns the length of the longest secret of set standing at s.p + i, or 0. A
-   URL password counts only as a login, a header token anywhere. */
-static size_t secret_at(const hts_secret_set *set, hts_span s, size_t i) {
+   URL password counts only as a login, a header token anywhere. word is as for
+   login_at(), and *steps counts the secrets tried and the bytes compared. */
+static size_t secret_at(const hts_secret_set *set, hts_span s, size_t i,
+                        size_t word, size_t *steps) {
   size_t best = 0;
   int k;
 
   for (k = 0; k < set->count; k++) {
     const size_t n = set->len[k];
+    const hts_boolean login = set->kind[k] != HTS_SECRET_HEADER;
 
-    if (n <= best || n > s.len - i || memcmp(s.p + i, set->item[k], n) != 0)
+    (*steps)++;
+    if (n <= best || n > s.len - i ||
+        (login && (n == s.len - i || s.p[i + n] != '@')))
       continue;
-    if (set->kind[k] == HTS_SECRET_HEADER || login_at(s, i, n))
+    *steps += n;
+    if (memcmp(s.p + i, set->item[k], n) != 0)
+      continue;
+    if (!login || login_at(s, i, word, steps))
       best = n;
   }
   return best;
 }
 
 /* Copies s to out, if not NULL, with each secret of set replaced. Returns the
-   length written. */
-static size_t secret_scan(const hts_secret_set *set, hts_span s, char *out) {
-  size_t i = 0, o = 0;
+   length written, and adds the work done to *steps. Each byte is read once to
+   track where its word starts, so a line costs linear time per secret. */
+static size_t secret_scan(const hts_secret_set *set, hts_span s, char *out,
+                          size_t *steps) {
+  size_t i = 0, o = 0, word = 0;
 
   while (i < s.len) {
-    const size_t n = secret_at(set, s, i);
+    const size_t n = secret_at(set, s, i, word, steps);
+    const size_t next = i + (n != 0 ? n : 1);
 
     if (n != 0) {
       if (out != NULL)
         memcpy(out + o, "***", 3);
       o += 3;
-      i += n;
     } else {
       if (out != NULL)
         out[o] = s.p[i];
       o++;
-      i++;
+    }
+    for (; i < next; i++) {
+      (*steps)++;
+      if (login_stop(s.p[i]))
+        word = i + 1;
     }
   }
   return o;
@@ -235,16 +257,31 @@ static char *secret_mask(httrackp *opt, hts_span s, size_t *outlen) {
     return NULL;
   hts_mutexlock(&set->lock);
   if (set->count != 0) {
-    *outlen = secret_scan(set, s, NULL);
+    size_t steps = 0;
+
+    *outlen = secret_scan(set, s, NULL, &steps);
     out = malloct(*outlen + 1);
     if (out != NULL) {
-      secret_scan(set, s, out);
+      secret_scan(set, s, out, &steps);
       out[*outlen] = '\0';
     } else
       *outlen = 0;
   }
   hts_mutexrelease(&set->lock);
   return out;
+}
+
+size_t secret_mask_steps(httrackp *opt, hts_span s) {
+  hts_secret_set *const set =
+      opt != NULL ? (hts_secret_set *) opt->secrets : NULL;
+  size_t steps = 0;
+
+  if (set == NULL)
+    return 0;
+  hts_mutexlock(&set->lock);
+  (void) secret_scan(set, s, NULL, &steps);
+  hts_mutexrelease(&set->lock);
+  return steps;
 }
 
 /* Writes s to fp, with each secret of opt as ***. */

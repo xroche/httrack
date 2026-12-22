@@ -1216,6 +1216,58 @@ static int st_linkdir(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+static int st_srcset(httrackp *opt, int argc, char **argv) {
+  size_t i;
+
+  /* Each row is the text after a candidate URL, the value's quote, whether
+     whitespace or any quote ends the value, then where the descriptor must
+     stop and where the next candidate must start (-1: none). */
+  static const struct {
+    const char *rest;
+    char quote;
+    hts_boolean unquoted;
+    int desc_end;
+    int next;
+  } cases[] = {
+      {" 2x, b.gif 1x\">", '"', HTS_FALSE, 3, 5},
+      {",  ,b.gif\">", '"', HTS_FALSE, 0, 4},
+      {" 2x\" alt=\"a, b\">", '"', HTS_FALSE, 3, -1},
+      /* a quoted value runs past a quote of the other kind */
+      {" 2x'y, b.gif\">", '"', HTS_FALSE, 5, 7},
+      {",b.gif 2x>", '\0', HTS_TRUE, 0, 1},
+      {",,b.gif>", '\0', HTS_TRUE, 0, 2},
+      /* whitespace closes an unquoted value, after a comma or a descriptor */
+      {", alt=\"x\">", '\0', HTS_TRUE, 0, -1},
+      {" 2x, alt=\"x\">", '\0', HTS_TRUE, 0, -1},
+      {",\talt=\"x\">", '\0', HTS_TRUE, 0, -1},
+      {", alt='a b'>", '\0', HTS_TRUE, 0, -1},
+      /* a stray quote stops the walk rather than the tag's end */
+      {"'srcset=a'srcset=a'srcset=a'>", '\0', HTS_TRUE, 0, -1},
+  };
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const char *const rest = cases[i].rest;
+    const char *next = NULL;
+    const char *const end = hts_srcset_skip(hts_span_of(rest), cases[i].quote,
+                                            cases[i].unquoted, &next);
+    const int got_end = (int) (end - rest);
+    const int got_next = next != NULL ? (int) (next - rest) : -1;
+
+    if (got_end != cases[i].desc_end || got_next != cases[i].next) {
+      fprintf(stderr,
+              "srcset \"%s\": descriptor end %d wanted %d, next %d "
+              "wanted %d\n",
+              rest, got_end, cases[i].desc_end, got_next, cases[i].next);
+      assertf(!"srcset case failed");
+    }
+  }
+  printf("srcset self-test OK\n");
+  return 0;
+}
+
 static int st_dirtylink(httrackp *opt, int argc, char **argv) {
   return parse_selftest_dirtylink(
       opt, (argc > 0 && strcmp(argv[0], "dump") == 0) ? HTS_TRUE : HTS_FALSE);
@@ -1356,11 +1408,29 @@ static int st_sink(httrackp *opt, int argc, char **argv) {
                {HTS_FALSE, 8, "a%3C"},
                {HTS_FALSE, 9, "a%3Cb"}};
 
+    /* A footer URL cannot close any attribute; a header value keeps blanks. */
+    static const struct {
+      hts_boolean url;
+      const char *want;
+    } footer[] = {{HTS_TRUE, "a%22b%27c%3Cd%3Ee&f%20g%09h%0Ai%0Cj%0Dk"},
+                  {HTS_FALSE, "a%22b%27c%3Cd%3Ee&f g\th\ni\fj\rk"}};
+
     size_t k;
 
+    for (k = 0; k < sizeof(footer) / sizeof(footer[0]); k++) {
+      char buf[64];
+      const char *got = hts_parse_escape_selftest(
+          HTS_FALSE, footer[k].url, "a\"b'c<d>e&f g\th\ni\fj\rk", HTS_BUF(buf));
+
+      if (strcmp(got, footer[k].want) != 0) {
+        fprintf(stderr, "footer escape case %d: got \"%s\", wanted \"%s\"\n",
+                (int) k, got, footer[k].want);
+        err = 1;
+      }
+    }
     for (k = 0; k < sizeof(esc) / sizeof(esc[0]); k++) {
       char buf[16];
-      const char *got = hts_parse_escape_selftest(esc[k].parens,
+      const char *got = hts_parse_escape_selftest(esc[k].parens, HTS_TRUE,
                                                   esc[k].parens ? "a(b" : "a<b",
                                                   hts_buf_at(buf, esc[k].size));
 
@@ -2120,6 +2190,10 @@ const struct selftest_entry selftests_parse[] = {
      "does a script statement hand a URL to .src, .location, .open, url() and "
      "friends? sweeps the shapes against a model",
      st_jsscan},
+    {"srcset", "",
+     "where does a srcset descriptor end, and the next candidate start? "
+     "whitespace or a stray quote ends an unquoted value",
+     st_srcset},
     {"jsimport", "",
      "is a quoted string the operand of a dynamic import(), whose base is the "
      "script and not the page?",
