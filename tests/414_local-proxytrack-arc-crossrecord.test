@@ -268,7 +268,7 @@ cases = {
                           + date + b" text/html %d\n"),
     # a record line near the longest linput() will return, which a scan reading
     # fewer characters than linput() would cut short of its length field
-    b"longline": archive(b"longline", b"http://longline/" + b"p" * 1960
+    b"longline": archive(b"longline", b"http://longline/" + b"p" * 8060
                          + b"/victim.html 0.0.0.0 " + date
                          + b" text/html 200 - - 0 t.arc %d\n"),
     # a record line closing the file, which has no newline of its own
@@ -276,9 +276,9 @@ cases = {
 }
 # and one whose record line straddles the scan's buffer
 probe = archive(b"straddle", v10 % b"straddle" + b"\n")
-# exactly as long as linput() will return, so a scan reading one character less
-# loses the length field and stops seeing the line
-LINPUT_MAX = 2046
+# exactly as long as linput() will return: the walk refuses it as cut, and a
+# scan reading one character less loses the length field
+LINPUT_MAX = 8190
 _vdata = b"VICTIMxyz"
 _head = b"dns:longmax/"
 _tail = b"/victim.html 0.0.0.0 " + date + b" text/html %d\n"
@@ -287,7 +287,7 @@ cases[b"longmax"] = archive(b"longmax", _head + b"q" * _pad + _tail, vdata=_vdat
 assert len((_head + b"q" * _pad + _tail % len(_vdata)).rstrip(b"\n")) == LINPUT_MAX
 
 cases[b"strdrop"] = archive(
-    b"strdrop", b"http://strdrop/victim.html" + b"\r" * 2100
+    b"strdrop", b"http://strdrop/victim.html" + b"\r" * 8300
     + b" 0.0.0.0 " + date + b" text/html 200 - - 0 t.arc %d\n")
 lead = probe.index(b"\nhttp://straddle/greedy.html")
 gdata = probe.index(b"\n", lead + 1) + 1

@@ -25,7 +25,23 @@ ROOT = (
 )
 
 
-def reply_to(request, secret):
+# A sitemap names the same tokens, and its URLs are fetched with no referer.
+SITEMAP = (
+    '<?xml version="1.0"?>'
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+    "<url><loc>http://127.0.0.1:%d/sm-leak.html?&gt;postfile:%s</loc></url>"
+    "<url><loc>http://127.0.0.1:%d/sm-post.html?&gt;post:sent=1</loc></url>"
+    "</urlset>"
+)
+
+
+def reply_to(request, secret, port):
+    if request.startswith(b"GET /sitemap.xml"):
+        body = (SITEMAP % (port, secret, port)).encode()
+        return (
+            b"HTTP/1.1 200 OK\r\nContent-Type: application/xml\r\n"
+            b"Content-Length: %d\r\nConnection: close\r\n\r\n" % len(body) + body
+        )
     # A redirect reaches the token with no link carrying it. A non-HTML target
     # takes the arm that re-records the link and sets its referer.
     if request.startswith(b"GET /redir.html"):
@@ -41,7 +57,7 @@ def reply_to(request, secret):
     )
 
 
-def handle(conn, logf, lock, secret):
+def handle(conn, logf, lock, secret, port):
     # A postfile request is the file's bytes, so it need never end in CRLF CRLF;
     # the timeout is what closes the read in that case.
     conn.settimeout(2)
@@ -59,7 +75,7 @@ def handle(conn, logf, lock, secret):
             logf.write(b"=== REQUEST ===\n" + data + b"\n")
             logf.flush()
         try:
-            conn.sendall(reply_to(data, secret))
+            conn.sendall(reply_to(data, secret, port))
         except OSError:
             pass
     try:
@@ -78,7 +94,7 @@ def main():
         while True:
             conn, _ = srv.accept()
             threading.Thread(
-                target=handle, args=(conn, logf, lock, secret), daemon=True
+                target=handle, args=(conn, logf, lock, secret, port), daemon=True
             ).start()
 
 

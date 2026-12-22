@@ -151,6 +151,14 @@ grep -q "proxy CONNECT refused" "$wrap/out/hts-log.txt" ||
     fail_dump "the crawl did not report the refused CONNECT" "$wrap/out/hts-log.txt"
 echo "OK: a status code of 2^32+200 refuses the CONNECT tunnel"
 
+# The proxy's refusal text reaches the log without its control bytes.
+esc="$tmpdir/escape"
+start_server "$esc" escape
+run_crawl "$esc/out" "connect://127.0.0.1:${proxy_port}" "$origin_port" || true
+grep -q "proxy CONNECT refused: HTTP/1.0 403 \[2Kfake" "$esc/out/hts-log.txt" ||
+    fail_dump "the refusal was not logged without its control bytes" "$esc/out/hts-log.txt"
+echo "OK: a CONNECT refusal is logged without control bytes"
+
 # A 1023-byte reply line fits the 1024-byte line buffer, one more is refused.
 for n in 1023 1024; do
     start_server "$tmpdir/hdr$n" "hdr$n"
