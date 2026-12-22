@@ -1143,7 +1143,11 @@ kill_pid() {
 kill_tree() {
     local pid=$1 winpid=${2:-} image=${3:-}
     if target_is_windows; then
-        test -n "$winpid" || winpid=$(win_pid "$pid")
+        # An image vouches only for the winpid read with it, not one resolved now.
+        if test -z "$winpid"; then
+            image=
+            winpid=$(win_pid "$pid")
+        fi
         if test -n "$winpid" && test -n "$image" && ! win_pid_runs "$winpid" "$image"; then
             printf '::warning::pid %s no longer runs %s, not killing it\n' "$winpid" "$image"
             winpid=
