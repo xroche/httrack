@@ -41,10 +41,10 @@ has() {
 # adr= and code= are read after the call, so a guard that allocates before
 # refusing, or one that only fires on the first allocation, shows up here.
 for case in bylen bylen4g bygrow boundary; do
-    has "${case}: refused=1 adr=null code=-1 msg=In-memory content too large"
+    has "${case}: refused=1 adr=null code=-7 msg=In-memory content too large"
 done
 # grown enters holding a buffer: the guard runs per call, and keeps that buffer.
-has 'grown: refused=1 adr=kept code=-1 msg=In-memory content too large'
+has 'grown: refused=1 adr=kept code=-7 msg=In-memory content too large'
 
 # Controls. Both refuse on the invalid socket rather than on the guard, which
 # the empty msg and the untouched statuscode are what prove.

@@ -1344,6 +1344,41 @@ static int back_unpack_body(httrackp *opt, lien_back *const back,
   return size;
 }
 
+/* Is the slot a 200 body held in memory, that url_sav could store? */
+static hts_boolean back_body_may_go_to_disk(const lien_back *back) {
+  return back->r.is_write == 0 && !back->testmode &&
+         strnotempty(back->url_sav) &&
+         strcmp(back->url_fil, "/robots.txt") != 0 &&
+         back->r.statuscode == HTTP_OK;
+}
+
+/* Is the slot free to write url_sav? A locked slot waits for
+   hts_wait_delayed() to name its file, and a pinned one does not. */
+static hts_boolean back_unlocked_for_disk(const lien_back *back) {
+  return back->locked == 0 || back->locked == BACK_PINNED;
+}
+
+/* Does -p keep a body of the slot's type? */
+static hts_boolean back_getmode_keeps(httrackp *opt, const lien_back *back) {
+  const int mode = is_hypertext_mime(opt, back->r.contenttype, back->url_fil)
+                       ? HTS_GETMODE_HTML
+                       : HTS_GETMODE_NONHTML;
+
+  return (opt->getmode & mode) != 0 ? HTS_TRUE : HTS_FALSE;
+}
+
+/* Can a page too large for memory be saved unparsed, now or once unlocked? */
+static hts_boolean back_may_spill(httrackp *opt, const lien_back *back) {
+  return back_body_may_go_to_disk(back) && back_getmode_keeps(opt, back);
+}
+
+static void back_log_spill(httrackp *opt, const lien_back *back) {
+  hts_log_print(opt, LOG_WARNING,
+                "Page too large to hold in memory, saved without parsing "
+                "its links: %s%s",
+                adr_nologin(opt, back->url_adr), back->url_fil);
+}
+
 hts_boolean back_set_decoded_size(htsblk *r, LLint size) {
   if (!r->is_write && !hts_inmem_size_fits(size)) {
     r->statuscode = STATUSCODE_INVALID;
@@ -1565,8 +1600,16 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
                                                       back[p].r.contenttype, "")
                                         ? back[p].maxfile_html
                                         : back[p].maxfile_nonhtml))) >= 0) {
-                  const hts_boolean sized =
-                      back_set_decoded_size(&back[p].r, size);
+                  hts_boolean sized;
+
+                  /* the rename below saves a page too large to load */
+                  if (!back[p].r.is_write && !hts_inmem_size_fits(size) &&
+                      back_may_spill(opt, &back[p])) {
+                    deleteaddr(&back[p].r);
+                    back[p].r.is_write = 1;
+                    back_log_spill(opt, &back[p]);
+                  }
+                  sized = back_set_decoded_size(&back[p].r, size);
 
                   if (sized && back[p].r.is_write) {
                     /* Sample the previous copy now: the rename below replaces
@@ -4739,20 +4782,9 @@ static void back_wait_ssl_handshake(back_wait_state *w, httrackp *opt,
 }
 #endif
 
-/* May slot i, a 200 body not yet on disk, go there? A locked slot keeps its
-   body in memory, a pinned one need not. */
-static hts_boolean back_may_write_to_disk(const lien_back *back) {
-  return back_status(back) &&
-         (back->locked == 0 || back->locked == BACK_PINNED) &&
-         back->r.is_write == 0 && !back->testmode &&
-         strnotempty(back->url_sav) &&
-         strcmp(back->url_fil, "/robots.txt") != 0 &&
-         back->r.statuscode == HTTP_OK;
-}
-
 #if HTS_DIRECTDISK
 /* Open the slot's body output on disk: url_sav, or a temporary file when the
-   body comes coded. HTS_FALSE gives the slot up. */
+   body comes coded. On failure, log, end the slot and return HTS_FALSE. */
 static hts_boolean back_open_disk_output(httrackp *opt, struct_back *sback,
                                          int i) {
   lien_back *const back = sback->lnk;
@@ -4834,10 +4866,11 @@ static hts_boolean back_open_disk_output(httrackp *opt, struct_back *sback,
 static void back_wait_direct_disk(httrackp *opt, struct_back *sback, int i) {
   lien_back *const back = sback->lnk;
 
-  if (back_may_write_to_disk(&back[i]) && back[i].r.adr == NULL &&
+  if (back_status(&back[i]) && back_body_may_go_to_disk(&back[i]) &&
+      back_unlocked_for_disk(&back[i]) && back[i].r.adr == NULL &&
       !is_hypertext_mime(opt, back[i].r.contenttype, back[i].url_fil)) {
     if (opt->getmode & HTS_GETMODE_NONHTML) {
-      /* a failure gives the slot up */
+      /* a failure has already ended the slot */
       (void) !back_open_disk_output(opt, sback, i);
     } else { // drop it
       hts_log_print(opt, LOG_DEBUG, "File cancelled (non HTML): %s%s",
@@ -4861,15 +4894,12 @@ static void back_wait_spill_oversize(httrackp *opt, struct_back *sback, int i,
   const LLint held = adr != NULL ? back[i].r.size : 0;
 
   if (back_status(&back[i]) != STATUS_TRANSFER ||
-      !back_may_write_to_disk(&back[i]) ||
+      !back_may_spill(opt, &back[i]) || !back_unlocked_for_disk(&back[i]) ||
       hts_inmem_read_fits(&back[i].r, bufl))
     return;
   if (!back_open_disk_output(opt, sback, i))
     return;
-  hts_log_print(opt, LOG_WARNING,
-                "Page too large to hold in memory, saved without parsing "
-                "its links: %s%s",
-                adr_nologin(opt, back[i].url_adr), back[i].url_fil);
+  back_log_spill(opt, &back[i]);
   back[i].r.adr = NULL;
   if (held > 0 && !hts_fwrite_exact(adr, (size_t) held, back[i].r.out)) {
     back_report_write_failure(opt, &back[i]);
@@ -4880,12 +4910,6 @@ static void back_wait_spill_oversize(httrackp *opt, struct_back *sback, int i,
   freet(adr);
 }
 #endif
-
-/* Did the read refuse the body, as the in-memory size guard does? A retry
-   would only repeat it. */
-static hts_boolean back_read_refused(const htsblk *r) {
-  return r->statuscode == STATUSCODE_INVALID && strnotempty(r->msg);
-}
 
 /* The read ended: close the slot, then check the received length. */
 static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
@@ -4903,7 +4927,7 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
         /* A retry cannot write to a full disk. */
         hts_io_fatal_abort(opt);
       }
-    } else if (!back_read_refused(&back[i].r)) {
+    } else if (back[i].r.statuscode != STATUSCODE_TOO_BIG) {
       if (back[i].r.size > 0)
         strcpybuff(back[i].r.msg, "Interrupted transfer");
       else
@@ -4952,7 +4976,7 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
   /* A body cut by a failed write keeps its write-failure class. */
   if (back[i].r.totalsize >= 0 &&
       !statuscode_is_write_error(back[i].r.statuscode) &&
-      !back_read_refused(&back[i].r)) {
+      back[i].r.statuscode != STATUSCODE_TOO_BIG) {
     if (back[i].r.totalsize != back[i].r.size) { // mismatch
       if (!opt->tolerant) {
         deleteaddr(&back[i].r);
@@ -5043,10 +5067,10 @@ static void back_wait_chunk_line(httrackp *opt, cache_back *cache,
             chunk_size = -1;
           } else if (back[i].r.adr != NULL ||
                      !back[i].r.is_write) { // Not to disk
-            /* Refuse here what the next read would refuse, to avoid
-               the realloc, unless that read moves the page to disk. */
+            /* Refuse here what the next read would refuse, to avoid the
+               realloc, unless back_wait_spill_oversize() takes the page. */
             if (!hts_inmem_size_fits(back[i].r.totalsize)) {
-              if (!back_may_write_to_disk(&back[i])) {
+              if (!back_may_spill(opt, &back[i])) {
                 hts_log_print(
                     opt, LOG_WARNING, "Chunked resource too large for %s%s",
                     adr_nologin(opt, back[i].url_adr), back[i].url_fil);
@@ -5952,6 +5976,12 @@ static void back_wait_receive(back_wait_state *w, httrackp *opt,
   // Check transfer rate!
   if (!w->max_read_bytes)
     dispo = 0; // limit transfer rate
+
+  /* leave a locked page unread until back_wait_spill_oversize() can take it */
+  if (dispo && back_status(&back[i]) == STATUS_TRANSFER &&
+      !back_unlocked_for_disk(&back[i]) && back_may_spill(opt, &back[i]) &&
+      !hts_inmem_read_fits(&back[i].r, (int) w->max_read_bytes))
+    dispo = 0;
 
   if (dispo) { // data available
     LLint retour_fread;

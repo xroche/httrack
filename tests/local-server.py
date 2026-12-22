@@ -3396,17 +3396,31 @@ class Handler(SimpleHTTPRequestHandler):
             '\t<a href="close.html">close</a>\n'
             '\t<a href="small.html">small</a>\n'
             '\t<a href="missing.html">missing</a>\n'
+            '\t<a href="pic.jpg">contested</a>\n'
+            '\t<a href="gzip.html">gzip</a>\n'
         )
 
     def route_oversize_page(self, path):
         name = path.rsplit("/", 1)[-1].split(".")[0]
-        if path.endswith(".css"):
+        lastmod = (("Last-Modified", BIG_LASTMOD),)
+        if name == "sized" and self.headers.get("If-Modified-Since"):
+            self.send_response(304)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+        elif path.endswith(".css"):
             body = oversize_body(
                 b"/* OVERSIZE-SIZED-CSS */ @import url(hidden-css.css);"
             )
-            self.send_raw(body, "text/css")
+            self.send_raw(body, "text/css", lastmod)
         elif name == "sized":
-            self.send_raw(oversize_body(b"OVERSIZE-SIZED"), CHUNKCAP_HTML)
+            self.send_raw(oversize_body(b"OVERSIZE-SIZED"), CHUNKCAP_HTML, lastmod)
+        elif name == "gzip":
+            # small on the wire, past the limit once decoded
+            body = gzip.compress(oversize_body(b"OVERSIZE-GZIP"))
+            self.send_raw(body, CHUNKCAP_HTML, (("Content-Encoding", "gzip"),))
+        elif name == "pic":
+            # a contested extension, whose slot stays locked for the type sniff
+            self.send_raw(oversize_body(b"OVERSIZE-PIC"), CHUNKCAP_HTML)
         elif name == "chunked":
             self.send_chunked_pieces(
                 oversize_body(b"OVERSIZE-CHUNKED"), CHUNKCAP_HTML, piece=8192

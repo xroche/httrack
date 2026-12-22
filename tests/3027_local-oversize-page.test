@@ -18,13 +18,47 @@ HTTRACK_DEBUG_INMEM_MAX=100000 bash "$top_srcdir/tests/local-crawl.sh" \
     --file-matches 'oversize/chunked.html' '^<!-- OVERSIZE-CHUNKED -->' \
     --file-matches 'oversize/close.html' '^<!-- OVERSIZE-CLOSE -->' \
     --file-matches 'oversize/sized.css' 'OVERSIZE-SIZED-CSS' \
+    --file-matches 'oversize/sized.html' '^<p>(oversize )+</p>$' \
+    --file-matches 'oversize/chunked.html' '^<p>(oversize )+</p>$' \
+    --file-matches 'oversize/close.html' '^<p>(oversize )+</p>$' \
+    --file-matches 'oversize/gzip.html' '^<p>(oversize )+</p>$' \
+    --log-not-found 'Retry after error.*oversize/' \
     --log-found 'saved without parsing its links: .*/oversize/sized\.html' \
     --log-found 'saved without parsing its links: .*/oversize/chunked\.html' \
     --log-found 'saved without parsing its links: .*/oversize/close\.html' \
     --log-found 'saved without parsing its links: .*/oversize/sized\.css' \
+    --log-found 'saved without parsing its links: .*/oversize/pic\.jpg' \
+    --file-bytes 'oversize/pic.html' 300059 \
+    --file-bytes 'oversize/gzip.html' 300060 \
+    --file-matches 'oversize/gzip.html' '^<!-- OVERSIZE-GZIP -->' \
+    --log-found 'saved without parsing its links: .*/oversize/gzip\.html' \
+    --file-matches 'oversize/pic.html' '^<!-- OVERSIZE-PIC -->' \
     --log-found '"In-memory content too large".*/oversize/missing\.html' \
     --log-not-found 'Incorrect length|Interrupted transfer|resource too large' \
     --found 'oversize/small-found.html' \
     --not-found 'oversize/hidden.html' \
     --not-found 'oversize/hidden-css.css' \
     httrack 'BASEURL/oversize/index.html'
+
+# --update: a 304 keeps the page saved unparsed, not a .readme in its place.
+HTTRACK_DEBUG_INMEM_MAX=100000 bash "$top_srcdir/tests/local-crawl.sh" \
+    --rerun-args '--update' \
+    --file-bytes 'oversize/sized.html' 300061 \
+    --file-bytes 'oversize/sized.css' 300100 \
+    --file-matches 'oversize/sized.html' '^<!-- OVERSIZE-SIZED -->' \
+    --cache-headers-only '/oversize/sized.html' \
+    --log-not-found 'Bad Size|Previous cache file' \
+    --not-found 'oversize/sized.html.readme' \
+    --not-found 'oversize/hidden.html' \
+    httrack 'BASEURL/oversize/index.html'
+
+# -p0 saves nothing and -p2 no HTML, so the pages are refused, not saved.
+for mode in -p0 -p2; do
+    HTTRACK_DEBUG_INMEM_MAX=100000 bash "$top_srcdir/tests/local-crawl.sh" \
+        --log-found '"In-memory content too large".*/oversize/sized\.html' \
+        --log-found '"In-memory content too large".*/oversize/close\.html' \
+        --log-found '"Decompressed content too large".*/oversize/gzip\.html' \
+        --log-found 'Chunked resource too large for .*/oversize/chunked\.html' \
+        --log-not-found 'saved without parsing' \
+        httrack 'BASEURL/oversize/index.html' "$mode"
+done

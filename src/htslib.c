@@ -2315,7 +2315,7 @@ LLint http_xfread1(htsblk * r, int bufl) {
     if (!r->is_write) {         // stocker en mémoire
       // Reject a hostile Content-Length, or an endless stream.
       if (!hts_inmem_read_fits(r, bufl)) {
-        r->statuscode = STATUSCODE_INVALID;
+        r->statuscode = STATUSCODE_TOO_BIG;
         strcpybuff(r->msg, "In-memory content too large");
         return READ_ERROR;
       }

@@ -1539,10 +1539,12 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
             (HTTP_IS_REDIRECT(back[b].r.statuscode) && st > 0) ||
             /* Same for errors */
             (HTTP_IS_ERROR(back[b].r.statuscode) && st > 0) ||
-            /* Contested type: wait for a sniffable body head (or EOF) */
+            /* Contested type: wait for a sniffable body head (or EOF), but
+               not on a body too large to read in memory */
             (back[b].r.statuscode == HTTP_OK && st > 0 &&
              strnotempty(back[b].r.cdispo) == 0 &&
              back[b].r.size < HTS_SNIFF_LEN &&
+             hts_inmem_read_fits(&back[b].r, TAILLE_BUFFER) &&
              hts_ext_sniff_wanted(opt, back[b].r.contenttype,
                                   back[b].url_fil)));
         if (b >= 0) {
