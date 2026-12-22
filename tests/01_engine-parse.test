@@ -52,7 +52,7 @@ fileurl() { printf 'file://%s' "$(nativepath "$1")"; }
 # rewritten, descriptors preserved, following attributes left intact.
 site="$tmp/srcset"
 mkdir -p "$site"
-for f in a b c d e f g h i j k u v dz; do gif "$site/$f.gif"; done
+for f in a b c d e f g h i j k m n u v dz; do gif "$site/$f.gif"; done
 # unquoted heredoc: the absolute-URL candidate below is expanded here
 cat >"$site/index.html" <<EOF
 <html><body>
@@ -66,6 +66,9 @@ cat >"$site/index.html" <<EOF
 <img srcset="data:image/gif;base64,R0lGODlhAQABAAAAACw= 1x, dz.gif 2x">
 <img srcset="">
 <img srcset=k.gif 2x,u.gif>
+<img srcset=m.gif, alt="after a comma">
+<img data-srcset=n.gif 2x, alt="after a descriptor">
+<img srcset=, alt="after no candidate">
 <a href="a.gif">plain link still works</a>
 </body></html>
 EOF
@@ -74,7 +77,7 @@ crawl "$site/index.html" "$out"
 
 # every candidate downloads, incl. unique tails (catches first-only parsing),
 # whitespace-padded (h,i), <source src> (v), absolute (j), post-data: URI (dz)
-for f in a b c d e f g h i j k v dz; do found "$f.gif" "$out"; done
+for f in a b c d e f g h i j k m n v dz; do found "$f.gif" "$out"; done
 # whitespace ends an unquoted srcset, so "2x,u.gif" is another attribute
 notfound "u.gif" "$out"
 
@@ -97,6 +100,13 @@ grep -Eq 'srcset="e\.gif, f\.gif"' "$saved" ||
 # an attribute following srcset in the same tag must be left intact
 grep -q 'alt="trailing attr after srcset"' "$saved" ||
     fail "srcset swallowed a following attribute"
+# whitespace closes an unquoted list even after a trailing comma
+for v in 'srcset=m.gif, alt="after a comma"' \
+    'data-srcset=n.gif 2x, alt="after a descriptor"' \
+    'srcset=, alt="after no candidate"'; do
+    grep -Fq "<img $v>" "$saved" ||
+        fail "unquoted srcset list ran into the next attribute: $v"
+done
 
 # a comma inside a URL (data: URI, CDN path) is part of the URL, not a split
 # point (WHATWG): the data: URI stays verbatim; the next candidate (dz) downloads

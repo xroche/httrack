@@ -92,6 +92,7 @@ LIBHTTRACK_SELFTEST_SOURCES = \
 	htslib_selftest.c \
 	htslines_selftest.c \
 	htsmanifest_selftest.c \
+	htsmhtml_selftest.c \
 	htsmime_selftest.c \
 	htsname_selftest.c \
 	htsnet_selftest.c \

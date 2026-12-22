@@ -182,6 +182,9 @@ assert_eq "$subj does NOT match $pat" "$(with_timeout httrack -O /dev/null -#tes
 match '*[aX]X*[a]Y' 'aXaXaY'
 nomatch '*[aX]X*[a]Y' 'aXbXaY'
 
+# a failed *(..) ate one character, so the next one still gets its try
+match '*[a]*(a)b' 'aab'
+
 # hostile patterns must not stack-overflow or hang: length + depth + work caps
 assert_eq "filterbounds: OK" "$(with_timeout httrack -O /dev/null -#test=filterbounds)"
 

@@ -124,8 +124,9 @@ HTS_CHECK_RESULT int htsparse(htsmoduleStruct *str,
 void hts_strip_default_port(hts_buf link, const char *origin_adr);
 
 /* Self-test hook: 's' through escape_url_parens (in place) or html_inline_safe
-   into 'out'. Returns out.p. */
+   into 'out', the latter in its URL mode when 'url' is set. Returns out.p. */
 const char *hts_parse_escape_selftest(const hts_boolean parens,
+                                      const hts_boolean url,
                                       const char *const s, hts_buf out);
 
 /* Most bytes htsparse() buffers for the rewritten copy of a page of
@@ -153,6 +154,13 @@ HTS_OWNED char *hts_parse_sink_selftest(const hts_boolean enabled,
                                         const int inscript_tag,
                                         const int inscriptgen,
                                         const char *const s);
+
+/* A srcset candidate URL ended at "rest", the rest of the buffer. Return the
+   end of its descriptor, and set *next to the next candidate or to NULL when
+   the list ends. "quote" is the value's closing quote or NUL, and "unquoted"
+   says whitespace or any quote ends the value. */
+const char *hts_srcset_skip(hts_span rest, char quote, hts_boolean unquoted,
+                            const char **next);
 
 /*
   Does a quoted string the dirty parser found look like a link? "str" is the
