@@ -1,0 +1,59 @@
+#!/bin/bash
+#
+# A filter or URL of 1024 bytes or more replayed from doit.log must not abort
+# the resume: the filter applies whole, and the URL is refused.
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+bin=$(httrack_path)
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_doitlong.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+
+site="$tmp/site"
+out="$tmp/out"
+mkdir -p "$site/bbbbb"
+printf '<a href="bbbbb/a.html">a</a>' >"$site/index.html"
+echo A >"$site/bbbbb/a.html"
+
+rc=0
+"$bin" "file://$site/index.html" -O "$out" --quiet -n >/dev/null 2>&1 || rc=$?
+assert_eq 0 "$rc" "initial mirror exited"
+mirrored() { find "$out" -name a.html -print -quit; }
+test -n "$(mirrored)" || fail "the initial mirror missed a.html"
+recorded=$(sed -n '1p' "$out/hts-cache/doit.log" | tr -d '\r')
+
+# --- 1. a long filter typed on the command line is refused --------------------
+# The long character class only pads the rule, which matches bbbbb/a.html.
+rule="-*/*[$(repeat_chars 1020 b)]/a.html"
+test "${#rule}" -ge 1024 || fail "rule too short: ${#rule}"
+rc=0
+got=$("$bin" "file://$site/index.html" "$rule" -O "$tmp/cl" --quiet 2>&1) || rc=$?
+assert_eq 255 "$rc" "long filter on the command line exited"
+assert_match "argument too long" "$got" "command-line refusal"
+
+# --- 2. the same filter replayed from doit.log applies whole ------------------
+# Control: a resume without it brings a deleted a.html back.
+find "$out" -name a.html -exec rm -f {} +
+rc=0
+"$bin" -O "$out" --quiet >/dev/null 2>&1 || rc=$?
+assert_eq 0 "$rc" "control resume exited"
+test -n "$(mirrored)" || fail "the control resume did not fetch a.html"
+printf '%s %s\n' "$recorded" "$rule" >"$out/hts-cache/doit.log"
+find "$out" -name a.html -exec rm -f {} +
+rc=0
+got=$("$bin" -O "$out" --quiet 2>&1) || rc=$?
+assert_eq 0 "$rc" "resume with the long filter exited"
+test -z "$(mirrored)" || fail "the long filter did not exclude a.html: $got"
+
+# --- 3. a long URL replayed from doit.log is refused ---------------------------
+printf '%s http://127.0.0.1:9/%s\n' "$recorded" "$(repeat_chars 1100 c)" \
+    >"$out/hts-cache/doit.log"
+rc=0
+got=$("$bin" -O "$out" --quiet 2>&1) || rc=$?
+assert_eq 255 "$rc" "resume with the long URL exited"
+assert_match "URL too long" "$got" "long URL refusal"
+
+exit 0
