@@ -128,7 +128,8 @@ jobs:
       - name: Build
         run: |
           set -euo pipefail
-          make -j"$(nproc)" 2>&1 | tee "$RUNNER_TEMP/build.log"
+          # keep each file's warnings whole, so the minizip filter below sees their path
+          make -j"$(nproc)" --output-sync=target 2>&1 | tee "$RUNNER_TEMP/build.log"
 
       # Vendored minizip is exempt: its fixes go upstream.
       - name: Reject 64-to-32 narrowing
