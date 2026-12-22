@@ -42,13 +42,15 @@ Please visit our Website: http://www.httrack.com
 #include <stddef.h>
 #include <stdio.h>
 
-/* Open UTF-8 path name for writing ("w" or "wb" only), owner-only on Unix;
-   NULL on failure. An existing file is replaced by a new one, so the open
-   fails when it cannot be removed. A link is refused unless it leads to a
-   device that is not another user's terminal, or to an owner-only pipe. */
+/* Open UTF-8 path name for writing ("w" or "wb" only); NULL on failure. On
+   Unix the file is owner-only: an existing file is replaced by a new one, so
+   the open fails when it cannot be removed, and a link is refused unless it
+   leads to a device that is not another user's terminal, or to an owner-only
+   pipe. Windows truncates in place, keeping the folder's permissions. */
 FILE *hts_fopen_private(const char *name, const char *mode);
 
-/* Like hts_fopen_private(), but fails if name exists, a link included. */
+/* Like hts_fopen_private(), but on Unix fails if name exists, a link
+   included. */
 FILE *hts_fopen_private_new(const char *name, const char *mode);
 
 #ifndef _WIN32
