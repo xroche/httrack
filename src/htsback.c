@@ -2916,8 +2916,7 @@ static hts_boolean back_has_previous_copy(const lien_back *b) {
          b->url_sav[0] != '\0' && fexist_utf8(b->url_sav);
 }
 
-/* Finds an update's previous copy, through the cache for a -%D0 placeholder.
-   Is there one? */
+/* Is there a previous copy? A -%D0 placeholder asks the cache. */
 static hts_boolean back_previous_copy(httrackp *opt, cache_back *cache,
                                       const lien_back *b, hts_buf where) {
   hts_buf_cpy(where, "");
@@ -3053,6 +3052,31 @@ void back_delayed_drop_stale(httrackp *opt, const lien_back *back,
   if ((!opt->html_tree_new || back->finalized) && UNLINK(back->url_sav) == 0)
     hts_log_print(opt, LOG_DEBUG, "removed a stale placeholder %s",
                   back->url_sav);
+}
+
+/* See htsback.h. */
+void back_delayed_move_previous(httrackp *opt, cache_back *cache,
+                                const lien_back *back, const char *newname) {
+  char BIGSTK prev[HTS_URLMAXSIZE * 2];
+  char catbuff[CATBUFF_SIZE];
+  char catbuff2[CATBUFF_SIZE];
+
+  if (!back->r.notmodified ||
+      !hts_placeholder_awaits_type(opt, back->url_sav) ||
+      !back_previous_copy(opt, cache, back, HTS_BUF(prev)) ||
+      IS_DELAYED_EXT(prev) || strcmp(prev, newname) == 0)
+    return;
+  if (structcheck_utf8(newname) != 0 ||
+      RENAME(fconv(catbuff, sizeof(catbuff), prev),
+             fconv(catbuff2, sizeof(catbuff2), newname)) != 0) {
+    hts_log_print(opt, LOG_WARNING | LOG_ERRNO, "Unable to rename %s to %s",
+                  prev, newname);
+    return;
+  }
+  hts_log_print(opt, LOG_DEBUG, "File '%s' renamed to '%s' on update", prev,
+                newname);
+  filenote(&opt->state.strc, newname, NULL);
+  file_notify(opt, back->url_adr, back->url_fil, newname, 0, 0, 1);
 }
 
 /* See htsback.h. */

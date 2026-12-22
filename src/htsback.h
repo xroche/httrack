@@ -223,6 +223,10 @@ hts_boolean back_delayed_settled_empty(const lien_back *back);
    back is renamed to newname. A placeholder being written is kept. */
 void back_delayed_drop_stale(httrackp *opt, const lien_back *back,
                              const char *newname);
+/* Move the previous copy of a -%D0 placeholder that answered 304, or was kept
+   after an error, to its final name newname. */
+void back_delayed_move_previous(httrackp *opt, cache_back *cache,
+                                const lien_back *back, const char *newname);
 /* Release back's socket, buffers and temporary file, and mark it free. NULL
    does nothing. */
 void back_clear_entry(lien_back *back);

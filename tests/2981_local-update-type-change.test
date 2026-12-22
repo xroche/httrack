@@ -61,7 +61,13 @@ local_crawl --log "${tmpdir}/redir2" "${common[@]}" -O "$out" --update "${BASEUR
 if ! test -f "${dir}/old.pdf" || test -e "${dir}/old.html"; then
     fail "the redirect target was not renamed: $(find "$dir" -type f | LC_ALL=C sort)"
 fi
-grep -q 'href="old\.pdf"' "${dir}/index.html" || fail "the home page does not link old.pdf"
+test "$(cat "${dir}/old.pdf")" = "$(printf '%%PDF-1.4\nTYPEFLIP-old-pdf')" ||
+    fail "old.pdf does not hold the PDF"
+# a fresh crawl saves no file for the redirect, and links its target instead
+test "$(find "$dir" -type f | LC_ALL=C sort | sed "s|^${dir}/||" | tr '\n' ' ')" = "index.html old.pdf " ||
+    fail "the redirect left other files: $(find "$dir" -type f | LC_ALL=C sort)"
+test "$(grep -c 'href="old\.pdf"' "${dir}/index.html")" = 2 ||
+    fail "the home page does not link old.pdf for both a and old"
 ok "a redirect to a changed cached page renames it"
 
 # An unchanged update answered 304 keeps every cache entry, so the next update
@@ -109,4 +115,26 @@ for f in gone lost; do
 done
 ! grep -q 'Kept existing file .*page' "${out}/hts-log.txt" ||
     fail "the log says the deleted page.html was kept"
+# page.html holds the 404 page, as a fresh crawl saves it
+grep -q 'Error code: 404' "${dir}/page.html" || fail "page.html is not the 404 page"
+files=$(find "$dir" -type f | LC_ALL=C sort | sed "s|^${dir}/||" | tr '\n' ' ')
+test "$files" = "doc.pdf file.pdf gone.pdf index.html lost.pdf page.html " ||
+    fail "the update left other files: ${files}"
 ok "a 304 or a 404 on update keeps the previous file"
+
+# A new -N moves the files kept by a 304 or a 404 to their new names.
+local_crawl --log "${tmpdir}/keep3" "${common[@]}" -O "$out" --update \
+    -N "%h%p/x-%n.%t" "${BASEURL}/typeflip/keep/index.html"
+for f in doc.pdf file.pdf gone.pdf lost.pdf; do
+    test "$(cat "${dir}/x-${f}" 2>/dev/null)" = "$(printf '%%PDF-1.4\nTYPEFLIP-KEEP')" ||
+        fail "-N did not move ${f}: $(find "$dir" -type f | LC_ALL=C sort)"
+    grep -q "href=\"x-${f}\"" "${dir}/x-index.html" ||
+        fail "the home page does not link x-${f}"
+    # the next update purges what new.lst lists and the site dropped
+    grep -q "typeflip/keep/x-${f}\]" "${out}/hts-cache/new.lst" ||
+        fail "new.lst does not list x-${f}"
+done
+files=$(find "$dir" -type f | LC_ALL=C sort | sed "s|^${dir}/||" | tr '\n' ' ')
+test "$files" = "x-doc.pdf x-file.pdf x-gone.pdf x-index.html x-lost.pdf x-page.html " ||
+    fail "the -N update left other files: ${files}"
+ok "a -N update moves the kept files"
