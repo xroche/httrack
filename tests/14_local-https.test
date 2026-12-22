@@ -14,3 +14,8 @@ bash "$top_srcdir/tests/local-crawl.sh" --tls --errors 0 --files 5 \
     --found 'simple/basic.html' \
     --log-found 'https://127\.0\.0\.1:' \
     httrack 'BASEURL/simple/basic.html'
+
+# a body past the read cap catches a cap counted per connection, not per call
+bash "$top_srcdir/tests/local-crawl.sh" --tls --errors 0 \
+    --file-bytes bigfiles/p0.bin 655360 \
+    httrack 'BASEURL/bigfiles/index.html'

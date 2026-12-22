@@ -152,6 +152,20 @@ static int st_ftpaddr(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* -#test=tlslib: the TLS library version linked at run time, or "none". */
+static int st_tlslib(httrackp *opt, int argc, char **argv) {
+#if !HTS_USEOPENSSL
+  printf("none\n");
+#elif OPENSSL_VERSION_NUMBER < 0x10100000L ||                                  \
+    (defined(LIBRESSL_VERSION_NUMBER) &&                                       \
+     LIBRESSL_VERSION_NUMBER < 0x2070000fL)
+  printf("%s\n", SSLeay_version(SSLEAY_VERSION));
+#else
+  printf("%s\n", OpenSSL_version(OPENSSL_VERSION));
+#endif
+  return 0;
+}
+
 /* Print the SNI host name a URL address yields. */
 static int st_sniname(httrackp *opt, int argc, char **argv) {
   int i;
@@ -2769,6 +2783,7 @@ const struct selftest_entry selftests_net[] = {
      st_adrauth},
     {"sniname", "[url-address]...", "TLS SNI name taken from a URL address",
      st_sniname},
+    {"tlslib", "", "TLS library version linked at run time", st_tlslib},
     {"ftp-pasv", "pasv|epsv <reply>",
      "the address and port a PASV or EPSV reply parses into", st_ftppasv},
     {"proxyurl", "<proxy-arg> [size]", "parse a -P proxy URL into host/port",
