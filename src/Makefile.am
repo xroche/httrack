@@ -128,6 +128,7 @@ libhttrack_la_SOURCES += htsselftest.c htsselftest_util.c \
 	htsfilters_selftest.c \
 	htsheader_selftest.c htsio_selftest.c htslib_selftest.c \
 	htslines_selftest.c \
+	htsmhtml_selftest.c \
 	htsmime_selftest.c htsname_selftest.c htsnet_selftest.c \
 	htsopt_selftest.c htsparse_selftest.c htstools_selftest.c \
 	htswarc_selftest.c \
