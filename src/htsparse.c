@@ -720,14 +720,30 @@ hts_boolean hts_js_quote_is_import_arg(const char *quote, const char *buffer) {
   return !js_glues_keyword(buffer + i, buffer);
 }
 
-/* Does body[0..i) end with an HTML entity such as &quot; or &#39; ? */
+/* Does body[0..i) end with an HTML entity such as &quot; or &#39;, other
+   than one of an operator? */
 static hts_boolean js_ends_entity(const char *body, size_t i) {
+  static const char *const operators[] = {"lt",  "gt",   "amp",  "#60", "#62",
+                                          "#38", "#x3c", "#x3e", "#x26"};
   size_t j = i - 1; /* the ';' */
+  char name[8];
+  size_t k;
 
   while (j != 0 &&
          (hts_isalnum((unsigned char) body[j - 1]) || body[j - 1] == '#'))
     j--;
-  return j != 0 && body[j - 1] == '&';
+  if (j == 0 || body[j - 1] != '&')
+    return HTS_FALSE;
+  /* &lt; &gt; and &amp; decode to an operator, which a regex may follow */
+  if (i - 1 - j < sizeof(name)) {
+    memcpy(name, body + j, i - 1 - j);
+    name[i - 1 - j] = '\0';
+    for (k = 0; k < sizeof(operators) / sizeof(operators[0]); k++) {
+      if (hts_streq_ci(name, operators[k]))
+        return HTS_FALSE;
+    }
+  }
+  return HTS_TRUE;
 }
 
 /* Does body[0..i) end with "word", not glued to a name before it? */
@@ -790,8 +806,12 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
       b->scanned = last;
       b->scanned_operator = js_markup_end_is_operator(body, i);
     }
-    if (c == '>' || !b->scanned_operator)
-      return b->scanned_operator;
+    /* &lt; right before the '/' is the < of an end tag, as in </ */
+    return b->scanned_operator &&
+           !(c == ';' && body + i == slash && i >= 4 &&
+             (hts_strncasecmp(body + i - 4, "&lt;", 4) == 0 ||
+              hts_strncasecmp(body + i - 4, "#60;", 4) == 0 ||
+              hts_strncasecmp(body + i - 4, "x3c;", 4) == 0));
   }
   /* a '<' right before the '/' opens an end tag such as </a> */
   if (c == '<')

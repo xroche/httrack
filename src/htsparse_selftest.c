@@ -1273,6 +1273,17 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       {SCRIPT_JS, "<!-- a`b\nx=\"y\"", "cccccccccccqqc"},
       {SCRIPT_JS, "if (a)\n<!-- )\n/\"/;x=\"y\"", "ccccccccccccccrrccccqqc"},
       {SCRIPT_JS, "f(a)\n<!-- a / b\n/x/", "cccccccccccc/ccc/c/"},
+      /* &lt; &gt; and &amp; are operators, but &lt;/ is an end tag */
+      {SCRIPT_JS, "i &lt; /\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_JS, "a &amp;&amp; /\"/;x=\"y\"",
+       "ccccccccccccc"
+       "rrccccqqc"},
+      {SCRIPT_JS, "a&#X3C; /\"/;x=\"y\"",
+       "cccccccc"
+       "rrccccqqc"},
+      {SCRIPT_JS, "a&lt;/b&gt; \"x\"", "ccccc/ccccccqqc"},
+      {SCRIPT_JS, "a&#x3c;/b \"x\"", "ccccccc/ccqqc"},
+      {SCRIPT_JS, "a&#60;/b \"x\"", "cccccc/ccqqc"},
       /* after a division an operand starts: an object or a regex */
       {SCRIPT_JS, "v = n / {valueOf: f} / 2; z = \"k\"",
        "cccccc/cccccccccccccc/ccccccccqqc"},
