@@ -597,6 +597,9 @@ typedef struct bundle_jar {
   const bundle *b;
   t_cookie *all_bundles; /* every bundle's records so far */
   t_cookie *alone;       /* the same in a jar of opt->cookie's size, or NULL */
+  /* Keys kept when the jar is full: bundles' records so far, and every key a
+     bundle the jar wins over names. */
+  t_cookie *named;
   /* Hosts of skipped clashes, checked after every bundle loads. NULL refuses at
      once. */
   bundle_clashes *clashes;
@@ -610,6 +613,7 @@ typedef struct bundle_jar {
   int clashed;          /* records skipped for a clash */
   int left_out;         /* records skipped by give_way */
   int admitted;         /* records let through, repeats aside */
+  size_t evicted;       /* jar records dropped to make room */
 } bundle_jar;
 /* The cookie_filter admit callback: keep a record in the bundle's scope, and
    stop on one another bundle gives another value. */
@@ -656,6 +660,8 @@ static hts_boolean bundle_admit(cookie_filter *filter, t_cookie *cookie,
     // mine holds fewer records than all_bundles, so it has room
     (void) cookie_set(ctx->mine, name, value, domain, path, NULL);
   }
+  if (filter->why == NULL && ctx->named != NULL)
+    (void) cookie_set(ctx->named, name, "", domain, path, NULL);
   if (filter->why != NULL) {
     if (!ctx->give_way)
       return HTS_FALSE;
@@ -673,8 +679,36 @@ static hts_boolean bundle_admit(cookie_filter *filter, t_cookie *cookie,
     filter->why = "the cookie jar did not store a cookie";
     return HTS_FALSE;
   }
+  /* Servers write cookies.txt and may fill the jar, so a host over its share
+     gives way, but never a record a bundle names. */
+  if (ctx->alone != NULL &&
+      !cookie_set_making_room(cookie, name, value, domain, path, attr,
+                              ctx->named, &ctx->evicted)) {
+    filter->why = "the cookie jar did not store a cookie";
+    return HTS_FALSE;
+  }
   if (!repeat)
     ctx->admitted++;
+  return HTS_TRUE;
+}
+
+/* Read b's bundle from src up to its cookies, which start after line
+ *cookies_line (0 when none), and set its scope. */
+static hts_boolean bundle_read_head(httrackp *opt, bundle *b, text_src *src,
+                                    int *cookies_line, hts_buf err) {
+  const char *why = NULL;
+  size_t i;
+
+  bundle_clear(b);
+  *cookies_line = 0;
+  if (!bundle_parse(opt, b, src, cookies_line, err))
+    return HTS_FALSE;
+  for (i = 0; i < TypedArraySize(b->start_urls) && why == NULL; i++)
+    why = bundle_note_url(b, TypedArrayNth(b->start_urls, i));
+  for (i = 0; i < TypedArraySize(b->urls) && why == NULL; i++)
+    why = bundle_note_url(b, TypedArrayNth(b->urls, i));
+  if (why != NULL)
+    return bundle_fail(err, "%s: %s", b->file, why);
   return HTS_TRUE;
 }
 
@@ -683,28 +717,20 @@ static hts_boolean bundle_admit(cookie_filter *filter, t_cookie *cookie,
 static hts_boolean bundle_load_src(httrackp *opt, bundle *b, text_src *src,
                                    const char *jar_file, t_cookie *all_bundles,
                                    bundle_clashes *clashes, t_cookie *alone,
-                                   hts_buf err) {
-  int cookies_line = 0;
+                                   t_cookie *named, hts_buf err) {
+  int cookies_line;
   t_cookie *scratch = NULL;
   bundle_jar ctx;
   cookie_filter filter;
-  const char *why = NULL;
-  size_t i;
 
-  bundle_clear(b);
-  if (!bundle_parse(opt, b, src, &cookies_line, err))
+  if (!bundle_read_head(opt, b, src, &cookies_line, err))
     return HTS_FALSE;
-  for (i = 0; i < TypedArraySize(b->start_urls) && why == NULL; i++)
-    why = bundle_note_url(b, TypedArrayNth(b->start_urls, i));
-  for (i = 0; i < TypedArraySize(b->urls) && why == NULL; i++)
-    why = bundle_note_url(b, TypedArrayNth(b->urls, i));
-  if (why != NULL)
-    return bundle_fail(err, "%s: %s", b->file, why);
   memset(&ctx, 0, sizeof(ctx));
   ctx.b = b;
   ctx.all_bundles = all_bundles;
   ctx.clashes = clashes;
   ctx.alone = alone;
+  ctx.named = named;
   ctx.end_entry = TypedArraySize(b->scope);
   ctx.jar_wins = bundle_jar_wins(b, jar_file);
   if (clashes != NULL) {
@@ -717,8 +743,6 @@ static hts_boolean bundle_load_src(httrackp *opt, bundle *b, text_src *src,
   filter.admit = bundle_admit;
   filter.ctx = &ctx;
   filter.line = cookies_line;
-  // alone took the record, so only the -%K records leave no room for it
-  filter.full_skips = alone != NULL;
   if (cookies_line != 0 && opt->cookie == NULL) {
     hts_log_print(opt, LOG_WARNING,
                   "Cookies are disabled, so the cookies of %s are not sent",
@@ -747,35 +771,98 @@ static hts_boolean bundle_load_src(httrackp *opt, bundle *b, text_src *src,
         "Bundle %s: %d cookie(s) left out, because another bundle gives "
         "them another value",
         b->file, ctx.clashed);
+  if (ctx.evicted != 0)
+    hts_log_print(opt, LOG_WARNING,
+                  "Bundle %s: the cookie jar was full, so %d older cookie(s) "
+                  "were dropped for its cookies",
+                  b->file, (int) ctx.evicted);
   if (filter.why != NULL)
     return bundle_fail(err, "%s, line %d: %s", b->file, filter.line,
                        filter.why);
   return HTS_TRUE;
 }
 
+/* Open b's file, setting b->file, or NULL after an error in err. */
+static FILE *bundle_open(httrackp *opt, bundle *b, hts_buf err) {
+  const char *const dir = StringNotEmpty(opt->bundle_dir)
+                              ? StringBuff(opt->bundle_dir)
+                              : StringBuff(opt->path_log);
+  FILE *fp;
+
+  if (!bundle_path(HTS_BUF(b->file), dir, b->name)) {
+    (void) bundle_fail(err, "bundle %s: the folder path is too long", b->name);
+    return NULL;
+  }
+  fp = FOPEN(b->file, "rb");
+  if (fp == NULL)
+    (void) bundle_fail(err, "%s: cannot read the login bundle: %s", b->file,
+                       strerror(errno));
+  return fp;
+}
+
 /* Read b's file, set its scope, and load its cookies, comparing them with
    all_bundles. */
 static hts_boolean bundle_load(httrackp *opt, bundle *b, const char *jar_file,
                                t_cookie *all_bundles, bundle_clashes *clashes,
-                               t_cookie *alone, hts_buf err) {
-  const char *const dir = StringNotEmpty(opt->bundle_dir)
-                              ? StringBuff(opt->bundle_dir)
-                              : StringBuff(opt->path_log);
+                               t_cookie *alone, t_cookie *named, hts_buf err) {
+  FILE *const fp = bundle_open(opt, b, err);
   hts_boolean ok;
   text_src src;
-  FILE *fp;
 
-  if (!bundle_path(HTS_BUF(b->file), dir, b->name))
-    return bundle_fail(err, "bundle %s: the folder path is too long", b->name);
-  fp = FOPEN(b->file, "rb");
   if (fp == NULL)
-    return bundle_fail(err, "%s: cannot read the login bundle: %s", b->file,
-                       strerror(errno));
+    return HTS_FALSE;
   src = text_src_file(fp);
-  ok =
-      bundle_load_src(opt, b, &src, jar_file, all_bundles, clashes, alone, err);
+  ok = bundle_load_src(opt, b, &src, jar_file, all_bundles, clashes, alone,
+                       named, err);
   fclose(fp);
   return ok;
+}
+
+/* The cookie_filter admit callback of bundle_name_keys: note the key of a
+   record in the bundle's scope, and store nothing. */
+static hts_boolean bundle_note_key(cookie_filter *filter, t_cookie *cookie,
+                                   hts_boolean repeat, const char *name,
+                                   const char *value, const char *domain,
+                                   const char *path, const cookie_attr *attr) {
+  const bundle *const b = (const bundle *) filter->ctx;
+  char host[COOKIE_MAX_DOMAIN];
+
+  (void) repeat;
+  (void) value;
+  (void) attr;
+  // a key that does not fit only lets the record go; bundle_load refuses it
+  if (bundle_keeps_domain(b, TypedArraySize(b->scope), domain, host))
+    (void) cookie_set(cookie, name, "", domain, path, NULL);
+  return HTS_FALSE;
+}
+
+/* Add the name, domain and path of b's cookies to named when jar_file is newer
+   than b, quietly: bundle_load reads b again and reports. */
+static void bundle_name_keys(httrackp *opt, bundle *b, const char *jar_file,
+                             t_cookie *named) {
+  char err[256];
+  FILE *const fp = bundle_open(opt, b, HTS_BUF(err));
+  cookie_filter filter;
+  text_src src;
+  int cookies_line;
+
+  if (fp == NULL)
+    return;
+  // a newer bundle replaces the jar's copy, which may go first
+  if (!bundle_jar_wins(b, jar_file)) {
+    fclose(fp);
+    return;
+  }
+  src = text_src_file(fp);
+  if (bundle_read_head(HTS_LOG_QUIET, b, &src, &cookies_line, HTS_BUF(err)) &&
+      cookies_line != 0) {
+    memset(&filter, 0, sizeof(filter));
+    filter.admit = bundle_note_key;
+    filter.ctx = b;
+    filter.line = cookies_line;
+    cookie_load_stream(HTS_LOG_QUIET, named, &src, b->file, &filter);
+  }
+  fclose(fp);
 }
 
 /* Does an entry of the list a cover an entry of the list b, or the reverse? */
@@ -823,6 +910,7 @@ hts_boolean hts_bundle_load_all(httrackp *opt, const char *jar_file,
   hts_bundle_state *const st = (hts_bundle_state *) opt->bundle_state;
   t_cookie *all_bundles;
   t_cookie *alone = NULL;
+  t_cookie *named = NULL;
   bundle_clashes clashes;
   bundle *items;
   size_t n;
@@ -837,23 +925,31 @@ hts_boolean hts_bundle_load_all(httrackp *opt, const char *jar_file,
   memset(&clashes, 0, sizeof(clashes));
   all_bundles = calloct(1, sizeof(t_cookie));
   group = calloct(n, sizeof(size_t));
-  if (opt->cookie != NULL)
+  if (opt->cookie != NULL) {
     alone = calloct(1, sizeof(t_cookie));
+    named = calloct(1, sizeof(t_cookie));
+  }
   if (all_bundles == NULL || group == NULL ||
-      (opt->cookie != NULL && alone == NULL)) {
+      (opt->cookie != NULL && (alone == NULL || named == NULL))) {
     freet(all_bundles);
     freet(group);
     freet(alone);
+    freet(named);
     return bundle_fail(err, "login bundles: out of memory");
   }
   all_bundles->max_len = sizeof(all_bundles->data);
-  if (alone != NULL)
+  if (alone != NULL) {
     alone->max_len = opt->cookie->max_len;
+    named->max_len = sizeof(named->data);
+    // a bundle loaded first must not evict what a later one keeps from the jar
+    for (i = 0; i < n; i++)
+      bundle_name_keys(opt, &items[i], jar_file, named);
+  }
   for (i = 0; i < n; i++)
     group[i] = i;
   for (i = 0; i < n && ok; i++)
     ok = bundle_load(opt, &items[i], jar_file, all_bundles, &clashes, alone,
-                     err);
+                     named, err);
   // refuse a skipped clash on a site that is a bundle's home
   for (i = 0; i < TypedArraySize(clashes.hosts) && ok; i++) {
     for (j = 0; j < n && ok; j++) {
@@ -900,6 +996,7 @@ hts_boolean hts_bundle_load_all(httrackp *opt, const char *jar_file,
   freet(all_bundles);
   strlist_free(&clashes.hosts);
   freet(alone);
+  freet(named);
   return ok;
 }
 
@@ -2674,7 +2771,7 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
   memset(jar->data, 0, sizeof(jar->data));
   opt->cookie = jar;
   src = text_src_mem(hts_span_at(StringBuff(text), StringLength(text)));
-  if (!bundle_load_src(opt, &check, &src, NULL, all, NULL, NULL,
+  if (!bundle_load_src(opt, &check, &src, NULL, all, NULL, NULL, NULL,
                        HTS_BUF(err))) {
     paste_fail(result, "%s", err);
     goto fail;
