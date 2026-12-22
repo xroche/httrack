@@ -81,7 +81,7 @@ gif\r\nВыявіць усе GIF файлы
 blue\r\nWill find all files with a matching 'blue' sub-string such as 'bluesky-small.jpeg'
 blue\r\nЗнойдзе ўсе файлы, якія змяшчаюць у сваёй назве літаразлучэньне 'blue', напрыклад 'bluesky-small.jpeg'
 bigfile.mov\r\nWill match the file 'bigfile.mov', but not 'bigfile2.mov'
-bigfile.mov\r\nЗнойдзе файл 'bigfile.mov', але прапусціць 'bigfile.mov'
+bigfile.mov\r\nЗнойдзе файл 'bigfile.mov', але прапусціць 'bigfile2.mov'
 cgi\r\nWill find links with folder name matching sub-string 'cgi' such as /cgi-bin/somecgi.cgi
 cgi\r\nWill find links with folder name matching sub-string 'cgi' such as /cgi-bin/somecgi.cgi
 cgi-bin\r\nWill find links with folder name matching whole 'cgi-bin' string (but not cgi-bin-2, for example)
@@ -121,7 +121,7 @@ View log files
 Browse HTML start page
 Паказаць стартавую HTML старонку
 End of mirror
-Стварэньне копіі вэб-старонкі скочана
+Стварэньне копіі вэб-старонкі скончана
 View log files
 Прагляд лог файлаў
 Browse Mirrored Website
@@ -153,7 +153,7 @@ Unable to initialize the OLE system
 WinHTTrack could not find any interrupted download file cache in the specified folder!
 WinHTTrack could not find any interrupted download file cache in the specified folder!
 Could not connect to provider
-Нема сувязі з правайдэрам
+Няма сувязі з правайдэрам
 receive
 атрыманне
 request
@@ -175,15 +175,15 @@ Purging files..
 Loading cache in progress..
 Ідзе загрузка кэша..
 Parsing HTML file (testing links)..
-Аналізіруем HTML файл (тэставанне спасылак)..
+Аналізуем HTML файл (тэставанне спасылак)..
 Pause - Toggle [Mirror]/[Pause download] to resume operation
 Pause - Toggle [Mirror]/[Pause download] to resume operation
 Finishing pending transfers - Select [Cancel] to stop now!
 Завяршаюцца адкладзеныя запампоўкі - каб перапыніць, націсніце [Скасаваць]!
 scanning
-сканірванне
+сканаванне
 Waiting for scheduled time..
-Чакаю пачатка заплянаваны час..
+Waiting for scheduled time..
 Transferring data..
 Перадача дадзеных..
 Connecting to provider
@@ -387,27 +387,27 @@ Select global parsing direction
 Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)
 Ўсталяваць правілы перайменавання лінкаў як для ўнутраных (запампоўваем) так і для знешніх (не загружаных) адрасоў
 Max simultaneous connections
-Maксімальны лік злучэнняў
+Максімальны лік злучэнняў
 File timeout
-Maксімальны час не актыўнасці запампоўкі
+Максімальны час не актыўнасці запампоўкі
 Cancel all links from host if timeout occurs
 У выпадку перавышэння часу чакання адмяніць усе спасылкі з дадзенага хаста
 Minimum admissible transfer rate
-Mінімальна дапушчальная хуткасць запампоўкі
+Мінімальна дапушчальная хуткасць запампоўкі
 Cancel all links from host if too slow
 У выпадку, калі хост занадта павольны, адмяніць усе спасылкі з дадзенага хаста
 Maximum number of retries on non-fatal errors
-Maксімальны лік паўторных спроб без фатальных памылак.
+Максімальны лік паўторных спроб без фатальных памылак.
 Maximum size for any single HTML file
-Maксімальны памер любога html -файла
+Максімальны памер любога html -файла
 Maximum size for any single non-HTML file
-Maксімальны памер любога не HTML -файла
+Максімальны памер любога не HTML -файла
 Maximum amount of bytes to retrieve from the Web
-Maксімальная колькасць байтаў, дапушчальных для запампоўкі
+Максімальная колькасць байтаў, дапушчальных для запампоўкі
 Make a pause after downloading this amount of bytes
 Пасля загрузкі названага ліку байтаў, зрабіць паўзу
 Maximum duration time for the mirroring operation
-Maкс. працягласць люстравання
+Макс. працягласць люстравання
 Maximum transfer rate
 Макс. хуткасць запампоўкі
 Maximum connections/seconds (avoid server overload)
@@ -447,7 +447,7 @@ Parse java applets to retrieve included files that must be downloaded?
 Store all files in cache instead of HTML only
 Прымусова захоўваць усе файлы ў кэшы, а не толькі файлы HTML
 Log file type (if generated)
-Тып лог фала
+Log file type (if generated)
 Maximum mirroring depth from root address
 Макс. глыбіня стварэння люстэрка ад пачатковага адрасу
 Maximum mirroring depth for external/forbidden addresses (0, that is, none, is the default)
@@ -671,15 +671,15 @@ Ignore domain
 Catch this page only
 Спампаваць толькі гэтую старонку
 Mirror site
-Адюстраваць сайт
+Адлюстраваць сайт
 Mirror domain
-Адюстраваць дамен
+Адлюстраваць дамен
 Ignore all
 Ігнараваць усе
 Wizard query
 Пытанне майстры
 NO
-Няма
+Не
 File
 Файл
 Options
@@ -863,7 +863,7 @@ Please ensure that the user-defined-string is correct,\notherwise filenames will
 Do you really want to use a user-defined structure?
 Вы сапраўды хочаце выбраць зададзеную структуру?
 Too manu URLs, cannot handle so many links!!
-Занадта шмат URL'ов, не магу апрацаваць такую колькасць лінкаў!
+Занадта шмат URL'аў, не магу апрацаваць такую колькасць лінкаў!
 Not enough memory, fatal internal error..
 Не дастаткова памяці, фатальная ўнутраная памылка...
 Unknown operation!
@@ -895,7 +895,7 @@ More information:
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
 Welcome to WinHTTrack Website Copier!\n\nPlease click on the NEXT button to\n\n- start a new project\n- or resume a partial download
 File names with extension:\nFile names containing:\nThis file name:\nFolder names containing:\nThis folder name:\nLinks on this domain:\nLinks on domains containing:\nLinks from this host:\nLinks containing:\nThis link:\nALL LINKS
-Імёны файлаў з пашырэннем:\nИмёны файлаў, якія змяшчаюць:\nГэты файл:\nІмёны тэчак утрымліваюць:\nГэтую тэчку:\nСпасылкі з гэтага дамена:\nСпасылкі з даменаў, якія змяшчаюць:\nСпасылкі з гэтага хаста:\nСпасылкі якія змяшчаюць:\nГэты лінк:\nУсе Лінкі
+Імёны файлаў з пашырэннем:\nІмёны файлаў, якія змяшчаюць:\nГэты файл:\nІмёны тэчак утрымліваюць:\nГэтую тэчку:\nСпасылкі з гэтага дамена:\nСпасылкі з даменаў, якія змяшчаюць:\nСпасылкі з гэтага хаста:\nСпасылкі якія змяшчаюць:\nГэты лінк:\nУсе Лінкі
 Show all\nHide debug\nHide infos\nHide debug and infos
 Паказаць усё\nСхаваць адладку\nСхаваць інфу\nСхаваць адладку і інфу
 Site-structure (default)\nHtml in web/,       images/other files in web/images/\nHtml in web/html,   images/other in web/images\nHtml in web/,       images/other in web/\nHtml in web/,       images/other in web/xxx, where xxx is the file extension\nHtml in web/html,   images/other in web/xxx\nSite-structure, without www.domain.xxx/\nHtml in site_name/, images/other files in site_name/images/\nHtml in site_name/html, images/other in site_name/images\nHtml in site_name/, images/other in site_name/\nHtml in site_name/, images/other in site_name/xxx\nHtml in site_name/html, images/other in site_name/xxx\nAll files in web/, with random names (gadget !)\nAll files in site_name/, with random names (gadget !)\nUser-defined structure..
@@ -905,7 +905,7 @@ Just scan\nStore html files\nStore non html files\nStore all files (default)\nSt
 Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
 Stay in the same directory\nCan go down (default)\nCan go up\nCan both go up & down
 Stay on the same address (default)\nStay on the same domain\nStay on the same top level domain\nGo everywhere on the web
-Заставацца на тым жа адрасе (па змаўчанніt)\nЗаставацца на тым жа дамене\nЗаставацца на тым жа дамене верхняга ўзроўню\nІсці куды заўгодна
+Заставацца на тым жа адрасе (па змаўчанні)\nЗаставацца на тым жа дамене\nЗаставацца на тым жа дамене верхняга ўзроўню\nІсці куды заўгодна
 Never\nIf unknown (except /)\nIf unknown
 Never\nIf unknown (except /)\nIf unknown
 no robots.txt rules\nrobots.txt except wizard\nfollow robots.txt rules
@@ -939,7 +939,7 @@ Thank you
 You can now close this window
 Зараз Вы можаце зачыніць гэтае акно
 Server terminated
-Сервер сыняецца
+Server terminated
 A fatal error has occurred during this mirror
 A fatal error has occurred during this mirror
 View Documentation
@@ -1139,7 +1139,7 @@ Mirroring operation failed.\nSee log file(s) for the reason.
 Select font size
 Select font size
 Minimum transfer rate
-Mінімальная хуткасць запампоўкі
+Мінімальная хуткасць запампоўкі
 Operation system Identity
 Operation system Identity
 Operation
@@ -1167,13 +1167,13 @@ Error deleting a hts-cache/new.* file, please do it manually
 Stop
 Stop
 No
-Няма
+Не
 Progress
 Progress
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
 URL list (*.txt)
-Ліст URL'ов (*.txt)
+Спіс URL'аў (*.txt)
 Wrong URL(s)!
 Wrong URL(s)!
 How You can thank a developer:
@@ -1245,7 +1245,7 @@ Build top Index
 Open
 Адчыніць
 Make or correct translation
-Зрабіце\\выпраўце файл- пераклад
+Зрабіце/выпраўце файл-пераклад
 Browser name
 Browser name
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
