@@ -15,8 +15,9 @@ mkdir -p "$root/jp/x" "$root/jp/sub"
 local_server_start --root "$root"
 require_httrack
 
-# the bytes of twenty characters, which read as a tag; then the escapes
-tag='<BASE"X="Y"HREF="HTTP://EVIL.EXAMPLE/">'
+# the bytes of twenty characters, which read as a tag; then the escapes.
+# A browser reads no <base> here: the controls rely on check_tag() ending a name at a quote.
+tag='<BASE"X="YY"HREF="HTTP://EVIL.EXAMPLE/">'
 # shellcheck disable=SC2016 # the $ is a byte of the escape, not a variable
 jb='\033$B' ja='\033$@' kana='\033(I' ascii='\033(B' roman='\033(J'
 meta='<meta charset="iso-2022-jp">'
