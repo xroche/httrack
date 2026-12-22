@@ -73,6 +73,10 @@ ident 'http://file:///etc/x' 'file://' '/p.html' 'error=-1'
 ident '//file:///etc/x' 'www.foo.com' '/p.html' 'error=-1'
 ident 'http://file://srv/x' 'www.foo.com' '/p.html' 'error=-1'
 ident 'http://file:///C:/x' 'www.foo.com' '/p.html' 'error=-1'
+# a scheme-only link leaving https drops the login
+ident 'http:p.html' 'https://al:pw@h.com' '/i.html' 'adr=h.com fil=/p.html'
+ident 'ftp:p.html' 'https://al:pw@h.com' '/i.html' 'adr=ftp://h.com fil=/p.html'
+ident 'http:p.html' 'al:pw@h.com' '/i.html' 'adr=al:pw@h.com fil=/p.html'
 ident 'ftp://file:///etc/x' 'www.foo.com' '/p.html' 'error=-1'
 # a typed start URL may be local, but not a nested scheme
 selftest_queue 'adr=file:// fil=/etc/x' resolve 'file:///etc/x' 'primary' '/primary' start
@@ -96,6 +100,7 @@ else
     ident 'HTTPS://secure.foo.com/x' 'www.foo.com' '/p.html' 'adr=https://secure.foo.com fil=/x'
     ident 'https:/a/b.gif' 'www.foo.com' '/p.html' 'adr=https://www.foo.com fil=/a/b.gif'
     ident 'https:x.gif' 'www.foo.com' '/p.html' 'adr=https://www.foo.com fil=/x.gif'
+    ident 'https:p.html' 'https://al:pw@h.com' '/i.html' 'adr=https://al:pw@h.com fil=/p.html'
     # a "//" link keeps an https page's scheme, and its port
     ident '//b.example/p' 'https://a.example' '/d/x' 'adr=https://b.example fil=/p'
     ident '//localhost:80/z.html' 'https://a.example' '/d/x' 'adr=https://localhost:80 fil=/z.html'
