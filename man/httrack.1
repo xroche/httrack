@@ -856,7 +856,11 @@ only on folders and in directories you trust. Your own \(ti/.httrackrc is yours 
 .PP
 .B httrack
 refuses to run as root, which is user ID 0 or effective user ID 0, and exits
-with status 255 before it writes anything. Pass
+with status 255 before it writes anything. Only
+.I \-\-help
+and
+.I \-\-version
+still work. Pass
 .I \-\-allow\-root
 to run as root anyway, for example in a container. Programs that embed the
 library, such as WebHTTrack, only print a warning.

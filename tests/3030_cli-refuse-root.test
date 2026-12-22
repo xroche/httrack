@@ -55,6 +55,8 @@ echo "$url -O $tmpdir/cache ${common[*]} --allow-root" >"$tmpdir/cache/hts-cache
 rc=0
 as_root "$tmpdir/log-doit" -i -O "$tmpdir/cache" || rc=$?
 assert_eq 255 "$rc" "a root resume whose doit.log says --allow-root"
+grep -q 'refusing to run as root' "$tmpdir/log-doit" ||
+    fail_dump "the resume failed for another reason" "$tmpdir/log-doit"
 test ! -e "$tmpdir/cache/hts-log.txt" || fail "a doit.log granted --allow-root"
 
 as_root "$tmpdir/log-allowed" --allow-root "$url" -O "$tmpdir/allowed" \
@@ -75,5 +77,11 @@ fi
 rc=0
 as_root "$tmpdir/log-test" -O /dev/null -#test=filtercap || rc=$?
 assert_eq 255 "$rc" "a root self-test without --allow-root"
+grep -q 'refusing to run as root' "$tmpdir/log-test" ||
+    fail_dump "the self-test failed for another reason" "$tmpdir/log-test"
 as_root "$tmpdir/log-test-allowed" --allow-root -O /dev/null -#test=filtercap ||
     fail_dump "a self-test with --allow-root failed" "$tmpdir/log-test-allowed"
+
+# the root canaries in .github/workflows only run --version
+as_root "$tmpdir/log-version" --version ||
+    fail_dump "--version refused" "$tmpdir/log-version"

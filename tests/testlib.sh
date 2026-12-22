@@ -1457,7 +1457,7 @@ wait_bounded() {
 if test -z "${HTTRACK_UNWRAPPED:-}" && test "$(id -u)" = 0 &&
     ! target_is_windows && HTTRACK_UNWRAPPED=$(command -v httrack); then
     HTTRACK_UNWRAPPED=$(cd "$(dirname "$HTTRACK_UNWRAPPED")" && pwd)/httrack
-    # the build tree under make check, as a per-test TMPDIR comes later
+    # TMPDIR is not yet per-test when test-timeout.sh sources this
     testlib_rootbin=${abs_top_builddir:-}/tests/root-bin
     if test -z "${abs_top_builddir:-}" || ! mkdir -p "$testlib_rootbin"; then
         testlib_rootbin=$(mktemp -d "${TMPDIR:-/tmp}/httrack-allow-root.XXXXXX")
