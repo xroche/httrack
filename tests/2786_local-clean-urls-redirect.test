@@ -169,6 +169,26 @@ for c in c5/a c5b/a c12/r; do
     has_text html "$c/index.html" "URL=http://127.0.0.1:$port/$c"
 done
 
+# -p1 drops an error page, which is not HTML to keep, and -p7 saves it
+start=/c17/ crawl errp --clean-urls -p1
+has_file errp c17/index.html
+no_file errp c17/gone.html
+start=/c17/ crawl errp7 --clean-urls
+has_file errp7 c17/gone.html
+# the same holds with the option off
+start=/c17/ crawl errpoff -p1
+no_file errpoff c17/gone.html
+start=/c17/ crawl errpoff2 -p2
+has_file errpoff2 c17/gone.html
+# a give-up page is HTML, so -p2 drops it, and no crawl leaves a readme for it
+start=/c17/ crawl moved2 --clean-urls -p2 "+*/c5/*"
+no_file moved2 c5/a/index.html
+for n in on html moved2; do
+    if command grep -q 'readme' "$tmpdir/$n.files"; then
+        fail_dump "$n: a readme file was saved" "$tmpdir/$n.files"
+    fi
+done
+
 # -%x drops the login from the moved page's live URL
 login=usr:pw@ start=/c5/a crawl login --clean-urls -%x
 has_text login c5/a/index.html "URL=http://127.0.0.1:$port/c5/a"

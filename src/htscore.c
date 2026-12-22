@@ -2382,9 +2382,6 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       .makestat_lnk_ = &makestat_lnk,
       .maketrack_fp = maketrack_fp};
 
-  // ------------------------------------------------------------
-  // Boucle générale de parcours des liens
-  // ------------------------------------------------------------
   do {
     int error = 0; // skip the link when set
     hts_errpage store_errpage = HTS_ERRPAGE_NONE;

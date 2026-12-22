@@ -3,6 +3,7 @@
 
 Each /cN/ folder is one case. /c15/ links an endless chain
 /jN/ -> /jN/index.php -> /j(N+1)/, which the index does not link.
+/c17/ links a 404 with an HTML body, and a redirect loop.
 Prints "PORT <n>" once listening, then "REQ <method> <path>" per
 request on stderr. Once the file named by the
 optional argument exists, /c13/r turns into a loop. --tls PEM serves HTTPS.
@@ -88,6 +89,8 @@ ROUTES = {
     "/c12/r/index.php": (301, "/c12/r", None),
     "/c13/r": (200, "text/html", page("c13 page")),
     "/c15/": (200, "text/html", page("c15 start", ["j0/"])),
+    "/c17/": (200, "text/html", page("c17 start", ["gone", "/c5/a"])),
+    "/c17/gone": (404, "text/html", page("c17 gone")),
     "/c16/a": (301, "/c16/a/?k=1&m=2", None),
     "/c16/a/": (301, "/c16/a?k=1&m=2", None),
 }
