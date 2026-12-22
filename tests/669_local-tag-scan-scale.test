@@ -36,17 +36,24 @@ put("index.html",
     b'<a href="swap-999.html">s</a>'
     b'<a href="swap-1000.html">t</a><a href="swap-far.html">f</a>'
     b'<a href="robots-998.html">r</a>'
-    b'<a href="robots-999.html">q</a>\n')
+    b'<a href="robots-999.html">q</a>'
+    b'<a href="robots-blanks.html">b</a>\n')
 put("big.html",
     b"<applet " + b"code=a " * 30000 + b"<meta " + b"name=a " * 30000)
 put("big-meta.html", b"<meta a=b " * 60000)
 put("big-comment.html", b"<!--[if IE]>" * 165000)
 put("big-css.html", b"<style>@import url(" * 135000)
+# Blanks before the tag name, then many attributes with no link.
+# An attribute value that never ends, read once per tag.
+put("big-equiv.html", b"<meta=http-equiv=x" * 40000)
+put("big-blanks.html", b"<" + b" " * 1000000 + b"a" + b" x" * 500000)
 # Twins with every tag closed.
 put("ok.html", b"<applet code=a>" * 30000 + b"<meta name=a>" * 30000)
 put("ok-meta.html", b"<meta a=b >" * 60000)
 put("ok-comment.html", b"<!--[if IE]-->" * 165000)
 put("ok-css.html", b"<style>@import url(x) " * 135000)
+put("ok-equiv.html", b"<meta=http-equiv=x " * 40000)
+put("ok-blanks.html", b"<a" + b" " * 1000000 + b" x" * 500000)
 
 
 def at(head, offset):  # pad head so that '>' lands at offset
@@ -65,7 +72,11 @@ for off, link in ((998, b"hidden"), (999, b"shown")):
     put("robots-%d.html" % off,
         b"<meta " + at(b'name="robots" content="nofollow"', off) +
         b'<a href="' + link + b'.html">l</a>\n')
+# The name is still found past blanks and a quote.
+put("robots-blanks.html", b'< "meta name="robots" content="nofollow">'
+    b'<a href="hidden2.html">l</a>\n')
 put("hidden.html", b"hidden\n")
+put("hidden2.html", b"hidden\n")
 put("shown.html", b"shown\n")
 PY
 
@@ -82,8 +93,8 @@ crawl_page() { # crawl_page PAGE DIR: leaves the elapsed seconds in $secs
     secs=$((SECONDS - start))
 }
 
-left=4
-for kind in "" -meta -comment -css; do
+left=6
+for kind in "" -meta -comment -css -blanks -equiv; do
     printf '[big%s.html parses as fast as its closed twin] ..\t' "$kind"
     crawl_page "ok$kind.html" "ok$kind"
     twin=$secs
@@ -94,7 +105,7 @@ for kind in "" -meta -comment -css; do
         fail "big$kind.html took ${secs}s, its twin ${twin}s"
     echo OK
     left=$((left - 1))
-    pace "$left" $((secs + twin)) "the hostile page pairs still to crawl (meta, comment, css url)"
+    pace "$left" $((secs + twin)) "the hostile page pairs still to crawl (meta, comment, css url, blanks, equiv)"
 done
 
 out="${tmpdir}/crawl"
@@ -131,4 +142,9 @@ echo OK
 
 printf '[robots meta ignored with > at 999] ..\t'
 test -f "${host}/shown.html" || fail "link after a far '>' not followed"
+echo OK
+
+printf '[robots meta obeyed past blanks before its name] ..\t'
+test -f "${host}/robots-blanks.html" || fail "robots-blanks.html not mirrored"
+test ! -e "${host}/hidden2.html" || fail "nofollow link was followed"
 echo OK

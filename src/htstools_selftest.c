@@ -44,6 +44,16 @@ static int st_endtoken(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* tageqall ATTR TAG: the offset rech_tageq_all() returns for ATTR in TAG. */
+static int st_tageqall(httrackp *opt, int argc, char **argv) {
+  if (argc < 2) {
+    fprintf(stderr, "usage: -#test=tageqall ATTR TAG\n");
+    return 1;
+  }
+  printf("pos=%d\n", rech_tageq_all(argv[1], argv[0]));
+  return 0;
+}
+
 /* profilecharset DIR: which winprofile.ini files declare UTF-8. */
 static int st_profilecharset(httrackp *opt, int argc, char **argv) {
   static const struct {
@@ -127,6 +137,8 @@ static int st_getcategory(httrackp *opt, int argc, char **argv) {
 const struct selftest_entry selftests_tools[] = {
     {"endtoken", "[tag bytes after attr=]", "value rech_endtoken() reads",
      st_endtoken},
+    {"tageqall", "<attr> <tag bytes>",
+     "offset rech_tageq_all() returns past attr=", st_tageqall},
     {"profilecharset", "<dir>",
      "which winprofile.ini files declare Charset=UTF-8", st_profilecharset},
     {"getcategory", "<file>", "the category hts_getcategory() reads",

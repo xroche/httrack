@@ -1855,6 +1855,7 @@ typedef struct parse_state {
     int intag;                   /* inside a tag */
     const char *intag_start;     /* the '<' of the current tag */
     const char *intag_name;      /* the current tag's name */
+    const char *intag_name_lax;  /* the name past blanks and quotes too */
     const char *intag_startattr; /* start of the current attribute */
     int intag_start_valid;       /* intag_start points at a real tag */
     int intag_ctype; /* meta http-equiv: 1 content-type, 2 refresh */
@@ -2187,11 +2188,14 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
   for (ps->tag.intag_name = ps->html + 1; is_realspace(*ps->tag.intag_name);
        ps->tag.intag_name++)
     ;
+  /* Skipped once here, because each attribute asks for the name again. */
+  ps->tag.intag_name_lax =
+      ps->tag.intag_start + 1 + strspn(ps->tag.intag_start + 1, HTS_SPACES);
   ps->tag.intag_start_valid = 1;
   codebase[0] = '\0'; // a codebase belongs to one tag
 
   // meta http-equiv: remember which header it overrides
-  if (check_tag(ps->tag.intag_start, "meta")) {
+  if (check_tag_name(ps->tag.intag_name_lax, "meta")) {
     int pos;
 
     // <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
@@ -2275,9 +2279,9 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
 
     // enter the script or style body only now, once its src= is parsed
     if ((ps->tag.intag_start_valid) &&
-        (check_tag(ps->tag.intag_start, "script") ||
-         check_tag(ps->tag.intag_start, "style"))) {
-      if (check_tag(ps->tag.intag_start, "script")) {
+        (check_tag_name(ps->tag.intag_name_lax, "script") ||
+         check_tag_name(ps->tag.intag_name_lax, "style"))) {
+      if (check_tag_name(ps->tag.intag_name_lax, "script")) {
         ps->script.inscript_name = "script";
         ps->script.incss = 0;
       } else {
@@ -2685,7 +2689,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
     lk->p = rech_tageq(ps->html, "href");
     if (lk->p) { // is it a <base href>?
       if ((ps->tag.intag_start_valid) &&
-          check_tag(ps->tag.intag_start, "base")) {
+          check_tag_name(ps->tag.intag_name_lax, "base")) {
         // base href and codebase do not mix well
         lk->p_type = HTS_LINK_BASE;
       }
@@ -2785,7 +2789,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
       if (lk->p) {
         // inside an <applet>
         if ((ps->tag.intag_start_valid) &&
-            check_tag(ps->tag.intag_start, "applet")) {
+            check_tag_name(ps->tag.intag_name_lax, "applet")) {
           // the codebase is written before it
           lk->p_type = HTS_LINK_APPLET_CODE;
           lk->add_class = 1; // add .class if missing
@@ -2848,7 +2852,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
       if (lk->p) {
         // inside an <applet>
         if ((ps->tag.intag_start_valid) &&
-            check_tag(ps->tag.intag_start, "applet")) {
+            check_tag_name(ps->tag.intag_name_lax, "applet")) {
           lk->p_type = HTS_LINK_CODEBASE;
         } else
           lk->p = -1; // stop looking
@@ -2859,7 +2863,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
     if (lk->p == 0) {
       if (opt->robots) {
         if ((ps->tag.intag_start_valid) &&
-            check_tag(ps->tag.intag_start, "meta")) {
+            check_tag_name(ps->tag.intag_name_lax, "meta")) {
           if (!ps->page.nofollow && rech_tageq(ps->html, "name") &&
               meta_robots_nofollow(str, ps->tag.intag_start, ps->html))
             // follow no link of this page
