@@ -1055,7 +1055,7 @@ Max Retry-After(s)
 Longest delay to obey when a server sends a Retry-After header. Use 0 to retry without waiting.
 Найбольшая затрымка, якой трэба прытрымлівацца, калі сервер дасылае загаловак Retry-After. Задайце 0, каб паўтараць без чакання.
 The rules you set here apply to the mirror now running. Removing a rule lets new links through again, but a link it already refused will not come back in this run.
-Правілы, зададзеныя тут, дзейнічаюць на бягучае люстэрка. Калі выдаліць правіла, новыя спасылкі зноў будуць прапушчаны, але спасылка, ужо адхіленая ім, у гэтым запуску не вернецца.
+Правілы, зададзеныя тут, дзейнічаюць на бягучае люстэрка. Калі выдаліць правіла, новыя спасылкі зноў будуць дазволены, але спасылка, ужо адхіленая ім, у гэтым запуску не вернецца.
 This scan rule cannot be used. A rule starts with + or -, then a pattern, and holds one short line.
 Гэты фільтр нельга выкарыстаць. Правіла пачынаецца з + або -, затым ідзе шаблон, і яно займае адзін кароткі радок.
 Theme:
