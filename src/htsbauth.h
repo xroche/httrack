@@ -163,9 +163,10 @@ HTS_CHECK_RESULT hts_boolean cookie_sendable(const char *rec, hts_boolean https,
     a comment no known tool writes. Returns the count, or -1 if the file does
     not exist and has no <name>.bak. Returns COOKIE_LOAD_KEEP after a warning
     when the crawl must not rewrite the file: it cannot be opened, it is a
-    dangling symbolic link, it is missing while its .bak exists, it is empty
-    while its .bak is not, or memory ran out. A symbolic link is followed, so
-    the .bak is the one beside its target. Blank lines, known header comments
+    dangling symbolic link or another user's link in a shared folder such as
+    /tmp, it is missing while its .bak exists, it is empty while its .bak is
+    not, or memory ran out. Any other symbolic link is followed, so the .bak
+    is the one beside its target. Blank lines, known header comments
     and expired cookies are not counted. An empty expiry field is a session
     cookie, and only the Netscape format is read. */
 int cookie_load(httrackp *opt, t_cookie *cookie, const char *path,
@@ -185,7 +186,8 @@ int cookie_load_from(httrackp *opt, t_cookie *cookie, const char *path,
 /** Write the jar's cookies to name in Netscape format, owner-only on Unix.
     The new jar goes to a temporary file first, which then replaces name in one
     step, so name holds the old or the new jar whatever fails. A symbolic link
-    is followed and stays a link, and a dangling one is refused. An empty jar
+    is followed and stays a link. A dangling one is refused, and so is
+    another user's link in a shared folder such as /tmp. An empty jar
     writes a header alone, or nothing when name does not exist. Returns 0 when
     the file was written or needed no write, and -1 after a warning logged
     through opt, which may be NULL. */

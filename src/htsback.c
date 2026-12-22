@@ -376,11 +376,13 @@ struct_back *back_new(httrackp *opt, int back_max) {
   sback->ids = (unsigned int *) calloct((back_max + 1), sizeof(unsigned int));
   sback->cancelled =
       (hts_boolean *) calloct((back_max + 1), sizeof(hts_boolean));
+  sback->uncached =
+      (hts_boolean *) calloct((back_max + 1), sizeof(hts_boolean));
   sback->end = (hts_fetch_end *) calloct((back_max + 1), sizeof(hts_fetch_end));
   if (sback->lnk == NULL || sback->connect_fallback == NULL ||
       sback->fetch == NULL || sback->strings == NULL || sback->ready == NULL ||
       sback->busy == NULL || sback->ids == NULL || sback->cancelled == NULL ||
-      sback->end == NULL) {
+      sback->uncached == NULL || sback->end == NULL) {
     back_free(&sback);
     return NULL;
   }
@@ -463,6 +465,7 @@ void back_free(struct_back ** sback) {
     freet((*sback)->busy);
     freet((*sback)->ids);
     freet((*sback)->cancelled);
+    freet((*sback)->uncached);
     freet((*sback)->end);
     if ((*sback)->ready != NULL) {
       coucal_delete(&(*sback)->ready);
@@ -1408,17 +1411,40 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
        If the file is partial, the next run will attempt to continue it with compression too.
      */
     const hts_boolean cut_chunked = back_chunked_unterminated(&back[p]);
-    const hts_boolean short_body =
-        back[p].r.totalsize >= 0 && back[p].r.size != back[p].r.totalsize
-            ? HTS_TRUE
-            : HTS_FALSE;
+    /* http_xfread1() cut a longer body at totalsize, but the FTP worker
+       does not */
+    const hts_boolean long_body =
+        back[p].r.totalsize >= 0 && back[p].r.size > back[p].r.totalsize &&
+        !(hts_starts_with_ci(back[p].url_adr, "ftp://") &&
+          hts_connects_direct(opt, back[p].url_adr));
+    const hts_boolean bad_length = back[p].r.totalsize >= 0 &&
+                                   back[p].r.size != back[p].r.totalsize &&
+                                   !long_body;
 
     /* a -t probe, unlike a type probe, has no save name and stops at the
        headers on purpose */
     const hts_boolean link_probe =
         back[p].testmode && back[p].url_sav[0] == '\0';
 
-    if ((short_body || cut_chunked) && !link_probe &&
+    /* A cut body is still this reply's, so keep it rather than restore the
+       previous copy, which would then pass as this reply. */
+    const hts_boolean skip_cache = long_body && !link_probe &&
+                                   statuscode_is_http(back[p].r.statuscode) &&
+                                   !opt->tolerant;
+
+    if (skip_cache) {
+      hts_log_print(opt, LOG_WARNING,
+                    "incomplete transfer (expected " LLintP
+                    " bytes, got " LLintP
+                    "): extra bytes dropped, file not cached, will be retried"
+                    " on the next update (use -%%B to cache anyway): %s%s",
+                    back[p].r.totalsize, back[p].r.size,
+                    adr_nologin(opt, back[p].url_adr), back[p].url_fil);
+    }
+    if (long_body)
+      back[p].r.size = back[p].r.totalsize;
+
+    if ((bad_length || cut_chunked) && !link_probe &&
         statuscode_is_http(back[p].r.statuscode) && !opt->tolerant) {
       if (cut_chunked) {
         hts_log_print(
@@ -1462,7 +1488,9 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 
         /* Undo the content coding */
         if (back[p].r.compressed) {
-          if (back[p].r.size > 0) {
+          /* an empty spool is decoded too, or a stale file at the save name
+             would stand for this body */
+          if (back[p].r.size > 0 || back[p].r.is_write) {
             // stats
             back[p].compressed_size = back[p].r.size;
             // en mémoire -> passage sur disque
@@ -1820,7 +1848,9 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
         }
 
         /* Cache */
-        if (!IS_DELAYED_EXT(back[p].url_sav)) {
+        if (skip_cache) {
+          /* warned above */
+        } else if (!IS_DELAYED_EXT(back[p].url_sav)) {
           cache_mayadd(opt, cache, &back[p].r, back[p].url_adr, back[p].url_fil,
                        back[p].url_sav);
         } else {
@@ -2718,6 +2748,7 @@ static void back_new_id(struct_back *sback, int i) {
     ;
   sback->ids[i] = id;
   sback->cancelled[i] = HTS_FALSE;
+  sback->uncached[i] = HTS_FALSE;
   back_end_reset(sback, i);
 }
 
@@ -3457,6 +3488,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
         hash_pos_return = 0;
       }
 
+      sback->uncached[p] = hash_pos_return ? HTS_FALSE : HTS_TRUE;
       if (hash_pos_return) { // in cache, with data
         const int cache_is_prioritary =
             cache->type == 1 || hts_load_acquire_int(&opt->state.stop) != 0;
@@ -3578,8 +3610,11 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
          "url_sav" (skipped on a forced whole refetch, #581) */
       else if (!refetch_whole &&
                back_unserialize_ref(opt, adr, fil, &itemback) == 0) {
-        const LLint file_size = fsize_utf8(itemback->url_sav);
+        /* a ref naming another file says nothing of the one at save */
+        const hts_boolean same_file = strcmp(itemback->url_sav, save) == 0;
+        const LLint file_size = same_file ? fsize_utf8(itemback->url_sav) : -1;
 
+        sback->uncached[p] = !same_file;
         /* Found file on disk */
         if (file_size > 0) {
           char *const send_too = back[p].send_too;
@@ -4209,6 +4244,30 @@ static int back_abort_limit(httrackp *opt, struct_back *sback,
   return aborted;
 }
 
+/* Would the parser read the reply, or the file at its save name? A 416 body
+   says nothing of the file, so it passes with_reply unset. */
+static hts_boolean back_reply_parsed(httrackp *opt, const lien_back *b,
+                                     hts_boolean with_reply) {
+  char saved[HTS_MIMETYPE_SIZE];
+
+  if (with_reply && (is_hypertext_mime(opt, b->r.contenttype, b->url_fil) ||
+                     may_be_hypertext_mime(opt, b->r.contenttype, b->url_fil)))
+    return HTS_TRUE;
+  saved[0] = '\0';
+  if (!get_httptype_sized(opt, saved, sizeof(saved), b->url_sav, 1))
+    return HTS_FALSE;
+  return is_hypertext_mime(opt, saved, b->url_fil) ||
+         may_be_hypertext_mime(opt, saved, b->url_fil);
+}
+
+/* May the reply reuse the file at the save name? With no cache record that
+   file may be another URL's, so a parsed type never does. */
+static hts_boolean back_may_reuse_disk(httrackp *opt, const struct_back *sback,
+                                       int i, hts_boolean with_reply) {
+  return !sback->uncached[i] ||
+         !back_reply_parsed(opt, &sback->lnk[i], with_reply);
+}
+
 /* Keep the file already on disk: end the transfer and report it as a 304. */
 static void back_keep_existing(httrackp *opt, struct_back *sback, int i,
                                LLint size_on_disk, const char *why) {
@@ -4223,6 +4282,18 @@ static void back_keep_existing(httrackp *opt, struct_back *sback, int i,
   hts_log_print(
       opt, LOG_NOTICE, "Kept existing file %s (" LLintP " bytes), %s: %s%s",
       b->url_sav, size_on_disk, why, adr_nologin(opt, b->url_adr), b->url_fil);
+}
+
+/* End the transfer so the slot is fetched again whole, with no Range. */
+static void back_restart_whole(httrackp *opt, struct_back *sback, int i,
+                               const char *msg) {
+  lien_back *const b = &sback->lnk[i];
+
+  deletehttp(&b->r);
+  b->r.statuscode = STATUSCODE_NON_FATAL;
+  b->r.refetch_wholefile = HTS_TRUE; // retry whole, no Range (#581)
+  strcpybuff(b->r.msg, msg);
+  back_set_finished(opt, sback, i);
 }
 
 // attente (gestion des buffers des sockets)
@@ -5215,8 +5286,14 @@ static void back_wait_status_hacks(httrackp *opt, cache_back *cache,
     // ->
     // Content-Range: bytes */2830
     if (back[i].range_req_size == back[i].r.crange) {
-      back_keep_existing(opt, sback, i, back[i].range_req_size,
-                         "matching size and timestamp");
+      if (back_may_reuse_disk(opt, sback, i, HTS_FALSE)) {
+        back_keep_existing(opt, sback, i, back[i].range_req_size,
+                           "matching size and timestamp");
+      } else { // the file may be another URL's: refetch it whole
+        back_restart_whole(opt, sback, i,
+                           "Range not satisfiable, no cached copy: "
+                           "restarting");
+      }
     }
   }
   // transform 406 into 200 ; we'll catch embedded links inside the
@@ -5305,7 +5382,8 @@ static void back_wait_status_hacks(httrackp *opt, cache_back *cache,
             LLint size = fsize_utf8(back[i].url_sav);
 
             if (size >= 0) {
-              if (back[i].r.totalsize == size) { // same size!
+              if (back[i].r.totalsize == size && // same size!
+                  back_may_reuse_disk(opt, sback, i, HTS_TRUE)) {
                 back_keep_existing(opt, sback, i, size,
                                    "matching the announced size");
               }
@@ -5333,8 +5411,8 @@ static void back_wait_status_hacks(httrackp *opt, cache_back *cache,
                                        back[i].url_fil)) { // not HTML
                   if (back[i].r.statuscode == HTTP_OK) {   // "OK"
                     if (back[i].range_req_size > 0) { // but Range: requested
-                      if (back[i].range_req_size ==
-                          back[i].r.totalsize) { // And same size
+                      if (back[i].range_req_size == back[i].r.totalsize &&
+                          back_may_reuse_disk(opt, sback, i, HTS_TRUE)) {
                         back_keep_existing(opt, sback, i,
                                            back[i].range_req_size,
                                            "matching the announced size, "
@@ -5446,11 +5524,13 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
         is_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav) ||
         (may_be_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav) &&
          back_saved_looks_text(back[i].url_sav));
+    /* an uncached file may be another URL's */
+    const hts_boolean foreign = !back_may_reuse_disk(opt, sback, i, HTS_TRUE);
 
     if (sz >= 0 && range_ok) {
       char catbuff[CATBUFF_SIZE];
 
-      if (!rewritten) {
+      if (!rewritten && !foreign) {
         if (opt->getmode & HTS_GETMODE_NONHTML) {
           filenote(&opt->state.strc, back[i].url_sav,
                    NULL); // mark the file as known
@@ -5500,6 +5580,13 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
                                  hts_inmem_size_fits(back[i].r.totalsize))) {
         // the whole body, and it fits in memory: take it as a 200
         back[i].r.statuscode = HTTP_OK;
+      } else if (foreign) {
+        hts_log_print(opt, LOG_NOTICE,
+                      "Partial content for %s%s with no cached copy, "
+                      "restarting",
+                      adr_nologin(opt, back[i].url_adr), back[i].url_fil);
+        back_set_finished(opt, sback, i);
+        strcpybuff(back[i].r.msg, "Partial file not cached, restarting");
       } else {
         /* the hypertext on disk is our rewritten copy, not the server's */
         hts_log_print(opt, LOG_NOTICE,
@@ -5775,11 +5862,7 @@ static hts_boolean back_wait_headers(httrackp *opt, cache_back *cache,
         (void) !url_savename_refname_remove(opt, back[i].url_adr,
                                             back[i].url_fil);
         UNLINK(back[i].url_sav);
-        deletehttp(&back[i].r);
-        back[i].r.statuscode = STATUSCODE_NON_FATAL;
-        back[i].r.refetch_wholefile = HTS_TRUE; // retry whole, no Range (#581)
-        strcpybuff(back[i].r.msg, "Bogus 304 on resume, restarting");
-        back_set_finished(opt, sback, i);
+        back_restart_whole(opt, sback, i, "Bogus 304 on resume, restarting");
       }
 
       // HEAD request: done
@@ -6131,6 +6214,13 @@ static int back_checksize(httrackp *opt, lien_back *eback,
 /* Grace left to the smooth stop before in-flight transfers are aborted. */
 static int back_maxtime_grace(const int maxtime) {
   return hts_max_int(5, hts_min_int(30, maxtime / 10));
+}
+
+TStamp back_maxtime_deadline_ms(const int maxtime, const TStamp from_ms) {
+  if (maxtime <= 0)
+    return 0;
+  return hts_max_i64((TStamp) maxtime * 1000, from_ms) +
+         (TStamp) back_maxtime_grace(maxtime) * 1000;
 }
 
 /* Bytes the smooth stop may overrun before in-flight transfers are aborted. */

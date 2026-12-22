@@ -143,7 +143,10 @@ const char *catch_url_strerror(catch_url_status status) {
   case CATCH_URL_OK:
     return "the request was captured";
   case CATCH_URL_ERR_URL:
-    return "the browser asked for a relative URL, not an absolute one";
+    return "the browser asked for no absolute http:// or https:// URL";
+  case CATCH_URL_ERR_TUNNEL:
+    return "the browser opened an https tunnel, which hides the request; "
+           "only a form posting to an http:// address can be captured";
   case CATCH_URL_ERR_HEADER:
     return "one request header line was over " CATCH_URL_STR(
         CATCH_URL_LINE_MAX) " bytes";
@@ -248,8 +251,12 @@ catch_url_status catch_url_capture_timeout(T_SOC soc, hts_buf url,
             if ((method.p[i] >= 'a') && (method.p[i] <= 'z'))
               method.p[i] -= ('a' - 'A');
           }
-          // adresse du lien
-          if (ident_url_absolute(url.p, &af) >= 0) {
+          /* a CONNECT names "host:port", which the page chose */
+          if (strcmp(method.p, "CONNECT") == 0) {
+            status = CATCH_URL_ERR_TUNNEL;
+          } else if ((hts_starts_with_ci(url.p, "http://") ||
+                      hts_starts_with_ci(url.p, "https://")) &&
+                     ident_url_absolute(url.p, &af) >= 0) {
             // Traitement des en-têtes
             char BIGSTK loc[HTS_LOCATION_SIZE];
             htsblk blkretour;
@@ -299,6 +306,108 @@ catch_url_status catch_url_capture_timeout(T_SOC soc, hts_buf url,
     hts_closesocket(soc);
   }
   return status;
+}
+
+/* Append n bytes of s at *pos, keeping out NUL-terminated. */
+static hts_boolean shell_put(hts_buf out, size_t *pos, const char *s,
+                             size_t n) {
+  if (n >= out.size - *pos)
+    return HTS_FALSE;
+  memcpy(out.p + *pos, s, n);
+  *pos += n;
+  out.p[*pos] = '\0';
+  return HTS_TRUE;
+}
+
+/* Append s, escaped for the inside of the quotes catch_url_shell_arg uses. */
+static hts_boolean shell_put_quoted(hts_buf out, size_t *pos, const char *s,
+                                    catch_url_shell shell) {
+  for (; *s != '\0'; s++) {
+    const unsigned char c = (unsigned char) *s;
+    hts_boolean ok;
+
+    /* a backslash is an escape inside fish's single quotes */
+    if (c < 0x21 || c > 0x7e || c == '\\' ||
+        (shell == CATCH_URL_SHELL_WINDOWS &&
+         (c == '"' || c == '$' || c == '`' || c == '!'))) {
+      char esc[4];
+
+      snprintf(esc, sizeof(esc), "%%%02X", c);
+      ok = shell_put(out, pos, esc, 3);
+    } else if (c == '\'' && shell == CATCH_URL_SHELL_POSIX) {
+      ok = shell_put(out, pos, "'\\''", 4);
+    } else {
+      ok = shell_put(out, pos, s, 1);
+    }
+    if (!ok)
+      return HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
+
+/* Append the start URL for url and dest, escaped, between quote. */
+static hts_boolean shell_put_arg(hts_buf out, size_t *pos, const char *url,
+                                 const char *dest, catch_url_shell shell,
+                                 const char *quote) {
+  return shell_put(out, pos, quote, strlen(quote)) &&
+         shell_put_quoted(out, pos, url, shell) &&
+         shell_put_quoted(out, pos, POSTTOK "file:", shell) &&
+         shell_put_quoted(out, pos, dest, shell) &&
+         shell_put(out, pos, quote, strlen(quote));
+}
+
+/* cmd.exe expands %NAME% even between double quotes, and that can yield a
+   quote, so a URL holding a '%' gets no ready-made Windows command line. */
+static hts_boolean shell_can_quote(const char *url, catch_url_shell shell) {
+  return shell == CATCH_URL_SHELL_POSIX || strchr(url, '%') == NULL;
+}
+
+/* Contract in htscatchurl.h. */
+hts_boolean catch_url_shell_arg(hts_buf out, const char *url, const char *dest,
+                                catch_url_shell shell) {
+  size_t pos = 0;
+
+  if (out.size == 0)
+    return HTS_FALSE;
+  out.p[0] = '\0';
+  if (shell_can_quote(url, shell) &&
+      shell_put_arg(out, &pos, url, dest, shell,
+                    shell == CATCH_URL_SHELL_POSIX ? "'" : "\""))
+    return HTS_TRUE;
+  out.p[0] = '\0';
+  return HTS_FALSE;
+}
+
+#define CATCH_URL_NOTE                                                         \
+  "It holds a %, which cmd.exe would expand, so quote it by hand before "      \
+  "passing it to httrack.\n"
+
+/* Contract in htscatchurl.h. */
+hts_boolean catch_url_command(hts_buf out, const char *url, const char *dest,
+                              catch_url_shell shell) {
+  static const char url_is[] = "\nThe URL is: ";
+  static const char run[] = "\nYou can capture it through: httrack ";
+  const char *const quote = shell == CATCH_URL_SHELL_POSIX ? "'" : "\"";
+  size_t pos = 0;
+  hts_boolean ok;
+
+  if (out.size == 0)
+    return HTS_FALSE;
+  out.p[0] = '\0';
+  if (shell_can_quote(url, shell))
+    ok = shell_put(out, &pos, url_is, sizeof(url_is) - 1) &&
+         shell_put_arg(out, &pos, url, dest, shell, quote) &&
+         shell_put(out, &pos, run, sizeof(run) - 1) &&
+         shell_put_arg(out, &pos, url, dest, shell, quote) &&
+         shell_put(out, &pos, "\n", 1);
+  else
+    ok = shell_put(out, &pos, url_is, sizeof(url_is) - 1) &&
+         shell_put_arg(out, &pos, url, dest, shell, "") &&
+         shell_put(out, &pos, "\n", 1) &&
+         shell_put(out, &pos, CATCH_URL_NOTE, sizeof(CATCH_URL_NOTE) - 1);
+  if (!ok)
+    out.p[0] = '\0';
+  return ok;
 }
 
 static socline_status socinput(T_SOC soc, hts_buf s) {
