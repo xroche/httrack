@@ -33,6 +33,7 @@ Please visit our Website: http://www.httrack.com
 /* ------------------------------------------------------------ */
 
 #include <fcntl.h>
+#include <limits.h>
 
 /* File defs */
 #include "htscore.h"

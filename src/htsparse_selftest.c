@@ -35,6 +35,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsselftest_int.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 

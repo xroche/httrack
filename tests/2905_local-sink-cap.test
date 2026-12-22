@@ -27,7 +27,7 @@ printf '<html><body><a href="index.html">home</a></body></html>\n' >"$root/small
     for _ in $(seq 1000); do printf 'x, '; done
     printf '"></body></html>\n'
 } >"$root/big.html"
-big_size=$(wc -c <"$root/big.html")
+big_size=$(size_of "$root/big.html")
 min=4096
 
 local_server_start --root "$root"
@@ -54,7 +54,7 @@ count() {
 crawl plain 0
 # The cap is four times this page, over the floor: the parser asked
 # hts_parse_sink_limit() about this page's own size.
-size=$(wc -c <"$mirror/big.html")
+size=$(size_of "$mirror/big.html")
 test "$size" -gt "$min" || fail_dump "big.html cut at $size, not above $min" "$log"
 test "$size" -le "$((big_size * 4))" ||
     fail_dump "big.html is $size bytes, over 4 x $big_size" "$log"
@@ -67,9 +67,9 @@ grep -q '</html>' "$mirror/small.html" || fail "small.html was cut"
 
 # A postprocess reply over the cap is saved cut to the cap, not dropped.
 crawl reply 10000
-assert_eq "$min" "$(wc -c <"$mirror/small.html")" "small.html reply size"
+assert_eq "$min" "$(size_of "$mirror/small.html")" "small.html reply size"
 assert_eq "" "$(tr -d z <"$mirror/small.html")" "small.html reply bytes"
-assert_eq 10000 "$(wc -c <"$mirror/big.html")" "big.html reply size"
+assert_eq 10000 "$(size_of "$mirror/big.html")" "big.html reply size"
 assert_eq 1 "$(count 'callback returned 10000 bytes for .*small\.html, saved truncated')" \
     "reply warnings for small.html"
 assert_eq 0 "$(count 'callback returned 10000 bytes for .*big\.html')" \
