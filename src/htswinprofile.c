@@ -70,6 +70,8 @@ typedef struct {
   char *charset;
   hts_boolean *used;
   wp_words words;
+  wp_words dropped; /* refused scan-rule words, kept only when want_dropped */
+  hts_boolean want_dropped;
   hts_boolean failed;
 } wp_ctx;
 
@@ -284,13 +286,21 @@ static void wp_clean_in_place(String *s) {
   }
 }
 
-static void wp_word(wp_ctx *c, const char *w) {
+static void wp_push(wp_ctx *c, wp_words *a, const char *w) {
   char *copy = wp_dup(c, hts_span_of(w));
 
-  if (copy != NULL && !TypedArrayPush(c->words, copy)) {
+  if (copy != NULL && !TypedArrayPush(*a, copy)) {
     freet(copy);
     c->failed = HTS_TRUE;
   }
+}
+
+static void wp_word(wp_ctx *c, const char *w) { wp_push(c, &c->words, w); }
+
+/* Record W, a scan-rule word as typed, when the caller asked for them. */
+static void wp_drop(wp_ctx *c, const char *w) {
+  if (c->want_dropped && w[0] != '\0')
+    wp_push(c, &c->dropped, w);
 }
 
 /* Put W into OUT as the engine reads it, after cmdl_clean_word(). */
@@ -784,14 +794,21 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
 
       StringClear(option);
       /* (none) is a value, or else an empty word the engine skips */
-      if (value || StringLength(rule) == 0)
+      if (value || StringLength(rule) == 0) {
+        if (value)
+          wp_drop(c, scratch);
         continue;
+      }
       /* Unlike WinHTTrack, which passes an option typed here through. */
-      if (wp_is_option(StringBuff(rule)))
+      if (wp_is_option(StringBuff(rule))) {
         StringCopy(option, StringBuff(rule));
-      else if (wp_address_ok(StringBuff(rule)) &&
-               hts_check_option(StringBuff(rule)) == HTS_LIVE_OK)
+        wp_drop(c, scratch);
+      } else if (wp_address_ok(StringBuff(rule)) &&
+                 hts_check_option(StringBuff(rule)) == HTS_LIVE_OK) {
         wp_word(c, StringBuff(rule));
+      } else {
+        wp_drop(c, scratch);
+      }
     }
   }
   freet(scratch);
@@ -1143,20 +1160,47 @@ HTSEXT_API void hts_winprofile_argv_free(char **argv) {
   freet(argv);
 }
 
+/* Move the words of A into a NULL-terminated array, or free them and return
+   NULL when FAILED is set or memory runs out. A is left empty. */
+static char **wp_take(wp_words *a, hts_boolean failed) {
+  const size_t n = TypedArraySize(*a);
+  char **out = NULL;
+  size_t i;
+
+  if (!failed && n < (size_t) INT_MAX &&
+      (out = (char **) malloct((n + 1) * sizeof(char *))) != NULL) {
+    for (i = 0; i < n; i++)
+      out[i] = TypedArrayNth(*a, i);
+    out[n] = NULL;
+  } else {
+    for (i = 0; i < n; i++)
+      freet(TypedArrayNth(*a, i));
+  }
+  TypedArrayFree(*a);
+  return out;
+}
+
 char **hts_winprofile_argv_used(const char *text, size_t len, int *argc,
-                                hts_boolean *used) {
+                                hts_boolean *used, char ***dropped) {
   wp_ctx c;
   char **argv = NULL;
   size_t i, n;
 
+  if (dropped != NULL)
+    *dropped = NULL;
   if (text == NULL)
     return NULL;
   memset(&c, 0, sizeof(c));
   c.used = used;
+  c.want_dropped = dropped != NULL;
   wp_read_lines(&c, hts_span_at(text, len));
   wp_legacy(&c);
   wp_compact(&c);
   wp_args(&c);
+  if (dropped != NULL) {
+    *dropped = wp_take(&c.dropped, c.failed);
+    c.failed = *dropped == NULL;
+  }
   n = TypedArraySize(c.words);
   if (!c.failed && n < (size_t) INT_MAX &&
       (argv = (char **) malloct((n + 2) * sizeof(char *))) != NULL) {
@@ -1179,6 +1223,10 @@ char **hts_winprofile_argv_used(const char *text, size_t len, int *argc,
       freet(TypedArrayNth(c.words, i));
   }
   TypedArrayFree(c.words);
+  if (argv == NULL && dropped != NULL) {
+    hts_winprofile_argv_free(*dropped);
+    *dropped = NULL;
+  }
   for (i = 0; i < WINPROFILE_KEY_COUNT; i++)
     freet(c.raw[i]);
   freet(c.charset);
@@ -1186,5 +1234,10 @@ char **hts_winprofile_argv_used(const char *text, size_t len, int *argc,
 }
 
 HTSEXT_API char **hts_winprofile_argv(const char *text, size_t len, int *argc) {
-  return hts_winprofile_argv_used(text, len, argc, NULL);
+  return hts_winprofile_argv_used(text, len, argc, NULL, NULL);
+}
+
+HTSEXT_API char **hts_winprofile_argv_dropped(const char *text, size_t len,
+                                              int *argc, char ***dropped) {
+  return hts_winprofile_argv_used(text, len, argc, NULL, dropped);
 }
