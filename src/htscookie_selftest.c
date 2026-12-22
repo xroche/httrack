@@ -3126,6 +3126,12 @@ static int st_cookieflat(httrackp *opt, int argc, char **argv) {
        {FLAT_DOMAIN("example.com", SECURE, "a", "1"),
         FLAT_DOMAIN("example.com", SECURE, "b", "2=3"), NULL},
        "loaded 2 from the document.cookie string in"},
+      // blanks before the start URL, a space and the command line's %20
+      {"a=1",
+       " %20https://www.example.com/x",
+       COOKIE_LOAD_KEEP,
+       {FLAT_DOMAIN("example.com", SECURE, "a", "1"), NULL},
+       "for example.com and its subdomains"},
       // a pasted request header, CRLF, blank lines, empty pairs and blanks
       {"\r\n \t \n Cookie:  a=1;; ;  b=2  \r\n",
        "WWW.Example.CO.UK",

@@ -1165,6 +1165,8 @@ hts_boolean cookie_flat_pair(httrackp *opt, t_cookie *cookie, char *pair,
 const char *cookie_flat_bind(const char *url, hts_buf host, cookie_attr *attr) {
   const char *domain;
 
+  // read the scheme and host where the crawl does, past the leading blanks
+  url = hts_typed_url_start(url);
   if (!cookie_url_host(url, host))
     return NULL;
   // an address or a public suffix has no parent domain to share cookies with

@@ -885,6 +885,9 @@ void secret_vfprintf(httrackp *opt, FILE *fp,
 /* Skip the blanks and scheme of a URL a user typed, then its login. */
 const char *login_start(const char *adr);
 const char *login_end(const char *adr);
+/* Returns url, a start URL a user typed, past its leading blanks, where the
+   crawl starts to read it. A space on the command line arrives as "%20". */
+const char *hts_typed_url_start(const char *url);
 /* Returns url, a URL a user typed, past its login, which runs to the last '@'
    before the first '/', or login_start(url) when it has none. */
 const char *typed_login_end(const char *url);
