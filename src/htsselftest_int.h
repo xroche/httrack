@@ -131,6 +131,7 @@ extern const struct selftest_entry selftests_filters[];
 extern const struct selftest_entry selftests_header[];
 extern const struct selftest_entry selftests_io[];
 extern const struct selftest_entry selftests_mime[];
+extern const struct selftest_entry selftests_mhtml[];
 extern const struct selftest_entry selftests_name[];
 extern const struct selftest_entry selftests_net[];
 extern const struct selftest_entry selftests_opt[];

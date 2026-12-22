@@ -110,9 +110,16 @@ hts_boolean cookie_host(const char *adr, char *dst, size_t dst_size) {
   if (host[0] == '[') { // bracketed IPv6 literal, [::1]:8080
     const char *const end = strchr(host, ']');
 
+    // only an IPv6 literal and a port, or "[a.test].b" gets a.test cookies
+    const size_t addr_len = end != NULL ? strcspn(host + 1, "%]") : 0;
+
+    if (end == NULL || (end[1] != '\0' && end[1] != ':') ||
+        memchr(host, ':', (size_t) (end - host)) == NULL ||
+        strspn(host + 1, "0123456789abcdefABCDEF:.") != addr_len)
+      return HTS_FALSE;
     literal = HTS_TRUE;
     host++;
-    len = end != NULL ? (size_t) (end - host) : strlen(host);
+    len = (size_t) (end - host);
   } else {
     const char *port = strchr(host, ':');
 
@@ -150,7 +157,9 @@ static hts_boolean cookie_fits(t_cookie *cookie, const char *domain,
                                size_t need);
 static hts_boolean cookie_make_room(t_cookie *cookie, const char *domain,
                                     const char *cook_name, const char *path,
-                                    size_t need);
+                                    size_t need, t_cookie *keep,
+                                    size_t *evicted);
+static hts_boolean cookie_over_share(size_t count, size_t bytes);
 
 /* Write domain into host as cookie_host does, and say whether a jar can
    store the record's fields. */
@@ -183,11 +192,20 @@ hts_boolean cookie_fields_ok(const char *cook_name, const char *cook_value,
                              HTS_BUF(host));
 }
 
+/* The room a record takes in the jar's accounting. The lengths are bounded
+   by cookie_fields_check, so the sum cannot wrap. */
+static size_t cookie_need(const char *cook_name, const char *cook_value,
+                          const char *domain, const char *path) {
+  return strlen(cook_value) + strlen(cook_name) + strlen(domain) +
+         strlen(path) + COOKIE_HEADROOM;
+}
+
 /* See htsbauth.h. Records are kept longest path first. */
 static int cookie_set_impl(t_cookie *cookie, const char *cook_name,
                            const char *cook_value, const char *domain,
                            const char *path, const cookie_attr *attr,
-                           hts_boolean cap_host) {
+                           hts_boolean cap_host, t_cookie *keep,
+                           size_t *evicted) {
   static const cookie_attr session = {.host_only = HTS_FALSE,
                                       .secure = HTS_FALSE,
                                       .http_only = HTS_FALSE,
@@ -210,12 +228,11 @@ static int cookie_set_impl(t_cookie *cookie, const char *cook_name,
   // a public suffix such as "com" reaches only that host (RFC 6265 5.3 step 5)
   host_only = attr->host_only || cookie_domain_is_suffix(domain);
   /* The record this one replaces still holds its room, so count it free, but
-     remove it only once the new one is known to fit. The lengths are bounded
-     above, so the sum cannot wrap. */
-  need = strlen(cook_value) + strlen(cook_name) + strlen(domain) +
-         strlen(path) + COOKIE_HEADROOM;
+     remove it only once the new one is known to fit. */
+  need = cookie_need(cook_name, cook_value, domain, path);
   if (cap_host && !cookie_fits(cookie, domain, cook_name, path, need))
-    (void) cookie_make_room(cookie, domain, cook_name, path, need);
+    (void) cookie_make_room(cookie, domain, cook_name, path, need, keep,
+                            evicted);
   old = cookie_find_exact(cookie->data, cook_name, domain, path);
   used = strlen(cookie->data) -
          (old != NULL ? (size_t) (cookie_nextfield(old) - old) : 0);
@@ -254,7 +271,7 @@ static int cookie_set_impl(t_cookie *cookie, const char *cook_name,
 int cookie_set(t_cookie *cookie, const char *cook_name, const char *cook_value,
                const char *domain, const char *path, const cookie_attr *attr) {
   return cookie_set_impl(cookie, cook_name, cook_value, domain, path, attr,
-                         HTS_FALSE);
+                         HTS_FALSE, NULL, NULL);
 }
 
 /* See htsbauth.h. */
@@ -262,7 +279,7 @@ int cookie_set_capped(t_cookie *cookie, const char *cook_name,
                       const char *cook_value, const char *domain,
                       const char *path, const cookie_attr *attr) {
   return cookie_set_impl(cookie, cook_name, cook_value, domain, path, attr,
-                         HTS_TRUE);
+                         HTS_TRUE, NULL, NULL);
 }
 
 /* See htsbauth.h. */
@@ -291,6 +308,31 @@ static hts_span cookie_bare(hts_span d) {
 /* Do two jar domains name the same domain? */
 static hts_boolean cookie_same_domain(hts_span a, const char *b) {
   return hts_span_eq_ci(cookie_bare(a), cookie_bare(hts_span_of(b)));
+}
+
+/* Has keep a record with rec's name, domain and path? */
+static hts_boolean cookie_key_in(t_cookie *keep, const char *rec) {
+  const hts_span name = cookie_field(rec, 5);
+  const hts_span dom = cookie_bare(cookie_field(rec, 0));
+  const hts_span path = cookie_field(rec, 2);
+  char *k;
+
+  for (k = keep->data; *k != '\0'; k = cookie_nextfield(k)) {
+    if (hts_span_eq(cookie_field(k, 5), name) &&
+        hts_span_eq(cookie_field(k, 2), path) &&
+        hts_span_eq_ci(cookie_bare(cookie_field(k, 0)), dom))
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
+/* See htsbundle.h. */
+hts_boolean cookie_set_making_room(t_cookie *cookie, const char *cook_name,
+                                   const char *cook_value, const char *domain,
+                                   const char *path, const cookie_attr *attr,
+                                   t_cookie *keep, size_t *evicted) {
+  return cookie_set_impl(cookie, cook_name, cook_value, domain, path, attr,
+                         HTS_TRUE, keep, evicted) == 0;
 }
 
 /* A host may hold this many records, or this many bytes of them (a quarter of
@@ -326,6 +368,7 @@ typedef struct cookie_rec {
   size_t plen; // path length, the age rank
   size_t pos;  // place in the jar, the tie-break
   size_t host;
+  hts_boolean kept; // keep names it, so it stays
 } cookie_rec;
 
 /* One host: its tally, and its records in eviction order. */
@@ -370,10 +413,13 @@ static int cookie_rec_cmp(const void *x, const void *y) {
 /* Evict the oldest records of the largest host over its share until `need`
    bytes fit. The jar keeps no age, so the oldest is the shortest path's first
    record. The setter's host counts the new record, and the replaced record
-   stays. The jar is untouched unless the record then fits. */
+   stays, as do the records keep (if not NULL) has a key of. The jar is
+   untouched unless the record then fits. Adds the count evicted to *evicted
+   (if not NULL). */
 static hts_boolean cookie_make_room(t_cookie *cookie, const char *domain,
                                     const char *cook_name, const char *path,
-                                    size_t need) {
+                                    size_t need, t_cookie *keep,
+                                    size_t *evicted) {
   char *const data = cookie->data;
   const size_t max_len = cookie->max_len;
   const size_t rec_len = need - COOKIE_HEADROOM;
@@ -385,7 +431,7 @@ static hts_boolean cookie_make_room(t_cookie *cookie, const char *domain,
   size_t *table = NULL, *over = NULL;
   unsigned char *evict = NULL;
   char *pool = NULL, *pool_end;
-  size_t nover = 0;
+  size_t nover = 0, gone = 0;
   hts_boolean ok = HTS_FALSE;
   char *a, *dst;
 
@@ -430,6 +476,7 @@ static hts_boolean cookie_make_room(t_cookie *cookie, const char *domain,
     recs[i].plen = cookie_field(a, 2).len;
     recs[i].pos = i;
     recs[i].host = table[h] - 1;
+    recs[i].kept = keep != NULL && cookie_key_in(keep, a);
     hosts[recs[i].host].count++;
     hosts[recs[i].host].bytes += recs[i].len;
     if (recs[i].host == 0 && self_len == 0 &&
@@ -442,10 +489,15 @@ static hts_boolean cookie_make_room(t_cookie *cookie, const char *domain,
   /* The most that evicting can free, so a hopeless set stops before it starts.
    */
   for (i = 0; i < nh; i++) {
-    if (cookie_over_share(hosts[i].count, hosts[i].bytes)) {
+    if (cookie_over_share(hosts[i].count, hosts[i].bytes))
       over[nover++] = i;
-      freeable += hosts[i].bytes - (i == 0 ? rec_len + self_len : 0);
-    }
+  }
+  for (i = 0; i < n; i++) {
+    const cookie_host_tally *const h = &hosts[recs[i].host];
+
+    if (cookie_over_share(h->count, h->bytes) && !recs[i].kept &&
+        recs[i].pos != self_pos)
+      freeable += recs[i].len;
   }
   if (used > max_len - need + freeable)
     goto done;
@@ -467,10 +519,11 @@ static hts_boolean cookie_make_room(t_cookie *cookie, const char *domain,
     }
     if (best == NULL)
       goto done; // no host is over its share, so the jar stays full
-    if (best->cur < best->end && recs[best->cur].pos == self_pos)
+    while (best->cur < best->end &&
+           (recs[best->cur].pos == self_pos || recs[best->cur].kept))
       best->cur++;
     if (best->cur >= best->end) {
-      best->count = best->bytes = 0; // only the replaced record is left
+      best->count = best->bytes = 0; // only kept or replaced records are left
       continue;
     }
     evict[recs[best->cur].pos] = 1;
@@ -478,6 +531,7 @@ static hts_boolean cookie_make_room(t_cookie *cookie, const char *domain,
     best->count--;
     best->bytes -= recs[best->cur].len;
     best->cur++;
+    gone++;
   }
   /* Cut the victims out in place; the write point never passes the read. */
   dst = data;
@@ -493,6 +547,8 @@ static hts_boolean cookie_make_room(t_cookie *cookie, const char *domain,
     a = next;
   }
   *dst = '\0';
+  if (evicted != NULL)
+    *evicted += gone;
   ok = HTS_TRUE;
 done:
   freet(recs);
@@ -912,25 +968,65 @@ static hts_boolean cookie_known_comment(const char *line) {
   return HTS_FALSE;
 }
 
-/* Copy into file the path that name names once symbolic links are followed,
-   so the load and the save find the same .bak. Returns HTS_FALSE when name
-   is a dangling link or the path does not fit. */
-static hts_boolean cookie_resolve(hts_buf file, const char *name) {
+/* The longest chain of links cookie_resolve follows, as the kernel does. */
+#define COOKIE_MAX_LINKS 40
+
 #ifndef _WIN32
-  char *real = realpath(name, NULL);
-  struct stat st;
+/* See htscookie_selftest.h. */
+hts_boolean cookie_link_foreign(uid_t link_uid, uid_t dir_uid, mode_t dir_mode,
+                                uid_t euid) {
+  return link_uid != euid && link_uid != dir_uid &&
+         (dir_mode & (S_ISVTX | S_IWOTH)) == (S_ISVTX | S_IWOTH);
+}
+#endif
 
-  if (real != NULL) {
-    const hts_boolean fits = hts_buf_try_cpy(file, real);
+/* Copy into file the path that name names once the links at name itself are
+   followed, so the load and the save find the same .bak. As in the kernel's
+   rule, only those links are checked, and the folders are trusted as named.
+   Returns NULL, or the words saying why name is refused. */
+static const char *cookie_resolve(hts_buf file, const char *name) {
+  static const char too_long[] = "too long a name";
+#ifndef _WIN32
+  static const char dangling[] = "a symbolic link to a missing file";
+  static const char foreign[] =
+      "another user's symbolic link in a shared folder";
+  char BIGSTK target[CATBUFF_SIZE];
+  struct stat st, dir;
+  int links;
+#endif
 
-    freet(real);
-    return fits;
+  if (!hts_buf_try_cpy(file, name))
+    return too_long;
+#ifndef _WIN32
+  // links are read here, so the kernel's fs.protected_symlinks rule is too
+  for (links = 0; lstat(file.p, &st) == 0 && S_ISLNK(st.st_mode); links++) {
+    const ssize_t len = readlink(file.p, target, sizeof(target) - 1);
+    char *const slash = strrchr(file.p, '/');
+
+    if (len <= 0 || links == COOKIE_MAX_LINKS)
+      return dangling;
+    if ((size_t) len >= sizeof(target) - 1)
+      return too_long;
+    target[len] = '\0';
+    // a relative target starts in the folder holding the link
+    if (slash != NULL)
+      slash[1] = '\0';
+    else
+      file.p[0] = '\0';
+    if (stat(file.p[0] != '\0' ? file.p : ".", &dir) != 0)
+      return dangling;
+    if (cookie_link_foreign(st.st_uid, dir.st_uid, dir.st_mode, geteuid()))
+      return foreign;
+    if (target[0] == '/')
+      file.p[0] = '\0';
+    if (!hts_buf_try_cat(file, target))
+      return too_long;
   }
   // a save would replace the link by a plain file
-  if (lstat(name, &st) == 0 && S_ISLNK(st.st_mode))
-    return HTS_FALSE;
+  if (links != 0 && stat(file.p, &st) != 0)
+    return dangling;
 #endif
-  return hts_buf_printf(file, "%s", name);
+  return NULL;
 }
 
 /* Warn, naming shown, and return HTS_TRUE when file is missing beside bak or
@@ -1361,15 +1457,15 @@ static int cookie_load_file(httrackp *opt, t_cookie *cookie, const char *given,
                             const char *start_url, hts_cookies_verdict *why) {
   char file[CATBUFF_SIZE];
   char bak[CATBUFF_SIZE];
+  const char *refused;
   int quote = 0;
   FILE *fp;
 
   *why = HTS_COOKIES_REWRITTEN;
-  if (!cookie_resolve(HTS_BUF(file), given)) {
+  refused = cookie_resolve(HTS_BUF(file), given);
+  if (refused != NULL) {
     hts_log_print(opt, LOG_WARNING,
-                  "Cookies: %s is a symbolic link to a missing file, so it "
-                  "is left unchanged",
-                  given);
+                  "Cookies: %s is %s, so it is left unchanged", given, refused);
     *why = HTS_COOKIES_KEPT_DANGLING_LINK;
     return COOKIE_LOAD_KEEP;
   }
@@ -1598,12 +1694,13 @@ static int cookie_save_to(httrackp *opt, t_cookie *cookie, const char *name,
                           hts_boolean keep_bak) {
   char file[CATBUFF_SIZE];
   char bak[CATBUFF_SIZE];
+  const char *const refused =
+      cookie_resolve(HTS_BUF(file), fconv(bak, sizeof(bak), name));
 
-  if (!cookie_resolve(HTS_BUF(file), fconv(bak, sizeof(bak), name))) {
+  if (refused != NULL) {
     hts_log_print(opt, LOG_WARNING,
-                  "Cookies: cannot rewrite %s, because it is a symbolic link "
-                  "to a missing file",
-                  name);
+                  "Cookies: cannot rewrite %s, because it is %s", name,
+                  refused);
     return -1;
   }
   // an empty jar still empties an existing file, or a deleted cookie survives
