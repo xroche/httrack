@@ -56,6 +56,7 @@ links() { # links FILE -- the links of a saved page
 }
 
 run first "$url" -O "$tmpdir/m" "${common[@]}" --clean-urls
+assert_eq 0 "$(count_matching_lines 'in the last run' "$tmpdir/m/hts-log.txt")" "first warning"
 tree >"$tmpdir/tree1"
 
 # Nothing changed: every page answers 304, which leaves the tree as it was.
@@ -63,7 +64,8 @@ tree >"$tmpdir/tree1"
 mark
 run update1 --update -O "$tmpdir/m" -%v0 -q
 assert_eq 'REQ GET /missing 404
-REQ GET /moved 301' "$(answers)" "update1 requests"
+REQ GET /moved 301
+REQ GET /moved2/ 301' "$(answers)" "update1 requests"
 tree >"$tmpdir/tree2"
 diff "$tmpdir/tree1" "$tmpdir/tree2" >"$tmpdir/tree.diff" ||
     fail_dump "update1: the tree changed" "$tmpdir/tree.diff"
@@ -75,7 +77,8 @@ mark
 run update2 --update -O "$tmpdir/m" -%v0 -q
 assert_eq 'REQ GET /a 200
 REQ GET /missing 404
-REQ GET /moved 301' "$(answers)" "update2 requests"
+REQ GET /moved 301
+REQ GET /moved2/ 301' "$(answers)" "update2 requests"
 assert_match '^%PDF' "$(head -c 4 "$mirror/a.pdf")" "update2 a.pdf"
 assert_match '<h1>a slash</h1>' "$(cat "$mirror/a/index.html")" "update2 a/"
 test ! -e "$mirror/a/index-2.html" || fail "update2: a/index-2.html kept"
@@ -86,7 +89,8 @@ assert_eq 'href="about/" href="node/12/" href="wiki/Main_Page/" href="blog/" hre
 mark
 run off "$url" -O "$tmpdir/m" "${common[@]}"
 assert_eq 'REQ GET /missing 404
-REQ GET /moved 301' "$(answers)" "off requests"
+REQ GET /moved 301
+REQ GET /moved2/ 301' "$(answers)" "off requests"
 assert_eq 1 "$(count_matching_lines 'Warning: 	--clean-urls was on in the last run, so every page is renamed and the purge deletes the old names' "$tmpdir/m/hts-log.txt")" "off warning"
 assert_match '<h1>about</h1>' "$(cat "$mirror/about.html")" "off about.html"
 assert_match '<h1>about php</h1>' "$(cat "$mirror/about-2.html")" "off about-2.html"

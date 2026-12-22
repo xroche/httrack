@@ -84,7 +84,8 @@ PAGES = {
     "/blog/2024/05/hello/": ("hello", ["/blog/", "./"], ""),
     "/old/page.html": ("old page", [], ""),
     "/about.php": ("about php", [], ""),
-    "/forum": ("forum page 2", [], ""),
+    "/forum": ("forum page 2", ["/moved2/"], ""),
+    "/forum2.php": ("forum2 php", [], ""),
     "/a": ("a noslash", [], ""),
     "/a/": ("a slash", [], ""),
     "/pdf/a/": ("pdf folder", ["/pdf/a"], ""),
@@ -109,7 +110,8 @@ FILES = {
     "/t": ("application/octet-stream", b"plain data\n"),
 }
 
-REDIRECTS = {"/moved": "/about"}
+# a folder URL is not probed, so its redirect check names a new page that warns
+REDIRECTS = {"/moved": "/about", "/moved2/": "/forum2.php"}
 
 
 def route(path):

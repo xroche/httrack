@@ -64,10 +64,12 @@ layout='./Upper.HTM
 ./blog/index.html
 ./docs/index.html
 ./feed
+./forum2.html
 ./forum4658.html
 ./index.html
 ./logo.png
 ./missing.html
+./moved2/index.html
 ./node/12/index.html
 ./old/page.html
 ./pdf/a.pdf
@@ -100,11 +102,11 @@ assert_eq 'href="../../about/" ' "$(hrefs k0 node/12/index.html)" "k0 node"
 # One warning per page that cannot answer at its URL, and one for ':'
 for page in "about.php about.html" "forum?page=2 forum4658.html" \
     "a/ a/index-2.html" "~hts-tmp/ _hts-tmp/index.html" \
-    "w/index.php?title=X w/index3976.html"; do
+    "w/index.php?title=X w/index3976.html" "forum2.php forum2.html"; do
     url=${page% *} saved=${page#* }
     assert_eq 1 "$(log_lines k0 "127.0.0.1:$port/$url saved as $tmpdir/k0/$host/$saved, which does not answer at its URL")" "k0 warning for $url"
 done
-assert_eq 5 "$(log_lines k0 'which does not answer at its URL')" "k0 warnings"
+assert_eq 6 "$(log_lines k0 'which does not answer at its URL')" "k0 warnings"
 assert_eq 1 "$(log_lines k0 "$tmpdir/k0/$host/wiki/Talk:Foo/index.html holds a ':', so this mirror cannot be copied to Windows")" "k0 colon warning"
 assert_eq 0 "$(log_lines k0 'K4 or -%p')" "k0 K4 warning"
 

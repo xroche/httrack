@@ -57,9 +57,9 @@ both /about text/html $host/about-2.html $host/about/index-2.html first=/About
 # Characters: ':', '~' and a final '.' stay, except on Windows; httrack's own
 # temporary folder and the reserved names never do
 if target_is_windows; then
-    talk=Talk_Foo jdoe=_jdoe dc=D.C v1=v1
+    talk=Talk_Foo jdoe=_jdoe dc=D.C v1=v1 tmpx=_hts-tmpx
 else
-    talk=Talk:Foo jdoe=~jdoe dc=D.C. v1=v1.
+    talk=Talk:Foo jdoe=~jdoe dc=D.C. v1=v1. tmpx=~hts-tmpx
 fi
 both /wiki/Talk:Foo text/html $host/wiki/Talk_Foo.html \
     $host/wiki/$talk/index.html
@@ -70,6 +70,7 @@ both /wiki/D.C. text/html $host/wiki/D.C.html $host/wiki/$dc/index.html
 both /v1./x.png image/png $host/v1/x.png $host/$v1/x.png
 both /~hts-tmp/x.png image/png $host/_hts-tmp/x.png $host/_hts-tmp/x.png
 both /~HTS-TMP/ text/html $host/_HTS-TMP/index.html $host/_HTS-TMP/index.html
+both /~hts-tmpx/ text/html $host/_hts-tmpx/index.html $host/$tmpx/index.html
 both /.../x.png image/png $host/x.png $host/x.png
 both /aux text/html $host/aux_.html $host/aux_/index.html
 both '/a*b' text/html $host/a_b.html $host/a_b/index.html

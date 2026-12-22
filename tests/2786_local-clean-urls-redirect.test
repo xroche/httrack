@@ -125,6 +125,15 @@ test "$rc" -eq 0 || fail_dump "update: exited $rc" "$tmpdir/update.out"
 has_text on c13/r/index.html "Page has moved"
 no_dead on
 
+# -t probes the refused /c1/a, which reports the redirect and stops there
+crawl probe --clean-urls -t "-*/c1/a"
+no_file probe c1/a/index.html
+
+# c10: a same-file target that a -mime: filter refuses keeps the absolute URL
+crawl mime --clean-urls "-mime:application/pdf"
+has_text mime c10/a/index.html "URL=http://127.0.0.1:$port/c10/a"
+no_dead mime
+
 crawl off
 
 # Without the option, /a stays a.html beside a/index.html
