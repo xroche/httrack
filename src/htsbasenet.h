@@ -163,8 +163,8 @@ typedef enum BackStatusCode {
   STATUSCODE_IO_ERROR = -13,     /**< a write failed, but the mirror goes on */
   STATUSCODE_CHALLENGE = -14,    /**< the challenge hook paused the crawl, and
                                       the link is fetched again on resume */
-  STATUSCODE_ADDR_REFUSED = -15  /**< --control refused a local address, and
-                                      no retry */
+  STATUSCODE_ADDR_REFUSED = -15  /**< --control, or the WebHTTrack panel,
+                                      refused a local address, and no retry */
 } BackStatusCode;
 
 /** Is code one of the two write-error classes? r.size counts bytes read, so it

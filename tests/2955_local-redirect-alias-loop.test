@@ -1,0 +1,45 @@
+#!/bin/bash
+#
+# A redirect loop between two spellings of one URL is given up after seven
+# redirects. Seven such redirects in a row that do end are still followed.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_aliasloop.XXXXXX") || exit 1
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+local_server_start --log "${tmpdir}/server.log"
+
+# -%N0 keeps the type probe away, so the mirror loop sees every redirect. -#L
+# stops an engine that would follow them without end.
+local_crawl --log "${tmpdir}/out" --quiet --robots=0 -c1 --timeout=20 \
+    "-%N0" "-#L200" -O "${tmpdir}/mirror" "${BASEURL}/aliasloop/index.html"
+log="${tmpdir}/mirror/hts-log.txt"
+site="${tmpdir}/mirror/127.0.0.1_${SRV_PORT}/aliasloop"
+
+! grep -q "Too many links" "$log" ||
+    fail_dump "an alias loop filled the link table" "$log"
+
+test -f "${site}/chain.gif" || fail_dump "chain.gif was not saved" "$log"
+assert_eq 'GIF89a-ALIASLOOP-TARGET' "$(<"${site}/chain.gif")" "chain.gif"
+assert_eq 7 "$(count_matching_lines 'moved treated for .*chain\.gif' "$log")" \
+    "redirects followed for chain.gif"
+ok "seven same-file aliases in a row still lead to the target"
+
+# The three ways a redirect gets followed each have their loop: an image, a
+# name that differs in case only, and a page.
+for name in slash.gif case.gif page.html; do
+    assert_eq 7 "$(count_matching_lines_nocase "moved treated for .*${name}" "$log")" \
+        "redirects followed for ${name}"
+    assert_eq 1 "$(count_matching_lines_nocase \
+        "Too many redirects between same-file aliases.*${name}" "$log")" \
+        "${name} given up"
+    test ! -e "${site}/${name}" || fail "${name} was written: $(<"${site}/${name}")"
+done
+ok "a loop between same-file aliases is given up after seven redirects"

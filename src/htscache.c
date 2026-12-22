@@ -229,6 +229,9 @@ void cache_keep_previous(httrackp *opt, cache_back *cache, const char *url_adr,
       strcmp(previous_save, url_save) == 0) {
     hts_log_print(opt, LOG_DEBUG, "keeping the previous cache entry for %s%s",
                   adr_nologin(opt, url_adr), url_fil);
+    /* an error entry may have written nothing under its name */
+    if (HTTP_IS_OK(r.statuscode))
+      hts_owned_note(opt, url_save, HTS_OWNED_EARLIER);
     cache_add_ex(opt, cache, &r, url_adr, url_fil, url_save, opt->all_in_cache,
                  StringBuff(opt->path_html_utf8), HTS_TRUE);
   }
@@ -504,6 +507,28 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                                hts_buf return_save, int readonly,
                                hts_boolean include_kept);
 
+hts_boolean cache_may_move_previous(httrackp *opt, const char *from,
+                                    const char *to) {
+  char catbuff[CATBUFF_SIZE];
+
+  /* either may hold another link's bytes */
+  return !fexist_utf8(fconv(catbuff, sizeof(catbuff), to)) &&
+         (opt->hash == NULL ||
+          hash_read(opt->hash, from, NULL, HASH_STRUCT_FILENAME) < 0);
+}
+
+/* Move a kept copy when cache_may_move_previous allows it. Did it move? */
+static hts_boolean cache_move_previous(httrackp *opt, const char *from,
+                                       const char *to) {
+  char catbuff[CATBUFF_SIZE];
+  char catbuff2[CATBUFF_SIZE];
+
+  /* the new name may sit in a folder not made yet */
+  return cache_may_move_previous(opt, from, to) && structcheck_utf8(to) == 0 &&
+         RENAME(fconv(catbuff, sizeof(catbuff), from),
+                fconv(catbuff2, sizeof(catbuff2), to)) == 0;
+}
+
 /* Read a cache entry; a NULL save reads the headers only. */
 static htsblk cache_readex_(httrackp *opt, cache_back *cache, const char *adr,
                             const char *fil, const char *save, hts_buf location,
@@ -738,7 +763,8 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                 r.msg[0] = '\0';
 
                 // File exists on disk with declared cache name (this is expected!)
-                if (fexist_utf8(fconv(catbuff, sizeof(catbuff), previous_save))) {       // un fichier existe déja
+                if (fexist_utf8(
+                        fconv(catbuff, sizeof(catbuff), previous_save))) {
                   // Expected size ?
                   const LLint fsize = fsize_utf8(
                       fconv(catbuff, sizeof(catbuff), previous_save));
@@ -746,17 +772,13 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                     // Target name is the previous name, and the file looks good: nothing to do!
                     if (strcmp(previous_save, target_save) == 0) {
                       // So far so good
-                      ok = 1;   // plus rien à faire
+                      ok = 1; // nothing left to do
                     }
                     // Different filenames: rename now!
                     else {
-                      char catbuff2[CATBUFF_SIZE];
-
-                      if (RENAME
-                          (fconv(catbuff, sizeof(catbuff), previous_save),
-                           fconv(catbuff2, sizeof(catbuff2), target_save)) == 0) {
-                        // So far so good
-                        ok = 1; // plus rien à faire
+                      if (cache_move_previous(opt, previous_save,
+                                              target_save)) {
+                        ok = 1; // nothing left to do
 
                         hts_log_print(opt, LOG_DEBUG,
                                       "File '%s' has been renamed since last mirror to '%s' ; applying changes",
@@ -775,14 +797,15 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                 }
                 // File exists with the target name and not previous one ?
                 // Suppose a broken mirror, with a file being renamed: OK
-                else if (fexist_utf8(fconv(catbuff, sizeof(catbuff), target_save))) {
+                else if (fexist_utf8(
+                             fconv(catbuff, sizeof(catbuff), target_save))) {
                   // Expected size ?
                   const LLint fsize =
                       fsize_utf8(fconv(catbuff, sizeof(catbuff), target_save));
 
                   if (fsize == r.size) {
                     // So far so good
-                    ok = 1;     // plus rien à faire
+                    ok = 1; // nothing left to do
                   } else {
                     hts_log_print(opt, LOG_WARNING,
                                   "warning: renamed file size on disk (" LLintP
@@ -991,6 +1014,11 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
     r.statuscode = STATUSCODE_INVALID;
     strcpybuff(r.msg, "File Cache Entry Not Found");
   }
+  /* a failed read returns no body, whatever it had loaded */
+  if (r.statuscode == STATUSCODE_INVALID && r.adr != NULL) {
+    freet(r.adr);
+    r.size = 0;
+  }
   if (r.location == location_default) { /* don't export internal buffer */
     r.location = NULL;
   }
@@ -1099,6 +1127,10 @@ const char *cache_repair(httrackp *opt, const char *name,
   if (!slprintfbuff(repairname, sizeof(repairname), "%s%s",
                     StringBuff(opt->path_log), "hts-cache/repair.zip"))
     return "the repair path is too long";
+  /* both list the URLs of new.zip */
+  if (!hts_create_private(repairname) ||
+      !hts_create_private(hts_logpath(opt, "hts-cache/repair.tmp")))
+    return "could not create the repair files";
   if (unzRepair(name, repairname, hts_logpath(opt, "hts-cache/repair.tmp"),
                 entries, bytes) != Z_OK)
     return "could not repair the cache";
@@ -1298,15 +1330,11 @@ void cache_init(cache_back * cache, httrackp * opt) {
 
       {
         /* owner-only before an entry names a URL: zip's "wb" keeps the mode */
-        FILE *const zfp =
-            hts_fopen_private(hts_logpath(opt, "hts-cache/new.zip"), "wb");
-
-        if (zfp != NULL)
-          fclose(zfp);
-        cache->zipOutput = zfp != NULL
-                               ? (void *) hts_zipOpen_utf8(
-                                     hts_logpath(opt, "hts-cache/new.zip"), 0)
-                               : NULL;
+        cache->zipOutput =
+            hts_create_private(hts_logpath(opt, "hts-cache/new.zip"))
+                ? (void *) hts_zipOpen_utf8(
+                      hts_logpath(opt, "hts-cache/new.zip"), 0)
+                : NULL;
 
         if (cache->zipOutput == NULL) {
           cache->cacheLost = HTS_TRUE;
