@@ -775,7 +775,7 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                     // Target name is the previous name, and the file looks good: nothing to do!
                     if (strcmp(previous_save, target_save) == 0) {
                       // So far so good
-                      ok = 1;   // plus rien à faire
+                      ok = 1; // nothing left to do
                     }
                     // Different filenames: rename now!
                     else {
