@@ -5031,7 +5031,8 @@ class Handler(SimpleHTTPRequestHandler):
     # /typeflip/<mode>/: "topdf" and "tohtml" flip about and about.php after the
     # first crawl, "pdf" and "html" never do. In "keep", doc.pdf and file answer
     # 304 on the update, while gone.pdf, lost and page answer 404. In "redir", a
-    # becomes a redirect to old, which becomes a PDF.
+    # becomes a redirect to old, which becomes a PDF. In "swap" and "swapflip",
+    # p?QUERY is a PDF holding QUERY, but swapflip's p?a=2&b=1 starts as HTML.
 
     def route_typeflip(self):
         parts = urlsplit(self.path).path.split("/")
@@ -5039,15 +5040,25 @@ class Handler(SimpleHTTPRequestHandler):
         links = {
             "keep": ("doc.pdf", "file", "gone.pdf", "lost", "page"),
             "redir": ("a", "old"),
+            "swap": ("p?a=1&b=2", "p?a=2&b=1"),
+            "swapflip": ("p?a=2&b=1", "p?a=1&b=2"),
         }.get(mode, ("about", "about.php"))
         if name == "index.html":
             self.refetch_pass()  # counts the crawls of this mode
             self.send_html("".join('\t<a href="%s">x</a>\n' % n for n in links))
             return
+        crawl = Handler.REFETCH_SEEN.get("/typeflip/%s/index.html" % mode, 1)
+        query = urlsplit(self.path).query
+        if mode in ("swap", "swapflip") and name == "p":
+            if mode == "swapflip" and query == "a=2&b=1" and crawl <= 1:
+                self.send_html("\t<p>TYPEFLIP-%s</p>\n" % query)
+            else:
+                body = "%%PDF-1.4\nTYPEFLIP-%s\n" % query
+                self.big_send(body.encode(), "application/pdf")
+            return
         if name not in links:
             self.send_error(404)
             return
-        crawl = Handler.REFETCH_SEEN.get("/typeflip/%s/index.html" % mode, 1)
         if mode == "keep":
             if name in ("gone.pdf", "lost", "page") and crawl > 1:
                 self.send_error(404)

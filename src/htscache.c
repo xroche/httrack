@@ -735,12 +735,6 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
 
               // Data is supposed to be on disk
               if (!dataincache) {
-                /* hts_wait_delayed() renames it once the type is known */
-                const hts_boolean keep_previous =
-                    hts_placeholder_awaits_type(opt, target_save);
-                const char *on_disk =
-                    keep_previous ? previous_save : target_save;
-
                 r.msg[0] = '\0';
 
                 // File exists on disk with declared cache name (this is expected!)
@@ -750,18 +744,20 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                       fconv(catbuff, sizeof(catbuff), previous_save));
                   if (fsize == r.size) {
                     // Target name is the previous name, and the file looks good: nothing to do!
-                    if (keep_previous ||
-                        strcmp(previous_save, target_save) == 0) {
+                    if (strcmp(previous_save, target_save) == 0) {
                       // So far so good
-                      ok = 1;
+                      ok = 1;   // plus rien à faire
                     }
                     // Different filenames: rename now!
                     else {
                       char catbuff2[CATBUFF_SIZE];
 
-                      if (RENAME
-                          (fconv(catbuff, sizeof(catbuff), previous_save),
-                           fconv(catbuff2, sizeof(catbuff2), target_save)) == 0) {
+                      /* a -%D0 placeholder may name a folder not made yet */
+                      if ((!hts_placeholder_awaits_type(opt, target_save) ||
+                           structcheck_utf8(target_save) == 0) &&
+                          RENAME(fconv(catbuff, sizeof(catbuff), previous_save),
+                                 fconv(catbuff2, sizeof(catbuff2),
+                                       target_save)) == 0) {
                         // So far so good
                         ok = 1; // plus rien à faire
 
@@ -800,8 +796,8 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                 // File is present and sane ?
                 if (ok) {
                   // Register file not to wipe it later
-                  filenote(&opt->state.strc, on_disk, NULL);    // known
-                  file_notify(opt, adr, fil, on_disk, 0, 0, 1); // data in cache
+                  filenote(&opt->state.strc, target_save, NULL);        // noter comme connu
+                  file_notify(opt, adr, fil, target_save, 0, 0, 1);     // data in cache
                 }
                 // Nope
                 else {

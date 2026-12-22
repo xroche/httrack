@@ -2920,15 +2920,15 @@ static hts_boolean back_has_previous_copy(const lien_back *b) {
 static hts_boolean back_previous_copy(httrackp *opt, cache_back *cache,
                                       const lien_back *b, hts_buf where) {
   hts_buf_cpy(where, "");
-  if (back_has_previous_copy(b)) {
-    hts_buf_cpy(where, b->url_sav);
-  } else if (b->is_update && !b->testmode && b->range_req_size == 0 &&
-             hts_placeholder_awaits_type(opt, b->url_sav)) {
+  if (b->is_update && !b->testmode && b->range_req_size == 0 &&
+      hts_placeholder_awaits_type(opt, b->url_sav)) {
     const htsblk r = cache_read_including_broken(
         opt, cache, b->url_adr, b->url_fil, where, hts_buf_none());
 
     if (r.statuscode == -1 || !fexist_utf8(where.p))
       hts_buf_cpy(where, "");
+  } else if (back_has_previous_copy(b)) {
+    hts_buf_cpy(where, b->url_sav);
   }
   return where.p[0] != '\0';
 }
@@ -3061,20 +3061,29 @@ void back_delayed_move_previous(httrackp *opt, cache_back *cache,
   char catbuff[CATBUFF_SIZE];
   char catbuff2[CATBUFF_SIZE];
 
+  /* never over another file: two links swapping names would mix their bytes */
   if (!back->r.notmodified ||
       !hts_placeholder_awaits_type(opt, back->url_sav) ||
-      !back_previous_copy(opt, cache, back, HTS_BUF(prev)) ||
-      IS_DELAYED_EXT(prev) || strcmp(prev, newname) == 0)
+      strcmp(back->url_sav, newname) == 0 || !fexist_utf8(back->url_sav) ||
+      fexist_utf8(newname))
+    return;
+  /* a link saved this run under the previous name may have overwritten it */
+  prev[0] = '\0';
+  cache_read_including_broken(opt, cache, back->url_adr, back->url_fil,
+                              HTS_BUF(prev), hts_buf_none());
+  if (prev[0] == '\0' ||
+      (strcmp(prev, newname) != 0 &&
+       hash_read(opt->hash, prev, NULL, HASH_STRUCT_FILENAME) >= 0))
     return;
   if (structcheck_utf8(newname) != 0 ||
-      RENAME(fconv(catbuff, sizeof(catbuff), prev),
+      RENAME(fconv(catbuff, sizeof(catbuff), back->url_sav),
              fconv(catbuff2, sizeof(catbuff2), newname)) != 0) {
     hts_log_print(opt, LOG_WARNING | LOG_ERRNO, "Unable to rename %s to %s",
-                  prev, newname);
+                  back->url_sav, newname);
     return;
   }
-  hts_log_print(opt, LOG_DEBUG, "File '%s' renamed to '%s' on update", prev,
-                newname);
+  hts_log_print(opt, LOG_DEBUG, "File '%s' renamed to '%s' on update",
+                back->url_sav, newname);
   filenote(&opt->state.strc, newname, NULL);
   file_notify(opt, back->url_adr, back->url_fil, newname, 0, 0, 1);
 }

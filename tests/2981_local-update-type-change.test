@@ -138,3 +138,27 @@ files=$(find "$dir" -type f | LC_ALL=C sort | sed "s|^${dir}/||" | tr '\n' ' ')
 test "$files" = "x-doc.pdf x-file.pdf x-gone.pdf x-index.html x-lost.pdf x-page.html " ||
     fail "the -N update left other files: ${files}"
 ok "a -N update moves the kept files"
+
+# Two files whose names swap under a new -N never take each other's bytes,
+# whether both answer 304 or one is fetched again with a new type.
+for mode in swap swapflip; do
+    out="${tmpdir}/${mode}"
+    dir="${out}/127.0.0.1_${SRV_PORT}/typeflip/${mode}"
+    local_crawl --log "${tmpdir}/${mode}1" "${common[@]}" -O "$out" \
+        -N "%h%p/%n%[a].%t" "${BASEURL}/typeflip/${mode}/index.html"
+    local_crawl --log "${tmpdir}/${mode}2" "${common[@]}" -O "$out" --update \
+        -N "%h%p/%n%[b].%t" "${BASEURL}/typeflip/${mode}/index.html"
+    # p<b>.pdf is the name of p?a=<a>&b=<b>
+    while read -r a b; do
+        f="${dir}/p${b}.pdf"
+        test ! -e "$f" ||
+            test "$(cat "$f")" = "$(printf '%%PDF-1.4\nTYPEFLIP-a=%s&b=%s' "$a" "$b")" ||
+            fail "${mode}: p${b}.pdf holds another link's bytes: $(cat "$f")"
+        # a move never overwrites, so each 304 copy is still on disk
+        test "$mode" != swap || grep -rqF "TYPEFLIP-a=${a}&b=${b}" "$dir" ||
+            fail "swap: the update lost the bytes of p?a=${a}&b=${b}"
+    done <<<$'1 2\n2 1'
+done
+grep -qE '"GET /typeflip/swap/p\?a=1&b=2 HTTP/1\.[01]" 304' "${tmpdir}/server.log" ||
+    fail "the server never answered 304 for swap/p?a=1&b=2"
+ok "files whose names swap keep their own bytes"
