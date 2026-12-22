@@ -53,6 +53,10 @@ FILE *hts_fopen_private(const char *name, const char *mode);
    included. */
 FILE *hts_fopen_private_new(const char *name, const char *mode);
 
+/* Create name empty and owner-only, so that a later "wb" open by code that
+   cannot use hts_fopen_private() keeps that mode. HTS_FALSE on failure. */
+HTS_CHECK_RESULT hts_boolean hts_create_private(const char *name);
+
 #ifndef _WIN32
 #include <sys/types.h>
 

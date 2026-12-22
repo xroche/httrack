@@ -234,6 +234,10 @@ HTS_CHECK_RESULT hts_control_file_status hts_control_file_prepare(
 HTS_CHECK_RESULT hts_control_file_status hts_control_file_check(
     const httrackp *opt, hts_boolean start, hts_control_meta *made);
 
+/* Are a and b the same file, or will they be once created? Compares the
+   files, not the spellings. HTS_TRUE when either cannot be resolved. */
+HTS_CHECK_RESULT hts_boolean hts_same_file(const char *a, const char *b);
+
 /* Why status refuses a file, as the end of a sentence naming it. */
 const char *hts_control_file_why(hts_control_file_status status);
 
