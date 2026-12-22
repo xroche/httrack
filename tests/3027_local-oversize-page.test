@@ -1,0 +1,30 @@
+#!/bin/bash
+#
+# A page too large to hold in memory is saved unparsed, not dropped and
+# retried, and an error page that cannot go to disk is refused once.
+# HTTRACK_DEBUG_INMEM_MAX lowers the 2 GiB limit to 100000 bytes.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+HTTRACK_DEBUG_INMEM_MAX=100000 bash "$top_srcdir/tests/local-crawl.sh" \
+    --errors 1 \
+    --file-bytes 'oversize/sized.html' 300061 \
+    --file-bytes 'oversize/chunked.html' 300063 \
+    --file-bytes 'oversize/close.html' 300061 \
+    --file-min-bytes 'oversize/sized.css' 300000 \
+    --file-matches 'oversize/sized.html' '^<!-- OVERSIZE-SIZED -->' \
+    --file-matches 'oversize/chunked.html' '^<!-- OVERSIZE-CHUNKED -->' \
+    --file-matches 'oversize/close.html' '^<!-- OVERSIZE-CLOSE -->' \
+    --file-matches 'oversize/sized.css' 'OVERSIZE-SIZED-CSS' \
+    --log-found 'saved without parsing its links: .*/oversize/sized\.html' \
+    --log-found 'saved without parsing its links: .*/oversize/chunked\.html' \
+    --log-found 'saved without parsing its links: .*/oversize/close\.html' \
+    --log-found 'saved without parsing its links: .*/oversize/sized\.css' \
+    --log-found '"In-memory content too large".*/oversize/missing\.html' \
+    --log-not-found 'Incorrect length|Interrupted transfer|resource too large' \
+    --found 'oversize/small-found.html' \
+    --not-found 'oversize/hidden.html' \
+    --not-found 'oversize/hidden-css.css' \
+    httrack 'BASEURL/oversize/index.html'

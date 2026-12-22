@@ -298,6 +298,14 @@ def chunkcap_body(marker, size):
     return (head + b"abcdefgh" * (size // 8 + 1))[:size]
 
 
+OVERSIZE_LIMIT = 100000
+
+
+def oversize_body(marker):
+    head = b"<!-- " + marker + b' --><a href="hidden.html">hidden</a>\n'
+    return head + b"<p>" + b"oversize " * (OVERSIZE_LIMIT // 9 * 3) + b"</p>\n"
+
+
 def big_asset(name):
     ext = name.rsplit(".", 1)[-1]
     size = 200 + int(hashlib.sha256(name.encode()).hexdigest(), 16) % 3800
@@ -3378,6 +3386,52 @@ class Handler(SimpleHTTPRequestHandler):
             chunkcap_body(b"OVERHTML", CHUNKCAP_LIMIT + 1), CHUNKCAP_HTML
         )
 
+    # Pages past the in-memory limit that 3027 lowers to OVERSIZE_LIMIT: each
+    # links to a page that only a parse would find.
+    def route_oversize_index(self):
+        self.send_html(
+            '\t<a href="sized.html">sized</a>\n'
+            '\t<a href="sized.css">css</a>\n'
+            '\t<a href="chunked.html">chunked</a>\n'
+            '\t<a href="close.html">close</a>\n'
+            '\t<a href="small.html">small</a>\n'
+            '\t<a href="missing.html">missing</a>\n'
+        )
+
+    def route_oversize_page(self, path):
+        name = path.rsplit("/", 1)[-1].split(".")[0]
+        if path.endswith(".css"):
+            body = oversize_body(
+                b"/* OVERSIZE-SIZED-CSS */ @import url(hidden-css.css);"
+            )
+            self.send_raw(body, "text/css")
+        elif name == "sized":
+            self.send_raw(oversize_body(b"OVERSIZE-SIZED"), CHUNKCAP_HTML)
+        elif name == "chunked":
+            self.send_chunked_pieces(
+                oversize_body(b"OVERSIZE-CHUNKED"), CHUNKCAP_HTML, piece=8192
+            )
+        elif name == "close":
+            # no Content-Length: the close ends the body
+            self.send_response(200)
+            self.send_header("Content-Type", CHUNKCAP_HTML)
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(oversize_body(b"OVERSIZE-CLOSE"))
+            self.close_connection = True
+        elif name == "missing":
+            # an error page is never saved to disk, so the refusal stands
+            body = oversize_body(b"OVERSIZE-MISSING")
+            self.send_response(404)
+            self.send_header("Content-Type", CHUNKCAP_HTML)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        elif name == "small":
+            self.send_html('<p>OVERSIZE-SMALL</p><a href="small-found.html">x</a>')
+        else:
+            self.send_html("<p>OVERSIZE-%s</p>" % name.upper())
+
     # Aborts the chunked body with an RST, so the read fails rather than seeing a
     # clean EOF and the transfer is already in error before the framing check.
     def route_chunktrunc_reset(self):
@@ -6202,6 +6256,12 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith(("/keepalive/", "/kalist/")):
             self.route_keepalive(path)
+            return True
+        if path.startswith("/oversize/"):
+            if path == "/oversize/index.html":
+                self.route_oversize_index()
+            else:
+                self.route_oversize_page(path)
             return True
         if path.startswith("/telist/"):
             self.route_telist(path)

@@ -615,6 +615,8 @@ int hts_xfread_bytewise_count(void);
    downstream and its allocations add a trailing NUL, so every producer of
    r->size must refuse where http_xfread1() does. */
 HTS_CHECK_RESULT hts_boolean hts_inmem_size_fits(LLint size);
+/* Would the next in-memory read of up to bufl bytes into r still fit? */
+HTS_CHECK_RESULT hts_boolean hts_inmem_read_fits(const htsblk *r, int bufl);
 
 /* How did a resolve end? */
 typedef enum hts_dns_status {

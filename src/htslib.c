@@ -2125,8 +2125,16 @@ static void classify_write_error(htsblk *r) {
   strcpybuff(r->msg, "Write error on disk");
 }
 
+/* Lowered only by the HTTRACK_DEBUG_INMEM_MAX test hook. */
+static LLint hts_inmem_max = INT32_MAX;
+
 hts_boolean hts_inmem_size_fits(LLint size) {
-  return size >= 0 && size < INT32_MAX ? HTS_TRUE : HTS_FALSE;
+  return size >= 0 && size < hts_inmem_max ? HTS_TRUE : HTS_FALSE;
+}
+
+/* See htslib.h. */
+hts_boolean hts_inmem_read_fits(const htsblk *r, int bufl) {
+  return hts_inmem_size_fits(r->totalsize >= 0 ? r->totalsize : r->size + bufl);
 }
 
 /* A line-mode call reads at most this many bytes, CRs included. */
@@ -2306,9 +2314,7 @@ LLint http_xfread1(htsblk * r, int bufl) {
   if (bufl > 0) {
     if (!r->is_write) {         // stocker en mémoire
       // Reject a hostile Content-Length, or an endless stream.
-      const LLint inmem_want =
-          (r->totalsize >= 0) ? r->totalsize : (r->size + bufl);
-      if (!hts_inmem_size_fits(inmem_want)) {
+      if (!hts_inmem_read_fits(r, bufl)) {
         r->statuscode = STATUSCODE_INVALID;
         strcpybuff(r->msg, "In-memory content too large");
         return READ_ERROR;
@@ -5735,6 +5741,17 @@ HTSEXT_API int hts_init(void) {
   /* Test hook: read header lines byte by byte, as when peeking is unsafe */
   if (getenv("HTTRACK_DEBUG_NO_PEEK") != NULL)
     hts_peek_force_off(HTS_TRUE);
+  /* Test hook: lower the in-memory body limit so a small body can cross it */
+  {
+    const char *const max = getenv("HTTRACK_DEBUG_INMEM_MAX");
+
+    if (max != NULL && hts_isdigit((unsigned char) max[0])) {
+      const LLint v = (LLint) strtoll(max, NULL, 10);
+
+      if (v > 0 && v < hts_inmem_max)
+        hts_inmem_max = v;
+    }
+  }
   hts_psl_init();
 
   /* Ensure external modules are loaded */

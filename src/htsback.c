@@ -4739,122 +4739,153 @@ static void back_wait_ssl_handshake(back_wait_state *w, httrackp *opt,
 }
 #endif
 
+/* May slot i, a 200 body not yet on disk, go there? A locked slot keeps its
+   body in memory, a pinned one need not. */
+static hts_boolean back_may_write_to_disk(const lien_back *back) {
+  return back_status(back) &&
+         (back->locked == 0 || back->locked == BACK_PINNED) &&
+         back->r.is_write == 0 && !back->testmode &&
+         strnotempty(back->url_sav) &&
+         strcmp(back->url_fil, "/robots.txt") != 0 &&
+         back->r.statuscode == HTTP_OK;
+}
+
 #if HTS_DIRECTDISK
-/* Store a non-HTML body straight on disk, sparing memory. A locked slot
-   keeps its body in memory, a pinned one need not. */
-static void back_wait_direct_disk(httrackp *opt, struct_back *sback, int i) {
+/* Open the slot's body output on disk: url_sav, or a temporary file when the
+   body comes coded. HTS_FALSE gives the slot up. */
+static hts_boolean back_open_disk_output(httrackp *opt, struct_back *sback,
+                                         int i) {
   lien_back *const back = sback->lnk;
+  int fcheck = 0;
+  int last_errno = 0;
+  /* a .gz/.br/.zst saved under its own coding stays
+     packed on disk */
+  const hts_boolean packed = hts_codec_is_archive_ext(
+      hts_codec_parse(back[i].r.contentencoding), hts_fil_ext(back[i].url_sav));
 
-  if (back_status(&back[i]) &&
-      (back[i].locked == 0 || back[i].locked == BACK_PINNED)) {
-    if (back[i].r.is_write == 0) { // in memory
-      if (back[i].r.adr == NULL) { // nothing written yet
-        if (!back[i].testmode) {   // not test mode
-          if (strnotempty(back[i].url_sav)) {
-            if (strcmp(back[i].url_fil, "/robots.txt")) {
-              if (back[i].r.statuscode == HTTP_OK) { // 'OK'
-                if (!is_hypertext_mime(opt, back[i].r.contenttype,
-                                       back[i].url_fil)) { // not HTML
-                  if (opt->getmode & HTS_GETMODE_NONHTML) {
-                    int fcheck = 0;
-                    int last_errno = 0;
-                    /* a .gz/.br/.zst saved under its own coding stays
-                       packed on disk */
-                    const hts_boolean packed = hts_codec_is_archive_ext(
-                        hts_codec_parse(back[i].r.contentencoding),
-                        hts_fil_ext(back[i].url_sav));
+  /* HTS_TE_UNREADABLE failed at the header, so
+     any coding here is one to undo */
+  const hts_boolean te = back[i].r.transfer_coding != HTS_TE_NONE;
 
-                    /* HTS_TE_UNREADABLE failed at the header, so
-                       any coding here is one to undo */
-                    const hts_boolean te =
-                        back[i].r.transfer_coding != HTS_TE_NONE;
+  back[i].r.is_write = 1; // to disk
+  /* leave the .gz packed: back_finalize undoes only
+     the transfer layer */
+  if (packed && te)
+    back[i].r.contentencoding[0] = '\0';
+  if (back[i].r.compressed && (!packed || te)) {
+    if (create_back_tmpfile(opt, &back[i], "z") == 0) {
+      assertf(back[i].tmpfile != NULL);
+      /* note: tmpfile is utf-8 */
+      if ((back[i].r.out = FOPEN(back[i].tmpfile, "wb")) == NULL) {
+        last_errno = errno;
+      }
+    }
+  } else {
+    file_notify(opt, back[i].url_adr, back[i].url_fil, back[i].url_sav, 1, 1,
+                back[i].r.notmodified);
+    back[i].r.compressed = 0;
+    back_refetch_backup(opt, &back[i]);
+    if ((back[i].r.out = filecreate(&opt->state.strc, back[i].url_sav)) ==
+        NULL) {
+      last_errno = errno;
+    } else {
+      sback->end[i].wrote = HTS_TRUE;
+    }
+  }
+  if (back[i].r.out == NULL) {
+    errno = last_errno;
+    if ((fcheck = check_fatal_io_errno())) {
+      hts_io_fatal_abort(opt);
+    }
+  }
+  hts_log_print(opt, LOG_DEBUG, "File received from net to disk: %s%s",
+                adr_nologin(opt, back[i].url_adr), back[i].url_fil);
 
-                    back[i].r.is_write = 1; // to disk
-                    /* leave the .gz packed: back_finalize undoes only
-                       the transfer layer */
-                    if (packed && te)
-                      back[i].r.contentencoding[0] = '\0';
-                    if (back[i].r.compressed && (!packed || te)) {
-                      if (create_back_tmpfile(opt, &back[i], "z") == 0) {
-                        assertf(back[i].tmpfile != NULL);
-                        /* note: tmpfile is utf-8 */
-                        if ((back[i].r.out = FOPEN(back[i].tmpfile, "wb")) ==
-                            NULL) {
-                          last_errno = errno;
-                        }
-                      }
-                    } else {
-                      file_notify(opt, back[i].url_adr, back[i].url_fil,
-                                  back[i].url_sav, 1, 1, back[i].r.notmodified);
-                      back[i].r.compressed = 0;
-                      back_refetch_backup(opt, &back[i]);
-                      if ((back[i].r.out = filecreate(
-                               &opt->state.strc, back[i].url_sav)) == NULL) {
-                        last_errno = errno;
-                      } else {
-                        sback->end[i].wrote = HTS_TRUE;
-                      }
-                    }
-                    if (back[i].r.out == NULL) {
-                      errno = last_errno;
-                      if ((fcheck = check_fatal_io_errno())) {
-                        hts_io_fatal_abort(opt);
-                      }
-                    }
-                    hts_log_print(
-                        opt, LOG_DEBUG, "File received from net to disk: %s%s",
-                        adr_nologin(opt, back[i].url_adr), back[i].url_fil);
-
-                    if (back[i].r.out == NULL) {
-                      hts_log_print(opt, LOG_ERROR | LOG_ERRNO,
-                                    "Unable to save file %s", back[i].url_sav);
-                      if (fcheck) {
-                        hts_log_print(opt, LOG_ERROR,
-                                      "* * Fatal write error, giving up");
-                      }
-                      back[i].r.is_write = 0; // error, give up
-                      back_set_finished(opt, sback, i);
-                      if (back[i].r.soc != INVALID_SOCKET) {
-                        deletehttp(&back[i].r);
-                      }
-                    } else {
+  if (back[i].r.out == NULL) {
+    hts_log_print(opt, LOG_ERROR | LOG_ERRNO, "Unable to save file %s",
+                  back[i].url_sav);
+    if (fcheck) {
+      hts_log_print(opt, LOG_ERROR, "* * Fatal write error, giving up");
+    }
+    back[i].r.is_write = 0; // error, give up
+    back_set_finished(opt, sback, i);
+    if (back[i].r.soc != INVALID_SOCKET) {
+      deletehttp(&back[i].r);
+    }
+  } else {
 #ifndef _WIN32
-                      chmod(back[i].url_sav, HTS_ACCESS_FILE);
+    chmod(back[i].url_sav, HTS_ACCESS_FILE);
 #endif
-                      /* create a temporary reference file in case of broken
-                       * mirror */
-                      if (back[i].r.out != NULL && opt->cache != 0) {
-                        if (back_serialize_ref(opt, &back[i]) != 0) {
-                          hts_log_print(opt, LOG_WARNING,
-                                        "Could not create temporary "
-                                        "reference file for %s%s",
-                                        adr_nologin(opt, back[i].url_adr),
-                                        back[i].url_fil);
-                        }
-                      }
-                    }
-                  } else { // drop it
-                    hts_log_print(
-                        opt, LOG_DEBUG, "File cancelled (non HTML): %s%s",
-                        adr_nologin(opt, back[i].url_adr), back[i].url_fil);
-                    if (back[i].r.soc != INVALID_SOCKET) {
-                      deletehttp(&back[i].r);
-                    }
-                    back_slot_fail(opt, sback, i,
-                                   back[i].testmode ? STATUSCODE_TEST_OK
-                                                    : STATUSCODE_INVALID,
-                                   NULL);
-                  }
-                }
-              }
-            }
-          }
-        }
+    /* create a temporary reference file in case of broken
+     * mirror */
+    if (back[i].r.out != NULL && opt->cache != 0) {
+      if (back_serialize_ref(opt, &back[i]) != 0) {
+        hts_log_print(opt, LOG_WARNING,
+                      "Could not create temporary "
+                      "reference file for %s%s",
+                      adr_nologin(opt, back[i].url_adr), back[i].url_fil);
       }
     }
   }
+  return back[i].r.out != NULL ? HTS_TRUE : HTS_FALSE;
+}
+
+/* Store a non-HTML body straight on disk, sparing memory. */
+static void back_wait_direct_disk(httrackp *opt, struct_back *sback, int i) {
+  lien_back *const back = sback->lnk;
+
+  if (back_may_write_to_disk(&back[i]) && back[i].r.adr == NULL &&
+      !is_hypertext_mime(opt, back[i].r.contenttype, back[i].url_fil)) {
+    if (opt->getmode & HTS_GETMODE_NONHTML) {
+      /* a failure gives the slot up */
+      (void) !back_open_disk_output(opt, sback, i);
+    } else { // drop it
+      hts_log_print(opt, LOG_DEBUG, "File cancelled (non HTML): %s%s",
+                    adr_nologin(opt, back[i].url_adr), back[i].url_fil);
+      if (back[i].r.soc != INVALID_SOCKET) {
+        deletehttp(&back[i].r);
+      }
+      back_slot_fail(opt, sback, i,
+                     back[i].testmode ? STATUSCODE_TEST_OK : STATUSCODE_INVALID,
+                     NULL);
+    }
+  }
+}
+
+/* Move a page too large to hold in memory to disk, to be saved unparsed,
+   before the next read of up to bufl bytes would refuse it. */
+static void back_wait_spill_oversize(httrackp *opt, struct_back *sback, int i,
+                                     int bufl) {
+  lien_back *const back = sback->lnk;
+  char *adr = back[i].r.adr;
+  const LLint held = adr != NULL ? back[i].r.size : 0;
+
+  if (back_status(&back[i]) != STATUS_TRANSFER ||
+      !back_may_write_to_disk(&back[i]) ||
+      hts_inmem_read_fits(&back[i].r, bufl))
+    return;
+  if (!back_open_disk_output(opt, sback, i))
+    return;
+  hts_log_print(opt, LOG_WARNING,
+                "Page too large to hold in memory, saved without parsing "
+                "its links: %s%s",
+                adr_nologin(opt, back[i].url_adr), back[i].url_fil);
+  back[i].r.adr = NULL;
+  if (held > 0 && !hts_fwrite_exact(adr, (size_t) held, back[i].r.out)) {
+    back_report_write_failure(opt, &back[i]);
+    back_set_finished(opt, sback, i);
+    if (back[i].r.soc != INVALID_SOCKET)
+      deletehttp(&back[i].r);
+  }
+  freet(adr);
 }
 #endif
+
+/* Did the read refuse the body, as the in-memory size guard does? A retry
+   would only repeat it. */
+static hts_boolean back_read_refused(const htsblk *r) {
+  return r->statuscode == STATUSCODE_INVALID && strnotempty(r->msg);
+}
 
 /* The read ended: close the slot, then check the received length. */
 static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
@@ -4872,7 +4903,7 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
         /* A retry cannot write to a full disk. */
         hts_io_fatal_abort(opt);
       }
-    } else {
+    } else if (!back_read_refused(&back[i].r)) {
       if (back[i].r.size > 0)
         strcpybuff(back[i].r.msg, "Interrupted transfer");
       else
@@ -4920,7 +4951,8 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
 
   /* A body cut by a failed write keeps its write-failure class. */
   if (back[i].r.totalsize >= 0 &&
-      !statuscode_is_write_error(back[i].r.statuscode)) {
+      !statuscode_is_write_error(back[i].r.statuscode) &&
+      !back_read_refused(&back[i].r)) {
     if (back[i].r.totalsize != back[i].r.size) { // mismatch
       if (!opt->tolerant) {
         deleteaddr(&back[i].r);
@@ -5012,12 +5044,14 @@ static void back_wait_chunk_line(httrackp *opt, cache_back *cache,
           } else if (back[i].r.adr != NULL ||
                      !back[i].r.is_write) { // Not to disk
             /* Refuse here what the next read would refuse, to avoid
-               the realloc. */
+               the realloc, unless that read moves the page to disk. */
             if (!hts_inmem_size_fits(back[i].r.totalsize)) {
-              hts_log_print(opt, LOG_WARNING,
-                            "Chunked resource too large for %s%s",
-                            adr_nologin(opt, back[i].url_adr), back[i].url_fil);
-              chunk_size = -1;
+              if (!back_may_write_to_disk(&back[i])) {
+                hts_log_print(
+                    opt, LOG_WARNING, "Chunked resource too large for %s%s",
+                    adr_nologin(opt, back[i].url_adr), back[i].url_fil);
+                chunk_size = -1;
+              }
             } else {
               char *const grown = (char *) realloct(
                   back[i].r.adr, (size_t) back[i].r.totalsize + 1);
@@ -5928,6 +5962,7 @@ static void back_wait_receive(back_wait_state *w, httrackp *opt,
 
 #if HTS_DIRECTDISK
     back_wait_direct_disk(opt, sback, i);
+    back_wait_spill_oversize(opt, sback, i, (int) w->max_read_bytes);
 #endif
 
     // read from the socket or the file
