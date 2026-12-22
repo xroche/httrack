@@ -315,11 +315,11 @@ fi
 # This runs after the crawl assertions so its failure cannot hide them.
 printf '[engine self-test] ..\t'
 # The checks report on stderr, so keep it for a failure.
-st=$(httrack -O /dev/null "-#test=singlefile" "${tmpdir}/st/" 2>"${tmpdir}/st.err") || true
-case "$st" in
-*": OK") echo OK ;;
+st=$(httrack -O /dev/null "-#test=singlefile" "${tmpdir}/st/" 2>"${tmpdir}/st.err") && rc=0 || rc=$?
+case "$rc $st" in
+"0 "*": OK") echo OK ;;
 *)
-    echo "FAIL: $st"
+    echo "FAIL (exit $rc): $st"
     cat "${tmpdir}/st.err"
     exit 1
     ;;
