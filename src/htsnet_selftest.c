@@ -550,8 +550,10 @@ static int st_addrport(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
-/* Connected stream pair over loopback; Windows has no socketpair(). */
-static int st_socketpair(T_SOC sv[2]) {
+/* Connected stream pair over loopback; Windows has no socketpair(). A
+   non-zero bufsize pins both buffers, the receive one before connect() so the
+   window starts small. */
+static int st_socketpair_sized(T_SOC sv[2], int bufsize) {
   struct sockaddr_in sa;
   socklen_t len = sizeof(sa);
   T_SOC srv, cli, acc;
@@ -571,17 +573,29 @@ static int st_socketpair(T_SOC sv[2]) {
     deletesoc(srv);
     return -1;
   }
-  if (connect(cli, (struct sockaddr *) &sa, sizeof(sa)) != 0 ||
+  if ((bufsize != 0 &&
+       setsockopt(cli, SOL_SOCKET, SO_RCVBUF, (const void *) &bufsize,
+                  sizeof(bufsize)) != 0) ||
+      connect(cli, (struct sockaddr *) &sa, sizeof(sa)) != 0 ||
       (acc = (T_SOC) accept(srv, NULL, NULL)) == INVALID_SOCKET) {
     deletesoc(cli);
     deletesoc(srv);
     return -1;
   }
   deletesoc(srv);
+  if (bufsize != 0 &&
+      setsockopt(acc, SOL_SOCKET, SO_SNDBUF, (const void *) &bufsize,
+                 sizeof(bufsize)) != 0) {
+    deletesoc(acc);
+    deletesoc(cli);
+    return -1;
+  }
   sv[0] = acc;
   sv[1] = cli;
   return 0;
 }
+
+static int st_socketpair(T_SOC sv[2]) { return st_socketpair_sized(sv, 0); }
 
 static uint64_t st_fnv(uint64_t h, const void *p, size_t n) {
   size_t i;
@@ -1292,14 +1306,22 @@ static size_t st_fill_socket(T_SOC soc) {
   return total;
 }
 
-/* Pin both buffers so the stack cannot grow them while a write waits. */
-static void st_fix_buffers(T_SOC snd, T_SOC rcv) {
-  const int sz = 8192;
+/* Fill soc, then send_line() must fail. Windows still trickles bytes to a
+   peer that reads nothing, so a command that got through is counted and the
+   stall retried. */
+static hts_boolean st_send_stalls(T_SOC soc, lien_back *back, int timeout,
+                                  httrackp *opt, size_t *filled) {
+  int tries;
 
-  assertf(setsockopt(snd, SOL_SOCKET, SO_SNDBUF, (const void *) &sz,
-                     sizeof(sz)) == 0);
-  assertf(setsockopt(rcv, SOL_SOCKET, SO_RCVBUF, (const void *) &sz,
-                     sizeof(sz)) == 0);
+  for (tries = 0; tries < 5; tries++) {
+    *filled += st_fill_socket(soc);
+    if (opt != NULL)
+      hts_mirror_clock_start();
+    if (!send_line(back, soc, "NOOP", timeout, opt))
+      return HTS_TRUE;
+    *filled += 6; /* "NOOP\r\n" */
+  }
+  return HTS_FALSE;
 }
 
 /* send_line() to a peer that reads nothing must end on a stop or the timeout,
@@ -1311,20 +1333,16 @@ static int st_ftpsendstall(httrackp *opt, int argc, char **argv) {
   size_t filled;
 
   assertf(back != NULL);
-  assertf(st_socketpair(sv) == 0);
-  st_fix_buffers(sv[0], sv[1]);
-  filled = st_fill_socket(sv[0]);
+  assertf(st_socketpair_sized(sv, 8192) == 0);
+  filled = 0;
 
   /* a blocking send() would sleep here for as long as the peer wants */
   hts_store_release_int(&back->stop_ftp, FTP_STOP_USER);
-  assertf(!send_line(back, sv[0], "NOOP", INT_MAX, NULL));
-  filled += st_fill_socket(sv[0]);
-  assertf(!send_line(NULL, sv[0], "NOOP", 1, NULL));
+  assertf(st_send_stalls(sv[0], back, INT_MAX, NULL, &filled));
+  assertf(st_send_stalls(sv[0], NULL, 1, NULL, &filled));
   /* --max-time cuts a write the server never reads, whatever --timeout is */
-  filled += st_fill_socket(sv[0]);
   opt->maxtime = 1;
-  hts_mirror_clock_start();
-  assertf(!send_line(NULL, sv[0], "NOOP", INT_MAX, opt));
+  assertf(st_send_stalls(sv[0], NULL, INT_MAX, opt, &filled));
   opt->maxtime = 0;
 #ifndef _WIN32
   /* replies are read blocking */
