@@ -1107,7 +1107,7 @@ Go
 Done
 Гатова
 Clear login
-Скінуць уваход
+Выйсці з акаўнта
 The browser did not open: %s.
 Браўзэр не адчыніўся: %s.
 The browser came back with no cookies. The address and the browser identity are saved with the project when the wizard finishes.
