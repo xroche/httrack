@@ -1392,7 +1392,7 @@ static void back_log_spill(httrackp *opt, const lien_back *back) {
 
 hts_boolean back_set_decoded_size(htsblk *r, LLint size) {
   if (!r->is_write && !hts_inmem_size_fits(size)) {
-    r->statuscode = STATUSCODE_INVALID;
+    r->statuscode = STATUSCODE_TOO_BIG;
     strcpybuff(r->msg, "Decompressed content too large");
     deleteaddr(r);
     return HTS_FALSE;

@@ -58,7 +58,7 @@ for expect in 'fits(0)=1' 'fits(1000)=1' 'fits(2147483646)=1' \
 done
 
 # A body decoded to INT_MAX must be refused. Only the in-memory path is bound.
-has 'decode_mem_max: ok=0 body=dropped size=64 code=-1 msg=Decompressed content too large'
+has 'decode_mem_max: ok=0 body=dropped size=64 code=-7 msg=Decompressed content too large'
 has 'decode_mem_ok: ok=1 body=kept size=2147483646 code=0 msg='
 has 'decode_disk_max: ok=1 body=kept size=2147483647 code=0 msg='
 

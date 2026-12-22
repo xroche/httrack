@@ -99,7 +99,7 @@ for mode in -p0 -p2; do
     env "$inmem" bash "$top_srcdir/tests/local-crawl.sh" \
         --log-found '"In-memory content too large".*/oversize/sized\.html' \
         --log-found '"In-memory content too large".*/oversize/close\.html' \
-        --log-found '"Decompressed content too large".*/oversize/gzip\.html' \
+        --log-found '"Decompressed content too large" \(-7\).*/oversize/gzip\.html' \
         --log-found 'Chunked resource too large for .*/oversize/chunked\.html' \
         --log-not-found 'saved without parsing' \
         "${absent[@]}" \
