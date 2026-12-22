@@ -87,9 +87,10 @@ extern httrackp *global_opt;
 
 /* What the UI just told us about itself, reported to the ping handler. */
 typedef enum {
-  SMALLSERVER_CLIENT_REQUEST, /* any request; claims no window */
+  SMALLSERVER_CLIENT_REQUEST, /* a client was accepted; claims no window */
   SMALLSERVER_CLIENT_PING,    /* one window's heartbeat */
-  SMALLSERVER_CLIENT_LEAVING  /* that window is closing */
+  SMALLSERVER_CLIENT_LEAVING, /* that window is closing */
+  SMALLSERVER_CLIENT_IDLE     /* the server waits for its next client */
 } smallserver_client_event;
 
 /* Longest window id a page may claim; a longer one is ignored. */

@@ -330,6 +330,11 @@ void back_transfers_cancel(httrackp *opt, struct_back *sback);
    Crawl thread only. */
 void back_apply_cancels(httrackp *opt, struct_back *sback);
 
+/* When does -E maxtime stop work that starts at from_ms on the mirror clock?
+   That is the later of from_ms and maxtime, plus the grace the crawl gives
+   open transfers, in ms. 0 without -E. */
+HTS_CHECK_RESULT TStamp back_maxtime_deadline_ms(int maxtime, TStamp from_ms);
+
 #endif
 
 /* True if a connecting slot should give up on the current address and try the
