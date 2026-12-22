@@ -29,7 +29,7 @@ port=$(discover_server_port "$tmpdir/srv.out" "$serverpid") || exit 1
 crawl() { # crawl NAME [extra httrack args...]
     local name=$1 rc=0
     shift
-    run_with_timeout 120 httrack "http://127.0.0.1:$port/" -O "$tmpdir/$name" \
+    run_with_timeout 120 httrack "http://127.0.0.1:$port${start:-/}" -O "$tmpdir/$name" \
         -%v0 -q -s0 -r9 -f2 -z "-*/c6/a/*" "-*/c7/a" "$@" \
         >"$tmpdir/$name.out" 2>&1 || rc=$?
     test "$rc" -eq 0 || fail_dump "$name: crawl exited $rc" "$tmpdir/$name.out"
@@ -57,7 +57,7 @@ has_text() { # has_text NAME FILE TEXT
         fail_dump "$1: $2 lacks $3" "$(mirror "$1" "$2")"
 }
 
-no_dead() { # no_dead NAME -- every relative link of a saved page names a file
+no_dead() { # no_dead NAME -- links name a file, and no page refreshes to itself
     # c9b links across a letter-case folder split, which is #2819
     "$python" "$serve" dead "$(nativepath "$tmpdir/$1/127.0.0.1_$port")" \
         >"$tmpdir/$1.links"
@@ -86,9 +86,9 @@ has_text on c3/a/index-2.html "<h1>c3 slash</h1>"
 # c4: a PDF at /a beside an index at /a/
 has_file on c4/a.pdf
 has_text on c4/a/index.html "<h1>c4 slash</h1>"
-# c5, c5b, c12: a loop leaves a "moved" page where the links point
+# c5, c5b, c12: a loop leaves a "moved" page to the live URL where links point
 for c in c5/a c5b/a c12/r; do
-    has_text on "$c/index.html" "Page has moved"
+    has_text on "$c/index.html" "URL=http://127.0.0.1:$port/$c"
 done
 no_dead on
 for c in c5/a c5b/a; do
@@ -123,8 +123,26 @@ rc=0
 run_with_timeout 120 httrack --update -O "$tmpdir/on" -%v0 -q \
     >"$tmpdir/update.out" 2>&1 || rc=$?
 test "$rc" -eq 0 || fail_dump "update: exited $rc" "$tmpdir/update.out"
-has_text on c13/r/index.html "Page has moved"
+# the old copy is lost, as a same-file loop loses it without the option
+has_text on c13/r/index.html "URL=http://127.0.0.1:$port/c13/r"
 no_dead on
+
+# c15: an endless chain of same-file hops into new folders obeys -r as without
+# the option
+chain_requests() { # chain_requests NAME [extra httrack args...]
+    local before after
+    before=$(command grep -c ' /c15/' "$tmpdir/srv.err" || true)
+    start=/c15/ crawl "$@" -r3
+    after=$(command grep -c ' /c15/' "$tmpdir/srv.err" || true)
+    echo "$((after - before))"
+}
+n_on=$(chain_requests chain --clean-urls)
+n_off=$(chain_requests chainoff)
+if [ "$n_on" -ne 4 ] || [ "$n_off" -ne 4 ]; then
+    fail_dump "chain: $n_on requests, $n_off without the option" "$tmpdir/chain/hts-log.txt"
+fi
+has_file chain c15/j0/index.html
+no_dead chain
 
 # -t probes the refused /c1/a, which reports the redirect and stops there
 crawl probe --clean-urls -t "-*/c1/a"

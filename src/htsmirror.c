@@ -181,16 +181,19 @@ char *hts_moved_page_to(const char *url) {
    no taken name ends such a chain. */
 #define HTS_ALIAS_HOPS_MAX 7
 
-/* Copy the fields of link ptr onto the link just recorded for its redirect. */
+/* Copy the fields of link ptr onto the link just recorded for its redirect,
+   one level deeper when it is a link of ptr's moved page. */
 static void inherit_moved_link(httrackp *opt, int ptr, int numero_passe,
-                               int set_prio_to, hts_boolean same_savefile) {
+                               int set_prio_to, hts_boolean same_savefile,
+                               hts_boolean deeper) {
+  const int depth = heap_at(opt, ptr)->depth - (deeper ? 1 : 0);
+
   heap_top(opt)->link_import = 0; // normal mode
   if (!set_prio_to)
-    heap_top(opt)->depth = heap_at(opt, ptr)->depth;
+    heap_top(opt)->depth = depth;
   else
     heap_top(opt)->depth = hts_max_int(
-        0, hts_min_int(set_prio_to - 1,
-                       heap_at(opt, ptr)->depth)); // zero priority (catch page)
+        0, hts_min_int(set_prio_to - 1, depth)); // zero priority (catch page)
   heap_top(opt)->pass2 = hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
   heap_top(opt)->retry = heap_at(opt, ptr)->retry;
   heap_top(opt)->alias_hops =
@@ -203,6 +206,22 @@ static void inherit_moved_link(httrackp *opt, int ptr, int numero_passe,
   hts_fetch_through(opt, &heap_top(opt)->fetch, heap_at(opt, ptr)->adr);
   heap_top(opt)->premier = heap_at(opt, ptr)->premier;
   heap_top(opt)->precedent = heap_at(opt, ptr)->precedent;
+}
+
+/* Write the absolute URL of link ptr into out, as the parser writes a refused
+   link, and return out. */
+static const char *moved_live_url(httrackp *opt, int ptr, hts_buf out) {
+  const char *const adr = heap_adr(opt, ptr);
+  const char *const fil = heap_fil(opt, ptr);
+  const char *const host = opt->passprivacy ? jump_identification_const(adr)
+                                            : adr_jump_protocol(adr);
+  const char *const aut = strstr(adr, "//");
+  const int scheme_len =
+      link_has_authority(adr) && aut != NULL ? (int) (aut - adr) + 2 : 0;
+
+  hts_buf_printf_clip(out, "%s%.*s%s%s%s", scheme_len == 0 ? "http://" : "",
+                      scheme_len, adr, host, fil[0] == '/' ? "" : "/", fil);
+  return out.p;
 }
 
 /* Name the target of the current link's same-file --clean-urls redirect as a
@@ -264,9 +283,10 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
         char BIGSTK mov_url[HTS_URLMAXSIZE * 3 + sizeof("cid:")];
         lien_adrfilsave savedmoved;
         lien_adrfil *const moved = &savedmoved.af;
-        int get_it =
-            0; // ne pas prendre le fichier à la même adresse par défaut
+        int get_it = 0; // by default, do not fetch the file at the new URL
         int reponse = 0;
+        // the moved page points at the live URL rather than at itself
+        hts_boolean moved_to_live = HTS_FALSE;
 
         mov_url[0] = '\0';
         moved->adr[0] = '\0';
@@ -331,14 +351,14 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                   } else {
                     // anything else gets a "moved" page at the source's name
                     get_it = 0;
-                    // recorded now, so that page's link finds the target
+                    // recorded now, so the moved page's link finds the target
                     if (named &&
                         hash_read(hash, target.save, NULL,
                                   HASH_STRUCT_FILENAME) < 0 &&
                         hts_record_link(opt, target.af.adr, target.af.fil,
                                         target.save, "", "", NULL))
                       inherit_moved_link(opt, ptr, numero_passe, set_prio_to,
-                                         same_savefile);
+                                         same_savefile, HTS_TRUE);
                   }
                 }
               }
@@ -350,7 +370,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                               heap_fil(opt, ptr), adr_nologin(opt, moved->adr),
                               moved->fil);
               }
-            } /* sinon traité normalement */
+            } /* else handled as usual */
           }
 
           /* a probe reports the redirect and stops there */
@@ -363,6 +383,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             // --clean-urls links already name this file, so leave a moved page
             if (opt->clean_urls) {
               get_it = 0;
+              moved_to_live = HTS_TRUE;
             } else {
               *stre->error_ = 1;
               get_it = -1; // do nothing
@@ -376,8 +397,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           }
 
           if (get_it == 1) {
-            // court-circuiter le reste du traitement
-            // et reculer pour mieux sauter
+            // skip the rest of the processing, and queue the new URL
             hts_log_print(opt, LOG_WARNING,
                           "Warning moved treated for %s%s (real one is %s%s)",
                           adr_nologin(opt, heap_adr(opt, ptr)),
@@ -398,11 +418,11 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                 // so record anyway.
                 if (same_savefile ||
                     hash_read(hash, savedmoved.save, NULL,
-                              HASH_STRUCT_FILENAME) < 0) { // n'existe pas déja
-                  // enregistrer lien avec SAV IDENTIQUE
+                              HASH_STRUCT_FILENAME) < 0) { // not taken yet
+                  // record the link under the same save name
                   if (record_again(opt, ptr, moved->adr, moved->fil, NULL)) {
                     inherit_moved_link(opt, ptr, numero_passe, set_prio_to,
-                                       same_savefile);
+                                       same_savefile, HTS_FALSE);
                   } else { // link table full (-#L) or out of memory
                     return 0;
                   }
@@ -428,7 +448,11 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                         heap_fil(opt, ptr), url_nologin(opt, mov_url));
           char *rn;
           // The scanner rewrites this URL afterwards, to mirror it.
-          if (!opt->mimehtml) {
+          if (moved_to_live) {
+            // saved unscanned, so the scanner cannot turn it into "./"
+            *stre->store_errpage_ = 1;
+            rn = hts_moved_page_to(moved_live_url(opt, ptr, HTS_BUF(mov_url)));
+          } else if (!opt->mimehtml) {
             rn = hts_moved_page_to(mov_url);
           } else {
             char BIGSTK cid[HTS_URLMAXSIZE * 3];

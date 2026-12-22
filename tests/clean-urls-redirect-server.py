@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Trailing-slash redirects for 2786_local-clean-urls-redirect (#2784).
 
-Each /cN/ folder is one case. Prints "PORT <n>" once listening, then
-"REQ <method> <path>" per request on stderr. Once the file named by the
+Each /cN/ folder is one case. /c15/ links an endless chain
+/jN/ -> /jN/index.php -> /j(N+1)/, which the index does not link.
+Prints "PORT <n>" once listening, then "REQ <method> <path>" per
+request on stderr. Once the file named by the
 optional argument exists, /c13/r turns into a loop.
 """
 
 import os
+import re
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -82,6 +85,7 @@ ROUTES = {
     "/c12/r/": (301, "/c12/r/index.php", None),
     "/c12/r/index.php": (301, "/c12/r", None),
     "/c13/r": (200, "text/html", page("c13 page")),
+    "/c15/": (200, "text/html", page("c15 start", ["j0/"])),
 }
 
 SWITCHED = {
@@ -90,6 +94,17 @@ SWITCHED = {
 }
 
 SWITCH = sys.argv[1] if len(sys.argv) > 1 else None
+
+
+def chain(path):
+    """Route a hop of the endless /c15/ chain, or None."""
+    m = re.match(r"^/c15/j([0-9]+)/(index\.php)?$", path)
+    if m is None:
+        return None
+    n = int(m.group(1))
+    if m.group(2) is None:
+        return (301, "/c15/j%d/index.php" % n, None)
+    return (301, "/c15/j%d/" % (n + 1), None)
 
 
 class H(BaseHTTPRequestHandler):
@@ -107,7 +122,8 @@ class H(BaseHTTPRequestHandler):
         routes = ROUTES
         if SWITCH is not None and os.path.exists(SWITCH):
             routes = dict(ROUTES, **SWITCHED)
-        if path not in routes:
+        route = routes.get(path) or chain(path)
+        if route is None:
             self.send_response(404)
             self.send_header("Content-Type", "text/html")
             self.send_header("Content-Length", "9")
@@ -115,7 +131,7 @@ class H(BaseHTTPRequestHandler):
             if not head:
                 self.wfile.write(b"not found")
             return
-        code, a, b = routes[path]
+        code, a, b = route
         self.send_response(code)
         if code in (301, 302):
             self.send_header("Location", a)

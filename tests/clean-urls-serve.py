@@ -7,7 +7,8 @@ clean-urls-serve.py get PORT PATH...
                                 following one redirect; WHAT is the page's
                                 <h1>, "pdf", or "-"
 clean-urls-serve.py dead DIR    prints "FILE LINK" per relative link of a
-                                saved page that names no file under DIR
+                                saved page that names no file under DIR,
+                                or per refresh to the page itself
 """
 
 import functools
@@ -80,7 +81,10 @@ def dead(root):
                 target = os.path.join(top, path)
                 if path.endswith("/"):
                     target = os.path.join(target, "index.html")
-                if not os.path.isfile(target):
+                refresh = m.group(2) is not None
+                if not os.path.isfile(target) or (
+                    refresh and os.path.samefile(target, page)
+                ):
                     print("%s %s" % (os.path.relpath(page, root), link))
 
 

@@ -337,8 +337,8 @@ static hts_boolean ends_with_path(const char *name, const char *path) {
          (n.len == p.len || name[n.len - p.len - 1] == '/');
 }
 
-/* Under --clean-urls, warn about an HTML page saved away from its URL path
-   url_path, because a web server serving the mirror cannot answer it. */
+/* Under --clean-urls, warn about an HTML page a web server cannot answer at
+   its URL path url_path, and once about a name holding ':'. */
 static void clean_urls_check_page(httrackp *opt, const char *adr,
                                   const char *fil_complete,
                                   const char *url_path, const char *save) {
