@@ -128,15 +128,19 @@ void hts_strip_default_port(hts_buf link, const char *origin_adr);
 const char *hts_parse_escape_selftest(const hts_boolean parens,
                                       const char *const s, hts_buf out);
 
-/* Self-test hook: run the script automaton over 's' as JavaScript. Set
-   "incss" for CSS ("css_file" for a whole stylesheet), and clear "js_literals"
-   for a script of another type. Writes per byte the
+/* How hts_script_states_selftest() reads its input. */
+typedef struct hts_script_states_mode {
+  hts_boolean incss;       /* CSS rather than JavaScript */
+  hts_boolean css_file;    /* a whole stylesheet */
+  hts_boolean js_literals; /* JavaScript, not another script type */
+  hts_boolean entities;    /* a handler such as onclick="..." */
+} hts_script_states_mode;
+
+/* Self-test hook: run the script automaton over 's'. Writes per byte the
    state it leaves: c code, / division, q string, m comment, r regex, t
    template text. Returns out.p. */
 const char *hts_script_states_selftest(const char *const s,
-                                       const hts_boolean incss,
-                                       const hts_boolean css_file,
-                                       const hts_boolean js_literals,
+                                       const hts_script_states_mode mode,
                                        hts_buf out);
 
 /* Self-test hook: 's' through each parser output writer, joined by '|', for a

@@ -131,7 +131,7 @@ static const unsigned char inscript_table[INSCRIPT_NSTATES][257] = {
     [INSCRIPT_SLASH] = {[INSCRIPT_ANY_CHAR] = INSCRIPT_START,
                         ['/'] = INSCRIPT_SLASHSLASH,
                         ['*'] = INSCRIPT_COMMENT},
-    /* only LF ends a // comment */
+    /* LF ends a // comment, and in JavaScript CR, U+2028 and U+2029 too */
     [INSCRIPT_SLASHSLASH] =
         {[INSCRIPT_ANY_CHAR] = INSCRIPT_SLASHSLASH, ['\n'] = INSCRIPT_START},
     [INSCRIPT_COMMENT] =
@@ -199,6 +199,7 @@ typedef struct {
   hts_boolean line_start;       /* has this line no code byte yet? */
   hts_boolean html_comment;     /* is the cursor in a <!-- or --> line? */
   hts_boolean division;         /* does a division sign follow "last"? */
+  hts_boolean entities; /* does it decode entities, as a handler does? */
 } script_brackets;
 
 /* The helpers below drive the parser's automaton locals through this view. */
@@ -309,7 +310,13 @@ static void hts_automate_lookup(const script_automate *aut) {
       next = inscript_table[from][INSCRIPT_ANY_CHAR];
     }
     assertf(next > INSCRIPT_DEFAULT && next < INSCRIPT_NSTATES);
-    if (comment_ends)
+    /* any line terminator ends a // comment, and a regex cannot span one */
+    if (comment_ends ||
+        (js && eol &&
+         (from == INSCRIPT_SLASHSLASH || from == INSCRIPT_SLASH_REGEX ||
+          from == INSCRIPT_REGEX || from == INSCRIPT_REGEX_CLASS ||
+          from == INSCRIPT_ANTISLASH_IN_REGEX ||
+          from == INSCRIPT_ANTISLASH_IN_REGEX_CLASS)))
       next = INSCRIPT_START;
     /* CSS and a non-JavaScript script have neither regex nor template */
     if (next == INSCRIPT_SLASH && js && !b->html_comment &&
@@ -762,35 +769,43 @@ hts_boolean hts_js_quote_is_import_arg(const char *quote, const char *buffer) {
   return !js_glues_keyword(buffer + i, buffer);
 }
 
-/* Does body[0..i) end with an HTML entity such as &quot; or &#39;, other
-   than one of an operator? */
-static hts_boolean js_ends_entity(const char *body, size_t i) {
+/* Is the entity name body[j..i) one of &lt; &gt; or &amp;, an operator? */
+static hts_boolean js_entity_is_operator(const char *body, size_t j, size_t i) {
   static const char *const operators[] = {"lt",  "LT",  "gt",  "GT", "amp",
                                           "AMP", "#60", "#62", "#38"};
   static const char *const hex_operators[] = {"#x3c", "#x3e", "#x26"};
-  size_t j = i - 1; /* the ';' */
-  char name[8];
+  const hts_span name = hts_span_at(body + j, i - j);
   size_t k;
 
-  while (j != 0 &&
+  for (k = 0; k < sizeof(operators) / sizeof(operators[0]); k++) {
+    if (hts_span_eq(name, hts_span_of(operators[k])))
+      return HTS_TRUE;
+  }
+  for (k = 0; k < sizeof(hex_operators) / sizeof(hex_operators[0]); k++) {
+    if (hts_span_eq_ci(name, hts_span_of(hex_operators[k])))
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
+/* Where does the entity name ending at body[i - 1] start, or 0 when no '&'
+   comes before it? Scans back at most "max" bytes. */
+static size_t js_entity_start(const char *body, size_t i, const size_t max) {
+  size_t j = i;
+
+  while (j != 0 && i - j < max &&
          (hts_isalnum((unsigned char) body[j - 1]) || body[j - 1] == '#'))
     j--;
-  if (j == 0 || body[j - 1] != '&')
-    return HTS_FALSE;
+  return j != 0 && body[j - 1] == '&' ? j : 0;
+}
+
+/* Does body[0..i) end with an HTML entity such as &quot; or &#39;, other
+   than one of an operator? */
+static hts_boolean js_ends_entity(const char *body, size_t i) {
+  const size_t j = js_entity_start(body, i - 1, (size_t) -1);
+
   /* &lt; &gt; and &amp; decode to an operator, which a regex may follow */
-  if (i - 1 - j < sizeof(name)) {
-    memcpy(name, body + j, i - 1 - j);
-    name[i - 1 - j] = '\0';
-    for (k = 0; k < sizeof(operators) / sizeof(operators[0]); k++) {
-      if (strcmp(name, operators[k]) == 0)
-        return HTS_FALSE;
-    }
-    for (k = 0; k < sizeof(hex_operators) / sizeof(hex_operators[0]); k++) {
-      if (hts_streq_ci(name, hex_operators[k]))
-        return HTS_FALSE;
-    }
-  }
-  return HTS_TRUE;
+  return j != 0 && !js_entity_is_operator(body, j, i - 1);
 }
 
 /* Does body[0..i) end with "word", not glued to a name before it? */
@@ -859,6 +874,16 @@ static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
              (hts_strncasecmp(body + i - 4, "&lt;", 4) == 0 ||
               hts_strncasecmp(body + i - 4, "#60;", 4) == 0 ||
               hts_strncasecmp(body + i - 4, "x3c;", 4) == 0));
+  }
+  /* In a handler, &lt &gt and &amp work with no ';' unless a name byte or
+     '=' follows, and "last" is followed by neither. */
+  if (b->entities && hts_isalnum((unsigned char) c)) {
+    const size_t j = js_entity_start(body, i, 4);
+
+    /* &lt, &#60 or &#x3c right before the '/' is the < of an end tag */
+    if (j != 0 && js_entity_is_operator(body, j, i))
+      return body + i != slash || !(body[j] == 'l' || body[j] == 'L' ||
+                                    c == '0' || c == 'c' || c == 'C');
   }
   /* a '<' right before the '/' opens an end tag such as </a> */
   if (c == '<')
@@ -1592,21 +1617,21 @@ static char script_state_class(const INSCRIPT pos) {
 }
 
 const char *hts_script_states_selftest(const char *const s,
-                                       const hts_boolean incss,
-                                       const hts_boolean css_file,
-                                       const hts_boolean js_literals,
+                                       const hts_script_states_mode mode,
                                        hts_buf out) {
   const int inscript = 1;
-  const int incss_int = incss ? 1 : 0;
+  const int incss_int = mode.incss ? 1 : 0;
   INSCRIPT pos = INSCRIPT_START;
   script_substs substs = EMPTY_TYPED_ARRAY;
-  script_brackets brackets = {
-      .open = EMPTY_TYPED_ARRAY, .colon = 'o', .line_start = HTS_TRUE};
+  script_brackets brackets = {.open = EMPTY_TYPED_ARRAY,
+                              .colon = 'o',
+                              .line_start = HTS_TRUE,
+                              .entities = mode.entities};
   const char *html = s;
   const char *const body = s;
-  const script_automate aut = {&inscript,    &css_file, &incss_int,
-                               &js_literals, &pos,      &substs,
-                               &brackets,    &html,     &body};
+  const script_automate aut = {&inscript,         &mode.css_file, &incss_int,
+                               &mode.js_literals, &pos,           &substs,
+                               &brackets,         &html,          &body};
   size_t i = 0;
 
   assertf(out.size != 0);
@@ -2275,6 +2300,7 @@ static void script_state_reset(parse_state *const ps, const char *body) {
   ps->script.brackets.line_start = HTS_TRUE;
   ps->script.brackets.html_comment = HTS_FALSE;
   ps->script.brackets.division = HTS_FALSE;
+  ps->script.brackets.entities = HTS_FALSE;
   ps->script.body = body;
   ps->script.js_literals = HTS_TRUE;
 }
@@ -3157,6 +3183,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
             ps, v < r->adr + r->size && (*v == '"' || *v == '\'') ? v + 1 : v);
         ps->script.js_literals =
             handler_is_plain_js(ps->html, ps->script.handler_value_end);
+        ps->script.brackets.entities = HTS_TRUE;
         if (opt->parsedebug) {
           sink_add(&ps->sink, "<@@ inscript @@>");
         }
@@ -4836,6 +4863,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                     handler_end_at(ps->html, quote, r);
                 ps->script.js_literals =
                     handler_is_plain_js(ps->html, ps->script.handler_value_end);
+                ps->script.brackets.entities = HTS_TRUE;
                 if (opt->parsedebug) {
                   sink_add(&ps->sink, "<@@ inscript @@>");
                 }

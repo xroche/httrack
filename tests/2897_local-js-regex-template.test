@@ -13,19 +13,19 @@ set -euo pipefail
 
 out=$(httrack -#test=jsstates) || fail "httrack -#test=jsstates exited non-zero: $out"
 case "$out" in
-"jsstates self-test OK (181 cases)") ;;
-*) fail "expected 'jsstates self-test OK (181 cases)', got: $out" ;;
+"jsstates self-test OK (210 cases)") ;;
+*) fail "expected 'jsstates self-test OK (210 cases)', got: $out" ;;
 esac
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_jsregex.XXXXXX") || exit 1
 cleanup_push rm -rf "$tmp"
 root=$tmp/root
 mkdir -p "$root"
-code=(k1 k2 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 r11 r12 r13 r14 r15 r16 r17 r18 j2 d1 d2 d3 d4 d5 t1 t2 t3 t4 c1 c2 c3 c4)
+code=(k1 k2 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 r11 r12 r13 r14 r15 r16 r17 r18 j2 d1 d2 d3 d4 d5 d6 t1 t2 t3 t4 c1 c2 c3 c4)
 for f in "${code[@]}" p m3; do
     printf 'GIF89a' >"$root/$f.gif"
 done
-for f in k3 k4 k5 k6 k7 k8 k9 k10 tt1 m1 m2 m4; do
+for f in k3 k4 k5 k6 k7 k8 k9 k10 k11 k12 tt1 m1 m2 m4; do
     echo "$f" >"$root/$f.html"
 done
 
@@ -71,11 +71,14 @@ z.src = "r14.gif";</script>
 <a href="javascript:track(&#39;/about&#39;);go('k8.html')">e</a>
 <a href="#" onclick="x=&quot;`&quot;; location='k9.html'">e</a>
 <a href="#" onclick="f(&quot;(/a&quot;); location='k10.html'">e</a>
+<a href="#" onclick="x = a &lt /'`${/.test(s); location='k11.html'">e</a>
+<a href="javascript:x = a &gt /'`${/.test(s); go('k12.html')">e</a>
 <script>v = w / h; z.src = "d1.gif"; v = h / w;</script>
 <script>v = i++ / 2; z.src = "d2.gif"; v = 4 / 2;</script>
 <script>v = (w + h) / 2; z.src = "d3.gif"; v = 4 / 2;</script>
 <script>v = o.return / 2; z.src = "d4.gif"; v = 4 / 2;</script>
 <script>v = {a: 1} / 2; z.src = "d5.gif"; v = 4 / 2;</script>
+<script>v = i &lt / 2; z.src = "d6.gif"; v = 4 / 2;</script>
 <script>v = `a${ "}" }b"`; z.src = "t1.gif";</script>
 <script>v = `a${ `in ${x}"` }b"`; z.src = "t2.gif";</script>
 <script>v = `\${"`; z.src = "t3.gif";</script>
@@ -112,7 +115,7 @@ for opt in default -%P0; do
         test -f "$site/$f.html" || fail "$f.html not loaded ($opt)"
     done
     if [ "$opt" = default ]; then
-        for f in k4 k6 k7 k8 k9 k10 tt1 m1 m2 m4; do
+        for f in k4 k6 k7 k8 k9 k10 k11 k12 tt1 m1 m2 m4; do
             test -f "$site/$f.html" || fail "$f.html not loaded ($opt)"
         done
         test -f "$site/m3.gif" || fail "m3.gif not loaded ($opt)"

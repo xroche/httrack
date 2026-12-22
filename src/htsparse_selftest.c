@@ -1217,7 +1217,13 @@ static int st_jsscan(httrackp *opt, int argc, char **argv) {
    case ends with x="y" so a lost string parity shows. Classes are those of
    hts_script_states_selftest(), '.' for any. */
 static int st_jsstates(httrackp *opt, int argc, char **argv) {
-  enum { SCRIPT_JS, SCRIPT_STYLE, SCRIPT_CSS_FILE, SCRIPT_TEMPLATE };
+  enum {
+    SCRIPT_JS,
+    SCRIPT_STYLE,
+    SCRIPT_CSS_FILE,
+    SCRIPT_TEMPLATE,
+    SCRIPT_HANDLER
+  };
 
   static const struct {
     int mode;
@@ -1318,6 +1324,27 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       {SCRIPT_JS, "a&#x26;&#x26; /\"/;x=\"y\"", "ccccccccccccccrrccccqqc"},
       {SCRIPT_JS, "a&#x3c;/b \"x\"", "ccccccc/ccqqc"},
       {SCRIPT_JS, "a&#60;/b \"x\"", "cccccc/ccqqc"},
+      /* a handler decodes &lt &gt and &amp with no ';' too, a script does not
+       */
+      {SCRIPT_HANDLER, "i &lt /\"/;x=\"y\"", "ccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "i &LT /\"/;x=\"y\"", "ccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "i &gt /\"/;x=\"y\"", "ccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "i &GT /\"/;x=\"y\"", "ccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "a &amp /\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "a &AMP /\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "a &#60 /\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "a &#x3C /\"/;x=\"y\"", "ccccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "a&gt/\"/;x=\"y\"", "ccccrrccccqqc"},
+      {SCRIPT_HANDLER, "a&amp/\"/;x=\"y\"", "cccccrrccccqqc"},
+      {SCRIPT_HANDLER, "i &Lt /\"/;x=\"y\"", "cccccc/c/cccqqc"},
+      {SCRIPT_HANDLER, "i &lta /\"/;x=\"y\"", "ccccccc/c/cccqqc"},
+      {SCRIPT_HANDLER, "i amp /\"/;x=\"y\"", "cccccc/c/cccqqc"},
+      {SCRIPT_HANDLER, "a&lt/\"/;x=\"y\"", "cccc/c/cccqqc"},
+      {SCRIPT_HANDLER, "a&LT/\"/;x=\"y\"", "cccc/c/cccqqc"},
+      {SCRIPT_HANDLER, "a&#60/\"/;x=\"y\"", "ccccc/c/cccqqc"},
+      {SCRIPT_HANDLER, "a&#x3c/\"/;x=\"y\"", "cccccc/c/cccqqc"},
+      {SCRIPT_HANDLER, "a&#X3C/\"/;x=\"y\"", "cccccc/c/cccqqc"},
+      {SCRIPT_JS, "i &lt /\"/;x=\"y\"", "cccccc/c/cccqqc"},
       /* after a division an operand starts: an object or a regex */
       {SCRIPT_JS, "v = n / {valueOf: f} / 2; z = \"k\"",
        "cccccc/cccccccccccccc/ccccccccqqc"},
@@ -1379,6 +1406,17 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
       {SCRIPT_JS, "v=/``\"/;x=\"y\"", "ccrrrrccccqqc"},
       {SCRIPT_JS, "v=(/*it's*/1);x=\"y\"", "ccc.mmmmmmccccccqqc"},
       {SCRIPT_JS, "v=//it's\nx=\"y\"", "cc.mmmmmcccqqc"},
+      /* CR, U+2028 and U+2029 end a // comment or a regex too */
+      {SCRIPT_JS, "v=//it's\rx=\"y\"", "cc.mmmmmcccqqc"},
+      {SCRIPT_JS, "v=//it's\xe2\x80\xa8x=\"y\"", "cc.mmmmmmmcccqqc"},
+      {SCRIPT_JS, "v=//it's\xe2\x80\xa9x=\"y\"", "cc.mmmmmmmcccqqc"},
+      {SCRIPT_JS, "f(a) // c\r{ }\n/`\"/;x=\"y\"", "ccccc.mmmcccccrrrccccqqc"},
+      {SCRIPT_JS, "x=/\rx=\"y\"", "ccrcccqqc"},
+      {SCRIPT_JS, "x=/a\"\rx=\"y\"", "ccrrrcccqqc"},
+      {SCRIPT_JS, "x=/[a\"\rx=\"y\"", "ccrrrrcccqqc"},
+      {SCRIPT_JS, "x=/a\\\rx=\"y\"", "ccrrrcccqqc"},
+      {SCRIPT_JS, "x=/[\\\rx=\"y\"", "ccrrrcccqqc"},
+      {SCRIPT_STYLE, "a{}//'\rb{}\"", "ccc.mmmmmmm"},
       {SCRIPT_JS, "`24\" wide`;x=\"y\"", "tttttttttccccqqc"},
       {SCRIPT_JS, "`a${\"}\"}\"`;x=\"y\"", "tttcqqcttccccqqc"},
       {SCRIPT_JS, "`a${ {a:1}.a }\"`;x=\"y\"", "tttccccccccccttccccqqc"},
@@ -1430,11 +1468,14 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
   (void) argv;
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     char buf[256];
-    const char *got = hts_script_states_selftest(
-        cases[i].in,
-        cases[i].mode == SCRIPT_STYLE || cases[i].mode == SCRIPT_CSS_FILE,
-        cases[i].mode == SCRIPT_CSS_FILE, cases[i].mode != SCRIPT_TEMPLATE,
-        HTS_BUF(buf));
+    const int m = cases[i].mode;
+    const hts_script_states_mode mode = {.incss = m == SCRIPT_STYLE ||
+                                                  m == SCRIPT_CSS_FILE,
+                                         .css_file = m == SCRIPT_CSS_FILE,
+                                         .js_literals = m != SCRIPT_TEMPLATE,
+                                         .entities = m == SCRIPT_HANDLER};
+    const char *got =
+        hts_script_states_selftest(cases[i].in, mode, HTS_BUF(buf));
 
     assertf(strlen(cases[i].want) == strlen(cases[i].in));
     for (k = 0; cases[i].want[k] != '\0'; k++) {
@@ -1466,8 +1507,8 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
     }
     memcpy(in + at, ";x=\"y\"", 7);
     memcpy(want + at, "cccqqc", 7);
-    hts_script_states_selftest(in, HTS_FALSE, HTS_FALSE, HTS_TRUE,
-                               HTS_BUF(got));
+    hts_script_states_selftest(
+        in, (hts_script_states_mode) {.js_literals = HTS_TRUE}, HTS_BUF(got));
     if (strcmp(got, want) != 0) {
       fprintf(stderr, "jsstates depth %d: got %s, wanted %s\n", (int) n, got,
               want);
