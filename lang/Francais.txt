@@ -649,7 +649,7 @@ Déconnecter à la fin de l'opération
 Disconnect modem on completion
 Déconnecter le modem lorsque l'opération sera finie
 \r\n(Please notify us of any bug or problem)\r\n\r\nDevelopment:\r\nEngine and interfaces: Xavier Roche\r\nCode, documentation and packaging: many contributors\r\n\r\n(C) Xavier Roche and other contributors\r\nMANY THANKS for English translations to:\r\nXavier Roche, Robert Lagadec
-\r\n(signalez-nous tout bug ou problème)\r\n\r\nDéveloppement:\r\nInterface (Windows): Xavier Roche\r\nMoteur: Xavier Roche\r\n\r\n(C) Xavier Roche and other contributors\r\nMERCI pour la relecture à:\r\nRobert Lagadec
+\r\n(signalez-nous tout bug ou problème)\r\n\r\nDéveloppement:\r\nInterface (Windows): Xavier Roche\r\nMoteur: Xavier Roche\r\n\r\n(C) Xavier Roche and other contributors\r\nMERCI pour les suggestions de traduction à:\r\nRobert Lagadec
 About WinHTTrack Website Copier
 A propos de WinHTTrack Website Copier
 Please visit our Web page
@@ -1185,7 +1185,7 @@ Signalez au développeur les bugs ou les erreurs du programme
 Donate
 Faites un don
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
-\n(signalez-nous tout bug ou problème)\n\nDéveloppement:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5): Eduard Kalinowski\nMoteur: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche et autres contributeurs\nMERCI pour la relecture à:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(signalez-nous tout bug ou problème)\n\nDéveloppement:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5): Eduard Kalinowski\nMoteur: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche et autres contributeurs\nMERCI pour les suggestions de traduction à:\nRobert Lagadec (rlagadec@yahoo.fr)
 Get from the clipboard
 Coller du presse-papiers
 Documents
