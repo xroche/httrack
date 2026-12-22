@@ -48,7 +48,16 @@ got=$("$bin" -O "$out" --quiet 2>&1) || rc=$?
 assert_eq 0 "$rc" "resume with the long filter exited"
 test -z "$(mirrored)" || fail "the long filter did not exclude a.html: $got"
 
-# --- 3. a long URL replayed from doit.log is refused ---------------------------
+# --- 3. a long + rule full of spaces re-includes it ----------------------------
+# A + rule must not be taken for a URL, which this length would refuse.
+plus="+*/*[$(repeat_chars 1100 ' ')b]/a.html"
+printf '%s %s "%s"\n' "$recorded" "$rule" "$plus" >"$out/hts-cache/doit.log"
+rc=0
+got=$("$bin" -O "$out" --quiet 2>&1) || rc=$?
+assert_eq 0 "$rc" "resume with the long + rule exited"
+test -n "$(mirrored)" || fail "the long + rule did not bring a.html back: $got"
+
+# --- 4. a long URL replayed from doit.log is refused ---------------------------
 printf '%s http://127.0.0.1:9/%s\n' "$recorded" "$(repeat_chars 1100 c)" \
     >"$out/hts-cache/doit.log"
 rc=0

@@ -3758,7 +3758,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
         if (rule && strchr(argv[na], '"') != NULL)
           fprintf(stderr, "* Warning: filter %s holds a quote, kept as is\n",
                   argv[na]);
-        /* doit.log may replay a longer one than the command line takes */
+        /* doit.log may replay a longer URL or filter than the command line
+         * takes */
         if (!rule && urlSize >= HTS_URLMAXSIZE) {
           cmdl_panic(opt, "URL too long");
           return -1;
