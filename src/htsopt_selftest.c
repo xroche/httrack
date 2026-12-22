@@ -3076,6 +3076,26 @@ static int st_usercmd(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* Print the verdict for a -V template rewritten for cmd.exe, then the line a
+   Windows engine would hand to "cmd /c", on any platform. */
+static int st_usercmdcmd(httrackp *opt, int argc, char **argv) {
+  char BIGSTK dest[8192];
+  const char *why = "unnamed";
+
+  switch (usercommand_expand_cmd(HTS_BUF(dest), argv[0], argv[1], &why)) {
+  case USERCOMMAND_EXPAND_OK:
+    printf("OK\nLINE %s\n", dest);
+    break;
+  case USERCOMMAND_EXPAND_REFUSED:
+    printf("REFUSED %s\n", why);
+    break;
+  default:
+    printf("TOOLONG\n");
+    break;
+  }
+  return 0;
+}
+
 /* Run a -V template for real, through the engine's own spawn path, and report
    what the shell exited with. The child's output goes to our stdout. */
 static int st_usercmdrun(httrackp *opt, int argc, char **argv) {
@@ -3226,6 +3246,9 @@ const struct selftest_entry selftests_opt[] = {
     {"usercmd", "<-V template> <filename> [room]",
      "rewrite a -V template's $0 and print the shell vector it would run",
      st_usercmd},
+    {"usercmdcmd", "<-V template> <filename>",
+     "show the line a Windows engine hands cmd.exe for a -V template",
+     st_usercmdcmd},
     {"usercmdrun", "<-V template> <filename>",
      "run a -V template through the engine's own spawn path", st_usercmdrun},
     {"log-counters", "",

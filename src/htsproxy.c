@@ -160,6 +160,7 @@ hts_boolean http_proxy_tunnel(httrackp *opt, htsblk *retour, const char *adr,
   }
   code = hts_status_line_code(line);
   if (code < 200 || code >= 300) {
+    escape_remove_control(line); // the proxy's text goes to the log
     htsblk_failf(retour, "proxy CONNECT refused: %s",
                  strnotempty(line) ? line : "(no status)");
     return HTS_FALSE;

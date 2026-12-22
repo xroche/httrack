@@ -19,6 +19,16 @@ split 'file:///etc/hostname' 'adr=file:// fil=/etc/hostname'
 # an empty-path file:// must not read one byte past the URL
 split 'file://' 'adr=file:// fil=//'
 
+# a third slash leaves the host empty, so "//host" never reaches the page
+split 'http:////www.example.com/a' 'error'
+split 'http:///www.example.com/a' 'error'
+split '////www.example.com/a' 'error'
+split 'ftp://///ftp.example.com/a' 'error'
+split 'https:////www.example.com/a' 'error'
+split 'http://www.example.com//a' 'adr=www.example.com fil=//a'
+# a file:// URL keeps them: there they belong to the path
+split 'file:////srv/share/x' 'adr=file:// fil=//srv/share/x'
+
 # ident_url_absolute() rejects a URL of HTS_URLMAXSIZE*2 bytes or more before
 # anything is copied into fil[HTS_URLMAXSIZE*2]. Read the constant out of the
 # header so the cases below stay ON the boundary if it ever moves.

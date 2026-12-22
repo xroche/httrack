@@ -28,15 +28,20 @@ strip=$(printf 's\011tr\015ip\012.html')
 # the plain names: encoding one there would 404 a link that fetches fine.
 trail=$(printf 'page.html\001')
 lead=$(printf '\037lead.html')
+# A character reference yields its byte after the raw ones were encoded, so it
+# needs encoding too: a raw CR or LF splits the cache entry's header lines.
+ent=$(printf 'e\001nt.html')
+nl=$(printf 'n\012l.html')
+cr=$(printf 'c\015r.html')
 # "abc.html" and "s" are what the old deletion and truncation would have hit.
 for f in clean.html abc.html def.html s d strip.html page.html lead.html \
-    "$vt" "$ff" "$soh"; do
+    "$vt" "$ff" "$soh" "$ent" "$nl" "$cr"; do
     printf 'body of %s\n' "$f" >"${doc}/${f}"
 done
 # Stripping both ends empties this link. The leading strip must stop at the
 # trailing strip's terminator, or it reads into the last link's leftovers.
 allctrl=$(printf '\013\013\013')
-printf '<html><body>\n<a href="clean.html">c</a>\n<a href="%s">v</a>\n<a href="%s">f</a>\n<a href="%s">s</a>\n<a href="%s">t</a>\n<a href="%s">e</a>\n<a href="%s">l</a>\n<a href="%s">a</a>\n<a href="big.html">b</a>\n</body></html>\n' \
+printf '<html><body>\n<a href="clean.html">c</a>\n<a href="%s">v</a>\n<a href="%s">f</a>\n<a href="%s">s</a>\n<a href="%s">t</a>\n<a href="%s">e</a>\n<a href="%s">l</a>\n<a href="%s">a</a>\n<a href="big.html">b</a>\n<a href="e&#1;nt.html">x</a>\n<a href="n&#x0a;l.html">y</a>\n<a href="c&#13;r.html">z</a>\n</body></html>\n' \
     "$vt" "$ff" "$soh" "$strip" "$trail" "$lead" "$allctrl" >"${doc}/index.html"
 
 # 700 control bytes encode to 2100, past the 2*HTS_URLMAXSIZE link buffer, so
@@ -50,7 +55,7 @@ printf '<html><body>\n<a href="clean.html">c</a>\n<a href="%s">v</a>\n<a href="%
 # clean.html is the positive control: an ordinary link still crawls untouched,
 # and the three encoded fetches are what a browser would have requested.
 bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$doc")" \
-    --errors 0 --files 10 \
+    --errors 0 --files 13 \
     --found 'clean.html' \
     --found 'strip.html' \
     --found 'page.html' \
@@ -59,6 +64,12 @@ bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$doc")" \
     --found 'a%0bbc.html' \
     --found 'd%0cef.html' \
     --found 's%01oh.html' \
+    --found 'e%01nt.html' \
+    --found 'n%0al.html' \
+    --found 'c%0dr.html' \
+    --cache-found '/e%01nt.html' \
+    --cache-found '/n%0al.html' \
+    --cache-found '/c%0dr.html' \
     --not-found 'abc.html' \
     --not-found 'def.html' \
     --not-found 's' \
