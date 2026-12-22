@@ -291,6 +291,7 @@ def big_blob(name, size):
 CHUNKCAP_LIMIT = 5000
 CHUNKCAP_BIN = "application/octet-stream"
 CHUNKCAP_HTML = "text/html; charset=utf-8"
+MAXCLOSE_LIMIT = 200000
 
 
 def chunkcap_body(marker, size):
@@ -3415,6 +3416,63 @@ class Handler(SimpleHTTPRequestHandler):
             chunkcap_body(b"OVERHTML", CHUNKCAP_LIMIT + 1), CHUNKCAP_HTML
         )
 
+    # A body with no length that ends when the connection closes (#2833).
+    def send_unsized(self, body, ctype, repeat=1):
+        self.protocol_version = "HTTP/1.0"
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        try:
+            for _ in range(repeat):
+                self.wfile.write(body)
+            self.wfile.flush()
+        except OSError:
+            pass
+        self.close_connection = True
+
+    def route_maxclose_index(self):
+        self.send_html(
+            "".join(
+                '\t<a href="%s">%s</a>\n' % (name, name)
+                for name in (
+                    "under.html",
+                    "exact.html",
+                    "over.html",
+                    "flood.html",
+                    "sized.html",
+                    "under.bin",
+                    "over.bin",
+                    "flood.bin",
+                )
+            )
+        )
+
+    def maxclose_type(self):
+        return CHUNKCAP_HTML if self.path.endswith(".html") else CHUNKCAP_BIN
+
+    def route_maxclose_under(self):
+        body = chunkcap_body(b"UNDER", MAXCLOSE_LIMIT - 1000)
+        self.send_unsized(body, self.maxclose_type())
+
+    # The ceiling itself is allowed: istoobig() refuses only what exceeds it.
+    def route_maxclose_exact(self):
+        self.send_unsized(chunkcap_body(b"EXACT", MAXCLOSE_LIMIT), CHUNKCAP_HTML)
+
+    def route_maxclose_over(self):
+        body = chunkcap_body(b"OVER", MAXCLOSE_LIMIT * 3 // 2)
+        self.send_unsized(body, self.maxclose_type())
+
+    # 20 MB: only a cut while it is received keeps this crawl short.
+    def route_maxclose_flood(self):
+        body = chunkcap_body(b"FLOOD", MAXCLOSE_LIMIT)
+        self.send_unsized(body, self.maxclose_type(), repeat=100)
+
+    # Control: over the ceiling under a Content-Length, refused at the header.
+    def route_maxclose_sized(self):
+        self.send_raw(chunkcap_body(b"SIZED", MAXCLOSE_LIMIT * 3 // 2), CHUNKCAP_HTML)
+
     # Aborts the chunked body with an RST, so the read fails rather than seeing a
     # clean EOF and the transfer is already in error before the framing check.
     def route_chunktrunc_reset(self):
@@ -5829,6 +5887,15 @@ class Handler(SimpleHTTPRequestHandler):
         "/chunkcap/flood.bin": route_chunkcap_flood,
         "/chunkcap/under.html": route_chunkcap_underhtml,
         "/chunkcap/over.html": route_chunkcap_overhtml,
+        "/maxclose/index.html": route_maxclose_index,
+        "/maxclose/under.html": route_maxclose_under,
+        "/maxclose/exact.html": route_maxclose_exact,
+        "/maxclose/over.html": route_maxclose_over,
+        "/maxclose/flood.html": route_maxclose_flood,
+        "/maxclose/sized.html": route_maxclose_sized,
+        "/maxclose/under.bin": route_maxclose_under,
+        "/maxclose/over.bin": route_maxclose_over,
+        "/maxclose/flood.bin": route_maxclose_flood,
         "/errpage/index.html": route_errpage_index,
         "/errpage/good.html": route_errpage_good,
         "/errpage/missing.html": route_errpage_missing,

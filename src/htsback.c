@@ -4943,6 +4943,30 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
   }
 }
 
+/* Refuse slot i with "File too big" once size, the bytes it has sent so far,
+   passes its -m limit, and drop the partial bytes. Return whether it did. */
+static hts_boolean back_refuse_over_max(httrackp *opt, struct_back *sback,
+                                        int i, LLint size) {
+  lien_back *const back = &sback->lnk[i];
+
+  if (!istoobig(opt, size, back->maxfile_html, back->maxfile_nonhtml,
+                back->r.contenttype))
+    return HTS_FALSE;
+  back_set_too_big(opt, sback, i);
+  /* a backup, where one was taken, is restored over them by back_finalize() */
+  if (back->r.is_write && back->tmpfile == NULL && back->url_sav[0] != '\0') {
+    // Windows cannot unlink an open file
+    if (back->r.out != NULL) {
+      fclose(back->r.out);
+      back->r.out = NULL;
+    }
+    (void) !url_savename_refname_remove(opt, back->url_adr, back->url_fil);
+    (void) UNLINK(back->url_sav);
+    sback->end[i].wrote = HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
+
 /* Parse a chunk-size line, the CRLF after a chunk, or the trailers. */
 static void back_wait_chunk_line(httrackp *opt, cache_back *cache,
                                  struct_back *sback, int i) {
@@ -4999,17 +5023,7 @@ static void back_wait_chunk_line(httrackp *opt, cache_back *cache,
              no length (#1708). istoobig() alone, because
              back_checksize()'s wizard pass costs a filter match
              per chunk. */
-          if (istoobig(opt, back[i].r.totalsize, back[i].maxfile_html,
-                       back[i].maxfile_nonhtml, back[i].r.contenttype)) {
-            back_set_too_big(opt, sback, i);
-            /* Drop the partial bytes; a backup, where one was
-               taken, is restored over them by back_finalize(). */
-            if (back[i].r.is_write && back[i].tmpfile == NULL &&
-                back[i].url_sav[0] != '\0') {
-              (void) !url_savename_refname_remove(opt, back[i].url_adr,
-                                                  back[i].url_fil);
-              (void) UNLINK(back[i].url_sav);
-            }
+          if (back_refuse_over_max(opt, sback, i, back[i].r.totalsize)) {
             chunk_size = -1;
           } else if (back[i].r.adr != NULL ||
                      !back[i].r.is_write) { // Not to disk
@@ -5983,6 +5997,10 @@ static void back_wait_receive(back_wait_state *w, httrackp *opt,
        which counts bytes read, and would relaunder the error into EOF. */
     if (back_status(&back[i]) == STATUS_TRANSFER &&
         !statuscode_is_write_error(back[i].r.statuscode)) {
+      /* No length came with the header, so -m is checked as bytes arrive */
+      if (!back[i].is_chunk && back[i].r.totalsize < 0 && retour_fread > 0 &&
+          back_refuse_over_max(opt, sback, i, back[i].r.size))
+        return;
       if (back[i].is_chunk) {                        // wait for the next chunk
         if (back[i].r.size == back[i].r.totalsize) { // end of chunk
           back[i].status = STATUS_CHUNK_CR;          /* fetch ending CRLF */
