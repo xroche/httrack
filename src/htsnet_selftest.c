@@ -692,16 +692,17 @@ static int st_xfread_lines(httrackp *opt, int argc, char **argv) {
 /* xfread-budget: one in-memory read of a body larger than bufl, with and
    without a Content-Length, prints the most bytes any single call took. */
 static int st_xfread_budget(httrackp *opt, int argc, char **argv) {
-  enum { BODY = 20500, BUDGET = 1000 };
+  /* TAIL follows a known-length body and must stay unread. */
+  enum { BODY = 20500, BUDGET = 1000, TAIL = 600 };
 
-  char *body = malloct(BODY);
+  char *body = malloct(BODY + TAIL);
   int known;
 
   (void) opt;
   (void) argc;
   (void) argv;
   assertf(body != NULL);
-  memset(body, 'x', BODY);
+  memset(body, 'x', BODY + TAIL);
   for (known = 1; known >= 0; known--) {
     T_SOC sv[2];
     htsblk r;
@@ -709,11 +710,12 @@ static int st_xfread_budget(httrackp *opt, int argc, char **argv) {
     int calls = 0;
     int n;
     const time_t deadline = time(NULL) + 10;
+    const int sent = known ? BODY + TAIL : BODY;
 
     assertf(st_socketpair(sv) == 0);
-    assertf(send(sv[0], body, BODY, 0) == BODY);
+    assertf(send(sv[0], body, sent, 0) == sent);
     /* macOS loopback delivers asynchronously */
-    while ((n = (int) recv(sv[1], body, BODY, MSG_PEEK)) < BODY)
+    while ((n = (int) recv(sv[1], body, sent, MSG_PEEK)) < sent)
       assertf(n > 0 && time(NULL) < deadline);
     hts_init_htsblk(&r);
     r.soc = sv[1];
