@@ -1243,7 +1243,8 @@ hts_boolean back_finalize_backup(httrackp *opt, lien_back *const back,
   return commit == wanted ? HTS_TRUE : HTS_FALSE;
 }
 
-/* Delete the partial file a transfer wrote at its name. */
+/* Close and delete the partial file a transfer wrote at its name, and clear
+   end->wrote. */
 static void back_unlink_partial(httrackp *opt, lien_back *const back,
                                 hts_fetch_end *end) {
   // a stopped transfer is still open, and Windows cannot unlink an open file
@@ -5094,8 +5095,9 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
   }
 }
 
-/* Refuse slot i with "File too big" once size, the bytes it has sent so far,
-   passes its -m limit, and drop the partial bytes. Return whether it did. */
+/* Refuse slot i as "File too big" once size passes its -m limit, and delete a
+   body written straight to disk. Only istoobig() runs, because
+   back_checksize() costs a filter match per call. Return whether it refused. */
 static hts_boolean back_refuse_over_max(httrackp *opt, struct_back *sback,
                                         int i, LLint size) {
   lien_back *const back = &sback->lnk[i];
@@ -5104,7 +5106,7 @@ static hts_boolean back_refuse_over_max(httrackp *opt, struct_back *sback,
                 back->r.contenttype))
     return HTS_FALSE;
   back_set_too_big(opt, sback, i);
-  /* a backup, where one was taken, is restored over them by back_finalize() */
+  // back_finalize() restores a backup over the deleted file, where one exists
   if (back->r.is_write && back->tmpfile == NULL && back->url_sav[0] != '\0')
     back_unlink_partial(opt, back, &sback->end[i]);
   return HTS_TRUE;
@@ -5164,9 +5166,7 @@ static void back_wait_chunk_line(httrackp *opt, cache_back *cache,
             back[i].chunk_blocksize = -1; /* ending */
           back[i].r.totalsize += chunk_size;
           /* Re-check -m per chunk, because the header carried
-             no length (#1708). istoobig() alone, because
-             back_checksize()'s wizard pass costs a filter match
-             per chunk. */
+             no length (#1708). */
           if (back_refuse_over_max(opt, sback, i, back[i].r.totalsize)) {
             chunk_size = -1;
           } else if (back[i].r.adr != NULL ||

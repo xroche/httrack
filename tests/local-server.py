@@ -3489,8 +3489,8 @@ class Handler(SimpleHTTPRequestHandler):
             chunkcap_body(b"OVERHTML", CHUNKCAP_LIMIT + 1), CHUNKCAP_HTML
         )
 
-    # A body with no length that ends when the connection closes (#2833).
-    def send_unsized(self, body, ctype, repeat=1):
+    # Send a body with no length, ended by closing the connection (#2833).
+    def send_unsized(self, body, ctype, hold=False):
         self.protocol_version = "HTTP/1.0"
         self.send_response(200)
         self.send_header("Content-Type", ctype)
@@ -3498,9 +3498,12 @@ class Handler(SimpleHTTPRequestHandler):
         if self.command == "HEAD":
             return
         try:
-            for _ in range(repeat):
-                self.wfile.write(body)
+            self.wfile.write(body)
             self.wfile.flush()
+            if hold:  # until the client hangs up
+                self.connection.settimeout(30)
+                while self.connection.recv(4096):
+                    pass
         except OSError:
             pass
         self.close_connection = True
@@ -3513,11 +3516,12 @@ class Handler(SimpleHTTPRequestHandler):
                     "under.html",
                     "exact.html",
                     "over.html",
-                    "flood.html",
+                    "held.html",
                     "sized.html",
                     "under.bin",
+                    "mid.bin",
                     "over.bin",
-                    "flood.bin",
+                    "held.bin",
                 )
             )
         )
@@ -3537,12 +3541,17 @@ class Handler(SimpleHTTPRequestHandler):
         body = chunkcap_body(b"OVER", MAXCLOSE_LIMIT * 3 // 2)
         self.send_unsized(body, self.maxclose_type())
 
-    # 20 MB: only a cut while it is received keeps this crawl short.
-    def route_maxclose_flood(self):
-        body = chunkcap_body(b"FLOOD", MAXCLOSE_LIMIT)
-        self.send_unsized(body, self.maxclose_type(), repeat=100)
+    # Over the html limit, under the larger non-html one.
+    def route_maxclose_mid(self):
+        body = chunkcap_body(b"MID", MAXCLOSE_LIMIT * 9 // 8)
+        self.send_unsized(body, CHUNKCAP_BIN)
 
-    # Control: over the ceiling under a Content-Length, refused at the header.
+    # Never closes: only a cut while it is received ends it before -T.
+    def route_maxclose_held(self):
+        body = chunkcap_body(b"HELD", MAXCLOSE_LIMIT * 2)
+        self.send_unsized(body, self.maxclose_type(), hold=True)
+
+    # Control: this page passes the ceiling under a Content-Length.
     def route_maxclose_sized(self):
         self.send_raw(chunkcap_body(b"SIZED", MAXCLOSE_LIMIT * 3 // 2), CHUNKCAP_HTML)
 
@@ -6345,11 +6354,12 @@ class Handler(SimpleHTTPRequestHandler):
         "/maxclose/under.html": route_maxclose_under,
         "/maxclose/exact.html": route_maxclose_exact,
         "/maxclose/over.html": route_maxclose_over,
-        "/maxclose/flood.html": route_maxclose_flood,
+        "/maxclose/held.html": route_maxclose_held,
         "/maxclose/sized.html": route_maxclose_sized,
         "/maxclose/under.bin": route_maxclose_under,
         "/maxclose/over.bin": route_maxclose_over,
-        "/maxclose/flood.bin": route_maxclose_flood,
+        "/maxclose/mid.bin": route_maxclose_mid,
+        "/maxclose/held.bin": route_maxclose_held,
         "/errpage/index.html": route_errpage_index,
         "/errpage/good.html": route_errpage_good,
         "/errpage/missing.html": route_errpage_missing,
