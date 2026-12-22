@@ -1596,6 +1596,8 @@ static int st_attrwalk(httrackp *opt, int argc, char **argv) {
       /* two values glued by their quotes, a bare name, a self-closing slash */
       {"p a=\"1\"b='2' c d=e/>", "|p |a=\"1\"|b='2' |c |d=e/|>"},
       {"p=x a>", "|p=x |a|>"},
+      /* a browser reads href as an attribute after the '/' */
+      {"base/href=x>", "|base/|href=x|>"},
       /* a quote that never closes holds the rest of the page */
       {"p a=\"x>y code=z", "|p |a=\"x>y code=z"},
       {"p a", "|p |a"},

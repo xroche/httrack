@@ -22,6 +22,7 @@ cat >"$root/index.html" <<'EOF'
 <a href="code.html">c</a><a href="path.html">p</a><a href="glued.html">g</a>
 <a href="unquoted.html">u</a><a href="base.html">b</a><a href="basehref.html">h</a>
 <a href="lt1.html">1</a><a href="lt2.html">2</a><a href="lt3.html">3</a><a href="bwrite.html">w</a>
+<a href="handler.html">x</a><a href="gates.html">y</a>
 <script src="write.js"></script>
 EOF
 # A real codebase= still moves, and a '>' in a quoted value cuts nothing.
@@ -70,6 +71,15 @@ EOF
 cat >"$root/bwrite.html" <<'EOF'
 <base onclick="document.write('see href=u onfocus=alert(1) x')">
 EOF
+# A value cut at the '\' of an escaped quote leaves that quote escaped.
+cat >"$root/handler.html" <<'EOF'
+<base onClick='document.write('x href=u\');alert(1)//')'>a
+EOF
+# xml:base stays in HTML a script writes, and past a tag the parser closed early.
+cat >"$root/gates.html" <<'EOF'
+<p onClick='document.write('x xml:base=u')'>a</p>
+<script title="a>var x;</script " xml:base=u>t
+EOF
 cat >"$root/write.js" <<'EOF'
 document.write('<li>see xml:base=u\');alert(1)//</li>');
 EOF
@@ -92,5 +102,8 @@ bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
     --file-matches lt2.html '^<img src="a\.gif" alt="x <p xml:base=u onerror=alert\(1\) src=y> z">$' \
     --file-matches lt3.html '^<img src="a\.gif" alt="x <applet alt=q codebase=cb/ onerror=alert\(1\) code=A\.class> z">$' \
     --file-matches bwrite.html "^<base onclick=\"document\\.write\\('see href=u onfocus=alert\\(1\\) x'\\)\">\$" \
+    --file-matches handler.html "^<base onClick='document\\.write\\('x href=\"\"\\\\'\\);alert\\(1\\)//'\\)'>a\$" \
+    --file-matches gates.html "^<p onClick='document\\.write\\('x xml:base=u'\\)'>a</p>\$" \
+    --file-matches gates.html '^<script title="a>var x;</script " xml:base=u>t$' \
     --file-matches write.js "^document\\.write\\('<li>see xml:base=u\\\\'\\);alert\\(1\\)//</li>'\\);\$" \
     httrack BASEURL/index.html -q -%v0 -r4
