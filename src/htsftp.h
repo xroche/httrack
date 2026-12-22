@@ -107,7 +107,11 @@ int ftp_scratch_selftests(httrackp *opt);
    only. Returns the number of failed checks. */
 int ftp_wait_stopped_selftests(void);
 
-int send_line(T_SOC soc, const char *data);
+/* Send one command line plus CRLF. A peer that stops reading fails it after
+   timeout seconds, --max-time or a stop on the optional back. */
+HTS_CHECK_RESULT hts_boolean send_line(lien_back *back, T_SOC soc,
+                                       const char *data, int timeout,
+                                       const httrackp *opt);
 
 /* What get_ftp_line() read: a reply, or why there is none. */
 typedef enum hts_ftp_line_status {
