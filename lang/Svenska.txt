@@ -1269,7 +1269,7 @@ Lokal adress att skicka begäranden från:
 Send the other headers of the chosen browser
 Skicka den valda webbläsarens övriga huvuden
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Skicka även webbläsarens Accept-värden, huvudordning och Sec-Fetch-huvuden, samt dess klienttips över HTTPS.
+Skicka även webbläsarens Accept-värden, huvudordning och Sec-Fetch-huvuden, samt dess Client Hints över HTTPS.
 E-mail address for the From header:
 E-postadress för From-huvudet:
 Convert links to UTF-8
