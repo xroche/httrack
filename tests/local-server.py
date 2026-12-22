@@ -5644,14 +5644,15 @@ class Handler(SimpleHTTPRequestHandler):
     WARC100_INTERIM_BODY = b"<html><body><p>WARC100-INTERIM</p></body></html>\r\n\r\n"
     WARC100_PLAIN_BODY = b"<html><body><p>WARC100-NOINTER</p></body></html>\r\n\r\n"
 
-    def send_bare_body(self, body, interim=False):
+    def send_bare_body(self, body, interim_fields=None):
         """HTTP/0.9-style reply: no status line and no headers, end-of-body is
-        the close. httrack takes its "bogus server" branch on the leading '<'."""
+        the close. httrack takes its "bogus server" branch on the leading '<'.
+        INTERIM_FIELDS, when given, go in a 100 Continue sent first."""
         self.close_connection = True
         try:
-            if interim:
+            if interim_fields is not None:
                 self.wfile.write(
-                    b"HTTP/1.1 100 Continue\r\nX-Interim-Header: yes\r\n\r\n"
+                    b"HTTP/1.1 100 Continue\r\n" + interim_fields + b"\r\n\r\n"
                 )
                 self.wfile.flush()
             self.wfile.write(body)
@@ -5668,7 +5669,9 @@ class Handler(SimpleHTTPRequestHandler):
         )
 
     def route_warc100_interim(self):
-        self.send_bare_body(self.WARC100_INTERIM_BODY, interim=True)
+        self.send_bare_body(
+            self.WARC100_INTERIM_BODY, interim_fields=b"X-Interim-Header: yes"
+        )
 
     def route_warc100_plain(self):
         self.send_bare_body(self.WARC100_PLAIN_BODY)
@@ -5689,6 +5692,80 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.flush()
         except OSError:
             pass
+
+    # --- framing fields inside an interim 100 ------------------------------
+    # Each /interim/ page equals its /interim/plain- twin, sent without the 100.
+    INTERIM_BARE = {
+        # a 1-byte chunk size, far below the bytes already held
+        "chunked": (b"Transfer-Encoding: chunked", b"<html>\n\n1\r\n" + b"B" * 2000),
+        "empty": (b"Content-Length: 0", b"<p>INTERIM-EMPTY " + b"A" * 30 + b"</p>"),
+    }
+
+    def route_interim_index(self):
+        self.send_html(
+            "".join(
+                '\t<a href="%s.html">x</a><a href="plain-%s.html">y</a>\n' % (n, n)
+                for n in ("chunked", "empty", "sized")
+            )
+        )
+
+    def route_interim_page(self):
+        name = self.path.rsplit("/", 1)[-1][: -len(".html")]
+        plain = name.startswith("plain-")
+        name = name[len("plain-") :] if plain else name
+        if name != "sized":
+            field, body = self.INTERIM_BARE[name]
+            self.send_bare_body(body, None if plain else field)
+            return
+        self.close_connection = True
+        try:
+            if not plain:
+                self.wfile.write(
+                    b"HTTP/1.1 100 Continue\r\nTransfer-Encoding: chunked\r\n\r\n"
+                )
+            body = b"<p>INTERIM-SIZED</p>\n"
+            self.wfile.write(
+                b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n"
+                b"Connection: close\r\nContent-Length: %d\r\n\r\n" % len(body) + body
+            )
+            self.wfile.flush()
+            self.connection.shutdown(socket.SHUT_WR)
+        except OSError:
+            pass
+
+    # A 200 cut at half, then a chunked 206 with the rest on the Range retry.
+    RESUME_CHUNKED_BODY = bytes(range(256)) * 32
+
+    def route_resume_chunked(self):
+        body = self.RESUME_CHUNKED_BODY
+        half = len(body) // 2
+        self.close_connection = True
+        if self.headers.get("Range") == "bytes=%d-" % half:
+            self.send_response(206)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header(
+                "Content-Range", "bytes %d-%d/%d" % (half, len(body) - 1, len(body))
+            )
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            rest = body[half:]
+            for i in range(0, len(rest), 1000):
+                piece = rest[i : i + 1000]
+                self.wfile.write(b"%X\r\n" % len(piece) + piece + b"\r\n")
+            self.wfile.write(b"0\r\n\r\n")
+        else:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body[:half])
+        self.wfile.flush()
+
+    def route_resume_chunked_index(self):
+        self.send_html('\t<a href="file.bin">file</a><a href="whole.bin">whole</a>\n')
+
+    def route_resume_chunked_whole(self):
+        self.send_raw(self.RESUME_CHUNKED_BODY, "application/octet-stream")
 
     # A gzip-labelled text file whose body does not decode.
     def route_codedfail_index(self):
@@ -5954,6 +6031,16 @@ class Handler(SimpleHTTPRequestHandler):
         "/warc100/interim.html": route_warc100_interim,
         "/warc100/plain.html": route_warc100_plain,
         "/warc100/normal.html": route_warc100_normal,
+        "/interim/index.html": route_interim_index,
+        "/interim/chunked.html": route_interim_page,
+        "/interim/plain-chunked.html": route_interim_page,
+        "/interim/empty.html": route_interim_page,
+        "/interim/plain-empty.html": route_interim_page,
+        "/interim/sized.html": route_interim_page,
+        "/interim/plain-sized.html": route_interim_page,
+        "/resumechunked/index.html": route_resume_chunked_index,
+        "/resumechunked/file.bin": route_resume_chunked,
+        "/resumechunked/whole.bin": route_resume_chunked_whole,
         "/codedfail/index.html": route_codedfail_index,
         "/codedfail/notes.txt": route_codedfail_notes,
         "/stale/index.html": route_stale_index,
