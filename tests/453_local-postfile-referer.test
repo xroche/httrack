@@ -74,6 +74,16 @@ assert_eq 0 "$(count_matching_lines '^GET /leak2\.gif' "$wire")" \
     "requests for the target of a redirect naming a post token"
 assert_eq 0 "$(leaked)" "lines of the secret file after a redirect"
 
+# A sitemap URL has no referer either, and is no start URL.
+crawl sitemap "http://127.0.0.1:$port/" --sitemap
+for path in sm-leak sm-post; do
+    test "$(count_matching_lines "^GET /$path\.html?>post" "$wire")" -ne 0 ||
+        fail "the sitemap's /$path.html was not requested with its query intact"
+done
+assert_eq 0 "$(leaked)" "lines of the secret file after a sitemap"
+assert_eq 0 "$(count_matching_lines '^POST ' "$wire")" \
+    "POST requests from a sitemap >post: URL"
+
 # Control: the same token on the command line still sends the file (see 328).
 crawl cli "http://127.0.0.1:$port/leak.html?>postfile:$(nativepath "$secret")"
 test "$(leaked)" -ne 0 || fail "a command-line >postfile: sent nothing"

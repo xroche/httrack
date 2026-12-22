@@ -1,7 +1,8 @@
 name: ci-scope
 description: >-
   Outputs full=true on a push or dispatch, and on a pull request that
-  tools/ci-scope.sh says needs every leg. The caller checks out tools/ci-scope.sh.
+  tools/ci-scope.sh says needs every leg, or whose API calls keep failing.
+  The caller checks out tools/.
 
 outputs:
   full:
@@ -23,9 +24,6 @@ runs:
         set -euo pipefail
         full=true
         if test "$EVENT" = pull_request; then
-            # Read the label live, so a re-run sees one added after the push.
-            gh api --paginate "repos/$REPO/issues/$PR/labels" --jq '.[].name' >"$RUNNER_TEMP/ci-scope-labels"
-            gh api --paginate "repos/$REPO/pulls/$PR/files" >"$RUNNER_TEMP/ci-scope-files.json"
-            full=$(bash tools/ci-scope.sh "$RUNNER_TEMP/ci-scope-files.json" "$RUNNER_TEMP/ci-scope-labels")
+            full=$(bash tools/ci-scope-pr.sh "$REPO" "$PR" "$RUNNER_TEMP")
         fi
         echo "full=$full" >>"$GITHUB_OUTPUT"
