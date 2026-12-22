@@ -73,5 +73,10 @@ both /~HTS-TMP/ text/html $host/_HTS-TMP/index.html $host/_HTS-TMP/index.html
 both /.../x.png image/png $host/x.png $host/x.png
 both /aux text/html $host/aux_.html $host/aux_/index.html
 both '/a*b' text/html $host/a_b.html $host/a_b/index.html
+# a length cut that ends a component on httrack's temporary folder
+if ! target_is_windows; then
+    selftest_queue_tail /_hts-tmp savename '/a*/~hts-tmpXXXXXXXXXXXXXXXXXXXX' \
+        application/octet-stream clean=1 filpad=108 padunit=X htmlpad=1850
+fi
 
 selftest_run_queued

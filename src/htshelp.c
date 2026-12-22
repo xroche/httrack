@@ -563,9 +563,8 @@ void help(const char *app, int more) {
           "no base64 tax on text, a shared asset stored once");
   infomsg(" %t  keep the original file extension, don't rewrite it from the "
           "MIME type (%t0 rewrite)");
-  infomsg("--clean-urls  save each page as a folder holding index.html, and "
-          "write links to it as the folder (about/). For a mirror served by a "
-          "web server");
+  infomsg("--clean-urls  save each page as a folder with index.html, and link "
+          "to the folder (about/), for a mirror served by a web server");
   infomsg
     ("  LN long names (L1 *long names / L0 8-3 conversion / L2 ISO9660 compatible)");
   infomsg

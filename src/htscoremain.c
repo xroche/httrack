@@ -1710,8 +1710,8 @@ static hts_boolean control_file_usable(httrackp *opt) {
                                 hts_control_file_check(opt, HTS_FALSE, NULL));
 }
 
-/* Name in buf the option --clean-urls cannot work with, and return why, or
-   return NULL when there is none. */
+/* Which option can --clean-urls not work with? Its name goes in buf, and the
+   reason is returned. NULL when there is none. */
 static const char *clean_urls_conflict(const httrackp *opt, hts_buf buf) {
   if (opt->savename_type > 0 && opt->savename_type % 100 != 0) {
     hts_buf_printf_clip(buf, "-N%d", opt->savename_type);
@@ -1734,27 +1734,50 @@ static const char *clean_urls_conflict(const httrackp *opt, hts_buf buf) {
   return NULL;
 }
 
+/* How reading hts-cache/doit.log ended. */
+typedef enum doit_log_read {
+  DOIT_LOG_OK,
+  DOIT_LOG_ABSENT,   /**< no file to read */
+  DOIT_LOG_TOO_LONG, /**< the line was cut, so it would resume another mirror */
+  DOIT_LOG_NO_MEMORY,
+} doit_log_read;
+
+/* Split the stored hts-cache/doit.log line into *tokens, which point into
+   *line. The caller frees *tokens with freet() and *line with StringFree(),
+   whatever the result. */
+static doit_log_read read_doit_log(httrackp *opt, String *line, char ***tokens,
+                                   int *ntokens) {
+  FILE *const fp = FOPEN(hts_logpath(opt, "hts-cache/doit.log"), "rb");
+  hts_boolean cut;
+
+  *tokens = NULL;
+  *ntokens = 0;
+  if (fp == NULL)
+    return DOIT_LOG_ABSENT;
+  /* a TAB is argument data, since the writer leaves it unquoted */
+  cut = hts_readline_alloc(fp, line, HTS_READLINE_ALLOC_MAX, HTS_LINE_DROP_FF);
+  fclose(fp);
+  if (cut)
+    return DOIT_LOG_TOO_LONG;
+  /* "" unquotes to empty but is still a real token (#106) */
+  *tokens = hts_split_args(StringBuffRW(*line), ntokens,
+                           HTS_SPLIT_STRIP_QUOTES | HTS_SPLIT_DROP_EMPTY);
+  return *tokens != NULL ? DOIT_LOG_OK : DOIT_LOG_NO_MEMORY;
+}
+
 /* Does the stored hts-cache/doit.log hold --clean-urls? HTS_DEFAULT when
    there is none to read. */
 static hts_tristate stored_clean_urls(httrackp *opt) {
-  FILE *const fp = FOPEN(hts_logpath(opt, "hts-cache/doit.log"), "rb");
   String line = STRING_EMPTY;
   hts_tristate found = HTS_DEFAULT;
   char **tokens;
-  int ntokens = 0, i;
+  int ntokens, i;
 
-  if (fp == NULL)
-    return HTS_DEFAULT;
-  (void) !hts_readline_alloc(fp, &line, HTS_READLINE_ALLOC_MAX,
-                             HTS_LINE_DROP_FF);
-  fclose(fp);
-  tokens = hts_split_args(StringBuffRW(line), &ntokens,
-                          HTS_SPLIT_STRIP_QUOTES | HTS_SPLIT_DROP_EMPTY);
-  if (tokens != NULL) {
+  if (read_doit_log(opt, &line, &tokens, &ntokens) == DOIT_LOG_OK) {
     found = HTS_FALSE;
+    /* doit.log stores the short form */
     for (i = 0; i < ntokens; i++) {
-      if (strcmp(tokens[i], "-@U") == 0 ||
-          strcmp(tokens[i], "--clean-urls") == 0)
+      if (strcmp(tokens[i], "-@U") == 0)
         found = HTS_TRUE;
     }
   }
@@ -2084,31 +2107,22 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
   /* load doit.log and insert in current command line */
   if (fexist_utf8(hts_logpath(opt, "hts-cache/doit.log")) && (argv_url <= 0)) {
-    FILE *fp = FOPEN(hts_logpath(opt, "hts-cache/doit.log"), "rb");
-    if (fp) {
-      int insert_after = 1; /* insert after the program name */
+    String buff = STRING_EMPTY;
+    char **tokens;
+    int ntokens;
+    const doit_log_read got = read_doit_log(opt, &buff, &tokens, &ntokens);
 
-      String buff = STRING_EMPTY;
-      char **tokens;
-      int ntokens = 0;
+    if (got == DOIT_LOG_TOO_LONG) {
+      StringFree(buff);
+      cmdl_panic(opt, "Error, hts-cache/doit.log is too long to resume "
+                      "the mirror");
+      return -1;
+    }
+    if (got != DOIT_LOG_ABSENT) {
+      int insert_after = 1; /* insert after the program name */
       int i;
       hts_boolean ok;
-      /* a TAB is argument data, since the writer leaves it unquoted */
-      const hts_boolean cut = hts_readline_alloc(
-          fp, &buff, HTS_READLINE_ALLOC_MAX, HTS_LINE_DROP_FF);
 
-      fclose(fp);
-      fp = NULL;
-      /* any argument dropped would resume a different mirror */
-      if (cut) {
-        StringFree(buff);
-        cmdl_panic(opt, "Error, hts-cache/doit.log is too long to resume "
-                        "the mirror");
-        return -1;
-      }
-      /* "" unquotes to empty but is still a real token (#106) */
-      tokens = hts_split_args(StringBuffRW(buff), &ntokens,
-                              HTS_SPLIT_STRIP_QUOTES | HTS_SPLIT_DROP_EMPTY);
       for (i = 0; tokens != NULL && i < ntokens; i++) {
         /* inserted in order, after the program name */
         if (!cmdl_ins(x_cmd, tokens[i], insert_after))
@@ -3900,8 +3914,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
     if (why != NULL) {
       hts_buf_printf_clip(HTS_BUF(opt->state._hts_errmsg),
-                          "--clean-urls cannot be used with %s: %s", other,
-                          why);
+                          "--clean-urls cannot be used with %s, because %s",
+                          other, why);
       return -1;
     }
   }
@@ -4149,12 +4163,12 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
         fprintf(opt->log, LF);
       }
       if (clean_urls_switched) {
-        const char *const now = opt->clean_urls ? "on" : "off";
+        const char *const before = opt->clean_urls ? "off" : "on";
 
         hts_log_print(opt, LOG_WARNING,
-                      "--clean-urls is %s since the last run, so every page "
-                      "is renamed and the purge deletes the old names",
-                      now);
+                      "--clean-urls was %s in the last run, so every page is "
+                      "renamed and the purge deletes the old names",
+                      before);
       }
       if (opt->clean_urls && opt->urlmode == HTS_URLMODE_KEEP_ORIGINAL)
         hts_log_print(opt, LOG_WARNING,

@@ -144,8 +144,8 @@ const char *const hts_optalias[][4] = {
   {"stats-patterns", "-@P", "onoff",
    "report the crawl's URLs grouped by pattern, in the log and in --events"},
   {"clean-urls", "-@U", "single",
-   "save each page as a folder holding index.html, and write links to it as "
-   "the folder (about/). For a mirror served by a web server"},
+   "save each page as a folder with index.html, and link to the folder "
+   "(about/), for a mirror served by a web server"},
   {"control", "-@C", "param1",
    "read JSON commands from this file: pause, resume, stop, status, add_url, "
    "setfilters"},

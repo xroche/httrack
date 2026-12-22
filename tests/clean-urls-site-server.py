@@ -95,6 +95,11 @@ PAGES = {
     # -%t: a file at /t, and a page under /t/
     "/clash/": ("clash", ["/t", "/t/page"], ""),
     "/t/page": ("t page", [], ""),
+    # two ':' pages, and a page whose name ends like index.html
+    "/colon/": ("colon", ["/colon/Help:A", "/colon/Help:B", "/colon/myindex.html"], ""),
+    "/colon/Help:A": ("help a", [], ""),
+    "/colon/Help:B": ("help b", [], ""),
+    "/colon/myindex.html": ("my index", [], ""),
 }
 
 FILES = {

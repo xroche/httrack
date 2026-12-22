@@ -276,7 +276,7 @@ static void cleanEndingSpace(char *s) {
 
     while (last > seg && last[-1] == ' ')
       last--;
-    if (strippedToComponentEnd(seg) || seg == last)
+    if (strippedToComponentEnd(seg))
       last = seg;
     memmove(out, seg, (size_t) (last - seg));
     out += last - seg;
@@ -296,18 +296,14 @@ static void clean_ending(const httrackp *opt, char *s) {
     cleanEndingSpaceOrDot(s);
 }
 
-/* httrack's own temporary folder, which no URL may land in (#774) */
-#define HTS_TMPDIR_NAME "~hts-tmp"
-
 /* Rename a component named like httrack's temporary folder, whose '~' the
    --clean-urls cleanup kept. */
 static void escapeTmpDir(char *s) {
   char *c = s;
-  const size_t len = sizeof(HTS_TMPDIR_NAME) - 1;
+  const size_t len = sizeof(HTS_TMPDIR) - 1;
 
   for (;;) {
-    if (hts_starts_with_ci(c, HTS_TMPDIR_NAME) &&
-        (c[len] == '/' || c[len] == '\0'))
+    if (hts_starts_with_ci(c, HTS_TMPDIR) && (c[len] == '/' || c[len] == '\0'))
       c[0] = '_';
     c = strchr(c, '/');
     if (c == NULL)
@@ -316,8 +312,8 @@ static void escapeTmpDir(char *s) {
   }
 }
 
-/* The host as --clean-urls saves it: its folder keeps today's name, since it
-   is the folder people deploy rather than a part of the URL path. */
+/* Returns the host folder name under --clean-urls. It keeps today's name,
+   because it is the folder people deploy rather than a part of the URL path. */
 static const char *clean_urls_host(const httrackp *opt, hts_buf buf,
                                    const char *host) {
   char *c;
@@ -332,9 +328,6 @@ static const char *clean_urls_host(const httrackp *opt, hts_buf buf,
   return buf.p;
 }
 
-/* bit of opt->state.debug_state: the Windows-copy warning was logged */
-#define CLEAN_URLS_COLON_WARNED 2u
-
 /* Does name end with the component path, on a component boundary? */
 static hts_boolean ends_with_path(const char *name, const char *path) {
   const size_t nl = strlen(name), pl = strlen(path);
@@ -343,8 +336,8 @@ static hts_boolean ends_with_path(const char *name, const char *path) {
          (nl == pl || name[nl - pl - 1] == '/');
 }
 
-/* --clean-urls: warn about a page whose saved path differs from its URL path
-   url_path, which a web server serving the mirror then cannot answer. */
+/* Under --clean-urls, warn about a page whose saved path differs from its URL
+   path url_path, because a web server serving the mirror cannot answer it. */
 static void clean_urls_check_page(httrackp *opt, const char *adr,
                                   const char *fil_complete,
                                   const char *url_path, const char *save) {
@@ -357,8 +350,8 @@ static void clean_urls_check_page(httrackp *opt, const char *adr,
     rel += StringLength(opt->path_html_utf8);
   while (*path == '/')
     path++;
-  /* the page itself, or the folder index a server answers it with; whatever
-     folder precedes it is the one to deploy */
+  /* the saved path ends with the page, or with the folder index a server
+     answers it with, and whatever folder precedes it is the one to deploy */
   strcpybuff(folder, path);
   if (folder[0] != '\0' && hts_lastchar(folder) != '/')
     (void) !hts_buf_try_cat(HTS_BUF(folder), "/");
@@ -368,8 +361,8 @@ static void clean_urls_check_page(httrackp *opt, const char *adr,
                   "%s%s saved as %s, which does not answer at its URL",
                   adr_nologin(opt, adr), fil_complete, save);
   if (strchr(rel, ':') != NULL &&
-      (opt->state.debug_state & CLEAN_URLS_COLON_WARNED) == 0) {
-    opt->state.debug_state |= CLEAN_URLS_COLON_WARNED;
+      (opt->state.debug_state & HTS_LOGGED_COLON_NAME) == 0) {
+    opt->state.debug_state |= HTS_LOGGED_COLON_NAME;
     hts_log_print(opt, LOG_WARNING,
                   "%s holds a ':', so this mirror cannot be copied to Windows",
                   save);
@@ -1023,9 +1016,9 @@ hts_boolean hts_placeholder_awaits_type(const httrackp *opt, const char *save) {
  */
 #define URL_SAVENAME_REPROBE 1
 
-/* Does the --clean-urls layout rule save this page as a folder? Only a 2xx
-   HTML page with no query, whose last segment has no page extension. */
-static hts_boolean clean_urls_folds(const httrackp *opt, const char *adr,
+/* Does the --clean-urls layout rule save this page as a folder? It does for a
+   2xx HTML page with no query whose last segment has no page extension. */
+static hts_boolean clean_urls_folds(const httrackp *opt,
                                     const char *fil_complete, const char *fil,
                                     int ext_chg, const char *ext,
                                     int resolved_status) {
@@ -1033,8 +1026,7 @@ static hts_boolean clean_urls_folds(const httrackp *opt, const char *adr,
 
   if (!opt->clean_urls || !HTTP_IS_OK(resolved_status) || ext_chg != 1 ||
       hts_strcasecmp(ext, "html") != 0 || strchr(fil_complete, '?') != NULL ||
-      hts_starts_with_ci(adr, "ftp://") || !strnotempty(fil) ||
-      hts_lastchar(fil) == '/')
+      !strnotempty(fil) || hts_lastchar(fil) == '/')
     return HTS_FALSE;
   dot = hts_path_ext_dot(fil, "/");
   if (dot != NULL) {
@@ -1059,12 +1051,14 @@ static hts_boolean savename_free_for_chain(const httrackp *opt, int holder,
 
 // Build the local save name (save) from adr/fil; renames on collision
 // (e.g. INDEX.HTML vs index.html).
+// url_only names it from the URL and headers alone, with no cache read,
+// collision rename or --clean-urls warning.
 static int url_savename_try(lien_adrfilsave *const afs,
                             lien_adrfil *const former, const char *referer_adr,
                             const char *referer_fil, httrackp *opt,
                             struct_back *sback, cache_back *cache,
                             hash_struct *hash, int ptr, int numero_passe,
-                            const lien_back *headers, hts_boolean page_name) {
+                            const lien_back *headers, hts_boolean url_only) {
   char catbuff[CATBUFF_SIZE];
   const int is_redirect = headers != NULL && HTTP_IS_REDIRECT(headers->r.statuscode);
   const char *mime_type = headers != NULL && !is_redirect ? headers->r.contenttype : NULL;
@@ -1101,7 +1095,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
   // pour changement d'extension ou de nom (content-disposition)
   int ext_chg = 0, ext_chg_delayed = 0;
-  int resolved_status = 0; /* status of the reply that gave the type, or 0 */
+  /* status of the reply that gave the type; 0 when no reply did */
+  int resolved_status = 0;
   hts_boolean mime_refused = HTS_FALSE;
   /* -%D0 dropped the cache entry to wait for the server's type */
   hts_boolean type_unconfirmed = HTS_FALSE;
@@ -1275,13 +1270,13 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
           previous_save[0] = '\0';
           /* --clean-urls names a page apart from a file, so a type that
-             changed since the cache was written must rename it: a reply,
-             or a probe for one, decides rather than the cache */
+             changed since the cache was written must rename it. A reply, or
+             a probe for one, decides the type rather than the cache. */
           const hts_boolean replied = headers != NULL &&
                                       HTTP_IS_OK(headers->r.statuscode) &&
                                       strnotempty(headers->r.contenttype);
 
-          if (!page_name && !(opt->clean_urls && (headers == NULL || replied)))
+          if (!(opt->clean_urls && (headers == NULL || replied)))
             r = cache_read_including_broken(opt, cache, adr, fil,
                                             HTS_BUF(previous_save),
                                             hts_buf_none()); // test only
@@ -1639,9 +1634,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
   // - - - DEBUT NOMMAGE - - -
 
-  // --clean-urls: a page becomes a folder holding index.html
-  if (clean_urls_folds(opt, adr_complete, fil_complete, fil, ext_chg, ext,
-                       resolved_status)) {
+  // under --clean-urls a page becomes a folder holding index.html
+  if (clean_urls_folds(opt, fil_complete, fil, ext_chg, ext, resolved_status)) {
     (void) !hts_buf_try_cat(HTS_BUF(fil), "/");
     ext_chg = 0;
   }
@@ -2085,8 +2079,6 @@ static int url_savename_try(lien_adrfilsave *const afs,
   clean_ending(opt, afs->save);
   /* Blanking a dots-only component leaves '//' behind. */
   cleanDoubleSlash(afs->save);
-  if (clean_urls_keeps_chars(opt))
-    escapeTmpDir(afs->save);
 
   // conversion 8-3 .. y compris pour les répertoires
   if (opt->savename_83) {
@@ -2337,6 +2329,9 @@ static int url_savename_try(lien_adrfilsave *const afs,
             ? hts_buf_at(afs->save, HTS_SAVENAME_CAP - parentBytes + 1)
             : HTS_BUF(afs->save));
   }
+  /* after every cut, which can end a component on "~hts-tmp" */
+  if (clean_urls_keeps_chars(opt))
+    escapeTmpDir(afs->save);
 #undef MAX_UTF8_SEQ_CHARS
 #undef MIN_LAST_SEG_RESERVE
 #undef MAX_LAST_SEG_RESERVE
@@ -2365,7 +2360,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
   // rename on collision: the ADR_PATH lookup at the top of url_savename()
   // returned any link this URL already is, so the name's holder is another URL
-  if (!page_name && opt->liens != NULL &&
+  if (!url_only && opt->liens != NULL &&
       !savename_free_for_chain(
           opt, hash_read(hash, afs->save, NULL, HASH_STRUCT_FILENAME), ptr,
           former)) {
@@ -2392,7 +2387,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
       }
     }
   }
-  if (opt->clean_urls && !page_name && opt->liens != NULL &&
+  /* an error page keeps today's name on purpose, so it draws no warning */
+  if (opt->clean_urls && !url_only && opt->liens != NULL &&
       !IS_DELAYED_EXT(afs->save) &&
       (resolved_status == 0 || HTTP_IS_OK(resolved_status))) {
     const char *const dot = hts_path_ext_dot(afs->save, "/");
@@ -2440,7 +2436,7 @@ hts_boolean url_savename_page(lien_adrfilsave *const afs, httrackp *opt,
   r = url_savename_try(afs, NULL, "", "", opt, NULL, NULL, hash, -1, 0, page,
                        HTS_TRUE);
   freet(page);
-  return r == 0 && !IS_DELAYED_EXT(afs->save);
+  return r == 0;
 }
 
 /* Build the md5-based name into b. */

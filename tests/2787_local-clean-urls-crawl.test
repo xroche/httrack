@@ -143,6 +143,16 @@ assert_eq './clash/index.html
 ./t/page/index.html' "$(files "$tmpdir/clash/$host")" "clash files"
 assert_eq 'href="../t" href="../t/page/" ' "$(hrefs clash clash/index.html)" "clash links"
 
+# The ':' warning comes once a mirror; "myindex.html" keeps its name in a link
+crawl colon /colon/ --clean-urls
+assert_eq './colon/Help:A/index.html
+./colon/Help:B/index.html
+./colon/index.html
+./colon/myindex.html' "$(files "$tmpdir/colon/$host")" "colon files"
+assert_eq 'href="Help%3aA/" href="Help%3aB/" href="myindex.html" ' \
+    "$(hrefs colon colon/index.html)" "colon links"
+assert_eq 1 "$(log_lines colon 'cannot be copied to Windows')" "colon warnings"
+
 # Without the option: today's names, and no warning
 crawl off /
 test -f "$tmpdir/off/$host/about.html" || fail "off: no about.html"

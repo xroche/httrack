@@ -268,7 +268,7 @@ HTS_CHECK_RESULT const char *hts_dirty_attr_name(const char *quote,
 
 /* Does a redirect (cur_adr,cur_fil)->(moved_adr,moved_fil) stay on one saved
    file? Under --clean-urls it compares the name the source holds (cur_sav,
-   or its page name when empty or a placeholder) with the target's; otherwise
+   or its page name when empty or a placeholder) with the target's. Otherwise
    it is hts_redirect_same_savefile(). Crawl thread only. */
 HTS_CHECK_RESULT hts_boolean hts_redirect_same_file(
     httrackp *opt, hash_struct *hash, const char *cur_adr, const char *cur_fil,

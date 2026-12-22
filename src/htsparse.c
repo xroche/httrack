@@ -2960,8 +2960,8 @@ static int warn_once_level(hts_boolean *const warned) {
   return level;
 }
 
-/* --clean-urls: write a link to a saved index.html as its folder, and the
-   page's own folder as "./", since a link is never empty. */
+/* Under --clean-urls, write a link to a saved index.html as its folder, and
+   the page's own folder as "./", since a link is never empty. */
 static void clean_urls_link(const httrackp *opt, hts_buf link) {
   const size_t dl = sizeof(DEFAULT_HTML) - 1;
   const size_t len = strlen(link.p);
@@ -4714,7 +4714,7 @@ hts_boolean hts_redirect_same_file(httrackp *opt, hash_struct *hash,
   strcpybuff(moved.af.adr, moved_adr);
   strcpybuff(moved.af.fil, moved_fil);
   /* a placeholder is no name yet */
-  if (cur_sav != NULL && strnotempty(cur_sav) && !IS_DELAYED_EXT(cur_sav))
+  if (strnotempty(cur_sav) && !IS_DELAYED_EXT(cur_sav))
     strcpybuff(cur.save, cur_sav);
   else if (!url_savename_page(&cur, opt, hash))
     return HTS_FALSE;

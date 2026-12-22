@@ -1876,8 +1876,8 @@ static int st_hashkey_bounds(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
-/* --clean-urls: is (cur, cur_sav) -> moved a same-file redirect? A prior row
-   "!fil sav" records a link first. */
+/* Under --clean-urls, is (cur, cur_sav) -> moved a same-file redirect? A prior
+   row "!fil sav" records a link first. */
 static int st_redirect_samefile_clean(httrackp *opt) {
   static const struct {
     const char *cur, *cur_sav, *moved;
@@ -1888,7 +1888,7 @@ static int st_redirect_samefile_clean(httrackp *opt) {
       {"/about/", "foo.com/about/index.html", "/about", 1, 1},
       {"/about", "", "/about/", 0, 0},
       {"/about/", "foo.com/about/index.html", "/about", 0, 0},
-      /* a placeholder is no name: the source's page name stands in */
+      /* a placeholder is no name, so the source's page name stands in */
       {"/about", "foo.com/about.3.delayed", "/about/", 1, 1},
       {"/a", "", "/b", 1, 0},
       {"/A", "", "/a", 1, 0},
@@ -1898,7 +1898,7 @@ static int st_redirect_samefile_clean(httrackp *opt) {
       /* /a holds a/index.html, and /a/ is not named yet */
       {"!/a", "foo.com/a/index.html", NULL, 1, 0},
       {"/a", "foo.com/a/index.html", "/a/", 1, 1},
-      /* then /a/ takes the collision name: the two are distinct files */
+      /* then /a/ takes the collision name, because the two are distinct */
       {"!/a/", "foo.com/a/index-2.html", NULL, 1, 0},
       {"/a/", "foo.com/a/index-2.html", "/a", 1, 0},
       {"/a", "foo.com/a/index.html", "/a/", 1, 0},

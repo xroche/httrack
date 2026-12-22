@@ -1,8 +1,8 @@
 #!/bin/bash
 #
 # --clean-urls (#2784): an update keeps the tree, renames a page that became a
-# file, and switching the option off renames and purges with a warning. Each
-# option the layout cannot work with is refused before any request.
+# file, and switching the option off or on renames and purges with a warning.
+# Each option the layout cannot work with is refused before any request.
 
 set -euo pipefail
 
@@ -87,13 +87,20 @@ mark
 run off "$url" -O "$tmpdir/m" "${common[@]}"
 assert_eq 'REQ GET /missing 404
 REQ GET /moved 301' "$(answers)" "off requests"
-assert_eq 1 "$(count_matching_lines 'Warning: 	--clean-urls is off since the last run, so every page is renamed and the purge deletes the old names' "$tmpdir/m/hts-log.txt")" "off warning"
+assert_eq 1 "$(count_matching_lines 'Warning: 	--clean-urls was on in the last run, so every page is renamed and the purge deletes the old names' "$tmpdir/m/hts-log.txt")" "off warning"
 assert_match '<h1>about</h1>' "$(cat "$mirror/about.html")" "off about.html"
 assert_match '<h1>about php</h1>' "$(cat "$mirror/about-2.html")" "off about-2.html"
 test ! -e "$mirror/about/index.html" || fail "off: about/index.html kept"
 test ! -e "$mirror/node/12/index.html" || fail "off: node/12/index.html kept"
 assert_eq 'href="node/12.html" href="index.html" href="about.html" href="blog/index.html#top" href="docs/index.html#top" href="forum4658.html?page=2" href="logo.png" ' \
     "$(links about.html)" "off about links"
+
+# And back on: the same warning, the other way
+run on "$url" -O "$tmpdir/m" "${common[@]}" --clean-urls
+assert_eq 1 "$(count_matching_lines 'Warning: 	--clean-urls was off in the last run, so every page is renamed and the purge deletes the old names' "$tmpdir/m/hts-log.txt")" "on warning"
+assert_match '<h1>about</h1>' "$(cat "$mirror/about/index.html")" "on about/"
+assert_match '<h1>about php</h1>' "$(cat "$mirror/about.html")" "on about.html"
+test ! -e "$mirror/about-2.html" || fail "on: about-2.html kept"
 
 # Refusals: one line naming both options, and no request
 for opt in -N1 -N5 -N99 -N101 -N105 -N199 -N1001 -N1005 -N1099 -%Z -%M \
@@ -109,7 +116,7 @@ for opt in -N1 -N5 -N99 -N101 -N105 -N199 -N1001 -N1005 -N1099 -%Z -%M \
     run_with_timeout 60 httrack "$url" -O "$tmpdir/refused" "${common[@]}" \
         --clean-urls "$opt" >"$tmpdir/refused.out" 2>&1 || rc=$?
     test "$rc" -ne 0 || fail_dump "$opt: accepted" "$tmpdir/refused.out"
-    assert_eq "* --clean-urls cannot be used with $opt: $why" \
+    assert_eq "* --clean-urls cannot be used with $opt, because $why" \
         "$(tr -d '\r' <"$tmpdir/refused.out")" "$opt refusal"
     assert_eq "" "$(answers)" "$opt requests"
     test ! -e "$tmpdir/refused" || fail "$opt: wrote $tmpdir/refused"

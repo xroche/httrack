@@ -763,8 +763,8 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
 
               // Data is supposed to be on disk
               if (!dataincache) {
-                /* where the file stays: --clean-urls probes a cached file's
-                   type under a placeholder, which must not take its name */
+                /* --clean-urls probes a cached file's type under a
+                   placeholder name, so the file stays at its old name */
                 const char *on_disk = target_save;
 
                 r.msg[0] = '\0';
