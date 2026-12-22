@@ -297,9 +297,9 @@ static void wp_push(wp_ctx *c, wp_words *a, const char *w) {
 
 static void wp_word(wp_ctx *c, const char *w) { wp_push(c, &c->words, w); }
 
-/* Record W, a scan-rule word as typed, when the caller asked for them. */
+/* Record W, a scan-rule word as typed, when the caller asked for the list. */
 static void wp_drop(wp_ctx *c, const char *w) {
-  if (c->want_dropped && w[0] != '\0')
+  if (c->want_dropped)
     wp_push(c, &c->dropped, w);
 }
 
@@ -794,11 +794,12 @@ static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {
 
       StringClear(option);
       /* (none) is a value, or else an empty word the engine skips */
-      if (value || StringLength(rule) == 0) {
-        if (value)
-          wp_drop(c, scratch);
+      if (value) {
+        wp_drop(c, scratch);
         continue;
       }
+      if (StringLength(rule) == 0)
+        continue;
       /* Unlike WinHTTrack, which passes an option typed here through. */
       if (wp_is_option(StringBuff(rule))) {
         StringCopy(option, StringBuff(rule));
@@ -1197,10 +1198,6 @@ char **hts_winprofile_argv_used(const char *text, size_t len, int *argc,
   wp_legacy(&c);
   wp_compact(&c);
   wp_args(&c);
-  if (dropped != NULL) {
-    *dropped = wp_take(&c.dropped, c.failed);
-    c.failed = *dropped == NULL;
-  }
   n = TypedArraySize(c.words);
   if (!c.failed && n < (size_t) INT_MAX &&
       (argv = (char **) malloct((n + 2) * sizeof(char *))) != NULL) {
@@ -1212,8 +1209,6 @@ char **hts_winprofile_argv_used(const char *text, size_t len, int *argc,
     if (hts_winprofile_allowed((const char *const *) (argv + 1), n) &&
         hts_check_argv((int) n + 1, argv, NULL) == HTS_LIVE_OK) {
       memmove(argv, argv + 1, (n + 1) * sizeof(char *));
-      if (argc != NULL)
-        *argc = (int) n;
     } else {
       freet(argv);
     }
@@ -1223,10 +1218,15 @@ char **hts_winprofile_argv_used(const char *text, size_t len, int *argc,
       freet(TypedArrayNth(c.words, i));
   }
   TypedArrayFree(c.words);
-  if (argv == NULL && dropped != NULL) {
-    hts_winprofile_argv_free(*dropped);
-    *dropped = NULL;
+  if (dropped != NULL) {
+    *dropped = wp_take(&c.dropped, argv == NULL);
+    if (*dropped == NULL) {
+      hts_winprofile_argv_free(argv);
+      argv = NULL;
+    }
   }
+  if (argv != NULL && argc != NULL)
+    *argc = (int) n;
   for (i = 0; i < WINPROFILE_KEY_COUNT; i++)
     freet(c.raw[i]);
   freet(c.charset);

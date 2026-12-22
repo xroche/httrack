@@ -369,10 +369,11 @@ static int wp_qt_keys(void) {
 static int wp_dropped(void) {
   static const char mixed[] =
       "WildCardFilters=+*.png \"+*.gif\" -r6 -O /x www.x.com/ file:///etc "
-      "-*.zip -localhost\n";
+      "-*.zip -localhost -&r6\n";
   static const char *const kept[] = {"+*.png", "www.x.com/", "-*.zip", NULL};
-  static const char *const refused[] = {"\"+*.gif\"",  "-r6",        "-O", "/x",
-                                        "file:///etc", "-localhost", NULL};
+  static const char *const refused[] = {
+      "\"+*.gif\"",  "-r6",        "-O",   "/x",
+      "file:///etc", "-localhost", "-&r6", NULL};
   static const char *const none[] = {NULL};
   static const char clean[] = "WildCardFilters=+*.png -*.gif\n";
   char *poison = NULL;
