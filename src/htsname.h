@@ -66,6 +66,9 @@ HTS_STATIC int strendwith_(const char *a, const char *b) {
 #define HTS_DEF_FWSTRUCT_httrackp
 typedef struct httrackp httrackp;
 #endif
+/* Is save an --update -%D0 placeholder, waiting for the server's type? */
+hts_boolean hts_placeholder_awaits_type(const httrackp *opt, const char *save);
+
 #ifndef HTS_DEF_FWSTRUCT_lien_url
 #define HTS_DEF_FWSTRUCT_lien_url
 typedef struct lien_url lien_url;

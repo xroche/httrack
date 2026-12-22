@@ -1379,12 +1379,6 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
     for (loops = 0, continue_loop = 1;
          IS_DELAYED_EXT(afs->save) && continue_loop && loops < 7; loops++) {
       continue_loop = 0;
-      /* #15: snapshot the Cookie header THIS url would send, so only its own
-         self-redirect Set-Cookie trips the retry, not a concurrent slot's. */
-      cookie_before[0] = '\0';
-      if (opt->accept_cookie && opt->cookie != NULL)
-        http_cookie_header(opt->cookie, afs->af.adr, afs->af.fil,
-                           HTS_BUF(cookie_before));
 
       /* a redirect target too, before the wait a pause holds */
       hts_control_queued(opt, afs->af.adr, afs->af.fil);
@@ -1522,6 +1516,17 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                         delayed_back.r.contenttype);
         }
 
+        /* #15: snapshot this URL's own Cookie header, so only its own
+           Set-Cookie retries it. A hop replayed from memory sends nothing. */
+        const hts_boolean cookie_watch = opt->accept_cookie &&
+                                         opt->cookie != NULL && b >= 0 &&
+                                         back_in_flight(&back[b]);
+
+        cookie_before[0] = '\0';
+        if (cookie_watch)
+          http_cookie_header(opt->cookie, afs->af.adr, afs->af.fil,
+                             HTS_BUF(cookie_before));
+
         /* Wait for headers to be received */
         if (b >= 0) {
           back_set_locked(sback, b); // Locked entry
@@ -1607,7 +1612,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
             /* #15: cookie-wall signal: this URL's own Cookie header changed
                across its self-redirect (a Set-Cookie it just set). */
             cookie_after[0] = '\0';
-            if (opt->accept_cookie && opt->cookie != NULL)
+            if (cookie_watch)
               http_cookie_header(opt->cookie, afs->af.adr, afs->af.fil,
                                  HTS_BUF(cookie_after));
             cookies_changed = strcmp(cookie_before, cookie_after) != 0;
@@ -1767,6 +1772,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
           if (b >= 0) {
             /* before the url_sav patch blinds every cleanup to it (#483) */
             back_delayed_drop_stale(opt, &back[b], afs->save);
+            back_delayed_move_previous(opt, cache, &back[b], afs->save);
             /* patch url_sav BEFORE finalize: it records/caches under this name
              */
             strcpybuff(back[b].url_sav, afs->save);

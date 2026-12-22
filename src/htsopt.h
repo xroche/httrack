@@ -726,6 +726,9 @@ struct httrackp {
   hts_boolean stats_patterns; /**< --stats-patterns. ABI tail field */
   void *patterns_state; /**< its counts (hts_patterns*), engine-owned, which
                              copy_htsopt skips. ABI tail field */
+  void *owned_files;    /**< the files this mirror vouches for, engine-owned
+                             (htscore.c), which copy_htsopt skips. ABI tail
+                             field */
 };
 
 /** Running statistics for a mirror. */

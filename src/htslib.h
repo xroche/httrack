@@ -448,6 +448,8 @@ HTS_CHECK_RESULT int http_sendhead(httrackp *opt, t_cookie *cookie, int mode,
    port in adr is ignored (see cookie_host). Returns cookies emitted. */
 int http_cookie_header(t_cookie *cookie, const char *adr, const char *path,
                        hts_buf dst);
+/* How many times this process has walked a cookie jar for a Cookie header. */
+int hts_cookie_jar_walks(void);
 
 /* True if the raw CRLF-separated header block, a request one we build or a
    response one we received, starts a line with `field_name`, given without the
@@ -645,6 +647,10 @@ const char *hts_dns_strerror(const hts_dns_result *res);
 /* People read this message beside STATUSCODE_ADDR_REFUSED, and code must
    never test it. */
 #define HTS_ADDR_REFUSED_MSG "Refused: the server's address is private"
+#define HTS_ADDR_PANEL_MSG "Refused: the WebHTTrack panel's own address"
+
+/* Is addr, at port, the panel hts_set_panel_port() named? */
+HTS_CHECK_RESULT hts_boolean hts_addr_is_panel(const SOCaddr *addr, int port);
 
 /* The IP address of a, in network order: 4 bytes for IPv4 and for an
    IPv4-mapped IPv6 address, 16 for IPv6, empty for any other family. The span
