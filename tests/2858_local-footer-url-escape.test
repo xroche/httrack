@@ -1,0 +1,36 @@
+#!/bin/bash
+# A -%F footer percent-encodes the quotes and blanks of a page URL, so the URL
+# cannot close the attribute it is written in. A header value keeps blanks.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_2858.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+root="$tmpdir/root"
+mkdir -p "$root/ftr"
+# The parser decodes the entity, so the stored URL holds a raw quote and blanks.
+printf '<html><head><title>t</title></head><body>x</body></html>\n' \
+    >"$root/ftr/it's a page.html"
+printf '<a href="it&#39;s a page.html">x</a>\n' >"$root/ftr/index.html"
+
+require_httrack
+local_server_start --root "$root" --log "$tmpdir/server.log"
+local_crawl --log "$tmpdir/crawl.log" -O "$tmpdir/out" --quiet --robots=0 \
+    --timeout=30 --retries=0 \
+    -%F "<a href='{url}' title={path}>{addr}</a><!-- {lastmodified} -->" \
+    "http://127.0.0.1:$SRV_PORT/ftr/index.html" || fail "crawl failed"
+
+page=$(cat "$tmpdir/out/127.0.0.1_$SRV_PORT/ftr/it"*page.html) ||
+    fail "page not mirrored"
+host="127.0.0.1:$SRV_PORT"
+path="/ftr/it%27s%20a%20page.html"
+command grep -qF "<a href='http://$host$path' title=$path>$host</a>" \
+    <<<"$page" || fail "URL not encoded in the footer: $page"
+command grep -qE '<!-- [A-Z][a-z]{2}, [0-9]{2} [A-Z][a-z]{2} [0-9]{4} [0-9:]{8} GMT -->' \
+    <<<"$page" || fail "Last-Modified not verbatim in the footer: $page"

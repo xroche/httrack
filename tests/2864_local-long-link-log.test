@@ -1,0 +1,106 @@
+#!/bin/bash
+#
+# A page repeating a link too long to save, rewrite or travel-test, or a
+# robots meta tag, logs one warning a page (one error a mirror), not one a repeat.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+skip_on_windows "the fixture is 341 directories deep, past MAX_PATH"
+# A smaller PATH_MAX cuts save names below 1024 bytes: no name is too long.
+path_max=$(getconf PATH_MAX / 2>/dev/null || true)
+if ! [[ $path_max =~ ^[0-9]+$ ]] || ((path_max < 4096)); then
+    skip "PATH_MAX ${path_max:-unknown} keeps save names under 1024 bytes"
+fi
+python=$(find_python) || skip "python3 not found"
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_2864.XXXXXX") || exit 1
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+# The deep pages get saved, and their names are 700 bytes before this prefix.
+test "${#tmpdir}" -lt 200 || skip "TMPDIR is too long for the deep pages"
+
+# From 341 directories down, the way back to the root is 341 times "../",
+# 1023 bytes, which leaves no room for a file name in a relative link.
+deep=$(repeat_chars 341 a | sed 's|a|a/|g')
+repeats=40
+
+"$python" - "${tmpdir}/site" "$deep" "$repeats" <<'PY'
+import os
+import sys
+
+site, deep, repeats = sys.argv[1], sys.argv[2], int(sys.argv[3])
+
+# A 999-byte directory is accepted as a URL, and its index.html then gets a
+# save name of more than 1023 bytes.
+long_dir = "/" + "a/" * 499
+
+
+def srcset(link):
+    return '<img srcset="' + (link + ", ") * repeats + '">'
+
+
+# Both kinds on the same page: one warning must not silence the other.
+both = '<base href="%s">\n' % long_dir + srcset("./") + srcset("/")
+pages = {
+    "index.html": "home",
+    "start.html": '<a href="%sp1.html">1</a><a href="%sp2.html">2</a>' % (deep, deep),
+    # under the base, "./" cannot be saved; "/" can, but cannot be rewritten
+    deep + "p1.html": both,
+    deep + "p2.html": both,
+    # a crawl started in d/ refuses /x.gif, and cannot measure how far up it is
+    "d/s.html": '<a href="%sw.html">x</a>' % deep,
+    "d/" + deep + "w.html": srcset("/x.gif"),
+    "m.html": '<meta name="robots" content="nofollow">' * repeats,
+}
+for path, html in pages.items():
+    os.makedirs(os.path.dirname(os.path.join(site, path)), exist_ok=True)
+    with open(os.path.join(site, path), "w") as out:
+        out.write(html)
+PY
+
+local_server_start --root "${tmpdir}/site"
+
+# crawl NAME START PAGE...: mirror START into NAME, then check that every PAGE
+# was saved. -Z keeps the debug lines, which is where the repeats now go.
+crawl() {
+    local name=$1 start=$2 page
+    shift 2
+    local_crawl --log "${tmpdir}/${name}.out" "${BASEURL}/${start}" \
+        -O "${tmpdir}/${name}" --quiet -Z --robots="${ROBOTS:-0}" --timeout=30 --retries=0 ||
+        fail_dump "${name}: the crawl failed" "${tmpdir}/${name}.out"
+    for page in "$@"; do
+        test -s "${tmpdir}/${name}/127.0.0.1_${SRV_PORT}/${page}" ||
+            fail "${name}: ${page} was not mirrored"
+    done
+}
+
+# expect NAME LEVEL MESSAGE COUNT: the log of crawl NAME has COUNT lines of
+# MESSAGE at LEVEL
+expect() {
+    local got
+    got=$(count_matching_lines_regexp "^[0-9:]*[[:space:]]$2:[[:space:]]*$3" \
+        "${tmpdir}/$1/hts-log.txt")
+    assert_eq "$4" "$got" "$1: '$3' as $2"
+}
+
+crawl parse start.html "${deep}p1.html" "${deep}p2.html"
+# With two pages, a warning for each page reads 2 and one for the crawl reads 1.
+for message in 'Link is too long: ' 'Error building relative link '; do
+    expect parse Warning "$message" 2
+    expect parse Debug "$message" $((2 * repeats - 2))
+done
+ok "one warning a page for a link too long to save or to rewrite"
+
+crawl travel d/s.html "d/${deep}w.html"
+expect travel Error 'Error building relative link ' 1
+expect travel Debug 'Error building relative link ' $((repeats - 1))
+ok "one error a mirror for a link too far for the travel test"
+
+ROBOTS=2 crawl meta m.html m.html
+expect meta Warning 'Link .* not scanned \(follow robots meta tag\)' 1
+ok "one warning a page for a repeated robots meta tag"

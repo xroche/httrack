@@ -1,0 +1,76 @@
+#!/bin/bash
+#
+# --catchurl captures only an absolute http or https URL, and the command line
+# it prints passes that URL to httrack unchanged in every POSIX shell.
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+selftest_queue "catchurl-target self-test OK (14 cases)" catchurl-target
+selftest_run_queued
+
+out=$(httrack -#test=catchurl-quote) || fail "catchurl-quote self-test failed: $out"
+lines=$(($(wc -l <<<"$out")))
+assert_eq 8 "$lines" "catchurl-quote cases"
+
+shells=()
+for sh in sh bash dash; do
+    if command -v "$sh" >/dev/null; then
+        shells+=("$sh")
+    fi
+done
+if command -v busybox >/dev/null; then
+    shells+=("busybox sh")
+fi
+
+checked=0
+while IFS=$'\t' read -r want arg; do
+    for sh in "${shells[@]}"; do
+        # shellcheck disable=SC2086 # "busybox sh" is two words
+        got=$($sh -c "printf %s $arg" | od -An -tx1 | tr -d ' \n')
+        if [ "$got" != "$want" ]; then
+            fail "$sh made $got of $arg, want $want"
+        fi
+        checked=$((checked + 1))
+    done
+done <<<"$out"
+[ "$checked" -ge 24 ] || fail "only $checked pastes checked"
+echo "catchurl-quote: $checked pastes checked in ${shells[*]}"
+
+# The line --catchurl itself prints, which a POSIX shell must not expand.
+if target_is_windows; then
+    echo "no pty to drive --catchurl"
+    exit 0
+fi
+python=$(find_python) || skip "no python3 to drive --catchurl"
+dir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_2873.XXXXXX") || fail "no tmpdir"
+cleanup_push rm -rf "$dir"
+"$python" - "$(command -v httrack)" "$dir" >"$dir/log" 2>&1 <<'PYEOF' ||
+import os, pty, re, socket, sys, time
+
+httrack = os.path.abspath(sys.argv[1])
+pid, fd = pty.fork()
+if pid == 0:
+    os.chdir(sys.argv[2])
+    os.execv(httrack, [httrack, "--catchurl"])
+seen, sent, deadline = b"", False, time.time() + 60
+while b"You can capture it through" not in seen and time.time() < deadline:
+    try:
+        seen += os.read(fd, 4096)
+    except OSError:
+        break
+    port = re.search(rb"Proxy's port: \t(\d+)", seen)
+    if port and not sent:
+        s = socket.create_connection(("127.0.0.1", int(port.group(1))))
+        s.sendall(b"GET http://127.0.0.1:1/a?b=$(id)'c HTTP/1.0\r\n\r\n")
+        s.recv(4096)
+        s.close()
+        sent = True
+os.waitpid(pid, 0)
+print(seen.decode("latin-1").replace("\r", ""))
+PYEOF
+    fail "--catchurl did not run: $(<"$dir/log")"
+want="You can capture it through: httrack 'http://127.0.0.1:1/a?b=\$(id)'\\''c?>postfile:hts-post0'"
+grep -qxF "$want" "$dir/log" || fail "--catchurl printed: $(<"$dir/log")"
+echo "catchurl-quote: --catchurl printed the quoted line"
