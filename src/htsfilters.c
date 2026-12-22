@@ -180,6 +180,24 @@ static const char *strjoker_rec(strjoker_memo *memo, const char *chaine,
   return adr;
 }
 
+/* The star at joker failed from chaine after eating n characters. A start of
+   the same star at any of them tries a subset of the offsets that just failed,
+   so mark those starts failed too, or a two-star rule goes quadratic. */
+static void strjoker_fail_walked(strjoker_memo *memo, const char *chaine,
+                                 const char *joker, size_t n) {
+  size_t bit;
+
+  if (memo->failed == NULL || memo->cut)
+    return; /* same rule as strjoker_rec(): a cut failure is not final */
+  strjoker_charge(memo, n);
+  bit = (size_t) (chaine - memo->chaine0) * memo->stride +
+        (size_t) (joker - memo->joker0);
+  for (; n != 0; n--) {
+    bit += memo->stride;
+    memo->failed[bit >> 3] |= (unsigned char) (1u << (bit & 7));
+  }
+}
+
 /* Match chaine against joker with a shared work budget *nsteps (a strjokerfind
    sweep passes one counter, bounding the whole scan). */
 static const char *strjoker_bounded(const char *chaine, const char *joker,
@@ -427,7 +445,7 @@ static const char *strjoker_impl(strjoker_memo *memo, const char *chaine,
     }
 
     {
-      int i, max;
+      int i, max, walked = 0;
       const char *adr;
 
       // la chaine doit se terminer exactement
@@ -460,6 +478,7 @@ static const char *strjoker_impl(strjoker_memo *memo, const char *chaine,
             return adr;
           }
           i++;
+          walked = i;
         } else
           i = max + 2;          // sortir
       }
@@ -470,6 +489,9 @@ static const char *strjoker_impl(strjoker_memo *memo, const char *chaine,
                                 size_flag, depth)))
           return adr;
 
+      // *(..) eats one character only, so a later start is still untried
+      if (!unique)
+        strjoker_fail_walked(memo, chaine, joker, (size_t) walked);
       return NULL;              // perdu
     }
 

@@ -21,19 +21,23 @@ local_server_start --root "${tmpdir}/docroot"
 require_httrack
 
 # One crawl per variant: the generated top index carries the seed page's title.
-for variant in u8 l1 declared gb2312 l1decl; do
+for variant in u8 l1 declared gb2312 l1decl ibm037; do
     mkdir "${tmpdir}/${variant}"
     local_crawl --log "${tmpdir}/log-${variant}" -O "${tmpdir}/${variant}" --quiet --disable-security-limits --robots=0 --timeout=30 --retries=0 "${BASEURL}/titleenc/${variant}.html"
 done
 
 # Byte-level assertions in python: portable, and the shell cannot mangle them.
 have_feature iconv && hts_have_iconv=1 || hts_have_iconv=0
+# Whether EBCDIC is decoded varies from one iconv to the next, so ask the
+# binary. The 'H' is there because an all-ASCII string skips the conversion.
+strip_trailing_eol "$(httrack -O /dev/null -#test=charset ibm037 hex:c84c 2>/dev/null || true)"
+test "$STRIPPED" = "H<" && hts_have_ebcdic=1 || hts_have_ebcdic=0
 # iconv rides argv, not the environment: only what WSLENV names crosses.
-"$python" - "$(nativepath "$tmpdir")" "$SRV_PORT" "$hts_have_iconv" <<'PY'
+"$python" - "$(nativepath "$tmpdir")" "$SRV_PORT" "$hts_have_iconv" "$hts_have_ebcdic" <<'PY'
 import os
 import sys
 
-tmpdir, port, have_iconv = sys.argv[1], sys.argv[2], sys.argv[3]
+tmpdir, port, have_iconv, have_ebcdic = sys.argv[1:5]
 host = "127.0.0.1_%s" % port
 # What a second Latin-1 -> UTF-8 pass turns the two bytes of "é" into.
 DOUBLE = "é".encode().decode("latin-1").encode()
@@ -80,6 +84,15 @@ else:
 l1d = rd("l1decl", "index.html")
 check("declared Latin-1 title decoded", "Ã©-l1d".encode() in l1d)
 check("declared Latin-1 title not left raw", "Ã©".encode("latin-1") + b"-l1d" not in l1d)
+
+# A title stops at its first '<' byte, and in IBM037 the byte 0x4C decodes to
+# one. The index writes the title as markup, so the decoded text ends there too.
+if have_ebcdic == "1":
+    ebcdic = rd("ibm037", "index.html")
+    check("IBM037 title decoded", b"Cut-037" in ebcdic)
+    check("IBM037 title cut at its decoded '<'", b"svg" not in ebcdic)
+else:
+    print("[IBM037 title] ..\tSKIPPED (this build does not decode IBM037)")
 
 if failed:
     sys.exit("FAILED: %s" % ", ".join(failed))

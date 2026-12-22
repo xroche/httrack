@@ -3,6 +3,7 @@
 # count must be read before the pin is raised to match it.
 #
 # catalog                 drift
+Belarussian.txt           1
 Bulgarian.txt             2
 Castellano.txt            22
 Cesky.txt                 3
