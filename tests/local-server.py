@@ -5571,6 +5571,13 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             pass
 
+    # A gzip-labelled text file whose body does not decode.
+    def route_codedfail_index(self):
+        self.send_html('\t<a href="notes.txt">notes</a>\n')
+
+    def route_codedfail_notes(self):
+        self.send_coded(b"\x1f\x8b\x08\x00broken", "text/plain")
+
     # A playlist already on disk, with no cache entry: a plain GET gets a 304.
     def route_stale_index(self):
         self.send_html('\t<a href="nm.m3u">a</a>\n')
@@ -5828,6 +5835,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/warc100/interim.html": route_warc100_interim,
         "/warc100/plain.html": route_warc100_plain,
         "/warc100/normal.html": route_warc100_normal,
+        "/codedfail/index.html": route_codedfail_index,
+        "/codedfail/notes.txt": route_codedfail_notes,
         "/stale/index.html": route_stale_index,
         "/stale/nm.m3u": route_stale_notmodified,
         "/unsaved/index.html": route_unsaved_index,
