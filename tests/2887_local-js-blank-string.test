@@ -1,0 +1,55 @@
+#!/bin/bash
+#
+# A script string of blanks or a lone backslash names no link, so the page
+# comes back byte for byte.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_jsblank.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+root=$tmp/root
+mkdir -p "$root"
+
+# shellcheck disable=SC2016 # the backquotes belong to JavaScript, not to us
+{
+    cat <<'EOF'
+<html><head>
+<style>.a { background: url(" ") } .b { content: "/../n1" }</style>
+</head><body>
+<script>p.src=" ";c.textContent=`/../n2"`;</script>
+<script>p.src='   ';c.textContent=`/../n3'`;</script>
+<script>a.href=" ";c.textContent=`/../n4"`;</script>
+<script>window.open(" ");c.textContent=`/../n5"`;</script>
+<script>import " ";c.textContent=`/../n6"`;</script>
+<a href="#" onclick="p.src=' ';t=`/../n7'`">h</a>
+<script>p.src=" ";</script><p>n8</p><p class="c">t</p>
+<script>x.src = "\"; y.z = "q/../n11";</script>
+<script>x.src = " \"; y.z = "q/../n12";</script>
+<script>x.src = '\'; y.z = 'q/../n13';</script>
+EOF
+    printf '<script>p.src="\f";c.textContent=`/../n9"`;</script>\n'
+    printf '<script>p.src=" \v ";c.textContent=`/../n10"`;</script>\n'
+    # a link behind leading blanks is still a link
+    echo '<script>p.src=" t1.gif";</script>'
+    echo '</body></html>'
+} >"$root/index.html"
+printf 'GIF89a' >"$root/t1.gif"
+
+local_server_start --root "$root" --log "$tmp/server.log"
+
+out=$tmp/out
+local_crawl --log "$tmp/crawl.log" "$BASEURL/index.html" -O "$out" \
+    --robots=0 --quiet -%F '' || true
+site=$out/127.0.0.1_$SRV_PORT
+
+test -f "$site/index.html" || fail_dump "no index.html" "$tmp/crawl.log"
+cmp -s "$root/index.html" "$site/index.html" || {
+    diff "$root/index.html" "$site/index.html" | cut -c1-200 >&2 || true
+    fail "index.html differs"
+}
+test -f "$site/t1.gif" || fail "t1.gif was not fetched"
+# the page and the one link it holds, nothing named by a blank string
+assert_eq 2 "$(mirror_names "$site" | grep -c .)" "files in the mirror"
