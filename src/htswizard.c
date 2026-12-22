@@ -687,6 +687,15 @@ static hts_boolean hts_wizard_url_fits(const char *adr, const char *fil) {
   return head < size && strlen(fil) < size - head ? HTS_TRUE : HTS_FALSE;
 }
 
+/* LOG_ERROR once a mirror, then LOG_DEBUG: each mention retests a link. */
+static int travel_error_level(httrackp *opt) {
+  const unsigned int logged = 2; /* debug_state<1>; htsback.c owns <0> */
+  const int level = (opt->state.debug_state & logged) ? LOG_DEBUG : LOG_ERROR;
+
+  opt->state.debug_state |= logged;
+  return level;
+}
+
 static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
                            const char *fil, const char *tag,
                            const char *attribute, hts_boolean in_css_file,
@@ -866,13 +875,14 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
           }
 
         } else {
-          hts_log_print(opt, LOG_ERROR,
+          hts_log_print(opt, travel_error_level(opt),
                         "Error building relative link %s and %s", fil,
                         heap_at(opt, ptr)->fil);
         }
       } else {
-        hts_log_print(opt, LOG_ERROR, "Error building relative link %s and %s",
-                      fil, heap_at(opt, heap_at(opt, ptr)->premier)->fil);
+        hts_log_print(opt, travel_error_level(opt),
+                      "Error building relative link %s and %s", fil,
+                      heap_at(opt, heap_at(opt, ptr)->premier)->fil);
       }
 
     }                           // tester interdiction de descendre?
