@@ -4273,11 +4273,16 @@ static hts_boolean back_reply_parsed(httrackp *opt, const lien_back *b,
 }
 
 /* May the reply reuse the file at the save name? With no cache record that
-   file may be another URL's, so a parsed type never does. */
-static hts_boolean back_may_reuse_disk(httrackp *opt, const struct_back *sback,
-                                       int i, hts_boolean with_reply) {
-  return !sback->uncached[i] ||
-         !back_reply_parsed(opt, &sback->lnk[i], with_reply);
+   file may be another URL's, so a parsed type never does. A kept copy that
+   cannot move to the save name leaves another link's file there (#2809). */
+static hts_boolean back_may_reuse_disk(httrackp *opt, cache_back *cache,
+                                       const struct_back *sback, int i,
+                                       hts_boolean with_reply) {
+  const lien_back *const b = &sback->lnk[i];
+
+  return (!sback->uncached[i] || !back_reply_parsed(opt, b, with_reply)) &&
+         !back_kept_copy_blocked(opt, cache, b->url_adr, b->url_fil,
+                                 b->url_sav);
 }
 
 /* Keep the file already on disk: end the transfer and report it as a 304. */
@@ -5296,7 +5301,7 @@ static void back_wait_status_hacks(httrackp *opt, cache_back *cache,
     // ->
     // Content-Range: bytes */2830
     if (back[i].range_req_size == back[i].r.crange) {
-      if (back_may_reuse_disk(opt, sback, i, HTS_FALSE)) {
+      if (back_may_reuse_disk(opt, cache, sback, i, HTS_FALSE)) {
         back_keep_existing(opt, sback, i, back[i].range_req_size,
                            "matching size and timestamp");
       } else { // the file may be another URL's: refetch it whole
@@ -5393,7 +5398,7 @@ static void back_wait_status_hacks(httrackp *opt, cache_back *cache,
 
             if (size >= 0) {
               if (back[i].r.totalsize == size && // same size!
-                  back_may_reuse_disk(opt, sback, i, HTS_TRUE)) {
+                  back_may_reuse_disk(opt, cache, sback, i, HTS_TRUE)) {
                 back_keep_existing(opt, sback, i, size,
                                    "matching the announced size");
               }
@@ -5422,7 +5427,7 @@ static void back_wait_status_hacks(httrackp *opt, cache_back *cache,
                   if (back[i].r.statuscode == HTTP_OK) {   // "OK"
                     if (back[i].range_req_size > 0) { // but Range: requested
                       if (back[i].range_req_size == back[i].r.totalsize &&
-                          back_may_reuse_disk(opt, sback, i, HTS_TRUE)) {
+                          back_may_reuse_disk(opt, cache, sback, i, HTS_TRUE)) {
                         back_keep_existing(opt, sback, i,
                                            back[i].range_req_size,
                                            "matching the announced size, "
@@ -5446,13 +5451,6 @@ static void back_wait_cache_hit(httrackp *opt, cache_back *cache,
                                 struct_back *sback, int i,
                                 hts_boolean server_sent_304) {
   lien_back *const back = sback->lnk;
-
-  /* another link may have taken a name since the request went out */
-  if (back_kept_copy_blocked(opt, cache, back[i].url_adr, back[i].url_fil,
-                             back[i].url_sav)) {
-    back_restart_whole(opt, sback, i, "Kept copy cannot move, fetching again");
-    return;
-  }
 
   // read it from the cache
   // NOTE: no size check here
@@ -5548,7 +5546,8 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
         (may_be_hypertext_mime(opt, back[i].r.contenttype, back[i].url_sav) &&
          back_saved_looks_text(back[i].url_sav));
     /* an uncached file may be another URL's */
-    const hts_boolean foreign = !back_may_reuse_disk(opt, sback, i, HTS_TRUE);
+    const hts_boolean foreign =
+        !back_may_reuse_disk(opt, cache, sback, i, HTS_TRUE);
 
     if (sz >= 0 && range_ok) {
       char catbuff[CATBUFF_SIZE];
