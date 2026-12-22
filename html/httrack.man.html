@@ -2713,11 +2713,13 @@ Proxy-* or framing header, a scope line naming a public
 suffix, and a line that holds a control byte or is too long,
 in the cookie jar too and even under <i>-b0</i>. A second
 <i>ua</i> line, header lines over 8192 bytes, or a full
-cookie jar stops the run too. A repeated cookie line or an
-unknown key only warns, and so does an unknown # line in the
-cookie jar. Before the <i>cookies</i> line, a # line is a
-comment. Messages give the file and the line number, never a
-value. Two bundles whose scopes overlap must give the same
+cookie jar stops the run too, unless hosts over their share
+can free enough room. HTTrack then drops their older cookies
+for the bundle cookies, and warns. A repeated cookie line or
+an unknown key only warns, and so does an unknown # line in
+the cookie jar. Before the <i>cookies</i> line, a # line is
+a comment. Messages give the file and the line number, never
+a value. Two bundles whose scopes overlap must give the same
 user agent, headers and cookie values, or the run stops.</p>
 
 <p style="margin-left:18%; margin-top: 1em">The

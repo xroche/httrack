@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html><head><title>unquoted srcset</title></head>
+<body>
+<img srcset=su-a.gif,su-b.gif 2x alt="minified list">
+<img srcset=su-a.gif, alt="after a comma">
+<img srcset=su-b.gif 2x, alt="after a descriptor">
+<img srcset=, alt="after no candidate">
+<img srcset=su-c.gif'srcset=su-c.gif'srcset=su-c.gif' alt="stray quotes">
+<script>document.write("<img srcset=su-a.gif, alt='a b'>");</script>
+<script>document.write('<img srcset=su-b.gif 2x, alt="a b">');</script>
+</body></html>
