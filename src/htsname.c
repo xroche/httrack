@@ -331,21 +331,24 @@ static const char *clean_urls_host(const httrackp *opt, hts_buf buf,
 
 /* Does name end with the component path, on a component boundary? */
 static hts_boolean ends_with_path(const char *name, const char *path) {
-  const size_t nl = strlen(name), pl = strlen(path);
+  const hts_span n = hts_span_of(name), p = hts_span_of(path);
 
-  return nl >= pl && strcmp(name + nl - pl, path) == 0 &&
-         (nl == pl || name[nl - pl - 1] == '/');
+  return hts_span_ends_with(n, p) &&
+         (n.len == p.len || name[n.len - p.len - 1] == '/');
 }
 
-/* Under --clean-urls, warn about a page whose saved path differs from its URL
-   path url_path, because a web server serving the mirror cannot answer it. */
+/* Under --clean-urls, warn about an HTML page saved away from its URL path
+   url_path, because a web server serving the mirror cannot answer it. */
 static void clean_urls_check_page(httrackp *opt, const char *adr,
                                   const char *fil_complete,
                                   const char *url_path, const char *save) {
   const char *rel = save;
   const char *path = url_path;
+  const char *const dot = hts_path_ext_dot(save, "/");
   char BIGSTK folder[HTS_URLMAXSIZE * 2];
 
+  if (dot == NULL || ishtml_ext(hts_span_of(dot + 1)) != 1)
+    return;
   if (strncmp(rel, StringBuff(opt->path_html_utf8),
               StringLength(opt->path_html_utf8)) == 0)
     rel += StringLength(opt->path_html_utf8);
@@ -2387,13 +2390,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
   }
   /* an error page keeps today's name on purpose, so it draws no warning */
   if (opt->clean_urls && !url_only &&
-      (resolved_status == 0 || HTTP_IS_OK(resolved_status))) {
-    const char *const dot = hts_path_ext_dot(afs->save, "/");
-
-    if (dot != NULL && ishtml_ext(hts_span_of(dot + 1)) == 1)
-      clean_urls_check_page(opt, adr_complete, fil_complete, url_path,
-                            afs->save);
-  }
+      (resolved_status == 0 || HTTP_IS_OK(resolved_status)))
+    clean_urls_check_page(opt, adr_complete, fil_complete, url_path, afs->save);
 
   return 0;
 }
@@ -2430,8 +2428,10 @@ hts_boolean url_savename_page(lien_adrfilsave *const afs, httrackp *opt,
   page->status = STATUS_FREE;
   page->r.statuscode = HTTP_OK;
   strcpybuff(page->r.contenttype, "text/html");
-  r = url_savename_try(afs, NULL, "", "", opt, NULL, NULL, hash, -1, 0, page,
-                       HTS_TRUE);
+  r = url_savename_try(afs, /*former=*/NULL, /*referer_adr=*/"",
+                       /*referer_fil=*/"", opt, /*sback=*/NULL, /*cache=*/NULL,
+                       hash, /*ptr=*/-1, /*numero_passe=*/0, page,
+                       /*url_only=*/HTS_TRUE);
   freet(page);
   return r == 0;
 }
