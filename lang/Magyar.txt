@@ -205,7 +205,7 @@ A tükrözés befejeződött.\nKattintson az OK gombra a WinHTTrack bezárásáh
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * TÜKRÖZÉSI HIBA! * *\r\nA HTTrack felismerte, hogy az aktuális tükrözés üres. Ha frissítés volt, vissza lett állítva az előző tükrözés.\r\nOk: az első oldal(ak) vagy nem találhatók, vagy csatlakozási probléma lépett föl.\r\n=> Nézze meg, hogy a webhely létezik-e még, és/vagy ellenőrizze a proxy beállításokat! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+A tükrözés a vége előtt leállt.\nA már letöltött fájlok megmaradnak.\nHa szükséges, nézze meg a naplófájl(oka)t.\n\nKöszönet a WinHTTrack használatáért!
 \n\nTip: Click [View log file] to see warning or error messages
 \nTipp: Kattintson a [Naplófájl megjelenítése] menüpontra a figyelmeztetések vagy hibaüzenetek megtekintéséhez
 Do you really want to quit WinHTTrack Website Copier?
@@ -461,7 +461,7 @@ Régi HTTP/1.0 kérések használata (korlátozza a motor energiáját!)
 Attempt to limit retransfers through several tricks (file size test..)
 Ismételt átvitel korlátozása különféle trükkökkel (fájlméret teszt...)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
-
+A hivatkozások számának korlátozása a hasonló URL-ek kihagyásával (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
 Külső hivatkozások felhasználónév/jelszó nélküli írása
 Write internal links without query string
@@ -573,7 +573,7 @@ Türelmes kérések (kiszolgálók részére)
 Update hack (limit re-transfers)
 Ismételt átvitelek korlátozása
 URL hacks (join similar URLs)
-
+URL-trükkök (hasonló URL-ek összevonása)
 Force old HTTP/1.0 requests (no 1.1)
 Régi HTTP/1.0 (1.1 nem) kérések alkalmazása
 Max connections / seconds
@@ -791,7 +791,7 @@ Jelöljön ki egy létező, frissítendő projektet
 Click here to select path
 Nyomja meg az útvonal kijelöléséhez
 Select or create a new category name, to sort your mirrors in categories
-
+Válasszon vagy hozzon létre új kategórianevet a tükrözések kategóriákba rendezéséhez
 HTTrack Project Wizard...
 HTTrack Projekt Varázsló...
 New project name:
@@ -803,7 +803,7 @@ Projekt neve:
 Base path:
 Útvonal:
 Project category:
-
+Projektkategória:
 C:\\My Web Sites
 C:\\Letoltott weblapok
 Type a new project name, \r\nor select existing project to update/resume
@@ -1137,162 +1137,162 @@ A frissítés nem töltött le semmi újat, ezért az előző tükör vissza let
 Mirroring operation failed.\nSee log file(s) for the reason.
 A tükrözés nem sikerült.\nAz okot a naplófájl(ok)ban találja.
 Select font size
-Select font size
+Betűméret kiválasztása
 Minimum transfer rate
 Minimális átviteli sebesség
 Operation system Identity
-Operation system Identity
+Operációs rendszer azonosítója
 Operation
-Operation
+Művelet
 Activate Debugging Mode (httraqt.log)
 Hibakereső mód aktiválása (httraqt.log)
 Max size of any HTML file
 Bármilyen HTML fájl max. mérete
 Size
-Size
+Méret
 Create Log files
-Create Log files
+Naplófájlok létrehozása
 Ok
-Ok
+OK
 Ready
-Ready
+Kész
 waiting
-waiting
+várakozás
 Paused (select [File]/[Pause transfer] to continue)
-Paused (select [File]/[Pause transfer] to continue)
+Szüneteltetve (a folytatáshoz válassza a [Fájl]/[Átvitel szüneteltetése] parancsot)
 Site mirroring in progress [%s, %s]
 A tükrözés folyamatban [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
 Hiba a hts-cache/new.* fájl törléskor, végezze el kézzel
 Stop
-Stop
+Leállítás
 No
 Nem
 Progress
-Progress
+Haladás
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
-Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+Példa:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
 URL list (*.txt)
 URL-lista (*.txt)
 Wrong URL(s)!
-Wrong URL(s)!
+Hibás URL(-ek)!
 How You can thank a developer:
-How You can thank a developer:
+Így mondhat köszönetet a fejlesztőnek:
 Share the link to this program or to this project
-Share the link to this program or to this project
+Ossza meg a program vagy a projekt hivatkozását
 Report to developer about bugs or mistakes in the program
-Report to developer about bugs or mistakes in the program
+Jelezze a fejlesztőnek a program hibáit vagy pontatlanságait
 Donate
-Donate
+Adományozzon
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
-\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(Kérjük, jelezzen nekünk bármilyen hibát vagy problémát)\n\nFejlesztés:\nKezelőfelület (Windows): Xavier Roche\nKezelőfelület (Qt4/Qt5 alapú): Eduard Kalinowski\nIndexelés: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche és más közreműködők\nEZER KÖSZÖNET a fordítási tanácsokért:\nRobert Lagadec (rlagadec@yahoo.fr)
 Get from the clipboard
-Get from the clipboard
+Beillesztés a vágólapról
 Documents
-Documents
+Dokumentumok
 Archives
-Archives
+Archívumok
 Multimedia
-Multimedia
+Multimédia
 Open new GUI
-Open new GUI
+Új felület megnyitása
 Browse exists projects
-Browse exists projects
+Létező projektek böngészése
 Step by step...
-Step by step...
+Lépésről lépésre...
 To the project page...
-To the project page...
+A projekt oldalára...
 About HTTraQt Website Copier...
-About HTTraQt Website Copier...
+HTTraQt webhely másoló névjegye...
 About Qt
-About Qt
+Qt névjegye
 Question
-Question
+Kérdés
 Open File
-Open File
+Fájl megnyitása
 No URL!
-No URL!
+Nincs URL!
 The URL list is not complete!
-The URL list is not complete!
+Az URL-lista nem teljes!
 remove
-remove
+Eltávolítás
 are you sure?
-are you sure?
+Biztos benne?
 Any subdirectory not empty!
-Any subdirectory not empty!
+Valamelyik almappa nem üres!
 Save File
-Save File
+Fájl mentése
 &Language
-&Language
+&Nyelv
 Stop?
-Stop?
+Leállítja?
 No directory
-No directory
+Nincs mappa
 Creating error
-Creating error
+Létrehozási hiba
 Can not create directory!
-Can not create directory!
+A mappa nem hozható létre!
 No project
-No project
+Nincs projekt
 Waiting for specific hour to start
-Waiting for specific hour to start
+Várakozás a megadott indítási időpontra
 Mirror waiting [%d seconds]
-Mirror waiting [%d seconds]
+A tükrözés várakozik [%d másodperc]
 Error
-Error
+Hiba
 Build top Index
-Build top Index
+Felső szintű mutató készítése
 Open
-Open
+Megnyitás
 Make or correct translation
-Make or correct translation
+Készítsen vagy javítson fordítást
 Browser name
-Browser name
+Böngésző neve
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+A WARC archívum, a CDXJ index és a tükrözött oldalak egyetlen WACZ fájlba csomagolása; a WARC archívumot és a CDXJ indexet is bekapcsolja.
 Check HTTPS certificates
-Check HTTPS certificates
+HTTPS tanúsítványok ellenőrzése
 Refuse a server whose certificate the system does not trust or that names another host.
-Refuse a server whose certificate the system does not trust or that names another host.
+Elutasítja azt a kiszolgálót, amelynek tanúsítványában a rendszer nem bízik meg, vagy amelynek tanúsítványa más kiszolgálóra szól.
 Do not ask servers for compressed pages
-Do not ask servers for compressed pages
+Ne kérjen tömörített oldalakat a kiszolgálóktól
 Internet protocol:
-Internet protocol:
+Internetprotokoll:
 IPv4 and IPv6\nIPv4 only\nIPv6 only
-IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 és IPv6\nCsak IPv4\nCsak IPv6
 Multipath TCP:
 Multipath TCP:
 System default\nUse it where the system offers it\nDo not use it
-System default\nUse it where the system offers it\nDo not use it
+Rendszer alapértelmezése\nHasználja, ahol a rendszer kínálja\nNe használja
 Local address to send requests from:
-Local address to send requests from:
+Helyi cím a kérések küldéséhez:
 Send the other headers of the chosen browser
-Send the other headers of the chosen browser
+A választott böngésző többi fejlécének küldése
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+A böngésző Accept értékeit, fejlécsorrendjét és Sec-Fetch fejléceit, valamint HTTPS-en a Client Hints fejléceit is elküldi.
 E-mail address for the From header:
-E-mail address for the From header:
+E-mail-cím a From fejléchez:
 Convert links to UTF-8
-Convert links to UTF-8
+Hivatkozások átalakítása UTF-8-ra
 The cookies file could not be copied into the project, so the cookies you chose were not used.
-The cookies file could not be copied into the project, so the cookies you chose were not used.
+A sütifájlt nem sikerült a projektbe másolni, ezért a kiválasztott sütik nem lettek felhasználva.
 Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
-Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+Böngészőablakot nyit a kurzor alatti címen. Jelentkezzen be ott, majd zárja be: a HTTrack ezt a bejelentkezést használja ehhez a projekthez.
 Put the address of the login page in the box, with the cursor on its line.
-Put the address of the login page in the box, with the cursor on its line.
+Írja be a bejelentkezési oldal címét a mezőbe, és állítsa a kurzort a sorára.
 Certificate error, the page was not loaded:
-Certificate error, the page was not loaded:
+Tanúsítványhiba, az oldal nem töltődött be:
 The browser stopped working. Click Done to keep what it had.
-The browser stopped working. Click Done to keep what it had.
+A böngésző leállt. Kattintson a Kész gombra az addigi adatok megtartásához.
 The login was not kept:
-The login was not kept:
+A bejelentkezés nem maradt meg:
 The login could not be saved in the project, so the mirror runs without it:
-The login could not be saved in the project, so the mirror runs without it:
+A bejelentkezést nem sikerült a projektbe menteni, ezért a tükrözés nélküle fut:
 Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
-Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+Válassza ki a proxy protokollt. A CONNECT alagutat olyan proxykhoz használja, amelyek csak a CONNECT kérést fogadják el, mint például a Tor HTTPTunnelPort. A SOCKS5 proxyk általában az 1080-as porton figyelnek.
 No errors or warnings.
-No errors or warnings.
+Nincs hiba vagy figyelmeztetés.
 Finish
-Finish
+Befejezés
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
-The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+A bejárás szünetel, mert a webhely új bejelentkezést kér. Bejelentkezik most egy böngészőablakban? Ha nemet mond, a bejárás nélküle folytatódik.

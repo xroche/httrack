@@ -205,7 +205,7 @@ Yansı işlemi tamamlandı.\nWinHTTrack'dan çıkmak için Çıkış'a tıklayı
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * YANSI İŞLEMİ HATASI! * *\r\nHTTrack, mevcut yansının boş olduğunu tespit etti. Eğer bu bir güncelleme ise, önceki yansı geri alındı.\r\nNedeni: Başlangıç sayfa(lar)ı bulunamadı veya bir bağlantı sorunu oluştu.\r\n=> Web sitesinin hâlâ var olup olmadığını ve/veya vekil sunucu ayarlarınızı kontrol edin! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+Yansı işlemi bitmeden durduruldu.\nİndirilmiş olan dosyalar korunur.\nGerekirse kayıt dosyasına bakın.\n\nWinHTTrack kullandığınız için teşekkürler!
 \n\nTip: Click [View log file] to see warning or error messages
 \n\nİpucu: Hata ve uyarı mesajlarını görmek için [Kayıt dosyasını göster]'e tıklayın
 Do you really want to quit WinHTTrack Website Copier?
@@ -1137,162 +1137,162 @@ Güncelleme yeni bir şey indirmedi, bu yüzden önceki yansı geri yüklendi.\n
 Mirroring operation failed.\nSee log file(s) for the reason.
 Yansı işlemi başarısız oldu.\nNedeni için kayıt dosyasına bakın.
 Select font size
-Select font size
+Yazı tipi boyutunu seçin
 Minimum transfer rate
 Minimum transfer hızı
 Operation system Identity
-Operation system Identity
+İşletim sistemi kimliği
 Operation
-Operation
+İşlem
 Activate Debugging Mode (httraqt.log)
 Hata Ayıklama Modunu Aktifleştir (httraqt.log)
 Max size of any HTML file
 HTML dosyaları için maksimum boyut
 Size
-Size
+Boyut
 Create Log files
-Create Log files
+Kayıt dosyaları oluştur
 Ok
 Tamam
 Ready
-Ready
+Hazır
 waiting
-waiting
+bekliyor
 Paused (select [File]/[Pause transfer] to continue)
-Paused (select [File]/[Pause transfer] to continue)
+Duraklatıldı (devam etmek için [Dosya]/[Aktarımı duraklat]'ı seçin)
 Site mirroring in progress [%s, %s]
 Sitenin yansısı alınıyor [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
 hts-cache/new.* dosyaları silinirken hata oluştu, lütfen bunu kendiniz yapın
 Stop
-Stop
+Durdur
 No
 Hayır
 Progress
-Progress
+İlerleme
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
-Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+Örnek:\t%h%p/%n%q.%t\n->\t\t%HOME%/yansı/www.siteniz.com/resimler/resim.gif
 URL list (*.txt)
 URL listesi (*.txt)
 Wrong URL(s)!
-Wrong URL(s)!
+Hatalı URL(ler)!
 How You can thank a developer:
-How You can thank a developer:
+Geliştiriciye nasıl teşekkür edebilirsiniz:
 Share the link to this program or to this project
-Share the link to this program or to this project
+Bu programın veya projenin bağlantısını paylaşın
 Report to developer about bugs or mistakes in the program
-Report to developer about bugs or mistakes in the program
+Programdaki hataları veya yanlışlıkları geliştiriciye bildirin
 Donate
-Donate
+Bağış yapın
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
-\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(Lütfen bize her türlü hatayı ve problemi aktarınız)\n\nGeliştirme:\nArayüz (Windows): Xavier Roche\nArayüz (Qt4/Qt5 tabanlı): Eduard Kalinowski\nAğ Örümceği: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche ve diğerleri\nÇeviri ipuçları için ÇOK TEŞEKKÜRLER:\nRobert Lagadec (rlagadec@yahoo.fr)
 Get from the clipboard
-Get from the clipboard
+Panodan al
 Documents
-Documents
+Belgeler
 Archives
-Archives
+Arşivler
 Multimedia
-Multimedia
+Multimedya
 Open new GUI
-Open new GUI
+Yeni arayüz aç
 Browse exists projects
-Browse exists projects
+Mevcut projelere göz at
 Step by step...
-Step by step...
+Adım adım...
 To the project page...
-To the project page...
+Proje sayfasına git...
 About HTTraQt Website Copier...
-About HTTraQt Website Copier...
+HTTraQt Website Copier Hakkında...
 About Qt
-About Qt
+Qt Hakkında
 Question
-Question
+Soru
 Open File
-Open File
+Dosya Aç
 No URL!
-No URL!
+URL yok!
 The URL list is not complete!
-The URL list is not complete!
+URL listesi eksik!
 remove
-remove
+kaldır
 are you sure?
-are you sure?
+emin misiniz?
 Any subdirectory not empty!
-Any subdirectory not empty!
+Boş olmayan bir alt dizin var!
 Save File
-Save File
+Dosya Kaydet
 &Language
-&Language
+&Dil
 Stop?
-Stop?
+Durdurulsun mu?
 No directory
-No directory
+Dizin yok
 Creating error
-Creating error
+Oluşturma hatası
 Can not create directory!
-Can not create directory!
+Dizin oluşturulamadı!
 No project
-No project
+Proje yok
 Waiting for specific hour to start
-Waiting for specific hour to start
+Başlamak için belirlenen saat bekleniyor
 Mirror waiting [%d seconds]
-Mirror waiting [%d seconds]
+Yansı bekliyor [%d saniye]
 Error
-Error
+Hata
 Build top Index
-Build top Index
+Üst düzey dizin oluştur
 Open
-Open
+Aç
 Make or correct translation
-Make or correct translation
+Çeviri yapın veya düzeltin
 Browser name
-Browser name
+Tarayıcı adı
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+WARC arşivini, CDXJ dizinini ve yansılanan sayfaları tek bir WACZ dosyasında toplar; WARC arşivini ve CDXJ dizinini de etkinleştirir.
 Check HTTPS certificates
-Check HTTPS certificates
+HTTPS sertifikalarını denetle
 Refuse a server whose certificate the system does not trust or that names another host.
-Refuse a server whose certificate the system does not trust or that names another host.
+Sertifikasına sistemin güvenmediği veya sertifikası başka bir sunucunun adını taşıyan sunucuyu reddet.
 Do not ask servers for compressed pages
-Do not ask servers for compressed pages
+Sunuculardan sıkıştırılmış sayfa isteme
 Internet protocol:
-Internet protocol:
+İnternet protokolü:
 IPv4 and IPv6\nIPv4 only\nIPv6 only
-IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 ve IPv6\nYalnızca IPv4\nYalnızca IPv6
 Multipath TCP:
 Multipath TCP:
 System default\nUse it where the system offers it\nDo not use it
-System default\nUse it where the system offers it\nDo not use it
+Sistem varsayılanı\nSistem sunuyorsa kullan\nKullanma
 Local address to send requests from:
-Local address to send requests from:
+İsteklerin gönderileceği yerel adres:
 Send the other headers of the chosen browser
-Send the other headers of the chosen browser
+Seçilen tarayıcının diğer başlıklarını gönder
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+Tarayıcının Accept değerlerini, başlık sırasını ve Sec-Fetch başlıklarını, HTTPS üzerinden ise Client Hints başlıklarını da gönder.
 E-mail address for the From header:
-E-mail address for the From header:
+From başlığı için e-posta adresi:
 Convert links to UTF-8
-Convert links to UTF-8
+Bağlantıları UTF-8'e dönüştür
 The cookies file could not be copied into the project, so the cookies you chose were not used.
-The cookies file could not be copied into the project, so the cookies you chose were not used.
+Çerez dosyası projeye kopyalanamadı, bu yüzden seçtiğiniz çerezler kullanılmadı.
 Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
-Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+İmlecin bulunduğu adreste bir tarayıcı penceresi açar. Orada oturum açın, sonra pencereyi kapatın: HTTrack bu proje için oturumunuzu kullanır.
 Put the address of the login page in the box, with the cursor on its line.
-Put the address of the login page in the box, with the cursor on its line.
+Oturum açma sayfasının adresini kutuya yazın ve imleci o satıra getirin.
 Certificate error, the page was not loaded:
-Certificate error, the page was not loaded:
+Sertifika hatası, sayfa yüklenmedi:
 The browser stopped working. Click Done to keep what it had.
-The browser stopped working. Click Done to keep what it had.
+Tarayıcı çalışmayı durdurdu. Elde edilenleri saklamak için Bitti'ye tıklayın.
 The login was not kept:
-The login was not kept:
+Oturum açma bilgisi saklanmadı:
 The login could not be saved in the project, so the mirror runs without it:
-The login could not be saved in the project, so the mirror runs without it:
+Oturum açma bilgisi projeye kaydedilemedi, bu yüzden yansılama oturum olmadan yapılacak:
 Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
-Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+Vekil sunucu protokolünü seçin. Tor'un HTTPTunnelPort'u gibi yalnızca CONNECT kabul eden vekil sunucular için CONNECT tünelini kullanın. SOCKS5 vekil sunucuları genellikle 1080 numaralı bağlantı noktasını dinler.
 No errors or warnings.
-No errors or warnings.
+Hata veya uyarı yok.
 Finish
-Finish
+Bitir
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
-The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+Site yeniden oturum açılmasını istediği için tarama duraklatıldı. Şimdi bir tarayıcı penceresinde oturum açılsın mı? Hayır derseniz tarama oturum olmadan devam eder.
