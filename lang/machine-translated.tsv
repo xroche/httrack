@@ -1,0 +1,893 @@
+catalog	msgid	models
+Castellano	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
+Castellano	Login	claude-fable-5-2+claude-opus-5-5
+Castellano	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
+Castellano	Select font size	claude-fable-5-2+claude-opus-5-5
+Castellano	Operation system Identity	claude-fable-5-2+claude-opus-5-5
+Castellano	Operation	claude-fable-5-2+claude-opus-5-5
+Castellano	Size	claude-fable-5-2+claude-opus-5-5
+Castellano	Create Log files	claude-fable-5-2+claude-opus-5-5
+Castellano	Ok	claude-fable-5-2+claude-opus-5-5
+Castellano	Ready	claude-fable-5-2+claude-opus-5-5
+Castellano	waiting	claude-fable-5-2+claude-opus-5-5
+Castellano	Paused (select [File]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Castellano	Error deleting a hts-cache/new.* file, please do it manually	claude-fable-5-2+claude-opus-5-5
+Castellano	Stop	claude-fable-5-2+claude-opus-5-5
+Castellano	Progress	claude-fable-5-2+claude-opus-5-5
+Castellano	Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif	claude-fable-5-2+claude-opus-5-5
+Castellano	Wrong URL(s)!	claude-fable-5-2+claude-opus-5-5
+Castellano	How You can thank a developer:	claude-fable-5-2+claude-opus-5-5
+Castellano	Share the link to this program or to this project	claude-fable-5-2+claude-opus-5-5
+Castellano	Report to developer about bugs or mistakes in the program	claude-fable-5-2+claude-opus-5-5
+Castellano	Donate	claude-fable-5-2+claude-opus-5-5
+Castellano	\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)	claude-fable-5-2+claude-opus-5-5
+Castellano	Get from the clipboard	claude-fable-5-2+claude-opus-5-5
+Castellano	Documents	claude-fable-5-2+claude-opus-5-5
+Castellano	Archives	claude-fable-5-2+claude-opus-5-5
+Castellano	Open new GUI	claude-fable-5-2+claude-opus-5-5
+Castellano	Browse exists projects	claude-fable-5-2+claude-opus-5-5
+Castellano	Step by step...	claude-fable-5-2+claude-opus-5-5
+Castellano	To the project page...	claude-fable-5-2+claude-opus-5-5
+Castellano	About HTTraQt Website Copier...	claude-fable-5-2+claude-opus-5-5
+Castellano	About Qt	claude-fable-5-2+claude-opus-5-5
+Castellano	Question	claude-fable-5-2+claude-opus-5-5
+Castellano	Open File	claude-fable-5-2+claude-opus-5-5
+Castellano	No URL!	claude-fable-5-2+claude-opus-5-5
+Castellano	The URL list is not complete!	claude-fable-5-2+claude-opus-5-5
+Castellano	remove	claude-fable-5-2+claude-opus-5-5
+Castellano	are you sure?	claude-fable-5-2+claude-opus-5-5
+Castellano	Any subdirectory not empty!	claude-fable-5-2+claude-opus-5-5
+Castellano	Save File	claude-fable-5-2+claude-opus-5-5
+Castellano	&Language	claude-fable-5-2+claude-opus-5-5
+Castellano	Stop?	claude-fable-5-2+claude-opus-5-5
+Castellano	No directory	claude-fable-5-2+claude-opus-5-5
+Castellano	Creating error	claude-fable-5-2+claude-opus-5-5
+Castellano	Can not create directory!	claude-fable-5-2+claude-opus-5-5
+Castellano	No project	claude-fable-5-2+claude-opus-5-5
+Castellano	Waiting for specific hour to start	claude-fable-5-2+claude-opus-5-5
+Castellano	Mirror waiting [%d seconds]	claude-fable-5-2+claude-opus-5-5
+Castellano	Build top Index	claude-fable-5-2+claude-opus-5-5
+Castellano	Open	claude-fable-5-2+claude-opus-5-5
+Castellano	Make or correct translation	claude-fable-5-2+claude-opus-5-5
+Castellano	Browser name	claude-fable-5-2+claude-opus-5-5
+Castellano	Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.	claude-fable-5-2+claude-opus-5-5
+Castellano	Check HTTPS certificates	claude-fable-5-2+claude-opus-5-5
+Castellano	Refuse a server whose certificate the system does not trust or that names another host.	claude-fable-5-2+claude-opus-5-5
+Castellano	Do not ask servers for compressed pages	claude-fable-5-2+claude-opus-5-5
+Castellano	Internet protocol:	claude-fable-5-2+claude-opus-5-5
+Castellano	IPv4 and IPv6\nIPv4 only\nIPv6 only	claude-fable-5-2+claude-opus-5-5
+Castellano	System default\nUse it where the system offers it\nDo not use it	claude-fable-5-2+claude-opus-5-5
+Castellano	Local address to send requests from:	claude-fable-5-2+claude-opus-5-5
+Castellano	Send the other headers of the chosen browser	claude-fable-5-2+claude-opus-5-5
+Castellano	Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.	claude-fable-5-2+claude-opus-5-5
+Castellano	E-mail address for the From header:	claude-fable-5-2+claude-opus-5-5
+Castellano	Convert links to UTF-8	claude-fable-5-2+claude-opus-5-5
+Castellano	The cookies file could not be copied into the project, so the cookies you chose were not used.	claude-fable-5-2+claude-opus-5-5
+Castellano	Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.	claude-fable-5-2+claude-opus-5-5
+Castellano	Put the address of the login page in the box, with the cursor on its line.	claude-fable-5-2+claude-opus-5-5
+Castellano	Certificate error, the page was not loaded:	claude-fable-5-2+claude-opus-5-5
+Castellano	The browser stopped working. Click Done to keep what it had.	claude-fable-5-2+claude-opus-5-5
+Castellano	The login was not kept:	claude-fable-5-2+claude-opus-5-5
+Castellano	The login could not be saved in the project, so the mirror runs without it:	claude-fable-5-2+claude-opus-5-5
+Castellano	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.	claude-fable-5-2+claude-opus-5-5
+Castellano	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
+Castellano	Finish	claude-fable-5-2+claude-opus-5-5
+Castellano	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Dansk	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
+Dansk	Stop WinHTTrack?	claude-fable-5-2+claude-opus-5-5
+Dansk	Languages	claude-fable-5-2+claude-opus-5-5
+Dansk	Select font size	claude-fable-5-2+claude-opus-5-5
+Dansk	Operation system Identity	claude-fable-5-2+claude-opus-5-5
+Dansk	Operation	claude-fable-5-2+claude-opus-5-5
+Dansk	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Dansk	Create Log files	claude-fable-5-2+claude-opus-5-5
+Dansk	Ok	claude-fable-5-2+claude-opus-5-5
+Dansk	Ready	claude-fable-5-2+claude-opus-5-5
+Dansk	waiting	claude-fable-5-2+claude-opus-5-5
+Dansk	Paused (select [File]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Dansk	Progress	claude-fable-5-2+claude-opus-5-5
+Dansk	Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif	claude-fable-5-2+claude-opus-5-5
+Dansk	URL list (*.txt)	claude-fable-5-2+claude-opus-5-5
+Dansk	Wrong URL(s)!	claude-fable-5-2+claude-opus-5-5
+Dansk	How You can thank a developer:	claude-fable-5-2+claude-opus-5-5
+Dansk	Share the link to this program or to this project	claude-fable-5-2+claude-opus-5-5
+Dansk	Report to developer about bugs or mistakes in the program	claude-fable-5-2+claude-opus-5-5
+Dansk	Donate	claude-fable-5-2+claude-opus-5-5
+Dansk	\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)	claude-fable-5-2+claude-opus-5-5
+Dansk	Get from the clipboard	claude-fable-5-2+claude-opus-5-5
+Dansk	Documents	claude-fable-5-2+claude-opus-5-5
+Dansk	Archives	claude-fable-5-2+claude-opus-5-5
+Dansk	Open new GUI	claude-fable-5-2+claude-opus-5-5
+Dansk	Browse exists projects	claude-fable-5-2+claude-opus-5-5
+Dansk	Step by step...	claude-fable-5-2+claude-opus-5-5
+Dansk	To the project page...	claude-fable-5-2+claude-opus-5-5
+Dansk	About HTTraQt Website Copier...	claude-fable-5-2+claude-opus-5-5
+Dansk	About Qt	claude-fable-5-2+claude-opus-5-5
+Dansk	Question	claude-fable-5-2+claude-opus-5-5
+Dansk	Open File	claude-fable-5-2+claude-opus-5-5
+Dansk	No URL!	claude-fable-5-2+claude-opus-5-5
+Dansk	The URL list is not complete!	claude-fable-5-2+claude-opus-5-5
+Dansk	remove	claude-fable-5-2+claude-opus-5-5
+Dansk	are you sure?	claude-fable-5-2+claude-opus-5-5
+Dansk	Any subdirectory not empty!	claude-fable-5-2+claude-opus-5-5
+Dansk	Save File	claude-fable-5-2+claude-opus-5-5
+Dansk	&Language	claude-fable-5-2+claude-opus-5-5
+Dansk	No directory	claude-fable-5-2+claude-opus-5-5
+Dansk	Creating error	claude-fable-5-2+claude-opus-5-5
+Dansk	Can not create directory!	claude-fable-5-2+claude-opus-5-5
+Dansk	No project	claude-fable-5-2+claude-opus-5-5
+Dansk	Waiting for specific hour to start	claude-fable-5-2+claude-opus-5-5
+Dansk	Mirror waiting [%d seconds]	claude-fable-5-2+claude-opus-5-5
+Dansk	Error	claude-fable-5-2+claude-opus-5-5
+Dansk	Build top Index	claude-fable-5-2+claude-opus-5-5
+Dansk	Open	claude-fable-5-2+claude-opus-5-5
+Dansk	Make or correct translation	claude-fable-5-2+claude-opus-5-5
+Dansk	Browser name	claude-fable-5-2+claude-opus-5-5
+Dansk	Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.	claude-fable-5-2+claude-opus-5-5
+Dansk	Check HTTPS certificates	claude-fable-5-2+claude-opus-5-5
+Dansk	Refuse a server whose certificate the system does not trust or that names another host.	claude-fable-5-2+claude-opus-5-5
+Dansk	Do not ask servers for compressed pages	claude-fable-5-2+claude-opus-5-5
+Dansk	Internet protocol:	claude-fable-5-2+claude-opus-5-5
+Dansk	IPv4 and IPv6\nIPv4 only\nIPv6 only	claude-fable-5-2+claude-opus-5-5
+Dansk	System default\nUse it where the system offers it\nDo not use it	claude-fable-5-2+claude-opus-5-5
+Dansk	Local address to send requests from:	claude-fable-5-2+claude-opus-5-5
+Dansk	Send the other headers of the chosen browser	claude-fable-5-2+claude-opus-5-5
+Dansk	Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.	claude-fable-5-2+claude-opus-5-5
+Dansk	E-mail address for the From header:	claude-fable-5-2+claude-opus-5-5
+Dansk	Convert links to UTF-8	claude-fable-5-2+claude-opus-5-5
+Dansk	The cookies file could not be copied into the project, so the cookies you chose were not used.	claude-fable-5-2+claude-opus-5-5
+Dansk	Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.	claude-fable-5-2+claude-opus-5-5
+Dansk	Put the address of the login page in the box, with the cursor on its line.	claude-fable-5-2+claude-opus-5-5
+Dansk	Certificate error, the page was not loaded:	claude-fable-5-2+claude-opus-5-5
+Dansk	The browser stopped working. Click Done to keep what it had.	claude-fable-5-2+claude-opus-5-5
+Dansk	The login was not kept:	claude-fable-5-2+claude-opus-5-5
+Dansk	The login could not be saved in the project, so the mirror runs without it:	claude-fable-5-2+claude-opus-5-5
+Dansk	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.	claude-fable-5-2+claude-opus-5-5
+Dansk	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
+Dansk	Finish	claude-fable-5-2+claude-opus-5-5
+Dansk	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
+Deutsch	Information	claude-fable-5-2+claude-opus-5-5
+Deutsch	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
+Deutsch	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
+Deutsch	Browser ID	claude-fable-5-2+claude-opus-5-5
+Deutsch	Select or create a new category name, to sort your mirrors in categories	claude-fable-5-2+claude-opus-5-5
+Deutsch	Project category:	claude-fable-5-2+claude-opus-5-5
+Deutsch	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
+Deutsch	Select font size	claude-fable-5-2+claude-opus-5-5
+Deutsch	Operation system Identity	claude-fable-5-2+claude-opus-5-5
+Deutsch	Operation	claude-fable-5-2+claude-opus-5-5
+Deutsch	Create Log files	claude-fable-5-2+claude-opus-5-5
+Deutsch	Ok	claude-fable-5-2+claude-opus-5-5
+Deutsch	Ready	claude-fable-5-2+claude-opus-5-5
+Deutsch	waiting	claude-fable-5-2+claude-opus-5-5
+Deutsch	Paused (select [File]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Deutsch	Stop	claude-fable-5-2+claude-opus-5-5
+Deutsch	Progress	claude-fable-5-2+claude-opus-5-5
+Deutsch	Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif	claude-fable-5-2+claude-opus-5-5
+Deutsch	Wrong URL(s)!	claude-fable-5-2+claude-opus-5-5
+Deutsch	\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)	claude-fable-5-2+claude-opus-5-5
+Deutsch	Documents	claude-fable-5-2+claude-opus-5-5
+Deutsch	Archives	claude-fable-5-2+claude-opus-5-5
+Deutsch	Open new GUI	claude-fable-5-2+claude-opus-5-5
+Deutsch	Browse exists projects	claude-fable-5-2+claude-opus-5-5
+Deutsch	Step by step...	claude-fable-5-2+claude-opus-5-5
+Deutsch	To the project page...	claude-fable-5-2+claude-opus-5-5
+Deutsch	About HTTraQt Website Copier...	claude-fable-5-2+claude-opus-5-5
+Deutsch	About Qt	claude-fable-5-2+claude-opus-5-5
+Deutsch	Question	claude-fable-5-2+claude-opus-5-5
+Deutsch	Open File	claude-fable-5-2+claude-opus-5-5
+Deutsch	No URL!	claude-fable-5-2+claude-opus-5-5
+Deutsch	The URL list is not complete!	claude-fable-5-2+claude-opus-5-5
+Deutsch	remove	claude-fable-5-2+claude-opus-5-5
+Deutsch	are you sure?	claude-fable-5-2+claude-opus-5-5
+Deutsch	Any subdirectory not empty!	claude-fable-5-2+claude-opus-5-5
+Deutsch	Save File	claude-fable-5-2+claude-opus-5-5
+Deutsch	&Language	claude-fable-5-2+claude-opus-5-5
+Deutsch	Stop?	claude-fable-5-2+claude-opus-5-5
+Deutsch	No directory	claude-fable-5-2+claude-opus-5-5
+Deutsch	Creating error	claude-fable-5-2+claude-opus-5-5
+Deutsch	Can not create directory!	claude-fable-5-2+claude-opus-5-5
+Deutsch	No project	claude-fable-5-2+claude-opus-5-5
+Deutsch	Waiting for specific hour to start	claude-fable-5-2+claude-opus-5-5
+Deutsch	Mirror waiting [%d seconds]	claude-fable-5-2+claude-opus-5-5
+Deutsch	Error	claude-fable-5-2+claude-opus-5-5
+Deutsch	Build top Index	claude-fable-5-2+claude-opus-5-5
+Deutsch	Make or correct translation	claude-fable-5-2+claude-opus-5-5
+Deutsch	Browser name	claude-fable-5-2+claude-opus-5-5
+Deutsch	Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Check HTTPS certificates	claude-fable-5-2+claude-opus-5-5
+Deutsch	Refuse a server whose certificate the system does not trust or that names another host.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Do not ask servers for compressed pages	claude-fable-5-2+claude-opus-5-5
+Deutsch	Internet protocol:	claude-fable-5-2+claude-opus-5-5
+Deutsch	IPv4 and IPv6\nIPv4 only\nIPv6 only	claude-fable-5-2+claude-opus-5-5
+Deutsch	System default\nUse it where the system offers it\nDo not use it	claude-fable-5-2+claude-opus-5-5
+Deutsch	Local address to send requests from:	claude-fable-5-2+claude-opus-5-5
+Deutsch	Send the other headers of the chosen browser	claude-fable-5-2+claude-opus-5-5
+Deutsch	Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.	claude-fable-5-2+claude-opus-5-5
+Deutsch	E-mail address for the From header:	claude-fable-5-2+claude-opus-5-5
+Deutsch	Convert links to UTF-8	claude-fable-5-2+claude-opus-5-5
+Deutsch	The cookies file could not be copied into the project, so the cookies you chose were not used.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Put the address of the login page in the box, with the cursor on its line.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Certificate error, the page was not loaded:	claude-fable-5-2+claude-opus-5-5
+Deutsch	The browser stopped working. Click Done to keep what it had.	claude-fable-5-2+claude-opus-5-5
+Deutsch	The login was not kept:	claude-fable-5-2+claude-opus-5-5
+Deutsch	The login could not be saved in the project, so the mirror runs without it:	claude-fable-5-2+claude-opus-5-5
+Deutsch	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.	claude-fable-5-2+claude-opus-5-5
+Deutsch	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Finish	claude-fable-5-2+claude-opus-5-5
+Deutsch	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Francais	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
+Francais	TimeOut(s)	claude-fable-5-2+claude-opus-5-5
+Francais	Select font size	claude-fable-5-2+claude-opus-5-5
+Francais	Operation system Identity	claude-fable-5-2+claude-opus-5-5
+Francais	Operation	claude-fable-5-2+claude-opus-5-5
+Francais	Size	claude-fable-5-2+claude-opus-5-5
+Francais	Create Log files	claude-fable-5-2+claude-opus-5-5
+Francais	Ok	claude-fable-5-2+claude-opus-5-5
+Francais	Ready	claude-fable-5-2+claude-opus-5-5
+Francais	waiting	claude-fable-5-2+claude-opus-5-5
+Francais	Paused (select [File]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Francais	Stop	claude-fable-5-2+claude-opus-5-5
+Francais	Progress	claude-fable-5-2+claude-opus-5-5
+Francais	Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif	claude-fable-5-2+claude-opus-5-5
+Francais	Wrong URL(s)!	claude-fable-5-2+claude-opus-5-5
+Francais	How You can thank a developer:	claude-fable-5-2+claude-opus-5-5
+Francais	Share the link to this program or to this project	claude-fable-5-2+claude-opus-5-5
+Francais	Report to developer about bugs or mistakes in the program	claude-fable-5-2+claude-opus-5-5
+Francais	Donate	claude-fable-5-2+claude-opus-5-5
+Francais	\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)	claude-fable-5-2+claude-opus-5-5
+Francais	Get from the clipboard	claude-fable-5-2+claude-opus-5-5
+Francais	Multimedia	claude-fable-5-2+claude-opus-5-5
+Francais	Open new GUI	claude-fable-5-2+claude-opus-5-5
+Francais	Browse exists projects	claude-fable-5-2+claude-opus-5-5
+Francais	Step by step...	claude-fable-5-2+claude-opus-5-5
+Francais	To the project page...	claude-fable-5-2+claude-opus-5-5
+Francais	About HTTraQt Website Copier...	claude-fable-5-2+claude-opus-5-5
+Francais	About Qt	claude-fable-5-2+claude-opus-5-5
+Francais	Open File	claude-fable-5-2+claude-opus-5-5
+Francais	No URL!	claude-fable-5-2+claude-opus-5-5
+Francais	The URL list is not complete!	claude-fable-5-2+claude-opus-5-5
+Francais	remove	claude-fable-5-2+claude-opus-5-5
+Francais	are you sure?	claude-fable-5-2+claude-opus-5-5
+Francais	Any subdirectory not empty!	claude-fable-5-2+claude-opus-5-5
+Francais	Save File	claude-fable-5-2+claude-opus-5-5
+Francais	&Language	claude-fable-5-2+claude-opus-5-5
+Francais	Stop?	claude-fable-5-2+claude-opus-5-5
+Francais	No directory	claude-fable-5-2+claude-opus-5-5
+Francais	Creating error	claude-fable-5-2+claude-opus-5-5
+Francais	Can not create directory!	claude-fable-5-2+claude-opus-5-5
+Francais	No project	claude-fable-5-2+claude-opus-5-5
+Francais	Waiting for specific hour to start	claude-fable-5-2+claude-opus-5-5
+Francais	Mirror waiting [%d seconds]	claude-fable-5-2+claude-opus-5-5
+Francais	Error	claude-fable-5-2+claude-opus-5-5
+Francais	Build top Index	claude-fable-5-2+claude-opus-5-5
+Francais	Open	claude-fable-5-2+claude-opus-5-5
+Francais	Make or correct translation	claude-fable-5-2+claude-opus-5-5
+Francais	Browser name	claude-fable-5-2+claude-opus-5-5
+Francais	Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.	claude-fable-5-2+claude-opus-5-5
+Francais	Check HTTPS certificates	claude-fable-5-2+claude-opus-5-5
+Francais	Refuse a server whose certificate the system does not trust or that names another host.	claude-fable-5-2+claude-opus-5-5
+Francais	Do not ask servers for compressed pages	claude-fable-5-2+claude-opus-5-5
+Francais	Internet protocol:	claude-fable-5-2+claude-opus-5-5
+Francais	IPv4 and IPv6\nIPv4 only\nIPv6 only	claude-fable-5-2+claude-opus-5-5
+Francais	Multipath TCP:	claude-fable-5-2+claude-opus-5-5
+Francais	System default\nUse it where the system offers it\nDo not use it	claude-fable-5-2+claude-opus-5-5
+Francais	Local address to send requests from:	claude-fable-5-2+claude-opus-5-5
+Francais	Send the other headers of the chosen browser	claude-fable-5-2+claude-opus-5-5
+Francais	Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.	claude-fable-5-2+claude-opus-5-5
+Francais	E-mail address for the From header:	claude-fable-5-2+claude-opus-5-5
+Francais	Convert links to UTF-8	claude-fable-5-2+claude-opus-5-5
+Francais	The cookies file could not be copied into the project, so the cookies you chose were not used.	claude-fable-5-2+claude-opus-5-5
+Francais	Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.	claude-fable-5-2+claude-opus-5-5
+Francais	Put the address of the login page in the box, with the cursor on its line.	claude-fable-5-2+claude-opus-5-5
+Francais	Certificate error, the page was not loaded:	claude-fable-5-2+claude-opus-5-5
+Francais	The browser stopped working. Click Done to keep what it had.	claude-fable-5-2+claude-opus-5-5
+Francais	The login was not kept:	claude-fable-5-2+claude-opus-5-5
+Francais	The login could not be saved in the project, so the mirror runs without it:	claude-fable-5-2+claude-opus-5-5
+Francais	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.	claude-fable-5-2+claude-opus-5-5
+Francais	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
+Francais	Finish	claude-fable-5-2+claude-opus-5-5
+Francais	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Italiano	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
+Italiano	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
+Italiano	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
+Italiano	URLs	claude-fable-5-2+claude-opus-5-5
+Italiano	Select font size	claude-fable-5-2+claude-opus-5-5
+Italiano	Operation system Identity	claude-fable-5-2+claude-opus-5-5
+Italiano	Operation	claude-fable-5-2+claude-opus-5-5
+Italiano	Size	claude-fable-5-2+claude-opus-5-5
+Italiano	Create Log files	claude-fable-5-2+claude-opus-5-5
+Italiano	Ready	claude-fable-5-2+claude-opus-5-5
+Italiano	waiting	claude-fable-5-2+claude-opus-5-5
+Italiano	Paused (select [File]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Italiano	Error deleting a hts-cache/new.* file, please do it manually	claude-fable-5-2+claude-opus-5-5
+Italiano	Stop	claude-fable-5-2+claude-opus-5-5
+Italiano	Progress	claude-fable-5-2+claude-opus-5-5
+Italiano	Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif	claude-fable-5-2+claude-opus-5-5
+Italiano	Wrong URL(s)!	claude-fable-5-2+claude-opus-5-5
+Italiano	How You can thank a developer:	claude-fable-5-2+claude-opus-5-5
+Italiano	Share the link to this program or to this project	claude-fable-5-2+claude-opus-5-5
+Italiano	Report to developer about bugs or mistakes in the program	claude-fable-5-2+claude-opus-5-5
+Italiano	Donate	claude-fable-5-2+claude-opus-5-5
+Italiano	\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)	claude-fable-5-2+claude-opus-5-5
+Italiano	Get from the clipboard	claude-fable-5-2+claude-opus-5-5
+Italiano	Documents	claude-fable-5-2+claude-opus-5-5
+Italiano	Archives	claude-fable-5-2+claude-opus-5-5
+Italiano	Open new GUI	claude-fable-5-2+claude-opus-5-5
+Italiano	Browse exists projects	claude-fable-5-2+claude-opus-5-5
+Italiano	Step by step...	claude-fable-5-2+claude-opus-5-5
+Italiano	To the project page...	claude-fable-5-2+claude-opus-5-5
+Italiano	About HTTraQt Website Copier...	claude-fable-5-2+claude-opus-5-5
+Italiano	About Qt	claude-fable-5-2+claude-opus-5-5
+Italiano	Question	claude-fable-5-2+claude-opus-5-5
+Italiano	Open File	claude-fable-5-2+claude-opus-5-5
+Italiano	No URL!	claude-fable-5-2+claude-opus-5-5
+Italiano	The URL list is not complete!	claude-fable-5-2+claude-opus-5-5
+Italiano	remove	claude-fable-5-2+claude-opus-5-5
+Italiano	are you sure?	claude-fable-5-2+claude-opus-5-5
+Italiano	Any subdirectory not empty!	claude-fable-5-2+claude-opus-5-5
+Italiano	Save File	claude-fable-5-2+claude-opus-5-5
+Italiano	&Language	claude-fable-5-2+claude-opus-5-5
+Italiano	Stop?	claude-fable-5-2+claude-opus-5-5
+Italiano	No directory	claude-fable-5-2+claude-opus-5-5
+Italiano	Creating error	claude-fable-5-2+claude-opus-5-5
+Italiano	Can not create directory!	claude-fable-5-2+claude-opus-5-5
+Italiano	No project	claude-fable-5-2+claude-opus-5-5
+Italiano	Waiting for specific hour to start	claude-fable-5-2+claude-opus-5-5
+Italiano	Mirror waiting [%d seconds]	claude-fable-5-2+claude-opus-5-5
+Italiano	Error	claude-fable-5-2+claude-opus-5-5
+Italiano	Build top Index	claude-fable-5-2+claude-opus-5-5
+Italiano	Open	claude-fable-5-2+claude-opus-5-5
+Italiano	Make or correct translation	claude-fable-5-2+claude-opus-5-5
+Italiano	Browser name	claude-fable-5-2+claude-opus-5-5
+Italiano	Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.	claude-fable-5-2+claude-opus-5-5
+Italiano	Check HTTPS certificates	claude-fable-5-2+claude-opus-5-5
+Italiano	Refuse a server whose certificate the system does not trust or that names another host.	claude-fable-5-2+claude-opus-5-5
+Italiano	Do not ask servers for compressed pages	claude-fable-5-2+claude-opus-5-5
+Italiano	Internet protocol:	claude-fable-5-2+claude-opus-5-5
+Italiano	IPv4 and IPv6\nIPv4 only\nIPv6 only	claude-fable-5-2+claude-opus-5-5
+Italiano	System default\nUse it where the system offers it\nDo not use it	claude-fable-5-2+claude-opus-5-5
+Italiano	Local address to send requests from:	claude-fable-5-2+claude-opus-5-5
+Italiano	Send the other headers of the chosen browser	claude-fable-5-2+claude-opus-5-5
+Italiano	Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.	claude-fable-5-2+claude-opus-5-5
+Italiano	E-mail address for the From header:	claude-fable-5-2+claude-opus-5-5
+Italiano	Convert links to UTF-8	claude-fable-5-2+claude-opus-5-5
+Italiano	The cookies file could not be copied into the project, so the cookies you chose were not used.	claude-fable-5-2+claude-opus-5-5
+Italiano	Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.	claude-fable-5-2+claude-opus-5-5
+Italiano	Put the address of the login page in the box, with the cursor on its line.	claude-fable-5-2+claude-opus-5-5
+Italiano	Certificate error, the page was not loaded:	claude-fable-5-2+claude-opus-5-5
+Italiano	The browser stopped working. Click Done to keep what it had.	claude-fable-5-2+claude-opus-5-5
+Italiano	The login was not kept:	claude-fable-5-2+claude-opus-5-5
+Italiano	The login could not be saved in the project, so the mirror runs without it:	claude-fable-5-2+claude-opus-5-5
+Italiano	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.	claude-fable-5-2+claude-opus-5-5
+Italiano	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
+Italiano	Finish	claude-fable-5-2+claude-opus-5-5
+Italiano	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Nederlands	scanning	claude-fable-5-2+claude-opus-5-5
+Nederlands	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
+Nederlands	Paths	claude-fable-5-2+claude-opus-5-5
+Nederlands	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
+Nederlands	TimeOut(s)	claude-fable-5-2+claude-opus-5-5
+Nederlands	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
+Nederlands	Browser ID	claude-fable-5-2+claude-opus-5-5
+Nederlands	&Open...\tCtrl+O	claude-fable-5-2+claude-opus-5-5
+Nederlands	Select or create a new category name, to sort your mirrors in categories	claude-fable-5-2+claude-opus-5-5
+Nederlands	Project category:	claude-fable-5-2+claude-opus-5-5
+Nederlands	Select font size	claude-fable-5-2+claude-opus-5-5
+Nederlands	Operation system Identity	claude-fable-5-2+claude-opus-5-5
+Nederlands	Operation	claude-fable-5-2+claude-opus-5-5
+Nederlands	Max size of any HTML file	claude-fable-5-2+claude-opus-5-5
+Nederlands	Create Log files	claude-fable-5-2+claude-opus-5-5
+Nederlands	Ok	claude-fable-5-2+claude-opus-5-5
+Nederlands	Ready	claude-fable-5-2+claude-opus-5-5
+Nederlands	waiting	claude-fable-5-2+claude-opus-5-5
+Nederlands	Paused (select [File]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Nederlands	Stop	claude-fable-5-2+claude-opus-5-5
+Nederlands	Progress	claude-fable-5-2+claude-opus-5-5
+Nederlands	Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif	claude-fable-5-2+claude-opus-5-5
+Nederlands	Wrong URL(s)!	claude-fable-5-2+claude-opus-5-5
+Nederlands	How You can thank a developer:	claude-fable-5-2+claude-opus-5-5
+Nederlands	Share the link to this program or to this project	claude-fable-5-2+claude-opus-5-5
+Nederlands	Report to developer about bugs or mistakes in the program	claude-fable-5-2+claude-opus-5-5
+Nederlands	Donate	claude-fable-5-2+claude-opus-5-5
+Nederlands	\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)	claude-fable-5-2+claude-opus-5-5
+Nederlands	Get from the clipboard	claude-fable-5-2+claude-opus-5-5
+Nederlands	Documents	claude-fable-5-2+claude-opus-5-5
+Nederlands	Archives	claude-fable-5-2+claude-opus-5-5
+Nederlands	Open new GUI	claude-fable-5-2+claude-opus-5-5
+Nederlands	Browse exists projects	claude-fable-5-2+claude-opus-5-5
+Nederlands	Step by step...	claude-fable-5-2+claude-opus-5-5
+Nederlands	To the project page...	claude-fable-5-2+claude-opus-5-5
+Nederlands	About HTTraQt Website Copier...	claude-fable-5-2+claude-opus-5-5
+Nederlands	About Qt	claude-fable-5-2+claude-opus-5-5
+Nederlands	Question	claude-fable-5-2+claude-opus-5-5
+Nederlands	Open File	claude-fable-5-2+claude-opus-5-5
+Nederlands	No URL!	claude-fable-5-2+claude-opus-5-5
+Nederlands	The URL list is not complete!	claude-fable-5-2+claude-opus-5-5
+Nederlands	remove	claude-fable-5-2+claude-opus-5-5
+Nederlands	are you sure?	claude-fable-5-2+claude-opus-5-5
+Nederlands	Any subdirectory not empty!	claude-fable-5-2+claude-opus-5-5
+Nederlands	Save File	claude-fable-5-2+claude-opus-5-5
+Nederlands	&Language	claude-fable-5-2+claude-opus-5-5
+Nederlands	Stop?	claude-fable-5-2+claude-opus-5-5
+Nederlands	No directory	claude-fable-5-2+claude-opus-5-5
+Nederlands	Creating error	claude-fable-5-2+claude-opus-5-5
+Nederlands	Can not create directory!	claude-fable-5-2+claude-opus-5-5
+Nederlands	No project	claude-fable-5-2+claude-opus-5-5
+Nederlands	Waiting for specific hour to start	claude-fable-5-2+claude-opus-5-5
+Nederlands	Mirror waiting [%d seconds]	claude-fable-5-2+claude-opus-5-5
+Nederlands	Error	claude-fable-5-2+claude-opus-5-5
+Nederlands	Build top Index	claude-fable-5-2+claude-opus-5-5
+Nederlands	Open	claude-fable-5-2+claude-opus-5-5
+Nederlands	Make or correct translation	claude-fable-5-2+claude-opus-5-5
+Nederlands	Browser name	claude-fable-5-2+claude-opus-5-5
+Nederlands	Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Check HTTPS certificates	claude-fable-5-2+claude-opus-5-5
+Nederlands	Refuse a server whose certificate the system does not trust or that names another host.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Do not ask servers for compressed pages	claude-fable-5-2+claude-opus-5-5
+Nederlands	Internet protocol:	claude-fable-5-2+claude-opus-5-5
+Nederlands	IPv4 and IPv6\nIPv4 only\nIPv6 only	claude-fable-5-2+claude-opus-5-5
+Nederlands	System default\nUse it where the system offers it\nDo not use it	claude-fable-5-2+claude-opus-5-5
+Nederlands	Local address to send requests from:	claude-fable-5-2+claude-opus-5-5
+Nederlands	Send the other headers of the chosen browser	claude-fable-5-2+claude-opus-5-5
+Nederlands	Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.	claude-fable-5-2+claude-opus-5-5
+Nederlands	E-mail address for the From header:	claude-fable-5-2+claude-opus-5-5
+Nederlands	Convert links to UTF-8	claude-fable-5-2+claude-opus-5-5
+Nederlands	The cookies file could not be copied into the project, so the cookies you chose were not used.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Put the address of the login page in the box, with the cursor on its line.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Certificate error, the page was not loaded:	claude-fable-5-2+claude-opus-5-5
+Nederlands	The browser stopped working. Click Done to keep what it had.	claude-fable-5-2+claude-opus-5-5
+Nederlands	The login was not kept:	claude-fable-5-2+claude-opus-5-5
+Nederlands	The login could not be saved in the project, so the mirror runs without it:	claude-fable-5-2+claude-opus-5-5
+Nederlands	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.	claude-fable-5-2+claude-opus-5-5
+Nederlands	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Finish	claude-fable-5-2+claude-opus-5-5
+Nederlands	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Norsk	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
+Norsk	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
+Norsk	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
+Norsk	Persistent connections (Keep-Alive)	claude-fable-5-2+claude-opus-5-5
+Norsk	Reduce connection time and type lookup time using persistent connections	claude-fable-5-2+claude-opus-5-5
+Norsk	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
+Norsk	MIME Types	claude-fable-5-2+claude-opus-5-5
+Norsk	Select or create a new category name, to sort your mirrors in categories	claude-fable-5-2+claude-opus-5-5
+Norsk	Project category:	claude-fable-5-2+claude-opus-5-5
+Norsk	Open Source offline browser	claude-fable-5-2+claude-opus-5-5
+Norsk	Website Copier/Offline Browser. Copy remote websites to your computer. Free.	claude-fable-5-2+claude-opus-5-5
+Norsk	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
+Norsk	URL list (.txt)	claude-fable-5-2+claude-opus-5-5
+Norsk	Previous	claude-fable-5-2+claude-opus-5-5
+Norsk	Next	claude-fable-5-2+claude-opus-5-5
+Norsk	URLs	claude-fable-5-2+claude-opus-5-5
+Norsk	Warning	claude-fable-5-2+claude-opus-5-5
+Norsk	Your browser does not currently support javascript. For better results, please use a javascript-aware browser.	claude-fable-5-2+claude-opus-5-5
+Norsk	Thank you	claude-fable-5-2+claude-opus-5-5
+Norsk	You can now close this window	claude-fable-5-2+claude-opus-5-5
+Norsk	Server terminated	claude-fable-5-2+claude-opus-5-5
+Norsk	A fatal error has occurred during this mirror	claude-fable-5-2+claude-opus-5-5
+Norsk	Select font size	claude-fable-5-2+claude-opus-5-5
+Norsk	Operation system Identity	claude-fable-5-2+claude-opus-5-5
+Norsk	Operation	claude-fable-5-2+claude-opus-5-5
+Norsk	Size	claude-fable-5-2+claude-opus-5-5
+Norsk	Create Log files	claude-fable-5-2+claude-opus-5-5
+Norsk	Ok	claude-fable-5-2+claude-opus-5-5
+Norsk	Ready	claude-fable-5-2+claude-opus-5-5
+Norsk	waiting	claude-fable-5-2+claude-opus-5-5
+Norsk	Paused (select [File]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Norsk	Stop	claude-fable-5-2+claude-opus-5-5
+Norsk	Progress	claude-fable-5-2+claude-opus-5-5
+Norsk	Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif	claude-fable-5-2+claude-opus-5-5
+Norsk	URL list (*.txt)	claude-fable-5-2+claude-opus-5-5
+Norsk	Wrong URL(s)!	claude-fable-5-2+claude-opus-5-5
+Norsk	How You can thank a developer:	claude-fable-5-2+claude-opus-5-5
+Norsk	Share the link to this program or to this project	claude-fable-5-2+claude-opus-5-5
+Norsk	Report to developer about bugs or mistakes in the program	claude-fable-5-2+claude-opus-5-5
+Norsk	Donate	claude-fable-5-2+claude-opus-5-5
+Norsk	\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)	claude-fable-5-2+claude-opus-5-5
+Norsk	Get from the clipboard	claude-fable-5-2+claude-opus-5-5
+Norsk	Documents	claude-fable-5-2+claude-opus-5-5
+Norsk	Archives	claude-fable-5-2+claude-opus-5-5
+Norsk	Open new GUI	claude-fable-5-2+claude-opus-5-5
+Norsk	Browse exists projects	claude-fable-5-2+claude-opus-5-5
+Norsk	Step by step...	claude-fable-5-2+claude-opus-5-5
+Norsk	To the project page...	claude-fable-5-2+claude-opus-5-5
+Norsk	About HTTraQt Website Copier...	claude-fable-5-2+claude-opus-5-5
+Norsk	About Qt	claude-fable-5-2+claude-opus-5-5
+Norsk	Question	claude-fable-5-2+claude-opus-5-5
+Norsk	Open File	claude-fable-5-2+claude-opus-5-5
+Norsk	No URL!	claude-fable-5-2+claude-opus-5-5
+Norsk	The URL list is not complete!	claude-fable-5-2+claude-opus-5-5
+Norsk	remove	claude-fable-5-2+claude-opus-5-5
+Norsk	are you sure?	claude-fable-5-2+claude-opus-5-5
+Norsk	Any subdirectory not empty!	claude-fable-5-2+claude-opus-5-5
+Norsk	Save File	claude-fable-5-2+claude-opus-5-5
+Norsk	&Language	claude-fable-5-2+claude-opus-5-5
+Norsk	Stop?	claude-fable-5-2+claude-opus-5-5
+Norsk	No directory	claude-fable-5-2+claude-opus-5-5
+Norsk	Creating error	claude-fable-5-2+claude-opus-5-5
+Norsk	Can not create directory!	claude-fable-5-2+claude-opus-5-5
+Norsk	No project	claude-fable-5-2+claude-opus-5-5
+Norsk	Waiting for specific hour to start	claude-fable-5-2+claude-opus-5-5
+Norsk	Mirror waiting [%d seconds]	claude-fable-5-2+claude-opus-5-5
+Norsk	Error	claude-fable-5-2+claude-opus-5-5
+Norsk	Build top Index	claude-fable-5-2+claude-opus-5-5
+Norsk	Open	claude-fable-5-2+claude-opus-5-5
+Norsk	Make or correct translation	claude-fable-5-2+claude-opus-5-5
+Norsk	Browser name	claude-fable-5-2+claude-opus-5-5
+Norsk	Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.	claude-fable-5-2+claude-opus-5-5
+Norsk	Check HTTPS certificates	claude-fable-5-2+claude-opus-5-5
+Norsk	Refuse a server whose certificate the system does not trust or that names another host.	claude-fable-5-2+claude-opus-5-5
+Norsk	Do not ask servers for compressed pages	claude-fable-5-2+claude-opus-5-5
+Norsk	Internet protocol:	claude-fable-5-2+claude-opus-5-5
+Norsk	IPv4 and IPv6\nIPv4 only\nIPv6 only	claude-fable-5-2+claude-opus-5-5
+Norsk	System default\nUse it where the system offers it\nDo not use it	claude-fable-5-2+claude-opus-5-5
+Norsk	Local address to send requests from:	claude-fable-5-2+claude-opus-5-5
+Norsk	Send the other headers of the chosen browser	claude-fable-5-2+claude-opus-5-5
+Norsk	Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.	claude-fable-5-2+claude-opus-5-5
+Norsk	E-mail address for the From header:	claude-fable-5-2+claude-opus-5-5
+Norsk	Convert links to UTF-8	claude-fable-5-2+claude-opus-5-5
+Norsk	The cookies file could not be copied into the project, so the cookies you chose were not used.	claude-fable-5-2+claude-opus-5-5
+Norsk	Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.	claude-fable-5-2+claude-opus-5-5
+Norsk	Put the address of the login page in the box, with the cursor on its line.	claude-fable-5-2+claude-opus-5-5
+Norsk	Certificate error, the page was not loaded:	claude-fable-5-2+claude-opus-5-5
+Norsk	The browser stopped working. Click Done to keep what it had.	claude-fable-5-2+claude-opus-5-5
+Norsk	The login was not kept:	claude-fable-5-2+claude-opus-5-5
+Norsk	The login could not be saved in the project, so the mirror runs without it:	claude-fable-5-2+claude-opus-5-5
+Norsk	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.	claude-fable-5-2+claude-opus-5-5
+Norsk	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
+Norsk	Finish	claude-fable-5-2+claude-opus-5-5
+Norsk	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Portugues	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
+Portugues	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
+Portugues	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-5
+Portugues	Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)	claude-fable-5-2+claude-opus-5-5
+Portugues	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
+Portugues	ISO9660 names (CDROM)	claude-fable-5-2+claude-opus-5-5
+Portugues	Rewrite links: internal / external	claude-fable-5-2+claude-opus-5-5
+Portugues	Persistent connections (Keep-Alive)	claude-fable-5-2+claude-opus-5-5
+Portugues	Reduce connection time and type lookup time using persistent connections	claude-fable-5-2+claude-opus-5-5
+Portugues	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
+Portugues	MIME Types	claude-fable-5-2+claude-opus-5-5
+Portugues	Select or create a new category name, to sort your mirrors in categories	claude-fable-5-2+claude-opus-5-5
+Portugues	Project category:	claude-fable-5-2+claude-opus-5-5
+Portugues	Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL	claude-fable-5-2+claude-opus-5-5
+Portugues	Open Source offline browser	claude-fable-5-2+claude-opus-5-5
+Portugues	Website Copier/Offline Browser. Copy remote websites to your computer. Free.	claude-fable-5-2+claude-opus-5-5
+Portugues	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
+Portugues	URL list (.txt)	claude-fable-5-2+claude-opus-5-5
+Portugues	Previous	claude-fable-5-2+claude-opus-5-5
+Portugues	Next	claude-fable-5-2+claude-opus-5-5
+Portugues	URLs	claude-fable-5-2+claude-opus-5-5
+Portugues	Warning	claude-fable-5-2+claude-opus-5-5
+Portugues	Your browser does not currently support javascript. For better results, please use a javascript-aware browser.	claude-fable-5-2+claude-opus-5-5
+Portugues	Thank you	claude-fable-5-2+claude-opus-5-5
+Portugues	You can now close this window	claude-fable-5-2+claude-opus-5-5
+Portugues	Server terminated	claude-fable-5-2+claude-opus-5-5
+Portugues	A fatal error has occurred during this mirror	claude-fable-5-2+claude-opus-5-5
+Portugues	Select font size	claude-fable-5-2+claude-opus-5-5
+Portugues	Operation system Identity	claude-fable-5-2+claude-opus-5-5
+Portugues	Operation	claude-fable-5-2+claude-opus-5-5
+Portugues	Size	claude-fable-5-2+claude-opus-5-5
+Portugues	Create Log files	claude-fable-5-2+claude-opus-5-5
+Portugues	Ok	claude-fable-5-2+claude-opus-5-5
+Portugues	Ready	claude-fable-5-2+claude-opus-5-5
+Portugues	waiting	claude-fable-5-2+claude-opus-5-5
+Portugues	Paused (select [File]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Portugues	Stop	claude-fable-5-2+claude-opus-5-5
+Portugues	Progress	claude-fable-5-2+claude-opus-5-5
+Portugues	Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif	claude-fable-5-2+claude-opus-5-5
+Portugues	URL list (*.txt)	claude-fable-5-2+claude-opus-5-5
+Portugues	Wrong URL(s)!	claude-fable-5-2+claude-opus-5-5
+Portugues	How You can thank a developer:	claude-fable-5-2+claude-opus-5-5
+Portugues	Share the link to this program or to this project	claude-fable-5-2+claude-opus-5-5
+Portugues	Report to developer about bugs or mistakes in the program	claude-fable-5-2+claude-opus-5-5
+Portugues	Donate	claude-fable-5-2+claude-opus-5-5
+Portugues	\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)	claude-fable-5-2+claude-opus-5-5
+Portugues	Get from the clipboard	claude-fable-5-2+claude-opus-5-5
+Portugues	Documents	claude-fable-5-2+claude-opus-5-5
+Portugues	Archives	claude-fable-5-2+claude-opus-5-5
+Portugues	Multimedia	claude-fable-5-2+claude-opus-5-5
+Portugues	Open new GUI	claude-fable-5-2+claude-opus-5-5
+Portugues	Browse exists projects	claude-fable-5-2+claude-opus-5-5
+Portugues	Step by step...	claude-fable-5-2+claude-opus-5-5
+Portugues	To the project page...	claude-fable-5-2+claude-opus-5-5
+Portugues	About HTTraQt Website Copier...	claude-fable-5-2+claude-opus-5-5
+Portugues	About Qt	claude-fable-5-2+claude-opus-5-5
+Portugues	Question	claude-fable-5-2+claude-opus-5-5
+Portugues	Open File	claude-fable-5-2+claude-opus-5-5
+Portugues	No URL!	claude-fable-5-2+claude-opus-5-5
+Portugues	The URL list is not complete!	claude-fable-5-2+claude-opus-5-5
+Portugues	remove	claude-fable-5-2+claude-opus-5-5
+Portugues	are you sure?	claude-fable-5-2+claude-opus-5-5
+Portugues	Any subdirectory not empty!	claude-fable-5-2+claude-opus-5-5
+Portugues	Save File	claude-fable-5-2+claude-opus-5-5
+Portugues	&Language	claude-fable-5-2+claude-opus-5-5
+Portugues	Stop?	claude-fable-5-2+claude-opus-5-5
+Portugues	No directory	claude-fable-5-2+claude-opus-5-5
+Portugues	Creating error	claude-fable-5-2+claude-opus-5-5
+Portugues	Can not create directory!	claude-fable-5-2+claude-opus-5-5
+Portugues	No project	claude-fable-5-2+claude-opus-5-5
+Portugues	Waiting for specific hour to start	claude-fable-5-2+claude-opus-5-5
+Portugues	Mirror waiting [%d seconds]	claude-fable-5-2+claude-opus-5-5
+Portugues	Error	claude-fable-5-2+claude-opus-5-5
+Portugues	Build top Index	claude-fable-5-2+claude-opus-5-5
+Portugues	Open	claude-fable-5-2+claude-opus-5-5
+Portugues	Make or correct translation	claude-fable-5-2+claude-opus-5-5
+Portugues	Browser name	claude-fable-5-2+claude-opus-5-5
+Portugues	Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.	claude-fable-5-2+claude-opus-5-5
+Portugues	Check HTTPS certificates	claude-fable-5-2+claude-opus-5-5
+Portugues	Refuse a server whose certificate the system does not trust or that names another host.	claude-fable-5-2+claude-opus-5-5
+Portugues	Do not ask servers for compressed pages	claude-fable-5-2+claude-opus-5-5
+Portugues	Internet protocol:	claude-fable-5-2+claude-opus-5-5
+Portugues	IPv4 and IPv6\nIPv4 only\nIPv6 only	claude-fable-5-2+claude-opus-5-5
+Portugues	System default\nUse it where the system offers it\nDo not use it	claude-fable-5-2+claude-opus-5-5
+Portugues	Local address to send requests from:	claude-fable-5-2+claude-opus-5-5
+Portugues	Send the other headers of the chosen browser	claude-fable-5-2+claude-opus-5-5
+Portugues	Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.	claude-fable-5-2+claude-opus-5-5
+Portugues	E-mail address for the From header:	claude-fable-5-2+claude-opus-5-5
+Portugues	Convert links to UTF-8	claude-fable-5-2+claude-opus-5-5
+Portugues	The cookies file could not be copied into the project, so the cookies you chose were not used.	claude-fable-5-2+claude-opus-5-5
+Portugues	Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.	claude-fable-5-2+claude-opus-5-5
+Portugues	Put the address of the login page in the box, with the cursor on its line.	claude-fable-5-2+claude-opus-5-5
+Portugues	Certificate error, the page was not loaded:	claude-fable-5-2+claude-opus-5-5
+Portugues	The browser stopped working. Click Done to keep what it had.	claude-fable-5-2+claude-opus-5-5
+Portugues	The login was not kept:	claude-fable-5-2+claude-opus-5-5
+Portugues	The login could not be saved in the project, so the mirror runs without it:	claude-fable-5-2+claude-opus-5-5
+Portugues	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.	claude-fable-5-2+claude-opus-5-5
+Portugues	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
+Portugues	Finish	claude-fable-5-2+claude-opus-5-5
+Portugues	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Select font size	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Operation system Identity	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Operation	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Size	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Create Log files	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Ready	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	waiting	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Paused (select [File]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Stop	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Progress	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	URL list (*.txt)	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Wrong URL(s)!	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	How You can thank a developer:	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Share the link to this program or to this project	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Report to developer about bugs or mistakes in the program	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Donate	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Get from the clipboard	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Documents	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Archives	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Multimedia	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Open new GUI	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Browse exists projects	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Step by step...	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	To the project page...	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	About HTTraQt Website Copier...	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	About Qt	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Question	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Open File	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	No URL!	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The URL list is not complete!	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	remove	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	are you sure?	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Any subdirectory not empty!	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Save File	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	&Language	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Stop?	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	No directory	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Creating error	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Can not create directory!	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	No project	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Waiting for specific hour to start	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Mirror waiting [%d seconds]	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Error	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Build top Index	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Open	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Make or correct translation	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Browser name	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Check HTTPS certificates	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Refuse a server whose certificate the system does not trust or that names another host.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Do not ask servers for compressed pages	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Internet protocol:	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	IPv4 and IPv6\nIPv4 only\nIPv6 only	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	System default\nUse it where the system offers it\nDo not use it	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Local address to send requests from:	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Send the other headers of the chosen browser	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	E-mail address for the From header:	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Convert links to UTF-8	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The cookies file could not be copied into the project, so the cookies you chose were not used.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Put the address of the login page in the box, with the cursor on its line.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Certificate error, the page was not loaded:	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The browser stopped working. Click Done to keep what it had.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The login was not kept:	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The login could not be saved in the project, so the mirror runs without it:	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Finish	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Romanian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
+Romanian	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
+Romanian	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
+Romanian	Select or create a new category name, to sort your mirrors in categories	claude-fable-5-2+claude-opus-5-5
+Romanian	Project category:	claude-fable-5-2+claude-opus-5-5
+Romanian	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
+Romanian	Select font size	claude-fable-5-2+claude-opus-5-5
+Romanian	Minimum transfer rate	claude-fable-5-2+claude-opus-5-5
+Romanian	Operation system Identity	claude-fable-5-2+claude-opus-5-5
+Romanian	Operation	claude-fable-5-2+claude-opus-5-5
+Romanian	Activate Debugging Mode (httraqt.log)	claude-fable-5-2+claude-opus-5-5
+Romanian	Max size of any HTML file	claude-fable-5-2+claude-opus-5-5
+Romanian	Size	claude-fable-5-2+claude-opus-5-5
+Romanian	Create Log files	claude-fable-5-2+claude-opus-5-5
+Romanian	Ready	claude-fable-5-2+claude-opus-5-5
+Romanian	waiting	claude-fable-5-2+claude-opus-5-5
+Romanian	Paused (select [File]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Romanian	Site mirroring in progress [%s, %s]	claude-fable-5-2+claude-opus-5-5
+Romanian	Stop	claude-fable-5-2+claude-opus-5-5
+Romanian	Progress	claude-fable-5-2+claude-opus-5-5
+Romanian	Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif	claude-fable-5-2+claude-opus-5-5
+Romanian	Wrong URL(s)!	claude-fable-5-2+claude-opus-5-5
+Romanian	How You can thank a developer:	claude-fable-5-2+claude-opus-5-5
+Romanian	Share the link to this program or to this project	claude-fable-5-2+claude-opus-5-5
+Romanian	Report to developer about bugs or mistakes in the program	claude-fable-5-2+claude-opus-5-5
+Romanian	Donate	claude-fable-5-2+claude-opus-5-5
+Romanian	\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)	claude-fable-5-2+claude-opus-5-5
+Romanian	Get from the clipboard	claude-fable-5-2+claude-opus-5-5
+Romanian	Documents	claude-fable-5-2+claude-opus-5-5
+Romanian	Archives	claude-fable-5-2+claude-opus-5-5
+Romanian	Open new GUI	claude-fable-5-2+claude-opus-5-5
+Romanian	Browse exists projects	claude-fable-5-2+claude-opus-5-5
+Romanian	Step by step...	claude-fable-5-2+claude-opus-5-5
+Romanian	To the project page...	claude-fable-5-2+claude-opus-5-5
+Romanian	About HTTraQt Website Copier...	claude-fable-5-2+claude-opus-5-5
+Romanian	About Qt	claude-fable-5-2+claude-opus-5-5
+Romanian	Question	claude-fable-5-2+claude-opus-5-5
+Romanian	Open File	claude-fable-5-2+claude-opus-5-5
+Romanian	No URL!	claude-fable-5-2+claude-opus-5-5
+Romanian	The URL list is not complete!	claude-fable-5-2+claude-opus-5-5
+Romanian	remove	claude-fable-5-2+claude-opus-5-5
+Romanian	are you sure?	claude-fable-5-2+claude-opus-5-5
+Romanian	Any subdirectory not empty!	claude-fable-5-2+claude-opus-5-5
+Romanian	Save File	claude-fable-5-2+claude-opus-5-5
+Romanian	&Language	claude-fable-5-2+claude-opus-5-5
+Romanian	Stop?	claude-fable-5-2+claude-opus-5-5
+Romanian	No directory	claude-fable-5-2+claude-opus-5-5
+Romanian	Creating error	claude-fable-5-2+claude-opus-5-5
+Romanian	Can not create directory!	claude-fable-5-2+claude-opus-5-5
+Romanian	No project	claude-fable-5-2+claude-opus-5-5
+Romanian	Waiting for specific hour to start	claude-fable-5-2+claude-opus-5-5
+Romanian	Mirror waiting [%d seconds]	claude-fable-5-2+claude-opus-5-5
+Romanian	Error	claude-fable-5-2+claude-opus-5-5
+Romanian	Build top Index	claude-fable-5-2+claude-opus-5-5
+Romanian	Open	claude-fable-5-2+claude-opus-5-5
+Romanian	Make or correct translation	claude-fable-5-2+claude-opus-5-5
+Romanian	Browser name	claude-fable-5-2+claude-opus-5-5
+Romanian	Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.	claude-fable-5-2+claude-opus-5-5
+Romanian	Check HTTPS certificates	claude-fable-5-2+claude-opus-5-5
+Romanian	Refuse a server whose certificate the system does not trust or that names another host.	claude-fable-5-2+claude-opus-5-5
+Romanian	Do not ask servers for compressed pages	claude-fable-5-2+claude-opus-5-5
+Romanian	Internet protocol:	claude-fable-5-2+claude-opus-5-5
+Romanian	IPv4 and IPv6\nIPv4 only\nIPv6 only	claude-fable-5-2+claude-opus-5-5
+Romanian	System default\nUse it where the system offers it\nDo not use it	claude-fable-5-2+claude-opus-5-5
+Romanian	Local address to send requests from:	claude-fable-5-2+claude-opus-5-5
+Romanian	Send the other headers of the chosen browser	claude-fable-5-2+claude-opus-5-5
+Romanian	Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.	claude-fable-5-2+claude-opus-5-5
+Romanian	E-mail address for the From header:	claude-fable-5-2+claude-opus-5-5
+Romanian	Convert links to UTF-8	claude-fable-5-2+claude-opus-5-5
+Romanian	The cookies file could not be copied into the project, so the cookies you chose were not used.	claude-fable-5-2+claude-opus-5-5
+Romanian	Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.	claude-fable-5-2+claude-opus-5-5
+Romanian	Put the address of the login page in the box, with the cursor on its line.	claude-fable-5-2+claude-opus-5-5
+Romanian	Certificate error, the page was not loaded:	claude-fable-5-2+claude-opus-5-5
+Romanian	The browser stopped working. Click Done to keep what it had.	claude-fable-5-2+claude-opus-5-5
+Romanian	The login was not kept:	claude-fable-5-2+claude-opus-5-5
+Romanian	The login could not be saved in the project, so the mirror runs without it:	claude-fable-5-2+claude-opus-5-5
+Romanian	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.	claude-fable-5-2+claude-opus-5-5
+Romanian	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
+Romanian	Finish	claude-fable-5-2+claude-opus-5-5
+Romanian	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5
+Svenska	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
+Svenska	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
+Svenska	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-5
+Svenska	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
+Svenska	ISO9660 names (CDROM)	claude-fable-5-2+claude-opus-5-5
+Svenska	TimeOut(s)	claude-fable-5-2+claude-opus-5-5
+Svenska	Persistent connections (Keep-Alive)	claude-fable-5-2+claude-opus-5-5
+Svenska	Reduce connection time and type lookup time using persistent connections	claude-fable-5-2+claude-opus-5-5
+Svenska	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
+Svenska	Log, Index, Cache	claude-fable-5-2+claude-opus-5-5
+Svenska	MIME Types	claude-fable-5-2+claude-opus-5-5
+Svenska	Proxy port:	claude-fable-5-2+claude-opus-5-5
+Svenska	Select or create a new category name, to sort your mirrors in categories	claude-fable-5-2+claude-opus-5-5
+Svenska	Project category:	claude-fable-5-2+claude-opus-5-5
+Svenska	Open Source offline browser	claude-fable-5-2+claude-opus-5-5
+Svenska	Website Copier/Offline Browser. Copy remote websites to your computer. Free.	claude-fable-5-2+claude-opus-5-5
+Svenska	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
+Svenska	URL list (.txt)	claude-fable-5-2+claude-opus-5-5
+Svenska	Previous	claude-fable-5-2+claude-opus-5-5
+Svenska	Next	claude-fable-5-2+claude-opus-5-5
+Svenska	URLs	claude-fable-5-2+claude-opus-5-5
+Svenska	Warning	claude-fable-5-2+claude-opus-5-5
+Svenska	Your browser does not currently support javascript. For better results, please use a javascript-aware browser.	claude-fable-5-2+claude-opus-5-5
+Svenska	Thank you	claude-fable-5-2+claude-opus-5-5
+Svenska	You can now close this window	claude-fable-5-2+claude-opus-5-5
+Svenska	Server terminated	claude-fable-5-2+claude-opus-5-5
+Svenska	A fatal error has occurred during this mirror	claude-fable-5-2+claude-opus-5-5
+Svenska	Select font size	claude-fable-5-2+claude-opus-5-5
+Svenska	Operation system Identity	claude-fable-5-2+claude-opus-5-5
+Svenska	Operation	claude-fable-5-2+claude-opus-5-5
+Svenska	Create Log files	claude-fable-5-2+claude-opus-5-5
+Svenska	Ok	claude-fable-5-2+claude-opus-5-5
+Svenska	Ready	claude-fable-5-2+claude-opus-5-5
+Svenska	waiting	claude-fable-5-2+claude-opus-5-5
+Svenska	Paused (select [File]/[Pause transfer] to continue)	claude-fable-5-2+claude-opus-5-5
+Svenska	Stop	claude-fable-5-2+claude-opus-5-5
+Svenska	Progress	claude-fable-5-2+claude-opus-5-5
+Svenska	Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif	claude-fable-5-2+claude-opus-5-5
+Svenska	URL list (*.txt)	claude-fable-5-2+claude-opus-5-5
+Svenska	Wrong URL(s)!	claude-fable-5-2+claude-opus-5-5
+Svenska	How You can thank a developer:	claude-fable-5-2+claude-opus-5-5
+Svenska	Share the link to this program or to this project	claude-fable-5-2+claude-opus-5-5
+Svenska	Report to developer about bugs or mistakes in the program	claude-fable-5-2+claude-opus-5-5
+Svenska	Donate	claude-fable-5-2+claude-opus-5-5
+Svenska	\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)	claude-fable-5-2+claude-opus-5-5
+Svenska	Get from the clipboard	claude-fable-5-2+claude-opus-5-5
+Svenska	Documents	claude-fable-5-2+claude-opus-5-5
+Svenska	Archives	claude-fable-5-2+claude-opus-5-5
+Svenska	Open new GUI	claude-fable-5-2+claude-opus-5-5
+Svenska	Browse exists projects	claude-fable-5-2+claude-opus-5-5
+Svenska	Step by step...	claude-fable-5-2+claude-opus-5-5
+Svenska	To the project page...	claude-fable-5-2+claude-opus-5-5
+Svenska	About HTTraQt Website Copier...	claude-fable-5-2+claude-opus-5-5
+Svenska	About Qt	claude-fable-5-2+claude-opus-5-5
+Svenska	Question	claude-fable-5-2+claude-opus-5-5
+Svenska	Open File	claude-fable-5-2+claude-opus-5-5
+Svenska	No URL!	claude-fable-5-2+claude-opus-5-5
+Svenska	The URL list is not complete!	claude-fable-5-2+claude-opus-5-5
+Svenska	remove	claude-fable-5-2+claude-opus-5-5
+Svenska	are you sure?	claude-fable-5-2+claude-opus-5-5
+Svenska	Any subdirectory not empty!	claude-fable-5-2+claude-opus-5-5
+Svenska	Save File	claude-fable-5-2+claude-opus-5-5
+Svenska	&Language	claude-fable-5-2+claude-opus-5-5
+Svenska	Stop?	claude-fable-5-2+claude-opus-5-5
+Svenska	No directory	claude-fable-5-2+claude-opus-5-5
+Svenska	Creating error	claude-fable-5-2+claude-opus-5-5
+Svenska	Can not create directory!	claude-fable-5-2+claude-opus-5-5
+Svenska	No project	claude-fable-5-2+claude-opus-5-5
+Svenska	Waiting for specific hour to start	claude-fable-5-2+claude-opus-5-5
+Svenska	Mirror waiting [%d seconds]	claude-fable-5-2+claude-opus-5-5
+Svenska	Error	claude-fable-5-2+claude-opus-5-5
+Svenska	Build top Index	claude-fable-5-2+claude-opus-5-5
+Svenska	Open	claude-fable-5-2+claude-opus-5-5
+Svenska	Make or correct translation	claude-fable-5-2+claude-opus-5-5
+Svenska	Browser name	claude-fable-5-2+claude-opus-5-5
+Svenska	Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.	claude-fable-5-2+claude-opus-5-5
+Svenska	Check HTTPS certificates	claude-fable-5-2+claude-opus-5-5
+Svenska	Refuse a server whose certificate the system does not trust or that names another host.	claude-fable-5-2+claude-opus-5-5
+Svenska	Do not ask servers for compressed pages	claude-fable-5-2+claude-opus-5-5
+Svenska	Internet protocol:	claude-fable-5-2+claude-opus-5-5
+Svenska	IPv4 and IPv6\nIPv4 only\nIPv6 only	claude-fable-5-2+claude-opus-5-5
+Svenska	System default\nUse it where the system offers it\nDo not use it	claude-fable-5-2+claude-opus-5-5
+Svenska	Local address to send requests from:	claude-fable-5-2+claude-opus-5-5
+Svenska	Send the other headers of the chosen browser	claude-fable-5-2+claude-opus-5-5
+Svenska	Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.	claude-fable-5-2+claude-opus-5-5
+Svenska	E-mail address for the From header:	claude-fable-5-2+claude-opus-5-5
+Svenska	Convert links to UTF-8	claude-fable-5-2+claude-opus-5-5
+Svenska	The cookies file could not be copied into the project, so the cookies you chose were not used.	claude-fable-5-2+claude-opus-5-5
+Svenska	Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.	claude-fable-5-2+claude-opus-5-5
+Svenska	Put the address of the login page in the box, with the cursor on its line.	claude-fable-5-2+claude-opus-5-5
+Svenska	Certificate error, the page was not loaded:	claude-fable-5-2+claude-opus-5-5
+Svenska	The browser stopped working. Click Done to keep what it had.	claude-fable-5-2+claude-opus-5-5
+Svenska	The login was not kept:	claude-fable-5-2+claude-opus-5-5
+Svenska	The login could not be saved in the project, so the mirror runs without it:	claude-fable-5-2+claude-opus-5-5
+Svenska	Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.	claude-fable-5-2+claude-opus-5-5
+Svenska	No errors or warnings.	claude-fable-5-2+claude-opus-5-5
+Svenska	Finish	claude-fable-5-2+claude-opus-5-5
+Svenska	The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.	claude-fable-5-2+claude-opus-5-5

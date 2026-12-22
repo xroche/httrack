@@ -205,7 +205,7 @@ El volcado ha finalizado.\nPulse OK para salir de WinHTTrack\n\nConsulte los fic
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * ¡ERROR DE VOLCADO! * *\r\nHTTrack ha detectado que el volcado actual está vacío. Si se trataba de una actualización, el volcado anterior ha sido recuperado.\r\nRazón: no se ha(n) encontrado la(s) primera(s) página(s), o ha habido un problema de conexión.\r\n=> Asegúrese de que el sitio web existe aún, y/o compruebe los ajustes de su proxy! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+El volcado se ha detenido antes del final.\nSe conservan los ficheros ya descargados.\nConsulte los ficheros de auditoría si es necesario.\n\n¡Gracias por usar WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
 \n\nConsejo: Pulse [Ver ficheros auditoría] para ver los errores y mensajes
 Do you really want to quit WinHTTrack Website Copier?
@@ -771,7 +771,7 @@ Puerto del proxy
 Authentication (only if needed)
 Identificación (si es necesaria)
 Login
-Login
+Usuario
 Password
 Pass
 Enter proxy address here
@@ -817,7 +817,7 @@ Dirección URL
 Authentication (only if needed)
 Identificación (si es necesaria)
 Login
-Login
+Usuario
 Password
 Pass
 Forms or complex links:
@@ -921,7 +921,7 @@ Navegador offline Open Source
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
 Copiador de sitios Web/Browser Offline. Copia sitios web remotos en el ordenador. Gratuito.
 httrack, winhttrack, webhttrack, offline browser
-httrack, winhttrack, webhttrack, offline browser
+httrack, winhttrack, webhttrack, navegador offline
 URL list (.txt)
 Lista de URLs (.txt)
 Previous
@@ -1137,162 +1137,162 @@ La actualización no ha descargado nada nuevo, así que se ha restaurado el volc
 Mirroring operation failed.\nSee log file(s) for the reason.
 El volcado ha fallado.\nConsulte los ficheros de auditoría para conocer el motivo.
 Select font size
-Select font size
+Seleccionar el tamaño de fuente
 Minimum transfer rate
 Tasa de transferencia mínima
 Operation system Identity
-Operation system Identity
+Identidad del sistema operativo
 Operation
-Operation
+Operación
 Activate Debugging Mode (httraqt.log)
 Activar el modo de depuración (httraqt.log)
 Max size of any HTML file
 Tamaño máximo html
 Size
-Size
+Tamaño
 Create Log files
-Create Log files
+Crear ficheros de auditoría
 Ok
-Ok
+Aceptar
 Ready
-Ready
+Listo
 waiting
-waiting
+en espera
 Paused (select [File]/[Pause transfer] to continue)
-Paused (select [File]/[Pause transfer] to continue)
+En pausa (escoja [Ficheros]/[Poner en pausa] para continuar)
 Site mirroring in progress [%s, %s]
 Volcado en ejecución [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
-Error deleting a hts-cache/new.* file, please do it manually
+Error al borrar un fichero hts-cache/new.*; por favor, bórrelo manualmente
 Stop
-Stop
+Detener
 No
 No
 Progress
-Progress
+Progreso
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
-Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+Ejemplo:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
 URL list (*.txt)
 Lista de URLs (*.txt)
 Wrong URL(s)!
-Wrong URL(s)!
+¡URL(s) incorrecta(s)!
 How You can thank a developer:
-How You can thank a developer:
+Cómo puede dar las gracias a un desarrollador:
 Share the link to this program or to this project
-Share the link to this program or to this project
+Comparta el enlace a este programa o a este proyecto
 Report to developer about bugs or mistakes in the program
-Report to developer about bugs or mistakes in the program
+Informe al desarrollador de fallos o errores del programa
 Donate
-Donate
+Haga una donación
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
-\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(notifíquenos fallos o problemas)\n\nDesarrollo:\nInterfaz (Windows): Xavier Roche\nInterfaz (basada en Qt4/Qt5): Eduard Kalinowski\nMotor: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche y otros colaboradores\nMUCHAS GRACIAS por los consejos de traducción a:\nRobert Lagadec (rlagadec@yahoo.fr)
 Get from the clipboard
-Get from the clipboard
+Pegar del portapapeles
 Documents
-Documents
+Documentos
 Archives
-Archives
+Archivos comprimidos
 Multimedia
 Multimedia
 Open new GUI
-Open new GUI
+Abrir una nueva interfaz
 Browse exists projects
-Browse exists projects
+Hojear los proyectos existentes
 Step by step...
-Step by step...
+Paso a paso...
 To the project page...
-To the project page...
+Ir a la página del proyecto...
 About HTTraQt Website Copier...
-About HTTraQt Website Copier...
+Acerca de HTTraQt Website Copier...
 About Qt
-About Qt
+Acerca de Qt
 Question
-Question
+Pregunta
 Open File
-Open File
+Abrir fichero
 No URL!
-No URL!
+¡No hay URL!
 The URL list is not complete!
-The URL list is not complete!
+¡La lista de URLs no está completa!
 remove
-remove
+borrar
 are you sure?
-are you sure?
+¿está seguro?
 Any subdirectory not empty!
-Any subdirectory not empty!
+¡Algún subdirectorio no está vacío!
 Save File
-Save File
+Guardar fichero
 &Language
-&Language
+&Idioma
 Stop?
-Stop?
+¿Detener?
 No directory
-No directory
+No hay directorio
 Creating error
-Creating error
+Error de creación
 Can not create directory!
-Can not create directory!
+¡No se puede crear el directorio!
 No project
-No project
+No hay proyecto
 Waiting for specific hour to start
-Waiting for specific hour to start
+Esperando a la hora especificada para comenzar
 Mirror waiting [%d seconds]
-Mirror waiting [%d seconds]
+Volcado en espera [%d segundos]
 Error
 Error
 Build top Index
-Build top Index
+Crear índice general
 Open
-Open
+Abrir
 Make or correct translation
-Make or correct translation
+Haga o corrija una traducción
 Browser name
-Browser name
+Nombre del navegador
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+Agrupar el archivo WARC, su índice CDXJ y las páginas volcadas en un único fichero WACZ; implica el archivo WARC y el índice CDXJ.
 Check HTTPS certificates
-Check HTTPS certificates
+Comprobar los certificados HTTPS
 Refuse a server whose certificate the system does not trust or that names another host.
-Refuse a server whose certificate the system does not trust or that names another host.
+Rechazar un servidor cuyo certificado no sea de confianza para el sistema o que nombre otro host.
 Do not ask servers for compressed pages
-Do not ask servers for compressed pages
+No pedir páginas comprimidas a los servidores
 Internet protocol:
-Internet protocol:
+Protocolo de Internet:
 IPv4 and IPv6\nIPv4 only\nIPv6 only
-IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 e IPv6\nSolo IPv4\nSolo IPv6
 Multipath TCP:
 Multipath TCP:
 System default\nUse it where the system offers it\nDo not use it
-System default\nUse it where the system offers it\nDo not use it
+Predeterminado del sistema\nUsarlo donde el sistema lo ofrezca\nNo usarlo
 Local address to send requests from:
-Local address to send requests from:
+Dirección local desde la que enviar las peticiones:
 Send the other headers of the chosen browser
-Send the other headers of the chosen browser
+Enviar las demás cabeceras del navegador elegido
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+Enviar también los valores Accept, el orden de las cabeceras y las cabeceras Sec-Fetch del navegador, y sus client hints por HTTPS.
 E-mail address for the From header:
-E-mail address for the From header:
+Dirección de correo electrónico para la cabecera From:
 Convert links to UTF-8
-Convert links to UTF-8
+Convertir los enlaces a UTF-8
 The cookies file could not be copied into the project, so the cookies you chose were not used.
-The cookies file could not be copied into the project, so the cookies you chose were not used.
+No se ha podido copiar el fichero de cookies en el proyecto, por lo que no se han usado las cookies elegidas.
 Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
-Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+Abre una ventana del navegador en la dirección bajo el cursor. Inicie sesión allí y luego ciérrela: HTTrack usa su inicio de sesión para este proyecto.
 Put the address of the login page in the box, with the cursor on its line.
-Put the address of the login page in the box, with the cursor on its line.
+Escriba la dirección de la página de inicio de sesión en el recuadro, con el cursor en su línea.
 Certificate error, the page was not loaded:
-Certificate error, the page was not loaded:
+Error de certificado, no se ha cargado la página:
 The browser stopped working. Click Done to keep what it had.
-The browser stopped working. Click Done to keep what it had.
+El navegador ha dejado de funcionar. Pulse Listo para conservar lo que tenía.
 The login was not kept:
-The login was not kept:
+No se ha conservado el inicio de sesión:
 The login could not be saved in the project, so the mirror runs without it:
-The login could not be saved in the project, so the mirror runs without it:
+No se ha podido guardar el inicio de sesión en el proyecto, por lo que el volcado se hará sin él:
 Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
-Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+Escoja el protocolo del proxy. Use el túnel CONNECT para los proxys que solo aceptan CONNECT, como el HTTPTunnelPort de Tor. Los proxys SOCKS5 suelen escuchar en el puerto 1080.
 No errors or warnings.
-No errors or warnings.
+Sin errores ni avisos.
 Finish
-Finish
+Finalizar
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
-The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+El volcado está en pausa porque el sitio pide un nuevo inicio de sesión. ¿Iniciar sesión ahora en una ventana del navegador? Si responde que no, el volcado continuará sin él.
