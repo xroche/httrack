@@ -1043,12 +1043,16 @@ dump_crawl_logs() {
 }
 
 # Echo the cmdline substring identifying ONE Windows launch, because WSL2 has
-# no winpid. It skips argv[0] and the flags, which every test shares. Empty
-# means "unknown" (#1228).
+# no winpid. It skips the program's name and the flags, which every test shares,
+# and the exe path WSL's /init relay carries after its own name. Empty means
+# "unknown" (#1228).
 win_marker() { # win_marker <path to a NUL-separated cmdline>
     test -r "$1" || return 0
     { tr '\0' '\n' <"$1"; } 2>/dev/null |
-        awk 'NR == 1 { next }
+        awk '{ leaf = $0; sub(/.*[\\\/]/, "", leaf) }
+             NR == 1 { relay = leaf == "init"; next }
+             relay && NR == 2 { exe = leaf; next }
+             relay && leaf == exe { next }
              /^-/ { next }
              length($0) >= 8 && length($0) > length(best) { best = $0 }
              END { if (best != "") print best }'
@@ -1091,10 +1095,12 @@ win_capture() { # win_capture <pid>
     if test "$(suite_backend)" = wsl2; then
         # The relay's own cmdline, which is the Windows process's: read while it
         # is alive for the same reason winpid is, since a dead relay has none.
-        local marker
+        local marker exe=''
         marker=$(win_marker "/proc/$1/cmdline")
         WIN_PID=$(win_pid_by_marker "$marker")
-        { read -r -d '' WIN_IMAGE <"/proc/$1/cmdline"; } 2>/dev/null || true
+        { { read -r -d '' WIN_IMAGE && read -r -d '' exe; } <"/proc/$1/cmdline"; } 2>/dev/null || true
+        # WSL runs a Windows exe under /init, which then holds argv[0].
+        if test "${WIN_IMAGE##*[\\/]}" = init && test -n "$exe"; then WIN_IMAGE=$exe; fi
         WIN_IMAGE=${WIN_IMAGE##*[\\/]}
         return 0
     fi
