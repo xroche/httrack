@@ -14,6 +14,7 @@ Proxy modes (argv[2], default "ok"):
           the client's bound on the proxy response (must not hang the crawl)
   wrap  - tunnel, but answer the CONNECT with status 2^32+200
   hdrN  - tunnel, with one N-byte header line in the CONNECT reply
+  escape - refuse the CONNECT with control bytes in the reason phrase
 
 Usage: proxy-connect-server.py <logdir> [mode]
 Prints "ORIGIN <port>", "PROXY <port>", then "ready" (one per line) on stdout.

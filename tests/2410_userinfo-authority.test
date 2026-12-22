@@ -26,6 +26,8 @@ split 'http://h1:81?u@h2:82/x' 'adr=h1:81 fil=/?u@h2:82/x'
 split 'http://h\a\b.html' 'adr=h fil=/\a\b.html'
 selftest_queue 'http://h1' fetchorigin 'http://h1\u=a@h2/x'
 selftest_queue 'typedlogin: 0 failure(s)' typedlogin
+# an output path ending in # is named without the login
+selftest_queue 'projectpath: 0 failure(s)' projectpath
 
 # controls: a login before the authority ends is still one
 ui 'http://u:p@h1/x?a@b' 'host=h1/x?a@b end=h1/x?a@b login=1'
