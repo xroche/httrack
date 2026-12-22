@@ -53,8 +53,8 @@ aborted() { grep -qF 'Start it again with --continue' "${out}/hts-log.txt"; }
 # stop lets the transfers end; a second stop cuts them, and pause and resume
 # are refused from then on.
 start_then_pause stop --max-time="$CRAWL_MAX_TIME"
-printf '%s\n' '{"v":1,"id":"s","cmd":"stop"}' '{"v":1,"id":"c","cmd":"stop"}' \
-    '{"v":1,"id":"e1","cmd":"pause"}' '{"v":1,"id":"e2","cmd":"resume"}' >>"$ctl"
+control_send "$ctl" '{"v":1,"id":"s","cmd":"stop"}' '{"v":1,"id":"c","cmd":"stop"}' \
+    '{"v":1,"id":"e1","cmd":"pause"}' '{"v":1,"id":"e2","cmd":"resume"}'
 control_await '"e2"'
 assert_match '"ok":true,"result":\{"stopping":"finish"\}' \
     "$(grep -F '"id":"s",' "$CONTROL_EVENTS")" stop

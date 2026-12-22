@@ -1,0 +1,192 @@
+#!/bin/bash
+# A link whose transfer fails must not hand the file already lying under its
+# save name to --single-file or --mime-html: the crawl never wrote that file.
+set -e
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_owned.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+# The site's image lives on a second server, so stopping it fails the transfer.
+assets="${tmpdir}/assets"
+mkdir -p "$assets"
+printf '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>\n' \
+    >"${assets}/pixel.svg"
+local_server_start --root "$assets" --log "${tmpdir}/assets.log"
+assets_pid=$SRV_PID
+assets_port=$SRV_PORT
+
+# Port 1 refuses the connection, and no host "." resolves.
+doc="${tmpdir}/doc"
+mkdir -p "$doc"
+cat >"${doc}/index.html" <<HTML
+<html><body>
+<img id="own" src="http://127.0.0.1:${assets_port}/pixel.svg">
+<img id="foreign" src="http://127.0.0.1:1/passport.jpg">
+<script id="jar" src="http://./cookies.txt"></script>
+</body></html>
+HTML
+local_server_start --root "$doc"
+require_httrack
+
+# Files of the user's lie under both failing links' save names.
+plant() { # <output folder>
+    mkdir -p "${1}/127.0.0.1_1"
+    printf 'USER-PASSPORT\n' >"${1}/127.0.0.1_1/passport.jpg"
+    printf '# HTTP cookie file\n.example.com\tTRUE\t/\tFALSE\t1999999999\tsid\tUSER-COOKIE\n' \
+        >"${1}/cookies.txt"
+}
+crawl() { # <output folder> <log> [more httrack options]
+    local out=$1 log=$2
+    shift 2
+    local_crawl --log "$log" -O "$out" --quiet --robots=0 --timeout=5 \
+        --retries=0 --near "$@" "${BASEURL}/index.html"
+}
+# USER-PASSPORT and USER-COOKIE, as they read base64-encoded in a data: URI
+secrets='USER-\|VVNFUi1\|IyBIVFRQ'
+
+out="${tmpdir}/single"
+page="${out}/127.0.0.1_${SRV_PORT}/index.html"
+plant "$out"
+crawl "$out" "${tmpdir}/log1" --single-file
+test -f "$page" || fail "no mirrored page at $page"
+
+printf '[single-file: the fetched image is inlined] ..\t'
+grep -q 'id="own" src="data:image/svg+xml;base64,' "$page" ||
+    fail "$(grep 'id="own"' "$page")"
+echo OK
+
+printf '[single-file: no file of the user is inlined] ..\t'
+! grep -q "$secrets" "$page" || fail "$(grep "$secrets" "$page" | cut -c1-120)"
+grep -q 'id="foreign" src="../127.0.0.1_1/passport.jpg"' "$page" ||
+    fail "$(grep 'id="foreign"' "$page")"
+echo OK
+
+out="${tmpdir}/mht"
+plant "$out"
+crawl "$out" "${tmpdir}/log2" --mime-html
+test -f "${out}/index.mht" || fail "no index.mht"
+
+printf '[mime-html: the fetched image is archived] ..\t'
+grep -q 'filename=".*/pixel.svg"' "${out}/index.mht" || fail "image missing"
+echo OK
+
+printf '[mime-html: no file of the user is archived] ..\t'
+! grep -q "filename=.*passport\\|filename=.*cookies\\|$secrets" "${out}/index.mht" ||
+    fail "$(grep 'filename=' "${out}/index.mht")"
+echo OK
+
+# The copy an earlier run saved still counts once its server is gone.
+local_server_stop "$assets_pid"
+out="${tmpdir}/single"
+crawl "$out" "${tmpdir}/log3" --single-file --update
+
+printf '[single-file: an update keeps inlining an earlier copy] ..\t'
+grep -q 'id="own" src="data:image/svg+xml;base64,' "$page" ||
+    fail "$(grep 'id="own"' "$page")"
+! grep -q "$secrets" "$page" || fail "$(grep "$secrets" "$page" | cut -c1-120)"
+echo OK
+
+# Without the host folder, a link's save name can be one of the engine's own
+# files: the cookie jar, hts-log.txt.
+jarroot="${tmpdir}/jarroot"
+mkdir -p "$jarroot"
+local_server_start --root "$jarroot" --log "${tmpdir}/jar.log"
+flat() { # <run 1 mode> <run 2 mode> <output folder> [more httrack options]
+    flat_o "$1" "$2" "$3" "$3" "$3/cookies.txt" "${@:4}"
+}
+flat_o() { # <run 1 mode> <run 2 mode> <output folder> <-O> <jar> [options]
+    local mode1=$1 mode2=$2 out=$3 o=$4 jar=$5
+    shift 5
+    mkdir -p "$out"
+    printf '%s\n' "$mode1" >"${jarroot}/ownedjar.mode"
+    local_crawl --log "${out}.log1" -O "$o" --quiet --robots=0 --timeout=5 \
+        --retries=0 -N '%n.%t' "$@" "${BASEURL}/ownedjar/page.html"
+    grep -q JAR-SECRET "$jar" || fail "no cookie in the jar $jar"
+    # a 404 under -o0 wrote nothing, so the name is free for a file of the user
+    test -f "${out}/notes.txt" || printf 'USER-NOTE\n' >"${out}/notes.txt"
+    printf '%s\n' "$mode2" >"${jarroot}/ownedjar.mode"
+    local_crawl --log "${out}.log2" -O "$o" --quiet --robots=0 --timeout=5 \
+        --retries=0 -N '%n.%t' --update "$@" "${BASEURL}/ownedjar/page.html"
+}
+# the jar, the log and the user's note, plain and base64-encoded
+engine='JAR-SECRET\|Netscape\|HTTrack3\|USER-\|IyBOZXRzY2Fw\|SFRUcmFjazM\|VVNFUi1'
+inlined() { # <page> <script id>
+    grep -q "id=\"$2\" src=\"data:" "$1"
+}
+
+out="${tmpdir}/flat200"
+flat 200 drop "$out" --single-file
+printf '[single-file: an update never inlines the engine'"'"'s files] ..\t'
+! grep -q "$engine" "${out}/page.html" ||
+    fail "$(grep -o "id=\"[a-z]*\" src=\"data:[^\"]\{0,40\}" "${out}/page.html")"
+inlined "${out}/page.html" note || fail "the earlier notes.txt is not inlined"
+echo OK
+
+out="${tmpdir}/flatmht"
+flat 200 drop "$out" --mime-html
+printf '[mime-html: an update never archives the engine'"'"'s files] ..\t'
+# the crawl's own copy of the cookies.txt link is saved as cookies.txt_
+! grep -q "filename=\"cookies\\.txt\"\\|filename=.*hts-log\\|$engine" \
+    "${out}/index.mht" ||
+    fail "$(grep 'filename=' "${out}/index.mht")"
+grep -q 'filename="notes.txt"' "${out}/index.mht" || fail "notes.txt missing"
+echo OK
+
+out="${tmpdir}/flat404"
+flat 404 drop "$out" --single-file -o0
+printf '[single-file: an earlier 404 vouches for no file] ..\t'
+! grep -q "$engine" "${out}/page.html" ||
+    fail "$(grep -o "id=\"[a-z]*\" src=\"data:[^\"]\{0,40\}" "${out}/page.html")"
+echo OK
+
+# The engine's files are found under any spelling of their folder: here the
+# log folder is a link to the folder the pages are saved in.
+out="${tmpdir}/flatsp"
+mkdir -p "${out}/sub"
+# Skipped on Windows: the shim translates only the first path of -O a,b.
+target_is_windows || ln -s "${out}/sub" "${tmpdir}/flatln" 2>/dev/null || true
+if test -L "${tmpdir}/flatln"; then
+    flat_o 200 drop "${out}/sub" "${out},${tmpdir}/flatln" \
+        "${out}/sub/cookies.txt" --single-file -N 'sub/%n.%t'
+    printf '[single-file: a linked log folder hides no engine file] ..\t'
+    ! grep -q "$engine" "${out}/sub/page.html" ||
+        fail "$(grep -o "id=\"[a-z]*\" src=\"data:[^\"]\{0,40\}" "${out}/sub/page.html")"
+    echo OK
+fi
+
+out="${tmpdir}/c"
+flat_o 200 drop "$out" "$out" "${out}/notes.txt" --single-file \
+    --cookies-file "${out}/../c/notes.txt"
+printf '[single-file: the --cookies-file jar is never inlined] ..\t'
+! grep -q "$engine" "${out}/page.html" ||
+    fail "$(grep -o "id=\"[a-z]*\" src=\"data:[^\"]\{0,40\}" "${out}/page.html")"
+echo OK
+
+# A 304 on a link saved over the jar, which has the size the cache records,
+# must not hand the jar to -V. Windows runs -V through cmd, not a POSIX shell.
+if target_is_windows; then
+    echo "Windows: the -V case did not run"
+    exit 0
+fi
+out="${tmpdir}/v304"
+vcopy="${tmpdir}/v304.copy"
+mkdir -p "${tmpdir}/v304jar"
+printf '200\n' >"${jarroot}/ownedjar.mode"
+local_crawl --log "${tmpdir}/v304.log0" -O "${tmpdir}/v304jar" --quiet \
+    --robots=0 --timeout=5 --retries=0 -N '%n.%t' "${BASEURL}/ownedjar/page.html"
+# a public body as long as the jar, so the cache's size check passes
+jarsize=$(wc -c <"${tmpdir}/v304jar/cookies.txt")
+printf "%${jarsize}s" '' | tr ' ' x >"${jarroot}/ownedjar.body"
+flat jar 304 "$out" --mime-html -V "cat \$0 >>'$vcopy'"
+printf '[-V: a 304 never hands over the engine'"'"'s files] ..\t'
+test -s "$vcopy" || fail "-V ran on no file"
+! grep -q "JAR-SECRET\|HTTrack3" "$vcopy" || fail "$(grep -c . "$vcopy") lines"
+grep -q 'id="jar"' "$vcopy" || fail "-V skipped the page"
+grep -q xxxxxxxx "$vcopy" || fail "-V skipped the 304 on notes.txt"
+echo OK

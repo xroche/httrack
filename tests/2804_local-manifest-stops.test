@@ -302,8 +302,8 @@ if target_is_linux && [ -r "${RENAMEFAIL_LIB:-}" ] &&
         fail_dump "short: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
     ok "a short body whose restore failed says partial, and is not listed"
 
-    # An FTP file whose SIZE says 0 but whose body comes: the body is refused,
-    # and with no restore the new bytes stand, so the report leaves it out.
+    # An FTP file whose SIZE says 0 but whose body comes: the body is cut at
+    # the SIZE and kept, and no restore is tried, so the shim has none to refuse.
     froot="${tmpdir}/ftproot"
     mkdir -p "$froot"
     head -c 5000 /dev/zero | tr '\0' a >"${froot}/z.bin"
@@ -321,25 +321,20 @@ if target_is_linux && [ -r "${RENAMEFAIL_LIB:-}" ] &&
     ASAN_OPTIONS="$asan" RENAMEFAIL_MODE=restore LD_PRELOAD="$RENAMEFAIL_LIB" \
         local_crawl --log "${tmpdir}/log-sizezero2" "${common[@]}" --update \
         -O "$out" "${furl}/z.bin" "${furl}/y.bin"
-    command grep -q 'could not restore .*z\.bin' "${out}/hts-log.txt" ||
-        fail_dump "sizezero: the shim did not refuse the restore" \
-            "${out}/hts-log.txt"
+    ! command grep -q 'could not restore' "${out}/hts-log.txt" ||
+        fail_dump "sizezero: a restore was tried" "${out}/hts-log.txt"
     got=$(check "$out" | sort) || fail_dump "sizezero: check failed" \
         "${out}/hts-manifest.jsonl" "${out}/hts-changes.json"
-    # z.bin's status is not pinned: "200" with no partial is a known defect
-    if test "$(command grep -c '^z\.bin ' <<<"$got")" -ne 1 ||
-        ! command grep -qx 'y\.bin 200 - -' <<<"$got"; then
+    test "$got" == "y.bin 200 - -
+z.bin 200 - -" ||
         fail_dump "sizezero: unexpected lines: ${got}" "${out}/hts-manifest.jsonl"
-    fi
     zfile=$(find "$out" -name z.bin -not -path '*/hts-cache/*')
-    test "$(wc -c <"$zfile")" -eq 6000 ||
-        fail_dump "sizezero: the cut z.bin is not on disk" "${out}/hts-log.txt"
+    test "$(wc -c <"$zfile")" -eq 0 ||
+        fail_dump "sizezero: z.bin is not cut at its SIZE" "${out}/hts-log.txt"
     report=$(<"${out}/hts-changes.json")
     command grep -q '"file": "[^"]*/y\.bin"' <<<"$report" ||
         fail_dump "sizezero: the report misses y.bin" "${out}/hts-changes.json"
-    ! command grep -q 'z\.bin' <<<"$report" ||
-        fail_dump "sizezero: the report lists z.bin" "${out}/hts-changes.json"
-    ok "an FTP body longer than its SIZE, not restored, is not listed"
+    ok "an FTP body longer than its SIZE is cut there, with no restore"
 fi
 
 if ! target_is_windows; then
