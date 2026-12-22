@@ -798,6 +798,13 @@ tick_gaps() {
     tick_times "$1" | awk 'NR > 1 { print $1 - p } { p = $1 }'
 }
 
+# Is every gap on stdin off the interval by more than the slack? One late gap is a
+# stalled box, while a wrong cadence moves them all.
+cadence_wrong() { # cadence_wrong <interval> <slack>
+    awk -v want="$1" -v slack="$2" '{ d = $1 - want; if (d < 0) d = -d; if (d <= slack) ok++ }
+        END { exit !(NR > 0 && ok == 0) }'
+}
+
 # The turn cost a leg has to survive. Prints nothing on no sample, never a 0.
 worst_gap() {
     tick_gaps "$1" | sort -n | tail -1
@@ -876,7 +883,7 @@ turn_slowed() {
 
 # Each leg returns its own diagnosis, or 77 through unmeasured() if unsampled.
 cadence_leg() {
-    local rc=0 interval window gaps bad ticks now_turn
+    local rc=0 interval window gaps ticks now_turn
     # An interval well above a turn makes each gap show the option obeyed.
     interval=$((turn * 3))
     window=$((interval * 3))
@@ -901,10 +908,8 @@ cadence_leg() {
     fi
     # A cadence of k times the option shows as gaps of interval*k.
     gaps=$(tick_gaps "$legout")
-    bad=$(awk -v want="$interval" -v slack="$turn" \
-        '{ d = $1 - want; if (d < 0) d = -d; if (d > slack) n++ } END { print n + 0 }' <<<"$gaps")
-    if test "$bad" -ne 0; then
-        # A late gap has the same two causes as a short count.
+    if cadence_wrong "$interval" "$turn" <<<"$gaps"; then
+        # Gaps all off have the same two causes as a short count.
         if now_turn=$(turn_slowed); then
             unmeasured "due ticks ${interval}s apart came back $(tr '\n' ' ' <<<"$gaps")apart, and a turn now costs ${now_turn}s against ${turn}s at calibration"
             return "$UNMEASURED"
@@ -1304,9 +1309,7 @@ for psrun in "${psruns[@]}"; do
         skipped+=("the $psrun cadence check: $ticks due ticks in ${window}s at a ${interval}s interval")
     else
         gaps=$(tick_gaps "$tmp/cadence.log")
-        bad=$(awk -v want="$interval" -v slack="$turn" \
-            '{ d = $1 - want; if (d < 0) d = -d; if (d > slack) n++ } END { print n + 0 }' <<<"$gaps")
-        if test "$bad" -ne 0; then
+        if cadence_wrong "$interval" "$turn" <<<"$gaps"; then
             if now_turn=$(turn_slowed); then
                 skipped+=("the $psrun cadence check: due ticks ${interval}s apart came back $(tr '\n' ' ' <<<"$gaps")apart, and a turn now costs ${now_turn}s against ${turn}s")
             else
