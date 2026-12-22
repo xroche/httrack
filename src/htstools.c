@@ -39,6 +39,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsstrings.h"
 #include "htsescape.h"
 #include "htscharset.h"
+#include "htslines.h"
 #ifdef _WIN32
 #include "htswin32.h"
 #include <io.h> /* _isatty */
@@ -582,6 +583,7 @@ int verif_backblue(httrackp *opt, const char *base) {
       if (!hts_fwrite_exact(gifs[i].data, gifs[i].size, fp))
         ret = 1;
       fclose(fp);
+      hts_owned_note(opt, path, HTS_OWNED_THIS_RUN);
       usercommand(opt, 0, NULL, hts_optpath(opt, base, gifs[i].name), "", "");
     } else
       ret = 1;
@@ -1584,7 +1586,8 @@ static hts_boolean rename_over_aside(httrackp *opt, const char *csrc,
 }
 
 hts_boolean hts_write_file(const char *file, hts_span data) {
-  FILE *const fp = FOPEN(file, "wb");
+  /* the change report and the run record list URLs with their logins */
+  FILE *const fp = hts_fopen_private(file, "wb");
   hts_boolean written;
 
   if (fp == NULL)

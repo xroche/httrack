@@ -229,6 +229,9 @@ void cache_keep_previous(httrackp *opt, cache_back *cache, const char *url_adr,
       strcmp(previous_save, url_save) == 0) {
     hts_log_print(opt, LOG_DEBUG, "keeping the previous cache entry for %s%s",
                   adr_nologin(opt, url_adr), url_fil);
+    /* an error entry may have written nothing under its name */
+    if (HTTP_IS_OK(r.statuscode))
+      hts_owned_note(opt, url_save, HTS_OWNED_EARLIER);
     cache_add_ex(opt, cache, &r, url_adr, url_fil, url_save, opt->all_in_cache,
                  StringBuff(opt->path_html_utf8), HTS_TRUE);
   }
@@ -1106,6 +1109,10 @@ const char *cache_repair(httrackp *opt, const char *name,
   if (!slprintfbuff(repairname, sizeof(repairname), "%s%s",
                     StringBuff(opt->path_log), "hts-cache/repair.zip"))
     return "the repair path is too long";
+  /* both list the URLs of new.zip */
+  if (!hts_create_private(repairname) ||
+      !hts_create_private(hts_logpath(opt, "hts-cache/repair.tmp")))
+    return "could not create the repair files";
   if (unzRepair(name, repairname, hts_logpath(opt, "hts-cache/repair.tmp"),
                 entries, bytes) != Z_OK)
     return "could not repair the cache";
@@ -1305,15 +1312,11 @@ void cache_init(cache_back * cache, httrackp * opt) {
 
       {
         /* owner-only before an entry names a URL: zip's "wb" keeps the mode */
-        FILE *const zfp =
-            hts_fopen_private(hts_logpath(opt, "hts-cache/new.zip"), "wb");
-
-        if (zfp != NULL)
-          fclose(zfp);
-        cache->zipOutput = zfp != NULL
-                               ? (void *) hts_zipOpen_utf8(
-                                     hts_logpath(opt, "hts-cache/new.zip"), 0)
-                               : NULL;
+        cache->zipOutput =
+            hts_create_private(hts_logpath(opt, "hts-cache/new.zip"))
+                ? (void *) hts_zipOpen_utf8(
+                      hts_logpath(opt, "hts-cache/new.zip"), 0)
+                : NULL;
 
         if (cache->zipOutput == NULL) {
           cache->cacheLost = HTS_TRUE;

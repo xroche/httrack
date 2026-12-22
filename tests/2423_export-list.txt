@@ -107,6 +107,7 @@ hts_scan_token
 hts_set_error_callback
 hts_set_live_option
 hts_set_log_vprint_callback
+hts_set_panel_port
 hts_set_thread_hooks
 hts_set_thread_runner
 hts_setfilters

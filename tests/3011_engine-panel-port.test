@@ -1,0 +1,23 @@
+#!/bin/bash
+#
+# With a WebHTTrack panel on a port, a crawl may not connect to that port on an
+# address of this host, and may connect anywhere else.
+
+set -euo pipefail
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# 192.0.2.1 and 2001:db8::1 are documentation addresses no host owns.
+assert_selftest "127.0.0.1 8080 refused
+127.0.0.1 8081 ok
+0.0.0.0 8080 refused
+::ffff:127.0.0.1 8080 refused
+192.0.2.1 8080 ok
+2001:db8::1 8080 ok" panel 8080 127.0.0.1 8080 127.0.0.1 8081 0.0.0.0 8080 \
+    ::ffff:127.0.0.1 8080 192.0.2.1 8080 2001:db8::1 8080
+
+# A host without IPv6 owns no ::1, so only a host that can bind it is asked.
+python=$(find_python) || exit 0
+if "$python" -c 'import socket; socket.socket(socket.AF_INET6, socket.SOCK_DGRAM).bind(("::1", 0))' 2>/dev/null; then
+    assert_selftest "::1 8080 refused" panel 8080 ::1 8080
+fi
