@@ -42,6 +42,18 @@ simp '/' '/'
 
 simp 'a/b/..' 'a/'              # trailing bare '..'
 simp 'a/../b?x=../y' 'b?x=../y' # '?' freezes simplification
+# a percent-encoded dot is a dot, or "a/%2e%2e/b" escapes "a/" on the server
+simp '/a/%2e%2e/b' '/b'
+simp '/%2e%2e/%2E%2E/x' '/x'
+simp '/a/%2E%2e/b' '/b'
+simp '/a/.%2e/b' '/b'
+simp '/a/%2e./b' '/b'
+simp '/a/%2e/b' '/a/b'
+simp '/a/b/%2e%2e' '/a/'
+simp '/a/%2e%2ex/b' '/a/%2e%2ex/b'
+simp '/a/x%2e%2e/b' '/a/x%2e%2e/b'
+simp '/a/%2f%2e%2e/b' '/a/%2f%2e%2e/b'
+simp '/a/b?%2e%2e/c' '/a/b?%2e%2e/c'
 
 # depth is unbounded, and 130 segments keep the path (#2249)
 deep=$(printf 'x/%.0s' $(seq 130))

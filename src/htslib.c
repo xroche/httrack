@@ -327,6 +327,12 @@ static void print_buffer(buff_struct *const str,
   assertf(str->pos < str->capacity);
 }
 
+static volatile int cookie_jar_walks;
+
+int hts_cookie_jar_walks(void) {
+  return hts_load_acquire_int(&cookie_jar_walks);
+}
+
 /* Append a "Cookie:" request line for every stored cookie matching adr/path.
    Only an "https://" adr gets Secure cookies, and its port is ignored. Pairs
    use the RFC 6265 form, because modern servers reject RFC 2965 $Version and
@@ -350,6 +356,7 @@ static int append_cookie_header(buff_struct *bstr, t_cookie *cookie,
     *skipped = 0;
   if (cookie == NULL || bstr->overflow)
     return 0;
+  hts_increment_int(&cookie_jar_walks);
   if (!cookie_host(adr, HTS_SIZED(host)))
     return 0;
   domain = host;
@@ -2778,6 +2785,45 @@ static hts_dns_status newhttp_bind_resolve(httrackp *opt, const char *host,
   return hts_dns_resolve(opt, host, opt->timeout, &opt->state.stop, res);
 }
 
+/* The WebHTTrack panel's port, 0 when this process serves none. */
+static int hts_panel_port = 0;
+
+void hts_set_panel_port(int port) {
+  hts_store_release_int(&hts_panel_port, port > 0 && port <= 65535 ? port : 0);
+}
+
+hts_boolean hts_addr_is_panel(const SOCaddr *addr, int port) {
+  const int panel = hts_load_acquire_int(&hts_panel_port);
+  const hts_span raw = hts_addr_raw(addr);
+  SOCaddr local;
+  T_SOC soc;
+  hts_boolean own;
+
+  if (panel == 0 || port != panel)
+    return HTS_FALSE;
+  if (raw.len == 4) { /* IPv4, or IPv4-mapped, which reaches an IPv4 listener */
+    (void) SOCaddr_initany_(&local, __FILE__, __LINE__);
+    memcpy(&local.m_addr.in.sin_addr, raw.p, raw.len);
+#if HTS_INET6 != 0
+  } else if (raw.len == 16) {
+    /* Only the address and scope: Windows refuses a bind with a stray field. */
+    memset(&local, 0, sizeof(local));
+    local.m_addr.in6.sin6_family = AF_INET6;
+    memcpy(&local.m_addr.in6.sin6_addr, raw.p, raw.len);
+    local.m_addr.in6.sin6_scope_id = addr->m_addr.in6.sin6_scope_id;
+#endif
+  } else {
+    return HTS_TRUE;
+  }
+  /* Only an address of this host binds. */
+  soc = (T_SOC) socket(SOCaddr_sinfamily(local), SOCK_DGRAM, 0);
+  if (soc == INVALID_SOCKET)
+    return HTS_TRUE;
+  own = bind(soc, &SOCaddr_sockaddr(local), SOCaddr_size(local)) == 0;
+  deletesoc(soc);
+  return own;
+}
+
 /* Open a non-blocking connect to *server from the first bind_dns address of
    its family that binds. On failure, set retour's message, and set *try_next
    when the next address may work. */
@@ -2797,6 +2843,12 @@ static T_SOC newhttp_open(httrackp *opt, htsblk *retour, SOCaddr *server,
   /* a proxy resolves the origin itself, so only a direct connect is checked */
   if (!retour->req.proxy.active && !hts_control_addr_ok(opt, server)) {
     htsblk_failf(retour, "%s", HTS_ADDR_REFUSED_MSG);
+    retour->statuscode = STATUSCODE_ADDR_REFUSED;
+    *try_next = HTS_TRUE;
+    return INVALID_SOCKET;
+  }
+  if (!retour->req.proxy.active && hts_addr_is_panel(server, port)) {
+    htsblk_failf(retour, "%s", HTS_ADDR_PANEL_MSG);
     retour->statuscode = STATUSCODE_ADDR_REFUSED;
     *try_next = HTS_TRUE;
     return INVALID_SOCKET;
@@ -3122,6 +3174,15 @@ int ident_url_absolute(const char *url, lien_adrfil *adrfil) {
   return 0;
 }
 
+/* Returns the length of the dot at p, written "." or "%2e", else 0. */
+static size_t fil_dot_len(const char *p) {
+  if (p[0] == '.')
+    return 1;
+  if (p[0] == '%' && p[1] == '2' && (p[2] == 'e' || p[2] == 'E'))
+    return 3;
+  return 0;
+}
+
 /* Contract in htslib.h. */
 void fil_simplifie(char *f) {
   char *a, *b;
@@ -3130,15 +3191,19 @@ void fil_simplifie(char *f) {
   int wasAbsolute = (*f == '/');
 
   for(a = b = f; *a != '\0';) {
+    const size_t d1 = lc == '/' ? fil_dot_len(a) : 0;
+    const size_t d2 = d1 != 0 ? fil_dot_len(a + d1) : 0;
+
     if (*a == '?')
       query = 1;
-    if (query == 0 && lc == '/' && a[0] == '.' && a[1] == '/') {        /* foo/./bar or ./foo  */
-      a += 2;
-    } else if (query == 0 && lc == '/' && a[0] == '.' && a[1] == '.' && (a[2] == '/' || a[2] == '\0')) {        /* foo/../bar or ../foo or .. */
-      if (a[2] == '\0')
-        a += 2;
-      else
-        a += 3;
+    if (query == 0 && d1 != 0 && a[d1] == '/') { /* foo/./bar or ./foo  */
+      a += d1 + 1;
+    } else if (query == 0 && d2 != 0 &&
+               (a[d1 + d2] == '/' ||
+                a[d1 + d2] == '\0')) { /* foo/../bar or ../foo or .. */
+      a += d1 + d2;
+      if (*a == '/')
+        a++;
       /* drop the last segment written, never past the root */
       if (b > f)
         b--;
@@ -3886,6 +3951,17 @@ static const char *scheme_end(const char *adr,
    "scheme://", or adr when it has no scheme. */
 const char *login_start(const char *adr) {
   return scheme_end(adr, jump_protocol_const);
+}
+
+const char *hts_typed_url_start(const char *url) {
+  for (;;) {
+    if (hts_isspace((unsigned char) *url))
+      url++;
+    else if (strncmp(url, "%20", 3) == 0)
+      url += 3;
+    else
+      return url;
+  }
 }
 
 /* Returns adr past its login, or login_start(adr) when it has none. */
@@ -4889,7 +4965,17 @@ hts_boolean hts_host_is_ipv4(hts_span host) {
 }
 
 hts_boolean hts_host_is_address(hts_span host) {
-  return hts_span_find(host, ':') < host.len || hts_host_is_ipv4(host);
+  size_t i = host.len;
+
+  if (hts_span_find(host, ':') < host.len || hts_host_is_ipv4(host))
+    return HTS_TRUE;
+  if (i > 1 && host.p[i - 1] == '.')
+    i--;
+  /* A resolver reads "0x7f.1" or "2130706433" as IPv4, and no top-level
+     domain starts with a digit. */
+  while (i > 0 && host.p[i - 1] != '.')
+    i--;
+  return i < host.len && hts_isdigit((unsigned char) host.p[i]);
 }
 
 hts_boolean hts_proxy_is_socks(const char *name) {
@@ -6163,6 +6249,7 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   opt->events_state = NULL;
   opt->stats_patterns = HTS_FALSE;
   opt->patterns_state = NULL;
+  opt->owned_files = NULL;
   StringCopy(opt->control_file, "");
   opt->control_idle = HTS_CONTROL_IDLE_DEFAULT;
   opt->control_state = NULL;
@@ -6308,6 +6395,7 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
     /* An FTP worker reads opt for its whole run, and not every caller drains
        its threads the way httrack.c does before getting here. */
     ftp_stop_workers();
+    hts_owned_end(opt);
     hts_bundle_free(opt);
     hts_live_login_free(opt);
 

@@ -448,6 +448,8 @@ HTS_CHECK_RESULT int http_sendhead(httrackp *opt, t_cookie *cookie, int mode,
    port in adr is ignored (see cookie_host). Returns cookies emitted. */
 int http_cookie_header(t_cookie *cookie, const char *adr, const char *path,
                        hts_buf dst);
+/* How many times this process has walked a cookie jar for a Cookie header. */
+int hts_cookie_jar_walks(void);
 
 /* True if the raw CRLF-separated header block, a request one we build or a
    response one we received, starts a line with `field_name`, given without the
@@ -565,7 +567,8 @@ HTS_CHECK_RESULT hts_boolean hts_sni_hostname(const char *url_adr, hts_buf out);
 HTS_CHECK_RESULT hts_boolean hts_ssl_check_cert(SSL *ssl, const char *url_adr);
 #endif
 
-/* TRUE if HOST is an IPv4 or IPv6 address literal. */
+/* TRUE if HOST is an IPv6 literal, or ends in a number as an IPv4 address
+   does, hexadecimal and short forms included. */
 hts_boolean hts_host_is_address(hts_span host);
 
 /* TRUE if this -P proxy name (which keeps its scheme) is a SOCKS5 proxy. */
@@ -646,6 +649,10 @@ const char *hts_dns_strerror(const hts_dns_result *res);
 /* People read this message beside STATUSCODE_ADDR_REFUSED, and code must
    never test it. */
 #define HTS_ADDR_REFUSED_MSG "Refused: the server's address is private"
+#define HTS_ADDR_PANEL_MSG "Refused: the WebHTTrack panel's own address"
+
+/* Is addr, at port, the panel hts_set_panel_port() named? */
+HTS_CHECK_RESULT hts_boolean hts_addr_is_panel(const SOCaddr *addr, int port);
 
 /* The IP address of a, in network order: 4 bytes for IPv4 and for an
    IPv4-mapped IPv6 address, 16 for IPv6, empty for any other family. The span
@@ -886,6 +893,9 @@ void secret_vfprintf(httrackp *opt, FILE *fp,
 /* Skip the blanks and scheme of a URL a user typed, then its login. */
 const char *login_start(const char *adr);
 const char *login_end(const char *adr);
+/* Returns url, a start URL a user typed, past its leading blanks, where the
+   crawl starts to read it. A space on the command line arrives as "%20". */
+const char *hts_typed_url_start(const char *url);
 /* Returns url, a URL a user typed, past its login, which runs to the last '@'
    before the first '/', or login_start(url) when it has none. */
 const char *typed_login_end(const char *url);

@@ -1043,12 +1043,15 @@ dump_crawl_logs() {
 }
 
 # Echo the cmdline substring identifying ONE Windows launch, because WSL2 has
-# no winpid. It skips argv[0] and the flags, which every test shares. Empty
-# means "unknown" (#1228).
+# no winpid. It skips the program name, the flags every test shares, and the
+# exe path after WSL's /init. Empty means "unknown" (#1228).
 win_marker() { # win_marker <path to a NUL-separated cmdline>
     test -r "$1" || return 0
     { tr '\0' '\n' <"$1"; } 2>/dev/null |
-        awk 'NR == 1 { next }
+        awk '{ leaf = $0; sub(/.*[\\\/]/, "", leaf) }
+             NR == 1 { relay = leaf == "init"; next }
+             relay && NR == 2 { exe = leaf; next }
+             relay && leaf == exe { next }
              /^-/ { next }
              length($0) >= 8 && length($0) > length(best) { best = $0 }
              END { if (best != "") print best }'
@@ -1091,11 +1094,13 @@ win_capture() { # win_capture <pid>
     if test "$(suite_backend)" = wsl2; then
         # The relay's own cmdline, which is the Windows process's: read while it
         # is alive for the same reason winpid is, since a dead relay has none.
-        local marker
+        local marker exe=''
         marker=$(win_marker "/proc/$1/cmdline")
-        WIN_PID=$(win_pid_by_marker "$marker")
-        { read -r -d '' WIN_IMAGE <"/proc/$1/cmdline"; } 2>/dev/null || true
+        { { read -r -d '' WIN_IMAGE && read -r -d '' exe; } <"/proc/$1/cmdline"; } 2>/dev/null || true
+        # Under WSL, argv[0] is /init and the exe is argv[1].
+        if test "${WIN_IMAGE##*[\\/]}" = init && test -n "$exe"; then WIN_IMAGE=$exe; fi
         WIN_IMAGE=${WIN_IMAGE##*[\\/]}
+        WIN_PID=$(win_pid_by_marker "$marker")
         return 0
     fi
     # Unguarded reads: a missing file leaves the empty value set above, and read
@@ -1138,7 +1143,11 @@ kill_pid() {
 kill_tree() {
     local pid=$1 winpid=${2:-} image=${3:-}
     if target_is_windows; then
-        test -n "$winpid" || winpid=$(win_pid "$pid")
+        # An image vouches only for the winpid read with it, not one resolved now.
+        if test -z "$winpid"; then
+            image=
+            winpid=$(win_pid "$pid")
+        fi
         if test -n "$winpid" && test -n "$image" && ! win_pid_runs "$winpid" "$image"; then
             printf '::warning::pid %s no longer runs %s, not killing it\n' "$winpid" "$image"
             winpid=
@@ -1417,15 +1426,15 @@ run_with_timeout() {
     local pid=$!
     test -n "$had_m" || test -n "$is_msys" || set +m
     # Read while the job is certainly alive: by kill time /proc/<pid>/winpid is gone.
-    local winpid=''
-    ! target_is_windows || winpid=$(win_pid "$pid")
+    win_capture "$pid"
+    local winpid=$WIN_PID winimage=$WIN_IMAGE
     local start=$SECONDS
     while kill -0 "$pid" 2>/dev/null; do
         if test "$((SECONDS - start))" -gt "$secs"; then
             # Seconds from launch to the kill decision, so a test can time it apart from the reap.
             WATCHDOG_FIRED_AT=$((SECONDS - start))
             dump_overrun "$pid" "$secs" "$*"
-            kill_tree "$pid" "$winpid"
+            kill_tree "$pid" "$winpid" "$winimage"
             reap_bounded "$pid" || true
             return 124
         fi
