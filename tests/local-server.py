@@ -1127,6 +1127,27 @@ class Handler(SimpleHTTPRequestHandler):
         if rest in untyped:
             self.send_raw(*untyped[rest])
             return
+        # Loaded by a script or a style sheet, yet each keeps its own type.
+        if rest == "keep/index.html":
+            self.send_html(
+                '<script src="gone"></script><link rel="stylesheet" href="fail" />'
+                '<script src="pic"></script>\n'
+            )
+            return
+        if rest in ("keep/gone", "keep/fail"):
+            body = b"no such file\n"
+            self.send_response(404 if rest == "keep/gone" else 500)
+            if rest == "keep/gone":
+                self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+            return
+        if rest == "keep/pic":
+            cdispo = [("Content-Disposition", 'attachment; filename="pic.jpg"')]
+            self.send_raw(self.JSMIME_QUIET, "text/html", cdispo)
+            return
         if rest == "json/d.json":
             # Not a script type: widening the JS set must not reach this one.
             self.send_raw(b'{ "u": "jsn1.html" }\n', "application/json")
