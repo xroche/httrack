@@ -572,14 +572,7 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
   }
 
   if (hash_pos_return != 0) {
-    uLong posInZip;
-
-    if (hash_pos > 0) {
-      posInZip = (uLong) hash_pos;
-    } else {
-      posInZip = (uLong) - hash_pos;
-    }
-    if (unzSetOffset((unzFile) cache->zipInput, posInZip) == Z_OK) {
+    if (hts_cache_seek_entry((unzFile) cache->zipInput, hash_pos, buff, NULL)) {
       /* Read header (Max 8KiB) */
       if (unzOpenCurrentFile((unzFile) cache->zipInput) == Z_OK) {
         char BIGSTK headerBuff[8192 + 2];
@@ -1175,7 +1168,7 @@ typedef struct cache_index_walk {
   coucal hashtable;
 } cache_index_walk;
 
-static void cache_index_entry(void *arg, const char *name, long pos) {
+static void cache_index_entry(void *arg, const char *name, intptr_t pos) {
   coucal_add(((cache_index_walk *) arg)->hashtable, name, pos);
 }
 

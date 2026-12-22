@@ -5246,21 +5246,25 @@ static long ZCALLBACK zwerr_seek(voidpf opaque, voidpf stream, ZPOS64_T offset,
   return c->seek(opaque, stream, offset, origin);
 }
 
+static void zwerr_filefunc(zwerr_ctx *c, zlib_filefunc64_def *ff) {
+  hts_zip_filefunc64(ff);
+  c->write = ff->zwrite_file;
+  c->seek = ff->zseek64_file;
+  c->tell = ff->ztell64_file;
+  ff->zwrite_file = zwerr_write;
+  ff->zseek64_file = zwerr_seek;
+  ff->ztell64_file = zwerr_tell;
+  ff->opaque = c;
+  c->writes = c->seeks = 0;
+  c->failed_phase = -1;
+  c->phase = ZW_OPEN;
+}
+
 static zipFile zwerr_open(const char *path, zwerr_ctx *c, int append) {
   char catbuff[CATBUFF_SIZE];
   zlib_filefunc64_def ff;
 
-  hts_zip_filefunc64(&ff);
-  c->write = ff.zwrite_file;
-  c->seek = ff.zseek64_file;
-  c->tell = ff.ztell64_file;
-  ff.zwrite_file = zwerr_write;
-  ff.zseek64_file = zwerr_seek;
-  ff.ztell64_file = zwerr_tell;
-  ff.opaque = c;
-  c->writes = c->seeks = 0;
-  c->failed_phase = -1;
-  c->phase = ZW_OPEN;
+  zwerr_filefunc(c, &ff);
   return zipOpen2_64(fconv(catbuff, sizeof(catbuff), path), append, NULL, &ff);
 }
 
@@ -5387,6 +5391,113 @@ static int st_zip_write_errors(httrackp *opt, int argc, char **argv) {
   }
   freet(data);
   return st_verdict("zip-write-errors", fail);
+}
+
+/* cache-walk-far: a cache with its directory beyond 2GB, then beyond 4GB */
+typedef struct {
+  coucal hashtable;
+  int refused;
+} walk_far_ctx;
+
+static void walk_far_entry(void *arg, const char *name, intptr_t pos) {
+  coucal_add(((walk_far_ctx *) arg)->hashtable, name, pos);
+}
+
+static void walk_far_bad(void *arg, const char *what, int entry) {
+  (void) what;
+  (void) entry;
+  ((walk_far_ctx *) arg)->refused++;
+}
+
+/* Reads FIL back and tells whether an entry with ETag ETAG answered. */
+static hts_boolean walk_far_reads(httrackp *opt, cache_back *cache,
+                                  const char *fil, const char *etag) {
+  char location[HTS_LOCATION_SIZE];
+  htsblk r =
+      cache_read_ro(opt, cache, "example.com", fil, "", HTS_BUF(location));
+  const hts_boolean found = r.statuscode == 200 && strcmp(r.etag, etag) == 0;
+
+  freet(r.adr);
+  return found;
+}
+
+/* Each entry reads back from its full offset, or is refused where the index is
+   too narrow for it, and an offset pointing at another entry is refused. */
+static int st_cache_walk_far(httrackp *opt, int argc, char **argv) {
+  static const ZPOS64_T shifts[] = {(ZPOS64_T) 1 << 31, (ZPOS64_T) 1 << 32};
+  static const char *const fils[] = {"/one.html", "/two.html"};
+  const int count = (int) (sizeof(fils) / sizeof(fils[0]));
+  /* an index value is an intptr_t */
+  const hts_boolean reachable = sizeof(intptr_t) > 4;
+  /* unzip searches the last 64KB for the end record, so they have to exist */
+  const size_t size = 100000;
+  char *body = malloct(size);
+  char path[HTS_URLMAXSIZE];
+  char catbuff[CATBUFF_SIZE];
+  int fail = 0;
+  size_t k;
+
+  assertf(argc >= 1);
+  gen_body(hts_buf_at(body, size), 1 /* incompressible */);
+  selftest_setup_dir(opt, argv[0]);
+  assertf(hts_fpath_join(HTS_BUF(path), argv[0], "cache-walk-far.zip"));
+  for (k = 0; k < sizeof(shifts) / sizeof(shifts[0]); k++) {
+    zlib_filefunc64_def ff;
+    walk_far_ctx walk;
+    cache_back cache;
+    zwerr_ctx c;
+    intptr_t pos;
+    int entries = 0;
+    int i;
+
+    memset(&c, 0, sizeof(c));
+    c.shift = shifts[k];
+    memset(&cache, 0, sizeof(cache));
+    cache.type = 1;
+    cache.log = cache.errlog = stderr;
+    cache.zipOutput = zwerr_open(path, &c, APPEND_STATUS_CREATE);
+    assertf(cache.zipOutput != NULL);
+    for (i = 0; i < count; i++) {
+      store_entry(opt, &cache, "example.com", fils[i], "example.com/far.html",
+                  200, "OK", "text/html", "", "", fils[i], "", "",
+                  hts_span_at(body, size));
+    }
+    selftest_close(&cache);
+
+    zwerr_filefunc(&c, &ff);
+    cache.zipInput = unzOpen2_64(fconv(catbuff, sizeof(catbuff), path), &ff);
+    cache.hashtable = walk.hashtable = coucal_new(0);
+    walk.refused = 0;
+    if (cache.zipInput == NULL ||
+        hts_cache_walk_index(cache.zipInput, walk_far_entry, walk_far_bad,
+                             &walk, &entries) != Z_OK ||
+        entries != count || walk.refused != (reachable ? 0 : count)) {
+      fprintf(stderr, "cache-walk-far: case %d: %d entries, %d refused\n",
+              (int) k, entries, walk.refused);
+      fail++;
+    }
+    for (i = 0; i < count; i++) {
+      if (walk_far_reads(opt, &cache, fils[i], fils[i]) != reachable) {
+        fprintf(stderr, "cache-walk-far: case %d: %s misread\n", (int) k,
+                fils[i]);
+        fail++;
+      }
+    }
+    /* An index pointing at the other entry must not serve it. */
+    if (reachable &&
+        coucal_read(cache.hashtable, "example.com/one.html", &pos)) {
+      coucal_write(cache.hashtable, "example.com/two.html", pos);
+      if (walk_far_reads(opt, &cache, "/two.html", "/one.html") ||
+          !walk_far_reads(opt, &cache, "/one.html", "/one.html")) {
+        fprintf(stderr, "cache-walk-far: case %d: wrong entry served\n",
+                (int) k);
+        fail++;
+      }
+    }
+    selftest_close(&cache);
+  }
+  freet(body);
+  return st_verdict("cache-walk-far", fail);
 }
 
 /* ------------------------------------------------------------ */
@@ -5658,6 +5769,10 @@ const struct selftest_entry selftests_cache[] = {
      st_cache_nul},
     {"cache-walk", "<dir>", "the cache index walk keys and flags each entry",
      st_cache_walk},
+    {"cache-walk-far", "<dir>",
+     "a cache entry past 2GB and 4GB is read at its full offset, and only as "
+     "itself",
+     st_cache_walk_far},
     {"cache-fields", "",
      "cache header lines read back are kept to the line cap or dropped",
      st_cache_fields},

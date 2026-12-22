@@ -44,6 +44,7 @@ Please visit our Website: http://www.httrack.com
 #include "minizip/zip.h"
 #include "minizip/unzip.h"
 
+#include <stdint.h>
 #include <string.h>
 #include <time.h>
 
@@ -215,7 +216,8 @@ static HTS_INLINE HTS_UNUSED void hts_cache_zip_date(zip_fileinfo *fi,
 
 /* Receives each indexed entry: its name without "http://", and its offset,
    negated when the data is not in the zip. */
-typedef void (*hts_cache_index_entry)(void *arg, const char *name, long pos);
+typedef void (*hts_cache_index_entry)(void *arg, const char *name,
+                                      intptr_t pos);
 /* Receives a damaged entry: what is wrong, and how many entries read before. */
 typedef void (*hts_cache_index_bad)(void *arg, const char *what, int entry);
 
@@ -272,12 +274,15 @@ static HTS_UNUSED int hts_cache_walk_index(unzFile zFile,
         /* minizip leaves a name this long unterminated, and a clipped one
            would index as another URL's key */
         && zfi.size_filename < sizeof(filename) - 2) {
-      const long pos = (long) unzGetOffset(zFile);
+      const ZPOS64_T offset = unzGetOffset64(zFile);
 
       assertf((size_t) readSizeHeader < sizeof(comment));
       comment[readSizeHeader] = '\0';
       (*entries)++;
-      if (pos > 0) {
+      if (offset > (ZPOS64_T) INTPTR_MAX) {
+        bad(arg, "Cache entry too far in the file for this build", *entries);
+      } else if (offset > 0) {
+        const intptr_t pos = (intptr_t) offset;
         const char *name = filename;
         const hts_boolean in_zip = hts_cache_header_says_data_in_zip(
             hts_span_at(comment, (size_t) readSizeHeader));
@@ -293,6 +298,35 @@ static HTS_UNUSED int hts_cache_walk_index(unzFile zFile,
     unzCloseCurrentFile(zFile);
   } while (unzGoToNextFile(zFile) == Z_OK);
   return Z_OK;
+}
+
+/* Maps an entry name (without "http://") to its index key, built in dst when
+   it differs. */
+typedef const char *(*hts_cache_entry_key)(hts_buf dst, const char *name);
+
+/* Moves zFile to the entry hts_cache_walk_index() indexed at POS. False unless
+   that entry is keyed KEY, through KEYOF when not NULL, so a wrong offset never
+   serves another entry. */
+static HTS_UNUSED HTS_CHECK_RESULT hts_boolean hts_cache_seek_entry(
+    unzFile zFile, intptr_t pos, const char *key, hts_cache_entry_key keyof) {
+  char BIGSTK filename[CACHE_ENTRYNAME_SIZE];
+  char BIGSTK keyed[CACHE_ENTRYNAME_SIZE];
+  unz_file_info64 zfi;
+  const char *name = filename;
+
+  /* no index holds 0, and -INTPTR_MIN would overflow */
+  if (pos == 0 || pos == INTPTR_MIN ||
+      unzSetOffset64(zFile, (ZPOS64_T) (pos > 0 ? pos : -pos)) != UNZ_OK ||
+      unzGetCurrentFileInfo64(zFile, &zfi, filename, sizeof(filename) - 2, NULL,
+                              0, NULL, 0) != UNZ_OK ||
+      zfi.size_filename >= sizeof(filename) - 2)
+    return HTS_FALSE;
+  filename[zfi.size_filename] = '\0';
+  /* the walk keys names without it; most names lack it */
+  (void) !hts_skip_prefix_ci(&name, "http://");
+  if (keyof != NULL)
+    name = keyof(HTS_BUF(keyed), name);
+  return strcmp(name, key) == 0;
 }
 
 #endif
