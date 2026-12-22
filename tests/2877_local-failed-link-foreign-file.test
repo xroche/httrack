@@ -149,7 +149,8 @@ echo OK
 # log folder is a link to the folder the pages are saved in.
 out="${tmpdir}/flatsp"
 mkdir -p "${out}/sub"
-ln -s "${out}/sub" "${tmpdir}/flatln" 2>/dev/null || true
+# Skipped on Windows: the engine cannot follow a WSL2 link.
+target_is_windows || ln -s "${out}/sub" "${tmpdir}/flatln" 2>/dev/null || true
 if test -L "${tmpdir}/flatln"; then
     flat_o 200 drop "${out}/sub" "${out},${tmpdir}/flatln" \
         "${out}/sub/cookies.txt" --single-file -N 'sub/%n.%t'
@@ -168,7 +169,11 @@ printf '[single-file: the --cookies-file jar is never inlined] ..\t'
 echo OK
 
 # A 304 on a link saved over the jar, which has the size the cache records,
-# must not hand the jar to -V.
+# must not hand the jar to -V. Windows runs -V through cmd, not a POSIX shell.
+if target_is_windows; then
+    echo "Windows: the -V case did not run"
+    exit 0
+fi
 out="${tmpdir}/v304"
 vcopy="${tmpdir}/v304.copy"
 mkdir -p "${tmpdir}/v304jar"
