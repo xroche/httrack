@@ -358,7 +358,8 @@ regen:
   "\tsuch as username/password authentication for websites mirrored in this project" LF\
   "\tdo not share these files/folders if you want these information to remain private" LF
 
-/* Written verbatim, not through hts_template_format: no %s, no doubled %. */
+/* Written verbatim, not through hts_template_format: no %s, no doubled %.
+   Anyone can link here, so the script shows link= only as a web URL, set through the DOM. */
 #define HTS_DATA_UNKNOWN_HTML \
   "<html xmlns=\"http://www.w3.org/1999/xhtml\" lang=\"en\">" LF\
   "" LF\
@@ -462,8 +463,12 @@ regen:
   "  var loc=document.location.toString();" LF\
   "  if (loc) {" LF\
   "    var pos=loc.indexOf('link=');" LF\
-  "    if (pos>0) {" LF\
-  "      document.write('Clic to the link <b>below</b> to go to the online location!<br><a href=\"'+loc.substring(pos+5)+'\">'+loc.substring(pos+5)+'</a><br>');" LF\
+  "    var link=(pos>0)?loc.substring(pos+5):'';" LF\
+  "    if (/^(https?|ftp|file):\\/\\//i.test(link)) {" LF\
+  "      document.write('Clic to the link <b>below</b> to go to the online location!<br><a id=\"link\"></a><br>');" LF\
+  "      var a=document.getElementById('link');" LF\
+  "      a.href=link;" LF\
+  "      a.appendChild(document.createTextNode(link));" LF\
   "    } else" LF\
   "      document.write('(no location defined)');" LF\
   "  }" LF\

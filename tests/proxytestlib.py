@@ -121,6 +121,12 @@ def handle_client(conn, logdir, mode, default_port):
         conn.sendall(b"HTTP/1.0 502 Bad Gateway\r\n\r\n")
         conn.close()
         return
+    if mode == "escape":
+        # a refusal whose text carries terminal escapes
+        conn.sendall(b"HTTP/1.0 403 \x1b[2Kfake\x07\r\n\r\n")
+        conn.close()
+        upstream.close()
+        return
     if mode == "wrap":
         # 2^32 + 200, which a %d parse wraps to 200
         conn.sendall(b"HTTP/1.1 4294967496 Connection established\r\n\r\n")
