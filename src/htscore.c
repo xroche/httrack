@@ -1273,8 +1273,8 @@ static int mirror_skip_ready(httrackp *opt, int ptr) {
 }
 
 /* Retype a body whose MIME type lies, such as text/html served with a
-   Content-Disposition naming foo.jpg. HTS_TRUE for a bogus SVG, which is
-   binary. */
+   Content-Disposition naming foo.jpg. HTS_TRUE once retyped, so the URL
+   cannot bring the old type back. */
 static hts_boolean fix_bogus_mime(httrackp *opt, int ptr, htsblk *r) {
   if (r->statuscode == HTTP_OK) { // OK, or a 304 in the background
     if (r->adr) {                 // Written file
@@ -1284,8 +1284,10 @@ static hts_boolean fix_bogus_mime(httrackp *opt, int ptr, htsblk *r) {
         // patch it
         strcpybuff(r->contenttype, "application/octet-stream");
         return HTS_TRUE;
-      } else if ((is_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)))
-                 /* Is HTML or Js, .. */
+      } else if (is_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)) &&
+                 /* a declared script or style sheet keeps its type */
+                 !is_javascript_mime_type(r->contenttype) &&
+                 !hts_streq_ci(r->contenttype, "text/css")
                  /* NO - real media is real media, not HTML */
                  /*|| (may_be_hypertext_mime(r->contenttype, heap_fil(opt, ptr))
                     && (r->adr) ) */
@@ -1295,12 +1297,35 @@ static hts_boolean fix_bogus_mime(httrackp *opt, int ptr, htsblk *r) {
           if (ishtml(opt, heap_sav(opt, ptr)) == 0) { // not HTML
             // patch it!
             strcpybuff(r->contenttype, "application/octet-stream");
+            return HTS_TRUE;
           }
         }
       }
     }
   }
   return HTS_FALSE;
+}
+
+/* Type an untyped script or sheet by its loading element, never its URL.
+   An error answer or a body found binary keeps its type. */
+static void type_untyped_body(httrackp *opt, int ptr, htsblk *r,
+                              hts_boolean is_binary) {
+  if (is_binary || !HTTP_IS_OK(r->statuscode))
+    return;
+  if (!hts_streq_ci(r->contenttype, HTS_UNKNOWN_MIME) &&
+      (!may_unknown(opt, r->contenttype) ||
+       may_be_hypertext_mime__(r->contenttype)))
+    return;
+  switch (heap_at(opt, ptr)->fetch.dest) {
+  case HTS_FETCH_DEST_SCRIPT:
+    strcpybuff(r->contenttype, "text/javascript");
+    break;
+  case HTS_FETCH_DEST_STYLE:
+    strcpybuff(r->contenttype, "text/css");
+    break;
+  default:
+    break;
+  }
 }
 
 /* Normalize the bytes of a hypertext body: convert UTF-16 to UTF-8, retype a
@@ -2504,6 +2529,8 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       if (opt->sitemap_state != NULL &&
           hts_sitemap_pending(opt, heap_adr(opt, ptr), heap_fil(opt, ptr)))
         mirror_sitemap_ingest(opt, ptr, &str_base, numero_passe, &r);
+
+      type_untyped_body(opt, ptr, &r, is_binary);
 
       drop_foreign_asset_depth(opt, ptr, &r, is_binary);
 
