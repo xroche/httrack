@@ -292,6 +292,15 @@ static int st_cookieport(httrackp *opt, int argc, char **argv) {
       {"", NULL}, // an empty domain is a suffix of every host
       {":8080", NULL},
       {"[]:80", NULL},
+      // a bracket holds an IPv6 literal, and only a port may follow it
+      {"[victim.test].evil.test", NULL},
+      {"[::1].evil.test", NULL},
+      {"[::1]x", NULL},
+      {"[victim.test]", NULL},
+      {"[victim.test]:80", NULL},
+      {"[::1", NULL},
+      {"[victim.test:]", NULL},
+      {"[victim.test:80]", NULL},
       // a URI spells a zone id's '%' as "%25" and a jar carries it bare
       {"[fe80::1%25eth0]:8080", "fe80::1%eth0"},
       {"[fe80::1%25eth0]", "fe80::1%eth0"},
@@ -376,8 +385,8 @@ static int st_cookieport(httrackp *opt, int argc, char **argv) {
       {":8080", "Set-Cookie: pwn=OWNED; path=/", "victim.example", "pwn=OWNED",
        HTS_FALSE, "a host that is only a port must not reach victim.example"},
       // a bracketed single-colon literal keeps a colon when normalised, so a
-      // second pass would file it under "x" while queries ask for "x:1"
-      {"[x:1]:80", "Set-Cookie: odd=O; path=/", "[x:1]:80", "odd=O", HTS_TRUE,
+      // second pass would file it under "a" while queries ask for "a:1"
+      {"[a:1]:80", "Set-Cookie: odd=O; path=/", "[a:1]:80", "odd=O", HTS_TRUE,
        "the store side normalised the host twice"},
       // a link-local host reaches the zone id spelling a browser exports, and
       // stops at another zone
