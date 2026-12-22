@@ -1408,17 +1408,40 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
        If the file is partial, the next run will attempt to continue it with compression too.
      */
     const hts_boolean cut_chunked = back_chunked_unterminated(&back[p]);
-    const hts_boolean short_body =
-        back[p].r.totalsize >= 0 && back[p].r.size != back[p].r.totalsize
-            ? HTS_TRUE
-            : HTS_FALSE;
+    /* http_xfread1() cut a longer body at totalsize, but the FTP worker
+       does not */
+    const hts_boolean long_body =
+        back[p].r.totalsize >= 0 && back[p].r.size > back[p].r.totalsize &&
+        !(hts_starts_with_ci(back[p].url_adr, "ftp://") &&
+          hts_connects_direct(opt, back[p].url_adr));
+    const hts_boolean bad_length = back[p].r.totalsize >= 0 &&
+                                   back[p].r.size != back[p].r.totalsize &&
+                                   !long_body;
 
     /* a -t probe, unlike a type probe, has no save name and stops at the
        headers on purpose */
     const hts_boolean link_probe =
         back[p].testmode && back[p].url_sav[0] == '\0';
 
-    if ((short_body || cut_chunked) && !link_probe &&
+    /* A cut body is still this reply's, so keep it rather than restore the
+       previous copy, which would then pass as this reply. */
+    const hts_boolean skip_cache = long_body && !link_probe &&
+                                   statuscode_is_http(back[p].r.statuscode) &&
+                                   !opt->tolerant;
+
+    if (skip_cache) {
+      hts_log_print(opt, LOG_WARNING,
+                    "incomplete transfer (expected " LLintP
+                    " bytes, got " LLintP
+                    "): extra bytes dropped, file not cached, will be retried"
+                    " on the next update (use -%%B to cache anyway): %s%s",
+                    back[p].r.totalsize, back[p].r.size,
+                    adr_nologin(opt, back[p].url_adr), back[p].url_fil);
+    }
+    if (long_body)
+      back[p].r.size = back[p].r.totalsize;
+
+    if ((bad_length || cut_chunked) && !link_probe &&
         statuscode_is_http(back[p].r.statuscode) && !opt->tolerant) {
       if (cut_chunked) {
         hts_log_print(
@@ -1462,7 +1485,9 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 
         /* Undo the content coding */
         if (back[p].r.compressed) {
-          if (back[p].r.size > 0) {
+          /* an empty spool is decoded too, or a stale file at the save name
+             would stand for this body */
+          if (back[p].r.size > 0 || back[p].r.is_write) {
             // stats
             back[p].compressed_size = back[p].r.size;
             // en mémoire -> passage sur disque
@@ -1820,7 +1845,9 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
         }
 
         /* Cache */
-        if (!IS_DELAYED_EXT(back[p].url_sav)) {
+        if (skip_cache) {
+          /* warned above */
+        } else if (!IS_DELAYED_EXT(back[p].url_sav)) {
           cache_mayadd(opt, cache, &back[p].r, back[p].url_adr, back[p].url_fil,
                        back[p].url_sav);
         } else {

@@ -2298,8 +2298,8 @@ static int xfread_lines(htsblk *r, int bufl) {
 LLint http_xfread1(htsblk * r, int bufl) {
   int nl = -1;
 
-  // EOF
-  if (r->totalsize >= 0 && r->size == r->totalsize) {
+  // EOF, or a body that ran past its Content-Length
+  if (r->totalsize >= 0 && r->size >= r->totalsize) {
     return READ_EOF;
   }
 
@@ -2384,10 +2384,15 @@ LLint http_xfread1(htsblk * r, int bufl) {
       if (buff != NULL) {
         // lecture
         nl = hts_read(r, hts_buf_at(buff, bufl));
-        // nouvelle taille
         if (nl > 0) {
+          /* Bytes past the Content-Length are dropped, never saved. r->size
+             still counts them, so the caller sees the body was too long. */
+          const LLint room =
+              r->totalsize >= 0 ? hts_max_i64(r->totalsize - r->size, 0) : nl;
+          const size_t keep = (size_t) hts_min_i64(nl, room);
+
           r->size += nl;
-          if (!hts_fwrite_exact(buff, (size_t) nl, r->out)) {
+          if (keep > 0 && !hts_fwrite_exact(buff, keep, r->out)) {
             classify_write_error(r);
             nl = READ_ERROR;
           }
@@ -2417,7 +2422,7 @@ LLint http_xfread1(htsblk * r, int bufl) {
     return READ_ERROR;
   }
   // EOF
-  if (r->totalsize >= 0 && r->size == r->totalsize) {
+  if (r->totalsize >= 0 && r->size >= r->totalsize) {
     return READ_EOF;
   } else {
     return nl;
