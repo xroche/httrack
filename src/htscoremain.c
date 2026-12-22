@@ -60,6 +60,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsfetch.h"
 #include "htsbundle.h"
 #include "htssandbox.h"
+#include "htsencoding.h"
 
 /* hts_self_path() */
 #ifdef __APPLE__
@@ -1264,7 +1265,6 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 static hts_boolean cmdl_shortopt_has(const char *s, char c);
 static hts_boolean cmdl_shortopt_named(const char *s, const char *opt);
 static void cmdl_doit_line(String *line, const cmdl_argv *cmd);
-static int check_path(String *s, char *defaultname);
 
 // Main, récupère les paramètres et appelle le robot
 HTSEXT_API int hts_main2(int argc, char **argv, httrackp * opt) {
@@ -2300,8 +2300,6 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
           ht_print(opt, "There is an index.html in the directory ");
           ht_print(opt, StringBuff(opt->path_log));
           ht_print(opt, " but no cache" LF);
-          ht_print(opt,
-                   "There is an index.html in the directory, but no cache" LF);
           ht_print(opt, "A site may have been mirrored here, and erased.." LF);
           ht_print(opt, "Be sure parameters are ok" LF);
           HT_REQUEST_END;
@@ -4230,8 +4228,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
 // main() subroutines
 
-// vérifier chemin path
-static int check_path(String *s, char *defaultname) {
+/* See htscoremain.h. */
+int check_path(String *s, char *defaultname) {
   int i;
   int return_value = 0;
 
@@ -4249,12 +4247,33 @@ static int check_path(String *s, char *defaultname) {
   if (StringNotEmpty(*s)) {
     if (StringRight(*s, 1) == '#') {
       if (strnotempty((defaultname ? defaultname : ""))) {
-        char *a = strchr(defaultname, '#');     // we never know..
+        // others may read the folder name, so it carries no login or post data
+        const char *const start = login_start(defaultname);
+        char *a =
+            strchr(defaultname + (typed_login_end(defaultname) - defaultname),
+                   '#'); // we never know..
+        /* name it after the URL as the engine reads it, entities decoded */
+        char BIGSTK name[HTS_URLMAXSIZE * 2];
+        const char *end, *slash, *host;
 
         if (a)
           *a = '\0';
+        if (hts_unescapeEntities(start, HTS_BUF(name)) == 0) {
+          end = strstr(name, POSTTOK);
+          if (end == NULL)
+            end = name + strlen(name);
+        } else { /* fail closed: no name rather than a raw one */
+          name[0] = '\0';
+          end = name;
+        }
+        slash = strchr(name, '/');
+        host = strrchr_limit(name, '@',
+                             slash != NULL && slash < end ? slash : end);
+        if (host == NULL)
+          host = name;
         StringPopRight(*s);
-        StringCat(*s, defaultname);
+        StringMemcat(*s, defaultname, start - defaultname);
+        StringMemcat(*s, host, end - host);
       } else {
         StringClear(*s);        // Clear path (no name/default url given)
       }

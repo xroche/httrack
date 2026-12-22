@@ -133,6 +133,8 @@ static int emptySince = 0;                /* tick the last window left at */
 static hts_boolean anyWindow = HTS_FALSE; /* a window has claimed an id */
 static int lastSeen = 0; /* tick of the last request of any kind */
 static hts_boolean anyRequest = HTS_FALSE; /* something has connected */
+/* The server thread is on a client, so heartbeats queue unheard. */
+static hts_boolean serverBusy = HTS_FALSE;
 
 /* Drop windows[i], moving the last entry into its slot: a caller removing while
    it iterates must walk backwards. Caller holds pingMutex. */
@@ -149,6 +151,12 @@ static void pingHandler(void *arg, smallserver_client_event ev,
 
   (void) arg;
   hts_mutexlock(&pingMutex);
+  if (ev == SMALLSERVER_CLIENT_IDLE) {
+    serverBusy = HTS_FALSE;
+    hts_mutexrelease(&pingMutex);
+    return;
+  }
+  serverBusy = HTS_TRUE;
   lastSeen = ticks;
   anyRequest = HTS_TRUE;
   /* A bare request names no window. Any local peer can connect, but none
@@ -200,6 +208,12 @@ static void client_ping(void *pP) {
       continue;
     }
     hts_mutexlock(&pingMutex);
+    /* Time spent on one client is not silence from the others: any local
+       peer could otherwise end a session by keeping the thread busy. */
+    if (serverBusy) {
+      hts_mutexrelease(&pingMutex);
+      continue;
+    }
     ticks++;
     /* A window that stops pinging without a goodbye crashed with its browser.
      */
@@ -557,6 +571,8 @@ static int help_server(char *dest_path, int defaultPort, const char *bindAddr) {
     char data[32768];
 
     url[0] = method[0] = data[0] = '\0';
+    /* A crawl of the panel would save pages holding the session id. */
+    hts_set_panel_port(port_prox);
     //
     printf("Okay, temporary server installed.\nThe URL is:\n");
     printf("URL=http://%s:%d/\n", adr_prox, port_prox);

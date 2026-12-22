@@ -43,33 +43,97 @@ Please visit our Website: http://www.httrack.com
 #include <unistd.h>
 #endif
 
+#ifndef _WIN32
+/* May a secret go into fd as it is? A regular file never, because a reader
+   that opened it earlier keeps reading. Otherwise a device, unless it is the
+   terminal of someone other than owner or root, or a pipe of owner or root
+   that nobody else may open. */
+static hts_boolean private_as_is(int fd, const struct stat *st, uid_t owner) {
+  if (S_ISCHR(st->st_mode) || S_ISBLK(st->st_mode))
+    return !isatty(fd) || st->st_uid == owner || st->st_uid == 0; /* /dev/tty */
+  return S_ISFIFO(st->st_mode) && (st->st_uid == owner || st->st_uid == 0) &&
+         (st->st_mode & 077) == 0;
+}
+
+/* Open existing name for writing if private_as_is() allows it. On -1,
+ *replace says whether a new file may take its place. */
+static int open_existing(const char *name, uid_t owner, hts_boolean *replace) {
+  struct stat st;
+  /* without O_NONBLOCK, a pipe with no reader blocks forever */
+  const int fd = open(name, O_WRONLY | O_NONBLOCK | O_NOCTTY);
+  int fl, err;
+
+  if (fd == -1) {
+    *replace = errno == EACCES;
+    return -1;
+  }
+  *replace = HTS_FALSE;
+  if (fstat(fd, &st) != 0) {
+    err = errno;
+  } else if (!private_as_is(fd, &st, owner)) {
+    *replace = HTS_TRUE;
+    err = EPERM;
+  } else if ((fl = fcntl(fd, F_GETFL)) == -1 ||
+             fcntl(fd, F_SETFL, fl & ~O_NONBLOCK) == -1) {
+    err = errno;
+  } else {
+    return fd;
+  }
+  close(fd);
+  errno = err;
+  return -1;
+}
+
+FILE *hts_fopen_private_as(const char *name, const char *mode, hts_boolean excl,
+                           uid_t owner) {
+  char catbuff[CATBUFF_SIZE];
+  const char *const path = fconv(catbuff, sizeof(catbuff), name);
+  const int flags = O_WRONLY | O_CREAT | O_EXCL;
+  int fd;
+  FILE *fp;
+
+  /* O_EXCL makes a file only we can open, so only an existing one is checked */
+  fd = open(path, flags, HTS_PROTECT_FILE);
+  if (fd == -1 && errno == EEXIST && !excl) {
+    hts_boolean replace;
+
+    struct stat st;
+
+    fd = open_existing(path, owner, &replace);
+    /* only a file is replaced, never a link, a pipe or a device */
+    if (fd == -1 && replace && lstat(path, &st) == 0 && S_ISREG(st.st_mode))
+      fd = unlink(path) == 0 ? open(path, flags, HTS_PROTECT_FILE) : -1;
+  }
+  if (fd == -1)
+    return NULL;
+  fp = fdopen(fd, mode);
+  if (fp == NULL) {
+    const int err = errno;
+
+    close(fd);
+    errno = err;
+  }
+  return fp;
+}
+#endif
+
 /* excl: fail if name exists. */
 static FILE *fopen_private(const char *name, const char *mode,
                            hts_boolean excl) {
-  char catbuff[CATBUFF_SIZE];
-
-  /* O_TRUNC below would silently turn an append into a rewrite */
+  /* "a" would silently become a rewrite */
   if (strcmp(mode, "w") != 0 && strcmp(mode, "wb") != 0) {
     errno = EINVAL;
     return NULL;
   }
 #ifdef _WIN32
-  (void) excl;
-  return FOPEN(fconv(catbuff, sizeof(catbuff), name), mode);
-#else
   {
-    const int flags = O_WRONLY | O_CREAT | (excl ? O_EXCL : O_TRUNC);
-    int fd;
-    FILE *fp;
+    char catbuff[CATBUFF_SIZE];
 
-    fd = open(fconv(catbuff, sizeof(catbuff), name), flags, HTS_PROTECT_FILE);
-    fp = fd != -1 ? fdopen(fd, mode) : NULL;
-    if (fd != -1 && fp == NULL)
-      close(fd);    /* fdopen failed: don't leak the descriptor */
-    if (fp != NULL) /* O_CREAT's mode skips pre-existing files: tighten those */
-      (void) fchmod(fd, HTS_PROTECT_FILE);
-    return fp;
+    (void) excl;
+    return FOPEN(fconv(catbuff, sizeof(catbuff), name), mode);
   }
+#else
+  return hts_fopen_private_as(name, mode, excl, geteuid());
 #endif
 }
 
@@ -79,6 +143,14 @@ FILE *hts_fopen_private(const char *name, const char *mode) {
 
 FILE *hts_fopen_private_new(const char *name, const char *mode) {
   return fopen_private(name, mode, HTS_TRUE);
+}
+
+hts_boolean hts_create_private(const char *name) {
+  FILE *const fp = hts_fopen_private(name, "wb");
+
+  if (fp == NULL)
+    return HTS_FALSE;
+  return fclose(fp) == 0;
 }
 
 /* Is c one of the bytes flags drop? */

@@ -807,7 +807,8 @@ typedef enum hts_cookies_verdict {
   HTS_COOKIES_KEPT_UNREADABLE = 3,
   /** The file is kept, because it is not a regular file. */
   HTS_COOKIES_KEPT_NOT_A_FILE = 4,
-  /** The file is kept, because it is a symbolic link to a missing file. */
+  /** The file is kept, because it is a symbolic link to a missing file, or
+      another user's link in a shared folder such as /tmp. */
   HTS_COOKIES_KEPT_DANGLING_LINK = 5,
   /** The file is not created, because its .bak exists. */
   HTS_COOKIES_KEPT_MISSING_BESIDE_BAK = 6,
@@ -842,6 +843,11 @@ HTSEXT_API char *hts_errmsg(httrackp *opt);
     buffer of @p size bytes, and the result is clipped to it. Thread-safe.
     A NULL @p opt does nothing, and out of memory empties @p s. */
 HTSEXT_API void hts_hide_secrets(httrackp *opt, char *s, size_t size);
+
+/** Refuse every direct crawl connection to @p port on an address of this
+    host, the port a WebHTTrack panel listens on. A proxy is not checked. 0
+    lifts it. Any thread may call it. */
+HTSEXT_API void hts_set_panel_port(int port);
 
 /** Get or set the pause flag. A second argument >= 0 sets it, where nonzero
     means paused, and a negative one only queries. A paused mirror sends no new
@@ -1350,9 +1356,10 @@ HTSEXT_API hts_boolean hts_bundle_from_paste(const char *paste,
    returned none, rather than refuse it, and paste may then be NULL. Check
    result->cookies to tell a mistaken paste from an empty login. MERGE, for
    hts_bundle_write() only, keeps the old file's url, scope and login lines and
-   the header lines the new login does not replace. When the merged bundle
-   would keep fewer cookies than a plain write, or its scope cannot be written
-   as scope lines, it writes the plain bundle and says why in result->note. */
+   the header lines the new login does not replace. It writes the plain bundle
+   instead, and says why in result->note, when the old file cannot be read or
+   merging would keep fewer cookies, move a header line to a new host, or
+   write a scope that scope lines cannot hold. A missing file sets none. */
 #define HTS_PASTE_DRY_RUN 1u
 #define HTS_PASTE_KEEP_EMPTY 2u
 #define HTS_PASTE_MERGE 4u

@@ -349,7 +349,8 @@ static void cache_add_ex(httrackp *opt, cache_back *cache, const htsblk *r,
                    url_fil); // Original URI filename
   if (headersDropped != 0) {
     hts_log_print(opt, LOG_WARNING,
-                  "cached headers too large, %d field(s) dropped: %s%s",
+                  "cached headers too large or holding a line break, %d "
+                  "field(s) dropped: %s%s",
                   headersDropped, adr_nologin(opt, url_adr), url_fil);
   }
 
@@ -572,14 +573,7 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
   }
 
   if (hash_pos_return != 0) {
-    uLong posInZip;
-
-    if (hash_pos > 0) {
-      posInZip = (uLong) hash_pos;
-    } else {
-      posInZip = (uLong) - hash_pos;
-    }
-    if (unzSetOffset((unzFile) cache->zipInput, posInZip) == Z_OK) {
+    if (hts_cache_seek_entry((unzFile) cache->zipInput, hash_pos, buff, NULL)) {
       /* Read header (Max 8KiB) */
       if (unzOpenCurrentFile((unzFile) cache->zipInput) == Z_OK) {
         char BIGSTK headerBuff[8192 + 2];
@@ -758,11 +752,13 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                     else {
                       char catbuff2[CATBUFF_SIZE];
 
-                      if (RENAME
-                          (fconv(catbuff, sizeof(catbuff), previous_save),
-                           fconv(catbuff2, sizeof(catbuff2), target_save)) == 0) {
+                      /* the new name may sit in a folder not made yet */
+                      if (structcheck_utf8(target_save) == 0 &&
+                          RENAME(fconv(catbuff, sizeof(catbuff), previous_save),
+                                 fconv(catbuff2, sizeof(catbuff2),
+                                       target_save)) == 0) {
                         // So far so good
-                        ok = 1; // plus rien à faire
+                        ok = 1;
 
                         hts_log_print(opt, LOG_DEBUG,
                                       "File '%s' has been renamed since last mirror to '%s' ; applying changes",
@@ -997,6 +993,11 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
     r.statuscode = STATUSCODE_INVALID;
     strcpybuff(r.msg, "File Cache Entry Not Found");
   }
+  /* a failed read returns no body, whatever it had loaded */
+  if (r.statuscode == STATUSCODE_INVALID && r.adr != NULL) {
+    freet(r.adr);
+    r.size = 0;
+  }
   if (r.location == location_default) { /* don't export internal buffer */
     r.location = NULL;
   }
@@ -1105,6 +1106,10 @@ const char *cache_repair(httrackp *opt, const char *name,
   if (!slprintfbuff(repairname, sizeof(repairname), "%s%s",
                     StringBuff(opt->path_log), "hts-cache/repair.zip"))
     return "the repair path is too long";
+  /* both list the URLs of new.zip */
+  if (!hts_create_private(repairname) ||
+      !hts_create_private(hts_logpath(opt, "hts-cache/repair.tmp")))
+    return "could not create the repair files";
   if (unzRepair(name, repairname, hts_logpath(opt, "hts-cache/repair.tmp"),
                 entries, bytes) != Z_OK)
     return "could not repair the cache";
@@ -1144,8 +1149,8 @@ static hts_boolean cache_new_generation_usable(httrackp *opt) {
     return HTS_FALSE;
   }
   hts_log_print(opt, LOG_WARNING,
-                "Cache: %d bytes successfully recovered in %d entries",
-                (int) bytes, (int) entries);
+                "Cache: %lu bytes successfully recovered in %lu entries", bytes,
+                entries);
   return HTS_TRUE;
 }
 
@@ -1175,7 +1180,7 @@ typedef struct cache_index_walk {
   coucal hashtable;
 } cache_index_walk;
 
-static void cache_index_entry(void *arg, const char *name, long pos) {
+static void cache_index_entry(void *arg, const char *name, intptr_t pos) {
   coucal_add(((cache_index_walk *) arg)->hashtable, name, pos);
 }
 
@@ -1250,9 +1255,10 @@ void cache_init(cache_back * cache, httrackp * opt) {
         if (why != NULL) {
           hts_log_print(opt, LOG_WARNING | LOG_ERRNO, "Cache: %s", why);
         } else if ((cache->zipInput = hts_unzOpen_utf8(name)) != NULL) {
-          hts_log_print(opt, LOG_WARNING,
-                        "Cache: %d bytes successfully recovered in %d entries",
-                        (int) repairedBytes, (int) repaired);
+          hts_log_print(
+              opt, LOG_WARNING,
+              "Cache: %lu bytes successfully recovered in %lu entries",
+              repairedBytes, repaired);
         } else {
           hts_log_print(opt, LOG_WARNING,
                         "Cache: the repaired cache could not be reopened");
@@ -1303,13 +1309,11 @@ void cache_init(cache_back * cache, httrackp * opt) {
 
       {
         /* owner-only before an entry names a URL: zip's "wb" keeps the mode */
-        FILE *const zfp =
-            hts_fopen_private(hts_logpath(opt, "hts-cache/new.zip"), "wb");
-
-        if (zfp != NULL)
-          fclose(zfp);
         cache->zipOutput =
-            (void *) hts_zipOpen_utf8(hts_logpath(opt, "hts-cache/new.zip"), 0);
+            hts_create_private(hts_logpath(opt, "hts-cache/new.zip"))
+                ? (void *) hts_zipOpen_utf8(
+                      hts_logpath(opt, "hts-cache/new.zip"), 0)
+                : NULL;
 
         if (cache->zipOutput == NULL) {
           cache->cacheLost = HTS_TRUE;

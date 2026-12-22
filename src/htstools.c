@@ -39,6 +39,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsstrings.h"
 #include "htsescape.h"
 #include "htscharset.h"
+#include "htslines.h"
 #ifdef _WIN32
 #include "htswin32.h"
 #include <io.h> /* _isatty */
@@ -161,16 +162,21 @@ static int ident_url_resolve(const char *lien, const char *origin_adr,
         && ((int) strlen(origin_fil) < HTS_URLMAXSIZE)
         && ((int) strlen(lien) < HTS_URLMAXSIZE)) {
 
+      // an https login never goes out in clear, so leaving https drops it
+      const char *const cleartext_host =
+          adr_scheme_is(origin_adr, "https")
+              ? jump_identification_const(origin_adr)
+              : adr_jump_protocol(origin_adr);
+
       /* patch scheme if necessary */
       if (hts_skip_prefix_ci(&lien, "http:")) {
-        strcpybuff(adrfil->adr,
-                   adr_jump_protocol(origin_adr)); // same host, over http
+        strcpybuff(adrfil->adr, cleartext_host); // same host, over http
       } else if (hts_skip_prefix_ci(&lien, "https:")) {
-        strcpybuff(adrfil->adr, "https://");    // même adresse forcée en https
+        strcpybuff(adrfil->adr, "https://"); // same host, forced to https
         strcatbuff(adrfil->adr, adr_jump_protocol(origin_adr));
       } else if (hts_skip_prefix_ci(&lien, "ftp:")) {
-        strcpybuff(adrfil->adr, "ftp://");      // même adresse forcée en ftp
-        strcatbuff(adrfil->adr, adr_jump_protocol(origin_adr));
+        strcpybuff(adrfil->adr, "ftp://"); // same host, forced to ftp
+        strcatbuff(adrfil->adr, cleartext_host);
       } else {
         strcpybuff(adrfil->adr, origin_adr);    // même adresse ; et même éventuel protocole
       }
@@ -352,15 +358,17 @@ int lienrelatif(hts_buf s, const char *link, const char *curr_fil) {
   a = curr;
   if (*a == '/')
     a++;
+  // "../" outgrows the "a/" it replaces, so two legal paths can overflow s
   while(*a)
-    if (*(a++) == '/')
-      hts_buf_cat(s, "../");
+    if (*(a++) == '/' && !hts_buf_try_cat(s, "../"))
+      return -1;
 
-  if (slash)
-    hts_buf_cat(s, "/"); // keep it absolute!
+  if (slash && !hts_buf_try_cat(s, "/")) // keep it absolute!
+    return -1;
 
   // we are in the starting directory, copy
-  hts_buf_cat(s, link + ((*link == '/') ? 1 : 0));
+  if (!hts_buf_try_cat(s, link + ((*link == '/') ? 1 : 0)))
+    return -1;
 
   /* Security check */
   if (strlen(s.p) >= HTS_URLMAXSIZE)
@@ -1577,7 +1585,8 @@ static hts_boolean rename_over_aside(httrackp *opt, const char *csrc,
 }
 
 hts_boolean hts_write_file(const char *file, hts_span data) {
-  FILE *const fp = FOPEN(file, "wb");
+  /* the change report and the run record list URLs with their logins */
+  FILE *const fp = hts_fopen_private(file, "wb");
   hts_boolean written;
 
   if (fp == NULL)

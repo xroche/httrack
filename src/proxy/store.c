@@ -39,7 +39,10 @@ Please visit our Website: http://www.httrack.com
 #ifdef _WIN32
 #include <process.h>            /* _beginthread, _endthread */
 #else
+#include <fcntl.h>
 #include <pthread.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #endif
 
 #define HTSSAFE_ABORT_FUNCTION(A,B,C)
@@ -211,8 +214,8 @@ struct _PT_Index__Arc {
   PT_Mutex fileLock;
   int version;
   char lastmodified[1024];
-  char line[2048];
-  char filenameIndexBuff[2048];
+  char line[8192];
+  char filenameIndexBuff[8192];
 };
 
 struct _PT_Index {
@@ -684,11 +687,31 @@ static char *read_zip_entry(unzFile z, size_t size, hts_boolean *short_read) {
   return buf;
 }
 
+/* Make filename exist owner-only, as the archive names each URL with its
+   login; the "wb" opens after it truncate the file and keep that mode.
+   Returns HTS_FALSE when the file cannot be made owner-only. */
+static hts_boolean PT_CreatePrivate(const char *filename) {
+#ifndef _WIN32
+  const int fd = open(filename, O_WRONLY | O_CREAT, 0600);
+  hts_boolean ok;
+
+  if (fd == -1)
+    return HTS_FALSE;
+  ok = fchmod(fd, 0600) == 0;
+  close(fd);
+  return ok;
+#else
+  (void) filename;
+  return HTS_TRUE;
+#endif
+}
+
 int PT_SaveCache(PT_Indexes indexes, const char *filename) {
   int type = PT_GetType(filename);
 
   if (type != PT_CACHE_UNDEFINED) {
-    if (_IndexFuncts[type].PT_SaveCache != NULL) {
+    /* never write logins into a file others can read */
+    if (_IndexFuncts[type].PT_SaveCache != NULL && PT_CreatePrivate(filename)) {
       int ret = _IndexFuncts[type].PT_SaveCache(indexes, filename);
 
       if (ret == 0) {
@@ -1072,7 +1095,7 @@ typedef struct index_walk_new {
   hts_boolean firstSeen;
 } index_walk_new;
 
-static void index_entry_new(void *arg, const char *name, long pos) {
+static void index_entry_new(void *arg, const char *name, intptr_t pos) {
   index_walk_new *const walk = (index_walk_new *) arg;
   char BIGSTK key[CACHE_ENTRYNAME_SIZE];
 
@@ -1197,14 +1220,7 @@ static PT_Element PT_ReadCache__New(PT_Index index_, const char *url,
   hash_pos_return = coucal_read(index->hash, url, &hash_pos);
 
   if (hash_pos_return) {
-    uLong posInZip;
-
-    if (hash_pos > 0) {
-      posInZip = (uLong) hash_pos;
-    } else {
-      posInZip = (uLong) - hash_pos;
-    }
-    if (unzSetOffset(index->zFile, posInZip) == Z_OK) {
+    if (hts_cache_seek_entry(index->zFile, hash_pos, url, url_without_login)) {
       /* Read header (Max 8KiB) */
       if (unzOpenCurrentFile(index->zFile) == Z_OK) {
         char headerBuff[8192 + 2];
@@ -2111,14 +2127,31 @@ static time_t getArcTimestamp(const char *const line) {
   return (time_t) - 1;
 }
 
+/* Where the walk and the scan clip a line: a line this long may be cut. */
+#define ARC_LINE_MAX ((int) sizeof(((PT_Index__Arc) NULL)->line) - 2)
+
+/* The longest line the writer emits, which the loader reads whole. */
+#define ARC_WRITE_LINE_MAX (ARC_LINE_MAX - 1)
+
+/* The engine's longest URL, every byte escaped, leaves 1 KB for the rest. */
+HTS_STATIC_ASSERT(3 * (2 * HTS_URLMAXSIZE - 1) + 1024 <= ARC_WRITE_LINE_MAX,
+                  arc_line_holds_any_url);
+
+/* Read a line into index->line. HTS_FALSE when it may be cut: its tail is
+   dropped, never read as a line. */
+static hts_boolean readArcLine(PT_Index__Arc index) {
+  return hts_shared_linput(
+             index->file, HTS_BUF_N(index->line, sizeof(index->line) - 1),
+             HTS_LINPUT_SKIP_NUL | HTS_LINPUT_DROP_TAIL) < ARC_LINE_MAX;
+}
+
+/* 0 on a record line read whole, -1 on an empty or missing one, -2 on a cut
+   one. */
 static int readArcURLRecord(PT_Index__Arc index) {
   index->line[0] = '\0';
-  if (hts_shared_linput(index->file,
-                        HTS_BUF_N(index->line, sizeof(index->line) - 1),
-                        HTS_LINPUT_SKIP_NUL)) {
-    return 0;
-  }
-  return -1;
+  if (!readArcLine(index))
+    return -2;
+  return index->line[0] != '\0' ? 0 : -1;
 }
 
 #define str_begins(str, sstr) ( strncmp(str, sstr, sizeof(sstr) - 1) == 0 )
@@ -2132,9 +2165,6 @@ static int PT_CompatibleScheme(const char *url) {
 static hts_boolean arcPastRecordEnd(FILE *file, long int end) {
   return (end >= 0 && ftell(file) > end) ? HTS_TRUE : HTS_FALSE;
 }
-
-/* The scan must clip a long line exactly as the walk's linput does. */
-#define ARC_LINE_MAX ((int) sizeof(((PT_Index__Arc) NULL)->line) - 2)
 
 /* Bytes hts_shared_linput() with HTS_LINPUT_SKIP_NUL, unlike linput(), never
    returns wherever they sit on the line. NUL is among them, so a record line
@@ -2322,8 +2352,10 @@ hts_boolean PT_LoadCache__Arc(PT_Index index_, const char *filename) {
         /* Read all meta-entries (not data) */
         while(!feof(index->file)) {
           unsigned long int fpos = ftell(index->file);
+          int got = -1;
 
-          if (skipArcNl(index->file) == 0 && readArcURLRecord(index) == 0) {
+          if (skipArcNl(index->file) == 0 &&
+              (got = readArcURLRecord(index)) == 0) {
             int length = getArcLength(index->line);
 
             if (length >= 0) {
@@ -2382,6 +2414,10 @@ hts_boolean PT_LoadCache__Arc(PT_Index index_, const char *filename) {
               break;
             }
           } else {
+            if (got == -2)
+              fprintf(stderr,
+                      "Cache meta entry #%d is too long, aborting read" LF,
+                      (int) entries);
             break;
           }
         }
@@ -2430,7 +2466,6 @@ static PT_Element PT_ReadCache__Arc(PT_Index index_, const char *url,
         /* a line reaching past this belongs to the record stored after it */
         const long int fposEnd = dataLength >= 0 ? fposMeta + dataLength : -1;
         const char *pos;
-        const hts_buf lb = HTS_BUF_N(index->line, sizeof(index->line) - 1);
         LLint declaredLength = 0;
         const hts_cache_field fields[] = {
             {"Content-Length", HTS_CACHE_FIELD_LLINT, &declaredLength, 0},
@@ -2447,7 +2482,7 @@ static PT_Element PT_ReadCache__Arc(PT_Index index_, const char *url,
 
         /* Read HTTP headers */
         /* HTTP/1.1 404 Not Found */
-        if (hts_shared_linput(index->file, lb, HTS_LINPUT_SKIP_NUL) &&
+        if (readArcLine(index) && index->line[0] != '\0' &&
             !arcPastRecordEnd(index->file, fposEnd)) {
           if ((pos = getArcField(index->line, 1)) != NULL) {
             if (sscanf(pos, "%d", &r->statuscode) != 1) {
@@ -2458,14 +2493,14 @@ static PT_Element PT_ReadCache__Arc(PT_Index index_, const char *url,
             r->msg[0] = '\0';
             strncatbuff(r->msg, pos, sizeof(r->msg) - 1);
           }
-          while (hts_shared_linput(index->file, lb, HTS_LINPUT_SKIP_NUL) &&
-                 index->line[0] != '\0') {
+          for (;;) {
+            const hts_boolean whole = readArcLine(index);
             char *const line = index->line;
             char *value = strchr(line, ':');
 
-            if (arcPastRecordEnd(index->file, fposEnd))
+            if (line[0] == '\0' || arcPastRecordEnd(index->file, fposEnd))
               break;
-            if (value != NULL) {
+            if (whole && value != NULL) {
               *value = '\0';
               for(value++; *value == ' ' || *value == '\t'; value++) ;
               if (!hts_cache_store_field(fields,
@@ -2617,8 +2652,8 @@ static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element)
   struct tm unknown_date;
   /* the two strcatbuff calls closing the block rely on these 4 bytes */
   const hts_buf room = HTS_BUF_N(st->headers, sizeof(st->headers) - 4);
-  char uri[ARC_LINE_MAX + 1], mime[3 * sizeof(element->contenttype)];
-  char location[ARC_LINE_MAX + 1], line[ARC_LINE_MAX + 1];
+  char uri[ARC_WRITE_LINE_MAX + 1], mime[3 * sizeof(element->contenttype)];
+  char location[ARC_WRITE_LINE_MAX + 1], line[ARC_WRITE_LINE_MAX + 1];
   hts_boolean fit;
   int size_headers;
 
@@ -2680,7 +2715,7 @@ static int PT_SaveCache__Arc_Fun(void *arg, const char *url, PT_Element element)
   } else {
     strcpybuff(st->md5, "-");
   }
-  /* the loader counts fields to the length and reads ARC_LINE_MAX bytes */
+  /* the loader counts fields to the length, and refuses a line it cuts */
   if (element->location == NULL || element->location[0] == '\0' ||
       !arc_field_cpy(HTS_BUF(location), element->location)) {
     strcpybuff(location, "-");

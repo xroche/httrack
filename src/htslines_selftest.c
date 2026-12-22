@@ -407,6 +407,185 @@ static int st_linediff(httrackp *opt, int argc, char **argv) {
   return k.failures == 0 ? 0 : 1;
 }
 
+#ifndef _WIN32
+/* Write text into dir/name, hard-linked as name.old to keep the inode. */
+static hts_boolean st_linked_file(const char *dir, const char *name,
+                                  const char *text, char *path, size_t size) {
+  char old[HTS_URLMAXSIZE * 2 + 8];
+  FILE *fp;
+
+  snprintf(path, size, "%s/%s", dir, name);
+  snprintf(old, sizeof(old), "%s.old", path);
+  (void) unlink(path);
+  (void) unlink(old);
+  fp = FOPEN(path, "wb");
+  return fp != NULL && fputs(text, fp) != EOF && fclose(fp) == 0 &&
+         link(path, old) == 0;
+}
+
+/* Does path hold exactly text? */
+static hts_boolean st_holds(const char *path, const char *text) {
+  char data[64];
+  FILE *const fp = FOPEN(path, "rb");
+  const size_t n = fp != NULL ? fread(data, 1, sizeof(data), fp) : 0;
+
+  if (fp != NULL)
+    fclose(fp);
+  return n == strlen(text) && memcmp(data, text, n) == 0;
+}
+
+/* Open dir/name, holding "old" at mode perm, as if owner were us: it must be
+   replaced by a new file, or refused, with dir read-only, and left intact. */
+static int st_fopen_case(const char *dir, const char *name, mode_t perm,
+                         uid_t owner, hts_boolean refused) {
+  char path[HTS_URLMAXSIZE * 2];
+  struct stat st, before;
+  hts_boolean ok;
+  FILE *fp;
+
+  if (!st_linked_file(dir, name, "old", path, sizeof(path)) ||
+      chmod(path, perm) != 0 || stat(path, &before) != 0 ||
+      (refused && chmod(dir, 0500) != 0)) {
+    printf("fopen-private: cannot write %s\n", path);
+    return 1;
+  }
+  errno = 0;
+  fp = hts_fopen_private_as(path, "wb", HTS_FALSE, owner);
+  if (refused) {
+    ok = fp == NULL && errno == EACCES && st_holds(path, "old");
+    (void) chmod(dir, 0700);
+  } else {
+    ok = fp != NULL && fstat(fileno(fp), &st) == 0 && st.st_size == 0 &&
+         (st.st_mode & 0777) == 0600 && st.st_ino != before.st_ino;
+    strcatbuff(path, ".old");
+    ok = ok && st_holds(path, "old");
+  }
+  if (fp != NULL)
+    fclose(fp);
+  if (!ok)
+    printf("fopen-private: %s was not %s\n", name,
+           refused ? "refused" : "replaced");
+  return ok ? 0 : 1;
+}
+
+/* What hts_fopen_private_as() does with each kind of existing name. */
+static int st_fopen_foreign(const char *dir) {
+  const uid_t me = geteuid();
+  char sub[HTS_URLMAXSIZE * 2];
+  struct stat before, st;
+  int failures = 0;
+  FILE *fp;
+
+  /* a reader that opened it earlier would see the secret */
+  failures += st_fopen_case(dir, "mine", 0600, me, HTS_FALSE);
+  failures += st_fopen_case(dir, "loose", 0644, me, HTS_FALSE);
+  failures += st_fopen_case(dir, "readonly", 0400, me, HTS_FALSE);
+
+  /* root may unlink in a read-only folder */
+  snprintf(sub, sizeof(sub), "%s/locked", dir);
+  (void) mkdir(sub, 0700);
+  if (me == 0) {
+    printf("fopen-private: locked-folder case skipped as root\n");
+  } else {
+    failures += st_fopen_case(sub, "mine", 0600, me, HTS_TRUE);
+  }
+
+  /* a pipe with a reader: used if ours and owner-only, else refused */
+  {
+    static const struct {
+      mode_t perm;
+      hts_boolean foreign, used;
+    } pipes[] = {{0600, HTS_FALSE, HTS_TRUE},
+                 {0644, HTS_FALSE, HTS_FALSE},
+                 {0600, HTS_TRUE, HTS_FALSE}};
+
+    size_t i;
+
+    snprintf(sub, sizeof(sub), "%s/fifo", dir);
+    for (i = 0; i < sizeof(pipes) / sizeof(pipes[0]); i++) {
+      int rd;
+      hts_boolean ok;
+
+      (void) unlink(sub);
+      if (mkfifo(sub, 0600) != 0 || chmod(sub, pipes[i].perm) != 0 ||
+          (rd = open(sub, O_RDONLY | O_NONBLOCK)) == -1) {
+        printf("fopen-private: pipe case skipped\n");
+        break;
+      }
+      /* root owns its own pipes, so as root give the pipe away instead */
+      if (pipes[i].foreign && me == 0 && chown(sub, 1, (gid_t) -1) != 0) {
+        printf("fopen-private: foreign pipe case skipped\n");
+        close(rd);
+        continue;
+      }
+      errno = 0;
+      fp = hts_fopen_private_as(sub, "wb", HTS_FALSE,
+                                pipes[i].foreign && me != 0 ? me + 1 : me);
+      ok = pipes[i].used
+               ? fp != NULL && (fcntl(fileno(fp), F_GETFL) & O_NONBLOCK) == 0
+               : fp == NULL && errno == EPERM && lstat(sub, &st) == 0 &&
+                     S_ISFIFO(st.st_mode);
+      if (!ok) {
+        printf("fopen-private: pipe %zu was wrongly %s\n", i,
+               fp != NULL ? "used" : "refused");
+        failures++;
+      }
+      if (fp != NULL)
+        fclose(fp);
+      close(rd);
+    }
+  }
+
+  /* a pipe with no reader fails at once */
+  snprintf(sub, sizeof(sub), "%s/fifo", dir);
+  (void) unlink(sub);
+  if (mkfifo(sub, 0600) != 0) {
+    printf("fopen-private: lone pipe case skipped\n");
+  } else {
+    errno = 0;
+    fp = hts_fopen_private_as(sub, "wb", HTS_FALSE, me);
+    if (fp != NULL || errno != ENXIO) {
+      printf("fopen-private: a pipe with no reader was not refused\n");
+      failures++;
+      if (fp != NULL)
+        fclose(fp);
+    }
+  }
+
+  /* a link is refused, and left alone with its target */
+  snprintf(sub, sizeof(sub), "%s/link", dir);
+  (void) unlink(sub);
+  if (symlink("mine.old", sub) != 0) {
+    printf("fopen-private: link case skipped\n");
+  } else {
+    fp = hts_fopen_private_as(sub, "wb", HTS_FALSE, me);
+    if (fp != NULL || lstat(sub, &st) != 0 || !S_ISLNK(st.st_mode) ||
+        !st_holds(sub, "old")) {
+      printf("fopen-private: a link was not refused\n");
+      failures++;
+    }
+    if (fp != NULL)
+      fclose(fp);
+  }
+
+  /* a device that is not a terminal is a sink, whoever owns it. As root, a
+     bug would turn /dev/null into a file. */
+  if (me == 0 || stat("/dev/null", &before) != 0) {
+    printf("fopen-private: device case skipped\n");
+  } else {
+    fp = hts_fopen_private_as("/dev/null", "wb", HTS_FALSE, me + 1);
+    if (fp == NULL || stat("/dev/null", &st) != 0 ||
+        st.st_mode != before.st_mode) {
+      printf("fopen-private: /dev/null was refused or changed\n");
+      failures++;
+    }
+    if (fp != NULL)
+      fclose(fp);
+  }
+  return failures;
+}
+#endif
+
 /* hts_fopen_private() under umask 022: fstat() right after the open, before any
    write, so a file made private only once written fails too. Arg: a directory.
  */
@@ -451,8 +630,7 @@ static int st_fopen_private(httrackp *opt, int argc, char **argv) {
     const mode_t old = umask(022);
     static const char *const names[] = {"fresh", "kept"};
 
-    /* "kept" exists at 0644 from older runs: it must be tightened and emptied
-     */
+    /* "kept" is 0644 from older runs and must come back 0600 and empty */
     snprintf(path, sizeof(path), "%s/kept", argv[0]);
     (void) chmod(path, 0644);
     for (i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
@@ -505,6 +683,7 @@ static int st_fopen_private(httrackp *opt, int argc, char **argv) {
       (void) unlink(path);
       (void) unlink(lnk);
     }
+    failures += st_fopen_foreign(argv[0]);
     (void) umask(old);
   }
 #endif

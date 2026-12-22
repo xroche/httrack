@@ -124,9 +124,28 @@ HTS_CHECK_RESULT int htsparse(htsmoduleStruct *str,
 void hts_strip_default_port(hts_buf link, const char *origin_adr);
 
 /* Self-test hook: 's' through escape_url_parens (in place) or html_inline_safe
-   into 'out'. Returns out.p. */
+   into 'out', the latter in its URL mode when 'url' is set. Returns out.p. */
 const char *hts_parse_escape_selftest(const hts_boolean parens,
+                                      const hts_boolean url,
                                       const char *const s, hts_buf out);
+
+/* Most bytes htsparse() buffers for the rewritten copy of a page of
+   'page_size' bytes: 256 MiB, or four times a larger page, at most INT_MAX.
+   The copy is saved truncated there. */
+size_t hts_parse_sink_limit(const LLint page_size);
+
+/* Self-test hook: lowers the 256 MiB floor of hts_parse_sink_limit() to
+   'limit' bytes. A value out of (0, 256 MiB] restores it. Not thread-safe. */
+void hts_parse_sink_set_min_limit(const LLint limit);
+
+/* Self-test hook: appends 's' 'count' times to a sink capped at 'limit' bytes,
+   raw or fully html-escaped, then 'tail' raw unless NULL. Returns the bytes
+   kept, and sets *capped when the cap turned a write down. */
+size_t hts_parse_sink_limit_selftest(const size_t limit,
+                                     const hts_boolean escaped,
+                                     const char *const s, const int count,
+                                     const char *const tail,
+                                     hts_boolean *const capped);
 
 /* Self-test hook: 's' through each parser output writer, joined by '|', for a
    page saved as HTML or not and the given script state. The caller freet()s. */
@@ -135,6 +154,13 @@ HTS_OWNED char *hts_parse_sink_selftest(const hts_boolean enabled,
                                         const int inscript_tag,
                                         const int inscriptgen,
                                         const char *const s);
+
+/* A srcset candidate URL ended at "rest", the rest of the buffer. Return the
+   end of its descriptor, and set *next to the next candidate or to NULL when
+   the list ends. "quote" is the value's closing quote or NUL, and "unquoted"
+   says whitespace or any quote ends the value. */
+const char *hts_srcset_skip(hts_span rest, char quote, hts_boolean unquoted,
+                            const char **next);
 
 /*
   Does a quoted string the dirty parser found look like a link? "str" is the

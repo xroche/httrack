@@ -83,17 +83,21 @@ static int mystrcmp(const void *_e1, const void *_e2);
 
 /* The whole mirror's indexing state: only index_init resets it. */
 static struct {
-  hts_boolean first_page; /* index.txt and sindex.html not yet removed */
   int lines;              /* entries in tmp */
   int words;              /* every kept word, repeats included */
   FILE *tmp;              /* "word count url" lines, until index_finish */
-} indexer = {HTS_TRUE, 0, 0, NULL};
+} indexer = {0, 0, NULL};
 
 /* 
   Init index 
 */
 void index_init(const char *indexpath) {
-  indexer.first_page = HTS_TRUE;
+  char catbuff[CATBUFF_SIZE];
+
+  if (hts_path_join(HTS_BUF(catbuff), indexpath, "index.txt"))
+    UNLINK(catbuff);
+  if (hts_path_join(HTS_BUF(catbuff), indexpath, "sindex.html"))
+    UNLINK(catbuff);
   indexer.lines = 0;
   indexer.words = 0;
   if (indexer.tmp)
@@ -161,14 +165,6 @@ int index_keyword(hts_span html, const char *mime, const char *filename,
   if (!filename)
     return 0;
 
-  // Init ?
-  if (indexer.first_page) {
-    if (hts_path_join(HTS_BUF(catbuff), indexpath, "index.txt"))
-      UNLINK(catbuff);
-    if (hts_path_join(HTS_BUF(catbuff), indexpath, "sindex.html"))
-      UNLINK(catbuff);
-    indexer.first_page = HTS_FALSE;
-  }
   // Check MIME type
   if (is_html_mime_type(mime)) {
     inscript = 0;

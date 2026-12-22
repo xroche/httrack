@@ -51,6 +51,8 @@ printf '%s\n' "$seed" >"$tmpdir/list.txt"
 crawl list -%L "$tmpdir/list.txt"
 printf '  %s\n' "http://127.0.0.1:$port/page.html" >"$tmpdir/indented.txt"
 crawl indented -%L "$tmpdir/indented.txt"
+printf '\t%s\n' "http://127.0.0.1:$port/page.html" >"$tmpdir/tabbed.txt"
+crawl tabbed -%L "$tmpdir/tabbed.txt"
 mkdir "$tmpdir/logins"
 printf '%s\n' '# HTTrack bundle 1' "url $seed" >"$tmpdir/logins/seed.hts"
 # A bundle loads only when a start URL names it.
@@ -64,9 +66,9 @@ why=$("$bin" -O "$tmpdir/why" -q --why ' http://host.example/a' \
     'http://host.example/' | tr -d '\r')
 assert_match '^ http://host\.example/a: ' "$(grep 'host.example/a' <<<"$why")" \
     "--why with a leading space"
-# A //host seed still gets http://.
+# A //host seed gets http:, so its host stays a host.
 why=$("$bin" -O "$tmpdir/why" -q --why '//host.example/a' \
     'http://host.example/' | tr -d '\r')
-assert_match '^http:////host\.example/a: ' "$(grep 'host.example/a' <<<"$why")" \
+assert_match '^http://host\.example/a: ' "$(grep 'host.example/a' <<<"$why")" \
     "--why //host"
 ok "seeds with :/ in the path get http://"

@@ -2040,6 +2040,26 @@ static int sf_nesting(const char *hay, const char *mime) {
   return n;
 }
 
+/* n bytes as base64 */
+#define SF_B64(n) (((LLint) (n) + 2) / 3 * 4)
+
+/* Rewrite the marked one-image page. Returns the data: URIs it got. */
+static int sf_limit_run(httrackp *opt, const char *root, const char *page,
+                        const String *marked) {
+  String got = STRING_EMPTY;
+  int n;
+
+  StringClear(got);
+  (void) singlefile_rewrite_html(
+      opt, root, page, hts_span_at(StringBuff(*marked), StringLength(*marked)),
+      SINGLEFILE_MAX_PAGE_SIZE, &got);
+  n = sf_count(StringBuff(got), "data:image/png;base64,");
+  sf_check(n == 1 || strstr(StringBuff(got), "p.png") != NULL,
+           "a page the pass stopped on lost its link");
+  StringFree(got);
+  return n;
+}
+
 /* Above the tag parser's attribute limit, so the fixture crosses it. */
 #define SF_ST_MAX_ATTRS 64
 
@@ -2580,7 +2600,9 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
         "<link rel=\"stylesheet\" href=\"\001b.css\002\">"
         "</head></html>\n";
     size_t css_len;
+    LLint uri, three;
     String small = STRING_EMPTY, large = STRING_EMPTY, bomb = STRING_EMPTY;
+    String two = STRING_EMPTY;
 
     assertf(hts_fpath_join(HTS_BUF(root), argv[0], "bomb/"));
     css_len = sf_put_marked(opt, root, "b.css",
@@ -2589,24 +2611,89 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
     opt->single_file_max_size = 1024 * 1024;
     StringClear(small);
     StringClear(large);
+    StringClear(two);
     sf_expand_fixture(opt, hts_span_at(bomb_html, sizeof(bomb_html) - 1),
                       &bomb);
+    /* Three copies nested in each other: the outer data: URI, then the base64
+       of it at each level below. */
+    uri = (LLint) (sizeof("data:text/css;base64,") - 1 + SF_B64(css_len));
+    three = uri + SF_B64(uri) + SF_B64(SF_B64(uri));
     (void) singlefile_rewrite_html(
         opt, root, page, hts_span_at(StringBuff(bomb), StringLength(bomb)),
-        (LLint) css_len * 3, &small);
+        three, &small);
+    (void) singlefile_rewrite_html(
+        opt, root, page, hts_span_at(StringBuff(bomb), StringLength(bomb)),
+        three - 1, &two);
     (void) singlefile_rewrite_html(
         opt, root, page, hts_span_at(StringBuff(bomb), StringLength(bomb)),
         SINGLEFILE_MAX_PAGE_SIZE, &large);
     sf_check(StringLength(large) > 4096, "the @import bomb did not fan out");
     sf_check(StringLength(small) < StringLength(large) / 8,
              "the per-page budget did not cut the fan-out short");
-    /* Three files fit in three file-lengths only if the budget is charged
-       before each nested rewrite; charging after measured five levels. */
+    /* Exactly three fit only if the budget is charged before each nested
+       rewrite; charging after measured five levels. */
     sf_check(sf_nesting(StringBuff(small), "text/css") == 3,
              "the per-page budget was not charged as each asset was taken");
+    sf_check(sf_nesting(StringBuff(two), "text/css") == 2,
+             "one byte short of a third nested copy still inlined it");
+    /* Charging file sizes let three copies add five times that to the page. */
+    sf_check((LLint) StringLength(small) <= (LLint) StringLength(bomb) + three,
+             "the page grew by more than its budget");
     StringFree(small);
     StringFree(large);
+    StringFree(two);
     StringFree(bomb);
+  }
+
+  /* The pass runs after the crawl, so it checks a stop, an exit and -E
+     itself. A request already pending as it begins does not count. */
+  {
+    static const char lim_html[] = "<img src=\"\001p.png\002\">\n";
+    const int saved_maxtime = opt->maxtime;
+    String marked = STRING_EMPTY;
+
+    assertf(hts_fpath_join(HTS_BUF(root), argv[0], "limits/"));
+    assertf(hts_fpath_join(HTS_BUF(page), root, "page.html"));
+    sf_put(root, "p.png", hts_span_at(sf_png, SF_PNG_LEN));
+    sf_expand_fixture(opt, hts_span_at(lim_html, sizeof(lim_html) - 1),
+                      &marked);
+    opt->maxtime = 0;
+    singlefile_pass_begin(opt);
+    sf_check(sf_limit_run(opt, root, page, &marked) == 1,
+             "the control page did not inline its asset");
+    hts_store_release_int(&opt->state.stop, 1);
+    sf_check(sf_limit_run(opt, root, page, &marked) == 0,
+             "an asset was inlined after a stop was asked for");
+    singlefile_pass_end(opt);
+    sf_check(sf_limit_run(opt, root, page, &marked) == 1,
+             "a page outside the pass obeyed the stop");
+    singlefile_pass_begin(opt);
+    sf_check(sf_limit_run(opt, root, page, &marked) == 1,
+             "a stop older than the pass cancelled it");
+    hts_store_release_int(&opt->state.exit_xh, 1);
+    sf_check(sf_limit_run(opt, root, page, &marked) == 0,
+             "an asset was inlined after an exit was asked for");
+    singlefile_pass_end(opt);
+    hts_store_release_int(&opt->state.stop, 0);
+    hts_store_release_int(&opt->state.exit_xh, 0);
+    /* -E1 has 5 s of grace and -E600 30 s, counted from -E or from the pass
+       if later. */
+    sf_check(back_maxtime_deadline_ms(0, 99000) == 0 &&
+                 back_maxtime_deadline_ms(1, 0) == 6000 &&
+                 back_maxtime_deadline_ms(1, 99000) == 104000 &&
+                 back_maxtime_deadline_ms(600, 0) == 630000,
+             "the pass's -E deadline is off");
+    /* A deadline gone stops the first asset. */
+    hts_mirror_clock_start();
+    Sleep(10);
+    opt->maxtime = 1;
+    singlefile_pass_begin(opt);
+    singlefile_pass_set_deadline(opt, 1);
+    sf_check(sf_limit_run(opt, root, page, &marked) == 0,
+             "an asset was inlined after -E overran its grace");
+    singlefile_pass_end(opt);
+    opt->maxtime = saved_maxtime;
+    StringFree(marked);
   }
 
   if (!sf_colon_ok)

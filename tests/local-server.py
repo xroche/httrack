@@ -659,6 +659,12 @@ DEEPDIR = "/trickle/deep/a-long-directory-segment/another-long-segment"
 
 
 class Handler(SimpleHTTPRequestHandler):
+    # a docroot page whose charset only the HTTP header declares
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        ".jis": "text/html; charset=ISO-2022-JP",
+    }
+
     # Quieter logging; the launcher captures httrack's own log anyway.
     def log_message(self, fmt, *args):
         if os.environ.get("LOCAL_SERVER_VERBOSE"):
@@ -1061,8 +1067,13 @@ class Handler(SimpleHTTPRequestHandler):
         b'function join(a, b) { return a + "/" + b; }\n'
         b"var re = /^[a-z]+\\.[a-z]+$/;\n"
         b'var tpl = "<div class=\\"x\\">no link here</div>";\n'
-        b"console.log(join(cfg.name, tpl), re);\n"
+        b'var img = "<img srcset=\\"x";\n'
+        b"console.log(join(cfg.name, tpl), re, img);\n"
     )
+    # The same string in a style sheet; sheet.bin is its reference.
+    JSMIME_SHEET = b'a::after { content: "<img srcset=\\"x"; }\n'
+    # An untyped page whose URL looks like a script: still a page.
+    JSMIME_NODE = b"<html><body><a href=../nod1.html>x</a></body></html>\n"
 
     @staticmethod
     def jsmime_script(key):
@@ -1082,6 +1093,21 @@ class Handler(SimpleHTTPRequestHandler):
                 body += '\t<script%s src="%s/s.%s"></script>\n' % (attr, key, ext)
             body += '\t<script src="quiet/q.js"></script>\n'
             body += '\t<a href="quiet/q.bin">reference copy</a>\n'
+            # sent with no Content-Type
+            body += '\t<script src="quiet/notype"></script>\n'
+            body += '\t<link rel="stylesheet" href="quiet/sheet" />\n'
+            body += '\t<a href="quiet/sheet.bin">reference copy</a>\n'
+            body += '\t<a href="page/node.js">page</a>\n'
+            # a type the URL would override, then links that prove a scan
+            body += '\t<script src="quiet/plain.htm"></script>\n'
+            body += '\t<link rel="stylesheet" href="quiet/octet.htm" />\n'
+            body += '\t<script src="quiet/linked"></script>\n'
+            body += '\t<link rel="stylesheet" href="quiet/linkedsheet" />\n'
+            # a declared non-script type stays unscanned
+            body += '\t<script src="quiet/data.htm"></script>\n'
+            # a declared page or playlist keeps its own parser
+            body += '\t<script src="quiet/page.htm"></script>\n'
+            body += '\t<script src="quiet/list.htm"></script>\n'
             body += '\t<a href="json/d.json">data</a>\n'
             self.send_html(body)
             return
@@ -1090,6 +1116,47 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if rest == "quiet/q.bin":
             self.send_raw(self.JSMIME_QUIET, "application/octet-stream")
+            return
+        untyped = {
+            "quiet/notype": (self.JSMIME_QUIET, None),
+            "quiet/sheet": (self.JSMIME_SHEET, None),
+            "quiet/sheet.bin": (self.JSMIME_SHEET, "application/octet-stream"),
+            "page/node.js": (self.JSMIME_NODE, None),
+            "quiet/plain.htm": (self.JSMIME_QUIET, "text/plain"),
+            "quiet/octet.htm": (self.JSMIME_SHEET, "application/octet-stream"),
+            "quiet/linked": (b'var u = "/jsmime/unt1.html";\n', None),
+            "quiet/linkedsheet": (b"a { background: url(../unt2.html); }\n", None),
+            "quiet/data.htm": (b'var u = "/jsmime/jsn2.html";\n', "application/json"),
+            "quiet/page.htm": (b"<a href=/jsmime/htm1.html>x</a>\n", "text/html"),
+            "quiet/list.htm": (b"/jsmime/pls1.html\n", "audio/x-mpegurl"),
+        }
+        if rest in untyped:
+            self.send_raw(*untyped[rest])
+            return
+        # Loaded by a script or a style sheet, yet each keeps its own type.
+        if rest == "keep/index.html":
+            self.send_html(
+                '<script src="gone"></script><link rel="stylesheet" href="fail" />'
+                '<script src="pic"></script><script src="nul"></script>\n'
+            )
+            return
+        if rest in ("keep/gone", "keep/fail"):
+            body = b"no such file\n"
+            self.send_response(404 if rest == "keep/gone" else 500)
+            if rest == "keep/gone":
+                self.send_header("Content-Type", "text/plain")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body)
+            return
+        if rest == "keep/nul":
+            # untyped, and binary by its NULs
+            self.send_raw(b"var a = 1;\n" + b"\0" * 64, None)
+            return
+        if rest == "keep/pic":
+            cdispo = [("Content-Disposition", 'attachment; filename="pic.jpg"')]
+            self.send_raw(self.JSMIME_QUIET, "text/html", cdispo)
             return
         if rest == "json/d.json":
             # Not a script type: widening the JS set must not reach this one.
@@ -1650,7 +1717,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_raw(body, content_type)
         elif start >= len(body):
             self.send_response(416, "Requested Range Not Satisfiable")
-            self.send_header("Content-Type", content_type)
+            # A real server labels its 416 error page text/html.
+            self.send_header("Content-Type", "text/html")
             self.send_header("Content-Range", "bytes */%d" % len(body))
             self.send_header("Content-Length", "0")
             self.end_headers()
@@ -2061,6 +2129,37 @@ class Handler(SimpleHTTPRequestHandler):
     def route_ctxcap_moved(self):
         self.send_raw(b"GIF89a-CTXCAP-TARGET", "image/gif")
 
+    # --- redirects from one spelling of a URL to another --------------------
+    # Another case or a doubled slash gives the same local file, so the save
+    # name never stops the chain. Each pair below redirects to its twin without
+    # end; chain.gif gains a slash per hop and is served after ALIASLOOP_CHAIN.
+    ALIASLOOP_CHAIN = 7
+    ALIASLOOP_NEXT = {
+        "/aliasloop/slash.gif": "/aliasloop//slash.gif",
+        "/aliasloop//slash.gif": "/aliasloop/slash.gif",
+        "/aliasloop/case.gif": "/aliasloop/CASE.gif",
+        "/aliasloop/CASE.gif": "/aliasloop/case.gif",
+        "/aliasloop/page.html": "/aliasloop//page.html",
+        "/aliasloop//page.html": "/aliasloop/page.html",
+    }
+
+    def route_aliasloop(self):
+        path = urlsplit(self.path).path
+        chain = re.fullmatch(r"/aliasloop(/+)chain\.gif", path)
+        if path == "/aliasloop/index.html":
+            self.send_html(
+                '<img src="slash.gif">\n<img src="case.gif">\n'
+                '<a href="page.html">page</a>\n<img src="chain.gif">\n'
+            )
+        elif path in self.ALIASLOOP_NEXT:
+            self.send_redirect(self.ALIASLOOP_NEXT[path])
+        elif chain is None:
+            self.send_error(404)
+        elif len(chain.group(1)) <= self.ALIASLOOP_CHAIN:
+            self.send_redirect("/aliasloop/" + chain.group(1) + "chain.gif")
+        else:
+            self.send_raw(b"GIF89a-ALIASLOOP-TARGET", "image/gif")
+
     # --- a hub failing on two consecutive updates (#1395) ------------------
     # Crawl 2 holds the purge on the cached page from crawl 1 and writes no
     # entry of its own, leaving crawl 3 nothing in the cache to key on.
@@ -2351,6 +2450,12 @@ class Handler(SimpleHTTPRequestHandler):
         "l1decl": (
             "text/html; charset=iso-8859-1",
             "Ã©".encode("latin-1") + b"-l1d",
+            b"x",
+        ),
+        # EBCDIC encodes '<' as 0x4C: this title carries a tag, yet no '<' byte
+        "ibm037": (
+            "text/html; charset=IBM037",
+            "Cut-037<svg onload=alert(1)>".encode("cp037"),
             b"x",
         ),
     }
@@ -2697,9 +2802,9 @@ class Handler(SimpleHTTPRequestHandler):
     RESUME206_HAVE = 3000
     _resume206_started = set()
 
-    def _resume206_stall(self):
+    def _resume206_stall(self, content_type="application/octet-stream"):
         self.send_response(200)
-        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(self.RESUME206_BODY)))
         self.send_header("Accept-Ranges", "bytes")
         self.end_headers()
@@ -2745,6 +2850,16 @@ class Handler(SimpleHTTPRequestHandler):
         if self.headers.get("Range") is not None:
             return self._resume206_unusable()
         return self._resume206_whole()
+
+    def route_resume206rm_index(self):
+        self.send_html('\t<a href="clip.rm">clip</a>')
+
+    # A parsed type, so only its temp-ref lets the resume reuse the partial.
+    def route_resume206rm(self):
+        if self.path not in Handler._resume206_started:
+            Handler._resume206_started.add(self.path)
+            return self._resume206_stall("audio/x-pn-realaudio")
+        self.send_ranged(self.RESUME206_BODY, "audio/x-pn-realaudio")
 
     def route_resume206loop_index(self):
         self.send_html('\t<a href="blob.bin">blob</a>')
@@ -3406,6 +3521,54 @@ class Handler(SimpleHTTPRequestHandler):
             extra_headers=[("Content-Disposition", cdispo)],
         )
 
+    # Content-Disposition beside a Content-Type, under URLs that look like a
+    # page: a script or style sheet keeps its type, and a page named as a
+    # spreadsheet is not parsed. Each .bin is a never-scanned reference.
+    CDTYPE_SCRIPT = b'var c = [{"text": "see <img srcset=\\"}];alert(1)//"}];\n'
+    CDTYPE_LINKED = b'var page = "fromscript.html";\n'
+    CDTYPE_SHEET = b"body { background: url(bg.png); }\n"
+    CDTYPE_EXPORT = b'<html><body><a href="unseen.html">x</a></body></html>\n'
+    CDTYPE_NAMED = b'<html><body><a href="seen.html">x</a></body></html>\n'
+    CDTYPE_SVG = b'<svg xmlns="http://www.w3.org/2000/svg"><a href="%s">x</a></svg>\n'
+    # last URL component: body, Content-Type, Content-Disposition file name
+    CDTYPE_FILES = {
+        "comments.htm": (CDTYPE_SCRIPT, "text/javascript", "comments.js"),
+        "comments.bin": (CDTYPE_SCRIPT, "application/octet-stream", None),
+        "noext": (CDTYPE_LINKED, "text/javascript", "noext.js"),
+        "sheet.html": (CDTYPE_SHEET, "text/css", "sheet.css"),
+        "bg.png": (FAKE_PNG, "image/png", None),
+        "export.htm": (CDTYPE_EXPORT, "text/html", "export.xls"),
+        "export.bin": (CDTYPE_EXPORT, "application/octet-stream", None),
+        "named.htm": (CDTYPE_NAMED, "text/html", "named.html"),
+        "pic.svg": (CDTYPE_SVG % b"svgunseen.html", "image/svg+xml", "pic.jpg"),
+        "pic.bin": (CDTYPE_SVG % b"svgunseen.html", "application/octet-stream", None),
+        "plain.svg": (CDTYPE_SVG % b"svgseen.html", "image/svg+xml", None),
+    }
+
+    def route_cdtype_index(self):
+        self.send_html(
+            '\t<script src="comments.htm"></script>\n'
+            '\t<a href="comments.bin">reference copy</a>\n'
+            '\t<script src="noext"></script>\n'
+            '\t<link rel="stylesheet" href="sheet.html" />\n'
+            '\t<a href="export.htm">export</a>\n'
+            '\t<a href="export.bin">reference copy</a>\n'
+            '\t<a href="named.htm">named</a>\n'
+            '\t<img src="pic.svg" />\n'
+            '\t<a href="pic.bin">reference copy</a>\n'
+            '\t<img src="plain.svg" />\n'
+        )
+
+    def route_cdtype(self):
+        body, ctype, filename = self.CDTYPE_FILES[self.path.rsplit("/", 1)[1]]
+        extra = []
+        if filename is not None:
+            extra.append(("Content-Disposition", 'inline; filename="%s"' % filename))
+        self.send_raw(body, ctype, extra_headers=extra)
+
+    def route_cdtype_target(self):
+        self.send_html("\tTarget %s reached.\n" % self.path)
+
     # 302 whose Location carries a #fragment (#204): the fragment is a UA anchor
     # that must be dropped before the target is fetched. A leaked '#' reaches the
     # strict-server guard below and 400s.
@@ -3589,6 +3752,24 @@ class Handler(SimpleHTTPRequestHandler):
 
     def route_cidloc_target(self):
         self.send_html("cid target")
+
+    # Each "con" folder is saved as "con_", so the -K5 link outgrows the URL.
+    PROXYLOC_TARGET = "/proxyloc/" + "con/" * 150 + "page.php"
+
+    def route_proxyloc_index(self):
+        self.send_html('\t<a href="go.php">go</a>')
+
+    def route_proxyloc_go(self):
+        base = "http://127.0.0.1:%d" % self.server.server_address[1]
+        self.send_response(302, "Found")
+        self.send_header(
+            "Location", base + self.PROXYLOC_TARGET + "?q=" + "a" * 1286 + "&b=1"
+        )
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def route_proxyloc_target(self):
+        self.send_html("proxy url target")
 
     # Serves a quoted CSS url() whose file name holds "(2)".
     def route_cssparen_index(self):
@@ -4057,6 +4238,16 @@ class Handler(SimpleHTTPRequestHandler):
             )
         else:
             self._wall_redirect(location, set_cookie)
+
+    # One URL named many times whose redirect leaves the mirror: each mention
+    # is replayed from memory and must not walk the cookie jar.
+    COOKIEREPLAY_MENTIONS = 300
+
+    def route_cookiereplay_index(self):
+        self.send_html('<img src="a.php">\n' * self.COOKIEREPLAY_MENTIONS)
+
+    def route_cookiereplay_a(self):
+        self._wall_redirect("http://127.0.0.2/x.gif", None)
 
     # No-cookie self-redirect: the jar never changes, so httrack must give up at
     # once rather than re-fetch (proves the cookie-wall retry stays gated on #15).
@@ -5250,6 +5441,60 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             pass
 
+    # A playlist already on disk, with no cache entry: a plain GET gets a 304.
+    def route_stale_index(self):
+        self.send_html('\t<a href="nm.m3u">a</a>\n')
+
+    def route_stale_notmodified(self):
+        self.close_connection = True
+        m = re.match(r"bytes=(\d+)-$", self.headers.get("Range", ""))
+        if m:  # a 206 typed as a page is refused, and the retry has no Range
+            start = int(m.group(1))
+            self.send_response(206)
+            self.send_header("Content-Type", "text/html")
+            self.send_header(
+                "Content-Range", "bytes %d-%d/%d" % (start, start, start + 1)
+            )
+            self.send_header("Content-Length", "1")
+            self.end_headers()
+            self.wfile.write(b"x")
+        else:
+            self.send_response(304)
+            self.end_headers()
+
+    # An empty gzip-coded playlist, and replies longer than their Content-Length.
+    def route_unsaved_index(self):
+        self.send_html(
+            '\t<a href="emptygz.m3u">a</a><a href="overlong.m3u">b</a>'
+            '<a href="overlong.bin">c</a>\n'
+        )
+
+    def route_unsaved_emptygz(self):
+        # no Content-Length: the close ends the empty body
+        self.close_connection = True
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/x-mpegurl")
+        self.send_header("Content-Encoding", "gzip")
+        self.end_headers()
+
+    def route_unsaved_overlong(self):
+        body = b"/unsaved/track-1\n"
+        self.close_connection = True
+        self.send_response(200)
+        self.send_header("Content-Type", "audio/x-mpegurl")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body + b"/unsaved/EXTRA\n")
+
+    def route_unsaved_overlong_bin(self):
+        body = b"A" * 10
+        self.close_connection = True
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body + b"EXTRA")
+
     # Raw responses for the header reader, sent whole or one byte per write. A
     # reader that takes bytes past the blank line corrupts the body.
     FRAG_BODY = (
@@ -5453,6 +5698,12 @@ class Handler(SimpleHTTPRequestHandler):
         "/warc100/interim.html": route_warc100_interim,
         "/warc100/plain.html": route_warc100_plain,
         "/warc100/normal.html": route_warc100_normal,
+        "/stale/index.html": route_stale_index,
+        "/stale/nm.m3u": route_stale_notmodified,
+        "/unsaved/index.html": route_unsaved_index,
+        "/unsaved/emptygz.m3u": route_unsaved_emptygz,
+        "/unsaved/overlong.m3u": route_unsaved_overlong,
+        "/unsaved/overlong.bin": route_unsaved_overlong_bin,
         "/cookies/entrance.php": route_entrance,
         "/cookies/second.php": route_second,
         "/cookies/third.php": route_third,
@@ -5646,6 +5897,10 @@ class Handler(SimpleHTTPRequestHandler):
         "/resume206/index.html": route_resume206_index,
         "/resume206/blob.bin": route_resume206,
         "/resume206loop/index.html": route_resume206loop_index,
+        "/resume206rm/index.html": route_resume206rm_index,
+        "/resume206rm/clip.rm": route_resume206rm,
+        "/resume206rmx/index.html": route_resume206rm_index,
+        "/resume206rmx/clip.rm": route_resume206rm,
         "/resume206loop/blob.bin": route_resume206loop,
         "/alias206/index.html": route_alias206_index,
         "/alias206/Blob.bin": route_alias206_upper,
@@ -5704,6 +5959,23 @@ class Handler(SimpleHTTPRequestHandler):
         "/cdispo/index.html": route_cdispo_index,
         "/cdispo/fetch.php": route_cdispo,
         "/cdispo/evil.php": route_cdispo,
+        "/cdispo/typed.html": route_cdtype_index,
+        "/cdispo/comments.htm": route_cdtype,
+        "/cdispo/comments.bin": route_cdtype,
+        "/cdispo/noext": route_cdtype,
+        "/cdispo/sheet.html": route_cdtype,
+        "/cdispo/bg.png": route_cdtype,
+        "/cdispo/export.htm": route_cdtype,
+        "/cdispo/export.bin": route_cdtype,
+        "/cdispo/named.htm": route_cdtype,
+        "/cdispo/pic.svg": route_cdtype,
+        "/cdispo/pic.bin": route_cdtype,
+        "/cdispo/plain.svg": route_cdtype,
+        "/cdispo/svgseen.html": route_cdtype_target,
+        "/cdispo/svgunseen.html": route_cdtype_target,
+        "/cdispo/fromscript.html": route_cdtype_target,
+        "/cdispo/seen.html": route_cdtype_target,
+        "/cdispo/unseen.html": route_cdtype_target,
         "/hostalias/moved.html": route_hostalias_moved,
         "/hostalias/noext": route_hostalias_noext,
         "/hostalias/sitemap.xml": route_hostalias_sitemap,
@@ -5845,6 +6117,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/cookiewall/wall.php": route_cookiewall_wall,
         "/cookiewall2/index.html": route_cookiewall2_index,
         "/cookiewall2/wall.html": route_cookiewall2_wall,
+        "/cookiereplay/index.html": route_cookiereplay_index,
+        "/cookiereplay/a.php": route_cookiereplay_a,
         "/cookiewall3/index.html": route_cookiewall3_index,
         "/cookiewall3/wall.php": route_cookiewall3_wall,
         "/cookiewall4/index.html": route_cookiewall4_index,
@@ -5917,6 +6191,9 @@ class Handler(SimpleHTTPRequestHandler):
         "/cidloc/index.html": route_cidloc_index,
         "/cidloc/go.html": route_cidloc_go,
         "/cidloc/target.html": route_cidloc_target,
+        "/proxyloc/index.html": route_proxyloc_index,
+        "/proxyloc/go.php": route_proxyloc_go,
+        PROXYLOC_TARGET: route_proxyloc_target,
         "/shortloc/index.html": route_shortloc_index,
         "/shortloc/go.php": route_shortloc_go,
         "/shortloc/target.html": route_shortloc_target,
@@ -6207,6 +6484,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/playlistmime/"):
             self.route_playlistmime()
+            return True
+        if path.startswith("/aliasloop/"):
+            self.route_aliasloop()
             return True
         # Match percent-encoded paths (accented #157 route) by their decoded form.
         handler = self.ROUTES.get(path) or self.ROUTES.get(unquote(path))

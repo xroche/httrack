@@ -117,6 +117,11 @@ are plain script strings, which only -%P follows for 65 to 67 -->
 <a onclick="document.write('<img src=')" href=/w77.html>k</a>
 <script>document.write("<img alt='q' src=/w78.gif title=\"t\"><img src='/w79.gif' alt=y>");</script>
 <script>document.write("<a href=/w80.html>");var z="<img src=/w81.gif>";</script>
+<!-- whitespace ends an unquoted srcset list, after a comma or a descriptor -->
+<script>document.write("<img srcset=/w90.gif, alt='a b'>");</script>
+<script>document.write('<img srcset=/w91.gif 2x, alt="a b">');</script>
+<!-- an escaped quote inside a quoted list does not end it, so 93 is loaded -->
+<script>document.write('<img srcset="/w92.gif 2x\\'y, /w93.gif">');</script>
 <!-- 83 to 88 point off-site, so they are rewritten, not fetched. A written URL
 is escaped as in a tag: the t lines are the same links outside any script. -->
 <iframe src="//ext.invalid/t83.php?a=1&amp;send=false"></iframe>
@@ -128,6 +133,10 @@ document.write('<iframe src="//ext.invalid/w84.php?a=1&amp;b=2">');
 document.write("<a href='//ext.invalid/w85.php?x=1&copy=1'>c</a>");
 document.write('<a href="//ext.invalid/w88.php?x=&quot;1">c</a>');
 </script>
+<!-- An empty written value gets the "#" of an empty link in a tag. -->
+<script>document.write("<img src=\"\" alt=\"a b\"><a href=\"\" title='c d'>x</a>");</script>
+<script>document.write('<img srcset=\'\' alt=\'a b\'>');</script>
+<a onclick="document.write('<img src=\'\' alt=\'a b\'>')" href="#">k</a>
 <p>end</p>
 </body>
 </html>
@@ -137,6 +146,7 @@ EOF
 cat >"$root/w23.js" <<'EOF'
 document.write("<img src='/w23.gif'>");
 document.write('<script src="/w35.js"></script><img src="/w36.gif">');
+document.write("<img src=\"\" alt=\"a b\">");
 EOF
 # Truncated at the end of the file, so none loads: 22 and 51 lack the closing
 # quote, 48 ends on a backslash, 49 on the open parenthesis.
@@ -150,7 +160,7 @@ printf 'document.write("<img src=\x27/w57.gif\x27>\\\n<b>");\n' >>"$root/w55.js"
 
 all="01 02 03 04 05 06 07 08 09 10 11 12 14 15 17 18 19 20 21 24 25 26 27 28 29
 30 31 33 34 36 37 38 42 43 44 52 53 54 56 57 60 61 62 63 64 65 66 67 68
-69 70 71 72 73 74 75 76 77 78 79 80 81 82 99"
+69 70 71 72 73 74 75 76 77 78 79 80 81 82 90 91 92 93 99"
 for n in $all 22 23 35 48 49 51 55; do
     printf 'GIF89a' >"$root/w$n.gif"
     printf '<html>t</html>\n' >"$root/w$n.html"
@@ -162,7 +172,7 @@ writes="w01.gif w02.gif w03.gif w04.gif w05.gif w06.gif w07.gif w08.gif w09.gif
 w10.gif w11.html w15.js w20.gif w23.gif w24.gif w25.gif w29.html w30.gif
 w31.gif w33.html w34.gif w35.js w36.gif w52.gif w53.gif w54.gif w55.gif
 w56.gif w57.gif w68.gif w69.html w72.gif w73.html w74.gif w75.gif
-w77.html w78.gif w79.gif w80.html"
+w77.html w78.gif w79.gif w80.html w90.gif w91.gif w92.gif w93.gif"
 # shellcheck disable=SC2034 # read by name in check
 want_P0="$writes w38.html w44.html"
 # shellcheck disable=SC2034
@@ -201,10 +211,11 @@ check() {
         fail_dump "$mode: errors" "$out/hts-log.txt"
 
     # The expected page, as -%F '' drops the footer: the source with each
-    # fetched /wNN link made relative.
+    # fetched /wNN link made relative, and a "#" put in each empty \"\" or \'\'.
     for name in index.html w22.js w23.js w48.js w49.js w51.js w55.js; do
         sed -e 's|//ext.invalid/|http://ext.invalid/|' -e 's|&copy=1|\&amp;copy=1|' \
-            -e 's|&quot;1|%221|' "$root/$name" >"$tmp/expect"
+            -e 's|&quot;1|%221|' -e 's|=\(\\.\)\1|=\1#\1|g' \
+            "$root/$name" >"$tmp/expect"
         for f in "$site"/w*; do
             f=${f##*/}
             sed "s|/$f|$f|g" "$tmp/expect" >"$tmp/expect.new"
