@@ -1411,12 +1411,9 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
        If the file is partial, the next run will attempt to continue it with compression too.
      */
     const hts_boolean cut_chunked = back_chunked_unterminated(&back[p]);
-    /* http_xfread1() cut a longer body at totalsize, but the FTP worker
-       does not */
+    /* the reader dropped the bytes past totalsize */
     const hts_boolean long_body =
-        back[p].r.totalsize >= 0 && back[p].r.size > back[p].r.totalsize &&
-        !(hts_starts_with_ci(back[p].url_adr, "ftp://") &&
-          hts_connects_direct(opt, back[p].url_adr));
+        back[p].r.totalsize >= 0 && back[p].r.size > back[p].r.totalsize;
     const hts_boolean bad_length = back[p].r.totalsize >= 0 &&
                                    back[p].r.size != back[p].r.totalsize &&
                                    !long_body;
@@ -3604,8 +3601,8 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
             // et continuer (chercher le fichier)
           }
 
-        } else if (cache->type ==
-                   2) { // si en cache, demander de tester If-Modified-Since
+        } else if (cache->type == 2 &&
+                   !refetch_whole) { // cached: ask If-Modified-Since
           htsblk r;
           const hts_boolean cached = cache_header(opt, cache, adr, fil, &r);
 
@@ -5510,10 +5507,16 @@ static void back_wait_cache_hit(httrackp *opt, cache_back *cache,
     warc_move_request(&tmp, &back[i].r);
   }
 
-  // hack:
-  // In case of 'if-unmodified-since' hack, a 304 status can be sent
-  // then, force 'ok' status
+  /* without our cached copy, a server's 304 cannot vouch for a file on disk */
   if (back[i].r.statuscode == STATUSCODE_INVALID) {
+    if (server_sent_304) {
+      deletehttp(&back[i].r);
+      back[i].r.statuscode = STATUSCODE_NON_FATAL;
+      back[i].r.refetch_wholefile = HTS_TRUE; // retry whole, no Range (#581)
+      strcpybuff(back[i].r.msg, "Not modified, but no cached copy: restarting");
+      back_set_finished(opt, sback, i);
+      return;
+    }
     if (fexist_utf8(back[i].url_sav)) {
       back[i].r.statuscode = HTTP_OK; // OK
       strcpybuff(back[i].r.msg, "OK (cached)");

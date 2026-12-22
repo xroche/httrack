@@ -752,14 +752,13 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                     else {
                       char catbuff2[CATBUFF_SIZE];
 
-                      /* a -%D0 placeholder may name a folder not made yet */
-                      if ((!hts_placeholder_awaits_type(opt, target_save) ||
-                           structcheck_utf8(target_save) == 0) &&
+                      /* the new name may sit in a folder not made yet */
+                      if (structcheck_utf8(target_save) == 0 &&
                           RENAME(fconv(catbuff, sizeof(catbuff), previous_save),
                                  fconv(catbuff2, sizeof(catbuff2),
                                        target_save)) == 0) {
                         // So far so good
-                        ok = 1; // plus rien à faire
+                        ok = 1;
 
                         hts_log_print(opt, LOG_DEBUG,
                                       "File '%s' has been renamed since last mirror to '%s' ; applying changes",
@@ -993,6 +992,11 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
   } else {
     r.statuscode = STATUSCODE_INVALID;
     strcpybuff(r.msg, "File Cache Entry Not Found");
+  }
+  /* a failed read returns no body, whatever it had loaded */
+  if (r.statuscode == STATUSCODE_INVALID && r.adr != NULL) {
+    freet(r.adr);
+    r.size = 0;
   }
   if (r.location == location_default) { /* don't export internal buffer */
     r.location = NULL;

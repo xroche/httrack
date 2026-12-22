@@ -864,14 +864,7 @@ static const char *bundle_jar_file(httrackp *opt, char buff[CATBUFF_SIZE]) {
 static const char *seed_scheme(const char *url) {
   if (strncmp(url, "//", 2) == 0)
     return "http:";
-  for (;;) {
-    if (*url == ' ')
-      url++;
-    else if (strncmp(url, "%20", 3) == 0) /* argv spaces arrive escaped */
-      url += 3;
-    else
-      break;
-  }
+  url = hts_typed_url_start(url);
   return !link_has_authority(url) || strncmp(url, "//", 2) == 0 ? "http://"
                                                                 : "";
 }

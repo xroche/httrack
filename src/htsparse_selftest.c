@@ -35,6 +35,7 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsselftest_int.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -1427,11 +1428,140 @@ static int st_sink(httrackp *opt, int argc, char **argv) {
       }
     }
   }
+  /* A write past the limit is turned down whole, and so is every later one.
+     An escaped write of "abcd" reserves 6 * 4 + 1024 = 1048 bytes. */
+  {
+    static const struct {
+      size_t limit;
+      hts_boolean escaped;
+      int count;
+      const char *tail;
+      size_t want;
+      hts_boolean want_capped;
+    } lim[] = {
+        {8, HTS_FALSE, 2, NULL, 8, HTS_FALSE}, /* exactly full fits */
+        {8, HTS_FALSE, 3, NULL, 8, HTS_TRUE},
+        {7, HTS_FALSE, 2, NULL, 4, HTS_TRUE},
+        {9, HTS_FALSE, 2, "a", 9, HTS_FALSE},
+        {9, HTS_FALSE, 3, "a", 8, HTS_TRUE}, /* "a" fits, but after a refusal */
+        {0, HTS_FALSE, 1, NULL, 0, HTS_TRUE},
+        {1048, HTS_TRUE, 1, NULL, 4, HTS_FALSE},
+        {1047, HTS_TRUE, 1, NULL, 0, HTS_TRUE},
+        {8192, HTS_TRUE, 1787, NULL, 7148, HTS_FALSE},
+        {8192, HTS_TRUE, 1788, NULL, 7148, HTS_TRUE},
+        {8192, HTS_TRUE, 100000, NULL, 7148, HTS_TRUE},
+    };
+
+    size_t k;
+
+    for (k = 0; k < sizeof(lim) / sizeof(lim[0]); k++) {
+      hts_boolean capped = HTS_FALSE;
+      const size_t got =
+          hts_parse_sink_limit_selftest(lim[k].limit, lim[k].escaped, "abcd",
+                                        lim[k].count, lim[k].tail, &capped);
+
+      if (got != lim[k].want || capped != lim[k].want_capped) {
+        fprintf(stderr, "sink limit case %d: kept %d bytes, capped %d\n",
+                (int) k, (int) got, (int) capped);
+        err = 1;
+      }
+    }
+  }
+  /* 256 MiB up to a 64 MiB page, then four times the page, at most INT_MAX. */
+  {
+    static const struct {
+      LLint page_size;
+      LLint want;
+    } pol[] = {
+        {-1, (LLint) 256 * 1024 * 1024},
+        {0, (LLint) 256 * 1024 * 1024},
+        {(LLint) 64 * 1024 * 1024, (LLint) 256 * 1024 * 1024},
+        {(LLint) 64 * 1024 * 1024 + 1, (LLint) 256 * 1024 * 1024 + 4},
+        {INT_MAX / 4, (LLint) (INT_MAX / 4) * 4},
+        {INT_MAX / 4 + 1, INT_MAX},
+        {(LLint) INT_MAX * 4096, INT_MAX},
+    };
+
+    size_t k;
+
+    for (k = 0; k < sizeof(pol) / sizeof(pol[0]); k++) {
+      const size_t got = hts_parse_sink_limit(pol[k].page_size);
+
+      if (got != (size_t) pol[k].want) {
+        fprintf(stderr, "sink limit for page case %d: got " LLintP "\n",
+                (int) k, (LLint) got);
+        err = 1;
+      }
+    }
+  }
   if (err) {
     printf("sink self-test FAILED\n");
     return 1;
   }
   printf("sink self-test OK (%d cases)\n", (int) i);
+  return 0;
+}
+
+/* A postprocess hook that hands back its own buffer, carg's hts_buf. */
+static int __cdecl sink_crawl_postprocess(t_hts_callbackarg *carg,
+                                          httrackp *opt, char **html, int *len,
+                                          const char *adr, const char *fil) {
+  const hts_buf *const reply = (const hts_buf *) CALLBACKARG_USERDEF(carg);
+
+  (void) opt;
+  (void) adr;
+  (void) fil;
+  *html = reply->p;
+  *len = (int) reply->size;
+  return 1;
+}
+
+/* -#test=sink-crawl <min-limit> <reply-bytes> <url> <dir> [word]...: mirrors
+   url with hts_parse_sink_limit()'s floor lowered to min-limit, and with a
+   postprocess hook replying reply-bytes of 'z' unless that is 0. */
+static int st_sinkcrawl(httrackp *opt, int argc, char **argv) {
+  /* -q without Q: the shell reads hts-log.txt */
+  char name[] = "httrack", o[] = "-O", quiet[] = "-q", nosandbox[] = "-@s0";
+  char *args[16];
+  int nargs = 0, i;
+  long min_limit, reply_size;
+  hts_buf reply = {NULL, 0};
+  httrackp *run;
+
+  (void) opt;
+  if (argc < 4 || argc > 4 + 8) {
+    printf("usage: -#test=sink-crawl <min-limit> <reply-bytes> <url> <dir> "
+           "[word]...\n");
+    return 1;
+  }
+  min_limit = strtol(argv[0], NULL, 10);
+  reply_size = strtol(argv[1], NULL, 10);
+  if (min_limit <= 0 || reply_size < 0) {
+    printf("sink-crawl: bad size\n");
+    return 1;
+  }
+  args[nargs++] = name;
+  args[nargs++] = argv[2];
+  args[nargs++] = o;
+  args[nargs++] = argv[3];
+  args[nargs++] = quiet;
+  args[nargs++] = nosandbox;
+  for (i = 4; i < argc; i++)
+    args[nargs++] = argv[i];
+  run = hts_create_opt();
+  if (reply_size != 0) {
+    reply.size = (size_t) reply_size;
+    reply.p = (char *) malloct(reply.size);
+    assertf(reply.p != NULL);
+    memset(reply.p, 'z', reply.size);
+    CHAIN_FUNCTION(run, postprocess, sink_crawl_postprocess, &reply);
+  }
+  hts_parse_sink_set_min_limit((LLint) min_limit);
+  (void) hts_main2(nargs, args, run); /* the shell reads the mirror */
+  hts_parse_sink_set_min_limit(0);
+  hts_free_opt(run);
+  freet(reply.p);
+  printf("sink-crawl: done\n");
   return 0;
 }
 
@@ -2196,6 +2326,10 @@ const struct selftest_entry selftests_parse[] = {
      "the parser's output writers: escaping per script state, and nothing "
      "buffered for a page not saved as HTML",
      st_sink},
+    {"sink-crawl", "<min-limit> <reply-bytes> <url> <dir> [word]...",
+     "mirror url with a lowered rewritten-page cap, and an optional "
+     "postprocess reply",
+     st_sinkcrawl},
     {"statstick", "",
      "engine_stats_tick throttle: a full engine_stats() every "
      "HTS_STATS_TICK calls, the counter resets on each",

@@ -33,6 +33,7 @@ Please visit our Website: http://www.httrack.com
 /* ------------------------------------------------------------ */
 
 #include <fcntl.h>
+#include <limits.h>
 
 /* File defs */
 #include "htscore.h"
@@ -977,6 +978,10 @@ typedef struct parse_sink {
   TypedArray(char) buf;
   /* Latched when buf cannot grow. */
   hts_boolean oom;
+  /* Latched when a write would take buf past limit: later writes are dropped
+     and the page is saved as rewritten so far. */
+  hts_boolean capped;
+  size_t limit;
   /* Every write is dropped when the page is not saved as HTML. */
   hts_boolean enabled;
   /* The parser's script state: script text is raw, but a handler and the
@@ -989,8 +994,40 @@ typedef struct parse_sink {
 typedef size_t (*sink_escaper)(const char *const s, char *const dest,
                                const size_t size);
 
+/* Rewriting can turn a three-byte link into a thousand bytes, so a small page
+   does not bound its copy. The postprocess callback takes the size as an int.
+ */
+#define PARSE_SINK_MIN_LIMIT ((LLint) 256 * 1024 * 1024)
+#define PARSE_SINK_MAX_RATIO 4
+
+/* Lowered only by a self-test, to cap a crawl without a huge page. */
+static LLint sink_min_limit = PARSE_SINK_MIN_LIMIT;
+
+void hts_parse_sink_set_min_limit(const LLint limit) {
+  sink_min_limit =
+      limit > 0 && limit <= PARSE_SINK_MIN_LIMIT ? limit : PARSE_SINK_MIN_LIMIT;
+}
+
+size_t hts_parse_sink_limit(const LLint page_size) {
+  if (page_size > INT_MAX / PARSE_SINK_MAX_RATIO)
+    return (size_t) INT_MAX;
+  if (page_size > sink_min_limit / PARSE_SINK_MAX_RATIO)
+    return (size_t) (page_size * PARSE_SINK_MAX_RATIO);
+  return (size_t) sink_min_limit;
+}
+
+/* Can 'want' more bytes go in under the limit? Latches capped when not. */
+static hts_boolean sink_has_room(parse_sink *const sink, const size_t want) {
+  const size_t size = TypedArraySize(sink->buf);
+
+  if (!sink->capped && size <= sink->limit && want <= sink->limit - size)
+    return HTS_TRUE;
+  sink->capped = HTS_TRUE;
+  return HTS_FALSE;
+}
+
 static void sink_add_n(parse_sink *const sink, const hts_span s) {
-  if (!sink->enabled)
+  if (!sink->enabled || !sink_has_room(sink, s.len))
     return;
   if (TypedArrayReserve(sink->buf, s.len)) {
     TypedArrayAppend(sink->buf, s.p, s.len);
@@ -1017,9 +1054,11 @@ static void sink_add_escaped(parse_sink *const sink, const char *const s,
                              const sink_escaper escape, const size_t factor) {
   size_t want;
 
-  if (!sink->enabled)
+  if (!sink->enabled || sink->capped)
     return;
   want = strlen(s) * factor + 1024;
+  if (!sink_has_room(sink, want))
+    return;
   if (TypedArrayReserve(sink->buf, want)) {
     TypedArraySize(sink->buf) +=
         escape(s, &TypedArrayTail(sink->buf), TypedArrayRoom(sink->buf));
@@ -1106,6 +1145,7 @@ char *hts_parse_sink_selftest(const hts_boolean enabled, const int inscript,
                               const char *const s) {
   parse_sink sink = {.buf = EMPTY_TYPED_ARRAY,
                      .oom = HTS_FALSE,
+                     .limit = hts_parse_sink_limit(0),
                      .enabled = enabled,
                      .inscript = &inscript,
                      .inscript_tag = &inscript_tag,
@@ -1127,6 +1167,36 @@ char *hts_parse_sink_selftest(const hts_boolean enabled, const int inscript,
   copy[TypedArraySize(sink.buf)] = '\0';
   TypedArrayFree(sink.buf);
   return copy;
+}
+
+size_t hts_parse_sink_limit_selftest(const size_t limit,
+                                     const hts_boolean escaped,
+                                     const char *const s, const int count,
+                                     const char *const tail,
+                                     hts_boolean *const capped) {
+  const int inscript = 0;
+  parse_sink sink = {.buf = EMPTY_TYPED_ARRAY,
+                     .limit = limit,
+                     .enabled = HTS_TRUE,
+                     .inscript = &inscript,
+                     .inscript_tag = &inscript,
+                     .inscriptgen = &inscript};
+  size_t size;
+  int i;
+
+  for (i = 0; i < count; i++) {
+    if (escaped)
+      sink_add_htmlescaped_full(&sink, s);
+    else
+      sink_add(&sink, s);
+  }
+  if (tail != NULL)
+    sink_add(&sink, tail);
+  assertf(!sink.oom);
+  *capped = sink.capped;
+  size = TypedArraySize(sink.buf);
+  TypedArrayFree(sink.buf);
+  return size;
 }
 
 /* Default port for lien's scheme (case-insensitive), 80 if absent/unknown. A
@@ -1713,8 +1783,8 @@ typedef struct parse_state {
 
   struct {                        /* script, style and comment state */
     int incomment;                /* inside <!-- */
-    const char *comment_close;    /* cached "-->" at or after html */
-    hts_boolean comment_unclosed; /* no "-->" left in the page */
+    const char *comment_close;    /* cached end of comment at or after html */
+    hts_boolean comment_unclosed; /* no end of comment left in the page */
     int inscript;                 /* inside a script or style body */
     int incss;                    /* CSS lets url(x) go unquoted */
     int inscript_locked; /* a .js or .css file: </script> does not exit */
@@ -2098,6 +2168,13 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
       }
 }
 
+/* Is the '>' at gt the end of the comment opened at start? A browser ends one
+   at "-->", and at "--!>" if those two dashes are not the ones of "<!--". */
+static hts_boolean comment_ends_at(const char *gt, const char *start) {
+  return (gt[-1] == '-' && gt[-2] == '-') ||
+         (gt - start >= 7 && gt[-1] == '!' && gt[-2] == '-' && gt[-3] == '-');
+}
+
 /* End the tag, event handler or comment this '>' closes, entering a script
    or style body. */
 static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
@@ -2137,8 +2214,8 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
       }
     }
   } else {
-    // a proper "-->" ending
-    if ((*(ps->html - 1) == '-') && (*(ps->html - 2) == '-')) {
+    // the comment ends here, at "-->" or at "--!>"
+    if (comment_ends_at(ps->html, ps->tag.intag_start)) {
       ps->tag.intag = 0;
       ps->script.incomment = 0;
       ps->tag.intag_start_valid = 0;
@@ -2147,11 +2224,16 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
 #if GT_ENDS_COMMENT
     /* wrong comment ending */
     else {
-      // browsers accept <!-- foo > when no "-->" follows in the page
+      // browsers accept <!-- foo > when no comment end follows in the page
       if (!ps->script.comment_unclosed &&
           (ps->script.comment_close == NULL ||
            ps->script.comment_close < ps->html)) {
-        ps->script.comment_close = strstr(ps->html, "-->");
+        const char *gt = ps->html;
+
+        do {
+          gt = strchr(gt + 1, '>');
+        } while (gt != NULL && !comment_ends_at(gt, ps->tag.intag_start));
+        ps->script.comment_close = gt;
         if (ps->script.comment_close == NULL)
           ps->script.comment_unclosed = HTS_TRUE;
       }
@@ -3013,14 +3095,13 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
         }
       }
 
-      // put original query string if any (ex:
-      // "www.example.com/foo4242.html?q=45)
+      sink_add_url_htmlescaped(&ps->sink, tempo);
+
+      // The query goes on its own, because the server sets its length.
       pos = strchr(afs->af.fil, '?');
       if (pos != NULL) {
-        strcatbuff(tempo, pos);
+        sink_add_url_htmlescaped(&ps->sink, pos);
       }
-      // write it
-      sink_add_url_htmlescaped(&ps->sink, tempo);
     }
     // last written + 1, before the ++ that follows
     ps->lastsaved = eadr - 1;
@@ -4006,6 +4087,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       parse_state *const ps = &ps_store;
 
       ps->sink.enabled = (opt->getmode & HTS_GETMODE_HTML) && ptr > 0;
+      ps->sink.limit = hts_parse_sink_limit(r->size);
       ps->sink.inscript = &ps->script.inscript;
       ps->sink.inscript_tag = &ps->script.inscript_tag;
       ps->sink.inscriptgen = &ps->script.inscriptgen;
@@ -4352,6 +4434,14 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       opt->state._hts_cancel = 0;       // pas de cancel
 
       if (ps->sink.enabled) {
+        if (ps->sink.capped) {
+          hts_log_print(opt, LOG_WARNING,
+                        "Rewritten copy of %s%s passed " LLintP
+                        " bytes, saved truncated",
+                        adr_nologin(opt, heap_adr(opt, ptr)),
+                        heap_fil(opt, ptr), (LLint) ps->sink.limit);
+          ps->sink.capped = HTS_FALSE; // check the callback reply afresh
+        }
         if (!ps->sink.oom) {
           char *cAddr = TypedArrayElts(ps->sink.buf);
           int cSize = (int) TypedArraySize(ps->sink.buf);
@@ -4376,14 +4466,24 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                             heap_fil(opt, ptr));
               sink_set_size(&ps->sink, 0);
               *stre->error_ = 1;
-            } else if (hts_postprocess_reply_inplace(
-                           cAddr, TypedArrayElts(ps->sink.buf),
-                           TypedArrayCapa(ps->sink.buf))) {
-              memmove(TypedArrayElts(ps->sink.buf), cAddr, (size_t) cSize);
-              sink_set_size(&ps->sink, (size_t) cSize);
             } else {
-              sink_set_size(&ps->sink, 0);
-              sink_add_n(&ps->sink, hts_span_at(cAddr, (size_t) cSize));
+              if ((size_t) cSize > ps->sink.limit) {
+                hts_log_print(opt, LOG_WARNING,
+                              "engine: postprocess-html: callback returned %d "
+                              "bytes for %s%s, saved truncated",
+                              cSize, adr_nologin(opt, heap_adr(opt, ptr)),
+                              heap_fil(opt, ptr));
+                cSize = (int) ps->sink.limit;
+              }
+              if (hts_postprocess_reply_inplace(cAddr,
+                                                TypedArrayElts(ps->sink.buf),
+                                                TypedArrayCapa(ps->sink.buf))) {
+                memmove(TypedArrayElts(ps->sink.buf), cAddr, (size_t) cSize);
+                sink_set_size(&ps->sink, (size_t) cSize);
+              } else {
+                sink_set_size(&ps->sink, 0);
+                sink_add_n(&ps->sink, hts_span_at(cAddr, (size_t) cSize));
+              }
             }
           }
         }

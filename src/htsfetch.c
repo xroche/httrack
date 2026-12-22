@@ -400,11 +400,6 @@ static const char *site_key(const fetch_origin *o, size_t *len) {
     if (o->host[i] == '.' && (i == 0 || i + 1 == n || o->host[i + 1] == '.'))
       return o->host;
   }
-  /* A browser reads "0x7f.0.0.1" as IPv4, and no TLD starts with a digit. */
-  for (i = n; i > 0 && o->host[i - 1] != '.'; i--)
-    ;
-  if (i < n && hts_isdigit((unsigned char) o->host[i]))
-    return o->host;
   {
     const char *const key = psl_site_key(o, n, len);
 

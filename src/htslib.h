@@ -565,7 +565,8 @@ HTS_CHECK_RESULT hts_boolean hts_sni_hostname(const char *url_adr, hts_buf out);
 HTS_CHECK_RESULT hts_boolean hts_ssl_check_cert(SSL *ssl, const char *url_adr);
 #endif
 
-/* TRUE if HOST is an IPv4 or IPv6 address literal. */
+/* TRUE if HOST is an IPv6 literal, or ends in a number as an IPv4 address
+   does, hexadecimal and short forms included. */
 hts_boolean hts_host_is_address(hts_span host);
 
 /* TRUE if this -P proxy name (which keeps its scheme) is a SOCKS5 proxy. */
@@ -884,6 +885,9 @@ void secret_vfprintf(httrackp *opt, FILE *fp,
 /* Skip the blanks and scheme of a URL a user typed, then its login. */
 const char *login_start(const char *adr);
 const char *login_end(const char *adr);
+/* Returns url, a start URL a user typed, past its leading blanks, where the
+   crawl starts to read it. A space on the command line arrives as "%20". */
+const char *hts_typed_url_start(const char *url);
 /* Returns url, a URL a user typed, past its login, which runs to the last '@'
    before the first '/', or login_start(url) when it has none. */
 const char *typed_login_end(const char *url);
