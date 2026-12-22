@@ -1224,11 +1224,12 @@ static void cat_cmdline_arglist(String *output, const char *value,
    the selected value. Both are attribute-escaped. */
 static void cat_liststr_close(String *output, const String *item,
                               const String *selected) {
-  StringCat(*output,
-            StringNotEmpty(*selected) &&
-                    strcmp(StringBuff(*item), StringBuff(*selected)) == 0
-                ? "\" selected>"
-                : "\">");
+  const hts_boolean is_selected =
+      StringNotEmpty(*selected) &&
+      hts_span_eq(hts_span_at(StringBuff(*item), StringLength(*item)),
+                  hts_span_at(StringBuff(*selected), StringLength(*selected)));
+
+  StringCat(*output, is_selected ? "\" selected>" : "\">");
 }
 
 /* Append one <select> entry, unless its id is the hidden one. Ids reach
