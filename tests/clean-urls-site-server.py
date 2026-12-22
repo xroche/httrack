@@ -4,7 +4,8 @@
 Prints "PORT <n>" once listening, then "REQ <method> <path> <status>" per
 request on stderr. Every reply carries an ETag and answers a matching
 If-None-Match with 304. While the file named by argv[1] exists, /a serves a
-PDF rather than its HTML page.
+PDF rather than its HTML page, /b a page rather than a PDF, and /c redirects.
+With a second argument "types", the home page also links /b and /c.
 """
 
 import hashlib
@@ -51,6 +52,8 @@ HOME_LINKS = [
     "/Upper.HTM",
     "/x.shtml",
 ]
+if len(sys.argv) > 2 and sys.argv[2] == "types":
+    HOME_LINKS += ["/b", "/c"]
 
 PAGES = {
     "/": ("home", HOME_LINKS, ""),
@@ -93,6 +96,9 @@ PAGES = {
     "/~hts-tmp/": ("tmp name", [], ""),
     "/Upper.HTM": ("upper htm", [], ""),
     "/x.shtml": ("x shtml", [], ""),
+    "/b": ("b page", [], ""),
+    "/c": ("c page", [], ""),
+    "/c2": ("c2 page", [], ""),
     # -%t: a file at /t, and a page under /t/
     "/clash/": ("clash", ["/t", "/t/page"], ""),
     "/t/page": ("t page", [], ""),
@@ -118,6 +124,11 @@ def route(path):
     """(status, type, body) for a request path, or a Location for a 3xx."""
     if path == "/a" and SWITCH and os.path.exists(SWITCH):
         return 200, "application/pdf", PDF
+    switched = bool(SWITCH) and os.path.exists(SWITCH)
+    if path == "/b" and not switched:
+        return 200, "application/pdf", PDF
+    if path == "/c" and switched:
+        return 301, "/c2", None
     if path in REDIRECTS:
         return 301, REDIRECTS[path], None
     if path in PAGES:

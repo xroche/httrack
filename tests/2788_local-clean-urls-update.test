@@ -21,7 +21,7 @@ cleanup() {
 }
 cleanup_push cleanup
 
-"$python" "$site" "$(nativepath "$tmpdir/switch")" >"$tmpdir/srv.out" \
+"$python" "$site" "$(nativepath "$tmpdir/switch")" types >"$tmpdir/srv.out" \
     2>"$tmpdir/srv.err" &
 serverpid=$!
 port=$(discover_server_port "$tmpdir/srv.out" "$serverpid") || exit 1
@@ -71,24 +71,33 @@ diff "$tmpdir/tree1" "$tmpdir/tree2" >"$tmpdir/tree.diff" ||
     fail_dump "update1: the tree changed" "$tmpdir/tree.diff"
 
 # /a turns into a PDF: it takes a file's name, and /a/, which held the
-# collision name, takes the folder's index
+# collision name, takes the folder's index. /b turns into a page and /c into
+# a redirect to the page /c2.
+test -f "$mirror/b.pdf" || fail "first: b.pdf missing"
 touch "$tmpdir/switch"
 mark
 run update2 --update -O "$tmpdir/m" -%v0 -q
 assert_eq 'REQ GET /a 200
+REQ GET /b 200
+REQ GET /c 301
+REQ GET /c2 200
 REQ GET /missing 404
 REQ GET /moved 301
 REQ GET /moved2/ 301' "$(answers)" "update2 requests"
 assert_match '^%PDF' "$(head -c 4 "$mirror/a.pdf")" "update2 a.pdf"
 assert_match '<h1>a slash</h1>' "$(cat "$mirror/a/index.html")" "update2 a/"
 test ! -e "$mirror/a/index-2.html" || fail "update2: a/index-2.html kept"
-assert_eq 'href="about/" href="node/12/" href="wiki/Main_Page/" href="blog/" href="docs/" href="old/page.html" href="about.html" href="forum4658.html?page=2" href="feed" href="about/" href="missing.html" href="a.pdf" href="a/" href="pdf/a.pdf" href="pdf/a/" href="~jdoe/" href="_hts-tmp/" href="Upper.HTM" href="x.shtml" ' \
+assert_match '<h1>b page</h1>' "$(cat "$mirror/b/index.html")" "update2 b/"
+test ! -e "$mirror/b.pdf" || fail "update2: b.pdf kept"
+assert_match '<h1>c2 page</h1>' "$(cat "$mirror/c2/index.html")" "update2 c2/"
+assert_eq 'href="about/" href="node/12/" href="wiki/Main_Page/" href="blog/" href="docs/" href="old/page.html" href="about.html" href="forum4658.html?page=2" href="feed" href="about/" href="missing.html" href="a.pdf" href="a/" href="pdf/a.pdf" href="pdf/a/" href="~jdoe/" href="_hts-tmp/" href="Upper.HTM" href="x.shtml" href="b/" href="c2/" ' \
     "$(links index.html)" "update2 home"
 
 # The same command without the option: a warning, today's names, a purge
 mark
 run off "$url" -O "$tmpdir/m" "${common[@]}"
-assert_eq 'REQ GET /missing 404
+assert_eq 'REQ GET /c 301
+REQ GET /missing 404
 REQ GET /moved 301
 REQ GET /moved2/ 301' "$(answers)" "off requests"
 assert_eq 1 "$(count_matching_lines 'Warning: 	--clean-urls was on in the last run, so every page is renamed and the purge deletes the old names' "$tmpdir/m/hts-log.txt")" "off warning"
