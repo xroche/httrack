@@ -1424,6 +1424,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
             if (strnotempty(back->r.lastmodified))
               hts_stamp_filetime(opt, back->url_sav, back->r.lastmodified);
           } else {
+            hts_owned_withdraw(opt, back->url_sav);
             ftp_fail(&back->r, "Unable to write file");
           }
           deletesoc_invalidate(&soc_dat);
