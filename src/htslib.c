@@ -1013,9 +1013,16 @@ int http_sendhead(httrackp *opt, t_cookie *cookie, int mode, const char *xsend,
      at their own source buffers, so the worst case emitted does not grow. */
   char BIGSTK esc[HTS_URLMAXSIZE * 2];
 
-  /* Only a user-supplied URL has no referer, so a crawled page cannot name
-     >postfile: below and have the engine send it a local file. */
-  const char *const post_fil = strnotempty(referer_adr) ? "" : fil;
+  /* Only a start URL is fetched as if typed in, so a crawled page, a sitemap
+     or a module cannot name >postfile: below and send a local file. A HEAD
+     posts nothing, so a start URL's type probe, which has no metadata, still
+     keeps its form out of the request line. */
+  const char *const post_fil =
+      !strnotempty(referer_adr) &&
+              (mode != 0 ||
+               (fetch != NULL && fetch->site == HTS_FETCH_SITE_NONE))
+          ? fil
+          : "";
 
   // Initialize buffer
   buffer_head_request[0] = '\0';
@@ -3029,8 +3036,12 @@ int ident_url_absolute(const char *url, lien_adrfil *adrfil) {
   }
 
   // 2. optional "//" authority
-  if (strncmp(rest, "//", 2) == 0)
+  if (strncmp(rest, "//", 2) == 0) {
     rest += 2;
+    // a third slash empties the host, which the mirror wrote as "//host"
+    if (*rest == '/' && !hts_starts_with_ci(adrfil->adr, "file:"))
+      return -1;
+  }
 
   // rest now points to the path (not net path)
 
@@ -3898,12 +3909,19 @@ static const char *adr_login_end(const char *adr) {
   return hts_span_present(v.userinfo) ? v.host.p : adr_login_start(adr);
 }
 
-hts_boolean hts_escape_typed_login(const char *url, hts_buf dst) {
+const char *typed_login_end(const char *url) {
   const char *const start = login_start(url);
   const char *const at = strrchr_limit(start, '@', strchr(start, '/'));
 
+  return at != NULL ? at : start;
+}
+
+hts_boolean hts_escape_typed_login(const char *url, hts_buf dst) {
+  const char *const start = login_start(url);
+  const char *const end = typed_login_end(url);
+
   return hts_escape_span(hts_span_of(url),
-                         hts_span_between(start, at != NULL ? at - 1 : start),
+                         hts_span_between(start, end > start ? end - 1 : start),
                          "?#\\", dst);
 }
 
