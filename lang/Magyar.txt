@@ -1163,7 +1163,7 @@ Paused (select [File]/[Pause transfer] to continue)
 Site mirroring in progress [%s, %s]
 A tükrözés folyamatban [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
-Error deleting a hts-cache/new.* file, please do it manually
+Hiba a hts-cache/new.* fájl törléskor, végezze el kézzel
 Stop
 Stop
 No

@@ -1163,7 +1163,7 @@ Paused (select [File]/[Pause transfer] to continue)
 Site mirroring in progress [%s, %s]
 A copiar (%s, %s)
 Error deleting a hts-cache/new.* file, please do it manually
-Error deleting a hts-cache/new.* file, please do it manually
+Erro ao apagar hts-cache/new.*, apague manualmente
 Stop
 Stop
 No

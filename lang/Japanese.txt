@@ -1163,7 +1163,7 @@ Paused (select [File]/[Pause transfer] to continue)
 Site mirroring in progress [%s, %s]
 サイトのコピー（ミラー）進行中 [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
-Error deleting a hts-cache/new.* file, please do it manually
+hts-cache/new.* の中のファイル削除に失敗しました。マニュアルでの削除をお願いします。
 Stop
 Stop
 No

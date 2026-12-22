@@ -1163,7 +1163,7 @@ Paused (select [File]/[Pause transfer] to continue)
 Site mirroring in progress [%s, %s]
 Прогрес на създаването на огледалния сайт [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
-Error deleting a hts-cache/new.* file, please do it manually
+Грешка при изтриване на hts-cache/new.* файл, моля направете го ръчно
 Stop
 Stop
 No
