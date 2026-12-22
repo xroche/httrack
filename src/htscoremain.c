@@ -2300,8 +2300,6 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
           ht_print(opt, "There is an index.html in the directory ");
           ht_print(opt, StringBuff(opt->path_log));
           ht_print(opt, " but no cache" LF);
-          ht_print(opt,
-                   "There is an index.html in the directory, but no cache" LF);
           ht_print(opt, "A site may have been mirrored here, and erased.." LF);
           ht_print(opt, "Be sure parameters are ok" LF);
           HT_REQUEST_END;
