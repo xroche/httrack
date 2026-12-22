@@ -82,7 +82,7 @@ done
 entries=$("${SRV_PYTHON:?}" -c '
 import sys, zipfile
 print(len(zipfile.ZipFile(sys.argv[1]).infolist()))
-' "$(nativepath "${out}/hts-cache/new.zip")")
+' "$(nativepath "${out}/hts-cache/new.zip")" | tr -d '\r')
 test "$entries" = 2 || fail "the 304 update cached ${entries} entries, not 2"
 grep -qE '"GET /mini304/page\.html HTTP/1\.[01]" 304' "${tmpdir}/server.log" ||
     fail "the server never answered 304 for page.html"
