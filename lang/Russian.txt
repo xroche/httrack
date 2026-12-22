@@ -205,7 +205,7 @@ Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) i
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * ОШИБКА! * *\r\nТекущее зеркало — пусто. Если это было обновление, предыдущая версия зеркала восстановлена.\r\nПричина: первая страница(ы) или не найдена, или были проблемы с соединением.\r\n=> Убедитесь, что вебсайт все еще существует, и/или проверьте установки прокси-сервера! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+Создание зеркала остановлено до завершения.\nУже закачанные файлы сохранены.\nПри необходимости посмотрите лог файл(ы).\n\nСпасибо за использование WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
 \nПодсказка: Для просмотра сообщений об ошибках и предупреждений нажмите [Просмотр лог файла]
 Do you really want to quit WinHTTrack Website Copier?
@@ -921,7 +921,7 @@ Open Source оффлайн браузер
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
 Качалка вебсайтов/Оффлайн браузер. Качает вебсайты на ваш компьютер. Бесплатно.
 httrack, winhttrack, webhttrack, offline browser
-httrack, winhttrack, webhttrack, offline browser
+httrack, winhttrack, webhttrack, оффлайн браузер
 URL list (.txt)
 Лист URL'ов (.txt)
 Previous
@@ -1139,11 +1139,11 @@ Mirroring operation failed.\nSee log file(s) for the reason.
 Select font size
 Выбрать размер шрифта
 Minimum transfer rate
-Minimum transfer rate
+Минимальная скорость закачки
 Operation system Identity
 Идентификатор операционной системы
 Operation
-Operation
+Операция
 Activate Debugging Mode (httraqt.log)
 Включить режим отладки (httraqt.log)
 Max size of any HTML file
@@ -1159,7 +1159,7 @@ Ready
 waiting
 ожидание
 Paused (select [File]/[Pause transfer] to continue)
-Paused (select [File]/[Pause transfer] to continue)
+Приостановлено (для продолжения выберите [Файл]/[Приостановить закачку])
 Site mirroring in progress [%s, %s]
 Создается зеркало [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
@@ -1171,7 +1171,7 @@ No
 Progress
 Готовность
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
-Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+Пример:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
 URL list (*.txt)
 Список ссылок (*.txt)
 Wrong URL(s)!
@@ -1185,7 +1185,7 @@ Report to developer about bugs or mistakes in the program
 Donate
 Помочь материально
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
-\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(Сообщите нам, пожалуйста, о замеченных проблемах и ошибках)\n\nРазработка:\nИнтерфейс (Windows): Xavier Roche\nИнтерфейс (на основе Qt4/Qt5): Eduard Kalinowski\nКачалка (spider): Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche и другие участники\nОГРОМНОЕ СПАСИБО за советы по переводу:\nRobert Lagadec (rlagadec@yahoo.fr)
 Get from the clipboard
 Вставить из буфера обмена
 Documents
@@ -1219,7 +1219,7 @@ remove
 are you sure?
 Вы уверены?
 Any subdirectory not empty!
-Any subdirectory not empty!
+Один из подкаталогов не пуст!
 Save File
 Сохранить файл
 &Language
@@ -1245,54 +1245,54 @@ Build top Index
 Open
 Открыть
 Make or correct translation
-Make or correct translation
+Создать или исправить перевод
 Browser name
-Browser name
+Название браузера
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+Упаковать WARC-архив, его CDXJ-индекс и страницы зеркала в один файл WACZ; включает запись WARC-архива и CDXJ-индекса.
 Check HTTPS certificates
-Check HTTPS certificates
+Проверять сертификаты HTTPS
 Refuse a server whose certificate the system does not trust or that names another host.
-Refuse a server whose certificate the system does not trust or that names another host.
+Отклонять сервер, если система не доверяет его сертификату или сертификат выдан для другого хоста.
 Do not ask servers for compressed pages
-Do not ask servers for compressed pages
+Не запрашивать у серверов сжатые страницы
 Internet protocol:
-Internet protocol:
+Интернет-протокол:
 IPv4 and IPv6\nIPv4 only\nIPv6 only
-IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 и IPv6\nТолько IPv4\nТолько IPv6
 Multipath TCP:
 Multipath TCP:
 System default\nUse it where the system offers it\nDo not use it
-System default\nUse it where the system offers it\nDo not use it
+Системное значение по умолчанию\nИспользовать, если система поддерживает\nНе использовать
 Local address to send requests from:
-Local address to send requests from:
+Локальный адрес для отправки запросов:
 Send the other headers of the chosen browser
-Send the other headers of the chosen browser
+Отправлять остальные заголовки выбранного браузера
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+Также отправлять значения Accept, порядок заголовков и заголовки Sec-Fetch браузера, а по HTTPS — его клиентские подсказки (client hints).
 E-mail address for the From header:
-E-mail address for the From header:
+Адрес e-mail для заголовка From:
 Convert links to UTF-8
-Convert links to UTF-8
+Преобразовывать ссылки в UTF-8
 The cookies file could not be copied into the project, so the cookies you chose were not used.
-The cookies file could not be copied into the project, so the cookies you chose were not used.
+Не удалось скопировать файл cookies в проект, поэтому выбранные cookies не использовались.
 Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
-Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+Открыть окно браузера по адресу под курсором. Войдите там на сайт и закройте окно: HTTrack использует ваш вход для этого проекта.
 Put the address of the login page in the box, with the cursor on its line.
-Put the address of the login page in the box, with the cursor on its line.
+Введите в поле адрес страницы входа и поставьте курсор на его строку.
 Certificate error, the page was not loaded:
-Certificate error, the page was not loaded:
+Ошибка сертификата, страница не загружена:
 The browser stopped working. Click Done to keep what it had.
-The browser stopped working. Click Done to keep what it had.
+Браузер перестал работать. Нажмите «Готово», чтобы сохранить то, что он успел получить.
 The login was not kept:
-The login was not kept:
+Данные входа не сохранены:
 The login could not be saved in the project, so the mirror runs without it:
-The login could not be saved in the project, so the mirror runs without it:
+Не удалось сохранить данные входа в проекте, поэтому зеркало создаётся без них:
 Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
-Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+Выберите протокол прокси. Используйте туннель CONNECT для прокси, принимающих только CONNECT, например HTTPTunnelPort в Tor. Прокси SOCKS5 обычно слушают порт 1080.
 No errors or warnings.
-No errors or warnings.
+Ошибок и предупреждений нет.
 Finish
-Finish
+Завершить
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
-The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+Обход приостановлен, так как сайт требует войти заново. Войти сейчас в окне браузера? Если ответить «нет», обход продолжится без входа.
