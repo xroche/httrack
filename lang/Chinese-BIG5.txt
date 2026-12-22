@@ -205,7 +205,7 @@ Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) i
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * 鏡像出錯!* *\r\nHTTrack檢測到當前鏡像未儲存任何數據. 若使用的更新模式, 則前一次鏡像已被恢復.\r\n原因: 首頁未能找到, 或發生連線錯誤.\r\n=> 請確定欲鏡像的網站存在, 并/或檢查proxy設定! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+鏡像在完成前已停止.\n已下載的檔案會被保留.\n如有需要請看日誌檔案.\n\n謝謝使用WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
 \n\n提示: 點擊 [查看日誌檔案] 以查看警告或錯誤消息
 Do you really want to quit WinHTTrack Website Copier?
@@ -461,7 +461,7 @@ Use old HTTP/1.0 requests (limits engine power!)
 Attempt to limit retransfers through several tricks (file size test..)
 試以若干方法限制再傳送 (如通過檔案大小測試)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
-
+嘗試略過相似的 URL 以限制鏈結數 (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
 寫入外部鏈結時不包括登入/密碼
 Write internal links without query string
@@ -573,7 +573,7 @@ Tolerant requests (for servers)
 Update hack (limit re-transfers)
 更新時採取其他方法防止重複下載
 URL hacks (join similar URLs)
-
+URL 技巧 (合併相似的 URL)
 Force old HTTP/1.0 requests (no 1.1)
 強制使用舊的HTTP/1.0要求 (不採用1.1)
 Max connections / seconds
@@ -791,7 +791,7 @@ Select existing project to update
 Click here to select path
 點擊此處以選擇路徑
 Select or create a new category name, to sort your mirrors in categories
-
+選擇或建立新的類別名稱, 以便將鏡像分類
 HTTrack Project Wizard...
 HTTrack 專案精靈...
 New project name:
@@ -803,7 +803,7 @@ Project name:
 Base path:
 總存檔路徑:
 Project category:
-
+專案類別:
 C:\\My Web Sites
 C:\\My Websites
 Type a new project name, \r\nor select existing project to update/resume
@@ -929,7 +929,7 @@ Previous
 Next
 下一步
 URLs
-URLs
+網址
 Warning
 警告
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
@@ -1137,162 +1137,162 @@ The update downloaded nothing new, so the previous mirror was restored.\nSee log
 Mirroring operation failed.\nSee log file(s) for the reason.
 鏡像失敗.\n請看日誌檔案以了解原因.
 Select font size
-Select font size
+選擇字型大小
 Minimum transfer rate
 最小傳輸率
 Operation system Identity
-Operation system Identity
+作業系統身份
 Operation
-Operation
+操作
 Activate Debugging Mode (httraqt.log)
 啟動調試模式 (新增httraqt.log)
 Max size of any HTML file
-Max size of any HTML file
+單個HTML檔案的最大size
 Size
-Size
+大小
 Create Log files
-Create Log files
+建立日誌檔案
 Ok
 確定
 Ready
-Ready
+就緒
 waiting
-waiting
+等待中
 Paused (select [File]/[Pause transfer] to continue)
-Paused (select [File]/[Pause transfer] to continue)
+已暫停 (選擇[檔案]/[暫停傳輸]以繼續)
 Site mirroring in progress [%s, %s]
-Site mirroring in progress [%s, %s]
+站點鏡像進行中 [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
 刪除hts-cache/new.* 檔案時出錯, 請手工刪除
 Stop
-Stop
+停止
 No
 否
 Progress
-Progress
+進度
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
-Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+例如:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
 URL list (*.txt)
 URL 表 (*.txt)
 Wrong URL(s)!
-Wrong URL(s)!
+URL 錯誤!
 How You can thank a developer:
-How You can thank a developer:
+如何感謝開發者:
 Share the link to this program or to this project
-Share the link to this program or to this project
+分享此程式或此專案的鏈結
 Report to developer about bugs or mistakes in the program
-Report to developer about bugs or mistakes in the program
+向開發者回報程式中的錯誤或問題
 Donate
-Donate
+捐款
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
-\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(有任何程序錯誤或問題請聯絡我們)\n\n開發:\n界面設計 (Windows): Xavier Roche\n界面設計 (基於 Qt4/Qt5): Eduard Kalinowski\n分析引擎: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche 及其他貢獻者\n非常感謝以下人士提供翻譯建議:\nRobert Lagadec (rlagadec@yahoo.fr)
 Get from the clipboard
-Get from the clipboard
+從剪貼簿取得
 Documents
-Documents
+文件
 Archives
-Archives
+壓縮檔
 Multimedia
-Multimedia
+多媒體
 Open new GUI
-Open new GUI
+打開新的界面
 Browse exists projects
-Browse exists projects
+瀏覽已有的專案
 Step by step...
-Step by step...
+逐步說明...
 To the project page...
-To the project page...
+前往專案頁面...
 About HTTraQt Website Copier...
-About HTTraQt Website Copier...
+關於HTTraQt Website Copier...
 About Qt
-About Qt
+關於Qt
 Question
-Question
+詢問
 Open File
-Open File
+打開檔案
 No URL!
-No URL!
+沒有 URL!
 The URL list is not complete!
-The URL list is not complete!
+URL 列表不完整!
 remove
-remove
+移除
 are you sure?
-are you sure?
+確定嗎?
 Any subdirectory not empty!
-Any subdirectory not empty!
+有子目錄不是空的!
 Save File
-Save File
+保存檔案
 &Language
-&Language
+語言(&L)
 Stop?
-Stop?
+停止?
 No directory
-No directory
+沒有目錄
 Creating error
-Creating error
+建立時出錯
 Can not create directory!
-Can not create directory!
+無法建立目錄!
 No project
-No project
+沒有專案
 Waiting for specific hour to start
-Waiting for specific hour to start
+等待指定時間開始
 Mirror waiting [%d seconds]
-Mirror waiting [%d seconds]
+鏡像等待中 [%d 秒]
 Error
-Error
+錯誤
 Build top Index
-Build top Index
+建立頂層索引
 Open
-Open
+打開
 Make or correct translation
-Make or correct translation
+提供或修正翻譯
 Browser name
-Browser name
+瀏覽器名稱
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+將 WARC 封存檔、其 CDXJ 索引與鏡像頁面封裝成單一 WACZ 檔案；同時會啟用 WARC 封存檔與 CDXJ 索引。
 Check HTTPS certificates
-Check HTTPS certificates
+檢查 HTTPS 憑證
 Refuse a server whose certificate the system does not trust or that names another host.
-Refuse a server whose certificate the system does not trust or that names another host.
+拒絕憑證不受系統信任，或憑證屬於其他主機的伺服器。
 Do not ask servers for compressed pages
-Do not ask servers for compressed pages
+不要求伺服器傳送壓縮的頁面
 Internet protocol:
-Internet protocol:
+網際網路協定:
 IPv4 and IPv6\nIPv4 only\nIPv6 only
-IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 與 IPv6\n僅 IPv4\n僅 IPv6
 Multipath TCP:
 Multipath TCP:
 System default\nUse it where the system offers it\nDo not use it
-System default\nUse it where the system offers it\nDo not use it
+系統預設\n系統支援時使用\n不使用
 Local address to send requests from:
-Local address to send requests from:
+傳送要求所用的本機位址:
 Send the other headers of the chosen browser
-Send the other headers of the chosen browser
+傳送所選瀏覽器的其他標頭
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+同時傳送該瀏覽器的 Accept 值、標頭順序與 Sec-Fetch 標頭，並透過 HTTPS 傳送其用戶端提示 (client hints)。
 E-mail address for the From header:
-E-mail address for the From header:
+From 標頭的電子郵件地址:
 Convert links to UTF-8
-Convert links to UTF-8
+將鏈結轉換為 UTF-8
 The cookies file could not be copied into the project, so the cookies you chose were not used.
-The cookies file could not be copied into the project, so the cookies you chose were not used.
+無法將 cookies 檔案複製到專案中，因此未使用你選擇的 cookies。
 Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
-Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+在游標所在的網址上開啟瀏覽器視窗。在其中登入後關閉視窗：HTTrack 會在此專案中使用你的登入資訊。
 Put the address of the login page in the box, with the cursor on its line.
-Put the address of the login page in the box, with the cursor on its line.
+請在框內輸入登入頁面的網址，並將游標放在該行上。
 Certificate error, the page was not loaded:
-Certificate error, the page was not loaded:
+憑證錯誤，頁面未載入：
 The browser stopped working. Click Done to keep what it had.
-The browser stopped working. Click Done to keep what it had.
+瀏覽器已停止運作。點擊「完成」以保留已取得的內容。
 The login was not kept:
-The login was not kept:
+登入資訊未被保留：
 The login could not be saved in the project, so the mirror runs without it:
-The login could not be saved in the project, so the mirror runs without it:
+無法將登入資訊儲存到專案中，因此鏡像將在未登入的情況下進行：
 Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
-Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+選擇 proxy 協定。對於僅接受 CONNECT 的 proxy（例如 Tor 的 HTTPTunnelPort），請使用 CONNECT 隧道。SOCKS5 proxy 通常使用連接埠 1080。
 No errors or warnings.
-No errors or warnings.
+沒有錯誤或警告。
 Finish
-Finish
+完成
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
-The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+網站要求重新登入，因此抓取已暫停。現在要在瀏覽器視窗中登入嗎？若選擇「否」，抓取將在沒有登入的情況下繼續。
