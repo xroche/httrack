@@ -1163,7 +1163,7 @@ Paused (select [File]/[Pause transfer] to continue)
 Site mirroring in progress [%s, %s]
 Web-sted kopieres nu  [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
-Error deleting a hts-cache/new.* file, please do it manually
+Der opstod en fejl i forbindelse med sletningen af hts-cache/new.*filen. Slet venligst filen manuelt.
 Stop
 Stop
 No

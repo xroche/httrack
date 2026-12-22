@@ -1163,7 +1163,7 @@ Paused (select [File]/[Pause transfer] to continue)
 Site mirroring in progress [%s, %s]
 Tworzenie lustra w toku (%s, %s)
 Error deleting a hts-cache/new.* file, please do it manually
-Error deleting a hts-cache/new.* file, please do it manually
+Błąd podczas kasowania hts-cache/new.* plik/ów, proszę zrobić to ręcznie
 Stop
 Stop
 No

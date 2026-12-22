@@ -1163,7 +1163,7 @@ Paused (select [File]/[Pause transfer] to continue)
 Site mirroring in progress [%s, %s]
 Αντιγραφή τοποθεσίας σε εξέλιξη [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
-Error deleting a hts-cache/new.* file, please do it manually
+Σφάλμα κατά το σβήσιμο ενός hts-cache/new.* αρχείου, παρακαλώ κάντε το μόνοι σας
 Stop
 Stop
 No

@@ -1163,7 +1163,7 @@ Paused (select [File]/[Pause transfer] to continue)
 Site mirroring in progress [%s, %s]
 Sivun peilaus käynnissä [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
-Error deleting a hts-cache/new.* file, please do it manually
+Virhe hts-cache/new.* -tiedostojen poistamisessa, tee se itse.
 Stop
 Stop
 No

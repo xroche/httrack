@@ -1163,7 +1163,7 @@ Paused (select [File]/[Pause transfer] to continue)
 Site mirroring in progress [%s, %s]
 Створюється дзеркало [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
-Error deleting a hts-cache/new.* file, please do it manually
+Помилка видалення файлу hts-cache/new.*, будь ласка, видаліть його вручну.
 Stop
 Stop
 No
