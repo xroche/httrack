@@ -1884,6 +1884,7 @@ typedef struct parse_state {
     int intag_start_valid;       /* intag_start points at a real tag */
     int intag_ctype; /* meta http-equiv: 1 content-type, 2 refresh */
     const char *quoted_value_end; /* Where does the quoted value close? */
+    char loose_quote; /* the quote of a value with no trusted end, or '\0' */
   } tag;
 
   struct {                        /* script, style and comment state */
@@ -2213,6 +2214,7 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
   ps->tag.intag = 1;
   ps->tag.intag_ctype = 0;
   ps->tag.quoted_value_end = NULL; // no value of an earlier tag holds this one
+  ps->tag.loose_quote = '\0';
   ps->tag.intag_start = ps->html;
   for (ps->tag.intag_name = ps->html + 1; is_realspace(*ps->tag.intag_name);
        ps->tag.intag_name++)
@@ -3590,6 +3592,11 @@ capture_link(parse_state *const ps, const parse_link *const lk,
   /* whitespace ends a value without quotes, and its srcset list with it */
   const hts_boolean unquoted =
       (!noquote || ps->script.inscriptgen) && quote == '\0';
+  /* An unquoted value found inside a quoted one, as url= in a meta content,
+     ends at that quote, which the page still needs. */
+  const char loose_quote = unquoted && ps->tag.intag && !ps->script.inscript
+                               ? ps->tag.loose_quote
+                               : '\0';
   const char *eadr = NULL; /* end of the URL */
   hts_boolean not_url = HTS_FALSE;
   hts_boolean gen_cut = HTS_FALSE; /* stopped at a write string's end */
@@ -3642,6 +3649,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
               ||
               (noquote && (*eadr == '\"' || *eadr == '\'')) // end at any quote
               || (unquoted && is_realspace(*eadr))          // unquoted href
+              || (loose_quote != '\0' && *eadr == loose_quote) // outer quote
               || lk->srcset_p // whitespace ends a srcset candidate URL
               )               // no closing quote to wait for, or it is here
             ok = 0;
@@ -4357,9 +4365,12 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
           // string in a script is no value
           if ((*ps->html == '"' || *ps->html == '\'') && ps->tag.intag &&
               !ps->script.inscript && !in_quoted_value(ps) &&
-              quote_opens_value(ps))
+              quote_opens_value(ps)) {
             ps->tag.quoted_value_end =
                 attr_value_end(ps->html + 1, *ps->html, HTS_FALSE, r);
+            ps->tag.loose_quote =
+                ps->tag.quoted_value_end == NULL ? *ps->html : '\0';
+          }
 
           // ------------------------------------------------------------
           // link and script detection
@@ -4530,6 +4541,11 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                 }
               }
             }
+
+            // given up at its start, the value is scanned from inside
+            if (ok == -1 && (quote == '"' || quote == '\'') && ps->tag.intag &&
+                !ps->script.inscript)
+              ps->tag.loose_quote = quote;
 
           srcset_next:
             switch (capture_link(

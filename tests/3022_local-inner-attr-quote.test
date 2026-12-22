@@ -1,0 +1,41 @@
+#!/bin/bash
+# A link found inside another attribute's quoted value, such as url= in a meta
+# content, leaves that value's closing quote in the page. The first meta pads
+# its http-equiv past the 4096-byte read cap, so it is no refresh to the parser,
+# and the last pads its URL= past where a refresh looks for it.
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+work=$(mktemp -d)
+cleanup_push rm -rf "$work"
+
+pad=$(printf '%4100s' '')
+{
+    printf '<html><head>\n'
+    printf '<meta http-equiv="%srefresh" content="0; url=a.html">\n' "$pad"
+    printf '<meta name="x" content="0; url=b.html">\n'
+    printf '<meta http-equiv="refresh" content="0;%s url=d.html">\n' "$pad"
+    printf '</head><body>\n'
+    printf "<img alt='x src=c.png' src=\"c.png\">\n"
+    printf '</body></html>\n'
+} >"$work/index.html"
+for f in a b d; do
+    printf '<html><body>%s</body></html>\n' "$f" >"$work/$f.html"
+done
+printf 'PNG' >"$work/c.png"
+
+bash "$top_srcdir/tests/local-crawl.sh" --root "$work" --errors 0 \
+    --found 'a.html' \
+    --found 'b.html' \
+    --found 'c.png' \
+    --not-found 'a.html_.html' \
+    --not-found 'b.html_.html' \
+    --found 'd.html' \
+    --not-found 'd.html_.html' \
+    --file-matches 'index.html' 'refresh" content="0; url=a\.html">' \
+    --file-matches 'index.html' '<meta name="x" content="0; url=b\.html">' \
+    --file-matches 'index.html' ' url=d\.html">' \
+    --file-matches 'index.html' "<img alt='x src=c\.png' src=\"c\.png\">" \
+    httrack 'BASEURL/index.html' -r2
