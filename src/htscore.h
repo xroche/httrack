@@ -552,6 +552,28 @@ void hts_savename_listed(const char *root, const char *s, hts_buf dest);
 void file_notify(httrackp * opt, const char *adr, const char *fil,
                  const char *save, int create, int modify, int wasupdated);
 
+/* The files a mirror vouches for. A save name may hold a file the crawl never
+   wrote, such as one of the user's under the name of a link that failed, so a
+   pass reading saved files back asks hts_owned_file() first. Any thread. */
+typedef enum hts_owned_claim {
+  HTS_OWNED_THIS_RUN = 1, /* this run wrote the file */
+  HTS_OWNED_EARLIER = 2   /* an earlier run did, and its records name it */
+} hts_owned_claim;
+
+/* Drop the record. */
+void hts_owned_end(httrackp *opt);
+
+/* Record a claim on the file save. No-op outside a mirror. */
+void hts_owned_note(httrackp *opt, const char *save, hts_owned_claim claim);
+
+/* Withdraw this run's claim on save: its write failed or was rolled back, so
+   the name holds what it held before. */
+void hts_owned_withdraw(httrackp *opt, const char *save);
+
+/* Does the running mirror vouch for the file save? Outside a mirror the
+   caller vouches for its own tree, so HTS_TRUE. */
+HTS_CHECK_RESULT hts_boolean hts_owned_file(httrackp *opt, const char *save);
+
 void usercommand(httrackp * opt, int exe, const char *cmd, const char *file,
                  const char *adr, const char *fil);
 

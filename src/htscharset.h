@@ -92,6 +92,9 @@ extern HTS_CHECK_RESULT hts_boolean hts_isStringIDNA(hts_span s);
  **/
 HTS_OWNED extern char *hts_getCharsetFromMeta(hts_span page);
 
+/* hts_getCharsetFromMeta, skipping <!-- --> comments as a browser does. */
+HTS_OWNED extern char *hts_getCharsetFromMetaPrescan(hts_span page);
+
 /**
  * Is the given string an ASCII string ?
  **/

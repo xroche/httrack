@@ -783,7 +783,7 @@ static char *charset_from_content(hts_span content) {
   return NULL;
 }
 
-char *hts_getCharsetFromMeta(hts_span page) {
+static char *charset_from_meta(hts_span page, hts_boolean skip_comments) {
   const char *const html = page.p;
   const size_t size = page.len;
   size_t i;
@@ -795,6 +795,15 @@ char *hts_getCharsetFromMeta(hts_span page) {
     size_t j;
     hts_span equiv = {NULL, 0}, content = {NULL, 0};
 
+    if (skip_comments && memcmp(&html[i], "<!--", 4) == 0) {
+      // the comment ends at the first "-->", which may reuse its "<!--"
+      for (j = i + 2; j + 2 < size && memcmp(&html[j], "-->", 3) != 0; j++)
+        ;
+      if (j + 2 >= size)
+        return NULL;
+      i = j + 2;
+      continue;
+    }
     if (html[i] != '<' || hts_strncasecmp(&html[i + 1], "meta", 4) != 0 ||
         !is_html_space(html[i + 5])) {
       continue;
@@ -862,6 +871,14 @@ char *hts_getCharsetFromMeta(hts_span page) {
     i = j;
   }
   return NULL;
+}
+
+char *hts_getCharsetFromMeta(hts_span page) {
+  return charset_from_meta(page, HTS_FALSE);
+}
+
+char *hts_getCharsetFromMetaPrescan(hts_span page) {
+  return charset_from_meta(page, HTS_TRUE);
 }
 
 /* UTF-8 helpers */

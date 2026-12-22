@@ -51,8 +51,8 @@ assert_match "\"paused\":true,.*\"fetched\":${files},\"breakpoints\":\\[\\]\\}" 
     "$CONTROL_REPLY" status
 
 # A new step replaces the one before it, and counts from its own start.
-printf '%s\n' '{"v":1,"id":"s2","cmd":"step","files":1}' \
-    '{"v":1,"id":"s3","cmd":"step","files":3}' >>"$ctl"
+control_send "$ctl" '{"v":1,"id":"s2","cmd":"step","files":1}' \
+    '{"v":1,"id":"s3","cmd":"step","files":3}'
 control_await_event '"event":"paused","cause":"step","id":"s3",'
 control_await_count '"event":"idle",' 2
 files3=$(json_num files "$CONTROL_EVENT")
@@ -88,10 +88,10 @@ fi
 test "$(gets)" -gt "$held" || fail "the time step fetched nothing"
 
 # After a stop, step and breakpoint answer ending, and the run ends.
-printf '%s\n' '{"v":1,"id":"x","cmd":"stop"}' \
+control_send "$ctl" '{"v":1,"id":"x","cmd":"stop"}' \
     '{"v":1,"id":"s","cmd":"step","files":1}' \
     '{"v":1,"id":"k","cmd":"breakpoint","name":"a","on":"fetched"}' \
-    '{"v":1,"id":"c","cmd":"clear_breakpoint","all":true}' >>"$ctl"
+    '{"v":1,"id":"c","cmd":"clear_breakpoint","all":true}'
 for id in s k c; do
     control_await "\"${id}\""
     assert_match '"ok":false,"error":\{"code":"ending",' "$CONTROL_REPLY" "$id"
@@ -115,8 +115,8 @@ rm -rf "$out"
 control_start "$out" "$ctl" --max-time="$CRAWL_MAX_TIME" -c1 --control-idle=5 \
     "${BASEURL}/latency/index.html"
 events=$CONTROL_EVENTS
-printf '%s\n' '{"v":1,"id":"s4","cmd":"step","files":2}' \
-    '{"v":1,"id":"r","cmd":"resume"}' >>"$ctl"
+control_send "$ctl" '{"v":1,"id":"s4","cmd":"step","files":2}' \
+    '{"v":1,"id":"r","cmd":"resume"}'
 rc=0
 wait_bounded "$crawlpid" "$(crawl_deadline)" || rc=$?
 crawlpid=

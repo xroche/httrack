@@ -424,17 +424,22 @@ void help_catchurl(const char *dest_path) {
       char BIGSTK dest[HTS_URLMAXSIZE * 2];
       int i = 0;
 
-      do {
+      FILE *fp;
+
+      /* owner-only, as it holds the browser's cookies and form fields; a
+         dangling link counts as taken */
+      for (;;) {
         snprintf(dest, sizeof(dest), "%s%s%d", dest_path, "hts-post", i);
         i++;
-      } while (fexist_utf8(dest));
-      {
-        FILE *fp = FOPEN(dest, "wb");
-
-        if (fp) {
-          (void) hts_fwrite_exact(data, strlen(data), fp);
-          fclose(fp);
-        }
+        if (fexist_utf8(dest))
+          continue;
+        fp = hts_fopen_private_new(dest, "wb");
+        if (fp != NULL || errno != EEXIST)
+          break;
+      }
+      if (fp != NULL) {
+        (void) hts_fwrite_exact(data, strlen(data), fp);
+        fclose(fp);
       }
       // former URL!
       {
@@ -694,7 +699,8 @@ void help(const char *app, int more) {
   infomsg("  f2 *one single log file");
   infomsg("  I *make an index (I0 don't make)");
   infomsg(" %i  make a top index for a project folder (* %i0 don't make)");
-  infomsg(" %I  make an searchable index for this mirror (* %I0 don't make)");
+  infomsg(" %I  make a searchable index: %I1 index.txt, %I2 sindex.html (* %I0 "
+          "don't make)");
   infomsg("");
   infomsg("Expert options:");
   infomsg("  pN priority mode: (* p3)");
