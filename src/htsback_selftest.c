@@ -3696,6 +3696,13 @@ static int st_hostban(httrackp *opt, int argc, char **argv) {
   st_hostban_slot(sback, SLOT_HTTP, STATUS_TRANSFER, ST_HOSTBAN_HOST);
 
   host_ban(opt, 0, sback, ST_HOSTBAN_HOST);
+  /* a '*' of a crawled host name bans that byte, not every host */
+  host_ban(opt, 0, sback, "st*r.example.invalid");
+  if (filptr != 2 || strcmp(filters[1], "-st*(\\*)r.example.invalid/*") != 0) {
+    fprintf(stderr, "hostban: %d rules, the last '%s'\n", filptr,
+            filters[filptr - 1]);
+    err++;
+  }
 
   /* The worker's slot keeps its poison and its open file. */
   if (sback->lnk[SLOT_FTP].status != STATUS_FTP_TRANSFER) {
