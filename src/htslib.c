@@ -327,6 +327,12 @@ static void print_buffer(buff_struct *const str,
   assertf(str->pos < str->capacity);
 }
 
+static volatile int cookie_jar_walks;
+
+int hts_cookie_jar_walks(void) {
+  return hts_load_acquire_int(&cookie_jar_walks);
+}
+
 /* Append a "Cookie:" request line for every stored cookie matching adr/path.
    Only an "https://" adr gets Secure cookies, and its port is ignored. Pairs
    use the RFC 6265 form, because modern servers reject RFC 2965 $Version and
@@ -350,6 +356,7 @@ static int append_cookie_header(buff_struct *bstr, t_cookie *cookie,
     *skipped = 0;
   if (cookie == NULL || bstr->overflow)
     return 0;
+  hts_increment_int(&cookie_jar_walks);
   if (!cookie_host(adr, HTS_SIZED(host)))
     return 0;
   domain = host;
@@ -3116,6 +3123,15 @@ int ident_url_absolute(const char *url, lien_adrfil *adrfil) {
   return 0;
 }
 
+/* Returns the length of the dot at p, written "." or "%2e", else 0. */
+static size_t fil_dot_len(const char *p) {
+  if (p[0] == '.')
+    return 1;
+  if (p[0] == '%' && p[1] == '2' && (p[2] == 'e' || p[2] == 'E'))
+    return 3;
+  return 0;
+}
+
 /* Contract in htslib.h. */
 void fil_simplifie(char *f) {
   char *a, *b;
@@ -3124,15 +3140,19 @@ void fil_simplifie(char *f) {
   int wasAbsolute = (*f == '/');
 
   for(a = b = f; *a != '\0';) {
+    const size_t d1 = lc == '/' ? fil_dot_len(a) : 0;
+    const size_t d2 = d1 != 0 ? fil_dot_len(a + d1) : 0;
+
     if (*a == '?')
       query = 1;
-    if (query == 0 && lc == '/' && a[0] == '.' && a[1] == '/') {        /* foo/./bar or ./foo  */
-      a += 2;
-    } else if (query == 0 && lc == '/' && a[0] == '.' && a[1] == '.' && (a[2] == '/' || a[2] == '\0')) {        /* foo/../bar or ../foo or .. */
-      if (a[2] == '\0')
-        a += 2;
-      else
-        a += 3;
+    if (query == 0 && d1 != 0 && a[d1] == '/') { /* foo/./bar or ./foo  */
+      a += d1 + 1;
+    } else if (query == 0 && d2 != 0 &&
+               (a[d1 + d2] == '/' ||
+                a[d1 + d2] == '\0')) { /* foo/../bar or ../foo or .. */
+      a += d1 + d2;
+      if (*a == '/')
+        a++;
       /* drop the last segment written, never past the root */
       if (b > f)
         b--;
@@ -3880,6 +3900,17 @@ static const char *scheme_end(const char *adr,
    "scheme://", or adr when it has no scheme. */
 const char *login_start(const char *adr) {
   return scheme_end(adr, jump_protocol_const);
+}
+
+const char *hts_typed_url_start(const char *url) {
+  for (;;) {
+    if (hts_isspace((unsigned char) *url))
+      url++;
+    else if (strncmp(url, "%20", 3) == 0)
+      url += 3;
+    else
+      return url;
+  }
 }
 
 /* Returns adr past its login, or login_start(adr) when it has none. */
@@ -4883,7 +4914,17 @@ hts_boolean hts_host_is_ipv4(hts_span host) {
 }
 
 hts_boolean hts_host_is_address(hts_span host) {
-  return hts_span_find(host, ':') < host.len || hts_host_is_ipv4(host);
+  size_t i = host.len;
+
+  if (hts_span_find(host, ':') < host.len || hts_host_is_ipv4(host))
+    return HTS_TRUE;
+  if (i > 1 && host.p[i - 1] == '.')
+    i--;
+  /* A resolver reads "0x7f.1" or "2130706433" as IPv4, and no top-level
+     domain starts with a digit. */
+  while (i > 0 && host.p[i - 1] != '.')
+    i--;
+  return i < host.len && hts_isdigit((unsigned char) host.p[i]);
 }
 
 hts_boolean hts_proxy_is_socks(const char *name) {

@@ -659,6 +659,12 @@ DEEPDIR = "/trickle/deep/a-long-directory-segment/another-long-segment"
 
 
 class Handler(SimpleHTTPRequestHandler):
+    # a docroot page whose charset only the HTTP header declares
+    extensions_map = {
+        **SimpleHTTPRequestHandler.extensions_map,
+        ".jis": "text/html; charset=ISO-2022-JP",
+    }
+
     # Quieter logging; the launcher captures httrack's own log anyway.
     def log_message(self, fmt, *args):
         if os.environ.get("LOCAL_SERVER_VERBOSE"):
@@ -2061,6 +2067,37 @@ class Handler(SimpleHTTPRequestHandler):
 
     def route_ctxcap_moved(self):
         self.send_raw(b"GIF89a-CTXCAP-TARGET", "image/gif")
+
+    # --- redirects from one spelling of a URL to another --------------------
+    # Another case or a doubled slash gives the same local file, so the save
+    # name never stops the chain. Each pair below redirects to its twin without
+    # end; chain.gif gains a slash per hop and is served after ALIASLOOP_CHAIN.
+    ALIASLOOP_CHAIN = 7
+    ALIASLOOP_NEXT = {
+        "/aliasloop/slash.gif": "/aliasloop//slash.gif",
+        "/aliasloop//slash.gif": "/aliasloop/slash.gif",
+        "/aliasloop/case.gif": "/aliasloop/CASE.gif",
+        "/aliasloop/CASE.gif": "/aliasloop/case.gif",
+        "/aliasloop/page.html": "/aliasloop//page.html",
+        "/aliasloop//page.html": "/aliasloop/page.html",
+    }
+
+    def route_aliasloop(self):
+        path = urlsplit(self.path).path
+        chain = re.fullmatch(r"/aliasloop(/+)chain\.gif", path)
+        if path == "/aliasloop/index.html":
+            self.send_html(
+                '<img src="slash.gif">\n<img src="case.gif">\n'
+                '<a href="page.html">page</a>\n<img src="chain.gif">\n'
+            )
+        elif path in self.ALIASLOOP_NEXT:
+            self.send_redirect(self.ALIASLOOP_NEXT[path])
+        elif chain is None:
+            self.send_error(404)
+        elif len(chain.group(1)) <= self.ALIASLOOP_CHAIN:
+            self.send_redirect("/aliasloop/" + chain.group(1) + "chain.gif")
+        else:
+            self.send_raw(b"GIF89a-ALIASLOOP-TARGET", "image/gif")
 
     # --- a hub failing on two consecutive updates (#1395) ------------------
     # Crawl 2 holds the purge on the cached page from crawl 1 and writes no
@@ -3607,6 +3644,24 @@ class Handler(SimpleHTTPRequestHandler):
     def route_cidloc_target(self):
         self.send_html("cid target")
 
+    # Each "con" folder is saved as "con_", so the -K5 link outgrows the URL.
+    PROXYLOC_TARGET = "/proxyloc/" + "con/" * 150 + "page.php"
+
+    def route_proxyloc_index(self):
+        self.send_html('\t<a href="go.php">go</a>')
+
+    def route_proxyloc_go(self):
+        base = "http://127.0.0.1:%d" % self.server.server_address[1]
+        self.send_response(302, "Found")
+        self.send_header(
+            "Location", base + self.PROXYLOC_TARGET + "?q=" + "a" * 1286 + "&b=1"
+        )
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def route_proxyloc_target(self):
+        self.send_html("proxy url target")
+
     # Serves a quoted CSS url() whose file name holds "(2)".
     def route_cssparen_index(self):
         self.send_html(
@@ -4074,6 +4129,16 @@ class Handler(SimpleHTTPRequestHandler):
             )
         else:
             self._wall_redirect(location, set_cookie)
+
+    # One URL named many times whose redirect leaves the mirror: each mention
+    # is replayed from memory and must not walk the cookie jar.
+    COOKIEREPLAY_MENTIONS = 300
+
+    def route_cookiereplay_index(self):
+        self.send_html('<img src="a.php">\n' * self.COOKIEREPLAY_MENTIONS)
+
+    def route_cookiereplay_a(self):
+        self._wall_redirect("http://127.0.0.2/x.gif", None)
 
     # No-cookie self-redirect: the jar never changes, so httrack must give up at
     # once rather than re-fetch (proves the cookie-wall retry stays gated on #15).
@@ -5267,6 +5332,27 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError:
             pass
 
+    # A playlist already on disk, with no cache entry: a plain GET gets a 304.
+    def route_stale_index(self):
+        self.send_html('\t<a href="nm.m3u">a</a>\n')
+
+    def route_stale_notmodified(self):
+        self.close_connection = True
+        m = re.match(r"bytes=(\d+)-$", self.headers.get("Range", ""))
+        if m:  # a 206 typed as a page is refused, and the retry has no Range
+            start = int(m.group(1))
+            self.send_response(206)
+            self.send_header("Content-Type", "text/html")
+            self.send_header(
+                "Content-Range", "bytes %d-%d/%d" % (start, start, start + 1)
+            )
+            self.send_header("Content-Length", "1")
+            self.end_headers()
+            self.wfile.write(b"x")
+        else:
+            self.send_response(304)
+            self.end_headers()
+
     # An empty gzip-coded playlist, and replies longer than their Content-Length.
     def route_unsaved_index(self):
         self.send_html(
@@ -5503,6 +5589,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/warc100/interim.html": route_warc100_interim,
         "/warc100/plain.html": route_warc100_plain,
         "/warc100/normal.html": route_warc100_normal,
+        "/stale/index.html": route_stale_index,
+        "/stale/nm.m3u": route_stale_notmodified,
         "/unsaved/index.html": route_unsaved_index,
         "/unsaved/emptygz.m3u": route_unsaved_emptygz,
         "/unsaved/overlong.m3u": route_unsaved_overlong,
@@ -5903,6 +5991,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/cookiewall/wall.php": route_cookiewall_wall,
         "/cookiewall2/index.html": route_cookiewall2_index,
         "/cookiewall2/wall.html": route_cookiewall2_wall,
+        "/cookiereplay/index.html": route_cookiereplay_index,
+        "/cookiereplay/a.php": route_cookiereplay_a,
         "/cookiewall3/index.html": route_cookiewall3_index,
         "/cookiewall3/wall.php": route_cookiewall3_wall,
         "/cookiewall4/index.html": route_cookiewall4_index,
@@ -5975,6 +6065,9 @@ class Handler(SimpleHTTPRequestHandler):
         "/cidloc/index.html": route_cidloc_index,
         "/cidloc/go.html": route_cidloc_go,
         "/cidloc/target.html": route_cidloc_target,
+        "/proxyloc/index.html": route_proxyloc_index,
+        "/proxyloc/go.php": route_proxyloc_go,
+        PROXYLOC_TARGET: route_proxyloc_target,
         "/shortloc/index.html": route_shortloc_index,
         "/shortloc/go.php": route_shortloc_go,
         "/shortloc/target.html": route_shortloc_target,
@@ -6265,6 +6358,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/playlistmime/"):
             self.route_playlistmime()
+            return True
+        if path.startswith("/aliasloop/"):
+            self.route_aliasloop()
             return True
         # Match percent-encoded paths (accented #157 route) by their decoded form.
         handler = self.ROUTES.get(path) or self.ROUTES.get(unquote(path))

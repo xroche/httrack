@@ -1,0 +1,62 @@
+#!/bin/bash
+#
+# A 304 for a URL with no cache entry must not make the file on disk its
+# body, since that file may be another URL's. A 304 for an entry whose body
+# cannot be read is retried without a condition.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_stale.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1
+out="${tmpdir}/out"
+dir="${out}/127.0.0.1_${SRV_PORT}/stale"
+mkdir -p "$dir"
+printf '/stale/STALE-NM\n' >"${dir}/nm.m3u"
+
+local_crawl --log "${tmpdir}/crawl.log" -O "$out" -q \
+    "${BASEURL}/stale/index.html"
+
+reqs=$(<"$SRV_LOG")
+assert_match 'GET /stale/nm.m3u' "$reqs" "304 playlist fetched"
+case "$reqs" in
+*STALE-*) fail "a file on disk was parsed as a reply: $reqs" ;;
+esac
+# a retry that resumed again would draw a second 206
+n=$(grep -c 'GET /stale/nm.m3u HTTP/1.1" 206' "$SRV_LOG" || true)
+test "$n" -eq 1 || fail "expected one 206, then whole refetches ($n): $reqs"
+n=$(grep -c 'GET /stale/nm.m3u HTTP/1.1" 304' "$SRV_LOG" || true)
+test "$n" -ge 2 || fail "the 304 was not followed by a refetch ($n): $reqs"
+
+# A cache entry whose body cannot be read: its 304 needs an unconditional retry.
+out2="${tmpdir}/out2"
+url="${BASEURL}/mini304/page.html"
+local_crawl --log "${tmpdir}/crawl2.log" -O "$out2" -q "$url"
+"$SRV_PYTHON" - "${out2}/hts-cache/new.zip" <<'EOF'
+import struct
+import sys
+import zipfile
+
+path = sys.argv[1]
+with zipfile.ZipFile(path) as z:
+    m = next(i for i in z.infolist() if i.filename.endswith("/mini304/page.html"))
+with open(path, "r+b") as f:
+    f.seek(m.header_offset + 26)
+    n, e = struct.unpack("<HH", f.read(4))
+    f.seek(m.header_offset + 30 + n + e)
+    f.write(b"\xff" * m.compress_size)
+EOF
+before=$(wc -l <"$SRV_LOG")
+local_crawl --log "${tmpdir}/crawl3.log" -O "$out2" -q "$url"
+reqs=$(tail -n +"$((before + 1))" "$SRV_LOG" |
+    grep -o 'GET /mini304/page.html[^"]*" [0-9]*' || true)
+want='GET /mini304/page.html HTTP/1.1" 304
+GET /mini304/page.html HTTP/1.1" 200'
+test "$reqs" = "$want" || fail "expected a 304 then an unconditional 200, got: $reqs"
+assert_match 'tiny cacheable page' "$(<"${out2}/127.0.0.1_${SRV_PORT}/mini304/page.html")" \
+    "page restored"
+ok "no uncached file stood for a reply, and an unreadable entry was refetched"

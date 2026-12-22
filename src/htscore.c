@@ -77,6 +77,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsarrays.h"
 #include "htsarena.h"
 #include "htscmdline.h"
+#include "htslines.h"
 
 /* Schedule more links from the heap into free slots. */
 static void back_fill(struct_back *sback, httrackp *opt, cache_back *cache,
@@ -864,14 +865,7 @@ static const char *bundle_jar_file(httrackp *opt, char buff[CATBUFF_SIZE]) {
 static const char *seed_scheme(const char *url) {
   if (strncmp(url, "//", 2) == 0)
     return "http:";
-  for (;;) {
-    if (*url == ' ')
-      url++;
-    else if (strncmp(url, "%20", 3) == 0) /* argv spaces arrive escaped */
-      url += 3;
-    else
-      break;
-  }
+  url = hts_typed_url_start(url);
   return !link_has_authority(url) || strncmp(url, "//", 2) == 0 ? "http://"
                                                                 : "";
 }
@@ -1884,6 +1878,9 @@ static void mirror_log_summary(httrackp *opt, hts_boolean aborted,
 
   // Log
   fprintf(opt->log, LF "%s", finalInfo);
+  /* Test hook: lets a test bound jar walks by the requests sent */
+  if (getenv("HTTRACK_DEBUG_COOKIE_WALKS") != NULL)
+    fprintf(stderr, "cookie jar walks: %d" LF, hts_cookie_jar_walks());
   /* on disk now: the teardown in httpmirror() holds the only other flush,
      and a ^C or a kill arriving in it would drop this verdict. */
   fflush(opt->log);
@@ -2044,7 +2041,8 @@ static struct_back *mirror_back_setup(httrackp *opt) {
 static FILE *mirror_report_open(httrackp *opt, const char *name,
                                 const char *title) {
   const char *const path = hts_logpath(opt, name);
-  FILE *const fp = FOPEN(path, "wb");
+  /* the tracking report lists URLs with their logins */
+  FILE *const fp = hts_fopen_private(path, "wb");
 
   if (fp != NULL) {
     fprintf(fp, "%s, every minutes" LF LF, title);
