@@ -1,0 +1,37 @@
+#!/bin/bash
+# A script or style sheet element types only a good untyped answer: an error
+# answer, or a body found binary, keeps its own type in the manifest.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_loadertype.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+mkdir -p "${tmpdir}/root"
+
+local_server_start --root "${tmpdir}/root"
+require_httrack
+
+out="${tmpdir}/out"
+local_crawl --log "${tmpdir}/log" -O "$out" --quiet -o --manifest \
+    "${BASEURL}/jsmime/keep/index.html" || true
+got=$(
+    "$python" - "$(nativepath "${out}/hts-manifest.jsonl")" <<'EOF2' | tr -d '\r'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as fp:
+    rows = [json.loads(line) for line in fp]
+mime = {r["url"].rsplit("/", 1)[1]: r.get("mime") for r in rows}
+for name in ("gone", "fail", "pic", "nul"):
+    print(name, mime.get(name))
+EOF2
+)
+test "$got" == "gone text/plain
+fail unknown/unknown
+pic application/octet-stream
+nul application/octet-stream" ||
+    fail_dump "loader type leaked: ${got}" "${out}/hts-manifest.jsonl"

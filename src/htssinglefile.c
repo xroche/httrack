@@ -354,7 +354,8 @@ static void sf_relative_from(const char *from_dir, const char *to_path,
 /* Resolve the mirrored reference ref against base_dir into out, a
    '/'-separated path under ctx->root naming an existing regular file. Returns
    HTS_FALSE for a fragment, an absolute or scheme-bearing URL (data:
-   included), a reference climbing out of the mirror, or a missing target.
+   included), a reference climbing out of the mirror, or a missing target or
+   one the running mirror does not vouch for.
    Containment is lexical, so a symlink planted in the output directory is
    followed. Fetched content cannot create one. */
 static hts_boolean sf_resolve(const sf_ctx *ctx, const char *base_dir,
@@ -437,7 +438,12 @@ static hts_boolean sf_resolve(const sf_ctx *ctx, const char *base_dir,
     StringCopy(*out, ctx->root);
     StringCat(*out, "/");
     StringCat(*out, StringBuff(acc));
-    ok = fexist_utf8(StringBuff(*out)) ? HTS_TRUE : HTS_FALSE;
+    /* The mark predates the transfer, so a failed one leaves its name to
+       whatever file was already there. */
+    ok = hts_owned_file(ctx->opt, StringBuff(*out)) &&
+                 fexist_utf8(StringBuff(*out))
+             ? HTS_TRUE
+             : HTS_FALSE;
   } else {
     ok = HTS_FALSE;
   }
@@ -697,8 +703,9 @@ fallback:
   return done;
 }
 
-/* A mark htsparse wrote always names a file it had just saved, so failing to
-   resolve one means the mirror moved under us since the page was written. */
+/* A mark htsparse wrote names a file the crawl meant to save, so failing to
+   resolve one means the transfer did not deliver it, or the mirror moved
+   under us since the page was written. */
 static void sf_warn_unresolved(sf_ctx *ctx, hts_span ref) {
   if (*ctx->warn_budget <= 0)
     return;
@@ -946,7 +953,8 @@ void singlefile_process_mirror(httrackp *opt) {
 
     if (link == NULL || link->sav == NULL || link->sav[0] == '\0')
       continue;
-    if (ishtml(opt, link->sav) != 1 || !fexist_utf8(link->sav))
+    if (ishtml(opt, link->sav) != 1 || !hts_owned_file(opt, link->sav) ||
+        !fexist_utf8(link->sav))
       continue;
     if (singlefile_rewrite_file(opt, root, link->sav))
       pages++;
@@ -964,7 +972,7 @@ void singlefile_process_mirror(httrackp *opt) {
 
     if (link == NULL || link->sav == NULL || link->sav[0] == '\0')
       continue;
-    if (!fexist_utf8(link->sav))
+    if (!hts_owned_file(opt, link->sav) || !fexist_utf8(link->sav))
       continue;
     (void) sf_strip_marks_file(opt, link->sav);
   }

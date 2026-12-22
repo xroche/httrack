@@ -84,6 +84,14 @@ out=$(kill_tree 99 4242 python.exe)
 test ! -s "$tmp/killed" || fail "pid 4242 was killed as a python.exe: $(<"$tmp/killed")"
 grep -q '::warning::pid 4242 no longer runs python.exe' <<<"$out" ||
     fail "the skipped kill was not reported: $out"
+# A winpid resolved at kill time is live, so a launch-time image read before the
+# exec, such as the forking bash, must not veto it.
+win_pid() { echo 4242; }
+: >"$tmp/killed"
+kill_tree 99 '' bash.exe >/dev/null
+test "$(<"$tmp/killed")" = '/F /T /PID 4242' ||
+    fail "a stale image vetoed the winpid resolved at kill time: $(<"$tmp/killed")"
+win_pid() { :; }
 # Gone from the table entirely, which is what a freed winpid usually looks like.
 : >"$tmp/killed"
 kill_tree 99 4343 proxytrack.exe >/dev/null

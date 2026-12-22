@@ -1,0 +1,32 @@
+#!/bin/bash
+#
+# A link named 300 times whose redirect leaves the mirror is replayed from
+# memory after the first fetch: the replays must not walk the cookie jar.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_cookiereplay.XXXXXX") || exit 1
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --log "${tmpdir}/server.log"
+
+out="${tmpdir}/out"
+HTTRACK_DEBUG_COOKIE_WALKS=1 local_crawl --log "$out" --quiet --robots=0 -c1 \
+    --timeout=20 -O "${tmpdir}/mirror" "${BASEURL}/cookiereplay/index.html"
+
+assert_eq 1 "$(count_matching_lines 'GET /cookiereplay/a\.php' "${tmpdir}/server.log")" \
+    "requests for a.php"
+sent=$(count_matching_lines 'GET /' "${tmpdir}/server.log")
+# tr: a Windows build writes stderr with CRLF.
+walks=$(tr -d '\r' <"$out" | sed -n 's/^cookie jar walks: \([0-9][0-9]*\)$/\1/p')
+test -n "$walks" || fail_dump "no jar walk count reported" "$out"
+# One walk per request built, and two per redirect snapshot.
+test "$walks" -ge 1 -a "$walks" -le $((3 * sent)) ||
+    fail_dump "${walks} jar walks for ${sent} requests" "$out"
+ok "${walks} jar walks for ${sent} requests"

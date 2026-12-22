@@ -1,0 +1,201 @@
+#!/bin/bash
+#
+# With --update -%D0, a URL whose type changed is named as a fresh crawl names
+# it, and the links to it follow.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_typechange.XXXXXX")
+cleanup() { rm -rf "$tmpdir"; }
+cleanup_push cleanup
+
+common=(--quiet --disable-security-limits --robots=0 --retries=1 -c1 --timeout=20 -%F "" -%D0)
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --log "${tmpdir}/server.log"
+
+# tree DIR prints each file under DIR with its checksum.
+tree() {
+    local f
+    find "$1" -type f | LC_ALL=C sort | while read -r f; do
+        printf '%s %s\n' "${f#"$1"}" "$(cksum <"$f")"
+    done
+}
+
+# check FLIP FRESH crawls mode FLIP, updates it, and compares it with mode FRESH.
+check() {
+    local flip="$1" fresh="$2" got want
+    local_crawl --log "${tmpdir}/${flip}1" "${common[@]}" -O "${tmpdir}/${flip}" \
+        "${BASEURL}/typeflip/${flip}/index.html"
+    local_crawl --log "${tmpdir}/${flip}2" "${common[@]}" -O "${tmpdir}/${flip}" \
+        --update "${BASEURL}/typeflip/${flip}/index.html"
+    local_crawl --log "${tmpdir}/${fresh}1" "${common[@]}" -O "${tmpdir}/${fresh}" \
+        "${BASEURL}/typeflip/${fresh}/index.html"
+    got=$(tree "${tmpdir}/${flip}/127.0.0.1_${SRV_PORT}/typeflip/${flip}")
+    want=$(tree "${tmpdir}/${fresh}/127.0.0.1_${SRV_PORT}/typeflip/${fresh}")
+    test "$got" = "$want" ||
+        fail "--update after a type change (${flip}) differs from a fresh crawl:
+got:
+${got}
+want:
+${want}"
+    ok "--update renamed the ${flip} files as a fresh crawl does"
+}
+
+check topdf pdf
+grep -q 'href="about\.pdf"' "${tmpdir}/topdf/127.0.0.1_${SRV_PORT}/typeflip/topdf/index.html" ||
+    fail "the home page does not link about.pdf"
+check tohtml html
+grep -q 'href="about\.html"' "${tmpdir}/tohtml/127.0.0.1_${SRV_PORT}/typeflip/tohtml/index.html" ||
+    fail "the home page does not link about.html"
+
+# A redirect's reply does not confirm the type cached for its target.
+out="${tmpdir}/redir"
+dir="${out}/127.0.0.1_${SRV_PORT}/typeflip/redir"
+local_crawl --log "${tmpdir}/redir1" "${common[@]}" -O "$out" "${BASEURL}/typeflip/redir/index.html"
+local_crawl --log "${tmpdir}/redir2" "${common[@]}" -O "$out" --update "${BASEURL}/typeflip/redir/index.html"
+if ! test -f "${dir}/old.pdf" || test -e "${dir}/old.html"; then
+    fail "the redirect target was not renamed: $(find "$dir" -type f | LC_ALL=C sort)"
+fi
+test "$(cat "${dir}/old.pdf")" = "$(printf '%%PDF-1.4\nTYPEFLIP-old-pdf')" ||
+    fail "old.pdf does not hold the PDF"
+# a fresh crawl saves no file for the redirect, and links its target instead
+test "$(find "$dir" -type f | LC_ALL=C sort | sed "s|^${dir}/||" | tr '\n' ' ')" = "index.html old.pdf " ||
+    fail "the redirect left other files: $(find "$dir" -type f | LC_ALL=C sort)"
+test "$(grep -c 'href="old\.pdf"' "${dir}/index.html")" = 2 ||
+    fail "the home page does not link old.pdf for both a and old"
+ok "a redirect to a changed cached page renames it"
+
+# An unchanged update answered 304 keeps every cache entry, so the next update
+# can ask again rather than fetch it all.
+out="${tmpdir}/mini304"
+for pass in 1 2; do
+    up=()
+    test "$pass" = 1 || up=(--update)
+    local_crawl --log "${tmpdir}/mini${pass}" "${common[@]}" -O "$out" \
+        ${up[@]+"${up[@]}"} "${BASEURL}/mini304/index.html"
+done
+entries=$("${SRV_PYTHON:?}" -c '
+import sys, zipfile
+print(len(zipfile.ZipFile(sys.argv[1]).infolist()))
+' "$(nativepath "${out}/hts-cache/new.zip")" | tr -d '\r')
+test "$entries" = 2 || fail "the 304 update cached ${entries} entries, not 2"
+grep -qE '"GET /mini304/page\.html HTTP/1\.[01]" 304' "${tmpdir}/server.log" ||
+    fail "the server never answered 304 for page.html"
+ok "a 304 update keeps its cache entries"
+
+# Files that answer 304, or 404 where a copy exists, keep their name and bytes.
+# page.html is deleted before the update, so there is no copy to keep.
+out="${tmpdir}/keep"
+dir="${out}/127.0.0.1_${SRV_PORT}/typeflip/keep"
+for pass in 1 2; do
+    up=()
+    test "$pass" = 1 || up=(--update)
+    local_crawl --log "${tmpdir}/keep${pass}" "${common[@]}" -O "$out" \
+        ${up[@]+"${up[@]}"} "${BASEURL}/typeflip/keep/index.html"
+    test "$pass" != 1 || rm "${dir}/page.html"
+done
+for f in doc.pdf file.pdf gone.pdf lost.pdf; do
+    test "$(cat "${dir}/${f}" 2>/dev/null)" = "$(printf '%%PDF-1.4\nTYPEFLIP-KEEP')" ||
+        fail "the update lost ${f}: $(find "$dir" -type f | LC_ALL=C sort)"
+    grep -q "href=\"${f}\"" "${dir}/index.html" ||
+        fail "the home page does not link ${f}"
+done
+for f in doc.pdf file; do
+    grep -qE "\"GET /typeflip/keep/${f} HTTP/1\\.[01]\" 304" "${tmpdir}/server.log" ||
+        fail "the server never answered 304 for ${f}"
+done
+for f in gone lost; do
+    grep -q "Kept existing file .*${f}\\.pdf after error 404" "${out}/hts-log.txt" ||
+        fail "the log does not say ${f}.pdf was kept"
+done
+! grep -q 'Kept existing file .*page' "${out}/hts-log.txt" ||
+    fail "the log says the deleted page.html was kept"
+# page.html holds the 404 page, as a fresh crawl saves it
+grep -q 'Error code: 404' "${dir}/page.html" || fail "page.html is not the 404 page"
+files=$(find "$dir" -type f | LC_ALL=C sort | sed "s|^${dir}/||" | tr '\n' ' ')
+test "$files" = "doc.pdf file.pdf gone.pdf index.html lost.pdf page.html " ||
+    fail "the update left other files: ${files}"
+ok "a 304 or a 404 on update keeps the previous file"
+
+# A new -N moves the files kept by a 304 or a 404 to their new names.
+local_crawl --log "${tmpdir}/keep3" "${common[@]}" -O "$out" --update \
+    -N "%h%p/x-%n.%t" "${BASEURL}/typeflip/keep/index.html"
+for f in doc.pdf file.pdf gone.pdf lost.pdf; do
+    test "$(cat "${dir}/x-${f}" 2>/dev/null)" = "$(printf '%%PDF-1.4\nTYPEFLIP-KEEP')" ||
+        fail "-N did not move ${f}: $(find "$dir" -type f | LC_ALL=C sort)"
+    grep -q "href=\"x-${f}\"" "${dir}/x-index.html" ||
+        fail "the home page does not link x-${f}"
+    # the next update purges what new.lst lists and the site dropped
+    grep -q "typeflip/keep/x-${f}\]" "${out}/hts-cache/new.lst" ||
+        fail "new.lst does not list x-${f}"
+done
+files=$(find "$dir" -type f | LC_ALL=C sort | sed "s|^${dir}/||" | tr '\n' ' ')
+test "$files" = "x-doc.pdf x-file.pdf x-gone.pdf x-index.html x-lost.pdf x-page.html " ||
+    fail "the -N update left other files: ${files}"
+ok "a -N update moves the kept files"
+
+# A -N into a folder the mirror does not have yet moves them there too.
+local_crawl --log "${tmpdir}/keep4" "${common[@]}" -O "$out" --update \
+    -N "%h%p/new/%n.%t" "${BASEURL}/typeflip/keep/index.html"
+for f in doc.pdf file.pdf gone.pdf lost.pdf; do
+    test "$(cat "${dir}/new/${f}" 2>/dev/null)" = "$(printf '%%PDF-1.4\nTYPEFLIP-KEEP')" ||
+        fail "-N did not move ${f} to new/: $(find "$dir" -type f | LC_ALL=C sort)"
+    grep -q "href=\"${f}\"" "${dir}/new/index.html" ||
+        fail "new/index.html does not link ${f}"
+done
+files=$(find "$dir" -type f | LC_ALL=C sort | sed "s|^${dir}/||" | tr '\n' ' ')
+test "$files" = "new/doc.pdf new/file.pdf new/gone.pdf new/index.html new/lost.pdf new/page.html " ||
+    fail "the -N update into new/ left other files: ${files}"
+ok "a -N update moves the kept files into a new folder"
+
+# own_bytes DIR STRICT checks that each link of DIR/index.html reaches a file
+# holding that link's own bytes. Without STRICT, a missing file passes.
+own_bytes() {
+    local dir="$1" strict="$2" href q n=0
+    while read -r href; do
+        href=${href#href=\"}
+        href=${href%\"}
+        q=${href#*\?}
+        q=${q//&amp;/\&}
+        n=$((n + 1))
+        if test -e "${dir}/${href%%\?*}"; then
+            test "$(cat "${dir}/${href%%\?*}")" = "$(printf '%%PDF-1.4\nTYPEFLIP-%s' "$q")" ||
+                fail "${href} holds another link's bytes: $(cat "${dir}/${href%%\?*}")"
+        elif test -n "$strict"; then
+            fail "${href} is missing: $(find "$dir" -type f | LC_ALL=C sort)"
+        fi
+    done < <(grep -o 'href="p[^"]*"' "${dir}/index.html")
+    test "$n" = 2 || fail "${dir}/index.html has ${n} links, not 2"
+}
+
+# Two files whose names swap under a new -N never take each other's bytes,
+# whether both answer 304 or one is fetched again with a new type. A refused
+# move leaves a placeholder that the next update moves.
+for mode in swap swapflip; do
+    out="${tmpdir}/${mode}"
+    dir="${out}/127.0.0.1_${SRV_PORT}/typeflip/${mode}"
+    local_crawl --log "${tmpdir}/${mode}1" "${common[@]}" -O "$out" \
+        -N "%h%p/%n%[a].%t" "${BASEURL}/typeflip/${mode}/index.html"
+    local_crawl --log "${tmpdir}/${mode}2" "${common[@]}" -O "$out" --update \
+        -N "%h%p/%n%[b].%t" "${BASEURL}/typeflip/${mode}/index.html"
+    own_bytes "$dir" ""
+    # a move never overwrites, so each 304 copy is still on disk
+    for q in 'a=1&b=2' 'a=2&b=1'; do
+        test "$mode" != swap || grep -rqF "TYPEFLIP-${q}" "$dir" ||
+            fail "swap: the update lost the bytes of p?${q}"
+    done
+    local_crawl --log "${tmpdir}/${mode}3" "${common[@]}" -O "$out" --update \
+        -N "%h%p/%n%[b].%t" "${BASEURL}/typeflip/${mode}/index.html"
+    own_bytes "$dir" strict
+    files=$(find "$dir" -type f | LC_ALL=C sort | sed "s|^${dir}/||" | tr '\n' ' ')
+    test "$files" = "index.html p1.pdf p2.pdf " ||
+        fail "${mode}: the second update left other files: ${files}"
+done
+grep -qE '"GET /typeflip/swap/p\?a=1&b=2 HTTP/1\.[01]" 304' "${tmpdir}/server.log" ||
+    fail "the server never answered 304 for swap/p?a=1&b=2"
+ok "files whose names swap keep their own bytes, and the next update moves them"
