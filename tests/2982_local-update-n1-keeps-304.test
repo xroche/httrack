@@ -15,7 +15,7 @@ cleanup() {
 }
 cleanup_push cleanup
 
-local_server_start
+local_server_start --env LOCAL_SERVER_VERBOSE=1
 
 out="${tmpdir}/crawl"
 url="http://127.0.0.1:${SRV_PORT}/mime304/index.html"
@@ -23,6 +23,9 @@ common=(-O "$out" --quiet --disable-security-limits --robots=0 --timeout=30 --re
 
 local_crawl --log "${tmpdir}/log1" "${common[@]}" "$url" || true
 test -f "${out}/127.0.0.1_${SRV_PORT}/mime304/pic.gif" || fail "first pass did not save pic.gif"
+gets='"GET /mime304/pic.gif HTTP/[0-9.]*" 200 '
+fetched=$(count_matching_lines "$gets" "$SRV_LOG")
+test "$fetched" -ge 1 || fail "the server log shows no GET of pic.gif: $(<"$SRV_LOG")"
 
 local_crawl --log "${tmpdir}/log2" "${common[@]}" --update -N1 "$url" || true
 log=$(<"${out}/hts-log.txt")
@@ -30,6 +33,9 @@ log=$(<"${out}/hts-log.txt")
 test -f "${out}/web/images/pic.gif" || fail "pic.gif is missing after the -N1 update"
 test "$(od -An -c -N 6 "${out}/web/images/pic.gif" | tr -d ' ')" = GIF89a ||
     fail "web/images/pic.gif is not the GIF"
+# moved, not downloaded again
+test "$(count_matching_lines "$gets" "$SRV_LOG")" = "$fetched" ||
+    fail "the update downloaded pic.gif again: $(<"$SRV_LOG")"
 grep -q 'href="images/pic.gif"' "${out}/web/index.html" ||
     fail "index.html does not link images/pic.gif"
 test -f "${out}/web/page.html" || fail "page.html is missing after the -N1 update"

@@ -72,10 +72,11 @@ PY
 local_server_start --root "$doc"
 require_httrack
 
+# -A10000000 times the parse, not the default 100 KB/s throttle.
 crawl_page() { # crawl_page PAGE DIR: leaves the elapsed seconds in $secs
     local start=$SECONDS rc=0
     mkdir "${tmpdir}/$2"
-    local_crawl --log "${tmpdir}/log" -O "${tmpdir}/$2" --quiet --timeout=30 \
+    local_crawl --log "${tmpdir}/log" -O "${tmpdir}/$2" --quiet --timeout=30 -A10000000 \
         --retries=0 "${BASEURL}/$1" || rc=$?
     test "$rc" -eq 0 || fail "crawl of $1 exited $rc: $(cat "${tmpdir}/log")"
     secs=$((SECONDS - start))
@@ -99,7 +100,7 @@ done
 out="${tmpdir}/crawl"
 mkdir "$out"
 rc=0
-local_crawl --log "${tmpdir}/log" -O "$out" --quiet --timeout=30 \
+local_crawl --log "${tmpdir}/log" -O "$out" --quiet --timeout=30 -A10000000 \
     --retries=0 "${BASEURL}/index.html" || rc=$?
 test "$rc" -eq 0 || fail "crawl exited $rc: $(cat "${tmpdir}/log")"
 

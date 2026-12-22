@@ -758,6 +758,8 @@ class Handler(SimpleHTTPRequestHandler):
     # ... and one that points the sitemap at the site root, to check a subtree
     # crawl is not widened by where the site chooses to put its sitemap.
     SCOPE_SITEMAP_UA = "scopesitemap"
+    # ... and one that names held/index.xml, which the test serves from --root.
+    HELD_SITEMAP_UA = "heldsitemap"
     # ... and one whose probe fails, with a body past the 1070 bytes that
     # issue #769's over-read needed.
     ERROR_ROBOTS_UA = "errorrobots"
@@ -877,6 +879,8 @@ class Handler(SimpleHTTPRequestHandler):
             body = "User-agent: *\nDisallow: /sitemap.xml\n"
         elif self.SCOPE_SITEMAP_UA in ua:
             body += f"Sitemap: http://{host}/scopesitemap.xml\n"
+        elif self.HELD_SITEMAP_UA in ua:
+            body += f"Sitemap: http://{host}/held/index.xml\n"
         elif self.NO_SITEMAP_UA not in ua:
             body += f"Sitemap: http://{host}/sitemapdir/index.xml\n"
         body = body.encode()
@@ -3943,6 +3947,35 @@ class Handler(SimpleHTTPRequestHandler):
     def route_mini304_page(self):
         self.big_send(b"<html><body>tiny cacheable page</body></html>\n", "text/html")
 
+    # --- /nswap/: an --update -N change makes kept PDFs trade names (#2809)
+    NSWAP_PAGES = {
+        "/nswap/swap.html": ("p?a=1&b=2", "p?a=2&b=1"),
+        "/nswap/chain.html": ("p?a=1&b=2", "p?a=2&b=3", "p?a=3&b=4"),
+        "/nswap/dir.html": ("p?a=1&b=2",),
+        "/nswap/late.html": ("late2.html", "p?a=1&b=3"),
+        "/nswap/late2.html": ("p?a=2&b=1",),
+        "/nswap/stray.html": ("p?a=1&b=2",),
+    }
+
+    def route_nswap_page(self):
+        links = "".join(
+            '<a href="%s">p</a>\n' % href.replace("&", "&amp;")
+            for href in self.NSWAP_PAGES[urlsplit(self.path).path]
+        )
+        self.big_send(
+            ("<html><body>\n%s</body></html>\n" % links).encode(), "text/html"
+        )
+
+    def route_nswap_p(self):
+        query = urlsplit(self.path).query
+        # hold this 304 until late2.html has named its partner
+        if self.headers.get("If-Modified-Since"):
+            sys.stderr.write("NSWAP-COND %s\n" % query)
+            sys.stderr.flush()
+            if query == "a=1&b=3":
+                time.sleep(2)
+        self.big_send(b"%PDF-1.4\nnswap " + query.encode() + b"\n", "application/pdf")
+
     # --- /mime304/: a -mime: filter must hold when the server answers 304 ---
     def route_mime304_index(self):
         self.big_send(
@@ -5615,6 +5648,13 @@ class Handler(SimpleHTTPRequestHandler):
     def route_resume_chunked_whole(self):
         self.send_raw(self.RESUME_CHUNKED_BODY, "application/octet-stream")
 
+    # A gzip-labelled text file whose body does not decode.
+    def route_codedfail_index(self):
+        self.send_html('\t<a href="notes.txt">notes</a>\n')
+
+    def route_codedfail_notes(self):
+        self.send_coded(b"\x1f\x8b\x08\x00broken", "text/plain")
+
     # A playlist already on disk, with no cache entry: a plain GET gets a 304.
     def route_stale_index(self):
         self.send_html('\t<a href="nm.m3u">a</a>\n')
@@ -5882,6 +5922,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/resumechunked/index.html": route_resume_chunked_index,
         "/resumechunked/file.bin": route_resume_chunked,
         "/resumechunked/whole.bin": route_resume_chunked_whole,
+        "/codedfail/index.html": route_codedfail_index,
+        "/codedfail/notes.txt": route_codedfail_notes,
         "/stale/index.html": route_stale_index,
         "/stale/nm.m3u": route_stale_notmodified,
         "/unsaved/index.html": route_unsaved_index,
@@ -6126,6 +6168,13 @@ class Handler(SimpleHTTPRequestHandler):
         "/errpage/good.html": route_errpage_good,
         "/errpage/missing.html": route_errpage_missing,
         "/errpage/empty.html": route_errpage_empty,
+        "/nswap/swap.html": route_nswap_page,
+        "/nswap/chain.html": route_nswap_page,
+        "/nswap/dir.html": route_nswap_page,
+        "/nswap/late.html": route_nswap_page,
+        "/nswap/late2.html": route_nswap_page,
+        "/nswap/stray.html": route_nswap_page,
+        "/nswap/p": route_nswap_p,
         "/mime304/index.html": route_mime304_index,
         "/mime304/pic.gif": route_mime304_pic,
         "/mime304/page.html": route_mime304_page,
