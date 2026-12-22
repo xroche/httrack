@@ -96,11 +96,12 @@ local_server_start() {
     fi
 
     # Stdin off the terminal: run_with_timeout toggles job control, and a
-    # background job that touches the tty is stopped with SIGTTIN.
+    # background job that touches the tty is stopped with SIGTTIN. Append, so
+    # emptying the log leaves no NUL gap, which BSD awk reads as an empty line.
     env ${wslenv[@]+"${wslenv[@]}"} ${envs[@]+"${envs[@]}"} "$SRV_PYTHON" \
         "$(nativepath "${testdir}/local-server.py")" \
         --root "$(nativepath "$root")" ${tls[@]+"${tls[@]}"} "$@" \
-        >"$SRV_LOG" 2>&1 </dev/null &
+        >>"$SRV_LOG" 2>&1 </dev/null &
     SRV_PID=$!
     SRV_PIDS+=("$SRV_PID")
     cleanup_push local_server_reap "$((${#SRV_PIDS[@]} - 1))"
@@ -357,9 +358,13 @@ control_start() { # control_start OUT CTL ARGS...
         "no control_ready line in ${CONTROL_EVENTS}" "$crawlpid"
 }
 
-# Append the command LINE to CTL in one write.
-control_send() { # control_send CTL LINE
-    printf '%s\n' "$2" >>"$1"
+# Append the command LINEs to CTL in one write, so the engine reads them all
+# at once. Bash's printf writes each line on its own, so cat does the write.
+control_send() { # control_send CTL LINE...
+    local ctl=$1 lines
+    shift
+    lines=$(printf '%s\n' "$@")
+    cat >>"$ctl" <<<"$lines"
 }
 
 # Wait for the reply to ID, written as JSON ("p1" or 7), and set CONTROL_REPLY

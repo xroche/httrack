@@ -121,7 +121,7 @@ jobs:
         env:
           PATTERNS: ${{ inputs.tests }}
           MIN_PASS: ${{ inputs.min_pass }}
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: |
           set -euo pipefail
           if test -n "$PATTERNS"; then

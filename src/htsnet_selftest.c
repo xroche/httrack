@@ -34,6 +34,12 @@ Please visit our Website: http://www.httrack.com
 #include "htsselftest_int.h"
 #include "htsshared.h"
 
+#include <limits.h>
+
+#ifndef _WIN32
+#include <fcntl.h>
+#endif
+
 static int st_ipfamily(httrackp *opt, int argc, char **argv) {
   httrackp *from = hts_create_opt();
   httrackp *to = hts_create_opt();
@@ -143,6 +149,20 @@ static int st_ftpaddr(httrackp *opt, int argc, char **argv) {
     else
       printf("error=%s\n", err);
   }
+  return 0;
+}
+
+/* -#test=tlslib: the TLS library version linked at run time, or "none". */
+static int st_tlslib(httrackp *opt, int argc, char **argv) {
+#if !HTS_USEOPENSSL
+  printf("none\n");
+#elif OPENSSL_VERSION_NUMBER < 0x10100000L ||                                  \
+    (defined(LIBRESSL_VERSION_NUMBER) &&                                       \
+     LIBRESSL_VERSION_NUMBER < 0x2070000fL)
+  printf("%s\n", SSLeay_version(SSLEAY_VERSION));
+#else
+  printf("%s\n", OpenSSL_version(OPENSSL_VERSION));
+#endif
   return 0;
 }
 
@@ -544,8 +564,10 @@ static int st_addrport(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
-/* Connected stream pair over loopback; Windows has no socketpair(). */
-static int st_socketpair(T_SOC sv[2]) {
+/* Connected stream pair over loopback; Windows has no socketpair(). A
+   non-zero bufsize pins both buffers, the receive one before connect() so the
+   window starts small. */
+static int st_socketpair_sized(T_SOC sv[2], int bufsize) {
   struct sockaddr_in sa;
   socklen_t len = sizeof(sa);
   T_SOC srv, cli, acc;
@@ -565,17 +587,29 @@ static int st_socketpair(T_SOC sv[2]) {
     deletesoc(srv);
     return -1;
   }
-  if (connect(cli, (struct sockaddr *) &sa, sizeof(sa)) != 0 ||
+  if ((bufsize != 0 &&
+       setsockopt(cli, SOL_SOCKET, SO_RCVBUF, (const void *) &bufsize,
+                  sizeof(bufsize)) != 0) ||
+      connect(cli, (struct sockaddr *) &sa, sizeof(sa)) != 0 ||
       (acc = (T_SOC) accept(srv, NULL, NULL)) == INVALID_SOCKET) {
     deletesoc(cli);
     deletesoc(srv);
     return -1;
   }
   deletesoc(srv);
+  if (bufsize != 0 &&
+      setsockopt(acc, SOL_SOCKET, SO_SNDBUF, (const void *) &bufsize,
+                 sizeof(bufsize)) != 0) {
+    deletesoc(acc);
+    deletesoc(cli);
+    return -1;
+  }
   sv[0] = acc;
   sv[1] = cli;
   return 0;
 }
+
+static int st_socketpair(T_SOC sv[2]) { return st_socketpair_sized(sv, 0); }
 
 static uint64_t st_fnv(uint64_t h, const void *p, size_t n) {
   size_t i;
@@ -686,6 +720,55 @@ static int st_xfread_lines(httrackp *opt, int argc, char **argv) {
   deletesoc(bytewise[1]);
   freet(stream);
   printf("xfread-lines self-test OK\n");
+  return 0;
+}
+
+/* xfread-budget: one in-memory read of a body larger than bufl, with and
+   without a Content-Length, prints the most bytes any single call took. */
+static int st_xfread_budget(httrackp *opt, int argc, char **argv) {
+  /* TAIL follows a known-length body and must stay unread. */
+  enum { BODY = 20500, BUDGET = 1000, TAIL = 600 };
+
+  char *body = malloct(BODY + TAIL);
+  int known;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  assertf(body != NULL);
+  memset(body, 'x', BODY + TAIL);
+  for (known = 1; known >= 0; known--) {
+    T_SOC sv[2];
+    htsblk r;
+    LLint most = 0;
+    int calls = 0;
+    int n;
+    const time_t deadline = time(NULL) + 10;
+    const int sent = known ? BODY + TAIL : BODY;
+
+    assertf(st_socketpair(sv) == 0);
+    assertf(send(sv[0], body, sent, 0) == sent);
+    /* macOS loopback delivers asynchronously */
+    while ((n = (int) recv(sv[1], body, sent, MSG_PEEK)) < sent)
+      assertf(n > 0 && time(NULL) < deadline);
+    hts_init_htsblk(&r);
+    r.soc = sv[1];
+    r.totalsize = known ? BODY : -1;
+    while (r.size < BODY && calls < BODY) {
+      const LLint before = r.size;
+
+      assertf(http_xfread1(&r, BUDGET) != READ_ERROR);
+      most = hts_max_i64(most, r.size - before);
+      calls++;
+    }
+    printf("%s: size=%d calls=%d most=%d\n", known ? "known" : "unknown",
+           (int) r.size, calls, (int) most);
+    r.soc = INVALID_SOCKET;
+    freet(r.adr);
+    deletesoc(sv[0]);
+    deletesoc(sv[1]);
+  }
+  freet(body);
   return 0;
 }
 
@@ -940,6 +1023,17 @@ static int st_ftpline(httrackp *opt, int argc, char **argv) {
       deletesoc(sv[0]);
     }
   }
+
+  // control bytes past the code never reach the log the reply text goes to
+  assertf(st_socketpair(sv) == 0);
+  assertf(send(sv[1],
+               "530 a\x1b[2Kb\tc\x07"
+               "d\r\n",
+               16, 0) == 16);
+  assertf(get_ftp_line(NULL, sv[0], HTS_BUF(line), 5, NULL) == HTS_FTP_LINE_OK);
+  assertf(strcmp(line, "530 a[2Kbcd") == 0);
+  deletesoc(sv[1]);
+  deletesoc(sv[0]);
 
   // a silent peer times out; sv[1] stays open, so this is not a close
   assertf(st_socketpair(sv) == 0);
@@ -1202,9 +1296,10 @@ static int st_ftpcmdlen(httrackp *opt, int argc, char **argv) {
   memset(path, 'q', FTP_LINE_SIZE);
   path[FTP_LINE_SIZE] = '\0';
   assertf(st_socketpair(sv) == 0);
-  assertf(send_line(sv[0], path) == 0); /* one byte too long: never sent */
+  /* one byte too long, so never sent */
+  assertf(!send_line(NULL, sv[0], path, 5, NULL));
   path[FTP_LINE_SIZE - 1] = '\0';
-  assertf(send_line(sv[0], path) != 0);
+  assertf(send_line(NULL, sv[0], path, 5, NULL));
   deletesoc(sv[0]);
   for (;;) {
     const int n = (int) recv(sv[1], wire + got, (int) (sizeof(wire) - got), 0);
@@ -1218,6 +1313,116 @@ static int st_ftpcmdlen(httrackp *opt, int argc, char **argv) {
   assertf(memcmp(wire, path, FTP_LINE_SIZE - 1) == 0);
   assertf(memcmp(wire + FTP_LINE_SIZE - 1, "\r\n", 2) == 0);
   printf("ftp-cmdlen self-test OK (%d bytes sent)\n", (int) got);
+  return 0;
+}
+
+/* The peer of a stalled FTP control connection, reading nothing until it
+   wakes, then everything. */
+typedef struct st_drain {
+  T_SOC soc;
+  size_t got;
+  char tail[6]; /* "NOOP\r\n" */
+} st_drain;
+
+static void st_drain_peer(void *arg) {
+  st_drain *const d = arg;
+  char buf[4096];
+  int n;
+
+  Sleep(500); /* well past send_line()'s first would-block */
+  while ((n = (int) recv(d->soc, buf, sizeof(buf), 0)) > 0) {
+    const size_t keep = sizeof(d->tail);
+
+    if ((size_t) n >= keep) {
+      memcpy(d->tail, buf + n - keep, keep);
+    } else {
+      memmove(d->tail, d->tail + n, keep - (size_t) n);
+      memcpy(d->tail + keep - (size_t) n, buf, (size_t) n);
+    }
+    d->got += (size_t) n;
+  }
+}
+
+/* Fill soc's send path until even a 1-byte write would block and stays
+   blocked. A refused 4 KB write is not enough: BSD still takes a write smaller
+   than the free space, and Windows grows the buffers on its own. */
+static size_t st_fill_socket(T_SOC soc) {
+  char buf[4096];
+  size_t total = 0, before;
+
+  memset(buf, 'f', sizeof(buf));
+  assertf(socket_set_nonblocking(soc, HTS_TRUE));
+  do { /* loopback may still move bytes to the peer after a would-block */
+    size_t chunk;
+
+    before = total;
+    for (chunk = sizeof(buf); chunk > 0; chunk /= 2) {
+      int n;
+
+      while ((n = hts_send_nosignal(soc, buf, chunk)) > 0)
+        total += (size_t) n;
+      assertf(n < 0 && hts_socket_would_block());
+    }
+    Sleep(200);
+  } while (total != before);
+  assertf(socket_set_nonblocking(soc, HTS_FALSE));
+  return total;
+}
+
+/* Fill soc, then send_line() must fail. Windows still trickles bytes to a
+   peer that reads nothing, so a command that got through is counted and the
+   stall retried. */
+static hts_boolean st_send_stalls(T_SOC soc, lien_back *back, int timeout,
+                                  httrackp *opt, size_t *filled) {
+  int tries;
+
+  for (tries = 0; tries < 5; tries++) {
+    *filled += st_fill_socket(soc);
+    if (opt != NULL)
+      hts_mirror_clock_start();
+    if (!send_line(back, soc, "NOOP", timeout, opt))
+      return HTS_TRUE;
+    *filled += 6; /* "NOOP\r\n" */
+  }
+  return HTS_FALSE;
+}
+
+/* send_line() to a peer that reads nothing must end on a stop or the timeout,
+   and must finish the line once the peer reads again (ANT-2026-SKSRWN0H). */
+static int st_ftpsendstall(httrackp *opt, int argc, char **argv) {
+  lien_back *back = calloct(1, sizeof(lien_back));
+  st_drain drain;
+  T_SOC sv[2];
+  size_t filled;
+
+  assertf(back != NULL);
+  assertf(st_socketpair_sized(sv, 8192) == 0);
+  filled = 0;
+
+  /* a blocking send() would sleep here for as long as the peer wants */
+  hts_store_release_int(&back->stop_ftp, FTP_STOP_USER);
+  assertf(st_send_stalls(sv[0], back, INT_MAX, NULL, &filled));
+  assertf(st_send_stalls(sv[0], NULL, 1, NULL, &filled));
+  /* --max-time cuts a write the server never reads, whatever --timeout is */
+  opt->maxtime = 1;
+  assertf(st_send_stalls(sv[0], NULL, INT_MAX, opt, &filled));
+  opt->maxtime = 0;
+#ifndef _WIN32
+  /* replies are read blocking */
+  assertf((fcntl(sv[0], F_GETFL) & O_NONBLOCK) == 0);
+#endif
+
+  memset(&drain, 0, sizeof(drain));
+  drain.soc = sv[1];
+  assertf(hts_newthread_checked(st_drain_peer, &drain) == 0);
+  assertf(send_line(NULL, sv[0], "NOOP", 30, NULL));
+  deletesoc(sv[0]); /* EOF ends the drain */
+  htsthread_wait();
+  deletesoc(sv[1]);
+  assertf(drain.got == filled + sizeof(drain.tail));
+  assertf(memcmp(drain.tail, "NOOP\r\n", sizeof(drain.tail)) == 0);
+  freet(back);
+  printf("ftp-sendstall self-test OK (%d bytes queued)\n", (int) filled);
   return 0;
 }
 
@@ -1302,17 +1507,18 @@ static int st_ftpctrl(httrackp *opt, int argc, char **argv) {
 
   expect[0] = '\0';
   assertf(st_socketpair(sv) == 0);
-  assertf(send_line(sv[0], "USER bob\001") == 0); // any field, not just a path
+  assertf(!send_line(NULL, sv[0], "USER bob\001", 5,
+                     NULL)); // any field, not just a path
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     assertf(
         ftp_command(HTS_BUF(cmd), cases[i].verb,
                     unescape_http(catbuff, sizeof(catbuff), cases[i].path)));
     if (cases[i].sent == NULL) {
       assertf(strstr(cmd, "DELE") != NULL); // the payload did reach the builder
-      assertf(send_line(sv[0], cmd) == 0);
+      assertf(!send_line(NULL, sv[0], cmd, 5, NULL));
       dropped++;
     } else {
-      assertf(send_line(sv[0], cmd) != 0);
+      assertf(send_line(NULL, sv[0], cmd, 5, NULL));
       strcatbuff(expect, cases[i].sent);
       strcatbuff(expect, "\r\n");
     }
@@ -1753,6 +1959,196 @@ static void st_catchurl_check_bind(T_SOC srv, int port, const char *adr,
 }
 
 /* Every entry point, and the CLI's 8080 and ephemeral binds, use loopback. */
+/* Only a request naming an absolute http or https URL is captured, and a
+   CONNECT is reported as a tunnel. */
+static int st_catchurl_target(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *line;
+    catch_url_status want;
+  } cases[] = {
+      {"GET http://example.com/ HTTP/1.0", CATCH_URL_OK},
+      {"POST HTTP://example.com/a?b=c HTTP/1.1", CATCH_URL_OK},
+      {"GET https://example.com/ HTTP/1.1",
+       HTS_USEOPENSSL ? CATCH_URL_OK : CATCH_URL_ERR_URL},
+      {"CONNECT example.com:443 HTTP/1.1", CATCH_URL_ERR_TUNNEL},
+      {"CONNECT --userdef-cmd=id;:443 HTTP/1.1", CATCH_URL_ERR_TUNNEL},
+      {"connect http://example.com/ HTTP/1.1", CATCH_URL_ERR_TUNNEL},
+      {"GET --userdef-cmd=id;:443 HTTP/1.1", CATCH_URL_ERR_URL},
+      {"GET http:443 HTTP/1.1", CATCH_URL_ERR_URL},
+      {"GET example.com/ HTTP/1.1", CATCH_URL_ERR_URL},
+      {"GET //example.com/ HTTP/1.1", CATCH_URL_ERR_URL},
+      {"GET / HTTP/1.1", CATCH_URL_ERR_URL},
+      {"GET * HTTP/1.1", CATCH_URL_ERR_URL},
+      {"GET ftp://example.com/ HTTP/1.1", CATCH_URL_ERR_URL},
+      {"GET -http://example.com/ HTTP/1.1", CATCH_URL_ERR_URL},
+  };
+
+  char *data = malloct(CATCH_URL_DATA_SIZE);
+  char BIGSTK url[HTS_URLMAXSIZE * 2];
+  char method[CATCH_URL_METHOD_SIZE];
+  char req[256];
+  size_t i;
+  int port;
+  T_SOC srv;
+
+  assertf(data != NULL);
+  srv = st_catchurl_listen(&port);
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    TStamp ms;
+    catch_url_status got;
+
+    snprintf(req, sizeof(req), "%s\r\n\r\n", cases[i].line);
+    got = st_catchurl_stall_run(srv, port, req, HTS_FALSE, CATCH_URL_TIMEOUT,
+                                &ms, HTS_BUF(url), HTS_BUF(method), data);
+    if (got != cases[i].want) {
+      printf("catchurl-target: \"%s\": status %d, want %d\n", cases[i].line,
+             (int) got, (int) cases[i].want);
+      return 1;
+    }
+  }
+  deletesoc(srv);
+  freet(data);
+  printf("catchurl-target self-test OK (%d cases)\n",
+         (int) (sizeof(cases) / sizeof(cases[0])));
+  return 0;
+}
+
+/* Print "hex<TAB>arg": what a POSIX shell must make of arg, as hex. */
+static void st_catchurl_quote_print(const char *want, const char *arg) {
+  for (; *want != '\0'; want++)
+    printf("%02x", (unsigned char) *want);
+  printf("\t%s\n", arg);
+}
+
+/* Does f(out of cap bytes) fit want exactly, and fail empty one byte short? */
+static hts_boolean st_catchurl_fits(char *out, size_t cap, const char *url,
+                                    catch_url_shell shell, hts_boolean command,
+                                    const char *want) {
+  const size_t need = strlen(want) + 1;
+  hts_boolean ok;
+
+  assertf(need <= cap);
+  ok =
+      command
+          ? catch_url_command(hts_buf_at(out, need), url, "hts-post0", shell)
+          : catch_url_shell_arg(hts_buf_at(out, need), url, "hts-post0", shell);
+  if (!ok || strcmp(out, want) != 0)
+    return HTS_FALSE;
+  memset(out, 'X', need);
+  ok = command ? catch_url_command(hts_buf_at(out, need - 1), url, "hts-post0",
+                                   shell)
+               : catch_url_shell_arg(hts_buf_at(out, need - 1), url,
+                                     "hts-post0", shell);
+  return !ok && out[0] == '\0';
+}
+
+/* The lines --catchurl prints, at their exact size and one byte short. */
+static int st_catchurl_command(char *out, size_t cap) {
+  static const char url[] = "http://ex.com/it's";
+  static const char pct[] = "http://ex.com/%PATH%";
+
+  if (!st_catchurl_fits(out, cap, url, CATCH_URL_SHELL_POSIX, HTS_FALSE,
+                        "'http://ex.com/it'\\''s?>postfile:hts-post0'") ||
+      !st_catchurl_fits(out, cap, url, CATCH_URL_SHELL_WINDOWS, HTS_FALSE,
+                        "\"http://ex.com/it's?>postfile:hts-post0\"") ||
+      !st_catchurl_fits(
+          out, cap, url, CATCH_URL_SHELL_POSIX, HTS_TRUE,
+          "\nThe URL is: 'http://ex.com/it'\\''s?>postfile:hts-post0'\n"
+          "You can capture it through: httrack "
+          "'http://ex.com/it'\\''s?>postfile:hts-post0'\n") ||
+      !st_catchurl_fits(out, cap, url, CATCH_URL_SHELL_WINDOWS, HTS_TRUE,
+                        "\nThe URL is: \"http://ex.com/it's?>postfile:hts-"
+                        "post0\"\nYou can capture it through: httrack "
+                        "\"http://ex.com/it's?>postfile:hts-post0\"\n") ||
+      !st_catchurl_fits(out, cap, pct, CATCH_URL_SHELL_POSIX, HTS_TRUE,
+                        "\nThe URL is: 'http://ex.com/%PATH%?>postfile:hts-"
+                        "post0'\nYou can capture it through: httrack "
+                        "'http://ex.com/%PATH%?>postfile:hts-post0'\n") ||
+      !st_catchurl_fits(out, cap, pct, CATCH_URL_SHELL_WINDOWS, HTS_TRUE,
+                        "\nThe URL is: http://ex.com/%PATH%?>postfile:hts-"
+                        "post0\nIt holds a %, which cmd.exe would expand, so "
+                        "quote it by hand before passing it to httrack.\n")) {
+    printf("catchurl-quote: printed lines wrong: %s\n", out);
+    return 1;
+  }
+  return 0;
+}
+
+/* The printed command line quotes the captured URL. Each case's POSIX form
+   goes to the calling test, which pastes it into every shell it has. */
+static int st_catchurl_quote(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *url;
+    const char *posix;   /* what the shell must pass to httrack */
+    const char *windows; /* the printed argument, quotes included; NULL:
+                            none, as cmd.exe expands a '%' inside quotes */
+  } cases[] = {
+      {"http://ex.com/a?b=$(echo$IFS$HOME)",
+       "http://ex.com/a?b=$(echo$IFS$HOME)?>postfile:hts-post0",
+       "\"http://ex.com/a?b=%24(echo%24IFS%24HOME)?>postfile:hts-post0\""},
+      {"http://ex.com/`id`;${HOME}",
+       "http://ex.com/`id`;${HOME}?>postfile:hts-post0",
+       "\"http://ex.com/%60id%60;%24{HOME}?>postfile:hts-post0\""},
+      {"http://ex.com/it's'$(id)'",
+       "http://ex.com/it's'$(id)'?>postfile:hts-post0",
+       "\"http://ex.com/it's'%24(id)'?>postfile:hts-post0\""},
+      {"http://ex.com/a\"b\"&calc",
+       "http://ex.com/a\"b\"&calc?>postfile:hts-post0",
+       "\"http://ex.com/a%22b%22&calc?>postfile:hts-post0\""},
+      {"http://ex.com/a\\'(id)'",
+       "http://ex.com/a%5C'(id)'?>postfile:hts-post0",
+       "\"http://ex.com/a%5C'(id)'?>postfile:hts-post0\""},
+      {"http://ex.com/\x1b[2K\x7f\xc3\xa9!x",
+       "http://ex.com/%1B[2K%7F%C3%A9!x?>postfile:hts-post0",
+       "\"http://ex.com/%1B[2K%7F%C3%A9%21x?>postfile:hts-post0\""},
+      {"http://ex.com/%41%PATH%", "http://ex.com/%41%PATH%?>postfile:hts-post0",
+       NULL},
+  };
+
+  char BIGSTK out[HTS_URLMAXSIZE * 8];
+  char sweep[256];
+  char want[256 * 3 + 32];
+  size_t i, n = 0;
+  int c;
+
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const hts_boolean win = catch_url_shell_arg(
+        HTS_BUF(out), cases[i].url, "hts-post0", CATCH_URL_SHELL_WINDOWS);
+
+    if (cases[i].windows == NULL ? win || out[0] != '\0'
+                                 : !win || strcmp(out, cases[i].windows) != 0) {
+      printf("catchurl-quote: windows form of \"%s\" is %s\n", cases[i].url,
+             out);
+      return 1;
+    }
+    if (!catch_url_shell_arg(HTS_BUF(out), cases[i].url, "hts-post0",
+                             CATCH_URL_SHELL_POSIX))
+      return 1;
+    st_catchurl_quote_print(cases[i].posix, out);
+  }
+  /* every byte a request line can carry */
+  for (c = 1; c < 256; c++) {
+    if (c != ' ')
+      sweep[n++] = (char) c;
+  }
+  sweep[n] = '\0';
+  want[0] = '\0';
+  for (i = 0; i < n; i++) {
+    const unsigned char b = (unsigned char) sweep[i];
+
+    if (b > 0x20 && b < 0x7f && b != '\\')
+      snprintf(want + strlen(want), sizeof(want) - strlen(want), "%c", b);
+    else
+      snprintf(want + strlen(want), sizeof(want) - strlen(want), "%%%02X", b);
+  }
+  strcatbuff(want, "?>postfile:hts-post0");
+  if (!catch_url_shell_arg(HTS_BUF(out), sweep, "hts-post0",
+                           CATCH_URL_SHELL_POSIX))
+    return 1;
+  st_catchurl_quote_print(want, out);
+  return st_catchurl_command(out, sizeof(out));
+}
+
 static int st_catchurl_bind(httrackp *opt, int argc, char **argv) {
   char adr[128];
   T_SOC srv;
@@ -2353,6 +2749,12 @@ const struct selftest_entry selftests_net[] = {
     {"catchurl-stall", "",
      "a silent browser times out, a half-closed one ends the capture at once",
      st_catchurl_stall},
+    {"catchurl-target", "",
+     "only an absolute http or https URL is captured, and a CONNECT is not",
+     st_catchurl_target},
+    {"catchurl-quote", "",
+     "the printed command line quotes the captured URL for each shell",
+     st_catchurl_quote},
     {"catchurl-bind", "",
      "the capture proxy binds loopback and advertises the address it bound",
      st_catchurl_bind},
@@ -2364,6 +2766,9 @@ const struct selftest_entry selftests_net[] = {
     {"xfread-lines", "",
      "peeked line reads match the bytewise fallback on random streams",
      st_xfread_lines},
+    {"xfread-budget", "",
+     "an in-memory body read never takes more than the --max-rate budget",
+     st_xfread_budget},
 #ifndef _WIN32
     {"selectable", "", "which socket numbers may go into an fd_set",
      st_selectable},
@@ -2378,6 +2783,7 @@ const struct selftest_entry selftests_net[] = {
      st_adrauth},
     {"sniname", "[url-address]...", "TLS SNI name taken from a URL address",
      st_sniname},
+    {"tlslib", "", "TLS library version linked at run time", st_tlslib},
     {"ftp-pasv", "pasv|epsv <reply>",
      "the address and port a PASV or EPSV reply parses into", st_ftppasv},
     {"proxyurl", "<proxy-arg> [size]", "parse a -P proxy URL into host/port",
@@ -2395,6 +2801,9 @@ const struct selftest_entry selftests_net[] = {
      st_ftpctrl},
     {"ftp-cmdlen", "",
      "an FTP command too long for its control line is refused", st_ftpcmdlen},
+    {"ftp-sendstall", "",
+     "send_line ends on a stop or timeout when the peer stops reading",
+     st_ftpsendstall},
     {"ftp-bufs", "",
      "FTP host, port error and PASV address stay inside their buffers",
      st_ftpbufs},

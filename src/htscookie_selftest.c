@@ -292,6 +292,15 @@ static int st_cookieport(httrackp *opt, int argc, char **argv) {
       {"", NULL}, // an empty domain is a suffix of every host
       {":8080", NULL},
       {"[]:80", NULL},
+      // a bracket holds an IPv6 literal, and only a port may follow it
+      {"[victim.test].evil.test", NULL},
+      {"[::1].evil.test", NULL},
+      {"[::1]x", NULL},
+      {"[victim.test]", NULL},
+      {"[victim.test]:80", NULL},
+      {"[::1", NULL},
+      {"[victim.test:]", NULL},
+      {"[victim.test:80]", NULL},
       // a URI spells a zone id's '%' as "%25" and a jar carries it bare
       {"[fe80::1%25eth0]:8080", "fe80::1%eth0"},
       {"[fe80::1%25eth0]", "fe80::1%eth0"},
@@ -376,8 +385,8 @@ static int st_cookieport(httrackp *opt, int argc, char **argv) {
       {":8080", "Set-Cookie: pwn=OWNED; path=/", "victim.example", "pwn=OWNED",
        HTS_FALSE, "a host that is only a port must not reach victim.example"},
       // a bracketed single-colon literal keeps a colon when normalised, so a
-      // second pass would file it under "x" while queries ask for "x:1"
-      {"[x:1]:80", "Set-Cookie: odd=O; path=/", "[x:1]:80", "odd=O", HTS_TRUE,
+      // second pass would file it under "a" while queries ask for "a:1"
+      {"[a:1]:80", "Set-Cookie: odd=O; path=/", "[a:1]:80", "odd=O", HTS_TRUE,
        "the store side normalised the host twice"},
       // a link-local host reaches the zone id spelling a browser exports, and
       // stops at another zone
@@ -1434,6 +1443,24 @@ static int st_cookiesetscope(httrackp *opt, int argc, char **argv) {
        HTS_TRUE},
       {"192.168.1.1", "Set-Cookie: ip=1; Domain=1.1", "192.168.1.1", "ip=1",
        HTS_FALSE},
+      // nor any name ending in it, and a resolver reads hexadecimal as IPv4
+      {"127.0.0.9", "Set-Cookie: ia=1; Domain=127.0.0.9", "a.127.0.0.9", "ia=1",
+       HTS_FALSE},
+      {"a.127.0.0.9", "Set-Cookie: ib=1; Domain=127.0.0.9", "127.0.0.9", "ib=1",
+       HTS_FALSE},
+      {"127.9", "Set-Cookie: ic=1; Domain=127.9", "0x7f.1.127.9", "ic=1",
+       HTS_FALSE},
+      {"0x7f.0.0.1", "Set-Cookie: id=1; Domain=0.1", "0x7f.1.0.1", "id=1",
+       HTS_FALSE},
+      {"127.0.0.0x1", "Set-Cookie: if=1; Domain=0.0x1", "127.1.0.0x1", "if=1",
+       HTS_FALSE},
+      {"127.0.0.1", "Set-Cookie: ih=1; Domain=127.0.0.1", "a.127.0.0.1.",
+       "ih=1", HTS_FALSE},
+      {"2130706433", "Set-Cookie: ii=1; Domain=2130706433", "a.2130706433",
+       "ii=1", HTS_FALSE},
+      // a digit inside the last label is still a name
+      {"www.a1.test", "Set-Cookie: ig=1; Domain=a1.test", "x.a1.test", "ig=1",
+       HTS_TRUE},
       // no Domain= stays on its host
       {"del.test", "Set-Cookie: y=1", "del.test", "y=1", HTS_TRUE},
       // an empty or "." Domain=, and an empty Path=, are ignored
@@ -2747,6 +2774,87 @@ static int st_cookiejar(httrackp *opt, int argc, char **argv) {
     (void) UNLINK(link);
     (void) UNLINK(target);
   }
+
+  /* The kernel's fs.protected_symlinks rule, refusing a link in a sticky,
+     world-writable folder unless we or the folder's owner made it. */
+  {
+    static const struct {
+      uid_t link, dir;
+      mode_t mode;
+      hts_boolean foreign;
+    } rules[] = {
+        {2, 0, 01777, HTS_TRUE},  {1, 0, 01777, HTS_FALSE},
+        {0, 0, 01777, HTS_FALSE}, {2, 0, 01775, HTS_FALSE},
+        {2, 0, 0777, HTS_FALSE},  {2, 2, 01777, HTS_FALSE},
+    };
+
+    size_t i;
+
+    for (i = 0; i < sizeof(rules) / sizeof(rules[0]); i++) {
+      if (cookie_link_foreign(rules[i].link, rules[i].dir, rules[i].mode, 1) !=
+          rules[i].foreign) {
+        printf("%s: link rule %u got it wrong\n", LABEL, (unsigned) i);
+        err = 1;
+      }
+    }
+  }
+
+  /* Making another user's link takes root. */
+  if (geteuid() == 0) {
+    char shared[HTS_URLMAXSIZE * 2];
+    char link[HTS_URLMAXSIZE * 2];
+    char target[HTS_URLMAXSIZE * 2];
+    FILE *fp;
+
+    assertf(sprintfbuff(shared, "%sshared", fpath));
+    assertf(sprintfbuff(link, "%s/jar.txt", shared));
+    assertf(sprintfbuff(target, "%sforeign-target.txt", fpath));
+    fp = FOPEN(target, "wb");
+    assertf(fp != NULL);
+    fclose(fp);
+    assertf(mkdir(shared, 0700) == 0 && chmod(shared, 01777) == 0);
+    assertf(symlink("../foreign-target.txt", link) == 0);
+    // root in a user namespace may have no second user to give the link to
+    if (lchown(link, 1, (gid_t) -1) == 0) {
+      int ret;
+
+      jar.data[0] = '\0';
+      assertf(cookie_add(&jar, "foreign", "1", "jar.test", "/") == 0);
+      ret = cookie_save(NULL, &jar, link);
+      cookiejar_slurp(target, HTS_BUF(text));
+      if (ret != -1 || text[0] != '\0') {
+        printf("%s: another user's link in a shared folder left [%s]\n", LABEL,
+               text);
+        err = 1;
+      }
+      // reached through a link of our own, it is refused too
+      {
+        char mine[HTS_URLMAXSIZE * 2];
+
+        assertf(sprintfbuff(mine, "%smine.txt", fpath));
+        assertf(symlink("shared/jar.txt", mine) == 0);
+        ret = cookie_save(NULL, &jar, mine);
+        cookiejar_slurp(target, HTS_BUF(text));
+        if (ret != -1 || text[0] != '\0') {
+          printf("%s: our link to another user's link left [%s]\n", LABEL,
+                 text);
+          err = 1;
+        }
+        (void) UNLINK(mine);
+      }
+      // the shared folder's owner may link from it
+      assertf(chown(shared, 1, (gid_t) -1) == 0 && chmod(shared, 01777) == 0);
+      ret = cookie_save(NULL, &jar, link);
+      cookiejar_slurp(target, HTS_BUF(text));
+      if (ret != 0 || strstr(text, "\tforeign\t1") == NULL) {
+        printf("%s: the shared folder owner's link left [%s]\n", LABEL, text);
+        err = 1;
+      }
+    }
+    (void) UNLINK(link);
+    (void) UNLINK(target);
+    (void) RMDIR(shared);
+  }
 #endif
 
   /* An empty jar empties an existing project jar, and creates none when it is
@@ -3018,6 +3126,12 @@ static int st_cookieflat(httrackp *opt, int argc, char **argv) {
        {FLAT_DOMAIN("example.com", SECURE, "a", "1"),
         FLAT_DOMAIN("example.com", SECURE, "b", "2=3"), NULL},
        "loaded 2 from the document.cookie string in"},
+      // blanks before the start URL, a space and the command line's %20
+      {"a=1",
+       " %20https://www.example.com/x",
+       COOKIE_LOAD_KEEP,
+       {FLAT_DOMAIN("example.com", SECURE, "a", "1"), NULL},
+       "for example.com and its subdomains"},
       // a pasted request header, CRLF, blank lines, empty pairs and blanks
       {"\r\n \t \n Cookie:  a=1;; ;  b=2  \r\n",
        "WWW.Example.CO.UK",

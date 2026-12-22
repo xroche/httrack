@@ -2407,6 +2407,50 @@ static int st_secretslices(httrackp *opt, int argc, char **argv) {
   return err;
 }
 
+/* The work of masking a line must grow linearly with it, even when every
+   secret matches at every other byte and only the word start decides. Only the
+   bytes before an '@', one in three here, may be compared with a secret. It
+   sees only the reads the masker counts in *steps. */
+static int secrets_cost(void) {
+  httrackp *const o = hts_create_opt();
+  char line[2048];
+  size_t steps[2], budget = 0, secret_bytes = 0, k;
+  int i, err = 0;
+
+  if (o == NULL) {
+    fprintf(stderr, "secrets: out of memory\n");
+    return 1;
+  }
+  for (i = 0; i < 32; i++) {
+    char url[256];
+    int j;
+
+    strcpybuff(url, "http://u:x");
+    for (j = 0; j < i; j++)
+      strcatbuff(url, "@:x");
+    strcatbuff(url, "@h/");
+    hts_secret_add_login(o, url);
+    secret_bytes += 1 + 3 * (size_t) i;
+  }
+  for (k = 0; k < 2; k++) {
+    const int reps = k == 0 ? 300 : 600;
+
+    strcpybuff(line, "a/b?");
+    for (i = 0; i < reps; i++)
+      strcatbuff(line, ":x@");
+    steps[k] = secret_mask_steps(o, hts_span_of(line));
+    if (k == 0)
+      budget = strlen(line) * (32 + 1 + secret_bytes / 2);
+  }
+  if (steps[0] == 0 || steps[0] > budget || steps[1] >= 3 * steps[0]) {
+    fprintf(stderr, "secrets: masking cost %lu then %lu steps\n",
+            (unsigned long) steps[0], (unsigned long) steps[1]);
+    err = 1;
+  }
+  hts_free_opt(o);
+  return err;
+}
+
 static int st_secrets(httrackp *opt, int argc, char **argv) {
   httrackp *const o = hts_create_opt();
   FILE *const fp = tmpfile();
@@ -2527,6 +2571,7 @@ static int st_secrets(httrackp *opt, int argc, char **argv) {
   fclose(fp);
   hts_free_opt(o);
   err |= secrets_full();
+  err |= secrets_cost();
   return st_verdict("secrets self-test", err);
 }
 
@@ -6728,6 +6773,39 @@ static int st_loghook_run(httrackp *unused, int argc, char **argv) {
   return st_verdict("loghook", err);
 }
 
+/* Print, for each "address port", whether a crawl may connect to it while a
+   panel listens on argv[0]. */
+static int st_panel(httrackp *opt, int argc, char **argv) {
+  int i;
+
+  (void) opt;
+  if (argc < 3 || argc % 2 != 1) {
+    fprintf(stderr, "usage: -#test=panel <panel-port> <address> <port>...\n");
+    return 1;
+  }
+  hts_set_panel_port(atoi(argv[0]));
+  for (i = 1; i + 1 < argc; i += 2) {
+    SOCaddr a;
+
+    memset(&a, 0, sizeof(a));
+    if (inet_pton(AF_INET, argv[i], &a.m_addr.in.sin_addr) == 1) {
+      a.m_addr.in.sin_family = AF_INET;
+#if HTS_INET6 != 0
+    } else if (inet_pton(AF_INET6, argv[i], &a.m_addr.in6.sin6_addr) == 1) {
+      a.m_addr.in6.sin6_family = AF_INET6;
+#endif
+    } else {
+      fprintf(stderr, "panel: bad address %s\n", argv[i]);
+      hts_set_panel_port(0);
+      return 1;
+    }
+    printf("%s %s %s\n", argv[i], argv[i + 1],
+           hts_addr_is_panel(&a, atoi(argv[i + 1])) ? "refused" : "ok");
+  }
+  hts_set_panel_port(0);
+  return 0;
+}
+
 const struct selftest_entry selftests_lib[] = {
     {"loghook", "", "the per-opt log hook sees what the opt logs",
      st_loghook_run},
@@ -6757,6 +6835,9 @@ const struct selftest_entry selftests_lib[] = {
      "the browser whose header tables this User-Agent gets", st_browserfamily},
     {"headerorder", "<none|chrome|firefox> <dest>",
      "the header order of a request from that browser", st_headerorder},
+    {"panel", "<panel-port> <address> <port>...",
+     "whether a crawl may connect to an address while a panel listens",
+     st_panel},
     {"hashtable", "<count|file>", "coucal hashtable stress test", st_hashtable},
     {"strsafe", "[overflow|overflow-buff|overflow-src [str]]",
      "bounded string-op self-test", st_strsafe},

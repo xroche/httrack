@@ -39,6 +39,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsstrings.h"
 #include "htsescape.h"
 #include "htscharset.h"
+#include "htslines.h"
 #ifdef _WIN32
 #include "htswin32.h"
 #include <io.h> /* _isatty */
@@ -161,16 +162,21 @@ static int ident_url_resolve(const char *lien, const char *origin_adr,
         && ((int) strlen(origin_fil) < HTS_URLMAXSIZE)
         && ((int) strlen(lien) < HTS_URLMAXSIZE)) {
 
+      // an https login never goes out in clear, so leaving https drops it
+      const char *const cleartext_host =
+          adr_scheme_is(origin_adr, "https")
+              ? jump_identification_const(origin_adr)
+              : adr_jump_protocol(origin_adr);
+
       /* patch scheme if necessary */
       if (hts_skip_prefix_ci(&lien, "http:")) {
-        strcpybuff(adrfil->adr,
-                   adr_jump_protocol(origin_adr)); // same host, over http
+        strcpybuff(adrfil->adr, cleartext_host); // same host, over http
       } else if (hts_skip_prefix_ci(&lien, "https:")) {
-        strcpybuff(adrfil->adr, "https://");    // même adresse forcée en https
+        strcpybuff(adrfil->adr, "https://"); // same host, forced to https
         strcatbuff(adrfil->adr, adr_jump_protocol(origin_adr));
       } else if (hts_skip_prefix_ci(&lien, "ftp:")) {
-        strcpybuff(adrfil->adr, "ftp://");      // même adresse forcée en ftp
-        strcatbuff(adrfil->adr, adr_jump_protocol(origin_adr));
+        strcpybuff(adrfil->adr, "ftp://"); // same host, forced to ftp
+        strcatbuff(adrfil->adr, cleartext_host);
       } else {
         strcpybuff(adrfil->adr, origin_adr);    // même adresse ; et même éventuel protocole
       }
@@ -352,15 +358,17 @@ int lienrelatif(hts_buf s, const char *link, const char *curr_fil) {
   a = curr;
   if (*a == '/')
     a++;
+  // "../" outgrows the "a/" it replaces, so two legal paths can overflow s
   while(*a)
-    if (*(a++) == '/')
-      hts_buf_cat(s, "../");
+    if (*(a++) == '/' && !hts_buf_try_cat(s, "../"))
+      return -1;
 
-  if (slash)
-    hts_buf_cat(s, "/"); // keep it absolute!
+  if (slash && !hts_buf_try_cat(s, "/")) // keep it absolute!
+    return -1;
 
   // we are in the starting directory, copy
-  hts_buf_cat(s, link + ((*link == '/') ? 1 : 0));
+  if (!hts_buf_try_cat(s, link + ((*link == '/') ? 1 : 0)))
+    return -1;
 
   /* Security check */
   if (strlen(s.p) >= HTS_URLMAXSIZE)
@@ -575,6 +583,7 @@ int verif_backblue(httrackp *opt, const char *base) {
       if (!hts_fwrite_exact(gifs[i].data, gifs[i].size, fp))
         ret = 1;
       fclose(fp);
+      hts_owned_note(opt, path, HTS_OWNED_THIS_RUN);
       usercommand(opt, 0, NULL, hts_optpath(opt, base, gifs[i].name), "", "");
     } else
       ret = 1;
@@ -634,7 +643,9 @@ HTS_INLINE int rech_tageq_all(const char *adr, const char *s) {
           if (hts_strncasecmp(&adr[p], s, s_len) == 0 &&
               (is_realspace(adr[p + s_len]) || adr[p + s_len] == '=')) {
             p += s_len;
-            p += (int) strspn(&adr[p], HTS_REALSPACES "=");
+            /* Within the window too, as each tag before it rescans these. */
+            while (p < 4096 && (is_realspace(adr[p]) || adr[p] == '='))
+              p++;
             return p;
           }
           token = &adr[p];
@@ -650,15 +661,21 @@ HTS_INLINE int rech_tageq_all(const char *adr, const char *s) {
 HTS_INLINE int rech_endtoken(const char *adr, const char **start) {
   char quote = '\0';
   int length = 0;
+  /* One budget for the blanks and the value, so an unterminated value is not
+     read to the page end once per tag. */
+  int left = HTS_ENDTOKEN_MAX;
 
   /* HTS_SPACES would eat the quote, so trim only whitespace here (#1915). */
-  adr += strspn(adr, HTS_REALSPACES);
+  for (; left > 0 && is_realspace(*adr); left--)
+    adr++;
   if (*adr == '"' || *adr == '\'') {
     quote = *adr++;
-    adr += strspn(adr, HTS_REALSPACES);
+    for (; left > 0 && is_realspace(*adr); left--)
+      adr++;
   }
   *start = adr;
-  while(*adr != 0 && *adr != quote && (quote != '\0' || !is_space(*adr))) {
+  while (length < left && *adr != 0 && *adr != quote &&
+         (quote != '\0' || !is_space(*adr))) {
     length++;
     adr++;
   }
@@ -680,13 +697,11 @@ HTS_INLINE int __rech_tageqbegdigits(const char *adr, const char *s) {
   return 0;
 }
 
-// teste si le tag contenu dans from est égal à "tag"
-HTS_INLINE int check_tag(const char *from, const char *tag) {
-  const char *a = from + 1;
+HTS_INLINE int check_tag_name(const char *name, const char *tag) {
+  const char *a = name;
   size_t i = 0;
   char s[256];
 
-  a += strspn(a, HTS_SPACES);
   for (; (hts_isalnum((unsigned char) *a) || (*a == '/')) && i + 1 < sizeof(s);
        i++, a++) {
     s[i] = *a;
@@ -1577,7 +1592,8 @@ static hts_boolean rename_over_aside(httrackp *opt, const char *csrc,
 }
 
 hts_boolean hts_write_file(const char *file, hts_span data) {
-  FILE *const fp = FOPEN(file, "wb");
+  /* the change report and the run record list URLs with their logins */
+  FILE *const fp = hts_fopen_private(file, "wb");
   hts_boolean written;
 
   if (fp == NULL)

@@ -33,6 +33,7 @@ Please visit our Website: http://www.httrack.com
 #include "htscore.h"
 #include "htsbase.h"
 #include "htsio.h"
+#include "htsrandom.h"
 
 /* MIME/MHTML writer states, held in opt->state.mimehtml_created. */
 #define MIMEHTML_NONE 0    /* no part written yet */
@@ -40,23 +41,47 @@ Please visit our Website: http://www.httrack.com
 #define MIMEHTML_HELD 2    /* holding parts in ~index.mht.part, no root yet */
 #define MIMEHTML_FAILED (-1)
 
+#define MIMEHTML_TOKEN_BYTES 16
+#define MIMEHTML_TOKEN_SIZE (MIMEHTML_TOKEN_BYTES * 2 + 1)
+
+/* Fill `token` with MIMEHTML_TOKEN_BYTES random bytes in hex. HTS_FALSE, with
+   `token` untouched, when no secure random source is available. */
+static hts_boolean mimehtml_token(hts_buf token) {
+  static const char hex[] = "0123456789abcdef";
+  unsigned char raw[MIMEHTML_TOKEN_BYTES];
+  size_t i;
+
+  assertf(token.size >= MIMEHTML_TOKEN_SIZE);
+  if (!hts_random_bytes(raw, sizeof(raw)))
+    return HTS_FALSE;
+  for (i = 0; i < sizeof(raw); i++) {
+    token.p[i * 2] = hex[raw[i] >> 4];
+    token.p[i * 2 + 1] = hex[raw[i] & 15];
+  }
+  token.p[sizeof(raw) * 2] = '\0';
+  return HTS_TRUE;
+}
+
 /* Without start=, RFC 2387 defaults the root to the first part, whichever file
    the mirror happened to finish first. `startcid` is NULL when the archive
    holds no page. */
 static void mimehtml_write_header(httrackp *opt, const char *startcid) {
   char BIGSTK currtime[256];
+  char msgid[MIMEHTML_TOKEN_SIZE];
 
+  /* The Message-ID only needs to be unique, so a failed draw keeps the time. */
+  if (!mimehtml_token(HTS_BUF(msgid)))
+    msgid[0] = '\0';
   time_gmt_rfc822(HTS_BUF(currtime));
   fprintf(opt->state.mimefp,
           "From: HTTrack Website Copier <nobody@localhost>\r\n"
           "Subject: Local mirror\r\n"
           "Date: %s\r\n"
-          "Message-ID: <httrack_%d_%d@localhost>\r\n"
+          "Message-ID: <httrack_%d_%s@localhost>\r\n"
           "Content-Type: multipart/related;\r\n"
           "\tboundary=\"%s\";\r\n"
           "\ttype=\"text/html\"",
-          currtime, (int) time(NULL), (int) rand(),
-          StringBuff(opt->state.mimemid));
+          currtime, (int) time(NULL), msgid, StringBuff(opt->state.mimemid));
   if (startcid != NULL) {
     fprintf(opt->state.mimefp, ";\r\n\tstart=\"<%s>\"", startcid);
   }
@@ -123,7 +148,7 @@ void mimehtml_add_file(httrackp *opt, const char *save, const char *adr,
       adr = NULL;
     }
     if (save != NULL && opt != NULL && adr != NULL && adr[0] &&
-        strnotempty(save) && fexist_utf8(save)) {
+        strnotempty(save) && hts_owned_file(opt, save) && fexist_utf8(save)) {
       const char *rsc_save = save;
       const char *rsc_fil = strrchr(fil, '/');
       /* Read the part before naming it as start=, since a part that fails to
@@ -145,12 +170,21 @@ void mimehtml_add_file(httrackp *opt, const char *save, const char *adr,
 
         make_content_id(adr, fil, HTS_BUF(cid));
         if (opt->state.mimehtml_created == MIMEHTML_NONE) {
-          srand((unsigned int) time(NULL));
-          StringRoom(opt->state.mimemid, 256);
-          snprintf(StringBuffRW(opt->state.mimemid), 256,
-                   "----=_MIMEPart_%d_%d_=----", (int) time(NULL),
-                   (int) rand());
-          StringSetLength(opt->state.mimemid, -1);
+          char token[MIMEHTML_TOKEN_SIZE];
+
+          /* Pages go in unencoded, so a page that can guess the boundary can
+             end its part and forge the next ones: no weaker fallback. */
+          if (mimehtml_token(HTS_BUF(token))) {
+            StringCopy(opt->state.mimemid, "----=_MIMEPart_");
+            StringCat(opt->state.mimemid, token);
+            StringCat(opt->state.mimemid, "_=----");
+          } else {
+            opt->state.mimehtml_created = MIMEHTML_FAILED;
+            hts_log_print(opt, LOG_ERROR,
+                          "no secure random source, index.mht not created");
+          }
+        }
+        if (opt->state.mimehtml_created == MIMEHTML_NONE) {
           if (isHtml) {
             mimehtml_create(opt, cid);
           } else {

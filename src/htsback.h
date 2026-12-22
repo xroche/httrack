@@ -74,6 +74,7 @@ struct hts_fetch_end {
   hts_boolean wrote;     /* Do its own bytes stand at its save name? */
   int stop_reason;       /* Which hts_run_reason stop ended it? 0 if none. */
   hts_boolean cut_short; /* Did its FTP data connection close early? */
+  hts_boolean spilled;   /* Was a page too large for memory saved to disk? */
   char payload_sha256[65]; /* hex SHA-256 of the body as received, or "" */
 };
 
@@ -223,6 +224,10 @@ hts_boolean back_delayed_settled_empty(const lien_back *back);
    back is renamed to newname. A placeholder being written is kept. */
 void back_delayed_drop_stale(httrackp *opt, const lien_back *back,
                              const char *newname);
+/* Move the copy a -%D0 placeholder kept after a 304 or an error to newname.
+   It refuses when newname exists, or when a link took the old name this run. */
+void back_delayed_move_previous(httrackp *opt, cache_back *cache,
+                                const lien_back *back, const char *newname);
 /* Release back's socket, buffers and temporary file, and mark it free. NULL
    does nothing. */
 void back_clear_entry(lien_back *back);
@@ -329,6 +334,11 @@ void back_transfers_cancel(httrackp *opt, struct_back *sback);
 /* Apply every queued cancel, by save path and by hts_cancel_transfer().
    Crawl thread only. */
 void back_apply_cancels(httrackp *opt, struct_back *sback);
+
+/* When does -E maxtime stop work that starts at from_ms on the mirror clock?
+   That is the later of from_ms and maxtime, plus the grace the crawl gives
+   open transfers, in ms. 0 without -E. */
+HTS_CHECK_RESULT TStamp back_maxtime_deadline_ms(int maxtime, TStamp from_ms);
 
 #endif
 

@@ -128,6 +128,9 @@ HTS_CHECK_RESULT hts_boolean cmdl_add(cmdl_argv *cmd, const char *token);
 HTS_CHECK_RESULT hts_boolean cmdl_ins(cmdl_argv *cmd, const char *token,
                                       int pos);
 
+/* Remove slot 0 <= pos < argc, shifting the entries above it down by one. */
+void cmdl_del(cmdl_argv *cmd, int pos);
+
 /* Mark slot pos as an option's parameter; see cmdl_argv::param. */
 void cmdl_mark_param(cmdl_argv *cmd, int pos);
 

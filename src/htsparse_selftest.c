@@ -35,8 +35,36 @@ Please visit our Website: http://www.httrack.com
 
 #include "htsselftest_int.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
+
+/* May a directory-like string be a relative path? Past a "//host", every
+   printable ASCII byte must be a path character of RFC 3986 (pchar or '/'),
+   and a first segment holding ':' would be a scheme (RFC 3986 4.2). */
+static hts_boolean dirtylink_path_ok(const char *s) {
+  static const char pchar[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUV"
+                              "WXYZ0123456789-._~!$&'()*+,;=:@%/";
+  const char *p = s;
+  const char *const slash = strchr(s, '/');
+
+  if (slash != NULL && slash > s && memchr(s, ':', (size_t) (slash - s)))
+    return HTS_FALSE;
+  if (slash == NULL && strchr(s, ':') != NULL)
+    return HTS_FALSE;
+  if (p[0] == '/' && p[1] == '/') {
+    p += 2;
+    while (*p != '\0' && *p != '/')
+      p++;
+  }
+  for (; *p != '\0'; p++) {
+    const unsigned char c = (unsigned char) *p;
+
+    if (c >= 0x20 && c < 0x7f && strchr(pchar, c) == NULL)
+      return HTS_FALSE;
+  }
+  return HTS_TRUE;
+}
 
 /* This models hts_dirty_link_is_url from the parser's intent. */
 static hts_boolean dirtylink_model(httrackp *opt, const char *str, char lastc,
@@ -74,11 +102,19 @@ static hts_boolean dirtylink_model(httrackp *opt, const char *str, char lastc,
   /* a string the source continues with '+' is an expression, so only an
      extension speaks for it */
   if (lastc != '+') {
-    if (hts_starts_with_ci(cut, "http:") || hts_starts_with_ci(cut, "ftp:")
+    /* a scheme counts only with a host after its "//" */
+    size_t skip = 0;
+
+    if (hts_starts_with_ci(cut, "http:") || hts_starts_with_ci(cut, "ftp:"))
+      skip = cut[3] == ':' ? 4 : 5;
 #if HTS_USEOPENSSL
-        || hts_starts_with_ci(cut, "https:")
+    else if (hts_starts_with_ci(cut, "https:"))
+      skip = 6;
 #endif
-    )
+    /* a host starts with no blank and no path separator */
+    if (skip != 0 && strncmp(cut + skip, "//", 2) == 0 &&
+        cut[skip + 2] != '\0' && cut[skip + 2] != '/' &&
+        cut[skip + 2] != '\\' && !hts_isspace((unsigned char) cut[skip + 2]))
       return HTS_TRUE;
     for (i = 0; i < len; i++) {
       if (cut[i] == '/')
@@ -86,7 +122,7 @@ static hts_boolean dirtylink_model(httrackp *opt, const char *str, char lastc,
       else
         named++;
     }
-    if (cut[len - 1] == '/' && inscript &&
+    if (cut[len - 1] == '/' && inscript && dirtylink_path_ok(cut) &&
         (opens_path || (slashes >= 2 && named != 0)))
       return HTS_TRUE;
   }
@@ -135,7 +171,7 @@ static void dirtylink_case(httrackp *opt, selftest_sweep *sw, const char *str) {
 
 /* This tries every string of up to four bytes over the predicate's alphabet. */
 static void dirtylink_enumerate_bytes(httrackp *opt, selftest_sweep *sw) {
-  static const char alphabet[] = "/?#&.:+*<>,\"'a@ ";
+  static const char alphabet[] = "/?#&.:+*<>,\"'a@ [\\]^|{}`";
   const size_t n = sizeof(alphabet) - 1;
   char buf[8];
   size_t len;
@@ -161,9 +197,9 @@ static void dirtylink_enumerate_bytes(httrackp *opt, selftest_sweep *sw) {
 /* These tokens reach what four bytes cannot: a scheme, a name, an extension. */
 static void dirtylink_enumerate_tokens(httrackp *opt, selftest_sweep *sw) {
   static const char *const tok[] = {
-      "",      "http:", "HTTPS:", "ftp:", "mailto:", "a",  ".gif",
-      ".php",  "a.gif", "/",      "//",   "#x",      "?q", "&amp;",
-      "&#35;", "@",     ".",      ":",    "+",       " "};
+      "",      "http:", "HTTPS:", "ftp:", "mailto:", "a",     ".gif",  ".php",
+      "a.gif", "/",     "//",     "#x",   "?q",      "&amp;", "&#35;", "@",
+      ".",     ":",     "+",      " ",    "//",      "x",     "^"};
   const size_t n = sizeof(tok) / sizeof(tok[0]);
   char buf[64];
   size_t i, j, k;
@@ -213,6 +249,34 @@ static int parse_selftest_dirtylink(httrackp *opt, hts_boolean dump) {
       {"HTTP://ex.co/", ')', HTS_FALSE, HTS_TRUE},
       {"ftp://ex.co/", ')', HTS_FALSE, HTS_TRUE},
       {"mailto:a@b.c", ')', HTS_TRUE, HTS_FALSE},
+      /* but a scheme alone names no host: url.replace(/^http:/, "https:") */
+      {"https:", ')', HTS_TRUE, HTS_FALSE},
+      {"HTTP:", ';', HTS_TRUE, HTS_FALSE},
+      {"http://", ';', HTS_TRUE, HTS_FALSE},
+      {"ftp:///", ')', HTS_FALSE, HTS_FALSE},
+      {"http://#top", ')', HTS_TRUE, HTS_FALSE},
+      {"http://x", ')', HTS_TRUE, HTS_TRUE},
+      {"http:// x/", ')', HTS_TRUE, HTS_FALSE},
+      {"http://\\x", ')', HTS_TRUE, HTS_FALSE},
+      {"http://?q", ')', HTS_TRUE, HTS_FALSE},
+      {"http:a/b/", ')', HTS_TRUE, HTS_FALSE},
+      {"a/b:c/", ')', HTS_TRUE, HTS_TRUE},
+      /* a path holds no blank and no regex byte, so these are not links */
+      {"/[0-9]+/", ')', HTS_TRUE, HTS_FALSE},
+      {"/a\\d/b/", ')', HTS_TRUE, HTS_FALSE},
+      {"/^a|b/", ')', HTS_TRUE, HTS_FALSE},
+      {"/{id}/x/", ')', HTS_TRUE, HTS_FALSE},
+      {"/a]b/x/", ')', HTS_TRUE, HTS_FALSE},
+      {"a|b/c/", ')', HTS_TRUE, HTS_FALSE},
+      {"/{x/y/", ')', HTS_TRUE, HTS_FALSE},
+      {"/x}/y/", ')', HTS_TRUE, HTS_FALSE},
+      {"a`b/c/", ')', HTS_TRUE, HTS_FALSE},
+      /* a bracket in a host is no regex */
+      {"//[::1]/a/", ')', HTS_TRUE, HTS_TRUE},
+      {"//[::1]/a[/", ')', HTS_TRUE, HTS_FALSE},
+      {"See http://ex.co/guides/", ')', HTS_TRUE, HTS_FALSE},
+      /* while an extension still speaks for such a string */
+      {"a b/c.gif", ')', HTS_TRUE, HTS_TRUE},
       {"javascript:void(0)", ')', HTS_TRUE, HTS_FALSE},
       /* an extension names a file, even where the string is concatenated */
       {"a.gif", '+', HTS_TRUE, HTS_TRUE},
@@ -519,10 +583,14 @@ matched:
     } else if (a[i] == '"' || a[i] == '\'' || a[i] == '\t' || a[i] == '\r' ||
                a[i] == '\n') {
       return HTS_FALSE;
-    } else if (a[i] != ' ') {
+    } else if (n == 0 && a[i] == '\\' && i + 1 == (size_t) len) {
+      return HTS_FALSE;
+    } else if (!is_space(a[i])) {
       n++;
     }
   }
+  if (n == 0) /* blanks only */
+    return HTS_FALSE;
   *offset = (int) (a - cursor);
   *length = len;
   return HTS_TRUE;
@@ -589,8 +657,8 @@ static void jsscan_sweep(httrackp *opt, selftest_sweep *sw) {
   static const char *const sep[] = {"=", "(", ",", "", " ="};
   static const char *const quote[] = {"\"", "'", ""};
   static const char *const operand[] = {
-      "a.gif", "text/html", "GET",     ",x",    "x;y",    "",
-      "a b",   "./a.js",    "../a.js", "/a.js", "..x.js", "http://h/a.js"};
+      "a.gif",  "text/html", "GET",   ",x",     "x;y",           "",  "a b",
+      "./a.js", "../a.js",   "/a.js", "..x.js", "http://h/a.js", " ", "\f"};
   static const char *const tail[] = {";", ")", ",", "\n", " ;", "", "x"};
   char text[128];
   size_t p, w, s, q, o, t;
@@ -721,6 +789,16 @@ static int parse_selftest_jsscan(httrackp *opt, hts_boolean dump) {
       /* an operand holding code is not a URL */
       {"x.src=\",a.gif\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
       {"x.src=\"\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      /* nor one of blanks only */
+      {"x.src=\" \";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"x.src=\" \f\v\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"w.open(' ')", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"url(\" \")", 0, HTS_FALSE, HTS_TRUE, HTS_FALSE, 0, 0},
+      /* nor a lone backslash, which escapes the closing quote */
+      {"x.src=\"\\\";y=\"q\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"x.src=\" \\\";y=\"q\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"w.open('\\');y='q';", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"x.src=\" a.gif\";", 1, HTS_FALSE, HTS_FALSE, HTS_TRUE, 6, 6},
       /* a script inside a tag ends on the attribute's own quote */
       {"x.src='a.gif'\"", 1, HTS_TRUE, HTS_FALSE, HTS_TRUE, 6, 5},
       /* a module specifier is followed when it is a path, and export takes
@@ -1202,6 +1280,58 @@ static int st_linkdir(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+static int st_srcset(httrackp *opt, int argc, char **argv) {
+  size_t i;
+
+  /* Each row is the text after a candidate URL, the value's quote, whether
+     whitespace or any quote ends the value, then where the descriptor must
+     stop and where the next candidate must start (-1: none). */
+  static const struct {
+    const char *rest;
+    char quote;
+    hts_boolean unquoted;
+    int desc_end;
+    int next;
+  } cases[] = {
+      {" 2x, b.gif 1x\">", '"', HTS_FALSE, 3, 5},
+      {",  ,b.gif\">", '"', HTS_FALSE, 0, 4},
+      {" 2x\" alt=\"a, b\">", '"', HTS_FALSE, 3, -1},
+      /* a quoted value runs past a quote of the other kind */
+      {" 2x'y, b.gif\">", '"', HTS_FALSE, 5, 7},
+      {",b.gif 2x>", '\0', HTS_TRUE, 0, 1},
+      {",,b.gif>", '\0', HTS_TRUE, 0, 2},
+      /* whitespace closes an unquoted value, after a comma or a descriptor */
+      {", alt=\"x\">", '\0', HTS_TRUE, 0, -1},
+      {" 2x, alt=\"x\">", '\0', HTS_TRUE, 0, -1},
+      {",\talt=\"x\">", '\0', HTS_TRUE, 0, -1},
+      {", alt='a b'>", '\0', HTS_TRUE, 0, -1},
+      /* a stray quote stops the walk rather than the tag's end */
+      {"'srcset=a'srcset=a'srcset=a'>", '\0', HTS_TRUE, 0, -1},
+  };
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    const char *const rest = cases[i].rest;
+    const char *next = NULL;
+    const char *const end = hts_srcset_skip(hts_span_of(rest), cases[i].quote,
+                                            cases[i].unquoted, &next);
+    const int got_end = (int) (end - rest);
+    const int got_next = next != NULL ? (int) (next - rest) : -1;
+
+    if (got_end != cases[i].desc_end || got_next != cases[i].next) {
+      fprintf(stderr,
+              "srcset \"%s\": descriptor end %d wanted %d, next %d "
+              "wanted %d\n",
+              rest, got_end, cases[i].desc_end, got_next, cases[i].next);
+      assertf(!"srcset case failed");
+    }
+  }
+  printf("srcset self-test OK\n");
+  return 0;
+}
+
 static int st_dirtylink(httrackp *opt, int argc, char **argv) {
   return parse_selftest_dirtylink(
       opt, (argc > 0 && strcmp(argv[0], "dump") == 0) ? HTS_TRUE : HTS_FALSE);
@@ -1653,11 +1783,29 @@ static int st_sink(httrackp *opt, int argc, char **argv) {
                {HTS_FALSE, 8, "a%3C"},
                {HTS_FALSE, 9, "a%3Cb"}};
 
+    /* A footer URL cannot close any attribute; a header value keeps blanks. */
+    static const struct {
+      hts_boolean url;
+      const char *want;
+    } footer[] = {{HTS_TRUE, "a%22b%27c%3Cd%3Ee&f%20g%09h%0Ai%0Cj%0Dk"},
+                  {HTS_FALSE, "a%22b%27c%3Cd%3Ee&f g\th\ni\fj\rk"}};
+
     size_t k;
 
+    for (k = 0; k < sizeof(footer) / sizeof(footer[0]); k++) {
+      char buf[64];
+      const char *got = hts_parse_escape_selftest(
+          HTS_FALSE, footer[k].url, "a\"b'c<d>e&f g\th\ni\fj\rk", HTS_BUF(buf));
+
+      if (strcmp(got, footer[k].want) != 0) {
+        fprintf(stderr, "footer escape case %d: got \"%s\", wanted \"%s\"\n",
+                (int) k, got, footer[k].want);
+        err = 1;
+      }
+    }
     for (k = 0; k < sizeof(esc) / sizeof(esc[0]); k++) {
       char buf[16];
-      const char *got = hts_parse_escape_selftest(esc[k].parens,
+      const char *got = hts_parse_escape_selftest(esc[k].parens, HTS_TRUE,
                                                   esc[k].parens ? "a(b" : "a<b",
                                                   hts_buf_at(buf, esc[k].size));
 
@@ -1668,11 +1816,140 @@ static int st_sink(httrackp *opt, int argc, char **argv) {
       }
     }
   }
+  /* A write past the limit is turned down whole, and so is every later one.
+     An escaped write of "abcd" reserves 6 * 4 + 1024 = 1048 bytes. */
+  {
+    static const struct {
+      size_t limit;
+      hts_boolean escaped;
+      int count;
+      const char *tail;
+      size_t want;
+      hts_boolean want_capped;
+    } lim[] = {
+        {8, HTS_FALSE, 2, NULL, 8, HTS_FALSE}, /* exactly full fits */
+        {8, HTS_FALSE, 3, NULL, 8, HTS_TRUE},
+        {7, HTS_FALSE, 2, NULL, 4, HTS_TRUE},
+        {9, HTS_FALSE, 2, "a", 9, HTS_FALSE},
+        {9, HTS_FALSE, 3, "a", 8, HTS_TRUE}, /* "a" fits, but after a refusal */
+        {0, HTS_FALSE, 1, NULL, 0, HTS_TRUE},
+        {1048, HTS_TRUE, 1, NULL, 4, HTS_FALSE},
+        {1047, HTS_TRUE, 1, NULL, 0, HTS_TRUE},
+        {8192, HTS_TRUE, 1787, NULL, 7148, HTS_FALSE},
+        {8192, HTS_TRUE, 1788, NULL, 7148, HTS_TRUE},
+        {8192, HTS_TRUE, 100000, NULL, 7148, HTS_TRUE},
+    };
+
+    size_t k;
+
+    for (k = 0; k < sizeof(lim) / sizeof(lim[0]); k++) {
+      hts_boolean capped = HTS_FALSE;
+      const size_t got =
+          hts_parse_sink_limit_selftest(lim[k].limit, lim[k].escaped, "abcd",
+                                        lim[k].count, lim[k].tail, &capped);
+
+      if (got != lim[k].want || capped != lim[k].want_capped) {
+        fprintf(stderr, "sink limit case %d: kept %d bytes, capped %d\n",
+                (int) k, (int) got, (int) capped);
+        err = 1;
+      }
+    }
+  }
+  /* 256 MiB up to a 64 MiB page, then four times the page, at most INT_MAX. */
+  {
+    static const struct {
+      LLint page_size;
+      LLint want;
+    } pol[] = {
+        {-1, (LLint) 256 * 1024 * 1024},
+        {0, (LLint) 256 * 1024 * 1024},
+        {(LLint) 64 * 1024 * 1024, (LLint) 256 * 1024 * 1024},
+        {(LLint) 64 * 1024 * 1024 + 1, (LLint) 256 * 1024 * 1024 + 4},
+        {INT_MAX / 4, (LLint) (INT_MAX / 4) * 4},
+        {INT_MAX / 4 + 1, INT_MAX},
+        {(LLint) INT_MAX * 4096, INT_MAX},
+    };
+
+    size_t k;
+
+    for (k = 0; k < sizeof(pol) / sizeof(pol[0]); k++) {
+      const size_t got = hts_parse_sink_limit(pol[k].page_size);
+
+      if (got != (size_t) pol[k].want) {
+        fprintf(stderr, "sink limit for page case %d: got " LLintP "\n",
+                (int) k, (LLint) got);
+        err = 1;
+      }
+    }
+  }
   if (err) {
     printf("sink self-test FAILED\n");
     return 1;
   }
   printf("sink self-test OK (%d cases)\n", (int) i);
+  return 0;
+}
+
+/* A postprocess hook that hands back its own buffer, carg's hts_buf. */
+static int __cdecl sink_crawl_postprocess(t_hts_callbackarg *carg,
+                                          httrackp *opt, char **html, int *len,
+                                          const char *adr, const char *fil) {
+  const hts_buf *const reply = (const hts_buf *) CALLBACKARG_USERDEF(carg);
+
+  (void) opt;
+  (void) adr;
+  (void) fil;
+  *html = reply->p;
+  *len = (int) reply->size;
+  return 1;
+}
+
+/* -#test=sink-crawl <min-limit> <reply-bytes> <url> <dir> [word]...: mirrors
+   url with hts_parse_sink_limit()'s floor lowered to min-limit, and with a
+   postprocess hook replying reply-bytes of 'z' unless that is 0. */
+static int st_sinkcrawl(httrackp *opt, int argc, char **argv) {
+  /* -q without Q: the shell reads hts-log.txt */
+  char name[] = "httrack", o[] = "-O", quiet[] = "-q", nosandbox[] = "-@s0";
+  char *args[16];
+  int nargs = 0, i;
+  long min_limit, reply_size;
+  hts_buf reply = {NULL, 0};
+  httrackp *run;
+
+  (void) opt;
+  if (argc < 4 || argc > 4 + 8) {
+    printf("usage: -#test=sink-crawl <min-limit> <reply-bytes> <url> <dir> "
+           "[word]...\n");
+    return 1;
+  }
+  min_limit = strtol(argv[0], NULL, 10);
+  reply_size = strtol(argv[1], NULL, 10);
+  if (min_limit <= 0 || reply_size < 0) {
+    printf("sink-crawl: bad size\n");
+    return 1;
+  }
+  args[nargs++] = name;
+  args[nargs++] = argv[2];
+  args[nargs++] = o;
+  args[nargs++] = argv[3];
+  args[nargs++] = quiet;
+  args[nargs++] = nosandbox;
+  for (i = 4; i < argc; i++)
+    args[nargs++] = argv[i];
+  run = hts_create_opt();
+  if (reply_size != 0) {
+    reply.size = (size_t) reply_size;
+    reply.p = (char *) malloct(reply.size);
+    assertf(reply.p != NULL);
+    memset(reply.p, 'z', reply.size);
+    CHAIN_FUNCTION(run, postprocess, sink_crawl_postprocess, &reply);
+  }
+  hts_parse_sink_set_min_limit((LLint) min_limit);
+  (void) hts_main2(nargs, args, run); /* the shell reads the mirror */
+  hts_parse_sink_set_min_limit(0);
+  hts_free_opt(run);
+  freet(reply.p);
+  printf("sink-crawl: done\n");
   return 0;
 }
 
@@ -2421,6 +2698,10 @@ const struct selftest_entry selftests_parse[] = {
      "the script automaton per byte: a quote in a regex or a template literal "
      "opens no string, and a division stays one",
      st_jsstates},
+    {"srcset", "",
+     "where does a srcset descriptor end, and the next candidate start? "
+     "whitespace or a stray quote ends an unquoted value",
+     st_srcset},
     {"jsimport", "",
      "is a quoted string the operand of a dynamic import(), whose base is the "
      "script and not the page?",
@@ -2437,6 +2718,10 @@ const struct selftest_entry selftests_parse[] = {
      "the parser's output writers: escaping per script state, and nothing "
      "buffered for a page not saved as HTML",
      st_sink},
+    {"sink-crawl", "<min-limit> <reply-bytes> <url> <dir> [word]...",
+     "mirror url with a lowered rewritten-page cap, and an optional "
+     "postprocess reply",
+     st_sinkcrawl},
     {"statstick", "",
      "engine_stats_tick throttle: a full engine_stats() every "
      "HTS_STATS_TICK calls, the counter resets on each",

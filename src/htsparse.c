@@ -33,6 +33,7 @@ Please visit our Website: http://www.httrack.com
 /* ------------------------------------------------------------ */
 
 #include <fcntl.h>
+#include <limits.h>
 
 /* File defs */
 #include "htscore.h"
@@ -77,8 +78,9 @@ Please visit our Website: http://www.httrack.com
 #define HT_add_adr                                                             \
   do {                                                                         \
     if (ps->sink.enabled && ps->html != ps->lastsaved) {                       \
-      sink_add_n(&ps->sink, hts_span_at(ps->lastsaved,                         \
-                                        (size_t) (ps->html - ps->lastsaved))); \
+      sink_add_n(&ps->sink,                                                    \
+                 hts_span_at(served_at(ps->served, r, ps->lastsaved),          \
+                             (size_t) (ps->html - ps->lastsaved)));            \
       ps->lastsaved = ps->html;                                                \
     }                                                                          \
   } while (0)
@@ -540,22 +542,22 @@ static void hts_automate_increment(const script_automate *aut, int steps) {
   }
 }
 
-/* Percent-encode the angle brackets of a string so it is safe to embed inside
-   an HTML comment (the default footer) or any other HTML context. A URL holding
-   "-->" would otherwise close the footer comment and inject markup (issue #165).
-   Raw '<' and '>' are not valid URL characters, so encoding them is harmless. */
-static const char *html_inline_safe(const char *src, hts_buf dst) {
+/* Percent-encode what lets a footer value leave its comment (#165), text or
+   quoted attribute, and with 'url' blanks and controls for an unquoted one. */
+static const char *html_inline_safe(const char *src, hts_buf dst,
+                                    const hts_boolean url) {
+  static const char hex[] = "0123456789ABCDEF";
   size_t i, j;
 
   for (i = 0, j = 0; src[i] != '\0' && j + 4 < dst.size; i++) {
-    const char c = src[i];
+    const unsigned char c = (unsigned char) src[i];
 
-    if (c == '<' || c == '>') {
+    if (c == '<' || c == '>' || c == '"' || c == '\'' || (url && c <= ' ')) {
       dst.p[j++] = '%';
-      dst.p[j++] = '3';
-      dst.p[j++] = (c == '<') ? 'C' : 'E';
+      dst.p[j++] = hex[c / 16];
+      dst.p[j++] = hex[c % 16];
     } else {
-      dst.p[j++] = c;
+      dst.p[j++] = (char) c;
     }
   }
   dst.p[j] = '\0';
@@ -630,6 +632,26 @@ static hts_boolean is_http_method(hts_span s) {
   return hts_span_index_ci(s, methods) >= 0;
 }
 
+/* Does s open with a scheme we fetch, then "//" and a host? A bare "https:"
+   is a protocol name in code, not a link. */
+static hts_boolean dirty_scheme_names_host(const char *s) {
+  static const char *const schemes[] = {"http:", "ftp:",
+#if HTS_USEOPENSSL
+                                        "https:",
+#endif
+                                        NULL};
+  size_t i;
+
+  for (i = 0; schemes[i] != NULL; i++) {
+    const char *rest = s;
+
+    if (hts_skip_prefix_ci(&rest, schemes[i]))
+      return rest[0] == '/' && rest[1] == '/' && rest[2] != '\0' &&
+             strchr("/\\ \t\r\n\v\f", rest[2]) == NULL;
+  }
+  return HTS_FALSE;
+}
+
 /* Contract in htsparse.h. */
 hts_boolean hts_dirty_link_is_url(httrackp *opt, hts_span str, char lastc,
                                   hts_boolean inscript) {
@@ -674,17 +696,21 @@ hts_boolean hts_dirty_link_is_url(httrackp *opt, hts_span str, char lastc,
 
   // a trailing '+' concatenates, so only an extension speaks for the string
   if (lastc != '+') {
-    // "Comparisons of scheme names MUST be case-insensitive" (RFC2616)
-    if (hts_starts_with_ci(tempo, "http:") || hts_starts_with_ci(tempo, "ftp:")
-#if HTS_USEOPENSSL
-        || hts_starts_with_ci(tempo, "https:")
-#endif
-    )
+    if (dirty_scheme_names_host(tempo))
       url_ok = HTS_TRUE;
     else if (hts_lastchar(tempo) == '/') {
       /* A trailing slash alone is no evidence inside a script, where "/" and
-         "image/" are ordinary strings. */
-      if (inscript &&
+         "image/" are ordinary strings. A blank means prose, a byte RFC 3986
+         forbids in a path (those not refused above) means a regex such as
+         "/[0-9]+/", and a colon
+         before the first slash means a scheme with no host. The host of a
+         "//host/" link may hold brackets. */
+      const char *const path = tempo[0] == '/' && tempo[1] == '/'
+                                   ? tempo + 2 + strcspn(tempo + 2, "/")
+                                   : tempo;
+
+      if (inscript && strpbrk(path, " []\\^|{}`") == NULL &&
+          memchr(tempo, ':', strcspn(tempo, "/")) == NULL &&
           (had_fragment_or_query || link_dir_is_multisegment(tempo)))
         url_ok = HTS_TRUE;
     }
@@ -1298,10 +1324,17 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
                  a[i] == '\n') {
           a = NULL;
           break;
-        } else if (a[i] != ' ') {
+        } else if (first && a[i] == '\\' && i + 1 == size) {
+          // a lone backslash escapes the closing quote: htsparse() skips both
+          a = NULL;
+          break;
+        } else if (!is_space(a[i])) {
           first = 0;
         }
       }
+      // blanks only: htsparse() would take the closing quote for the opening
+      if (first)
+        a = NULL;
     }
     if (a == NULL)
       return HTS_FALSE;
@@ -1458,6 +1491,10 @@ typedef struct parse_sink {
   TypedArray(char) buf;
   /* Latched when buf cannot grow. */
   hts_boolean oom;
+  /* Latched when a write would take buf past limit: later writes are dropped
+     and the page is saved as rewritten so far. */
+  hts_boolean capped;
+  size_t limit;
   /* Every write is dropped when the page is not saved as HTML. */
   hts_boolean enabled;
   /* The parser's script state: script text is raw, but a handler and the
@@ -1470,8 +1507,40 @@ typedef struct parse_sink {
 typedef size_t (*sink_escaper)(const char *const s, char *const dest,
                                const size_t size);
 
+/* Rewriting can turn a three-byte link into a thousand bytes, so a small page
+   does not bound its copy. The postprocess callback takes the size as an int.
+ */
+#define PARSE_SINK_MIN_LIMIT ((LLint) 256 * 1024 * 1024)
+#define PARSE_SINK_MAX_RATIO 4
+
+/* Lowered only by a self-test, to cap a crawl without a huge page. */
+static LLint sink_min_limit = PARSE_SINK_MIN_LIMIT;
+
+void hts_parse_sink_set_min_limit(const LLint limit) {
+  sink_min_limit =
+      limit > 0 && limit <= PARSE_SINK_MIN_LIMIT ? limit : PARSE_SINK_MIN_LIMIT;
+}
+
+size_t hts_parse_sink_limit(const LLint page_size) {
+  if (page_size > INT_MAX / PARSE_SINK_MAX_RATIO)
+    return (size_t) INT_MAX;
+  if (page_size > sink_min_limit / PARSE_SINK_MAX_RATIO)
+    return (size_t) (page_size * PARSE_SINK_MAX_RATIO);
+  return (size_t) sink_min_limit;
+}
+
+/* Can 'want' more bytes go in under the limit? Latches capped when not. */
+static hts_boolean sink_has_room(parse_sink *const sink, const size_t want) {
+  const size_t size = TypedArraySize(sink->buf);
+
+  if (!sink->capped && size <= sink->limit && want <= sink->limit - size)
+    return HTS_TRUE;
+  sink->capped = HTS_TRUE;
+  return HTS_FALSE;
+}
+
 static void sink_add_n(parse_sink *const sink, const hts_span s) {
-  if (!sink->enabled)
+  if (!sink->enabled || !sink_has_room(sink, s.len))
     return;
   if (TypedArrayReserve(sink->buf, s.len)) {
     TypedArrayAppend(sink->buf, s.p, s.len);
@@ -1498,9 +1567,11 @@ static void sink_add_escaped(parse_sink *const sink, const char *const s,
                              const sink_escaper escape, const size_t factor) {
   size_t want;
 
-  if (!sink->enabled)
+  if (!sink->enabled || sink->capped)
     return;
   want = strlen(s) * factor + 1024;
+  if (!sink_has_room(sink, want))
+    return;
   if (TypedArrayReserve(sink->buf, want)) {
     TypedArraySize(sink->buf) +=
         escape(s, &TypedArrayTail(sink->buf), TypedArrayRoom(sink->buf));
@@ -1573,9 +1644,10 @@ static void sink_add_absolute_url(parse_sink *const sink, const char *const adr,
 }
 
 const char *hts_parse_escape_selftest(const hts_boolean parens,
+                                      const hts_boolean url,
                                       const char *const s, hts_buf out) {
   if (!parens)
-    return html_inline_safe(s, out);
+    return html_inline_safe(s, out, url);
   hts_buf_cpy(out, s);
   escape_url_parens(out);
   return out.p;
@@ -1648,6 +1720,7 @@ char *hts_parse_sink_selftest(const hts_boolean enabled, const int inscript,
                               const char *const s) {
   parse_sink sink = {.buf = EMPTY_TYPED_ARRAY,
                      .oom = HTS_FALSE,
+                     .limit = hts_parse_sink_limit(0),
                      .enabled = enabled,
                      .inscript = &inscript,
                      .inscript_tag = &inscript_tag,
@@ -1669,6 +1742,36 @@ char *hts_parse_sink_selftest(const hts_boolean enabled, const int inscript,
   copy[TypedArraySize(sink.buf)] = '\0';
   TypedArrayFree(sink.buf);
   return copy;
+}
+
+size_t hts_parse_sink_limit_selftest(const size_t limit,
+                                     const hts_boolean escaped,
+                                     const char *const s, const int count,
+                                     const char *const tail,
+                                     hts_boolean *const capped) {
+  const int inscript = 0;
+  parse_sink sink = {.buf = EMPTY_TYPED_ARRAY,
+                     .limit = limit,
+                     .enabled = HTS_TRUE,
+                     .inscript = &inscript,
+                     .inscript_tag = &inscript,
+                     .inscriptgen = &inscript};
+  size_t size;
+  int i;
+
+  for (i = 0; i < count; i++) {
+    if (escaped)
+      sink_add_htmlescaped_full(&sink, s);
+    else
+      sink_add(&sink, s);
+  }
+  if (tail != NULL)
+    sink_add(&sink, tail);
+  assertf(!sink.oom);
+  *capped = sink.capped;
+  size = TypedArraySize(sink.buf);
+  TypedArrayFree(sink.buf);
+  return size;
 }
 
 /* Default port for lien's scheme (case-insensitive), 80 if absent/unknown. A
@@ -1737,6 +1840,25 @@ void maxlinks_give_up(httrackp *opt, volatile int *exit_xh) {
   hts_store_release_int(exit_xh, -1);
 }
 
+/* Percent-encode the control bytes of a link in place, as a browser does
+   (#982). A byte grows to three, so a link that outgrows the buffer is dropped
+   (*stre->error_ set, HTS_FALSE returned) rather than clipped. */
+static hts_boolean escape_link_controls(httrackp *opt,
+                                        htsmoduleStructExtended *stre,
+                                        hts_buf link) {
+  char BIGSTK tempo[HTS_URLMAXSIZE * 2];
+
+  if (escape_control_url(link.p, HTS_BUF(tempo)) <
+      sizeof(tempo) - HTS_LINK_TAIL_ROOM) {
+    hts_buf_cpy(link, tempo);
+    return HTS_TRUE;
+  }
+  *stre->error_ = 1;
+  hts_log_print(opt, LOG_DEBUG, "link rejected (control bytes do not fit) %s",
+                url_nologin(opt, link.p));
+  return HTS_FALSE;
+}
+
 /* Decode the escapes and entities of a link, convert its path to UTF-8 and
    re-escape its query. Sets *stre->error_ and returns HTS_TRUE when the link
    no longer fits. */
@@ -1769,23 +1891,8 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
               unescape_http_unharm(catbuff.p, catbuff.size, lien,
                                    1 | 2)); /* note: '%' is still escaped */
 
-  // Percent-encode the control bytes as a browser does (#982);
-  // a byte grows to three, so a link that outgrows the buffer
-  // is dropped rather than clipped to a URL nobody wrote.
-  {
-    char BIGSTK tempo[HTS_URLMAXSIZE * 2];
-
-    if (escape_control_url(lien, HTS_BUF(tempo)) <
-        sizeof(tempo) - HTS_LINK_TAIL_ROOM) {
-      hts_buf_cpy(link, tempo);
-    } else {
-      *stre->error_ = 1;
-      too_long = HTS_TRUE;
-      hts_log_print(opt, LOG_DEBUG,
-                    "link rejected (control bytes do not fit) %s",
-                    url_nologin(opt, lien));
-    }
-  }
+  if (!escape_link_controls(opt, stre, link))
+    too_long = HTS_TRUE;
 
   // charset conversion for the URI filename (not the query
   // string), unless the bytes already are valid UTF-8:
@@ -1845,6 +1952,11 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
     hts_log_print(opt, LOG_WARNING, "could not URL-decode string '%s'",
                   url_nologin(opt, lien));
   }
+
+  // an entity or the charset conversion can yield a raw CR or LF, which would
+  // split every line-based record of the URL (cache headers, logs, WARC)
+  if (!escape_link_controls(opt, stre, link))
+    too_long = HTS_TRUE;
 
   // we need to encode query string non-ascii chars,
   // leaving the encoding as-is (unlike the file part)
@@ -2045,6 +2157,74 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
   return too_long;
 }
 
+/* Does the HTTP charset, or else the page's meta, declare ISO-2022-JP? A UTF-8
+   byte order mark overrides both. */
+static hts_boolean page_is_iso2022jp(const htsblk *const r) {
+  static const char *const labels[] = {"iso-2022-jp", "csiso2022jp", NULL};
+
+  if (r->size >= 3 && memcmp(r->adr, "\xEF\xBB\xBF", 3) == 0)
+    return HTS_FALSE;
+
+  char *meta = r->charset[0] == '\0' && is_html_mime_type(r->contenttype)
+                   ? hts_getCharsetFromMetaPrescan(hts_blk_body(r))
+                   : NULL;
+  const char *const charset = meta != NULL ? meta : r->charset;
+  static const char *const blank = " \t\n\f\r";
+  const hts_span label = hts_span_trim(hts_span_of(charset), blank, blank);
+  const hts_boolean declared =
+      hts_span_index_ci(label, labels) >= 0 ? HTS_TRUE : HTS_FALSE;
+
+  freet(meta);
+  return declared;
+}
+
+/* Mask ISO-2022-JP character bytes so no scan reads them as markup. Return the
+   served copy, or NULL if nothing was masked. */
+static char *iso2022jp_hide_text(htsblk *const r, hts_boolean *const oom) {
+  const char *const end = r->adr + r->size;
+  hts_boolean text = HTS_FALSE;
+  char *served = NULL;
+  char *s;
+
+  *oom = HTS_FALSE;
+  if (memchr(r->adr, '\x1b', (size_t) r->size) == NULL || !page_is_iso2022jp(r))
+    return NULL;
+  for (s = r->adr; s < end; s++) {
+    // a browser ignores any other escape sequence
+    if (s[0] == '\x1b' && end - s >= 3 &&
+        ((s[1] == '(' && (s[2] == 'B' || s[2] == 'J' || s[2] == 'I')) ||
+         (s[1] == '$' && (s[2] == '@' || s[2] == 'B')))) {
+      text = s[1] == '$' || s[2] == 'I' ? HTS_TRUE : HTS_FALSE;
+      s += 2;
+    } else if (text) {
+      if (served == NULL) {
+        served = malloct((size_t) r->size + 1);
+        if (served == NULL) {
+          *oom = HTS_TRUE;
+          return NULL;
+        }
+        memcpy(served, r->adr, (size_t) r->size + 1);
+      }
+      *s = 'x';
+    }
+  }
+  return served;
+}
+
+/* Put back the bytes that iso2022jp_hide_text() replaced in the page. */
+static void iso2022jp_show_text(htsblk *const r, char **const served) {
+  if (*served != NULL) {
+    memcpy(r->adr, *served, (size_t) r->size);
+    freet(*served);
+  }
+}
+
+/* P points into the page: return it, or its twin in SERVED if there is one. */
+static const char *served_at(const char *const served, const htsblk *const r,
+                             const char *const p) {
+  return served != NULL ? served + (p - r->adr) : p;
+}
+
 /* Write the index.html entry of the page, under its title if it has one. */
 static void makeindex_add_entry(htsmoduleStruct *str,
                                 htsmoduleStructExtended *stre, const char *html,
@@ -2133,6 +2313,8 @@ static void makeindex_add_entry(htsmoduleStruct *str,
             /* UTF-8 can expand past s[]; truncate to fit */
             snprintf(s, sizeof(s), "%s", sUtf);
             freet(sUtf);
+            /* a charset can decode another byte to '<' (EBCDIC 0x4C) */
+            s[strcspn(s, "<")] = '\0';
           }
         }
       }
@@ -2149,7 +2331,8 @@ static void makeindex_add_entry(htsmoduleStruct *str,
    deeper page comes. */
 static void makeindex_add_page(htsmoduleStruct *str,
                                htsmoduleStructExtended *stre, const char *html,
-                               int *detect_title, const char *in_media) {
+                               const char *served, int *detect_title,
+                               const char *in_media) {
   httrackp *const opt = (httrackp *) str->opt;
   const int ptr = *str->ptr_;
   htsblk *const r = stre->r_;
@@ -2179,8 +2362,10 @@ static void makeindex_add_page(htsmoduleStruct *str,
         } else
           p = 0;
 
+        // the served title stops at its first '<', so none reaches the index
         if (p)
-          makeindex_add_entry(str, stre, html, p > 0, detect_title);
+          makeindex_add_entry(str, stre, served_at(served, r, html), p > 0,
+                              detect_title);
       }
     }
 
@@ -2231,11 +2416,13 @@ static hts_boolean meta_robots_nofollow(htsmoduleStruct *str,
 typedef struct parse_state {
   const char *html;      /* parse cursor */
   const char *lastsaved; /* one past the last byte copied to the sink */
+  char *served; /* the page as served while its text is hidden, else NULL */
 
   struct {                       /* the tag being scanned */
     int intag;                   /* inside a tag */
     const char *intag_start;     /* the '<' of the current tag */
     const char *intag_name;      /* the current tag's name */
+    const char *intag_name_lax;  /* the name past blanks and quotes too */
     const char *intag_startattr; /* start of the current attribute */
     int intag_start_valid;       /* intag_start points at a real tag */
     int intag_ctype; /* meta http-equiv: 1 content-type, 2 refresh */
@@ -2244,8 +2431,8 @@ typedef struct parse_state {
 
   struct {                        /* script, style and comment state */
     int incomment;                /* inside <!-- */
-    const char *comment_close;    /* cached "-->" at or after html */
-    hts_boolean comment_unclosed; /* no "-->" left in the page */
+    const char *comment_close;    /* cached end of comment at or after html */
+    hts_boolean comment_unclosed; /* no end of comment left in the page */
     int inscript;                 /* inside a script or style body */
     int incss;                    /* CSS lets url(x) go unquoted */
     int inscript_locked; /* a .js or .css file: </script> does not exit */
@@ -2279,6 +2466,8 @@ typedef struct parse_state {
     time_t user_interact_timestamp; /* last user-interaction poll */
     int back_add_stats;       /* opt->state.back_add_stats at the last check */
     unsigned int stats_calls; /* engine_stats_tick() counter */
+    hts_boolean warned_too_long; /* "Link is too long" already warned */
+    hts_boolean warned_relative; /* "Error building relative" already warned */
   } page;
 
   parse_sink sink; /* output HTML */
@@ -2336,6 +2525,7 @@ static void parse_emit_footer(parse_state *const ps, const httrackp *const opt,
       char BIGSTK tempo[1024 + HTS_URLMAXSIZE * 2];
       char gmttime[256];
       char BIGSTK safe_adr[HTS_URLMAXSIZE * 3 + 4];
+      char BIGSTK plain_fil[HTS_URLMAXSIZE * 2];
       char BIGSTK safe_fil[HTS_URLMAXSIZE * 3 + 4];
       char BIGSTK safe_url[HTS_URLMAXSIZE * 6 + 16];
       char safe_lastmod[sizeof(r->lastmodified) * 3 + 4];
@@ -2355,8 +2545,12 @@ static void parse_emit_footer(parse_state *const ps, const httrackp *const opt,
 
       // credentials are already stripped and the scheme is a literal, so no
       // re-escaping
-      html_inline_safe(url_host, HTS_BUF(safe_adr));
-      html_inline_safe(heap_fil(opt, ptr), HTS_BUF(safe_fil));
+      html_inline_safe(url_host, HTS_BUF(safe_adr), HTS_TRUE);
+      // a posted form, a password perhaps, stays out of the saved page
+      if (!hts_buf_put_span(HTS_BUF(plain_fil),
+                            fil_without_post(heap_fil(opt, ptr))))
+        plain_fil[0] = '\0';
+      html_inline_safe(plain_fil, HTS_BUF(safe_fil), HTS_TRUE);
       snprintf(safe_url, sizeof(safe_url), "%s%s%s", url_scheme, safe_adr,
                safe_fil);
       snprintf(status_str, sizeof(status_str), "%d", r->statuscode);
@@ -2373,12 +2567,12 @@ static void parse_emit_footer(parse_state *const ps, const httrackp *const opt,
         values[HTS_FOOTER_URL] = safe_url;
         values[HTS_FOOTER_DATE] = gmttime;
         values[HTS_FOOTER_LASTMODIFIED] =
-            html_inline_safe(r->lastmodified, HTS_BUF(safe_lastmod));
+            html_inline_safe(r->lastmodified, HTS_BUF(safe_lastmod), HTS_FALSE);
         values[HTS_FOOTER_VERSION] = HTTRACK_VERSIONID;
         values[HTS_FOOTER_MIME] =
-            html_inline_safe(r->contenttype, HTS_BUF(safe_ctype));
+            html_inline_safe(r->contenttype, HTS_BUF(safe_ctype), HTS_FALSE);
         values[HTS_FOOTER_CHARSET] =
-            html_inline_safe(r->charset, HTS_BUF(safe_charset));
+            html_inline_safe(r->charset, HTS_BUF(safe_charset), HTS_FALSE);
         values[HTS_FOOTER_STATUS] = status_str;
         values[HTS_FOOTER_SIZE] = size_str;
 
@@ -2601,11 +2795,14 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
   for (ps->tag.intag_name = ps->html + 1; is_realspace(*ps->tag.intag_name);
        ps->tag.intag_name++)
     ;
+  /* Skipped once here, because each attribute asks for the name again. */
+  ps->tag.intag_name_lax =
+      ps->tag.intag_start + 1 + strspn(ps->tag.intag_start + 1, HTS_SPACES);
   ps->tag.intag_start_valid = 1;
   codebase[0] = '\0'; // a codebase belongs to one tag
 
   // meta http-equiv: remember which header it overrides
-  if (check_tag(ps->tag.intag_start, "meta")) {
+  if (check_tag_name(ps->tag.intag_name_lax, "meta")) {
     int pos;
 
     // <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
@@ -2662,6 +2859,13 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
       }
 }
 
+/* Is the '>' at gt the end of the comment opened at start? A browser ends one
+   at "-->", and at "--!>" if those two dashes are not the ones of "<!--". */
+static hts_boolean comment_ends_at(const char *gt, const char *start) {
+  return (gt[-1] == '-' && gt[-2] == '-') ||
+         (gt - start >= 7 && gt[-1] == '!' && gt[-2] == '-' && gt[-3] == '-');
+}
+
 /* End the tag, event handler or comment this '>' closes, entering a script
    or style body. */
 static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
@@ -2682,9 +2886,9 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
 
     // enter the script or style body only now, once its src= is parsed
     if ((ps->tag.intag_start_valid) &&
-        (check_tag(ps->tag.intag_start, "script") ||
-         check_tag(ps->tag.intag_start, "style"))) {
-      if (check_tag(ps->tag.intag_start, "script")) {
+        (check_tag_name(ps->tag.intag_name_lax, "script") ||
+         check_tag_name(ps->tag.intag_name_lax, "style"))) {
+      if (check_tag_name(ps->tag.intag_name_lax, "script")) {
         ps->script.inscript_name = "script";
         ps->script.incss = 0;
       } else {
@@ -2702,8 +2906,8 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
       }
     }
   } else {
-    // a proper "-->" ending
-    if ((*(ps->html - 1) == '-') && (*(ps->html - 2) == '-')) {
+    // the comment ends here, at "-->" or at "--!>"
+    if (comment_ends_at(ps->html, ps->tag.intag_start)) {
       ps->tag.intag = 0;
       ps->script.incomment = 0;
       ps->tag.intag_start_valid = 0;
@@ -2712,11 +2916,16 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
 #if GT_ENDS_COMMENT
     /* wrong comment ending */
     else {
-      // browsers accept <!-- foo > when no "-->" follows in the page
+      // browsers accept <!-- foo > when no comment end follows in the page
       if (!ps->script.comment_unclosed &&
           (ps->script.comment_close == NULL ||
            ps->script.comment_close < ps->html)) {
-        ps->script.comment_close = strstr(ps->html, "-->");
+        const char *gt = ps->html;
+
+        do {
+          gt = strchr(gt + 1, '>');
+        } while (gt != NULL && !comment_ends_at(gt, ps->tag.intag_start));
+        ps->script.comment_close = gt;
         if (ps->script.comment_close == NULL)
           ps->script.comment_unclosed = HTS_TRUE;
       }
@@ -3090,7 +3299,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
     lk->p = rech_tageq(ps->html, "href");
     if (lk->p) { // is it a <base href>?
       if ((ps->tag.intag_start_valid) &&
-          check_tag(ps->tag.intag_start, "base")) {
+          check_tag_name(ps->tag.intag_name_lax, "base")) {
         // base href and codebase do not mix well
         lk->p_type = HTS_LINK_BASE;
       }
@@ -3194,7 +3403,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
       if (lk->p) {
         // inside an <applet>
         if ((ps->tag.intag_start_valid) &&
-            check_tag(ps->tag.intag_start, "applet")) {
+            check_tag_name(ps->tag.intag_name_lax, "applet")) {
           // the codebase is written before it
           lk->p_type = HTS_LINK_APPLET_CODE;
           lk->add_class = 1; // add .class if missing
@@ -3230,6 +3439,15 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
                 if (strlen(tempo) == (size_t) (b - ps->html)) {
                   // overwrites the tag in place, so no NUL
                   memcpy(modify, tempo, strlen(tempo));
+                  if (ps->served != NULL) { // swap the served bytes alike
+                    char *const raw = ps->served + offset;
+                    const size_t head = a - ps->html - 1, tail = b - a;
+
+                    memcpy(tempo, raw, head);
+                    memmove(raw, raw + head + 1, tail);
+                    raw[tail] = ' ';
+                    memcpy(raw + tail + 1, tempo, head);
+                  }
                   /* the tag changed */
                   ps->page.fetch_tag.name = NULL;
                   lk->p = 0; // the link moved, so drop it
@@ -3248,7 +3466,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
       if (lk->p) {
         // inside an <applet>
         if ((ps->tag.intag_start_valid) &&
-            check_tag(ps->tag.intag_start, "applet")) {
+            check_tag_name(ps->tag.intag_name_lax, "applet")) {
           lk->p_type = HTS_LINK_CODEBASE;
         } else
           lk->p = -1; // stop looking
@@ -3259,8 +3477,8 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
     if (lk->p == 0) {
       if (opt->robots) {
         if ((ps->tag.intag_start_valid) &&
-            check_tag(ps->tag.intag_start, "meta")) {
-          if (rech_tageq(ps->html, "name") &&
+            check_tag_name(ps->tag.intag_name_lax, "meta")) {
+          if (!ps->page.nofollow && rech_tageq(ps->html, "name") &&
               meta_robots_nofollow(str, ps->tag.intag_start, ps->html))
             // follow no link of this page
             ps->page.nofollow = 1;
@@ -3317,6 +3535,14 @@ static HTS_ALWAYS_INLINE void detect_script(parse_state *const ps,
         lk->ending_p = jslink.unquoted_end;
     }
   }
+}
+
+/* LOG_WARNING once a page, then LOG_DEBUG: no limit counts the log. */
+static int warn_once_level(hts_boolean *const warned) {
+  const int level = *warned ? LOG_DEBUG : LOG_WARNING;
+
+  *warned = HTS_TRUE;
+  return level;
 }
 
 /* Write the captured link into the output as opt->urlmode asks. Writes
@@ -3456,6 +3682,10 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
                 (void) hts_fwrite_exact(cat_data, (size_t) cat_data_len, fp);
               }
               fclose(fp);
+              hts_owned_note(
+                  opt,
+                  hts_optpath(opt, StringBuff(opt->path_html_utf8), cat_name),
+                  HTS_OWNED_THIS_RUN);
               usercommand(
                   opt, 0, NULL,
                   hts_optpath(opt, StringBuff(opt->path_html_utf8), cat_name),
@@ -3514,7 +3744,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
              goes to the growable output. */
           if (p_flush > ps->lastsaved) {
             sink_add_n(&ps->sink,
-                       hts_span_at(ps->lastsaved,
+                       hts_span_at(served_at(ps->served, r, ps->lastsaved),
                                    htssafe_strnlen_(
                                        ps->lastsaved,
                                        (size_t) (p_flush - ps->lastsaved))));
@@ -3576,14 +3806,13 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
         }
       }
 
-      // put original query string if any (ex:
-      // "www.example.com/foo4242.html?q=45)
+      sink_add_url_htmlescaped(&ps->sink, tempo);
+
+      // The query goes on its own, because the server sets its length.
       pos = strchr(afs->af.fil, '?');
       if (pos != NULL) {
-        strcatbuff(tempo, pos);
+        sink_add_url_htmlescaped(&ps->sink, pos);
       }
-      // write it
-      sink_add_url_htmlescaped(&ps->sink, tempo);
     }
     // last written + 1, before the ++ that follows
     ps->lastsaved = eadr - 1;
@@ -3658,7 +3887,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
              goes to the growable output. */
           if (p_flush > ps->lastsaved) {
             sink_add_n(&ps->sink,
-                       hts_span_at(ps->lastsaved,
+                       hts_span_at(served_at(ps->served, r, ps->lastsaved),
                                    htssafe_strnlen_(
                                        ps->lastsaved,
                                        (size_t) (p_flush - ps->lastsaved))));
@@ -3719,8 +3948,9 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
       // last written + 1, before the ++ that follows
       ps->lastsaved = eadr - 1;
     } else {
-      hts_log_print(opt, LOG_WARNING, "Error building relative link %s and %s",
-                    afs->save, heap_relative_sav(opt, ptr, from_parent));
+      hts_log_print(opt, warn_once_level(&ps->page.warned_relative),
+                    "Error building relative link %s and %s", afs->save,
+                    heap_relative_sav(opt, ptr, from_parent));
     }
   }
   *add_class_dots_to_patch_io = add_class_dots_to_patch;
@@ -3732,8 +3962,9 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
    stops the crawl when the table is full. Returns HTS_FALSE when recording
    fails, and the parse must then end. */
 static hts_boolean
-capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
-               hash_struct *const hash, const int numero_passe, const int ptr,
+capture_record(parse_state *const ps, httrackp *const opt,
+               htsmoduleStructExtended *const stre, hash_struct *const hash,
+               const int numero_passe, const int ptr,
                const char *const codebase, const parse_link *const lk,
                lien_adrfilsave *const afs, const lien_adrfil *const former,
                const hts_fetch_meta *const link_fetch, const int forbidden_url,
@@ -3746,7 +3977,8 @@ capture_record(httrackp *const opt, htsmoduleStructExtended *const stre,
       hts_link_refused(opt, ptr, afs->af.adr, afs->af.fil, HTS_REFUSAL_TOO_LONG,
                        NULL);
     afs->af.adr[0] = '\0';
-    hts_log_print(opt, LOG_WARNING, "Link is too long: %s", afs->save);
+    hts_log_print(opt, warn_once_level(&ps->page.warned_too_long),
+                  "Link is too long: %s", afs->save);
   }
 
   /* -t: a refused link is still recorded, to be probed and never saved */
@@ -3899,6 +4131,30 @@ static const char *link_scheme_origin(const htsmoduleStructExtended *stre,
   return page_adr;
 }
 
+const char *hts_srcset_skip(const hts_span rest, const char quote,
+                            const hts_boolean unquoted, const char **next) {
+  const char *const endp = rest.p + rest.len;
+  const char *q = rest.p;
+  const char *desc_end;
+
+  *next = NULL;
+  /* the descriptor ends where the URL cut would, so a stray quote in an
+     unquoted value never rescans the rest of the tag */
+  while (q < endp && *q != '\0' && *q != ',' && *q != quote && *q != '<' &&
+         *q != '>' && (unsigned char) *q >= 32 && !(unquoted && is_space(*q)))
+    q++;
+  desc_end = q;
+  if (q < endp && *q == ',') {
+    q++;
+    while (q < endp && (*q == ',' || (!unquoted && is_realspace(*q))))
+      q++; // empty candidates, and whitespace in a quoted value
+    if (q < endp && *q != '\0' && *q != ',' && *q != quote && *q != '<' &&
+        *q != '>' && (unsigned char) *q >= 32 && !is_realspace(*q))
+      *next = q;
+  }
+  return desc_end;
+}
+
 /* Cut, resolve, rewrite and record the link at ps->html, given the scan
    state OK. Moves ps->html through SAUT, writes ps->sink, ps->lastsaved
    and ps->page, and updates *LINK_FETCH, *ADD_CLASS_DOTS_TO_PATCH and
@@ -3916,6 +4172,9 @@ capture_link(parse_state *const ps, const parse_link *const lk,
              const char *const tag_attr_start, const char *const sf_tag,
              const int sf_tagless_body, hts_fetch_meta *const link_fetch,
              int *const add_class_dots_to_patch, const char **const p_flush) {
+  /* whitespace ends a value without quotes, and its srcset list with it */
+  const hts_boolean unquoted =
+      (!noquote || ps->script.inscriptgen) && quote == '\0';
   const char *eadr = NULL; /* end of the URL */
   hts_boolean not_url = HTS_FALSE;
   hts_boolean gen_cut = HTS_FALSE; /* stopped at a write string's end */
@@ -3923,11 +4182,11 @@ capture_link(parse_state *const ps, const parse_link *const lk,
   hts_boolean too_long = HTS_FALSE;
   const char *origin = NULL; /* the address a link resolves against */
 
-  /* srcset: skip leading whitespace/commas before each candidate;
-     the skipped bytes flush verbatim below */
+  /* srcset: skip leading commas, and whitespace in a quoted value, before
+     each candidate; the skipped bytes flush verbatim below */
   if (lk->srcset_p) {
     while (ps->html < r->adr + r->size &&
-           (is_realspace(*ps->html) || *ps->html == ','))
+           (*ps->html == ',' || (!unquoted && is_realspace(*ps->html))))
       hts_automate_increment(saut, 1);
   }
   eadr = ps->html;
@@ -3967,11 +4226,9 @@ capture_link(parse_state *const ps, const parse_link *const lk,
                (!quoteinscript || *(eadr - 1) == '\\')) // end quote
               ||
               (noquote && (*eadr == '\"' || *eadr == '\'')) // end at any quote
-              || ((!noquote || ps->script.inscriptgen) && quote == '\0' &&
-                  is_realspace(*eadr)) // unquoted href
-              || lk->srcset_p          // whitespace ends a srcset candidate URL
-              ) // si pas d'attente de quote spéciale ou si quote
-                // atteinte
+              || (unquoted && is_realspace(*eadr))          // unquoted href
+              || lk->srcset_p // whitespace ends a srcset candidate URL
+              )               // no closing quote to wait for, or it is here
             ok = 0;
         } else if (lk->ending_p && (*eadr == lk->ending_p))
           ok = 0;
@@ -4061,7 +4318,8 @@ capture_link(parse_state *const ps, const parse_link *const lk,
   if (ok == 0 && !not_url) { // test a link
     char BIGSTK lien[HTS_URLMAXSIZE * 2];
     int meme_adresse = 0; // 0 par défaut pour primary
-    const hts_span written = hts_span_at(ps->html, eadr - ps->html - 1);
+    const hts_span written =
+        hts_span_at(served_at(ps->served, r, ps->html), eadr - ps->html - 1);
 
     // an over-long link is left empty
     if (hts_buf_put_span(HTS_BUF_N(lien, HTS_URLMAXSIZE), written)) {
@@ -4092,7 +4350,8 @@ capture_link(parse_state *const ps, const parse_link *const lk,
 
       // external check
       if (!RUN_CALLBACK1(opt, linkdetected, lien) ||
-          !RUN_CALLBACK2(opt, linkdetected2, lien, ps->tag.intag_start)) {
+          !RUN_CALLBACK2(opt, linkdetected2, lien,
+                         served_at(ps->served, r, ps->tag.intag_start))) {
         *stre->error_ = 1;
         hts_log_print(opt, LOG_ERROR, "Link %s refused by external wrapper",
                       url_nologin(opt, lien));
@@ -4430,8 +4689,8 @@ capture_link(parse_state *const ps, const parse_link *const lk,
               hts_robots_unread_forbids(opt, sback, cache, ptr, numero_passe,
                                         afs.af.adr, afs.af.fil))
             just_test_it = 0;
-          if (!capture_record(opt, stre, hash, numero_passe, ptr, codebase, lk,
-                              &afs, &former, link_fetch, forbidden_url,
+          if (!capture_record(ps, opt, stre, hash, numero_passe, ptr, codebase,
+                              lk, &afs, &former, link_fetch, forbidden_url,
                               just_test_it, set_prio_to, meme_adresse)) {
             return CAPTURE_LINK_FAIL;
           }
@@ -4452,25 +4711,14 @@ capture_link(parse_state *const ps, const parse_link *const lk,
   /* srcset candidate loop: skip the descriptor and comma, then
      have the caller re-enter the capture for the next URL. */
   if (lk->srcset_p && ok == 0) {
-    const char *const endp = r->adr + r->size;
-    const char *q = ps->html;
-    /* whitespace ends an unquoted value, so its descriptor too */
-    const hts_boolean unquoted = !noquote && quote == '\0';
+    const char *next = NULL;
 
-    while (q < endp && *q != '\0' && *q != ',' && *q != quote && *q != '<' &&
-           *q != '>' && (unsigned char) *q >= 32 &&
-           !(unquoted && is_realspace(*q)))
-      q++; // skip the descriptor
-    if (q < endp && *q == ',') {
-      q++;
-      while (q < endp && (is_realspace(*q) || *q == ','))
-        q++; // skip whitespace and empty candidates
-      if (q < endp && *q != '\0' && *q != ',' && *q != quote && *q != '<' &&
-          *q != '>' && (unsigned char) *q >= 32) {
-        hts_automate_increment(
-            saut, (int) (q - ps->html)); // keep the automate in sync
-        return CAPTURE_LINK_NEXT;
-      }
+    hts_srcset_skip(hts_span_between(ps->html, r->adr + r->size), quote,
+                    unquoted, &next);
+    if (next != NULL) {
+      hts_automate_increment(
+          saut, (int) (next - ps->html)); // keep the automate in sync
+      return CAPTURE_LINK_NEXT;
     }
   }
   return CAPTURE_LINK_DONE;
@@ -4530,8 +4778,8 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       }
     }
 
-    // Indexing!
-    if (opt->kindex != HTS_KINDEX_OFF) {
+    // link 0 lists the start URLs, logins included, and is not mirror content
+    if (opt->kindex != HTS_KINDEX_OFF && ptr > 0) {
       if (index_keyword(hts_span_at(r->adr, (size_t) r->size), r->contenttype,
                         heap_sav(opt, ptr), StringBuff(opt->path_html_utf8))) {
         hts_log_print(opt, LOG_DEBUG, "indexing file..done");
@@ -4554,6 +4802,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       parse_state *const ps = &ps_store;
 
       ps->sink.enabled = (opt->getmode & HTS_GETMODE_HTML) && ptr > 0;
+      ps->sink.limit = hts_parse_sink_limit(r->size);
       ps->sink.inscript = &ps->script.inscript;
       ps->sink.inscript_tag = &ps->script.inscript_tag;
       ps->sink.inscriptgen = &ps->script.inscriptgen;
@@ -4626,6 +4875,17 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       // Hack to prevent any problems with ram files of other files
       *(r->adr + r->size) = '\0';
 
+      // bytes of ISO-2022-JP characters are text, never markup
+      {
+        hts_boolean oom;
+
+        ps->served = iso2022jp_hide_text(r, &oom);
+        if (oom) { // give up on the page, like a sink that cannot grow
+          ps->sink.oom = HTS_TRUE;
+          ps->html = r->adr + r->size;
+        }
+      }
+
       // ------------------------------------------------------------
       // analyser ce qu'il y a en mémoire (fichier html)
       // on scanne les balises
@@ -4659,8 +4919,8 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         // inline pre-test: the out-of-line helper would run on every byte
         if (!*stre->makeindex_done_ && !ps->page.detect_title &&
             (opt->makeindex || heap_at(opt, ptr)->depth < opt->depth))
-          makeindex_add_page(str, stre, ps->html, &ps->page.detect_title,
-                             ps->page.in_media);
+          makeindex_add_page(str, stre, ps->html, ps->served,
+                             &ps->page.detect_title, ps->page.in_media);
 
         /* Parse */
         if ((*ps->html == '<')         /* No starting tag */
@@ -4820,11 +5080,11 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
             else if (ps->script.inscript && !lk.unquoted_script)
               noquote = 1;
 
-            // sauter éventuel \" ou \' javascript
+            // skip an escaped quote ahead of the value, unless it closes it
             if (ps->script.inscript) { // inside obj.write("..
               if (*ps->html == '\\') {
-                if ((*(ps->html + 1) == '\'') ||
-                    (*(ps->html + 1) == '"')) { // \" or \'
+                if ((*(ps->html + 1) == '\'' || *(ps->html + 1) == '"') &&
+                    *(ps->html + 1) != quote) {
                   hts_automate_increment(&saut, 2);
                 }
               }
@@ -4878,6 +5138,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
               ok = 1;
               goto srcset_next;
             case CAPTURE_LINK_FAIL:
+              iso2022jp_show_text(r, &ps->served);
               TypedArrayFree(ps->sink.buf);
               TypedArrayFree(ps->script.substs);
               TypedArrayFree(ps->script.brackets.open);
@@ -4895,12 +5156,14 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         parse_advance(ps, r, ptr);
         parse_flush(ps, r);
         if (!parse_poll(ps, opt, sback, cache, stre, r, ptr, numero_passe)) {
+          iso2022jp_show_text(r, &ps->served);
           TypedArrayFree(ps->sink.buf);
           TypedArrayFree(ps->script.substs);
           TypedArrayFree(ps->script.brackets.open);
           return -1; // user exit
         }
       }
+      iso2022jp_show_text(r, &ps->served);
 
       // </html> but no <head>, <body> or <meta>: one footer at the very end
       if (ps->page.emited_footer == 0 && ps->page.bare_html_end &&
@@ -4914,6 +5177,14 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       opt->state._hts_cancel = 0;       // pas de cancel
 
       if (ps->sink.enabled) {
+        if (ps->sink.capped) {
+          hts_log_print(opt, LOG_WARNING,
+                        "Rewritten copy of %s%s passed " LLintP
+                        " bytes, saved truncated",
+                        adr_nologin(opt, heap_adr(opt, ptr)),
+                        heap_fil(opt, ptr), (LLint) ps->sink.limit);
+          ps->sink.capped = HTS_FALSE; // check the callback reply afresh
+        }
         if (!ps->sink.oom) {
           char *cAddr = TypedArrayElts(ps->sink.buf);
           int cSize = (int) TypedArraySize(ps->sink.buf);
@@ -4938,14 +5209,24 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                             heap_fil(opt, ptr));
               sink_set_size(&ps->sink, 0);
               *stre->error_ = 1;
-            } else if (hts_postprocess_reply_inplace(
-                           cAddr, TypedArrayElts(ps->sink.buf),
-                           TypedArrayCapa(ps->sink.buf))) {
-              memmove(TypedArrayElts(ps->sink.buf), cAddr, (size_t) cSize);
-              sink_set_size(&ps->sink, (size_t) cSize);
             } else {
-              sink_set_size(&ps->sink, 0);
-              sink_add_n(&ps->sink, hts_span_at(cAddr, (size_t) cSize));
+              if ((size_t) cSize > ps->sink.limit) {
+                hts_log_print(opt, LOG_WARNING,
+                              "engine: postprocess-html: callback returned %d "
+                              "bytes for %s%s, saved truncated",
+                              cSize, adr_nologin(opt, heap_adr(opt, ptr)),
+                              heap_fil(opt, ptr));
+                cSize = (int) ps->sink.limit;
+              }
+              if (hts_postprocess_reply_inplace(cAddr,
+                                                TypedArrayElts(ps->sink.buf),
+                                                TypedArrayCapa(ps->sink.buf))) {
+                memmove(TypedArrayElts(ps->sink.buf), cAddr, (size_t) cSize);
+                sink_set_size(&ps->sink, (size_t) cSize);
+              } else {
+                sink_set_size(&ps->sink, 0);
+                sink_add_n(&ps->sink, hts_span_at(cAddr, (size_t) cSize));
+              }
             }
           }
         }

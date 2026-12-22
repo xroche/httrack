@@ -424,27 +424,38 @@ void help_catchurl(const char *dest_path) {
       char BIGSTK dest[HTS_URLMAXSIZE * 2];
       int i = 0;
 
-      do {
+      FILE *fp;
+
+      /* owner-only, as it holds the browser's cookies and form fields; a
+         dangling link counts as taken */
+      for (;;) {
         snprintf(dest, sizeof(dest), "%s%s%d", dest_path, "hts-post", i);
         i++;
-      } while (fexist_utf8(dest));
-      {
-        FILE *fp = FOPEN(dest, "wb");
-
-        if (fp) {
-          (void) hts_fwrite_exact(data, strlen(data), fp);
-          fclose(fp);
-        }
+        if (fexist_utf8(dest))
+          continue;
+        fp = hts_fopen_private_new(dest, "wb");
+        if (fp != NULL || errno != EEXIST)
+          break;
+      }
+      if (fp != NULL) {
+        (void) hts_fwrite_exact(data, strlen(data), fp);
+        fclose(fp);
       }
       // former URL!
       {
-        /* url and dest are each HTS_URLMAXSIZE*2, plus the POSTTOK marker */
-        char BIGSTK finalurl[HTS_URLMAXSIZE * 4 + 32];
+        /* the start URL twice, each byte of url and dest taking at most 4 */
+        char BIGSTK finalurl[(sizeof(url) + sizeof(dest)) * 8 + 256];
+#ifdef _WIN32
+        const catch_url_shell shell = CATCH_URL_SHELL_WINDOWS;
+#else
+        const catch_url_shell shell = CATCH_URL_SHELL_POSIX;
+#endif
 
         inplace_escape_check_url(dest, sizeof(dest));
-        snprintf(finalurl, sizeof(finalurl), "%s" POSTTOK "file:%s", url, dest);
-        printf("\nThe URL is: \"%s\"\n", finalurl);
-        printf("You can capture it through: httrack \"%s\"\n", finalurl);
+        if (catch_url_command(HTS_BUF(finalurl), url, dest, shell))
+          printf("%s", finalurl);
+        else
+          printf("The captured URL is too long to print\n");
       }
     } else
       printf("Unable to analyse the URL: %s\n", catch_url_strerror(status));
@@ -688,7 +699,8 @@ void help(const char *app, int more) {
   infomsg("  f2 *one single log file");
   infomsg("  I *make an index (I0 don't make)");
   infomsg(" %i  make a top index for a project folder (* %i0 don't make)");
-  infomsg(" %I  make an searchable index for this mirror (* %I0 don't make)");
+  infomsg(" %I  make a searchable index: %I1 index.txt, %I2 sindex.html (* %I0 "
+          "don't make)");
   infomsg("");
   infomsg("Expert options:");
   infomsg("  pN priority mode: (* p3)");
@@ -826,6 +838,7 @@ void help(const char *app, int more) {
   infomsg
     ("--catchurl            create a temporary proxy to capture an URL or a form post URL");
   infomsg("--clean               erase cache & log files");
+  infomsg("--allow-root          run as root, which is refused otherwise");
   infomsg("");
   infomsg("--http10              force http/1.0 requests (-%h)");
   infomsg("");

@@ -205,7 +205,7 @@ Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) i
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 **ГРЕШКА ПРИ КОПИРАЊЕТО**\r\nHTTrack откри дека сегашниот кеш е празен. Ако бил update, претходната копија е повратена.\r\nПричина: првите страници или не можат да бидат пронајдени, или се случиј проблем со конекцијата.\r\n=> Осигурете се дали веб сајтот сеуште постои, и/или проверете ги вашите proxy сетинзи!<=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+Копирањето на сајтот запре пред крајот.\nВеќе симнатите датотеки се зачувани.\nВиди ги log датотеките ако е потребно.\n\nБлагодариме за користењето на WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
 n\nСовет: Кликни [Види ја log датотеката] за да видите пораки за грешки или предупредување
 Do you really want to quit WinHTTrack Website Copier?
@@ -385,7 +385,7 @@ Select parsing direction
 Select global parsing direction
 Селектирајте глобална насока на пребарување на сајтот
 Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)
-
+Поставете правила за препишување на URL за внатрешните линкови (симнатите) и надворешните линкови (несимнатите)
 Max simultaneous connections
 Максимални симултани конекции
 File timeout
@@ -461,7 +461,7 @@ Use old HTTP/1.0 requests (limits engine power!)
 Attempt to limit retransfers through several tricks (file size test..)
 Обиди се да се ограничат повторните трансфери преку некои трикови (тест на големината на датотеката...)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
-
+Обид за ограничување на бројот на линкови со прескокнување слични URL адреси (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
 Запиши ги надворешните линкови без login/password
 Write internal links without query string
@@ -537,7 +537,7 @@ TimeOut(s)
 Persistent connections (Keep-Alive)
 Постојани поврзувања (Keep-Alive)
 Reduce connection time and type lookup time using persistent connections
-
+Намали го времето за поврзување и за проверка на типот со користење постојани поврзувања
 Retries
 Retry
 Size limit
@@ -573,7 +573,7 @@ Tolerant requests (for servers)
 Update hack (limit re-transfers)
 Update hack (ограничи ги повторните трансфери)
 URL hacks (join similar URLs)
-
+URL hacks (спојување на слични URL)
 Force old HTTP/1.0 requests (no 1.1)
 Искористи ги старите HTTP/1.0 молби (не 1.1)
 Max connections / seconds
@@ -791,7 +791,7 @@ Select existing project to update
 Click here to select path
 Кликни овде за избирање на path
 Select or create a new category name, to sort your mirrors in categories
-
+Изберете или креирајте име на нова категорија, за да ги подредите копиите по категории
 HTTrack Project Wizard...
 HTTrack проект волшебник...
 New project name:
@@ -803,7 +803,7 @@ Project name:
 Base path:
 Основен path:
 Project category:
-
+Категорија на проектот:
 C:\\My Web Sites
 C:\\Мои Веб Сајтови
 Type a new project name, \r\nor select existing project to update/resume
@@ -929,7 +929,7 @@ Previous
 Next
 Следен
 URLs
-URLs
+URL адреси
 Warning
 Предупредување
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
@@ -1136,3 +1136,163 @@ The update downloaded nothing new, so the previous mirror was restored.\nSee log
 Ажурирањето не симна ништо ново, па претходната копија беше вратена.\nВиди ги log датотеките за причината.
 Mirroring operation failed.\nSee log file(s) for the reason.
 Копирањето на сајтот не успеа.\nВиди ги log датотеките за причината.
+Select font size
+Изберете големина на фонтот
+Minimum transfer rate
+Минимална брзина на трансфер
+Operation system Identity
+Идентификација на оперативниот систем
+Operation
+Операција
+Activate Debugging Mode (httraqt.log)
+Активирај го начин на debug (httraqt.log)
+Max size of any HTML file
+Максимална големина на HTML датотека
+Size
+Големина
+Create Log files
+Креирај log датотеки
+Ok
+Добро
+Ready
+Подготвен
+waiting
+чека
+Paused (select [File]/[Pause transfer] to continue)
+Пауза (изберете [Датотека]/[Пауза на трансферот] за продолжување)
+Site mirroring in progress [%s, %s]
+Во тек е копирање на сајтот [%s, %s]
+Error deleting a hts-cache/new.* file, please do it manually
+Грешка при бришење на датотека hts-cache/new.*, ве молиме избришете ја рачно
+Stop
+Стоп
+No
+Не
+Progress
+Напредок
+Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+Пример:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+URL list (*.txt)
+URL листа (*.txt)
+Wrong URL(s)!
+Погрешни URL адреси!
+How You can thank a developer:
+Како можете да му се заблагодарите на развивачот:
+Share the link to this program or to this project
+Споделете го линкот до оваа програма или до овој проект
+Report to developer about bugs or mistakes in the program
+Пријавете му ги на развивачот грешките или пропустите во програмата
+Donate
+Донирајте
+\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(Ве молиме известете нѐ за било каква грешка или проблем)\n\nРазвој:\nИнтерфејс (Windows): Xavier Roche\nИнтерфејс (базиран на Qt4/Qt5): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche и други соработници\nМНОГУ БЛАГОДАРНОСТ за советите за преводот на:\nRobert Lagadec (rlagadec@yahoo.fr)
+Get from the clipboard
+Земи од клипбордот
+Documents
+Документи
+Archives
+Архиви
+Multimedia
+Мултимедија
+Open new GUI
+Отвори нов интерфејс
+Browse exists projects
+Прелистај ги постоечките проекти
+Step by step...
+Чекор по чекор...
+To the project page...
+Кон страницата на проектот...
+About HTTraQt Website Copier...
+За HTTraQt Website Copier...
+About Qt
+За Qt
+Question
+Прашање
+Open File
+Отвори датотека
+No URL!
+Нема URL!
+The URL list is not complete!
+URL листата не е целосна!
+remove
+отстранување
+are you sure?
+дали сте сигурни?
+Any subdirectory not empty!
+Некој поддиректориум не е празен!
+Save File
+Зачувај датотека
+&Language
+&Јазик
+Stop?
+Да се стопира?
+No directory
+Нема директориум
+Creating error
+Грешка при креирање
+Can not create directory!
+Не може да се креира директориумот!
+No project
+Нема проект
+Waiting for specific hour to start
+Се чека одреденото време за почеток
+Mirror waiting [%d seconds]
+Копирањето чека [%d секунди]
+Error
+Грешка
+Build top Index
+Направи главен индекс
+Open
+Отвори
+Make or correct translation
+Направете или поправете превод
+Browser name
+Име на прелистувачот
+Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+Собери ги WARC архивата, нејзиниот CDXJ индекс и копираните страници во една WACZ датотека; ги подразбира WARC архивата и CDXJ индексот.
+Check HTTPS certificates
+Провери ги HTTPS сертификатите
+Refuse a server whose certificate the system does not trust or that names another host.
+Одбиј сервер чиј сертификат системот не го смета за доверлив или е издаден за друг хост.
+Do not ask servers for compressed pages
+Не барај компресирани страници од серверите
+Internet protocol:
+Интернет протокол:
+IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 и IPv6\nСамо IPv4\nСамо IPv6
+Multipath TCP:
+Multipath TCP:
+System default\nUse it where the system offers it\nDo not use it
+Стандардно за системот\nКористи го каде што системот го нуди\nНе го користи
+Local address to send requests from:
+Локална адреса од која се испраќаат барањата:
+Send the other headers of the chosen browser
+Испраќај ги и другите заглавја на избраниот прелистувач
+Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+Испраќај ги и вредностите Accept, редоследот на заглавјата и заглавјата Sec-Fetch на прелистувачот, како и неговите client hints преку HTTPS.
+E-mail address for the From header:
+Адреса на е-пошта за заглавјето From:
+Convert links to UTF-8
+Претвори ги линковите во UTF-8
+The cookies file could not be copied into the project, so the cookies you chose were not used.
+Датотеката со колачиња не можеше да се копира во проектот, затоа избраните колачиња не се искористени.
+Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+Отворете прозорец на прелистувач на адресата под курсорот. Најавете се таму, па затворете го: HTTrack ја користи вашата најава за овој проект.
+Put the address of the login page in the box, with the cursor on its line.
+Внесете ја адресата на страницата за најава во полето, со курсорот на нејзиниот ред.
+Certificate error, the page was not loaded:
+Грешка во сертификатот, страницата не е вчитана:
+The browser stopped working. Click Done to keep what it had.
+Прелистувачот престана да работи. Кликнете „Готово“ за да се зачува она што го собра.
+The login was not kept:
+Најавата не е зачувана:
+The login could not be saved in the project, so the mirror runs without it:
+Најавата не можеше да се зачува во проектот, затоа копирањето продолжува без неа:
+Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+Изберете го прокси протоколот. Користете го тунелот CONNECT за прокси сервери што прифаќаат само CONNECT, како HTTPTunnelPort на Tor. SOCKS5 прокси серверите обично слушаат на портата 1080.
+No errors or warnings.
+Нема грешки ниту предупредувања.
+Finish
+Заврши
+The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+Копирањето е паузирано бидејќи сајтот бара нова најава. Да се најавите сега во прозорец на прелистувач? Ако одговорите со „Не“, копирањето продолжува без неа.

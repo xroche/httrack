@@ -21,8 +21,9 @@ bash "$top_srcdir/tests/local-crawl.sh" \
     --log-found 'truncated chunked transfer.*chunktrunc/always\.html' \
     --log-found 'Truncated chunked transfer.*after 2 retries.*chunktrunc/always\.html' \
     "${reset_label[@]}" \
-    --log-found 'Chunked resource too large for .*chunktrunc/huge\.html' \
+    --log-found 'saved without parsing its links: .*chunktrunc/huge\.html' \
     --not-found 'chunktrunc/huge.html' \
+    --log-not-found 'not enough memory' \
     "${reset_not_found[@]}" \
     --not-found 'chunktrunc/always.html' \
     --found 'chunktrunc/always.bin' \
@@ -37,16 +38,19 @@ bash "$top_srcdir/tests/local-crawl.sh" \
     httrack 'BASEURL/chunktrunc/index.html'
 
 # --update: page.html and file.bin come back cut, and stay.html is the control.
-# hostile.html and huge.html send chunk sizes of INT_MIN and INT_MAX.
+# hostile.html and huge.html send chunk sizes of INT_MIN and INT_MAX. huge.html
+# goes to disk, never into a 2 GB buffer, and is removed once cut.
 bash "$top_srcdir/tests/local-crawl.sh" \
     --rerun-args '--update' \
     --log-found 'truncated chunked transfer.*chunktrunc/page\.html' \
     --log-found 'truncated chunked transfer.*chunktrunc/file\.bin' \
     --log-found 'truncated chunked transfer.*chunktrunc/hostile\.html' \
     --log-found 'Illegal chunk \(80000000\) for .*chunktrunc/hostile\.html' \
-    --log-found 'Chunked resource too large for .*chunktrunc/huge\.html' \
+    --log-found 'saved without parsing its links: .*chunktrunc/huge\.html' \
+    --log-found 'truncated chunked transfer.*chunktrunc/huge\.html' \
+    --not-found 'chunktrunc/huge.html' \
     --cache-not-found '/chunktrunc/huge.html' \
-    --log-not-found 'not enough memory \(-' \
+    --log-not-found 'not enough memory' \
     --file-matches 'chunktrunc/page.html' 'CHUNKTRUNC-PAGE-V1' \
     --file-not-matches 'chunktrunc/page.html' 'CHUNKTRUNC-PAGE-V2' \
     --file-matches 'chunktrunc/file.bin' 'CHUNKTRUNC-BIN-V1' \

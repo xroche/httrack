@@ -85,6 +85,26 @@ static const char *const hts_tbdev[] = {
 /* A URL naming an engine directory would destroy the cache (#774). */
 static const char *const hts_tbreserved[] = {"hts-cache", "hts-tmp", ""};
 
+/* Files a later run reads from the project folder, so a layout without a host
+   directory must not let a server write them. */
+static const char *const hts_tbroot[] = {".httrackrc",
+                                         "httrackrc",
+                                         "cookies.txt",
+                                         "httrack-plugin",
+                                         "httrack-plugin.dll",
+                                         "libhttrack-plugin.so",
+                                         ""};
+
+/* True when spaces then an extension, or the component's end, follow: Windows
+   drops those spaces, so "nul .txt" is NUL. */
+static hts_boolean spacesToExtension(const char *s) {
+  if (*s != ' ')
+    return HTS_FALSE;
+  while (*s == ' ')
+    s++;
+  return *s == '\0' || *s == '/' || *s == '.' ? HTS_TRUE : HTS_FALSE;
+}
+
 /* True once the component holds only what cleanEndingSpaceOrDot() strips. */
 static hts_boolean strippedToComponentEnd(const char *s) {
   while (*s == ' ' || *s == '.')
@@ -104,8 +124,9 @@ static size_t reservedNameAt(const char *save, const char *c,
       continue;
     if (c == save) {
       /* The first component usually holds the hostname (#842), so only a
-         trailing run ends it, or aux.example.com would be renamed. */
-      if (strippedToComponentEnd(c + len))
+         trailing run ends it, or aux.example.com would be renamed. A hostname
+         holds no space. */
+      if (strippedToComponentEnd(c + len) || spacesToExtension(c + len))
         return len;
     } else {
       switch ((int) c[len]) {
@@ -114,14 +135,26 @@ static size_t reservedNameAt(const char *save, const char *c,
       case '.':
         return len;
       case ' ':
-        /* cleanEndingSpaceOrDot() runs after us and hands the name back */
-        if (strippedToComponentEnd(c + len))
+        if (spacesToExtension(c + len))
           return len;
         break;
       }
     }
   }
   return 0;
+}
+
+/* Append '_' to the LEN-byte name at C. */
+static void escapeNameAt(hts_buf save, char *c, size_t len) {
+  const size_t total = strlen(save.p);
+
+  /* a full buffer loses the name's last byte, never the path's tail */
+  if (total < save.size - 1) {
+    memmove(c + len + 1, c + len, total - (size_t) (c - save.p) - len + 1);
+    c[len] = '_';
+  } else {
+    c[len - 1] = '_';
+  }
 }
 
 /* Replace foo/<reserved>/bar by foo/<reserved>_/bar, matching a whole path
@@ -134,17 +167,8 @@ static void escapeReservedNames(hts_buf save, const char *const *names) {
   for (;;) {
     const size_t len = reservedNameAt(save.p, c, names);
 
-    if (len != 0) {
-      const size_t total = strlen(save.p);
-
-      /* a full buffer loses the name's last byte, never the path's tail */
-      if (total < save.size - 1) {
-        memmove(c + len + 1, c + len, total - (size_t) (c - save.p) - len + 1);
-        c[len] = '_';
-      } else {
-        c[len - 1] = '_';
-      }
-    }
+    if (len != 0)
+      escapeNameAt(save, c, len);
     c = strchr(c, '/');
     if (c == NULL)
       break;
@@ -152,9 +176,27 @@ static void escapeReservedNames(hts_buf save, const char *const *names) {
   }
 }
 
+/* Same as escapeReservedNames(), for the first component alone. */
+static void escapeRootNames(hts_buf save, const char *const *names) {
+  int i;
+
+  if (save.size == 0)
+    return;
+  for (i = 0; names[i][0] != '\0'; i++) {
+    const size_t len = strlen(names[i]);
+
+    if (hts_starts_with_ci(save.p, names[i]) &&
+        strippedToComponentEnd(save.p + len)) {
+      escapeNameAt(save, save.p, len);
+      return;
+    }
+  }
+}
+
 void url_savename_escape_reserved(hts_buf save) {
   escapeReservedNames(save, hts_tbreserved);
   escapeReservedNames(save, hts_tbdev);
+  escapeRootNames(save, hts_tbroot);
 }
 
 /* Strip all // */
@@ -627,6 +669,19 @@ static hts_boolean url_savename_undelay(httrackp *opt, hts_buf save,
   /* back_add()'s on-disk resume skips HTML, its links having moved */
   if (ishtml(opt, candidate) == 1)
     return HTS_FALSE;
+  /* the placeholder passed the reserved-name check, the bare name may not */
+  {
+    const char *const html = StringBuff(opt->path_html_utf8);
+    const size_t hlen = strlen(html);
+    char BIGSTK rel[HTS_URLMAXSIZE * 2];
+
+    if (strncmp(candidate, html, hlen) == 0) {
+      strcpybuff(rel, candidate + hlen);
+      url_savename_escape_reserved(HTS_BUF(rel));
+      if (strcmp(rel, candidate + hlen) != 0)
+        return HTS_FALSE;
+    }
+  }
   if (fsize_utf8(fconv(catbuff, sizeof(catbuff), candidate)) <= 0)
     return HTS_FALSE;
   hts_log_print(opt, LOG_DEBUG,
@@ -832,6 +887,15 @@ static void add_standard_name(lien_adrfilsave *const afs, const char *dot_pos,
   save_append_tail(HTS_BUF(afs->save), tail);
 }
 
+/* Does this update ask the server for each cached link's type (-%D0)? */
+static hts_boolean cache_update_asks_type(const httrackp *opt) {
+  return opt->cache == HTS_CACHE_TEST_UPDATE && !opt->delayed_cached;
+}
+
+hts_boolean hts_placeholder_awaits_type(const httrackp *opt, const char *save) {
+  return cache_update_asks_type(opt) && IS_DELAYED_EXT(save);
+}
+
 /* url_savename_try() result: a challenge paused the type probe, so ask again.
  */
 #define URL_SAVENAME_REPROBE 1
@@ -864,6 +928,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
   const char *const adr = jump_identification_const(adr_complete);
   // copy of fil, used for lookups (see urlhack)
   const char *normfil = fil_complete;
+  const char *hash_fil;
   /* query keys to strip for this URL (NULL = none); decoupled from urlhack */
   char BIGSTK stripkeys[HTS_URLMAXSIZE];
   const char *const strip_rules = hts_strip_query_rules(opt);
@@ -877,6 +942,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
   // pour changement d'extension ou de nom (content-disposition)
   int ext_chg = 0, ext_chg_delayed = 0;
   hts_boolean mime_refused = HTS_FALSE;
+  /* -%D0 dropped the cache entry to wait for the server's type */
+  hts_boolean type_unconfirmed = HTS_FALSE;
   int is_html = 0;
   char ext[256];
   int max_char = 0;
@@ -912,6 +979,10 @@ static int url_savename_try(lien_adrfilsave *const afs,
     if (strip != NULL)
       normfil = fil_normalized_filtered_ex(fil_complete, normfil_, strip, 0, 0);
   }
+  /* fil whose query hashes into the name: the stripped one once -%g emptied
+     the query (#2785) */
+  hash_fil =
+      strip != NULL && strchr(normfil, '?') == NULL ? normfil : fil_complete;
 
   if (adr_scheme_is(adr_complete, "https")) {
     protocol = PROTOCOL_HTTPS;
@@ -1044,6 +1115,14 @@ static int url_savename_try(lien_adrfilsave *const afs,
           r = cache_read_including_broken(opt, cache, adr, fil,
                                           HTS_BUF(previous_save),
                                           hts_buf_none()); // test only
+          /* -%D0 takes the cached type only once the link's own 2xx reply
+             confirms it, so a redirect's reply never does */
+          if (r.statuscode != -1 && cache_update_asks_type(opt) &&
+              (headers == NULL || !HTTP_IS_OK(headers->r.statuscode) ||
+               hts_strcasecmp(r.contenttype, headers->r.contenttype) != 0)) {
+            r.statuscode = -1;
+            type_unconfirmed = HTS_TRUE;
+          }
 
           /* A cached type a -mime: filter refuses keeps the placeholder, so
              hts_wait_delayed() applies the filter as a fresh crawl does, and
@@ -1611,7 +1690,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
         {
           char md5[32 + 2];
 
-          tmpl_tailn(&t, url_md5(HTS_BUF(md5), fil_complete),
+          tmpl_tailn(&t, url_md5(HTS_BUF(md5), hash_fil),
                      (tok == 'Q') ? 32 : 4);
         } break;
         case 'r':
@@ -1666,7 +1745,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
     /* add name */
     ADD_STANDARD_PATH;
-    add_standard_name(afs, dot_pos, nom_pos, fil_complete);
+    add_standard_name(afs, dot_pos, nom_pos, hash_fil);
 
   }
   //
@@ -1723,7 +1802,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                               a + 1);
         strcatbuff(afs->save, "/");
       }
-      add_standard_name(afs, dot_pos, nom_pos, fil_complete);
+      add_standard_name(afs, dot_pos, nom_pos, hash_fil);
     } break;
     case 99:{                  // 'codé' .. c'est un gadget
         size_t i;
@@ -1758,7 +1837,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
         }
     } break;
     default: // the file name alone, without its directories
-      add_standard_name(afs, dot_pos, nom_pos, fil_complete);
+      add_standard_name(afs, dot_pos, nom_pos, hash_fil);
       break;
     }
 
@@ -2058,8 +2137,19 @@ static int url_savename_try(lien_adrfilsave *const afs,
       }
     }
   }
-  /* The cuts above can blank a directory too. */
+  /* The cleanup, 8.3 and cut passes above can blank a directory or rebuild
+     a reserved name, so check the final name again. */
   cleanDoubleSlash(afs->save);
+  stripLeadingSlashes(afs->save);
+  {
+    /* bounded so an added '_' keeps parent+name under the cap */
+    const size_t parentBytes = strlen(StringBuff(opt->path_html_utf8));
+
+    url_savename_escape_reserved(
+        parentBytes < HTS_SAVENAME_CAP
+            ? hts_buf_at(afs->save, HTS_SAVENAME_CAP - parentBytes + 1)
+            : HTS_BUF(afs->save));
+  }
 #undef MAX_UTF8_SEQ_CHARS
 #undef MIN_LAST_SEG_RESERVE
 #undef MAX_LAST_SEG_RESERVE
@@ -2083,7 +2173,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
   }
   // Before the collision search, so a name already taken this run still moves.
   // a refused type keeps its .delayed placeholder
-  if (ext_chg_delayed && !mime_refused)
+  if (ext_chg_delayed && !mime_refused && !type_unconfirmed)
     url_savename_undelay(opt, HTS_BUF(afs->save), ext);
 
   // rename on collision: the ADR_PATH lookup at the top of url_savename()

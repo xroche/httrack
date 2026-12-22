@@ -157,7 +157,9 @@ control byte or is too long, in the cookie jar too and even under
 .IR \-b0 .
 A second
 .I ua
-line, header lines over 8192 bytes, or a full cookie jar stops the run too. A
+line, header lines over 8192 bytes, or a full cookie jar stops the run too,
+unless hosts over their share can free enough room. HTTrack then drops
+their older cookies for the bundle cookies, and warns. A
 repeated cookie line or an unknown key only warns, and so does an unknown #
 line in the cookie jar. Before the
 .I cookies
@@ -302,6 +304,17 @@ A project folder (doit.log, hts-cache) and a ./.httrackrc can carry
 (load a plugin). Run
 .B httrack
 only on folders and in directories you trust. Your own \(ti/.httrackrc is yours and fine.
+.PP
+.B httrack
+refuses to run as root, which is user ID 0 or effective user ID 0, and exits
+with status 255 before it writes anything. Only
+.I \-\-help
+and
+.I \-\-version
+still work. Pass
+.I \-\-allow\-root
+to run as root anyway, for example in a container. Programs that embed the
+library, such as WebHTTrack, only print a warning.
 .PP
 In a URL you type, the login runs up to the last @ before the first /. Inside a page, a raw ?, # or \e ends the host name, as in browsers. A filter matches the login as it is stored, so it must write a ?, # or \e in the login as %3F, %23 or %5C.
 .SH LIMITS

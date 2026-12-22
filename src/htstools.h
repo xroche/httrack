@@ -163,8 +163,15 @@ static HTS_ALWAYS_INLINE HTS_UNUSED int rech_tageqbegdigits(const char *adr,
              ? __rech_tageqbegdigits(adr, s)
              : 0;
 }
+
+#define HTS_ENDTOKEN_MAX 4096
+/* Returns the length of the value at adr and sets *start to its first byte.
+   Reads at most HTS_ENDTOKEN_MAX bytes, blanks included. */
 HTS_INLINE int rech_endtoken(const char *adr, const char **start);
-HTS_INLINE HTS_CHECK_RESULT int check_tag(const char *from, const char *tag);
+/* Is the tag name at name (no leading blank skipped) equal to tag, ignoring
+   case? Reads at most 255 bytes. */
+HTS_INLINE HTS_CHECK_RESULT int check_tag_name(const char *name,
+                                               const char *tag);
 int verif_backblue(httrackp * opt, const char *base);
 /* Is this the first call for external page nb since the mirror started? */
 HTS_CHECK_RESULT hts_boolean verif_external(httrackp *opt, int nb);

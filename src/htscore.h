@@ -213,6 +213,7 @@ struct struct_back {
                        (may also hold free ones); see back_busy_mark() */
   unsigned int *ids; /**< per-slot transfer id, count+1 entries */
   hts_boolean *cancelled; /**< per-slot: did the user cancel the transfer? */
+  hts_boolean *uncached;  /**< per-slot: no cache or ref record for the URL */
   hts_fetch_end *end;     /**< per-slot: how did the transfer end? */
 };
 
@@ -551,6 +552,28 @@ void hts_savename_listed(const char *root, const char *s, hts_buf dest);
 void file_notify(httrackp * opt, const char *adr, const char *fil,
                  const char *save, int create, int modify, int wasupdated);
 
+/* The files a mirror vouches for. A save name may hold a file the crawl never
+   wrote, such as one of the user's under the name of a link that failed, so a
+   pass reading saved files back asks hts_owned_file() first. Any thread. */
+typedef enum hts_owned_claim {
+  HTS_OWNED_THIS_RUN = 1, /* this run wrote the file */
+  HTS_OWNED_EARLIER = 2   /* an earlier run did, and its records name it */
+} hts_owned_claim;
+
+/* Drop the record. */
+void hts_owned_end(httrackp *opt);
+
+/* Record a claim on the file save. No-op outside a mirror. */
+void hts_owned_note(httrackp *opt, const char *save, hts_owned_claim claim);
+
+/* Withdraw this run's claim on save: its write failed or was rolled back, so
+   the name holds what it held before. */
+void hts_owned_withdraw(httrackp *opt, const char *save);
+
+/* Does the running mirror vouch for the file save? Outside a mirror the
+   caller vouches for its own tree, so HTS_TRUE. */
+HTS_CHECK_RESULT hts_boolean hts_owned_file(httrackp *opt, const char *save);
+
 void usercommand(httrackp * opt, int exe, const char *cmd, const char *file,
                  const char *adr, const char *fil);
 
@@ -567,6 +590,11 @@ void mimehtml_add_file(httrackp *opt, const char *save, const char *adr,
    passes it to the shell as $1, so the rewrite does not depend on it. */
 HTS_CHECK_RESULT int usercommand_expand(hts_buf dest, const char *cmd,
                                         const char *file, const char **why);
+/* The Windows rewrite, which usercommand_expand() uses there: "file" is
+   quoted by cmd.exe rules and the line wrapped in the pair "cmd /c" strips.
+   Built everywhere so the self-test can check it. */
+HTS_CHECK_RESULT int usercommand_expand_cmd(hts_buf dest, const char *cmd,
+                                            const char *file, const char **why);
 /* Run a -V template against a save name; returns the shell's exit status, or
    -1 when the command was not run at all. */
 HTS_CHECK_RESULT int usercommand_exe(httrackp *opt, const char *cmd,

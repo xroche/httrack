@@ -205,7 +205,7 @@ Spejlkopieringen fuldført.\nKlik på Afslut for at afslutte WinHTTrack.\nSe log
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * SPEJLKOPIERINGS FEJL! * *\r\nWinHTTrack har opdaget at den igangværende spejlkopiering er tom. Hvis du var i gang med at opdatere, vil den tidligere spejlkopiering blive gendannet.\r\nMulig årsag: den første side kunne enten ikke findes eller der opstod et problem med forbindelsen.\r\n=> Kontroller at webstedet findes og/eller kontroller proxy-indstillingerne! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+Spejlkopieringen blev stoppet før tid.\nDe filer, der allerede er hentet, bevares.\nSe logfil(erne) om nødvendigt.\n\nTak for at du brugte WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
 \n\nTip: klik på [Vis logfil] for at se advarsels- og fejlmeddelelser
 Do you really want to quit WinHTTrack Website Copier?
@@ -309,7 +309,7 @@ Tilføj URL...
 Web Addresses: (URL)
 Webadresser: (URL)
 Stop WinHTTrack?
-Stop WinHTTrack?
+Vil du stoppe WinHTTrack?
 No log files in %s!
 Der er ikke nogen logfiler i %s!
 Pause Download?
@@ -515,7 +515,7 @@ Identitet
 HTML footer
 HTML-sidefod
 Languages
-Languages
+Sprog
 Additional HTTP Headers
 Yderligere HTTP Headere
 Default referer URL
@@ -1136,3 +1136,163 @@ The update downloaded nothing new, so the previous mirror was restored.\nSee log
 Opdateringen hentede intet nyt, så den tidligere spejlkopi blev gendannet.\nSe logfil(erne) for årsagen.
 Mirroring operation failed.\nSee log file(s) for the reason.
 Spejlkopieringen mislykkedes.\nSe logfil(erne) for årsagen.
+Select font size
+Vælg skriftstørrelse
+Minimum transfer rate
+Mindste overførselshastighed
+Operation system Identity
+Operativsystemets identitet
+Operation
+Handling
+Activate Debugging Mode (httraqt.log)
+Aktivér fejlfindingstilstand (httraqt.log)
+Max size of any HTML file
+Maksimal størrelse for enhver HTML fil
+Size
+Størrelse
+Create Log files
+Opret logfiler
+Ok
+OK
+Ready
+Klar
+waiting
+venter
+Paused (select [File]/[Pause transfer] to continue)
+Sat på pause (vælg [Fil]/[Pause overførsel] for at fortsætte)
+Site mirroring in progress [%s, %s]
+Web-sted kopieres nu  [%s, %s]
+Error deleting a hts-cache/new.* file, please do it manually
+Der opstod en fejl i forbindelse med sletningen af hts-cache/new.*filen. Slet venligst filen manuelt.
+Stop
+Stop
+No
+Nej
+Progress
+Fremgang
+Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+Eksempel:\t%h%p/%n%q.%t\n->\t\t%HOME%/spejlkopiering/www.eksempel.dk/noglebilleder/billede.gif
+URL list (*.txt)
+URL-liste (*.txt)
+Wrong URL(s)!
+Ugyldige URL'er!
+How You can thank a developer:
+Sådan kan du takke en udvikler:
+Share the link to this program or to this project
+Del linket til dette program eller til dette projekt
+Report to developer about bugs or mistakes in the program
+Rapportér fejl eller mangler i programmet til udvikleren
+Donate
+Donér
+\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(finder du fejl eller opstår der problemer så kontakt os venligst)\n\nUdvikling:\nBrugerflade (Windows): Xavier Roche\nBrugerflade (Qt4/Qt5-baseret): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche og andre bidragydere\nMANGE TAK for oversættelsestips til:\nRobert Lagadec (rlagadec@yahoo.fr)
+Get from the clipboard
+Hent fra udklipsholderen
+Documents
+Dokumenter
+Archives
+Arkiver
+Multimedia
+Multimedia
+Open new GUI
+Åbn ny brugerflade
+Browse exists projects
+Gennemse eksisterende projekter
+Step by step...
+Trin for trin...
+To the project page...
+Til projektsiden...
+About HTTraQt Website Copier...
+Om HTTraQt Website Copier...
+About Qt
+Om Qt
+Question
+Spørgsmål
+Open File
+Åbn fil
+No URL!
+Ingen URL!
+The URL list is not complete!
+URL-listen er ikke komplet!
+remove
+fjern
+are you sure?
+er du sikker?
+Any subdirectory not empty!
+En undermappe er ikke tom!
+Save File
+Gem fil
+&Language
+&Sprog
+Stop?
+Stop?
+No directory
+Ingen mappe
+Creating error
+Fejl ved oprettelse
+Can not create directory!
+Kan ikke oprette mappen!
+No project
+Intet projekt
+Waiting for specific hour to start
+Venter på et bestemt tidspunkt for at starte
+Mirror waiting [%d seconds]
+Spejlkopiering venter [%d sekunder]
+Error
+Fejl
+Build top Index
+Opret topindeks
+Open
+Åbn
+Make or correct translation
+Lav eller ret en oversættelse
+Browser name
+Browsernavn
+Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+Saml WARC-arkivet, dets CDXJ-indeks og de spejlkopierede sider i én WACZ-fil; medfører WARC-arkivet og CDXJ-indekset.
+Check HTTPS certificates
+Tjek HTTPS-certifikater
+Refuse a server whose certificate the system does not trust or that names another host.
+Afvis en server, hvis certifikat systemet ikke har tillid til, eller som er udstedt til en anden vært.
+Do not ask servers for compressed pages
+Bed ikke servere om komprimerede sider
+Internet protocol:
+Internetprotokol:
+IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 og IPv6\nKun IPv4\nKun IPv6
+Multipath TCP:
+Multipath TCP:
+System default\nUse it where the system offers it\nDo not use it
+Systemstandard\nBrug det, hvor systemet tilbyder det\nBrug det ikke
+Local address to send requests from:
+Lokal adresse, som forespørgsler sendes fra:
+Send the other headers of the chosen browser
+Send den valgte browsers øvrige headere
+Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+Send også browserens Accept-værdier, header-rækkefølge og Sec-Fetch-headere samt dens client hints over HTTPS.
+E-mail address for the From header:
+E-mailadresse til From-headeren:
+Convert links to UTF-8
+Konvertér links til UTF-8
+The cookies file could not be copied into the project, so the cookies you chose were not used.
+Cookie-filen kunne ikke kopieres ind i projektet, så de valgte cookies blev ikke brugt.
+Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+Åbn et browservindue på adressen under markøren. Log ind der, og luk det derefter: HTTrack bruger dit login til dette projekt.
+Put the address of the login page in the box, with the cursor on its line.
+Skriv adressen på login-siden i feltet, med markøren på dens linje.
+Certificate error, the page was not loaded:
+Certifikatfejl, siden blev ikke indlæst:
+The browser stopped working. Click Done to keep what it had.
+Browseren holdt op med at virke. Klik på Færdig for at beholde det, den havde.
+The login was not kept:
+Login-oplysningerne blev ikke gemt:
+The login could not be saved in the project, so the mirror runs without it:
+Login-oplysningerne kunne ikke gemmes i projektet, så spejlkopieringen kører uden dem:
+Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+Vælg proxyprotokollen. Brug CONNECT-tunnelen til proxyer, der kun accepterer CONNECT, såsom Tors HTTPTunnelPort. SOCKS5-proxyer lytter normalt på port 1080.
+No errors or warnings.
+Ingen fejl eller advarsler.
+Finish
+Udfør
+The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+Spejlkopieringen er sat på pause, fordi webstedet beder om et nyt login. Vil du logge ind nu i et browservindue? Hvis du svarer nej, fortsætter spejlkopieringen uden det.

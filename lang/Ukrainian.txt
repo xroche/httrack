@@ -173,7 +173,7 @@ Parsing HTML file..
 Purging files..
 Видаляємо файли...
 Loading cache in progress..
-
+Завантаження кешу..
 Parsing HTML file (testing links)..
 Аналізуємо HTML файл (перевіряємо лінки)...
 Pause - Toggle [Mirror]/[Pause download] to resume operation
@@ -205,7 +205,7 @@ Mirroring operation complete.\nClick Exit to quit WinHTTrack.\nSee log file(s) i
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * ПОМИЛКА! * *\r\nце дзеркало - порожнє. Якщо це було відновлення, версія дзеркала відновлена.\r\nпричина: перша сторінка(и) чи не знайдена, чи були проблеми з з'єднанням.\r\n=> Переконайтеся, що вебсайт ще існує, і/чи перевірте  установки проксі-сервера! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+Створення дзеркала зупинено до завершення.\nВже завантажені файли збережено.\nЗа потреби подивіться лог файл(и).\n\nДякуємо за використання WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
 \nподсказка:Для перегляду повідомлень про помилки і попереджень натисніть [Перегляд лог файлу]
 Do you really want to quit WinHTTrack Website Copier?
@@ -461,7 +461,7 @@ Use old HTTP/1.0 requests (limits engine power!)
 Attempt to limit retransfers through several tricks (file size test..)
 Спроба обмежити перекачування використовуючи деякі прийоми (тест на розмір файлу..)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
-
+Спробувати обмежити кількість лінків, пропускаючи схожі URL (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
 Зберігати зовнішні лінки без логіна/паролю
 Write internal links without query string
@@ -535,9 +535,9 @@ Use proxy for ftp transfers
 TimeOut(s)
 Тайм-аут
 Persistent connections (Keep-Alive)
-
+Постійні з'єднання (Keep-Alive)
 Reduce connection time and type lookup time using persistent connections
-
+Скоротити час з'єднання і визначення типу завдяки постійним з'єднанням
 Retries
 Повторні спроби
 Size limit
@@ -573,7 +573,7 @@ Tolerant requests (for servers)
 Update hack (limit re-transfers)
 Update hack (обмеження  повторних завантажень)
 URL hacks (join similar URLs)
-
+Хаки URL (об'єднувати схожі URL)
 Force old HTTP/1.0 requests (no 1.1)
 Використовувати старий протокол HTTP/1.0 (не 1.1)
 Max connections / seconds
@@ -607,7 +607,7 @@ Log, Index, Cache
 Proxy
 Проксі
 MIME Types
-
+Типи MIME
 Do you really want to quit WinHTTrack Website Copier?
 Ви дійсно хочете завершити роботу з програмою?
 Do not connect to a provider (already connected)
@@ -791,7 +791,7 @@ Select existing project to update
 Click here to select path
 Вибрати каталог проекту
 Select or create a new category name, to sort your mirrors in categories
-
+Виберіть або створіть нову категорію, щоб розподілити дзеркала за категоріями
 HTTrack Project Wizard...
 Майстер створення проекту HTTrack...
 New project name:
@@ -803,7 +803,7 @@ Project name:
 Base path:
 Каталог:
 Project category:
-
+Категорія проекту:
 C:\\My Web Sites
 C:\\Мої Web Сайти
 Type a new project name, \r\nor select existing project to update/resume
@@ -917,31 +917,31 @@ Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDo
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
 Відносний URI / Абсолютний URL (default)\nАбсолютний URL / Абсолютний URL\nАбсолютний URI / Абсолютний URL\nОригінальний URL / Оригінальний URL
 Open Source offline browser
-
+Офлайн-браузер з відкритим кодом
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
-
+Копіювальник сайтів/офлайн-браузер. Копіюйте віддалені сайти на свій комп'ютер. Безкоштовно.
 httrack, winhttrack, webhttrack, offline browser
-
+httrack, winhttrack, webhttrack, офлайн-браузер
 URL list (.txt)
-
+Список URL (.txt)
 Previous
-
+Назад
 Next
-
+Далі
 URLs
-
+URL
 Warning
-
+Увага
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
-
+Ваш браузер зараз не підтримує JavaScript. Для кращого результату використовуйте браузер з підтримкою JavaScript.
 Thank you
-
+Дякуємо
 You can now close this window
-
+Тепер можна закрити це вікно
 Server terminated
-
+Сервер зупинено
 A fatal error has occurred during this mirror
-
+Під час створення цього дзеркала сталася фатальна помилка
 View Documentation
 Показати документацію
 Go To HTTrack Website
@@ -1136,3 +1136,163 @@ The update downloaded nothing new, so the previous mirror was restored.\nSee log
 Оновлення не завантажило нічого нового, тому попереднє дзеркало відновлено.\nПричину дивіться в лог файлі(ах).
 Mirroring operation failed.\nSee log file(s) for the reason.
 Не вдалося створити дзеркало.\nПричину дивіться в лог файлі(ах).
+Select font size
+Виберіть розмір шрифту
+Minimum transfer rate
+Мінімальна швидкість завантаження
+Operation system Identity
+Ідентифікатор операційної системи
+Operation
+Операція
+Activate Debugging Mode (httraqt.log)
+Уключити моду налагодження (httraqt.log)
+Max size of any HTML file
+Макс. розмір html-файлу:
+Size
+Розмір
+Create Log files
+Створювати лог файли
+Ok
+ОК
+Ready
+Готово
+waiting
+очікування
+Paused (select [File]/[Pause transfer] to continue)
+Призупинено (щоб продовжити, виберіть [Файл]/[Призупинити завантаження])
+Site mirroring in progress [%s, %s]
+Створюється дзеркало [%s, %s]
+Error deleting a hts-cache/new.* file, please do it manually
+Помилка видалення файлу hts-cache/new.*, будь ласка, видаліть його вручну.
+Stop
+Зупинити
+No
+Ні
+Progress
+Прогрес
+Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+Приклад:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+URL list (*.txt)
+Список URL (*.txt)
+Wrong URL(s)!
+Неправильні URL!
+How You can thank a developer:
+Як можна подякувати розробникові:
+Share the link to this program or to this project
+Поділитися посиланням на цю програму чи цей проект
+Report to developer about bugs or mistakes in the program
+Повідомити розробнику про помилки чи неточності в програмі
+Donate
+Підтримати фінансово
+\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(Будь ласка, повідомляйте нам про будь-які помилки чи проблеми)\n\nРозробка:\nІнтерфейс (Windows): Xavier Roche\nІнтерфейс (на основі Qt4/Qt5): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche та інші учасники\nВЕЛИКА ПОДЯКА за поради щодо перекладу:\nRobert Lagadec (rlagadec@yahoo.fr)
+Get from the clipboard
+Вставити з буфера обміну
+Documents
+Документи
+Archives
+Архіви
+Multimedia
+Мультимедіа
+Open new GUI
+Відкрити нове вікно програми
+Browse exists projects
+Переглянути наявні проекти
+Step by step...
+Крок за кроком...
+To the project page...
+На сторінку проекту...
+About HTTraQt Website Copier...
+Про HTTraQt Website Copier...
+About Qt
+Про Qt
+Question
+Питання
+Open File
+Відкрити файл
+No URL!
+Немає URL!
+The URL list is not complete!
+Список URL неповний!
+remove
+Видалення
+are you sure?
+Ви впевнені?
+Any subdirectory not empty!
+Якийсь підкаталог не порожній!
+Save File
+Зберегти файл
+&Language
+&Мова
+Stop?
+Зупинити?
+No directory
+Немає каталогу
+Creating error
+Помилка створення
+Can not create directory!
+Не вдалося створити каталог!
+No project
+Немає проекту
+Waiting for specific hour to start
+Очікування заданого часу початку
+Mirror waiting [%d seconds]
+Дзеркало очікує [%d секунд]
+Error
+Помилка
+Build top Index
+Створювати головний індекс
+Open
+Відкрити
+Make or correct translation
+Зробити або виправити переклад
+Browser name
+Назва браузера
+Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+Об'єднати WARC-архів, його CDXJ-індекс і сторінки дзеркала в один файл WACZ; вмикає також WARC-архів і CDXJ-індекс.
+Check HTTPS certificates
+Перевіряти сертифікати HTTPS
+Refuse a server whose certificate the system does not trust or that names another host.
+Відхиляти сервер, якщо система не довіряє його сертифікату або сертифікат виданий для іншого хоста.
+Do not ask servers for compressed pages
+Не просити в серверів стиснені сторінки
+Internet protocol:
+Інтернет-протокол:
+IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 і IPv6\nЛише IPv4\nЛише IPv6
+Multipath TCP:
+Multipath TCP:
+System default\nUse it where the system offers it\nDo not use it
+Як у системі\nВикористовувати, де система підтримує\nНе використовувати
+Local address to send requests from:
+Локальна адреса для надсилання запитів:
+Send the other headers of the chosen browser
+Надсилати інші заголовки вибраного браузера
+Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+Також надсилати значення Accept, порядок заголовків і заголовки Sec-Fetch браузера, а через HTTPS і його клієнтські підказки (client hints).
+E-mail address for the From header:
+Адреса e-mail для заголовка From:
+Convert links to UTF-8
+Перетворювати лінки в UTF-8
+The cookies file could not be copied into the project, so the cookies you chose were not used.
+Не вдалося скопіювати файл cookies у проект, тому вибрані cookies не використано.
+Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+Відкрити вікно браузера за адресою під курсором. Увійдіть там і закрийте його: HTTrack використає ваш вхід для цього проекту.
+Put the address of the login page in the box, with the cursor on its line.
+Введіть у поле адресу сторінки входу і поставте курсор на її рядок.
+Certificate error, the page was not loaded:
+Помилка сертифіката, сторінку не завантажено:
+The browser stopped working. Click Done to keep what it had.
+Браузер перестав працювати. Натисніть «Готово», щоб зберегти те, що він отримав.
+The login was not kept:
+Дані входу не збережено:
+The login could not be saved in the project, so the mirror runs without it:
+Не вдалося зберегти дані входу в проекті, тому дзеркало створюється без них:
+Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+Виберіть протокол проксі. Використовуйте тунель CONNECT для проксі, які приймають лише CONNECT, як-от HTTPTunnelPort у Tor. Проксі SOCKS5 зазвичай слухають порт 1080.
+No errors or warnings.
+Немає помилок і попереджень.
+Finish
+Завершити
+The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+Обхід призупинено, бо сайт вимагає нового входу. Увійти зараз у вікні браузера? Якщо ні, обхід продовжиться без входу.

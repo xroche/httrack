@@ -417,9 +417,10 @@ HTSEXT_API const char *hts_is_available(void);
 
 /** Is the optional feature @p name built in? The names, in any case, are
     "ipv6", "tls", "brotli", "zstd", "mptcp", "bundle-headers", "live-login",
-    "challenge-hook", "bundle-login" and "challenge-target". "bundle-headers"
-   names the hts_bundle_write() call, "live-login" hts_add_cookie() and
-   hts_reload_bundles(), and "challenge-target" HTS_PASTE_MERGE,
+    "challenge-hook", "bundle-login", "challenge-target" and
+    "winprofile-dropped". "bundle-headers" names the hts_bundle_write() call,
+   "live-login" hts_add_cookie() and hts_reload_bundles(), "winprofile-dropped"
+   hts_winprofile_argv_dropped(), and "challenge-target" HTS_PASTE_MERGE,
    hts_bundle_args.name and the target and bundle_url of hts_challenge. "mptcp"
    also asks the running system, so it is valid after hts_init(). An unknown
    name or NULL is HTS_FALSE. */
@@ -715,8 +716,8 @@ HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_reload_status(httrackp *opt,
                                                           char *error,
                                                           size_t error_size);
 
-/** Release an array hts_winprofile_argv() returned, and every word in it.
-    NULL is a no-op. */
+/** Release an array hts_winprofile_argv() returned, or the *dropped array of
+    hts_winprofile_argv_dropped(), and every word in it. NULL is a no-op. */
 HTSEXT_API void hts_winprofile_argv_free(char **argv);
 
 /** Build the options WinHTTrack passes the engine for the winprofile.ini in
@@ -734,6 +735,18 @@ HTSEXT_API void hts_winprofile_argv_free(char **argv);
     defaults. Any thread may call this. */
 HTS_CHECK_RESULT HTS_OWNED HTS_FREED_BY(hts_winprofile_argv_free) HTSEXT_API
     char **hts_winprofile_argv(const char *text, size_t len, int *argc);
+
+/** Do what hts_winprofile_argv() does. If @p dropped is not NULL, set
+    *@p dropped to a NULL-terminated array of the words of the WildCardFilters
+    scan-rule box that were refused, as typed, so a front end can warn: an
+    option such as -r6, the word after it, a quoted rule such as "+*.gif", and
+    an address the engine would not crawl. The array is empty when nothing was
+    refused and is released with hts_winprofile_argv_free(). *@p dropped is
+    NULL whenever the call returns NULL. hts_has_feature("winprofile-dropped")
+    tells whether the engine has this call. */
+HTS_CHECK_RESULT HTS_OWNED HTS_FREED_BY(hts_winprofile_argv_free) HTSEXT_API
+    char **hts_winprofile_argv_dropped(const char *text, size_t len, int *argc,
+                                       char ***dropped);
 
 /** Whether @p rule is one well-formed "[scheme://]alias[,...]=[scheme://]host",
     so a front end can refuse it while the user can still edit it. Only the
@@ -807,7 +820,8 @@ typedef enum hts_cookies_verdict {
   HTS_COOKIES_KEPT_UNREADABLE = 3,
   /** The file is kept, because it is not a regular file. */
   HTS_COOKIES_KEPT_NOT_A_FILE = 4,
-  /** The file is kept, because it is a symbolic link to a missing file. */
+  /** The file is kept, because it is a symbolic link to a missing file, or
+      another user's link in a shared folder such as /tmp. */
   HTS_COOKIES_KEPT_DANGLING_LINK = 5,
   /** The file is not created, because its .bak exists. */
   HTS_COOKIES_KEPT_MISSING_BESIDE_BAK = 6,
@@ -842,6 +856,11 @@ HTSEXT_API char *hts_errmsg(httrackp *opt);
     buffer of @p size bytes, and the result is clipped to it. Thread-safe.
     A NULL @p opt does nothing, and out of memory empties @p s. */
 HTSEXT_API void hts_hide_secrets(httrackp *opt, char *s, size_t size);
+
+/** Refuse every direct crawl connection to @p port on an address of this
+    host, the port a WebHTTrack panel listens on. A proxy is not checked. 0
+    lifts it. Any thread may call it. */
+HTSEXT_API void hts_set_panel_port(int port);
 
 /** Get or set the pause flag. A second argument >= 0 sets it, where nonzero
     means paused, and a negative one only queries. A paused mirror sends no new
@@ -1350,9 +1369,10 @@ HTSEXT_API hts_boolean hts_bundle_from_paste(const char *paste,
    returned none, rather than refuse it, and paste may then be NULL. Check
    result->cookies to tell a mistaken paste from an empty login. MERGE, for
    hts_bundle_write() only, keeps the old file's url, scope and login lines and
-   the header lines the new login does not replace. When the merged bundle
-   would keep fewer cookies than a plain write, or its scope cannot be written
-   as scope lines, it writes the plain bundle and says why in result->note. */
+   the header lines the new login does not replace. It writes the plain bundle
+   instead, and says why in result->note, when the old file cannot be read or
+   merging would keep fewer cookies, move a header line to a new host, or
+   write a scope that scope lines cannot hold. A missing file sets none. */
 #define HTS_PASTE_DRY_RUN 1u
 #define HTS_PASTE_KEEP_EMPTY 2u
 #define HTS_PASTE_MERGE 4u

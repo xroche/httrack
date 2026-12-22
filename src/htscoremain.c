@@ -60,6 +60,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsfetch.h"
 #include "htsbundle.h"
 #include "htssandbox.h"
+#include "htsencoding.h"
 
 /* hts_self_path() */
 #ifdef __APPLE__
@@ -1161,7 +1162,8 @@ HTSEXT_API hts_live_result hts_check_option(const char *raw) {
       return strcmp(argbuf[0] + 2, "clean") == 0 ||
                      strcmp(argbuf[0] + 2, "tide") == 0 ||
                      strcmp(argbuf[0] + 2, "catchurl") == 0 ||
-                     strcmp(argbuf[0] + 2, "bundle-dir") == 0
+                     strcmp(argbuf[0] + 2, "bundle-dir") == 0 ||
+                     strcmp(argbuf[0] + 2, "allow-root") == 0
                  ? HTS_LIVE_OK
                  : HTS_LIVE_BAD_VALUE;
     if (ret_argc == 2)
@@ -1264,7 +1266,6 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 static hts_boolean cmdl_shortopt_has(const char *s, char c);
 static hts_boolean cmdl_shortopt_named(const char *s, const char *opt);
 static void cmdl_doit_line(String *line, const cmdl_argv *cmd);
-static int check_path(String *s, char *defaultname);
 
 // Main, récupère les paramètres et appelle le robot
 HTSEXT_API int hts_main2(int argc, char **argv, httrackp * opt) {
@@ -1351,6 +1352,36 @@ static int cmdl_next_unit(const cmdl_argv *cmd, int na) {
       return next < cmd->argc ? next + 1 : next;
   }
   return next;
+}
+
+/* Does root run this process, as its user or its effective user? */
+static hts_boolean hts_running_as_root(void) {
+#if !defined(_WIN32) && !defined(HTS_DO_NOT_USE_UID)
+  return getuid() == 0 || geteuid() == 0;
+#else
+  return HTS_FALSE;
+#endif
+}
+
+/* May this run go on? Takes --allow-root out of CMD, and sets the error when
+   root runs without it. */
+static hts_boolean cmdl_root_allowed(httrackp *opt, cmdl_argv *cmd) {
+  int i = 1;
+
+  while (i < cmd->argc) {
+    if (strcmp(cmd->argv[i], "--allow-root") == 0) {
+      opt->refuse_root = HTS_FALSE;
+      cmdl_del(cmd, i);
+    } else {
+      i = cmdl_next_unit(cmd, i);
+    }
+  }
+  if (opt->refuse_root && hts_running_as_root()) {
+    cmdl_panic(opt, "refusing to run as root: run as another user, or pass "
+                    "--allow-root to run anyway");
+    return HTS_FALSE;
+  }
+  return HTS_TRUE;
 }
 
 /* Copies to CMD each word, from ARGV[FIRST] on, that an option of cluster WORD
@@ -1866,6 +1897,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     argv = x_cmd->argv;
     argc = x_cmd->argc;
   }
+  /* typed words only, so a project's doit.log or rc file cannot grant it */
+  if (!cmdl_root_allowed(opt, x_cmd))
+    return -1;
+  argc = x_cmd->argc; /* without --allow-root */
 
   // Option O and includerc
   {
@@ -2300,8 +2335,6 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
           ht_print(opt, "There is an index.html in the directory ");
           ht_print(opt, StringBuff(opt->path_log));
           ht_print(opt, " but no cache" LF);
-          ht_print(opt,
-                   "There is an index.html in the directory, but no cache" LF);
           ht_print(opt, "A site may have been mirrored here, and erased.." LF);
           ht_print(opt, "Be sure parameters are ok" LF);
           HT_REQUEST_END;
@@ -3744,42 +3777,53 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
       } else { // URL/filters
         char catbuff[CATBUFF_SIZE];
-        /* doit.log keeps argv, so the bundle suffix is cut from a copy */
-        char word[HTS_CDLMAXSIZE];
+        const hts_boolean rule = argv[na][0] == '+' || argv[na][0] == '-';
         const size_t urlSize = strlen(argv[na]);
-        const size_t capa = strlen(*url) + urlSize + 32;
+        /* an escaped space takes three bytes */
+        const size_t capa = strlen(*url) + 3 * urlSize + 32;
+        char *word;
 
         if (hts_is_quoted(hts_span_at(argv[na], urlSize))) {
           cmdl_panic_value(opt, "Argument refused", argv[na]);
           return -1;
         }
         /* a filter may hold a quote on purpose, but usually it is a leftover */
-        if ((argv[na][0] == '+' || argv[na][0] == '-') &&
-            strchr(argv[na], '"') != NULL)
+        if (rule && strchr(argv[na], '"') != NULL)
           fprintf(stderr, "* Warning: filter %s holds a quote, kept as is\n",
                   argv[na]);
-        assertf(urlSize < HTS_URLMAXSIZE);
-        strcpybuff(word, argv[na]);
-        if (argv[na][0] != '+' && argv[na][0] != '-') {
+        /* doit.log may replay a longer URL or filter than the command line
+         * takes */
+        if (!rule && urlSize >= HTS_URLMAXSIZE) {
+          cmdl_panic(opt, "URL too long");
+          return -1;
+        }
+        /* doit.log keeps argv, so the bundle suffix is cut from a copy */
+        word = strdupt(argv[na]);
+        if (word == NULL) {
+          cmdl_panic(opt, "Error, not enough memory");
+          return -1;
+        }
+        if (!rule) {
           const char *const why = hts_bundle_take(opt, word);
 
           if (why != NULL) {
             cmdl_panic_value(opt, why, argv[na]);
+            freet(word);
             return -1;
           }
         }
-        if (urlSize < HTS_URLMAXSIZE) {
-          if (!ensure_url_capacity(opt, url, &url_sz, capa))
-            return -1;
-          if (strnotempty(*url))
-            strlcatbuff(*url, " ", url_sz); // separator space
-          /* a rule is decoded once, where the engine splits the rules */
-          append_escape_spc_url(
-              word[0] == '+' || word[0] == '-'
-                  ? word
-                  : unescape_http_unharm(catbuff, sizeof(catbuff), word, 1),
-              hts_buf_at(*url, url_sz));
+        if (!ensure_url_capacity(opt, url, &url_sz, capa)) {
+          freet(word);
+          return -1;
         }
+        if (strnotempty(*url))
+          strlcatbuff(*url, " ", url_sz); // separator space
+        /* a rule is decoded once, where the engine splits the rules */
+        append_escape_spc_url(
+            rule ? word
+                 : unescape_http_unharm(catbuff, sizeof(catbuff), word, 1),
+            hts_buf_at(*url, url_sz));
+        freet(word);
       } // if argv=- etc.
 
     }                           // for
@@ -3792,21 +3836,10 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
     return -1;
   }
 
-#ifdef _WIN32
-#else
-#ifndef HTS_DO_NOT_USE_UID
-  /* Check we do not run as r00t */
-  {
-    uid_t userid = getuid();
-
-    if (userid == 0) {              /* running as r00t */
-      printf("WARNING! You are running this program as root!\n");
-      printf
-        ("It might be a good idea to run as a different user\n");
-    }
+  if (hts_running_as_root()) {
+    printf("WARNING! You are running this program as root!\n");
+    printf("It might be a good idea to run as a different user\n");
   }
-#endif
-#endif
 
   io_flush;
 
@@ -4230,8 +4263,8 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
 
 // main() subroutines
 
-// vérifier chemin path
-static int check_path(String *s, char *defaultname) {
+/* See htscoremain.h. */
+int check_path(String *s, char *defaultname) {
   int i;
   int return_value = 0;
 
@@ -4249,12 +4282,33 @@ static int check_path(String *s, char *defaultname) {
   if (StringNotEmpty(*s)) {
     if (StringRight(*s, 1) == '#') {
       if (strnotempty((defaultname ? defaultname : ""))) {
-        char *a = strchr(defaultname, '#');     // we never know..
+        // others may read the folder name, so it carries no login or post data
+        const char *const start = login_start(defaultname);
+        char *a =
+            strchr(defaultname + (typed_login_end(defaultname) - defaultname),
+                   '#'); // we never know..
+        /* name it after the URL as the engine reads it, entities decoded */
+        char BIGSTK name[HTS_URLMAXSIZE * 2];
+        const char *end, *slash, *host;
 
         if (a)
           *a = '\0';
+        if (hts_unescapeEntities(start, HTS_BUF(name)) == 0) {
+          end = strstr(name, POSTTOK);
+          if (end == NULL)
+            end = name + strlen(name);
+        } else { /* fail closed: no name rather than a raw one */
+          name[0] = '\0';
+          end = name;
+        }
+        slash = strchr(name, '/');
+        host = strrchr_limit(name, '@',
+                             slash != NULL && slash < end ? slash : end);
+        if (host == NULL)
+          host = name;
         StringPopRight(*s);
-        StringCat(*s, defaultname);
+        StringMemcat(*s, defaultname, start - defaultname);
+        StringMemcat(*s, host, end - host);
       } else {
         StringClear(*s);        // Clear path (no name/default url given)
       }
