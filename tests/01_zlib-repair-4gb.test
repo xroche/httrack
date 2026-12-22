@@ -1,0 +1,13 @@
+#!/bin/bash
+#
+# A cache repair must end before the entry that would wrap a 32-bit offset of
+# the directory it writes (-#test=zip-repair-4gb <dir>).
+
+set -eu
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+dir=$(mktemp -d)
+cleanup_push rm -rf "$dir"
+
+assert_selftest "zip-repair-4gb: OK" zip-repair-4gb "$dir"

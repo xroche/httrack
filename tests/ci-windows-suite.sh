@@ -339,6 +339,7 @@ ci_suite_heartbeat() {
 # local-sandbox needs Landlock or unveil, which Windows lacks.
 # local-file-links serves a page linking a POSIX path.
 # control-private-address runs on Linux only.
+# local-long-link-log saves pages 341 directories down, past MAX_PATH.
 # proxy-url-long-query needs a 788-byte save name, which MAX_PATH cuts.
 expected_skips_msys="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
@@ -417,6 +418,7 @@ expected_skips_msys="01_engine-usercommand.test
 2815_local-pause-holds-requests.test
 2830_local-robots-wait-sigterm.test
 2835_local-control-private-address.test
+2864_local-long-link-log.test
 2908_local-proxy-url-long-query.test"
 
 # This list comes from windows-build run 33927128153 and is written out, so a
@@ -457,6 +459,7 @@ expected_skips_msys="01_engine-usercommand.test
 # local-sandbox needs Landlock or unveil, which Windows lacks.
 # local-file-links serves a page linking a POSIX path.
 # control-private-address runs on Linux only.
+# local-long-link-log saves pages 341 directories down, past MAX_PATH.
 # proxy-url-long-query needs a 788-byte save name, which MAX_PATH cuts.
 expected_skips_wsl2="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
@@ -536,6 +539,7 @@ expected_skips_wsl2="01_engine-usercommand.test
 2815_local-pause-holds-requests.test
 2830_local-robots-wait-sigterm.test
 2835_local-control-private-address.test
+2864_local-long-link-log.test
 2908_local-proxy-url-long-query.test"
 
 # Sets ci_skip_list to the pinned skip set for backend $1, failing loudly if

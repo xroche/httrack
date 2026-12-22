@@ -438,13 +438,19 @@ void help_catchurl(const char *dest_path) {
       }
       // former URL!
       {
-        /* url and dest are each HTS_URLMAXSIZE*2, plus the POSTTOK marker */
-        char BIGSTK finalurl[HTS_URLMAXSIZE * 4 + 32];
+        /* the start URL twice, each byte of url and dest taking at most 4 */
+        char BIGSTK finalurl[(sizeof(url) + sizeof(dest)) * 8 + 256];
+#ifdef _WIN32
+        const catch_url_shell shell = CATCH_URL_SHELL_WINDOWS;
+#else
+        const catch_url_shell shell = CATCH_URL_SHELL_POSIX;
+#endif
 
         inplace_escape_check_url(dest, sizeof(dest));
-        snprintf(finalurl, sizeof(finalurl), "%s" POSTTOK "file:%s", url, dest);
-        printf("\nThe URL is: \"%s\"\n", finalurl);
-        printf("You can capture it through: httrack \"%s\"\n", finalurl);
+        if (catch_url_command(HTS_BUF(finalurl), url, dest, shell))
+          printf("%s", finalurl);
+        else
+          printf("The captured URL is too long to print\n");
       }
     } else
       printf("Unable to analyse the URL: %s\n", catch_url_strerror(status));

@@ -754,6 +754,57 @@ static int st_ruleopt(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* Check how check_path() names a project after the start URL. */
+static int st_projectpath(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *path, *url, *want, *url_after;
+  } rows[] = {
+      {"/x/#", "alice:pw@host/", "/x/host/", "alice:pw@host/"},
+      {"/x/#", "http://alice:pw@host/p", "/x/http://host/p/",
+       "http://alice:pw@host/p"},
+      {"/x/#", "u:a#b@c@host/p#f", "/x/host/p/", "u:a#b@c@host/p"},
+      {"/x/#", "user@host", "/x/host/", "user@host"},
+      {"/x/#", "host/a@b#f", "/x/host/a@b/", "host/a@b"},
+      {"/x/#", "u:p@host/a?>post:pw=s#f", "/x/host/a/",
+       "u:p@host/a?>post:pw=s"},
+      {"/x/#", "host/a?q=1?>postfile:hts-post0", "/x/host/a?q=1/",
+       "host/a?q=1?>postfile:hts-post0"},
+      {"/x/#", "host/a?q>post:pw", "/x/host/a?q>post:pw/", "host/a?q>post:pw"},
+      {"/x/#", "host/a?&GT;post:pw", "/x/host/a/", "host/a?&GT;post:pw"},
+      {"/x/#", "host/a&quest;>post:pw", "/x/host/a/", "host/a&quest;>post:pw"},
+      {"/x/#", "host/a?x=1&y=2", "/x/host/a?x=1&y=2/", "host/a?x=1&y=2"},
+      {"/x/#", "h:1&quest;&gt;post:a@pw=s/p", "/x/h:1/",
+       "h:1&quest;&gt;post:a@pw=s/p"},
+      {"/x/#", "u&p:x@host/a?>post:s", "/x/host/a/", "u&p:x@host/a?>post:s"},
+      {"/x/#", "u:pw&commat;h/a", "/x/h/a/", "u:pw&commat;h/a"},
+      {"/x/#", "host/a&amp;b", "/x/host/a&b/", "host/a&amp;b"},
+      {"/x/#", "host/a?>POST:pw", "/x/host/a?>POST:pw/", "host/a?>POST:pw"},
+      {"/x/#", "", "", ""},
+      {"/x", "u:p@h", "/x/", "u:p@h"},
+  };
+
+  size_t i;
+  int failures = 0;
+
+  for (i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+    String s = STRING_EMPTY;
+    char url[64];
+
+    StringCopy(s, rows[i].path);
+    strcpybuff(url, rows[i].url);
+    (void) check_path(&s, url);
+    if (strcmp(StringBuff(s) ? StringBuff(s) : "", rows[i].want) != 0 ||
+        strcmp(url, rows[i].url_after) != 0) {
+      printf("FAIL %s %s: [%s] [%s]\n", rows[i].path, rows[i].url,
+             StringBuff(s) ? StringBuff(s) : "", url);
+      failures++;
+    }
+    StringFree(s);
+  }
+  printf("projectpath: %d failure(s)\n", failures);
+  return failures != 0;
+}
+
 /* ------------------------------------------------------------ */
 /* Registry: this module's tests, in the order -#test lists them. */
 /* ------------------------------------------------------------ */
@@ -774,5 +825,7 @@ const struct selftest_entry selftests_cmdline[] = {
     {"quotearg", "[arg...]", "quote arguments for a command line", st_quotearg},
     {"unquotearg", "<arg>", "strip an argument's quote pair", st_unquotearg},
     {"ruleopt", "<arg>", "is a '-' token an option or a scan rule", st_ruleopt},
+    {"projectpath", "", "name an output path ending in # without the login",
+     st_projectpath},
     {NULL, NULL, NULL, NULL},
 };

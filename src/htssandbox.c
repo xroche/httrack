@@ -105,8 +105,27 @@ static hts_boolean errno_is_absent(int err) {
   return err == ENOENT || err == ENOTDIR || err == EACCES || err == ELOOP;
 }
 
+/* realpath() into real[HTS_PATH_MAX], or NULL with ENAMETOOLONG when it does
+   not fit: without PATH_MAX, a libc may write past a fixed buffer. */
+static char *real_path(const char *path, char *real) {
+  char *resolved = realpath(path, NULL);
+  size_t len;
+
+  if (resolved == NULL)
+    return NULL;
+  len = strlen(resolved);
+  if (len >= HTS_PATH_MAX) {
+    freet(resolved);
+    errno = ENAMETOOLONG;
+    return NULL;
+  }
+  memcpy(real, resolved, len + 1);
+  freet(resolved);
+  return real;
+}
+
 hts_boolean hts_path_resolve_planned(const char *path, char *real) {
-  char head[PATH_MAX];
+  char head[HTS_PATH_MAX];
   const char *rest;
   const size_t len = strlen(path);
   struct stat st;
@@ -115,7 +134,7 @@ hts_boolean hts_path_resolve_planned(const char *path, char *real) {
     return HTS_FALSE;
   memcpy(head, path, len + 1);
   /* The longest prefix that exists goes through its links. */
-  while (realpath(head[0] != '\0' ? head : ".", real) == NULL) {
+  while (real_path(head[0] != '\0' ? head : ".", real) == NULL) {
     char *const slash = strrchr(head, '/');
 
     if (!errno_is_absent(errno) || head[0] == '\0')
@@ -146,7 +165,7 @@ hts_boolean hts_path_resolve_planned(const char *path, char *real) {
     } else if (n > 0 && !(n == 1 && rest[0] == '.')) {
       const size_t sep = real[used - 1] == '/' ? 0 : 1;
 
-      if (n >= PATH_MAX - used - sep)
+      if (n >= HTS_PATH_MAX - used - sep)
         return HTS_FALSE;
       if (sep != 0)
         real[used] = '/';
@@ -154,9 +173,9 @@ hts_boolean hts_path_resolve_planned(const char *path, char *real) {
       real[used + sep + n] = '\0';
       /* A name the crawl did not create, such as a link, resolves again. */
       if (lstat(real, &st) == 0) {
-        char again[PATH_MAX];
+        char again[HTS_PATH_MAX];
 
-        if (realpath(real, again) == NULL)
+        if (real_path(real, again) == NULL)
           return HTS_FALSE;
         memcpy(real, again, strlen(again) + 1);
       }
@@ -217,21 +236,21 @@ static hts_boolean holds_dir(char *dir, const struct stat *st) {
 /* Is st the folder home, or a folder above it other than the root? Both the
    path as written and the one its links lead to count. */
 static hts_boolean holds_home(const char *home, const struct stat *st) {
-  char dir[PATH_MAX];
+  char dir[HTS_PATH_MAX];
   const size_t len = home != NULL ? strlen(home) : 0;
 
   if (len == 0 || len >= sizeof(dir))
     return HTS_FALSE;
   memcpy(dir, home, len + 1);
   return holds_dir(dir, st) ||
-                 (realpath(home, dir) != NULL && holds_dir(dir, st))
+                 (real_path(home, dir) != NULL && holds_dir(dir, st))
              ? HTS_TRUE
              : HTS_FALSE;
 }
 
 /* Can path be resolved, as an open() at apply time needs? */
 static hts_boolean path_resolves(const char *path) {
-  char real[PATH_MAX];
+  char real[HTS_PATH_MAX];
 
   return hts_path_resolve_planned(path, real);
 }
@@ -240,7 +259,7 @@ static hts_boolean path_resolves(const char *path) {
    cannot be resolved counts as one. */
 static hts_boolean holds_root_or_home(const char *path) {
   const struct passwd *const pw = getpwuid(getuid());
-  char real[PATH_MAX];
+  char real[HTS_PATH_MAX];
   struct stat st;
 
   if (!hts_path_resolve_planned(path, real))
@@ -589,9 +608,9 @@ static hts_sandbox_result sandbox_apply_os(const hts_sandbox_policy *p,
     return HTS_SANDBOX_FAILED;
   }
   for (i = 0; i < n; i++) {
-    char buf[PATH_MAX];
+    char buf[HTS_PATH_MAX];
 
-    if (realpath(TypedArrayNth(p->rules, i).path, buf) != NULL &&
+    if (real_path(TypedArrayNth(p->rules, i).path, buf) != NULL &&
         (real[i] = strdupt(buf)) == NULL) {
       free_paths(real, n);
       hts_buf_cpy(msg, "out of memory");
