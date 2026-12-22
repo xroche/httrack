@@ -3828,6 +3828,26 @@ class Handler(SimpleHTTPRequestHandler):
     def route_mini304_page(self):
         self.big_send(b"<html><body>tiny cacheable page</body></html>\n", "text/html")
 
+    # --- /nswap/: an --update -N change makes kept PDFs trade names (#2809)
+    NSWAP_PAGES = {
+        "/nswap/swap.html": ("p?a=1&b=2", "p?a=2&b=1"),
+        "/nswap/chain.html": ("p?a=1&b=2", "p?a=2&b=3", "p?a=3&b=4"),
+        "/nswap/dir.html": ("p?a=1&b=2",),
+    }
+
+    def route_nswap_page(self):
+        links = "".join(
+            '<a href="%s">p</a>\n' % href.replace("&", "&amp;")
+            for href in self.NSWAP_PAGES[urlsplit(self.path).path]
+        )
+        self.big_send(
+            ("<html><body>\n%s</body></html>\n" % links).encode(), "text/html"
+        )
+
+    def route_nswap_p(self):
+        query = urlsplit(self.path).query
+        self.big_send(b"%PDF-1.4\nnswap " + query.encode() + b"\n", "application/pdf")
+
     # --- /mime304/: a -mime: filter must hold when the server answers 304 ---
     def route_mime304_index(self):
         self.big_send(
@@ -5817,6 +5837,10 @@ class Handler(SimpleHTTPRequestHandler):
         "/errpage/good.html": route_errpage_good,
         "/errpage/missing.html": route_errpage_missing,
         "/errpage/empty.html": route_errpage_empty,
+        "/nswap/swap.html": route_nswap_page,
+        "/nswap/chain.html": route_nswap_page,
+        "/nswap/dir.html": route_nswap_page,
+        "/nswap/p": route_nswap_p,
         "/mime304/index.html": route_mime304_index,
         "/mime304/pic.gif": route_mime304_pic,
         "/mime304/page.html": route_mime304_page,

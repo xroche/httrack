@@ -3266,6 +3266,20 @@ static void back_dns_poll(httrackp *opt, struct_back *sback, const int p,
   back_set_finished(opt, sback, p);
 }
 
+/* Must a 304 leave this link's kept copy under its previous name? */
+static hts_boolean back_kept_copy_blocked(httrackp *opt, cache_back *cache,
+                                          const char *adr, const char *fil,
+                                          const char *save) {
+  char BIGSTK prev[HTS_URLMAXSIZE * 2];
+  char BIGSTK location[HTS_LOCATION_SIZE];
+
+  prev[0] = '\0';
+  (void) cache_readex(opt, cache, adr, fil, NULL, HTS_BUF(location),
+                      HTS_BUF(prev), 1);
+  return strnotempty(prev) && strcmp(prev, save) != 0 &&
+         !cache_may_move_previous(opt, prev, save);
+}
+
 int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
              const char *adr, const char *fil, const char *save,
              const char *referer_adr, const char *referer_fil, int test,
@@ -3274,7 +3288,6 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
   const int back_max = sback->count;
   int p = 0;
   char catbuff[CATBUFF_SIZE];
-  char catbuff2[CATBUFF_SIZE];
   lien_back *itemback = NULL;
 
 #if (defined(_DEBUG) || defined(DEBUG))
@@ -3431,9 +3444,7 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
                   if (strcmp(previous_save, save) != 0 &&
                       fexist_utf8(
                           fconv(catbuff, sizeof(catbuff), previous_save))) {
-                    RENAME(fconv(catbuff, sizeof(catbuff), previous_save),
-                           fconv(catbuff2, sizeof(catbuff2), save));
-                    if (fexist_utf8(fconv(catbuff, sizeof(catbuff), save))) {
+                    if (cache_move_previous(opt, previous_save, save)) {
                       found = 1;
                       hts_log_print(opt, LOG_DEBUG,
                                     "File '%s' has been renamed since last "
@@ -3569,8 +3580,9 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
             back[p].r.totalsize = save_totalsize;
           }
 
-          if (cached) {
-            if (r.statuscode == HTTP_OK) {      // uniquement des 200 (OK)
+          /* a kept copy that cannot move to save is fetched again */
+          if (cached && !back_kept_copy_blocked(opt, cache, adr, fil, save)) {
+            if (r.statuscode == HTTP_OK) {      // only a 200 is revalidated
               if (strnotempty(r.etag)) {        // ETag (RFC2616)
                 /*
                    - If both an entity tag and a Last-Modified value have been

@@ -1,0 +1,68 @@
+#!/bin/bash
+#
+# An --update whose -N renames kept (304) files must never leave a file
+# holding another link's bytes (#2809). A copy that cannot move is fetched
+# again, and the next update fetches nothing.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_nswap.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start
+
+# check_own DIR PAGE LINKS: each of the LINKS links of PAGE must name a file
+# holding the bytes of the query it keeps.
+check_own() {
+    local dir="$1" page="$2" links="$3" n=0 file query
+    local base="${dir}/127.0.0.1_${SRV_PORT}/nswap"
+    while IFS='?' read -r file query; do
+        test -f "${base}/${file}" || fail "${page}: ${file} (${query}) is missing"
+        grep -qxF "nswap ${query}" "${base}/${file}" ||
+            fail_dump "${page}: ${file} does not hold ${query}" "${base}/${file}"
+        n=$((n + 1))
+    done < <(sed -n 's/&amp;/\&/g; s/.*href="\([^"]*\.pdf?[^"]*\)".*/\1/p' "${base}/${page}.html")
+    test "$n" -eq "$links" || fail "${page}: ${n} links, want ${links}"
+}
+
+# assert_unchanged PAGE DIR: the last pass fetched no data again.
+assert_unchanged() {
+    grep -aq "no files updated" "${2}/hts-log.txt" ||
+        fail_dump "${1}: the update fetched data again" "${2}/hts-log.txt"
+}
+
+# crawl PASS ARGS...: one pass over $url into $out.
+crawl() {
+    local_crawl --log "${tmpdir}/log_${page}_$1" -O "$out" --quiet \
+        --disable-security-limits --robots=0 --timeout=30 --retries=1 \
+        -c1 "${@:2}" "$url" || true
+}
+
+na='%h%p/%n%[a].%t'
+nb='%h%p/%n%[b].%t'
+nd='%h%p/%[b]/%n.%t'
+# PAGE:LINKS:MOVED, where MOVED says the first update moves files, not fetches.
+for spec in swap:2:0 chain:3:0 dir:1:1; do
+    IFS=: read -r page links moved <<<"$spec"
+    printf '[%s] ..\t' "$page"
+    out="${tmpdir}/${page}"
+    mkdir "$out"
+    url="http://127.0.0.1:${SRV_PORT}/nswap/${page}.html"
+    new=$nb
+    test "$page" != dir || new=$nd
+    crawl 1 -N "$na"
+    check_own "$out" "$page" "$links"
+    crawl 2 --update -N "$new"
+    check_own "$out" "$page" "$links"
+    test "$moved" = 0 || assert_unchanged "$page" "$out"
+    crawl 3 --update -N "$new"
+    check_own "$out" "$page" "$links"
+    assert_unchanged "$page" "$out"
+    echo "OK"
+done
