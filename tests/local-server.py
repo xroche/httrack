@@ -1131,7 +1131,7 @@ class Handler(SimpleHTTPRequestHandler):
         if rest == "keep/index.html":
             self.send_html(
                 '<script src="gone"></script><link rel="stylesheet" href="fail" />'
-                '<script src="pic"></script>\n'
+                '<script src="pic"></script><script src="nul"></script>\n'
             )
             return
         if rest in ("keep/gone", "keep/fail"):
@@ -1143,6 +1143,10 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             if self.command != "HEAD":
                 self.wfile.write(body)
+            return
+        if rest == "keep/nul":
+            # untyped, and binary by its NULs
+            self.send_raw(b"var a = 1;\n" + b"\0" * 64, None)
             return
         if rest == "keep/pic":
             cdispo = [("Content-Disposition", 'attachment; filename="pic.jpg"')]
