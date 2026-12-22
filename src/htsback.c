@@ -3126,10 +3126,15 @@ void back_delayed_move_previous(httrackp *opt, cache_back *cache,
   char catbuff[CATBUFF_SIZE];
   char catbuff2[CATBUFF_SIZE];
 
-  /* Refuse to overwrite, so two links swapping names never mix bytes. */
   if (!back->r.notmodified ||
       !hts_placeholder_awaits_type(opt, back->url_sav) ||
-      !fexist_utf8(back->url_sav) || fexist_utf8(newname))
+      !fexist_utf8(back->url_sav))
+    return;
+  /* A file at newname that no link took this run is stale: a refetch would
+     overwrite it too, and its owner sees its name taken and refetches. */
+  if (fexist_utf8(newname) &&
+      (hash_read(opt->hash, newname, NULL, HASH_STRUCT_FILENAME) >= 0 ||
+       UNLINK(fconv(catbuff, sizeof(catbuff), newname)) != 0))
     return;
   /* a link saved this run under the previous name may have overwritten it */
   prev[0] = '\0';
