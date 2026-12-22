@@ -1773,7 +1773,8 @@ static int st_catchurl_target(httrackp *opt, int argc, char **argv) {
   } cases[] = {
       {"GET http://example.com/ HTTP/1.0", CATCH_URL_OK},
       {"POST HTTP://example.com/a?b=c HTTP/1.1", CATCH_URL_OK},
-      {"GET https://example.com/ HTTP/1.1", CATCH_URL_OK},
+      {"GET https://example.com/ HTTP/1.1",
+       HTS_USEOPENSSL ? CATCH_URL_OK : CATCH_URL_ERR_URL},
       {"CONNECT example.com:443 HTTP/1.1", CATCH_URL_ERR_TUNNEL},
       {"CONNECT --userdef-cmd=id;:443 HTTP/1.1", CATCH_URL_ERR_TUNNEL},
       {"connect http://example.com/ HTTP/1.1", CATCH_URL_ERR_TUNNEL},

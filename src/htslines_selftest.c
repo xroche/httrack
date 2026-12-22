@@ -512,9 +512,15 @@ static int st_fopen_foreign(const char *dir) {
         printf("fopen-private: pipe case skipped\n");
         break;
       }
+      /* root owns its own pipes, so as root give the pipe away instead */
+      if (pipes[i].foreign && me == 0 && chown(sub, 1, (gid_t) -1) != 0) {
+        printf("fopen-private: foreign pipe case skipped\n");
+        close(rd);
+        continue;
+      }
       errno = 0;
       fp = hts_fopen_private_as(sub, "wb", HTS_FALSE,
-                                pipes[i].foreign ? me + 1 : me);
+                                pipes[i].foreign && me != 0 ? me + 1 : me);
       ok = pipes[i].used
                ? fp != NULL && (fcntl(fileno(fp), F_GETFL) & O_NONBLOCK) == 0
                : fp == NULL && errno == EPERM && lstat(sub, &st) == 0 &&
