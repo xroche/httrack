@@ -2685,7 +2685,9 @@ static int st_singlefile(httrackp *opt, int argc, char **argv) {
              "the pass's -E deadline is off");
     /* A deadline gone stops the first asset. */
     hts_mirror_clock_start();
-    Sleep(10);
+    /* Windows' clock moves in 16 ms steps, so a fixed sleep can read 0 ms. */
+    while (hts_mirror_elapsed_ms() < 1)
+      Sleep(10);
     opt->maxtime = 1;
     singlefile_pass_begin(opt);
     singlefile_pass_set_deadline(opt, 1);
