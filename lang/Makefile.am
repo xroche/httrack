@@ -8,7 +8,7 @@ langroot_DATA = ../lang.def ../lang.indexes
 # htsserver's document root, where html/ installs the served UI.
 langhtmldir = $(langrootdir)/html
 
-EXTRA_DIST = $(lang_DATA) $(langroot_DATA)
+EXTRA_DIST = $(lang_DATA) $(langroot_DATA) machine-translated.tsv
 
 # The link is relative, because an absolute $(docdir) dangles under DESTDIR or
 # relocation (#885). A $(docdir) holding the link path is refused, or htsserver
