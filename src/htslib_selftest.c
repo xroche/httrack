@@ -6742,7 +6742,7 @@ static int st_panel(httrackp *opt, int argc, char **argv) {
   for (i = 1; i + 1 < argc; i += 2) {
     SOCaddr a;
 
-    SOCaddr_clear(a);
+    memset(&a, 0, sizeof(a));
     if (inet_pton(AF_INET, argv[i], &a.m_addr.in.sin_addr) == 1) {
       a.m_addr.in.sin_family = AF_INET;
 #if HTS_INET6 != 0

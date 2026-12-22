@@ -2779,9 +2779,14 @@ hts_boolean hts_addr_is_panel(const SOCaddr *addr, int port) {
   if (raw.len == 4) { /* IPv4, or IPv4-mapped, which reaches an IPv4 listener */
     (void) SOCaddr_initany_(&local, __FILE__, __LINE__);
     memcpy(&local.m_addr.in.sin_addr, raw.p, raw.len);
+#if HTS_INET6 != 0
   } else if (raw.len == 16) {
-    SOCaddr_copy_SOCaddr(local, *addr);
-    SOCaddr_initport(local, 0);
+    /* Only the address and scope: Windows refuses a bind with a stray field. */
+    memset(&local, 0, sizeof(local));
+    local.m_addr.in6.sin6_family = AF_INET6;
+    memcpy(&local.m_addr.in6.sin6_addr, raw.p, raw.len);
+    local.m_addr.in6.sin6_scope_id = addr->m_addr.in6.sin6_scope_id;
+#endif
   } else {
     return HTS_TRUE;
   }
