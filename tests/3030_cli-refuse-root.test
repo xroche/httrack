@@ -1,0 +1,87 @@
+#!/bin/bash
+#
+# The command line refuses root, before it writes anything, unless --allow-root.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+skip_on_windows "Windows has no root user"
+unshare -r true 2>/dev/null || skip "unshare -r cannot map us to root here"
+
+# the real binary, not the wrapper testlib puts first on PATH under root
+bin=${HTTRACK_UNWRAPPED:-$(httrack_path)}
+tmpdir=$(mktemp -d)
+trap 'set +e; rm -rf "$tmpdir"' EXIT
+
+# Runs httrack as uid 0, with $1 for its stdout and stderr.
+as_root() {
+    local log=$1
+    shift
+    unshare -r "$bin" "$@" >"$log" 2>&1
+}
+
+# a discard port, so the run stops fast and touches no network
+url=http://127.0.0.1:9/
+common=(-q -r1 -T1 -R0)
+
+rc=0
+as_root "$tmpdir/log-plain" "$url" -O "$tmpdir/plain" "${common[@]}" || rc=$?
+assert_eq 255 "$rc" "a root run without --allow-root"
+grep -q -- 'refusing to run as root.*--allow-root' "$tmpdir/log-plain" ||
+    fail_dump "no refusal naming --allow-root" "$tmpdir/log-plain"
+test ! -e "$tmpdir/plain" || fail "the refused run created its project folder"
+
+# --clean deletes files, so it must stop before that too
+mkdir "$tmpdir/clean"
+echo keep >"$tmpdir/clean/hts-log.txt"
+rc=0
+as_root "$tmpdir/log-clean" --clean -O "$tmpdir/clean" || rc=$?
+assert_eq 255 "$rc" "a root --clean without --allow-root"
+assert_file "$tmpdir/clean/hts-log.txt" "the refused --clean"
+
+# the cache is reconciled on start, which must not happen either
+mkdir -p "$tmpdir/cache/hts-cache"
+echo keep >"$tmpdir/cache/hts-cache/old.zip"
+rc=0
+as_root "$tmpdir/log-cache" "$url" -O "$tmpdir/cache" "${common[@]}" || rc=$?
+assert_eq 255 "$rc" "a root run over a cache"
+assert_file "$tmpdir/cache/hts-cache/old.zip" "the refused run over a cache"
+test ! -e "$tmpdir/cache/hts-cache/new.zip" || fail "the refused run promoted the cache"
+
+# only a typed --allow-root counts, so a project folder cannot grant it
+echo "$url -O $tmpdir/cache ${common[*]} --allow-root" >"$tmpdir/cache/hts-cache/doit.log"
+rc=0
+as_root "$tmpdir/log-doit" -i -O "$tmpdir/cache" || rc=$?
+assert_eq 255 "$rc" "a root resume whose doit.log says --allow-root"
+grep -q 'refusing to run as root' "$tmpdir/log-doit" ||
+    fail_dump "the resume failed for another reason" "$tmpdir/log-doit"
+test ! -e "$tmpdir/cache/hts-log.txt" || fail "a doit.log granted --allow-root"
+
+as_root "$tmpdir/log-allowed" --allow-root "$url" -O "$tmpdir/allowed" \
+    "${common[@]}" || fail_dump "--allow-root did not run" "$tmpdir/log-allowed"
+grep -q 'WARNING! You are running this program as root!' "$tmpdir/log-allowed" ||
+    fail_dump "--allow-root lost the warning" "$tmpdir/log-allowed"
+assert_file "$tmpdir/allowed/hts-log.txt" "the --allow-root run"
+# the flag covers this run only, so a resume must pass it again
+doit=$tmpdir/allowed/hts-cache/doit.log
+assert_file "$doit" "the --allow-root run"
+grep -q -- "^$url -O $tmpdir/allowed ${common[*]}\$" "$doit" ||
+    fail_dump "doit.log lost a word next to --allow-root" "$doit"
+if grep -q -- 'allow-root' "$tmpdir/allowed/hts-cache/doit.log"; then
+    fail_dump "doit.log keeps --allow-root" "$tmpdir/allowed/hts-cache/doit.log"
+fi
+
+# a self-test too, since --clean and the cache steps run before it
+rc=0
+as_root "$tmpdir/log-test" -O /dev/null -#test=filtercap || rc=$?
+assert_eq 255 "$rc" "a root self-test without --allow-root"
+grep -q 'refusing to run as root' "$tmpdir/log-test" ||
+    fail_dump "the self-test failed for another reason" "$tmpdir/log-test"
+as_root "$tmpdir/log-test-allowed" --allow-root -O /dev/null -#test=filtercap ||
+    fail_dump "a self-test with --allow-root failed" "$tmpdir/log-test-allowed"
+
+# the root canaries in .github/workflows only run --version
+as_root "$tmpdir/log-version" --version ||
+    fail_dump "--version refused" "$tmpdir/log-version"

@@ -173,7 +173,7 @@ Análise das hiperligações da página
 Purging files..
 Limpeza de ficheiros...
 Loading cache in progress..
-
+A carregar a cache..
 Parsing HTML file (testing links)..
 Teste das hiperligações da página
 Pause - Toggle [Mirror]/[Pause download] to resume operation
@@ -205,7 +205,7 @@ Cópia terminada.\nClique OK para sair.\nVeja o relatório para verificar se nã
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * ERRO DE CÓPIA! * *\r\nHTTrack detectou que a cópia actual está vazia. Se fez uma actualização, a cópia anterior foi restaurada.\r\nRazão: a primeira página não foi encontrada ou ocorreu um problema na conexão.\r\n=> Certifique-se de que o site existe e confirme as configurações do proxy! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+A cópia foi interrompida antes do fim.\nOs ficheiros já transferidos são mantidos.\nVeja o relatório, se necessário.\n\nObrigado por usar o WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
 \nSugestão:Clique [Ver relatório] para ver os avisos e as mensagens de erro
 Do you really want to quit WinHTTrack Website Copier?
@@ -375,7 +375,7 @@ Criar ficheiros para as mensagens de erro e avisos
 Generate DOS 8-3 filenames ONLY
 Gerar APENAS nomes de ficheiros DOS (8+3 caracteres)
 Generate ISO9660 filenames ONLY for CDROM medias
-
+Gerar nomes de ficheiros ISO9660 APENAS para CD-ROM
 Do not create HTML error pages
 Não escrever ficheiros de erro HTML
 Select file types to be saved to disk
@@ -385,7 +385,7 @@ Modo de percurso de hiperligações no site
 Select global parsing direction
 Limites da zona global de exploração
 Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)
-
+Definir as regras de reescrita dos URL para as hiperligações internas (transferidas) e externas (não transferidas)
 Max simultaneous connections
 Numero máximo de conexões
 File timeout
@@ -461,7 +461,7 @@ A utilização de chamadas antigas HTTP/1.0 limita as capacidades do motor de ca
 Attempt to limit retransfers through several tricks (file size test..)
 Tentativa de limitar a retransferência através de vários métodos (teste do tamanho do ficheiro...)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
-
+Tentar limitar o número de hiperligações ignorando URL semelhantes (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
 Guardar hiperligações externas sem login/palavra-chave
 Write internal links without query string
@@ -491,7 +491,7 @@ Relatórios
 DOS names (8+3)
 Nomes DOS (8+3)
 ISO9660 names (CDROM)
-
+Nomes ISO9660 (CD-ROM)
 No error pages
 Sem páginas de erros
 Primary Scan Rule
@@ -505,7 +505,7 @@ Opções a modificar apenas excepcionalmente
 Activate Debugging Mode (winhttrack.log)
 Activar o modo de debug (winhttrack.log)
 Rewrite links: internal / external
-
+Reescrever hiperligações: internas / externas
 Flow control
 Controlo de fluxo
 Limits
@@ -535,9 +535,9 @@ Utilizar o proxy para transferências FTP
 TimeOut(s)
 Tempo excessivo
 Persistent connections (Keep-Alive)
-
+Conexões persistentes (Keep-Alive)
 Reduce connection time and type lookup time using persistent connections
-
+Reduzir o tempo de conexão e de pesquisa do tipo usando conexões persistentes
 Retries
 Tentativas
 Size limit
@@ -573,7 +573,7 @@ Chamadas tolerantes (para servidores)
 Update hack (limit re-transfers)
 Actualização forçada (limita retransferências)
 URL hacks (join similar URLs)
-
+Truques de URL (juntar URL semelhantes)
 Force old HTTP/1.0 requests (no 1.1)
 Chamadas antigas HTTP/1.0 (não 1.1)
 Max connections / seconds
@@ -607,7 +607,7 @@ Relatório, Indice, Cache
 Proxy
 Proxy
 MIME Types
-
+Tipos MIME
 Do you really want to quit WinHTTrack Website Copier?
 Deseja realmente sair do WinHTTrack Website Copier?
 Do not connect to a provider (already connected)
@@ -791,7 +791,7 @@ Selecione um projecto existente para actualização
 Click here to select path
 Clique aqui para seleccionar o caminho
 Select or create a new category name, to sort your mirrors in categories
-
+Seleccione ou crie um nome de categoria, para organizar as suas cópias por categorias
 HTTrack Project Wizard...
 Assistente de projectos do WinHTTrack
 New project name:
@@ -803,7 +803,7 @@ Nome do projecto:
 Base path:
 Caminho base:
 Project category:
-
+Categoria do projecto:
 C:\\My Web Sites
 C:\\Os meus Sites
 Type a new project name, \r\nor select existing project to update/resume
@@ -915,33 +915,33 @@ normal\nestendido\ncorrigir
 Download web site(s)\nDownload web site(s) + questions\nGet individual files\nDownload all sites in pages (multiple mirror)\nTest links in pages (bookmark test)\n* Continue interrupted download\n* Update existing download
 Cópia automática de sites Web\nCópia interactiva de sites Web (questões)\nTransferir ficheiros específicos\nTransferir todos os sites nas páginas (cópias múltiplas)\nTestar as hiperligações nas páginas (testar indicador)\n* Retomar cópia interrompida\n* Actualizar uma cópia existente
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
-
+URI relativo / URL absoluto (padrão)\nURL absoluto / URL absoluto\nURI absoluto / URL absoluto\nURL original / URL original
 Open Source offline browser
-
+Browser offline de código aberto
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
-
+Copiador de sites/Browser offline. Copie sites remotos para o seu computador. Gratuito.
 httrack, winhttrack, webhttrack, offline browser
-
+httrack, winhttrack, webhttrack, browser offline
 URL list (.txt)
-
+Lista de URL (.txt)
 Previous
-
+Anterior
 Next
-
+Seguinte
 URLs
-
+Endereços URL
 Warning
-
+Aviso
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
-
+O seu browser não suporta actualmente javascript. Para melhores resultados, utilize um browser compatível com javascript.
 Thank you
-
+Obrigado
 You can now close this window
-
+Já pode fechar esta janela
 Server terminated
-
+Servidor terminado
 A fatal error has occurred during this mirror
-
+Ocorreu um erro fatal durante esta cópia
 View Documentation
 Ver a documentação
 Go To HTTrack Website
@@ -1137,162 +1137,162 @@ A actualização não transferiu nada de novo, por isso a cópia anterior foi re
 Mirroring operation failed.\nSee log file(s) for the reason.
 A cópia falhou.\nVeja o relatório para saber o motivo.
 Select font size
-Select font size
+Seleccionar o tamanho da letra
 Minimum transfer rate
 Taxa de transferência mínima
 Operation system Identity
-Operation system Identity
+Identidade do sistema operativo
 Operation
-Operation
+Operação
 Activate Debugging Mode (httraqt.log)
 Activar o modo de debug (httraqt.log)
 Max size of any HTML file
 Tamanho máximo dos ficheiros HTML
 Size
-Size
+Tamanho
 Create Log files
-Create Log files
+Criar relatórios
 Ok
-Ok
+OK
 Ready
-Ready
+Pronto
 waiting
-waiting
+em espera
 Paused (select [File]/[Pause transfer] to continue)
-Paused (select [File]/[Pause transfer] to continue)
+Em pausa (escolha [Ficheiro]/[Suspender a transferência] para continuar)
 Site mirroring in progress [%s, %s]
 A copiar (%s, %s)
 Error deleting a hts-cache/new.* file, please do it manually
 Erro ao apagar hts-cache/new.*, apague manualmente
 Stop
-Stop
+Parar
 No
 NÃO
 Progress
-Progress
+Progresso
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
-Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+Exemplo:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
 URL list (*.txt)
-URL list (*.txt)
+Lista de URL (*.txt)
 Wrong URL(s)!
-Wrong URL(s)!
+URL incorrecto(s)!
 How You can thank a developer:
-How You can thank a developer:
+Como pode agradecer a um programador:
 Share the link to this program or to this project
-Share the link to this program or to this project
+Partilhar a hiperligação para este programa ou para este projecto
 Report to developer about bugs or mistakes in the program
-Report to developer about bugs or mistakes in the program
+Comunicar ao programador erros ou falhas do programa
 Donate
-Donate
+Fazer um donativo
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
-\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(Por favor avise-nos acerca de erros ou problemas)\n\nDesenvolvimento:\nInterface (Windows): Xavier Roche\nInterface (baseada em Qt4/Qt5): Eduard Kalinowski\nMotor: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche e outros colaboradores\nMUITO OBRIGADO pelas sugestões de tradução a:\nRobert Lagadec (rlagadec@yahoo.fr)
 Get from the clipboard
-Get from the clipboard
+Colar da área de transferência
 Documents
-Documents
+Documentos
 Archives
-Archives
+Arquivos
 Multimedia
-Multimedia
+Multimédia
 Open new GUI
-Open new GUI
+Abrir nova janela
 Browse exists projects
-Browse exists projects
+Ver os projectos existentes
 Step by step...
-Step by step...
+Passo a passo...
 To the project page...
-To the project page...
+Ir para a página do projecto...
 About HTTraQt Website Copier...
-About HTTraQt Website Copier...
+Acerca do HTTraQt Website Copier...
 About Qt
-About Qt
+Acerca do Qt
 Question
-Question
+Pergunta
 Open File
-Open File
+Abrir ficheiro
 No URL!
-No URL!
+Sem URL!
 The URL list is not complete!
-The URL list is not complete!
+A lista de URL não está completa!
 remove
-remove
+remover
 are you sure?
-are you sure?
+tem a certeza?
 Any subdirectory not empty!
-Any subdirectory not empty!
+Existe uma subpasta não vazia!
 Save File
-Save File
+Guardar ficheiro
 &Language
-&Language
+&Idioma
 Stop?
-Stop?
+Parar?
 No directory
-No directory
+Sem pasta
 Creating error
-Creating error
+Erro de criação
 Can not create directory!
-Can not create directory!
+Não é possível criar a pasta!
 No project
-No project
+Sem projecto
 Waiting for specific hour to start
-Waiting for specific hour to start
+Aguardando hora programada para começar
 Mirror waiting [%d seconds]
-Mirror waiting [%d seconds]
+Cópia em espera [%d segundos]
 Error
-Error
+Erro
 Build top Index
-Build top Index
+Construir índice principal
 Open
-Open
+Abrir
 Make or correct translation
-Make or correct translation
+Fazer ou corrigir uma tradução
 Browser name
-Browser name
+Nome do browser
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+Juntar o arquivo WARC, o seu índice CDXJ e as páginas copiadas num único ficheiro WACZ; implica o arquivo WARC e o índice CDXJ.
 Check HTTPS certificates
-Check HTTPS certificates
+Verificar os certificados HTTPS
 Refuse a server whose certificate the system does not trust or that names another host.
-Refuse a server whose certificate the system does not trust or that names another host.
+Recusar um servidor cujo certificado não é de confiança para o sistema ou que indica outro servidor.
 Do not ask servers for compressed pages
-Do not ask servers for compressed pages
+Não pedir páginas comprimidas aos servidores
 Internet protocol:
-Internet protocol:
+Protocolo de Internet:
 IPv4 and IPv6\nIPv4 only\nIPv6 only
-IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 e IPv6\nApenas IPv4\nApenas IPv6
 Multipath TCP:
 Multipath TCP:
 System default\nUse it where the system offers it\nDo not use it
-System default\nUse it where the system offers it\nDo not use it
+Predefinição do sistema\nUtilizar quando o sistema o oferecer\nNão utilizar
 Local address to send requests from:
-Local address to send requests from:
+Endereço local de onde enviar os pedidos:
 Send the other headers of the chosen browser
-Send the other headers of the chosen browser
+Enviar os outros cabeçalhos do browser escolhido
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+Enviar também os valores Accept, a ordem dos cabeçalhos e os cabeçalhos Sec-Fetch do browser, e os seus client hints em HTTPS.
 E-mail address for the From header:
-E-mail address for the From header:
+Endereço de e-mail para o cabeçalho From:
 Convert links to UTF-8
-Convert links to UTF-8
+Converter as hiperligações para UTF-8
 The cookies file could not be copied into the project, so the cookies you chose were not used.
-The cookies file could not be copied into the project, so the cookies you chose were not used.
+Não foi possível copiar o ficheiro de cookies para o projecto, por isso os cookies escolhidos não foram utilizados.
 Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
-Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+Abre uma janela do browser no endereço onde está o cursor. Inicie sessão aí e depois feche-a: o HTTrack utiliza o seu início de sessão para este projecto.
 Put the address of the login page in the box, with the cursor on its line.
-Put the address of the login page in the box, with the cursor on its line.
+Coloque o endereço da página de início de sessão na caixa, com o cursor na respectiva linha.
 Certificate error, the page was not loaded:
-Certificate error, the page was not loaded:
+Erro de certificado, a página não foi carregada:
 The browser stopped working. Click Done to keep what it had.
-The browser stopped working. Click Done to keep what it had.
+O browser deixou de funcionar. Clique em Concluir para manter o que ele tinha.
 The login was not kept:
-The login was not kept:
+O início de sessão não foi guardado:
 The login could not be saved in the project, so the mirror runs without it:
-The login could not be saved in the project, so the mirror runs without it:
+Não foi possível guardar o início de sessão no projecto, por isso a cópia decorre sem ele:
 Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
-Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+Escolha o protocolo do proxy. Utilize o túnel CONNECT para proxies que só aceitam CONNECT, como o HTTPTunnelPort do Tor. Os proxies SOCKS5 escutam normalmente na porta 1080.
 No errors or warnings.
-No errors or warnings.
+Sem erros nem avisos.
 Finish
-Finish
+Terminar
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
-The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+A cópia está em pausa porque o site pede um novo início de sessão. Iniciar sessão agora numa janela do browser? Se responder não, a cópia continua sem ele.

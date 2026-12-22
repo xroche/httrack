@@ -205,7 +205,7 @@ Operaţia de clonare terminată. \nClick Ieşire pentru a părăsi WinHTTrack. \
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * EROARE CLONARE! * *\r\nHTTrack a detectat că, clona curentă este goală. Dacă a fost o actualizare, clona precedentă a fost restaurată.\r\nMotivul: Fie prima(ele) pagină(i) nu pot(ate) fi găsită(e), fie a intervenit o problemă de conectare.\r\n=>Asiguraţi-vă că situl există şi/sau verificaţi setările legate de proxy!<=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+Operaţia de clonare a fost oprită înainte de sfârşit.\nFişierele deja descărcate sunt păstrate.\nVezi fişierele jurnal dacă este necesar.\n\nVă mulţumim că folosiţi WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
 \n\nSfat:Click [Vizualizează fişierul jurnal] pentru a vedea mesajele de avertizare sau eroare.
 Do you really want to quit WinHTTrack Website Copier?
@@ -461,7 +461,7 @@ Foloseşte vechile cereri HTTP/1.0 (limitează puterea!)
 Attempt to limit retransfers through several tricks (file size test..)
 Încearcă să limitezi retransferurile prin folosirea unor trucuri (file size test...)
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
-
+Încearcă să limiteze numărul de linkuri sărind peste URL-urile similare (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
 Scrie linkurile externe fără login/password
 Write internal links without query string
@@ -573,7 +573,7 @@ Cereri tolerante (pentru servere)
 Update hack (limit re-transfers)
 Actualizare forţată (limitează re-transferurile)
 URL hacks (join similar URLs)
-
+Trucuri URL (uneşte URL-urile similare)
 Force old HTTP/1.0 requests (no 1.1)
 Forţează vechile cereri HTTP/1.0 (fără cereri HTTP/1.1)
 Max connections / seconds
@@ -791,7 +791,7 @@ Selectează un proiect existent pentru actualizare
 Click here to select path
 Click aici pentru a selecta calea
 Select or create a new category name, to sort your mirrors in categories
-
+Selectaţi sau creaţi un nume nou de categorie, pentru a sorta clonele pe categorii
 HTTrack Project Wizard...
 Vrăjitor  proiect HTTrack...
 New project name:
@@ -803,7 +803,7 @@ Nume proiect:
 Base path:
 Calea de bază:
 Project category:
-
+Categoria proiectului:
 C:\\My Web Sites
 C:\\Siturile Mele
 Type a new project name, \r\nor select existing project to update/resume
@@ -921,7 +921,7 @@ Browser offline open source.
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
 Copiator de situri web/Browser offline. Copiază situri web pe calculatorul dumneavoastră.Gratuit
 httrack, winhttrack, webhttrack, offline browser
-httrack, winhttrack, webhttrack, offline browser
+httrack, winhttrack, webhttrack, browser offline
 URL list (.txt)
 Lista URL (.txt)
 Previous
@@ -1137,162 +1137,162 @@ Actualizarea nu a descărcat nimic nou, aşa că a fost restaurată clona anteri
 Mirroring operation failed.\nSee log file(s) for the reason.
 Operaţia de clonare a eşuat.\nVezi fişierele jurnal pentru motiv.
 Select font size
-Select font size
+Selectaţi dimensiunea fontului
 Minimum transfer rate
-Minimum transfer rate
+Rată de transfer minimă
 Operation system Identity
-Operation system Identity
+Identitatea sistemului de operare
 Operation
-Operation
+Operaţie
 Activate Debugging Mode (httraqt.log)
-Activate Debugging Mode (httraqt.log)
+Activează modul de depanare (httraqt.log)
 Max size of any HTML file
-Max size of any HTML file
+Dimensiune maximă a oricărui fişier HTML
 Size
-Size
+Dimensiune
 Create Log files
-Create Log files
+Creează fişiere jurnal
 Ok
 Ok
 Ready
-Ready
+Pregătit
 waiting
-waiting
+în aşteptare
 Paused (select [File]/[Pause transfer] to continue)
-Paused (select [File]/[Pause transfer] to continue)
+În pauză (selectaţi [Fişier]/[Suspendă transfer] pentru a continua)
 Site mirroring in progress [%s, %s]
-Site mirroring in progress [%s, %s]
+Clonare sit în desfăşurare [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
 Eroare la ştergerea fişierului hts-cache/new.*, vă rog ştergeţi fişierul manual.
 Stop
-Stop
+Opreşte
 No
 Nu
 Progress
-Progress
+Progres
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
-Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+Exemplu:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
 URL list (*.txt)
 Lista URL (*.txt)
 Wrong URL(s)!
-Wrong URL(s)!
+URL(-uri) greşit(e)!
 How You can thank a developer:
-How You can thank a developer:
+Cum puteţi mulţumi unui dezvoltator:
 Share the link to this program or to this project
-Share the link to this program or to this project
+Distribuiţi linkul către acest program sau către acest proiect
 Report to developer about bugs or mistakes in the program
-Report to developer about bugs or mistakes in the program
+Raportaţi dezvoltatorului bugurile sau greşelile din program
 Donate
-Donate
+Donaţi
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
-\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(Vă rugăm să ne anunţaţi orice bug sau problemă)\n\nDezvoltare:\nInterfaţă (Windows): Xavier Roche\nInterfaţă (bazată pe Qt4/Qt5): Eduard Kalinowski\nPăianjen (spider): Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche şi alţi contribuitori\nMULTE MULŢUMIRI pentru sfaturile de traducere lui:\nRobert Lagadec (rlagadec@yahoo.fr)
 Get from the clipboard
-Get from the clipboard
+Preia din clipboard
 Documents
-Documents
+Documente
 Archives
-Archives
+Arhive
 Multimedia
 Multimedia
 Open new GUI
-Open new GUI
+Deschide o nouă interfaţă grafică
 Browse exists projects
-Browse exists projects
+Răsfoieşte proiectele existente
 Step by step...
-Step by step...
+Pas cu pas...
 To the project page...
-To the project page...
+La pagina proiectului...
 About HTTraQt Website Copier...
-About HTTraQt Website Copier...
+Despre HTTraQt Website Copier...
 About Qt
-About Qt
+Despre Qt
 Question
-Question
+Întrebare
 Open File
-Open File
+Deschide fişier
 No URL!
-No URL!
+Nicio adresă URL!
 The URL list is not complete!
-The URL list is not complete!
+Lista de adrese URL nu este completă!
 remove
-remove
+ştergere
 are you sure?
-are you sure?
+sunteţi sigur?
 Any subdirectory not empty!
-Any subdirectory not empty!
+Un subdirector nu este gol!
 Save File
-Save File
+Salvează fişier
 &Language
-&Language
+&Limbă
 Stop?
-Stop?
+Opresc?
 No directory
-No directory
+Niciun director
 Creating error
-Creating error
+Eroare la creare
 Can not create directory!
-Can not create directory!
+Nu se poate crea directorul!
 No project
-No project
+Niciun proiect
 Waiting for specific hour to start
-Waiting for specific hour to start
+Se aşteaptă ora stabilită pentru pornire
 Mirror waiting [%d seconds]
-Mirror waiting [%d seconds]
+Clonare în aşteptare [%d secunde]
 Error
-Error
+Eroare
 Build top Index
-Build top Index
+Construieşte indexul general
 Open
-Open
+Deschide
 Make or correct translation
-Make or correct translation
+Faceţi sau corectaţi o traducere
 Browser name
-Browser name
+Numele browserului
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+Reuneşte arhiva WARC, indexul său CDXJ şi paginile clonate într-un singur fişier WACZ; implică arhiva WARC şi indexul CDXJ.
 Check HTTPS certificates
-Check HTTPS certificates
+Verifică certificatele HTTPS
 Refuse a server whose certificate the system does not trust or that names another host.
-Refuse a server whose certificate the system does not trust or that names another host.
+Refuză un server al cărui certificat nu este de încredere pentru sistem sau care numeşte o altă gazdă.
 Do not ask servers for compressed pages
-Do not ask servers for compressed pages
+Nu cere serverelor pagini comprimate
 Internet protocol:
-Internet protocol:
+Protocol Internet:
 IPv4 and IPv6\nIPv4 only\nIPv6 only
-IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 şi IPv6\nNumai IPv4\nNumai IPv6
 Multipath TCP:
 Multipath TCP:
 System default\nUse it where the system offers it\nDo not use it
-System default\nUse it where the system offers it\nDo not use it
+Setarea implicită a sistemului\nFoloseşte-l acolo unde sistemul îl oferă\nNu-l folosi
 Local address to send requests from:
-Local address to send requests from:
+Adresa locală de la care se trimit cererile:
 Send the other headers of the chosen browser
-Send the other headers of the chosen browser
+Trimite şi celelalte anteturi ale browserului ales
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+Trimite şi valorile Accept, ordinea anteturilor şi anteturile Sec-Fetch ale browserului, precum şi indiciile sale de client (client hints) prin HTTPS.
 E-mail address for the From header:
-E-mail address for the From header:
+Adresa de e-mail pentru antetul From:
 Convert links to UTF-8
-Convert links to UTF-8
+Converteşte linkurile în UTF-8
 The cookies file could not be copied into the project, so the cookies you chose were not used.
-The cookies file could not be copied into the project, so the cookies you chose were not used.
+Fişierul cu cookies nu a putut fi copiat în proiect, aşa că cookies-urile alese nu au fost folosite.
 Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
-Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+Deschide o fereastră de browser la adresa de sub cursor. Autentificaţi-vă acolo, apoi închideţi-o: HTTrack foloseşte autentificarea pentru acest proiect.
 Put the address of the login page in the box, with the cursor on its line.
-Put the address of the login page in the box, with the cursor on its line.
+Puneţi adresa paginii de autentificare în casetă, cu cursorul pe linia ei.
 Certificate error, the page was not loaded:
-Certificate error, the page was not loaded:
+Eroare de certificat, pagina nu a fost încărcată:
 The browser stopped working. Click Done to keep what it had.
-The browser stopped working. Click Done to keep what it had.
+Browserul a încetat să funcţioneze. Click pe Gata pentru a păstra ce avea.
 The login was not kept:
-The login was not kept:
+Autentificarea nu a fost păstrată:
 The login could not be saved in the project, so the mirror runs without it:
-The login could not be saved in the project, so the mirror runs without it:
+Autentificarea nu a putut fi salvată în proiect, aşa că clonarea rulează fără ea:
 Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
-Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+Alegeţi protocolul proxy. Folosiţi tunelul CONNECT pentru serverele proxy care acceptă doar CONNECT, precum HTTPTunnelPort al lui Tor. Serverele proxy SOCKS5 ascultă de obicei pe portul 1080.
 No errors or warnings.
-No errors or warnings.
+Nicio eroare sau avertisment.
 Finish
-Finish
+Terminare
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
-The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+Parcurgerea este în pauză deoarece situl cere o nouă autentificare. Vă autentificaţi acum într-o fereastră de browser? Dacă răspundeţi nu, parcurgerea continuă fără ea.

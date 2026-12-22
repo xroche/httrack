@@ -729,6 +729,8 @@ struct httrackp {
   void *owned_files;    /**< the files this mirror vouches for, engine-owned
                              (htscore.c), which copy_htsopt skips. ABI tail
                              field */
+  hts_boolean refuse_root; /**< refuse to run as root; --allow-root clears it.
+                                ABI tail field */
 };
 
 /** Running statistics for a mirror. */

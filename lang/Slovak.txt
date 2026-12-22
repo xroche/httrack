@@ -205,7 +205,7 @@ Operácia kopírovania ukončená.\nKliknutím na Exit opustiť WinHTTrack.\nPoz
 * * MIRROR ERROR! * *\r\nHTTrack has detected that the current mirror is empty. If it was an update, the previous mirror has been restored.\r\nReason: the first page(s) either could not be found, or a connection problem occurred.\r\n=> Ensure that the website still exists, and/or check your proxy settings! <=
 * * CHYBA KOPÍROVANIA! * *\r\nHTTrack zistil, že táto kópia je prázdna. Ak mala byť aktualizovaná, predchádzajúca kópia bola obnovená.\r\nDôvod: Úvodná stránka buď nebola nájdená, alebo nastal problém so spojením.\r\n=> Presvedčiť sa,  či webstránka ešte existuje a/alebo skontrolovať vlastné nastavenie proxy! <=
 Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
-Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!
+Kopírovanie bolo zastavené pred dokončením.\nUž stiahnuté súbory sú zachované.\nAk treba, pozrite protokol(y).\n\nVďaka za použitie WinHTTrack!
 \n\nTip: Click [View log file] to see warning or error messages
 \n\nTip: Kliknúť na [Zobraziť protokol] a pozrieť na upozornania alebo chybové hlásenia
 Do you really want to quit WinHTTrack Website Copier?
@@ -461,7 +461,7 @@ Použiť staré HTTP/1.0 požuadavky (obmdzuje pracovné tempo!)
 Attempt to limit retransfers through several tricks (file size test..)
 Pokúsiť sa rôznymi trikmi obmedziť opakované transféry (test veľkosti súborov).
 Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)
-
+Pokúsiť sa obmedziť počet linkov preskočením podobných URL (www.foo.com==foo.com, http=https ..)
 Write external links without login/password
 Zadať vonkajšie linky bez užívateľského mena/hesla
 Write internal links without query string
@@ -573,7 +573,7 @@ Prípustné požiadavky (pre servery)
 Update hack (limit re-transfers)
 Trik pre aktualizáciu (obmedzenie opakovaných prenosov)
 URL hacks (join similar URLs)
-
+Triky s URL (spájať podobné URL)
 Force old HTTP/1.0 requests (no 1.1)
 Použiť staré pravidlá HTTP/1.0 (nie 1.1)
 Max connections / seconds
@@ -607,7 +607,7 @@ Log, index, cache
 Proxy
 Proxy
 MIME Types
-
+Typy MIME
 Do you really want to quit WinHTTrack Website Copier?
 Naozaj chceš ukončiť WinHTTrack Website Copier?
 Do not connect to a provider (already connected)
@@ -791,9 +791,9 @@ Vybrať existujúci projekt, ktorý má byť aktualizovaný
 Click here to select path
 Kliknúť sem a vybrať cestu
 Select or create a new category name, to sort your mirrors in categories
-
+Vybrať alebo vytvoriť názov kategórie na triedenie kópií do kategórií
 HTTrack Project Wizard...
-HTTrack Project Wizard...
+Pomocník projektu HTTrack...
 New project name:
 Názov nového projektu:
 Existing project name:
@@ -803,7 +803,7 @@ Názov porjektu:
 Base path:
 Základná cesta:
 Project category:
-
+Kategória projektu:
 C:\\My Web Sites
 C:\\My Web Sites
 Type a new project name, \r\nor select existing project to update/resume
@@ -917,31 +917,31 @@ Skopíruj web stránku(y)\nSkopíruj web stránku(y) + otázky\nPreber jednotliv
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
 Relatívna URI / Absolútna URL (prednastavené)\nABsolútna URL / Absolútna URL\nAbsolútna URL\nPôvodná URL / Pôvodná URL
 Open Source offline browser
-
+Offline prehliadač s otvoreným zdrojovým kódom
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
-
+Kopírovanie webových stránok/offline prehliadač. Skopírujte si vzdialené webové stránky do počítača. Zadarmo.
 httrack, winhttrack, webhttrack, offline browser
-
+httrack, winhttrack, webhttrack, offline prehliadač
 URL list (.txt)
-
+Zoznam URL (.txt)
 Previous
-
+Späť
 Next
-
+Ďalej
 URLs
-
+Adresy URL
 Warning
-
+Upozornenie
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
-
+Váš prehliadač momentálne nepodporuje javascript. Pre lepšie výsledky použite prehliadač s podporou javascriptu.
 Thank you
-
+Ďakujeme
 You can now close this window
-
+Teraz môžete toto okno zatvoriť
 Server terminated
-
+Server bol ukončený
 A fatal error has occurred during this mirror
-
+Počas tohto kopírovania nastala závažná chyba
 View Documentation
 Zobraziť dokumentáciu
 Go To HTTrack Website
@@ -1137,162 +1137,162 @@ Aktualizácia nestiahla nič nové, preto bola obnovená predchádzajúca kópia
 Mirroring operation failed.\nSee log file(s) for the reason.
 Kopírovanie zlyhalo.\nPríčinu nájdete v protokoloch.
 Select font size
-Select font size
+Vybrať veľkosť písma
 Minimum transfer rate
-Minimum transfer rate
+Minimálna úroveň prenosu
 Operation system Identity
-Operation system Identity
+Identita operačného systému
 Operation
-Operation
+Operácia
 Activate Debugging Mode (httraqt.log)
-Activate Debugging Mode (httraqt.log)
+Aktivovať mód vyhľadávania chýb (httraqt.log)
 Max size of any HTML file
-Max size of any HTML file
+Maximálna veľkosť jednotlivého HTML súboru
 Size
-Size
+Veľkosť
 Create Log files
-Create Log files
+Vytvoriť protokoly
 Ok
-Ok
+OK
 Ready
-Ready
+Pripravené
 waiting
-waiting
+čaká
 Paused (select [File]/[Pause transfer] to continue)
-Paused (select [File]/[Pause transfer] to continue)
+Pozastavené (na pokračovanie zvoľte [Súbor]/[Prestávka kopírovania])
 Site mirroring in progress [%s, %s]
 Prebieha kopírovanie stránky [%s, %s]
 Error deleting a hts-cache/new.* file, please do it manually
 Chyba pri mazaní súborov hts-cache/new.*. Vymazať ručne
 Stop
-Stop
+Zastaviť
 No
 Nie
 Progress
-Progress
+Priebeh
 Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
-Example:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
+Príklad:\t%h%p/%n%q.%t\n->\t\t%HOME%/mirror/www.someweb.com/someimages/image.gif
 URL list (*.txt)
-URL list (*.txt)
+Zoznam URL (*.txt)
 Wrong URL(s)!
-Wrong URL(s)!
+Nesprávne URL!
 How You can thank a developer:
-How You can thank a developer:
+Ako môžete poďakovať vývojárovi:
 Share the link to this program or to this project
-Share the link to this program or to this project
+Zdieľajte odkaz na tento program alebo na tento projekt
 Report to developer about bugs or mistakes in the program
-Report to developer about bugs or mistakes in the program
+Nahláste vývojárovi chyby alebo nedostatky v programe
 Donate
-Donate
+Prispejte
 \n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
-\n(Please notify us of any bug or problem)\n\nDevelopment:\nInterface (Windows): Xavier Roche\nInterface (Qt4/Qt5 based): Eduard Kalinowski\nSpider: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche and other contributors\nMANY THANKS for translation tips to:\nRobert Lagadec (rlagadec@yahoo.fr)
+\n(Oznám nám akúkoľvek chybu alebo problém)\n\nVývoj:\nProstredie (Windows): Xavier Roche\nProstredie (na báze Qt4/Qt5): Eduard Kalinowski\nPavúk: Xavier Roche\nJavaParserClasses: Yann Philippot\n\n(C)1998-2003 Xavier Roche a ostatní pomocníci\nVEĽKÉ POĎAKOVANIE za rady k prekladu:\nRobert Lagadec (rlagadec@yahoo.fr)
 Get from the clipboard
-Get from the clipboard
+Vložiť zo schránky
 Documents
-Documents
+Dokumenty
 Archives
-Archives
+Archívy
 Multimedia
-Multimedia
+Multimédiá
 Open new GUI
-Open new GUI
+Otvoriť nové okno programu
 Browse exists projects
-Browse exists projects
+Prezerať existujúce projekty
 Step by step...
-Step by step...
+Krok za krokom...
 To the project page...
-To the project page...
+Na stránku projektu...
 About HTTraQt Website Copier...
-About HTTraQt Website Copier...
+O HTTraQt Website Copier...
 About Qt
-About Qt
+O Qt
 Question
-Question
+Otázka
 Open File
-Open File
+Otvoriť súbor
 No URL!
-No URL!
+Žiadne URL!
 The URL list is not complete!
-The URL list is not complete!
+Zoznam URL nie je úplný!
 remove
-remove
+odstrániť
 are you sure?
-are you sure?
+naozaj?
 Any subdirectory not empty!
-Any subdirectory not empty!
+Niektorý podadresár nie je prázdny!
 Save File
-Save File
+Uložiť súbor
 &Language
-&Language
+&Jazyk
 Stop?
-Stop?
+Zastaviť?
 No directory
-No directory
+Žiadny adresár
 Creating error
-Creating error
+Chyba pri vytváraní
 Can not create directory!
-Can not create directory!
+Adresár sa nedá vytvoriť!
 No project
-No project
+Žiadny projekt
 Waiting for specific hour to start
-Waiting for specific hour to start
+Čakanie na určený čas spustenia
 Mirror waiting [%d seconds]
-Mirror waiting [%d seconds]
+Kopírovanie čaká [%d sekúnd]
 Error
-Error
+Chyba
 Build top Index
-Build top Index
+Vytvoriť hlavný index
 Open
-Open
+Otvoriť
 Make or correct translation
-Make or correct translation
+Vytvorte alebo opravte preklad
 Browser name
-Browser name
+Názov prehliadača
 Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
-Bundle the WARC archive, its CDXJ index and the mirrored pages into a single WACZ file; implies the WARC archive and the CDXJ index.
+Zlúčiť archív WARC, jeho index CDXJ a skopírované stránky do jedného súboru WACZ; zapne aj archív WARC a index CDXJ.
 Check HTTPS certificates
-Check HTTPS certificates
+Overovať certifikáty HTTPS
 Refuse a server whose certificate the system does not trust or that names another host.
-Refuse a server whose certificate the system does not trust or that names another host.
+Odmietnuť server, ktorého certifikátu systém nedôveruje alebo ktorého certifikát je vydaný pre iného hostiteľa.
 Do not ask servers for compressed pages
-Do not ask servers for compressed pages
+Nežiadať od serverov komprimované stránky
 Internet protocol:
-Internet protocol:
+Internetový protokol:
 IPv4 and IPv6\nIPv4 only\nIPv6 only
-IPv4 and IPv6\nIPv4 only\nIPv6 only
+IPv4 aj IPv6\nIba IPv4\nIba IPv6
 Multipath TCP:
 Multipath TCP:
 System default\nUse it where the system offers it\nDo not use it
-System default\nUse it where the system offers it\nDo not use it
+Predvolené nastavenie systému\nPoužiť, ak ho systém ponúka\nNepoužívať
 Local address to send requests from:
-Local address to send requests from:
+Lokálna adresa na odosielanie požiadaviek:
 Send the other headers of the chosen browser
-Send the other headers of the chosen browser
+Odosielať aj ostatné hlavičky zvoleného prehliadača
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
+Odosielať aj hodnoty Accept, poradie hlavičiek a hlavičky Sec-Fetch prehliadača a cez HTTPS aj jeho client hints.
 E-mail address for the From header:
-E-mail address for the From header:
+E-mailová adresa pre hlavičku From:
 Convert links to UTF-8
-Convert links to UTF-8
+Previesť linky do UTF-8
 The cookies file could not be copied into the project, so the cookies you chose were not used.
-The cookies file could not be copied into the project, so the cookies you chose were not used.
+Súbor cookies sa nepodarilo skopírovať do projektu, takže zvolené cookies sa nepoužili.
 Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
-Open a browser window on the address under the cursor. Log in there, then close it: HTTrack uses your login for this project.
+Otvorí okno prehliadača s adresou pod kurzorom. Prihláste sa v ňom a potom ho zatvorte: HTTrack použije vaše prihlásenie pre tento projekt.
 Put the address of the login page in the box, with the cursor on its line.
-Put the address of the login page in the box, with the cursor on its line.
+Zadajte do poľa adresu prihlasovacej stránky a umiestnite kurzor na jej riadok.
 Certificate error, the page was not loaded:
-Certificate error, the page was not loaded:
+Chyba certifikátu, stránka sa nenačítala:
 The browser stopped working. Click Done to keep what it had.
-The browser stopped working. Click Done to keep what it had.
+Prehliadač prestal fungovať. Kliknite na Hotovo, aby sa zachovalo, čo získal.
 The login was not kept:
-The login was not kept:
+Prihlásenie sa neuložilo:
 The login could not be saved in the project, so the mirror runs without it:
-The login could not be saved in the project, so the mirror runs without it:
+Prihlásenie sa nepodarilo uložiť do projektu, takže kopírovanie beží bez neho:
 Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
-Choose the proxy protocol. Use the CONNECT tunnel for proxies that only accept CONNECT, such as Tor's HTTPTunnelPort. SOCKS5 proxies usually listen on port 1080.
+Vyberte protokol proxy. Tunel CONNECT použite pre proxy, ktoré prijímajú iba CONNECT, napríklad HTTPTunnelPort v Tore. Proxy SOCKS5 zvyčajne počúvajú na porte 1080.
 No errors or warnings.
-No errors or warnings.
+Žiadne chyby ani upozornenia.
 Finish
-Finish
+Dokončiť
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
-The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
+Prehľadávanie je pozastavené, pretože stránka žiada nové prihlásenie. Prihlásiť sa teraz v okne prehliadača? Ak odpoviete nie, prehľadávanie bude pokračovať bez neho.

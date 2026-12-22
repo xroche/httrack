@@ -1,0 +1,23 @@
+#!/bin/bash
+#
+# A 100 Continue's fields must not frame the reply after it, and a chunked 206
+# resume must count from the bytes already saved.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+: "${top_srcdir:=..}"
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --files-identical interim/chunked.html interim/plain-chunked.html \
+    --files-identical interim/empty.html interim/plain-empty.html \
+    --files-identical interim/sized.html interim/plain-sized.html \
+    --file-matches interim/sized.html 'INTERIM-SIZED' \
+    --file-matches interim/empty.html 'INTERIM-EMPTY' \
+    httrack 'BASEURL/interim/index.html'
+
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --files-identical resumechunked/file.bin resumechunked/whole.bin \
+    httrack 'BASEURL/resumechunked/index.html'

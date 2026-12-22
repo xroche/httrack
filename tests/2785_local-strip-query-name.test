@@ -1,0 +1,25 @@
+#!/bin/bash
+#
+# A query that --strip-query removes whole adds no hash to the saved name
+# (#2785), and an --update renames a file saved under the old hashed name.
+
+set -e
+
+: "${top_srcdir:=..}"
+
+# control: without the option, each version keeps its own hashed name
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 3 \
+    --not-found stripname/style.css --found stripname/style68b3.css \
+    --file-matches stripname/index.html 'href="style68b3\.css' \
+    httrack 'BASEURL/stripname/index.html'
+
+# Pass 1 runs without the option, so style.css?ver=1 lands as style68b3.css, as
+# in a mirror made before #2785. The update with the option renames it to
+# style.css and purges style68b3.css.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 --files 2 \
+    --rerun-args '--update --strip-query ver' \
+    --found stripname/style.css \
+    --not-found stripname/style68b3.css \
+    --file-matches stripname/old.html 'href="style\.css\?ver=1"' \
+    --file-not-matches stripname/old.html 'style68b3' \
+    httrack 'BASEURL/stripname/old.html'

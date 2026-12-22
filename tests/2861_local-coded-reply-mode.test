@@ -1,0 +1,31 @@
+#!/bin/bash
+#
+# A coded reply that never reaches its save name must leave the mode of the
+# file already there alone.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+skip_on_windows "POSIX file modes"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_codedmode.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+
+local_server_start
+out="${tmpdir}/out"
+saved="${out}/127.0.0.1_${SRV_PORT}/codedfail/notes.txt"
+mkdir -p "${saved%/*}"
+printf 'private\n' >"$saved"
+chmod 600 "$saved"
+
+local_crawl --log "${tmpdir}/crawl.log" -O "$out" -q \
+    "${BASEURL}/codedfail/index.html" || true
+
+grep -q 'decompressing.*codedfail/notes.txt' "${out}/hts-log.txt" ||
+    fail "notes.txt was not fetched and failed to decode"
+test -n "$(find "$saved" -perm 600)" ||
+    fail "the file at the save name lost its mode 600"
+assert_eq "private" "$(cat "$saved")" "content of the file at the save name"
+ok "coded reply left the existing file alone"

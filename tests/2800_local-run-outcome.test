@@ -413,7 +413,7 @@ if ! target_is_windows; then
         # shellcheck disable=SC2016 # the inner shell expands them
         unshare -Urm bash -c 'mount -t tmpfs -o size=100k tmpfs "$1" || exit 1
             rc=0
-            httrack "${@:3}" || rc=$?
+            httrack --allow-root "${@:3}" || rc=$?
             cp "$1/hts-run.json" "$2/" || true
             exit "$rc"' _ "$full" "${full}-out" -O "$full" "${common[@]}" \
             --manifest --changes "${BASEURL}/full/index.html" \
@@ -435,7 +435,7 @@ if ! target_is_windows; then
             unshare -Urm bash -c 'mount -t tmpfs -o size="$3"k tmpfs "$1" ||
                     exit 1
                 rc=0
-                httrack "${@:4}" || rc=$?
+                httrack --allow-root "${@:4}" || rc=$?
                 cp "$1"/hts-run.json "$1"/hts-changes.json "$2/" 2>/dev/null
                 exit "$rc"' _ "$full" "${full}-out" "$size" -O "$full" \
                 "${common[@]}" --manifest --changes \

@@ -287,8 +287,8 @@ static void cache_add_ex(httrackp *opt, cache_back *cache, const htsblk *r,
   if (r->size < 0)              // error
     return;
 
-  // data in cache: the body must fit the 32-bit zip write API
-  if (dataincache && (LLint) (int) r->size != r->size) {
+  // data in cache must fit the 32-bit zip API and load back in memory
+  if (dataincache && !hts_inmem_size_fits(r->size)) {
     if (r->is_write && url_save != NULL && strnotempty(url_save)) {
       hts_log_print(opt, LOG_WARNING,
                     "file too large for the cache, storing headers only: %s%s",
@@ -754,8 +754,11 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
             int ok = 0;
 
 #if HTS_DIRECTDISK
-            // Not ro, and pure data (not HTML and friends) to be saved now.
-            if (!readonly && r.statuscode == HTTP_OK && !is_hypertext_mime(opt, r.contenttype, fil) && strnotempty(target_save)) {      // pas HTML, écrire sur disk directement
+            // Data, or a page too large to load, goes to disk.
+            if (!readonly && r.statuscode == HTTP_OK &&
+                (!is_hypertext_mime(opt, r.contenttype, fil) ||
+                 !hts_inmem_size_fits(r.size)) &&
+                strnotempty(target_save)) {
               r.is_write = 1;   // écrire
 
               // Data is supposed to be on disk
@@ -904,7 +907,7 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
 
             } else
 #endif
-            {                   // lire en mémoire
+            { // read in memory
               size_t n = 0;
               /* the reads below count in int */
               const hts_boolean bad_size =

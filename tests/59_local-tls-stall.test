@@ -68,3 +68,36 @@ if test "$wall" -ge 20 || test "$wall" -lt 7; then
     exit 1
 fi
 echo "OK: handshake keeps its own timeout window after a slow connect (${wall}s)"
+
+# 3. a peer flooding records that OpenSSL skips must still be reaped at --timeout.
+stop_server "$serverpid"
+start_stall_server flood flood 30
+wall=$(crawl_wall crawl3 "https://127.0.0.1:$port/" --timeout=5)
+if test "$wall" -ge 20 || test "$wall" -lt 3; then
+    echo "FAIL: flooded handshake reaped after ${wall}s, expected about 5s" >&2
+    cat "$tmpdir/log" >&2
+    exit 1
+fi
+grep -q 'Handshake Time Out' "$tmpdir/crawl3/hts-log.txt" ||
+    fail_dump "crawl ended in ${wall}s but not on a handshake timeout" "$tmpdir/crawl3/hts-log.txt"
+echo "OK: flooded TLS handshake reaped by --timeout after ${wall}s"
+
+# 4. past the handshake: endless session tickets, never data, reaped on the read path.
+# Only OpenSSL 3.x is known to stall here without the cap: OpenSSL 4
+# mostly reads the tickets faster than the server sends them.
+stop_server "$serverpid"
+case "$(httrack -#test=tlslib)" in
+"OpenSSL 3."*) ;;
+*) skip "case 4 cannot fail on $(httrack -#test=tlslib)" ;;
+esac
+make_tls_pem "$tmpdir"
+start_stall_server tickets tickets "$(nativepath "$tmpdir/both.pem")"
+wall=$(crawl_wall crawl4 "https://127.0.0.1:$port/" --timeout=5)
+if test "$wall" -ge 20 || test "$wall" -lt 3; then
+    echo "FAIL: ticket flood reaped after ${wall}s, expected about 5s" >&2
+    cat "$tmpdir/log" >&2
+    exit 1
+fi
+grep -q 'Receive Time Out' "$tmpdir/crawl4/hts-log.txt" ||
+    fail_dump "crawl ended in ${wall}s but not on a receive timeout" "$tmpdir/crawl4/hts-log.txt"
+echo "OK: post-handshake ticket flood reaped by --timeout after ${wall}s"
