@@ -1877,6 +1877,9 @@ static void mirror_log_summary(httrackp *opt, hts_boolean aborted,
 
   // Log
   fprintf(opt->log, LF "%s", finalInfo);
+  /* Test hook: lets a test bound jar walks by the requests sent */
+  if (getenv("HTTRACK_DEBUG_COOKIE_WALKS") != NULL)
+    fprintf(stderr, "cookie jar walks: %d" LF, hts_cookie_jar_walks());
   /* on disk now: the teardown in httpmirror() holds the only other flush,
      and a ^C or a kill arriving in it would drop this verdict. */
   fflush(opt->log);
