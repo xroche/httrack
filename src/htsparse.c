@@ -215,8 +215,8 @@ typedef struct {
    and comments, or NULL. Reads only the bytes from "body" up to "slash". Known
    limit: a division after yield, await or of used as a plain name reads as a
    regex, and so does one after the body of a function or class expression.
-   A regex compared with < or > right after markup-like text, as in a</re/ or
-   n-->/re/, reads as a division. */
+   A regex compared with < or > right after markup-like text, as in a</re/,
+   n-->/re/ or y<b>/re/, reads as a division. */
 static hts_boolean js_slash_opens_regex(const char *slash, const char *body,
                                         const char *last, char closed);
 
@@ -880,7 +880,8 @@ static hts_boolean script_type_is_js(hts_span type,
   return HTS_FALSE;
 }
 
-/* Does the <script> tag at "tag" hold JavaScript? */
+/* Does the <script> tag at "tag" hold JavaScript? Known limit: a type= past
+   the first 4096 bytes of the tag is not seen, so the body reads as JS. */
 static hts_boolean script_tag_is_js(const char *tag) {
   const char *value = NULL;
   int pos;
