@@ -38,6 +38,7 @@
 @DATADIR@/httrack/html/server/user.css
 @DATADIR@/httrack/lang.def
 @DATADIR@/httrack/lang.indexes
+@DATADIR@/httrack/lang/Belarussian.txt
 @DATADIR@/httrack/lang/Bulgarian.txt
 @DATADIR@/httrack/lang/Castellano.txt
 @DATADIR@/httrack/lang/Cesky.txt

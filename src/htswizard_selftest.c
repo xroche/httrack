@@ -183,6 +183,54 @@ static int st_wizardfilter(httrackp *opt, int argc, char **argv) {
     freet(expect);
   }
 
+  /* a '*' of the link stays a literal byte in the rule, never a wildcard */
+  emits(&f, 0, 5, "h.example", "/a*b/r", HTS_FALSE, "+h.example/a*(\\*)b/*",
+        __LINE__);
+  assertf(strjoker("h.example/a*b/x", pattern + 1, NULL, NULL) != NULL);
+  assertf(strjoker("h.example/aZZb/x", pattern + 1, NULL, NULL) == NULL);
+  assertf(strjoker("h.example/a**b/x", pattern + 1, NULL, NULL) == NULL);
+  emits(&f, 0, 2, "u:p*@h*.example", "/x", HTS_FALSE, "-h*(\\*).example/*",
+        __LINE__);
+  emits(&f, 0, HTS_WIZARD_SCOPE_INCLUDE, "w*.example.org", "/x", HTS_FALSE,
+        "+*.w*(\\*).example.org/*", __LINE__);
+  /* so a server cannot make every later link pay for its pattern */
+  {
+    char fil[3 * HTS_WIZARD_STARS_MAX + 8], url[512], want[512];
+    size_t i, steps = 0, maxsteps = 0;
+
+    fil[0] = '/';
+    strcpybuff(want, "+h.example/");
+    for (i = 0; i < HTS_WIZARD_STARS_MAX; i++) {
+      memcpy(fil + 1 + 2 * i, "*a", 2);
+      strcatbuff(want, "*(\\*)a");
+    }
+    memcpy(fil + 1 + 2 * HTS_WIZARD_STARS_MAX, "0/r", 4);
+    strcatbuff(want, "0/*");
+    emits(&f, 0, 5, "h.example", fil, HTS_FALSE, want, __LINE__);
+    strcpybuff(url, "h.example/");
+    for (i = 0; i < 200; i++)
+      strcatbuff(url, "a");
+    strcatbuff(url, "/b");
+    assertf(strjoker_bounds(url, pattern + 1, &steps, &maxsteps, NULL, NULL) ==
+            NULL);
+    assertf(steps < maxsteps / 1000);
+    /* one star more than a rule copies: no rule at all */
+    memmove(fil + 3, fil + 1, strlen(fil + 1) + 1);
+    memcpy(fil + 1, "*a", 2);
+    emits(&f, 0, 5, "h.example", fil, HTS_FALSE, "", __LINE__);
+    emits(&f, 0, 1, "h.example", fil, HTS_FALSE, "", __LINE__);
+    emits(&f, 0, 7, "h.example", fil, HTS_FALSE, "", __LINE__);
+    /* a '*' the rule does not copy does not count */
+    strcpybuff(fil, "/d/p?q=");
+    for (i = 0; i <= HTS_WIZARD_STARS_MAX; i++)
+      strcatbuff(fil, "*");
+    emits(&f, 0, 5, "h.example", fil, HTS_FALSE, "+h.example/d/*", __LINE__);
+    emits(&f, 0, 6, "h.example", fil, HTS_FALSE, "+h.example/*", __LINE__);
+    emits(&f, 0, 7, "h.example", fil, HTS_FALSE, "+h.example/d/*[file]",
+          __LINE__);
+    emits(&f, 0, 0, "h.example", fil, HTS_FALSE, "", __LINE__);
+  }
+
   /* the answers that add no filter at all */
   emits(&f, 0, -1, "foo.com", "/x", HTS_FALSE, "", __LINE__);
   emits(&f, 0, 3, "foo.com", "/x", HTS_FALSE, "", __LINE__);

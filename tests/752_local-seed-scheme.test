@@ -64,9 +64,9 @@ why=$("$bin" -O "$tmpdir/why" -q --why ' http://host.example/a' \
     'http://host.example/' | tr -d '\r')
 assert_match '^ http://host\.example/a: ' "$(grep 'host.example/a' <<<"$why")" \
     "--why with a leading space"
-# A //host seed still gets http://.
+# A //host seed gets http:, so its host stays a host.
 why=$("$bin" -O "$tmpdir/why" -q --why '//host.example/a' \
     'http://host.example/' | tr -d '\r')
-assert_match '^http:////host\.example/a: ' "$(grep 'host.example/a' <<<"$why")" \
+assert_match '^http://host\.example/a: ' "$(grep 'host.example/a' <<<"$why")" \
     "--why //host"
 ok "seeds with :/ in the path get http://"
