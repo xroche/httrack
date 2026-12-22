@@ -1,0 +1,12 @@
+#!/bin/bash
+#
+# An FTP command to a peer that stops reading ends on a stop or --timeout.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+out=$(httrack -O /dev/null "-#test=ftp-sendstall" 2>&1) ||
+    fail "self-test exited non-zero: ${out}"
+grep -q "ftp-sendstall self-test OK" <<<"${out}" || fail "unexpected output: ${out}"
