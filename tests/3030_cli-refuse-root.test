@@ -1,0 +1,63 @@
+#!/bin/bash
+#
+# The command line refuses root, before it writes anything, unless --allow-root.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+skip_on_windows "Windows has no root user"
+unshare -r true 2>/dev/null || skip "unshare -r cannot map us to root here"
+
+# the real binary, not the wrapper testlib puts first on PATH under root
+bin=${HTTRACK_UNWRAPPED:-$(httrack_path)}
+tmpdir=$(mktemp -d)
+trap 'set +e; rm -rf "$tmpdir"' EXIT
+
+# Runs httrack as uid 0, with $1 for its stdout and stderr.
+as_root() {
+    local log=$1
+    shift
+    unshare -r "$bin" "$@" >"$log" 2>&1
+}
+
+# a discard port, so the run stops fast and touches no network
+url=http://127.0.0.1:9/
+common=(-q -r1 -T1 -R0)
+
+rc=0
+as_root "$tmpdir/log-plain" "$url" -O "$tmpdir/plain" "${common[@]}" || rc=$?
+assert_eq 255 "$rc" "a root run without --allow-root"
+grep -q -- 'refusing to run as root.*--allow-root' "$tmpdir/log-plain" ||
+    fail_dump "no refusal naming --allow-root" "$tmpdir/log-plain"
+test ! -e "$tmpdir/plain" || fail "the refused run created its project folder"
+
+# --clean deletes files, so it must stop before that too
+mkdir "$tmpdir/clean"
+echo keep >"$tmpdir/clean/hts-log.txt"
+rc=0
+as_root "$tmpdir/log-clean" --clean -O "$tmpdir/clean" || rc=$?
+assert_eq 255 "$rc" "a root --clean without --allow-root"
+assert_file "$tmpdir/clean/hts-log.txt" "the refused --clean"
+
+as_root "$tmpdir/log-allowed" --allow-root "$url" -O "$tmpdir/allowed" \
+    "${common[@]}" || fail_dump "--allow-root did not run" "$tmpdir/log-allowed"
+grep -q 'WARNING! You are running this program as root!' "$tmpdir/log-allowed" ||
+    fail_dump "--allow-root lost the warning" "$tmpdir/log-allowed"
+assert_file "$tmpdir/allowed/hts-log.txt" "the --allow-root run"
+# the flag covers this run only, so a resume must pass it again
+if grep -q -- 'allow-root' "$tmpdir/allowed/hts-cache/doit.log"; then
+    fail_dump "doit.log keeps --allow-root" "$tmpdir/allowed/hts-cache/doit.log"
+fi
+
+# a self-test and the help write nothing, so root needs no flag for them
+as_root "$tmpdir/log-help" --help || fail_dump "--help refused" "$tmpdir/log-help"
+as_root "$tmpdir/log-test" -O /dev/null -#test=filtercap ||
+    fail_dump "a self-test refused" "$tmpdir/log-test"
+
+# and an ordinary user is not affected
+test "$(id -u)" != 0 || exit 0
+"$bin" "$url" -O "$tmpdir/user" "${common[@]}" >"$tmpdir/log-user" 2>&1 ||
+    fail_dump "a non-root run failed" "$tmpdir/log-user"
+assert_file "$tmpdir/user/hts-log.txt" "the non-root run"
