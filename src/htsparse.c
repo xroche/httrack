@@ -3401,7 +3401,7 @@ capture_record(parse_state *const ps, httrackp *const opt,
                lien_adrfilsave *const afs, const lien_adrfil *const former,
                const hts_fetch_meta *const link_fetch, const int forbidden_url,
                const int just_test_it, const int set_prio_to,
-               const int meme_adresse, const int samefile_hops) {
+               const int meme_adresse) {
   /* Security check */
   if (strlen(afs->save) >= HTS_URLMAXSIZE) {
     /* a refused link is already reported */
@@ -3482,7 +3482,6 @@ capture_record(parse_state *const ps, httrackp *const opt,
           return HTS_FALSE;
         }
         heap_top(opt)->fetch = *link_fetch;
-        heap_top(opt)->samefile_hops = samefile_hops;
         if ((meme_adresse) && (heap_at(opt, ptr)->premier != 0))
           heap_top(opt)->premier = heap_at(opt, ptr)->premier;
         else // else the new link starts its own chain
@@ -3978,7 +3977,6 @@ capture_link(parse_state *const ps, const parse_link *const lk,
 
         // En cas de moved, adresse première
         lien_adrfil former;
-        int samefile_hops = 0;
 
         //
         afs.save[0] = '\0';
@@ -4073,7 +4071,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
           // pas d'erreur, on continue
           r_sv = hts_wait_delayed(str, &afs, heap_at(opt, ptr)->adr,
                                   heap_at(opt, ptr)->fil, &former,
-                                  &forbidden_url, link_fetch, &samefile_hops);
+                                  &forbidden_url, link_fetch);
 
           /* User interaction, because hts_wait_delayed can be slow.. (3.43) */
           t = time(NULL);
@@ -4125,8 +4123,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
             just_test_it = 0;
           if (!capture_record(ps, opt, stre, hash, numero_passe, ptr, codebase,
                               lk, &afs, &former, link_fetch, forbidden_url,
-                              just_test_it, set_prio_to, meme_adresse,
-                              samefile_hops)) {
+                              just_test_it, set_prio_to, meme_adresse)) {
             return CAPTURE_LINK_FAIL;
           }
 

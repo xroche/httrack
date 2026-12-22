@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # --clean-urls (#2784, section 4.4): /a and /a/ are one file only when a
-# redirect says so, a bounce between them stops at its second hop, and a
+# redirect says so, a bounce between them gives up like any alias loop, and a
 # refused target keeps today's handling. Each /cN/ of the fixture is one case.
 
 set -euo pipefail
@@ -80,8 +80,10 @@ has_text on c4/a/index.html "<h1>c4 slash</h1>"
 # c5, c5b: a bounce saves nothing, on both paths
 no_file on c5/a/index.html
 no_file on c5b/a/index.html
-test "$(log_count on 'Redirect loop between two URLs of one file')" -eq 2 ||
-    fail_dump "on: expected 2 loop errors" "$tmpdir/on/hts-log.txt"
+for c in c5/a c5b/a; do
+    test "$(log_count on "giving up: 127.0.0.1:$port/$c")" -eq 1 ||
+        fail_dump "on: $c did not give up once" "$tmpdir/on/hts-log.txt"
+done
 # c6, c7: a refused target keeps today's absolute link, or "moved" page
 no_file on c6/a/index.html
 has_text on index.html "href=\"http://127.0.0.1:$port/c6/a/\""
@@ -94,6 +96,10 @@ test "$(log_count on 'unexpected duplicate')" -eq 0 ||
 # c8: the chain /a -> /a/ -> /b reaches /b
 has_text on c8/b/index.html "<h1>c8 b</h1>"
 has_text on c8/a/index.html 'URL=../b/"'
+# c11, c11b: a second same-file hop is followed to the page, on both paths
+has_text on c11/r/index.html "<h1>c11 page</h1>"
+has_text on index.html 'href="c11/r/"'
+has_text on c11b/r/index.html "<h1>c11b page</h1>"
 # c9, c9b: a letter-case replay is no same-file hop, so neither stops
 has_text on c9/a/index.html "<h1>c9 folder</h1>"
 test "$(command grep -lF '<h1>c9b page</h1>' -r "$(mirror on c9b)" | wc -l)" -eq 1 ||
@@ -105,7 +111,7 @@ crawl off
 has_text off c2/a.html "<h1>c2 page</h1>"
 has_text off c3/a.html "<h1>c3 noslash</h1>"
 has_text off c3/a/index.html "<h1>c3 slash</h1>"
-test "$(log_count off 'Redirect loop between two URLs')" -eq 0 ||
-    fail_dump "off: loop error" "$tmpdir/off/hts-log.txt"
+command grep -qrF "<h1>c11 page</h1>" "$(mirror off c11)" ||
+    fail "off: c11 page not saved"
 test "$(log_count off 'does not answer at its URL')" -eq 0 ||
     fail_dump "off: clean-urls warning" "$tmpdir/off/hts-log.txt"

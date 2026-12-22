@@ -181,21 +181,15 @@ char *hts_moved_page_to(const char *url) {
    no taken name ends such a chain. */
 #define HTS_ALIAS_HOPS_MAX 7
 
-/* What the same-file target of a --clean-urls redirect turned out to be. */
-typedef enum samefile_target {
-  SAMEFILE_PAGE,  /**< a page saved at the source's name */
-  SAMEFILE_OTHER, /**< anything else: the source gets a "moved" page */
-  SAMEFILE_LOOP,  /**< it bounced back, so neither is saved */
-} samefile_target;
-
-/* Resolve the type of the same-file target of the current link's redirect,
-   since only a page keeps the name the source's links already use. */
-static samefile_target samefile_resolve(htsmoduleStruct *str,
-                                        htsmoduleStructExtended *stre,
-                                        const lien_adrfil *moved, int *hops) {
+/* Is the same-file target of the current link's --clean-urls redirect a page
+   saved at the source's name? Only such a page keeps the name the source's
+   links already use. If so, *moved becomes the URL that page answers at.
+   Otherwise the target is recorded, for a "moved" page to link to. */
+static hts_boolean samefile_target_is_page(htsmoduleStruct *str,
+                                           htsmoduleStructExtended *stre,
+                                           lien_adrfil *moved) {
   httrackp *const opt = (httrackp *) str->opt;
   const int ptr = *str->ptr_;
-  const int before = *hops;
   lien_adrfilsave BIGSTK afs;
   lien_adrfil former;
   int forbidden = 0;
@@ -211,13 +205,13 @@ static samefile_target samefile_resolve(htsmoduleStruct *str,
                    stre->hash_, ptr, str->numero_passe, NULL);
   if (named != -1 && IS_DELAYED_EXT(afs.save))
     named = hts_wait_delayed(str, &afs, heap_adr(opt, ptr), heap_fil(opt, ptr),
-                             &former, &forbidden, NULL, hops);
-  if (*hops > before)
-    return SAMEFILE_LOOP;
+                             &former, &forbidden, NULL);
   if (named == -1 || forbidden == 1 || IS_DELAYED_EXT(afs.save))
-    return SAMEFILE_OTHER;
-  if (strcmp(afs.save, heap_sav(opt, ptr)) == 0)
-    return SAMEFILE_PAGE;
+    return HTS_FALSE;
+  if (strcmp(afs.save, heap_sav(opt, ptr)) == 0) {
+    *moved = afs.af;
+    return HTS_TRUE;
+  }
   /* recorded now, so the "moved" page's link finds the file just fetched */
   if (hash_read(stre->hash_, afs.save, NULL, HASH_STRUCT_FILENAME) < 0 &&
       hts_record_link(opt, afs.af.adr, afs.af.fil, afs.save, "", "", NULL)) {
@@ -229,7 +223,7 @@ static samefile_target samefile_resolve(htsmoduleStruct *str,
     heap_top(opt)->premier = heap_at(opt, ptr)->premier;
     heap_top(opt)->precedent = ptr;
   }
-  return SAMEFILE_OTHER;
+  return HTS_FALSE;
 }
 
 /*
@@ -286,7 +280,6 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           const hts_boolean same_savefile = hts_redirect_same_file(
               opt, hash, heap_adr(opt, ptr), heap_fil(opt, ptr),
               heap_at(opt, ptr)->sav, moved->adr, moved->fil);
-          int samefile_hops = heap_at(opt, ptr)->samefile_hops;
           // this is (roughly) the same URL..
           // a case problem in the host means the server is buggy
           // ("RFC says.." : host name IS case insensitive)
@@ -320,33 +313,13 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
               }
             } else if (same_savefile) {
               // A stub would point at itself; follow the redirect instead.
-              if (opt->clean_urls && samefile_hops >= 1) {
-                *stre->error_ = 1;
-                get_it = -1;
-                hts_log_print(opt, LOG_ERROR,
-                              "Redirect loop between two URLs of one file, "
-                              "not saved: %s%s -> %s%s",
-                              adr_nologin(opt, heap_adr(opt, ptr)),
-                              heap_fil(opt, ptr), adr_nologin(opt, moved->adr),
-                              moved->fil);
-              } else if (hts_acceptlink(opt, ptr, moved->adr, moved->fil, NULL,
-                                        NULL, HTS_FALSE, &set_prio_to,
-                                        NULL) != 1) {
+              if (hts_acceptlink(opt, ptr, moved->adr, moved->fil, NULL, NULL,
+                                 HTS_FALSE, &set_prio_to, NULL) != 1) {
                 get_it = 1;
-                if (opt->clean_urls && !heap_at(opt, ptr)->testmode) {
-                  samefile_hops++;
-                  switch (samefile_resolve(str, stre, moved, &samefile_hops)) {
-                  case SAMEFILE_PAGE:
-                    break;
-                  case SAMEFILE_LOOP:
-                    *stre->error_ = 1;
-                    get_it = -1;
-                    break;
-                  case SAMEFILE_OTHER: // a "moved" page at the source's name
-                    get_it = 0;
-                    break;
-                  }
-                }
+                // anything but a page gets a "moved" page at the source's name
+                if (opt->clean_urls && !heap_at(opt, ptr)->testmode &&
+                    !samefile_target_is_page(str, stre, moved))
+                  get_it = 0;
               }
               if (get_it == 1) {
                 hts_log_print(opt, LOG_WARNING,
@@ -420,7 +393,6 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                     // too, else a 206/alias alternation restarts for free
                     heap_top(opt)->refetch_whole =
                         heap_at(opt, ptr)->refetch_whole;
-                    heap_top(opt)->samefile_hops = samefile_hops;
                     // Sec-Fetch-Site takes the worst hop of the chain
                     heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
                     hts_fetch_through(opt, &heap_top(opt)->fetch,
@@ -516,7 +488,6 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           heap_top(opt)->retry = heap_at(opt, ptr)->retry;
           heap_top(opt)->refetch_whole = heap_at(opt, ptr)->refetch_whole;
           heap_top(opt)->alias_hops = heap_at(opt, ptr)->alias_hops;
-          heap_top(opt)->samefile_hops = heap_at(opt, ptr)->samefile_hops;
           heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
           heap_top(opt)->premier = heap_at(opt, ptr)->premier;
           heap_top(opt)->precedent = heap_at(opt, ptr)->precedent;
@@ -739,7 +710,6 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                                        ? heap_at(opt, ptr)->retry
                                        : heap_at(opt, ptr)->retry - 1;
             heap_top(opt)->alias_hops = heap_at(opt, ptr)->alias_hops;
-            heap_top(opt)->samefile_hops = heap_at(opt, ptr)->samefile_hops;
             heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
             heap_top(opt)->premier = heap_at(opt, ptr)->premier;
             heap_top(opt)->precedent = heap_at(opt, ptr)->precedent;
@@ -901,8 +871,8 @@ static hts_add_result add_url_one_(add_url_ctx *ctx, const char *url) {
   /* No headers were passed, so the name may still be a placeholder: the
      parser resolves it before recording, and so must we (#1253). */
   if (r_sv != -1 && IS_DELAYED_EXT(add.save)) {
-    r_sv = hts_wait_delayed(str, &add, NULL, NULL, &former, &forbidden_url,
-                            NULL, NULL);
+    r_sv =
+        hts_wait_delayed(str, &add, NULL, NULL, &former, &forbidden_url, NULL);
   }
   /* nothing is recorded once the run is stopping, a cancelled probe included */
   if (hts_run_is_ending(opt))
@@ -1430,8 +1400,7 @@ static hts_boolean mime_forbids_link(httrackp *opt, int ptr,
 /* Wait for delayed types */
 int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                      char *parent_adr, char *parent_fil, lien_adrfil *former,
-                     int *forbidden_url, hts_fetch_meta *fetch,
-                     int *samefile_hops) {
+                     int *forbidden_url, hts_fetch_meta *fetch) {
   httrackp *const opt = (httrackp *) str->opt;
   struct_back *const sback = (struct_back *) str->sback;
   lien_back *const back = sback->lnk;
@@ -1441,7 +1410,6 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
   const int ptr = *str->ptr_;
 
   int in_error = 0;
-  int hops = 0; /* --clean-urls same-file hops, when the caller keeps none */
   hts_boolean cancelled = HTS_FALSE;
   LLint in_error_size = 0;
   char in_error_msg[32];
@@ -1785,25 +1753,6 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                     strcpybuff(afs->af.adr, moved.adr);
                     strcpybuff(afs->af.fil, moved.fil);
                     break;
-                  }
-
-                  /* a server bouncing between two URLs of one file */
-                  if (opt->clean_urls &&
-                      hts_redirect_same_file(opt, hash, afs->af.adr,
-                                             afs->af.fil, afs->save, moved.adr,
-                                             moved.fil)) {
-                    int *const count =
-                        samefile_hops != NULL ? samefile_hops : &hops;
-
-                    if ((*count)++ >= 1) {
-                      *forbidden_url = 1;
-                      hts_log_print(opt, LOG_ERROR,
-                                    "Redirect loop between two URLs of one "
-                                    "file, not saved: %s%s -> %s%s",
-                                    adr_nologin(opt, afs->af.adr), afs->af.fil,
-                                    adr_nologin(opt, moved.adr), moved.fil);
-                      break;
-                    }
                   }
 
                   /* ok, continue */

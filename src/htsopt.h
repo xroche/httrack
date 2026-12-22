@@ -934,9 +934,6 @@ struct lien_url {
                              is copied. Tail: ABI */
   int alias_hops; /**< same-file alias redirects this link's chain has taken;
                        copy it wherever retry is copied. Tail: ABI */
-  /** --clean-urls redirects followed onto the same saved name; copy it
-      wherever retry is copied. Tail: ABI */
-  int samefile_hops;
 };
 
 /** A file being fetched in the background. */

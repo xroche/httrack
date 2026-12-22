@@ -35,6 +35,8 @@ INDEX_LINKS = [
     "/c9/A",  # case replay /A -> /a -> /a/, delayed path
     "/c9b/A/",  # case replay /A/ -> /a/ -> /a, check_moved path
     "/c10/a/",  # -> /c10/a, a PDF (check_moved path)
+    "/c11/r",  # chain /r -> /r/ -> /r/index.php, delayed path
+    "/c11b/r/",  # chain /r/ -> /r -> /r/index.php, check_moved path
 ]
 
 ROUTES = {
@@ -55,9 +57,7 @@ ROUTES = {
     "/c5b/a": (301, "/c5b/a/", None),
     "/c5b/a/": (301, "/c5b/a", None),
     "/c6/a": (301, "/c6/a/", None),
-    "/c6/a/": (200, "text/html", page("c6 refused target")),
     "/c7/a/": (301, "/c7/a", None),
-    "/c7/a": (200, "text/html", page("c7 refused target")),
     "/c8/a": (301, "/c8/a/", None),
     "/c8/a/": (301, "/c8/b", None),
     "/c8/b": (200, "text/html", page("c8 b")),
@@ -69,6 +69,12 @@ ROUTES = {
     "/c9b/a": (200, "text/html", page("c9b page")),
     "/c10/a/": (301, "/c10/a", None),
     "/c10/a": (200, "application/pdf", PDF),
+    "/c11/r": (301, "/c11/r/", None),
+    "/c11/r/": (301, "/c11/r/index.php", None),
+    "/c11/r/index.php": (200, "text/html", page("c11 page")),
+    "/c11b/r/": (301, "/c11b/r", None),
+    "/c11b/r": (301, "/c11b/r/index.php", None),
+    "/c11b/r/index.php": (200, "text/html", page("c11b page")),
 }
 
 
