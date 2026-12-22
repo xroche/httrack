@@ -1043,9 +1043,8 @@ dump_crawl_logs() {
 }
 
 # Echo the cmdline substring identifying ONE Windows launch, because WSL2 has
-# no winpid. It skips the program's name and the flags, which every test shares,
-# and the exe path WSL's /init relay carries after its own name. Empty means
-# "unknown" (#1228).
+# no winpid. It skips the program name, the flags every test shares, and the
+# exe path after WSL's /init. Empty means "unknown" (#1228).
 win_marker() { # win_marker <path to a NUL-separated cmdline>
     test -r "$1" || return 0
     { tr '\0' '\n' <"$1"; } 2>/dev/null |
@@ -1097,11 +1096,11 @@ win_capture() { # win_capture <pid>
         # is alive for the same reason winpid is, since a dead relay has none.
         local marker exe=''
         marker=$(win_marker "/proc/$1/cmdline")
-        WIN_PID=$(win_pid_by_marker "$marker")
         { { read -r -d '' WIN_IMAGE && read -r -d '' exe; } <"/proc/$1/cmdline"; } 2>/dev/null || true
-        # WSL runs a Windows exe under /init, which then holds argv[0].
+        # Under WSL, argv[0] is /init and the exe is argv[1].
         if test "${WIN_IMAGE##*[\\/]}" = init && test -n "$exe"; then WIN_IMAGE=$exe; fi
         WIN_IMAGE=${WIN_IMAGE##*[\\/]}
+        WIN_PID=$(win_pid_by_marker "$marker")
         return 0
     fi
     # Unguarded reads: a missing file leaves the empty value set above, and read
