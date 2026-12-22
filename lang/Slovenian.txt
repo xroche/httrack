@@ -1269,7 +1269,7 @@ Lokalni naslov za pošiljanje zahtev:
 Send the other headers of the chosen browser
 Pošlji druge glave izbranega brskalnika
 Also send the Accept values, header order and Sec-Fetch headers of the browser, and its client hints over HTTPS.
-Pošlji tudi vrednosti Accept, vrstni red glav in glave Sec-Fetch brskalnika ter prek HTTPS njegove namige odjemalca.
+Pošlji tudi vrednosti Accept, vrstni red glav in glave Sec-Fetch brskalnika ter prek HTTPS njegove namige odjemalca (client hints).
 E-mail address for the From header:
 E-poštni naslov za glavo From:
 Convert links to UTF-8
