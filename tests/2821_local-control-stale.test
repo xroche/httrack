@@ -113,6 +113,14 @@ if ! target_is_windows; then
     refused "$plain" "${keep}/second"
     mkfifo "${keep}/fifo"
     refused "$plain" "${keep}/fifo"
+    mkdir "${keep}/folder"
+    refused "$plain" "${keep}/folder"
+    # A plain file it cannot open is unusable rather than not plain.
+    if test "$(id -u)" != 0; then
+        : >"${keep}/locked"
+        chmod 000 "${keep}/locked"
+        refused 'cannot be created, opened or read' "${keep}/locked"
+    fi
     test "$(<"${keep}/target")" = '{"v":1,"id":"s","cmd":"stop"}' ||
         fail "the link target was changed: $(<"${keep}/target")"
     ln -s keep "${tmpdir}/keeplink"
