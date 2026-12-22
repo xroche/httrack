@@ -209,7 +209,7 @@ Mirroring operation stopped before the end.\nThe files already downloaded are ke
 \n\nTip: Click [View log file] to see warning or error messages
 \n\nПадказка: Для прагляду паведамленняў пра памылкі і папярэджанні націсніце [Прагляд лог файла]
 Do you really want to quit WinHTTrack Website Copier?
-Do you really want to quit WinHTTrack Website Copier?
+Вы сапраўды жадаеце завяршыць працу з праграмай?
 - Mirroring Mode -\n\nEnter address(es) in URL box
 - Рэжым люстравання -\n\nУвядзіце адрас(ы) у поле URL
 - Interactive Wizard Mode (questions) -\n\nEnter address(es) in URL box
@@ -255,7 +255,7 @@ Path
 Select Path
 Вылучыце шлях
 Quit WinHTTrack Website Copier
-Quit WinHTTrack Website Copier
+Выйсці з WinHTTrack Website Copier
 About WinHTTrack
 About WinHTTrack
 Save current preferences as default values
@@ -651,7 +651,7 @@ Disconnect modem on completion
 \r\n(Please notify us of any bug or problem)\r\n\r\nDevelopment:\r\nEngine and interfaces: Xavier Roche\r\nCode, documentation and packaging: many contributors\r\n\r\n(C) Xavier Roche and other contributors\r\nMANY THANKS for English translations to:\r\nXavier Roche, Robert Lagadec
 \r\n(Please notify us of any bug or problem)\r\n\r\nDevelopment:\r\nEngine and interfaces: Xavier Roche\r\nCode, documentation and packaging: many contributors\r\n\r\n(C) Xavier Roche and other contributors\r\nMANY THANKS for English translations to:\r\nXavier Roche, Robert Lagadec
 About WinHTTrack Website Copier
-About WinHTTrack Website Copier
+Аб праграме...
 Please visit our Web page
 Калі ласка, наведайце нашу вэб-старонку
 Wizard query

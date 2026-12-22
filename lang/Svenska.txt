@@ -629,7 +629,7 @@ Kan inte läsa värdens inloggningsinställningar
 Select a connection provider
 Välj en Internetuppkoppling
 Start
-Start
+Starta
 Please adjust connection parameters if necessary,\nthen press FINISH to launch the mirroring operation.
 Justera inställningarna för förbindelsen, om nödvändigt\nKlicka på UTFÖR för att starta kopieringen
 Save settings only, do not launch download now.
@@ -685,7 +685,7 @@ Fil
 Options
 Inställningar
 Log
-Log
+Logg
 Window
 Fönster
 Help
