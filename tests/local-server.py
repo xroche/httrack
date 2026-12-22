@@ -3398,11 +3398,17 @@ class Handler(SimpleHTTPRequestHandler):
             '\t<a href="missing.html">missing</a>\n'
             '\t<a href="pic.jpg">contested</a>\n'
             '\t<a href="gzip.html">gzip</a>\n'
+            '\t<a href="cut.html">cut</a>\n'
+            '\t<a href="cutupd.html">cut on update</a>\n'
         )
+
+    oversize_cutupd_seen = 0
 
     def route_oversize_page(self, path):
         name = path.rsplit("/", 1)[-1].split(".")[0]
         lastmod = (("Last-Modified", BIG_LASTMOD),)
+        if name == "cutupd":
+            Handler.oversize_cutupd_seen += 1
         if name == "sized" and self.headers.get("If-Modified-Since"):
             self.send_response(304)
             self.send_header("Content-Length", "0")
@@ -3433,6 +3439,19 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(oversize_body(b"OVERSIZE-CLOSE"))
             self.close_connection = True
+        elif name == "cut" or (name == "cutupd" and Handler.oversize_cutupd_seen > 1):
+            # announces the whole body, sends half and closes: cutupd from its 2nd fetch
+            body = oversize_body(b"OVERSIZE-CUT")
+            self.send_response(200)
+            self.send_header("Content-Type", CHUNKCAP_HTML)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body[: len(body) // 2])
+            self.close_connection = True
+        elif name == "cutupd":
+            body = oversize_body(b"OVERSIZE-CUTUPD")
+            self.send_raw(body, CHUNKCAP_HTML, lastmod)
         elif name == "missing":
             # an error page is never saved to disk, so the refusal stands
             body = oversize_body(b"OVERSIZE-MISSING")

@@ -1778,8 +1778,9 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
            would never process it again, and it would be refetched endlessly */
         if (in_error == STATUSCODE_TOO_BIG) {
           hts_log_print(opt, LOG_INFO,
-                        "link not taken because of its size (%d bytes) at %s%s",
-                        (int) in_error_size, adr_nologin(opt, afs->af.adr),
+                        "link not taken because of its size (" LLintP
+                        " bytes) at %s%s",
+                        (LLint) in_error_size, adr_nologin(opt, afs->af.adr),
                         afs->af.fil);
         } else {
           hts_log_print(opt, LOG_INFO,

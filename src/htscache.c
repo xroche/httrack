@@ -684,7 +684,7 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
           }
 
           /* A headers-only entry may exceed INT_MAX, but zipped data cannot. */
-          if (r.size < 0 || (dataincache && !hts_inmem_size_fits(r.size))) {
+          if (r.size < 0 || (dataincache && r.size >= INT_MAX)) {
             r.statuscode = STATUSCODE_INVALID;
             strcpybuff(r.msg, "Cache Read Error : Bad Size");
           }
@@ -729,11 +729,10 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
             int ok = 0;
 
 #if HTS_DIRECTDISK
-            // Not ro, and pure data (not HTML and friends) to be saved now.
-            /* a page too large to load stays on disk, as it was saved */
+            // Not ro, and data or a page too large to load: saved on disk.
             if (!readonly && r.statuscode == HTTP_OK &&
                 (!is_hypertext_mime(opt, r.contenttype, fil) ||
-                 (!dataincache && !hts_inmem_size_fits(r.size))) &&
+                 !hts_inmem_size_fits(r.size)) &&
                 strnotempty(target_save)) {
               r.is_write = 1;   // écrire
 
@@ -885,11 +884,11 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
 
             } else
 #endif
-            { // read into memory
+            { // lire en mémoire
               size_t n = 0;
               /* the reads below count in int */
               const hts_boolean bad_size =
-                  !hts_inmem_size_fits(r.size) || hts_ckd_size(&n, r.size);
+                  hts_ckd_size(&n, r.size) || n >= INT_MAX;
 
               // We need to get bytes on memory, but the previous version is (supposed to be) on disk.
               if (!dataincache) {

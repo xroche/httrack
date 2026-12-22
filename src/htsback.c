@@ -1237,6 +1237,21 @@ hts_boolean back_finalize_backup(httrackp *opt, lien_back *const back,
   return commit == wanted ? HTS_TRUE : HTS_FALSE;
 }
 
+/* Remove a cut page saved unparsed, unless a restore put the previous copy
+   back, so the cut page never passes as the whole one. */
+static void back_drop_cut_spill(httrackp *opt, lien_back *const back,
+                                hts_fetch_end *end) {
+  if (!end->spilled || !end->wrote)
+    return;
+  if (back->r.out != NULL) {
+    fclose(back->r.out);
+    back->r.out = NULL;
+  }
+  (void) UNLINK(back->url_sav); // gone either way: nothing else to try
+  end->wrote = HTS_FALSE;
+  (void) !url_savename_refname_remove(opt, back->url_adr, back->url_fil);
+}
+
 /* Note the copy that stands at a transfer's name in place of its answer, so
    the update purge keeps it and --changes lists it. Return whether one
    stands. */
@@ -1271,6 +1286,7 @@ void back_restore_failed(httrackp *opt, struct_back *sback, int i) {
   (void) !back_finalize_backup(opt, back, HTS_FALSE, &sback->end[i]);
   if (back->testmode || !back_transfer_failed(back->r.statuscode))
     return;
+  back_drop_cut_spill(opt, back, &sback->end[i]);
   hts_changes_unfinished(opt, back->url_sav);
   (void) back_note_standing_copy(opt, back,
                                  &sback->end[i]); /* none may stand */
@@ -1345,9 +1361,8 @@ static int back_unpack_body(httrackp *opt, lien_back *const back,
 }
 
 /* Is the slot a 200 body held in memory, that url_sav could store? */
-static hts_boolean back_body_may_go_to_disk(const lien_back *back) {
-  return back->r.is_write == 0 && !back->testmode &&
-         strnotempty(back->url_sav) &&
+static hts_boolean back_is_savable_200(const lien_back *back) {
+  return back->r.is_write == 0 && strnotempty(back->url_sav) &&
          strcmp(back->url_fil, "/robots.txt") != 0 &&
          back->r.statuscode == HTTP_OK;
 }
@@ -1358,18 +1373,13 @@ static hts_boolean back_unlocked_for_disk(const lien_back *back) {
   return back->locked == 0 || back->locked == BACK_PINNED;
 }
 
-/* Does -p keep a body of the slot's type? */
-static hts_boolean back_getmode_keeps(httrackp *opt, const lien_back *back) {
+/* Can a page too large for memory be saved unparsed, if -p keeps its type? */
+static hts_boolean back_may_spill(httrackp *opt, const lien_back *back) {
   const int mode = is_hypertext_mime(opt, back->r.contenttype, back->url_fil)
                        ? HTS_GETMODE_HTML
                        : HTS_GETMODE_NONHTML;
 
-  return (opt->getmode & mode) != 0 ? HTS_TRUE : HTS_FALSE;
-}
-
-/* Can a page too large for memory be saved unparsed, now or once unlocked? */
-static hts_boolean back_may_spill(httrackp *opt, const lien_back *back) {
-  return back_body_may_go_to_disk(back) && back_getmode_keeps(opt, back);
+  return back_is_savable_200(back) && (opt->getmode & mode) != 0;
 }
 
 static void back_log_spill(httrackp *opt, const lien_back *back) {
@@ -1505,6 +1515,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
             adr_nologin(opt, back[p].url_adr), back[p].url_fil);
       }
       (void) !back_finalize_backup(opt, &back[p], HTS_FALSE, &sback->end[p]);
+      back_drop_cut_spill(opt, &back[p], &sback->end[p]);
       hts_changes_unfinished(opt, back[p].url_sav);
       /* the restore failed, so the cut file stands */
       if (sback->end[p].wrote)
@@ -1603,10 +1614,11 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
                   hts_boolean sized;
 
                   /* the rename below saves a page too large to load */
-                  if (!back[p].r.is_write && !hts_inmem_size_fits(size) &&
+                  if (!hts_inmem_size_fits(size) &&
                       back_may_spill(opt, &back[p])) {
                     deleteaddr(&back[p].r);
                     back[p].r.is_write = 1;
+                    sback->end[p].spilled = HTS_TRUE;
                     back_log_spill(opt, &back[p]);
                   }
                   sized = back_set_decoded_size(&back[p].r, size);
@@ -1937,8 +1949,10 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
   /* Aborted, error, or not ready: url_sav (if written) is broken; restore the
      previous copy from the backup. */
   (void) !back_finalize_backup(opt, &back[p], HTS_FALSE, &sback->end[p]);
-  if (!back[p].testmode && back_transfer_failed(back[p].r.statuscode))
+  if (!back[p].testmode && back_transfer_failed(back[p].r.statuscode)) {
+    back_drop_cut_spill(opt, &back[p], &sback->end[p]);
     hts_changes_unfinished(opt, back[p].url_sav);
+  }
   /* Note the surviving copy, or the end-of-update purge drops what this run
      never managed to replace (#746). */
   if (!back[p].testmode && back_transfer_failed(back[p].r.statuscode) &&
@@ -2780,6 +2794,7 @@ static void back_end_reset(struct_back *sback, int i) {
   sback->end[i].wrote = HTS_FALSE;
   sback->end[i].stop_reason = HTS_RUN_REASON_NONE;
   sback->end[i].cut_short = HTS_FALSE;
+  sback->end[i].spilled = HTS_FALSE;
 }
 
 /* Give slot i a new transfer id, so a cancel aimed at its last one misses. */
@@ -4784,7 +4799,8 @@ static void back_wait_ssl_handshake(back_wait_state *w, httrackp *opt,
 
 #if HTS_DIRECTDISK
 /* Open the slot's body output on disk: url_sav, or a temporary file when the
-   body comes coded. On failure, log, end the slot and return HTS_FALSE. */
+   body comes coded. On failure, log, end the slot as a write error and return
+   HTS_FALSE. */
 static hts_boolean back_open_disk_output(httrackp *opt, struct_back *sback,
                                          int i) {
   lien_back *const back = sback->lnk;
@@ -4840,6 +4856,8 @@ static hts_boolean back_open_disk_output(httrackp *opt, struct_back *sback,
       hts_log_print(opt, LOG_ERROR, "* * Fatal write error, giving up");
     }
     back[i].r.is_write = 0; // error, give up
+    back[i].r.statuscode = fcheck ? STATUSCODE_IO_FATAL : STATUSCODE_IO_ERROR;
+    strcpybuff(back[i].r.msg, "Write error on disk");
     back_set_finished(opt, sback, i);
     if (back[i].r.soc != INVALID_SOCKET) {
       deletehttp(&back[i].r);
@@ -4859,28 +4877,25 @@ static hts_boolean back_open_disk_output(httrackp *opt, struct_back *sback,
       }
     }
   }
-  return back[i].r.out != NULL ? HTS_TRUE : HTS_FALSE;
+  return back[i].r.out != NULL;
 }
 
 /* Store a non-HTML body straight on disk, sparing memory. */
 static void back_wait_direct_disk(httrackp *opt, struct_back *sback, int i) {
   lien_back *const back = sback->lnk;
 
-  if (back_status(&back[i]) && back_body_may_go_to_disk(&back[i]) &&
+  if (back_status(&back[i]) && back_is_savable_200(&back[i]) &&
       back_unlocked_for_disk(&back[i]) && back[i].r.adr == NULL &&
       !is_hypertext_mime(opt, back[i].r.contenttype, back[i].url_fil)) {
     if (opt->getmode & HTS_GETMODE_NONHTML) {
-      /* a failure has already ended the slot */
-      (void) !back_open_disk_output(opt, sback, i);
+      back_open_disk_output(opt, sback, i);
     } else { // drop it
       hts_log_print(opt, LOG_DEBUG, "File cancelled (non HTML): %s%s",
                     adr_nologin(opt, back[i].url_adr), back[i].url_fil);
       if (back[i].r.soc != INVALID_SOCKET) {
         deletehttp(&back[i].r);
       }
-      back_slot_fail(opt, sback, i,
-                     back[i].testmode ? STATUSCODE_TEST_OK : STATUSCODE_INVALID,
-                     NULL);
+      back_slot_fail(opt, sback, i, STATUSCODE_INVALID, NULL);
     }
   }
 }
@@ -4893,12 +4908,12 @@ static void back_wait_spill_oversize(httrackp *opt, struct_back *sback, int i,
   char *adr = back[i].r.adr;
   const LLint held = adr != NULL ? back[i].r.size : 0;
 
-  if (back_status(&back[i]) != STATUS_TRANSFER ||
-      !back_may_spill(opt, &back[i]) || !back_unlocked_for_disk(&back[i]) ||
+  if (!back_may_spill(opt, &back[i]) || !back_unlocked_for_disk(&back[i]) ||
       hts_inmem_read_fits(&back[i].r, bufl))
     return;
   if (!back_open_disk_output(opt, sback, i))
     return;
+  sback->end[i].spilled = HTS_TRUE;
   back_log_spill(opt, &back[i]);
   back[i].r.adr = NULL;
   if (held > 0 && !hts_fwrite_exact(adr, (size_t) held, back[i].r.out)) {
@@ -5976,12 +5991,6 @@ static void back_wait_receive(back_wait_state *w, httrackp *opt,
   // Check transfer rate!
   if (!w->max_read_bytes)
     dispo = 0; // limit transfer rate
-
-  /* leave a locked page unread until back_wait_spill_oversize() can take it */
-  if (dispo && back_status(&back[i]) == STATUS_TRANSFER &&
-      !back_unlocked_for_disk(&back[i]) && back_may_spill(opt, &back[i]) &&
-      !hts_inmem_read_fits(&back[i].r, (int) w->max_read_bytes))
-    dispo = 0;
 
   if (dispo) { // data available
     LLint retour_fread;
