@@ -4,9 +4,6 @@
 /* Can load a shared library at run time (dlopen). */
 #define DLLIB 1
 
-/* Unaligned memory reads fault on this CPU (coucal hashing). */
-/* #undef HAVE_ALIGNED_ACCESS_REQUIRED */
-
 /* backtrace() from <execinfo.h>, for crash reports (glibc; bionic API 33). */
 /* #undef HAVE_BACKTRACE */
 
