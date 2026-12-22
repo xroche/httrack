@@ -1237,17 +1237,18 @@ hts_boolean back_finalize_backup(httrackp *opt, lien_back *const back,
   return commit == wanted ? HTS_TRUE : HTS_FALSE;
 }
 
-/* Remove a cut page saved unparsed, unless a restore put the previous copy
-   back, so the cut page never passes as the whole one. */
+/* Call after back_finalize_backup(). Remove a cut page saved unparsed, unless
+   its restore cleared end->wrote. */
 static void back_drop_cut_spill(httrackp *opt, lien_back *const back,
                                 hts_fetch_end *end) {
   if (!end->spilled || !end->wrote)
     return;
+  // a stopped transfer is still open, and Windows cannot unlink an open file
   if (back->r.out != NULL) {
     fclose(back->r.out);
     back->r.out = NULL;
   }
-  (void) UNLINK(back->url_sav); // gone either way: nothing else to try
+  (void) UNLINK(back->url_sav); // best effort
   end->wrote = HTS_FALSE;
   (void) !url_savename_refname_remove(opt, back->url_adr, back->url_fil);
 }
@@ -1286,7 +1287,7 @@ void back_restore_failed(httrackp *opt, struct_back *sback, int i) {
   (void) !back_finalize_backup(opt, back, HTS_FALSE, &sback->end[i]);
   if (back->testmode || !back_transfer_failed(back->r.statuscode))
     return;
-  back_drop_cut_spill(opt, back, &sback->end[i]);
+  back_drop_cut_spill(opt, back, &sback->end[i]); // before it is noted below
   hts_changes_unfinished(opt, back->url_sav);
   (void) back_note_standing_copy(opt, back,
                                  &sback->end[i]); /* none may stand */
@@ -1515,7 +1516,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
             adr_nologin(opt, back[p].url_adr), back[p].url_fil);
       }
       (void) !back_finalize_backup(opt, &back[p], HTS_FALSE, &sback->end[p]);
-      back_drop_cut_spill(opt, &back[p], &sback->end[p]);
+      back_drop_cut_spill(opt, &back[p], &sback->end[p]); // short of its length
       hts_changes_unfinished(opt, back[p].url_sav);
       /* the restore failed, so the cut file stands */
       if (sback->end[p].wrote)
@@ -1618,7 +1619,6 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
                       back_may_spill(opt, &back[p])) {
                     deleteaddr(&back[p].r);
                     back[p].r.is_write = 1;
-                    sback->end[p].spilled = HTS_TRUE;
                     back_log_spill(opt, &back[p]);
                   }
                   sized = back_set_decoded_size(&back[p].r, size);
@@ -1950,7 +1950,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
      previous copy from the backup. */
   (void) !back_finalize_backup(opt, &back[p], HTS_FALSE, &sback->end[p]);
   if (!back[p].testmode && back_transfer_failed(back[p].r.statuscode)) {
-    back_drop_cut_spill(opt, &back[p], &sback->end[p]);
+    back_drop_cut_spill(opt, &back[p], &sback->end[p]); // stopped, as by -M
     hts_changes_unfinished(opt, back[p].url_sav);
   }
   /* Note the surviving copy, or the end-of-update purge drops what this run
@@ -4806,18 +4806,15 @@ static hts_boolean back_open_disk_output(httrackp *opt, struct_back *sback,
   lien_back *const back = sback->lnk;
   int fcheck = 0;
   int last_errno = 0;
-  /* a .gz/.br/.zst saved under its own coding stays
-     packed on disk */
+  /* a .gz/.br/.zst saved under its own coding stays packed on disk */
   const hts_boolean packed = hts_codec_is_archive_ext(
       hts_codec_parse(back[i].r.contentencoding), hts_fil_ext(back[i].url_sav));
 
-  /* HTS_TE_UNREADABLE failed at the header, so
-     any coding here is one to undo */
+  // HTS_TE_UNREADABLE failed at the header, so any coding here is one to undo
   const hts_boolean te = back[i].r.transfer_coding != HTS_TE_NONE;
 
   back[i].r.is_write = 1; // to disk
-  /* leave the .gz packed: back_finalize undoes only
-     the transfer layer */
+  /* leave the .gz packed: back_finalize undoes only the transfer layer */
   if (packed && te)
     back[i].r.contentencoding[0] = '\0';
   if (back[i].r.compressed && (!packed || te)) {
@@ -4866,9 +4863,8 @@ static hts_boolean back_open_disk_output(httrackp *opt, struct_back *sback,
 #ifndef _WIN32
     chmod(back[i].url_sav, HTS_ACCESS_FILE);
 #endif
-    /* create a temporary reference file in case of broken
-     * mirror */
-    if (back[i].r.out != NULL && opt->cache != 0) {
+    /* create a temporary reference file in case of broken mirror */
+    if (opt->cache != 0) {
       if (back_serialize_ref(opt, &back[i]) != 0) {
         hts_log_print(opt, LOG_WARNING,
                       "Could not create temporary "
@@ -5611,6 +5607,7 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
               FOPEN(fconv(catbuff, sizeof(catbuff), back[i].url_sav),
                     "r+b"); // resume in place
           if (back[i].r.out && opt->cache != 0) {
+            // is_write bars a later spill, so end.spilled stays clear
             sback->end[i].wrote = HTS_TRUE;
             back[i].r.is_write = 1;
             back[i].r.size = resume;        // bytes already on disk

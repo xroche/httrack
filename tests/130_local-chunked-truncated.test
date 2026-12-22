@@ -21,6 +21,7 @@ bash "$top_srcdir/tests/local-crawl.sh" \
     --log-found 'truncated chunked transfer.*chunktrunc/always\.html' \
     --log-found 'Truncated chunked transfer.*after 2 retries.*chunktrunc/always\.html' \
     "${reset_label[@]}" \
+    --log-found 'saved without parsing its links: .*chunktrunc/huge\.html' \
     --not-found 'chunktrunc/huge.html' \
     --log-not-found 'not enough memory' \
     "${reset_not_found[@]}" \
@@ -45,6 +46,7 @@ bash "$top_srcdir/tests/local-crawl.sh" \
     --log-found 'truncated chunked transfer.*chunktrunc/file\.bin' \
     --log-found 'truncated chunked transfer.*chunktrunc/hostile\.html' \
     --log-found 'Illegal chunk \(80000000\) for .*chunktrunc/hostile\.html' \
+    --log-found 'saved without parsing its links: .*chunktrunc/huge\.html' \
     --log-found 'truncated chunked transfer.*chunktrunc/huge\.html' \
     --not-found 'chunktrunc/huge.html' \
     --cache-not-found '/chunktrunc/huge.html' \

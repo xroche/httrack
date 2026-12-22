@@ -43,16 +43,19 @@ env "$inmem" bash "$top_srcdir/tests/local-crawl.sh" \
     --log-found 'saved without parsing its links: .*/oversize/sized\.css' \
     --not-found 'oversize/hidden-css.css' \
     --log-found '"In-memory content too large".*/oversize/missing\.html' \
+    --log-found 'saved without parsing its links: .*/oversize/cut\.html' \
     --not-found 'oversize/cut.html' \
     --found 'oversize/small-found.html' \
     --not-found 'oversize/hidden.html' \
     httrack 'BASEURL/oversize/index.html'
 
-# --update: sized.html answers 304 and keeps its copy, unsaved again, and
-# cutupd.html comes back cut and keeps its first copy.
+# --update: sized.html answers 304 and keeps its copy, and cutupd.html comes
+# back cut and keeps its first copy.
 env "$inmem" bash "$top_srcdir/tests/local-crawl.sh" \
     --rerun-args '--update' \
+    --file-matches '../hts-cache/new.txt' 'untouched.*/oversize/sized\.html' \
     --log-not-found 'saved without parsing its links: .*/oversize/sized\.html' \
+    --log-found 'Incorrect length.*/oversize/cutupd\.html' \
     --file-bytes 'oversize/sized.html' 300061 \
     --file-matches 'oversize/sized.html' '^<!-- OVERSIZE-SIZED -->' \
     --cache-headers-only '/oversize/sized.html' \
@@ -63,6 +66,21 @@ env "$inmem" bash "$top_srcdir/tests/local-crawl.sh" \
     --not-found 'oversize/hidden.html' \
     httrack 'BASEURL/oversize/index.html'
 
+# -c1 runs all three in one slot, and only the reset rst.html is removed.
+env "$inmem" bash "$top_srcdir/tests/local-crawl.sh" \
+    --file-bytes 'oversize/cut.bin' 100000 \
+    --log-found 'saved without parsing its links: .*/oversize/rst\.html' \
+    --not-found 'oversize/rst.html' \
+    httrack 'BASEURL/oversize/sized.html' 'BASEURL/oversize/cut.bin' \
+    'BASEURL/oversize/rst.html' -c1 -R0
+
+# A crawl stopped by -M in a spill removes the cut page.
+env "$inmem" bash "$top_srcdir/tests/local-crawl.sh" \
+    --log-found 'saved without parsing its links: .*/oversize/rst\.html' \
+    --log-found 'Mirror Size Limit.*/oversize/rst\.html' \
+    --not-found 'oversize/rst.html' \
+    httrack 'BASEURL/oversize/rst.html' -R0 -M120000
+
 # A page that cannot be saved is an error, never parsed from what memory holds.
 env "$inmem" bash "$top_srcdir/tests/local-crawl.sh" \
     --plant-dir 'oversize/close.html' \
@@ -72,6 +90,10 @@ env "$inmem" bash "$top_srcdir/tests/local-crawl.sh" \
     httrack 'BASEURL/oversize/index.html' -r1
 
 # -p0 saves nothing and -p2 no HTML, so the pages are refused, not saved.
+absent=()
+for page in sized close gzip chunked pic cutupd; do
+    absent+=(--not-found "oversize/$page.html")
+done
 for mode in -p0 -p2; do
     env "$inmem" bash "$top_srcdir/tests/local-crawl.sh" \
         --log-found '"In-memory content too large".*/oversize/sized\.html' \
@@ -79,11 +101,6 @@ for mode in -p0 -p2; do
         --log-found '"Decompressed content too large".*/oversize/gzip\.html' \
         --log-found 'Chunked resource too large for .*/oversize/chunked\.html' \
         --log-not-found 'saved without parsing' \
-        --not-found 'oversize/sized.html' \
-        --not-found 'oversize/close.html' \
-        --not-found 'oversize/gzip.html' \
-        --not-found 'oversize/chunked.html' \
-        --not-found 'oversize/pic.html' \
-        --not-found 'oversize/cutupd.html' \
+        "${absent[@]}" \
         httrack 'BASEURL/oversize/index.html' "$mode"
 done

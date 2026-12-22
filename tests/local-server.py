@@ -3413,6 +3413,30 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_response(304)
             self.send_header("Content-Length", "0")
             self.end_headers()
+        elif path.endswith(".bin"):
+            # a cut file never spilled, so it stays
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", "200000")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(b"x" * 100000)
+            self.close_connection = True
+        elif name == "rst":
+            # a reset once past the limit, so the page is spilled, then cut
+            body = oversize_body(b"OVERSIZE-RST")
+            self.send_response(200)
+            self.send_header("Content-Type", CHUNKCAP_HTML)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body[: len(body) // 2])
+            self.wfile.flush()
+            time.sleep(0.3)  # let the client read past the limit first
+            self.connection.setsockopt(
+                socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0)
+            )
+            self.connection.close()
+            self.close_connection = True
         elif path.endswith(".css"):
             body = oversize_body(
                 b"/* OVERSIZE-SIZED-CSS */ @import url(hidden-css.css);"
@@ -3440,7 +3464,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(oversize_body(b"OVERSIZE-CLOSE"))
             self.close_connection = True
         elif name == "cut" or (name == "cutupd" and Handler.oversize_cutupd_seen > 1):
-            # announces the whole body, sends half and closes: cutupd from its 2nd fetch
+            # half the announced body, then close (cutupd after its 1st fetch)
             body = oversize_body(b"OVERSIZE-CUT")
             self.send_response(200)
             self.send_header("Content-Type", CHUNKCAP_HTML)

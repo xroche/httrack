@@ -729,7 +729,7 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
             int ok = 0;
 
 #if HTS_DIRECTDISK
-            // Not ro, and data or a page too large to load: saved on disk.
+            // Data, or a page too large to load, goes to disk.
             if (!readonly && r.statuscode == HTTP_OK &&
                 (!is_hypertext_mime(opt, r.contenttype, fil) ||
                  !hts_inmem_size_fits(r.size)) &&
@@ -884,7 +884,7 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
 
             } else
 #endif
-            { // lire en mémoire
+            { // read in memory
               size_t n = 0;
               /* the reads below count in int */
               const hts_boolean bad_size =
