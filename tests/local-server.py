@@ -2353,6 +2353,12 @@ class Handler(SimpleHTTPRequestHandler):
             "Ã©".encode("latin-1") + b"-l1d",
             b"x",
         ),
+        # EBCDIC encodes '<' as 0x4C: this title carries a tag, yet no '<' byte
+        "ibm037": (
+            "text/html; charset=IBM037",
+            "Cut-037<svg onload=alert(1)>".encode("cp037"),
+            b"x",
+        ),
     }
 
     def route_titleenc(self):
