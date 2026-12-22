@@ -234,16 +234,16 @@ T_SOC http_xfopen(httrackp *opt, const char *adr, const char *fil,
     retour->is_file = 1;
 
     // file:///C|... : retry without the leading slash
-    if (!fexist(fconv(
+    if (!fexist_utf8(fconv(
             OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
             unescape_http(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), fil))))
-      if (fexist(fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
-                       unescape_http(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
-                                     fil + 1)))) {
+      if (fexist_utf8(fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
+                            unescape_http(OPT_GET_BUFF(opt),
+                                          OPT_GET_BUFF_SIZE(opt), fil + 1)))) {
         strcpybuff(tempo_fil, fil + 1);
         fil = tempo_fil;
       }
-    retour->totalsize = fsize(
+    retour->totalsize = fsize_utf8(
         fconv(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt),
               unescape_http(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt), fil)));
     retour->msg[0] = '\0';
@@ -2330,7 +2330,9 @@ LLint http_xfread1(htsblk * r, int bufl) {
           /* Signed first: a body longer than its announced totalsize makes
              this negative, and as a size_t it would drive a read past adr. */
           const LLint remaining = r->totalsize - r->size;
-          const size_t req_size = remaining > 0 ? (size_t) remaining : 0;
+          /* bufl carries the --max-rate budget, as on the disk path. */
+          const LLint want = hts_min_i64(remaining, bufl);
+          const size_t req_size = want > 0 ? (size_t) want : 0;
           const hts_buf rb = hts_buf_at(r->adr + (int) r->size, req_size);
 
           nl = req_size > 0 ? hts_read(r, rb) : 0;

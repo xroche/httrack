@@ -21,6 +21,8 @@ EXTRA_DIST = $(TESTS) renamefail.c threadattrfail.c gaistall.c nobacktrace.c alt
 	server.crt server.key other.crt other.key \
 	server-root/simple/basic.html server-root/simple/link.html \
 	server-root/stripquery/index.html server-root/stripquery/a.html \
+	server-root/stripname/index.html server-root/stripname/old.html \
+	server-root/stripname/style.css \
 	server-root/hostalias/index.html server-root/hostalias/a.html \
 	server-root/hostalias/b.html server-root/hostalias/c.html \
 	server-root/hostalias/e.html \
