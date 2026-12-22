@@ -6,10 +6,13 @@ clean-urls-serve.py get PORT PATH...
                                 prints "PATH STATUS[>STATUS] WHAT" per path,
                                 following one redirect; WHAT is the page's
                                 <h1>, "pdf", or "-"
+clean-urls-serve.py dead DIR    prints "FILE LINK" per relative link of a
+                                saved page that names no file under DIR
 """
 
 import functools
 import http.client
+import os
 import re
 import sys
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -57,8 +60,34 @@ def get(port, paths):
         print("%s %s %s" % (path, chain, what(body) if status == 200 else "-"))
 
 
+LINK = re.compile(rb'(?:href|src)="([^"]*)"|URL=([^"]*)"', re.I)
+
+
+def dead(root):
+    for top, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if d != "hts-cache")
+        for name in sorted(files):
+            if not name.endswith(".html"):
+                continue
+            page = os.path.join(top, name)
+            with open(page, "rb") as f:
+                body = f.read()
+            for m in LINK.finditer(body):
+                link = (m.group(1) or m.group(2)).decode("latin-1")
+                path = link.split("#")[0].split("?")[0]
+                if path == "" or re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*:|/", path):
+                    continue
+                target = os.path.join(top, path)
+                if path.endswith("/"):
+                    target = os.path.join(target, "index.html")
+                if not os.path.isfile(target):
+                    print("%s %s" % (os.path.relpath(page, root), link))
+
+
 sys.stdout.reconfigure(newline="\n")
 if sys.argv[1] == "serve":
     serve(sys.argv[2])
+elif sys.argv[1] == "dead":
+    dead(sys.argv[2])
 else:
     get(int(sys.argv[2]), sys.argv[3:])

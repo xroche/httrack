@@ -181,49 +181,54 @@ char *hts_moved_page_to(const char *url) {
    no taken name ends such a chain. */
 #define HTS_ALIAS_HOPS_MAX 7
 
-/* Is the same-file target of the current link's --clean-urls redirect a page
-   saved at the source's name? Only such a page keeps the name the source's
-   links already use. If so, *moved becomes the URL that page answers at.
-   Otherwise the target is recorded, for a "moved" page to link to. */
-static hts_boolean samefile_target_is_page(htsmoduleStruct *str,
-                                           htsmoduleStructExtended *stre,
-                                           lien_adrfil *moved) {
+/* Copy the fields of link ptr onto the link just recorded for its redirect. */
+static void inherit_moved_link(httrackp *opt, int ptr, int numero_passe,
+                               int set_prio_to, hts_boolean same_savefile) {
+  heap_top(opt)->link_import = 0; // normal mode
+  if (!set_prio_to)
+    heap_top(opt)->depth = heap_at(opt, ptr)->depth;
+  else
+    heap_top(opt)->depth = hts_max_int(
+        0, hts_min_int(set_prio_to - 1,
+                       heap_at(opt, ptr)->depth)); // zero priority (catch page)
+  heap_top(opt)->pass2 = hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
+  heap_top(opt)->retry = heap_at(opt, ptr)->retry;
+  heap_top(opt)->alias_hops =
+      heap_at(opt, ptr)->alias_hops + (same_savefile ? 1 : 0);
+  // same transfer under another name: carry the restart latch
+  // too, else a 206/alias alternation restarts for free
+  heap_top(opt)->refetch_whole = heap_at(opt, ptr)->refetch_whole;
+  // Sec-Fetch-Site takes the worst hop of the chain
+  heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
+  hts_fetch_through(opt, &heap_top(opt)->fetch, heap_at(opt, ptr)->adr);
+  heap_top(opt)->premier = heap_at(opt, ptr)->premier;
+  heap_top(opt)->precedent = heap_at(opt, ptr)->precedent;
+}
+
+/* Name the target of the current link's same-file --clean-urls redirect as a
+   link from the source. Returns HTS_FALSE when the target gets no name. */
+static hts_boolean name_samefile_target(htsmoduleStruct *str,
+                                        htsmoduleStructExtended *stre,
+                                        const lien_adrfil *moved,
+                                        lien_adrfilsave *afs) {
   httrackp *const opt = (httrackp *) str->opt;
   const int ptr = *str->ptr_;
-  lien_adrfilsave BIGSTK afs;
   lien_adrfil former;
   int forbidden = 0;
   int named;
 
-  memset(&afs, 0, sizeof(afs));
-  afs.af = *moved;
+  memset(afs, 0, sizeof(*afs));
+  afs->af = *moved;
   strcpybuff(former.adr, heap_adr(opt, ptr));
   strcpybuff(former.fil, heap_fil(opt, ptr));
   named =
-      url_savename(&afs, &former, heap_adr(opt, ptr), heap_fil(opt, ptr), opt,
+      url_savename(afs, &former, heap_adr(opt, ptr), heap_fil(opt, ptr), opt,
                    (struct_back *) str->sback, (cache_back *) str->cache,
                    stre->hash_, ptr, str->numero_passe, NULL);
-  if (named != -1 && IS_DELAYED_EXT(afs.save))
-    named = hts_wait_delayed(str, &afs, heap_adr(opt, ptr), heap_fil(opt, ptr),
+  if (named != -1 && IS_DELAYED_EXT(afs->save))
+    named = hts_wait_delayed(str, afs, heap_adr(opt, ptr), heap_fil(opt, ptr),
                              &former, &forbidden, NULL);
-  if (named == -1 || forbidden == 1 || IS_DELAYED_EXT(afs.save))
-    return HTS_FALSE;
-  if (strcmp(afs.save, heap_sav(opt, ptr)) == 0) {
-    *moved = afs.af;
-    return HTS_TRUE;
-  }
-  /* recorded now, so the "moved" page's link finds the file just fetched */
-  if (hash_read(stre->hash_, afs.save, NULL, HASH_STRUCT_FILENAME) < 0 &&
-      hts_record_link(opt, afs.af.adr, afs.af.fil, afs.save, "", "", NULL)) {
-    heap_top(opt)->depth = heap_at(opt, ptr)->depth;
-    heap_top(opt)->pass2 =
-        hts_max_int(heap_at(opt, ptr)->pass2, str->numero_passe);
-    heap_top(opt)->retry = opt->retry;
-    heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
-    heap_top(opt)->premier = heap_at(opt, ptr)->premier;
-    heap_top(opt)->precedent = ptr;
-  }
-  return HTS_FALSE;
+  return named != -1 && forbidden != 1 && !IS_DELAYED_EXT(afs->save);
 }
 
 /*
@@ -316,10 +321,26 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
               if (hts_acceptlink(opt, ptr, moved->adr, moved->fil, NULL, NULL,
                                  HTS_FALSE, &set_prio_to, NULL) != 1) {
                 get_it = 1;
-                // anything but a page gets a "moved" page at the source's name
-                if (opt->clean_urls && !heap_at(opt, ptr)->testmode &&
-                    !samefile_target_is_page(str, stre, moved))
-                  get_it = 0;
+                if (opt->clean_urls && !heap_at(opt, ptr)->testmode) {
+                  lien_adrfilsave BIGSTK target;
+                  const hts_boolean named =
+                      name_samefile_target(str, stre, moved, &target);
+
+                  if (named && strcmp(target.save, heap_sav(opt, ptr)) == 0) {
+                    *moved = target.af; // a page at the source's name
+                  } else {
+                    // anything else gets a "moved" page at the source's name
+                    get_it = 0;
+                    // recorded now, so that page's link finds the target
+                    if (named &&
+                        hash_read(hash, target.save, NULL,
+                                  HASH_STRUCT_FILENAME) < 0 &&
+                        hts_record_link(opt, target.af.adr, target.af.fil,
+                                        target.save, "", "", NULL))
+                      inherit_moved_link(opt, ptr, numero_passe, set_prio_to,
+                                         same_savefile);
+                  }
+                }
               }
               if (get_it == 1) {
                 hts_log_print(opt, LOG_WARNING,
@@ -339,8 +360,13 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           // two aliases pointing at each other would never stop being followed
           if (get_it == 1 && same_savefile &&
               heap_at(opt, ptr)->alias_hops >= HTS_ALIAS_HOPS_MAX) {
-            *stre->error_ = 1;
-            get_it = -1; // do nothing
+            // --clean-urls links already name this file, so leave a moved page
+            if (opt->clean_urls) {
+              get_it = 0;
+            } else {
+              *stre->error_ = 1;
+              get_it = -1; // do nothing
+            }
             hts_log_print(opt, LOG_WARNING,
                           "Too many redirects between same-file aliases, "
                           "giving up: %s%s -> %s%s",
@@ -375,30 +401,8 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                               HASH_STRUCT_FILENAME) < 0) { // n'existe pas déja
                   // enregistrer lien avec SAV IDENTIQUE
                   if (record_again(opt, ptr, moved->adr, moved->fil, NULL)) {
-                    heap_top(opt)->link_import = 0; // mode normal
-                    if (!set_prio_to)
-                      heap_top(opt)->depth = heap_at(opt, ptr)->depth;
-                    else
-                      heap_top(opt)->depth = hts_max_int(
-                          0, hts_min_int(
-                                 set_prio_to - 1,
-                                 heap_at(opt, ptr)
-                                     ->depth)); // PRIORITE NULLE (catch page)
-                    heap_top(opt)->pass2 =
-                        hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
-                    heap_top(opt)->retry = heap_at(opt, ptr)->retry;
-                    heap_top(opt)->alias_hops =
-                        heap_at(opt, ptr)->alias_hops + (same_savefile ? 1 : 0);
-                    // same transfer under another name: carry the restart latch
-                    // too, else a 206/alias alternation restarts for free
-                    heap_top(opt)->refetch_whole =
-                        heap_at(opt, ptr)->refetch_whole;
-                    // Sec-Fetch-Site takes the worst hop of the chain
-                    heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
-                    hts_fetch_through(opt, &heap_top(opt)->fetch,
-                                      heap_at(opt, ptr)->adr);
-                    heap_top(opt)->premier = heap_at(opt, ptr)->premier;
-                    heap_top(opt)->precedent = heap_at(opt, ptr)->precedent;
+                    inherit_moved_link(opt, ptr, numero_passe, set_prio_to,
+                                       same_savefile);
                   } else { // link table full (-#L) or out of memory
                     return 0;
                   }

@@ -1,8 +1,8 @@
 #!/bin/bash
 #
 # --clean-urls (#2784, section 4.4): /a and /a/ are one file only when a
-# redirect says so, a bounce between them gives up like any alias loop, and a
-# refused target keeps today's handling. Each /cN/ of the fixture is one case.
+# redirect says so, a loop between them leaves a "moved" page, and a refused
+# target keeps today's handling. Each /cN/ of the fixture is one case.
 
 set -euo pipefail
 
@@ -12,6 +12,7 @@ set -euo pipefail
 python=$(find_python) || skip "python3 missing"
 
 server=$(nativepath "$top_srcdir/tests/clean-urls-redirect-server.py")
+serve=$(nativepath "$top_srcdir/tests/clean-urls-serve.py")
 tmpdir=$(mktemp -d)
 serverpid=
 
@@ -21,7 +22,7 @@ cleanup() {
 }
 cleanup_push cleanup
 
-"$python" "$server" >"$tmpdir/srv.out" 2>"$tmpdir/srv.err" &
+"$python" "$server" "$(nativepath "$tmpdir/switch")" >"$tmpdir/srv.out" 2>"$tmpdir/srv.err" &
 serverpid=$!
 port=$(discover_server_port "$tmpdir/srv.out" "$serverpid") || exit 1
 
@@ -56,6 +57,13 @@ has_text() { # has_text NAME FILE TEXT
         fail_dump "$1: $2 lacks $3" "$(mirror "$1" "$2")"
 }
 
+no_dead() { # no_dead NAME -- every relative link of a saved page names a file
+    # c9b links across a letter-case folder split, which is #2819
+    "$python" "$serve" dead "$(nativepath "$tmpdir/$1/127.0.0.1_$port")" |
+        { command grep -v '^c9b/' || true; } >"$tmpdir/$1.dead"
+    test ! -s "$tmpdir/$1.dead" || fail_dump "$1: dead links" "$tmpdir/$1.dead"
+}
+
 log_count() { # log_count NAME TEXT -- log lines holding TEXT
     local n
     n=$(command grep -cF "$2" "$tmpdir/$1/hts-log.txt" || true)
@@ -77,9 +85,11 @@ has_text on c3/a/index-2.html "<h1>c3 slash</h1>"
 # c4: a PDF at /a beside an index at /a/
 has_file on c4/a.pdf
 has_text on c4/a/index.html "<h1>c4 slash</h1>"
-# c5, c5b: a bounce saves nothing, on both paths
-no_file on c5/a/index.html
-no_file on c5b/a/index.html
+# c5, c5b, c12: a loop leaves a "moved" page where the links point
+for c in c5/a c5b/a c12/r; do
+    has_text on "$c/index.html" "Page has moved"
+done
+no_dead on
 for c in c5/a c5b/a; do
     test "$(log_count on "giving up: 127.0.0.1:$port/$c")" -eq 1 ||
         fail_dump "on: $c did not give up once" "$tmpdir/on/hts-log.txt"
@@ -104,6 +114,16 @@ has_text on c11b/r/index.html "<h1>c11b page</h1>"
 has_text on c9/a/index.html "<h1>c9 folder</h1>"
 test "$(command grep -lF '<h1>c9b page</h1>' -r "$(mirror on c9b)" | wc -l)" -eq 1 ||
     fail "on: c9b page not saved"
+has_text on c13/r/index.html "<h1>c13 page</h1>"
+
+# c13: the page turns into a loop, and the update keeps a working link
+touch "$tmpdir/switch"
+rc=0
+run_with_timeout 120 httrack --update -O "$tmpdir/on" -%v0 -q \
+    >"$tmpdir/update.out" 2>&1 || rc=$?
+test "$rc" -eq 0 || fail_dump "update: exited $rc" "$tmpdir/update.out"
+has_text on c13/r/index.html "Page has moved"
+no_dead on
 
 crawl off
 
