@@ -75,13 +75,14 @@ done
 command -v python3 >/dev/null || die "python3 is needed to serve the corpus"
 
 # Two floors, because httrack exits 0 having fetched nothing and two empty
-# mirrors agree. The corpus floor is what git tracks, so a file missing on disk
-# cannot shrink the mirror floor with it.
-min_corpus=$(git -C "$srcdir" ls-files -- "$corpus" | wc -l)
-[ "$min_corpus" -gt 0 ] || die "git tracks no file under $corpus"
+# mirrors agree. Every file git tracks in the corpus must be on disk, so a lost
+# one cannot shrink the mirror floor with it.
+git -C "$srcdir" rev-parse --is-inside-work-tree >/dev/null 2>&1 ||
+    die "$srcdir is not a git checkout, so the expected corpus is unknown"
+[ -n "$(git -C "$srcdir" ls-files -- "$corpus")" ] || die "git tracks no file under $corpus"
+missing=$(git -C "$srcdir" ls-files --deleted -- "$corpus")
+[ -z "$missing" ] || die "corpus files missing on disk: $missing"
 corpus_files=$(find "$corpus" -type f | wc -l)
-[ "$corpus_files" -ge "$min_corpus" ] ||
-    die "the corpus at $corpus holds $corpus_files files, but git tracks $min_corpus"
 min_files=$((corpus_files * 4 / 5))
 # A third floor, on bytes. The two above count files and URLs, so two mirrors
 # whose pages all came out empty clear them and compare equal.
@@ -413,7 +414,7 @@ if [ "$mode" = release ]; then
     git -C "$srcdir" rev-parse --verify --quiet "$baseline^{commit}" >/dev/null ||
         die "no such ref: $baseline"
     # The tracked floor follows a deletion, so refuse one: the corpus only grows.
-    lost=$(git -C "$srcdir" diff --name-only --diff-filter=D "$baseline" -- "$corpus")
+    lost=$(git -C "$srcdir" diff -M --name-only --diff-filter=D "$baseline" -- "$corpus")
     [ -z "$lost" ] || die "corpus files deleted since $baseline: $lost"
     if git -C "$srcdir" diff --quiet "$baseline" HEAD -- src &&
         git -C "$srcdir" diff --quiet HEAD -- src; then
