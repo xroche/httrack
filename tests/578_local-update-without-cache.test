@@ -65,32 +65,36 @@ kept_lines() { # kept_lines <outdir>
     count_matching_lines -F "$marker" "$1/hts-log.txt"
 }
 
-keptout="${tmpdir}/out-kept"
-seed "$keptout" Q
-# No -%N, so this is the default -%N2, the mode #1926 broke.
-crawl kept "$keptout"
-n=$(kept_lines "$keptout")
-test "$n" -eq "${#assets[@]}" ||
-    fail "kept: the log names $n kept files, expected ${#assets[@]}:
+# No -%N, so this is the default -%N2, the mode #1926 broke. -%D0 skips only
+# a cached type, and here the cache is gone.
+for mode in '' '-C2 -%D0'; do
+    read -ra opts <<<"$mode"
+    keptout="${tmpdir}/out-kept"
+    seed "$keptout" Q
+    crawl kept "$keptout" ${opts[@]+"${opts[@]}"}
+    n=$(kept_lines "$keptout")
+    test "$n" -eq "${#assets[@]}" ||
+        fail "kept ${mode}: the log names $n kept files, expected ${#assets[@]}:
 $(grep -aE 'complete|Kept existing' "${keptout}/hts-log.txt" || true)"
-# A count alone would pass a line naming the wrong file.
-for f in "${assets[@]}"; do
-    size=$(size_of "${refout}/${host}/${f}")
-    test "$(count_matching_lines -F "${f} (${size} bytes)" \
-        "${keptout}/hts-log.txt")" -ge 1 ||
-        fail "kept: no line names ${f} with its size:
+    # A count alone would pass a line naming the wrong file.
+    for f in "${assets[@]}"; do
+        size=$(size_of "${refout}/${host}/${f}")
+        test "$(count_matching_lines -F "${f} (${size} bytes)" \
+            "${keptout}/hts-log.txt")" -ge 1 ||
+            fail "kept ${mode}: no line names ${f} with its size:
 $(grep -a 'Kept existing' "${keptout}/hts-log.txt" || true)"
-    cmp -s "${keptout}/${host}/${f}" "${refout}/${host}/${f}" &&
-        fail "kept: ${f} was fetched again, so nothing was salvaged"
-done
-# The placeholder must not reach the mirror under its own name.
-left=$(find "${keptout}/${host}" -name '*.delayed' | sort)
-test -z "$left" || fail "kept: the mirror holds a placeholder:
+        cmp -s "${keptout}/${host}/${f}" "${refout}/${host}/${f}" &&
+            fail "kept ${mode}: ${f} was fetched again, so nothing was salvaged"
+    done
+    # The placeholder must not reach the mirror under its own name.
+    left=$(find "${keptout}/${host}" -name '*.delayed' | sort)
+    test -z "$left" || fail "kept ${mode}: the mirror holds a placeholder:
 ${left}"
-# The count above is the whole assertion for the extensionless file: keeping it
-# would make three, and its bytes prove it was fetched rather than kept.
-cmp -s "${keptout}/${host}/${bare}" "${refout}/${host}/${bare}" ||
-    fail "kept: ${bare} was kept, so an extensionless name was adopted"
+    # The count above is the whole assertion for the extensionless file: keeping it
+    # would make three, and its bytes prove it was fetched rather than kept.
+    cmp -s "${keptout}/${host}/${bare}" "${refout}/${host}/${bare}" ||
+        fail "kept ${mode}: ${bare} was kept, so an extensionless name was adopted"
+done
 ok "an update with no cache keeps both named files, and only those"
 
 # Control: a genuine prefix of each asset. Neither size matches, so both are

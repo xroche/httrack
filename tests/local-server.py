@@ -5240,6 +5240,64 @@ class Handler(SimpleHTTPRequestHandler):
     def route_namedrift_stale(self):
         self.send_raw(b"<html><body><p>NAMEDRIFT-STALE</p></body></html>", "text/html")
 
+    # --- a URL whose type changes between crawls ----------------------------
+    # /typeflip/<mode>/: "topdf" and "tohtml" flip about and about.php after the
+    # first crawl, "pdf" and "html" never do. In "keep", doc.pdf and file answer
+    # 304 on the update, while gone.pdf, lost and page answer 404. In "redir", a
+    # becomes a redirect to old, which becomes a PDF. In "swap" and "swapflip",
+    # p?QUERY is a PDF holding QUERY, but swapflip's p?a=2&b=1 starts as HTML.
+
+    def route_typeflip(self):
+        parts = urlsplit(self.path).path.split("/")
+        mode, name = parts[2], "/".join(parts[3:])
+        links = {
+            "keep": ("doc.pdf", "file", "gone.pdf", "lost", "page"),
+            "redir": ("a", "old"),
+            "swap": ("p?a=1&b=2", "p?a=2&b=1"),
+            "swapflip": ("p?a=2&b=1", "p?a=1&b=2"),
+        }.get(mode, ("about", "about.php"))
+        if name == "index.html":
+            self.refetch_pass()  # counts the crawls of this mode
+            self.send_html("".join('\t<a href="%s">x</a>\n' % n for n in links))
+            return
+        crawl = Handler.REFETCH_SEEN.get("/typeflip/%s/index.html" % mode, 1)
+        query = urlsplit(self.path).query
+        if mode in ("swap", "swapflip") and name == "p":
+            if mode == "swapflip" and query == "a=2&b=1" and crawl <= 1:
+                self.send_html("\t<p>TYPEFLIP-%s</p>\n" % query)
+            else:
+                body = "%%PDF-1.4\nTYPEFLIP-%s\n" % query
+                self.big_send(body.encode(), "application/pdf")
+            return
+        if name not in links:
+            self.send_error(404)
+            return
+        if mode == "keep":
+            if name in ("gone.pdf", "lost", "page") and crawl > 1:
+                self.send_error(404)
+            elif name == "page":
+                self.send_html("\t<p>TYPEFLIP-PAGE</p>\n")
+            else:
+                self.big_send(b"%PDF-1.4\nTYPEFLIP-KEEP\n", "application/pdf")
+            return
+        if mode == "redir" and name == "a" and crawl > 1:
+            self.send_response(301)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Location", "old")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        first = {"topdf": "html", "tohtml": "pdf", "redir": "html"}.get(mode, mode)
+        later = {"topdf": "pdf", "tohtml": "html", "redir": "pdf"}.get(mode, mode)
+        kind = first if crawl <= 1 else later
+        marker = "TYPEFLIP-%s-%s" % (name, kind)
+        if kind == "pdf":
+            self.send_raw(("%%PDF-1.4\n%s\n" % marker).encode(), "application/pdf")
+        else:
+            self.send_raw(
+                ("<html><body><p>%s</p></body></html>" % marker).encode(), "text/html"
+            )
+
     # --- two URLs whose save names collide, in flipping order (#1421) -------
     # dupe.php answers text/html, so it wants dupe.html, which dupe.html also
     # wants. Whichever the index lists first takes it, and the index reorders
@@ -6451,6 +6509,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/filelink/"):
             self.route_filelink()
+            return True
+        if path.startswith("/typeflip/"):
+            self.route_typeflip()
             return True
         if path.startswith("/foreign/"):
             self.route_foreign()

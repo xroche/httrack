@@ -2920,6 +2920,24 @@ static hts_boolean back_has_previous_copy(const lien_back *b) {
          b->url_sav[0] != '\0' && fexist_utf8(b->url_sav);
 }
 
+/* Is there a previous copy? A -%D0 placeholder asks the cache. */
+static hts_boolean back_previous_copy(httrackp *opt, cache_back *cache,
+                                      const lien_back *b, hts_buf where) {
+  hts_buf_cpy(where, "");
+  /* A stale placeholder left on disk by an earlier run is not the copy. */
+  if (b->is_update && !b->testmode && b->range_req_size == 0 &&
+      hts_placeholder_awaits_type(opt, b->url_sav)) {
+    const htsblk r = cache_read_including_broken(
+        opt, cache, b->url_adr, b->url_fil, where, hts_buf_none());
+
+    if (r.statuscode == -1 || !fexist_utf8(where.p))
+      hts_buf_cpy(where, "");
+  } else if (back_has_previous_copy(b)) {
+    hts_buf_cpy(where, b->url_sav);
+  }
+  return where.p[0] != '\0';
+}
+
 /* Replaces the previous copy of a refused update with a page to the live URL,
    since the pages that link it keep its name (#2661). Only for an HTML name,
    because an image or a script cannot follow a stub. */
@@ -3040,6 +3058,39 @@ void back_delayed_drop_stale(httrackp *opt, const lien_back *back,
   if ((!opt->html_tree_new || back->finalized) && UNLINK(back->url_sav) == 0)
     hts_log_print(opt, LOG_DEBUG, "removed a stale placeholder %s",
                   back->url_sav);
+}
+
+/* See htsback.h. */
+void back_delayed_move_previous(httrackp *opt, cache_back *cache,
+                                const lien_back *back, const char *newname) {
+  char BIGSTK prev[HTS_URLMAXSIZE * 2];
+  char catbuff[CATBUFF_SIZE];
+  char catbuff2[CATBUFF_SIZE];
+
+  /* Refuse to overwrite, so two links swapping names never mix bytes. */
+  if (!back->r.notmodified ||
+      !hts_placeholder_awaits_type(opt, back->url_sav) ||
+      !fexist_utf8(back->url_sav) || fexist_utf8(newname))
+    return;
+  /* a link saved this run under the previous name may have overwritten it */
+  prev[0] = '\0';
+  cache_read_including_broken(opt, cache, back->url_adr, back->url_fil,
+                              HTS_BUF(prev), hts_buf_none());
+  if (prev[0] == '\0' ||
+      (strcmp(prev, newname) != 0 &&
+       hash_read(opt->hash, prev, NULL, HASH_STRUCT_FILENAME) >= 0))
+    return;
+  if (structcheck_utf8(newname) != 0 ||
+      RENAME(fconv(catbuff, sizeof(catbuff), back->url_sav),
+             fconv(catbuff2, sizeof(catbuff2), newname)) != 0) {
+    hts_log_print(opt, LOG_WARNING | LOG_ERRNO, "Unable to rename %s to %s",
+                  back->url_sav, newname);
+    return;
+  }
+  hts_log_print(opt, LOG_DEBUG, "File '%s' renamed to '%s' on update",
+                back->url_sav, newname);
+  filenote(&opt->state.strc, newname, NULL);
+  file_notify(opt, back->url_adr, back->url_fil, newname, 0, 0, 1);
 }
 
 /* See htsback.h. */
@@ -5280,6 +5331,7 @@ static void back_wait_read_fields(httrackp *opt, struct_back *sback, int i,
 static void back_wait_status_hacks(httrackp *opt, cache_back *cache,
                                    struct_back *sback, int i) {
   lien_back *const back = sback->lnk;
+  char BIGSTK kept[HTS_URLMAXSIZE * 2];
 
   /*
      Solve "false" 416 problems
@@ -5309,15 +5361,16 @@ static void back_wait_status_hacks(httrackp *opt, cache_back *cache,
   }
   // On update, keep the good copy on error (mask as 304); skip
   // resume paths so a stale-partial 416 still re-fetches.
-  if (HTTP_IS_ERROR(back[i].r.statuscode) && back_has_previous_copy(&back[i])) {
+  if (HTTP_IS_ERROR(back[i].r.statuscode) &&
+      back_previous_copy(opt, cache, &back[i], HTS_BUF(kept))) {
     hts_log_print(opt, LOG_NOTICE,
                   "Kept existing file %s after error %d (%s) "
                   "on update: %s%s",
-                  back[i].url_sav, back[i].r.statuscode, back[i].r.msg,
+                  kept, back[i].r.statuscode, back[i].r.msg,
                   adr_nologin(opt, back[i].url_adr), back[i].url_fil);
     hts_manifest_kept(opt, back[i].url_adr, back[i].url_fil,
                       back[i].r.statuscode, back[i].r.msg);
-    hts_changes_stale(opt, back[i].url_sav);
+    hts_changes_stale(opt, kept);
     back[i].r.statuscode = HTTP_NOT_MODIFIED;
     deletehttp(&back[i].r);
   }
@@ -5496,8 +5549,9 @@ static void back_wait_cache_hit(httrackp *opt, cache_back *cache,
     hts_log_print(opt, LOG_DEBUG, "File loaded after test from cache: %s%s",
                   adr_nologin(opt, back[i].url_adr), back[i].url_fil);
 
-    // finalize
-    if (statuscode_is_http(back[i].r.statuscode)) {
+    /* hts_wait_delayed() finalizes a -%D0 placeholder under its real name */
+    if (statuscode_is_http(back[i].r.statuscode) &&
+        !hts_placeholder_awaits_type(opt, back[i].url_sav)) {
       hts_log_print(opt, LOG_TRACE, "finalizing after cache load");
       back_finalize(opt, cache, sback, i);
     }
