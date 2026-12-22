@@ -1187,13 +1187,10 @@ static int control_open(const char *path, hts_boolean create,
   if (fd == -1)
     fd = open(path, (create ? O_RDWR : O_RDONLY) | flags);
   if (fd == -1) {
-    /* O_NOFOLLOW refuses a link with ELOOP, EMLINK or EFTYPE (BSDs) */
-    if (errno == ELOOP || errno == EMLINK
-#ifdef EFTYPE
-        || errno == EFTYPE
-#endif
-    )
-      errno = EINVAL;
+    const int err = errno;
+
+    /* the errno for a link or a FIFO differs by system (Hurd, BSDs) */
+    errno = lstat(path, &st) == 0 && !S_ISREG(st.st_mode) ? EINVAL : err;
     return -1;
   }
   if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
