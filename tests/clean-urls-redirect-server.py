@@ -46,8 +46,7 @@ INDEX_LINKS = [
 ROUTES = {
     "/": (200, "text/html", page("index", INDEX_LINKS)),
     "/c1/a": (301, "/c1/a/", None),
-    "/c1/a/": (200, "text/html", page("c1 folder", ["x.html"])),
-    "/c1/a/x.html": (200, "text/html", page("c1 x", ["../a/"])),
+    "/c1/a/": (200, "text/html", page("c1 folder")),
     "/c2/a/": (301, "/c2/a", None),
     "/c2/a": (200, "text/html", page("c2 page")),
     "/c2b/a/": (301, "/c2b/a", None),

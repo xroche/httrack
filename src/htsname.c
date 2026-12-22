@@ -318,8 +318,9 @@ static const char *clean_urls_host(const httrackp *opt, hts_buf buf,
                                    const char *host) {
   char *c;
 
-  if (!clean_urls_keeps_chars(opt) || !hts_buf_try_cpy(buf, host))
+  if (!clean_urls_keeps_chars(opt))
     return host;
+  hts_buf_cpy(buf, host);
   for (c = buf.p; *c != '\0'; c++) {
     if (*c == ':' || *c == '~')
       *c = '_';
@@ -1025,8 +1026,7 @@ static hts_boolean clean_urls_folds(const httrackp *opt,
   const char *dot;
 
   if (!opt->clean_urls || !HTTP_IS_OK(resolved_status) || ext_chg != 1 ||
-      hts_strcasecmp(ext, "html") != 0 || strchr(fil_complete, '?') != NULL ||
-      !strnotempty(fil) || hts_lastchar(fil) == '/')
+      hts_strcasecmp(ext, "html") != 0 || strchr(fil_complete, '?') != NULL)
     return HTS_FALSE;
   dot = hts_path_ext_dot(fil, "/");
   if (dot != NULL) {
@@ -1038,13 +1038,13 @@ static hts_boolean clean_urls_folds(const httrackp *opt,
   return HTS_TRUE;
 }
 
-/* Is the name free, or held by link ptr as the source of the redirect
-   chain being named? --clean-urls then gives the chain one name. */
+/* Is the name free, or held by the source of the redirect chain being named?
+   --clean-urls then gives the chain one name. */
 static hts_boolean savename_free_for_chain(const httrackp *opt, int holder,
-                                           int ptr, const lien_adrfil *former) {
+                                           const lien_adrfil *former) {
   if (holder < 0)
     return HTS_TRUE;
-  return opt->clean_urls && former != NULL && holder == ptr &&
+  return opt->clean_urls && former != NULL &&
          strcmp(heap_at(opt, holder)->adr, former->adr) == 0 &&
          strcmp(heap_at(opt, holder)->fil, former->fil) == 0;
 }
@@ -1635,10 +1635,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
   // - - - DEBUT NOMMAGE - - -
 
   // under --clean-urls a page becomes a folder holding index.html
-  if (clean_urls_folds(opt, fil_complete, fil, ext_chg, ext, resolved_status)) {
+  if (clean_urls_folds(opt, fil_complete, fil, ext_chg, ext, resolved_status))
     (void) !hts_buf_try_cat(HTS_BUF(fil), "/");
-    ext_chg = 0;
-  }
   // a directory URL gets a default file name
   if (hts_lastchar(fil) == '/') {
     if (!hts_starts_with_ci(adr_complete, "ftp://")) {
@@ -2362,7 +2360,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
   // returned any link this URL already is, so the name's holder is another URL
   if (!url_only && opt->liens != NULL &&
       !savename_free_for_chain(
-          opt, hash_read(hash, afs->save, NULL, HASH_STRUCT_FILENAME), ptr,
+          opt, hash_read(hash, afs->save, NULL, HASH_STRUCT_FILENAME),
           former)) {
     /* the naming mode, which decides each name the walk tries */
     const char kind = (char) ('0' + opt->savename_83);
@@ -2388,8 +2386,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
     }
   }
   /* an error page keeps today's name on purpose, so it draws no warning */
-  if (opt->clean_urls && !url_only && opt->liens != NULL &&
-      !IS_DELAYED_EXT(afs->save) &&
+  if (opt->clean_urls && !url_only &&
       (resolved_status == 0 || HTTP_IS_OK(resolved_status))) {
     const char *const dot = hts_path_ext_dot(afs->save, "/");
 
