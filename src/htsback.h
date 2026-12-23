@@ -247,10 +247,13 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 /* Did the fetch fail to produce a response, as opposed to the engine
    deliberately passing the resource over? */
 HTS_CHECK_RESULT hts_boolean back_transfer_failed(const int statuscode);
-/* Does the copy at save survive the update of answer r (#746)? A failed fetch
-   keeps it, and so does a refusal over -m when the copy still fits -m, as the
-   page then grew rather than the limit fell. */
-HTS_CHECK_RESULT hts_boolean back_keeps_previous_copy(httrackp *opt, htsblk *r,
+/* Should an update keep the copy at save of adr/fil after answer r (#746)? A
+   failed fetch does. A size refusal does if that copy passes the size limits,
+   so the page grew. */
+HTS_CHECK_RESULT hts_boolean back_keeps_previous_copy(httrackp *opt,
+                                                      const htsblk *r,
+                                                      const char *adr,
+                                                      const char *fil,
                                                       const char *save);
 /* Is r a server's error answer carrying a cf-mitigated header? A response
    the engine already refused is not one. */

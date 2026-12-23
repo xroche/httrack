@@ -719,8 +719,8 @@ HTS_INLINE int check_tag_name(const char *name, const char *tag) {
 }
 
 // teste si un fichier dépasse le quota
-int istoobig(httrackp * opt, LLint size, LLint maxhtml, LLint maxnhtml,
-             char *type) {
+int istoobig(httrackp *opt, LLint size, LLint maxhtml, LLint maxnhtml,
+             const char *type) {
   int ok = 1;
 
   if (size > 0) {

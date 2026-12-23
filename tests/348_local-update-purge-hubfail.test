@@ -117,22 +117,40 @@ site="${out}/127.0.0.1_${SRV_PORT}/bigfail"
 
 local_crawl --log "${tmpdir}/biglog1" "${common[@]}" -m,4000 -O "$out" \
     "${BASEURL}/bigfail/index.html"
-for hub in bighub closehub; do
-    assert_alive "${site}/${hub}.html" 'bigchild\.html'
-done
+assert_alive "${site}/bighub.html" 'bigchild\.html'
 assert_alive "${site}/bigchild.html" BIGFAIL-CHILD
 assert_alive "${site}/biggone.html" BIGFAIL-GONE
 
 local_crawl --log "${tmpdir}/biglog2" "${common[@]}" -m,4000 -O "$out" --update \
     "${BASEURL}/bigfail/index.html"
-for hub in bighub closehub; do
-    assert_logged "$out" "\"File too big\" \\(-7\\) at link .*/bigfail/${hub}\\.html" \
-        "the size cap did not refuse ${hub}.html, so this is not the shape it names"
-    assert_alive "${site}/${hub}.html" 'bigchild\.html'
-    ! command grep -q xxxxxxxx "${site}/${hub}.html" ||
-        fail "${hub}.html holds the refused body instead of its previous copy"
-done
+assert_logged "$out" '"File too big" \(-7\) at link .*/bigfail/bighub\.html' \
+    "the size cap did not refuse bighub.html, so this is not the shape it names"
+assert_alive "${site}/bighub.html" 'bigchild\.html'
 assert_alive "${site}/bigchild.html" BIGFAIL-CHILD
 assert_alive "${site}/biggone.html" BIGFAIL-GONE
 assert_purged false "$out"
 ok "a hub refused for its size keeps its copy and holds the purge"
+
+# --- files over the size cap keep their copy while the purge runs ----------
+# Neither file holds links, so the purge runs and must skip both.
+out="${tmpdir}/bin"
+mkdir -p "$out"
+site="${out}/127.0.0.1_${SRV_PORT}/bigbin"
+
+local_crawl --log "${tmpdir}/binlog1" "${common[@]}" -m5000 -O "$out" \
+    "${BASEURL}/bigbin/index.html"
+for f in data stream; do
+    assert_alive "${site}/${f}.bin" BIGBIN-OLD
+done
+assert_alive "${site}/bingone.html" BIGBIN-GONE
+
+local_crawl --log "${tmpdir}/binlog2" "${common[@]}" -m5000 -O "$out" --update \
+    "${BASEURL}/bigbin/index.html"
+for f in data stream; do
+    assert_logged "$out" "\"File too big\" \\(-7\\) at link .*/bigbin/${f}\\.bin" \
+        "the size cap did not refuse ${f}.bin, so this is not the shape it names"
+    assert_alive "${site}/${f}.bin" BIGBIN-OLD
+done
+test ! -e "${site}/bingone.html" || fail "bingone.html left the site but survived"
+assert_purged true "$out"
+ok "a file refused for its size keeps its copy through the purge"

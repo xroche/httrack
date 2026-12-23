@@ -677,7 +677,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           }
 
           /* The previous copy stands, so the links it holds are not gone. */
-          if (back_keeps_previous_copy(opt, r, heap_sav(opt, ptr)) &&
+          if (back_keeps_previous_copy(opt, r, heap_adr(opt, ptr),
+                                       heap_fil(opt, ptr),
+                                       heap_sav(opt, ptr)) &&
               !heap_at(opt, ptr)->testmode &&
               hts_link_may_carry_links(opt, cache, heap_adr(opt, ptr),
                                        heap_fil(opt, ptr),
