@@ -454,7 +454,8 @@ jobs:
             if ($log -notmatch 'rejected \(--check-cert\): self.signed certificate') { throw "no self-signed rejection: $log" }
             $cert = Import-Certificate -FilePath tests\server.crt -CertStoreLocation Cert:\LocalMachine\Root
             try {
-              if (-not (Crawl "trusted")) { throw "the ROOT store was not read: $(Get-Content -Raw "$tmp\trusted\hts-log.txt")" }
+              if (-not (Crawl "trusted")) { throw "the ROOT store was not read: $(Get-Content -Raw "$tmp\trusted\hts-log.txt" -ErrorAction SilentlyContinue)" }
+              if ($LASTEXITCODE -ne 0) { throw "httrack.exe exited $LASTEXITCODE" }
             } finally { Remove-Item -LiteralPath "Cert:\LocalMachine\Root\$($cert.Thumbprint)" }
           } finally { Stop-Process -Id $srv.Id -ErrorAction SilentlyContinue }
 
