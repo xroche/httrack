@@ -31,6 +31,7 @@ Please visit our Website: http://www.httrack.com
 /* ------------------------------------------------------------ */
 
 #include "htsselftest_int.h"
+#include "htsbundle.h"
 #include "htswinprofile.h"
 #include "winprofile-keys.h"
 
@@ -63,6 +64,32 @@ static hts_boolean wp_holds(char **argv, const char *const *seq, size_t n) {
       return HTS_TRUE;
   }
   return HTS_FALSE;
+}
+
+/* Does the engine's split of the start URL W read the host cookie_url_host()
+   reads? W is cut at its bundle marker as hts_bundle_take() cuts it. */
+static hts_boolean wp_engine_host_agrees(const char *w) {
+  char url[HTS_CDLMAXSIZE], typed[HTS_CDLMAXSIZE * 3], host[HTS_URLMAXSIZE];
+  const char *const at = strstr(w, HTS_BUNDLE_SUFFIX);
+  lien_adrfil af;
+  hts_span h;
+
+  if (at == NULL || !hts_buf_put_span(HTS_BUF(url), hts_span_between(w, at)) ||
+      !cookie_url_host(url, HTS_BUF(host)))
+    return HTS_FALSE;
+  /* a start URL with no scheme gets "http://", as seed_append() gives it */
+  if (strstr(url, "://") == NULL) {
+    if (!hts_buf_try_cpy(HTS_BUF(typed), "http://") ||
+        !hts_buf_try_cat(HTS_BUF(typed), url))
+      return HTS_FALSE;
+    strcpybuff(url, typed);
+  }
+  if (!hts_escape_typed_login(url, HTS_BUF(typed)) ||
+      ident_url_absolute(typed, &af) < 0)
+    return HTS_FALSE;
+  h = hts_span_of(jump_identification_const(af.adr));
+  h = hts_span_at(h.p, hts_span_find_any(h, ":"));
+  return hts_span_eq_ci(h, hts_span_of(host));
 }
 
 static hts_boolean wp_has(char **argv, const char *word) {
@@ -816,7 +843,18 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                       "http://a.b.example.com/"
                                       "#httrack-bundle=b.example.com",
                                       "http://www.kawasaki.jp/"
-                                      "#httrack-bundle=kawasaki.jp"};
+                                      "#httrack-bundle=kawasaki.jp",
+                                      "http://a.com?x@evil.com"
+                                      "#httrack-bundle=a.com",
+                                      "http://a.com\\@evil.com"
+                                      "#httrack-bundle=a.com",
+                                      "http://a.com:%38%30/"
+                                      "#httrack-bundle=a.com",
+                                      "a.com/x@y/#httrack-bundle=a.com",
+                                      "http://a.com/%23x"
+                                      "#httrack-bundle=a.com",
+                                      "http://a.com/%23httrack-bundle=evil.com"
+                                      "#httrack-bundle=a.com"};
   /* Each must be allowed. */
   static const char *const address[] = {
       "localhost:8080",
@@ -837,6 +875,15 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       "https://example.com/#httrack-bundle=example.com",
       "https://shop.example.com/#httrack-bundle=Example.COM",
       "https://www.example.com/#httrack-bundle=WWW.Example.com",
+      /* WinHTTrack keeps the landing page's path and query undecoded */
+      "https://github.com/login?return_to=https%3A%2F%2Fgithub.com%2Fsettings"
+      "#httrack-bundle=github.com",
+      "https://www.example.com/search?q=a%20b#httrack-bundle=example.com",
+      "https://accounts.example.com/signin?email=a@b.com"
+      "#httrack-bundle=example.com",
+      /* the engine still reads a.com */
+      "http://a.com/x@evil.com/#httrack-bundle=a.com",
+      "http://a.com/%2F%2Fevil.com#httrack-bundle=a.com",
   };
   static const char *const no_value[] = {"-F", "-O"};
   /* Each turns into an option once the engine reads -& as -%. */
@@ -987,6 +1034,12 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
   for (i = 0; i < sizeof(address) / sizeof(address[0]); i++)
     if (!hts_winprofile_allowed(&address[i], 1)) {
       fprintf(stderr, "winprofile-hostile: %s was refused\n", address[i]);
+      return 1;
+    } else if (strstr(address[i], HTS_BUNDLE_SUFFIX) != NULL &&
+               !wp_engine_host_agrees(address[i])) {
+      fprintf(stderr,
+              "winprofile-hostile: the engine reads another host in %s\n",
+              address[i]);
       return 1;
     }
   {

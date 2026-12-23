@@ -781,6 +781,39 @@ static hts_boolean wp_entities_decode_to_itself(const char *u) {
   return hts_unescapeEntities(u, HTS_BUF(b)) == 0 && strcmp(u, b) == 0;
 }
 
+/* Is W free of '@' and '%' before the path? The engine reads a login up to
+   the last '@' before the first '/', so a word with no "scheme://" has no
+   path here. */
+static hts_boolean wp_host_part_plain(const char *w) {
+  const char *p = w;
+  const char *slash;
+
+  while (hts_isalpha((unsigned char) *p))
+    p++;
+  slash = p != w && strncmp(p, "://", 3) == 0 ? strchr(p + 3, '/') : NULL;
+  return strcspn(w, "@%") >= (slash != NULL ? (size_t) (slash - w) : strlen(w));
+}
+
+/* Does U hold no '#' once its entities and %XX escapes are decoded? A
+   decoded one could hide a second bundle marker. */
+static hts_boolean wp_decodes_without_hash(const char *u) {
+  char a[HTS_CDLMAXSIZE], b[HTS_CDLMAXSIZE], d[HTS_CDLMAXSIZE];
+  int round;
+
+  if (strlen(u) >= sizeof(a))
+    return HTS_FALSE;
+  strcpybuff(a, u);
+  for (round = 0; round < 8; round++) {
+    if (strchr(a, '#') != NULL || hts_unescapeEntities(a, HTS_BUF(b)) != 0)
+      return HTS_FALSE;
+    unescape_http(d, sizeof(d), b);
+    if (strcmp(a, d) == 0)
+      return HTS_TRUE;
+    strcpybuff(a, d);
+  }
+  return HTS_FALSE;
+}
+
 /* Is W an address wp_url_ok() passes, ending in the login bundle named after
    the host the engine scopes it to, or the name browser login gives it? No
    escape or '@' may move that host. */
@@ -791,9 +824,9 @@ static hts_boolean wp_bundle_ok(const char *w) {
       reg[HTS_BUNDLE_NAME_MAX];
 
   /* '&' may stay in a query when no entity decodes */
-  return at != NULL && strpbrk(w, "@%") == NULL &&
+  return at != NULL && wp_host_part_plain(w) &&
          hts_buf_put_span(HTS_BUF(url), hts_span_between(w, at)) &&
-         wp_entities_decode_to_itself(url) &&
+         wp_entities_decode_to_itself(url) && wp_decodes_without_hash(url) &&
          cookie_url_host(url, HTS_BUF(host)) &&
          (hts_streq_ci(host, given) ||
           (hts_bundle_default_name(url, HTS_BUF(name)) == NULL &&
