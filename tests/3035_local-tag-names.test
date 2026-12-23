@@ -63,6 +63,11 @@ page base-nested '<a href=x.html <base/href=sub/><a href=base-nested-t.html>t</a
 stub x.html base-nested-t.html sub/base-nested-t.html
 args+=(--found base-nested-t.html --not-found sub/base-nested-t.html)
 
+# nor does one inside an end tag
+page end-nested '<script>x</script <base/href=sub/><style>y</style <img/src=end-nested.png><a href=end-nested-t.html>t</a>'
+stub end-nested.png end-nested-t.html sub/end-nested-t.html
+args+=(--found end-nested-t.html --not-found sub/end-nested-t.html --not-found end-nested.png)
+
 # the swap moves codebase= before code= when "/>" ends the tag too
 page applet-selfclose '<applet code="A.class" codebase="selfclose/"/>j'
 stub selfclose/A.class
@@ -80,7 +85,7 @@ page applet-bare '<applet code="A.class" codebase>j'
 stub A.class
 args+=(--found A.class --file-matches applet-bare.html '^<applet code="A\.class" codebase>j$')
 
-# two codebase= give the same page as before
+# pinned, not right: a browser takes the first codebase=
 page applet-two '<applet code="A.class" codebase=two1/ codebase=two2/>j'
 stub two1/A.class two2/A.class
 args+=(--found two2/A.class
@@ -96,7 +101,7 @@ args+=(--file-matches head-spaced.html '^<html>< head><title>t</title>$'
 page meta-footer 't<meta name=x>u'
 args+=(--file-matches meta-footer.html '^t$')
 
-# a name is read up to 256 bytes, so a longer one hides the href below
+# our 256-byte name cap, not the spec's: a longer name hides the href
 long=$(printf 'a%.0s' {1..256})
 page name-cap "<$long =\"v /href=name-cap-t.html \">t"
 page name-over "<${long}a =\"v /href=name-over-t.html \">t"

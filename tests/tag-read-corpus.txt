@@ -1,0 +1,883 @@
+# Pages from fuzzing and review of the tag reader, with the browser reading.
+# Line: PAGE TAB READING; py:EXPR for a PAGE with a tab, newline or long run.
+# --- review hand cases
+<link rel="0; url= url= href=0; url=">	links=[] tags=<link rel="'0; url= url= href=0; url='>
+<iframe x='<b  /;q108.css0; url='  x = "> href=<b ,x k=v/srcset= "  " >	links=[] tags=<iframe x=''<b  /;q108.css0; url=' ">
+<a x='<b url='  y = "> href=z.html>t</a>	links=[] tags=
+<a x='<b url=' y=z.html>t</a><p>after</p>	links=[] tags=<a x=''<b url=' y='z.html'>
+<a title='<b href=' y=z.html>t</a><p>after</p>	links=[] tags=<a title=''<b href=' y='z.html'>
+<a title="<b href=" y=z.html>t</a><p>after</p>	links=[] tags=<a title="'<b href=' y='z.html'>
+<a title="<b src=" href=z.html>t</a><p>after</p>	links=['z.html'] tags=<a title="'<b src=' href='z.html'>
+<a title="x <b> href=" href=z.html>t</a>	links=['z.html'] tags=<a title="'x <b> href=' href='z.html'>
+<img alt="<b src=" src=z.png><p>after</p>	links=['z.png'] tags=<img alt="'<b src=' src='z.png'>
+<iframe/onclick = " src="  x='<b  /;q108.css0; url='  x = "> href=<b ,x k=v/srcset= "  " >	links=[] tags=<iframe onclick="' src=' x=''<b  /;q108.css0; url=' ">
+<iframe onclick=" src="  x='<b url='  x = "> href=<b ,x k=v/srcset= "  " >	links=[] tags=<iframe onclick="' src=' x=''<b url=' ">
+<a onclick=" src=" x='<b url=' y="> href=z.html>t</a><p>after</p>	links=[] tags=
+<a title=" src=" x='<b url=' y="> href=z.html>t</a><p>after</p>	links=[] tags=
+<a title=" src=" x='k url=' y="q" href=z.html>t</a><p>after</p>	links=['z.html'] tags=<a title="' src=' x=''k url=' y="'q' href='z.html'>
+<a title=" src=" x='k url=' y=z.html>t</a><p>after</p>	links=[] tags=<a title="' src=' x=''k url=' y='z.html'>
+<a title=" src=" x=' url=' y=z.html>t</a><p>after</p>	links=[] tags=<a title="' src=' x='' url=' y='z.html'>
+<a title=" src=" x='k url='>t</a><p>after</p>	links=[] tags=<a title="' src=' x=''k url='>
+<a x='<b url=' y="> href=z.html>t</a><p>after</p>	links=[] tags=
+<a title=" src=" x='<b url=' y="q">t</a><p>after</p>	links=[] tags=<a title="' src=' x=''<b url=' y="'q'>
+<a title=" src=" x='<b url='>t</a><p>after</p>	links=[] tags=<a title="' src=' x=''<b url='>
+<a title=" href=" x='<b url=' y="q">t</a><p>after</p>	links=[] tags=<a title="' href=' x=''<b url=' y="'q'>
+<meta content=" url=" name='<b url=' y="q"><p>after</p>	links=[] tags=<meta content="' url=' name=''<b url=' y="'q'>
+<a x='<b url=' y="q">t</a><p>after</p>	links=[] tags=<a x=''<b url=' y="'q'>
+<a x='<b k url=' y="q">t</a><p>after</p>	links=[] tags=<a x=''<b k url=' y="'q'>
+<a title=" href=" x='<b url=' href="z.html">t</a><p>after</p>	links=['z.html'] tags=<a title="' href=' x=''<b url=' href="'z.html'>
+<a title=" href=" x='</b> url=' href="z.html">t</a><p>after</p>	links=['z.html'] tags=<a title="' href=' x=''</b> url=' href="'z.html'>
+<a title=" href=" x='<!x url=' href="z.html">t</a><p>after</p>	links=['z.html'] tags=<a title="' href=' x=''<!x url=' href="'z.html'>
+<img alt=" src=" title='<i>k</i> src=' src="z.png"><p>after</p>	links=['z.png'] tags=<img alt="' src=' title=''<i>k</i> src=' src="'z.png'>
+<img alt=" src=" title="<i>k</i> src=" src='z.png'><p>after</p>	links=['z.png'] tags=<img alt="' src=' title="'<i>k</i> src=' src=''z.png'>
+<a title=" href=" x="<b url=" href='z.html'>t</a><p>after</p>	links=['z.html'] tags=<a title="' href=' x="'<b url=' href=''z.html'>
+<a title=" href=" x="<b" href='z.html'>t</a><p>after</p>	links=['z.html'] tags=<a title="' href=' x="'<b' href=''z.html'>
+<a title=" href=" x='<b src=' href=z.html>t</a><p>after</p>	links=['z.html'] tags=<a title="' href=' x=''<b src=' href='z.html'>
+<a title=" href=" x='<b' href="z.html">t</a><p>after</p>	links=['z.html'] tags=<a title="' href=' x=''<b' href="'z.html'>
+# --- review hand cases, long and repeated
+<meta http-equiv="refresh" content="0; url=r2.html">	links=['r2.html'] tags=<meta http-equiv="'refresh' content="'0; url=r2.html'>
+<a title="x href=y.html">t</a>	links=[] tags=<a title="'x href=y.html'>
+<a title="set a=b, x='" href=d'e.html>t</a>	links=["d'e.html"] tags=<a title=""set a=b, x='" href="d'e.html">
+<img alt="note k=v and it='s" src=l'ete.png>	links=["l'ete.png"] tags=<img alt=""note k=v and it='s" src="l'ete.png">
+<a title='x href="y.html"' href=z.html>t</a>	links=['z.html'] tags=<a title=''x href="y.html"' href='z.html'>
+<a title="x href='y.html'" href=z.html>t</a>	links=['z.html'] tags=<a title=""x href='y.html'" href='z.html'>
+<a title='x href="y.html' href=z.html>t</a>	links=['z.html'] tags=<a title=''x href="y.html' href='z.html'>
+<a title="x href=" href=z.html>t</a>	links=['z.html'] tags=<a title="'x href=' href='z.html'>
+<a title="x href= " href=z.html>t</a>	links=['z.html'] tags=<a title="'x href= ' href='z.html'>
+<a title="x href=">t</a><a href=z2.html>u</a>	links=['z2.html'] tags=<a title="'x href='> <a href='z2.html'>
+<a title=" href=y.html">t</a>	links=[] tags=<a title="' href=y.html'>
+<a title="href=y.html" href=z.html>t</a>	links=['z.html'] tags=<a title="'href=y.html' href='z.html'>
+<a title="a"href=y.html>t</a>	links=['y.html'] tags=<a title="'a' href='y.html'>
+<a title="a"href="y.html">t</a>	links=['y.html'] tags=<a title="'a' href="'y.html'>
+<a title="a"x href="y.html' z.html">t</a>	links=["y.html' z.html"] tags=<a title="'a' x href=""y.html' z.html">
+<a data-x=a"b href="c.html">t</a>	links=['c.html'] tags=<a data-x='a"b' href="'c.html'>
+<a data-x=a=b"c href=d.html">t</a>	links=['d.html"'] tags=<a data-x='a=b"c' href='d.html"'>
+<a data-x="a" href=b.html title="c href=d.html">t</a>	links=['b.html'] tags=<a data-x="'a' href='b.html' title="'c href=d.html'>
+<a title="c href=d.html" href=b.html title="e">t</a>	links=['b.html'] tags=<a title="'c href=d.html' href='b.html'>
+<base href="x href=b/">	links=[] tags=<base href="'x href=b/'>
+<base title="x href=b/" href="c/"><a href=q.html>q</a>	links=['c/q.html'] tags=<base title="'x href=b/' href="'c/'> <a href='q.html'>
+<a title="x &quot;href=y.html&quot;" href=z.html>t</a>	links=['z.html'] tags=<a title="'x "href=y.html"' href='z.html'>
+<a title="x href=y.html&quot; s" href=z.html>t</a>	links=['z.html'] tags=<a title="'x href=y.html" s' href='z.html'>
+<a title='x src=y.png" ' href=z.html>t</a>	links=['z.html'] tags=<a title=''x src=y.png" ' href='z.html'>
+<img alt='a src="b.png' src="c.png">	links=['c.png'] tags=<img alt=''a src="b.png' src="'c.png'>
+<img alt="a src='b.png" src='c.png'>	links=['c.png'] tags=<img alt=""a src='b.png" src=''c.png'>
+<img alt="a src=b.png"src=c.png>	links=['c.png'] tags=<img alt="'a src=b.png' src='c.png'>
+<img alt="a src=b.png"/src=c.png>	links=['c.png'] tags=<img alt="'a src=b.png' src='c.png'>
+<img alt="a src=b.png" / src=c.png>	links=['c.png'] tags=<img alt="'a src=b.png' src='c.png'>
+<img alt= "a src=b.png" src=c.png>	links=['c.png'] tags=<img alt="'a src=b.png' src='c.png'>
+<img alt ="a src=b.png" src=c.png>	links=['c.png'] tags=<img alt="'a src=b.png' src='c.png'>
+<img alt = "a src=b.png" src = c.png>	links=['c.png'] tags=<img alt="'a src=b.png' src='c.png'>
+<img alt="a src= b.png" src=c.png>	links=['c.png'] tags=<img alt="'a src= b.png' src='c.png'>
+<img alt="a src =b.png" src=c.png>	links=['c.png'] tags=<img alt="'a src =b.png' src='c.png'>
+<img alt="a SRC=b.png" src=c.png>	links=['c.png'] tags=<img alt="'a SRC=b.png' src='c.png'>
+<img alt="a src=b.png>" src=c.png>	links=['c.png'] tags=<img alt="'a src=b.png>' src='c.png'>
+<img alt="a src=b.png > x" src=c.png>	links=['c.png'] tags=<img alt="'a src=b.png > x' src='c.png'>
+<a onclick="x href=y.html" href=z.html>t</a>	links=['z.html'] tags=<a onclick="'x href=y.html' href='z.html'>
+<a onmouseover="location='a.html'" title="b href=c.html" href=d.html>t</a>	links=['d.html'] tags=<a onmouseover=""location='a.html'" title="'b href=c.html' href='d.html'>
+<a style="background:url(a.png) x href=b.html" href=c.html>t</a>	links=['a.png', 'c.html'] tags=<a style="'background:url(a.png) x href=b.html' href='c.html'>
+<a title="x href=y.html" style="background:url(u.png)">t</a>	links=['u.png'] tags=<a title="'x href=y.html' style="'background:url(u.png)'>
+<meta content="0; url=r2.html" http-equiv="refresh">	links=['r2.html'] tags=<meta content="'0; url=r2.html' http-equiv="'refresh'>
+<meta http-equiv="refresh" content="0; url='r2.html'">	links=['r2.html'] tags=<meta http-equiv="'refresh' content=""0; url='r2.html'">
+<meta http-equiv="refresh" content='0; url="r2.html"'>	links=['r2.html'] tags=<meta http-equiv="'refresh' content=''0; url="r2.html"'>
+<meta http-equiv="refresh" content="0; url='r2.html">	links=['r2.html'] tags=<meta http-equiv="'refresh' content=""0; url='r2.html">
+<meta http-equiv="refresh" content='0; url=r2.html'>	links=['r2.html'] tags=<meta http-equiv="'refresh' content=''0; url=r2.html'>
+<meta http-equiv="refresh" content="0;url=r2.html" >	links=['r2.html'] tags=<meta http-equiv="'refresh' content="'0;url=r2.html'>
+<meta http-equiv="refresh" content=0;url=r2.html>	links=['r2.html'] tags=<meta http-equiv="'refresh' content='0;url=r2.html'>
+<meta http-equiv=refresh content="0; url=a b.html">	links=['a b.html'] tags=<meta http-equiv='refresh' content="'0; url=a b.html'>
+<meta name="x" content="0; url=r2.html">	links=[] tags=<meta name="'x' content="'0; url=r2.html'>
+<meta name="x" content="a url=">	links=[] tags=<meta name="'x' content="'a url='>
+<meta property="og:image" content="http://127.0.0.1/x.png">	links=[] tags=<meta property="'og:image' content="'http://127.0.0.1/x.png'>
+<link rel="stylesheet" title="x href=y.css" href="z.css">	links=['z.css'] tags=<link rel="'stylesheet' title="'x href=y.css' href="'z.css'>
+<script src="a.js" title="x src=y.js"></script>	links=['a.js'] tags=<script src="'a.js' title="'x src=y.js'>
+<a title="x href=y.html' z" href='w.html'>t</a>	links=['w.html'] tags=<a title=""x href=y.html' z" href=''w.html'>
+<a title="x href='y.html" href='w.html'>t</a>	links=['w.html'] tags=<a title=""x href='y.html" href=''w.html'>
+<a title='it"s href=y.html' href="w.html">t</a>	links=['w.html'] tags=<a title=''it"s href=y.html' href="'w.html'>
+<a title=x'y href=z.html>t</a>	links=['z.html'] tags=<a title="x'y" href='z.html'>
+<a title=x"y href="z.html" >t</a>	links=['z.html'] tags=<a title='x"y' href="'z.html'>
+<a title="x" title2='y href="z.html"' href=w.html>t</a>	links=['w.html'] tags=<a title="'x' title2=''y href="z.html"' href='w.html'>
+<a title="x href=y.html"href=w.html>t</a>	links=['w.html'] tags=<a title="'x href=y.html' href='w.html'>
+<a title="x href=y.html"    href=w.html>t</a>	links=['w.html'] tags=<a title="'x href=y.html' href='w.html'>
+<area title="x href=y.html" href=w.html>	links=['w.html'] tags=<area title="'x href=y.html' href='w.html'>
+<iframe title="x src=y.html" src=w.html></iframe>	links=['w.html'] tags=<iframe title="'x src=y.html' src='w.html'>
+<form title="x action=y.html" action=w.html></form>	links=[] tags=<form title="'x action=y.html' action='w.html'>
+<body title="x background=y.png" background=w.png>	links=['w.png'] tags=<body title="'x background=y.png' background='w.png'>
+<a title="x href=y.html#f" href=w.html#g>t</a>	links=['w.html'] tags=<a title="'x href=y.html#f' href='w.html#g'>
+<a title="x href=y.html?a=b" href=w.html>t</a>	links=['w.html'] tags=<a title="'x href=y.html?a=b' href='w.html'>
+<a title="x href=" "y.html">t</a>	links=[] tags=<a title="'x href=' "y.html">
+<a title=""href=y.html>t</a>	links=['y.html'] tags=<a title="'' href='y.html'>
+<a title="" href=y.html>t</a>	links=['y.html'] tags=<a title="'' href='y.html'>
+<a title=''href='y.html'>t</a>	links=['y.html'] tags=<a title=''' href=''y.html'>
+<a href="" title="x href=y.html">t</a>	links=[] tags=<a href="'' title="'x href=y.html'>
+<a href= title="x href=y.html">t</a>	links=['title="x'] tags=<a href='title="x'>
+<a href title="x href=y.html">t</a>	links=[] tags=<a href title="'x href=y.html'>
+py:'<a title="x href=y.html\n" href=w.html>t</a>'	links=['w.html'] tags=<a title="'x href=y.html\n' href='w.html'>
+py:'<a title="x\nhref=y.html" href=w.html>t</a>'	links=['w.html'] tags=<a title="'x\nhref=y.html' href='w.html'>
+<a title="x <b href=y.html>" href=z.html>t</a>	links=['z.html'] tags=<a title="'x <b href=y.html>' href='z.html'>
+<a title="x <b href=y.html" href=z.html>t</a>	links=['z.html'] tags=<a title="'x <b href=y.html' href='z.html'>
+<a title="x <img src=y.png>" href=z.html>t</a>	links=['z.html'] tags=<a title="'x <img src=y.png>' href='z.html'>
+<a title="x <img src='y.png'>" href=z.html>t</a>	links=['z.html'] tags=<a title=""x <img src='y.png'>" href='z.html'>
+<a title='x <img src="y.png">' href=z.html>t</a>	links=['z.html'] tags=<a title=''x <img src="y.png">' href='z.html'>
+<a title="x > href=y.html" href=z.html>t</a>	links=['z.html'] tags=<a title="'x > href=y.html' href='z.html'>
+<a title="x href=y.html >" href=z.html>t</a>	links=['z.html'] tags=<a title="'x href=y.html >' href='z.html'>
+<a title="x href=y.html>t</a><a href=z.html>u</a>	links=[] tags=
+<a title="x href=y.html>t</a><a href=z.html title="q">u</a>	links=[] tags=<a title="'x href=y.html>t</a><a href=z.html title=' q">
+<a title="x,href=y.html" href=z.html>t</a>	links=['z.html'] tags=<a title="'x,href=y.html' href='z.html'>
+py:'<a title="x\thref=y.html" href=z.html>t</a>'	links=['z.html'] tags=<a title="'x\thref=y.html' href='z.html'>
+py:'<a title="x\nhref=y.html" href=z.html>t</a>'	links=['z.html'] tags=<a title="'x\nhref=y.html' href='z.html'>
+<script>document.write('<a title="x href=y.html" href=z.html>t</a>');</script>	links=[] tags=
+<script>document.write("<a title='x href=y.html' href=z.html>t</a>");</script>	links=[] tags=
+<script>var s='<img alt="a src=b.png" src=c.png>';</script>	links=[] tags=
+<script>document.write('<a title="x href=" href=z.html>t</a>');</script>	links=[] tags=
+<style>a{background:url(a.png)}</style><a title="x href=y.html" href=z.html>t</a>	links=['a.png', 'z.html'] tags=<a title="'x href=y.html' href='z.html'>
+<a style="x href=y.html" href=z.html>t</a>	links=['z.html'] tags=<a style="'x href=y.html' href='z.html'>
+<a onclick="x href=y.html; location='q.html'" href=z.html>t</a>	links=['z.html'] tags=<a onclick=""x href=y.html; location='q.html'" href='z.html'>
+<a onclick='window.open("w.html")' title="x href=y.html" href=z.html>t</a>	links=['z.html'] tags=<a onclick=''window.open("w.html")' title="'x href=y.html' href='z.html'>
+<a title="x href=y.html" onclick="location='q.html'">t</a>	links=[] tags=<a title="'x href=y.html' onclick=""location='q.html'">
+<a title="x href=&quot;y.html&quot;" href=z.html>t</a>	links=['z.html'] tags=<a title="'x href="y.html"' href='z.html'>
+<a title="x href=&#34;y.html" href=z.html>t</a>	links=['z.html'] tags=<a title="'x href="y.html' href='z.html'>
+<a title="x href=y&amp;z.html" href=z.html>t</a>	links=['z.html'] tags=<a title="'x href=y&z.html' href='z.html'>
+<a title="x href=y.html&#x22; q" href=z.html>t</a>	links=['z.html'] tags=<a title="'x href=y.html" q' href='z.html'>
+<a title='x href=y.html&#39;' href=z.html>t</a>	links=['z.html'] tags=<a title='"x href=y.html'" href='z.html'>
+<a title="x href='y.html'"href='z.html'>t</a>	links=['z.html'] tags=<a title=""x href='y.html'" href=''z.html'>
+<a title="x href='y.html" title2="w" href=z.html>t</a>	links=['z.html'] tags=<a title=""x href='y.html" title2="'w' href='z.html'>
+<a title="x href='y.html z" title2='w' href=z.html>t</a>	links=['z.html'] tags=<a title=""x href='y.html z" title2=''w' href='z.html'>
+<a title="a" b="c href=d.html" e="f" href=g.html>t</a>	links=['g.html'] tags=<a title="'a' b="'c href=d.html' e="'f' href='g.html'>
+<a title="a href=b.html" c="d href=e.html" href=g.html>t</a>	links=['g.html'] tags=<a title="'a href=b.html' c="'d href=e.html' href='g.html'>
+<a title="a href=b.html" c='d href=e.html' href=g.html>t</a>	links=['g.html'] tags=<a title="'a href=b.html' c=''d href=e.html' href='g.html'>
+<a title="a href=b.html" c=d href=e.html>t</a>	links=['e.html'] tags=<a title="'a href=b.html' c='d' href='e.html'>
+<a title="a href=b.html" c=d"e href=f.html>t</a>	links=['f.html'] tags=<a title="'a href=b.html' c='d"e' href='f.html'>
+<a title="a href=b.html" c=d" href="e.html">t</a>	links=['e.html'] tags=<a title="'a href=b.html' c='d"' href="'e.html'>
+<a title="a href=b.html"c=d" href="e.html">t</a>	links=['e.html'] tags=<a title="'a href=b.html' c='d"' href="'e.html'>
+<a title="a href='b.html" c="d" href="e.html">t</a>	links=['e.html'] tags=<a title=""a href='b.html" c="'d' href="'e.html'>
+<a title='a href="b.html' c='d' href='e.html'>t</a>	links=['e.html'] tags=<a title=''a href="b.html' c=''d' href=''e.html'>
+<a title='a href="b.html' c="d" href='e.html'>t</a>	links=['e.html'] tags=<a title=''a href="b.html' c="'d' href=''e.html'>
+<a title="a href=b.html" href="c.html" title2="d href=e.html">t</a>	links=['c.html'] tags=<a title="'a href=b.html' href="'c.html' title2="'d href=e.html'>
+<a title="a src=b.png href=c.html" href=d.html>t</a>	links=['d.html'] tags=<a title="'a src=b.png href=c.html' href='d.html'>
+<a title="a href=b.html href=c.html" href=d.html>t</a>	links=['d.html'] tags=<a title="'a href=b.html href=c.html' href='d.html'>
+<img alt="a srcset='b.png 1x, c.png 2x'" src=d.png>	links=['d.png'] tags=<img alt=""a srcset='b.png 1x, c.png 2x'" src='d.png'>
+<img alt="a srcset=b.png 1x, c.png 2x" src=d.png>	links=['d.png'] tags=<img alt="'a srcset=b.png 1x, c.png 2x' src='d.png'>
+<img alt='a srcset="b.png 1x, c.png 2x' srcset="e.png 1x, f.png 2x">	links=['e.png', 'f.png'] tags=<img alt=''a srcset="b.png 1x, c.png 2x' srcset="'e.png 1x, f.png 2x'>
+<img srcset="a.png 1x, b.png 2x" alt="c srcset=d.png" src=e.png>	links=['a.png', 'b.png', 'e.png'] tags=<img srcset="'a.png 1x, b.png 2x' alt="'c srcset=d.png' src='e.png'>
+<meta http-equiv="refresh" content="0; url=a.html" name="x url=b.html">	links=['a.html'] tags=<meta http-equiv="'refresh' content="'0; url=a.html' name="'x url=b.html'>
+<meta http-equiv="refresh" content="5; URL='a.html'" >	links=['a.html'] tags=<meta http-equiv="'refresh' content=""5; URL='a.html'">
+<meta http-equiv="Refresh" content="0;URL=a.html">	links=['a.html'] tags=<meta http-equiv="'Refresh' content="'0;URL=a.html'>
+<meta http-equiv="refresh" content="0; url=a.html"><a href=b.html>b</a>	links=['a.html', 'b.html'] tags=<meta http-equiv="'refresh' content="'0; url=a.html'> <a href='b.html'>
+<meta http-equiv="refresh" content="0; url=a.html;x=y">	links=['a.html;x=y'] tags=<meta http-equiv="'refresh' content="'0; url=a.html;x=y'>
+<meta http-equiv="refresh" content="0; url=a.html?u=v w">	links=['a.html?u=v w'] tags=<meta http-equiv="'refresh' content="'0; url=a.html?u=v w'>
+<base href="d/" title="x href=y/"><a href=q.html>q</a>	links=['d/q.html'] tags=<base href="'d/' title="'x href=y/'> <a href='q.html'>
+<base title="x href=y/"><a href=q.html>q</a>	links=['q.html'] tags=<base title="'x href=y/'> <a href='q.html'>
+<base title='x href="y/' href="d/"><a href=q.html>q</a>	links=['d/q.html'] tags=<base title=''x href="y/' href="'d/'> <a href='q.html'>
+<base title="x href=" href="d/"><a href=q.html>q</a>	links=['d/q.html'] tags=<base title="'x href=' href="'d/'> <a href='q.html'>
+<a title="x href=" "y.html" href=z.html>t</a>	links=['z.html'] tags=<a title="'x href=' "y.html" href='z.html'>
+<a title="x href=""y.html" href=z.html>t</a>	links=['z.html'] tags=<a title="'x href=' "y.html" href='z.html'>
+<a title=" " href=z.html>t</a>	links=['z.html'] tags=<a title="' ' href='z.html'>
+<a title="  href=  " href=z.html>t</a>	links=['z.html'] tags=<a title="'  href=  ' href='z.html'>
+<a title="x href=   " href   =   "z.html">t</a>	links=['z.html'] tags=<a title="'x href=   ' href="'z.html'>
+<a title="x href=y.html"   /  href=z.html>t</a>	links=['z.html'] tags=<a title="'x href=y.html' href='z.html'>
+<a title="x href=y.html"/href=z.html>t</a>	links=['z.html'] tags=<a title="'x href=y.html' href='z.html'>
+<a/title="x href=y.html"/href=z.html>t</a>	links=['z.html'] tags=<a title="'x href=y.html' href='z.html'>
+<a title="x href= 'y.html'" href=z.html>t</a>	links=['z.html'] tags=<a title=""x href= 'y.html'" href='z.html'>
+<a title="x href = y.html" href=z.html>t</a>	links=['z.html'] tags=<a title="'x href = y.html' href='z.html'>
+<a title="x href =y.html" href=z.html>t</a>	links=['z.html'] tags=<a title="'x href =y.html' href='z.html'>
+<a title="x href= y.html" href=z.html>t</a>	links=['z.html'] tags=<a title="'x href= y.html' href='z.html'>
+<a title="x HREF=y.html" href=z.html>t</a>	links=['z.html'] tags=<a title="'x HREF=y.html' href='z.html'>
+<a  href=z.html  title="x href=y.html" >t</a>	links=['z.html'] tags=<a href='z.html' title="'x href=y.html'>
+<a title="x href=y.html" href=z.html/>t</a>	links=['z.html/'] tags=<a title="'x href=y.html' href='z.html/'>
+<a title="x href=y.html" href="z.html"/>t</a>	links=['z.html'] tags=<a title="'x href=y.html' href="'z.html'/>
+py:'<a title="x href=y.html"\nhref=z.html>t</a>'	links=['z.html'] tags=<a title="'x href=y.html' href='z.html'>
+py:'<a title="x href=y.html\r" href=z.html>t</a>'	links=['z.html'] tags=<a title="'x href=y.html\n' href='z.html'>
+py:'<a title="x\thref=y.html\t" href=z.html>t</a>'	links=['z.html'] tags=<a title="'x\thref=y.html\t' href='z.html'>
+py:'<a title="x href=\'y.html"' + ' '*4100 + "href='z.html'>t</a>"	links=['z.html']
+<a title="x href='y.html"          href='z.html'>t</a>	links=['z.html'] tags=<a title=""x href='y.html" href=''z.html'>
+py:'<a title="x href=\'y.html"' + ' '*50 + "href='z.html'>t</a>"	links=['z.html'] tags=<a title=""x href='y.html" href=''z.html'>
+py:'<a title="x href=\'y.html"' + ' '*100 + "href='z.html'>t</a>"	links=['z.html'] tags=<a title=""x href='y.html" href=''z.html'>
+py:'<a title="x href=\'y.html"' + ' '*200 + "href='z.html'>t</a>"	links=['z.html'] tags=<a title=""x href='y.html" href=''z.html'>
+py:'<a title="x href=\'y.html"' + ' '*500 + "href='z.html'>t</a>"	links=['z.html'] tags=<a title=""x href='y.html" href=''z.html'>
+py:'<a title="x href=\'y.html"' + ' '*1000 + "href='z.html'>t</a>"	links=['z.html']
+py:'<a title="x href=\'y.html"' + ' '*2000 + "href='z.html'>t</a>"	links=['z.html']
+py:'<a title="x href=\'y.html"' + ' '*4000 + "href='z.html'>t</a>"	links=['z.html']
+py:'<meta content="0; url=r2.html"' + ' '*4100 + 'http-equiv="refresh">'	links=['r2.html']
+py:'<meta http-equiv="refresh"' + ' '*4100 + 'content="0; url=r2.html">'	links=['r2.html']
+py:'<meta http-equiv="refresh" content="0;' + ' '*4100 + 'url=r2.html">'	links=['r2.html']
+py:'<meta http-equiv="refresh" content="0; url=' + 'a'*200 + '.html">'	links=['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.html'] tags=<meta http-equiv="'refresh' content="'0; url=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.html'>
+py:'<meta http-equiv="refresh" content="0; url=\'' + 'a'*200 + '.html\'">'	links=['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.html'] tags=<meta http-equiv="'refresh' content=""0; url='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.html'">
+py:'<a title="' + 'x'*4090 + ' href=y.html" href=z.html>t</a>'	links=['z.html']
+py:'<a title="x href=y.html' + 'x'*4090 + '" href=z.html>t</a>'	links=['z.html']
+py:'<a title="x href=' + 'x'*4090 + '.html" href=z.html>t</a>'	links=['z.html']
+py:'<a title="x' + ' '*4100 + 'href=y.html" href=z.html>t</a>'	links=['z.html']
+py:'<a title="x href=y.html"' + ' '*4100 + 'href=z.html>t</a>'	links=['z.html']
+py:'<img alt="' + 'x'*4090 + '" title="k src=y.png" src=z.png>'	links=['z.png']
+py:'<a title="x href=y.html" ' + 'x'*4090 + '="1" href=z.html>t</a>'	links=['z.html']
+py:'<a title="x href="' + ' '*4102 + 'href=z.html>t</a>'	links=['z.html']
+py:'<link title="x href=y.css"' + ' '*4100 + 'rel="stylesheet" href=z.css>'	links=['z.css']
+py:'<base title="x href=b/"' + ' '*4100 + 'href="d/"><a href=q.html>q</a>'	links=['d/q.html']
+py:'<p>' + 'y'*4066 + '</p><a title="x href=y.html" href=z.html>t</a>'	links=['z.html']
+py:'<p>' + 'y'*4066 + '</p><meta http-equiv="refresh" content="0; url=r2.html">'	links=['r2.html']
+py:'<p>' + 'y'*4066 + '</p><a title="set a=b, x=\'" href=d\'e.html>t</a>'	links=["d'e.html"]
+# --- review hand cases, second set
+<meta http-equiv=refresh content="0;url=r3.html">	links=['r3.html'] tags=<meta http-equiv='refresh' content="'0;url=r3.html'>
+<meta name="x" content="0; url=b1.html">	links=[] tags=<meta name="'x' content="'0; url=b1.html'>
+<a title="x href=y1.html">t</a>	links=[] tags=<a title="'x href=y1.html'>
+<a title="x href=y2.html" href="y3.html">t</a>	links=['y3.html'] tags=<a title="'x href=y2.html' href="'y3.html'>
+<a title='x href=c1.html' href=g'h.html>t</a>	links=["g'h.html"] tags=<a title=''x href=c1.html' href="g'h.html">
+<img alt='k=v url="u1.png' src=u2.png>	links=['u2.png'] tags=<img alt=''k=v url="u1.png' src='u2.png'>
+<base title="x href=bh/" data-x="k url=bq.png">	links=[] tags=<base title="'x href=bh/' data-x="'k url=bq.png'>
+<base href="bb/" title="k=v">	links=[] tags=<base href="'bb/' title="'k=v'>
+<a title="x" href="q1.html">t</a>	links=['q1.html'] tags=<a title="'x' href="'q1.html'>
+<a title="a b=c"href=ab.html>t</a>	links=['ab.html'] tags=<a title="'a b=c' href='ab.html'>
+<a title="x href="y4.html">t</a>	links=[] tags=<a title="'x href=' y4.html">
+<a title="k=v" href=n1.html data-x="a href=n2.html">t</a>	links=['n1.html'] tags=<a title="'k=v' href='n1.html' data-x="'a href=n2.html'>
+<img alt="a=" src=e1.png>	links=['e1.png'] tags=<img alt="'a=' src='e1.png'>
+<img alt="a = " src=e2.png>	links=['e2.png'] tags=<img alt="'a = ' src='e2.png'>
+<img alt=x=" src="e3.png">	links=['e3.png'] tags=<img alt='x="' src="'e3.png'>
+<a data-x="a href='in1.html'" href=z1.html>t</a>	links=['z1.html'] tags=<a data-x=""a href='in1.html'" href='z1.html'>
+<a title="a/href=sl.html" href=z2.html>t</a>	links=['z2.html'] tags=<a title="'a/href=sl.html' href='z2.html'>
+<a title="'x" href=z3'.html>t</a>	links=["z3'.html"] tags=<a title=""'x" href="z3'.html">
+<a title='"x' href=z4".html>t</a>	links=['z4".html'] tags=<a title=''"x' href='z4".html'>
+<a title="p&quot; href=en1.html" href=z5.html>t</a>	links=['z5.html'] tags=<a title="'p" href=en1.html' href='z5.html'>
+<a title="p href=en2.html&quot;" href=z6.html>t</a>	links=['z6.html'] tags=<a title="'p href=en2.html"' href='z6.html'>
+<img src="a1.png" alt="x src=a2.png">	links=['a1.png'] tags=<img src="'a1.png' alt="'x src=a2.png'>
+<img alt="x src=a3.png"src=a4.png>	links=['a4.png'] tags=<img alt="'x src=a3.png' src='a4.png'>
+<img alt="x src=a5.png" src=a6'.png alt='y'>	links=["a6'.png"] tags=<img alt="'x src=a5.png' src="a6'.png">
+<a style="color:red" href=st'.html>t</a>	links=["st'.html"] tags=<a style="'color:red' href="st'.html">
+<a onclick="f('x href=oc.html')" href=z7.html>t</a>	links=['z7.html'] tags=<a onclick=""f('x href=oc.html')" href='z7.html'>
+<a title=">" href=gt1.html>t</a>	links=['gt1.html'] tags=<a title="'>' href='gt1.html'>
+<a title="x href=gt2.html >" href=gt3.html>t</a>	links=['gt3.html'] tags=<a title="'x href=gt2.html >' href='gt3.html'>
+<img srcset="s1.png 1x, s2.png 2x" alt="x src=s3.png">	links=['s1.png', 's2.png'] tags=<img srcset="'s1.png 1x, s2.png 2x' alt="'x src=s3.png'>
+<a title="x href=" href=emp1.html>t</a>	links=['emp1.html'] tags=<a title="'x href=' href='emp1.html'>
+<a title = "k=v href=sp.html" href=z8.html>t</a>	links=['z8.html'] tags=<a title="'k=v href=sp.html' href='z8.html'>
+<a title="k=v href=ab1.html"/href=z9.html>t</a>	links=['z9.html'] tags=<a title="'k=v href=ab1.html' href='z9.html'>
+# --- review hand cases, third set
+<area href='L323z.png'>	links=['L323z.png'] tags=<area href=''L323z.png'>
+py:'<script data-src=L322z\'.png data-x="a= url=L321z.png">\n<area href=\'L323z.png\'>'	links=["L322z'.png"] tags=<script data-src="L322z'.png" data-x="'a= url=L321z.png'>
+py:'<script data-src=L322z\'.png data-x="a= url=L321z.png"></script>\n<area href=\'L323z.png\'>'	links=["L322z'.png", 'L323z.png'] tags=<script data-src="L322z'.png" data-x="'a= url=L321z.png'> <area href=''L323z.png'>
+py:'<script data-x="a= url=L321z.png">var a=1;</script>\n<area href=\'L323z.png\'>'	links=['L323z.png'] tags=<script data-x="'a= url=L321z.png'> <area href=''L323z.png'>
+py:'<script data-x="a= url=L321z.png">var a=1;\n<area href=\'L323z.png\'>'	links=[] tags=<script data-x="'a= url=L321z.png'>
+<script data-x="a= url=L321z.png">var s="<a href='L323z.png'>";</script>	links=[] tags=<script data-x="'a= url=L321z.png'>
+<script data-x="a= url=L321z.png">var s="<a href="L323z.png">";</script>	links=[] tags=<script data-x="'a= url=L321z.png'>
+# --- review hard cases
+<img alt="<b url=" title=' src=</b>=<b url='content="""content=<refresh0;url=<<!xsrc=>t</a><p>after</p>	links=[] tags=<img alt="'<b url=' title='' src=</b>=<b url=' content="'' "content='<refresh0;url=<<!xsrc='>
+py:'<meta http-equiv=\'</b><b url=e alt=</b title=\' src="\'>\n<img src="Lb.png" alt=\'x\'>'	links=["'><img src="] tags=<meta http-equiv=''</b><b url=e alt=</b title=' src=""'>\n<img src=" lb.png" alt=''x'>
+py:'<base content=" href=" data-x=\'<<!xsrc=<b>\n<area href=\'La.png\'>'	links=[] tags=<base content="' href=' data-x=''<<!xsrc=<b>\n<area href=' la.png'>
+<base alt=' href=yxx'src=<b</b http-equiv=yurl=src=y.html&quot; src="">var s="<a href='Ls.png'>";</script>	links=['<b</b', 'Ls.png'] tags=<base alt='' href=yxx' src='<b</b' http-equiv='yurl=src=y.html"'> <a href=''Ls.png'>
+<base title="= href="href="><!x src=<!x src=e" href=' src=refreshbay.html&quot;'></script>	links=[] tags=<base title="'= href=' href="'><!x src=<!x src=e'>
+<img content="><b http-equiv=" src=<b url=" src="< src=<!x src=>	links=['<b', 'src='] tags=<img content="'><b http-equiv=' src='<b' url="' src=' <>
+<base title=xb href=xe.pngahref=src=href= title="=< href='" title=''>	links=[] tags=<base title='xb' href='xe.pngahref=src=href='>
+<base title=" href== href= href=">	links=[] tags=<base title="' href== href= href='>
+py:'<base http-equiv=" url=&quot; url=<b url=" alt=\' k=v href=refresh</b>\'>\n<img src="Lb.png" alt=\'x\'>'	links=['Lb.png'] tags=<base http-equiv="' url=" url=<b url=' alt='' k=v href=refresh</b>'> <img src="'Lb.png' alt=''x'>
+<base http-equiv=k=v"href=yx<ik</i alt=" src=" alt=<ebesrc=src= data-x='</b><i>k</i>'>b{background:url(Lc.png)}</style>	links=[] tags=<base http-equiv='k=v"href=yx<ik</i' alt="' src=' data-x=''</b><i>k</i>'>
+<base src=" href=<!x<!x src=<b url=" title="&quot;abx href=0; url=" content='</b>=<b url=</b>' content=' k=v<!x src="'>b{background:url(Lc.png)}</style>	links=['href=<!x<!x src=<b url='] tags=<base src="' href=<!x<!x src=<b url=' title="'"abx href=0; url=' content=''</b>=<b url=</b>'>
+<a title=" href=" x='<b url=' href="lt1.html">t</a><p>after</p>	links=['lt1.html'] tags=<a title="' href=' x=''<b url=' href="'lt1.html'>
+<img alt=" src=" title='<!x src=' src="lt2.png"><p>after</p>	links=['lt2.png'] tags=<img alt="' src=' title=''<!x src=' src="'lt2.png'>
+<a title=" href=" x="<b url=" href='lt3.html'>t</a>	links=['lt3.html'] tags=<a title="' href=' x="'<b url=' href=''lt3.html'>
+<script data-x="a= url=sx.png">var s="<a href='sy.png'>";</script>	links=[] tags=<script data-x="'a= url=sx.png'>
+<script data-x="a= url=sx2.png">	links=[] tags=<script data-x="'a= url=sx2.png'>
+<img title="x"alt='x src=i3.png' src=j'k3.png>	links=["j'k3.png"] tags=<img title="'x' alt=''x src=i3.png' src="j'k3.png">
+<img title="x"/alt='x src=i4.png' src=j'k4.png>	links=["j'k4.png"] tags=<img title="'x' alt=''x src=i4.png' src="j'k4.png">
+<img title=' k=v'/alt='x src=i5.png' src=j'k5.png>	links=["j'k5.png"] tags=<img title='' k=v' alt=''x src=i5.png' src="j'k5.png">
+<img /alt='x src=i6.png' src=j'k6.png>	links=["j'k6.png"] tags=<img alt=''x src=i6.png' src="j'k6.png">
+<img/alt='x src=i7.png' src=j'k7.png>	links=["j'k7.png"] tags=<img alt=''x src=i7.png' src="j'k7.png">
+<img alt=1/src=' src=w7.png'>	links=["w7.png'"] tags=<img alt="1/src='" src="w7.png'">
+<img alt=1/x=' src=w8.png' src=j'k8.png>	links=["w8.png'"] tags=<img alt="1/x='" src="w8.png'">
+<img src=a.png ='x src=i8.png' src=j'k9.png>	links=['a.png'] tags=<img src='a.png' ='x>
+<img alt = 'x src=i9.png' src=j'k10.png>	links=["j'k10.png"] tags=<img alt=''x src=i9.png' src="j'k10.png">
+<img alt ='x src=i10.png' src=j'k11.png>	links=["j'k11.png"] tags=<img alt=''x src=i10.png' src="j'k11.png">
+<img alt= 'x src=i11.png' src=j'k12.png>	links=["j'k12.png"] tags=<img alt=''x src=i11.png' src="j'k12.png">
+<img alt='k=v url="u5.png' src=u6.png>	links=['u6.png'] tags=<img alt=''k=v url="u5.png' src='u6.png'>
+<a alt=" src= ">t url="nq2.png" <b>t</b></a>	links=[] tags=<a alt="' src= '>
+<a alt=" src=  ">t url="nq3.png" <b>t</b></a>	links=[] tags=<a alt="' src=  '>
+<meta http-equiv=refresh content="" name="k=v url=m1.html" title=y'z1.png>	links=[] tags=<meta http-equiv='refresh' content="'' name="'k=v url=m1.html' title="y'z1.png">
+<meta http-equiv=refresh content='' title=' k=v src=m2.png' src=y'z2.png>	links=["y'z2.png"] tags=<meta http-equiv='refresh' content=''' title='' k=v src=m2.png' src="y'z2.png">
+<img onclick="f('a1.png')" alt='x src=i12.png' src=j'k13.png>	links=["j'k13.png"] tags=<img onclick=""f('a1.png')" alt=''x src=i12.png' src="j'k13.png">
+<a onclick='f(" k=v")' href=g'h3.html>t</a>	links=["g'h3.html"] tags=<a onclick=''f(" k=v")' href="g'h3.html">
+<img alt'x src=i13.png' src=j'k14.png>	links=["i13.png'"] tags=<img alt'x src="i13.png'">
+<img a"lt='x src=i14.png' src=j'k15.png>	links=["j'k15.png"] tags=<img a"lt=''x src=i14.png' src="j'k15.png">
+<img a=lt='x src=i15.png' src=j'k16.png>	links=["i15.png'"] tags=<img a="lt='x" src="i15.png'">
+<script title=' k=v src=sz.png'>var s="<a href='sw.png'>";</script>	links=[] tags=<script title='' k=v src=sz.png'>
+<style title=' k=v src=st.png'>b{background:url(sv.png)}</style>	links=['sv.png'] tags=<style title='' k=v src=st.png'>
+<img alt='x>y k=v src=gt.png' src=j'k17.png>	links=["j'k17.png"] tags=<img alt=''x>y k=v src=gt.png' src="j'k17.png">
+<a title=' x="<b' href=q'r3.html>t</a>	links=["q'r3.html"] tags=<a title='' x="<b' href="q'r3.html">
+<img alt='a src=b.png'><img alt=' k=v src=c2.png' src=n'o.png>	links=["n'o.png"] tags=<img alt=''a src=b.png'> <img alt='' k=v src=c2.png' src="n'o.png">
+<img alt="x"><img alt='x src=i16.png' src=j'k18.png>	links=["j'k18.png"] tags=<img alt="'x'> <img alt=''x src=i16.png' src="j'k18.png">
+<img a=1 /alt='x src=i17.png' src=j'k19.png>	links=["j'k19.png"] tags=<img a='1' alt=''x src=i17.png' src="j'k19.png">
+<img alt=a<b/x='k=v src=o1.png' src=p'q1.png>	links=["o1.png'"] tags=<img alt="a<b/x='k=v" src="o1.png'">
+<p>x=<img/alt='x src=i18.png' src=j'k20.png>	links=["j'k20.png"] tags=<img alt=''x src=i18.png' src="j'k20.png">
+<!x alt='x src=i19.png' src=j'k21.png>	links=[] tags=
+</b alt='x src=i20.png' src=j'k22.png>	links=[] tags=
+# --- fuzz failures
+<base data-x='refreshaxy.png= href=' alt=by.png alt="<" alt=' k=v'>var s='<a href="Lt.png">';	links=['Lt.png'] tags=<base data-x=''refreshaxy.png= href=' alt='by.png'> <a href="'Lt.png'>
+<img data-x="<!x src="http-equiv=<!x=<!xsrc=</b title='<!x<i>k</i>=< url='>var s='<a href="Lt.png">';	links=['Lt.png'] tags=<img data-x="'<!x src=' http-equiv='<!x=<!xsrc=</b' title=''<!x<i>k</i>=< url='> <a href="'Lt.png'>
+<script data-x=""<!xhref= alt=" <b url=<b href=bya.html"></script>	links=['<b', 'bya.html"'] tags=<script data-x="'' <!xhref='alt="' <b url='<b' href='bya.html"'>
+py:"<base href=<ik</i title='<b url= '>\n<area href='La.png'>"	links=['<ik</La.png'] tags=<base href='<ik</i' title=''<b url= '> <area href=''La.png'>
+py:'<a content=\'0; url=refresh\' data-x=xy<ik</iurl=\' content="a.htmlex href=">\n<area href=\'La.png\'>'	links=['La.png'] tags=<a content=''0; url=refresh' data-x="xy<ik</iurl='"> <area href=''La.png'>
+py:'<base data-x=\' href=refresh href=\'>\n<img src="Lb.png" alt=\'x\'>'	links=['Lb.png'] tags=<base data-x='' href=refresh href='> <img src="'Lb.png' alt=''x'>
+<a content="  alt=url=</b content=" href= href=ba" title=''>var s="<a href='Ls.png'>";</script>	links=['Ls.png', 'href=ba"'] tags=<a content="'  alt=url=</b content=' href='href=ba"' title='''> <a href=''Ls.png'>
+<meta title=" href=a.png href=" alt='<b href= url=<b<!x src=' alt=" href=<b url= src= k=v src=">t</a><p>after</p>	links=[] tags=<meta title="' href=a.png href=' alt=''<b href= url=<b<!x src='>
+<a data-x='<i>k</i>< data-x='ab.png url=<' alt='&quot; src=ae.html content='&quot;'>b{background:url(Lc.png)}</style>	links=["<'"] tags=<a data-x=''<i>k</i>< data-x=' ab.png url="<'" alt=''" src=ae.html content=' &quot;'>
+<img href="refresh">=" data-x=href=<!xsrc= http-equiv='<b' title=' src=xaa<ye'>t</a><p>after</p>	links=['refresh'] tags=<img href="'refresh'>
+py:"<a alt='=<&quot; http-equiv='0; url= href='src=' url= href=yy.png<ik</ik=vrefresh>\n<area href='La.png'>"	links=['La.png', "href='src='"] tags=<a alt=''=<" http-equiv=' 0; url="href='src='"> <area href=''La.png'>
+<base title='refresh<b url=< href= src=href= alt=" href=yya.htmle.png">var s="<a href='Ls.png'>";</script>	links=[] tags=<base title=''refresh<b url=< href= src=href= alt=" href=yya.htmle.png">var s="<a href=' ls.png'>
+<img alt='<ik</ibhref= title="a href=" src=' src=<i>k</i>b0; url='alt=">xaa' href=">var s='<a href="Lt.png">';	links=['<i', 'Lt.png'] tags=<img alt=''<ik</ibhref= title="a href=" src=' src='<i'> <a href="'Lt.png'>
+# --- fuzz failures on the meta cap
+<a href="" data-x='=' href=refresh&quot;'http-equiv=y.png>	links=[] tags=<a href="'' data-x=''='>
+<a http-equiv=eey.html0;url='href= content='>refreshb.html' src=yabburl=>	links=['yabburl='] tags=<a http-equiv="eey.html0;url='href=" content=''>refreshb.html' src='yabburl='>
+<meta src="0; url=" data-x=="href=0;url=">	links=['0; url='] tags=<meta src="'0; url=' data-x='="href=0;url="'>
+<meta src=url=url=&quot; src=&quot; http-equiv='='ebb0; url=refresh'>	links=["refresh'", 'url=url="'] tags=<meta src='url=url="' http-equiv=''=' ebb0; url="refresh'">
+<a title=='href= http-equiv=&quot;'refreshae.htmlex>	links=[] tags=<a title="='href=" http-equiv='"\'refreshae.htmlex'>
+<base title="= href=" content=' url=y.png k=v0; url=''>	links=[] tags=<base title="'= href=' content='' url=y.png k=v0; url=' '>
+<base data-x=eb.html alt=" href="refreshaxb.html" data-x=' k=v k=v'>	links=[] tags=<base data-x='eb.html' alt="' href=' refreshaxb.html">
+<base content=""ex.html k=v""src=" url=0; url=" http-equiv=" url=" href= k=v">	links=['0'] tags=<base content="'' ex.html k='v""src="' url='0;'>
+<base title="refreshxy  href=refresh"data-x="ybb.png url=exb.html">	links=[] tags=<base title="'refreshxy  href=refresh' data-x="'ybb.png url=exb.html'>
+<base alt="'" data-x="a href='"">	links=[] tags=<base alt=""'" data-x=""a href='" ">
+<base data-x='&quot; href=x.png url=baa'>	links=[] tags=<base data-x=''" href=x.png url=baa'>
+<base href=' url=0; url=aeb.png' href=yba.png title='"0; url= k=v'>	links=[] tags=<base href='' url=0; url=aeb.png' title=''"0; url= k=v'>
+<base data-x='"y' content=" href= url=aa.png" title=' url='>	links=[] tags=<base data-x=''"y' content="' href= url=aa.png' title='' url='>
+<base http-equiv='0;url=href=k=vxay data-x='>' content='0; url=0; url=refreshybe.html>'>	links=[] tags=<base http-equiv=''0;url=href=k=vxay data-x='>
+<meta content="refreshrefresh href= href="href="0; url= url=e=" src=" &quot;''"">	links=['"\'\'', '0; url= url=e='] tags=<meta content="'refreshrefresh href= href=' href="'0; url= url=e=' src="' "\'\'' ">
+<img http-equiv='  k=v0; url= url='href=' url=' href="&quot;eay.html">	links=['url='] tags=<img http-equiv=''  k=v0; url= url=' href='' url='>
+<a http-equiv=" href==0; url="0; url=" http-equiv=" = href=refresh" data-x=refreshex.png>	links=['http-equiv=', 'refresh"'] tags=<a http-equiv="' href==0; url=' 0; url="' http-equiv=' = href='refresh"' data-x='refreshex.png'>
+<base data-x=' url='>	links=[] tags=<base data-x='' url='>
+<base content=" href=" http-equiv=''  url=' title='' href=' url='>	links=['title='] tags=<base content="' href=' http-equiv=''' url='' title=' ' href='' url='>
+<img http-equiv="&quot;'0; url=">	links=[] tags=<img http-equiv="'"\'0; url='>
+<meta alt=url=ae.html&quot; alt=' href='>	links=[] tags=<meta alt='url=ae.html"'>
+<a alt="aey k=v url=0; url=0; url=">	links=[] tags=<a alt="'aey k=v url=0; url=0; url='>
+<meta content='&quot; href=' url=&quot;&quot;' title=&quot;href=>	links=['""\''] tags=<meta content=''" href=' url='""\'' title='"href='>
+<img alt="' k=v href=">	links=[] tags=<img alt=""' k=v href=">
+<base data-x='x href='&quot;'>	links=[] tags=<base data-x=''x href=' &quot;'>
+<meta data-x=' k=v  k=v"0; url=' alt="= href=">	links=[] tags=<meta data-x='' k=v  k=v"0; url=' alt="'= href='>
+<base content=' url=e.pngyay.png&quot; href='alt=' 'alt=ee.png>	links=[] tags=<base content='' url=e.pngyay.png" href=' alt='' '>
+<img alt=''data-x=' href=0; url='>	links=[] tags=<img alt=''' data-x='' href=0; url='>
+<base http-equiv="e.html>'bx.pngx.html" http-equiv='' ' alt=" &quot;=refresh url=">	links=[] tags=<base http-equiv=""e.html>'bx.pngx.html" ' alt="' "=refresh url='>
+<base href=bx http-equiv=' url='>	links=[] tags=<base href='bx' http-equiv='' url='>
+<img data-x="'x0; url="src=">" href=y.png"content=ya.html>	links=['>', 'y.png"content=ya.html'] tags=<img data-x=""'x0; url=" src="'>' href='y.png"content=ya.html'>
+<img content='=0; url=' content="=">	links=[] tags=<img content=''=0; url='>
+<img http-equiv=' href='>	links=[] tags=<img http-equiv='' href='>
+<base src=' href= 0; url='src=y.html0;url=href= alt='0; url='>	links=['href= 0; url='] tags=<base src='' href= 0; url=' alt=''0; url='>
+<base data-x=''title='0; url= url==b.png0; url='>	links=[] tags=<base data-x=''' title=''0; url= url==b.png0; url='>
+<meta data-x=k=v&quot;href= alt="0; url=">	links=[] tags=<meta data-x='k=v"href=' alt="'0; url='>
+<a data-x='refresh0;url==" href='ayxy.html'title=yybrefresh'>	links=[] tags=<a data-x=''refresh0;url==" href=' ayxy.html'title="yybrefresh'">
+<a href="refresh"content=' url=' href=href=&quot;>	links=['refresh'] tags=<a href="'refresh' content='' url='>
+<a data-x=" href="" href='ex0; url=0; url='>	links=['ex0; url=0; url='] tags=<a data-x="' href=' " href=''ex0; url=0; url='>
+<img http-equiv='bab=0; url='>	links=[] tags=<img http-equiv=''bab=0; url='>
+<a content=" href=">	links=[] tags=<a content="' href='>
+<img src='&quot;eye.html ' data-x="b'" content="xxb.png0; url=0; url=">	links=['"eye.html'] tags=<img src=''"eye.html ' data-x=""b'" content="'xxb.png0; url=0; url='>
+<img title==k=v content=' href='refreshrefresh'>	links=[] tags=<img title='=k=v' content='' href=' refreshrefresh'>
+<a src='' content=" '  url=">	links=[] tags=<a src=''' content="" '  url=">
+<meta data-x=" href=">	links=[] tags=<meta data-x="' href='>
+<a content='ex.png0; url=' data-x='&quot;xaxe.png url= title='ex.png>>0; url='>	links=[] tags=<a content=''ex.png0; url=' data-x=''"xaxe.png url= title=' ex.png>
+<a http-equiv=yx data-x=' href=0; url=''>	links=[] tags=<a http-equiv='yx' data-x='' href=0; url=' '>
+<a title=' url='ee.html"refresh'>	links=[] tags=<a title='' url=' ee.html"refresh'>
+<meta content='0; url=ay href=' title=refresh"eebb>	links=[] tags=<meta content=''0; url=ay href=' title='refresh"eebb'>
+<img src="k=vaea&quot; http-equiv="0; url= href=refresh" title='0; url='>	links=['href=refresh"', 'k=vaea" http-equiv='] tags=<img src="'k=vaea" http-equiv=' 0; url='href=refresh"' title=''0; url='>
+<meta http-equiv=" k=v url=" http-equiv=by.html=href=>	links=[] tags=<meta http-equiv="' k=v url='>
+<img http-equiv='b.html0; url='http-equiv="x.html url=">	links=[] tags=<img http-equiv=''b.html0; url='>
+<meta data-x='0; url=0; url= href=' http-equiv="aax.html" title="0; url=0; url= url=0; url=">	links=[] tags=<meta data-x=''0; url=0; url= href=' http-equiv="'aax.html' title="'0; url=0; url= url=0; url='>
+<img alt="'"" title='x.html&quot;&quot;0; url=''>	links=[] tags=<img alt=""'" " title=''x.html""0; url=' '>
+<meta alt=k=v&quot;=a http-equiv=""http-equiv='0; url='eex.html url= url='>	links=["url='"] tags=<meta alt='k=v"=a' http-equiv="'' eex.html url="url='">
+<a title='' content="refresh0; url=" http-equiv='= k=vyax.png'>	links=[] tags=<a title=''' content="'refresh0; url=' http-equiv=''= k=vyax.png'>
+<img data-x="yab url= " alt='' data-x=yxe.pngk=v>	links=[] tags=<img data-x="'yab url= ' alt='''>
+<base data-x="0; url="">	links=[] tags=<base data-x="'0; url=' ">
+<meta title=' ayy=0; url='>	links=[] tags=<meta title='' ayy=0; url='>
+<img title="refresheey= href=" content=" href=abx url=refresh&quot;">	links=[] tags=<img title="'refresheey= href=' content="' href=abx url=refresh"'>
+<meta alt=' url= ' href=eyy>	links=['eyy'] tags=<meta alt='' url= ' href='eyy'>
+<base content=" url=" href=">"http-equiv=" ">	links=[] tags=<base content="' url=' href="'>' http-equiv="' '>
+<meta content=" href="refresh"src="" title='xya.png '>	links=[] tags=<meta content="' href=' refresh"src="'' title=''xya.png '>
+<meta alt=' href==  url='alt='0;url= href='refreshrefresheae.pngxye'>	links=[] tags=<meta alt='' href==  url=' refreshrefresheae.pngxye'>
+<meta src=''' content='0; url='>	links=[] tags=<meta src=''' ' content=''0; url='>
+<a title="' href=">	links=[] tags=<a title=""' href=">
+<img content=&quot;0;url=&quot;ay.html alt=' href='0; url= url='>	links=["url='"] tags=<img content='"0;url="ay.html' alt='' href=' 0; url="url='">
+<a alt="'' url="">	links=[] tags=<a alt=""'' url=" ">
+<meta data-x=" href= url= k=v"alt=" href=0; url=">	links=[] tags=<meta data-x="' href= url= k=v' alt="' href=0; url='>
+<base src=' k=v>e&quot;refresh' content='=&quot;refresh0; url='>	links=['k=v>e"refresh'] tags=<base src='' k=v>e"refresh' content=''="refresh0; url='>
+<a http-equiv='yby=0; url='data-x=&quot;yax=url= data-x='0; url=0; url= url='>	links=[] tags=<a http-equiv=''yby=0; url=' data-x='"yax=url='>
+<base alt=" href=bey.png href= url=" alt='0; url=''alt='ayeba'>	links=[] tags=<base alt="' href=bey.png href= url=' 'alt=''ayeba'>
+<meta content=" href=aya.png href==" data-x=" href=">	links=[] tags=<meta content="' href=aya.png href==' data-x="' href='>
+<a content=' url=' http-equiv=" k=v">	links=[] tags=<a content='' url=' http-equiv="' k=v'>
+<meta http-equiv='' alt="=&quot;0; url=">	links=[] tags=<meta http-equiv=''' alt="'="0; url='>
+<img src='xxe' http-equiv=" url=">	links=['xxe'] tags=<img src=''xxe' http-equiv="' url='>
+<img content="aye.png0; url=" http-equiv=" url=>eeb" data-x=ay.png>	links=[] tags=<img content="'aye.png0; url=' http-equiv="' url=>eeb' data-x='ay.png'>
+<a title="'' url=" title=' k=vb'>	links=[] tags=<a title=""'' url=">
+<img title="axb k=vrefresh url= " content=href=url= href="">	links=[] tags=<img title="'axb k=vrefresh url= ' content='href=url=' href="''>
+<meta http-equiv=" url=" href=''>	links=[] tags=<meta http-equiv="' url=' href='''>
+<meta data-x="exx.png href=a.html url=" src=" url=yby.html0; url=refresh" title=href=>	links=['url=yby.html0; url=refresh'] tags=<meta data-x="'exx.png href=a.html url=' src="' url=yby.html0; url=refresh' title='href='>
+<meta content="=&quot;b0; url=0; url="alt="0; url=  ">	links=[] tags=<meta content="'="b0; url=0; url=' alt="'0; url=  '>
+<meta src=0;url==eea data-x=" url= 0; url="b.png" http-equiv=refreshaa>	links=['0;url==eea'] tags=<meta src='0;url==eea' data-x="' url= 0; url=' b.png" http-equiv='refreshaa'>
+<img alt="' href=">	links=[] tags=<img alt=""' href=">
+<img src=0;url=&quot; alt="&quot;" content='" url= '>	links=['0;url="'] tags=<img src='0;url="' alt="'"' content=''" url= '>
+<img http-equiv="&quot;y.html&quot;" alt=" k=v url= ">	links=[] tags=<img http-equiv="'"y.html"' alt="' k=v url= '>
+<a data-x="xay.html= 0; url=" href=&quot;url=>	links=['"url='] tags=<a data-x="'xay.html= 0; url=' href='"url='>
+<base alt=" url=0; url=" data-x="' url===b.png"title="&quot;  url=&quot;x">	links=[] tags=<base alt="' url=0; url=' data-x=""' url===b.png" title="'"  url="x'>
+<base title="ya.png k=v href=" src=' href=yxy0; url='>	links=['href=yxy0; url='] tags=<base title="'ya.png k=v href=' src='' href=yxy0; url='>
+<a content='xya.html href= ' http-equiv="" data-x=" k=v refresh url=">	links=[] tags=<a content=''xya.html href= ' http-equiv="'' data-x="' k=v refresh url='>
+<meta src="&quot;&quot;"&quot;=" src="&quot; url=" http-equiv="refresh">	links=['""', 'http-equiv='] tags=<meta src="'""' &quot;="' src=' url="' http-equiv=' refresh">
+<a alt=' url=0; url=0; url=' src=''>	links=[] tags=<a alt='' url=0; url=0; url=' src='''>
+<img src='aa.htmlaab.png' alt=" url=">	links=['aa.htmlaab.png'] tags=<img src=''aa.htmlaab.png' alt="' url='>
+<meta alt="'0; url=" href=y data-x="0; url==0; url=refresh0; url=">	links=['y'] tags=<meta alt=""'0; url=" href='y' data-x="'0; url==0; url=refresh0; url='>
+<base title='ye.png href=' src='ebx"'>	links=['ebx"'] tags=<base title=''ye.png href=' src=''ebx"'>
+<img content=" url= k=v href=" title=" k=v&quot;&quot;" title='xx.htmlyb.pngy  '>	links=[] tags=<img content="' url= k=v href=' title="' k=v""'>
+<meta title="e.png="title="  href=">	links=[] tags=<meta title="'e.png='>
+<base title="  href="ey" content='' alt='e.html k=ve.html'>	links=[] tags=<base title="'  href=' ey" content=''' alt=''e.html k=ve.html'>
+<img title='xyx.png url=0; url=0; url='>	links=[] tags=<img title=''xyx.png url=0; url=0; url='>
+<meta href='' title=b.htmlrefreshaa.pngrefresh alt=" url=0; url=">	links=[] tags=<meta href=''' title='b.htmlrefreshaa.pngrefresh' alt="' url=0; url='>
+<meta http-equiv=e.png alt=axbhref=&quot; title=' url='>	links=[] tags=<meta http-equiv='e.png' alt='axbhref="' title='' url='>
+<img http-equiv="=0; url=" http-equiv=a data-x="">	links=[] tags=<img http-equiv="'=0; url=' data-x="''>
+<base content="= url= "data-x=e.pngk=v0;url= alt="">	links=[] tags=<base content="'= url= ' data-x='e.pngk=v0;url=' alt="''>
+<base title='axa e url='content=0;url=>	links=[] tags=<base title=''axa e url=' content='0;url='>
+<a http-equiv=' href= url=&quot;' content=' href='= url=' title=be.pngeb'>	links=['title=be.pngeb'] tags=<a http-equiv='' href= url="' content='' href=' = url='' title=be.pngeb'>
+<base content=" 0; url="0; url='" http-equiv=''>	links=['" http-equiv='] tags=<base content="' 0; url=' 0; url=''" http-equiv=' '>
+<a data-x=k=vae.pngxrefresh data-x=refresh"b" data-x='ayy0; url= k=v url='>	links=[] tags=<a data-x='k=vae.pngxrefresh'>
+<img alt='0; url=""ybx href=' src='' href==refresh' title=&quot;0;url=href=>	links=["=refresh'"] tags=<img alt=''0; url=""ybx href=' src=''' href="=refresh'" title='"0;url=href='>
+<base http-equiv=' refresh url='>	links=[] tags=<base http-equiv='' refresh url='>
+<img href="url=href== data-x=0;url="url=aby.html alt='0; url='>	links=['aby.html', 'url=href== data-x=0;url='] tags=<img href="'url=href== data-x=0;url=' url='aby.html' alt=''0; url='>
+<img href="eax.htmlbarefresh'"title="'0; url=">	links=["eax.htmlbarefresh'"] tags=<img href=""eax.htmlbarefresh'" title=""'0; url=">
+<meta href=""content="0; url=" url==" http-equiv="refreshrefresh=">	links=['="'] tags=<meta href="'' content="'0; url=' url='="' http-equiv="'refreshrefresh='>
+<img content=" url=0; url=" alt='"e.html'>	links=[] tags=<img content="' url=0; url=' alt=''"e.html'>
+<meta alt=" href=" data-x==>	links=[] tags=<meta alt="' href=' data-x='='>
+<a alt=b alt='&quot;eax k=v href=' href==&quot;=href=>	links=['="=href='] tags=<a alt='b' href='="=href='>
+<img alt='refreshrefresh' alt=" k=vyy.pngbx.html url=">	links=[] tags=<img alt=''refreshrefresh'>
+<img content=url=href=url=ye&quot; title='0; url= href=a.png= url='>	links=[] tags=<img content='url=href=url=ye"' title=''0; url= href=a.png= url='>
+<img href=""=" src="0; url=" k=vaex">	links=['0; url='] tags=<img href="'' =" src="'0; url=' k='vaex"'>
+<img data-x="= k=vba href=" title=xxa.html&quot;>	links=[] tags=<img data-x="'= k=vba href=' title='xxa.html"'>
+<a href=">"'" data-x=' href='href=href=>	links=['>'] tags=<a href="'>' '" data-x='' href='>
+<meta alt='"&quot; k=vba.html href='alt=' href='>	links=[] tags=<meta alt=''"" k=vba.html href='>
+<meta href="'" data-x="bx.pngrefreshyaa.png href=">	links=["'"] tags=<meta href=""'" data-x="'bx.pngrefreshyaa.png href='>
+<base alt='axy.html url='src=''>	links=[] tags=<base alt=''axy.html url=' src='''>
+<base title="" http-equiv='refresh= url='title=url=>	links=[] tags=<base title="'' http-equiv=''refresh= url='>
+<meta content='refresh  href='title=&quot;xx0;url=url=>	links=[] tags=<meta content=''refresh  href=' title='"xx0;url=url='>
+<meta http-equiv=" href=" k=v" content="bab.pnga.pngrefresh k=vaee.png" src=' k=v'>	links=['k=v'] tags=<meta http-equiv="' href=' k='v"' content="'bab.pnga.pngrefresh k=vaee.png' src='' k=v'>
+<a content=beb http-equiv="refresh href=" src='>'>	links=['>'] tags=<a content='beb' http-equiv="'refresh href=' src=''>'>
+<img alt="b.png href="aaerefresh"src='eye k=vrefresh'>	links=[] tags=<img alt="'b.png href=' aaerefresh"src=''eye k=vrefresh'>
+<img alt='exay href=' src="">	links=[] tags=<img alt=''exay href=' src="''>
+<a http-equiv=&quot;bb= title=" ' url=">	links=[] tags=<a http-equiv='"bb=' title="" ' url=">
+<base title='x"&quot; k=v= src='yb' title=aax>	links=[] tags=<base title=''x"" k=v= src=' yb'>
+<a href=&quot;href= data-x="refresh'' href=" content='&quot;'>	links=['"href='] tags=<a href='"href=' data-x=""refresh'' href=" content=''"'>
+<img title="'= url=">	links=[] tags=<img title=""'= url=">
+<meta title=''' data-x=' url='>	links=[] tags=<meta title=''' ' data-x='' url='>
+<img data-x=' 0; url='>	links=[] tags=<img data-x='' 0; url='>
+<base title='aee href= href= href='>	links=[] tags=<base title=''aee href= href= href='>
+<a http-equiv="0; url=" src='"&quot; url='title='eb =&quot;='>	links=['"" url='] tags=<a http-equiv="'0; url=' src=''"" url=' title=''eb ="='>
+<meta alt=' href=' data-x=k=v'ae.html&quot;>	links=[] tags=<meta alt='' href=' data-x='k=v\'ae.html"'>
+<base content='xya.html0; url='>	links=[] tags=<base content=''xya.html0; url='>
+<a content='= k=v k=v  k=v' content="0; url=ye.pngy&quot;" data-x=' href= k=v k=v0; url='>	links=[] tags=<a content=''= k=v k=v  k=v' data-x='' href= k=v k=v0; url='>
+<meta alt=href= data-x=" url="">	links=[] tags=<meta alt='href=' data-x="' url=' ">
+<img http-equiv=""x.html k=v" data-x="'refreshrefresh url=">	links=[] tags=<img http-equiv="'' x.html k='v"' data-x=""'refreshrefresh url=">
+<meta content='exe.png k=v' url=' content=''content='refresh0; url=eb url='>	links=['content='] tags=<meta content=''exe.png k=v' url='' content=' 'content=''refresh0; url=eb url='>
+<base title=y.html title=" href=" k=v" alt='y.html0; url='>	links=[] tags=<base title='y.html' k='v"' alt=''y.html0; url='>
+<a http-equiv=" href=">	links=[] tags=<a http-equiv="' href='>
+<meta content='' http-equiv='href=' url=xy'>x'>	links=["xy'"] tags=<meta content=''' http-equiv=''href=' url="xy'">
+<a data-x="""" alt='b href='>	links=[] tags=<a data-x="'' "" alt=''b href='>
+<img alt="&quot;0; url="" title=0;url=" src='0; url=x.html' url=x'>	links=['0; url=x.html', "x'"] tags=<img alt="'"0; url=' " title='0;url="' src=''0; url=x.html' url="x'">
+<base href="yae.pngxb.png0; url=" data-x=" href= 0; url=">	links=[] tags=<base href="'yae.pngxb.png0; url=' data-x="' href= 0; url='>
+<img http-equiv="0; url=">	links=[] tags=<img http-equiv="'0; url='>
+<a src=url= href=">refresh'" alt='  k=v0; url='>	links=[">refresh'", 'url='] tags=<a src='url=' href="">refresh'" alt=''  k=v0; url='>
+<a alt="refresh0; url=&quot;0; url=""content=e.html&quot; title=yb.html'bae.png=>	links=[] tags=<a alt="'refresh0; url="0; url=' "content='e.html"' title="yb.html'bae.png=">
+<a title='>' src=""""http-equiv="refreshrefresh url=">	links=[] tags=<a title=''>' src="'' ""http-equiv="'refreshrefresh url='>
+<meta src=xxxurl=&quot;y.html0;url= data-x="x.png0; url=">	links=['xxxurl="y.html0;url='] tags=<meta src='xxxurl="y.html0;url=' data-x="'x.png0; url='>
+<img data-x="&quot; href="> src=refreshxyy>	links=[] tags=<img data-x="'" href='>
+<base href=xbyeurl= href="" title='ba.html k=v0; url== href='>	links=[] tags=<base href='xbyeurl=' title=''ba.html k=v0; url== href='>
+<meta content='' data-x=' url=' content=" url= href=">	links=[] tags=<meta content=''' data-x='' url='>
+<base alt=href==url= http-equiv="" content="yx0; url=">	links=[] tags=<base alt='href==url=' http-equiv="'' content="'yx0; url='>
+<base data-x=href==href=bx.html data-x=' url='"&quot;e.html'>	links=[] tags=<base data-x='href==href=bx.html' "&quot;e.html'>
+<img href=eby.html http-equiv='b.html href='>	links=['eby.html'] tags=<img href='eby.html' http-equiv=''b.html href='>
+<img title=" href=" alt=' k=v'>	links=[] tags=<img title="' href=' alt='' k=v'>
+<meta title='e.png0; url=' src="byy" title=' k=v'&quot;refresh'>	links=['byy'] tags=<meta title=''e.png0; url=' src="'byy' &quot;refresh'>
+<base http-equiv="&quot;' url=xa.png0; url="src=" url=" http-equiv="refresh" href=ee'">	links=['url='] tags=<base http-equiv="'"\' url=xa.png0; url=' src="' url=' href='ee\'"'>
+<base content=y http-equiv='yex.pngx.html refresh0; url='>	links=[] tags=<base content='y' http-equiv=''yex.pngx.html refresh0; url='>
+<base data-x==&quot;0;url=" title="refresh'=="src="e'">	links=["e'"] tags=<base data-x='="0;url="' title=""refresh'==" src=""e'">
+<a http-equiv='xea.html' content="= href=">	links=[] tags=<a http-equiv=''xea.html' content="'= href='>
+<base href=''' title=' href='data-x=&quot;0;url=xye.html"x.png>	links=[] tags=<base href=''' ' title='' href=' data-x='"0;url=xye.html"x.png'>
+<meta alt="'&quot;'  url=" data-x='baa.html'>	links=[] tags=<meta alt="'\'"\'  url=' data-x=''baa.html'>
+<base http-equiv="= url=">	links=[] tags=<base http-equiv="'= url='>
+<img data-x=" url="" src=''>	links=[] tags=<img data-x="' url=' " src='''>
+<meta href='" href=' http-equiv="y.png0; url=" title=" k=v'abyay">	links=['" href='] tags=<meta href=''" href=' http-equiv="'y.png0; url=' title="" k=v'abyay">
+<base content="=yby data-x="yby.png title=" k=v k=v0; url=">	links=[] tags=<base content="'=yby data-x=' yby.png title="' k=v k=v0; url='>
+<a data-x=' href=' content=' href=refresh k=vrefresh'>	links=[] tags=<a data-x='' href=' content='' href=refresh k=vrefresh'>
+<meta title='0; url=0; url= url=0; url='>	links=[] tags=<meta title=''0; url=0; url= url=0; url='>
+<base data-x="=refresh0; url=" data-x='>' src=''>	links=[] tags=<base data-x="'=refresh0; url=' src='''>
+<base alt='ex url='"bxb.html'>	links=[] tags=<base alt=''ex url=' "bxb.html'>
+<a data-x=" url=" alt=href=refreshhref= href=refresh'&quot;>	links=['refresh\'"'] tags=<a data-x="' url=' alt='href=refreshhref=' href='refresh\'"'>
+<base src='>0; url==0; url=' http-equiv="refresh0; url=0; url= url= href=" href="">	links=['>0; url==0; url='] tags=<base src=''>0; url==0; url=' http-equiv="'refresh0; url=0; url= url= href=' href="''>
+<meta href=" y.html"href="aebe.png>&quot;0; url=" data-x=' k=v  href='>	links=['y.html'] tags=<meta href="' y.html' data-x='' k=v  href='>
+<img alt='refreshyxb.png url='alt=x.html alt=be'a.html>	links=[] tags=<img alt=''refreshyxb.png url='>
+<base title=" href= =b.png' href=" url=ba.png" content="> k=v 0; url= url=">	links=['ba.png"'] tags=<base title="" href= =b.png' href=" url='ba.png"' content="'> k=v 0; url= url='>
+<img href=href=aax'" alt=eb.html title='"eyy url=0; url=''>	links=['href=aax\'"'] tags=<img href='href=aax\'"' alt='eb.html' title=''"eyy url=0; url=' '>
+<meta alt="refresh href="data-x='&quot;xay.png'title='yexy.png'xby '>	links=[] tags=<meta alt="'refresh href=' data-x=''"xay.png' title=''yexy.png' xby '>
+<a data-x="=ya url=" src='= url=' http-equiv='a.html  url= href= '>	links=['= url='] tags=<a data-x="'=ya url=' src=''= url=' http-equiv=''a.html  url= href= '>
+<base title="eyx href=0; url=" href=0;url=k=v title=&quot;b'>	links=[] tags=<base title="'eyx href=0; url=' href='0;url=k=v'>
+<img src='x.pngbae' http-equiv=" &quot; href=">	links=['x.pngbae'] tags=<img src=''x.pngbae' http-equiv="' " href='>
+<img src=">&quot;" http-equiv=xxy0;url= http-equiv="0; url=">	links=['>"'] tags=<img src="'>"' http-equiv='xxy0;url='>
+<base data-x='0; url='>	links=[] tags=<base data-x=''0; url='>
+<meta content="= url=" alt="">	links=[] tags=<meta content="'= url=' alt="''>
+<img data-x='0; url= url== href='alt='0; url= k=v0; url=0; url='>	links=[] tags=<img data-x=''0; url= url== href=' alt=''0; url= k=v0; url=0; url='>
+<meta content=' href==b href=''>	links=[] tags=<meta content='' href==b href=' '>
+<a alt="x.png=x url=" title="'' href= url= data-x=" url= k=v>	links=['k=v'] tags=<a alt="'x.png=x url=' title=""'' href= url= data-x=" url='k=v'>
+<a content=ea.pngbab alt="yb refresh0; url= href="content=' xe href='>	links=[] tags=<a content='ea.pngbab' alt="'yb refresh0; url= href='>
+<a http-equiv="0; url= href= url=" alt='"yb"ebb'>	links=[] tags=<a http-equiv="'0; url= href= url=' alt=''"yb"ebb'>
+<meta title=byxyb"href= href=xb.png data-x="'= k=v= url=">	links=['xb.png'] tags=<meta title='byxyb"href=' href='xb.png' data-x=""'= k=v= url=">
+<a src=ex.png data-x='"" href=refresh0; url=' alt=''0;url=&quot;bex>	links=['ex.png'] tags=<a src='ex.png' data-x=''"" href=refresh0; url=' alt=''' 0;url='"bex'>
+<base href=xya.htmlbb content='refresh href= url=0; url=' http-equiv='xx.html k=v'>	links=[] tags=<base href='xya.htmlbb' content=''refresh href= url=0; url=' http-equiv=''xx.html k=v'>
+<img href='refresh href=xby"'content=' url=0; url='>	links=['refresh href=xby"'] tags=<img href=''refresh href=xby"' content='' url=0; url='>
+<img alt='yeeyx.html0; url=' alt=bx title=ab.htmlurl=refresh&quot;>	links=[] tags=<img alt=''yeeyx.html0; url=' title='ab.htmlurl=refresh"'>
+<img content='  href=refresh&quot;'data-x=" href=0; url=">	links=[] tags=<img content=''  href=refresh"' data-x="' href=0; url='>
+<base data-x="ebe.htmlrefreshabb refresh" alt='&quot; url=' href=''>	links=[] tags=<base data-x="'ebe.htmlrefreshabb refresh' alt=''" url=' href='''>
+<a http-equiv=bab content=url=url==b http-equiv="0; url=">	links=[] tags=<a http-equiv='bab' content='url=url==b'>
+<meta alt=''=' title="= k=v href= ">	links=[] tags=<meta alt=''' =' title="'= k=v href= '>
+<meta alt=" href=" content='='>	links=[] tags=<meta alt="' href=' content=''='>
+<meta title="=refresh" " content=' url='>	links=[] tags=<meta title="'=refresh' " content='' url='>
+<base data-x="0; url=" title="e.png==">	links=[] tags=<base data-x="'0; url=' title="'e.png=='>
+<img data-x='0; url='refresh'>	links=[] tags=<img data-x=''0; url=' refresh'>
+<meta data-x='&quot; href=' data-x=&quot;aye.html>	links=[] tags=<meta data-x=''" href='>
+<img href='aaay.png&quot;'refresh' alt='&quot;0; url=' href="bax href==0; url=>">	links=['aaay.png"'] tags=<img href=''aaay.png"' refresh' alt=''"0; url='>
+<base http-equiv="'ea.png k=v href=" href== url=&quot;=">	links=['"="'] tags=<base http-equiv=""'ea.png k=v href=" href='=' url='"="'>
+<img src="&quot; url=0; url="" content='yy url= href=ybb href='>	links=['" url=0; url='] tags=<img src="'" url=0; url=' " content=''yy url= href=ybb href='>
+<meta http-equiv="refresh= href=0; url=" title=y.png>	links=[] tags=<meta http-equiv="'refresh= href=0; url=' title='y.png'>
+<a title="refresh"refresh0; url=&quot;" alt='' http-equiv='e url='>	links=['""'] tags=<a title="'refresh' refresh0; url='""' alt=''' http-equiv=''e url='>
+<img title=' href='title='='>	links=[] tags=<img title='' href='>
+<base content="'0; url=0; url=0; url=" http-equiv=''href=' url='>	links=[] tags=<base content=""'0; url=0; url=0; url=" http-equiv=''' href='' url='>
+<img title=''alt='aby b.html' alt=' url='>	links=[] tags=<img title=''' alt=''aby b.html'>
+<meta src='"  k=vrefreshxxy' data-x=" href=">	links=['"  k=vrefreshxxy'] tags=<meta src=''"  k=vrefreshxxy' data-x="' href='>
+<img alt=xy title=' 'alt=" url=xe.htmlrefresh href="">	links=[] tags=<img alt='xy' title='' ' ">
+<a http-equiv=' k=v k=v href='>	links=[] tags=<a http-equiv='' k=v k=v href='>
+<a data-x='"=' title=" href="src=0;url=0;url=refresh>	links=['0;url=0;url=refresh'] tags=<a data-x=''"=' title="' href=' src='0;url=0;url=refresh'>
+<a src=' href=ba.html>=' content=' url='>	links=['href=ba.html>='] tags=<a src='' href=ba.html>=' content='' url='>
+<img alt="' href=" title=" >0; url==">	links=[] tags=<img alt=""' href=" title="' >0; url=='>
+<img alt='= href=' content='=' title=' bxaxx> '>	links=[] tags=<img alt=''= href=' content=''=' title='' bxaxx> '>
+<meta http-equiv="'0; url=">	links=[] tags=<meta http-equiv=""'0; url=">
+<a src=" " alt=href=" src="">	links=[] tags=<a src="' ' alt='href="'>
+<a http-equiv=' k=v=  href='http-equiv=" k=v'0; url=>'" content='> url= href='>	links=[] tags=<a http-equiv='' k=v=  href=' content=''> url= href='>
+<img data-x='0; url= url= href=' http-equiv='0; url=' alt="  href= k=v k=v>">	links=[] tags=<img data-x=''0; url= url= href=' http-equiv=''0; url=' alt="'  href= k=v k=v>'>
+<a data-x=""" content=' href='beb' alt=' url='>	links=[] tags=<a data-x="'' " content='' href=' beb' alt='' url='>
+<a alt='&quot;= &quot;'alt='bbb url='' data-x="">	links=[] tags=<a alt=''"= "' ' data-x="''>
+<img data-x=x=xay.html data-x='b.pngrefresh" url='>	links=[] tags=<img data-x='x=xay.html'>
+<a href== src="x.html url=0; url==" http-equiv='0; url=0; url='>	links=['=', 'x.html url=0; url=='] tags=<a href='=' src="'x.html url=0; url==' http-equiv=''0; url=0; url='>
+<meta title="  href=">	links=[] tags=<meta title="'  href='>
+<img http-equiv=' url='>	links=[] tags=<img http-equiv='' url='>
+<meta alt==refresh http-equiv=" k=v0; url=0; url="">	links=[] tags=<meta alt='=refresh' http-equiv="' k=v0; url=0; url=' ">
+<a data-x=' url=x=' http-equiv=yy.htmlhref='href='  k=v'>	links=[] tags=<a data-x='' url=x=' http-equiv="yy.htmlhref='href='" k="v'">
+<img title=k=vxy.htmlay.html=xy alt='aba.html0; url='>	links=[] tags=<img title='k=vxy.htmlay.html=xy' alt=''aba.html0; url='>
+<meta src='>0; url=' data-x=" url=">	links=['>0; url='] tags=<meta src=''>0; url=' data-x="' url='>
+<meta content=' url='e.png>	links=[] tags=<meta content='' url=' e.png>
+<img title="'eaa.html k=v href=" alt='' title=''>	links=[] tags=<img title=""'eaa.html k=v href=" alt='''>
+<img http-equiv='" url=  '>	links=[] tags=<img http-equiv=''" url=  '>
+<img data-x="&quot; url=" data-x=0;url=k=v http-equiv=""refresh">	links=[] tags=<img data-x="'" url=' http-equiv="'' refresh">
+<a http-equiv="refresh url=" href='""=xa' content='>bx.png' url=&quot;>	links=['"', '""=xa'] tags=<a http-equiv="'refresh url=' href=''""=xa' content=''>bx.png' url='"'>
+<base alt=" src="&quot; x.png"href='berefresh'"'>	links=[] tags=<base alt="' src=' &quot; x.png"href=''berefresh' "'>
+<base title='0; url=' data-x=refresh alt='bb.html'refresheya.png'>	links=[] tags=<base title=''0; url=' data-x='refresh' alt=''bb.html' refresheya.png'>
+<base src='aa='alt="=0; url="refresh">	links=['aa='] tags=<base src=''aa=' alt="'=0; url=' refresh">
+<a title=" yeax url="content="">	links=[] tags=<a title="' yeax url=' content="''>
+<img content=" href=&quot;"&quot;x.html http-equiv="' url= ">	links=[] tags=<img content="' href="' &quot;x.html http-equiv=""' url= ">
+<img alt=" k=vxy&quot;&quot;" title="a url=e url=">	links=[] tags=<img alt="' k=vxy""' title="'a url=e url='>
+<img href=href=k=vyeb.html title='&quot;href=href=ax src='&quot;>'>	links=['href=k=vyeb.html'] tags=<img href='href=k=vyeb.html' title=''"href=href=ax src=' &quot;>
+<meta href=yxe.png http-equiv='ybee.png url=axy.png href='>	links=['yxe.png'] tags=<meta href='yxe.png' http-equiv=''ybee.png url=axy.png href='>
+<base title='  href=0; url=' title=refresh alt='refresh' 'bb.png'>	links=[] tags=<base title=''  href=0; url=' alt=''refresh' 'bb.png'>
+<img title="refreshab.htmly.html url=  src=k=v=0;url=href=&quot; href=">	links=[] tags=<img title="'refreshab.htmly.html url=  src=k=v=0;url=href=" href='>
+<base title="'0; url="http-equiv='&quot; href=y.html"x'>	links=[] tags=<base title=""'0; url=" http-equiv=''" href=y.html"x'>
+<img href=a.png http-equiv=" url=0; url= url= url=0; url=">	links=['a.png'] tags=<img href='a.png' http-equiv="' url=0; url= url= url=0; url='>
+<a http-equiv="0; url=" = src=0;url==xey title=" href=">	links=['0;url==xey'] tags=<a http-equiv="'0; url=' = src='0;url==xey' title="' href='>
+<img content=' href=0; url==0; url=' http-equiv='&quot; baye.png'>	links=[] tags=<img content='' href=0; url==0; url=' http-equiv=''" baye.png'>
+<meta http-equiv='e href='content=' ' http-equiv=b'k=v>	links=[] tags=<meta http-equiv=''e href=' content='' '>
+<img content="0; url=&quot; " " title="ee.png0; url=">	links=[] tags=<img content="'0; url=" ' " title="'ee.png0; url='>
+<img http-equiv=' k=v0; url=''>	links=[] tags=<img http-equiv='' k=v0; url=' '>
+<meta title=''title='" url=' data-x=b.html>	links=[] tags=<meta title=''' data-x='b.html'>
+<a content=" href=exeb url=">	links=[] tags=<a content="' href=exeb url='>
+<base data-x='x.html"" href= 'alt="xe.html'refresh">	links=[] tags=<base data-x=''x.html"" href= ' alt=""xe.html'refresh">
+<a alt='0; url='=>'>	links=[] tags=<a alt=''0; url=' =>
+<meta title=" k=v&quot; k=vbya"http-equiv='refresh&quot;0; url=' title='==>>0; url='>	links=[] tags=<meta title="' k=v" k=vbya' http-equiv=''refresh"0; url='>
+<base src=" href=" title='0; url=' title=" yy.html0; url=">	links=['href='] tags=<base src="' href=' title=''0; url='>
+<img title='y url=  href= href=' href==0;url=bxxrefresh>	links=['=0;url=bxxrefresh'] tags=<img title=''y url=  href= href=' href='=0;url=bxxrefresh'>
+<meta http-equiv='= url='>	links=[] tags=<meta http-equiv=''= url='>
+<base title=" href=">	links=[] tags=<base title="' href='>
+<img http-equiv=' ee.png url=' data-x=yab&quot;&quot; title='refresh'>	links=[] tags=<img http-equiv='' ee.png url=' data-x='yab""' title=''refresh'>
+<img content='0; url=' http-equiv='refreshrefresh&quot;'>	links=[] tags=<img content=''0; url=' http-equiv=''refreshrefresh"'>
+<img content=" url=" href="refresh"">	links=['refresh'] tags=<img content="' url=' href="'refresh' ">
+<img http-equiv='= url=0; url=0; url='>	links=[] tags=<img http-equiv=''= url=0; url=0; url='>
+<base content=&quot;url=&quot;a.png alt=' k=vebxyb.png' content="bb.html  aea.png0; url=">	links=[] tags=<base content='"url="a.png' alt='' k=vebxyb.png'>
+<base src=" xb" content='0; url='title='&quot;&quot;"yex'>	links=['xb'] tags=<base src="' xb' content=''0; url=' title=''"""yex'>
+<base alt="aax.html0; url=" src=bbx.html href='''>	links=['bbx.html'] tags=<base alt="'aax.html0; url=' src='bbx.html' href=''' '>
+<img data-x=" url=">	links=[] tags=<img data-x="' url='>
+<a content=' href=0; url=' href='xxeb.png' title="">	links=['xxeb.png'] tags=<a content='' href=0; url=' href=''xxeb.png' title="''>
+<a data-x='" href=refresh0; url= ' http-equiv=href=0;url=0;url= href=" k=vb.png href=">	links=['k=vb.png href='] tags=<a data-x=''" href=refresh0; url= ' http-equiv='href=0;url=0;url=' href="' k=vb.png href='>
+<a data-x=e alt=k=v" alt='e.html0; url='>	links=[] tags=<a data-x='e' alt='k=v"'>
+<base data-x=" href=" alt=be.png data-x="'refreshaya k=v0; url=">	links=[] tags=<base data-x="' href=' alt='be.png'>
+<img href=eayye href=url= http-equiv=" url=">	links=['eayye'] tags=<img href='eayye' http-equiv="' url='>
+<a src=" href=" http-equiv="url=ee.htmlrefresh src=" href==&quot;">	links=['=""', 'href='] tags=<a src="' href=' http-equiv="'url=ee.htmlrefresh src=' href='=""'>
+<a alt=' 0; url=yx url='>	links=[] tags=<a alt='' 0; url=yx url='>
+<a title="=0; url=" src='' href='"bbxrefresha.png'>	links=['"bbxrefresha.png'] tags=<a title="'=0; url=' src=''' href=''"bbxrefresha.png'>
+<img http-equiv='' content="refreshbbbya.png src="">	links=[] tags=<img http-equiv=''' content="'refreshbbbya.png src=' ">
+<a http-equiv='aee href=ee' alt=" href=== k=v href="href=">eey">	links=['>eey'] tags=<a http-equiv=''aee href=ee' alt="' href=== k=v href=' href="'>eey'>
+<base title='xye href= '>	links=[] tags=<base title=''xye href= '>
+<a href=x content='0; url=' alt=url=ey.pngrefresh'>	links=['x'] tags=<a href='x' content=''0; url=' alt="url=ey.pngrefresh'">
+<base alt="0; url=">	links=[] tags=<base alt="'0; url='>
+<a title='0; url= 'href="&quot;"href=href="0;url=>	links=['"'] tags=<a title=''0; url= ' href="'"'>
+<base content=&quot;baeyey'b title="0; url=0; url= k=v url=">	links=[] tags=<base content='"baeyey\'b' title="'0; url=0; url= k=v url='>
+<img title=k=vk=vk=vurl=" data-x="eea.png"""data-x='yeb>by.png'>	links=[] tags=<img title='k=vk=vk=vurl="' data-x="'eea.png' ""data-x=''yeb>by.png'>
+<meta content=' href='>	links=[] tags=<meta content='' href='>
+<meta content='0; url=  href= url='>	links=[] tags=<meta content=''0; url=  href= url='>
+<a title='"axae.htmlax" src=''=&quot;bb.htmle.html>	links=[] tags=<a title=''"axae.htmlax" src=' '='"bb.htmle.html'>
+<base data-x=" href="src=refresh>	links=['refresh'] tags=<base data-x="' href=' src='refresh'>
+<meta content=bax0;url=url=' href='0; url='>	links=['0; url='] tags=<meta content="bax0;url=url='" href=''0; url='>
+<base href=' href=' alt='href=yey.html src=''>	links=[] tags=<base href='' href=' alt=''href=yey.html src=' '>
+<base content="yaya.html=" alt=" k=v url="">	links=[] tags=<base content="'yaya.html=' alt="' k=v url=' ">
+<base http-equiv=" url=""src=''>	links=[] tags=<base http-equiv="' url=' "src='''>
+<base alt="bby.html  href=">	links=[] tags=<base alt="'bby.html  href='>
+<meta data-x='" aeb.png href=''>	links=[] tags=<meta data-x=''" aeb.png href=' '>
+<img data-x=0;url=href="url=href= src="0; url= href=">	links=['0; url= href='] tags=<img data-x='0;url=href="url=href=' src="'0; url= href='>
+<meta title='xe.htmlb0; url='src=" url=>" http-equiv=' 0; url=='>	links=['url=>'] tags=<meta title=''xe.htmlb0; url=' src="' url=>' http-equiv='' 0; url=='>
+<base alt="b" http-equiv=" href=" k=v">	links=[] tags=<base alt="'b' http-equiv="' href=' k='v"'>
+<a title='0; url='' http-equiv=bx data-x=' k=v'>	links=[] tags=<a title=''0; url=' ' http-equiv='bx' data-x='' k=v'>
+<a content=' url= ''>	links=[] tags=<a content='' url= ' '>
+<base data-x=' url=''src=ax>	links=[] tags=<base data-x='' url=' 'src='ax'>
+<base alt=" href=">	links=[] tags=<base alt="' href='>
+<meta src="" http-equiv=''data-x=0;url='href='>	links=[] tags=<meta src="'' http-equiv=''' data-x="0;url='href='">
+<meta http-equiv=" url=""&quot;ya.png">	links=[] tags=<meta http-equiv="' url=' "&quot;ya.png">
+<base content=" url="" href=0;url==url= href=eb>	links=[] tags=<base content="' url=' " href='0;url==url='>
+<base content="a.htmly href=">	links=[] tags=<base content="'a.htmly href='>
+<base data-x==" src==">	links=['="'] tags=<base data-x='="' src='="'>
+<base alt="  k=v  href=">	links=[] tags=<base alt="'  k=v  href='>
+<base title=" href=" alt='' data-x=ye.png>	links=[] tags=<base title="' href=' alt=''' data-x='ye.png'>
+<a title=k=v0;url=="= href=" href= k=v=&quot;""src=x>	links=['href= k=v="'] tags=<a title='k=v0;url=="=' href="' href= k=v="' "src='x'>
+<base http-equiv=' href=b.html= url=' content=&quot;>	links=[] tags=<base http-equiv='' href=b.html= url=' content='"'>
+<meta src=""aa.png " content=" url="alt='refreshxbb.html url="''>	links=[] tags=<meta src="'' aa.png " content="' url=' alt=''refreshxbb.html url="' '>
+<base href=e.png data-x='0; url='='>	links=[] tags=<base href='e.png' data-x=''0; url=' ='>
+<img src='a' data-x="  url= "">	links=['a'] tags=<img src=''a' data-x="'  url= ' ">
+<base href=href=0;url=" alt=url= http-equiv="&quot;0; url="">	links=[] tags=<base href='href=0;url="' alt='url=' http-equiv="'"0; url=' ">
+<a data-x="&quot;0; url=" alt='> url=' data-x=" href=='">	links=[] tags=<a data-x="'"0; url=' alt=''> url='>
+<img alt=k=vrefreshy alt="=refresh src="">	links=[] tags=<img alt='k=vrefreshy' ">
+<base title=" href=" data-x=" k=v&quot;" src="">	links=[] tags=<base title="' href=' data-x="' k=v"' src="''>
+<base http-equiv='&quot;' data-x="e.html" alt=" href=eby.html0; url=">	links=[] tags=<base http-equiv=''"' data-x="'e.html' alt="' href=eby.html0; url='>
+<base content=" href="k=vx.htmlx.pnghref=>	links=[] tags=<base content="' href=' k='vx.htmlx.pnghref='>
+<base http-equiv='"0; url= href= k=v"' title=" href="href='a.html'refresh'>	links=[] tags=<base http-equiv=''"0; url= href= k=v"' title="' href=' href=''a.html' refresh'>
+<meta content=' href='' 0; url='alt=" url=a href=>'">	links=['alt=" url=a href=>'] tags=<meta content='' href=' ' 0; url=''alt=" url=a href=>' ">
+<img http-equiv=axy content=" href=  k=v url="">	links=[] tags=<img http-equiv='axy' content="' href=  k=v url=' ">
+<base http-equiv="baya= url="" alt=url= href="0; url=>">	links=[] tags=<base http-equiv="'baya= url=' " alt='url=' href="'0; url=>'>
+<img data-x=refresh data-x='xyb href=''"' title=k=vurl=>	links=[] tags=<img data-x='refresh' '"' title='k=vurl='>
+<img title=href='xy href=' k=v='>	links=['k=v='] tags=<img title="href='xy" href='' k=v='>
+<base http-equiv="'byx href= "data-x=x.pnghref=>	links=[] tags=<base http-equiv=""'byx href= " data-x='x.pnghref='>
+<img alt=href="url= alt=''http-equiv='ybe">0; url='>	links=[] tags=<img alt='href="url=' http-equiv=''ybe">0; url='>
+<img title=" href= url="alt=y.png0;url=0;url='href= http-equiv="ee.htmly.html">	links=[] tags=<img title="' href= url=' alt="y.png0;url=0;url='href=" http-equiv="'ee.htmly.html'>
+<meta title=" url="">	links=[] tags=<meta title="' url=' ">
+<a alt=refresh=0;url=k=v http-equiv=refresh"url=0;url=e title="ax url="">	links=[] tags=<a alt='refresh=0;url=k=v' http-equiv='refresh"url=0;url=e' title="'ax url=' ">
+<meta content='href=eeerefresh src="=" src=''>	links=[] tags=<meta content=''href=eeerefresh src="=" src=' '>
+<base title===0;url= title=" href=">	links=[] tags=<base title='==0;url='>
+<base alt='&quot; href=' href="refresh'">	links=[] tags=<base alt=''" href=' href=""refresh'">
+<base src=x.html http-equiv="bey.htmlyb href='" title="=0; url==refresh">	links=['x.html'] tags=<base src='x.html' http-equiv=""bey.htmlyb href='" title="'=0; url==refresh'>
+<meta alt="&quot;0; url=' href= "content=''>	links=[] tags=<meta alt="'"0; url=\' href= ' content='''>
+<base content=' href=bba.htmlaab'0; url=' data-x='xa.html' src="  url=">	links=['data-x=', 'url='] tags=<base content='' href=bba.htmlaab' 0; url='' data-x=' xa.html' src="'  url='>
+<base content="ayb.pngb   href="href='xy.html0; url=ye.htmlex.html' alt=" href=">	links=[] tags=<base content="'ayb.pngb   href=' href=''xy.html0; url=ye.htmlex.html' alt="' href='>
+<img src=' href=' data-x="' url="href="xy">	links=['href=', 'xy'] tags=<img src='' href=' data-x=""' url=" href="'xy'>
+<base title=k=vhref=href= title=" href=x.html&quot;='" src=" k=v href= url=>0; url=">	links=['k=v href= url=>0; url='] tags=<base title='k=vhref=href=' src="' k=v href= url=>0; url='>
+<img content=" url='&quot; ">	links=[] tags=<img content="' url=\'" '>
+<base http-equiv="refresh href=refresheb.html" data-x=">'e" src=url=>	links=['url='] tags=<base http-equiv="'refresh href=refresheb.html' data-x="">'e" src='url='>
+<base title=' href=aaa.png' src='>&quot;'>	links=['>"'] tags=<base title='' href=aaa.png' src=''>"'>
+<base http-equiv=' href=xb'' content==ay0;url= content='byrefresh k=v'>	links=[] tags=<base http-equiv='' href=xb' ' content='=ay0;url='>
+<base http-equiv=' href=yye href= k=v' href="'0; url=xbb k=vybb.png" alt="xby.png " k=v">	links=[] tags=<base http-equiv='' href=yye href= k=v' href=""'0; url=xbb k=vybb.png" alt="'xby.png ' k='v"'>
+<meta content='= url=a.htmlx.png'href=''href=x.htmlk=v0;url=href=>	links=[] tags=<meta content=''= url=a.htmlx.png' href='''>
+<a title=" url=&quot;yba alt=" url=yay">	links=['yay"'] tags=<a title="' url="yba alt=' url='yay"'>
+<base content="yb&quot; content="refresh0; url=0; url= k=v'"data-x='>	links=['0'] tags=<base content="'yb" content=' refresh0; url='0;'>
+<meta title="  url=="href=xy>	links=['xy'] tags=<meta title="'  url==' href='xy'>
+<img content='refresh url=='src="=ab>''" data-x='e0; url=refresh k=v'>	links=["=ab>''"] tags=<img content=''refresh url==' src=""=ab>''" data-x=''e0; url=refresh k=v'>
+<base alt="0; url= url=" src="" title=" url= url="xeaey">	links=[] tags=<base alt="'0; url= url=' src="'' title="' url= url=' xeaey">
+<meta alt=" url=&quot;"src=aa title="&quot;>bxe.png"">	links=['aa'] tags=<meta alt="' url="' src='aa' title="'">bxe.png' ">
+<base http-equiv=" href=refresh url=xee.png"src='> '>	links=['>'] tags=<base http-equiv="' href=refresh url=xee.png' src=''> '>
+<meta data-x="'0; url= href="href='0; url=0; url= url='' alt="xb.pngae.png'bey">	links=['0; url=0; url= url='] tags=<meta data-x=""'0; url= href=" href=''0; url=0; url= url=' ' alt=""xb.pngae.png'bey">
+<a alt=' href=refreshrefresh=yb.html'src=0;url=k=v=" content=xbx.png>	links=['0;url=k=v="'] tags=<a alt='' href=refreshrefresh=yb.html' src='0;url=k=v="' content='xbx.png'>
+<a src='"'title='refresh= title='&quot; href=y.png"='>	links=['"', 'y.png"=\''] tags=<a src=''"' title=''refresh= title=' &quot; href='y.png"=\''>
+<a title="y k=v url= src=href=0;url=="src=">eyx">	links=['>eyx'] tags=<a title="'y k=v url= src=href=0;url==' src="'>eyx'>
+<a http-equiv="=x.html href=eyx.html"src=y>	links=['y'] tags=<a http-equiv="'=x.html href=eyx.html' src='y'>
+<img title=" url=yxa="href=" =axx">	links=['=axx'] tags=<img title="' url=yxa=' href="' =axx'>
+<a data-x=''alt=k=v'content=" href=&quot;y"refresh">	links=['"y"refresh"'] tags=<a data-x=''' alt='k=v\'content="' href='"y"refresh"'>
+<a content='&quot; alt="" alt=' href= refresh'>	links=["refresh'"] tags=<a content=''" alt="" alt=' href="refresh'">
+<a data-x="= url= href=ya"href=eax>	links=['eax'] tags=<a data-x="'= url= href=ya' href='eax'>
+<img content='href=url= title='=bybey.html url=&quot;'>	links=['"\''] tags=<img content=''href=url= title=' =bybey.html url='"\''>
+<meta content="=" url=refresh" content=' k=vx'' data-x=y.html>	links=['refresh"'] tags=<meta content="'=' url='refresh"' ' data-x='y.html'>
+<base title='yy.png'refresh ' content=" url= src=axa.png"url=&quot;0;url=>	links=['"0;url='] tags=<base title=''yy.png' refresh ' content="' url= src=axa.png' url='"0;url='>
+<meta data-x=url=xey.htmlhref='title='=0; url=refresh'>	links=["refresh'"] tags=<meta data-x="url=xey.htmlhref='title='=0;" url="refresh'">
+<a data-x=" href= k=v"alt='refresh'href=b0;url=>	links=['b0;url='] tags=<a data-x="' href= k=v' alt=''refresh' href='b0;url='>
+# --- meta cap variants and padded name and rel
+py:'<meta http-equiv="' + ' '*4100 + 'refresh" content="0; url=r2.html">'	links=['r2.html']
+<meta http-equiv="x" content="0; url=r2.html">	links=[] tags=<meta http-equiv="'x' content="'0; url=r2.html'>
+<img alt='a src=r2.html' src=r2.html>	links=['r2.html'] tags=<img alt=''a src=r2.html' src='r2.html'>
+<a title="see href=r2.html>x" href="r2.html">t</a>	links=['r2.html'] tags=<a title="'see href=r2.html>x' href="'r2.html'>
+<a href=r2.html>t</a>	links=['r2.html'] tags=<a href='r2.html'>
+<img alt="a src=r2.html"src=r2.html>	links=['r2.html'] tags=<img alt="'a src=r2.html' src='r2.html'>
+<a href="r2.html title=x>t</a>	links=[] tags=
+py:'<meta name="' + ' '*4100 + 'robots" content="nofollow"><a href="r2.html">l</a>'	links=['r2.html']
+py:'<link rel="' + ' '*4100 + 'stylesheet" href="s.css"><a href="r2.html">l</a>'	links=['r2.html', 's.css']
+# --- raw text residue
+# --- a crash found in review
+# --- test 3022 on the meta cap
+py:'<meta http-equiv="' + ' '*4100 + 'refresh" content="0; url=a.html">'	links=['a.html']
+<meta name="x" content="0; url=b.html">	links=[] tags=<meta name="'x' content="'0; url=b.html'>
+py:'<meta http-equiv="refresh" content="0;' + ' '*4101 + 'url=d.html">'	links=['d.html']
+<meta name="y" content="0; url=it's.html">	links=[] tags=<meta name="'y' content=""0; url=it's.html">
+<meta http-equiv=refresh title=" k=v content='5' src=t'u.png">	links=[] tags=<meta http-equiv='refresh' title="" k=v content='5' src=t'u.png">
+<meta http-equiv=refresh title=a"content='5 src=g'h2.png>	links=["g'h2.png"] tags=<meta http-equiv='refresh' title='a"content=\'5' src="g'h2.png">
+<img alt='x src=c.png' src="c.png">	links=['c.png'] tags=<img alt=''x src=c.png' src="'c.png'>
+<a title='x href=c.html' href=g'h.html>t</a>	links=["g'h.html"] tags=<a title=''x href=c.html' href="g'h.html">
+<img alt='a b=c' src=o/o'brien.png>	links=["o/o'brien.png"] tags=<img alt=''a b=c' src="o/o'brien.png">
+<img alt='x src=i.png' src=j'k.png>	links=["j'k.png"] tags=<img alt=''x src=i.png' src="j'k.png">
+<img alt='a > <img src=e'f.png>	links=[] tags=<img alt=''a > <img src=e' f.png>
+<img alt='Formula E=mc2' src=l'ete.png>	links=["l'ete.png"] tags=<img alt=''Formula E=mc2' src="l'ete.png">
+<a title='see a=b' href=don't.html>t</a>	links=["don't.html"] tags=<a title=''see a=b' href="don't.html">
+<a title="a b=c" href=it"s.html>t</a>	links=['it"s.html'] tags=<a title="'a b=c' href='it"s.html'>
+<a title="&quot;q&quot; k=v" href=e"q.html>t</a>	links=['e"q.html'] tags=<a title="'"q" k=v' href='e"q.html'>
+<img alt="note k=v and it='s" src=l'ete2.png>	links=["l'ete2.png"] tags=<img alt=""note k=v and it='s" src="l'ete2.png">
+<img alt='k=v x=' src=q'r.png>	links=["q'r.png"] tags=<img alt=''k=v x=' src="q'r.png">
+<img alt='k=v src=' src=v'w.png>	links=["v'w.png"] tags=<img alt=''k=v src=' src="v'w.png">
+<a alt=" src=">t url="nq.png" <b>t</b></a>	links=[] tags=<a alt="' src='>
+<img alt=x=' src='s1.png'>	links=['s1.png'] tags=<img alt="x='" src=''s1.png'>
+<img title="x"alt=' src=w1.png'>	links=[] tags=<img title="'x' alt='' src=w1.png'>
+<img alt=k=v"src=" x url=" t=" src=" h3.png">	links=['h3.png', 't='] tags=<img alt='k=v"src="' x url="' t=' src="' h3.png'>
+<img alt=' k=v "url="u4.png' title=' k=v src=z4.png'>	links=[] tags=<img alt='' k=v "url="u4.png' title='' k=v src=z4.png'>
+<a title="x" href=m'n.html>t</a>	links=["m'n.html"] tags=<a title="'x' href="m'n.html">
+<a href=p'q.html>t</a>	links=["p'q.html"] tags=<a href="p'q.html">
+<a href=base.html>t</a>	links=['base.html'] tags=<a href='base.html'>
+<a href=base2.html>t</a>	links=['base2.html'] tags=<a href='base2.html'>
+<html><head><base title="x  href=bh/"data-x="k url=bq.png"></head></html>	links=[] tags=<base title="'x  href=bh/' data-x="'k url=bq.png'>
+<html><head><base title='k=v href="bh2/' data-x="k url=bq2.png"></head></html>	links=[] tags=<base title=''k=v href="bh2/' data-x="'k url=bq2.png'>
+# --- tools/parser-corpus on master
+py:'<!DOCTYPE html>\n<html><head><title>a-abs</title></head>\n<body>target a-abs</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>a-protorel</title></head>\n<body>target a-protorel</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>absolute and non-http schemes</title></head>\n<body>\n<a href="SITEBASE/a-abs.html">absolute, same host</a>\n<a href="SITEHOSTREL/a-protorel.html">protocol relative, same host</a>\n<a href="http://parser-offhost.invalid/a-offhost.html">absolute, off host</a>\n<a href="http://parser-offhost.invalid/a&quot;quote&#39;d.html">absolute, off host, quotes in the path</a>\n<a href="mailto:nobody@example.invalid">mailto</a>\n<a href="tel:+15550100">tel</a>\n<a href="javascript:void(0)">javascript</a>\n<a href="#top">fragment only</a>\n<a href="//parser-offhost.invalid/a-protorel-off.html">protocol relative, off host</a>\n<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="data uri">\n<a href="ftp://parser-offhost.invalid/pub/">ftp</a>\n<a href="http://parser-offhost.invalid/p:80.html">colon in the path</a>\n<a href="http://parser-offhost.invalid/q.html?u=1:80">colon in the query</a>\n<a href="http://parser-offhost.invalid:80/d.html">default port, stripped</a>\n<a href="http://parser-offhost.invalid:8080/k.html">real port, kept</a>\n</body></html>\n'	links=['SITEBASE/a-abs.html', 'SITEHOSTREL/a-protorel.html']
+py:'<!DOCTYPE html>\n<html><head><title>attribute names inside quoted values</title></head>\n<body>\n<applet code="v-applet.class" alt="a > b" codebase="applets/" title="c > d"></applet>\n<applet code="applets/v-applet.class" alt="my codebase=x onfocus=f() y"></applet>\n<applet alt="my code=applets/v-applet.class onfocus=f() y"></applet>\n<img src="cbdir/index.html" alt="see xml:base=u onload=f() x">\n<p xml:base="cbdir/">e</p>\n<base title="see href=cbdir/ onload=f() x">\n<script>document.write(\'<li>see xml:base=u\\\');f()//</li>\');</script>\n</body></html>\n'	links=['applets/', 'cbdir/index.html'] tags=<applet code="'v-applet.class' alt="'a > b' codebase="'applets/' title="'c > d'> <applet code="'applets/v-applet.class' alt="'my codebase=x onfocus=f() y'> <applet alt="'my code=applets/v-applet.class onfocus=f() y'> <img src="'cbdir/index.html' alt="'see xml:base=u onload=f() x'> <p xml:base="'cbdir/'> <base title="'see href=cbdir/ onload=f() x'>
+py:'<!DOCTYPE html>\n<html><head><title>b-root</title></head>\n<body>target b-root</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>base scheme for // links</title>\n<base href="https://example.invalid/dir/">\n</head>\n<body>\n<a href="//example.invalid:443/https-default-port.html">takes https from the base, so :443 goes</a>\n<a href="//example.invalid:80/http-port.html">takes https from the base, so :80 stays</a>\n<a href="//example.invalid/plain.html">no port</a>\n</body></html>\n'	links=[] tags=<base href="'https://example.invalid/dir/'> <a href="'//example.invalid:443/https-default-port.html'> <a href="'//example.invalid:80/http-port.html'> <a href="'//example.invalid/plain.html'>
+py:'<!DOCTYPE html>\n<html><head><title>base href</title>\n<base href="sub/">\n</head>\n<body>\n<a href="b-rel.html">relative, resolved against the base</a>\n<a href="/b-root.html">root relative, the base does not apply</a>\n<img src="../b-dotdot.gif" alt="dot dot">\n</body></html>\n'	links=['-root.html', 'b-dotdot.gif', 'sub/b-rel.html'] tags=<base href="'sub/'> <a href="'b-rel.html'> <a href="'/b-root.html'> <img src="'../b-dotdot.gif' alt="'dot dot'>
+py:'<html><body>cm-after</body></html>\n'	links=[] tags=
+py:'<html><body>cm-after2</body></html>\n'	links=[] tags=
+py:'<html><body>cm-after3</body></html>\n'	links=[] tags=
+py:'<html><body>cm-bang</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>codebase</title></head>\n<body>\n<applet codebase="cbdir" code="cb-applet.class"></applet>\n</body></html>\n'	links=['cbdir'] tags=<applet codebase="'cbdir' code="'cb-applet.class'>
+py:'<!DOCTYPE html>\n<html><head><title>comment link</title></head>\n<body>\n<!-- <a href="cm-incomment.html">link inside a comment</a> <img src="cm-incomment.gif"> -->\n<a href="cm-after.html">link after the comment</a>\n<!-- a > b <a href="cm-gt.html">comment holding a greater-than</a> -->\n<a href="cm-after2.html">link after the second comment</a>\n<!-- a > b --!><a href="cm-bang.html">link after a comment ending in --!&gt;</a>\n<!--!> <a href="cm-open-bang.html">link inside a comment</a> -->\n<a href="cm-after3.html">link after the last comment</a>\n</body></html>\n'	links=['cm-after.html', 'cm-after2.html', 'cm-after3.html', 'cm-bang.html'] tags=<a href="'cm-after.html'> <a href="'cm-after2.html'> <a href="'cm-bang.html'> <a href="'cm-after3.html'>
+py:'<!DOCTYPE html>\n<html><head><title>css typo</title>\n<style>\n.a{background:url(typo.gif}\n</style>\n<style>.b{x:' + 'y'*3000 + '}</style></head><body></body></html>\n'	links=[]
+py:'<!DOCTYPE html>\n<html><head><title>css</title>\n<style type="text/css">\n@import url("c-import.css");\n@import \'c-import2.css\';\nbody { background: url(c-bare.gif) no-repeat; }\ndiv.a { background-image: url(\'c-squote.gif\'); }\ndiv.b { background-image: url( "c-dquote.gif" ); }\ndiv.d { background-image: url(\'c-paren(2).gif\'); }\ndiv.c { background: url(data:image/gif;base64,R0lGODlhAQABAAAAACw=); }\n</style>\n</head>\n<body>\n<div style="background: url(c-inline.gif)">inline style</div>\n<div style="background: url(&quot;c-entity.gif?a=1&amp;b=2&quot;)">entity-quoted style</div>\n<link rel="stylesheet" type="text/css" href="c-link.css">\n<link rel="stylesheet" type="text/css" href="c-strings.css">\n</body></html>\n'	links=['c-bare.gif', 'c-dquote.gif', 'c-entity.gif?a=1&b=2', 'c-import.css', 'c-inline.gif', 'c-link.css', 'c-squote.gif', 'c-strings.css']
+py:'<!DOCTYPE html>\n<html><head><title>d-beside</title></head>\n<body>target d-beside</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>d-href</title></head>\n<body>target d-href</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>d-json</title></head>\n<body>target d-json</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>d-real</title></head>\n<body>target d-real</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>d-template</title></head>\n<body>target d-template</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>d-url</title></head>\n<body>target d-url</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>data attributes</title></head>\n<body>\n<!-- Any attribute whose value looks like a path is followed, so a mirror of a\n     framework-driven page keeps working. The JSON blob is no path, so it is\n     the one case here that stays unfetched. -->\n<div data-url="d-url.html">data-url</div>\n<div data-src="d-src.gif">data-src</div>\n<div data-href="d-href.html">data-href</div>\n<div data-srcset="d-srcset.gif 1x">data-srcset</div>\n<div ng-src="d-ngsrc.gif" v-bind:src="d-vbind.gif">framework attributes</div>\n<div data-template="<a href=\'d-template.html\'>markup in a data attribute</a>"></div>\n<input type="hidden" name="src" value="d-hidden.gif">\n<div data-config=\'{"src":"d-json.gif","href":"d-json.html"}\'>JSON in a data attribute</div>\n<a href="d-real.html" data-href="d-beside.html">a real link beside a data one</a>\n<!-- A lazy-load placeholder is no URL; blanks around a value and braces in its\n     query are not placeholders. -->\n<img data-src="lazy" alt="placeholder word">\n<img data-src="{{d-template.gif}}" alt="template">\n<img data-src=" d-pad.gif " alt="padded">\n<img data-src="d-query.gif?v={a}" alt="braces in the query">\n</body></html>\n'	links=['d-pad.gif', 'd-query.gif?v={a}', 'd-real.html', 'd-src.gif', 'd-srcset.gif', 'lazy', '{{d-template.gif}}']
+py:'<!DOCTYPE html>\n<html><head><title>e-accent</title></head>\n<body>target e-accent</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>e-angle</title></head>\n<body>target e-angle</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>e-decimal</title></head>\n<body>target e-decimal</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>e-hex</title></head>\n<body>target e-hex</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>e-inpath</title></head>\n<body>target e-inpath</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>e-named</title></head>\n<body>target e-named</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>e-nbsp</title></head>\n<body>target e-nbsp</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>e-notentity</title></head>\n<body>target e-notentity</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>entities</title></head>\n<body>\n<a href="e-named.html?a=1&amp;b=2">named entity</a>\n<a href="e-decimal.html?a=1&#38;b=2">decimal entity</a>\n<a href="e-hex.html?a=1&#x26;b=2">hex entity</a>\n<a href="e-i&#110;path.html">entity inside the path</a>\n<a href="e-accent.html?q=caf&eacute;">accented entity</a>\n<a href="e-nbsp.html?q=a&nbsp;b">nbsp entity</a>\n<a href="e-angle.html?q=&lt;tag&gt;">angle brackets</a>\n<a href="e-notentity.html?a=1&notanentity;b=2">text that looks like an entity</a>\n<a href="e-lf&#10;x.html">line feed entity in the path</a>\n<a href="e-cr&#13;x.html">carriage return entity in the path</a>\n<a href="e-tab&#9;x.html">tab entity in the path</a>\n<a href="e-soh&#x01;x.html">control entity in the path</a>\n<a href="e-newline&NewLine;x.html">named line feed in the path</a>\n<a href="e-qlf.html?q=a&#10;b">line feed entity in the query</a>\n<p>Bare text entities: &amp; &lt; &gt; &quot; &#169;</p>\n</body></html>\n'	links=['e-accent.html?q=café', 'e-angle.html?q=<tag>', 'e-crx.html', 'e-decimal.html?a=1&b=2', 'e-hex.html?a=1&b=2', 'e-inpath.html', 'e-lfx.html', 'e-named.html?a=1&b=2', 'e-nbsp.html?q=a\xa0b', 'e-newlinex.html', 'e-notentity.html?a=1&notanentity;b=2', 'e-qlf.html?q=ab', 'e-soh\x01x.html', 'e-tabx.html']
+py:'<!DOCTYPE html>\n<html><head><title>f-left</title></head>\n<body>target f-left</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>f-noframes</title></head>\n<body>target f-noframes</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>f-right</title></head>\n<body>target f-right</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><title>About <meta> and <head> tags</title>\n<head></head>\n<body>\n<p>A code sample the footer must not land in:</p>\n<textarea rows="4"><html><head><title>t</title></head><body></body></html></textarea>\n<a href="j-gt-title.html">after the textarea</a>\n</body></html>\n'	links=['j-gt-title.html'] tags=<textarea rows="'4'> <a href="'j-gt-title.html'>
+py:'<!DOCTYPE html>\n<html><head><title>forms</title></head>\n<body>\n<form action="o-action.html" method="get">\n<input type="image" src="o-image.gif" alt="submit">\n<input type="submit" formaction="o-formaction.html" value="formaction">\n<button type="submit" formaction="o-button.html">button formaction</button>\n</form>\n<form action="" method="post"><input name="q"></form>\n<a href="o-anchor.html" ping="o-ping.html">ping</a>\n<blockquote cite="o-cite.html">cite</blockquote>\n<q cite="o-qcite.html">inline cite</q>\n</body></html>\n'	links=['o-anchor.html', 'o-image.gif'] tags=<form action="'o-action.html' method="'get'> <input type="'image' src="'o-image.gif' alt="'submit'> <input type="'submit' formaction="'o-formaction.html' value="'formaction'> <button type="'submit' formaction="'o-button.html'> <form action="'' method="'post'> <input name="'q'> <a href="'o-anchor.html' ping="'o-ping.html'> <blockquote cite="'o-cite.html'> <q cite="'o-qcite.html'>
+py:'<!DOCTYPE html>\n<html><head><title>frames</title></head>\n<frameset cols="50%,50%">\n<frame src="f-left.html" name="left">\n<frame src=\'f-right.html\' name="right">\n<noframes><a href="f-noframes.html">no frames</a></noframes>\n</frameset>\n</html>\n'	links=['f-left.html', 'f-right.html'] tags=<frameset cols="'50%,50%'> <frame src="'f-left.html' name="'left'> <frame src=''f-right.html' name="'right'>
+py:'<!DOCTYPE html>\n<html><head><title>g-anchor</title></head>\n<body>target g-anchor</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>parser corpus</title></head>\n<body>\n<h1>parser corpus</h1>\n<ul>\n<li><a href="quoting.html">quoting</a></li>\n<li><a href="redirects.html">redirects</a></li>\n<li><a href="comment-link.html">links beside comments</a></li>\n<li><a href="j-write.html">HTML written by a script</a></li>\n<li><a href="j-backslash.html">backslash in a script string</a></li>\n<li><a href="j-escaped-slash.html">escaped slashes in a script string</a></li>\n<li><a href="j-regex-template.html">regex and template literal in a script</a></li>\n<li><a href="j-blank-string.html">blank script strings</a></li>\n<li><a href="j-script-end.html">end tags in script and style text</a></li>\n<li><a href=\'entities.html\'>entities</a></li>\n<li><a href=basehref.html>base href</a></li>\n<li><a href="base-protorel.html">base scheme for // links</a></li>\n<li><a href="iso2022jp.html">ISO-2022-JP text</a></li>\n<li><a href="iso2022jp-stray.html">stray ISO-2022-JP escape, no charset</a></li>\n<li><a href="codebase.html">codebase without a slash</a></li>\n<li><a href="attr-quoted.html">attribute names inside quoted values</a></li>\n<li><a href="robots-nofollow.html">robots nofollow</a></li>\n<li><a href="robots-follow.html">robots follow</a></li>\n<li><a href="robots-description.html">robots in a description</a></li>\n<li><a href="frames.html">frames</a></li>\n<li><a href="css.html">css</a></li>\n<li><a href="js.html">js</a></li>\n<li><a href="j-dirty-strings.html">strings that only look like links</a></li>\n<li><a href="j-handler-gt.html">j-handler-gt</a></li>\n<li><a href="j-sloppy-quote.html">j-sloppy-quote</a></li>\n<li><a href="jsmime.html">js mime types</a></li>\n<li><a href="playlistmime.html">playlist mime types</a></li>\n<li><a href="meta.html">meta refresh</a></li>\n<li><a href="meta-split.html">meta split</a></li>\n<li><a href="css-typo.html">css typo</a></li>\n<li><a href="footer-rcdata.html">footer beside title and textarea</a></li>\n<li><a href="srcset.html">srcset</a></li>\n<li><a href="srcset-unquoted.html">unquoted srcset</a></li>\n<li><a href="dataattr.html">data attributes</a></li>\n<li><a href="media.html">media</a></li>\n<li><a href="longlink.html">links over 1024 bytes</a></li>\n<li><a href="forms.html">forms</a></li>\n<li><a href="svg.html">svg</a></li>\n<li><a href="absolute.html">absolute urls</a></li>\n<li><a href="/feedmime/index.html">feeds</a></li>\n<li><a href="/xmlbase/index.html">xml:base</a></li>\n<li><a href="p-list.ram">playlist</a></li>\n<li><a href="p-list.m3u">m3u playlist</a></li>\n<li><a href="tag-name-blanks.html">blanks before a tag name</a></li>\n<li><a href="tag-name-robots.html">robots past blanks before meta</a></li>\n</ul>\n</body></html>\n'	links=['absolute.html', 'attr-quoted.html', 'base-protorel.html', 'basehref.html', 'codebase.html', 'comment-link.html', 'css-typo.html', 'css.html', 'dataattr.html', 'eedmime/index.html', 'entities.html', 'footer-rcdata.html', 'forms.html', 'frames.html', 'iso2022jp-stray.html', 'iso2022jp.html', 'j-backslash.html', 'j-blank-string.html', 'j-dirty-strings.html', 'j-escaped-slash.html', 'j-handler-gt.html', 'j-regex-template.html', 'j-script-end.html', 'j-sloppy-quote.html', 'j-write.html', 'js.html', 'jsmime.html', 'longlink.html', 'media.html', 'meta-split.html', 'meta.html', 'mlbase/index.html', 'p-list.m3u', 'p-list.ram', 'playlistmime.html', 'quoting.html', 'redirects.html', 'robots-description.html', 'robots-follow.html', 'robots-nofollow.html', 'srcset-unquoted.html', 'srcset.html', 'svg.html', 'tag-name-blanks.html', 'tag-name-robots.html']
+py:'<!DOCTYPE html>\n<html><head><title>stray escape</title></head>\n<body>\n<p>no charset, stray \x1b$B escape</p>\n<a href="absolute.html">after the escape</a>\n</body></html>\n'	links=['absolute.html'] tags=<a href="'absolute.html'>
+py:'<!DOCTYPE html>\n<html><head><meta charset="iso-2022-jp"><title>iso-2022-jp</title></head>\n<body>\n<p>\x1b$B<BASE"HREF="HTTP://EVIL.EXAMPLE/">\x1b(B <a href="b-root.html">after the text</a></p>\n<p title="\x1b$B"\x1b(B">quote inside the text</p><a href="a-abs.html">after the title</a>\n</body></html>\n'	links=['a-abs.html', 'b-root.html'] tags=<meta charset="'iso-2022-jp'> <base"href="http: evil.example "> <a href="'b-root.html'> <p title="'\x1b$B' (b"> <a href="'a-abs.html'>
+py:'<!DOCTYPE html>\n<html><head><title>j-anchor</title></head>\n<body>target j-anchor</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-backslash</title></head>\n<body>\n<script>var s = "//ext.invalid/j-bs1.php?x=&#92;";</script>\n<script>document.write("<img src=//ext.invalid/j-bs2.php?x=&#92;"); var ok = 1;</script>\n<a onclick="document.write(\'<img src=//ext.invalid/j-bs3.php?x=&#92; alt=a\')">handler</a>\n<a href="//ext.invalid/j-bs4.php?x=&#92;">attribute</a>\n<script>var t = "j-bs-plain.html";</script>\n<script>var q = \'j-bs-plain.html?m=&#39;;x=1//\';</script>\n</body></html>\n'	links=[] tags=<a onclick=""document.write('<img src=//ext.invalid/j-bs3.php?x=\\ alt=a')"> <a href="'//ext.invalid/j-bs4.php?x=\\'>
+py:'<html><body>plain</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-blank-string</title>\n<style>.a { background: url(" ") } .b { content: "/../j-bl1" }</style>\n</head><body>\n<script>p.src=" ";c.textContent=`/../j-bl2"`;</script>\n<script>w.open(\' \');c.textContent=`/../j-bl3\'`;</script>\n<a href="#" onclick="p.src=\' \';t=`/../j-bl4\'`">handler</a>\n<script>p.src=" j-bl-plain.html";</script>\n<script>p.src=" ";</script><p>j-bl5</p><p class="c">t</p>\n<script>document.write("<img src=\\"\\" alt=\\"j-bl6 x\\">");</script>\n<script>x.src = "\\"; y.z = "q/../j-bl7";</script>\n</body></html>\n'	links=[] tags=<a href="'#' onclick=""p.src=' ';t=`/../j-bl4'`"> <p class="'c'>
+py:'<!DOCTYPE html>\n<html><head><title>j-bs-plain</title></head>\n<body>target j-bs-plain</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-dirty-strings</title></head>\n<body>\n<script>\n// protocol names, not links\nvar u = url.replace(/^http:/, "https:");\nvar port = (proto == "http:") ? 80 : 443;\nvar prefix = "http://";\n// regexes held in strings\nvar re1 = new RegExp("/[0-9]+/", "g");\nvar re2 = check("/[\\\\t \\\\r\\\\n]+/");\nvar re3 = check("/^jdirty|sub/");\n// prose quoting an address\nwarn("isDSTShifted is deprecated. See http://example.com/guides/#/warnings/ for more");\n// control: a directory path is still a link\nvar dir = "jdirty/sub/";\n</script>\n</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-dquote</title></head>\n<body>target j-dquote</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-escaped-slash</title></head>\n<body>\n<script>\nvar a = "\\/img\\/j-es1.png";\nvar b = "https:\\/\\/ext.invalid\\/j-es2.png";\nvar c = "img\\/j-es3.png";\nvar d = "j-es-plain.html";\ndocument.write("<img src=\\"j-es-gen.gif\\">");\ndocument.write("<img src=j-es-self.gif\\/>");\n</script>\n<a href="" onclick="go(\'\\/img\\/j-es4.png\')">handler</a>\n</body></html>\n'	links=[] tags=<a href="'' onclick=""go('\\/img\\/j-es4.png')">
+py:'<!DOCTYPE html>\n<html><head><title>j-escaped</title></head>\n<body>target j-escaped</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-gt-apos</title></head>\n<body>target j-gt-apos</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-gt-compare</title></head>\n<body>target j-gt-compare</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-gt-data</title></head>\n<body>target j-gt-data</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-gt-plain</title></head>\n<body>target j-gt-plain</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-gt-title</title></head>\n<body>target j-gt-title</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-gt-unq</title></head>\n<body>target j-gt-unq</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-gt-unquoted</title></head>\n<body>target j-gt-unquoted</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-gt-write</title></head>\n<body>target j-gt-write</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-handler-gt</title></head>\n<body>\n<a onclick="document.write(\'<b>x</b>\')" href="j-gt-write.html">write</a>\n<a onclick="if (a > b) go()" href="j-gt-compare.html">compare</a>\n<img onmouseover=\'x = ">"\' src="j-gt-squote.gif">\n<a onclick=go() href="j-gt-unquoted.html">unquoted</a>\n<img lowsrc="javascript:if (a > b) go()" src="j-gt-jsurl.gif">\n<a onclick="go()" href="j-gt-plain.html">plain</a>\n<a title="a > b" href="j-gt-title.html">title</a>\n<img alt=\'a > b\' src="j-gt-alt.gif">\n<a data-note="<b>x</b>" href="j-gt-data.html">data</a>\n<a title="it\'s > that" href="j-gt-apos.html">apostrophe</a>\n<a href="j-gt-unq.html" title=it\'s>unquoted apostrophe</a>\n</body></html>\n'	links=['j-gt-alt.gif', 'j-gt-apos.html', 'j-gt-compare.html', 'j-gt-data.html', 'j-gt-jsurl.gif', 'j-gt-plain.html', 'j-gt-squote.gif', 'j-gt-title.html', 'j-gt-unq.html', 'j-gt-unquoted.html', 'j-gt-write.html']
+py:'<!DOCTYPE html>\n<html><head><title>j-injs</title></head>\n<body>target j-injs</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-injs2</title></head>\n<body>target j-injs2</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-inmodule</title></head>\n<body>target j-inmodule</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-location</title></head>\n<body>target j-location</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-onclick</title></head>\n<body>target j-onclick</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-onload</title></head>\n<body>target j-onload</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-regex-template</title></head>\n<body>\n<script>\nfunction esc(s) { return s.replace(/[&<>"]/g, function (c) { return \'&#\' + c.charCodeAt(0) + \';\'; }); }\ncard.innerHTML = \'<img src="j-rt-img.gif" alt="x.src=" title="; y">\';\nvar a = "j-rt-after.html";\n</script>\n<script>var half = w / 2, b = "j-rt-div.html", third = w / 3;</script>\n<script>\nel.innerHTML = `<p>24" wide</p><a href="j-rt-tmpl.html">a</a>`;\nvar c = `${ "}" }"`, d = "j-rt-subst.html";\n</script>\n<script>v = "x" in /a"/; u.src = "j-rt-img.gif";</script>\n<script>/a"/.test(s); var e = "j-rt-subst.html";</script>\n<script>if (a) {} /x`"/.test(s); var f = "j-rt-after.html"; g = {} / 2;</script>\n<script type="text/template"><p>Sign in / <a href="j-rt-tmpl.html">x</a></p></script>\n<a href="j-rt-div.html" onclick="/a\'/.test(this.title) && go(\'j-rt-after.html\')">b</a>\n</body></html>\n'	links=['j-rt-div.html']
+py:'<!DOCTYPE html>\n<html><head><title>j-rt-after</title></head>\n<body>target j-rt-after</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-rt-div</title></head>\n<body>target j-rt-div</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-rt-subst</title></head>\n<body>target j-rt-subst</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-rt-tmpl</title></head>\n<body>target j-rt-tmpl</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-script-end</title></head>\n<body>\n<script><!--\ndocument.write("<script src=\'j-se-counter.js\'></script>");\nvar a = "<base href=sub/>";\n//--></script>\n<script>var b = "</scripted><img src=j-se-lookalike.gif>";</script>\n<style>/* </styled><img src=j-se-style.gif> */</style>\n<a href="j-se-after.html">after the scripts</a>\n</body></html>\n'	links=['j-se-after.html'] tags=<a href="'j-se-after.html'>
+py:'<!DOCTYPE html>\n<html><head><title>j-se-after</title></head>\n<body>target j-se-after</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-sloppy-quote</title></head>\n<body>\n<td style="width:10px><a href="j-sq-1.html">a</a></td><td><a href=j-sq-2.html>b</a></td><img src="j-sq-3.gif">\n<a href="j-sq-4.html" style="color:red>A</a> <img src="j-sq-5.gif">\n<a href="#" onclick="return false;>Menu</a><ul><li><a href=j-sq-6.html>m</a></li></ul>\n<div class="a><style>@import url(j-sq-7.css);</style>\n<title x="1>t</title><meta http-equiv=refresh content="0;url=j-sq-8.html">\n<div class="a>text href=j-sq-9.html more</div>\n<td style="w><a href=j-sq-10.html>a</a> "q </td>\n<td style="width:10px><a href=j-sq-11.html>a</a> 17" monitor\n<td style=\'width:10px><a href=j-sq-12.html>a</a> the students\' books\n<a onclick="x()><img src=j-sq-13.gif></a> 1"\n<div class="a>text href=j-sq-9.html more 5" end\n<a onclick="x> < img  src=j-sq-14.gif> y" href=j-sq-15.html>a</a>\n<a onclick="x> <% src=j-sq-16.gif %> y" href=j-sq-17.html>a</a>\n</body></html>\n'	links=['j-sq-2.html', 'j-sq-3.gif', 'j-sq-4.html', 'j-sq-7.css']
+py:'<html><body>j-sq-1</body></html>\n'	links=[] tags=
+py:'<html><body>j-sq-10</body></html>\n'	links=[] tags=
+py:'<html><body>j-sq-11</body></html>\n'	links=[] tags=
+py:'<html><body>j-sq-12</body></html>\n'	links=[] tags=
+py:'<html><body>j-sq-15</body></html>\n'	links=[] tags=
+py:'<html><body>j-sq-17</body></html>\n'	links=[] tags=
+py:'<html><body>j-sq-2</body></html>\n'	links=[] tags=
+py:'<html><body>j-sq-4</body></html>\n'	links=[] tags=
+py:'<html><body>j-sq-6</body></html>\n'	links=[] tags=
+py:'<html><body>j-sq-8</body></html>\n'	links=[] tags=
+py:'<html><body>j-sq-9</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>j-squote</title></head>\n<body>target j-squote</body></html>\n'	links=[] tags=
+py:'<html>y</html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>js write</title></head>\n<body>\n<!-- links inside document.write(): img src and a href, quoted, escaped and unquoted -->\n<script type="text/javascript">\ndocument.write(\'<img alt="" src=j-wgen.gif>\');\ndocument.write(\'<a href="j-wgen2.gif">x</a>\');\ndocument.write("<img alt=\'a\' src=\\"j-wgen3.gif\\">");\ndocument.writeln(\'<a href=\\\'j-wgen4.html\\\'>y</a>\');\ndocument.write("<b>\\\\"); var after = "j-wafter.gif";\n// document.write("<img src=\'j-wcomment.gif\'>");\n</script>\n</body></html>\n'	links=[] tags=<script type="'text/javascript'>
+py:'<!DOCTYPE html>\n<html><head><title>jdirty</title></head><body>reached from j-dirty-strings.html</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>js</title></head>\n<body>\n<script type="text/javascript">\nvar a = "j-dquote.html";\nvar b = \'j-squote.html\';\ndocument.write("<a href=\\"j-escaped.html\\">escaped quotes</a>");\nvar img = new Image(); img.src = "j-imgsrc.gif";\nvar notalink = "a > b && c < d";\nwindow.location = "j-location.html";\n</script>\n<script src="j-plain.js"></script>\n<script type="module" src="j-module.js"></script>\n<a href="j-anchor.html" onclick="window.open(\'j-onclick.html\'); return false;">inline handler</a>\n<body onload="go(\'j-onload.html\')">\n</body></html>\n'	links=['j-anchor.html', 'j-module.js', 'j-plain.js'] tags=<script type="'text/javascript'> <script src="'j-plain.js'> <script type="'module' src="'j-module.js'> <a href="'j-anchor.html' onclick=""window.open('j-onclick.html'); return false;"> <body onload=""go('j-onload.html')">
+py:'<!DOCTYPE html>\n<html><head><title>js mime types</title></head>\n<body>\n<!-- A static .js here is always text/javascript, so the other spellings in\n     is_javascript_mime_type are reachable only through the server\'s own\n     /jsmime/ routes, which type each script themselves. -->\n<a href="SITEBASE/jsmime/">every JS content type the parser scans</a>\n</body></html>\n'	links=['SITEBASE/jsmime/'] tags=<a href="'SITEBASE/jsmime/'>
+py:'<html><body>query target</body></html>\n'	links=[] tags=
+py:'<html><head><base href="/' + 'b'*700 + '/"><title>base</title></head><body>\n<a href="' + 'r'*400 + '.html">too long with the base</a>\n<a href="/' + 't'*1010 + '.html">absolute path too long with the base</a>\n<a href="l-query.html">fits</a>\n</body></html>\n'	links=['bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/l-query.html', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr.html', 'ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt.html']
+py:'<!DOCTYPE html>\n<html><head><title>links over 1024 bytes</title>\n<style>p{background:url("' + 'c'*99 + '/' + 'c'*99 + '/' + 'c'*99 + '/' + 'c'*99 + '/' + 'c'*99 + '/' + 'c'*99 + '/' + 'c'*99 + '/' + 'c'*99 + '/' + 'c'*99 + '/' + 'c'*99 + '/' + 'c'*94 + '.png")}</style></head>\n<body>\n<a href="' + 'l'*99 + '/' + 'l'*99 + '/' + 'l'*99 + '/' + 'l'*99 + '/' + 'l'*99 + '/' + 'l'*99 + '/' + 'l'*99 + '/' + 'l'*99 + '/' + 'l'*99 + '/' + 'l'*99 + '/' + 'l'*94 + '.html">cut</a>\n<a href="' + 'a'*99 + '/' + 'a'*99 + '/' + 'a'*99 + '/' + 'a'*99 + '/' + 'a'*99 + '/' + 'a'*99 + '/' + 'a'*99 + '/' + 'a'*99 + '/' + 'a'*99 + '/' + 'a'*99 + '/aaaaaaaaaaaaaaaa.html">1022</a>\n<a href="' + 'b'*99 + '/' + 'b'*99 + '/' + 'b'*99 + '/' + 'b'*99 + '/' + 'b'*99 + '/' + 'b'*99 + '/' + 'b'*99 + '/' + 'b'*99 + '/' + 'b'*99 + '/' + 'b'*99 + '/bbbbbbbbbbbbbbbbb.html">1023</a>\n<a href="' + 'e'*99 + '/' + 'e'*99 + '/' + 'e'*99 + '/' + 'e'*99 + '/' + 'e'*99 + '/' + 'e'*99 + '/' + 'e'*99 + '/' + 'e'*99 + '/' + 'e'*99 + '/' + 'e'*99 + '/eeeeeeeeeeeeeeeeee.html">1024</a>\n<a href="' + 'g'*99 + '/' + 'g'*99 + '/' + 'g'*99 + '/' + 'g'*99 + '/' + 'g'*99 + '/' + 'g'*99 + '/' + 'g'*99 + '/' + 'g'*99 + '/' + 'g'*99 + '/' + 'g'*99 + '/ggggggggggggggggggg.html">1025</a>\n<a href="' + 'h'*99 + '/' + 'h'*99 + '/' + 'h'*99 + '/' + 'h'*99 + '/' + 'h'*99 + '/' + 'h'*99 + '/' + 'h'*99 + '/' + 'h'*99 + '/' + 'h'*99 + '/' + 'h'*99 + '/hhhhhhhhhhhhhhhhhhhh.html">1026</a>\n<a href="' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*99 + '/' + 'i'*44 + '.html">2050</a>\n<a href="http://127.0.0.1/' + 'k'*99 + '/' + 'k'*99 + '/' + 'k'*99 + '/' + 'k'*99 + '/' + 'k'*99 + '/' + 'k'*99 + '/' + 'k'*99 + '/' + 'k'*99 + '/' + 'k'*99 + '/' + 'k'*99 + '/' + 'k'*94 + '.html">absolute</a>\n<a href="l-query.html?' + 'q'*1100 + '">query</a>\n<img src="data:image/gif;base64,R0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGODR0lGOD">\n<script>var u = "' + 's'*99 + '/' + 's'*99 + '/' + 's'*99 + '/' + 's'*99 + '/' + 's'*99 + '/' + 's'*99 + '/' + 's'*99 + '/' + 's'*99 + '/' + 's'*99 + '/' + 's'*99 + '/' + 's'*94 + '.html";</script>\n<a href="g/' + 'g'*1016 + '.html">1023 bytes</a>\n<a href="h/' + 'h'*1017 + '.html">1024 bytes</a>\n<a href="longbase.html">base</a>\n<a href="l-query.html">after</a>\n</body></html>\n'	links=['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/aaaaaaaaaaaaaaaa.html', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/bbbbbbbbbbbbbbbbb.html', 'ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc.png', 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee/eeeeeeeeeeeeeeeeee.html', 'g/gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg.html', 'ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg/ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg/ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg/ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg/ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg/ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg/ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg/ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg/ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg/ggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg/ggggggggggggggggggg.html', 'h/hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh.html', 'hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh/hhhhhhhhhhhhhhhhhhhh.html', 'iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii/iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii.html', 'l-query.html', 'l-query.html?qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq', 'lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll/lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll/lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll/lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll/lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll/lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll/lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll/lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll/lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll/lllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll/llllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllllll.html', 'longbase.html']
+py:'<!DOCTYPE html>\n<html><head><title>m-after</title></head>\n<body>target m-after</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>m-desc</title></head>\n<body>target m-desc</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>m-quoted</title></head>\n<body>target m-quoted</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>m-refresh</title></head>\n<body>target m-refresh</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>media</title></head>\n<body>\n<video src="v-video.mp4" poster="v-poster.gif" controls>\n<source src="v-source.webm" type="video/webm">\n<track src="v-track.vtt" kind="subtitles" srclang="en">\n</video>\n<audio><source src="v-audio.ogg" type="audio/ogg"></audio>\n<object data="v-object.swf" type="application/x-shockwave-flash">\n<param name="movie" value="v-param.swf">\n</object>\n<embed src="v-embed.swf" type="application/x-shockwave-flash">\n<applet code="v-applet.class" codebase="applets/" archive="v-archive.jar"></applet>\n<iframe src="v-iframe.html" title="iframe"></iframe>\n<area href="v-area.html" shape="rect" coords="0,0,1,1" alt="area">\n</body></html>\n'	links=['applets/', 'v-archive.jar', 'v-area.html', 'v-audio.ogg', 'v-embed.swf', 'v-iframe.html', 'v-object.swf', 'v-poster.gif', 'v-source.webm', 'v-track.vtt', 'v-video.mp4']
+py:'<!DOCTYPE html>\n<html><head><title>meta split</title>\n<meta content="0;url=ms-first.html"\n<meta http-equiv="refresh">\n<meta content=0;url=ms-second.html <ms-x http-equiv=refresh>\n</head><body></body></html>\n'	links=['ms-first.html', 'ms-second.html'] tags=<meta content="'0;url=ms-first.html' <meta http-equiv="'refresh'> <meta content='0;url=ms-second.html' <ms-x http-equiv='refresh'>
+py:'<!DOCTYPE html>\n<html><head><title>meta refresh</title>\n<meta http-equiv="refresh" content="0; url=m-refresh.html">\n<!-- The engine keeps the quotes of URL=\'...\', so this one 404s on purpose,\n     and a fix shows up as the error line leaving hts-log.txt. -->\n<meta http-equiv="Refresh" content="5;URL=\'m-quoted.html\'">\n<meta http-equiv="content-type" content="text/html; charset=iso-8859-1">\n<meta name="description" content="not a link: m-desc.html">\n</head>\n<body>\n<a href="m-after.html">after the refresh</a>\n</body></html>\n'	links=['m-after.html', 'm-quoted.html', 'm-refresh.html'] tags=<meta http-equiv="'refresh' content="'0; url=m-refresh.html'> <meta http-equiv="'Refresh' content=""5;URL='m-quoted.html'"> <meta http-equiv="'content-type' content="'text/html; charset=iso-8859-1'> <meta name="'description' content="'not a link: m-desc.html'> <a href="'m-after.html'>
+py:'<html><body>ms-first.html</body></html>\n'	links=[] tags=
+py:'<html><body>ms-second.html</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>o-action</title></head>\n<body>target o-action</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>o-anchor</title></head>\n<body>target o-anchor</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>o-button</title></head>\n<body>target o-button</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>o-cite</title></head>\n<body>target o-cite</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>o-formaction</title></head>\n<body>target o-formaction</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>o-ping</title></head>\n<body>target o-ping</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>o-qcite</title></head>\n<body>target o-qcite</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>orphan1</title></head>\n<body>target orphan1</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>orphan2</title></head>\n<body>target orphan2</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>orphan3</title></head>\n<body>target orphan3</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>playlist mime types</title></head>\n<body>\n<!-- Each m3u content type is reachable only through the server\'s own\n     /playlistmime/ routes, which type each playlist themselves. -->\n<a href="SITEBASE/playlistmime/index.html">every m3u content type the parser scans</a>\n</body></html>\n'	links=['SITEBASE/playlistmime/index.html'] tags=<a href="'SITEBASE/playlistmime/index.html'>
+py:'<!DOCTYPE html>\n<html><head><title>q-afterdata</title></head>\n<body>target q-afterdata</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>q-amp</title></head>\n<body>target q-amp</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>q-bare</title></head>\n<body>target q-bare</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>q-datafirst</title></head>\n<body>target q-datafirst</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>q-dquote</title></head>\n<body>target q-dquote</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>q-eqspace</title></head>\n<body>target q-eqspace</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>q-frag</title></head>\n<body>target q-frag</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>q-injs</title></head>\n<body>target q-injs</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>q-ownline</title></head>\n<body>target q-ownline</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>q-rawamp</title></head>\n<body>target q-rawamp</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>q-sib</title></head>\n<body>target q-sib</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>q-squote</title></head>\n<body>target q-squote</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>q-tquote</title></head>\n<body>target q-tquote</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>quoting</title></head>\n<body>\n<a href="q-dquote.html">double quoted</a>\n<a href=\'q-squote.html\'>single quoted</a>\n<a href=q-bare.html>unquoted</a>\n<a href = "q-eqspace.html" >spaces around equals</a>\n<a\n   href="q-ownline.html"\n   >attribute on its own line</a>\n<a href="q-tquote.html" title=\'he said "hi"\'>quote inside the other quote</a>\n<a href="q-frag.html#frag">fragment</a>\n<a href="q-amp.html?a=1&amp;b=2">entity ampersand in the query</a>\n<a href="q-rawamp.html?a=1&b=2">raw ampersand in the query</a>\n<a href="q-sib.html"  hreflang="en"  rel="next">sibling attributes</a>\n<a data-href="q-datafirst.html" href="q-afterdata.html">data-href first</a>\n<a href="">empty value</a>\n<a href>valueless attribute</a>\n<img src="q-img.gif" alt="a > b" width=1 height=1>\n<img src=\'q-img2.gif\' alt=\'unclosed quote in text: it"s fine\'>\n<link rel="stylesheet" href="q-style.css">\n<script src=q-script.js></script>\n</body></html>\n'	links=['q-afterdata.html', 'q-amp.html?a=1&b=2', 'q-bare.html', 'q-dquote.html', 'q-eqspace.html', 'q-frag.html', 'q-img.gif', 'q-img2.gif', 'q-ownline.html', 'q-rawamp.html?a=1&b=2', 'q-script.js', 'q-sib.html', 'q-squote.html', 'q-style.css', 'q-tquote.html']
+py:'<!DOCTYPE html>\n<html><head><title>robots description target</title></head>\n<body><p>A description that mentions robots nofollow must not stop this page.</p></body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>redirects</title></head>\n<body>\n<a href="/redir/go.php">a Location with a fragment</a>\n<a href="/redir/amp.html">a Location with \'&amp;\' in its query</a>\n<a href="/redir/ent.html">a Location with \'&amp;amp;\' in its query</a>\n</body></html>\n'	links=['edir/amp.html', 'edir/ent.html', 'edir/go.php'] tags=<a href="'/redir/go.php'> <a href="'/redir/amp.html'> <a href="'/redir/ent.html'>
+py:'<!DOCTYPE html>\n<html><head><title>robots follow target</title></head>\n<body><p>A robots meta allowing follow must not stop this page.</p></body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>unfollowed</title></head><body>a robots meta tag hides this page</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>robots in a description</title>\n<meta name="description" content="robots nofollow"></head>\n<body>\n<a href="rd-followed.html">followed</a>\n</body></html>\n'	links=['rd-followed.html'] tags=<meta name="'description' content="'robots nofollow'> <a href="'rd-followed.html'>
+py:'<!DOCTYPE html>\n<html><head><title>robots follow</title>\n<meta name="robots" content="index,follow">\n<meta property="og:description" content="robots, nofollow"></head>\n<body>\n<a href="rf-followed.html">followed</a>\n</body></html>\n'	links=['rf-followed.html'] tags=<meta name="'robots' content="'index,follow'> <meta property="'og:description' content="'robots, nofollow'> <a href="'rf-followed.html'>
+py:'<!DOCTYPE html>\n<html><head><title>robots nofollow</title>\n<meta name="robots" content="noindex, nofollow"></head>\n<body>\n<a href="rn-unfollowed.html">not followed</a>\n</body></html>\n'	links=['rn-unfollowed.html'] tags=<meta name="'robots' content="'noindex, nofollow'> <a href="'rn-unfollowed.html'>
+py:'<!DOCTYPE html>\n<html><head><title>unquoted srcset</title></head>\n<body>\n<img srcset=su-a.gif,su-b.gif 2x alt="minified list">\n<img srcset=su-a.gif, alt="after a comma">\n<img srcset=su-b.gif 2x, alt="after a descriptor">\n<img srcset=, alt="after no candidate">\n<img srcset=su-c.gif\'srcset=su-c.gif\'srcset=su-c.gif\' alt="stray quotes">\n<script>document.write("<img srcset=su-a.gif, alt=\'a b\'>");</script>\n<script>document.write(\'<img srcset=su-b.gif 2x, alt="a b">\');</script>\n</body></html>\n'	links=['su-a.gif', 'su-a.gif,su-b.gif', 'su-b.gif', "su-c.gif'srcset=su-c.gif'srcset=su-c.gif'"] tags=<img srcset='su-a.gif,su-b.gif' 2x alt="'minified list'> <img srcset='su-a.gif,' alt="'after a comma'> <img srcset='su-b.gif' 2x, alt="'after a descriptor'> <img srcset=',' alt="'after no candidate'> <img srcset="su-c.gif'srcset=su-c.gif'srcset=su-c.gif'" alt="'stray quotes'>
+py:'<!DOCTYPE html>\n<html><head><title>srcset</title></head>\n<body>\n<img src="s-src.gif" srcset="s-1x.gif 1x, s-2x.gif 2x" alt="srcset">\n<img src="s-wsrc.gif" srcset="s-100w.gif 100w,\n                              s-200w.gif 200w" sizes="(max-width: 100px) 100px, 200px">\n<picture>\n<source srcset="s-picture.gif" type="image/gif" media="(min-width: 100px)">\n<img src="s-fallback.gif" alt="picture fallback">\n</picture>\n<link rel="preload" as="image" href="s-preload.gif" imagesrcset="s-imagesrcset.gif 2x">\n</body></html>\n'	links=['s-100w.gif', 's-1x.gif', 's-200w.gif', 's-2x.gif', 's-fallback.gif', 's-picture.gif', 's-preload.gif', 's-src.gif', 's-wsrc.gif'] tags=<img src="'s-src.gif' srcset="'s-1x.gif 1x, s-2x.gif 2x' alt="'srcset'> <img src="'s-wsrc.gif' srcset="'s-100w.gif 100w,\n                              s-200w.gif 200w' sizes="'(max-width: 100px) 100px, 200px'> <source srcset="'s-picture.gif' type="'image/gif' media="'(min-width: 100px)'> <img src="'s-fallback.gif' alt="'picture fallback'> <link rel="'preload' as="'image' href="'s-preload.gif' imagesrcset="'s-imagesrcset.gif 2x'>
+py:'<!DOCTYPE html>\n<html><head><title>b-rel</title></head>\n<body>target b-rel</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>svg</title></head>\n<body>\n<svg width="10" height="10">\n<image href="g-href.gif" x="0" y="0" width="1" height="1"/>\n<image xlink:href="g-xlink.gif" x="2" y="0" width="1" height="1"/>\n<use xlink:href="g-icons.svg#star"/>\n<a xlink:href="g-anchor.html"><rect width="1" height="1"/></a>\n</svg>\n<img src="g-asimage.svg" alt="svg as an image">\n</body></html>\n'	links=['g-anchor.html', 'g-asimage.svg', 'g-href.gif', 'g-icons.svg', 'g-xlink.gif'] tags=<svg width="'10' height="'10'> <image href="'g-href.gif' x="'0' y="'0' width="'1' height="'1'/> <image xlink:href="'g-xlink.gif' x="'2' y="'0' width="'1' height="'1'/> <use xlink:href="'g-icons.svg#star'/> <a xlink:href="'g-anchor.html'> <rect width="'1' height="'1'/> <img src="'g-asimage.svg' alt="'svg as an image'>
+py:'<!DOCTYPE html>\n<html><head><title>blanks before a tag name</title>\n<  "base href="tnb/">\n</head>\n<body>\n<a href="tnb-a.html">resolved against the base</a>\n< \'applet code=A.class codebase=cb/></applet>\n<  script src="tnb.js"></script>\n<meta http-equiv=refresh' + 'x'*5000 + ' content="0; url=tnb-long.html">\n</body></html>\n'	links=['tnb-a.html']
+py:'<!DOCTYPE html>\n<html><head><title>robots past blanks before meta</title>\n< "meta name="robots" content="nofollow"></head>\n<body>\n<a href="tnr-unfollowed.html">not followed</a>\n</body></html>\n'	links=['tnr-unfollowed.html'] tags=<a href="'tnr-unfollowed.html'>
+py:'<p>tnb-a</p>\n'	links=[] tags=
+py:'<p>tnb-long</p>\n'	links=[] tags=
+py:'<p>unfollowed</p>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>v-area</title></head>\n<body>target v-area</body></html>\n'	links=[] tags=
+py:'<!DOCTYPE html>\n<html><head><title>v-iframe</title></head>\n<body>target v-iframe</body></html>\n'	links=[] tags=

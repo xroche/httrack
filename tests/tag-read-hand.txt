@@ -1,0 +1,161 @@
+# Hand cases, one group per rule of the reader.
+<![CDATA[ <a href=x> ]]> <a href=y>
+py:'<a href=x.html\x0b>'
+py:'<a\x00href=x>'
+<meta-x http-equiv=refresh> <applet:x code=a>
+# whitespace: \v is not whitespace, FF and CR are
+py:'<a\x0bhref=x>'
+py:'<a\x0chref=x\x0cb=c>'
+py:'<a\rhref=x\r\nb=c\r>'
+py:'<a href=x\x0b y=z>'
+# tag open: a letter, or text
+< a href=x>
+<3 a=b>
+</ a>
+</3 a=b> <b>
+</>
+</
+<
+<a
+<!
+<?
+<?x a="b>c"?>
+<!x a="b>c"> <i>
+<!-x> <i>
+<!DOCTYPE html "x>" > <i>
+<!doctype html><i>
+# names
+<img/src=a.png>
+<a/b/c/>
+<a / >
+<a/>
+<a b/>
+<a b=x/>
+<a b="x"/>
+<a b='x'/ c>
+<a =b>
+<a ==b>
+<a = b>
+<a =>
+<a b= >
+<a b=>
+<a b c=d e>
+<a b"c=d>
+<a b'c=d>
+<a b<c=d>
+<a<b c=d>
+<BASE"X="YY"HREF=sub4/>
+<base-x href=sub5/>
+<A HREF=X>
+# values
+<a b="x'y" c='x"y' d=x"y'z>
+<a b="x>y" c=d>
+<a b='x>y' c=d>
+<a b=x>y c=d>
+<a b="">
+<a b=''>
+<a b="x"c="y">
+<a b='x'c='y'>
+<a b=x"c=y>
+<a b = "x" >
+<a b="&amp;&#x41;&copy">
+# cut tags: keep the attributes that ended before the cut
+<a href=x
+<a href=x 
+<a href
+<a href 
+<a href=
+<a href= 
+<a href="x
+<a href='x
+<a href="x"
+<a href='x'
+<a b="1" href="x
+<a b="1" c href=y
+<a b c
+<a b /
+<a b/
+<a /
+<a/
+<a 
+</a href=x
+</a
+</a 
+# comments
+<!--> <a href=a>
+<!---> <a href=a>
+<!----> <a href=a>
+<!-- x --!> <a href=a>
+<!-- x --!--> <a href=a>
+<!-- x -- > --> <a href=a>
+<!-- x <!-- y --> <a href=a>
+<!-- x > <a href=a>
+<!-- x
+<!--
+<!---
+<!-- --!
+<!-- -- 
+# raw text, RCDATA and script
+<title><a href=a></title><a href=b>
+<TITLE><a href=a></Title ><a href=b>
+<title><a href=a></titlex></title/><a href=b>
+<title><a href=a>
+<textarea><a href=a></textarea><a href=b>
+<style>a{}</style ><a href=b>
+<style>a{}</styl></style><a href=b>
+<xmp><a href=a></xmp><a href=b>
+<iframe><a href=a></iframe><a href=b>
+<noscript><a href=a></noscript><a href=b>
+<noframes><a href=a></noframes><a href=b>
+<noembed><a href=a></noembed><a href=b>
+<plaintext><a href=a></plaintext><a href=b>
+<script>x="</script >"</script><a href=b>
+<script><!--<script>x("</script>")</script>--></script><a href=b>
+<script><!-- x --></script><a href=b>
+<script><!--x</script><a href=b>
+<script><!--<script>x</script><a href=b>
+<script><!--<script></script></script>--><a href=b>
+<script><!--<script>--></script><a href=b>
+<script><!--<script>--!></script><a href=b>
+<script><!-- - -></script><a href=b>
+<script><!--<scripts></script><a href=b>
+<script><!--<script/></script><a href=b>
+<script><!--<SCRIPT ></SCRIPT></script><a href=b>
+<script><!--<script></scriptx></script>--></script><a href=b>
+<script><!--<script>-</script>--></script><a href=b>
+<script><!--<script>--</script>--></script><a href=b>
+<script><!---></script><a href=b>
+<script>--></script><a href=b>
+<script/><a href=a></script><a href=b>
+<script></script
+<script>
+<script><!--
+<script><!--<script>
+# mutant killers: each case fails one reader mutant
+<!---> <a href=a> -->
+<!---> <a href=a> --!>
+<titles><a href=a></titles><a href=b>
+<scripts><a href=a></scripts><a href=b>
+<title><atitle><a href=a></title><a href=b>
+<title><<title></title><a href=b>
+<script><!--x-><script></script>y</script><a href=b>
+<script><!--x-><a href=a></script><a href=b>
+<!-- a > b -->
+<!-- a > b --!>
+# more mutant killers: each case fails one reader mutant
+</_a href=u>
+<script><!--<script>-></script><a href=w>
+<script><!--<script></script><script></script>--></script>x
+<script><!--<script></script><script></script></script><a href=v>
+<a x = >
+<a x=><a y= z>
+py:"<a\0b=c>"
+py:"<a b=\0>"
+<!---!>x<a href=y>
+<!--x><!--y><a href=z>
+<!--a--><!--b--><a href=z>
+<!--x><a href=y><!--z--><a href=w>
+<a href=1 href=2 x>
+<script><!--><script></script>x</script><a href=y>
+<script><!---><script></script></script><a href=w>
+<script><!--<script>--</script>><script></script></script><a href=z>

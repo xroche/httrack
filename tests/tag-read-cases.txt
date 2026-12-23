@@ -1713,7 +1713,7 @@ a</></b>c	D1-4; E4-8 n6-7
 <a a ='a	S0-8 n1-2 cut
 <a a =a	S0-7 n1-2 cut
 <a a ='a'	S0-9 n1-2 cut @3-4='7-8
-# --- tag-map-probes.txt
+# --- tests/tag-read-probes.txt
 <img alt="see src=a1.png" src="b1.png">	S0-39 n1-4 @5-8="10-24 @26-29="31-37
 <img/src=a2.png>	S0-16 n1-4 @5-8=9-15
 <base/href=sub3/><a href=x3.html>x</a>	S0-17 n1-5 @6-10=11-16; S17-33 n18-19 @20-24=25-32; E34-38 n36-37
@@ -1768,7 +1768,7 @@ a</></b>c	D1-4; E4-8 n6-7
 <div data-x="b02.png">x</div><span foo="c02.gif">y</span>	S0-22 n1-4 @5-11="13-20; E23-29 n25-28; S29-49 n30-34 @35-38="40-47; E50-57 n52-56
 <div data-x="b03.png">x</div><span foo="c03.gif">y</span>	S0-22 n1-4 @5-11="13-20; E23-29 n25-28; S29-49 n30-34 @35-38="40-47; E50-57 n52-56
 <a href=a04.html title="x src=y04.png">t</a>	S0-39 n1-2 @3-7=8-16 @17-22="24-37; E40-44 n42-43
-# --- corpus.txt
+# --- tests/tag-read-corpus.txt
 <link rel="0; url= url= href=0; url=">	S0-38 n1-5 @6-9="11-36
 <iframe x='<b  /;q108.css0; url='  x = "> href=<b ,x k=v/srcset= "  " >	S0-71 n1-7 @8-9='11-32 @35-36="40-65 @68-69
 <a x='<b url='  y = "> href=z.html>t</a>	S0-40 n1-2 cut @3-4='6-13
@@ -2614,7 +2614,7 @@ a</></b>c	D1-4; E4-8 n6-7
 <p>unfollowed</p>\n	S0-3 n1-2; E13-17 n15-16
 <!DOCTYPE html>\n<html><head><title>v-area</title></head>\n<body>target v-area</body></html>\n	D0-15; S16-22 n17-21; S22-28 n23-27; S28-35 n29-34; E41-49 n43-48; E49-56 n51-55; S57-63 n58-62; E76-83 n78-82; E83-90 n85-89
 <!DOCTYPE html>\n<html><head><title>v-iframe</title></head>\n<body>target v-iframe</body></html>\n	D0-15; S16-22 n17-21; S22-28 n23-27; S28-35 n29-34; E43-51 n45-50; E51-58 n53-57; S59-65 n60-64; E80-87 n82-86; E87-94 n89-93
-# --- tag-hand-cases.txt
+# --- tests/tag-read-hand.txt
 <![CDATA[ <a href=x> ]]> <a href=y>	D0-20; S25-35 n26-27 @28-32=33-34
 <a href=x.html\v>	S0-16 n1-2 @3-7=8-15
 <a\0href=x>	S0-10 n1-2 @3-7=8-9

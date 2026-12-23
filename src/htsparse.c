@@ -2926,7 +2926,7 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
   for (ps->tag.intag_name = ps->html + 1; is_realspace(*ps->tag.intag_name);
        ps->tag.intag_name++)
     ;
-  ps->tag.nested = in_tag && ps->tag.intag_start_valid;
+  ps->tag.nested = in_tag;
   // a '<' inside the open tag is text to a browser: keep its walk
   tag_name_read(ps, r, ps->tag.nested);
   ps->tag.intag_start_valid = 1;
@@ -3488,13 +3488,15 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
                                               const htsblk *const r) {
   // as in a browser, "<img/src=" splits two words and a \v joins them
   const char prev = ps->html[-1];
+  // not after a '<' inside an open tag, which is text to a browser
   const hts_boolean after_slash = prev == '/' && ps->tag.intag_start_valid &&
                                   !ps->tag.nested && at_tag_attr(ps);
   const char prevc = after_slash ? ' ' : prev;
 
+  // past this gate a name follows a blank or '<', so no match rechecks it
   if (prev == '<' || (is_space(prev) && prev != '\v') || after_slash) {
     // <a href=..: an HTML link
-    lk->p = rech_tageq_at(ps->html, prevc, "href");
+    lk->p = __rech_tageq(ps->html, "href");
     if (lk->p) { // is it a <base href>?
       if ((ps->tag.intag_start_valid) && tag_name_is(ps, "base")) {
         if (at_tag_attr(ps)) {
@@ -3506,7 +3508,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
     }
     // xml:base is document-wide, and xml:base="" would end a script string
     if (lk->p == 0 && !ps->script.inscriptgen && ps->tag.intag_start_valid) {
-      const int p = rech_tageq_at(ps->html, prevc, "xml:base");
+      const int p = __rech_tageq(ps->html, "xml:base");
 
       if (p != 0 && at_tag_attr(ps)) {
         lk->p = p;
@@ -3605,7 +3607,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
     }
     // <applet code=..: a Java applet
     if (lk->p == 0) {
-      lk->p = rech_tageq_at(ps->html, prevc, "code");
+      lk->p = __rech_tageq(ps->html, "code");
       if (lk->p) {
         // a real attribute of an <applet>: inside a quoted value, a plain link
         if ((ps->tag.intag_start_valid) && tag_name_is(ps, "applet") &&
@@ -3665,7 +3667,6 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
                   ps->page.fetch_tag.name = NULL;
                   ps->tag.attr_rest =
                       hts_span_between(ps->html, r->adr + r->size);
-                  ps->tag.attr_at = ps->html;
                   lk->p = 0; // the link moved, so drop it
                   lk->p_type = HTS_LINK_PLAIN;
                   lk->add_class = 0;
@@ -3678,7 +3679,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
     }
     // rewritten but not fetched, even when the .class is skipped
     if (lk->p == 0) {
-      lk->p = rech_tageq_at(ps->html, prevc, "codebase");
+      lk->p = __rech_tageq(ps->html, "codebase");
       if (lk->p) {
         // a real attribute of an <applet>
         if ((ps->tag.intag_start_valid) && tag_name_is(ps, "applet") &&
@@ -3693,7 +3694,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
     if (lk->p == 0) {
       if (opt->robots) {
         if ((ps->tag.intag_start_valid) && tag_name_is(ps, "meta")) {
-          if (!ps->page.nofollow && rech_tageq_at(ps->html, prevc, "name") &&
+          if (!ps->page.nofollow && __rech_tageq(ps->html, "name") &&
               meta_robots_nofollow(str, ps->tag.intag_start, ps->html,
                                    r->adr + r->size))
             // follow no link of this page
