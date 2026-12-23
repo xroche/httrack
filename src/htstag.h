@@ -26,8 +26,9 @@ Please visit our Website: http://www.httrack.com
 /*       read one tag as a browser does (WHATWG 13.2.5)         */
 /* ------------------------------------------------------------ */
 
-/* The reader keeps no state and allocates nothing. Every span it returns
-   points into the input. Internal: nothing here is exported or installed. */
+/* The reader allocates nothing, and every span it returns points into the
+   input. A NUL byte counts as a space, because the parser turns NUL bytes
+   into spaces (Q5). Internal: nothing here is exported or installed. */
 
 #ifndef HTSTAG_DEFH
 #define HTSTAG_DEFH
@@ -44,22 +45,19 @@ typedef enum hts_tag_kind {
   HTS_TAG_DECL     /* <!x, <?x, </3, </>: ends at the first '>' */
 } hts_tag_kind;
 
-typedef enum hts_tag_syntax {
-  HTS_TAG_HTML /* page bytes */
-} hts_tag_syntax;
-
 typedef enum hts_tag_quote {
   HTS_TAG_NO_VALUE, /* <a download> */
-  HTS_TAG_BARE,     /* href=x */
+  HTS_TAG_BARE,     /* href=x, or href= with nothing before the '>' */
   HTS_TAG_DOUBLE,   /* href="x" */
   HTS_TAG_SINGLE    /* href='x' */
 } hts_tag_quote;
 
 typedef struct hts_tag {
   hts_tag_kind kind;
-  hts_tag_syntax syntax;
-  hts_span name; /* raw bytes, empty for a comment or declaration */
-  hts_span all;  /* '<' to '>' included, or to the input end */
+  /* Raw bytes. Empty for a comment or declaration, and then it points at the
+     end of all, as attrs does. */
+  hts_span name;
+  hts_span all; /* '<' to '>' included, or to the input end */
   /* After the name, up to the closing '>' or "/>". Empty for an end tag.
      In a cut tag it stops before the attribute the cut touches. */
   hts_span attrs;
@@ -73,17 +71,30 @@ typedef struct hts_tag_attr {
   hts_tag_quote quote;
 } hts_tag_attr;
 
-/* Read the tag whose '<' is in.p[0]. FALSE when that '<' is text. */
-HTS_CHECK_RESULT hts_boolean hts_tag_read(hts_span in, hts_tag_syntax syntax,
+/* One input that tags are read from, and what earlier reads learnt about it.
+   Keep one for a whole walk of the input: it is what keeps the walk linear
+   when comments have no end. */
+typedef struct hts_tag_page {
+  hts_span in;
+  const char *no_comment_end; /* no "-->" or "--!>" starts here or after */
+} hts_tag_page;
+
+/* Start a walk of in. */
+hts_tag_page hts_tag_page_of(hts_span in);
+
+/* Read the tag whose '<' is at lt, inside page->in. FALSE when that '<' is
+   text. Continue the walk after tag->all: a cut tag runs to the input end,
+   so it ends the walk. A walk that ends a cut comment early, at its first
+   '>' (Q3), stays linear because the page remembers the cut. */
+HTS_CHECK_RESULT hts_boolean hts_tag_read(hts_tag_page *page, const char *lt,
                                           hts_tag *tag);
 
 /* Read the attribute at the start of *rest and step past it. FALSE at the
    end of the tag. Start with rest = tag->attrs. */
 HTS_CHECK_RESULT hts_boolean hts_tag_attr_next(hts_span *rest,
-                                               hts_tag_syntax syntax,
                                                hts_tag_attr *attr);
 
-/* Is the tag's name this lower-case word? */
+/* Is the tag a start or end tag called name, compared without case? */
 HTS_CHECK_RESULT hts_boolean hts_tag_is(const hts_tag *tag, const char *name);
 
 /* Find the first attribute called name, compared without case. */
@@ -93,6 +104,6 @@ HTS_CHECK_RESULT hts_boolean hts_tag_find(const hts_tag *tag, const char *name,
 /* Return the offset in body of the end tag that closes a raw-text or RCDATA
    element called name, or body.len when none is left. A "script" body
    follows the script data states. */
-size_t hts_tag_body_end(hts_span body, hts_span name);
+size_t hts_tag_body_end(hts_span body, const char *name);
 
 #endif

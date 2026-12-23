@@ -1,7 +1,8 @@
 #!/bin/bash
 #
-# The tag reader (src/htstag.c) against the WHATWG oracle (tools/tagtok.py):
-# every case of tag-read-cases.txt, then seeded random inputs.
+# The tag reader (src/htstag.c): the oracle's cases, html5lib-tests' own
+# expectations, and linear time on comments and tags the input end cuts.
+# 01_engine-tag-read-oracle.test runs the oracle itself.
 
 set -euo pipefail
 
@@ -16,32 +17,48 @@ cleanup() {
 trap 'set +e; cleanup' EXIT
 trap 'set +e; cleanup; exit 1' HUP INT TERM
 
-# the real count: deleting one case must fail this test
-floor=2733
-
 # a relative path, which httrack.exe reads under msys and wsl2 alike
 work=$(mktemp -d ./tag-read.XXXXXX)
-cp "$top/tests/tag-read-cases.txt" "$work/cases.txt"
-out=$(httrack -#test=tag-read "$work/cases.txt") || fail "tag-read failed: $out"
-line=$(printf '%s\n' "$out" | tail -n 1)
-case "$line" in
-"tag-read: "*" cases, 0 failed") ;;
-*) fail "unexpected tag-read result: $out" ;;
-esac
-count=${line#tag-read: }
-count=${count%% *}
-test "$count" -ge "$floor" || fail "only $count cases, want at least $floor"
 
-# a Windows python under wsl2 reads no POSIX path
-target_is_windows && exit 0
-python=$(find_python) || {
-    echo "python3 not found: the oracle steps did not run"
-    exit 0
+run_cases() { # run_cases TEST FILE FLOOR [EXCLUDED]
+    local out line count
+    cp "$top/tests/$2" "$work/$2"
+    out=$(httrack "-#test=$1" "$work/$2") || fail "$1 failed: $out"
+    line=$(printf '%s\n' "$out" | tail -n 1)
+    case "$line" in
+    "$1: "*" cases, 0 failed"${4:+", $4 excluded"}) ;;
+    *) fail "unexpected $1 result: $out" ;;
+    esac
+    count=${line#"$1: "}
+    count=${count%% *}
+    # the real count: deleting one case must fail this test
+    test "$count" -ge "$3" || fail "only $count $1 cases, want at least $3"
+    echo "$line"
 }
-# the oracle runs here, so a stale expected token fails
-"$python" "$top/tools/tag-read-diff.py" check "$work/cases.txt" >"$work/check.log" ||
-    fail_dump "the case file disagrees with the oracle" "$work/check.log"
-"$python" "$top/tools/tag-read-diff.py" random --httrack "$(httrack_path)" \
-    --seed 20261223 --count 20000 >"$work/random.log" ||
-    fail_dump "the reader disagrees with the oracle" "$work/random.log"
-assert_eq "tag-read-diff: 20000 inputs, 0 differ" "$(tail -n 1 "$work/random.log")"
+run_cases tag-read tag-read-cases.txt 2747
+# each exclusion carries its reason in the file
+run_cases tag-html5lib tag-html5lib-cases.txt 1625 66
+
+# A walk that ends each cut comment at its first '>' (Q3) must not search the
+# rest of the page again for every comment. 1 MB of them reads about as fast as
+# 1 MB of closed twins; a quadratic walk took minutes.
+repeat() { # repeat WORD FILE: about 1 MB of WORD on one line
+    awk -v w="$1" 'BEGIN { n = 1048576 / length(w); for (i = 0; i < n; i++) printf "%s", w; print "" }' >"$2"
+}
+time_dump() { # time_dump FILE: leaves the elapsed seconds in $secs
+    local start=$SECONDS rc=0
+    run_with_timeout 120 httrack -#test=tag-dump "$1" >"$1.out" || rc=$?
+    test "$rc" -eq 0 || fail "tag-dump of $1 exited $rc"
+    secs=$((SECONDS - start))
+}
+for pair in '<!--x>|<!--x-->' '<a |<a>'; do
+    printf '[1 MB of %s reads as fast as 1 MB of %s] ..\t' "${pair%|*}" "${pair#*|}"
+    repeat "${pair#*|}" "$work/twin.txt"
+    time_dump "$work/twin.txt"
+    twin=$secs
+    repeat "${pair%|*}" "$work/big.txt"
+    time_dump "$work/big.txt"
+    test "$secs" -le $((twin * 6 + 5)) ||
+        fail "${pair%|*} took ${secs}s, its twin ${twin}s"
+    echo OK
+done

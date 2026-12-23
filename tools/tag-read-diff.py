@@ -14,6 +14,10 @@ tokens.
 
 The oracle runs with the "mirror" profile, plus the reader's rule for a cut
 tag: it is kept, without the attribute that the input end touches.
+
+tests/01_engine-tag-read-oracle.test runs check and random. The C self-test
+also compares the reader with html5lib-tests' own expected tokens, written
+by tools/html5lib-tag-cases.py, so the oracle is not its only reference.
 """
 
 import argparse
@@ -57,6 +61,7 @@ def touches_end(src, a, in_quote):
 
 def expect(src):
     """The tokens of src (one char per byte) as -#test=tag-dump prints them."""
+    src = src.replace("\0", " ")  # Q5, as the mirror profile reads it
     out = []
     for t in Mirror(src).run():
         a, b = t.span

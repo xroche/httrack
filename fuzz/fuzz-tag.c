@@ -26,7 +26,8 @@ Please visit our Website: http://www.httrack.com
 */
 
 /* Fuzz the tag reader (htstag.c) at every '<' of the input: each span lies
-   inside the input and in order, and two walks of one tag agree. */
+   inside the input and in order, two walks of one tag agree, and a read
+   through the walk's page equals a read through a fresh one. */
 #include "fuzz.h"
 
 #include "htstag.h"
@@ -42,12 +43,25 @@ static int same_span(hts_span a, hts_span b) {
   return a.p == b.p && a.len == b.len;
 }
 
+static int same_tag(const hts_tag *a, const hts_tag *b) {
+  return a->kind == b->kind && same_span(a->all, b->all) &&
+         same_span(a->name, b->name) && same_span(a->attrs, b->attrs) &&
+         a->self_closing == b->self_closing && a->cut == b->cut;
+}
+
+/* Read the tag at in.p with a page that knows nothing yet. */
+static hts_boolean read_fresh(hts_span in, hts_tag *tag) {
+  hts_tag_page page = hts_tag_page_of(in);
+
+  return hts_tag_read(&page, in.p, tag);
+}
+
 static void check_attrs(const hts_tag *tag) {
   hts_span rest = tag->attrs;
   const char *prev = tag->attrs.p;
   hts_tag_attr at;
 
-  while (hts_tag_attr_next(&rest, tag->syntax, &at)) {
+  while (hts_tag_attr_next(&rest, &at)) {
     if (at.name.len == 0 || at.name.p < prev ||
         !span_in(at.name, tag->attrs.p, span_end(tag->attrs)))
       abort();
@@ -63,11 +77,11 @@ static void check_attrs(const hts_tag *tag) {
       prev = span_end(at.value) + (at.quote != HTS_TAG_BARE);
     }
   }
-  /* the walk ends at the end of the attributes, past blanks and '/' only */
+  /* the walk ends where the attributes do, past blanks, NUL and '/' only */
   if (span_end(rest) != span_end(tag->attrs) || rest.p < prev)
     abort();
   for (; rest.len != 0; rest = hts_span_skip(rest, 1))
-    if (strchr(" \t\n\f\r/", rest.p[0]) == NULL || rest.p[0] == '\0')
+    if (rest.p[0] != '\0' && strchr(" \t\n\f\r/", rest.p[0]) == NULL)
       abort();
 }
 
@@ -94,10 +108,7 @@ static void check_tag(hts_span in, const hts_tag *tag) {
     abort();
   }
   /* the tag read again, without the bytes after it, is the same tag */
-  if (!hts_tag_read(tag->all, tag->syntax, &again) || again.kind != tag->kind ||
-      !same_span(again.all, tag->all) || !same_span(again.name, tag->name) ||
-      !same_span(again.attrs, tag->attrs) ||
-      again.self_closing != tag->self_closing || again.cut != tag->cut)
+  if (!read_fresh(tag->all, &again) || !same_tag(&again, tag))
     abort();
 }
 
@@ -106,7 +117,7 @@ static void check_find(const hts_tag *tag) {
   hts_span rest = tag->attrs;
   hts_tag_attr at;
 
-  while (hts_tag_attr_next(&rest, tag->syntax, &at)) {
+  while (hts_tag_attr_next(&rest, &at)) {
     char name[64];
     hts_span walk = tag->attrs;
     hts_tag_attr first, found;
@@ -115,7 +126,7 @@ static void check_find(const hts_tag *tag) {
       continue;
     memcpy(name, at.name.p, at.name.len);
     name[at.name.len] = '\0';
-    while (hts_tag_attr_next(&walk, tag->syntax, &first) &&
+    while (hts_tag_attr_next(&walk, &first) &&
            !hts_span_eq_ci(first.name, at.name)) {
     }
     if (!hts_tag_find(tag, name, &found) || !same_span(found.name, first.name))
@@ -124,27 +135,32 @@ static void check_find(const hts_tag *tag) {
 }
 
 static void check_body(hts_span body, const char *name) {
-  const size_t off = hts_tag_body_end(body, hts_span_of(name));
+  const size_t off = hts_tag_body_end(body, name);
   hts_tag close;
 
   if (off > body.len)
     abort();
   if (off == body.len)
     return;
-  if (!hts_tag_read(hts_span_skip(body, off), HTS_TAG_HTML, &close) ||
+  if (!read_fresh(hts_span_skip(body, off), &close) ||
       close.kind != HTS_TAG_END || !hts_tag_is(&close, name))
     abort();
 }
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   const hts_span in = fuzz_span(data, size);
+  hts_tag_page page = hts_tag_page_of(in);
   size_t i;
 
   for (i = 0; i < size; i++) {
     const hts_span at = hts_span_skip(in, i);
-    hts_tag tag;
+    hts_tag tag, fresh;
+    const hts_boolean found = hts_tag_read(&page, at.p, &tag);
 
-    if (at.p[0] != '<' || !hts_tag_read(at, HTS_TAG_HTML, &tag))
+    /* what the page learnt from earlier reads changes nothing */
+    if (found != read_fresh(at, &fresh) || (found && !same_tag(&tag, &fresh)))
+      abort();
+    if (!found)
       continue;
     check_tag(at, &tag);
     check_find(&tag);

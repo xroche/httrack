@@ -28,11 +28,15 @@ Please visit our Website: http://www.httrack.com
 
 #include "htstag.h"
 
+#include "htsctype.h"
+
 #include <string.h>
 
-/* The spec folds CR into LF first, so CR is whitespace too. Never \v. */
+/* The spec folds CR into LF first, so CR is whitespace too. Never \v. NUL is
+   a space here (Q5). */
 static int tag_space(char c) {
-  return c == ' ' || c == '\t' || c == '\n' || c == '\f' || c == '\r';
+  return c == ' ' || c == '\t' || c == '\n' || c == '\f' || c == '\r' ||
+         c == '\0';
 }
 
 static int tag_alpha(char c) {
@@ -63,14 +67,17 @@ static const char *letters_then_stop(const char *s, const char *end,
 /* How one step of the attribute walk ended. */
 typedef enum attr_step {
   STEP_ATTR,     /* an attribute */
-  STEP_CUT,      /* an attribute that the input end cut */
+  STEP_ATTR_CUT, /* an attribute that reaches end */
   STEP_GT,       /* the '>' that ends the tag */
   STEP_SLASH_GT, /* the "/>" that ends the tag */
-  STEP_END       /* the input end, between two attributes */
+  STEP_EOF       /* end, between two attributes */
 } attr_step;
 
-/* Read one attribute from the before attribute name state. Move the cursor
-   past it, or to the '>' or "/>" that ends the tag. */
+/* Read one attribute from the before attribute name state, and move *ps past
+   it, or to the '>' or "/>" that ends the tag. end has two meanings. From
+   tag_element it is the input end, so STEP_ATTR_CUT is an attribute that the
+   cut damaged. From hts_tag_attr_next it is the end of tag->attrs, just
+   before the '>', so STEP_ATTR_CUT is a whole attribute. */
 static attr_step attr_read(const char **ps, const char *end, hts_tag_attr *at) {
   const char *s = *ps;
   const char *from;
@@ -82,7 +89,7 @@ static attr_step attr_read(const char **ps, const char *end, hts_tag_attr *at) {
     s = skip_space(s, end);
     *ps = s;
     if (s == end)
-      return STEP_END;
+      return STEP_EOF;
     if (*s == '>')
       return STEP_GT;
     if (*s != '/')
@@ -100,17 +107,19 @@ static attr_step attr_read(const char **ps, const char *end, hts_tag_attr *at) {
   s = skip_space(s, end);
   if (s == end) {
     *ps = end;
-    return STEP_CUT;
+    return STEP_ATTR_CUT;
   }
   if (*s != '=') {
     *ps = s;
     return STEP_ATTR;
   }
-  /* 13.2.5.35 Before attribute value: within tag->attrs, "=>" has none */
+  /* 13.2.5.35 Before attribute value: "x=>" has an empty value */
   s = skip_space(s + 1, end);
+  at->quote = HTS_TAG_BARE;
+  at->value = hts_span_at(s, 0);
   if (s == end) {
     *ps = end;
-    return STEP_CUT;
+    return STEP_ATTR_CUT;
   }
   if (*s == '"' || *s == '\'') {
     /* 13.2.5.36-37 Attribute value (double- and single-quoted) */
@@ -121,16 +130,15 @@ static attr_step attr_read(const char **ps, const char *end, hts_tag_attr *at) {
     at->quote = quote == '"' ? HTS_TAG_DOUBLE : HTS_TAG_SINGLE;
     at->value = hts_span_between(s, close != NULL ? close : end);
     *ps = close != NULL ? close + 1 : end;
-    return close != NULL ? STEP_ATTR : STEP_CUT;
+    return close != NULL ? STEP_ATTR : STEP_ATTR_CUT;
   }
   /* 13.2.5.38 Attribute value (unquoted) */
   from = s;
   while (s < end && !tag_space(*s) && *s != '>')
     s++;
-  at->quote = HTS_TAG_BARE;
   at->value = hts_span_between(from, s);
   *ps = s;
-  return s < end ? STEP_ATTR : STEP_CUT;
+  return s < end ? STEP_ATTR : STEP_ATTR_CUT;
 }
 
 /* Fill tag as a comment or declaration over [lt, stop). */
@@ -143,19 +151,20 @@ static hts_boolean tag_markup(hts_tag *tag, hts_tag_kind kind, const char *lt,
   return HTS_TRUE;
 }
 
-/* 13.2.5.41 Bogus comment: up to the first '>' at or after from. */
-static hts_boolean tag_bogus(hts_tag *tag, const char *lt, const char *from,
-                             const char *end) {
+/* 13.2.5.41 Bogus comment: up to the first '>'. lt[1] is never one. */
+static hts_boolean tag_decl(hts_tag *tag, const char *lt, const char *end) {
   const char *const gt =
-      (const char *) memchr(from, '>', (size_t) (end - from));
+      (const char *) memchr(lt + 1, '>', (size_t) (end - lt - 1));
 
   return gt != NULL ? tag_markup(tag, HTS_TAG_DECL, lt, gt + 1, HTS_FALSE)
                     : tag_markup(tag, HTS_TAG_DECL, lt, end, HTS_TRUE);
 }
 
 /* 13.2.5.43-52 Comment start to comment end bang, from after "<!--". */
-static hts_boolean tag_comment(hts_tag *tag, const char *lt, const char *s,
-                               const char *end) {
+static hts_boolean tag_comment(hts_tag *tag, hts_tag_page *page, const char *lt,
+                               const char *s) {
+  const char *const end = page->in.p + page->in.len;
+  const char *const last = page->no_comment_end;
   const char *p;
 
   /* 13.2.5.43-44 Comment start (dash): "<!-->" and "<!--->" end at once */
@@ -163,9 +172,10 @@ static hts_boolean tag_comment(hts_tag *tag, const char *lt, const char *s,
     return tag_markup(tag, HTS_TAG_COMMENT, lt, s + 1, HTS_FALSE);
   if (end - s >= 2 && s[0] == '-' && s[1] == '>')
     return tag_markup(tag, HTS_TAG_COMMENT, lt, s + 2, HTS_FALSE);
-  /* 13.2.5.51 Comment end on "-->", 13.2.5.52 Comment end bang on "--!>" */
-  for (p = s; p < end; p++) {
-    p = (const char *) memchr(p, '-', (size_t) (end - p));
+  /* 13.2.5.51 Comment end on "-->", 13.2.5.52 Comment end bang on "--!>".
+     An end starting at last or after is known not to exist. */
+  for (p = s; p < last; p++) {
+    p = (const char *) memchr(p, '-', (size_t) (last - p));
     if (p == NULL)
       break;
     if (end - p >= 3 && p[1] == '-' && p[2] == '>')
@@ -173,6 +183,8 @@ static hts_boolean tag_comment(hts_tag *tag, const char *lt, const char *s,
     if (end - p >= 4 && p[1] == '-' && p[2] == '!' && p[3] == '>')
       return tag_markup(tag, HTS_TAG_COMMENT, lt, p + 4, HTS_FALSE);
   }
+  if (s < last)
+    page->no_comment_end = s;
   /* 13.2.5.45 eof-in-comment */
   return tag_markup(tag, HTS_TAG_COMMENT, lt, end, HTS_TRUE);
 }
@@ -182,6 +194,7 @@ static hts_boolean tag_element(hts_tag *tag, hts_tag_kind kind, const char *lt,
                                const char *s, const char *end) {
   const char *const from = s;
   const char *stop;
+  const char *attrs_end;
   hts_tag_attr at;
   attr_step step;
 
@@ -193,38 +206,46 @@ static hts_boolean tag_element(hts_tag *tag, hts_tag_kind kind, const char *lt,
   do {
     step = attr_read(&stop, end, &at);
   } while (step == STEP_ATTR);
-  tag->cut = step == STEP_CUT || step == STEP_END;
+  tag->cut = step == STEP_ATTR_CUT || step == STEP_EOF;
   tag->self_closing = step == STEP_SLASH_GT;
-  /* a cut tag keeps the attributes that ended before the cut */
-  tag->attrs = kind == HTS_TAG_END
-                   ? hts_span_at(s, 0)
-                   : hts_span_between(s, step == STEP_CUT ? at.name.p : stop);
-  if (step == STEP_GT || step == STEP_SLASH_GT)
-    stop += step == STEP_GT ? 1 : 2;
+  /* Q4: a cut tag keeps the attributes that ended before the cut */
+  attrs_end = step == STEP_ATTR_CUT ? at.name.p : stop;
+  tag->attrs =
+      kind == HTS_TAG_END ? hts_span_at(s, 0) : hts_span_between(s, attrs_end);
+  if (step == STEP_GT)
+    stop += 1;
+  else if (step == STEP_SLASH_GT)
+    stop += 2;
   tag->all = hts_span_between(lt, stop);
   return HTS_TRUE;
 }
 
-hts_boolean hts_tag_read(hts_span in, hts_tag_syntax syntax, hts_tag *tag) {
-  const char *const lt = in.p;
-  const char *const end = in.p + in.len;
+hts_tag_page hts_tag_page_of(hts_span in) {
+  hts_tag_page page;
+
+  page.in = in;
+  page.no_comment_end = in.p + in.len;
+  return page;
+}
+
+hts_boolean hts_tag_read(hts_tag_page *page, const char *lt, hts_tag *tag) {
+  const char *const end = page->in.p + page->in.len;
   const char *s;
 
   memset(tag, 0, sizeof(*tag));
-  tag->syntax = syntax;
-  if (in.len < 2 || lt[0] != '<')
+  if (end - lt < 2 || lt[0] != '<')
     return HTS_FALSE;
   s = lt + 1;
   /* 13.2.5.6 Tag open */
   if (tag_alpha(*s))
     return tag_element(tag, HTS_TAG_START, lt, s, end);
   if (*s == '?')
-    return tag_bogus(tag, lt, s, end);
+    return tag_decl(tag, lt, end);
   if (*s == '!') {
     /* 13.2.5.42 Markup declaration open: DOCTYPE and CDATA end at '>' too */
     if (end - s >= 3 && s[1] == '-' && s[2] == '-')
-      return tag_comment(tag, lt, s + 3, end);
-    return tag_bogus(tag, lt, s + 1, end);
+      return tag_comment(tag, page, lt, s + 3);
+    return tag_decl(tag, lt, end);
   }
   if (*s == '/') {
     /* 13.2.5.7 End tag open: "</" at the input end is text */
@@ -232,24 +253,22 @@ hts_boolean hts_tag_read(hts_span in, hts_tag_syntax syntax, hts_tag *tag) {
       return HTS_FALSE;
     if (tag_alpha(s[1]))
       return tag_element(tag, HTS_TAG_END, lt, s + 1, end);
-    return tag_bogus(tag, lt, s + 1, end);
+    return tag_decl(tag, lt, end);
   }
   return HTS_FALSE;
 }
 
-hts_boolean hts_tag_attr_next(hts_span *rest, hts_tag_syntax syntax,
-                              hts_tag_attr *attr) {
+hts_boolean hts_tag_attr_next(hts_span *rest, hts_tag_attr *attr) {
   const char *s = rest->p;
   const char *const end = rest->p + rest->len;
-  /* within tag->attrs, an attribute that touches the end is whole */
   const attr_step step = attr_read(&s, end, attr);
 
-  (void) syntax;
   *rest = hts_span_between(s, end);
-  return step == STEP_ATTR || step == STEP_CUT;
+  return step == STEP_ATTR || step == STEP_ATTR_CUT;
 }
 
 hts_boolean hts_tag_is(const hts_tag *tag, const char *name) {
+  /* the kind matters for "", the name of every comment */
   return (tag->kind == HTS_TAG_START || tag->kind == HTS_TAG_END) &&
          hts_span_eq_ci(tag->name, hts_span_of(name));
 }
@@ -258,85 +277,87 @@ hts_boolean hts_tag_find(const hts_tag *tag, const char *name,
                          hts_tag_attr *attr) {
   hts_span rest = tag->attrs;
 
-  while (hts_tag_attr_next(&rest, tag->syntax, attr)) {
+  while (hts_tag_attr_next(&rest, attr)) {
     if (hts_span_eq_ci(attr->name, hts_span_of(name)))
       return HTS_TRUE;
   }
   return HTS_FALSE;
 }
 
-/* Script data states, 13.2.5.4 and 13.2.5.20-29. */
-typedef enum script_state {
+/* Script data states, 13.2.5.4 and 13.2.5.20-31, as a mode and the dashes
+   seen last: "escaped dash dash" is SCRIPT_ESCAPED with two dashes. */
+typedef enum script_mode {
   SCRIPT_DATA,
   SCRIPT_ESCAPED,
-  SCRIPT_ESCAPED_DASH,
-  SCRIPT_ESCAPED_DASH_DASH,
-  SCRIPT_DOUBLE,
-  SCRIPT_DOUBLE_DASH,
-  SCRIPT_DOUBLE_DASH_DASH
-} script_state;
+  SCRIPT_DOUBLE /* double escaped */
+} script_mode;
 
 /* Offset of the "</script" that ends a script body, or body.len. */
 static size_t script_body_end(hts_span body) {
   const char *const end = body.p + body.len;
   const hts_span script = hts_span_of("script");
   const char *p = body.p;
-  script_state st = SCRIPT_DATA;
+  script_mode mode = SCRIPT_DATA;
+  int dashes = 0;
 
   while (p < end) {
     const char c = *p;
-    const hts_boolean end_tag = c == '<' && end - p > 1 && p[1] == '/' &&
-                                letters_then_stop(p + 2, end, script) != NULL;
-    const char *dbl;
+    /* the byte after "</script", or NULL */
+    const char *const close = c == '<' && end - p > 1 && p[1] == '/'
+                                  ? letters_then_stop(p + 2, end, script)
+                                  : NULL;
+    const char *open;
 
-    if (end_tag && st < SCRIPT_DOUBLE)
+    if (close != NULL && mode != SCRIPT_DOUBLE)
       return (size_t) (p - body.p);
-    if (st == SCRIPT_DATA) {
+    if (mode == SCRIPT_DATA) {
       /* 13.2.5.18 Script data escape start, after "<!--" */
       if (c == '<' && end - p >= 4 && memcmp(p, "<!--", 4) == 0) {
-        st = SCRIPT_ESCAPED_DASH_DASH;
+        mode = SCRIPT_ESCAPED;
+        dashes = 2;
         p += 4;
       } else {
         p++;
       }
     } else if (c == '-') {
-      st = st == SCRIPT_ESCAPED  ? SCRIPT_ESCAPED_DASH
-           : st == SCRIPT_DOUBLE ? SCRIPT_DOUBLE_DASH
-           : st < SCRIPT_DOUBLE  ? SCRIPT_ESCAPED_DASH_DASH
-                                 : SCRIPT_DOUBLE_DASH_DASH;
+      dashes = dashes < 2 ? dashes + 1 : 2;
       p++;
-    } else if (c == '>' && (st == SCRIPT_ESCAPED_DASH_DASH ||
-                            st == SCRIPT_DOUBLE_DASH_DASH)) {
-      st = SCRIPT_DATA;
+    } else if (c == '>' && dashes == 2) {
+      mode = SCRIPT_DATA;
       p++;
-    } else if (c == '<' && st < SCRIPT_DOUBLE &&
-               (dbl = letters_then_stop(p + 1, end, script)) != NULL) {
+    } else if (c == '<' && mode == SCRIPT_ESCAPED &&
+               (open = letters_then_stop(p + 1, end, script)) != NULL) {
       /* 13.2.5.26 Script data double escape start: "<script" */
-      st = SCRIPT_DOUBLE;
-      p = dbl;
-    } else if (c == '<' && st >= SCRIPT_DOUBLE && end - p > 1 && p[1] == '/' &&
-               (dbl = letters_then_stop(p + 2, end, script)) != NULL) {
-      /* 13.2.5.31 Script data double escape end: "</script" */
-      st = SCRIPT_ESCAPED;
-      p = dbl;
+      mode = SCRIPT_DOUBLE;
+      dashes = 0;
+      p = open;
+    } else if (close != NULL) {
+      /* 13.2.5.31 Script data double escape end: "</script" when double */
+      mode = SCRIPT_ESCAPED;
+      dashes = 0;
+      p = close;
     } else {
-      st = st < SCRIPT_DOUBLE ? SCRIPT_ESCAPED : SCRIPT_DOUBLE;
+      dashes = 0;
       p++;
     }
   }
   return body.len;
 }
 
-size_t hts_tag_body_end(hts_span body, hts_span name) {
+size_t hts_tag_body_end(hts_span body, const char *name) {
+  const hts_span word = hts_span_of(name);
   const char *const end = body.p + body.len;
   const char *p = body.p;
 
-  if (hts_span_eq_ci(name, hts_span_of("script")))
+  /* an empty name closes nothing, and an empty body has no pointer */
+  if (word.len == 0 || body.len == 0)
+    return body.len;
+  if (hts_streq_ci(name, "script"))
     return script_body_end(body);
   /* 13.2.5.9-14 RCDATA and RAWTEXT end tag: only the appropriate one */
   while ((p = (const char *) memchr(p, '<', (size_t) (end - p))) != NULL) {
     if (end - p > 1 && p[1] == '/' &&
-        letters_then_stop(p + 2, end, name) != NULL)
+        letters_then_stop(p + 2, end, word) != NULL)
       return (size_t) (p - body.p);
     p++;
   }

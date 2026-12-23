@@ -1,0 +1,29 @@
+#!/bin/bash
+#
+# The tag reader (src/htstag.c) against the WHATWG oracle (tools/tagtok.py):
+# the case file still holds the oracle's tokens, and seeded random inputs.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+top="${top_srcdir:-..}"
+skip_on_windows "a Windows python under wsl2 reads no POSIX path"
+python=$(find_python) || skip "python3 not found"
+
+work=
+cleanup() {
+    test -z "$work" || rm -rf "$work"
+}
+trap 'set +e; cleanup' EXIT
+trap 'set +e; cleanup; exit 1' HUP INT TERM
+work=$(mktemp -d ./tag-oracle.XXXXXX)
+
+# the oracle runs here, so a stale expected token fails
+"$python" "$top/tools/tag-read-diff.py" check "$top/tests/tag-read-cases.txt" >"$work/check.log" ||
+    fail_dump "the case file disagrees with the oracle" "$work/check.log"
+"$python" "$top/tools/tag-read-diff.py" random --httrack "$(httrack_path)" \
+    --seed 20261223 --count 20000 >"$work/random.log" ||
+    fail_dump "the reader disagrees with the oracle" "$work/random.log"
+assert_eq "tag-read-diff: 20000 inputs, 0 differ" "$(tail -n 1 "$work/random.log")"

@@ -35,7 +35,7 @@ RAWTEXT_TAGS = {"style", "xmp", "iframe", "noembed", "noframes", "noscript"}
 # "chrome": WHATWG with scripting on. "mirror": httrack's deliberate
 # deviations K1-K4: noscript, noframes and noembed content is markup, a
 # comment with no end left closes at the first '>', and a start tag cut by
-# EOF outside a quote is kept.
+# EOF outside a quote is kept. Also Q5: a NUL byte is a space.
 PROFILES = ("chrome", "mirror")
 MIRROR_MARKUP = {"noscript", "noframes", "noembed"}
 
@@ -92,6 +92,8 @@ class Tokenizer:
             raise ValueError("unknown profile %r" % profile)
         self.mirror = profile == "mirror"
         self.rawtext = RAWTEXT_TAGS - MIRROR_MARKUP if self.mirror else RAWTEXT_TAGS
+        if self.mirror:
+            src = src.replace("\0", " ")
         # 13.2.3.5 Preprocessing the input stream: CR LF and CR become LF
         n, pos = [], []
         i = 0
@@ -414,7 +416,9 @@ class Tokenizer:
                 return self.cut(tok, lt, False)
             c = s[i]
             if c == ">":
-                continue  # missing-attribute-value: '>' ends the tag
+                # missing-attribute-value: '>' ends the tag, the value is empty
+                a.value, a.vspan, a.quote = "", self.raw(i, i), ""
+                continue
             if c in "\"'":
                 # 13.2.5.36/37 Attribute value (double/single-quoted) state
                 q = c
