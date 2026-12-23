@@ -91,13 +91,13 @@ stub two1/A.class two2/A.class
 args+=(--found two2/A.class
     --file-matches applet-two.html '^<applet   codebase="two2/" code="A\.class">j$')
 
-# a '<' inside a tag or end tag opens no applet for the '/' rule, as on master
+# a '<' inside a tag or end tag opens no applet for the '/' rule
 page applet-nested '<x <applet/code=A.class codebase=an/>j<p>t</p <applet/code=B.class codebase=bn/>k'
 stub an/A.class bn/B.class
 args+=(--not-found an/A.class --not-found bn/B.class
     --file-matches applet-nested.html '^<x <applet/code=A\.class codebase=an/>j<p>t</p <applet/code=B\.class codebase=bn/>k$')
 
-# master's rules inside an open tag: a \v is a blank, a '<' in a value keeps
+# the old rules inside an open tag: a \v is a blank, a '<' in a value keeps
 # the outer walk, "<style/" opens a style body, and the swap finds codebase=
 page nested-vtab $'<x <img\vsrc=nested-vtab.png>t'
 page nested-value '<a title="<applet code=A.class codebase=nv/>">t</a>'
@@ -108,12 +108,32 @@ args+=(--found nested-vtab.png --not-found nv/A.class --found nested-style.png
     --found ns/A.class
     --file-matches nested-value.html 'code=A\.class codebase=nv/>')
 
-# pinned, not right: a name right after '<' reads as an attribute, as on master
+# one case per clause of the old walk and name rule: name, page, saved page
+while IFS=$'\t' read -r name html saved; do
+    page "$name" "$html"
+    args+=(--file-matches "$name.html" "$saved")
+done <<'EOF'
+nw-gt	<x <applet code=NA.class >j<p q=1>	^<x <applet code=NA\.class >j<p q=1>$
+nw-slash	<x <y a/=" xml:base=sub/ ">t	^<x <y a/=" xml:base="" ">t$
+nw-gtname	<x <applet code=NB.class codebase=nb/ q>j<p r=1>	^<x <applet  q codebase="nb/" code=NB\.class>j<p r=1>$
+nw-blanks	<x q = 'a <y xml:base=sub/>'>t	^<x q = 'a <y xml:base=sub/>'>t$
+nw-gtquote	<x <applet code=NC.class codebase=nc/ q="a>b">j	^<x <applet  q="a>b" codebase="nc/" code=NC\.class>j$
+nw-outer-gt	<x q==">" <y xml:base=sub/>t	^<x q==">" <y xml:base="">t$
+nw-inner-gt	<x <y q==">" xml:base=sub/>t	^<x <y q==">" xml:base=sub/>t$
+nw-script-end	<script a='b>x</script <y xml:base=sub/>t	^<script a='b>x</script <y xml:base="">t$
+nw-lt	<x <xml:base=sub/>t	^<x <xml:base="">t$
+EOF
+page nw-quote-name '<x <"script>var a="<img src=nw-q.png>";</script>'
+page nw-script '<x <script/x>var a="<img src=nw-s.png>";</script>'
+stub nw-q.png nw-s.png NA.class nb/NB.class nc/NC.class
+args+=(--not-found nw-q.png --not-found nw-s.png)
+
+# pinned, not right: a name right after '<' reads as an attribute
 page lt-attr '<src=lt-attr.png>t'
 stub lt-attr.png
 args+=(--found lt-attr.png)
 
-# after a script's end tag, the applet is swapped as on master
+# after a script's end tag, the applet is swapped
 page applet-closer '<script>x</script <applet code=Q codebase=ac/>j'
 stub ac/Q.class Q
 args+=(--found ac/Q.class --not-found Q)

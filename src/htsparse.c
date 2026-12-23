@@ -646,18 +646,17 @@ static hts_boolean link_role_is_base(const hts_link_role role) {
   return role == HTS_LINK_BASE || role == HTS_LINK_CODEBASE;
 }
 
-/* TODO: master's walk, kept for a '<' opened inside a tag until the reader
-   ends tags (PR 4). Step from the attribute at s to the next one of its tag,
-   or to the '>' that closes the tag. Return end when s is that '>', or when
-   the page runs out first. */
+/* The old attribute walk, for a nested tag (see parse_state's nested). Step
+   from the attribute at s to the next one of its tag, or to the '>' that
+   closes the tag. Return end when s is that '>', or when the page runs out
+   first. The page holds no NUL, because htsparse() turns each into a space. */
 static const char *tag_attr_next(const char *s, const char *const end) {
-  if (s >= end || *s == '\0' || *s == '>')
+  if (s >= end || *s == '>')
     return end;
   // the name owns its first byte, even a '='
   do {
     s++;
-  } while (s < end && *s != '\0' && *s != '=' && *s != '/' && *s != '>' &&
-           !is_realspace(*s));
+  } while (s < end && *s != '=' && *s != '/' && *s != '>' && !is_realspace(*s));
   while (s < end && is_realspace(*s))
     s++;
   if (s < end && *s == '=') {
@@ -667,18 +666,18 @@ static const char *tag_attr_next(const char *s, const char *const end) {
     if (s < end && (*s == '"' || *s == '\'')) {
       const char quote = *s++;
 
-      while (s < end && *s != '\0' && *s != quote)
+      while (s < end && *s != quote)
         s++;
       if (s < end && *s == quote)
         s++;
     } else {
-      while (s < end && *s != '\0' && *s != '>' && !is_realspace(*s))
+      while (s < end && *s != '>' && !is_realspace(*s))
         s++;
     }
   }
   while (s < end && (is_realspace(*s) || *s == '/'))
     s++;
-  return s < end && *s != '\0' ? s : end;
+  return s;
 }
 
 /* Return the next attribute after the one at s called name, or the tag's '>'
@@ -2512,9 +2511,11 @@ typedef struct parse_state {
     hts_tag_kind kind;           /* HTS_TAG_START or HTS_TAG_END */
     hts_span name;               /* its name, past blanks when lax */
     hts_boolean lax;             /* the reader reads no tag at this '<' */
-    hts_boolean nested;          /* this '<' opened inside another tag */
-    hts_span nested_name;        /* if nested, the name as master read it */
-    const char *attr_scan;       /* how far master's walk has read */
+    /* A '<' inside an open tag keeps the old attribute walk and name rule
+       until the tag reader ends tags, and every nested branch goes then. */
+    hts_boolean nested;
+    hts_span nested_name;        /* if nested, the name by the old rule */
+    const char *attr_scan;       /* how far the old walk has read */
     hts_span attr_rest;          /* what at_tag_attr() has not read yet */
     const char *attr_at;         /* where the last attribute read starts */
     const char *intag_startattr; /* start of the current attribute */
@@ -2840,7 +2841,7 @@ static const char *tag_attr_walk(parse_state *const ps) {
 /* Does a real attribute start at the cursor, not a word in a quoted value?
    Each call resumes the walk where the last one ended. */
 static hts_boolean at_tag_attr(parse_state *const ps, const htsblk *const r) {
-  if (ps->tag.nested) { // master's walk
+  if (ps->tag.nested) { // the old walk
     const char *s = ps->tag.attr_scan;
 
     while (s < ps->html && *s != '>')
@@ -2855,8 +2856,7 @@ static hts_boolean at_tag_attr(parse_state *const ps, const htsblk *const r) {
    "< style>", which tag_read_is() refuses. */
 static hts_boolean tag_name_is(const parse_state *const ps,
                                const char *const name) {
-  // TODO: a nested '<' is read as master read it until the reader ends tags
-  if (ps->tag.nested)
+  if (ps->tag.nested) // the old name rule
     return hts_span_eq_ci(ps->tag.nested_name, hts_span_of(name));
   return ps->tag.kind == HTS_TAG_START &&
          hts_span_eq_ci(ps->tag.name, hts_span_of(name));
@@ -2981,21 +2981,22 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
   for (ps->tag.intag_name = ps->html + 1; is_realspace(*ps->tag.intag_name);
        ps->tag.intag_name++)
     ;
-  // master's walk restarts unless this '<' is in a value of the open tag
+  // set first, because at_tag_attr() and tag_name_is() read it
   ps->tag.nested = in_tag;
-  if (in_tag && ps->tag.intag_start_valid)
-    (void) at_tag_attr(ps, r);
-  if (ps->html >= ps->tag.attr_scan)
-    ps->tag.attr_scan = ps->tag.intag_name;
-  if (in_tag) { // past blanks and quotes, then letters, digits and '/'
+  if (ps->tag.nested) {
+    // the name skips blanks and quotes, then runs over letters, digits and '/'
     const char *const from = ps->html + 1 + strspn(ps->html + 1, HTS_SPACES);
     const char *to = from;
 
-    while (to - from < TAG_NAME_MAX &&
-           (hts_isalnum((unsigned char) *to) || *to == '/'))
+    if (ps->tag.intag_start_valid) // move the old walk up to this '<'
+      (void) at_tag_attr(ps, r);
+    while (hts_isalnum((unsigned char) *to) || *to == '/')
       to++;
     ps->tag.nested_name = hts_span_between(from, to);
   }
+  // the old walk passes this '<' only when it sits inside a value
+  if (ps->html >= ps->tag.attr_scan)
+    ps->tag.attr_scan = ps->tag.intag_name;
   tag_name_read(ps, r);
   ps->tag.intag_start_valid = 1;
   codebase[0] = '\0'; // a codebase belongs to one tag
@@ -3107,6 +3108,15 @@ static hts_boolean comment_ends_at(const char *gt, const char *start) {
          (gt - start >= 7 && gt[-1] == '!' && gt[-2] == '-' && gt[-3] == '-');
 }
 
+/* Is the open tag a <script> or <style>, as the name rule of its kind reads
+   it? */
+static hts_boolean raw_text_open(const parse_state *const ps,
+                                 const char *const name) {
+  // a nested name keeps the '/' of "<style/>", so the byte after it decides
+  return ps->tag.nested ? raw_text_tag(ps->tag.nested_name.p, name)
+                        : tag_name_is(ps, name);
+}
+
 /* End the tag, event handler or comment this '>' closes, entering a script
    or style body. */
 static void parse_tag_close(parse_state *const ps, const httrackp *const opt,
@@ -3132,10 +3142,8 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt,
 
     if (ps->tag.intag_start_valid) {
       // "< style>" stays a tag, as on master, but "<style-x>" is none
-      css = ps->tag.nested ? !raw_text_tag(ps->tag.nested_name.p, "script")
-                           : !tag_name_is(ps, "script");
-      if (!css || (ps->tag.nested ? raw_text_tag(ps->tag.nested_name.p, "style")
-                                  : tag_name_is(ps, "style")))
+      css = !raw_text_open(ps, "script");
+      if (!css || raw_text_open(ps, "style"))
         body_end = raw_text_end(ps->html + 1, end, css);
     }
 
@@ -3558,14 +3566,14 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
                                               const htsblk *const r) {
   // as in a browser, "<img/src=" splits two words and a \v joins them
   const char prev = ps->html[-1];
-  // not after a '<' inside an open tag, which is text to a browser
-  const hts_boolean after_slash = prev == '/' && ps->tag.intag_start_valid &&
-                                  !ps->tag.nested && at_tag_attr(ps, r);
-  const char prevc = after_slash ? ' ' : prev;
+  // a real attribute glued to a '/' or a quote; never after a nested '<'
+  const hts_boolean joined =
+      ps->tag.intag_start_valid && !ps->tag.nested && at_tag_attr(ps, r);
+  const char prevc = joined ? ' ' : prev;
 
   // past this gate a name follows a blank or '<', so no match rechecks it
   if (prev == '<' || (is_space(prev) && (prev != '\v' || ps->tag.nested)) ||
-      after_slash) {
+      joined) {
     // <a href=..: an HTML link
     lk->p = __rech_tageq(ps->html, "href");
     if (lk->p) { // is it a <base href>?
@@ -3700,24 +3708,18 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
             const char *b = end;
             hts_tag_attr at;
 
-            if (ps->tag.nested) { // master's walk
+            if (ps->tag.nested) { // the old walk
               a = tag_attr_find(ps->html, end, "codebase");
-              if (a < end && *a != '>')
-                b = tag_attr_find(a, end, NULL);
-              else
-                a = NULL;
+              b = tag_attr_find(a, end, NULL); // end when a is end or the '>'
             } else {
               while (hts_tag_attr_next(&rest, &at)) {
                 if (a == NULL && at.quote != HTS_TAG_NO_VALUE &&
                     hts_span_eq_ci(at.name, hts_span_of("codebase")))
                   a = at.name.p;
               }
-              // the walk stops at the '>', or at the '/' of "/>"
-              if (rest.len != 0) {
-                b = rest.len > 1 && *rest.p == '/' ? rest.p + 1 : rest.p;
-                if (*b != '>')
-                  b = end;
-              }
+              // the walk stops at the '>', at the '/' of "/>", or at end
+              if (rest.len != 0)
+                b = *rest.p == '/' ? rest.p + 1 : rest.p;
             }
             // the swap drops the byte before codebase=, so it must be a blank
             if (a != NULL && is_realspace(a[-1])) {
@@ -5113,7 +5115,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
     if (!*stre->error_) {
       parse_state ps_store = {
           .html = r->adr,
-          .tag = {.intag_start = r->adr, .attr_scan = r->adr},
+          .tag = {.intag_start = r->adr},
           .script = {.inscript_state_pos = INSCRIPT_START,
                      .body = r->adr,
                      .body_end = r->adr,
