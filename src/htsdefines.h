@@ -194,6 +194,16 @@ typedef const char *(*t_hts_htmlcheck_query3)(t_hts_callbackarg *carg,
 /** query3 answer HTS_WIZARD_SCOPE_EXCLUDE + k drops that k-th host scope. */
 #define HTS_WIZARD_SCOPE_EXCLUDE 2000
 
+/* The fixed query3 answers, which a front end returns as decimal text. CLI
+   users type these numbers, so their values never change. */
+#define HTS_WIZARD_IGNORE_LINK 0      /**< drop this link */
+#define HTS_WIZARD_IGNORE_DIR 1       /**< drop its directory and below */
+#define HTS_WIZARD_IGNORE_HOST 2      /**< drop its whole host */
+#define HTS_WIZARD_GET_PAGE 4         /**< take the page but no link in it */
+#define HTS_WIZARD_MIRROR_DIR 5       /**< take its directory and below */
+#define HTS_WIZARD_MIRROR_HOST 6      /**< take its whole host */
+#define HTS_WIZARD_MIRROR_DIR_FILES 7 /**< take the files of its directory */
+
 /** Fires repeatedly while the mirror runs, so keep it cheap. @p back is the
     array of @p back_max transfer slots and @p back_index the slot this tick is
     about, or -1 for none. Despite their names, @p lien_tot carries the index of
