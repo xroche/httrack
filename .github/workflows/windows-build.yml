@@ -335,6 +335,41 @@ jobs:
           bash tests/install-headers-sweep.sh --backend cl --srcdir . -- @inc
           if ($LASTEXITCODE -ne 0) { throw "the installed headers do not compile standalone and pairwise" }
 
+      # The built-in OPENSSLDIR is under C:\Program Files, which any user can
+      # create when Windows is on another drive.
+      - name: Check the engine ignores a planted openssl.cnf
+        if: env.RUNNABLE == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -property installationPath | Select-Object -First 1
+          if (-not $vs) { throw "Visual Studio not found" }
+          Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          $arch = $env:MACHINE.ToLower()
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation `
+            -DevCmdArguments "-arch=$arch -host_arch=x64"
+          $tree = "src\vcpkg_installed\$arch-windows\$arch-windows"
+          $out = (Resolve-Path "src\${{ matrix.platform }}\Release").Path
+          $tmp = $env:RUNNER_TEMP
+          # Loading this config fails, because the provider it activates does not exist.
+          Set-Content -LiteralPath "$tmp\planted.cnf" -Value @(
+            "config_diagnostics = 1", "openssl_conf = init", "[init]", "providers = prov",
+            "[prov]", "planted = planted_sect", "[planted_sect]", "activate = 1")
+          Set-Content -LiteralPath "$tmp\probe.c" -Value @(
+            "#include <openssl/ssl.h>",
+            "int main(void) { return OPENSSL_init_ssl(0, NULL) == 1; }")
+          cl /nologo /I "$tree\include" "$tmp\probe.c" /Fo"$tmp\probe.obj" /Fe"$tmp\probe.exe" `
+            /link /LIBPATH:"$tree\lib" libssl.lib libcrypto.lib
+          if ($LASTEXITCODE -ne 0) { throw "the probe did not build" }
+          $env:PATH = "$out;$env:PATH"
+          $env:OPENSSL_CONF = "$tmp\planted.cnf"
+          # Control: a default init must fail on this config, or the check below proves nothing.
+          & "$tmp\probe.exe"
+          if ($LASTEXITCODE -ne 0) { throw "OpenSSL accepted the planted config, so it cannot test httrack" }
+          & "$out\httrack.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "httrack.exe read the planted openssl.cnf" }
+
       - name: Restore the WSL rootfs
         if: env.RUNNABLE == 'true'
         id: wslrootfs
