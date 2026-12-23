@@ -718,9 +718,12 @@ HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_reload_status(httrackp *opt,
 
 /** Are the @p n @p words safe to pass to hts_main2() when they come from a
     file the user did not write, such as the URL or scan-rules box of a
-    downloaded project? URLs, +/- filters and the options a profile can set
-    are safe. Any other option is refused, as is one that takes a value the
-    profile would not build, a NULL word and a negative @p n.
+    downloaded project? Pass the whole box at once, split exactly as it will
+    reach hts_main2(), because an option and its value are two words. URLs,
+    +/- filters and the options a profile can set, in the spelling a profile
+    writes, are safe. Any other option is refused even when harmless, so ask
+    the user rather than drop it. A value the profile would not build, a NULL
+    word and a negative @p n are refused too.
     @p bad_index, unless NULL, gets the index of the first refused word, or -1.
     @return HTS_TRUE when every word is safe. */
 HTS_CHECK_RESULT HTSEXT_API hts_boolean
