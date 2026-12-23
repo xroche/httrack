@@ -119,9 +119,9 @@ for kind in "" -meta -comment -css -blanks -equiv; do
     crawl_page "big$kind.html" "big$kind"
     test -f "${tmpdir}/big$kind/127.0.0.1_${SRV_PORT}/big$kind.html" ||
         fail "big$kind.html not mirrored"
-    # CPU time ignores a loaded runner (#2857). Where the shell sees no CPU for
-    # httrack, as with a native Windows one, compare wall time instead.
-    if test "$cpu" -gt 0; then
+    # CPU time ignores a loaded runner (#2857). This shell cannot see the CPU of
+    # a native Windows httrack, only of its launcher, so Windows uses wall time.
+    if ! target_is_windows; then
         test "$cpu" -le $((twin_cpu * 6 + 5000)) ||
             fail "big$kind.html took ${cpu}ms of CPU, its twin ${twin_cpu}ms"
     else
