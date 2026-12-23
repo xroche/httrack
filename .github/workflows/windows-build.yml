@@ -194,6 +194,41 @@ jobs:
             Write-Host "found $dir\$f"
           }
 
+      # Consumers (WinHTTrack, HTTraQt) take the engine from this prefix.
+      - name: Install into a prefix
+        shell: pwsh
+        run: |
+          $prefix = "$env:RUNNER_TEMP\httrack-prefix"
+          & tools/windows-install.ps1 -Prefix $prefix -Platform ${{ matrix.platform }}
+          foreach ($f in @("bin\libhttrack.dll", "bin\httrack.exe", "lib\libhttrack.lib",
+                           "include\httrack\httrack-library.h", "include\httrack\htssafe.h", "include\openssl\ssl.h",
+                           "share\httrack\lang.def", "share\httrack\lang.indexes",
+                           "share\httrack\lang\English.txt", "share\httrack\templates\index-body.html",
+                           "share\doc\httrack\html\index.html", "share\doc\httrack\license.txt",
+                           "share\doc\httrack\THIRD-PARTY-NOTICES.txt")) {
+            if (-not (Test-Path -LiteralPath "$prefix\$f")) { throw "the prefix lacks $f" }
+          }
+          $notices = Get-Content -LiteralPath "$prefix\share\doc\httrack\THIRD-PARTY-NOTICES.txt" -Raw
+          # Each port's own copyright text, not only its title, must be in the file.
+          $triplet = "$($env:MACHINE.ToLower())-windows"
+          foreach ($port in @("openssl", "zlib")) {
+            $text = (Get-Content -LiteralPath "src\vcpkg_installed\$triplet\$triplet\share\$port\copyright" -Raw).Trim()
+            if ($notices -notmatch "(?m)^$port \(" -or -not $notices.Contains($text)) { throw "THIRD-PARTY-NOTICES.txt lacks the $port notice" }
+          }
+          if ($notices -notmatch "(?m)^httrack \(") { throw "THIRD-PARTY-NOTICES.txt lacks httrack's notice" }
+          if ($env:RUNNABLE -eq "true") {
+            & "$prefix\bin\httrack.exe" --version
+            if ($LASTEXITCODE -ne 0) { throw "the installed httrack.exe did not run" }
+          }
+          # Control: a DLL no vcpkg port installs must fail the notice check.
+          $stray = "src\${{ matrix.platform }}\Release\no-such-port.dll"
+          Set-Content -LiteralPath $stray -Value ""
+          $failed = $false
+          try { & tools/windows-install.ps1 -Prefix "$env:RUNNER_TEMP\control-prefix" -Platform ${{ matrix.platform }} }
+          catch { $failed = $_.Exception.Message -match "no-such-port\.dll has no notice" }
+          finally { Remove-Item -LiteralPath $stray }
+          if (-not $failed) { throw "a DLL without a notice did not fail the install" }
+
       # A CRT split across the exe/DLL boundary links fine and crashes on the
       # first cross-heap free, so assert both sides import the *same* vcruntime.
       # Also assert the machine type: Test-Path alone would accept an x64 binary
@@ -334,6 +369,66 @@ jobs:
           $inc = @($dirs | ForEach-Object { "-I" + $_.FullName })
           bash tests/install-headers-sweep.sh --backend cl --srcdir . -- @inc
           if ($LASTEXITCODE -ne 0) { throw "the installed headers do not compile standalone and pairwise" }
+
+      # The built-in OPENSSLDIR is under C:\Program Files, which any user can
+      # create when Windows is on another drive.
+      - name: Check the engine ignores a planted openssl.cnf
+        if: env.RUNNABLE == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -property installationPath | Select-Object -First 1
+          if (-not $vs) { throw "Visual Studio not found" }
+          Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          $arch = $env:MACHINE.ToLower()
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation `
+            -DevCmdArguments "-arch=$arch -host_arch=x64"
+          $tree = "src\vcpkg_installed\$arch-windows\$arch-windows"
+          $out = (Resolve-Path "src\${{ matrix.platform }}\Release").Path
+          $tmp = $env:RUNNER_TEMP
+          $marker = "$tmp\planted-loaded"
+          # The planted DLL leaves a marker file when anything loads it.
+          Set-Content -LiteralPath "$tmp\planted.c" -Value @(
+            "#include <windows.h>", "#include <stdio.h>", "#include <stdlib.h>",
+            "BOOL WINAPI DllMain(HINSTANCE h, DWORD r, LPVOID p) {",
+            "  const char *f = getenv(""PLANTED_MARKER""); FILE *fp;",
+            "  if (r == DLL_PROCESS_ATTACH && f != NULL && (fp = fopen(f, ""w"")) != NULL) fclose(fp);",
+            "  return TRUE; }",
+            "__declspec(dllexport) int OSSL_provider_init(void) { return 0; }")
+          cl /nologo /LD "$tmp\planted.c" /Fo"$tmp\planted.obj" /Fe"$tmp\planted.dll"
+          if ($LASTEXITCODE -ne 0) { throw "the planted DLL did not build" }
+          $cnf = @(
+            "openssl_conf = init", "[init]", "providers = prov", "[prov]", "planted = planted_sect",
+            "[planted_sect]", "module = $("$tmp\planted.dll" -replace '\\', '/')", "activate = 1")
+          # With an argument the probe prints OPENSSLDIR, otherwise it starts OpenSSL with its defaults.
+          Set-Content -LiteralPath "$tmp\probe.c" -Value @(
+            "#include <stdio.h>", "#include <openssl/ssl.h>",
+            "int main(int argc, char **argv) { (void) argv;",
+            "  if (argc > 1) { puts(OpenSSL_version(OPENSSL_DIR)); return 0; }",
+            "  OPENSSL_init_ssl(0, NULL); return 0; }")
+          cl /nologo /I "$tree\include" "$tmp\probe.c" /Fo"$tmp\probe.obj" /Fe"$tmp\probe.exe" `
+            /link /LIBPATH:"$tree\lib" libssl.lib libcrypto.lib
+          if ($LASTEXITCODE -ne 0) { throw "the probe did not build" }
+          $env:PATH = "$out;$env:PATH"
+          $env:PLANTED_MARKER = $marker
+          # Plant openssl.cnf where a user would, in the OPENSSLDIR built into libcrypto.
+          Remove-Item Env:OPENSSL_CONF -ErrorAction SilentlyContinue
+          $dir = & "$tmp\probe.exe" dir
+          if ($dir -notmatch '^OPENSSLDIR: "(.+)"$') { throw "unexpected OPENSSLDIR line: $dir" }
+          New-Item -ItemType Directory -Force -Path $Matches[1] | Out-Null
+          $planted = Join-Path $Matches[1] "openssl.cnf"
+          Set-Content -LiteralPath $planted -Value $cnf
+          # Every other OpenSSL on the runner reads this file too, Python's included.
+          try {
+            # Control: a default OpenSSL init must load the planted DLL, or the check below proves nothing.
+            & "$tmp\probe.exe"
+            if (-not (Test-Path -LiteralPath $marker)) { throw "a default OpenSSL init did not load the planted DLL, so it cannot test httrack" }
+            Remove-Item -LiteralPath $marker
+            & "$out\httrack.exe" --version
+            if (Test-Path -LiteralPath $marker) { throw "httrack.exe read the planted openssl.cnf and loaded its DLL" }
+            if ($LASTEXITCODE -ne 0) { throw "httrack.exe exited $LASTEXITCODE" }
+          } finally { Remove-Item -LiteralPath $planted }
 
       - name: Restore the WSL rootfs
         if: env.RUNNABLE == 'true'

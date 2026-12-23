@@ -18,6 +18,46 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 1 \
     --log-found '"File too big".*warcgz/big\.bin' \
     httrack 'BASEURL/warcgz/big.bin' -m100000
 
+# A filter size rule judges the decoded size too: 195 KB passes 300, not 100.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 2 \
+    --not-found 'warcgz/big.bin' \
+    --not-found 'warcgz/big.html' \
+    --log-found '"File too big".*warcgz/big\.bin' \
+    --log-found '"File too big".*warcgz/big\.html' \
+    httrack 'BASEURL/warcgz/big.bin' 'BASEURL/warcgz/big.html' '-*/big.*[>100]'
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --found 'warcgz/big.bin' \
+    --found 'warcgz/big.html' \
+    httrack 'BASEURL/warcgz/big.bin' 'BASEURL/warcgz/big.html' '-*/big.*[>300]'
+# A minimum rule waits for the decoded size, even beside a maximum: the coded
+# body is under 1 KB.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --found 'warcgz/big.bin' \
+    --found 'warcgz/big.html' \
+    httrack 'BASEURL/warcgz/big.bin' 'BASEURL/warcgz/big.html' \
+    '-*/big.*[<100]' '-*/big.*[>300]'
+bash "$top_srcdir/tests/local-crawl.sh" --errors 2 \
+    --not-found 'warcgz/big.bin' \
+    --not-found 'warcgz/big.html' \
+    httrack 'BASEURL/warcgz/big.bin' 'BASEURL/warcgz/big.html' '-*/big.*[<300]'
+
+# A .gz kept packed, and a 404 page, keep the coded-size check.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 2 \
+    --log-found '"File too big".*warcgz/packed\.gz' \
+    --log-found '"File too big".*warcgz/missing\.html' \
+    --not-found 'warcgz/packed.gz' \
+    --found 'warcgz/big.bin' \
+    httrack 'BASEURL/warcgz/packed.gz' 'BASEURL/warcgz/missing.html' \
+    'BASEURL/warcgz/big.bin' '-*/packed.gz*[<100]' '-*/missing.html*[<100]'
+
+# -%B keeps an announced gzip body that never came, which is empty.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 1 \
+    --log-found '"File too big".*warcgz/empty\.html' \
+    --not-found 'warcgz/empty.html' \
+    --found 'warcgz/big.bin' \
+    httrack 'BASEURL/warcgz/empty.html' 'BASEURL/warcgz/big.bin' \
+    '-*/empty.html*[<100]' -%B
+
 # Without -m, a body decoding past 256 MiB is refused the same way.
 bash "$top_srcdir/tests/local-crawl.sh" --errors 1 \
     --not-found 'warcgz/huge.bin' \

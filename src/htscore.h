@@ -406,6 +406,9 @@ char **hts_setfilters_take(httrackp *opt);
    robots.txt and then the link itself, so both must still fit. */
 hts_boolean hts_maxlinks_no_room(const httrackp *opt);
 
+/* Will the end-of-update purge delete the files this run dropped? */
+hts_boolean hts_purge_deletes(const httrackp *opt);
+
 /* Record a link on the heap. All strings are copied (caller keeps ownership).
    HTS_FALSE when the link limit (opt->maxlink) is reached or memory ran out. */
 hts_boolean hts_record_link(httrackp *opt, const char *address,

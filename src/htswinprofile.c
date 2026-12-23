@@ -696,13 +696,24 @@ static hts_boolean wp_is_option(const char *w) {
 }
 
 /* Is the decoded address D free of '@', posts, bundles and non-web schemes? */
+/* Does D hold a "file:" no letter or digit sticks to? The engine reads one
+   behind a '#' or a space as a local file. */
+static hts_boolean wp_has_file_scheme(const char *d) {
+  const char *f;
+
+  for (f = d; (f = strstrcase(f, "file:")) != NULL; f++)
+    if (f == d || !hts_isalnum((unsigned char) f[-1]))
+      return HTS_TRUE;
+  return HTS_FALSE;
+}
+
 static hts_boolean wp_decoded_address_ok(const char *d) {
   static const char *const web[] = {HTS_SPAN_WORDS("http", "https", "ftp")};
   hts_boolean behind = HTS_FALSE;
 
   while (*d == ' ')
     d++;
-  if (*d == '@' || strstrcase(d, POSTTOK) != NULL ||
+  if (*d == '@' || wp_has_file_scheme(d) || strstrcase(d, POSTTOK) != NULL ||
       strstrcase(d, HTS_BUNDLE_SUFFIX) != NULL || !wp_printable(d, HTS_TRUE))
     return HTS_FALSE;
   for (;;) {
@@ -752,7 +763,8 @@ static hts_boolean wp_url_ok(const char *w) {
 static hts_boolean wp_address_ok(const char *w) {
   if (wp_prescanned(w))
     return HTS_FALSE;
-  return w[0] == '+' || w[0] == '-' || wp_url_ok(w);
+  /* the engine splits rules on control bytes, so one could hide a seed */
+  return w[0] == '+' || w[0] == '-' ? wp_printable(w, HTS_TRUE) : wp_url_ok(w);
 }
 
 /* hts_scan_token() over KEY's value: each --host-alias rule, glued across a
@@ -1137,18 +1149,35 @@ static hts_boolean wp_word_allowed(const char *w, const char *value,
 }
 
 /* An option that only passed hts_check_option() is refused here. */
-hts_boolean hts_winprofile_allowed(const char *const *words, size_t n) {
-  size_t i;
+HTSEXT_API hts_boolean hts_profile_words_safe(int n, const char *const *words,
+                                              int *bad_index) {
+  int i;
 
+  if (bad_index != NULL)
+    *bad_index = -1;
+  if (n < 0)
+    return HTS_FALSE;
+  if (n > 0 && words == NULL) {
+    if (bad_index != NULL)
+      *bad_index = 0;
+    return HTS_FALSE;
+  }
   for (i = 0; i < n; i++) {
     hts_boolean took;
 
-    if (!wp_word_allowed(words[i], i + 1 < n ? words[i + 1] : NULL, &took))
+    if (!wp_word_allowed(words[i], i + 1 < n ? words[i + 1] : NULL, &took)) {
+      if (bad_index != NULL)
+        *bad_index = i;
       return HTS_FALSE;
+    }
     if (took)
       i++;
   }
   return HTS_TRUE;
+}
+
+hts_boolean hts_winprofile_allowed(const char *const *words, size_t n) {
+  return n <= INT_MAX && hts_profile_words_safe((int) n, words, NULL);
 }
 
 HTSEXT_API void hts_winprofile_argv_free(char **argv) {

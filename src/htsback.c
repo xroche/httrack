@@ -1369,9 +1369,9 @@ static void back_report_write_failure(httrackp *opt, lien_back *const back) {
 
 /* Decode tmpfile into unpacked: the transfer coding, then the content coding.
  *layer names the last one run. */
-static int back_unpack_body(httrackp *opt, lien_back *const back,
-                            hts_codec codec, const char *unpacked,
-                            const char **layer, LLint cap) {
+static int back_unpack_layers(httrackp *opt, lien_back *const back,
+                              hts_codec codec, const char *unpacked,
+                              const char **layer, LLint cap) {
   const LLint coded = fsize_utf8(back->tmpfile);
   int size;
 
@@ -1395,6 +1395,18 @@ static int back_unpack_body(httrackp *opt, lien_back *const back,
     errno = 0;
     return -1;
   }
+  return size;
+}
+
+/* As back_unpack_layers(), but a size rule judges the decoded size. */
+static int back_unpack_checked(httrackp *opt, lien_back *const back,
+                               hts_codec codec, const char *unpacked,
+                               const char **layer, LLint cap) {
+  const int size = back_unpack_layers(opt, back, codec, unpacked, layer, cap);
+
+  if (size >= 0 && back->r.statuscode == HTTP_OK &&
+      hts_testlinksize(opt, back->url_adr, back->url_fil, size / 1024) == -1)
+    return HTS_CODEC_TOOBIG;
   return size;
 }
 
@@ -1570,6 +1582,14 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 
         /* Undo the content coding */
         if (back[p].r.compressed) {
+          /* an empty body in memory is not decoded, so judge it here */
+          if (back[p].r.size == 0 && !back[p].r.is_write &&
+              back[p].r.statuscode == HTTP_OK &&
+              hts_testlinksize(opt, back[p].url_adr, back[p].url_fil, 0) ==
+                  -1) {
+            back[p].r.statuscode = STATUSCODE_TOO_BIG;
+            strcpybuff(back[p].r.msg, "File too big");
+          }
           /* an empty spool is decoded too, or a stale file at the save name
              would stand for this body */
           if (back[p].r.size > 0 || back[p].r.is_write) {
@@ -1640,7 +1660,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
                      bytes be committed as the page */
                   if (!back[p].r.is_write)
                     deleteaddr(&back[p].r);
-                } else if ((size = back_unpack_body(
+                } else if ((size = back_unpack_checked(
                                 opt, &back[p], codec, unpacked, &layer,
                                 hts_codec_decode_cap(
                                     is_hypertext_mime(opt,
@@ -4915,6 +4935,18 @@ static void back_wait_ssl_handshake(back_wait_state *w, httrackp *opt,
 }
 #endif
 
+/* Does the slot save a .gz/.br/.zst under its own coding, packed on disk? */
+static hts_boolean back_keeps_packed(const lien_back *back) {
+  return hts_codec_is_archive_ext(hts_codec_parse(back->r.contentencoding),
+                                  hts_fil_ext(back->url_sav));
+}
+
+/* Will back_finalize() decode the body before it is saved? */
+static hts_boolean back_decodes_body(const lien_back *back) {
+  return back->r.compressed &&
+         (!back_keeps_packed(back) || back->r.transfer_coding != HTS_TE_NONE);
+}
+
 #if HTS_DIRECTDISK
 /* Open the slot's body output on disk: url_sav, or a temporary file when the
    body comes coded. On failure, log, end the slot as a write error and return
@@ -4924,13 +4956,19 @@ static hts_boolean back_open_disk_output(httrackp *opt, struct_back *sback,
   lien_back *const back = sback->lnk;
   int fcheck = 0;
   int last_errno = 0;
-  /* a .gz/.br/.zst saved under its own coding stays packed on disk */
-  const hts_boolean packed = hts_codec_is_archive_ext(
-      hts_codec_parse(back[i].r.contentencoding), hts_fil_ext(back[i].url_sav));
+  const hts_boolean packed = back_keeps_packed(&back[i]);
 
   // HTS_TE_UNREADABLE failed at the header, so any coding here is one to undo
   const hts_boolean te = back[i].r.transfer_coding != HTS_TE_NONE;
 
+  /* back_checksize() may have deferred this body as one to decode, but it is
+     kept packed, so its coded size is its size on disk. */
+  if (back[i].r.compressed && packed && !te && back[i].r.totalsize > 0 &&
+      hts_testlinksize(opt, back[i].url_adr, back[i].url_fil,
+                       back[i].r.totalsize / 1024) == -1) {
+    back_set_too_big(opt, sback, i);
+    return HTS_FALSE;
+  }
   back[i].r.is_write = 1; // to disk
   /* leave the .gz packed: back_finalize undoes only the transfer layer */
   if (packed && te)
@@ -5039,13 +5077,41 @@ static void back_wait_spill_oversize(httrackp *opt, struct_back *sback, int i,
 }
 #endif
 
+/* Refuse slot i as "File too big", and delete a body written straight to
+   disk. */
+static void back_refuse_too_big(httrackp *opt, struct_back *sback, int i) {
+  lien_back *const back = &sback->lnk[i];
+
+  back_set_too_big(opt, sback, i);
+  // back_finalize() restores a backup over the deleted file, where one exists
+  if (back->r.is_write && back->tmpfile == NULL && back->url_sav[0] != '\0')
+    back_unlink_partial(opt, back, &sback->end[i]);
+}
+
+/* Refuse a complete 200 body of unknown length that a size rule refuses, and
+   finish the slot. Return whether it refused. */
+static hts_boolean back_refuse_by_size_rules(httrackp *opt, struct_back *sback,
+                                             int i) {
+  const lien_back *const back = &sback->lnk[i];
+
+  if (back->r.statuscode != HTTP_OK || back->r.compressed ||
+      hts_testlinksize(opt, back->url_adr, back->url_fil,
+                       back->r.size / 1024) != -1)
+    return HTS_FALSE;
+  back_refuse_too_big(opt, sback, i);
+  return HTS_TRUE;
+}
+
 /* The read ended: close the slot, then check the received length. */
 static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
                                    struct_back *sback, int i,
                                    LLint retour_fread) {
   lien_back *const back = sback->lnk;
 
-  back_set_finished(opt, sback, i);
+  /* a body with no length and no chunks ends when the connection closes */
+  if (retour_fread != READ_EOF || back[i].is_chunk ||
+      back[i].r.totalsize >= 0 || !back_refuse_by_size_rules(opt, sback, i))
+    back_set_finished(opt, sback, i);
   /*KA back[i].r.soc=INVALID_SOCKET; */
   if (retour_fread < 0 && retour_fread != READ_EOF) {
     if (statuscode_is_write_error(back[i].r.statuscode)) {
@@ -5130,15 +5196,12 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
    back_checksize() costs a filter match per call. Return whether it refused. */
 static hts_boolean back_refuse_over_max(httrackp *opt, struct_back *sback,
                                         int i, LLint size) {
-  lien_back *const back = &sback->lnk[i];
+  const lien_back *const back = &sback->lnk[i];
 
   if (!istoobig(opt, size, back->maxfile_html, back->maxfile_nonhtml,
                 back->r.contenttype))
     return HTS_FALSE;
-  back_set_too_big(opt, sback, i);
-  // back_finalize() restores a backup over the deleted file, where one exists
-  if (back->r.is_write && back->tmpfile == NULL && back->url_sav[0] != '\0')
-    back_unlink_partial(opt, back, &sback->end[i]);
+  back_refuse_too_big(opt, sback, i);
   return HTS_TRUE;
 }
 
@@ -5266,7 +5329,8 @@ static void back_wait_chunk_line(httrackp *opt, cache_back *cache,
       back[i].status = 1;         // fetch the body
     } else {                      /* zero-size-chunk-CRLF (end) or error */
       /* End */
-      back_set_finished(opt, sback, i);
+      if (chunk_size != 0 || !back_refuse_by_size_rules(opt, sback, i))
+        back_set_finished(opt, sback, i);
 
       // finalize transfer if not temporary
       if (!IS_DELAYED_EXT(back[i].url_sav)) {
@@ -6402,9 +6466,13 @@ static int back_checksize(httrackp *opt, lien_back *eback,
     size_to_test = hts_max_i64(eback->r.totalsize, eback->r.size);
   if (size_to_test >= 0) {
 
-    /* Interdiction taille par le wizard? */
-    if (hts_testlinksize(opt, eback->url_adr, eback->url_fil,
-                         size_to_test / 1024) == -1) {
+    /* A 200 body to decode is judged once decoded, by back_unpack_checked() */
+    const hts_boolean decoded_later =
+        size_to_test > 0 && eback->r.statuscode == HTTP_OK &&
+        !eback->testmode && back_decodes_body(eback);
+
+    if (!decoded_later && hts_testlinksize(opt, eback->url_adr, eback->url_fil,
+                                           size_to_test / 1024) == -1) {
       return 0;                 /* interdit */
     }
 

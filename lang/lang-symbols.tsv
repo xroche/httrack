@@ -209,7 +209,7 @@ string	LANG_H17	Files written:
 string	LANG_H18	Files updated:
 string	LANG_H19	Errors:
 string	LANG_H20	In progress:
-string	LANG_I1	Follow external links
+string	LANG_I1	Get non-HTML files linked from a page, even on other sites
 string	LANG_I2	Test all links in pages
 string	LANG_I2b	Try to ferret out all links
 string	LANG_I2c	Download HTML files first (faster)

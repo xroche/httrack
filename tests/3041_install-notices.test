@@ -1,0 +1,51 @@
+#!/bin/bash
+#
+# make install writes THIRD-PARTY-NOTICES.txt, which a front end bundling
+# libhttrack ships as the licenses of the code built into it.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+if [ -z "${abs_top_builddir:-}" ]; then
+    echo "abs_top_builddir unset, no automake environment, skipping" >&2
+    exit 77
+fi
+make=${MAKE:-make}
+command -v "$make" >/dev/null 2>&1 || skip "no make ($make)"
+
+tmp=$(mktemp -d) || exit 1
+cleanup_push rm -rf "$tmp"
+
+run_with_install_lock env MAKEFLAGS= MFLAGS= "$make" -C "$abs_top_builddir" \
+    install-noticesDATA noticesdir="$tmp" >"$tmp/install.log" 2>&1 ||
+    {
+        cat "$tmp/install.log" >&2
+        fail "install-noticesDATA failed"
+    }
+notices=$tmp/THIRD-PARTY-NOTICES.txt
+test -s "$notices" || fail "no $notices"
+
+# Each source, whole and in order, under its own title.
+copyright=$abs_top_srcdir/debian/copyright
+test -r "$copyright" || copyright=$abs_top_srcdir/copyright-debian.txt
+rule=$(printf '%078d' 0 | tr 0 =)
+{
+    printf '%s\n%s\n%s\n\n' "$rule" "httrack (libhttrack, httrack)" "$rule"
+    cat "$copyright"
+    echo
+    printf '%s\n%s\n%s\n\n' "$rule" "httrack: GNU General Public License, version 3" "$rule"
+    cat "$abs_top_srcdir/license.txt"
+    echo
+    printf '%s\n%s\n%s\n\n' "$rule" "httrack: Public Suffix List" "$rule"
+    cat "$abs_top_srcdir/license-psl.txt"
+    echo
+} >"$tmp/expected"
+cmp "$tmp/expected" "$notices" || fail "$notices differs from its three sources"
+
+# The code bundled into the library, each under its own license.
+for files in "src/minizip/*" "src/md5.c" "src/coucal/*" "src/htspsl_data.c"; do
+    grep -qxF "Files: $files" "$notices" || fail "no copyright stanza for $files"
+done
+echo "notices: ok"
