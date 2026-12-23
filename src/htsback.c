@@ -1311,23 +1311,36 @@ static hts_boolean back_note_standing_copy(httrackp *opt, const lien_back *back,
   return HTS_FALSE;
 }
 
+/* Finish slot p with no reply to store. Put back the previous copy and note
+   it when it may stand, then keep its cache entry if keep_entry is set. */
+static void back_finalize_unstored(httrackp *opt, cache_back *cache,
+                                   struct_back *sback, const int p,
+                                   const hts_boolean keep_entry) {
+  lien_back *const back = &sback->lnk[p];
+  hts_fetch_end *const end = &sback->end[p];
+
+  (void) !back_finalize_backup(opt, back, HTS_FALSE, end);
+  if (!back->testmode && back_transfer_failed(back->r.statuscode)) {
+    back_drop_cut_spill(opt, back, end); // stopped, as by -M
+    hts_changes_unfinished(opt, back->url_sav);
+  }
+  /* Note the surviving copy, or the end-of-update purge drops what this run
+     never managed to replace (#746). */
+  if (!back->testmode &&
+      back_keeps_previous_copy(opt, cache, &back->r, back->url_adr,
+                               back->url_fil, back->url_sav) &&
+      back_note_standing_copy(opt, back, end) && keep_entry) {
+    /* This run stored no entry, and the entry is what names the copy on the
+       next run: keep the previous one (#1421). */
+    cache_keep_previous(opt, cache, back->url_adr, back->url_fil,
+                        back->url_sav);
+  }
+}
+
 /* See htsback.h. */
 void back_restore_failed(httrackp *opt, cache_back *cache, struct_back *sback,
                          int i) {
-  lien_back *const back = &sback->lnk[i];
-
-  /* none may wait */
-  (void) !back_finalize_backup(opt, back, HTS_FALSE, &sback->end[i]);
-  if (back->testmode)
-    return;
-  if (back_transfer_failed(back->r.statuscode)) {
-    back_drop_cut_spill(opt, back, &sback->end[i]); // before it is noted below
-    hts_changes_unfinished(opt, back->url_sav);
-  }
-  if (back_keeps_previous_copy(opt, cache, &back->r, back->url_adr,
-                               back->url_fil, back->url_sav))
-    (void) back_note_standing_copy(opt, back,
-                                   &sback->end[i]); /* none may stand */
+  back_finalize_unstored(opt, cache, sback, i, HTS_FALSE);
 }
 
 /* A chunked body is framed by its terminating zero-length chunk (#840);
@@ -1484,31 +1497,6 @@ static hts_boolean back_saved_looks_text(const char *path) {
 static HTS_RING char *esc_url(httrackp *opt, const char *s) {
   return escape_check_url_addr(
       s, hts_buf_at(OPT_GET_BUFF(opt), OPT_GET_BUFF_SIZE(opt)));
-}
-
-/* Finish slot p with no reply to store: restore the previous copy from the
-   backup, and keep it with its cache entry when it may stand. */
-static void back_finalize_unstored(httrackp *opt, cache_back *cache,
-                                   struct_back *sback, const int p) {
-  lien_back *const back = &sback->lnk[p];
-  hts_fetch_end *const end = &sback->end[p];
-
-  (void) !back_finalize_backup(opt, back, HTS_FALSE, end);
-  if (!back->testmode && back_transfer_failed(back->r.statuscode)) {
-    back_drop_cut_spill(opt, back, end); // stopped, as by -M
-    hts_changes_unfinished(opt, back->url_sav);
-  }
-  /* Note the surviving copy, or the end-of-update purge drops what this run
-     never managed to replace (#746). */
-  if (!back->testmode &&
-      back_keeps_previous_copy(opt, cache, &back->r, back->url_adr,
-                               back->url_fil, back->url_sav) &&
-      back_note_standing_copy(opt, back, end)) {
-    /* This run stored no entry, and the entry is what names the copy on the
-       next run: keep the previous one (#1421). */
-    cache_keep_previous(opt, cache, back->url_adr, back->url_fil,
-                        back->url_sav);
-  }
 }
 
 /* Close a transfer, fetched or read from the cache: decode its body, store it
@@ -1798,7 +1786,8 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
         }
         /* refused for its size once decoded, so no reply replaces the copy */
         if (back[p].r.statuscode == STATUSCODE_TOO_BIG) {
-          back_finalize_unstored(opt, cache, sback, p);
+          back[p].r.lastmodified[0] = '\0'; // the kept copy keeps its date
+          back_finalize_unstored(opt, cache, sback, p, HTS_TRUE);
           return;
         }
         /* Body fully received: keep the freshly written url_sav, drop the
@@ -2029,8 +2018,8 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
       }
     }
   }
-  /* Aborted, error, or not ready: url_sav (if written) is broken. */
-  back_finalize_unstored(opt, cache, sback, p);
+  /* The transfer was aborted, failed or is not ready, so url_sav is broken. */
+  back_finalize_unstored(opt, cache, sback, p, HTS_TRUE);
 }
 
 /* try to keep the connection alive */

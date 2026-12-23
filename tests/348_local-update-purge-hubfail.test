@@ -131,28 +131,29 @@ assert_alive "${site}/biggone.html" BIGFAIL-GONE
 assert_purged false "$out"
 ok "a hub refused for its size keeps its copy and holds the purge"
 
-# --- the same, refused only once its gzip body is decoded -------------------
-# Its cache entry must stay too, or the next update no longer knows the copy.
+# --- a file refused only once its gzip body is decoded ----------------------
+# Its copy keeps its date and its cache entry, or the next update forgets it.
 out="${tmpdir}/gz"
 mkdir -p "$out"
-site="${out}/127.0.0.1_${SRV_PORT}/gzbig"
+site="${out}/127.0.0.1_${SRV_PORT}/gzbin"
 
-local_crawl --log "${tmpdir}/gzlog1" "${common[@]}" -m,4000 -O "$out" \
-    "${BASEURL}/gzbig/index.html"
-for pass in 2 3; do
-    local_crawl --log "${tmpdir}/gzlog${pass}" "${common[@]}" -m,4000 -O "$out" \
-        --update "${BASEURL}/gzbig/index.html"
-    assert_logged "$out" '"File too big" \(-7\) at link .*/gzbig/hub\.html' \
-        "the decoded size did not refuse hub.html, so this is not the shape it names"
-    assert_alive "${site}/hub.html" 'child\.html'
-    assert_alive "${site}/child.html" GZBIG-CHILD
-    assert_alive "${site}/gone.html" GZBIG-GONE
-    assert_purged false "$out"
-    listing=$(httrack -O "$out" -#C '*/gzbig/hub.html' 2>/dev/null | tr -d '\r')
-    grep -q '^X-URL: .*/gzbig/hub\.html$' <<<"$listing" ||
-        fail "pass ${pass} dropped the cache entry of hub.html: ${listing}"
-done
-ok "a hub refused once decoded keeps its copy and its cache entry"
+local_crawl --log "${tmpdir}/gzlog1" "${common[@]}" -m5000 -O "$out" \
+    "${BASEURL}/gzbin/index.html"
+touch -t 200101010000 "${site}/data.bin"
+touch -t 200201010000 "${tmpdir}/gzref"
+local_crawl --log "${tmpdir}/gzlog2" "${common[@]}" -m5000 -O "$out" --update \
+    "${BASEURL}/gzbin/index.html"
+assert_logged "$out" '"File too big" \(-7\) at link .*/gzbin/data\.bin' \
+    "the decoded size did not refuse data.bin, so this is not the shape it names"
+assert_alive "${site}/data.bin" GZBIN-OLD
+test "${site}/data.bin" -ot "${tmpdir}/gzref" ||
+    fail "the refused reply stamped its date on the kept data.bin"
+test ! -e "${site}/gone.html" || fail "gone.html left the site but survived"
+assert_purged true "$out"
+listing=$(httrack -O "$out" -#C '*/gzbin/data.bin' 2>/dev/null | tr -d '\r')
+grep -q '^X-URL: .*/gzbin/data\.bin$' <<<"$listing" ||
+    fail "the update dropped the cache entry of data.bin: ${listing}"
+ok "a file refused once decoded keeps its copy, its date and its cache entry"
 
 # --- files over the size cap keep their copy while the purge runs ----------
 # No file here holds links, so the purge runs and must skip them all.
