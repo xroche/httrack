@@ -120,8 +120,8 @@ for kind in "" -meta -comment -css -blanks -equiv; do
     test -f "${tmpdir}/big$kind/127.0.0.1_${SRV_PORT}/big$kind.html" ||
         fail "big$kind.html not mirrored"
     # CPU time ignores a loaded runner (#2857). This shell cannot see the CPU of
-    # a native Windows httrack, only of its launcher, so Windows uses wall time.
-    if ! target_is_windows; then
+    # a native Windows httrack, and some systems report none, so use wall time.
+    if ! target_is_windows && test "$twin_cpu" -gt 0; then
         test "$cpu" -le $((twin_cpu * 6 + 5000)) ||
             fail "big$kind.html took ${cpu}ms of CPU, its twin ${twin_cpu}ms"
     else
