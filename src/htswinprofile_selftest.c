@@ -805,7 +805,18 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                       "http://w.x.com/#httrack-bundle=y.com",
                                       "http://a.co.uk/#httrack-bundle=co.uk",
                                       "http://a/?x=&#64;b#httrack-bundle=a",
-                                      "http://a/?x=1&y#httrack-bundle=a&y"};
+                                      "http://a/?x=1&y#httrack-bundle=a&y",
+                                      "http://www.192.168.1.1/"
+                                      "#httrack-bundle=192.168.1.1",
+                                      "http://www.10.0.0.1:8080/x"
+                                      "#httrack-bundle=10.0.0.1",
+                                      "http://www.ro/#httrack-bundle=ro",
+                                      "http://www._con.com/"
+                                      "#httrack-bundle=_con.com",
+                                      "http://a.b.example.com/"
+                                      "#httrack-bundle=b.example.com",
+                                      "http://www.kawasaki.jp/"
+                                      "#httrack-bundle=kawasaki.jp"};
   /* Each must be allowed. */
   static const char *const address[] = {
       "localhost:8080",

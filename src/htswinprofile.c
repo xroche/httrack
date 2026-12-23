@@ -774,14 +774,11 @@ static hts_boolean wp_url_ok(const char *w) {
   return HTS_FALSE;
 }
 
-/* Does U read the same once its entities and %XX escapes are decoded? */
-static hts_boolean wp_decodes_to_itself(const char *u) {
-  char b[HTS_CDLMAXSIZE], d[HTS_CDLMAXSIZE];
+/* Does U read the same once its entities are decoded? */
+static hts_boolean wp_entities_decode_to_itself(const char *u) {
+  char b[HTS_CDLMAXSIZE];
 
-  if (hts_unescapeEntities(u, HTS_BUF(b)) != 0)
-    return HTS_FALSE;
-  unescape_http(d, sizeof(d), b);
-  return strcmp(u, d) == 0;
+  return hts_unescapeEntities(u, HTS_BUF(b)) == 0 && strcmp(u, b) == 0;
 }
 
 /* Is W an address wp_url_ok() passes, ending in the login bundle named after
@@ -790,15 +787,20 @@ static hts_boolean wp_decodes_to_itself(const char *u) {
 static hts_boolean wp_bundle_ok(const char *w) {
   const char *const at = strstr(w, HTS_BUNDLE_SUFFIX);
   const char *const given = at != NULL ? at + strlen(HTS_BUNDLE_SUFFIX) : NULL;
-  char url[HTS_CDLMAXSIZE], host[HTS_URLMAXSIZE], name[HTS_BUNDLE_NAME_MAX];
+  char url[HTS_CDLMAXSIZE], host[HTS_URLMAXSIZE], name[HTS_BUNDLE_NAME_MAX],
+      reg[HTS_BUNDLE_NAME_MAX];
 
-  /* a query's '&' is fine while nothing decodes */
-  return at != NULL && strpbrk(w, "@%") == NULL && strchr(given, '&') == NULL &&
+  /* '&' may stay in a query when no entity decodes */
+  return at != NULL && strpbrk(w, "@%") == NULL &&
          hts_buf_put_span(HTS_BUF(url), hts_span_between(w, at)) &&
-         wp_decodes_to_itself(url) && cookie_url_host(url, HTS_BUF(host)) &&
+         wp_entities_decode_to_itself(url) &&
+         cookie_url_host(url, HTS_BUF(host)) &&
          (hts_streq_ci(host, given) ||
           (hts_bundle_default_name(url, HTS_BUF(name)) == NULL &&
-           hts_streq_ci(name, given))) &&
+           hts_streq_ci(name, given) &&
+           /* else "www.10.0.0.1" would pass as 10.0.0.1 */
+           hts_registrable_domain(host, reg, sizeof(reg)) &&
+           hts_streq_ci(reg, name))) &&
          wp_url_ok(url);
 }
 
