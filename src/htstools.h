@@ -82,7 +82,13 @@ void url_drop_fragment(char *const url);
  */
 HTS_CHECK_RESULT const char *hts_memstr(hts_span hay, hts_span needle);
 
+/* Write in s the path from curr's folder to link. Return 0, or -1 when it does
+   not fit. Folder case is kept, because a/ and A/ can be two folders. */
 HTS_CHECK_RESULT int lienrelatif(hts_buf s, const char *link, const char *curr);
+/* Same, ignoring case, for the travel rules: a case-insensitive server serves
+   /Dir/ and /dir/ as one folder. */
+HTS_CHECK_RESULT int lienrelatif_ci(hts_buf s, const char *link,
+                                    const char *curr);
 HTS_CHECK_RESULT int link_has_authority(const char *lien);
 /* Does a base href with no authority name a host rather than the relative
    reference RFC 3986 5.2 makes it? True only when its first segment holds a

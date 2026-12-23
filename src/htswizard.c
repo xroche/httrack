@@ -797,11 +797,10 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
 
       tempo[0] = tempo2[0] = '\0';
 
-      // note (up/down): on calcule à partir du lien primaire, ET du lien précédent.
-      // ex: si on descend 2 fois on peut remonter 1 fois
+      // up/down is measured from the primary link AND the previous one
 
-      if (lienrelatif(HTS_BUF(tempo), fil, primary_fil) == 0) {
-        if (lienrelatif(HTS_BUF(tempo2), fil, heap_at(opt, ptr)->fil) == 0) {
+      if (lienrelatif_ci(HTS_BUF(tempo), fil, primary_fil) == 0) {
+        if (lienrelatif_ci(HTS_BUF(tempo2), fil, heap_at(opt, ptr)->fil) == 0) {
           hts_log_print(opt, LOG_DEBUG,
                         "build relative links to test: %s %s (with %s and %s)",
                         url_nologin(opt, tempo), url_nologin(opt, tempo2),
