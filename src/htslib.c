@@ -4720,7 +4720,7 @@ hts_boolean hts_ssl_check_cert(SSL *ssl, const char *url_adr) {
 
   hts_mutexlock(&ssl_ca_lock);
 #ifdef _WIN32
-  /* The default CA paths are plantable here (see hts_init): trust the
+  /* Any user can plant the default CA paths here (see hts_init), so trust the
      Windows ROOT store instead. */
 #if OPENSSL_VERSION_NUMBER >= 0x30200000L
   if (ssl_ca_state == 0)
