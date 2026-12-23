@@ -1582,6 +1582,14 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 
         /* Undo the content coding */
         if (back[p].r.compressed) {
+          /* an empty body in memory is not decoded, so judge it here */
+          if (back[p].r.size == 0 && !back[p].r.is_write &&
+              back[p].r.statuscode == HTTP_OK &&
+              hts_testlinksize(opt, back[p].url_adr, back[p].url_fil, 0) ==
+                  -1) {
+            back[p].r.statuscode = STATUSCODE_TOO_BIG;
+            strcpybuff(back[p].r.msg, "File too big");
+          }
           /* an empty spool is decoded too, or a stale file at the save name
              would stand for this body */
           if (back[p].r.size > 0 || back[p].r.is_write) {
@@ -4953,8 +4961,8 @@ static hts_boolean back_open_disk_output(httrackp *opt, struct_back *sback,
   // HTS_TE_UNREADABLE failed at the header, so any coding here is one to undo
   const hts_boolean te = back[i].r.transfer_coding != HTS_TE_NONE;
 
-  /* A body kept packed is its own size on disk, which back_checksize() could
-     not know before the name was final. */
+  /* back_checksize() may have deferred this body as one to decode, but it is
+     kept packed, so its coded size is its size on disk. */
   if (back[i].r.compressed && packed && !te && back[i].r.totalsize > 0 &&
       hts_testlinksize(opt, back[i].url_adr, back[i].url_fil,
                        back[i].r.totalsize / 1024) == -1) {

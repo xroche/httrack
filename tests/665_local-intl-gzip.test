@@ -50,6 +50,14 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 2 \
     httrack 'BASEURL/warcgz/packed.gz' 'BASEURL/warcgz/missing.html' \
     'BASEURL/warcgz/big.bin' '-*/packed.gz*[<100]' '-*/missing.html*[<100]'
 
+# -%B keeps an announced gzip body that never came, which is empty.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 1 \
+    --log-found '"File too big".*warcgz/empty\.html' \
+    --not-found 'warcgz/empty.html' \
+    --found 'warcgz/big.bin' \
+    httrack 'BASEURL/warcgz/empty.html' 'BASEURL/warcgz/big.bin' \
+    '-*/empty.html*[<100]' -%B
+
 # Without -m, a body decoding past 256 MiB is refused the same way.
 bash "$top_srcdir/tests/local-crawl.sh" --errors 1 \
     --not-found 'warcgz/huge.bin' \

@@ -1416,6 +1416,16 @@ class Handler(SimpleHTTPRequestHandler):
             extra_headers=[("Content-Encoding", "gzip")],
         )
 
+    # Announces a gzip body and sends none.
+    def route_warcgz_empty(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", "50000")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+
     def route_warcgz_missing(self):
         self.send_raw(
             gzip.compress(b"<html>gone</html>"),
@@ -6209,6 +6219,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/warcgz/big.html": route_warcgz_big_html,
         "/warcgz/packed.gz": route_warcgz_packed,
         "/warcgz/missing.html": route_warcgz_missing,
+        "/warcgz/empty.html": route_warcgz_empty,
         "/warcgz/huge.bin": route_warcgz_huge_bin,
         "/warcgz/huge.html": route_warcgz_huge_html,
         "/codec/index.html": route_codec_index,
