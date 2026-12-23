@@ -356,17 +356,21 @@ jobs:
           Set-Content -LiteralPath "$tmp\planted.cnf" -Value @(
             "config_diagnostics = 1", "openssl_conf = init", "[init]", "providers = prov",
             "[prov]", "planted = planted_sect", "[planted_sect]", "activate = 1")
+          # Exits 1 when a default init succeeds, 0 when it fails.
           Set-Content -LiteralPath "$tmp\probe.c" -Value @(
-            "#include <openssl/ssl.h>",
-            "int main(void) { return OPENSSL_init_ssl(0, NULL) == 1; }")
+            "#include <stdio.h>", "#include <openssl/ssl.h>", "#include <openssl/err.h>",
+            "int main(void) { int ok = OPENSSL_init_ssl(0, NULL) == 1;",
+            "  printf(""init ok=%d\n"", ok); ERR_print_errors_fp(stdout); return ok; }")
           cl /nologo /I "$tree\include" "$tmp\probe.c" /Fo"$tmp\probe.obj" /Fe"$tmp\probe.exe" `
             /link /LIBPATH:"$tree\lib" libssl.lib libcrypto.lib
           if ($LASTEXITCODE -ne 0) { throw "the probe did not build" }
           $env:PATH = "$out;$env:PATH"
+          & "$tmp\probe.exe"
+          if ($LASTEXITCODE -ne 1) { throw "the probe exited $LASTEXITCODE without a planted config" }
           $env:OPENSSL_CONF = "$tmp\planted.cnf"
           # Control: a default init must fail on this config, or the check below proves nothing.
           & "$tmp\probe.exe"
-          if ($LASTEXITCODE -ne 0) { throw "OpenSSL accepted the planted config, so it cannot test httrack" }
+          if ($LASTEXITCODE -ne 0) { throw "OpenSSL accepted the planted config (exit $LASTEXITCODE), so it cannot test httrack" }
           & "$out\httrack.exe" --version
           if ($LASTEXITCODE -ne 0) { throw "httrack.exe read the planted openssl.cnf" }
 
