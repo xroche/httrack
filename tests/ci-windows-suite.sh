@@ -674,9 +674,9 @@ export LC_ALL=C.UTF-8
 # 600s clears the 540s a three-pass crawl may take under local-crawl.sh.
 per_test=600
 
-# The suite must give up before the 45-minute step timeout, which keeps no log.
+# The suite must give up before the 50-minute step timeout, which keeps no log.
 # It stays at the serial budget, because a tighter one fails jobs=1 (23 min).
-suite_deadline=1500
+suite_deadline=1800
 started=$SECONDS
 
 # Reaches the artifact whenever the step ends on its own terms, which the
@@ -690,7 +690,7 @@ stuck=900
 # The native watchdog covers the first 750s, where every #795 death lands.
 watchdog='' ci_watchdog_pid=''
 # Progress lines re-arm $stuck, so this caps the wall clock. 2400s clears the
-# 1500+600 worst case and leaves 300s of the step to fail and upload (#1126).
+# 1800+600 worst case and leaves 600s of the step to fail and upload (#1126).
 hard_deadline=2400
 ci_start_native_watchdog "$PWD/$progress" && watchdog=$ci_watchdog_pid
 test -n "$watchdog" || echo "no off-box watchdog: no usable PowerShell"
