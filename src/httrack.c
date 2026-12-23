@@ -527,7 +527,7 @@ static const char *__cdecl htsshow_query3(t_hts_callbackarg * carg,
          "%d Mirror all links located on the same domain as this link\n"
          "\n",
          question, HTS_WIZARD_IGNORE_LINK, HTS_WIZARD_IGNORE_DIR,
-         HTS_WIZARD_IGNORE_HOST, HTS_WIZARD_GET_PAGE, HTS_WIZARD_MIRROR_DIR,
+         HTS_WIZARD_IGNORE_HOST, HTS_WIZARD_GET_PAGE, HTS_WIZARD_MIRROR_LINK,
          HTS_WIZARD_MIRROR_HOST);
   /* the domain scopes are host-dependent, so the engine enumerates them */
   {

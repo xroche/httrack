@@ -195,12 +195,12 @@ typedef const char *(*t_hts_htmlcheck_query3)(t_hts_callbackarg *carg,
 #define HTS_WIZARD_SCOPE_EXCLUDE 2000
 
 /* The fixed query3 answers, which a front end returns as decimal text. CLI
-   users type these numbers, so their values never change. */
+   users type these numbers, so their values never change. 3 is reserved. */
 #define HTS_WIZARD_IGNORE_LINK 0      /**< drop this link */
 #define HTS_WIZARD_IGNORE_DIR 1       /**< drop its directory and below */
 #define HTS_WIZARD_IGNORE_HOST 2      /**< drop its whole host */
 #define HTS_WIZARD_GET_PAGE 4         /**< take the page but no link in it */
-#define HTS_WIZARD_MIRROR_DIR 5       /**< take its directory and below */
+#define HTS_WIZARD_MIRROR_LINK 5      /**< take its directory, or its host */
 #define HTS_WIZARD_MIRROR_HOST 6      /**< take its whole host */
 #define HTS_WIZARD_MIRROR_DIR_FILES 7 /**< take the files of its directory */
 

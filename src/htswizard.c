@@ -449,7 +449,7 @@ static hts_span wizard_copied_fil(int n, const char *fil, size_t dir,
   case HTS_WIZARD_IGNORE_DIR:
   case HTS_WIZARD_MIRROR_DIR_FILES:
     return dirpart;
-  case HTS_WIZARD_MIRROR_DIR:
+  case HTS_WIZARD_MIRROR_LINK:
     return seeker_up ? hts_span_at(fil, 0) : dirpart;
   default: /* the host-wide answers copy no path */
     return hts_span_at(fil, 0);
@@ -496,7 +496,7 @@ void hts_wizard_answer_filter(htsbuff *f, int slot, int n, const char *adr,
     htsbuff_cat(f, "/*");
     break;
 
-  case HTS_WIZARD_MIRROR_DIR: /* this directory and below, or the whole host */
+  case HTS_WIZARD_MIRROR_LINK: /* this directory and below, or the whole host */
     if (!seeker_up) {
       if (fil[dir] == '/') {
         wizard_cat_path(f, "+", adr, hts_span_at(fil, dir + 1));
@@ -581,14 +581,14 @@ void hts_wizard_apply_verdict(httrackp *opt, int n, const char *adr,
                   adr_nologin(opt, adr), fil);
     break;
 
-  case HTS_WIZARD_MIRROR_DIR: /* this directory and below, or the whole host */
+  case HTS_WIZARD_MIRROR_LINK: /* this directory and below, or the whole host */
   case HTS_WIZARD_MIRROR_HOST:
   case HTS_WIZARD_MIRROR_DIR_FILES:
   case 50: /* nothing to do */
     break;
 
-  default: /* a scope answer forbids like 2 or allows like 6; anything else is
-              unknown */
+  default: /* a scope answer forbids like HTS_WIZARD_IGNORE_HOST or allows like
+              HTS_WIZARD_MIRROR_HOST; anything else is unknown */
     if (hts_wizard_scope_answer(n) == HTS_DEFAULT) {
       hts_log_print(opt, LOG_WARNING,
                     "(wizard) unknown answer %d at %s%s, keeping the computed "
@@ -1082,7 +1082,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
           forbidden_url = upper_refused = 0;   // authorized
           may_set_prio_to = 0;  // clear may-set flag
           question = 1;         // résolution auto
-          force_mirror = 5;     // mirror (5)
+          force_mirror = HTS_WIZARD_MIRROR_LINK;
           hts_log_print(
               opt, LOG_DEBUG, "(wizard) explicit mirror link: link %s at %s%s",
               l, adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
@@ -1157,7 +1157,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
           if ((opt->seeker & HTS_SEEKER_DOWN) == 0) {
             n = HTS_WIZARD_MIRROR_DIR_FILES;
           } else {
-            n = HTS_WIZARD_MIRROR_DIR;
+            n = HTS_WIZARD_MIRROR_LINK;
           }
         } else                  // forcer valeur (sub-wizard)
           n = force_mirror;

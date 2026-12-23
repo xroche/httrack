@@ -66,7 +66,7 @@ HTS_CHECK_RESULT hts_boolean hts_robots_forbids(httrackp *opt, const char *adr,
 /* A rule copies at most this many link '*', since each nests the matcher. */
 #define HTS_WIZARD_STARS_MAX 32
 
-/* The longest suffix an answer appends after the link (answer 7). */
+/* The longest suffix of any answer, from HTS_WIZARD_MIRROR_DIR_FILES. */
 #define HTS_WIZARD_FILTER_SUFFIX "*[file]"
 
 /* Builds into `f` the `slot`-th filter answer `n` adds for the link (adr,fil),

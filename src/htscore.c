@@ -2870,7 +2870,8 @@ void host_ban(httrackp * opt, int ptr,
     htsbuff fb = htsbuff_array(rule);
 
     // forbid host/*, with any '*' of the host escaped
-    hts_wizard_answer_filter(&fb, 0, 2, host, "/", HTS_FALSE);
+    hts_wizard_answer_filter(&fb, 0, HTS_WIZARD_IGNORE_HOST, host, "/",
+                             HTS_FALSE);
     if (fb.len != 0 && filters_insert(opt, *_FILTERS_PTR, rule) &&
         opt->hash != NULL)
       coucal_write(opt->hash->ban_rules, rule, 1);
