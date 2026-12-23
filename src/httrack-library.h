@@ -721,8 +721,9 @@ HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_reload_status(httrackp *opt,
     downloaded project? Pass the whole box at once, split exactly as it will
     reach hts_main2(), because an option and its value are two words. URLs,
     +/- filters and the options a profile can set, in the spelling a profile
-    writes, are safe. Any other option is refused even when harmless, so ask
-    the user rather than drop it. A value the profile would not build, a NULL
+    writes, are safe. Any other option is refused even when harmless, so a
+    caller that refuses to start on a dangerous word uses
+    hts_words_dangerous() instead. A value the profile would not build, a NULL
     word, a negative @p n and a NULL @p words with @p n above 0 are refused.
     @p bad_index, unless NULL, gets the index of the first refused word, or -1.
     @return HTS_TRUE when every word is safe. */
@@ -730,16 +731,21 @@ HTS_CHECK_RESULT HTSEXT_API hts_boolean
 hts_profile_words_safe(int n, const char *const *words, int *bad_index);
 
 /** Would any of the @p n @p words, given to hts_main2() after the program
-    name, run a command, load code, read or write a file outside the mirror
-    project, or reach anything but the web? An option and its value are two
+    name, run a command, load code, or read or write a file outside the mirror
+    project? A caller refuses to start the mirror then. A start URL may be a
+    local file or carry a login, but not a post file, a login bundle, an '@'
+    list or a control byte. An option and its value are two
     words, and a short-option cluster (-qV) is read as the engine reads it.
     Each option's class lives in the engine's option table, so a new option
     is classified too. A word the command line would refuse or not know, a
     NULL word, a negative @p n and a NULL @p words with @p n above 0 count as
-    dangerous. @p bad_index, unless NULL, gets the index of the first such
-    word, or -1. */
+    dangerous. @p marks, unless NULL, is an array of @p n set to HTS_TRUE for
+    each word to name in the error: every dangerous or refused option with
+    the values it takes, and every word when the check cannot run. A negative
+    @p n leaves @p marks alone.
+    @return HTS_TRUE when any word is dangerous. */
 HTS_CHECK_RESULT HTSEXT_API hts_boolean
-hts_words_dangerous(int n, const char *const *words, int *bad_index);
+hts_words_dangerous(int n, const char *const *words, hts_boolean *marks);
 
 /** Release an array hts_winprofile_argv() returned, or the *dropped array of
     hts_winprofile_argv_dropped(), and every word in it. NULL is a no-op. */

@@ -956,7 +956,7 @@ static void danger_mark(hts_boolean *danger, hts_optdanger d,
     *danger = HTS_TRUE;
     break;
   case HTS_OPTDANGER_ADDRESS:
-    if (value != NULL && !hts_profile_address_ok(value))
+    if (value != NULL && !hts_words_address_ok(value))
       *danger = HTS_TRUE;
     break;
   case HTS_OPTDANGER_HARMLESS:
@@ -1501,18 +1501,23 @@ static hts_live_result check_argv_word(int argc, char *const *words, int *na,
   return HTS_LIVE_OK;
 }
 
-/* hts_check_argv(), also setting *DANGER_INDEX, unless NULL, to the first word
-   danger_mark() marks, or -1. The walk stops at that word. */
+/* Sets MARKS[FROM..TO), unless MARKS is NULL. */
+static void words_mark(hts_boolean *marks, int from, int to) {
+  for (; marks != NULL && from < to; from++)
+    marks[from] = HTS_TRUE;
+}
+
+/* hts_check_argv(), unless MARKS is not NULL: then the walk sets MARKS[i] for
+   each word i of an option danger_mark() marks or the command line refuses,
+   with the values it takes, and goes on to the end. */
 static hts_live_result check_argv_all(int argc, const char *const *argv,
-                                      int *bad_index, int *danger_index) {
+                                      int *bad_index, hts_boolean *marks) {
   char **words;
   hts_live_result r = HTS_LIVE_OK;
   int bad = -1, na;
 
   if (bad_index != NULL)
     *bad_index = -1;
-  if (danger_index != NULL)
-    *danger_index = -1;
   if (argc < 1 || argv == NULL)
     return HTS_LIVE_UNKNOWN;
   for (na = 0; na < argc; na++) {
@@ -1530,23 +1535,27 @@ static hts_live_result check_argv_all(int argc, const char *const *argv,
       return HTS_LIVE_BAD_VALUE;
     }
   }
-  if ((words = calloct((size_t) argc, sizeof(*words))) == NULL)
+  if ((words = calloct((size_t) argc, sizeof(*words))) == NULL) {
+    words_mark(marks, 1, argc);
     return HTS_LIVE_BAD_VALUE;
+  }
   for (na = 0; na < argc && r == HTS_LIVE_OK; na++) {
     if ((words[na] = strdupt(argv[na])) == NULL)
       r = HTS_LIVE_BAD_VALUE;
     else if (na > 0)
       cmdl_clean_word(words[na]);
   }
+  if (r != HTS_LIVE_OK)
+    words_mark(marks, 1, argc);
   for (na = 1; na < argc && r == HTS_LIVE_OK;) {
     hts_boolean danger = HTS_FALSE;
 
     bad = na;
-    r = check_argv_word(argc, words, &na,
-                        danger_index != NULL ? &danger : NULL);
-    if (danger) {
-      *danger_index = bad;
-      break;
+    r = check_argv_word(argc, words, &na, marks != NULL ? &danger : NULL);
+    if (marks != NULL && (danger || r != HTS_LIVE_OK)) {
+      na = hts_max_int(na, bad + 1);
+      words_mark(marks, bad, na);
+      r = HTS_LIVE_OK;
     }
   }
   if (r == HTS_LIVE_OK)
@@ -1565,27 +1574,57 @@ HTSEXT_API hts_live_result hts_check_argv(int argc, char **argv,
 }
 
 HTSEXT_API hts_boolean hts_words_dangerous(int n, const char *const *words,
-                                           int *bad_index) {
+                                           hts_boolean *marks) {
   const char **argv;
-  hts_live_result r;
-  int bad = -1, danger = -1, i;
+  hts_boolean *walk;
+  hts_boolean any = HTS_FALSE;
+  int *from;
+  int i, k = 1;
 
-  if (bad_index != NULL)
-    *bad_index = n > 0 && words == NULL ? 0 : -1;
-  if (n < 0 || (n > 0 && words == NULL))
+  if (n < 0)
     return HTS_TRUE;
-  if (n == INT_MAX || (argv = calloct((size_t) n + 1, sizeof(*argv))) == NULL)
-    return HTS_TRUE;
-  argv[0] = "httrack";
-  for (i = 0; i < n; i++)
-    argv[i + 1] = words[i];
-  r = check_argv_all(n + 1, argv, &bad, &danger);
-  freet(argv);
-  if (r == HTS_LIVE_OK && danger < 0)
+  for (i = 0; marks != NULL && i < n; i++)
+    marks[i] = HTS_FALSE;
+  if (n == 0)
     return HTS_FALSE;
-  if (bad_index != NULL)
-    *bad_index = (danger >= 0 ? danger : bad) - 1;
-  return HTS_TRUE;
+  /* fail closed: every word goes */
+  if (words == NULL || n == INT_MAX) {
+    words_mark(marks, 0, n);
+    return HTS_TRUE;
+  }
+  argv = calloct((size_t) n + 1, sizeof(*argv));
+  walk = calloct((size_t) n + 1, sizeof(*walk));
+  from = calloct((size_t) n + 1, sizeof(*from));
+  if (argv == NULL || walk == NULL || from == NULL) {
+    freet(argv);
+    freet(walk);
+    freet(from);
+    words_mark(marks, 0, n);
+    return HTS_TRUE;
+  }
+  /* a word the command line refuses outright goes alone, the rest is walked */
+  argv[0] = "httrack";
+  for (i = 0; i < n; i++) {
+    if (words[i] == NULL || strlen(words[i]) >= HTS_CDLMAXSIZE) {
+      words_mark(marks, i, i + 1);
+      any = HTS_TRUE;
+    } else {
+      from[k] = i;
+      argv[k++] = words[i];
+    }
+  }
+  /* the marks carry the verdict */
+  (void) check_argv_all(k, argv, NULL, walk);
+  for (i = 1; i < k; i++) {
+    if (walk[i]) {
+      words_mark(marks, from[i], from[i] + 1);
+      any = HTS_TRUE;
+    }
+  }
+  freet(argv);
+  freet(walk);
+  freet(from);
+  return any;
 }
 
 /* May the option at NA take a '-' word that optalias_check() put there as its

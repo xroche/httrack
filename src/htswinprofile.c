@@ -707,15 +707,19 @@ static hts_boolean wp_has_file_scheme(const char *d) {
   return HTS_FALSE;
 }
 
-static hts_boolean wp_decoded_address_ok(const char *d) {
+/* WEB_ONLY also refuses a local file and any scheme but the web's. */
+static hts_boolean wp_decoded_address_ok(const char *d, hts_boolean web_only) {
   static const char *const web[] = {HTS_SPAN_WORDS("http", "https", "ftp")};
   hts_boolean behind = HTS_FALSE;
 
   while (*d == ' ')
     d++;
-  if (*d == '@' || wp_has_file_scheme(d) || strstrcase(d, POSTTOK) != NULL ||
+  if (*d == '@' || (web_only && wp_has_file_scheme(d)) ||
+      strstrcase(d, POSTTOK) != NULL ||
       strstrcase(d, HTS_BUNDLE_SUFFIX) != NULL || !wp_printable(d, HTS_TRUE))
     return HTS_FALSE;
+  if (!web_only)
+    return HTS_TRUE;
   for (;;) {
     const char *const from = d + strspn(d, "/\\");
     const char *a = from;
@@ -738,7 +742,7 @@ static hts_boolean wp_decoded_address_ok(const char *d) {
 
 /* Is the address W safe once its entities and %XX escapes are decoded, as
    the engine may decode them before it reads the address? */
-static hts_boolean wp_url_ok(const char *w) {
+static hts_boolean wp_url_check(const char *w, hts_boolean web_only) {
   char a[HTS_CDLMAXSIZE], b[HTS_CDLMAXSIZE], d[HTS_CDLMAXSIZE];
   int round;
 
@@ -748,7 +752,8 @@ static hts_boolean wp_url_ok(const char *w) {
   /* "%2566" needs two rounds, and a word still changing after eight is no
      address anyone typed */
   for (round = 0; round < 8; round++) {
-    if (!wp_decoded_address_ok(a) || hts_unescapeEntities(a, HTS_BUF(b)) != 0)
+    if (!wp_decoded_address_ok(a, web_only) ||
+        hts_unescapeEntities(a, HTS_BUF(b)) != 0)
       return HTS_FALSE;
     unescape_http(d, sizeof(d), b);
     if (strcmp(a, d) == 0)
@@ -758,17 +763,27 @@ static hts_boolean wp_url_ok(const char *w) {
   return HTS_FALSE;
 }
 
+static hts_boolean wp_url_ok(const char *w) {
+  return wp_url_check(w, HTS_TRUE);
+}
+
 /* May W, a filter word, go on the command line? A rule may, and an address
-   that wp_url_ok() passes. */
-static hts_boolean wp_address_ok(const char *w) {
+   that wp_url_check() passes. */
+static hts_boolean wp_address_check(const char *w, hts_boolean web_only) {
   if (wp_prescanned(w))
     return HTS_FALSE;
   /* the engine splits rules on control bytes, so one could hide a seed */
-  return w[0] == '+' || w[0] == '-' ? wp_printable(w, HTS_TRUE) : wp_url_ok(w);
+  return w[0] == '+' || w[0] == '-' ? wp_printable(w, HTS_TRUE)
+                                    : wp_url_check(w, web_only);
 }
 
-hts_boolean hts_profile_address_ok(const char *w) {
-  return wp_address_ok(w) && strstrcase(w, HTS_BUNDLE_SUFFIX) == NULL;
+static hts_boolean wp_address_ok(const char *w) {
+  return wp_address_check(w, HTS_TRUE);
+}
+
+hts_boolean hts_words_address_ok(const char *w) {
+  return wp_address_check(w, HTS_FALSE) &&
+         strstrcase(w, HTS_BUNDLE_SUFFIX) == NULL;
 }
 
 /* hts_scan_token() over KEY's value: each --host-alias rule, glued across a

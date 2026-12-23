@@ -3239,97 +3239,118 @@ static int st_gluedint(httrackp *opt, int argc, char **argv) {
 /* Registry: this module's tests, in the order -#test lists them. */
 /* ------------------------------------------------------------ */
 
-/* One hts_words_dangerous() case: up to 4 words, the verdict, the bad index. */
+/* One hts_words_dangerous() case: up to 6 words, bit i set when word i goes. */
 typedef struct words_case {
   int line;
   int n;
-  const char *w[4];
-  hts_boolean dangerous;
-  int bad;
+  unsigned int marks;
+  const char *w[6];
 } words_case;
 
-#define WD(n, d, bad, ...) {__LINE__, n, {__VA_ARGS__}, d, bad}
+#define WD(n, marks, ...)                                                      \
+  {                                                                            \
+    __LINE__, n, marks, { __VA_ARGS__ }                                        \
+  }
 
 static const words_case words_cases[] = {
     /* runs a command or loads code */
-    WD(2, HTS_TRUE, 0, "-V", "echo"),
-    WD(3, HTS_TRUE, 1, "http://a/", "-qV", "echo"),
-    WD(2, HTS_TRUE, 0, "--userdef-cmd", "echo"),
-    WD(1, HTS_TRUE, 0, "--usercommand=echo"),
-    WD(2, HTS_TRUE, 0, "-%W", "x.so"),
-    WD(2, HTS_TRUE, 0, "-&W", "x.so"),
-    WD(2, HTS_TRUE, 0, "--callback", "x.so"),
+    WD(2, 0x3, "-V", "echo"),
+    WD(3, 0x6, "http://a/", "-qV", "echo"),
+    WD(2, 0x3, "--userdef-cmd", "echo"),
+    WD(1, 0x1, "--usercommand=echo"),
+    WD(2, 0x3, "-%W", "x.so"),
+    WD(2, 0x3, "-&W", "x.so"),
+    WD(2, 0x3, "--callback", "x.so"),
     /* reads or writes outside the project */
-    WD(2, HTS_TRUE, 0, "-O", "/tmp/x"),
-    WD(2, HTS_TRUE, 0, "--path", "/tmp/x"),
-    WD(2, HTS_TRUE, 0, "-%L", "list.txt"),
-    WD(1, HTS_TRUE, 0, "--filelist=list.txt"),
-    WD(2, HTS_TRUE, 0, "-%S", "rules.txt"),
-    WD(2, HTS_TRUE, 0, "-%K", "cookies.txt"),
-    WD(1, HTS_TRUE, 0, "--cookies-file=cookies.txt"),
-    WD(2, HTS_TRUE, 0, "-@C", "commands"),
-    WD(2, HTS_TRUE, 0, "-@r", "/"),
-    WD(1, HTS_TRUE, 0, "--sandbox-read=/"),
-    WD(1, HTS_TRUE, 0, "-@s0"),
-    WD(2, HTS_TRUE, 0, "-%rf", "/tmp/w"),
-    WD(2, HTS_TRUE, 0, "--bundle-dir", "/tmp"),
-    WD(1, HTS_TRUE, 0, "-i"),
-    WD(1, HTS_TRUE, 0, "-qiC2"),
-    WD(1, HTS_TRUE, 0, "--continue"),
-    WD(1, HTS_TRUE, 0, "--update"),
-    WD(1, HTS_TRUE, 0, "--catchurl"),
-    WD(1, HTS_TRUE, 0, "--allow-root"),
-    WD(1, HTS_TRUE, 0, "-%!"),
+    WD(2, 0x3, "-O", "/tmp/x"),
+    WD(2, 0x3, "--path", "/tmp/x"),
+    WD(2, 0x3, "-%L", "list.txt"),
+    WD(1, 0x1, "--filelist=list.txt"),
+    WD(2, 0x3, "-%S", "rules.txt"),
+    WD(2, 0x3, "-%K", "cookies.txt"),
+    WD(1, 0x1, "--cookies-file=cookies.txt"),
+    WD(2, 0x3, "-@C", "commands"),
+    WD(2, 0x3, "-@r", "/"),
+    WD(1, 0x1, "--sandbox-read=/"),
+    WD(1, 0x1, "-@s0"),
+    WD(2, 0x3, "-%rf", "/tmp/w"),
+    WD(2, 0x3, "--bundle-dir", "/tmp"),
+    WD(1, 0x1, "-i"),
+    WD(1, 0x1, "-qiC2"),
+    WD(1, 0x1, "--continue"),
+    WD(1, 0x1, "--update"),
+    WD(1, 0x1, "--catchurl"),
+    WD(1, 0x1, "--allow-root"),
+    WD(1, 0x1, "-%!"),
     /* debug and self-test options */
-    WD(1, HTS_TRUE, 0, "-#f"),
-    WD(1, HTS_TRUE, 0, "-q#f"),
-    WD(1, HTS_TRUE, 0, "-#test"),
-    WD(1, HTS_TRUE, 0, "--debug-parsing"),
+    WD(1, 0x1, "-#f"),
+    WD(1, 0x1, "-q#f"),
+    WD(1, 0x1, "-#test"),
+    WD(1, 0x1, "--debug-parsing"),
     /* addresses */
-    WD(1, HTS_TRUE, 0, "file:///etc/passwd"),
-    WD(2, HTS_TRUE, 1, "http://a/", "FILE:/x"),
-    WD(1, HTS_TRUE, 0, "http://a/?>postfile:hts-post0"),
-    WD(1, HTS_TRUE, 0, "@list"),
-    WD(1, HTS_TRUE, 0, "http://a/#httrack-bundle=a"),
-    WD(1, HTS_TRUE, 0, "http://a/%23httrack-bundle=a"),
-    WD(3, HTS_TRUE, 2, "-P", "proxy:8080", "http://a/#httrack-bundle=a"),
-    WD(2, HTS_TRUE, 0, "--add", "file:/x"),
-    WD(2, HTS_TRUE, 0, "-%mu", "file:/x"),
-    WD(2, HTS_TRUE, 0, "-q%mu", "file:/x"),
-    WD(1, HTS_TRUE, 0, "--sitemap-url=file:/x"),
-    WD(1, HTS_TRUE, 0, "+a\001b"),
-    WD(1, HTS_TRUE, 0, "--add=file:/x"),
-    WD(2, HTS_TRUE, 0, "--sitemap-url", "file:/x"),
+    WD(1, 0x1, "http://a/?>postfile:hts-post0"),
+    WD(1, 0x1, "@list"),
+    WD(1, 0x1, "http://a/#httrack-bundle=a"),
+    WD(1, 0x1, "http://a/%23httrack-bundle=a"),
+    WD(3, 0x4, "-P", "proxy:8080", "http://a/#httrack-bundle=a"),
+    WD(1, 0x1, "+a\001b"),
     /* fail closed */
-    WD(1, HTS_TRUE, 0, "--bogus"),
-    WD(2, HTS_TRUE, 1, "http://a/", "-%U"),
-    WD(1, HTS_TRUE, 0, "-F"),
-    WD(1, HTS_TRUE, 0, "-s9"),
-    WD(2, HTS_TRUE, 1, "http://a/", NULL),
-    /* the first dangerous word */
-    WD(4, HTS_TRUE, 2, "http://a/", "-r3", "-V", "x"),
-    WD(4, HTS_TRUE, 0, "-V", "x", "-O", "y"),
-    WD(4, HTS_TRUE, 3, "-F", "x", "-r3", "--path=x"),
+    WD(1, 0x1, "--bogus"),
+    WD(2, 0x2, "http://a/", "-%U"),
+    WD(1, 0x1, "-F"),
+    WD(1, 0x1, "-s9"),
+    WD(2, 0x2, "http://a/", NULL),
+    /* every dangerous word, and only those */
+    WD(4, 0xC, "http://a/", "-r3", "-V", "x"),
+    WD(4, 0xF, "-V", "x", "-O", "y"),
+    WD(4, 0x8, "-F", "x", "-r3", "--path=x"),
+    WD(4, 0x6, "http://a/", "-O", "/x", "+*.png"),
+    WD(3, 0x3, "-qO", "/x", "http://a/"),
+    WD(3, 0x7, "-O", "-qO", "/x"),
+    WD(3, 0x1, "--path", "-r", "3"),
+    /* a taken value is not read again as an option */
+    WD(3, 0x3, "-%K", "-qO", "/x"),
+    WD(3, 0x0, "--user-agent", "-qO", "/x"),
+    WD(6, 0x1B, "-V", "x", "http://a/", "-O", "y", "-r3"),
+    WD(4, 0xD, "--bogus", "http://a/", "-%W", "x"),
+    WD(5, 0x16, "-c8", "-%mu", "@x", "+*.png", "-%L"),
+    WD(2, 0x3, "--add", "http://a/#httrack-bundle=a"),
+    WD(2, 0x3, "-%mu", "http://a/?>postfile:x"),
     /* harmless */
-    WD(0, HTS_FALSE, -1, NULL),
-    WD(1, HTS_FALSE, -1, "http://example.com/"),
-    WD(2, HTS_FALSE, -1, "example.com/a", "https://a/b?x=1&y=2"),
-    WD(2, HTS_FALSE, -1, "+*.png", "-*.gif"),
-    WD(3, HTS_FALSE, -1, "-r6", "--depth=3", "-c8"),
-    WD(2, HTS_FALSE, -1, "--depth", "3"),
-    WD(4, HTS_FALSE, -1, "-qr3%v", "-A100000", "-%c2", "-&P0"),
-    WD(2, HTS_FALSE, -1, "-F", "Mozilla/5.0"),
-    WD(2, HTS_FALSE, -1, "--user-agent", "Mozilla/5.0"),
-    WD(2, HTS_FALSE, -1, "-%X", "X-A: b"),
-    WD(2, HTS_FALSE, -1, "-P", "proxy:8080"),
-    WD(2, HTS_FALSE, -1, "--proxy", "proxy:8080"),
-    WD(2, HTS_FALSE, -1, "-%A", "php=text/html"),
-    WD(4, HTS_FALSE, -1, "-a", "-n", "-x", "-N4"),
-    WD(2, HTS_FALSE, -1, "-%mu", "http://a/sitemap.xml"),
-    WD(2, HTS_FALSE, -1, "--add", "http://a/"),
-    WD(1, HTS_FALSE, -1, "--allow=*.png"),
-    WD(2, HTS_FALSE, -1, "-%R", "http://a/"),
-    WD(3, HTS_FALSE, -1, "--mime-html", "-@c0", "-%H"),
+    WD(0, 0x0, NULL),
+    WD(1, 0x0, "http://example.com/"),
+    WD(2, 0x0, "example.com/a", "https://a/b?x=1&y=2"),
+    WD(2, 0x0, "+*.png", "-*.gif"),
+    WD(3, 0x0, "-r6", "--depth=3", "-c8"),
+    WD(2, 0x0, "--depth", "3"),
+    WD(4, 0x0, "-qr3%v", "-A100000", "-%c2", "-&P0"),
+    WD(2, 0x0, "-F", "Mozilla/5.0"),
+    WD(2, 0x0, "--user-agent", "Mozilla/5.0"),
+    WD(2, 0x0, "-%X", "X-A: b"),
+    WD(2, 0x0, "-P", "proxy:8080"),
+    WD(2, 0x0, "--proxy", "proxy:8080"),
+    WD(2, 0x0, "-%A", "php=text/html"),
+    WD(4, 0x0, "-a", "-n", "-x", "-N4"),
+    WD(2, 0x0, "-%mu", "http://a/sitemap.xml"),
+    WD(2, 0x0, "--add", "http://a/"),
+    WD(1, 0x0, "--allow=*.png"),
+    WD(2, 0x0, "-%R", "http://a/"),
+    WD(3, 0x0, "--mime-html", "-@c0", "-%H"),
+    /* a local file and a login are start URLs like any other */
+    WD(1, 0x0, "file:///etc/passwd"),
+    WD(2, 0x0, "http://a/", "FILE:/x"),
+    WD(2, 0x0, "--add", "file:/x"),
+    WD(2, 0x0, "-%mu", "file:/x"),
+    WD(2, 0x0, "-q%mu", "file:/x"),
+    WD(1, 0x0, "--sitemap-url=file:/x"),
+    WD(1, 0x0, "--add=file:/x"),
+    WD(2, 0x0, "--sitemap-url", "file:/x"),
+    WD(1, 0x0, "user:pw@host"),
+    WD(1, 0x0, "user:pw@host:8080/x"),
+    WD(2, 0x0, "--add", "user:pw@host"),
+    WD(2, 0x0, "-%mu", "user:pw@host:8080/x"),
+    WD(1, 0x0, "intranet:8000/wiki"),
+    WD(1, 0x0, "localhost:8080"),
 };
 
 /* Combined class of the short options in the cluster SHRT, as its row must
@@ -3356,11 +3377,88 @@ static hts_optdanger words_cluster_danger(const char *shrt) {
   return all;
 }
 
+/* hts_words_dangerous() marks on the N words W, as a bitmask. */
+static unsigned int words_marks(int n, const char *const *w) {
+  hts_boolean marks[32];
+  unsigned int bits = 0;
+  int i;
+
+  assertf(n >= 0 && n <= 32);
+  for (i = 0; i < n; i++)
+    marks[i] = 7;
+  {
+    const hts_boolean got = hts_words_dangerous(n, w, marks);
+
+    for (i = 0; i < n; i++) {
+      assertf(marks[i] == HTS_TRUE || marks[i] == HTS_FALSE);
+      if (marks[i])
+        bits |= 1u << i;
+    }
+    /* the verdict is "some word is marked" */
+    assertf(got == (bits != 0));
+    assertf(hts_words_dangerous(n, w, NULL) == got);
+  }
+  return bits;
+}
+
+/* Random lines from the case words and more: dropping the marked words leaves
+   a harmless line. Returns the line count. */
+static int words_random_lines(const char *big, int *failed) {
+  static const char *const extra[] = {
+      "-qO",          "/x",      "-qr3%v",  "-O",      "-%L",
+      "-N",           "-c",      "8",       "-",       "+",
+      "-q",           "--depth", "-%mu",    "file:/x", "-P",
+      "--user-agent", "-#f",     "+*.html", "-%W",     "-r",
+      "-qV",          "--add",   "@x",      "-%S",     "-F",
+      "-qiC2",        "-*",      "--path",  "-%P0",    "--bogus=1"};
+  const char *pool[256];
+  const char *line[8], *rest[8];
+  uint32_t seed = 2865;
+  size_t npool = 0, i, k;
+  int lines;
+
+  for (i = 0; i < sizeof(words_cases) / sizeof(words_cases[0]); i++)
+    for (k = 0; k < (size_t) words_cases[i].n; k++)
+      pool[npool++] = words_cases[i].w[k];
+  for (i = 0; i < sizeof(extra) / sizeof(extra[0]); i++)
+    pool[npool++] = extra[i];
+  pool[npool++] = big;
+  assertf(npool <= sizeof(pool) / sizeof(pool[0]));
+  for (lines = 0; lines < 4000; lines++) {
+    const int n = 1 + lines % 8;
+    unsigned int bits;
+    int j, left = 0;
+
+    for (j = 0; j < n; j++) {
+      seed ^= seed << 13;
+      seed ^= seed >> 17;
+      seed ^= seed << 5;
+      line[j] = pool[seed % npool];
+    }
+    bits = words_marks(n, line);
+    for (j = 0; j < n; j++)
+      if (!(bits & (1u << j)))
+        rest[left++] = line[j];
+    if (hts_words_dangerous(left, rest, NULL)) {
+      printf("words-dangerous: random line %d still dangerous:", lines);
+      for (j = 0; j < n; j++)
+        printf(" [%s]%s",
+               line[j] == big ? "<long>"
+               : line[j]      ? line[j]
+                              : "-",
+               bits & (1u << j) ? "x" : "");
+      printf("\n");
+      (*failed)++;
+    }
+  }
+  return lines;
+}
+
 /* -#test=words-dangerous <min-spellings>: hts_words_dangerous() on each case,
    and every option spelling the command line takes has a danger class. */
 static int st_wordsdangerous(httrackp *opt, int argc, char **argv) {
   static const char prefixes[] = {'\0', '%', '@', '#', '&'};
-  int failed = 0, spellings = 0, row;
+  int failed = 0, spellings = 0, lines, row;
   size_t i, p;
   int c, s;
 
@@ -3371,25 +3469,38 @@ static int st_wordsdangerous(httrackp *opt, int argc, char **argv) {
   }
   for (i = 0; i < sizeof(words_cases) / sizeof(words_cases[0]); i++) {
     const words_case *const t = &words_cases[i];
-    int bad = 7;
-    const hts_boolean got = hts_words_dangerous(t->n, t->w, &bad);
+    const unsigned int got = words_marks(t->n, t->w);
 
-    if (got != t->dangerous || bad != t->bad) {
-      printf("words-dangerous line %d: %s at %d\n", t->line,
-             got ? "dangerous" : "harmless", bad);
+    if (got != t->marks) {
+      printf("words-dangerous line %d: marks 0x%X\n", t->line, got);
       failed++;
     }
   }
   {
-    int bad = 7;
-    const char *const w[] = {"http://a/"};
+    hts_boolean marks[3] = {7, 7, 7};
+    const char *const w[] = {"http://a/", NULL, "-r3"};
+    char *big = malloct(HTS_CDLMAXSIZE + 1);
+    const char *lw[3];
 
-    if (!hts_words_dangerous(-1, w, &bad) || bad != -1 ||
-        !hts_words_dangerous(1, NULL, &bad) || bad != 0 ||
-        hts_words_dangerous(1, w, NULL)) {
+    if (!hts_words_dangerous(-1, w, marks) || marks[0] != 7 ||
+        !hts_words_dangerous(2, NULL, marks) || !marks[0] || !marks[1] ||
+        hts_words_dangerous(1, w, NULL) || !hts_words_dangerous(2, w, NULL)) {
       printf("words-dangerous: bad arguments\n");
       failed++;
     }
+    /* a long word goes alone */
+    assertf(big != NULL);
+    memset(big, 'a', HTS_CDLMAXSIZE);
+    big[HTS_CDLMAXSIZE] = '\0';
+    lw[0] = w[0];
+    lw[1] = big;
+    lw[2] = w[2];
+    if (words_marks(3, lw) != 0x2) {
+      printf("words-dangerous: long word marks 0x%X\n", words_marks(3, lw));
+      failed++;
+    }
+    lines = words_random_lines(big, &failed);
+    freet(big);
   }
   /* every row names its class, and agrees with its short spelling */
   for (row = 0; hts_optalias[row][0][0] != '\0'; row++) {
@@ -3448,9 +3559,10 @@ static int st_wordsdangerous(httrackp *opt, int argc, char **argv) {
     printf("words-dangerous: only %d spellings\n", spellings);
     failed++;
   }
-  printf("words-dangerous: %s cases=%d spellings=%d\n",
+  printf("words-dangerous: %s cases=%d lines=%d spellings=%d\n",
          failed == 0 ? "OK" : "FAILED",
-         (int) (sizeof(words_cases) / sizeof(words_cases[0])), spellings);
+         (int) (sizeof(words_cases) / sizeof(words_cases[0])), lines,
+         spellings);
   return failed == 0 ? 0 : 1;
 }
 
