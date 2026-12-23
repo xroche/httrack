@@ -744,7 +744,8 @@ static hts_boolean wp_decoded_address_ok(const char *d) {
         return HTS_TRUE;
       return hts_span_is_digits(port) && !wp_bare_login(from);
     }
-    behind = HTS_TRUE;
+    /* the engine reads "http:u@h", with no "//", as a login */
+    behind = strncmp(a + 1, "//", 2) == 0;
     d = a + 1;
   }
 }

@@ -796,6 +796,8 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                       "a.b:80\\@c/",
                                       "//u:p@b/",
                                       "//a.b:p@c/",
+                                      "http:u@b/",
+                                      "ftp:u:p@b/",
                                       "a%00&commat;b",
                                       "a%2500&commat;b",
                                       "http://a/%00&gt;postfile&colon;x",
@@ -810,7 +812,8 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       "a.example/#httrack-bundle=a.example",
       "a.example/x@y",
       "http://a/#httrack-bundle=a",
-      "//a.example:8080/x"};
+      "//a.example:8080/x",
+      "http:a.example/x"};
   static const char *const no_value[] = {"-F", "-O"};
   /* Each turns into an option once the engine reads -& as -%. */
   static const char *const amp[] = {"-&c1.0V", "-&c1.0O", "-&c1.0i", "-&c1.0h",
