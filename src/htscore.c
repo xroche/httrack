@@ -1726,7 +1726,12 @@ static void mirror_purge_old(httrackp *opt) {
 
   /* A page that gave up before parsing keeps its own links out of
      new.lst, so their absence says nothing about the site. */
-  const hts_boolean purge_files = opt->delete_old && !opt->links_unqueued;
+  const hts_boolean all_links_scanned = !opt->links_unqueued;
+  /* -p0, -p1 and -p2 leave out of new.lst what they chose not to save. */
+  const hts_boolean saves_all_types = (opt->getmode & HTS_GETMODE_HTML) != 0 &&
+                                      (opt->getmode & HTS_GETMODE_NONHTML) != 0;
+  const hts_boolean purge_files =
+      opt->delete_old && all_links_scanned && saves_all_types;
 
   hts_changes_indexed(opt);
   hts_changes_index_refusals(opt);
@@ -1736,11 +1741,16 @@ static void mirror_purge_old(httrackp *opt) {
   old_lst = readfile2_utf8(hts_logpath(opt, "hts-cache/old.lst"), &old_sz);
   if (old_lst != NULL) {
     mirror_changes_listed(opt, hts_span_at(old_lst, (size_t) old_sz));
-    if (opt->delete_old && !purge_files) {
+    if (opt->delete_old && !all_links_scanned) {
       hts_log_print(opt, LOG_WARNING,
                     "A page could not be fetched and the links it carries "
                     "were never scanned: keeping all previously mirrored "
                     "files");
+    } else if (opt->delete_old && !saves_all_types) {
+      hts_log_print(opt, LOG_WARNING,
+                    "-p%d does not save every file type: keeping all "
+                    "previously mirrored files",
+                    opt->getmode & (HTS_GETMODE_HTML | HTS_GETMODE_NONHTML));
     }
     /* new.lst is NUL-terminated for the strstr() lookups below. */
     new_lst = readfile2_utf8(hts_logpath(opt, "hts-cache/new.lst"), NULL);

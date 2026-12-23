@@ -1,0 +1,65 @@
+#!/bin/bash
+#
+# An --update with -p0, -p1 or -p2 keeps the earlier mirror (#2832). A plain
+# --update still purges the page the site dropped.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+python=$(find_python) || skip "python3 not found"
+httrack_bin=$(httrack_path)
+
+work=$(mktemp -d)
+cleanup_push rm -rf "$work"
+mkdir -p "$work/root"
+
+"$python" "$top_srcdir/tests/local-server.py" --root "$work/root" \
+    >"$work/server.out" 2>"$work/server.err" &
+spid=$!
+cleanup_push stop_server "$spid"
+port=$(discover_server_port "$work/server.out" "$spid") || exit 1
+
+printf '<html><body><a href="b.html">b</a> <a href="gone.html">g</a> <img src="i.png"></body></html>\n' \
+    >"$work/root/index.html"
+printf '<html><body>b</body></html>\n' >"$work/root/b.html"
+printf '<html><body>gone</body></html>\n' >"$work/root/gone.html"
+printf 'not really a png\n' >"$work/root/i.png"
+
+tree() { # tree DIR -- every mirrored file outside hts-cache
+    (cd "$1" && find . -path ./hts-cache -prune -o -path ./hts-log.txt -prune \
+        -o -type f -print | LC_ALL=C sort)
+}
+
+common=(-q -%v0 -s0 -r3)
+run_with_timeout 120 "$httrack_bin" "http://127.0.0.1:$port/" -O "$work/m" \
+    "${common[@]}" >"$work/first.log" 2>&1
+tree "$work/m" >"$work/tree1"
+for f in b.html gone.html i.png; do
+    assert_file "$work/m/127.0.0.1_$port/$f" "first pass"
+done
+
+for p in 0 1 2; do
+    cp -R "$work/m" "$work/m$p"
+    run_with_timeout 120 "$httrack_bin" --update -O "$work/m$p" "${common[@]}" "-p$p" \
+        >"$work/p$p.log" 2>&1
+    tree "$work/m$p" >"$work/tree-p$p"
+    diff "$work/tree1" "$work/tree-p$p" >"$work/diff-p$p" ||
+        fail_dump "--update -p$p deleted part of the earlier mirror" "$work/diff-p$p"
+    assert_eq 1 "$(count_matching_lines "p$p does not save every file type" \
+        "$work/m$p/hts-log.txt")" "-p$p warning"
+    ok "--update -p$p keeps the earlier mirror"
+done
+
+# Control: the purge still runs when every type is saved.
+printf '<html><body><a href="b.html">b</a> <img src="i.png"></body></html>\n' \
+    >"$work/root/index.html"
+rm "$work/root/gone.html"
+run_with_timeout 120 "$httrack_bin" --update -O "$work/m" "${common[@]}" \
+    >"$work/update.log" 2>&1
+test ! -e "$work/m/127.0.0.1_$port/gone.html" ||
+    fail_dump "a plain --update no longer purges a dropped page" "$work/m/hts-log.txt"
+assert_file "$work/m/127.0.0.1_$port/b.html" "plain update"
+assert_file "$work/m/127.0.0.1_$port/i.png" "plain update"
+ok "a plain --update still purges the dropped page"
