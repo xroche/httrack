@@ -1398,7 +1398,7 @@ static int back_unpack_layers(httrackp *opt, lien_back *const back,
   return size;
 }
 
-/* As back_unpack_layers(), and a filter size rule judges the decoded size. */
+/* As back_unpack_layers(), but a size rule judges the decoded size. */
 static int back_unpack_checked(httrackp *opt, lien_back *const back,
                                hts_codec codec, const char *unpacked,
                                const char **layer, LLint cap) {
@@ -5062,9 +5062,8 @@ static void back_refuse_too_big(httrackp *opt, struct_back *sback, int i) {
     back_unlink_partial(opt, back, &sback->end[i]);
 }
 
-/* Refuse a complete 200 body that came with no length if a size filter rule
-   refuses it, which also finishes the slot. A coded body is judged once
-   decoded. Return whether it refused. */
+/* Refuse a complete 200 body of unknown length that a size rule refuses, and
+   finish the slot. Return whether it refused. */
 static hts_boolean back_refuse_by_size_rules(httrackp *opt, struct_back *sback,
                                              int i) {
   const lien_back *const back = &sback->lnk[i];
@@ -5166,9 +5165,9 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
   }
 }
 
-/* Refuse slot i as "File too big" once size passes its -m limit. Only
-   istoobig() runs, because back_checksize() costs a filter match per call.
-   Return whether it refused. */
+/* Refuse slot i as "File too big" once size passes its -m limit, and delete a
+   body written straight to disk. Only istoobig() runs, because
+   back_checksize() costs a filter match per call. Return whether it refused. */
 static hts_boolean back_refuse_over_max(httrackp *opt, struct_back *sback,
                                         int i, LLint size) {
   const lien_back *const back = &sback->lnk[i];
