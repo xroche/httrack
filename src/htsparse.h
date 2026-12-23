@@ -136,6 +136,10 @@ const char *hts_parse_escape_selftest(const hts_boolean parens,
                                       const hts_boolean url,
                                       const char *const s, hts_buf out);
 
+/* Self-test hook: 'tag' (from its name) with a '|' where each attribute and
+   the closing '>' start, as at_tag_attr() sees them. The caller freet()s. */
+HTS_OWNED char *hts_parse_attr_walk_selftest(const char *const tag);
+
 /* Most bytes htsparse() buffers for the rewritten copy of a page of
    'page_size' bytes: 256 MiB, or four times a larger page, at most INT_MAX.
    The copy is saved truncated there. */

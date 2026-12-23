@@ -426,9 +426,9 @@ jobs:
         if: env.RUNNABLE == 'true'
         shell: bash
         working-directory: tests
-        # 226_watchdog-native.test enforces this: the suite's own 1500s deadline
-        # plus the watchdog's 900s does not fit in less.
-        timeout-minutes: 45
+        # 226_watchdog-native.test enforces this: the suite's own 1800s deadline
+        # plus the heartbeat's 900s stall window must fit, with 240s to spare.
+        timeout-minutes: 50
         env:
           # One worker per vCPU on the hosted runner.
           HTTRACK_SUITE_JOBS: 4

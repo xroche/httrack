@@ -1,0 +1,55 @@
+#!/bin/bash
+#
+# An --update -%D0 whose -N moves a kept (304) file onto a name still in use
+# must place it there, not leave it under its .delayed placeholder.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_delayed_move.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start
+
+# check_own DIR PAGE LINKS: each of the LINKS links of PAGE must name a file
+# holding the bytes of the query it keeps, and no placeholder may remain.
+check_own() {
+    local dir="$1" page="$2" links="$3" n=0 file query stray
+    local base="${dir}/127.0.0.1_${SRV_PORT}/nswap"
+    while IFS='?' read -r file query; do
+        test -f "${base}/${file}" || fail_dump "${page}: ${file} (${query}) is missing" "${dir}/hts-log.txt"
+        grep -qxF "nswap ${query}" "${base}/${file}" ||
+            fail_dump "${page}: ${file} does not hold ${query}" "${base}/${file}"
+        n=$((n + 1))
+    done < <(sed -n 's/&amp;/\&/g; s/.*href="\([^"]*\.pdf?[^"]*\)".*/\1/p' "${base}/${page}.html")
+    test "$n" -eq "$links" || fail "${page}: ${n} links, want ${links}"
+    stray=$(find "$dir" -name '*.delayed')
+    test -z "$stray" || fail "${page}: placeholder left: ${stray}"
+}
+
+crawl() {
+    local_crawl --log "${tmpdir}/log_${page}_$1" -O "$out" --quiet \
+        --disable-security-limits --robots=0 --timeout=30 --retries=1 -c1 \
+        "${@:2}" "$url" || true
+}
+
+# PAGE:LINKS
+for spec in swap:2 chain:3; do
+    IFS=: read -r page links <<<"$spec"
+    printf '[%s] ..\t' "$page"
+    out="${tmpdir}/${page}"
+    mkdir "$out"
+    url="http://127.0.0.1:${SRV_PORT}/nswap/${page}.html"
+    crawl 1 -N '%h%p/%n%[a].%t'
+    check_own "$out" "$page" "$links"
+    crawl 2 --update -%D0 -N '%h%p/%n%[b].%t'
+    check_own "$out" "$page" "$links"
+    crawl 3 --update -%D0 -N '%h%p/%n%[b].%t'
+    check_own "$out" "$page" "$links"
+    echo "OK"
+done
