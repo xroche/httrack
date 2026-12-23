@@ -3566,9 +3566,9 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
                                               const htsblk *const r) {
   // as in a browser, "<img/src=" splits two words and a \v joins them
   const char prev = ps->html[-1];
-  // a real attribute glued to a '/' or a quote; never after a nested '<'
-  const hts_boolean joined =
-      ps->tag.intag_start_valid && !ps->tag.nested && at_tag_attr(ps, r);
+  // an attribute glued to a '/' (a quote is a blank); never after a nested '<'
+  const hts_boolean joined = prev == '/' && ps->tag.intag_start_valid &&
+                             !ps->tag.nested && at_tag_attr(ps, r);
   const char prevc = joined ? ' ' : prev;
 
   // past this gate a name follows a blank or '<', so no match rechecks it
@@ -3718,7 +3718,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
                   a = at.name.p;
               }
               // the walk stops at the '>', at the '/' of "/>", or at end
-              if (rest.len != 0)
+              if (rest.len != 0) // at end, *rest.p is past the window
                 b = *rest.p == '/' ? rest.p + 1 : rest.p;
             }
             // the swap drops the byte before codebase=, so it must be a blank

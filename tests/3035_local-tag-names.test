@@ -108,7 +108,7 @@ args+=(--found nested-vtab.png --not-found nv/A.class --found nested-style.png
     --found ns/A.class
     --file-matches nested-value.html 'code=A\.class codebase=nv/>')
 
-# one case per clause of the old walk and name rule: name, page, saved page
+# cases of the old walk and name rule: name, page, saved page
 while IFS=$'\t' read -r name html saved; do
     page "$name" "$html"
     args+=(--file-matches "$name.html" "$saved")
@@ -122,11 +122,13 @@ nw-outer-gt	<x q==">" <y xml:base=sub/>t	^<x q==">" <y xml:base="">t$
 nw-inner-gt	<x <y q==">" xml:base=sub/>t	^<x <y q==">" xml:base=sub/>t$
 nw-script-end	<script a='b>x</script <y xml:base=sub/>t	^<script a='b>x</script <y xml:base="">t$
 nw-lt	<x <xml:base=sub/>t	^<x <xml:base="">t$
+nw-quote-end	<x <y a="v"xml:base=sub/>t	^<x <y a="v"xml:base="">t$
 EOF
-page nw-quote-name '<x <"script>var a="<img src=nw-q.png>";</script>'
-page nw-script '<x <script/x>var a="<img src=nw-s.png>";</script>'
-stub nw-q.png nw-s.png NA.class nb/NB.class nc/NC.class
-args+=(--not-found nw-q.png --not-found nw-s.png)
+page nw-quote-name '<x <"script>var a="<img src=nw-q.png>";</script><a href=nw-q-t.html>t</a>'
+page nw-script '<x <script/x>var a="<img src=nw-s.png>";</script><a href=nw-s-t.html>t</a>'
+stub nw-q.png nw-s.png nw-q-t.html nw-s-t.html NA.class nb/NB.class nc/NC.class
+args+=(--not-found nw-q.png --not-found nw-s.png --found nw-q-t.html
+    --found nw-s-t.html)
 
 # pinned, not right: a name right after '<' reads as an attribute
 page lt-attr '<src=lt-attr.png>t'
