@@ -514,15 +514,21 @@ static const char *__cdecl htsshow_query3(t_hts_callbackarg * carg,
                                           const char *question) {
   static char line[256];        /* ok */
 
-  printf("\n" "A link, %s, is located beyond this mirror scope.\n"
+  printf("\n"
+         "A link, %s, is located beyond this mirror scope.\n"
          "What should I do? (type in the choice + enter)\n\n"
          "* Ignore all further links and do not ask any more questions\n"
-         "0 Ignore this link (default if empty entry)\n"
-         "1 Ignore directory and lower structures\n" "2 Ignore all domain\n"
-         "\n" "4 Get only this page/link, but not links inside this page\n"
-         "5 Mirror this link (useful)\n"
-         "6 Mirror all links located on the same domain as this link\n" "\n",
-         question);
+         "%d Ignore this link (default if empty entry)\n"
+         "%d Ignore directory and lower structures\n"
+         "%d Ignore all domain\n"
+         "\n"
+         "%d Get only this page/link, but not links inside this page\n"
+         "%d Mirror this link (useful)\n"
+         "%d Mirror all links located on the same domain as this link\n"
+         "\n",
+         question, HTS_WIZARD_IGNORE_LINK, HTS_WIZARD_IGNORE_DIR,
+         HTS_WIZARD_IGNORE_HOST, HTS_WIZARD_GET_PAGE, HTS_WIZARD_MIRROR_LINK,
+         HTS_WIZARD_MIRROR_HOST);
   /* the domain scopes are host-dependent, so the engine enumerates them */
   {
     char scope[HTS_URLMAXSIZE];

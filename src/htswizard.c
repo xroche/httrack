@@ -443,13 +443,13 @@ static hts_span wizard_copied_fil(int n, const char *fil, size_t dir,
   if (hts_wizard_scope_answer(n) != HTS_DEFAULT)
     return hts_span_at(fil, 0);
   switch (n) {
-  case 0:
+  case HTS_WIZARD_IGNORE_LINK:
   case -999:
     return hts_span_of(fil);
-  case 1:
-  case 7:
+  case HTS_WIZARD_IGNORE_DIR:
+  case HTS_WIZARD_MIRROR_DIR_FILES:
     return dirpart;
-  case 5:
+  case HTS_WIZARD_MIRROR_LINK:
     return seeker_up ? hts_span_at(fil, 0) : dirpart;
   default: /* the host-wide answers copy no path */
     return hts_span_at(fil, 0);
@@ -476,12 +476,12 @@ void hts_wizard_answer_filter(htsbuff *f, int slot, int n, const char *adr,
   if (slot != 0) /* every other answer emits a single filter */
     return;
   switch (n) {
-  case 0:    /* this link only */
+  case HTS_WIZARD_IGNORE_LINK:
   case -999: /* an unreadable answer falls back to that same default */
     wizard_cat_path(f, "-", adr, hts_span_of(fil));
     break;
 
-  case 1: /* this directory and below */
+  case HTS_WIZARD_IGNORE_DIR:
     if (fil[dir] == '/') {
       /* stops before the last slash, so a doubled one collapses */
       wizard_cat_path(f, "-", adr, hts_span_at(fil, dir));
@@ -491,12 +491,12 @@ void hts_wizard_answer_filter(htsbuff *f, int slot, int n, const char *adr,
     }
     break;
 
-  case 2: /* the whole host */
+  case HTS_WIZARD_IGNORE_HOST:
     wizard_cat_host(f, "-", adr);
     htsbuff_cat(f, "/*");
     break;
 
-  case 5: /* this directory and below, or the whole host */
+  case HTS_WIZARD_MIRROR_LINK: /* this directory and below, or the whole host */
     if (!seeker_up) {
       if (fil[dir] == '/') {
         wizard_cat_path(f, "+", adr, hts_span_at(fil, dir + 1));
@@ -508,12 +508,12 @@ void hts_wizard_answer_filter(htsbuff *f, int slot, int n, const char *adr,
     }
     break;
 
-  case 6: /* the whole host */
+  case HTS_WIZARD_MIRROR_HOST:
     wizard_cat_host(f, "+", adr);
     htsbuff_cat(f, "/*");
     break;
 
-  case 7: /* this directory, files only */
+  case HTS_WIZARD_MIRROR_DIR_FILES:
     if (fil[dir] == '/') {
       wizard_cat_path(f, "+", adr, hts_span_at(fil, dir + 1));
       htsbuff_cat(f, HTS_WIZARD_FILTER_SUFFIX);
@@ -560,15 +560,16 @@ void hts_wizard_apply_verdict(httrackp *opt, int n, const char *adr,
     opt->wizard = HTS_WIZARD_AUTO;
     break;
 
-  case 0: /* this link */
-  case 1: /* this directory and below */
-  case 2: /* the whole host */
+  case HTS_WIZARD_IGNORE_LINK:
+  case HTS_WIZARD_IGNORE_DIR:
+  case HTS_WIZARD_IGNORE_HOST:
   case 3: /* the parent directory, which emits no filter yet */
     *forbidden_url = 1;
     break;
 
-  case 4: /* wizard filters both allow and forbid, so an isolated link taken
-             with no depth limit would mirror the whole site */
+  /* wizard filters both allow and forbid, so an isolated link taken with no
+     depth limit would mirror the whole site */
+  case HTS_WIZARD_GET_PAGE:
     *set_prio_to = 0 + 1; /* recursion level 0 */
     break;
 
@@ -580,14 +581,14 @@ void hts_wizard_apply_verdict(httrackp *opt, int n, const char *adr,
                   adr_nologin(opt, adr), fil);
     break;
 
-  case 5:  /* this directory and below, or the whole host */
-  case 6:  /* the whole host */
-  case 7:  /* this directory, files only */
+  case HTS_WIZARD_MIRROR_LINK: /* this directory and below, or the whole host */
+  case HTS_WIZARD_MIRROR_HOST:
+  case HTS_WIZARD_MIRROR_DIR_FILES:
   case 50: /* nothing to do */
     break;
 
-  default: /* a scope answer forbids like 2 or allows like 6; anything else is
-              unknown */
+  default: /* a scope answer forbids like HTS_WIZARD_IGNORE_HOST or allows like
+              HTS_WIZARD_MIRROR_HOST; anything else is unknown */
     if (hts_wizard_scope_answer(n) == HTS_DEFAULT) {
       hts_log_print(opt, LOG_WARNING,
                     "(wizard) unknown answer %d at %s%s, keeping the computed "
@@ -1081,7 +1082,7 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
           forbidden_url = upper_refused = 0;   // authorized
           may_set_prio_to = 0;  // clear may-set flag
           question = 1;         // résolution auto
-          force_mirror = 5;     // mirror (5)
+          force_mirror = HTS_WIZARD_MIRROR_LINK;
           hts_log_print(
               opt, LOG_DEBUG, "(wizard) explicit mirror link: link %s at %s%s",
               l, adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
@@ -1154,9 +1155,9 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
       } else {                  // lien primaire: autoriser répertoire entier       
         if (!force_mirror) {
           if ((opt->seeker & HTS_SEEKER_DOWN) == 0) {
-            n = 7;
+            n = HTS_WIZARD_MIRROR_DIR_FILES;
           } else {
-            n = 5;              // autoriser miroir répertoires descendants (lien primaire)
+            n = HTS_WIZARD_MIRROR_LINK;
           }
         } else                  // forcer valeur (sub-wizard)
           n = force_mirror;
