@@ -266,17 +266,23 @@ static hts_boolean js_is_name_byte(const unsigned char c) {
   return hts_isalnum(c) || c == '_' || c == '$' || c >= 0x80;
 }
 
-/* Is "v", read from template text, still template text at its end? A ${...}
-   or a closing backtick makes it a value the script computes at run time. */
+/* Is "v", read from template text, still template text up to its end or its
+   fragment? A ${...} or a closing backtick there makes it a value the script
+   computes at run time. */
 static hts_boolean js_template_text_only(const hts_span v) {
   INSCRIPT pos = INSCRIPT_TEMPLATE;
   size_t i;
 
   for (i = 0; i < v.len; i++) {
     const unsigned char c = (unsigned char) v.p[i];
-    const int next = inscript_table[pos][c] != INSCRIPT_DEFAULT
-                         ? inscript_table[pos][c]
-                         : inscript_table[pos][INSCRIPT_ANY_CHAR];
+    int next;
+
+    // the browser never sends the fragment
+    if (c == '#')
+      break;
+    next = inscript_table[pos][c] != INSCRIPT_DEFAULT
+               ? inscript_table[pos][c]
+               : inscript_table[pos][INSCRIPT_ANY_CHAR];
 
     if (next == INSCRIPT_START)
       return HTS_FALSE;
@@ -3255,7 +3261,7 @@ static HTS_ALWAYS_INLINE void parse_dirty_scan(parse_state *const ps,
                     hts_dirty_link_is_url(opt, value, c, ps->script.inscript);
 
                 // only the browser knows a link built by the template
-                if (url_ok && ps->script.inscript &&
+                if (url_ok &&
                     ps->script.inscript_state_pos == INSCRIPT_TEMPLATE &&
                     !js_template_text_only(value)) {
                   url_ok = HTS_FALSE;
