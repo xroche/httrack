@@ -107,7 +107,7 @@ for opt in default -%P0; do
     extra=()
     test "$opt" = default || extra=("$opt")
     local_crawl --log "$tmp/crawl$opt.log" "$BASEURL/index.html" -O "$out" \
-        -r3 --robots=0 --quiet -%F '' "${extra[@]}" || true
+        -r3 --robots=0 --quiet -%F '' ${extra[@]+"${extra[@]}"} || true
     site=$out/127.0.0.1_$SRV_PORT
     test -f "$site/index.html" || fail_dump "no index.html ($opt)" "$tmp/crawl$opt.log"
     expect=$tmp/expect
