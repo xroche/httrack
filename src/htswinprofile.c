@@ -728,9 +728,14 @@ static hts_boolean wp_decoded_address_ok(const char *d) {
     scheme = hts_span_between(from, a);
     if (hts_span_eq_ci(scheme, hts_span_of("file")))
       return HTS_FALSE;
-    if (hts_span_index_ci(scheme, web) < 0)
-      /* "user:pw@" or "host:port" behind a scheme or a "//" */
-      return behind || from != d;
+    if (hts_span_index_ci(scheme, web) < 0) {
+      const hts_span rest = hts_span_of(a + 1);
+      const hts_span port = hts_span_at(rest.p, hts_span_find_any(rest, "/?#"));
+
+      /* "user:pw@" or "host:port" behind a scheme or a "//", or a bare
+         "host:port" */
+      return behind || from != d || (port.len != 0 && hts_span_is_digits(port));
+    }
     behind = HTS_TRUE;
     d = a + 1;
   }
@@ -758,13 +763,36 @@ static hts_boolean wp_url_ok(const char *w) {
   return HTS_FALSE;
 }
 
+/* Is W an address wp_url_ok() passes, ending in the login bundle named after
+   its own host, as the GUIs write it? */
+static hts_boolean wp_bundle_ok(const char *w) {
+  const char *const at = strstr(w, HTS_BUNDLE_SUFFIX);
+  const char *const name = at != NULL ? at + strlen(HTS_BUNDLE_SUFFIX) : NULL;
+  char url[HTS_CDLMAXSIZE];
+  hts_span host;
+
+  if (at == NULL || hts_bundle_refusal(w) != NULL || strchr(w, '@') != NULL ||
+      !hts_span_copy(hts_span_between(w, at), url, sizeof(url)))
+    return HTS_FALSE;
+  host = hts_span_of(url);
+  if (hts_span_starts_with_ci(host, hts_span_of("http://")))
+    host = hts_span_skip(host, 7);
+  else if (hts_span_starts_with_ci(host, hts_span_of("https://")))
+    host = hts_span_skip(host, 8);
+  host.len = hts_span_find_any(host, ":/\\?#");
+  return hts_span_eq_ci(host, hts_span_of(name)) && wp_url_ok(url);
+}
+
 /* May W, a filter word, go on the command line? A rule may, and an address
-   that wp_url_ok() passes. */
+   that wp_url_ok() or wp_bundle_ok() passes. */
 static hts_boolean wp_address_ok(const char *w) {
   if (wp_prescanned(w))
     return HTS_FALSE;
   /* the engine splits rules on control bytes, so one could hide a seed */
-  return w[0] == '+' || w[0] == '-' ? wp_printable(w, HTS_TRUE) : wp_url_ok(w);
+  if (w[0] == '+' || w[0] == '-')
+    return wp_printable(w, HTS_TRUE);
+  return strstrcase(w, HTS_BUNDLE_SUFFIX) != NULL ? wp_bundle_ok(w)
+                                                  : wp_url_ok(w);
 }
 
 /* hts_scan_token() over KEY's value: each --host-alias rule, glued across a

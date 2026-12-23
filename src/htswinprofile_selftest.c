@@ -733,7 +733,16 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                         "-%U",
                                         "-%O",
                                         "-O1",
-                                        "--cookies-file"};
+                                        "--cookies-file",
+                                        "-qr3V",
+                                        "-r3V",
+                                        "-qr3",
+                                        "-c4V",
+                                        "-%c1.0V",
+                                        "user:pw@host/",
+                                        "user:8080@host/",
+                                        "localhost:8080@x/",
+                                        "localhost:80x"};
   /* Each reaches a local file, a post file, a list or a login bundle once
      the engine decodes it, so each is dropped from the filter field. */
   static const char *const local[] = {"#file:///etc/passwd",
@@ -763,7 +772,25 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                       "&#64;list",
                                       "http://x/#httrack-bundle=a",
                                       "www.x.com/%23httrack-bundle=a",
-                                      "http://x/%0d%0aX:1"};
+                                      "http://x/%0d%0aX:1",
+                                      "http://a/#httrack-bundle=a#file:///x",
+                                      "http://a/#httrack-bundle=../a",
+                                      "http://a/#httrack-bundle=b",
+                                      "http://u@a/#httrack-bundle=a",
+                                      "http://a@b/#httrack-bundle=a",
+                                      "http://a/#HTTRACK-BUNDLE=a",
+                                      "http://a/#httrack-bundle=a/",
+                                      "http://a:p@b/#httrack-bundle=a",
+                                      "http://con/#httrack-bundle=con",
+                                      "a/#file:///x#httrack-bundle=a"};
+  /* hts_winprofile_allowed() takes each alone. */
+  static const char *const address[] = {
+      "localhost:8080",
+      "localhost:8080/x",
+      "intranet:8000/wiki",
+      "https://a.example/#httrack-bundle=a.example",
+      "https://A.Example:8443/x#httrack-bundle=a.example",
+      "a.example/#httrack-bundle=a.example"};
   static const char *const no_value[] = {"-F", "-O"};
   /* Each turns into an option once the engine reads -& as -%. */
   static const char *const amp[] = {"-&c1.0V", "-&c1.0O", "-&c1.0i", "-&c1.0h",
@@ -897,6 +924,11 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       return 1;
     }
   assertf(!hts_winprofile_allowed(no_value, 2));
+  for (i = 0; i < sizeof(address) / sizeof(address[0]); i++)
+    if (!hts_winprofile_allowed(&address[i], 1)) {
+      fprintf(stderr, "winprofile-hostile: %s was refused\n", address[i]);
+      return 1;
+    }
   {
     static const char *const box[] = {"http://e/", "+*.png",  "-*.gif", "-r6",
                                       "-F",        "Mozilla", "-%W",    "x.so"};
@@ -1012,10 +1044,11 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
     StringFree(text);
   }
   printf("winprofile-hostile self-test OK, %u cases, %u glued, %u local, "
-         "%u amp\n",
+         "%u amp, %u address\n",
          (unsigned) (sizeof(cases) / sizeof(cases[0])), sweep,
          (unsigned) (sizeof(local) / sizeof(local[0])),
-         (unsigned) (sizeof(amp) / sizeof(amp[0])));
+         (unsigned) (sizeof(amp) / sizeof(amp[0])),
+         (unsigned) (sizeof(address) / sizeof(address[0])));
   return 0;
 }
 
