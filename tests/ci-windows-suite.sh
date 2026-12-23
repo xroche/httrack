@@ -689,9 +689,9 @@ export HTTRACK_PROGRESS_LOG="$PWD/$progress"
 stuck=900
 # The native watchdog covers the first 750s, where every #795 death lands.
 watchdog='' ci_watchdog_pid=''
-# Progress lines re-arm $stuck, so this caps the wall clock. 2400s clears the
-# 1800+600 worst case and leaves 600s of the step to fail and upload (#1126).
-hard_deadline=2400
+# Progress lines re-arm $stuck, so this caps the wall clock. 2520s clears the
+# 1800+600 worst case and leaves 480s of the step to fail and upload (#1126).
+hard_deadline=2520
 ci_start_native_watchdog "$PWD/$progress" && watchdog=$ci_watchdog_pid
 test -n "$watchdog" || echo "no off-box watchdog: no usable PowerShell"
 ci_suite_heartbeat 960 360 "$progress" "$stuck" $$ "$hard_deadline" &

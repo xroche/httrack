@@ -427,7 +427,7 @@ jobs:
         shell: bash
         working-directory: tests
         # 226_watchdog-native.test enforces this: the suite's own 1800s deadline
-        # plus the watchdog's 900s does not fit in less.
+        # plus the heartbeat's 900s stall window must fit, with 240s to spare.
         timeout-minutes: 50
         env:
           # One worker per vCPU on the hosted runner.
