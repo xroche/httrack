@@ -6,6 +6,7 @@
 # sit behind divisions, and the c links in CSS, where a backtick is no quote.
 # The m links sit in scripts that are not JavaScript, where "in /" is prose.
 # The tt2 link is a dirty link in template markup, where an apostrophe opens no string.
+# The ts links are built by the template at run time, so none is fetched or rewritten.
 
 set -euo pipefail
 
@@ -26,7 +27,7 @@ code=(k1 k2 r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 r11 r12 r13 r14 r15 r16 r17 r18 j2 d1
 for f in "${code[@]}" p m3; do
     printf 'GIF89a' >"$root/$f.gif"
 done
-for f in k3 k4 k5 k6 k7 k8 k9 k10 k11 k12 tt1 m1 m2 m4; do
+for f in k3 k4 k5 k6 k7 k8 k9 k10 k11 k12 tt1 tt3 ts1 ts2 ts3 m1 m2 m4; do
     echo "$f" >"$root/$f.html"
 done
 mkdir -p "$root/tt2/x"
@@ -87,6 +88,8 @@ z.src = "r14.gif";</script>
 <script>v = `\${"`; z.src = "t3.gif";</script>
 <script>v = `${ /}"/.test(s) }"`; z.src = "t4.gif";</script>
 <script>el.innerHTML = `<a href="tt1.html">x</a>`;</script>
+<script>el.innerHTML = `<a href="${d}/ts1.html">x</a> <a href="ts2.html?id=${id}">y</a>`;</script>
+<script>el.innerHTML = `<a href="` + u + `/ts3.html">x</a> <a href="tt3.html">${n}</a>`;</script>
 <script>el.innerHTML = `it's <a href="/tt2/x/">x</a> <a href="http:">y</a>`;</script>
 <style>.a { background: url(/c1.gif) } .b { x: ` } .c { background: url("c2.gif") }</style>
 <p style="background: url(/c3.gif); x: `"><span style="background: url('c4.gif')">s</span></p>
@@ -99,7 +102,7 @@ sed -e 's|url(/c1.gif)|url(c1.gif)|' -e 's|url(/c3.gif)|url(c3.gif)|' \
 # only the -%P scan finds the template link
 sed -e 's|href="/tt2/x/"|href="tt2/x/index.html"|' "$tmp/expect-P0" >"$tmp/expect"
 
-local_server_start --root "$root" --log "$tmp/server.log"
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$root" --log "$tmp/server.log"
 
 # k4, k6, tt1 and the m links sit where only the default -%P scan looks
 for opt in default -%P0; do
@@ -123,10 +126,13 @@ for opt in default -%P0; do
         test -f "$site/$f.html" || fail "$f.html not loaded ($opt)"
     done
     if [ "$opt" = default ]; then
-        for f in k4 k6 k7 k8 k9 k10 k11 k12 tt1 m1 m2 m4; do
+        for f in k4 k6 k7 k8 k9 k10 k11 k12 tt1 tt3 m1 m2 m4; do
             test -f "$site/$f.html" || fail "$f.html not loaded ($opt)"
         done
         test -f "$site/m3.gif" || fail "m3.gif not loaded ($opt)"
         test -f "$site/tt2/x/index.html" || fail "tt2/x/ not loaded ($opt)"
+    fi
+    if grep -E '"GET [^"]*/ts[0-9]' "$tmp/server.log" >&2; then
+        fail "a ts link was fetched ($opt)"
     fi
 done

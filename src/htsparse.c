@@ -266,6 +266,25 @@ static hts_boolean js_is_name_byte(const unsigned char c) {
   return hts_isalnum(c) || c == '_' || c == '$' || c >= 0x80;
 }
 
+/* Is "v", read from template text, still template text at its end? A ${...}
+   or a closing backtick makes it a value the script computes at run time. */
+static hts_boolean js_template_text_only(const hts_span v) {
+  INSCRIPT pos = INSCRIPT_TEMPLATE;
+  size_t i;
+
+  for (i = 0; i < v.len; i++) {
+    const unsigned char c = (unsigned char) v.p[i];
+    const int next = inscript_table[pos][c] != INSCRIPT_DEFAULT
+                         ? inscript_table[pos][c]
+                         : inscript_table[pos][INSCRIPT_ANY_CHAR];
+
+    if (next == INSCRIPT_START)
+      return HTS_FALSE;
+    pos = (INSCRIPT) next;
+  }
+  return HTS_TRUE;
+}
+
 /* Feed the current *html byte to the automaton. No-op outside a script body. */
 static void hts_automate_lookup(const script_automate *aut) {
   if (*aut->inscript) {
@@ -3230,10 +3249,20 @@ static HTS_ALWAYS_INLINE void parse_dirty_scan(parse_state *const ps,
                    ps->tag.intag_start_valid &&
                    hts_dirty_attr_detectable(ps->html, ps->tag.intag_start))) {
                 // '/' covers a value followed by a JS comment
-                hts_boolean url_ok = hts_dirty_link_is_url(
-                    opt, hts_span_at(ps->html + 1, (size_t) count), c,
-                    ps->script.inscript);
+                const hts_span value =
+                    hts_span_at(ps->html + 1, (size_t) count);
+                hts_boolean url_ok =
+                    hts_dirty_link_is_url(opt, value, c, ps->script.inscript);
 
+                // only the browser knows a link built by the template
+                if (url_ok && ps->script.inscript &&
+                    ps->script.inscript_state_pos == INSCRIPT_TEMPLATE &&
+                    !js_template_text_only(value)) {
+                  url_ok = HTS_FALSE;
+                  hts_log_print(opt, LOG_DEBUG,
+                                "dirty parsing: template substitution "
+                                "avoided");
+                }
                 if (url_ok) {
 
                   if (ps->tag.intag && ps->tag.intag_start_valid &&
