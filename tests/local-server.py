@@ -2070,7 +2070,7 @@ class Handler(SimpleHTTPRequestHandler):
     def route_errfail_gone(self):
         self.send_raw(b"<html><body><p>ERRFAIL-GONE</p></body></html>", "text/html")
 
-    # --- boundary: a hub the size cap makes the engine skip on purpose ------
+    # --- a hub the size cap refuses on update -----------------------------
     BIGFAIL_HUB = b'<html><body><a href="bigchild.html">c</a></body></html>'
 
     def route_bigfail_index(self):
@@ -2091,6 +2091,36 @@ class Handler(SimpleHTTPRequestHandler):
 
     def route_bigfail_gone(self):
         self.send_raw(b"<html><body><p>BIGFAIL-GONE</p></body></html>", "text/html")
+
+    # --- files that grow past the size cap on update --------------------------
+    def route_bigbin_index(self):
+        links = '\t<a href="data.bin">d</a>\n\t<a href="stream.bin">s</a>\n'
+        links += '\t<a href="switch">w</a>\n'
+        if self.refetch_pass() == 1:  # bingone.html leaves the site afterwards
+            links += '\t<a href="bingone.html">gone</a>\n'
+        self.send_html(links)
+
+    def bigbin_body(self):
+        if self.refetch_pass() == 1:
+            return b"BIGBIN-OLD" + b"a" * 1000
+        return b"BIGBIN-NEW" + b"b" * 20000
+
+    def route_bigbin_data(self):
+        self.send_raw(self.bigbin_body(), "application/octet-stream")
+
+    # No Content-Length, so -m cuts it while it is written to disk.
+    def route_bigbin_stream(self):
+        self.send_unsized(self.bigbin_body(), "application/octet-stream")
+
+    # Binary, over the html cap but under the other, then a page past both.
+    def route_bigbin_switch(self):
+        if self.refetch_pass() == 1:
+            self.send_raw(b"BIGBIN-OLD" + b"a" * 3000, "application/octet-stream")
+        else:
+            self.send_raw(b"<html>" + b"b" * 20000 + b"</html>", "text/html")
+
+    def route_bigbin_gone(self):
+        self.send_raw(b"<html><body><p>BIGBIN-GONE</p></body></html>", "text/html")
 
     # --- a hub that is a redirect, failing on the update (#1395) ------------
     # rtarget.html and its child reached the mirror through rhub.html alone,
@@ -6240,6 +6270,11 @@ class Handler(SimpleHTTPRequestHandler):
         "/bigfail/bighub.html": route_bigfail_hub,
         "/bigfail/bigchild.html": route_bigfail_child,
         "/bigfail/biggone.html": route_bigfail_gone,
+        "/bigbin/index.html": route_bigbin_index,
+        "/bigbin/data.bin": route_bigbin_data,
+        "/bigbin/stream.bin": route_bigbin_stream,
+        "/bigbin/switch": route_bigbin_switch,
+        "/bigbin/bingone.html": route_bigbin_gone,
         "/redirfail/index.html": route_redirfail_index,
         "/redirfail/rhub.html": route_redirfail_hub,
         "/redirfail/rtarget.html": route_redirfail_target,

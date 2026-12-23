@@ -183,7 +183,7 @@ int verif_backblue(httrackp * opt, const char *base);
 HTS_CHECK_RESULT hts_boolean verif_external(httrackp *opt, int nb);
 
 int istoobig(httrackp *opt, LLint size, LLint maxhtml, LLint maxnhtml,
-             char *type);
+             const char *type);
 /* Move src onto dst, replacing an existing dst; HTS_TRUE on success. Both paths
    are fconv()'d. A failure leaves the old content at dst or under a logged
    sibling name, and a crash between the two renames leaves only the sibling. */

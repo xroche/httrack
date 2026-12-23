@@ -20,6 +20,8 @@ for p in kept filtered unlinked deep; do
     printf '<html>%s</html>\n' "$p" >"${root}/${p}.html"
 done
 head -c 200000 /dev/zero >"${root}/big.bin"
+head -c 50000 /dev/zero >"${root}/rule.bin"
+printf '<html>%s</html>\n' "$(head -c 20000 /dev/zero | tr '\0' x)" >"${root}/bigpage.html"
 printf 'PK\n' >"${root}/x.zip"
 # 914 bytes: its saved name fits, but not under the -N prefix of pass 2
 seg=$(printf 'n%.0s' $(seq 90))
@@ -29,7 +31,7 @@ printf '<html>long</html>\n' >"${root}/${long}"
 # x.zip is refused twice on pass 2: first for its type, then for its depth.
 printf '<html><a href="deep.html">d</a> <a href="x.zip">z</a></html>\n' \
     >"${root}/mid.html"
-links='<a href="kept.html">k</a> <a href="filtered.html">f</a> <a href="mid.html">m</a> <a href="x.zip">z</a> <a href="big.bin">b</a>'
+links='<a href="kept.html">k</a> <a href="filtered.html">f</a> <a href="mid.html">m</a> <a href="x.zip">z</a> <a href="big.bin">b</a> <a href="rule.bin">r</a> <a href="bigpage.html">p</a>'
 printf '<html>%s <a href="unlinked.html">u</a> <a href="%s">n</a></html>\n' \
     "$links" "$long" >"${root}/index.html"
 
@@ -65,10 +67,13 @@ printf '<html>%s <a href="%s">n</a> <a href="bigdata">B</a></html>\n' \
 # a later mtime, so the update cannot be answered 304
 "$python" -c 'import os, sys, time
 t = time.time() + 60
-os.utime(sys.argv[1], (t, t))' "$(nativepath "${root}/index.html")"
+for p in sys.argv[1:]:
+    os.utime(p, (t, t))' "$(nativepath "${root}/index.html")" \
+    "$(nativepath "${root}/bigpage.html")"
 # *zip*: a Windows python serves .zip as application/x-zip-compressed
 local_crawl --log "${tmpdir}/log2" "${common[@]}" -O "$out" -r2 --update \
-    --events '-*/filtered.html' '-mime:application/*zip*' -m100000
+    --events '-*/filtered.html' '-mime:application/*zip*' -m100000,10000 \
+    '-*/rule.bin*[>10]'
 events="${out}/hts-events.jsonl"
 got=$(
     "$python" - "$(nativepath "$events")" "$BASEURL/bigdata" <<'EOF2' | tr -d '\r'
@@ -91,8 +96,10 @@ got=$(gone "$report") || fail_dump "report check failed" "$report"
 test "$got" == "$(
     cat <<'EOF2'
 big.bin size big.bin
+bigpage.html size bigpage.html
 deep.html depth deep.html
 filtered.html filter filtered.html
+rule.bin size rule.bin
 unlinked.html not_linked -
 x.zip mime x.zip
 EOF2
@@ -167,7 +174,9 @@ printf '<html><a href="new.bin">n</a> %s changed</html>\n' "$links" \
 head -c 60000 /dev/zero >"${root}/new.bin"
 "$python" -c 'import os, sys, time
 t = time.time() + 60
-os.utime(sys.argv[1], (t, t))' "$(nativepath "${root}/index.html")"
+for p in sys.argv[1:]:
+    os.utime(p, (t, t))' "$(nativepath "${root}/index.html")" \
+    "$(nativepath "${root}/bigpage.html")"
 ln -s /dev/full "${out}/${host}/new.bin"
 rc=0
 # The sandbox would refuse the write through the /dev/full link.
