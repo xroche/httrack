@@ -1,0 +1,64 @@
+#!/bin/bash
+#
+# The tag reader (src/htstag.c): the oracle's cases, html5lib-tests' own
+# expectations, and linear time on comments and tags the input end cuts.
+# 01_engine-tag-read-oracle.test runs the oracle itself.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+top="${top_srcdir:-..}"
+work=
+cleanup() {
+    test -z "$work" || rm -rf "$work"
+}
+trap 'set +e; cleanup' EXIT
+trap 'set +e; cleanup; exit 1' HUP INT TERM
+
+# a relative path, which httrack.exe reads under msys and wsl2 alike
+work=$(mktemp -d ./tag-read.XXXXXX)
+
+run_cases() { # run_cases TEST FILE FLOOR [EXCLUDED]
+    local out line count
+    cp "$top/tests/$2" "$work/$2"
+    out=$(httrack "-#test=$1" "$work/$2") || fail "$1 failed: $out"
+    line=$(printf '%s\n' "$out" | tail -n 1)
+    case "$line" in
+    "$1: "*" cases, 0 failed"${4:+", $4 excluded"}) ;;
+    *) fail "unexpected $1 result: $out" ;;
+    esac
+    count=${line#"$1: "}
+    count=${count%% *}
+    # the real count: deleting one case must fail this test
+    test "$count" -ge "$3" || fail "only $count $1 cases, want at least $3"
+    echo "$line"
+}
+run_cases tag-read tag-read-cases.txt 2749
+# each exclusion carries its reason in the file
+run_cases tag-html5lib tag-html5lib-cases.txt 1625 66
+
+# A walk that ends each cut comment at its first '>' must not search the
+# rest of the page again for every comment. 1 MB of them reads about as fast as
+# 1 MB of closed twins; a quadratic walk took minutes.
+repeat() { # repeat WORD FILE: about 1 MB of WORD on one line
+    awk -v w="$1" 'BEGIN { n = 1048576 / length(w); for (i = 0; i < n; i++) printf "%s", w; print "" }' >"$2"
+}
+time_dump() { # time_dump FILE: leaves the elapsed seconds in $secs
+    local start=$SECONDS rc=0
+    run_with_timeout 120 httrack -#test=tag-dump "$1" >"$1.out" || rc=$?
+    test "$rc" -eq 0 || fail "tag-dump of $1 exited $rc"
+    secs=$((SECONDS - start))
+}
+for pair in '<!--x>|<!--x-->' '<a |<a>'; do
+    printf '[1 MB of %s reads as fast as 1 MB of %s] ..\t' "${pair%|*}" "${pair#*|}"
+    repeat "${pair#*|}" "$work/twin.txt"
+    time_dump "$work/twin.txt"
+    twin=$secs
+    repeat "${pair%|*}" "$work/big.txt"
+    time_dump "$work/big.txt"
+    test "$secs" -le $((twin * 6 + 5)) ||
+        fail "${pair%|*} took ${secs}s, its twin ${twin}s"
+    echo OK
+done

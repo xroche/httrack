@@ -32,6 +32,8 @@ Run one target by hand: `fuzz/fuzz-url -max_total_time=300 corpusdir fuzz/corpus
 
 `fuzz-control` reads its input as a whole `--control` command file: it splits the complete lines, parses each as a JSON command, then reads the same file again to check that no line runs twice.
 
+`fuzz-tag` reads a tag at every `<` of its input with `hts_tag_read()`. It checks that each span lies inside the input and in order, that the attribute walk ends where the tag's attributes end, that reading the tag again without the bytes after it gives the same tag, that `hts_tag_find()` returns the first attribute of each name, and that a read through the walk's `hts_tag_page` equals a read through a fresh one.
+
 `fuzz-accept` asks `hts_acceptlink()` whether to follow a link found on `/dir/page.html`, a page the start URL `/` links to. Its first byte sets the travel scope, the wizard mode and whether the crawl may go up a directory. It can also put that page at the last depth level. The NUL-separated fields after it are the link's host and path, a MIME type, a wizard reply, then up to six filter rules. The filter rules apply only when the wizard bit is set.
 
 `fuzz-alias` splits a command line with `hts_split_args()`, maps each argument through the option aliases, and checks that each argument, once quoted, splits back to itself. Its first byte holds the split flags: 6 is how `doit.log` is read back, 3 is the WebHTTrack form. Bytes after a NUL become a config file for `optinclude_file()`, the path that reads a project's `httrackrc`.

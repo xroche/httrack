@@ -56,6 +56,7 @@ LIBHTTRACK_SOURCES = \
 	htssinglefile.c \
 	htssitemap.c \
 	htssniff.c \
+	htstag.c \
 	htsthread.c \
 	htstools.c \
 	htsurlport.c \
@@ -104,6 +105,7 @@ LIBHTTRACK_SELFTEST_SOURCES = \
 	htssandbox_selftest.c \
 	htsselftest.c \
 	htsselftest_util.c \
+	htstag_selftest.c \
 	htstools_selftest.c \
 	htswarc_selftest.c \
 	htswinprofile_selftest.c \

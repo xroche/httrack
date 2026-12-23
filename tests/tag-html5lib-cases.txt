@@ -1,0 +1,1717 @@
+# html5lib-tests tokenizer cases with their expected tokens.
+# Upstream: https://github.com/html5lib/html5lib-tests at c5495c539ca8a79c3c5107f5f14010bcff9a35d5,
+# files tokenizer/{contentModelFlags,domjs,entities,escapeFlag,pendingSpecChanges,test1,test2,test3,test4}.test.
+# Rebuild: tools/html5lib-tag-cases.py DIR; never edit by hand.
+#
+# Copyright (c) 2006-2013 James Graham, Geoffrey Sneddon, and
+# other contributors
+#
+# Permission is hereby granted, free of charge, to any person obtaining
+# a copy of this software and associated documentation files (the
+# "Software"), to deal in the Software without restriction, including
+# without limitation the rights to use, copy, modify, merge, publish,
+# distribute, sublicense, and/or sell copies of the Software, and to
+# permit persons to whom the Software is furnished to do so, subject to
+# the following conditions:
+#
+# The above copyright notice and this permission notice shall be
+# included in all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+# EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+# NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+# LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+# OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+# WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+# excluded contentModelFlags: PLAINTEXT content model flag: PLAINTEXT is all text, so no tag is read
+# excluded contentModelFlags: PLAINTEXT with seeming close tag: PLAINTEXT is all text, so no tag is read
+rcdata:xmp	foo</xmp>	E|xmp
+rawtext:xmp	foo</xmp>	E|xmp
+rcdata:xmp	foo</xMp>	E|xmp
+rawtext:xmp	foo</xMp>	E|xmp
+rcdata:xmp	foo</xmp 
+rawtext:xmp	foo</xmp 
+rcdata:xmp	foo</xmp
+rawtext:xmp	foo</xmp
+rcdata:xmp	foo</xmp/
+rawtext:xmp	foo</xmp/
+rcdata:xmp	foo</xmp<
+rawtext:xmp	foo</xmp<
+rcdata:xmp	</foo>bar</xmp>	E|xmp
+rawtext:xmp	</foo>bar</xmp>	E|xmp
+rcdata:xmp	</xmp</xmp</xmp>	E|xmp
+rawtext:xmp	</xmp</xmp</xmp>	E|xmp
+rcdata:xmp	</foo>bar</xmpaar>
+rawtext:xmp	</foo>bar</xmpaar>
+rcdata:xmp	foo</xmp></baz>	E|xmp	E|baz
+rawtext:xmp	foo</xmp></baz>	E|xmp	E|baz
+# excluded domjs: NUL in script HTML comment: a NUL byte reads as a space
+# excluded domjs: NUL in script HTML comment - double escaped: a NUL byte reads as a space
+script:	<!--test
+script:	<!--test-
+script:	<!--test--
+script:	<!--<script>-
+script:	<!--<script>--
+script:	<!--<script>
+script:	<!-- - -->
+script:	<!-- -< -->
+script:	<!--test--->
+script:script	<!-- </script> --></script>	E|script	E|script
+script:script	<!-- <script></script> --></script>	E|script
+script:script	<!-- <script><script></script></script> --></script>	E|script	E|script
+script:script	<!-- <script>--></script> --></script>	E|script	E|script
+script:script	<!--<scrip></script>-->	E|script
+script:script	<!--<script</script>-->	E|script
+script:script	<!--<script></scrip>-->
+script:script	<!--<script></script-->
+rcdata:xmp	</XMP>	E|xmp
+rawtext:xmp	</XMP>	E|xmp
+script:xmp	</XMP>	E|xmp
+rcdata:xmp	</ XMP>
+rawtext:xmp	</ XMP>
+script:xmp	</ XMP>
+rcdata:xmp	</xm>
+rawtext:xmp	</xm>
+script:xmp	</xm>
+rcdata:xmp	</xm 
+rawtext:xmp	</xm 
+script:xmp	</xm 
+rcdata:xmp	</xm/
+rawtext:xmp	</xm/
+script:xmp	</xm/
+# excluded domjs: Non BMP-charref in attribute: a character reference in a value: the reader returns raw bytes
+# excluded domjs: --!NUL in comment : a NUL byte reads as a space
+data	<!DOCTYPE html 	D
+data	<![CDATA[foo]]>	C|[CDATA[foo]]
+script:	<b>hello world</b>
+data	<h a="&noti;">	S|h|a|&noti;
+data	<h a="&lang=">	S|h|a|&lang=
+data	<h a="&not=">	S|h|a|&not=
+data	<h a='&noti;'>	S|h|a|&noti;
+data	<h a='&lang='>	S|h|a|&lang=
+data	<h a='&not='>	S|h|a|&not=
+data	<h a=&noti;>	S|h|a|&noti;
+data	<h a=&lang=>	S|h|a|&lang=
+data	<h a=&not=>	S|h|a|&not=
+rcdata:xmp	foo<!--</xmp>--></xmp>	E|xmp	E|xmp
+rawtext:xmp	foo<!--</xmp>--></xmp>	E|xmp	E|xmp
+rcdata:xmp	foo<!-->baz</xmp>	E|xmp
+rawtext:xmp	foo<!-->baz</xmp>	E|xmp
+rcdata:xmp	foo<!--></xmp><!-->baz</xmp>	E|xmp	C|	E|xmp
+rawtext:xmp	foo<!--></xmp><!-->baz</xmp>	E|xmp	C|	E|xmp
+rcdata:xmp	 &amp; <!-- &amp; --> &amp; </xmp>	E|xmp
+rcdata:xmp	foo<!-- x --x>x-- >x--!>x--<></xmp>	E|xmp
+rawtext:xmp	foo<!-- x --x>x-- >x--!>x--<></xmp>	E|xmp
+data	<!---- >	C|-- >
+data	<!DOCTYPE html>	D
+data	<!DOCTYPE HTML>	D
+data	<!DOCTYPE HtMl>	D
+data	<!DOCTYPE HtMl	D
+data	<!DOC>	C|DOC
+data	<!DOCTYPE foo>	D
+data	<h>	S|h
+data	</>
+data	<>
+data	<h a='b'>	S|h|a|b
+data	<h a=b>	S|h|a|b
+data	<h></h>	S|h	E|h
+data	<p>One<p>Two	S|p	S|p
+data	<h></h a='b'>	S|h	E|h
+data	<h a='b' c='d'>	S|h|a|b|c|d
+data	<h a='b'c='d'>	S|h|a|b|c|d
+data	<h a='b' a='d'>	S|h|a|b
+data	<!--comment-->	C|comment
+data	<!----->	C|-
+data	<!-- --comment -->	C| --comment 
+data	<!--<!-->	C|<!
+data	<!--comment	C|comment
+data	<!-- <!--	C| <!
+data	<!-	C|-
+data	<!-->	C|
+data	<!--->	C|
+data	<!---->	C|
+data	<!-- <test-->	C| <test
+data	<!--<<-->	C|<<
+data	<!-- <!test-->	C| <!test
+data	<!-- <!-test-->	C| <!-test
+data	<!-- <!--test-->	C| <!--test
+data	<!-- <<!--test-->	C| <<!--test
+script:	<test-->
+script:	<!test-->
+script:	<!-test-->
+script:	<!--test-->
+script:	<!-- < test -->
+script:	<!-- </ test -->
+script:	<!-- <test> -->
+script:	<!-- </test> -->
+script:	<!--<script>-</script>-->
+script:	<!--<script>--</script>-->
+script:	<!--<script>---</script>-->
+script:	<!--<script> - </script>-->
+script:	<!--<script> -- </script>-->
+# excluded test1: Hexadecimal entity in attribute: a character reference in a value: the reader returns raw bytes
+data	<h a='&notx'>	S|h|a|&notx
+data	<h a='&not1'>	S|h|a|&not1
+data	<h a='&noti'>	S|h|a|&noti
+# excluded test1: Entity in attribute without semicolon: a character reference in a value: the reader returns raw bytes
+data	<s o=& t>	S|s|o|&|t|
+data	<a a=a&>foo	S|a|a|a&
+data	<plaintext>foobar	S|plaintext
+data	<a a=f<>	S|a|a|f<
+data	<!DOCTYPE>	D
+data	<!DOCTYPEhtml>	D
+data	<!DOCTYPEfoo>	D
+data	<!DOCTYPE html PUBLIC "-//W3C//DTD HTML Transitional 4.01//EN">	D
+data	<!DOCTYPE html PUBLIC	D
+data	<!DOCTYPE html PUBLIC '	D
+data	<!DOCTYPE html PUBLIC 'x	D
+data	<!DOCTYPE html SYSTEM "-//W3C//DTD HTML Transitional 4.01//EN">	D
+data	<!DOCTYPE html SYSTEM '-//W3C//DTD HTML Transitional 4.01//EN'>	D
+data	<!DOCTYPE html PUBLIC "-//W3C//DTD HTML Transitional 4.01//EN" "-//W3C//DTD HTML Transitional 4.01//EN">	D
+data	<!DOCTYPE html PUBLIC ">x	D
+data	<!DOCTYPE html PUBLIC '>x	D
+data	<!DOCTYPE html PUBLIC "foo" ">x	D
+data	<!DOCTYPE html PUBLIC 'foo' '>x	D
+data	<h a='&'>	S|h|a|&
+data	<a<b>	S|a<b
+data	<h/>	S/|h
+data	<br/>	S/|br
+data	<br foo='bar'/>	S/|br|foo|bar
+data	<h/a='b'>	S|h|a|b
+data	<h a="b">	S|h|a|b
+data	</
+data	</1>	C|1
+data	<?namespace>	P
+data	<?foo bar?>	P
+data	<?foo bar??>	P
+data	foo < bar
+data	<!---x	C|-x
+data	<h >	S|h
+data	<h a B=''>	S|h|a||b|
+data	<h a ">	S|h|a||"|
+data	<h a '>	S|h|a||'|
+data	a</>bc
+data	a</><b>c	S|b
+data	a</><!--b-->c	C|b
+data	a</></b>c	E|b
+data	<
+# excluded test3: <\u0000: a NUL byte reads as a space
+data	<\t
+data	<\n
+data	<\v
+data	<\f
+data	< 
+data	<!	C|
+# excluded test3: <!\u0000: a NUL byte reads as a space
+data	<!\t	C|\t
+data	<!\n	C|\n
+data	<!\v	C|\v
+data	<!\f	C|\f
+data	<! 	C| 
+# excluded test3: <! \u0000: a NUL byte reads as a space
+data	<!!	C|!
+data	<!"	C|"
+data	<!&	C|&
+data	<!'	C|'
+data	<!--	C|
+# excluded test3: <!--\u0000: a NUL byte reads as a space
+data	<!--\t	C|\t
+data	<!--\n	C|\n
+data	<!--\v	C|\v
+data	<!--\f	C|\f
+data	<!-- 	C| 
+# excluded test3: <!-- \u0000: a NUL byte reads as a space
+data	<!-- \t	C| \t
+data	<!-- \n	C| \n
+data	<!-- \v	C| \v
+data	<!-- \f	C| \f
+data	<!--  	C|  
+data	<!-- !	C| !
+data	<!-- "	C| "
+data	<!-- &	C| &
+data	<!-- '	C| '
+data	<!-- ,	C| ,
+data	<!-- -	C| 
+# excluded test3: <!-- -\u0000: a NUL byte reads as a space
+data	<!-- -\t	C| -\t
+data	<!-- -\n	C| -\n
+data	<!-- -\v	C| -\v
+data	<!-- -\f	C| -\f
+data	<!-- - 	C| - 
+data	<!-- -!	C| -!
+data	<!-- -"	C| -"
+data	<!-- -&	C| -&
+data	<!-- -'	C| -'
+data	<!-- -,	C| -,
+data	<!-- --	C| 
+data	<!-- -.	C| -.
+data	<!-- -/	C| -/
+data	<!-- -0	C| -0
+data	<!-- -1	C| -1
+data	<!-- -9	C| -9
+data	<!-- -<	C| -<
+data	<!-- -=	C| -=
+data	<!-- ->	C| ->
+data	<!-- -?	C| -?
+data	<!-- -@	C| -@
+data	<!-- -A	C| -A
+data	<!-- -B	C| -B
+data	<!-- -Y	C| -Y
+data	<!-- -Z	C| -Z
+data	<!-- -`	C| -`
+data	<!-- -a	C| -a
+data	<!-- -b	C| -b
+data	<!-- -y	C| -y
+data	<!-- -z	C| -z
+data	<!-- -{	C| -{
+data	<!-- -\xf4\x80\x80\x80	C| -\xf4\x80\x80\x80
+data	<!-- .	C| .
+data	<!-- /	C| /
+data	<!-- 0	C| 0
+data	<!-- 1	C| 1
+data	<!-- 9	C| 9
+data	<!-- <	C| <
+data	<!-- =	C| =
+data	<!-- >	C| >
+data	<!-- ?	C| ?
+data	<!-- @	C| @
+data	<!-- A	C| A
+data	<!-- B	C| B
+data	<!-- Y	C| Y
+data	<!-- Z	C| Z
+data	<!-- `	C| `
+data	<!-- a	C| a
+data	<!-- b	C| b
+data	<!-- y	C| y
+data	<!-- z	C| z
+data	<!-- {	C| {
+data	<!-- \xf4\x80\x80\x80	C| \xf4\x80\x80\x80
+data	<!--!	C|!
+data	<!--"	C|"
+data	<!--&	C|&
+data	<!--'	C|'
+data	<!--,	C|,
+data	<!---	C|
+# excluded test3: <!---\u0000: a NUL byte reads as a space
+data	<!---\t	C|-\t
+data	<!---\n	C|-\n
+data	<!---\v	C|-\v
+data	<!---\f	C|-\f
+data	<!--- 	C|- 
+data	<!---!	C|-!
+data	<!---"	C|-"
+data	<!---&	C|-&
+data	<!---'	C|-'
+data	<!---,	C|-,
+data	<!----	C|
+# excluded test3: <!----\u0000: a NUL byte reads as a space
+data	<!----\t	C|--\t
+data	<!----\n	C|--\n
+data	<!----\v	C|--\v
+data	<!----\f	C|--\f
+data	<!---- 	C|-- 
+data	<!---- -	C|-- 
+data	<!---- --	C|-- 
+data	<!---- -->	C|-- 
+data	<!----  -->	C|--  
+data	<!---- a-->	C|-- a
+data	<!----!	C|
+data	<!----!>	C|
+data	<!----! >	C|--! >
+data	<!----!\n>	C|--!\n>
+data	<!----!a	C|--!a
+data	<!----!a-	C|--!a
+data	<!----!a--	C|--!a
+data	<!----!a-->	C|--!a
+data	<!----!-	C|--!
+data	<!----!--	C|--!
+data	<!----!-->	C|--!
+data	<!----"	C|--"
+data	<!----&	C|--&
+data	<!----'	C|--'
+data	<!----,	C|--,
+data	<!-----	C|-
+data	<!----.	C|--.
+data	<!----/	C|--/
+data	<!----0	C|--0
+data	<!----1	C|--1
+data	<!----9	C|--9
+data	<!----<	C|--<
+data	<!----=	C|--=
+data	<!----?	C|--?
+data	<!----@	C|--@
+data	<!----A	C|--A
+data	<!----B	C|--B
+data	<!----Y	C|--Y
+data	<!----Z	C|--Z
+data	<!----`	C|--`
+data	<!----a	C|--a
+data	<!----b	C|--b
+data	<!----y	C|--y
+data	<!----z	C|--z
+data	<!----{	C|--{
+data	<!----\xf4\x80\x80\x80	C|--\xf4\x80\x80\x80
+data	<!---.	C|-.
+data	<!---/	C|-/
+data	<!---0	C|-0
+data	<!---1	C|-1
+data	<!---9	C|-9
+data	<!---<	C|-<
+data	<!---=	C|-=
+data	<!---?	C|-?
+data	<!---@	C|-@
+data	<!---A	C|-A
+data	<!---B	C|-B
+data	<!---Y	C|-Y
+data	<!---Z	C|-Z
+data	<!---`	C|-`
+data	<!---a	C|-a
+data	<!---b	C|-b
+data	<!---y	C|-y
+data	<!---z	C|-z
+data	<!---{	C|-{
+data	<!---\xf4\x80\x80\x80	C|-\xf4\x80\x80\x80
+data	<!--.	C|.
+data	<!--/	C|/
+data	<!--0	C|0
+data	<!--1	C|1
+data	<!--9	C|9
+data	<!--<	C|<
+data	<!--=	C|=
+data	<!--?	C|?
+data	<!--@	C|@
+data	<!--A	C|A
+data	<!--B	C|B
+data	<!--Y	C|Y
+data	<!--Z	C|Z
+data	<!--`	C|`
+data	<!--a	C|a
+data	<!--b	C|b
+data	<!--y	C|y
+data	<!--z	C|z
+data	<!--{	C|{
+data	<!--\xf4\x80\x80\x80	C|\xf4\x80\x80\x80
+data	<!/	C|/
+data	<!0	C|0
+data	<!1	C|1
+data	<!9	C|9
+data	<!<	C|<
+data	<!=	C|=
+data	<!>	C|
+data	<!?	C|?
+data	<!@	C|@
+data	<!A	C|A
+data	<!B	C|B
+data	<!DOCTYPE	D
+# excluded test3: <!DOCTYPE\u0000: a NUL byte reads as a space
+data	<!DOCTYPE\x08	D
+data	<!DOCTYPE\t	D
+data	<!DOCTYPE\n	D
+data	<!DOCTYPE\v	D
+data	<!DOCTYPE\f	D
+data	<!DOCTYPE\x1f	D
+data	<!DOCTYPE 	D
+# excluded test3: <!DOCTYPE \u0000: a NUL byte reads as a space
+data	<!DOCTYPE \x08	D
+data	<!DOCTYPE \t	D
+data	<!DOCTYPE \n	D
+data	<!DOCTYPE \v	D
+data	<!DOCTYPE \f	D
+data	<!DOCTYPE \x1f	D
+data	<!DOCTYPE  	D
+data	<!DOCTYPE !	D
+data	<!DOCTYPE "	D
+data	<!DOCTYPE &	D
+data	<!DOCTYPE '	D
+data	<!DOCTYPE -	D
+data	<!DOCTYPE /	D
+data	<!DOCTYPE 0	D
+data	<!DOCTYPE 1	D
+data	<!DOCTYPE 9	D
+data	<!DOCTYPE <	D
+data	<!DOCTYPE =	D
+data	<!DOCTYPE >	D
+data	<!DOCTYPE ?	D
+data	<!DOCTYPE @	D
+data	<!DOCTYPE A	D
+data	<!DOCTYPE B	D
+data	<!DOCTYPE Y	D
+data	<!DOCTYPE Z	D
+data	<!DOCTYPE [	D
+data	<!DOCTYPE `	D
+data	<!DOCTYPE a	D
+# excluded test3: <!DOCTYPE a\u0000: a NUL byte reads as a space
+data	<!DOCTYPE a\x08	D
+data	<!DOCTYPE a\t	D
+data	<!DOCTYPE a\n	D
+data	<!DOCTYPE a\v	D
+data	<!DOCTYPE a\f	D
+data	<!DOCTYPE a\x1f	D
+data	<!DOCTYPE a 	D
+# excluded test3: <!DOCTYPE a \u0000: a NUL byte reads as a space
+data	<!DOCTYPE a \x08	D
+data	<!DOCTYPE a \t	D
+data	<!DOCTYPE a \n	D
+data	<!DOCTYPE a \v	D
+data	<!DOCTYPE a \f	D
+data	<!DOCTYPE a \x1f	D
+data	<!DOCTYPE a  	D
+data	<!DOCTYPE a !	D
+data	<!DOCTYPE a "	D
+data	<!DOCTYPE a &	D
+data	<!DOCTYPE a '	D
+data	<!DOCTYPE a -	D
+data	<!DOCTYPE a /	D
+data	<!DOCTYPE a 0	D
+data	<!DOCTYPE a 1	D
+data	<!DOCTYPE a 9	D
+data	<!DOCTYPE a <	D
+data	<!DOCTYPE a =	D
+data	<!DOCTYPE a >	D
+data	<!DOCTYPE a ?	D
+data	<!DOCTYPE a @	D
+data	<!DOCTYPE a A	D
+data	<!DOCTYPE a B	D
+data	<!DOCTYPE a PUBLIC	D
+# excluded test3: <!DOCTYPE a PUBLIC\u0000: a NUL byte reads as a space
+data	<!DOCTYPE a PUBLIC\x08	D
+data	<!DOCTYPE a PUBLIC\t	D
+data	<!DOCTYPE a PUBLIC\n	D
+data	<!DOCTYPE a PUBLIC\v	D
+data	<!DOCTYPE a PUBLIC\f	D
+data	<!DOCTYPE a PUBLIC\x1f	D
+data	<!DOCTYPE a PUBLIC 	D
+data	<!DOCTYPE a PUBLIC!	D
+data	<!DOCTYPE a PUBLIC"	D
+# excluded test3: <!DOCTYPE a PUBLIC"\u0000: a NUL byte reads as a space
+data	<!DOCTYPE a PUBLIC"\t	D
+data	<!DOCTYPE a PUBLIC"\n	D
+data	<!DOCTYPE a PUBLIC"\v	D
+data	<!DOCTYPE a PUBLIC"\f	D
+data	<!DOCTYPE a PUBLIC" 	D
+data	<!DOCTYPE a PUBLIC"!	D
+data	<!DOCTYPE a PUBLIC""	D
+# excluded test3: <!DOCTYPE a PUBLIC""\u0000: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a PUBLIC"" \u0000: a NUL byte reads as a space
+data	<!DOCTYPE a PUBLIC"#	D
+data	<!DOCTYPE a PUBLIC"&	D
+data	<!DOCTYPE a PUBLIC"'	D
+data	<!DOCTYPE a PUBLIC"-	D
+data	<!DOCTYPE a PUBLIC"/	D
+data	<!DOCTYPE a PUBLIC"0	D
+data	<!DOCTYPE a PUBLIC"1	D
+data	<!DOCTYPE a PUBLIC"9	D
+data	<!DOCTYPE a PUBLIC"<	D
+data	<!DOCTYPE a PUBLIC"=	D
+data	<!DOCTYPE a PUBLIC">	D
+data	<!DOCTYPE a PUBLIC"?	D
+data	<!DOCTYPE a PUBLIC"@	D
+data	<!DOCTYPE a PUBLIC"A	D
+data	<!DOCTYPE a PUBLIC"B	D
+data	<!DOCTYPE a PUBLIC"Y	D
+data	<!DOCTYPE a PUBLIC"Z	D
+data	<!DOCTYPE a PUBLIC"`	D
+data	<!DOCTYPE a PUBLIC"a	D
+data	<!DOCTYPE a PUBLIC"b	D
+data	<!DOCTYPE a PUBLIC"y	D
+data	<!DOCTYPE a PUBLIC"z	D
+data	<!DOCTYPE a PUBLIC"{	D
+data	<!DOCTYPE a PUBLIC"\xf4\x80\x80\x80	D
+data	<!DOCTYPE a PUBLIC#	D
+data	<!DOCTYPE a PUBLIC&	D
+data	<!DOCTYPE a PUBLIC'	D
+# excluded test3: <!DOCTYPE a PUBLIC'\u0000: a NUL byte reads as a space
+data	<!DOCTYPE a PUBLIC'\t	D
+data	<!DOCTYPE a PUBLIC'\n	D
+data	<!DOCTYPE a PUBLIC'\v	D
+data	<!DOCTYPE a PUBLIC'\f	D
+data	<!DOCTYPE a PUBLIC' 	D
+data	<!DOCTYPE a PUBLIC'!	D
+data	<!DOCTYPE a PUBLIC'"	D
+data	<!DOCTYPE a PUBLIC'&	D
+data	<!DOCTYPE a PUBLIC''	D
+# excluded test3: <!DOCTYPE a PUBLIC''\u0000: a NUL byte reads as a space
+data	<!DOCTYPE a PUBLIC''\x08	D
+data	<!DOCTYPE a PUBLIC''\t	D
+data	<!DOCTYPE a PUBLIC''\n	D
+data	<!DOCTYPE a PUBLIC''\v	D
+data	<!DOCTYPE a PUBLIC''\f	D
+data	<!DOCTYPE a PUBLIC''\x1f	D
+data	<!DOCTYPE a PUBLIC'' 	D
+data	<!DOCTYPE a PUBLIC''!	D
+data	<!DOCTYPE a PUBLIC''"	D
+data	<!DOCTYPE a PUBLIC''#	D
+data	<!DOCTYPE a PUBLIC''&	D
+data	<!DOCTYPE a PUBLIC'''	D
+# excluded test3: <!DOCTYPE a PUBLIC''''\u0000: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a PUBLIC''''x\u0000: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a PUBLIC'''' \u0000: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a PUBLIC'''' x\u0000: a NUL byte reads as a space
+data	<!DOCTYPE a PUBLIC''(	D
+data	<!DOCTYPE a PUBLIC''-	D
+data	<!DOCTYPE a PUBLIC''/	D
+data	<!DOCTYPE a PUBLIC''0	D
+data	<!DOCTYPE a PUBLIC''1	D
+data	<!DOCTYPE a PUBLIC''9	D
+data	<!DOCTYPE a PUBLIC''<	D
+data	<!DOCTYPE a PUBLIC''=	D
+data	<!DOCTYPE a PUBLIC''>	D
+data	<!DOCTYPE a PUBLIC''?	D
+data	<!DOCTYPE a PUBLIC''@	D
+data	<!DOCTYPE a PUBLIC''A	D
+data	<!DOCTYPE a PUBLIC''B	D
+data	<!DOCTYPE a PUBLIC''Y	D
+data	<!DOCTYPE a PUBLIC''Z	D
+data	<!DOCTYPE a PUBLIC''`	D
+data	<!DOCTYPE a PUBLIC''a	D
+data	<!DOCTYPE a PUBLIC''b	D
+data	<!DOCTYPE a PUBLIC''y	D
+data	<!DOCTYPE a PUBLIC''z	D
+data	<!DOCTYPE a PUBLIC''{	D
+data	<!DOCTYPE a PUBLIC''\xf4\x80\x80\x80	D
+data	<!DOCTYPE a PUBLIC'(	D
+data	<!DOCTYPE a PUBLIC'-	D
+data	<!DOCTYPE a PUBLIC'/	D
+data	<!DOCTYPE a PUBLIC'0	D
+data	<!DOCTYPE a PUBLIC'1	D
+data	<!DOCTYPE a PUBLIC'9	D
+data	<!DOCTYPE a PUBLIC'<	D
+data	<!DOCTYPE a PUBLIC'=	D
+data	<!DOCTYPE a PUBLIC'>	D
+data	<!DOCTYPE a PUBLIC'?	D
+data	<!DOCTYPE a PUBLIC'@	D
+data	<!DOCTYPE a PUBLIC'A	D
+data	<!DOCTYPE a PUBLIC'B	D
+data	<!DOCTYPE a PUBLIC'Y	D
+data	<!DOCTYPE a PUBLIC'Z	D
+data	<!DOCTYPE a PUBLIC'`	D
+data	<!DOCTYPE a PUBLIC'a	D
+data	<!DOCTYPE a PUBLIC'b	D
+data	<!DOCTYPE a PUBLIC'y	D
+data	<!DOCTYPE a PUBLIC'z	D
+data	<!DOCTYPE a PUBLIC'{	D
+data	<!DOCTYPE a PUBLIC'\xf4\x80\x80\x80	D
+data	<!DOCTYPE a PUBLIC(	D
+data	<!DOCTYPE a PUBLIC-	D
+data	<!DOCTYPE a PUBLIC/	D
+data	<!DOCTYPE a PUBLIC0	D
+data	<!DOCTYPE a PUBLIC1	D
+data	<!DOCTYPE a PUBLIC9	D
+data	<!DOCTYPE a PUBLIC<	D
+data	<!DOCTYPE a PUBLIC=	D
+data	<!DOCTYPE a PUBLIC>	D
+data	<!DOCTYPE a PUBLIC?	D
+data	<!DOCTYPE a PUBLIC@	D
+data	<!DOCTYPE a PUBLICA	D
+data	<!DOCTYPE a PUBLICB	D
+data	<!DOCTYPE a PUBLICY	D
+data	<!DOCTYPE a PUBLICZ	D
+data	<!DOCTYPE a PUBLIC`	D
+data	<!DOCTYPE a PUBLICa	D
+data	<!DOCTYPE a PUBLICb	D
+data	<!DOCTYPE a PUBLICy	D
+data	<!DOCTYPE a PUBLICz	D
+data	<!DOCTYPE a PUBLIC{	D
+data	<!DOCTYPE a PUBLIC\xf4\x80\x80\x80	D
+data	<!DOCTYPE a SYSTEM	D
+# excluded test3: <!DOCTYPE a SYSTEM\u0000: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a SYSTEM \u0000: a NUL byte reads as a space
+data	<!DOCTYPE a SYSTEM\x08	D
+data	<!DOCTYPE a SYSTEM\t	D
+data	<!DOCTYPE a SYSTEM\n	D
+data	<!DOCTYPE a SYSTEM\v	D
+data	<!DOCTYPE a SYSTEM\f	D
+data	<!DOCTYPE a SYSTEM\x1f	D
+data	<!DOCTYPE a SYSTEM 	D
+data	<!DOCTYPE a SYSTEM!	D
+data	<!DOCTYPE a SYSTEM"	D
+# excluded test3: <!DOCTYPE a SYSTEM"\u0000: a NUL byte reads as a space
+data	<!DOCTYPE a SYSTEM"\t	D
+data	<!DOCTYPE a SYSTEM"\n	D
+data	<!DOCTYPE a SYSTEM"\v	D
+data	<!DOCTYPE a SYSTEM"\f	D
+data	<!DOCTYPE a SYSTEM" 	D
+data	<!DOCTYPE a SYSTEM"!	D
+data	<!DOCTYPE a SYSTEM""	D
+data	<!DOCTYPE a SYSTEM"#	D
+data	<!DOCTYPE a SYSTEM"&	D
+data	<!DOCTYPE a SYSTEM"'	D
+data	<!DOCTYPE a SYSTEM"-	D
+data	<!DOCTYPE a SYSTEM"/	D
+data	<!DOCTYPE a SYSTEM"0	D
+data	<!DOCTYPE a SYSTEM"1	D
+data	<!DOCTYPE a SYSTEM"9	D
+data	<!DOCTYPE a SYSTEM"<	D
+data	<!DOCTYPE a SYSTEM"=	D
+data	<!DOCTYPE a SYSTEM">	D
+data	<!DOCTYPE a SYSTEM"?	D
+data	<!DOCTYPE a SYSTEM"@	D
+data	<!DOCTYPE a SYSTEM"A	D
+data	<!DOCTYPE a SYSTEM"B	D
+data	<!DOCTYPE a SYSTEM"Y	D
+data	<!DOCTYPE a SYSTEM"Z	D
+data	<!DOCTYPE a SYSTEM"`	D
+data	<!DOCTYPE a SYSTEM"a	D
+data	<!DOCTYPE a SYSTEM"b	D
+data	<!DOCTYPE a SYSTEM"y	D
+data	<!DOCTYPE a SYSTEM"z	D
+data	<!DOCTYPE a SYSTEM"{	D
+data	<!DOCTYPE a SYSTEM"\xf4\x80\x80\x80	D
+data	<!DOCTYPE a SYSTEM#	D
+data	<!DOCTYPE a SYSTEM&	D
+data	<!DOCTYPE a SYSTEM'	D
+# excluded test3: <!DOCTYPE a SYSTEM'\u0000: a NUL byte reads as a space
+data	<!DOCTYPE a SYSTEM'\t	D
+data	<!DOCTYPE a SYSTEM'\n	D
+data	<!DOCTYPE a SYSTEM'\v	D
+data	<!DOCTYPE a SYSTEM'\f	D
+data	<!DOCTYPE a SYSTEM' 	D
+data	<!DOCTYPE a SYSTEM'!	D
+data	<!DOCTYPE a SYSTEM'"	D
+data	<!DOCTYPE a SYSTEM'&	D
+data	<!DOCTYPE a SYSTEM''	D
+# excluded test3: <!DOCTYPE a SYSTEM''\u0000: a NUL byte reads as a space
+data	<!DOCTYPE a SYSTEM''\x08	D
+data	<!DOCTYPE a SYSTEM''\t	D
+data	<!DOCTYPE a SYSTEM''\n	D
+data	<!DOCTYPE a SYSTEM''\v	D
+data	<!DOCTYPE a SYSTEM''\f	D
+data	<!DOCTYPE a SYSTEM''\x1f	D
+data	<!DOCTYPE a SYSTEM'' 	D
+# excluded test3: <!DOCTYPE a SYSTEM'' \u0000: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a SYSTEM'' x\u0000: a NUL byte reads as a space
+data	<!DOCTYPE a SYSTEM''!	D
+data	<!DOCTYPE a SYSTEM''"	D
+data	<!DOCTYPE a SYSTEM''&	D
+data	<!DOCTYPE a SYSTEM'''	D
+data	<!DOCTYPE a SYSTEM''-	D
+data	<!DOCTYPE a SYSTEM''/	D
+data	<!DOCTYPE a SYSTEM''0	D
+data	<!DOCTYPE a SYSTEM''1	D
+data	<!DOCTYPE a SYSTEM''9	D
+data	<!DOCTYPE a SYSTEM''<	D
+data	<!DOCTYPE a SYSTEM''=	D
+data	<!DOCTYPE a SYSTEM''>	D
+data	<!DOCTYPE a SYSTEM''?	D
+data	<!DOCTYPE a SYSTEM''@	D
+data	<!DOCTYPE a SYSTEM''A	D
+data	<!DOCTYPE a SYSTEM''B	D
+data	<!DOCTYPE a SYSTEM''Y	D
+data	<!DOCTYPE a SYSTEM''Z	D
+data	<!DOCTYPE a SYSTEM''`	D
+data	<!DOCTYPE a SYSTEM''a	D
+data	<!DOCTYPE a SYSTEM''b	D
+data	<!DOCTYPE a SYSTEM''y	D
+data	<!DOCTYPE a SYSTEM''z	D
+data	<!DOCTYPE a SYSTEM''{	D
+data	<!DOCTYPE a SYSTEM''\xf4\x80\x80\x80	D
+data	<!DOCTYPE a SYSTEM'(	D
+data	<!DOCTYPE a SYSTEM'-	D
+data	<!DOCTYPE a SYSTEM'/	D
+data	<!DOCTYPE a SYSTEM'0	D
+data	<!DOCTYPE a SYSTEM'1	D
+data	<!DOCTYPE a SYSTEM'9	D
+data	<!DOCTYPE a SYSTEM'<	D
+data	<!DOCTYPE a SYSTEM'=	D
+data	<!DOCTYPE a SYSTEM'>	D
+data	<!DOCTYPE a SYSTEM'?	D
+data	<!DOCTYPE a SYSTEM'@	D
+data	<!DOCTYPE a SYSTEM'A	D
+data	<!DOCTYPE a SYSTEM'B	D
+data	<!DOCTYPE a SYSTEM'Y	D
+data	<!DOCTYPE a SYSTEM'Z	D
+data	<!DOCTYPE a SYSTEM'`	D
+data	<!DOCTYPE a SYSTEM'a	D
+data	<!DOCTYPE a SYSTEM'b	D
+data	<!DOCTYPE a SYSTEM'y	D
+data	<!DOCTYPE a SYSTEM'z	D
+data	<!DOCTYPE a SYSTEM'{	D
+data	<!DOCTYPE a SYSTEM'\xf4\x80\x80\x80	D
+data	<!DOCTYPE a SYSTEM(	D
+data	<!DOCTYPE a SYSTEM-	D
+data	<!DOCTYPE a SYSTEM/	D
+data	<!DOCTYPE a SYSTEM0	D
+data	<!DOCTYPE a SYSTEM1	D
+data	<!DOCTYPE a SYSTEM9	D
+data	<!DOCTYPE a SYSTEM<	D
+data	<!DOCTYPE a SYSTEM=	D
+data	<!DOCTYPE a SYSTEM>	D
+data	<!DOCTYPE a SYSTEM?	D
+data	<!DOCTYPE a SYSTEM@	D
+data	<!DOCTYPE a SYSTEMA	D
+data	<!DOCTYPE a SYSTEMB	D
+data	<!DOCTYPE a SYSTEMY	D
+data	<!DOCTYPE a SYSTEMZ	D
+data	<!DOCTYPE a SYSTEM`	D
+data	<!DOCTYPE a SYSTEMa	D
+data	<!DOCTYPE a SYSTEMb	D
+data	<!DOCTYPE a SYSTEMy	D
+data	<!DOCTYPE a SYSTEMz	D
+data	<!DOCTYPE a SYSTEM{	D
+data	<!DOCTYPE a SYSTEM\xf4\x80\x80\x80	D
+data	<!DOCTYPE a Y	D
+data	<!DOCTYPE a Z	D
+data	<!DOCTYPE a `	D
+data	<!DOCTYPE a a	D
+# excluded test3: <!DOCTYPE a a\u0000: a NUL byte reads as a space
+data	<!DOCTYPE a a\t	D
+data	<!DOCTYPE a a\n	D
+data	<!DOCTYPE a a\v	D
+data	<!DOCTYPE a a\f	D
+data	<!DOCTYPE a a 	D
+data	<!DOCTYPE a a!	D
+data	<!DOCTYPE a a"	D
+data	<!DOCTYPE a a&	D
+data	<!DOCTYPE a a'	D
+data	<!DOCTYPE a a-	D
+data	<!DOCTYPE a a/	D
+data	<!DOCTYPE a a0	D
+data	<!DOCTYPE a a1	D
+data	<!DOCTYPE a a9	D
+data	<!DOCTYPE a a<	D
+data	<!DOCTYPE a a=	D
+data	<!DOCTYPE a a>	D
+data	<!DOCTYPE a a?	D
+data	<!DOCTYPE a a@	D
+data	<!DOCTYPE a aA	D
+data	<!DOCTYPE a aB	D
+data	<!DOCTYPE a aY	D
+data	<!DOCTYPE a aZ	D
+data	<!DOCTYPE a a`	D
+data	<!DOCTYPE a aa	D
+data	<!DOCTYPE a ab	D
+data	<!DOCTYPE a ay	D
+data	<!DOCTYPE a az	D
+data	<!DOCTYPE a a{	D
+data	<!DOCTYPE a a\xf4\x80\x80\x80	D
+data	<!DOCTYPE a b	D
+data	<!DOCTYPE a y	D
+data	<!DOCTYPE a z	D
+data	<!DOCTYPE a {	D
+data	<!DOCTYPE a \xf4\x80\x80\x80	D
+data	<!DOCTYPE a!	D
+data	<!DOCTYPE a"	D
+data	<!DOCTYPE a&	D
+data	<!DOCTYPE a'	D
+data	<!DOCTYPE a-	D
+data	<!DOCTYPE a/	D
+data	<!DOCTYPE a0	D
+data	<!DOCTYPE a1	D
+data	<!DOCTYPE a9	D
+data	<!DOCTYPE a<	D
+data	<!DOCTYPE a=	D
+data	<!DOCTYPE a>	D
+data	<!DOCTYPE a?	D
+data	<!DOCTYPE a@	D
+data	<!DOCTYPE aA	D
+data	<!DOCTYPE aB	D
+data	<!DOCTYPE aY	D
+data	<!DOCTYPE aZ	D
+data	<!DOCTYPE a[	D
+data	<!DOCTYPE a`	D
+data	<!DOCTYPE aa	D
+data	<!DOCTYPE ab	D
+data	<!DOCTYPE ay	D
+data	<!DOCTYPE az	D
+data	<!DOCTYPE a{	D
+data	<!DOCTYPE a\xf4\x80\x80\x80	D
+data	<!DOCTYPE b	D
+data	<!DOCTYPE y	D
+data	<!DOCTYPE z	D
+data	<!DOCTYPE {	D
+data	<!DOCTYPE \xf4\x80\x80\x80	D
+data	<!DOCTYPE!	D
+data	<!DOCTYPE"	D
+data	<!DOCTYPE&	D
+data	<!DOCTYPE'	D
+data	<!DOCTYPE-	D
+data	<!DOCTYPE/	D
+data	<!DOCTYPE0	D
+data	<!DOCTYPE1	D
+data	<!DOCTYPE9	D
+data	<!DOCTYPE<	D
+data	<!DOCTYPE=	D
+data	<!DOCTYPE?	D
+data	<!DOCTYPE@	D
+data	<!DOCTYPEA	D
+data	<!DOCTYPEB	D
+data	<!DOCTYPEY	D
+data	<!DOCTYPEZ	D
+data	<!DOCTYPE`	D
+data	<!DOCTYPEa	D
+# excluded test3: <!DOCTYPEa\u0000: a NUL byte reads as a space
+data	<!DOCTYPEa\x08	D
+data	<!DOCTYPEa\t	D
+data	<!DOCTYPEa\n	D
+data	<!DOCTYPEa\v	D
+data	<!DOCTYPEa\f	D
+data	<!DOCTYPEa\x1f	D
+data	<!DOCTYPEa 	D
+# excluded test3: <!DOCTYPEa \u0000: a NUL byte reads as a space
+data	<!DOCTYPEa \x08	D
+data	<!DOCTYPEa \t	D
+data	<!DOCTYPEa \n	D
+data	<!DOCTYPEa \v	D
+data	<!DOCTYPEa \f	D
+data	<!DOCTYPEa \x1f	D
+data	<!DOCTYPEa  	D
+data	<!DOCTYPEa !	D
+data	<!DOCTYPEa "	D
+data	<!DOCTYPEa &	D
+data	<!DOCTYPEa '	D
+data	<!DOCTYPEa -	D
+data	<!DOCTYPEa /	D
+data	<!DOCTYPEa 0	D
+data	<!DOCTYPEa 1	D
+data	<!DOCTYPEa 9	D
+data	<!DOCTYPEa <	D
+data	<!DOCTYPEa =	D
+data	<!DOCTYPEa >	D
+data	<!DOCTYPEa ?	D
+data	<!DOCTYPEa @	D
+data	<!DOCTYPEa A	D
+data	<!DOCTYPEa B	D
+data	<!DOCTYPEa PUBLIC	D
+# excluded test3: <!DOCTYPEa PUBLIC\u0000: a NUL byte reads as a space
+data	<!DOCTYPEa PUBLIC\x08	D
+data	<!DOCTYPEa PUBLIC\t	D
+data	<!DOCTYPEa PUBLIC\n	D
+data	<!DOCTYPEa PUBLIC\v	D
+data	<!DOCTYPEa PUBLIC\f	D
+data	<!DOCTYPEa PUBLIC\x1f	D
+data	<!DOCTYPEa PUBLIC 	D
+data	<!DOCTYPEa PUBLIC!	D
+data	<!DOCTYPEa PUBLIC"	D
+# excluded test3: <!DOCTYPEa PUBLIC"\u0000: a NUL byte reads as a space
+data	<!DOCTYPEa PUBLIC"\t	D
+data	<!DOCTYPEa PUBLIC"\n	D
+data	<!DOCTYPEa PUBLIC"\v	D
+data	<!DOCTYPEa PUBLIC"\f	D
+data	<!DOCTYPEa PUBLIC" 	D
+data	<!DOCTYPEa PUBLIC"!	D
+data	<!DOCTYPEa PUBLIC""	D
+data	<!DOCTYPEa PUBLIC"#	D
+data	<!DOCTYPEa PUBLIC"&	D
+data	<!DOCTYPEa PUBLIC"'	D
+data	<!DOCTYPEa PUBLIC"-	D
+data	<!DOCTYPEa PUBLIC"/	D
+data	<!DOCTYPEa PUBLIC"0	D
+data	<!DOCTYPEa PUBLIC"1	D
+data	<!DOCTYPEa PUBLIC"9	D
+data	<!DOCTYPEa PUBLIC"<	D
+data	<!DOCTYPEa PUBLIC"=	D
+data	<!DOCTYPEa PUBLIC">	D
+data	<!DOCTYPEa PUBLIC"?	D
+data	<!DOCTYPEa PUBLIC"@	D
+data	<!DOCTYPEa PUBLIC"A	D
+data	<!DOCTYPEa PUBLIC"B	D
+data	<!DOCTYPEa PUBLIC"Y	D
+data	<!DOCTYPEa PUBLIC"Z	D
+data	<!DOCTYPEa PUBLIC"`	D
+data	<!DOCTYPEa PUBLIC"a	D
+data	<!DOCTYPEa PUBLIC"b	D
+data	<!DOCTYPEa PUBLIC"y	D
+data	<!DOCTYPEa PUBLIC"z	D
+data	<!DOCTYPEa PUBLIC"{	D
+data	<!DOCTYPEa PUBLIC"\xf4\x80\x80\x80	D
+data	<!DOCTYPEa PUBLIC#	D
+data	<!DOCTYPEa PUBLIC&	D
+data	<!DOCTYPEa PUBLIC'	D
+# excluded test3: <!DOCTYPEa PUBLIC'\u0000: a NUL byte reads as a space
+data	<!DOCTYPEa PUBLIC'\t	D
+data	<!DOCTYPEa PUBLIC'\n	D
+data	<!DOCTYPEa PUBLIC'\v	D
+data	<!DOCTYPEa PUBLIC'\f	D
+data	<!DOCTYPEa PUBLIC' 	D
+data	<!DOCTYPEa PUBLIC'!	D
+data	<!DOCTYPEa PUBLIC'"	D
+data	<!DOCTYPEa PUBLIC'&	D
+data	<!DOCTYPEa PUBLIC''	D
+# excluded test3: <!DOCTYPEa PUBLIC''\u0000: a NUL byte reads as a space
+data	<!DOCTYPEa PUBLIC''\x08	D
+data	<!DOCTYPEa PUBLIC''\t	D
+data	<!DOCTYPEa PUBLIC''\n	D
+data	<!DOCTYPEa PUBLIC''\v	D
+data	<!DOCTYPEa PUBLIC''\f	D
+data	<!DOCTYPEa PUBLIC''\x1f	D
+data	<!DOCTYPEa PUBLIC'' 	D
+data	<!DOCTYPEa PUBLIC''!	D
+data	<!DOCTYPEa PUBLIC''"	D
+data	<!DOCTYPEa PUBLIC''#	D
+data	<!DOCTYPEa PUBLIC''&	D
+data	<!DOCTYPEa PUBLIC'''	D
+data	<!DOCTYPEa PUBLIC''(	D
+data	<!DOCTYPEa PUBLIC''-	D
+data	<!DOCTYPEa PUBLIC''/	D
+data	<!DOCTYPEa PUBLIC''0	D
+data	<!DOCTYPEa PUBLIC''1	D
+data	<!DOCTYPEa PUBLIC''9	D
+data	<!DOCTYPEa PUBLIC''<	D
+data	<!DOCTYPEa PUBLIC''=	D
+data	<!DOCTYPEa PUBLIC''>	D
+data	<!DOCTYPEa PUBLIC''?	D
+data	<!DOCTYPEa PUBLIC''@	D
+data	<!DOCTYPEa PUBLIC''A	D
+data	<!DOCTYPEa PUBLIC''B	D
+data	<!DOCTYPEa PUBLIC''Y	D
+data	<!DOCTYPEa PUBLIC''Z	D
+data	<!DOCTYPEa PUBLIC''`	D
+data	<!DOCTYPEa PUBLIC''a	D
+data	<!DOCTYPEa PUBLIC''b	D
+data	<!DOCTYPEa PUBLIC''y	D
+data	<!DOCTYPEa PUBLIC''z	D
+data	<!DOCTYPEa PUBLIC''{	D
+data	<!DOCTYPEa PUBLIC''\xf4\x80\x80\x80	D
+data	<!DOCTYPEa PUBLIC'(	D
+data	<!DOCTYPEa PUBLIC'-	D
+data	<!DOCTYPEa PUBLIC'/	D
+data	<!DOCTYPEa PUBLIC'0	D
+data	<!DOCTYPEa PUBLIC'1	D
+data	<!DOCTYPEa PUBLIC'9	D
+data	<!DOCTYPEa PUBLIC'<	D
+data	<!DOCTYPEa PUBLIC'=	D
+data	<!DOCTYPEa PUBLIC'>	D
+data	<!DOCTYPEa PUBLIC'?	D
+data	<!DOCTYPEa PUBLIC'@	D
+data	<!DOCTYPEa PUBLIC'A	D
+data	<!DOCTYPEa PUBLIC'B	D
+data	<!DOCTYPEa PUBLIC'Y	D
+data	<!DOCTYPEa PUBLIC'Z	D
+data	<!DOCTYPEa PUBLIC'`	D
+data	<!DOCTYPEa PUBLIC'a	D
+data	<!DOCTYPEa PUBLIC'b	D
+data	<!DOCTYPEa PUBLIC'y	D
+data	<!DOCTYPEa PUBLIC'z	D
+data	<!DOCTYPEa PUBLIC'{	D
+data	<!DOCTYPEa PUBLIC'\xf4\x80\x80\x80	D
+data	<!DOCTYPEa PUBLIC(	D
+data	<!DOCTYPEa PUBLIC-	D
+data	<!DOCTYPEa PUBLIC/	D
+data	<!DOCTYPEa PUBLIC0	D
+data	<!DOCTYPEa PUBLIC1	D
+data	<!DOCTYPEa PUBLIC9	D
+data	<!DOCTYPEa PUBLIC<	D
+data	<!DOCTYPEa PUBLIC=	D
+data	<!DOCTYPEa PUBLIC>	D
+data	<!DOCTYPEa PUBLIC?	D
+data	<!DOCTYPEa PUBLIC@	D
+data	<!DOCTYPEa PUBLICA	D
+data	<!DOCTYPEa PUBLICB	D
+data	<!DOCTYPEa PUBLICY	D
+data	<!DOCTYPEa PUBLICZ	D
+data	<!DOCTYPEa PUBLIC`	D
+data	<!DOCTYPEa PUBLICa	D
+data	<!DOCTYPEa PUBLICb	D
+data	<!DOCTYPEa PUBLICy	D
+data	<!DOCTYPEa PUBLICz	D
+data	<!DOCTYPEa PUBLIC{	D
+data	<!DOCTYPEa PUBLIC\xf4\x80\x80\x80	D
+data	<!DOCTYPEa SYSTEM	D
+# excluded test3: <!DOCTYPEa SYSTEM\u0000: a NUL byte reads as a space
+data	<!DOCTYPEa SYSTEM\x08	D
+data	<!DOCTYPEa SYSTEM\t	D
+data	<!DOCTYPEa SYSTEM\n	D
+data	<!DOCTYPEa SYSTEM\v	D
+data	<!DOCTYPEa SYSTEM\f	D
+data	<!DOCTYPEa SYSTEM\x1f	D
+data	<!DOCTYPEa SYSTEM 	D
+data	<!DOCTYPEa SYSTEM!	D
+data	<!DOCTYPEa SYSTEM"	D
+# excluded test3: <!DOCTYPEa SYSTEM"\u0000: a NUL byte reads as a space
+data	<!DOCTYPEa SYSTEM"\t	D
+data	<!DOCTYPEa SYSTEM"\n	D
+data	<!DOCTYPEa SYSTEM"\v	D
+data	<!DOCTYPEa SYSTEM"\f	D
+data	<!DOCTYPEa SYSTEM" 	D
+data	<!DOCTYPEa SYSTEM"!	D
+data	<!DOCTYPEa SYSTEM""	D
+data	<!DOCTYPEa SYSTEM"#	D
+data	<!DOCTYPEa SYSTEM"&	D
+data	<!DOCTYPEa SYSTEM"'	D
+data	<!DOCTYPEa SYSTEM"-	D
+data	<!DOCTYPEa SYSTEM"/	D
+data	<!DOCTYPEa SYSTEM"0	D
+data	<!DOCTYPEa SYSTEM"1	D
+data	<!DOCTYPEa SYSTEM"9	D
+data	<!DOCTYPEa SYSTEM"<	D
+data	<!DOCTYPEa SYSTEM"=	D
+data	<!DOCTYPEa SYSTEM">	D
+data	<!DOCTYPEa SYSTEM"?	D
+data	<!DOCTYPEa SYSTEM"@	D
+data	<!DOCTYPEa SYSTEM"A	D
+data	<!DOCTYPEa SYSTEM"B	D
+data	<!DOCTYPEa SYSTEM"Y	D
+data	<!DOCTYPEa SYSTEM"Z	D
+data	<!DOCTYPEa SYSTEM"`	D
+data	<!DOCTYPEa SYSTEM"a	D
+data	<!DOCTYPEa SYSTEM"b	D
+data	<!DOCTYPEa SYSTEM"y	D
+data	<!DOCTYPEa SYSTEM"z	D
+data	<!DOCTYPEa SYSTEM"{	D
+data	<!DOCTYPEa SYSTEM"\xf4\x80\x80\x80	D
+data	<!DOCTYPEa SYSTEM#	D
+data	<!DOCTYPEa SYSTEM&	D
+data	<!DOCTYPEa SYSTEM'	D
+# excluded test3: <!DOCTYPEa SYSTEM'\u0000: a NUL byte reads as a space
+data	<!DOCTYPEa SYSTEM'\t	D
+data	<!DOCTYPEa SYSTEM'\n	D
+data	<!DOCTYPEa SYSTEM'\v	D
+data	<!DOCTYPEa SYSTEM'\f	D
+data	<!DOCTYPEa SYSTEM' 	D
+data	<!DOCTYPEa SYSTEM'!	D
+data	<!DOCTYPEa SYSTEM'"	D
+data	<!DOCTYPEa SYSTEM'&	D
+data	<!DOCTYPEa SYSTEM''	D
+# excluded test3: <!DOCTYPEa SYSTEM''\u0000: a NUL byte reads as a space
+data	<!DOCTYPEa SYSTEM''\x08	D
+data	<!DOCTYPEa SYSTEM''\t	D
+data	<!DOCTYPEa SYSTEM''\n	D
+data	<!DOCTYPEa SYSTEM''\v	D
+data	<!DOCTYPEa SYSTEM''\f	D
+data	<!DOCTYPEa SYSTEM''\x1f	D
+data	<!DOCTYPEa SYSTEM'' 	D
+data	<!DOCTYPEa SYSTEM''!	D
+data	<!DOCTYPEa SYSTEM''"	D
+data	<!DOCTYPEa SYSTEM''&	D
+data	<!DOCTYPEa SYSTEM'''	D
+data	<!DOCTYPEa SYSTEM''-	D
+data	<!DOCTYPEa SYSTEM''/	D
+data	<!DOCTYPEa SYSTEM''0	D
+data	<!DOCTYPEa SYSTEM''1	D
+data	<!DOCTYPEa SYSTEM''9	D
+data	<!DOCTYPEa SYSTEM''<	D
+data	<!DOCTYPEa SYSTEM''=	D
+data	<!DOCTYPEa SYSTEM''>	D
+data	<!DOCTYPEa SYSTEM''?	D
+data	<!DOCTYPEa SYSTEM''@	D
+data	<!DOCTYPEa SYSTEM''A	D
+data	<!DOCTYPEa SYSTEM''B	D
+data	<!DOCTYPEa SYSTEM''Y	D
+data	<!DOCTYPEa SYSTEM''Z	D
+data	<!DOCTYPEa SYSTEM''`	D
+data	<!DOCTYPEa SYSTEM''a	D
+data	<!DOCTYPEa SYSTEM''b	D
+data	<!DOCTYPEa SYSTEM''y	D
+data	<!DOCTYPEa SYSTEM''z	D
+data	<!DOCTYPEa SYSTEM''{	D
+data	<!DOCTYPEa SYSTEM''\xf4\x80\x80\x80	D
+data	<!DOCTYPEa SYSTEM'(	D
+data	<!DOCTYPEa SYSTEM'-	D
+data	<!DOCTYPEa SYSTEM'/	D
+data	<!DOCTYPEa SYSTEM'0	D
+data	<!DOCTYPEa SYSTEM'1	D
+data	<!DOCTYPEa SYSTEM'9	D
+data	<!DOCTYPEa SYSTEM'<	D
+data	<!DOCTYPEa SYSTEM'=	D
+data	<!DOCTYPEa SYSTEM'>	D
+data	<!DOCTYPEa SYSTEM'?	D
+data	<!DOCTYPEa SYSTEM'@	D
+data	<!DOCTYPEa SYSTEM'A	D
+data	<!DOCTYPEa SYSTEM'B	D
+data	<!DOCTYPEa SYSTEM'Y	D
+data	<!DOCTYPEa SYSTEM'Z	D
+data	<!DOCTYPEa SYSTEM'`	D
+data	<!DOCTYPEa SYSTEM'a	D
+data	<!DOCTYPEa SYSTEM'b	D
+data	<!DOCTYPEa SYSTEM'y	D
+data	<!DOCTYPEa SYSTEM'z	D
+data	<!DOCTYPEa SYSTEM'{	D
+data	<!DOCTYPEa SYSTEM'\xf4\x80\x80\x80	D
+data	<!DOCTYPEa SYSTEM(	D
+data	<!DOCTYPEa SYSTEM-	D
+data	<!DOCTYPEa SYSTEM/	D
+data	<!DOCTYPEa SYSTEM0	D
+data	<!DOCTYPEa SYSTEM1	D
+data	<!DOCTYPEa SYSTEM9	D
+data	<!DOCTYPEa SYSTEM<	D
+data	<!DOCTYPEa SYSTEM=	D
+data	<!DOCTYPEa SYSTEM>	D
+data	<!DOCTYPEa SYSTEM?	D
+data	<!DOCTYPEa SYSTEM@	D
+data	<!DOCTYPEa SYSTEMA	D
+data	<!DOCTYPEa SYSTEMB	D
+data	<!DOCTYPEa SYSTEMY	D
+data	<!DOCTYPEa SYSTEMZ	D
+data	<!DOCTYPEa SYSTEM`	D
+data	<!DOCTYPEa SYSTEMa	D
+data	<!DOCTYPEa SYSTEMb	D
+data	<!DOCTYPEa SYSTEMy	D
+data	<!DOCTYPEa SYSTEMz	D
+data	<!DOCTYPEa SYSTEM{	D
+data	<!DOCTYPEa SYSTEM\xf4\x80\x80\x80	D
+data	<!DOCTYPEa Y	D
+data	<!DOCTYPEa Z	D
+data	<!DOCTYPEa `	D
+data	<!DOCTYPEa a	D
+# excluded test3: <!DOCTYPEa a\u0000: a NUL byte reads as a space
+data	<!DOCTYPEa a\t	D
+data	<!DOCTYPEa a\n	D
+data	<!DOCTYPEa a\v	D
+data	<!DOCTYPEa a\f	D
+data	<!DOCTYPEa a 	D
+data	<!DOCTYPEa a!	D
+data	<!DOCTYPEa a"	D
+data	<!DOCTYPEa a&	D
+data	<!DOCTYPEa a'	D
+data	<!DOCTYPEa a-	D
+data	<!DOCTYPEa a/	D
+data	<!DOCTYPEa a0	D
+data	<!DOCTYPEa a1	D
+data	<!DOCTYPEa a9	D
+data	<!DOCTYPEa a<	D
+data	<!DOCTYPEa a=	D
+data	<!DOCTYPEa a>	D
+data	<!DOCTYPEa a?	D
+data	<!DOCTYPEa a@	D
+data	<!DOCTYPEa aA	D
+data	<!DOCTYPEa aB	D
+data	<!DOCTYPEa aY	D
+data	<!DOCTYPEa aZ	D
+data	<!DOCTYPEa a`	D
+data	<!DOCTYPEa aa	D
+data	<!DOCTYPEa ab	D
+data	<!DOCTYPEa ay	D
+data	<!DOCTYPEa az	D
+data	<!DOCTYPEa a{	D
+data	<!DOCTYPEa a\xf4\x80\x80\x80	D
+data	<!DOCTYPEa b	D
+data	<!DOCTYPEa y	D
+data	<!DOCTYPEa z	D
+data	<!DOCTYPEa {	D
+data	<!DOCTYPEa \xf4\x80\x80\x80	D
+data	<!DOCTYPEa!	D
+data	<!DOCTYPEa"	D
+data	<!DOCTYPEa&	D
+data	<!DOCTYPEa'	D
+data	<!DOCTYPEa-	D
+data	<!DOCTYPEa/	D
+data	<!DOCTYPEa0	D
+data	<!DOCTYPEa1	D
+data	<!DOCTYPEa9	D
+data	<!DOCTYPEa<	D
+data	<!DOCTYPEa=	D
+data	<!DOCTYPEa>	D
+data	<!DOCTYPEa?	D
+data	<!DOCTYPEa@	D
+data	<!DOCTYPEaA	D
+data	<!DOCTYPEaB	D
+data	<!DOCTYPEaY	D
+data	<!DOCTYPEaZ	D
+data	<!DOCTYPEa[	D
+data	<!DOCTYPEa`	D
+data	<!DOCTYPEaa	D
+data	<!DOCTYPEab	D
+data	<!DOCTYPEay	D
+data	<!DOCTYPEaz	D
+data	<!DOCTYPEa{	D
+data	<!DOCTYPEa\xf4\x80\x80\x80	D
+data	<!DOCTYPEb	D
+data	<!DOCTYPEy	D
+data	<!DOCTYPEz	D
+data	<!DOCTYPE{	D
+data	<!DOCTYPE\xf4\x80\x80\x80	D
+data	<!Y	C|Y
+data	<!Z	C|Z
+data	<!`	C|`
+data	<!a	C|a
+data	<!b	C|b
+data	<!y	C|y
+data	<!z	C|z
+data	<!{	C|{
+data	<!\xf4\x80\x80\x80	C|\xf4\x80\x80\x80
+data	<"
+data	<&
+data	<'
+data	<-
+data	<.
+# excluded test3: </\u0000: a NUL byte reads as a space
+data	</\t	C|\t
+data	</\n	C|\n
+data	</\v	C|\v
+data	</\f	C|\f
+data	</ 	C| 
+# excluded test3: </ \u0000: a NUL byte reads as a space
+data	</!	C|!
+data	</"	C|"
+data	</&	C|&
+data	</'	C|'
+data	</-	C|-
+data	<//	C|/
+data	</0	C|0
+data	</1	C|1
+data	</9	C|9
+data	</<	C|<
+data	</=	C|=
+data	</?	C|?
+data	</@	C|@
+data	</A>	E|a
+data	</B>	E|b
+data	</Y>	E|y
+data	</Z>	E|z
+data	</[	C|[
+data	</`	C|`
+data	</a>	E|a
+data	</b>	E|b
+data	</y>	E|y
+data	</z>	E|z
+data	</{	C|{
+data	</\xf4\x80\x80\x80	C|\xf4\x80\x80\x80
+data	<0
+data	<1
+data	<9
+data	<<
+data	<=
+data	<?
+data	<?a
+data	<?b
+data	<?y
+data	<?z
+data	<?A
+data	<?B
+data	<?Y
+data	<?Z
+data	<?a a
+data	<?b b
+data	<?y y
+data	<?z z
+data	<?A A
+data	<?B B
+data	<?Y Y
+data	<?Z Z?
+data	<?Z Z
+# excluded test3: <?\u0000: a NUL byte reads as a space
+data	<?\t	C|?\t
+data	<?\n	C|?\n
+data	<?\v	C|?\v
+data	<?\f	C|?\f
+data	<? 	C|? 
+# excluded test3: <? \u0000: a NUL byte reads as a space
+data	<?!	C|?!
+data	<?"	C|?"
+data	<?&	C|?&
+data	<?'	C|?'
+data	<?-	C|?-
+data	<?/	C|?/
+data	<?0	C|?0
+data	<?1	C|?1
+data	<?9	C|?9
+data	<?<	C|?<
+data	<?=	C|?=
+data	<?>	C|?
+data	<??	C|??
+data	<?@	C|?@
+data	<?`	C|?`
+data	<?{	C|?{
+data	<?\xf4\x80\x80\x80	C|?\xf4\x80\x80\x80
+data	<@
+data	<A>	S|a
+data	<B>	S|b
+data	<Y>	S|y
+data	<Z>	S|z
+data	<[
+data	<`
+data	<a>	S|a
+# excluded test3: <a\u0000>: a NUL byte reads as a space
+data	<a\x08>	S|a\x08
+data	<a\t>	S|a
+data	<a\n>	S|a
+data	<a\v>	S|a\v
+data	<a\f>	S|a
+data	<a\x1f>	S|a\x1f
+data	<a >	S|a
+# excluded test3: <a \u0000>: a NUL byte reads as a space
+data	<a \x08>	S|a|\x08|
+data	<a \t>	S|a
+data	<a \n>	S|a
+data	<a \v>	S|a|\v|
+data	<a \f>	S|a
+data	<a \x1f>	S|a|\x1f|
+data	<a  >	S|a
+data	<a !>	S|a|!|
+data	<a ">	S|a|"|
+data	<a #>	S|a|#|
+data	<a &>	S|a|&|
+data	<a '>	S|a|'|
+data	<a (>	S|a|(|
+data	<a ->	S|a|-|
+data	<a .>	S|a|.|
+data	<a />	S/|a
+data	<a 0>	S|a|0|
+data	<a 1>	S|a|1|
+data	<a 9>	S|a|9|
+data	<a <>	S|a|<|
+data	<a =>	S|a|=|
+data	<a ?>	S|a|?|
+data	<a @>	S|a|@|
+data	<a A>	S|a|a|
+data	<a B>	S|a|b|
+data	<a Y>	S|a|y|
+data	<a Z>	S|a|z|
+data	<a [>	S|a|[|
+data	<a `>	S|a|`|
+data	<a a>	S|a|a|
+# excluded test3: <a a\u0000>: a NUL byte reads as a space
+data	<a a\x08>	S|a|a\x08|
+data	<a a\t>	S|a|a|
+data	<a a\n>	S|a|a|
+data	<a a\v>	S|a|a\v|
+data	<a a\f>	S|a|a|
+data	<a a\x1f>	S|a|a\x1f|
+data	<a a >	S|a|a|
+# excluded test3: <a a \u0000>: a NUL byte reads as a space
+data	<a a \x08>	S|a|a||\x08|
+data	<a a \t>	S|a|a|
+data	<a a \n>	S|a|a|
+data	<a a \v>	S|a|a||\v|
+data	<a a \f>	S|a|a|
+data	<a a \x1f>	S|a|a||\x1f|
+data	<a a  >	S|a|a|
+data	<a a !>	S|a|a||!|
+data	<a a ">	S|a|a||"|
+data	<a a #>	S|a|a||#|
+data	<a a &>	S|a|a||&|
+data	<a a '>	S|a|a||'|
+data	<a a (>	S|a|a||(|
+data	<a a ->	S|a|a||-|
+data	<a a .>	S|a|a||.|
+data	<a a />	S/|a|a|
+data	<a a 0>	S|a|a||0|
+data	<a a 1>	S|a|a||1|
+data	<a a 9>	S|a|a||9|
+data	<a a <>	S|a|a||<|
+data	<a a =>	S|a|a|
+data	<a a ?>	S|a|a||?|
+data	<a a @>	S|a|a||@|
+data	<a a A>	S|a|a|
+data	<a a B>	S|a|a||b|
+data	<a a Y>	S|a|a||y|
+data	<a a Z>	S|a|a||z|
+data	<a a [>	S|a|a||[|
+data	<a a `>	S|a|a||`|
+data	<a a a>	S|a|a|
+data	<a a b>	S|a|a||b|
+data	<a a y>	S|a|a||y|
+data	<a a z>	S|a|a||z|
+data	<a a {>	S|a|a||{|
+data	<a a \xf4\x80\x80\x80>	S|a|a||\xf4\x80\x80\x80|
+data	<a a!>	S|a|a!|
+data	<a a">	S|a|a"|
+data	<a a#>	S|a|a#|
+data	<a a&>	S|a|a&|
+data	<a a'>	S|a|a'|
+data	<a a(>	S|a|a(|
+data	<a a->	S|a|a-|
+data	<a a.>	S|a|a.|
+data	<a a/>	S/|a|a|
+data	<a a0>	S|a|a0|
+data	<a a1>	S|a|a1|
+data	<a a9>	S|a|a9|
+data	<a a<>	S|a|a<|
+data	<a a=>	S|a|a|
+# excluded test3: <a a=\u0000>: a NUL byte reads as a space
+data	<a a=\x08>	S|a|a|\x08
+data	<a a=\t>	S|a|a|
+data	<a a=\n>	S|a|a|
+data	<a a=\v>	S|a|a|\v
+data	<a a=\f>	S|a|a|
+data	<a a=\x1f>	S|a|a|\x1f
+data	<a a= >	S|a|a|
+data	<a a=!>	S|a|a|!
+data	<a a="">	S|a|a|
+# excluded test3: <a a="\u0000">: a NUL byte reads as a space
+data	<a a="\t">	S|a|a|\t
+data	<a a="\n">	S|a|a|\n
+data	<a a="\v">	S|a|a|\v
+data	<a a="\f">	S|a|a|\f
+data	<a a=" ">	S|a|a| 
+data	<a a="!">	S|a|a|!
+data	<a a="#">	S|a|a|#
+data	<a a="%">	S|a|a|%
+data	<a a="&">	S|a|a|&
+data	<a a="'">	S|a|a|'
+data	<a a="-">	S|a|a|-
+data	<a a="/">	S|a|a|/
+data	<a a="0">	S|a|a|0
+data	<a a="1">	S|a|a|1
+data	<a a="9">	S|a|a|9
+data	<a a="<">	S|a|a|<
+data	<a a="=">	S|a|a|=
+data	<a a=">">	S|a|a|>
+data	<a a="?">	S|a|a|?
+data	<a a="@">	S|a|a|@
+data	<a a="A">	S|a|a|A
+data	<a a="B">	S|a|a|B
+data	<a a="Y">	S|a|a|Y
+data	<a a="Z">	S|a|a|Z
+data	<a a="`">	S|a|a|`
+data	<a a="a">	S|a|a|a
+data	<a a="b">	S|a|a|b
+data	<a a="y">	S|a|a|y
+data	<a a="z">	S|a|a|z
+data	<a a="{">	S|a|a|{
+data	<a a="\xf4\x80\x80\x80">	S|a|a|\xf4\x80\x80\x80
+data	<a a=#>	S|a|a|#
+data	<a a=%>	S|a|a|%
+data	<a a=&>	S|a|a|&
+data	<a a=''>	S|a|a|
+# excluded test3: <a a='\u0000'>: a NUL byte reads as a space
+data	<a a='\t'>	S|a|a|\t
+data	<a a='\n'>	S|a|a|\n
+data	<a a='\v'>	S|a|a|\v
+data	<a a='\f'>	S|a|a|\f
+data	<a a=' '>	S|a|a| 
+data	<a a='!'>	S|a|a|!
+data	<a a='"'>	S|a|a|"
+data	<a a='%'>	S|a|a|%
+data	<a a='&'>	S|a|a|&
+# excluded test3: <a a=''\u0000>: a NUL byte reads as a space
+data	<a a=''\x08>	S|a|a||\x08|
+data	<a a=''\t>	S|a|a|
+data	<a a=''\n>	S|a|a|
+data	<a a=''\v>	S|a|a||\v|
+data	<a a=''\f>	S|a|a|
+data	<a a=''\x1f>	S|a|a||\x1f|
+data	<a a='' >	S|a|a|
+data	<a a=''!>	S|a|a||!|
+data	<a a=''">	S|a|a||"|
+data	<a a=''&>	S|a|a||&|
+data	<a a='''>	S|a|a||'|
+data	<a a=''->	S|a|a||-|
+data	<a a=''.>	S|a|a||.|
+data	<a a=''/>	S/|a|a|
+data	<a a=''0>	S|a|a||0|
+data	<a a=''1>	S|a|a||1|
+data	<a a=''9>	S|a|a||9|
+data	<a a=''<>	S|a|a||<|
+data	<a a=''=>	S|a|a||=|
+data	<a a=''?>	S|a|a||?|
+data	<a a=''@>	S|a|a||@|
+data	<a a=''A>	S|a|a|
+data	<a a=''B>	S|a|a||b|
+data	<a a=''Y>	S|a|a||y|
+data	<a a=''Z>	S|a|a||z|
+data	<a a=''`>	S|a|a||`|
+data	<a a=''a>	S|a|a|
+data	<a a=''b>	S|a|a||b|
+data	<a a=''y>	S|a|a||y|
+data	<a a=''z>	S|a|a||z|
+data	<a a=''{>	S|a|a||{|
+data	<a a=''\xf4\x80\x80\x80>	S|a|a||\xf4\x80\x80\x80|
+data	<a a='('>	S|a|a|(
+data	<a a='-'>	S|a|a|-
+data	<a a='/'>	S|a|a|/
+data	<a a='0'>	S|a|a|0
+data	<a a='1'>	S|a|a|1
+data	<a a='9'>	S|a|a|9
+data	<a a='<'>	S|a|a|<
+data	<a a='='>	S|a|a|=
+data	<a a='>'>	S|a|a|>
+data	<a a='?'>	S|a|a|?
+data	<a a='@'>	S|a|a|@
+data	<a a='A'>	S|a|a|A
+data	<a a='B'>	S|a|a|B
+data	<a a='Y'>	S|a|a|Y
+data	<a a='Z'>	S|a|a|Z
+data	<a a='`'>	S|a|a|`
+data	<a a='a'>	S|a|a|a
+data	<a a='b'>	S|a|a|b
+data	<a a='y'>	S|a|a|y
+data	<a a='z'>	S|a|a|z
+data	<a a='{'>	S|a|a|{
+data	<a a='\xf4\x80\x80\x80'>	S|a|a|\xf4\x80\x80\x80
+data	<a a=(>	S|a|a|(
+data	<a a=->	S|a|a|-
+data	<a a=/>	S|a|a|/
+data	<a a=0>	S|a|a|0
+data	<a a=1>	S|a|a|1
+data	<a a=9>	S|a|a|9
+data	<a a=<>	S|a|a|<
+data	<a a==>	S|a|a|=
+data	<a a=?>	S|a|a|?
+data	<a a=@>	S|a|a|@
+data	<a a=A>	S|a|a|A
+data	<a a=B>	S|a|a|B
+data	<a a=Y>	S|a|a|Y
+data	<a a=Z>	S|a|a|Z
+data	<a a=`>	S|a|a|`
+data	<a a=a>	S|a|a|a
+# excluded test3: <a a=a\u0000>: a NUL byte reads as a space
+data	<a a=a\x08>	S|a|a|a\x08
+data	<a a=a\t>	S|a|a|a
+data	<a a=a\n>	S|a|a|a
+data	<a a=a\v>	S|a|a|a\v
+data	<a a=a\f>	S|a|a|a
+data	<a a=a\x1f>	S|a|a|a\x1f
+data	<a a=a >	S|a|a|a
+data	<a a=a!>	S|a|a|a!
+data	<a a=a">	S|a|a|a"
+data	<a a=a#>	S|a|a|a#
+data	<a a=a%>	S|a|a|a%
+data	<a a=a&>	S|a|a|a&
+data	<a a=a'>	S|a|a|a'
+data	<a a=a(>	S|a|a|a(
+data	<a a=a->	S|a|a|a-
+data	<a a=a/>	S|a|a|a/
+data	<a a=a0>	S|a|a|a0
+data	<a a=a1>	S|a|a|a1
+data	<a a=a9>	S|a|a|a9
+data	<a a=a<>	S|a|a|a<
+data	<a a=a=>	S|a|a|a=
+data	<a a=a?>	S|a|a|a?
+data	<a a=a@>	S|a|a|a@
+data	<a a=aA>	S|a|a|aA
+data	<a a=aB>	S|a|a|aB
+data	<a a=aY>	S|a|a|aY
+data	<a a=aZ>	S|a|a|aZ
+data	<a a=a`>	S|a|a|a`
+data	<a a=aa>	S|a|a|aa
+data	<a a=ab>	S|a|a|ab
+data	<a a=ay>	S|a|a|ay
+data	<a a=az>	S|a|a|az
+data	<a a=a{>	S|a|a|a{
+data	<a a=a\xf4\x80\x80\x80>	S|a|a|a\xf4\x80\x80\x80
+data	<a a=b>	S|a|a|b
+data	<a a=y>	S|a|a|y
+data	<a a=z>	S|a|a|z
+data	<a a={>	S|a|a|{
+data	<a a=\xf4\x80\x80\x80>	S|a|a|\xf4\x80\x80\x80
+data	<a a?>	S|a|a?|
+data	<a a@>	S|a|a@|
+data	<a aA>	S|a|aa|
+data	<a aB>	S|a|ab|
+data	<a aY>	S|a|ay|
+data	<a aZ>	S|a|az|
+data	<a a[>	S|a|a[|
+data	<a a`>	S|a|a`|
+data	<a aa>	S|a|aa|
+data	<a ab>	S|a|ab|
+data	<a ay>	S|a|ay|
+data	<a az>	S|a|az|
+data	<a a{>	S|a|a{|
+data	<a a\xf4\x80\x80\x80>	S|a|a\xf4\x80\x80\x80|
+data	<a b>	S|a|b|
+data	<a y>	S|a|y|
+data	<a z>	S|a|z|
+data	<a {>	S|a|{|
+data	<a \xf4\x80\x80\x80>	S|a|\xf4\x80\x80\x80|
+data	<a!>	S|a!
+data	<a">	S|a"
+data	<a&>	S|a&
+data	<a'>	S|a'
+data	<a->	S|a-
+data	<a.>	S|a.
+data	<a/>	S/|a
+# excluded test3: <a/\u0000>: a NUL byte reads as a space
+data	<a/\t>	S|a
+data	<a/\n>	S|a
+data	<a/\v>	S|a|\v|
+data	<a/\f>	S|a
+data	<a/ >	S|a
+data	<a/!>	S|a|!|
+data	<a/">	S|a|"|
+data	<a/&>	S|a|&|
+data	<a/'>	S|a|'|
+data	<a/->	S|a|-|
+data	<a//>	S/|a
+data	<a/0>	S|a|0|
+data	<a/1>	S|a|1|
+data	<a/9>	S|a|9|
+data	<a/<>	S|a|<|
+data	<a/=>	S|a|=|
+data	<a/?>	S|a|?|
+data	<a/@>	S|a|@|
+data	<a/A>	S|a|a|
+data	<a/B>	S|a|b|
+data	<a/Y>	S|a|y|
+data	<a/Z>	S|a|z|
+data	<a/`>	S|a|`|
+data	<a/a>	S|a|a|
+data	<a/b>	S|a|b|
+data	<a/y>	S|a|y|
+data	<a/z>	S|a|z|
+data	<a/{>	S|a|{|
+data	<a/\xf4\x80\x80\x80>	S|a|\xf4\x80\x80\x80|
+data	<a0>	S|a0
+data	<a1>	S|a1
+data	<a9>	S|a9
+data	<a<>	S|a<
+data	<a=>	S|a=
+data	<a?>	S|a?
+data	<a@>	S|a@
+data	<aA>	S|aa
+data	<aB>	S|ab
+data	<aY>	S|ay
+data	<aZ>	S|az
+data	<a[>	S|a[
+data	<a`>	S|a`
+data	<aa>	S|aa
+data	<ab>	S|ab
+data	<ay>	S|ay
+data	<az>	S|az
+data	<a{>	S|a{
+data	<a\xf4\x80\x80\x80>	S|a\xf4\x80\x80\x80
+data	<b>	S|b
+data	<y>	S|y
+data	<z>	S|z
+data	<{
+data	<\xf4\x80\x80\x80
+data	<z/0  <>	S|z|0||<|
+data	<z x=<>	S|z|x|<
+data	<z z=z=z>	S|z|z|z=z
+data	<z =>	S|z|=|
+data	<z ==>	S|z|=|
+data	<z ===>	S|z|=|=
+data	<z ====>	S|z|=|==
+data	<z z="&">	S|z|z|&
+data	<z z="&'">	S|z|z|&'
+data	<z z='&'>	S|z|z|&
+data	<z z='&"'>	S|z|z|&"
+data	<z z='&xlink_xmlns;'>bar<z>	S|z|z|&xlink_xmlns;	S|z
+# excluded test4: Text after hex character reference: a character reference in a value: the reader returns raw bytes
+data	<foo "='bar'>	S|foo|"|bar
+data	<foo '='bar'>	S|foo|'|bar
+data	<foo a"b='bar'>	S|foo|a"b|bar
+data	<foo a'b='bar'>	S|foo|a'b|bar
+data	<foo a=b'c>	S|foo|a|b'c
+data	<foo a=b"c>	S|foo|a|b"c
+data	<foo a="b"c>	S|foo|a|b|c|
+data	<foo a='b'c>	S|foo|a|b|c|
+data	<br a='b'/>	S/|br|a|b
+data	<bar a='b'/>	S/|bar|a|b
+data	<!doctype html \n	D
+data	<z\n
+data	<z/
+data	<X>	S|x
+data	</X>	E|x
+data	<x X>	S|x|x|
+data	<x@AZ[`az{ @AZ[`az{>	S|x@az[`az{|@az[`az{|
+data	<x x=1 x=2 X=3>	S|x|x|1
+data	</x X>	E|x
+data	</x x x>	E|x
+data	<xr/>	S/|xr
+data	</br/>	E|br
+data	<!DoCtYpE HtMl PuBlIc "AbC" "XyZ">	D
+data	<!dOcTyPe hTmL pUbLiC "aBc" "xYz">	D
+data	<!DoCtYpE HtMl SyStEm "XyZ">	D
+data	<!dOcTyPe hTmL sYsTeM "xYz">	D
+# excluded test4: U+0000 in lookahead region after non-matching character: a NUL byte reads as a space
+# excluded test4: U+0000 in lookahead region: a NUL byte reads as a space
+data	<!doc\xc2\x80	C|doc\xc2\x80
+data	<!doc\xef\xb7\x91	C|doc\xef\xb7\x91
+data	<!doc\xf0\x9f\xbf\xbf	C|doc\xf0\x9f\xbf\xbf
+data	<!DOCTYPE html PUBLIK "AbC" "XyZ">	D
+data	<!DOCTYPE html PUBLI	D
+data	<!DOCTYPE html SISTEM "AbC">	D
+data	<!DOCTYPE html SYS	D
+data	<!DOCTYPE html x>text	D
+data	<a a=aa`>	S|a|a|aa`
+data	<a
+data	<a 
+data	<a a
+data	<a a 
+data	<a a =
+data	<a a ="a
+data	<a a ='a
+data	<a a =a
+data	<a a ='a'

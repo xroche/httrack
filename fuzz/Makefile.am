@@ -16,7 +16,8 @@ noinst_PROGRAMS = fuzz-charset fuzz-codepage fuzz-meta fuzz-idna fuzz-entities \
 	fuzz-redirect \
 	fuzz-socks5 \
 	fuzz-ftp \
-	fuzz-control
+	fuzz-control \
+	fuzz-tag
 endif
 
 AM_CPPFLAGS = \
@@ -105,6 +106,9 @@ EXTRA_DIST = README.md run-fuzzers.sh check-corpus-list.sh oss-fuzz-build.sh ubs
 
 # The --control line reader and its strict JSON request parser.
 fuzz_control_SOURCES = fuzz-control.c fuzz.h
+
+# The tag reader, at every '<' of a hostile page.
+fuzz_tag_SOURCES = fuzz-tag.c fuzz.h
 
 # The cookie jar and basic-auth store: jar files in, credentials scoped out.
 fuzz_cookie_SOURCES = fuzz-cookie.c fuzz.h

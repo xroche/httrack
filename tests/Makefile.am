@@ -35,6 +35,8 @@ EXTRA_DIST = $(TESTS) renamefail.c threadattrfail.c gaistall.c nobacktrace.c alt
 	fixtures/cache-golden/hts-cache/new.zip \
 	install-manifest.txt \
 	2423_export-list.txt \
+	tag-read-cases.txt \
+	tag-html5lib-cases.txt \
 	62_lang-untranslated.counts \
 	62_lang-linebreaks.counts \
 	834_engine-entities-sweep.pairs \
