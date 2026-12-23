@@ -220,7 +220,7 @@ printf '%s\r\n' \
     'Click to get help!' "Cliquez pour avoir de l'aide!" \
     'Click to confirm' 'Guillemet " et </script> ici' \
     'Cancel changes' 'Antislash \\ et & ici' \
-    'Follow external links' 'Deux\nlignes\tici' \
+    'Get non-HTML files linked from a page, even on other sites' 'Deux\nlignes\tici' \
     'Test all links in pages' "$(printf 'Lead \203\\\\ fin')" \
     >"${root}/lang/Francais.txt"
 

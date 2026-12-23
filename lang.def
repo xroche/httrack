@@ -411,7 +411,7 @@ Errors:
 LANG_H20
 In progress:
 LANG_I1
-Follow external links
+Get non-HTML files linked from a page, even on other sites
 LANG_I2
 Test all links in pages
 LANG_I2b

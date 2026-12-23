@@ -348,7 +348,7 @@ Errors:
 Xatoliklar:
 In progress:
 Prossesda:
-Follow external links
+Get non-HTML files linked from a page, even on other sites
 Tashqi havoladan fayllarni olmoq
 Test all links in pages
 Sahifadangi barcha fayllarni tekshirmoq
@@ -1296,3 +1296,27 @@ Finish
 Tugatmoq
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Ko’chirib olish to’xtatib turildi, chunki sayt qayta kirishni so’ramoqda. Hozir brauzer oynasida kirasizmi? Yo’q desangiz, ko’chirib olish kirishsiz davom etadi.
+Double-click a project to open it
+Double-click a project to open it
+Pattern for the local file names, for example %h%p/%n.%t
+Pattern for the local file names, for example %h%p/%n.%t
+Browser that HTTrack says it is, in the User-Agent header
+Browser that HTTrack says it is, in the User-Agent header
+Operating system named in the User-Agent header
+Operating system named in the User-Agent header
+Type your own User-Agent text instead of the one built from the lists above
+Type your own User-Agent text instead of the one built from the lists above
+User-Agent header sent to the servers
+User-Agent header sent to the servers
+Use Multipath TCP when the system and the server support it
+Use Multipath TCP when the system and the server support it
+Write an index.html in the base path that lists all your projects
+Write an index.html in the base path that lists all your projects
+Add or remove the scan rules for this kind of file
+Add or remove the scan rules for this kind of file
+Choose the cookies file
+Choose the cookies file
+Host that the last two rules apply to
+Host that the last two rules apply to
+File transfer to show
+File transfer to show
