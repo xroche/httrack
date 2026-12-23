@@ -3528,10 +3528,12 @@ class Handler(SimpleHTTPRequestHandler):
         )
 
     # Send a body with no length, ended by closing the connection (#2833).
-    def send_unsized(self, body, ctype, hold=False):
+    def send_unsized(self, body, ctype, hold=False, status=200, location=None):
         self.protocol_version = "HTTP/1.0"
-        self.send_response(200)
+        self.send_response(status)
         self.send_header("Content-Type", ctype)
+        if location is not None:
+            self.send_header("Location", location)
         self.end_headers()
         if self.command == "HEAD":
             return
@@ -3588,6 +3590,10 @@ class Handler(SimpleHTTPRequestHandler):
     def route_maxclose_held(self):
         body = chunkcap_body(b"HELD", MAXCLOSE_LIMIT * 2)
         self.send_unsized(body, self.maxclose_type(), hold=True)
+
+    # A redirect with no length: a size rule must not refuse it.
+    def route_maxclose_moved(self):
+        self.send_unsized(b"moved", CHUNKCAP_HTML, status=302, location="under.bin")
 
     # Control: this page passes the ceiling under a Content-Length.
     def route_maxclose_sized(self):
@@ -6403,6 +6409,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/maxclose/sized.html": route_maxclose_sized,
         "/maxclose/under.bin": route_maxclose_under,
         "/maxclose/over.bin": route_maxclose_over,
+        "/maxclose/moved.html": route_maxclose_moved,
         "/maxclose/mid.bin": route_maxclose_mid,
         "/maxclose/held.bin": route_maxclose_held,
         "/errpage/index.html": route_errpage_index,

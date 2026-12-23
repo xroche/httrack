@@ -1404,7 +1404,7 @@ static int back_unpack_checked(httrackp *opt, lien_back *const back,
                                const char **layer, LLint cap) {
   const int size = back_unpack_layers(opt, back, codec, unpacked, layer, cap);
 
-  if (size >= 0 &&
+  if (size >= 0 && back->r.statuscode == HTTP_OK &&
       hts_testlinksize(opt, back->url_adr, back->url_fil, size / 1024) == -1)
     return HTS_CODEC_TOOBIG;
   return size;
@@ -5062,15 +5062,19 @@ static void back_refuse_too_big(httrackp *opt, struct_back *sback, int i) {
     back_unlink_partial(opt, back, &sback->end[i]);
 }
 
-/* Refuse a complete body over a size filter rule, which no check ran on while
-   the headers gave no length. A coded body is judged once decoded. */
-static void back_check_size_rules(httrackp *opt, struct_back *sback, int i) {
+/* Refuse a complete 200 body that came with no length if a size filter rule
+   refuses it, which also finishes the slot. A coded body is judged once
+   decoded. Return whether it refused. */
+static hts_boolean back_refuse_by_size_rules(httrackp *opt, struct_back *sback,
+                                             int i) {
   const lien_back *const back = &sback->lnk[i];
 
-  if (statuscode_is_http(back->r.statuscode) && !back->r.compressed &&
+  if (back->r.statuscode != HTTP_OK || back->r.compressed ||
       hts_testlinksize(opt, back->url_adr, back->url_fil,
-                       back->r.size / 1024) == -1)
-    back_refuse_too_big(opt, sback, i);
+                       back->r.size / 1024) != -1)
+    return HTS_FALSE;
+  back_refuse_too_big(opt, sback, i);
+  return HTS_TRUE;
 }
 
 /* The read ended: close the slot, then check the received length. */
@@ -5079,8 +5083,10 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
                                    LLint retour_fread) {
   lien_back *const back = sback->lnk;
 
-  back_set_finished(opt, sback, i);
-  back_check_size_rules(opt, sback, i);
+  /* a body with no length and no chunks ends when the connection closes */
+  if (retour_fread != READ_EOF || back[i].is_chunk ||
+      back[i].r.totalsize >= 0 || !back_refuse_by_size_rules(opt, sback, i))
+    back_set_finished(opt, sback, i);
   /*KA back[i].r.soc=INVALID_SOCKET; */
   if (retour_fread < 0 && retour_fread != READ_EOF) {
     if (statuscode_is_write_error(back[i].r.statuscode)) {
@@ -5298,8 +5304,8 @@ static void back_wait_chunk_line(httrackp *opt, cache_back *cache,
       back[i].status = 1;         // fetch the body
     } else {                      /* zero-size-chunk-CRLF (end) or error */
       /* End */
-      back_set_finished(opt, sback, i);
-      back_check_size_rules(opt, sback, i);
+      if (chunk_size != 0 || !back_refuse_by_size_rules(opt, sback, i))
+        back_set_finished(opt, sback, i);
 
       // finalize transfer if not temporary
       if (!IS_DELAYED_EXT(back[i].url_sav)) {
