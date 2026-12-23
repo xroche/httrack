@@ -18,10 +18,11 @@ echo '<html><body>page-b</body></html>' >"$tmp/b.html"
 
 # Mirror these arguments into a new directory and print its path.
 mirror() {
-    local out
+    local out rc=0
     out=$(mktemp -d "$tmp/out.XXXXXX")
     httrack -O "$out" "$@" -q -%v0 --robots=0 --timeout=2 --retries=0 \
-        >"$out.log" 2>&1 || true
+        >"$out.log" 2>&1 || rc=$?
+    [ "$rc" -lt 128 ] || fail "httrack died with status $rc: $(<"$out.log")"
     grep -qs "launched on" "$out/hts-log.txt" ||
         fail "httrack did not start for $(printf '%q ' "$@"): $(<"$out.log")"
     echo "$out"

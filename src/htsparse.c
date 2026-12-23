@@ -4943,7 +4943,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
   assertf(eadr - ps->html >= 0); // Should not go back
   /* a start-list line is one URL, so never read its rest as another link */
   if (ptr == 0 && quote == '\n' && eadr > ps->html) {
-    while (eadr < r->adr + r->size && eadr[-1] != '\n' && eadr[-1] != '\0')
+    while (eadr < r->adr + r->size && eadr[-1] != '\n')
       eadr++;
   }
   if (eadr > ps->html) {
