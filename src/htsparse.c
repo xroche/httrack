@@ -266,19 +266,52 @@ static hts_boolean js_is_name_byte(const unsigned char c) {
   return hts_isalnum(c) || c == '_' || c == '$' || c >= 0x80;
 }
 
+/* How long is the character reference at "v", which starts with '&', or 0 if
+   there is none? Sets "*sharp" when it decodes to '#'. */
+static size_t html_reference_length(const hts_span v, hts_boolean *sharp) {
+  char ref[64];
+  char decoded[sizeof(ref)];
+  size_t n;
+
+  for (n = 1; n < v.len && n + 1 < sizeof(ref) && v.p[n] != ';'; n++) {
+    if (v.p[n] == '&')
+      return 0;
+  }
+  if (n >= v.len || n + 1 >= sizeof(ref) || v.p[n] != ';')
+    return 0;
+  memcpy(ref, v.p, n + 1);
+  ref[n + 1] = '\0';
+  if (hts_unescapeEntities(ref, HTS_BUF(decoded)) != 0 ||
+      strcmp(ref, decoded) == 0)
+    return 0;
+  *sharp = strcmp(decoded, "#") == 0;
+  return n + 1;
+}
+
 /* Is "v", read from template text, still template text up to its end or its
    fragment? A ${...} or a closing backtick there makes it a value the script
-   computes at run time. */
+   computes at run time. The script reads the raw bytes, and the browser
+   decodes the references in them before it finds the fragment. */
 static hts_boolean js_template_text_only(const hts_span v) {
   INSCRIPT pos = INSCRIPT_TEMPLATE;
+  size_t ref_end = 0;
   size_t i;
 
   for (i = 0; i < v.len; i++) {
     const unsigned char c = (unsigned char) v.p[i];
     int next;
 
-    // the browser never sends the fragment, but &# starts an entity
-    if (c == '#' && (i == 0 || v.p[i - 1] != '&'))
+    if (c == '&' && i >= ref_end) {
+      hts_boolean sharp = HTS_FALSE;
+      const size_t len =
+          html_reference_length(hts_span_at(v.p + i, v.len - i), &sharp);
+
+      if (sharp)
+        break;
+      ref_end = i + len;
+    }
+    // the browser never sends the fragment
+    if (c == '#' && i >= ref_end)
       break;
     next = inscript_table[pos][c] != INSCRIPT_DEFAULT
                ? inscript_table[pos][c]
