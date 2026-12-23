@@ -53,6 +53,8 @@ install: build
 
 	# dh_installchangelogs already ships this as changelog.gz (duplicate-changelog-files).
 	rm $(CURDIR)/debian/httrack/usr/share/doc/httrack/history.txt
+	# Each package already ships these licenses as its own copyright file.
+	rm $(CURDIR)/debian/httrack/usr/share/doc/httrack/THIRD-PARTY-NOTICES.txt
 
 	# remove *.la (https://wiki.debian.org/ReleaseGoals/LAFileRemoval)
 	rm -f $(CURDIR)/debian/httrack/usr/lib/$(DEB_HOST_MULTIARCH)/*.la
