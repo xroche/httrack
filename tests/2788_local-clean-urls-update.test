@@ -92,7 +92,10 @@ test ! -e "$mirror/a/index-2.html" || fail "update2: a/index-2.html kept"
 assert_match '<h1>b page</h1>' "$(cat "$mirror/b/index.html")" "update2 b/"
 test ! -e "$mirror/b.pdf" || fail "update2: b.pdf kept"
 assert_match '<h1>c2 page</h1>' "$(cat "$mirror/c2/index.html")" "update2 c2/"
-assert_eq 'href="about/" href="node/12/" href="wiki/Main_Page/" href="blog/" href="docs/" href="old/page.html" href="about.html" href="forum4658.html?page=2" href="feed" href="about/" href="missing.html" href="a.pdf" href="a/" href="pdf/a.pdf" href="pdf/a/" href="~jdoe/" href="_hts-tmp/" href="Upper.HTM" href="x.shtml" href="b/" href="c2/" ' \
+# Windows names keep no '~'
+jdoe='~jdoe/'
+if target_is_windows; then jdoe='_jdoe/'; fi
+assert_eq 'href="about/" href="node/12/" href="wiki/Main_Page/" href="blog/" href="docs/" href="old/page.html" href="about.html" href="forum4658.html?page=2" href="feed" href="about/" href="missing.html" href="a.pdf" href="a/" href="pdf/a.pdf" href="pdf/a/" href="'"$jdoe"'" href="_hts-tmp/" href="Upper.HTM" href="x.shtml" href="b/" href="c2/" ' \
     "$(links index.html)" "update2 home"
 
 # The same command without the option prints a warning, keeps today's names
