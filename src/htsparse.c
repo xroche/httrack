@@ -1884,7 +1884,8 @@ typedef struct parse_state {
     int intag_start_valid;       /* intag_start points at a real tag */
     int intag_ctype; /* meta http-equiv: 1 content-type, 2 refresh */
     const char *quoted_value_end; /* Where does the quoted value close? */
-    const char *loose_quote;      /* closing quote of a value scanned inside */
+    const char *loose_quote;      /* Where does the value we scan inside end? */
+    hts_boolean quotes_paired;    /* Did each quote we paired open a value? */
   } tag;
 
   struct {                        /* script, style and comment state */
@@ -2143,6 +2144,11 @@ static hts_boolean in_quoted_value(const parse_state *const ps) {
          ps->html < ps->tag.quoted_value_end;
 }
 
+/* Is the cursor inside a value whose closing quote we could not trust? */
+static hts_boolean in_loose_value(const parse_state *const ps) {
+  return ps->tag.loose_quote != NULL && ps->html <= ps->tag.loose_quote;
+}
+
 /* Does the quote at the cursor open a value, being the first byte after '='? */
 static hts_boolean quote_opens_value(const parse_state *const ps) {
   const char *p = ps->html - 1;
@@ -2150,6 +2156,30 @@ static hts_boolean quote_opens_value(const parse_state *const ps) {
   while (p > ps->tag.intag_start && is_realspace(*p))
     p--;
   return p > ps->tag.intag_start && *p == '=';
+}
+
+/* Does the quote at Q open a value as a browser reads it, the '=' before it
+   ending an attribute name that follows a space or a closed value? */
+static hts_boolean quote_opens_attribute(const parse_state *const ps,
+                                         const char *const q) {
+  const char *const start = ps->tag.intag_start;
+  const char *p = q - 1;
+  const char *name_end;
+
+  while (p > start && is_realspace(*p))
+    p--;
+  if (p <= start || *p != '=')
+    return HTS_FALSE;
+  for (p--; p > start && is_realspace(*p); p--)
+    ;
+  for (name_end = p; p > start && !is_realspace(*p) && *p != '=' && *p != '"' &&
+                     *p != '\'' && *p != '/';
+       p--)
+    ;
+  if (p == name_end || p <= start)
+    return HTS_FALSE;
+  return is_realspace(*p) || *p == '/' || p == ps->tag.quoted_value_end ||
+         p == ps->tag.loose_quote;
 }
 
 /* Is the cursor inside an event handler whose known end is still ahead? */
@@ -2215,6 +2245,7 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
   ps->tag.intag_ctype = 0;
   ps->tag.quoted_value_end = NULL; // no value of an earlier tag holds this one
   ps->tag.loose_quote = NULL;
+  ps->tag.quotes_paired = HTS_TRUE;
   ps->tag.intag_start = ps->html;
   for (ps->tag.intag_name = ps->html + 1; is_realspace(*ps->tag.intag_name);
        ps->tag.intag_name++)
@@ -2986,18 +3017,23 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
     // resume at the attribute's end, not at a '#' inside it
     {
       const char *const end = r->adr + r->size;
+      // nor past the closing quote of a value it was found inside
+      const char *const loose =
+          ps->tag.intag && !ps->script.inscript ? ps->tag.loose_quote : NULL;
       const char *a = eadr - 1;
 
       if (quote != '\0') {
-        while (a < end && *a != quote)
+        while (a < end && *a != quote && a != loose)
           a++;
-        if (a < end)
+        if (a < end && a == loose)
+          eadr = a;
+        else if (a < end)
           eadr = a + 1;
         else if (eadr < end)
           eadr = end;
         ps->lastsaved = eadr;
       } else {
-        while (a < end && !is_realspace(*a) && *a != '>' &&
+        while (a < end && !is_realspace(*a) && *a != '>' && a != loose &&
                !(noquote && (*a == '"' || *a == '\'')))
           a++;
         // leave the terminator to the main loop
@@ -3594,8 +3630,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
       (!noquote || ps->script.inscriptgen) && quote == '\0';
   /* a link inside another value's quotes ends at them, as url= in content= */
   const char *const loose_quote =
-      unquoted && ps->tag.intag && !ps->script.inscript ? ps->tag.loose_quote
-                                                        : NULL;
+      ps->tag.intag && !ps->script.inscript ? ps->tag.loose_quote : NULL;
   const char *eadr = NULL; /* end of the URL */
   hts_boolean not_url = HTS_FALSE;
   hts_boolean gen_cut = HTS_FALSE; /* stopped at a write string's end */
@@ -4364,11 +4399,16 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
           // string in a script is no value
           if ((*ps->html == '"' || *ps->html == '\'') && ps->tag.intag &&
               !ps->script.inscript && !in_quoted_value(ps) &&
-              quote_opens_value(ps)) {
+              !in_loose_value(ps) && quote_opens_value(ps)) {
+            const hts_boolean opens = quote_opens_attribute(ps, ps->html);
+
+            // a browser pairs the quotes otherwise from here on
+            if (!opens)
+              ps->tag.quotes_paired = HTS_FALSE;
             ps->tag.quoted_value_end =
                 attr_value_end(ps->html + 1, *ps->html, HTS_FALSE, r);
             ps->tag.loose_quote =
-                ps->tag.quoted_value_end == NULL
+                ps->tag.quoted_value_end == NULL && ps->tag.quotes_paired
                     ? memchr(ps->html + 1, *ps->html,
                              (size_t) (r->adr + r->size - ps->html - 1))
                     : NULL;
@@ -4436,6 +4476,17 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
               parse_dirty_scan(ps, &lk, opt, r, inscript_state_pos_prev);
           }
 
+          // a link whose quote closes the value we scan inside is text
+          if (lk.p > 0 && ps->tag.intag && !ps->script.inscript &&
+              ps->tag.loose_quote != NULL) {
+            const char *v = ps->html + lk.p;
+
+            while (v < ps->tag.loose_quote && is_realspace(*v))
+              v++;
+            if (v == ps->tag.loose_quote)
+              lk.p = lk.valid_p = 0;
+          }
+
           // ------------------------------------------------------------
           // p!=0 : on a repéré un éventuel lien
           // ------------------------------------------------------------
@@ -4448,6 +4499,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
             char quote = '\0';
             int quoteinscript = 0;
             int noquote = 0;
+            const char *quote_at = NULL; /* where QUOTE is */
             const char *tag_attr_start = ps->html;
             /* Save the tag for --single-file now, because the value scan
                below clears intag on an unquoted value ending at '>'. */
@@ -4482,6 +4534,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
               if (!quote)
                 if ((*ps->html == '\"') || (*ps->html == '\'')) {
                   quote = *ps->html; // the closing quote to wait for
+                  quote_at = ps->html;
                   if (ps->script.inscriptgen && *(ps->html - 1) == '\\') {
                     quoteinscript = 1;  /* will wait for \" */
                   }
@@ -4544,9 +4597,17 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
               }
             }
 
+            // a link value a browser does not open misplaces later quotes
+            if (quote_at != NULL && ps->tag.intag && !ps->script.inscript &&
+                !(ps->tag.loose_quote != NULL &&
+                  quote_at < ps->tag.loose_quote) &&
+                !quote_opens_attribute(ps, quote_at))
+              ps->tag.quotes_paired = HTS_FALSE;
+
             // a value skipped whole is still scanned for links inside it
             if (ok == -1 && (quote == '"' || quote == '\'') && ps->tag.intag &&
-                !ps->script.inscript)
+                !ps->script.inscript && !in_loose_value(ps) &&
+                ps->tag.quotes_paired)
               ps->tag.loose_quote = memchr(
                   ps->html, quote, (size_t) (r->adr + r->size - ps->html));
 

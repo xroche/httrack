@@ -16,30 +16,59 @@ pad=$(printf '%4100s' '')
     # padded past the 4096-byte read cap, so it is no refresh to the parser
     printf '<meta http-equiv="%srefresh" content="0; url=a.html">\n' "$pad"
     printf '<meta name="x" content="0; url=b.html">\n'
-    # URL= past where a refresh looks for it
+    # URL= sits past where a refresh looks for it
     printf '<meta http-equiv="refresh" content="0;%s url=d.html">\n' "$pad"
     printf '<meta name="y" content="0; url=it'"'"'s.html">\n'
+    # a refresh content= with no URL= is skipped whole, quotes and all
+    printf '<meta http-equiv=refresh title=" k=v content='"'"'5'"'"' src=t'"'"'u.png">\n'
+    printf '<meta http-equiv=refresh title=a"content='"'"'5 src=g'"'"'h2.png>\n'
     printf '</head><body>\n'
     printf "<img alt='x src=c.png' src=\"c.png\">\n"
     printf "<a title='x href=c.html' href=g'h.html>t</a>\n"
     printf "<img alt='a b=c' src=o/o'brien.png>\n"
     printf "<img alt='x src=i.png' src=j'k.png>\n"
-    # the tag ends at '>', so the next one owns the quote memchr finds
+    # the tag ends at '>', so the quote after it belongs to the next tag
     printf "<img alt='a > <img src=e'f.png>\n"
     printf "<img alt='Formula E=mc2' src=l'ete.png>\n"
     printf "<a title='see a=b' href=don't.html>t</a>\n"
     # a file name holding '"' is no Windows name, so these two 404
     printf '<a title="a b=c" href=it"s.html>t</a>\n'
     printf '<a title="&quot;q&quot; k=v" href=e"q.html>t</a>\n'
+    # an inner quote after '=' opens no value inside the outer one
+    printf '<a title="set a=b, x='"'"'" href=d'"'"'e.html>t</a>\n'
+    printf '<img alt="note k=v and it='"'"'s" src=l'"'"'ete2.png>\n'
+    # the closing quote after '=' opens no value, and no link
+    printf "<img alt='k=v x=' src=q'r.png>\n"
+    printf "<img alt='k=v src=' src=v'w.png>\n"
+    printf '<a alt=" src=">t url="nq.png" <b>t</b></a>\n'
+    # a quote inside a value without quotes opens nothing
+    printf "<img alt=x=' src='s1.png'>\n"
+    printf "<img title=\"x\"alt=' src=w1.png'>\n"
+    # once a quote opens no real value, quotes pair as they always did
+    printf '<img alt=k=v"src=" x url=" t=" src=" h3.png">\n'
+    printf "<img alt=' k=v \"url=\"u4.png' title=' k=v src=z4.png'>\n"
+    # a quoted link inside another value ends with that value too
+    printf "<img alt='k=v url=\"u1.png' src=u2.png>\n"
     # clean controls
     printf '<a title="x" href=m'"'"'n.html>t</a>\n'
     printf '<a href=p'"'"'q.html>t</a>\n'
+    printf '<a href=base.html>t</a>\n'
+    printf '<a href=base2.html>t</a>\n'
     printf '</body></html>\n'
 } >"$work/index.html"
-for f in a b c d "g'h" "it's" "don't" "m'n" "p'q"; do
+# a base href found inside a value leaves the next value's quotes alone
+printf '<html><head><base title="x  href=bh/"data-x="k url=bq.png"></head></html>\n' \
+    >"$work/base.html"
+printf '%s\n' "<html><head><base title='k=v href=\"bh2/' data-x=\"k url=bq2.png\"></head></html>" \
+    >"$work/base2.html"
+mkdir "$work/bh" "$work/bh2"
+printf 'PNG' >"$work/bh/bq.png"
+printf 'PNG' >"$work/bh2/bq2.png"
+printf 'x' >"$work/x url="
+for f in a b c d "g'h" "it's" "don't" "m'n" "p'q" "d'e"; do
     printf '<html><body>%s</body></html>\n' "$f" >"$work/$f.html"
 done
-for f in c i "j'k" "e'f" "o/o'brien" "l'ete"; do
+for f in c i "j'k" "e'f" "o/o'brien" "l'ete" "l'ete2" "q'r" "v'w" s1 u1 u2 w1 "t'u" "g'h2" h3 u4 z4; do
     printf 'PNG' >"$work/$f.png"
 done
 
@@ -59,6 +88,21 @@ for opts in "" -%P0; do
         --found "j'k.png" \
         --found "e'f.png" \
         --found "l'ete.png" \
+        --found "d'e.html" \
+        --found "l'ete2.png" \
+        --found "q'r.png" \
+        --found "v'w.png" \
+        --found s1.png \
+        --found u1.png \
+        --found u2.png \
+        --found w1.png \
+        --found "t'u.png" \
+        --found "g'h2.png" \
+        --found bh/bq.png \
+        --found bh2/bq2.png \
+        --found h3.png \
+        --found u4.png \
+        --found z4.png \
         --found "don't.html" \
         --found "m'n.html" \
         --found "p'q.html" \
@@ -69,5 +113,5 @@ for opts in "" -%P0; do
         --file-matches 'index.html' '<meta name="x" content="0; url=b\.html">' \
         --file-matches 'index.html' ' url=d\.html">' \
         --file-matches 'index.html' "<img alt='x src=c\.png' src=\"c\.png\">" \
-        httrack 'BASEURL/index.html' -r2 $opts
+        httrack 'BASEURL/index.html' -r3 $opts
 done

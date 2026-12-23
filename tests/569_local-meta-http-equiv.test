@@ -15,8 +15,8 @@ echo b >"$root/b.html"
 echo k >"$root/keep.html"
 
 # A matched refresh pragma hands content= to the URL extractor and b.html is
-# mirrored. An unmatched one leaves content= alone: the tag scan sees no
-# attribute in "0;url=b.html", and -%P0 stops the guess that it is a URL.
+# mirrored. An unmatched one leaves content= alone, because the tag scan sees
+# no attribute in "0;url=b.html" and -%P0 stops the guess that it is a URL.
 crawl() { # crawl matched|unmatched META-ATTRIBUTES...
     local mode=$1 found=--found
     shift
