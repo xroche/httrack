@@ -91,6 +91,33 @@ stub two1/A.class two2/A.class
 args+=(--found two2/A.class
     --file-matches applet-two.html '^<applet   codebase="two2/" code="A\.class">j$')
 
+# a '<' inside a tag or end tag opens no applet for the '/' rule, as on master
+page applet-nested '<x <applet/code=A.class codebase=an/>j<p>t</p <applet/code=B.class codebase=bn/>k'
+stub an/A.class bn/B.class
+args+=(--not-found an/A.class --not-found bn/B.class
+    --file-matches applet-nested.html '^<x <applet/code=A\.class codebase=an/>j<p>t</p <applet/code=B\.class codebase=bn/>k$')
+
+# master's rules inside an open tag: a \v is a blank, a '<' in a value keeps
+# the outer walk, "<style/" opens a style body, and the swap finds codebase=
+page nested-vtab $'<x <img\vsrc=nested-vtab.png>t'
+page nested-value '<a title="<applet code=A.class codebase=nv/>">t</a>'
+page nested-style '<x <style/>b{background:url(nested-style.png)}</style>t'
+page nested-swap $'<x <applet code=A.class\vcodebase=ns/>t'
+stub nested-vtab.png nv/A.class nested-style.png ns/A.class
+args+=(--found nested-vtab.png --not-found nv/A.class --found nested-style.png
+    --found ns/A.class
+    --file-matches nested-value.html 'code=A\.class codebase=nv/>')
+
+# pinned, not right: a name right after '<' reads as an attribute, as on master
+page lt-attr '<src=lt-attr.png>t'
+stub lt-attr.png
+args+=(--found lt-attr.png)
+
+# after a script's end tag, the applet is swapped as on master
+page applet-closer '<script>x</script <applet code=Q codebase=ac/>j'
+stub ac/Q.class Q
+args+=(--found ac/Q.class --not-found Q)
+
 # "< head" and "< title" are text, so the footer goes before <body>
 page head-spaced '<html>< head><title>t</title><body>x</body></html>'
 page title-spaced '<html>< title><body>x</title></html>'
