@@ -906,6 +906,8 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
     assertf(!hts_profile_words_safe(2, null_word, &bad) && bad == 1);
     assertf(hts_profile_words_safe(0, box, NULL));
     assertf(!hts_profile_words_safe(-1, box, &bad) && bad == -1);
+    assertf(!hts_profile_words_safe(1, NULL, &bad) && bad == 0);
+    assertf(hts_profile_words_safe(0, NULL, NULL));
   }
   {
     static const char *const sitemap[] = {"--sitemap-url", "http://e/"};

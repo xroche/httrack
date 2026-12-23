@@ -1156,6 +1156,11 @@ HTSEXT_API hts_boolean hts_profile_words_safe(int n, const char *const *words,
     *bad_index = -1;
   if (n < 0)
     return HTS_FALSE;
+  if (n > 0 && words == NULL) {
+    if (bad_index != NULL)
+      *bad_index = 0;
+    return HTS_FALSE;
+  }
   for (i = 0; i < n; i++) {
     hts_boolean took;
 

@@ -723,7 +723,7 @@ HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_reload_status(httrackp *opt,
     +/- filters and the options a profile can set, in the spelling a profile
     writes, are safe. Any other option is refused even when harmless, so ask
     the user rather than drop it. A value the profile would not build, a NULL
-    word and a negative @p n are refused too.
+    word, a negative @p n and a NULL @p words with @p n above 0 are refused.
     @p bad_index, unless NULL, gets the index of the first refused word, or -1.
     @return HTS_TRUE when every word is safe. */
 HTS_CHECK_RESULT HTSEXT_API hts_boolean
