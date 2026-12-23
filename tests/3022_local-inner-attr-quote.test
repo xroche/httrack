@@ -26,30 +26,48 @@ pad=$(printf '%4100s' '')
     printf "<img alt='x src=i.png' src=j'k.png>\n"
     # the tag ends at '>', so the next one owns the quote memchr finds
     printf "<img alt='a > <img src=e'f.png>\n"
+    printf "<img alt='Formula E=mc2' src=l'ete.png>\n"
+    printf "<a title='see a=b' href=don't.html>t</a>\n"
+    # a file name holding '"' is no Windows name, so these two 404
+    printf '<a title="a b=c" href=it"s.html>t</a>\n'
+    printf '<a title="&quot;q&quot; k=v" href=e"q.html>t</a>\n'
+    # clean controls
+    printf '<a title="x" href=m'"'"'n.html>t</a>\n'
+    printf '<a href=p'"'"'q.html>t</a>\n'
     printf '</body></html>\n'
 } >"$work/index.html"
-for f in a b c d "g'h" "it's"; do
+for f in a b c d "g'h" "it's" "don't" "m'n" "p'q"; do
     printf '<html><body>%s</body></html>\n' "$f" >"$work/$f.html"
 done
-for f in c i "j'k" "e'f" "o/o'brien"; do
+for f in c i "j'k" "e'f" "o/o'brien" "l'ete"; do
     printf 'PNG' >"$work/$f.png"
 done
 
-bash "$top_srcdir/tests/local-crawl.sh" --root "$work" --errors 0 \
-    --found 'a.html' \
-    --found 'b.html' \
-    --found 'c.png' \
-    --not-found 'a.html_.html' \
-    --not-found 'b.html_.html' \
-    --found 'd.html' \
-    --not-found 'd.html_.html' \
-    --found "it's.html" \
-    --found "g'h.html" \
-    --found "o/o'brien.png" \
-    --found "j'k.png" \
-    --found "e'f.png" \
-    --file-matches 'index.html' 'refresh" content="0; url=a\.html">' \
-    --file-matches 'index.html' '<meta name="x" content="0; url=b\.html">' \
-    --file-matches 'index.html' ' url=d\.html">' \
-    --file-matches 'index.html' "<img alt='x src=c\.png' src=\"c\.png\">" \
-    httrack 'BASEURL/index.html' -r2
+for opts in "" -%P0; do
+    # shellcheck disable=SC2086 # $opts is one option or none
+    bash "$top_srcdir/tests/local-crawl.sh" --root "$work" --errors 2 \
+        --found 'a.html' \
+        --found 'b.html' \
+        --found 'c.png' \
+        --not-found 'a.html_.html' \
+        --not-found 'b.html_.html' \
+        --found 'd.html' \
+        --not-found 'd.html_.html' \
+        --found "it's.html" \
+        --found "g'h.html" \
+        --found "o/o'brien.png" \
+        --found "j'k.png" \
+        --found "e'f.png" \
+        --found "l'ete.png" \
+        --found "don't.html" \
+        --found "m'n.html" \
+        --found "p'q.html" \
+        --log-found '/it(%22|")s\.html' \
+        --log-found '/e(%22|")q\.html' \
+        --log-not-found '/(it|e) ' \
+        --file-matches 'index.html' 'refresh" content="0; url=a\.html">' \
+        --file-matches 'index.html' '<meta name="x" content="0; url=b\.html">' \
+        --file-matches 'index.html' ' url=d\.html">' \
+        --file-matches 'index.html' "<img alt='x src=c\.png' src=\"c\.png\">" \
+        httrack 'BASEURL/index.html' -r2 $opts
+done
