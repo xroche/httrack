@@ -6330,6 +6330,7 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   opt->events = HTS_FALSE;
   opt->events_state = NULL;
   opt->stats_patterns = HTS_FALSE;
+  opt->clean_urls = HTS_FALSE;
   opt->patterns_state = NULL;
   opt->owned_files = NULL;
   StringCopy(opt->control_file, "");

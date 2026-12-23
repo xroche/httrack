@@ -1,0 +1,109 @@
+#!/bin/bash
+#
+# <base href=> and xml:base= are emptied, and an applet's codebase= moved
+# before its code=, only at a real attribute. The same words inside a quoted
+# value, or in a document.write string, are text and must come out unchanged.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+httrack -#test=attrwalk
+
+work=$(mktemp -d)
+cleanup_push rm -rf "$work"
+root="$work/root"
+mkdir -p "$root/cb"
+echo stub >"$root/cb/A.class"
+
+cat >"$root/index.html" <<'EOF'
+<a href="swap.html">s</a><a href="word.html">w</a><a href="last.html">l</a>
+<a href="code.html">c</a><a href="path.html">p</a><a href="glued.html">g</a>
+<a href="unquoted.html">u</a><a href="base.html">b</a><a href="basehref.html">h</a>
+<a href="lt1.html">1</a><a href="lt2.html">2</a><a href="lt3.html">3</a><a href="bwrite.html">w</a>
+<a href="handler.html">x</a><a href="gates.html">y</a>
+<script src="write.js"></script>
+EOF
+# A real codebase= still moves, and a '>' in a quoted value cuts nothing.
+cat >"$root/swap.html" <<'EOF'
+<applet code="A.class" alt="a > b" codebase="cb/" title="c > d">j</applet>
+EOF
+cat >"$root/word.html" <<'EOF'
+<applet code="cb/A.class" alt="my codebase=x onfocus=alert(1) autofocus ">j</applet>
+EOF
+# Removing a codebase= that ends a value would take its closing quote along.
+cat >"$root/last.html" <<'EOF'
+<applet alt="my codebase=x" title="onfocus=alert(1) y" code="cb/A.class">j</applet>
+EOF
+cat >"$root/code.html" <<'EOF'
+<applet alt="my code=x onfocus=alert(1) autofocus " codebase="cb/">j</applet>
+EOF
+# A code= path inside a value gets no codebase="..." written before it.
+cat >"$root/path.html" <<'EOF'
+<applet alt="my code=cb/A.class onfocus=alert(1) autofocus ">j</applet>
+EOF
+# The swap drops the byte before codebase=, here a closing quote: no swap.
+cat >"$root/glued.html" <<'EOF'
+<applet code="cb/A.class"codebase="cb/" alt="x">j</applet><p title="q">t</p>
+EOF
+# An unquoted value ends at a blank, even with a quote in it.
+cat >"$root/unquoted.html" <<'EOF'
+<applet code="A.class" alt=it's codebase="cb/" title="it's">j</applet>
+EOF
+cat >"$root/base.html" <<'EOF'
+<img src="a.gif" alt="see xml:base=u onload=alert(1) x"><p xml:base="u">e</p>
+<script>document.write('<li>see xml:base=u\');alert(2)//</li>');</script>
+EOF
+cat >"$root/basehref.html" <<'EOF'
+<base title="see href=http://evil.invalid/ onload=alert(1) x"><img src="a.gif">
+EOF
+# A '<' inside a value opens no tag, and a handler's string holds no attribute.
+cat >"$root/lt1.html" <<'EOF'
+<img src="a.gif" alt="x <base href=http://e.invalid/ onerror=alert(1) src=y> z">
+EOF
+cat >"$root/lt2.html" <<'EOF'
+<img src="a.gif" alt="x <p xml:base=u onerror=alert(1) src=y> z">
+EOF
+cat >"$root/lt3.html" <<'EOF'
+<img src="a.gif" alt="x <applet alt=q codebase=cb/ onerror=alert(1) code=A.class> z">
+EOF
+cat >"$root/bwrite.html" <<'EOF'
+<base onclick="document.write('see href=u onfocus=alert(1) x')">
+EOF
+# A value cut at the '\' of an escaped quote leaves that quote escaped.
+cat >"$root/handler.html" <<'EOF'
+<base onClick='document.write('x href=u\');alert(1)//')'>a
+EOF
+# xml:base stays in HTML a script writes, and past a tag the parser closed early.
+cat >"$root/gates.html" <<'EOF'
+<p onClick='document.write('x xml:base=u')'>a</p>
+<script title="a>var x;</script " xml:base=u>t
+EOF
+cat >"$root/write.js" <<'EOF'
+document.write('<li>see xml:base=u\');alert(1)//</li>');
+EOF
+echo stub >"$root/a.gif"
+echo stub >"$root/y"
+echo stub >"$root/A.class"
+
+bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
+    --file-matches swap.html '^<applet +title="c > d" codebase="cb/" code="A\.class" alt="a > b">j</applet>$' \
+    --file-matches word.html '^<applet codebase="cb/" code="A\.class" alt="my codebase=x onfocus=alert\(1\) autofocus ">j</applet>$' \
+    --file-matches last.html '^<applet alt="my codebase=x" title="onfocus=alert\(1\) y" codebase="cb/" code="A\.class">j</applet>$' \
+    --file-matches code.html '^<applet alt="my code=[^" ]* onfocus=alert\(1\) autofocus " *>j</applet>$' \
+    --file-matches path.html '^<applet alt="my code=cb/A\.class onfocus=alert\(1\) autofocus ">j</applet>$' \
+    --file-matches glued.html '^<applet codebase="cb/" code="A\.class" alt="x">j</applet><p title="q">t</p>$' \
+    --file-matches unquoted.html "^<applet +title=\"it's\" codebase=\"cb/\" code=\"A\.class\" alt=it's>j</applet>\$" \
+    --file-matches base.html '^<img src="a\.gif" alt="see xml:base=u onload=alert\(1\) x"><p xml:base="">e</p>$' \
+    --file-matches base.html "^<script>document\\.write\\('<li>see xml:base=u\\\\'\\);alert\\(2\\)//</li>'\\);</script>\$" \
+    --file-matches basehref.html '^<base title="see href=http://evil\.invalid/ onload=alert\(1\) x"><img src="a\.gif">$' \
+    --file-matches lt1.html '^<img src="a\.gif" alt="x <base href=http://e\.invalid/ onerror=alert\(1\) src=y> z">$' \
+    --file-matches lt2.html '^<img src="a\.gif" alt="x <p xml:base=u onerror=alert\(1\) src=y> z">$' \
+    --file-matches lt3.html '^<img src="a\.gif" alt="x <applet alt=q codebase=cb/ onerror=alert\(1\) code=A\.class> z">$' \
+    --file-matches bwrite.html "^<base onclick=\"document\\.write\\('see href=u onfocus=alert\\(1\\) x'\\)\">\$" \
+    --file-matches handler.html "^<base onClick='document\\.write\\('x href=\"\"\\\\'\\);alert\\(1\\)//'\\)'>a\$" \
+    --file-matches gates.html "^<p onClick='document\\.write\\('x xml:base=u'\\)'>a</p>\$" \
+    --file-matches gates.html '^<script title="a>var x;</script " xml:base=u>t$' \
+    --file-matches write.js "^document\\.write\\('<li>see xml:base=u\\\\'\\);alert\\(1\\)//</li>'\\);\$" \
+    httrack BASEURL/index.html -q -%v0 -r4

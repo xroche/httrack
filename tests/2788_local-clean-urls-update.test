@@ -1,0 +1,153 @@
+#!/bin/bash
+#
+# --clean-urls (#2784): an update keeps the tree, renames a page that became a
+# file, and switching the option off or on renames and purges with a warning.
+# Each option the layout cannot work with is refused before any request.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+python=$(find_python) || skip "python3 missing"
+
+site=$(nativepath "$top_srcdir/tests/clean-urls-site-server.py")
+tmpdir=$(mktemp -d)
+serverpid=
+
+cleanup() {
+    stop_server "$serverpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+"$python" "$site" "$(nativepath "$tmpdir/switch")" types >"$tmpdir/srv.out" \
+    2>"$tmpdir/srv.err" &
+serverpid=$!
+port=$(discover_server_port "$tmpdir/srv.out" "$serverpid") || exit 1
+url=http://127.0.0.1:$port/
+mirror=$tmpdir/m/127.0.0.1_$port
+common=(-%v0 -q -s0 -r9 -f2 -z -%F "")
+
+run() { # run NAME httrack-args... -- fails on a non-zero exit
+    local name=$1 rc=0
+    shift
+    run_with_timeout 120 httrack "$@" >"$tmpdir/$name.out" 2>&1 || rc=$?
+    test "$rc" -eq 0 || fail_dump "$name: httrack exited $rc" "$tmpdir/$name.out"
+}
+
+mark() { # mark -- remember how many requests the server logged
+    seen=$(lines_of "$tmpdir/srv.err")
+}
+
+answers() { # answers -- the requests since mark not answered 304, sorted
+    tail -n +$((seen + 1)) "$tmpdir/srv.err" | command grep -v ' 304$' |
+        LC_ALL=C sort || true
+}
+
+tree() { # tree -- every file of the mirror with its checksum
+    (cd "$mirror" && find . -type f | LC_ALL=C sort | while read -r f; do
+        printf '%s %s\n' "$(cksum <"$f")" "$f"
+    done)
+}
+
+links() { # links FILE -- the links of a saved page
+    command grep -o 'href="[^"]*"' "$mirror/$1" | tr '\n' ' ' || true
+}
+
+run first "$url" -O "$tmpdir/m" "${common[@]}" --clean-urls
+assert_eq 0 "$(count_matching_lines 'in the last run' "$tmpdir/m/hts-log.txt")" "first warning"
+tree >"$tmpdir/tree1"
+
+# Nothing changed: every page answers 304, which leaves the tree as it was.
+# The redirect and the 404 have no copy to revalidate.
+mark
+run update1 --update -O "$tmpdir/m" -%v0 -q
+assert_eq 'REQ GET /missing 404
+REQ GET /moved 301
+REQ GET /moved2/ 301' "$(answers)" "update1 requests"
+tree >"$tmpdir/tree2"
+diff "$tmpdir/tree1" "$tmpdir/tree2" >"$tmpdir/tree.diff" ||
+    fail_dump "update1: the tree changed" "$tmpdir/tree.diff"
+
+# /a turns into a PDF: it takes a file's name, and /a/, which held the
+# collision name, takes the folder's index. /b turns into a page and /c into
+# a redirect to the page /c2.
+test -f "$mirror/b.pdf" || fail "first: b.pdf missing"
+touch "$tmpdir/switch"
+# /a/ is fetched again, because the name it moves to is still taken.
+mark
+run update2 --update -O "$tmpdir/m" -%v0 -q
+assert_eq 'REQ GET /a 200
+REQ GET /a/ 200
+REQ GET /b 200
+REQ GET /c 301
+REQ GET /c2 200
+REQ GET /missing 404
+REQ GET /moved 301
+REQ GET /moved2/ 301' "$(answers)" "update2 requests"
+assert_match '^%PDF' "$(head -c 4 "$mirror/a.pdf")" "update2 a.pdf"
+assert_match '<h1>a slash</h1>' "$(cat "$mirror/a/index.html")" "update2 a/"
+test ! -e "$mirror/a/index-2.html" || fail "update2: a/index-2.html kept"
+assert_match '<h1>b page</h1>' "$(cat "$mirror/b/index.html")" "update2 b/"
+test ! -e "$mirror/b.pdf" || fail "update2: b.pdf kept"
+assert_match '<h1>c2 page</h1>' "$(cat "$mirror/c2/index.html")" "update2 c2/"
+# Windows names keep no '~'
+jdoe='~jdoe/'
+if target_is_windows; then jdoe='_jdoe/'; fi
+assert_eq 'href="about/" href="node/12/" href="wiki/Main_Page/" href="blog/" href="docs/" href="old/page.html" href="about.html" href="forum4658.html?page=2" href="feed" href="about/" href="missing.html" href="a.pdf" href="a/" href="pdf/a.pdf" href="pdf/a/" href="'"$jdoe"'" href="_hts-tmp/" href="Upper.HTM" href="x.shtml" href="b/" href="c2/" ' \
+    "$(links index.html)" "update2 home"
+
+# The same command without the option prints a warning, keeps today's names
+# and purges the old ones.
+# /about moves onto the name /about.php holds, so both are fetched again.
+mark
+run off "$url" -O "$tmpdir/m" "${common[@]}"
+assert_eq 'REQ GET /about 200
+REQ GET /about.php 200
+REQ GET /c 301
+REQ GET /missing 404
+REQ GET /moved 301
+REQ GET /moved2/ 301' "$(answers)" "off requests"
+assert_eq 1 "$(count_matching_lines 'Warning: 	--clean-urls was on in the last run, so every page is renamed and the purge deletes the old names' "$tmpdir/m/hts-log.txt")" "off warning"
+assert_match '<h1>about</h1>' "$(cat "$mirror/about.html")" "off about.html"
+assert_match '<h1>about php</h1>' "$(cat "$mirror/about-2.html")" "off about-2.html"
+test ! -e "$mirror/about/index.html" || fail "off: about/index.html kept"
+test ! -e "$mirror/node/12/index.html" || fail "off: node/12/index.html kept"
+assert_eq 'href="node/12.html" href="index.html" href="about.html" href="blog/index.html#top" href="docs/index.html#top" href="forum4658.html?page=2" href="logo.png" ' \
+    "$(links about.html)" "off about links"
+
+# And back on: the same warning, the other way
+run on "$url" -O "$tmpdir/m" "${common[@]}" --clean-urls
+assert_eq 1 "$(count_matching_lines 'Warning: 	--clean-urls was off in the last run, so every page is renamed and the purge deletes the old names' "$tmpdir/m/hts-log.txt")" "on warning"
+assert_match '<h1>about</h1>' "$(cat "$mirror/about/index.html")" "on about/"
+assert_match '<h1>about php</h1>' "$(cat "$mirror/about.html")" "on about.html"
+test ! -e "$mirror/about-2.html" || fail "on: about-2.html kept"
+
+# Refusals: one line naming both options, and no request
+for opt in -N1 -N5 -N99 -N101 -N105 -N199 -N1001 -N1005 -N1099 -%Z -%M \
+    -L0 -L2 -%N0; do
+    case $opt in
+    -N*) why="its structure drops the URL path" ;;
+    -%Z | -%M) why="it makes a mirror that works without a web server" ;;
+    -L*) why="its short names cannot keep a URL's folder names" ;;
+    *) why="a page's type would then be guessed from its URL" ;;
+    esac
+    mark
+    rc=0
+    run_with_timeout 60 httrack "$url" -O "$tmpdir/refused" "${common[@]}" \
+        --clean-urls "$opt" >"$tmpdir/refused.out" 2>&1 || rc=$?
+    test "$rc" -ne 0 || fail_dump "$opt: accepted" "$tmpdir/refused.out"
+    assert_eq "* --clean-urls cannot be used with $opt, because $why" \
+        "$(tr -d '\r' <"$tmpdir/refused.out")" "$opt refusal"
+    assert_eq "" "$(answers)" "$opt requests"
+    test ! -e "$tmpdir/refused" || fail "$opt: wrote $tmpdir/refused"
+done
+
+# The structures that keep the URL path are accepted
+for opt in -N100 -N1000; do
+    run "control$opt" "${url}docs/index.html" -O "$tmpdir/control$opt" \
+        "${common[@]}" -r1 --clean-urls "$opt"
+    assert_match '<h1>docs</h1>' \
+        "$(cat "$tmpdir/control$opt/docs/index.html")" "$opt control"
+done

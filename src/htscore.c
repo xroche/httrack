@@ -938,7 +938,7 @@ static void mirror_module_str(htsmoduleStruct *str, const htsmoduleStruct *base,
 /* Copy the mirror-wide fields of base, then set the per-link ones. */
 static void mirror_module_stre(htsmoduleStructExtended *stre,
                                const htsmoduleStructExtended *base, htsblk *r,
-                               int *error, int *store_errpage,
+                               int *error, hts_errpage *store_errpage,
                                hts_boolean *cancelled, hts_fetch_end *end) {
   *stre = *base;
   stre->r_ = r;
@@ -951,7 +951,7 @@ static void mirror_module_stre(htsmoduleStructExtended *stre,
 /* Load a body that was saved straight to disk, so it can be parsed.
    Returns HTS_TRUE when r holds the file. */
 static hts_boolean load_body_from_disk(httrackp *opt, int ptr, htsblk *r,
-                                       int store_errpage) {
+                                       hts_errpage store_errpage) {
   if (!may_be_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr)) ||
       heap_at(opt, ptr)->depth <= 0 || r->adr != NULL || r->size <= 0 ||
       store_errpage || heap_sav(opt, ptr)[0] == '\0') {
@@ -1461,7 +1461,7 @@ static void drop_foreign_asset_depth(httrackp *opt, int ptr, const htsblk *r,
 /* Should the body in r be parsed for links? */
 static hts_boolean mirror_should_parse(httrackp *opt, int ptr, const htsblk *r,
                                        hts_boolean is_binary,
-                                       int store_errpage) {
+                                       hts_errpage store_errpage) {
   return !is_binary &&
          ((is_hypertext_mime(opt, r->contenttype,
                              heap_fil(opt, ptr))) /* Is HTML or Js, .. */
@@ -1592,12 +1592,16 @@ static void write_unscanned_readme(httrackp *opt, int ptr, const htsblk *r) {
 
 /* Save a body that is not on disk yet. */
 static void mirror_save_file(httrackp *opt, int ptr, htsblk *r,
-                             int store_errpage) {
+                             hts_errpage store_errpage) {
   if ((is_hypertext_mime(opt, r->contenttype, heap_fil(opt, ptr))) &&
       (!store_errpage) && (r->size > 0)) { // HTML
     write_unscanned_readme(opt, ptr, r);
   } else {
-    if ((opt->getmode & HTS_GETMODE_NONHTML) != 0) {
+    // the moved page is HTML, so -p decides as for any page
+    const int mode = store_errpage == HTS_ERRPAGE_MOVED ? HTS_GETMODE_HTML
+                                                        : HTS_GETMODE_NONHTML;
+
+    if ((opt->getmode & mode) != 0) {
       hts_log_print(opt, LOG_DEBUG, "Store %s: %s", r->contenttype,
                     heap_sav(opt, ptr));
     } else { // not allowed, such as a cgi-bin answering HTML
@@ -2378,12 +2382,9 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       .makestat_lnk_ = &makestat_lnk,
       .maketrack_fp = maketrack_fp};
 
-  // ------------------------------------------------------------
-  // Boucle générale de parcours des liens
-  // ------------------------------------------------------------
   do {
-    int error = 0;              // si error alors sauter
-    int store_errpage = 0;      // c'est une erreur mais on enregistre le html
+    int error = 0; // skip the link when set
+    hts_errpage store_errpage = HTS_ERRPAGE_NONE;
     hts_boolean cancelled = HTS_FALSE;
     hts_fetch_end end = {HTS_FALSE, HTS_RUN_REASON_NONE, HTS_FALSE};
     hts_boolean is_binary = HTS_FALSE;

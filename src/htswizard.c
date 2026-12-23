@@ -689,7 +689,7 @@ static hts_boolean hts_wizard_url_fits(const char *adr, const char *fil) {
 
 /* LOG_ERROR once a mirror, then LOG_DEBUG: each mention retests a link. */
 static int travel_error_level(httrackp *opt) {
-  const unsigned int logged = 2; /* debug_state<1>; htsback.c owns <0> */
+  const unsigned int logged = HTS_LOGGED_RELATIVE_LINK;
   const int level = (opt->state.debug_state & logged) ? LOG_DEBUG : LOG_ERROR;
 
   opt->state.debug_state |= logged;

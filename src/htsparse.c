@@ -608,6 +608,50 @@ static const char *tag_close_within(const char *s, size_t max) {
   return NULL;
 }
 
+/* Step from the attribute at s to the next one of its tag, or to the '>' that
+   closes the tag, as a browser splits a tag: a quoted value runs to its own
+   quote. Return end when s is that '>', or when the page runs out first. */
+static const char *tag_attr_next(const char *s, const char *const end) {
+  if (s >= end || *s == '\0' || *s == '>')
+    return end;
+  // the name owns its first byte, even a '='
+  do {
+    s++;
+  } while (s < end && *s != '\0' && *s != '=' && *s != '/' && *s != '>' &&
+           !is_realspace(*s));
+  while (s < end && is_realspace(*s))
+    s++;
+  if (s < end && *s == '=') {
+    do {
+      s++;
+    } while (s < end && is_realspace(*s));
+    if (s < end && (*s == '"' || *s == '\'')) {
+      const char quote = *s++;
+
+      while (s < end && *s != '\0' && *s != quote)
+        s++;
+      if (s < end && *s == quote)
+        s++;
+    } else {
+      while (s < end && *s != '\0' && *s != '>' && !is_realspace(*s))
+        s++;
+    }
+  }
+  while (s < end && (is_realspace(*s) || *s == '/'))
+    s++;
+  return s < end && *s != '\0' ? s : end;
+}
+
+/* Return the next attribute after the one at s called name, or the tag's '>'
+   if that comes first (a NULL name asks for the '>'), or end for neither. */
+static const char *tag_attr_find(const char *s, const char *const end,
+                                 const char *const name) {
+  do {
+    s = tag_attr_next(s, end);
+  } while (s < end && *s != '>' && (name == NULL || !rech_tageq(s, name)));
+  return s;
+}
+
 /* Return the page's decode charset, or NULL when conversion is off. It
    sets *declared to FALSE for the iso-8859-1 guess. */
 static const char *page_charset(const htsmoduleStruct *str,
@@ -1714,6 +1758,27 @@ const char *hts_script_states_selftest(const char *const s,
   return out.p;
 }
 
+char *hts_parse_attr_walk_selftest(const char *const tag) {
+  const char *const end = tag + strlen(tag);
+  char *const out = calloct(2 * (end - tag) + 2, 1);
+  char *o = out;
+  const char *s = tag;
+
+  if (out == NULL)
+    return NULL;
+  while (s < end) {
+    const char *const next = tag_attr_next(s, end);
+
+    *o++ = '|';
+    memcpy(o, s, next - s);
+    o += next - s;
+    if (next == end && *s == '>')
+      break;
+    s = next;
+  }
+  return out;
+}
+
 char *hts_parse_sink_selftest(const hts_boolean enabled, const int inscript,
                               const int inscript_tag, const int inscriptgen,
                               const char *const s) {
@@ -2421,6 +2486,7 @@ typedef struct parse_state {
     int intag;                   /* inside a tag */
     const char *intag_start;     /* the '<' of the current tag */
     const char *intag_name;      /* the current tag's name */
+    const char *attr_scan;       /* how far at_tag_attr() has read */
     const char *intag_name_lax;  /* the name past blanks and quotes too */
     const char *intag_startattr; /* start of the current attribute */
     int intag_start_valid;       /* intag_start points at a real tag */
@@ -2730,6 +2796,17 @@ static hts_boolean quote_opens_value(const parse_state *const ps) {
   return p > ps->tag.intag_start && *p == '=';
 }
 
+/* Does a real attribute start at the cursor, not a word in a quoted value?
+   Each call resumes the walk where the last one ended. */
+static hts_boolean at_tag_attr(parse_state *const ps, const htsblk *const r) {
+  const char *s = ps->tag.attr_scan;
+
+  while (s < ps->html && *s != '>')
+    s = tag_attr_next(s, r->adr + r->size);
+  ps->tag.attr_scan = s;
+  return s == ps->html;
+}
+
 /* Is the cursor inside an event handler whose known end is still ahead? */
 static hts_boolean handler_holds_gt(const parse_state *const ps) {
   // inscript_tag drops an end left by a handler that closed another way
@@ -2796,6 +2873,11 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
   for (ps->tag.intag_name = ps->html + 1; is_realspace(*ps->tag.intag_name);
        ps->tag.intag_name++)
     ;
+  // a '<' inside a value of the open tag is text to a browser
+  if (in_tag && ps->tag.intag_start_valid)
+    (void) at_tag_attr(ps, r);
+  if (ps->html >= ps->tag.attr_scan)
+    ps->tag.attr_scan = ps->tag.intag_name;
   /* Skipped once here, because each attribute asks for the name again. */
   ps->tag.intag_name_lax =
       ps->tag.intag_start + 1 + strspn(ps->tag.intag_start + 1, HTS_SPACES);
@@ -3357,14 +3439,22 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
     if (lk->p) { // is it a <base href>?
       if ((ps->tag.intag_start_valid) &&
           check_tag_name(ps->tag.intag_name_lax, "base")) {
-        // base href and codebase do not mix well
-        lk->p_type = HTS_LINK_BASE;
+        if (at_tag_attr(ps, r)) {
+          lk->p_type = HTS_LINK_BASE;
+        } else {
+          lk->p = 0; // a word in a quoted value
+        }
       }
     }
-    // XML Base, document-wide: later elements inherit it
-    if (lk->p == 0 && (lk->p = rech_tageq(ps->html, "xml:base")) != 0) {
-      lk->p_type = HTS_LINK_BASE;
-      lk->p_xmlbase = HTS_TRUE;
+    // xml:base is document-wide, and xml:base="" would end a script string
+    if (lk->p == 0 && !ps->script.inscriptgen && ps->tag.intag_start_valid) {
+      const int p = rech_tageq(ps->html, "xml:base");
+
+      if (p != 0 && at_tag_attr(ps, r)) {
+        lk->p = p;
+        lk->p_type = HTS_LINK_BASE;
+        lk->p_xmlbase = HTS_TRUE;
+      }
     }
 
     /* The other attributes that may hold a link */
@@ -3458,28 +3548,29 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
     if (lk->p == 0) {
       lk->p = rech_tageq(ps->html, "code");
       if (lk->p) {
-        // inside an <applet>
+        // a real attribute of an <applet>: inside a quoted value, a plain link
         if ((ps->tag.intag_start_valid) &&
-            check_tag_name(ps->tag.intag_name_lax, "applet")) {
+            check_tag_name(ps->tag.intag_name_lax, "applet") &&
+            at_tag_attr(ps, r)) {
           // the codebase is written before it
           lk->p_type = HTS_LINK_APPLET_CODE;
           lk->add_class = 1; // add .class if missing
 
-          // A codebase= after code= is swapped before it.
+          // A codebase= after code= is swapped before it, moving whole
+          // attributes so no quoted value is cut.
           {
             /* '>' must be within this many bytes */
             const size_t window = 1000;
-            const char *a;
+            const char *const end =
+                ps->html +
+                hts_min_size(window, (size_t) (r->adr + r->size - ps->html));
+            const char *const a = tag_attr_find(ps->html, end, "codebase");
 
-            a = ps->html;
-            while ((size_t) (a - ps->html) < window && *a && *a != '>' &&
-                   !rech_tageq(a, "codebase"))
-              a++;
-            if (rech_tageq(a, "codebase")) {
-              const char *const b =
-                  tag_close_within(a, window - (a - ps->html));
+            // the swap drops the byte before codebase=, so it must be a blank
+            if (a < end && *a != '>' && is_realspace(a[-1])) {
+              const char *const b = tag_attr_find(a, end, NULL);
 
-              if (b != NULL) {
+              if (b < end) {
                 char BIGSTK tempo[HTS_URLMAXSIZE * 2];
                 const size_t offset = ps->html - r->adr;
                 char *const modify = &r->adr[offset];
@@ -3521,9 +3612,10 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
     if (lk->p == 0) {
       lk->p = rech_tageq(ps->html, "codebase");
       if (lk->p) {
-        // inside an <applet>
+        // a real attribute of an <applet>
         if ((ps->tag.intag_start_valid) &&
-            check_tag_name(ps->tag.intag_name_lax, "applet")) {
+            check_tag_name(ps->tag.intag_name_lax, "applet") &&
+            at_tag_attr(ps, r)) {
           lk->p_type = HTS_LINK_CODEBASE;
         } else
           lk->p = -1; // stop looking
@@ -3603,6 +3695,21 @@ static int warn_once_level(hts_boolean *const warned) {
   return level;
 }
 
+/* Under --clean-urls, write a link to a saved index.html as its folder, and
+   the page's own folder as "./", since a link is never empty. */
+static void clean_urls_link(const httrackp *opt, hts_buf link) {
+  const size_t dl = sizeof(DEFAULT_HTML) - 1;
+  const size_t len = strlen(link.p);
+
+  if (!opt->clean_urls || len < dl ||
+      strcmp(link.p + len - dl, DEFAULT_HTML) != 0 ||
+      (len > dl && link.p[len - dl - 1] != '/'))
+    return;
+  link.p[len - dl] = '\0';
+  if (link.p[0] == '\0')
+    (void) !hts_buf_try_cpy(link, "./");
+}
+
 /* Write the captured link into the output as opt->urlmode asks. Writes
    ps->sink and ps->lastsaved, and updates *ADD_CLASS_DOTS_TO_PATCH_IO.
    Returns EADR, moved past the attribute for a <base>. */
@@ -3638,8 +3745,10 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
           eadr = end;
         ps->lastsaved = eadr;
       } else {
+        // in a script, stop at any '\', which may escape the closing quote
         while (a < end && !is_realspace(*a) && *a != '>' &&
-               !(noquote && (*a == '"' || *a == '\'')))
+               !(noquote && (*a == '"' || *a == '\'')) &&
+               !(ps->script.inscript && *a == '\\'))
           a++;
         // leave the terminator to the main loop
         if (a != eadr - 1)
@@ -3864,6 +3973,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
         }
       }
 
+      clean_urls_link(opt, HTS_BUF(tempo));
       sink_add_url_htmlescaped(&ps->sink, tempo);
 
       // The query goes on its own, because the server sets its length.
@@ -3882,6 +3992,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
 
     if (lienrelatif(HTS_BUF(tempo), afs->save,
                     heap_relative_sav(opt, ptr, from_parent)) == 0) {
+      clean_urls_link(opt, HTS_BUF(tempo));
       if (!ps->page.in_media) { // In media (such as real
                                 // audio): don't patch
         /* Never escape high-chars (we don't know the
@@ -4850,7 +4961,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
     if (!*stre->error_) {
       parse_state ps_store = {
           .html = r->adr,
-          .tag = {.intag_start = r->adr},
+          .tag = {.intag_start = r->adr, .attr_scan = r->adr},
           .script = {.inscript_state_pos = INSCRIPT_START,
                      .body = r->adr,
                      .body_end = r->adr,
@@ -5340,6 +5451,32 @@ hts_boolean hts_postprocess_reply_ok(const char *html, int len,
     return at <= size && (size_t) len <= size - at;
   }
   return HTS_TRUE;
+}
+
+/* Contract in htsparse.h. */
+hts_boolean hts_redirect_same_file(httrackp *opt, hash_struct *hash,
+                                   const char *cur_adr, const char *cur_fil,
+                                   const char *cur_sav, const char *moved_adr,
+                                   const char *moved_fil) {
+  lien_adrfilsave BIGSTK cur, moved;
+
+  if (!opt->clean_urls)
+    return hts_redirect_same_savefile(opt, cur_adr, cur_fil, moved_adr,
+                                      moved_fil);
+  memset(&cur, 0, sizeof(cur));
+  memset(&moved, 0, sizeof(moved));
+  strcpybuff(cur.af.adr, cur_adr);
+  strcpybuff(cur.af.fil, cur_fil);
+  strcpybuff(moved.af.adr, moved_adr);
+  strcpybuff(moved.af.fil, moved_fil);
+  /* a placeholder is no name yet */
+  if (strnotempty(cur_sav) && !IS_DELAYED_EXT(cur_sav))
+    strcpybuff(cur.save, cur_sav);
+  else if (!url_savename_page(&cur, opt, hash))
+    return HTS_FALSE;
+  if (!url_savename_page(&moved, opt, hash))
+    return HTS_FALSE;
+  return strcmp(cur.save, moved.save) == 0;
 }
 
 /* Mirror the savename to tell whether a redirect saves to the same file (#159);

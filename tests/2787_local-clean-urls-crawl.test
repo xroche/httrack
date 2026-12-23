@@ -1,0 +1,230 @@
+#!/bin/bash
+#
+# --clean-urls (#2784): crawl a CMS-like site, check every name, link and
+# warning, then serve the mirror as a static web server would, request every
+# original URL, and crawl the served copy again into the same tree.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+skip_on_windows "the mirror keeps ':' and '~' in names only off Windows"
+python=$(find_python) || skip "python3 missing"
+
+site=$(nativepath "$top_srcdir/tests/clean-urls-site-server.py")
+serve=$(nativepath "$top_srcdir/tests/clean-urls-serve.py")
+tmpdir=$(mktemp -d)
+serverpid=
+staticpid=
+
+cleanup() {
+    stop_server "$staticpid"
+    stop_server "$serverpid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+"$python" "$site" >"$tmpdir/srv.out" 2>"$tmpdir/srv.err" &
+serverpid=$!
+port=$(discover_server_port "$tmpdir/srv.out" "$serverpid") || exit 1
+host=127.0.0.1_$port
+
+crawl() { # crawl NAME START [extra httrack args...]
+    local name=$1 start=$2 rc=0
+    shift 2
+    run_with_timeout 120 httrack "http://127.0.0.1:$port$start" \
+        -O "$tmpdir/$name" -%v0 -q -s0 -r9 -f2 -z -%F "" "$@" \
+        >"$tmpdir/$name.out" 2>&1 || rc=$?
+    test "$rc" -eq 0 || fail_dump "$name: crawl exited $rc" "$tmpdir/$name.out"
+}
+
+files() { # files DIR -- every file under DIR, one per line
+    (cd "$1" && find . -type f | LC_ALL=C sort)
+}
+
+hrefs() { # hrefs NAME FILE -- the file's links, the port masked
+    command grep -o 'href="[^"]*"\|URL=[^"]*' "$tmpdir/$1/${ROOT-$host}/$2" |
+        sed -e "s/$port/PORT/g" | tr '\n' ' ' || true
+}
+
+log_lines() { # log_lines NAME TEXT -- log lines holding TEXT
+    command grep -cF -- "$2" "$tmpdir/$1/hts-log.txt" || true
+}
+
+# The layout of every run but -N: pages without a page extension become
+# folders, ':' '~' and a final '.' stay, and nothing else moves.
+layout='./Upper.HTM
+./_hts-tmp/index.html
+./a/index-2.html
+./a/index.html
+./about.html
+./about/index.html
+./blog/2024/05/hello/index.html
+./blog/index.html
+./docs/index.html
+./feed
+./forum2.html
+./forum4658.html
+./index.html
+./logo.png
+./missing.html
+./moved2/index.html
+./node/12/index.html
+./old/page.html
+./pdf/a.pdf
+./pdf/a/index.html
+./w/index3976.html
+./wiki/D.C./index.html
+./wiki/Main_Page/index.html
+./wiki/Node.js/index.html
+./wiki/Talk:Foo/index.html
+./x.shtml
+./~jdoe/index.html'
+
+crawl k0 / --clean-urls
+assert_eq "$layout" "$(files "$tmpdir/k0/$host")" "k0 files"
+
+# -K0: a link to an index.html names its folder, "./" for the page's own
+assert_eq 'href="about/" href="node/12/" href="wiki/Main_Page/" href="blog/" href="docs/" href="old/page.html" href="about.html" href="forum4658.html?page=2" href="feed" href="about/" href="missing.html" href="a/" href="a/index-2.html" href="pdf/a.pdf" href="pdf/a/" href="~jdoe/" href="_hts-tmp/" href="Upper.HTM" href="x.shtml" ' \
+    "$(hrefs k0 index.html)" "k0 home"
+assert_eq 'href="../node/12/" href="../" href="./" href="../blog/#top" href="../docs/#top" href="../forum4658.html?page=2" href="../logo.png" ' \
+    "$(hrefs k0 about/index.html)" "k0 about"
+assert_eq 'href="../Node.js/" href="../Talk%3aFoo/" href="../D.C./" href="../../w/index3976.html?title=X" ' \
+    "$(hrefs k0 wiki/Main_Page/index.html)" "k0 wiki"
+assert_eq 'href="../Main_Page/#top" ' \
+    "$(hrefs k0 wiki/Talk:Foo/index.html)" "k0 talk"
+assert_eq 'href="../../../" href="./" ' \
+    "$(hrefs k0 blog/2024/05/hello/index.html)" "k0 hello"
+assert_eq 'href="../a.pdf" ' "$(hrefs k0 pdf/a/index.html)" "k0 pdf"
+assert_eq 'href="../../about/" ' "$(hrefs k0 node/12/index.html)" "k0 node"
+
+# One warning per page that cannot answer at its URL, and one for ':'
+for page in "about.php about.html" "forum?page=2 forum4658.html" \
+    "a/ a/index-2.html" "~hts-tmp/ _hts-tmp/index.html" \
+    "w/index.php?title=X w/index3976.html" "forum2.php forum2.html"; do
+    url=${page% *} saved=${page#* }
+    assert_eq 1 "$(log_lines k0 "127.0.0.1:$port/$url saved as $tmpdir/k0/$host/$saved, which does not answer at its URL")" "k0 warning for $url"
+done
+assert_eq 6 "$(log_lines k0 'which does not answer at its URL')" "k0 warnings"
+assert_eq 1 "$(log_lines k0 "$tmpdir/k0/$host/wiki/Talk:Foo/index.html holds a ':', so this mirror cannot be copied to Windows")" "k0 colon warning"
+assert_eq 0 "$(log_lines k0 'K4 or -%p')" "k0 K4 warning"
+
+# -K3, -K4, -K5: the same layout; only -K5 writes saved names, so only it
+# drops index.html
+crawl k3 / --clean-urls -K3
+assert_eq "$layout" "$(files "$tmpdir/k3/$host")" "k3 files"
+assert_eq 'href="/node/12" href="/" href="/about" href="/blog/#top" href="/docs/index.html#top" href="/forum?page=2" href="/logo.png" ' \
+    "$(hrefs k3 about/index.html)" "k3 about"
+crawl k4 / --clean-urls -K4
+assert_eq "$layout" "$(files "$tmpdir/k4/$host")" "k4 files"
+assert_eq 'href="/node/12" href="/" href="/about" href="/blog/#top" href="/docs/index.html#top" href="/forum?page=2" href="/logo.png" ' \
+    "$(hrefs k4 about/index.html)" "k4 about"
+assert_eq 1 "$(log_lines k4 'Warning: 	--clean-urls with -K4 or -%p keeps the original links, so only the page layout changes')" "k4 warning"
+crawl k5 / --clean-urls -K5
+assert_eq "$layout" "$(files "$tmpdir/k5/$host")" "k5 files"
+assert_eq "href=\"http://127.0.0.1_PORT/node/12/\" href=\"http://127.0.0.1_PORT/\" href=\"http://127.0.0.1_PORT/about/\" href=\"http://127.0.0.1_PORT/blog/#top\" href=\"http://127.0.0.1_PORT/docs/#top\" href=\"http://127.0.0.1_PORT/forum4658.html?page=2\" href=\"http://127.0.0.1_PORT/logo.png\" " \
+    "$(hrefs k5 about/index.html)" "k5 about"
+
+# -N100 drops the host folder, and httrack's own top index takes the home
+# page's name; a -N pattern sees each page as a folder URL
+crawl n100 / --clean-urls -N100
+assert_eq 'URL=index-2.html ' "$(ROOT=. hrefs n100 index.html)" "n100 top index"
+test -f "$tmpdir/n100/wiki/Talk:Foo/index.html" || fail "n100: no Talk:Foo page"
+test -f "$tmpdir/n100/about/index.html" || fail "n100: no about page"
+crawl npat / --clean-urls -N "%p/%n%q.%t"
+test -f "$tmpdir/npat/about/index.html" || fail "npat: no about/index.html"
+test -f "$tmpdir/npat/node/12/index.html" || fail "npat: no node/12/index.html"
+assert_eq 'href="../node/12/" href="../index-2.html" href="./" href="../blog/#top" href="../docs/#top" href="../forum4658.html?page=2" href="../logo.png" ' \
+    "$(ROOT=. hrefs npat about/index.html)" "npat about"
+
+# -%t: a file at /t beside pages under /t/ keeps today's clash
+crawl clash /clash/ --clean-urls -%t "+*/t*"
+assert_eq './clash/index.html
+./t.txt
+./t/page/index.html' "$(files "$tmpdir/clash/$host")" "clash files"
+assert_eq 'href="../t" href="../t/page/" ' "$(hrefs clash clash/index.html)" "clash links"
+
+# The ':' warning comes once a mirror; "myindex.html" keeps its name in a link
+crawl colon /colon/ --clean-urls
+assert_eq './colon/Help:A/index.html
+./colon/Help:B/index.html
+./colon/index.html
+./colon/myindex.html' "$(files "$tmpdir/colon/$host")" "colon files"
+assert_eq 'href="Help%3aA/" href="Help%3aB/" href="myindex.html" ' \
+    "$(hrefs colon colon/index.html)" "colon links"
+assert_eq 1 "$(log_lines colon 'cannot be copied to Windows')" "colon warnings"
+
+# -%g strips the whole query of /forum?page=2, so it folds like /forum
+crawl strip / --clean-urls -%g page
+test -f "$tmpdir/strip/$host/forum/index.html" || fail "strip: no forum/index.html"
+assert_match 'href="\.\./forum/\?page=2"' "$(hrefs strip about/index.html)" "strip about"
+
+# A query -%g only partly strips keeps a file name
+crawl part /query/ --clean-urls -%g page
+test -f "$tmpdir/part/$host/query/full/index.html" || fail "part: no full/index.html"
+test ! -e "$tmpdir/part/$host/query/part" || fail "part: the partly stripped page folded"
+assert_match 'href="full/\?page=2" href="part[0-9a-f]{4}\.html\?' \
+    "$(hrefs part query/index.html)" "part links"
+
+# Without the option: today's names, and no warning
+crawl off /
+test -f "$tmpdir/off/$host/about.html" || fail "off: no about.html"
+test -f "$tmpdir/off/$host/wiki/Talk_Foo.html" || fail "off: no Talk_Foo.html"
+test -f "$tmpdir/off/$host/_jdoe/index.html" || fail "off: no _jdoe"
+test -f "$tmpdir/off/$host/wiki/D.C.html" || fail "off: no D.C.html"
+assert_eq 'href="node/12.html" href="index.html" href="about.html" href="blog/index.html#top" href="docs/index.html#top" href="forum4658.html?page=2" href="logo.png" ' \
+    "$(hrefs off about.html)" "off about"
+assert_eq 0 "$(log_lines off 'does not answer at its URL')" "off warnings"
+assert_eq 0 "$(log_lines off 'cannot be copied to Windows')" "off colon warning"
+
+# Serve a mirror without queries in its links, as a static server would
+crawl static / --clean-urls -%q0
+"$python" "$serve" serve "$(nativepath "$tmpdir/static/$host")" \
+    >"$tmpdir/static.port" 2>"$tmpdir/static.err" &
+staticpid=$!
+sport=$(discover_server_port "$tmpdir/static.port" "$staticpid") || exit 1
+"$python" "$serve" get "$sport" / /about /node/12 /wiki/Main_Page \
+    /wiki/Node.js /wiki/Talk%3AFoo /wiki/D.C. /blog/ /blog/2024/05/hello/ \
+    /docs/index.html /old/page.html /feed /logo.png /a /pdf/a/ /~jdoe/ \
+    /Upper.HTM /x.shtml /missing /about.php "/forum?page=2" /a/ /~hts-tmp/ \
+    /pdf/a /moved "/w/index.php?title=X" >"$tmpdir/static.get" ||
+    fail_dump "static: requests failed" "$tmpdir/static.err"
+# The last eight cannot answer at their URL: /missing was a 404, and the
+# others are the query, page-extension, collision, ~hts-tmp, PDF-beside-folder
+# and redirect cases of the spec.
+assert_eq '/ 200 home
+/about 301>200 about
+/node/12 301>200 node 12
+/wiki/Main_Page 301>200 main page
+/wiki/Node.js 301>200 node.js
+/wiki/Talk%3AFoo 301>200 talk foo
+/wiki/D.C. 301>200 d.c.
+/blog/ 200 blog
+/blog/2024/05/hello/ 200 hello
+/docs/index.html 200 docs
+/old/page.html 200 old page
+/feed 200 -
+/logo.png 200 -
+/a 301>200 a noslash
+/pdf/a/ 200 pdf folder
+/~jdoe/ 200 jdoe
+/Upper.HTM 200 upper htm
+/x.shtml 200 x shtml
+/missing 404 -
+/about.php 404 -
+/forum?page=2 404 -
+/a/ 200 a noslash
+/~hts-tmp/ 404 -
+/pdf/a 301>200 pdf folder
+/moved 404 -
+/w/index.php?title=X 404 -' "$(cat "$tmpdir/static.get")" "static server"
+
+# Crawl the served copy: the same tree, byte for byte
+rc=0
+run_with_timeout 120 httrack "http://127.0.0.1:$sport/" -O "$tmpdir/again" \
+    -%v0 -q -s0 -r9 -f2 -z -%F "" --clean-urls -%q0 \
+    >"$tmpdir/again.out" 2>&1 || rc=$?
+test "$rc" -eq 0 || fail_dump "again: crawl exited $rc" "$tmpdir/again.out"
+diff -r "$tmpdir/static/$host" "$tmpdir/again/127.0.0.1_$sport" \
+    >"$tmpdir/again.diff" || fail_dump "again: the trees differ" "$tmpdir/again.diff"

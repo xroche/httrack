@@ -1890,6 +1890,51 @@ static int st_sink(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* The walk that gates xml:base=, code= and codebase= splits a tag as a
+   browser does: a name inside a quoted value starts no attribute. */
+static int st_attrwalk(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *tag, *want;
+  } cases[] = {
+      {"applet code=a codebase=b>x", "|applet |code=a |codebase=b|>x"},
+      {"img alt=\"see xml:base=u onload=f x\" src=a>",
+       "|img |alt=\"see xml:base=u onload=f x\" |src=a|>"},
+      {"applet alt='a code=x > y' code = \"c\">",
+       "|applet |alt='a code=x > y' |code = \"c\"|>"},
+      /* an unquoted value holds quotes and '<' up to a blank */
+      {"applet alt=it's x=< codebase=c>",
+       "|applet |alt=it's |x=< |codebase=c|>"},
+      /* two values glued by their quotes, a bare name, a self-closing slash */
+      {"p a=\"1\"b='2' c d=e/>", "|p |a=\"1\"|b='2' |c |d=e/|>"},
+      {"p=x a>", "|p=x |a|>"},
+      /* a browser reads href as an attribute after the '/' */
+      {"base/href=x>", "|base/|href=x|>"},
+      /* a quote that never closes holds the rest of the page */
+      {"p a=\"x>y code=z", "|p |a=\"x>y code=z"},
+      {"p a", "|p |a"},
+  };
+
+  size_t i;
+  int err = 0;
+
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    char *got = hts_parse_attr_walk_selftest(cases[i].tag);
+
+    if (got == NULL || strcmp(got, cases[i].want) != 0) {
+      fprintf(stderr, "attrwalk case %d: got \"%s\", wanted \"%s\"\n", (int) i,
+              got != NULL ? got : "(null)", cases[i].want);
+      err = 1;
+    }
+    freet(got);
+  }
+  if (err) {
+    printf("attrwalk self-test FAILED\n");
+    return 1;
+  }
+  printf("attrwalk self-test OK (%d cases)\n", (int) i);
+  return 0;
+}
+
 /* A postprocess hook that hands back its own buffer, carg's hts_buf. */
 static int __cdecl sink_crawl_postprocess(t_hts_callbackarg *carg,
                                           httrackp *opt, char **html, int *len,
@@ -2718,6 +2763,10 @@ const struct selftest_entry selftests_parse[] = {
      "the parser's output writers: escaping per script state, and nothing "
      "buffered for a page not saved as HTML",
      st_sink},
+    {"attrwalk", "",
+     "where does each attribute of a tag start, as a browser splits it? a name "
+     "inside a quoted value starts none",
+     st_attrwalk},
     {"sink-crawl", "<min-limit> <reply-bytes> <url> <dir> [word]...",
      "mirror url with a lowered rewritten-page cap, and an optional "
      "postprocess reply",

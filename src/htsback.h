@@ -42,6 +42,11 @@ Please visit our Website: http://www.httrack.com
 #include "htsbuf.h"
 #include "httrack-library.h"
 
+/* Subdirectory for temporaries, beside a mirrored file or at the mirror root.
+   url_savename() renames a component of that name, so no URL lands inside it
+   (#774). */
+#define HTS_TMPDIR "~hts-tmp"
+
 /* Forward definitions */
 #ifndef HTS_DEF_FWSTRUCT_httrackp
 #define HTS_DEF_FWSTRUCT_httrackp

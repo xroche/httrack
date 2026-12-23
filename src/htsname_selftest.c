@@ -434,6 +434,8 @@ static int st_savename(httrackp *opt, int argc, char **argv) {
       opt->savename_83 = atoi(a + 4);
     else if (strncmp(a, "type=", 5) == 0)
       opt->savename_type = atoi(a + 5);
+    else if (strncmp(a, "clean=", 6) == 0) /* --clean-urls */
+      opt->clean_urls = atoi(a + 6) ? HTS_TRUE : HTS_FALSE;
     else if (strncmp(a, "body=", 5) == 0)
       body = a + 5;
     else if (strncmp(a, "tmpbody=", 8) == 0) /* the slot's tmpfile */
@@ -1874,9 +1876,74 @@ static int st_hashkey_bounds(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* Under --clean-urls, is (cur, cur_sav) -> moved a same-file redirect? A prior
+   row "!fil sav" records a link first. */
+static int st_redirect_samefile_clean(httrackp *opt) {
+  static const struct {
+    const char *cur, *cur_sav, *moved;
+    int clean, same;
+  } rows[] = {
+      /* the trailing-slash pair is one file only under the option */
+      {"/about", "", "/about/", 1, 1},
+      {"/about/", "foo.com/about/index.html", "/about", 1, 1},
+      {"/about", "", "/about/", 0, 0},
+      {"/about/", "foo.com/about/index.html", "/about", 0, 0},
+      /* a placeholder is no name, so the source's page name stands in */
+      {"/about", "foo.com/about.3.delayed", "/about/", 1, 1},
+      {"/a", "", "/b", 1, 0},
+      {"/A", "", "/a", 1, 0},
+      {"/a", "", "/a?page=2", 1, 0},
+      {"/a", "", "/a.html", 1, 0},
+      {"/a/b", "", "/a/b/", 1, 1},
+      /* /a holds a/index.html, and /a/ is not named yet */
+      {"!/a", "foo.com/a/index.html", NULL, 1, 0},
+      {"/a", "foo.com/a/index.html", "/a/", 1, 1},
+      /* then /a/ takes the collision name, because the two are distinct */
+      {"!/a/", "foo.com/a/index-2.html", NULL, 1, 0},
+      {"/a/", "foo.com/a/index-2.html", "/a", 1, 0},
+      {"/a", "foo.com/a/index.html", "/a/", 1, 0},
+  };
+
+  cache_back cache;
+  struct_back *sback;
+  hash_struct hash;
+  size_t i;
+  int rc = 0;
+
+  StringCopy(opt->path_html_utf8, "");
+  memset(&cache, 0, sizeof(cache));
+  cache.hashtable = coucal_new(0);
+  st_mirror_wiring(opt, &sback, &hash, HTS_FALSE);
+  for (i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+    hts_boolean same;
+
+    opt->clean_urls = rows[i].clean ? HTS_TRUE : HTS_FALSE;
+    if (rows[i].cur[0] == '!') {
+      assertf(hts_record_link(opt, "foo.com", rows[i].cur + 1, rows[i].cur_sav,
+                              "", "", NULL));
+      continue;
+    }
+    same = hts_redirect_same_file(opt, &hash, "foo.com", rows[i].cur,
+                                  rows[i].cur_sav, "foo.com", rows[i].moved);
+    if (same != (rows[i].same ? HTS_TRUE : HTS_FALSE)) {
+      fprintf(stderr, "redirect-samefile: clean=%d %s (%s) -> %s: %s\n",
+              rows[i].clean, rows[i].cur, rows[i].cur_sav, rows[i].moved,
+              same ? "same file" : "two files");
+      rc = 1;
+    }
+  }
+  opt->clean_urls = HTS_FALSE;
+  st_mirror_wiring_free(opt, &cache, &sback, &hash);
+  if (rc == 0)
+    printf("redirect-samefile clean self-test OK\n");
+  return rc;
+}
+
 /* #159: hts_redirect_same_savefile decides whether a redirect is a same-file
  * alias. */
 static int st_redirect_samefile(httrackp *opt, int argc, char **argv) {
+  if (argc >= 1 && strcmp(argv[0], "clean=1") == 0)
+    return st_redirect_samefile_clean(opt);
   /* scheme and userinfo collapse (the #159 case); a different path does not */
   assertf(hts_redirect_same_savefile(opt, "http://foo.com", "/a/b",
                                      "https://foo.com", "/a/b"));
@@ -2296,8 +2363,8 @@ const struct selftest_entry selftests_name[] = {
      st_hashkey_bounds},
     {"hashdiff", "", "dedup key and compare match their frozen copies",
      st_hashdiff},
-    {"redirect-samefile", "", "same-file redirect detection self-test (#159)",
-     st_redirect_samefile},
+    {"redirect-samefile", "[clean=1]",
+     "same-file redirect detection self-test (#159)", st_redirect_samefile},
     {"relative", "<link> <curr-file> [ci]", "relative link between two paths",
      st_relative},
     {"resolve", "<link> <adr> <fil> [start]",

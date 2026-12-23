@@ -1,0 +1,219 @@
+#!/bin/bash
+#
+# --clean-urls (#2784, section 4.4): /a and /a/ are one file only when a
+# redirect says so, a loop between them leaves a "moved" page, and a refused
+# target keeps today's handling. Each /cN/ of the fixture is one case.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+python=$(find_python) || skip "python3 missing"
+
+server=$(nativepath "$top_srcdir/tests/clean-urls-redirect-server.py")
+serve=$(nativepath "$top_srcdir/tests/clean-urls-serve.py")
+tmpdir=$(mktemp -d)
+serverpid=
+tlspid=
+
+cleanup() {
+    stop_server "$serverpid"
+    stop_server "$tlspid"
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+"$python" "$server" "$(nativepath "$tmpdir/switch")" >"$tmpdir/srv.out" 2>"$tmpdir/srv.err" &
+serverpid=$!
+port=$(discover_server_port "$tmpdir/srv.out" "$serverpid") || exit 1
+
+crawl() { # crawl NAME [extra httrack args...]
+    local name=$1 rc=0
+    shift
+    run_with_timeout 120 httrack "${scheme:-http}://${login:-}127.0.0.1:$port${start:-/}" -O "$tmpdir/$name" \
+        -%v0 -q -s0 -r9 -f2 -z "-*/c6/a/*" "-*/c7/a" "$@" \
+        >"$tmpdir/$name.out" 2>&1 || rc=$?
+    test "$rc" -eq 0 || fail_dump "$name: crawl exited $rc" "$tmpdir/$name.out"
+    (cd "$tmpdir/$name/127.0.0.1_$port" && find . -type f | LC_ALL=C sort) \
+        >"$tmpdir/$name.files"
+}
+
+mirror() { # mirror NAME FILE -- the saved file's path
+    printf '%s\n' "$tmpdir/$1/127.0.0.1_$port/$2"
+}
+
+has_file() { # has_file NAME FILE
+    command grep -qxF "./$2" "$tmpdir/$1.files" ||
+        fail_dump "$1: $2 missing" "$tmpdir/$1.files"
+}
+
+no_file() { # no_file NAME FILE
+    if command grep -qxF "./$2" "$tmpdir/$1.files"; then
+        fail_dump "$1: $2 saved" "$tmpdir/$1.files"
+    fi
+}
+
+has_text() { # has_text NAME FILE TEXT
+    command grep -qF "$3" "$(mirror "$1" "$2")" ||
+        fail_dump "$1: $2 lacks $3" "$(mirror "$1" "$2")"
+}
+
+no_dead() { # no_dead NAME -- links name a file, and no page refreshes to itself
+    # c9b links across a letter-case folder split, which is #2819
+    "$python" "$serve" dead "$(nativepath "$tmpdir/$1/127.0.0.1_$port")" \
+        >"$tmpdir/$1.links"
+    command grep -v '^c9b/' "$tmpdir/$1.links" >"$tmpdir/$1.dead" || true
+    test ! -s "$tmpdir/$1.dead" || fail_dump "$1: dead links" "$tmpdir/$1.dead"
+}
+
+log_count() { # log_count NAME TEXT -- log lines holding TEXT
+    local n
+    n=$(command grep -cF "$2" "$tmpdir/$1/hts-log.txt" || true)
+    echo "$n"
+}
+
+requests() { # requests PATH -- requests the server has logged so far
+    command grep -c " $1" "$tmpdir/srv.err" || true
+}
+
+crawl on --clean-urls
+# c5: the source, then 7 followed hops and the one that gives up
+test "$(requests /c5/)" -eq 9 ||
+    fail_dump "on: c5 sent $(requests /c5/) requests, not 9" "$tmpdir/srv.err"
+
+# c1: /a -> 301 /a/ follows onto one file, with no "moved" page
+has_text on c1/a/index.html "<h1>c1 folder</h1>"
+# c2: /a/ -> 301 /a, through an already named link
+has_text on c2/a/index.html "<h1>c2 page</h1>"
+# c2b: /a was saved first, so /a/ holds the collision name and a moved page
+has_text on c2b/a/index.html "<h1>c2b page</h1>"
+has_text on c2b/a/index-2.html 'URL=./"'
+# c3: two 200 pages on one name are both saved
+has_text on c3/a/index.html "<h1>c3 noslash</h1>"
+has_text on c3/a/index-2.html "<h1>c3 slash</h1>"
+# c4: a PDF at /a beside an index at /a/
+has_file on c4/a.pdf
+has_text on c4/a/index.html "<h1>c4 slash</h1>"
+# c5, c5b, c12: a loop leaves a "moved" page to the live URL where links point
+for c in c5/a c5b/a c12/r; do
+    has_text on "$c/index.html" "URL=http://127.0.0.1:$port/$c"
+done
+# c16: the moved page escapes the & of the live URL's query
+has_text on c16/a/indexb9c7.html "URL=http://127.0.0.1:$port/c16/a/?k=1&amp;m=2"
+no_dead on
+for c in c5/a c5b/a; do
+    test "$(log_count on "giving up: 127.0.0.1:$port/$c")" -eq 1 ||
+        fail_dump "on: $c did not give up once" "$tmpdir/on/hts-log.txt"
+done
+# c6, c7: a refused target keeps today's absolute link, or "moved" page
+no_file on c6/a/index.html
+has_text on index.html "href=\"http://127.0.0.1:$port/c6/a/\""
+has_text on c7/a/index.html "URL=http://127.0.0.1:$port/c7/a"
+# c10: a same-file target that is no page leaves a "moved" page at the name
+has_text on c10/a/index.html 'URL=../a.pdf'
+has_text on c10/a.pdf '%PDF'
+test "$(log_count on 'unexpected duplicate')" -eq 0 ||
+    fail_dump "on: duplicate entry" "$tmpdir/on/hts-log.txt"
+# c8: the chain /a -> /a/ -> /b reaches /b
+has_text on c8/b/index.html "<h1>c8 b</h1>"
+has_text on c8/a/index.html 'URL=../b/"'
+# c11, c11b: a second same-file hop is followed to the page, on both paths
+has_text on c11/r/index.html "<h1>c11 page</h1>"
+has_text on index.html 'href="c11/r/"'
+has_text on c11b/r/index.html "<h1>c11b page</h1>"
+# c9, c9b: a letter-case replay is no same-file hop, so neither stops
+has_text on c9/a/index.html "<h1>c9 folder</h1>"
+test "$(command grep -lF '<h1>c9b page</h1>' -r "$(mirror on c9b)" | wc -l)" -eq 1 ||
+    fail "on: c9b page not saved"
+has_text on c13/r/index.html "<h1>c13 page</h1>"
+
+# c13: the page turns into a loop, and the update keeps a working link
+touch "$tmpdir/switch"
+rc=0
+run_with_timeout 120 httrack --update -O "$tmpdir/on" -%v0 -q \
+    >"$tmpdir/update.out" 2>&1 || rc=$?
+test "$rc" -eq 0 || fail_dump "update: exited $rc" "$tmpdir/update.out"
+# the old copy is lost, as a same-file loop loses it without the option
+has_text on c13/r/index.html "URL=http://127.0.0.1:$port/c13/r"
+no_dead on
+
+# c15: an endless chain of same-file hops into new folders obeys -r as without
+# the option
+chain_requests() { # chain_requests NAME [extra httrack args...]
+    local before
+    before=$(requests /c15/)
+    start=/c15/ crawl "$@" -r3
+    echo "$(($(requests /c15/) - before))"
+}
+n_on=$(chain_requests chain --clean-urls)
+n_off=$(chain_requests chainoff)
+if [ "$n_on" -ne 4 ] || [ "$n_off" -ne 4 ]; then
+    fail_dump "chain: $n_on requests, $n_off without the option" "$tmpdir/chain/hts-log.txt"
+fi
+has_file chain c15/j0/index.html
+no_dead chain
+
+# -t probes the refused /c1/a, which reports the redirect and stops there
+crawl probe --clean-urls -t "-*/c1/a"
+no_file probe c1/a/index.html
+
+# c10: a same-file target that a -mime: filter refuses keeps the absolute URL
+crawl mime --clean-urls "-mime:application/pdf"
+has_text mime c10/a/index.html "URL=http://127.0.0.1:$port/c10/a"
+no_dead mime
+
+# -p1 saves HTML only, and a loop's moved page is HTML
+crawl html --clean-urls -p1
+for c in c5/a c5b/a c12/r; do
+    has_text html "$c/index.html" "URL=http://127.0.0.1:$port/$c"
+done
+
+# -p1 drops an error page, which is not HTML to keep, and -p7 saves it
+start=/c17/ crawl errp --clean-urls -p1
+has_file errp c17/index.html
+no_file errp c17/gone.html
+start=/c17/ crawl errp7 --clean-urls
+has_file errp7 c17/gone.html
+# the same holds with the option off
+start=/c17/ crawl errpoff -p1
+no_file errpoff c17/gone.html
+start=/c17/ crawl errpoff2 -p2
+has_file errpoff2 c17/gone.html
+# a give-up page is HTML, so -p2 drops it, and no crawl leaves a readme for it
+start=/c17/ crawl moved2 --clean-urls -p2 "+*/c5/*"
+no_file moved2 c5/a/index.html
+for n in on html moved2; do
+    if command grep -q 'readme' "$tmpdir/$n.files"; then
+        fail_dump "$n: a readme file was saved" "$tmpdir/$n.files"
+    fi
+done
+
+# -%x drops the login from the moved page's live URL
+login=usr:pw@ start=/c5/a crawl login --clean-urls -%x
+has_text login c5/a/index.html "URL=http://127.0.0.1:$port/c5/a"
+if command grep -rqF usr:pw "$(mirror login .)"; then
+    fail "login: the mirror keeps the login"
+fi
+
+crawl off
+
+# Without the option, /a stays a.html beside a/index.html
+has_text off c2/a.html "<h1>c2 page</h1>"
+has_text off c3/a.html "<h1>c3 noslash</h1>"
+has_text off c3/a/index.html "<h1>c3 slash</h1>"
+command grep -qrF "<h1>c11 page</h1>" "$(mirror off c11)" ||
+    fail "off: c11 page not saved"
+test "$(log_count off 'does not answer at its URL')" -eq 0 ||
+    fail_dump "off: clean-urls warning" "$tmpdir/off/hts-log.txt"
+
+# https: the moved page keeps the scheme of the live URL
+if test "${HTTPS_SUPPORT:-}" != "no"; then
+    make_tls_pem "$tmpdir"
+    "$python" "$server" --tls "$(nativepath "$tmpdir/both.pem")" \
+        >"$tmpdir/tls.out" 2>"$tmpdir/tls.err" &
+    tlspid=$!
+    port=$(discover_server_port "$tmpdir/tls.out" "$tlspid") || exit 1
+    scheme=https start=/c5/a crawl tls --clean-urls
+    has_text tls c5/a/index.html "URL=https://127.0.0.1:$port/c5/a"
+fi

@@ -343,6 +343,7 @@ ci_suite_heartbeat() {
 # control-private-address runs on Linux only.
 # local-long-link-log saves pages 341 directories down, past MAX_PATH.
 # proxy-url-long-query needs a 788-byte save name, which MAX_PATH cuts.
+# clean-urls-crawl expects ':' and '~' kept in names, which Windows forbids.
 expected_skips_msys="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test
@@ -423,7 +424,8 @@ expected_skips_msys="01_engine-usercommand.test
 2835_local-control-private-address.test
 2861_local-coded-reply-mode.test
 2864_local-long-link-log.test
-2908_local-proxy-url-long-query.test"
+2908_local-proxy-url-long-query.test
+2787_local-clean-urls-crawl.test"
 
 # This list comes from windows-build run 33927128153 and is written out, so a
 # name leaving the msys list must be a visible edit here too.
@@ -466,6 +468,7 @@ expected_skips_msys="01_engine-usercommand.test
 # control-private-address runs on Linux only.
 # local-long-link-log saves pages 341 directories down, past MAX_PATH.
 # proxy-url-long-query needs a 788-byte save name, which MAX_PATH cuts.
+# clean-urls-crawl expects ':' and '~' kept in names, which Windows forbids.
 expected_skips_wsl2="01_engine-usercommand.test
 2545_local-mirror-path-too-long.test
 01_engine-footer-overflow.test
@@ -547,7 +550,8 @@ expected_skips_wsl2="01_engine-usercommand.test
 2835_local-control-private-address.test
 2861_local-coded-reply-mode.test
 2864_local-long-link-log.test
-2908_local-proxy-url-long-query.test"
+2908_local-proxy-url-long-query.test
+2787_local-clean-urls-crawl.test"
 
 # Sets ci_skip_list to the pinned skip set for backend $1, failing loudly if
 # there is none: an unknown backend must never fall back to an empty list,
@@ -674,9 +678,9 @@ export LC_ALL=C.UTF-8
 # 600s clears the 540s a three-pass crawl may take under local-crawl.sh.
 per_test=600
 
-# The suite must give up before the 45-minute step timeout, which keeps no log.
+# The suite must give up before the 50-minute step timeout, which keeps no log.
 # It stays at the serial budget, because a tighter one fails jobs=1 (23 min).
-suite_deadline=1500
+suite_deadline=1800
 started=$SECONDS
 
 # Reaches the artifact whenever the step ends on its own terms, which the
@@ -689,9 +693,9 @@ export HTTRACK_PROGRESS_LOG="$PWD/$progress"
 stuck=900
 # The native watchdog covers the first 750s, where every #795 death lands.
 watchdog='' ci_watchdog_pid=''
-# Progress lines re-arm $stuck, so this caps the wall clock. 2400s clears the
-# 1500+600 worst case and leaves 300s of the step to fail and upload (#1126).
-hard_deadline=2400
+# Progress lines re-arm $stuck, so this caps the wall clock. 2520s clears the
+# 1800+600 worst case and leaves 480s of the step to fail and upload (#1126).
+hard_deadline=2520
 ci_start_native_watchdog "$PWD/$progress" && watchdog=$ci_watchdog_pid
 test -n "$watchdog" || echo "no off-box watchdog: no usable PowerShell"
 ci_suite_heartbeat 960 360 "$progress" "$stuck" $$ "$hard_deadline" &
