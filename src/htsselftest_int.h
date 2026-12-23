@@ -122,6 +122,7 @@ extern const struct selftest_entry selftests_manifest[];
 extern const struct selftest_entry selftests_events[];
 extern const struct selftest_entry selftests_patterns[];
 extern const struct selftest_entry selftests_control[];
+extern const struct selftest_entry selftests_tag[];
 extern const struct selftest_entry selftests_run[];
 extern const struct selftest_entry selftests_cmdline[];
 extern const struct selftest_entry selftests_charset[];
