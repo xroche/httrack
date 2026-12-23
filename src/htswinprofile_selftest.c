@@ -712,14 +712,28 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       "MaxOther", "Sockets",  "TimeOut", "RateOut", "Retry",
       "MaxTime",  "MaxRate",  "MaxConn", "MaxLinks"};
   /* hts_winprofile_allowed() refuses each alone. */
-  static const char *const refused[] = {"-r5#R",       "-r05",
-                                        "-r",          "-c4#P",
-                                        "-m5,0#R",     "-m05,0",
-                                        "-m5",         "-%c0.5e",
-                                        "--quiet",     "-O",
-                                        "+",           "-F",
-                                        "-#Z",         "file:///etc/hostname",
-                                        "@/etc/passwd"};
+  static const char *const refused[] = {"-r5#R",
+                                        "-r05",
+                                        "-r",
+                                        "-c4#P",
+                                        "-m5,0#R",
+                                        "-m05,0",
+                                        "-m5",
+                                        "-%c0.5e",
+                                        "--quiet",
+                                        "-O",
+                                        "+",
+                                        "-F",
+                                        "-#Z",
+                                        "file:///etc/hostname",
+                                        "@/etc/passwd",
+                                        "-V",
+                                        "-%W",
+                                        "-%L",
+                                        "-%U",
+                                        "-%O",
+                                        "-O1",
+                                        "--cookies-file"};
   /* Each reaches a local file, a post file, a list or a login bundle once
      the engine decodes it, so each is dropped from the filter field. */
   static const char *const local[] = {"http://file:///etc/passwd",
@@ -877,6 +891,18 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       return 1;
     }
   assertf(!hts_winprofile_allowed(no_value, 2));
+  {
+    static const char *const box[] = {"http://e/", "+*.png",  "-*.gif", "-r6",
+                                      "-F",        "Mozilla", "-%W",    "x.so"};
+    static const char *const null_word[] = {"http://e/", NULL};
+    int bad = 0;
+
+    assertf(hts_profile_words_safe(6, box, &bad) && bad == -1);
+    assertf(!hts_profile_words_safe(8, box, &bad) && bad == 6);
+    assertf(!hts_profile_words_safe(2, null_word, &bad) && bad == 1);
+    assertf(hts_profile_words_safe(0, box, NULL));
+    assertf(!hts_profile_words_safe(-1, box, &bad) && bad == -1);
+  }
   {
     static const char *const sitemap[] = {"--sitemap-url", "http://e/"};
     static const char *const sitemap_file[] = {"--sitemap-url", "file:///x"};

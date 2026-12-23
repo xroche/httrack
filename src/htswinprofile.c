@@ -1137,18 +1137,30 @@ static hts_boolean wp_word_allowed(const char *w, const char *value,
 }
 
 /* An option that only passed hts_check_option() is refused here. */
-hts_boolean hts_winprofile_allowed(const char *const *words, size_t n) {
-  size_t i;
+HTSEXT_API hts_boolean hts_profile_words_safe(int n, const char *const *words,
+                                              int *bad_index) {
+  int i;
 
+  if (bad_index != NULL)
+    *bad_index = -1;
+  if (n < 0)
+    return HTS_FALSE;
   for (i = 0; i < n; i++) {
     hts_boolean took;
 
-    if (!wp_word_allowed(words[i], i + 1 < n ? words[i + 1] : NULL, &took))
+    if (!wp_word_allowed(words[i], i + 1 < n ? words[i + 1] : NULL, &took)) {
+      if (bad_index != NULL)
+        *bad_index = i;
       return HTS_FALSE;
+    }
     if (took)
       i++;
   }
   return HTS_TRUE;
+}
+
+hts_boolean hts_winprofile_allowed(const char *const *words, size_t n) {
+  return n <= INT_MAX && hts_profile_words_safe((int) n, words, NULL);
 }
 
 HTSEXT_API void hts_winprofile_argv_free(char **argv) {

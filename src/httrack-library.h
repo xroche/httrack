@@ -716,6 +716,16 @@ HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_reload_status(httrackp *opt,
                                                           char *error,
                                                           size_t error_size);
 
+/** Are the @p n @p words safe to pass to hts_main2() when they come from a
+    file the user did not write, such as the URL or scan-rules box of a
+    downloaded project? URLs, +/- filters and the options a profile can set
+    are safe. Any other option is refused, as is one that takes a value the
+    profile would not build, a NULL word and a negative @p n.
+    @p bad_index, unless NULL, gets the index of the first refused word, or -1.
+    @return HTS_TRUE when every word is safe. */
+HTS_CHECK_RESULT HTSEXT_API hts_boolean
+hts_profile_words_safe(int n, const char *const *words, int *bad_index);
+
 /** Release an array hts_winprofile_argv() returned, or the *dropped array of
     hts_winprofile_argv_dropped(), and every word in it. NULL is a no-op. */
 HTSEXT_API void hts_winprofile_argv_free(char **argv);
