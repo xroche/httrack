@@ -83,26 +83,51 @@ PY
 local_server_start --root "$doc"
 require_httrack
 
+# Set cpu_ms to the CPU time this shell's reaped children used. Call it directly,
+# never in $(...), whose subshell has no children of its own.
+children_cpu_ms() {
+    local line t ms=0 m sec frac
+    times >"${tmpdir}/times"
+    { read -r line && read -r line; } <"${tmpdir}/times"
+    for t in $line; do # "1m2.345s", with a comma in some locales
+        m=${t%%m*} t=${t#*m} t=${t%s}
+        sec=${t%[.,]*} frac=${t#*[.,]}
+        ms=$((ms + m * 60000 + 10#$sec * 1000 + 10#$frac))
+    done
+    cpu_ms=$ms
+}
+
 # -A10000000 times the parse, not the default 100 KB/s throttle.
-crawl_page() { # crawl_page PAGE DIR: leaves the elapsed seconds in $secs
-    local start=$SECONDS rc=0
+crawl_page() { # crawl_page PAGE DIR: leaves the elapsed seconds in $secs, CPU ms in $cpu
+    local start=$SECONDS rc=0 before
     mkdir "${tmpdir}/$2"
+    children_cpu_ms
+    before=$cpu_ms
     local_crawl --log "${tmpdir}/log" -O "${tmpdir}/$2" --quiet --timeout=30 -A10000000 \
         --retries=0 "${BASEURL}/$1" || rc=$?
     test "$rc" -eq 0 || fail "crawl of $1 exited $rc: $(cat "${tmpdir}/log")"
     secs=$((SECONDS - start))
+    children_cpu_ms
+    cpu=$((cpu_ms - before))
 }
 
 left=6
 for kind in "" -meta -comment -css -blanks -equiv; do
     printf '[big%s.html parses as fast as its closed twin] ..\t' "$kind"
     crawl_page "ok$kind.html" "ok$kind"
-    twin=$secs
+    twin=$secs twin_cpu=$cpu
     crawl_page "big$kind.html" "big$kind"
     test -f "${tmpdir}/big$kind/127.0.0.1_${SRV_PORT}/big$kind.html" ||
         fail "big$kind.html not mirrored"
-    test "$secs" -le $((twin * 6 + 5)) ||
-        fail "big$kind.html took ${secs}s, its twin ${twin}s"
+    # CPU time ignores a loaded runner (#2857). This shell cannot see the CPU of
+    # a native Windows httrack, and some systems report none, so use wall time.
+    if ! target_is_windows && test "$twin_cpu" -gt 0; then
+        test "$cpu" -le $((twin_cpu * 6 + 5000)) ||
+            fail "big$kind.html took ${cpu}ms of CPU, its twin ${twin_cpu}ms"
+    else
+        test "$secs" -le $((twin * 6 + 5)) ||
+            fail "big$kind.html took ${secs}s, its twin ${twin}s"
+    fi
     echo OK
     left=$((left - 1))
     pace "$left" $((secs + twin)) "the hostile page pairs still to crawl (meta, comment, css url, blanks, equiv)"
