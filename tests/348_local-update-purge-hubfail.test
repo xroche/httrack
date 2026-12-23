@@ -132,24 +132,25 @@ assert_purged false "$out"
 ok "a hub refused for its size keeps its copy and holds the purge"
 
 # --- files over the size cap keep their copy while the purge runs ----------
-# Neither file holds links, so the purge runs and must skip both.
+# No file here holds links, so the purge runs and must skip them all.
 out="${tmpdir}/bin"
 mkdir -p "$out"
 site="${out}/127.0.0.1_${SRV_PORT}/bigbin"
 
-local_crawl --log "${tmpdir}/binlog1" "${common[@]}" -m5000 -O "$out" \
+local_crawl --log "${tmpdir}/binlog1" "${common[@]}" -m5000,1000 -O "$out" \
     "${BASEURL}/bigbin/index.html"
-for f in data stream; do
-    assert_alive "${site}/${f}.bin" BIGBIN-OLD
+for f in data.bin stream.bin switch; do
+    assert_alive "${site}/${f}" BIGBIN-OLD
 done
 assert_alive "${site}/bingone.html" BIGBIN-GONE
 
-local_crawl --log "${tmpdir}/binlog2" "${common[@]}" -m5000 -O "$out" --update \
+local_crawl --log "${tmpdir}/binlog2" "${common[@]}" -m5000,1000 -O "$out" --update \
     "${BASEURL}/bigbin/index.html"
-for f in data stream; do
-    assert_logged "$out" "\"File too big\" \\(-7\\) at link .*/bigbin/${f}\\.bin" \
-        "the size cap did not refuse ${f}.bin, so this is not the shape it names"
-    assert_alive "${site}/${f}.bin" BIGBIN-OLD
+# switch turned into a page, but its copy is binary, so the binary cap applies.
+for f in data.bin stream.bin switch; do
+    assert_logged "$out" "\"File too big\" \\(-7\\) at link .*/bigbin/${f}" \
+        "the size cap did not refuse ${f}, so this is not the shape it names"
+    assert_alive "${site}/${f}" BIGBIN-OLD
 done
 test ! -e "${site}/bingone.html" || fail "bingone.html left the site but survived"
 assert_purged true "$out"

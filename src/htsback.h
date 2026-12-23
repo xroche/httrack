@@ -250,11 +250,9 @@ HTS_CHECK_RESULT hts_boolean back_transfer_failed(const int statuscode);
 /* Should an update keep the copy at save of adr/fil after answer r (#746)? A
    failed fetch does. A size refusal does if that copy passes the size limits,
    so the page grew. */
-HTS_CHECK_RESULT hts_boolean back_keeps_previous_copy(httrackp *opt,
-                                                      const htsblk *r,
-                                                      const char *adr,
-                                                      const char *fil,
-                                                      const char *save);
+HTS_CHECK_RESULT hts_boolean
+back_keeps_previous_copy(httrackp *opt, cache_back *cache, const htsblk *r,
+                         const char *adr, const char *fil, const char *save);
 /* Is r a server's error answer carrying a cf-mitigated header? A response
    the engine already refused is not one. */
 HTS_CHECK_RESULT hts_boolean back_is_bot_challenge(const htsblk *r);
@@ -286,7 +284,8 @@ void back_refetch_backup(httrackp *opt, lien_back *const back);
 /* Put back the copy that the failed transfer of slot i replaced, and note the
    copy that stands. Unlike back_finalize(), keep no cache entry. Crawl thread
    only. */
-void back_restore_failed(httrackp *opt, struct_back *sback, int i);
+void back_restore_failed(httrackp *opt, cache_back *cache, struct_back *sback,
+                         int i);
 /* Commit or restore the re-fetch backup in back->tmpfile, clearing end->wrote
    when a restore put the old copy back (end may be NULL). HTS_FALSE means a
    commit had to restore, so the caller must not cache these validators. */

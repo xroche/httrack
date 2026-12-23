@@ -677,7 +677,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           }
 
           /* The previous copy stands, so the links it holds are not gone. */
-          if (back_keeps_previous_copy(opt, r, heap_adr(opt, ptr),
+          if (back_keeps_previous_copy(opt, cache, r, heap_adr(opt, ptr),
                                        heap_fil(opt, ptr),
                                        heap_sav(opt, ptr)) &&
               !heap_at(opt, ptr)->testmode &&
@@ -1373,7 +1373,7 @@ hts_next_file hts_mirror_wait_for_next_file(htsmoduleStruct *str,
     if (b >= 0) {
       /* a failure puts back the previous copy, so r says what stands */
       if (!statuscode_is_http(back[b].r.statuscode))
-        back_restore_failed(opt, sback, b);
+        back_restore_failed(opt, cache, sback, b);
       memcpy(r, &(back[b].r), sizeof(htsblk));
       r->location =
           stre->loc_; // ne PAS copier location!! adresse, pas de buffer
