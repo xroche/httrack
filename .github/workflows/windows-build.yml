@@ -363,17 +363,26 @@ jobs:
             "__declspec(dllexport) int OSSL_provider_init(void) { return 0; }")
           cl /nologo /LD "$tmp\planted.c" /Fo"$tmp\planted.obj" /Fe"$tmp\planted.dll"
           if ($LASTEXITCODE -ne 0) { throw "the planted DLL did not build" }
-          Set-Content -LiteralPath "$tmp\planted.cnf" -Value @(
+          $cnf = @(
             "openssl_conf = init", "[init]", "providers = prov", "[prov]", "planted = planted_sect",
             "[planted_sect]", "module = $("$tmp\planted.dll" -replace '\\', '/')", "activate = 1")
+          # With an argument the probe prints OPENSSLDIR, otherwise it starts OpenSSL with its defaults.
           Set-Content -LiteralPath "$tmp\probe.c" -Value @(
-            "#include <openssl/ssl.h>", "int main(void) { return OPENSSL_init_ssl(0, NULL) == 1 ? 0 : 1; }")
+            "#include <stdio.h>", "#include <openssl/ssl.h>",
+            "int main(int argc, char **argv) { (void) argv;",
+            "  if (argc > 1) { puts(OpenSSL_version(OPENSSL_DIR)); return 0; }",
+            "  OPENSSL_init_ssl(0, NULL); return 0; }")
           cl /nologo /I "$tree\include" "$tmp\probe.c" /Fo"$tmp\probe.obj" /Fe"$tmp\probe.exe" `
             /link /LIBPATH:"$tree\lib" libssl.lib libcrypto.lib
           if ($LASTEXITCODE -ne 0) { throw "the probe did not build" }
           $env:PATH = "$out;$env:PATH"
           $env:PLANTED_MARKER = $marker
-          $env:OPENSSL_CONF = "$tmp\planted.cnf"
+          # Plant openssl.cnf where a user would, in the OPENSSLDIR built into libcrypto.
+          Remove-Item Env:OPENSSL_CONF -ErrorAction SilentlyContinue
+          $dir = & "$tmp\probe.exe" dir
+          if ($dir -notmatch '^OPENSSLDIR: "(.+)"$') { throw "unexpected OPENSSLDIR line: $dir" }
+          New-Item -ItemType Directory -Force -Path $Matches[1] | Out-Null
+          Set-Content -LiteralPath (Join-Path $Matches[1] "openssl.cnf") -Value $cnf
           # Control: a default OpenSSL init must load the planted DLL, or the check below proves nothing.
           & "$tmp\probe.exe"
           if (-not (Test-Path -LiteralPath $marker)) { throw "a default OpenSSL init did not load the planted DLL, so it cannot test httrack" }
