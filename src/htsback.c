@@ -4927,9 +4927,6 @@ static void back_wait_ssl_handshake(back_wait_state *w, httrackp *opt,
 }
 #endif
 
-/* A size in KB that only a maximum-size rule refuses. */
-#define BACK_SIZE_RULE_HUGE_KB ((LLint) 1 << 40)
-
 /* Does the slot save a .gz/.br/.zst under its own coding, packed on disk? */
 static hts_boolean back_keeps_packed(const lien_back *back) {
   return hts_codec_is_archive_ext(hts_codec_parse(back->r.contentencoding),
@@ -4956,6 +4953,14 @@ static hts_boolean back_open_disk_output(httrackp *opt, struct_back *sback,
   // HTS_TE_UNREADABLE failed at the header, so any coding here is one to undo
   const hts_boolean te = back[i].r.transfer_coding != HTS_TE_NONE;
 
+  /* A body kept packed is its own size on disk, which back_checksize() could
+     not know before the name was final. */
+  if (back[i].r.compressed && packed && !te && back[i].r.totalsize > 0 &&
+      hts_testlinksize(opt, back[i].url_adr, back[i].url_fil,
+                       back[i].r.totalsize / 1024) == -1) {
+    back_set_too_big(opt, sback, i);
+    return HTS_FALSE;
+  }
   back[i].r.is_write = 1; // to disk
   /* leave the .gz packed: back_finalize undoes only the transfer layer */
   if (packed && te)
@@ -6453,13 +6458,13 @@ static int back_checksize(httrackp *opt, lien_back *eback,
     size_to_test = hts_max_i64(eback->r.totalsize, eback->r.size);
   if (size_to_test >= 0) {
 
-    /* A size rule. A body to decode passes a minimum here, because only its
-       decoded size can fail one; back_unpack_checked() judges that. */
-    if (hts_testlinksize(opt, eback->url_adr, eback->url_fil,
-                         size_to_test / 1024) == -1 &&
-        (!back_decodes_body(eback) ||
-         hts_testlinksize(opt, eback->url_adr, eback->url_fil,
-                          BACK_SIZE_RULE_HUGE_KB) == -1)) {
+    /* A 200 body to decode is judged once decoded, by back_unpack_checked() */
+    const hts_boolean decoded_later =
+        size_to_test > 0 && eback->r.statuscode == HTTP_OK &&
+        !eback->testmode && back_decodes_body(eback);
+
+    if (!decoded_later && hts_testlinksize(opt, eback->url_adr, eback->url_fil,
+                                           size_to_test / 1024) == -1) {
       return 0;                 /* interdit */
     }
 

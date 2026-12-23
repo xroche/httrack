@@ -1270,10 +1270,10 @@ class Handler(SimpleHTTPRequestHandler):
 
     # --- type/extension matrix (issue #267 family) -------------------------
 
-    def send_raw(self, body, content_type, extra_headers=()):
+    def send_raw(self, body, content_type, extra_headers=(), status=200):
         """Send a raw body with an explicit Content-Type, or none at all when
         content_type is None (to observe httrack's typeless-file naming)."""
-        self.send_response(200)
+        self.send_response(status)
         if content_type is not None:
             self.send_header("Content-Type", content_type)
         for name, value in extra_headers:
@@ -1406,6 +1406,22 @@ class Handler(SimpleHTTPRequestHandler):
             gzip.compress(b"<html>" + b" " * 200000 + b"</html>"),
             "text/html",
             extra_headers=[("Content-Encoding", "gzip")],
+        )
+
+    # A .gz saved packed: its coded size is its size on disk.
+    def route_warcgz_packed(self):
+        self.send_raw(
+            gzip.compress(b"\0" * 200000),
+            "application/x-gzip",
+            extra_headers=[("Content-Encoding", "gzip")],
+        )
+
+    def route_warcgz_missing(self):
+        self.send_raw(
+            gzip.compress(b"<html>gone</html>"),
+            "text/html",
+            extra_headers=[("Content-Encoding", "gzip")],
+            status=404,
         )
 
     # 257 MiB of zeros in ~260 KB gzip is just past the default decode cap.
@@ -6191,6 +6207,8 @@ class Handler(SimpleHTTPRequestHandler):
         "/warcgz/data.bin": route_warcgz_data,
         "/warcgz/big.bin": route_warcgz_big,
         "/warcgz/big.html": route_warcgz_big_html,
+        "/warcgz/packed.gz": route_warcgz_packed,
+        "/warcgz/missing.html": route_warcgz_missing,
         "/warcgz/huge.bin": route_warcgz_huge_bin,
         "/warcgz/huge.html": route_warcgz_huge_html,
         "/codec/index.html": route_codec_index,
