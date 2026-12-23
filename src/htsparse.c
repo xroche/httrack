@@ -273,11 +273,11 @@ static size_t html_reference_length(const hts_span v, hts_boolean *sharp) {
   char decoded[sizeof(ref)];
   size_t n;
 
-  for (n = 1; n < v.len && n + 1 < sizeof(ref) && v.p[n] != ';'; n++) {
+  for (n = 1; n < v.len && v.p[n] != ';'; n++) {
     if (v.p[n] == '&')
       return 0;
   }
-  if (n >= v.len || n + 1 >= sizeof(ref) || v.p[n] != ';')
+  if (n >= v.len || n + 1 >= sizeof(ref))
     return 0;
   memcpy(ref, v.p, n + 1);
   ref[n + 1] = '\0';
