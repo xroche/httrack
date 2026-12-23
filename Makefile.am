@@ -25,7 +25,7 @@ EXTRA_DIST = INSTALL.Linux \
 		tools/tsan-suppressions.txt \
 		tools/downstream-drift.sh \
 		tools/windows-kill-grade.sh \
-		tools/windows-install.ps1 \
+		tools/windows-install.ps1 debian/copyright \
 		tools/ci-scope.sh \
 		tools/ci-scope-pr.sh \
 		tools/hurd-vm.sh \

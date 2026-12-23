@@ -199,27 +199,32 @@ jobs:
         shell: pwsh
         run: |
           $prefix = "$env:RUNNER_TEMP\httrack-prefix"
-          & tools/windows-install.ps1 -Prefix $prefix -Platform ${{ matrix.platform }} -Configuration ${{ matrix.configuration }}
+          & tools/windows-install.ps1 -Prefix $prefix -Platform ${{ matrix.platform }}
           foreach ($f in @("bin\libhttrack.dll", "bin\httrack.exe", "lib\libhttrack.lib",
-                           "include\httrack\httrack-library.h", "include\openssl\ssl.h",
+                           "include\httrack\httrack-library.h", "include\httrack\htssafe.h", "include\openssl\ssl.h",
                            "share\httrack\lang.def", "share\httrack\lang.indexes",
                            "share\httrack\lang\English.txt", "share\httrack\templates\index-body.html",
-                           "share\doc\httrack\html\index.html", "share\doc\httrack\THIRD-PARTY-NOTICES.txt")) {
+                           "share\doc\httrack\html\index.html", "share\doc\httrack\license.txt",
+                           "share\doc\httrack\THIRD-PARTY-NOTICES.txt")) {
             if (-not (Test-Path -LiteralPath "$prefix\$f")) { throw "the prefix lacks $f" }
           }
           $notices = Get-Content -LiteralPath "$prefix\share\doc\httrack\THIRD-PARTY-NOTICES.txt" -Raw
+          # Each port's own copyright text, not only its title, must be in the file.
+          $triplet = "$($env:MACHINE.ToLower())-windows"
           foreach ($port in @("openssl", "zlib")) {
-            if ($notices -notmatch "(?m)^$port \(") { throw "THIRD-PARTY-NOTICES.txt has no $port section" }
+            $text = (Get-Content -LiteralPath "src\vcpkg_installed\$triplet\$triplet\share\$port\copyright" -Raw).Trim()
+            if ($notices -notmatch "(?m)^$port \(" -or -not $notices.Contains($text)) { throw "THIRD-PARTY-NOTICES.txt lacks the $port notice" }
           }
+          if ($notices -notmatch "(?m)^httrack \(") { throw "THIRD-PARTY-NOTICES.txt lacks httrack's notice" }
           if ($env:RUNNABLE -eq "true") {
             & "$prefix\bin\httrack.exe" --version
             if ($LASTEXITCODE -ne 0) { throw "the installed httrack.exe did not run" }
           }
           # Control: a DLL no vcpkg port installs must fail the notice check.
-          $stray = "src\${{ matrix.platform }}\${{ matrix.configuration }}\no-such-port.dll"
+          $stray = "src\${{ matrix.platform }}\Release\no-such-port.dll"
           Set-Content -LiteralPath $stray -Value ""
           $failed = $false
-          try { & tools/windows-install.ps1 -Prefix "$env:RUNNER_TEMP\control-prefix" -Platform ${{ matrix.platform }} -Configuration ${{ matrix.configuration }} }
+          try { & tools/windows-install.ps1 -Prefix "$env:RUNNER_TEMP\control-prefix" -Platform ${{ matrix.platform }} }
           catch { $failed = $_.Exception.Message -match "no-such-port\.dll has no notice" }
           finally { Remove-Item -LiteralPath $stray }
           if (-not $failed) { throw "a DLL without a notice did not fail the install" }
