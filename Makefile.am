@@ -36,6 +36,24 @@ EXTRA_DIST = INSTALL.Linux \
 winprofiledir = $(datadir)/httrack
 dist_winprofile_DATA = data/winprofile-keys.tsv
 
+# The licenses of the code built into libhttrack, for front ends that bundle it.
+# tools/windows-install.ps1 writes the same file on Windows.
+noticesdir = $(docdir)
+notices_DATA = THIRD-PARTY-NOTICES.txt
+CLEANFILES = THIRD-PARTY-NOTICES.txt
+# The tarball carries no debian/, so it ships debian/copyright under this name.
+DEBIAN_COPYRIGHT = copyright-debian.txt
+find_copyright = c=$(srcdir)/debian/copyright; test -r $$c || c=$(srcdir)/$(DEBIAN_COPYRIGHT)
+THIRD-PARTY-NOTICES.txt: $(srcdir)/license.txt $(srcdir)/license-psl.txt
+	$(AM_V_GEN)$(find_copyright); rule=`printf '%078d' 0 | tr 0 =`; \
+	section() { printf '%s\n%s\n%s\n\n' "$$rule" "$$1" "$$rule" && cat "$$2" && echo; }; \
+	{ section "httrack (libhttrack, httrack)" $$c && \
+	  section "httrack: GNU General Public License, version 3" $(srcdir)/license.txt && \
+	  section "httrack: Public Suffix List" $(srcdir)/license-psl.txt; } >$@-t && mv $@-t $@
+
+dist-hook:
+	$(find_copyright); cp $$c $(distdir)/$(DEBIAN_COPYRIGHT)
+
 # The suite's staged installs serialise on this; a killed holder leaves it behind.
 clean-local:
 	-rm -f $(builddir)/.install-lock
