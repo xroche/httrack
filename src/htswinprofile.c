@@ -707,6 +707,12 @@ static hts_boolean wp_has_file_scheme(const char *d) {
   return HTS_FALSE;
 }
 
+/* Does D, an address with no scheme, carry a login, which the engine reads
+   up to the last '@' before the path? */
+static hts_boolean wp_bare_login(const char *d) {
+  return memchr(d, '@', strcspn(d, "/\\")) != NULL;
+}
+
 static hts_boolean wp_decoded_address_ok(const char *d) {
   static const char *const web[] = {HTS_SPAN_WORDS("http", "https", "ftp")};
   hts_boolean behind = HTS_FALSE;
@@ -724,17 +730,19 @@ static hts_boolean wp_decoded_address_ok(const char *d) {
     while (hts_isalpha((unsigned char) *a))
       a++;
     if (*a != ':')
-      return HTS_TRUE;
+      return behind || from != d || !wp_bare_login(d);
     scheme = hts_span_between(from, a);
     if (hts_span_eq_ci(scheme, hts_span_of("file")))
       return HTS_FALSE;
     if (hts_span_index_ci(scheme, web) < 0) {
       const hts_span rest = hts_span_of(a + 1);
-      const hts_span port = hts_span_at(rest.p, hts_span_find_any(rest, "/?#"));
+      const hts_span port =
+          hts_span_at(rest.p, hts_span_find_any(rest, "/\\?#"));
 
-      /* "user:pw@" or "host:port" behind a scheme or a "//", or a bare
-         "host:port" */
-      return behind || from != d || (port.len != 0 && hts_span_is_digits(port));
+      /* "user:pw@" or "host:port" behind a scheme or a "//" */
+      if (behind || from != d)
+        return HTS_TRUE;
+      return hts_span_is_digits(port) && !wp_bare_login(d);
     }
     behind = HTS_TRUE;
     d = a + 1;
@@ -764,23 +772,15 @@ static hts_boolean wp_url_ok(const char *w) {
 }
 
 /* Is W an address wp_url_ok() passes, ending in the login bundle named after
-   its own host, as the GUIs write it? */
+   the host the engine scopes it to? No escape or '@' may move that host. */
 static hts_boolean wp_bundle_ok(const char *w) {
   const char *const at = strstr(w, HTS_BUNDLE_SUFFIX);
-  const char *const name = at != NULL ? at + strlen(HTS_BUNDLE_SUFFIX) : NULL;
-  char url[HTS_CDLMAXSIZE];
-  hts_span host;
+  char url[HTS_CDLMAXSIZE], host[HTS_URLMAXSIZE];
 
-  if (at == NULL || hts_bundle_refusal(w) != NULL || strchr(w, '@') != NULL ||
-      !hts_span_copy(hts_span_between(w, at), url, sizeof(url)))
-    return HTS_FALSE;
-  host = hts_span_of(url);
-  if (hts_span_starts_with_ci(host, hts_span_of("http://")))
-    host = hts_span_skip(host, 7);
-  else if (hts_span_starts_with_ci(host, hts_span_of("https://")))
-    host = hts_span_skip(host, 8);
-  host.len = hts_span_find_any(host, ":/\\?#");
-  return hts_span_eq_ci(host, hts_span_of(name)) && wp_url_ok(url);
+  return at != NULL && strpbrk(w, "@%&") == NULL &&
+         hts_buf_put_span(HTS_BUF(url), hts_span_between(w, at)) &&
+         cookie_url_host(url, HTS_BUF(host)) &&
+         hts_streq_ci(host, at + strlen(HTS_BUNDLE_SUFFIX)) && wp_url_ok(url);
 }
 
 /* May W, a filter word, go on the command line? A rule may, and an address
@@ -791,6 +791,7 @@ static hts_boolean wp_address_ok(const char *w) {
   /* the engine splits rules on control bytes, so one could hide a seed */
   if (w[0] == '+' || w[0] == '-')
     return wp_printable(w, HTS_TRUE);
+  /* an upper-case suffix goes to wp_bundle_ok() too, which refuses it */
   return strstrcase(w, HTS_BUNDLE_SUFFIX) != NULL ? wp_bundle_ok(w)
                                                   : wp_url_ok(w);
 }

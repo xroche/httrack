@@ -782,15 +782,26 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                       "http://a/#httrack-bundle=a/",
                                       "http://a:p@b/#httrack-bundle=a",
                                       "http://con/#httrack-bundle=con",
-                                      "a/#file:///x#httrack-bundle=a"};
-  /* hts_winprofile_allowed() takes each alone. */
+                                      "a/#file:///x#httrack-bundle=a",
+                                      "x:8080#@b",
+                                      "a.b:80?@c",
+                                      "a.b:p@c",
+                                      "a.b&#64;c",
+                                      "a.b:&#64;c/#httrack-bundle=a.b",
+                                      "http:b/#httrack-bundle=http",
+                                      "ftp://b/#httrack-bundle=ftp",
+                                      "http://ab/#httrack-bundle=a",
+                                      "http://a/#httrack-bundle=ab"};
+  /* Each must be allowed. */
   static const char *const address[] = {
       "localhost:8080",
       "localhost:8080/x",
       "intranet:8000/wiki",
       "https://a.example/#httrack-bundle=a.example",
       "https://A.Example:8443/x#httrack-bundle=a.example",
-      "a.example/#httrack-bundle=a.example"};
+      "a.example/#httrack-bundle=a.example",
+      "a.example/x@y",
+      "http://a/#httrack-bundle=a"};
   static const char *const no_value[] = {"-F", "-O"};
   /* Each turns into an option once the engine reads -& as -%. */
   static const char *const amp[] = {"-&c1.0V", "-&c1.0O", "-&c1.0i", "-&c1.0h",
