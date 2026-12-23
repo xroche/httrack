@@ -791,7 +791,12 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                       "http:b/#httrack-bundle=http",
                                       "ftp://b/#httrack-bundle=ftp",
                                       "http://ab/#httrack-bundle=a",
-                                      "http://a/#httrack-bundle=ab"};
+                                      "http://a/#httrack-bundle=ab",
+                                      "h:80\\@b/",
+                                      "a.b:80\\@c/",
+                                      "//u:p@b/",
+                                      "//a.b:p@c/",
+                                      "\\\\u:p@b/"};
   /* Each must be allowed. */
   static const char *const address[] = {
       "localhost:8080",
@@ -801,7 +806,8 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       "https://A.Example:8443/x#httrack-bundle=a.example",
       "a.example/#httrack-bundle=a.example",
       "a.example/x@y",
-      "http://a/#httrack-bundle=a"};
+      "http://a/#httrack-bundle=a",
+      "//a.example:8080/x"};
   static const char *const no_value[] = {"-F", "-O"};
   /* Each turns into an option once the engine reads -& as -%. */
   static const char *const amp[] = {"-&c1.0V", "-&c1.0O", "-&c1.0i", "-&c1.0h",
@@ -935,6 +941,15 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       return 1;
     }
   assertf(!hts_winprofile_allowed(no_value, 2));
+  {
+    static const char *const proxied[] = {"-P", "p:3128",
+                                          "http://a/#httrack-bundle=a"};
+    int bad;
+
+    assertf(!hts_profile_words_safe(3, proxied, &bad) && bad == 2);
+    assertf(hts_profile_words_safe(2, proxied, &bad));
+    assertf(hts_profile_words_safe(1, proxied + 2, &bad));
+  }
   for (i = 0; i < sizeof(address) / sizeof(address[0]); i++)
     if (!hts_winprofile_allowed(&address[i], 1)) {
       fprintf(stderr, "winprofile-hostile: %s was refused\n", address[i]);

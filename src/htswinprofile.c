@@ -710,7 +710,7 @@ static hts_boolean wp_has_file_scheme(const char *d) {
 /* Does D, an address with no scheme, carry a login, which the engine reads
    up to the last '@' before the path? */
 static hts_boolean wp_bare_login(const char *d) {
-  return memchr(d, '@', strcspn(d, "/\\")) != NULL;
+  return memchr(d, '@', strcspn(d, "/")) != NULL;
 }
 
 static hts_boolean wp_decoded_address_ok(const char *d) {
@@ -730,7 +730,7 @@ static hts_boolean wp_decoded_address_ok(const char *d) {
     while (hts_isalpha((unsigned char) *a))
       a++;
     if (*a != ':')
-      return behind || from != d || !wp_bare_login(d);
+      return behind || !wp_bare_login(from);
     scheme = hts_span_between(from, a);
     if (hts_span_eq_ci(scheme, hts_span_of("file")))
       return HTS_FALSE;
@@ -739,10 +739,10 @@ static hts_boolean wp_decoded_address_ok(const char *d) {
       const hts_span port =
           hts_span_at(rest.p, hts_span_find_any(rest, "/\\?#"));
 
-      /* "user:pw@" or "host:port" behind a scheme or a "//" */
-      if (behind || from != d)
+      /* "user:pw@" or "host:port" behind a scheme */
+      if (behind)
         return HTS_TRUE;
-      return hts_span_is_digits(port) && !wp_bare_login(d);
+      return hts_span_is_digits(port) && !wp_bare_login(from);
     }
     behind = HTS_TRUE;
     d = a + 1;
@@ -1180,7 +1180,8 @@ static hts_boolean wp_word_allowed(const char *w, const char *value,
 /* An option that only passed hts_check_option() is refused here. */
 HTSEXT_API hts_boolean hts_profile_words_safe(int n, const char *const *words,
                                               int *bad_index) {
-  int i;
+  hts_boolean proxy = HTS_FALSE;
+  int i, bundle = -1;
 
   if (bad_index != NULL)
     *bad_index = -1;
@@ -1199,8 +1200,19 @@ HTSEXT_API hts_boolean hts_profile_words_safe(int n, const char *const *words,
         *bad_index = i;
       return HTS_FALSE;
     }
+    if (strcmp(words[i], "-P") == 0)
+      proxy = HTS_TRUE;
+    else if (bundle < 0 && words[i][0] != '+' && words[i][0] != '-' &&
+             strstrcase(words[i], HTS_BUNDLE_SUFFIX) != NULL)
+      bundle = i;
     if (took)
       i++;
+  }
+  /* the profile's proxy would read the login bundle's headers */
+  if (proxy && bundle >= 0) {
+    if (bad_index != NULL)
+      *bad_index = bundle;
+    return HTS_FALSE;
   }
   return HTS_TRUE;
 }
