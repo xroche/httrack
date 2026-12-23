@@ -1141,7 +1141,9 @@ static hts_boolean wp_word_allowed(const char *w, const char *value,
   else if (wp_is_option(StringBuff(cw)))
     ok = wp_flag_known(StringBuff(cw));
   else
-    ok = StringLength(cw) != 0 && wp_address_ok(StringBuff(cw)) &&
+    /* the engine reads \f and \v as a space, but no profile sends them */
+    ok = StringLength(cw) != 0 && strpbrk(w, "\f\v") == NULL &&
+         wp_address_ok(StringBuff(cw)) &&
          hts_check_option(StringBuff(cw)) == HTS_LIVE_OK;
   StringFree(cw);
   StringFree(cv);

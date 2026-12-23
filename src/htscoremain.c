@@ -1113,7 +1113,8 @@ static hts_live_result check_detached(const char *name, const char *val) {
 void cmdl_clean_word(char *word) {
   char *a;
 
-  while ((a = strpbrk(word, "\r\n\t")) != NULL)
+  /* the start list splits on all of them, so a word must stay one token */
+  while ((a = strpbrk(word, "\r\n\t\f\v")) != NULL)
     *a = ' ';
   if (strcmp(word, HTS_NOPARAM) == 0 || strcmp(word, HTS_NOPARAM2) == 0)
     word[0] = '\0';

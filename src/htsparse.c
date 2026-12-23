@@ -4941,6 +4941,11 @@ capture_link(parse_state *const ps, const parse_link *const lk,
   } // if ok==0
 
   assertf(eadr - ps->html >= 0); // Should not go back
+  /* a start-list line is one URL, so never read its rest as another link */
+  if (ptr == 0 && quote == '\n' && eadr > ps->html) {
+    while (eadr < r->adr + r->size && eadr[-1] != '\n')
+      eadr++;
+  }
   if (eadr > ps->html) {
     hts_automate_increment(saut, (int) (eadr - 1 - ps->html));
   }

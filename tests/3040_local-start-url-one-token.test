@@ -1,0 +1,46 @@
+#!/bin/bash
+#
+# Each start URL or filter word reaches the crawl as one URL, whatever it holds.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+require_httrack
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_onetoken.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+
+echo canary-3040 >"$tmp/secret.txt"
+echo '<html><body><a href="b.html">b</a></body></html>' >"$tmp/a.html"
+echo '<html><body>page-b</body></html>' >"$tmp/b.html"
+
+# Mirror these arguments into a new directory and print its path.
+mirror() {
+    local out rc=0
+    out=$(mktemp -d "$tmp/out.XXXXXX")
+    httrack -O "$out" "$@" -q -%v0 --robots=0 --timeout=2 --retries=0 \
+        >"$out.log" 2>&1 || rc=$?
+    [ "$rc" -lt 128 ] || fail "httrack died with status $rc: $(<"$out.log")"
+    grep -qs "launched on" "$out/hts-log.txt" ||
+        fail "httrack did not start for $(printf '%q ' "$@"): $(<"$out.log")"
+    echo "$out"
+}
+
+out=$(mirror "file://$tmp/secret.txt")
+grep -rqs canary-3040 "$out" || fail "control: a file:// start URL was not copied"
+
+# a fragment is dropped, and the page and its links are still mirrored
+out=$(mirror "file://$tmp/a.html#top")
+grep -rqs --include=b.html page-b "$out" || fail "a start URL with a fragment lost its links"
+
+pad=$(printf '%400s' '')
+for word in "127.0.0.1:9/a#file://$tmp/secret.txt" \
+    "127.0.0.1:9/${pad}file://$tmp/secret.txt" \
+    "+x"$'\v'"file://$tmp/secret.txt" "-x"$'\f'"file://$tmp/secret.txt"; do
+    out=$(mirror 127.0.0.1:9/ "$word")
+    if grep -rqs canary-3040 "$out"; then
+        fail "a second URL was read from $(printf '%q' "$word")"
+    fi
+done
