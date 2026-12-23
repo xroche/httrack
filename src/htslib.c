@@ -4729,7 +4729,7 @@ hts_boolean hts_ssl_check_cert(SSL *ssl, const char *url_adr) {
   if (ssl_ca_state == 0) {
     // "//" stops OpenSSL from first trying a file of that name
     static const char store[] = "org.openssl.winstore://";
-    // adding the lookup opens nothing, so open the store once to know it works
+    // older OpenSSL adds the lookup without opening the store, so probe it
     OSSL_STORE_CTX *const probe =
         OSSL_STORE_open(store, NULL, NULL, NULL, NULL);
 
@@ -4740,7 +4740,7 @@ hts_boolean hts_ssl_check_cert(SSL *ssl, const char *url_adr) {
             : -1;
     if (probe != NULL)
       (void) OSSL_STORE_close(probe);
-    else // the failed open queued errors a later SSL_get_error() would read
+    if (ssl_ca_state != 1) // a later SSL_get_error() would read these errors
       ERR_clear_error();
   }
 #else
