@@ -1,0 +1,58 @@
+#!/bin/bash
+#
+# A tag name runs to a blank, '/' or '>', as in a browser: "<base-x>" and
+# '<BASE"X=...>' set no base, and "<img/src=x>" has a src. A \v is no blank.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+work=$(mktemp -d)
+cleanup_push rm -rf "$work"
+root="$work/root"
+mkdir -p "$root/sub"
+
+pages=(img slash dash quoted vtab vbase word applet swap spaced)
+for p in "${pages[@]}"; do
+    printf '<a href="%s.html">%s</a>\n' "$p" "$p"
+done >"$root/index.html"
+printf '%s\n' '<img/src=a.png><a/href=b.html>t</a>' >"$root/img.html"
+printf '%s\n' '<base/href=sub/><a href=c.html>t</a>' >"$root/slash.html"
+printf '%s\n' '<base-x href=sub/><a href=d.html>t</a>' >"$root/dash.html"
+printf '%s\n' '<BASE"X="YY"HREF=sub/><a href=e.html>t</a>' >"$root/quoted.html"
+printf '<a\vhref=f.html>t</a>\n' >"$root/vtab.html"
+printf '<base\vx href=sub/><a href=h.html>t</a>\n' >"$root/vbase.html"
+# a '/' inside a value starts no attribute
+printf '%s\n' '<img alt="x/src=bad.png" src=i.png><p title=a/href=bad.html>t</p>' >"$root/word.html"
+# the swap moves codebase= before code= when "/>" ends the tag too
+printf '%s\n' '<applet code="A.class" codebase="cb/"/>j' >"$root/applet.html"
+# after the swap, code= is still read at its new place
+printf '%s\n' '<applet code="A.class" codebase=c2/>j' >"$root/swap.html"
+mkdir -p "$root/cb" "$root/c2"
+echo stub >"$root/cb/A.class"
+echo stub >"$root/c2/A.class"
+# "< head" is no <head>, so the footer goes before <body>
+printf '%s\n' '<html>< head><title>t</title><body>x</body></html>' >"$root/spaced.html"
+for f in a.png i.png bad.png; do
+    echo stub >"$root/$f"
+done
+for f in b c d e f h bad; do
+    echo '<html>t</html>' >"$root/$f.html"
+    echo '<html>t</html>' >"$root/sub/$f.html"
+done
+
+bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
+    --found a.png --found b.html \
+    --found sub/c.html --not-found c.html \
+    --found d.html --not-found sub/d.html \
+    --file-matches dash.html '<a href="?d\.html"?>' \
+    --found e.html --not-found sub/e.html \
+    --not-found f.html \
+    --found h.html --not-found sub/h.html \
+    --found i.png --not-found bad.png --not-found bad.html \
+    --file-matches word.html '^<img alt="x/src=bad\.png" src=i\.png><p title=a/href=bad\.html>t</p>$' \
+    --found c2/A.class \
+    --file-matches applet.html '^<applet / codebase="cb/" code="A\.class">j$' \
+    --file-matches spaced.html '^<html>< head><title>t</title>$' \
+    httrack BASEURL/index.html -q -%v0 -r3

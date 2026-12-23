@@ -2753,3 +2753,13 @@ a</></b>c	D1-4; E4-8 n6-7
 <script><!--><script></script>x</script><a href=y>	S0-8 n1-7; E21-30 n23-29; E31-40 n33-39; S40-50 n41-42 @43-47=48-49
 <script><!---><script></script></script><a href=w>	S0-8 n1-7; E22-31 n24-30; E31-40 n33-39; S40-50 n41-42 @43-47=48-49
 <script><!--<script>--</script>><script></script></script><a href=z>	S0-8 n1-7; E49-58 n51-57; S58-68 n59-60 @61-65=66-67
+# --- attrwalk-cases.txt
+<applet code=a codebase=b>x	S0-26 n1-7 @8-12=13-14 @15-23=24-25
+<img alt="see xml:base=u onload=f x" src=a>	S0-43 n1-4 @5-8="10-35 @37-40=41-42
+<applet alt='a code=x > y' code = "c">	S0-38 n1-7 @8-11='13-25 @27-31="35-36
+<applet alt=it's x=< codebase=c>	S0-32 n1-7 @8-11=12-16 @17-18=19-20 @21-29=30-31
+<p a="1"b='2' c d=e/>	S0-21 n1-2 @3-4="6-7 @8-9='11-12 @14-15 @16-17=18-20
+<p=x a>	S0-7 n1-4 @5-6
+<base/href=x>	S0-13 n1-5 @6-10=11-12
+<p a="x>y code=z	S0-16 n1-2 cut
+<p a	S0-4 n1-2 cut

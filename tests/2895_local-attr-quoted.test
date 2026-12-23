@@ -9,8 +9,6 @@ set -euo pipefail
 # shellcheck source=tests/testlib.sh
 . "${0%"${0##*/}"}./testlib.sh"
 
-httrack -#test=attrwalk
-
 work=$(mktemp -d)
 cleanup_push rm -rf "$work"
 root="$work/root"
