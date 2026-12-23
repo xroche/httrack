@@ -352,30 +352,35 @@ jobs:
           $tree = "src\vcpkg_installed\$arch-windows\$arch-windows"
           $out = (Resolve-Path "src\${{ matrix.platform }}\Release").Path
           $tmp = $env:RUNNER_TEMP
-          # Loading this config fails, because the provider it activates does not exist.
+          $marker = "$tmp\planted-loaded"
+          # The planted DLL leaves a marker file when anything loads it.
+          Set-Content -LiteralPath "$tmp\planted.c" -Value @(
+            "#include <windows.h>", "#include <stdio.h>", "#include <stdlib.h>",
+            "BOOL WINAPI DllMain(HINSTANCE h, DWORD r, LPVOID p) {",
+            "  const char *f = getenv(""PLANTED_MARKER""); FILE *fp;",
+            "  if (r == DLL_PROCESS_ATTACH && f != NULL && (fp = fopen(f, ""w"")) != NULL) fclose(fp);",
+            "  return TRUE; }",
+            "__declspec(dllexport) int OSSL_provider_init(void) { return 0; }")
+          cl /nologo /LD "$tmp\planted.c" /Fo"$tmp\planted.obj" /Fe"$tmp\planted.dll"
+          if ($LASTEXITCODE -ne 0) { throw "the planted DLL did not build" }
           Set-Content -LiteralPath "$tmp\planted.cnf" -Value @(
-            "config_diagnostics = 1", "openssl_conf = init", "[init]", "providers = prov",
-            "[prov]", "planted = planted_sect", "[planted_sect]", "activate = 1")
-          # Exits 10 when a default init succeeds and 20 when it fails. No FILE * goes to
-          # OpenSSL, because without applink OpenSSL aborts with exit 1.
+            "openssl_conf = init", "[init]", "providers = prov", "[prov]", "planted = planted_sect",
+            "[planted_sect]", "module = $("$tmp\planted.dll" -replace '\\', '/')", "activate = 1")
           Set-Content -LiteralPath "$tmp\probe.c" -Value @(
-            "#include <stdio.h>", "#include <openssl/ssl.h>", "#include <openssl/err.h>",
-            "int main(void) { char buf[256]; unsigned long e;",
-            "  int ok = OPENSSL_init_ssl(0, NULL) == 1;",
-            "  while ((e = ERR_get_error()) != 0) { ERR_error_string_n(e, buf, sizeof(buf)); printf(""%s\n"", buf); }",
-            "  printf(""init ok=%d\n"", ok); return ok ? 10 : 20; }")
+            "#include <openssl/ssl.h>", "int main(void) { return OPENSSL_init_ssl(0, NULL) == 1 ? 0 : 1; }")
           cl /nologo /I "$tree\include" "$tmp\probe.c" /Fo"$tmp\probe.obj" /Fe"$tmp\probe.exe" `
             /link /LIBPATH:"$tree\lib" libssl.lib libcrypto.lib
           if ($LASTEXITCODE -ne 0) { throw "the probe did not build" }
           $env:PATH = "$out;$env:PATH"
-          & "$tmp\probe.exe"
-          if ($LASTEXITCODE -ne 10) { throw "the probe exited $LASTEXITCODE without a planted config" }
+          $env:PLANTED_MARKER = $marker
           $env:OPENSSL_CONF = "$tmp\planted.cnf"
-          # Control: a default init must fail on this config, or the check below proves nothing.
+          # Control: a default OpenSSL init must load the planted DLL, or the check below proves nothing.
           & "$tmp\probe.exe"
-          if ($LASTEXITCODE -ne 20) { throw "OpenSSL accepted the planted config (exit $LASTEXITCODE), so it cannot test httrack" }
+          if (-not (Test-Path -LiteralPath $marker)) { throw "a default OpenSSL init did not load the planted DLL, so it cannot test httrack" }
+          Remove-Item -LiteralPath $marker
           & "$out\httrack.exe" --version
-          if ($LASTEXITCODE -ne 0) { throw "httrack.exe read the planted openssl.cnf" }
+          if ($LASTEXITCODE -ne 0) { throw "httrack.exe exited $LASTEXITCODE" }
+          if (Test-Path -LiteralPath $marker) { throw "httrack.exe read the planted openssl.cnf and loaded its DLL" }
 
       - name: Restore the WSL rootfs
         if: env.RUNNABLE == 'true'
