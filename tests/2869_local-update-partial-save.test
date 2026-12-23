@@ -28,7 +28,7 @@ printf '<html><body>gone</body></html>\n' >"$work/root/gone.html"
 printf 'not really a png\n' >"$work/root/i.png"
 
 tree() { # tree DIR -- every mirrored file outside hts-cache
-    (cd "$1" && find . -path ./hts-cache -prune -o -path ./hts-log.txt -prune \
+    (cd "$1" && find . -path ./hts-cache -prune -o -path ./hts-log.txt -prune -o -path ./hts-changes.json -prune \
         -o -type f -print | LC_ALL=C sort)
 }
 
@@ -43,12 +43,14 @@ done
 for p in 0 1 2; do
     cp -R "$work/m" "$work/m$p"
     run_with_timeout 120 "$httrack_bin" --update -O "$work/m$p" "${common[@]}" "-p$p" \
-        >"$work/p$p.log" 2>&1
+        --changes >"$work/p$p.log" 2>&1
     tree "$work/m$p" >"$work/tree-p$p"
     diff "$work/tree1" "$work/tree-p$p" >"$work/diff-p$p" ||
         fail_dump "--update -p$p deleted part of the earlier mirror" "$work/diff-p$p"
     assert_eq 1 "$(count_matching_lines "p$p does not save every file type" \
         "$work/m$p/hts-log.txt")" "-p$p warning"
+    grep -q '"purged": false' "$work/m$p/hts-changes.json" ||
+        fail_dump "--changes reports a purge under -p$p" "$work/m$p/hts-changes.json"
     ok "--update -p$p keeps the earlier mirror"
 done
 
@@ -57,9 +59,11 @@ printf '<html><body><a href="b.html">b</a> <img src="i.png"></body></html>\n' \
     >"$work/root/index.html"
 rm "$work/root/gone.html"
 run_with_timeout 120 "$httrack_bin" --update -O "$work/m" "${common[@]}" \
-    >"$work/update.log" 2>&1
+    --changes >"$work/update.log" 2>&1
 test ! -e "$work/m/127.0.0.1_$port/gone.html" ||
     fail_dump "a plain --update no longer purges a dropped page" "$work/m/hts-log.txt"
 assert_file "$work/m/127.0.0.1_$port/b.html" "plain update"
 assert_file "$work/m/127.0.0.1_$port/i.png" "plain update"
+grep -q '"purged": true' "$work/m/hts-changes.json" ||
+    fail_dump "--changes misses the purge" "$work/m/hts-changes.json"
 ok "a plain --update still purges the dropped page"

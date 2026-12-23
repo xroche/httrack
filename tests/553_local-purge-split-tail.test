@@ -72,7 +72,6 @@ test ! -e "${out}/${prefix}${urlpath}" ||
 # 404, which -o0 keeps off disk.
 mkdir -p "${root}/a/b"
 printf 'x\n' >"${root}/a/b/f.txt"
-printf '<html>hi</html>\n' >"${root}/other.html"
 for logopt in -q -Q; do
     parent="${tmpdir}/empty-parent${logopt}"
     mirror="${parent}/mirror"

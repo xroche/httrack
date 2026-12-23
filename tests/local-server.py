@@ -6876,7 +6876,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.route_big()
             return True
         if path.startswith("/bigerror/"):
-            # past the 32 KB below which a run that saved nothing rolls back
+            # Big enough that a run saving nothing is not rolled back.
             body = b"x" * 40000
             self.send_response(404)
             self.send_header("Content-Type", "text/html")
