@@ -736,7 +736,11 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                         "--cookies-file"};
   /* Each reaches a local file, a post file, a list or a login bundle once
      the engine decodes it, so each is dropped from the filter field. */
-  static const char *const local[] = {"http://file:///etc/passwd",
+  static const char *const local[] = {"#file:///etc/passwd",
+                                      "a#FILE:///etc/passwd",
+                                      "http://h/#file:///etc/passwd",
+                                      "a.com/profile:1#file:///etc/passwd",
+                                      "http://file:///etc/passwd",
                                       "HTTP://FiLe:///etc/passwd",
                                       "ftp://http://file:/etc/passwd",
                                       "//file:///etc/passwd",

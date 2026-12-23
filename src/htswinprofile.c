@@ -696,13 +696,24 @@ static hts_boolean wp_is_option(const char *w) {
 }
 
 /* Is the decoded address D free of '@', posts, bundles and non-web schemes? */
+/* Does D hold a "file:" no letter or digit sticks to? The engine reads one
+   behind a '#' or a space as a local file. */
+static hts_boolean wp_has_file_scheme(const char *d) {
+  const char *f;
+
+  for (f = d; (f = strstrcase(f, "file:")) != NULL; f++)
+    if (f == d || !hts_isalnum((unsigned char) f[-1]))
+      return HTS_TRUE;
+  return HTS_FALSE;
+}
+
 static hts_boolean wp_decoded_address_ok(const char *d) {
   static const char *const web[] = {HTS_SPAN_WORDS("http", "https", "ftp")};
   hts_boolean behind = HTS_FALSE;
 
   while (*d == ' ')
     d++;
-  if (*d == '@' || strstrcase(d, POSTTOK) != NULL ||
+  if (*d == '@' || wp_has_file_scheme(d) || strstrcase(d, POSTTOK) != NULL ||
       strstrcase(d, HTS_BUNDLE_SUFFIX) != NULL || !wp_printable(d, HTS_TRUE))
     return HTS_FALSE;
   for (;;) {
