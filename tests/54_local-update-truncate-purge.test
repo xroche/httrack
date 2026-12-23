@@ -29,3 +29,11 @@ bash "$top_srcdir/tests/local-crawl.sh" \
     --file-matches 'uptruncbin/stay.html' 'BINSTAY-V2' \
     --not-found 'uptruncbin/gone.html' \
     httrack 'BASEURL/uptruncbin/index.html'
+
+# A cut body stays a cut transfer when a minimum-size rule refuses its bytes.
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --rerun-args '--update' \
+    --log-found 'incomplete transfer.*uptrunc/file\.bin' \
+    --log-not-found 'File too big' \
+    --file-min-bytes 'uptrunc/file.bin' 32768 \
+    httrack 'BASEURL/uptrunc/index.html' '-*/uptrunc/file.bin*[<20]'
