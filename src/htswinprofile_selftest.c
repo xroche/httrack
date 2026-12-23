@@ -737,6 +737,8 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
   /* Each reaches a local file, a post file, a list or a login bundle once
      the engine decodes it, so each is dropped from the filter field. */
   static const char *const local[] = {"#file:///etc/passwd",
+                                      "+x\vfile:///etc/passwd",
+                                      "-x\ffile:///etc/passwd",
                                       "a#FILE:///etc/passwd",
                                       "http://h/#file:///etc/passwd",
                                       "a.com/profile:1#file:///etc/passwd",

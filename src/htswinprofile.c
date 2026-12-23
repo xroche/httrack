@@ -763,7 +763,8 @@ static hts_boolean wp_url_ok(const char *w) {
 static hts_boolean wp_address_ok(const char *w) {
   if (wp_prescanned(w))
     return HTS_FALSE;
-  return w[0] == '+' || w[0] == '-' || wp_url_ok(w);
+  /* the engine splits rules on control bytes, so one could hide a seed */
+  return w[0] == '+' || w[0] == '-' ? wp_printable(w, HTS_TRUE) : wp_url_ok(w);
 }
 
 /* hts_scan_token() over KEY's value: each --host-alias rule, glued across a
