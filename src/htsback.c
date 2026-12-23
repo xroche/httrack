@@ -1197,6 +1197,17 @@ hts_boolean back_transfer_failed(const int statuscode) {
   }
 }
 
+hts_boolean back_keeps_previous_copy(httrackp *opt, htsblk *r,
+                                     const char *save) {
+  LLint size;
+
+  if (r->statuscode != STATUSCODE_TOO_BIG)
+    return back_transfer_failed(r->statuscode);
+  size = fsize_utf8(save);
+  return size >= 0 && !istoobig(opt, size, opt->maxfile_html,
+                                opt->maxfile_nonhtml, r->contenttype);
+}
+
 hts_boolean back_finalize_backup(httrackp *opt, lien_back *const back,
                                  hts_boolean commit, hts_fetch_end *end) {
   const hts_boolean wanted = commit;
@@ -1293,10 +1304,12 @@ void back_restore_failed(httrackp *opt, struct_back *sback, int i) {
 
   /* none may wait */
   (void) !back_finalize_backup(opt, back, HTS_FALSE, &sback->end[i]);
-  if (back->testmode || !back_transfer_failed(back->r.statuscode))
+  if (back->testmode || !back_keeps_previous_copy(opt, &back->r, back->url_sav))
     return;
-  back_drop_cut_spill(opt, back, &sback->end[i]); // before it is noted below
-  hts_changes_unfinished(opt, back->url_sav);
+  if (back_transfer_failed(back->r.statuscode)) {
+    back_drop_cut_spill(opt, back, &sback->end[i]); // before it is noted below
+    hts_changes_unfinished(opt, back->url_sav);
+  }
   (void) back_note_standing_copy(opt, back,
                                  &sback->end[i]); /* none may stand */
 }
@@ -1961,7 +1974,8 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
   }
   /* Note the surviving copy, or the end-of-update purge drops what this run
      never managed to replace (#746). */
-  if (!back[p].testmode && back_transfer_failed(back[p].r.statuscode) &&
+  if (!back[p].testmode &&
+      back_keeps_previous_copy(opt, &back[p].r, back[p].url_sav) &&
       back_note_standing_copy(opt, &back[p], &sback->end[p])) {
     /* This run stored no entry, and the entry is what names the copy on the
        next run: keep the previous one (#1421). */

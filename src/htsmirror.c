@@ -676,9 +676,8 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                             r->statuscode, r->msg);
           }
 
-          /* No response does not mean the links are gone. Keep this test equal
-             to the one that keeps the previous copy (#746). */
-          if (back_transfer_failed(r->statuscode) &&
+          /* The previous copy stands, so the links it holds are not gone. */
+          if (back_keeps_previous_copy(opt, r, heap_sav(opt, ptr)) &&
               !heap_at(opt, ptr)->testmode &&
               hts_link_may_carry_links(opt, cache, heap_adr(opt, ptr),
                                        heap_fil(opt, ptr),

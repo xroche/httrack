@@ -245,9 +245,13 @@ void back_maydelete(httrackp *opt, cache_back *cache, struct_back *sback,
 void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
                    const int p);
 /* Did the fetch fail to produce a response, as opposed to the engine
-   deliberately passing the resource over? Only the latter may be purged, so
-   this also decides whether the previous copy survives the update (#746). */
+   deliberately passing the resource over? */
 HTS_CHECK_RESULT hts_boolean back_transfer_failed(const int statuscode);
+/* Does the copy at save survive the update of answer r (#746)? A failed fetch
+   keeps it, and so does a refusal over -m when the copy still fits -m, as the
+   page then grew rather than the limit fell. */
+HTS_CHECK_RESULT hts_boolean back_keeps_previous_copy(httrackp *opt, htsblk *r,
+                                                      const char *save);
 /* Is r a server's error answer carrying a cf-mitigated header? A response
    the engine already refused is not one. */
 HTS_CHECK_RESULT hts_boolean back_is_bot_challenge(const htsblk *r);

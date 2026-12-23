@@ -2070,11 +2070,12 @@ class Handler(SimpleHTTPRequestHandler):
     def route_errfail_gone(self):
         self.send_raw(b"<html><body><p>ERRFAIL-GONE</p></body></html>", "text/html")
 
-    # --- boundary: a hub the size cap makes the engine skip on purpose ------
+    # --- a hub the size cap refuses on the update keeps its copy -----------
     BIGFAIL_HUB = b'<html><body><a href="bigchild.html">c</a></body></html>'
 
     def route_bigfail_index(self):
         links = '\t<a href="bighub.html">hub</a>\n'
+        links += '\t<a href="closehub.html">hub</a>\n'
         if self.refetch_pass() == 1:  # biggone.html leaves the site afterwards
             links += '\t<a href="biggone.html">gone</a>\n'
         self.send_html(links)
@@ -2085,6 +2086,15 @@ class Handler(SimpleHTTPRequestHandler):
         if self.refetch_pass() != 1:
             body += b"<!--" + b"x" * 8192 + b"-->"
         self.send_raw(body, "text/html")
+
+    # The same, sent with no Content-Length, so -m cuts it while it arrives.
+    def route_bigfail_closehub(self):
+        if self.refetch_pass() == 1:
+            self.send_raw(self.BIGFAIL_HUB, "text/html")
+        else:
+            self.send_unsized(
+                self.BIGFAIL_HUB + b"<!--" + b"x" * 8192 + b"-->", "text/html"
+            )
 
     def route_bigfail_child(self):
         self.send_raw(b"<html><body><p>BIGFAIL-CHILD</p></body></html>", "text/html")
@@ -6238,6 +6248,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/errfail/errgone.html": route_errfail_gone,
         "/bigfail/index.html": route_bigfail_index,
         "/bigfail/bighub.html": route_bigfail_hub,
+        "/bigfail/closehub.html": route_bigfail_closehub,
         "/bigfail/bigchild.html": route_bigfail_child,
         "/bigfail/biggone.html": route_bigfail_gone,
         "/redirfail/index.html": route_redirfail_index,
