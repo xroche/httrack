@@ -4486,6 +4486,9 @@ capture_link(parse_state *const ps, const parse_link *const lk,
             break;
             /*case '<': */
           case '#':
+            /* a start-list line is one URL, whose '#' is its fragment */
+            if (ptr == 0)
+              break;
             /* a playlist link can start the buffer (#EXTM3U) */
             if (eadr == r->adr || *(eadr - 1) != '&') // &#40;
               ok = 0;

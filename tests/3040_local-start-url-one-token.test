@@ -1,0 +1,33 @@
+#!/bin/bash
+#
+# A start URL or filter word stays one token: no local file hides behind a
+# '#', a vertical tab or a form feed in it.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+require_httrack
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_onetoken.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+
+echo canary-3040 >"$tmp/secret.txt"
+
+# Was the canary copied into the mirror of these arguments?
+copied() {
+    local out
+    out=$(mktemp -d "$tmp/out.XXXXXX")
+    httrack -O "$out" "$@" -q -%v0 --robots=0 --timeout=2 --retries=0 \
+        >"$out.log" 2>&1 || true
+    grep -rqs canary-3040 "$out"
+}
+
+copied "file://$tmp/secret.txt" || fail "control: a file:// start URL was not copied"
+for word in "127.0.0.1:9/a#file://$tmp/secret.txt" \
+    "+x"$'\v'"file://$tmp/secret.txt" "-x"$'\f'"file://$tmp/secret.txt"; do
+    if copied 127.0.0.1:9/ "$word"; then
+        fail "local file copied for $(printf '%q' "$word")"
+    fi
+done
