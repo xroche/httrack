@@ -6875,6 +6875,15 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith("/big/"):
             self.route_big()
             return True
+        if path.startswith("/bigerror/"):
+            # Big enough that a run saving nothing is not rolled back.
+            body = b"x" * 40000
+            self.send_response(404)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return True
         if path.startswith("/filelink/"):
             self.route_filelink()
             return True
