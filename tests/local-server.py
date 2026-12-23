@@ -1400,6 +1400,14 @@ class Handler(SimpleHTTPRequestHandler):
             extra_headers=[("Content-Encoding", "gzip")],
         )
 
+    # The same as a page, which is decoded in memory rather than on disk.
+    def route_warcgz_big_html(self):
+        self.send_raw(
+            gzip.compress(b"<html>" + b" " * 200000 + b"</html>"),
+            "text/html",
+            extra_headers=[("Content-Encoding", "gzip")],
+        )
+
     # 257 MiB of zeros in ~260 KB gzip is just past the default decode cap.
     _warcgz_huge = None
 
@@ -6176,6 +6184,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/warcgz/page.html": route_warcgz_page,
         "/warcgz/data.bin": route_warcgz_data,
         "/warcgz/big.bin": route_warcgz_big,
+        "/warcgz/big.html": route_warcgz_big_html,
         "/warcgz/huge.bin": route_warcgz_huge_bin,
         "/warcgz/huge.html": route_warcgz_huge_html,
         "/codec/index.html": route_codec_index,

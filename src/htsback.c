@@ -1399,9 +1399,9 @@ static int back_unpack_layers(httrackp *opt, lien_back *const back,
 }
 
 /* As back_unpack_layers(), and a filter size rule judges the decoded size. */
-static int back_unpack_body(httrackp *opt, lien_back *const back,
-                            hts_codec codec, const char *unpacked,
-                            const char **layer, LLint cap) {
+static int back_unpack_checked(httrackp *opt, lien_back *const back,
+                               hts_codec codec, const char *unpacked,
+                               const char **layer, LLint cap) {
   const int size = back_unpack_layers(opt, back, codec, unpacked, layer, cap);
 
   if (size >= 0 &&
@@ -1652,7 +1652,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
                      bytes be committed as the page */
                   if (!back[p].r.is_write)
                     deleteaddr(&back[p].r);
-                } else if ((size = back_unpack_body(
+                } else if ((size = back_unpack_checked(
                                 opt, &back[p], codec, unpacked, &layer,
                                 hts_codec_decode_cap(
                                     is_hypertext_mime(opt,
@@ -5051,6 +5051,28 @@ static void back_wait_spill_oversize(httrackp *opt, struct_back *sback, int i,
 }
 #endif
 
+/* Refuse slot i as "File too big", and delete a body written straight to
+   disk. */
+static void back_refuse_too_big(httrackp *opt, struct_back *sback, int i) {
+  lien_back *const back = &sback->lnk[i];
+
+  back_set_too_big(opt, sback, i);
+  // back_finalize() restores a backup over the deleted file, where one exists
+  if (back->r.is_write && back->tmpfile == NULL && back->url_sav[0] != '\0')
+    back_unlink_partial(opt, back, &sback->end[i]);
+}
+
+/* Refuse a complete body over a size filter rule, which no check ran on while
+   the headers gave no length. A coded body is judged once decoded. */
+static void back_check_size_rules(httrackp *opt, struct_back *sback, int i) {
+  const lien_back *const back = &sback->lnk[i];
+
+  if (statuscode_is_http(back->r.statuscode) && !back->r.compressed &&
+      hts_testlinksize(opt, back->url_adr, back->url_fil,
+                       back->r.size / 1024) == -1)
+    back_refuse_too_big(opt, sback, i);
+}
+
 /* The read ended: close the slot, then check the received length. */
 static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
                                    struct_back *sback, int i,
@@ -5058,6 +5080,7 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
   lien_back *const back = sback->lnk;
 
   back_set_finished(opt, sback, i);
+  back_check_size_rules(opt, sback, i);
   /*KA back[i].r.soc=INVALID_SOCKET; */
   if (retour_fread < 0 && retour_fread != READ_EOF) {
     if (statuscode_is_write_error(back[i].r.statuscode)) {
@@ -5137,20 +5160,17 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
   }
 }
 
-/* Refuse slot i as "File too big" once size passes its -m limit, and delete a
-   body written straight to disk. Only istoobig() runs, because
-   back_checksize() costs a filter match per call. Return whether it refused. */
+/* Refuse slot i as "File too big" once size passes its -m limit. Only
+   istoobig() runs, because back_checksize() costs a filter match per call.
+   Return whether it refused. */
 static hts_boolean back_refuse_over_max(httrackp *opt, struct_back *sback,
                                         int i, LLint size) {
-  lien_back *const back = &sback->lnk[i];
+  const lien_back *const back = &sback->lnk[i];
 
   if (!istoobig(opt, size, back->maxfile_html, back->maxfile_nonhtml,
                 back->r.contenttype))
     return HTS_FALSE;
-  back_set_too_big(opt, sback, i);
-  // back_finalize() restores a backup over the deleted file, where one exists
-  if (back->r.is_write && back->tmpfile == NULL && back->url_sav[0] != '\0')
-    back_unlink_partial(opt, back, &sback->end[i]);
+  back_refuse_too_big(opt, sback, i);
   return HTS_TRUE;
 }
 
@@ -5279,6 +5299,7 @@ static void back_wait_chunk_line(httrackp *opt, cache_back *cache,
     } else {                      /* zero-size-chunk-CRLF (end) or error */
       /* End */
       back_set_finished(opt, sback, i);
+      back_check_size_rules(opt, sback, i);
 
       // finalize transfer if not temporary
       if (!IS_DELAYED_EXT(back[i].url_sav)) {
