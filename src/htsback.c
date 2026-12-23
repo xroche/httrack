@@ -1369,9 +1369,9 @@ static void back_report_write_failure(httrackp *opt, lien_back *const back) {
 
 /* Decode tmpfile into unpacked: the transfer coding, then the content coding.
  *layer names the last one run. */
-static int back_unpack_body(httrackp *opt, lien_back *const back,
-                            hts_codec codec, const char *unpacked,
-                            const char **layer, LLint cap) {
+static int back_unpack_layers(httrackp *opt, lien_back *const back,
+                              hts_codec codec, const char *unpacked,
+                              const char **layer, LLint cap) {
   const LLint coded = fsize_utf8(back->tmpfile);
   int size;
 
@@ -1395,6 +1395,18 @@ static int back_unpack_body(httrackp *opt, lien_back *const back,
     errno = 0;
     return -1;
   }
+  return size;
+}
+
+/* As back_unpack_layers(), and a filter size rule judges the decoded size. */
+static int back_unpack_body(httrackp *opt, lien_back *const back,
+                            hts_codec codec, const char *unpacked,
+                            const char **layer, LLint cap) {
+  const int size = back_unpack_layers(opt, back, codec, unpacked, layer, cap);
+
+  if (size >= 0 &&
+      hts_testlinksize(opt, back->url_adr, back->url_fil, size / 1024) == -1)
+    return HTS_CODEC_TOOBIG;
   return size;
 }
 
