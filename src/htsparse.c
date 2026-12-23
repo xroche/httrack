@@ -4486,9 +4486,6 @@ capture_link(parse_state *const ps, const parse_link *const lk,
             break;
             /*case '<': */
           case '#':
-            /* a start-list line is one URL, whose '#' is its fragment */
-            if (ptr == 0)
-              break;
             /* a playlist link can start the buffer (#EXTM3U) */
             if (eadr == r->adr || *(eadr - 1) != '&') // &#40;
               ok = 0;
@@ -4944,6 +4941,11 @@ capture_link(parse_state *const ps, const parse_link *const lk,
   } // if ok==0
 
   assertf(eadr - ps->html >= 0); // Should not go back
+  /* a start-list line is one URL, so never read its rest as another link */
+  if (ptr == 0 && quote == '\n' && eadr > ps->html) {
+    while (eadr < r->adr + r->size && eadr[-1] != '\n' && eadr[-1] != '\0')
+      eadr++;
+  }
   if (eadr > ps->html) {
     hts_automate_increment(saut, (int) (eadr - 1 - ps->html));
   }
