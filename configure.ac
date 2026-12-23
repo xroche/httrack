@@ -1142,6 +1142,13 @@ for hts_p in "$srcdir"/tools/parser-corpus/* "$srcdir"/tools/parser-corpus/*/*; 
 	hts_nparser=`expr $hts_nparser + 1`
 done
 AC_SUBST([PARSER_CORPUS_LIST])
+
+# The tarball carries debian/copyright under another name, because a debian/ there
+# would nest under the one tools/mkdeb.sh overlays.
+AS_IF([test -r "$srcdir/debian/copyright"],
+	[NOTICES_COPYRIGHT='$(srcdir)/debian/copyright'],
+	[NOTICES_COPYRIGHT='$(srcdir)/copyright-debian.txt'])
+AC_SUBST([NOTICES_COPYRIGHT])
 AC_MSG_RESULT([$hts_nparser])
 test "$hts_nparser" -gt 0 || AC_MSG_ERROR([no file matched tools/parser-corpus/*])
 

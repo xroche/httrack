@@ -180,15 +180,20 @@ relink() {
     done <"$mach"
 }
 
-# make install wrote httrack's own notices; add one section per Homebrew keg in
-# Frameworks, and stop on a library whose license cannot be found.
+# Append the license of each Homebrew keg in Frameworks, or fail.
 add_notices() {
     notices="$app/Contents/Resources/share/doc/httrack/THIRD-PARTY-NOTICES.txt"
     test -r "$notices" || fail "no $notices, so the prefix predates the notices"
     tab=$(printf '\t')
     : >"$list"
     while IFS="$tab" read -r base dep; do
-        keg=$(resolved "$dep" | sed -n 's|^\(.*/Cellar/[^/]*/[^/]*\)/.*|\1|p')
+        # A lib/ symlink into the Cellar hides the keg, so follow the file too.
+        real=$dep
+        while [ -L "$real" ]; do
+            t=$(readlink "$real")
+            case "$t" in /*) real=$t ;; *) real=$(dirname "$real")/$t ;; esac
+        done
+        keg=$(resolved "$real" | sed -n 's|^\(.*/Cellar/[^/]*/[^/]*\)/.*|\1|p')
         test -n "$keg" || fail "$dep is not in a Homebrew keg, so its license is unknown"
         printf '%s\t%s\n' "$keg" "$base" >>"$list"
     done <"$fwmap"
@@ -196,9 +201,11 @@ add_notices() {
         {b = b ", " $2} END {if (k != "") print k "\t" b}' >"$deplist"
     rule=$(printf '%078d' 0 | tr 0 =)
     while IFS="$tab" read -r keg bases; do
-        find "$keg" -maxdepth 1 -type f \( -iname 'LICENSE*' -o -iname 'COPYING*' \
-            -o -iname 'NOTICE*' \) | sort >"$otmp"
-        test -s "$otmp" || fail "$keg holds no LICENSE, COPYING or NOTICE file"
+        find "$keg" -maxdepth 1 \( -type f -o -type l \) \( -iname 'LICEN[CS]E*' \
+            -o -iname 'COPYING*' -o -iname 'COPYRIGHT*' -o -iname 'NOTICE*' \) |
+            sort >"$otmp"
+        grep -qiv '/NOTICE[^/]*$' "$otmp" ||
+            fail "$keg holds no LICENSE, LICENCE, COPYING or COPYRIGHT file"
         printf '%s\n%s (%s)\n%s\n\n' "$rule" "$(basename "$(dirname "$keg")")" \
             "$bases" "$rule" >>"$notices"
         while IFS= read -r f; do

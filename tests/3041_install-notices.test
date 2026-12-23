@@ -27,17 +27,25 @@ run_with_install_lock env MAKEFLAGS= MFLAGS= "$make" -C "$abs_top_builddir" \
 notices=$tmp/THIRD-PARTY-NOTICES.txt
 test -s "$notices" || fail "no $notices"
 
-for title in "httrack (libhttrack, httrack)" \
-    "httrack: GNU General Public License, version 3" \
-    "httrack: Public Suffix List"; do
-    grep -qxF "$title" "$notices" || fail "no section titled '$title'"
-done
+# Each source, whole and in order, under its own title.
+copyright=$abs_top_srcdir/debian/copyright
+test -r "$copyright" || copyright=$abs_top_srcdir/copyright-debian.txt
+rule=$(printf '%078d' 0 | tr 0 =)
+{
+    printf '%s\n%s\n%s\n\n' "$rule" "httrack (libhttrack, httrack)" "$rule"
+    cat "$copyright"
+    echo
+    printf '%s\n%s\n%s\n\n' "$rule" "httrack: GNU General Public License, version 3" "$rule"
+    cat "$abs_top_srcdir/license.txt"
+    echo
+    printf '%s\n%s\n%s\n\n' "$rule" "httrack: Public Suffix List" "$rule"
+    cat "$abs_top_srcdir/license-psl.txt"
+    echo
+} >"$tmp/expected"
+cmp "$tmp/expected" "$notices" || fail "$notices differs from its three sources"
+
 # The code bundled into the library, each under its own license.
 for files in "src/minizip/*" "src/md5.c" "src/coucal/*" "src/htspsl_data.c"; do
     grep -qxF "Files: $files" "$notices" || fail "no copyright stanza for $files"
-done
-for f in license.txt license-psl.txt; do
-    grep -qxF "$(tail -n 1 "$abs_top_srcdir/$f")" "$notices" ||
-        fail "$f is not copied whole"
 done
 echo "notices: ok"
