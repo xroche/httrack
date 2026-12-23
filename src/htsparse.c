@@ -277,8 +277,8 @@ static hts_boolean js_template_text_only(const hts_span v) {
     const unsigned char c = (unsigned char) v.p[i];
     int next;
 
-    // the browser never sends the fragment
-    if (c == '#')
+    // the browser never sends the fragment, but &# starts an entity
+    if (c == '#' && (i == 0 || v.p[i - 1] != '&'))
       break;
     next = inscript_table[pos][c] != INSCRIPT_DEFAULT
                ? inscript_table[pos][c]
