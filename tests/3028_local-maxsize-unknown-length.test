@@ -1,0 +1,33 @@
+#!/bin/bash
+#
+# -m caps a body sent with no length, which ends when the connection closes
+# (#2833).
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --errors-content 5 \
+    --log-found '"File too big".*maxclose/over\.html' \
+    --log-found '"File too big".*maxclose/held\.html' \
+    --log-found '"File too big".*maxclose/sized\.html' \
+    --log-found '"File too big".*maxclose/over\.bin' \
+    --log-found '"File too big".*maxclose/held\.bin' \
+    --log-not-found '"File too big".*maxclose/(under|exact|mid)\.' \
+    --not-found 'maxclose/over.html' \
+    --not-found 'maxclose/held.html' \
+    --not-found 'maxclose/sized.html' \
+    --not-found 'maxclose/over.bin' \
+    --not-found 'maxclose/held.bin' \
+    --cache-not-found '/maxclose/over.html' \
+    --cache-not-found '/maxclose/held.html' \
+    --cache-not-found '/maxclose/over.bin' \
+    --cache-not-found '/maxclose/held.bin' \
+    --file-matches 'maxclose/under.html' 'CHUNKCAP-UNDER' \
+    --file-matches 'maxclose/under.bin' 'CHUNKCAP-UNDER' \
+    --file-matches 'maxclose/mid.bin' 'CHUNKCAP-MID' \
+    --file-bytes 'maxclose/exact.html' 200000 \
+    --cache-found '/maxclose/under.html' \
+    --cache-found '/maxclose/under.bin' \
+    httrack 'BASEURL/maxclose/index.html' '-m250000,200000' -T5

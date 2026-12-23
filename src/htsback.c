@@ -1239,12 +1239,10 @@ hts_boolean back_finalize_backup(httrackp *opt, lien_back *const back,
   return commit == wanted ? HTS_TRUE : HTS_FALSE;
 }
 
-/* Call after back_finalize_backup(). Remove a cut page saved unparsed, unless
-   its restore cleared end->wrote. */
-static void back_drop_cut_spill(httrackp *opt, lien_back *const back,
+/* Close and delete the partial file a transfer wrote at its name, and clear
+   end->wrote. */
+static void back_unlink_partial(httrackp *opt, lien_back *const back,
                                 hts_fetch_end *end) {
-  if (!end->spilled || !end->wrote)
-    return;
   // a stopped transfer is still open, and Windows cannot unlink an open file
   if (back->r.out != NULL) {
     fclose(back->r.out);
@@ -1253,6 +1251,14 @@ static void back_drop_cut_spill(httrackp *opt, lien_back *const back,
   (void) UNLINK(back->url_sav); // best effort
   end->wrote = HTS_FALSE;
   (void) !url_savename_refname_remove(opt, back->url_adr, back->url_fil);
+}
+
+/* Call after back_finalize_backup(). Remove a cut page saved unparsed, unless
+   its restore cleared end->wrote. */
+static void back_drop_cut_spill(httrackp *opt, lien_back *const back,
+                                hts_fetch_end *end) {
+  if (end->spilled && end->wrote)
+    back_unlink_partial(opt, back, end);
 }
 
 /* Note the copy that stands at a transfer's name in place of its answer, so
@@ -5088,6 +5094,23 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
   }
 }
 
+/* Refuse slot i as "File too big" once size passes its -m limit, and delete a
+   body written straight to disk. Only istoobig() runs, because
+   back_checksize() costs a filter match per call. Return whether it refused. */
+static hts_boolean back_refuse_over_max(httrackp *opt, struct_back *sback,
+                                        int i, LLint size) {
+  lien_back *const back = &sback->lnk[i];
+
+  if (!istoobig(opt, size, back->maxfile_html, back->maxfile_nonhtml,
+                back->r.contenttype))
+    return HTS_FALSE;
+  back_set_too_big(opt, sback, i);
+  // back_finalize() restores a backup over the deleted file, where one exists
+  if (back->r.is_write && back->tmpfile == NULL && back->url_sav[0] != '\0')
+    back_unlink_partial(opt, back, &sback->end[i]);
+  return HTS_TRUE;
+}
+
 /* Parse a chunk-size line, the CRLF after a chunk, or the trailers. */
 static void back_wait_chunk_line(httrackp *opt, cache_back *cache,
                                  struct_back *sback, int i) {
@@ -5142,20 +5165,8 @@ static void back_wait_chunk_line(httrackp *opt, cache_back *cache,
             back[i].chunk_blocksize = -1; /* ending */
           back[i].r.totalsize += chunk_size;
           /* Re-check -m per chunk, because the header carried
-             no length (#1708). istoobig() alone, because
-             back_checksize()'s wizard pass costs a filter match
-             per chunk. */
-          if (istoobig(opt, back[i].r.totalsize, back[i].maxfile_html,
-                       back[i].maxfile_nonhtml, back[i].r.contenttype)) {
-            back_set_too_big(opt, sback, i);
-            /* Drop the partial bytes; a backup, where one was
-               taken, is restored over them by back_finalize(). */
-            if (back[i].r.is_write && back[i].tmpfile == NULL &&
-                back[i].url_sav[0] != '\0') {
-              (void) !url_savename_refname_remove(opt, back[i].url_adr,
-                                                  back[i].url_fil);
-              (void) UNLINK(back[i].url_sav);
-            }
+             no length (#1708). */
+          if (back_refuse_over_max(opt, sback, i, back[i].r.totalsize)) {
             chunk_size = -1;
           } else if (back[i].r.adr != NULL ||
                      !back[i].r.is_write) { // Not to disk
@@ -6138,6 +6149,10 @@ static void back_wait_receive(back_wait_state *w, httrackp *opt,
        which counts bytes read, and would relaunder the error into EOF. */
     if (back_status(&back[i]) == STATUS_TRANSFER &&
         !statuscode_is_write_error(back[i].r.statuscode)) {
+      /* No length came with the header, so -m is checked as bytes arrive */
+      if (!back[i].is_chunk && back[i].r.totalsize < 0 && retour_fread > 0 &&
+          back_refuse_over_max(opt, sback, i, back[i].r.size))
+        return;
       if (back[i].is_chunk) {                        // wait for the next chunk
         if (back[i].r.size == back[i].r.totalsize) { // end of chunk
           back[i].status = STATUS_CHUNK_CR;          /* fetch ending CRLF */
