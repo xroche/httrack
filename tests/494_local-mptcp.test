@@ -29,6 +29,21 @@ python=$(find_python) || skip "python3 not found"
 "$python" -c 'import socket; socket.IPPROTO_MPTCP' 2>/dev/null ||
     skip "this python cannot listen with Multipath TCP"
 
+# Skip while kernel blackhole detection has disabled active MPTCP host-wide,
+# which one dropped MPTCP SYN can do for net.mptcp.blackhole_timeout seconds.
+"$python" - <<'EOF' || skip "the kernel has disabled active Multipath TCP"
+import socket
+
+srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_MPTCP)
+srv.bind(("127.0.0.1", 0))
+srv.listen(1)
+cli = socket.socket(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_MPTCP)
+cli.settimeout(10)
+cli.connect(srv.getsockname())
+# 284 is SOL_MPTCP and 1 is MPTCP_INFO, which fails on a TCP fallback.
+cli.getsockopt(284, 1, 256)
+EOF
+
 # --keep-alive=0 gives each file its own connection, so each one is counted.
 many='MPTCP on ([2-9]|[1-9][0-9]+) of \1 connections'
 
