@@ -356,21 +356,24 @@ jobs:
           Set-Content -LiteralPath "$tmp\planted.cnf" -Value @(
             "config_diagnostics = 1", "openssl_conf = init", "[init]", "providers = prov",
             "[prov]", "planted = planted_sect", "[planted_sect]", "activate = 1")
-          # Exits 1 when a default init succeeds, 0 when it fails.
+          # Exits 10 when a default init succeeds and 20 when it fails. No FILE * goes to
+          # OpenSSL, because without applink OpenSSL aborts with exit 1.
           Set-Content -LiteralPath "$tmp\probe.c" -Value @(
             "#include <stdio.h>", "#include <openssl/ssl.h>", "#include <openssl/err.h>",
-            "int main(void) { int ok = OPENSSL_init_ssl(0, NULL) == 1;",
-            "  printf(""init ok=%d\n"", ok); ERR_print_errors_fp(stdout); return ok; }")
+            "int main(void) { char buf[256]; unsigned long e;",
+            "  int ok = OPENSSL_init_ssl(0, NULL) == 1;",
+            "  while ((e = ERR_get_error()) != 0) { ERR_error_string_n(e, buf, sizeof(buf)); printf(""%s\n"", buf); }",
+            "  printf(""init ok=%d\n"", ok); return ok ? 10 : 20; }")
           cl /nologo /I "$tree\include" "$tmp\probe.c" /Fo"$tmp\probe.obj" /Fe"$tmp\probe.exe" `
             /link /LIBPATH:"$tree\lib" libssl.lib libcrypto.lib
           if ($LASTEXITCODE -ne 0) { throw "the probe did not build" }
           $env:PATH = "$out;$env:PATH"
           & "$tmp\probe.exe"
-          if ($LASTEXITCODE -ne 1) { throw "the probe exited $LASTEXITCODE without a planted config" }
+          if ($LASTEXITCODE -ne 10) { throw "the probe exited $LASTEXITCODE without a planted config" }
           $env:OPENSSL_CONF = "$tmp\planted.cnf"
           # Control: a default init must fail on this config, or the check below proves nothing.
           & "$tmp\probe.exe"
-          if ($LASTEXITCODE -ne 0) { throw "OpenSSL accepted the planted config (exit $LASTEXITCODE), so it cannot test httrack" }
+          if ($LASTEXITCODE -ne 20) { throw "OpenSSL accepted the planted config (exit $LASTEXITCODE), so it cannot test httrack" }
           & "$out\httrack.exe" --version
           if ($LASTEXITCODE -ne 0) { throw "httrack.exe read the planted openssl.cnf" }
 
