@@ -379,8 +379,8 @@ jobs:
           if (-not (Test-Path -LiteralPath $marker)) { throw "a default OpenSSL init did not load the planted DLL, so it cannot test httrack" }
           Remove-Item -LiteralPath $marker
           & "$out\httrack.exe" --version
-          if ($LASTEXITCODE -ne 0) { throw "httrack.exe exited $LASTEXITCODE" }
           if (Test-Path -LiteralPath $marker) { throw "httrack.exe read the planted openssl.cnf and loaded its DLL" }
+          if ($LASTEXITCODE -ne 0) { throw "httrack.exe exited $LASTEXITCODE" }
 
       - name: Restore the WSL rootfs
         if: env.RUNNABLE == 'true'
