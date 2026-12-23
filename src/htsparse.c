@@ -1895,6 +1895,8 @@ typedef struct parse_state {
     int inscript_locked; /* a .js or .css file: </script> does not exit */
     INSCRIPT inscript_state_pos; /* automaton state */
     const char *inscript_name;   /* the tag that opened the script */
+    const char
+        *body_end; /* '<' ending the last body, page end, or page start */
     int inscript_tag;        /* inside an event handler such as onLoad="..." */
     char inscript_tag_lastc; /* the quote that ends that handler */
     const char *handler_value_end; /* Where does that value end, if known? */
@@ -2281,6 +2283,50 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
       }
 }
 
+/* Does s open the tag named tag (A-Z folded), as script or style text reads
+   it? Unlike tag_opens_whole(), a \v or the page end does not count. */
+static hts_boolean raw_text_tag(const char *s, const char *tag) {
+  return hts_skip_prefix_ci(&s, tag) && *s != '\0' &&
+         strchr("\t\n\f\r />", *s) != NULL;
+}
+
+/* Where does a browser end the script or style text starting at s? Returns
+   the '<' of its end tag, or end. After "<!--", a "<script" in script text
+   nests, and the next "</script" closes only it; "-->" undoes both. */
+static const char *raw_text_end(const char *s, const char *const end,
+                                const hts_boolean css) {
+  hts_boolean escaped = HTS_FALSE, nested = HTS_FALSE;
+
+  for (; s < end; s++) {
+    if (*s == '<') {
+      if (css) {
+        if (raw_text_tag(s, "</style"))
+          return s;
+      } else if (strncmp(s, "<!--", 4) == 0) {
+        escaped = HTS_TRUE; // no skip: "<!-->" ends on these same dashes
+      } else if (raw_text_tag(s, "<script")) {
+        nested = escaped;
+      } else if (raw_text_tag(s, "</script")) {
+        if (!nested)
+          return s;
+        nested = HTS_FALSE;
+      }
+    } else if (*s == '-' && strncmp(s, "-->", 3) == 0) {
+      escaped = nested = HTS_FALSE;
+    }
+  }
+  return end;
+}
+
+/* Does a tag named tag (with its '<') start in [s, end)? */
+static hts_boolean raw_text_tag_in(const char *s, const char *const end,
+                                   const char *tag) {
+  for (; s < end; s++)
+    if (*s == '<' && raw_text_tag(s, tag))
+      return HTS_TRUE;
+  return HTS_FALSE;
+}
+
 /* Is the '>' at gt the end of the comment opened at start? A browser ends one
    at "-->", and at "--!>" if those two dashes are not the ones of "<!--". */
 static hts_boolean comment_ends_at(const char *gt, const char *start) {
@@ -2290,7 +2336,8 @@ static hts_boolean comment_ends_at(const char *gt, const char *start) {
 
 /* End the tag, event handler or comment this '>' closes, entering a script
    or style body. */
-static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
+static void parse_tag_close(parse_state *const ps, const httrackp *const opt,
+                            const htsblk *const r) {
   if (ps->script.inscript_tag) {
     ps->script.inscript_tag = ps->script.inscript = 0;
     // reset the automaton on exit or its state leaks into plain HTML
@@ -2306,17 +2353,28 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt) {
   } else if (!ps->script.incomment) {
     ps->tag.intag = 0;
 
-    // enter the script or style body only now, once its src= is parsed
-    if ((ps->tag.intag_start_valid) &&
-        (check_tag_name(ps->tag.intag_name_lax, "script") ||
-         check_tag_name(ps->tag.intag_name_lax, "style"))) {
-      if (check_tag_name(ps->tag.intag_name_lax, "script")) {
-        ps->script.inscript_name = "script";
-        ps->script.incss = 0;
-      } else {
-        ps->script.inscript_name = "style";
-        ps->script.incss = 1;
-      }
+    const char *const end = r->adr + r->size;
+    hts_boolean css = HTS_FALSE;
+    const char *body_end = NULL;
+
+    if (ps->tag.intag_start_valid) {
+      // "< style>" stays a tag, as on master, but "<style-x>" is none
+      const char *const name = ps->tag.intag_name_lax;
+
+      css = !raw_text_tag(name, "script");
+      if (!css || raw_text_tag(name, "style"))
+        body_end = raw_text_end(ps->html + 1, end, css);
+    }
+
+    // enter the script or style body only now, once its src= is parsed; a
+    // "/>" with no end tag before the next start tag is <svg> content: no body
+    if (body_end != NULL &&
+        (ps->html[-1] != '/' ||
+         (body_end != end && !raw_text_tag_in(ps->html + 1, body_end,
+                                              css ? "<style" : "<script")))) {
+      ps->script.inscript_name = css ? "style" : "script";
+      ps->script.incss = css ? 1 : 0;
+      ps->script.body_end = body_end;
       ps->script.inscript = 1;
       ps->script.inscript_state_pos = INSCRIPT_START;
       ps->tag.intag = 1; // as after a <script> tag
@@ -2662,10 +2720,10 @@ static HTS_ALWAYS_INLINE void detect_js_write(parse_state *const ps,
     const char *const b = a + 1; // the string's first byte
 
     /* Find the closing quote. A raw line break leaves the string
-       unterminated, and a </script> ends an inline script before it. */
+       unterminated, and the </script> ending an inline script stops it. */
     for (a = b; a < end && *a != q && *a != '\n' && *a != '\r'; a++) {
       if (*a == '<' && !ps->script.inscript_locked &&
-          hts_starts_with_ci(a, "</script"))
+          hts_starts_with_ci(a, "</script") && a >= ps->script.body_end)
         return;
       if (*a == '\\') {
         if (end - a < 2)
@@ -2916,7 +2974,8 @@ static HTS_ALWAYS_INLINE void detect_script(parse_state *const ps,
        (hts_starts_with_ci(ps->html, "/style") &&
         hts_starts_with_ci(ps->script.inscript_name, "style"))) &&
       ps->script.inscript_locked == 0) {
-    if (ps->html[-1] == '<') { // really a tag?
+    // a real tag, and not before the one a browser ends the body at?
+    if (ps->html[-1] == '<' && ps->html > ps->script.body_end) {
       ps->script.inscript = 0;
       ps->script.inscriptgen = 0;
       ps->script.inscript_state_pos = INSCRIPT_START;
@@ -4208,7 +4267,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       parse_state ps_store = {
           .html = r->adr,
           .tag = {.intag_start = r->adr},
-          .script = {.inscript_state_pos = INSCRIPT_START},
+          .script = {.inscript_state_pos = INSCRIPT_START, .body_end = r->adr},
           .page = {.link_frame = -1,
                    .sf_may_mark = sf_may_mark,
                    .back_add_stats = opt->state.back_add_stats}};
@@ -4342,7 +4401,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                     (ps->script.inscript_tag)) /* and in tag (or in script) */
                    /* a quoted value or handler holds '>' */
                    && !in_quoted_value(ps) && !handler_holds_gt(ps)) {
-          parse_tag_close(ps, opt);
+          parse_tag_close(ps, opt, r);
         } else if (ps->tag.intag || ps->script.inscript ||
                    ps->page.in_media) { // in a tag, script or media body
           lk.p_type = HTS_LINK_PLAIN;
