@@ -34,6 +34,8 @@ $vcpkg = Join-Path $src "vcpkg_installed\$triplet"
 $info = Join-Path $vcpkg "vcpkg\info"
 $tree = Join-Path $vcpkg $triplet
 if (-not (Test-Path -LiteralPath $info)) { throw "missing $info, so build with the vcpkg manifest first" }
+# The dist tarball leaves debian\ out, because Debian overlays its own.
+if (-not (Test-Path -LiteralPath (Join-Path $top "debian\copyright"))) { throw "missing debian\copyright, so run from a git checkout" }
 
 function New-Dir([string]$path) {
     New-Item -ItemType Directory -Force -Path $path | Out-Null
