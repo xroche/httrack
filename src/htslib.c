@@ -4720,8 +4720,17 @@ hts_boolean hts_ssl_check_cert(SSL *ssl, const char *url_adr) {
 
   hts_mutexlock(&ssl_ca_lock);
 #ifdef _WIN32
-  /* On Windows any user can plant the default CA paths (see hts_init). */
+  /* The default CA paths are plantable here (see hts_init): trust the
+     Windows ROOT store instead. */
+#if OPENSSL_VERSION_NUMBER >= 0x30200000L
+  if (ssl_ca_state == 0)
+    ssl_ca_state = X509_STORE_load_store(SSL_CTX_get_cert_store(openssl_ctx),
+                                         "org.openssl.winstore:") == 1
+                       ? 1
+                       : -1;
+#else
   ssl_ca_state = -1;
+#endif
 #else
   if (ssl_ca_state == 0)
     ssl_ca_state = SSL_CTX_set_default_verify_paths(openssl_ctx) == 1 ? 1 : -1;

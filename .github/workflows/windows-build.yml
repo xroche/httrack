@@ -430,6 +430,34 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "httrack.exe exited $LASTEXITCODE" }
           } finally { Remove-Item -LiteralPath $planted }
 
+      # --check-cert trusts the ROOT store, so the fixture passes only once it is in there.
+      - name: Check --check-cert reads the Windows ROOT store
+        if: env.RUNNABLE == 'true'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $out = (Resolve-Path "src\${{ matrix.platform }}\Release").Path
+          $tmp = $env:RUNNER_TEMP
+          $srv = Start-Process python -PassThru -NoNewWindow -RedirectStandardOutput "$tmp\srv.out" `
+            -ArgumentList "tests\local-server.py", "--root", "tests\server-root", "--tls", `
+              "--cert", "tests\server.crt", "--key", "tests\server.key"
+          try {
+            for ($i = 0; $i -lt 100 -and -not ((Get-Content -Raw "$tmp\srv.out" -ErrorAction SilentlyContinue) -match 'PORT (\d+)'); $i++) { Start-Sleep -Milliseconds 100 }
+            if (-not $Matches) { throw "the test server did not start" }
+            $url = "https://127.0.0.1:$($Matches[1])/simple/basic.html"
+            function Crawl($name) {
+              & "$out\httrack.exe" $url -O "$tmp\$name" -r1 -c1 --robots=0 --retries=0 --quiet --check-cert | Out-Null
+              Test-Path "$tmp\$name\127.0.0.1_*\simple\basic.html"
+            }
+            if (Crawl "untrusted") { throw "a self-signed certificate passed --check-cert" }
+            $log = Get-Content -Raw "$tmp\untrusted\hts-log.txt"
+            if ($log -notmatch 'rejected \(--check-cert\): self.signed certificate') { throw "no self-signed rejection: $log" }
+            $cert = Import-Certificate -FilePath tests\server.crt -CertStoreLocation Cert:\LocalMachine\Root
+            try {
+              if (-not (Crawl "trusted")) { throw "the ROOT store was not read: $(Get-Content -Raw "$tmp\trusted\hts-log.txt")" }
+            } finally { Remove-Item -LiteralPath "Cert:\LocalMachine\Root\$($cert.Thumbprint)" }
+          } finally { Stop-Process -Id $srv.Id -ErrorAction SilentlyContinue }
+
       - name: Restore the WSL rootfs
         if: env.RUNNABLE == 'true'
         id: wslrootfs

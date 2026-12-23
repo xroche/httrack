@@ -3494,14 +3494,6 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   cmdl_panic(opt, s);
                   return -1;
                 }
-#ifdef _WIN32
-                // no system CA store is wired up for OpenSSL here yet
-                if (on != 0) {
-                  cmdl_panic(opt, "--check-cert is not supported on Windows "
-                                  "yet");
-                  return -1;
-                }
-#endif
                 opt->check_cert = on != 0 ? HTS_TRUE : HTS_FALSE;
 #if !HTS_USEOPENSSL
                 if (on != 0)
