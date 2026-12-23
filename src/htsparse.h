@@ -136,6 +136,21 @@ const char *hts_parse_escape_selftest(const hts_boolean parens,
                                       const hts_boolean url,
                                       const char *const s, hts_buf out);
 
+/* This says how hts_script_states_selftest() reads its input. */
+typedef struct hts_script_states_mode {
+  hts_boolean incss;       /* is it CSS rather than JavaScript? */
+  hts_boolean css_file;    /* is it a whole stylesheet? */
+  hts_boolean js_literals; /* is it JavaScript, not another script type? */
+  hts_boolean entities;    /* does it decode entities, as a handler does? */
+} hts_script_states_mode;
+
+/* Self-test hook: run the script automaton over 's'. It writes per byte the
+   state it leaves: c code, / division, q string, m comment, r regex, t
+   template text. Returns out.p. */
+const char *hts_script_states_selftest(const char *const s,
+                                       const hts_script_states_mode mode,
+                                       hts_buf out);
+
 /* Self-test hook: 'tag' (from its name) with a '|' where each attribute and
    the closing '>' start, as at_tag_attr() sees them. The caller freet()s. */
 HTS_OWNED char *hts_parse_attr_walk_selftest(const char *const tag);

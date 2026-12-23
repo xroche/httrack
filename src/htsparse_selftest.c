@@ -1342,6 +1342,317 @@ static int st_jsscan(httrackp *opt, int argc, char **argv) {
       opt, (argc > 0 && strcmp(argv[0], "dump") == 0) ? HTS_TRUE : HTS_FALSE);
 }
 
+/* The script automaton, byte by byte: a quote inside a regex or a template
+   literal opens no string, and a '/' a division may stand on stays one. Each
+   case ends with x="y" so a lost string parity shows. Classes are those of
+   hts_script_states_selftest(), '.' for any. */
+static int st_jsstates(httrackp *opt, int argc, char **argv) {
+  enum {
+    SCRIPT_JS,
+    SCRIPT_STYLE,
+    SCRIPT_CSS_FILE,
+    SCRIPT_TEMPLATE,
+    SCRIPT_HANDLER
+  };
+
+  static const struct {
+    int mode;
+    const char *in;
+    const char *want;
+  } cases[] = {
+      {SCRIPT_JS, "f(/\"/);x=\"y\"", "ccrrcccccqqc"},
+      {SCRIPT_JS, "/a\"/;x=\"y\"", "rrrccccqqc"},
+      {SCRIPT_JS, "s.replace(/[&<>\"]/g,f);x=\"y\"",
+       "ccccccccccrrrrrrrccccccccqqc"},
+      {SCRIPT_JS, "a = b / c;x=\"y\"", "cccccc/cccccqqc"},
+      {SCRIPT_JS, "a[i] / 2;x=\"y\"", "ccccc/cccccqqc"},
+      {SCRIPT_JS, "f(x) / 2;x=\"y\"", "ccccc/cccccqqc"},
+      {SCRIPT_JS, "i++ / 2;x=\"y\"", "cccc/cccccqqc"},
+      {SCRIPT_JS, "x.return / 2;x=\"y\"", "ccccccccc/cccccqqc"},
+      {SCRIPT_JS, "myreturn / 2;x=\"y\"", "ccccccccc/cccccqqc"},
+      {SCRIPT_JS, "w/h/2;x=\"y\"", "c/c/ccccqqc"},
+      {SCRIPT_JS, "if(a)/\\s/.test(b);x=\"y\"", "cccccrrrccccccccccccqqc"},
+      {SCRIPT_JS, "while (a) /a\"/;x=\"y\"", "ccccccccccrrrccccqqc"},
+      {SCRIPT_JS, "if(f(a))/a\"/;x=\"y\"", "ccccccccrrrccccqqc"},
+      {SCRIPT_JS, "if(a){}/a\"/;x=\"y\"", "cccccccrrrccccqqc"},
+      {SCRIPT_JS, "if(a){} /a\"/;x=\"y\"", "ccccccccrrrccccqqc"},
+      {SCRIPT_JS, "x={}/a\";x=\"y\"", "cccc/cqqqqccq"},
+      {SCRIPT_JS, "f({})/a\";x=\"y\"", "ccccc/cqqqqccq"},
+      {SCRIPT_JS, "else{}/a\"/;x=\"y\"", "ccccccrrrccccqqc"},
+      {SCRIPT_JS, "{a:{}}/a\"/;x=\"y\"", "ccccccrrrccccqqc"},
+      {SCRIPT_JS, "f(x)}/a\"", "ccccc/cq"},
+      {SCRIPT_JS, "{}/a\"/;x=\"y\"", "ccrrrccccqqc"},
+      {SCRIPT_JS, "a;{}/a\"/;x=\"y\"", "ccccrrrccccqqc"},
+      {SCRIPT_JS, "f=a=>{}\n/a\"/;x=\"y\"", "ccccccccrrrccccqqc"},
+      {SCRIPT_JS, "class A{}/a\"/;x=\"y\"", "cccccccccrrrccccqqc"},
+      {SCRIPT_JS, "if(a){`${b}`}/a\"/;x=\"y\"", "ccccccttcctccrrrccccqqc"},
+      {SCRIPT_JS, "lbl:{}/a\"/;x=\"y\"", "ccccccrrrccccqqc"},
+      {SCRIPT_JS, "x=a?b:{}/a\";x=\"y\"", "cccccccc/cqqqqccq"},
+      {SCRIPT_JS, "x={a:{}}/a\";x=\"y\"", "cccccccc/cqqqqccq"},
+      {SCRIPT_JS, "a?.b;lbl:{}/a\"/;x=\"y\"", "cccccccccccrrrccccqqc"},
+      {SCRIPT_JS, "a??b;lbl:{}/a\"/;x=\"y\"", "cccccccccccrrrccccqqc"},
+      {SCRIPT_JS, "`${{}/2/1}`;x=\"y\"", "ttccc/c/ctccccqqc"},
+      {SCRIPT_JS, "if(a?b:c)/a\"/;x=\"y\"", "cccccccccrrrccccqqc"},
+      {SCRIPT_JS, "x={a:{}/a\",b:\"y\"}", "ccccccc/cqqqqccqq"},
+      {SCRIPT_JS, "f(a?.5:{}/a\")", "ccccccccc/cqq"},
+      {SCRIPT_JS, "if(a?.5:{}/a\")", "cccccccccc/cqq"},
+      {SCRIPT_JS, "a > /x\"/;x=\"y\"", "ccccrrrccccqqc"},
+      {SCRIPT_JS, "a>/x\"/;x=\"y\"", "ccrrrccccqqc"},
+      /* <!-- and a line-start --> comment out their line */
+      {SCRIPT_JS, "<!-- x\n/\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_JS, "<!-- x\r/\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_JS, "f(a)\n<!-- a /\n/x/", "cccccccccccc/c/c/"},
+      {SCRIPT_JS, "<!-- x\xe2\x80\xa9/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "<!-- \xe2\x82\xa8{/\"/;x=\"y\"", "ccccccccc/c/cccqqc"},
+      {SCRIPT_JS, "<!-- \xe3\x80\xa8{/\"/;x=\"y\"", "ccccccccc/c/cccqqc"},
+      /* a line end leaves a block comment or a template open */
+      {SCRIPT_JS, "/* a\n\" */x=\"y\"", "rmmmmmmmcccqqc"},
+      {SCRIPT_JS, "`a\n\"`;x=\"y\"", "ttttccccqqc"},
+      /* a Unicode space is a blank before a slash */
+      {SCRIPT_JS, "while (a)\xe2\x80\xa8/\"/;x=\"y\"", "ccccccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xc2\xa0/\"/;x=\"y\"", "ccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xe3\x80\x80/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xef\xbb\xbf/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xe1\x9a\x80/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xe2\x80\x80/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xe2\x80\x8a/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xe2\x80\xa9/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xe2\x80\xaf/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "if (a)\xe2\x81\x9f/\"/;x=\"y\"", "cccccccccrrccccqqc"},
+      {SCRIPT_JS, "\xc2\xa0/\"/;x=\"y\"", "ccrrccccqqc"},
+      /* other non-ASCII bytes are not blanks */
+      {SCRIPT_JS, "of\xc3\xa9 / 2;x=\"y\"", "ccccc/cccccqqc"},
+      /* a quote or a brace on such a line ends with it */
+      {SCRIPT_JS, "<!-- don't\nx=/\"/;y=\"z\"", "ccccccccqqcccrrccccqqc"},
+      {SCRIPT_JS, "x = <!-- c\xe2\x80\xa8/\"/;y=\"z\"",
+       "cccccccccccccrrccccqqc"},
+      {SCRIPT_JS, "t = `${ a <!-- {\n}`;x=\"y\"", "ccccttccccccccccctccccqqc"},
+      {SCRIPT_JS, "x = a /<!-- `\nb;y=\"z\"", "cccccc/cccccccccccqqc"},
+      {SCRIPT_JS, "x=1;\n--> x\n/\"/;x=\"y\"", "cccccccccccrrccccqqc"},
+      {SCRIPT_JS, "for /*c*/ await (v of y) /\"/;x=\"y\"",
+       "cccc/mmmcccccccccccccccccrrccccqqc"},
+      /* a --> after code on its line is a decrement and a comparison */
+      {SCRIPT_JS, "a-->b;x=/\"/;y=\"z\"", "ccccccccrrccccqqc"},
+      /* a <!-- line is read as before: no template, no bracket */
+      {SCRIPT_JS, "<!-- a`b\nx=\"y\"", "cccccccccccqqc"},
+      {SCRIPT_JS, "if (a)\n<!-- )\n/\"/;x=\"y\"", "ccccccccccccccrrccccqqc"},
+      {SCRIPT_JS, "f(a)\n<!-- a / b\n/x/", "cccccccccccc/ccc/c/"},
+      /* &lt; &gt; and &amp; are operators, but &lt;/ is an end tag */
+      {SCRIPT_JS, "i &lt; /\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_JS, "a &LT; /\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_JS, "a &AMP; /\"/;x=\"y\"", "ccccccccrrccccqqc"},
+      {SCRIPT_JS, "a &amp;&amp; /\"/;x=\"y\"", "cccccccccccccrrccccqqc"},
+      {SCRIPT_JS, "a&#X3C; /\"/;x=\"y\"", "ccccccccrrccccqqc"},
+      {SCRIPT_JS, "a&lt;/b&gt; \"x\"", "ccccc/ccccccqqc"},
+      {SCRIPT_JS, "a&gt; /\"/;x=\"y\"", "ccccccrrccccqqc"},
+      {SCRIPT_JS, "a&GT; /\"/;x=\"y\"", "ccccccrrccccqqc"},
+      {SCRIPT_JS, "a&Gt; /\"/;x=\"y\"", "cccccc/c/cccqqc"},
+      {SCRIPT_JS, "a&#62; /\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_JS, "a&#60; /\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_JS, "a&#38;&#38; /\"/;x=\"y\"", "ccccccccccccrrccccqqc"},
+      {SCRIPT_JS, "a&#x3E; /\"/;x=\"y\"", "ccccccccrrccccqqc"},
+      {SCRIPT_JS, "a&#x26;&#x26; /\"/;x=\"y\"", "ccccccccccccccrrccccqqc"},
+      {SCRIPT_JS, "a&#x3c;/b \"x\"", "ccccccc/ccqqc"},
+      {SCRIPT_JS, "a&#60;/b \"x\"", "cccccc/ccqqc"},
+      {SCRIPT_JS, "x=&#8217;/a/;x=\"y\"", "ccccccccc/c/cccqqc"},
+      /* a handler decodes &lt &gt &amp with no ';', but a script does not */
+      {SCRIPT_HANDLER, "i &lt /\"/;x=\"y\"", "ccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "i &LT /\"/;x=\"y\"", "ccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "i &gt /\"/;x=\"y\"", "ccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "i &GT /\"/;x=\"y\"", "ccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "a &amp /\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "a &AMP /\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "a &#60 /\"/;x=\"y\"", "cccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "a &#x3C /\"/;x=\"y\"", "ccccccccrrccccqqc"},
+      {SCRIPT_HANDLER, "a&gt/\"/;x=\"y\"", "ccccrrccccqqc"},
+      {SCRIPT_HANDLER, "a&amp/\"/;x=\"y\"", "cccccrrccccqqc"},
+      {SCRIPT_HANDLER, "i &Lt /\"/;x=\"y\"", "cccccc/c/cccqqc"},
+      {SCRIPT_HANDLER, "i &lta /\"/;x=\"y\"", "ccccccc/c/cccqqc"},
+      {SCRIPT_HANDLER, "i amp /\"/;x=\"y\"", "cccccc/c/cccqqc"},
+      {SCRIPT_HANDLER, "a&lt/\"/;x=\"y\"", "cccc/c/cccqqc"},
+      {SCRIPT_HANDLER, "a&LT/\"/;x=\"y\"", "cccc/c/cccqqc"},
+      {SCRIPT_HANDLER, "a&#60/\"/;x=\"y\"", "ccccc/c/cccqqc"},
+      {SCRIPT_HANDLER, "a&#x3c/\"/;x=\"y\"", "cccccc/c/cccqqc"},
+      {SCRIPT_HANDLER, "a&#X3C/\"/;x=\"y\"", "cccccc/c/cccqqc"},
+      {SCRIPT_JS, "i &lt /\"/;x=\"y\"", "cccccc/c/cccqqc"},
+      /* after a division an operand starts: an object or a regex */
+      {SCRIPT_JS, "v = n / {valueOf: f} / 2; z = \"k\"",
+       "cccccc/cccccccccccccc/ccccccccqqc"},
+      {SCRIPT_JS, "a / /\"/;x=\"y\"", "cc/crrccccqqc"},
+      /* a comment before a bracket, and await alone */
+      {SCRIPT_JS, "if/*c*/(a)/\"/;x=\"y\"", "cc/mmmccccrrccccqqc"},
+      {SCRIPT_JS, "x;/*c*/{}/\"/;x=\"y\"", "ccrmmmcccrrccccqqc"},
+      {SCRIPT_JS, "v = await (p) / 2; w = \"x\"", "cccccccccccccc/ccccccccqqc"},
+      /* the tag scan stops at a newline */
+      {SCRIPT_JS, "x = a<b\ny = c>/\"/;z=\"w\"", "ccccccccccccccrrccccqqc"},
+      /* each '>' is judged on its own: a tag end, then an operator */
+      {SCRIPT_JS, "<b> / \"x\";a > /x\"/;x=\"y\"", "...c/cqqccccccrrrccccqqc"},
+      {SCRIPT_JS, "a < /x\"/;x=\"y\"", "ccccrrrccccqqc"},
+      {SCRIPT_JS, "<my-el> / \"x\"", ".......c/cqqc"},
+      {SCRIPT_JS, "<br/> / \"x\"", ".....c/cqqc"},
+      {SCRIPT_JS, "<b x=\"y\"> / \"x\"", ".........c/cqqc"},
+      {SCRIPT_JS, "--> /a\"", "...c/cq"},
+      {SCRIPT_JS, "<input disabled> / \"x\"", "................c/cqqc"},
+      {SCRIPT_JS, "<a href=x.html> / \"x\"", "...............c/cqqc"},
+      {SCRIPT_JS, "<b x='y'> / \"x\"", ".........c/cqqc"},
+      {SCRIPT_JS, "a?.5:{}/a\";x=\"y\"", "ccccccc/cqqqqccq"},
+      {SCRIPT_JS, "for(;;)/a\"/;x=\"y\"", "cccccccrrrccccqqc"},
+      {SCRIPT_JS, "with(o)/a\"/;x=\"y\"", "cccccccrrrccccqqc"},
+      {SCRIPT_JS, "do{a:{}/\"/}while(0);x=\"y\"", "cccccccrrcccccccccccccqqc"},
+      {SCRIPT_JS, "if(a/(b))/a\"/;x=\"y\"", "cccc/ccccrrrccccqqc"},
+      {SCRIPT_JS, "x.if(a)/a\";x=\"y\"", "ccccccc/cqqqqccq"},
+      {SCRIPT_JS, "{{}/a\"/;x=\"y\"", "cccrrrccccqqc"},
+      {SCRIPT_JS, "if(a<b)f=x=>/a\"/;x=\"y\"", "ccccccccccccrrrccccqqc"},
+      {SCRIPT_JS, "x=/*c*/{a:1}/a\";x=\"y\"", "ccrmmmcccccc/cqqqqccq"},
+      {SCRIPT_JS, "if(a)/*c*//a\"/;x=\"y\"", "cccccrmmmcrrrccccqqc"},
+      {SCRIPT_JS, "if(a){}//c\n/a\"/;x=\"y\"", "cccccccrmmcrrrccccqqc"},
+      {SCRIPT_JS, "for await(x of y)/a\"/;x=\"y\"",
+       "cccccccccccccccccrrrccccqqc"},
+      {SCRIPT_JS, "}/a\"", "c/cq"},
+      {SCRIPT_JS, "x = y\n/a\"", "cccccc/cq"},
+      {SCRIPT_JS, "</a> / <a href=\"x\">", "...../cccccccccqqcc"},
+      {SCRIPT_JS, "{{/if}}\"x\"", "cc/ccccqqc"},
+      {SCRIPT_JS, "return /a\"/;x=\"y\"", "cccccccrrrccccqqc"},
+      {SCRIPT_JS, "typeof /a\"/;x=\"y\"", "cccccccrrrccccqqc"},
+      {SCRIPT_JS, "case /a\"/:x=\"y\"", "cccccrrrccccqqc"},
+      {SCRIPT_JS, "else /a\"/;x=\"y\"", "cccccrrrccccqqc"},
+      {SCRIPT_JS, "v=s=>/a\"/;x=\"y\"", "cccccrrrccccqqc"},
+      {SCRIPT_JS, "v=\"^\"+/a\"/;x=\"y\"", "ccqqccrrrccccqqc"},
+      {SCRIPT_JS, "{ /a\"/ }x=\"y\"", "ccrrrcccccqqc"},
+      {SCRIPT_JS, "v=[/a\"/];x=\"y\"", "cccrrrcccccqqc"},
+      {SCRIPT_JS, "v=!/a\"/;x=\"y\"", "cccrrrccccqqc"},
+      {SCRIPT_JS, "v=a&&/a\"/;x=\"y\"", "cccccrrrccccqqc"},
+      {SCRIPT_JS, "v=a||/a\"/;x=\"y\"", "cccccrrrccccqqc"},
+      {SCRIPT_JS, "v=a?/a\"/:0;x=\"y\"", "ccccrrrccccccqqc"},
+      {SCRIPT_JS, "{a:/a\"/};x=\"y\"", "cccrrrcccccqqc"},
+      {SCRIPT_JS, "f(a,/a\"/);x=\"y\"", "ccccrrrcccccqqc"},
+      {SCRIPT_JS, "go();/a\"/;x=\"y\"", "cccccrrrccccqqc"},
+      {SCRIPT_JS, "v=/[/]\"/;x=\"y\"", "ccrrrrrccccqqc"},
+      {SCRIPT_JS, "v=/\\/\"/;x=\"y\"", "ccrrrrccccqqc"},
+      {SCRIPT_JS, "v=/[\\]/\"]/;x=\"y\"", "ccrrrrrrrccccqqc"},
+      {SCRIPT_JS, "v=/[^`\"]/;x=\"y\"", "ccrrrrrrccccqqc"},
+      {SCRIPT_JS, "v=/a\"\nx=\"y\"", "ccrrrcccqqc"},
+      {SCRIPT_JS, "v=/[a\"\nx=\"y\"", "ccrrrrcccqqc"},
+      {SCRIPT_JS, "v=/``\"/;x=\"y\"", "ccrrrrccccqqc"},
+      {SCRIPT_JS, "v=(/*it's*/1);x=\"y\"", "ccc.mmmmmmccccccqqc"},
+      {SCRIPT_JS, "v=//it's\nx=\"y\"", "cc.mmmmmcccqqc"},
+      /* CR, U+2028 and U+2029 end a // comment or a regex too */
+      {SCRIPT_JS, "v=//it's\rx=\"y\"", "cc.mmmmmcccqqc"},
+      {SCRIPT_JS, "v=//it's\xe2\x80\xa8x=\"y\"", "cc.mmmmmmmcccqqc"},
+      {SCRIPT_JS, "v=//it's\xe2\x80\xa9x=\"y\"", "cc.mmmmmmmcccqqc"},
+      {SCRIPT_JS, "f(a) // c\r{ }\n/`\"/;x=\"y\"", "ccccc.mmmcccccrrrccccqqc"},
+      {SCRIPT_JS, "x=/\rx=\"y\"", "ccrcccqqc"},
+      {SCRIPT_JS, "x=/a\"\rx=\"y\"", "ccrrrcccqqc"},
+      {SCRIPT_JS, "x=/[a\"\rx=\"y\"", "ccrrrrcccqqc"},
+      {SCRIPT_JS, "x=/a\\\rx=\"y\"", "ccrrrcccqqc"},
+      {SCRIPT_JS, "x=/[\\\rx=\"y\"", "ccrrrcccqqc"},
+      {SCRIPT_STYLE, "a{}//'\rb{}\"", "ccc.mmmmmmm"},
+      {SCRIPT_JS, "`24\" wide`;x=\"y\"", "tttttttttccccqqc"},
+      {SCRIPT_JS, "`a${\"}\"}\"`;x=\"y\"", "tttcqqcttccccqqc"},
+      {SCRIPT_JS, "`a${ {a:1}.a }\"`;x=\"y\"", "tttccccccccccttccccqqc"},
+      {SCRIPT_JS, "`a${`in ${x}\"`}\"`;x=\"y\"", "tttctttttccttcttccccqqc"},
+      {SCRIPT_JS, "`\\${\"`;x=\"y\"", "tttttccccqqc"},
+      {SCRIPT_JS, "`$${\"}\"}`;x=\"y\"", "tttcqqctccccqqc"},
+      {SCRIPT_JS, "`${ /}/.test(s) }\"`;x=\"y\"", "ttccrrccccccccccttccccqqc"},
+      {SCRIPT_JS, "`${a/b}\"`;x=\"y\"", "ttcc/cttccccqqc"},
+      {SCRIPT_JS, "function f(){return `${a}`;}x=\"y\"",
+       "ccccccccccccccccccccttcctcccccqqc"},
+      {SCRIPT_JS, "v=\"x\" in /a\"/;x=\"y\"", "ccqqcccccrrrccccqqc"},
+      {SCRIPT_JS, "of /a\"/;x=\"y\"", "cccrrrccccqqc"},
+      {SCRIPT_JS, "instanceof /a\"/;x=\"y\"", "cccccccccccrrrccccqqc"},
+      {SCRIPT_JS, "void /a\"/;x=\"y\"", "cccccrrrccccqqc"},
+      {SCRIPT_JS, "delete /a\"/;x=\"y\"", "cccccccrrrccccqqc"},
+      {SCRIPT_JS, "throw /a\"/;x=\"y\"", "ccccccrrrccccqqc"},
+      {SCRIPT_JS, "new /a\"/;x=\"y\"", "ccccrrrccccqqc"},
+      {SCRIPT_JS, "do /a\"/;x=\"y\"", "cccrrrccccqqc"},
+      {SCRIPT_JS, "yield /a\"/;x=\"y\"", "ccccccrrrccccqqc"},
+      {SCRIPT_JS, "await /a\"/;x=\"y\"", "ccccccrrrccccqqc"},
+      {SCRIPT_JS, "v=a-/a\"/;x=\"y\"", "ccccrrrccccqqc"},
+      {SCRIPT_JS, "v=a*/a\"/;x=\"y\"", "ccccrrrccccqqc"},
+      {SCRIPT_JS, "v=a%/a\"/;x=\"y\"", "ccccrrrccccqqc"},
+      {SCRIPT_JS, "v=a^/a\"/;x=\"y\"", "ccccrrrccccqqc"},
+      {SCRIPT_JS, "v=~/a\"/;x=\"y\"", "cccrrrccccqqc"},
+      {SCRIPT_JS, "v=x-- / 2;x=\"y\"", "cccccc/cccccqqc"},
+      {SCRIPT_JS, "x.in / 2;x=\"y\"", "ccccc/cccccqqc"},
+      {SCRIPT_JS, "margin / 2;x=\"y\"", "ccccccc/cccccqqc"},
+      {SCRIPT_JS, "x.of / 2;x=\"y\"", "ccccc/cccccqqc"},
+      {SCRIPT_JS, "v=a+-/a\"/;x=\"y\"", "cccccrrrccccqqc"},
+      {SCRIPT_JS, " /a\"/;x=\"y\"", "crrrccccqqc"},
+      {SCRIPT_JS, "f(&quot;/a&quot;);x=\"y\"", "cccccccc/cccccccccccqqc"},
+      {SCRIPT_JS, "f(&#39;/a&#39;);x=\"y\"", "ccccccc/ccccccccccqqc"},
+      {SCRIPT_JS, "a=b;/a\"/;x=\"y\"", "ccccrrrccccqqc"},
+      {SCRIPT_TEMPLATE, "Sign in / <a href=\"x\">", "......../cccccccccqqcc"},
+      {SCRIPT_TEMPLATE, "Do, / `<a href=\"x\">", "..../ccccccccccqqcc"},
+      {SCRIPT_STYLE, "a { b: `x\"; }", "cccccccccqqqq"},
+      {SCRIPT_STYLE, "a { b: url(/a\"b) }", "ccccccccccc/cqqqqq"},
+      {SCRIPT_CSS_FILE, "a { b: url(/a\"b) }", "ccccccccccc/cqqqqq"},
+      {SCRIPT_CSS_FILE, "a { b: `x\"; }", "cccccccccqqqq"},
+  };
+
+  static const size_t depths[] = {1, 8, 9, 150};
+  size_t i, k;
+  int err = 0;
+
+  (void) opt;
+  (void) argc;
+  (void) argv;
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    char buf[256];
+    const int m = cases[i].mode;
+    const hts_script_states_mode mode = {.incss = m == SCRIPT_STYLE ||
+                                                  m == SCRIPT_CSS_FILE,
+                                         .css_file = m == SCRIPT_CSS_FILE,
+                                         .js_literals = m != SCRIPT_TEMPLATE,
+                                         .entities = m == SCRIPT_HANDLER};
+    const char *got =
+        hts_script_states_selftest(cases[i].in, mode, HTS_BUF(buf));
+
+    assertf(strlen(cases[i].want) == strlen(cases[i].in));
+    for (k = 0; cases[i].want[k] != '\0'; k++) {
+      if (cases[i].want[k] != '.' && cases[i].want[k] != got[k]) {
+        fprintf(stderr, "jsstates case %d at %d: got %s, wanted %s\n", (int) i,
+                (int) k, got, cases[i].want);
+        err = 1;
+        break;
+      }
+    }
+  }
+  /* `${`${...`x"`}"`...}"` nests n deep, and no depth may lose its '}' */
+  for (k = 0; k < sizeof(depths) / sizeof(depths[0]); k++, i++) {
+    static char in[2048], want[2048], got[2048];
+    const size_t n = depths[k];
+    size_t j, at = 0;
+
+    assertf(12 * n + 16 < sizeof(in));
+    for (j = 0; j < n; j++, at += 3) {
+      memcpy(in + at, "`${", 3);
+      memcpy(want + at, "ttc", 3);
+    }
+    memcpy(in + at, "`x\"`", 4);
+    memcpy(want + at, "tttc", 4);
+    at += 4;
+    for (j = 0; j < n; j++, at += 3) {
+      memcpy(in + at, "}\"`", 3);
+      memcpy(want + at, "ttc", 3);
+    }
+    memcpy(in + at, ";x=\"y\"", 7);
+    memcpy(want + at, "cccqqc", 7);
+    hts_script_states_selftest(
+        in, (hts_script_states_mode) {.js_literals = HTS_TRUE}, HTS_BUF(got));
+    if (strcmp(got, want) != 0) {
+      fprintf(stderr, "jsstates depth %d: got %s, wanted %s\n", (int) n, got,
+              want);
+      err = 1;
+    }
+  }
+  if (err) {
+    printf("jsstates self-test FAILED\n");
+    return 1;
+  }
+  printf("jsstates self-test OK (%d cases)\n", (int) i);
+  return 0;
+}
+
 static int st_jsimport(httrackp *opt, int argc, char **argv) {
   return parse_selftest_jsimport(opt);
 }
@@ -2428,6 +2739,10 @@ const struct selftest_entry selftests_parse[] = {
      "does a script statement hand a URL to .src, .location, .open, url() and "
      "friends? sweeps the shapes against a model",
      st_jsscan},
+    {"jsstates", "",
+     "the script automaton per byte: a quote in a regex or a template literal "
+     "opens no string, and a division stays one",
+     st_jsstates},
     {"srcset", "",
      "where does a srcset descriptor end, and the next candidate start? "
      "whitespace or a stray quote ends an unquoted value",
