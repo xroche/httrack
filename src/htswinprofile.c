@@ -761,7 +761,9 @@ static hts_boolean wp_url_ok(const char *w) {
   /* "%2566" needs two rounds, and a word still changing after eight is no
      address anyone typed */
   for (round = 0; round < 8; round++) {
-    if (!wp_decoded_address_ok(a) || hts_unescapeEntities(a, HTS_BUF(b)) != 0)
+    /* a decoded NUL would hide the rest of the word from this check */
+    if (!wp_decoded_address_ok(a) || hts_unescapeEntities(a, HTS_BUF(b)) != 0 ||
+        strstr(b, "%00") != NULL)
       return HTS_FALSE;
     unescape_http(d, sizeof(d), b);
     if (strcmp(a, d) == 0)
@@ -1180,7 +1182,8 @@ static hts_boolean wp_word_allowed(const char *w, const char *value,
 /* An option that only passed hts_check_option() is refused here. */
 HTSEXT_API hts_boolean hts_profile_words_safe(int n, const char *const *words,
                                               int *bad_index) {
-  hts_boolean proxy = HTS_FALSE;
+  static const char *const exposing[] = {"-P", "-%X", "-&X", NULL};
+  hts_boolean exposed = HTS_FALSE;
   int i, bundle = -1;
 
   if (bad_index != NULL)
@@ -1200,16 +1203,16 @@ HTSEXT_API hts_boolean hts_profile_words_safe(int n, const char *const *words,
         *bad_index = i;
       return HTS_FALSE;
     }
-    if (strcmp(words[i], "-P") == 0)
-      proxy = HTS_TRUE;
+    if (wp_in(words[i], exposing, -1))
+      exposed = HTS_TRUE;
     else if (bundle < 0 && words[i][0] != '+' && words[i][0] != '-' &&
              strstrcase(words[i], HTS_BUNDLE_SUFFIX) != NULL)
       bundle = i;
     if (took)
       i++;
   }
-  /* the profile's proxy would read the login bundle's headers */
-  if (proxy && bundle >= 0) {
+  /* the profile's proxy or Host header would see the login bundle */
+  if (exposed && bundle >= 0) {
     if (bad_index != NULL)
       *bad_index = bundle;
     return HTS_FALSE;
