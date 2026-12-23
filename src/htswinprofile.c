@@ -767,6 +767,10 @@ static hts_boolean wp_address_ok(const char *w) {
   return w[0] == '+' || w[0] == '-' ? wp_printable(w, HTS_TRUE) : wp_url_ok(w);
 }
 
+hts_boolean hts_profile_address_ok(const char *w) {
+  return wp_address_ok(w) && strstrcase(w, HTS_BUNDLE_SUFFIX) == NULL;
+}
+
 /* hts_scan_token() over KEY's value: each --host-alias rule, glued across a
    ',' or '=' as splitRulesInArray() does, or each filter rule. */
 static void wp_tokens(wp_ctx *c, const char *key, hts_boolean alias) {

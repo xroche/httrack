@@ -61,6 +61,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsbundle.h"
 #include "htssandbox.h"
 #include "htsencoding.h"
+#include "htswinprofile.h"
 
 /* hts_self_path() */
 #ifdef __APPLE__
@@ -789,18 +790,26 @@ static void live_write(httrackp *opt, live_field field, const live_value *v) {
   }
 }
 
-/* Is the long option name (no dashes, no value) one hts_optalias knows? */
-static hts_boolean live_long_known(hts_span name) {
+/* The hts_optalias row of the long option name (no dashes, no value), read
+   past a no, wide- or tiny- prefix, or -1. */
+static int live_long_find(hts_span name) {
   char buf[64];
+  int pos;
 
   if (!hts_buf_put_span(HTS_BUF(buf), name))
-    return HTS_FALSE;
-  if (optalias_find(buf) >= 0)
-    return HTS_TRUE;
-  if (strncmp(buf, "no", 2) == 0 && optalias_find(buf + 2) >= 0)
-    return HTS_TRUE;
-  return (strncmp(buf, "wide-", 5) == 0 || strncmp(buf, "tiny-", 5) == 0) &&
-         optalias_find(buf + 5) >= 0;
+    return -1;
+  if ((pos = optalias_find(buf)) >= 0)
+    return pos;
+  if (strncmp(buf, "no", 2) == 0 && (pos = optalias_find(buf + 2)) >= 0)
+    return pos;
+  return strncmp(buf, "wide-", 5) == 0 || strncmp(buf, "tiny-", 5) == 0
+             ? optalias_find(buf + 5)
+             : -1;
+}
+
+/* Is the long option name (no dashes, no value) one hts_optalias knows? */
+static hts_boolean live_long_known(hts_span name) {
+  return live_long_find(name) >= 0;
 }
 
 HTSEXT_API hts_live_result hts_set_live_option(httrackp *opt, const char *arg) {
@@ -934,8 +943,30 @@ static const struct {
 #endif
     {"-@s", GLUE_NUMBER, INT_MAX, 3}};
 
-/* Is the short form in word one the parse loop reads, with its glued values? */
-static hts_live_result check_short(const char *word) {
+/* Sets *DANGER, unless DANGER is NULL, when an option of class D makes its
+   word dangerous. An address class judges VALUE, and a NULL VALUE is judged
+   where the value is read. */
+static void danger_mark(hts_boolean *danger, hts_optdanger d,
+                        const char *value) {
+  if (danger == NULL)
+    return;
+  switch (d) {
+  case HTS_OPTDANGER_UNSET:
+  case HTS_OPTDANGER_DANGEROUS:
+    *danger = HTS_TRUE;
+    break;
+  case HTS_OPTDANGER_ADDRESS:
+    if (value != NULL && !hts_profile_address_ok(value))
+      *danger = HTS_TRUE;
+    break;
+  case HTS_OPTDANGER_HARMLESS:
+    break;
+  }
+}
+
+/* Is the short form in word one the parse loop reads, with its glued values?
+   Each option it names marks DANGER as danger_mark() does. */
+static hts_live_result check_short(const char *word, hts_boolean *danger) {
   size_t at = 1;
 
   while (word[at] != '\0') {
@@ -959,6 +990,7 @@ static hts_live_result check_short(const char *word) {
       return HTS_LIVE_BAD_VALUE;
     if (!optcluster_next(word, &at, HTS_BUF(name)))
       return HTS_LIVE_UNKNOWN;
+    danger_mark(danger, optdanger_short(name), NULL);
     /* -&P is -%P, so the name past its dash is as long as its spelling */
     start = from + strlen(name + 1);
     pos = optreal_find(name);
@@ -1121,7 +1153,8 @@ void cmdl_clean_word(char *word) {
     word[1] = '%';
 }
 
-HTSEXT_API hts_live_result hts_check_option(const char *raw) {
+/* hts_check_option(), marking DANGER as danger_mark() does. */
+static hts_live_result check_option(const char *raw, hts_boolean *danger) {
   char BIGSTK argbuf[2][HTS_CDLMAXSIZE];
   char *ret_argv[2] = {argbuf[0], argbuf[1]};
   char BIGSTK arg[HTS_CDLMAXSIZE];
@@ -1137,26 +1170,32 @@ HTSEXT_API hts_live_result hts_check_option(const char *raw) {
   if (strcmp(arg, "-") == 0 || strcmp(arg, "+") == 0)
     return HTS_LIVE_BAD_VALUE;
   /* a URL, a scan rule or an empty word, but every --word is an option */
-  if (strncmp(arg, "--", 2) != 0 && !hts_rule_would_be_read_as_opt(arg))
+  if (strncmp(arg, "--", 2) != 0 && !hts_rule_would_be_read_as_opt(arg)) {
+    danger_mark(danger, HTS_OPTDANGER_ADDRESS, arg);
     return hts_is_quoted(hts_span_of(arg)) || (arg[0] != '+' && arg[0] != '-' &&
                                                hts_bundle_refusal(arg) != NULL)
                ? HTS_LIVE_BAD_VALUE
                : HTS_LIVE_OK;
+  }
   if (arg[1] == '-') {
     const char *const eq = strchr(arg + 2, '=');
     /* stands for the next word, where a detached value would be */
     const char *const argv[2] = {arg, "x"};
     char error[256];
     int ret_argc = 0, used;
+    const int pos = live_long_find(hts_span_at(
+        arg + 2, eq != NULL ? (size_t) (eq - (arg + 2)) : strlen(arg + 2)));
 
-    if (!live_long_known(hts_span_at(
-            arg + 2, eq != NULL ? (size_t) (eq - (arg + 2)) : strlen(arg + 2))))
+    if (pos < 0)
       return HTS_LIVE_UNKNOWN;
     used = optalias_check(2, argv, 0, &ret_argc, ret_argv, HTS_CDLMAXSIZE,
                           HTS_BUF(error));
     if (used == 0)
       return strncmp(error, "Unknown option", 14) == 0 ? HTS_LIVE_UNKNOWN
                                                        : HTS_LIVE_BAD_VALUE;
+    /* a value glued with = is judged here, --allow=x as its rule +x */
+    danger_mark(danger, optdanger_of(pos),
+                used == 2 ? NULL : argbuf[ret_argc == 2 ? 1 : 0]);
     /* the actions the parse loop takes as --word; it refuses any other */
     if (strncmp(argbuf[0], "--", 2) == 0)
       return strcmp(argbuf[0] + 2, "clean") == 0 ||
@@ -1173,7 +1212,11 @@ HTSEXT_API hts_live_result hts_check_option(const char *raw) {
       return HTS_LIVE_OK;
   } else
     strcpybuff(argbuf[0], arg);
-  return check_short(argbuf[0]);
+  return check_short(argbuf[0], danger);
+}
+
+HTSEXT_API hts_live_result hts_check_option(const char *raw) {
+  return check_option(raw, NULL);
 }
 
 HTSEXT_API int hts_main(int argc, char **argv) {
@@ -1408,8 +1451,9 @@ static int cmdl_cluster_params(cmdl_argv *cmd, const char *word, int argc,
 }
 
 /* The verdict on the cleaned word at *na and the values it takes, stepping *na
-   past them all. */
-static hts_live_result check_argv_word(int argc, char *const *words, int *na) {
+   past them all, and marking DANGER as danger_mark() does. */
+static hts_live_result check_argv_word(int argc, char *const *words, int *na,
+                                       hts_boolean *danger) {
   char BIGSTK argbuf[2][HTS_CDLMAXSIZE];
   char *tmp_argv[2] = {argbuf[0], argbuf[1]};
   char error[HTS_CDLMAXSIZE];
@@ -1426,16 +1470,18 @@ static hts_live_result check_argv_word(int argc, char *const *words, int *na) {
   /* the parse loop reads the word after a bare + or - as a word of its own */
   if (used == 2 && tmp_argc == 2 &&
       optclass_of(optreal_find(argbuf[0])) == HTS_OPT_PARAM0)
-    return hts_check_option(argbuf[1]);
+    return check_option(argbuf[1], danger);
   /* a lone -N always takes the next word (case 'N') */
   if (used == 1 && cmdl_lone_n(argbuf[0]))
     return HTS_LIVE_BAD_VALUE;
   /* a taken value is checked in its expansion (--depth 3 is -r3) */
-  if ((r = hts_check_option(used == 2 ? argbuf[0] : words[word])) !=
+  if ((r = check_option(used == 2 ? argbuf[0] : words[word], danger)) !=
       HTS_LIVE_OK)
     return r;
-  if (used == 2 && tmp_argc == 2)
+  if (used == 2 && tmp_argc == 2) {
+    danger_mark(danger, optdanger_short(argbuf[0]), argbuf[1]);
     return check_detached(argbuf[0], argbuf[1]);
+  }
   if (tmp_argc == 1 && hts_rule_would_be_read_as_opt(argbuf[0]) &&
       strncmp(argbuf[0], "--", 2) != 0 && optreal_find(argbuf[0]) < 0) {
     char name[8];
@@ -1446,6 +1492,8 @@ static hts_live_result check_argv_word(int argc, char *const *words, int *na) {
                              na, &value)) {
       if (value == -2)
         return HTS_LIVE_BAD_VALUE;
+      if (value >= 0)
+        danger_mark(danger, optdanger_short(name), words[value]);
       if (value >= 0 && (r = check_detached(name, words[value])) != HTS_LIVE_OK)
         return r;
     }
@@ -1453,14 +1501,18 @@ static hts_live_result check_argv_word(int argc, char *const *words, int *na) {
   return HTS_LIVE_OK;
 }
 
-HTSEXT_API hts_live_result hts_check_argv(int argc, char **argv,
-                                          int *bad_index) {
+/* hts_check_argv(), also setting *DANGER_INDEX, unless NULL, to the first word
+   danger_mark() marks, or -1. The walk stops at that word. */
+static hts_live_result check_argv_all(int argc, const char *const *argv,
+                                      int *bad_index, int *danger_index) {
   char **words;
   hts_live_result r = HTS_LIVE_OK;
   int bad = -1, na;
 
   if (bad_index != NULL)
     *bad_index = -1;
+  if (danger_index != NULL)
+    *danger_index = -1;
   if (argc < 1 || argv == NULL)
     return HTS_LIVE_UNKNOWN;
   for (na = 0; na < argc; na++) {
@@ -1487,8 +1539,15 @@ HTSEXT_API hts_live_result hts_check_argv(int argc, char **argv,
       cmdl_clean_word(words[na]);
   }
   for (na = 1; na < argc && r == HTS_LIVE_OK;) {
+    hts_boolean danger = HTS_FALSE;
+
     bad = na;
-    r = check_argv_word(argc, words, &na);
+    r = check_argv_word(argc, words, &na,
+                        danger_index != NULL ? &danger : NULL);
+    if (danger) {
+      *danger_index = bad;
+      break;
+    }
   }
   if (r == HTS_LIVE_OK)
     bad = -1;
@@ -1498,6 +1557,35 @@ HTSEXT_API hts_live_result hts_check_argv(int argc, char **argv,
     freet(words[na]);
   freet(words);
   return r;
+}
+
+HTSEXT_API hts_live_result hts_check_argv(int argc, char **argv,
+                                          int *bad_index) {
+  return check_argv_all(argc, (const char *const *) argv, bad_index, NULL);
+}
+
+HTSEXT_API hts_boolean hts_words_dangerous(int n, const char *const *words,
+                                           int *bad_index) {
+  const char **argv;
+  hts_live_result r;
+  int bad = -1, danger = -1, i;
+
+  if (bad_index != NULL)
+    *bad_index = n > 0 && words == NULL ? 0 : -1;
+  if (n < 0 || (n > 0 && words == NULL))
+    return HTS_TRUE;
+  if (n == INT_MAX || (argv = calloct((size_t) n + 1, sizeof(*argv))) == NULL)
+    return HTS_TRUE;
+  argv[0] = "httrack";
+  for (i = 0; i < n; i++)
+    argv[i + 1] = words[i];
+  r = check_argv_all(n + 1, argv, &bad, &danger);
+  freet(argv);
+  if (r == HTS_LIVE_OK && danger < 0)
+    return HTS_FALSE;
+  if (bad_index != NULL)
+    *bad_index = (danger >= 0 ? danger : bad) - 1;
+  return HTS_TRUE;
 }
 
 /* May the option at NA take a '-' word that optalias_check() put there as its

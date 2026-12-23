@@ -729,6 +729,18 @@ HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_reload_status(httrackp *opt,
 HTS_CHECK_RESULT HTSEXT_API hts_boolean
 hts_profile_words_safe(int n, const char *const *words, int *bad_index);
 
+/** Would any of the @p n @p words, given to hts_main2() after the program
+    name, run a command, load code, read or write a file outside the mirror
+    project, or reach anything but the web? An option and its value are two
+    words, and a short-option cluster (-qV) is read as the engine reads it.
+    Each option's class lives in the engine's option table, so a new option
+    is classified too. A word the command line would refuse or not know, a
+    NULL word, a negative @p n and a NULL @p words with @p n above 0 count as
+    dangerous. @p bad_index, unless NULL, gets the index of the first such
+    word, or -1. */
+HTS_CHECK_RESULT HTSEXT_API hts_boolean
+hts_words_dangerous(int n, const char *const *words, int *bad_index);
+
 /** Release an array hts_winprofile_argv() returned, or the *dropped array of
     hts_winprofile_argv_dropped(), and every word in it. NULL is a no-op. */
 HTSEXT_API void hts_winprofile_argv_free(char **argv);

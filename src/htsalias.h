@@ -48,7 +48,7 @@ Please visit our Website: http://www.httrack.com
    zeros cost nothing, so 0000000001 is the value 1. */
 hts_boolean optalias_digits_fit(hts_span digits);
 
-extern const char *const hts_optalias[][4];
+extern const char *const hts_optalias[][5];
 int optalias_check(int argc, const char *const *argv, int n_arg,
                    int *return_argc, char **return_argv,
                    size_t return_argv_size, hts_buf return_error);
@@ -93,6 +93,31 @@ hts_optclass optclass_of(int p);
 const char *optclass_name(hts_optclass cls);
 /* Does CLS take a value (param, param1, param0, paramn)? */
 hts_boolean optclass_takes_param(hts_optclass cls);
+
+/* Danger class of an option, as hts_words_dangerous() reads it. */
+typedef enum hts_optdanger {
+  HTS_OPTDANGER_UNSET = 0, /* not classified, so taken as dangerous */
+  HTS_OPTDANGER_HARMLESS,
+  HTS_OPTDANGER_DANGEROUS,
+  HTS_OPTDANGER_ADDRESS /* its value is judged as a start URL or a filter */
+} hts_optdanger;
+
+/* Short option names the command line reads that no hts_optalias row spells
+   alone, with their class. */
+typedef struct hts_optdanger_row {
+  const char *name;
+  hts_optdanger danger;
+} hts_optdanger_row;
+
+extern const hts_optdanger_row hts_optdanger_short_only[];
+
+/* Class of row P, HTS_OPTDANGER_UNSET when its fifth column is not one of the
+   three names. */
+hts_optdanger optdanger_of(int p);
+/* Class of the short name NAME (-O, -%rf) as optcluster_next() writes it:
+   the first hts_optalias row spelling it alone, else hts_optdanger_short_only,
+   else HTS_OPTDANGER_UNSET. */
+hts_optdanger optdanger_short(const char *name);
 const char *hts_gethome(void);
 void expand_home(String * str);
 

@@ -47,4 +47,9 @@ HTS_CHECK_RESULT char **hts_winprofile_argv_used(const char *text, size_t len,
 HTS_CHECK_RESULT hts_boolean hts_winprofile_allowed(const char *const *words,
                                                     size_t n);
 
+/* Does W, a word the command line reads as a start URL or a filter rule,
+   reach only the web: no local file, post file, login bundle, '@' word or
+   control byte, also once decoded? */
+HTS_CHECK_RESULT hts_boolean hts_profile_address_ok(const char *w);
+
 #endif
