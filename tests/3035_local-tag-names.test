@@ -12,47 +12,96 @@ work=$(mktemp -d)
 cleanup_push rm -rf "$work"
 root="$work/root"
 mkdir -p "$root/sub"
+: >"$root/index.html"
+args=()
 
-pages=(img slash dash quoted vtab vbase word applet swap spaced)
-for p in "${pages[@]}"; do
-    printf '<a href="%s.html">%s</a>\n' "$p" "$p"
-done >"$root/index.html"
-printf '%s\n' '<img/src=a.png><a/href=b.html>t</a>' >"$root/img.html"
-printf '%s\n' '<base/href=sub/><a href=c.html>t</a>' >"$root/slash.html"
-printf '%s\n' '<base-x href=sub/><a href=d.html>t</a>' >"$root/dash.html"
-printf '%s\n' '<BASE"X="YY"HREF=sub/><a href=e.html>t</a>' >"$root/quoted.html"
-printf '<a\vhref=f.html>t</a>\n' >"$root/vtab.html"
-printf '<base\vx href=sub/><a href=h.html>t</a>\n' >"$root/vbase.html"
+page() { # page NAME HTML: write NAME.html and link it from the index
+    printf '%s\n' "$2" >"$root/$1.html"
+    printf '<a href="%s.html">%s</a>\n' "$1" "$1" >>"$root/index.html"
+}
+stub() { # stub FILE...: create each FILE under the root
+    local f
+    for f; do
+        mkdir -p "$(dirname "$root/$f")"
+        echo '<html>t</html>' >"$root/$f"
+    done
+}
+
+page slash-attr '<img/src=slash-attr.png><a/href=slash-attr-t.html>t</a>'
+stub slash-attr.png slash-attr-t.html
+args+=(--found slash-attr.png --found slash-attr-t.html)
+
+page base-slash '<base/href=sub/><a href=base-slash-t.html>t</a>'
+stub base-slash-t.html sub/base-slash-t.html
+args+=(--found sub/base-slash-t.html --not-found base-slash-t.html)
+
+page base-dash '<base-x href=sub/><a href=base-dash-t.html>t</a>'
+stub base-dash-t.html sub/base-dash-t.html
+args+=(--found base-dash-t.html --not-found sub/base-dash-t.html
+    --file-matches base-dash.html '<a href="?base-dash-t\.html"?>')
+
+page base-quote '<BASE"X="YY"HREF=sub/><a href=base-quote-t.html>t</a>'
+stub base-quote-t.html sub/base-quote-t.html
+args+=(--found base-quote-t.html --not-found sub/base-quote-t.html)
+
+page vtab-attr $'<a\vhref=vtab-attr-t.html>t</a>'
+stub vtab-attr-t.html
+args+=(--not-found vtab-attr-t.html)
+
+page base-vtab $'<base\vx href=sub/><a href=base-vtab-t.html>t</a>'
+stub base-vtab-t.html sub/base-vtab-t.html
+args+=(--found base-vtab-t.html --not-found sub/base-vtab-t.html)
+
 # a '/' inside a value starts no attribute
-printf '%s\n' '<img alt="x/src=bad.png" src=i.png><p title=a/href=bad.html>t</p>' >"$root/word.html"
-# the swap moves codebase= before code= when "/>" ends the tag too
-printf '%s\n' '<applet code="A.class" codebase="cb/"/>j' >"$root/applet.html"
-# after the swap, code= is still read at its new place
-printf '%s\n' '<applet code="A.class" codebase=c2/>j' >"$root/swap.html"
-mkdir -p "$root/cb" "$root/c2"
-echo stub >"$root/cb/A.class"
-echo stub >"$root/c2/A.class"
-# "< head" is no <head>, so the footer goes before <body>
-printf '%s\n' '<html>< head><title>t</title><body>x</body></html>' >"$root/spaced.html"
-for f in a.png i.png bad.png; do
-    echo stub >"$root/$f"
-done
-for f in b c d e f h bad; do
-    echo '<html>t</html>' >"$root/$f.html"
-    echo '<html>t</html>' >"$root/sub/$f.html"
-done
+page slash-value '<img alt="x/src=bad.png" src=slash-value.png><p title=a/href=bad.html>t</p>'
+stub slash-value.png bad.png bad.html
+args+=(--found slash-value.png --not-found bad.png --not-found bad.html
+    --file-matches slash-value.html '^<img alt="x/src=bad\.png" src=slash-value\.png><p title=a/href=bad\.html>t</p>$')
 
-bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
-    --found a.png --found b.html \
-    --found sub/c.html --not-found c.html \
-    --found d.html --not-found sub/d.html \
-    --file-matches dash.html '<a href="?d\.html"?>' \
-    --found e.html --not-found sub/e.html \
-    --not-found f.html \
-    --found h.html --not-found sub/h.html \
-    --found i.png --not-found bad.png --not-found bad.html \
-    --file-matches word.html '^<img alt="x/src=bad\.png" src=i\.png><p title=a/href=bad\.html>t</p>$' \
-    --found c2/A.class \
-    --file-matches applet.html '^<applet / codebase="cb/" code="A\.class">j$' \
-    --file-matches spaced.html '^<html>< head><title>t</title>$' \
+# a '<' inside an open tag opens no <base> for the '/' rule
+page base-nested '<a href=x.html <base/href=sub/><a href=base-nested-t.html>t</a>'
+stub x.html base-nested-t.html sub/base-nested-t.html
+args+=(--found base-nested-t.html --not-found sub/base-nested-t.html)
+
+# the swap moves codebase= before code= when "/>" ends the tag too
+page applet-selfclose '<applet code="A.class" codebase="selfclose/"/>j'
+stub selfclose/A.class
+args+=(--found selfclose/A.class
+    --file-matches applet-selfclose.html '^<applet / codebase="selfclose/" code="A\.class">j$')
+
+# after the swap, code= is still read at its new place
+page applet-swap '<applet code="A.class" alt="x codebase=y" codebase=sw/>j'
+stub sw/A.class
+args+=(--found sw/A.class
+    --file-matches applet-swap.html '^<applet  codebase="sw/" code="A\.class" alt="x codebase=y">j$')
+
+# a codebase with no value is not swapped
+page applet-bare '<applet code="A.class" codebase>j'
+stub A.class
+args+=(--found A.class --file-matches applet-bare.html '^<applet code="A\.class" codebase>j$')
+
+# two codebase= give the same page as before
+page applet-two '<applet code="A.class" codebase=two1/ codebase=two2/>j'
+stub two1/A.class two2/A.class
+args+=(--found two2/A.class
+    --file-matches applet-two.html '^<applet   codebase="two2/" code="A\.class">j$')
+
+# "< head" and "< title" are text, so the footer goes before <body>
+page head-spaced '<html>< head><title>t</title><body>x</body></html>'
+page title-spaced '<html>< title><body>x</title></html>'
+args+=(--file-matches head-spaced.html '^<html>< head><title>t</title>$'
+    --file-matches title-spaced.html '^<html>< title>$')
+
+# with no <head> or <body>, the footer goes before the first <meta>
+page meta-footer 't<meta name=x>u'
+args+=(--file-matches meta-footer.html '^t$')
+
+# a name is read up to 256 bytes, so a longer one hides the href below
+long=$(printf 'a%.0s' {1..256})
+page name-cap "<$long =\"v /href=name-cap-t.html \">t"
+page name-over "<${long}a =\"v /href=name-over-t.html \">t"
+stub name-cap-t.html name-over-t.html
+args+=(--found name-cap-t.html --not-found name-over-t.html)
+
+bash "$top_srcdir/tests/local-crawl.sh" --root "$root" "${args[@]}" \
     httrack BASEURL/index.html -q -%v0 -r3

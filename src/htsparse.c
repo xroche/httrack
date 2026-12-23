@@ -2464,11 +2464,12 @@ typedef struct parse_state {
     int intag;                   /* inside a tag */
     const char *intag_start;     /* the '<' of the current tag */
     const char *intag_name;      /* the current tag's name */
-    hts_tag_kind kind;           /* start, end or other markup */
-    hts_span name;               /* its name, as the tag reader reads it */
+    hts_tag_kind kind;           /* HTS_TAG_START or HTS_TAG_END */
+    hts_span name;               /* its name, past blanks when lax */
     hts_boolean lax;             /* the reader reads no tag at this '<' */
+    hts_boolean nested;          /* this '<' opened inside another tag */
     hts_span attr_rest;          /* what at_tag_attr() has not read yet */
-    const char *attr_at;         /* the last attribute it read */
+    const char *attr_at;         /* where the last attribute read starts */
     const char *intag_startattr; /* start of the current attribute */
     int intag_start_valid;       /* intag_start points at a real tag */
     int intag_ctype; /* meta http-equiv: 1 content-type, 2 refresh */
@@ -2777,8 +2778,9 @@ static hts_boolean quote_opens_value(const parse_state *const ps) {
   return p > ps->tag.intag_start && *p == '=';
 }
 
-/* Walk the open tag's attributes up to the cursor. Return where the first one
-   at or after the cursor starts, or an earlier byte when none is left. */
+/* Walk the open tag's attributes up to the cursor. Returns the cursor when an
+   attribute starts there, a later byte when the cursor is inside the one
+   before, or an earlier byte when none is left. */
 static const char *tag_attr_walk(parse_state *const ps) {
   hts_tag_attr at;
 
@@ -2794,19 +2796,15 @@ static hts_boolean at_tag_attr(parse_state *const ps) {
   return tag_attr_walk(ps) == ps->html;
 }
 
-/* Is the cursor inside an attribute of the open tag, its value included? */
-static hts_boolean in_tag_attr(parse_state *const ps) {
-  return tag_attr_walk(ps) != ps->html && ps->tag.attr_rest.p > ps->html;
-}
-
-/* Is the open tag a start tag called name? */
+/* Is the open tag a start tag called name? It accepts the lax read of
+   "< style>", which tag_read_is() refuses. */
 static hts_boolean tag_name_is(const parse_state *const ps,
                                const char *const name) {
   return ps->tag.kind == HTS_TAG_START &&
          hts_span_eq_ci(ps->tag.name, hts_span_of(name));
 }
 
-/* Is the open tag one the reader reads, of this kind and name? */
+/* Is the open tag of this kind and name, and not a lax read? */
 static hts_boolean tag_read_is(const parse_state *const ps,
                                const hts_tag_kind kind,
                                const char *const name) {
@@ -2864,11 +2862,10 @@ static hts_boolean in_rcdata_element(parse_state *const ps,
   return HTS_FALSE;
 }
 
-/* Enough bytes for the reader to tell "<a", "</a" and "<!--" from text. */
-#define TAG_KIND_WINDOW 4
+/* Bytes the reader needs to tell a start "<a" or end "</a" from other '<'. */
+#define TAG_KIND_WINDOW 3
 
-/* A name is read this far at most, so that a '<' at each byte of a long name
-   stays linear. */
+/* Longest name read, to keep a run of '<' linear. */
 #define TAG_NAME_MAX 256
 
 /* Where does the tag name starting at s end? Where the tag reader ends it, or
@@ -2882,10 +2879,9 @@ static const char *tag_name_end(const char *s, const char *const end) {
   return s;
 }
 
-/* Read the kind and the name of the tag at ps->html, and start the walk of its
-   attributes unless keep_walk. The byte loop still decides where the tag
-   ends, so the reader only gets the first bytes: reading whole tags from each
-   '<' the loop opens would be quadratic. */
+/* Read the kind and name of the tag at ps->html, and restart its attribute
+   walk unless keep_walk. The reader sees only the first bytes, because a
+   whole read at each '<' would be quadratic. */
 static void tag_name_read(parse_state *const ps, const htsblk *const r,
                           const hts_boolean keep_walk) {
   const char *const lt = ps->html;
@@ -2902,8 +2898,7 @@ static void tag_name_read(parse_state *const ps, const htsblk *const r,
     ps->tag.kind = tag.kind;
     from = tag.name.p;
   } else {
-    // TODO: "< style>" is text to a browser, and "<!x" has no name, but both
-    // keep their old name, past blanks and quotes, until the reader ends tags
+    // TODO: "< style>" and "<!x" keep the lax read until the reader ends tags
     for (from = lt + 1; from < end && is_space(*from); from++)
       ;
     ps->tag.kind = HTS_TAG_START;
@@ -2931,8 +2926,9 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
   for (ps->tag.intag_name = ps->html + 1; is_realspace(*ps->tag.intag_name);
        ps->tag.intag_name++)
     ;
-  // a '<' inside a value of the open tag is text to a browser: keep its walk
-  tag_name_read(ps, r, in_tag && ps->tag.intag_start_valid && in_tag_attr(ps));
+  ps->tag.nested = in_tag && ps->tag.intag_start_valid;
+  // a '<' inside the open tag is text to a browser: keep its walk
+  tag_name_read(ps, r, ps->tag.nested);
   ps->tag.intag_start_valid = 1;
   codebase[0] = '\0'; // a codebase belongs to one tag
 
@@ -3490,11 +3486,10 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
                                               httrackp *const opt,
                                               htsmoduleStruct *const str,
                                               const htsblk *const r) {
+  // as in a browser, "<img/src=" splits two words and a \v joins them
   const char prev = ps->html[-1];
-  // \v joins two words, and "<img/src=" splits two, as in a browser
   const hts_boolean after_slash = prev == '/' && ps->tag.intag_start_valid &&
-                                  !ps->script.inscript && at_tag_attr(ps);
-  // the lookups below take an attribute after that '/' as after a blank
+                                  !ps->tag.nested && at_tag_attr(ps);
   const char prevc = after_slash ? ' ' : prev;
 
   if (prev == '<' || (is_space(prev) && prev != '\v') || after_slash) {
@@ -3671,8 +3666,6 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
                   ps->tag.attr_rest =
                       hts_span_between(ps->html, r->adr + r->size);
                   ps->tag.attr_at = ps->html;
-                  // it reads the codebase= that at_tag_attr() is about to find
-                  (void) !hts_tag_attr_next(&ps->tag.attr_rest, &at);
                   lk->p = 0; // the link moved, so drop it
                   lk->p_type = HTS_LINK_PLAIN;
                   lk->add_class = 0;
@@ -5035,10 +5028,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
     if (!*stre->error_) {
       parse_state ps_store = {
           .html = r->adr,
-          .tag = {.intag_start = r->adr,
-                  .name = hts_span_at(r->adr, 0),
-                  .attr_rest = hts_span_at(r->adr, 0),
-                  .attr_at = r->adr},
+          .tag = {.intag_start = r->adr},
           .script = {.inscript_state_pos = INSCRIPT_START,
                      .body = r->adr,
                      .body_end = r->adr,

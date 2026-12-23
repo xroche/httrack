@@ -250,10 +250,11 @@ extern const char *const hts_main_mime[];
 extern const hts_attr hts_attrs[];
 
 /*
-  Which known attribute is written at "html", followed by '='? The byte before
-  it, prevc, must be '<' or a space. The event and style rows are skipped
-  unless "scripts". Returns the row and sets *value to the offset just past
-  the '=', or returns NULL and sets *value to 0.
+  Which known attribute is written at "html", followed by '='? prevc is the
+  byte before "html", or ' ' to read it as after a blank. Returns NULL unless
+  prevc is '<' or a space. The event and style rows are skipped unless
+  "scripts". Returns the row and sets *value to the offset just past the '=',
+  or returns NULL and sets *value to 0.
 */
 HTS_CHECK_RESULT const hts_attr *
 hts_attr_match(const char *html, char prevc, hts_boolean scripts, int *value);

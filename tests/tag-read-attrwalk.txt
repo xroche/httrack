@@ -1,0 +1,10 @@
+# The old -#test=attrwalk cases, inputs to tests/tag-read-cases.txt
+<applet code=a codebase=b>x
+<img alt="see xml:base=u onload=f x" src=a>
+<applet alt='a code=x > y' code = "c">
+<applet alt=it's x=< codebase=c>
+<p a="1"b='2' c d=e/>
+<p=x a>
+<base/href=x>
+<p a="x>y code=z
+<p a
