@@ -3111,6 +3111,21 @@ static int warn_once_level(hts_boolean *const warned) {
   return level;
 }
 
+/* Under --clean-urls, write a link to a saved index.html as its folder, and
+   the page's own folder as "./", since a link is never empty. */
+static void clean_urls_link(const httrackp *opt, hts_buf link) {
+  const size_t dl = sizeof(DEFAULT_HTML) - 1;
+  const size_t len = strlen(link.p);
+
+  if (!opt->clean_urls || len < dl ||
+      strcmp(link.p + len - dl, DEFAULT_HTML) != 0 ||
+      (len > dl && link.p[len - dl - 1] != '/'))
+    return;
+  link.p[len - dl] = '\0';
+  if (link.p[0] == '\0')
+    (void) !hts_buf_try_cpy(link, "./");
+}
+
 /* Write the captured link into the output as opt->urlmode asks. Writes
    ps->sink and ps->lastsaved, and updates *ADD_CLASS_DOTS_TO_PATCH_IO.
    Returns EADR, moved past the attribute for a <base>. */
@@ -3374,6 +3389,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
         }
       }
 
+      clean_urls_link(opt, HTS_BUF(tempo));
       sink_add_url_htmlescaped(&ps->sink, tempo);
 
       // The query goes on its own, because the server sets its length.
@@ -3392,6 +3408,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
 
     if (lienrelatif(HTS_BUF(tempo), afs->save,
                     heap_relative_sav(opt, ptr, from_parent)) == 0) {
+      clean_urls_link(opt, HTS_BUF(tempo));
       if (!ps->page.in_media) { // In media (such as real
                                 // audio): don't patch
         /* Never escape high-chars (we don't know the
@@ -4831,6 +4848,32 @@ hts_boolean hts_postprocess_reply_ok(const char *html, int len,
     return at <= size && (size_t) len <= size - at;
   }
   return HTS_TRUE;
+}
+
+/* Contract in htsparse.h. */
+hts_boolean hts_redirect_same_file(httrackp *opt, hash_struct *hash,
+                                   const char *cur_adr, const char *cur_fil,
+                                   const char *cur_sav, const char *moved_adr,
+                                   const char *moved_fil) {
+  lien_adrfilsave BIGSTK cur, moved;
+
+  if (!opt->clean_urls)
+    return hts_redirect_same_savefile(opt, cur_adr, cur_fil, moved_adr,
+                                      moved_fil);
+  memset(&cur, 0, sizeof(cur));
+  memset(&moved, 0, sizeof(moved));
+  strcpybuff(cur.af.adr, cur_adr);
+  strcpybuff(cur.af.fil, cur_fil);
+  strcpybuff(moved.af.adr, moved_adr);
+  strcpybuff(moved.af.fil, moved_fil);
+  /* a placeholder is no name yet */
+  if (strnotempty(cur_sav) && !IS_DELAYED_EXT(cur_sav))
+    strcpybuff(cur.save, cur_sav);
+  else if (!url_savename_page(&cur, opt, hash))
+    return HTS_FALSE;
+  if (!url_savename_page(&moved, opt, hash))
+    return HTS_FALSE;
+  return strcmp(cur.save, moved.save) == 0;
 }
 
 /* Mirror the savename to tell whether a redirect saves to the same file (#159);

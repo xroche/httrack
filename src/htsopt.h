@@ -229,6 +229,10 @@ typedef struct struct_coucal struct_coucal, *coucal;
 #define HTS_DEF_FWSTRUCT_htsoptstate
 typedef struct htsoptstate htsoptstate;
 #endif
+/* Bits of htsoptstate.debug_state, each a warning logged once a mirror. */
+#define HTS_LOGGED_BACK_FULL 1u     /**< no slot left for back_add */
+#define HTS_LOGGED_RELATIVE_LINK 2u /**< a relative link could not be built */
+#define HTS_LOGGED_COLON_NAME 4u    /**< a --clean-urls name holds a ':' */
 struct htsoptstate {
   htsmutex lock; /**< guards this state block */
   /* */
@@ -272,7 +276,7 @@ struct htsoptstate {
   int _hts_cancel;    /**< 1 cancels the parse, 2 cancels the link test */
   htsoptstatecancel *cancel; /**< list of URLs flagged for cancellation */
   char HTbuff[2048];         /**< text of the question put to the user */
-  unsigned int debug_state;  /**< one bit per debug warning already logged */
+  unsigned int debug_state;  /**< one HTS_LOGGED_* bit per warning logged */
   unsigned int tmpnameid; /**< counter for temporary file names */
   int is_ended;           /**< mirror has finished */
   void *warc; /**< WARC writer (warc_writer*), or NULL, or a WARC_DISABLED
@@ -731,6 +735,9 @@ struct httrackp {
                              field */
   hts_boolean refuse_root; /**< refuse to run as root; --allow-root clears it.
                                 ABI tail field */
+  /** Is each page saved as a folder holding index.html (--clean-urls)? ABI
+      tail field. */
+  hts_boolean clean_urls;
 };
 
 /** Running statistics for a mirror. */

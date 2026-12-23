@@ -71,10 +71,6 @@ static int back_checksize(httrackp *opt, lien_back *eback,
 #endif
 #endif
 
-/* Subdirectory for temporaries, beside a mirrored file or at the mirror root.
-   url_savename() maps '~' to '_', so no URL lands inside it (#774). */
-#define HTS_TMPDIR "~hts-tmp"
-
 /* A spooled slot in the ready table, followed in the same allocation by its
    record, or by the name of the file holding it. */
 typedef struct back_spooled {
@@ -3962,11 +3958,11 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
     if (opt->log != NULL) {
       hts_log_print(opt, LOG_WARNING,
                     "error: no space left in stack for back_add");
-      if ((opt->state.debug_state & 1) == 0) {  /* debug_state<0> == debug 'no space left in stack' */
+      if ((opt->state.debug_state & HTS_LOGGED_BACK_FULL) == 0) {
         int i;
 
         hts_log_print(opt, LOG_WARNING, "debug: DUMPING %d BLOCKS", back_max);
-        opt->state.debug_state |= 1;    /* once */
+        opt->state.debug_state |= HTS_LOGGED_BACK_FULL;
         /* OUTPUT FULL DEBUG INFORMATION THE FIRST TIME WE SEE THIS VERY ANNOYING BUG,
            HOPING THAT SOME USER REPORT WILL QUICKLY SOLVE THIS PROBLEM :p */
         for(i = 0; i < back_max; i++) {
@@ -3999,7 +3995,6 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
           }
         }
       }
-
     }
     return -1;                  // plus de place
   }

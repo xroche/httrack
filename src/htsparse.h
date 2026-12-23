@@ -61,6 +61,13 @@ typedef struct hash_struct hash_struct;
 #define HTS_DEF_FWSTRUCT_htsmoduleStructExtended
 typedef struct htsmoduleStructExtended htsmoduleStructExtended;
 #endif
+/* How a body that the engine wrote itself is saved. */
+typedef enum hts_errpage {
+  HTS_ERRPAGE_NONE = 0,  /* not an error page */
+  HTS_ERRPAGE_ERROR = 1, /* an error page, saved unscanned as a non-HTML file */
+  HTS_ERRPAGE_MOVED = 2 /* a --clean-urls moved page, saved unscanned as HTML */
+} hts_errpage;
+
 struct htsmoduleStructExtended {
   /* Main object */
   htsblk *r_;
@@ -68,7 +75,7 @@ struct htsmoduleStructExtended {
   /* Error handling */
   int *error_;
   volatile int *exit_xh_;
-  int *store_errpage_;
+  hts_errpage *store_errpage_;
   hts_boolean *cancelled_; /* did the user cut r's transfer? */
   hts_fetch_end *end_;     /* how r's transfer ended */
 
@@ -269,6 +276,14 @@ hts_boolean hts_dirty_attr_detectable(const char *quote, const char *tag_start);
 HTS_CHECK_RESULT const char *hts_dirty_attr_name(const char *quote,
                                                  const char *tag_start,
                                                  const char **nend);
+
+/* Does a redirect (cur_adr,cur_fil)->(moved_adr,moved_fil) stay on one saved
+   file? Under --clean-urls it compares the name the source holds (cur_sav,
+   or its page name when empty or a placeholder) with the target's. Otherwise
+   it is hts_redirect_same_savefile(). Crawl thread only. */
+HTS_CHECK_RESULT hts_boolean hts_redirect_same_file(
+    httrackp *opt, hash_struct *hash, const char *cur_adr, const char *cur_fil,
+    const char *cur_sav, const char *moved_adr, const char *moved_fil);
 
 /*
   Non-zero if a redirect (cur_adr,cur_fil)->(moved_adr,moved_fil) saves to the
