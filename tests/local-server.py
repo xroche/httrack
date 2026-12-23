@@ -2126,6 +2126,32 @@ class Handler(SimpleHTTPRequestHandler):
     def route_bigfail_gone(self):
         self.send_raw(b"<html><body><p>BIGFAIL-GONE</p></body></html>", "text/html")
 
+    # --- a hub whose gzip body grows past the size cap once decoded ----------
+    def route_gzbig_index(self):
+        links = '\t<a href="hub.html">hub</a>\n'
+        if self.refetch_pass() == 1:  # gone.html leaves the site afterwards
+            links += '\t<a href="gone.html">gone</a>\n'
+        self.send_html(links)
+
+    # Later crawls send it coded, under the caller's -m,N cap until decoded.
+    def route_gzbig_hub(self):
+        body = b'<html><body><a href="child.html">c</a></body></html>'
+        if self.refetch_pass() == 1:
+            self.send_raw(body, "text/html")
+            return
+        body += b"<!--" + b"x" * 8192 + b"-->"
+        self.send_raw(
+            self.gzipped(body),
+            "text/html",
+            extra_headers=[("Content-Encoding", "gzip")],
+        )
+
+    def route_gzbig_child(self):
+        self.send_raw(b"<html><body><p>GZBIG-CHILD</p></body></html>", "text/html")
+
+    def route_gzbig_gone(self):
+        self.send_raw(b"<html><body><p>GZBIG-GONE</p></body></html>", "text/html")
+
     # --- files that grow past the size cap on update --------------------------
     def route_bigbin_index(self):
         links = '\t<a href="data.bin">d</a>\n\t<a href="stream.bin">s</a>\n'
@@ -6314,6 +6340,10 @@ class Handler(SimpleHTTPRequestHandler):
         "/bigfail/bighub.html": route_bigfail_hub,
         "/bigfail/bigchild.html": route_bigfail_child,
         "/bigfail/biggone.html": route_bigfail_gone,
+        "/gzbig/index.html": route_gzbig_index,
+        "/gzbig/hub.html": route_gzbig_hub,
+        "/gzbig/child.html": route_gzbig_child,
+        "/gzbig/gone.html": route_gzbig_gone,
         "/bigbin/index.html": route_bigbin_index,
         "/bigbin/data.bin": route_bigbin_data,
         "/bigbin/stream.bin": route_bigbin_stream,
