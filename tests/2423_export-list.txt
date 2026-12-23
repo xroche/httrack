@@ -93,6 +93,7 @@ hts_mutexlock
 hts_mutexrelease
 hts_newthread
 hts_newthread_checked
+hts_profile_words_safe
 hts_quote_command_arg
 hts_realloc
 hts_registrable_domain
