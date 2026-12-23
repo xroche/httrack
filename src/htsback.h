@@ -225,8 +225,8 @@ hts_boolean back_delayed_settled_empty(const lien_back *back);
 void back_delayed_drop_stale(httrackp *opt, const lien_back *back,
                              const char *newname);
 /* Move the copy a -%D0 placeholder kept after a 304 or an error to newname.
-   It refuses when a link took newname or the old name this run, and replaces
-   any other file at newname. */
+   It refuses when a link took the old name this run, and replaces a stale
+   file at newname. */
 void back_delayed_move_previous(httrackp *opt, cache_back *cache,
                                 const lien_back *back, const char *newname);
 /* Release back's socket, buffers and temporary file, and mark it free. NULL

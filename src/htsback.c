@@ -3130,12 +3130,6 @@ void back_delayed_move_previous(httrackp *opt, cache_back *cache,
       !hts_placeholder_awaits_type(opt, back->url_sav) ||
       !fexist_utf8(back->url_sav))
     return;
-  /* A file at newname that no link took this run is stale: a refetch would
-     overwrite it too, and its owner sees its name taken and refetches. */
-  if (fexist_utf8(newname) &&
-      (hash_read(opt->hash, newname, NULL, HASH_STRUCT_FILENAME) >= 0 ||
-       UNLINK(fconv(catbuff, sizeof(catbuff), newname)) != 0))
-    return;
   /* a link saved this run under the previous name may have overwritten it */
   prev[0] = '\0';
   cache_read_including_broken(opt, cache, back->url_adr, back->url_fil,
@@ -3143,6 +3137,11 @@ void back_delayed_move_previous(httrackp *opt, cache_back *cache,
   if (prev[0] == '\0' ||
       (strcmp(prev, newname) != 0 &&
        hash_read(opt->hash, prev, NULL, HASH_STRUCT_FILENAME) >= 0))
+    return;
+  /* No link took newname this run, so a file there is stale, and its owner
+     fetches again because it finds its name taken. */
+  if (fexist_utf8(newname) &&
+      UNLINK(fconv(catbuff, sizeof(catbuff), newname)) != 0)
     return;
   if (structcheck_utf8(newname) != 0 ||
       RENAME(fconv(catbuff, sizeof(catbuff), back->url_sav),
