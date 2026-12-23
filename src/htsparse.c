@@ -3087,7 +3087,7 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
           eadr = end;
         ps->lastsaved = eadr;
       } else {
-        // in a script, keep the '\' of an escaped quote that ends the value
+        // in a script, stop at any '\', which may escape the closing quote
         while (a < end && !is_realspace(*a) && *a != '>' &&
                !(noquote && (*a == '"' || *a == '\'')) &&
                !(ps->script.inscript && *a == '\\'))
