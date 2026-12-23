@@ -31,3 +31,21 @@ bash "$top_srcdir/tests/local-crawl.sh" \
     --cache-found '/maxclose/under.html' \
     --cache-found '/maxclose/under.bin' \
     httrack 'BASEURL/maxclose/index.html' '-m250000,200000' -T5
+
+# A size filter rule judges a body with no Content-Length once it ends.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 2 \
+    --not-found 'maxclose/over.bin' \
+    --not-found 'chunkcap/over.bin' \
+    --log-found '"File too big".*maxclose/over\.bin' \
+    --log-found '"File too big".*chunkcap/over\.bin' \
+    --file-matches 'maxclose/mid.bin' 'CHUNKCAP-MID' \
+    --file-matches 'chunkcap/under.bin' 'CHUNKCAP-UNDER' \
+    httrack 'BASEURL/maxclose/over.bin' 'BASEURL/maxclose/mid.bin' \
+    'BASEURL/chunkcap/over.bin' 'BASEURL/chunkcap/under.bin' \
+    '-*/maxclose/*[>250]' '-*/chunkcap/*[>3]'
+
+# A size rule judges only a 200 body, so a short redirect keeps its link.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --log-not-found 'File too big' \
+    --file-matches 'maxclose/under.bin' 'CHUNKCAP-UNDER' \
+    httrack 'BASEURL/maxclose/moved.html' '-*/maxclose/*[<1]'

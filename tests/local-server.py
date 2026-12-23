@@ -1270,10 +1270,10 @@ class Handler(SimpleHTTPRequestHandler):
 
     # --- type/extension matrix (issue #267 family) -------------------------
 
-    def send_raw(self, body, content_type, extra_headers=()):
+    def send_raw(self, body, content_type, extra_headers=(), status=200):
         """Send a raw body with an explicit Content-Type, or none at all when
         content_type is None (to observe httrack's typeless-file naming)."""
-        self.send_response(200)
+        self.send_response(status)
         if content_type is not None:
             self.send_header("Content-Type", content_type)
         for name, value in extra_headers:
@@ -1398,6 +1398,40 @@ class Handler(SimpleHTTPRequestHandler):
             gzip.compress(b"\0" * 200000),
             "application/octet-stream",
             extra_headers=[("Content-Encoding", "gzip")],
+        )
+
+    # The same as a page, which is decoded in memory rather than on disk.
+    def route_warcgz_big_html(self):
+        self.send_raw(
+            gzip.compress(b"<html>" + b" " * 200000 + b"</html>"),
+            "text/html",
+            extra_headers=[("Content-Encoding", "gzip")],
+        )
+
+    # A .gz saved packed: its coded size is its size on disk.
+    def route_warcgz_packed(self):
+        self.send_raw(
+            gzip.compress(b"\0" * 200000),
+            "application/x-gzip",
+            extra_headers=[("Content-Encoding", "gzip")],
+        )
+
+    # Announces a gzip body and sends none.
+    def route_warcgz_empty(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Encoding", "gzip")
+        self.send_header("Content-Length", "50000")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+
+    def route_warcgz_missing(self):
+        self.send_raw(
+            gzip.compress(b"<html>gone</html>"),
+            "text/html",
+            extra_headers=[("Content-Encoding", "gzip")],
+            status=404,
         )
 
     # 257 MiB of zeros in ~260 KB gzip is just past the default decode cap.
@@ -3520,10 +3554,12 @@ class Handler(SimpleHTTPRequestHandler):
         )
 
     # Send a body with no length, ended by closing the connection (#2833).
-    def send_unsized(self, body, ctype, hold=False):
+    def send_unsized(self, body, ctype, hold=False, status=200, location=None):
         self.protocol_version = "HTTP/1.0"
-        self.send_response(200)
+        self.send_response(status)
         self.send_header("Content-Type", ctype)
+        if location is not None:
+            self.send_header("Location", location)
         self.end_headers()
         if self.command == "HEAD":
             return
@@ -3580,6 +3616,10 @@ class Handler(SimpleHTTPRequestHandler):
     def route_maxclose_held(self):
         body = chunkcap_body(b"HELD", MAXCLOSE_LIMIT * 2)
         self.send_unsized(body, self.maxclose_type(), hold=True)
+
+    # A redirect with no length: a size rule must not refuse it.
+    def route_maxclose_moved(self):
+        self.send_unsized(b"moved", CHUNKCAP_HTML, status=302, location="under.bin")
 
     # Control: this page passes the ceiling under a Content-Length.
     def route_maxclose_sized(self):
@@ -6176,6 +6216,10 @@ class Handler(SimpleHTTPRequestHandler):
         "/warcgz/page.html": route_warcgz_page,
         "/warcgz/data.bin": route_warcgz_data,
         "/warcgz/big.bin": route_warcgz_big,
+        "/warcgz/big.html": route_warcgz_big_html,
+        "/warcgz/packed.gz": route_warcgz_packed,
+        "/warcgz/missing.html": route_warcgz_missing,
+        "/warcgz/empty.html": route_warcgz_empty,
         "/warcgz/huge.bin": route_warcgz_huge_bin,
         "/warcgz/huge.html": route_warcgz_huge_html,
         "/codec/index.html": route_codec_index,
@@ -6394,6 +6438,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/maxclose/sized.html": route_maxclose_sized,
         "/maxclose/under.bin": route_maxclose_under,
         "/maxclose/over.bin": route_maxclose_over,
+        "/maxclose/moved.html": route_maxclose_moved,
         "/maxclose/mid.bin": route_maxclose_mid,
         "/maxclose/held.bin": route_maxclose_held,
         "/errpage/index.html": route_errpage_index,
@@ -6874,6 +6919,15 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path.startswith("/big/"):
             self.route_big()
+            return True
+        if path.startswith("/bigerror/"):
+            # Big enough that a run saving nothing is not rolled back.
+            body = b"x" * 40000
+            self.send_response(404)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
             return True
         if path.startswith("/filelink/"):
             self.route_filelink()

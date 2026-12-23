@@ -684,9 +684,8 @@ static void changes_serialize(httrackp *opt, String *out) {
   StringCat(*out, changes->overflow || changes->stopped ? "true" : "false");
   StringCat(*out, ",\n  \"purged\": ");
   /* a held-back or skipped purge deleted nothing */
-  StringCat(*out, opt->delete_old && !opt->links_unqueued && !changes->stopped
-                      ? "true"
-                      : "false");
+  StringCat(*out,
+            hts_purge_deletes(opt) && !changes->stopped ? "true" : "false");
 
   StringCat(*out, ",\n  \"counts\": {");
   for (bucket = 0; bucket < HTS_CHANGE_BUCKETS; bucket++) {
