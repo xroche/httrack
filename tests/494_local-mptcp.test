@@ -29,8 +29,8 @@ python=$(find_python) || skip "python3 not found"
 "$python" -c 'import socket; socket.IPPROTO_MPTCP' 2>/dev/null ||
     skip "this python cannot listen with Multipath TCP"
 
-# After one dropped MPTCP SYN, the kernel's blackhole detection may disable
-# active MPTCP host-wide for net.mptcp.blackhole_timeout seconds.
+# Skip while kernel blackhole detection has disabled active MPTCP host-wide,
+# which one dropped MPTCP SYN can do for net.mptcp.blackhole_timeout seconds.
 "$python" - <<'EOF' || skip "the kernel has disabled active Multipath TCP"
 import socket
 
@@ -40,7 +40,7 @@ srv.listen(1)
 cli = socket.socket(socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_MPTCP)
 cli.settimeout(10)
 cli.connect(srv.getsockname())
-# SOL_MPTCP, MPTCP_INFO: refused once the connection fell back to TCP.
+# 284 is SOL_MPTCP and 1 is MPTCP_INFO, which fails on a TCP fallback.
 cli.getsockopt(284, 1, 256)
 EOF
 
