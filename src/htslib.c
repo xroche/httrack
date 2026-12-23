@@ -4719,8 +4719,13 @@ hts_boolean hts_ssl_check_cert(SSL *ssl, const char *url_adr) {
   int state;
 
   hts_mutexlock(&ssl_ca_lock);
+#ifdef _WIN32
+  /* On Windows any user can plant the default CA paths (see hts_init). */
+  ssl_ca_state = -1;
+#else
   if (ssl_ca_state == 0)
     ssl_ca_state = SSL_CTX_set_default_verify_paths(openssl_ctx) == 1 ? 1 : -1;
+#endif
   state = ssl_ca_state;
   hts_mutexrelease(&ssl_ca_lock);
   if (state != 1 || param == NULL)
@@ -5884,6 +5889,16 @@ HTSEXT_API int hts_init(void) {
   if (hts_init_ok)
     return 1;
   hts_init_ok = 1;
+
+#if HTS_USEOPENSSL && defined(_WIN32)
+  /* Any user can create the built-in OPENSSLDIR when Windows is not on C:, so
+     never load its openssl.cnf, and do it before any other OpenSSL call. */
+  if (OPENSSL_init_ssl(OPENSSL_INIT_NO_LOAD_CONFIG, NULL) != 1) {
+    fprintf(stderr, "fatal: unable to initialize TLS: OPENSSL_init_ssl()\n");
+    abortLog("unable to initialize TLS: OPENSSL_init_ssl()");
+    assertf("unable to initialize TLS" == NULL);
+  }
+#endif
 
   /* enable debugging ? */
   dbg_env = getenv("HTS_LOG");
