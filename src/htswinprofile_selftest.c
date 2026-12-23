@@ -801,7 +801,11 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                       "a%00&commat;b",
                                       "a%2500&commat;b",
                                       "http://a/%00&gt;postfile&colon;x",
-                                      "\\\\u:p@b/"};
+                                      "\\\\u:p@b/",
+                                      "http://w.x.com/#httrack-bundle=y.com",
+                                      "http://a.co.uk/#httrack-bundle=co.uk",
+                                      "http://a/?x=&#64;b#httrack-bundle=a",
+                                      "http://a/?x=1&y#httrack-bundle=a&y"};
   /* Each must be allowed. */
   static const char *const address[] = {
       "localhost:8080",
@@ -813,7 +817,16 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       "a.example/x@y",
       "http://a/#httrack-bundle=a",
       "//a.example:8080/x",
-      "http:a.example/x"};
+      "http:a.example/x",
+      /* as hts_bundle_write() names them */
+      "https://www.example.com/account/"
+      "home?tab=1&x=2#httrack-bundle=example.com",
+      "https://Shop.Example.COM:8443/cart#httrack-bundle=example.com",
+      "http://localhost:8080/app/#httrack-bundle=localhost",
+      "https://example.com/#httrack-bundle=example.com",
+      "https://shop.example.com/#httrack-bundle=Example.COM",
+      "https://www.example.com/#httrack-bundle=WWW.Example.com",
+  };
   static const char *const no_value[] = {"-F", "-O"};
   /* Each turns into an option once the engine reads -& as -%. */
   static const char *const amp[] = {"-&c1.0V", "-&c1.0O", "-&c1.0i", "-&c1.0h",

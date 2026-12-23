@@ -774,16 +774,32 @@ static hts_boolean wp_url_ok(const char *w) {
   return HTS_FALSE;
 }
 
+/* Does U read the same once its entities and %XX escapes are decoded? */
+static hts_boolean wp_decodes_to_itself(const char *u) {
+  char b[HTS_CDLMAXSIZE], d[HTS_CDLMAXSIZE];
+
+  if (hts_unescapeEntities(u, HTS_BUF(b)) != 0)
+    return HTS_FALSE;
+  unescape_http(d, sizeof(d), b);
+  return strcmp(u, d) == 0;
+}
+
 /* Is W an address wp_url_ok() passes, ending in the login bundle named after
-   the host the engine scopes it to? No escape or '@' may move that host. */
+   the host the engine scopes it to, or the name browser login gives it? No
+   escape or '@' may move that host. */
 static hts_boolean wp_bundle_ok(const char *w) {
   const char *const at = strstr(w, HTS_BUNDLE_SUFFIX);
-  char url[HTS_CDLMAXSIZE], host[HTS_URLMAXSIZE];
+  const char *const given = at != NULL ? at + strlen(HTS_BUNDLE_SUFFIX) : NULL;
+  char url[HTS_CDLMAXSIZE], host[HTS_URLMAXSIZE], name[HTS_BUNDLE_NAME_MAX];
 
-  return at != NULL && strpbrk(w, "@%&") == NULL &&
+  /* a query's '&' is fine while nothing decodes */
+  return at != NULL && strpbrk(w, "@%") == NULL && strchr(given, '&') == NULL &&
          hts_buf_put_span(HTS_BUF(url), hts_span_between(w, at)) &&
-         cookie_url_host(url, HTS_BUF(host)) &&
-         hts_streq_ci(host, at + strlen(HTS_BUNDLE_SUFFIX)) && wp_url_ok(url);
+         wp_decodes_to_itself(url) && cookie_url_host(url, HTS_BUF(host)) &&
+         (hts_streq_ci(host, given) ||
+          (hts_bundle_default_name(url, HTS_BUF(name)) == NULL &&
+           hts_streq_ci(name, given))) &&
+         wp_url_ok(url);
 }
 
 /* May W, a filter word, go on the command line? A rule may, and an address

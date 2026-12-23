@@ -53,6 +53,13 @@ Please visit our Website: http://www.httrack.com
 /* NULL, or why hts_bundle_take() refuses the bundle name url ends with. */
 const char *hts_bundle_refusal(const char *url);
 
+/* Write into name the bundle name browser login gives url: the registrable
+   domain its scope covers, else the host without the port, a leading "www."
+   or trailing dots, with "_" before a device name. NULL, or why there is
+   none. */
+HTS_CHECK_RESULT const char *hts_bundle_default_name(const char *url,
+                                                     hts_buf name);
+
 /* Cut the bundle suffix off url in place and record that url names that
    bundle. A name given twice is one bundle. NULL, or why the run must stop. */
 const char *hts_bundle_take(httrackp *opt, char *url);
