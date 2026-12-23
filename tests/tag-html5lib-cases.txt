@@ -46,8 +46,8 @@ rcdata:xmp	</foo>bar</xmpaar>
 rawtext:xmp	</foo>bar</xmpaar>
 rcdata:xmp	foo</xmp></baz>	E|xmp	E|baz
 rawtext:xmp	foo</xmp></baz>	E|xmp	E|baz
-# excluded domjs: NUL in script HTML comment: Q5: a NUL byte reads as a space
-# excluded domjs: NUL in script HTML comment - double escaped: Q5: a NUL byte reads as a space
+# excluded domjs: NUL in script HTML comment: a NUL byte reads as a space
+# excluded domjs: NUL in script HTML comment - double escaped: a NUL byte reads as a space
 script:	<!--test
 script:	<!--test-
 script:	<!--test--
@@ -81,7 +81,7 @@ rcdata:xmp	</xm/
 rawtext:xmp	</xm/
 script:xmp	</xm/
 # excluded domjs: Non BMP-charref in attribute: a character reference in a value: the reader returns raw bytes
-# excluded domjs: --!NUL in comment : Q5: a NUL byte reads as a space
+# excluded domjs: --!NUL in comment : a NUL byte reads as a space
 data	<!DOCTYPE html 	D
 data	<![CDATA[foo]]>	C|[CDATA[foo]]
 script:	<b>hello world</b>
@@ -196,32 +196,32 @@ data	a</><b>c	S|b
 data	a</><!--b-->c	C|b
 data	a</></b>c	E|b
 data	<
-# excluded test3: <\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <\u0000: a NUL byte reads as a space
 data	<\t
 data	<\n
 data	<\v
 data	<\f
 data	< 
 data	<!	C|
-# excluded test3: <!\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!\u0000: a NUL byte reads as a space
 data	<!\t	C|\t
 data	<!\n	C|\n
 data	<!\v	C|\v
 data	<!\f	C|\f
 data	<! 	C| 
-# excluded test3: <! \u0000: Q5: a NUL byte reads as a space
+# excluded test3: <! \u0000: a NUL byte reads as a space
 data	<!!	C|!
 data	<!"	C|"
 data	<!&	C|&
 data	<!'	C|'
 data	<!--	C|
-# excluded test3: <!--\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!--\u0000: a NUL byte reads as a space
 data	<!--\t	C|\t
 data	<!--\n	C|\n
 data	<!--\v	C|\v
 data	<!--\f	C|\f
 data	<!-- 	C| 
-# excluded test3: <!-- \u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!-- \u0000: a NUL byte reads as a space
 data	<!-- \t	C| \t
 data	<!-- \n	C| \n
 data	<!-- \v	C| \v
@@ -233,7 +233,7 @@ data	<!-- &	C| &
 data	<!-- '	C| '
 data	<!-- ,	C| ,
 data	<!-- -	C| 
-# excluded test3: <!-- -\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!-- -\u0000: a NUL byte reads as a space
 data	<!-- -\t	C| -\t
 data	<!-- -\n	C| -\n
 data	<!-- -\v	C| -\v
@@ -293,7 +293,7 @@ data	<!--&	C|&
 data	<!--'	C|'
 data	<!--,	C|,
 data	<!---	C|
-# excluded test3: <!---\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!---\u0000: a NUL byte reads as a space
 data	<!---\t	C|-\t
 data	<!---\n	C|-\n
 data	<!---\v	C|-\v
@@ -305,7 +305,7 @@ data	<!---&	C|-&
 data	<!---'	C|-'
 data	<!---,	C|-,
 data	<!----	C|
-# excluded test3: <!----\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!----\u0000: a NUL byte reads as a space
 data	<!----\t	C|--\t
 data	<!----\n	C|--\n
 data	<!----\v	C|--\v
@@ -404,7 +404,7 @@ data	<!@	C|@
 data	<!A	C|A
 data	<!B	C|B
 data	<!DOCTYPE	D
-# excluded test3: <!DOCTYPE\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE\u0000: a NUL byte reads as a space
 data	<!DOCTYPE\x08	D
 data	<!DOCTYPE\t	D
 data	<!DOCTYPE\n	D
@@ -412,7 +412,7 @@ data	<!DOCTYPE\v	D
 data	<!DOCTYPE\f	D
 data	<!DOCTYPE\x1f	D
 data	<!DOCTYPE 	D
-# excluded test3: <!DOCTYPE \u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE \u0000: a NUL byte reads as a space
 data	<!DOCTYPE \x08	D
 data	<!DOCTYPE \t	D
 data	<!DOCTYPE \n	D
@@ -441,7 +441,7 @@ data	<!DOCTYPE Z	D
 data	<!DOCTYPE [	D
 data	<!DOCTYPE `	D
 data	<!DOCTYPE a	D
-# excluded test3: <!DOCTYPE a\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a\u0000: a NUL byte reads as a space
 data	<!DOCTYPE a\x08	D
 data	<!DOCTYPE a\t	D
 data	<!DOCTYPE a\n	D
@@ -449,7 +449,7 @@ data	<!DOCTYPE a\v	D
 data	<!DOCTYPE a\f	D
 data	<!DOCTYPE a\x1f	D
 data	<!DOCTYPE a 	D
-# excluded test3: <!DOCTYPE a \u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a \u0000: a NUL byte reads as a space
 data	<!DOCTYPE a \x08	D
 data	<!DOCTYPE a \t	D
 data	<!DOCTYPE a \n	D
@@ -474,7 +474,7 @@ data	<!DOCTYPE a @	D
 data	<!DOCTYPE a A	D
 data	<!DOCTYPE a B	D
 data	<!DOCTYPE a PUBLIC	D
-# excluded test3: <!DOCTYPE a PUBLIC\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a PUBLIC\u0000: a NUL byte reads as a space
 data	<!DOCTYPE a PUBLIC\x08	D
 data	<!DOCTYPE a PUBLIC\t	D
 data	<!DOCTYPE a PUBLIC\n	D
@@ -484,7 +484,7 @@ data	<!DOCTYPE a PUBLIC\x1f	D
 data	<!DOCTYPE a PUBLIC 	D
 data	<!DOCTYPE a PUBLIC!	D
 data	<!DOCTYPE a PUBLIC"	D
-# excluded test3: <!DOCTYPE a PUBLIC"\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a PUBLIC"\u0000: a NUL byte reads as a space
 data	<!DOCTYPE a PUBLIC"\t	D
 data	<!DOCTYPE a PUBLIC"\n	D
 data	<!DOCTYPE a PUBLIC"\v	D
@@ -492,8 +492,8 @@ data	<!DOCTYPE a PUBLIC"\f	D
 data	<!DOCTYPE a PUBLIC" 	D
 data	<!DOCTYPE a PUBLIC"!	D
 data	<!DOCTYPE a PUBLIC""	D
-# excluded test3: <!DOCTYPE a PUBLIC""\u0000: Q5: a NUL byte reads as a space
-# excluded test3: <!DOCTYPE a PUBLIC"" \u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a PUBLIC""\u0000: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a PUBLIC"" \u0000: a NUL byte reads as a space
 data	<!DOCTYPE a PUBLIC"#	D
 data	<!DOCTYPE a PUBLIC"&	D
 data	<!DOCTYPE a PUBLIC"'	D
@@ -521,7 +521,7 @@ data	<!DOCTYPE a PUBLIC"\xf4\x80\x80\x80	D
 data	<!DOCTYPE a PUBLIC#	D
 data	<!DOCTYPE a PUBLIC&	D
 data	<!DOCTYPE a PUBLIC'	D
-# excluded test3: <!DOCTYPE a PUBLIC'\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a PUBLIC'\u0000: a NUL byte reads as a space
 data	<!DOCTYPE a PUBLIC'\t	D
 data	<!DOCTYPE a PUBLIC'\n	D
 data	<!DOCTYPE a PUBLIC'\v	D
@@ -531,7 +531,7 @@ data	<!DOCTYPE a PUBLIC'!	D
 data	<!DOCTYPE a PUBLIC'"	D
 data	<!DOCTYPE a PUBLIC'&	D
 data	<!DOCTYPE a PUBLIC''	D
-# excluded test3: <!DOCTYPE a PUBLIC''\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a PUBLIC''\u0000: a NUL byte reads as a space
 data	<!DOCTYPE a PUBLIC''\x08	D
 data	<!DOCTYPE a PUBLIC''\t	D
 data	<!DOCTYPE a PUBLIC''\n	D
@@ -544,10 +544,10 @@ data	<!DOCTYPE a PUBLIC''"	D
 data	<!DOCTYPE a PUBLIC''#	D
 data	<!DOCTYPE a PUBLIC''&	D
 data	<!DOCTYPE a PUBLIC'''	D
-# excluded test3: <!DOCTYPE a PUBLIC''''\u0000: Q5: a NUL byte reads as a space
-# excluded test3: <!DOCTYPE a PUBLIC''''x\u0000: Q5: a NUL byte reads as a space
-# excluded test3: <!DOCTYPE a PUBLIC'''' \u0000: Q5: a NUL byte reads as a space
-# excluded test3: <!DOCTYPE a PUBLIC'''' x\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a PUBLIC''''\u0000: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a PUBLIC''''x\u0000: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a PUBLIC'''' \u0000: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a PUBLIC'''' x\u0000: a NUL byte reads as a space
 data	<!DOCTYPE a PUBLIC''(	D
 data	<!DOCTYPE a PUBLIC''-	D
 data	<!DOCTYPE a PUBLIC''/	D
@@ -615,8 +615,8 @@ data	<!DOCTYPE a PUBLICz	D
 data	<!DOCTYPE a PUBLIC{	D
 data	<!DOCTYPE a PUBLIC\xf4\x80\x80\x80	D
 data	<!DOCTYPE a SYSTEM	D
-# excluded test3: <!DOCTYPE a SYSTEM\u0000: Q5: a NUL byte reads as a space
-# excluded test3: <!DOCTYPE a SYSTEM \u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a SYSTEM\u0000: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a SYSTEM \u0000: a NUL byte reads as a space
 data	<!DOCTYPE a SYSTEM\x08	D
 data	<!DOCTYPE a SYSTEM\t	D
 data	<!DOCTYPE a SYSTEM\n	D
@@ -626,7 +626,7 @@ data	<!DOCTYPE a SYSTEM\x1f	D
 data	<!DOCTYPE a SYSTEM 	D
 data	<!DOCTYPE a SYSTEM!	D
 data	<!DOCTYPE a SYSTEM"	D
-# excluded test3: <!DOCTYPE a SYSTEM"\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a SYSTEM"\u0000: a NUL byte reads as a space
 data	<!DOCTYPE a SYSTEM"\t	D
 data	<!DOCTYPE a SYSTEM"\n	D
 data	<!DOCTYPE a SYSTEM"\v	D
@@ -661,7 +661,7 @@ data	<!DOCTYPE a SYSTEM"\xf4\x80\x80\x80	D
 data	<!DOCTYPE a SYSTEM#	D
 data	<!DOCTYPE a SYSTEM&	D
 data	<!DOCTYPE a SYSTEM'	D
-# excluded test3: <!DOCTYPE a SYSTEM'\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a SYSTEM'\u0000: a NUL byte reads as a space
 data	<!DOCTYPE a SYSTEM'\t	D
 data	<!DOCTYPE a SYSTEM'\n	D
 data	<!DOCTYPE a SYSTEM'\v	D
@@ -671,7 +671,7 @@ data	<!DOCTYPE a SYSTEM'!	D
 data	<!DOCTYPE a SYSTEM'"	D
 data	<!DOCTYPE a SYSTEM'&	D
 data	<!DOCTYPE a SYSTEM''	D
-# excluded test3: <!DOCTYPE a SYSTEM''\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a SYSTEM''\u0000: a NUL byte reads as a space
 data	<!DOCTYPE a SYSTEM''\x08	D
 data	<!DOCTYPE a SYSTEM''\t	D
 data	<!DOCTYPE a SYSTEM''\n	D
@@ -679,8 +679,8 @@ data	<!DOCTYPE a SYSTEM''\v	D
 data	<!DOCTYPE a SYSTEM''\f	D
 data	<!DOCTYPE a SYSTEM''\x1f	D
 data	<!DOCTYPE a SYSTEM'' 	D
-# excluded test3: <!DOCTYPE a SYSTEM'' \u0000: Q5: a NUL byte reads as a space
-# excluded test3: <!DOCTYPE a SYSTEM'' x\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a SYSTEM'' \u0000: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a SYSTEM'' x\u0000: a NUL byte reads as a space
 data	<!DOCTYPE a SYSTEM''!	D
 data	<!DOCTYPE a SYSTEM''"	D
 data	<!DOCTYPE a SYSTEM''&	D
@@ -754,7 +754,7 @@ data	<!DOCTYPE a Y	D
 data	<!DOCTYPE a Z	D
 data	<!DOCTYPE a `	D
 data	<!DOCTYPE a a	D
-# excluded test3: <!DOCTYPE a a\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPE a a\u0000: a NUL byte reads as a space
 data	<!DOCTYPE a a\t	D
 data	<!DOCTYPE a a\n	D
 data	<!DOCTYPE a a\v	D
@@ -840,7 +840,7 @@ data	<!DOCTYPEY	D
 data	<!DOCTYPEZ	D
 data	<!DOCTYPE`	D
 data	<!DOCTYPEa	D
-# excluded test3: <!DOCTYPEa\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPEa\u0000: a NUL byte reads as a space
 data	<!DOCTYPEa\x08	D
 data	<!DOCTYPEa\t	D
 data	<!DOCTYPEa\n	D
@@ -848,7 +848,7 @@ data	<!DOCTYPEa\v	D
 data	<!DOCTYPEa\f	D
 data	<!DOCTYPEa\x1f	D
 data	<!DOCTYPEa 	D
-# excluded test3: <!DOCTYPEa \u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPEa \u0000: a NUL byte reads as a space
 data	<!DOCTYPEa \x08	D
 data	<!DOCTYPEa \t	D
 data	<!DOCTYPEa \n	D
@@ -873,7 +873,7 @@ data	<!DOCTYPEa @	D
 data	<!DOCTYPEa A	D
 data	<!DOCTYPEa B	D
 data	<!DOCTYPEa PUBLIC	D
-# excluded test3: <!DOCTYPEa PUBLIC\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPEa PUBLIC\u0000: a NUL byte reads as a space
 data	<!DOCTYPEa PUBLIC\x08	D
 data	<!DOCTYPEa PUBLIC\t	D
 data	<!DOCTYPEa PUBLIC\n	D
@@ -883,7 +883,7 @@ data	<!DOCTYPEa PUBLIC\x1f	D
 data	<!DOCTYPEa PUBLIC 	D
 data	<!DOCTYPEa PUBLIC!	D
 data	<!DOCTYPEa PUBLIC"	D
-# excluded test3: <!DOCTYPEa PUBLIC"\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPEa PUBLIC"\u0000: a NUL byte reads as a space
 data	<!DOCTYPEa PUBLIC"\t	D
 data	<!DOCTYPEa PUBLIC"\n	D
 data	<!DOCTYPEa PUBLIC"\v	D
@@ -918,7 +918,7 @@ data	<!DOCTYPEa PUBLIC"\xf4\x80\x80\x80	D
 data	<!DOCTYPEa PUBLIC#	D
 data	<!DOCTYPEa PUBLIC&	D
 data	<!DOCTYPEa PUBLIC'	D
-# excluded test3: <!DOCTYPEa PUBLIC'\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPEa PUBLIC'\u0000: a NUL byte reads as a space
 data	<!DOCTYPEa PUBLIC'\t	D
 data	<!DOCTYPEa PUBLIC'\n	D
 data	<!DOCTYPEa PUBLIC'\v	D
@@ -928,7 +928,7 @@ data	<!DOCTYPEa PUBLIC'!	D
 data	<!DOCTYPEa PUBLIC'"	D
 data	<!DOCTYPEa PUBLIC'&	D
 data	<!DOCTYPEa PUBLIC''	D
-# excluded test3: <!DOCTYPEa PUBLIC''\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPEa PUBLIC''\u0000: a NUL byte reads as a space
 data	<!DOCTYPEa PUBLIC''\x08	D
 data	<!DOCTYPEa PUBLIC''\t	D
 data	<!DOCTYPEa PUBLIC''\n	D
@@ -1008,7 +1008,7 @@ data	<!DOCTYPEa PUBLICz	D
 data	<!DOCTYPEa PUBLIC{	D
 data	<!DOCTYPEa PUBLIC\xf4\x80\x80\x80	D
 data	<!DOCTYPEa SYSTEM	D
-# excluded test3: <!DOCTYPEa SYSTEM\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPEa SYSTEM\u0000: a NUL byte reads as a space
 data	<!DOCTYPEa SYSTEM\x08	D
 data	<!DOCTYPEa SYSTEM\t	D
 data	<!DOCTYPEa SYSTEM\n	D
@@ -1018,7 +1018,7 @@ data	<!DOCTYPEa SYSTEM\x1f	D
 data	<!DOCTYPEa SYSTEM 	D
 data	<!DOCTYPEa SYSTEM!	D
 data	<!DOCTYPEa SYSTEM"	D
-# excluded test3: <!DOCTYPEa SYSTEM"\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPEa SYSTEM"\u0000: a NUL byte reads as a space
 data	<!DOCTYPEa SYSTEM"\t	D
 data	<!DOCTYPEa SYSTEM"\n	D
 data	<!DOCTYPEa SYSTEM"\v	D
@@ -1053,7 +1053,7 @@ data	<!DOCTYPEa SYSTEM"\xf4\x80\x80\x80	D
 data	<!DOCTYPEa SYSTEM#	D
 data	<!DOCTYPEa SYSTEM&	D
 data	<!DOCTYPEa SYSTEM'	D
-# excluded test3: <!DOCTYPEa SYSTEM'\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPEa SYSTEM'\u0000: a NUL byte reads as a space
 data	<!DOCTYPEa SYSTEM'\t	D
 data	<!DOCTYPEa SYSTEM'\n	D
 data	<!DOCTYPEa SYSTEM'\v	D
@@ -1063,7 +1063,7 @@ data	<!DOCTYPEa SYSTEM'!	D
 data	<!DOCTYPEa SYSTEM'"	D
 data	<!DOCTYPEa SYSTEM'&	D
 data	<!DOCTYPEa SYSTEM''	D
-# excluded test3: <!DOCTYPEa SYSTEM''\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPEa SYSTEM''\u0000: a NUL byte reads as a space
 data	<!DOCTYPEa SYSTEM''\x08	D
 data	<!DOCTYPEa SYSTEM''\t	D
 data	<!DOCTYPEa SYSTEM''\n	D
@@ -1144,7 +1144,7 @@ data	<!DOCTYPEa Y	D
 data	<!DOCTYPEa Z	D
 data	<!DOCTYPEa `	D
 data	<!DOCTYPEa a	D
-# excluded test3: <!DOCTYPEa a\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <!DOCTYPEa a\u0000: a NUL byte reads as a space
 data	<!DOCTYPEa a\t	D
 data	<!DOCTYPEa a\n	D
 data	<!DOCTYPEa a\v	D
@@ -1225,13 +1225,13 @@ data	<&
 data	<'
 data	<-
 data	<.
-# excluded test3: </\u0000: Q5: a NUL byte reads as a space
+# excluded test3: </\u0000: a NUL byte reads as a space
 data	</\t	C|\t
 data	</\n	C|\n
 data	</\v	C|\v
 data	</\f	C|\f
 data	</ 	C| 
-# excluded test3: </ \u0000: Q5: a NUL byte reads as a space
+# excluded test3: </ \u0000: a NUL byte reads as a space
 data	</!	C|!
 data	</"	C|"
 data	</&	C|&
@@ -1280,13 +1280,13 @@ data	<?B B
 data	<?Y Y
 data	<?Z Z?
 data	<?Z Z
-# excluded test3: <?\u0000: Q5: a NUL byte reads as a space
+# excluded test3: <?\u0000: a NUL byte reads as a space
 data	<?\t	C|?\t
 data	<?\n	C|?\n
 data	<?\v	C|?\v
 data	<?\f	C|?\f
 data	<? 	C|? 
-# excluded test3: <? \u0000: Q5: a NUL byte reads as a space
+# excluded test3: <? \u0000: a NUL byte reads as a space
 data	<?!	C|?!
 data	<?"	C|?"
 data	<?&	C|?&
@@ -1312,7 +1312,7 @@ data	<Z>	S|z
 data	<[
 data	<`
 data	<a>	S|a
-# excluded test3: <a\u0000>: Q5: a NUL byte reads as a space
+# excluded test3: <a\u0000>: a NUL byte reads as a space
 data	<a\x08>	S|a\x08
 data	<a\t>	S|a
 data	<a\n>	S|a
@@ -1320,7 +1320,7 @@ data	<a\v>	S|a\v
 data	<a\f>	S|a
 data	<a\x1f>	S|a\x1f
 data	<a >	S|a
-# excluded test3: <a \u0000>: Q5: a NUL byte reads as a space
+# excluded test3: <a \u0000>: a NUL byte reads as a space
 data	<a \x08>	S|a|\x08|
 data	<a \t>	S|a
 data	<a \n>	S|a
@@ -1351,7 +1351,7 @@ data	<a Z>	S|a|z|
 data	<a [>	S|a|[|
 data	<a `>	S|a|`|
 data	<a a>	S|a|a|
-# excluded test3: <a a\u0000>: Q5: a NUL byte reads as a space
+# excluded test3: <a a\u0000>: a NUL byte reads as a space
 data	<a a\x08>	S|a|a\x08|
 data	<a a\t>	S|a|a|
 data	<a a\n>	S|a|a|
@@ -1359,7 +1359,7 @@ data	<a a\v>	S|a|a\v|
 data	<a a\f>	S|a|a|
 data	<a a\x1f>	S|a|a\x1f|
 data	<a a >	S|a|a|
-# excluded test3: <a a \u0000>: Q5: a NUL byte reads as a space
+# excluded test3: <a a \u0000>: a NUL byte reads as a space
 data	<a a \x08>	S|a|a||\x08|
 data	<a a \t>	S|a|a|
 data	<a a \n>	S|a|a|
@@ -1409,7 +1409,7 @@ data	<a a1>	S|a|a1|
 data	<a a9>	S|a|a9|
 data	<a a<>	S|a|a<|
 data	<a a=>	S|a|a|
-# excluded test3: <a a=\u0000>: Q5: a NUL byte reads as a space
+# excluded test3: <a a=\u0000>: a NUL byte reads as a space
 data	<a a=\x08>	S|a|a|\x08
 data	<a a=\t>	S|a|a|
 data	<a a=\n>	S|a|a|
@@ -1419,7 +1419,7 @@ data	<a a=\x1f>	S|a|a|\x1f
 data	<a a= >	S|a|a|
 data	<a a=!>	S|a|a|!
 data	<a a="">	S|a|a|
-# excluded test3: <a a="\u0000">: Q5: a NUL byte reads as a space
+# excluded test3: <a a="\u0000">: a NUL byte reads as a space
 data	<a a="\t">	S|a|a|\t
 data	<a a="\n">	S|a|a|\n
 data	<a a="\v">	S|a|a|\v
@@ -1455,7 +1455,7 @@ data	<a a=#>	S|a|a|#
 data	<a a=%>	S|a|a|%
 data	<a a=&>	S|a|a|&
 data	<a a=''>	S|a|a|
-# excluded test3: <a a='\u0000'>: Q5: a NUL byte reads as a space
+# excluded test3: <a a='\u0000'>: a NUL byte reads as a space
 data	<a a='\t'>	S|a|a|\t
 data	<a a='\n'>	S|a|a|\n
 data	<a a='\v'>	S|a|a|\v
@@ -1465,7 +1465,7 @@ data	<a a='!'>	S|a|a|!
 data	<a a='"'>	S|a|a|"
 data	<a a='%'>	S|a|a|%
 data	<a a='&'>	S|a|a|&
-# excluded test3: <a a=''\u0000>: Q5: a NUL byte reads as a space
+# excluded test3: <a a=''\u0000>: a NUL byte reads as a space
 data	<a a=''\x08>	S|a|a||\x08|
 data	<a a=''\t>	S|a|a|
 data	<a a=''\n>	S|a|a|
@@ -1536,7 +1536,7 @@ data	<a a=Y>	S|a|a|Y
 data	<a a=Z>	S|a|a|Z
 data	<a a=`>	S|a|a|`
 data	<a a=a>	S|a|a|a
-# excluded test3: <a a=a\u0000>: Q5: a NUL byte reads as a space
+# excluded test3: <a a=a\u0000>: a NUL byte reads as a space
 data	<a a=a\x08>	S|a|a|a\x08
 data	<a a=a\t>	S|a|a|a
 data	<a a=a\n>	S|a|a|a
@@ -1602,7 +1602,7 @@ data	<a'>	S|a'
 data	<a->	S|a-
 data	<a.>	S|a.
 data	<a/>	S/|a
-# excluded test3: <a/\u0000>: Q5: a NUL byte reads as a space
+# excluded test3: <a/\u0000>: a NUL byte reads as a space
 data	<a/\t>	S|a
 data	<a/\n>	S|a
 data	<a/\v>	S|a|\v|
@@ -1695,8 +1695,8 @@ data	<!DoCtYpE HtMl PuBlIc "AbC" "XyZ">	D
 data	<!dOcTyPe hTmL pUbLiC "aBc" "xYz">	D
 data	<!DoCtYpE HtMl SyStEm "XyZ">	D
 data	<!dOcTyPe hTmL sYsTeM "xYz">	D
-# excluded test4: U+0000 in lookahead region after non-matching character: Q5: a NUL byte reads as a space
-# excluded test4: U+0000 in lookahead region: Q5: a NUL byte reads as a space
+# excluded test4: U+0000 in lookahead region after non-matching character: a NUL byte reads as a space
+# excluded test4: U+0000 in lookahead region: a NUL byte reads as a space
 data	<!doc\xc2\x80	C|doc\xc2\x80
 data	<!doc\xef\xb7\x91	C|doc\xef\xb7\x91
 data	<!doc\xf0\x9f\xbf\xbf	C|doc\xf0\x9f\xbf\xbf

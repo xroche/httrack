@@ -11,7 +11,7 @@ with it, with no Python at test time.
 STATE is data, rcdata:NAME, rawtext:NAME or script:NAME, where NAME is the
 case's lastStartTag. A token is S|name|attr|value... (S/ when self-closing),
 E|name, C|data, D for a DOCTYPE or P for a processing instruction, whose
-extent alone is compared: the reader reads "<?" up to the first '>' (Q12).
+extent alone is compared: the reader reads "<?" up to the first '>'.
 Character tokens are left out, because the reader reads no text. Names are
 lower case, the first of two attributes with one name wins, and bytes are
 escaped as in tests/tag-read-cases.txt, plus '|' as \\x7c. The input is
@@ -104,10 +104,10 @@ def excluded(case, src, state, last):
     if state not in STATES:
         return {
             "PLAINTEXT state": "PLAINTEXT is all text, so no tag is read",
-            "CDATA section state": "Q6: CDATA needs foreign content",
+            "CDATA section state": "CDATA needs foreign content",
         }[state]
     if "\0" in src:
-        return "Q5: a NUL byte reads as a space"
+        return "a NUL byte reads as a space"
     try:
         src.encode("utf-8")
     except UnicodeEncodeError:

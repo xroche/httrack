@@ -28,7 +28,7 @@ Please visit our Website: http://www.httrack.com
 
 /* The reader allocates nothing, and every span it returns points into the
    input. A NUL byte counts as a space, because the parser turns NUL bytes
-   into spaces (Q5). Internal: nothing here is exported or installed. */
+   into spaces. Internal: nothing here is exported or installed. */
 
 #ifndef HTSTAG_DEFH
 #define HTSTAG_DEFH
@@ -76,16 +76,18 @@ typedef struct hts_tag_attr {
    when comments have no end. */
 typedef struct hts_tag_page {
   hts_span in;
-  const char *no_comment_end; /* no "-->" or "--!>" starts here or after */
+  /* Private to the reader: no "-->" or "--!>" starts here or after. */
+  const char *no_comment_end;
 } hts_tag_page;
 
 /* Start a walk of in. */
 hts_tag_page hts_tag_page_of(hts_span in);
 
 /* Read the tag whose '<' is at lt, inside page->in. FALSE when that '<' is
-   text. Continue the walk after tag->all: a cut tag runs to the input end,
-   so it ends the walk. A walk that ends a cut comment early, at its first
-   '>' (Q3), stays linear because the page remembers the cut. */
+   text: step one byte past lt then. Continue the walk after tag->all: a cut
+   tag runs to the input end, so it ends the walk. A caller may end a cut
+   comment at its first '>' and read on: the page remembers that no comment
+   end follows, so the walk stays linear. */
 HTS_CHECK_RESULT hts_boolean hts_tag_read(hts_tag_page *page, const char *lt,
                                           hts_tag *tag);
 

@@ -81,7 +81,7 @@ static void dump_tag(String *out, const char *base, const hts_tag *tag) {
 }
 
 /* Print the tokens of in as a mirror reads a page: a comment with no end
-   closes at its first '>' (Q3), and a cut start tag is kept (Q4). */
+   closes at its first '>', and a cut start tag is kept. */
 static void dump_page(hts_span in, String *out) {
   const char *const end = in.p + in.len;
   hts_tag_page page = hts_tag_page_of(in);
@@ -195,7 +195,7 @@ static char *tag_slurp(const char *path, size_t *size) {
 }
 
 /* The reader's own output for the tag at the start of each input, without
-   the Q3 rewrite that dump_page applies. */
+   the rewrite that dump_page applies. */
 static int tag_raw_checks(void) {
   static const char *const cases[][2] = {
       {"<!--abc>def", "C0-11 cut"},
@@ -281,7 +281,7 @@ static int tag_api_checks(void) {
     printf("FAIL is: a comment or declaration is no element\n");
     errors++;
   }
-  /* Q5 */
+  /* NUL is a blank */
   in = hts_tag_page_of(hts_span_at(nul, sizeof(nul) - 1));
   if (!hts_tag_read(&in, nul, &tag) || tag.name.len != 1 ||
       !hts_tag_find(&tag, "b", &at) || at.value.p != nul + 5) {

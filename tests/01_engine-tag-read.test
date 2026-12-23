@@ -35,11 +35,11 @@ run_cases() { # run_cases TEST FILE FLOOR [EXCLUDED]
     test "$count" -ge "$3" || fail "only $count $1 cases, want at least $3"
     echo "$line"
 }
-run_cases tag-read tag-read-cases.txt 2747
+run_cases tag-read tag-read-cases.txt 2749
 # each exclusion carries its reason in the file
 run_cases tag-html5lib tag-html5lib-cases.txt 1625 66
 
-# A walk that ends each cut comment at its first '>' (Q3) must not search the
+# A walk that ends each cut comment at its first '>' must not search the
 # rest of the page again for every comment. 1 MB of them reads about as fast as
 # 1 MB of closed twins; a quadratic walk took minutes.
 repeat() { # repeat WORD FILE: about 1 MB of WORD on one line

@@ -33,7 +33,7 @@ Please visit our Website: http://www.httrack.com
 #include <string.h>
 
 /* The spec folds CR into LF first, so CR is whitespace too. Never \v. NUL is
-   a space here (Q5). */
+   a space here, so `</title\0>` and `</script\0>` close their element. */
 static int tag_space(char c) {
   return c == ' ' || c == '\t' || c == '\n' || c == '\f' || c == '\r' ||
          c == '\0';
@@ -208,7 +208,7 @@ static hts_boolean tag_element(hts_tag *tag, hts_tag_kind kind, const char *lt,
   } while (step == STEP_ATTR);
   tag->cut = step == STEP_ATTR_CUT || step == STEP_EOF;
   tag->self_closing = step == STEP_SLASH_GT;
-  /* Q4: a cut tag keeps the attributes that ended before the cut */
+  /* a cut tag keeps the attributes that ended before the cut */
   attrs_end = step == STEP_ATTR_CUT ? at.name.p : stop;
   tag->attrs =
       kind == HTS_TAG_END ? hts_span_at(s, 0) : hts_span_between(s, attrs_end);

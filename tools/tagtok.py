@@ -35,7 +35,7 @@ RAWTEXT_TAGS = {"style", "xmp", "iframe", "noembed", "noframes", "noscript"}
 # "chrome": WHATWG with scripting on. "mirror": httrack's deliberate
 # deviations K1-K4: noscript, noframes and noembed content is markup, a
 # comment with no end left closes at the first '>', and a start tag cut by
-# EOF outside a quote is kept. Also Q5: a NUL byte is a space.
+# EOF outside a quote is kept. A NUL byte is a space.
 PROFILES = ("chrome", "mirror")
 MIRROR_MARKUP = {"noscript", "noframes", "noembed"}
 

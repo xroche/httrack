@@ -61,7 +61,7 @@ def touches_end(src, a, in_quote):
 
 def expect(src):
     """The tokens of src (one char per byte) as -#test=tag-dump prints them."""
-    src = src.replace("\0", " ")  # Q5, as the mirror profile reads it
+    src = src.replace("\0", " ")  # as the mirror profile reads it
     out = []
     for t in Mirror(src).run():
         a, b = t.span
