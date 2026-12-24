@@ -1605,6 +1605,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
                   strcpybuff(afs->af.fil, current.fil);
                   // copier adr, fil
 
+                  /* the target's own test must see the caller's phase */
+                  opt->state._hts_in_html_parsing = hihp;
                   /* a refused target is named without probing it */
                   return url_savename(afs, NULL, referer_adr, referer_fil, opt,
                                       refused_hop ? NULL : sback, cache, hash,
