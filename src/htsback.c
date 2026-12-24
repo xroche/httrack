@@ -5100,15 +5100,18 @@ static void back_refuse_too_big(httrackp *opt, struct_back *sback, int i) {
     back_unlink_partial(opt, back, &sback->end[i]);
 }
 
+/* Does a size rule refuse this 200 body, not decoded later, at size bytes? */
+static hts_boolean back_size_rules_refuse(httrackp *opt, const lien_back *back,
+                                          LLint size) {
+  return back->r.statuscode == HTTP_OK && !back->r.compressed &&
+         hts_testlinksize(opt, back->url_adr, back->url_fil, size / 1024) == -1;
+}
+
 /* Refuse a complete 200 body of unknown length that a size rule refuses, and
    finish the slot. Return whether it refused. */
 static hts_boolean back_refuse_by_size_rules(httrackp *opt, struct_back *sback,
                                              int i) {
-  const lien_back *const back = &sback->lnk[i];
-
-  if (back->r.statuscode != HTTP_OK || back->r.compressed ||
-      hts_testlinksize(opt, back->url_adr, back->url_fil,
-                       back->r.size / 1024) != -1)
+  if (!back_size_rules_refuse(opt, &sback->lnk[i], sback->lnk[i].r.size))
     return HTS_FALSE;
   back_refuse_too_big(opt, sback, i);
   return HTS_TRUE;
@@ -5203,15 +5206,18 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
   }
 }
 
-/* Refuse slot i as "File too big" once size passes its -m limit, and delete a
-   body written straight to disk. Only istoobig() runs, because
-   back_checksize() costs a filter match per call. Return whether it refused. */
+/* Refuse slot i as "File too big" once size passes -m or a size rule's upper
+   bound, and delete a body written straight to disk. Return whether it
+   refused. */
 static hts_boolean back_refuse_over_max(httrackp *opt, struct_back *sback,
                                         int i, LLint size) {
   const lien_back *const back = &sback->lnk[i];
 
+  // a rule that also refuses any larger size is an upper bound, not a [<N]
   if (!istoobig(opt, size, back->maxfile_html, back->maxfile_nonhtml,
-                back->r.contenttype))
+                back->r.contenttype) &&
+      !(back_size_rules_refuse(opt, back, size) &&
+        back_size_rules_refuse(opt, back, INT64_MAX)))
     return HTS_FALSE;
   back_refuse_too_big(opt, sback, i);
   return HTS_TRUE;
@@ -5270,7 +5276,7 @@ static void back_wait_chunk_line(httrackp *opt, cache_back *cache,
           else if (chunk_size == 0)
             back[i].chunk_blocksize = -1; /* ending */
           back[i].r.totalsize += chunk_size;
-          /* Re-check -m per chunk, because the header carried
+          /* Re-check -m and size rules per chunk, because the header carried
              no length (#1708). */
           if (back_refuse_over_max(opt, sback, i, back[i].r.totalsize)) {
             chunk_size = -1;
@@ -6260,7 +6266,7 @@ static void back_wait_receive(back_wait_state *w, httrackp *opt,
        which counts bytes read, and would relaunder the error into EOF. */
     if (back_status(&back[i]) == STATUS_TRANSFER &&
         !statuscode_is_write_error(back[i].r.statuscode)) {
-      /* No length came with the header, so -m is checked as bytes arrive */
+      /* No length came with the header, so -m and size rules check bytes as they arrive */
       if (!back[i].is_chunk && back[i].r.totalsize < 0 && retour_fread > 0 &&
           back_refuse_over_max(opt, sback, i, back[i].r.size))
         return;

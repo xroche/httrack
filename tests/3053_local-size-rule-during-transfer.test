@@ -1,0 +1,29 @@
+#!/bin/bash
+#
+# A size rule's upper bound stops a body with no length while it arrives, as -m
+# does, and a lower bound still waits for the whole body.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+# held.* never closes, so only a cut during the transfer beats -T60.
+start=$SECONDS
+bash "$top_srcdir/tests/local-crawl.sh" --errors 2 \
+    --log-found '"File too big".*maxclose/held\.bin' \
+    --log-found '"File too big".*maxclose/held\.html' \
+    --not-found 'maxclose/held.bin' \
+    --not-found 'maxclose/held.html' \
+    --file-matches 'maxclose/mid.bin' 'CHUNKCAP-MID' \
+    httrack 'BASEURL/maxclose/held.bin' 'BASEURL/maxclose/held.html' \
+    'BASEURL/maxclose/mid.bin' '-*/maxclose/*[>250]' -T60
+test $((SECONDS - start)) -lt 30 || {
+    echo "the held bodies were not cut during the transfer" >&2
+    exit 1
+}
+
+# over.bin is under 250 KiB at its first reads, but a [<250] rule keeps it.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --log-not-found 'File too big' \
+    --file-matches 'maxclose/over.bin' 'CHUNKCAP-OVER' \
+    httrack 'BASEURL/maxclose/over.bin' '-*/maxclose/*[<250]'
