@@ -85,16 +85,6 @@ static const char *const hts_tbdev[] = {
 /* A URL naming an engine directory would destroy the cache (#774). */
 static const char *const hts_tbreserved[] = {"hts-cache", "hts-tmp", ""};
 
-/* Files a later run reads from the project folder, so a layout without a host
-   directory must not let a server write them. */
-static const char *const hts_tbroot[] = {".httrackrc",
-                                         "httrackrc",
-                                         "cookies.txt",
-                                         "httrack-plugin",
-                                         "httrack-plugin.dll",
-                                         "libhttrack-plugin.so",
-                                         ""};
-
 /* True when spaces then an extension, or the component's end, follow: Windows
    drops those spaces, so "nul .txt" is NUL. */
 static hts_boolean spacesToExtension(const char *s) {
@@ -176,27 +166,36 @@ static void escapeReservedNames(hts_buf save, const char *const *names) {
   }
 }
 
-/* Same as escapeReservedNames(), for the first component alone. */
-static void escapeRootNames(hts_buf save, const char *const *names) {
+size_t hts_engine_name_len(const char *c) {
+  static const char *const names[] = {".httrackrc",
+                                      "httrackrc",
+                                      "cookies.txt",
+                                      "httrack-plugin",
+                                      "httrack-plugin.dll",
+                                      "libhttrack-plugin.so",
+                                      ""};
   int i;
 
-  if (save.size == 0)
-    return;
+  if (hts_starts_with_ci(c, "hts-") && strchr(c, '/') == NULL)
+    return 3; /* hts_-, so a second pass leaves it alone */
   for (i = 0; names[i][0] != '\0'; i++) {
     const size_t len = strlen(names[i]);
 
-    if (hts_starts_with_ci(save.p, names[i]) &&
-        strippedToComponentEnd(save.p + len)) {
-      escapeNameAt(save, save.p, len);
-      return;
-    }
+    if (hts_starts_with_ci(c, names[i]) && strippedToComponentEnd(c + len))
+      return len;
   }
+  return 0;
 }
 
 void url_savename_escape_reserved(hts_buf save) {
+  if (save.size != 0) {
+    const size_t len = hts_engine_name_len(save.p);
+
+    if (len != 0)
+      escapeNameAt(save, save.p, len);
+  }
   escapeReservedNames(save, hts_tbreserved);
   escapeReservedNames(save, hts_tbdev);
-  escapeRootNames(save, hts_tbroot);
 }
 
 /* Strip all // */

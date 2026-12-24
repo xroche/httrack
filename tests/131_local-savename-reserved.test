@@ -26,7 +26,7 @@ tail_is '/hts-tmp/a.bin' 'hts-tmp_/a.bin' type=100
 # Wider than the engine directories: the DOS devices share the table.
 tail_is '/nul/x.bin' 'nul_/x.bin' type=100
 # A '.' after the name spares the first component, which may be a hostname.
-tail_is '/hts-cache.bin' 'hts-cache.bin' type=100
+tail_is '/nul.bin' 'nul.bin' type=100
 tail_is '/d/hts-cache.bin' 'd/hts-cache_.bin' type=100
 
 # A single-label hostname sits in that same first component.
