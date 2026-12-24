@@ -448,8 +448,9 @@ jobs:
             -ArgumentList "tests\local-server.py", "--root", "tests\server-root", "--tls", `
               "--cert", "tests\server.crt", "--key", "tests\server.key"
           try {
-            for ($i = 0; $i -lt 100 -and -not ((Get-Content -Raw "$tmp\srv.out" -ErrorAction SilentlyContinue) -match 'PORT (\d+)'); $i++) { Start-Sleep -Milliseconds 100 }
-            if (-not $Matches) { throw "the test server did not start" }
+            # A cold Python start on a fresh runner can pass 10s, so wait as long as testlib.sh does.
+            for ($i = 0; $i -lt 600 -and -not $srv.HasExited -and -not ((Get-Content -Raw "$tmp\srv.out" -ErrorAction SilentlyContinue) -match 'PORT (\d+)'); $i++) { Start-Sleep -Milliseconds 100 }
+            if (-not $Matches) { throw "the test server did not start (exited: $($srv.HasExited)): $(Get-Content -Raw "$tmp\srv.out" -ErrorAction SilentlyContinue)" }
             $url = "https://127.0.0.1:$($Matches[1])/simple/basic.html"
             function Crawl($name) {
               & "$out\httrack.exe" $url -O "$tmp\$name" -r1 -c1 --robots=0 --retries=0 --quiet --check-cert | Out-Null
