@@ -107,7 +107,7 @@ jobs:
         run: make -j"$(nproc)"
 
       - name: Test without python3
-        timeout-minutes: 20
+        timeout-minutes: ${{ runner.environment == 'self-hosted' && 40 || 20 }}
         run: |
           set -euo pipefail
           # Hide every python3* so `command -v python3` fails like it does in the
@@ -274,7 +274,7 @@ jobs:
         run: make -j"$(nproc)"
 
       - name: Test
-        timeout-minutes: 20
+        timeout-minutes: ${{ runner.environment == 'self-hosted' && 40 || 20 }}
         run: |
           make check -j"$CHECK_JOBS"
 
@@ -534,7 +534,7 @@ jobs:
         run: make -j"$(nproc)"
 
       - name: Test
-        timeout-minutes: 20
+        timeout-minutes: ${{ runner.environment == 'self-hosted' && 40 || 20 }}
         run: |
           make check -j"$CHECK_JOBS"
 
