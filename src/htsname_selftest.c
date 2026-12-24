@@ -2184,6 +2184,9 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
       {0, "d/conin", "d/conin"},
       {0, "d/conin$", "d/conin$_"},
       {0, "d/hts-cachex", "d/hts-cachex"},
+      {0, "hts-log.txt", "hts_-log.txt"},
+      {0, "HTS-Log.txt", "HTS_-Log.txt"},
+      {0, "d/hts-log.txt", "d/hts-log.txt"},
       {0, "d\\con", "d\\con"},
       {0, "nul/con.x/aux", "nul_/con_.x/aux_"},
       /* A full buffer overwrites the name's last byte instead. */
@@ -2195,7 +2198,7 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
       {9, "aux/conx", "au_/conx"},
       {9, "nul/con.", "nu_/co_."},
       {10, "d/con.txt", "d/co_.txt"},
-      {10, "hts-cache", "hts-cach_"},
+      {10, "hts-cache", "ht_-cache"},
       {7, "d/lpt1", "d/lpt_"},
       {10, "d/con   x", "d/con   x"},
       {9, "d/con . ", "d/co_ . "},

@@ -3694,8 +3694,8 @@ void hts_owned_withdraw(httrackp *opt, const char *save) {
   owned_update(opt, save, 0, HTS_OWNED_THIS_RUN);
 }
 
-/* Is save one of the engine's own files: the --cookies-file jar, or a
-   cookies.txt or hts-* file right inside an -O folder or the working folder?
+/* Is save one of the engine's own files: the --cookies-file jar, or an
+   hts_engine_name_len() file right inside an -O folder or the working folder?
    A link's save name reaches them in a layout without the host folder, under
    any spelling of the folder, so files are compared, not names. Over-refusing
    a page's hts-* file costs only its inlining. */
@@ -3713,7 +3713,7 @@ static hts_boolean owned_engine_file(httrackp *opt, const char *save) {
   for (p = save; *p != '\0'; p++)
     if (*p == '/' || *p == '\\')
       name = p + 1;
-  if (!hts_starts_with_ci(name, "hts-") && !hts_streq_ci(name, "cookies.txt"))
+  if (hts_engine_name_len(name) == 0)
     return HTS_FALSE;
   if (hts_dirname_of(HTS_BUF(dir), save) == NULL)
     strcpybuff(dir, ".");

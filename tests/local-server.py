@@ -3475,7 +3475,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     # A chunked body split into small pieces, so the announced total crosses the
     # -m ceiling mid-transfer rather than on the first chunk.
-    def send_chunked_pieces(self, body, ctype, piece=512, cut=False):
+    def send_chunked_pieces(self, body, ctype, piece=512, cut=False, hold=False):
         self.protocol_version = "HTTP/1.1"
         self.send_response(200)
         self.send_header("Content-Type", ctype)
@@ -3484,15 +3484,33 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         if self.command == "HEAD":
             return
-        try:
+
+        def write():
             for off in range(0, len(body), piece):
                 part = body[off : off + piece]
                 self.wfile.write(b"%X\r\n" % len(part) + part + b"\r\n")
-            if not cut:
+            if not cut and not hold:
                 self.wfile.write(b"0\r\n\r\n")
+
+        self.send_then_hold(write, hold)
+
+    # Send, then with hold wait for the client: log HELD-HUNGUP or HELD-TIMEOUT.
+    def send_then_hold(self, write, hold):
+        outcome = "HUNGUP"
+        try:
+            write()
             self.wfile.flush()
+            if hold:
+                self.connection.settimeout(30)
+                while self.connection.recv(4096):
+                    pass
+        except socket.timeout:
+            outcome = "TIMEOUT"
         except OSError:
             pass
+        if hold:
+            sys.stderr.write("HELD-%s %s\n" % (outcome, self.path))
+            sys.stderr.flush()
         self.close_connection = True
 
     def route_chunkoom_index(self):
@@ -3587,16 +3605,7 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         if self.command == "HEAD":
             return
-        try:
-            self.wfile.write(body)
-            self.wfile.flush()
-            if hold:  # until the client hangs up
-                self.connection.settimeout(30)
-                while self.connection.recv(4096):
-                    pass
-        except OSError:
-            pass
-        self.close_connection = True
+        self.send_then_hold(lambda: self.wfile.write(body), hold)
 
     def route_maxclose_index(self):
         self.send_html(
@@ -3640,6 +3649,11 @@ class Handler(SimpleHTTPRequestHandler):
     def route_maxclose_held(self):
         body = chunkcap_body(b"HELD", MAXCLOSE_LIMIT * 2)
         self.send_unsized(body, self.maxclose_type(), hold=True)
+
+    # The same with chunks, never sending the last one.
+    def route_maxclose_heldchunked(self):
+        body = chunkcap_body(b"HELD", MAXCLOSE_LIMIT * 2)
+        self.send_chunked_pieces(body, CHUNKCAP_BIN, hold=True)
 
     # A redirect with no length: a size rule must not refuse it.
     def route_maxclose_moved(self):
@@ -6468,6 +6482,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/maxclose/moved.html": route_maxclose_moved,
         "/maxclose/mid.bin": route_maxclose_mid,
         "/maxclose/held.bin": route_maxclose_held,
+        "/maxclose/heldchunked.bin": route_maxclose_heldchunked,
         "/errpage/index.html": route_errpage_index,
         "/errpage/good.html": route_errpage_good,
         "/errpage/missing.html": route_errpage_missing,

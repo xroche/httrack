@@ -134,8 +134,9 @@ jobs:
 
       # A backstop only: tests/test-timeout.sh bounds each test. Without it a stall
       # ran to the job's 6h default.
+      # Doubled on self-hosted runners, which share a busy host.
       - name: Test
-        timeout-minutes: 20
+        timeout-minutes: ${{ runner.environment == 'self-hosted' && 40 || 20 }}
         run: |
           make check -j"$CHECK_JOBS"
 

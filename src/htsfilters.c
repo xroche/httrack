@@ -52,6 +52,28 @@ Please visit our Website: http://www.httrack.com
 // optionnel: taille à contrôller (ou numéro, etc) en pointeur
 //            (en de détection de *size, la taille limite est écrite par dessus *size)
 // exemple: +-*.gif*[<5] == supprimer GIF si <5KB
+LLint fa_size_bound_max(char *const *filters, int nfil) {
+  LLint max = -1;
+  int i;
+
+  for (i = 0; i < nfil; i++) {
+    const char *p;
+
+    for (p = filters[i]; *p != '\0'; p++) {
+      LLint n = 0;
+
+      if ((*p != '<' && *p != '>') || !hts_isdigit((unsigned char) p[1]))
+        continue;
+      // capped as strjoker_rec() caps it
+      for (; hts_isdigit((unsigned char) p[1]); p++)
+        if (n < 1000000000)
+          n = n * 10 + (p[1] - '0');
+      max = hts_max_i64(max, n);
+    }
+  }
+  return max;
+}
+
 int fa_strjoker(hts_joker_kind type, char **filters, int nfil, const char *nom,
                 LLint *size, int *size_flag, int *depth) {
   int verdict = 0;              // on sait pas

@@ -1,0 +1,32 @@
+#!/bin/bash
+#
+# Only xroche's own pushes and same-repo PRs may route to the self-hosted runners.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+top=${abs_top_srcdir:-$(cd "$testdir/.." && pwd)}
+wfdir="$top/.github/workflows"
+
+if ! test -d "$wfdir"; then
+    test -d "$top/.github" && fail "$wfdir is gone but $top/.github is not"
+    skip "no .github under $top (dist tarball), so the audit has nothing to read"
+fi
+
+guard="vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche'"
+guard="$guard && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack'"
+guard="$guard && github.event.pull_request.user.login == 'xroche'))"
+
+routed=0
+while IFS= read -r line; do
+    routed=$((routed + 1))
+    case $line in
+    *"$guard && 'selfhosted-linux' ||"*) ;;
+    *) fail "self-hosted routing without the owner-only guard: $line" ;;
+    esac
+done < <(grep -h "selfhosted-linux" "$wfdir"/*.yml || true)
+
+# Floor at today's count, so a lost routing line is noticed too.
+[ "$routed" -ge 13 ] || fail "expected at least 13 jobs routed to self-hosted runners, found $routed"
