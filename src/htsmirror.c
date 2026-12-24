@@ -1617,6 +1617,8 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                          opt)) { // cancel level 2 or 1 (cancel parsing)
             if (!opt->state._hts_cancel) /* a stop, not a skipped page */
               back_finish_stopped(opt, cache, sback, b);
+            else if (opt->state._hts_in_html_parsing != 1)
+              opt->state._hts_cancel = 0;      /* no parse reads this Skip */
             back_delete(opt, cache, sback, b); // cancel test
             b = -1;
             cancelled = HTS_TRUE;

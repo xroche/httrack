@@ -22,7 +22,6 @@ static int skip(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
     done = 1;
     printf("skiptest: Skip in phase %d\n", hts_is_testing(opt));
     hts_cancel_parsing(opt);
-    (void) hts_is_parsing(opt, 0); /* a front end polls the parse too */
     fflush(stdout);
   }
   return 1;
