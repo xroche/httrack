@@ -1,0 +1,45 @@
+#!/bin/bash
+# A run whose start URLs fail DNS or connect is failed with the reason dns or
+# connect in hts-run.json, and the first start URL's failure wins.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_run_reason.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+
+# RFC 6761: .invalid never resolves. Port 1 on loopback refuses.
+dns=http://nohost.invalid/
+refused=http://127.0.0.1:1/
+
+# check NAME WANT URL...: hts-run.json of a crawl of the URLs says WANT.
+check() {
+    local name=$1 want=$2 out got
+    shift 2
+    out="${tmpdir}/${name}"
+    httrack "$@" -O "$out" --manifest --quiet --robots=0 --retries=0 \
+        --timeout=20 >"${tmpdir}/${name}.stdout" 2>&1 ||
+        fail_dump "${name}: httrack failed" "${tmpdir}/${name}.stdout"
+    test -s "${out}/hts-run.json" || fail "${name}: no hts-run.json"
+    got=$(
+        "$python" - "$(nativepath "${out}/hts-run.json")" <<'EOF' | tr -d '\r'
+import json
+import sys
+
+rec = json.load(open(sys.argv[1], encoding="utf-8"))
+print(rec["outcome"], rec.get("reason", "-"))
+EOF
+    ) || fail "${name}: unreadable hts-run.json"
+    test "$got" = "$want" ||
+        fail_dump "${name}: '${got}', not '${want}'" "${out}/hts-log.txt"
+    echo "${name}: ${got} OK"
+}
+
+check dns "failed dns" "$dns"
+check connect "failed connect" "$refused"
+check dns-first "failed dns" "$dns" "$refused"
+check connect-first "failed connect" "$refused" "$dns"

@@ -50,7 +50,7 @@ static const char *const reason_names[HTS_RUN_REASONS] = {
     "none",           "max_size",     "max_time",    "max_links",
     "warc_lost",      "aborted",      "stopped",     "changes_write",
     "manifest_write", "events_write", "index_write", "cache_write",
-    "run_write"};
+    "run_write",      "dns",          "connect"};
 
 const char *hts_run_outcome_name(hts_run_outcome outcome) {
   return (unsigned) outcome < HTS_RUN_OUTCOMES ? outcome_names[outcome]
@@ -119,8 +119,10 @@ static hts_run_outcome run_classify(const hts_run_end *e,
       return HTS_RUN_FAILED;
     }
   }
-  if (e->rollback)
+  if (e->rollback) {
+    *reason = e->seed;
     return HTS_RUN_FAILED;
+  }
   if (e->completed)
     return HTS_RUN_COMPLETE;
   *reason = HTS_RUN_REASON_ABORTED;
@@ -137,6 +139,15 @@ hts_run_outcome hts_run_classify(const hts_run_end *e, hts_run_reason *reason) {
     return HTS_RUN_ERROR;
   }
   return outcome;
+}
+
+hts_run_reason hts_run_seed_reason(int status, const char *msg) {
+  if (status == STATUSCODE_CONNERROR)
+    return HTS_RUN_REASON_CONNECT;
+  if (status == STATUSCODE_NON_FATAL && msg != NULL &&
+      hts_span_starts_with(hts_span_of(msg), hts_span_of(HTS_DNS_FAIL_PREFIX)))
+    return HTS_RUN_REASON_DNS;
+  return HTS_RUN_REASON_NONE;
 }
 
 static void field_time(String *out, const char *name, time_t t) {
@@ -250,6 +261,8 @@ int hts_run_exit_status(hts_run_outcome outcome, hts_run_reason reason,
   case HTS_RUN_REASON_MAX_LINKS:
   case HTS_RUN_REASON_ABORTED:
   case HTS_RUN_REASON_STOPPED:
+  case HTS_RUN_REASON_DNS:
+  case HTS_RUN_REASON_CONNECT:
   case HTS_RUN_REASONS:
     break;
   }

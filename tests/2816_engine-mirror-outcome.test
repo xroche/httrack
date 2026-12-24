@@ -12,6 +12,8 @@ selftest_queue '2 max_size' run-getter stopped cap=size
 selftest_queue '3 (null)' run-getter stopped
 selftest_queue '4 stopped' run-getter stopped rollback
 selftest_queue '4 (null)' run-getter rollback
+selftest_queue '4 dns' run-getter rollback seed=dns
+selftest_queue '4 connect' run-getter rollback seed=connect
 selftest_queue '5 aborted' run-getter nothing
 selftest_queue '5 manifest_write' run-getter completed lost=manifest
 selftest_queue 'run-getter-edges: OK' run-getter-edges

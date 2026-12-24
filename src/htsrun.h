@@ -74,6 +74,9 @@ typedef enum hts_run_reason {
   HTS_RUN_REASON_INDEX_WRITE,    /* hts-cache/new.lst could not be written */
   HTS_RUN_REASON_CACHE_WRITE,    /* new.zip or new.txt could not be written */
   HTS_RUN_REASON_RUN_WRITE,      /* hts-run.json could not be written */
+  HTS_RUN_REASON_DNS,     /* a failed run's first start URL did not resolve */
+  HTS_RUN_REASON_CONNECT, /* a failed run's first start URL refused the
+                             connection */
   HTS_RUN_REASONS
 } hts_run_reason;
 
@@ -87,10 +90,15 @@ typedef struct hts_run_end {
   hts_boolean rollback;  /* nothing came in, so the run was rolled back */
   hts_boolean completed; /* the crawl loop ran to its end */
   hts_run_reason lost;   /* an output that failed, as a *_WRITE reason */
+  hts_run_reason seed;   /* the first failed start URL's DNS or CONNECT */
 } hts_run_end;
 
 /* The outcome of `e`, and its reason in *reason. */
 hts_run_outcome hts_run_classify(const hts_run_end *e, hts_run_reason *reason);
+
+/* The reason a start URL that failed with `status` and `msg` gives a failed
+   run: HTS_RUN_REASON_DNS, HTS_RUN_REASON_CONNECT or HTS_RUN_REASON_NONE. */
+hts_run_reason hts_run_seed_reason(int status, const char *msg);
 
 /* The JSON names of an outcome and a reason, such as "capped" and
    "max_size". */

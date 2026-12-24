@@ -552,7 +552,10 @@ more.</li>
 </ul></li>
 <li><tt>reason</tt>, for a capped run: <tt>max_size</tt> (<tt>-M</tt>) or
 <tt>max_time</tt> (<tt>-E</tt>). A failed run can also give
-<tt>stopped</tt> (a signal, the shell or the front end). For an error:
+<tt>stopped</tt> (a signal, the shell or the front end). When nothing
+stopped it, a failed run gives <tt>dns</tt> when its first start URL to fail
+did not resolve, and <tt>connect</tt> when that URL refused the connection.
+For an error:
 <tt>max_links</tt> (<tt>-#L</tt> was reached) or <tt>aborted</tt> (any other
 cause, such as a full disk). Either outcome gives <tt>warc_lost</tt> when the
 WARC archive is incomplete or missing, and a failed run gives it before the

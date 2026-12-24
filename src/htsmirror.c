@@ -67,6 +67,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsback.h"
 #include "htsfetch.h"
 #include "htsmanifest.h"
+#include "htsrun.h"
 
 // arrays
 #include "htsarrays.h"
@@ -661,6 +662,11 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                  hack, the engine won't wipe local files (how clever)
                */
               HTS_STAT.stat_errors_front++;
+              if (!*stre->seed_failed_) {
+                *stre->seed_failed_ = HTS_TRUE;
+                *stre->seed_failure_ =
+                    hts_run_seed_reason(r->statuscode, r->msg);
+              }
             }
           }
 

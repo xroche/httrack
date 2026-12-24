@@ -69,6 +69,10 @@ static hts_boolean run_end_of_words(int argc, char **argv, hts_run_end *e) {
       e->lost = HTS_RUN_REASON_INDEX_WRITE;
     else if (strcmp(argv[i], "lost=cache") == 0)
       e->lost = HTS_RUN_REASON_CACHE_WRITE;
+    else if (strcmp(argv[i], "seed=dns") == 0)
+      e->seed = HTS_RUN_REASON_DNS;
+    else if (strcmp(argv[i], "seed=connect") == 0)
+      e->seed = HTS_RUN_REASON_CONNECT;
     else if (strcmp(argv[i], "nothing") != 0) {
       fprintf(stderr, "run: unknown word %s\n", argv[i]);
       return HTS_FALSE;
