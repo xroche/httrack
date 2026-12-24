@@ -3520,8 +3520,10 @@ static hts_boolean on_attr(parse_state *const ps, parse_link *const lk,
     }
   } else if (attr_is(ps, "codebase")) {
     // rewritten but not fetched, even when the .class is skipped
-    if (!tag_name_is(ps, "applet") || in_doc)
+    if (!tag_name_is(ps, "applet") || in_doc) {
+      attr_walk(ps, opt, r);
       return HTS_TRUE;
+    }
     lk->p_type = HTS_LINK_CODEBASE;
   } else if (attr_is(ps, "srcdoc") && tag_name_is(ps, "iframe")) {
     srcdoc_enter(ps, r);

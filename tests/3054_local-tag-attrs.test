@@ -98,6 +98,7 @@ page dirty-whole '<p data-x="@F">t</p>'
 page dirty-nested "<p data-l='[\"a\", \"@F\", 1]'>t</p>"
 page dirty-refused "<p title=\"b a,'@N';\">t</p><a href=@F>u</a>"
 page dirty-class '<p data-x="@F" class=y>t</p>'
+page dirty-codebase '<p codebase="@F">t</p>'
 page dirty-binding '<p :src="@N">t</p><a href=@F>u</a>'
 page dirty-word "<p data-l=\"a title=('@F')\">t</p>"
 
