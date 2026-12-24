@@ -29,8 +29,12 @@ Please visit our Website: http://www.httrack.com
 #include "htstag.h"
 
 #include "htsctype.h"
+#include "htsencoding.h"
 
 #include <string.h>
+
+/* HTML whitespace, which has no \v */
+#define TAG_SPACES " \t\n\f\r"
 
 /* The spec folds CR into LF first, so CR is whitespace too. Never \v. NUL is
    a space here, so `</title\0>` and `</script\0>` close their element. */
@@ -287,6 +291,28 @@ hts_boolean hts_tag_find(const hts_tag *tag, const char *name,
       return HTS_TRUE;
   }
   return HTS_FALSE;
+}
+
+hts_boolean hts_tag_value_decode(const hts_tag_attr *attr, hts_buf out) {
+  const hts_span raw = hts_span_trim(attr->value, TAG_SPACES, TAG_SPACES);
+  hts_span v;
+
+  if (!hts_buf_put_span(out, raw))
+    return HTS_FALSE;
+  // cannot fail: a decoded entity is never longer than its source
+  (void) !hts_unescapeEntities(out.p, out);
+  // "&#32;x" trims to "x" only once decoded
+  v = hts_span_trim(hts_span_of(out.p), TAG_SPACES, TAG_SPACES);
+  memmove(out.p, v.p, v.len);
+  out.p[v.len] = '\0';
+  return HTS_TRUE;
+}
+
+hts_boolean hts_tag_value_is(const hts_tag_attr *attr, const char *word) {
+  char value[64];
+
+  return hts_tag_value_decode(attr, HTS_BUF(value)) &&
+         hts_streq_ci(value, word);
 }
 
 /* Script data states, 13.2.5.4 and 13.2.5.20-31, as a mode and the dashes
