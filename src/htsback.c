@@ -398,6 +398,9 @@ struct_back *back_new(httrackp *opt, int back_max) {
     if (max != NULL && hts_isdigit((unsigned char) max[0]))
       sback->ready_mem_max = (LLint) strtoul(max, NULL, 10);
   }
+  /* Test hook: keep reading inside one back_wait() call, like a busy mirror. */
+  sback->debug_greedy_recv =
+      getenv("HTTRACK_DEBUG_GREEDY_RECV") != NULL ? HTS_TRUE : HTS_FALSE;
   coucal_value_is_malloc(sback->ready, 1);
   // init
   for(i = 0; i < sback->count; i++) {
@@ -1443,6 +1446,14 @@ static hts_boolean back_may_spill(httrackp *opt, const lien_back *back) {
                        : HTS_GETMODE_NONHTML;
 
   return back_is_savable_200(back) && (opt->getmode & mode) != 0;
+}
+
+/* Should this read wait until hts_wait_delayed() unlocks the slot, so the page
+   can spill? That wait ends once a TAILLE_BUFFER read no longer fits. */
+static hts_boolean back_spill_waits_unlock(httrackp *opt, const lien_back *back,
+                                           int bufl) {
+  return back_status(back) == STATUS_TRANSFER && back_may_spill(opt, back) &&
+         !back_unlocked_for_disk(back) && !hts_inmem_read_fits(&back->r, bufl);
 }
 
 static void back_log_spill(httrackp *opt, const lien_back *back) {
@@ -6188,6 +6199,10 @@ static void back_wait_receive(back_wait_state *w, httrackp *opt,
   if (!w->max_read_bytes)
     dispo = 0; // limit transfer rate
 
+  /* Leave the bytes in the socket until the unlock lets the page spill. */
+  if (dispo && back_spill_waits_unlock(opt, &back[i], (int) w->max_read_bytes))
+    dispo = 0;
+
   if (dispo) { // data available
     LLint retour_fread;
 
@@ -6449,7 +6464,8 @@ void back_wait(struct_back *sback, httrackp *opt, cache_back *cache,
       back_wait_check_timeouts(opt, sback, start);
     max_loop--;
     max_loop_chk++;
-  } while ((w.busy_state) && (w.busy_recv) && (max_loop > 0));
+  } while ((w.busy_state || sback->debug_greedy_recv) && (w.busy_recv) &&
+           (max_loop > 0));
   if ((!w.busy_recv) && (!w.busy_state)) {
     if (max_loop_chk >= 1) {
       Sleep(10); // a short pause, so an idle loop does not spin

@@ -1,0 +1,16 @@
+#!/bin/bash
+#
+# An oversized chunked page that arrives while hts_wait_delayed() holds its
+# slot is still saved to disk. Test 130 covers the same crawl without the hook.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+export HTTRACK_DEBUG_GREEDY_RECV=1
+
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --rerun-args '--update' \
+    --log-found 'saved without parsing its links: .*chunktrunc/huge\.html' \
+    --log-not-found 'In-memory content too large' \
+    httrack 'BASEURL/chunktrunc/index.html'

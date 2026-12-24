@@ -1631,7 +1631,8 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
             /* Same for errors */
             (HTTP_IS_ERROR(back[b].r.statuscode) && st > 0) ||
             /* Contested type: wait for a sniffable body head (or EOF), but
-               not on a body too large to read in memory */
+               not on a body too large to read in memory, which
+               back_wait_receive() leaves unread until this unlock */
             (back[b].r.statuscode == HTTP_OK && st > 0 &&
              strnotempty(back[b].r.cdispo) == 0 &&
              back[b].r.size < HTS_SNIFF_LEN &&
