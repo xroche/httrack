@@ -18,7 +18,8 @@ permissions:
 
 concurrency:
   group: httraqt-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel on master, where the Windows job needs about 40 minutes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Unofficial mirror of the SourceForge tree, so no PR depends on a third-party host.
@@ -142,11 +143,11 @@ jobs:
           ldd "$bin" | grep -E "libhttrack\.so.* => $PREFIX/lib/" \
             || { ldd "$bin"; exit 1; }
 
-  # The fork's Windows build and tests against this branch. Too slow for a pull
-  # request, so it runs after each master push and on demand.
+  # Too slow for a pull request, so it runs after each master push, weekly and on
+  # demand.
   windows:
     name: build and test HTTraQt (fork, Windows x64) against this branch
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'pull_request'
     runs-on: windows-2022
     timeout-minutes: 90
     env:
@@ -178,7 +179,7 @@ jobs:
           git -C $root checkout $baseline -- versions
           if ($LASTEXITCODE -ne 0) { throw "could not check out versions/ at $baseline" }
 
-      # Restore only: windows-build.yml owns these entries.
+      # Restore only, because windows-build.yml writes these entries.
       - name: Restore the vcpkg binary archives
         uses: actions/cache/restore@v6
         with:
@@ -206,12 +207,12 @@ jobs:
           path: ${{ runner.temp }}\Qt
           key: qt-${{ env.QT_VERSION }}-win64_msvc2022_64-aqt
 
-      # aqtinstall, because only GitHub-owned actions may run here.
+      # Only GitHub-owned actions may run here, so use aqtinstall.
       - name: Install Qt
         if: steps.qt-cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
-          python -m pip install --disable-pip-version-check "aqtinstall>=3.1,<4"
+          python -m pip install --disable-pip-version-check aqtinstall==3.3.0
           if ($LASTEXITCODE -ne 0) { throw "pip install aqtinstall failed" }
           python -m aqt install-qt windows desktop $env:QT_VERSION win64_msvc2022_64 --outputdir "$env:RUNNER_TEMP\Qt"
           if ($LASTEXITCODE -ne 0) { throw "aqt install-qt failed" }
@@ -240,7 +241,7 @@ jobs:
           [ -n "$ok" ] || { echo "::error::cannot reach $HTTRAQT_FORK_REPO"; exit 1; }
           git -C "$tree" checkout -q --detach FETCH_HEAD
 
-      # The login browser needs Qt WebEngine, which tells nothing about the engine.
+      # The login browser needs Qt WebEngine and does not test the engine, so turn it off.
       - name: Configure and build HTTraQt
         shell: pwsh
         run: |
@@ -256,7 +257,7 @@ jobs:
       - name: Run the HTTraQt tests
         shell: pwsh
         run: |
-          ctest --test-dir "$env:RUNNER_TEMP\httraqt-bld" -C Release --output-on-failure
+          ctest --test-dir "$env:RUNNER_TEMP\httraqt-bld" -C Release --output-on-failure --no-tests=error
           if ($LASTEXITCODE -ne 0) { throw "ctest failed" }
 
       - name: Start the GUI offscreen on the libhttrack we just built
@@ -266,7 +267,7 @@ jobs:
           $p = Start-Process -FilePath "$env:RUNNER_TEMP\httraqt-bld\Release\httraqt.exe" -PassThru
           Start-Sleep -Seconds 10
           if ($p.HasExited) { throw "httraqt exited with $($p.ExitCode)" }
-          # A missing DLL leaves a dialog up and the process alive, so check what it loaded.
+          # Check where libhttrack.dll came from, not only that the process is alive.
           $dll = $p.Modules | Where-Object { $_.ModuleName -eq "libhttrack.dll" } | Select-Object -First 1
           Stop-Process -Id $p.Id
           if (-not $dll) { throw "httraqt did not load libhttrack.dll" }
