@@ -927,11 +927,7 @@ static const struct {
      (1u << 0) | (1u << 1) | (1u << 2) | (1u << 4) | (1u << 6)},
 #endif
     {"-@m", GLUE_NUMBER, INT_MAX, 3},
-#ifdef _WIN32
-    {"-@c", GLUE_NEEDED, INT_MAX, 1}, /* refused on, which a bare -@c means */
-#else
     {"-@c", GLUE_NUMBER, INT_MAX, 3},
-#endif
     {"-@s", GLUE_NUMBER, INT_MAX, 3}};
 
 /* Is the short form in word one the parse loop reads, with its glued values? */
