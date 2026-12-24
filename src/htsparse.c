@@ -3181,10 +3181,12 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt,
       if (!ps->script.comment_unclosed &&
           (ps->script.comment_close == NULL ||
            ps->script.comment_close < ps->html)) {
+        const char *const end = r->adr + r->size;
         const char *gt = ps->html;
 
+        // not strchr: ASan's strict_string_checks would rescan the tail per '>'
         do {
-          gt = strchr(gt + 1, '>');
+          gt = memchr(gt + 1, '>', (size_t) (end - (gt + 1)));
         } while (gt != NULL && !comment_ends_at(gt, ps->tag.intag_start));
         ps->script.comment_close = gt;
         if (ps->script.comment_close == NULL)
