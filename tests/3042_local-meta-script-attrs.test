@@ -41,9 +41,9 @@ refresh found equiv-blanks "<meta http-equiv=\"$(printf '%100s' '')refresh\" con
 # only the content= of the refresh <meta> holds its URL
 refresh not-found decoy-content '<meta http-equiv=refresh title="content=0;url=@" content=5>'
 refresh not-found second-content '<meta http-equiv=refresh content=5 content="0;url=@">'
-refresh found lax-meta '< meta http-equiv=refresh content="0;url=@">'
+refresh not-found lax-meta '< meta http-equiv=refresh content="0;url=@">'
 refresh not-found in-meta "<meta a=\"<meta http-equiv=refresh content='0;url=@'>\">"
-refresh found in-title "<a title=\"<meta http-equiv=refresh content='0;url=@'>\">x</a>"
+refresh not-found in-title "<a title=\"<meta http-equiv=refresh content='0;url=@'>\">x</a>"
 refresh found quoted-url "<meta http-equiv=refresh content=\"0;url='@'\">"
 refresh not-found no-url '<meta http-equiv=refresh content="5"><p>Go to url=@ now</p>'
 # an empty URL= must not take the page after it as the URL
@@ -67,7 +67,6 @@ robots not-found robots-mid '<meta name=robots content="noindex, NoFollow">'
 robots not-found robots-36 "<meta name=\"robots$(printf '&#32;%.0s' {1..6})\" content=nofollow>"
 # 66 raw bytes, over the 63 compared
 robots found robots-long "<meta name=\"robots$(printf '&#32;%.0s' {1..12})\" content=nofollow>"
-robots found cut-robots "<meta name=robots content='nofollow>"
 robots found open-robots "<meta name=robots a='zz content=nofollow>'>"
 robots found vt-robots $'<meta name="robots"\vcontent="nofollow">'
 # \v is no blank, so it is not trimmed either
@@ -81,7 +80,7 @@ bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
     --errors 0 "${checks[@]}" \
     httrack 'BASEURL/index.html' -r3 --robots=2 -%P0
 
-# A type= or language= naming no JavaScript makes '/' no regex start, so the link is found. -%P stays, because the link is a guess.
+# A type= or language= naming no JavaScript starts no regex at '/', so -%P finds the link.
 links=
 checks=()
 script='<p>(/<a href="@">/)</p></script></body></html>'

@@ -69,11 +69,11 @@ EOF
 cat >"$root/bwrite.html" <<'EOF'
 <base onclick="document.write('see href=u onfocus=alert(1) x')">
 EOF
-# A value cut at the '\' of an escaped quote leaves that quote escaped.
+# A value ends at its quote, so href= here is a real attribute of <base>.
 cat >"$root/handler.html" <<'EOF'
 <base onClick='document.write('x href=u\');alert(1)//')'>a
 EOF
-# xml:base stays in HTML a script writes, and past a tag the parser closed early.
+# Each value ends at its quote, so both xml:base= are real attributes.
 cat >"$root/gates.html" <<'EOF'
 <p onClick='document.write('x xml:base=u')'>a</p>
 <script title="a>var x;</script " xml:base=u>t
@@ -100,8 +100,8 @@ bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
     --file-matches lt2.html '^<img src="a\.gif" alt="x <p xml:base=u onerror=alert\(1\) src=y> z">$' \
     --file-matches lt3.html '^<img src="a\.gif" alt="x <applet alt=q codebase=cb/ onerror=alert\(1\) code=A\.class> z">$' \
     --file-matches bwrite.html "^<base onclick=\"document\\.write\\('see href=u onfocus=alert\\(1\\) x'\\)\">\$" \
-    --file-matches handler.html "^<base onClick='document\\.write\\('x href=\"\"\\\\'\\);alert\\(1\\)//'\\)'>a\$" \
-    --file-matches gates.html "^<p onClick='document\\.write\\('x xml:base=u'\\)'>a</p>\$" \
-    --file-matches gates.html '^<script title="a>var x;</script " xml:base=u>t$' \
+    --file-matches handler.html "^<base onClick='document\\.write\\('x href=\"\">a\$" \
+    --file-matches gates.html "^<p onClick='document\\.write\\('x xml:base=\"\">a</p>\$" \
+    --file-matches gates.html '^<script title="a>var x;</script " xml:base="">t$' \
     --file-matches write.js "^document\\.write\\('<li>see xml:base=u\\\\'\\);alert\\(1\\)//</li>'\\);\$" \
     httrack BASEURL/index.html -q -%v0 -r4

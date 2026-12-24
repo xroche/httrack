@@ -1,0 +1,60 @@
+#!/bin/bash
+# A tag starts and ends where a browser reads it: a '<' or '>' inside a value
+# is text, and a tag cut by the page end keeps only the attributes it closed.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3051.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+
+links=
+checks=()
+# page NAME HTML: HTML is saved with no final newline, so a cut tag stays cut.
+# Each @F (found) and @N (not found) in HTML is the target NAME-f.html or
+# NAME-n.html; every page has both targets on the server.
+page() {
+    local html=${2//@F/$1-f.html}
+    printf '%s' "${html//@N/$1-n.html}" >"$tmp/$1.html"
+    printf 'target\n' >"$tmp/$1-f.html"
+    printf 'target\n' >"$tmp/$1-n.html"
+    links="$links<a href=\"$1.html\">$1</a>\n"
+    [[ $2 != *@F* ]] || checks+=(--found "$1-f.html")
+    [[ $2 != *@N* ]] || checks+=(--not-found "$1-n.html")
+}
+
+# Q4: a cut tag keeps each attribute that ended before the cut
+page cut-bare '<a href=@N'
+page cut-kept '<a href="@F" title="y'
+page cut-blank '<a href=@F '
+page cut-quote '<a title="x href=@N>t</a><a href=@N>u</a>'
+page cut-name '<a href=@F title'
+page cut-end '</a href=@N'
+# a '<' in a value or between attributes is text
+page lt-value '<a title="<b>" href=@F>t</a>'
+page lt-attr '<a title="x" <b href=@F>t</a>'
+page lt-unquoted '<a title=<b href=@F>t</a>'
+page lt-meta '<a title="<meta http-equiv=refresh content=0;url=@N>">t</a>'
+page lt-style '<x <style/>b{background:url(@N)}</style><a href=@F>t</a>'
+page lt-vtab $'<x <img\vsrc=@N><a href=@F>t</a>'
+# a '>' in a quoted value is text
+page gt-double '<a title="a > b" href=@F>t</a>'
+page gt-single "<a title='a > b' href=@F>t</a>"
+# Q10: a value ends at its quote, even one that looks stray
+page gt-stray '<a title="x" y=">" href=@F>t</a>'
+# the text after a tag is no attribute
+page gt-text '<b> href=@N</b><a href=@F>t</a>'
+page gt-self '<br/> href=@N<a href=@F>t</a>'
+# Q12: "<?x", "<!x" and "</3" end at the first '>', and nothing in them is read
+page decl-pi '<?x <a href=@N> ?><a href=@F>t</a>'
+page decl-bang '<!x <a href=@N>><a href=@F>t</a>'
+page decl-digit '</3 href=@N><a href=@F>t</a>'
+# Q12: '<' then a blank or a digit is text
+page text-blank '< a href=@N>t<a href=@F>u</a>'
+page text-digit '<3 href=@N>t<a href=@F>u</a>'
+
+printf '<html><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"
+
+bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
+    --errors 0 "${checks[@]}" httrack 'BASEURL/index.html' -r3 -%P0

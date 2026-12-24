@@ -70,7 +70,7 @@ put("swap-far.html", b"<applet " + at(b"code=A.class", 1001)[:-1] +
 put("robots-998.html",
     b"<meta " + at(b'name="robots" content="nofollow"', 998) +
     b'<a href="hidden.html">l</a>\n')
-# The name is still found past blanks and a quote.
+# A '<' then a blank is text, as in a browser, so this meta is none.
 put("robots-blanks.html", b'< "meta name="robots" content="nofollow">'
     b'<a href="hidden2.html">l</a>\n')
 put("hidden.html", b"hidden\n")
@@ -162,7 +162,7 @@ test -f "${host}/robots-998.html" || fail "robots-998.html not mirrored"
 test ! -e "${host}/hidden.html" || fail "nofollow link was followed"
 echo OK
 
-printf '[robots meta obeyed past blanks before its name] ..\t'
+printf '[no robots meta after a blank after the <] ..\t'
 test -f "${host}/robots-blanks.html" || fail "robots-blanks.html not mirrored"
-test ! -e "${host}/hidden2.html" || fail "nofollow link was followed"
+test -e "${host}/hidden2.html" || fail "a text '<' was read as a robots meta"
 echo OK
