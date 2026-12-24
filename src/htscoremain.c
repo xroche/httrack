@@ -790,26 +790,9 @@ static void live_write(httrackp *opt, live_field field, const live_value *v) {
   }
 }
 
-/* The hts_optalias row of the long option name (no dashes, no value), read
-   past a no, wide- or tiny- prefix, or -1. */
-static int live_long_find(hts_span name) {
-  char buf[64];
-  int pos;
-
-  if (!hts_buf_put_span(HTS_BUF(buf), name))
-    return -1;
-  if ((pos = optalias_find(buf)) >= 0)
-    return pos;
-  if (strncmp(buf, "no", 2) == 0 && (pos = optalias_find(buf + 2)) >= 0)
-    return pos;
-  return strncmp(buf, "wide-", 5) == 0 || strncmp(buf, "tiny-", 5) == 0
-             ? optalias_find(buf + 5)
-             : -1;
-}
-
 /* Is the long option name (no dashes, no value) one hts_optalias knows? */
 static hts_boolean live_long_known(hts_span name) {
-  return live_long_find(name) >= 0;
+  return optalias_find_long(name) >= 0;
 }
 
 HTSEXT_API hts_live_result hts_set_live_option(httrackp *opt, const char *arg) {
@@ -963,8 +946,7 @@ static void danger_mark(check_danger *danger, const char *name, hts_optdanger d,
   case HTS_OPTDANGER_ADDRESS:
     if (value != NULL && !hts_words_address_ok(value))
       danger->danger = HTS_TRUE;
-    if (value != NULL && value[0] != '+' && value[0] != '-' &&
-        strstrcase(value, HTS_BUNDLE_SUFFIX) != NULL)
+    if (value != NULL && hts_word_names_bundle(value))
       danger->bundle = HTS_TRUE;
     break;
   case HTS_OPTDANGER_HARMLESS:
@@ -1192,7 +1174,7 @@ static hts_live_result check_option(const char *raw, check_danger *danger) {
     const char *const argv[2] = {arg, "x"};
     char error[256];
     int ret_argc = 0, used;
-    const int pos = live_long_find(hts_span_at(
+    const int pos = optalias_find_long(hts_span_at(
         arg + 2, eq != NULL ? (size_t) (eq - (arg + 2)) : strlen(arg + 2)));
 
     if (pos < 0)

@@ -358,7 +358,6 @@ static hts_boolean optreal_glued(const char *token) {
 
 /* Is TOKEN an option name, rather than a value that begins with '-'? */
 static hts_boolean optreal_or_alias(const char *token) {
-  char name[64];
   const char *eq;
   size_t len;
 
@@ -368,14 +367,7 @@ static hts_boolean optreal_or_alias(const char *token) {
     return HTS_FALSE;
   eq = strchr(token + 2, '=');
   len = eq != NULL ? (size_t) (eq - (token + 2)) : strlen(token + 2);
-  if (len == 0 || !hts_buf_put_span(HTS_BUF(name), hts_span_at(token + 2, len)))
-    return HTS_FALSE;
-  if (optalias_find(name) >= 0)
-    return HTS_TRUE;
-  if (strncmp(name, "no", 2) == 0 && optalias_find(name + 2) >= 0)
-    return HTS_TRUE;
-  return (strncmp(name, "wide-", 5) == 0 || strncmp(name, "tiny-", 5) == 0) &&
-         optalias_find(name + 5) >= 0;
+  return len != 0 && optalias_find_long(hts_span_at(token + 2, len)) >= 0;
 }
 
 /* Options whose value has always taken a glued spelling (-F -x1, #1179). */
@@ -875,6 +867,21 @@ int optalias_check(int argc, const char *const *argv, int n_arg,
 }
 
 /* Finds the <token> option alias and returns the index, or -1 if failed */
+int optalias_find_long(hts_span name) {
+  char buf[64];
+  int pos;
+
+  if (!hts_buf_put_span(HTS_BUF(buf), name))
+    return -1;
+  if ((pos = optalias_find(buf)) >= 0)
+    return pos;
+  if (strncmp(buf, "no", 2) == 0 && (pos = optalias_find(buf + 2)) >= 0)
+    return pos;
+  return strncmp(buf, "wide-", 5) == 0 || strncmp(buf, "tiny-", 5) == 0
+             ? optalias_find(buf + 5)
+             : -1;
+}
+
 int optalias_find(const char *token) {
   if (token[0] != '\0') {
     int i = 0;

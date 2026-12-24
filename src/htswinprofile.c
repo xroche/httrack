@@ -878,7 +878,7 @@ static hts_boolean wp_address_ok(const char *w) {
 hts_boolean hts_words_address_ok(const char *w) {
   /* a login bundle only on the URL it is named after, never in a filter */
   if (strstrcase(w, HTS_BUNDLE_SUFFIX) != NULL)
-    return w[0] != '+' && w[0] != '-' && wp_address_check(w, HTS_TRUE);
+    return hts_word_names_bundle(w) && wp_address_check(w, HTS_TRUE);
   return wp_address_check(w, HTS_FALSE);
 }
 
@@ -1290,8 +1290,7 @@ HTSEXT_API hts_boolean hts_profile_words_safe(int n, const char *const *words,
     }
     if (optexposes_bundle(words[i]))
       exposed = HTS_TRUE;
-    else if (bundle < 0 && words[i][0] != '+' && words[i][0] != '-' &&
-             strstrcase(words[i], HTS_BUNDLE_SUFFIX) != NULL)
+    else if (bundle < 0 && hts_word_names_bundle(words[i]))
       bundle = i;
     if (took)
       i++;

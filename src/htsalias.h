@@ -53,6 +53,9 @@ int optalias_check(int argc, const char *const *argv, int n_arg,
                    int *return_argc, char **return_argv,
                    size_t return_argv_size, hts_buf return_error);
 HTS_CHECK_RESULT int optalias_find(const char *token);
+/* Row of the long option NAME (no dashes, no value), also past a no, wide- or
+   tiny- prefix, or -1. */
+HTS_CHECK_RESULT int optalias_find_long(hts_span name);
 HTS_CHECK_RESULT const char *optalias_help(const char *token);
 HTS_CHECK_RESULT int optreal_find(const char *token);
 /* Steps *AT (start at 1) through the short-option cluster TOKEN (-qO1, -%vO)
