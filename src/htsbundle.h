@@ -50,6 +50,10 @@ Please visit our Website: http://www.httrack.com
 /* A bundle name holds fewer bytes than this. */
 #define HTS_BUNDLE_NAME_MAX 128
 
+/* Does the word W name a login bundle as a start URL, not as a +/- rule? The
+   suffix is matched in any case. */
+HTS_CHECK_RESULT hts_boolean hts_word_names_bundle(const char *w);
+
 /* NULL, or why hts_bundle_take() refuses the bundle name url ends with. */
 const char *hts_bundle_refusal(const char *url);
 

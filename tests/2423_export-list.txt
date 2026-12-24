@@ -124,6 +124,7 @@ hts_winprofile_argv
 hts_winprofile_argv_dropped
 hts_winprofile_argv_free
 hts_wizard_host_scope
+hts_words_dangerous
 htsthread_wait
 htsthread_wait_n
 htswrap_add

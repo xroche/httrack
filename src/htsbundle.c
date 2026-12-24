@@ -167,6 +167,10 @@ static hts_boolean bundle_path(hts_buf dst, const char *dir, const char *name) {
       name);
 }
 
+hts_boolean hts_word_names_bundle(const char *w) {
+  return w[0] != '+' && w[0] != '-' && strstrcase(w, HTS_BUNDLE_SUFFIX) != NULL;
+}
+
 const char *hts_bundle_refusal(const char *url) {
   const char *const at = strstr(url, HTS_BUNDLE_SUFFIX);
 

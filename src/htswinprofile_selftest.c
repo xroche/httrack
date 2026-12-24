@@ -790,7 +790,6 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                       "&#64;list",
                                       "http://x/#httrack-bundle=a",
                                       "www.x.com/%23httrack-bundle=a",
-                                      "http://x/%0d%0aX:1",
                                       "http://a/#httrack-bundle=a#file:///x",
                                       "http://a/#httrack-bundle=../a",
                                       "http://a/#httrack-bundle=b",
@@ -885,6 +884,10 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       "http://COM1/#httrack-bundle=_com1",
       "http://con.com/#httrack-bundle=_con.com",
       "http://com1:8080/#httrack-bundle=_com1",
+      /* an escaped control byte stays escaped in the request */
+      "http://x/%0d%0aX:1",
+      "http://a/search?q=a%0Ab&r=%09",
+      "http://a/?q=a%0Ab#httrack-bundle=a",
   };
   static const char *const no_value[] = {"-F", "-O"};
   /* Each turns into an option once the engine reads -& as -%. */
@@ -1020,10 +1023,28 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
     }
   assertf(!hts_winprofile_allowed(no_value, 2));
   {
+    /* the cleaning keeps a raw ESC, and an escaped one passes */
+    static const char *const sitemap[] = {"--sitemap-url", "http://a/\033x",
+                                          "--sitemap-url", "http://a/%1Bx"};
+
+    /* a decoded control byte hides no '@' or scheme */
+    static const char *const hidden[] = {"--sitemap-url", "%0A%40list",
+                                         "--sitemap-url", "%09@list",
+                                         "--sitemap-url", "%0Ajavascript:x"};
+
+    assertf(!hts_winprofile_allowed(sitemap, 2));
+    assertf(hts_winprofile_allowed(sitemap + 2, 2));
+    assertf(!hts_winprofile_allowed(hidden, 2));
+    assertf(!hts_winprofile_allowed(hidden + 2, 2));
+    assertf(!hts_winprofile_allowed(hidden + 4, 2));
+  }
+  {
     static const char *const proxied[] = {"-P", "p:3128",
                                           "http://a/#httrack-bundle=a"};
     static const char *const headed[] = {"a/#httrack-bundle=a", "-&X",
                                          "Host: b"};
+    static const char *const percent[] = {"-%X", "Host: b",
+                                          "a/#httrack-bundle=a"};
     int bad;
 
     assertf(!hts_profile_words_safe(3, proxied, &bad) && bad == 2);
@@ -1031,6 +1052,8 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
     assertf(hts_profile_words_safe(1, proxied + 2, &bad));
     assertf(!hts_profile_words_safe(3, headed, &bad) && bad == 0);
     assertf(hts_profile_words_safe(2, headed + 1, &bad));
+    assertf(!hts_profile_words_safe(3, percent, &bad) && bad == 2);
+    assertf(hts_profile_words_safe(2, percent, &bad));
   }
   for (i = 0; i < sizeof(address) / sizeof(address[0]); i++)
     if (!hts_winprofile_allowed(&address[i], 1)) {

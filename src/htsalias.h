@@ -48,11 +48,14 @@ Please visit our Website: http://www.httrack.com
    zeros cost nothing, so 0000000001 is the value 1. */
 hts_boolean optalias_digits_fit(hts_span digits);
 
-extern const char *const hts_optalias[][4];
+extern const char *const hts_optalias[][5];
 int optalias_check(int argc, const char *const *argv, int n_arg,
                    int *return_argc, char **return_argv,
                    size_t return_argv_size, hts_buf return_error);
 HTS_CHECK_RESULT int optalias_find(const char *token);
+/* Returns the row of the long option NAME (no dashes, no value), also past a
+   no, wide- or tiny- prefix, or -1. */
+HTS_CHECK_RESULT int optalias_find_long(hts_span name);
 HTS_CHECK_RESULT const char *optalias_help(const char *token);
 HTS_CHECK_RESULT int optreal_find(const char *token);
 /* Steps *AT (start at 1) through the short-option cluster TOKEN (-qO1, -%vO)
@@ -93,6 +96,34 @@ hts_optclass optclass_of(int p);
 const char *optclass_name(hts_optclass cls);
 /* Does CLS take a value (param, param1, param0, paramn)? */
 hts_boolean optclass_takes_param(hts_optclass cls);
+
+/* hts_words_dangerous() reads an option's danger class as one of these. */
+typedef enum hts_optdanger {
+  HTS_OPTDANGER_UNSET = 0, /* not classified, so taken as dangerous */
+  HTS_OPTDANGER_HARMLESS,
+  HTS_OPTDANGER_DANGEROUS,
+  HTS_OPTDANGER_ADDRESS /* its value is judged as a start URL or a filter */
+} hts_optdanger;
+
+/* The command line reads these short options, which no hts_optalias row spells
+   alone. */
+typedef struct hts_optdanger_row {
+  const char *name;
+  hts_optdanger danger;
+} hts_optdanger_row;
+
+extern const hts_optdanger_row hts_optdanger_short_only[];
+
+/* Returns the class of row P, or HTS_OPTDANGER_UNSET when its fifth column
+   names none. */
+HTS_CHECK_RESULT hts_optdanger optdanger_of(int p);
+/* Returns the class of the short name NAME (-O, -%rf) as optcluster_next()
+   writes it. The first hts_optalias row spelling it alone decides, else
+   hts_optdanger_short_only, else it is HTS_OPTDANGER_UNSET. */
+HTS_CHECK_RESULT hts_optdanger optdanger_short(const char *name);
+/* Does the short option NAME (-P, -%X or its spelling -&X) route the crawl
+   through a proxy or extra headers, which a login bundle must not reach? */
+HTS_CHECK_RESULT hts_boolean optexposes_bundle(const char *name);
 const char *hts_gethome(void);
 void expand_home(String * str);
 
