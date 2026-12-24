@@ -3341,6 +3341,8 @@ static const words_case words_cases[] = {
     WD(1, "x", "--add=@x"),
     WD(1, "x", "--sitemap-url=@x"),
     WD(2, "xx", "--deny", "@x"),
+    WD(1, "x", "--allow=http://a/#httrack-bundle=a"),
+    WD(1, "x", "--deny=http://a/#httrack-bundle=a"),
     /* harmless */
     WD(0, "", NULL),
     WD(1, ".", "http://example.com/"),
