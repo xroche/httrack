@@ -2472,10 +2472,9 @@ typedef struct parse_state {
     const char *attr_at;         /* where the last attribute read starts */
     const char *intag_startattr; /* start of the current attribute */
     int intag_start_valid;       /* intag_start points at a real tag */
-    const char *meta_refresh_content; /* where content= starts in the last
-                                         refresh <meta> */
-    const char *meta_refresh_end; /* the end of its value */
-    const char *meta_read_end;    /* the end of the last <meta> read whole */
+    hts_span meta_refresh;       /* content= of the last refresh <meta>, from
+                                    its name to the end of its value */
+    const char *meta_read_end;   /* the end of the last <meta> read whole */
     const char *quoted_value_end; /* Where does the quoted value close? */
   } tag;
 
@@ -2936,7 +2935,6 @@ static hts_tag tag_whole_read(const parse_state *const ps,
 
   if (hts_tag_read(&page, lt, &tag))
     return tag;
-  memset(&tag, 0, sizeof(tag));
   tag.kind = HTS_TAG_START;
   tag.name = ps->tag.name;
   while (hts_tag_attr_next(&rest, &at))
@@ -2957,8 +2955,7 @@ static hts_boolean meta_read(parse_state *const ps, const httrackp *const opt,
   char equiv[64];
 
   // a '<' inside the last <meta> read is no tag, and re-reading it is quadratic
-  if (ps->tag.meta_read_end != NULL && // '<' against NULL is undefined
-      ps->html < ps->tag.meta_read_end)
+  if (ps->html < ps->tag.meta_read_end)
     return HTS_FALSE;
   tag = tag_whole_read(ps, page_end);
   ps->tag.meta_read_end = tag.all.p + tag.all.len;
@@ -2968,15 +2965,15 @@ static hts_boolean meta_read(parse_state *const ps, const httrackp *const opt,
   if (hts_tag_find(&tag, "http-equiv", &http_equiv) &&
       hts_tag_value_decode(&http_equiv, HTS_BUF(equiv)) &&
       hts_starts_with_ci(equiv, "refresh")) {
-    ps->tag.meta_refresh_content = content.name.p;
-    ps->tag.meta_refresh_end = content.value.p + content.value.len;
+    ps->tag.meta_refresh =
+        hts_span_between(content.name.p, content.value.p + content.value.len);
   }
   if (opt->robots && hts_tag_find(&tag, "name", &name) &&
       (hts_tag_value_is(&name, "robots") ||
        hts_tag_value_is(&name, "robots/"))) { // unquoted name=robots/>
     hts_span v = content.value;
 
-    for (; v.len >= 8; v = hts_span_skip(v, 1)) {
+    for (; v.len != 0; v = hts_span_skip(v, 1)) {
       if (hts_span_starts_with_ci(v, hts_span_of("nofollow")))
         return HTS_TRUE;
     }
@@ -3638,7 +3635,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
         break;
       case HTS_ATTR_REFRESH:
         // <meta http-equiv="Refresh" content="3;URL=a.html">
-        if (ps->html == ps->tag.meta_refresh_content) {
+        if (ps->html == ps->tag.meta_refresh.p) {
           lk->p_searchMETAURL = 1;
         } else {
           lk->p = 0; /* cancel */
@@ -5124,7 +5121,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
     if (!*stre->error_) {
       parse_state ps_store = {
           .html = r->adr,
-          .tag = {.intag_start = r->adr},
+          .tag = {.intag_start = r->adr, .meta_read_end = r->adr},
           .script = {.inscript_state_pos = INSCRIPT_START,
                      .body = r->adr,
                      .body_end = r->adr,
@@ -5425,21 +5422,24 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
             }
             // sauter content="1;URL=http://..
             if (lk.p_searchMETAURL) {
+              const char *const end =
+                  ps->tag.meta_refresh.p + ps->tag.meta_refresh.len;
               int l = 0;
 
               // URL= must be in the content= value, not in a later tag
-              while ((ps->html + l + 4 <= ps->tag.meta_refresh_end) &&
+              while ((ps->html + l + 4 <= end) &&
                      !hts_starts_with_ci(ps->html + l, "URL=") && (l < 128))
                 l++;
-              if (ps->html + l + 4 > ps->tag.meta_refresh_end ||
+              if (ps->html + l + 4 > end ||
                   !hts_starts_with_ci(ps->html + l, "URL="))
                 ok = -1;
-              else
-                ps->html += (l + 4);
-              // skip the quote of URL='a.html', unless the link is dropped
-              if (ok != -1 && (*ps->html == '\'' || *ps->html == '"') &&
-                  *ps->html != quote)
-                lk.meta_quote = *ps->html++;
+              else {
+                ps->html += l + 4;
+                // skip the quote of URL='a.html'
+                if ((*ps->html == '\'' || *ps->html == '"') &&
+                    *ps->html != quote)
+                  lk.meta_quote = *ps->html++;
+              }
             }
 
             /* parse javascript:document.location=.. as code, not as a link */

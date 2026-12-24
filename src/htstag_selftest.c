@@ -363,7 +363,7 @@ static hts_boolean value_decodes(const char *value, size_t size,
 }
 
 /* The value decoding: its trim, its entities, and its size limit. */
-static int tag_value_checks(void) {
+static int tag_value_decode_checks(void) {
   static const size_t sizes[] = {8, 64};
   char run[80];
   int errors = 0;
@@ -371,30 +371,22 @@ static int tag_value_checks(void) {
 
   for (i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
     const size_t n = sizes[i];
-    char fits[80];
+    size_t len;
 
-    memset(run, 'a', sizeof(run));
-    run[n - 1] = '\0';
-    // trimmed before the size is checked
-    hts_buf_printf_clip(HTS_BUF(fits), " %s\t", run);
-    if (!value_decodes(run, n, run) || !value_decodes(fits, n, run)) {
-      printf("FAIL decode: %u-byte value in %u bytes\n", (unsigned) (n - 1),
-             (unsigned) n);
-      errors++;
-    }
-    run[n - 1] = 'a';
-    run[n] = '\0';
-    if (!value_decodes(run, n, NULL)) {
-      printf("FAIL decode: %u-byte value in %u bytes\n", (unsigned) n,
-             (unsigned) n);
-      errors++;
-    }
-    run[n] = 'a';
-    run[n + 1] = '\0';
-    if (!value_decodes(run, n, NULL)) {
-      printf("FAIL decode: %u-byte value in %u bytes\n", (unsigned) (n + 1),
-             (unsigned) n);
-      errors++;
+    for (len = n - 1; len <= n + 1; len++) {
+      const char *const want = len < n ? run : NULL;
+      char fits[80];
+
+      memset(run, 'a', sizeof(run));
+      run[len] = '\0';
+      // trimmed before the size is checked
+      hts_buf_printf_clip(HTS_BUF(fits), " %s\t", run);
+      if (!value_decodes(run, n, want) ||
+          (want != NULL && !value_decodes(fits, n, want))) {
+        printf("FAIL decode: %u-byte value in %u bytes\n", (unsigned) len,
+               (unsigned) n);
+        errors++;
+      }
     }
   }
   if (!value_decodes("&#32;x&amp;&#9;", 64, "x&") ||
@@ -415,20 +407,20 @@ static hts_boolean value_is(const char *text, const char *word) {
 }
 
 /* hts_tag_value_is: a whole-word compare, as <meta name=robots> needs. */
-static int tag_keyword_checks(void) {
+static int tag_value_is_checks(void) {
   int errors = 0;
 
-  if (!value_is("<a v=Refresh>", "refresh") ||
-      !value_is("<a v=' REFRESH\n'>", "refresh") ||
-      !value_is("<a v=\"&#82;efresh\">", "refresh") ||
-      !value_is("<a v=\"&#x20;refresh&#32;\">", "refresh")) {
+  if (!value_is("<a v=Robots>", "robots") ||
+      !value_is("<a v=' ROBOTS\n'>", "robots") ||
+      !value_is("<a v=\"&#82;obots\">", "robots") ||
+      !value_is("<a v=\"&#x20;robots&#32;\">", "robots")) {
     printf("FAIL keyword: a match is missed\n");
     errors++;
   }
-  if (value_is("<a v=refresh;>", "refresh") ||
-      value_is("<a v=refreshx>", "refresh") ||
-      value_is("<a v=refres>", "refresh") || value_is("<a v>", "refresh") ||
-      value_is("<a v=\"\" refresh>", "refresh") ||
+  if (value_is("<a v=robots;>", "robots") ||
+      value_is("<a v=robotsx>", "robots") ||
+      value_is("<a v=robot>", "robots") || value_is("<a v>", "robots") ||
+      value_is("<a v=\"\" robots>", "robots") ||
       value_is("<a v=\"x\v\">", "x")) {
     printf("FAIL keyword: a near miss matches\n");
     errors++;
@@ -490,8 +482,8 @@ static int tag_read_case(hts_span line, String *got) {
 
 /* -#test=tag-read <cases>: compare the reader with every case of the file. */
 static int st_tag_read(httrackp *opt, int argc, char **argv) {
-  const int errors = tag_raw_checks() + tag_api_checks() + tag_value_checks() +
-                     tag_keyword_checks() +
+  const int errors = tag_raw_checks() + tag_api_checks() +
+                     tag_value_decode_checks() + tag_value_is_checks() +
                      tag_each_case(argv[0], "tag-read", tag_read_case);
 
   return errors == 0 ? 0 : 1;

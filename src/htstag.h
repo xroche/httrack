@@ -84,11 +84,11 @@ typedef struct hts_tag_page {
 /* Start a walk of in. */
 hts_tag_page hts_tag_page_of(hts_span in);
 
-/* Read the tag whose '<' is at lt, inside page->in. FALSE when that '<' is
-   text: step one byte past lt then. Continue the walk after tag->all: a cut
-   tag runs to the input end, so it ends the walk. A caller may end a cut
-   comment at its first '>' and read on: the page remembers that no comment
-   end follows, so the walk stays linear. */
+/* Read the tag whose '<' is at lt, inside page->in. FALSE, with the tag
+   zeroed, when that '<' is text: step one byte past lt then. Continue the
+   walk after tag->all: a cut tag runs to the input end, so it ends the walk.
+   A caller may end a cut comment at its first '>' and read on: the page
+   remembers that no comment end follows, so the walk stays linear. */
 HTS_CHECK_RESULT hts_boolean hts_tag_read(hts_tag_page *page, const char *lt,
                                           hts_tag *tag);
 

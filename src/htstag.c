@@ -33,6 +33,9 @@ Please visit our Website: http://www.httrack.com
 
 #include <string.h>
 
+/* HTML whitespace, which has no \v */
+#define TAG_SPACES " \t\n\f\r"
+
 /* The spec folds CR into LF first, so CR is whitespace too. Never \v. NUL is
    a space here, so `</title\0>` and `</script\0>` close their element. */
 static int tag_space(char c) {
@@ -289,9 +292,6 @@ hts_boolean hts_tag_find(const hts_tag *tag, const char *name,
   }
   return HTS_FALSE;
 }
-
-/* HTML whitespace, which has no \v */
-#define TAG_SPACES " \t\n\f\r"
 
 hts_boolean hts_tag_value_decode(const hts_tag_attr *attr, hts_buf out) {
   const hts_span raw = hts_span_trim(attr->value, TAG_SPACES, TAG_SPACES);

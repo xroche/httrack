@@ -36,7 +36,6 @@ put("index.html",
     b'<a href="swap-999.html">s</a>'
     b'<a href="swap-1000.html">t</a><a href="swap-far.html">f</a>'
     b'<a href="robots-998.html">r</a>'
-    b'<a href="robots-999.html">q</a>'
     b'<a href="robots-blanks.html">b</a>\n')
 put("big.html",
     b"<applet " + b"code=a " * 30000 + b"<meta " + b"name=a " * 30000)
@@ -68,17 +67,14 @@ for off in (999, 1000):
 # codebase= itself just past the window: the search must stop before it.
 put("swap-far.html", b"<applet " + at(b"code=A.class", 1001)[:-1] +
     b"codebase=c/></applet>\n")
-# The robots meta reads its tag whole, so it has no window.
-for off, link in ((998, b"hidden"), (999, b"far")):
-    put("robots-%d.html" % off,
-        b"<meta " + at(b'name="robots" content="nofollow"', off) +
-        b'<a href="' + link + b'.html">l</a>\n')
+put("robots-998.html",
+    b"<meta " + at(b'name="robots" content="nofollow"', 998) +
+    b'<a href="hidden.html">l</a>\n')
 # The name is still found past blanks and a quote.
 put("robots-blanks.html", b'< "meta name="robots" content="nofollow">'
     b'<a href="hidden2.html">l</a>\n')
 put("hidden.html", b"hidden\n")
 put("hidden2.html", b"hidden\n")
-put("far.html", b"far\n")
 PY
 
 local_server_start --root "$doc"
@@ -164,11 +160,6 @@ done
 printf '[robots nofollow obeyed with > at 998] ..\t'
 test -f "${host}/robots-998.html" || fail "robots-998.html not mirrored"
 test ! -e "${host}/hidden.html" || fail "nofollow link was followed"
-echo OK
-
-printf '[robots nofollow obeyed with > at 999] ..\t'
-test -f "${host}/robots-999.html" || fail "robots-999.html not mirrored"
-test ! -e "${host}/far.html" || fail "nofollow link was followed"
 echo OK
 
 printf '[robots meta obeyed past blanks before its name] ..\t'

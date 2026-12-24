@@ -20,7 +20,7 @@ add_page() { # add_page VERDICT NAME HTML: NAME-t.html is VERDICT (found or not-
 refresh() { # refresh VERDICT NAME HEAD: each @ in HEAD is the target NAME-t.html
     add_page "$1" "$2" "<html><head>${3//@/$2-t.html}</head><body>x</body></html>"
 }
-robots() { # robots VERDICT NAME HEAD: the page links to NAME-t.html
+robots() { # robots VERDICT NAME HEAD: the page links to NAME-t.html, so not-found means nofollow was obeyed
     add_page "$1" "$2" "<html><head>$3</head><body><a href=\"$2-t.html\">x</a></body></html>"
 }
 pad=$(printf '%05000d' 0)
@@ -36,6 +36,8 @@ refresh not-found short-equiv '<meta http-equiv=refres content="0;url=@">'
 # http-equiv decodes into 64 bytes with its NUL
 refresh found equiv-63 "<meta http-equiv=refresh$(printf '%056d' 0) content=\"0;url=@\">"
 refresh not-found equiv-64 "<meta http-equiv=refresh$(printf '%057d' 0) content=\"0;url=@\">"
+# the 63 bytes are counted once blanks are trimmed
+refresh found equiv-blanks "<meta http-equiv=\"$(printf '%100s' '')refresh\" content=\"0;url=@\">"
 # only the content= of the refresh <meta> holds its URL
 refresh not-found decoy-content '<meta http-equiv=refresh title="content=0;url=@" content=5>'
 refresh not-found second-content '<meta http-equiv=refresh content=5 content="0;url=@">'
@@ -50,6 +52,8 @@ refresh not-found empty-url '<meta http-equiv=refresh content="0;url="><p>@</p>'
 refresh not-found cut-quote '<meta http-equiv=refresh content="0;url=@'
 refresh not-found open-quote '<meta http-equiv="refresh" a=" content="0;url=@">'
 refresh not-found vt-equiv $'<meta content=0;url=@\vhttp-equiv=refresh>'
+# a blank after = makes the next word the value
+refresh not-found blank-value '<meta http-equiv=refresh data-p= content="0;url=@">'
 
 robots not-found robots-first '<meta name=robots name=x content=nofollow>'
 robots found robots-second '<meta name=x name=robots content=nofollow>'
@@ -59,10 +63,15 @@ robots not-found robots-entity '<meta name="rob&#111;ts" content=nofollow>'
 robots not-found robots-slash '<meta content=nofollow name=robots/>'
 robots found robots-title '<meta title=nofollow name=robots content=index>'
 robots not-found robots-mid '<meta name=robots content="noindex, NoFollow">'
+# 36 raw bytes, under the 63 compared
+robots not-found robots-36 "<meta name=\"robots$(printf '&#32;%.0s' {1..6})\" content=nofollow>"
+# 66 raw bytes, over the 63 compared
 robots found robots-long "<meta name=\"robots$(printf '&#32;%.0s' {1..12})\" content=nofollow>"
 robots found cut-robots "<meta name=robots content='nofollow>"
 robots found open-robots "<meta name=robots a='zz content=nofollow>'>"
 robots found vt-robots $'<meta name="robots"\vcontent="nofollow">'
+# \v is no blank, so it is not trimmed either
+robots found vt-name $'<meta name="\vrobots" content=nofollow>'
 
 printf '<html><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"
 
@@ -72,10 +81,7 @@ bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
     --errors 0 "${checks[@]}" \
     httrack 'BASEURL/index.html' -r3 --robots=2 -%P0
 
-# A type= past 5000 bytes makes the body a template, not JavaScript, so the
-# '/' before the link starts no regular expression, as with a near type= or a
-# language= naming another language. The link is a guess, so this crawl keeps
-# -%P, and it keeps the harness's --robots=0, so robots-off is followed.
+# A type= or language= naming no JavaScript makes '/' no regex start, so the link is found. -%P stays, because the link is a guess.
 links=
 checks=()
 script='<p>(/<a href="@">/)</p></script></body></html>'
