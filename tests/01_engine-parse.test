@@ -442,12 +442,12 @@ cat >"$site11/index.html" <<EOF
 <img ="tagdecoy.gif" q>
 <a onclick='q = 1; "h1'>x</a>
 <img data-h1="$(fileurl "$site11")/handler.gif">
-<a onclick='w = 1; "h2>x</a>
-<img data-h2="$(fileurl "$site11")/handler2.gif">
 <script>var s; s = 1; "jsdecoy.gif";</script>
 <script>var s2 = "jsdecoy2.gif" x;</script>
 <script>var f = "</script>
 <img alt="y" "phantom.gif">
+<a onclick='w = 1; "h2>x</a>
+<img data-h2="$(fileurl "$site11")/handler2.gif">
 </body></html>
 EOF
 out11="$tmp/dataattr-out"
@@ -462,8 +462,8 @@ grep -Fq 'data-mid="mid.gif"' "$saved11" ||
     fail "#201: mid-tag data-* URL not detected"
 grep -Fq 'data-sp = "spdata.gif"' "$saved11" ||
     fail "#201: spaced-= data-* URL not detected"
-found "handler.gif" "$out11"  # automaton reset at the handler-terminator exit
-found "handler2.gif" "$out11" # ... and at the '>' exit of an unterminated handler
+found "handler.gif" "$out11"     # automaton reset at the handler-terminator exit
+notfound "handler2.gif" "$out11" # an unclosed quote runs to the page end
 # a JS string not preceded by =/(/, is still ignored after the reset
 notfound "jsdecoy.gif" "$out11"
 # in-script, the strict follower gate still applies (intag is 1 in script bodies)

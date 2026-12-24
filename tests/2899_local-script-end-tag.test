@@ -26,7 +26,7 @@ page() { # page NAME BODY: the page's own script comes after BODY
 # The base is script or style text, so the page is saved as served, except
 # for the written script link of the first two, which is rewritten.
 text=(nested nested-escaped nested-case lookalike vtab style unended
-    self-closed self-closed-nested style-self-closed spaced)
+    self-closed self-closed-nested style-self-closed)
 page nested "<script><!--\ndocument.write(\"<script src='/c1.js'></script>\");\nvar s = \"$base\";\n//--></script>"
 page nested-escaped "<script><!--\ndocument.write(\"<script src='/c2.js'><\\\\/script>\");\nvar s = \"$base\";\n//--></script>"
 page nested-case "<SCRIPT><!-- <Script\tdefer></sCRIPT\n> var s = \"$base\"; --></SCRIPT>"
@@ -37,7 +37,6 @@ page self-closed "<script/>var s = \"$base\";</script>"
 page style-self-closed "<style/>/* $base */</style>"
 page style "<style>/* </styled>$base</style\v> */</style>"
 page unended "<script><!-- <script> </script> var s = \"$base\";"
-page spaced "< script>var s = \"$base\";</script>"
 
 # The base follows a real end tag, so it is a tag and moves the script.
 tags=(plain escaped closed closed-empty closed-nested twice blank slash
@@ -48,6 +47,9 @@ page closed "<script><!-- x --> var s = \"<script>\";</script>$base"
 page closed-empty "<script><!--> var s = \"<script>\";</script>$base"
 page closed-nested "<script><!--<script>--></script>$base"
 page write-end "<script>document.write(\"<b></script>$base\");</script>"
+# "< script>" is text, so the base is a tag
+tags+=(spaced)
+page spaced "< script>var s = \"$base\";</script>"
 page twice "<script><!-- <script> </script> </script>$base"
 page blank "<script>x()</SCRIPT\t>$base"
 page slash "<script>x()</script/>$base"

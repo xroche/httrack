@@ -15,19 +15,15 @@ echo b >"$root/b.html"
 echo k >"$root/keep.html"
 
 # A matched refresh pragma hands content= to the URL extractor and b.html is
-# mirrored. An unmatched one leaves `url=b.html"` to the generic tag scan, which
-# keeps the closing quote and 404s, so the error count separates the two.
+# mirrored. In an unmatched one, url= is a word inside content's value: text.
 crawl() { # crawl matched|unmatched META-ATTRIBUTES...
-    local mode=$1 found=--found errors=0
+    local mode=$1 found=--found
     shift
-    if test "$mode" != matched; then
-        found=--not-found
-        errors=1
-    fi
+    test "$mode" = matched || found=--not-found
     printf '<meta %s content="0; url=b.html"><a href="keep.html">k</a>\n' \
         "$*" >"$root/index.html"
     bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
-        --errors "$errors" --found keep.html "$found" b.html \
+        --errors 0 --found keep.html "$found" b.html \
         httrack BASEURL/index.html
 }
 

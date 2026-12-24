@@ -108,8 +108,8 @@ expect notype.untyped.html "<html>x</html>\n$(f notype.untyped)"
 expect htmlx '<html>a<htmlx>y</htmlx>b\n'
 expect include '<html><html-include></html-include>\n'
 expect custom "<html>$(f custom)$charset<head></head><body><html-foo></html-foo>x</body>$(f custom)</html>\n"
-# ends inside a tag: the link is rewritten, and no footer is added
-expect opentag '<html>x</html><a href="foo.html'
+# ends inside a tag: the cut href= is copied as it is, and no footer is added
+expect opentag '<html>x</html><a href="foo'
 
 # No footer: a bare page is left alone, a normal one keeps its charset meta.
 # WinHTTrack passes (none) for no footer (#2624).
