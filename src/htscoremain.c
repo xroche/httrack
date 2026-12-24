@@ -925,8 +925,8 @@ static const struct {
 /* The walk fills one for each word of hts_words_dangerous(). */
 typedef struct word_verdict {
   hts_boolean dangerous;
-  hts_boolean names_bundle;   /* a login bundle */
-  hts_boolean exposes_bundle; /* a proxy or an extra header */
+  hts_boolean names_bundle;
+  hts_boolean exposes_bundle; /* does it set a proxy or an extra header? */
 } word_verdict;
 
 /* Fills VERDICT, unless it is NULL, for the option NAME (NULL for a bare word)

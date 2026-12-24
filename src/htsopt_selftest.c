@@ -3490,8 +3490,8 @@ static int words_random_lines(const char *big, int *failed) {
 }
 
 /* Each dangerous or harmless row, spelled long and short with the first value
-   the command line takes: all its words marked, or none. A -# debug row must
-   be dangerous. Returns how many spellings were checked. */
+   the command line takes, and checks that all its words are marked, or none. A
+   -# debug row must be dangerous. Returns how many spellings were checked. */
 static int words_rows_alone(int *failed) {
   static const char *const values[] = {NULL, "1", "x", "http://a/"};
   int row, checked = 0;
@@ -3522,6 +3522,7 @@ static int words_rows_alone(int *failed) {
         const char *w[2] = {word[0], word[1]};
         const int n = values[v] != NULL ? 2 : 1;
         char got[3];
+        const char *want;
 
         strcpybuff(word[0], spell[s]);
         strcpybuff(word[1], values[v] != NULL ? values[v] : "");
@@ -3529,9 +3530,8 @@ static int words_rows_alone(int *failed) {
           continue;
         checked++;
         words_marks(n, w, HTS_BUF(got));
-        if (strcmp(got, d == HTS_OPTDANGER_DANGEROUS
-                            ? (n == 2 ? "xx" : "x")
-                            : (n == 2 ? ".." : ".")) != 0) {
+        want = d == HTS_OPTDANGER_DANGEROUS ? "xx" : "..";
+        if (strcmp(got, want + (2 - n)) != 0) {
           printf("words-dangerous: row %s, %s %s marks \"%s\"\n",
                  hts_optalias[row][0], word[0], n == 2 ? word[1] : "", got);
           (*failed)++;

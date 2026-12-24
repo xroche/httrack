@@ -866,7 +866,6 @@ int optalias_check(int argc, const char *const *argv, int n_arg,
   return 1;
 }
 
-/* Finds the <token> option alias and returns the index, or -1 if failed */
 int optalias_find_long(hts_span name) {
   char buf[64];
   int pos;
@@ -882,6 +881,7 @@ int optalias_find_long(hts_span name) {
              : -1;
 }
 
+/* Finds the <token> option alias and returns the index, or -1 if failed */
 int optalias_find(const char *token) {
   if (token[0] != '\0') {
     int i = 0;
