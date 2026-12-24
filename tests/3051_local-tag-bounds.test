@@ -22,7 +22,7 @@ page() {
     printf 'target\n' >"$tmp/$1-f.html"
     printf 'target\n' >"$tmp/$1-n.html"
     links="$links<a href=\"$1.html\">$1</a>\n"
-    if [[ $1 == dirty-* ]]; then # checked by the -%P crawl only
+    if [[ $1 == dirty-* ]]; then # checked by the default crawl only, with -%P
         [[ $2 != *@F* ]] || dirty+=(--found "$1-f.html")
         [[ $2 != *@N* ]] || dirty+=(--not-found "$1-n.html")
         return
@@ -45,13 +45,15 @@ page lt-unquoted '<a title=<b href=@F>t</a>'
 page lt-meta '<a title="<meta http-equiv=refresh content=0;url=@N>">t</a><a href=@F>u</a>'
 page lt-style '<x <style/>b{background:url(@N)}</style><a href=@F>t</a>'
 page lt-vtab $'<x <img\vsrc=@N><a href=@F>t</a>'
+page lt-comment '<p <!-- x><a href=@F>x</a> -->'
+page lt-later '<a title=a<b /href=@F>t</a>'
 # a '>' in a quoted value is text
 page gt-double '<a title="a > b" href=@F>t</a>'
 page gt-single "<a title='a > b' href=@F>t</a>"
 page gt-input '<input value="a>b" type=image src=@F>'
 # the other quote is text in a value
-page mix-double "<a title='x \" href=@N' href=@F>t</a>"
-page mix-single "<a title=\"x ' href=@N\" href=@F>t</a>"
+page mix-double "<a title='x \" href=@N ' href=@F>t</a>"
+page mix-single "<a title=\"x ' href=@N \" href=@F>t</a>"
 # a value ends at its quote, even one that looks stray
 page gt-stray '<a title="x" y=">" href=@F>t</a>'
 # the text after a tag is no attribute
@@ -63,7 +65,7 @@ page decl-bang '<!x <a href=@N>><a href=@F>t</a>'
 page decl-digit '</3 href=@N><a href=@F>t</a>'
 # a word inside another attribute's value is text
 page word-gt "<img title='a > b src=@N '><a href=@F>t</a>"
-page word-value '<a title="x href=@N" href=@F>t</a>'
+page word-value '<a title="x href=@N " href=@F>t</a>'
 # '<' then a blank or a digit is text
 page text-blank '< a href=@N>t<a href=@F>u</a>'
 page text-digit '<3 href=@N>t<a href=@F>u</a>'
@@ -72,7 +74,8 @@ page end-bare '</a href=@N><a href=@F>t</a>'
 page end-quoted '</a href="@N"><a href=@F>t</a>'
 page end-handler "</p onclick=\"location='@N'\"><a href=@F>t</a>"
 page end-style '</p style="background:url(@N)"><a href=@F>t</a>'
-page end-script '<script></script title="a>b" src=@N><a href=@F>t</a>'
+page end-script '<script></script title="a><a href=@N>b" src=@N>x<a href=@F>t</a>'
+page end-title '</p title="a><a href=@N>b">x<a href=@F>t</a>'
 page end-img '</img src=@N><a href=@F>t</a>'
 files+=(--file-matches end-img.html '^</img src=end-img-n\.html><a href=end-img-f\.html>')
 # a tag that runs past </title> or </textarea> is text
@@ -88,6 +91,10 @@ page dirty-cut-quote '<a href=@F x=( "@N"'
 page dirty-decl "<?x a=('@N') ?><a href=@F>t</a>"
 page dirty-end-quoted '</a href="@N"><a href=@F>t</a>'
 page dirty-end-handler "</p onclick=\"location='@N'\"><a href=@F>t</a>"
+page dirty-close '<a href=@F title="a="@N">t</a>'
+# the codebase swap rewrites the tag, so the value walk restarts
+page dirty-codebase '<applet code=dirty-codebase.class codebase=c x="a="@N">'
+mkdir -p "$tmp/c" && printf 'class\n' >"$tmp/c/dirty-codebase.class"
 page dirty-end-style '<style>b{}</style x="@N"><a href=@F>t</a>'
 
 printf '<html><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"
