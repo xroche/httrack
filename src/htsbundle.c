@@ -135,6 +135,11 @@ static hts_boolean bundle_name_is_device(const char *name) {
   return HTS_FALSE;
 }
 
+/* Contract in htsbundle.h. */
+const char *hts_bundle_name_unescaped(const char *name) {
+  return name[0] == '_' && bundle_name_is_device(name + 1) ? name + 1 : name;
+}
+
 /* Why name is not a bundle name, or NULL when it is one. */
 static const char *bundle_name_refusal(const char *name) {
   const size_t len = strlen(name);

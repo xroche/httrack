@@ -814,6 +814,16 @@ static hts_boolean wp_decodes_without_hash(const char *u) {
   return HTS_FALSE;
 }
 
+/* Does W, if it starts with a scheme, follow it with "//"? The engine reads
+   "http:8080" as the host http. */
+static hts_boolean wp_scheme_slashes(const char *w) {
+  const char *p = w;
+
+  while (hts_isalpha((unsigned char) *p))
+    p++;
+  return p == w || *p != ':' || strncmp(p, "://", 3) == 0;
+}
+
 /* Is W an address wp_url_ok() passes, ending in the login bundle named after
    the host the engine scopes it to, or the name browser login gives it? No
    escape or '@' may move that host. */
@@ -824,7 +834,7 @@ static hts_boolean wp_bundle_ok(const char *w) {
       reg[HTS_BUNDLE_NAME_MAX];
 
   /* '&' may stay in a query when no entity decodes */
-  return at != NULL && wp_host_part_plain(w) &&
+  return at != NULL && wp_scheme_slashes(w) && wp_host_part_plain(w) &&
          hts_buf_put_span(HTS_BUF(url), hts_span_between(w, at)) &&
          wp_entities_decode_to_itself(url) && wp_decodes_without_hash(url) &&
          cookie_url_host(url, HTS_BUF(host)) &&
@@ -832,8 +842,9 @@ static hts_boolean wp_bundle_ok(const char *w) {
           (hts_bundle_default_name(url, HTS_BUF(name)) == NULL &&
            hts_streq_ci(name, given) &&
            /* else "www.10.0.0.1" would pass as 10.0.0.1 */
-           hts_registrable_domain(host, reg, sizeof(reg)) &&
-           hts_streq_ci(reg, name))) &&
+           hts_streq_ci(
+               hts_bundle_name_unescaped(name),
+               hts_registrable_domain(host, reg, sizeof(reg)) ? reg : host))) &&
          wp_url_ok(url);
 }
 

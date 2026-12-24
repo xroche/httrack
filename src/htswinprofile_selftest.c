@@ -84,6 +84,11 @@ static hts_boolean wp_engine_host_agrees(const char *w) {
       return HTS_FALSE;
     strcpybuff(url, typed);
   }
+#if !HTS_USEOPENSSL
+  /* this build cannot crawl https, so it has no split to compare */
+  if (hts_starts_with_ci(url, "https:"))
+    return HTS_TRUE;
+#endif
   if (!hts_escape_typed_login(url, HTS_BUF(typed)) ||
       ident_url_absolute(typed, &af) < 0)
     return HTS_FALSE;
@@ -854,7 +859,9 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                       "http://a.com/%23x"
                                       "#httrack-bundle=a.com",
                                       "http://a.com/%23httrack-bundle=evil.com"
-                                      "#httrack-bundle=a.com"};
+                                      "#httrack-bundle=a.com",
+                                      "http:8080/#httrack-bundle=8080",
+                                      "ftp:8080/#httrack-bundle=8080"};
   /* Each must be allowed. */
   static const char *const address[] = {
       "localhost:8080",
@@ -884,6 +891,9 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       /* the engine still reads a.com */
       "http://a.com/x@evil.com/#httrack-bundle=a.com",
       "http://a.com/%2F%2Fevil.com#httrack-bundle=a.com",
+      /* browser login escapes a device name */
+      "https://www.con.com/#httrack-bundle=_con.com",
+      "http://COM1/#httrack-bundle=_com1",
   };
   static const char *const no_value[] = {"-F", "-O"};
   /* Each turns into an option once the engine reads -& as -%. */
