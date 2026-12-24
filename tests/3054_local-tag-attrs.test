@@ -48,6 +48,10 @@ page val-empty '<a href="" title=x>t</a><a href=@F>u</a>'
 page val-quote-in-bare "<a title=a\"b href=@F>t</a>"
 files+=(--file-matches val-quote-in-bare.html '^<a title=a"b href=val-quote-in-bare-f\.html>')
 page val-gt-quoted '<a title="a>b" href=@F>t</a>'
+# a bare value ending on the '>' leaves the next tag to be read
+page val-bare-next '<img src=@F><a href=val-bare-next-g.html>t</a>'
+printf 'target\n' >"$tmp/val-bare-next-g.html"
+checks+=(--found val-bare-next-g.html)
 # a word inside another attribute's value is text (Q9)
 page word-double '<a title="x href=@N " href=@F>t</a>'
 page word-single "<img alt='a src=@N ' src=@F>"
@@ -63,6 +67,7 @@ page handler-gt-after '<a onclick="if(a>b)f()" href=@F>t</a>'
 page handler-tag "<a onclick=\"x='<b>';window.location='@F'\">t</a>"
 page handler-tag-after "<a onclick=\"x='<b>'\" href=@F>t</a>"
 page handler-single "<a onclick='window.location=\"@F\"'>t</a>"
+page handler-camel "<a onTouchStart=\"window.location='@F'\">t</a>"
 page handler-bare '<a onclick=f() href=@F>t</a>'
 page handler-empty '<a onclick="" href=@F>t</a>'
 page js-url "<a href=\"javascript:window.location='@F'\" title=x>t</a>"
