@@ -5206,18 +5206,20 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
   }
 }
 
-/* Refuse slot i as "File too big" once size passes -m or a size rule's upper
-   bound, and delete a body written straight to disk. Return whether it
-   refused. */
+/* Refuse slot i as "File too big" once size passes -m, or passes every size
+   bound while a size rule refuses it, and delete a body written straight to
+   disk. Return whether it refused. */
 static hts_boolean back_refuse_over_max(httrackp *opt, struct_back *sback,
                                         int i, LLint size) {
   const lien_back *const back = &sback->lnk[i];
+  // past every size bound, the rules' verdict no longer changes as size grows
+  const LLint bound =
+      fa_size_bound_max(*opt->filters.filters, *opt->filters.filptr);
 
-  // a rule that also refuses any larger size is an upper bound, not a [<N]
   if (!istoobig(opt, size, back->maxfile_html, back->maxfile_nonhtml,
                 back->r.contenttype) &&
-      !(back_size_rules_refuse(opt, back, size) &&
-        back_size_rules_refuse(opt, back, INT64_MAX)))
+      (bound < 0 || size / 1024 <= bound ||
+       !back_size_rules_refuse(opt, back, size)))
     return HTS_FALSE;
   back_refuse_too_big(opt, sback, i);
   return HTS_TRUE;

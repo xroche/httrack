@@ -55,6 +55,8 @@ int fa_strjoker(hts_joker_kind type, char **filters, int nfil, const char *nom,
 int fa_strjoker_dual(hts_joker_kind type, char **filters, int nfil,
                      const char *nom1, const char *nom2, LLint *size,
                      int *size_flag, int *depth);
+/* Largest <N or >N size bound in the first nfil filters, in KiB, or -1. */
+LLint fa_size_bound_max(char *const *filters, int nfil);
 HTS_INLINE const char *strjoker(const char *chaine, const char *joker, LLint * size,
                           int *size_flag);
 /* strjoker() without the failure memo (exponential worst case); test-only
