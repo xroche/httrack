@@ -2,7 +2,7 @@
 name: Build leg
 
 on:
-  # No trigger of its own: ci.yml calls it on the pull-request path.
+  # No trigger of its own: ci.yml calls it.
   workflow_call:
     inputs:
       runner:
@@ -19,9 +19,8 @@ on:
         type: string
       werror:
         description: --enable-werror, or empty.
-        required: false
+        required: true
         type: string
-        default: ""
 
 # Least privilege: the workflow only needs to read the repo.
 permissions:

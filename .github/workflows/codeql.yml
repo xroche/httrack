@@ -13,11 +13,9 @@ on:
 permissions:
   contents: read
 
-# Cancel superseded runs on a pull request. On master a newer push replaces the
-# pending run instead, so a burst of merges still finishes one.
 concurrency:
   group: codeql-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  cancel-in-progress: true
 
 jobs:
   analyze:

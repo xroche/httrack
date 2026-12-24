@@ -16,11 +16,10 @@ permissions:
   # outlives the runner it is reporting on (#795).
   statuses: write
 
-# Cancel superseded runs on a pull request. On master a newer push replaces the
-# pending run instead, so a burst of merges still finishes one.
+# Cancel superseded runs on the same branch or PR.
 concurrency:
   group: windows-build-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  cancel-in-progress: true
 
 jobs:
   # A pull request builds x64 only, unless ci-scope asks for every platform.

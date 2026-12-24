@@ -1,4 +1,4 @@
-# Build and test on x86-64 and arm64, and lint the shell scripts.
+# Build and test on x86-64 and arm64, and run the lint checks.
 name: CI
 
 on:
@@ -11,18 +11,17 @@ on:
 permissions:
   contents: read
 
-# Cancel superseded runs on a pull request. On master a newer push replaces the
-# pending run instead, so a burst of merges still finishes one.
+# Cancel superseded runs on the same branch or PR.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  cancel-in-progress: true
 
 # Tests mostly sleep, so the width exceeds the core count.
 env:
   CHECK_JOBS: 16
 
 jobs:
-  # A pull request skips the legs marked full, unless ci-scope asks for them.
+  # A pull request skips the jobs that need a full run, unless ci-scope asks for them.
   scope:
     name: scope (pull-request subset or full)
     runs-on: ubuntu-24.04
@@ -42,10 +41,8 @@ jobs:
         uses: ./.github/actions/ci-scope
 
   # The legs every pull request runs start at once, rather than waiting for scope.
-  # werror is on every leg but -O3 -flto, the way Ubuntu builds httrack,
-  # because we do not pick that optimizer's warnings. The clang x86-64 leg
-  # keeps 64-to-32 narrowing a warning, so vendored code builds, and the
-  # leg makes it fatal for ours.
+  # The clang x86-64 leg keeps 64-to-32 narrowing a warning, so vendored code
+  # builds, and the "Reject 64-to-32 narrowing" step fails on ours.
   build:
     name: build (${{ matrix.arch }}, ${{ matrix.cc }})
     strategy:
@@ -62,6 +59,8 @@ jobs:
       cflags: ${{ matrix.cflags }}
       werror: --enable-werror
 
+  # -O3 -flto is the one leg without werror, the way Ubuntu builds httrack,
+  # because we do not pick that optimizer's warnings.
   build-full:
     name: build (${{ matrix.arch }}, ${{ matrix.cc }}${{ matrix.label }})
     needs: scope
@@ -70,7 +69,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { arch: arm64, runner: ubuntu-24.04-arm, cc: clang, label: "", cflags: "-g -O2", werror: --enable-werror }
+          - { arch: arm64, runner: ubuntu-24.04-arm, cc: clang, cflags: "-g -O2", werror: --enable-werror }
           - { arch: x86-64, runner: ubuntu-24.04, cc: gcc, label: " -O3 -flto", cflags: "-g -O3 -flto=auto -ffat-lto-objects", werror: "" }
     uses: ./.github/workflows/build-leg.yml
     with:
@@ -384,9 +383,9 @@ jobs:
         537_webhttrack-addfilter.test 2676_local-transfer-poll.test
         01_engine-*.test
 
-  # Configurations that only need to build, or to replay a corpus, share one
-  # runner: each is a minute of work, which is less than a runner's wait.
-  # Every step runs even after another fails, so one red names each variant.
+  # Configurations that only build, or replay a corpus, share one runner, because
+  # each takes about a minute, less than the wait for a runner. Each variant
+  # runs even after another fails, so each one reports.
   variants:
     name: build variants (fuzzers, OpenSSL API, no self-tests)
     runs-on: ubuntu-24.04
@@ -466,7 +465,7 @@ jobs:
 
       - name: Print the --disable-selftests test log on failure
         if: ${{ !cancelled() && steps.noself.outcome == 'failure' }}
-        run: cat "$RUNNER_TEMP/noself/tests/672_no-selftest-build.log" 2>/dev/null || true
+        run: sh tools/ci-test-log.sh "$RUNNER_TEMP/noself/tests"
 
       # Build the way OSS-Fuzz does, so a harness that stops linking reds the PR
       # (#2152). Last, because it configures in the source tree.
@@ -479,6 +478,9 @@ jobs:
           CFLAGS: -O1 -fno-omit-frame-pointer -gline-tables-only -fsanitize=address -fsanitize=fuzzer-no-link
           CXXFLAGS: -O1 -fno-omit-frame-pointer -gline-tables-only -fsanitize=address -fsanitize=fuzzer-no-link
           LIB_FUZZING_ENGINE: -fsanitize=fuzzer
+          # The OSS-Fuzz image has no brotli or zstd, so hide the ones installed above.
+          ac_cv_header_brotli_decode_h: "no"
+          ac_cv_header_zstd_h: "no"
         run: |
           set -euo pipefail
           export OUT="$RUNNER_TEMP/out"
@@ -742,7 +744,7 @@ jobs:
 
       - name: shellcheck
         run: |
-          # One file at a time takes minutes, so use every core.
+          # One shellcheck process took 13 minutes, so spread the files over every core.
           # shellcheck disable=SC2086 # SHELL_SCRIPTS is a space-joined list
           printf '%s\n' $SHELL_SCRIPTS | xargs -P "$(nproc)" -n 16 shellcheck
 
@@ -817,7 +819,7 @@ jobs:
           appstream-util validate-relax --nonet \
             html/server/div/com.httrack.WebHTTrack.metainfo.xml
 
-      # The steps from here run even after a lint above fails, so each reports.
+      # The steps below run even after an earlier step fails, so each reports.
       # Check clang-format on CHANGED LINES ONLY. The engine predates clang-format
       # (it was shaped by an old Visual Studio formatter) and does not round-trip,
       # so we never reformat the whole tree, only the lines a PR touches.
