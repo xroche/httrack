@@ -1,0 +1,161 @@
+#!/bin/bash
+#
+# A tag name runs to a blank, '/' or '>', as in a browser: "<base-x>" and
+# '<BASE"X=...>' set no base, and "<img/src=x>" has a src. A \v is no blank.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+work=$(mktemp -d)
+cleanup_push rm -rf "$work"
+root="$work/root"
+mkdir -p "$root/sub"
+: >"$root/index.html"
+args=()
+
+page() { # page NAME HTML: write NAME.html and link it from the index
+    printf '%s\n' "$2" >"$root/$1.html"
+    printf '<a href="%s.html">%s</a>\n' "$1" "$1" >>"$root/index.html"
+}
+stub() { # stub FILE...: create each FILE under the root
+    local f
+    for f; do
+        mkdir -p "$(dirname "$root/$f")"
+        echo '<html>t</html>' >"$root/$f"
+    done
+}
+
+page slash-attr '<img/src=slash-attr.png><a/href=slash-attr-t.html>t</a>'
+stub slash-attr.png slash-attr-t.html
+args+=(--found slash-attr.png --found slash-attr-t.html)
+
+page base-slash '<base/href=sub/><a href=base-slash-t.html>t</a>'
+stub base-slash-t.html sub/base-slash-t.html
+args+=(--found sub/base-slash-t.html --not-found base-slash-t.html)
+
+page base-dash '<base-x href=sub/><a href=base-dash-t.html>t</a>'
+stub base-dash-t.html sub/base-dash-t.html
+args+=(--found base-dash-t.html --not-found sub/base-dash-t.html
+    --file-matches base-dash.html '<a href="?base-dash-t\.html"?>')
+
+page base-quote '<BASE"X="YY"HREF=sub/><a href=base-quote-t.html>t</a>'
+stub base-quote-t.html sub/base-quote-t.html
+args+=(--found base-quote-t.html --not-found sub/base-quote-t.html)
+
+page vtab-attr $'<a\vhref=vtab-attr-t.html>t</a>'
+stub vtab-attr-t.html
+args+=(--not-found vtab-attr-t.html)
+
+page base-vtab $'<base\vx href=sub/><a href=base-vtab-t.html>t</a>'
+stub base-vtab-t.html sub/base-vtab-t.html
+args+=(--found base-vtab-t.html --not-found sub/base-vtab-t.html)
+
+# a '/' inside a value starts no attribute
+page slash-value '<img alt="x/src=bad.png" src=slash-value.png><p title=a/href=bad.html>t</p>'
+stub slash-value.png bad.png bad.html
+args+=(--found slash-value.png --not-found bad.png --not-found bad.html
+    --file-matches slash-value.html '^<img alt="x/src=bad\.png" src=slash-value\.png><p title=a/href=bad\.html>t</p>$')
+
+# a '<' inside an open tag opens no <base> for the '/' rule
+page base-nested '<a href=x.html <base/href=sub/><a href=base-nested-t.html>t</a>'
+stub x.html base-nested-t.html sub/base-nested-t.html
+args+=(--found base-nested-t.html --not-found sub/base-nested-t.html)
+
+# nor does one inside an end tag
+page end-nested '<script>x</script <base/href=sub/><style>y</style <img/src=end-nested.png><a href=end-nested-t.html>t</a>'
+stub end-nested.png end-nested-t.html sub/end-nested-t.html
+args+=(--found end-nested-t.html --not-found sub/end-nested-t.html --not-found end-nested.png)
+
+# the swap moves codebase= before code= when "/>" ends the tag too
+page applet-selfclose '<applet code="A.class" codebase="selfclose/"/>j'
+stub selfclose/A.class
+args+=(--found selfclose/A.class
+    --file-matches applet-selfclose.html '^<applet / codebase="selfclose/" code="A\.class">j$')
+
+# after the swap, code= is still read at its new place
+page applet-swap '<applet code="A.class" alt="x codebase=y" codebase=sw/>j'
+stub sw/A.class
+args+=(--found sw/A.class
+    --file-matches applet-swap.html '^<applet  codebase="sw/" code="A\.class" alt="x codebase=y">j$')
+
+# a codebase with no value is not swapped
+page applet-bare '<applet code="A.class" codebase>j'
+stub A.class
+args+=(--found A.class --file-matches applet-bare.html '^<applet code="A\.class" codebase>j$')
+
+# pinned, not right: a browser takes the first codebase=
+page applet-two '<applet code="A.class" codebase=two1/ codebase=two2/>j'
+stub two1/A.class two2/A.class
+args+=(--found two2/A.class
+    --file-matches applet-two.html '^<applet   codebase="two2/" code="A\.class">j$')
+
+# a '<' inside a tag or end tag opens no applet for the '/' rule
+page applet-nested '<x <applet/code=A.class codebase=an/>j<p>t</p <applet/code=B.class codebase=bn/>k'
+stub an/A.class bn/B.class
+args+=(--not-found an/A.class --not-found bn/B.class
+    --file-matches applet-nested.html '^<x <applet/code=A\.class codebase=an/>j<p>t</p <applet/code=B\.class codebase=bn/>k$')
+
+# the old rules inside an open tag: a \v is a blank, a '<' in a value keeps
+# the outer walk, "<style/" opens a style body, and the swap finds codebase=
+page nested-vtab $'<x <img\vsrc=nested-vtab.png>t'
+page nested-value '<a title="<applet code=A.class codebase=nv/>">t</a>'
+page nested-style '<x <style/>b{background:url(nested-style.png)}</style>t'
+page nested-swap $'<x <applet code=A.class\vcodebase=ns/>t'
+stub nested-vtab.png nv/A.class nested-style.png ns/A.class
+args+=(--found nested-vtab.png --not-found nv/A.class --found nested-style.png
+    --found ns/A.class
+    --file-matches nested-value.html 'code=A\.class codebase=nv/>')
+
+# cases of the old walk and name rule: name, page, saved page
+while IFS=$'\t' read -r name html saved; do
+    page "$name" "$html"
+    args+=(--file-matches "$name.html" "$saved")
+done <<'EOF'
+nw-gt	<x <applet code=NA.class >j<p q=1>	^<x <applet code=NA\.class >j<p q=1>$
+nw-slash	<x <y a/=" xml:base=sub/ ">t	^<x <y a/=" xml:base="" ">t$
+nw-gtname	<x <applet code=NB.class codebase=nb/ q>j<p r=1>	^<x <applet  q codebase="nb/" code=NB\.class>j<p r=1>$
+nw-blanks	<x q = 'a <y xml:base=sub/>'>t	^<x q = 'a <y xml:base=sub/>'>t$
+nw-gtquote	<x <applet code=NC.class codebase=nc/ q="a>b">j	^<x <applet  q="a>b" codebase="nc/" code=NC\.class>j$
+nw-outer-gt	<x q==">" <y xml:base=sub/>t	^<x q==">" <y xml:base="">t$
+nw-inner-gt	<x <y q==">" xml:base=sub/>t	^<x <y q==">" xml:base=sub/>t$
+nw-script-end	<script a='b>x</script <y xml:base=sub/>t	^<script a='b>x</script <y xml:base="">t$
+nw-lt	<x <xml:base=sub/>t	^<x <xml:base="">t$
+nw-quote-end	<x <y a="v"xml:base=sub/>t	^<x <y a="v"xml:base="">t$
+EOF
+page nw-quote-name '<x <"script>var a="<img src=nw-q.png>";</script><a href=nw-q-t.html>t</a>'
+page nw-script '<x <script/x>var a="<img src=nw-s.png>";</script><a href=nw-s-t.html>t</a>'
+stub nw-q.png nw-s.png nw-q-t.html nw-s-t.html NA.class nb/NB.class nc/NC.class
+args+=(--not-found nw-q.png --not-found nw-s.png --found nw-q-t.html
+    --found nw-s-t.html)
+
+# pinned, not right: a name right after '<' reads as an attribute
+page lt-attr '<src=lt-attr.png>t'
+stub lt-attr.png
+args+=(--found lt-attr.png)
+
+# after a script's end tag, the applet is swapped
+page applet-closer '<script>x</script <applet code=Q codebase=ac/>j'
+stub ac/Q.class Q
+args+=(--found ac/Q.class --not-found Q)
+
+# "< head" and "< title" are text, so the footer goes before <body>
+page head-spaced '<html>< head><title>t</title><body>x</body></html>'
+page title-spaced '<html>< title><body>x</title></html>'
+args+=(--file-matches head-spaced.html '^<html>< head><title>t</title>$'
+    --file-matches title-spaced.html '^<html>< title>$')
+
+# with no <head> or <body>, the footer goes before the first <meta>
+page meta-footer 't<meta name=x>u'
+args+=(--file-matches meta-footer.html '^t$')
+
+# our 256-byte name cap, not the spec's: a longer name hides the href
+long=$(printf 'a%.0s' {1..256})
+page name-cap "<$long =\"v /href=name-cap-t.html \">t"
+page name-over "<${long}a =\"v /href=name-over-t.html \">t"
+stub name-cap-t.html name-over-t.html
+args+=(--found name-cap-t.html --not-found name-over-t.html)
+
+bash "$top_srcdir/tests/local-crawl.sh" --root "$root" "${args[@]}" \
+    httrack BASEURL/index.html -q -%v0 -r3

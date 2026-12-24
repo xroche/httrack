@@ -36,6 +36,21 @@ EXTRA_DIST = INSTALL.Linux \
 winprofiledir = $(datadir)/httrack
 dist_winprofile_DATA = data/winprofile-keys.tsv
 
+# The licenses of the code built into libhttrack, for front ends that bundle it.
+# tools/windows-install.ps1 writes the Windows one, with a section per vcpkg DLL.
+noticesdir = $(docdir)
+notices_DATA = THIRD-PARTY-NOTICES.txt
+CLEANFILES = THIRD-PARTY-NOTICES.txt THIRD-PARTY-NOTICES.txt.tmp
+THIRD-PARTY-NOTICES.txt: $(NOTICES_COPYRIGHT) $(srcdir)/license.txt $(srcdir)/license-psl.txt
+	$(AM_V_GEN)rule=`printf '%078d' 0 | tr 0 =`; \
+	section() { printf '%s\n%s\n%s\n\n' "$$rule" "$$1" "$$rule" && cat "$$2" && echo; }; \
+	{ section "httrack (libhttrack, httrack)" $(NOTICES_COPYRIGHT) && \
+	  section "httrack: GNU General Public License, version 3" $(srcdir)/license.txt && \
+	  section "httrack: Public Suffix List" $(srcdir)/license-psl.txt; } >$@.tmp && mv -f $@.tmp $@
+
+dist-hook:
+	cp $(NOTICES_COPYRIGHT) $(distdir)/copyright-debian.txt
+
 # The suite's staged installs serialise on this; a killed holder leaves it behind.
 clean-local:
 	-rm -f $(builddir)/.install-lock

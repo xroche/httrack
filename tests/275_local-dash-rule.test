@@ -76,12 +76,12 @@ refused 'Rejected: -nope' "malformed --host-alias"
 ! grep -q '%C' <<<"$out" || fail "the host-alias error still names -%C: $out"
 echo OK
 
-# Both would land in the host verbatim. The argv filter rewrites CR, LF and TAB,
-# so use '\v'.
+# Both would land in the host verbatim. The argv filter rewrites CR, LF, TAB, VT
+# and FF, so use '\a'.
 printf '[a rule the fold could not use is refused] ..\t'
 parse --host-alias 'b.com=x://a.com'
 refused 'Rejected: b.com=x://a.com' "unknown canonical scheme"
-parse --host-alias "$(printf 'b.com=a.com\v')"
+parse --host-alias "$(printf 'b.com=a.com\a')"
 refused 'Rejected: b.com=a.com' "control byte in the canonical"
 parse --host-alias 'b.com=ftp://a.com'
 accepted "--host-alias b.com=ftp://a.com"

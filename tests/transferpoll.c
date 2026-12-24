@@ -197,8 +197,11 @@ static void pause_step(const hts_transfer *rows, int n) {
     usleep(300000);
   }
   hts_setpause(poll_opt, 1);
-  /* a request sent before the pause arrives within this, or is still a row */
-  usleep(100000);
+  /* The rows are published at a tick, and the second one from now starts
+     after the pause, so a request sent before it is a row or already logged. */
+  ticks = loop_calls;
+  for (i = 0; loop_calls - ticks < 2 && i < 1000; i++)
+    usleep(10000);
   held = HTS_GET_TRANSFERS(poll_opt, inflight, POLL_ROWS);
   if (held < 0)
     held = 0;

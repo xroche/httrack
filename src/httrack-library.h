@@ -723,8 +723,9 @@ HTS_CHECK_RESULT HTSEXT_API hts_boolean hts_reload_status(httrackp *opt,
     +/- filters and the options a profile can set, in the spelling a profile
     writes, are safe. Any other option is refused even when harmless, so a
     caller that refuses to start on a dangerous word uses
-    hts_words_dangerous() instead. A value the profile would not build, a NULL
-    word, a negative @p n and a NULL @p words with @p n above 0 are refused.
+    hts_words_dangerous() instead. A login bundle beside a proxy or an extra
+    header is refused. A value the profile would not build, a NULL word, a
+    negative @p n and a NULL @p words with @p n above 0 are refused.
     @p bad_index, unless NULL, gets the index of the first refused word, or -1.
     @return HTS_TRUE when every word is safe. */
 HTS_CHECK_RESULT HTSEXT_API hts_boolean

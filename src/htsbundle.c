@@ -135,6 +135,11 @@ static hts_boolean bundle_name_is_device(const char *name) {
   return HTS_FALSE;
 }
 
+/* Contract in htsbundle.h. */
+const char *hts_bundle_name_unescaped(const char *name) {
+  return name[0] == '_' && bundle_name_is_device(name + 1) ? name + 1 : name;
+}
+
 /* Why name is not a bundle name, or NULL when it is one. */
 static const char *bundle_name_refusal(const char *name) {
   const size_t len = strlen(name);
@@ -2164,15 +2169,13 @@ static const char *paste_host_idna(hts_buf url) {
   return why;
 }
 
-/* Copy into name the bundle name of url: the registrable domain its scope
-   covers, else the host without the port, a leading "www." or trailing dots,
-   with "_" before a device name. NULL, or why there is none. */
-static const char *paste_name(const char *url, char name[HTS_BUNDLE_NAME_MAX]) {
+/* See htsbundle.h. */
+const char *hts_bundle_default_name(const char *url, hts_buf nb) {
   char host[COOKIE_MAX_DOMAIN];
   const char *h = host;
   // "_con.com" is what the escape below makes of con.com
   const char *const taken = "the name is kept for an escaped device name";
-  const hts_buf nb = hts_buf_at(name, HTS_BUNDLE_NAME_MAX);
+  char *const name = nb.p;
   const char *escape;
   hts_boolean www;
   size_t len;
@@ -2185,7 +2188,7 @@ static const char *paste_name(const char *url, char name[HTS_BUNDLE_NAME_MAX]) {
   for (len = strlen(host); len > 0 && host[len - 1] == '.';)
     host[--len] = '\0';
   // www.github.io is a site of its own, so "www." stays here
-  if (hts_registrable_domain(host, name, HTS_BUNDLE_NAME_MAX) &&
+  if (hts_registrable_domain(host, name, nb.size) &&
       !hts_host_is_address(hts_span_of(name)) &&
       hts_bundle_name_refusal(name) == NULL)
     return name[0] == '_' && bundle_name_is_device(name + 1) ? taken : NULL;
@@ -2607,7 +2610,7 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
     if (why == NULL)
       strcpybuff(name, given);
   } else {
-    why = paste_name(base, name);
+    why = hts_bundle_default_name(base, HTS_BUF(name));
   }
   if (why != NULL) {
     paste_fail(result, "%s", why);

@@ -705,19 +705,6 @@ HTS_INLINE int __rech_tageqbegdigits(const char *adr, const char *s) {
   return 0;
 }
 
-HTS_INLINE int check_tag_name(const char *name, const char *tag) {
-  const char *a = name;
-  size_t i = 0;
-  char s[256];
-
-  for (; (hts_isalnum((unsigned char) *a) || (*a == '/')) && i + 1 < sizeof(s);
-       i++, a++) {
-    s[i] = *a;
-  }
-  s[i] = '\0';
-  return hts_streq_ci(s, tag); // comparer
-}
-
 // teste si un fichier dépasse le quota
 int istoobig(httrackp *opt, LLint size, LLint maxhtml, LLint maxnhtml,
              const char *type) {

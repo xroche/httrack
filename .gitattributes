@@ -12,8 +12,8 @@ tests/*.counts text eol=lf
 # Compared byte for byte against the top index the engine writes.
 tests/topindex.golden text eol=lf
 
-# The tag reader's cases are compared line by line; a CR would end every line.
-tests/tag-*-cases.txt text eol=lf
+# The tag reader's cases and inputs are read by line; a CR would end each one.
+tests/tag-*.txt text eol=lf
 
 # The engine pastes these into the generated index verbatim; LF so a Windows
 # checkout cannot put CRs there and so the compiled-in copies match on POSIX.

@@ -123,7 +123,7 @@ agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge dry
 is ex.com '# HTTrack bundle 1' 'url https://other.org/x' cookies \
     "$(cookie SID old)"
 
-# A name picks the file, which paste_name() would have made ex.com.hts.
+# A name picks the file, which hts_bundle_default_name() would have made ex.com.hts.
 assert_selftest "name=app cookies=1 hosts=ex.com
 url=https://app.ex.com/#httrack-bundle=app
 agent=" paste "$dir" "$dir/paste.txt" url:https://app.ex.com/ name:app
