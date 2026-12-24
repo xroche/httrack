@@ -2865,6 +2865,7 @@ static void back_end_reset(struct_back *sback, int i) {
   sback->end[i].stop_reason = HTS_RUN_REASON_NONE;
   sback->end[i].cut_short = HTS_FALSE;
   sback->end[i].spilled = HTS_FALSE;
+  sback->end[i].connect_failed = HTS_FALSE;
 }
 
 /* Give slot i a new transfer id, so a cancel aimed at its last one misses. */
@@ -3003,6 +3004,7 @@ static void back_connect_fail(httrackp *opt, struct_back *sback, const int p) {
   const hts_boolean refused =
       sback->lnk[p].r.statuscode == STATUSCODE_ADDR_REFUSED;
 
+  sback->end[p].connect_failed = !refused;
   back_slot_close_fail(opt, sback, p,
                        refused ? STATUSCODE_ADDR_REFUSED : STATUSCODE_CONNERROR,
                        refused ? NULL : "Connect Error");
@@ -3332,6 +3334,8 @@ static void back_open(httrackp *opt, struct_back *sback, const int p) {
   const T_SOC soc = http_xfopen(opt, back->url_adr, back->url_fil, &back->r);
 
   if (soc == INVALID_SOCKET) {
+    /* only a connect() that failed at once leaves this status */
+    sback->end[p].connect_failed = back->r.statuscode == STATUSCODE_CONNERROR;
     back_set_finished(opt, sback, p);
   } else if (!back->r.is_file) {
     back->status = STATUS_CONNECTING;
@@ -4626,6 +4630,8 @@ static void back_wait_register_sockets(back_wait_state *w, httrackp *opt,
           }
         } else {
           back[i].r.statuscode = STATUSCODE_CONNERROR;
+          sback->end[i].connect_failed =
+              back_status(&back[i]) == STATUS_CONNECTING;
           if (back_status(&back[i]) == STATUS_CONNECTING)
             strcpybuff(back[i].r.msg, "Connect Error");
           else
@@ -6364,6 +6370,7 @@ static void back_wait_check_timeouts(httrackp *opt, struct_back *sback,
           if (back[i].r.soc != INVALID_SOCKET) {
             deletehttp(&back[i].r);
           }
+          sback->end[i].connect_failed = slot_status == STATUS_CONNECTING;
           back_slot_fail(opt, sback, i, STATUSCODE_TIMEOUT,
                          slot_status == STATUS_CONNECTING ? "Connect Time Out"
                          : slot_status == STATUS_SSL_WAIT_HANDSHAKE

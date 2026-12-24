@@ -1,6 +1,7 @@
 #!/bin/bash
 # A run whose start URLs fail DNS or connect is failed with the reason dns or
-# connect in hts-run.json, and the first start URL's failure wins.
+# connect in hts-run.json, and the first start URL's failure wins. A dead proxy
+# is the proxy's failure, and a connection closed after it opened is not one.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -12,7 +13,9 @@ require_httrack
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_run_reason.XXXXXX") || exit 1
 cleanup_push rm -rf "$tmpdir"
 
-# RFC 6761: .invalid never resolves. Port 1 on loopback refuses.
+# RFC 6761: .invalid never resolves, and the pin with no address keeps a
+# resolver that answers every name out of it. Port 1 on loopback refuses.
+export HTTRACK_DEBUG_RESOLVE="nohost.invalid:"
 dns=http://nohost.invalid/
 refused=http://127.0.0.1:1/
 
@@ -21,7 +24,7 @@ check() {
     local name=$1 want=$2 out got
     shift 2
     out="${tmpdir}/${name}"
-    httrack "$@" -O "$out" --manifest --quiet --robots=0 --retries=0 \
+    httrack "$@" -O "$out" --manifest --quiet --retries=0 \
         --timeout=20 >"${tmpdir}/${name}.stdout" 2>&1 ||
         fail_dump "${name}: httrack failed" "${tmpdir}/${name}.stdout"
     test -s "${out}/hts-run.json" || fail "${name}: no hts-run.json"
@@ -39,7 +42,43 @@ EOF
     echo "${name}: ${got} OK"
 }
 
-check dns "failed dns" "$dns"
-check connect "failed connect" "$refused"
-check dns-first "failed dns" "$dns" "$refused"
-check connect-first "failed connect" "$refused" "$dns"
+check dns "failed dns" "$dns" --robots=0
+check connect "failed connect" "$refused" --robots=0
+check dns-first "failed dns" "$dns" "$refused" --robots=0
+check connect-first "failed connect" "$refused" "$dns" --robots=0
+check dns-robots "failed dns" "$dns"
+check proxy "failed proxy" "$dns" -P 127.0.0.1:1 --robots=0
+
+# a connect() that fails at once, where this host fails one so
+if "$python" -c 'import errno, socket, sys
+s = socket.socket()
+s.setblocking(False)
+err = s.connect_ex(("255.255.255.255", 1))
+sys.exit(err in (0, errno.EINPROGRESS, errno.EWOULDBLOCK))'; then
+    HTTRACK_DEBUG_RESOLVE="sync.invalid:255.255.255.255" \
+        check sync "failed connect" http://sync.invalid:1/ --robots=0
+fi
+
+# an answer is no DNS or connect failure, even before one that is
+local_server_start
+check notfound "failed -" "${BASEURL}/nope.html" --robots=0
+check notfound-first "failed -" "${BASEURL}/nope.html" "$refused" --robots=0
+
+# a server that accepts each connection, then closes it unanswered
+"$python" -c 'import socket
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+s.listen(8)
+print(s.getsockname()[1], flush=True)
+while True:
+    s.accept()[0].close()' >"${tmpdir}/port" &
+closer=$!
+disown "$closer"
+cleanup_push kill_tree "$closer"
+for _ in $(seq 100); do
+    test -s "${tmpdir}/port" && break
+    sleep 0.1
+done
+port=$(tr -d '\r' <"${tmpdir}/port")
+test -n "$port" || fail "the closing server did not start"
+check closed "failed -" "http://127.0.0.1:${port}/" --robots=0

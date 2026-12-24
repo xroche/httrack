@@ -75,8 +75,8 @@ typedef enum hts_run_reason {
   HTS_RUN_REASON_CACHE_WRITE,    /* new.zip or new.txt could not be written */
   HTS_RUN_REASON_RUN_WRITE,      /* hts-run.json could not be written */
   HTS_RUN_REASON_DNS,     /* a failed run's first start URL did not resolve */
-  HTS_RUN_REASON_CONNECT, /* a failed run's first start URL refused the
-                             connection */
+  HTS_RUN_REASON_CONNECT, /* its connect failed or timed out */
+  HTS_RUN_REASON_PROXY,   /* the proxy it goes through did either */
   HTS_RUN_REASONS
 } hts_run_reason;
 
@@ -96,9 +96,10 @@ typedef struct hts_run_end {
 /* The outcome of `e`, and its reason in *reason. */
 hts_run_outcome hts_run_classify(const hts_run_end *e, hts_run_reason *reason);
 
-/* The reason a start URL that failed with `status` and `msg` gives a failed
-   run: HTS_RUN_REASON_DNS, HTS_RUN_REASON_CONNECT or HTS_RUN_REASON_NONE. */
-hts_run_reason hts_run_seed_reason(int status, const char *msg);
+/* The reason a start URL that failed as `r` and `end` gives a failed run:
+   DNS, CONNECT, PROXY when `proxied` and it was one of those, or NONE. */
+hts_run_reason hts_run_seed_reason(const htsblk *r, const hts_fetch_end *end,
+                                   hts_boolean proxied);
 
 /* The JSON names of an outcome and a reason, such as "capped" and
    "max_size". */

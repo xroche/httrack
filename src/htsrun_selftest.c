@@ -73,6 +73,8 @@ static hts_boolean run_end_of_words(int argc, char **argv, hts_run_end *e) {
       e->seed = HTS_RUN_REASON_DNS;
     else if (strcmp(argv[i], "seed=connect") == 0)
       e->seed = HTS_RUN_REASON_CONNECT;
+    else if (strcmp(argv[i], "seed=proxy") == 0)
+      e->seed = HTS_RUN_REASON_PROXY;
     else if (strcmp(argv[i], "nothing") != 0) {
       fprintf(stderr, "run: unknown word %s\n", argv[i]);
       return HTS_FALSE;
@@ -208,6 +210,34 @@ static int st_run_getter_edges(httrackp *opt, int argc, char **argv) {
   return st_verdict("run-getter-edges", err);
 }
 
+/* -#test=run-seed <status> dns|other [connect] [proxied]: print the reason a
+   start URL that failed so gives, "dns" meaning a resolver message. */
+static int st_run_seed(httrackp *opt, int argc, char **argv) {
+  htsblk r;
+  hts_fetch_end end;
+  hts_boolean proxied = HTS_FALSE;
+  int i;
+
+  if (argc < 2) {
+    fprintf(stderr, "run-seed: takes <status> dns|other [connect] [proxied]\n");
+    return 1;
+  }
+  memset(&r, 0, sizeof(r));
+  memset(&end, 0, sizeof(end));
+  r.statuscode = atoi(argv[0]);
+  strcpybuff(r.msg, strcmp(argv[1], "dns") == 0
+                        ? HTS_DNS_FAIL_PREFIX "host name does not exist"
+                        : "Connect error: Network is unreachable");
+  for (i = 2; i < argc; i++) {
+    if (strcmp(argv[i], "connect") == 0)
+      end.connect_failed = HTS_TRUE;
+    else if (strcmp(argv[i], "proxied") == 0)
+      proxied = HTS_TRUE;
+  }
+  printf("%s\n", hts_run_reason_name(hts_run_seed_reason(&r, &end, proxied)));
+  return 0;
+}
+
 const struct selftest_entry selftests_run[] = {
     {"run-outcome", "<word>...", "hts-run.json outcome of an engine end state",
      st_run_outcome},
@@ -222,5 +252,7 @@ const struct selftest_entry selftests_run[] = {
      "hts_get_mirror_outcome() after an engine end state", st_run_getter},
     {"run-getter-edges", "", "hts_get_mirror_outcome() edge cases",
      st_run_getter_edges},
+    {"run-seed", "<status> dns|other [connect] [proxied]",
+     "hts-run.json reason of a failed start URL", st_run_seed},
     {NULL, NULL, NULL, NULL},
 };

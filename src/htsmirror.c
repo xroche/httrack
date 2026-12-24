@@ -664,8 +664,9 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
               HTS_STAT.stat_errors_front++;
               if (!*stre->seed_failed_) {
                 *stre->seed_failed_ = HTS_TRUE;
-                *stre->seed_failure_ =
-                    hts_run_seed_reason(r->statuscode, r->msg);
+                *stre->seed_failure_ = hts_run_seed_reason(
+                    r, stre->end_,
+                    !hts_connects_direct(opt, heap_adr(opt, ptr)));
               }
             }
           }

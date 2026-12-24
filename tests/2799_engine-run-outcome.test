@@ -35,6 +35,24 @@ check 'failed none' cap=time rollback
 # a failed start URL names why nothing came in, unless a stop caused it
 check 'failed dns' rollback seed=dns
 check 'failed connect' rollback seed=connect
+check 'failed proxy' rollback seed=proxy
+
+# seed WANT ARG...: the reason a start URL that failed so gives a failed run.
+# -5 is a resolver or other failure, -4 a connection error, 404 an answer.
+seed() {
+    local want=$1
+    shift
+    assert_selftest "$want" run-seed "$@"
+}
+seed dns -5 dns
+seed none -5 other
+seed none -4 other
+seed connect -4 other connect
+seed connect -2 other connect
+seed none 404 other
+seed proxy -5 dns proxied
+seed proxy -4 other connect proxied
+seed none 404 other proxied
 check 'failed stopped' stopped rollback seed=dns
 check 'complete none' completed seed=connect
 # the rollback discards this run's archive, so its loss is the reason, before

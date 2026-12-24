@@ -2931,6 +2931,7 @@ static T_SOC newhttp_open(httrackp *opt, htsblk *retour, SOCaddr *server,
 
     htsblk_failf(retour, "Connect error: %s",
                  hts_strerror(last_errno, HTS_BUF(errbuf)));
+    retour->statuscode = STATUSCODE_CONNERROR;
     deletesoc(soc);
     *try_next = HTS_TRUE;
     return INVALID_SOCKET;

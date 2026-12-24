@@ -50,7 +50,7 @@ static const char *const reason_names[HTS_RUN_REASONS] = {
     "none",           "max_size",     "max_time",    "max_links",
     "warc_lost",      "aborted",      "stopped",     "changes_write",
     "manifest_write", "events_write", "index_write", "cache_write",
-    "run_write",      "dns",          "connect"};
+    "run_write",      "dns",          "connect",     "proxy"};
 
 const char *hts_run_outcome_name(hts_run_outcome outcome) {
   return (unsigned) outcome < HTS_RUN_OUTCOMES ? outcome_names[outcome]
@@ -141,13 +141,18 @@ hts_run_outcome hts_run_classify(const hts_run_end *e, hts_run_reason *reason) {
   return outcome;
 }
 
-hts_run_reason hts_run_seed_reason(int status, const char *msg) {
-  if (status == STATUSCODE_CONNERROR)
-    return HTS_RUN_REASON_CONNECT;
-  if (status == STATUSCODE_NON_FATAL && msg != NULL &&
-      hts_span_starts_with(hts_span_of(msg), hts_span_of(HTS_DNS_FAIL_PREFIX)))
-    return HTS_RUN_REASON_DNS;
-  return HTS_RUN_REASON_NONE;
+hts_run_reason hts_run_seed_reason(const htsblk *r, const hts_fetch_end *end,
+                                   hts_boolean proxied) {
+  hts_run_reason why = HTS_RUN_REASON_NONE;
+
+  if (r->statuscode == STATUSCODE_NON_FATAL &&
+      hts_span_starts_with(hts_span_of(r->msg),
+                           hts_span_of(HTS_DNS_FAIL_PREFIX)))
+    why = HTS_RUN_REASON_DNS;
+  else if (end != NULL && end->connect_failed)
+    why = HTS_RUN_REASON_CONNECT;
+  /* through a proxy, only the proxy's name is resolved and connected to */
+  return proxied && why != HTS_RUN_REASON_NONE ? HTS_RUN_REASON_PROXY : why;
 }
 
 static void field_time(String *out, const char *name, time_t t) {
@@ -263,6 +268,7 @@ int hts_run_exit_status(hts_run_outcome outcome, hts_run_reason reason,
   case HTS_RUN_REASON_STOPPED:
   case HTS_RUN_REASON_DNS:
   case HTS_RUN_REASON_CONNECT:
+  case HTS_RUN_REASON_PROXY:
   case HTS_RUN_REASONS:
     break;
   }
