@@ -452,6 +452,10 @@ jobs:
       - name: --disable-selftests
         id: noself
         if: ${{ !cancelled() }}
+        # Built without the codecs, as the job it replaced installed none.
+        env:
+          ac_cv_header_brotli_decode_h: "no"
+          ac_cv_header_zstd_h: "no"
         run: |
           set -euo pipefail
           mkdir "$RUNNER_TEMP/noself" && cd "$RUNNER_TEMP/noself"
