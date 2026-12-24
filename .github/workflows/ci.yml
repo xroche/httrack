@@ -719,6 +719,15 @@ jobs:
 
       - name: shellcheck
         run: |
+          set -euo pipefail
+          # -x would follow a sourced file missing from the list without linting it.
+          # shellcheck disable=SC2086 # SHELL_SCRIPTS is a space-joined list
+          missing=$(grep -hoE 'shellcheck source=[^ ]+' $SHELL_SCRIPTS | sed 's/.*source=//' | sort -u |
+            grep -vx -e /dev/null -F -f <(printf '%s\n' $SHELL_SCRIPTS) || true)
+          if [ -n "$missing" ]; then
+            echo "::error::sourced but not in the lint list: $missing"
+            exit 1
+          fi
           # One shellcheck process took 13 minutes, so spread the files over every core.
           # -x follows each file's sources, which its batch may not hold.
           # shellcheck disable=SC2086 # SHELL_SCRIPTS is a space-joined list
