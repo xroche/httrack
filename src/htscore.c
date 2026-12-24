@@ -2121,7 +2121,6 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
   hts_boolean run_begun = HTS_FALSE; // hts-run.json says running
   hts_boolean listed;                // hts-cache/new.lst was open
   hts_boolean rollback_warc_lost = HTS_FALSE; // the rollback dropped a loss
-  hts_boolean seed_failed = HTS_FALSE;        // has a start URL failed?
   int seed_failure = HTS_RUN_REASON_NONE;     // the first start URL's failure
   int unsaved;                                // pages never saved, uncounted
 
@@ -2397,7 +2396,6 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       .makestat_total_ = &makestat_total,
       .makestat_lnk_ = &makestat_lnk,
       .maketrack_fp = maketrack_fp,
-      .seed_failed_ = &seed_failed,
       .seed_failure_ = &seed_failure};
 
   do {

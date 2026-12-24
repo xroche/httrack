@@ -78,8 +78,7 @@ struct htsmoduleStructExtended {
   hts_errpage *store_errpage_;
   hts_boolean *cancelled_; /* did the user cut r's transfer? */
   hts_fetch_end *end_;     /* how r's transfer ended */
-  hts_boolean *seed_failed_; /* has a start URL failed yet? */
-  int *seed_failure_;        /* the first one's hts_run_seed_reason() */
+  int *seed_failure_;      /* the first start URL's hts_run_seed_reason() */
 
   /* Structural */
   int *filptr_;

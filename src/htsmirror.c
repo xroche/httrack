@@ -662,12 +662,11 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                  hack, the engine won't wipe local files (how clever)
                */
               HTS_STAT.stat_errors_front++;
-              if (!*stre->seed_failed_) {
-                *stre->seed_failed_ = HTS_TRUE;
+              /* the first start URL that failed with a reason names it */
+              if (*stre->seed_failure_ == HTS_RUN_REASON_NONE)
                 *stre->seed_failure_ = hts_run_seed_reason(
                     r, stre->end_,
                     !hts_connects_direct(opt, heap_adr(opt, ptr)));
-              }
             }
           }
 

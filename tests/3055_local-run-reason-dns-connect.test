@@ -1,7 +1,7 @@
 #!/bin/bash
 # A run whose start URLs fail DNS or connect is failed with the reason dns or
-# connect in hts-run.json, and the first start URL's failure wins. A dead proxy
-# is the proxy's failure, and a connection closed after it opened is not one.
+# connect in hts-run.json, named by the first start URL that failed with one.
+# A dead proxy is the proxy's failure, and an opened connection is never one.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -19,13 +19,14 @@ export HTTRACK_DEBUG_RESOLVE="nohost.invalid:"
 dns=http://nohost.invalid/
 refused=http://127.0.0.1:1/
 
-# check NAME WANT URL...: hts-run.json of a crawl of the URLs says WANT.
+# check NAME WANT ARG...: hts-run.json of a crawl with ARGs says WANT. The ARGs
+# come after --retries=0, so they may set it again.
 check() {
     local name=$1 want=$2 out got
     shift 2
     out="${tmpdir}/${name}"
-    httrack "$@" -O "$out" --manifest --quiet --retries=0 \
-        --timeout=20 >"${tmpdir}/${name}.stdout" 2>&1 ||
+    httrack -O "$out" --manifest --quiet --retries=0 --timeout=20 "$@" \
+        >"${tmpdir}/${name}.stdout" 2>&1 ||
         fail_dump "${name}: httrack failed" "${tmpdir}/${name}.stdout"
     test -s "${out}/hts-run.json" || fail "${name}: no hts-run.json"
     got=$(
@@ -49,36 +50,87 @@ check connect-first "failed connect" "$refused" "$dns" --robots=0
 check dns-robots "failed dns" "$dns"
 check proxy "failed proxy" "$dns" -P 127.0.0.1:1 --robots=0
 
-# a connect() that fails at once, where this host fails one so
+# a connect() that fails at once, where this host fails one so, is retried
 if "$python" -c 'import errno, socket, sys
 s = socket.socket()
 s.setblocking(False)
 err = s.connect_ex(("255.255.255.255", 1))
 sys.exit(err in (0, errno.EINPROGRESS, errno.EWOULDBLOCK))'; then
     HTTRACK_DEBUG_RESOLVE="sync.invalid:255.255.255.255" \
-        check sync "failed connect" http://sync.invalid:1/ --robots=0
+        check sync "failed connect" http://sync.invalid:1/ --robots=0 \
+        --retries=2
+    grep -q "after 2 retries at link sync.invalid" "${tmpdir}/sync/hts-log.txt" ||
+        fail_dump "sync: the failed connect was not retried" \
+            "${tmpdir}/sync/hts-log.txt"
 fi
 
-# an answer is no DNS or connect failure, even before one that is
+# an answer has no reason, and does not hide a later one that has
 local_server_start
 check notfound "failed -" "${BASEURL}/nope.html" --robots=0
-check notfound-first "failed -" "${BASEURL}/nope.html" "$refused" --robots=0
+check notfound-first "failed connect" "${BASEURL}/nope.html" "$refused" \
+    --robots=0
+# the 404 gives up before the retried failures do
+check dns-retried "failed dns" "$dns" "${BASEURL}/nope.html" --robots=0 \
+    --retries=2
+check connect-retried "failed connect" "$refused" "${BASEURL}/nope.html" \
+    --robots=0 --retries=2
 
-# a server that accepts each connection, then closes it unanswered
-"$python" -c 'import socket
-s = socket.socket()
-s.bind(("127.0.0.1", 0))
-s.listen(8)
-print(s.getsockname()[1], flush=True)
+# helper MODE: serve 127.0.0.1 on a port set in helper_port. "close" accepts
+# and closes, "silent" accepts and never answers, "queue" leaves the SYN
+# pending, and "probe" checks that this stack does so.
+cat >"${tmpdir}/helper.py" <<'PY'
+import socket, sys, time
+
+mode = sys.argv[1]
+srv = socket.socket()
+srv.bind(("127.0.0.1", 0))
+srv.listen(0 if mode in ("queue", "probe") else 8)
+held = []
+if mode in ("queue", "probe"):
+    held.append(socket.create_connection(srv.getsockname()))
+if mode == "probe":
+    c = socket.socket()
+    c.settimeout(1)
+    try:
+        c.connect(srv.getsockname())
+    except socket.timeout:
+        sys.exit(0)
+    except OSError:
+        pass
+    sys.exit(1)
+print(srv.getsockname()[1], flush=True)
 while True:
-    s.accept()[0].close()' >"${tmpdir}/port" &
-closer=$!
-disown "$closer"
-cleanup_push kill_tree "$closer"
-for _ in $(seq 100); do
-    test -s "${tmpdir}/port" && break
-    sleep 0.1
-done
-port=$(tr -d '\r' <"${tmpdir}/port")
-test -n "$port" || fail "the closing server did not start"
-check closed "failed -" "http://127.0.0.1:${port}/" --robots=0
+    if mode == "queue":
+        time.sleep(60)
+        continue
+    c = srv.accept()[0]
+    if mode == "close":
+        c.close()
+    else:
+        held.append(c)
+PY
+helper() {
+    rm -f "${tmpdir}/helper.port"
+    "$python" "$(nativepath "${tmpdir}/helper.py")" "$1" \
+        >"${tmpdir}/helper.port" &
+    local pid=$!
+    disown "$pid"
+    cleanup_push kill_tree "$pid"
+    for _ in $(seq 100); do
+        test -s "${tmpdir}/helper.port" && break
+        sleep 0.1
+    done
+    helper_port=$(tr -d '\r' <"${tmpdir}/helper.port")
+    test -n "$helper_port" || fail "the $1 helper did not start"
+}
+
+helper close
+check closed "failed -" "http://127.0.0.1:${helper_port}/" --robots=0
+helper silent
+check silent "failed -" "http://127.0.0.1:${helper_port}/" --robots=0 \
+    --timeout=4
+if "$python" "$(nativepath "${tmpdir}/helper.py")" probe; then
+    helper queue
+    check connect-timeout "failed connect" \
+        "http://127.0.0.1:${helper_port}/" --robots=0 --timeout=4
+fi

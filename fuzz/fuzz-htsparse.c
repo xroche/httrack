@@ -105,7 +105,6 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   LLint stat_fragment = 0, makestat_total = 0;
   TStamp makestat_time = 0;
   int makestat_lnk = 0;
-  hts_boolean seed_failed = HTS_FALSE;
   int seed_failure = 0;
   char base[HTS_URLMAXSIZE * 2] = "";
   char codebase[HTS_URLMAXSIZE * 2] = "";
@@ -215,7 +214,6 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   stre.makestat_total_ = &makestat_total;
   stre.makestat_lnk_ = &makestat_lnk;
   stre.maketrack_fp = NULL;
-  stre.seed_failed_ = &seed_failed;
   stre.seed_failure_ = &seed_failure;
 
   (void) htsparse(&str, &stre);

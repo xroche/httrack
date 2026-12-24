@@ -2999,12 +2999,23 @@ static void back_slot_close_fail(httrackp *opt, struct_back *sback, const int p,
   back_slot_fail(opt, sback, p, statuscode, msg);
 }
 
+/* Has slot p's socket connected before, kept alive or past its TLS handshake?
+   Ask before the socket is closed. */
+static hts_boolean back_was_connected(const struct_back *sback, const int p) {
+  return sback->connect_fallback[p].reused
+#if HTS_USEOPENSSL
+         || sback->lnk[p].r.ssl_con != NULL
+#endif
+      ;
+}
+
 /* Fail slot p, out of addresses. A refused address keeps its status. */
-static void back_connect_fail(httrackp *opt, struct_back *sback, const int p) {
+static void back_connect_fail(httrackp *opt, struct_back *sback, const int p,
+                              const hts_boolean was_connected) {
   const hts_boolean refused =
       sback->lnk[p].r.statuscode == STATUSCODE_ADDR_REFUSED;
 
-  sback->end[p].connect_failed = !refused;
+  sback->end[p].connect_failed = !refused && !was_connected;
   back_slot_close_fail(opt, sback, p,
                        refused ? STATUSCODE_ADDR_REFUSED : STATUSCODE_CONNERROR,
                        refused ? NULL : "Connect Error");
@@ -4630,8 +4641,6 @@ static void back_wait_register_sockets(back_wait_state *w, httrackp *opt,
           }
         } else {
           back[i].r.statuscode = STATUSCODE_CONNERROR;
-          sback->end[i].connect_failed =
-              back_status(&back[i]) == STATUS_CONNECTING;
           if (back_status(&back[i]) == STATUS_CONNECTING)
             strcpybuff(back[i].r.msg, "Connect Error");
           else
@@ -4748,10 +4757,12 @@ static void back_wait_connect(back_wait_state *w, httrackp *opt,
   if (dispo) { // socket ready: connect() finished (ok or failed)
     // probe SO_ERROR and, on failure, fall back to the next address
     if (connect_socket_error(back[i].r.soc) != 0) {
+      const hts_boolean was_connected = back_was_connected(sback, i);
+
       if (back_reconnect_reused(opt, sback, i))
         return;
       if (!back_connect_next(opt, sback, i, HTS_FALSE))
-        back_connect_fail(opt, sback, i);
+        back_connect_fail(opt, sback, i, was_connected);
       return; // reconnected (stay connecting) or failed
     }
     // Start next time at a fallback or skipped address that worked.
@@ -6356,8 +6367,10 @@ static void back_wait_check_timeouts(httrackp *opt, struct_back *sback,
           if (back_connect_fallback_due(cf->addr_index, cf->addr_count,
                                         cf->timeout_since, act_mono,
                                         back[i].timeout)) {
+            const hts_boolean was_connected = back_was_connected(sback, i);
+
             if (!back_connect_next(opt, sback, i, HTS_TRUE))
-              back_connect_fail(opt, sback, i);
+              back_connect_fail(opt, sback, i, was_connected);
             continue;
           }
         }
@@ -6367,10 +6380,11 @@ static void back_wait_check_timeouts(httrackp *opt, struct_back *sback,
 
           hts_log_print(opt, LOG_DEBUG, "connection timed out for %s%s",
                         adr_nologin(opt, back[i].url_adr), back[i].url_fil);
+          sback->end[i].connect_failed =
+              slot_status == STATUS_CONNECTING && !back_was_connected(sback, i);
           if (back[i].r.soc != INVALID_SOCKET) {
             deletehttp(&back[i].r);
           }
-          sback->end[i].connect_failed = slot_status == STATUS_CONNECTING;
           back_slot_fail(opt, sback, i, STATUSCODE_TIMEOUT,
                          slot_status == STATUS_CONNECTING ? "Connect Time Out"
                          : slot_status == STATUS_SSL_WAIT_HANDSHAKE
