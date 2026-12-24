@@ -24,7 +24,7 @@ jobs:
   # A pull request skips the jobs that need a full run, unless ci-scope asks for them.
   scope:
     name: scope (pull-request subset or full)
-    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'rowie3' || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'selfhosted-linux' || 'ubuntu-24.04' }}
     permissions:
       contents: read
       pull-requests: read
@@ -54,7 +54,7 @@ jobs:
           - { arch: arm64, runner: ubuntu-24.04-arm, cc: gcc, cflags: "-g -O2" }
     uses: ./.github/workflows/build-leg.yml
     with:
-      runner: ${{ matrix.runner == 'ubuntu-24.04' && vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'rowie3' || matrix.runner }}
+      runner: ${{ matrix.runner == 'ubuntu-24.04' && vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'selfhosted-linux' || matrix.runner }}
       cc: ${{ matrix.cc }}
       cflags: ${{ matrix.cflags }}
       werror: --enable-werror
@@ -73,7 +73,7 @@ jobs:
           - { arch: x86-64, runner: ubuntu-24.04, cc: gcc, label: " -O3 -flto", cflags: "-g -O3 -flto=auto -ffat-lto-objects", werror: "" }
     uses: ./.github/workflows/build-leg.yml
     with:
-      runner: ${{ matrix.runner == 'ubuntu-24.04' && vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'rowie3' || matrix.runner }}
+      runner: ${{ matrix.runner == 'ubuntu-24.04' && vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'selfhosted-linux' || matrix.runner }}
       cc: ${{ matrix.cc }}
       cflags: ${{ matrix.cflags }}
       werror: ${{ matrix.werror }}
@@ -83,7 +83,7 @@ jobs:
     name: build (no python3, Debian buildd)
     needs: scope
     if: needs.scope.outputs.full == 'true'
-    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'rowie3' || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'selfhosted-linux' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -214,7 +214,7 @@ jobs:
   # job alone left that untested on Linux.
   webhttrack-linux:
     name: webhttrack smoke (Linux x86-64)
-    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'rowie3' || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'selfhosted-linux' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -248,7 +248,7 @@ jobs:
     name: build (linux i386, gcc -m32)
     needs: scope
     if: needs.scope.outputs.full == 'true'
-    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'rowie3' || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'selfhosted-linux' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -388,7 +388,7 @@ jobs:
   # runs even after another fails, so each one reports.
   variants:
     name: build variants (fuzzers, OpenSSL API, no self-tests)
-    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'rowie3' || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'selfhosted-linux' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -510,7 +510,7 @@ jobs:
     name: build (no openssl, --disable-https)
     needs: scope
     if: needs.scope.outputs.full == 'true'
-    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'rowie3' || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'selfhosted-linux' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -584,7 +584,7 @@ jobs:
     name: distcheck (release tarball)
     needs: scope
     if: needs.scope.outputs.full == 'true'
-    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'rowie3' || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'selfhosted-linux' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -610,7 +610,7 @@ jobs:
     name: DCO sign-off
     # Only checkable on a PR, where we have the base..head commit range.
     if: github.event_name == 'pull_request'
-    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'rowie3' || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'selfhosted-linux' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -640,7 +640,7 @@ jobs:
   # Every check that reads the tree without building it, on one runner.
   lint:
     name: lint (scripts, format, docs)
-    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'rowie3' || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'selfhosted-linux' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -916,7 +916,7 @@ jobs:
       - distcheck
       - dco
       - lint
-    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'rowie3' || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'selfhosted-linux' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
