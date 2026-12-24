@@ -720,12 +720,14 @@ static hts_boolean wp_decoded_address_ok(const char *d, hts_boolean web_only,
   static const char *const web[] = {HTS_SPAN_WORDS("http", "https", "ftp")};
   hts_boolean behind = HTS_FALSE;
 
-  while (*d == ' ')
+  if (raw && !wp_printable(d, HTS_TRUE))
+    return HTS_FALSE;
+  /* a decoded control byte must not hide an '@' or a scheme from the tests */
+  while (*d != '\0' && (unsigned char) *d <= ' ')
     d++;
   if (*d == '@' || (web_only && wp_has_file_scheme(d)) ||
       strstrcase(d, POSTTOK) != NULL ||
-      strstrcase(d, HTS_BUNDLE_SUFFIX) != NULL ||
-      (raw && !wp_printable(d, HTS_TRUE)))
+      strstrcase(d, HTS_BUNDLE_SUFFIX) != NULL)
     return HTS_FALSE;
   if (!web_only)
     return HTS_TRUE;

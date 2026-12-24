@@ -1027,8 +1027,16 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
     static const char *const sitemap[] = {"--sitemap-url", "http://a/\033x",
                                           "--sitemap-url", "http://a/%1Bx"};
 
+    /* a decoded control byte hides no '@' or scheme */
+    static const char *const hidden[] = {"--sitemap-url", "%0A%40list",
+                                         "--sitemap-url", "%09@list",
+                                         "--sitemap-url", "%0Ajavascript:x"};
+
     assertf(!hts_winprofile_allowed(sitemap, 2));
     assertf(hts_winprofile_allowed(sitemap + 2, 2));
+    assertf(!hts_winprofile_allowed(hidden, 2));
+    assertf(!hts_winprofile_allowed(hidden + 2, 2));
+    assertf(!hts_winprofile_allowed(hidden + 4, 2));
   }
   {
     static const char *const proxied[] = {"-P", "p:3128",

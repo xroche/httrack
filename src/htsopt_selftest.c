@@ -3401,6 +3401,8 @@ static const words_case words_cases[] = {
     WD(2, "..", "http://a/#httrack-bundle=a", "-r3"),
     WD(3, "...", "http://a/#httrack-bundle=a", "-F", "X-A: b"),
     /* an escaped control byte stays escaped in the request */
+    WD(1, "x", "%0A%40list"),
+    WD(1, "x", "%09@list"),
     WD(1, ".", "http://a/search?q=a%0Ab"),
     WD(1, ".", "http://a/?q=%0D%0A"),
     WD(1, ".", "http://a/?q=a%09b"),
