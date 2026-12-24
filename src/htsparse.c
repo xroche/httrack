@@ -2605,26 +2605,27 @@ static void parse_emit_footer(parse_state *const ps, const httrackp *const opt,
   }
 }
 
-/* Is the cursor inside the start or end tag the reader read last? */
+/* Is the cursor inside the start or end tag the reader read last? Unlike
+   tag.intag, it is false in a comment or a script body, and true in a handler
+   value. */
 static hts_boolean in_read_tag(const parse_state *const ps) {
   return ps->tag.cur_end != NULL && ps->html < ps->tag.cur_end;
 }
 
-/* Does the '>' at the cursor end the open tag? In a read tag only its last
+/* Does the '>' at the cursor end the tag it is in? In a read tag only its last
    byte does. */
 static hts_boolean gt_ends_tag(const parse_state *const ps) {
-  return !in_read_tag(ps) ||
-         (!ps->tag.cur.cut && ps->html + 1 == ps->tag.cur_end);
+  return !in_read_tag(ps) || ps->html + 1 == ps->tag.cur_end;
 }
 
 /* Is the cursor in a part of the read tag that is copied but never read? An
-   end tag offers no attribute, and a cut tag none past those it keeps. */
+   end tag offers no attribute, and the attributes of a cut tag stop before
+   the one the page end cuts. */
 static hts_boolean in_unread_tag_part(const parse_state *const ps) {
   const hts_span attrs = ps->tag.cur.attrs;
 
   return in_read_tag(ps) &&
-         (ps->tag.cur.kind == HTS_TAG_END ||
-          (ps->tag.cur.cut && ps->html >= attrs.p + attrs.len));
+         (ps->tag.cur.kind == HTS_TAG_END || ps->html >= attrs.p + attrs.len);
 }
 
 /* Return the first attribute of the read tag whose value ends at or after s,
@@ -2641,16 +2642,9 @@ static const hts_tag_attr *attr_value_at(parse_state *const ps,
 }
 
 /* Return where the value of the read tag's attribute holding s ends, or NULL
-   when s is in none. Call it with an s that never moves back. */
+   past the last one. Call it with an s in a value that never moves back. */
 static const char *handler_end_at(parse_state *const ps, const char *const s) {
-  const hts_tag_attr *at;
-
-  if (!in_read_tag(ps))
-    return NULL;
-  at = attr_value_at(ps, s);
-  if (at != NULL && at->quote != HTS_TAG_NO_VALUE && s >= at->value.p)
-    return ps->tag.value_end;
-  return NULL;
+  return attr_value_at(ps, s) != NULL ? ps->tag.value_end : NULL;
 }
 
 /* Can the automaton read the handler value [from, end) as JavaScript? Not when
@@ -2665,7 +2659,7 @@ static hts_boolean handler_is_plain_js(const char *from, const char *end) {
   return HTS_TRUE;
 }
 
-/* Walk the open tag's attributes up to the cursor. Returns the cursor when an
+/* Walk the read tag's attributes up to the cursor. Returns the cursor when an
    attribute starts there, a later byte when the cursor is inside the one
    before, or an earlier byte when none is left. */
 static const char *tag_attr_walk(parse_state *const ps) {
@@ -2686,23 +2680,25 @@ static hts_boolean at_tag_attr(parse_state *const ps) {
 /* Is the cursor where a value of the read tag ends? On a quote, that quote
    closes the value. Call it with a cursor that never moves back. */
 static hts_boolean at_value_close(parse_state *const ps) {
-  return attr_value_at(ps, ps->html) != NULL && ps->tag.value_end == ps->html;
+  // past the last value, value_end is behind the cursor
+  (void) attr_value_at(ps, ps->html);
+  return ps->tag.value_end == ps->html;
 }
 
-/* In a read tag, a word inside another attribute's value is text (Chrome). */
+/* May the word at the cursor be an attribute? Not a word inside another
+   attribute's value, as in Chrome, except in HTML a script writes. */
 static hts_boolean word_may_be_attr(parse_state *const ps) {
-  return !in_read_tag(ps) || ps->script.inscriptgen || ps->script.inscript ||
-         !ps->tag.intag_start_valid || at_tag_attr(ps);
+  return ps->script.inscriptgen || at_tag_attr(ps);
 }
 
-/* Is the open tag of this kind and name? */
+/* Is the read tag of this kind and name? */
 static hts_boolean tag_read_is(const parse_state *const ps,
                                const hts_tag_kind kind,
                                const char *const name) {
   return ps->tag.cur.kind == kind && hts_tag_is(&ps->tag.cur, name);
 }
 
-/* Is the open tag a start tag called name? */
+/* Is the read tag a start tag called name? */
 static hts_boolean tag_name_is(const parse_state *const ps,
                                const char *const name) {
   return tag_read_is(ps, HTS_TAG_START, name);
@@ -3111,7 +3107,7 @@ static HTS_ALWAYS_INLINE void parse_dirty_scan(parse_state *const ps,
     noparse = HTS_TRUE;
 
   // a quote that closes a value opens no string, as in Chrome
-  if (!ps->script.inscript && in_read_tag(ps) && at_value_close(ps))
+  if (at_value_close(ps))
     noparse = HTS_TRUE;
 
   if (!noparse) {
@@ -3499,7 +3495,6 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
                 hts_min_size(window, (size_t) (r->adr + r->size - ps->html)));
             const char *const end = rest.p + rest.len;
             const char *a = NULL;
-            const char *b = end;
             hts_tag_attr at;
 
             while (hts_tag_attr_next(&rest, &at)) {
@@ -3508,8 +3503,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
                 a = at.name.p;
             }
             // the walk stops at the '>', at the '/' of "/>", or at end
-            if (rest.len != 0) // at end, *rest.p is past the window
-              b = *rest.p == '/' ? rest.p + 1 : rest.p;
+            const char *const b = *rest.p == '/' ? rest.p + 1 : rest.p;
             // the swap drops the byte before codebase=, so it must be a blank
             if (a != NULL && is_realspace(a[-1])) {
               if (b < end) {

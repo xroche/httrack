@@ -52,8 +52,9 @@ cat >"$tmp/page" <<'EOF'
 </body></html>
 EOF
 
-# A quote with no closing match runs on, to the page end if need be. Each row,
-# blank-line separated, is a page of its own so that it cannot end another.
+# Each row reads as a browser tokenizes HTML (WHATWG), so a value runs to its
+# closing quote, to the page end if need be. Each row, blank-line separated, is
+# a page of its own so that it cannot end another.
 cat >"$tmp/sloppy" <<'EOF'
 <td style="width:10px><a href=/n51.html>a</a></td><td><a href=/n52.html>b</a></td><img src="/n53.gif">
 

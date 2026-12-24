@@ -84,6 +84,7 @@ page gen-write "<a onclick=\"document.write('<img src=@F>')\">t</a>"
 
 # -%P finds quoted strings anywhere, but not in what the reader never reads
 page dirty-cut "<a href=@F data=('@N')"
+page dirty-cut-quote '<a href=@F x=( "@N"'
 page dirty-decl "<?x a=('@N') ?><a href=@F>t</a>"
 page dirty-end-quoted '</a href="@N"><a href=@F>t</a>'
 page dirty-end-handler "</p onclick=\"location='@N'\"><a href=@F>t</a>"
