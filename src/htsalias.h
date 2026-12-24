@@ -118,6 +118,9 @@ hts_optdanger optdanger_of(int p);
    the first hts_optalias row spelling it alone, else hts_optdanger_short_only,
    else HTS_OPTDANGER_UNSET. */
 hts_optdanger optdanger_short(const char *name);
+/* Does the short option NAME (-P, -%X or its spelling -&X) route the crawl
+   through a proxy or extra headers, which a login bundle must not reach? */
+hts_boolean optexposes_bundle(const char *name);
 const char *hts_gethome(void);
 void expand_home(String * str);
 

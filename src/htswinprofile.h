@@ -48,8 +48,9 @@ HTS_CHECK_RESULT hts_boolean hts_winprofile_allowed(const char *const *words,
                                                     size_t n);
 
 /* Does W, a word the command line reads as a start URL or a filter rule,
-   hold no post file, login bundle, '@' word or control byte, also once
-   decoded? A local file, a login (user:pw@host) and any scheme pass. */
+   hold no post file, '@' word or control byte, also once decoded? A local
+   file, a login (user:pw@host) and any scheme pass, and a login bundle when
+   a URL box in a profile may hold it. */
 HTS_CHECK_RESULT hts_boolean hts_words_address_ok(const char *w);
 
 #endif

@@ -1085,6 +1085,11 @@ hts_optdanger optdanger_short(const char *name) {
   return HTS_OPTDANGER_UNSET;
 }
 
+hts_boolean optexposes_bundle(const char *name) {
+  return strcmp(name, "-P") == 0 || strcmp(name, "-%X") == 0 ||
+         strcmp(name, "-&X") == 0;
+}
+
 const char *optreal_value(int p) { return hts_optalias[p][1]; }
 
 const char *optalias_value(int p) { return hts_optalias[p][0]; }

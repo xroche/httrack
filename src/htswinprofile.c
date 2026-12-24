@@ -876,8 +876,10 @@ static hts_boolean wp_address_ok(const char *w) {
 }
 
 hts_boolean hts_words_address_ok(const char *w) {
-  return wp_address_check(w, HTS_FALSE) &&
-         strstrcase(w, HTS_BUNDLE_SUFFIX) == NULL;
+  /* a login bundle only on the URL it is named after, never in a filter */
+  if (strstrcase(w, HTS_BUNDLE_SUFFIX) != NULL)
+    return w[0] != '+' && w[0] != '-' && wp_address_check(w, HTS_TRUE);
+  return wp_address_check(w, HTS_FALSE);
 }
 
 /* hts_scan_token() over KEY's value: each --host-alias rule, glued across a
@@ -1266,7 +1268,6 @@ static hts_boolean wp_word_allowed(const char *w, const char *value,
 /* An option that only passed hts_check_option() is refused here. */
 HTSEXT_API hts_boolean hts_profile_words_safe(int n, const char *const *words,
                                               int *bad_index) {
-  static const char *const exposing[] = {"-P", "-%X", "-&X", NULL};
   hts_boolean exposed = HTS_FALSE;
   int i, bundle = -1;
 
@@ -1287,7 +1288,7 @@ HTSEXT_API hts_boolean hts_profile_words_safe(int n, const char *const *words,
         *bad_index = i;
       return HTS_FALSE;
     }
-    if (wp_in(words[i], exposing, -1))
+    if (optexposes_bundle(words[i]))
       exposed = HTS_TRUE;
     else if (bundle < 0 && words[i][0] != '+' && words[i][0] != '-' &&
              strstrcase(words[i], HTS_BUNDLE_SUFFIX) != NULL)

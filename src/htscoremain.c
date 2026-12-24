@@ -939,21 +939,33 @@ static const struct {
     {"-@c", GLUE_NUMBER, INT_MAX, 3},
     {"-@s", GLUE_NUMBER, INT_MAX, 3}};
 
-/* Sets *DANGER, unless DANGER is NULL, when an option of class D makes its
-   word dangerous. An address class judges VALUE, and a NULL VALUE is judged
-   where the value is read. */
-static void danger_mark(hts_boolean *danger, hts_optdanger d,
+/* What the walk learns about one word of hts_words_dangerous(). */
+typedef struct check_danger {
+  hts_boolean danger;  /* the word is dangerous */
+  hts_boolean bundle;  /* it names a login bundle */
+  hts_boolean exposes; /* it sets a proxy or an extra header */
+} check_danger;
+
+/* Fills DANGER, unless it is NULL, for the option NAME (NULL for a bare word)
+   of class D. An address class judges VALUE, and a NULL VALUE is judged where
+   the value is read. */
+static void danger_mark(check_danger *danger, const char *name, hts_optdanger d,
                         const char *value) {
   if (danger == NULL)
     return;
+  if (name != NULL && optexposes_bundle(name))
+    danger->exposes = HTS_TRUE;
   switch (d) {
   case HTS_OPTDANGER_UNSET:
   case HTS_OPTDANGER_DANGEROUS:
-    *danger = HTS_TRUE;
+    danger->danger = HTS_TRUE;
     break;
   case HTS_OPTDANGER_ADDRESS:
     if (value != NULL && !hts_words_address_ok(value))
-      *danger = HTS_TRUE;
+      danger->danger = HTS_TRUE;
+    if (value != NULL && value[0] != '+' && value[0] != '-' &&
+        strstrcase(value, HTS_BUNDLE_SUFFIX) != NULL)
+      danger->bundle = HTS_TRUE;
     break;
   case HTS_OPTDANGER_HARMLESS:
     break;
@@ -962,7 +974,7 @@ static void danger_mark(hts_boolean *danger, hts_optdanger d,
 
 /* Is the short form in word one the parse loop reads, with its glued values?
    Each option it names marks DANGER as danger_mark() does. */
-static hts_live_result check_short(const char *word, hts_boolean *danger) {
+static hts_live_result check_short(const char *word, check_danger *danger) {
   size_t at = 1;
 
   while (word[at] != '\0') {
@@ -986,7 +998,7 @@ static hts_live_result check_short(const char *word, hts_boolean *danger) {
       return HTS_LIVE_BAD_VALUE;
     if (!optcluster_next(word, &at, HTS_BUF(name)))
       return HTS_LIVE_UNKNOWN;
-    danger_mark(danger, optdanger_short(name), NULL);
+    danger_mark(danger, name, optdanger_short(name), NULL);
     /* -&P is -%P, so the name past its dash is as long as its spelling */
     start = from + strlen(name + 1);
     pos = optreal_find(name);
@@ -1151,7 +1163,7 @@ void cmdl_clean_word(char *word) {
 }
 
 /* hts_check_option(), marking DANGER as danger_mark() does. */
-static hts_live_result check_option(const char *raw, hts_boolean *danger) {
+static hts_live_result check_option(const char *raw, check_danger *danger) {
   char BIGSTK argbuf[2][HTS_CDLMAXSIZE];
   char *ret_argv[2] = {argbuf[0], argbuf[1]};
   char BIGSTK arg[HTS_CDLMAXSIZE];
@@ -1168,7 +1180,7 @@ static hts_live_result check_option(const char *raw, hts_boolean *danger) {
     return HTS_LIVE_BAD_VALUE;
   /* a URL, a scan rule or an empty word, but every --word is an option */
   if (strncmp(arg, "--", 2) != 0 && !hts_rule_would_be_read_as_opt(arg)) {
-    danger_mark(danger, HTS_OPTDANGER_ADDRESS, arg);
+    danger_mark(danger, NULL, HTS_OPTDANGER_ADDRESS, arg);
     return hts_is_quoted(hts_span_of(arg)) || (arg[0] != '+' && arg[0] != '-' &&
                                                hts_bundle_refusal(arg) != NULL)
                ? HTS_LIVE_BAD_VALUE
@@ -1191,7 +1203,7 @@ static hts_live_result check_option(const char *raw, hts_boolean *danger) {
       return strncmp(error, "Unknown option", 14) == 0 ? HTS_LIVE_UNKNOWN
                                                        : HTS_LIVE_BAD_VALUE;
     /* a value glued with = is judged here, --allow=x as its rule +x */
-    danger_mark(danger, optdanger_of(pos),
+    danger_mark(danger, argbuf[0], optdanger_of(pos),
                 used == 2 ? NULL : argbuf[ret_argc == 2 ? 1 : 0]);
     /* the actions the parse loop takes as --word; it refuses any other */
     if (strncmp(argbuf[0], "--", 2) == 0)
@@ -1450,7 +1462,7 @@ static int cmdl_cluster_params(cmdl_argv *cmd, const char *word, int argc,
 /* The verdict on the cleaned word at *na and the values it takes, stepping *na
    past them all, and marking DANGER as danger_mark() does. */
 static hts_live_result check_argv_word(int argc, char *const *words, int *na,
-                                       hts_boolean *danger) {
+                                       check_danger *danger) {
   char BIGSTK argbuf[2][HTS_CDLMAXSIZE];
   char *tmp_argv[2] = {argbuf[0], argbuf[1]};
   char error[HTS_CDLMAXSIZE];
@@ -1476,7 +1488,7 @@ static hts_live_result check_argv_word(int argc, char *const *words, int *na,
       HTS_LIVE_OK)
     return r;
   if (used == 2 && tmp_argc == 2) {
-    danger_mark(danger, optdanger_short(argbuf[0]), argbuf[1]);
+    danger_mark(danger, argbuf[0], optdanger_short(argbuf[0]), argbuf[1]);
     return check_detached(argbuf[0], argbuf[1]);
   }
   if (tmp_argc == 1 && hts_rule_would_be_read_as_opt(argbuf[0]) &&
@@ -1490,7 +1502,7 @@ static hts_live_result check_argv_word(int argc, char *const *words, int *na,
       if (value == -2)
         return HTS_LIVE_BAD_VALUE;
       if (value >= 0)
-        danger_mark(danger, optdanger_short(name), words[value]);
+        danger_mark(danger, name, optdanger_short(name), words[value]);
       if (value >= 0 && (r = check_detached(name, words[value])) != HTS_LIVE_OK)
         return r;
     }
@@ -1506,10 +1518,13 @@ static void words_mark(hts_boolean *marks, int from, int to) {
 
 /* hts_check_argv(), unless MARKS is not NULL: then the walk sets MARKS[i] for
    each word i of an option danger_mark() marks or the command line refuses,
-   with the values it takes, and goes on to the end. */
+   with the values it takes, and goes on to the end. A login bundle is marked
+   too when a proxy or an extra header is on the line. */
 static hts_live_result check_argv_all(int argc, const char *const *argv,
                                       int *bad_index, hts_boolean *marks) {
   char **words;
+  hts_boolean *bundled = NULL;
+  hts_boolean exposed = HTS_FALSE;
   hts_live_result r = HTS_LIVE_OK;
   int bad = -1, na;
 
@@ -1532,7 +1547,10 @@ static hts_live_result check_argv_all(int argc, const char *const *argv,
       return HTS_LIVE_BAD_VALUE;
     }
   }
-  if ((words = calloct((size_t) argc, sizeof(*words))) == NULL) {
+  if ((words = calloct((size_t) argc, sizeof(*words))) == NULL ||
+      (marks != NULL &&
+       (bundled = calloct((size_t) argc, sizeof(*bundled))) == NULL)) {
+    freet(words);
     words_mark(marks, 1, argc);
     return HTS_LIVE_BAD_VALUE;
   }
@@ -1545,16 +1563,23 @@ static hts_live_result check_argv_all(int argc, const char *const *argv,
   if (r != HTS_LIVE_OK)
     words_mark(marks, 1, argc);
   for (na = 1; na < argc && r == HTS_LIVE_OK;) {
-    hts_boolean danger = HTS_FALSE;
+    check_danger danger = {HTS_FALSE, HTS_FALSE, HTS_FALSE};
 
     bad = na;
     r = check_argv_word(argc, words, &na, marks != NULL ? &danger : NULL);
-    if (marks != NULL && (danger || r != HTS_LIVE_OK)) {
+    exposed = exposed || danger.exposes;
+    if (marks != NULL && (danger.danger || r != HTS_LIVE_OK)) {
       na = hts_max_int(na, bad + 1);
       words_mark(marks, bad, na);
       r = HTS_LIVE_OK;
-    }
+    } else if (danger.bundle)
+      words_mark(bundled, bad, na);
   }
+  /* the proxy or the header would see the login bundle */
+  for (na = 0; exposed && marks != NULL && na < argc; na++)
+    if (bundled[na])
+      marks[na] = HTS_TRUE;
+  freet(bundled);
   if (r == HTS_LIVE_OK)
     bad = -1;
   if (bad_index != NULL)

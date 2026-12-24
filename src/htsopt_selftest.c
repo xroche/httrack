@@ -3290,9 +3290,26 @@ static const words_case words_cases[] = {
     /* addresses */
     WD(1, 0x1, "http://a/?>postfile:hts-post0"),
     WD(1, 0x1, "@list"),
-    WD(1, 0x1, "http://a/#httrack-bundle=a"),
     WD(1, 0x1, "http://a/%23httrack-bundle=a"),
+    /* a login bundle named after another host */
+    WD(1, 0x1, "https://github.com/#httrack-bundle=other.com"),
+    WD(1, 0x1, "http://www.10.0.0.1/#httrack-bundle=10.0.0.1"),
+    WD(1, 0x1, "http://a/x%23y#httrack-bundle=a"),
+    WD(1, 0x1, "http://a/#httrack-bundle=a#httrack-bundle=a"),
+    WD(1, 0x1, "http://a/#HTTRACK-BUNDLE=a"),
+    WD(1, 0x1, "http://u@a/#httrack-bundle=a"),
+    WD(1, 0x1, "http:a#httrack-bundle=a"),
+    WD(1, 0x1, "+http://a/#httrack-bundle=a"),
+    /* a proxy or an extra header would see the login bundle */
     WD(3, 0x4, "-P", "proxy:8080", "http://a/#httrack-bundle=a"),
+    WD(2, 0x2, "--proxy=proxy:8080", "http://a/#httrack-bundle=a"),
+    WD(3, 0x4, "-qP", "proxy:8080", "http://a/#httrack-bundle=a"),
+    WD(3, 0x1, "http://a/#httrack-bundle=a", "-%X", "X-A: b"),
+    WD(3, 0x1, "http://a/#httrack-bundle=a", "-&X", "X-A: b"),
+    WD(2, 0x1, "http://a/#httrack-bundle=a", "--headers=X-A: b"),
+    WD(4, 0xC, "-P", "p:1", "--add", "http://a/#httrack-bundle=a"),
+    WD(4, 0x9, "http://a/#httrack-bundle=a", "-P", "p:1",
+       "http://b/#httrack-bundle=b"),
     WD(1, 0x1, "+a\001b"),
     /* fail closed */
     WD(1, 0x1, "--bogus"),
@@ -3314,7 +3331,7 @@ static const words_case words_cases[] = {
     WD(6, 0x1B, "-V", "x", "http://a/", "-O", "y", "-r3"),
     WD(4, 0xD, "--bogus", "http://a/", "-%W", "x"),
     WD(5, 0x16, "-c8", "-%mu", "@x", "+*.png", "-%L"),
-    WD(2, 0x3, "--add", "http://a/#httrack-bundle=a"),
+    WD(2, 0x3, "--add", "http://a/#httrack-bundle=b"),
     WD(2, 0x3, "-%mu", "http://a/?>postfile:x"),
     /* harmless */
     WD(0, 0x0, NULL),
@@ -3351,6 +3368,13 @@ static const words_case words_cases[] = {
     WD(2, 0x0, "-%mu", "user:pw@host:8080/x"),
     WD(1, 0x0, "intranet:8000/wiki"),
     WD(1, 0x0, "localhost:8080"),
+    /* a login bundle named after its host or its registrable domain */
+    WD(1, 0x0, "http://a/#httrack-bundle=a"),
+    WD(1, 0x0, "https://github.com/#httrack-bundle=github.com"),
+    WD(1, 0x0, "https://www.github.com/login#httrack-bundle=github.com"),
+    WD(2, 0x0, "--add", "http://a/#httrack-bundle=a"),
+    WD(2, 0x0, "http://a/#httrack-bundle=a", "-r3"),
+    WD(3, 0x0, "http://a/#httrack-bundle=a", "-F", "X-A: b"),
 };
 
 /* Combined class of the short options in the cluster SHRT, as its row must
