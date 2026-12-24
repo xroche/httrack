@@ -18,7 +18,8 @@ permissions:
 
 concurrency:
   group: httraqt-${{ github.ref }}
-  cancel-in-progress: true
+  # Never cancel on master, where the Windows job needs about 40 minutes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # Unofficial mirror of the SourceForge tree, so no PR depends on a third-party host.
@@ -28,7 +29,8 @@ env:
   HTTRAQT_REF: a1175565c61ab9afd7bda2dc96ed1182c2d44ec3  # 1.4.11 + cmake patch, upstream HEAD since 2023-01-06
   # Our maintained fork. Move this pin when an engine API change needs a GUI fix.
   HTTRAQT_FORK_REPO: https://github.com/xroche/httraqt.git
-  HTTRAQT_FORK_REF: aa52e76a2d5eeb4c1d723011e74130967d66edd1  # xroche/httraqt#37, HTTraQt Help opens the engine's html folder
+  HTTRAQT_FORK_REF: 1db21d587ef0f7ca3ec645f040be4481b30aa182  # xroche/httraqt#91, expects the Windows engine to accept --check-cert
+  QT_VERSION: 6.8.3  # what the fork's own Windows job builds with
 
 jobs:
   build:
@@ -140,3 +142,133 @@ jobs:
           bin="$RUNNER_TEMP/httraqt-bld/httraqt"
           ldd "$bin" | grep -E "libhttrack\.so.* => $PREFIX/lib/" \
             || { ldd "$bin"; exit 1; }
+
+  # Too slow for a pull request, so it runs after each master push, weekly and on
+  # demand.
+  windows:
+    name: build and test HTTraQt (fork, Windows x64) against this branch
+    if: github.event_name != 'pull_request'
+    runs-on: windows-2022
+    timeout-minutes: 90
+    env:
+      VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg_cache
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      # The engine steps follow windows-build.yml.
+      - name: Prepare the vcpkg toolchain
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $msbuild = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild `
+            -find MSBuild\**\Bin\MSBuild.exe | Select-Object -First 1
+          if (-not $msbuild) { throw "MSBuild not found" }
+          "MSBUILD=$msbuild" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "INST=$env:RUNNER_TEMP\httrack-prefix" | Out-File -FilePath $env:GITHUB_ENV -Append
+          vcpkg integrate install
+          New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
+          $root = if ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { "C:\vcpkg" }
+          $baseline = (Get-Content src/vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'
+          if (-not $baseline) { throw "no builtin-baseline in src/vcpkg.json" }
+          git -C $root fetch --no-tags origin $baseline
+          if ($LASTEXITCODE -ne 0) { throw "could not fetch vcpkg baseline $baseline" }
+          git -C $root checkout $baseline -- versions
+          if ($LASTEXITCODE -ne 0) { throw "could not check out versions/ at $baseline" }
+
+      # Restore only, because windows-build.yml writes these entries.
+      - name: Restore the vcpkg binary archives
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ github.workspace }}\vcpkg_cache
+          key: vcpkg-x64-${{ hashFiles('src/vcpkg.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vcpkg-x64-${{ hashFiles('src/vcpkg.json') }}-
+            vcpkg-x64-
+
+      - name: Build and install libhttrack
+        shell: pwsh
+        run: |
+          # windows-install.ps1 installs httrack.exe too, so build it.
+          foreach ($proj in @("libhttrack", "httrack")) {
+            & $env:MSBUILD "src\$proj.vcxproj" /m /p:Configuration=Release /p:Platform=x64 /p:VcpkgEnableManifest=true
+            if ($LASTEXITCODE -ne 0) { throw "$proj failed" }
+          }
+          & tools/windows-install.ps1 -Prefix $env:INST -Platform x64
+          "$env:INST\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Restore Qt
+        id: qt-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}\Qt
+          key: qt-${{ env.QT_VERSION }}-win64_msvc2022_64-aqt
+
+      # Only GitHub-owned actions may run here, so use aqtinstall.
+      - name: Install Qt
+        if: steps.qt-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          python -m pip install --disable-pip-version-check aqtinstall==3.3.0
+          if ($LASTEXITCODE -ne 0) { throw "pip install aqtinstall failed" }
+          python -m aqt install-qt windows desktop $env:QT_VERSION win64_msvc2022_64 --outputdir "$env:RUNNER_TEMP\Qt"
+          if ($LASTEXITCODE -ne 0) { throw "aqt install-qt failed" }
+
+      - name: Put Qt on the path
+        shell: pwsh
+        run: |
+          $qt = "$env:RUNNER_TEMP\Qt\$env:QT_VERSION\msvc2022_64"
+          if (-not (Test-Path "$qt\bin\Qt6Core.dll")) { throw "no Qt under $qt" }
+          "QT_DIR=$qt" | Out-File -FilePath $env:GITHUB_ENV -Append
+          "$qt\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
+
+      - name: Fetch HTTraQt
+        shell: bash
+        run: |
+          set -euo pipefail
+          tree="$RUNNER_TEMP/httraqt"
+          rm -rf "$tree"
+          git init -q "$tree"
+          ok=
+          for attempt in 1 2 3; do
+            if git -C "$tree" fetch -q --depth 1 "$HTTRAQT_FORK_REPO" "$HTTRAQT_FORK_REF"; then ok=1; break; fi
+            echo "fetch failed (attempt $attempt)"
+            [ "$attempt" -eq 3 ] || sleep $((attempt * 15))
+          done
+          [ -n "$ok" ] || { echo "::error::cannot reach $HTTRAQT_FORK_REPO"; exit 1; }
+          git -C "$tree" checkout -q --detach FETCH_HEAD
+
+      # The login browser needs Qt WebEngine and does not test the engine, so turn it off.
+      - name: Configure and build HTTraQt
+        shell: pwsh
+        run: |
+          cmake -S "$env:RUNNER_TEMP\httraqt" -B "$env:RUNNER_TEMP\httraqt-bld" -G "Visual Studio 17 2022" -A x64 `
+            -DCMAKE_PREFIX_PATH="$env:INST;$env:QT_DIR" -DHTTRAQT_LOGIN_BROWSER=OFF 2>&1 | Tee-Object "$env:RUNNER_TEMP\cmake.log"
+          if ($LASTEXITCODE -ne 0) { throw "cmake failed" }
+          # A configure that resolved elsewhere would compile someone else's headers.
+          $want = "httrack header directory found: " + ($env:INST -replace '\\', '/') + "/include/httrack/"
+          if (-not (Select-String -SimpleMatch -Quiet -Path "$env:RUNNER_TEMP\cmake.log" -Pattern $want)) { throw "expected '$want'" }
+          cmake --build "$env:RUNNER_TEMP\httraqt-bld" --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { throw "build failed" }
+
+      - name: Run the HTTraQt tests
+        shell: pwsh
+        run: |
+          ctest --test-dir "$env:RUNNER_TEMP\httraqt-bld" -C Release --output-on-failure --no-tests=error
+          if ($LASTEXITCODE -ne 0) { throw "ctest failed" }
+
+      - name: Start the GUI offscreen on the libhttrack we just built
+        shell: pwsh
+        run: |
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\httraqt-bld\Release\httraqt.exe" -PassThru
+          Start-Sleep -Seconds 10
+          if ($p.HasExited) { throw "httraqt exited with $($p.ExitCode)" }
+          # Check where libhttrack.dll came from, not only that the process is alive.
+          $dll = $p.Modules | Where-Object { $_.ModuleName -eq "libhttrack.dll" } | Select-Object -First 1
+          Stop-Process -Id $p.Id
+          if (-not $dll) { throw "httraqt did not load libhttrack.dll" }
+          if (-not $dll.FileName.StartsWith("$env:INST\bin\", [StringComparison]::OrdinalIgnoreCase)) { throw "libhttrack.dll came from $($dll.FileName)" }
