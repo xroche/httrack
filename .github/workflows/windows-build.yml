@@ -13,7 +13,7 @@ on:
       suite_jobs:
         description: Tests the WSL2 suite runs at once
         type: number
-        default: 4
+        default: 8
 
 permissions:
   contents: read
@@ -560,8 +560,8 @@ jobs:
         # plus the heartbeat's 900s stall window must fit, with 240s to spare.
         timeout-minutes: 50
         env:
-          # One worker per vCPU on the hosted runner.
-          HTTRACK_SUITE_JOBS: ${{ inputs.suite_jobs || 4 }}
+          # Tests mostly wait, so 8 at once beat 4 by 9 minutes on 4 vCPUs.
+          HTTRACK_SUITE_JOBS: ${{ inputs.suite_jobs || 8 }}
           WATCHDOG_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WATCHDOG_REPO: ${{ github.repository }}
           WATCHDOG_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
