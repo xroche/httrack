@@ -50,6 +50,9 @@ page gt-self '<br/> href=@N<a href=@F>t</a>'
 page decl-pi '<?x <a href=@N> ?><a href=@F>t</a>'
 page decl-bang '<!x <a href=@N>><a href=@F>t</a>'
 page decl-digit '</3 href=@N><a href=@F>t</a>'
+# Q9: a word inside another attribute's value is text
+page word-gt "<img title='a > b src=@N '><a href=@F>t</a>"
+page word-value '<a title="x href=@N" href=@F>t</a>'
 # Q12: '<' then a blank or a digit is text
 page text-blank '< a href=@N>t<a href=@F>u</a>'
 page text-digit '<3 href=@N>t<a href=@F>u</a>'

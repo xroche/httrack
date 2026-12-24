@@ -2421,6 +2421,8 @@ typedef struct parse_state {
     const char *cur_end;         /* end of cur.all while it is open, or NULL */
     hts_span attr_rest;          /* what at_tag_attr() has not read yet */
     const char *attr_at;         /* where the last attribute read starts */
+    hts_span close_rest;         /* what at_value_close() has not read yet */
+    const char *close_at;        /* the last closing quote it found */
     const char *intag_startattr; /* start of the current attribute */
     int intag_start_valid;       /* intag_start points at a real tag */
     hts_span meta_refresh;       /* refresh content=, name to value end */
@@ -2670,6 +2672,18 @@ static hts_boolean at_tag_attr(parse_state *const ps) {
   return tag_attr_walk(ps) == ps->html;
 }
 
+/* Is the cursor on a quote that closes a value? It walks forward only. */
+static hts_boolean at_value_close(parse_state *const ps) {
+  hts_tag_attr at;
+
+  while (ps->tag.close_at < ps->html &&
+         hts_tag_attr_next(&ps->tag.close_rest, &at)) {
+    if (at.quote == HTS_TAG_SINGLE || at.quote == HTS_TAG_DOUBLE)
+      ps->tag.close_at = at.value.p + at.value.len;
+  }
+  return ps->tag.close_at == ps->html;
+}
+
 /* In a read tag, a word inside another attribute's value is text (Chrome). */
 static hts_boolean word_may_be_attr(parse_state *const ps) {
   return !in_read_tag(ps) || ps->script.inscriptgen || ps->script.inscript ||
@@ -2775,6 +2789,8 @@ static void parse_tag_open(parse_state *const ps, httrackp *const opt,
       tag->kind == HTS_TAG_COMMENT ? NULL : tag->all.p + tag->all.len;
   ps->tag.attr_rest = tag->attrs;
   ps->tag.attr_at = tag->attrs.p;
+  ps->tag.close_rest = tag->attrs;
+  ps->tag.close_at = tag->attrs.p;
   ps->tag.intag_start_valid = 1;
   codebase[0] = '\0'; // a codebase belongs to one tag
 
@@ -3077,6 +3093,11 @@ static HTS_ALWAYS_INLINE void parse_dirty_scan(parse_state *const ps,
 
   /* never in a plain <!-- --> */
   if ((!ps->tag.intag) && (ps->script.incomment) && (!ps->script.inscript))
+    noparse = HTS_TRUE;
+
+  // a quote that closes a value opens no string, as in Chrome
+  if (!ps->script.inscript && in_read_tag(ps) &&
+      (*ps->html == '"' || *ps->html == '\'') && at_value_close(ps))
     noparse = HTS_TRUE;
 
   if (!noparse) {
@@ -3507,6 +3528,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
                   ps->page.fetch_tag.name = NULL;
                   ps->tag.attr_rest = hts_span_between(
                       ps->html, ps->tag.cur.attrs.p + ps->tag.cur.attrs.len);
+                  ps->tag.close_rest = ps->tag.attr_rest;
                   lk->p = 0; // the link moved, so drop it
                   lk->p_type = HTS_LINK_PLAIN;
                   lk->add_class = 0;

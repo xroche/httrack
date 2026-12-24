@@ -97,10 +97,10 @@ stub an/A.class bn/B.class
 args+=(--not-found an/A.class --not-found bn/B.class
     --file-matches applet-nested.html '^<x <applet/code=A\.class codebase=an/>j<p>t</p <applet/code=B\.class codebase=bn/>k$')
 
-# pinned, not right: a name right after '<' reads as an attribute
+# a name right after '<' is the tag name, never an attribute
 page lt-attr '<src=lt-attr.png>t'
 stub lt-attr.png
-args+=(--found lt-attr.png)
+args+=(--not-found lt-attr.png)
 
 # a '<' inside a script's end tag opens no applet, so codebase= is not used
 page applet-closer '<script>x</script <applet code=Q codebase=ac/>j'
