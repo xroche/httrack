@@ -28,7 +28,7 @@ env:
   HTTRAQT_REF: a1175565c61ab9afd7bda2dc96ed1182c2d44ec3  # 1.4.11 + cmake patch, upstream HEAD since 2023-01-06
   # Our maintained fork. Move this pin when an engine API change needs a GUI fix.
   HTTRAQT_FORK_REPO: https://github.com/xroche/httraqt.git
-  HTTRAQT_FORK_REF: 5fa3c36f562c249ad0b97439ccd4ee79cb86ab7d  # xroche/httraqt#69, the first pin with a Windows build
+  HTTRAQT_FORK_REF: 1db21d587ef0f7ca3ec645f040be4481b30aa182  # xroche/httraqt#91, expects the Windows engine to accept --check-cert
   QT_VERSION: 6.8.3  # what the fork's own Windows job builds with
 
 jobs:
