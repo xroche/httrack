@@ -4,7 +4,7 @@
  *   phase       never: prints the phase each detected link sees
  *   parse       during the link test of the page's link "d"
  *   add2=BASE   after adding BASE/u1 and BASE/u2, in the first link test
- *   add3=BASE   after adding BASE/u1 to u3, in the first wait for a type */
+ *   add3=BASE   after adding BASE/u1 to u3, in the first wait for a socket */
 
 #include <stdio.h>
 #include <string.h>

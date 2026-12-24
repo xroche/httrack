@@ -1750,6 +1750,9 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                       strcpybuff(afs->af.adr, moved.adr);
                       strcpybuff(afs->af.fil, moved.fil);
                       mov_url[0] = '\0';
+                      /* no parse reads a Skip the robots.txt wait left */
+                      if (opt->state._hts_in_html_parsing != 1)
+                        opt->state._hts_cancel = 0;
                       break;
                     }
                   }
