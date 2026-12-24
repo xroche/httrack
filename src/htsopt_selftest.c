@@ -3351,6 +3351,10 @@ static const words_case words_cases[] = {
     WD(1, "x", "http://a/\t-%W"),
     WD(2, "xx", "--add", "http://a/\n"),
     WD(1, "x", "--sitemap-url=http://a/\n"),
+    WD(1, "x", "http://a/?q=a\nb"),
+    /* a decoded NUL would hide the rest of the word */
+    WD(1, "x", "http://a/%00x"),
+    WD(1, "x", "http://a/?q=%2500"),
     WD(1, "x", "-%i"),
     WD(1, "x", "--build-top-index"),
     /* harmless */
@@ -3396,6 +3400,17 @@ static const words_case words_cases[] = {
     WD(2, "..", "--add", "http://a/#httrack-bundle=a"),
     WD(2, "..", "http://a/#httrack-bundle=a", "-r3"),
     WD(3, "...", "http://a/#httrack-bundle=a", "-F", "X-A: b"),
+    /* an escaped control byte stays escaped in the request */
+    WD(1, ".", "http://a/search?q=a%0Ab"),
+    WD(1, ".", "http://a/?q=%0D%0A"),
+    WD(1, ".", "http://a/?q=a%09b"),
+    WD(1, ".", "http://a/p%0Aq"),
+    WD(1, ".", "http://a/x#frag%0A"),
+    WD(1, ".", "http://a/?q=%250A"),
+    WD(1, ".", "http://a/?q=a&#10;b"),
+    WD(2, "..", "--add", "http://a/?q=%0D%0A"),
+    WD(1, ".", "--add=http://a/p%0Aq"),
+    WD(1, ".", "http://a/?q=a%0Ab#httrack-bundle=a"),
 };
 
 /* Returns the class the row of the cluster SHRT must name. It is dangerous if

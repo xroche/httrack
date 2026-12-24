@@ -735,7 +735,8 @@ hts_profile_words_safe(int n, const char *const *words, int *bad_index);
     name, be dangerous? A dangerous word runs a command, loads code, reads or
     writes outside the project, replays its stored options (-i) or turns on a
     -# debug option. A start URL may be a local file or carry a login, but
-    not a post file, an '@' list or a control byte. It may name a login bundle
+    not a post file, an '@' list or a raw control byte. An escaped one, as in
+    ?q=a%0Ab, stays escaped and passes. It may name a login bundle
    only as a profile's URL box would, and never beside a proxy or an extra
    header. An option and its value are two words, and a cluster (-qV) is read as
    the engine reads it. A NULL word, a NULL @p words with @p n above 0 and a

@@ -695,7 +695,6 @@ static hts_boolean wp_is_option(const char *w) {
           (w[1] == '\0' || w[1] == '-' || hts_rule_would_be_read_as_opt(w)));
 }
 
-/* Is the decoded address D free of '@', posts, bundles and non-web schemes? */
 /* Does D hold a "file:" no letter or digit sticks to? The engine reads one
    behind a '#' or a space as a local file. */
 static hts_boolean wp_has_file_scheme(const char *d) {
@@ -713,8 +712,11 @@ static hts_boolean wp_bare_login(const char *d) {
   return memchr(d, '@', strcspn(d, "/")) != NULL;
 }
 
-/* WEB_ONLY also refuses a local file and any scheme but the web's. */
-static hts_boolean wp_decoded_address_ok(const char *d, hts_boolean web_only) {
+/* Is the decoded address D free of '@', posts, bundles and non-web schemes?
+   WEB_ONLY also refuses a local file and any scheme but the web's. RAW also
+   refuses a control byte: the engine keeps an escaped one escaped. */
+static hts_boolean wp_decoded_address_ok(const char *d, hts_boolean web_only,
+                                         hts_boolean raw) {
   static const char *const web[] = {HTS_SPAN_WORDS("http", "https", "ftp")};
   hts_boolean behind = HTS_FALSE;
 
@@ -722,7 +724,8 @@ static hts_boolean wp_decoded_address_ok(const char *d, hts_boolean web_only) {
     d++;
   if (*d == '@' || (web_only && wp_has_file_scheme(d)) ||
       strstrcase(d, POSTTOK) != NULL ||
-      strstrcase(d, HTS_BUNDLE_SUFFIX) != NULL || !wp_printable(d, HTS_TRUE))
+      strstrcase(d, HTS_BUNDLE_SUFFIX) != NULL ||
+      (raw && !wp_printable(d, HTS_TRUE)))
     return HTS_FALSE;
   if (!web_only)
     return HTS_TRUE;
@@ -767,7 +770,7 @@ static hts_boolean wp_url_check(const char *w, hts_boolean web_only) {
      address anyone typed */
   for (round = 0; round < 8; round++) {
     /* a decoded NUL would hide the rest of the word from this check */
-    if (!wp_decoded_address_ok(a, web_only) ||
+    if (!wp_decoded_address_ok(a, web_only, round == 0) ||
         hts_unescapeEntities(a, HTS_BUF(b)) != 0 || strstr(b, "%00") != NULL)
       return HTS_FALSE;
     unescape_http(d, sizeof(d), b);
