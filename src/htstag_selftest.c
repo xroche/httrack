@@ -333,6 +333,110 @@ static int tag_api_checks(void) {
   return errors;
 }
 
+/* Decode the value of v in <a v=...> into a buffer of size bytes, followed by
+   poisoned bytes. FALSE when the result is not want, or a poisoned byte moved:
+   want NULL means the value must not fit. */
+static hts_boolean value_decodes(const char *value, size_t size,
+                                 const char *want) {
+  struct {
+    char buf[64];
+    char canary[8];
+  } s;
+
+  String tag = STRING_EMPTY;
+  hts_tag t;
+  hts_tag_attr at;
+  hts_boolean ok;
+  size_t i;
+
+  memset(&s, 'Z', sizeof(s));
+  StringCat(tag, "<a v=\"");
+  StringCat(tag, value);
+  StringCat(tag, "\">");
+  ok = read_first(StringBuff(tag), &t) && hts_tag_find(&t, "v", &at) &&
+       size <= sizeof(s.buf) &&
+       hts_tag_value_decode(&at, hts_buf_at(s.buf, size)) == (want != NULL) &&
+       strcmp(s.buf, want != NULL ? want : "") == 0;
+  for (i = size; i < sizeof(s); i++)
+    ok = ok && ((const char *) &s)[i] == 'Z';
+  StringFree(tag);
+  return ok;
+}
+
+/* The value decoding: its trim, its entities, and its size limit. */
+static int tag_value_checks(void) {
+  static const size_t sizes[] = {8, 64};
+  char run[80];
+  int errors = 0;
+  size_t i;
+
+  for (i = 0; i < sizeof(sizes) / sizeof(sizes[0]); i++) {
+    const size_t n = sizes[i];
+    char fits[80];
+
+    memset(run, 'a', sizeof(run));
+    run[n - 1] = '\0';
+    // trimmed before the size is checked
+    hts_buf_printf_clip(HTS_BUF(fits), " %s\t", run);
+    if (!value_decodes(run, n, run) || !value_decodes(fits, n, run)) {
+      printf("FAIL decode: %u-byte value in %u bytes\n", (unsigned) (n - 1),
+             (unsigned) n);
+      errors++;
+    }
+    run[n - 1] = 'a';
+    run[n] = '\0';
+    if (!value_decodes(run, n, NULL)) {
+      printf("FAIL decode: %u-byte value in %u bytes\n", (unsigned) n,
+             (unsigned) n);
+      errors++;
+    }
+    run[n] = 'a';
+    run[n + 1] = '\0';
+    if (!value_decodes(run, n, NULL)) {
+      printf("FAIL decode: %u-byte value in %u bytes\n", (unsigned) (n + 1),
+             (unsigned) n);
+      errors++;
+    }
+  }
+  if (!value_decodes("&#32;x&amp;&#9;", 64, "x&") ||
+      !value_decodes("", 8, "") || !value_decodes(" ", 8, "")) {
+    printf("FAIL decode: entities, then a second trim\n");
+    errors++;
+  }
+  return errors;
+}
+
+/* Is the value of v in tag text this word? */
+static hts_boolean value_is(const char *text, const char *word) {
+  hts_tag tag;
+  hts_tag_attr at;
+
+  return read_first(text, &tag) && hts_tag_find(&tag, "v", &at) &&
+         hts_tag_value_is(&at, word);
+}
+
+/* The keyword compare of <meta http-equiv> and <meta name>. */
+static int tag_keyword_checks(void) {
+  int errors = 0;
+
+  if (!value_is("<a v=Refresh>", "refresh") ||
+      !value_is("<a v=' REFRESH\n'>", "refresh") ||
+      !value_is("<a v=\"&#82;efresh\">", "refresh") ||
+      !value_is("<a v=\"&#x20;refresh&#32;\">", "refresh")) {
+    printf("FAIL keyword: a match is missed\n");
+    errors++;
+  }
+  if (value_is("<a v=refresh;>", "refresh") ||
+      value_is("<a v=refreshx>", "refresh") ||
+      value_is("<a v=refres>", "refresh") || value_is("<a v>", "refresh") ||
+      value_is("<a v=\"\" refresh>", "refresh") ||
+      value_is("<a v=\"x\v\">", "x")) {
+    printf("FAIL keyword: a near miss matches\n");
+    errors++;
+  }
+  return errors;
+}
+
 /* Run fn over every case line of the file at argv[0]. */
 static int tag_each_case(const char *path, const char *what,
                          int (*fn)(hts_span line, String *got)) {
@@ -387,7 +491,8 @@ static int tag_read_case(hts_span line, String *got) {
 
 /* -#test=tag-read <cases>: compare the reader with every case of the file. */
 static int st_tag_read(httrackp *opt, int argc, char **argv) {
-  const int errors = tag_raw_checks() + tag_api_checks() +
+  const int errors = tag_raw_checks() + tag_api_checks() + tag_value_checks() +
+                     tag_keyword_checks() +
                      tag_each_case(argv[0], "tag-read", tag_read_case);
 
   return errors == 0 ? 0 : 1;

@@ -60,7 +60,7 @@ def at(head, offset):  # pad head so that '>' lands at offset
     return head + b" " * (offset - len(head)) + b">"
 
 
-# Each scan still acts when '>' is inside its window, counted from the
+# The codebase swap still acts when '>' is inside its window, counted from the
 # attribute name, and does nothing one byte further.
 for off in (999, 1000):
     put("swap-%d.html" % off,
@@ -68,7 +68,8 @@ for off in (999, 1000):
 # codebase= itself just past the window: the search must stop before it.
 put("swap-far.html", b"<applet " + at(b"code=A.class", 1001)[:-1] +
     b"codebase=c/></applet>\n")
-for off, link in ((998, b"hidden"), (999, b"shown")):
+# The robots meta reads its tag whole, so it has no window.
+for off, link in ((998, b"hidden"), (999, b"far")):
     put("robots-%d.html" % off,
         b"<meta " + at(b'name="robots" content="nofollow"', off) +
         b'<a href="' + link + b'.html">l</a>\n')
@@ -77,7 +78,7 @@ put("robots-blanks.html", b'< "meta name="robots" content="nofollow">'
     b'<a href="hidden2.html">l</a>\n')
 put("hidden.html", b"hidden\n")
 put("hidden2.html", b"hidden\n")
-put("shown.html", b"shown\n")
+put("far.html", b"far\n")
 PY
 
 local_server_start --root "$doc"
@@ -165,8 +166,9 @@ test -f "${host}/robots-998.html" || fail "robots-998.html not mirrored"
 test ! -e "${host}/hidden.html" || fail "nofollow link was followed"
 echo OK
 
-printf '[robots meta ignored with > at 999] ..\t'
-test -f "${host}/shown.html" || fail "link after a far '>' not followed"
+printf '[robots nofollow obeyed with > at 999] ..\t'
+test -f "${host}/robots-999.html" || fail "robots-999.html not mirrored"
+test ! -e "${host}/far.html" || fail "nofollow link was followed"
 echo OK
 
 printf '[robots meta obeyed past blanks before its name] ..\t'
