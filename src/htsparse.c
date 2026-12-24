@@ -2472,7 +2472,8 @@ typedef struct parse_state {
     const char *attr_at;         /* where the last attribute read starts */
     const char *intag_startattr; /* start of the current attribute */
     int intag_start_valid;       /* intag_start points at a real tag */
-    const char *meta_refresh_at; /* content= name of the last refresh <meta> */
+    const char *meta_refresh_content; /* where content= starts in the last
+                                         refresh <meta> */
     const char *meta_refresh_end; /* the end of its value */
     const char *meta_read_end;    /* the end of the last <meta> read whole */
     const char *quoted_value_end; /* Where does the quoted value close? */
@@ -2933,7 +2934,7 @@ static hts_tag tag_whole_read(const parse_state *const ps,
   hts_span rest = hts_span_between(name_end, stop);
   hts_tag_attr at;
 
-  if (!ps->tag.lax && hts_tag_read(&page, lt, &tag))
+  if (hts_tag_read(&page, lt, &tag))
     return tag;
   memset(&tag, 0, sizeof(tag));
   tag.kind = HTS_TAG_START;
@@ -2951,21 +2952,23 @@ static hts_boolean meta_read(parse_state *const ps, const httrackp *const opt,
                              const char *const page_end) {
   hts_tag tag;
   hts_tag_attr content;
+  hts_tag_attr http_equiv;
   hts_tag_attr name;
   char equiv[64];
 
   // a '<' inside the last <meta> read is no tag, and re-reading it is quadratic
-  if (ps->tag.meta_read_end != NULL && ps->html < ps->tag.meta_read_end)
+  if (ps->tag.meta_read_end != NULL && // '<' against NULL is undefined
+      ps->html < ps->tag.meta_read_end)
     return HTS_FALSE;
   tag = tag_whole_read(ps, page_end);
   ps->tag.meta_read_end = tag.all.p + tag.all.len;
   if (!hts_tag_find(&tag, "content", &content))
     return HTS_FALSE;
   // a prefix, so "refresh;" and "refreshx" still refresh
-  if (hts_tag_find(&tag, "http-equiv", &name) &&
-      hts_tag_value_decode(&name, HTS_BUF(equiv)) &&
+  if (hts_tag_find(&tag, "http-equiv", &http_equiv) &&
+      hts_tag_value_decode(&http_equiv, HTS_BUF(equiv)) &&
       hts_starts_with_ci(equiv, "refresh")) {
-    ps->tag.meta_refresh_at = content.name.p;
+    ps->tag.meta_refresh_content = content.name.p;
     ps->tag.meta_refresh_end = content.value.p + content.value.len;
   }
   if (opt->robots && hts_tag_find(&tag, "name", &name) &&
@@ -2983,7 +2986,7 @@ static hts_boolean meta_read(parse_state *const ps, const httrackp *const opt,
 
 /* Start the tag this '<' opens, or the comment a '<!--' opens, and emit the
    footer at the first <head>, <body> or <meta>, and at </html>. */
-static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
+static void parse_tag_open(parse_state *const ps, httrackp *const opt,
                            const htsblk *const r, const int ptr,
                            char *const codebase) {
   const hts_boolean in_tag = ps->tag.intag;
@@ -3018,8 +3021,16 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
   ps->tag.intag_start_valid = 1;
   codebase[0] = '\0'; // a codebase belongs to one tag
 
-  if (tag_name_is(ps, "meta") && meta_read(ps, opt, r->adr + r->size))
-    ps->page.nofollow = 1; // follow no link of this page
+  if (tag_name_is(ps, "meta")) {
+    const hts_boolean nofollow = meta_read(ps, opt, r->adr + r->size);
+
+    if (nofollow && !ps->page.nofollow) {
+      hts_log_print(opt, LOG_WARNING,
+                    "Link %s%s not scanned (follow robots meta tag)",
+                    adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
+      ps->page.nofollow = 1; // follow no link of this page
+    }
+  }
 
   // a footer inside <title> or <textarea> would show as text
   if ((opt->getmode & HTS_GETMODE_HTML) && !in_rcdata_element(ps, in_tag, r)) {
@@ -3627,7 +3638,7 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
         break;
       case HTS_ATTR_REFRESH:
         // <meta http-equiv="Refresh" content="3;URL=a.html">
-        if (ps->html == ps->tag.meta_refresh_at) {
+        if (ps->html == ps->tag.meta_refresh_content) {
           lk->p_searchMETAURL = 1;
         } else {
           lk->p = 0; /* cancel */
@@ -5252,14 +5263,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
             && (!ps->script.incomment) /* Not in comment (<!--) */
             && (!ps->page.in_media)    /* Not in media */
         ) {
-          const int nofollow = ps->page.nofollow;
-
           parse_tag_open(ps, opt, r, ptr, codebase);
-          if (ps->page.nofollow && !nofollow) // a robots <meta>
-            hts_log_print(opt, LOG_WARNING,
-                          "Link %s%s not scanned (follow robots meta tag)",
-                          adr_nologin(opt, heap_adr(opt, ptr)),
-                          heap_fil(opt, ptr));
         } else if ((*ps->html == '>') /* ending tag */
                    &&
                    ((!ps->script.inscript && !ps->page.in_media) ||
@@ -5432,7 +5436,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                 ok = -1;
               else
                 ps->html += (l + 4);
-              // URL='a.html': the quotes are not part of the URL
+              // skip the quote of URL='a.html', unless the link is dropped
               if (ok != -1 && (*ps->html == '\'' || *ps->html == '"') &&
                   *ps->html != quote)
                 lk.meta_quote = *ps->html++;

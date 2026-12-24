@@ -290,7 +290,7 @@ hts_boolean hts_tag_find(const hts_tag *tag, const char *name,
   return HTS_FALSE;
 }
 
-/* The HTML whitespace that hts_span_trim takes: NUL cannot be in the set. */
+/* HTML whitespace, which has no \v */
 #define TAG_SPACES " \t\n\f\r"
 
 hts_boolean hts_tag_value_decode(const hts_tag_attr *attr, hts_buf out) {
@@ -301,7 +301,7 @@ hts_boolean hts_tag_value_decode(const hts_tag_attr *attr, hts_buf out) {
     return HTS_FALSE;
   // cannot fail: a decoded entity is never longer than its source
   (void) !hts_unescapeEntities(out.p, out);
-  /* "&#32;x" trims to "x" only once decoded */
+  // "&#32;x" trims to "x" only once decoded
   v = hts_span_trim(hts_span_of(out.p), TAG_SPACES, TAG_SPACES);
   memmove(out.p, v.p, v.len);
   out.p[v.len] = '\0';

@@ -414,7 +414,7 @@ static hts_boolean value_is(const char *text, const char *word) {
          hts_tag_value_is(&at, word);
 }
 
-/* The keyword compare of <meta http-equiv> and <meta name>. */
+/* hts_tag_value_is: a whole-word compare, as <meta name=robots> needs. */
 static int tag_keyword_checks(void) {
   int errors = 0;
 

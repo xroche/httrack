@@ -32,6 +32,12 @@ refresh found first-equiv '<meta http-equiv=refresh http-equiv=x content="0;url=
 refresh not-found second-equiv '<meta http-equiv=x http-equiv=refresh content="0;url=@">'
 refresh found entity-equiv '<meta http-equiv="&#82;efresh&#32;" content="0;url=@">'
 refresh found prefix-equiv '<meta http-equiv=refreshx content="0;url=@">'
+refresh not-found short-equiv '<meta http-equiv=refres content="0;url=@">'
+# http-equiv decodes into 64 bytes with its NUL
+refresh found equiv-63 "<meta http-equiv=refresh$(printf '%056d' 0) content=\"0;url=@\">"
+refresh not-found equiv-64 "<meta http-equiv=refresh$(printf '%057d' 0) content=\"0;url=@\">"
+# only the content= of the refresh <meta> holds its URL
+refresh not-found decoy-content '<meta http-equiv=refresh title="content=0;url=@" content=5>'
 refresh not-found second-content '<meta http-equiv=refresh content=5 content="0;url=@">'
 refresh found lax-meta '< meta http-equiv=refresh content="0;url=@">'
 refresh not-found in-meta "<meta a=\"<meta http-equiv=refresh content='0;url=@'>\">"
@@ -40,6 +46,10 @@ refresh found quoted-url "<meta http-equiv=refresh content=\"0;url='@'\">"
 refresh not-found no-url '<meta http-equiv=refresh content="5"><p>Go to url=@ now</p>'
 # an empty URL= must not take the page after it as the URL
 refresh not-found empty-url '<meta http-equiv=refresh content="0;url="><p>@</p>'
+# As in Chrome: an attribute cut by the page end, a quote left open and \v hide
+refresh not-found cut-quote '<meta http-equiv=refresh content="0;url=@'
+refresh not-found open-quote '<meta http-equiv="refresh" a=" content="0;url=@">'
+refresh not-found vt-equiv $'<meta content=0;url=@\vhttp-equiv=refresh>'
 
 robots not-found robots-first '<meta name=robots name=x content=nofollow>'
 robots found robots-second '<meta name=x name=robots content=nofollow>'
@@ -48,6 +58,11 @@ robots not-found robots-far "<meta name=robots title=\"$pad\" content=nofollow>"
 robots not-found robots-entity '<meta name="rob&#111;ts" content=nofollow>'
 robots not-found robots-slash '<meta content=nofollow name=robots/>'
 robots found robots-title '<meta title=nofollow name=robots content=index>'
+robots not-found robots-mid '<meta name=robots content="noindex, NoFollow">'
+robots found robots-long "<meta name=\"robots$(printf '&#32;%.0s' {1..12})\" content=nofollow>"
+robots found cut-robots "<meta name=robots content='nofollow>"
+robots found open-robots "<meta name=robots a='zz content=nofollow>'>"
+robots found vt-robots $'<meta name="robots"\vcontent="nofollow">'
 
 printf '<html><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"
 
@@ -58,13 +73,16 @@ bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
     httrack 'BASEURL/index.html' -r3 --robots=2 -%P0
 
 # A type= past 5000 bytes makes the body a template, not JavaScript, so the
-# '/' before the link starts no regular expression, as with a near type=. The
-# link is a guess, so this crawl keeps -%P.
+# '/' before the link starts no regular expression, as with a near type= or a
+# language= naming another language. The link is a guess, so this crawl keeps
+# -%P, and it keeps the harness's --robots=0, so robots-off is followed.
 links=
 checks=()
 script='<p>(/<a href="@">/)</p></script></body></html>'
 add_page found script-far "<html><body><script title=\"$pad\" type=\"text/template\">${script//@/script-far-t.html}"
 add_page found script-near "<html><body><script type=\"text/template\" title=\"$pad\">${script//@/script-near-t.html}"
+add_page found script-lang "<html><body><script language=vbscript>${script//@/script-lang-t.html}"
+robots found robots-off '<meta name=robots content=nofollow>'
 printf '<html><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"
 bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
     --errors 0 "${checks[@]}" httrack 'BASEURL/index.html' -r3
