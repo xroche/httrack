@@ -62,7 +62,7 @@ env:
 
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:

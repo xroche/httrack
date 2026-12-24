@@ -24,7 +24,7 @@ jobs:
   # A pull request skips the legs marked full, unless ci-scope asks for them.
   scope:
     name: scope (pull-request subset or full)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     permissions:
       contents: read
       pull-requests: read
@@ -67,7 +67,7 @@ jobs:
   build:
     name: build (${{ matrix.arch }}, ${{ matrix.cc }}${{ matrix.label }})
     needs: scope
-    runs-on: ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner == 'ubuntu-24.04' && vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
@@ -185,7 +185,7 @@ jobs:
     name: build (no python3, Debian buildd)
     needs: scope
     if: needs.scope.outputs.full == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -316,7 +316,7 @@ jobs:
   # job alone left that untested on Linux.
   webhttrack-linux:
     name: webhttrack smoke (Linux x86-64)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -350,7 +350,7 @@ jobs:
     name: build (linux i386, gcc -m32)
     needs: scope
     if: needs.scope.outputs.full == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -489,7 +489,7 @@ jobs:
   # deterministic. OSS-Fuzz does the open search.
   fuzz:
     name: fuzz (libFuzzer corpus replay, clang)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -527,7 +527,7 @@ jobs:
   # sancov hooks the instrumentation calls, hiding a program left without one.
   fuzz-no-sanitizer:
     name: build (fuzzers, no sanitizer runtime, clang)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -553,7 +553,7 @@ jobs:
   # Build the way OSS-Fuzz does, so a harness that stops linking reds the PR (#2152).
   fuzz-oss-fuzz-build:
     name: fuzz (OSS-Fuzz build script, clang)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -598,7 +598,7 @@ jobs:
     name: build (no openssl, --disable-https)
     needs: scope
     if: needs.scope.outputs.full == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -634,7 +634,7 @@ jobs:
   # only compiles.
   openssl-no-deprecated:
     name: build (OpenSSL, no deprecated API)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -662,7 +662,7 @@ jobs:
   # httrack-android defines HTS_NO_SELFTEST and links with --no-undefined.
   no-selftests:
     name: build (--disable-selftests)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -768,7 +768,7 @@ jobs:
     name: distcheck (release tarball)
     needs: scope
     if: needs.scope.outputs.full == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -794,7 +794,7 @@ jobs:
     name: DCO sign-off
     # Only checkable on a PR, where we have the base..head commit range.
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -824,7 +824,7 @@ jobs:
   lint:
     # The name is a required status check on master; renaming it blocks every PR.
     name: lint (shellcheck, shfmt)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -983,7 +983,7 @@ jobs:
   format:
     name: format (clang-format-19, changed lines)
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -1039,7 +1039,7 @@ jobs:
 
   docs:
     name: documentation (chrome in sync, links resolve)
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
 
@@ -1055,7 +1055,7 @@ jobs:
   man-page-sync:
     name: man page / html in sync
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -1113,7 +1113,7 @@ jobs:
       - format
       - docs
       - man-page-sync
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.event.pull_request.head.repo.fork != true && 'rowie3' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
         with:
