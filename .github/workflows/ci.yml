@@ -11,10 +11,11 @@ on:
 permissions:
   contents: read
 
-# Cancel superseded runs on the same branch or PR.
+# Cancel superseded runs on a pull request. On master a newer push replaces the
+# pending run instead, so a burst of merges still finishes one.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 # Tests mostly sleep, so the width exceeds the core count.
 env:
@@ -30,7 +31,6 @@ jobs:
       pull-requests: read
     outputs:
       full: ${{ steps.scope.outputs.full }}
-      build-legs: ${{ steps.legs.outputs.legs }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,145 +40,44 @@ jobs:
           persist-credentials: false
       - id: scope
         uses: ./.github/actions/ci-scope
-      - name: Pick the build legs
-        id: legs
-        env:
-          FULL: ${{ steps.scope.outputs.full }}
-        run: |
-          set -euo pipefail
-          # cflags is spelled out everywhere: an exported empty CFLAGS reads as
-          # "set" to configure, which then drops its own -g -O2.
-          # werror is on every leg but -O3 -flto, the way Ubuntu builds httrack,
-          # because we do not pick that optimizer's warnings.
-          # The clang x86-64 leg keeps 64-to-32 narrowing a warning, so vendored
-          # code builds, and the build job makes it fatal for ours.
-          legs=$(jq -c --argjson full "$FULL" '[.[] | select($full or (.full | not)) | del(.full)]' <<'JSON'
-          [
-            {"arch": "x86-64", "runner": "ubuntu-24.04", "cc": "gcc", "cflags": "-g -O2", "werror": "--enable-werror"},
-            {"arch": "x86-64", "runner": "ubuntu-24.04", "cc": "clang", "cflags": "-g -O2 -Wshorten-64-to-32 -Wno-error=shorten-64-to-32", "werror": "--enable-werror"},
-            {"arch": "arm64", "runner": "ubuntu-24.04-arm", "cc": "gcc", "cflags": "-g -O2", "werror": "--enable-werror"},
-            {"arch": "arm64", "runner": "ubuntu-24.04-arm", "cc": "clang", "cflags": "-g -O2", "werror": "--enable-werror", "full": true},
-            {"arch": "x86-64", "runner": "ubuntu-24.04", "cc": "gcc", "label": " -O3 -flto", "cflags": "-g -O3 -flto=auto -ffat-lto-objects", "full": true}
-          ]
-          JSON
-          )
-          echo "legs=$legs" | tee -a "$GITHUB_OUTPUT"
 
+  # The legs every pull request runs start at once, rather than waiting for scope.
+  # werror is on every leg but -O3 -flto, the way Ubuntu builds httrack,
+  # because we do not pick that optimizer's warnings. The clang x86-64 leg
+  # keeps 64-to-32 narrowing a warning, so vendored code builds, and the
+  # leg makes it fatal for ours.
   build:
-    name: build (${{ matrix.arch }}, ${{ matrix.cc }}${{ matrix.label }})
-    needs: scope
-    runs-on: ${{ matrix.runner }}
+    name: build (${{ matrix.arch }}, ${{ matrix.cc }})
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.scope.outputs.build-legs) }}
-    env:
-      CC: ${{ matrix.cc }}
-      CFLAGS: ${{ matrix.cflags }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: recursive
+        include:
+          - { arch: x86-64, runner: ubuntu-24.04, cc: gcc, cflags: "-g -O2" }
+          - { arch: x86-64, runner: ubuntu-24.04, cc: clang, cflags: "-g -O2 -Wshorten-64-to-32 -Wno-error=shorten-64-to-32" }
+          - { arch: arm64, runner: ubuntu-24.04-arm, cc: gcc, cflags: "-g -O2" }
+    uses: ./.github/workflows/build-leg.yml
+    with:
+      runner: ${{ matrix.runner }}
+      cc: ${{ matrix.cc }}
+      cflags: ${{ matrix.cflags }}
+      werror: --enable-werror
 
-      - name: Install build dependencies
-        run: |
-          set -euo pipefail
-          sudo apt-get update || true  # a third-party source in the runner image can 403 (#1097)
-          sudo apt-get install -y --no-install-recommends \
-            build-essential clang autoconf automake libtool autoconf-archive \
-            zlib1g-dev libssl-dev libbrotli-dev libzstd-dev \
-            appstream appstream-util strace
-
-      - name: Configure
-        run: |
-          set -euo pipefail
-          # Regenerate: configure and the Makefile.in's are not tracked.
-          autoreconf -fi
-          # Disabling zlib must fail here rather than at link with a pile of
-          # undefined minizip references (#735). Both spellings, so a rewrite
-          # cannot keep one and lose the other. Probed out-of-tree to leave
-          # nothing behind.
-          nozlib="$RUNNER_TEMP/nozlib"
-          for arg in --without-zlib --with-zlib=no; do
-            rm -rf "$nozlib" && mkdir -p "$nozlib"
-            if (cd "$nozlib" && "$GITHUB_WORKSPACE/configure" "$arg" >out.log 2>&1); then
-              echo "::error::configure $arg succeeded; it must be rejected"
-              exit 1
-            fi
-            # ... and for the stated reason, not an unrelated configure failure.
-            grep -q "zlib cannot be disabled" "$nozlib/out.log" \
-              || { cat "$nozlib/out.log"; exit 1; }
-          done
-          ./configure ${{ matrix.werror }}
-          # Same dead end from the compile side. The bare compile is the
-          # control: without it a broken probe would pass vacuously.
-          hdr='#include "htsglobal.h"'
-          echo "$hdr" | $CC -I. -Isrc -fsyntax-only -xc -
-          if echo "$hdr" | $CC -DHTS_USEZLIB=0 -I. -Isrc -fsyntax-only -xc - 2>/dev/null; then
-            echo "::error::-DHTS_USEZLIB=0 compiled; htsglobal.h must reject it"
-            exit 1
-          fi
-          # a missing decoder would silently drop the coding from Accept-Encoding
-          grep -q "define HTS_USEBROTLI 1" config.h
-          grep -q "define HTS_USEZSTD 1" config.h
-          # losing either would make every crash test skip, and the suite stay green
-          grep -q "define HAVE_BACKTRACE 1" config.h
-          grep -q "define HAVE_SPAWN_H 1" config.h
-
-      - name: Build
-        run: |
-          set -euo pipefail
-          # keep each file's warnings whole, so the minizip filter below sees their path
-          make -j"$(nproc)" --output-sync=target 2>&1 | tee "$RUNNER_TEMP/build.log"
-
-      # Vendored minizip is exempt: its fixes go upstream.
-      - name: Reject 64-to-32 narrowing
-        if: contains(matrix.cflags, '-Wshorten-64-to-32')
-        run: |
-          set -euo pipefail
-          # proves the flag reached the build, so an empty log means clean
-          grep -q -e '^CFLAGS = .*-Wshorten-64-to-32' src/Makefile
-          hits=$(grep -E '\[-Wshorten-64-to-32\]' "$RUNNER_TEMP/build.log" \
-            | grep -vE '(^|/)minizip/' || true)
-          if [ -n "$hits" ]; then
-            echo "$hits"
-            echo "::error::64-bit value narrowed to 32 bits; use hts_ckd_int, hts_ckd_size or hts_sat_int (src/htsckd.h)"
-            exit 1
-          fi
-
-      # FTP_PASV is 1 in every build, so #if !FTP_PASV never reaches a compiler
-      # and rots unnoticed (#1091). Compiling is all this proves; nothing runs it.
-      - name: Compile the FTP active-mode branch
-        run: |
-          set -euo pipefail
-          objs="src/libhttrack_la-htsftp.lo src/libhttrack_la-htsftp.o src/.libs/libhttrack_la-htsftp.o"
-          # accept() marks active-mode code: absent from the object Build made,
-          # present below. One-sided, it passes on a file that ignored the define.
-          syms=$(nm --undefined-only src/.libs/libhttrack_la-htsftp.o)
-          if grep -qw accept <<<"$syms"; then
-            echo "::error::accept() is reachable with FTP_PASV=1; the marker no longer discriminates"
-            exit 1
-          fi
-          # shellcheck disable=SC2086 # a list of objects, and the splitting is the point
-          rm -f $objs
-          # Through CC: overriding CPPFLAGS would drop configure's
-          # -D_FORTIFY_SOURCE and the object-size warnings that come with it.
-          make -C src libhttrack_la-htsftp.lo CC="$CC -DFTP_PASV=0 -Werror"
-          syms=$(nm --undefined-only src/.libs/libhttrack_la-htsftp.o)
-          grep -qw accept <<<"$syms" || { echo "::error::-DFTP_PASV=0 built no active-mode code"; exit 1; }
-          # shellcheck disable=SC2086 # a list of objects, and the splitting is the point
-          rm -f $objs
-
-      # A backstop only: tests/test-timeout.sh bounds each test. Without it a stall
-      # ran to the job's 6h default.
-      - name: Test
-        timeout-minutes: 20
-        run: |
-          make check -j"$CHECK_JOBS"
-
-      - name: Print the test log on failure
-        if: failure()
-        run: sh tools/ci-test-log.sh
+  build-full:
+    name: build (${{ matrix.arch }}, ${{ matrix.cc }}${{ matrix.label }})
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, runner: ubuntu-24.04-arm, cc: clang, label: "", cflags: "-g -O2", werror: --enable-werror }
+          - { arch: x86-64, runner: ubuntu-24.04, cc: gcc, label: " -O3 -flto", cflags: "-g -O3 -flto=auto -ffat-lto-objects", werror: "" }
+    uses: ./.github/workflows/build-leg.yml
+    with:
+      runner: ${{ matrix.runner }}
+      cc: ${{ matrix.cc }}
+      cflags: ${{ matrix.cflags }}
+      werror: ${{ matrix.werror }}
 
   # This job removes python3, as Debian buildds lack it, so the tests must skip.
   buildd-no-python3:
@@ -485,74 +384,11 @@ jobs:
         537_webhttrack-addfilter.test 2676_local-transfer-poll.test
         01_engine-*.test
 
-  # Replay each fuzz seed corpus under the sanitizers, because replay is
-  # deterministic. OSS-Fuzz does the open search.
-  fuzz:
-    name: fuzz (libFuzzer corpus replay, clang)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-
-      - name: Install build dependencies
-        run: |
-          set -euo pipefail
-          sudo apt-get update || true  # a third-party source in the runner image can 403 (#1097)
-          sudo apt-get install -y --no-install-recommends \
-            build-essential clang autoconf automake libtool autoconf-archive \
-            zlib1g-dev libssl-dev libbrotli-dev libzstd-dev
-
-      # unsigned-integer-overflow is not in -fsanitize=undefined, and it is how
-      # a bounds test that adds before it compares passes (#1796).
-      - name: Configure (fuzzers, static)
-        run: |
-          set -euo pipefail
-          autoreconf -fi
-          ./configure CC=clang \
-            CFLAGS="-fsanitize=address,undefined,unsigned-integer-overflow -fsanitize-ignorelist=$GITHUB_WORKSPACE/fuzz/ubsan-ignorelist.txt -fno-sanitize-recover=all -g -O1 -fno-omit-frame-pointer" \
-            LDFLAGS="-fsanitize=address,undefined,unsigned-integer-overflow" \
-            --enable-fuzzers --disable-shared
-
-      - name: Build
-        run: make -j"$(nproc)"
-
-      - name: Replay corpora
-        env:
-          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1:halt_on_error=1
-          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
-        run: bash fuzz/run-fuzzers.sh fuzz check
-
-  # Catches #1030: the job above links ASan, whose runtime already defines the
-  # sancov hooks the instrumentation calls, hiding a program left without one.
-  fuzz-no-sanitizer:
-    name: build (fuzzers, no sanitizer runtime, clang)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-
-      - name: Install build dependencies
-        run: |
-          set -euo pipefail
-          sudo apt-get update || true  # a third-party source in the runner image can 403 (#1097)
-          sudo apt-get install -y --no-install-recommends \
-            build-essential clang autoconf automake libtool autoconf-archive \
-            zlib1g-dev libssl-dev libbrotli-dev libzstd-dev
-
-      - name: Configure (fuzzers, static)
-        run: |
-          set -euo pipefail
-          autoreconf -fi
-          ./configure CC=clang --enable-fuzzers --disable-shared
-
-      - name: Build
-        run: make -j"$(nproc)"
-
-  # Build the way OSS-Fuzz does, so a harness that stops linking reds the PR (#2152).
-  fuzz-oss-fuzz-build:
-    name: fuzz (OSS-Fuzz build script, clang)
+  # Configurations that only need to build, or to replay a corpus, share one
+  # runner: each is a minute of work, which is less than a runner's wait.
+  # Every step runs even after another fails, so one red names each variant.
+  variants:
+    name: build variants (fuzzers, OpenSSL API, no self-tests)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -565,9 +401,78 @@ jobs:
           sudo apt-get update || true  # a third-party source in the runner image can 403 (#1097)
           sudo apt-get install -y --no-install-recommends \
             build-essential clang lld llvm autoconf automake libtool \
-            autoconf-archive zlib1g-dev zip unzip
+            autoconf-archive zlib1g-dev libssl-dev libbrotli-dev libzstd-dev zip unzip
 
-      - name: Build
+      # The out-of-tree variants share this; the OSS-Fuzz script bootstraps itself.
+      - name: Regenerate the build system
+        run: autoreconf -fi
+
+      # unsigned-integer-overflow is not in -fsanitize=undefined, and it is how
+      # a bounds test that adds before it compares passes (#1796).
+      - name: "fuzzers (libFuzzer corpus replay, clang): build"
+        id: fuzz
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/fuzz" && cd "$RUNNER_TEMP/fuzz"
+          "$GITHUB_WORKSPACE/configure" CC=clang \
+            CFLAGS="-fsanitize=address,undefined,unsigned-integer-overflow -fsanitize-ignorelist=$GITHUB_WORKSPACE/fuzz/ubsan-ignorelist.txt -fno-sanitize-recover=all -g -O1 -fno-omit-frame-pointer" \
+            LDFLAGS="-fsanitize=address,undefined,unsigned-integer-overflow" \
+            --enable-fuzzers --disable-shared
+          make -j"$(nproc)"
+
+      - name: "fuzzers (libFuzzer corpus replay, clang): replay corpora"
+        if: ${{ !cancelled() && steps.fuzz.outcome == 'success' }}
+        env:
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1:halt_on_error=1
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: bash fuzz/run-fuzzers.sh "$RUNNER_TEMP/fuzz/fuzz" check
+
+      # Catches #1030: the variant above links ASan, whose runtime already defines
+      # the sancov hooks the instrumentation calls, hiding a program left without one.
+      - name: fuzzers (no sanitizer runtime, clang)
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/fuzz-nosan" && cd "$RUNNER_TEMP/fuzz-nosan"
+          "$GITHUB_WORKSPACE/configure" CC=clang --enable-fuzzers --disable-shared
+          make -j"$(nproc)"
+
+      # Hiding the API OpenSSL 3.x deprecated catches a call 4.0 removes. This
+      # variant only compiles.
+      - name: OpenSSL, no deprecated API
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/ssl" && cd "$RUNNER_TEMP/ssl"
+          "$GITHUB_WORKSPACE/configure" CPPFLAGS=-DOPENSSL_NO_DEPRECATED
+          # A build with https off would pass vacuously.
+          grep -q "define HTS_USEOPENSSL 1" config.h
+          make -j"$(nproc)"
+
+      # httrack-android defines HTS_NO_SELFTEST and links with --no-undefined.
+      - name: --disable-selftests
+        id: noself
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/noself" && cd "$RUNNER_TEMP/noself"
+          "$GITHUB_WORKSPACE/configure" --disable-selftests
+          grep -q "define HTS_NO_SELFTEST 1" config.h
+          grep -q -e '-Wl,--no-undefined' src/Makefile
+          make -j"$(nproc)"
+          make check TESTS=672_no-selftest-build.test
+          # A skipped test still passes make check, so fail on a skip.
+          grep -q '^:test-result: PASS' tests/672_no-selftest-build.trs
+
+      - name: Print the --disable-selftests test log on failure
+        if: ${{ !cancelled() && steps.noself.outcome == 'failure' }}
+        run: cat "$RUNNER_TEMP/noself/tests/672_no-selftest-build.log" 2>/dev/null || true
+
+      # Build the way OSS-Fuzz does, so a harness that stops linking reds the PR
+      # (#2152). Last, because it configures in the source tree.
+      - name: "fuzzers (OSS-Fuzz build script, clang): build"
+        id: ossfuzz
+        if: ${{ !cancelled() }}
         env:
           CC: clang
           CXX: clang++
@@ -580,7 +485,8 @@ jobs:
           mkdir -p "$OUT"
           bash fuzz/oss-fuzz-build.sh
 
-      - name: Replay each seed corpus from the output directory
+      - name: "fuzzers (OSS-Fuzz build script, clang): replay each seed corpus"
+        if: ${{ !cancelled() && steps.ossfuzz.outcome == 'success' }}
         env:
           ASAN_OPTIONS: detect_leaks=1:abort_on_error=1:halt_on_error=1
         run: |
@@ -629,73 +535,6 @@ jobs:
       - name: Print the test log on failure
         if: failure()
         run: sh tools/ci-test-log.sh
-
-  # Hiding the API OpenSSL 3.x deprecated catches a call 4.0 removes. This leg
-  # only compiles.
-  openssl-no-deprecated:
-    name: build (OpenSSL, no deprecated API)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-
-      - name: Install build dependencies
-        run: |
-          set -euo pipefail
-          sudo apt-get update || true  # a third-party source in the runner image can 403 (#1097)
-          sudo apt-get install -y --no-install-recommends \
-            build-essential autoconf automake libtool autoconf-archive \
-            zlib1g-dev libssl-dev libbrotli-dev libzstd-dev
-
-      - name: Configure (deprecated OpenSSL API hidden)
-        run: |
-          set -euo pipefail
-          autoreconf -fi
-          ./configure CPPFLAGS=-DOPENSSL_NO_DEPRECATED
-          # A build with https off would pass this job vacuously.
-          grep -q "define HTS_USEOPENSSL 1" config.h
-
-      - name: Build
-        run: make -j"$(nproc)"
-
-  # httrack-android defines HTS_NO_SELFTEST and links with --no-undefined.
-  no-selftests:
-    name: build (--disable-selftests)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-
-      - name: Install build dependencies
-        run: |
-          set -euo pipefail
-          sudo apt-get update || true  # a third-party source in the runner image can 403 (#1097)
-          sudo apt-get install -y --no-install-recommends \
-            build-essential autoconf automake libtool autoconf-archive zlib1g-dev libssl-dev
-
-      - name: Configure (self-tests left out)
-        run: |
-          set -euo pipefail
-          autoreconf -fi
-          ./configure --disable-selftests
-          grep -q "define HTS_NO_SELFTEST 1" config.h
-          grep -q -e '-Wl,--no-undefined' src/Makefile
-
-      - name: Build
-        run: make -j"$(nproc)"
-
-      - name: Test
-        run: |
-          set -euo pipefail
-          make check TESTS=672_no-selftest-build.test
-          # A skipped test still passes make check, so fail on a skip.
-          grep -q '^:test-result: PASS' tests/672_no-selftest-build.trs
-
-      - name: Print the test log on failure
-        if: failure()
-        run: cat tests/672_no-selftest-build.log 2>/dev/null || true
 
   # Build the Debian packages with mkdeb.sh, the release script. It gates on
   # lintian itself, because debuild drops lintian's exit status.
@@ -821,9 +660,9 @@ jobs:
             exit 1
           fi
 
+  # Every check that reads the tree without building it, on one runner.
   lint:
-    # The name is a required status check on master; renaming it blocks every PR.
-    name: lint (shellcheck, shfmt)
+    name: lint (scripts, format, docs)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -903,8 +742,9 @@ jobs:
 
       - name: shellcheck
         run: |
+          # One file at a time takes minutes, so use every core.
           # shellcheck disable=SC2086 # SHELL_SCRIPTS is a space-joined list
-          shellcheck $SHELL_SCRIPTS
+          printf '%s\n' $SHELL_SCRIPTS | xargs -P "$(nproc)" -n 16 shellcheck
 
       - name: shfmt
         run: |
@@ -977,19 +817,12 @@ jobs:
           appstream-util validate-relax --nonet \
             html/server/div/com.httrack.WebHTTrack.metainfo.xml
 
-  # Check clang-format on CHANGED LINES ONLY. The engine predates clang-format
-  # (it was shaped by an old Visual Studio formatter) and does not round-trip,
-  # so we never reformat the whole tree -- only the lines a PR touches.
-  format:
-    name: format (clang-format-19, changed lines)
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
+      # The steps from here run even after a lint above fails, so each reports.
+      # Check clang-format on CHANGED LINES ONLY. The engine predates clang-format
+      # (it was shaped by an old Visual Studio formatter) and does not round-trip,
+      # so we never reformat the whole tree, only the lines a PR touches.
       - name: Install clang-format 19 (pinned, from apt.llvm.org)
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: |
           set -euo pipefail
           # ubuntu-24.04's native clang-format is 18; pin 19 to match local dev.
@@ -1005,6 +838,7 @@ jobs:
           clang-format-19 --version
 
       - name: Check formatting of changed lines
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: |
           set -euo pipefail
           git fetch --no-tags origin \
@@ -1037,35 +871,23 @@ jobs:
               exit 1 ;;
           esac
 
-  docs:
-    name: documentation (chrome in sync, links resolve)
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-
       # The pages carry their navigation as real markup, because they are read from
       # disk as often as over http and file:// has no includes. Regenerating has to
       # be a no-op, or a page has drifted from tools/doc-chrome.py.
       - name: Shared chrome is in sync
+        if: ${{ !cancelled() }}
         run: python3 tools/doc-chrome.py --check
 
       - name: Relative links and anchors resolve
+        if: ${{ !cancelled() }}
         run: python3 tools/doc-links.py html
-
-  man-page-sync:
-    name: man page / html in sync
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       # html/httrack.man.html is groff-rendered from man/httrack.1 and committed.
       # Rendering needs the full groff html device, so CI can't regenerate it;
       # instead require the two to move together: a PR that touches httrack.1
       # must also touch the html, catching the "regenerated roff, forgot html".
       - name: httrack.1 changes must include html/httrack.man.html
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: |
           set -euo pipefail
           git fetch --no-tags origin \
@@ -1090,6 +912,8 @@ jobs:
     needs:
       - scope
       - build
+      - build-full
+      - variants
       - buildd-no-python3
       - macos
       - webhttrack-macos
@@ -1099,20 +923,12 @@ jobs:
       - ubsan
       - msan
       - tsan
-      - fuzz
-      - fuzz-no-sanitizer
-      - fuzz-oss-fuzz-build
       - no-ssl
-      - openssl-no-deprecated
-      - no-selftests
       - deb
       - deb-ubuntu
       - distcheck
       - dco
       - lint
-      - format
-      - docs
-      - man-page-sync
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -1125,6 +941,6 @@ jobs:
           # A push skips the pull-request-only jobs. A pull request outside
           # ci-scope skips the full-only ones.
           allow-skipped: >-
-            ${{ github.event_name != 'pull_request' && 'dco format man-page-sync'
-            || needs.scope.outputs.full != 'true' && 'buildd-no-python3 linux-i386 no-ssl deb deb-ubuntu distcheck'
+            ${{ github.event_name != 'pull_request' && 'dco'
+            || needs.scope.outputs.full != 'true' && 'buildd-no-python3 linux-i386 no-ssl deb deb-ubuntu distcheck build-full'
             || '' }}

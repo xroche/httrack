@@ -12,10 +12,11 @@ on:
 permissions:
   contents: read
 
-# Cancel superseded runs on the same branch or PR.
+# Cancel superseded runs on a pull request. On master a newer push replaces the
+# pending run instead, so a burst of merges still finishes one.
 concurrency:
   group: cross-arch-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 jobs:
   cross:
