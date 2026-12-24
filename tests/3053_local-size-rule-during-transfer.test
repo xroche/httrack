@@ -1,0 +1,49 @@
+#!/bin/bash
+#
+# A size rule's upper bound stops a body with no length while it arrives, as -m
+# does, and a lower bound still waits for the whole body.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d)
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+# The held bodies never end: the server logs whether httrack hung up first.
+local_server_start
+local_crawl --log "$tmpdir/log" -O "$tmpdir/out" --quiet \
+    "$BASEURL/maxclose/held.bin" "$BASEURL/maxclose/heldchunked.bin" \
+    '-*/maxclose/*[>250]' -T90 || true
+for f in held.bin heldchunked.bin; do
+    wait_until "grep -q 'HELD-.* /maxclose/$f' \"\$SRV_LOG\"" "no hold outcome for $f" 600
+    grep -q "HELD-HUNGUP /maxclose/$f" "$SRV_LOG" ||
+        fail_dump "$f was not cut during the transfer" "$SRV_LOG"
+    grep -q "\"File too big\".*maxclose/$f" "$tmpdir/out/hts-log.txt" ||
+        fail_dump "$f was not refused as too big" "$tmpdir/out/hts-log.txt"
+done
+
+: "${top_srcdir:=..}"
+
+# over.bin is under 250 KiB at its first reads, but a [<250] rule keeps it.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --file-matches 'maxclose/over.bin' 'CHUNKCAP-OVER' \
+    httrack 'BASEURL/maxclose/over.bin' '-*/maxclose/*[<250]'
+
+# over.bin (293 KiB) is refused below and above its final size, but kept at it.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --file-matches 'maxclose/over.bin' 'CHUNKCAP-OVER' \
+    httrack 'BASEURL/maxclose/over.bin' '-*/maxclose/*.bin' \
+    '+*/maxclose/*.bin*[>250<2000]'
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --file-matches 'maxclose/over.bin' 'CHUNKCAP-OVER' \
+    httrack 'BASEURL/maxclose/over.bin' '-*/maxclose/*[<250]' \
+    '-*/maxclose/*[>100000]'
+# A '>' bound in another rule must not hide this '<' bound.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --file-matches 'maxclose/over.bin' 'CHUNKCAP-OVER' \
+    httrack 'BASEURL/maxclose/over.bin' '-*/maxclose/*[<250]' '-*/nomatch*[>1]'
