@@ -73,7 +73,7 @@ expect ta-meta "<html>$F<head><title>t</title></head><body><textarea><meta></tex
 expect title-empty "<html><svg><title/></svg>$F<head></head><body>x</body>$F</html><title>t</title><textarea>t</textarea>\n"
 expect attr "<html data-a=\"<title>\">$F<head></head><body>x</body>$F</html><title>t</title><textarea>t</textarea>\n"
 expect metadesc "<html>$F<head><meta name=\"description\" content=\"Learn <title> tags\"></head><body>x</body>$F</html><title>t</title><textarea>t</textarea>\n"
-expect alt "<html>$F<head></head><body><img alt=\"<textarea>\" src=\"a.gif\">x</body>$F</html><title>t</title><textarea>t</textarea>\n"
+expect alt "<html>$F<head></head><body><img alt=\"<textarea>\" src=\"a.html\">x</body>$F</html><title>t</title><textarea>t</textarea>\n"
 expect value "<html>$F<head></head><body><input value=\"<textarea>\">x</body>$F</html><title>t</title><textarea>t</textarea>\n"
 expect class "<html>$F<head></head><body><p class=\"a <title>\">x</p></body>$F</html><title>t</title><textarea>t</textarea>\n"
 expect squote "<html>$F<head></head><body><p title='<title>'>x</p></body>$F</html><title>t</title><textarea>t</textarea>\n"
