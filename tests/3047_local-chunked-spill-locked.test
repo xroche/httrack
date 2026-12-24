@@ -1,8 +1,7 @@
 #!/bin/bash
 #
 # An oversized chunked page that arrives while hts_wait_delayed() holds its
-# slot is still saved to disk. The hook makes one back_wait() call read the
-# headers, the chunk size and the body in a row, as a busy mirror can.
+# slot is still saved to disk. Test 130 covers the same crawl without the hook.
 
 set -euo pipefail
 
@@ -13,7 +12,5 @@ export HTTRACK_DEBUG_GREEDY_RECV=1
 bash "$top_srcdir/tests/local-crawl.sh" \
     --rerun-args '--update' \
     --log-found 'saved without parsing its links: .*chunktrunc/huge\.html' \
-    --log-found 'truncated chunked transfer.*chunktrunc/huge\.html' \
     --log-not-found 'In-memory content too large' \
-    --not-found 'chunktrunc/huge.html' \
     httrack 'BASEURL/chunktrunc/index.html'

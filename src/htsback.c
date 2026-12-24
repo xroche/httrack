@@ -398,8 +398,7 @@ struct_back *back_new(httrackp *opt, int back_max) {
     if (max != NULL && hts_isdigit((unsigned char) max[0]))
       sback->ready_mem_max = (LLint) strtoul(max, NULL, 10);
   }
-  /* Test hook: keep receiving within one back_wait() call while data comes,
-     as a busy mirror does. */
+  /* Test hook: keep reading inside one back_wait() call, like a busy mirror. */
   sback->debug_greedy_recv =
       getenv("HTTRACK_DEBUG_GREEDY_RECV") != NULL ? HTS_TRUE : HTS_FALSE;
   coucal_value_is_malloc(sback->ready, 1);
@@ -1449,8 +1448,8 @@ static hts_boolean back_may_spill(httrackp *opt, const lien_back *back) {
   return back_is_savable_200(back) && (opt->getmode & mode) != 0;
 }
 
-/* Would the next body read refuse a page that could spill, only because
-   hts_wait_delayed() still holds its slot? */
+/* Should this read wait until hts_wait_delayed() unlocks the slot, so the page
+   can spill? That wait ends once a TAILLE_BUFFER read no longer fits. */
 static hts_boolean back_spill_waits_unlock(httrackp *opt, const lien_back *back,
                                            int bufl) {
   return back_status(back) == STATUS_TRANSFER && back_may_spill(opt, back) &&
