@@ -620,7 +620,8 @@ HTS_INLINE int __rech_tageq(const char *adr, const char *s) {
   const char *p = adr;
 
   if (hts_skip_prefix_ci(&p, s)) {
-    p += strspn(p, HTS_SPACES);
+    while (is_space(*p)) // strspn would read to the page end each call
+      p++;
     if (*p == '=') {
       return (int) (p - adr) + 1;
     }
@@ -697,7 +698,8 @@ HTS_INLINE int __rech_tageqbegdigits(const char *adr, const char *s) {
   if (hts_skip_prefix_ci(&p, s)) {
     while (hts_isdigit((unsigned char) *p))
       p++;                      // jump digits
-    p += strspn(p, HTS_SPACES);
+    while (is_space(*p))        // strspn would read to the page end each call
+      p++;
     if (*p == '=') {
       return (int) (p - adr) + 1;
     }
