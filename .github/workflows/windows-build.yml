@@ -9,6 +9,11 @@ on:
     branches: [master]
   pull_request:
   workflow_dispatch:
+    inputs:
+      suite_jobs:
+        description: Tests the WSL2 suite runs at once
+        type: number
+        default: 8
 
 permissions:
   contents: read
@@ -16,9 +21,10 @@ permissions:
   # outlives the runner it is reporting on (#795).
   statuses: write
 
-# Cancel superseded runs on the same branch or PR.
+# Cancel superseded runs on the same branch or PR. Dispatches at different
+# suite widths run side by side.
 concurrency:
-  group: windows-build-${{ github.ref }}
+  group: windows-build-${{ github.ref }}${{ inputs.suite_jobs && format('-j{0}', inputs.suite_jobs) || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -554,8 +560,8 @@ jobs:
         # plus the heartbeat's 900s stall window must fit, with 240s to spare.
         timeout-minutes: 50
         env:
-          # One worker per vCPU on the hosted runner.
-          HTTRACK_SUITE_JOBS: 4
+          # Tests mostly wait, so 8 at once beats one per vCPU.
+          HTTRACK_SUITE_JOBS: ${{ inputs.suite_jobs || 8 }}
           WATCHDOG_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WATCHDOG_REPO: ${{ github.repository }}
           WATCHDOG_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
