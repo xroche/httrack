@@ -2618,14 +2618,13 @@ static hts_boolean gt_ends_tag(const parse_state *const ps) {
   return !in_read_tag(ps) || ps->html + 1 == ps->tag.cur_end;
 }
 
-/* Is the cursor in a part of the read tag that is copied but never read? An
-   end tag offers no attribute, and the attributes of a cut tag stop before
-   the one the page end cuts. */
+/* Is the cursor in a read tag, past the attributes it offers? Those bytes are
+   copied but never read: an end tag offers none, and a cut tag not the one
+   the page end cuts. */
 static hts_boolean in_unread_tag_part(const parse_state *const ps) {
   const hts_span attrs = ps->tag.cur.attrs;
 
-  return in_read_tag(ps) &&
-         (ps->tag.cur.kind == HTS_TAG_END || ps->html >= attrs.p + attrs.len);
+  return in_read_tag(ps) && ps->html >= attrs.p + attrs.len;
 }
 
 /* Return the first attribute of the read tag whose value ends at or after s,
@@ -2641,10 +2640,11 @@ static const hts_tag_attr *attr_value_at(parse_state *const ps,
   return &ps->tag.value_attr;
 }
 
-/* Return where the value of the read tag's attribute holding s ends, or NULL
-   past the last one. Call it with an s in a value that never moves back. */
+/* Return where the value of the read tag's attribute holding s ends. Call it
+   with an s in a value that never moves back. */
 static const char *handler_end_at(parse_state *const ps, const char *const s) {
-  return attr_value_at(ps, s) != NULL ? ps->tag.value_end : NULL;
+  (void) attr_value_at(ps, s);
+  return ps->tag.value_end;
 }
 
 /* Can the automaton read the handler value [from, end) as JavaScript? Not when
