@@ -3307,6 +3307,9 @@ static const words_case words_cases[] = {
     WD(3, "..x", "-qP", "proxy:8080", "http://a/#httrack-bundle=a"),
     WD(3, "x..", "http://a/#httrack-bundle=a", "-%X", "X-A: b"),
     WD(3, "x..", "http://a/#httrack-bundle=a", "-&X", "X-A: b"),
+    WD(3, "x..", "http://a/#httrack-bundle=a", "-q%X", "X-A: b"),
+    WD(3, "x..", "http://a/#httrack-bundle=a", "--headers", "X-A: b"),
+    WD(3, "..x", "--proxy", "proxy:8080", "http://a/#httrack-bundle=a"),
     WD(2, "x.", "http://a/#httrack-bundle=a", "--headers=X-A: b"),
     WD(4, "..xx", "-P", "p:1", "--add", "http://a/#httrack-bundle=a"),
     WD(4, "x..x", "http://a/#httrack-bundle=a", "-P", "p:1",
@@ -3334,6 +3337,10 @@ static const words_case words_cases[] = {
     WD(5, ".xx.x", "-c8", "-%mu", "@x", "+*.png", "-%L"),
     WD(2, "xx", "--add", "http://a/#httrack-bundle=b"),
     WD(2, "xx", "-%mu", "http://a/?>postfile:x"),
+    WD(2, "xx", "-q%mu", "@x"),
+    WD(1, "x", "--add=@x"),
+    WD(1, "x", "--sitemap-url=@x"),
+    WD(2, "xx", "--deny", "@x"),
     /* harmless */
     WD(0, "", NULL),
     WD(1, ".", "http://example.com/"),
@@ -3352,6 +3359,7 @@ static const words_case words_cases[] = {
     WD(2, "..", "-%mu", "http://a/sitemap.xml"),
     WD(2, "..", "--add", "http://a/"),
     WD(1, ".", "--allow=*.png"),
+    WD(2, "..", "--deny", "*.gif"),
     WD(2, "..", "-%R", "http://a/"),
     WD(3, "...", "--mime-html", "-@c0", "-%H"),
     /* a local file and a login are start URLs like any other */
@@ -3428,7 +3436,8 @@ static const char *words_marks(int n, const char *const *w, hts_buf out) {
 }
 
 /* Random lines from the case words and more: dropping the marked words leaves
-   a harmless line. Returns the line count. */
+   a harmless line. This cannot see a class of option that no case marks.
+   Returns the line count. */
 static int words_random_lines(const char *big, int *failed) {
   static const char *const extra[] = {
       "-qO",          "/x",      "-qr3%v",  "-O",      "-%L",
@@ -3437,7 +3446,7 @@ static int words_random_lines(const char *big, int *failed) {
       "--user-agent", "-#f",     "+*.html", "-%W",     "-r",
       "-qV",          "--add",   "@x",      "-%S",     "-F",
       "-qiC2",        "-*",      "--path",  "-%P0",    "--bogus=1"};
-  const char *pool[256];
+  const char *pool[512];
   const char *line[8], *rest[8];
   uint32_t seed = 2865;
   size_t npool = 0, i, k;
@@ -3480,11 +3489,65 @@ static int words_random_lines(const char *big, int *failed) {
   return lines;
 }
 
+/* Each dangerous or harmless row, spelled long and short with the first value
+   the command line takes: all its words marked, or none. A -# debug row must
+   be dangerous. Returns how many spellings were checked. */
+static int words_rows_alone(int *failed) {
+  static const char *const values[] = {NULL, "1", "x", "http://a/"};
+  int row, checked = 0;
+
+  for (row = 0; hts_optalias[row][0][0] != '\0'; row++) {
+    const hts_optdanger d = optdanger_of(row);
+    char spell[2][64];
+    int s;
+
+    if (strncmp(hts_optalias[row][1], "-#", 2) == 0 &&
+        d != HTS_OPTDANGER_DANGEROUS) {
+      printf("words-dangerous: debug row %s is not dangerous\n",
+             hts_optalias[row][0]);
+      (*failed)++;
+    }
+    if (d != HTS_OPTDANGER_DANGEROUS && d != HTS_OPTDANGER_HARMLESS)
+      continue;
+    snprintf(spell[0], sizeof(spell[0]), "--%s", hts_optalias[row][0]);
+    strcpybuff(spell[1], hts_optalias[row][1]);
+    for (s = 0; s < 2; s++) {
+      size_t v;
+
+      if (spell[s][0] != '-' || spell[s][1] == '\0')
+        continue;
+      for (v = 0; v < sizeof(values) / sizeof(values[0]); v++) {
+        char word[2][64], prog[] = "httrack";
+        char *argv[3] = {prog, word[0], word[1]};
+        const char *w[2] = {word[0], word[1]};
+        const int n = values[v] != NULL ? 2 : 1;
+        char got[3];
+
+        strcpybuff(word[0], spell[s]);
+        strcpybuff(word[1], values[v] != NULL ? values[v] : "");
+        if (hts_check_argv(n + 1, argv, NULL) != HTS_LIVE_OK)
+          continue;
+        checked++;
+        words_marks(n, w, HTS_BUF(got));
+        if (strcmp(got, d == HTS_OPTDANGER_DANGEROUS
+                            ? (n == 2 ? "xx" : "x")
+                            : (n == 2 ? ".." : ".")) != 0) {
+          printf("words-dangerous: row %s, %s %s marks \"%s\"\n",
+                 hts_optalias[row][0], word[0], n == 2 ? word[1] : "", got);
+          (*failed)++;
+        }
+        break;
+      }
+    }
+  }
+  return checked;
+}
+
 /* -#test=words-dangerous <min-spellings>: hts_words_dangerous() on each case,
    and every option spelling the command line takes has a danger class. */
 static int st_wordsdangerous(httrackp *opt, int argc, char **argv) {
   static const char prefixes[] = {'\0', '%', '@', '#', '&'};
-  int failed = 0, spellings = 0, lines, row;
+  int failed = 0, spellings = 0, lines, row, usable;
   size_t i, p;
   int c, s;
 
@@ -3516,7 +3579,7 @@ static int st_wordsdangerous(httrackp *opt, int argc, char **argv) {
       printf("words-dangerous: bad arguments\n");
       failed++;
     }
-    /* a long word goes alone */
+    /* a long word is marked alone */
     assertf(big != NULL);
     memset(big, 'a', HTS_CDLMAXSIZE);
     big[HTS_CDLMAXSIZE] = '\0';
@@ -3543,6 +3606,7 @@ static int st_wordsdangerous(httrackp *opt, int argc, char **argv) {
       failed++;
     }
   }
+  usable = words_rows_alone(&failed);
   for (i = 0; hts_optdanger_short_only[i].name != NULL; i++) {
     const char *const name = hts_optdanger_short_only[i].name;
 
@@ -3587,9 +3651,9 @@ static int st_wordsdangerous(httrackp *opt, int argc, char **argv) {
     printf("words-dangerous: only %d spellings\n", spellings);
     failed++;
   }
-  printf("words-dangerous: %s cases=%d lines=%d spellings=%d\n",
+  printf("words-dangerous: %s cases=%d lines=%d rows=%d spellings=%d\n",
          failed == 0 ? "OK" : "FAILED",
-         (int) (sizeof(words_cases) / sizeof(words_cases[0])), lines,
+         (int) (sizeof(words_cases) / sizeof(words_cases[0])), lines, usable,
          spellings);
   return failed == 0 ? 0 : 1;
 }

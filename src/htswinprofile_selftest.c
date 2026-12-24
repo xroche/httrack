@@ -1024,6 +1024,8 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                           "http://a/#httrack-bundle=a"};
     static const char *const headed[] = {"a/#httrack-bundle=a", "-&X",
                                          "Host: b"};
+    static const char *const percent[] = {"-%X", "Host: b",
+                                          "a/#httrack-bundle=a"};
     int bad;
 
     assertf(!hts_profile_words_safe(3, proxied, &bad) && bad == 2);
@@ -1031,6 +1033,8 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
     assertf(hts_profile_words_safe(1, proxied + 2, &bad));
     assertf(!hts_profile_words_safe(3, headed, &bad) && bad == 0);
     assertf(hts_profile_words_safe(2, headed + 1, &bad));
+    assertf(!hts_profile_words_safe(3, percent, &bad) && bad == 2);
+    assertf(hts_profile_words_safe(2, percent, &bad));
   }
   for (i = 0; i < sizeof(address) / sizeof(address[0]); i++)
     if (!hts_winprofile_allowed(&address[i], 1)) {
