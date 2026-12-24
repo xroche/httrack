@@ -722,7 +722,8 @@ jobs:
           set -euo pipefail
           # -x would follow a sourced file missing from the list without linting it.
           # shellcheck disable=SC2086 # SHELL_SCRIPTS is a space-joined list
-          missing=$(grep -hoE 'shellcheck source=[^ ]+' $SHELL_SCRIPTS | sed 's/.*source=//' | sort -u |
+          missing=$(grep -h shellcheck $SHELL_SCRIPTS | grep -oE '(^|[[:space:]])source=[^[:space:]]+' |
+            sed 's/.*source=//' | sort -u |
             grep -vx -e /dev/null -F -f <(printf '%s\n' $SHELL_SCRIPTS) || true)
           if [ -n "$missing" ]; then
             echo "::error::sourced but not in the lint list: $missing"
