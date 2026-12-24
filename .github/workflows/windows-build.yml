@@ -560,7 +560,7 @@ jobs:
         # plus the heartbeat's 900s stall window must fit, with 240s to spare.
         timeout-minutes: 50
         env:
-          # Tests mostly wait, so 8 at once beat 4 by 9 minutes on 4 vCPUs.
+          # Tests mostly wait, so 8 at once beats one per vCPU.
           HTTRACK_SUITE_JOBS: ${{ inputs.suite_jobs || 8 }}
           WATCHDOG_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           WATCHDOG_REPO: ${{ github.repository }}
