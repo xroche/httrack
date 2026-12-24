@@ -875,6 +875,10 @@ static hts_boolean wp_address_ok(const char *w) {
   return wp_address_check(w, HTS_TRUE);
 }
 
+hts_boolean hts_word_printable(const char *w) {
+  return wp_printable(w, HTS_TRUE);
+}
+
 hts_boolean hts_words_address_ok(const char *w) {
   /* a login bundle only on the URL it is named after, never in a filter */
   if (strstrcase(w, HTS_BUNDLE_SUFFIX) != NULL)

@@ -1512,7 +1512,7 @@ static hts_live_result check_argv_all(int argc, const char *const *argv,
   hts_boolean *bundle_words = NULL;
   hts_boolean line_exposes = HTS_FALSE;
   hts_live_result r = HTS_LIVE_OK;
-  int bad = -1, na;
+  int bad = -1, na, i;
 
   if (bad_index != NULL)
     *bad_index = -1;
@@ -1554,6 +1554,9 @@ static hts_live_result check_argv_all(int argc, const char *const *argv,
 
     r = check_argv_word(argc, words, &na, marks != NULL ? &verdict : NULL);
     line_exposes = line_exposes || verdict.exposes_bundle;
+    /* the walk read the cleaned words, so judge the raw ones too */
+    for (i = start; marks != NULL && i < na; i++)
+      verdict.dangerous = verdict.dangerous || !hts_word_printable(argv[i]);
     if (marks != NULL && (verdict.dangerous || r != HTS_LIVE_OK)) {
       na = hts_max_int(na, start + 1);
       words_mark(marks, start, na);

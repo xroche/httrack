@@ -10,5 +10,5 @@ set -euo pipefail
 . "${0%"${0##*/}"}./testlib.sh"
 
 # the floor is the real spelling count
-selftest_queue_head "words-dangerous: OK cases=119 lines=4000 rows=367 " words-dangerous 7101
+selftest_queue_head "words-dangerous: OK cases=129 lines=4000 rows=367 " words-dangerous 7101
 selftest_run_queued

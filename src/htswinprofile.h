@@ -53,4 +53,7 @@ HTS_CHECK_RESULT hts_boolean hts_winprofile_allowed(const char *const *words,
    A login bundle passes only on a URL a profile's URL box would accept. */
 HTS_CHECK_RESULT hts_boolean hts_words_address_ok(const char *w);
 
+/* Is W free of control bytes, which the command line turns into spaces? */
+HTS_CHECK_RESULT hts_boolean hts_word_printable(const char *w);
+
 #endif

@@ -207,7 +207,7 @@ const char *const hts_optalias[][5] = {
   {"robots", "-s", "param", "", "harmless"},
   {"http-10", "-%h", "onoff", "", "harmless"}, {"http-1.0", "-%h", "onoff", "", "harmless"},
   {"keep-alive", "-%k", "onoff", "", "harmless"},
-  {"build-top-index", "-%i", "onoff", "", "harmless"},
+  {"build-top-index", "-%i", "onoff", "", "dangerous"},
   {"disable-compression", "-%z", "onoff", "", "harmless"},
   {"tolerant", "-%B", "onoff", "", "harmless"},
   {"updatehack", "-%s", "onoff", "", "harmless"}, {"sizehack", "-%s", "onoff", "", "harmless"},
