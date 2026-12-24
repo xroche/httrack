@@ -88,6 +88,7 @@ checks+=(--found c2/applet-before.class)
 page srcdoc "<iframe srcdoc=\"<script src='@F'></script>\"></iframe>"
 page srcdoc-word '<iframe srcdoc="x src=@N y"></iframe><a href=@F>t</a>'
 page srcdoc-after '<iframe srcdoc="<b>x</b>" src=@F></iframe>'
+page srcdoc-open '<iframe srcdoc="<img src=@N" alt=x></iframe><a href=@F>t</a>'
 page srcdoc-cut "<iframe srcdoc=\"<a title='x\" src=@F></iframe>"
 # ISO-2022-JP: hidden text is no tag, and the tag after it is read
 page jis '<meta charset="iso-2022-jp"><p>\033$B<A HREF=@N>\033(B</p><a href=@F>t</a>'
@@ -95,13 +96,16 @@ page jis '<meta charset="iso-2022-jp"><p>\033$B<A HREF=@N>\033(B</p><a href=@F>t
 # -%P offers a whole value and the strings nested in it, by its real name
 page dirty-whole '<p data-x="@F">t</p>'
 page dirty-nested "<p data-l='[\"a\", \"@F\", 1]'>t</p>"
-page dirty-refused "<p title=\"b a,'@N'\">t</p><a href=@F>u</a>"
+page dirty-refused "<p title=\"b a,'@N';\">t</p><a href=@F>u</a>"
+page dirty-class '<p data-x="@F" class=y>t</p>'
+page dirty-binding '<p :src="@N">t</p><a href=@F>u</a>'
 page dirty-word "<p data-l=\"a title=('@F')\">t</p>"
 
 # a page with no link is written back byte for byte
 same same-attrs '<p title="a > b" data-x=1 x=\x27y\x27 z>t</p><br/>\n'
 same same-handler '<p onclick="if(a>b)f(\x27<b>\x27)" style="color:red">t</p>'
 same same-odd '<p a="x"b=c d =e f= g h\v=i\t/>t</p><p x="</p>">'
+same same-novalue '<base href><a href onclick style><iframe srcdoc>t</iframe>'
 same same-end '</p x="y"><!-- c --><p title=\x27"\x27 >t'
 
 printf '<html><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"
