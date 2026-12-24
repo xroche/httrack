@@ -2422,8 +2422,7 @@ typedef struct parse_state {
     hts_span attr_rest;          /* what at_tag_attr() has not read yet */
     const char *attr_at;         /* where the last attribute read starts */
     hts_span value_rest;         /* what attr_value_at() has not read yet */
-    hts_tag_attr value_attr;     /* the last attribute it read */
-    const char *value_end;       /* where its value ends, or NULL before one */
+    const char *value_end; /* where the last value it read ends, or NULL */
     const char *intag_startattr; /* start of the current attribute */
     int intag_start_valid;       /* intag_start points at a real tag */
     hts_span meta_refresh;       /* refresh content=, name to value end */
@@ -2619,31 +2618,25 @@ static hts_boolean gt_ends_tag(const parse_state *const ps) {
 }
 
 /* Is the cursor in a read tag, past the attributes it offers? Those bytes are
-   copied but never read: an end tag offers none, and a cut tag not the one
-   the page end cuts. */
+   copied but never read. An end tag offers no attribute, and a cut tag does
+   not offer the attribute the page end cuts. */
 static hts_boolean in_unread_tag_part(const parse_state *const ps) {
   const hts_span attrs = ps->tag.cur.attrs;
 
   return in_read_tag(ps) && ps->html >= attrs.p + attrs.len;
 }
 
-/* Return the first attribute of the read tag whose value ends at or after s,
-   or NULL. Each call resumes the walk, so s must never move back. */
-static const hts_tag_attr *attr_value_at(parse_state *const ps,
-                                         const char *const s) {
-  while (ps->tag.value_end == NULL || ps->tag.value_end < s) {
-    if (!hts_tag_attr_next(&ps->tag.value_rest, &ps->tag.value_attr))
-      return NULL;
-    ps->tag.value_end =
-        ps->tag.value_attr.value.p + ps->tag.value_attr.value.len;
-  }
-  return &ps->tag.value_attr;
-}
+/* Return the end of the first value of the read tag that ends at or after s,
+   or NULL past the last one. Each call resumes the walk, so s never moves back.
+ */
+static const char *attr_value_at(parse_state *const ps, const char *const s) {
+  hts_tag_attr at;
 
-/* Return where the value of the read tag's attribute holding s ends. Call it
-   with an s in a value that never moves back. */
-static const char *handler_end_at(parse_state *const ps, const char *const s) {
-  (void) attr_value_at(ps, s);
+  while (ps->tag.value_end == NULL || ps->tag.value_end < s) {
+    if (!hts_tag_attr_next(&ps->tag.value_rest, &at))
+      return NULL;
+    ps->tag.value_end = at.value.p + at.value.len;
+  }
   return ps->tag.value_end;
 }
 
@@ -2677,12 +2670,10 @@ static hts_boolean at_tag_attr(parse_state *const ps) {
   return tag_attr_walk(ps) == ps->html;
 }
 
-/* Is the cursor where a value of the read tag ends? On a quote, that quote
-   closes the value. Call it with a cursor that never moves back. */
+/* Is the cursor where a value of the read tag ends, as at its closing quote?
+   Call it with a cursor that never moves back. */
 static hts_boolean at_value_close(parse_state *const ps) {
-  // past the last value, value_end is behind the cursor
-  (void) attr_value_at(ps, ps->html);
-  return ps->tag.value_end == ps->html;
+  return attr_value_at(ps, ps->html) == ps->html;
 }
 
 /* May the word at the cursor be an attribute? Not a word inside another
@@ -2814,6 +2805,7 @@ static void parse_tag_open(parse_state *const ps, httrackp *const opt,
     }
   }
 
+  // called outside the getmode test, as it keeps rcdata_close current
   const hts_boolean rcdata = in_rcdata_element(ps, r);
 
   // a footer inside <title> or <textarea> would show as text
@@ -3455,9 +3447,9 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
         while (v < r->adr + r->size && is_realspace(*v))
           v++;
         if (v < r->adr + r->size && (*v == '"' || *v == '\''))
-          ps->script.handler_value_end = handler_end_at(ps, v + 1);
+          ps->script.handler_value_end = attr_value_at(ps, v + 1);
         else
-          ps->script.handler_value_end = handler_end_at(ps, v);
+          ps->script.handler_value_end = attr_value_at(ps, v);
         ps->html += lk->p /*+ 1*/; /* skip */
         /* now inside JavaScript code */
         ps->script.inscript_name = "";
@@ -5240,7 +5232,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
                 script_state_reset(ps, ps->html);
                 /* the quote that ends it */
                 ps->script.inscript_tag_lastc = quote;
-                ps->script.handler_value_end = handler_end_at(ps, ps->html);
+                ps->script.handler_value_end = attr_value_at(ps, ps->html);
                 ps->script.js_literals =
                     handler_is_plain_js(ps->html, ps->script.handler_value_end);
                 ps->script.brackets.entities = HTS_TRUE;
