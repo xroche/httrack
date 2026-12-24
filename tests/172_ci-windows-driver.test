@@ -39,6 +39,20 @@ test "$(type -t ci_suite_heartbeat)" = function || fail "sourcing did not define
 test ! -e suite-progress.log || fail "sourcing drove a suite"
 test "$PATH" = "$path_before" || fail "sourcing exported the suite's PATH"
 
+# A renamed slow test would silently drop back to its category's place.
+for t in "${ci_slowest[@]}"; do
+    test -f "$testdir/$t" || fail "ci_slowest names $t, which is not a test"
+done
+dup=$(printf '%s\n' "${ci_slowest[@]}" | sort | uniq -d)
+test -z "$dup" || fail "ci_slowest lists $dup twice, so it would run twice"
+# Every slow test reversed, then the others out of sorted order.
+ci_tests=(c.test)
+for t in "${ci_slowest[@]}"; do ci_tests=("$t" "${ci_tests[@]}"); done
+ci_tests+=(a.test b.test)
+ci_slowest_first
+test "${ci_tests[*]}" = "${ci_slowest[*]} c.test a.test b.test" ||
+    fail "slowest-first order: ${ci_tests[*]}"
+
 # bash -c sets $0 to the operand, so this defeats a [ BASH_SOURCE = $0 ] guard.
 out=$(bash -c '. "$0"' "$driver" 2>&1) || fail "sourcing through bash -c: $out"
 test ! -e suite-progress.log || fail "sourcing with \$0 at the driver drove a suite"
