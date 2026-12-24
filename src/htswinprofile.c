@@ -858,7 +858,7 @@ static hts_boolean wp_bundle_ok(const char *w) {
 }
 
 /* May W, a filter word, go on the command line? A rule may, and an address
-   that wp_url_check() or, for the web, wp_bundle_ok() passes. */
+   that wp_url_check() or wp_bundle_ok() passes. */
 static hts_boolean wp_address_check(const char *w, hts_boolean web_only) {
   if (wp_prescanned(w))
     return HTS_FALSE;
@@ -867,7 +867,7 @@ static hts_boolean wp_address_check(const char *w, hts_boolean web_only) {
     return wp_printable(w, HTS_TRUE);
   /* an upper-case suffix goes to wp_bundle_ok() too, which refuses it */
   if (strstrcase(w, HTS_BUNDLE_SUFFIX) != NULL)
-    return web_only && wp_bundle_ok(w);
+    return wp_bundle_ok(w);
   return wp_url_check(w, web_only);
 }
 

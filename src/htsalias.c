@@ -1065,7 +1065,8 @@ size_t optrate_read(const char *val, double *rate) {
 const hts_optdanger_row hts_optdanger_short_only[] = {
     {"-%O", HTS_OPTDANGER_HARMLESS}, /* no longer supported, only warns */
     {"-%t", HTS_OPTDANGER_HARMLESS},
-    {"-%U", HTS_OPTDANGER_DANGEROUS}, /* the old setuid, now refused */
+    /* the refused old setuid, listed so every spelling has a class */
+    {"-%U", HTS_OPTDANGER_DANGEROUS},
     {NULL, HTS_OPTDANGER_UNSET}};
 
 hts_optdanger optdanger_of(int p) {
