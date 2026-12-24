@@ -299,10 +299,8 @@ hts_boolean hts_tag_value_decode(const hts_tag_attr *attr, hts_buf out) {
 
   if (!hts_buf_put_span(out, raw))
     return HTS_FALSE;
-  if (hts_unescapeEntities(out.p, out) != 0) {
-    out.p[0] = '\0';
-    return HTS_FALSE;
-  }
+  // cannot fail: a decoded entity is never longer than its source
+  (void) !hts_unescapeEntities(out.p, out);
   /* "&#32;x" trims to "x" only once decoded */
   v = hts_span_trim(hts_span_of(out.p), TAG_SPACES, TAG_SPACES);
   memmove(out.p, v.p, v.len);

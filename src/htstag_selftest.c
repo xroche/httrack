@@ -354,7 +354,6 @@ static hts_boolean value_decodes(const char *value, size_t size,
   StringCat(tag, value);
   StringCat(tag, "\">");
   ok = read_first(StringBuff(tag), &t) && hts_tag_find(&t, "v", &at) &&
-       size <= sizeof(s.buf) &&
        hts_tag_value_decode(&at, hts_buf_at(s.buf, size)) == (want != NULL) &&
        strcmp(s.buf, want != NULL ? want : "") == 0;
   for (i = size; i < sizeof(s); i++)

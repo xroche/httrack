@@ -2472,12 +2472,9 @@ typedef struct parse_state {
     const char *attr_at;         /* where the last attribute read starts */
     const char *intag_startattr; /* start of the current attribute */
     int intag_start_valid;       /* intag_start points at a real tag */
-    const char *meta_refresh_at; /* the content= of a <meta> refresh */
+    const char *meta_refresh_at; /* content= name of the last refresh <meta> */
     const char *meta_refresh_end; /* the end of its value */
-    const char *meta_read_end;    /* where the last whole <meta> read ended */
-    hts_span meta_tag;            /* the last <meta> read whole */
-    hts_span meta_rest;           /* its attributes after meta_next */
-    const char *meta_next;        /* its next attribute name, or NULL */
+    const char *meta_read_end;    /* the end of the last <meta> read whole */
     const char *quoted_value_end; /* Where does the quoted value close? */
   } tag;
 
@@ -2925,126 +2922,68 @@ static void tag_name_read(parse_state *const ps, const htsblk *const r) {
   ps->tag.attr_at = to;
 }
 
-/* Read the open tag whole, up to stop at most. The lax read of "< meta" has no
-   '<' the reader takes, so its attributes start after its name. */
-static void tag_whole_read(const parse_state *const ps, const char *const stop,
-                           hts_tag *const tag) {
+/* Read the open tag whole, up to stop at most. The reader refuses "< meta", so
+   the attributes are walked from the name. */
+static hts_tag tag_whole_read(const parse_state *const ps,
+                              const char *const stop) {
   const char *const lt = ps->tag.intag_start;
+  const char *const name_end = ps->tag.name.p + ps->tag.name.len;
   hts_tag_page page = hts_tag_page_of(hts_span_between(lt, stop));
-  hts_span rest;
+  hts_tag tag;
+  hts_span rest = hts_span_between(name_end, stop);
   hts_tag_attr at;
 
-  if (!ps->tag.lax && hts_tag_read(&page, lt, tag))
-    return;
-  memset(tag, 0, sizeof(*tag));
-  tag->kind = HTS_TAG_START;
-  tag->name = ps->tag.name;
-  rest = hts_span_between(ps->tag.name.p + ps->tag.name.len, stop);
+  if (!ps->tag.lax && hts_tag_read(&page, lt, &tag))
+    return tag;
+  memset(&tag, 0, sizeof(tag));
+  tag.kind = HTS_TAG_START;
+  tag.name = ps->tag.name;
   while (hts_tag_attr_next(&rest, &at))
     ;
-  tag->attrs = hts_span_between(ps->tag.name.p + ps->tag.name.len, rest.p);
-  tag->all = hts_span_between(lt, rest.p);
+  tag.attrs = hts_span_between(name_end, rest.p);
+  tag.all = hts_span_between(lt, rest.p);
+  return tag;
 }
 
-/* Is the cursor inside the <meta> tag read last? */
-static hts_boolean in_meta_read(const parse_state *const ps) {
-  return ps->tag.meta_read_end != NULL && ps->html < ps->tag.meta_read_end;
-}
+/* Read the <meta> just opened: note its content= when it is a refresh. Does it
+   ask robots not to follow this page's links? */
+static hts_boolean meta_read(parse_state *const ps, const httrackp *const opt,
+                             const char *const page_end) {
+  hts_tag tag;
+  hts_tag_attr content;
+  hts_tag_attr name;
+  char equiv[64];
 
-/* Step the walk of the last <meta> read to its first attribute name at or
-   past the cursor. */
-static void meta_walk(parse_state *const ps) {
-  while (ps->tag.meta_next != NULL && ps->tag.meta_next < ps->html) {
-    hts_tag_attr at;
-
-    ps->tag.meta_next =
-        hts_tag_attr_next(&ps->tag.meta_rest, &at) ? at.name.p : NULL;
+  // a '<' inside the last <meta> read is no tag, and re-reading it is quadratic
+  if (ps->tag.meta_read_end != NULL && ps->html < ps->tag.meta_read_end)
+    return HTS_FALSE;
+  tag = tag_whole_read(ps, page_end);
+  ps->tag.meta_read_end = tag.all.p + tag.all.len;
+  if (!hts_tag_find(&tag, "content", &content))
+    return HTS_FALSE;
+  // a prefix, so "refresh;" and "refreshx" still refresh
+  if (hts_tag_find(&tag, "http-equiv", &name) &&
+      hts_tag_value_decode(&name, HTS_BUF(equiv)) &&
+      hts_starts_with_ci(equiv, "refresh")) {
+    ps->tag.meta_refresh_at = content.name.p;
+    ps->tag.meta_refresh_end = content.value.p + content.value.len;
   }
-}
+  if (opt->robots && hts_tag_find(&tag, "name", &name) &&
+      (hts_tag_value_is(&name, "robots") ||
+       hts_tag_value_is(&name, "robots/"))) { // unquoted name=robots/>
+    hts_span v = content.value;
 
-/* Does the value start as a refresh does, with a delay then ';' or ','? Then
-   it is no URL. */
-static hts_boolean refresh_shaped(const hts_span v) {
-  size_t i = 0;
-  size_t digits;
-
-  while (i < v.len && is_realspace(v.p[i]))
-    i++;
-  digits = i;
-  while (i < v.len && (hts_isdigit((unsigned char) v.p[i]) || v.p[i] == '.'))
-    i++;
-  if (i == digits)
-    return HTS_FALSE;
-  while (i < v.len && is_realspace(v.p[i]))
-    i++;
-  return i < v.len && (v.p[i] == ';' || v.p[i] == ',');
-}
-
-/* Is the cursor inside the last <meta> read, but not at one of its attribute
-   names? A word there is no attribute. */
-static hts_boolean in_meta_value(parse_state *const ps) {
-  const hts_span t = ps->tag.meta_tag;
-
-  if (t.len == 0 || ps->html < t.p || ps->html >= t.p + t.len)
-    return HTS_FALSE;
-  meta_walk(ps);
-  return ps->html != ps->tag.meta_next;
-}
-
-/* Does s hold word, compared without case? */
-static hts_boolean span_holds_ci(hts_span s, const hts_span word) {
-  for (; s.len >= word.len; s = hts_span_skip(s, 1)) {
-    if (hts_span_starts_with_ci(s, word))
-      return HTS_TRUE;
+    for (; v.len >= 8; v = hts_span_skip(v, 1)) {
+      if (hts_span_starts_with_ci(v, hts_span_of("nofollow")))
+        return HTS_TRUE;
+    }
   }
   return HTS_FALSE;
 }
 
-/* Read the <meta> tag just opened: is it a refresh, and does it ask robots not
-   to follow this page's links? One opened inside another tag is text. */
-static void meta_read(parse_state *const ps, httrackp *const opt,
-                      const htsblk *const r, const int ptr,
-                      const hts_boolean in_tag) {
-  hts_tag tag;
-  hts_tag_attr at;
-
-  // a '<' inside an earlier <meta> is no tag, and reading it again is quadratic
-  if (in_meta_read(ps))
-    return;
-  tag_whole_read(ps, r->adr + r->size, &tag);
-  ps->tag.meta_read_end = tag.all.p + tag.all.len;
-  if (tag.kind != HTS_TAG_START || !hts_tag_is(&tag, "meta"))
-    return;
-  ps->tag.meta_tag = tag.all;
-  // to the end of all: the attribute a cut touches still starts a word (Q4)
-  ps->tag.meta_rest = hts_span_between(tag.attrs.p, tag.all.p + tag.all.len);
-  ps->tag.meta_next =
-      hts_tag_attr_next(&ps->tag.meta_rest, &at) ? at.name.p : NULL;
-  if (!ps->tag.lax && !in_tag && hts_tag_find(&tag, "content", &at)) {
-    hts_tag_attr equiv;
-
-    if (hts_tag_find(&tag, "http-equiv", &equiv) &&
-        hts_tag_value_is(&equiv, "refresh")) {
-      ps->tag.meta_refresh_at = at.name.p;
-      ps->tag.meta_refresh_end = at.value.p + at.value.len;
-    }
-  }
-  // "<meta name=robots/>" means robots
-  if (opt->robots && !in_tag && !ps->page.nofollow &&
-      hts_tag_find(&tag, "name", &at) &&
-      (hts_tag_value_is(&at, "robots") || hts_tag_value_is(&at, "robots/")) &&
-      hts_tag_find(&tag, "content", &at) &&
-      span_holds_ci(at.value, hts_span_of("nofollow"))) {
-    hts_log_print(opt, LOG_WARNING,
-                  "Link %s%s not scanned (follow robots meta tag)",
-                  adr_nologin(opt, heap_adr(opt, ptr)), heap_fil(opt, ptr));
-    ps->page.nofollow = 1; // follow no link of this page
-  }
-}
-
 /* Start the tag this '<' opens, or the comment a '<!--' opens, and emit the
    footer at the first <head>, <body> or <meta>, and at </html>. */
-static void parse_tag_open(parse_state *const ps, httrackp *const opt,
+static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
                            const htsblk *const r, const int ptr,
                            char *const codebase) {
   const hts_boolean in_tag = ps->tag.intag;
@@ -3079,8 +3018,8 @@ static void parse_tag_open(parse_state *const ps, httrackp *const opt,
   ps->tag.intag_start_valid = 1;
   codebase[0] = '\0'; // a codebase belongs to one tag
 
-  if (tag_name_is(ps, "meta"))
-    meta_read(ps, opt, r, ptr, in_tag);
+  if (tag_name_is(ps, "meta") && meta_read(ps, opt, r->adr + r->size))
+    ps->page.nofollow = 1; // follow no link of this page
 
   // a footer inside <title> or <textarea> would show as text
   if ((opt->getmode & HTS_GETMODE_HTML) && !in_rcdata_element(ps, in_tag, r)) {
@@ -3220,9 +3159,8 @@ static void parse_tag_close(parse_state *const ps, const httrackp *const opt,
       ps->script.body_end = body_end;
       ps->script.inscript = 1;
       script_state_reset(ps, ps->html + 1);
-      hts_tag tag;
+      const hts_tag tag = tag_whole_read(ps, ps->html + 1);
 
-      tag_whole_read(ps, ps->html + 1, &tag);
       ps->script.js_literals = script_tag_is_js(&tag);
       ps->tag.intag = 1; // as after a <script> tag
       // the body is code, so the tag start is spent
@@ -3447,11 +3385,6 @@ static HTS_ALWAYS_INLINE void parse_dirty_scan(parse_state *const ps,
                     if (!ps->script.inscript && !ps->script.incomment) {
                       if (name != NULL)
                         refused = hts_dirty_attr_refused(name, nend);
-                      if (refused == NULL && name != NULL &&
-                          hts_span_eq_ci(hts_span_between(name, nend),
-                                         hts_span_of("content")) &&
-                          refresh_shaped(value))
-                        refused = "content";
                       if (refused == NULL && ps->tag.intag_startattr != NULL)
                         refused = hts_dirty_attr_refused(
                             ps->tag.intag_startattr,
@@ -3638,10 +3571,6 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
                                               const htsblk *const r) {
   // as in a browser, "<img/src=" splits two words and a \v joins them
   const char prev = ps->html[-1];
-
-  // TODO: drop once attributes come from the reader (Q9)
-  if (in_meta_value(ps))
-    return;
   // an attribute glued to a '/' (a quote is a blank); never after a nested '<'
   const hts_boolean joined = prev == '/' && ps->tag.intag_start_valid &&
                              !ps->tag.nested && at_tag_attr(ps, r);
@@ -4614,10 +4543,9 @@ capture_link(parse_state *const ps, const parse_link *const lk,
               (noquote && (*eadr == '\"' || *eadr == '\'')) // end at any quote
               || (unquoted && is_realspace(*eadr))          // unquoted href
               || lk->srcset_p // whitespace ends a srcset candidate URL
-              || (lk->meta_quote != '\0' &&
-                  *eadr == lk->meta_quote)) // no closing quote to wait for, or
-                                            // it is here
-            ok = 0;
+              // the quote after a refresh URL= closes the URL
+              || (lk->meta_quote != '\0' && *eadr == lk->meta_quote))
+            ok = 0; // no closing quote to wait for, or it is here
         } else if (lk->ending_p && (*eadr == lk->ending_p))
           ok = 0;
         else if (lk->entity_end != '\0' && *eadr == '&' &&
@@ -5324,7 +5252,14 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
             && (!ps->script.incomment) /* Not in comment (<!--) */
             && (!ps->page.in_media)    /* Not in media */
         ) {
+          const int nofollow = ps->page.nofollow;
+
           parse_tag_open(ps, opt, r, ptr, codebase);
+          if (ps->page.nofollow && !nofollow) // a robots <meta>
+            hts_log_print(opt, LOG_WARNING,
+                          "Link %s%s not scanned (follow robots meta tag)",
+                          adr_nologin(opt, heap_adr(opt, ptr)),
+                          heap_fil(opt, ptr));
         } else if ((*ps->html == '>') /* ending tag */
                    &&
                    ((!ps->script.inscript && !ps->page.in_media) ||

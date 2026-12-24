@@ -1,7 +1,6 @@
 #!/bin/bash
 # <meta> and <script> attributes are read as a browser reads the whole tag:
-# anywhere in it, the first of a repeated name winning, and never inside
-# another attribute's value.
+# anywhere in it, decoded, and the first of a repeated name winning.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -11,69 +10,61 @@ tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3042.XXXXXX") || exit 1
 cleanup_push rm -rf "$tmp"
 
 links=
-page() { # page NAME HEAD: NAME.html links to NAME-t.html after HEAD
-    printf '<html><head>%s</head>\n<body><a href="%s-t.html">x</a></body></html>\n' \
-        "$2" "$1" >"$tmp/$1.html"
-    printf 'target\n' >"$tmp/$1-t.html"
-    links="$links<a href=\"$1.html\">$1</a>\n"
+checks=()
+add_page() { # add_page VERDICT NAME HTML: NAME-t.html is VERDICT (found or not-found)
+    printf '%s\n' "$3" >"$tmp/$2.html"
+    printf 'target\n' >"$tmp/$2-t.html"
+    links="$links<a href=\"$2.html\">$2</a>\n"
+    checks+=("--$1" "$2-t.html")
 }
-target() { # target NAME: a refresh target
-    printf 'target\n' >"$tmp/$1.html"
+refresh() { # refresh VERDICT NAME HEAD: each @ in HEAD is the target NAME-t.html
+    add_page "$1" "$2" "<html><head>${3//@/$2-t.html}</head><body>x</body></html>"
+}
+robots() { # robots VERDICT NAME HEAD: the page links to NAME-t.html
+    add_page "$1" "$2" "<html><head>$3</head><body><a href=\"$2-t.html\">x</a></body></html>"
 }
 pad=$(printf '%05000d' 0)
 
-# A refresh is seen past 5000 bytes of the tag, in either order.
-page far-equiv "<meta title=\"$pad\" http-equiv=refresh content=\"0;url=r1.html\">"
-page far-content "<meta content=\"0;url=r2.html\" title=\"$pad\" http-equiv=refresh>"
-# A quote inside an unquoted value hides nothing (MAP D11).
-page mid-quote '<meta name=x"y http-equiv=refresh content="0;url=r3.html">'
-# The first http-equiv wins.
-page first-equiv '<meta http-equiv=refresh http-equiv=x content="0;url=r4.html">'
-page second-equiv '<meta http-equiv=x http-equiv=refresh content="0;url=r5.html">'
-# The value is compared once its entities are decoded and its blanks trimmed.
-page entity-equiv '<meta http-equiv="&#82;efresh&#32;" content="0;url=r6.html">'
-# "< meta" is text.
-page lax-meta '< meta http-equiv=refresh content="0;url=r7.html">'
-# A <meta> inside a value is text.
-page in-value "<meta a=\"<meta http-equiv=refresh content='0;url=r8.html'>\">"
-page in-title "<a title=\"<meta http-equiv=refresh content='0;url=r9.html'>\">x</a>"
-# The quotes around a URL are not part of it.
-page quoted-url "<meta http-equiv=refresh content=\"0;url='r10.html'\">"
-# URL= is looked for in the content= value only.
-page no-url '<meta http-equiv=refresh content="5"><p>Go to url=r11.html now</p>'
-for t in r1 r2 r3 r4 r5 r6 r7 r8 r9 r10 r11; do target "$t"; done
+refresh found far-equiv "<meta title=\"$pad\" http-equiv=refresh content=\"0;url=@\">"
+refresh found far-content "<meta content=\"0;url=@\" title=\"$pad\" http-equiv=refresh>"
+refresh found mid-quote '<meta name=x"y http-equiv=refresh content="0;url=@">'
+refresh found first-equiv '<meta http-equiv=refresh http-equiv=x content="0;url=@">'
+refresh not-found second-equiv '<meta http-equiv=x http-equiv=refresh content="0;url=@">'
+refresh found entity-equiv '<meta http-equiv="&#82;efresh&#32;" content="0;url=@">'
+refresh found prefix-equiv '<meta http-equiv=refreshx content="0;url=@">'
+refresh not-found second-content '<meta http-equiv=refresh content=5 content="0;url=@">'
+refresh found lax-meta '< meta http-equiv=refresh content="0;url=@">'
+refresh not-found in-meta "<meta a=\"<meta http-equiv=refresh content='0;url=@'>\">"
+refresh found in-title "<a title=\"<meta http-equiv=refresh content='0;url=@'>\">x</a>"
+refresh found quoted-url "<meta http-equiv=refresh content=\"0;url='@'\">"
+refresh not-found no-url '<meta http-equiv=refresh content="5"><p>Go to url=@ now</p>'
+# an empty URL= must not take the page after it as the URL
+refresh not-found empty-url '<meta http-equiv=refresh content="0;url="><p>@</p>'
 
-# robots: the first name and the first content win
-page robots-first '<meta name=robots name=x content=nofollow>'
-page robots-second '<meta name=x name=robots content=nofollow>'
-page robots-content '<meta name=robots content=index content=nofollow>'
-page robots-far "<meta name=robots title=\"$pad\" content=nofollow>"
-
-# A type= past 5000 bytes makes the body a template, not JavaScript, so the
-# '/' before the link starts no regular expression, as with a near type=.
-for t in far near; do
-    if test "$t" = far; then
-        attrs="title=\"$pad\" type=\"text/template\""
-    else
-        attrs="type=\"text/template\" title=\"$pad\""
-    fi
-    printf '<html><body><script %s><p>(/<a href="%s-t.html">/)</p></script></body></html>\n' \
-        "$attrs" "script-$t" >"$tmp/script-$t.html"
-    printf 'target\n' >"$tmp/script-$t-t.html"
-    links="$links<a href=\"script-$t.html\">$t</a>\n"
-done
+robots not-found robots-first '<meta name=robots name=x content=nofollow>'
+robots found robots-second '<meta name=x name=robots content=nofollow>'
+robots found robots-content '<meta name=robots content=index content=nofollow>'
+robots not-found robots-far "<meta name=robots title=\"$pad\" content=nofollow>"
+robots not-found robots-entity '<meta name="rob&#111;ts" content=nofollow>'
+robots not-found robots-slash '<meta content=nofollow name=robots/>'
+robots found robots-title '<meta title=nofollow name=robots content=index>'
 
 printf '<html><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"
 
-# The harness passes --robots=0, so the crawl turns robots back on.
-# A content= that is no refresh is never fetched, so no error.
+# The harness passes --robots=0, so the crawl turns robots back on. -%P0 keeps
+# a content= that is no refresh from being guessed as a link.
 bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
-    --errors 0 \
-    --found r1.html --found r2.html --found r3.html --found r4.html \
-    --not-found r5.html --found r6.html --not-found r7.html \
-    --not-found r8.html --not-found r9.html --found r10.html \
-    --not-found r11.html \
-    --not-found robots-first-t.html --found robots-second-t.html \
-    --found robots-content-t.html --not-found robots-far-t.html \
-    --found script-far-t.html --found script-near-t.html \
-    httrack 'BASEURL/index.html' -r3 --robots=2
+    --errors 0 "${checks[@]}" \
+    httrack 'BASEURL/index.html' -r3 --robots=2 -%P0
+
+# A type= past 5000 bytes makes the body a template, not JavaScript, so the
+# '/' before the link starts no regular expression, as with a near type=. The
+# link is a guess, so this crawl keeps -%P.
+links=
+checks=()
+script='<p>(/<a href="@">/)</p></script></body></html>'
+add_page found script-far "<html><body><script title=\"$pad\" type=\"text/template\">${script//@/script-far-t.html}"
+add_page found script-near "<html><body><script type=\"text/template\" title=\"$pad\">${script//@/script-near-t.html}"
+printf '<html><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"
+bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
+    --errors 0 "${checks[@]}" httrack 'BASEURL/index.html' -r3
