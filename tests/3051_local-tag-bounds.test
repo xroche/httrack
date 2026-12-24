@@ -75,17 +75,21 @@ page end-quoted '</a href="@N"><a href=@F>t</a>'
 page end-handler "</p onclick=\"location='@N'\"><a href=@F>t</a>"
 page end-style '</p style="background:url(@N)"><a href=@F>t</a>'
 page end-script '<script></script title="a><a href=@N>b" src=@N>x<a href=@F>t</a>'
-page end-title '</p title="a><a href=@N>b">x<a href=@F>t</a>'
+page end-gt '</p title="a><a href=@N>b">x<a href=@F>t</a>'
 page end-img '</img src=@N><a href=@F>t</a>'
 files+=(--file-matches end-img.html '^</img src=end-img-n\.html><a href=end-img-f\.html>')
 # a tag that runs past </title> or </textarea> is text
 page rc-textarea '<textarea><x title="</textarea><a href=@F>t</a>'
 page rc-title '<title><x title="</title><a href=@F>t</a>'
 page rc-inside '<textarea><a href=@F></textarea>'
+# blanks and hotspot digits may sit before the '='
+page eq-blank '<a href =@F>t</a>'
+page eq-hotspot '<a hotspot12 =@F>t</a>'
 # a script a handler writes is read
 page gen-write "<a onclick=\"document.write('<img src=@F>')\">t</a>"
 
 # -%P finds quoted strings anywhere, but not in what the reader never reads
+page dirty-found "<p x=('@F')>t</p>"
 page dirty-cut "<a href=@F data=('@N')"
 page dirty-cut-quote '<a href=@F x=( "@N"'
 page dirty-decl "<?x a=('@N') ?><a href=@F>t</a>"
@@ -95,6 +99,7 @@ page dirty-close '<a href=@F title="a="@N">t</a>'
 # the codebase swap rewrites the tag, so the value walk restarts
 page dirty-codebase '<applet code=dirty-codebase.class codebase=c x="a="@N">'
 mkdir -p "$tmp/c" && printf 'class\n' >"$tmp/c/dirty-codebase.class"
+dirty+=(--found c/dirty-codebase.class)
 page dirty-end-style '<style>b{}</style x="@N"><a href=@F>t</a>'
 
 printf '<html><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"
