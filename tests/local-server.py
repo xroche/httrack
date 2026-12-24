@@ -5575,6 +5575,28 @@ class Handler(SimpleHTTPRequestHandler):
     # becomes a redirect to old, which becomes a PDF. In "swap" and "swapflip",
     # p?QUERY is a PDF holding QUERY, but swapflip's p?a=2&b=1 starts as HTML.
 
+    # A Skip pressed while a test or a type wait runs (test 3057): the start
+    # page's slow image holds the crawl while the added u1..u3 are typed.
+    def route_skipadd(self, path):
+        name = path[len("/skipadd/") :]
+        gif = b"GIF89a\x01\x00\x01\x00\x00\x00\x00;"
+        if name == "index.html":
+            self.send_html('<a href="a.html">a</a> <a href="slow.gif">s</a>')
+        elif name == "parse.html":
+            self.send_html("".join('<a href="%s">%s</a>' % (n, n) for n in "rcde"))
+        elif name == "a.html":
+            self.send_html("a")
+        elif name == "slow.gif":
+            time.sleep(3)
+            self.send_raw(gif, "image/gif")
+        elif name == "r":
+            self.send_raw(b"", "text/plain", [("Location", "t")], status=302)
+        elif name in ("t", "c", "d", "e", "u1", "u2", "u3"):
+            time.sleep(0.5)
+            self.send_raw(gif, "image/gif")
+        else:
+            self.send_error(404)
+
     def route_typeflip(self):
         parts = urlsplit(self.path).path.split("/")
         mode, name = parts[2], "/".join(parts[3:])
@@ -6976,6 +6998,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith("/typeflip/"):
             self.route_typeflip()
+            return True
+        if path.startswith("/skipadd/"):
+            self.route_skipadd(path)
             return True
         if path.startswith("/foreign/"):
             self.route_foreign()

@@ -1,0 +1,57 @@
+#!/bin/bash
+#
+# A Skip pressed while a link is tested or a type is awaited drops the links of
+# the page being parsed, and nothing else.
+
+set -euo pipefail
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+[ -n "${SKIPTEST_LIB:-}" ] || skip "SKIPTEST_LIB unset, no automake environment"
+[ -r "${SKIPTEST_LIB}" ] || skip "nothing built at ${SKIPTEST_LIB}"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3057.XXXXXX")
+cleanup_push rm -rf "$tmpdir"
+require_httrack
+
+local_server_start
+site="$tmpdir/site"
+
+# crawl NAME WRAPPER-MODE PAGE [httrack options...]
+crawl() {
+    local name=$1 mode=$2 page=$3
+    shift 3
+    local_crawl --log "$tmpdir/$name.log" -O "$tmpdir/$name" -c1 \
+        --quiet --timeout=30 --robots=0 "$@" \
+        --wrapper "${SKIPTEST_LIB},$mode" "$BASEURL/skipadd/$page"
+    rm -f "$site"
+    ln -s "$tmpdir/$name/127.0.0.1_${SRV_PORT}" "$site"
+}
+
+# A Skip during a parse's link test stops that parse after the tested link "d".
+crawl parse parse parse.html -%N0 --depth=2
+grep -q 'skiptest: Skip in phase 1' "$tmpdir/parse.log" ||
+    fail "no Skip during the test of d: $(<"$tmpdir/parse.log")"
+[ -n "$(find "$site/skipadd" -name 'c*')" ] ||
+    fail "a link before the Skip was lost: $(<"$tmpdir/parse/hts-log.txt")"
+[ -z "$(find "$site/skipadd" -name 'e*')" ] ||
+    fail "the Skip did not stop the parse: $(<"$tmpdir/parse/hts-log.txt")"
+
+# A Skip while testing an added URL, with no parse, keeps the next one typed.
+crawl add2 "add2=$BASEURL/skipadd" index.html -%N0
+grep -q 'skiptest: Skip in phase 1' "$tmpdir/add2.log" ||
+    fail "no Skip during a link test: $(<"$tmpdir/add2.log")"
+[ -f "$site/skipadd/u2.gif" ] ||
+    fail "u2 lost its type after the Skip: $(find -L "$site" -type f)"
+
+# A Skip while waiting for a type, with no parse, keeps the next added URL.
+crawl add3 "add3=$BASEURL/skipadd" index.html
+grep -q 'skiptest: Skip in phase 5' "$tmpdir/add3.log" ||
+    fail "no Skip during a type wait: $(<"$tmpdir/add3.log")"
+[ -f "$site/skipadd/u3.gif" ] ||
+    fail "u3 was not saved after the Skip: $(find -L "$site" -type f)"
+if grep -q 'u3.*not added after user request' "$tmpdir/add3/hts-log.txt"; then
+    fail "the Skip dropped u3: $(<"$tmpdir/add3/hts-log.txt")"
+fi
+
+local_server_stop "$SRV_PID"
