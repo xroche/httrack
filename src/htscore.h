@@ -199,6 +199,7 @@ struct struct_back {
   LLint ready_size_bytes; /**< total bytes buffered in completed slots */
   size_t ready_mem_bytes; /**< bytes of the ready entries held in memory */
   LLint ready_mem_max;    /**< memory budget override; -1 uses opt->maxcache */
+  hts_boolean debug_greedy_recv; /**< HTTRACK_DEBUG_GREEDY_RECV test hook */
   int ready_files;        /**< ready entries held in ~hts-tmp files */
   hts_connect_fallback *connect_fallback; /**< per-slot, count+1 entries */
   hts_fetch_meta *fetch; /**< per-slot Sec-Fetch-* values, count+1 entries */
