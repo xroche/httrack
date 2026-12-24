@@ -34,6 +34,7 @@ Please visit our Website: http://www.httrack.com
 #define HTSTAG_DEFH
 
 #include "htsglobal.h"
+#include "htsbuf.h"
 #include "htsurlport.h"
 
 #include <stddef.h>
@@ -83,11 +84,11 @@ typedef struct hts_tag_page {
 /* Start a walk of in. */
 hts_tag_page hts_tag_page_of(hts_span in);
 
-/* Read the tag whose '<' is at lt, inside page->in. FALSE when that '<' is
-   text: step one byte past lt then. Continue the walk after tag->all: a cut
-   tag runs to the input end, so it ends the walk. A caller may end a cut
-   comment at its first '>' and read on: the page remembers that no comment
-   end follows, so the walk stays linear. */
+/* Read the tag whose '<' is at lt, inside page->in. FALSE, with the tag
+   zeroed, when that '<' is text: step one byte past lt then. Continue the
+   walk after tag->all: a cut tag runs to the input end, so it ends the walk.
+   A caller may end a cut comment at its first '>' and read on: the page
+   remembers that no comment end follows, so the walk stays linear. */
 HTS_CHECK_RESULT hts_boolean hts_tag_read(hts_tag_page *page, const char *lt,
                                           hts_tag *tag);
 
@@ -102,6 +103,16 @@ HTS_CHECK_RESULT hts_boolean hts_tag_is(const hts_tag *tag, const char *name);
 /* Find the first attribute called name, compared without case. */
 HTS_CHECK_RESULT hts_boolean hts_tag_find(const hts_tag *tag, const char *name,
                                           hts_tag_attr *attr);
+
+/* Copy the value into out as a string, entities decoded and HTML whitespace
+   trimmed. FALSE, with out empty, when the trimmed raw value does not fit. */
+HTS_CHECK_RESULT hts_boolean hts_tag_value_decode(const hts_tag_attr *attr,
+                                                  hts_buf out);
+
+/* Is the value, decoded and trimmed, this word without case? A raw value over
+   63 bytes never is. */
+HTS_CHECK_RESULT hts_boolean hts_tag_value_is(const hts_tag_attr *attr,
+                                              const char *word);
 
 /* Return the offset in body of the end tag that closes a raw-text or RCDATA
    element called name, or body.len when none is left. A "script" body
