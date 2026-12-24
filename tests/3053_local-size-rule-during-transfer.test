@@ -43,3 +43,7 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
     --file-matches 'maxclose/over.bin' 'CHUNKCAP-OVER' \
     httrack 'BASEURL/maxclose/over.bin' '-*/maxclose/*[<250]' \
     '-*/maxclose/*[>100000]'
+# A '>' bound in another rule must not hide this '<' bound.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --file-matches 'maxclose/over.bin' 'CHUNKCAP-OVER' \
+    httrack 'BASEURL/maxclose/over.bin' '-*/maxclose/*[<250]' '-*/nomatch*[>1]'
