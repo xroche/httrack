@@ -31,6 +31,7 @@ Please visit our Website: http://www.httrack.com
 /* ------------------------------------------------------------ */
 
 #include "htsselftest_int.h"
+#include "htsbundle.h"
 #include "htswinprofile.h"
 #include "winprofile-keys.h"
 
@@ -63,6 +64,37 @@ static hts_boolean wp_holds(char **argv, const char *const *seq, size_t n) {
       return HTS_TRUE;
   }
   return HTS_FALSE;
+}
+
+/* Does the engine's split of the start URL W read the host cookie_url_host()
+   reads? W is cut at its bundle marker as hts_bundle_take() cuts it. */
+static hts_boolean wp_engine_host_agrees(const char *w) {
+  char url[HTS_CDLMAXSIZE], typed[HTS_CDLMAXSIZE * 3], host[HTS_URLMAXSIZE];
+  const char *const at = strstr(w, HTS_BUNDLE_SUFFIX);
+  lien_adrfil af;
+  hts_span h;
+
+  if (at == NULL || !hts_buf_put_span(HTS_BUF(url), hts_span_between(w, at)) ||
+      !cookie_url_host(url, HTS_BUF(host)))
+    return HTS_FALSE;
+  /* a start URL with no scheme gets "http://", as seed_append() gives it */
+  if (strstr(url, "://") == NULL) {
+    if (!hts_buf_try_cpy(HTS_BUF(typed), "http://") ||
+        !hts_buf_try_cat(HTS_BUF(typed), url))
+      return HTS_FALSE;
+    strcpybuff(url, typed);
+  }
+#if !HTS_USEOPENSSL
+  /* this build cannot crawl https, so it has no split to compare */
+  if (hts_starts_with_ci(url, "https:"))
+    return HTS_TRUE;
+#endif
+  if (!hts_escape_typed_login(url, HTS_BUF(typed)) ||
+      ident_url_absolute(typed, &af) < 0)
+    return HTS_FALSE;
+  h = hts_span_of(jump_identification_const(af.adr));
+  h = hts_span_at(h.p, hts_span_find_any(h, ":"));
+  return hts_span_eq_ci(h, hts_span_of(host));
 }
 
 static hts_boolean wp_has(char **argv, const char *word) {
@@ -719,7 +751,16 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                         "-%U",
                                         "-%O",
                                         "-O1",
-                                        "--cookies-file"};
+                                        "--cookies-file",
+                                        "-qr3V",
+                                        "-r3V",
+                                        "-qr3",
+                                        "-c4V",
+                                        "-%c1.0V",
+                                        "user:pw@host/",
+                                        "user:8080@host/",
+                                        "localhost:8080@x/",
+                                        "localhost:80x"};
   /* Each reaches a local file, a post file, a list or a login bundle once
      the engine decodes it, so each is dropped from the filter field. */
   static const char *const local[] = {"#file:///etc/passwd",
@@ -749,7 +790,102 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                       "&#64;list",
                                       "http://x/#httrack-bundle=a",
                                       "www.x.com/%23httrack-bundle=a",
-                                      "http://x/%0d%0aX:1"};
+                                      "http://x/%0d%0aX:1",
+                                      "http://a/#httrack-bundle=a#file:///x",
+                                      "http://a/#httrack-bundle=../a",
+                                      "http://a/#httrack-bundle=b",
+                                      "http://u@a/#httrack-bundle=a",
+                                      "http://a@b/#httrack-bundle=a",
+                                      "http://a/#HTTRACK-BUNDLE=a",
+                                      "http://a/#httrack-bundle=a/",
+                                      "http://a:p@b/#httrack-bundle=a",
+                                      "http://con/#httrack-bundle=con",
+                                      "a/#file:///x#httrack-bundle=a",
+                                      "x:8080#@b",
+                                      "a.b:80?@c",
+                                      "a.b:p@c",
+                                      "a.b&#64;c",
+                                      "a.b:&#64;c/#httrack-bundle=a.b",
+                                      "http:b/#httrack-bundle=http",
+                                      "ftp://b/#httrack-bundle=ftp",
+                                      "http://ab/#httrack-bundle=a",
+                                      "http://a/#httrack-bundle=ab",
+                                      "h:80\\@b/",
+                                      "a.b:80\\@c/",
+                                      "//u:p@b/",
+                                      "//a.b:p@c/",
+                                      "http:u@b/",
+                                      "ftp:u:p@b/",
+                                      "a%00&commat;b",
+                                      "a%2500&commat;b",
+                                      "http://a/%00&gt;postfile&colon;x",
+                                      "\\\\u:p@b/",
+                                      "http://w.x.com/#httrack-bundle=y.com",
+                                      "http://a.co.uk/#httrack-bundle=co.uk",
+                                      "http://a/?x=&#64;b#httrack-bundle=a",
+                                      "http://a/?x=1&y#httrack-bundle=a&y",
+                                      "http://www.192.168.1.1/"
+                                      "#httrack-bundle=192.168.1.1",
+                                      "http://www.10.0.0.1:8080/x"
+                                      "#httrack-bundle=10.0.0.1",
+                                      "http://www.ro/#httrack-bundle=ro",
+                                      "http://www._con.com/"
+                                      "#httrack-bundle=_con.com",
+                                      "http://a.b.example.com/"
+                                      "#httrack-bundle=b.example.com",
+                                      "http://www.kawasaki.jp/"
+                                      "#httrack-bundle=kawasaki.jp",
+                                      "http://a.com?x@evil.com"
+                                      "#httrack-bundle=a.com",
+                                      "http://a.com\\@evil.com"
+                                      "#httrack-bundle=a.com",
+                                      "http://a.com:%38%30/"
+                                      "#httrack-bundle=a.com",
+                                      "a.com/x@y/#httrack-bundle=a.com",
+                                      "http://a.com/%23x"
+                                      "#httrack-bundle=a.com",
+                                      "http://a.com/%23httrack-bundle=evil.com"
+                                      "#httrack-bundle=a.com",
+                                      "http:8080/#httrack-bundle=8080",
+                                      "ftp:8080/#httrack-bundle=8080",
+                                      "http://_con.com/"
+                                      "#httrack-bundle=_con.com",
+                                      "http://_com1/#httrack-bundle=_com1"};
+  /* Each must be allowed. */
+  static const char *const address[] = {
+      "localhost:8080",
+      "localhost:8080/x",
+      "intranet:8000/wiki",
+      "https://a.example/#httrack-bundle=a.example",
+      "https://A.Example:8443/x#httrack-bundle=a.example",
+      "a.example/#httrack-bundle=a.example",
+      "a.example/x@y",
+      "http://a/#httrack-bundle=a",
+      "//a.example:8080/x",
+      "http:a.example/x",
+      /* as hts_bundle_write() names them */
+      "https://www.example.com/account/"
+      "home?tab=1&x=2#httrack-bundle=example.com",
+      "https://Shop.Example.COM:8443/cart#httrack-bundle=example.com",
+      "http://localhost:8080/app/#httrack-bundle=localhost",
+      "https://example.com/#httrack-bundle=example.com",
+      "https://shop.example.com/#httrack-bundle=Example.COM",
+      "https://www.example.com/#httrack-bundle=WWW.Example.com",
+      /* WinHTTrack keeps the landing page's path and query undecoded */
+      "https://github.com/login?return_to=https%3A%2F%2Fgithub.com%2Fsettings"
+      "#httrack-bundle=github.com",
+      "https://www.example.com/search?q=a%20b#httrack-bundle=example.com",
+      "https://accounts.example.com/signin?email=a@b.com"
+      "#httrack-bundle=example.com",
+      /* the engine still reads a.com */
+      "http://a.com/x@evil.com/#httrack-bundle=a.com",
+      "http://a.com/%2F%2Fevil.com#httrack-bundle=a.com",
+      /* browser login escapes a device name */
+      "https://www.con.com/#httrack-bundle=_con.com",
+      "http://COM1/#httrack-bundle=_com1",
+      "http://con.com/#httrack-bundle=_con.com",
+      "http://com1:8080/#httrack-bundle=_com1",
+  };
   static const char *const no_value[] = {"-F", "-O"};
   /* Each turns into an option once the engine reads -& as -%. */
   static const char *const amp[] = {"-&c1.0V", "-&c1.0O", "-&c1.0i", "-&c1.0h",
@@ -884,6 +1020,30 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
     }
   assertf(!hts_winprofile_allowed(no_value, 2));
   {
+    static const char *const proxied[] = {"-P", "p:3128",
+                                          "http://a/#httrack-bundle=a"};
+    static const char *const headed[] = {"a/#httrack-bundle=a", "-&X",
+                                         "Host: b"};
+    int bad;
+
+    assertf(!hts_profile_words_safe(3, proxied, &bad) && bad == 2);
+    assertf(hts_profile_words_safe(2, proxied, &bad));
+    assertf(hts_profile_words_safe(1, proxied + 2, &bad));
+    assertf(!hts_profile_words_safe(3, headed, &bad) && bad == 0);
+    assertf(hts_profile_words_safe(2, headed + 1, &bad));
+  }
+  for (i = 0; i < sizeof(address) / sizeof(address[0]); i++)
+    if (!hts_winprofile_allowed(&address[i], 1)) {
+      fprintf(stderr, "winprofile-hostile: %s was refused\n", address[i]);
+      return 1;
+    } else if (strstr(address[i], HTS_BUNDLE_SUFFIX) != NULL &&
+               !wp_engine_host_agrees(address[i])) {
+      fprintf(stderr,
+              "winprofile-hostile: the engine reads another host in %s\n",
+              address[i]);
+      return 1;
+    }
+  {
     static const char *const box[] = {"http://e/", "+*.png",  "-*.gif", "-r6",
                                       "-F",        "Mozilla", "-%W",    "x.so"};
     static const char *const null_word[] = {"http://e/", NULL};
@@ -998,10 +1158,11 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
     StringFree(text);
   }
   printf("winprofile-hostile self-test OK, %u cases, %u glued, %u local, "
-         "%u amp\n",
+         "%u amp, %u address\n",
          (unsigned) (sizeof(cases) / sizeof(cases[0])), sweep,
          (unsigned) (sizeof(local) / sizeof(local[0])),
-         (unsigned) (sizeof(amp) / sizeof(amp[0])));
+         (unsigned) (sizeof(amp) / sizeof(amp[0])),
+         (unsigned) (sizeof(address) / sizeof(address[0])));
   return 0;
 }
 

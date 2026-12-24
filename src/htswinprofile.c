@@ -707,6 +707,12 @@ static hts_boolean wp_has_file_scheme(const char *d) {
   return HTS_FALSE;
 }
 
+/* Does D, an address with no scheme, carry a login, which the engine reads
+   up to the last '@' before the path? */
+static hts_boolean wp_bare_login(const char *d) {
+  return memchr(d, '@', strcspn(d, "/")) != NULL;
+}
+
 static hts_boolean wp_decoded_address_ok(const char *d) {
   static const char *const web[] = {HTS_SPAN_WORDS("http", "https", "ftp")};
   hts_boolean behind = HTS_FALSE;
@@ -724,14 +730,22 @@ static hts_boolean wp_decoded_address_ok(const char *d) {
     while (hts_isalpha((unsigned char) *a))
       a++;
     if (*a != ':')
-      return HTS_TRUE;
+      return behind || !wp_bare_login(from);
     scheme = hts_span_between(from, a);
     if (hts_span_eq_ci(scheme, hts_span_of("file")))
       return HTS_FALSE;
-    if (hts_span_index_ci(scheme, web) < 0)
-      /* "user:pw@" or "host:port" behind a scheme or a "//" */
-      return behind || from != d;
-    behind = HTS_TRUE;
+    if (hts_span_index_ci(scheme, web) < 0) {
+      const hts_span rest = hts_span_of(a + 1);
+      const hts_span port =
+          hts_span_at(rest.p, hts_span_find_any(rest, "/\\?#"));
+
+      /* "user:pw@" or "host:port" behind a scheme */
+      if (behind)
+        return HTS_TRUE;
+      return hts_span_is_digits(port) && !wp_bare_login(from);
+    }
+    /* the engine reads "http:u@h", with no "//", as a login */
+    behind = strncmp(a + 1, "//", 2) == 0;
     d = a + 1;
   }
 }
@@ -748,7 +762,9 @@ static hts_boolean wp_url_ok(const char *w) {
   /* "%2566" needs two rounds, and a word still changing after eight is no
      address anyone typed */
   for (round = 0; round < 8; round++) {
-    if (!wp_decoded_address_ok(a) || hts_unescapeEntities(a, HTS_BUF(b)) != 0)
+    /* a decoded NUL would hide the rest of the word from this check */
+    if (!wp_decoded_address_ok(a) || hts_unescapeEntities(a, HTS_BUF(b)) != 0 ||
+        strstr(b, "%00") != NULL)
       return HTS_FALSE;
     unescape_http(d, sizeof(d), b);
     if (strcmp(a, d) == 0)
@@ -758,13 +774,92 @@ static hts_boolean wp_url_ok(const char *w) {
   return HTS_FALSE;
 }
 
+/* Does U read the same once its entities are decoded? */
+static hts_boolean wp_entities_decode_to_itself(const char *u) {
+  char b[HTS_CDLMAXSIZE];
+
+  return hts_unescapeEntities(u, HTS_BUF(b)) == 0 && strcmp(u, b) == 0;
+}
+
+/* Is W free of '@' and '%' before the path? The engine reads a login up to
+   the last '@' before the first '/', so a word with no "scheme://" has no
+   path here. */
+static hts_boolean wp_host_part_plain(const char *w) {
+  const char *p = w;
+  const char *slash;
+
+  while (hts_isalpha((unsigned char) *p))
+    p++;
+  slash = p != w && strncmp(p, "://", 3) == 0 ? strchr(p + 3, '/') : NULL;
+  return strcspn(w, "@%") >= (slash != NULL ? (size_t) (slash - w) : strlen(w));
+}
+
+/* Does U hold no '#' once its entities and %XX escapes are decoded? A
+   decoded one could hide a second bundle marker. */
+static hts_boolean wp_decodes_without_hash(const char *u) {
+  char a[HTS_CDLMAXSIZE], b[HTS_CDLMAXSIZE], d[HTS_CDLMAXSIZE];
+  int round;
+
+  if (strlen(u) >= sizeof(a))
+    return HTS_FALSE;
+  strcpybuff(a, u);
+  for (round = 0; round < 8; round++) {
+    if (strchr(a, '#') != NULL || hts_unescapeEntities(a, HTS_BUF(b)) != 0)
+      return HTS_FALSE;
+    unescape_http(d, sizeof(d), b);
+    if (strcmp(a, d) == 0)
+      return HTS_TRUE;
+    strcpybuff(a, d);
+  }
+  return HTS_FALSE;
+}
+
+/* Does W, if it starts with a scheme, follow it with "//"? The engine reads
+   "http:8080" as the host http. */
+static hts_boolean wp_scheme_slashes(const char *w) {
+  const char *p = w;
+
+  while (hts_isalpha((unsigned char) *p))
+    p++;
+  return p == w || *p != ':' || strncmp(p, "://", 3) == 0;
+}
+
+/* Is W an address wp_url_ok() passes, ending in the login bundle named after
+   the host the engine scopes it to, or the name browser login gives it? No
+   escape or '@' may move that host. */
+static hts_boolean wp_bundle_ok(const char *w) {
+  const char *const at = strstr(w, HTS_BUNDLE_SUFFIX);
+  const char *const given = at != NULL ? at + strlen(HTS_BUNDLE_SUFFIX) : NULL;
+  char url[HTS_CDLMAXSIZE], host[HTS_URLMAXSIZE], name[HTS_BUNDLE_NAME_MAX],
+      reg[HTS_BUNDLE_NAME_MAX];
+
+  /* '&' may stay in a query when no entity decodes */
+  return at != NULL && wp_scheme_slashes(w) && wp_host_part_plain(w) &&
+         hts_buf_put_span(HTS_BUF(url), hts_span_between(w, at)) &&
+         wp_entities_decode_to_itself(url) && wp_decodes_without_hash(url) &&
+         cookie_url_host(url, HTS_BUF(host)) &&
+         /* bundle _con.com belongs to con.com, never to host _con.com */
+         (hts_streq_ci(host, hts_bundle_name_unescaped(given)) ||
+          (hts_bundle_default_name(url, HTS_BUF(name)) == NULL &&
+           hts_streq_ci(name, given) &&
+           /* else "www.10.0.0.1" would pass as 10.0.0.1 */
+           hts_streq_ci(
+               hts_bundle_name_unescaped(name),
+               hts_registrable_domain(host, reg, sizeof(reg)) ? reg : host))) &&
+         wp_url_ok(url);
+}
+
 /* May W, a filter word, go on the command line? A rule may, and an address
-   that wp_url_ok() passes. */
+   that wp_url_ok() or wp_bundle_ok() passes. */
 static hts_boolean wp_address_ok(const char *w) {
   if (wp_prescanned(w))
     return HTS_FALSE;
   /* the engine splits rules on control bytes, so one could hide a seed */
-  return w[0] == '+' || w[0] == '-' ? wp_printable(w, HTS_TRUE) : wp_url_ok(w);
+  if (w[0] == '+' || w[0] == '-')
+    return wp_printable(w, HTS_TRUE);
+  /* an upper-case suffix goes to wp_bundle_ok() too, which refuses it */
+  return strstrcase(w, HTS_BUNDLE_SUFFIX) != NULL ? wp_bundle_ok(w)
+                                                  : wp_url_ok(w);
 }
 
 /* hts_scan_token() over KEY's value: each --host-alias rule, glued across a
@@ -1153,7 +1248,9 @@ static hts_boolean wp_word_allowed(const char *w, const char *value,
 /* An option that only passed hts_check_option() is refused here. */
 HTSEXT_API hts_boolean hts_profile_words_safe(int n, const char *const *words,
                                               int *bad_index) {
-  int i;
+  static const char *const exposing[] = {"-P", "-%X", "-&X", NULL};
+  hts_boolean exposed = HTS_FALSE;
+  int i, bundle = -1;
 
   if (bad_index != NULL)
     *bad_index = -1;
@@ -1172,8 +1269,19 @@ HTSEXT_API hts_boolean hts_profile_words_safe(int n, const char *const *words,
         *bad_index = i;
       return HTS_FALSE;
     }
+    if (wp_in(words[i], exposing, -1))
+      exposed = HTS_TRUE;
+    else if (bundle < 0 && words[i][0] != '+' && words[i][0] != '-' &&
+             strstrcase(words[i], HTS_BUNDLE_SUFFIX) != NULL)
+      bundle = i;
     if (took)
       i++;
+  }
+  /* the profile's proxy or Host header would see the login bundle */
+  if (exposed && bundle >= 0) {
+    if (bad_index != NULL)
+      *bad_index = bundle;
+    return HTS_FALSE;
   }
   return HTS_TRUE;
 }
