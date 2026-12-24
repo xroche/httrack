@@ -838,7 +838,8 @@ static hts_boolean wp_bundle_ok(const char *w) {
          hts_buf_put_span(HTS_BUF(url), hts_span_between(w, at)) &&
          wp_entities_decode_to_itself(url) && wp_decodes_without_hash(url) &&
          cookie_url_host(url, HTS_BUF(host)) &&
-         (hts_streq_ci(host, given) ||
+         /* bundle _con.com belongs to con.com, never to host _con.com */
+         (hts_streq_ci(host, hts_bundle_name_unescaped(given)) ||
           (hts_bundle_default_name(url, HTS_BUF(name)) == NULL &&
            hts_streq_ci(name, given) &&
            /* else "www.10.0.0.1" would pass as 10.0.0.1 */

@@ -861,7 +861,10 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
                                       "http://a.com/%23httrack-bundle=evil.com"
                                       "#httrack-bundle=a.com",
                                       "http:8080/#httrack-bundle=8080",
-                                      "ftp:8080/#httrack-bundle=8080"};
+                                      "ftp:8080/#httrack-bundle=8080",
+                                      "http://_con.com/"
+                                      "#httrack-bundle=_con.com",
+                                      "http://_com1/#httrack-bundle=_com1"};
   /* Each must be allowed. */
   static const char *const address[] = {
       "localhost:8080",
@@ -894,6 +897,8 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       /* browser login escapes a device name */
       "https://www.con.com/#httrack-bundle=_con.com",
       "http://COM1/#httrack-bundle=_com1",
+      "http://con.com/#httrack-bundle=_con.com",
+      "http://com1:8080/#httrack-bundle=_com1",
   };
   static const char *const no_value[] = {"-F", "-O"};
   /* Each turns into an option once the engine reads -& as -%. */
