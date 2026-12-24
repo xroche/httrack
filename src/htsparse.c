@@ -2670,6 +2670,12 @@ static hts_boolean at_tag_attr(parse_state *const ps) {
   return tag_attr_walk(ps) == ps->html;
 }
 
+/* In a read tag, a word inside another attribute's value is text (Chrome). */
+static hts_boolean word_may_be_attr(parse_state *const ps) {
+  return !in_read_tag(ps) || ps->script.inscriptgen || ps->script.inscript ||
+         !ps->tag.intag_start_valid || at_tag_attr(ps);
+}
+
 /* Is the open tag of this kind and name? */
 static hts_boolean tag_read_is(const parse_state *const ps,
                                const hts_tag_kind kind,
@@ -3325,7 +3331,8 @@ static HTS_ALWAYS_INLINE void detect_tag_attr(parse_state *const ps,
   const char prevc = joined ? ' ' : prev;
 
   // past this gate a name follows a blank or '<', so no match rechecks it
-  if (prev == '<' || (is_space(prev) && prev != '\v') || joined) {
+  if ((prev == '<' || (is_space(prev) && prev != '\v') || joined) &&
+      word_may_be_attr(ps)) {
     // <a href=..: an HTML link
     lk->p = __rech_tageq(ps->html, "href");
     if (lk->p) { // is it a <base href>?
