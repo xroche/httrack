@@ -47,10 +47,10 @@ HTS_CHECK_RESULT char **hts_winprofile_argv_used(const char *text, size_t len,
 HTS_CHECK_RESULT hts_boolean hts_winprofile_allowed(const char *const *words,
                                                     size_t n);
 
-/* Does W, a word the command line reads as a start URL or a filter rule,
-   hold no post file, '@' word or control byte, also once decoded? A local
-   file, a login (user:pw@host) and any scheme pass, and a login bundle when
-   a URL box in a profile may hold it. */
+/* May W, a start URL or a filter rule, go on the command line? Neither may
+   start with -- or -# or hold a control byte. A URL may be a local file, a
+   login or any scheme, but holds no post file or '@' word, also once decoded.
+   A login bundle passes only on a URL a profile's URL box would accept. */
 HTS_CHECK_RESULT hts_boolean hts_words_address_ok(const char *w);
 
 #endif

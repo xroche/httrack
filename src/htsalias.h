@@ -53,8 +53,8 @@ int optalias_check(int argc, const char *const *argv, int n_arg,
                    int *return_argc, char **return_argv,
                    size_t return_argv_size, hts_buf return_error);
 HTS_CHECK_RESULT int optalias_find(const char *token);
-/* Row of the long option NAME (no dashes, no value), also past a no, wide- or
-   tiny- prefix, or -1. */
+/* Returns the row of the long option NAME (no dashes, no value), also past a
+   no, wide- or tiny- prefix, or -1. */
 HTS_CHECK_RESULT int optalias_find_long(hts_span name);
 HTS_CHECK_RESULT const char *optalias_help(const char *token);
 HTS_CHECK_RESULT int optreal_find(const char *token);
@@ -97,7 +97,7 @@ const char *optclass_name(hts_optclass cls);
 /* Does CLS take a value (param, param1, param0, paramn)? */
 hts_boolean optclass_takes_param(hts_optclass cls);
 
-/* Danger class of an option, as hts_words_dangerous() reads it. */
+/* hts_words_dangerous() reads an option's danger class as one of these. */
 typedef enum hts_optdanger {
   HTS_OPTDANGER_UNSET = 0, /* not classified, so taken as dangerous */
   HTS_OPTDANGER_HARMLESS,
@@ -105,8 +105,8 @@ typedef enum hts_optdanger {
   HTS_OPTDANGER_ADDRESS /* its value is judged as a start URL or a filter */
 } hts_optdanger;
 
-/* Short option names the command line reads that no hts_optalias row spells
-   alone, with their class. */
+/* The command line reads these short options, which no hts_optalias row spells
+   alone. */
 typedef struct hts_optdanger_row {
   const char *name;
   hts_optdanger danger;
@@ -114,12 +114,12 @@ typedef struct hts_optdanger_row {
 
 extern const hts_optdanger_row hts_optdanger_short_only[];
 
-/* Class of row P, HTS_OPTDANGER_UNSET when its fifth column is not one of the
-   three names. */
+/* Returns the class of row P, or HTS_OPTDANGER_UNSET when its fifth column
+   names none. */
 HTS_CHECK_RESULT hts_optdanger optdanger_of(int p);
-/* Class of the short name NAME (-O, -%rf) as optcluster_next() writes it:
-   the first hts_optalias row spelling it alone, else hts_optdanger_short_only,
-   else HTS_OPTDANGER_UNSET. */
+/* Returns the class of the short name NAME (-O, -%rf) as optcluster_next()
+   writes it. The first hts_optalias row spelling it alone decides, else
+   hts_optdanger_short_only, else it is HTS_OPTDANGER_UNSET. */
 HTS_CHECK_RESULT hts_optdanger optdanger_short(const char *name);
 /* Does the short option NAME (-P, -%X or its spelling -&X) route the crawl
    through a proxy or extra headers, which a login bundle must not reach? */

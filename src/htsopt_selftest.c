@@ -3239,8 +3239,8 @@ static int st_gluedint(httrackp *opt, int argc, char **argv) {
 /* Registry: this module's tests, in the order -#test lists them. */
 /* ------------------------------------------------------------ */
 
-/* One hts_words_dangerous() case: up to 6 words, and per word "x" when
-   marked or "." when not. */
+/* An hts_words_dangerous() case has up to 6 words. MARKS holds "x" for each
+   marked word and "." for the others. */
 typedef struct words_case {
   int line;
   int n;
@@ -3386,8 +3386,8 @@ static const words_case words_cases[] = {
     WD(3, "...", "http://a/#httrack-bundle=a", "-F", "X-A: b"),
 };
 
-/* Combined class of the short options in the cluster SHRT, as its row must
-   name it: dangerous if any is, an address when the one option is. */
+/* Returns the class the row of the cluster SHRT must name. It is dangerous if
+   any option in it is, and an address when its one option is. */
 static hts_optdanger words_cluster_danger(const char *shrt) {
   hts_optdanger all = HTS_OPTDANGER_HARMLESS;
   char name[8];
@@ -3410,7 +3410,7 @@ static hts_optdanger words_cluster_danger(const char *shrt) {
   return all;
 }
 
-/* hts_words_dangerous() marks on the N words W, one "x" or "." per word. */
+/* Writes hts_words_dangerous()'s marks on the N words W into OUT, as MARKS. */
 static const char *words_marks(int n, const char *const *w, hts_buf out) {
   hts_boolean marks[32];
   hts_boolean any = HTS_FALSE;

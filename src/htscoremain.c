@@ -922,7 +922,7 @@ static const struct {
     {"-@c", GLUE_NUMBER, INT_MAX, 3},
     {"-@s", GLUE_NUMBER, INT_MAX, 3}};
 
-/* What the walk learns about one word of hts_words_dangerous(). */
+/* The walk fills one for each word of hts_words_dangerous(). */
 typedef struct word_verdict {
   hts_boolean dangerous;
   hts_boolean names_bundle;   /* a login bundle */
@@ -1445,8 +1445,8 @@ static int cmdl_cluster_params(cmdl_argv *cmd, const char *word, int argc,
   return next - first;
 }
 
-/* The verdict on the cleaned word at *na and the values it takes, stepping *na
-   past them all, and marking VERDICT as danger_mark() does. */
+/* Returns the verdict on the cleaned word at *NA and its values, steps *NA
+   past them all, and marks VERDICT as danger_mark() does. */
 static hts_live_result check_argv_word(int argc, char *const *words, int *na,
                                        word_verdict *verdict) {
   char BIGSTK argbuf[2][HTS_CDLMAXSIZE];
@@ -1502,10 +1502,10 @@ static void words_mark(hts_boolean *marks, int from, int to) {
     marks[from] = HTS_TRUE;
 }
 
-/* hts_check_argv(), unless MARKS is not NULL: then the walk sets MARKS[i] for
-   each word i of an option danger_mark() marks or the command line refuses,
-   with the values it takes, and goes on to the end. A login bundle is marked
-   too when a proxy or an extra header is on the line. */
+/* With MARKS NULL this is hts_check_argv(). Otherwise the walk reads every
+   word and sets MARKS[i] for each word of an option that danger_mark() marks
+   or the command line refuses, values included. It marks a login bundle too
+   when a proxy or an extra header is on the line. */
 static hts_live_result check_argv_all(int argc, const char *const *argv,
                                       int *bad_index, hts_boolean *marks) {
   char **words;
@@ -1596,7 +1596,7 @@ HTSEXT_API hts_boolean hts_words_dangerous(int n, const char *const *words,
     marks[i] = HTS_FALSE;
   if (n == 0)
     return HTS_FALSE;
-  /* fail closed: every word goes */
+  /* fail closed and mark every word */
   if (words == NULL || n == INT_MAX) {
     words_mark(marks, 0, n);
     return HTS_TRUE;
@@ -1611,7 +1611,7 @@ HTSEXT_API hts_boolean hts_words_dangerous(int n, const char *const *words,
     words_mark(marks, 0, n);
     return HTS_TRUE;
   }
-  /* a word the command line refuses outright goes alone, the rest is walked */
+  /* a word the command line refuses outright is marked alone and not walked */
   argv[0] = "httrack";
   for (i = 0; i < n; i++) {
     if (words[i] == NULL || strlen(words[i]) >= HTS_CDLMAXSIZE) {
