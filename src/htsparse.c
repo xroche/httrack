@@ -2985,8 +2985,12 @@ static void parse_tag_open(parse_state *const ps, const httrackp *const opt,
   ps->tag.nested = in_tag;
   if (ps->tag.nested) {
     // the name skips blanks and quotes, then runs over letters, digits and '/'
-    const char *const from = ps->html + 1 + strspn(ps->html + 1, HTS_SPACES);
-    const char *to = from;
+    const char *from = ps->html + 1;
+    const char *to;
+
+    while (is_space(*from))
+      from++;
+    to = from;
 
     if (ps->tag.intag_start_valid) // move the old walk up to this '<'
       (void) at_tag_attr(ps, r);
