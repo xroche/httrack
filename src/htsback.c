@@ -6266,7 +6266,7 @@ static void back_wait_receive(back_wait_state *w, httrackp *opt,
        which counts bytes read, and would relaunder the error into EOF. */
     if (back_status(&back[i]) == STATUS_TRANSFER &&
         !statuscode_is_write_error(back[i].r.statuscode)) {
-      /* No length came with the header, so -m and size rules check bytes as they arrive */
+      /* No length came with the header: check -m and size rules as bytes arrive */
       if (!back[i].is_chunk && back[i].r.totalsize < 0 && retour_fread > 0 &&
           back_refuse_over_max(opt, sback, i, back[i].r.size))
         return;
