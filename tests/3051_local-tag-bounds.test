@@ -11,6 +11,7 @@ cleanup_push rm -rf "$tmp"
 
 links=
 checks=()
+dirty=()
 # page NAME HTML: HTML is saved with no final newline, so a cut tag stays cut.
 # Each @F (found) and @N (not found) in HTML is the target NAME-f.html or
 # NAME-n.html; every page has both targets on the server.
@@ -20,6 +21,11 @@ page() {
     printf 'target\n' >"$tmp/$1-f.html"
     printf 'target\n' >"$tmp/$1-n.html"
     links="$links<a href=\"$1.html\">$1</a>\n"
+    if [[ $1 == dirty-* ]]; then # checked by the -%P crawl only
+        [[ $2 != *@F* ]] || dirty+=(--found "$1-f.html")
+        [[ $2 != *@N* ]] || dirty+=(--not-found "$1-n.html")
+        return
+    fi
     [[ $2 != *@F* ]] || checks+=(--found "$1-f.html")
     [[ $2 != *@N* ]] || checks+=(--not-found "$1-n.html")
 }
@@ -57,7 +63,13 @@ page word-value '<a title="x href=@N" href=@F>t</a>'
 page text-blank '< a href=@N>t<a href=@F>u</a>'
 page text-digit '<3 href=@N>t<a href=@F>u</a>'
 
+# -%P finds quoted strings anywhere, but not in what the reader never reads
+page dirty-cut "<a href=@F data=('@N')"
+page dirty-decl "<?x a=('@N') ?><a href=@F>t</a>"
+
 printf '<html><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"
 
 bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
     --errors 0 "${checks[@]}" httrack 'BASEURL/index.html' -r3 -%P0
+bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
+    --errors 0 "${dirty[@]}" httrack 'BASEURL/index.html' -r3
