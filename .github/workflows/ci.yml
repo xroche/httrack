@@ -579,35 +579,6 @@ jobs:
           export DEB_BUILD_OPTIONS="noautodbgsym parallel=$CHECK_JOBS"
           bash tools/mkdeb.sh --unsigned --no-release-artifacts
 
-  # Ubuntu syncs the Debian package and builds it on a development release no
-  # runner tracks, so build it here the way Launchpad does: Build-Depends only.
-  deb-ubuntu:
-    name: deb package (Ubuntu devel)
-    needs: scope
-    if: needs.scope.outputs.full == 'true'
-    runs-on: ubuntu-24.04
-    container: ubuntu:devel
-    steps:
-      # Before checkout: the container has no git, so submodules would be lost.
-      - name: Install git
-        run: |
-          set -euo pipefail
-          apt-get update
-          apt-get install -y --no-install-recommends ca-certificates git
-
-      - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-
-      - name: Install Build-Depends
-        run: apt-get build-dep -y --no-install-recommends ./
-
-      - name: Build the packages and run the test suite
-        run: |
-          set -euo pipefail
-          export DEB_BUILD_OPTIONS="noautodbgsym parallel=$CHECK_JOBS"
-          dpkg-buildpackage -b -us -uc
-
   # distcheck builds the tarball out of tree, so it catches a file it lacks.
   distcheck:
     name: distcheck (release tarball)
@@ -932,7 +903,6 @@ jobs:
       - tsan
       - no-ssl
       - deb
-      - deb-ubuntu
       - distcheck
       - dco
       - lint
@@ -949,5 +919,5 @@ jobs:
           # ci-scope skips the full-only ones.
           allow-skipped: >-
             ${{ github.event_name != 'pull_request' && 'dco'
-            || needs.scope.outputs.full != 'true' && 'buildd-no-python3 linux-i386 no-ssl deb deb-ubuntu distcheck build-full'
+            || needs.scope.outputs.full != 'true' && 'buildd-no-python3 linux-i386 no-ssl deb distcheck build-full'
             || '' }}

@@ -134,6 +134,33 @@ jobs:
         if: failure()
         run: sh tools/ci-test-log.sh
 
+  # Ubuntu syncs the Debian package and builds it on a development release no
+  # runner tracks, so build it here the way Launchpad does: Build-Depends only.
+  deb-ubuntu:
+    name: deb package (Ubuntu devel)
+    runs-on: ubuntu-24.04
+    container: ubuntu:devel
+    steps:
+      # Before checkout: the container has no git, so submodules would be lost.
+      - name: Install git
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates git
+
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install Build-Depends
+        run: apt-get build-dep -y --no-install-recommends ./
+
+      - name: Build the packages and run the test suite
+        run: |
+          set -euo pipefail
+          export DEB_BUILD_OPTIONS="noautodbgsym parallel=$CHECK_JOBS"
+          dpkg-buildpackage -b -us -uc
+
   # The macOS app bundle (#886): assemble it, then prove it still works after being
   # moved, which is the only thing a .app has to survive that a prefix install does not.
   macos-app:
@@ -461,6 +488,7 @@ jobs:
     name: tier-2 gate
     if: always()
     needs:
+      - deb-ubuntu
       - hostile-network
       - ubuntu-devel
       - macos-app
