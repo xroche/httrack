@@ -749,8 +749,9 @@ jobs:
       - name: shellcheck
         run: |
           # One shellcheck process took 13 minutes, so spread the files over every core.
+          # -x follows each file's sources, which its batch may not hold.
           # shellcheck disable=SC2086 # SHELL_SCRIPTS is a space-joined list
-          printf '%s\n' $SHELL_SCRIPTS | xargs -P "$(nproc)" -n 16 shellcheck
+          printf '%s\n' $SHELL_SCRIPTS | xargs -P "$(nproc)" -n 16 shellcheck -x
 
       - name: shfmt
         run: |
