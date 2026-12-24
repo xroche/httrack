@@ -205,14 +205,22 @@ def literal(node):
     return ast.literal_eval(node)
 
 
+def case_name(path):
+    """A file of this tree by its path in it, any other by its name."""
+    top = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    rel = os.path.relpath(os.path.abspath(path), top)
+    return os.path.basename(path) if rel.startswith("..") else rel
+
+
 def cmd_corpus(args):
     seen, groups = set(), []
     if args.html5lib:
         groups.append(("html5lib-tests tokenizer", html5lib_inputs(args.html5lib)))
     for path in args.cases or []:
-        groups.append((os.path.basename(path), file_inputs(path)))
+        groups.append((case_name(path), file_inputs(path)))
     print("# The tag reader's cases: escaped input, TAB, the oracle's tokens.")
-    print("# Rebuild: tools/tag-read-diff.py corpus; never edit a token by hand.")
+    print("# Rebuild: tools/tag-read-diff.py corpus --html5lib DIR, then --cases")
+    print("# for each --- file below in order; never edit a token by hand.")
     for name, inputs in groups:
         print("# --- %s" % name)
         for src in inputs:

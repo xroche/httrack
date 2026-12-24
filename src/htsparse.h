@@ -151,10 +151,6 @@ const char *hts_script_states_selftest(const char *const s,
                                        const hts_script_states_mode mode,
                                        hts_buf out);
 
-/* Self-test hook: 'tag' (from its name) with a '|' where each attribute and
-   the closing '>' start, as at_tag_attr() sees them. The caller freet()s. */
-HTS_OWNED char *hts_parse_attr_walk_selftest(const char *const tag);
-
 /* Most bytes htsparse() buffers for the rewritten copy of a page of
    'page_size' bytes: 256 MiB, or four times a larger page, at most INT_MAX.
    The copy is saved truncated there. */
@@ -254,13 +250,14 @@ extern const char *const hts_main_mime[];
 extern const hts_attr hts_attrs[];
 
 /*
-  Which known attribute is written at "html", followed by '='? The byte before
-  "html" must be '<' or a space. The event and style rows are skipped unless
-  "scripts". Returns the row and sets *value to the offset just past the '=',
-  or returns NULL and sets *value to 0.
+  Which known attribute is written at "html", followed by '='? prevc is the
+  byte before "html", or ' ' to read it as after a blank, and must be '<' or a
+  space. The event and style rows are skipped unless "scripts". Returns the
+  row and sets *value to the offset just past the '=', or returns NULL and
+  sets *value to 0.
 */
 HTS_CHECK_RESULT const hts_attr *
-hts_attr_match(const char *html, hts_boolean scripts, int *value);
+hts_attr_match(const char *html, char prevc, hts_boolean scripts, int *value);
 
 /*
   Does the script or CSS at "cursor" hand a URL to .src, .location, .href,
