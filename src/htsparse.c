@@ -4991,6 +4991,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       // on scanne les balises
       // ------------------------------------------------------------
       opt->state._hts_in_html_done = 0; // 0% scannés
+      opt->state._hts_cancel = 0; // a Skip before this parse was for other work
       opt->state._hts_in_html_parsing = 1;      // flag pour indiquer un parsing
 
       const int parent_relative = ps->page.parent_relative;

@@ -1,0 +1,33 @@
+#!/bin/bash
+#
+# A Skip pressed while no page is parsed must not cost the next parsed page its
+# links.
+
+set -euo pipefail
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+[ -n "${SKIPTEST_LIB:-}" ] || skip "SKIPTEST_LIB unset, no automake environment"
+[ -r "${SKIPTEST_LIB}" ] || skip "nothing built at ${SKIPTEST_LIB}"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3054.XXXXXX")
+cleanup_push rm -rf "$tmpdir"
+require_httrack
+
+root="$tmpdir/root"
+mkdir -p "$root"
+printf '<html><body><a href="leaf.html">leaf</a></body></html>\n' \
+    >"$root/index.html"
+printf '<html><body>leaf</body></html>\n' >"$root/leaf.html"
+
+out="$tmpdir/out"
+local_server_start --root "$root"
+local_crawl --log "$tmpdir/crawl.log" -O "$out" -c1 \
+    --quiet --timeout=30 --robots=0 \
+    --wrapper "${SKIPTEST_LIB}" "$BASEURL/index.html"
+local_server_stop "$SRV_PID"
+
+grep -q 'skiptest: Skip in phase 3' "$tmpdir/crawl.log" ||
+    fail "the Skip did not land as the cache opened: $(<"$tmpdir/crawl.log")"
+[ -n "$(find "$out" -name leaf.html)" ] ||
+    fail "the first page lost its links: $(<"$out/hts-log.txt")"
