@@ -5005,6 +5005,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
 
       base[0] = '\0'; // clear base href
       ps->tag.page = hts_tag_page_of(hts_span_at(r->adr, (size_t) r->size));
+      ps->tag.value_rest = hts_span_at(r->adr, 0); // no tag read yet
       while (ps->html - r->adr < r->size) {
         parse_link lk; // p_type..add_class are set when a tag body is entered
         lk.p = 0;
