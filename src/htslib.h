@@ -564,7 +564,8 @@ HTS_CHECK_RESULT hts_boolean hts_sni_hostname(const char *url_adr, hts_buf out);
 
 #if HTS_USEOPENSSL
 /* Make ssl's handshake fail unless the server's chain verifies against the
-   system CA store and its certificate names url_adr's host (--check-cert).
+   system CA store (the ROOT store on Windows) and its certificate names
+   url_adr's host (--check-cert).
    FALSE when the checks could not be armed: the caller must not connect. */
 HTS_CHECK_RESULT hts_boolean hts_ssl_check_cert(SSL *ssl, const char *url_adr);
 

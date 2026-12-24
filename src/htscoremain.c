@@ -927,11 +927,7 @@ static const struct {
      (1u << 0) | (1u << 1) | (1u << 2) | (1u << 4) | (1u << 6)},
 #endif
     {"-@m", GLUE_NUMBER, INT_MAX, 3},
-#ifdef _WIN32
-    {"-@c", GLUE_NEEDED, INT_MAX, 1}, /* refused on, which a bare -@c means */
-#else
     {"-@c", GLUE_NUMBER, INT_MAX, 3},
-#endif
     {"-@s", GLUE_NUMBER, INT_MAX, 3}};
 
 /* Is the short form in word one the parse loop reads, with its glued values? */
@@ -3495,14 +3491,6 @@ static int hts_main_run(int argc, char **argv, httrackp *opt, cmdl_argv *x_cmd,
                   cmdl_panic(opt, s);
                   return -1;
                 }
-#ifdef _WIN32
-                // no system CA store is wired up for OpenSSL here yet
-                if (on != 0) {
-                  cmdl_panic(opt, "--check-cert is not supported on Windows "
-                                  "yet");
-                  return -1;
-                }
-#endif
                 opt->check_cert = on != 0 ? HTS_TRUE : HTS_FALSE;
 #if !HTS_USEOPENSSL
                 if (on != 0)

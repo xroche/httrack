@@ -303,9 +303,7 @@ static const struct {
      "SandboxRead=/mnt/lib",
      {NULL},
      "--sandbox-read"},
-#ifndef _WIN32
     {"CheckCert=1", {"--check-cert"}, NULL},
-#endif
 };
 
 /* Do the HTTraQt keys each add their words, and nothing else? */
@@ -350,18 +348,6 @@ static int wp_qt_keys(void) {
     hts_winprofile_argv_free(words);
     StringFree(prof);
   }
-#ifdef _WIN32
-  /* no certificate check here, so the call fails rather than trust all */
-  {
-    char **words = hts_winprofile_argv("CheckCert=1", 11, NULL);
-
-    if (words != NULL) {
-      fprintf(stderr, "qt key: CheckCert=1 did not fail\n");
-      fail = 1;
-    }
-    hts_winprofile_argv_free(words);
-  }
-#endif
   return fail;
 }
 

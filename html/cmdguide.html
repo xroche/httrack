@@ -359,8 +359,8 @@ host names at the proxy (remote DNS) for both <tt>socks5://</tt> and
 HTTrack does not verify TLS certificates: HTTPS gives you an encrypted transport,
 but not an authenticated one. Add <tt>--check-cert</tt> (<tt>-@c</tt>) to verify
 each server's certificate and host name against the system CA store, so a
-connection that fails the check is refused. It is not available on Windows
-yet.</p>
+connection that fails the check is refused. On Windows that store is the ROOT
+certificate store, and a root Windows has not downloaded yet is not in it.</p>
 
 <p>A crawl by the <tt>httrack</tt> command can write only in its project
 folders and in <tt>/tmp</tt>. It

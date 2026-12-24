@@ -33,6 +33,9 @@ Please visit our Website: http://www.httrack.com
 // Fichier librairie .c
 
 #include "htscore.h"
+#if HTS_USEOPENSSL && defined(_WIN32)
+#include <openssl/store.h>
+#endif
 #include "htsbundle.h"
 #include "htssitemap.h"
 #include "htswarc.h"
@@ -4720,8 +4723,29 @@ hts_boolean hts_ssl_check_cert(SSL *ssl, const char *url_adr) {
 
   hts_mutexlock(&ssl_ca_lock);
 #ifdef _WIN32
-  /* On Windows any user can plant the default CA paths (see hts_init). */
+  /* Any user can plant the default CA paths here (see hts_init), so trust the
+     Windows ROOT store instead. */
+#if OPENSSL_VERSION_NUMBER >= 0x30200000L
+  if (ssl_ca_state == 0) {
+    // "//" stops OpenSSL from first trying a file of that name
+    static const char store[] = "org.openssl.winstore://";
+    // older OpenSSL adds the lookup without opening the store, so probe it
+    OSSL_STORE_CTX *const probe =
+        OSSL_STORE_open(store, NULL, NULL, NULL, NULL);
+
+    ssl_ca_state =
+        probe != NULL && X509_STORE_load_store(
+                             SSL_CTX_get_cert_store(openssl_ctx), store) == 1
+            ? 1
+            : -1;
+    if (probe != NULL)
+      (void) OSSL_STORE_close(probe);
+    if (ssl_ca_state != 1) // a later SSL_get_error() would read these errors
+      ERR_clear_error();
+  }
+#else
   ssl_ca_state = -1;
+#endif
 #else
   if (ssl_ca_state == 0)
     ssl_ca_state = SSL_CTX_set_default_verify_paths(openssl_ctx) == 1 ? 1 : -1;

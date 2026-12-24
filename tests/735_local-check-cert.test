@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # --check-cert against the self-signed fixture (CN 127.0.0.1, SAN IP:127.0.0.1
-# and DNS:localhost). SSL_CERT_FILE decides whether that cert is trusted.
+# and DNS:localhost). SSL_CERT_FILE decides whether that cert is trusted,
+# except on Windows, which reads only its ROOT store.
 
 set -euo pipefail
 
@@ -13,20 +14,6 @@ cleanup() {
     rm -rf "$tmpdir"
 }
 cleanup_push cleanup
-
-# Windows refuses the option rather than crawl unverified.
-windows_refuses() {
-    local rc=0
-    httrack --check-cert -O "$tmpdir/win" 'https://127.0.0.1:1/' \
-        >"$tmpdir/win.out" 2>&1 || rc=$?
-    test "$rc" -ne 0 || fail "--check-cert accepted on Windows"
-    grep -q 'not supported on Windows' "$tmpdir/win.out" ||
-        fail_dump "no refusal message" "$tmpdir/win.out"
-}
-if target_is_windows; then
-    windows_refuses
-    exit 0
-fi
 
 if test "${HTTPS_SUPPORT:-}" == "no"; then
     echo "no https support compiled, skipping"
@@ -66,6 +53,10 @@ rejected() {
 
 crawl untrusted 127.0.0.1 "$tmpdir/empty.pem" --check-cert
 rejected untrusted 127.0.0.1 'self.signed certificate'
+# Windows trusts its ROOT store, which never holds the fixture.
+if target_is_windows; then
+    exit 0
+fi
 
 crawl ip 127.0.0.1 "$trusted" --check-cert
 saved ip 127.0.0.1 || fail_dump "trusted IP host refused" "$tmpdir/ip/hts-log.txt"
