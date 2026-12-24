@@ -91,6 +91,7 @@ page srcdoc-after '<iframe srcdoc="<b>x</b>" src=@F></iframe>'
 page srcdoc-open '<iframe srcdoc="<img src=@N" alt=x></iframe><a href=@F>t</a>'
 page srcdoc-cut "<iframe srcdoc=\"<a title='x\" src=@F></iframe>"
 # ISO-2022-JP: hidden text is no tag, and the tag after it is read
+# shellcheck disable=SC2016 # the $ is a byte of the escape, not a variable
 page jis '<meta charset="iso-2022-jp"><p>\033$B<A HREF=@N>\033(B</p><a href=@F>t</a>'
 
 # -%P offers a whole value and the strings nested in it, by its real name
