@@ -22,6 +22,11 @@ on:
 permissions:
   contents: read
 
+# Cancel a superseded push run, but give each dispatch its own group because its inputs differ.
+concurrency:
+  group: screenshots-${{ github.ref }}-${{ github.event_name == 'push' && 'push' || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
 jobs:
   capture:
     runs-on: ubuntu-24.04

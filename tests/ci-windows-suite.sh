@@ -608,6 +608,33 @@ ci_expand_categories() {
     return 0
 }
 
+# Started first, so none of them is left running alone at the end of the pool.
+ci_slowest=(226_watchdog-native.test 2786_local-clean-urls-redirect.test
+    2800_local-run-outcome.test 2681_engine-check-option-parity.test
+    2829_local-robots-recheck-new-host.test 2601_local-stats-period.test
+    2804_local-manifest-stops.test 657_local-header-log-redact.test
+    2801_local-run-exit-status.test 2781_local-manifest-maxsize.test
+    95_local-sitemap.test 2788_local-clean-urls-update.test
+    2380_local-spool-memory.test 2821_local-control-stale.test
+    01_engine-cmdline.test 651_engine-cookie-jar-fidelity.test)
+
+# Move the ci_slowest tests that ci_tests holds to its head, in ci_slowest order.
+ci_slowest_first() {
+    local s t head=() rest=()
+    for s in "${ci_slowest[@]}"; do
+        for t in ${ci_tests[@]+"${ci_tests[@]}"}; do
+            test "$t" != "$s" || head+=("$t")
+        done
+    done
+    for t in ${ci_tests[@]+"${ci_tests[@]}"}; do
+        case " ${ci_slowest[*]} " in
+        *" $t "*) ;;
+        *) rest+=("$t") ;;
+        esac
+    done
+    ci_tests=(${head[@]+"${head[@]}"} ${rest[@]+"${rest[@]}"})
+}
+
 # Only a direct run drives a suite. Asked of the shell, not derived from $0,
 # which a caller can set to this very path (172_ci-windows-driver.test).
 (return 0 2>/dev/null) && return 0
@@ -826,6 +853,7 @@ categories=(runnable:'00_runnable*.test' engine:'*_engine-*.test' zlib:'*_zlib-*
     crawl-harness:'*_crawl-harness-*.test'
     proxy-https:'*_crawl_proxy_https.test' log-salvage:'*_crawl-log-salvage.test')
 ci_expand_categories "${categories[@]}" || exit 1
+ci_slowest_first
 tests=(${ci_tests[@]+"${ci_tests[@]}"})
 # notice, not warning: reap_leftover_processes spends the warning budget, and
 # this fires once, before the heartbeat starts spending the notice one.
