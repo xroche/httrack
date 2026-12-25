@@ -5,9 +5,11 @@
  *   parse       during the link test of the page's link "d"
  *   add2=BASE   after adding BASE/u1 and BASE/u2, in the first link test
  *   add3=BASE   after adding BASE/u1 to u3, in the first wait for a socket
- *   nest=BASE   pauses a parse into its socket wait, has --control add BASE/u1
- *               there (the file named by $SKIPTEST_CTL), resumes in the add's
- *               wait for a socket, and presses in u1's type wait */
+ *   nest=BASE   in a parse's socket wait, has --control ($SKIPTEST_CTL) add
+ *               BASE/u1, then presses in u1's type wait
+ *   robots=ROOT pauses after the start page, has --control add ROOT/hops/
+ *               tolocalmap and ROOT/skipadd/u2, and presses in the first one's
+ *               wait for localhost's robots.txt */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,7 +23,8 @@ static enum {
   MODE_PARSE,
   MODE_ADD2,
   MODE_ADD3,
-  MODE_NEST
+  MODE_NEST,
+  MODE_ROBOTS
 } mode;
 
 static char base[256];
@@ -48,7 +51,7 @@ static void add_urls(httrackp *opt, int count) {
     printf("skiptest: hts_addurl failed\n");
 }
 
-/* Appends to the --control file a resume, or the add of BASE/u1. */
+/* Appends to the --control file a resume, or the add of the mode's URLs. */
 static void control_send(int add) {
   const char *const ctl = getenv("SKIPTEST_CTL");
   FILE *const fp = ctl != NULL ? fopen(ctl, "a") : NULL;
@@ -57,7 +60,12 @@ static void control_send(int add) {
     printf("skiptest: cannot open SKIPTEST_CTL\n");
     return;
   }
-  if (add)
+  if (add && mode == MODE_ROBOTS)
+    fprintf(fp,
+            "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":"
+            "[\"%s/hops/tolocalmap\",\"%s/skipadd/u2\"]}\n",
+            base, base);
+  else if (add)
     fprintf(fp,
             "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"%s/u1\"]}\n",
             base);
@@ -131,6 +139,26 @@ static int on_loop(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
       press_skip(opt);
     }
     break;
+  case MODE_ROBOTS:
+    if (!resumed) {
+      resumed = 1;
+      control_send(0);
+    }
+    if (!added) {
+      if (phase == 0 && lien_tot >= 3) { /* the start page is parsed */
+        added = 1;
+        hts_setpause(opt, 1);
+        control_send(1);
+      }
+    } else if (phase == 5 && back_index < 0) {
+      hts_setpause(opt, 0); /* the add waits for a socket */
+    } else if (phase == 5 && back_index >= 0 && back[back_index].status > 0 &&
+               strcmp(back[back_index].url_fil, "/robots.txt") == 0 &&
+               strncmp(back[back_index].url_adr, "localhost", 9) == 0) {
+      done = 1;
+      press_skip(opt);
+    }
+    break;
   }
   return 1;
 }
@@ -163,10 +191,14 @@ EXTERNAL_FUNCTION int hts_plug(httrackp *opt, const char *argv) {
     mode = arg[3] == '2' ? MODE_ADD2 : MODE_ADD3;
   else if (strncmp(arg, "nest=", 5) == 0)
     mode = MODE_NEST;
+  else if (strncmp(arg, "robots=", 7) == 0)
+    mode = MODE_ROBOTS;
   else
     mode = MODE_FIRST;
   if (mode == MODE_ADD2 || mode == MODE_ADD3 || mode == MODE_NEST)
     snprintf(base, sizeof(base), "%s", arg + 5);
+  else if (mode == MODE_ROBOTS)
+    snprintf(base, sizeof(base), "%s", arg + 7);
   CHAIN_FUNCTION(opt, loop, on_loop, NULL);
   CHAIN_FUNCTION(opt, linkdetected, link_detected, NULL);
   return 1;

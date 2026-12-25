@@ -69,4 +69,15 @@ grep -q 'skiptest: Skip in phase 5' "$tmpdir/nest.log" ||
 [ -z "$(find "$site/skipadd" -name 'n8*')" ] ||
     fail "the Skip did not stop the parse: $(<"$tmpdir/nest.log")"
 
+# A Skip in the wait for the robots.txt of an added URL's redirect target, with
+# no parse, keeps the next added URL.
+: >"$ctl"
+crawl robots "robots=$BASEURL" index.html --robots=2 -F slowlocalrobots \
+    --control "$ctl" --sandbox=0 \
+    --control-hosts "127.0.0.1:${SRV_PORT},localhost:${SRV_PORT}" "+*"
+grep -q 'skiptest: Skip in phase 5' "$tmpdir/robots.log" ||
+    fail "no Skip in the robots.txt wait: $(<"$tmpdir/robots/hts-log.txt")"
+[ -f "$site/skipadd/u2.gif" ] ||
+    fail "the Skip dropped u2: $(<"$tmpdir/robots/hts-log.txt")"
+
 local_server_stop "$SRV_PID"

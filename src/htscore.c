@@ -4031,7 +4031,7 @@ static void robots_txt_fetch_now(httrackp *opt, struct_back *sback,
       /* a fault's -1 must survive the quit */
       (void) hts_cas_int(&opt->state.exit_xh, 0, 1);
     }
-    if (opt->state._hts_cancel || !back_checkmirror(opt) ||
+    if (hts_skip_pending(opt) || !back_checkmirror(opt) ||
         hts_run_is_ending(opt) || !hts_mono_before(hts_mono_now(), deadline))
       break;
   }
@@ -4357,6 +4357,14 @@ char *hts_cancel_file_pop(httrackp * opt) {
   ret = hts_cancel_file_pop_(opt);
   hts_mutexrelease(&opt->state.lock);
   return ret;
+}
+
+hts_boolean hts_skip_pending(httrackp *opt) {
+  if (!opt->state._hts_cancel)
+    return HTS_FALSE;
+  if (!opt->in_parse)
+    opt->state._hts_cancel = 0;
+  return HTS_TRUE;
 }
 
 HTSEXT_API void hts_cancel_test(httrackp * opt) {

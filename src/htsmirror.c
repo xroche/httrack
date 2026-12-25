@@ -1612,17 +1612,17 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
           if (!hts_loop_tick(sback, opt, b, ptr)) {
             back_set_unlocked(sback, b);
             return -1;
-          } else if (opt->state._hts_cancel ||
-                     !back_checkmirror(
-                         opt)) { // cancel level 2 or 1 (cancel parsing)
-            if (!opt->state._hts_cancel) /* a stop, not a skipped page */
-              back_finish_stopped(opt, cache, sback, b);
-            else if (!opt->in_parse)
-              opt->state._hts_cancel = 0;      /* no parse reads this Skip */
-            back_delete(opt, cache, sback, b); // cancel test
-            b = -1;
-            cancelled = HTS_TRUE;
-            break;
+          } else {
+            const hts_boolean skipped = hts_skip_pending(opt);
+
+            if (skipped || !back_checkmirror(opt)) {
+              if (!skipped) /* a stop, not a skipped page */
+                back_finish_stopped(opt, cache, sback, b);
+              back_delete(opt, cache, sback, b); // cancel test
+              b = -1;
+              cancelled = HTS_TRUE;
+              break;
+            }
           }
           st = back_status(&back[b]);
         } while (
@@ -1750,9 +1750,6 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                       strcpybuff(afs->af.adr, moved.adr);
                       strcpybuff(afs->af.fil, moved.fil);
                       mov_url[0] = '\0';
-                      /* no parse reads a Skip the robots.txt wait left */
-                      if (!opt->in_parse)
-                        opt->state._hts_cancel = 0;
                       break;
                     }
                   }

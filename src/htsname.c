@@ -1414,12 +1414,10 @@ static int url_savename_try(lien_adrfilsave *const afs,
                     back_delete(opt, cache, sback, b);
                     opt->state._hts_in_html_parsing = hihp;
                     return -1;
-                  } else if (opt->state._hts_cancel || !back_checkmirror(opt) ||
+                  } else if (hts_skip_pending(opt) || !back_checkmirror(opt) ||
                              hts_is_exiting(opt)) { // cancel parsing, or exit
                     back_delete(opt, cache, sback, b);  // cancel test
                     stop_looping = 1;
-                    if (!opt->in_parse) // no parse reads this Skip
-                      opt->state._hts_cancel = 0;
                   }
                   // traitement des 304,303..
                   if (!back_in_flight(&back[b])) {

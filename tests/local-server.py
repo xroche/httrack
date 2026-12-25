@@ -791,10 +791,12 @@ class Handler(SimpleHTTPRequestHandler):
     CLASS_ROBOTS_BODY = b'User-agent: *\nDisallow:\v/vtab/\nDisallow: "/quoted/\n'
     # This one forbids /nobots/ on every host name the server answers.
     NOBOTS_UA = "nobotsrobots"
-    # ... and robots.txt answers 503, redirects, or never answers.
+    # ... and robots.txt answers 503, redirects, or never answers, and
+    # "slowlocalrobots" answers 2 seconds late on localhost.
     UNAVAILABLE_ROBOTS_UA = "robots503"
     MOVED_ROBOTS_UA = "robots302"
     HANGING_ROBOTS_UA = "robotshang"
+    SLOW_LOCAL_ROBOTS_UA = "slowlocalrobots"
     ROBOTS_HANG_SECONDS = 30
 
     def tail_robots_body(self, own_line):
@@ -853,6 +855,9 @@ class Handler(SimpleHTTPRequestHandler):
         if self.HANGING_ROBOTS_UA in ua:
             time.sleep(self.ROBOTS_HANG_SECONDS)
             return
+        host = self.headers.get("Host") or ""
+        if self.SLOW_LOCAL_ROBOTS_UA in ua and host.startswith("localhost"):
+            time.sleep(2)
         if self.ERROR_ROBOTS_UA in ua:
             body = b"# " + b"x" * 4000 + b"\n"
             self.send_response(404, "Not Found")
