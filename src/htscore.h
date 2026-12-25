@@ -770,6 +770,9 @@ hts_boolean hts_run_is_ending(httrackp *opt);
    parse. */
 HTS_CHECK_RESULT hts_boolean hts_take_skip(httrackp *opt);
 
+/* Drops a Skip pressed before this test began, but a parse keeps its own. */
+void hts_skip_begin(httrackp *opt);
+
 /* Randomized inter-file pause target in [min_ms,max_ms] (#185), derived from a
    timestamp seed so it is stable within one gap and rerolls per launch. */
 int hts_pause_target_ms(TStamp seed, int min_ms, int max_ms);

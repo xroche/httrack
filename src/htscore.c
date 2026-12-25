@@ -4368,6 +4368,8 @@ hts_boolean hts_take_skip(httrackp *opt) {
   return HTS_TRUE;
 }
 
+void hts_skip_begin(httrackp *opt) { (void) !hts_take_skip(opt); }
+
 HTSEXT_API void hts_cancel_test(httrackp * opt) {
   if (opt->state._hts_in_html_parsing == 2)
     opt->state._hts_cancel = 2;
@@ -4963,6 +4965,7 @@ int htsAddLink(htsmoduleStruct * str, char *link) {
             opt->savename_type = 0;
             opt->savename_83 = HTS_SAVENAME_83_LONG;
             // note: adr,fil peuvent être patchés
+            hts_skip_begin(opt);
             r =
               url_savename(&afs, NULL, NULL, NULL, opt, sback, cache, hashptr, ptr, numero_passe,
                            NULL);

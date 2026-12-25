@@ -109,6 +109,18 @@ grep -q 'hops/tolocalmap not added after user request' "$tmpdir/robots/hts-log.t
 [ -f "$site/skipadd/u2.gif" ] ||
     fail "the Skip dropped u2: $(<"$tmpdir/robots/hts-log.txt")"
 
+# A Skip in an added URL's socket wait, when a rule then refuses that URL
+# untested, must not cancel the test of the URL added next.
+: >"$ctl"
+crawl refuse "refuse=$BASEURL/skipadd" wait.html -%N0 --control "$ctl" \
+    --sandbox=0
+grep -q 'skiptest: Skip in phase 5' "$tmpdir/refuse.log" ||
+    fail "no Skip in u1's socket wait: $(<"$tmpdir/refuse.log")"
+grep -q '/skipadd/u1","status":"filtered"' "$tmpdir/refuse/hts-events.jsonl" ||
+    fail "the rule did not refuse u1: $(<"$tmpdir/refuse/hts-events.jsonl")"
+[ -f "$site/skipadd/u2.gif" ] ||
+    fail "u1's Skip cancelled u2's test: $(<"$tmpdir/refuse/hts-log.txt")"
+
 # A Skip while the main loop waits for a socket, with no parse, must not cancel
 # the type test of the URL added next.
 crawl wait "wait=$BASEURL/skipadd" wait.html -%N0

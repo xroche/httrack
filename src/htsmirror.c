@@ -240,6 +240,7 @@ static hts_boolean name_samefile_target(htsmoduleStruct *str,
   afs->af = *moved;
   strcpybuff(former.adr, heap_adr(opt, ptr));
   strcpybuff(former.fil, heap_fil(opt, ptr));
+  hts_skip_begin(opt);
   named =
       url_savename(afs, &former, heap_adr(opt, ptr), heap_fil(opt, ptr), opt,
                    (struct_back *) str->sback, (cache_back *) str->cache,
@@ -401,6 +402,7 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             hts_invalidate_link(opt, ptr); // invalidate hashtable entry
             // record the new link
             {
+              hts_skip_begin(opt);
               if (url_savename(&savedmoved, NULL,
                                heap_at(opt, heap_at(opt, ptr)->precedent)->adr,
                                heap_at(opt, heap_at(opt, ptr)->precedent)->fil,
@@ -880,6 +882,7 @@ static hts_add_result add_url_one_(add_url_ctx *ctx, const char *url) {
   if (ctx->clamp && (verdict = add_url_envelope(ctx, &add.af)) != HTS_ADD_ADDED)
     return verdict;
   former.adr[0] = former.fil[0] = '\0';
+  hts_skip_begin(opt);
   r_sv = url_savename(&add, NULL, NULL, NULL, opt, sback, cache, hash, ptr,
                       numero_passe, NULL);
   /* No headers were passed, so the name may still be a placeholder: the

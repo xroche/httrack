@@ -14,7 +14,10 @@
  *               and adds BASE/u1
  *   waitc=BASE  in that wait's first turn, holds it with a pause, and has
  *               --control add BASE/u1
- *   hop         in a link test's wait for localhost's robots.txt */
+ *   hop         in a link test's wait for localhost's robots.txt
+ *   refuse=BASE pauses the main loop's socket wait for slow.gif, has
+ *               --control add BASE/u1 and BASE/u2, presses in u1's socket
+ *               wait, and resumes once a --control rule refuses u1 */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -228,6 +231,37 @@ static int loop_robots(LOOP_ARGS) {
   return 1;
 }
 
+static int loop_refuse(LOOP_ARGS) {
+  static const char *const urls[] = {"/u1", "/u2", NULL};
+  static int resumed = 0, added = 0, turns = -1;
+  const int phase = hts_is_testing(opt);
+
+  LOOP_ARGS_UNUSED;
+  if (!resumed) {
+    resumed = 1;
+    control_resume();
+  }
+  if (!added) {
+    /* the main loop's socket wait applies the add, outside any parse */
+    if (phase == PHASE_WAITING && back_index >= 0 &&
+        strcmp(back[back_index].url_fil, "/skipadd/slow.gif") == 0) {
+      added = 1;
+      hts_setpause(opt, 1);
+      control_add(urls);
+    }
+  } else if (phase == PHASE_WAITING && back_index < 0) { /* u1 waits */
+    if (turns < 0) {
+      turns = 0;
+      press_skip(opt);
+      control_send("{\"v\":1,\"id\":\"f\",\"cmd\":\"setfilters\","
+                   "\"rules\":[\"-*/skipadd/u1*\"]}");
+    } else if (++turns == 3) { /* read on one turn, applied on the next */
+      hts_setpause(opt, 0);
+    }
+  }
+  return 1;
+}
+
 static int loop_wait(LOOP_ARGS) {
   static int done = 0;
 
@@ -314,11 +348,11 @@ EXTERNAL_FUNCTION int hts_plug(httrackp *opt, const char *argv) {
   static const struct {
     const char *name;
     t_hts_htmlcheck_loop loop;
-  } modes[] = {{"cache", loop_cache},    {"phase", loop_phase},
-               {"parse", loop_parse},    {"add2=", loop_add2},
-               {"add3=", loop_add3},     {"nest=", loop_nest},
-               {"robots=", loop_robots}, {"wait=", loop_wait},
-               {"waitc=", loop_waitc},   {"hop", loop_hop}};
+  } modes[] = {
+      {"cache", loop_cache},    {"phase", loop_phase},   {"parse", loop_parse},
+      {"add2=", loop_add2},     {"add3=", loop_add3},    {"nest=", loop_nest},
+      {"robots=", loop_robots}, {"wait=", loop_wait},    {"waitc=", loop_waitc},
+      {"hop", loop_hop},        {"refuse=", loop_refuse}};
   const char *const comma = argv != NULL ? strchr(argv, ',') : NULL;
   const char *const arg = comma != NULL ? comma + 1 : "";
   size_t i;
