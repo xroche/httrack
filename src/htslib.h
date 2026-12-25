@@ -120,7 +120,7 @@ void hts_log_vprint(httrackp *opt, int type,
                     HTS_FORMAT_STRING const char *format, va_list args)
     HTS_PRINTF_FUN(3, 0);
 
-/** Is this the first time this mirror logs warning @p bit (HTS_LOGGED_*)? */
+/** Set @p bit (HTS_LOGGED_*) for this mirror; was it clear before? */
 HTS_CHECK_RESULT hts_boolean hts_log_once(httrackp *opt, unsigned int bit);
 
 /** Human-readable build/feature string plus the names of plugged modules. The
