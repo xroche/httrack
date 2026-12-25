@@ -290,7 +290,7 @@ static size_t html_reference_length(const hts_span v, hts_boolean *sharp) {
   return n + 1;
 }
 
-/* The automaton's next state from "pos" on byte "c". */
+/* Return the automaton's next state from "pos" on byte "c". */
 static INSCRIPT inscript_next(const INSCRIPT pos, const unsigned char c) {
   const int next = inscript_table[pos][c] != INSCRIPT_DEFAULT
                        ? inscript_table[pos][c]
@@ -745,7 +745,7 @@ hts_boolean hts_dirty_link_is_url(httrackp *opt, hts_span str, char lastc,
 
 /* Can the byte before "at" continue a name, making the keyword the tail of a
    longer one? A dot glues, because the ".xxx" rows above own property names.
-   Above 127 a name may be Unicode, so only a UTF-8 space ends one. */
+   Above 127 a name may be Unicode, so only a space ends one. */
 static hts_boolean js_glues_keyword(const char *at, const char *buffer) {
   const unsigned char c = (unsigned char) html_prevc(at, buffer);
 
