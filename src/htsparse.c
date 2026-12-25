@@ -3708,9 +3708,8 @@ static void clean_urls_link(const httrackp *opt, hts_buf link) {
     (void) !hts_buf_try_cpy(link, "./");
 }
 
-/* Split the applet class path in TEMPO: write codebase="dir" (an absolute URL
-   on ADR, or escaped as is when ADR is NULL), copy the tag up to P_FLUSH, and
-   leave the file name in TEMPO. *DOTS counts the '.' turned into '/'. */
+/* Write codebase= and the tag up to P_FLUSH, and leave the class file name in
+   TEMPO. A non-NULL ADR makes codebase absolute. *DOTS counts '.' made '/'. */
 static void emit_applet_codebase(parse_state *const ps, httrackp *const opt,
                                  const htsblk *const r, const hts_buf tempo,
                                  int *const dots, const char *const p_flush,
@@ -3719,7 +3718,7 @@ static void emit_applet_codebase(parse_state *const ps, httrackp *const opt,
   char *a = strrchr(tempo.p, '/');
 
   tempo_pat[0] = '\0';
-  // undo the code="x.y.z.foo.class" to "x/y/z/foo.class" conversion
+  // turn '/' back into '.' in the class name
   for (; *dots > 0 && a != NULL; (*dots)--) {
     *a = '.';
     a = strrchr(tempo.p, '/');
