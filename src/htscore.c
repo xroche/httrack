@@ -46,6 +46,7 @@ Please visit our Website: http://www.httrack.com
 #include "htscontrol.h"
 #include "htsevents.h"
 #include "htspatterns.h"
+#include "htsengine.h"
 #include "htsrun.h"
 #include "htssinglefile.h"
 
@@ -4360,7 +4361,7 @@ char *hts_cancel_file_pop(httrackp * opt) {
 hts_boolean hts_take_skip(httrackp *opt) {
   if (!opt->state._hts_cancel)
     return HTS_FALSE;
-  if (!opt->in_htsparse)
+  if (!hts_engine_of(opt)->in_htsparse)
     opt->state._hts_cancel = 0;
   return HTS_TRUE;
 }

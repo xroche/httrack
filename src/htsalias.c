@@ -78,260 +78,261 @@ Please visit our Website: http://www.httrack.com
 
   The fifth column, which every row needs, is the danger class
   hts_words_dangerous() reads:
-  harmless  : stays inside the mirror project
-  dangerous : runs a command, loads code, reads or writes outside the
+  HARMLESS  : stays inside the mirror project
+  DANGEROUS : runs a command, loads code, reads or writes outside the
               project, or replays options the project stores
-  address   : its value is a start URL or a filter, judged like one
+  ADDRESS   : its value is a start URL or a filter, judged like one
+  EXPOSES   : harmless, but a login bundle on the same line is dangerous
 */
-const char *const hts_optalias[][5] = {
+const hts_optrow hts_optalias[] = {
   /*   {"","","",""}, */
-  {"path", "-O", "param1", "output path", "dangerous"},
-  {"mirror", "-w", "single", "", "harmless"},
-  {"mirror-wizard", "-W", "single", "", "harmless"},
-  {"get-files", "-g", "single", "", "harmless"},
-  {"quiet", "-q", "single", "", "harmless"},
-  {"mirrorlinks", "-Y", "single", "", "harmless"},
-  {"proxy", "-P", "param1", "proxy name:port", "harmless"},
-  {"bind", "-%b", "param1", "hostname to bind", "harmless"},
-  {"httpproxy-ftp", "-%f", "onoff", "", "harmless"},
-  {"depth", "-r", "param", "", "harmless"}, {"recurse-levels", "-r", "param", "", "harmless"},
-  {"ext-depth", "-%e", "param", "", "harmless"},
-  {"max-files", "-m", "param", "", "harmless"},
-  {"max-size", "-M", "param", "", "harmless"},
-  {"max-time", "-E", "param", "", "harmless"},
-  {"max-rate", "-A", "param", "", "harmless"},
-  {"max-pause", "-G", "param", "", "harmless"},
-  {"sockets", "-c", "param", "number of simultaneous connections allowed", "harmless"},
-    {"socket", "-c", "param", "number of simultaneous connections allowed", "harmless"},
-    {"connection", "-c", "param", "number of simultaneous connections allowed", "harmless"},
-  {"connection-per-second", "-%c", "param",
-   "number of connection per second allowed", "harmless"},
-  {"timeout", "-T", "param", "", "harmless"},
-  {"retries", "-R", "param", "number of retries for non-fatal errors", "harmless"},
-  {"min-rate", "-J", "param", "", "harmless"},
-  {"host-control", "-H", "param", "", "harmless"},
-  {"extended-parsing", "-%P", "onoff", "", "harmless"},
-  {"near", "-n", "single", "", "harmless"},
-  {"delayed-type-check", "-%N", "level", "", "harmless"},
-  {"cached-delayed-type-check", "-%D", "onoff", "", "harmless"},
-  {"delayed-type-check-always", "-%N2", "single", "", "harmless"},
-  {"disable-security-limits", "-%!", "onoff", "", "dangerous"},
-  {"test", "-t", "single", "", "harmless"},
-  {"list", "-%L", "param1", "", "dangerous"},
-  {"filterlist", "-%S", "param1", "", "dangerous"},
-  {"urllist", "-%S", "param1", "deprecated, use filterlist", "dangerous"},
-  {"language", "-%l", "param1", "", "harmless"}, {"lang", "-%l", "param1", "", "harmless"},
-  {"accept", "-%a", "param1", "", "harmless"},
-  {"headers", "-%X", "param1", "", "harmless"},
-  {"browser-headers", "-%Q", "onoff",
+  {"path", "-O", HTS_OPT_PARAM1, "output path", HTS_OPTDANGER_DANGEROUS},
+  {"mirror", "-w", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"mirror-wizard", "-W", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"get-files", "-g", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"quiet", "-q", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"mirrorlinks", "-Y", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"proxy", "-P", HTS_OPT_PARAM1, "proxy name:port", HTS_OPTDANGER_EXPOSES},
+  {"bind", "-%b", HTS_OPT_PARAM1, "hostname to bind", HTS_OPTDANGER_HARMLESS},
+  {"httpproxy-ftp", "-%f", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"depth", "-r", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS}, {"recurse-levels", "-r", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"ext-depth", "-%e", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"max-files", "-m", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"max-size", "-M", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"max-time", "-E", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"max-rate", "-A", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"max-pause", "-G", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"sockets", "-c", HTS_OPT_PARAM, "number of simultaneous connections allowed", HTS_OPTDANGER_HARMLESS},
+    {"socket", "-c", HTS_OPT_PARAM, "number of simultaneous connections allowed", HTS_OPTDANGER_HARMLESS},
+    {"connection", "-c", HTS_OPT_PARAM, "number of simultaneous connections allowed", HTS_OPTDANGER_HARMLESS},
+  {"connection-per-second", "-%c", HTS_OPT_PARAM,
+   "number of connection per second allowed", HTS_OPTDANGER_HARMLESS},
+  {"timeout", "-T", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"retries", "-R", HTS_OPT_PARAM, "number of retries for non-fatal errors", HTS_OPTDANGER_HARMLESS},
+  {"min-rate", "-J", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"host-control", "-H", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"extended-parsing", "-%P", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"near", "-n", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"delayed-type-check", "-%N", HTS_OPT_LEVEL, "", HTS_OPTDANGER_HARMLESS},
+  {"cached-delayed-type-check", "-%D", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"delayed-type-check-always", "-%N2", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"disable-security-limits", "-%!", HTS_OPT_ONOFF, "", HTS_OPTDANGER_DANGEROUS},
+  {"test", "-t", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"list", "-%L", HTS_OPT_PARAM1, "", HTS_OPTDANGER_DANGEROUS},
+  {"filterlist", "-%S", HTS_OPT_PARAM1, "", HTS_OPTDANGER_DANGEROUS},
+  {"urllist", "-%S", HTS_OPT_PARAM1, "deprecated, use filterlist", HTS_OPTDANGER_DANGEROUS},
+  {"language", "-%l", HTS_OPT_PARAM1, "", HTS_OPTDANGER_HARMLESS}, {"lang", "-%l", HTS_OPT_PARAM1, "", HTS_OPTDANGER_HARMLESS},
+  {"accept", "-%a", HTS_OPT_PARAM1, "", HTS_OPTDANGER_HARMLESS},
+  {"headers", "-%X", HTS_OPT_PARAM1, "", HTS_OPTDANGER_EXPOSES},
+  {"browser-headers", "-%Q", HTS_OPT_ONOFF,
    "send the headers the browser named by -F would send: its Accept "
-   "values, header order, Sec-Fetch-* and, over HTTPS, client hints", "harmless"},
-  {"structure", "-N", "paramn", "", "harmless"},
-  {"user-structure", "-N", "param1", "", "harmless"},
-  {"long-names", "-L", "param", "", "harmless"},
-  {"keep-links", "-K", "param", "", "harmless"},
-  {"mime-html", "-%M", "onoff", "", "harmless"}, {"mht", "-%M", "onoff", "", "harmless"},
-  {"replace-external", "-x", "single", "", "harmless"},
-  {"disable-passwords", "-%x", "onoff", "", "harmless"}, {"disable-password", "-%x",
-                                               "onoff", "", "harmless"},
-  {"include-query-string", "-%q", "onoff", "", "harmless"},
-  {"strip-query", "-%g", "param1",
-   "strip [host/pattern=]key1,key2,... from URLs", "harmless"},
-  {"host-alias", "-%C", "param1",
+   "values, header order, Sec-Fetch-* and, over HTTPS, client hints", HTS_OPTDANGER_HARMLESS},
+  {"structure", "-N", HTS_OPT_PARAMN, "", HTS_OPTDANGER_HARMLESS},
+  {"user-structure", "-N", HTS_OPT_PARAM1, "", HTS_OPTDANGER_HARMLESS},
+  {"long-names", "-L", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"keep-links", "-K", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"mime-html", "-%M", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS}, {"mht", "-%M", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"replace-external", "-x", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"disable-passwords", "-%x", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS}, {"disable-password", "-%x",
+                                               HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"include-query-string", "-%q", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"strip-query", "-%g", HTS_OPT_PARAM1,
+   "strip [host/pattern=]key1,key2,... from URLs", HTS_OPTDANGER_HARMLESS},
+  {"host-alias", "-%C", HTS_OPT_PARAM1,
    "fold other hostnames of one site onto it "
-   "([scheme://]alias[,...]=[scheme://]host)", "harmless"},
-  {"cookies-file", "-%K", "param1",
-   "use a Netscape cookies.txt as the jar, rewritten at the end", "dangerous"},
-  {"changes", "-%d", "onoff",
-   "write hts-changes.json: what this crawl changed vs. the previous mirror", "harmless"},
-  {"manifest", "-@M", "onoff",
-   "write hts-manifest.jsonl: one JSON line per fetched file", "harmless"},
-  {"events", "-@E", "onoff",
-   "write hts-events.jsonl: one JSON line per refused URL, and a summary", "harmless"},
-  {"stats-patterns", "-@P", "onoff",
-   "report the crawl's URLs grouped by pattern, in the log and in --events", "harmless"},
-  {"clean-urls", "-@U", "single",
+   "([scheme://]alias[,...]=[scheme://]host)", HTS_OPTDANGER_HARMLESS},
+  {"cookies-file", "-%K", HTS_OPT_PARAM1,
+   "use a Netscape cookies.txt as the jar, rewritten at the end", HTS_OPTDANGER_DANGEROUS},
+  {"changes", "-%d", HTS_OPT_ONOFF,
+   "write hts-changes.json: what this crawl changed vs. the previous mirror", HTS_OPTDANGER_HARMLESS},
+  {"manifest", "-@M", HTS_OPT_ONOFF,
+   "write hts-manifest.jsonl: one JSON line per fetched file", HTS_OPTDANGER_HARMLESS},
+  {"events", "-@E", HTS_OPT_ONOFF,
+   "write hts-events.jsonl: one JSON line per refused URL, and a summary", HTS_OPTDANGER_HARMLESS},
+  {"stats-patterns", "-@P", HTS_OPT_ONOFF,
+   "report the crawl's URLs grouped by pattern, in the log and in --events", HTS_OPTDANGER_HARMLESS},
+  {"clean-urls", "-@U", HTS_OPT_SINGLE,
    "save each page as a folder with index.html, and link to the folder "
-   "(about/), for a mirror served by a web server", "harmless"},
-  {"control", "-@C", "param1",
+   "(about/), for a mirror served by a web server", HTS_OPTDANGER_HARMLESS},
+  {"control", "-@C", HTS_OPT_PARAM1,
    "read JSON commands from this file: pause, resume, stop, status, add_url, "
-   "setfilters", "dangerous"},
-  {"control-hosts", "-@H", "param1",
+   "setfilters", HTS_OPTDANGER_DANGEROUS},
+  {"control-hosts", "-@H", HTS_OPT_PARAM1,
    "the hosts --control commands may reach, comma-separated, host or "
-   "host:port", "harmless"},
-  {"control-idle", "-@I", "param",
-   "seconds a --control crawl stays paused with no command before it stops", "harmless"},
-  {"exit-outcome", "-@X", "onoff",
-   "exit non-zero when the run did not complete, as hts-run.json says", "harmless"},
-  {"sitemap", "-%m", "single",
+   "host:port", HTS_OPTDANGER_HARMLESS},
+  {"control-idle", "-@I", HTS_OPT_PARAM,
+   "seconds a --control crawl stays paused with no command before it stops", HTS_OPTDANGER_HARMLESS},
+  {"exit-outcome", "-@X", HTS_OPT_ONOFF,
+   "exit non-zero when the run did not complete, as hts-run.json says", HTS_OPTDANGER_HARMLESS},
+  {"sitemap", "-%m", HTS_OPT_SINGLE,
    "seed the crawl from the start host's sitemap (robots.txt, then "
-   "/sitemap.xml)", "harmless"},
-  {"sitemap-url", "-%mu", "param1", "seed the crawl from this sitemap URL", "address"},
-  {"warc", "-%r", "single", "write an ISO-28500 WARC/1.1 archive of the crawl", "harmless"},
-  {"warc-file", "-%rf", "param1", "write a WARC archive to the given base name", "dangerous"},
-  {"warc-max-size", "-%rs", "param1",
-   "rotate the WARC archive once a segment passes N bytes (0: single file)", "harmless"},
-  {"warc-cdx", "-%rc", "single",
-   "write a sorted CDXJ index next to the WARC archive", "harmless"},
-  {"warc-cdxj", "-%rc", "single", "", "harmless"},
-  {"wacz", "-%rz", "single",
-   "package the WARC archive, CDXJ index and pages as a WACZ file", "harmless"},
-  {"single-file", "-%Z", "onoff",
-   "after the mirror, inline each page's assets as data: URIs", "harmless"},
-  {"single-file-max-size", "-%Zs", "param1",
-   "per-asset cap for --single-file, in bytes (implies it; default 10485760)", "harmless"},
-  {"why", "-%Y", "param1",
-   "explain which filter rule accepts or rejects a URL, then exit", "harmless"},
-  {"pause", "-%G", "param1",
-   "random pause of MIN[:MAX] seconds between files", "harmless"},
-  {"max-retry-after", "-%J", "param",
-   "longest Retry-After delay obeyed, in seconds", "harmless"},
-  {"mptcp", "-@m", "onoff",
-   "carry connections over Multipath TCP where the system offers it", "harmless"},
-  {"check-cert", "-@c", "onoff",
-   "verify https certificates and host names against the system CA store", "harmless"},
-  {"sandbox", "-@s", "onoff",
-   "confine the crawl to its own folders, also for reads", "dangerous"},
-  {"sandbox-read", "-@r", "param1",
-   "folder --sandbox also lets the crawl read", "dangerous"},
-  {"bundle-dir", "--bundle-dir", "param1",
-   "folder where #httrack-bundle= names are read, not the project folder", "dangerous"},
-  {"generate-errors", "-o", "level", "", "harmless"},
-  {"do-not-generate-errors", "-o0", "single", "", "harmless"},
-  {"purge-old", "-X", "onoff", "", "harmless"},
-  {"cookies", "-b", "param", "", "harmless"},
-  {"check-type", "-u", "param", "", "harmless"},
-  {"assume", "-%A", "param1", "", "harmless"}, {"mimetype", "-%A", "param1", "", "harmless"},
-  {"parse-java", "-j", "param", "", "harmless"},
-  {"protocol", "-@i", "param", "", "harmless"},
-  {"robots", "-s", "param", "", "harmless"},
-  {"http-10", "-%h", "onoff", "", "harmless"}, {"http-1.0", "-%h", "onoff", "", "harmless"},
-  {"keep-alive", "-%k", "onoff", "", "harmless"},
-  {"build-top-index", "-%i", "onoff", "", "dangerous"},
-  {"disable-compression", "-%z", "onoff", "", "harmless"},
-  {"tolerant", "-%B", "onoff", "", "harmless"},
-  {"updatehack", "-%s", "onoff", "", "harmless"}, {"sizehack", "-%s", "onoff", "", "harmless"},
-  {"urlhack", "-%u", "onoff", "", "harmless"},
-  {"keep-www-prefix", "-%j", "onoff", "", "harmless"},
-  {"keep-double-slashes", "-%o", "onoff", "", "harmless"},
-  {"keep-query-order", "-%y", "onoff", "", "harmless"},
-  {"user-agent", "-F", "param1", "user-agent identity", "harmless"},
-  {"referer", "-%R", "param1", "default referer URL", "harmless"},
-  {"from", "-%E", "param1", "from email address", "harmless"},
-  {"footer", "-%F", "param1", "", "harmless"},
-  {"cache", "-C", "param",
-   "cache mode (0 no cache, 1 read the cache first, 2 test for updates)", "harmless"},
-  {"store-all-in-cache", "-k", "single", "", "harmless"},
-  {"do-not-recatch", "-%n", "onoff", "", "harmless"},
-  {"do-not-log", "-Q", "single", "", "harmless"},
-  {"extra-log", "-z", "single", "", "harmless"},
-  {"debug-log", "-Z", "single", "", "harmless"},
-  {"verbose", "-v", "single", "", "harmless"},
-  {"file-log", "-f", "single", "", "harmless"},
-  {"single-log", "-f2", "single", "", "harmless"},
-  {"index", "-I", "onoff", "", "harmless"},
-  {"search-index", "-%I", "level", "", "harmless"},
-  {"priority", "-p", "param", "", "harmless"},
-  {"debug-headers", "-%H", "single", "", "harmless"},
-  {"userdef-cmd", "-V", "param1", "", "dangerous"},
-  {"callback", "-%W", "param1", "plug an external callback", "dangerous"}, {"wrapper", "-%W",
-                                                               "param1",
-                                                               "plug an external callback", "dangerous"},
-  {"usercommand", "-V", "param1", "user-defined command", "dangerous"},
-  {"display", "-%v", "level",
-   "show files transferred and other funny realtime information", "harmless"},
-  {"dos83", "-L0", "single", "", "harmless"},
-  {"iso9660", "-L2", "single", "", "harmless"},
-  {"disable-module", "-%w", "param1", "", "harmless"},
-  {"no-background-on-suspend", "-y0", "single", "", "harmless"},
-  {"background-on-suspend", "-y", "onoff", "", "harmless"},
-  {"utf8-conversion", "-%T", "onoff", "", "harmless"},
-  {"no-utf8-conversion", "-%T0", "single", "", "harmless"},
+   "/sitemap.xml)", HTS_OPTDANGER_HARMLESS},
+  {"sitemap-url", "-%mu", HTS_OPT_PARAM1, "seed the crawl from this sitemap URL", HTS_OPTDANGER_ADDRESS},
+  {"warc", "-%r", HTS_OPT_SINGLE, "write an ISO-28500 WARC/1.1 archive of the crawl", HTS_OPTDANGER_HARMLESS},
+  {"warc-file", "-%rf", HTS_OPT_PARAM1, "write a WARC archive to the given base name", HTS_OPTDANGER_DANGEROUS},
+  {"warc-max-size", "-%rs", HTS_OPT_PARAM1,
+   "rotate the WARC archive once a segment passes N bytes (0: single file)", HTS_OPTDANGER_HARMLESS},
+  {"warc-cdx", "-%rc", HTS_OPT_SINGLE,
+   "write a sorted CDXJ index next to the WARC archive", HTS_OPTDANGER_HARMLESS},
+  {"warc-cdxj", "-%rc", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"wacz", "-%rz", HTS_OPT_SINGLE,
+   "package the WARC archive, CDXJ index and pages as a WACZ file", HTS_OPTDANGER_HARMLESS},
+  {"single-file", "-%Z", HTS_OPT_ONOFF,
+   "after the mirror, inline each page's assets as data: URIs", HTS_OPTDANGER_HARMLESS},
+  {"single-file-max-size", "-%Zs", HTS_OPT_PARAM1,
+   "per-asset cap for --single-file, in bytes (implies it; default 10485760)", HTS_OPTDANGER_HARMLESS},
+  {"why", "-%Y", HTS_OPT_PARAM1,
+   "explain which filter rule accepts or rejects a URL, then exit", HTS_OPTDANGER_HARMLESS},
+  {"pause", "-%G", HTS_OPT_PARAM1,
+   "random pause of MIN[:MAX] seconds between files", HTS_OPTDANGER_HARMLESS},
+  {"max-retry-after", "-%J", HTS_OPT_PARAM,
+   "longest Retry-After delay obeyed, in seconds", HTS_OPTDANGER_HARMLESS},
+  {"mptcp", "-@m", HTS_OPT_ONOFF,
+   "carry connections over Multipath TCP where the system offers it", HTS_OPTDANGER_HARMLESS},
+  {"check-cert", "-@c", HTS_OPT_ONOFF,
+   "verify https certificates and host names against the system CA store", HTS_OPTDANGER_HARMLESS},
+  {"sandbox", "-@s", HTS_OPT_ONOFF,
+   "confine the crawl to its own folders, also for reads", HTS_OPTDANGER_DANGEROUS},
+  {"sandbox-read", "-@r", HTS_OPT_PARAM1,
+   "folder --sandbox also lets the crawl read", HTS_OPTDANGER_DANGEROUS},
+  {"bundle-dir", "--bundle-dir", HTS_OPT_PARAM1,
+   "folder where #httrack-bundle= names are read, not the project folder", HTS_OPTDANGER_DANGEROUS},
+  {"generate-errors", "-o", HTS_OPT_LEVEL, "", HTS_OPTDANGER_HARMLESS},
+  {"do-not-generate-errors", "-o0", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"purge-old", "-X", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"cookies", "-b", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"check-type", "-u", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"assume", "-%A", HTS_OPT_PARAM1, "", HTS_OPTDANGER_HARMLESS}, {"mimetype", "-%A", HTS_OPT_PARAM1, "", HTS_OPTDANGER_HARMLESS},
+  {"parse-java", "-j", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"protocol", "-@i", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"robots", "-s", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"http-10", "-%h", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS}, {"http-1.0", "-%h", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"keep-alive", "-%k", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"build-top-index", "-%i", HTS_OPT_ONOFF, "", HTS_OPTDANGER_DANGEROUS},
+  {"disable-compression", "-%z", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"tolerant", "-%B", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"updatehack", "-%s", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS}, {"sizehack", "-%s", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"urlhack", "-%u", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"keep-www-prefix", "-%j", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"keep-double-slashes", "-%o", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"keep-query-order", "-%y", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"user-agent", "-F", HTS_OPT_PARAM1, "user-agent identity", HTS_OPTDANGER_HARMLESS},
+  {"referer", "-%R", HTS_OPT_PARAM1, "default referer URL", HTS_OPTDANGER_HARMLESS},
+  {"from", "-%E", HTS_OPT_PARAM1, "from email address", HTS_OPTDANGER_HARMLESS},
+  {"footer", "-%F", HTS_OPT_PARAM1, "", HTS_OPTDANGER_HARMLESS},
+  {"cache", "-C", HTS_OPT_PARAM,
+   "cache mode (0 no cache, 1 read the cache first, 2 test for updates)", HTS_OPTDANGER_HARMLESS},
+  {"store-all-in-cache", "-k", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"do-not-recatch", "-%n", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"do-not-log", "-Q", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"extra-log", "-z", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"debug-log", "-Z", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"verbose", "-v", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"file-log", "-f", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"single-log", "-f2", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"index", "-I", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"search-index", "-%I", HTS_OPT_LEVEL, "", HTS_OPTDANGER_HARMLESS},
+  {"priority", "-p", HTS_OPT_PARAM, "", HTS_OPTDANGER_HARMLESS},
+  {"debug-headers", "-%H", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"userdef-cmd", "-V", HTS_OPT_PARAM1, "", HTS_OPTDANGER_DANGEROUS},
+  {"callback", "-%W", HTS_OPT_PARAM1, "plug an external callback", HTS_OPTDANGER_DANGEROUS}, {"wrapper", "-%W",
+                                                               HTS_OPT_PARAM1,
+                                                               "plug an external callback", HTS_OPTDANGER_DANGEROUS},
+  {"usercommand", "-V", HTS_OPT_PARAM1, "user-defined command", HTS_OPTDANGER_DANGEROUS},
+  {"display", "-%v", HTS_OPT_LEVEL,
+   "show files transferred and other funny realtime information", HTS_OPTDANGER_HARMLESS},
+  {"dos83", "-L0", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"iso9660", "-L2", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"disable-module", "-%w", HTS_OPT_PARAM1, "", HTS_OPTDANGER_HARMLESS},
+  {"no-background-on-suspend", "-y0", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"background-on-suspend", "-y", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"utf8-conversion", "-%T", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"no-utf8-conversion", "-%T0", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
   /* */
 
   /* DEPRECATED */
-  {"stay-on-same-dir", "-S", "single",
-   "stay on the same directory - DEPRECATED", "harmless"},
-  {"can-go-down", "-D", "single", "can only go down into subdirs - DEPRECATED", "harmless"},
-  {"can-go-up", "-U", "single", "can only go to upper directories- DEPRECATED", "harmless"},
-  {"can-go-up-and-down", "-B", "single",
-   "can both go up&down into the directory structure - DEPRECATED", "harmless"},
-  {"stay-on-same-address", "-a", "single",
-   "stay on the same address - DEPRECATED", "harmless"},
-  {"stay-on-same-domain", "-d", "single",
-   "stay on the same principal domain - DEPRECATED", "harmless"},
-  {"stay-on-same-tld", "-l", "single",
-   "stay on the same TLD (eg: .com) - DEPRECATED", "harmless"},
-  {"go-everywhere", "-e", "single", "go everywhere on the web - DEPRECATED", "harmless"},
+  {"stay-on-same-dir", "-S", HTS_OPT_SINGLE,
+   "stay on the same directory - DEPRECATED", HTS_OPTDANGER_HARMLESS},
+  {"can-go-down", "-D", HTS_OPT_SINGLE, "can only go down into subdirs - DEPRECATED", HTS_OPTDANGER_HARMLESS},
+  {"can-go-up", "-U", HTS_OPT_SINGLE, "can only go to upper directories- DEPRECATED", HTS_OPTDANGER_HARMLESS},
+  {"can-go-up-and-down", "-B", HTS_OPT_SINGLE,
+   "can both go up&down into the directory structure - DEPRECATED", HTS_OPTDANGER_HARMLESS},
+  {"stay-on-same-address", "-a", HTS_OPT_SINGLE,
+   "stay on the same address - DEPRECATED", HTS_OPTDANGER_HARMLESS},
+  {"stay-on-same-domain", "-d", HTS_OPT_SINGLE,
+   "stay on the same principal domain - DEPRECATED", HTS_OPTDANGER_HARMLESS},
+  {"stay-on-same-tld", "-l", HTS_OPT_SINGLE,
+   "stay on the same TLD (eg: .com) - DEPRECATED", HTS_OPTDANGER_HARMLESS},
+  {"go-everywhere", "-e", HTS_OPT_SINGLE, "go everywhere on the web - DEPRECATED", HTS_OPTDANGER_HARMLESS},
 
   /* Badly documented */
-  {"advanced-flushlogs", "-#f", "single", "", "dangerous"},
-  {"advanced-maxfilters", "-#F", "param", "maximum number of scan rules", "dangerous"},
-  {"version", "-#h", "single", "", "dangerous"},
-  {"debug-scanstdin", "-#K", "single", "", "dangerous"},
-  {"advanced-maxlinks", "-#L", "param", "maximum number of links (0 to disable limit)", "dangerous"},
-  {"advanced-progressinfo", "-#p", "single", "deprecated", "dangerous"},
-  {"catch-url", "-#P", "single", "catch complex URL through proxy", "dangerous"},
+  {"advanced-flushlogs", "-#f", HTS_OPT_SINGLE, "", HTS_OPTDANGER_DANGEROUS},
+  {"advanced-maxfilters", "-#F", HTS_OPT_PARAM, "maximum number of scan rules", HTS_OPTDANGER_HARMLESS},
+  {"version", "-#h", HTS_OPT_SINGLE, "", HTS_OPTDANGER_DANGEROUS},
+  {"debug-scanstdin", "-#K", HTS_OPT_SINGLE, "", HTS_OPTDANGER_DANGEROUS},
+  {"advanced-maxlinks", "-#L", HTS_OPT_PARAM, "maximum number of links (0 to disable limit)", HTS_OPTDANGER_HARMLESS},
+  {"advanced-progressinfo", "-#p", HTS_OPT_SINGLE, "deprecated", HTS_OPTDANGER_DANGEROUS},
+  {"catch-url", "-#P", HTS_OPT_SINGLE, "catch complex URL through proxy", HTS_OPTDANGER_DANGEROUS},
   /*{"debug-oldftp","-#R","single",""}, */
-  {"debug-xfrstats", "-#T", "single", "", "dangerous"},
-  {"advanced-wait", "-#u", "level", "", "dangerous"},
-  {"debug-ratestats", "-#Z", "single", "", "dangerous"},
-  {"fast-engine", "-#X", "onoff", "deprecated, no effect", "dangerous"},
-  {"debug-overflows", "-#X0", "single", "deprecated, no effect", "dangerous"},
-  {"debug-cache", "-#C", "param1", "List files in the cache", "dangerous"},
-  {"extract-cache", "-#E", "single", "Extract meta-data", "dangerous"},
-  {"debug-parsing", "-#d", "single", "debug: test parser", "dangerous"},
-  {"repair-cache", "-#R", "single", "repair the damaged cache ZIP file", "dangerous"},
-    {"repair", "-#R", "single", "", "dangerous"},
+  {"debug-xfrstats", "-#T", HTS_OPT_SINGLE, "", HTS_OPTDANGER_DANGEROUS},
+  {"advanced-wait", "-#u", HTS_OPT_LEVEL, "", HTS_OPTDANGER_DANGEROUS},
+  {"debug-ratestats", "-#Z", HTS_OPT_SINGLE, "", HTS_OPTDANGER_DANGEROUS},
+  {"fast-engine", "-#X", HTS_OPT_ONOFF, "deprecated, no effect", HTS_OPTDANGER_DANGEROUS},
+  {"debug-overflows", "-#X0", HTS_OPT_SINGLE, "deprecated, no effect", HTS_OPTDANGER_DANGEROUS},
+  {"debug-cache", "-#C", HTS_OPT_PARAM1, "List files in the cache", HTS_OPTDANGER_DANGEROUS},
+  {"extract-cache", "-#E", HTS_OPT_SINGLE, "Extract meta-data", HTS_OPTDANGER_DANGEROUS},
+  {"debug-parsing", "-#d", HTS_OPT_SINGLE, "debug: test parser", HTS_OPTDANGER_DANGEROUS},
+  {"repair-cache", "-#R", HTS_OPT_SINGLE, "repair the damaged cache ZIP file", HTS_OPTDANGER_DANGEROUS},
+    {"repair", "-#R", HTS_OPT_SINGLE, "", HTS_OPTDANGER_DANGEROUS},
 
   /* STANDARD ALIASES */
-  {"spider", "-p0C0I0t", "single", "", "harmless"},
-  {"testsite", "-p0C0I0t", "single", "", "harmless"},
-  {"testlinks", "-r1p0C0I0t", "single", "", "harmless"}, {"test", "-r1p0C0I0t", "single",
-                                              "", "harmless"}, {"bookmark", "-r1p0C0I0t",
-                                                    "single", "", "harmless"},
-  {"mirror", "-w", "single", "", "harmless"},
-  {"testscan", "-p0C0I0Q", "single", "", "harmless"}, {"scan", "-p0C0I0Q", "single", "", "harmless"},
-    {"check", "-p0C0I0Q", "single", "", "harmless"},
-  {"skeleton", "-p1", "single", "", "harmless"},
-  {"preserve", "-%p", "single", "", "harmless"},
-  {"get", "-qg", "single", "", "harmless"},
-  {"update", "-iC2", "single", "", "dangerous"},
-  {"continue", "-iC1", "single", "", "dangerous"}, {"restart", "-iC1", "single", "", "dangerous"},
-  {"continue", "-i", "single", "", "dangerous"},     /* for help alias */
-  {"sucker", "-r999", "single", "", "harmless"},
-  {"help", "-h", "single", "", "harmless"}, {"documentation", "-h", "single", "", "harmless"}, {"doc",
+  {"spider", "-p0C0I0t", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"testsite", "-p0C0I0t", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"testlinks", "-r1p0C0I0t", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS}, {"test", "-r1p0C0I0t", HTS_OPT_SINGLE,
+                                              "", HTS_OPTDANGER_HARMLESS}, {"bookmark", "-r1p0C0I0t",
+                                                    HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"mirror", "-w", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"testscan", "-p0C0I0Q", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS}, {"scan", "-p0C0I0Q", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+    {"check", "-p0C0I0Q", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"skeleton", "-p1", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"preserve", "-%p", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"get", "-qg", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"update", "-iC2", HTS_OPT_SINGLE, "", HTS_OPTDANGER_DANGEROUS},
+  {"continue", "-iC1", HTS_OPT_SINGLE, "", HTS_OPTDANGER_DANGEROUS}, {"restart", "-iC1", HTS_OPT_SINGLE, "", HTS_OPTDANGER_DANGEROUS},
+  {"continue", "-i", HTS_OPT_SINGLE, "", HTS_OPTDANGER_DANGEROUS},     /* for help alias */
+  {"sucker", "-r999", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"help", "-h", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS}, {"documentation", "-h", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS}, {"doc",
                                                                         "-h",
-                                                                        "single",
-                                                                        "", "harmless"},
-  {"wide", "-c32", "single", "", "harmless"},
-  {"tiny", "-c1", "single", "", "harmless"},
-  {"ultrawide", "-c48", "single", "", "harmless"},
-  {"http10", "-%h", "onoff", "", "harmless"},
-  {"filelist", "-%L", "param1", "", "dangerous"},
+                                                                        HTS_OPT_SINGLE,
+                                                                        "", HTS_OPTDANGER_HARMLESS},
+  {"wide", "-c32", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"tiny", "-c1", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"ultrawide", "-c48", HTS_OPT_SINGLE, "", HTS_OPTDANGER_HARMLESS},
+  {"http10", "-%h", HTS_OPT_ONOFF, "", HTS_OPTDANGER_HARMLESS},
+  {"filelist", "-%L", HTS_OPT_PARAM1, "", HTS_OPTDANGER_DANGEROUS},
   /* END OF ALIASES */
 
   /* Filters */
-  {"allow", "+", "param0", "allow filter", "address"},
-  {"deny", "-", "param0", "deny filter", "address"},
+  {"allow", "+", HTS_OPT_PARAM0, "allow filter", HTS_OPTDANGER_ADDRESS},
+  {"deny", "-", HTS_OPT_PARAM0, "deny filter", HTS_OPTDANGER_ADDRESS},
   /* */
 
   /* URLs */
-  {"add", "", "param0", "add URLs", "address"},
+  {"add", "", HTS_OPT_PARAM0, "add URLs", HTS_OPTDANGER_ADDRESS},
   /* */
 
   /* Internal */
-  {"catchurl", "--catchurl", "single", "catch complex URL through proxy", "dangerous"},
-  {"updatehttrack", "--updatehttrack", "single",
-   "update HTTrack Website Copier", "dangerous"},
-  {"clean", "--clean", "single", "clean up log files and cache", "harmless"},
-  {"tide", "--clean", "single", "clean up log files and cache", "harmless"},
-  {"allow-root", "--allow-root", "single",
-   "run as root, which is refused otherwise", "dangerous"},
-  {"autotest", "-#t", "single", "", "dangerous"},
+  {"catchurl", "--catchurl", HTS_OPT_SINGLE, "catch complex URL through proxy", HTS_OPTDANGER_DANGEROUS},
+  {"updatehttrack", "--updatehttrack", HTS_OPT_SINGLE,
+   "update HTTrack Website Copier", HTS_OPTDANGER_DANGEROUS},
+  {"clean", "--clean", HTS_OPT_SINGLE, "clean up log files and cache", HTS_OPTDANGER_HARMLESS},
+  {"tide", "--clean", HTS_OPT_SINGLE, "clean up log files and cache", HTS_OPTDANGER_HARMLESS},
+  {"allow-root", "--allow-root", HTS_OPT_SINGLE,
+   "run as root, which is refused otherwise", HTS_OPTDANGER_DANGEROUS},
+  {"autotest", "-#t", HTS_OPT_SINGLE, "", HTS_OPTDANGER_DANGEROUS},
   /* */
 
-  {"", "", "", "", ""}
+  {"", "", HTS_OPT_UNKNOWN, "", HTS_OPTDANGER_UNSET}
 };
 /* clang-format on */
 
@@ -412,8 +413,8 @@ static optparam_state optparam_check(int argc, const char *const *argv,
 static const char *optalias_prefix_count(const char *name) {
   const int pos = optalias_find(name);
 
-  return pos >= 0 && hts_optalias[pos][1][0] == '-' ? hts_optalias[pos][1] + 1
-                                                    : "";
+  return pos >= 0 && hts_optalias[pos].opt[0] == '-' ? hts_optalias[pos].opt + 1
+                                                     : "";
 }
 
 /* What a --wide-/--tiny- prefix does where the count cannot be glued on.
@@ -573,7 +574,7 @@ static void optparam_error(optparam_state state, const char *spelling,
   char help[256];
 
   /* by long name: optalias_help() looks the short form up in vain */
-  optalias_help_line(HTS_BUF(help), pos >= 0 ? hts_optalias[pos][0] : real);
+  optalias_help_line(HTS_BUF(help), pos >= 0 ? hts_optalias[pos].name : real);
   if (state == OPTPARAM_ABSENT)
     hts_buf_printf_clip(return_error,
                         "Syntax error:\n\tOption %s needs to be followed by a "
@@ -680,10 +681,10 @@ int optalias_check(int argc, const char *const *argv, int n_arg,
       /* Now solve the alias */
       pos = optalias_find(command);
       if (pos >= 0) {
-        const hts_optclass cls = optclass_of(pos);
+        const hts_optclass cls = hts_optalias[pos].cls;
 
         /* Copy real name */
-        strcpybuff(command, hts_optalias[pos][1]);
+        strcpybuff(command, hts_optalias[pos].opt);
         /* Say so where the expansion cannot carry the prefix, rather than
            drop the count in silence */
         if (addcommand[0] != '\0' && !optalias_clusters(cls, command)) {
@@ -692,7 +693,7 @@ int optalias_check(int argc, const char *const *argv, int n_arg,
               return_error,
               "Syntax error:\n\tThe %s- prefix does not apply to "
               "--%s: write --%s --%s instead\n",
-              addname, hts_optalias[pos][0], addname, hts_optalias[pos][0]);
+              addname, hts_optalias[pos].name, addname, hts_optalias[pos].name);
           return 0;
 #else
           hts_buf_printf_clip(
@@ -700,8 +701,8 @@ int optalias_check(int argc, const char *const *argv, int n_arg,
               "Warning: the %s- prefix cannot add its connection "
               "count to --%s, so --%s runs without it; write "
               "--%s --%s instead",
-              addname, hts_optalias[pos][0], hts_optalias[pos][0], addname,
-              hts_optalias[pos][0]);
+              addname, hts_optalias[pos].name, hts_optalias[pos].name, addname,
+              hts_optalias[pos].name);
           addcommand[0] = '\0';
 #endif
         }
@@ -736,7 +737,7 @@ int optalias_check(int argc, const char *const *argv, int n_arg,
             !optalias_paramn_glues(param) &&
             (optalias_paramn_cluster_tail(param) ||
              strchr(param, '%') == NULL)) {
-          optvalue_error(hts_optalias[pos][0], param, return_error);
+          optvalue_error(hts_optalias[pos].name, param, return_error);
           return 0;
         }
 
@@ -749,7 +750,7 @@ int optalias_check(int argc, const char *const *argv, int n_arg,
         /* Every other class glues the value onto the short form in one
            buffer, where strlcatbuff aborts rather than clips. */
         if (!detached && strlen(param) >= return_argv_size - strlen(command)) {
-          optvalue_error(hts_optalias[pos][0], param, return_error);
+          optvalue_error(hts_optalias[pos].name, param, return_error);
           return 0;
         }
 
@@ -775,7 +776,7 @@ int optalias_check(int argc, const char *const *argv, int n_arg,
                own values out above */
             if (cls == HTS_OPT_PARAM && param[0] != '\0' &&
                 !optalias_param_takes(command, param)) {
-              optvalue_error(hts_optalias[pos][0], param, return_error);
+              optvalue_error(hts_optalias[pos].name, param, return_error);
               return 0;
             }
             /* --cache=off or --index=on */
@@ -798,7 +799,7 @@ int optalias_check(int argc, const char *const *argv, int n_arg,
                 hts_buf_printf_clip(return_error, "Unknown option: %s\n",
                                     argv[n_arg] + 2);
               else
-                optvalue_error(hts_optalias[pos][0], param, return_error);
+                optvalue_error(hts_optalias[pos].name, param, return_error);
               return 0;
             }
             strlcatbuff(return_argv[0], suffix, return_argv_size);
@@ -819,7 +820,7 @@ int optalias_check(int argc, const char *const *argv, int n_arg,
     int pos;
 
     if ((pos = optreal_find(argv[n_arg])) >= 0) {
-      const hts_optclass cls = optclass_of(pos);
+      const hts_optclass cls = hts_optalias[pos].cls;
 
       /* -N 1 is preset 1; anything else, or a run too long to glue, stays
          detached for case 'N' (a template may open with a digit: -N 2col) */
@@ -886,8 +887,8 @@ int optalias_find(const char *token) {
   if (token[0] != '\0') {
     int i = 0;
 
-    while(hts_optalias[i][0][0] != '\0') {
-      if (strcmp(token, hts_optalias[i][0]) == 0) {
+    while (hts_optalias[i].name[0] != '\0') {
+      if (strcmp(token, hts_optalias[i].name) == 0) {
         return i;
       }
       i++;
@@ -905,8 +906,8 @@ int optreal_find(const char *token) {
   if (token[0] != '\0') {
     int i = 0;
 
-    while(hts_optalias[i][0][0] != '\0') {
-      if (strcmp(token, hts_optalias[i][1]) == 0) {
+    while (hts_optalias[i].name[0] != '\0') {
+      if (strcmp(token, hts_optalias[i].opt) == 0) {
         return i;
       }
       i++;
@@ -1069,24 +1070,12 @@ const hts_optdanger_row hts_optdanger_short_only[] = {
     {"-%U", HTS_OPTDANGER_DANGEROUS},
     {NULL, HTS_OPTDANGER_UNSET}};
 
-hts_optdanger optdanger_of(int p) {
-  static const char *const names[] = {"harmless", "dangerous", "address"};
-  static const hts_optdanger values[] = {
-      HTS_OPTDANGER_HARMLESS, HTS_OPTDANGER_DANGEROUS, HTS_OPTDANGER_ADDRESS};
-  size_t i;
-
-  for (i = 0; i < sizeof(names) / sizeof(names[0]); i++)
-    if (strcmp(hts_optalias[p][4], names[i]) == 0)
-      return values[i];
-  return HTS_OPTDANGER_UNSET;
-}
-
 hts_optdanger optdanger_short(const char *name) {
   const int pos = optreal_find(name);
   int i;
 
   if (pos >= 0)
-    return optdanger_of(pos);
+    return hts_optalias[pos].danger;
   for (i = 0; hts_optdanger_short_only[i].name != NULL; i++)
     if (strcmp(name, hts_optdanger_short_only[i].name) == 0)
       return hts_optdanger_short_only[i].danger;
@@ -1094,13 +1083,20 @@ hts_optdanger optdanger_short(const char *name) {
 }
 
 hts_boolean optexposes_bundle(const char *name) {
-  return strcmp(name, "-P") == 0 || strcmp(name, "-%X") == 0 ||
-         strcmp(name, "-&X") == 0;
+  char spell[8];
+
+  /* the engine reads -&X as -%X */
+  if (strncmp(name, "-&", 2) == 0 && strlen(name) < sizeof(spell)) {
+    strcpybuff(spell, name);
+    spell[1] = '%';
+    name = spell;
+  }
+  return optdanger_short(name) == HTS_OPTDANGER_EXPOSES;
 }
 
-const char *optreal_value(int p) { return hts_optalias[p][1]; }
+const char *optreal_value(int p) { return hts_optalias[p].opt; }
 
-const char *optalias_value(int p) { return hts_optalias[p][0]; }
+const char *optalias_value(int p) { return hts_optalias[p].name; }
 
 static const struct {
   hts_optclass cls;
@@ -1111,16 +1107,6 @@ static const struct {
     {HTS_OPT_PARAM1, "param1"}, {HTS_OPT_PARAM0, "param0"},
     {HTS_OPT_PARAMN, "paramn"},
 };
-
-hts_optclass optclass_of(int p) {
-  size_t i;
-
-  for (i = 0; i < sizeof(optclass_names) / sizeof(optclass_names[0]); i++) {
-    if (strcmp(hts_optalias[p][2], optclass_names[i].name) == 0)
-      return optclass_names[i].cls;
-  }
-  return HTS_OPT_UNKNOWN;
-}
 
 const char *optclass_name(hts_optclass cls) {
   size_t i;
@@ -1144,7 +1130,7 @@ const char *optalias_help(const char *token) {
   int pos = optalias_find(token);
 
   if (pos >= 0)
-    return hts_optalias[pos][3];
+    return hts_optalias[pos].help;
   else
     return NULL;
 }
@@ -1265,12 +1251,12 @@ static void optinclude_fold(const char *key, char *value) {
   if (pos < 0)
     return;
   /* these options match their value case-sensitively in lowercase */
-  if (strcmp(hts_optalias[pos][1], "-%A") == 0 ||
-      strcmp(hts_optalias[pos][1], "-%w") == 0) {
+  if (strcmp(hts_optalias[pos].opt, "-%A") == 0 ||
+      strcmp(hts_optalias[pos].opt, "-%w") == 0) {
     hts_lowcase(value);
     return;
   }
-  type = optclass_of(pos);
+  type = hts_optalias[pos].cls;
   if (type == HTS_OPT_PARAM0)
     return;
   keywords = type == HTS_OPT_PARAM1 ? none : onoff;

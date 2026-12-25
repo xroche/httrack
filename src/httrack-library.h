@@ -732,20 +732,21 @@ HTS_CHECK_RESULT HTSEXT_API hts_boolean
 hts_profile_words_safe(int n, const char *const *words, int *bad_index);
 
 /** Would any of the @p n @p words, given to hts_main2() after the program
-    name, be dangerous? A dangerous word runs a command, loads code, reads or
-    writes outside the project, replays its stored options (-i) or turns on a
-    -# debug option. A start URL may be a local file or carry a login, but
-    not a post file, an '@' list or a raw control byte. An escaped one, as in
-    ?q=a%0Ab, stays escaped and passes. It may name a login bundle
-   only as a profile's URL box would, and never beside a proxy or an extra
-   header. An option and its value are two words, and a cluster (-qV) is read as
-   the engine reads it. A NULL word, a NULL @p words with @p n above 0 and a
-   word hts_main2() refuses or does not know are dangerous too. @p marks, unless
-   NULL, is an array of @p n. It gets HTS_TRUE for each dangerous word and its
-   value, or for every word when memory runs out. A negative @p n leaves it
-   alone.
-    @return HTS_TRUE when a word is dangerous or @p n is negative, the
-    opposite of hts_profile_words_safe(). */
+    name, be dangerous? It judges words typed into a URL box, and is stricter
+    than hts_profile_words_safe(), which accepts some options a profile may
+    set. A dangerous word runs a command, loads code, reads or writes outside
+    the project, replays its stored options (-i) or turns on a -# debug
+    option other than the -#L and -#F caps. A start URL may be a local file
+    or carry a login, but not a post file, an '@' list or a raw control byte.
+    An escaped one, as in ?q=a%0Ab, stays escaped and passes. It may name a
+    login bundle only as a profile's URL box would, and never beside a proxy
+    or an extra header. An option and its value are two words, and a cluster
+    (-qV) is read as the engine reads it. A NULL word, a NULL @p words with
+    @p n above 0 and a word hts_main2() refuses or does not know are
+    dangerous too. @p marks, unless NULL, is an array of @p n. It gets
+    HTS_TRUE for each dangerous word and its value, or for every word when
+    memory runs out. A negative @p n leaves it alone.
+    @return HTS_TRUE when a word is dangerous or @p n is negative. */
 HTS_CHECK_RESULT HTSEXT_API hts_boolean
 hts_words_dangerous(int n, const char *const *words, hts_boolean *marks);
 
