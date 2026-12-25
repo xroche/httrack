@@ -25,7 +25,7 @@ would dishonor our work and waste the many hours we have spent on it.
 Please visit our Website: http://www.httrack.com
 */
 /* ------------------------------------------------------------ */
-/* File: file, URL and socket helpers that htsserver,          */
+/* File: file, URL, socket and hex helpers that htsserver,     */
 /*       proxytrack and libhttrack each compile in, unexported  */
 /* Author: Xavier Roche                                         */
 /* ------------------------------------------------------------ */

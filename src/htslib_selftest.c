@@ -1736,13 +1736,15 @@ static int st_random(httrackp *opt, int argc, char **argv) {
     memset(hex, 'X', sizeof(hex));
     ST_FAIL_IF(err, hts_hex_encode(raw, hts_buf_at(hex, 10)) ||
                         hex[0] != '\0' || hex[1] != 'X');
-    ST_FAIL_IF(err, hts_hex_encode(raw, hts_buf_at(hex, 0)));
+    memset(hex, 'X', sizeof(hex));
+    ST_FAIL_IF(err, hts_hex_encode(raw, hts_buf_at(hex, 0)) || hex[0] != 'X');
     memset(hex, 'X', sizeof(hex));
     ST_FAIL_IF(err, !hts_random_hex(hts_buf_at(hex, 2 * want + 1), want) ||
                         strspn(hex, "0123456789abcdef") != 2 * want ||
                         hex[2 * want] != '\0' || hex[2 * want + 1] != 'X');
     ST_FAIL_IF(err, hts_random_hex(hts_buf_at(hex, 2 * want), want) ||
                         hex[0] != '\0');
+    memset(hex, 'X', sizeof(hex));
     ST_FAIL_IF(err, hts_random_hex(HTS_BUF(hex), want + 1) || hex[0] != '\0');
   }
   return st_verdict("random", err);
