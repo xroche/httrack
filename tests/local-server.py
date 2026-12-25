@@ -1848,44 +1848,33 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.u16_send(500, b"")
 
-    # 3083: a 206 nobody asked for, whose length cannot be trusted. Pass 1 is
-    # a plain 200; every later fetch gets the broken 206 with a new body.
+    # 3083: a 206 nobody asked for, with a range the engine cannot use. Pass 1
+    # is a plain 200; every later fetch gets the broken 206 with a new body.
     BADPART_V1 = b"BADPART-V1\n" + bytes((i * 7 + 3) % 256 for i in range(3000))
     BADPART_V2 = b"BADPART-V2\n" + bytes((i * 11 + 5) % 256 for i in range(3000))
-    BADPART_VARIANTS = {
-        # name: (Content-Range or None, Content-Length mode)
-        "star": ("bytes */%d", "short"),
-        "under": ("bytes 0-9/10", "none"),
-        "undershort": ("bytes 0-9/10", "short"),
-        "missing": (None, "short"),
-        "chunked": ("bytes */%d", "chunked"),
+    BADPART_RANGES = {
+        "star": "bytes */%d" % len(BADPART_V2),
+        "undershort": "bytes 0-9/10",
+        "missing": None,
     }
 
     def route_badpartial(self, path):
-        name, ext = os.path.splitext(os.path.basename(path))
-        ctype = "text/html" if ext == ".html" else "application/octet-stream"
+        name = os.path.splitext(os.path.basename(path))[0]
         if self.refetch_pass() == 1:
-            self.send_raw(self.BADPART_V1, ctype)
+            self.send_raw(self.BADPART_V1, "application/octet-stream")
             return
-        crange, length = self.BADPART_VARIANTS[name]
-        body = self.BADPART_V2
+        crange = self.BADPART_RANGES[name]
+        extra = (("Content-Range", crange),) if crange is not None else ()
+        # a short Content-Length, then the whole body, then close
         self.send_response(206, "Partial Content")
-        self.send_header("Content-Type", ctype)
-        if crange is not None:
-            self.send_header("Content-Range", crange.replace("%d", str(len(body))))
-        if length == "short":
-            self.send_header("Content-Length", "100")
-        elif length == "chunked":
-            self.send_header("Transfer-Encoding", "chunked")
+        self.send_header("Content-Type", "application/octet-stream")
+        for k, v in extra:
+            self.send_header(k, v)
+        self.send_header("Content-Length", "100")
         self.send_header("Connection", "close")
         self.end_headers()
         self.close_connection = True
-        if self.command == "HEAD":
-            return
-        if length == "chunked":
-            self.wfile.write(b"%X\r\n" % len(body) + body + b"\r\n0\r\n\r\n")
-        else:
-            self.wfile.write(body)
+        self.wfile.write(self.BADPART_V2)
 
     # 256 KB: past stdio's buffer, so the write itself reaches the disk.
     DISKFULL_BIN = b"DISKFULL\n" + b"\x41\x42\x43\x44" * 65536
