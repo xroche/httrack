@@ -1439,7 +1439,8 @@ class Handler(SimpleHTTPRequestHandler):
             status=404,
         )
 
-    # 257 MiB of zeros in ~260 KB gzip is just past the default decode cap.
+    # 257 MiB of zeros in ~260 KB gzip: past the old 256 MiB cap, under the
+    # ratio guard.
     _warcgz_huge = None
 
     @classmethod
@@ -3701,6 +3702,37 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_unsized(body, CHUNKCAP_HTML, status=302, location="under.bin")
         else:
             self.send_raw(body, CHUNKCAP_HTML, (("Location", "under.bin"),), status=302)
+
+    # Non-200 bodies over -m: a 201 and a 404.
+    def route_maxclose_status_big(self):
+        status = 201 if self.path.endswith(".bin") else 404
+        body = chunkcap_body(b"STATUS", MAXCLOSE_LIMIT * 3 // 2)
+        self.send_raw(body, self.maxclose_type(), status=status)
+
+    # A short 200, then a 206 tail under -m that completes a file over it.
+    def route_maxclose_resume(self):
+        body = chunkcap_body(b"RESUME", MAXCLOSE_LIMIT * 3 // 2)
+        m = re.match(r"bytes=(\d+)-", self.headers.get("Range", "") or "")
+        if m is None:
+            self.send_response(200)
+            self.send_header("Content-Type", CHUNKCAP_BIN)
+            self.send_header("Content-Length", str(MAXCLOSE_LIMIT // 2 + 1000))
+            self.send_header("Accept-Ranges", "bytes")
+            self.end_headers()
+            if self.command != "HEAD":
+                self.wfile.write(body[: MAXCLOSE_LIMIT // 2])
+            self.close_connection = True
+            return
+        start = int(m.group(1))
+        tail = body[start:]
+        self.send_response(206)
+        self.send_header("Content-Type", CHUNKCAP_BIN)
+        crange = "bytes %d-%d/%d" % (start, len(body) - 1, len(body))
+        self.send_header("Content-Range", crange)
+        self.send_header("Content-Length", str(len(tail)))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(tail)
 
     # Control: this page passes the ceiling under a Content-Length.
     def route_maxclose_sized(self):
@@ -6573,6 +6605,9 @@ class Handler(SimpleHTTPRequestHandler):
         "/maxclose/movedsized.html": route_maxclose_moved_sized,
         "/maxclose/movedbig.html": route_maxclose_moved_big,
         "/maxclose/movedbigclose.html": route_maxclose_moved_big,
+        "/maxclose/created.bin": route_maxclose_status_big,
+        "/maxclose/gone.html": route_maxclose_status_big,
+        "/maxclose/resume.bin": route_maxclose_resume,
         "/maxclose/mid.bin": route_maxclose_mid,
         "/maxclose/held.bin": route_maxclose_held,
         "/maxclose/heldchunked.bin": route_maxclose_heldchunked,

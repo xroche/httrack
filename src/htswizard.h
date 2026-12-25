@@ -145,6 +145,7 @@ int hts_acceptlink_quiet(httrackp *opt, int ptr, const char *adr,
                          const char *fil, const char *tag,
                          const char *attribute, hts_boolean in_css_file,
                          int *set_prio_to_0, int *just_test_it);
+/* Filter verdict for adr/fil at size KiB: -1 refuse, 1 accept, 0 no rule. */
 HTS_CHECK_RESULT int hts_testlinksize(httrackp *opt, const char *adr,
                                       const char *fil, LLint size);
 /* Does a size rule refuse adr/fil at bytes (a byte count, not KiB)? */

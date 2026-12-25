@@ -1207,9 +1207,6 @@ static int st_contentcodings(httrackp *opt, int argc, char **argv) {
   assertf(hts_codec_maxout(1) == 1024 * 1024);
   assertf(hts_codec_maxout(1024) == 4096 * 1024);
   assertf(hts_codec_maxout(1024 * 1024) == INT_MAX);
-  /* with no -m, only the ratio guard limits a body */
-  assertf(!hts_codec_cap_binds(1024 * 1024, -1));
-  assertf(hts_codec_cap_binds(1024 * 1024, 100));
   {
     static const char ztext[] = "only the head of this stream is inflated";
     const size_t tlen = sizeof(ztext) - 1;
