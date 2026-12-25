@@ -421,6 +421,68 @@ static int wp_dropped(void) {
   return fail;
 }
 
+/* Options a profile sets that hts_words_dangerous() refuses in a URL box. */
+static const char *const wp_box_refused[] = {"--warc-file", "--sandbox",
+                                             "--sandbox-read", NULL};
+
+/* Checks that hts_profile_words_safe() takes the line TEXT builds, and that
+   hts_words_dangerous() marks only wp_box_refused words and their values.
+   Returns 1 on a failure. */
+static int wp_cross_line(const char *text) {
+  hts_boolean marks[256];
+  int n = 0, i, fail = 0;
+  char **words = hts_winprofile_argv(text, strlen(text), &n);
+
+  if (words == NULL)
+    return 0;
+  assertf(n <= 256);
+  if (!hts_profile_words_safe(n, (const char *const *) words, NULL)) {
+    fprintf(stderr, "winprofile-cross: %s builds an unsafe line\n", text);
+    fail = 1;
+  }
+  /* the marks carry the verdict */
+  (void) !hts_words_dangerous(n, (const char *const *) words, marks);
+  for (i = 0; i < n; i++) {
+    size_t k = 0;
+
+    if (!marks[i])
+      continue;
+    while (wp_box_refused[k] != NULL &&
+           strcmp(words[i], wp_box_refused[k]) != 0)
+      k++;
+    if (wp_box_refused[k] != NULL) {
+      if (i + 1 < n && marks[i + 1] && words[i + 1][0] != '-')
+        i++;
+      continue;
+    }
+    fprintf(stderr, "winprofile-cross: %s marks %s\n", text, words[i]);
+    fail = 1;
+  }
+  hts_winprofile_argv_free(words);
+  return fail;
+}
+
+/* The full profile, and each setting alone at a few values, through both
+   checks. */
+static int wp_cross(void) {
+  static const char *const values[] = {"0", "1", "2", "3", "x"};
+  size_t i, v;
+  int fail = wp_cross_line(wp_full);
+
+  fail |= wp_cross_line("Sandbox=1\nSandboxRead=/x\n");
+  for (i = 0; i < WINPROFILE_KEY_COUNT; i++)
+    for (v = 0; v < sizeof(values) / sizeof(values[0]); v++) {
+      char text[128];
+
+      if (strcmp(winprofile_keys[i].scope, "setting") != 0)
+        continue;
+      assertf(slprintfbuff(text, sizeof(text), "%s=%s\n",
+                           winprofile_keys[i].key, values[v]));
+      fail |= wp_cross_line(text);
+    }
+  return fail;
+}
+
 /* winprofile-argv: the full and the empty profile against WinHTTrack's
    mapping, the HTTraQt keys, and every WinHTTrack or HTTraQt setting row of
    the table read, no other. */
@@ -456,6 +518,7 @@ static int st_winprofile_argv(httrackp *opt, int argc, char **argv) {
   hts_winprofile_argv_free(words);
   fail |= wp_qt_keys();
   fail |= wp_dropped();
+  fail |= wp_cross();
   if (fail)
     return 1;
   printf("winprofile-argv self-test OK, %d rows\n", rows);
@@ -1038,7 +1101,8 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
     assertf(hts_profile_words_safe(2, percent, &bad));
   }
   for (i = 0; i < sizeof(address) / sizeof(address[0]); i++)
-    if (!hts_profile_words_safe(1, &address[i], NULL)) {
+    if (!hts_profile_words_safe(1, &address[i], NULL) ||
+        hts_words_dangerous(1, &address[i], NULL)) {
       fprintf(stderr, "winprofile-hostile: %s was refused\n", address[i]);
       return 1;
     } else if (strstr(address[i], HTS_BUNDLE_SUFFIX) != NULL &&
