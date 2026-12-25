@@ -443,7 +443,8 @@ static const char *bundle_login_url(const char *url, hts_buf dst) {
     return "the login page holds a backslash";
   if (hts_span_present(v.userinfo))
     return "the login page holds a user name or password";
-  if (hts_span_present(v.port) && (!ok || hts_span_empty(v.port)))
+  if (hts_span_present(v.port) &&
+      (!ok || hts_span_empty(v.port) || v.port.len > 5))
     return "the login page has an invalid port";
   if (!ok || !cookie_url_host(url, HTS_BUF(host)))
     return "the login page has no valid host";

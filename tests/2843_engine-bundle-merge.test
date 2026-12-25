@@ -117,6 +117,12 @@ for prior in none bad locked; do
 agent=$note" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge
     is ex.com '# HTTrack bundle 1' cookies "$(cookie SID new)"
 done
+# An old file under a folder name too long for the OS counts as absent.
+if ! target_is_windows; then
+    assert_selftest "$ok
+agent=" paste "$dir/$(printf '%0300d' 0)" "$dir/paste.txt" \
+        url:https://ex.com/ merge dry
+fi
 old 'url https://other.org/x'
 assert_selftest "$ok
 agent=" paste "$dir" "$dir/paste.txt" url:https://ex.com/ merge dry

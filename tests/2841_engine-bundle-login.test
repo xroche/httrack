@@ -53,6 +53,8 @@ refused 'the login page holds a backslash' 'login https://a.com\x/y'
 refused 'the login page has an invalid port' 'login https://a.com:80:90/'
 refused 'the login page has an invalid port' 'login https://a.com:/x'
 refused 'the login page has an invalid port' 'login https://a.com:123456/x'
+refused 'the login page has an invalid port' 'login https://a.com:65536/x'
+refused 'the login page has an invalid port' 'login https://a.com:000443/x'
 refused 'the login page holds a backslash' 'login https://a.com/x\y'
 refused 'the login page is too long' "login https://a.com/$(repeat_chars 1100 a)"
 
@@ -70,6 +72,7 @@ agent=" paste "$dir/out" "$dir/paste.txt" url:https://ex.com/ "login:$2"
         fail "no \"$1\" in $(cat "$tmpdir/out/ex.com.hts")"
 }
 written 'login https://ex.com:8443/signin' 'https://ex.com:8443/signin?code=1#a'
+written 'login https://ex.com:65535/' 'https://ex.com:65535'
 written 'login http://ex.com/' 'http://ex.com'
 written 'login https://[::1]:8080/a' 'https://[::1]:8080/a?b'
 written 'login https://ex.com/@me/login' 'https://ex.com/@me/login'
