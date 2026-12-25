@@ -2418,6 +2418,7 @@ typedef struct parse_state {
     const char *dirty_end;   /* -%P reads the value's bytes up to here */
     const char *refresh_at;  /* name of the content= of a refresh meta */
     uint64_t seen;           /* the roles read in this tag, by attr_role_bit */
+    hts_boolean as_text;     /* a browser reads this tag as text */
   } tag;
 
   struct {                        /* script, style and comment state */
@@ -2461,7 +2462,9 @@ typedef struct parse_state {
     hts_boolean warned_too_long; /* "Link is too long" already warned */
     hts_boolean warned_relative; /* "Error building relative" already warned */
     hts_boolean base_seen;       /* a <base href> was read, and it wins */
-    unsigned int inert_depth;    /* open noscript, template, svg and math */
+    unsigned int foreign_depth;  /* open svg and math */
+    unsigned int template_depth; /* open template, outside svg and math */
+    const char *text_end;        /* end of the last text element, or NULL */
   } page;
 
   parse_sink sink; /* output HTML */
@@ -2626,14 +2629,27 @@ static hts_boolean tag_name_is(const parse_state *const ps,
    this with its own context. */
 static void inert_depth_update(parse_state *const ps) {
   const hts_tag *const tag = &ps->tag.cur;
-  const hts_boolean foreign = hts_tag_is(tag, "svg") || hts_tag_is(tag, "math");
+  const hts_boolean start = tag->kind == HTS_TAG_START;
 
-  if (!foreign && !hts_tag_is(tag, "noscript") && !hts_tag_is(tag, "template"))
-    return;
-  if (tag->kind == HTS_TAG_START && !(foreign && tag->self_closing))
-    ps->page.inert_depth++;
-  else if (tag->kind == HTS_TAG_END && ps->page.inert_depth > 0)
-    ps->page.inert_depth--;
+  if (hts_tag_is(tag, "svg") || hts_tag_is(tag, "math")) {
+    if (start && !tag->self_closing)
+      ps->page.foreign_depth++;
+    else if (!start && ps->page.foreign_depth > 0)
+      ps->page.foreign_depth--;
+  } else if (hts_tag_is(tag, "template")) {
+    if (start && ps->page.foreign_depth == 0) // in svg, an svg element
+      ps->page.template_depth++;
+    else if (!start && ps->page.template_depth > 0) {
+      ps->page.template_depth--;
+      ps->page.foreign_depth = 0; // it closes the svg and math opened inside
+    }
+  }
+}
+
+/* Does a browser take no <base> at this point of the page? */
+static hts_boolean base_inert(const parse_state *const ps) {
+  return ps->tag.as_text || ps->page.foreign_depth > 0 ||
+         ps->page.template_depth > 0;
 }
 
 /* Is the attribute last read called name, compared without case? */
@@ -2645,6 +2661,46 @@ static hts_boolean attr_is(const parse_state *const ps,
 /* Is the cursor at or past the end of the event handler it is in? */
 static hts_boolean handler_ends_here(const parse_state *const ps) {
   return ps->html >= ps->script.handler_value_end;
+}
+
+/* Where does the element the start tag just read end, as a browser reads its
+   content as text? NULL when no end tag follows. */
+static const char *text_body_end(const parse_state *const ps,
+                                 const htsblk *const r,
+                                 const char *const name) {
+  const char *const gt = ps->tag.cur.all.p + ps->tag.cur.all.len - 1;
+  // by position, so a comment or CDATA inside cannot hide the end
+  const hts_span body = hts_span_between(gt + 1, r->adr + r->size);
+  const size_t close = hts_tag_body_end(body, name);
+
+  return close < body.len ? body.p + close : NULL;
+}
+
+/* Is the tag at ps->html inside an element whose content a browser reads as
+   text, so that it opens and closes nothing? Updates ps->page.text_end. */
+static hts_boolean in_text_element(parse_state *const ps,
+                                   const htsblk *const r) {
+  // the walk never enters the tags of a script or style body
+  static const char *const tags[] = {"title",    "textarea", "xmp",
+                                     "iframe",   "noembed",  "noframes",
+                                     "noscript", "plaintext"};
+  size_t i;
+
+  if (ps->page.text_end != NULL && ps->html < ps->page.text_end)
+    return HTS_TRUE;
+  if (ps->tag.cur.kind != HTS_TAG_START || ps->tag.cur.cut)
+    return HTS_FALSE;
+  for (i = 0; i < sizeof(tags) / sizeof(tags[0]); i++) {
+    if (hts_tag_is(&ps->tag.cur, tags[i])) {
+      const char *const close = strcmp(tags[i], "plaintext") == 0
+                                    ? NULL // it never ends
+                                    : text_body_end(ps, r, tags[i]);
+
+      ps->page.text_end = close != NULL ? close : r->adr + r->size;
+      break;
+    }
+  }
+  return HTS_FALSE;
 }
 
 /* Is ps->html inside <title> or <textarea>? Updates ps->page.rcdata_close. */
@@ -2662,15 +2718,10 @@ static hts_boolean in_rcdata_element(parse_state *const ps,
     if (tag_read_is(ps, HTS_TAG_START, tags[i]) &&
         !ps->page.rcdata_unclosed[i]) {
       const char *const gt = ps->tag.cur.all.p + ps->tag.cur.all.len - 1;
-      hts_span body;
-      size_t close;
 
       if (ps->tag.cur.cut || gt[-1] == '/') // <title /> holds no text
         return HTS_FALSE;
-      // by position, so a comment or CDATA inside cannot hide the end
-      body = hts_span_between(gt + 1, r->adr + r->size);
-      close = hts_tag_body_end(body, tags[i]);
-      ps->page.rcdata_close = close < body.len ? body.p + close : NULL;
+      ps->page.rcdata_close = text_body_end(ps, r, tags[i]);
       // no later one can find an end either
       ps->page.rcdata_unclosed[i] = ps->page.rcdata_close == NULL;
       return ps->page.rcdata_close != NULL;
@@ -2731,7 +2782,9 @@ static void tag_enter(parse_state *const ps, httrackp *const opt,
   ps->tag.rest = tag->attrs;
   ps->tag.seen = 0;
   codebase[0] = '\0'; // a codebase belongs to one tag
-  inert_depth_update(ps);
+  ps->tag.as_text = in_text_element(ps, r);
+  if (!ps->tag.as_text)
+    inert_depth_update(ps);
 
   if (tag_name_is(ps, "meta")) {
     const hts_boolean nofollow = meta_read(ps, opt);
@@ -3401,11 +3454,19 @@ static void dirty_value_enter(parse_state *const ps, const httrackp *const opt,
   ps->page.parseall_lastc = '=';
 }
 
+/* An applet tag is swapped only when its '>' lies this close to the cursor. */
+enum { APPLET_WINDOW = 1000 };
+
+/* Is c whitespace to HTML? Unlike isspace(), \v is not. */
+static hts_boolean html_space(const char c) {
+  return c == ' ' || c == '\t' || c == '\n' || c == '\f' || c == '\r';
+}
+
 /* Rotate the bytes of p: head, one blank, then moved bytes become moved,
    then head, with the blank between them or after head. */
 static void rotate_attrs(char *const p, const size_t head, const size_t moved,
                          const hts_boolean blank_between) {
-  char tempo[1024];
+  char tempo[APPLET_WINDOW];
 
   assertf(head < sizeof(tempo));
   memcpy(tempo, p, head);
@@ -3422,10 +3483,9 @@ static void rotate_attrs(char *const p, const size_t head, const size_t moved,
 /* Move an applet's first codebase= before its code=, at the cursor. The
    other attributes keep their order. Did it move? */
 static hts_boolean applet_swap(parse_state *const ps, const htsblk *const r) {
-  /* '>' must be within this many bytes */
-  const size_t window = 1000;
   hts_span rest = hts_span_at(
-      ps->html, hts_min_size(window, (size_t) (r->adr + r->size - ps->html)));
+      ps->html,
+      hts_min_size(APPLET_WINDOW, (size_t) (r->adr + r->size - ps->html)));
   const char *const end = rest.p + rest.len;
   const char *a = NULL, *a_end = NULL; // the first codebase= attribute
   hts_boolean valued = HTS_FALSE;      // the first codebase= has a value
@@ -3439,16 +3499,16 @@ static hts_boolean applet_swap(parse_state *const ps, const htsblk *const r) {
     }
   }
   // the walk stops at the '>', at the '/' of "/>", or at end
-  const char *const b = hts_span_first(rest) == '/' ? rest.p + 1 : rest.p;
+  const char *const gt = hts_span_first(rest) == '/' ? rest.p + 1 : rest.p;
   // the swap drops the byte before codebase=, so it must be a blank
-  if (a == NULL || !valued || !is_realspace(a[-1]) || b >= end)
+  if (a == NULL || !valued || !html_space(a[-1]) || gt >= end)
     return HTS_FALSE;
 
   const size_t offset = ps->html - r->adr;
   const size_t head = a - ps->html - 1, moved = a_end - a;
   /* after a quoted codebase= may come '/' or a name, which an unquoted code=
      value would take in: the blank goes after code= then */
-  const hts_boolean blank_between = is_realspace(*a_end) || *a_end == '>';
+  const hts_boolean blank_between = html_space(*a_end) || *a_end == '>';
 
   rotate_attrs(&r->adr[offset], head, moved, blank_between);
   if (ps->served != NULL) // swap the served bytes alike
@@ -3477,7 +3537,7 @@ static hts_boolean on_attr(parse_state *const ps, parse_link *const lk,
     tag_mark(ps, bit, HTS_TRUE);
   }
   if (bit == SEEN_HREF && tag_name_is(ps, "base")) {
-    if (ps->page.inert_depth > 0) {
+    if (base_inert(ps)) {
       lk->base_unused = HTS_TRUE;
     } else {
       lk->base_unused = ps->page.base_seen; // the first one wins, even empty

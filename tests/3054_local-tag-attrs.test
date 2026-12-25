@@ -93,7 +93,7 @@ checks+=(--found c3/applet-self.class)
 checks+=(--found c4/applet-short.class)
 # only codebase= moves, and the tag still ends in "/>"
 files+=(--file-matches applet-self.html '^<applet codebase="c3/" code=applet-self\.class />$')
-files+=(--file-matches applet-short.html '^<applet  codebase="c4/" code=applet-short\.class />x')
+files+=(--file-matches applet-short.html '^<applet +codebase="c4/" code=applet-short\.class />x')
 # a skipped base keeps the bytes after its value
 page val-base '<base href="c1/" title=x><a href=val-base-g.html>t</a>'
 printf 'target\n' >"$tmp/c1/val-base-g.html"

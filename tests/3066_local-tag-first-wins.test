@@ -64,7 +64,7 @@ target dup-hotspot-g.html found
 page dup-applet-cb '<applet code=dup-applet-cb.class codebase=c1 codebase=c2>'
 target c1/dup-applet-cb.class found
 target c2/dup-applet-cb.class not-found
-files+=(--file-matches dup-applet-cb.html '^<applet  codebase="c1/" code=dup-applet-cb\.class codebase=c2>$')
+files+=(--file-matches dup-applet-cb.html '^<applet +codebase="c1/" code=dup-applet-cb\.class codebase=c2>$')
 page dup-applet-cb-self '<applet code=dup-applet-cb-self.class codebase="c1/" codebase="c2/"/>'
 target c1/dup-applet-cb-self.class found
 target c2/dup-applet-cb-self.class not-found
@@ -75,7 +75,7 @@ target c1/dup-applet-code-b.class not-found
 page dup-applet-late '<applet codebase=c1 code=dup-applet-late.class codebase=c2 />'
 target c1/dup-applet-late.class found
 target c2/dup-applet-late.class not-found
-files+=(--file-matches dup-applet-late.html '^<applet  codebase="c1/" code=dup-applet-late\.class codebase=c2 />$')
+files+=(--file-matches dup-applet-late.html '^<applet +codebase="c1/" code=dup-applet-late\.class codebase=c2 />$')
 page dup-applet-empty '<applet code=dup-applet-empty.class codebase codebase=c2>'
 target dup-applet-empty.class found
 target c2/dup-applet-empty.class not-found
@@ -84,7 +84,7 @@ files+=(--file-matches dup-applet-empty.html '^<applet code=dup-applet-empty\.cl
 page dup-applet-code-cb '<applet code=dup-applet-code-cb-a.class codebase=c1 code=dup-applet-code-cb-b.class>'
 target c1/dup-applet-code-cb-a.class found
 target c1/dup-applet-code-cb-b.class not-found
-files+=(--file-matches dup-applet-code-cb.html '^<applet  codebase="c1/" code=dup-applet-code-cb-a\.class code=dup-applet-code-cb-b\.class>$')
+files+=(--file-matches dup-applet-code-cb.html '^<applet +codebase="c1/" code=dup-applet-code-cb-a\.class code=dup-applet-code-cb-b\.class>$')
 page dup-applet-archive '<applet code=dup-applet-archive.class archive=dup-applet-archive-a.jar codebase=c1 archive=dup-applet-archive-b.jar>'
 target c1/dup-applet-archive.class found
 target dup-applet-archive-a.jar found
@@ -92,6 +92,12 @@ target dup-applet-archive-b.jar not-found
 # an attribute read before code= stays read after the move
 page dup-applet-src '<applet src=@F code=dup-applet-src.class codebase=c1 src="@N ">'
 target c1/dup-applet-src.class found
+# \v is no HTML blank, so it starts the name of the next attribute
+page applet-vt '<applet code=applet-vt.class codebase="c1/"\vtitle=t>'
+target c1/applet-vt.class found
+page applet-vt-cb '<applet code=applet-vt-cb.class codebase="c1/"\vcodebase=c2/>'
+target c1/applet-vt-cb.class found
+target c2/applet-vt-cb.class not-found
 # two roles in one tag are both read
 page two-roles '<a style="color:red" href=@F>t</a>'
 page two-roles-img '<img src=@F lowsrc=two-roles-img-g.html>'
@@ -135,7 +141,10 @@ target c1/base-written-first-g.html found
 target c2/base-written-first-g.html not-found
 target c2/w.html found
 
-# a browser takes no base from noscript, template or svg
+# a browser takes no base from noscript, template, svg or math
+page base-math '<math><base href="c2/"></math><base href="c1/"><a href=base-math-g.html>t</a>'
+target c1/base-math-g.html found
+target c2/base-math-g.html not-found
 page base-noscript '<noscript><base href="c2/"></noscript><base href="c1/"><a href=base-noscript-g.html>t</a>'
 target c1/base-noscript-g.html found
 target c2/base-noscript-g.html not-found
@@ -152,6 +161,39 @@ page base-svg-self '<svg/><base href="c1/"><a href=base-svg-self-g.html>t</a>'
 target c1/base-svg-self-g.html found
 page base-noscript-after '<noscript>x</noscript><base href="c1/"><a href=base-noscript-after-g.html>t</a>'
 target c1/base-noscript-after-g.html found
+page base-stray-end '</svg><base href="c1/"><a href=base-stray-end-g.html>t</a>'
+target c1/base-stray-end-g.html found
+# "<template/>" still opens a template, and its end closes an svg inside it
+page base-template-self '<template/><base href="c2/"></template><base href="c1/"><a href=base-template-self-g.html>t</a>'
+target c1/base-template-self-g.html found
+target c2/base-template-self-g.html not-found
+page base-template-svg '<template><svg></template><base href="c1/"><a href=base-template-svg-g.html>t</a>'
+target c1/base-template-svg-g.html found
+# in svg, a template is an svg element
+page base-svg-template '<svg><template></svg><base href="c1/"><a href=base-svg-template-g.html>t</a>'
+target c1/base-svg-template-g.html found
+# text elements hold no tags: none opens or ends there, and no base is read
+page base-title '<title><svg></title><base href="c1/"><a href=base-title-g.html>t</a>'
+target c1/base-title-g.html found
+page base-textarea '<textarea><template></textarea><base href="c1/"><a href=base-textarea-g.html>t</a>'
+target c1/base-textarea-g.html found
+page base-xmp '<xmp><svg></xmp><base href="c1/"><a href=base-xmp-g.html>t</a>'
+target c1/base-xmp-g.html found
+page base-noscript-svg '<noscript><svg></noscript><base href="c1/"><a href=base-noscript-svg-g.html>t</a>'
+target c1/base-noscript-svg-g.html found
+page base-in-iframe '<iframe><base href="c2/"></iframe><base href="c1/"><a href=base-in-iframe-g.html>t</a>'
+target c1/base-in-iframe-g.html found
+target c2/base-in-iframe-g.html not-found
+page base-in-noembed '<noembed><base href="c2/"></noembed><a href=@F>t</a>'
+target c2/base-in-noembed-f.html not-found
+page base-in-noframes '<noframes><base href="c2/"></noframes><a href=@F>t</a>'
+target c2/base-in-noframes-f.html not-found
+# with no end tag, the text runs to the end of the page
+page base-iframe-open '<iframe><base href="c2/"><a href=@F>t</a>'
+target c2/base-iframe-open-f.html not-found
+# and nothing ends a plaintext
+page base-plaintext '<plaintext></plaintext><base href="c2/"><a href=@F>t</a>'
+target c2/base-plaintext-f.html not-found
 
 # no base yet on this page, and its own base still counts
 page base-reset-b '<a href=@F>t</a><base href="b2/"><a href=base-reset-b-g.html>u</a>'
