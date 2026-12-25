@@ -2215,7 +2215,8 @@ static int nologin_rows(httrackp *opt) {
               {"u:p@h/x", "u:p@h/x"},
               {"https:u:p@h/x", "https:u:***@h/x"},
               {"http:u@h", "http:***@h"},
-              {"http://u:p@hostname.example/x", "http://u:***@hostname.e"}};
+              {"http://u:p@hostname.example/x", "http://u:***@hostname.e"},
+              {"http://u:p@hostname.ex", "http://u:***@hostname.e"}};
 
   char buf[24];
   const int index = opt->state.concat.index;

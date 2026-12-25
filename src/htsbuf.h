@@ -168,6 +168,29 @@ hts_buf_put_span_clip(hts_buf b, hts_span s) {
   return n == s.len;
 }
 
+/* Append S at *LEN, where B's text ends, keeping B NUL-terminated. FALSE,
+   with B and *LEN unchanged, unless it all fits. */
+static inline HTS_UNUSED HTS_CHECK_RESULT hts_boolean
+hts_buf_append(hts_buf b, size_t *len, hts_span s) {
+  assertf(*len < b.size);
+  if (s.len >= b.size - *len)
+    return HTS_FALSE;
+  memcpy(b.p + *len, s.p, s.len);
+  *len += s.len;
+  b.p[*len] = '\0';
+  return HTS_TRUE;
+}
+
+/* hts_buf_append, but clip S to fit rather than refuse it. */
+static inline HTS_UNUSED void hts_buf_append_clip(hts_buf b, size_t *len,
+                                                  hts_span s) {
+  assertf(*len < b.size);
+  if (s.len >= b.size - *len)
+    s.len = b.size - 1 - *len;
+  /* fits once clipped */
+  (void) !hts_buf_append(b, len, s);
+}
+
 /* Print into B, clipped to fit, as slprintfbuff. TRUE if it all fit. */
 static inline HTS_UNUSED HTS_CHECK_RESULT HTS_PRINTF_FUN(2, 3) hts_boolean
     hts_buf_printf(hts_buf b, HTS_FORMAT_STRING const char *fmt, ...) {
