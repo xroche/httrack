@@ -3031,7 +3031,7 @@ class Handler(SimpleHTTPRequestHandler):
     def route_headprobe_index(self):
         self.send_html(
             '\t<a href="big.php">big</a> <a href="cut.php">cut</a>'
-            ' <a href="moved.php">moved</a>\n'
+            ' <a href="moved.php">moved</a> <a href="small.php">small</a>\n'
         )
 
     def route_headprobe_big(self):
@@ -3045,6 +3045,9 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(b"<html><body>" + b"y" * 88)
+
+    def route_headprobe_small(self):
+        self.send_raw(b"tiny page\n", "text/html")
 
     def route_headprobe_moved(self):
         self.send_raw(b"m" * 600, "text/html", (("Location", "big.php"),), status=302)
@@ -6466,6 +6469,7 @@ class Handler(SimpleHTTPRequestHandler):
         "/headprobe/big.php": route_headprobe_big,
         "/headprobe/cut.php": route_headprobe_cut,
         "/headprobe/moved.php": route_headprobe_moved,
+        "/headprobe/small.php": route_headprobe_small,
         "/size/oversize.bin": route_size_oversize,
         "/chunked/index.html": route_chunked_index,
         "/chunked/page.html": route_chunked_page,
