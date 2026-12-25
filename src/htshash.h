@@ -76,6 +76,8 @@ coucal_hashkeys hash_url_hashes(hash_struct *hash, const char *adr,
                                 const char *fil, hts_buf dst);
 HTS_CHECK_RESULT int hash_read(const hash_struct *hash, const char *nom1,
                                const char *nom2, hash_struct_type type);
+/* Does a link of this run save under SAVE? False with no link table. */
+hts_boolean hts_savename_claimed(const httrackp *opt, const char *save);
 void hash_write(hash_struct * hash, size_t lpos);
 /* Index link lpos as a -t probe only, which the other lookups never see. */
 void hash_write_probe(hash_struct *hash, size_t lpos);

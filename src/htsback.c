@@ -1214,13 +1214,20 @@ hts_boolean back_keeps_previous_copy(httrackp *opt, cache_back *cache,
   if (size < 0 || hts_testlinksize(opt, adr, fil, size / 1024) == -1)
     return HTS_FALSE;
   /* -m picks its limit by the copy's own type, which may differ from r's */
-  prev_save[0] = '\0';
   prev = cache_read_including_broken(opt, cache, adr, fil, HTS_BUF(prev_save),
                                      hts_buf_none());
   return !istoobig(opt, size, opt->maxfile_html, opt->maxfile_nonhtml,
                    HTTP_IS_OK(prev.statuscode) && strcmp(prev_save, save) == 0
                        ? prev.contenttype
                        : r->contenttype);
+}
+
+/* Close the output file of b, if open. */
+static void back_close_out(lien_back *b) {
+  if (b->r.out != NULL) {
+    fclose(b->r.out);
+    b->r.out = NULL;
+  }
 }
 
 hts_boolean back_finalize_backup(httrackp *opt, lien_back *const back,
@@ -1239,10 +1246,7 @@ hts_boolean back_finalize_backup(httrackp *opt, lien_back *const back,
     (void) UNLINK(back->tmpfile); /* new copy is good; drop the backup */
     back_tmpdir_drop(back->tmpfile);
   } else {
-    if (back->r.out != NULL) {
-      fclose(back->r.out);
-      back->r.out = NULL;
-    }
+    back_close_out(back);
     /* the name goes back to what it held before this run */
     hts_owned_withdraw(opt, back->url_sav);
     /* On failure keep the backup: an orphaned temp beats losing the good copy.
@@ -1270,10 +1274,7 @@ hts_boolean back_finalize_backup(httrackp *opt, lien_back *const back,
 static void back_unlink_partial(httrackp *opt, lien_back *const back,
                                 hts_fetch_end *end) {
   // a stopped transfer is still open, and Windows cannot unlink an open file
-  if (back->r.out != NULL) {
-    fclose(back->r.out);
-    back->r.out = NULL;
-  }
+  back_close_out(back);
   (void) UNLINK(back->url_sav); // best effort
   end->wrote = HTS_FALSE;
   (void) !url_savename_refname_remove(opt, back->url_adr, back->url_fil);
@@ -1661,11 +1662,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
                   filenote(&opt->state.strc, back[p].url_sav, NULL);
               }
             }
-            // fermer fichier sortie
-            if (back[p].r.out != NULL) {
-              fclose(back[p].r.out);
-              back[p].r.out = NULL;
-            }
+            back_close_out(&back[p]);
             // décompression
             if (back[p].tmpfile != NULL) {
               if (back[p].url_sav[0]) {
@@ -3214,12 +3211,10 @@ void back_delayed_move_previous(httrackp *opt, cache_back *cache,
       !fexist_utf8(back->url_sav))
     return;
   /* a link saved this run under the previous name may have overwritten it */
-  prev[0] = '\0';
   cache_read_including_broken(opt, cache, back->url_adr, back->url_fil,
                               HTS_BUF(prev), hts_buf_none());
   if (prev[0] == '\0' ||
-      (strcmp(prev, newname) != 0 &&
-       hash_read(opt->hash, prev, NULL, HASH_STRUCT_FILENAME) >= 0))
+      (strcmp(prev, newname) != 0 && hts_savename_claimed(opt, prev)))
     return;
   /* No link took newname this run, so a file there is stale, and its owner
      fetches again because it finds its name taken. */
@@ -3248,10 +3243,7 @@ hts_boolean back_delayed_settled_empty(const lien_back *back) {
 // effacer entrée
 /* Discard a cancelled mid-write .delayed placeholder (unusable across runs). */
 void back_delayed_discard(httrackp *opt, lien_back *back) {
-  if (back->r.out != NULL) {
-    fclose(back->r.out);
-    back->r.out = NULL;
-  }
+  back_close_out(back);
   back->r.is_write = 0;
   if (opt != NULL)
     (void) !url_savename_refname_remove(opt, back->url_adr, back->url_fil);
@@ -4106,12 +4098,11 @@ static hts_boolean slot_can_be_cleaned(const lien_back *back) {
 }
 
 static hts_boolean slot_can_be_finalized(httrackp *opt, const lien_back *back) {
-  return back->r.is_write       // not in memory (on disk, ready)
-    && !is_hypertext_mime(opt, back->r.contenttype, back->url_fil)      // not HTML/hypertext
-    && !may_be_hypertext_mime(opt, back->r.contenttype, back->url_fil)  // may NOT be parseable mime type
-    /* Has not been added before the heap saw the link, or now exists on heap */
-    && (!back->early_add
-        || hash_read(opt->hash, back->url_sav, NULL, HASH_STRUCT_FILENAME) >= 0);
+  /* on disk, not parseable, and not added before the heap saw the link */
+  return back->r.is_write &&
+         !is_hypertext_mime(opt, back->r.contenttype, back->url_fil) &&
+         !may_be_hypertext_mime(opt, back->r.contenttype, back->url_fil) &&
+         (!back->early_add || hts_savename_claimed(opt, back->url_sav));
 }
 
 /* Subtract from the totals a page still in memory, which was never saved. Was

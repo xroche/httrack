@@ -5683,6 +5683,15 @@ static int st_cache_sized(httrackp *opt, int argc, char **argv) {
     fail |= sized_save_bad("broken ref edge", &r, sav, i, save, 200);
     freet(sav);
   }
+  /* a miss empties both outputs, so callers need not */
+  save[0] = locw[0] = 'Q';
+  r = cache_read_including_broken(opt, &cache, adr, "/absent.html",
+                                  HTS_BUF(save), HTS_BUF(locw));
+  if (r.statuscode != -1 || save[0] != '\0' || locw[0] != '\0') {
+    printf("cache-sized: miss gave status %d, save '%c', location '%c'\n",
+           r.statuscode, save[0], locw[0]);
+    fail = 1;
+  }
   selftest_close(&cache);
   return st_verdict("cache-sized", fail);
 }

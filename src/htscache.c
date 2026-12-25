@@ -469,8 +469,14 @@ htsblk cache_read_including_broken(httrackp *opt, cache_back *cache,
                                    const char *adr, const char *fil,
                                    hts_buf return_save,
                                    hts_buf return_location) {
-  htsblk r = cache_readex_(opt, cache, adr, fil, NULL, return_location,
-                           return_save, 0, HTS_TRUE);
+  htsblk r;
+
+  if (!hts_buf_is_none(return_save))
+    return_save.p[0] = '\0';
+  if (!hts_buf_is_none(return_location))
+    return_location.p[0] = '\0';
+  r = cache_readex_(opt, cache, adr, fil, NULL, return_location, return_save, 0,
+                    HTS_TRUE);
 
   if (r.statuscode == -1) {
     lien_back *itemback = NULL;
@@ -513,8 +519,7 @@ hts_boolean cache_may_move_previous(httrackp *opt, const char *from,
 
   /* either may hold another link's bytes */
   return !fexist_utf8(fconv(catbuff, sizeof(catbuff), to)) &&
-         (opt->hash == NULL ||
-          hash_read(opt->hash, from, NULL, HASH_STRUCT_FILENAME) < 0);
+         !hts_savename_claimed(opt, from);
 }
 
 /* Move a kept copy when cache_may_move_previous allows it. Did it move? */
