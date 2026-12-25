@@ -1775,8 +1775,7 @@ static void mirror_purge_old(httrackp *opt) {
             /* A transfer killed mid-flight also drops out of new.lst.
                Unless purged, its previous copy stands. */
             const hts_boolean kept =
-                !purge_files &&
-                hash_read(opt->hash, file, NULL, HASH_STRUCT_FILENAME) >= 0;
+                !purge_files && hts_savename_claimed(opt, file);
 
             hts_changes_dropped(opt, file + root, kept);
             if (purge_files) {
@@ -4185,8 +4184,7 @@ static void back_fill(struct_back *sback, httrackp *opt, cache_back *cache,
       }
 
       if (heap_at(opt, p)->sav == NULL || heap_at(opt, p)->sav[0] == '\0' ||
-          hash_read(opt->hash, heap_at(opt, p)->sav, NULL,
-                    HASH_STRUCT_FILENAME) < 0) {
+          !hts_savename_claimed(opt, heap_at(opt, p)->sav)) {
         ok = 0;
       }
       // note: si un backing est fini, il reste en mémoire jusqu'à ce que

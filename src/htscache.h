@@ -92,7 +92,7 @@ htsblk cache_read_ro(httrackp *opt, cache_back *cache, const char *adr,
 /* Like cache_read, but also yields broken and kept entries (#1421). Optional
    return_save and return_location get the save name and Location. Read
    return_location, not r.location. adr and headers are NULL: nothing to free.
-   A save name too long for return_save fails the read and leaves it empty. */
+   Both start empty, and a save name too long for return_save fails the read. */
 htsblk cache_read_including_broken(httrackp *opt, cache_back *cache,
                                    const char *adr, const char *fil,
                                    hts_buf return_save,

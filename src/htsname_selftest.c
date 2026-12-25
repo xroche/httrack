@@ -834,8 +834,11 @@ static int st_savename_sequence(httrackp *opt, int argc, char **argv) {
         assertf(hts_record_link(opt, adr, fil, afs.save, "", "", NULL));
       }
     }
+    /* the first link holds index 0, and no table claims nothing */
+    assertf(hts_savename_claimed(opt, "/dev/null"));
     coucal_delete(&cache.cached_tests);
     st_mirror_wiring_free(opt, &cache, &sback, &hash);
+    assertf(!hts_savename_claimed(opt, "/dev/null"));
   }
   /* queued self-tests share this opt */
   opt->savename_83 = mode;

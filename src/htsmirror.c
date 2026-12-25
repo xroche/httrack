@@ -122,8 +122,6 @@ static hts_boolean hts_link_may_carry_links(httrackp *opt, cache_back *cache,
   char guessed[256];
   htsblk prev;
 
-  /* a cache miss leaves both untouched */
-  prev_save[0] = prev_location[0] = '\0';
   prev = cache_read_including_broken(opt, cache, adr, fil, HTS_BUF(prev_save),
                                      HTS_BUF(prev_location));
 
