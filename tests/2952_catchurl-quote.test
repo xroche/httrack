@@ -35,7 +35,9 @@ while IFS=$'\t' read -r want arg; do
         checked=$((checked + 1))
     done
 done <<<"$out"
-[ "$checked" -ge 24 ] || fail "only $checked pastes checked"
+# FreeBSD has neither dash nor busybox, so sh and bash are the floor.
+[ "${#shells[@]}" -ge 2 ] || fail "only ${#shells[@]} shells found: ${shells[*]}"
+assert_eq $((lines * ${#shells[@]})) "$checked" "pastes checked"
 echo "catchurl-quote: $checked pastes checked in ${shells[*]}"
 
 # The line --catchurl itself prints, which a POSIX shell must not expand.
