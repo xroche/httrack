@@ -5824,8 +5824,8 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
                     adr_nologin(opt, back[i].url_adr), back[i].url_fil,
                     (LLint) sz, back[i].r.crange_start, back[i].r.crange_end,
                     back[i].r.crange);
-      /* keep a saved page: the refetch sends no Range and may fail (#581) */
-      if (!rewritten) {
+      /* drop only a partial we resumed: the refetch may fail (#581) */
+      if (!rewritten && back[i].range_req_size > 0) {
         (void) !url_savename_refname_remove(opt, back[i].url_adr,
                                             back[i].url_fil);
         UNLINK(back[i].url_sav);
