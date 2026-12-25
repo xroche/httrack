@@ -41,6 +41,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsbase.h"
 #include "htsio.h"
 #include "htsnet.h"
+#include "htsshared.h"
 #include "htsbauth.h"
 #include "htsmd5.h"
 #include "htsindex.h"
@@ -212,16 +213,15 @@ static void inherit_moved_link(httrackp *opt, int ptr, int numero_passe,
 /* Write the absolute URL of link ptr into out, as the parser writes a refused
    link, and return out. */
 static const char *moved_live_url(httrackp *opt, int ptr, hts_buf out) {
+  char BIGSTK bare[HTS_URLMAXSIZE * 2];
   const char *const adr = heap_adr(opt, ptr);
-  const char *const fil = heap_fil(opt, ptr);
-  const char *const host = opt->passprivacy ? jump_identification_const(adr)
-                                            : adr_jump_protocol(adr);
-  const char *const aut = strstr(adr, "//");
-  const int scheme_len =
-      link_has_authority(adr) && aut != NULL ? (int) (aut - adr) + 2 : 0;
 
-  hts_buf_printf_clip(out, "%s%.*s%s%s%s", scheme_len == 0 ? "http://" : "",
-                      scheme_len, adr, host, fil[0] == '/' ? "" : "/", fil);
+  /* clipped, as the parser writes it */
+  (void) !hts_url_absolute(
+      out,
+      opt->passprivacy ? hts_url_drop_login(HTS_BUF(bare), adr, HTS_URL_STORED)
+                       : adr,
+      heap_fil(opt, ptr));
   return out.p;
 }
 
@@ -863,15 +863,12 @@ static hts_add_result add_url_one_(add_url_ctx *ctx, const char *url) {
   int r_sv;
   hts_add_result verdict;
 
-  add.af.adr[0] = add.af.fil[0] = add_url[0] = '\0';
-  if (!link_has_authority(url) && !hts_buf_try_cpy(HTS_BUF(add_url), "http://"))
-    return HTS_ADD_BAD_URL;
-  if (strlen(url) >= sizeof(add_url) - strlen(add_url)) {
+  add.af.adr[0] = add.af.fil[0] = '\0';
+  if (!hts_url_absolute(HTS_BUF(add_url), url, "")) {
     hts_log_print(opt, LOG_WARNING, "URL too long, ignored: %.64s...",
                   url_nologin(opt, url));
     return HTS_ADD_BAD_URL;
   }
-  strcatbuff(add_url, url);
   // a typed login reads up to the last '@' before the first '/'
   if (!hts_escape_typed_login(add_url, HTS_BUF(typed))) {
     hts_log_print(opt, LOG_WARNING,
