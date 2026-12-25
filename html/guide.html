@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="How to mirror a website with the HTTrack graphical interface: a step-by-step walkthrough and a full option reference for WinHTTrack on Windows, WebHTTrack on Linux and Unix, and HTTrack for Android.">
-<meta name="keywords" content="httrack, WinHTTrack, WebHTTrack, HTTrack Android, offline browser, website mirroring, web mirror utility, options, scan rules, filters">
+<meta name="description" content="How to mirror a website with the HTTrack graphical interface: a step-by-step walkthrough and a full option reference for WinHTTrack on Windows, WebHTTrack on Linux and Unix, HTTraQt on Linux, macOS and Windows, and HTTrack for Android.">
+<meta name="keywords" content="httrack, WinHTTrack, WebHTTrack, HTTraQt, HTTrack Android, offline browser, website mirroring, web mirror utility, options, scan rules, filters">
 <title>The HTTrack interface, step by step</title>
 <link rel="stylesheet" href="doc.css">
 <link rel="stylesheet" href="guide.css">
@@ -66,19 +66,20 @@
 <h1>The HTTrack interface, step by step</h1>
 
 <p class="lede">HTTrack copies a website to your disk so you can read it offline. The same
-engine ships behind three interfaces, and this page covers all three: pick yours below and
+engine ships behind four interfaces, and this page covers all four: pick yours below and
 the screenshots and notes follow along.</p>
 
 <div class="platforms" role="group" aria-label="Choose your version">
 	<button type="button" data-platform="win" aria-pressed="false">WinHTTrack <small>Windows</small></button>
 	<button type="button" data-platform="web" aria-pressed="false">WebHTTrack <small>Linux, macOS and Unix</small></button>
 	<button type="button" data-platform="droid" aria-pressed="false">HTTrack <small>Android</small></button>
+	<button type="button" data-platform="qt" aria-pressed="false">HTTraQt <small>Linux, macOS and Windows</small></button>
 </div>
 
 <h2 id="before">Before you start</h2>
 
-<p>The three versions differ in their chrome, not in what they do. Every option below means
-the same thing in each of them, and all three write the same profile format. Where a version
+<p>The versions look different but work the same. Every option below means
+the same thing in each of them, and all of them write the same profile format. Where a version
 genuinely lacks something, it is marked <span class="badge">not on Android</span> or
 similar.</p>
 
@@ -89,6 +90,10 @@ itself down once those pings stop.</p>
 
 <p data-for="droid">The Android app needs Android 7.0 or later and is on
 <a href="https://play.google.com/store/apps/details?id=com.httrack.android">Google Play</a>.</p>
+
+<p data-for="qt">HTTraQt is a desktop program built with Qt. It follows WinHTTrack closely, so most
+of the screenshots below show WinHTTrack. Get it from
+<a href="https://github.com/xroche/httraqt">github.com/xroche/httraqt</a>.</p>
 
 <p>Each option also lists its command-line equivalent, so anything you set here can later be
 scripted. The <a href="cmdguide.html">command-line guide</a> covers that side.</p>
@@ -119,13 +124,19 @@ scripted. The <a href="cmdguide.html">command-line guide</a> covers that side.</
 	</figure>
 </div>
 
+<div class="note" data-for="qt">
+	<p><b>First launch.</b> HTTraQt opens on the welcome screen, in the language of your system.
+	When it has no translation for that language, it uses English.
+	<b>Preferences &gt; Language preference</b> changes it later.</p>
+</div>
+
 <h2 id="step-start">1. Open HTTrack</h2>
 
-<p>The welcome screen has nothing to fill in. <span data-for="win web">Click <b>Next</b></span><span
+<p>The welcome screen has nothing to fill in. <span data-for="win web qt">Click <b>Next</b></span><span
 data-for="droid">Tap <b>Next</b></span> to create a project, or open one you already made.</p>
 
 <figure>
-	<img data-for="win" src="img/guide-win-start.png" alt="WinHTTrack welcome pane" width="1040" height="744">
+	<img data-for="win qt" src="img/guide-win-start.png" alt="WinHTTrack welcome pane" width="1040" height="744">
 	<img data-for="web" src="img/guide-web-start.png" alt="WebHTTrack welcome page" width="1024" height="410">
 	<img data-for="droid" src="img/guide-droid-start.png" alt="HTTrack for Android welcome screen" width="600" height="1300">
 	<figcaption>The welcome screen.</figcaption>
@@ -146,13 +157,13 @@ you will recognise in a year. The <b>category</b> is optional and only groups re
 together in the list.</p>
 
 <figure>
-	<img data-for="win" src="img/guide-win-project-name.png" alt="WinHTTrack project name, category and base path" width="1040" height="744">
+	<img data-for="win qt" src="img/guide-win-project-name.png" alt="WinHTTrack project name, category and base path" width="1040" height="744">
 	<img data-for="web" src="img/guide-web-project-name.png" alt="WebHTTrack project name, category and base path" width="1024" height="313">
 	<img data-for="droid" src="img/guide-droid-project-name.png" alt="Android project name, category and base path" width="600" height="1300">
 	<figcaption>Project name, category, and where the files go.</figcaption>
 </figure>
 
-<p data-for="win web"><b>Base path</b> is the folder holding all your mirrors. Keeping every project
+<p data-for="win web qt"><b>Base path</b> is the folder holding all your mirrors. Keeping every project
 under one folder is worth doing, if only so an update finds the previous copy. To reopen or update
 an existing project, pick its name from the list instead of typing a new one.</p>
 
@@ -165,7 +176,7 @@ an existing project, pick its name from the list instead of typing a new one.</p
 keep their links to each other.</p>
 
 <figure>
-	<img data-for="win" src="img/guide-win-project-setup.png" alt="WinHTTrack action and web addresses" width="1040" height="744">
+	<img data-for="win qt" src="img/guide-win-project-setup.png" alt="WinHTTrack action and web addresses" width="1040" height="744">
 	<img data-for="web" src="img/guide-web-project-setup.png" alt="WebHTTrack action and web addresses" width="1024" height="489">
 	<img data-for="droid" src="img/guide-droid-project-setup.png" alt="Android web address and action" width="600" height="1300">
 	<figcaption>The addresses to copy, and what to do with them.</figcaption>
@@ -178,7 +189,7 @@ keep their links to each other.</p>
 	<p>The normal choice. Copies the sites with the current options.</p>
 </div>
 
-<div class="opt" data-for="win">
+<div class="opt" data-for="win qt">
 	<div class="opt-head"><span class="opt-name">Download web site(s) + questions</span><span class="cli">-W, --mirror-wizard</span></div>
 	<p>The same, but asks before following anything it is unsure about. WebHTTrack cannot answer
 	the questions and does not offer it.</p>
@@ -190,13 +201,13 @@ keep their links to each other.</p>
 	files rather than a site.</p>
 </div>
 
-<div class="opt" data-for="win web">
+<div class="opt" data-for="win web qt">
 	<div class="opt-head"><span class="opt-name">Download all sites in pages</span><span class="cli">-Y, --mirrorlinks</span></div>
 	<p>Mirrors every site linked from the pages you listed. Pointed at a bookmarks file, it copies
 	everything you bookmarked.</p>
 </div>
 
-<div class="opt" data-for="win web">
+<div class="opt" data-for="win web qt">
 	<div class="opt-head"><span class="opt-name">Test links in pages</span><span class="cli">--testlinks</span></div>
 	<p>Checks that the links resolve without saving anything. Useful against a bookmarks file.</p>
 </div>
@@ -214,13 +225,18 @@ keep their links to each other.</p>
 	<a href="#opt-experts-only">Use a cache for updates</a> should stay on.</p>
 </div>
 
-<p data-for="win web">The <b>Add a URL</b> button takes one address at a time. It can attach
+<p data-for="win web qt">The <b>Add a URL</b> button takes one address at a time. It can attach
 a login and password to that one address, for a page behind basic authentication.</p>
 
 <p data-for="win">To copy a site behind a login, type its address, then click
 <b>Log in with a browser...</b> under the address box. Log in to the site in the window
 that opens, then click <b>Done</b>. The mirror now uses that login. See
 <a href="login.html#win-login">Sites behind a login</a>.</p>
+
+<p data-for="qt">To copy a site behind a login, type its address, then click
+<b>Log in with a browser...</b> log in to the site in the new window, then click
+<b>Done</b>. The mirror now uses that login. See
+<a href="login.html#httraqt">Sites behind a login</a>.</p>
 
 <p data-for="web">To copy a site behind a login, click <b>Log in with a browser...</b>
 and paste the request that you copied from your browser with "Copy as cURL". The mirror
@@ -242,8 +258,8 @@ usual, and the address the browser asks for is added to the project.</p>
 	<figcaption>Adding a single address, with an optional login.</figcaption>
 </figure>
 
-<figure data-for="win">
-	<img data-for="win" src="img/guide-win-add-url.png" alt="WinHTTrack Insert URL dialog" width="415" height="241">
+<figure data-for="win qt">
+	<img data-for="win qt" src="img/guide-win-add-url.png" alt="WinHTTrack Insert URL dialog" width="415" height="241">
 	<figcaption>Adding a single address, with an optional login.</figcaption>
 </figure>
 
@@ -263,6 +279,10 @@ hang up when the mirror ends, shut the machine down afterwards, or hold the whol
 24 hours. Leave it alone if you are already online and want to start now, and click
 <b>Finish</b>.</p>
 
+<p data-for="qt">One page stands between you and the mirror. Leave it as it is and click
+<b>Finish</b> to start now. <b>Save settings only</b> writes the project settings and stops, for a
+mirror you run later. <b>On hold</b> starts the mirror at a time of day you set.</p>
+
 <p data-for="web">One page stands between you and the mirror. <b>Start</b> begins it;
 the save-only choice writes the project settings and stops, which is handy when you are preparing
 a mirror to run later.</p>
@@ -270,8 +290,8 @@ a mirror to run later.</p>
 <p data-for="droid">Android has no such screen: <b>Start</b> on the address screen begins the
 mirror straight away.</p>
 
-<figure data-for="win web">
-	<img data-for="win" src="img/guide-win-ready.png" alt="WinHTTrack connection settings before starting" width="1040" height="744">
+<figure data-for="win web qt">
+	<img data-for="win qt" src="img/guide-win-ready.png" alt="WinHTTrack connection settings before starting" width="1040" height="744">
 	<img data-for="web" src="img/guide-web-ready.png" alt="WebHTTrack ready to start" width="1024" height="483">
 	<figcaption>The last screen before the mirror runs.</figcaption>
 </figure>
@@ -290,16 +310,21 @@ to resume one Android stopped. HTTrack does not ask again once you answer. To ch
 later, go to its entry in Android's settings.</p>
 
 <figure>
-	<img data-for="win" src="img/guide-win-progress.png" alt="WinHTTrack mirror in progress" width="1040" height="744">
+	<img data-for="win qt" src="img/guide-win-progress.png" alt="WinHTTrack mirror in progress" width="1040" height="744">
 	<img data-for="web" src="img/guide-web-progress.png" alt="WebHTTrack mirror in progress" width="1024" height="742">
 	<img data-for="droid" src="img/guide-droid-progress.png" alt="Android mirror in progress" width="600" height="1300">
 	<figcaption>A crawl in flight.</figcaption>
 </figure>
 
-<p data-for="win web">You can stop at any point without losing what has been written, and a
+<p data-for="win web qt">You can stop at any point without losing what has been written, and a
 stopped mirror resumes later with <b>Continue interrupted download</b>. Individual transfers can
 be cancelled too, which is the quick way past one enormous file. Several options (the number of
 connections, the limits) can be changed while the mirror runs.</p>
+
+<p data-for="win qt">The computer does not go to sleep while a mirror runs.</p>
+
+<p data-for="qt">To hear a sound and see a notice when a mirror ends, turn on
+<b>Preferences &gt; Sound and notice when a mirror ends</b>. It is off by default.</p>
 
 <p data-for="droid">Tap <b>Abort</b> to stop. Nothing already written is lost, and the mirror
 resumes later with <b>Continue interrupted download</b>.</p>
@@ -310,7 +335,7 @@ resumes later with <b>Continue interrupted download</b>.</p>
 mirrored pages are rewritten to point at each other, so it browses offline in any browser.</p>
 
 <figure>
-	<img data-for="win" src="img/guide-win-finished.png" alt="WinHTTrack mirror complete" width="1040" height="744">
+	<img data-for="win qt" src="img/guide-win-finished.png" alt="WinHTTrack mirror complete" width="1040" height="744">
 	<img data-for="web" src="img/guide-web-finished.png" alt="WebHTTrack mirror complete" width="1024" height="480">
 	<img data-for="droid" src="img/guide-droid-finished.png" alt="Android mirror complete" width="600" height="1300">
 	<figcaption>Done.</figcaption>
@@ -321,7 +346,7 @@ can still be missing images that a <a href="#opt-scan-rules">scan rule</a> would
 something is missing, the <a href="faq.html">FAQ and troubleshooting</a> page starts with the
 usual causes.</p>
 
-<p data-for="win web">The files sit under the base path you chose, in a folder named after the
+<p data-for="win web qt">The files sit under the base path you chose, in a folder named after the
 project. Opening <code>index.html</code> there browses the mirror without HTTrack.</p>
 
 <p data-for="droid" id="droid-storage-location">Mirrors are written to
@@ -359,7 +384,7 @@ interface shows it, and the command-line option it corresponds to.</p>
 <h3>Scan Rules</h3>
 
 <figure>
-	<img data-for="win" src="img/guide-win-opt-scan-rules.png" alt="WinHTTrack Scan Rules tab" width="524" height="448">
+	<img data-for="win qt" src="img/guide-win-opt-scan-rules.png" alt="WinHTTrack Scan Rules tab" width="524" height="448">
 	<img data-for="web" src="img/guide-web-opt-scan-rules.png" alt="WebHTTrack Scan Rules tab" width="1024" height="960">
 	<img data-for="droid" src="img/guide-droid-opt-scan-rules.png" alt="Android Scan Rules tab" width="600" height="1300">
 </figure>
@@ -396,7 +421,7 @@ is on the <a href="filters.html">filter page</a>.</p>
 <h3>Limits</h3>
 
 <figure>
-	<img data-for="win" src="img/guide-win-opt-limits.png" alt="WinHTTrack Limits tab" width="524" height="448">
+	<img data-for="win qt" src="img/guide-win-opt-limits.png" alt="WinHTTrack Limits tab" width="524" height="448">
 	<img data-for="web" src="img/guide-web-opt-limits.png" alt="WebHTTrack Limits tab" width="1024" height="981">
 	<img data-for="droid" src="img/guide-droid-opt-limits.png" alt="Android Limits tab" width="600" height="1300">
 </figure>
@@ -474,7 +499,7 @@ bottom are the ones that keep you welcome.</p>
 <h3>Flow Control</h3>
 
 <figure>
-	<img data-for="win" src="img/guide-win-opt-flow-control.png" alt="WinHTTrack Flow Control tab" width="524" height="448">
+	<img data-for="win qt" src="img/guide-win-opt-flow-control.png" alt="WinHTTrack Flow Control tab" width="524" height="448">
 	<img data-for="web" src="img/guide-web-opt-flow-control.png" alt="WebHTTrack Flow Control tab" width="1024" height="864">
 	<img data-for="droid" src="img/guide-droid-opt-flow-control.png" alt="Android Flow Control tab" width="600" height="1300">
 </figure>
@@ -517,7 +542,7 @@ bottom are the ones that keep you welcome.</p>
 <h3>Links</h3>
 
 <figure>
-	<img data-for="win" src="img/guide-win-opt-links.png" alt="WinHTTrack Links tab" width="524" height="448">
+	<img data-for="win qt" src="img/guide-win-opt-links.png" alt="WinHTTrack Links tab" width="524" height="448">
 	<img data-for="web" src="img/guide-web-opt-links.png" alt="WebHTTrack Links tab" width="1024" height="714">
 	<img data-for="droid" src="img/guide-droid-opt-links.png" alt="Android Links tab" width="600" height="1300">
 </figure>
@@ -554,7 +579,7 @@ bottom are the ones that keep you welcome.</p>
 <h3>Build</h3>
 
 <figure>
-	<img data-for="win" src="img/guide-win-opt-build.png" alt="WinHTTrack Build tab" width="524" height="448">
+	<img data-for="win qt" src="img/guide-win-opt-build.png" alt="WinHTTrack Build tab" width="524" height="448">
 	<img data-for="web" src="img/guide-web-opt-build.png" alt="WebHTTrack Build tab" width="1024" height="941">
 	<img data-for="droid" src="img/guide-droid-opt-build.png" alt="Android Build tab" width="600" height="1300">
 </figure>
@@ -621,7 +646,7 @@ bottom are the ones that keep you welcome.</p>
 <h3>Browser ID</h3>
 
 <figure>
-	<img data-for="win" src="img/guide-win-opt-browser-id.png" alt="WinHTTrack Browser ID tab" width="524" height="448">
+	<img data-for="win qt" src="img/guide-win-opt-browser-id.png" alt="WinHTTrack Browser ID tab" width="524" height="448">
 	<img data-for="web" src="img/guide-web-opt-browser-id.png" alt="WebHTTrack Browser ID tab" width="1024" height="1168">
 	<img data-for="droid" src="img/guide-droid-opt-browser-id.png" alt="Android Browser ID tab" width="600" height="1300">
 </figure>
@@ -644,7 +669,7 @@ bottom are the ones that keep you welcome.</p>
 	record of its origin is worth less later.</p>
 </div>
 
-<div class="opt" data-for="win web">
+<div class="opt" data-for="win web qt">
 	<div class="opt-head"><span class="opt-name">Preferred language</span><span class="cli">-%l, --language</span></div>
 	<p>The <code>Accept-Language</code> header, as in <code>"fr, en, *"</code>. It decides which
 	translation a multilingual site hands over.</p>
@@ -658,16 +683,16 @@ bottom are the ones that keep you welcome.</p>
 	value on secure (https) sites, unless <code>-%Q0</code> turns browser headers off. Otherwise it
 	is the old HTTrack value. On the command line, <code>--accept 'image=image/png,*/*'</code> sets
 	one kind. A value with no kind replaces every row left on Automatic.</p>
-	<p data-for="win">The rows open in their own window, from the Accept headers button.</p>
-	<figure data-for="win">
-		<img data-for="win" src="img/guide-win-opt-accept-headers.png" alt="WinHTTrack Accept headers window" width="586" height="445">
+	<p data-for="win qt">The rows open in their own window, from the Accept headers button.</p>
+	<figure data-for="win qt">
+		<img data-for="win qt" src="img/guide-win-opt-accept-headers.png" alt="WinHTTrack Accept headers window" width="586" height="445">
 	</figure>
 	<figure data-for="droid">
 		<img data-for="droid" src="img/guide-droid-opt-accept-headers.png" alt="Android Accept headers tab" width="600" height="1300">
 	</figure>
 </div>
 
-<div class="opt" data-for="win web">
+<div class="opt" data-for="win web qt">
 	<div class="opt-head"><span class="opt-name">Default referer</span><span class="cli">-%R, --referer</span></div>
 	<p>The <code>Referer</code> sent with the first request. Occasionally needed by sites that refuse
 	traffic arriving from nowhere.</p>
@@ -678,7 +703,7 @@ bottom are the ones that keep you welcome.</p>
 <h3>Spider</h3>
 
 <figure>
-	<img data-for="win" src="img/guide-win-opt-spider.png" alt="WinHTTrack Spider tab" width="524" height="448">
+	<img data-for="win qt" src="img/guide-win-opt-spider.png" alt="WinHTTrack Spider tab" width="524" height="448">
 	<img data-for="web" src="img/guide-web-opt-spider.png" alt="WebHTTrack Spider tab" width="1024" height="1734">
 	<img data-for="droid" src="img/guide-droid-opt-spider.png" alt="Android Spider tab" width="600" height="1300">
 </figure>
@@ -728,7 +753,7 @@ bottom are the ones that keep you welcome.</p>
 	machinery, so use it only when a site genuinely fails without it.</p>
 </div>
 
-<div class="opt" data-for="win web">
+<div class="opt" data-for="win web qt">
 	<div class="opt-head"><span class="opt-name">URL hacks</span><span class="cli">-%u, --urlhack</span></div>
 	<p>Treats addresses that differ only cosmetically as the same page (<code>www.example.com</code>
 	and <code>example.com</code>, doubled slashes, reordered query keys), so the same page is not
@@ -739,7 +764,7 @@ bottom are the ones that keep you welcome.</p>
 	(<code>--keep-query-order</code>).</p>
 </div>
 
-<div class="opt" data-for="win web">
+<div class="opt" data-for="win web qt">
 	<div class="opt-head"><span class="opt-name">Seed the crawl from the site's sitemap</span><span class="cli">-%m, --sitemap</span></div>
 	<p>Reads the site's sitemap, the <code>Sitemap:</code> lines in <code>robots.txt</code> and then
 	<code>/sitemap.xml</code>, and adds every address it lists as a starting point. It reaches pages
@@ -747,7 +772,7 @@ bottom are the ones that keep you welcome.</p>
 	directly instead of probing.</p>
 </div>
 
-<div class="opt" data-for="win web">
+<div class="opt" data-for="win web qt">
 	<div class="opt-head"><span class="opt-name">Load cookies from file</span><span class="cli">-%K, --cookies-file</span></div>
 	<p>Uses a Netscape <code>cookies.txt</code> as the whole cookie jar. Export your browser session
 	to it to mirror a site that needs a login.
@@ -762,7 +787,7 @@ bottom are the ones that keep you welcome.</p>
 	"Copy as cURL", pasted here.</p>
 </div>
 
-<div class="opt" data-for="win web droid">
+<div class="opt" data-for="win web droid qt">
 	<div class="opt-head"><span class="opt-name">Strip query keys</span><span class="cli">-%g, --strip-query</span></div>
 	<p>Comma-separated query keys to drop when naming saved files, such as
 	<code>sid,utm_source</code>. Keeps one page from being saved several times under tracking
@@ -772,7 +797,7 @@ bottom are the ones that keep you welcome.</p>
 	the keys for one scope together on a line rather than on lines of their own.</p>
 </div>
 
-<div class="opt" data-for="win web droid">
+<div class="opt" data-for="win web droid qt">
 	<div class="opt-head"><span class="opt-name">Host aliases</span><span class="cli">-%C, --host-alias</span></div>
 	<p>Names the other hostnames one site answers to, one rule per line, written
 	<code>www2.example.com,m.example.com=example.com</code>. They fold onto that host: their links
@@ -786,7 +811,7 @@ bottom are the ones that keep you welcome.</p>
 <h3>Proxy</h3>
 
 <figure>
-	<img data-for="win" src="img/guide-win-opt-proxy.png" alt="WinHTTrack Proxy tab" width="524" height="448">
+	<img data-for="win qt" src="img/guide-win-opt-proxy.png" alt="WinHTTrack Proxy tab" width="524" height="448">
 	<img data-for="web" src="img/guide-web-opt-proxy.png" alt="WebHTTrack Proxy tab" width="1024" height="725">
 	<img data-for="droid" src="img/guide-droid-opt-proxy.png" alt="Android Proxy tab" width="600" height="1300">
 </figure>
@@ -803,11 +828,15 @@ bottom are the ones that keep you welcome.</p>
 	<p>The proxy to send requests through. On the command line one string carries the lot, including
 	a scheme and credentials where needed:
 	<code>--proxy socks5://user:pass@proxy.example.com:1080</code>.</p>
+	<p data-for="qt">When your system has a proxy set, an arrow at the end of the address field
+	offers it. Click the arrow to fill in the address, the port and any login. HTTraQt never fills
+	them in by itself.</p>
 </div>
 
-<div class="opt" data-for="win web">
+<div class="opt" data-for="win web qt">
 	<div class="opt-head"><span class="opt-name">Proxy login and password</span><span class="cli">-P user:pass@host:port</span></div>
-	<p>Filled in behind the <b>Configure</b> button, for a proxy that demands authentication.</p>
+	<p data-for="win web">Filled in behind the <b>Configure</b> button, for a proxy that demands authentication.</p>
+	<p data-for="qt">Type them on the Proxy tab if the proxy asks for a login.</p>
 	<p><span class="badge">not on Android</span> The Android app takes a host and a port only.</p>
 </div>
 
@@ -823,7 +852,7 @@ bottom are the ones that keep you welcome.</p>
 <h3>Log, Index, Cache</h3>
 
 <figure>
-	<img data-for="win" src="img/guide-win-opt-log-index-cache.png" alt="WinHTTrack Log, Index, Cache tab" width="524" height="448">
+	<img data-for="win qt" src="img/guide-win-opt-log-index-cache.png" alt="WinHTTrack Log, Index, Cache tab" width="524" height="448">
 	<img data-for="web" src="img/guide-web-opt-log-index-cache.png" alt="WebHTTrack Log, Index, Cache tab" width="1024" height="1230">
 	<img data-for="droid" src="img/guide-droid-opt-log-index-cache.png" alt="Android Log, Index, Cache tab" width="600" height="1300">
 </figure>
@@ -858,7 +887,7 @@ bottom are the ones that keep you welcome.</p>
 	<p>Builds a searchable word index of every mirrored page.</p>
 </div>
 
-<div class="opt" data-for="win web">
+<div class="opt" data-for="win web qt">
 	<div class="opt-head"><span class="opt-name">Write a WARC archive of the crawl</span><span class="cli">-%r, --warc</span></div>
 	<p>Saves every fetched response into an ISO-28500 WARC/1.1 archive alongside the mirror, headers
 	and all. The mirror is a browsable copy; the WARC is the archival record of what the server
@@ -868,19 +897,19 @@ bottom are the ones that keep you welcome.</p>
 	new segment past that many bytes; blank or 0 keeps one file.</p>
 </div>
 
-<div class="opt" data-for="win web">
+<div class="opt" data-for="win web qt">
 	<div class="opt-head"><span class="opt-name">Write a CDXJ index of the WARC archive</span><span class="cli">-%rc, --warc-cdx</span></div>
 	<p>Adds a sorted CDXJ index listing every record in the archive, which replay tools use to find a
 	capture without reading the whole file.</p>
 </div>
 
-<div class="opt" data-for="win web">
+<div class="opt" data-for="win web qt">
 	<div class="opt-head"><span class="opt-name">Package the crawl as a WACZ file</span><span class="cli">--wacz</span></div>
 	<p>Bundles the WARC, its CDXJ index and the mirrored pages into one WACZ file, and writes the CDXJ
 	index even when its box is clear. It is greyed out until the WARC archive is turned on.</p>
 </div>
 
-<div class="opt" data-for="win web">
+<div class="opt" data-for="win web qt">
 	<div class="opt-head"><span class="opt-name">Report what changed since the previous mirror</span><span class="cli">-%d, --changes</span></div>
 	<p>Writes <code>hts-changes.json</code> listing what this crawl left new, changed, unchanged and
 	gone against the previous mirror. The quick way to see what an update actually did.</p>
@@ -891,7 +920,7 @@ bottom are the ones that keep you welcome.</p>
 <h3>MIME Types</h3>
 
 <figure>
-	<img data-for="win" src="img/guide-win-opt-mime-types.png" alt="WinHTTrack MIME types tab" width="524" height="448">
+	<img data-for="win qt" src="img/guide-win-opt-mime-types.png" alt="WinHTTrack MIME types tab" width="524" height="448">
 	<img data-for="web" src="img/guide-web-opt-mime-types.png" alt="WebHTTrack MIME types tab" width="1024" height="1011">
 	<img data-for="droid" src="img/guide-droid-opt-mime-types.png" alt="Android MIME types tab" width="600" height="1300">
 </figure>
@@ -922,7 +951,7 @@ bottom are the ones that keep you welcome.</p>
 <h3>Experts Only</h3>
 
 <figure>
-	<img data-for="win" src="img/guide-win-opt-experts-only.png" alt="WinHTTrack Experts Only tab" width="524" height="448">
+	<img data-for="win qt" src="img/guide-win-opt-experts-only.png" alt="WinHTTrack Experts Only tab" width="524" height="448">
 	<img data-for="web" src="img/guide-web-opt-experts-only.png" alt="WebHTTrack Experts Only tab" width="1024" height="1050">
 	<img data-for="droid" src="img/guide-droid-opt-experts-only.png" alt="Android Experts Only tab" width="600" height="1300">
 </figure>

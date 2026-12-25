@@ -48,7 +48,8 @@ h2, h3, section.tab { scroll-margin-top: 5.5rem; }
    platform is set, so every variant stays visible. */
 html[data-platform="win"] [data-for]:not([data-for~="win"]),
 html[data-platform="web"] [data-for]:not([data-for~="web"]),
-html[data-platform="droid"] [data-for]:not([data-for~="droid"]) { display: none; }
+html[data-platform="droid"] [data-for]:not([data-for~="droid"]),
+html[data-platform="qt"] [data-for]:not([data-for~="qt"]) { display: none; }
 
 /* ---- platform badges ---- */
 
