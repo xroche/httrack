@@ -712,6 +712,13 @@ static hts_boolean wp_bare_login(const char *d) {
   return memchr(d, '@', strcspn(d, "/")) != NULL;
 }
 
+/* Where does the run of letters that starts W, its scheme if any, end? */
+static const char *wp_scheme_end(const char *w) {
+  while (hts_isalpha((unsigned char) *w))
+    w++;
+  return w;
+}
+
 /* Is the decoded address D free of '@', posts, bundles and non-web schemes?
    WEB_ONLY also refuses a local file and any scheme but the web's. RAW also
    refuses a control byte: the engine keeps an escaped one escaped. */
@@ -733,11 +740,9 @@ static hts_boolean wp_decoded_address_ok(const char *d, hts_boolean web_only,
     return HTS_TRUE;
   for (;;) {
     const char *const from = d + strspn(d, "/\\");
-    const char *a = from;
+    const char *const a = wp_scheme_end(from);
     hts_span scheme;
 
-    while (hts_isalpha((unsigned char) *a))
-      a++;
     if (*a != ':')
       return behind || !wp_bare_login(from);
     scheme = hts_span_between(from, a);
@@ -759,9 +764,11 @@ static hts_boolean wp_decoded_address_ok(const char *d, hts_boolean web_only,
   }
 }
 
-/* Is the address W safe once its entities and %XX escapes are decoded, as
-   the engine may decode them before it reads the address? */
-static hts_boolean wp_url_check(const char *w, hts_boolean web_only) {
+/* Does OK pass W and each decoding of it, entities then %XX escapes, until
+   it stops changing? ROUND is 0 for W itself. */
+static hts_boolean wp_decode_until_stable(
+    const char *w, hts_boolean (*ok)(const char *text, int round, void *ctx),
+    void *ctx) {
   char a[HTS_CDLMAXSIZE], b[HTS_CDLMAXSIZE], d[HTS_CDLMAXSIZE];
   int round;
 
@@ -771,9 +778,9 @@ static hts_boolean wp_url_check(const char *w, hts_boolean web_only) {
   /* "%2566" needs two rounds, and a word still changing after eight is no
      address anyone typed */
   for (round = 0; round < 8; round++) {
-    /* a decoded NUL would hide the rest of the word from this check */
-    if (!wp_decoded_address_ok(a, web_only, round == 0) ||
-        hts_unescapeEntities(a, HTS_BUF(b)) != 0 || strstr(b, "%00") != NULL)
+    /* a decoded NUL would hide the rest of the word from OK */
+    if (!ok(a, round, ctx) || hts_unescapeEntities(a, HTS_BUF(b)) != 0 ||
+        strstr(b, "%00") != NULL)
       return HTS_FALSE;
     unescape_http(d, sizeof(d), b);
     if (strcmp(a, d) == 0)
@@ -781,6 +788,18 @@ static hts_boolean wp_url_check(const char *w, hts_boolean web_only) {
     strcpybuff(a, d);
   }
   return HTS_FALSE;
+}
+
+static hts_boolean wp_round_address_ok(const char *text, int round,
+                                       void *web_only) {
+  return wp_decoded_address_ok(text, *(const hts_boolean *) web_only,
+                               round == 0);
+}
+
+/* Is the address W safe once decoded, as the engine may decode it before it
+   reads the address? */
+static hts_boolean wp_url_check(const char *w, hts_boolean web_only) {
+  return wp_decode_until_stable(w, wp_round_address_ok, &web_only);
 }
 
 static hts_boolean wp_url_ok(const char *w) {
@@ -798,42 +817,25 @@ static hts_boolean wp_entities_decode_to_itself(const char *u) {
    the last '@' before the first '/', so a word with no "scheme://" has no
    path here. */
 static hts_boolean wp_host_part_plain(const char *w) {
-  const char *p = w;
+  const char *const p = wp_scheme_end(w);
   const char *slash;
 
-  while (hts_isalpha((unsigned char) *p))
-    p++;
   slash = p != w && strncmp(p, "://", 3) == 0 ? strchr(p + 3, '/') : NULL;
   return strcspn(w, "@%") >= (slash != NULL ? (size_t) (slash - w) : strlen(w));
 }
 
-/* Does U hold no '#' once its entities and %XX escapes are decoded? A
-   decoded one could hide a second bundle marker. */
-static hts_boolean wp_decodes_without_hash(const char *u) {
-  char a[HTS_CDLMAXSIZE], b[HTS_CDLMAXSIZE], d[HTS_CDLMAXSIZE];
-  int round;
-
-  if (strlen(u) >= sizeof(a))
-    return HTS_FALSE;
-  strcpybuff(a, u);
-  for (round = 0; round < 8; round++) {
-    if (strchr(a, '#') != NULL || hts_unescapeEntities(a, HTS_BUF(b)) != 0)
-      return HTS_FALSE;
-    unescape_http(d, sizeof(d), b);
-    if (strcmp(a, d) == 0)
-      return HTS_TRUE;
-    strcpybuff(a, d);
-  }
-  return HTS_FALSE;
+/* A decoded '#' could hide a second bundle marker. */
+static hts_boolean wp_round_no_hash(const char *text, int round, void *ctx) {
+  (void) round;
+  (void) ctx;
+  return strchr(text, '#') == NULL;
 }
 
 /* Does W, if it starts with a scheme, follow it with "//"? The engine reads
    "http:8080" as the host http. */
 static hts_boolean wp_scheme_slashes(const char *w) {
-  const char *p = w;
+  const char *const p = wp_scheme_end(w);
 
-  while (hts_isalpha((unsigned char) *p))
-    p++;
   return p == w || *p != ':' || strncmp(p, "://", 3) == 0;
 }
 
@@ -849,7 +851,8 @@ static hts_boolean wp_bundle_ok(const char *w) {
   /* '&' may stay in a query when no entity decodes */
   return at != NULL && wp_scheme_slashes(w) && wp_host_part_plain(w) &&
          hts_buf_put_span(HTS_BUF(url), hts_span_between(w, at)) &&
-         wp_entities_decode_to_itself(url) && wp_decodes_without_hash(url) &&
+         wp_entities_decode_to_itself(url) &&
+         wp_decode_until_stable(url, wp_round_no_hash, NULL) &&
          cookie_url_host(url, HTS_BUF(host)) &&
          /* bundle _con.com belongs to con.com, never to host _con.com */
          (hts_streq_ci(host, hts_bundle_name_unescaped(given)) ||
@@ -1313,10 +1316,6 @@ HTSEXT_API hts_boolean hts_profile_words_safe(int n, const char *const *words,
   return HTS_TRUE;
 }
 
-hts_boolean hts_winprofile_allowed(const char *const *words, size_t n) {
-  return n <= INT_MAX && hts_profile_words_safe((int) n, words, NULL);
-}
-
 HTSEXT_API void hts_winprofile_argv_free(char **argv) {
   size_t i;
 
@@ -1372,7 +1371,8 @@ char **hts_winprofile_argv_used(const char *text, size_t len, int *argc,
       argv[i + 1] = TypedArrayNth(c.words, i);
     argv[n + 1] = NULL;
     /* Each word was checked alone, so a refusal here is a bug. */
-    if (hts_winprofile_allowed((const char *const *) (argv + 1), n) &&
+    if (hts_profile_words_safe((int) n, (const char *const *) (argv + 1),
+                               NULL) &&
         hts_check_argv((int) n + 1, argv, NULL) == HTS_LIVE_OK) {
       memmove(argv, argv + 1, (n + 1) * sizeof(char *));
     } else {
