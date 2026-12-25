@@ -469,7 +469,7 @@ Zapisuj wewnętrzne łącza bez paska wyszukiwania
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Pobierz pliki nie-html w pobliżu łącza
 Test all links (even forbidden ones)
-Testuj wszystkie łącza (nawet zabronione)
+Testuj poprawność wszystkich łączy (nawet zewnętrznych)
 Try to catch all URLs (even in unknown tags/code)
 Próbuj pozyskać wszystkie łącza (nawet te w nieznaych tag'ach/kodzie)
 Get HTML files first!
@@ -523,7 +523,7 @@ Domyślny adres URL referera
 N# connections
 N# połączeń
 Abandon host if error
-Gdy błąd, porzuć hosta
+Usuń hosta po przekroczeniu czasu oczekiwania
 Minimum transfer rate (B/s)
 Minimalna szybkość transferu (B/s)
 Abandon host if too slow
@@ -1297,29 +1297,29 @@ Zakończ
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Pobieranie wstrzymano, ponieważ witryna wymaga ponownego zalogowania. Zalogować się teraz w oknie przeglądarki? Jeśli odpowiesz Nie, pobieranie będzie kontynuowane bez logowania.
 Double-click a project to open it
-Double-click a project to open it
+Kliknij dwukrotnie projekt, aby go otworzyć
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Wzorzec nazw plików lokalnych, na przykład %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Przeglądarka, za którą HTTrack podaje się w nagłówku User-Agent
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+System operacyjny podany w nagłówku User-Agent
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Wpisz własny tekst User-Agent zamiast tekstu złożonego z powyższych list
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Nagłówek User-Agent wysyłany do serwerów
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Używaj Multipath TCP, gdy obsługują go system i serwer
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Zapisz w ścieżce bazowej plik index.html z listą wszystkich projektów
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Dodaj lub usuń filtry dla tego rodzaju plików
 Choose the cookies file
-Choose the cookies file
+Wybierz plik ciasteczek
 Host that the last two rules apply to
-Host that the last two rules apply to
+Host, którego dotyczą dwie ostatnie reguły
 File transfer to show
-File transfer to show
+Transfer pliku do wyświetlenia
 and %1 more
 i jeszcze %1
 Sound and notice when a mirror ends

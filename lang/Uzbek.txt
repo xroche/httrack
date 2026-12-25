@@ -469,7 +469,7 @@ Write internal links without query string
 Get non-HTML files related to a link, eg external .ZIP or pictures
 html fayllarga yaqin bo’lmagan havolalarni ko’chirib olmaslik (msln.: tashqi .ZIP yoki graf. fayllar)
 Test all links (even forbidden ones)
-Barcha havolalarni sinab ko’rmoq (hatto taqiqlanganlarini ham)
+Barcha havolalarning to’g’riligini sinab ko’rmoq (hatto tashqi havolalarni ham)
 Try to catch all URLs (even in unknown tags/code)
 Стараться определять все URL'ы (даже в неопознанных тэгах/скриптах)
 Get HTML files first!
@@ -523,7 +523,7 @@ Standart referer URL
 N# connections
 N# bog’lanish
 Abandon host if error
-Прекратить закачку с хоста, в случае ошибки
+Kutish vaqti tugasa, xostni olib tashlamoq
 Minimum transfer rate (B/s)
 Минимальная скорость закачки (B/s)
 Abandon host if too slow
@@ -1297,29 +1297,29 @@ Tugatmoq
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Ko’chirib olish to’xtatib turildi, chunki sayt qayta kirishni so’ramoqda. Hozir brauzer oynasida kirasizmi? Yo’q desangiz, ko’chirib olish kirishsiz davom etadi.
 Double-click a project to open it
-Double-click a project to open it
+Loyihani ochish uchun uni ikki marta bosing
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Mahalliy fayl nomlari uchun andoza, masalan %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+HTTrack User-Agent sarlavhasida o’zini tanishtiradigan brauzer
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+User-Agent sarlavhasida ko’rsatilgan operatsion tizim
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Yuqoridagi ro’yxatlardan tuzilgan matn o’rniga o’z User-Agent matningizni kiriting
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Serverlarga yuboriladigan User-Agent sarlavhasi
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Tizim va server qo’llab-quvvatlasa, Multipath TCP dan foydalanmoq
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Asosiy jildga barcha loyihalaringiz ro’yxati bilan index.html yozmoq
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Ushbu turdagi fayllar uchun filtrlarni qo’shmoq yoki olib tashlamoq
 Choose the cookies file
-Choose the cookies file
+Cookies faylini tanlang
 Host that the last two rules apply to
-Host that the last two rules apply to
+Oxirgi ikki qoida tegishli bo’lgan xost
 File transfer to show
-File transfer to show
+Ko’rsatiladigan fayl uzatilishi
 and %1 more
 va yana %1 ta
 Sound and notice when a mirror ends

@@ -469,7 +469,7 @@ Write internal links without query string
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Качати не-html файли поблизу посилання (напр.: зовнішні .ZIP чи граф. файли)
 Test all links (even forbidden ones)
-Перевіряти всі лінки (навіть заборонені до завантаження)
+Перевіряти дійсність усіх лінків (навіть зовнішніх)
 Try to catch all URLs (even in unknown tags/code)
 Намагатися визначати всі URL'и (навіть у непізнаних тегах/скріптах)
 Get HTML files first!
@@ -523,7 +523,7 @@ Referer URL за замовчуванням
 N# connections
 N# з'єднань
 Abandon host if error
-Припинити завантаження з хоста, у випадку помилки
+Вилучити хост у випадку перевищення часу чекання
 Minimum transfer rate (B/s)
 Мінімальна швидкість завантаження (B/s)
 Abandon host if too slow
@@ -1297,29 +1297,29 @@ Finish
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Обхід призупинено, бо сайт вимагає нового входу. Увійти зараз у вікні браузера? Якщо ні, обхід продовжиться без входу.
 Double-click a project to open it
-Double-click a project to open it
+Двічі клацніть на проекті, щоб відкрити його
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Шаблон імен локальних файлів, наприклад %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Браузер, яким HTTrack представляється в заголовку User-Agent
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Операційна система, вказана в заголовку User-Agent
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Введіть власний текст User-Agent замість складеного зі списків вище
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Заголовок User-Agent, що надсилається серверам
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Використовувати Multipath TCP, якщо його підтримують система і сервер
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Записати в основний каталог файл index.html зі списком усіх ваших проектів
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Додати або видалити фільтри для цього типу файлів
 Choose the cookies file
-Choose the cookies file
+Виберіть файл cookies
 Host that the last two rules apply to
-Host that the last two rules apply to
+Хост, якого стосуються два останні правила
 File transfer to show
-File transfer to show
+Передача файлу, яку слід показати
 and %1 more
 і ще %1
 Sound and notice when a mirror ends

@@ -469,7 +469,7 @@ Písať vnútorné linky bez overovacích reťazcov
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Prebrať iné, než HTML súbory súvisiace s linkom, napr. externé ZIP súbory alebo obrázky
 Test all links (even forbidden ones)
-Testovať všetky linky (aj zakázané)
+Testovať platnosť všetkých linkov (aj externých)
 Try to catch all URLs (even in unknown tags/code)
 Pokúsiť sa zachytiť všetky URL (vrátane neznámych tagov/kódov)
 Get HTML files first!
@@ -523,11 +523,11 @@ Predvolená adresa referer
 N# connections
 Počet spojení
 Abandon host if error
-V prípade chyby opustiť zdroj
+Po vypršaní čakacej doby odstrániť hostiteľa
 Minimum transfer rate (B/s)
 Minimálna úroveň sťahovania (B/s)
 Abandon host if too slow
-Opustiť zdroj, ak je prenos príliš pomalý
+Opustiť hostiteľa, ak je prenos príliš pomalý
 Configure
 Konfigurovať
 Use proxy for ftp transfers
@@ -805,7 +805,7 @@ Základná cesta:
 Project category:
 Kategória projektu:
 C:\\My Web Sites
-C:\\My Web Sites
+C:\\Moje webové stránky
 Type a new project name, \r\nor select existing project to update/resume
 Napísať názov nového projektu, alebo zvoliť existujúci projekt, \r\nv ktorom sa má pokračovať alebo aktualizovať\r\n
 New project
@@ -1297,29 +1297,29 @@ Dokončiť
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Prehľadávanie je pozastavené, pretože stránka žiada nové prihlásenie. Prihlásiť sa teraz v okne prehliadača? Ak odpoviete nie, prehľadávanie bude pokračovať bez neho.
 Double-click a project to open it
-Double-click a project to open it
+Dvojitým kliknutím otvoriť projekt
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Vzor pre názvy miestnych súborov, napríklad %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Prehliadač, za ktorý sa HTTrack vydáva v hlavičke User-Agent
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Operačný systém uvedený v hlavičke User-Agent
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Zadať vlastný text User-Agent namiesto textu zostaveného z vyššie uvedených zoznamov
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Hlavička User-Agent odosielaná serverom
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Použiť Multipath TCP, ak ho systém aj server podporujú
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Zapísať do základnej cesty súbor index.html so zoznamom všetkých vašich projektov
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Pridať alebo odobrať pravidlá pre vyhľadávanie pre tento druh súborov
 Choose the cookies file
-Choose the cookies file
+Vybrať súbor s cookies
 Host that the last two rules apply to
-Host that the last two rules apply to
+Hostiteľ, na ktorého sa vzťahujú posledné dve pravidlá
 File transfer to show
-File transfer to show
+Prenos súboru, ktorý sa má zobraziť
 and %1 more
 a ešte %1
 Sound and notice when a mirror ends

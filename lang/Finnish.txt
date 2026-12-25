@@ -469,7 +469,7 @@ Kirjoita sisäiset linkit ilman kyselytekstiä
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Ota linkkiä koskevat muut kuin HTML-tiedostot, esimerkiksi ulkoiset zipit tai kuvat
 Test all links (even forbidden ones)
-Testaa kaikki linkit (kielletytkin)
+Testaa kaikkien linkkien kelvollisuus (ulkoisetkin)
 Try to catch all URLs (even in unknown tags/code)
 Yritä napata kaikki URL:t (jopa tuntemattomissa tageissa/koodeissa)
 Get HTML files first!
@@ -523,7 +523,7 @@ Oletusarvoinen referer-URL
 N# connections
 Yhteyksiä
 Abandon host if error
-Hylkää isäntä, jos virhe
+Poista isäntä, jos aikakatkaistaan
 Minimum transfer rate (B/s)
 Vähimmäissiirtonopeus (t/s)
 Abandon host if too slow
@@ -1297,29 +1297,29 @@ Valmis
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Imurointi on pysäytetty, koska sivusto pyytää uutta kirjautumista. Kirjaudutaanko nyt selainikkunassa? Jos vastaat ei, imurointi jatkuu ilman sitä.
 Double-click a project to open it
-Double-click a project to open it
+Avaa projekti kaksoisnapsauttamalla sitä
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Paikallisten tiedostonimien malli, esimerkiksi %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Selain, joksi HTTrack esittäytyy User-Agent-otsakkeessa
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+User-Agent-otsakkeessa mainittu käyttöjärjestelmä
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Kirjoita oma User-Agent-teksti yllä olevista luetteloista muodostetun sijaan
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Palvelimille lähetettävä User-Agent-otsake
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Käytä Multipath TCP:tä, kun järjestelmä ja palvelin tukevat sitä
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Kirjoita peruspolkuun index.html, jossa luetellaan kaikki projektisi
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Lisää tai poista tämän tiedostotyypin lukusäännöt
 Choose the cookies file
-Choose the cookies file
+Valitse evästetiedosto
 Host that the last two rules apply to
-Host that the last two rules apply to
+Isäntä, jota kaksi viimeistä sääntöä koskevat
 File transfer to show
-File transfer to show
+Näytettävä tiedostonsiirto
 and %1 more
 ja %1 muuta
 Sound and notice when a mirror ends

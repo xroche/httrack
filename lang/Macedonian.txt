@@ -469,7 +469,7 @@ Write internal links without query string
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Земете не-HTML датотеки кои се поврзани со линк, на пример, надворешни .ZIP или слики
 Test all links (even forbidden ones)
-Тестирајте ги сите линкови (дури и забранетите)
+Тестирајте ја валидноста на сите линкови (дури и надворешните)
 Try to catch all URLs (even in unknown tags/code)
 Обиди се да се фатат сите URL (дури и во непознати тагови/кодови)
 Get HTML files first!
@@ -523,7 +523,7 @@ Default referer URL
 N# connections
 Број на конекции
 Abandon host if error
-Напушти го host-от во случај на грешка
+Отстрани го host-от во случај на timeout
 Minimum transfer rate (B/s)
 Минимална брзина на трансфер (бајти/секунда)
 Abandon host if too slow
@@ -601,7 +601,7 @@ Browser ID
 Scan Rules
 Филтри
 Spider
-Spider
+Пајак
 Log, Index, Cache
 Log, индекс, кеш
 Proxy
@@ -1297,29 +1297,29 @@ Finish
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Копирањето е паузирано бидејќи сајтот бара нова најава. Да се најавите сега во прозорец на прелистувач? Ако одговорите со „Не“, копирањето продолжува без неа.
 Double-click a project to open it
-Double-click a project to open it
+Кликнете двапати на проект за да го отворите
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Шаблон за имињата на локалните датотеки, на пример %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Пребарувачот како кој HTTrack се претставува во заглавјето User-Agent
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Оперативен систем наведен во заглавјето User-Agent
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Внесете сопствен User-Agent текст наместо оној составен од листите погоре
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Заглавје User-Agent што се испраќа до серверите
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Користи Multipath TCP кога системот и серверот го поддржуваат
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Запиши index.html во основниот path со листа на сите ваши проекти
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Додади или отстрани Scan филтри за овој вид датотеки
 Choose the cookies file
-Choose the cookies file
+Изберете ја датотеката со колачиња
 Host that the last two rules apply to
-Host that the last two rules apply to
+Host-от на кој се однесуваат последните две правила
 File transfer to show
-File transfer to show
+Трансфер на датотека за прикажување
 and %1 more
 и уште %1
 Sound and notice when a mirror ends

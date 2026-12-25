@@ -469,7 +469,7 @@ Skriv interne links uden forespørgsels-streng
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Hent ikke-HTML-filer relateret til et link, eksempelvis .ZIP -filer eller billeder
 Test all links (even forbidden ones)
-Test alle links (også forbudte links)
+Test gyldigheden af alle links (også eksterne links)
 Try to catch all URLs (even in unknown tags/code)
 Forsøg at fange alle URL'er (også i ukendte opmærkninger/kode)
 Get HTML files first!
@@ -523,7 +523,7 @@ Standard reference URL
 N# connections
 Antal forbindelser
 Abandon host if error
-Forlad vært hvis der opstår fejl
+Fjern vært ved time-out
 Minimum transfer rate (B/s)
 Mindste overførselshastighed (B/s)
 Abandon host if too slow
@@ -601,7 +601,7 @@ Browser-ID
 Scan Rules
 Skanningsregler
 Spider
-Spider
+Webrobot
 Log, Index, Cache
 Log, indeks, cache
 Proxy
@@ -1297,29 +1297,29 @@ Udfør
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Spejlkopieringen er sat på pause, fordi webstedet beder om et nyt login. Vil du logge ind nu i et browservindue? Hvis du svarer nej, fortsætter spejlkopieringen uden det.
 Double-click a project to open it
-Double-click a project to open it
+Dobbeltklik på et projekt for at åbne det
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Mønster for de lokale filnavne, for eksempel %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Browser, som HTTrack udgiver sig for at være i User-Agent-headeren
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Styresystem angivet i User-Agent-headeren
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Skriv din egen User-Agent-tekst i stedet for den, der dannes ud fra listerne ovenfor
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+User-Agent-header, der sendes til serverne
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Brug Multipath TCP, når systemet og serveren understøtter det
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Skriv en index.html i basisstien, som viser alle dine projekter
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Tilføj eller fjern skanningsreglerne for denne filtype
 Choose the cookies file
-Choose the cookies file
+Vælg cookies-filen
 Host that the last two rules apply to
-Host that the last two rules apply to
+Vært, som de to sidste regler gælder for
 File transfer to show
-File transfer to show
+Filoverførsel, der skal vises
 and %1 more
 og %1 mere
 Sound and notice when a mirror ends

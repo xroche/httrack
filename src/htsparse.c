@@ -202,17 +202,47 @@ typedef struct {
                            entities? */
 } script_brackets;
 
-/* The helpers below drive the parser's automaton locals through this view. */
+/* Empty "b" for a new body, keeping its allocation. */
+static void script_brackets_reset(script_brackets *const b,
+                                  const hts_boolean entities) {
+  TypedArraySize(b->open) = 0;
+  b->closed = '\0';
+  b->colon = 'o';
+  b->last = NULL;
+  b->before_word = NULL;
+  b->scanned = NULL;
+  b->line_start = HTS_TRUE;
+  b->html_comment = HTS_FALSE;
+  b->division = HTS_FALSE;
+  b->entities = entities;
+}
+
+/* Holds the script, style and comment state of a parse. */
 typedef struct {
-  const int *inscript;             /* nonzero while inside a script body */
-  const hts_boolean *css_file;     /* is the whole document a stylesheet? */
-  const int *incss;                /* is the body CSS rather than JavaScript? */
-  const hts_boolean *js_literals;  /* is the body JavaScript? */
-  INSCRIPT *pos;                   /* current state */
-  script_substs *substs;           /* the ${...} the cursor is in */
-  script_brackets *brackets;       /* the ( { and ? the cursor is in */
-  const char **html;               /* parse cursor */
-  const char *const *body;         /* the first byte of the script body */
+  int incomment;                /* inside <!-- */
+  const char *comment_close;    /* cached end of comment at or after html */
+  hts_boolean comment_unclosed; /* no end of comment left in the page */
+  int inscript;                 /* inside a script or style body */
+  int incss;                    /* CSS lets url(x) go unquoted */
+  int inscript_locked;         /* a .js or .css file: </script> does not exit */
+  INSCRIPT inscript_state_pos; /* automaton state */
+  script_substs substs;        /* the ${...} still open */
+  script_brackets brackets;    /* the ( { and ? still open */
+  hts_boolean js_literals;     /* is the body JavaScript? */
+  const char *body;            /* where the script body begins */
+  const char *inscript_name;   /* the tag that opened the script */
+  const char *body_end; /* '<' ending the last body, page end, or page start */
+  int inscript_tag;     /* inside an event handler such as onLoad="..." */
+  const char *handler_value_end; /* where that value ends */
+  int inscriptgen;           /* inside generated HTML, as in obj.write("...") */
+  const char *scriptgen_end; /* the closing quote of that string */
+  hts_boolean css_file;      /* the whole document is a stylesheet */
+} parse_script;
+
+/* The automaton helpers read the script state and move the parse cursor. */
+typedef struct {
+  parse_script *s;
+  const char **html;
 } script_automate;
 
 /* Can the '/' at "slash" start a regex rather than a division? It can at the
@@ -334,16 +364,16 @@ static hts_boolean js_template_text_only(const hts_span v) {
 
 /* Feed the current *html byte to the automaton. No-op outside a script body. */
 static void hts_automate_lookup(const script_automate *aut) {
-  if (*aut->inscript) {
+  if (aut->s->inscript) {
     const unsigned char c = (unsigned char) **aut->html;
-    INSCRIPT from = *aut->pos;
+    INSCRIPT from = aut->s->inscript_state_pos;
     int next;
-    script_brackets *const b = aut->brackets;
-    const hts_boolean js = *aut->js_literals && !*aut->incss;
+    script_brackets *const b = &aut->s->brackets;
+    const hts_boolean js = aut->s->js_literals && !aut->s->incss;
     /* LF, CR, and the last byte of U+2028 or U+2029 end a line */
     const hts_boolean eol =
         c == '\n' || c == '\r' ||
-        ((c == 0xA8 || c == 0xA9) && *aut->html - *aut->body >= 2 &&
+        ((c == 0xA8 || c == 0xA9) && *aut->html - aut->s->body >= 2 &&
          (unsigned char) (*aut->html)[-1] == 0x80 &&
          (unsigned char) (*aut->html)[-2] == 0xE2);
     hts_boolean comment_ends = HTS_FALSE;
@@ -369,7 +399,7 @@ static void hts_automate_lookup(const script_automate *aut) {
     code = js && !b->html_comment;
     /* In a stylesheet only '/' '*' opens a comment, so read the next byte
        afresh (#139, #2712). Not in <style>, which can run over javascript. */
-    if (from == INSCRIPT_SLASH && c != '*' && *aut->css_file) {
+    if (from == INSCRIPT_SLASH && c != '*' && aut->s->css_file) {
       from = INSCRIPT_START;
     }
     next = inscript_next(from, c);
@@ -384,7 +414,7 @@ static void hts_automate_lookup(const script_automate *aut) {
       next = INSCRIPT_START;
     /* CSS and a non-JavaScript script have neither regex nor template */
     if (next == INSCRIPT_SLASH && code &&
-        js_slash_opens_regex(*aut->html, *aut->body, b, b->closed)) {
+        js_slash_opens_regex(*aut->html, aut->s->body, b, b->closed)) {
       next = INSCRIPT_SLASH_REGEX;
     } else if (next == INSCRIPT_TEMPLATE && !code) {
       next = INSCRIPT_START;
@@ -392,12 +422,12 @@ static void hts_automate_lookup(const script_automate *aut) {
     /* track each ${ until the '}' that pairs with it */
     if (from == INSCRIPT_TEMPLATE_DOLLAR && c == '{') {
       /* when memory runs out, the ${ stays text */
-      if (!TypedArrayPush(*aut->substs, 0))
+      if (!TypedArrayPush(aut->s->substs, 0))
         next = INSCRIPT_TEMPLATE;
-    } else if (TypedArraySize(*aut->substs) != 0 && !b->html_comment &&
+    } else if (TypedArraySize(aut->s->substs) != 0 && !b->html_comment &&
                (from == INSCRIPT_START || from == INSCRIPT_SLASH)) {
       size_t *const braces =
-          &TypedArrayAt(*aut->substs, TypedArraySize(*aut->substs) - 1);
+          &TypedArrayAt(aut->s->substs, TypedArraySize(aut->s->substs) - 1);
 
       if (c == '{') {
         (*braces)++;
@@ -405,7 +435,7 @@ static void hts_automate_lookup(const script_automate *aut) {
         if (*braces != 0) {
           (*braces)--;
         } else {
-          TypedArraySize(*aut->substs)--;
+          TypedArraySize(aut->s->substs)--;
           next = INSCRIPT_TEMPLATE;
         }
       }
@@ -416,11 +446,11 @@ static void hts_automate_lookup(const script_automate *aut) {
     if ((from == INSCRIPT_START || from == INSCRIPT_SLASH) &&
         next != INSCRIPT_TEMPLATE && code && strchr("(){}?.:", c) != NULL &&
         c != '\0') {
-      js_track_bracket(b, *aut->html, *aut->body);
+      js_track_bracket(b, *aut->html, aut->s->body);
     }
     /* remember the last code byte, so that a comment reads as a blank */
     if (code && next == INSCRIPT_START && !is_realspace(c) &&
-        from != INSCRIPT_COMMENT2 && !js_in_space(*aut->html, *aut->body)) {
+        from != INSCRIPT_COMMENT2 && !js_in_space(*aut->html, aut->s->body)) {
       const char *const prev = b->last;
 
       if (!(js_is_name_byte(c) && prev != NULL && prev + 1 == *aut->html &&
@@ -432,7 +462,7 @@ static void hts_automate_lookup(const script_automate *aut) {
     }
     /* A raw LF, CR or FF ends a CSS string, and '\' CR LF escapes one
        newline. */
-    if (*aut->css_file) {
+    if (aut->s->css_file) {
       if ((c == '\n' || c == '\r' || c == '\f') &&
           (from == INSCRIPT_INQUOTE || from == INSCRIPT_INQUOTE2)) {
         next = INSCRIPT_START;
@@ -442,7 +472,7 @@ static void hts_automate_lookup(const script_automate *aut) {
         next = from;
       }
     }
-    *aut->pos = (INSCRIPT) next;
+    aut->s->inscript_state_pos = (INSCRIPT) next;
   }
 }
 
@@ -1097,20 +1127,44 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
                              const char *buffer, hts_boolean in_tag,
                              char tag_lastc, hts_boolean in_css,
                              hts_js_link *link) {
-  char expected = '='; // byte that must follow the keyword
-  const char *expected_end = ";";
-  int can_avoid_quotes = 0;
-  char quotes_replacement = '\0';
-  int ensure_not_mime = 0;
-  // .open(method,url): reject an HTTP-method first arg (#218)
-  int ensure_not_method = 0;
-  // @import: the quoted token is the URL; a trailing media/supports/layer
-  // condition is not part of it
-  int is_import = 0;
-  // from "./mod.js": an ES module specifier, which must be a path
-  int is_specifier = 0;
+  enum {
+    JS_KW_ATTR_START = 1,  // only at the start of an onXXX= value
+    JS_KW_AFTER_SPACE = 2, // only after a blank
+    JS_KW_UNGLUED = 4,     // not the tail of a longer name
+    JS_KW_CSS_BARE = 8,    // CSS may leave the argument unquoted
+    JS_KW_OPEN = 16,       // the first argument may be a mime type or a method
+    JS_KW_IMPORT = 32,     // a media condition may follow the URL
+    JS_KW_SPECIFIER = 64   // an ES module specifier, which must be a path
+  };
+
+  // first match wins; "end" is NULL where the URL ends a statement
+  static const struct {
+    const char *kw;
+    char expected; // byte that must follow the keyword, or none
+    const char *end;
+    unsigned flags;
+  } keywords[] = {
+      {".src", '=', NULL, 0},                     // nom.src="image";
+      {"src", '=', NULL, JS_KW_ATTR_START},       // onXXX='src="image";'
+      {".location", '=', NULL, 0},                // document.location="doc"
+      {":location", '=', NULL, 0},                // javascript:location="doc"
+      {"location", '=', NULL, JS_KW_AFTER_SPACE}, // location="doc"
+      {".href", '=', NULL, 0},                    // a.href="doc"
+      {".open", '(', "),", JS_KW_OPEN},           // window.open("doc",..
+      {".replace", '(', ")", 0},                  // window.replace("url")
+      {".link", '(', ")", 0},                     // window.link("url")
+      {".url", '(', ")", 0},                      // obj.url("doc")
+      {"url", '(', ")", JS_KW_UNGLUED | JS_KW_CSS_BARE}, // url(url)
+      {"import", '\0', NULL, JS_KW_IMPORT},              // import "url"
+      {"from", '\0', NULL, JS_KW_SPECIFIER}}; // import x from "./mod.js"
+
+  const size_t nkeywords = sizeof(keywords) / sizeof(keywords[0]);
   const char *a = cursor;
-  hts_boolean nc;
+  const char *expected_end;
+  char expected;
+  unsigned flags = 0;
+  hts_boolean can_avoid_quotes;
+  size_t k;
 
   link->offset = 0;
   link->length = 0;
@@ -1123,84 +1177,43 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
   if ((opt->parsejava & HTSPARSE_NO_JAVASCRIPT) != 0)
     return HTS_FALSE;
 
-  if (in_tag)
+  for (k = 0; k < nkeywords; k++) {
+    char before;
+
+    a = cursor;
+    if (!hts_skip_prefix_ci(&a, keywords[k].kw))
+      continue;
+    flags = keywords[k].flags;
+    before = html_prevc(cursor, buffer);
+    if ((flags & JS_KW_ATTR_START) && !(in_tag && before == tag_lastc))
+      continue;
+    if ((flags & JS_KW_AFTER_SPACE) && !hts_isspace((unsigned char) before))
+      continue;
+    /* A name merely ending in the keyword is no match, or the default rule
+       takes its assignment as a link. */
+    if ((flags & JS_KW_UNGLUED) && (in_css ? css_glues_keyword(cursor, buffer)
+                                           : js_glues_keyword(cursor, buffer)))
+      continue;
+    // a quote before "from" ends a string, and no import clause starts there
+    if ((flags & JS_KW_SPECIFIER) &&
+        (js_glues_keyword(cursor, buffer) || before == '"' || before == '\'' ||
+         before == '`'))
+      continue;
+    break;
+  }
+  if (k == nkeywords)
+    return HTS_FALSE;
+  expected = keywords[k].expected;
+  if (keywords[k].end != NULL)
+    expected_end = keywords[k].end;
+  else if (in_tag)
     expected_end = ";\"\'"; // a href="javascript:doc.location='foo'" ends on
                             // the attribute's quote
-
-  nc = hts_skip_prefix_ci(&a, ".src"); // nom.src="image";
-  if (!nc && in_tag && tag_lastc == html_prevc(cursor, buffer))
-    nc = hts_skip_prefix_ci(&a, "src"); // onXXX='src="image";'
-  if (!nc)
-    nc = hts_skip_prefix_ci(&a, ".location"); // document.location="doc"
-  if (!nc)
-    nc = hts_skip_prefix_ci(&a, ":location"); // javascript:location="doc"
-  if (!nc && (nc = hts_skip_prefix_ci(&a, "location")) && // location="doc"
-      !hts_isspace((unsigned char) html_prevc(cursor, buffer))) {
-    nc = HTS_FALSE;
-    a = cursor;
-  }
-  if (!nc)
-    nc = hts_skip_prefix_ci(&a, ".href"); // document.location="doc"
-  if (!nc)
-    if ((nc = hts_skip_prefix_ci(&a, ".open"))) { // window.open("doc",..
-      expected = '(';
-      expected_end = "),";   // ends on a comma or the paren
-      ensure_not_mime = 1;   // refuse a mime type
-      ensure_not_method = 1; // xhr.open: don't grab method
-    }
-  if (!nc)
-    if ((nc = hts_skip_prefix_ci(&a, ".replace"))) { // window.replace("url")
-      expected = '(';
-      expected_end = ")";
-    }
-  if (!nc)
-    if ((nc = hts_skip_prefix_ci(&a, ".link"))) { // window.link("url")
-      expected = '(';
-      expected_end = ")";
-    }
-  if (!nc)
-    if ((nc = hts_skip_prefix_ci(&a, ".url"))) { // obj.url("doc")
-      expected = '(';
-      expected_end = ")";
-    }
-  /* The guard has to gate the match: a name ending in "url" must leave nc at
-     zero, or the default rule takes its assignment as a link. */
-  if (!nc &&
-      !(in_css ? css_glues_keyword(cursor, buffer)
-               : js_glues_keyword(cursor, buffer)) &&
-      (nc = hts_skip_prefix_ci(&a, "url"))) { // url(url)
-    expected = '(';
-    expected_end = ")";
-    /* CSS writes url(foo.png) unquoted, but JavaScript's new URL(x) matches
-       the same token, so an unquoted operand there rewrites the expression
-       itself. */
-    can_avoid_quotes = in_css;
-    quotes_replacement = ')';
-  }
-  if (!nc)
-    if ((nc = hts_skip_prefix_ci(&a, "import"))) { // import "url"
-      if (is_space(*a)) {
-        expected = 0; // no char expected
-        is_import = 1;
-      } else {
-        nc = HTS_FALSE;
-        a = cursor;
-      }
-    }
-  if (!nc) { // import x from "./mod.js"
-    /* The guard has to gate the match: a name merely ending in "from" must
-       leave nc at zero, or the default rule takes its assignment as a link.
-       A quote before it ends a string, and no import clause starts there. */
-    const char before = html_prevc(cursor, buffer);
-
-    if (!js_glues_keyword(cursor, buffer) && before != '"' && before != '\'' &&
-        before != '`' && (nc = hts_skip_prefix_ci(&a, "from"))) {
-      expected = 0;
-      is_specifier = 1;
-    }
-  }
-  if (!nc)
-    return HTS_FALSE;
+  else
+    expected_end = ";";
+  /* CSS writes url(foo.png) unquoted, but JavaScript's new URL(x) matches the
+     same token, so an unquoted operand there rewrites the expression itself. */
+  can_avoid_quotes = (flags & JS_KW_CSS_BARE) != 0 && in_css;
 
   while (is_realspace(*a))
     a++;
@@ -1242,7 +1255,7 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
     } else {
       close_len = 0;
       // Bounded scan: a url( not closed within 2 KB is not taken as a link.
-      while ((*b != quotes_replacement) && (*b != '\0')) {
+      while ((*b != ')') && (*b != '\0')) {
         if (b - a >= HTS_URLMAXSIZE * 2)
           return HTS_FALSE;
         b++;
@@ -1256,7 +1269,7 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
       while (*c == ' ')
         c++;
       valid_url = (strchr(expected_end, *c)) || (*c == '\n') || (*c == '\r') ||
-                  (is_import && *(b + 1 + close_len) == ' ');
+                  ((flags & JS_KW_IMPORT) && *(b + 1 + close_len) == ' ');
     }
     if (!valid_url)
       return HTS_FALSE;
@@ -1264,7 +1277,7 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
     c = b;
     if ((int) (c - a + 1) == 0) // nothing between the delimiters
       return HTS_FALSE;
-    if (ensure_not_mime) {
+    if (flags & JS_KW_OPEN) {
       int i = 0;
 
       while (a != NULL && hts_main_mime[i] != NULL &&
@@ -1278,11 +1291,11 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
       }
     }
     // XHR.open's "GET" etc. is a method, not a URL
-    if (a != NULL && ensure_not_method &&
+    if (a != NULL && (flags & JS_KW_OPEN) &&
         is_http_method(hts_span_at(a, (size_t) (c - a + 1))))
       a = NULL;
     // "jquery" names a module the loader resolves, never a file
-    if (a != NULL && is_specifier && !js_specifier_is_url(a))
+    if (a != NULL && (flags & JS_KW_SPECIFIER) && !js_specifier_is_url(a))
       a = NULL;
     // only the browser knows a link a template fills in
     if (a != NULL &&
@@ -1323,12 +1336,12 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
       return HTS_FALSE;
     link->offset = (int) (a - cursor);
     link->length = (int) (c - a + 1);
-    link->unquoted_end =
-        can_avoid_quotes && !ndelim ? quotes_replacement : '\0';
-    link->escape_parens = can_avoid_quotes ? HTS_TRUE : HTS_FALSE;
+    link->unquoted_end = can_avoid_quotes && !ndelim ? ')' : '\0';
+    link->escape_parens = can_avoid_quotes;
     link->entity_quote = entity_quote;
     /* CSS @import hits the same keyword, and module_base is inert in CSS. */
-    link->is_module = (is_import || is_specifier) && !in_css;
+    link->is_module =
+        (flags & (JS_KW_IMPORT | JS_KW_SPECIFIER)) != 0 && !in_css;
     return HTS_TRUE;
   }
 }
@@ -1672,29 +1685,27 @@ static char script_state_class(const INSCRIPT pos) {
 const char *hts_script_states_selftest(const char *const s,
                                        const hts_script_states_mode mode,
                                        hts_buf out) {
-  const int inscript = 1;
-  const int incss_int = mode.incss ? 1 : 0;
-  INSCRIPT pos = INSCRIPT_START;
-  script_substs substs = EMPTY_TYPED_ARRAY;
-  script_brackets brackets = {.open = EMPTY_TYPED_ARRAY,
-                              .colon = 'o',
-                              .line_start = HTS_TRUE,
-                              .entities = mode.entities};
+  parse_script script = {.inscript = 1,
+                         .incss = mode.incss ? 1 : 0,
+                         .css_file = mode.css_file,
+                         .js_literals = mode.js_literals,
+                         .inscript_state_pos = INSCRIPT_START,
+                         .substs = EMPTY_TYPED_ARRAY,
+                         .brackets = {.open = EMPTY_TYPED_ARRAY},
+                         .body = s};
   const char *html = s;
-  const char *const body = s;
-  const script_automate aut = {&inscript,         &mode.css_file, &incss_int,
-                               &mode.js_literals, &pos,           &substs,
-                               &brackets,         &html,          &body};
+  const script_automate aut = {&script, &html};
   size_t i = 0;
 
+  script_brackets_reset(&script.brackets, mode.entities);
   assertf(out.size != 0);
   for (; *html != '\0' && i + 1 < out.size; html++, i++) {
     hts_automate_lookup(&aut);
-    out.p[i] = script_state_class(pos);
+    out.p[i] = script_state_class(script.inscript_state_pos);
   }
   out.p[i] = '\0';
-  TypedArrayFree(substs);
-  TypedArrayFree(brackets.open);
+  TypedArrayFree(script.substs);
+  TypedArrayFree(script.brackets.open);
   return out.p;
 }
 
@@ -2404,27 +2415,7 @@ typedef struct parse_state {
     hts_boolean as_text;     /* a browser reads this tag as text */
   } tag;
 
-  struct {                        /* script, style and comment state */
-    int incomment;                /* inside <!-- */
-    const char *comment_close;    /* cached end of comment at or after html */
-    hts_boolean comment_unclosed; /* no end of comment left in the page */
-    int inscript;                 /* inside a script or style body */
-    int incss;                    /* CSS lets url(x) go unquoted */
-    int inscript_locked; /* a .js or .css file: </script> does not exit */
-    INSCRIPT inscript_state_pos; /* automaton state */
-    script_substs substs;        /* the ${...} still open */
-    script_brackets brackets;    /* the ( { and ? still open */
-    hts_boolean js_literals;     /* is the body JavaScript? */
-    const char *body;            /* where the script body begins */
-    const char *inscript_name;   /* the tag that opened the script */
-    const char
-        *body_end; /* '<' ending the last body, page end, or page start */
-    int inscript_tag; /* inside an event handler such as onLoad="..." */
-    const char *handler_value_end; /* where that value ends */
-    int inscriptgen;         /* inside generated HTML, as in obj.write("...") */
-    const char *scriptgen_end; /* the closing quote of that string */
-    hts_boolean css_file;    /* the whole document is a stylesheet */
-  } script;
+  parse_script script;
 
   struct {                /* facts about the whole page */
     const char *in_media; /* media link list kind ("LNK", "AAM"), or NULL */
@@ -2458,16 +2449,7 @@ typedef struct parse_state {
 static void script_state_reset(parse_state *const ps, const char *body) {
   ps->script.inscript_state_pos = INSCRIPT_START;
   TypedArraySize(ps->script.substs) = 0;
-  TypedArraySize(ps->script.brackets.open) = 0;
-  ps->script.brackets.closed = '\0';
-  ps->script.brackets.colon = 'o';
-  ps->script.brackets.last = NULL;
-  ps->script.brackets.before_word = NULL;
-  ps->script.brackets.scanned = NULL;
-  ps->script.brackets.line_start = HTS_TRUE;
-  ps->script.brackets.html_comment = HTS_FALSE;
-  ps->script.brackets.division = HTS_FALSE;
-  ps->script.brackets.entities = HTS_FALSE;
+  script_brackets_reset(&ps->script.brackets, HTS_FALSE);
   ps->script.body = body;
   ps->script.js_literals = HTS_TRUE;
 }
@@ -4890,15 +4872,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       ps->sink.inscriptgen = &ps->script.inscriptgen;
       ps->lastsaved = ps->html;
 
-      const script_automate saut = {&ps->script.inscript,
-                                    &ps->script.css_file,
-                                    &ps->script.incss,
-                                    &ps->script.js_literals,
-                                    &ps->script.inscript_state_pos,
-                                    &ps->script.substs,
-                                    &ps->script.brackets,
-                                    &ps->html,
-                                    &ps->script.body};
+      const script_automate saut = {&ps->script, &ps->html};
 
       /* Primary list or URLs */
       if (ptr == 0) {

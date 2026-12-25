@@ -469,7 +469,7 @@ Write internal links without query string
 Get non-HTML files related to a link, eg external .ZIP or pictures
 保存所有指向非HTML檔案的鏈結, 例如外部的ZIP檔案或圖片檔案
 Test all links (even forbidden ones)
-測試所有鏈結 (即使被禁止的)
+測試所有鏈結的有效性 (即使是外部鏈結)
 Try to catch all URLs (even in unknown tags/code)
 試圖抓取所有的URLs (即使存在於未知的標簽或代碼內)
 Get HTML files first!
@@ -523,7 +523,7 @@ Default referer URL
 N# connections
 連線數
 Abandon host if error
-若發生錯誤, 則放棄和主機的連線
+若發生超時, 則移除主機
 Minimum transfer rate (B/s)
 最小傳輸率 (byts/秒)
 Abandon host if too slow
@@ -1297,29 +1297,29 @@ Finish
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 網站要求重新登入，因此抓取已暫停。現在要在瀏覽器視窗中登入嗎？若選擇「否」，抓取將在沒有登入的情況下繼續。
 Double-click a project to open it
-Double-click a project to open it
+按兩下專案即可開啟
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+本地檔案名稱的格式, 例如 %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+HTTrack 在 User-Agent 標頭中聲稱的瀏覽器
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+User-Agent 標頭中標示的作業系統
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+輸入自訂的 User-Agent 文字, 以取代由上方清單組成的內容
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+傳送給伺服器的 User-Agent 標頭
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+當系統和伺服器都支援時使用 Multipath TCP
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+在總存檔路徑中寫入一個列出所有專案的 index.html
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+增加或移除此類檔案的掃描規則
 Choose the cookies file
-Choose the cookies file
+選擇 cookies 檔案
 Host that the last two rules apply to
-Host that the last two rules apply to
+最後兩條規則所適用的主機
 File transfer to show
-File transfer to show
+要顯示的檔案傳輸
 and %1 more
 以及其他 %1 項
 Sound and notice when a mirror ends

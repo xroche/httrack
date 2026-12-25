@@ -469,7 +469,7 @@ Schrijf interne links zonder zoekaanvraag
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Opnemen van niet HTML-bestanden dicht bij een link (bv. .ZIP of grafieken buitenuit geplaatst)
 Test all links (even forbidden ones)
-Test alle links (ook de niet toegelatenen)
+Test de geldigheid van alle links (ook de externe)
 Try to catch all URLs (even in unknown tags/code)
 Probeer alle URLs te krijgen (ook in onbekende tags/code)
 Get HTML files first!
@@ -523,7 +523,7 @@ Standaard referer-URL
 N# connections
 N# verbindingen
 Abandon host if error
-Verbinding afbreken indien fout
+Host verwijderen bij een timeout
 Minimum transfer rate (B/s)
 Minimum transfer snelheid (B/s)
 Abandon host if too slow
@@ -601,7 +601,7 @@ Browser-ID
 Scan Rules
 Filters
 Spider
-Spider
+Zoekrobot
 Log, Index, Cache
 Protocol, Index, Cache
 Proxy
@@ -917,11 +917,11 @@ Download web site(s)\nDownload web site(s) + vragen\nHaal losse bestanden\nDownl
 Relative URI / Absolute URL (default)\nAbsolute URL / Absolute URL\nAbsolute URI / Absolute URL\nOriginal URL / Original URL
 Relative URI / Absolute URL (default)\n Absolute URL / Absolute URL\nAbsolute URI / Absolute URL\nURL van oorsprong / URL van oorsprong
 Open Source offline browser
-Open Source offline browser
+Open Source offline-browser
 Website Copier/Offline Browser. Copy remote websites to your computer. Free.
 Website Copier/Offline Browser. Kopieer websites op je computer. Gratis.
 httrack, winhttrack, webhttrack, offline browser
-httrack, winhttrack, webhttrack, offline browser
+httrack, winhttrack, webhttrack, offline-browser
 URL list (.txt)
 URL lijst (.txt)
 Previous
@@ -929,7 +929,7 @@ Vorige
 Next
 Volgende
 URLs
-URLs
+URL's
 Warning
 Opgelet
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
@@ -1297,29 +1297,29 @@ Voltooien
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 De spiegeling is gepauzeerd omdat de site om een nieuwe aanmelding vraagt. Nu aanmelden in een browservenster? Als je nee zegt, gaat de spiegeling zonder verder.
 Double-click a project to open it
-Double-click a project to open it
+Dubbelklik op een project om het te openen
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Patroon voor de lokale bestandsnamen, bijvoorbeeld %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Browser waarvoor HTTrack zich uitgeeft in de User-Agent-header
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Besturingssysteem dat in de User-Agent-header wordt genoemd
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Typ je eigen User-Agent-tekst in plaats van de tekst die uit de lijsten hierboven is samengesteld
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+User-Agent-header die naar de servers wordt gestuurd
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Gebruik Multipath TCP wanneer het systeem en de server dit ondersteunen
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Schrijf een index.html in het basispad met een lijst van al je projecten
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+De filters voor dit soort bestanden toevoegen of verwijderen
 Choose the cookies file
-Choose the cookies file
+Kies het cookiesbestand
 Host that the last two rules apply to
-Host that the last two rules apply to
+Host waarop de laatste twee regels van toepassing zijn
 File transfer to show
-File transfer to show
+Bestandsoverdracht die wordt getoond
 and %1 more
 en nog %1
 Sound and notice when a mirror ends
