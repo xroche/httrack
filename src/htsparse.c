@@ -413,8 +413,8 @@ static void hts_automate_lookup(const script_automate *aut) {
         !comment_ends)
       b->division = HTS_TRUE;
     if ((from == INSCRIPT_START || from == INSCRIPT_SLASH) &&
-        next != INSCRIPT_TEMPLATE && code &&
-        strchr("(){}?.:", c) != NULL && c != '\0') {
+        next != INSCRIPT_TEMPLATE && code && strchr("(){}?.:", c) != NULL &&
+        c != '\0') {
       js_track_bracket(b, *aut->html, *aut->body);
     }
     /* remember the last code byte, so that a comment reads as a blank */
