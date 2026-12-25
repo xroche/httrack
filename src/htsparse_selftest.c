@@ -565,19 +565,24 @@ matched:
     }
   }
 
-  /* A specifier is a URL when it is a path or carries a scheme. */
+  /* A specifier is a URL when it is a path or carries a fetched scheme. */
   if (w->url_only && strncmp(a, "/", 1) != 0 && strncmp(a, "./", 2) != 0 &&
       strncmp(a, "../", 3) != 0 && !hts_starts_with_ci(a, "http:") &&
-      !hts_starts_with_ci(a, "https:") && !hts_starts_with_ci(a, "ftp:"))
+      (!HTS_USEOPENSSL || !hts_starts_with_ci(a, "https:")) &&
+      !hts_starts_with_ci(a, "ftp:"))
     return HTS_FALSE;
 
+  /* "${" or a backtick before the fragment says a template fills it in */
+  for (i = 0; i < (size_t) len && a[i] != '#'; i++) {
+    if (a[i] == '`' || (a[i] == '$' && i + 1 < (size_t) len && a[i + 1] == '{'))
+      return HTS_FALSE;
+  }
+
   /* a leading ',' or ';' says this is code, a quote or a control byte says the
-     operand never was one string, and "${" says it is interpolated.
+     operand never was one string.
      This copies the engine's loop, and cases[] and test 490 guard both. */
   for (n = 0, i = 0; i < (size_t) len; i++) {
-    if (a[i] == '$' && i + 1 < (size_t) len && a[i + 1] == '{') {
-      return HTS_FALSE;
-    } else if (a[i] == ',' || a[i] == ';') {
+    if (a[i] == ',' || a[i] == ';') {
       if (n == 0)
         return HTS_FALSE;
     } else if (a[i] == '"' || a[i] == '\'' || a[i] == '\t' || a[i] == '\r' ||
@@ -750,6 +755,10 @@ static int parse_selftest_jsscan(httrackp *opt, hts_boolean dump) {
       {"`url('${t}')`", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
       {"`url('/r/r1')`", 1, HTS_FALSE, HTS_FALSE, HTS_TRUE, 5, 5},
       {"`url('/a/${t}.png')`", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      /* a fragment never reaches the server, so a template there is text */
+      {"x.src=\"a.gif#${id}\";", 1, HTS_FALSE, HTS_FALSE, HTS_TRUE, 6, 11},
+      {"x.src=\"a${id}.gif\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
+      {"x.src=\"a`.gif\";", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
       /* .url() is a method call, and has its own row the way .href has */
       {"o.url(\"/t/x.gif\")", 1, HTS_FALSE, HTS_FALSE, HTS_TRUE, 6, 8},
       {"o.myurl(\"/t/x\")", 1, HTS_FALSE, HTS_FALSE, HTS_FALSE, 0, 0},
@@ -808,8 +817,11 @@ static int parse_selftest_jsscan(httrackp *opt, hts_boolean dump) {
       {"from\"/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 5, 5},
       {"export{a}from\"./x.js\";", 9, HTS_FALSE, HTS_FALSE, HTS_TRUE, 5, 6},
       /* an absolute specifier is a URL too, and both spellings must agree */
-      {"from\"https://h/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 5, 14},
-      {"import \"https://h/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 8, 14},
+      {"from\"http://h/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 5, 13},
+      {"import \"http://h/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 8, 13},
+      /* a build without OpenSSL never fetches https */
+      {"from\"https://h/x.js\";", 0, HTS_FALSE, HTS_FALSE, HTS_USEOPENSSL, 5,
+       14},
       /* a query rides along: the rule reads the leading bytes only */
       {"from\"./x.js?v=1\";", 0, HTS_FALSE, HTS_FALSE, HTS_TRUE, 5, 10},
       /* a module id the loader resolves. The ESM grammar wants a slash after

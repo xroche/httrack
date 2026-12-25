@@ -1,0 +1,38 @@
+#!/bin/bash
+#
+# An escaped quote does not end a script string, so the -%P scan must not take
+# the bytes before it as a link. The ok links are plain strings and still load.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_dirtyesc.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+root=$tmp/root
+mkdir -p "$root/e1" "$root/e2"
+for f in e1 e2; do
+    echo "$f" >"$root/$f/index.html"
+done
+echo ok1 >"$root/ok1.html"
+echo ok2 >"$root/ok2.html"
+
+local_server_start --env LOCAL_SERVER_VERBOSE=1 --root "$root" --log "$tmp/server.log"
+
+cat >"$root/index.html" <<EOF
+<html><body>
+<script>f("$BASEURL/e1\\",1");</script>
+<script>f('$BASEURL/e2\\',1');</script>
+<script>f("$BASEURL/ok1.html",1);</script>
+<script>f('$BASEURL/ok2.html',1);</script>
+</body></html>
+EOF
+
+local_crawl --log "$tmp/crawl.log" "$BASEURL/index.html" -O "$tmp/out" \
+    -r2 --robots=0 --quiet -%F '' || true
+grep -q 'GET /ok1.html' "$tmp/server.log" || fail_dump "ok1.html not fetched" "$tmp/server.log"
+grep -q 'GET /ok2.html' "$tmp/server.log" || fail_dump "ok2.html not fetched" "$tmp/server.log"
+if grep -E 'GET /e[12]' "$tmp/server.log" >&2; then
+    fail "a string cut at an escaped quote was fetched"
+fi

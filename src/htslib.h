@@ -830,6 +830,10 @@ const char *adr_jump_protocol(const char *adr);
 /* Is SCHEME the engine scheme of the stored address ADR? */
 HTS_CHECK_RESULT hts_boolean adr_scheme_is(const char *adr, const char *scheme);
 
+/* Return the length of the "scheme:" that LINK opens with when the engine
+   fetches that scheme (http, ftp, and https with OpenSSL), or 0. */
+HTS_CHECK_RESULT size_t hts_fetched_scheme_len(hts_span link);
+
 /* Split a -P proxy argument "[scheme://][user:pass@]host[:port]" into the proxy
    host string (scheme and any user:pass kept, for later stripping and auth),
    written NUL-terminated into NAME (truncated to fit), and the port in *port.
