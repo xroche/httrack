@@ -63,7 +63,8 @@ struct t_StatsBuffer {
 
 /* Returns where adr resumes past its login, which the display never shows,
    and sets *keep to the length of the scheme shown before it. */
-HTS_STATIC const char *stats_skip_login(const char *adr, size_t *keep) {
+static inline HTS_UNUSED const char *stats_skip_login(const char *adr,
+                                                      size_t *keep) {
   const char *const host = jump_identification_const(adr);
   const char *const sep = strstr(adr, "://");
 
@@ -79,9 +80,10 @@ HTS_STATIC const char *stats_skip_login(const char *adr, size_t *keep) {
    hts_get_transfers() orders them: the current slot first, then transfers,
    requests and finished slots. Clears the rest of rows[0..nrows), shortens a
    URL past maxurl bytes (16 to 1023), and returns the number of rows filled. */
-HTS_STATIC int stats_collect_rows(httrackp *opt, const hts_transfer *xfer,
-                                  int nxfer, t_StatsBuffer *rows, int nrows,
-                                  int maxurl) {
+static inline HTS_UNUSED int stats_collect_rows(httrackp *opt,
+                                                const hts_transfer *xfer,
+                                                int nxfer, t_StatsBuffer *rows,
+                                                int nrows, int maxurl) {
   int index = 0;
   int i, j, k;
 
@@ -200,8 +202,8 @@ HTS_STATIC int stats_collect_rows(httrackp *opt, const hts_transfer *xfer,
 
 /* stats_collect_rows() over the transfers hts_get_transfers() returns for opt.
    The first call on an opt fills no row, see hts_get_transfers(). */
-HTS_STATIC int stats_collect(httrackp *opt, t_StatsBuffer *rows, int nrows,
-                             int maxurl) {
+static inline HTS_UNUSED int stats_collect(httrackp *opt, t_StatsBuffer *rows,
+                                           int nrows, int maxurl) {
   const int count = hts_get_transfers(opt, NULL, 0, sizeof(hts_transfer));
   hts_transfer *xfer = NULL;
   int got = 0;

@@ -274,7 +274,7 @@ HTS_CHECK_RESULT hts_boolean hts_fpath_join(hts_buf b, const char *dir,
 
 /* concat */
 
-HTS_STATIC HTS_RING char *getHtsOptBuff_(httrackp *opt) {
+static inline HTS_UNUSED HTS_RING char *getHtsOptBuff_(httrackp *opt) {
   opt->state.concat.index = (opt->state.concat.index + 1) % 16;
   return opt->state.concat.buff[opt->state.concat.index];
 }
@@ -308,8 +308,7 @@ struct t_dnscache {
 /* Break t down as UTC into the caller's buffer, HTS_FALSE if that failed.
    gmtime()'s static is shared, and both the engine and ProxyTrack convert on
    worker threads. */
-static HTS_INLINE HTS_UNUSED hts_boolean hts_gmtime(time_t t,
-                                                    struct tm *tmbuf) {
+static inline HTS_UNUSED hts_boolean hts_gmtime(time_t t, struct tm *tmbuf) {
 #ifdef _WIN32
   /* Microsoft's gmtime_s takes the destination first, unlike C11 Annex K. */
   return gmtime_s(tmbuf, &t) == 0 ? HTS_TRUE : HTS_FALSE;
@@ -320,8 +319,7 @@ static HTS_INLINE HTS_UNUSED hts_boolean hts_gmtime(time_t t,
 
 /* Break t down as local time into the caller's buffer, HTS_FALSE if that
    failed. localtime()'s static is shared, same rationale as hts_gmtime(). */
-static HTS_INLINE HTS_UNUSED hts_boolean hts_localtime(time_t t,
-                                                       struct tm *tmbuf) {
+static inline HTS_UNUSED hts_boolean hts_localtime(time_t t, struct tm *tmbuf) {
 #ifdef _WIN32
   return localtime_s(tmbuf, &t) == 0 ? HTS_TRUE : HTS_FALSE;
 #else
@@ -1057,9 +1055,9 @@ typedef struct {
   int unused;
 } sigpipe_mask;
 
-static HTS_INLINE HTS_UNUSED void sigpipe_hold(sigpipe_mask *m) { (void) m; }
+static inline HTS_UNUSED void sigpipe_hold(sigpipe_mask *m) { (void) m; }
 
-static HTS_INLINE HTS_UNUSED void sigpipe_release(sigpipe_mask *m) { (void) m; }
+static inline HTS_UNUSED void sigpipe_release(sigpipe_mask *m) { (void) m; }
 #else
 #if defined(THREADS)
 #define HTS_SIGMASK(how, set, old) pthread_sigmask(how, set, old)
@@ -1074,7 +1072,7 @@ typedef struct {
   int was_pending; /* the host had one queued already, so leave it alone */
 } sigpipe_mask;
 
-static HTS_INLINE HTS_UNUSED void sigpipe_hold(sigpipe_mask *m) {
+static inline HTS_UNUSED void sigpipe_hold(sigpipe_mask *m) {
   sigset_t block, pending;
 
   m->held = 0;
@@ -1085,7 +1083,7 @@ static HTS_INLINE HTS_UNUSED void sigpipe_hold(sigpipe_mask *m) {
     m->held = 1;
 }
 
-static HTS_INLINE HTS_UNUSED void sigpipe_release(sigpipe_mask *m) {
+static inline HTS_UNUSED void sigpipe_release(sigpipe_mask *m) {
   sigset_t ours;
   struct timespec now = {0, 0};
 
@@ -1105,8 +1103,8 @@ static HTS_INLINE HTS_UNUSED void sigpipe_release(sigpipe_mask *m) {
    GNU/Hurd defines MSG_NOSIGNAL and still kills the process, which is how a
    library takes down whoever embedded it (#1689). A length past INT_MAX is
    clipped, which the caller sees as a short write. */
-static HTS_INLINE HTS_UNUSED int hts_send_nosignal(T_SOC soc, const char *s,
-                                                   size_t len) {
+static inline HTS_UNUSED int hts_send_nosignal(T_SOC soc, const char *s,
+                                               size_t len) {
 #ifdef __clang_analyzer__
   // the analyzer reads the INT_MAX clip as a huge send
   const int ilen = (int) len;
@@ -1205,12 +1203,12 @@ void *hts_get_callback(t_hts_htmlcheck_callbacks * callbacks,
 /* Did a server answer? HTTP codes are positive, and HTTrack's own
    (BackStatusCode) negative. Zero is neither: not set yet, for example
    during an FTP transfer. */
-static HTS_INLINE HTS_UNUSED hts_boolean statuscode_is_http(int code) {
+static inline HTS_UNUSED hts_boolean statuscode_is_http(int code) {
   return code > 0;
 }
 
 /* Is code one of HTTrack's own BackStatusCode values, not the server's? */
-static HTS_INLINE HTS_UNUSED hts_boolean statuscode_is_internal(int code) {
+static inline HTS_UNUSED hts_boolean statuscode_is_internal(int code) {
   return code < 0;
 }
 
@@ -1257,11 +1255,11 @@ static HTS_ALWAYS_INLINE HTS_UNUSED hts_boolean is_retorsep(int c) {
 /* Map the no-declared-type sentinel back to a real type for any header or
    record we EMIT or PERSIST, so "unknown/unknown" never reaches a consumer
    (a served Content-Type, a ProxyTrack .arc record, ...). */
-static HTS_INLINE HTS_UNUSED const char *hts_effective_mime(const char *m) {
+static inline HTS_UNUSED const char *hts_effective_mime(const char *m) {
   return hts_streq_ci(m, HTS_UNKNOWN_MIME) ? HTS_HYPERTEXT_DEFAULT_MIME : m;
 }
 
-static HTS_INLINE HTS_UNUSED hts_boolean is_html_mime_type(const char *a) {
+static inline HTS_UNUSED hts_boolean is_html_mime_type(const char *a) {
   return hts_streq_ci(a, "text/html") ||
          hts_streq_ci(a, "application/xhtml+xml") ||
          /* no declared type: treat as html */
@@ -1271,15 +1269,14 @@ static HTS_INLINE HTS_UNUSED hts_boolean is_html_mime_type(const char *a) {
 /* Every JavaScript type we link-scan: IANA's text/javascript, which is what
    servers send and what our own table emits for .mjs, plus the legacy
    application spellings .js still maps to. */
-static HTS_INLINE HTS_UNUSED hts_boolean
-is_javascript_mime_type(const char *a) {
+static inline HTS_UNUSED hts_boolean is_javascript_mime_type(const char *a) {
   return hts_streq_ci(a, "text/javascript") ||
          hts_streq_ci(a, "application/javascript") ||
          hts_streq_ci(a, "application/x-javascript") ||
          hts_streq_ci(a, "application/ecmascript");
 }
 
-static HTS_INLINE HTS_UNUSED hts_boolean is_hypertext_mime__(const char *a) {
+static inline HTS_UNUSED hts_boolean is_hypertext_mime__(const char *a) {
   return is_html_mime_type(a) || is_javascript_mime_type(a) ||
          hts_streq_ci(a, "text/css") || hts_streq_ci(a, "image/svg+xml") ||
          hts_streq_ci(a, "image/svg-xml") ||
@@ -1289,7 +1286,7 @@ static HTS_INLINE HTS_UNUSED hts_boolean is_hypertext_mime__(const char *a) {
 }
 
 /* Every spelling servers use for an m3u playlist, HLS's included. */
-static HTS_INLINE HTS_UNUSED hts_boolean is_playlist_mime_type(const char *a) {
+static inline HTS_UNUSED hts_boolean is_playlist_mime_type(const char *a) {
   return hts_streq_ci(a, "audio/x-mpegurl") ||
          hts_streq_ci(a, "audio/mpegurl") ||
          hts_streq_ci(a, "application/x-mpegurl") ||
@@ -1297,8 +1294,7 @@ static HTS_INLINE HTS_UNUSED hts_boolean is_playlist_mime_type(const char *a) {
 }
 
 /* TODO: text/xml and application/xml, once their content is checked. */
-static HTS_INLINE HTS_UNUSED hts_boolean
-may_be_hypertext_mime__(const char *a) {
+static inline HTS_UNUSED hts_boolean may_be_hypertext_mime__(const char *a) {
   return hts_streq_ci(a, "audio/x-pn-realaudio") || is_playlist_mime_type(a);
 }
 
@@ -1306,8 +1302,8 @@ may_be_hypertext_mime__(const char *a) {
 #ifdef HTS_INTERNAL_BYTECODE
 
 // check if (mime, file) is hypertext
-HTS_STATIC int is_hypertext_mime(httrackp * opt, const char *mime,
-                                 const char *file) {
+static inline HTS_UNUSED int is_hypertext_mime(httrackp *opt, const char *mime,
+                                               const char *file) {
   if (is_hypertext_mime__(mime))
     return 1;
   if (may_unknown(opt, mime)) {
@@ -1322,8 +1318,8 @@ HTS_STATIC int is_hypertext_mime(httrackp * opt, const char *mime,
 }
 
 // check if (mime, file) is JavaScript, guessing from the extension as above
-HTS_STATIC int is_javascript_mime(httrackp *opt, const char *mime,
-                                  const char *file) {
+static inline HTS_UNUSED int is_javascript_mime(httrackp *opt, const char *mime,
+                                                const char *file) {
   if (is_javascript_mime_type(mime))
     return 1;
   if (file != NULL && file[0] != '\0' && may_unknown(opt, mime)) {
@@ -1338,8 +1334,8 @@ HTS_STATIC int is_javascript_mime(httrackp *opt, const char *mime,
 }
 
 // check if (mime, file) is an m3u playlist, guessing from the extension
-HTS_STATIC int is_playlist_mime(httrackp *opt, const char *mime,
-                                const char *file) {
+static inline HTS_UNUSED int is_playlist_mime(httrackp *opt, const char *mime,
+                                              const char *file) {
   if (is_playlist_mime_type(mime))
     return 1;
   if (file != NULL && file[0] != '\0' && may_unknown(opt, mime)) {
@@ -1354,8 +1350,8 @@ HTS_STATIC int is_playlist_mime(httrackp *opt, const char *mime,
 }
 
 // check if (mime, file) might be "false" hypertext
-HTS_STATIC int may_be_hypertext_mime(httrackp * opt, const char *mime,
-                                     const char *file) {
+static inline HTS_UNUSED int
+may_be_hypertext_mime(httrackp *opt, const char *mime, const char *file) {
   if (may_be_hypertext_mime__(mime))
     return 1;
   if (file != NULL && file[0] != '\0' && may_unknown(opt, mime)) {
@@ -1370,9 +1366,9 @@ HTS_STATIC int may_be_hypertext_mime(httrackp * opt, const char *mime,
 }
 
 // compare (mime, file) with reference
-HTS_STATIC HTS_CHECK_RESULT int compare_mime(httrackp *opt, const char *mime,
-                                             const char *file,
-                                             const char *reference) {
+static inline HTS_UNUSED HTS_CHECK_RESULT int
+compare_mime(httrackp *opt, const char *mime, const char *file,
+             const char *reference) {
   if (is_hypertext_mime__(mime) || may_be_hypertext_mime__(mime))
     return hts_streq_ci(mime, reference);
   if (file != NULL && file[0] != '\0' && may_unknown(opt, mime)) {

@@ -40,47 +40,41 @@ Please visit our Website: http://www.httrack.com
 
 #include <stddef.h>
 
-static HTS_INLINE HTS_UNUSED int hts_isdigit(int c) {
-  return c >= '0' && c <= '9';
-}
+static inline HTS_UNUSED int hts_isdigit(int c) { return c >= '0' && c <= '9'; }
 
-static HTS_INLINE HTS_UNUSED int hts_isupper(int c) {
-  return c >= 'A' && c <= 'Z';
-}
+static inline HTS_UNUSED int hts_isupper(int c) { return c >= 'A' && c <= 'Z'; }
 
-static HTS_INLINE HTS_UNUSED int hts_islower(int c) {
-  return c >= 'a' && c <= 'z';
-}
+static inline HTS_UNUSED int hts_islower(int c) { return c >= 'a' && c <= 'z'; }
 
-static HTS_INLINE HTS_UNUSED int hts_isalpha(int c) {
+static inline HTS_UNUSED int hts_isalpha(int c) {
   return hts_isupper(c) || hts_islower(c);
 }
 
-static HTS_INLINE HTS_UNUSED int hts_isalnum(int c) {
+static inline HTS_UNUSED int hts_isalnum(int c) {
   return hts_isalpha(c) || hts_isdigit(c);
 }
 
-static HTS_INLINE HTS_UNUSED int hts_isxdigit(int c) {
+static inline HTS_UNUSED int hts_isxdigit(int c) {
   return hts_isdigit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
 }
 
 /* Space, \t, \n, \v, \f and \r, as isspace() in the "C" locale. */
-static HTS_INLINE HTS_UNUSED int hts_isspace(int c) {
+static inline HTS_UNUSED int hts_isspace(int c) {
   return c == ' ' || (c >= '\t' && c <= '\r');
 }
 
 /* Any other value, a negative char included, comes back unchanged. */
-static HTS_INLINE HTS_UNUSED int hts_tolower(int c) {
+static inline HTS_UNUSED int hts_tolower(int c) {
   return hts_isupper(c) ? c + ('a' - 'A') : c;
 }
 
-static HTS_INLINE HTS_UNUSED int hts_toupper(int c) {
+static inline HTS_UNUSED int hts_toupper(int c) {
   return hts_islower(c) ? c - ('a' - 'A') : c;
 }
 
 /* strncasecmp() that folds only A-Z and compares bytes as unsigned char. */
-static HTS_INLINE HTS_UNUSED int hts_strncasecmp(const char *a, const char *b,
-                                                 size_t n) {
+static inline HTS_UNUSED int hts_strncasecmp(const char *a, const char *b,
+                                             size_t n) {
   for (; n != 0; a++, b++, n--) {
     const int ca = hts_tolower((unsigned char) *a);
     const int cb = hts_tolower((unsigned char) *b);
@@ -91,19 +85,19 @@ static HTS_INLINE HTS_UNUSED int hts_strncasecmp(const char *a, const char *b,
   return 0;
 }
 
-static HTS_INLINE HTS_UNUSED int hts_strcasecmp(const char *a, const char *b) {
+static inline HTS_UNUSED int hts_strcasecmp(const char *a, const char *b) {
   return hts_strncasecmp(a, b, (size_t) -1);
 }
 
 /* Are A and B equal with A-Z folded? "" equals "". */
-static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT hts_boolean
+static inline HTS_UNUSED HTS_CHECK_RESULT hts_boolean
 hts_streq_ci(const char *a, const char *b) {
   return hts_strcasecmp(a, b) == 0;
 }
 
 /* Move *S past PREFIX and return TRUE if *S starts with it, A-Z folded, else
    return FALSE and leave *S alone. "" is a prefix of every string. */
-static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT hts_boolean
+static inline HTS_UNUSED HTS_CHECK_RESULT hts_boolean
 hts_skip_prefix_ci(const char **s, const char *prefix) {
   const char *p = *s;
 
@@ -115,13 +109,13 @@ hts_skip_prefix_ci(const char **s, const char *prefix) {
 }
 
 /* Does S start with PREFIX, A-Z folded? "" is a prefix of every S. */
-static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT hts_boolean
+static inline HTS_UNUSED HTS_CHECK_RESULT hts_boolean
 hts_starts_with_ci(const char *s, const char *prefix) {
   return hts_skip_prefix_ci(&s, prefix);
 }
 
 /* Lower-case A-Z in s, in place. */
-static HTS_INLINE HTS_UNUSED void hts_lowcase(char *s) {
+static inline HTS_UNUSED void hts_lowcase(char *s) {
   for (; *s != '\0'; s++)
     *s = (char) hts_tolower((unsigned char) *s);
 }

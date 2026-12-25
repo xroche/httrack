@@ -470,7 +470,7 @@ static int st_entities_sweep(httrackp *opt, int argc, char **argv) {
         }
       }
     }
-    snprintf(var, sizeof(var), "%sx", refs[i].name);
+    hts_buf_printf_clip(HTS_BUF(var), "%sx", refs[i].name);
     entity_sweep_one(refs, n, var, &inputs, &failures);
     if (len > 1) {
       snprintf(var, sizeof(var), "%.*s", (int) (len - 1), refs[i].name);

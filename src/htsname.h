@@ -38,8 +38,10 @@ Please visit our Website: http://www.httrack.com
 #include "htsbuf.h"
 
 #define DELAYED_EXT "delayed"
-#define IS_DELAYED_EXT(a) ( ((a) != NULL) && ((a)[0] != 0) && strendwith_(a, "." DELAYED_EXT) )
-HTS_STATIC int strendwith_(const char *a, const char *b) {
+#define IS_DELAYED_EXT(a)                                                      \
+  (((a) != NULL) && ((a)[0] != 0) && strendwith_(a, "." DELAYED_EXT))
+
+static inline HTS_UNUSED int strendwith_(const char *a, const char *b) {
   int i, j;
 
   for(i = 0; a[i] != 0; i++) ;

@@ -51,23 +51,21 @@ Please visit our Website: http://www.httrack.com
     read; a short read, EOF or error alike, is a failure, with errno left as
     fread() set it. A zero size succeeds without touching dest. Wrong for a
     read-to-EOF loop, which must keep the count fread() returns. **/
-static HTS_INLINE HTS_UNUSED hts_boolean hts_fread_exact(void *dest,
-                                                         size_t size,
-                                                         FILE *fp) {
+static inline HTS_UNUSED hts_boolean hts_fread_exact(void *dest, size_t size,
+                                                     FILE *fp) {
   return fread(dest, 1, size, fp) == size ? HTS_TRUE : HTS_FALSE;
 }
 
 /** Write exactly size bytes from src. HTS_TRUE only when the whole block
     reached fp, with errno left as fwrite() set it; a zero size succeeds.
     Best-effort writers ignore the verdict, so it is not HTS_CHECK_RESULT. **/
-static HTS_INLINE HTS_UNUSED hts_boolean hts_fwrite_exact(const void *src,
-                                                          size_t size,
-                                                          FILE *fp) {
+static inline HTS_UNUSED hts_boolean hts_fwrite_exact(const void *src,
+                                                      size_t size, FILE *fp) {
   return fwrite(src, 1, size, fp) == size ? HTS_TRUE : HTS_FALSE;
 }
 
 /** hts_fwrite_exact() over the bytes of s, which may be absent when empty. **/
-static HTS_INLINE HTS_UNUSED hts_boolean hts_fwrite_span(hts_span s, FILE *fp) {
+static inline HTS_UNUSED hts_boolean hts_fwrite_span(hts_span s, FILE *fp) {
   return s.len == 0 || hts_fwrite_exact(s.p, s.len, fp);
 }
 

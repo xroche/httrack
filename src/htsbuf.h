@@ -50,7 +50,7 @@ typedef struct {
 } hts_buf;
 
 /* Returns SIZE bytes at P, for forwarding a pointer that came with its size. */
-static HTS_INLINE HTS_UNUSED hts_buf hts_buf_at(char *p, size_t size) {
+static inline HTS_UNUSED hts_buf hts_buf_at(char *p, size_t size) {
   hts_buf b;
 
   b.p = p;
@@ -59,12 +59,12 @@ static HTS_INLINE HTS_UNUSED hts_buf hts_buf_at(char *p, size_t size) {
 }
 
 /* Returns the absent buffer, for an optional output the caller skips. */
-static HTS_INLINE HTS_UNUSED hts_buf hts_buf_none(void) {
+static inline HTS_UNUSED hts_buf hts_buf_none(void) {
   return hts_buf_at(NULL, 0);
 }
 
 /* Append the bytes of S to BLK, as StringMemcat. S must not point into BLK. */
-static HTS_INLINE HTS_UNUSED void StringCatSpan(String *blk, hts_span s) {
+static inline HTS_UNUSED void StringCatSpan(String *blk, hts_span s) {
   StringRoom(*blk, s.len);
   if (s.len != 0) {
     memcpy(StringBuffRW(*blk) + StringLength(*blk), s.p, s.len);
@@ -74,32 +74,32 @@ static HTS_INLINE HTS_UNUSED void StringCatSpan(String *blk, hts_span s) {
 }
 
 /* Replace the content of BLK with the bytes of S, as StringMemcpy. */
-static HTS_INLINE HTS_UNUSED void StringCopySpan(String *blk, hts_span s) {
+static inline HTS_UNUSED void StringCopySpan(String *blk, hts_span s) {
   StringLength(*blk) = 0;
   StringCatSpan(blk, s);
 }
 
 /* Is B the absent buffer, rather than one the caller passed? */
-static HTS_INLINE HTS_UNUSED hts_boolean hts_buf_is_none(hts_buf b) {
+static inline HTS_UNUSED hts_boolean hts_buf_is_none(hts_buf b) {
   return b.p == NULL ? HTS_TRUE : HTS_FALSE;
 }
 
 /* Return B without its first OFF bytes, aborting unless a byte is left. */
-static HTS_INLINE HTS_UNUSED hts_buf hts_buf_skip(hts_buf b, size_t off) {
+static inline HTS_UNUSED hts_buf hts_buf_skip(hts_buf b, size_t off) {
   assertf(off < b.size);
   return hts_buf_at(b.p + off, b.size - off);
 }
 
-static HTS_INLINE HTS_UNUSED void hts_buf_cpy_(hts_buf b, const char *s,
-                                               size_t s_size, const char *file,
-                                               int line) {
+static inline HTS_UNUSED void hts_buf_cpy_(hts_buf b, const char *s,
+                                           size_t s_size, const char *file,
+                                           int line) {
   (void) strcpy_safe_(b.p, b.size, s, s_size,
                       "overflow while copying into a buffer", file, line);
 }
 
-static HTS_INLINE HTS_UNUSED void hts_buf_catn_(hts_buf b, const char *s,
-                                                size_t s_size, size_t n,
-                                                const char *file, int line) {
+static inline HTS_UNUSED void hts_buf_catn_(hts_buf b, const char *s,
+                                            size_t s_size, size_t n,
+                                            const char *file, int line) {
   (void) strncat_safe_(b.p, b.size, s, s_size, n,
                        "overflow while appending to a buffer", file, line);
 }
@@ -116,14 +116,14 @@ static HTS_INLINE HTS_UNUSED void hts_buf_catn_(hts_buf b, const char *s,
   hts_buf_catn_((B), (S), HTS_SIZEOF_SRC_(S), (N), __FILE__, __LINE__)
 
 /* Copy S into B, clipped to fit, as strclipbuff. TRUE if it all fit. */
-static HTS_INLINE HTS_UNUSED hts_boolean hts_buf_cpy_clip(hts_buf b,
-                                                          const char *s) {
+static inline HTS_UNUSED hts_boolean hts_buf_cpy_clip(hts_buf b,
+                                                      const char *s) {
   return strclipbuff(b.p, b.size, s);
 }
 
 /* Copy S into B as a C string. If it does not fit, return FALSE and leave B
    empty (a size-0 B is untouched). */
-static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT hts_boolean
+static inline HTS_UNUSED HTS_CHECK_RESULT hts_boolean
 hts_buf_put_span(hts_buf b, hts_span s) {
   if (s.len >= b.size) {
     if (b.size != 0)
@@ -136,13 +136,13 @@ hts_buf_put_span(hts_buf b, hts_span s) {
 }
 
 /* Copy S into B. FALSE, with B emptied, unless it all fits. */
-static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT hts_boolean
+static inline HTS_UNUSED HTS_CHECK_RESULT hts_boolean
 hts_buf_try_cpy(hts_buf b, const char *s) {
   return hts_buf_put_span(b, hts_span_of(s));
 }
 
 /* Append S to B's text. FALSE, with B as it was, unless it all fits. */
-static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT hts_boolean
+static inline HTS_UNUSED HTS_CHECK_RESULT hts_boolean
 hts_buf_try_cat(hts_buf b, const char *s) {
   char *const end = b.size != 0 ? (char *) memchr(b.p, '\0', b.size) : NULL;
   const size_t len = strlen(s);
@@ -156,7 +156,7 @@ hts_buf_try_cat(hts_buf b, const char *s) {
 
 /* Copy S as hts_buf_put_span does, but clip it to fit rather than empty B.
    TRUE if it all fit. */
-static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT hts_boolean
+static inline HTS_UNUSED HTS_CHECK_RESULT hts_boolean
 hts_buf_put_span_clip(hts_buf b, hts_span s) {
   size_t n;
 
@@ -169,7 +169,7 @@ hts_buf_put_span_clip(hts_buf b, hts_span s) {
 }
 
 /* Print into B, clipped to fit, as slprintfbuff. TRUE if it all fit. */
-static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT HTS_PRINTF_FUN(2, 3) hts_boolean
+static inline HTS_UNUSED HTS_CHECK_RESULT HTS_PRINTF_FUN(2, 3) hts_boolean
     hts_buf_printf(hts_buf b, HTS_FORMAT_STRING const char *fmt, ...) {
   va_list args;
   hts_boolean fit;
@@ -181,7 +181,7 @@ static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT HTS_PRINTF_FUN(2, 3) hts_boolean
 }
 
 /* hts_buf_printf for text meant to be clipped, as slprintfbuff_clip. */
-static HTS_INLINE HTS_UNUSED HTS_PRINTF_FUN(2, 3) void hts_buf_printf_clip(
+static inline HTS_UNUSED HTS_PRINTF_FUN(2, 3) void hts_buf_printf_clip(
     hts_buf b, HTS_FORMAT_STRING const char *fmt, ...) {
   va_list args;
 

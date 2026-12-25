@@ -74,27 +74,23 @@ extern "C" {
 #endif
 
 /* Typed min/max: each argument is evaluated once, at the named type. */
-static HTS_INLINE HTS_UNUSED int hts_min_int(int a, int b) {
+static inline HTS_UNUSED int hts_min_int(int a, int b) { return a < b ? a : b; }
+
+static inline HTS_UNUSED int hts_max_int(int a, int b) { return a > b ? a : b; }
+
+static inline HTS_UNUSED size_t hts_min_size(size_t a, size_t b) {
   return a < b ? a : b;
 }
 
-static HTS_INLINE HTS_UNUSED int hts_max_int(int a, int b) {
+static inline HTS_UNUSED size_t hts_max_size(size_t a, size_t b) {
   return a > b ? a : b;
 }
 
-static HTS_INLINE HTS_UNUSED size_t hts_min_size(size_t a, size_t b) {
+static inline HTS_UNUSED int64_t hts_min_i64(int64_t a, int64_t b) {
   return a < b ? a : b;
 }
 
-static HTS_INLINE HTS_UNUSED size_t hts_max_size(size_t a, size_t b) {
-  return a > b ? a : b;
-}
-
-static HTS_INLINE HTS_UNUSED int64_t hts_min_i64(int64_t a, int64_t b) {
-  return a < b ? a : b;
-}
-
-static HTS_INLINE HTS_UNUSED int64_t hts_max_i64(int64_t a, int64_t b) {
+static inline HTS_UNUSED int64_t hts_max_i64(int64_t a, int64_t b) {
   return a > b ? a : b;
 }
 
@@ -102,7 +98,7 @@ static HTS_INLINE HTS_UNUSED int64_t hts_max_i64(int64_t a, int64_t b) {
 #undef Sleep
 
 /* Win32 Sleep() for POSIX, in milliseconds. */
-static HTS_INLINE HTS_UNUSED void Sleep(int ms) {
+static inline HTS_UNUSED void Sleep(int ms) {
   if (ms % 1000 != 0)
     usleep((ms % 1000) * 1000);
   if (ms / 1000 != 0)
