@@ -1320,3 +1320,73 @@ Host that the last two rules apply to
 Host that the last two rules apply to
 File transfer to show
 File transfer to show
+and %1 more
+en nog %1
+Sound and notice when a mirror ends
+Geluid en melding wanneer een spiegeling klaar is
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+Dit bestand is niet opgeslagen, omdat HTTraQt het niet kan schrijven, of omdat het een link is:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+De spiegeling is niet gestart, omdat het vak Webadres woorden bevat die HTTraQt niet aan de engine doorgeeft:\n\n%1\n\nVerwijder ze en probeer het opnieuw.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+De spiegeling is niet gestart, omdat HTTrack dit woord uit het vak Webadres niet kan gebruiken:\n\n%1\n\nVerbeter of verwijder dit woord en probeer het opnieuw. Zet geen dubbele aanhalingstekens om een adres.
+(%1 more characters not shown)
+(nog %1 tekens niet getoond)
+Links that failed on the network: %d
+Links die op het netwerk zijn mislukt: %d
+and %d more, see the log file.
+en nog %d, zie het protocolbestand.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+De spiegeling gebruikt nu hoogstens %1 verbindingen, %2 bytes/s en %3 nieuwe verbindingen per seconde.
+These options were lowered to the safety limits:
+Deze opties zijn verlaagd tot de veiligheidslimieten:
+These options were refused and did not change:
+Deze opties zijn geweigerd en niet gewijzigd:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+De browser is geëindigd op %s, niet op de site waar je begon. Controleer het adres voordat je verdergaat.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+Er is niets nieuws gedownload, dus er zijn geen bestanden gewijzigd.\nZie protocolbestand(en) voor de reden.
+Cannot open a web browser for %1
+Kan geen webbrowser openen voor %1
+This number is too large, or written in a way HTTrack cannot read.
+Dit getal is te groot, of geschreven op een manier die HTTrack niet kan lezen.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Qt-interface: Eduard Kalinowski en Xavier Roche
+HTTrack stopped the mirror because of an error.
+HTTrack heeft de spiegeling gestopt vanwege een fout.
+The cache in the hts-cache folder could not be written.
+De cache in de map hts-cache kon niet worden geschreven.
+Could not connect to the server. Check the address and your network.
+Kan geen verbinding maken met de server. Controleer het adres en je netwerk.
+The site's name could not be found. Check the address and your network.
+De naam van de site is niet gevonden. Controleer het adres en je netwerk.
+The mirror reached its maximum number of links.
+De spiegeling heeft het maximum aantal links bereikt.
+The size limit stopped the mirror before anything was downloaded.
+De groottelimiet heeft de spiegeling gestopt voordat er iets was gedownload.
+The time limit stopped the mirror before anything was downloaded.
+De tijdslimiet heeft de spiegeling gestopt voordat er iets was gedownload.
+Could not connect to the proxy. Check your proxy settings.
+Kan geen verbinding maken met de proxy. Controleer je proxy-instellingen.
+The mirror was stopped before anything was downloaded.
+De spiegeling is gestopt voordat er iets was gedownload.
+The WARC archive could not be written completely.
+Het WARC-archief kon niet volledig worden geschreven.
+The file %s could not be written.
+Het bestand %s kon niet worden geschreven.
+Recent projects
+Recente projecten
+HTTrack ignores these words from the Scan Rules box:
+HTTrack negeert deze woorden uit het vak Filter:
+Start the mirror anyway?
+De spiegeling toch starten?
+Use the system proxy: %1
+Gebruik de systeemproxy: %1
+This transfer is over.
+Deze overdracht is afgelopen.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+De door de gebruiker gedefinieerde structuur is niet gebruikt: ze is leeg, te lang of geweigerd door de engine.\nDe spiegeling gebruikt de standaardnamen.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Het Windows-netwerk (Winsock) kon niet worden gestart, dus de spiegeling kan niet worden uitgevoerd.

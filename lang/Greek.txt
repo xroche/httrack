@@ -1320,3 +1320,73 @@ Host that the last two rules apply to
 Host that the last two rules apply to
 File transfer to show
 File transfer to show
+and %1 more
+και %1 ακόμη
+Sound and notice when a mirror ends
+Ήχος και ειδοποίηση όταν τελειώνει μια αντιγραφή
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+Αυτό το αρχείο δεν αποθηκεύτηκε, επειδή το HTTraQt δεν μπορεί να το γράψει ή επειδή είναι σύνδεσμος:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Η αντιγραφή δεν ξεκίνησε, επειδή το πλαίσιο Διευθύνσεις Web περιέχει λέξεις που το HTTraQt δεν θα περάσει στη μηχανή:\n\n%1\n\nΑφαιρέστε τις και δοκιμάστε ξανά.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+Η αντιγραφή δεν ξεκίνησε, επειδή το HTTrack δεν μπορεί να χρησιμοποιήσει αυτή τη λέξη από το πλαίσιο Διευθύνσεις Web:\n\n%1\n\nΔιορθώστε ή αφαιρέστε αυτή τη λέξη και δοκιμάστε ξανά. Μη βάζετε διπλά εισαγωγικά γύρω από μια διεύθυνση.
+(%1 more characters not shown)
+(%1 ακόμη χαρακτήρες δεν εμφανίζονται)
+Links that failed on the network: %d
+Links που απέτυχαν στο δίκτυο: %d
+and %d more, see the log file.
+και %d ακόμη, δείτε το αρχείο γεγονότων.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+Η αντιγραφή χρησιμοποιεί τώρα το πολύ %1 συνδέσεις, %2 bytes/s και %3 νέες συνδέσεις ανά δευτερόλεπτο.
+These options were lowered to the safety limits:
+Αυτές οι επιλογές μειώθηκαν στα όρια ασφαλείας:
+These options were refused and did not change:
+Αυτές οι επιλογές απορρίφθηκαν και δεν άλλαξαν:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+Το πρόγραμμα περιήγησης κατέληξε στο %s, όχι στον ιστότοπο από τον οποίο ξεκινήσατε. Ελέγξτε τη διεύθυνση πριν συνεχίσετε.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+Δεν κατέβηκε τίποτα νέο, οπότε δεν άλλαξε κανένα αρχείο.\nΔείτε το αρχείο γεγονότων για την αιτία.
+Cannot open a web browser for %1
+Δεν είναι δυνατό το άνοιγμα προγράμματος περιήγησης για %1
+This number is too large, or written in a way HTTrack cannot read.
+Αυτός ο αριθμός είναι πολύ μεγάλος ή γραμμένος με τρόπο που το HTTrack δεν μπορεί να διαβάσει.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Διεπαφή Qt: Eduard Kalinowski και Xavier Roche
+HTTrack stopped the mirror because of an error.
+Το HTTrack σταμάτησε την αντιγραφή λόγω σφάλματος.
+The cache in the hts-cache folder could not be written.
+Δεν ήταν δυνατή η εγγραφή της cache στον φάκελο hts-cache.
+Could not connect to the server. Check the address and your network.
+Δεν ήταν δυνατή η σύνδεση με τον διακομιστή. Ελέγξτε τη διεύθυνση και το δίκτυό σας.
+The site's name could not be found. Check the address and your network.
+Το όνομα του ιστότοπου δεν βρέθηκε. Ελέγξτε τη διεύθυνση και το δίκτυό σας.
+The mirror reached its maximum number of links.
+Η αντιγραφή έφτασε τον μέγιστο αριθμό links.
+The size limit stopped the mirror before anything was downloaded.
+Το όριο μεγέθους σταμάτησε την αντιγραφή πριν κατέβει οτιδήποτε.
+The time limit stopped the mirror before anything was downloaded.
+Το χρονικό όριο σταμάτησε την αντιγραφή πριν κατέβει οτιδήποτε.
+Could not connect to the proxy. Check your proxy settings.
+Δεν ήταν δυνατή η σύνδεση με τον proxy. Ελέγξτε τις ρυθμίσεις proxy.
+The mirror was stopped before anything was downloaded.
+Η αντιγραφή σταμάτησε πριν κατέβει οτιδήποτε.
+The WARC archive could not be written completely.
+Δεν ήταν δυνατή η πλήρης εγγραφή του αρχείου WARC.
+The file %s could not be written.
+Δεν ήταν δυνατή η εγγραφή του αρχείου %s.
+Recent projects
+Πρόσφατες εργασίες
+HTTrack ignores these words from the Scan Rules box:
+Το HTTrack αγνοεί αυτές τις λέξεις από το πλαίσιο Κανόνες Αναζήτησης:
+Start the mirror anyway?
+Να ξεκινήσει η αντιγραφή παρ' όλα αυτά;
+Use the system proxy: %1
+Χρήση του proxy του συστήματος: %1
+This transfer is over.
+Αυτή η μεταφορά τελείωσε.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+Η δομή που ορίστηκε από τον χρήστη δεν χρησιμοποιήθηκε: είναι κενή, πολύ μεγάλη ή απορρίφθηκε από τη μηχανή.\nΗ αντιγραφή θα χρησιμοποιήσει την προεπιλεγμένη ονομασία.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Δεν ήταν δυνατή η εκκίνηση της δικτύωσης των Windows (Winsock), οπότε η αντιγραφή δεν μπορεί να εκτελεστεί.
