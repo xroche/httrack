@@ -1539,6 +1539,8 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
        headers on purpose */
     const hts_boolean link_probe =
         back[p].testmode && back[p].url_sav[0] == '\0';
+    /* a type probe reads no body either, so its size is the header count */
+    const hts_boolean type_probe = back[p].head_request != 0;
 
     /* A cut body is still this reply's, so keep it rather than restore the
        previous copy, which would then pass as this reply. */
@@ -1546,7 +1548,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
                                    statuscode_is_http(back[p].r.statuscode) &&
                                    !opt->tolerant;
 
-    if (skip_cache) {
+    if (skip_cache && !type_probe) {
       hts_log_print(opt, LOG_WARNING,
                     "incomplete transfer (expected " LLintP
                     " bytes, got " LLintP
@@ -1560,7 +1562,9 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 
     if ((bad_length || cut_chunked) && !link_probe &&
         statuscode_is_http(back[p].r.statuscode) && !opt->tolerant) {
-      if (cut_chunked) {
+      if (type_probe) {
+        /* no body to report on */
+      } else if (cut_chunked) {
         hts_log_print(
             opt, LOG_WARNING,
             "truncated chunked transfer (terminating chunk missing, got " LLintP
