@@ -402,7 +402,6 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
             hts_invalidate_link(opt, ptr); // invalidate hashtable entry
             // record the new link
             {
-              hts_skip_begin(opt);
               if (url_savename(&savedmoved, NULL,
                                heap_at(opt, heap_at(opt, ptr)->precedent)->adr,
                                heap_at(opt, heap_at(opt, ptr)->precedent)->fil,
