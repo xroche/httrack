@@ -123,12 +123,7 @@ if grep -qaF 'first-d' "$dir/in.zip.arc"; then
 fi
 
 # The client's side: both listings, the catalog, and every page at its URL.
-launch_proxytrack() {
-    proxytrack "127.0.0.1:$proxyport" "127.0.0.1:$icpport" \
-        "$dir/in.zip" "$dir/in.arc" "$dir/in.ndx" >"$ptlog" 2>&1 &
-    ptpid=$!
-}
-start_proxytrack "$dir/pt" launch_proxytrack
+start_proxytrack_files "$dir/pt" "$dir/in.zip" "$dir/in.arc" "$dir/in.ndx"
 
 "$python" - "$proxyport" <<'EOF' || fail_dump "proxytrack served a login, or lost a page" "$ptlog"
 import http.client, sys

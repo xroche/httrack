@@ -11,22 +11,13 @@ set -euo pipefail
 
 python=$(find_python) || skip "python3 missing"
 
-server=$(nativepath "$top_srcdir/tests/clean-urls-redirect-server.py")
+server=$top_srcdir/tests/clean-urls-redirect-server.py
 serve=$(nativepath "$top_srcdir/tests/clean-urls-serve.py")
 tmpdir=$(mktemp -d)
-serverpid=
-tlspid=
+cleanup_push rm -rf "$tmpdir"
 
-cleanup() {
-    stop_server "$serverpid"
-    stop_server "$tlspid"
-    rm -rf "$tmpdir"
-}
-cleanup_push cleanup
-
-"$python" "$server" "$(nativepath "$tmpdir/switch")" >"$tmpdir/srv.out" 2>"$tmpdir/srv.err" &
-serverpid=$!
-port=$(discover_server_port "$tmpdir/srv.out" "$serverpid") || exit 1
+script_server_start "$tmpdir/srv" "$server" "$(nativepath "$tmpdir/switch")"
+port=$SCRIPT_PORT
 
 crawl() { # crawl NAME [extra httrack args...]
     local name=$1 rc=0
@@ -210,10 +201,8 @@ test "$(log_count off 'does not answer at its URL')" -eq 0 ||
 # https: the moved page keeps the scheme of the live URL
 if test "${HTTPS_SUPPORT:-}" != "no"; then
     make_tls_pem "$tmpdir"
-    "$python" "$server" --tls "$(nativepath "$tmpdir/both.pem")" \
-        >"$tmpdir/tls.out" 2>"$tmpdir/tls.err" &
-    tlspid=$!
-    port=$(discover_server_port "$tmpdir/tls.out" "$tlspid") || exit 1
+    script_server_start "$tmpdir/tls" "$server" --tls "$(nativepath "$tmpdir/both.pem")"
+    port=$SCRIPT_PORT
     scheme=https start=/c5/a crawl tls --clean-urls
     has_text tls c5/a/index.html "URL=https://127.0.0.1:$port/c5/a"
 fi

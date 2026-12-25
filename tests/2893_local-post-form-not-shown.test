@@ -14,12 +14,7 @@ python=$(find_python) || skip "python3 missing"
 require_httrack
 
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_postform.XXXXXX") || exit 1
-serverpid=
-cleanup() {
-    stop_server "$serverpid"
-    rm -rf "$tmpdir"
-}
-cleanup_push cleanup
+cleanup_push rm -rf "$tmpdir"
 
 wire=$tmpdir/wire
 fail_dump_var wire
@@ -56,10 +51,8 @@ srv = HTTPServer(("127.0.0.1", 0), Handler)
 print("PORT %d" % srv.server_address[1], flush=True)
 srv.serve_forever()
 PYEOF
-"$python" "$(nativepath "$tmpdir/server.py")" "$(nativepath "$wire")" \
-    >"$tmpdir/server.out" 2>"$tmpdir/server.err" &
-serverpid=$!
-port=$(discover_server_port "$tmpdir/server.out" "$serverpid") || exit 1
+script_server_start "$tmpdir/server" "$tmpdir/server.py" "$(nativepath "$wire")"
+port=$SCRIPT_PORT
 
 # A query before the token belongs to the page, so it stays.
 for query in '' '?a=1'; do

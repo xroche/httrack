@@ -12,22 +12,12 @@ set -euo pipefail
 skip_on_windows "the mirror keeps ':' and '~' in names only off Windows"
 python=$(find_python) || skip "python3 missing"
 
-site=$(nativepath "$top_srcdir/tests/clean-urls-site-server.py")
-serve=$(nativepath "$top_srcdir/tests/clean-urls-serve.py")
+serve=$top_srcdir/tests/clean-urls-serve.py
 tmpdir=$(mktemp -d)
-serverpid=
-staticpid=
+cleanup_push rm -rf "$tmpdir"
 
-cleanup() {
-    stop_server "$staticpid"
-    stop_server "$serverpid"
-    rm -rf "$tmpdir"
-}
-cleanup_push cleanup
-
-"$python" "$site" >"$tmpdir/srv.out" 2>"$tmpdir/srv.err" &
-serverpid=$!
-port=$(discover_server_port "$tmpdir/srv.out" "$serverpid") || exit 1
+script_server_start "$tmpdir/srv" "$top_srcdir/tests/clean-urls-site-server.py"
+port=$SCRIPT_PORT
 host=127.0.0.1_$port
 
 crawl() { # crawl NAME START [extra httrack args...]
@@ -180,11 +170,9 @@ assert_eq 0 "$(log_lines off 'cannot be copied to Windows')" "off colon warning"
 
 # Serve a mirror without queries in its links, as a static server would
 crawl static / --clean-urls -%q0
-"$python" "$serve" serve "$(nativepath "$tmpdir/static/$host")" \
-    >"$tmpdir/static.port" 2>"$tmpdir/static.err" &
-staticpid=$!
-sport=$(discover_server_port "$tmpdir/static.port" "$staticpid") || exit 1
-"$python" "$serve" get "$sport" / /about /node/12 /wiki/Main_Page \
+script_server_start "$tmpdir/static" "$serve" serve "$(nativepath "$tmpdir/static/$host")"
+sport=$SCRIPT_PORT
+"$python" "$(nativepath "$serve")" get "$sport" / /about /node/12 /wiki/Main_Page \
     /wiki/Node.js /wiki/Talk%3AFoo /wiki/D.C. /blog/ /blog/2024/05/hello/ \
     /docs/index.html /old/page.html /feed /logo.png /a /pdf/a/ /~jdoe/ \
     /Upper.HTM /x.shtml /missing /about.php "/forum?page=2" /a/ /~hts-tmp/ \

@@ -13,17 +13,9 @@ import argparse
 import os
 import re
 import sys
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 
-PDF = b"%PDF-1.4\n%probe\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
-
-
-def page(title, links=()):
-    body = "".join('<a href="%s">%s</a>\n' % (u, u) for u in links)
-    return (
-        "<html><head><title>%s</title></head><body><h1>%s</h1>\n%s"
-        "</body></html>\n" % (title, title, body)
-    ).encode()
+from testserverlib import PDF, page, serve
 
 
 INDEX_LINKS = [
@@ -156,20 +148,4 @@ class H(BaseHTTPRequestHandler):
             self.wfile.write(b)
 
 
-class Server(ThreadingHTTPServer):
-    request_queue_size = 32  # BSD/macOS drop connections at Python's default 5
-
-
-# The shell greps these lines anchored, and a native python writes CRLF.
-sys.stdout.reconfigure(newline="\n")
-sys.stderr.reconfigure(newline="\n")
-
-srv = Server(("127.0.0.1", 0), H)
-if ARGS.tls:
-    import ssl
-
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    ctx.load_cert_chain(certfile=ARGS.tls)
-    srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
-print("PORT %d" % srv.server_address[1], flush=True)
-srv.serve_forever()
+serve(H, tls=ARGS.tls)

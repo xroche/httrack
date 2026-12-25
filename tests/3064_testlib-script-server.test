@@ -1,0 +1,36 @@
+#!/bin/bash
+#
+# script_server_start reports its server's port and stops the server on exit.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+python=$(find_python) || skip "python3 missing"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_scriptsrv.XXXXXX")
+cleanup_push rm -rf "$tmpdir"
+
+# A child shell, so its exit runs the stop the helper registered.
+# shellcheck disable=SC2016 # expanded by the child
+bash -c '. "$1/testlib.sh"
+python=$2
+script_server_start "$3/srv" "$1/retry-after-server.py"
+printf "%s %s\n" "$SCRIPT_PID" "$SCRIPT_PORT" >"$3/ids"
+"$python" -c "import socket, sys; socket.create_connection((\"127.0.0.1\", int(sys.argv[1])), 10).close()" "$SCRIPT_PORT" ||
+    fail "nothing listens on reported port $SCRIPT_PORT"' _ "$testdir" "$python" "$tmpdir"
+read -r pid port <"$tmpdir/ids"
+assert_match '^[0-9]+$' "$port" "reported port"
+ok "the server answered on its reported port $port"
+
+for _ in $(seq 50); do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.1
+done
+if kill -0 "$pid" 2>/dev/null; then
+    stop_server "$pid"
+    fail "the server $pid outlived the shell that started it"
+fi
+ok "the server stopped when its shell exited"
+echo PASS

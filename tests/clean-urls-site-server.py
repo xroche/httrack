@@ -11,9 +11,10 @@ With a second argument "types", the home page also links /b and /c.
 import hashlib
 import os
 import sys
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 
-PDF = b"%PDF-1.4\n%fixture\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+from testserverlib import PDF, page, serve
+
 PNG = (
     b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
     b"\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\x0f"
@@ -21,14 +22,6 @@ PNG = (
 )
 RSS = b'<?xml version="1.0"?><rss version="2.0"><channel></channel></rss>\n'
 SWITCH = sys.argv[1] if len(sys.argv) > 1 else None
-
-
-def page(title, links=(), head=""):
-    body = "".join('<a href="%s">%s</a>\n' % (u, u) for u in links)
-    return (
-        "<html><head><title>%s</title>%s</head><body><h1>%s</h1>\n%s"
-        "</body></html>\n" % (title, head, title, body)
-    ).encode()
 
 
 HOME_LINKS = [
@@ -183,14 +176,4 @@ class H(BaseHTTPRequestHandler):
         self.log(code)
 
 
-class Server(ThreadingHTTPServer):
-    request_queue_size = 32  # BSD/macOS drop connections at Python's default 5
-
-
-# The shell greps these lines anchored, and a native python writes CRLF.
-sys.stdout.reconfigure(newline="\n")
-sys.stderr.reconfigure(newline="\n")
-
-srv = Server(("127.0.0.1", 0), H)
-print("PORT %d" % srv.server_address[1], flush=True)
-srv.serve_forever()
+serve(H)
