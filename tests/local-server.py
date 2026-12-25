@@ -3026,6 +3026,32 @@ class Handler(SimpleHTTPRequestHandler):
         if self.command != "HEAD":
             self.wfile.write(body)
 
+    # -%N0 probes each .php with a HEAD, whose header size is not the page's
+    # Content-Length (3058); cut.php then truncates its GET body.
+    def route_headprobe_index(self):
+        self.send_html(
+            '\t<a href="big.php">big</a> <a href="cut.php">cut</a>'
+            ' <a href="moved.php">moved</a> <a href="small.php">small</a>\n'
+        )
+
+    def route_headprobe_big(self):
+        self.send_raw(b"<html><body>" + b"x" * 5000 + b"</body></html>\n", "text/html")
+
+    def route_headprobe_cut(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html")
+        self.send_header("Content-Length", "5000")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(b"<html><body>" + b"y" * 88)
+
+    def route_headprobe_small(self):
+        self.send_raw(b"tiny page\n", "text/html")
+
+    def route_headprobe_moved(self):
+        self.send_raw(b"m" * 600, "text/html", (("Location", "big.php"),), status=302)
+
     def route_chunked_index(self):
         self.send_html('\t<a href="page.html">chunked</a>\n')
 
@@ -6439,6 +6465,11 @@ class Handler(SimpleHTTPRequestHandler):
         "/alias206/Blob.bin": route_alias206_upper,
         "/alias206/blob.bin": route_alias206_lower,
         "/size/index.html": route_size_index,
+        "/headprobe/index.html": route_headprobe_index,
+        "/headprobe/big.php": route_headprobe_big,
+        "/headprobe/cut.php": route_headprobe_cut,
+        "/headprobe/moved.php": route_headprobe_moved,
+        "/headprobe/small.php": route_headprobe_small,
         "/size/oversize.bin": route_size_oversize,
         "/chunked/index.html": route_chunked_index,
         "/chunked/page.html": route_chunked_page,
