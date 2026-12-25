@@ -82,11 +82,15 @@ htsblk cache_read(httrackp *opt, cache_back *cache, const char *adr,
    run keeps its save name (#1421). `url_save` is the copy on disk. */
 void cache_keep_previous(httrackp *opt, cache_back *cache, const char *url_adr,
                          const char *url_fil, const char *url_save);
-/* May a kept copy move from its previous name to its new one? Not over a file,
-   nor out of a name a link of this run is saved under. */
-HTS_CHECK_RESULT hts_boolean cache_may_move_previous(httrackp *opt,
-                                                     const char *from,
-                                                     const char *to);
+/* May the kept copy saved as PREV in the last mirror take the name TO? Not
+   when another link of this run is saved under PREV. */
+HTS_CHECK_RESULT hts_boolean hts_kept_may_move(const httrackp *opt,
+                                               const char *prev,
+                                               const char *to);
+/* Move a kept copy from FROM to TO on update, making TO's folder. Call only
+   after hts_kept_may_move(). Replaces a file at TO. Did it move? */
+HTS_CHECK_RESULT hts_boolean hts_move_kept(httrackp *opt, const char *from,
+                                           const char *to);
 htsblk cache_read_ro(httrackp *opt, cache_back *cache, const char *adr,
                      const char *fil, const char *save, hts_buf location);
 /* Like cache_read, but also yields broken and kept entries (#1421). Optional

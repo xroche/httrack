@@ -38,18 +38,30 @@ crawl() {
         "${@:2}" "$url" || true
 }
 
-# PAGE:LINKS
-for spec in swap:2 chain:3; do
-    IFS=: read -r page links <<<"$spec"
+# assert_fulls PAGE PASS N: the pass downloaded N files. A copy whose old name
+# another link took is downloaded, and nothing else is.
+assert_fulls() {
+    local got
+    got=$(grep -c NSWAP-FULL "$SRV_LOG" || true)
+    test "$got" -eq "$3" || fail_dump "${1}: pass ${2} downloaded ${got}, want ${3}" "$SRV_LOG"
+    : >"$SRV_LOG"
+}
+
+# PAGE:LINKS:FULLS, where FULLS is what the first update downloads
+for spec in swap:2:1 chain:3:2; do
+    IFS=: read -r page links fulls <<<"$spec"
     printf '[%s] ..\t' "$page"
     out="${tmpdir}/${page}"
     mkdir "$out"
     url="http://127.0.0.1:${SRV_PORT}/nswap/${page}.html"
     crawl 1 -N '%h%p/%n%[a].%t'
     check_own "$out" "$page" "$links"
+    : >"$SRV_LOG"
     crawl 2 --update -%D0 -N '%h%p/%n%[b].%t'
     check_own "$out" "$page" "$links"
+    assert_fulls "$page" 2 "$fulls"
     crawl 3 --update -%D0 -N '%h%p/%n%[b].%t'
     check_own "$out" "$page" "$links"
+    assert_fulls "$page" 3 0
     echo "OK"
 done

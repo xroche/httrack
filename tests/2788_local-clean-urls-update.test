@@ -67,11 +67,10 @@ diff "$tmpdir/tree1" "$tmpdir/tree2" >"$tmpdir/tree.diff" ||
 # a redirect to the page /c2.
 test -f "$mirror/b.pdf" || fail "first: b.pdf missing"
 touch "$tmpdir/switch"
-# /a/ is fetched again, because the name it moves to is still taken.
+# /a/ keeps its copy, which replaces the stale page of /a at its new name.
 mark
 run update2 --update -O "$tmpdir/m" -%v0 -q
 assert_eq 'REQ GET /a 200
-REQ GET /a/ 200
 REQ GET /b 200
 REQ GET /c 301
 REQ GET /c2 200
@@ -92,11 +91,11 @@ assert_eq 'href="about/" href="node/12/" href="wiki/Main_Page/" href="blog/" hre
 
 # The same command without the option prints a warning, keeps today's names
 # and purges the old ones.
-# /about moves onto the name /about.php holds, so both are fetched again.
+# /about moves onto the name /about.php held, so only /about.php is fetched
+# again.
 mark
 run off "$url" -O "$tmpdir/m" "${common[@]}"
-assert_eq 'REQ GET /about 200
-REQ GET /about.php 200
+assert_eq 'REQ GET /about.php 200
 REQ GET /c 301
 REQ GET /missing 404
 REQ GET /moved 301
