@@ -229,6 +229,13 @@ static int st_wizardfilter(httrackp *opt, int argc, char **argv) {
     emits(&f, 0, 7, "h.example", fil, HTS_FALSE, "+h.example/d/*[file]",
           __LINE__);
     emits(&f, 0, 0, "h.example", fil, HTS_FALSE, "", __LINE__);
+    /* a scope rule counts only the '*' of the suffix it copies */
+    url[0] = '\0';
+    for (i = 0; i <= HTS_WIZARD_STARS_MAX; i++)
+      strcatbuff(url, "*");
+    strcatbuff(url, ".w*.example.org");
+    emits(&f, 0, HTS_WIZARD_SCOPE_INCLUDE + 1, url, "/x", HTS_FALSE,
+          "+*.w*(\\*).example.org/*", __LINE__);
   }
   /* a starry rule one byte too long for the slot is refused, not clipped */
   {
