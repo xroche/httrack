@@ -151,6 +151,8 @@ htsserver_start() {
             test "$((SECONDS - start))" -lt 60 || break
             poll_wait 0.1
         done
+        # A server that announces and exits between two ticks still came up.
+        test -n "${HTS_URL}" || htsserver_announced
         test -z "${HTS_URL}" || break
         # Only a lost bind is worth redrawing; anything else is a regression.
         grep -qE "${BIND_LOST}" "${HTS_LOG}" ||
