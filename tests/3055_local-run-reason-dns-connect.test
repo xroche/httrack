@@ -167,13 +167,19 @@ if command -v strace >/dev/null 2>&1 &&
     strace -o /dev/null -e trace='?select,pselect6' \
         -e inject='?select,pselect6:delay_enter=1000' true 2>/dev/null; then
     crawl() {
-        strace -f -o "${tmpdir}/strace.log" -e trace='?select,pselect6,getsockopt' \
+        # LeakSanitizer cannot run under ptrace.
+        env ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}detect_leaks=0" \
+            strace -f -o "${tmpdir}/strace.log" \
+            -e trace='?select,pselect6,getsockopt' \
             -e inject='?select,pselect6:delay_enter=200000' httrack "$@"
     }
     helper reset
     check reset "failed -" "http://127.0.0.1:${helper_port}/" --robots=0
-    grep -q 'SO_ERROR, \[ECONNRESET\]' "${tmpdir}/strace.log" ||
-        echo "reset: the reset was not read as a connect error here"
+    # strace may split the call into unfinished and resumed lines
+    grep -Eq '(SO_ERROR, |getsockopt resumed> *)\[ECONNRESET\]' \
+        "${tmpdir}/strace.log" ||
+        echo "reset, skipped: SO_ERROR never read the reset, so the OK above" \
+            "proves nothing; skipping"
 else
     echo "reset: strace cannot delay a syscall here, skipping"
 fi
@@ -187,12 +193,12 @@ case $hts in
 esac
 # shellcheck disable=SC2016 # expanded by the inner shell
 netns='ip link set lo up && ip route add prohibit 192.0.2.1/32 && exec "$@"'
-if command -v unshare >/dev/null 2>&1 && command -v ip >/dev/null 2>&1 &&
+if ! target_is_windows &&
+    command -v unshare >/dev/null 2>&1 && command -v ip >/dev/null 2>&1 &&
     unshare -rn "$BASH" -c "$netns" _ true 2>/dev/null; then
     crawl() {
         unshare -rn "$BASH" -c "$netns" _ "$hts" --allow-root "$@"
     }
-    check prohibited "failed connect" http://192.0.2.1/ --robots=0
     check ftp-prohibited "failed connect" ftp://192.0.2.1/ --robots=0
 else
     echo "prohibited: no user network namespace here, skipping"

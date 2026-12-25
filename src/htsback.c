@@ -4760,7 +4760,9 @@ static void back_wait_connect(back_wait_state *w, httrackp *opt,
     const int soerr = connect_socket_error(back[i].r.soc);
 
     if (soerr != 0) {
-      const hts_boolean unanswered = hts_connect_error_is_unanswered(soerr);
+      // after TLS, a soft ICMP error can still show up here
+      const hts_boolean unanswered = !back_was_connected(sback, i) &&
+                                     hts_connect_error_is_unanswered(soerr);
 
       if (back_reconnect_reused(opt, sback, i))
         return;
