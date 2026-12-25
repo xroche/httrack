@@ -46,9 +46,7 @@ crawl() {
 
 # count PATTERN: lines of the log matching PATTERN
 count() {
-    local n
-    n=$(grep -c -- "$1" "$log" || true)
-    echo "$n"
+    count_matching_lines -- "$1" "$log"
 }
 
 crawl plain 0

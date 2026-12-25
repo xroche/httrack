@@ -41,18 +41,22 @@ Please visit our Website: http://www.httrack.com
 
 #ifdef HTS_INTERNAL_BYTECODE
 
-/* Set var to 1 and print the failing file, line and condition when cond holds
-   no more. */
-#define ST_CHECK(var, cond)                                                    \
+/* Set var to 1 and print the failing file, line and msg when cond holds no
+   more. */
+#define ST_CHECK_MSG(var, cond, msg)                                           \
   do {                                                                         \
     if (!(cond)) {                                                             \
-      printf("  FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);                 \
+      printf("  FAIL %s:%d: %s\n", __FILE__, __LINE__, (msg));                 \
       (var) = 1;                                                               \
     }                                                                          \
   } while (0)
 
+/* Same, printing the condition. */
+#define ST_CHECK(var, cond) ST_CHECK_MSG(var, cond, #cond)
+
 /* Same, with the failure condition spelled out. */
 #define ST_FAIL_IF(var, bad) ST_CHECK(var, !(bad))
+#define ST_FAIL_IF_MSG(var, bad, msg) ST_CHECK_MSG(var, !(bad), msg)
 
 /* Decode arg ("hex:FFD8.." or literal text) into buf, clipped and
    NUL-terminated, and return its length. */

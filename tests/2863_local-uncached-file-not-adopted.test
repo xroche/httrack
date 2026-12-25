@@ -27,9 +27,9 @@ case "$reqs" in
 *STALE-*) fail "a file on disk was parsed as a reply: $reqs" ;;
 esac
 # a retry that resumed again would draw a second 206
-n=$(grep -c 'GET /stale/nm.m3u HTTP/1.1" 206' "$SRV_LOG" || true)
+n=$(count_matching_lines 'GET /stale/nm.m3u HTTP/1.1" 206' "$SRV_LOG")
 test "$n" -eq 1 || fail "expected one 206, then whole refetches ($n): $reqs"
-n=$(grep -c 'GET /stale/nm.m3u HTTP/1.1" 304' "$SRV_LOG" || true)
+n=$(count_matching_lines 'GET /stale/nm.m3u HTTP/1.1" 304' "$SRV_LOG")
 test "$n" -ge 2 || fail "the 304 was not followed by a refetch ($n): $reqs"
 
 # A cache entry whose body cannot be read: its 304 needs an unconditional retry.

@@ -2786,22 +2786,22 @@ static int st_reloadidentity(httrackp *opt, int argc, char **argv) {
   for (k = 0; k < sizeof(want) / sizeof(want[0]); k++) {
     char url[] = "http://www.example.com/#httrack-bundle=site";
     char why[1024], head[8192];
-    struct_back *sback = back_new(opt, 2);
+    struct_back *sback;
     cache_back cache;
     hash_struct hash;
     htsblk live;
     int sv[2], b;
     ssize_t n;
 
-    assertf(sback != NULL);
     hts_bundle_free(opt);
     StringCopy(opt->bundle_dir, argv[0]);
     assertf(hts_bundle_take(opt, url) == NULL);
     assertf(hts_bundle_load_all(opt, NULL, HTS_BUF(why)));
     memset(&cache, 0, sizeof(cache));
     cache.hashtable = coucal_new(0);
-    hash_init(opt, &hash, opt->urlhack);
-    opt->hash = &hash;
+    st_mirror_wiring(opt, &sback, &hash, HTS_FALSE);
+    sback = back_new(opt, 2);
+    assertf(sback != NULL);
     assertf(socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
     memset(&live, 0, sizeof(live));
     live.soc = sv[0];
@@ -2835,10 +2835,7 @@ static int st_reloadidentity(httrackp *opt, int argc, char **argv) {
 
     back_delete(opt, &cache, sback, b);
     close(sv[1]);
-    back_free(&sback);
-    hash_free(&hash);
-    opt->hash = NULL;
-    coucal_delete(&cache.hashtable);
+    st_mirror_wiring_free(opt, &cache, &sback, &hash);
   }
   opt->state._hts_in_mirror = 0;
   hts_live_login_free(opt);
@@ -4130,10 +4127,7 @@ static int st_busyslots(httrackp *opt, int argc, char **argv) {
     ST_CHECK(err, back_busy_consistent(sback, HTS_TRUE));
     opt->maxsoc = maxsoc;
   }
-  back_free(&sback);
-  hash_free(&hash);
-  opt->hash = NULL;
-  coucal_delete(&cache.hashtable);
+  st_mirror_wiring_free(opt, &cache, &sback, &hash);
   printf("busyslots self-test: %s\n", err ? "FAILED" : "OK");
   return err ? 1 : 0;
 }
@@ -4311,10 +4305,7 @@ static int st_busyscans(httrackp *opt, int argc, char **argv) {
     ST_CHECK(err, opt->abort_left_partial);
     opt->abort_left_partial = HTS_FALSE;
   }
-  back_free(&sback);
-  hash_free(&hash);
-  opt->hash = NULL;
-  coucal_delete(&cache.hashtable);
+  st_mirror_wiring_free(opt, &cache, &sback, &hash);
   printf("busyscans self-test: %s\n", err ? "FAILED" : "OK");
   return err ? 1 : 0;
 }
@@ -4459,10 +4450,7 @@ static int st_delayedsettled(httrackp *opt, int argc, char **argv) {
     slot->status = STATUS_READY;
     back_delete(opt, &cache, sback, b);
   }
-  back_free(&sback);
-  hash_free(&hash);
-  opt->hash = NULL;
-  coucal_delete(&cache.hashtable);
+  st_mirror_wiring_free(opt, &cache, &sback, &hash);
   printf("delayedsettled self-test: %s\n", err ? "FAILED" : "OK");
   return err ? 1 : 0;
 }
@@ -4595,10 +4583,7 @@ static int st_reqstrings(httrackp *opt, int argc, char **argv) {
   if (sv[1] != INVALID_SOCKET)
     close(sv[1]);
 #endif
-  back_free(&sback);
-  hash_free(&hash);
-  opt->hash = NULL;
-  coucal_delete(&cache.hashtable);
+  st_mirror_wiring_free(opt, &cache, &sback, &hash);
   hts_free_opt(from);
   freet(big);
   printf("reqstrings self-test: %s\n", err ? "FAILED" : "OK");
