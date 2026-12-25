@@ -290,6 +290,16 @@ static size_t html_reference_length(const hts_span v, hts_boolean *sharp) {
   return n + 1;
 }
 
+/* The automaton's next state from "pos" on byte "c". */
+static INSCRIPT inscript_next(const INSCRIPT pos, const unsigned char c) {
+  const int next = inscript_table[pos][c] != INSCRIPT_DEFAULT
+                       ? inscript_table[pos][c]
+                       : inscript_table[pos][INSCRIPT_ANY_CHAR];
+
+  assertf(next > INSCRIPT_DEFAULT && next < INSCRIPT_NSTATES);
+  return (INSCRIPT) next;
+}
+
 /* Is "v", read from template text, still template text up to its end or its
    fragment? A ${...} or a closing backtick there makes it a value the script
    computes at run time. The script reads the raw bytes, and the browser
@@ -301,7 +311,6 @@ static hts_boolean js_template_text_only(const hts_span v) {
 
   for (i = 0; i < v.len; i++) {
     const unsigned char c = (unsigned char) v.p[i];
-    int next;
 
     if (c == '&' && i >= ref_end) {
       hts_boolean sharp = HTS_FALSE;
@@ -315,13 +324,9 @@ static hts_boolean js_template_text_only(const hts_span v) {
     // the browser never sends the fragment
     if (c == '#' && i >= ref_end)
       break;
-    next = inscript_table[pos][c] != INSCRIPT_DEFAULT
-               ? inscript_table[pos][c]
-               : inscript_table[pos][INSCRIPT_ANY_CHAR];
-
-    if (next == INSCRIPT_START)
+    pos = inscript_next(pos, c);
+    if (pos == INSCRIPT_START)
       return HTS_FALSE;
-    pos = (INSCRIPT) next;
   }
   return HTS_TRUE;
 }
@@ -341,6 +346,7 @@ static void hts_automate_lookup(const script_automate *aut) {
          (unsigned char) (*aut->html)[-1] == 0x80 &&
          (unsigned char) (*aut->html)[-2] == 0xE2);
     hts_boolean comment_ends = HTS_FALSE;
+    hts_boolean code;
 
     /* In JavaScript, <!-- comments out the rest of its line, and so does a
        --> at the start of a line. That line opens no regex, template or
@@ -358,16 +364,14 @@ static void hts_automate_lookup(const script_automate *aut) {
         b->html_comment = HTS_TRUE;
       }
     }
+    /* a JavaScript byte outside a <!-- --> line */
+    code = js && !b->html_comment;
     /* In a stylesheet only '/' '*' opens a comment, so read the next byte
        afresh (#139, #2712). Not in <style>, which can run over javascript. */
     if (from == INSCRIPT_SLASH && c != '*' && *aut->css_file) {
       from = INSCRIPT_START;
     }
-    next = inscript_table[from][c];
-    if (next == INSCRIPT_DEFAULT) {
-      next = inscript_table[from][INSCRIPT_ANY_CHAR];
-    }
-    assertf(next > INSCRIPT_DEFAULT && next < INSCRIPT_NSTATES);
+    next = inscript_next(from, c);
     /* a line terminator ends a // comment, and it ends a regex too, because no
        regex spans a line, so it undoes a '/' misread as one */
     if (comment_ends ||
@@ -378,10 +382,10 @@ static void hts_automate_lookup(const script_automate *aut) {
           from == INSCRIPT_ANTISLASH_IN_REGEX_CLASS)))
       next = INSCRIPT_START;
     /* CSS and a non-JavaScript script have neither regex nor template */
-    if (next == INSCRIPT_SLASH && js && !b->html_comment &&
+    if (next == INSCRIPT_SLASH && code &&
         js_slash_opens_regex(*aut->html, *aut->body, b, b->closed)) {
       next = INSCRIPT_SLASH_REGEX;
-    } else if (next == INSCRIPT_TEMPLATE && (!js || b->html_comment)) {
+    } else if (next == INSCRIPT_TEMPLATE && !code) {
       next = INSCRIPT_START;
     }
     /* track each ${ until the '}' that pairs with it */
@@ -405,16 +409,16 @@ static void hts_automate_lookup(const script_automate *aut) {
         }
       }
     }
-    if (from == INSCRIPT_SLASH && next == INSCRIPT_START && js &&
-        !b->html_comment && !comment_ends)
+    if (from == INSCRIPT_SLASH && next == INSCRIPT_START && code &&
+        !comment_ends)
       b->division = HTS_TRUE;
     if ((from == INSCRIPT_START || from == INSCRIPT_SLASH) &&
-        next != INSCRIPT_TEMPLATE && js && !b->html_comment &&
+        next != INSCRIPT_TEMPLATE && code &&
         strchr("(){}?.:", c) != NULL && c != '\0') {
       js_track_bracket(b, *aut->html, *aut->body);
     }
     /* remember the last code byte, so that a comment reads as a blank */
-    if (js && !b->html_comment && next == INSCRIPT_START && !is_realspace(c) &&
+    if (code && next == INSCRIPT_START && !is_realspace(c) &&
         from != INSCRIPT_COMMENT2 && !js_in_space(*aut->html, *aut->body)) {
       const char *const prev = b->last;
 
@@ -740,28 +744,17 @@ hts_boolean hts_dirty_link_is_url(httrackp *opt, hts_span str, char lastc,
 }
 
 /* Can the byte before "at" continue a name, making the keyword the tail of a
-   longer one? A dot glues, because the ".xxx" rows above own property names. */
+   longer one? A dot glues, because the ".xxx" rows above own property names.
+   Above 127 a name may be Unicode, so only a UTF-8 space ends one. */
 static hts_boolean js_glues_keyword(const char *at, const char *buffer) {
-  const unsigned char *const p = (const unsigned char *) at;
   const unsigned char c = (unsigned char) html_prevc(at, buffer);
-  const size_t before = (size_t) (at - buffer);
 
   if (c < 0x80)
-    return hts_isalnum((unsigned char) c) || c == '_' || c == '$' || c == '.';
-  /* Above 127 a name may be Unicode, so only a space ends one. This is every
-     space the language reads as one: U+00A0 (or a lone 0xA0 where the page is
-     not UTF-8, since no continuation byte follows an ASCII one), U+1680,
-     U+2000..200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF. */
-  if (c == 0xA0 && (before < 2 || p[-2] == 0xC2 || p[-2] < 0x80))
+    return hts_isalnum(c) || c == '_' || c == '$' || c == '.';
+  /* a lone 0xA0 is a space where the page is not UTF-8 */
+  if (c == 0xA0 && (at - buffer < 2 || (unsigned char) at[-2] < 0x80))
     return HTS_FALSE;
-  if (before >= 3 && ((p[-3] == 0xE2 && p[-2] == 0x80 &&
-                       (c <= 0x8A || c == 0xA8 || c == 0xA9 || c == 0xAF)) ||
-                      (p[-3] == 0xE1 && p[-2] == 0x9A && c == 0x80) ||
-                      (p[-3] == 0xE2 && p[-2] == 0x81 && c == 0x9F) ||
-                      (p[-3] == 0xE3 && p[-2] == 0x80 && c == 0x80) ||
-                      (p[-3] == 0xEF && p[-2] == 0xBB && c == 0xBF)))
-    return HTS_FALSE;
-  return HTS_TRUE;
+  return !js_in_space(at - 1, buffer);
 }
 
 /* CSS continues an ident across "-", and across U+1680 and U+FEFF, which the

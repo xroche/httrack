@@ -974,6 +974,10 @@ static int parse_selftest_jsimport(httrackp *opt) {
       {"\302\240import(", HTS_TRUE},
       {"\342\200\250import(", HTS_TRUE},
       {"caf\303\251import(", HTS_FALSE},
+      /* a lone 0xA0 is a space where the page is not UTF-8 */
+      {"\240import(", HTS_TRUE},
+      {";\240import(", HTS_TRUE},
+      {"\342\202\240import(", HTS_FALSE},
       /* The walk sees bytes, not syntax, so a commented-out call reads as one.
          The parser's comment automaton is what never asks here. */
       {"// import(", HTS_TRUE},
