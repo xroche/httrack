@@ -3690,6 +3690,18 @@ class Handler(SimpleHTTPRequestHandler):
     def route_maxclose_moved(self):
         self.send_unsized(b"moved", CHUNKCAP_HTML, status=302, location="under.bin")
 
+    # Redirects with a body that a size rule or -m would refuse in a 200.
+    def route_maxclose_moved_sized(self):
+        loc = (("Location", "under.bin"),)
+        self.send_raw(b"moved", CHUNKCAP_HTML, loc, status=302)
+
+    def route_maxclose_moved_big(self):
+        body = chunkcap_body(b"MOVED", MAXCLOSE_LIMIT * 3 // 2)
+        if self.path.endswith("bigclose.html"):
+            self.send_unsized(body, CHUNKCAP_HTML, status=302, location="under.bin")
+        else:
+            self.send_raw(body, CHUNKCAP_HTML, (("Location", "under.bin"),), status=302)
+
     # Control: this page passes the ceiling under a Content-Length.
     def route_maxclose_sized(self):
         self.send_raw(chunkcap_body(b"SIZED", MAXCLOSE_LIMIT * 3 // 2), CHUNKCAP_HTML)
@@ -6558,6 +6570,9 @@ class Handler(SimpleHTTPRequestHandler):
         "/maxclose/under.bin": route_maxclose_under,
         "/maxclose/over.bin": route_maxclose_over,
         "/maxclose/moved.html": route_maxclose_moved,
+        "/maxclose/movedsized.html": route_maxclose_moved_sized,
+        "/maxclose/movedbig.html": route_maxclose_moved_big,
+        "/maxclose/movedbigclose.html": route_maxclose_moved_big,
         "/maxclose/mid.bin": route_maxclose_mid,
         "/maxclose/held.bin": route_maxclose_held,
         "/maxclose/heldchunked.bin": route_maxclose_heldchunked,

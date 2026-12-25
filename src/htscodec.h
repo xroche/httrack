@@ -76,9 +76,6 @@ extern HTS_CHECK_RESULT int hts_codec_unpack_max(hts_codec codec,
 /* Return hts_codec_maxout(in_size), lowered to cap if cap > 0. */
 extern LLint hts_codec_budget(LLint in_size, LLint cap);
 
-/* Decoded bodies cap at user_cap (-m) when > 0, else 256 MiB. */
-extern LLint hts_codec_decode_cap(LLint user_cap);
-
 /* Does cap, rather than the built-in limit, set the budget for in_size? */
 extern hts_boolean hts_codec_cap_binds(LLint in_size, LLint cap);
 

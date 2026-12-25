@@ -1282,7 +1282,12 @@ hts_boolean hts_link_is_foreign_asset(httrackp *opt, int ptr) {
                                                   heap_at(opt, parent)->adr));
 }
 
-// tester taille
+hts_boolean hts_size_rules_refuse(httrackp *opt, const char *adr,
+                                  const char *fil, LLint bytes) {
+  return hts_testlinksize(opt, adr, fil, bytes / 1024) == -1;
+}
+
+/* Filter verdict for adr/fil at size KiB: -1 refuse, 1 accept, 0 no rule. */
 int hts_testlinksize(httrackp * opt, const char *adr, const char *fil, LLint size) {
   int jok = 0;
 

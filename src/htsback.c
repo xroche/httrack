@@ -51,8 +51,18 @@ Please visit our Website: http://www.httrack.com
 #endif
 /* END specific definitions */
 
-static int back_checksize(httrackp *opt, lien_back *eback,
-                          int check_only_totalsize);
+/* Which limits back_size_refused() applies: size rules, -m, or both. */
+typedef enum {
+  BACK_SIZE_RULES = 1,
+  BACK_SIZE_MAX = 2,
+  BACK_SIZE_ALL = BACK_SIZE_RULES | BACK_SIZE_MAX
+} back_size_check;
+
+static hts_boolean back_size_refused(httrackp *opt, const lien_back *b,
+                                     int statuscode, LLint bytes,
+                                     back_size_check which);
+static hts_boolean back_headers_too_big(httrackp *opt, const lien_back *eback,
+                                        hts_boolean only_totalsize);
 
 #include "htsback.h"
 #include "htsmirror.h"
@@ -1208,9 +1218,9 @@ hts_boolean back_keeps_previous_copy(httrackp *opt, cache_back *cache,
 
   if (r->statuscode != STATUSCODE_TOO_BIG)
     return back_transfer_failed(r->statuscode);
-  // the limits back_checksize() applies: size filter rules, then -m
+  // the limits back_headers_too_big() applies: size filter rules, then -m
   size = fsize_utf8(save);
-  if (size < 0 || hts_testlinksize(opt, adr, fil, size / 1024) == -1)
+  if (size < 0 || hts_size_rules_refuse(opt, adr, fil, size))
     return HTS_FALSE;
   /* -m picks its limit by the copy's own type, which may differ from r's */
   prev = cache_read_including_broken(opt, cache, adr, fil, HTS_BUF(prev_save),
@@ -1420,8 +1430,7 @@ static int back_unpack_checked(httrackp *opt, lien_back *const back,
                                const char **layer, LLint cap) {
   const int size = back_unpack_layers(opt, back, codec, unpacked, layer, cap);
 
-  if (size >= 0 && back->r.statuscode == HTTP_OK &&
-      hts_testlinksize(opt, back->url_adr, back->url_fil, size / 1024) == -1)
+  if (back_size_refused(opt, back, back->r.statuscode, size, BACK_SIZE_RULES))
     return HTS_CODEC_TOOBIG;
   return size;
 }
@@ -1610,9 +1619,8 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
         if (back[p].r.compressed) {
           /* an empty body in memory is not decoded, so judge it here */
           if (back[p].r.size == 0 && !back[p].r.is_write &&
-              back[p].r.statuscode == HTTP_OK &&
-              hts_testlinksize(opt, back[p].url_adr, back[p].url_fil, 0) ==
-                  -1) {
+              back_size_refused(opt, &back[p], back[p].r.statuscode, 0,
+                                BACK_SIZE_RULES)) {
             back[p].r.statuscode = STATUSCODE_TOO_BIG;
             strcpybuff(back[p].r.msg, "File too big");
           }
@@ -1684,11 +1692,11 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
                     deleteaddr(&back[p].r);
                 } else if ((size = back_unpack_checked(
                                 opt, &back[p], codec, unpacked, &layer,
-                                hts_codec_decode_cap(
-                                    is_hypertext_mime(opt,
-                                                      back[p].r.contenttype, "")
-                                        ? back[p].maxfile_html
-                                        : back[p].maxfile_nonhtml))) >= 0) {
+                                /* with no -m, only the ratio guard caps it */
+                                is_hypertext_mime(opt, back[p].r.contenttype,
+                                                  "")
+                                    ? back[p].maxfile_html
+                                    : back[p].maxfile_nonhtml)) >= 0) {
                   hts_boolean sized;
 
                   /* the rename below saves a page too large to load */
@@ -1741,7 +1749,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
                         back[p].url_sav, unpacked);
                   }
                 } else if (size == HTS_CODEC_TOOBIG) {
-                  /* over -m or the default cap once decoded: a verdict */
+                  /* over -m or a size rule once decoded: a verdict */
                   back[p].r.statuscode = STATUSCODE_TOO_BIG;
                   strcpybuff(back[p].r.msg, "File too big");
                   if (!back[p].r.is_write)
@@ -3717,9 +3725,9 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
           /* ensure correct location buffer set */
           back[p].r.location = back[p].location_buffer;
 
-          /* Interdiction taille par le wizard? --> détruire */
-          if (back[p].r.statuscode != -1) {     // pas d'erreur de lecture
-            if (!back_checksize(opt, &back[p], 0)) {
+          /* a cached body over a size limit is dropped */
+          if (back[p].r.statuscode != -1) { // the cache read succeeded
+            if (back_headers_too_big(opt, &back[p], HTS_FALSE)) {
               back_set_finished(opt, sback, p);
               back[p].r.statuscode = STATUSCODE_TOO_BIG;
               if (!back[p].testmode)
@@ -3767,18 +3775,11 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
           htsblk r;
           const hts_boolean cached = cache_header(opt, cache, adr, fil, &r);
 
-          /* Over the size limit? */
-          {
-            LLint save_totalsize = back[p].r.totalsize;
-
-            back[p].r.totalsize = r.totalsize;
-            if (!back_checksize(opt, &back[p], 1)) {
-              r.statuscode = STATUSCODE_INVALID;
-              //
-              back_set_too_big(opt, sback, p);
-              return 0;
-            }
-            back[p].r.totalsize = save_totalsize;
+          /* Is the cached length over a size limit? */
+          if (back_size_refused(opt, &back[p], r.statuscode, r.totalsize,
+                                BACK_SIZE_ALL)) {
+            back_set_too_big(opt, sback, p);
+            return 0;
           }
 
           /* a kept copy that cannot move to save is fetched again */
@@ -4988,11 +4989,11 @@ static hts_boolean back_open_disk_output(httrackp *opt, struct_back *sback,
   // HTS_TE_UNREADABLE failed at the header, so any coding here is one to undo
   const hts_boolean te = back[i].r.transfer_coding != HTS_TE_NONE;
 
-  /* back_checksize() may have deferred this body as one to decode, but it is
-     kept packed, so its coded size is its size on disk. */
+  /* back_headers_too_big() may have deferred this body as one to decode, but
+     it is kept packed, so its coded size is its size on disk. */
   if (back[i].r.compressed && packed && !te && back[i].r.totalsize > 0 &&
-      hts_testlinksize(opt, back[i].url_adr, back[i].url_fil,
-                       back[i].r.totalsize / 1024) == -1) {
+      back_size_refused(opt, &back[i], back[i].r.statuscode,
+                        back[i].r.totalsize, BACK_SIZE_RULES)) {
     back_set_too_big(opt, sback, i);
     return HTS_FALSE;
   }
@@ -5118,8 +5119,8 @@ static void back_refuse_too_big(httrackp *opt, struct_back *sback, int i) {
 /* Does a size rule refuse this 200 body, not decoded later, at size bytes? */
 static hts_boolean back_size_rules_refuse(httrackp *opt, const lien_back *back,
                                           LLint size) {
-  return back->r.statuscode == HTTP_OK && !back->r.compressed &&
-         hts_testlinksize(opt, back->url_adr, back->url_fil, size / 1024) == -1;
+  return !back->r.compressed && back_size_refused(opt, back, back->r.statuscode,
+                                                  size, BACK_SIZE_RULES);
 }
 
 /* Refuse a complete 200 body of unknown length that a size rule refuses, and
@@ -5221,9 +5222,9 @@ static void back_wait_end_transfer(httrackp *opt, cache_back *cache,
   }
 }
 
-/* Refuse slot i as "File too big" once size passes -m, or passes every size
-   bound while a size rule refuses it, and delete a body written straight to
-   disk. Return whether it refused. */
+/* Refuse slot i's 200 body as "File too big" once size passes -m, or passes
+   every size bound while a size rule refuses it, and delete a body written
+   straight to disk. Return whether it refused. */
 static hts_boolean back_refuse_over_max(httrackp *opt, struct_back *sback,
                                         int i, LLint size) {
   const lien_back *const back = &sback->lnk[i];
@@ -5231,8 +5232,7 @@ static hts_boolean back_refuse_over_max(httrackp *opt, struct_back *sback,
   const LLint bound =
       fa_size_bound_max(*opt->filters.filters, *opt->filters.filptr);
 
-  if (!istoobig(opt, size, back->maxfile_html, back->maxfile_nonhtml,
-                back->r.contenttype) &&
+  if (!back_size_refused(opt, back, back->r.statuscode, size, BACK_SIZE_MAX) &&
       (bound < 0 || size / 1024 <= bound ||
        !back_size_rules_refuse(opt, back, size)))
     return HTS_FALSE;
@@ -6151,7 +6151,7 @@ static hts_boolean back_wait_headers(httrackp *opt, cache_back *cache,
 
       /* size refused by the wizard? */
       if (back[i].r.soc != INVALID_SOCKET) {
-        if (!back_checksize(opt, &back[i], 1)) {
+        if (back_headers_too_big(opt, &back[i], HTS_TRUE)) {
           back_set_too_big(opt, sback, i);
         }
       }
@@ -6499,34 +6499,33 @@ void back_wait(struct_back *sback, httrackp *opt, cache_back *cache,
   }
 }
 
-static int back_checksize(httrackp *opt, lien_back *eback,
-                          int check_only_totalsize) {
-  LLint size_to_test;
+/* Does a size rule (RULES) or -m (MAX) refuse b's body at bytes? Both judge
+   only a 200 body, so a redirect keeps its link. */
+static hts_boolean back_size_refused(httrackp *opt, const lien_back *b,
+                                     int statuscode, LLint bytes,
+                                     back_size_check which) {
+  if (statuscode != HTTP_OK || bytes < 0)
+    return HTS_FALSE;
+  if ((which & BACK_SIZE_RULES) != 0 &&
+      hts_size_rules_refuse(opt, b->url_adr, b->url_fil, bytes))
+    return HTS_TRUE;
+  return (which & BACK_SIZE_MAX) != 0 &&
+         istoobig(opt, bytes, b->maxfile_html, b->maxfile_nonhtml,
+                  b->r.contenttype);
+}
 
-  if (check_only_totalsize)
-    size_to_test = eback->r.totalsize;
-  else
-    size_to_test = hts_max_i64(eback->r.totalsize, eback->r.size);
-  if (size_to_test >= 0) {
+/* Do the size rules or -m refuse the length the headers announce? */
+static hts_boolean back_headers_too_big(httrackp *opt, const lien_back *eback,
+                                        hts_boolean only_totalsize) {
+  const LLint size = only_totalsize
+                         ? eback->r.totalsize
+                         : hts_max_i64(eback->r.totalsize, eback->r.size);
+  /* A 200 body to decode is judged once decoded, by back_unpack_checked() */
+  const hts_boolean decoded_later =
+      size > 0 && !eback->testmode && back_decodes_body(eback);
 
-    /* A 200 body to decode is judged once decoded, by back_unpack_checked() */
-    const hts_boolean decoded_later =
-        size_to_test > 0 && eback->r.statuscode == HTTP_OK &&
-        !eback->testmode && back_decodes_body(eback);
-
-    if (!decoded_later && hts_testlinksize(opt, eback->url_adr, eback->url_fil,
-                                           size_to_test / 1024) == -1) {
-      return 0;                 /* interdit */
-    }
-
-    /* vérifier taille classique (heml et non html) */
-    if ((istoobig
-         (opt, size_to_test, eback->maxfile_html, eback->maxfile_nonhtml,
-          eback->r.contenttype))) {
-      return 0;                 /* interdit */
-    }
-  }
-  return 1;
+  return back_size_refused(opt, eback, eback->r.statuscode, size,
+                           decoded_later ? BACK_SIZE_MAX : BACK_SIZE_ALL);
 }
 
 /* Grace left to the smooth stop before in-flight transfers are aborted. */

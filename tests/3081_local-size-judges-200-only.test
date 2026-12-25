@@ -1,0 +1,24 @@
+#!/bin/bash
+#
+# A size rule and -m judge only a 200 body, so a redirect keeps its link
+# whether or not it carries a Content-Length.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --log-not-found 'File too big' \
+    --file-matches 'maxclose/under.bin' 'CHUNKCAP-UNDER' \
+    httrack 'BASEURL/maxclose/movedsized.html' '-*/maxclose/*[<1]'
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --log-not-found 'File too big' \
+    --file-matches 'maxclose/under.bin' 'CHUNKCAP-UNDER' \
+    httrack 'BASEURL/maxclose/movedbig.html' '-*/maxclose/moved*[>100]'
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --log-not-found 'File too big' \
+    --file-matches 'maxclose/under.bin' 'CHUNKCAP-UNDER' \
+    httrack 'BASEURL/maxclose/movedbig.html' 'BASEURL/maxclose/movedbigclose.html' \
+    '-m250000,100000'
