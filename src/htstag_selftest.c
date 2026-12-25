@@ -129,13 +129,6 @@ static void dump_page(hts_span in, String *out) {
   }
 }
 
-static int hex_digit(char c) {
-  static const char digits[] = "0123456789abcdef";
-  const char *const at = c != '\0' ? strchr(digits, hts_tolower(c)) : NULL;
-
-  return at != NULL ? (int) (at - digits) : -1;
-}
-
 /* Decode the escaped line into an exact-size block, so ASan sees a read past
    its end. NULL on a bad escape. */
 static char *tag_unescape(hts_span line, size_t *len) {
@@ -154,9 +147,9 @@ static char *tag_unescape(hts_span line, size_t *len) {
       if (at != NULL && *at != '\0') {
         c = to[at - from];
       } else if (i < line.len && line.p[i] == 'x' && line.len - i > 2 &&
-                 hex_digit(line.p[i + 1]) >= 0 &&
-                 hex_digit(line.p[i + 2]) >= 0) {
-        c = (char) (hex_digit(line.p[i + 1]) * 16 + hex_digit(line.p[i + 2]));
+                 hts_ehexh(line.p[i + 1]) >= 0 &&
+                 hts_ehexh(line.p[i + 2]) >= 0) {
+        c = (char) (hts_ehexh(line.p[i + 1]) * 16 + hts_ehexh(line.p[i + 2]));
         i += 2;
       } else {
         freet(buf);

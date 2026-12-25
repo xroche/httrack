@@ -32,6 +32,7 @@ Please visit our Website: http://www.httrack.com
 /* ------------------------------------------------------------ */
 
 #include "htsselftest_int.h"
+#include "htsshared.h"
 
 #include <stdint.h>
 
@@ -1549,8 +1550,7 @@ static int st_warc_teardown(httrackp *opt, int argc, char **argv) {
 static int wacz_test_sha256(hts_span data, hts_buf out) {
   EVP_MD_CTX *c = EVP_MD_CTX_new();
   unsigned char md[EVP_MAX_MD_SIZE];
-  unsigned int mdlen = 0, i;
-  static const char hx[] = "0123456789abcdef";
+  unsigned int mdlen = 0;
   int ok;
   assertf(out.size >= 65);
   if (c == NULL)
@@ -1559,14 +1559,7 @@ static int wacz_test_sha256(hts_span data, hts_buf out) {
        (data.len == 0 || EVP_DigestUpdate(c, data.p, data.len) == 1) &&
        EVP_DigestFinal_ex(c, md, &mdlen) == 1 && mdlen == 32;
   EVP_MD_CTX_free(c);
-  if (!ok)
-    return 0;
-  for (i = 0; i < 32; i++) {
-    out.p[i * 2] = hx[md[i] >> 4];
-    out.p[i * 2 + 1] = hx[md[i] & 0x0F];
-  }
-  out.p[64] = '\0';
-  return 1;
+  return ok && hts_hex_encode(hts_span_at((const char *) md, 32), out);
 }
 
 /* One unzipped WACZ member: name, raw bytes, and the ZIP compression method. */

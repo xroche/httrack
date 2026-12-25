@@ -25,7 +25,7 @@ would dishonor our work and waste the many hours we have spent on it.
 Please visit our Website: http://www.httrack.com
 */
 /* ------------------------------------------------------------ */
-/* File: file, URL and socket helpers that htsserver,          */
+/* File: file, URL, socket and hex helpers that htsserver,     */
 /*       proxytrack and libhttrack each compile in, unexported  */
 /* Author: Xavier Roche                                         */
 /* ------------------------------------------------------------ */
@@ -234,4 +234,24 @@ T_SOC hts_shared_listen(SOCaddr *addr, int socktype, int backlog,
   if (lasterr != NULL)
     *lasterr = err;
   return INVALID_SOCKET;
+}
+
+hts_boolean hts_hex_encode(hts_span raw, hts_buf out) {
+  static const char digits[] = "0123456789abcdef";
+  size_t i;
+
+  if (out.size == 0)
+    return HTS_FALSE;
+  if (raw.len > (out.size - 1) / 2) {
+    out.p[0] = '\0';
+    return HTS_FALSE;
+  }
+  for (i = 0; i < raw.len; i++) {
+    const unsigned char c = (unsigned char) raw.p[i];
+
+    out.p[2 * i] = digits[c >> 4];
+    out.p[2 * i + 1] = digits[c & 0x0f];
+  }
+  out.p[2 * raw.len] = '\0';
+  return HTS_TRUE;
 }

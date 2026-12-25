@@ -73,6 +73,8 @@ static int st_mhtboundary(httrackp *opt, int argc, char **argv) {
       len = strcspn(b, "\"\r\n");
     }
     ST_CHECK(err, len >= 1 && len <= BOUNDARY_MAX);
+    /* the token is 16 random bytes in hex */
+    ST_CHECK(err, len == strlen("----=_MIMEPart_") + 32 + strlen("_=----"));
     if (len >= 1 && len <= BOUNDARY_MAX) {
       char last[BOUNDARY_MAX + sizeof("----\r\n")];
 

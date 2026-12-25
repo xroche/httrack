@@ -42,6 +42,7 @@ Please visit our Website: http://www.httrack.com
 #include "htscharset.h"
 #include "htstools.h"
 #include "htssafe.h"
+#include "htsshared.h"
 #include "htsarrays.h"
 #include "htszlib.h"
 #include "coucal/coucal.h"
@@ -402,18 +403,8 @@ static int payload_digest_b32(warc_body body, char out[33]) {
 /* ---- SHA-256 hex (WACZ digests; OpenSSL-only) ---- */
 
 #if HTS_USEOPENSSL
-static void md32_to_hex(const unsigned char md[32], char out[65]) {
-  static const char hx[] = "0123456789abcdef";
-  int i;
-  for (i = 0; i < 32; i++) {
-    out[i * 2] = hx[md[i] >> 4];
-    out[i * 2 + 1] = hx[md[i] & 0x0F];
-  }
-  out[64] = '\0';
-}
-
 /* Lowercase-hex SHA-256 of s into out[65]. Returns 1 on success. */
-static int sha256_hex_mem(hts_span s, char out[65]) {
+static int sha256_hex_mem(hts_span s, hts_buf out) {
   EVP_MD_CTX *c = EVP_MD_CTX_new();
   unsigned char md[EVP_MAX_MD_SIZE];
   unsigned int mdlen = 0;
@@ -424,13 +415,11 @@ static int sha256_hex_mem(hts_span s, char out[65]) {
        (s.len == 0 || EVP_DigestUpdate(c, s.p, s.len) == 1) &&
        EVP_DigestFinal_ex(c, md, &mdlen) == 1 && mdlen == 32;
   EVP_MD_CTX_free(c);
-  if (ok)
-    md32_to_hex(md, out);
-  return ok;
+  return ok && hts_hex_encode(hts_span_at((const char *) md, 32), out);
 }
 
 hts_boolean hts_sha256_hex_mem(hts_span s, hts_buf out) {
-  if (out.size >= 65 && sha256_hex_mem(s, out.p))
+  if (out.size >= 65 && sha256_hex_mem(s, out))
     return HTS_TRUE;
   if (out.size != 0)
     out.p[0] = '\0';
@@ -467,9 +456,7 @@ hts_boolean hts_sha256_hex_file(const char *path, hts_buf out) {
        mdlen == 32;
   EVP_MD_CTX_free(c);
   fclose(fp);
-  if (ok)
-    md32_to_hex(md, out.p);
-  return ok ? HTS_TRUE : HTS_FALSE;
+  return ok && hts_hex_encode(hts_span_at((const char *) md, 32), out);
 }
 #endif
 
@@ -950,7 +937,7 @@ static int wacz_add_disk(zipFile zf, const char *zipname, const char *diskpath,
 static int wacz_add_mem(zipFile zf, const char *zipname, hts_span data,
                         const char *resname, wbuf *res, int first) {
   char hex[65];
-  if (res != NULL && !sha256_hex_mem(data, hex))
+  if (res != NULL && !sha256_hex_mem(data, HTS_BUF(hex)))
     return -1;
   if (wacz_open_store(zf, zipname) != ZIP_OK)
     return -1;
@@ -1074,7 +1061,7 @@ static void warc_wacz_package(warc_writer *w) {
 
   /* datapackage-digest.json chains the integrity of datapackage.json. */
   memset(&digest, 0, sizeof(digest));
-  if (!err && sha256_hex_mem(wbuf_span(&dp), dp_hex)) {
+  if (!err && sha256_hex_mem(wbuf_span(&dp), HTS_BUF(dp_hex))) {
     if (wbuf_printf(&digest,
                     "{\"path\": \"datapackage.json\", \"hash\": \"sha256:%s\"}",
                     dp_hex) != 0 ||

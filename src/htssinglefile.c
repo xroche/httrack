@@ -141,14 +141,12 @@ void singlefile_free(httrackp *opt) {
 }
 
 const char *singlefile_intro(httrackp *opt) {
-  static const char hex[] = "0123456789abcdef";
   struct hts_singlefile_state *st;
-  unsigned char raw[SINGLEFILE_SECRET_HEX / 2];
-  size_t i;
+  char secret[SINGLEFILE_SECRET_HEX + 1];
 
   if (opt->singlefile_state != NULL)
     return ((struct hts_singlefile_state *) opt->singlefile_state)->intro;
-  if (!hts_random_bytes(raw, sizeof(raw))) {
+  if (!hts_random_hex(HTS_BUF(secret), SINGLEFILE_SECRET_HEX / 2)) {
     /* A guessable mark is a forgeable one, so there is no safe fallback. */
     hts_log_print(opt, LOG_ERROR,
                   "single-file: no secure random source, nothing will be "
@@ -159,10 +157,7 @@ const char *singlefile_intro(httrackp *opt) {
   if (st == NULL)
     return NULL;
   strcpybuff(st->intro, SINGLEFILE_MARK_INTRO);
-  for (i = 0; i < sizeof(raw); i++) {
-    st->intro[sizeof(SINGLEFILE_MARK_INTRO) - 1 + i * 2] = hex[raw[i] >> 4];
-    st->intro[sizeof(SINGLEFILE_MARK_INTRO) + i * 2] = hex[raw[i] & 15];
-  }
+  strcatbuff(st->intro, secret);
   opt->singlefile_state = st;
   return st->intro;
 }

@@ -37,6 +37,7 @@ Please visit our Website: http://www.httrack.com
 #include "htspsl.h"
 #include "htsalias.h"
 #include "htsbuf.h"
+#include "htsshared.h"
 
 #include <ctype.h>
 #include <limits.h>
@@ -1723,6 +1724,28 @@ static int st_random(httrackp *opt, int argc, char **argv) {
   ST_FAIL_IF(err, !hts_random_bytes(buf, 0));
   for (i = 0; i < (int) sizeof(buf); i++) {
     ST_FAIL_IF(err, buf[i] != 0x5a);
+  }
+  {
+    const hts_span raw = hts_span_at("\x00\x7f\x80\xff\xab", 5);
+    char hex[2 * want + 4];
+
+    memset(hex, 'X', sizeof(hex));
+    ST_FAIL_IF(err, !hts_hex_encode(raw, hts_buf_at(hex, 11)) ||
+                        strcmp(hex, "007f80ffab") != 0 || hex[11] != 'X');
+    /* one byte short of the NUL */
+    memset(hex, 'X', sizeof(hex));
+    ST_FAIL_IF(err, hts_hex_encode(raw, hts_buf_at(hex, 10)) ||
+                        hex[0] != '\0' || hex[1] != 'X');
+    memset(hex, 'X', sizeof(hex));
+    ST_FAIL_IF(err, hts_hex_encode(raw, hts_buf_at(hex, 0)) || hex[0] != 'X');
+    memset(hex, 'X', sizeof(hex));
+    ST_FAIL_IF(err, !hts_random_hex(hts_buf_at(hex, 2 * want + 1), want) ||
+                        strspn(hex, "0123456789abcdef") != 2 * want ||
+                        hex[2 * want] != '\0' || hex[2 * want + 1] != 'X');
+    ST_FAIL_IF(err, hts_random_hex(hts_buf_at(hex, 2 * want), want) ||
+                        hex[0] != '\0');
+    memset(hex, 'X', sizeof(hex));
+    ST_FAIL_IF(err, hts_random_hex(HTS_BUF(hex), want + 1) || hex[0] != '\0');
   }
   return st_verdict("random", err);
 }
@@ -6931,7 +6954,9 @@ const struct selftest_entry selftests_lib[] = {
     {"localtime", "<dir>",
      "hts_localtime() and get_filetime_rfc822()'s GMT labelling (#806)",
      st_localtime},
-    {"random", "", "hts_random_bytes() fills exactly the requested length",
+    {"random", "",
+     "hts_random_bytes() fills exactly the requested length, and the hex "
+     "writers",
      st_random},
     {"structcheck", "<dir>",
      "structcheck path guard and the <name>.txt rename it performs",

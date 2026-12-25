@@ -34,6 +34,7 @@ Please visit our Website: http://www.httrack.com
 #endif
 
 #include "htsrandom.h"
+#include "htsshared.h"
 
 #ifdef _WIN32
 #include "htswin32.h"
@@ -104,4 +105,15 @@ hts_boolean hts_random_bytes(void *buf, size_t len) {
   fclose(fp);
   return got == len ? HTS_TRUE : HTS_FALSE;
 #endif
+}
+
+hts_boolean hts_random_hex(hts_buf out, size_t nbytes) {
+  unsigned char raw[64];
+
+  if (nbytes <= sizeof(raw) && hts_random_bytes(raw, nbytes) &&
+      hts_hex_encode(hts_span_at((const char *) raw, nbytes), out))
+    return HTS_TRUE;
+  if (out.size != 0)
+    out.p[0] = '\0';
+  return HTS_FALSE;
 }
