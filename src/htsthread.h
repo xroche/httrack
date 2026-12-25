@@ -63,8 +63,8 @@ struct htsmutex_s {
    carry no ordering. The compiler, or arm64 hardware, may move the payload
    after the flag and leave a reader with stale data. An aligned 32-bit access
    never tears, so only the ordering needs saying. */
-static HTS_INLINE HTS_UNUSED void hts_store_release_int(volatile int *dst,
-                                                        int value) {
+static inline HTS_UNUSED void hts_store_release_int(volatile int *dst,
+                                                    int value) {
 #ifdef _MSC_VER
   MemoryBarrier();
   *(volatile int *) dst = value;
@@ -73,7 +73,7 @@ static HTS_INLINE HTS_UNUSED void hts_store_release_int(volatile int *dst,
 #endif
 }
 
-static HTS_INLINE HTS_UNUSED int hts_load_acquire_int(const volatile int *src) {
+static inline HTS_UNUSED int hts_load_acquire_int(const volatile int *src) {
 #ifdef _MSC_VER
   const int value = *(const volatile int *) src;
 
@@ -86,9 +86,8 @@ static HTS_INLINE HTS_UNUSED int hts_load_acquire_int(const volatile int *src) {
 
 /* Set *dst to desired if it holds expected, and return whether it did. It takes
    no lock, so a signal handler may call it. */
-static HTS_INLINE HTS_UNUSED hts_boolean hts_cas_int(volatile int *dst,
-                                                     int expected,
-                                                     int desired) {
+static inline HTS_UNUSED hts_boolean hts_cas_int(volatile int *dst,
+                                                 int expected, int desired) {
 #ifdef _MSC_VER
   return InterlockedCompareExchange((volatile LONG *) dst, desired, expected) ==
          expected;
@@ -100,7 +99,7 @@ static HTS_INLINE HTS_UNUSED hts_boolean hts_cas_int(volatile int *dst,
 
 /* Raise *dst to at least value, never lowering it, and return what it held
    before. It takes no lock, so a signal handler may call it. */
-static HTS_INLINE HTS_UNUSED int hts_raise_int(volatile int *dst, int value) {
+static inline HTS_UNUSED int hts_raise_int(volatile int *dst, int value) {
   int cur;
 
   do {
@@ -110,7 +109,7 @@ static HTS_INLINE HTS_UNUSED int hts_raise_int(volatile int *dst, int value) {
 }
 
 /* Add one to a counter other threads also update, and return its new value. */
-static HTS_INLINE HTS_UNUSED int hts_increment_int(volatile int *dst) {
+static inline HTS_UNUSED int hts_increment_int(volatile int *dst) {
 #ifdef _MSC_VER
   return (int) InterlockedIncrement((volatile LONG *) dst);
 #else
@@ -120,7 +119,7 @@ static HTS_INLINE HTS_UNUSED int hts_increment_int(volatile int *dst) {
 
 /* Add delta to a counter other threads also update, and return its new value.
  */
-static HTS_INLINE HTS_UNUSED int hts_add_int(volatile int *dst, int delta) {
+static inline HTS_UNUSED int hts_add_int(volatile int *dst, int delta) {
 #ifdef _MSC_VER
   return (int) InterlockedExchangeAdd((volatile LONG *) dst, delta) + delta;
 #else
@@ -136,7 +135,7 @@ static HTS_INLINE HTS_UNUSED int hts_add_int(volatile int *dst, int delta) {
 #define HTS_LLINT_ATOMIC 1
 #endif
 
-static HTS_INLINE HTS_UNUSED LLint
+static inline HTS_UNUSED LLint
 hts_load_relaxed_llint(const volatile LLint *src) {
 #ifdef _MSC_VER
   return InterlockedCompareExchange64((volatile LONG64 *) src, 0, 0);
@@ -147,8 +146,8 @@ hts_load_relaxed_llint(const volatile LLint *src) {
 #endif
 }
 
-static HTS_INLINE HTS_UNUSED void hts_store_relaxed_llint(volatile LLint *dst,
-                                                          LLint value) {
+static inline HTS_UNUSED void hts_store_relaxed_llint(volatile LLint *dst,
+                                                      LLint value) {
 #ifdef _MSC_VER
   InterlockedExchange64((volatile LONG64 *) dst, value);
 #elif defined(HTS_LLINT_ATOMIC)
@@ -160,7 +159,7 @@ static HTS_INLINE HTS_UNUSED void hts_store_relaxed_llint(volatile LLint *dst,
 
 /* Read a lock hts_mutexlock() may be publishing, as the acquire matching its
    release compare-and-swap. arm64 reorders such loads. */
-static HTS_INLINE HTS_UNUSED htsmutex hts_load_acquire_mutex(htsmutex *src) {
+static inline HTS_UNUSED htsmutex hts_load_acquire_mutex(htsmutex *src) {
 #ifdef _MSC_VER
   /* Every lock runs this, so use a plain volatile read, with a fence only on
      ARM. On x86 the dependent read of the lock body keeps the order. */

@@ -116,7 +116,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   htsblk r;
   htsmoduleStruct str;
   htsmoduleStructExtended stre;
-  int ptr, error = 0, store_errpage = 0;
+  int ptr, error = 0;
+  hts_errpage store_errpage = HTS_ERRPAGE_NONE;
   int makeindex_done = 0, makeindex_links = 0;
   FILE *makeindex_fp = NULL;
   char makeindex_firstlink[HTS_URLMAXSIZE * 2] = "";

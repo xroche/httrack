@@ -190,7 +190,7 @@ hts_cache_read_fields(hts_span block, const hts_cache_field *fields,
 /* Append an entry's first line to headers at *used. A message too long for
    it points at X-StatusMessage instead. Returns HTS_FALSE when the line does
    not fit. */
-static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT hts_boolean hts_cache_status_line(
+static inline HTS_UNUSED HTS_CHECK_RESULT hts_boolean hts_cache_status_line(
     hts_buf headers, size_t *used, int statuscode, const char *msg) {
   const char *const message = strlen(msg) < 32 ? msg : "(See X-StatusMessage)";
 
@@ -199,8 +199,8 @@ static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT hts_boolean hts_cache_status_line(
 }
 
 /* Reset fi, then date it from an RFC 822 Last-Modified value when it parses. */
-static HTS_INLINE HTS_UNUSED void hts_cache_zip_date(zip_fileinfo *fi,
-                                                     const char *lastmodified) {
+static inline HTS_UNUSED void hts_cache_zip_date(zip_fileinfo *fi,
+                                                 const char *lastmodified) {
   memset(fi, 0, sizeof(*fi));
   if (lastmodified[0] != '\0') {
     struct tm buffer;

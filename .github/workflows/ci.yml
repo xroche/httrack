@@ -387,7 +387,7 @@ jobs:
   # each takes about a minute, less than the wait for a runner. Each variant
   # runs even after another fails, so each one reports.
   variants:
-    name: build variants (fuzzers, OpenSSL API, no self-tests)
+    name: build variants (fuzzers, OpenSSL API, no self-tests, -O0)
     runs-on: ${{ vars.SELFHOSTED_ON == '1' && github.actor == 'xroche' && github.triggering_actor == 'xroche' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == 'xroche/httrack' && github.event.pull_request.user.login == 'xroche')) && 'selfhosted-linux' || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@v7
@@ -446,6 +446,16 @@ jobs:
           "$GITHUB_WORKSPACE/configure" CPPFLAGS=-DOPENSSL_NO_DEPRECATED
           # A build with https off would pass vacuously.
           grep -q "define HTS_USEOPENSSL 1" config.h
+          make -j"$(nproc)"
+
+      # Debian's DEB_BUILD_OPTIONS=noopt builds at -O0, which keeps every unused
+      # header helper that is not inline, and the symbols it calls.
+      - name: -O0
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/o0" && cd "$RUNNER_TEMP/o0"
+          "$GITHUB_WORKSPACE/configure" CFLAGS="-g -O0" --enable-werror
           make -j"$(nproc)"
 
       # httrack-android defines HTS_NO_SELFTEST and links with --no-undefined.

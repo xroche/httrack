@@ -50,7 +50,7 @@ typedef enum unescapeFlags {
 } unescapeFlags;
 
 /* Return the value of hex digit c, or -1. */
-static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT int hts_ehexh(const char c) {
+static inline HTS_UNUSED HTS_CHECK_RESULT int hts_ehexh(const char c) {
   if (c >= '0' && c <= '9')
     return c - '0';
   else if (c >= 'a' && c <= 'f')
@@ -62,7 +62,7 @@ static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT int hts_ehexh(const char c) {
 }
 
 /* Return the value of the two hex digits at s, or -1. */
-static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT int hts_ehex(const char *s) {
+static inline HTS_UNUSED HTS_CHECK_RESULT int hts_ehex(const char *s) {
   const int c1 = hts_ehexh(s[0]);
 
   if (c1 >= 0) {

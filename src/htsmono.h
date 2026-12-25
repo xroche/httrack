@@ -44,45 +44,43 @@ typedef struct hts_mono {
   TStamp ms;
 } hts_mono;
 
-static HTS_INLINE HTS_UNUSED hts_mono hts_mono_from_ms(TStamp ms) {
+static inline HTS_UNUSED hts_mono hts_mono_from_ms(TStamp ms) {
   const hts_mono t = {ms};
 
   return t;
 }
 
-static HTS_INLINE HTS_UNUSED hts_mono hts_mono_now(void) {
+static inline HTS_UNUSED hts_mono hts_mono_now(void) {
   return hts_mono_from_ms(mtime_monotonic());
 }
 
 /* A deadline no reading reaches. */
-static HTS_INLINE HTS_UNUSED hts_mono hts_mono_never(void) {
+static inline HTS_UNUSED hts_mono hts_mono_never(void) {
   return hts_mono_from_ms(INT64_MAX);
 }
 
-static HTS_INLINE HTS_UNUSED hts_mono hts_mono_add_ms(hts_mono t, TStamp ms) {
+static inline HTS_UNUSED hts_mono hts_mono_add_ms(hts_mono t, TStamp ms) {
   return hts_mono_from_ms(t.ms + ms);
 }
 
-static HTS_INLINE HTS_UNUSED hts_mono hts_mono_add_s(hts_mono t, int s) {
+static inline HTS_UNUSED hts_mono hts_mono_add_s(hts_mono t, int s) {
   return hts_mono_add_ms(t, (TStamp) s * 1000);
 }
 
 /* Milliseconds from since to now. */
-static HTS_INLINE HTS_UNUSED TStamp hts_mono_diff_ms(hts_mono now,
-                                                     hts_mono since) {
+static inline HTS_UNUSED TStamp hts_mono_diff_ms(hts_mono now, hts_mono since) {
   return now.ms - since.ms;
 }
 
-static HTS_INLINE HTS_UNUSED hts_boolean hts_mono_before(hts_mono a,
-                                                         hts_mono b) {
+static inline HTS_UNUSED hts_boolean hts_mono_before(hts_mono a, hts_mono b) {
   return a.ms < b.ms;
 }
 
 /* Has a timeout of timeout_s seconds run out between since and now? A
    timeout_s <= 0 has always run out. */
-static HTS_INLINE HTS_UNUSED hts_boolean hts_timeout_elapsed(hts_mono since,
-                                                             hts_mono now,
-                                                             int timeout_s) {
+static inline HTS_UNUSED hts_boolean hts_timeout_elapsed(hts_mono since,
+                                                         hts_mono now,
+                                                         int timeout_s) {
   return hts_mono_diff_ms(now, since) >= (TStamp) timeout_s * 1000;
 }
 

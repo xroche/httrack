@@ -71,7 +71,7 @@ typedef struct {
 } hts_span;
 
 /* Return the span over the LEN bytes at P. */
-static HTS_INLINE HTS_UNUSED hts_span hts_span_at(const char *p, size_t len) {
+static inline HTS_UNUSED hts_span hts_span_at(const char *p, size_t len) {
   hts_span r;
 
   r.p = p;
@@ -81,7 +81,7 @@ static HTS_INLINE HTS_UNUSED hts_span hts_span_at(const char *p, size_t len) {
 
 /* Return the span over the C string S, or an empty span when S is NULL. Pass a
    literal to a compare as hts_span_of("lit"). */
-static HTS_INLINE HTS_UNUSED hts_span hts_span_of(const char *s) {
+static inline HTS_UNUSED hts_span hts_span_of(const char *s) {
   if (s == NULL)
     s = "";
   return hts_span_at(s, strlen(s));
@@ -92,7 +92,7 @@ hts_span hts_span_between(const char *from, const char *to);
 
 /* Return S without its first N bytes, or the empty span at its end when N
    exceeds its length. */
-static HTS_INLINE HTS_UNUSED hts_span hts_span_skip(hts_span s, size_t n) {
+static inline HTS_UNUSED hts_span hts_span_skip(hts_span s, size_t n) {
   if (n > s.len)
     n = s.len;
   if (n != 0) {
@@ -103,17 +103,17 @@ static HTS_INLINE HTS_UNUSED hts_span hts_span_skip(hts_span s, size_t n) {
 }
 
 /* Return the first byte of S as an unsigned char, or -1 when S is empty. */
-static HTS_INLINE HTS_UNUSED int hts_span_first(hts_span s) {
+static inline HTS_UNUSED int hts_span_first(hts_span s) {
   return s.len != 0 ? (unsigned char) s.p[0] : -1;
 }
 
 /* Return the last byte of S as an unsigned char, or -1 when S is empty. */
-static HTS_INLINE HTS_UNUSED int hts_span_last(hts_span s) {
+static inline HTS_UNUSED int hts_span_last(hts_span s) {
   return s.len != 0 ? (unsigned char) s.p[s.len - 1] : -1;
 }
 
 /* Return the index of the first C in S, or S.len when S holds none. */
-static HTS_INLINE HTS_UNUSED size_t hts_span_find(hts_span s, char c) {
+static inline HTS_UNUSED size_t hts_span_find(hts_span s, char c) {
   const char *const at =
       s.len != 0 ? (const char *) memchr(s.p, c, s.len) : NULL;
 
@@ -122,8 +122,7 @@ static HTS_INLINE HTS_UNUSED size_t hts_span_find(hts_span s, char c) {
 
 /* Return the index of the first byte of S found in SET, or S.len. SET never
    matches a NUL. */
-static HTS_INLINE HTS_UNUSED size_t hts_span_find_any(hts_span s,
-                                                      const char *set) {
+static inline HTS_UNUSED size_t hts_span_find_any(hts_span s, const char *set) {
   size_t i;
 
   for (i = 0; i < s.len; i++)
@@ -134,8 +133,8 @@ static HTS_INLINE HTS_UNUSED size_t hts_span_find_any(hts_span s,
 
 /* Return the bytes of *REST before its first byte found in SET, and move
  *REST to start at that byte, or to its end when there is none. */
-static HTS_INLINE HTS_UNUSED hts_span hts_span_take_until(hts_span *rest,
-                                                          const char *set) {
+static inline HTS_UNUSED hts_span hts_span_take_until(hts_span *rest,
+                                                      const char *set) {
   const hts_span head = hts_span_at(rest->p, hts_span_find_any(*rest, set));
 
   *rest = hts_span_skip(*rest, head.len);
