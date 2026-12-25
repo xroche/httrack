@@ -90,6 +90,12 @@ static inline HTS_UNUSED hts_span hts_span_of(const char *s) {
 /* Return the span over [FROM, TO), where TO must not precede FROM. */
 hts_span hts_span_between(const char *from, const char *to);
 
+/* Return the byte past S. An empty span may hold NULL, and NULL + 0 is
+   undefined. */
+static HTS_INLINE HTS_UNUSED const char *hts_span_end(hts_span s) {
+  return s.len != 0 ? s.p + s.len : s.p;
+}
+
 /* Return S without its first N bytes, or the empty span at its end when N
    exceeds its length. */
 static inline HTS_UNUSED hts_span hts_span_skip(hts_span s, size_t n) {

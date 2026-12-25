@@ -74,6 +74,62 @@ static const struct {
 #define OPT_MAKEINDEX 0x40 /* makeindex fires only at the page's depth */
 #define OPT_NO_JAVASCRIPT 0x80
 
+/* What one parse found and wrote, for the no-link invariant. */
+typedef struct fuzz_seen {
+  int links; /* links the parser reported */
+  char *out; /* the page it wrote, or NULL */
+  size_t out_len;
+} fuzz_seen;
+
+static int fuzz_linkdetected(t_hts_callbackarg *carg, httrackp *opt,
+                             char *link) {
+  (void) opt;
+  (void) link;
+  ((fuzz_seen *) CALLBACKARG_USERDEF(carg))->links++;
+  return 1;
+}
+
+static int fuzz_postprocess(t_hts_callbackarg *carg, httrackp *opt, char **html,
+                            int *len, const char *adr, const char *fil) {
+  fuzz_seen *const seen = (fuzz_seen *) CALLBACKARG_USERDEF(carg);
+
+  (void) opt;
+  (void) adr;
+  (void) fil;
+  freet(seen->out);
+  seen->out = malloct((size_t) *len + 1);
+  if (seen->out != NULL) {
+    memcpy(seen->out, *html, (size_t) *len);
+    seen->out_len = (size_t) *len;
+  }
+  return 0;
+}
+
+/* A page with no link is written back as it came, bar a '#' the parser may
+   add and the NUL bytes it turns into spaces. */
+static void fuzz_check_copy(const uint8_t *in, size_t size,
+                            const fuzz_seen *seen) {
+  size_t i = 0, j = 0;
+
+  for (; j < seen->out_len; j++) {
+    if (i < size && seen->out[j] == (in[i] == '\0' ? ' ' : (char) in[i]))
+      i++;
+    else if (seen->out[j] != '#')
+      abort();
+  }
+  if (i != size)
+    abort();
+}
+
+/* Does the page hold the word codebase, in any case? */
+static hts_boolean fuzz_has_codebase(hts_span s) {
+  for (; s.len != 0; s = hts_span_skip(s, 1)) {
+    if (hts_span_starts_with_ci(s, hts_span_of("codebase")))
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
 /* htsparse ignores str.addLink on the internal parse; stub it. */
 static int fuzz_addlink(htsmoduleStruct *str, char *link) {
   (void) str;
@@ -110,10 +166,14 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   char base[HTS_URLMAXSIZE * 2] = "";
   char codebase[HTS_URLMAXSIZE * 2] = "";
   char err_msg[1024] = "";
+  fuzz_seen seen = {0};
+  hts_boolean check_copy;
 
   if (size < 3)
     return 0;
   charset = charsets[data[0] % (sizeof(charsets) / sizeof(charsets[0]))];
+  // the next bit of the first byte turns the footer off and the check on
+  check_copy = (data[0] / (sizeof(charsets) / sizeof(charsets[0]))) & 1;
   mode = data[1] % (sizeof(modes) / sizeof(modes[0]));
   bits = data[2];
   data += 3, size -= 3;
@@ -132,6 +192,11 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   opt->mimehtml = (bits & OPT_MIMEHTML) != 0;
   if (bits & OPT_NO_JAVASCRIPT)
     opt->parsejava |= HTSPARSE_NO_JAVASCRIPT;
+  if (check_copy) {
+    StringClear(opt->footer);
+    CHAIN_FUNCTION(opt, linkdetected, fuzz_linkdetected, &seen);
+    CHAIN_FUNCTION(opt, postprocess, fuzz_postprocess, &seen);
+  }
 
   memset(&cache, 0, sizeof(cache));
   cache.type = 0; /* no on-disk cache */
@@ -218,6 +283,11 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   stre.seed_failure_ = &seed_failure;
 
   (void) htsparse(&str, &stre);
+  // the applet swap moves attributes with no link to show for it
+  if (check_copy && seen.links == 0 && seen.out != NULL &&
+      !fuzz_has_codebase(hts_span_at((const char *) data, size)))
+    fuzz_check_copy(data, size, &seen);
+  freet(seen.out);
 
   if (makeindex_fp != NULL)
     fclose(makeindex_fp);
