@@ -1364,6 +1364,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
             int hihp = opt->state._hts_in_html_parsing;
             int has_been_moved = 0;
             hts_boolean refused_hop = HTS_FALSE;
+            hts_boolean skipped = HTS_FALSE;
             lien_adrfil current;
             const char *rule;
 
@@ -1414,7 +1415,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
                     back_delete(opt, cache, sback, b);
                     opt->state._hts_in_html_parsing = hihp;
                     return -1;
-                  } else if (hts_skip_pending(opt) || !back_checkmirror(opt) ||
+                  } else if ((skipped = hts_skip_pending(opt)) ||
+                             !back_checkmirror(opt) ||
                              hts_is_exiting(opt)) { // cancel parsing, or exit
                     back_delete(opt, cache, sback, b);  // cancel test
                     stop_looping = 1;
@@ -1466,7 +1468,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
                                         moved.adr, moved.fil);
 
                                 /* a Skip in its robots.txt wait */
-                                if (hts_skip_pending(opt)) {
+                                skipped = hts_skip_pending(opt);
+                                if (skipped) {
                                   back_delete(opt, cache, sback, b);
                                   mov_url[0] = '\0';
                                   stop_looping = 1;
@@ -1611,10 +1614,10 @@ static int url_savename_try(lien_adrfilsave *const afs,
 
                   /* the target's own test must see the caller's phase */
                   opt->state._hts_in_html_parsing = hihp;
-                  /* a refused target is named without probing it */
+                  /* a refused or skipped target is named without probing */
                   return url_savename(afs, NULL, referer_adr, referer_fil, opt,
-                                      refused_hop ? NULL : sback, cache, hash,
-                                      ptr, numero_passe, NULL);
+                                      refused_hop || skipped ? NULL : sback,
+                                      cache, hash, ptr, numero_passe, NULL);
                 }
                 // --- --- ---
 

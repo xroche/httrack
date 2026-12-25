@@ -9,7 +9,9 @@
  *               BASE/u1, then presses in u1's type wait
  *   robots=ROOT pauses after the start page, has --control add ROOT/hops/
  *               tolocalmap and ROOT/skipadd/u2, and presses in the first one's
- *               wait for localhost's robots.txt */
+ *               wait for localhost's robots.txt
+ *   wait=BASE   in the main loop's socket wait for slow.gif, and adds BASE/u1
+ *   hop         in a link test's wait for localhost's robots.txt */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -24,7 +26,9 @@ static enum {
   MODE_ADD2,
   MODE_ADD3,
   MODE_NEST,
-  MODE_ROBOTS
+  MODE_ROBOTS,
+  MODE_WAIT,
+  MODE_HOP
 } mode;
 
 static char base[256];
@@ -159,6 +163,22 @@ static int on_loop(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
       press_skip(opt);
     }
     break;
+  case MODE_WAIT:
+    if (phase == 5 && back_index >= 0 &&
+        strcmp(back[back_index].url_fil, "/skipadd/slow.gif") == 0) {
+      done = 1;
+      press_skip(opt);
+      add_urls(opt, 1);
+    }
+    break;
+  case MODE_HOP:
+    if (phase == 1 && back_index >= 0 && back[back_index].status > 0 &&
+        strcmp(back[back_index].url_fil, "/robots.txt") == 0 &&
+        strncmp(back[back_index].url_adr, "localhost", 9) == 0) {
+      done = 1;
+      press_skip(opt);
+    }
+    break;
   }
   return 1;
 }
@@ -193,9 +213,14 @@ EXTERNAL_FUNCTION int hts_plug(httrackp *opt, const char *argv) {
     mode = MODE_NEST;
   else if (strncmp(arg, "robots=", 7) == 0)
     mode = MODE_ROBOTS;
+  else if (strncmp(arg, "wait=", 5) == 0)
+    mode = MODE_WAIT;
+  else if (strcmp(arg, "hop") == 0)
+    mode = MODE_HOP;
   else
     mode = MODE_FIRST;
-  if (mode == MODE_ADD2 || mode == MODE_ADD3 || mode == MODE_NEST)
+  if (mode == MODE_ADD2 || mode == MODE_ADD3 || mode == MODE_NEST ||
+      mode == MODE_WAIT)
     snprintf(base, sizeof(base), "%s", arg + 5);
   else if (mode == MODE_ROBOTS)
     snprintf(base, sizeof(base), "%s", arg + 7);

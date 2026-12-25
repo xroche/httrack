@@ -1067,6 +1067,8 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
     }
     /* a cookie queued just before the resume goes with the held requests */
     hts_live_login_apply(opt);
+    /* a Skip here has no test to cancel, and a parse keeps its own */
+    (void) !hts_skip_pending(opt);
     opt->state._hts_in_html_parsing = prev;
   }
   return;

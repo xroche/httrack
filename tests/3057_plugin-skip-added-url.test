@@ -82,4 +82,22 @@ grep -q 'hops/tolocalmap not added after user request' "$tmpdir/robots/hts-log.t
 [ -f "$site/skipadd/u2.gif" ] ||
     fail "the Skip dropped u2: $(<"$tmpdir/robots/hts-log.txt")"
 
+# A Skip while the main loop waits for a socket, with no parse, must not cancel
+# the type test of the URL added next.
+crawl wait "wait=$BASEURL/skipadd" wait.html -%N0
+grep -q 'skiptest: Skip in phase 5' "$tmpdir/wait.log" ||
+    fail "no Skip in the main loop's socket wait: $(<"$tmpdir/wait.log")"
+[ -f "$site/skipadd/u1.gif" ] ||
+    fail "the Skip cancelled the next added URL: $(<"$tmpdir/wait/hts-log.txt")"
+
+# A Skip in the robots.txt wait of a parse's redirect target cancels that link
+# test before it follows the redirect.
+crawl hop hop hop.html -%N0 --depth=2 --robots=2 -F slowlocalrobots "+*"
+grep -q 'skiptest: Skip in phase 1' "$tmpdir/hop.log" ||
+    fail "no Skip in the robots.txt wait: $(<"$tmpdir/hop.log")"
+[ -f "$site/hops/tolocalmap.html" ] ||
+    fail "the cancelled test followed the redirect: $(<"$tmpdir/hop/hts-log.txt")"
+[ -z "$(find "$site/skipadd" -name 'e*')" ] ||
+    fail "the Skip did not stop the parse: $(<"$tmpdir/hop/hts-log.txt")"
+
 local_server_stop "$SRV_PID"

@@ -5589,6 +5589,10 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_html('<a href="a.html">a</a> <a href="slow.gif">s</a>')
         elif name == "parse.html":
             self.send_html("".join('<a href="%s">%s</a>' % (n, n) for n in "rcde"))
+        elif name == "wait.html":
+            self.send_html('<a href="slow.gif">s</a> <a href="a.html">a</a>')
+        elif name == "hop.html":
+            self.send_html('<a href="/hops/tolocalmap">h</a> <a href="e">e</a>')
         elif name == "nest.html":
             self.send_html("".join('<a href="n%d">n</a>' % i for i in range(1, 9)))
         elif name == "a.html":
