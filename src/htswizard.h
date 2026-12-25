@@ -66,6 +66,9 @@ HTS_CHECK_RESULT hts_boolean hts_robots_forbids(httrackp *opt, const char *adr,
 /* A rule copies at most this many link '*', since each nests the matcher. */
 #define HTS_WIZARD_STARS_MAX 32
 
+/* The answer code for `!` and any reply the front end could not parse. */
+#define HTS_WIZARD_UNREADABLE (-999)
+
 /* The longest suffix of any answer, from HTS_WIZARD_MIRROR_DIR_FILES. */
 #define HTS_WIZARD_FILTER_SUFFIX "*[file]"
 
@@ -82,7 +85,8 @@ void hts_wizard_answer_filter(htsbuff *f, int slot, int n, const char *adr,
 void hts_wizard_prompt_url(hts_buf dst, const char *adr, const char *fil);
 /* Returns the answer code in the front end's reply `s`: 0 for NULL or empty,
    the number for a leading digit run (trailing text is ignored), -1 for `*`,
-   and -999 for `!`, any other first byte, or a number above INT_MAX. */
+   and HTS_WIZARD_UNREADABLE for `!`, any other first byte, or a number above
+   INT_MAX. */
 HTS_CHECK_RESULT int hts_wizard_parse_reply(const char *s);
 
 /* Records the filters answer `n` leaves behind for the link (adr,fil), on top

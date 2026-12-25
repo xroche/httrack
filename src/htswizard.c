@@ -291,28 +291,13 @@ static void wizard_cat_literal(htsbuff *f, hts_span s) {
   htsbuff_catn(f, s.p + from, s.len - from);
 }
 
-static size_t wizard_stars(hts_span s) {
-  size_t i, n = 0;
+/* Only WIZARD_STAR puts ')' after a '*', so this counts the link '*'. */
+static size_t wizard_copied_stars(const char *rule) {
+  size_t n = 0;
 
-  for (i = 0; i < s.len; i++)
-    n += s.p[i] == '*';
+  for (; *rule != '\0'; rule++)
+    n += rule[0] == '*' && rule[1] == ')';
   return n;
-}
-
-/* Can a rule copying the host and fil hold its escaped '*' in cap bytes? */
-static hts_boolean wizard_rule_fits(size_t cap, const char *adr, hts_span fil) {
-  const char *const host = jump_identification_const(adr);
-  const size_t stars = wizard_stars(hts_span_of(host)) + wizard_stars(fil);
-  const size_t hostlen = strlen(host), fillen = fil.len;
-  /* sign, '/', "*." and the longest suffix, NUL included */
-  const size_t extra = 4 + HTS_FILTER_SUFFIX_MAX;
-  const size_t grow = stars * (sizeof(WIZARD_STAR) - 2);
-
-  if (stars == 0)
-    return HTS_TRUE; /* a slot holds any link copied as it stands */
-  return stars <= HTS_WIZARD_STARS_MAX && hostlen < cap &&
-         fillen < cap - hostlen && extra < cap - hostlen - fillen &&
-         grow < cap - hostlen - fillen - extra;
 }
 
 /* "<sign><host>", with any user:password@ stripped. */
@@ -328,8 +313,10 @@ int hts_wizard_parse_reply(const char *s) {
   if (!strnotempty(s))
     return 0;
   if (hts_isdigit((unsigned char) *s))
-    return hts_scan_llint(&s, 0, INT_MAX, &v) == HTS_SCAN_OK ? (int) v : -999;
-  return *s == '*' ? -1 : -999;
+    return hts_scan_llint(&s, 0, INT_MAX, &v) == HTS_SCAN_OK
+               ? (int) v
+               : HTS_WIZARD_UNREADABLE;
+  return *s == '*' ? -1 : HTS_WIZARD_UNREADABLE;
 }
 
 /* "<sign><host>/" then fil. */
@@ -435,39 +422,13 @@ static void wizard_cat_scope(htsbuff *f, const char *sign, const char *adr,
   htsbuff_cat(f, "/*");
 }
 
-/* Returns the part of fil that answer n copies into its rule. */
-static hts_span wizard_copied_fil(int n, const char *fil, size_t dir,
-                                  hts_boolean seeker_up) {
-  const hts_span dirpart = hts_span_at(fil, fil[dir] == '/' ? dir + 1 : 0);
-
-  if (hts_wizard_scope_answer(n) != HTS_DEFAULT)
-    return hts_span_at(fil, 0);
-  switch (n) {
-  case HTS_WIZARD_IGNORE_LINK:
-  case -999:
-    return hts_span_of(fil);
-  case HTS_WIZARD_IGNORE_DIR:
-  case HTS_WIZARD_MIRROR_DIR_FILES:
-    return dirpart;
-  case HTS_WIZARD_MIRROR_LINK:
-    return seeker_up ? hts_span_at(fil, 0) : dirpart;
-  default: /* the host-wide answers copy no path */
-    return hts_span_at(fil, 0);
-  }
-}
-
-void hts_wizard_answer_filter(htsbuff *f, int slot, int n, const char *adr,
+/* Builds answer n's rule for (adr,fil) in slot, before any size check. */
+static void wizard_build_rule(htsbuff *f, int slot, int n, const char *adr,
                               const char *fil, hts_boolean seeker_up) {
   size_t dir = hts_lastcharoffset(fil);
 
   while (fil[dir] != '/' && dir > 0)
     dir--;
-
-  /* a clipped pattern would be a wider rule than the answer asked for */
-  assertf(f->cap >= HTS_FILTER_SLOT_SIZE);
-  htsbuff_cpy(f, "");
-  if (!wizard_rule_fits(f->cap, adr, wizard_copied_fil(n, fil, dir, seeker_up)))
-    return; /* a link this starry gets no rule, rather than a costly one */
   if (hts_wizard_scope_answer(n) != HTS_DEFAULT) {
     wizard_cat_scope(f, hts_wizard_scope_answer(n) == HTS_TRUE ? "-" : "+", adr,
                      n, slot);
@@ -477,7 +438,7 @@ void hts_wizard_answer_filter(htsbuff *f, int slot, int n, const char *adr,
     return;
   switch (n) {
   case HTS_WIZARD_IGNORE_LINK:
-  case -999: /* an unreadable answer falls back to that same default */
+  case HTS_WIZARD_UNREADABLE: /* falls back to that same default */
     wizard_cat_path(f, "-", adr, hts_span_of(fil));
     break;
 
@@ -523,6 +484,22 @@ void hts_wizard_answer_filter(htsbuff *f, int slot, int n, const char *adr,
   default: /* the other answers add no filter */
     break;
   }
+}
+
+void hts_wizard_answer_filter(htsbuff *f, int slot, int n, const char *adr,
+                              const char *fil, hts_boolean seeker_up) {
+  /* fits a link of nothing but '*', since adr and fil each fit half a slot */
+  char BIGSTK rule[HTS_FILTER_SLOT_SIZE * (sizeof(WIZARD_STAR) - 1)];
+  htsbuff r = htsbuff_array(rule);
+
+  /* a clipped pattern would be a wider rule than the answer asked for */
+  assertf(f->cap >= HTS_FILTER_SLOT_SIZE);
+  wizard_build_rule(&r, slot, n, adr, fil, seeker_up);
+  /* a link this starry gets no rule, rather than a costly one */
+  if (r.len >= f->cap || wizard_copied_stars(rule) > HTS_WIZARD_STARS_MAX)
+    htsbuff_cpy(f, "");
+  else
+    htsbuff_cpy(f, rule);
 }
 
 int hts_wizard_insert_filters(httrackp *opt, int n, const char *adr,
@@ -573,7 +550,7 @@ void hts_wizard_apply_verdict(httrackp *opt, int n, const char *adr,
     *set_prio_to = 0 + 1; /* recursion level 0 */
     break;
 
-  case -999: /* the "!" answer, and anything the front end could not parse */
+  case HTS_WIZARD_UNREADABLE:
     *forbidden_url = 1;
     hts_log_print(opt, LOG_WARNING,
                   "(wizard) could not read your answer at %s%s: link refused, "
