@@ -1041,6 +1041,8 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
       b = 0; // forcer pour les stats
     while (hts_must_wait_socket(opt, sback)) {
       opt->state._hts_in_html_parsing = 6;
+      /* a Skip from the last turn must not cancel a URL added below */
+      (void) !hts_take_skip(opt);
       /* a rule sent during a pause applies now, not on resume */
       hts_apply_user_changes(opt, sback, ptr, add_url_control, &control);
       hts_live_login_apply(opt);

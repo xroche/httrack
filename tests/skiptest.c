@@ -10,7 +10,10 @@
  *   robots=ROOT pauses after the start page, has --control add ROOT/hops/
  *               tolocalmap and ROOT/skipadd/u2, and presses in the first one's
  *               wait for localhost's robots.txt
- *   wait=BASE   in the main loop's socket wait for slow.gif, and adds BASE/u1
+ *   wait=BASE   on the last turn of the main loop's socket wait for slow.gif,
+ *               and adds BASE/u1
+ *   waitc=BASE  in that wait's first turn, holds it with a pause, and has
+ *               --control add BASE/u1
  *   hop         in a link test's wait for localhost's robots.txt */
 
 #include <stdio.h>
@@ -174,7 +177,8 @@ static int loop_nest(LOOP_ARGS) {
   }
   if (done)
     return 1;
-  /* phase 5 with a slot is a type wait, without one a socket wait */
+  /* slot -1 is hts_wait_available_socket; the main loop's socket wait shows
+     its current link */
   if (!paused) {
     if (seen_n1 && phase == PHASE_NONE && back_index >= 0 &&
         strstr(back[back_index].url_fil, "/skipadd/n") != NULL) {
@@ -228,11 +232,51 @@ static int loop_wait(LOOP_ARGS) {
   static int done = 0;
 
   LOOP_ARGS_UNUSED;
+  /* slow.gif is done, so this turn is the wait's last */
   if (!done && hts_is_testing(opt) == PHASE_WAITING && back_index >= 0 &&
-      strcmp(back[back_index].url_fil, "/skipadd/slow.gif") == 0) {
+      strcmp(back[back_index].url_fil, "/skipadd/slow.gif") == 0 &&
+      back[back_index].status == 0) {
     done = 1;
     press_skip(opt);
     add_urls(opt, 1);
+  }
+  return 1;
+}
+
+static int loop_waitc(LOOP_ARGS) {
+  static const char *const u1[] = {"/u1", NULL};
+  static int resumed = 0, done = 0, tot_at_add = -1;
+  const int phase = hts_is_testing(opt);
+
+  LOOP_ARGS_UNUSED;
+  if (!resumed) {
+    resumed = 1;
+    control_resume();
+  }
+  if (done)
+    return 1;
+  if (tot_at_add < 0) {
+    if (phase == PHASE_WAITING && back_index >= 0 &&
+        strcmp(back[back_index].url_fil, "/skipadd/slow.gif") == 0) {
+      press_skip(opt);
+      hts_setpause(opt, 1); /* holds this wait until the add is applied */
+      tot_at_add = lien_tot;
+      control_add(u1);
+    }
+  } else if (phase == PHASE_WAITING && back_index < 0) {
+    hts_setpause(opt, 0); /* u1's test waits for a socket */
+  } else if (phase == PHASE_WAITING) {
+    if (lien_tot > tot_at_add) {
+      done = 1;
+      hts_setpause(opt, 0);
+      printf("skiptest: u1 was added in the wait\n");
+      fflush(stdout);
+    }
+  } else if (phase != PHASE_TESTING_LINKS) {
+    done = 1;
+    hts_setpause(opt, 0);
+    printf("skiptest: the wait ended before the add\n");
+    fflush(stdout);
   }
   return 1;
 }
@@ -270,10 +314,11 @@ EXTERNAL_FUNCTION int hts_plug(httrackp *opt, const char *argv) {
   static const struct {
     const char *name;
     t_hts_htmlcheck_loop loop;
-  } modes[] = {
-      {"cache", loop_cache},    {"phase", loop_phase}, {"parse", loop_parse},
-      {"add2=", loop_add2},     {"add3=", loop_add3},  {"nest=", loop_nest},
-      {"robots=", loop_robots}, {"wait=", loop_wait},  {"hop", loop_hop}};
+  } modes[] = {{"cache", loop_cache},    {"phase", loop_phase},
+               {"parse", loop_parse},    {"add2=", loop_add2},
+               {"add3=", loop_add3},     {"nest=", loop_nest},
+               {"robots=", loop_robots}, {"wait=", loop_wait},
+               {"waitc=", loop_waitc},   {"hop", loop_hop}};
   const char *const comma = argv != NULL ? strchr(argv, ',') : NULL;
   const char *const arg = comma != NULL ? comma + 1 : "";
   size_t i;
