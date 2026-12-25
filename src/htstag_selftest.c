@@ -172,7 +172,7 @@ static char *tag_unescape(hts_span line, size_t *len) {
   return copy;
 }
 
-/* st_slurp, refusing an empty file. */
+/* Reads a file like st_slurp, but refuses an empty one. */
 static char *tag_slurp(const char *path, size_t *size) {
   char *data = st_slurp(path, size);
 

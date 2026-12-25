@@ -51,7 +51,7 @@ Please visit our Website: http://www.httrack.com
     }                                                                          \
   } while (0)
 
-/* Same, printing the condition. */
+/* Works like ST_CHECK_MSG, with the condition as its message. */
 #define ST_CHECK(var, cond) ST_CHECK_MSG(var, cond, #cond)
 
 /* Same, with the failure condition spelled out. */
