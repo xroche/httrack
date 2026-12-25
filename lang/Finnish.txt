@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 Käyttäjän määrittelemää rakennetta ei käytetty: se on tyhjä, liian pitkä tai moottori hylkäsi sen.\nPeilaus käyttää oletusnimeämistä.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Windowsin verkkoa (Winsock) ei voitu käynnistää, joten peilausta ei voi suorittaa.
+Site size limit
+Sivuston enimmäiskoko

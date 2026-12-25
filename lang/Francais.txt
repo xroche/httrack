@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 La structure personnalisée n'a pas été utilisée: elle est vide, trop longue, ou refusée par le moteur.\nLa copie utilisera le nommage par défaut.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Le réseau Windows (Winsock) n'a pas pu être démarré, la copie ne peut donc pas s'exécuter.
+Site size limit
+Taille maximale du site

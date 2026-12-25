@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 Foydalanuvchi belgilagan tuzilma ishlatilmadi: u bo’sh, juda uzun yoki dastur yadrosi tomonidan rad etilgan.\nKo’zgu standart nomlashdan foydalanadi.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Windows tarmoq tizimini (Winsock) ishga tushirib bo’lmadi, shuning uchun ko’zgu yaratib bo’lmaydi.
+Site size limit
+Saytning maksimal hajmi

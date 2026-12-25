@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 Uživatelsky-definovaná struktura nebyla použita: je prázdná, příliš dlouhá, nebo ji jádro programu odmítlo.\nStahování použije výchozí pojmenování.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Síťové rozhraní Windows (Winsock) se nepodařilo spustit, takže stahování nemůže běžet.
+Site size limit
+Maximální velikost stránky
