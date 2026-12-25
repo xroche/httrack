@@ -68,6 +68,7 @@ page handler-single-src "<a onclick='src=\"@F\";'>t</a>"
 page handler-camel "<a onTouchStart=\"window.location='@F'\">t</a>"
 page handler-bare '<a onclick=f() href=@F>t</a>'
 page handler-empty '<a onclick="" href=@F>t</a>'
+# a wrong value end trips the engine's assert before @N is checked
 page handler-end '<a href=@F style="color:red>A</a> <img src="@N">'
 page js-url "<a href=\"javascript:window.location='@F'\" title=x>t</a>"
 page js-url-after '<a href="javascript:f()" title="a>b" href=@F>t</a>'
@@ -90,6 +91,8 @@ checks+=(--found c1/applet-after.class)
 checks+=(--found c2/applet-before.class)
 checks+=(--found c3/applet-self.class)
 checks+=(--found c4/applet-short.class)
+# the saved swaps are byte for byte those of earlier releases
+files+=(--file-matches applet-self.html '^<applet / codebase="c3/" code=applet-self\.class>$')
 files+=(--file-matches applet-short.html '^<applet  / codebase="c4/" code=applet-short\.class>x')
 # a skipped base keeps the bytes after its value
 page val-base '<base href="c1/" title=x><a href=val-base-g.html>t</a>'
@@ -105,6 +108,7 @@ page dirty-class '<p data-x="@F" class=y>t</p>'
 page dirty-codebase '<p codebase="@F">t</p>'
 page dirty-binding '<p :src="@N">t</p><a href=@F>u</a>'
 page dirty-word "<p data-l=\"a title=('@F')\">t</p>"
+# a wrong value end trips the engine's assert before @N is checked
 page dirty-end '<a href=@F data-x="red>A</a> <img src="@N">'
 
 # a page with no link is written back byte for byte
