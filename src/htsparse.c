@@ -1114,20 +1114,44 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
                              const char *buffer, hts_boolean in_tag,
                              char tag_lastc, hts_boolean in_css,
                              hts_js_link *link) {
-  char expected = '='; // byte that must follow the keyword
-  const char *expected_end = ";";
-  int can_avoid_quotes = 0;
-  char quotes_replacement = '\0';
-  int ensure_not_mime = 0;
-  // .open(method,url): reject an HTTP-method first arg (#218)
-  int ensure_not_method = 0;
-  // @import: the quoted token is the URL; a trailing media/supports/layer
-  // condition is not part of it
-  int is_import = 0;
-  // from "./mod.js": an ES module specifier, which must be a path
-  int is_specifier = 0;
+  enum {
+    JS_KW_ATTR_START = 1,  // only at the start of an onXXX= value
+    JS_KW_AFTER_SPACE = 2, // only after a blank
+    JS_KW_UNGLUED = 4,     // not the tail of a longer name
+    JS_KW_CSS_BARE = 8,    // CSS may leave the argument unquoted
+    JS_KW_OPEN = 16,       // the first argument may be a mime type or a method
+    JS_KW_IMPORT = 32,     // a media condition may follow the URL
+    JS_KW_SPECIFIER = 64   // an ES module specifier, which must be a path
+  };
+
+  // first match wins; "end" is NULL where the URL ends a statement
+  static const struct {
+    const char *kw;
+    char expected; // byte that must follow the keyword, or none
+    const char *end;
+    unsigned flags;
+  } keywords[] = {
+      {".src", '=', NULL, 0},                     // nom.src="image";
+      {"src", '=', NULL, JS_KW_ATTR_START},       // onXXX='src="image";'
+      {".location", '=', NULL, 0},                // document.location="doc"
+      {":location", '=', NULL, 0},                // javascript:location="doc"
+      {"location", '=', NULL, JS_KW_AFTER_SPACE}, // location="doc"
+      {".href", '=', NULL, 0},                    // a.href="doc"
+      {".open", '(', "),", JS_KW_OPEN},           // window.open("doc",..
+      {".replace", '(', ")", 0},                  // window.replace("url")
+      {".link", '(', ")", 0},                     // window.link("url")
+      {".url", '(', ")", 0},                      // obj.url("doc")
+      {"url", '(', ")", JS_KW_UNGLUED | JS_KW_CSS_BARE}, // url(url)
+      {"import", '\0', NULL, JS_KW_IMPORT},              // import "url"
+      {"from", '\0', NULL, JS_KW_SPECIFIER}}; // import x from "./mod.js"
+
+  const size_t nkeywords = sizeof(keywords) / sizeof(keywords[0]);
   const char *a = cursor;
-  hts_boolean nc;
+  const char *expected_end;
+  char expected;
+  unsigned flags = 0;
+  hts_boolean can_avoid_quotes;
+  size_t k;
 
   link->offset = 0;
   link->length = 0;
@@ -1140,84 +1164,43 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
   if ((opt->parsejava & HTSPARSE_NO_JAVASCRIPT) != 0)
     return HTS_FALSE;
 
-  if (in_tag)
+  for (k = 0; k < nkeywords; k++) {
+    char before;
+
+    a = cursor;
+    if (!hts_skip_prefix_ci(&a, keywords[k].kw))
+      continue;
+    flags = keywords[k].flags;
+    before = html_prevc(cursor, buffer);
+    if ((flags & JS_KW_ATTR_START) && !(in_tag && before == tag_lastc))
+      continue;
+    if ((flags & JS_KW_AFTER_SPACE) && !hts_isspace((unsigned char) before))
+      continue;
+    /* A name merely ending in the keyword is no match, or the default rule
+       takes its assignment as a link. */
+    if ((flags & JS_KW_UNGLUED) && (in_css ? css_glues_keyword(cursor, buffer)
+                                           : js_glues_keyword(cursor, buffer)))
+      continue;
+    // a quote before "from" ends a string, and no import clause starts there
+    if ((flags & JS_KW_SPECIFIER) &&
+        (js_glues_keyword(cursor, buffer) || before == '"' || before == '\'' ||
+         before == '`'))
+      continue;
+    break;
+  }
+  if (k == nkeywords)
+    return HTS_FALSE;
+  expected = keywords[k].expected;
+  if (keywords[k].end != NULL)
+    expected_end = keywords[k].end;
+  else if (in_tag)
     expected_end = ";\"\'"; // a href="javascript:doc.location='foo'" ends on
                             // the attribute's quote
-
-  nc = hts_skip_prefix_ci(&a, ".src"); // nom.src="image";
-  if (!nc && in_tag && tag_lastc == html_prevc(cursor, buffer))
-    nc = hts_skip_prefix_ci(&a, "src"); // onXXX='src="image";'
-  if (!nc)
-    nc = hts_skip_prefix_ci(&a, ".location"); // document.location="doc"
-  if (!nc)
-    nc = hts_skip_prefix_ci(&a, ":location"); // javascript:location="doc"
-  if (!nc && (nc = hts_skip_prefix_ci(&a, "location")) && // location="doc"
-      !hts_isspace((unsigned char) html_prevc(cursor, buffer))) {
-    nc = HTS_FALSE;
-    a = cursor;
-  }
-  if (!nc)
-    nc = hts_skip_prefix_ci(&a, ".href"); // document.location="doc"
-  if (!nc)
-    if ((nc = hts_skip_prefix_ci(&a, ".open"))) { // window.open("doc",..
-      expected = '(';
-      expected_end = "),";   // ends on a comma or the paren
-      ensure_not_mime = 1;   // refuse a mime type
-      ensure_not_method = 1; // xhr.open: don't grab method
-    }
-  if (!nc)
-    if ((nc = hts_skip_prefix_ci(&a, ".replace"))) { // window.replace("url")
-      expected = '(';
-      expected_end = ")";
-    }
-  if (!nc)
-    if ((nc = hts_skip_prefix_ci(&a, ".link"))) { // window.link("url")
-      expected = '(';
-      expected_end = ")";
-    }
-  if (!nc)
-    if ((nc = hts_skip_prefix_ci(&a, ".url"))) { // obj.url("doc")
-      expected = '(';
-      expected_end = ")";
-    }
-  /* The guard has to gate the match: a name ending in "url" must leave nc at
-     zero, or the default rule takes its assignment as a link. */
-  if (!nc &&
-      !(in_css ? css_glues_keyword(cursor, buffer)
-               : js_glues_keyword(cursor, buffer)) &&
-      (nc = hts_skip_prefix_ci(&a, "url"))) { // url(url)
-    expected = '(';
-    expected_end = ")";
-    /* CSS writes url(foo.png) unquoted, but JavaScript's new URL(x) matches
-       the same token, so an unquoted operand there rewrites the expression
-       itself. */
-    can_avoid_quotes = in_css;
-    quotes_replacement = ')';
-  }
-  if (!nc)
-    if ((nc = hts_skip_prefix_ci(&a, "import"))) { // import "url"
-      if (is_space(*a)) {
-        expected = 0; // no char expected
-        is_import = 1;
-      } else {
-        nc = HTS_FALSE;
-        a = cursor;
-      }
-    }
-  if (!nc) { // import x from "./mod.js"
-    /* The guard has to gate the match: a name merely ending in "from" must
-       leave nc at zero, or the default rule takes its assignment as a link.
-       A quote before it ends a string, and no import clause starts there. */
-    const char before = html_prevc(cursor, buffer);
-
-    if (!js_glues_keyword(cursor, buffer) && before != '"' && before != '\'' &&
-        before != '`' && (nc = hts_skip_prefix_ci(&a, "from"))) {
-      expected = 0;
-      is_specifier = 1;
-    }
-  }
-  if (!nc)
-    return HTS_FALSE;
+  else
+    expected_end = ";";
+  /* CSS writes url(foo.png) unquoted, but JavaScript's new URL(x) matches the
+     same token, so an unquoted operand there rewrites the expression itself. */
+  can_avoid_quotes = (flags & JS_KW_CSS_BARE) != 0 && in_css;
 
   while (is_realspace(*a))
     a++;
@@ -1259,7 +1242,7 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
     } else {
       close_len = 0;
       // Bounded scan: a url( not closed within 2 KB is not taken as a link.
-      while ((*b != quotes_replacement) && (*b != '\0')) {
+      while ((*b != ')') && (*b != '\0')) {
         if (b - a >= HTS_URLMAXSIZE * 2)
           return HTS_FALSE;
         b++;
@@ -1273,7 +1256,7 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
       while (*c == ' ')
         c++;
       valid_url = (strchr(expected_end, *c)) || (*c == '\n') || (*c == '\r') ||
-                  (is_import && *(b + 1 + close_len) == ' ');
+                  ((flags & JS_KW_IMPORT) && *(b + 1 + close_len) == ' ');
     }
     if (!valid_url)
       return HTS_FALSE;
@@ -1281,7 +1264,7 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
     c = b;
     if ((int) (c - a + 1) == 0) // nothing between the delimiters
       return HTS_FALSE;
-    if (ensure_not_mime) {
+    if (flags & JS_KW_OPEN) {
       int i = 0;
 
       while (a != NULL && hts_main_mime[i] != NULL &&
@@ -1295,11 +1278,11 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
       }
     }
     // XHR.open's "GET" etc. is a method, not a URL
-    if (a != NULL && ensure_not_method &&
+    if (a != NULL && (flags & JS_KW_OPEN) &&
         is_http_method(hts_span_at(a, (size_t) (c - a + 1))))
       a = NULL;
     // "jquery" names a module the loader resolves, never a file
-    if (a != NULL && is_specifier && !js_specifier_is_url(a))
+    if (a != NULL && (flags & JS_KW_SPECIFIER) && !js_specifier_is_url(a))
       a = NULL;
     // Check for bogus links (Vasiliy)
     if (a != NULL) {
@@ -1341,12 +1324,12 @@ hts_boolean hts_js_scan_link(httrackp *opt, const char *cursor,
       return HTS_FALSE;
     link->offset = (int) (a - cursor);
     link->length = (int) (c - a + 1);
-    link->unquoted_end =
-        can_avoid_quotes && !ndelim ? quotes_replacement : '\0';
-    link->escape_parens = can_avoid_quotes ? HTS_TRUE : HTS_FALSE;
+    link->unquoted_end = can_avoid_quotes && !ndelim ? ')' : '\0';
+    link->escape_parens = can_avoid_quotes;
     link->entity_quote = entity_quote;
     /* CSS @import hits the same keyword, and module_base is inert in CSS. */
-    link->is_module = (is_import || is_specifier) && !in_css;
+    link->is_module =
+        (flags & (JS_KW_IMPORT | JS_KW_SPECIFIER)) != 0 && !in_css;
     return HTS_TRUE;
   }
 }
