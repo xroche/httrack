@@ -188,7 +188,7 @@ bash "$top_srcdir/tests/local-crawl.sh" \
 
 # A link read after the parser rewrites its tag sees the rewritten tag.
 bash "$top_srcdir/tests/local-crawl.sh" \
-    --file-matches "$d/b.png" '^Sec-Fetch-Mode: cors$' \
+    --file-matches "$d/b.png" '^Sec-Fetch-Mode: no-cors$' \
     httrack "BASEURL/$d/applet.html" -F "$chrome"
 
 # No browser loads the links of a stylesheet opened on its own.

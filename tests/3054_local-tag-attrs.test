@@ -71,7 +71,7 @@ page handler-empty '<a onclick="" href=@F>t</a>'
 # a wrong value end trips the engine's assert before @N is checked
 page handler-end '<a href=@F style="color:red>A</a> <img src="@N">'
 page js-url "<a href=\"javascript:window.location='@F'\" title=x>t</a>"
-page js-url-after '<a href="javascript:f()" title="a>b" href=@F>t</a>'
+page js-url-after '<a href="javascript:f()" title="a>b" background=@F>t</a>'
 page style-url '<p style="background:url(@F)">t</p>'
 page style-quoted "<p style='background:url(\"@F\")'>t</p>"
 page refresh-url '<meta http-equiv=refresh content="0; URL=@F">'
@@ -79,7 +79,7 @@ page refresh-quoted "<meta content=\"0;url='@F'\" http-equiv=\"Refresh\">"
 # a codebase applies to the applet's code, written before or after it
 page applet-after '<applet code=applet-after.class codebase=c1>'
 page applet-before '<applet codebase=c2 code=applet-before.class>'
-# the swap moves the '/' of "/>" too, so code= keeps its last byte
+# the '/' of "/>" stays at the end, so code= keeps its last byte
 page applet-self '<applet code=applet-self.class codebase="c3/"/>'
 page applet-short '<applet code=applet-short codebase=\x27c4/\x27 />x'
 mkdir -p "$tmp/c1" "$tmp/c2" "$tmp/c3" "$tmp/c4"
@@ -91,9 +91,9 @@ checks+=(--found c1/applet-after.class)
 checks+=(--found c2/applet-before.class)
 checks+=(--found c3/applet-self.class)
 checks+=(--found c4/applet-short.class)
-# the saved swaps are byte for byte those of earlier releases
-files+=(--file-matches applet-self.html '^<applet / codebase="c3/" code=applet-self\.class>$')
-files+=(--file-matches applet-short.html '^<applet  / codebase="c4/" code=applet-short\.class>x')
+# only codebase= moves, and the tag still ends in "/>"
+files+=(--file-matches applet-self.html '^<applet codebase="c3/" code=applet-self\.class />$')
+files+=(--file-matches applet-short.html '^<applet +codebase="c4/" code=applet-short\.class />x')
 # a skipped base keeps the bytes after its value
 page val-base '<base href="c1/" title=x><a href=val-base-g.html>t</a>'
 printf 'target\n' >"$tmp/c1/val-base-g.html"

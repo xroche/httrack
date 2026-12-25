@@ -1,0 +1,212 @@
+#!/bin/bash
+# As in browsers, the first <base href> of a page wins, and of two attributes
+# with one name only the first is read; the second is copied as it is. A later
+# base is still emptied, as every base is.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3066.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+
+links=
+checks=()
+dirty=()
+files=()
+# page NAME HTML: @F (found) and @N (not found) become NAME-f.html and
+# NAME-n.html. A dirty-* page is checked by the second crawl, the -%P one.
+page() {
+    local html=${2//@F/$1-f.html}
+    printf '%b' "${html//@N/$1-n.html}" >"$tmp/$1.html"
+    printf 'target\n' >"$tmp/$1-f.html"
+    printf 'target\n' >"$tmp/$1-n.html"
+    links="$links<a href=\"$1.html\">$1</a>\n"
+    if [[ $1 == dirty-* ]]; then
+        [[ $2 != *@F* ]] || dirty+=(--found "$1-f.html")
+        [[ $2 != *@N* ]] || dirty+=(--not-found "$1-n.html")
+        return
+    fi
+    [[ $2 != *@F* ]] || checks+=(--found "$1-f.html")
+    [[ $2 != *@N* ]] || checks+=(--not-found "$1-n.html")
+}
+# target PATH found|not-found: a file a link may resolve to
+target() {
+    mkdir -p "$(dirname "$tmp/$1")"
+    printf 'target\n' >"$tmp/$1"
+    checks+=("--$2" "$1")
+}
+
+# the base of a page is reset for the next one, so this page goes first
+page base-reset-a '<base href="b1/"><a href=base-reset-a-g.html>t</a>'
+target b1/base-reset-a-g.html found
+
+# of two attributes with one name, only the first is read
+page dup-href '<a href=@F href="@N ">t</a>'
+files+=(--file-matches dup-href.html '^<a href=dup-href-f\.html href="dup-href-n\.html ">t</a>$')
+page dup-case '<a HREF=@F href="@N ">t</a>'
+page dup-case-src '<img SRC=@F Src="@N ">'
+page dup-empty '<a href="" href="@N ">t</a><a href=@F>u</a>'
+files+=(--file-matches dup-empty.html '^<a href="#" href="dup-empty-n\.html ">t</a>')
+page dup-novalue '<img src src="@N "><a href=@F>u</a>'
+page dup-between '<img src=@F alt=x src="@N ">'
+page dup-handler "<a onclick=\"window.location='@F'\" onclick=\"window.location='@N '\">t</a>"
+page dup-handler-case "<a onClick=\"window.location='@F'\" ONCLICK=\"window.location='@N '\">t</a>"
+files+=(--file-matches dup-handler-case.html "ONCLICK=\"window\.location='dup-handler-case-n\\.html '\">t</a>")
+page dup-style '<p style="background:url(@F)" style="background:url(@N )">t</p>'
+page dup-xlink '<svg><image xlink:href=@F XLINK:HREF="@N "/></svg>'
+# the page ends inside the tag, after both values
+page dup-cut '<a href=@F href="@N " '
+# hotspot1 and hotspot2 are two names
+page dup-hotspot '<x hotspot1=@F hotspot2=dup-hotspot-g.html>'
+target dup-hotspot-g.html found
+# an applet's first code= and first codebase= are read
+page dup-applet-cb '<applet code=dup-applet-cb.class codebase=c1 codebase=c2>'
+target c1/dup-applet-cb.class found
+target c2/dup-applet-cb.class not-found
+files+=(--file-matches dup-applet-cb.html '^<applet +codebase="c1/" code=dup-applet-cb\.class codebase=c2>$')
+page dup-applet-cb-self '<applet code=dup-applet-cb-self.class codebase="c1/" codebase="c2/"/>'
+target c1/dup-applet-cb-self.class found
+target c2/dup-applet-cb-self.class not-found
+page dup-applet-code '<applet code=dup-applet-code-a.class code=dup-applet-code-b.class codebase=c1 />'
+target c1/dup-applet-code-a.class found
+target c1/dup-applet-code-b.class not-found
+# a codebase after the first one is not moved in front of code=
+page dup-applet-late '<applet codebase=c1 code=dup-applet-late.class codebase=c2 />'
+target c1/dup-applet-late.class found
+target c2/dup-applet-late.class not-found
+files+=(--file-matches dup-applet-late.html '^<applet +codebase="c1/" code=dup-applet-late\.class codebase=c2 />$')
+page dup-applet-empty '<applet code=dup-applet-empty.class codebase codebase=c2>'
+target dup-applet-empty.class found
+target c2/dup-applet-empty.class not-found
+files+=(--file-matches dup-applet-empty.html '^<applet code=dup-applet-empty\.class codebase codebase=c2>$')
+# only the first codebase= moves before code=, so the rest keep their order
+page dup-applet-code-cb '<applet code=dup-applet-code-cb-a.class codebase=c1 code=dup-applet-code-cb-b.class>'
+target c1/dup-applet-code-cb-a.class found
+target c1/dup-applet-code-cb-b.class not-found
+files+=(--file-matches dup-applet-code-cb.html '^<applet +codebase="c1/" code=dup-applet-code-cb-a\.class code=dup-applet-code-cb-b\.class>$')
+page dup-applet-archive '<applet code=dup-applet-archive.class archive=dup-applet-archive-a.jar codebase=c1 archive=dup-applet-archive-b.jar>'
+target c1/dup-applet-archive.class found
+target dup-applet-archive-a.jar found
+target dup-applet-archive-b.jar not-found
+# an attribute read before code= stays read after the move
+page dup-applet-src '<applet src=@F code=dup-applet-src.class codebase=c1 src="@N ">'
+target c1/dup-applet-src.class found
+# \v is no HTML blank, so it starts the name of the next attribute
+page applet-vt '<applet code=applet-vt.class codebase="c1/"\vtitle=t>'
+target c1/applet-vt.class found
+page applet-vt-cb '<applet code=applet-vt-cb.class codebase="c1/"\vcodebase=c2/>'
+target c1/applet-vt-cb.class found
+target c2/applet-vt-cb.class not-found
+# two roles in one tag are both read
+page two-roles '<a style="color:red" href=@F>t</a>'
+page two-roles-img '<img src=@F lowsrc=two-roles-img-g.html>'
+target two-roles-img-g.html found
+page dup-xmlbase '<p xml:base="a/" xml:base="b/ ">t</p>'
+files+=(--file-matches dup-xmlbase.html '^<p xml:base="" xml:base="b/ ">t</p>$')
+# -%P reads no value of a second attribute
+page dirty-dup-codebase '<p codebase="@F" codebase="@N">t</p>'
+page dirty-dup-content '<meta http-equiv=refresh content="0; URL=@F" content="@N">'
+
+# the first <base> with an href is the page's base
+page base-two '<base href="c1/"><base href="c2/"><a href=base-two-g.html>t</a>'
+target c1/base-two-g.html found
+target c2/base-two-g.html not-found
+files+=(--file-matches base-two.html '^<base href=""><base href=""><a href=c1/base-two-g\.html>')
+page base-nohref '<base target=_self><base href="c1/"><a href=base-nohref-g.html>t</a>'
+target c1/base-nohref-g.html found
+page base-novalue '<base href><base href="c2/"><a href=@F>t</a>'
+target c2/base-novalue-f.html not-found
+page base-empty '<base href=""><base href="c2/"><a href=@F>t</a>'
+target c2/base-empty-f.html not-found
+page base-in-tag '<base HREF="c1/" href="c2/"><a href=base-in-tag-g.html>t</a>'
+target c1/base-in-tag-g.html found
+target c2/base-in-tag-g.html not-found
+# links before the second base already resolve against the first
+page base-between '<base href="c1/"><a href=base-between-g.html>t</a><base href="c2/"><a href=base-between-h.html>u</a>'
+target c1/base-between-g.html found
+target c1/base-between-h.html found
+target c2/base-between-h.html not-found
+page base-cut '<base href="c1/"><a href=base-cut-g.html>t</a><base href="c2/" '
+target c1/base-cut-g.html found
+# xml:base is ignored in HTML, and a written base sets nothing
+page base-xml '<p xml:base="c2/"><a href=@F>t</a></p>'
+page base-xmlbase-href '<base xml:base="c2/" href="c1/"><a href=base-xmlbase-href-g.html>t</a>'
+target c1/base-xmlbase-href-g.html found
+target c2/base-xmlbase-href-g.html not-found
+page base-written "<script>document.write('<base href=\"c2/w.html\">');</script><a href=@F>t</a>"
+target c2/base-written-f.html not-found
+page base-written-first "<script>document.write('<base href=\"c2/w.html\">');</script><base href=\"c1/\"><a href=base-written-first-g.html>t</a>"
+target c1/base-written-first-g.html found
+target c2/base-written-first-g.html not-found
+target c2/w.html found
+
+# a browser takes no base from noscript, template, svg or math
+page base-math '<math><base href="c2/"></math><base href="c1/"><a href=base-math-g.html>t</a>'
+target c1/base-math-g.html found
+target c2/base-math-g.html not-found
+page base-noscript '<noscript><base href="c2/"></noscript><base href="c1/"><a href=base-noscript-g.html>t</a>'
+target c1/base-noscript-g.html found
+target c2/base-noscript-g.html not-found
+page base-template '<template><base href="c2/"></template><base href="c1/"><a href=base-template-g.html>t</a>'
+target c1/base-template-g.html found
+target c2/base-template-g.html not-found
+page base-svg '<svg><base href="c2/"></svg><base href="c1/"><a href=base-svg-g.html>t</a>'
+target c1/base-svg-g.html found
+target c2/base-svg-g.html not-found
+# an svg left open hides every later base, and "<svg/>" opens nothing
+page base-svg-open '<svg><base href="c2/"><base href="c1/"><a href=@F>t</a>'
+target c1/base-svg-open-f.html not-found
+page base-svg-self '<svg/><base href="c1/"><a href=base-svg-self-g.html>t</a>'
+target c1/base-svg-self-g.html found
+page base-noscript-after '<noscript>x</noscript><base href="c1/"><a href=base-noscript-after-g.html>t</a>'
+target c1/base-noscript-after-g.html found
+page base-stray-end '</svg><base href="c1/"><a href=base-stray-end-g.html>t</a>'
+target c1/base-stray-end-g.html found
+page base-stray-template '</template><base href="c1/"><a href=base-stray-template-g.html>t</a>'
+target c1/base-stray-template-g.html found
+# "<template/>" still opens a template, and its end closes an svg inside it
+page base-template-self '<template/><base href="c2/"></template><base href="c1/"><a href=base-template-self-g.html>t</a>'
+target c1/base-template-self-g.html found
+target c2/base-template-self-g.html not-found
+page base-template-svg '<template><svg></template><base href="c1/"><a href=base-template-svg-g.html>t</a>'
+target c1/base-template-svg-g.html found
+# in svg, a template is an svg element
+page base-svg-title '<svg><title></svg><base href="c1/"><a href=base-svg-title-g.html>t</a>'
+target c1/base-svg-title-g.html found
+page base-svg-template '<svg><template></svg><base href="c1/"><a href=base-svg-template-g.html>t</a>'
+target c1/base-svg-template-g.html found
+# text elements hold no tags: none opens or ends there, and no base is read
+page base-title '<title><svg></title><base href="c1/"><a href=base-title-g.html>t</a>'
+target c1/base-title-g.html found
+page base-textarea '<textarea><template></textarea><base href="c1/"><a href=base-textarea-g.html>t</a>'
+target c1/base-textarea-g.html found
+page base-xmp '<xmp><svg></xmp><base href="c1/"><a href=base-xmp-g.html>t</a>'
+target c1/base-xmp-g.html found
+page base-noscript-svg '<noscript><svg></noscript><base href="c1/"><a href=base-noscript-svg-g.html>t</a>'
+target c1/base-noscript-svg-g.html found
+page base-in-iframe '<iframe><base href="c2/"></iframe><base href="c1/"><a href=base-in-iframe-g.html>t</a>'
+target c1/base-in-iframe-g.html found
+target c2/base-in-iframe-g.html not-found
+page base-in-noembed '<noembed><base href="c2/"></noembed><a href=@F>t</a>'
+target c2/base-in-noembed-f.html not-found
+page base-in-noframes '<noframes><base href="c2/"></noframes><a href=@F>t</a>'
+target c2/base-in-noframes-f.html not-found
+# with no end tag, the text runs to the end of the page
+page base-iframe-open '<iframe><base href="c2/"><a href=@F>t</a>'
+target c2/base-iframe-open-f.html not-found
+# and nothing ends a plaintext
+page base-plaintext '<plaintext></plaintext><base href="c2/"><a href=@F>t</a>'
+target c2/base-plaintext-f.html not-found
+
+# no base yet on this page, and its own base still counts
+page base-reset-b '<a href=@F>t</a><base href="b2/"><a href=base-reset-b-g.html>u</a>'
+target b2/base-reset-b-g.html found
+
+printf '<html><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"
+
+# -%P0 first, then the default crawl, which is the -%P one
+bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
+    --errors 0 "${checks[@]}" "${files[@]}" httrack 'BASEURL/index.html' -r3 -%P0
+bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
+    --errors 0 "${dirty[@]}" "${files[@]}" httrack 'BASEURL/index.html' -r3

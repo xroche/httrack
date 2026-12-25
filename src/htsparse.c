@@ -1979,13 +1979,35 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
   return too_long;
 }
 
+/* What htsparse() knows about the link at the cursor, reset for each byte. */
+typedef struct parse_link {
+  int p;       /* offset from html to a link value, 0 none, -1 stop looking */
+  int valid_p; /* take the link even when p is 0 */
+  int module_base;           /* module specifier: resolve against the script */
+  int ending_p;              /* the quote that ends the value, or 0 */
+  const char *value_end;     /* where a tag attribute's value ends, or NULL */
+  hts_boolean escape_parens; /* is this a CSS url()? */
+  char entity_end;           /* quote of an entity-quoted url() */
+  int archivetag_p;          /* archive=: comma-separated archives */
+  int srcset_p;              /* srcset="url1 480w, url2 2x": list of URLs */
+  int dataattr_p;            /* data-src / data-srcset: may hold a template */
+  int unquoted_script;       /* an unquoted script link: quotes do not end it */
+  hts_link_role p_type;      /* what the link is for */
+  hts_boolean p_xmlbase;     /* the base came from xml:base= */
+  hts_boolean base_unused;   /* a <base> a browser does not use: emptied */
+  int p_nocatch;             /* write the link but do not fetch it */
+  int p_searchMETAURL;       /* look for ..URL=<url> */
+  char meta_quote;           /* the quote after URL=, which ends the URL */
+  int add_class;             /* add .class if missing */
+} parse_link;
+
 /* Store a base or codebase link, or prefix another link with the base that
    applies. Returns HTS_TRUE when it drops the link for its length. */
 static hts_boolean resolve_link_base(htsmoduleStruct *str,
                                      htsmoduleStructExtended *stre,
-                                     hts_buf link, hts_link_role p_type,
-                                     hts_boolean p_xmlbase) {
+                                     hts_buf link, const parse_link *lk) {
   httrackp *const opt = (httrackp *) str->opt;
+  const hts_link_role p_type = lk->p_type;
   const int ptr = *str->ptr_;
   htsblk *const r = stre->r_;
   char *const codebase = stre->codebase;
@@ -2083,7 +2105,8 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
       // remember the base or the codebase
       if (p_type == HTS_LINK_BASE) {
         // browsers ignore xml:base in HTML
-        if (!p_xmlbase || !is_html_mime_type(r->contenttype))
+        if (!lk->base_unused &&
+            (!lk->p_xmlbase || !is_html_mime_type(r->contenttype)))
           strlcpybuff(base, lien, HTS_URLMAXSIZE * 2);
       } else {
         strlcpybuff(codebase, lien, HTS_URLMAXSIZE * 2);
@@ -2395,6 +2418,8 @@ typedef struct parse_state {
     hts_tag_attr attr;       /* the attribute last read */
     const char *dirty_end;   /* -%P reads the value's bytes up to here */
     const char *refresh_at;  /* name of the content= of a refresh meta */
+    uint64_t seen;           /* the roles read in this tag, by attr_role_bit */
+    hts_boolean as_text;     /* a browser reads this tag as text */
   } tag;
 
   struct {                        /* script, style and comment state */
@@ -2437,6 +2462,10 @@ typedef struct parse_state {
     unsigned int stats_calls; /* engine_stats_tick() counter */
     hts_boolean warned_too_long; /* "Link is too long" already warned */
     hts_boolean warned_relative; /* "Error building relative" already warned */
+    hts_boolean base_seen;       /* a <base href> was read, and it wins */
+    unsigned int foreign_depth;  /* open svg and math */
+    unsigned int template_depth; /* open template, outside svg and math */
+    const char *text_end;        /* end of the last text element, or NULL */
   } page;
 
   parse_sink sink; /* output HTML */
@@ -2460,27 +2489,6 @@ static void script_state_reset(parse_state *const ps, const char *body) {
   ps->script.body = body;
   ps->script.js_literals = HTS_TRUE;
 }
-
-/* What htsparse() knows about the link at the cursor, reset for each byte. */
-typedef struct parse_link {
-  int p;       /* offset from html to a link value, 0 none, -1 stop looking */
-  int valid_p; /* take the link even when p is 0 */
-  int module_base;           /* module specifier: resolve against the script */
-  int ending_p;              /* the quote that ends the value, or 0 */
-  const char *value_end;     /* where a tag attribute's value ends, or NULL */
-  hts_boolean escape_parens; /* is this a CSS url()? */
-  char entity_end;           /* quote of an entity-quoted url() */
-  int archivetag_p;          /* archive=: comma-separated archives */
-  int srcset_p;              /* srcset="url1 480w, url2 2x": list of URLs */
-  int dataattr_p;            /* data-src / data-srcset: may hold a template */
-  int unquoted_script;       /* an unquoted script link: quotes do not end it */
-  hts_link_role p_type;      /* what the link is for */
-  hts_boolean p_xmlbase;     /* the base came from xml:base= */
-  int p_nocatch;             /* write the link but do not fetch it */
-  int p_searchMETAURL;       /* look for ..URL=<url> */
-  char meta_quote;           /* the quote after URL=, which ends the URL */
-  int add_class;             /* add .class if missing */
-} parse_link;
 
 /* Emit the --footer, plus the charset meta when emited_footer is 1, so the
    caller counts the emission first. PTR is the page's heap index. */
@@ -2618,6 +2626,34 @@ static hts_boolean tag_name_is(const parse_state *const ps,
   return tag_read_is(ps, HTS_TAG_START, name);
 }
 
+/* Count the open elements a browser takes no <base> from. PR 7 may replace
+   this with its own context. */
+static void base_context_update(parse_state *const ps) {
+  const hts_tag *const tag = &ps->tag.cur;
+  const hts_boolean start = tag->kind == HTS_TAG_START;
+
+  if (hts_tag_is(tag, "svg") || hts_tag_is(tag, "math")) {
+    if (start && !tag->self_closing)
+      ps->page.foreign_depth++;
+    else if (!start && ps->page.foreign_depth > 0)
+      ps->page.foreign_depth--;
+  } else if (hts_tag_is(tag, "template")) {
+    // in svg, an svg element; so a counted template opens with no svg open
+    if (start && ps->page.foreign_depth == 0)
+      ps->page.template_depth++;
+    else if (!start && ps->page.template_depth > 0) {
+      ps->page.template_depth--;
+      ps->page.foreign_depth = 0; // it closes the svg and math opened inside
+    }
+  }
+}
+
+/* Does a browser take no <base> at this point of the page? */
+static hts_boolean base_inert(const parse_state *const ps) {
+  return ps->tag.as_text || ps->page.foreign_depth > 0 ||
+         ps->page.template_depth > 0;
+}
+
 /* Is the attribute last read called name, compared without case? */
 static hts_boolean attr_is(const parse_state *const ps,
                            const char *const name) {
@@ -2627,6 +2663,50 @@ static hts_boolean attr_is(const parse_state *const ps,
 /* Is the cursor at or past the end of the event handler it is in? */
 static hts_boolean handler_ends_here(const parse_state *const ps) {
   return ps->html >= ps->script.handler_value_end;
+}
+
+/* Where does the element the start tag just read end, as a browser reads its
+   content as text? NULL when no end tag follows. */
+static const char *text_body_end(const parse_state *const ps,
+                                 const htsblk *const r,
+                                 const char *const name) {
+  const char *const gt = ps->tag.cur.all.p + ps->tag.cur.all.len - 1;
+  // by position, so a comment or CDATA inside cannot hide the end
+  const hts_span body = hts_span_between(gt + 1, r->adr + r->size);
+  const size_t close = hts_tag_body_end(body, name);
+
+  return close < body.len ? body.p + close : NULL;
+}
+
+/* Is the tag at ps->html inside an element whose content a browser reads as
+   text, so that it opens and closes nothing? Updates ps->page.text_end.
+   Unlike in_rcdata_element, which places the footer, an unclosed one runs to
+   the page end and "<title/>" opens one, as in a browser. */
+static hts_boolean in_text_element(parse_state *const ps,
+                                   const htsblk *const r) {
+  // the walk never enters the tags of a script or style body
+  static const char *const tags[] = {"title",    "textarea", "xmp",
+                                     "iframe",   "noembed",  "noframes",
+                                     "noscript", "plaintext"};
+  size_t i;
+
+  if (ps->page.text_end != NULL && ps->html < ps->page.text_end)
+    return HTS_TRUE;
+  // in svg or math, a title or an iframe is a foreign element, not text
+  if (ps->tag.cur.kind != HTS_TAG_START || ps->tag.cur.cut ||
+      ps->page.foreign_depth > 0)
+    return HTS_FALSE;
+  for (i = 0; i < sizeof(tags) / sizeof(tags[0]); i++) {
+    if (hts_tag_is(&ps->tag.cur, tags[i])) {
+      const char *const close = strcmp(tags[i], "plaintext") == 0
+                                    ? NULL // it never ends
+                                    : text_body_end(ps, r, tags[i]);
+
+      ps->page.text_end = close != NULL ? close : r->adr + r->size;
+      break;
+    }
+  }
+  return HTS_FALSE;
 }
 
 /* Is ps->html inside <title> or <textarea>? Updates ps->page.rcdata_close. */
@@ -2644,15 +2724,10 @@ static hts_boolean in_rcdata_element(parse_state *const ps,
     if (tag_read_is(ps, HTS_TAG_START, tags[i]) &&
         !ps->page.rcdata_unclosed[i]) {
       const char *const gt = ps->tag.cur.all.p + ps->tag.cur.all.len - 1;
-      hts_span body;
-      size_t close;
 
       if (ps->tag.cur.cut || gt[-1] == '/') // <title /> holds no text
         return HTS_FALSE;
-      // by position, so a comment or CDATA inside cannot hide the end
-      body = hts_span_between(gt + 1, r->adr + r->size);
-      close = hts_tag_body_end(body, tags[i]);
-      ps->page.rcdata_close = close < body.len ? body.p + close : NULL;
+      ps->page.rcdata_close = text_body_end(ps, r, tags[i]);
       // no later one can find an end either
       ps->page.rcdata_unclosed[i] = ps->page.rcdata_close == NULL;
       return ps->page.rcdata_close != NULL;
@@ -2711,7 +2786,11 @@ static void tag_enter(parse_state *const ps, httrackp *const opt,
   ps->tag.intag_start_valid = 1;
   ps->tag.cur = *tag;
   ps->tag.rest = tag->attrs;
+  ps->tag.seen = 0;
   codebase[0] = '\0'; // a codebase belongs to one tag
+  ps->tag.as_text = in_text_element(ps, r);
+  if (!ps->tag.as_text)
+    base_context_update(ps);
 
   if (tag_name_is(ps, "meta")) {
     const hts_boolean nofollow = meta_read(ps, opt);
@@ -3303,6 +3382,48 @@ static hts_boolean is_event_name(const hts_span name) {
   return HTS_TRUE;
 }
 
+/* Bits of tag.seen: one per hts_attrs row, then these names. */
+enum {
+  SEEN_HREF = sizeof(hts_attrs) / sizeof(hts_attrs[0]) - 1,
+  SEEN_XMLBASE,
+  SEEN_CODE,
+  SEEN_CODEBASE,
+  SEEN_BITS
+};
+
+HTS_STATIC_ASSERT(SEEN_BITS <= 64, seen_bits);
+
+/* Return the tag.seen bit of the attribute last read, whose row is row, or -1
+   when it has no role. A hotspot row has no bit: hotspot1 is not hotspot2. */
+static int attr_role_bit(const parse_state *const ps,
+                         const hts_attr *const row) {
+  if (row != NULL)
+    return row->kind == HTS_ATTR_HOTSPOT ? -1 : (int) (row - hts_attrs);
+  if (attr_is(ps, "href"))
+    return SEEN_HREF;
+  if (attr_is(ps, "xml:base"))
+    return SEEN_XMLBASE;
+  if (attr_is(ps, "code"))
+    return SEEN_CODE;
+  if (attr_is(ps, "codebase"))
+    return SEEN_CODEBASE;
+  return -1;
+}
+
+/* Is the role bit set in the tag's seen mask? */
+static hts_boolean tag_seen(const parse_state *const ps, const int bit) {
+  return (ps->tag.seen & ((uint64_t) 1 << bit)) != 0;
+}
+
+/* Set or clear the role bit in the tag's seen mask. */
+static void tag_mark(parse_state *const ps, const int bit,
+                     const hts_boolean seen) {
+  if (seen)
+    ps->tag.seen |= (uint64_t) 1 << bit;
+  else
+    ps->tag.seen &= ~((uint64_t) 1 << bit);
+}
+
 /* Enter the event handler or style= value of the attribute last read: the
    loop reads it as script up to the value's end. */
 static void handler_enter(parse_state *const ps, const httrackp *const opt,
@@ -3339,53 +3460,66 @@ static void dirty_value_enter(parse_state *const ps, const httrackp *const opt,
   ps->page.parseall_lastc = '=';
 }
 
-/* Move an applet's codebase= before its code=, at the cursor. Did it move? */
+/* An applet tag is swapped only when its '>' lies this close to the cursor. */
+enum { APPLET_WINDOW = 1000 };
+
+/* Is c whitespace to HTML? Unlike isspace(), \v is not. */
+static hts_boolean html_space(const char c) {
+  return c == ' ' || c == '\t' || c == '\n' || c == '\f' || c == '\r';
+}
+
+/* Rotate the bytes of p: head, one blank, then moved bytes become moved,
+   then head, with the blank between them or after head. */
+static void rotate_attrs(char *const p, const size_t head, const size_t moved,
+                         const hts_boolean blank_between) {
+  char tempo[APPLET_WINDOW];
+
+  assertf(head < sizeof(tempo));
+  memcpy(tempo, p, head);
+  memmove(p, p + head + 1, moved);
+  if (blank_between) {
+    p[moved] = ' ';
+    memcpy(p + moved + 1, tempo, head);
+  } else {
+    memcpy(p + moved, tempo, head);
+    p[moved + head] = ' ';
+  }
+}
+
+/* Move an applet's first codebase= before its code=, at the cursor. The
+   other attributes keep their order. Did it move? */
 static hts_boolean applet_swap(parse_state *const ps, const htsblk *const r) {
-  /* '>' must be within this many bytes */
-  const size_t window = 1000;
   hts_span rest = hts_span_at(
-      ps->html, hts_min_size(window, (size_t) (r->adr + r->size - ps->html)));
+      ps->html,
+      hts_min_size(APPLET_WINDOW, (size_t) (r->adr + r->size - ps->html)));
   const char *const end = rest.p + rest.len;
-  const char *a = NULL;
+  const char *a = NULL, *a_end = NULL; // the first codebase= attribute
+  hts_boolean valued = HTS_FALSE;      // the first codebase= has a value
   hts_tag_attr at;
 
   while (hts_tag_attr_next(&rest, &at)) {
-    if (a == NULL && at.quote != HTS_TAG_NO_VALUE &&
-        hts_span_eq_ci(at.name, hts_span_of("codebase")))
+    if (a == NULL && hts_span_eq_ci(at.name, hts_span_of("codebase"))) {
       a = at.name.p;
+      a_end = rest.p;
+      valued = at.quote != HTS_TAG_NO_VALUE;
+    }
   }
   // the walk stops at the '>', at the '/' of "/>", or at end
-  const char *const b = hts_span_first(rest) == '/' ? rest.p + 1 : rest.p;
+  const char *const gt = hts_span_first(rest) == '/' ? rest.p + 1 : rest.p;
   // the swap drops the byte before codebase=, so it must be a blank
-  if (a == NULL || !is_realspace(a[-1]) || b >= end)
+  if (a == NULL || !valued || !html_space(a[-1]) || gt >= end)
     return HTS_FALSE;
 
-  char BIGSTK tempo[HTS_URLMAXSIZE * 2];
   const size_t offset = ps->html - r->adr;
-  char *const modify = &r->adr[offset];
-  assertf(modify == ps->html);
+  const size_t head = a - ps->html - 1, moved = a_end - a;
+  /* after a quoted codebase= may come '/' or a name, which an unquoted code=
+     value would take in: the blank goes after code= then */
+  const hts_boolean blank_between = html_space(*a_end) || *a_end == '>';
 
-  tempo[0] = '\0';
-  strncatbuff(tempo, a, b - a);
-  strcatbuff(tempo, " ");
-  strncatbuff(tempo, ps->html, a - ps->html - 1);
-  // pad with spaces to the tag's exact length
-  while (strlen(tempo) < (size_t) (b - ps->html))
-    strcatbuff(tempo, " ");
-  if (strlen(tempo) != (size_t) (b - ps->html))
-    return HTS_FALSE;
-  // overwrites the tag in place, so no NUL
-  memcpy(modify, tempo, strlen(tempo));
-  if (ps->served != NULL) { // swap the served bytes alike
-    char *const raw = ps->served + offset;
-    const size_t head = a - ps->html - 1, tail = b - a;
-
-    memcpy(tempo, raw, head);
-    memmove(raw, raw + head + 1, tail);
-    raw[tail] = ' ';
-    memcpy(raw + tail + 1, tempo, head);
-  }
-  // the '/' of "/>" moved too: read the tag again, on from the codebase=
+  rotate_attrs(&r->adr[offset], head, moved, blank_between);
+  if (ps->served != NULL) // swap the served bytes alike
+    rotate_attrs(ps->served + offset, head, moved, blank_between);
+  // read the tag again, on from the codebase=
   const hts_boolean read =
       hts_tag_read(&ps->tag.page, ps->tag.cur.all.p, &ps->tag.cur);
 
@@ -3400,8 +3534,22 @@ static hts_boolean applet_swap(parse_state *const ps, const htsblk *const r) {
 static hts_boolean on_attr(parse_state *const ps, parse_link *const lk,
                            const httrackp *const opt, const htsblk *const r) {
   const hts_tag_attr *const at = &ps->tag.attr;
-  const hts_attr *row;
+  const hts_attr *const row = attr_row(at->name);
+  const int bit = attr_role_bit(ps, row);
 
+  if (bit >= 0) {
+    if (tag_seen(ps, bit)) // a browser reads only the first, copy this one
+      return HTS_TRUE;
+    tag_mark(ps, bit, HTS_TRUE);
+  }
+  if (bit == SEEN_HREF && tag_name_is(ps, "base")) {
+    if (base_inert(ps)) {
+      lk->base_unused = HTS_TRUE;
+    } else {
+      lk->base_unused = ps->page.base_seen; // the first one wins, even empty
+      ps->page.base_seen = HTS_TRUE;
+    }
+  }
   if (at->quote == HTS_TAG_NO_VALUE) // no value, nothing to read
     return HTS_TRUE;
   if (attr_is(ps, "href")) {
@@ -3410,7 +3558,7 @@ static hts_boolean on_attr(parse_state *const ps, parse_link *const lk,
   } else if (attr_is(ps, "xml:base")) {
     lk->p_type = HTS_LINK_BASE;
     lk->p_xmlbase = HTS_TRUE;
-  } else if ((row = attr_row(at->name)) != NULL) {
+  } else if (row != NULL) {
     switch (row->kind) {
     case HTS_ATTR_LINK:
       attr_link_flags(lk, row->name);
@@ -3437,8 +3585,11 @@ static hts_boolean on_attr(parse_state *const ps, parse_link *const lk,
     return HTS_TRUE;
   } else if (attr_is(ps, "code")) { // a Java applet; elsewhere a plain link
     if (tag_name_is(ps, "applet")) {
-      if (applet_swap(ps, r)) // the codebase must be written before it
+      // the codebase must be written before it, unless one was read already
+      if (!tag_seen(ps, SEEN_CODEBASE) && applet_swap(ps, r)) {
+        tag_mark(ps, SEEN_CODE, HTS_FALSE); // this code= is read again
         return HTS_FALSE;
+      }
       lk->p_type = HTS_LINK_APPLET_CODE;
       lk->add_class = 1; // add .class if missing
     }
@@ -4442,8 +4593,7 @@ capture_link(parse_state *const ps, const parse_link *const lk,
             strcatbuff(lien, ".class");
         }
       }
-      if (!*stre->error_ && resolve_link_base(str, stre, HTS_BUF(lien),
-                                              lk->p_type, lk->p_xmlbase))
+      if (!*stre->error_ && resolve_link_base(str, stre, HTS_BUF(lien), lk))
         report_too_long(opt, ps, lk, ptr, written);
       // transformer lien quelconque (http, relatif, etc) en une adresse
       // et un chemin+fichier (adr,fil)
@@ -4912,6 +5062,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         lk.unquoted_script = 0;
         lk.p_type = HTS_LINK_PLAIN;
         lk.p_xmlbase = HTS_FALSE;
+        lk.base_unused = HTS_FALSE;
         lk.p_nocatch = 0;
         lk.p_searchMETAURL = 0;
         lk.add_class = 0;

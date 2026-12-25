@@ -86,13 +86,13 @@ echo stub >"$root/y"
 echo stub >"$root/A.class"
 
 bash "$top_srcdir/tests/local-crawl.sh" --root "$root" \
-    --file-matches swap.html '^<applet +title="c > d" codebase="cb/" code="A\.class" alt="a > b">j</applet>$' \
+    --file-matches swap.html '^<applet +codebase="cb/" code="A\.class" alt="a > b" title="c > d">j</applet>$' \
     --file-matches word.html '^<applet codebase="cb/" code="A\.class" alt="my codebase=x onfocus=alert\(1\) autofocus ">j</applet>$' \
     --file-matches last.html '^<applet alt="my codebase=x" title="onfocus=alert\(1\) y" codebase="cb/" code="A\.class">j</applet>$' \
     --file-matches code.html '^<applet alt="my code=[^" ]* onfocus=alert\(1\) autofocus " *>j</applet>$' \
     --file-matches path.html '^<applet alt="my code=cb/A\.class onfocus=alert\(1\) autofocus ">j</applet>$' \
     --file-matches glued.html '^<applet codebase="cb/" code="A\.class" alt="x">j</applet><p title="q">t</p>$' \
-    --file-matches unquoted.html "^<applet +title=\"it's\" codebase=\"cb/\" code=\"A\.class\" alt=it's>j</applet>\$" \
+    --file-matches unquoted.html "^<applet +codebase=\"cb/\" code=\"A\.class\" alt=it's title=\"it's\">j</applet>\$" \
     --file-matches base.html '^<img src="a\.gif" alt="see xml:base=u onload=alert\(1\) x"><p xml:base="">e</p>$' \
     --file-matches base.html "^<script>document\\.write\\('<li>see xml:base=u\\\\'\\);alert\\(2\\)//</li>'\\);</script>\$" \
     --file-matches basehref.html '^<base title="see href=http://evil\.invalid/ onload=alert\(1\) x"><img src="a\.gif">$' \
