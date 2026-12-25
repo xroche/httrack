@@ -63,6 +63,13 @@ static inline HTS_UNUSED int hts_isspace(int c) {
   return c == ' ' || (c >= '\t' && c <= '\r');
 }
 
+/* HTML whitespace: space, \t, \n, \f and \r, never \v. */
+#define HTS_HTML_SPACES " \t\n\f\r"
+
+static inline HTS_UNUSED int hts_is_html_space(int c) {
+  return c == ' ' || c == '\t' || c == '\n' || c == '\f' || c == '\r';
+}
+
 /* Any other value, a negative char included, comes back unchanged. */
 static inline HTS_UNUSED int hts_tolower(int c) {
   return hts_isupper(c) ? c + ('a' - 'A') : c;
