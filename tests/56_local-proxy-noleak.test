@@ -61,8 +61,9 @@ if grep -qE '"(GET|POST|HEAD|CONNECT) ' "$SRV_LOG"; then
     exit 1
 fi
 
-# the crawl must fail at the proxy (proves it really tried the proxy, not a no-op)
-grep -q 'Connect Error' "$log" ||
+# The crawl must fail at the proxy, which proves it really tried the proxy.
+# FreeBSD refuses a loopback connect() at once and logs "Connect error: <errno>".
+grep -qE 'Connect (Error|error: )' "$log" ||
     fail_dump "expected a proxy connect error" "$log"
 
 # and it must not have tried an origin-address fallback under the proxy
