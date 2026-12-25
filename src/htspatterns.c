@@ -560,8 +560,10 @@ void hts_patterns_table(hts_patterns *p, size_t top, String *text) {
     }
     if (!first_reason)
       StringAddchar(*text, ')');
-    if (r->t.sample != NULL)
-      StringCatPrintf(*text, ", e.g. %s", r->t.sample);
+    if (r->t.sample != NULL) {
+      StringCat(*text, ", e.g. ");
+      StringCat(*text, r->t.sample);
+    }
     StringAddchar(*text, '\n');
   }
   if (n > top)

@@ -201,15 +201,12 @@ HTS_STATIC char *StringBuffN_(String *blk, int size) {
     it needs. Once it reaches that size it gives up and empties the String. **/
 #define STRING_SPRINTF_MAX ((size_t) 16 * 1024 * 1024)
 
-/** Write the formatted output at offset START of BLK, growing to fit, and set
-    the length to START plus its size. ARGS is left unconsumed. When the output
-    cannot be produced (a conversion error, or a length past STRING_SPRINTF_MAX)
-    BLK is cut back to its first START bytes. Use StringSprintf or
-    StringCatPrintf. **/
+/** Format into BLK from offset START, growing to fit. On failure BLK keeps
+    only its first START bytes. **/
 HTS_STATIC
-HTS_PRINTF_FUN(3, 0) void StringVprintfAt_(String *blk, const size_t start,
-                                           HTS_FORMAT_STRING const char *fmt,
-                                           va_list args) {
+HTS_PRINTF_FUN(3, 0)
+void StringVprintfAt_(String *blk, const size_t start,
+                      HTS_FORMAT_STRING const char *fmt, va_list args) {
   size_t room =
       StringCapacity(*blk) > start + 256 ? StringCapacity(*blk) - start : 256;
 
@@ -255,8 +252,7 @@ HTS_STATIC HTS_PRINTF_FUN(2, 3) void StringSprintf_(
   va_end(args);
 }
 
-/** Append the formatted output to BLK, as StringSprintf does but keeping the
-    current contents, which also stay when the output cannot be produced. **/
+/** Append like StringSprintf. No argument may point into BLK. **/
 #define StringCatPrintf(BLK, ...) StringCatPrintf_(&(BLK), __VA_ARGS__)
 
 HTS_STATIC HTS_PRINTF_FUN(2, 3) void StringCatPrintf_(

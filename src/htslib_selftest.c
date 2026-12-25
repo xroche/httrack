@@ -3320,8 +3320,7 @@ static int strsprintf_case(String *s, hts_span expected, hts_buf head,
          StringBuff(*s)[len] == '\0';
 }
 
-/* Set S to the first PREFIX bytes of EXPECTED, append the rest with
-   StringCatPrintf, and check what came back. */
+/* Copy PREFIX bytes of EXPECTED into S, then StringCatPrintf the rest. */
 static int strcatprintf_case(String *s, hts_span expected, size_t prefix) {
   const hts_span rest = hts_span_skip(expected, prefix);
   const size_t len = expected.len;
@@ -3409,7 +3408,7 @@ static int st_strsprintf(httrackp *opt, int argc, char **argv) {
 
   /* StringCatPrintf past a prefix, with the total landing on each boundary */
   for (i = 0; !err && i < sizeof(caps) / sizeof(caps[0]); i++) {
-    static const size_t prefixes[] = {1, 100};
+    static const size_t prefixes[] = {0, 1, 100};
     size_t k;
 
     for (k = 0; !err && k < sizeof(prefixes) / sizeof(prefixes[0]); k++) {
@@ -3425,6 +3424,18 @@ static int st_strsprintf(httrackp *opt, int argc, char **argv) {
         StringFree(s);
       }
     }
+  }
+
+  {
+    String s = STRING_EMPTY; /* buffer still NULL */
+
+    StringCatPrintf(s, "%s", "abc");
+    if (StringBuff(s) == NULL || strcmp(StringBuff(s), "abc") != 0 ||
+        StringLength(s) != 3) {
+      printf("  FAIL: append to a never-written String\n");
+      err = 1;
+    }
+    StringFree(s);
   }
 
   /* An argument libc cannot convert empties the String. Probe libc first,
@@ -3446,7 +3457,7 @@ static int st_strsprintf(httrackp *opt, int argc, char **argv) {
       }
       /* StringCatPrintf keeps what was there before */
       StringCopy(s, "leftover");
-      StringCatPrintf(s, "%ls", bad);
+      StringCatPrintf(s, "x%ls", bad);
       if (strcmp(StringBuff(s), "leftover") != 0 ||
           StringLength(s) != strlen("leftover")) {
         printf("  FAIL: a failed append left %u bytes\n",
