@@ -105,16 +105,14 @@ static int fuzz_postprocess(t_hts_callbackarg *carg, httrackp *opt, char **html,
   return 0;
 }
 
-/* A page with no link is written back as it came, bar an empty value that
-   gains a '#' and the NUL bytes the parser turns into spaces. */
+/* A page with no link is written back as it came, bar a '#' the parser may
+   add and the NUL bytes it turns into spaces. */
 static void fuzz_check_copy(const uint8_t *in, size_t size,
                             const fuzz_seen *seen) {
   size_t i = 0, j = 0;
 
   for (; j < seen->out_len; j++) {
-    const char c = i < size ? (in[i] == '\0' ? ' ' : (char) in[i]) : '\0';
-
-    if (i < size && seen->out[j] == c)
+    if (i < size && seen->out[j] == (in[i] == '\0' ? ' ' : (char) in[i]))
       i++;
     else if (seen->out[j] != '#')
       abort();

@@ -14,8 +14,8 @@ links=
 checks=()
 dirty=()
 files=()
-# page NAME HTML: as in 3051. @F (found) and @N (not found) become NAME-f.html
-# and NAME-n.html, and a dirty-* page is checked by the -%P crawl only.
+# page NAME HTML: @F (found) and @N (not found) become NAME-f.html and
+# NAME-n.html. A dirty-* page is checked by the second crawl, the -%P one.
 page() {
     local html=${2//@F/$1-f.html}
     printf '%b' "${html//@N/$1-n.html}" >"$tmp/$1.html"
@@ -52,24 +52,22 @@ page val-gt-quoted '<a title="a>b" href=@F>t</a>'
 page val-bare-next '<img src=@F><a href=val-bare-next-g.html>t</a>'
 printf 'target\n' >"$tmp/val-bare-next-g.html"
 checks+=(--found val-bare-next-g.html)
-# a word inside another attribute's value is text (Q9)
-page word-double '<a title="x href=@N " href=@F>t</a>'
-page word-single "<img alt='a src=@N ' src=@F>"
-page word-handler "<a title='onclick=location=\"@N\" ' href=@F>t</a>"
-page word-style '<a title="style=background:url(@N) " href=@F>t</a>'
-page word-meta '<meta name=x content="0;url=@N http-equiv=refresh "><a href=@F>t</a>'
-# a name runs to a blank, '/', '=' or '>', and \v is no blank (Q11)
+# a word inside another attribute's value is text
+page word-meta '<meta name=x title="http-equiv=refresh" content="0; url=@N"><a href=@F>t</a>'
+# a name runs to a blank, '/', '=' or '>', and \v is no blank
 page name-vtab '<img data\v=@N src=@F>'
 page name-slash '<img/src=@F>'
-# a handler ends at its value's end: '>' and '<b>' are script there (q07, q13)
+# a handler ends at its value's end: '>' and '<b>' are script there
 page handler-gt "<a onclick=\"if(a>b)window.location='@F'\">t</a>"
 page handler-gt-after '<a onclick="if(a>b)f()" href=@F>t</a>'
 page handler-tag "<a onclick=\"x='<b>';window.location='@F'\">t</a>"
 page handler-tag-after "<a onclick=\"x='<b>'\" href=@F>t</a>"
 page handler-single "<a onclick='window.location=\"@F\"'>t</a>"
+page handler-single-src "<a onclick='src=\"@F\";'>t</a>"
 page handler-camel "<a onTouchStart=\"window.location='@F'\">t</a>"
 page handler-bare '<a onclick=f() href=@F>t</a>'
 page handler-empty '<a onclick="" href=@F>t</a>'
+page handler-end '<a href=@F style="color:red>A</a> <img src="@N">'
 page js-url "<a href=\"javascript:window.location='@F'\" title=x>t</a>"
 page js-url-after '<a href="javascript:f()" title="a>b" href=@F>t</a>'
 page style-url '<p style="background:url(@F)">t</p>'
@@ -84,15 +82,11 @@ printf 'class\n' >"$tmp/c1/applet-after.class"
 printf 'class\n' >"$tmp/c2/applet-before.class"
 checks+=(--found c1/applet-after.class)
 checks+=(--found c2/applet-before.class)
-# an iframe's srcdoc is a document of its own
-page srcdoc "<iframe srcdoc=\"<script src='@F'></script>\"></iframe>"
-page srcdoc-word '<iframe srcdoc="x src=@N y"></iframe><a href=@F>t</a>'
-page srcdoc-after '<iframe srcdoc="<b>x</b>" src=@F></iframe>'
-page srcdoc-open '<iframe srcdoc="<img src=@N" alt=x></iframe><a href=@F>t</a>'
-page srcdoc-cut "<iframe srcdoc=\"<a title='x\" src=@F></iframe>"
-# ISO-2022-JP: hidden text is no tag, and the tag after it is read
-# shellcheck disable=SC2016 # the $ is a byte of the escape, not a variable
-page jis '<meta charset="iso-2022-jp"><p>\033$B<A HREF=@N>\033(B</p><a href=@F>t</a>'
+# a skipped base keeps the bytes after its value
+page val-base '<base href="c1/" title=x><a href=val-base-g.html>t</a>'
+printf 'target\n' >"$tmp/c1/val-base-g.html"
+checks+=(--found c1/val-base-g.html)
+files+=(--file-matches val-base.html '^<base href="" title=x><a href=c1/val-base-g\.html>')
 
 # -%P offers a whole value and the strings nested in it, by its real name
 page dirty-whole '<p data-x="@F">t</p>'
@@ -102,17 +96,24 @@ page dirty-class '<p data-x="@F" class=y>t</p>'
 page dirty-codebase '<p codebase="@F">t</p>'
 page dirty-binding '<p :src="@N">t</p><a href=@F>u</a>'
 page dirty-word "<p data-l=\"a title=('@F')\">t</p>"
+page dirty-end '<a href=@F data-x="red>A</a> <img src="@N">'
 
 # a page with no link is written back byte for byte
 same same-attrs '<p title="a > b" data-x=1 x=\x27y\x27 z>t</p><br/>\n'
 same same-handler '<p onclick="if(a>b)f(\x27<b>\x27)" style="color:red">t</p>'
 same same-odd '<p a="x"b=c d =e f= g h\v=i\t/>t</p><p x="</p>">'
 same same-novalue '<base href><a href onclick style><iframe srcdoc>t</iframe>'
+# a srcdoc is not read yet, so its entity quotes ask for no URL
+same same-srcdoc-quot '<iframe srcdoc="<img src=&quot;x.png&quot;>"></iframe>'
+same same-srcdoc-num '<iframe srcdoc="<a href=&#34;x.html&#34;>t</a>"></iframe>'
+same same-srcdoc-apos '<iframe srcdoc=\x27<a href=&#39;x.html&#39;>t</a>\x27></iframe>'
 same same-end '</p x="y"><!-- c --><p title=\x27"\x27 >t'
 
 printf '<html><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"
 
+# -%P0 first, then the default crawl, which is the -%P one
+
 bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
     --errors 0 "${checks[@]}" "${files[@]}" httrack 'BASEURL/index.html' -r3 -%P0
 bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
-    --errors 0 "${dirty[@]}" httrack 'BASEURL/index.html' -r3
+    --errors 0 "${dirty[@]}" "${files[@]}" httrack 'BASEURL/index.html' -r3
