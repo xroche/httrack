@@ -78,6 +78,7 @@ files+=(--file-matches dup-applet-late.html '^<applet  codebase="c1/" code=dup-a
 page dup-applet-empty '<applet code=dup-applet-empty.class codebase codebase=c2>'
 target dup-applet-empty.class found
 target c2/dup-applet-empty.class not-found
+files+=(--file-matches dup-applet-empty.html '^<applet code=dup-applet-empty\.class codebase codebase=c2>$')
 # -%P reads no value of a second attribute
 page dirty-dup-codebase '<p codebase="@F" codebase="@N">t</p>'
 page dirty-dup-content '<meta http-equiv=refresh content="0; URL=@F" content="@N">'
