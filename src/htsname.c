@@ -1414,7 +1414,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                     back_delete(opt, cache, sback, b);
                     opt->state._hts_in_html_parsing = hihp;
                     return -1;
-                  } else if (opt->state._hts_cancel || !back_checkmirror(opt) ||
+                  } else if (hts_take_skip(opt) || !back_checkmirror(opt) ||
                              hts_is_exiting(opt)) { // cancel parsing, or exit
                     back_delete(opt, cache, sback, b);  // cancel test
                     stop_looping = 1;
@@ -1456,15 +1456,21 @@ static int url_savename_try(lien_adrfilsave *const afs,
                               // check explicit forbidden - don't follow 3xx in this case
                               {
                                 int set_prio_to = 0;
-
-                                if (hts_acceptlink(opt, ptr, moved.adr,
+                                const hts_boolean refused =
+                                    hts_acceptlink(opt, ptr, moved.adr,
                                                    moved.fil, NULL, NULL,
                                                    HTS_FALSE, &set_prio_to,
                                                    NULL) == 1 ||
                                     hts_robots_refuse_unread(
                                         opt, sback, cache, ptr, numero_passe,
-                                        moved.adr, moved.fil) ||
-                                    hts_run_is_ending(opt)) {
+                                        moved.adr, moved.fil);
+
+                                /* a Skip in its robots.txt wait */
+                                if (hts_take_skip(opt)) {
+                                  back_delete(opt, cache, sback, b);
+                                  mov_url[0] = '\0';
+                                  stop_looping = 1;
+                                } else if (refused || hts_run_is_ending(opt)) {
                                   /* forbidden, or the run is stopping */
                                   has_been_moved = 1;
                                   refused_hop = HTS_TRUE;
@@ -1603,6 +1609,8 @@ static int url_savename_try(lien_adrfilsave *const afs,
                   strcpybuff(afs->af.fil, current.fil);
                   // copier adr, fil
 
+                  /* the target's own test must see the caller's phase */
+                  opt->state._hts_in_html_parsing = hihp;
                   /* a refused target is named without probing it */
                   return url_savename(afs, NULL, referer_adr, referer_fil, opt,
                                       refused_hop ? NULL : sback, cache, hash,

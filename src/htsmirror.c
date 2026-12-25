@@ -241,6 +241,7 @@ static hts_boolean name_samefile_target(htsmoduleStruct *str,
   afs->af = *moved;
   strcpybuff(former.adr, heap_adr(opt, ptr));
   strcpybuff(former.fil, heap_fil(opt, ptr));
+  hts_skip_begin(opt);
   named =
       url_savename(afs, &former, heap_adr(opt, ptr), heap_fil(opt, ptr), opt,
                    (struct_back *) str->sback, (cache_back *) str->cache,
@@ -886,6 +887,7 @@ static hts_add_result add_url_one_(add_url_ctx *ctx, const char *url) {
   if (ctx->clamp && (verdict = add_url_envelope(ctx, &add.af)) != HTS_ADD_ADDED)
     return verdict;
   former.adr[0] = former.fil[0] = '\0';
+  hts_skip_begin(opt);
   r_sv = url_savename(&add, NULL, NULL, NULL, opt, sback, cache, hash, ptr,
                       numero_passe, NULL);
   /* No headers were passed, so the name may still be a placeholder: the
@@ -1618,15 +1620,17 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
           if (!hts_loop_tick(sback, opt, b, ptr)) {
             back_set_unlocked(sback, b);
             return -1;
-          } else if (opt->state._hts_cancel ||
-                     !back_checkmirror(
-                         opt)) { // cancel level 2 or 1 (cancel parsing)
-            if (!opt->state._hts_cancel) /* a stop, not a skipped page */
-              back_finish_stopped(opt, cache, sback, b);
-            back_delete(opt, cache, sback, b); // cancel test
-            b = -1;
-            cancelled = HTS_TRUE;
-            break;
+          } else {
+            const hts_boolean skipped = hts_take_skip(opt);
+
+            if (skipped || !back_checkmirror(opt)) {
+              if (!skipped) /* a stop, not a skipped page */
+                back_finish_stopped(opt, cache, sback, b);
+              back_delete(opt, cache, sback, b); // cancel test
+              b = -1;
+              cancelled = HTS_TRUE;
+              break;
+            }
           }
           st = back_status(&back[b]);
         } while (
@@ -1736,13 +1740,20 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                   // check explicit forbidden - don't follow 3xx in this case
                   {
                     int set_prio_to = 0;
-
-                    if (hts_acceptlink(opt, ptr, moved.adr, moved.fil, NULL,
+                    const hts_boolean refused =
+                        hts_acceptlink(opt, ptr, moved.adr, moved.fil, NULL,
                                        NULL, HTS_FALSE, &set_prio_to,
                                        NULL) == 1 ||
                         hts_robots_refuse_unread(opt, sback, cache, ptr,
                                                  numero_passe, moved.adr,
-                                                 moved.fil)) { /* forbidden */
+                                                 moved.fil);
+
+                    /* a Skip in the robots.txt wait cancels this link */
+                    if (hts_take_skip(opt)) {
+                      cancelled = HTS_TRUE;
+                      break;
+                    }
+                    if (refused) { /* forbidden */
                       /* Note: the cache 'cached_tests' system will remember
                        * this error, and we'll only issue ONE request */
                       *forbidden_url = 1; /* Forbidden! */

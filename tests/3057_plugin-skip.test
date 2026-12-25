@@ -1,0 +1,169 @@
+#!/bin/bash
+#
+# A Skip pressed while a link is tested or a type is awaited drops the links of
+# the page being parsed, and nothing else.
+
+set -euo pipefail
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+[ -n "${SKIPTEST_LIB:-}" ] || skip "SKIPTEST_LIB unset, no automake environment"
+[ -r "${SKIPTEST_LIB}" ] || skip "nothing built at ${SKIPTEST_LIB}"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3057.XXXXXX")
+cleanup_push rm -rf "$tmpdir"
+require_httrack
+
+local_server_start --log "$tmpdir/srv.log" --env LOCAL_SERVER_VERBOSE=1
+
+# crawl NAME WRAPPER-MODE PAGE [httrack options...]
+crawl() {
+    local name=$1 mode=$2 page=$3
+    shift 3
+    local_crawl --log "$tmpdir/$name.log" -O "$tmpdir/$name" -c1 \
+        --quiet --timeout=30 --robots=0 "$@" \
+        --wrapper "${SKIPTEST_LIB},$mode" "$BASEURL/skipadd/$page"
+    site="$tmpdir/$name/127.0.0.1_${SRV_PORT}"
+}
+
+# A Skip pressed while no page is parsed must not cost the next parsed page its
+# links.
+crawl cache cache index.html
+grep -q 'skiptest: Skip in phase 3' "$tmpdir/cache.log" ||
+    fail "the Skip did not land as the cache opened: $(<"$tmpdir/cache.log")"
+[ -f "$site/skipadd/a.html" ] ||
+    fail "the first page lost its links: $(<"$tmpdir/cache/hts-log.txt")"
+
+# A link test that follows a redirect must hand the parse its phase back.
+crawl phase phase parse.html -%N0 --depth=2
+log=$(<"$tmpdir/phase.log")
+grep -q 'skiptest: link r in phase 0' <<<"$log" ||
+    fail "the redirected link was not seen in the parse: $log"
+grep -q 'skiptest: link c in phase 0' <<<"$log" ||
+    fail "the link after the redirect saw a link-test phase: $log"
+# Without the probe the phase never moves, and the check above is vacuous.
+srv=$(<"$tmpdir/srv.log")
+grep -q '"HEAD /skipadd/r ' <<<"$srv" || fail "/skipadd/r was not probed: $srv"
+# One HEAD follows r's redirect, the other is t's own type test.
+[ "$(grep -c '"HEAD /skipadd/t ' <<<"$srv")" -ge 2 ] ||
+    fail "the redirect target was not tested: $srv"
+
+# A Skip during a parse's link test stops that parse after the tested link "d".
+crawl parse parse parse.html -%N0 --depth=2
+grep -q 'skiptest: Skip in phase 1' "$tmpdir/parse.log" ||
+    fail "no Skip during the test of d: $(<"$tmpdir/parse.log")"
+[ -n "$(find "$site/skipadd" -name 'c*')" ] ||
+    fail "a link before the Skip was lost: $(<"$tmpdir/parse/hts-log.txt")"
+[ -n "$(find "$site/skipadd" -name 'd*')" ] ||
+    fail "the tested link d was lost: $(<"$tmpdir/parse/hts-log.txt")"
+[ -z "$(find "$site/skipadd" -name 'e*')" ] ||
+    fail "the Skip did not stop the parse: $(<"$tmpdir/parse/hts-log.txt")"
+
+# A Skip while testing an added URL, with no parse, cancels that test and keeps
+# the next one typed.
+crawl add2 "add2=$BASEURL/skipadd" index.html -%N0
+grep -q 'skiptest: Skip in phase 1' "$tmpdir/add2.log" ||
+    fail "no Skip during a link test: $(<"$tmpdir/add2.log")"
+[ ! -f "$site/skipadd/u1.gif" ] ||
+    fail "the Skip did not cancel u1's test: $(find "$site" -type f)"
+[ -f "$site/skipadd/u2.gif" ] ||
+    fail "u2 lost its type after the Skip: $(find "$site" -type f)"
+
+# A Skip while waiting for a socket, with no parse, drops the URL waiting and
+# keeps u3.
+crawl add3 "add3=$BASEURL/skipadd" index.html
+grep -q 'skiptest: Skip in phase 5' "$tmpdir/add3.log" ||
+    fail "no Skip during a socket wait: $(<"$tmpdir/add3.log")"
+grep -q 'skipadd/u[12] not added after user request' "$tmpdir/add3/hts-log.txt" ||
+    fail "the Skip dropped no URL: $(<"$tmpdir/add3/hts-log.txt")"
+[ -f "$site/skipadd/u3.gif" ] ||
+    fail "u3 was not saved after the Skip: $(find "$site" -type f)"
+if grep -q 'u3.*not added after user request' "$tmpdir/add3/hts-log.txt"; then
+    fail "the Skip dropped u3: $(<"$tmpdir/add3/hts-log.txt")"
+fi
+
+# A Skip in the type wait of a URL --control adds inside a parse's socket wait
+# stops that parse.
+ctl="$tmpdir/nest.jsonl"
+: >"$ctl"
+export SKIPTEST_CTL=$ctl
+crawl nest "nest=$BASEURL/skipadd" nest.html --depth=2 \
+    --control "$ctl" --sandbox=0 # the plugin writes the control file
+grep -q 'skiptest: Skip in phase 5' "$tmpdir/nest.log" ||
+    fail "no Skip during the added URL's type wait: $(<"$tmpdir/nest.log")"
+[ -n "$(find "$site/skipadd" -name 'n1*')" ] ||
+    fail "a link before the Skip was lost: $(<"$tmpdir/nest/hts-log.txt")"
+[ -z "$(find "$site/skipadd" -name 'n8*')" ] ||
+    fail "the Skip did not stop the parse: $(<"$tmpdir/nest.log")"
+
+# A Skip in the wait for the robots.txt of an added URL's redirect target, with
+# no parse, cancels that URL and keeps the next one.
+: >"$ctl"
+crawl robots "robots=$BASEURL" index.html --robots=2 -F slowlocalrobots \
+    --control "$ctl" --sandbox=0 \
+    --control-hosts "127.0.0.1:${SRV_PORT},localhost:${SRV_PORT}" "+*"
+grep -q 'skiptest: Skip in phase 5' "$tmpdir/robots.log" ||
+    fail "no Skip in the robots.txt wait: $(<"$tmpdir/robots/hts-log.txt")"
+grep -q 'hops/tolocalmap not added after user request' "$tmpdir/robots/hts-log.txt" ||
+    fail "the Skip did not cancel the redirected add: $(<"$tmpdir/robots/hts-log.txt")"
+[ -f "$site/skipadd/u2.gif" ] ||
+    fail "the Skip dropped u2: $(<"$tmpdir/robots/hts-log.txt")"
+
+# A Skip in an added URL's socket wait, when a rule then refuses that URL
+# untested, must not cancel the test of the URL added next.
+: >"$ctl"
+crawl refuse "refuse=$BASEURL/skipadd" wait.html -%N0 --control "$ctl" \
+    --sandbox=0
+grep -q 'skiptest: Skip in phase 5' "$tmpdir/refuse.log" ||
+    fail "no Skip in u1's socket wait: $(<"$tmpdir/refuse.log")"
+grep -q '/skipadd/u1","status":"filtered"' "$tmpdir/refuse/hts-events.jsonl" ||
+    fail "the rule did not refuse u1: $(<"$tmpdir/refuse/hts-events.jsonl")"
+[ -f "$site/skipadd/u2.gif" ] ||
+    fail "u1's Skip cancelled u2's test: $(<"$tmpdir/refuse/hts-log.txt")"
+
+# A Skip while the main loop waits for a socket, with no parse, must not cancel
+# the type test of the URL added next.
+crawl wait "wait=$BASEURL/skipadd" wait.html -%N0
+grep -q 'skiptest: Skip in phase 5' "$tmpdir/wait.log" ||
+    fail "no Skip in the main loop's socket wait: $(<"$tmpdir/wait.log")"
+[ -f "$site/skipadd/u1.gif" ] ||
+    fail "the Skip cancelled the next added URL: $(<"$tmpdir/wait/hts-log.txt")"
+
+# The same when --control adds the URL during that wait.
+: >"$ctl"
+crawl waitc "waitc=$BASEURL/skipadd" wait.html -%N0 --control "$ctl" --sandbox=0
+log=$(<"$tmpdir/waitc.log")
+grep -q 'skiptest: Skip in phase 5' <<<"$log" ||
+    fail "no Skip in the main loop's socket wait: $log"
+grep -q 'skiptest: u1 was added in the wait' <<<"$log" ||
+    fail "u1 was not added during the wait: $(<"$tmpdir/waitc/hts-log.txt")"
+[ -f "$site/skipadd/u1.gif" ] ||
+    fail "the Skip cancelled u1's type test: $(<"$tmpdir/waitc/hts-log.txt")"
+
+# A Skip in the robots.txt wait of a parse's redirect target cancels that link
+# test before it follows the redirect.
+crawl hop hop hop.html -%N0 --depth=2 --robots=2 -F slowlocalrobots "+*"
+grep -q 'skiptest: Skip in phase 1' "$tmpdir/hop.log" ||
+    fail "no Skip in the robots.txt wait: $(<"$tmpdir/hop.log")"
+[ -f "$site/hops/tolocalmap.html" ] ||
+    fail "the cancelled test followed the redirect: $(<"$tmpdir/hop/hts-log.txt")"
+[ -z "$(find "$site/skipadd" -name 'e*')" ] ||
+    fail "the Skip did not stop the parse: $(<"$tmpdir/hop/hts-log.txt")"
+
+# A Skip left from a redirect's socket wait must not cancel the type wait of
+# its --clean-urls same-file target.
+crawl samefile "late=/skipadd/cu/" cu/ --clean-urls "+*"
+grep -q 'skiptest: Skip in phase 5' "$tmpdir/samefile.log" ||
+    fail "no Skip in the redirect's socket wait: $(<"$tmpdir/samefile.log")"
+grep -q 'Redirect to a same-file alias' "$tmpdir/samefile/hts-log.txt" ||
+    fail "the Skip cancelled the target's type: $(<"$tmpdir/samefile/hts-log.txt")"
+
+# The same for the type wait of a URL a sitemap adds.
+crawl smap "late=/skipadd/map.xml" a.html \
+    --sitemap-url "$BASEURL/skipadd/map.xml"
+grep -q 'skiptest: Skip in phase 5' "$tmpdir/smap.log" ||
+    fail "no Skip in the sitemap's socket wait: $(<"$tmpdir/smap.log")"
+[ -f "$site/skipadd/u1.gif" ] ||
+    fail "the Skip cancelled u1's type: $(<"$tmpdir/smap/hts-log.txt")"
+
+local_server_stop "$SRV_PID"
