@@ -44,15 +44,18 @@ Please visit our Website: http://www.httrack.com
 /* Not HTSEXT_API, because that breaks the MSVC proxytrack build. */
 
 /* Read one line of fp into s (2 bytes or more, NUL included) and return its
-   length. CR, TAB and form feed are dropped, and NUL too with
-   HTS_LINPUT_SKIP_NUL. A line cut at the bound has its newline consumed, so
-   the next read is not "", and with HTS_LINPUT_DROP_TAIL the rest of the line
-   is skipped. */
+   length, without the bytes hts_shared_linput_drops() names. A line cut at the
+   bound has its newline consumed, so the next read is not "", and with
+   HTS_LINPUT_DROP_TAIL the rest of the line is skipped. */
 int hts_shared_linput(FILE *fp, hts_buf s, int flags);
 
 /* hts_shared_linput() flags. */
 #define HTS_LINPUT_SKIP_NUL 1
 #define HTS_LINPUT_DROP_TAIL 2
+
+/* Does hts_shared_linput() with these flags drop byte c from a line? CR, TAB
+   and form feed always are, and NUL with HTS_LINPUT_SKIP_NUL. */
+HTS_CHECK_RESULT hts_boolean hts_shared_linput_drops(char c, int flags);
 
 /* Is s an existing regular file? A plain stat(), with no path conversion. */
 hts_boolean hts_shared_fexist(const char *s);
