@@ -1865,15 +1865,13 @@ class Handler(SimpleHTTPRequestHandler):
             return
         crange = self.BADPART_RANGES[name]
         extra = (("Content-Range", crange),) if crange is not None else ()
-        # a short Content-Length, then the whole body, then close
+        # a short Content-Length, then the whole body
         self.send_response(206, "Partial Content")
         self.send_header("Content-Type", "application/octet-stream")
         for k, v in extra:
             self.send_header(k, v)
         self.send_header("Content-Length", "100")
-        self.send_header("Connection", "close")
         self.end_headers()
-        self.close_connection = True
         self.wfile.write(self.BADPART_V2)
 
     # 256 KB: past stdio's buffer, so the write itself reaches the disk.
