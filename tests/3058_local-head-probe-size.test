@@ -1,0 +1,12 @@
+#!/bin/bash
+# A type probe reads no body, so it never logs "incomplete transfer",
+# but the truncated GET of cut.php still does.
+set -e
+
+: "${top_srcdir:=..}"
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 1 \
+    --found 'headprobe/big.html' \
+    --log-not-found 'incomplete transfer.*/headprobe/(big|moved|small)\.php' \
+    --log-found 'incomplete transfer \(expected 5000 bytes, got 100\).*/headprobe/cut\.php' \
+    httrack 'BASEURL/headprobe/index.html' -%N0

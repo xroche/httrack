@@ -2931,6 +2931,7 @@ static T_SOC newhttp_open(httrackp *opt, htsblk *retour, SOCaddr *server,
 
     htsblk_failf(retour, "Connect error: %s",
                  hts_strerror(last_errno, HTS_BUF(errbuf)));
+    retour->statuscode = STATUSCODE_CONNERROR;
     deletesoc(soc);
     *try_next = HTS_TRUE;
     return INVALID_SOCKET;
@@ -3040,6 +3041,8 @@ T_SOC newhttp_addrs(httrackp *opt, const char *_iadr, htsblk *retour, int port,
     strcpybuff(msg, retour->msg);
     statuscode = retour->statuscode;
     for (t = 0; t < tries && t < dns.count; t++) {
+      // a skipped address's connect error must not outlive it
+      retour->statuscode = statuscode;
       SOCaddr_copy_SOCaddr(server, dns.addr[(addr_index + t) % dns.count]);
       soc = newhttp_open(opt, retour, &server, port, bind_dns, &try_next);
       if (soc != INVALID_SOCKET || !try_next)

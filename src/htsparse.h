@@ -78,6 +78,7 @@ struct htsmoduleStructExtended {
   hts_errpage *store_errpage_;
   hts_boolean *cancelled_; /* did the user cut r's transfer? */
   hts_fetch_end *end_;     /* how r's transfer ended */
+  int *seed_failure_;      /* the first start URL's hts_run_seed_reason() */
 
   /* Structural */
   int *filptr_;
@@ -271,23 +272,6 @@ hts_attr_match(const char *html, char prevc, hts_boolean scripts, int *value);
 HTS_CHECK_RESULT hts_boolean hts_js_scan_link(
     httrackp *opt, const char *cursor, const char *buffer, hts_boolean in_tag,
     char tag_lastc, hts_boolean in_css, hts_js_link *link);
-
-/*
-  May the dirty parser take the in-tag quoted value at "quote" for a link?
-  "tag_start" is the tag's first byte, the '<'. False when the quote is not an
-  attribute value. Also false for the attribute names that never carry one:
-  hts_nodetect (id, name and friends) and an xmlns declaration.
-*/
-hts_boolean hts_dirty_attr_detectable(const char *quote, const char *tag_start);
-
-/*
-  Finds the attribute name owning the quoted value at "quote" inside the tag
-  starting at "tag_start", spanning [name, *nend). Returns NULL when the quote
-  is not an attribute value, and leaves *nend unspecified when it does.
-*/
-HTS_CHECK_RESULT const char *hts_dirty_attr_name(const char *quote,
-                                                 const char *tag_start,
-                                                 const char **nend);
 
 /* Does a redirect (cur_adr,cur_fil)->(moved_adr,moved_fil) stay on one saved
    file? Under --clean-urls it compares the name the source holds (cur_sav,

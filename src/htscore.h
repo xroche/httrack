@@ -294,57 +294,54 @@ struct filecreate_params {
 
 /* Accessors over the link heap: link N, the last link, and the address,
    path and save name of link PTR, of its parent, or of either. */
-static HTS_INLINE HTS_UNUSED lien_url *heap_at(const httrackp *opt, int n) {
+static inline HTS_UNUSED lien_url *heap_at(const httrackp *opt, int n) {
   return opt->liens[n];
 }
 
-static HTS_INLINE HTS_UNUSED int heap_top_index(const httrackp *opt) {
+static inline HTS_UNUSED int heap_top_index(const httrackp *opt) {
   return opt->lien_tot - 1;
 }
 
-static HTS_INLINE HTS_UNUSED lien_url *heap_top(const httrackp *opt) {
+static inline HTS_UNUSED lien_url *heap_top(const httrackp *opt) {
   return heap_at(opt, heap_top_index(opt));
 }
 
-static HTS_INLINE HTS_UNUSED char *heap_adr(const httrackp *opt, int ptr) {
+static inline HTS_UNUSED char *heap_adr(const httrackp *opt, int ptr) {
   return heap_at(opt, ptr)->adr;
 }
 
-static HTS_INLINE HTS_UNUSED char *heap_fil(const httrackp *opt, int ptr) {
+static inline HTS_UNUSED char *heap_fil(const httrackp *opt, int ptr) {
   return heap_at(opt, ptr)->fil;
 }
 
-static HTS_INLINE HTS_UNUSED char *heap_sav(const httrackp *opt, int ptr) {
+static inline HTS_UNUSED char *heap_sav(const httrackp *opt, int ptr) {
   return heap_at(opt, ptr)->sav;
 }
 
-static HTS_INLINE HTS_UNUSED char *heap_parent_adr(const httrackp *opt,
-                                                   int ptr) {
+static inline HTS_UNUSED char *heap_parent_adr(const httrackp *opt, int ptr) {
   return heap_adr(opt, heap_at(opt, ptr)->precedent);
 }
 
-static HTS_INLINE HTS_UNUSED char *heap_parent_fil(const httrackp *opt,
-                                                   int ptr) {
+static inline HTS_UNUSED char *heap_parent_fil(const httrackp *opt, int ptr) {
   return heap_fil(opt, heap_at(opt, ptr)->precedent);
 }
 
-static HTS_INLINE HTS_UNUSED char *heap_parent_sav(const httrackp *opt,
-                                                   int ptr) {
+static inline HTS_UNUSED char *heap_parent_sav(const httrackp *opt, int ptr) {
   return heap_sav(opt, heap_at(opt, ptr)->precedent);
 }
 
-static HTS_INLINE HTS_UNUSED char *
-heap_relative_adr(const httrackp *opt, int ptr, hts_boolean from_parent) {
+static inline HTS_UNUSED char *heap_relative_adr(const httrackp *opt, int ptr,
+                                                 hts_boolean from_parent) {
   return from_parent ? heap_parent_adr(opt, ptr) : heap_adr(opt, ptr);
 }
 
-static HTS_INLINE HTS_UNUSED char *
-heap_relative_fil(const httrackp *opt, int ptr, hts_boolean from_parent) {
+static inline HTS_UNUSED char *heap_relative_fil(const httrackp *opt, int ptr,
+                                                 hts_boolean from_parent) {
   return from_parent ? heap_parent_fil(opt, ptr) : heap_fil(opt, ptr);
 }
 
-static HTS_INLINE HTS_UNUSED char *
-heap_relative_sav(const httrackp *opt, int ptr, hts_boolean from_parent) {
+static inline HTS_UNUSED char *heap_relative_sav(const httrackp *opt, int ptr,
+                                                 hts_boolean from_parent) {
   return from_parent ? heap_parent_sav(opt, ptr) : heap_sav(opt, ptr);
 }
 
@@ -352,12 +349,12 @@ heap_relative_sav(const httrackp *opt, int ptr, hts_boolean from_parent) {
 #ifdef HTS_INTERNAL_BYTECODE
 
 /* True if a new cache is being written (plain or zip backend). */
-HTS_STATIC int cache_writable(cache_back * cache) {
+static inline HTS_UNUSED int cache_writable(cache_back *cache) {
   return (cache != NULL && cache->zipOutput != NULL);
 }
 
 /* True if an old cache is available to read (plain or zip backend). */
-HTS_STATIC int cache_readable(cache_back * cache) {
+static inline HTS_UNUSED int cache_readable(cache_back *cache) {
   return (cache != NULL && cache->zipInput != NULL);
 }
 
@@ -372,7 +369,7 @@ HTS_OWNED char *hts_cancel_file_pop(httrackp *opt);
 
 /* Native path DIR/NAME in the rotating concat buffer. DIR is our own
    configured path, so a path too long for the buffer aborts. */
-static HTS_INLINE HTS_UNUSED HTS_RING char *
+static inline HTS_UNUSED HTS_RING char *
 hts_optpath(httrackp *opt, const char *dir, const char *name) {
   const hts_buf b = OPT_GET_HTS_BUF(opt);
 
@@ -382,8 +379,8 @@ hts_optpath(httrackp *opt, const char *dir, const char *name) {
 }
 
 /* Path of NAME inside the mirror log dir, in the rotating concat buffer. */
-static HTS_INLINE HTS_UNUSED HTS_RING char *hts_logpath(httrackp *opt,
-                                                        const char *name) {
+static inline HTS_UNUSED HTS_RING char *hts_logpath(httrackp *opt,
+                                                    const char *name) {
   return hts_optpath(opt, StringBuff(opt->path_log), name);
 }
 

@@ -85,7 +85,7 @@ s = socket.socket()
 s.bind(("127.0.0.1", 0))
 print(s.getsockname()[1])
 s.close()' | tr -d '\r')
-check failed 7 failed "http://127.0.0.1:${port}/"
+check failed 7 "failed connect" "http://127.0.0.1:${port}/"
 
 # a directory stands in for each output file the run cannot write
 lose_manifest() { mkdir -p "${1}/hts-manifest.jsonl"; }

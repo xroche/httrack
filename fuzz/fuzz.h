@@ -41,8 +41,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsbuf.h"
 
 /* Return the span over the SIZE input bytes at DATA. */
-static HTS_INLINE HTS_UNUSED hts_span fuzz_span(const uint8_t *data,
-                                                size_t size) {
+static inline HTS_UNUSED hts_span fuzz_span(const uint8_t *data, size_t size) {
   return hts_span_at((const char *) data, size);
 }
 

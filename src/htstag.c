@@ -164,15 +164,10 @@ static hts_boolean tag_decl(hts_tag *tag, const char *lt, const char *end) {
                     : tag_markup(tag, HTS_TAG_DECL, lt, end, HTS_TRUE);
 }
 
-/* An empty span may hold NULL, and NULL + 0 is undefined. */
-static const char *span_end(const hts_span s) {
-  return s.len != 0 ? s.p + s.len : s.p;
-}
-
 /* 13.2.5.43-52 Comment start to comment end bang, from after "<!--". */
 static hts_boolean tag_comment(hts_tag *tag, hts_tag_page *page, const char *lt,
                                const char *s) {
-  const char *const end = span_end(page->in);
+  const char *const end = hts_span_end(page->in);
   const char *const last = page->no_comment_end;
   const char *p;
 
@@ -233,12 +228,12 @@ hts_tag_page hts_tag_page_of(hts_span in) {
   hts_tag_page page;
 
   page.in = in;
-  page.no_comment_end = span_end(in);
+  page.no_comment_end = hts_span_end(in);
   return page;
 }
 
 hts_boolean hts_tag_read(hts_tag_page *page, const char *lt, hts_tag *tag) {
-  const char *const end = span_end(page->in);
+  const char *const end = hts_span_end(page->in);
   const char *s;
 
   memset(tag, 0, sizeof(*tag));
@@ -325,7 +320,7 @@ typedef enum script_mode {
 
 /* Offset of the "</script" that ends a script body, or body.len. */
 static size_t script_body_end(hts_span body) {
-  const char *const end = span_end(body);
+  const char *const end = hts_span_end(body);
   const hts_span script = hts_span_of("script");
   const char *p = body.p;
   script_mode mode = SCRIPT_DATA;
@@ -377,7 +372,7 @@ static size_t script_body_end(hts_span body) {
 
 size_t hts_tag_body_end(hts_span body, const char *name) {
   const hts_span word = hts_span_of(name);
-  const char *const end = span_end(body);
+  const char *const end = hts_span_end(body);
   const char *p = body.p;
 
   /* an empty name closes nothing, and an empty body has no pointer */

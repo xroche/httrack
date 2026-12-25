@@ -1,0 +1,205 @@
+#!/bin/bash
+# A run whose start URLs fail DNS or connect is failed with the reason dns or
+# connect in hts-run.json, named by the first start URL that failed with one.
+# A dead proxy is the proxy's failure, and an opened connection is never one.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+python=$(find_python) || skip "python3 not found"
+require_httrack
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_run_reason.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmpdir"
+
+# RFC 6761: .invalid never resolves, and the pin with no address keeps a
+# resolver that answers every name out of it. Port 1 on loopback refuses.
+export HTTRACK_DEBUG_RESOLVE="nohost.invalid:"
+dns=http://nohost.invalid/
+refused=http://127.0.0.1:1/
+
+# crawl ARG...: run httrack. A case may redefine it to wrap the run.
+crawl() {
+    httrack "$@"
+}
+
+# check NAME WANT ARG...: hts-run.json of a crawl with ARGs says WANT. The ARGs
+# come after --retries=0, so they may set it again.
+check() {
+    local name=$1 want=$2 out got
+    shift 2
+    out="${tmpdir}/${name}"
+    crawl -O "$out" --manifest --quiet --retries=0 --timeout=20 "$@" \
+        >"${tmpdir}/${name}.stdout" 2>&1 ||
+        fail_dump "${name}: httrack failed" "${tmpdir}/${name}.stdout"
+    test -s "${out}/hts-run.json" || fail "${name}: no hts-run.json"
+    got=$(
+        "$python" - "$(nativepath "${out}/hts-run.json")" <<'EOF' | tr -d '\r'
+import json
+import sys
+
+rec = json.load(open(sys.argv[1], encoding="utf-8"))
+print(rec["outcome"], rec.get("reason", "-"))
+EOF
+    ) || fail "${name}: unreadable hts-run.json"
+    test "$got" = "$want" ||
+        fail_dump "${name}: '${got}', not '${want}'" "${out}/hts-log.txt"
+    echo "${name}: ${got} OK"
+}
+
+check dns "failed dns" "$dns" --robots=0
+check connect "failed connect" "$refused" --robots=0
+check dns-first "failed dns" "$dns" "$refused" --robots=0
+check connect-first "failed connect" "$refused" "$dns" --robots=0
+check dns-robots "failed dns" "$dns"
+check proxy "failed proxy" "$dns" -P 127.0.0.1:1 --robots=0
+check ftp "failed connect" ftp://127.0.0.1:1/ --robots=0
+
+# a connect() that fails at once, where this host fails one so, is retried
+if test "${V6_SUPPORT:-}" = "no"; then
+    echo "sync, skipped: no resolver override, skipping"
+elif "$python" -c 'import errno, socket, sys
+s = socket.socket()
+s.setblocking(False)
+err = s.connect_ex(("255.255.255.255", 1))
+sys.exit(err in (0, errno.EINPROGRESS, errno.EWOULDBLOCK))'; then
+    HTTRACK_DEBUG_RESOLVE="sync.invalid:255.255.255.255" \
+        check sync "failed connect" http://sync.invalid:1/ --robots=0 \
+        --retries=2
+    grep -q "after 2 retries at link sync.invalid" "${tmpdir}/sync/hts-log.txt" ||
+        fail_dump "sync: the failed connect was not retried" \
+            "${tmpdir}/sync/hts-log.txt"
+    # the skipped address's connect error does not outlive it
+    if "$python" -c 'import socket
+socket.socket(socket.AF_INET6).bind(("::1", 0))' 2>/dev/null; then
+        HTTRACK_DEBUG_RESOLVE="skip.invalid:255.255.255.255,::1" \
+            check skipped "failed -" http://skip.invalid:1/ -%b 127.0.0.1 \
+            --robots=0
+    else
+        echo "skipped: no IPv6 loopback, skipping"
+    fi
+else
+    echo "sync, skipped: this host never fails a connect() at once, skipping"
+fi
+
+# an answer has no reason, and does not hide a later one that has
+local_server_start
+check notfound "failed -" "${BASEURL}/nope.html" --robots=0
+check notfound-first "failed connect" "${BASEURL}/nope.html" "$refused" \
+    --robots=0
+# the 404 gives up before the retried failures do
+check dns-retried "failed dns" "$dns" "${BASEURL}/nope.html" --robots=0 \
+    --retries=2
+check connect-retried "failed connect" "$refused" "${BASEURL}/nope.html" \
+    --robots=0 --retries=2
+
+# helper MODE: serve 127.0.0.1 on a port set in helper_port. "close" accepts
+# and closes, "reset" accepts and resets, "silent" accepts and never answers,
+# "queue" leaves the SYN pending, and "probe" checks that this stack does so.
+cat >"${tmpdir}/helper.py" <<'PY'
+import socket, struct, sys, time
+
+mode = sys.argv[1]
+srv = socket.socket()
+srv.bind(("127.0.0.1", 0))
+srv.listen(0 if mode in ("queue", "probe") else 8)
+held = []
+if mode in ("queue", "probe"):
+    held.append(socket.create_connection(srv.getsockname()))
+if mode == "probe":
+    c = socket.socket()
+    c.settimeout(1)
+    try:
+        c.connect(srv.getsockname())
+    except socket.timeout:
+        sys.exit(0)
+    except OSError:
+        pass
+    sys.exit(1)
+print(srv.getsockname()[1], flush=True)
+while True:
+    if mode == "queue":
+        time.sleep(60)
+        continue
+    c = srv.accept()[0]
+    if mode == "close":
+        c.close()
+    elif mode == "reset":
+        c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+        c.close()
+    else:
+        held.append(c)
+PY
+helper() {
+    rm -f "${tmpdir}/helper.port"
+    "$python" "$(nativepath "${tmpdir}/helper.py")" "$1" \
+        >"${tmpdir}/helper.port" &
+    local pid=$!
+    disown "$pid"
+    cleanup_push kill_tree "$pid"
+    for _ in $(seq 100); do
+        test -s "${tmpdir}/helper.port" && break
+        sleep 0.1
+    done
+    helper_port=$(tr -d '\r' <"${tmpdir}/helper.port")
+    test -n "$helper_port" || fail "the $1 helper did not start"
+}
+
+helper close
+check closed "failed -" "http://127.0.0.1:${helper_port}/" --robots=0
+helper silent
+check silent "failed -" "http://127.0.0.1:${helper_port}/" --robots=0 \
+    --timeout=4
+if "$python" "$(nativepath "${tmpdir}/helper.py")" probe; then
+    helper queue
+    check connect-timeout "failed connect" \
+        "http://127.0.0.1:${helper_port}/" --robots=0 --timeout=4
+    check ftp-timeout "failed connect" \
+        "ftp://127.0.0.1:${helper_port}/" --robots=0 --timeout=4
+else
+    echo "connect-timeout, ftp-timeout: this stack answers a full backlog, skipping"
+fi
+
+# A reset after the peer accepted is no failed connect. Each select() waits
+# 200ms first, so the reset lands before the connect is checked.
+if command -v strace >/dev/null 2>&1 &&
+    strace -o /dev/null -e trace='?select,pselect6' \
+        -e inject='?select,pselect6:delay_enter=1000' true 2>/dev/null; then
+    crawl() {
+        # LeakSanitizer cannot run under ptrace.
+        env ASAN_OPTIONS="${ASAN_OPTIONS:+$ASAN_OPTIONS:}detect_leaks=0" \
+            strace -f -o "${tmpdir}/strace.log" \
+            -e trace='?select,pselect6,getsockopt' \
+            -e inject='?select,pselect6:delay_enter=200000' httrack "$@"
+    }
+    helper reset
+    check reset "failed -" "http://127.0.0.1:${helper_port}/" --robots=0
+    # strace may split the call into unfinished and resumed lines
+    grep -Eq '(SO_ERROR, |getsockopt resumed> *)\[ECONNRESET\]' \
+        "${tmpdir}/strace.log" ||
+        echo "reset, skipped: SO_ERROR never read the reset, so the OK above" \
+            "proves nothing; skipping"
+else
+    echo "reset: strace cannot delay a syscall here, skipping"
+fi
+
+# A connect the route forbids (EACCES, as a firewall REJECT gives) went
+# unanswered too. httrack runs as root in its own user and network namespace.
+hts=$(command -v httrack)
+case $hts in
+/*) ;;
+*) hts="${PWD}/${hts}" ;;
+esac
+# shellcheck disable=SC2016 # expanded by the inner shell
+netns='ip link set lo up && ip route add prohibit 192.0.2.1/32 && exec "$@"'
+if ! target_is_windows &&
+    command -v unshare >/dev/null 2>&1 && command -v ip >/dev/null 2>&1 &&
+    unshare -rn "$BASH" -c "$netns" _ true 2>/dev/null; then
+    crawl() {
+        unshare -rn "$BASH" -c "$netns" _ "$hts" --allow-root "$@"
+    }
+    check ftp-prohibited "failed connect" ftp://192.0.2.1/ --robots=0
+else
+    echo "prohibited: no user network namespace here, skipping"
+fi

@@ -1539,6 +1539,8 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
        headers on purpose */
     const hts_boolean link_probe =
         back[p].testmode && back[p].url_sav[0] == '\0';
+    /* a type probe reads no body either, so its size is the header count */
+    const hts_boolean type_probe = back[p].head_request != 0;
 
     /* A cut body is still this reply's, so keep it rather than restore the
        previous copy, which would then pass as this reply. */
@@ -1546,7 +1548,7 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
                                    statuscode_is_http(back[p].r.statuscode) &&
                                    !opt->tolerant;
 
-    if (skip_cache) {
+    if (skip_cache && !type_probe) {
       hts_log_print(opt, LOG_WARNING,
                     "incomplete transfer (expected " LLintP
                     " bytes, got " LLintP
@@ -1560,7 +1562,9 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
 
     if ((bad_length || cut_chunked) && !link_probe &&
         statuscode_is_http(back[p].r.statuscode) && !opt->tolerant) {
-      if (cut_chunked) {
+      if (type_probe) {
+        /* no body to report on */
+      } else if (cut_chunked) {
         hts_log_print(
             opt, LOG_WARNING,
             "truncated chunked transfer (terminating chunk missing, got " LLintP
@@ -2865,6 +2869,7 @@ static void back_end_reset(struct_back *sback, int i) {
   sback->end[i].stop_reason = HTS_RUN_REASON_NONE;
   sback->end[i].cut_short = HTS_FALSE;
   sback->end[i].spilled = HTS_FALSE;
+  sback->end[i].connect_failed = HTS_FALSE;
 }
 
 /* Give slot i a new transfer id, so a cancel aimed at its last one misses. */
@@ -2998,11 +3003,24 @@ static void back_slot_close_fail(httrackp *opt, struct_back *sback, const int p,
   back_slot_fail(opt, sback, p, statuscode, msg);
 }
 
-/* Fail slot p, out of addresses. A refused address keeps its status. */
-static void back_connect_fail(httrackp *opt, struct_back *sback, const int p) {
+/* Has slot p's socket connected before, kept alive or past its TLS handshake?
+   Ask before the socket is closed. */
+static hts_boolean back_was_connected(const struct_back *sback, const int p) {
+  return sback->connect_fallback[p].reused
+#if HTS_USEOPENSSL
+         || sback->lnk[p].r.ssl_con != NULL
+#endif
+      ;
+}
+
+/* Fail slot p, out of addresses. A refused address keeps its status, and
+   unanswered says the last connect failed before the peer accepted. */
+static void back_connect_fail(httrackp *opt, struct_back *sback, const int p,
+                              const hts_boolean unanswered) {
   const hts_boolean refused =
       sback->lnk[p].r.statuscode == STATUSCODE_ADDR_REFUSED;
 
+  sback->end[p].connect_failed = !refused && unanswered;
   back_slot_close_fail(opt, sback, p,
                        refused ? STATUSCODE_ADDR_REFUSED : STATUSCODE_CONNERROR,
                        refused ? NULL : "Connect Error");
@@ -3332,6 +3350,8 @@ static void back_open(httrackp *opt, struct_back *sback, const int p) {
   const T_SOC soc = http_xfopen(opt, back->url_adr, back->url_fil, &back->r);
 
   if (soc == INVALID_SOCKET) {
+    /* only a connect() that failed at once leaves this status */
+    sback->end[p].connect_failed = back->r.statuscode == STATUSCODE_CONNERROR;
     back_set_finished(opt, sback, p);
   } else if (!back->r.is_file) {
     back->status = STATUS_CONNECTING;
@@ -4741,11 +4761,17 @@ static void back_wait_connect(back_wait_state *w, httrackp *opt,
                                           FD_ISSET(back[i].r.soc, &w->fds_e));
   if (dispo) { // socket ready: connect() finished (ok or failed)
     // probe SO_ERROR and, on failure, fall back to the next address
-    if (connect_socket_error(back[i].r.soc) != 0) {
+    const int soerr = connect_socket_error(back[i].r.soc);
+
+    if (soerr != 0) {
+      // after TLS, a soft ICMP error can still show up here
+      const hts_boolean unanswered = !back_was_connected(sback, i) &&
+                                     hts_connect_error_is_unanswered(soerr);
+
       if (back_reconnect_reused(opt, sback, i))
         return;
       if (!back_connect_next(opt, sback, i, HTS_FALSE))
-        back_connect_fail(opt, sback, i);
+        back_connect_fail(opt, sback, i, unanswered);
       return; // reconnected (stay connecting) or failed
     }
     // Start next time at a fallback or skipped address that worked.
@@ -6350,8 +6376,10 @@ static void back_wait_check_timeouts(httrackp *opt, struct_back *sback,
           if (back_connect_fallback_due(cf->addr_index, cf->addr_count,
                                         cf->timeout_since, act_mono,
                                         back[i].timeout)) {
+            const hts_boolean unanswered = !back_was_connected(sback, i);
+
             if (!back_connect_next(opt, sback, i, HTS_TRUE))
-              back_connect_fail(opt, sback, i);
+              back_connect_fail(opt, sback, i, unanswered);
             continue;
           }
         }
@@ -6361,6 +6389,8 @@ static void back_wait_check_timeouts(httrackp *opt, struct_back *sback,
 
           hts_log_print(opt, LOG_DEBUG, "connection timed out for %s%s",
                         adr_nologin(opt, back[i].url_adr), back[i].url_fil);
+          sback->end[i].connect_failed =
+              slot_status == STATUS_CONNECTING && !back_was_connected(sback, i);
           if (back[i].r.soc != INVALID_SOCKET) {
             deletehttp(&back[i].r);
           }

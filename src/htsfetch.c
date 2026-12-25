@@ -197,10 +197,11 @@ int hts_fetch_same_frame(int page_dest) {
 }
 
 hts_boolean hts_fetch_has_base_target(const char *html) {
-  const char *p;
+  const char *const end = html + strlen(html);
+  const char *p = html;
 
-  /* Resume where each <base> ended, so an unclosed one is not rescanned. */
-  for (p = strchr(html, '<'); p != NULL; p = strchr(p, '<')) {
+  // resume past each <base>, with memchr as ASan's strchr reads to the NUL
+  while ((p = memchr(p, '<', (size_t) (end - p))) != NULL) {
     const char *value;
     size_t len;
 
