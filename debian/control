@@ -65,8 +65,8 @@ Package: httrack-lang
 Architecture: all
 Multi-Arch: foreign
 Depends: ${misc:Depends}
-Replaces: webhttrack-common (<< 3.52.0-2~)
-Breaks: webhttrack-common (<< 3.52.0-2~)
+Replaces: webhttrack-common (<< ${source:Version})
+Breaks: webhttrack-common (<< ${source:Version})
 Description: httrack website copier interface translations
  This package holds the interface translations shared by the httrack
  graphical front ends, such as webhttrack and httraqt.
