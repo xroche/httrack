@@ -1305,11 +1305,8 @@ void hts_json_field_string(String *out, const char *name, const char *value) {
 }
 
 void hts_json_field_number(String *out, const char *name, LLint value) {
-  char num[32];
-
-  snprintf(num, sizeof(num), LLintP, value);
   json_key(out, name);
-  StringCat(*out, num);
+  StringCatPrintf(*out, LLintP, value);
 }
 
 #undef ADD_BYTE

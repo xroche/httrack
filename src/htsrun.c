@@ -163,12 +163,7 @@ static void field_time(String *out, const char *name, time_t t) {
 }
 
 void hts_run_serialize(const hts_run_record *rec, String *out) {
-  char num[16];
-
-  StringClear(*out);
-  snprintf(num, sizeof(num), "%d", HTS_RUN_SCHEMA);
-  StringCat(*out, "{\"v\":");
-  StringCat(*out, num);
+  StringSprintf(*out, "{\"v\":%d", HTS_RUN_SCHEMA);
   hts_json_field_string(out, "outcome", hts_run_outcome_name(rec->outcome));
   if (rec->reason != HTS_RUN_REASON_NONE)
     hts_json_field_string(out, "reason", hts_run_reason_name(rec->reason));

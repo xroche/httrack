@@ -95,12 +95,7 @@ void hts_events_free(hts_events **ev) {
 
 /* Start a line of `event` with the next sequence number. */
 static void line_start(hts_events *ev, String *out, const char *event) {
-  char num[16];
-
-  StringClear(*out);
-  snprintf(num, sizeof(num), "%d", HTS_EVENTS_SCHEMA);
-  StringCat(*out, "{\"v\":");
-  StringCat(*out, num);
+  StringSprintf(*out, "{\"v\":%d", HTS_EVENTS_SCHEMA);
   hts_json_field_number(out, "seq", ++ev->seq);
   hts_json_field_string(out, "event", event);
 }
@@ -172,16 +167,13 @@ void hts_events_reasons_field(String *line, const LLint *counts) {
   StringCat(*line, ",\"reasons\":{");
   /* Count "none" too, so the reasons always add up to the total. */
   for (i = HTS_REFUSAL_NONE; i < HTS_REFUSAL_COUNT; i++) {
-    char num[32];
-
     if (counts[i] == 0)
       continue;
     if (!first)
       StringAddchar(*line, ',');
     first = HTS_FALSE;
     hts_json_string(line, refusal_names[i]);
-    snprintf(num, sizeof(num), ":" LLintP, counts[i]);
-    StringCat(*line, num);
+    StringCatPrintf(*line, ":" LLintP, counts[i]);
   }
   StringAddchar(*line, '}');
 }

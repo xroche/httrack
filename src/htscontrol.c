@@ -2476,7 +2476,6 @@ static void control_break_set(hts_control *st, hts_control_request *req,
 static void control_break_clear(hts_control *st, const hts_control_request *req,
                                 String *result) {
   int cleared = 0;
-  char num[32];
   int i;
 
   if (req->all) {
@@ -2488,8 +2487,7 @@ static void control_break_clear(hts_control *st, const hts_control_request *req,
     control_break_remove(st, i);
     cleared = 1;
   }
-  snprintf(num, sizeof(num), "{\"cleared\":%d}", cleared);
-  StringCat(*result, num);
+  StringCatPrintf(*result, "{\"cleared\":%d}", cleared);
 }
 
 void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
@@ -2534,12 +2532,7 @@ void hts_control_apply(httrackp *opt, struct_back *sback, int ptr,
       hts_log_print(opt, LOG_NOTICE,
                     "control: %d scan rule(s) set, %d queued link(s) dropped",
                     counts.set, counts.dropped);
-      char num[32];
-
-      snprintf(num, sizeof(num), "%d", counts.dropped);
-      StringCat(result, "{\"dropped\":");
-      StringCat(result, num);
-      StringCat(result, ",\"rules\":[");
+      StringCatPrintf(result, "{\"dropped\":%d,\"rules\":[", counts.dropped);
       for (i = 0; i < st->filters; i++) {
         if (i != 0)
           StringAddchar(result, ',');
@@ -2676,14 +2669,12 @@ static void control_run(hts_control *st, hts_control_request *req,
   if (req->error == HTS_CONTROL_OK && (req->verb == HTS_CONTROL_ADD_URL ||
                                        req->verb == HTS_CONTROL_SETFILTERS)) {
     String wide = STRING_EMPTY;
-    char num[32];
+    const int count = (int) req->count;
 
     if (req->verb == HTS_CONTROL_SETFILTERS)
       control_wide_rules(req->list, &wide);
-    snprintf(num, sizeof(num), "%d", (int) req->count);
     if (control_queue(st, req)) {
-      StringCat(result, "{\"queued\":");
-      StringCat(result, num);
+      StringCatPrintf(result, "{\"queued\":%d", count);
       /* the envelope, not the rule, bounds these */
       if (StringLength(wide) != 0) {
         StringCat(result, ",\"wide\":");

@@ -534,59 +534,45 @@ void hts_patterns_table(hts_patterns *p, size_t top, String *text) {
   const LLint all = patterns_rank(p, &ranked);
   const size_t n = TypedArraySize(ranked);
   LLint rest = all - p->over_cap;
-  char num[256];
   size_t i, k;
 
-  StringClear(*text);
-  snprintf(num, sizeof(num),
-           "URL patterns: %d for " LLintP " %s, the largest first\n", (int) n,
-           all, urls_word(all));
-  StringCat(*text, num);
+  StringSprintf(*text,
+                "URL patterns: %d for " LLintP " %s, the largest first\n",
+                (int) n, all, urls_word(all));
   for (i = 0; i < n && i < top; i++) {
     const ranked_pattern *const r = &TypedArrayAt(ranked, i);
     const LLint total = tally_total(&r->t);
     hts_boolean first_reason = HTS_TRUE;
 
     rest -= total;
-    StringCat(*text, "  ");
-    StringCat(*text, r->pattern);
-    snprintf(num, sizeof(num),
-             ": " LLintP " %s (%d%%), " LLintP " fetched, " LLintP
-             " failed, " LLintP " queued, " LLintP " refused",
-             total, urls_word(total), (int) (all > 0 ? total * 100 / all : 0),
-             r->t.fetched, r->t.failed, r->t.queued, refused_total(&r->t));
-    StringCat(*text, num);
+    StringCatPrintf(*text,
+                    "  %s: " LLintP " %s (%d%%), " LLintP " fetched, " LLintP
+                    " failed, " LLintP " queued, " LLintP " refused",
+                    r->pattern, total, urls_word(total),
+                    (int) (all > 0 ? total * 100 / all : 0), r->t.fetched,
+                    r->t.failed, r->t.queued, refused_total(&r->t));
     for (k = 0; k < HTS_REFUSAL_COUNT; k++) {
       if (r->t.refused[k] == 0)
         continue;
-      snprintf(num, sizeof(num), "%s%s " LLintP, first_reason ? " (" : ", ",
-               hts_refusal_name((hts_refusal) k), r->t.refused[k]);
-      StringCat(*text, num);
+      StringCatPrintf(*text, "%s%s " LLintP, first_reason ? " (" : ", ",
+                      hts_refusal_name((hts_refusal) k), r->t.refused[k]);
       first_reason = HTS_FALSE;
     }
     if (!first_reason)
       StringAddchar(*text, ')');
-    if (r->t.sample != NULL) {
-      StringCat(*text, ", e.g. ");
-      StringCat(*text, r->t.sample);
-    }
+    if (r->t.sample != NULL)
+      StringCatPrintf(*text, ", e.g. %s", r->t.sample);
     StringAddchar(*text, '\n');
   }
-  if (n > top) {
-    snprintf(num, sizeof(num), "  %d more patterns, " LLintP " %s\n",
-             (int) (n - top), rest, urls_word(rest));
-    StringCat(*text, num);
-  }
-  if (p->over_cap != 0) {
-    snprintf(num, sizeof(num), "  " LLintP " %s past the cap of %d patterns\n",
-             p->over_cap, urls_word(p->over_cap), (int) p->max_patterns);
-    StringCat(*text, num);
-  }
-  if (p->urls_full) {
-    snprintf(num, sizeof(num), "  URLs past the first %d were not counted\n",
-             (int) (p->max_patterns * PATTERNS_URLS_PER_PATTERN));
-    StringCat(*text, num);
-  }
+  if (n > top)
+    StringCatPrintf(*text, "  %d more patterns, " LLintP " %s\n",
+                    (int) (n - top), rest, urls_word(rest));
+  if (p->over_cap != 0)
+    StringCatPrintf(*text, "  " LLintP " %s past the cap of %d patterns\n",
+                    p->over_cap, urls_word(p->over_cap), (int) p->max_patterns);
+  if (p->urls_full)
+    StringCatPrintf(*text, "  URLs past the first %d were not counted\n",
+                    (int) (p->max_patterns * PATTERNS_URLS_PER_PATTERN));
   ranked_free(&ranked);
 }
 

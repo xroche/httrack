@@ -87,14 +87,7 @@ void hts_manifest_line(const hts_manifest_entry *e, String *out) {
   char stamp[32];
   struct tm tmv;
 
-  StringClear(*out);
-  StringCat(*out, "{\"v\":");
-  {
-    char num[16];
-
-    snprintf(num, sizeof(num), "%d", HTS_MANIFEST_SCHEMA);
-    StringCat(*out, num);
-  }
+  StringSprintf(*out, "{\"v\":%d", HTS_MANIFEST_SCHEMA);
   hts_json_field_string(out, "url", e->url);
   hts_json_field_number(out, "status", e->status);
   hts_json_field_string(out, "path", e->path);

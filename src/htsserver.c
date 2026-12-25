@@ -1087,7 +1087,6 @@ static size_t cat_html_ncr(String *dst, const char *s) {
   const unsigned char *const p = (const unsigned char *) s;
   unsigned int uc;
   size_t extra, i;
-  char tmp[16];
 
   if (p[0] >= 0xc2 && p[0] <= 0xdf) {
     uc = p[0] & 0x1f;
@@ -1111,8 +1110,7 @@ static size_t cat_html_ncr(String *dst, const char *s) {
   /* Overlong and surrogate forms name nothing a browser will render. */
   if (uc < 0x80 || (uc >= 0xd800 && uc <= 0xdfff))
     return 0;
-  snprintf(tmp, sizeof(tmp), "&#%u;", uc);
-  StringCat(*dst, tmp);
+  StringCatPrintf(*dst, "&#%u;", uc);
   return extra + 1;
 }
 
@@ -1144,8 +1142,6 @@ static void cat_js_escaped(String *dst, const char *value) {
   const char *a;
 
   for (a = value; *a != '\0'; a++) {
-    char tmp[8];
-
     switch (*a) {
     case '\\':
     case '\'':
@@ -1161,8 +1157,7 @@ static void cat_js_escaped(String *dst, const char *value) {
       }
       break;
     }
-    snprintf(tmp, sizeof(tmp), "\\x%02x", (unsigned char) *a);
-    StringCat(*dst, tmp);
+    StringCatPrintf(*dst, "\\x%02x", (unsigned char) *a);
   }
 }
 
@@ -2096,13 +2091,8 @@ static void send_reply(T_SOC soc, hts_boolean is_head, String *headers,
                      "Content-type: text/html\r\n");
     StringCat(*output, "Page not found.\r\n");
   }
-  {
-    char tmp[256];
-
-    hts_buf_printf_clip(HTS_BUF(tmp), "Content-length: %d\r\n",
-                        (int) StringLength(*output));
-    StringCat(*headers, tmp);
-  }
+  StringCatPrintf(*headers, "Content-length: %d\r\n",
+                  (int) StringLength(*output));
   StringCat(*headers, "\r\n");
   /* Only HEAD omits the body that Content-length announces. */
   if (send_all(soc, StringBuff(*headers), StringLength(*headers)) && !is_head) {
@@ -2731,10 +2721,7 @@ static void emit_text(const template_ctx *ctx, const template_tag *tag) {
       StringCat(*output, "%20");
     } else if ((ctx->mode == TPL_MODE_INIFILE || ctx->mode == TPL_MODE_URL) &&
                ((unsigned char) a[0]) < 32) {
-      char tmp[32];
-
-      hts_buf_printf_clip(HTS_BUF(tmp), "%%%02x", (unsigned char) a[0]);
-      StringCat(*output, tmp);
+      StringCatPrintf(*output, "%%%02x", (unsigned char) a[0]);
     } else if (ctx->mode == TPL_MODE_INIFILE && a[0] == '%') {
       StringCat(*output, "%%");
     } else if (ctx->mode == TPL_MODE_URL && a[0] == '%') {
