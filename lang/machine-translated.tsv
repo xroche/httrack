@@ -244,6 +244,7 @@ Belarussian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Belarussian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Belarussian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Belarussian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Site size limit	claude-opus-5-5
 Bulgarian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Bulgarian	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Bulgarian	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -353,6 +354,7 @@ Bulgarian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Bulgarian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Bulgarian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Bulgarian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Site size limit	claude-opus-5-5
 Castellano	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Castellano	Login	claude-fable-5-2+claude-opus-5-5
 Castellano	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
@@ -461,6 +463,7 @@ Castellano	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Castellano	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Castellano	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Castellano	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Castellano	Site size limit	claude-opus-5-5
 Cesky	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Cesky	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Cesky	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-5
@@ -592,6 +595,7 @@ Cesky	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Cesky	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Cesky	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Cesky	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Cesky	Site size limit	claude-opus-5-5
 Chinese-BIG5	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -705,6 +709,7 @@ Chinese-BIG5	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Site size limit	claude-opus-5-5
 Chinese-Simplified	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-5
@@ -835,6 +840,7 @@ Chinese-Simplified	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Site size limit	claude-opus-5-5
 Croatian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Croatian	Warning: main process is still not responding, cannot add URL(s)..	claude-fable-5-2+claude-opus-5-5
 Croatian	Type/MIME associations	claude-fable-5-2+claude-opus-5-5
@@ -953,6 +959,7 @@ Croatian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Croatian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Croatian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Croatian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Croatian	Site size limit	claude-opus-5-5
 Dansk	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Dansk	Stop WinHTTrack?	claude-fable-5-2+claude-opus-5-5
 Dansk	Languages	claude-fable-5-2+claude-opus-5-5
@@ -1060,6 +1067,7 @@ Dansk	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Dansk	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Dansk	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Dansk	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Dansk	Site size limit	claude-opus-5-5
 Deutsch	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Deutsch	Information	claude-fable-5-2+claude-opus-5-5
 Deutsch	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
@@ -1166,6 +1174,7 @@ Deutsch	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Deutsch	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Deutsch	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Deutsch	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Site size limit	claude-opus-5-5
 Eesti	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Eesti	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Eesti	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -1293,6 +1302,7 @@ Eesti	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Eesti	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Eesti	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Eesti	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Eesti	Site size limit	claude-opus-5-5
 Finnish	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Finnish	Select font size	claude-fable-5-2+claude-opus-5-5
 Finnish	Operation system Identity	claude-fable-5-2+claude-opus-5-5
@@ -1399,6 +1409,7 @@ Finnish	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Finnish	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Finnish	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Finnish	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Finnish	Site size limit	claude-opus-5-5
 Francais	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Francais	TimeOut(s)	claude-fable-5-2+claude-opus-5-5
 Francais	Select font size	claude-fable-5-2+claude-opus-5-5
@@ -1505,6 +1516,7 @@ Francais	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Francais	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Francais	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Francais	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Francais	Site size limit	claude-opus-5-5
 Greek	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Greek	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
 Greek	Select font size	claude-fable-5-2+claude-opus-5-5
@@ -1613,6 +1625,7 @@ Greek	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Greek	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Greek	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Greek	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Greek	Site size limit	claude-opus-5-5
 Italiano	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Italiano	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
 Italiano	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
@@ -1722,6 +1735,7 @@ Italiano	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Italiano	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Italiano	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Italiano	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Italiano	Site size limit	claude-opus-5-5
 Japanese	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Japanese	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Japanese	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-5
@@ -1853,6 +1867,7 @@ Japanese	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Japanese	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Japanese	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Japanese	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Japanese	Site size limit	claude-opus-5-5
 Macedonian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Macedonian	Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)	claude-fable-5-2+claude-opus-5-5
 Macedonian	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
@@ -1974,6 +1989,7 @@ Macedonian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Macedonian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Macedonian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Macedonian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Site size limit	claude-opus-5-5
 Magyar	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Magyar	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Magyar	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -2085,6 +2101,7 @@ Magyar	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Magyar	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Magyar	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Magyar	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Magyar	Site size limit	claude-opus-5-5
 Nederlands	scanning	claude-fable-5-2+claude-opus-5-5
 Nederlands	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Nederlands	Paths	claude-fable-5-2+claude-opus-5-5
@@ -2200,6 +2217,7 @@ Nederlands	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Nederlands	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Nederlands	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Nederlands	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Site size limit	claude-opus-5-5
 Norsk	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Norsk	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Norsk	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
@@ -2328,6 +2346,7 @@ Norsk	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Norsk	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Norsk	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Norsk	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Norsk	Site size limit	claude-opus-5-5
 Polski	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Polski	Select font size	claude-fable-5-2+claude-opus-5-5
 Polski	Minimum transfer rate	claude-fable-5-2+claude-opus-5-5
@@ -2437,6 +2456,7 @@ Polski	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Polski	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Polski	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Polski	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Polski	Site size limit	claude-opus-5-5
 Portugues	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Portugues	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Portugues	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-5
@@ -2571,6 +2591,7 @@ Portugues	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Portugues	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Portugues	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Portugues	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Portugues	Site size limit	claude-opus-5-5
 Portugues-Brasil	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	Select font size	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	Operation system Identity	claude-fable-5-2+claude-opus-5-5
@@ -2678,6 +2699,7 @@ Portugues-Brasil	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Site size limit	claude-opus-5-5
 Romanian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Romanian	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Romanian	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -2792,6 +2814,7 @@ Romanian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Romanian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Romanian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Romanian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Romanian	Site size limit	claude-opus-5-5
 Russian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Russian	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
 Russian	Minimum transfer rate	claude-fable-5-2+claude-opus-5-5
@@ -2859,6 +2882,7 @@ Russian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Russian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Russian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Russian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Russian	Site size limit	claude-opus-5-5
 Slovak	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Slovak	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Slovak	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -2989,6 +3013,7 @@ Slovak	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Slovak	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Slovak	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Slovak	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Slovak	Site size limit	claude-opus-5-5
 Slovenian	String	claude-fable-5-2+claude-opus-5-5
 Slovenian	Info type:	claude-fable-5-2+claude-opus-5-5
 Slovenian	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
@@ -3131,6 +3156,7 @@ Slovenian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Slovenian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Slovenian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Slovenian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Site size limit	claude-opus-5-5
 Svenska	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Svenska	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Svenska	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-5
@@ -3263,6 +3289,7 @@ Svenska	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Svenska	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Svenska	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Svenska	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Svenska	Site size limit	claude-opus-5-5
 Turkish	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Turkish	Select font size	claude-fable-5-2+claude-opus-5-5
 Turkish	Operation system Identity	claude-fable-5-2+claude-opus-5-5
@@ -3369,6 +3396,7 @@ Turkish	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Turkish	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Turkish	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Turkish	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Turkish	Site size limit	claude-opus-5-5
 Ukrainian	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
@@ -3498,6 +3526,7 @@ Ukrainian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Ukrainian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Ukrainian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Site size limit	claude-opus-5-5
 Uzbek	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Uzbek	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
 Uzbek	URLs	claude-fable-5-2+claude-opus-5-5
@@ -3614,3 +3643,4 @@ Uzbek	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Uzbek	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Uzbek	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Uzbek	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Site size limit	claude-opus-5-5

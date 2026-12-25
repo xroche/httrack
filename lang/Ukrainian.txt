@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 Задану користувачем структуру не використано: вона порожня, задовга або відхилена рушієм.\nДзеркало використовуватиме імена за замовчуванням.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Не вдалося запустити мережу Windows (Winsock), тому створення дзеркала неможливе.
+Site size limit
+Макс. розмір сайту

@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 Kasutaja-defineeritud struktuuri ei kasutatud: see on tühi, liiga pikk või mootor lükkas selle tagasi.\nKopeerimine kasutab vaikimisi nimesid.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Windowsi võrgundust (Winsock) ei õnnestunud käivitada, seega kopeerimine ei saa toimuda.
+Site size limit
+Saidi maksimaalne suurus
