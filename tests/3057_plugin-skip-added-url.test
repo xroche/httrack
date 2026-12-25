@@ -70,13 +70,15 @@ grep -q 'skiptest: Skip in phase 5' "$tmpdir/nest.log" ||
     fail "the Skip did not stop the parse: $(<"$tmpdir/nest.log")"
 
 # A Skip in the wait for the robots.txt of an added URL's redirect target, with
-# no parse, keeps the next added URL.
+# no parse, cancels that URL and keeps the next one.
 : >"$ctl"
 crawl robots "robots=$BASEURL" index.html --robots=2 -F slowlocalrobots \
     --control "$ctl" --sandbox=0 \
     --control-hosts "127.0.0.1:${SRV_PORT},localhost:${SRV_PORT}" "+*"
 grep -q 'skiptest: Skip in phase 5' "$tmpdir/robots.log" ||
     fail "no Skip in the robots.txt wait: $(<"$tmpdir/robots/hts-log.txt")"
+grep -q 'hops/tolocalmap not added after user request' "$tmpdir/robots/hts-log.txt" ||
+    fail "the Skip did not cancel the redirected add: $(<"$tmpdir/robots/hts-log.txt")"
 [ -f "$site/skipadd/u2.gif" ] ||
     fail "the Skip dropped u2: $(<"$tmpdir/robots/hts-log.txt")"
 

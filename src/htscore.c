@@ -4031,7 +4031,8 @@ static void robots_txt_fetch_now(httrackp *opt, struct_back *sback,
       /* a fault's -1 must survive the quit */
       (void) hts_cas_int(&opt->state.exit_xh, 0, 1);
     }
-    if (hts_skip_pending(opt) || !back_checkmirror(opt) ||
+    /* only peeks: the test that needs this robots.txt takes the Skip */
+    if (opt->state._hts_cancel || !back_checkmirror(opt) ||
         hts_run_is_ending(opt) || !hts_mono_before(hts_mono_now(), deadline))
       break;
   }
