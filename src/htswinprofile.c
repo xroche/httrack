@@ -775,8 +775,7 @@ static hts_boolean wp_decode_until_stable(
   if (strlen(w) >= sizeof(a))
     return HTS_FALSE;
   strcpybuff(a, w);
-  /* "%2566" needs two rounds, and a word still changing after eight is no
-     address anyone typed */
+  /* no one types an address still changing after eight decodings */
   for (round = 0; round < 8; round++) {
     /* a decoded NUL would hide the rest of the word from OK */
     if (!ok(a, round, ctx) || hts_unescapeEntities(a, HTS_BUF(b)) != 0 ||
@@ -796,8 +795,7 @@ static hts_boolean wp_round_address_ok(const char *text, int round,
                                round == 0);
 }
 
-/* Is the address W safe once decoded, as the engine may decode it before it
-   reads the address? */
+/* Is the address W safe however many times the engine decodes it? */
 static hts_boolean wp_url_check(const char *w, hts_boolean web_only) {
   return wp_decode_until_stable(w, wp_round_address_ok, &web_only);
 }

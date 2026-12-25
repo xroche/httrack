@@ -737,7 +737,9 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
       "-r3V", "-qr3", "-c4V", "-%c1.0V", "user:pw@host/", "user:8080@host/",
       "localhost:8080@x/", "localhost:80x",
       /* still changing after 8 decodings */
-      "x.com/%2525252525252541"};
+      "x.com/%2525252525252541",
+      /* "@list" only at the 7th decoding */
+      "%25252525252540list"};
   /* Each reaches a local file, a post file, a list or a login bundle once
      the engine decodes it, so each is dropped from the filter field. */
   static const char *const local[] = {"#file:///etc/passwd",
@@ -1161,11 +1163,12 @@ static int st_winprofile_hostile(httrackp *opt, int argc, char **argv) {
     StringFree(text);
   }
   printf("winprofile-hostile self-test OK, %u cases, %u glued, %u local, "
-         "%u amp, %u address\n",
+         "%u amp, %u address, %u refused\n",
          (unsigned) (sizeof(cases) / sizeof(cases[0])), sweep,
          (unsigned) (sizeof(local) / sizeof(local[0])),
          (unsigned) (sizeof(amp) / sizeof(amp[0])),
-         (unsigned) (sizeof(address) / sizeof(address[0])));
+         (unsigned) (sizeof(address) / sizeof(address[0])),
+         (unsigned) (sizeof(refused) / sizeof(refused[0])));
   return 0;
 }
 
