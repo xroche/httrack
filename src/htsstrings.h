@@ -203,10 +203,13 @@ HTS_STATIC char *StringBuffN_(String *blk, int size) {
 
 /** Format into BLK from offset START, growing to fit. On failure BLK keeps
     only its first START bytes. **/
-HTS_STATIC
-HTS_PRINTF_FUN(3, 0)
-void StringVprintfAt_(String *blk, const size_t start,
-                      HTS_FORMAT_STRING const char *fmt, va_list args) {
+HTS_STATIC void StringVprintfAt_(String *blk, size_t start,
+                                 HTS_FORMAT_STRING const char *fmt,
+                                 va_list args) HTS_PRINTF_FUN(3, 0);
+
+HTS_STATIC void StringVprintfAt_(String *blk, const size_t start,
+                                 HTS_FORMAT_STRING const char *fmt,
+                                 va_list args) {
   size_t room =
       StringCapacity(*blk) > start + 256 ? StringCapacity(*blk) - start : 256;
 
