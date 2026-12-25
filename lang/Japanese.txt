@@ -469,7 +469,7 @@ Write internal links without query string
 Get non-HTML files related to a link, eg external .ZIP or pictures
 非HTMLファイルでリンクに関連するファイル、すなわち外部のZIPや画像ファイルを取得する
 Test all links (even forbidden ones)
-全てのリンクのテスト (禁止されているものについても)
+全てのリンクの有効性をテスト (外部のものについても)
 Try to catch all URLs (even in unknown tags/code)
 全てのURLを取得しようと試みる (不明なタグとスクリプトについても)
 Get HTML files first!
@@ -523,7 +523,7 @@ Default referer URL
 N# connections
 接続数
 Abandon host if error
-エラーの際にはホストを放棄
+タイムアウトの際にはホストを除外
 Minimum transfer rate (B/s)
 最小転送レート (B/s)
 Abandon host if too slow
@@ -805,7 +805,7 @@ Base path:
 Project category:
 プロジェクトのカテゴリ:
 C:\\My Web Sites
-C:\\My Web Sites
+C:\\マイ Web サイト
 Type a new project name, \r\nor select existing project to update/resume
 新しいプロジェクト名を記入してください。 \r\n既存のプロジェクトをアップデート/再開するには上のリストから選択してください。
 New project
@@ -1297,29 +1297,29 @@ Finish
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 サイトが再ログインを求めているため、クロールを中断しています。今すぐブラウザウィンドウでログインしますか?「いいえ」を選ぶと、ログインなしでクロールを続行します。
 Double-click a project to open it
-Double-click a project to open it
+プロジェクトをダブルクリックすると開きます
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+ローカルファイル名のパターン (例: %h%p/%n.%t)
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+HTTrack が User-Agent ヘッダで名乗るブラウザ
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+User-Agent ヘッダに記載するオペレーティングシステム
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+上のリストから作られるものの代わりに、独自の User-Agent テキストを入力
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+サーバに送信する User-Agent ヘッダ
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+システムとサーバが対応している場合に Multipath TCP を使用する
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+全てのプロジェクトを一覧にした index.html を基準パスに書き込む
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+この種類のファイルのスキャンルールを追加または削除
 Choose the cookies file
-Choose the cookies file
+クッキーファイルの選択
 Host that the last two rules apply to
-Host that the last two rules apply to
+最後の2つのルールを適用するホスト
 File transfer to show
-File transfer to show
+表示するファイル転送
 and %1 more
 ほか %1 件
 Sound and notice when a mirror ends

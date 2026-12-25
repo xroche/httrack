@@ -469,7 +469,7 @@ Kirjuta siselingid ilma päringustringita
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Tiri mitte-HTML failid, nt välised ZIP-failid või pildid
 Test all links (even forbidden ones)
-Testi kõik lingid (ka keelatud)
+Testi kõigi linkide kehtivust (ka väliste)
 Try to catch all URLs (even in unknown tags/code)
 Püüa kätte saada kõik URL-id (ka tundmatud sildid/koodid)
 Get HTML files first!
@@ -523,7 +523,7 @@ Vaikimisi referer-URL
 N# connections
 Ühenduste arv
 Abandon host if error
-Hülga host vea korral
+Eemalda host, kui ooteaeg läbi saab
 Minimum transfer rate (B/s)
 Minimaalne ülekandekiirus
 Abandon host if too slow
@@ -601,7 +601,7 @@ Brauser
 Scan Rules
 Filtrid
 Spider
-Spider
+Veebiämblik
 Log, Index, Cache
 Logi, indeks, cache
 Proxy
@@ -1297,29 +1297,29 @@ Lõpeta
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Kopeerimine on peatatud, sest sait nõuab uut sisselogimist. Kas logida nüüd brauseriaknas sisse? Kui vastad ei, jätkub kopeerimine ilma selleta.
 Double-click a project to open it
-Double-click a project to open it
+Projekti avamiseks tee sellel topeltklõps
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Kohalike failinimede muster, näiteks %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Brauser, millena HTTrack end User-Agent päises esitleb
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+User-Agent päises nimetatud operatsioonisüsteem
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Sisesta oma User-Agent tekst ülalolevatest loenditest koostatu asemel
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Serveritele saadetav User-Agent päis
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Kasuta Multipath TCP-d, kui süsteem ja server seda toetavad
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Kirjuta baas-asukohta index.html, mis loetleb kõik sinu projektid
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Lisa või eemalda selle failitüübi filtrid
 Choose the cookies file
-Choose the cookies file
+Vali küpsiste fail
 Host that the last two rules apply to
-Host that the last two rules apply to
+Host, mille kohta kaks viimast reeglit kehtivad
 File transfer to show
-File transfer to show
+Näidatav failiülekanne
 and %1 more
 ja veel %1
 Sound and notice when a mirror ends

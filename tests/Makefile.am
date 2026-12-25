@@ -41,7 +41,7 @@ EXTRA_DIST = $(TESTS) renamefail.c threadattrfail.c gaistall.c nobacktrace.c alt
 	tag-read-hand.txt \
 	tag-read-probes.txt \
 	tag-html5lib-cases.txt \
-	62_lang-untranslated.counts \
+	62_lang-identical-ok.tsv \
 	62_lang-linebreaks.counts \
 	834_engine-entities-sweep.pairs \
 	topindex.golden
@@ -276,4 +276,3 @@ TEST_EXTENSIONS = .test
 # Run tests through bash, so they work on a noexec tree without an exec bit.
 # test-timeout.sh fails a wedged test by name, unless HTTRACK_TEST_TIMEOUT=0.
 TEST_LOG_COMPILER = $(BASH_SHELL) $(srcdir)/test-timeout.sh
-CLEANFILES = 62_lang-untranslated.counts.new

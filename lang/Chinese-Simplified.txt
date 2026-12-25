@@ -469,7 +469,7 @@ Write internal links without query string
 Get non-HTML files related to a link, eg external .ZIP or pictures
 保存所有指向非HTML文件的链接, 例如外部的ZIP文件或图片文件
 Test all links (even forbidden ones)
-测试所有链接 (即使被禁止的)
+测试所有链接的有效性 (即使是外部链接)
 Try to catch all URLs (even in unknown tags/code)
 试图捕获所有的URLs (即使存在于未知的标识符或代码内)
 Get HTML files first!
@@ -523,7 +523,7 @@ Default referer URL
 N# connections
 连接数
 Abandon host if error
-若发生错误, 则放弃和主机的连接
+若发生超时, 则移除主机
 Minimum transfer rate (B/s)
 最小传输率 (字节/秒)
 Abandon host if too slow
@@ -929,7 +929,7 @@ Previous
 Next
 下一步
 URLs
-
+网址
 Warning
 警告
 Your browser does not currently support javascript. For better results, please use a javascript-aware browser.
@@ -1297,29 +1297,29 @@ Finish
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 抓取已暂停，因为网站要求重新登录。现在在浏览器窗口中登录吗？如果选择“否”，抓取将在未登录的情况下继续。
 Double-click a project to open it
-Double-click a project to open it
+双击工程即可打开
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+本地文件名的模式, 例如 %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+HTTrack 在 User-Agent 头中声称的浏览器
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+User-Agent 头中标明的操作系统
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+输入自定义的 User-Agent 文本, 以代替由上方列表生成的内容
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+发送给服务器的 User-Agent 头
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+当系统和服务器都支持时使用 Multipath TCP
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+在总保存路径中写入一个列出所有工程的 index.html
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+添加或移除此类文件的扫描规则
 Choose the cookies file
-Choose the cookies file
+选择 cookies 文件
 Host that the last two rules apply to
-Host that the last two rules apply to
+最后两条规则所适用的主机
 File transfer to show
-File transfer to show
+要显示的文件传输
 and %1 more
 以及其他 %1 项
 Sound and notice when a mirror ends

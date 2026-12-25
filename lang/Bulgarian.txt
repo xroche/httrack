@@ -469,7 +469,7 @@ Write internal links without query string
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Вземи не-HTML файлове отнасящи се до препратка, напр. външни .ZIP или картинки
 Test all links (even forbidden ones)
-Тествай всички препратки (дори и забранените)
+Провери валидността на всички препратки (дори и външните)
 Try to catch all URLs (even in unknown tags/code)
 Опитай да засечеш всички URL адреси (дори при нейзвестни тагове/код)
 Get HTML files first!
@@ -523,7 +523,7 @@ Default referer URL
 N# connections
 Брой връзки
 Abandon host if error
-Изостави хоста при грешка
+Премахни хоста при изтичане на времето за изчакване
 Minimum transfer rate (B/s)
 Мин. скорост на трансфер (Б/сек.)
 Abandon host if too slow
@@ -1297,29 +1297,29 @@ Finish
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Обхождането е на пауза, защото сайтът изисква нов вход. Да влезете ли сега в прозорец на браузър? Ако откажете, обхождането продължава без вход.
 Double-click a project to open it
-Double-click a project to open it
+Щракнете двукратно върху проект, за да го отворите
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Шаблон за имената на локалните файлове, например %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Браузърът, за който HTTrack се представя в заглавката User-Agent
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Операционната система, посочена в заглавката User-Agent
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Въведете собствен текст за User-Agent вместо съставения от списъците по-горе
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Заглавката User-Agent, изпращана към сървърите
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Използвай Multipath TCP, когато системата и сървърът го поддържат
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Запиши в основния път файл index.html със списък на всички ваши проекти
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Добави или премахни правилата за сканиране за този вид файлове
 Choose the cookies file
-Choose the cookies file
+Изберете файла с 'бисквитки'
 Host that the last two rules apply to
-Host that the last two rules apply to
+Хост, за който важат последните две правила
 File transfer to show
-File transfer to show
+Файлов трансфер за показване
 and %1 more
 и още %1
 Sound and notice when a mirror ends

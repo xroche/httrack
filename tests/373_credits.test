@@ -138,7 +138,7 @@ for path in catalogs:
         continue
     read_values += 1
     # A credit label whose name went missing still reads as a credit, and the
-    # untranslated pin cannot see it: the value is neither empty nor the msgid.
+    # untranslated check cannot see it: the value is neither empty nor the msgid.
     tail = value.split("\\r\\n")[-1].strip() if value else None
     if tail is not None and (tail == "" or tail.endswith(":")):
         bad.append("%s: the About blurb ends on %r, a credit label naming nobody"
