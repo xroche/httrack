@@ -849,13 +849,18 @@ static int ftp_wait_left(const httrackp *opt, int timeout) {
   return timeout;
 }
 
-/* Connect honoring the stop flag, --timeout and --max-time: a blocking
-   connect() to a black hole sits for the kernel's own two minutes (#1059). */
+/* Connect honoring the stop flag, --timeout and --max-time (#1059). Flag
+   unanswered, if not NULL, when the connect failed before the peer accepted. */
 static hts_boolean ftp_connect(lien_back *back, T_SOC soc, SOCaddr *server,
-                               int timeout, const httrackp *opt) {
+                               int timeout, const httrackp *opt,
+                               hts_boolean *unanswered) {
   const hts_mono started = hts_mono_now();
   hts_boolean pending;
+  hts_boolean dummy;
 
+  if (unanswered == NULL)
+    unanswered = &dummy;
+  *unanswered = HTS_FALSE;
   timeout = ftp_wait_left(opt, timeout);
   if (!hts_control_addr_ok(opt, server)) {
     htsblk_failf(&back->r, "%s", HTS_ADDR_REFUSED_MSG);
@@ -869,22 +874,31 @@ static hts_boolean ftp_connect(lien_back *back, T_SOC soc, SOCaddr *server,
   }
   if (!socket_set_nonblocking(soc, HTS_TRUE))
     return HTS_FALSE;
-  if (!hts_socket_connect_started(soc, server, opt, &pending))
+  if (!hts_socket_connect_started(soc, server, opt, &pending)) {
+    *unanswered = hts_connect_error_is_unanswered(hts_socket_errno());
     return HTS_FALSE;
+  }
   if (pending) {
     hts_poll_result ready;
+    int soerr;
 
     /* state.stop counts here, unlike in the waits below: a mirror the user
        stopped has nothing to finish on a connection never established. */
     while ((ready = check_socket_connect(soc)) == HTS_POLL_NONE) {
       if (hts_load_acquire_int(&back->stop_ftp) ||
-          (opt != NULL && hts_load_acquire_int(&opt->state.stop)) ||
-          hts_timeout_elapsed(started, hts_mono_now(), timeout))
+          (opt != NULL && hts_load_acquire_int(&opt->state.stop)))
         return HTS_FALSE;
+      if (hts_timeout_elapsed(started, hts_mono_now(), timeout)) {
+        *unanswered = HTS_TRUE;
+        return HTS_FALSE;
+      }
       Sleep(100);
     }
-    if (ready == HTS_POLL_ERROR || connect_socket_error(soc) != 0)
+    soerr = connect_socket_error(soc);
+    if (ready == HTS_POLL_ERROR || soerr != 0) {
+      *unanswered = hts_connect_error_is_unanswered(soerr);
       return HTS_FALSE;
+    }
   }
   /* the rest of the session reads this socket blocking; send_line() switches
      it for each write */
@@ -1038,6 +1052,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
     char masked[sizeof(_adr)];
     char err[128];
     const char *error = "unknown error";
+    hts_boolean unanswered;
 
     memset(&server, 0, sizeof(server));
 
@@ -1072,9 +1087,11 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
     hts_log_print(opt, LOG_DEBUG, "FTP: connecting to %s:%d",
                   adr_nologin_r(HTS_BUF(masked), _adr), port);
 
-    if (!ftp_connect(back, soc_ctl, &server, timeout, opt)) {
-      if (back->r.statuscode != STATUSCODE_ADDR_REFUSED)
+    if (!ftp_connect(back, soc_ctl, &server, timeout, opt, &unanswered)) {
+      if (back->r.statuscode != STATUSCODE_ADDR_REFUSED) {
         ftp_fail(&back->r, "Unable to connect to the server");
+        pStruct->pEnd->connect_failed = unanswered;
+      }
       goto done;
     }
     if (stop_ftp(back))
@@ -1268,7 +1285,7 @@ static void run_launch_ftp(FTPDownloadStruct *pStruct) {
           if (soc_dat != INVALID_SOCKET) {
             // structure: connexion au domaine internet, port 80 (ou autre)
             SOCaddr_initport(server, port_pasv);
-            if (ftp_connect(back, soc_dat, &server, timeout, opt)) {
+            if (ftp_connect(back, soc_dat, &server, timeout, opt, NULL)) {
               strcpybuff(back->info, "retr");
               // clip, never abort: this line is built from a crawled URL
               strclipbuff(line, sizeof(line), line_retr);

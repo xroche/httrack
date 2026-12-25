@@ -80,6 +80,7 @@ struct hts_fetch_end {
   int stop_reason;       /* Which hts_run_reason stop ended it? 0 if none. */
   hts_boolean cut_short; /* Did its FTP data connection close early? */
   hts_boolean spilled;   /* Was a page too large for memory saved to disk? */
+  hts_boolean connect_failed; /* Did the TCP connect fail or time out? */
   char payload_sha256[65]; /* hex SHA-256 of the body as received, or "" */
 };
 

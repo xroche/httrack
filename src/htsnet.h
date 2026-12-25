@@ -219,6 +219,27 @@ static HTS_INLINE HTS_UNUSED T_SOC hts_accept_retrying(T_SOC soc) {
   }
 }
 
+/** Did a connect fail with err before the peer accepted? Any non-zero error
+    counts but a reset or abort, which only an accepted connection gets. */
+static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT hts_boolean
+hts_connect_error_is_unanswered(int err) {
+  switch (err) {
+  case 0:
+#ifdef _WIN32
+  case WSAECONNRESET:
+  case WSAECONNABORTED:
+  case WSAESHUTDOWN:
+#else
+  case ECONNRESET:
+  case ECONNABORTED:
+  case EPIPE:
+#endif
+    return HTS_FALSE;
+  default:
+    return HTS_TRUE;
+  }
+}
+
 /** Did the last connect on a non-blocking socket fail only because it is
     still in progress? POSIX says EINPROGRESS there, never EAGAIN. */
 static HTS_INLINE HTS_UNUSED hts_boolean hts_socket_connect_pending(void) {
