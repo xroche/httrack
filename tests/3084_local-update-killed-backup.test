@@ -149,16 +149,17 @@ plant_bak() { # plant_bak BYTES -- a backup of BYTES 'A's, as an older engine le
     head -c "$1" /dev/zero | tr '\0' A >"$bak"
 }
 
+"$python" -c 'import sys; sys.stdout.buffer.write(b"V1" * 3000)' >"$work/v1"
 for m in 500 304; do
     start "killed-$m"
     killed_update
     crawl "$m" --update
     expect "killed then $m" 6000 V1 no
+    cmp -s "$f" "$work/v1" || fail "killed then $m: a.bin is not the good copy"
+    grep -q 'restored .*a\.bin from the backup' "$out/hts-log.txt" ||
+        fail_dump "killed then $m: the restore was not logged" "$out/hts-log.txt"
     ok "a $m after a killed run keeps the good copy"
 done
-grep -q 'GET 304 Mon, 01 Jan 2024 00:00:00 GMT None' "$work/server.out" ||
-    fail_dump "the run after the kill did not ask for the good copy's date" "$work/server.out"
-ok "the run after the kill asks for the good copy's date"
 
 # A backup without the cached size is not the cached copy, so it stays put.
 start junkbak

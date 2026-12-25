@@ -1113,14 +1113,28 @@ static void back_drop_stale_backup(const char *save) {
     back_tmpdir_drop(bak);
 }
 
-/* Put back the copy a killed run backed up, when the file is not the one the
-   cache describes but the backup has its size. Note: utf-8 */
+/* Move the backup bak back over save, and log a failure. Did it move?
+   Note: utf-8 */
+static hts_boolean back_put_back(httrackp *opt, const char *bak,
+                                 const char *save) {
+  if (!hts_rename_over(opt, bak, save)) {
+    hts_log_print(opt, LOG_WARNING | LOG_ERRNO,
+                  "could not restore %s; previous copy kept as %s", save, bak);
+    return HTS_FALSE;
+  }
+  back_tmpdir_drop(bak);
+  return HTS_TRUE;
+}
+
+/* Put back a killed run's backup when the file lacks the cached size and the
+   backup has it. Note: utf-8 */
 static void back_restore_leftover(httrackp *opt, cache_back *cache,
                                   const lien_back *back) {
   char BIGSTK bak[HTS_URLMAXSIZE * 2];
   char BIGSTK cached_save[HTS_URLMAXSIZE * 2];
   htsblk r;
 
+  // the status, name and testmode checks are defensive
   if (back->testmode || back->url_sav[0] == '\0' ||
       !back_tmpname(HTS_BUF(bak), back->url_sav, "bak") || !fexist_utf8(bak))
     return;
@@ -1129,16 +1143,10 @@ static void back_restore_leftover(httrackp *opt, cache_back *cache,
   if (r.statuscode != HTTP_OK || strcmp(cached_save, back->url_sav) != 0 ||
       fsize_utf8(back->url_sav) == r.size || fsize_utf8(bak) != r.size)
     return;
-  if (!hts_rename_over(opt, bak, back->url_sav)) {
-    hts_log_print(opt, LOG_WARNING | LOG_ERRNO,
-                  "could not restore %s from the backup %s", back->url_sav,
-                  bak);
-    return;
-  }
-  hts_log_print(opt, LOG_WARNING,
-                "restored %s from the backup an interrupted run left",
-                back->url_sav);
-  back_tmpdir_drop(bak);
+  if (back_put_back(opt, bak, back->url_sav))
+    hts_log_print(opt, LOG_WARNING,
+                  "restored %s from the backup an interrupted run left",
+                  back->url_sav);
 }
 
 static const char *const login_page_names[] = {HTS_SPAN_WORDS(
@@ -1300,12 +1308,7 @@ hts_boolean back_finalize_backup(httrackp *opt, lien_back *const back,
     hts_owned_withdraw(opt, back->url_sav);
     /* On failure keep the backup: an orphaned temp beats losing the good copy.
      */
-    if (!hts_rename_over(opt, back->tmpfile, back->url_sav)) {
-      hts_log_print(opt, LOG_WARNING | LOG_ERRNO,
-                    "could not restore %s; previous copy kept as %s",
-                    back->url_sav, back->tmpfile);
-    } else {
-      back_tmpdir_drop(back->tmpfile);
+    if (back_put_back(opt, back->tmpfile, back->url_sav)) {
       if (end != NULL)
         end->wrote = HTS_FALSE;
       /* The restore replaced the partial, so its byte ranges now describe a
