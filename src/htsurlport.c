@@ -52,6 +52,18 @@ hts_boolean hts_span_is_digits(hts_span s) {
   return HTS_TRUE;
 }
 
+hts_boolean hts_span_has_control(hts_span s, const char *allowed) {
+  size_t i;
+
+  for (i = 0; i < s.len; i++) {
+    const unsigned char c = (unsigned char) s.p[i];
+
+    if ((c < 0x20 || c == 0x7f) && (c == '\0' || strchr(allowed, c) == NULL))
+      return HTS_TRUE;
+  }
+  return HTS_FALSE;
+}
+
 hts_boolean hts_span_parse_llint(hts_span s, LLint min, LLint max, LLint *out) {
   LLint value = 0;
   size_t i;

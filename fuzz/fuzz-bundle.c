@@ -112,7 +112,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     hts_bundle_identity(opt, "http://other.example/x", &slot, &req);
     hts_slot_strings_free(&slot);
   }
-  (void) hts_bundle_has_control(hts_span_at((const char *) data, size));
+  (void) hts_span_has_control(hts_span_at((const char *) data, size), "\t");
 
   hts_bundle_free(opt);
   opt->cookie = NULL;

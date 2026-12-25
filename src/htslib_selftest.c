@@ -2410,7 +2410,7 @@ static int st_secretslices(httrackp *opt, int argc, char **argv) {
 /* The work of masking a line must grow linearly with it, even when every
    secret matches at every other byte and only the word start decides. Only the
    bytes before an '@', one in three here, may be compared with a secret. It
-   sees only the reads the masker counts in *steps. */
+   sees only the reads the masker counts. */
 static int secrets_cost(void) {
   httrackp *const o = hts_create_opt();
   char line[2048];

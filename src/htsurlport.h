@@ -234,6 +234,11 @@ HTS_OWNED char *hts_span_dup(hts_span s);
 /* Is S one or more decimal digits? */
 HTS_CHECK_RESULT hts_boolean hts_span_is_digits(hts_span s);
 
+/* Does S hold a byte below 0x20 or 0x7F that is not in ALLOWED? A NUL always
+   counts. */
+HTS_CHECK_RESULT hts_boolean hts_span_has_control(hts_span s,
+                                                  const char *allowed);
+
 /* Is all of S decimal digits, with a value in [MIN, MAX]? On TRUE the value is
    in *OUT. An empty span, signs, blanks and overflow are refused, and *OUT is
    then untouched. */
