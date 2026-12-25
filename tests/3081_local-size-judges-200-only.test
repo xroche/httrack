@@ -1,0 +1,49 @@
+#!/bin/bash
+#
+# A size rule judges only a 200 body, and -m every body, but a redirect over
+# -m keeps its link, with or without a Content-Length.
+
+set -euo pipefail
+
+: "${top_srcdir:=..}"
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --log-not-found 'File too big' \
+    --file-matches 'maxclose/under.bin' 'CHUNKCAP-UNDER' \
+    httrack 'BASEURL/maxclose/movedsized.html' '-*/maxclose/*[<1]'
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --log-not-found 'File too big' \
+    --file-matches 'maxclose/under.bin' 'CHUNKCAP-UNDER' \
+    httrack 'BASEURL/maxclose/movedbig.html' '-*/maxclose/moved*[>100]'
+
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --log-not-found 'File too big' \
+    --log-not-found 'truncated chunked transfer' \
+    --file-matches 'maxclose/under.bin' 'CHUNKCAP-UNDER' \
+    httrack 'BASEURL/maxclose/movedbig.html' 'BASEURL/maxclose/movedbigclose.html' \
+    'BASEURL/maxclose/movedbigchunked.html' '-m250000,100000'
+
+# -m bounds every body: a 201 is refused and a 404 page is not saved.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 2 \
+    --log-found '"File too big".*maxclose/created\.bin' \
+    --log-found '"File too big".*maxclose/gone\.html' \
+    --not-found 'maxclose/created.bin' \
+    --not-found 'maxclose/gone.html' \
+    --file-matches 'maxclose/under.bin' 'CHUNKCAP-UNDER' \
+    httrack 'BASEURL/maxclose/created.bin' 'BASEURL/maxclose/gone.html' \
+    'BASEURL/maxclose/under.bin' '-m250000,100000'
+
+# A 206 tail under -m that completes a file over it is refused.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 1 \
+    --log-found '"File too big".*maxclose/resume\.bin' \
+    httrack 'BASEURL/maxclose/resume.bin' '-m250000,100000'
+
+# On update, a 206 whose Content-Range total understates its Content-Length
+# is judged by the larger, so -m refuses it and the old copy survives.
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --rerun-args '--update' \
+    --log-found '"File too big".*maxclose/understated\.bin' \
+    --log-not-found 'Unusable partial-content range' \
+    --file-matches 'maxclose/understated.bin' 'KEPT-COPY' \
+    httrack 'BASEURL/maxclose/understated.bin' '-m250000,100000'

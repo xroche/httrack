@@ -2016,7 +2016,7 @@ static int st_urlbounds(httrackp *opt, int argc, char **argv) {
   opt->filters.filters = &filters;
   opt->filters.filptr = &filptr;
 
-  /* hts_testlinksize(): -1 is "forbidden" to its one caller, back_checksize */
+  /* hts_testlinksize(): -1 is "forbidden" to hts_size_rules_refuse() */
   st_urlbounds_path(HTS_BUF(fil), wzfits);
   assertf(hts_testlinksize(opt, adr, fil, 1) == 0);
   st_urlbounds_path(HTS_BUF(fil), wzfits + 1);

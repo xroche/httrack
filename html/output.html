@@ -212,8 +212,7 @@ one line. Bytes that are not UTF-8 become U+FFFD.</li>
 refused it.</li>
 <li><tt>mime</tt>: a <tt>-mime:</tt> filter refused its type.</li>
 <li><tt>size</tt>: the file is over the <tt>-m</tt> limit, or a filter with
-a size rule such as <tt>-*.zip*[&gt;100]</tt> refused it. A compressed file
-that decodes to more than 256 MiB is refused too, even without <tt>-m</tt>.
+a size rule such as <tt>-*.zip*[&gt;100]</tt> refused it.
 robots.txt is never listed, because it is not a link.</li>
 <li><tt>envelope</tt>: with <tt>--control</tt>, the link is outside what
 commands may reach, as <a href="#envelope">the envelope</a> says.</li>

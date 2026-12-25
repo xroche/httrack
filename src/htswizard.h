@@ -145,8 +145,14 @@ int hts_acceptlink_quiet(httrackp *opt, int ptr, const char *adr,
                          const char *fil, const char *tag,
                          const char *attribute, hts_boolean in_css_file,
                          int *set_prio_to_0, int *just_test_it);
+/* Filter verdict for adr/fil at size KiB: -1 refuse, 1 accept, 0 no rule. */
 HTS_CHECK_RESULT int hts_testlinksize(httrackp *opt, const char *adr,
                                       const char *fil, LLint size);
+/* Does a size rule refuse adr/fil at bytes (a byte count, not KiB)? */
+HTS_CHECK_RESULT hts_boolean hts_size_rules_refuse(httrackp *opt,
+                                                   const char *adr,
+                                                   const char *fil,
+                                                   LLint bytes);
 /* Should the -mime: filters refuse `mime`? `ptr` is the page the link was found
    on, or -1 for a transfer. Returns 1 to refuse, 0 to accept, -1 for no rule.
  */

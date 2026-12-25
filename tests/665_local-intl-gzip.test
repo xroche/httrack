@@ -41,10 +41,12 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 2 \
     --not-found 'warcgz/big.html' \
     httrack 'BASEURL/warcgz/big.bin' 'BASEURL/warcgz/big.html' '-*/big.*[<300]'
 
-# A .gz kept packed, and a 404 page, keep the coded-size check.
+# A .gz kept packed keeps the coded-size check. A size rule never judges a
+# 404 page.
 bash "$top_srcdir/tests/local-crawl.sh" --errors 2 \
     --log-found '"File too big".*warcgz/packed\.gz' \
-    --log-found '"File too big".*warcgz/missing\.html' \
+    --log-found '"Not Found".*warcgz/missing\.html' \
+    --log-not-found '"File too big".*warcgz/missing\.html' \
     --not-found 'warcgz/packed.gz' \
     --found 'warcgz/big.bin' \
     httrack 'BASEURL/warcgz/packed.gz' 'BASEURL/warcgz/missing.html' \
@@ -58,14 +60,17 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 1 \
     httrack 'BASEURL/warcgz/empty.html' 'BASEURL/warcgz/big.bin' \
     '-*/empty.html*[<100]' -%B
 
-# Without -m, a body decoding past 256 MiB is refused the same way.
-bash "$top_srcdir/tests/local-crawl.sh" --errors 1 \
-    --not-found 'warcgz/huge.bin' \
-    --log-found '"File too big".*warcgz/huge\.bin' \
+# Without -m, only the ratio guard limits a decoded body, so one past 256 MiB
+# is saved.
+bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
+    --log-not-found 'File too big' \
+    --file-bytes 'warcgz/huge.bin' 269484032 \
     httrack 'BASEURL/warcgz/huge.bin' -A100000000
 
-# -mN limits non-HTML only, so HTML keeps the 256 MiB default.
-bash "$top_srcdir/tests/local-crawl.sh" --errors 1 \
-    --not-found 'warcgz/huge.html' \
-    --log-found '"File too big".*warcgz/huge\.html' \
+# -mN limits non-HTML only. A page too large for memory is saved unparsed.
+HTTRACK_DEBUG_INMEM_MAX=100000000 bash "$top_srcdir/tests/local-crawl.sh" \
+    --errors 0 \
+    --log-not-found 'File too big' \
+    --log-found 'Page too large to hold in memory.*warcgz/huge\.html' \
+    --file-bytes 'warcgz/huge.html' 269484032 \
     httrack 'BASEURL/warcgz/huge.html' -m5000000 -A100000000
