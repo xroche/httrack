@@ -3209,6 +3209,7 @@ void back_delayed_move_previous(httrackp *opt, cache_back *cache,
     return;
   cache_read_including_broken(opt, cache, back->url_adr, back->url_fil,
                               HTS_BUF(prev), hts_buf_none());
+  /* Defensive: the request was already refused when the old name was taken. */
   if (prev[0] == '\0' || !hts_kept_may_move(opt, prev, newname) ||
       !hts_move_kept(opt, back->url_sav, newname))
     return;
