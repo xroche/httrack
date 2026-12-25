@@ -3009,9 +3009,8 @@ static hts_boolean back_was_connected(const struct_back *sback, const int p) {
       ;
 }
 
-/* Fail slot p, out of addresses. A refused address keeps its status.
-   unanswered: did the last connect go unanswered (refused, unreachable or
-   timed out) on a socket that never connected? */
+/* Fail slot p, out of addresses. A refused address keeps its status, and
+   unanswered says the last connect failed before the peer accepted. */
 static void back_connect_fail(httrackp *opt, struct_back *sback, const int p,
                               const hts_boolean unanswered) {
   const hts_boolean refused =
@@ -4761,9 +4760,7 @@ static void back_wait_connect(back_wait_state *w, httrackp *opt,
     const int soerr = connect_socket_error(back[i].r.soc);
 
     if (soerr != 0) {
-      // a reset after accept() is not a failed connect
-      const hts_boolean unanswered = !back_was_connected(sback, i) &&
-                                     hts_connect_error_is_unanswered(soerr);
+      const hts_boolean unanswered = hts_connect_error_is_unanswered(soerr);
 
       if (back_reconnect_reused(opt, sback, i))
         return;

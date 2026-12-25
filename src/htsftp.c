@@ -849,10 +849,8 @@ static int ftp_wait_left(const httrackp *opt, int timeout) {
   return timeout;
 }
 
-/* Connect honoring the stop flag, --timeout and --max-time: a blocking
-   connect() to a black hole sits for the kernel's own two minutes (#1059).
-   *unanswered, if not NULL, says whether the connect was refused, unreachable
-   or timed out. */
+/* Connect honoring the stop flag, --timeout and --max-time (#1059). Flag
+   unanswered, if not NULL, when the connect failed before the peer accepted. */
 static hts_boolean ftp_connect(lien_back *back, T_SOC soc, SOCaddr *server,
                                int timeout, const httrackp *opt,
                                hts_boolean *unanswered) {

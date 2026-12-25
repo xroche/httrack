@@ -555,7 +555,7 @@ more.</li>
 <tt>stopped</tt> (a signal, the shell or the front end). When nothing
 stopped it, the first start URL to fail with one of these reasons names it:
 <tt>dns</tt> when its host name did not resolve, and <tt>connect</tt> when the
-connection to it was refused, unreachable or timed out. Behind a proxy
+connection to it was refused, blocked, unreachable or timed out. Behind a proxy
 (<tt>-P</tt>), either failure is the proxy's, so the reason is
 <tt>proxy</tt>. A connection that opened and then failed, or an answer such as
 a 404, gives no reason.

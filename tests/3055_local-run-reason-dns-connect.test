@@ -19,13 +19,18 @@ export HTTRACK_DEBUG_RESOLVE="nohost.invalid:"
 dns=http://nohost.invalid/
 refused=http://127.0.0.1:1/
 
+# crawl ARG...: run httrack. A case may redefine it to wrap the run.
+crawl() {
+    httrack "$@"
+}
+
 # check NAME WANT ARG...: hts-run.json of a crawl with ARGs says WANT. The ARGs
 # come after --retries=0, so they may set it again.
 check() {
     local name=$1 want=$2 out got
     shift 2
     out="${tmpdir}/${name}"
-    httrack -O "$out" --manifest --quiet --retries=0 --timeout=20 "$@" \
+    crawl -O "$out" --manifest --quiet --retries=0 --timeout=20 "$@" \
         >"${tmpdir}/${name}.stdout" 2>&1 ||
         fail_dump "${name}: httrack failed" "${tmpdir}/${name}.stdout"
     test -s "${out}/hts-run.json" || fail "${name}: no hts-run.json"
@@ -52,7 +57,9 @@ check proxy "failed proxy" "$dns" -P 127.0.0.1:1 --robots=0
 check ftp "failed connect" ftp://127.0.0.1:1/ --robots=0
 
 # a connect() that fails at once, where this host fails one so, is retried
-if "$python" -c 'import errno, socket, sys
+if test "${V6_SUPPORT:-}" = "no"; then
+    echo "sync, skipped: no resolver override, skipping"
+elif "$python" -c 'import errno, socket, sys
 s = socket.socket()
 s.setblocking(False)
 err = s.connect_ex(("255.255.255.255", 1))
@@ -69,7 +76,11 @@ socket.socket(socket.AF_INET6).bind(("::1", 0))' 2>/dev/null; then
         HTTRACK_DEBUG_RESOLVE="skip.invalid:255.255.255.255,::1" \
             check skipped "failed -" http://skip.invalid:1/ -%b 127.0.0.1 \
             --robots=0
+    else
+        echo "skipped: no IPv6 loopback, skipping"
     fi
+else
+    echo "sync, skipped: this host never fails a connect() at once, skipping"
 fi
 
 # an answer has no reason, and does not hide a later one that has
@@ -84,10 +95,10 @@ check connect-retried "failed connect" "$refused" "${BASEURL}/nope.html" \
     --robots=0 --retries=2
 
 # helper MODE: serve 127.0.0.1 on a port set in helper_port. "close" accepts
-# and closes, "silent" accepts and never answers, "queue" leaves the SYN
-# pending, and "probe" checks that this stack does so.
+# and closes, "reset" accepts and resets, "silent" accepts and never answers,
+# "queue" leaves the SYN pending, and "probe" checks that this stack does so.
 cat >"${tmpdir}/helper.py" <<'PY'
-import socket, sys, time
+import socket, struct, sys, time
 
 mode = sys.argv[1]
 srv = socket.socket()
@@ -113,6 +124,9 @@ while True:
         continue
     c = srv.accept()[0]
     if mode == "close":
+        c.close()
+    elif mode == "reset":
+        c.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
         c.close()
     else:
         held.append(c)
@@ -143,4 +157,43 @@ if "$python" "$(nativepath "${tmpdir}/helper.py")" probe; then
         "http://127.0.0.1:${helper_port}/" --robots=0 --timeout=4
     check ftp-timeout "failed connect" \
         "ftp://127.0.0.1:${helper_port}/" --robots=0 --timeout=4
+else
+    echo "connect-timeout, ftp-timeout: this stack answers a full backlog, skipping"
+fi
+
+# A reset after the peer accepted is no failed connect. Each select() waits
+# 200ms first, so the reset lands before the connect is checked.
+if command -v strace >/dev/null 2>&1 &&
+    strace -o /dev/null -e trace='?select,pselect6' \
+        -e inject='?select,pselect6:delay_enter=1000' true 2>/dev/null; then
+    crawl() {
+        strace -f -o "${tmpdir}/strace.log" -e trace='?select,pselect6,getsockopt' \
+            -e inject='?select,pselect6:delay_enter=200000' httrack "$@"
+    }
+    helper reset
+    check reset "failed -" "http://127.0.0.1:${helper_port}/" --robots=0
+    grep -q 'SO_ERROR, \[ECONNRESET\]' "${tmpdir}/strace.log" ||
+        echo "reset: the reset was not read as a connect error here"
+else
+    echo "reset: strace cannot delay a syscall here, skipping"
+fi
+
+# A connect the route forbids (EACCES, as a firewall REJECT gives) went
+# unanswered too. httrack runs as root in its own user and network namespace.
+hts=$(command -v httrack)
+case $hts in
+/*) ;;
+*) hts="${PWD}/${hts}" ;;
+esac
+# shellcheck disable=SC2016 # expanded by the inner shell
+netns='ip link set lo up && ip route add prohibit 192.0.2.1/32 && exec "$@"'
+if command -v unshare >/dev/null 2>&1 && command -v ip >/dev/null 2>&1 &&
+    unshare -rn "$BASH" -c "$netns" _ true 2>/dev/null; then
+    crawl() {
+        unshare -rn "$BASH" -c "$netns" _ "$hts" --allow-root "$@"
+    }
+    check prohibited "failed connect" http://192.0.2.1/ --robots=0
+    check ftp-prohibited "failed connect" ftp://192.0.2.1/ --robots=0
+else
+    echo "prohibited: no user network namespace here, skipping"
 fi

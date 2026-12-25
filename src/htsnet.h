@@ -219,25 +219,24 @@ static HTS_INLINE HTS_UNUSED T_SOC hts_accept_retrying(T_SOC soc) {
   }
 }
 
-/** Did a connect fail with err because nothing answered: refused,
-    unreachable or timed out? A reset after the peer accepted does not count. */
+/** Did a connect fail with err before the peer accepted? Any non-zero error
+    counts but a reset or abort, which only an accepted connection gets. */
 static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT hts_boolean
 hts_connect_error_is_unanswered(int err) {
   switch (err) {
+  case 0:
 #ifdef _WIN32
-  case WSAECONNREFUSED:
-  case WSAETIMEDOUT:
-  case WSAEHOSTUNREACH:
-  case WSAENETUNREACH:
+  case WSAECONNRESET:
+  case WSAECONNABORTED:
+  case WSAESHUTDOWN:
 #else
-  case ECONNREFUSED:
-  case ETIMEDOUT:
-  case EHOSTUNREACH:
-  case ENETUNREACH:
+  case ECONNRESET:
+  case ECONNABORTED:
+  case EPIPE:
 #endif
-    return HTS_TRUE;
-  default:
     return HTS_FALSE;
+  default:
+    return HTS_TRUE;
   }
 }
 
