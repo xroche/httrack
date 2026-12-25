@@ -6,7 +6,7 @@
 (function () {
 	"use strict";
 
-	var PLATFORMS = ["win", "web", "droid"];
+	var PLATFORMS = ["win", "web", "droid", "qt"];
 	var STORE = "httrack-guide-platform";
 
 	/* Chrome denies storage to file:// origins, and the doc is read from disk. */
