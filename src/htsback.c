@@ -1103,9 +1103,18 @@ void back_refetch_backup(httrackp *opt, lien_back *const back) {
   }
 }
 
-/* Put back the copy a killed run backed up, so its cut file never passes for
-   the complete one the cache describes. Only a backup of the cached size is
-   trusted. Note: utf-8 */
+/* Remove a backup an interrupted run left at save's name: the copy just
+   received supersedes it. Note: utf-8 */
+static void back_drop_stale_backup(const char *save) {
+  char BIGSTK bak[HTS_URLMAXSIZE * 2];
+
+  if (save[0] != '\0' && back_tmpname(HTS_BUF(bak), save, "bak") &&
+      fexist_utf8(bak) && UNLINK(bak) == 0)
+    back_tmpdir_drop(bak);
+}
+
+/* Put back the copy a killed run backed up, when the file is not the one the
+   cache describes but the backup has its size. Note: utf-8 */
 static void back_restore_leftover(httrackp *opt, cache_back *cache,
                                   const lien_back *back) {
   char BIGSTK bak[HTS_URLMAXSIZE * 2];
@@ -1118,7 +1127,7 @@ static void back_restore_leftover(httrackp *opt, cache_back *cache,
   r = cache_read_including_broken(opt, cache, back->url_adr, back->url_fil,
                                   HTS_BUF(cached_save), hts_buf_none());
   if (r.statuscode != HTTP_OK || strcmp(cached_save, back->url_sav) != 0 ||
-      fsize_utf8(bak) != r.size)
+      fsize_utf8(back->url_sav) == r.size || fsize_utf8(bak) != r.size)
     return;
   if (!hts_rename_over(opt, bak, back->url_sav)) {
     hts_log_print(opt, LOG_WARNING | LOG_ERRNO,
@@ -1130,8 +1139,6 @@ static void back_restore_leftover(httrackp *opt, cache_back *cache,
                 "restored %s from the backup an interrupted run left",
                 back->url_sav);
   back_tmpdir_drop(bak);
-  // the resume record described the cut file
-  (void) !url_savename_refname_remove(opt, back->url_adr, back->url_fil);
 }
 
 static const char *const login_page_names[] = {HTS_SPAN_WORDS(
@@ -2025,6 +2032,10 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
           if (opt->flush)
             fflush(cache->txt);
         }
+
+        /* a stored error page is no newer copy */
+        if (HTTP_IS_OK(back[p].r.statuscode))
+          back_drop_stale_backup(back[p].url_sav);
 
         /* Cache */
         if (skip_cache) {

@@ -1,7 +1,8 @@
 #!/bin/bash
 #
 # An --update killed mid-download leaves a cut file beside the backup of the
-# good copy. The next run must put the backup back, whatever the server says.
+# good copy. The next run must put the backup back, whatever the server says,
+# and must never put a backup over a complete file.
 
 set -euo pipefail
 
@@ -23,8 +24,10 @@ cleanup() {
 }
 cleanup_push cleanup
 
-# Mode file: v1 serves the good copy, stall cuts a bigger one, 500 and 304 answer so.
+# Mode file: v1 serves V1, stall cuts V2, res resumes or revalidates V2, gz
+# sends V3 gzipped, 500 and 304 answer so.
 cat >"$work/srv.py" <<'EOF'
+import gzip
 import sys
 import time
 from http.server import BaseHTTPRequestHandler
@@ -35,6 +38,8 @@ from testserverlib import serve  # noqa: E402
 MODE = sys.argv[2]
 V1 = b"V1" * 3000
 V2 = b"V2" * 200000
+V3 = b"V3" * 3000
+DATE = "Mon, 01 Jan 2024 00:00:0%d GMT"
 
 
 class H(BaseHTTPRequestHandler):
@@ -43,28 +48,49 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def head(self, code, n, date):
+    def send(self, code, body, date, extra=(), length=None):
         self.send_response(code)
         self.send_header("Content-Type", "application/octet-stream")
-        self.send_header("Content-Length", str(n))
-        self.send_header("Last-Modified", "Mon, 01 Jan 2024 00:00:0%d GMT" % date)
+        self.send_header("Content-Length", str(len(body) if length is None else length))
+        self.send_header("Last-Modified", DATE % date)
+        for k, v in extra:
+            self.send_header(k, v)
         self.end_headers()
+        self.wfile.write(body)
 
     def do_GET(self):
         mode = open(MODE).read().strip()
-        print("GET %s %s %s" % (mode, self.headers.get("If-Modified-Since"), self.headers.get("Range")), flush=True)
+        ims = self.headers.get("If-Modified-Since")
+        rng = self.headers.get("Range")
+        if self.path in ("/", "/index.html"):
+            body = b'<html><body><a href="a.bin">a</a></body></html>'
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        print("GET %s %s %s" % (mode, ims, rng), flush=True)
         if mode == "v1":
-            self.head(200, len(V1), 0)
-            self.wfile.write(V1)
+            self.send(200, V1, 0)
         elif mode == "stall":
-            self.head(200, len(V2), 1)
-            self.wfile.write(V2[:100000])
+            self.send(200, V2[:100000], 1, length=len(V2))
             self.wfile.flush()
             time.sleep(3600)
+        elif mode == "res" and ims == DATE % 1:
+            self.send(304, b"", 1)
+        elif mode == "res" and rng and rng.startswith("bytes=") and rng.endswith("-"):
+            n = int(rng[6:-1])
+            cr = "bytes %d-%d/%d" % (n, len(V2) - 1, len(V2))
+            self.send(206, V2[n:], 1, [("Content-Range", cr)])
+        elif mode == "res":
+            self.send(200, V2, 1)
+        elif mode == "gz":
+            self.send(200, gzip.compress(V3), 2, [("Content-Encoding", "gzip")])
         elif mode == "304":
-            self.head(304, 0, 0)
+            self.send(304, b"", 0)
         else:
-            self.head(500, 0, 0)
+            self.send(500, b"", 0)
 
 
 serve(H)
@@ -72,42 +98,107 @@ EOF
 
 echo v1 >"$work/mode"
 script_server_start "$work/server" "$work/srv.py" "$(nativepath "$testdir")" "$(nativepath "$work/mode")"
-url="http://127.0.0.1:$SCRIPT_PORT/a.bin"
 common=(--quiet --robots=0 --timeout=30 --retries=0)
+url='' out='' f='' bak=''
 
-run_case() { # run_case LABEL LAST-MODE
-    local out="$work/$1" f
+crawl() { # crawl MODE [ARGS...]
+    echo "$1" >"$work/mode"
+    shift
+    run_with_timeout 120 "$httrack_bin" "$url" -O "$out" "${common[@]}" "$@" >>"$out.log" 2>&1 || true
+}
+
+# Check a.bin holds BYTES bytes starting with HEAD, and whether a backup stays.
+expect() { # expect WHAT BYTES HEAD yes|no
+    test -e "$f" || fail_dump "$1: a.bin is gone" "$out/hts-log.txt"
+    { test "$(wc -c <"$f")" -eq "$2" && test "$(head -c 2 "$f")" = "$3"; } ||
+        fail_dump "$1: a.bin has $(wc -c <"$f") bytes starting $(head -c 2 "$f"), not $2 starting $3" "$out/hts-log.txt"
+    if test "$4" = yes; then
+        test -e "$bak" || fail "$1: the backup is gone"
+    else
+        test ! -e "$bak" || fail "$1: the backup was left behind"
+    fi
+}
+
+start() { # start LABEL [PAGE] -- a first run from PAGE saves V1
+    url="http://127.0.0.1:$SCRIPT_PORT/${2:-a.bin}"
+    out="$work/$1"
     f="$out/127.0.0.1_$SCRIPT_PORT/a.bin"
-    echo v1 >"$work/mode"
-    run_with_timeout 120 "$httrack_bin" "$url" -O "$out" "${common[@]}" >"$out.log1" 2>&1
-    test "$(wc -c <"$f")" -eq 6000 || fail "$1: the first run did not save the good copy"
+    bak="$(dirname "$f")/~hts-tmp/a.bin.bak"
+    crawl v1
+    expect "$1: first run" 6000 V1 no
+}
 
+killed_update() { # an --update killed while a.bin is cut
     echo stall >"$work/mode"
-    "$httrack_bin" "$url" -O "$out" "${common[@]}" --update >"$out.log2" 2>&1 &
+    "$httrack_bin" "$url" -O "$out" "${common[@]}" --update >>"$out.log" 2>&1 &
     crawlpid=$!
     local _
     for _ in $(seq 1 300); do
-        test -e "$(dirname "$f")/~hts-tmp/a.bin.bak" && test "$(wc -c <"$f")" -gt 6000 && break
+        test -e "$bak" && test "$(wc -c <"$f")" -gt 6000 && break
         sleep 0.1
     done
     kill -9 "$crawlpid" 2>/dev/null || true
     wait "$crawlpid" 2>/dev/null || true
     crawlpid=
-    test -e "$(dirname "$f")/~hts-tmp/a.bin.bak" || fail "$1: no backup survived the kill"
-    test "$(wc -c <"$f")" -gt 6000 || fail "$1: the kill left no cut file"
-
-    echo "$2" >"$work/mode"
-    run_with_timeout 120 "$httrack_bin" "$url" -O "$out" "${common[@]}" --update >"$out.log3" 2>&1 || true
-    test -e "$f" || fail_dump "$1: the good copy is gone" "$out/hts-log.txt"
-    { test "$(wc -c <"$f")" -eq 6000 && test "$(head -c 2 "$f")" = V1; } ||
-        fail_dump "$1: the cut file stands in place of the good copy ($(wc -c <"$f") bytes)" "$out/hts-log.txt"
-    test ! -e "$(dirname "$f")/~hts-tmp/a.bin.bak" || fail "$1: the backup was left behind"
-    ok "$1: the run after the kill restores the good copy"
+    test -e "$bak" || fail "$out: no backup survived the kill"
+    test "$(wc -c <"$f")" -gt 6000 || fail "$out: the kill left no cut file"
 }
 
-run_case error 500
-run_case notmodified 304
+plant_bak() { # plant_bak BYTES -- a backup of BYTES 'A's, as an older engine leaves
+    mkdir -p "$(dirname "$bak")"
+    head -c "$1" /dev/zero | tr '\0' A >"$bak"
+}
+
+for m in 500 304; do
+    start "killed-$m"
+    killed_update
+    crawl "$m" --update
+    expect "killed then $m" 6000 V1 no
+    ok "a $m after a killed run keeps the good copy"
+done
 grep -q 'GET 304 Mon, 01 Jan 2024 00:00:00 GMT None' "$work/server.out" ||
     fail_dump "the run after the kill did not ask for the good copy's date" "$work/server.out"
 ok "the run after the kill asks for the good copy's date"
+
+# A backup without the cached size is not the cached copy, so it stays put.
+start junkbak
+killed_update
+plant_bak 4
+crawl 500 --update
+test "$(head -c 2 "$f")" != AA || fail "a backup without the cached size was restored"
+ok "a backup without the cached size is not restored"
+
+# Killed after the page is cached, the run leaves a cache without a.bin, so
+# nothing tells whether the backup is current: a.bin resumes in place, and the
+# completed transfer drops the backup.
+start resumed index.html
+killed_update
+crawl res --update
+grep -q '^GET res None bytes=' "$work/server.out" ||
+    fail_dump "the cut file was not resumed" "$work/server.out"
+expect "resumed" 400000 V2 no
+ok "a resumed transfer drops the stale backup"
+# An older engine left this backup beside the complete V2 the cache holds.
+plant_bak 400000
+crawl res --update
+expect "resumed then 304" 400000 V2 no
+ok "a backup beside a complete file is never restored"
+
+# A saved error page is no newer copy, so the backup stays.
+start errpage index.html
+killed_update
+crawl 500 --update
+test -e "$bak" || fail "an error page dropped the backup"
+ok "an error page keeps the backup"
+
+# The same for a body that came gzipped and was decoded over the file.
+start gzip
+plant_bak 4
+crawl gz --update
+expect "gzip" 6000 V3 no
+ok "a decoded transfer drops the stale backup"
+plant_bak 6000
+crawl 304 --update
+expect "gzip then 304" 6000 V3 no
+ok "a backup beside a complete decoded file is never restored"
 echo PASS
