@@ -2172,12 +2172,15 @@ static time_t getArcTimestamp(const char *const line) {
 HTS_STATIC_ASSERT(3 * (2 * HTS_URLMAXSIZE - 1) + 1024 <= ARC_WRITE_LINE_MAX,
                   arc_line_holds_any_url);
 
+/* Dropping NUL lets a record line carrying one be indexed and served. */
+#define ARC_LINPUT (HTS_LINPUT_SKIP_NUL | HTS_LINPUT_DROP_TAIL)
+
 /* Read a line into index->line. HTS_FALSE when it may be cut: its tail is
    dropped, never read as a line. */
 static hts_boolean readArcLine(PT_Index__Arc index) {
-  return hts_shared_linput(
-             index->file, HTS_BUF_N(index->line, sizeof(index->line) - 1),
-             HTS_LINPUT_SKIP_NUL | HTS_LINPUT_DROP_TAIL) < ARC_LINE_MAX;
+  return hts_shared_linput(index->file,
+                           HTS_BUF_N(index->line, sizeof(index->line) - 1),
+                           ARC_LINPUT) < ARC_LINE_MAX;
 }
 
 /* 0 on a record line read whole, -1 on an empty or missing one, -2 on a cut
@@ -2199,13 +2202,6 @@ static int PT_CompatibleScheme(const char *url) {
 
 static hts_boolean arcPastRecordEnd(FILE *file, long int end) {
   return (end >= 0 && ftell(file) > end) ? HTS_TRUE : HTS_FALSE;
-}
-
-/* Bytes hts_shared_linput() with HTS_LINPUT_SKIP_NUL, unlike linput(), never
-   returns wherever they sit on the line. NUL is among them, so a record line
-   carrying one is indexed and served all the same. */
-static hts_boolean arcDroppedByte(char c) {
-  return (c == 0 || c == 9 || c == 12 || c == 13) ? HTS_TRUE : HTS_FALSE;
 }
 
 /* Length of the digit run filling the field at pos, or -1 for anything else. */
@@ -2263,7 +2259,7 @@ static hts_boolean arcIsRecordLine(const char *line) {
 static hts_boolean arcMayOpenRecord(hts_span raw) {
   size_t i;
 
-  for (i = 0; i < raw.len && arcDroppedByte(raw.p[i]); i++)
+  for (i = 0; i < raw.len && hts_shared_linput_drops(raw.p[i], ARC_LINPUT); i++)
     ;
   if (i == raw.len || !hts_isalpha((unsigned char) raw.p[i]))
     return HTS_FALSE;
@@ -2272,7 +2268,7 @@ static hts_boolean arcMayOpenRecord(hts_span raw) {
 
     if (c == ':')
       return HTS_TRUE;
-    if (arcDroppedByte(c))
+    if (hts_shared_linput_drops(c, ARC_LINPUT))
       continue;
     if (!hts_isalnum((unsigned char) c) && c != '+' && c != '-' && c != '.')
       return HTS_FALSE;
@@ -2286,7 +2282,7 @@ static size_t arcAppendLine(hts_buf line, size_t len, hts_span raw) {
   size_t i;
 
   for (i = 0; i < raw.len && len < line.size - 1; i++) {
-    if (!arcDroppedByte(raw.p[i]))
+    if (!hts_shared_linput_drops(raw.p[i], ARC_LINPUT))
       line.p[len++] = raw.p[i];
   }
   line.p[len] = '\0';

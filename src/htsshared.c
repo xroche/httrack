@@ -42,6 +42,11 @@ Please visit our Website: http://www.httrack.com
 #include <sys/stat.h>
 #include <sys/types.h>
 
+hts_boolean hts_shared_linput_drops(char c, int flags) {
+  return c == 13 || c == 9 || c == 12 ||
+         (c == 0 && (flags & HTS_LINPUT_SKIP_NUL) != 0);
+}
+
 int hts_shared_linput(FILE *fp, hts_buf s, int flags) {
   int c = EOF;
   size_t j = 0;
@@ -49,26 +54,10 @@ int hts_shared_linput(FILE *fp, hts_buf s, int flags) {
   assertf(s.size > 1);
   while (j + 1 < s.size) {
     c = fgetc(fp);
-    if (c != EOF) {
-      switch (c) {
-      case 13:
-        break;
-      case 10:
-        c = -1;
-        break;
-      case 9:
-      case 12:
-        break;
-      case 0:
-        if ((flags & HTS_LINPUT_SKIP_NUL) != 0)
-          break;
-        s.p[j++] = (char) c;
-        break;
-      default:
-        s.p[j++] = (char) c;
-        break;
-      }
-    }
+    if (c == 10)
+      c = -1;
+    else if (c != EOF && !hts_shared_linput_drops((char) c, flags))
+      s.p[j++] = (char) c;
     if (c == EOF) /* end of file, or the newline set it */
       break;
   }
