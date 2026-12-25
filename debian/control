@@ -56,10 +56,20 @@ Description: Copy websites to your computer, httrack with a Web interface
 Package: webhttrack-common
 Architecture: all
 Multi-Arch: foreign
-Depends: ${misc:Depends}
+Depends: ${misc:Depends}, httrack-lang (= ${source:Version})
 Description: webhttrack common files
  This package is the common files of webhttrack, website copier and
  mirroring utility
+
+Package: httrack-lang
+Architecture: all
+Multi-Arch: foreign
+Depends: ${misc:Depends}
+Replaces: webhttrack-common (<< ${source:Version})
+Breaks: webhttrack-common (<< ${source:Version})
+Description: httrack website copier interface translations
+ This package holds the interface translations shared by the httrack
+ graphical front ends, such as webhttrack and httraqt.
 
 Package: libhttrack3
 Architecture: any
