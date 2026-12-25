@@ -24,4 +24,6 @@ selftest_queue 'host=/x end=/x login=0' userinfo 'file:/x'
 # an unknown scheme and a bare file:// stay whole, as before the view
 selftest_queue 'host=gopher://u@h/x end=h/x login=0' userinfo 'gopher://u@h/x'
 selftest_queue 'host=file:// end= login=0' userinfo 'file://'
+# one helper builds the absolute URL of a host and a path
+selftest_queue 'ok' urlabsolute
 selftest_run_queued

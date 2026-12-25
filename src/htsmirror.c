@@ -216,7 +216,7 @@ static const char *moved_live_url(httrackp *opt, int ptr, hts_buf out) {
   char BIGSTK bare[HTS_URLMAXSIZE * 2];
   const char *const adr = heap_adr(opt, ptr);
 
-  /* clipped, as the parser writes it */
+  /* A long URL is clipped, as the parser clips it. */
   (void) !hts_url_absolute(
       out,
       opt->passprivacy ? hts_url_drop_login(HTS_BUF(bare), adr, HTS_URL_STORED)

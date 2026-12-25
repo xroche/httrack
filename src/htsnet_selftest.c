@@ -816,7 +816,9 @@ static int st_urlabsolute(httrackp *opt, int argc, char **argv) {
     hts_boolean fit;
   } cases[] = {
       {"example.com", "/a.html", "http://example.com/a.html", 64, HTS_TRUE},
-      {"https://example.com", "/", "https://example.com/", 64, HTS_TRUE},
+      {"h/a//b", "", "http://h/a//b", 64, HTS_TRUE},
+      {"FTP://h", "a", "FTP://h/a", 64, HTS_TRUE},
+      {"file://", "C:/dir/x.html", "file:///C:/dir/x.html", 64, HTS_TRUE},
       {"//example.com", "/x", "//example.com/x", 64, HTS_TRUE},
       {"example.com:8080/p", "", "http://example.com:8080/p", 64, HTS_TRUE},
       {"ftp://h", "a", "ftp://h/a", 64, HTS_TRUE},
@@ -833,6 +835,14 @@ static int st_urlabsolute(httrackp *opt, int argc, char **argv) {
     ST_CHECK(err, hts_url_absolute(hts_buf_at(out, cases[i].cap), cases[i].adr,
                                    cases[i].fil) == cases[i].fit &&
                       strcmp(out, cases[i].want) == 0);
+  }
+  {
+    char out[64];
+
+    hts_link_url_nologin("file://", "C:/dir/x.html", HTS_BUF(out));
+    ST_CHECK(err, strcmp(out, "file:///C:/dir/x.html") == 0);
+    hts_link_url_bare("file://", "C:/dir/x.html", HTS_BUF(out));
+    ST_CHECK(err, strcmp(out, "file:///C:/dir/x.html") == 0);
   }
   printf("%s\n", err == 0 ? "ok" : "failed");
   return err;

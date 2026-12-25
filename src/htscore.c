@@ -5003,7 +5003,7 @@ int htsAddLink(htsmoduleStruct * str, char *link) {
                           url_nologin(opt, lien));
             if (str->localLink
                 && str->localLinkSize > (int) (strlen(afs.af.adr) + strlen(afs.af.fil) + 8)) {
-              /* fits, as checked above */
+              /* It fits: the size is checked above. */
               (void) !hts_url_absolute(
                   hts_buf_at(str->localLink, (size_t) str->localLinkSize),
                   afs.af.adr, afs.af.fil);
