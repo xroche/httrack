@@ -201,6 +201,44 @@ HTS_STATIC char *StringBuffN_(String *blk, int size) {
     it needs. Once it reaches that size it gives up and empties the String. **/
 #define STRING_SPRINTF_MAX ((size_t) 16 * 1024 * 1024)
 
+/** Format into BLK from offset START, growing to fit. On failure BLK keeps
+    only its first START bytes. **/
+HTS_STATIC void StringVprintfAt_(String *blk, size_t start,
+                                 HTS_FORMAT_STRING const char *fmt,
+                                 va_list args) HTS_PRINTF_FUN(3, 0);
+
+HTS_STATIC void StringVprintfAt_(String *blk, const size_t start,
+                                 HTS_FORMAT_STRING const char *fmt,
+                                 va_list args) {
+  size_t room =
+      StringCapacity(*blk) > start + 256 ? StringCapacity(*blk) - start : 256;
+
+  for (;;) {
+    va_list copy;
+    int ret;
+
+    StringRoomTotal(*blk, start + room);
+    va_copy(copy, args);
+    ret = vsnprintf(StringBuffRW(*blk) + start, room, fmt, copy);
+    va_end(copy);
+    if (ret >= 0 && (size_t) ret < room) {
+      StringBuffRW(*blk)[start + ret] = '\0';
+      StringLength(*blk) = start + (size_t) ret;
+      return;
+    }
+    if (ret >= 0) {
+      room = (size_t) ret + 1; /* C99 said what it needs */
+    } else if (room < STRING_SPRINTF_MAX) {
+      room *= 2; /* pre-C99 msvcrt only says "too small" */
+    } else {
+      /* a conversion error returns -1 too, and no room ever fixes that */
+      StringBuffRW(*blk)[start] = '\0';
+      StringLength(*blk) = start;
+      return;
+    }
+  }
+}
+
 /** Replace BLK's contents with the formatted output, growing to fit, so no
     fixed reserve has to bound an argument carrying remote input. No argument
     may point into BLK's own buffer, which this reallocates. The result is
@@ -210,32 +248,23 @@ HTS_STATIC char *StringBuffN_(String *blk, int size) {
 
 HTS_STATIC HTS_PRINTF_FUN(2, 3) void StringSprintf_(
     String *blk, HTS_FORMAT_STRING const char *fmt, ...) {
-  size_t capacity = StringCapacity(*blk) > 256 ? StringCapacity(*blk) : 256;
+  va_list args;
 
-  for (;;) {
-    va_list args;
-    int ret;
+  va_start(args, fmt);
+  StringVprintfAt_(blk, 0, fmt, args);
+  va_end(args);
+}
 
-    StringRoomTotal(*blk, capacity);
-    va_start(args, fmt);
-    ret = vsnprintf(StringBuffRW(*blk), capacity, fmt, args);
-    va_end(args);
-    if (ret >= 0 && (size_t) ret < capacity) {
-      StringBuffRW(*blk)[ret] = '\0';
-      StringLength(*blk) = (size_t) ret;
-      return;
-    }
-    if (ret >= 0) {
-      capacity = (size_t) ret + 1; /* C99 said what it needs */
-    } else if (capacity < STRING_SPRINTF_MAX) {
-      capacity *= 2; /* pre-C99 msvcrt only says "too small" */
-    } else {
-      /* a conversion error returns -1 too, and no capacity ever fixes that */
-      StringBuffRW(*blk)[0] = '\0';
-      StringLength(*blk) = 0;
-      return;
-    }
-  }
+/** Append like StringSprintf. No argument may point into BLK. **/
+#define StringCatPrintf(BLK, ...) StringCatPrintf_(&(BLK), __VA_ARGS__)
+
+HTS_STATIC HTS_PRINTF_FUN(2, 3) void StringCatPrintf_(
+    String *blk, HTS_FORMAT_STRING const char *fmt, ...) {
+  va_list args;
+
+  va_start(args, fmt);
+  StringVprintfAt_(blk, StringLength(*blk), fmt, args);
+  va_end(args);
 }
 
 /** Set BLK to the empty state, with no buffer and no allocation. It frees

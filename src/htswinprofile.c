@@ -362,7 +362,6 @@ static hts_boolean wp_glue_number(hts_span v, LLint max, hts_boolean rate,
   hts_span whole = v, frac = hts_span_of("");
   const hts_boolean dot = rate && hts_span_split(v, '.', &whole, &frac);
   const size_t start = StringLength(*out);
-  char num[64];
   double r;
   LLint n;
 
@@ -372,8 +371,7 @@ static hts_boolean wp_glue_number(hts_span v, LLint max, hts_boolean rate,
   if (!rate) {
     if (!hts_span_parse_llint(whole, 0, max, &n))
       n = max;
-    hts_buf_printf_clip(HTS_BUF(num), LLintP, n);
-    StringCat(*out, num);
+    StringCatPrintf(*out, LLintP, n);
     return HTS_TRUE;
   }
   while (whole.len > 1 && whole.p[0] == '0')
@@ -388,8 +386,7 @@ static hts_boolean wp_glue_number(hts_span v, LLint max, hts_boolean rate,
       r < 0) {
     /* digits the engine refuses can only be past FLT_MAX */
     StringSetLength(*out, (int) start);
-    hts_buf_printf_clip(HTS_BUF(num), "%.0f", (double) FLT_MAX);
-    StringCat(*out, num);
+    StringCatPrintf(*out, "%.0f", (double) FLT_MAX);
   }
   return HTS_TRUE;
 }

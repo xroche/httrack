@@ -3339,7 +3339,19 @@ static int strsprintf_case(String *s, hts_span expected, hts_buf head,
   memcpy(tail.p, expected.p + half, len - half);
   tail.p[len - half] = '\0';
   StringSprintf(*s, "%s%s", head.p, tail.p);
-  return StringLength(*s) == len &&
+  return StringLength(*s) == len && StringCapacity(*s) > len &&
+         memcmp(StringBuff(*s), expected.p, len) == 0 &&
+         StringBuff(*s)[len] == '\0';
+}
+
+/* Copy PREFIX bytes of EXPECTED into S, then StringCatPrintf the rest. */
+static int strcatprintf_case(String *s, hts_span expected, size_t prefix) {
+  const hts_span rest = hts_span_skip(expected, prefix);
+  const size_t len = expected.len;
+
+  StringMemcpy(*s, expected.p, prefix);
+  StringCatPrintf(*s, "%.*s", (int) rest.len, rest.p);
+  return StringLength(*s) == len && StringCapacity(*s) > len &&
          memcmp(StringBuff(*s), expected.p, len) == 0 &&
          StringBuff(*s)[len] == '\0';
 }
@@ -3418,6 +3430,38 @@ static int st_strsprintf(httrackp *opt, int argc, char **argv) {
   }
   StringFree(reused);
 
+  /* StringCatPrintf past a prefix, with the total landing on each boundary */
+  for (i = 0; !err && i < sizeof(caps) / sizeof(caps[0]); i++) {
+    static const size_t prefixes[] = {0, 1, 100};
+    size_t k;
+
+    for (k = 0; !err && k < sizeof(prefixes) / sizeof(prefixes[0]); k++) {
+      for (len = caps[i] - 3; !err && len <= caps[i] + 3; len++) {
+        String s = STRING_EMPTY;
+
+        StringRoomTotal(s, caps[i]);
+        if (!strcatprintf_case(&s, hts_span_at(expected, len), prefixes[k])) {
+          printf("  FAIL: appended length %u past %u at capacity %u\n",
+                 (unsigned) len, (unsigned) prefixes[k], (unsigned) caps[i]);
+          err = 1;
+        }
+        StringFree(s);
+      }
+    }
+  }
+
+  {
+    String s = STRING_EMPTY; /* buffer still NULL */
+
+    StringCatPrintf(s, "%s", "abc");
+    if (StringBuff(s) == NULL || strcmp(StringBuff(s), "abc") != 0 ||
+        StringLength(s) != 3) {
+      printf("  FAIL: append to a never-written String\n");
+      err = 1;
+    }
+    StringFree(s);
+  }
+
   /* An argument libc cannot convert empties the String. Probe libc first,
      because some platforms format an unpaired surrogate. */
   {
@@ -3432,6 +3476,15 @@ static int st_strsprintf(httrackp *opt, int argc, char **argv) {
       if (StringNotEmpty(s) || StringBuff(s) == NULL ||
           StringBuff(s)[0] != '\0') {
         printf("  FAIL: a failed conversion left %u bytes behind\n",
+               (unsigned) StringLength(s));
+        err = 1;
+      }
+      /* StringCatPrintf keeps what was there before */
+      StringCopy(s, "leftover");
+      StringCatPrintf(s, "x%ls", bad);
+      if (strcmp(StringBuff(s), "leftover") != 0 ||
+          StringLength(s) != strlen("leftover")) {
+        printf("  FAIL: a failed append left %u bytes\n",
                (unsigned) StringLength(s));
         err = 1;
       }
@@ -6872,7 +6925,8 @@ const struct selftest_entry selftests_lib[] = {
     {"base64", "<hex:..|string> [repeat] [crlf] [size]",
      "base-64 of a repeated string, with a CRLF every 76 characters",
      st_base64},
-    {"strsprintf", "", "StringSprintf grows to fit at every capacity boundary",
+    {"strsprintf", "",
+     "StringSprintf and StringCatPrintf grow to fit at every capacity boundary",
      st_strsprintf},
     {"arena", "", "htsarena.h hands out addresses that never move", st_arena},
     {"pathcontained", "",
