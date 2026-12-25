@@ -2181,24 +2181,17 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
   return too_long;
 }
 
-/* Does the HTTP charset, or else the page's meta, declare ISO-2022-JP? A UTF-8
-   byte order mark overrides both. */
+/* Does the page declare ISO-2022-JP? */
 static hts_boolean page_is_iso2022jp(const htsblk *const r) {
   static const char *const labels[] = {"iso-2022-jp", "csiso2022jp", NULL};
-
-  if (r->size >= 3 && memcmp(r->adr, "\xEF\xBB\xBF", 3) == 0)
-    return HTS_FALSE;
-
-  char *meta = r->charset[0] == '\0' && is_html_mime_type(r->contenttype)
-                   ? hts_getCharsetFromMetaPrescan(hts_blk_body(r))
-                   : NULL;
-  const char *const charset = meta != NULL ? meta : r->charset;
   static const char *const blank = " \t\n\f\r";
-  const hts_span label = hts_span_trim(hts_span_of(charset), blank, blank);
+  char *charset = hts_page_declared_charset(r);
+  const hts_span label =
+      hts_span_trim(hts_span_of(charset != NULL ? charset : ""), blank, blank);
   const hts_boolean declared =
       hts_span_index_ci(label, labels) >= 0 ? HTS_TRUE : HTS_FALSE;
 
-  freet(meta);
+  freet(charset);
   return declared;
 }
 

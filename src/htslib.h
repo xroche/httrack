@@ -469,6 +469,10 @@ HTS_CHECK_RESULT hts_boolean hts_body_missing_unexpectedly(const htsblk *r);
    Its pointer stays R->adr, so it may be NULL. */
 hts_span hts_blk_body(const htsblk *r);
 
+/* The charset R declares, as a browser picks it: a UTF-8 byte order mark, then
+   the HTTP charset, then an HTML page's meta. NULL when none; free it. */
+HTS_OWNED char *hts_page_declared_charset(const htsblk *r);
+
 /* Returns the warning to print for a -%X line, or NULL when it goes out as
    typed. headers is the block so far. */
 HTS_CHECK_RESULT const char *http_custom_header_warning(const char *headers,

@@ -1477,25 +1477,19 @@ static hts_boolean mirror_should_parse(httrackp *opt, int ptr, const htsblk *r,
          && (heap_sav(opt, ptr)[0] != '\0'); /* Output filename exists */
 }
 
-/* With -%T, store the page charset in page_charset: the HTTP one, else the
-   meta one, else empty. */
+/* With -%T, store the page's declared charset in page_charset, or leave it
+   empty. */
 static void detect_page_charset(httrackp *opt, int ptr, const htsblk *r,
                                 hts_buf page_charset) {
   page_charset.p[0] = '\0';
   if (opt->convert_utf8) {
-    /* HTTP charset is prioritary over meta; one too long stays unset */
-    if (r->charset[0] != '\0') {
-      (void) !hts_buf_try_cpy(page_charset, r->charset);
-    }
-    /* Attempt to find a meta charset */
-    else if (is_html_mime_type(r->contenttype)) {
-      char *charset = hts_getCharsetFromMeta(hts_blk_body(r));
+    char *charset = hts_page_declared_charset(r);
 
-      if (charset != NULL) {
-        (void) !hts_buf_try_cpy(page_charset, charset);
-      }
-      freet(charset);
+    /* one too long stays unset */
+    if (charset != NULL) {
+      (void) !hts_buf_try_cpy(page_charset, charset);
     }
+    freet(charset);
     /* Left empty when the document declared none: guessing UTF-8 here
        would break links, and the parser picks its own fallback */
     if (page_charset.p[0] == '\0') {

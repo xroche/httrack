@@ -440,6 +440,17 @@ hts_span hts_blk_body(const htsblk *r) {
                      r->adr != NULL && r->size > 0 ? (size_t) r->size : 0);
 }
 
+char *hts_page_declared_charset(const htsblk *r) {
+  const hts_span body = hts_blk_body(r);
+
+  if (hts_span_starts_with(body, hts_span_of("\xEF\xBB\xBF")))
+    return strdupt("utf-8");
+  if (r->charset[0] != '\0')
+    return strdupt(r->charset);
+  return is_html_mime_type(r->contenttype) ? hts_getCharsetFromMeta(body)
+                                           : NULL;
+}
+
 /* Read the next line of the custom block *REST, ended by CRLF, CR or LF.
    Unlike hts_header_next, a blank line does not end the block. */
 static hts_boolean custom_line_next(hts_span *rest, hts_span *line) {
