@@ -113,9 +113,6 @@ void hts_live_login_drop_locked(httrackp *opt);
 /* Forget the requests queued for opt. */
 void hts_live_login_free(httrackp *opt);
 
-/* Does s hold a control byte other than TAB? */
-HTS_CHECK_RESULT hts_boolean hts_bundle_has_control(hts_span s);
-
 /* The bundles share these htsbauth.c internals. */
 
 /* Copy the host of url, with or without a scheme, into dst as cookie_host

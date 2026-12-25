@@ -256,18 +256,6 @@ const char *hts_bundle_take(httrackp *opt, char *url) {
   return bundle_add(opt, name, typed) ? NULL : "out of memory";
 }
 
-hts_boolean hts_bundle_has_control(hts_span s) {
-  size_t i;
-
-  for (i = 0; i < s.len; i++) {
-    const unsigned char c = (unsigned char) s.p[i];
-
-    if ((c < 0x20 && c != '\t') || c == 0x7f)
-      return HTS_TRUE;
-  }
-  return HTS_FALSE;
-}
-
 /* Read a line of fewer than BUNDLE_LINE_MAX bytes, its line end aside, into
    line. NULL, or why the line is refused: too long, or with a control byte
    other than TAB, because a CR would end a header early. */
@@ -278,8 +266,9 @@ static const char *bundle_readline(text_src *src,
   text_src_readline(src, hts_buf_at(line, BUNDLE_LINE_MAX + 1), &len);
   if (len >= BUNDLE_LINE_MAX)
     return "too long";
-  return hts_bundle_has_control(hts_span_at(line, len)) ? "holds a control byte"
-                                                        : NULL;
+  return hts_span_has_control(hts_span_at(line, len), "\t")
+             ? "holds a control byte"
+             : NULL;
 }
 
 /* The major version a "# HTTrack bundle N[.M]" line gives, or -1 when line is
@@ -442,38 +431,26 @@ static hts_boolean bundle_scope_line(bundle *b, const char *value, int lineno,
    "/" for no path. Returns NULL, or why url cannot be a login line. */
 static const char *bundle_login_url(const char *url, hts_buf dst) {
   char host[COOKIE_MAX_DOMAIN];
-  hts_span rest, auth, port;
-  size_t i;
+  hts_url_view v;
+  const hts_boolean ok = hts_url_view_parse(hts_span_of(url), &v);
 
   if (!hts_starts_with_ci(url, "http://") &&
       !hts_starts_with_ci(url, "https://"))
     return "the login page is not an http or https URL";
-  if (hts_bundle_has_control(hts_span_of(url)))
+  if (hts_span_has_control(hts_span_of(url), "\t"))
     return "the login page holds a control byte";
   if (strchr(url, '\\') != NULL)
     return "the login page holds a backslash";
-  rest = hts_span_of(strstr(url, "://") + 3);
-  auth = hts_span_take_until(&rest, "/?#");
-  if (hts_span_find(auth, '@') < auth.len)
+  if (hts_span_present(v.userinfo))
     return "the login page holds a user name or password";
-  if (hts_span_first(auth) == '[') { // an IPv6 address, maybe with a port
-    port = hts_span_skip(auth, hts_span_find(auth, ']') + 1);
-    if (hts_span_find(auth, ']') == auth.len ||
-        (port.len != 0 && port.p[0] != ':'))
-      return "the login page has no valid host";
-  } else {
-    port = hts_span_skip(auth, hts_span_find(auth, ':'));
-  }
-  for (i = 1; i < port.len && hts_isdigit((unsigned char) port.p[i]); i++)
-    ;
-  if (port.len != 0 && (i != port.len || port.len < 2 || port.len > 6))
+  if (hts_span_present(v.port) &&
+      (!ok || hts_span_empty(v.port) || v.port.len > 5))
     return "the login page has an invalid port";
-  if (!cookie_url_host(url, HTS_BUF(host)))
+  if (!ok || !cookie_url_host(url, HTS_BUF(host)))
     return "the login page has no valid host";
   // the query can hold a secret
-  if (!hts_buf_put_span(
-          dst, hts_span_between(url, rest.p + hts_span_find_any(rest, "?#"))) ||
-      (hts_span_find_any(rest, "?#") == 0 && !hts_buf_try_cat(dst, "/")))
+  if (!hts_buf_put_span(dst, hts_span_between(url, v.path.p + v.path.len)) ||
+      (hts_span_empty(v.path) && !hts_buf_try_cat(dst, "/")))
     return "the login page is too long";
   return NULL;
 }
@@ -793,21 +770,28 @@ static hts_boolean bundle_load_src(httrackp *opt, bundle *b, text_src *src,
   return HTS_TRUE;
 }
 
-/* Open b's file, setting b->file, or NULL after an error in err. */
-static FILE *bundle_open(httrackp *opt, bundle *b, hts_buf err) {
-  const char *const dir = StringNotEmpty(opt->bundle_dir)
-                              ? StringBuff(opt->bundle_dir)
-                              : StringBuff(opt->path_log);
+/* Open b's file in dir, or in opt's bundle folder when dir is NULL, setting
+   b->file. NULL after an error in err, with errno set. */
+static FILE *bundle_open(httrackp *opt, bundle *b, const char *dir,
+                         hts_buf err) {
   FILE *fp;
+  int e;
 
+  if (dir == NULL)
+    dir = StringNotEmpty(opt->bundle_dir) ? StringBuff(opt->bundle_dir)
+                                          : StringBuff(opt->path_log);
   if (!bundle_path(HTS_BUF(b->file), dir, b->name)) {
     (void) bundle_fail(err, "bundle %s: the folder path is too long", b->name);
+    errno = ENAMETOOLONG;
     return NULL;
   }
   fp = FOPEN(b->file, "rb");
-  if (fp == NULL)
+  if (fp == NULL) {
+    e = errno;
     (void) bundle_fail(err, "%s: cannot read the login bundle: %s", b->file,
-                       strerror(errno));
+                       strerror(e));
+    errno = e;
+  }
   return fp;
 }
 
@@ -816,7 +800,7 @@ static FILE *bundle_open(httrackp *opt, bundle *b, hts_buf err) {
 static hts_boolean bundle_load(httrackp *opt, bundle *b, const char *jar_file,
                                t_cookie *all_bundles, bundle_clashes *clashes,
                                t_cookie *alone, t_cookie *named, hts_buf err) {
-  FILE *const fp = bundle_open(opt, b, err);
+  FILE *const fp = bundle_open(opt, b, NULL, err);
   hts_boolean ok;
   text_src src;
 
@@ -852,7 +836,7 @@ static hts_boolean bundle_note_key(cookie_filter *filter, t_cookie *cookie,
 static void bundle_name_keys(httrackp *opt, bundle *b, const char *jar_file,
                              t_cookie *named) {
   char err[256];
-  FILE *const fp = bundle_open(opt, b, HTS_BUF(err));
+  FILE *const fp = bundle_open(opt, b, NULL, HTS_BUF(err));
   cookie_filter filter;
   text_src src;
   int cookies_line;
@@ -1153,7 +1137,7 @@ static hts_live_result live_login_push(httrackp *opt, live_login_op *op) {
 
 /* Does s hold a byte the jar or a Cookie header cannot carry? */
 static hts_boolean live_has_control(const char *s) {
-  return hts_bundle_has_control(hts_span_at(s, strlen(s)));
+  return hts_span_has_control(hts_span_of(s), "\t");
 }
 
 /* See httrack-library.h. */
@@ -1715,7 +1699,7 @@ static const char *curl_split(const char *s, paste_curl *c) {
     if (why != NULL)
       break;
     word[len] = '\0';
-    if (hts_bundle_has_control(hts_span_at(word, len)))
+    if (hts_span_has_control(hts_span_at(word, len), "\t"))
       why = "the text holds a control byte";
     else if (TypedArraySize(c->words) >= PASTE_WORDS_MAX)
       why = "the command has too many words";
@@ -2226,7 +2210,7 @@ static const char *paste_agent(const char **ua,
     return "the user agent is blank";
   if (!hts_buf_put_span(hts_buf_at(buf, HTS_PASTE_AGENT_SIZE),
                         hts_span_at(s, len)) ||
-      hts_bundle_has_control(hts_span_at(s, len)))
+      hts_span_has_control(hts_span_at(s, len), "\t"))
     return "the user agent cannot be used";
   if (paste_has_bidi(hts_span_at(s, len)))
     return "the user agent holds a text direction control";
@@ -2293,7 +2277,7 @@ static const char *paste_header_refusal(const char *headers, const char *line) {
 
   if (line == NULL)
     return "a header line is missing";
-  if (hts_bundle_has_control(hts_span_of(line)))
+  if (hts_span_has_control(hts_span_of(line), "\t"))
     return "a header line holds a control byte";
   if (line[0] == ' ' || line[0] == '\t')
     return "a header line starts with a blank";
@@ -2314,26 +2298,18 @@ typedef enum merge_read {
 static merge_read paste_merge_read(httrackp *opt, bundle *old,
                                    const char *folder) {
   char err[512];
-  const char *why = NULL;
   int cookies_line;
   hts_boolean ok;
   text_src src;
-  FILE *fp;
-  size_t i;
+  FILE *const fp = bundle_open(opt, old, folder, HTS_BUF(err));
 
-  if (!bundle_path(HTS_BUF(old->file), folder, old->name))
-    return MERGE_READ_ABSENT;
-  fp = FOPEN(old->file, "rb");
   if (fp == NULL)
-    return errno == ENOENT ? MERGE_READ_ABSENT : MERGE_READ_BAD;
+    return errno == ENOENT || errno == ENAMETOOLONG ? MERGE_READ_ABSENT
+                                                    : MERGE_READ_BAD;
   src = text_src_file(fp);
-  ok = bundle_parse(opt, old, &src, &cookies_line, HTS_BUF(err));
+  ok = bundle_read_head(opt, old, &src, &cookies_line, HTS_BUF(err));
   fclose(fp);
-  for (i = 0; i < TypedArraySize(old->start_urls) && ok && why == NULL; i++)
-    why = bundle_note_url(old, TypedArrayNth(old->start_urls, i));
-  for (i = 0; i < TypedArraySize(old->urls) && ok && why == NULL; i++)
-    why = bundle_note_url(old, TypedArrayNth(old->urls, i));
-  if (!ok || why != NULL) {
+  if (!ok) {
     bundle_clear(old);
     return MERGE_READ_BAD;
   }
@@ -2542,13 +2518,9 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
     paste_fail(result, "the paste is longer than %d bytes", PASTE_MAX - 1);
     goto fail;
   }
-  for (i = 0; i < len; i++) {
-    const unsigned char ch = (unsigned char) paste[i];
-
-    if ((ch < 0x20 && ch != '\t' && ch != '\n' && ch != '\r') || ch == 0x7f) {
-      paste_fail(result, "the paste holds a control byte");
-      goto fail;
-    }
+  if (hts_span_has_control(hts_span_at(paste, len), "\t\n\r")) {
+    paste_fail(result, "the paste holds a control byte");
+    goto fail;
   }
   if (!dry_run && (folder == NULL || folder[0] == '\0')) {
     paste_fail(result, "no project folder to write the bundle to");
@@ -2586,7 +2558,7 @@ static hts_boolean paste_write(const hts_bundle_args *args, unsigned int known,
     goto fail;
   }
   if (!hts_buf_put_span(HTS_BUF(base), hts_span_at(url, len)) ||
-      hts_bundle_has_control(hts_span_at(url, len))) {
+      hts_span_has_control(hts_span_at(url, len), "\t")) {
     paste_fail(result, "the address cannot be used");
     goto fail;
   }
