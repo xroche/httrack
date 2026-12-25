@@ -6104,6 +6104,13 @@ static HTS_PRINTF_FUN(4, 0) void log_hook_fire(httrackp *opt, int type,
   freet(masked);
 }
 
+hts_boolean hts_log_once(httrackp *opt, unsigned int bit) {
+  const hts_boolean first = (opt->state.debug_state & bit) == 0;
+
+  opt->state.debug_state |= bit;
+  return first;
+}
+
 void hts_log_vprint(httrackp *opt, int type,
                     HTS_FORMAT_STRING const char *format, va_list args) {
   assertf(format != NULL);

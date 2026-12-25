@@ -4047,11 +4047,10 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
     if (opt->log != NULL) {
       hts_log_print(opt, LOG_WARNING,
                     "error: no space left in stack for back_add");
-      if ((opt->state.debug_state & HTS_LOGGED_BACK_FULL) == 0) {
+      if (hts_log_once(opt, HTS_LOGGED_BACK_FULL)) {
         int i;
 
         hts_log_print(opt, LOG_WARNING, "debug: DUMPING %d BLOCKS", back_max);
-        opt->state.debug_state |= HTS_LOGGED_BACK_FULL;
         /* OUTPUT FULL DEBUG INFORMATION THE FIRST TIME WE SEE THIS VERY ANNOYING BUG,
            HOPING THAT SOME USER REPORT WILL QUICKLY SOLVE THIS PROBLEM :p */
         for(i = 0; i < back_max; i++) {
