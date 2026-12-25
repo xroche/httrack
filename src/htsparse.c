@@ -3234,8 +3234,7 @@ static HTS_ALWAYS_INLINE void detect_written_attr(parse_state *const ps,
     return;
   lk->p = __rech_tageq(ps->html, "href");
   if (lk->p != 0) {
-    // cur is the last tag read, stale once it is left
-    if (ps->tag.open && tag_name_is(ps, "base")) // never the page's base
+    if (tag_name_is(ps, "base")) // never the page's base
       lk->p = 0;
     return;
   }
@@ -3333,7 +3332,7 @@ static void dirty_value_enter(parse_state *const ps, const httrackp *const opt,
       at->value.len == 0 || // no string to find
       hts_dirty_attr_refused(at->name.p, at->name.p + at->name.len) != NULL)
     return;
-  // from the quote, or the '=' of a bare value, which the scan reads as a '='
+  // start one byte before the value, and tell the scan a '=' came last
   parse_jump(ps, r, at->value.p - 1);
   ps->tag.dirty_end = hts_span_end(at->value);
   ps->page.parseall_lastc = '=';
@@ -3355,7 +3354,7 @@ static hts_boolean applet_swap(parse_state *const ps, const htsblk *const r) {
       a = at.name.p;
   }
   // the walk stops at the '>', at the '/' of "/>", or at end
-  const char *const b = rest.len != 0 && *rest.p == '/' ? rest.p + 1 : rest.p;
+  const char *const b = hts_span_first(rest) == '/' ? rest.p + 1 : rest.p;
   // the swap drops the byte before codebase=, so it must be a blank
   if (a == NULL || !is_realspace(a[-1]) || b >= end)
     return HTS_FALSE;
@@ -3385,10 +3384,13 @@ static hts_boolean applet_swap(parse_state *const ps, const htsblk *const r) {
     raw[tail] = ' ';
     memcpy(raw + tail + 1, tempo, head);
   }
-  /* the tag changed: read on from the moved codebase= */
+  // the '/' of "/>" moved too: read the tag again, on from the codebase=
+  const hts_boolean read =
+      hts_tag_read(&ps->tag.page, ps->tag.cur.all.p, &ps->tag.cur);
+
+  assertf(read); // the name before the cursor did not move
   ps->page.fetch_tag.name = NULL;
-  ps->tag.rest =
-      hts_span_between(ps->html, ps->tag.cur.attrs.p + ps->tag.cur.attrs.len);
+  ps->tag.rest = hts_span_between(ps->html, hts_span_end(ps->tag.cur.attrs));
   return HTS_TRUE;
 }
 
@@ -3456,7 +3458,8 @@ static hts_boolean on_attr(parse_state *const ps, parse_link *const lk,
   return HTS_TRUE;
 }
 
-/* In an open tag: let -%P scan a value, read the next attribute, or leave. */
+/* In an open tag: let -%P scan a value, read the next attribute, or leave.
+   Returns whether the loop steps one byte. */
 static hts_boolean tag_step(parse_state *const ps, parse_link *const lk,
                             const httrackp *const opt, const htsblk *const r) {
   if (ps->tag.dirty_end != NULL) {

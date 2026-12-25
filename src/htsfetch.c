@@ -200,8 +200,7 @@ hts_boolean hts_fetch_has_base_target(const char *html) {
   const char *const end = html + strlen(html);
   const char *p = html;
 
-  /* Resume where each <base> ended, so an unclosed one is not rescanned. Not
-     strchr: ASan's strict_string_checks would rescan the tail per '<'. */
+  // resume past each <base>, with memchr as ASan's strchr reads to the NUL
   while ((p = memchr(p, '<', (size_t) (end - p))) != NULL) {
     const char *value;
     size_t len;
