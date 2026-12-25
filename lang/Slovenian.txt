@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 Uporabniško določena struktura ni bila uporabljena: je prazna, predolga ali jo je jedro programa zavrnilo.\nZrcaljenje bo uporabilo privzeto poimenovanje.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Omrežja Windows (Winsock) ni bilo mogoče zagnati, zato zrcaljenje ne more teči.
+Site size limit
+Največja velikost strani

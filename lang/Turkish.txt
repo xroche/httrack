@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 Kullanıcı tanımlı yapı kullanılmadı: boş, çok uzun ya da motor tarafından reddedildi.\nYansı varsayılan adlandırmayı kullanacak.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Windows ağ bileşeni (Winsock) başlatılamadı, bu yüzden yansı çalışamaz.
+Site size limit
+Maksimum site boyutu

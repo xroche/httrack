@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 La struttura definita dall'utente non è stata usata: è vuota, troppo lunga o rifiutata dal motore.\nIl mirror userà i nomi predefiniti.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Impossibile avviare la rete di Windows (Winsock), quindi il mirror non può essere eseguito.
+Site size limit
+Dimensione massima del sito

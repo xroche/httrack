@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 未使用用户自定义结构: 它为空, 太长, 或被引擎拒绝.\n镜像将使用缺省命名.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 无法启动 Windows 网络功能 (Winsock), 因此镜像无法运行.
+Site size limit
+镜像站点最大尺寸

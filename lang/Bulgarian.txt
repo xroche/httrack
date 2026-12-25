@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 Структурата, определена от потребителя, не беше използвана: тя е празна, твърде дълга или отказана от ядрото на програмата.\nОгледалният сайт ще използва имената по подразбиране.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Мрежата на Windows (Winsock) не можа да бъде стартирана, затова създаването на огледалния сайт не може да се изпълни.
+Site size limit
+Максимален размер на сайта

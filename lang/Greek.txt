@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 Η δομή που ορίστηκε από τον χρήστη δεν χρησιμοποιήθηκε: είναι κενή, πολύ μεγάλη ή απορρίφθηκε από τη μηχανή.\nΗ αντιγραφή θα χρησιμοποιήσει την προεπιλεγμένη ονομασία.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Δεν ήταν δυνατή η εκκίνηση της δικτύωσης των Windows (Winsock), οπότε η αντιγραφή δεν μπορεί να εκτελεστεί.
+Site size limit
+Μέγιστο μέγεθος δικτυακού τόπου

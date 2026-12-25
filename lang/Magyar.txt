@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 A felhasználói meghatározású szerkezet nem lett használva: üres, túl hosszú, vagy a motor elutasította.\nA tükrözés az alapértelmezett elnevezést használja.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 A Windows hálózatkezelést (Winsock) nem sikerült elindítani, ezért a tükrözés nem futhat.
+Site size limit
+A webhely max. mérete

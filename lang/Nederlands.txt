@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 De door de gebruiker gedefinieerde structuur is niet gebruikt: ze is leeg, te lang of geweigerd door de engine.\nDe spiegeling gebruikt de standaardnamen.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Het Windows-netwerk (Winsock) kon niet worden gestart, dus de spiegeling kan niet worden uitgevoerd.
+Site size limit
+Maximale site grootte

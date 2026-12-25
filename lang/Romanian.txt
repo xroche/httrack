@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 Structura definită de utilizator nu a fost folosită: este goală, prea lungă sau refuzată de motor.\nClonarea va folosi denumirea implicită.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Reţeaua Windows (Winsock) nu a putut fi pornită, aşa că clonarea nu poate rula.
+Site size limit
+Dimensiunea maximă a site-ului

@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 La estructura local de ficheros definida por el usuario no se ha usado: está vacía, es demasiado larga o el motor la ha rechazado.\nEl volcado usará los nombres por defecto.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 No se ha podido iniciar la red de Windows (Winsock), así que el volcado no puede ejecutarse.
+Site size limit
+Tamaño máximo del sitio

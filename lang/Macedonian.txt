@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 Структурата дефинирана од корисникот не е искористена: таа е празна, предолга или одбиена од јадрото на програмата.\nКопирањето на сајтот ќе ги користи стандардните имиња.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Мрежата на Windows (Winsock) не можеше да се стартува, па копирањето на сајтот не може да работи.
+Site size limit
+Максимална големина на сајтот

@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 Заданная пользователем структура не использована: она пустая, слишком длинная или отклонена движком.\nЗеркало будет использовать имена по умолчанию.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Не удалось запустить сеть Windows (Winsock), поэтому создание зеркала невозможно.
+Site size limit
+Макс. размер сайта

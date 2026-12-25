@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 A estrutura local de ficheiros definida pelo utilizador não foi usada: está vazia, é demasiado longa, ou foi recusada pelo motor de captura.\nA cópia usará os nomes padrão.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Não foi possível iniciar a rede do Windows (Winsock), por isso a cópia não pode ser executada.
+Site size limit
+Tamanho máximo do site

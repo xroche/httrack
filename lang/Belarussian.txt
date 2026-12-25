@@ -1390,3 +1390,5 @@ The user-defined build structure was not used: it is empty, too long, or refused
 Зададзеная карыстальнікам структура не выкарыстана: яна пустая, занадта доўгая або адхілена рухавіком.\nЛюстэрка будзе выкарыстоўваць імёны па змаўчанні.
 Windows networking (Winsock) could not be started, so the mirror cannot run.
 Не ўдалося запусціць сетку Windows (Winsock), таму люстраванне немагчымае.
+Site size limit
+Макс. памер сайта
