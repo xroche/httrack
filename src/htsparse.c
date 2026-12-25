@@ -320,6 +320,16 @@ static size_t html_reference_length(const hts_span v, hts_boolean *sharp) {
   return n + 1;
 }
 
+/* Return the automaton's next state from "pos" on byte "c". */
+static INSCRIPT inscript_next(const INSCRIPT pos, const unsigned char c) {
+  const int next = inscript_table[pos][c] != INSCRIPT_DEFAULT
+                       ? inscript_table[pos][c]
+                       : inscript_table[pos][INSCRIPT_ANY_CHAR];
+
+  assertf(next > INSCRIPT_DEFAULT && next < INSCRIPT_NSTATES);
+  return (INSCRIPT) next;
+}
+
 /* Is "v", read from template text, still template text up to its end or its
    fragment? A ${...} or a closing backtick there makes it a value the script
    computes at run time. The script reads the raw bytes, and the browser
@@ -331,7 +341,6 @@ static hts_boolean js_template_text_only(const hts_span v) {
 
   for (i = 0; i < v.len; i++) {
     const unsigned char c = (unsigned char) v.p[i];
-    int next;
 
     if (c == '&' && i >= ref_end) {
       hts_boolean sharp = HTS_FALSE;
@@ -345,13 +354,9 @@ static hts_boolean js_template_text_only(const hts_span v) {
     // the browser never sends the fragment
     if (c == '#' && i >= ref_end)
       break;
-    next = inscript_table[pos][c] != INSCRIPT_DEFAULT
-               ? inscript_table[pos][c]
-               : inscript_table[pos][INSCRIPT_ANY_CHAR];
-
-    if (next == INSCRIPT_START)
+    pos = inscript_next(pos, c);
+    if (pos == INSCRIPT_START)
       return HTS_FALSE;
-    pos = (INSCRIPT) next;
   }
   return HTS_TRUE;
 }
@@ -371,6 +376,7 @@ static void hts_automate_lookup(const script_automate *aut) {
          (unsigned char) (*aut->html)[-1] == 0x80 &&
          (unsigned char) (*aut->html)[-2] == 0xE2);
     hts_boolean comment_ends = HTS_FALSE;
+    hts_boolean code;
 
     /* In JavaScript, <!-- comments out the rest of its line, and so does a
        --> at the start of a line. That line opens no regex, template or
@@ -388,16 +394,14 @@ static void hts_automate_lookup(const script_automate *aut) {
         b->html_comment = HTS_TRUE;
       }
     }
+    /* a JavaScript byte outside a <!-- --> line */
+    code = js && !b->html_comment;
     /* In a stylesheet only '/' '*' opens a comment, so read the next byte
        afresh (#139, #2712). Not in <style>, which can run over javascript. */
     if (from == INSCRIPT_SLASH && c != '*' && aut->s->css_file) {
       from = INSCRIPT_START;
     }
-    next = inscript_table[from][c];
-    if (next == INSCRIPT_DEFAULT) {
-      next = inscript_table[from][INSCRIPT_ANY_CHAR];
-    }
-    assertf(next > INSCRIPT_DEFAULT && next < INSCRIPT_NSTATES);
+    next = inscript_next(from, c);
     /* a line terminator ends a // comment, and it ends a regex too, because no
        regex spans a line, so it undoes a '/' misread as one */
     if (comment_ends ||
@@ -408,10 +412,10 @@ static void hts_automate_lookup(const script_automate *aut) {
           from == INSCRIPT_ANTISLASH_IN_REGEX_CLASS)))
       next = INSCRIPT_START;
     /* CSS and a non-JavaScript script have neither regex nor template */
-    if (next == INSCRIPT_SLASH && js && !b->html_comment &&
+    if (next == INSCRIPT_SLASH && code &&
         js_slash_opens_regex(*aut->html, aut->s->body, b, b->closed)) {
       next = INSCRIPT_SLASH_REGEX;
-    } else if (next == INSCRIPT_TEMPLATE && (!js || b->html_comment)) {
+    } else if (next == INSCRIPT_TEMPLATE && !code) {
       next = INSCRIPT_START;
     }
     /* track each ${ until the '}' that pairs with it */
@@ -435,16 +439,16 @@ static void hts_automate_lookup(const script_automate *aut) {
         }
       }
     }
-    if (from == INSCRIPT_SLASH && next == INSCRIPT_START && js &&
-        !b->html_comment && !comment_ends)
+    if (from == INSCRIPT_SLASH && next == INSCRIPT_START && code &&
+        !comment_ends)
       b->division = HTS_TRUE;
     if ((from == INSCRIPT_START || from == INSCRIPT_SLASH) &&
-        next != INSCRIPT_TEMPLATE && js && !b->html_comment &&
-        strchr("(){}?.:", c) != NULL && c != '\0') {
+        next != INSCRIPT_TEMPLATE && code && strchr("(){}?.:", c) != NULL &&
+        c != '\0') {
       js_track_bracket(b, *aut->html, aut->s->body);
     }
     /* remember the last code byte, so that a comment reads as a blank */
-    if (js && !b->html_comment && next == INSCRIPT_START && !is_realspace(c) &&
+    if (code && next == INSCRIPT_START && !is_realspace(c) &&
         from != INSCRIPT_COMMENT2 && !js_in_space(*aut->html, aut->s->body)) {
       const char *const prev = b->last;
 
@@ -770,28 +774,17 @@ hts_boolean hts_dirty_link_is_url(httrackp *opt, hts_span str, char lastc,
 }
 
 /* Can the byte before "at" continue a name, making the keyword the tail of a
-   longer one? A dot glues, because the ".xxx" rows above own property names. */
+   longer one? A dot glues, because the ".xxx" rows above own property names.
+   Above 127 a name may be Unicode, so only a space ends one. */
 static hts_boolean js_glues_keyword(const char *at, const char *buffer) {
-  const unsigned char *const p = (const unsigned char *) at;
   const unsigned char c = (unsigned char) html_prevc(at, buffer);
-  const size_t before = (size_t) (at - buffer);
 
   if (c < 0x80)
-    return hts_isalnum((unsigned char) c) || c == '_' || c == '$' || c == '.';
-  /* Above 127 a name may be Unicode, so only a space ends one. This is every
-     space the language reads as one: U+00A0 (or a lone 0xA0 where the page is
-     not UTF-8, since no continuation byte follows an ASCII one), U+1680,
-     U+2000..200A, U+2028, U+2029, U+202F, U+205F, U+3000 and U+FEFF. */
-  if (c == 0xA0 && (before < 2 || p[-2] == 0xC2 || p[-2] < 0x80))
+    return hts_isalnum(c) || c == '_' || c == '$' || c == '.';
+  /* a lone 0xA0 is a space where the page is not UTF-8 */
+  if (c == 0xA0 && (at - buffer < 2 || (unsigned char) at[-2] < 0x80))
     return HTS_FALSE;
-  if (before >= 3 && ((p[-3] == 0xE2 && p[-2] == 0x80 &&
-                       (c <= 0x8A || c == 0xA8 || c == 0xA9 || c == 0xAF)) ||
-                      (p[-3] == 0xE1 && p[-2] == 0x9A && c == 0x80) ||
-                      (p[-3] == 0xE2 && p[-2] == 0x81 && c == 0x9F) ||
-                      (p[-3] == 0xE3 && p[-2] == 0x80 && c == 0x80) ||
-                      (p[-3] == 0xEF && p[-2] == 0xBB && c == 0xBF)))
-    return HTS_FALSE;
-  return HTS_TRUE;
+  return !js_in_space(at - 1, buffer);
 }
 
 /* CSS continues an ident across "-", and across U+1680 and U+FEFF, which the
@@ -3707,6 +3700,49 @@ static void clean_urls_link(const httrackp *opt, hts_buf link) {
     (void) !hts_buf_try_cpy(link, "./");
 }
 
+/* Write codebase= and the tag up to P_FLUSH, and leave the class file name in
+   TEMPO. A non-NULL ADR makes codebase absolute. *DOTS counts '.' made '/'. */
+static void emit_applet_codebase(parse_state *const ps, httrackp *const opt,
+                                 const htsblk *const r, const hts_buf tempo,
+                                 int *const dots, const char *const p_flush,
+                                 const char *const adr) {
+  char BIGSTK tempo_pat[HTS_URLMAXSIZE * 2];
+  char *a = strrchr(tempo.p, '/');
+
+  tempo_pat[0] = '\0';
+  // turn '/' back into '.' in the class name
+  for (; *dots > 0 && a != NULL; (*dots)--) {
+    *a = '.';
+    a = strrchr(tempo.p, '/');
+  }
+  if (*dots > 0) {
+    hts_log_print(opt, LOG_WARNING,
+                  "Error: can not rewind java path %s, check html code",
+                  tempo.p);
+  }
+  if (a != NULL) {
+    hts_buf_catn(HTS_BUF(tempo_pat), tempo.p, (size_t) (a - tempo.p) + 1);
+    memmove(tempo.p, a + 1, strlen(a + 1) + 1);
+  }
+  if (strnotempty(tempo_pat)) {
+    sink_add(&ps->sink, "codebase=\"");
+    if (adr != NULL) {
+      sink_add_absolute_url(&ps->sink, adr, tempo_pat, opt->passprivacy,
+                            HTS_TRUE);
+    } else {
+      sink_add_htmlescaped(&ps->sink, tempo_pat);
+    }
+    sink_add(&ps->sink, "\" ");
+  }
+  // the page picks this span's width, so it goes to the growable output
+  if (p_flush > ps->lastsaved) {
+    sink_add_n(&ps->sink, hts_span_at(served_at(ps->served, r, ps->lastsaved),
+                                      htssafe_strnlen_(
+                                          ps->lastsaved,
+                                          (size_t) (p_flush - ps->lastsaved))));
+  }
+}
+
 /* Write the captured link into the output as opt->urlmode asks. Writes
    ps->sink and ps->lastsaved, and updates *ADD_CLASS_DOTS_TO_PATCH_IO.
    Returns EADR, moved past the attribute for a <base>. */
@@ -3839,58 +3875,10 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
         // as below: copy codebase and base
         if (p_flush) {
           char BIGSTK tempo[HTS_URLMAXSIZE * 2];
-          char BIGSTK tempo_pat[HTS_URLMAXSIZE * 2];
 
-          // compute the path
-          tempo_pat[0] = '\0';
           strcpybuff(tempo, afs->af.fil);
-          {
-            char *a = strrchr(tempo, '/');
-
-            // Example: we converted code="x.y.z.foo.class" into
-            // "x/y/z/foo.class" we have to do the contrary now
-            if (add_class_dots_to_patch > 0) {
-              while ((add_class_dots_to_patch > 0) && (a)) {
-                *a = '.'; // convert "false" java / into .
-                add_class_dots_to_patch--;
-                a = strrchr(tempo, '/');
-              }
-              // if add_class_dots_to_patch, this is because there is a
-              // problem!!
-              if (add_class_dots_to_patch) {
-                hts_log_print(
-                    opt, LOG_WARNING,
-                    "Error: can not rewind java path %s, check html code",
-                    tempo);
-              }
-            }
-            // Cut path/filename
-            if (a) {
-              char BIGSTK tempo2[HTS_URLMAXSIZE * 2];
-
-              strcpybuff(tempo2, a + 1);                      // file
-              strncatbuff(tempo_pat, tempo, (a - tempo) + 1); // path
-              strcpybuff(tempo, tempo2);                      // file
-            }
-          }
-
-          // write codebase="path"
-          if (strnotempty(tempo_pat)) {
-            sink_add(&ps->sink, "codebase=\"");
-            sink_add_absolute_url(&ps->sink, afs->af.adr, tempo_pat,
-                                  opt->passprivacy, HTS_TRUE);
-            sink_add(&ps->sink, "\" ");
-          }
-
-          /* The page picks this span's width, so it
-             goes to the growable output. */
-          if (p_flush > ps->lastsaved) {
-            sink_add_n(&ps->sink,
-                       hts_span_at(served_at(ps->served, r, ps->lastsaved),
-                                   htssafe_strnlen_(
-                                       ps->lastsaved,
-                                       (size_t) (p_flush - ps->lastsaved))));
-          }
+          emit_applet_codebase(ps, opt, r, HTS_BUF(tempo),
+                               &add_class_dots_to_patch, p_flush, afs->af.adr);
           sink_add_url_htmlescaped(&ps->sink, tempo);
         }
       }
@@ -3987,55 +3975,8 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
       if (lk->p_type == HTS_LINK_APPLET_CODE) {
 
         if (p_flush) {
-          char BIGSTK tempo_pat[HTS_URLMAXSIZE * 2];
-
-          tempo_pat[0] = '\0';
-          {
-            char *a = strrchr(tempo, '/');
-
-            // Example: we converted code="x.y.z.foo.class" into
-            // "x/y/z/foo.class" we have to do the contrary now
-            if (add_class_dots_to_patch > 0) {
-              while ((add_class_dots_to_patch > 0) && (a)) {
-                *a = '.'; // convert "false" java / into .
-                add_class_dots_to_patch--;
-                a = strrchr(tempo, '/');
-              }
-              // if add_class_dots_to_patch, this is because there is a
-              // problem!!
-              if (add_class_dots_to_patch) {
-                hts_log_print(
-                    opt, LOG_WARNING,
-                    "Error: can not rewind java path %s, check html code",
-                    tempo);
-              }
-            }
-
-            if (a) {
-              char BIGSTK tempo2[HTS_URLMAXSIZE * 2];
-
-              strcpybuff(tempo2, a + 1);
-              strncatbuff(tempo_pat, tempo, a - tempo + 1); // path
-              strcpybuff(tempo, tempo2);                    // file
-            }
-          }
-
-          // write codebase="path"
-          if (strnotempty(tempo_pat)) {
-            sink_add(&ps->sink, "codebase=\"");
-            sink_add_htmlescaped(&ps->sink, tempo_pat);
-            sink_add(&ps->sink, "\" ");
-          }
-
-          /* The page picks this span's width, so it
-             goes to the growable output. */
-          if (p_flush > ps->lastsaved) {
-            sink_add_n(&ps->sink,
-                       hts_span_at(served_at(ps->served, r, ps->lastsaved),
-                                   htssafe_strnlen_(
-                                       ps->lastsaved,
-                                       (size_t) (p_flush - ps->lastsaved))));
-          }
+          emit_applet_codebase(ps, opt, r, HTS_BUF(tempo),
+                               &add_class_dots_to_patch, p_flush, NULL);
         }
       }
 

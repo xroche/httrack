@@ -1320,3 +1320,75 @@ Host that the last two rules apply to
 Host that the last two rules apply to
 File transfer to show
 File transfer to show
+and %1 more
+och %1 till
+Sound and notice when a mirror ends
+Ljud och meddelande när en kopiering är klar
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+Den här filen sparades inte, eftersom HTTraQt inte kan skriva den, eller eftersom den är en länk:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Kopieringen startades inte, eftersom fältet Webb-adress innehåller ord som HTTraQt inte skickar vidare till motorn:\n\n%1\n\nTa bort dem och försök igen.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+Kopieringen startades inte, eftersom HTTrack inte kan använda detta ord från fältet Webb-adress:\n\n%1\n\nRätta eller ta bort ordet och försök igen. Sätt inte dubbla citattecken runt en adress.
+(%1 more characters not shown)
+(%1 tecken till visas inte)
+Links that failed on the network: %d
+Länkar som misslyckades på nätverket: %d
+and %d more, see the log file.
+och %d till, se logfilen.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+Kopieringen använder nu högst %1 förbindelser, %2 byte/s och %3 nya förbindelser per sekund.
+These options were lowered to the safety limits:
+Dessa inställningar sänktes till säkerhetsgränserna:
+These options were refused and did not change:
+Dessa inställningar avvisades och ändrades inte:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+Webbläsaren hamnade på %s, inte på den webbplats du startade från. Kontrollera adressen innan du fortsätter.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+Inget nytt hämtades, så inga filer ändrades.\nGranska log-fil(erna) för orsaken.
+Cannot open a web browser for %1
+Kan inte öppna en webbläsare för %1
+This number is too large, or written in a way HTTrack cannot read.
+Det här talet är för stort, eller skrivet på ett sätt som HTTrack inte kan läsa.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Qt-gränssnitt: Eduard Kalinowski och Xavier Roche
+HTTrack stopped the mirror because of an error.
+HTTrack stoppade kopieringen på grund av ett fel.
+The cache in the hts-cache folder could not be written.
+Cachen i mappen hts-cache kunde inte skrivas.
+Could not connect to the server. Check the address and your network.
+Kunde inte ansluta till servern. Kontrollera adressen och ditt nätverk.
+The site's name could not be found. Check the address and your network.
+Webbplatsens namn hittades inte. Kontrollera adressen och ditt nätverk.
+The mirror reached its maximum number of links.
+Kopieringen nådde sitt maximala antal länkar.
+The size limit stopped the mirror before anything was downloaded.
+Storleksgränsen stoppade kopieringen innan något hämtades.
+The time limit stopped the mirror before anything was downloaded.
+Tidsgränsen stoppade kopieringen innan något hämtades.
+Could not connect to the proxy. Check your proxy settings.
+Kunde inte ansluta till proxyn. Kontrollera dina proxyinställningar.
+The mirror was stopped before anything was downloaded.
+Kopieringen stoppades innan något hämtades.
+The WARC archive could not be written completely.
+WARC-arkivet kunde inte skrivas fullständigt.
+The file %s could not be written.
+Filen %s kunde inte skrivas.
+Recent projects
+Senaste projekt
+HTTrack ignores these words from the Scan Rules box:
+HTTrack ignorerar dessa ord från fältet Sökregler:
+Start the mirror anyway?
+Starta kopieringen ändå?
+Use the system proxy: %1
+Använd systemets proxy: %1
+This transfer is over.
+Denna överföring är avslutad.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+Den användardefinierade strukturen användes inte: den är tom, för lång eller avvisad av motorn.\nKopieringen använder standardnamngivningen.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Windows-nätverket (Winsock) kunde inte startas, så kopieringen kan inte köras.
+Site size limit
+Max webbplats storlek

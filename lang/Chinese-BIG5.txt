@@ -1320,3 +1320,75 @@ Host that the last two rules apply to
 Host that the last two rules apply to
 File transfer to show
 File transfer to show
+and %1 more
+以及其他 %1 項
+Sound and notice when a mirror ends
+鏡像結束時發出聲音和通知
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+此檔案未儲存, 因為 HTTraQt 無法寫入它, 或者它是一個鏈結:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+鏡像未啟動, 因為Web網址框中含有 HTTraQt 不會傳遞給引擎的詞:\n\n%1\n\n請刪除它們, 然後重試.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+鏡像未啟動, 因為 HTTrack 無法使用Web網址框中的這個詞:\n\n%1\n\n請更正或刪除這個詞, 然後重試. 不要用雙引號括住網址.
+(%1 more characters not shown)
+(還有 %1 個字元未顯示)
+Links that failed on the network: %d
+網路上失敗的鏈結: %d
+and %d more, see the log file.
+以及另外 %d 個, 請看日誌檔案.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+鏡像現在最多使用 %1 個連線, %2 位元組/秒, 每秒 %3 個新連線.
+These options were lowered to the safety limits:
+以下選項已降低到安全限制:
+These options were refused and did not change:
+以下選項被拒絕, 沒有變更:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+瀏覽器最後停在 %s, 而不是您開始時的網站. 繼續之前請檢查網址.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+沒有下載任何新內容, 因此沒有檔案被變更.\n請看日誌檔案以了解原因.
+Cannot open a web browser for %1
+無法為 %1 開啟網頁瀏覽器
+This number is too large, or written in a way HTTrack cannot read.
+這個數字太大, 或者其寫法 HTTrack 無法讀取.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Qt 介面: Eduard Kalinowski 和 Xavier Roche
+HTTrack stopped the mirror because of an error.
+HTTrack 因發生錯誤而停止了鏡像.
+The cache in the hts-cache folder could not be written.
+無法寫入 hts-cache 檔案夾中的預存區.
+Could not connect to the server. Check the address and your network.
+無法連線到伺服器. 請檢查網址和您的網路.
+The site's name could not be found. Check the address and your network.
+找不到網站的名稱. 請檢查網址和您的網路.
+The mirror reached its maximum number of links.
+鏡像已達到最大鏈結數.
+The size limit stopped the mirror before anything was downloaded.
+大小限制在下載任何內容之前就停止了鏡像.
+The time limit stopped the mirror before anything was downloaded.
+時間限制在下載任何內容之前就停止了鏡像.
+Could not connect to the proxy. Check your proxy settings.
+無法連線到proxy. 請檢查proxy設定.
+The mirror was stopped before anything was downloaded.
+鏡像在下載任何內容之前就被停止了.
+The WARC archive could not be written completely.
+無法完整寫入 WARC 封存檔.
+The file %s could not be written.
+無法寫入檔案 %s.
+Recent projects
+最近的專案
+HTTrack ignores these words from the Scan Rules box:
+HTTrack 會忽略掃描規則框中的以下詞:
+Start the mirror anyway?
+仍然要啟動鏡像嗎?
+Use the system proxy: %1
+使用系統proxy: %1
+This transfer is over.
+此傳輸已結束.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+未使用使用者自定結構: 它為空, 太長, 或被引擎拒絕.\n鏡像將使用預設命名.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+無法啟動 Windows 網路功能 (Winsock), 因此鏡像無法執行.
+Site size limit
+鏡像站點最大尺寸

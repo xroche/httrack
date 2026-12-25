@@ -1702,54 +1702,101 @@ static int st_catchurl(httrackp *opt, int argc, char **argv) {
 
 /* This browser sends "req" (NULL: nothing), then half-closes or stalls. */
 typedef struct st_catchurl_stall_arg {
-  int port;
+  T_SOC cli; /* already connected; the browser closes it */
   const char *req;
   hts_boolean half_close;
 } st_catchurl_stall_arg;
 
+/* A send or shutdown fails only once the run dropped a connection the capture
+   never took. */
 static void st_catchurl_stall_client(void *varg) {
   const st_catchurl_stall_arg *const arg = (const st_catchurl_stall_arg *) varg;
-  T_SOC cli = st_catchurl_connect(arg->port);
   char buf[256];
 
-  if (arg->req != NULL)
-    assertf(send(cli, arg->req, (int) strlen(arg->req), 0) ==
-            (int) strlen(arg->req));
-  if (arg->half_close) {
+  if ((arg->req == NULL ||
+       hts_send_nosignal(arg->cli, arg->req, strlen(arg->req)) ==
+           (int) strlen(arg->req)) &&
 #ifdef _WIN32
-    assertf(shutdown(cli, SD_SEND) == 0);
+      (!arg->half_close || shutdown(arg->cli, SD_SEND) == 0)) {
 #else
-    assertf(shutdown(cli, SHUT_WR) == 0);
+      (!arg->half_close || shutdown(arg->cli, SHUT_WR) == 0)) {
 #endif
+    /* hold the connection until the capture drops it */
+    while (recv(arg->cli, buf, (int) sizeof(buf), 0) > 0) {
+    }
   }
-  /* hold the connection until the capture drops it */
-  while (recv(cli, buf, (int) sizeof(buf), 0) > 0) {
-  }
-  deletesoc(cli);
+
+  deletesoc(arg->cli);
 }
 
-/* Run one capture against a stalling or half-closing browser. */
+/* Accept and close what srv still queues. Was a connection from port among
+   them? */
+static hts_boolean st_catchurl_drain(T_SOC srv, int port) {
+  hts_boolean found = HTS_FALSE;
+
+  for (;;) {
+    struct timeval tv = {0, 0};
+    struct sockaddr_in sa;
+    SOClen len = sizeof(sa);
+    fd_set fds;
+    T_SOC soc;
+
+    FD_ZERO(&fds);
+    FD_SET(srv, &fds);
+    if (select((int) srv + 1, &fds, NULL, NULL, &tv) <= 0)
+      return found;
+    soc = (T_SOC) accept(srv, (struct sockaddr *) &sa, &len);
+    assertf(soc != INVALID_SOCKET);
+    if (ntohs(sa.sin_port) == port)
+      found = HTS_TRUE;
+    deletesoc(soc);
+  }
+}
+
+/* Tries before a run gives up on strangers dialling its listener. */
+#define ST_CATCHURL_STALL_TRIES 3
+
+/* Run one capture against a stalling or half-closing browser. Any local
+   process can dial the listener, and the capture serves whoever came first,
+   so a run whose browser is still queued afterwards is run again. */
 static catch_url_status
-st_catchurl_stall_run(T_SOC srv, int port, const char *req,
-                      hts_boolean half_close, int timeout, TStamp *ms,
-                      hts_buf url, hts_buf method, char *data) {
+st_catchurl_stall_run(const char *req, hts_boolean half_close, int timeout,
+                      TStamp *ms, hts_buf url, hts_buf method, char *data) {
   st_catchurl_stall_arg arg;
   catch_url_status status;
-  hts_mono start;
+  hts_boolean stranger;
+  int tries = 0;
 
-  arg.port = port;
   arg.req = req;
   arg.half_close = half_close;
-  memset(url.p, 'X', url.size);
-  memset(data, 'X', CATCH_URL_DATA_SIZE);
-  method.p[0] = data[0] = '\0';
-  assertf(hts_newthread_checked(st_catchurl_stall_client, &arg) == 0);
-  start = hts_mono_now();
-  status = catch_url_capture_timeout(
-      srv, url, method, hts_buf_at(data, CATCH_URL_DATA_SIZE), timeout);
-  *ms = hts_mono_diff_ms(hts_mono_now(), start);
-  htsthread_wait();
-  assertf(memchr(url.p, '\0', url.size) != NULL);
+  do {
+    struct sockaddr_in mine, own;
+    SOClen minelen = sizeof(mine), ownlen = sizeof(own);
+    hts_mono start;
+    int port;
+    const T_SOC srv = st_catchurl_listen(&port);
+
+    /* connected before the capture accepts, so the queue holds it */
+    arg.cli = st_catchurl_connect(port);
+    assertf(getsockname(arg.cli, (struct sockaddr *) &mine, &minelen) == 0);
+    memset(url.p, 'X', url.size);
+    memset(data, 'X', CATCH_URL_DATA_SIZE);
+    method.p[0] = data[0] = '\0';
+    assertf(hts_newthread_checked(st_catchurl_stall_client, &arg) == 0);
+    start = hts_mono_now();
+    status = catch_url_capture_timeout(
+        srv, url, method, hts_buf_at(data, CATCH_URL_DATA_SIZE), timeout);
+    *ms = hts_mono_diff_ms(hts_mono_now(), start);
+    /* the capture must leave the listener open */
+    assertf(getsockname(srv, (struct sockaddr *) &own, &ownlen) == 0);
+    stranger = st_catchurl_drain(srv, ntohs(mine.sin_port));
+    deletesoc(srv);
+    htsthread_wait();
+    assertf(memchr(url.p, '\0', url.size) != NULL);
+    if (stranger)
+      fprintf(stderr, "catchurl: another process dialled the listener\n");
+  } while (stranger && ++tries < ST_CATCHURL_STALL_TRIES);
+  assertf(!stranger);
   return status;
 }
 
@@ -1787,17 +1834,14 @@ static int st_catchurl_stall(httrackp *opt, int argc, char **argv) {
   char BIGSTK url[HTS_URLMAXSIZE * 2];
   char method[CATCH_URL_METHOD_SIZE];
   size_t i;
-  int port;
   T_SOC srv;
 
   assertf(data != NULL);
-  /* every case reuses the listener, which the capture must leave open */
-  srv = st_catchurl_listen(&port);
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     TStamp ms;
     const catch_url_status got = st_catchurl_stall_run(
-        srv, port, cases[i].req, cases[i].half_close, cases[i].timeout, &ms,
-        HTS_BUF(url), HTS_BUF(method), data);
+        cases[i].req, cases[i].half_close, cases[i].timeout, &ms, HTS_BUF(url),
+        HTS_BUF(method), data);
 
     if (got != cases[i].want) {
       printf("catchurl-stall: %s: status %d, want %d\n", cases[i].name,
@@ -1828,7 +1872,6 @@ static int st_catchurl_stall(httrackp *opt, int argc, char **argv) {
       }
     }
   }
-  deletesoc(srv);
 
   /* a socket that never listened fails accept() for good */
   srv = (T_SOC) socket(AF_INET, SOCK_STREAM, 0);
@@ -2030,25 +2073,21 @@ static int st_catchurl_target(httrackp *opt, int argc, char **argv) {
   char method[CATCH_URL_METHOD_SIZE];
   char req[256];
   size_t i;
-  int port;
-  T_SOC srv;
 
   assertf(data != NULL);
-  srv = st_catchurl_listen(&port);
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     TStamp ms;
     catch_url_status got;
 
     snprintf(req, sizeof(req), "%s\r\n\r\n", cases[i].line);
-    got = st_catchurl_stall_run(srv, port, req, HTS_FALSE, CATCH_URL_TIMEOUT,
-                                &ms, HTS_BUF(url), HTS_BUF(method), data);
+    got = st_catchurl_stall_run(req, HTS_FALSE, CATCH_URL_TIMEOUT, &ms,
+                                HTS_BUF(url), HTS_BUF(method), data);
     if (got != cases[i].want) {
       printf("catchurl-target: \"%s\": status %d, want %d\n", cases[i].line,
              (int) got, (int) cases[i].want);
       return 1;
     }
   }
-  deletesoc(srv);
   freet(data);
   printf("catchurl-target self-test OK (%d cases)\n",
          (int) (sizeof(cases) / sizeof(cases[0])));

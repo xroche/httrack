@@ -1320,3 +1320,75 @@ Host that the last two rules apply to
 Host that the last two rules apply to
 File transfer to show
 File transfer to show
+and %1 more
+ほか %1 件
+Sound and notice when a mirror ends
+ミラー終了時に音と通知で知らせる
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+このファイルは保存されませんでした。HTTraQt が書き込めないか、リンクであるためです:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+ミラーは開始されませんでした。Webアドレス入力欄に、HTTraQt がエンジンに渡さない語が含まれています:\n\n%1\n\nそれらを削除してから、もう一度試してください。
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+ミラーは開始されませんでした。HTTrack は Webアドレス入力欄のこの語を使用できません:\n\n%1\n\nこの語を修正するか削除してから、もう一度試してください。アドレスを二重引用符で囲まないでください。
+(%1 more characters not shown)
+(残り %1 文字は表示されていません)
+Links that failed on the network: %d
+ネットワークで失敗したリンク: %d
+and %d more, see the log file.
+ほか %d 件。ログファイルをご覧ください。
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+ミラーは現在、最大 %1 接続、%2 バイト/秒、毎秒 %3 件の新規接続を使用します。
+These options were lowered to the safety limits:
+次のオプションは安全上の上限まで下げられました:
+These options were refused and did not change:
+次のオプションは拒否され、変更されませんでした:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+ブラウザは開始したサイトではなく、%s で終了しました。続行する前にアドレスを確認してください。
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+新しいものは何もダウンロードされなかったため、ファイルは変更されていません。\n理由はログファイルをご覧ください。
+Cannot open a web browser for %1
+%1 を開く Webブラウザを起動できません
+This number is too large, or written in a way HTTrack cannot read.
+この数値は大きすぎるか、HTTrack が読み取れない形式で書かれています。
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Qt インターフェース: Eduard Kalinowski と Xavier Roche
+HTTrack stopped the mirror because of an error.
+エラーのため、HTTrack はミラーを停止しました。
+The cache in the hts-cache folder could not be written.
+hts-cache フォルダ内のキャッシュを書き込めませんでした。
+Could not connect to the server. Check the address and your network.
+サーバーに接続できませんでした。アドレスとネットワークを確認してください。
+The site's name could not be found. Check the address and your network.
+サイト名が見つかりませんでした。アドレスとネットワークを確認してください。
+The mirror reached its maximum number of links.
+ミラーはリンク数の上限に達しました。
+The size limit stopped the mirror before anything was downloaded.
+何もダウンロードされないうちに、サイズの上限によってミラーが停止しました。
+The time limit stopped the mirror before anything was downloaded.
+何もダウンロードされないうちに、時間の上限によってミラーが停止しました。
+Could not connect to the proxy. Check your proxy settings.
+プロキシに接続できませんでした。プロキシの設定を確認してください。
+The mirror was stopped before anything was downloaded.
+何もダウンロードされないうちに、ミラーが停止されました。
+The WARC archive could not be written completely.
+WARC アーカイブを完全には書き込めませんでした。
+The file %s could not be written.
+ファイル %s を書き込めませんでした。
+Recent projects
+最近のプロジェクト
+HTTrack ignores these words from the Scan Rules box:
+HTTrack はスキャンルール入力欄の次の語を無視します:
+Start the mirror anyway?
+それでもミラーを開始しますか?
+Use the system proxy: %1
+システムのプロキシを使用する: %1
+This transfer is over.
+この転送は終了しました。
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+ユーザ定義の構造は使用されませんでした。空であるか、長すぎるか、エンジンに拒否されました。\nミラーは既定の名前付けを使用します。
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Windows のネットワーク機能 (Winsock) を開始できなかったため、ミラーを実行できません。
+Site size limit
+最大サイトサイズ

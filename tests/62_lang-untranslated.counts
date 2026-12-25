@@ -8,35 +8,36 @@
 #
 # The HTTraQt strings at the end of English.txt stay English where its own
 # catalogs had no translation, so most counts here include them.
+# The program name "HTTraQt" reads the same in every language, so each count has it.
 #
 # catalog                 identical empty
-Belarussian.txt           15        0
-Bulgarian.txt             17        0
-Castellano.txt            23        0
-Cesky.txt                 18        0
-Chinese-BIG5.txt          13        0
-Chinese-Simplified.txt    13        1
-Croatian.txt              15        0
-Dansk.txt                 26        0
-Deutsch.txt               23        0
-Eesti.txt                 19        0
-Finnish.txt               17        0
-Francais.txt              24        0
-Greek.txt                 17        0
-Italiano.txt              29        0
-Japanese.txt              16        0
-Macedonian.txt            15        0
-Magyar.txt                17        0
-Nederlands.txt            30        0
-Norsk.txt                 20        0
-Polski.txt                20        0
-Portugues-Brasil.txt      20        0
-Portugues.txt             19        0
-Romanian.txt              22        0
-Russian.txt               15        0
-Slovak.txt                20        0
-Slovenian.txt             16        0
-Svenska.txt               19        0
-Turkish.txt               15        0
-Ukrainian.txt             13        0
-Uzbek.txt                 21        0
+Belarussian.txt           16        0
+Bulgarian.txt             18        0
+Castellano.txt            24        0
+Cesky.txt                 19        0
+Chinese-BIG5.txt          14        0
+Chinese-Simplified.txt    14        1
+Croatian.txt              16        0
+Dansk.txt                 27        0
+Deutsch.txt               24        0
+Eesti.txt                 20        0
+Finnish.txt               18        0
+Francais.txt              25        0
+Greek.txt                 18        0
+Italiano.txt              30        0
+Japanese.txt              17        0
+Macedonian.txt            16        0
+Magyar.txt                18        0
+Nederlands.txt            31        0
+Norsk.txt                 21        0
+Polski.txt                21        0
+Portugues-Brasil.txt      21        0
+Portugues.txt             20        0
+Romanian.txt              23        0
+Russian.txt               16        0
+Slovak.txt                21        0
+Slovenian.txt             17        0
+Svenska.txt               20        0
+Turkish.txt               16        0
+Ukrainian.txt             14        0
+Uzbek.txt                 22        0

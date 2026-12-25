@@ -1320,3 +1320,75 @@ Host that the last two rules apply to
 Host that the last two rules apply to
 File transfer to show
 File transfer to show
+and %1 more
+и ещё %1
+Sound and notice when a mirror ends
+Звук и уведомление по окончании создания зеркала
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+Этот файл не сохранён, потому что HTTraQt не может его записать или потому что это ссылка:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Создание зеркала не запущено, потому что в поле «Веб адреса» есть слова, которые HTTraQt не передаст движку:\n\n%1\n\nУдалите их и попробуйте снова.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+Создание зеркала не запущено, потому что HTTrack не может использовать это слово из поля «Веб адреса»:\n\n%1\n\nИсправьте или удалите это слово и попробуйте снова. Не заключайте адрес в двойные кавычки.
+(%1 more characters not shown)
+(ещё %1 символов не показано)
+Links that failed on the network: %d
+Ссылок с ошибкой сети: %d
+and %d more, see the log file.
+и ещё %d, см. лог файл.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+Теперь зеркало использует не более %1 соединений, %2 байт/с и %3 новых соединений в секунду.
+These options were lowered to the safety limits:
+Эти параметры снижены до безопасных пределов:
+These options were refused and did not change:
+Эти параметры отклонены и не изменены:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+Браузер остановился на %s, а не на сайте, с которого вы начали. Проверьте адрес, прежде чем продолжить.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+Ничего нового не закачано, поэтому файлы не изменены.\nПричину смотрите в лог файле(ах).
+Cannot open a web browser for %1
+Не удалось открыть веб-браузер для %1
+This number is too large, or written in a way HTTrack cannot read.
+Это число слишком велико или записано так, что HTTrack не может его прочитать.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Интерфейс Qt: Eduard Kalinowski и Xavier Roche
+HTTrack stopped the mirror because of an error.
+HTTrack остановил создание зеркала из-за ошибки.
+The cache in the hts-cache folder could not be written.
+Не удалось записать кэш в папке hts-cache.
+Could not connect to the server. Check the address and your network.
+Не удалось подключиться к серверу. Проверьте адрес и вашу сеть.
+The site's name could not be found. Check the address and your network.
+Имя сайта не найдено. Проверьте адрес и вашу сеть.
+The mirror reached its maximum number of links.
+Зеркало достигло максимального числа ссылок.
+The size limit stopped the mirror before anything was downloaded.
+Ограничение размера остановило создание зеркала до того, как что-либо было закачано.
+The time limit stopped the mirror before anything was downloaded.
+Ограничение времени остановило создание зеркала до того, как что-либо было закачано.
+Could not connect to the proxy. Check your proxy settings.
+Не удалось подключиться к прокси. Проверьте настройки прокси.
+The mirror was stopped before anything was downloaded.
+Создание зеркала остановлено до того, как что-либо было закачано.
+The WARC archive could not be written completely.
+Не удалось полностью записать архив WARC.
+The file %s could not be written.
+Не удалось записать файл %s.
+Recent projects
+Недавние проекты
+HTTrack ignores these words from the Scan Rules box:
+HTTrack игнорирует эти слова из поля «Фильтры»:
+Start the mirror anyway?
+Всё равно начать создание зеркала?
+Use the system proxy: %1
+Использовать системный прокси: %1
+This transfer is over.
+Эта передача завершена.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+Заданная пользователем структура не использована: она пустая, слишком длинная или отклонена движком.\nЗеркало будет использовать имена по умолчанию.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Не удалось запустить сеть Windows (Winsock), поэтому создание зеркала невозможно.
+Site size limit
+Макс. размер сайта
