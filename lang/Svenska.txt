@@ -1311,7 +1311,7 @@ User-Agent-huvud som skickas till servrarna
 Use Multipath TCP when the system and the server support it
 Använd Multipath TCP när systemet och servern stöder det
 Write an index.html in the base path that lists all your projects
-Skriv en index.html i sökvägen som listar alla dina projekt
+Skriv en index.html i projektens sökväg, med en lista över alla dina projekt
 Add or remove the scan rules for this kind of file
 Lägg till eller ta bort sökreglerna för den här filtypen
 Choose the cookies file

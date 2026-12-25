@@ -1315,7 +1315,7 @@ Skriv en index.html i lagringsbanen som viser alle prosjektene dine
 Add or remove the scan rules for this kind of file
 Legg til eller fjern søkereglene for denne filtypen
 Choose the cookies file
-Velg cookies-filen
+Velg filen med informasjonskapsler
 Host that the last two rules apply to
 Verten som de to siste reglene gjelder for
 File transfer to show

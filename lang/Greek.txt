@@ -1313,7 +1313,7 @@ Use Multipath TCP when the system and the server support it
 Write an index.html in the base path that lists all your projects
 Εγγραφή ενός index.html στην αρχική διαδρομή, με λίστα όλων των εργασιών σας
 Add or remove the scan rules for this kind of file
-Πρόσθεση ή αφαίρεση των κανόνων αναζήτησης για αυτό το είδος αρχείου
+Πρόσθεση ή αφαίρεση των κανόνων ψαξίματος για αυτό το είδος αρχείου
 Choose the cookies file
 Επιλέξτε το αρχείο cookies
 Host that the last two rules apply to

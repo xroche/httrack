@@ -523,7 +523,7 @@ Výchozí adresa referer
 N# connections
 Počet spojení
 Abandon host if error
-Odpojit server při překročení doby čekání
+Odebrat server při překročení doby čekání
 Minimum transfer rate (B/s)
 Minimální přenosová rychlost (B/s)
 Abandon host if too slow

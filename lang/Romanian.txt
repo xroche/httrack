@@ -1301,7 +1301,7 @@ Dublu click pe un proiect pentru a-l deschide
 Pattern for the local file names, for example %h%p/%n.%t
 Model pentru numele fişierelor locale, de exemplu %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browserul drept care se prezintă HTTrack în antetul User-Agent
+Browserul cu care se identifică HTTrack în antetul User-Agent
 Operating system named in the User-Agent header
 Sistemul de operare menţionat în antetul User-Agent
 Type your own User-Agent text instead of the one built from the lists above
@@ -1311,7 +1311,7 @@ Antetul User-Agent trimis serverelor
 Use Multipath TCP when the system and the server support it
 Foloseşte Multipath TCP când sistemul şi serverul îl acceptă
 Write an index.html in the base path that lists all your projects
-Scrie în calea de bază un index.html care listează toate proiectele tale
+Scrie în calea de bază un index.html care listează toate proiectele dumneavoastră
 Add or remove the scan rules for this kind of file
 Adaugă sau elimină regulile de scanare pentru acest tip de fişier
 Choose the cookies file
