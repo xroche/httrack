@@ -5601,6 +5601,19 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_raw(gif, "image/gif")
         elif name == "r":
             self.send_raw(b"", "text/plain", [("Location", "t")], status=302)
+        elif name == "cu/":  # a --clean-urls same-file redirect
+            time.sleep(1)
+            self.send_raw(b"", "text/plain", [("Location", "/skipadd/cu")], status=301)
+        elif name == "cu":
+            self.send_html("cu")
+        elif name == "map.xml":
+            time.sleep(1)
+            body = (
+                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                "<url><loc>http://%s/skipadd/u1</loc></url></urlset>"
+                % self.headers.get("Host", "")
+            )
+            self.send_raw(body.encode(), "application/xml")
         elif name in ("t", "c", "d", "e", "u1", "u2", "u3") or (
             name[:1] == "n" and name[1:].isdigit()
         ):

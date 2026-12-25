@@ -17,7 +17,9 @@
  *   hop         in a link test's wait for localhost's robots.txt
  *   refuse=BASE pauses the main loop's socket wait for slow.gif, has
  *               --control add BASE/u1 and BASE/u2, presses in u1's socket
- *               wait, and resumes once a --control rule refuses u1 */
+ *               wait, and resumes once a --control rule refuses u1
+ *   late=FIL    in the main loop's socket wait for the URL path FIL, and
+ *               leaves the Skip to whatever reads it next */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -327,6 +329,18 @@ static int loop_hop(LOOP_ARGS) {
   return 1;
 }
 
+static int loop_late(LOOP_ARGS) {
+  static int done = 0;
+
+  LOOP_ARGS_UNUSED;
+  if (!done && hts_is_testing(opt) == PHASE_WAITING && back_index >= 0 &&
+      strcmp(back[back_index].url_fil, base) == 0) {
+    done = 1;
+    press_skip(opt);
+  }
+  return 1;
+}
+
 static int link_detected(t_hts_callbackarg *carg, httrackp *opt, char *link) {
   (void) carg;
   if (print_links) {
@@ -348,11 +362,12 @@ EXTERNAL_FUNCTION int hts_plug(httrackp *opt, const char *argv) {
   static const struct {
     const char *name;
     t_hts_htmlcheck_loop loop;
-  } modes[] = {
-      {"cache", loop_cache},    {"phase", loop_phase},   {"parse", loop_parse},
-      {"add2=", loop_add2},     {"add3=", loop_add3},    {"nest=", loop_nest},
-      {"robots=", loop_robots}, {"wait=", loop_wait},    {"waitc=", loop_waitc},
-      {"hop", loop_hop},        {"refuse=", loop_refuse}};
+  } modes[] = {{"cache", loop_cache},    {"phase", loop_phase},
+               {"parse", loop_parse},    {"add2=", loop_add2},
+               {"add3=", loop_add3},     {"nest=", loop_nest},
+               {"robots=", loop_robots}, {"wait=", loop_wait},
+               {"waitc=", loop_waitc},   {"hop", loop_hop},
+               {"refuse=", loop_refuse}, {"late=", loop_late}};
   const char *const comma = argv != NULL ? strchr(argv, ',') : NULL;
   const char *const arg = comma != NULL ? comma + 1 : "";
   size_t i;

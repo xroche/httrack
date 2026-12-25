@@ -150,4 +150,20 @@ grep -q 'skiptest: Skip in phase 1' "$tmpdir/hop.log" ||
 [ -z "$(find "$site/skipadd" -name 'e*')" ] ||
     fail "the Skip did not stop the parse: $(<"$tmpdir/hop/hts-log.txt")"
 
+# A Skip left from a redirect's socket wait must not cancel the type wait of
+# its --clean-urls same-file target.
+crawl samefile "late=/skipadd/cu/" cu/ --clean-urls "+*"
+grep -q 'skiptest: Skip in phase 5' "$tmpdir/samefile.log" ||
+    fail "no Skip in the redirect's socket wait: $(<"$tmpdir/samefile.log")"
+grep -q 'Redirect to a same-file alias' "$tmpdir/samefile/hts-log.txt" ||
+    fail "the Skip cancelled the target's type: $(<"$tmpdir/samefile/hts-log.txt")"
+
+# The same for the type wait of a URL a sitemap adds.
+crawl smap "late=/skipadd/map.xml" a.html \
+    --sitemap-url "$BASEURL/skipadd/map.xml"
+grep -q 'skiptest: Skip in phase 5' "$tmpdir/smap.log" ||
+    fail "no Skip in the sitemap's socket wait: $(<"$tmpdir/smap.log")"
+[ -f "$site/skipadd/u1.gif" ] ||
+    fail "the Skip cancelled u1's type: $(<"$tmpdir/smap/hts-log.txt")"
+
 local_server_stop "$SRV_PID"
