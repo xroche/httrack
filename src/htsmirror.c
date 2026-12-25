@@ -182,31 +182,38 @@ char *hts_moved_page_to(const char *url) {
    no taken name ends such a chain. */
 #define HTS_ALIAS_HOPS_MAX 7
 
+/* Copy the crawl fields of link ptr onto the link just recorded in its place,
+   with the given depth and retry count. */
+static void inherit_link(httrackp *opt, int ptr, int numero_passe, int depth,
+                         int retry) {
+  heap_top(opt)->link_import = 0; // normal mode
+  heap_top(opt)->depth = depth;
+  heap_top(opt)->pass2 = hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
+  heap_top(opt)->retry = retry;
+  heap_top(opt)->alias_hops = heap_at(opt, ptr)->alias_hops;
+  // same transfer under another name: carry the restart latch
+  // too, else a 206/alias alternation restarts for free
+  heap_top(opt)->refetch_whole = heap_at(opt, ptr)->refetch_whole;
+  heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
+  heap_top(opt)->premier = heap_at(opt, ptr)->premier;
+  heap_top(opt)->precedent = heap_at(opt, ptr)->precedent;
+}
+
 /* Copy the fields of link ptr onto the link just recorded for its redirect,
    one level deeper when it is a link of ptr's moved page. */
 static void inherit_moved_link(httrackp *opt, int ptr, int numero_passe,
                                int set_prio_to, hts_boolean same_savefile,
                                hts_boolean deeper) {
-  const int depth = heap_at(opt, ptr)->depth - (deeper ? 1 : 0);
+  const int below = heap_at(opt, ptr)->depth - (deeper ? 1 : 0);
+  /* zero priority (catch page) */
+  const int depth =
+      set_prio_to ? hts_max_int(0, hts_min_int(set_prio_to - 1, below)) : below;
 
-  heap_top(opt)->link_import = 0; // normal mode
-  if (!set_prio_to)
-    heap_top(opt)->depth = depth;
-  else
-    heap_top(opt)->depth = hts_max_int(
-        0, hts_min_int(set_prio_to - 1, depth)); // zero priority (catch page)
-  heap_top(opt)->pass2 = hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
-  heap_top(opt)->retry = heap_at(opt, ptr)->retry;
-  heap_top(opt)->alias_hops =
-      heap_at(opt, ptr)->alias_hops + (same_savefile ? 1 : 0);
-  // same transfer under another name: carry the restart latch
-  // too, else a 206/alias alternation restarts for free
-  heap_top(opt)->refetch_whole = heap_at(opt, ptr)->refetch_whole;
+  inherit_link(opt, ptr, numero_passe, depth, heap_at(opt, ptr)->retry);
+  if (same_savefile)
+    heap_top(opt)->alias_hops++;
   // Sec-Fetch-Site takes the worst hop of the chain
-  heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
   hts_fetch_through(opt, &heap_top(opt)->fetch, heap_at(opt, ptr)->adr);
-  heap_top(opt)->premier = heap_at(opt, ptr)->premier;
-  heap_top(opt)->precedent = heap_at(opt, ptr)->precedent;
 }
 
 /* Write the absolute URL of link ptr into out, as the parser writes a refused
@@ -496,16 +503,8 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
                       heap_fil(opt, ptr));
         if (record_again(opt, ptr, heap_at(opt, ptr)->adr,
                          heap_at(opt, ptr)->fil, NULL)) {
-          heap_top(opt)->link_import = 0;
-          heap_top(opt)->depth = heap_at(opt, ptr)->depth;
-          heap_top(opt)->pass2 =
-              hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
-          heap_top(opt)->retry = heap_at(opt, ptr)->retry;
-          heap_top(opt)->refetch_whole = heap_at(opt, ptr)->refetch_whole;
-          heap_top(opt)->alias_hops = heap_at(opt, ptr)->alias_hops;
-          heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
-          heap_top(opt)->premier = heap_at(opt, ptr)->premier;
-          heap_top(opt)->precedent = heap_at(opt, ptr)->precedent;
+          inherit_link(opt, ptr, numero_passe, heap_at(opt, ptr)->depth,
+                       heap_at(opt, ptr)->retry);
           *stre->error_ = 1;
           hts_invalidate_link(opt, ptr); // invalidate hashtable entry
         } else {                         // out of memory
@@ -723,17 +722,10 @@ int hts_mirror_check_moved(htsmoduleStruct *str,
           // re-request the file
           if (record_again(opt, ptr, heap_adr(opt, ptr), heap_fil(opt, ptr),
                            codebase)) {
-            heap_top(opt)->link_import = 0; // pas mode import
-            heap_top(opt)->depth = heap_at(opt, ptr)->depth;
-            heap_top(opt)->pass2 =
-                hts_max_int(heap_at(opt, ptr)->pass2, numero_passe);
-            heap_top(opt)->retry = restart_whole || hook_paused
-                                       ? heap_at(opt, ptr)->retry
-                                       : heap_at(opt, ptr)->retry - 1;
-            heap_top(opt)->alias_hops = heap_at(opt, ptr)->alias_hops;
-            heap_top(opt)->fetch = heap_at(opt, ptr)->fetch;
-            heap_top(opt)->premier = heap_at(opt, ptr)->premier;
-            heap_top(opt)->precedent = heap_at(opt, ptr)->precedent;
+            inherit_link(opt, ptr, numero_passe, heap_at(opt, ptr)->depth,
+                         restart_whole || hook_paused
+                             ? heap_at(opt, ptr)->retry
+                             : heap_at(opt, ptr)->retry - 1);
             // refetch whole with no Range, and latch out a second free restart
             heap_top(opt)->refetch_whole = r->refetch_wholefile;
           } else { // oups erreur, plus de mémoire!!
