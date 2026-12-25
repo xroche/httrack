@@ -3009,13 +3009,15 @@ static hts_boolean back_was_connected(const struct_back *sback, const int p) {
       ;
 }
 
-/* Fail slot p, out of addresses. A refused address keeps its status. */
+/* Fail slot p, out of addresses. A refused address keeps its status.
+   unanswered: did the last connect go unanswered (refused, unreachable or
+   timed out) on a socket that never connected? */
 static void back_connect_fail(httrackp *opt, struct_back *sback, const int p,
-                              const hts_boolean was_connected) {
+                              const hts_boolean unanswered) {
   const hts_boolean refused =
       sback->lnk[p].r.statuscode == STATUSCODE_ADDR_REFUSED;
 
-  sback->end[p].connect_failed = !refused && !was_connected;
+  sback->end[p].connect_failed = !refused && unanswered;
   back_slot_close_fail(opt, sback, p,
                        refused ? STATUSCODE_ADDR_REFUSED : STATUSCODE_CONNERROR,
                        refused ? NULL : "Connect Error");
@@ -4756,13 +4758,17 @@ static void back_wait_connect(back_wait_state *w, httrackp *opt,
                                           FD_ISSET(back[i].r.soc, &w->fds_e));
   if (dispo) { // socket ready: connect() finished (ok or failed)
     // probe SO_ERROR and, on failure, fall back to the next address
-    if (connect_socket_error(back[i].r.soc) != 0) {
-      const hts_boolean was_connected = back_was_connected(sback, i);
+    const int soerr = connect_socket_error(back[i].r.soc);
+
+    if (soerr != 0) {
+      // a reset after accept() is not a failed connect
+      const hts_boolean unanswered = !back_was_connected(sback, i) &&
+                                     hts_connect_error_is_unanswered(soerr);
 
       if (back_reconnect_reused(opt, sback, i))
         return;
       if (!back_connect_next(opt, sback, i, HTS_FALSE))
-        back_connect_fail(opt, sback, i, was_connected);
+        back_connect_fail(opt, sback, i, unanswered);
       return; // reconnected (stay connecting) or failed
     }
     // Start next time at a fallback or skipped address that worked.
@@ -6367,10 +6373,10 @@ static void back_wait_check_timeouts(httrackp *opt, struct_back *sback,
           if (back_connect_fallback_due(cf->addr_index, cf->addr_count,
                                         cf->timeout_since, act_mono,
                                         back[i].timeout)) {
-            const hts_boolean was_connected = back_was_connected(sback, i);
+            const hts_boolean unanswered = !back_was_connected(sback, i);
 
             if (!back_connect_next(opt, sback, i, HTS_TRUE))
-              back_connect_fail(opt, sback, i, was_connected);
+              back_connect_fail(opt, sback, i, unanswered);
             continue;
           }
         }

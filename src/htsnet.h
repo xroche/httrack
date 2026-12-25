@@ -219,6 +219,28 @@ static HTS_INLINE HTS_UNUSED T_SOC hts_accept_retrying(T_SOC soc) {
   }
 }
 
+/** Did a connect fail with err because nothing answered: refused,
+    unreachable or timed out? A reset after the peer accepted does not count. */
+static HTS_INLINE HTS_UNUSED HTS_CHECK_RESULT hts_boolean
+hts_connect_error_is_unanswered(int err) {
+  switch (err) {
+#ifdef _WIN32
+  case WSAECONNREFUSED:
+  case WSAETIMEDOUT:
+  case WSAEHOSTUNREACH:
+  case WSAENETUNREACH:
+#else
+  case ECONNREFUSED:
+  case ETIMEDOUT:
+  case EHOSTUNREACH:
+  case ENETUNREACH:
+#endif
+    return HTS_TRUE;
+  default:
+    return HTS_FALSE;
+  }
+}
+
 /** Did the last connect on a non-blocking socket fail only because it is
     still in progress? POSIX says EINPROGRESS there, never EAGAIN. */
 static HTS_INLINE HTS_UNUSED hts_boolean hts_socket_connect_pending(void) {

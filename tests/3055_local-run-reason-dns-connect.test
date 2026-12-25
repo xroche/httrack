@@ -49,6 +49,7 @@ check dns-first "failed dns" "$dns" "$refused" --robots=0
 check connect-first "failed connect" "$refused" "$dns" --robots=0
 check dns-robots "failed dns" "$dns"
 check proxy "failed proxy" "$dns" -P 127.0.0.1:1 --robots=0
+check ftp "failed connect" ftp://127.0.0.1:1/ --robots=0
 
 # a connect() that fails at once, where this host fails one so, is retried
 if "$python" -c 'import errno, socket, sys
@@ -62,6 +63,13 @@ sys.exit(err in (0, errno.EINPROGRESS, errno.EWOULDBLOCK))'; then
     grep -q "after 2 retries at link sync.invalid" "${tmpdir}/sync/hts-log.txt" ||
         fail_dump "sync: the failed connect was not retried" \
             "${tmpdir}/sync/hts-log.txt"
+    # the skipped address's connect error does not outlive it
+    if "$python" -c 'import socket
+socket.socket(socket.AF_INET6).bind(("::1", 0))' 2>/dev/null; then
+        HTTRACK_DEBUG_RESOLVE="skip.invalid:255.255.255.255,::1" \
+            check skipped "failed -" http://skip.invalid:1/ -%b 127.0.0.1 \
+            --robots=0
+    fi
 fi
 
 # an answer has no reason, and does not hide a later one that has
@@ -133,4 +141,6 @@ if "$python" "$(nativepath "${tmpdir}/helper.py")" probe; then
     helper queue
     check connect-timeout "failed connect" \
         "http://127.0.0.1:${helper_port}/" --robots=0 --timeout=4
+    check ftp-timeout "failed connect" \
+        "ftp://127.0.0.1:${helper_port}/" --robots=0 --timeout=4
 fi
