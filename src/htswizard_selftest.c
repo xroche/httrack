@@ -230,6 +230,29 @@ static int st_wizardfilter(httrackp *opt, int argc, char **argv) {
           __LINE__);
     emits(&f, 0, 0, "h.example", fil, HTS_FALSE, "", __LINE__);
   }
+  /* a starry rule one byte too long for the slot is refused, not clipped */
+  {
+    const size_t urlmax = HTS_URLMAXSIZE * 2 - 1;
+    char *adr = malloct(urlmax + 1);
+    char *fil = malloct(urlmax + 1);
+    size_t fillen;
+
+    memset(adr, 'a', urlmax);
+    adr[urlmax] = '\0';
+    for (fillen = urlmax - 4; fillen <= urlmax - 3; fillen++) {
+      /* "-", adr, then fil with its three '*' grown to WIZARD_STAR */
+      const size_t len = 1 + urlmax + fillen + 3 * 4;
+
+      memset(fil, 'b', fillen);
+      memcpy(fil, "/***", 4);
+      fil[fillen] = '\0';
+      hts_wizard_answer_filter(&f, 0, HTS_WIZARD_IGNORE_LINK, adr, fil,
+                               HTS_FALSE);
+      assertf(f.len == (len < HTS_FILTER_SLOT_SIZE ? len : 0));
+    }
+    freet(adr);
+    freet(fil);
+  }
 
   /* the answers that add no filter at all */
   emits(&f, 0, -1, "foo.com", "/x", HTS_FALSE, "", __LINE__);
