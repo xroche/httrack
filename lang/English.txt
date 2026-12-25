@@ -287,7 +287,7 @@ Welcome to WinHTTrack!
 Action:
 Action:
 Max Depth
-Max Depth
+Maximum mirroring depth:
 Maximum external depth:
 Maximum external depth:
 Filters (refuse/accept links) :
@@ -469,13 +469,13 @@ Write internal links without query string
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Test all links (even forbidden ones)
-Test all links (even forbidden ones)
+Test validity of all links (even external ones)
 Try to catch all URLs (even in unknown tags/code)
-Try to catch all URLs (even in unknown tags/code)
+Attempt to detect all links (even in unknown tags/javascript code)
 Get HTML files first!
 Get HTML files first!
 Structure type (how links are saved)
-Structure type (how links are saved)
+Local Structure Type (how links are saved)
 Use a cache for updates
 Use a cache for updates
 Do not re-download locally erased files
@@ -491,7 +491,7 @@ Log files
 DOS names (8+3)
 DOS names (8+3)
 ISO9660 names (CDROM)
-ISO9660 names (CDROM)
+ISO9660 Names
 No error pages
 No error pages
 Primary Scan Rule
@@ -521,11 +521,11 @@ Additional HTTP Headers
 Default referer URL
 Default referer URL
 N# connections
-N# connections
+Number of connections
 Abandon host if error
-Abandon host if error
+Remove host if timeout
 Minimum transfer rate (B/s)
-Minimum transfer rate (B/s)
+Min Transfer Rate (B/s)
 Abandon host if too slow
 Abandon host if too slow
 Configure
@@ -547,7 +547,7 @@ Max size of any HTML file (B)
 Max size of any non-HTML file
 Max size of any non-HTML file
 Max site size
-Max site size
+Site size limit (B)
 Max time
 Max time
 Save prefs
