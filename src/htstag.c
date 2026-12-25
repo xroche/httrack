@@ -33,19 +33,8 @@ Please visit our Website: http://www.httrack.com
 
 #include <string.h>
 
-/* HTML whitespace, which has no \v */
-#define TAG_SPACES " \t\n\f\r"
-
-/* The spec folds CR into LF first, so CR is whitespace too. Never \v. NUL is
-   a space here, so `</title\0>` and `</script\0>` close their element. */
-static int tag_space(char c) {
-  return c == ' ' || c == '\t' || c == '\n' || c == '\f' || c == '\r' ||
-         c == '\0';
-}
-
-static int tag_alpha(char c) {
-  return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
-}
+/* NUL counts too, so `</title\0>` and `</script\0>` close their element. */
+static int tag_space(char c) { return hts_is_html_space(c) || c == '\0'; }
 
 static const char *skip_space(const char *s, const char *end) {
   while (s < end && tag_space(*s))
@@ -59,7 +48,7 @@ static const char *letters_then_stop(const char *s, const char *end,
                                      hts_span word) {
   const char *p = s;
 
-  while (p < end && tag_alpha(*p))
+  while (p < end && hts_isalpha(*p))
     p++;
   if (p == end || !(tag_space(*p) || *p == '/' || *p == '>'))
     return NULL;
@@ -241,7 +230,7 @@ hts_boolean hts_tag_read(hts_tag_page *page, const char *lt, hts_tag *tag) {
     return HTS_FALSE;
   s = lt + 1;
   /* 13.2.5.6 Tag open */
-  if (tag_alpha(*s))
+  if (hts_isalpha(*s))
     return tag_element(tag, HTS_TAG_START, lt, s, end);
   if (*s == '?')
     return tag_decl(tag, lt, end);
@@ -255,7 +244,7 @@ hts_boolean hts_tag_read(hts_tag_page *page, const char *lt, hts_tag *tag) {
     /* 13.2.5.7 End tag open: "</" at the input end is text */
     if (end - s < 2)
       return HTS_FALSE;
-    if (tag_alpha(s[1]))
+    if (hts_isalpha(s[1]))
       return tag_element(tag, HTS_TAG_END, lt, s + 1, end);
     return tag_decl(tag, lt, end);
   }
@@ -289,7 +278,8 @@ hts_boolean hts_tag_find(const hts_tag *tag, const char *name,
 }
 
 hts_boolean hts_tag_value_decode(const hts_tag_attr *attr, hts_buf out) {
-  const hts_span raw = hts_span_trim(attr->value, TAG_SPACES, TAG_SPACES);
+  const hts_span raw =
+      hts_span_trim(attr->value, HTS_HTML_SPACES, HTS_HTML_SPACES);
   hts_span v;
 
   if (!hts_buf_put_span(out, raw))
@@ -297,7 +287,7 @@ hts_boolean hts_tag_value_decode(const hts_tag_attr *attr, hts_buf out) {
   // cannot fail: a decoded entity is never longer than its source
   (void) !hts_unescapeEntities(out.p, out);
   // "&#32;x" trims to "x" only once decoded
-  v = hts_span_trim(hts_span_of(out.p), TAG_SPACES, TAG_SPACES);
+  v = hts_span_trim(hts_span_of(out.p), HTS_HTML_SPACES, HTS_HTML_SPACES);
   memmove(out.p, v.p, v.len);
   out.p[v.len] = '\0';
   return HTS_TRUE;

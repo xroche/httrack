@@ -701,13 +701,8 @@ char *hts_convertStringFromUTF8Strict(hts_span s, const char *charset) {
 
 #endif
 
-/* WHATWG prescan whitespace excludes VT. */
-static int is_html_space(char c) {
-  return c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f';
-}
-
 static int is_html_space_or_equal(char c) {
-  return is_html_space(c) || c == '=';
+  return hts_is_html_space(c) || c == '=';
 }
 
 static int is_html_space_or_equal_or_quote(char c) {
@@ -764,7 +759,7 @@ static char *charset_from_content(hts_span content) {
   size_t i;
 
   for (i = 0; i + 7 < len; i++) {
-    if ((i == 0 || is_html_space(s[i - 1]) || s[i - 1] == ';') &&
+    if ((i == 0 || hts_is_html_space(s[i - 1]) || s[i - 1] == ';') &&
         hts_strncasecmp(&s[i], "charset", 7) == 0 &&
         is_html_space_or_equal(s[i + 7])) {
       size_t j, val;
@@ -772,7 +767,7 @@ static char *charset_from_content(hts_span content) {
       for (j = i + 7; j < len && is_html_space_or_equal_or_quote(s[j]); j++)
         ;
       for (val = j; j < len && s[j] != '"' && s[j] != '\'' && s[j] != ';' &&
-                    !is_html_space(s[j]);
+                    !hts_is_html_space(s[j]);
            j++)
         ;
       if (j != val) {
@@ -805,26 +800,26 @@ static char *charset_from_meta(hts_span page, hts_boolean skip_comments) {
       continue;
     }
     if (html[i] != '<' || hts_strncasecmp(&html[i + 1], "meta", 4) != 0 ||
-        !is_html_space(html[i + 5])) {
+        !hts_is_html_space(html[i + 5])) {
       continue;
     }
     /* Attribute scan, strictly bounded by size. */
     for (j = i + 6; j < size && html[j] != '>';) {
       size_t name, name_len, val = 0, val_len = 0;
 
-      if (is_html_space(html[j]) || html[j] == '/') {
+      if (hts_is_html_space(html[j]) || html[j] == '/') {
         j++;
         continue;
       }
       for (name = j; j < size && html[j] != '=' && html[j] != '>' &&
-                     html[j] != '/' && !is_html_space(html[j]);
+                     html[j] != '/' && !hts_is_html_space(html[j]);
            j++)
         ;
       name_len = j - name;
-      for (; j < size && is_html_space(html[j]); j++)
+      for (; j < size && hts_is_html_space(html[j]); j++)
         ;
       if (j < size && html[j] == '=') {
-        for (j++; j < size && is_html_space(html[j]); j++)
+        for (j++; j < size && hts_is_html_space(html[j]); j++)
           ;
         if (j < size && (html[j] == '"' || html[j] == '\'')) {
           const char quote = html[j++];
@@ -837,8 +832,8 @@ static char *charset_from_meta(hts_span page, hts_boolean skip_comments) {
         } else {
           /* unquoted: ends at whitespace or '>' only (HTML5 prescan); '/'
              belongs to the value except as the tail of a self-close */
-          for (val = j; j < size && !is_html_space(html[j]) && html[j] != '>';
-               j++)
+          for (val = j;
+               j < size && !hts_is_html_space(html[j]) && html[j] != '>'; j++)
             ;
           val_len = j - val;
           if (val_len != 0 && j < size && html[j] == '>' &&
