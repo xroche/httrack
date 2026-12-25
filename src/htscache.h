@@ -83,10 +83,18 @@ htsblk cache_read(httrackp *opt, cache_back *cache, const char *adr,
 void cache_keep_previous(httrackp *opt, cache_back *cache, const char *url_adr,
                          const char *url_fil, const char *url_save);
 /* May the kept copy saved as PREV in the last mirror take the name TO? Not
-   when another link of this run is saved under PREV. */
+   when another link of this run is saved under PREV, unless it was parked. */
 HTS_CHECK_RESULT hts_boolean hts_kept_may_move(const httrackp *opt,
+                                               const cache_back *cache,
                                                const char *prev,
                                                const char *to);
+/* On update, move aside an earlier run's file at SAVE, the name ADR FIL gets
+   this run, unless it is that link's own. Call before anything writes SAVE. */
+void cache_park_kept(httrackp *opt, cache_back *cache, const char *adr,
+                     const char *fil, const char *save);
+/* Put each parked file back under its name, or delete it if the name was
+   taken, then free the table. */
+void cache_unpark(httrackp *opt, cache_back *cache);
 /* Move a kept copy from FROM to TO on update, making TO's folder. Call only
    after hts_kept_may_move(). Replaces a file at TO. Did it move? */
 HTS_CHECK_RESULT hts_boolean hts_move_kept(httrackp *opt, const char *from,

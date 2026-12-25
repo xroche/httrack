@@ -38,8 +38,7 @@ crawl() {
         "${@:2}" "$url" || true
 }
 
-# assert_fulls PAGE PASS N: the pass downloaded N files. A copy whose old name
-# another link took is downloaded, and nothing else is.
+# assert_fulls PAGE PASS N: the pass downloaded N files.
 assert_fulls() {
     local got
     got=$(grep -c NSWAP-FULL "$SRV_LOG" || true)
@@ -48,7 +47,7 @@ assert_fulls() {
 }
 
 # PAGE:LINKS:FULLS, where FULLS is what the first update downloads
-for spec in swap:2:1 chain:3:2; do
+for spec in swap:2:0 chain:3:0; do
     IFS=: read -r page links fulls <<<"$spec"
     printf '[%s] ..\t' "$page"
     out="${tmpdir}/${page}"

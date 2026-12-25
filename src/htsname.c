@@ -2412,6 +2412,8 @@ int url_savename(lien_adrfilsave *const afs, lien_adrfil *const former,
     if (former != NULL) /* the redirect seen before the pause may not recur */
       *former = kept;
   }
+  if (r == 0 && cache != NULL)
+    cache_park_kept(opt, cache, afs->af.adr, afs->af.fil, afs->save);
   return r;
 }
 

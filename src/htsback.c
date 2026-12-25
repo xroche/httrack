@@ -3233,7 +3233,7 @@ void back_delayed_move_previous(httrackp *opt, cache_back *cache,
                               HTS_BUF(prev), hts_buf_none());
   /* Defensive: back_kept_copy_blocked() already sent this request without a
      revalidation, so no 304 reaches here for a blocked copy. */
-  if (prev[0] == '\0' || !hts_kept_may_move(opt, prev, newname) ||
+  if (prev[0] == '\0' || !hts_kept_may_move(opt, cache, prev, newname) ||
       !hts_move_kept(opt, back->url_sav, newname))
     return;
   filenote(&opt->state.strc, newname, NULL);
@@ -3481,7 +3481,7 @@ static hts_boolean back_kept_copy_blocked(httrackp *opt, cache_back *cache,
   prev[0] = '\0';
   (void) cache_readex(opt, cache, adr, fil, NULL, HTS_BUF(location),
                       HTS_BUF(prev), 1);
-  return strnotempty(prev) && !hts_kept_may_move(opt, prev, save);
+  return strnotempty(prev) && !hts_kept_may_move(opt, cache, prev, save);
 }
 
 int back_add(struct_back *sback, httrackp *opt, cache_back *cache,

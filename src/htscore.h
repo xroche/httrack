@@ -236,6 +236,9 @@ struct cache_back {
   /** URLs whose previous entry this run already carried forward (#1421), so a
       retry of the same link does not store it again. */
   coucal kept;
+  /** On update: each save name this run gave out, to the earlier run's file
+      that was parked from it, or NULL. */
+  coucal parked;
   /* optional log files */
   FILE *log;
   FILE *errlog;

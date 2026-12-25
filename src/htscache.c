@@ -35,6 +35,7 @@ Please visit our Website: http://www.httrack.com
 
 /* specific definitions */
 #include "htscore.h"
+#include "htsback.h"
 #include "htsio.h"
 #include "htsbasenet.h"
 #include "htsmd5.h"
@@ -511,10 +512,75 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                                hts_buf return_save, int readonly,
                                hts_boolean include_kept);
 
-hts_boolean hts_kept_may_move(const httrackp *opt, const char *prev,
-                              const char *to) {
+/* Where the kept copy saved as PREV sits now: parked, or still at PREV. */
+static const char *cache_kept_file(const cache_back *cache, const char *prev) {
+  intptr_t tmp = 0;
+
+  return cache->parked != NULL && coucal_read(cache->parked, prev, &tmp) &&
+                 tmp != 0
+             ? (const char *) tmp
+             : prev;
+}
+
+hts_boolean hts_kept_may_move(const httrackp *opt, const cache_back *cache,
+                              const char *prev, const char *to) {
   /* a link of this run saved under prev may have written its bytes there */
-  return strcmp(prev, to) == 0 || !hts_savename_claimed(opt, prev);
+  return strcmp(prev, to) == 0 || cache_kept_file(cache, prev) != prev ||
+         !hts_savename_claimed(opt, prev);
+}
+
+void cache_park_kept(httrackp *opt, cache_back *cache, const char *adr,
+                     const char *fil, const char *save) {
+  char BIGSTK prev[HTS_URLMAXSIZE * 2];
+  char BIGSTK tmp[HTS_URLMAXSIZE * 2];
+  char catbuff[CATBUFF_SIZE];
+  char catbuff2[CATBUFF_SIZE];
+  char *parked = NULL;
+
+  if (cache->parked == NULL || cache->zipInput == NULL || !strnotempty(save) ||
+      IS_DELAYED_EXT(save) || coucal_read(cache->parked, save, NULL))
+    return;
+  /* First sight of save this run, so a file there is from an earlier run. */
+  if (fexist_utf8(fconv(catbuff, sizeof(catbuff), save))) {
+    prev[0] = '\0';
+    (void) cache_readex(opt, cache, adr, fil, NULL, hts_buf_none(),
+                        HTS_BUF(prev), 1);
+    /* with no previous name, the file may be this link's partial download */
+    if (prev[0] != '\0' && strcmp(prev, save) != 0 &&
+        back_spoolname(opt, HTS_BUF(tmp)) && structcheck_utf8(tmp) == 0 &&
+        RENAME(fconv(catbuff, sizeof(catbuff), save),
+               fconv(catbuff2, sizeof(catbuff2), tmp)) == 0) {
+      hts_log_print(opt, LOG_DEBUG, "File '%s' parked as '%s' on update", save,
+                    tmp);
+      parked = strdupt(tmp);
+    }
+  }
+  coucal_write(cache->parked, save, (intptr_t) parked);
+}
+
+void cache_unpark(httrackp *opt, cache_back *cache) {
+  char catbuff[CATBUFF_SIZE];
+  char catbuff2[CATBUFF_SIZE];
+  struct_coucal_enum e;
+  coucal_item *item;
+
+  if (cache->parked == NULL)
+    return;
+  e = coucal_enum_new(cache->parked);
+  while ((item = coucal_enum_next(&e)) != NULL) {
+    const char *const tmp = (const char *) item->value.ptr;
+
+    if (tmp == NULL)
+      continue;
+    /* back home if nothing took the name, else it is stale */
+    if (fexist_utf8(tmp) &&
+        (fexist_utf8(item->name) ||
+         RENAME(fconv(catbuff, sizeof(catbuff), tmp),
+                fconv(catbuff2, sizeof(catbuff2), item->name)) != 0))
+      (void) UNLINK(fconv(catbuff, sizeof(catbuff), tmp));
+    back_tmpdir_drop(tmp);
+  }
+  coucal_delete(&cache->parked);
 }
 
 hts_boolean hts_move_kept(httrackp *opt, const char *from, const char *to) {
@@ -707,6 +773,8 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
               !cache_return_save(&r, return_save, previous_save)) {
             r.statuscode = STATUSCODE_INVALID;
           }
+          /* the file the kept copy is in, which may be parked */
+          const char *const kept_file = cache_kept_file(cache, previous_save);
 
           /* Kept for its name alone: serving it, or building a conditional
              request from it, would stand in for a fetch that never happened. */
@@ -736,20 +804,20 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
 
             /* Ensure the file is present, because returning a reference to a missing file is useless! */
             if (!dataincache) { /* Data are supposed to be on disk */
-              if (!fexist_utf8(fconv(catbuff, sizeof(catbuff), previous_save))) {        // un fichier existe déja
+              if (!fexist_utf8(fconv(catbuff, sizeof(catbuff), kept_file))) {
                 if (!opt->norecatch) {
                   hts_log_print(opt, LOG_DEBUG, "Cache: could not find %s",
-                                previous_save);
+                                kept_file);
                   r.statuscode = STATUSCODE_INVALID;
                   strcpybuff(r.msg, "Previous cache file not found");
                 }
               } else if (!include_kept &&
                          fsize_utf8(fconv(catbuff, sizeof(catbuff),
-                                          previous_save)) != r.size) {
+                                          kept_file)) != r.size) {
                 /* A 304 would validate a cut copy, then delete it. */
                 hts_log_print(opt, LOG_DEBUG,
                               "Cache: %s does not have the cached size",
-                              previous_save);
+                              kept_file);
                 r.statuscode = STATUSCODE_INVALID;
                 strcpybuff(r.msg, "Previous cache file has another size");
               }
@@ -773,11 +841,10 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                 r.msg[0] = '\0';
 
                 // File exists on disk with declared cache name (this is expected!)
-                if (fexist_utf8(
-                        fconv(catbuff, sizeof(catbuff), previous_save))) {
+                if (fexist_utf8(fconv(catbuff, sizeof(catbuff), kept_file))) {
                   // Expected size ?
-                  const LLint fsize = fsize_utf8(
-                      fconv(catbuff, sizeof(catbuff), previous_save));
+                  const LLint fsize =
+                      fsize_utf8(fconv(catbuff, sizeof(catbuff), kept_file));
                   if (fsize == r.size) {
                     // Target name is the previous name, and the file looks good: nothing to do!
                     if (strcmp(previous_save, target_save) == 0) {
@@ -786,8 +853,9 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                     }
                     // Different filenames: rename now!
                     else {
-                      if (hts_kept_may_move(opt, previous_save, target_save) &&
-                          hts_move_kept(opt, previous_save, target_save)) {
+                      if (hts_kept_may_move(opt, cache, previous_save,
+                                            target_save) &&
+                          hts_move_kept(opt, kept_file, target_save)) {
                         ok = 1; // nothing left to do
                       } else {
                         r.statuscode = STATUSCODE_INVALID;
@@ -919,7 +987,7 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
               // We need to get bytes on memory, but the previous version is (supposed to be) on disk.
               if (!dataincache) {
                 // Empty previous save name, or file does not exist ?
-                if (!strnotempty(previous_save) || !fexist_utf8(previous_save)) {       // Pas de donnée en cache, bizarre car html!!!
+                if (!strnotempty(kept_file) || !fexist_utf8(kept_file)) {
                   // Hack: if error page data is missing (pre-3.45 releases), create one. We won't use it anyway.
                   if (!HTTP_IS_OK(r.statuscode)) {
                     const int size = 512;
@@ -952,7 +1020,8 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                   r.statuscode = STATUSCODE_INVALID;
                   strcpybuff(r.msg, "Cache Read Error : Bad Size");
                 } else { /* Read in memory from disk */
-                  FILE *const fp = FOPEN(fconv(catbuff, sizeof(catbuff), previous_save), "rb");
+                  FILE *const fp =
+                      FOPEN(fconv(catbuff, sizeof(catbuff), kept_file), "rb");
 
                   if (fp != NULL) {
                     r.adr = (char *) malloct(n + 1);

@@ -204,6 +204,7 @@ RUN_CALLBACK0(opt, end); \
     if (cache_kept) {                                                          \
       coucal_delete(&cache_kept);                                              \
     }                                                                          \
+    cache_unpark(opt, &cache);                                                 \
     if (template_header) {                                                     \
       freet(template_header);                                                  \
       template_header = NULL;                                                  \
@@ -2024,8 +2025,13 @@ static hts_boolean mirror_cache_tables_new(httrackp *opt, cache_back *cache,
   *hashtable = coucal_new(0);
   *tests = coucal_new(0);
   *kept = coucal_new(0);
-  if (*hashtable == NULL || *tests == NULL || *kept == NULL)
+  cache->parked = coucal_new(0);
+  if (*hashtable == NULL || *tests == NULL || *kept == NULL ||
+      cache->parked == NULL)
     return HTS_FALSE;
+  hts_set_hash_handler(cache->parked, opt);
+  coucal_set_name(cache->parked, "cache_parked");
+  coucal_value_is_malloc(cache->parked, 1);
   hts_set_hash_handler(*hashtable, opt);
   hts_set_hash_handler(*tests, opt);
   hts_set_hash_handler(*kept, opt);
@@ -2685,6 +2691,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
     rollback = HTS_TRUE;
     goto cleanup;
   }
+  cache_unpark(opt, &cache); /* before the purge, which may take them */
   listed = cache.lst != NULL;
   cache_lists_close(opt, &cache);
   // purger!

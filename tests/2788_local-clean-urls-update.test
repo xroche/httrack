@@ -91,12 +91,11 @@ assert_eq 'href="about/" href="node/12/" href="wiki/Main_Page/" href="blog/" hre
 
 # The same command without the option prints a warning, keeps today's names
 # and purges the old ones.
-# /about moves onto the name /about.php held, so only /about.php is fetched
+# /about takes the name /about.php held, which moves on, so neither is fetched
 # again.
 mark
 run off "$url" -O "$tmpdir/m" "${common[@]}"
-assert_eq 'REQ GET /about.php 200
-REQ GET /c 301
+assert_eq 'REQ GET /c 301
 REQ GET /missing 404
 REQ GET /moved 301
 REQ GET /moved2/ 301' "$(answers)" "off requests"

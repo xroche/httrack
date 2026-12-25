@@ -1,9 +1,8 @@
 #!/bin/bash
 #
 # An --update whose -N renames kept (304) files must never leave a file
-# holding another link's bytes (#2809). A kept copy replaces a stale file at
-# its new name, a copy whose old name another link took is fetched again, and
-# the next update fetches nothing.
+# holding another link's bytes (#2809). Kept copies that swap or chain names
+# all move without a download, and the next update fetches nothing.
 
 set -euo pipefail
 
@@ -55,10 +54,9 @@ na='%h%p/%n%[a].%t'
 nb='%h%p/%n%[b].%t'
 nd='%h%p/%[b]/%n.%t'
 # PAGE:LINKS:CONDS:FULLS:CONN[:ARG]: the first update sends CONDS conditional
-# requests and FULLS downloads. A copy whose old name another link took is
-# downloaded, so a swap downloads both. late finds its partner while its own
-# 304 is held. -%s must not keep a same-size file that is the partner's.
-for spec in swap:2:0:2:1 chain:3:1:2:1 dir:1:1:0:1 late:2:2:1:4 swap:2:0:2:1:-%s stray:1:1:0:1; do
+# requests and FULLS downloads. late finds its partner while its own 304 is
+# held. -%s must not keep a same-size file that is the partner's.
+for spec in swap:2:2:0:1 chain:3:3:0:1 dir:1:1:0:1 late:2:2:0:4 swap:2:2:0:1:-%s stray:1:1:0:1; do
     IFS=: read -r page links want_conds want_fulls conn extra <<<"$spec"
     printf '[%s%s] ..\t' "$page" "${extra:+ $extra}"
     out="${tmpdir}/${page}${extra}"

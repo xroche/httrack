@@ -1,0 +1,62 @@
+#!/bin/bash
+#
+# An --update whose -N makes kept files chain names parks the file at a name
+# before its new link takes it, so nothing is downloaded again. Unchanged names
+# park nothing, and a parked file no link takes goes back under its name.
+
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_park.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+local_server_start
+
+out="${tmpdir}/m"
+base="${out}/127.0.0.1_${SRV_PORT}/nswap"
+url="http://127.0.0.1:${SRV_PORT}/nswap/chain.html"
+na='%h%p/%n%[a].%t'
+nb='%h%p/%n%[b].%t'
+
+# crawl PASS ARGS...: one pass over $url into $out, with debug lines.
+crawl() {
+    : >"$SRV_LOG"
+    local_crawl --log "${tmpdir}/log_$1" -O "$out" --quiet -Z \
+        --disable-security-limits --robots=0 --timeout=30 --retries=1 \
+        "${@:2}" "$url" || true
+}
+
+# check PASS PARKED FILE:A...: the pass parked PARKED files, downloaded no
+# PDF, left no parked file behind, and each FILE holds the PDF of query a=A.
+check() {
+    local pass="$1" want="$2" got spec
+    got=$(grep -ac "' parked as '" "${out}/hts-log.txt" || true)
+    test "$got" -eq "$want" ||
+        fail_dump "${pass}: ${got} files parked, want ${want}" "${out}/hts-log.txt"
+    got=$(grep -c NSWAP-FULL "$SRV_LOG" || true)
+    test "$got" -eq 0 || fail_dump "${pass}: ${got} downloads" "$SRV_LOG"
+    test ! -e "${out}/~hts-tmp" || fail "${pass}: ~hts-tmp left behind"
+    for spec in "${@:3}"; do
+        grep -qx "nswap a=${spec#*:}&b=.*" "${base}/${spec%:*}.pdf" ||
+            fail_dump "${pass}: ${spec%:*}.pdf does not hold a=${spec#*:}" \
+                "${base}/${spec%:*}.pdf"
+    done
+}
+
+local_crawl --log "${tmpdir}/log_first" -O "$out" --quiet \
+    --disable-security-limits --robots=0 -N "$na" "$url" || true
+: >"$SRV_LOG"
+check first 0 p1:1 p2:2 p3:3
+crawl same --update -N "$na"
+check same 0 p1:1 p2:2 p3:3
+# p2 and p3 hold the copies that move on
+crawl moved --update -N "$nb"
+check moved 2 p2:1 p3:2 p4:3
+# the links that would take p2 and p3 are refused
+crawl refused --update -X0 -N "$na" '-mime:application/pdf'
+check refused 2 p2:1 p3:2 p4:3
