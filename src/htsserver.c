@@ -1972,7 +1972,9 @@ static const char *start_mirror(const char *arg, const String *fspath,
          them and this server reads them back (#1314). */
       ini_rebase_lists((char *) adrw, -1, &profile);
       count = (int) StringLength(profile);
-      if (hts_fwrite_exact(StringBuff(profile), (size_t) count, fp)) {
+      /* A write that fits the stdio buffer only fails at the flush. */
+      if (hts_fwrite_exact(StringBuff(profile), (size_t) count, fp) &&
+          fflush(fp) == 0) {
 
         /* Wipe the doit.log file, useless here (all options are replicated) and
            even a bit annoying (duplicate/ghost options)

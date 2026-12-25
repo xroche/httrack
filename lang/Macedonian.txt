@@ -1320,3 +1320,73 @@ Host that the last two rules apply to
 Host that the last two rules apply to
 File transfer to show
 File transfer to show
+and %1 more
+и уште %1
+Sound and notice when a mirror ends
+Звук и известување кога ќе заврши копирањето на сајтот
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+Оваа датотека не е зачувана, бидејќи HTTraQt не може да ја запише или бидејќи е линк:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Копирањето на сајтот не започна, бидејќи полето Веб адреси содржи зборови кои HTTraQt не ги предава на јадрото на програмата:\n\n%1\n\nОтстранете ги, па обидете се повторно.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+Копирањето на сајтот не започна, бидејќи HTTrack не може да го користи овој збор од полето Веб адреси:\n\n%1\n\nПоправете го или отстранете го овој збор, па обидете се повторно. Не ставајте адреса во двојни наводници.
+(%1 more characters not shown)
+(уште %1 знаци не се прикажани)
+Links that failed on the network: %d
+Линкови што не успеаја на мрежата: %d
+and %d more, see the log file.
+и уште %d, види ја log датотеката.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+Копирањето на сајтот сега користи најмногу %1 конекции, %2 бајти/с и %3 нови конекции во секунда.
+These options were lowered to the safety limits:
+Овие опции беа намалени до безбедносните ограничувања:
+These options were refused and did not change:
+Овие опции беа одбиени и не се променија:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+Прелистувачот заврши на %s, а не на сајтот од кој почнавте. Проверете ја адресата пред да продолжите.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+Не е симнато ништо ново, па ниедна датотека не е променета.\nВиди ги log датотеките за причината.
+Cannot open a web browser for %1
+Не може да се отвори веб прелистувач за %1
+This number is too large, or written in a way HTTrack cannot read.
+Овој број е преголем или е напишан на начин што HTTrack не може да го прочита.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Qt интерфејс: Eduard Kalinowski и Xavier Roche
+HTTrack stopped the mirror because of an error.
+HTTrack го запре копирањето на сајтот поради грешка.
+The cache in the hts-cache folder could not be written.
+Кешот во фолдерот hts-cache не можеше да се запише.
+Could not connect to the server. Check the address and your network.
+Не може да се поврзе со серверот. Проверете ја адресата и вашата мрежа.
+The site's name could not be found. Check the address and your network.
+Името на сајтот не е пронајдено. Проверете ја адресата и вашата мрежа.
+The mirror reached its maximum number of links.
+Копирањето на сајтот го достигна максималниот број на линкови.
+The size limit stopped the mirror before anything was downloaded.
+Ограничувањето на големината го запре копирањето на сајтот пред да се симне нешто.
+The time limit stopped the mirror before anything was downloaded.
+Ограничувањето на времето го запре копирањето на сајтот пред да се симне нешто.
+Could not connect to the proxy. Check your proxy settings.
+Не може да се поврзе со proxy серверот. Проверете ги proxy сетинзите.
+The mirror was stopped before anything was downloaded.
+Копирањето на сајтот беше запрено пред да се симне нешто.
+The WARC archive could not be written completely.
+WARC архивата не можеше да се запише целосно.
+The file %s could not be written.
+Датотеката %s не можеше да се запише.
+Recent projects
+Неодамнешни проекти
+HTTrack ignores these words from the Scan Rules box:
+HTTrack ги игнорира овие зборови од полето Scan филтри:
+Start the mirror anyway?
+Сепак да започне копирањето на сајтот?
+Use the system proxy: %1
+Користи го системскиот proxy: %1
+This transfer is over.
+Овој трансфер заврши.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+Структурата дефинирана од корисникот не е искористена: таа е празна, предолга или одбиена од јадрото на програмата.\nКопирањето на сајтот ќе ги користи стандардните имиња.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Мрежата на Windows (Winsock) не можеше да се стартува, па копирањето на сајтот не може да работи.

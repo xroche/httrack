@@ -1320,3 +1320,73 @@ Host that the last two rules apply to
 Host that the last two rules apply to
 File transfer to show
 File transfer to show
+and %1 more
+a ešte %1
+Sound and notice when a mirror ends
+Zvuk a oznámenie po skončení kopírovania
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+Tento súbor nebol uložený, pretože ho HTTraQt nemôže zapísať, alebo je to odkaz:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Kopírovanie nebolo spustené, pretože políčko Adresa www obsahuje slová, ktoré HTTraQt neodovzdá jadru programu:\n\n%1\n\nOdstráňte ich a skúste to znova.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+Kopírovanie nebolo spustené, pretože HTTrack nemôže použiť toto slovo z políčka Adresa www:\n\n%1\n\nOpravte alebo odstráňte toto slovo a skúste to znova. Nedávajte adresu do dvojitých úvodzoviek.
+(%1 more characters not shown)
+(nezobrazené znaky: %1)
+Links that failed on the network: %d
+Linky, ktoré zlyhali v sieti: %d
+and %d more, see the log file.
+a ešte %d, pozrite protokol.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+Kopírovanie teraz používa najviac %1 spojení, %2 bajtov/s a %3 nových spojení za sekundu.
+These options were lowered to the safety limits:
+Tieto voľby boli znížené na bezpečnostné limity:
+These options were refused and did not change:
+Tieto voľby boli odmietnuté a nezmenili sa:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+Prehliadač skončil na %s, nie na stránke, z ktorej ste vyšli. Pred pokračovaním skontrolujte adresu.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+Nič nové nebolo stiahnuté, preto sa žiadne súbory nezmenili.\nPríčinu nájdete v protokoloch.
+Cannot open a web browser for %1
+Nedá sa otvoriť webový prehliadač pre %1
+This number is too large, or written in a way HTTrack cannot read.
+Toto číslo je príliš veľké alebo zapísané spôsobom, ktorý HTTrack nevie prečítať.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Rozhranie Qt: Eduard Kalinowski a Xavier Roche
+HTTrack stopped the mirror because of an error.
+HTTrack zastavil kopírovanie pre chybu.
+The cache in the hts-cache folder could not be written.
+Cache v priečinku hts-cache sa nepodarilo zapísať.
+Could not connect to the server. Check the address and your network.
+Nedá sa pripojiť k serveru. Skontrolujte adresu a svoju sieť.
+The site's name could not be found. Check the address and your network.
+Názov stránky sa nenašiel. Skontrolujte adresu a svoju sieť.
+The mirror reached its maximum number of links.
+Kopírovanie dosiahlo maximálny počet linkov.
+The size limit stopped the mirror before anything was downloaded.
+Limit veľkosti zastavil kopírovanie skôr, než sa čokoľvek stiahlo.
+The time limit stopped the mirror before anything was downloaded.
+Časový limit zastavil kopírovanie skôr, než sa čokoľvek stiahlo.
+Could not connect to the proxy. Check your proxy settings.
+Nedá sa pripojiť k proxy. Skontrolujte nastavenie proxy.
+The mirror was stopped before anything was downloaded.
+Kopírovanie bolo zastavené skôr, než sa čokoľvek stiahlo.
+The WARC archive could not be written completely.
+Archív WARC sa nepodarilo zapísať celý.
+The file %s could not be written.
+Súbor %s sa nepodarilo zapísať.
+Recent projects
+Nedávne projekty
+HTTrack ignores these words from the Scan Rules box:
+HTTrack ignoruje tieto slová z políčka Pravidlá pre vyhľadávanie:
+Start the mirror anyway?
+Spustiť kopírovanie aj tak?
+Use the system proxy: %1
+Použiť systémovú proxy: %1
+This transfer is over.
+Tento prenos sa skončil.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+Štruktúra definovaná užívateľom nebola použitá: je prázdna, príliš dlhá, alebo ju jadro programu odmietlo.\nKopírovanie použije predvolené pomenovanie.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Sieťové rozhranie Windows (Winsock) sa nepodarilo spustiť, takže kopírovanie nemôže bežať.
