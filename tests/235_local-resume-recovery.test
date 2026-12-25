@@ -108,9 +108,12 @@ run_with_timeout 120 httrack -O "$out" --quiet --disable-security-limits \
     --robots=0 --timeout=30 -c1 --retries=0 --continue \
     "${BASEURL}/resume206loop/index.html" >"${out}.log2" 2>&1 || rc=$?
 test "$rc" -ne 124 || fail "the crawl never terminated; the restart is unbounded"
-grep -q 'Unusable partial-content range' <"${out}/hts-log.txt" || fail "the resume was never rejected; the latch was not exercised"
+grep -q "Unusable partial-content range.*have ${have} bytes" <"${out}/hts-log.txt" || fail "the resume was never rejected; the latch was not exercised"
 restarts=$(count_matching_lines 'Restarting whole file' <"${out}/hts-log.txt")
 test "$restarts" -eq 1 || fail "${restarts} free restarts, expected exactly 1 (latch)"
+# The resumed partial must go, or the next run takes it as complete.
+test -z "$(find "$out" -name blob.bin)" ||
+    fail "the rejected partial was kept ($(blob_size "$out") bytes)"
 echo "OK (1 free restart, then bounded)"
 
 # --- the latch rides a re-record, and the budget survives the restart --------

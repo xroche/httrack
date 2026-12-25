@@ -1,0 +1,56 @@
+#!/bin/bash
+# An update that sends no Range and gets a 206 with an unusable range must
+# keep the copy saved by the previous run.
+set -eu
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3083.XXXXXX") || exit 1
+cleanup() {
+    rm -rf "$tmpdir"
+}
+cleanup_push cleanup
+
+require_httrack
+local_server_start
+
+files="star.bin undershort.bin missing.bin"
+urls=()
+for f in $files; do
+    urls+=("${BASEURL}/badpartial/${f}")
+done
+
+out="${tmpdir}/out"
+crawl() { # crawl <label> [httrack args...]
+    local label=$1
+    shift
+    local_crawl --log "${tmpdir}/crawl-${label}.log" "${urls[@]}" \
+        -O "$out" --quiet --robots=0 --timeout=30 "$@" ||
+        fail "$label: crawl failed"
+}
+
+first_line() { # first_line <file>: its first line, empty when missing
+    test -f "$1" && sed -n 1p "$1"
+    return 0
+}
+
+crawl first
+host="${out}/127.0.0.1_${SRV_PORT}/badpartial"
+for f in $files; do
+    test "$(first_line "${host}/${f}")" = BADPART-V1 ||
+        fail "first crawl: ${f} is not v1"
+    cp "${host}/${f}" "${tmpdir}/${f}"
+done
+
+crawl update --update --retries=1
+
+for f in $files; do
+    # Without this line the guard was never reached and the check proves nothing.
+    command grep -q "Unusable partial-content range for .*/badpartial/${f} " \
+        "${out}/hts-log.txt" || fail "${f}: the broken 206 never reached the range check"
+    test -f "${host}/${f}" || fail "${f}: the saved copy was deleted"
+    cmp -s "${tmpdir}/${f}" "${host}/${f}" ||
+        fail "${f}: the saved copy changed ($(size_of "${host}/${f}") bytes)"
+done
+ok "an unusable 206 keeps the saved star, understated and missing-range copies"

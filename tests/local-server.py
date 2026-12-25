@@ -1848,6 +1848,32 @@ class Handler(SimpleHTTPRequestHandler):
         else:
             self.u16_send(500, b"")
 
+    # 3083: a 206 nobody asked for, with a range the engine cannot use. Pass 1
+    # is a plain 200; every later fetch gets the broken 206 with a new body.
+    BADPART_V1 = b"BADPART-V1\n" + bytes((i * 7 + 3) % 256 for i in range(3000))
+    BADPART_V2 = b"BADPART-V2\n" + bytes((i * 11 + 5) % 256 for i in range(3000))
+    BADPART_RANGES = {
+        "star": "bytes */%d" % len(BADPART_V2),
+        "undershort": "bytes 0-9/10",
+        "missing": None,
+    }
+
+    def route_badpartial(self, path):
+        name = os.path.splitext(os.path.basename(path))[0]
+        if self.refetch_pass() == 1:
+            self.send_raw(self.BADPART_V1, "application/octet-stream")
+            return
+        crange = self.BADPART_RANGES[name]
+        extra = (("Content-Range", crange),) if crange is not None else ()
+        # a short Content-Length, then the whole body
+        self.send_response(206, "Partial Content")
+        self.send_header("Content-Type", "application/octet-stream")
+        for k, v in extra:
+            self.send_header(k, v)
+        self.send_header("Content-Length", "100")
+        self.end_headers()
+        self.wfile.write(self.BADPART_V2)
+
     # 256 KB: past stdio's buffer, so the write itself reaches the disk.
     DISKFULL_BIN = b"DISKFULL\n" + b"\x41\x42\x43\x44" * 65536
 
@@ -7147,6 +7173,9 @@ class Handler(SimpleHTTPRequestHandler):
             return True
         if path.startswith(("/keepalive/", "/kalist/")):
             self.route_keepalive(path)
+            return True
+        if path.startswith("/badpartial/"):
+            self.route_badpartial(path)
             return True
         if path.startswith("/oversize/"):
             if path == "/oversize/index.html":
