@@ -126,7 +126,8 @@ you why.</p>
 site.</li>
 <li>Click "Log in with a browser...". A browser window opens on this address.</li>
 <li>Log in to the site as usual. If there is a CAPTCHA, solve it. Then click
-"Done".</li>
+"Done". Google accounts do not work in this window, because Google refuses embedded
+browsers.</li>
 <li>HTTraQt saves the login when the crawl starts.</li>
 </ol>
 
@@ -134,8 +135,8 @@ site.</li>
 asks "Log in now in a browser window?". Log in again in that window. HTTraQt adds the new
 cookies to the same login, and the crawl goes on.</p>
 
-<p>The button needs Qt WebEngine. The macOS app and the usual Linux builds have it. A
-Linux package built without Qt WebEngine has no button, so use the
+<p>The button needs Qt WebEngine. The Windows and macOS packages and the usual Linux
+builds have it. A Linux package built without Qt WebEngine has no button, so use the
 <a href="#manual">manual method</a> instead.</p>
 
 <h2 id="webhttrack">WebHTTrack: paste the request of your browser</h2>
