@@ -3708,6 +3708,49 @@ static void clean_urls_link(const httrackp *opt, hts_buf link) {
     (void) !hts_buf_try_cpy(link, "./");
 }
 
+/* Write codebase= and the tag up to P_FLUSH, and leave the class file name in
+   TEMPO. A non-NULL ADR makes codebase absolute. *DOTS counts '.' made '/'. */
+static void emit_applet_codebase(parse_state *const ps, httrackp *const opt,
+                                 const htsblk *const r, const hts_buf tempo,
+                                 int *const dots, const char *const p_flush,
+                                 const char *const adr) {
+  char BIGSTK tempo_pat[HTS_URLMAXSIZE * 2];
+  char *a = strrchr(tempo.p, '/');
+
+  tempo_pat[0] = '\0';
+  // turn '/' back into '.' in the class name
+  for (; *dots > 0 && a != NULL; (*dots)--) {
+    *a = '.';
+    a = strrchr(tempo.p, '/');
+  }
+  if (*dots > 0) {
+    hts_log_print(opt, LOG_WARNING,
+                  "Error: can not rewind java path %s, check html code",
+                  tempo.p);
+  }
+  if (a != NULL) {
+    hts_buf_catn(HTS_BUF(tempo_pat), tempo.p, (size_t) (a - tempo.p) + 1);
+    memmove(tempo.p, a + 1, strlen(a + 1) + 1);
+  }
+  if (strnotempty(tempo_pat)) {
+    sink_add(&ps->sink, "codebase=\"");
+    if (adr != NULL) {
+      sink_add_absolute_url(&ps->sink, adr, tempo_pat, opt->passprivacy,
+                            HTS_TRUE);
+    } else {
+      sink_add_htmlescaped(&ps->sink, tempo_pat);
+    }
+    sink_add(&ps->sink, "\" ");
+  }
+  // the page picks this span's width, so it goes to the growable output
+  if (p_flush > ps->lastsaved) {
+    sink_add_n(&ps->sink, hts_span_at(served_at(ps->served, r, ps->lastsaved),
+                                      htssafe_strnlen_(
+                                          ps->lastsaved,
+                                          (size_t) (p_flush - ps->lastsaved))));
+  }
+}
+
 /* Write the captured link into the output as opt->urlmode asks. Writes
    ps->sink and ps->lastsaved, and updates *ADD_CLASS_DOTS_TO_PATCH_IO.
    Returns EADR, moved past the attribute for a <base>. */
@@ -3840,58 +3883,10 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
         // as below: copy codebase and base
         if (p_flush) {
           char BIGSTK tempo[HTS_URLMAXSIZE * 2];
-          char BIGSTK tempo_pat[HTS_URLMAXSIZE * 2];
 
-          // compute the path
-          tempo_pat[0] = '\0';
           strcpybuff(tempo, afs->af.fil);
-          {
-            char *a = strrchr(tempo, '/');
-
-            // Example: we converted code="x.y.z.foo.class" into
-            // "x/y/z/foo.class" we have to do the contrary now
-            if (add_class_dots_to_patch > 0) {
-              while ((add_class_dots_to_patch > 0) && (a)) {
-                *a = '.'; // convert "false" java / into .
-                add_class_dots_to_patch--;
-                a = strrchr(tempo, '/');
-              }
-              // if add_class_dots_to_patch, this is because there is a
-              // problem!!
-              if (add_class_dots_to_patch) {
-                hts_log_print(
-                    opt, LOG_WARNING,
-                    "Error: can not rewind java path %s, check html code",
-                    tempo);
-              }
-            }
-            // Cut path/filename
-            if (a) {
-              char BIGSTK tempo2[HTS_URLMAXSIZE * 2];
-
-              strcpybuff(tempo2, a + 1);                      // file
-              strncatbuff(tempo_pat, tempo, (a - tempo) + 1); // path
-              strcpybuff(tempo, tempo2);                      // file
-            }
-          }
-
-          // write codebase="path"
-          if (strnotempty(tempo_pat)) {
-            sink_add(&ps->sink, "codebase=\"");
-            sink_add_absolute_url(&ps->sink, afs->af.adr, tempo_pat,
-                                  opt->passprivacy, HTS_TRUE);
-            sink_add(&ps->sink, "\" ");
-          }
-
-          /* The page picks this span's width, so it
-             goes to the growable output. */
-          if (p_flush > ps->lastsaved) {
-            sink_add_n(&ps->sink,
-                       hts_span_at(served_at(ps->served, r, ps->lastsaved),
-                                   htssafe_strnlen_(
-                                       ps->lastsaved,
-                                       (size_t) (p_flush - ps->lastsaved))));
-          }
+          emit_applet_codebase(ps, opt, r, HTS_BUF(tempo),
+                               &add_class_dots_to_patch, p_flush, afs->af.adr);
           sink_add_url_htmlescaped(&ps->sink, tempo);
         }
       }
@@ -3988,55 +3983,8 @@ capture_rewrite(parse_state *const ps, const parse_link *const lk,
       if (lk->p_type == HTS_LINK_APPLET_CODE) {
 
         if (p_flush) {
-          char BIGSTK tempo_pat[HTS_URLMAXSIZE * 2];
-
-          tempo_pat[0] = '\0';
-          {
-            char *a = strrchr(tempo, '/');
-
-            // Example: we converted code="x.y.z.foo.class" into
-            // "x/y/z/foo.class" we have to do the contrary now
-            if (add_class_dots_to_patch > 0) {
-              while ((add_class_dots_to_patch > 0) && (a)) {
-                *a = '.'; // convert "false" java / into .
-                add_class_dots_to_patch--;
-                a = strrchr(tempo, '/');
-              }
-              // if add_class_dots_to_patch, this is because there is a
-              // problem!!
-              if (add_class_dots_to_patch) {
-                hts_log_print(
-                    opt, LOG_WARNING,
-                    "Error: can not rewind java path %s, check html code",
-                    tempo);
-              }
-            }
-
-            if (a) {
-              char BIGSTK tempo2[HTS_URLMAXSIZE * 2];
-
-              strcpybuff(tempo2, a + 1);
-              strncatbuff(tempo_pat, tempo, a - tempo + 1); // path
-              strcpybuff(tempo, tempo2);                    // file
-            }
-          }
-
-          // write codebase="path"
-          if (strnotempty(tempo_pat)) {
-            sink_add(&ps->sink, "codebase=\"");
-            sink_add_htmlescaped(&ps->sink, tempo_pat);
-            sink_add(&ps->sink, "\" ");
-          }
-
-          /* The page picks this span's width, so it
-             goes to the growable output. */
-          if (p_flush > ps->lastsaved) {
-            sink_add_n(&ps->sink,
-                       hts_span_at(served_at(ps->served, r, ps->lastsaved),
-                                   htssafe_strnlen_(
-                                       ps->lastsaved,
-                                       (size_t) (p_flush - ps->lastsaved))));
-          }
+          emit_applet_codebase(ps, opt, r, HTS_BUF(tempo),
+                               &add_class_dots_to_patch, p_flush, NULL);
         }
       }
 

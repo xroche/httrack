@@ -2286,7 +2286,8 @@ static size_t arcAppendLine(hts_buf line, size_t len, hts_span raw) {
 static hts_boolean arcDataHoldsARecord(PT_Index__Arc index, long int from,
                                        long int to) {
   char buffer[32768];
-  char line[ARC_LINE_MAX + 1];
+  /* zeroed: the analyzer does not see arcAppendLine() write through hts_buf */
+  char line[ARC_LINE_MAX + 1] = "";
   long int base = from; /* offset buffer[0] was read from */
   size_t lineLen = 0;
 
