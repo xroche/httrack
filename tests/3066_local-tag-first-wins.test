@@ -1,0 +1,121 @@
+#!/bin/bash
+# As in browsers, the first <base href> of a page wins, and of two attributes
+# with one name only the first is read; the second is copied as it is.
+set -euo pipefail
+
+# shellcheck source=tests/crawllib.sh
+. "${0%"${0##*/}"}./crawllib.sh"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3066.XXXXXX") || exit 1
+cleanup_push rm -rf "$tmp"
+
+links=
+checks=()
+dirty=()
+files=()
+# page NAME HTML: @F (found) and @N (not found) become NAME-f.html and
+# NAME-n.html. A dirty-* page is checked by the second crawl, the -%P one.
+page() {
+    local html=${2//@F/$1-f.html}
+    printf '%b' "${html//@N/$1-n.html}" >"$tmp/$1.html"
+    printf 'target\n' >"$tmp/$1-f.html"
+    printf 'target\n' >"$tmp/$1-n.html"
+    links="$links<a href=\"$1.html\">$1</a>\n"
+    if [[ $1 == dirty-* ]]; then
+        [[ $2 != *@F* ]] || dirty+=(--found "$1-f.html")
+        [[ $2 != *@N* ]] || dirty+=(--not-found "$1-n.html")
+        return
+    fi
+    [[ $2 != *@F* ]] || checks+=(--found "$1-f.html")
+    [[ $2 != *@N* ]] || checks+=(--not-found "$1-n.html")
+}
+# target PATH found|not-found: a file a link may resolve to
+target() {
+    mkdir -p "$(dirname "$tmp/$1")"
+    printf 'target\n' >"$tmp/$1"
+    checks+=("--$2" "$1")
+}
+
+# the base of a page is reset for the next one, so this page goes first
+page base-reset-a '<base href="b1/"><a href=base-reset-a-g.html>t</a>'
+target b1/base-reset-a-g.html found
+
+# of two attributes with one name, only the first is read
+page dup-href '<a href=@F href="@N ">t</a>'
+files+=(--file-matches dup-href.html '^<a href=dup-href-f\.html href="dup-href-n\.html ">t</a>$')
+page dup-case '<a HREF=@F href="@N ">t</a>'
+page dup-case-src '<img SRC=@F Src="@N ">'
+page dup-empty '<a href="" href="@N ">t</a><a href=@F>u</a>'
+files+=(--file-matches dup-empty.html '^<a href="#" href="dup-empty-n\.html ">t</a>')
+page dup-novalue '<img src src="@N "><a href=@F>u</a>'
+page dup-between '<img src=@F alt=x src="@N ">'
+page dup-handler "<a onclick=\"window.location='@F'\" onclick=\"window.location='@N '\">t</a>"
+page dup-handler-case "<a onClick=\"window.location='@F'\" ONCLICK=\"window.location='@N '\">t</a>"
+files+=(--file-matches dup-handler-case.html "ONCLICK=\"window\.location='dup-handler-case-n\\.html '\">t</a>")
+page dup-style '<p style="background:url(@F)" style="background:url(@N )">t</p>'
+page dup-xlink '<svg><image xlink:href=@F XLINK:HREF="@N "/></svg>'
+# the page ends inside the tag, after both values
+page dup-cut '<a href=@F href="@N " '
+# hotspot1 and hotspot2 are two names
+page dup-hotspot '<x hotspot1=@F hotspot2=dup-hotspot-g.html>'
+target dup-hotspot-g.html found
+# an applet's first code= and first codebase= are read
+page dup-applet-cb '<applet code=dup-applet-cb.class codebase=c1 codebase=c2>'
+target c1/dup-applet-cb.class found
+target c2/dup-applet-cb.class not-found
+page dup-applet-cb-self '<applet code=dup-applet-cb-self.class codebase="c1/" codebase="c2/"/>'
+target c1/dup-applet-cb-self.class found
+target c2/dup-applet-cb-self.class not-found
+page dup-applet-code '<applet code=dup-applet-code-a.class code=dup-applet-code-b.class codebase=c1 />'
+target c1/dup-applet-code-a.class found
+target c1/dup-applet-code-b.class not-found
+# a codebase after the first one is not moved in front of code=
+page dup-applet-late '<applet codebase=c1 code=dup-applet-late.class codebase=c2 />'
+target c1/dup-applet-late.class found
+target c2/dup-applet-late.class not-found
+files+=(--file-matches dup-applet-late.html '^<applet  codebase="c1/" code=dup-applet-late\.class codebase=c2 />$')
+page dup-applet-empty '<applet code=dup-applet-empty.class codebase codebase=c2>'
+target dup-applet-empty.class found
+target c2/dup-applet-empty.class not-found
+# -%P reads no value of a second attribute
+page dirty-dup-codebase '<p codebase="@F" codebase="@N">t</p>'
+page dirty-dup-content '<meta http-equiv=refresh content="0; URL=@F" content="@N">'
+
+# the first <base> with an href is the page's base
+page base-two '<base href="c1/"><base href="c2/"><a href=base-two-g.html>t</a>'
+target c1/base-two-g.html found
+target c2/base-two-g.html not-found
+files+=(--file-matches base-two.html '^<base href=""><base href="c2/"><a href=c1/base-two-g\.html>')
+page base-nohref '<base target=_self><base href="c1/"><a href=base-nohref-g.html>t</a>'
+target c1/base-nohref-g.html found
+page base-novalue '<base href><base href="c2/"><a href=@F>t</a>'
+target c2/base-novalue-f.html not-found
+page base-empty '<base href=""><base href="c2/"><a href=@F>t</a>'
+target c2/base-empty-f.html not-found
+page base-in-tag '<base HREF="c1/" href="c2/"><a href=base-in-tag-g.html>t</a>'
+target c1/base-in-tag-g.html found
+target c2/base-in-tag-g.html not-found
+# links before the second base already resolve against the first
+page base-between '<base href="c1/"><a href=base-between-g.html>t</a><base href="c2/"><a href=base-between-h.html>u</a>'
+target c1/base-between-g.html found
+target c1/base-between-h.html found
+target c2/base-between-h.html not-found
+page base-cut '<base href="c1/"><a href=base-cut-g.html>t</a><base href="c2/" '
+target c1/base-cut-g.html found
+# xml:base is ignored in HTML, and a written base sets nothing
+page base-xml '<p xml:base="c2/"><a href=@F>t</a></p>'
+page base-written "<base href=\"c1/\"><script>document.write('<base href=\"base-written-w.html\">');</script><a href=base-written-g.html>t</a>"
+target c1/base-written-g.html found
+printf 'target\n' >"$tmp/c1/base-written-w.html"
+
+# no base yet on this page, and its own base still counts
+page base-reset-b '<a href=@F>t</a><base href="b2/"><a href=base-reset-b-g.html>u</a>'
+target b2/base-reset-b-g.html found
+
+printf '<html><body>\n%b</body></html>\n' "$links" >"$tmp/index.html"
+
+# -%P0 first, then the default crawl, which is the -%P one
+bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
+    --errors 0 "${checks[@]}" "${files[@]}" httrack 'BASEURL/index.html' -r3 -%P0
+bash "$top_srcdir/tests/local-crawl.sh" --root "$(nativepath "$tmp")" \
+    --errors 0 "${dirty[@]}" "${files[@]}" httrack 'BASEURL/index.html' -r3
