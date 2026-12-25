@@ -134,7 +134,7 @@ HTS_UNUSED static const char *jump_protocol_and_auth(const char *source) {
   if (strcmp(source, "file://") == 0)
     return source;
   a = jump_protocol(source);
-  trytofind = hts_userinfo_end(a, "/?#\\");
+  trytofind = hts_userinfo_end(a, "/");
   return (trytofind != NULL) ? trytofind : a;
 }
 
