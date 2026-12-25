@@ -182,8 +182,7 @@ char *hts_moved_page_to(const char *url) {
    no taken name ends such a chain. */
 #define HTS_ALIAS_HOPS_MAX 7
 
-/* Copy the crawl fields of link ptr onto the link just recorded in its place,
-   with the given depth and retry count. */
+/* Copy link ptr's crawl fields onto the link just recorded in its place. */
 static void inherit_link(httrackp *opt, int ptr, int numero_passe, int depth,
                          int retry) {
   heap_top(opt)->link_import = 0; // normal mode

@@ -3657,7 +3657,6 @@ static void owned_begin(httrackp *opt) {
 void hts_owned_end(httrackp *opt) {
   hts_mutexlock(&owned_mutex);
   coucal_delete((coucal *) &opt->owned_files);
-  opt->owned_files = NULL;
   hts_mutexrelease(&owned_mutex);
 }
 
@@ -3745,7 +3744,7 @@ static hts_boolean hts_owned_file(httrackp *opt, const char *save) {
 }
 
 hts_boolean hts_owned_existing(httrackp *opt, const char *save) {
-  return hts_owned_file(opt, save) && fexist_utf8(save) ? HTS_TRUE : HTS_FALSE;
+  return hts_owned_file(opt, save) && fexist_utf8(save);
 }
 
 /* Note: utf-8 */
