@@ -302,6 +302,8 @@ ci_suite_heartbeat() {
 # has no equivalent for;
 # sigint-keeps-resume sends a real SIGINT, which neither shell can deliver to a
 # native httrack.exe;
+# update-killed-backup kills a run with SIGKILL, which MSYS cannot deliver to a
+# native httrack.exe;
 # isalive-openfail holds its trigger file by making a directory read-only,
 # which Windows does not enforce, so the test's own probe declines and it
 # skips itself;
@@ -373,6 +375,7 @@ expected_skips_msys="01_engine-usercommand.test
 2795_local-stop-keeps-type.test
 263_local-ftp-stop-window.test
 235_local-resume-recovery.test
+3084_local-update-killed-backup.test
 48_local-crange-memresume.test
 71_local-crange-repaircache.test
 80_engine-crash-symbolize.test
@@ -501,6 +504,7 @@ expected_skips_wsl2="01_engine-usercommand.test
 2795_local-stop-keeps-type.test
 263_local-ftp-stop-window.test
 235_local-resume-recovery.test
+3084_local-update-killed-backup.test
 48_local-crange-memresume.test
 71_local-crange-repaircache.test
 80_engine-crash-symbolize.test

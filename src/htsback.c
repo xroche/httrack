@@ -1103,6 +1103,37 @@ void back_refetch_backup(httrackp *opt, lien_back *const back) {
   }
 }
 
+/* Put back the copy a killed run backed up, so its cut file never passes for
+   the complete one the cache describes. Only a backup of the cached size is
+   trusted. Note: utf-8 */
+static void back_restore_leftover(httrackp *opt, cache_back *cache,
+                                  const lien_back *back) {
+  char BIGSTK bak[HTS_URLMAXSIZE * 2];
+  char BIGSTK cached_save[HTS_URLMAXSIZE * 2];
+  htsblk r;
+
+  if (back->testmode || back->url_sav[0] == '\0' ||
+      !back_tmpname(HTS_BUF(bak), back->url_sav, "bak") || !fexist_utf8(bak))
+    return;
+  r = cache_read_including_broken(opt, cache, back->url_adr, back->url_fil,
+                                  HTS_BUF(cached_save), hts_buf_none());
+  if (r.statuscode != HTTP_OK || strcmp(cached_save, back->url_sav) != 0 ||
+      fsize_utf8(bak) != r.size)
+    return;
+  if (!hts_rename_over(opt, bak, back->url_sav)) {
+    hts_log_print(opt, LOG_WARNING | LOG_ERRNO,
+                  "could not restore %s from the backup %s", back->url_sav,
+                  bak);
+    return;
+  }
+  hts_log_print(opt, LOG_WARNING,
+                "restored %s from the backup an interrupted run left",
+                back->url_sav);
+  back_tmpdir_drop(bak);
+  // the resume record described the cut file
+  (void) !url_savename_refname_remove(opt, back->url_adr, back->url_fil);
+}
+
 static const char *const login_page_names[] = {HTS_SPAN_WORDS(
     "login", "log-in", "logon", "signin", "sign-in", "sign_in", "wp-login")};
 
@@ -3561,6 +3592,8 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
       back[p].head_request = 1;
     else if (strcmp(back[p].url_sav, BACK_ADD_TEST2) == 0)      // test en GET
       back[p].head_request = 2; // test en get
+
+    back_restore_leftover(opt, cache, &back[p]);
 
     /* Forced whole refetch (#581): drop the stale temp-ref and skip the resume
        branches below, so a surviving partial can't Range-loop. */

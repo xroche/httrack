@@ -1,0 +1,113 @@
+#!/bin/bash
+#
+# An --update killed mid-download leaves a cut file beside the backup of the
+# good copy. The next run must put the backup back, whatever the server says.
+
+set -euo pipefail
+
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
+
+# The kill needs a signal MSYS cannot deliver to a native exe.
+skip_on_windows "Windows: the kill needs a signal MSYS cannot deliver"
+
+python=$(find_python) || skip "python3 not found"
+httrack_bin=$(httrack_path)
+
+work=$(mktemp -d "${TMPDIR:-/tmp}/httrack_killbak.XXXXXX")
+crawlpid=
+cleanup() {
+    set +e
+    test -z "$crawlpid" || kill -9 "$crawlpid" 2>/dev/null
+    rm -rf "$work"
+}
+cleanup_push cleanup
+
+# Mode file: v1 serves the good copy, stall cuts a bigger one, 500 and 304 answer so.
+cat >"$work/srv.py" <<'EOF'
+import sys
+import time
+from http.server import BaseHTTPRequestHandler
+
+sys.path.insert(0, sys.argv[1])
+from testserverlib import serve  # noqa: E402
+
+MODE = sys.argv[2]
+V1 = b"V1" * 3000
+V2 = b"V2" * 200000
+
+
+class H(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.0"
+
+    def log_message(self, *args):
+        pass
+
+    def head(self, code, n, date):
+        self.send_response(code)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(n))
+        self.send_header("Last-Modified", "Mon, 01 Jan 2024 00:00:0%d GMT" % date)
+        self.end_headers()
+
+    def do_GET(self):
+        mode = open(MODE).read().strip()
+        print("GET %s %s %s" % (mode, self.headers.get("If-Modified-Since"), self.headers.get("Range")), flush=True)
+        if mode == "v1":
+            self.head(200, len(V1), 0)
+            self.wfile.write(V1)
+        elif mode == "stall":
+            self.head(200, len(V2), 1)
+            self.wfile.write(V2[:100000])
+            self.wfile.flush()
+            time.sleep(3600)
+        elif mode == "304":
+            self.head(304, 0, 0)
+        else:
+            self.head(500, 0, 0)
+
+
+serve(H)
+EOF
+
+echo v1 >"$work/mode"
+script_server_start "$work/server" "$work/srv.py" "$(nativepath "$testdir")" "$(nativepath "$work/mode")"
+url="http://127.0.0.1:$SCRIPT_PORT/a.bin"
+common=(--quiet --robots=0 --timeout=30 --retries=0)
+
+run_case() { # run_case LABEL LAST-MODE
+    local out="$work/$1" f
+    f="$out/127.0.0.1_$SCRIPT_PORT/a.bin"
+    echo v1 >"$work/mode"
+    run_with_timeout 120 "$httrack_bin" "$url" -O "$out" "${common[@]}" >"$out.log1" 2>&1
+    test "$(wc -c <"$f")" -eq 6000 || fail "$1: the first run did not save the good copy"
+
+    echo stall >"$work/mode"
+    "$httrack_bin" "$url" -O "$out" "${common[@]}" --update >"$out.log2" 2>&1 &
+    crawlpid=$!
+    local _
+    for _ in $(seq 1 300); do
+        test -e "$(dirname "$f")/~hts-tmp/a.bin.bak" && test "$(wc -c <"$f")" -gt 6000 && break
+        sleep 0.1
+    done
+    kill -9 "$crawlpid" 2>/dev/null || true
+    wait "$crawlpid" 2>/dev/null || true
+    crawlpid=
+    test -e "$(dirname "$f")/~hts-tmp/a.bin.bak" || fail "$1: no backup survived the kill"
+    test "$(wc -c <"$f")" -gt 6000 || fail "$1: the kill left no cut file"
+
+    echo "$2" >"$work/mode"
+    run_with_timeout 120 "$httrack_bin" "$url" -O "$out" "${common[@]}" --update >"$out.log3" 2>&1 || true
+    test -e "$f" || fail_dump "$1: the good copy is gone" "$out/hts-log.txt"
+    { test "$(wc -c <"$f")" -eq 6000 && test "$(head -c 2 "$f")" = V1; } ||
+        fail_dump "$1: the cut file stands in place of the good copy ($(wc -c <"$f") bytes)" "$out/hts-log.txt"
+    test ! -e "$(dirname "$f")/~hts-tmp/a.bin.bak" || fail "$1: the backup was left behind"
+    ok "$1: the run after the kill restores the good copy"
+}
+
+run_case error 500
+run_case notmodified 304
+grep -q 'GET 304 Mon, 01 Jan 2024 00:00:00 GMT None' "$work/server.out" ||
+    fail_dump "the run after the kill did not ask for the good copy's date" "$work/server.out"
+ok "the run after the kill asks for the good copy's date"
+echo PASS
