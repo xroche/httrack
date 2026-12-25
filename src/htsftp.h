@@ -107,9 +107,9 @@ int ftp_scratch_selftests(httrackp *opt);
    only. Returns the number of failed checks. */
 int ftp_wait_stopped_selftests(void);
 
-/* Assert a command exchange on the connected pair SOC, PEER fails on a stop
-   even when its reply is in. Returns the number of failed checks. */
-int ftp_exchange_selftests(T_SOC soc, T_SOC peer);
+/* Assert a command exchange on the connected pair SOC, PEER fails when BACK is
+   stopped, even with its reply in. Returns the number of failed checks. */
+int ftp_exchange_selftests(lien_back *back, T_SOC soc, T_SOC peer);
 
 /* Send one command line plus CRLF. A peer that stops reading fails it after
    timeout seconds, --max-time or a stop on the optional back. */

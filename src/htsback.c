@@ -4098,7 +4098,7 @@ static hts_boolean slot_can_be_cleaned(const lien_back *back) {
 }
 
 static hts_boolean slot_can_be_finalized(httrackp *opt, const lien_back *back) {
-  /* on disk, not parseable, and not added before the heap saw the link */
+  /* on disk, not parseable, and not added early or now on the heap */
   return back->r.is_write &&
          !is_hypertext_mime(opt, back->r.contenttype, back->url_fil) &&
          !may_be_hypertext_mime(opt, back->r.contenttype, back->url_fil) &&
@@ -5852,8 +5852,7 @@ static void back_wait_start_body(httrackp *opt, cache_back *cache,
             // on error, refetch the whole file
             /* (off_t) is 32-bit on MSVC and wraps past 2GB */
             if (HTS_FTRUNCATE(back[i].r.out, resume) != 0) {
-              fclose(back[i].r.out);
-              back[i].r.out = NULL;
+              back_close_out(&back[i]);
               (void) !url_savename_refname_remove(opt, back[i].url_adr,
                                                   back[i].url_fil);
               UNLINK(back[i].url_sav);

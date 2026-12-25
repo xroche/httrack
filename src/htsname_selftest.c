@@ -790,7 +790,6 @@ static int st_savename_sequence(httrackp *opt, int argc, char **argv) {
     cache_back cache;
     struct_back *sback = NULL;
     hash_struct hash;
-    hts_boolean claimed;
 
     opt->savename_83 = (hts_savename_83) (cases[c].flags & 3);
     opt->urlhack = (cases[c].flags & 4) != 0;
@@ -836,14 +835,10 @@ static int st_savename_sequence(httrackp *opt, int argc, char **argv) {
       }
     }
     /* the first link holds index 0, and no table claims nothing */
-    claimed = hts_savename_claimed(opt, "/dev/null");
+    assertf(hts_savename_claimed(opt, "/dev/null"));
     coucal_delete(&cache.cached_tests);
     st_mirror_wiring_free(opt, &cache, &sback, &hash);
-    if (!claimed || hts_savename_claimed(opt, "/dev/null")) {
-      fprintf(stderr, "savename-sequence: case %u: claimed name wrong\n",
-              (unsigned) c);
-      rc = 1;
-    }
+    assertf(!hts_savename_claimed(opt, "/dev/null"));
   }
   /* queued self-tests share this opt */
   opt->savename_83 = mode;

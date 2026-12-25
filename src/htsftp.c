@@ -741,29 +741,24 @@ int ftp_scratch_selftests(httrackp *opt) {
 }
 
 /* See htsftp.h. */
-int ftp_exchange_selftests(T_SOC soc, T_SOC peer) {
-  lien_back *back = calloct(1, sizeof(lien_back));
+int ftp_exchange_selftests(lien_back *back, T_SOC soc, T_SOC peer) {
   char line[FTP_LINE_SIZE];
   char sent[16];
   int err = 0;
 
-  assertf(back != NULL);
   assertf(send(peer, "200 OK\r\n", 8, 0) == 8);
-  hts_store_release_int(&back->stop_ftp, FTP_STOP_USER);
   if (ftp_send_command(back, soc, "noop", HTS_BUF(line), 30, NULL, "NOOP %d",
                        42) ||
       back->r.statuscode != STATUSCODE_INVALID) {
     fprintf(stderr, "ftp-exchange-selftest: a stop let the exchange go on\n");
     err++;
   }
-  memset(sent, 0, sizeof(sent));
-  if (recv(peer, sent, sizeof(sent) - 1, 0) != 9 ||
-      strcmp(sent, "NOOP 42\r\n") != 0 || strcmp(back->info, "noop") != 0) {
-    fprintf(stderr, "ftp-exchange-selftest: sent '%s' as '%s'\n", sent,
+  if (recv(peer, sent, sizeof(sent), 0) != 9 ||
+      memcmp(sent, "NOOP 42\r\n", 9) != 0 || strcmp(back->info, "noop") != 0) {
+    fprintf(stderr, "ftp-exchange-selftest: wrong NOOP sent as '%s'\n",
             back->info);
     err++;
   }
-  freet(back);
   return err;
 }
 

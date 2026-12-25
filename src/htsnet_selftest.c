@@ -1401,6 +1401,7 @@ static int st_ftpsendstall(httrackp *opt, int argc, char **argv) {
 
   /* a blocking send() would sleep here for as long as the peer wants */
   hts_store_release_int(&back->stop_ftp, FTP_STOP_USER);
+  assertf(ftp_exchange_selftests(back, sv[0], sv[1]) == 0);
   assertf(st_send_stalls(sv[0], back, INT_MAX, NULL, &filled));
   assertf(st_send_stalls(sv[0], NULL, 1, NULL, &filled));
   /* --max-time cuts a write the server never reads, whatever --timeout is */
@@ -1421,10 +1422,6 @@ static int st_ftpsendstall(httrackp *opt, int argc, char **argv) {
   deletesoc(sv[1]);
   assertf(drain.got == filled + sizeof(drain.tail));
   assertf(memcmp(drain.tail, "NOOP\r\n", sizeof(drain.tail)) == 0);
-  assertf(st_socketpair(sv) == 0);
-  assertf(ftp_exchange_selftests(sv[0], sv[1]) == 0);
-  deletesoc(sv[0]);
-  deletesoc(sv[1]);
   freet(back);
   printf("ftp-sendstall self-test OK (%d bytes queued)\n", (int) filled);
   return 0;

@@ -427,12 +427,12 @@ hts_boolean hash_url_equals(httrackp *opt, const char *adra, const char *fila,
   return eq;
 }
 
-// retour: position ou -1 si non trouvé
 hts_boolean hts_savename_claimed(const httrackp *opt, const char *save) {
   return opt->hash != NULL &&
          hash_read(opt->hash, save, NULL, HASH_STRUCT_FILENAME) >= 0;
 }
 
+// Returns the position, or -1 if not found
 int hash_read(const hash_struct * hash, const char *nom1, const char *nom2,
               hash_struct_type type) {
   intptr_t intvalue;

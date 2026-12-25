@@ -473,8 +473,6 @@ htsblk cache_read_including_broken(httrackp *opt, cache_back *cache,
 
   if (!hts_buf_is_none(return_save))
     return_save.p[0] = '\0';
-  if (!hts_buf_is_none(return_location))
-    return_location.p[0] = '\0';
   r = cache_readex_(opt, cache, adr, fil, NULL, return_location, return_save, 0,
                     HTS_TRUE);
 
