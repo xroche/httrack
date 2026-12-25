@@ -88,9 +88,25 @@ static int st_mhtboundary(httrackp *opt, int argc, char **argv) {
   return st_verdict("mhtboundary", err);
 }
 
+/* -#test=owned-existing <dir>: a reader of saved files skips a missing one. */
+static int st_owned_existing(httrackp *opt, int argc, char **argv) {
+  char BIGSTK file[HTS_URLMAXSIZE * 2];
+  int err = 0;
+
+  (void) argc;
+  assertf(hts_fpath_join(HTS_BUF(file), argv[0], "owned-existing.html"));
+  ST_CHECK(err, !hts_owned_existing(opt, file));
+  st_put_file(file, hts_span_at("x", 1));
+  /* control: outside a mirror an existing file is vouched for */
+  ST_CHECK(err, hts_owned_existing(opt, file));
+  return st_verdict("owned-existing", err);
+}
+
 const struct selftest_entry selftests_mhtml[] = {
     {"mhtboundary", "<dir>",
      "-%M: archives begun in the same second get different boundaries",
      st_mhtboundary},
+    {"owned-existing", "<dir>", "a saved-file reader skips a missing file",
+     st_owned_existing},
     {NULL, NULL, NULL, NULL},
 };
