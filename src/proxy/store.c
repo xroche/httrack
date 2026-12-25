@@ -1115,9 +1115,8 @@ static const char *url_without_login(hts_buf dst, const char *url) {
   /* "ftp://host/" starts with a scheme, "ftp:pass@host/" with a user name */
   const char *const authority =
       hts_shared_link_has_authority(url) ? strstr(url, "//") + 2 : url;
-  /* same end as the engine's hts_authority_end(): a later '@' is no login */
-  const char *const host =
-      strrchr_limit(authority, '@', authority + strcspn(authority, "/?#\\"));
+  /* a '@' after the authority is no login */
+  const char *const host = hts_userinfo_end(authority, "/?#\\");
 
   if (host == NULL)
     return url;

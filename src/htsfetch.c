@@ -341,8 +341,7 @@ static void origin_of(const char *adr, fetch_origin *o) {
 
   o->https = adr_scheme_is(adr, "https");
   end = hts_authority_end(p);
-  /* The last '@' ends the userinfo. */
-  at = strrchr_limit(p, '@', end);
+  at = hts_userinfo_end(p, "/?#\\");
   if (at != NULL)
     p = at;
   o->host = p;

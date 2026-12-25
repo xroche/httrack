@@ -4524,26 +4524,19 @@ int check_path(String *s, char *defaultname) {
                    '#'); // we never know..
         /* name it after the URL as the engine reads it, entities decoded */
         char BIGSTK name[HTS_URLMAXSIZE * 2];
-        const char *end, *slash, *host;
+        const char *host;
 
         if (a)
           *a = '\0';
-        if (hts_unescapeEntities(start, HTS_BUF(name)) == 0) {
-          end = strstr(name, POSTTOK);
-          if (end == NULL)
-            end = name + strlen(name);
-        } else { /* fail closed: no name rather than a raw one */
-          name[0] = '\0';
-          end = name;
-        }
-        slash = strchr(name, '/');
-        host = strrchr_limit(name, '@',
-                             slash != NULL && slash < end ? slash : end);
+        if (hts_unescapeEntities(start, HTS_BUF(name)) != 0)
+          name[0] = '\0'; /* fail closed: no name rather than a raw one */
+        name[fil_without_post(name).len] = '\0'; // drop the post data first
+        host = hts_userinfo_end(name, "/");
         if (host == NULL)
           host = name;
         StringPopRight(*s);
         StringMemcat(*s, defaultname, start - defaultname);
-        StringMemcat(*s, host, end - host);
+        StringCat(*s, host);
       } else {
         StringClear(*s);        // Clear path (no name/default url given)
       }

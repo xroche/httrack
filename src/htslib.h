@@ -798,11 +798,6 @@ int give_mimext(hts_buf s, const char *st);
 
 int may_unknown2(httrackp * opt, const char *mime, const char *filename);
 
-const char *strrchr_limit(const char *s, char c, const char *limit);
-/* Returns the end of the authority at s, which must be past the scheme: its
-   first '/', '?', '#' or '\'. */
-const char *hts_authority_end(const char *s);
-
 /* Spans into one adr or URL string. An absent part has a NULL p, a present
    but empty one ("h:" has an empty port) a non-NULL p and a zero len. */
 typedef struct hts_url_view {
@@ -945,6 +940,13 @@ const char *url_nologin_r(hts_buf buf, const char *url);
 /* Writes the full URL of adr and fil into out, its login masked like
    adr_nologin_r(), its path escaped as it is sent, and clipped to fit. */
 void hts_link_url_nologin(const char *adr, const char *fil, hts_buf out);
+
+/* A URL a user typed, or an adr as the engine stores it ("https:x@h" has a
+   login). */
+typedef enum hts_url_kind { HTS_URL_TYPED, HTS_URL_STORED } hts_url_kind;
+
+/* Writes url into out without its login, clipped to fit, and returns out.p. */
+const char *hts_url_drop_login(hts_buf out, const char *url, hts_url_kind kind);
 
 /* Like hts_link_url_nologin(), with the login dropped rather than masked. */
 void hts_link_url_bare(const char *adr, const char *fil, hts_buf out);
