@@ -929,15 +929,12 @@ typedef struct word_verdict {
   hts_boolean exposes_bundle; /* does it set a proxy or an extra header? */
 } word_verdict;
 
-/* Fills VERDICT, unless it is NULL, for the option NAME (NULL for a bare word)
-   of class D. An address class judges VALUE, and a NULL VALUE is judged where
-   the value is read. */
-static void danger_mark(word_verdict *verdict, const char *name,
-                        hts_optdanger d, const char *value) {
+/* Fills VERDICT, unless it is NULL, for an option of class D. An address class
+   judges VALUE, and a NULL VALUE is judged where the value is read. */
+static void danger_mark(word_verdict *verdict, hts_optdanger d,
+                        const char *value) {
   if (verdict == NULL)
     return;
-  if (name != NULL && optexposes_bundle(name))
-    verdict->exposes_bundle = HTS_TRUE;
   switch (d) {
   case HTS_OPTDANGER_UNSET:
   case HTS_OPTDANGER_DANGEROUS:
@@ -948,6 +945,9 @@ static void danger_mark(word_verdict *verdict, const char *name,
       verdict->dangerous = HTS_TRUE;
     if (value != NULL && hts_word_names_bundle(value))
       verdict->names_bundle = HTS_TRUE;
+    break;
+  case HTS_OPTDANGER_EXPOSES:
+    verdict->exposes_bundle = HTS_TRUE;
     break;
   case HTS_OPTDANGER_HARMLESS:
     break;
@@ -980,11 +980,11 @@ static hts_live_result check_short(const char *word, word_verdict *verdict) {
       return HTS_LIVE_BAD_VALUE;
     if (!optcluster_next(word, &at, HTS_BUF(name)))
       return HTS_LIVE_UNKNOWN;
-    danger_mark(verdict, name, optdanger_short(name), NULL);
+    danger_mark(verdict, optdanger_short(name), NULL);
     /* -&P is -%P, so the name past its dash is as long as its spelling */
     start = from + strlen(name + 1);
     pos = optreal_find(name);
-    switch (pos >= 0 ? optclass_of(pos) : HTS_OPT_UNKNOWN) {
+    switch (pos >= 0 ? hts_optalias[pos].cls : HTS_OPT_UNKNOWN) {
     case HTS_OPT_ONOFF:
       glue = GLUE_ZERO;
       break;
@@ -1162,7 +1162,7 @@ static hts_live_result check_option(const char *raw, word_verdict *verdict) {
     return HTS_LIVE_BAD_VALUE;
   /* a URL, a scan rule or an empty word, but every --word is an option */
   if (strncmp(arg, "--", 2) != 0 && !hts_rule_would_be_read_as_opt(arg)) {
-    danger_mark(verdict, NULL, HTS_OPTDANGER_ADDRESS, arg);
+    danger_mark(verdict, HTS_OPTDANGER_ADDRESS, arg);
     return hts_is_quoted(hts_span_of(arg)) || (arg[0] != '+' && arg[0] != '-' &&
                                                hts_bundle_refusal(arg) != NULL)
                ? HTS_LIVE_BAD_VALUE
@@ -1189,15 +1189,12 @@ static hts_live_result check_option(const char *raw, word_verdict *verdict) {
       const char *const glued =
           used == 2 ? NULL : argbuf[ret_argc == 2 ? 1 : 0];
 
-      danger_mark(verdict, argbuf[0], optdanger_of(pos), glued);
+      danger_mark(verdict, hts_optalias[pos].danger, glued);
     }
-    /* the actions the parse loop takes as --word; it refuses any other */
+    /* a row spelled --word is an action, and the parse loop refuses this one */
     if (strncmp(argbuf[0], "--", 2) == 0)
-      return strcmp(argbuf[0] + 2, "clean") == 0 ||
-                     strcmp(argbuf[0] + 2, "tide") == 0 ||
-                     strcmp(argbuf[0] + 2, "catchurl") == 0 ||
-                     strcmp(argbuf[0] + 2, "bundle-dir") == 0 ||
-                     strcmp(argbuf[0] + 2, "allow-root") == 0
+      return optreal_find(argbuf[0]) >= 0 &&
+                     strcmp(argbuf[0], "--updatehttrack") != 0
                  ? HTS_LIVE_OK
                  : HTS_LIVE_BAD_VALUE;
     if (ret_argc == 2)
@@ -1360,7 +1357,8 @@ static hts_boolean cmdl_cluster_step(const char *word, size_t *at, hts_buf name,
     return HTS_FALSE;
   pos = optreal_find(name.p);
   *value = -1;
-  if (pos < 0 || (optclass_of(pos) != HTS_OPT_PARAM1 && !cmdl_lone_n(word)))
+  if (pos < 0 ||
+      (hts_optalias[pos].cls != HTS_OPT_PARAM1 && !cmdl_lone_n(word)))
     return HTS_TRUE;
   if (*next >= argc ||
       (argv[*next][0] == '-' && (param == NULL || !param[*next]))) {
@@ -1464,7 +1462,7 @@ static hts_live_result check_argv_word(int argc, char *const *words, int *na,
   *na = word + used;
   /* the parse loop reads the word after a bare + or - as a word of its own */
   if (used == 2 && tmp_argc == 2 &&
-      optclass_of(optreal_find(argbuf[0])) == HTS_OPT_PARAM0)
+      hts_optalias[optreal_find(argbuf[0])].cls == HTS_OPT_PARAM0)
     return check_option(argbuf[1], verdict);
   /* a lone -N always takes the next word (case 'N') */
   if (used == 1 && cmdl_lone_n(argbuf[0]))
@@ -1474,7 +1472,7 @@ static hts_live_result check_argv_word(int argc, char *const *words, int *na,
       HTS_LIVE_OK)
     return r;
   if (used == 2 && tmp_argc == 2) {
-    danger_mark(verdict, argbuf[0], optdanger_short(argbuf[0]), argbuf[1]);
+    danger_mark(verdict, optdanger_short(argbuf[0]), argbuf[1]);
     return check_detached(argbuf[0], argbuf[1]);
   }
   if (tmp_argc == 1 && hts_rule_would_be_read_as_opt(argbuf[0]) &&
@@ -1488,7 +1486,7 @@ static hts_live_result check_argv_word(int argc, char *const *words, int *na,
       if (value == -2)
         return HTS_LIVE_BAD_VALUE;
       if (value >= 0)
-        danger_mark(verdict, name, optdanger_short(name), words[value]);
+        danger_mark(verdict, optdanger_short(name), words[value]);
       if (value >= 0 && (r = check_detached(name, words[value])) != HTS_LIVE_OK)
         return r;
     }

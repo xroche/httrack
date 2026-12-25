@@ -1014,12 +1014,12 @@ static int st_checkargvparity(httrackp *opt, int argc, char **argv) {
   }
   /* every option that takes the next word, short and long, with values a
      front end sends; one that opens the file or module it names is skipped */
-  for (n = 0; hts_optalias[n][0][0] != '\0'; n++) {
+  for (n = 0; hts_optalias[n].name[0] != '\0'; n++) {
     const char *const values[] = {"\"a b\"",   "a \"b\" c", "-x1",   "-c",
                                   "--depth=2", "+*.png",    long100, long200,
                                   long300,     NULL};
-    const hts_optclass cls = optclass_of(n);
-    const char *const shrt = hts_optalias[n][1];
+    const hts_optclass cls = hts_optalias[n].cls;
+    const char *const shrt = hts_optalias[n].opt;
     char lng[64];
     int form, v;
 
@@ -1029,7 +1029,7 @@ static int st_checkargvparity(httrackp *opt, int argc, char **argv) {
         strcmp(shrt, "-%L") == 0 || strcmp(shrt, "-%S") == 0 ||
         strcmp(shrt, "-%W") == 0 || strcmp(shrt, "-@C") == 0)
       continue;
-    assertf(slprintfbuff(lng, sizeof(lng), "--%s", hts_optalias[n][0]));
+    assertf(slprintfbuff(lng, sizeof(lng), "--%s", hts_optalias[n].name));
     for (form = 0; form < 2; form++) {
       for (v = 0; v < (int) (sizeof(values) / sizeof(values[0])); v++) {
         hts_live_result parsed, got = HTS_LIVE_OK;
@@ -1265,10 +1265,10 @@ static int st_checkoptsweep(httrackp *opt, int argc, char **argv) {
   assertf(fp != NULL);
   fputs("http://127.0.0.1/\n", fp);
   fclose(fp);
-  for (row = 0; hts_optalias[row][0][0] != '\0'; row++) {
-    const char *const lng = hts_optalias[row][0], *const shrt =
-                                                      hts_optalias[row][1];
-    const hts_optclass cls = optclass_of(row);
+  for (row = 0; hts_optalias[row].name[0] != '\0'; row++) {
+    const char *const lng = hts_optalias[row].name, *const shrt =
+                                                        hts_optalias[row].opt;
+    const hts_optclass cls = hts_optalias[row].cls;
     const hts_boolean next = cls == HTS_OPT_PARAM1 || cls == HTS_OPT_PARAM0;
     const hts_boolean opens =
         strcmp(shrt, "-%L") == 0 || strcmp(shrt, "-%S") == 0 ||
@@ -1355,7 +1355,7 @@ static int st_checkoptsweep(httrackp *opt, int argc, char **argv) {
       if (strcmp(line, "-h") == 0)
         continue;
       pos = optreal_find(line);
-      cls = pos >= 0 ? optclass_of(pos) : HTS_OPT_UNKNOWN;
+      cls = pos >= 0 ? hts_optalias[pos].cls : HTS_OPT_UNKNOWN;
       /* alone, it takes the next word */
       blind = cls == HTS_OPT_PARAM1 || cls == HTS_OPT_PARAM0 ||
               cls == HTS_OPT_PARAMN || strcmp(line, "-%S") == 0;
@@ -2011,7 +2011,7 @@ static int st_optalias(httrackp *opt, int argc, char **argv) {
      own parser, and the class of every name the wizard writes a value to */
   if (argc == 1 && strcmp(argv[0], "-list") == 0) {
     for (i = 0; optalias_value(i)[0] != '\0'; i++)
-      printf("%s %s\n", optclass_name(optclass_of(i)), optalias_value(i));
+      printf("%s %s\n", optclass_name(hts_optalias[i].cls), optalias_value(i));
     return 0;
   }
   if (argc >= 1) {
@@ -2115,7 +2115,7 @@ static int st_optalias(httrackp *opt, int argc, char **argv) {
     const int p = optalias_find(optalias_value(i));
     char word[HTS_CDLMAXSIZE], want[HTS_CDLMAXSIZE];
 
-    if (optclass_of(p) != HTS_OPT_PARAM)
+    if (hts_optalias[p].cls != HTS_OPT_PARAM)
       continue;
     params++;
     snprintf(word, sizeof(word), "--%s=yes", optalias_value(i));
@@ -2279,11 +2279,10 @@ static int st_optalias(httrackp *opt, int argc, char **argv) {
     char word[HTS_CDLMAXSIZE];
 
     assertf(p >= 0);
-    /* every row's class is one of the seven, and its name reads back */
-    assertf(optclass_of(i) != HTS_OPT_UNKNOWN);
-    assertf(strcmp(optclass_name(optclass_of(i)), hts_optalias[i][2]) == 0);
+    /* every row's class is one of the seven */
+    assertf(hts_optalias[i].cls != HTS_OPT_UNKNOWN);
     snprintf(word, sizeof(word), "--%s", optalias_value(i));
-    if (optclass_takes_param(optclass_of(p))) {
+    if (optclass_takes_param(hts_optalias[p].cls)) {
       assertf(st_refuses(&t, word, NULL));
     } else {
       assertf(st_expands(&t, optreal_value(p), word, NULL));
@@ -3288,6 +3287,9 @@ static const words_case words_cases[] = {
     WD(1, "x", "-q#f"),
     WD(1, "x", "-#test"),
     WD(1, "x", "--debug-parsing"),
+    /* but the link and scan-rule caps are harmless */
+    WD(1, ".", "-#L100"),
+    WD(2, "..", "--advanced-maxfilters", "5"),
     /* addresses */
     WD(1, "x", "http://a/?>postfile:hts-post0"),
     WD(1, "x", "@list"),
@@ -3416,7 +3418,7 @@ static const words_case words_cases[] = {
 };
 
 /* Returns the class the row of the cluster SHRT must name. It is dangerous if
-   any option in it is, and an address when its one option is. */
+   any option in it is, and an address or exposes when its one option is. */
 static hts_optdanger words_cluster_danger(const char *shrt) {
   hts_optdanger all = HTS_OPTDANGER_HARMLESS;
   char name[8];
@@ -3435,6 +3437,8 @@ static hts_optdanger words_cluster_danger(const char *shrt) {
       return HTS_OPTDANGER_DANGEROUS;
     if (d == HTS_OPTDANGER_ADDRESS)
       all = count == 1 ? d : HTS_OPTDANGER_DANGEROUS;
+    else if (d == HTS_OPTDANGER_EXPOSES && count == 1)
+      all = d;
   }
   return all;
 }
@@ -3518,28 +3522,32 @@ static int words_random_lines(const char *big, int *failed) {
   return lines;
 }
 
-/* Each dangerous or harmless row, spelled long and short with the first value
+/* Each row but an address one, spelled long and short with the first value
    the command line takes, and checks that all its words are marked, or none. A
-   -# debug row must be dangerous. Returns how many spellings were checked. */
+   -# debug row must be dangerous, but the -#L and -#F caps are harmless.
+   Returns how many spellings were checked. */
 static int words_rows_alone(int *failed) {
   static const char *const values[] = {NULL, "1", "x", "http://a/"};
   int row, checked = 0;
 
-  for (row = 0; hts_optalias[row][0][0] != '\0'; row++) {
-    const hts_optdanger d = optdanger_of(row);
+  for (row = 0; hts_optalias[row].name[0] != '\0'; row++) {
+    const hts_optdanger d = hts_optalias[row].danger;
+    const char *const shrt = hts_optalias[row].opt;
+    const hts_boolean cap =
+        strcmp(shrt, "-#L") == 0 || strcmp(shrt, "-#F") == 0;
     char spell[2][64];
     int s;
 
-    if (strncmp(hts_optalias[row][1], "-#", 2) == 0 &&
-        d != HTS_OPTDANGER_DANGEROUS) {
-      printf("words-dangerous: debug row %s is not dangerous\n",
-             hts_optalias[row][0]);
+    if (strncmp(shrt, "-#", 2) == 0 &&
+        d != (cap ? HTS_OPTDANGER_HARMLESS : HTS_OPTDANGER_DANGEROUS)) {
+      printf("words-dangerous: debug row %s has class %d\n",
+             hts_optalias[row].name, (int) d);
       (*failed)++;
     }
-    if (d != HTS_OPTDANGER_DANGEROUS && d != HTS_OPTDANGER_HARMLESS)
+    if (d == HTS_OPTDANGER_UNSET || d == HTS_OPTDANGER_ADDRESS)
       continue;
-    snprintf(spell[0], sizeof(spell[0]), "--%s", hts_optalias[row][0]);
-    strcpybuff(spell[1], hts_optalias[row][1]);
+    snprintf(spell[0], sizeof(spell[0]), "--%s", hts_optalias[row].name);
+    strcpybuff(spell[1], hts_optalias[row].opt);
     for (s = 0; s < 2; s++) {
       size_t v;
 
@@ -3562,7 +3570,7 @@ static int words_rows_alone(int *failed) {
         want = d == HTS_OPTDANGER_DANGEROUS ? "xx" : "..";
         if (strcmp(got, want + (2 - n)) != 0) {
           printf("words-dangerous: row %s, %s %s marks \"%s\"\n",
-                 hts_optalias[row][0], word[0], n == 2 ? word[1] : "", got);
+                 hts_optalias[row].name, word[0], n == 2 ? word[1] : "", got);
           (*failed)++;
         }
         break;
@@ -3623,15 +3631,15 @@ static int st_wordsdangerous(httrackp *opt, int argc, char **argv) {
     freet(big);
   }
   /* every row names its class, and agrees with its short spelling */
-  for (row = 0; hts_optalias[row][0][0] != '\0'; row++) {
-    const char *const shrt = hts_optalias[row][1];
-    const hts_optdanger d = optdanger_of(row);
+  for (row = 0; hts_optalias[row].name[0] != '\0'; row++) {
+    const char *const shrt = hts_optalias[row].opt;
+    const hts_optdanger d = hts_optalias[row].danger;
 
     if (d == HTS_OPTDANGER_UNSET ||
         (shrt[0] == '-' && shrt[1] != '\0' && shrt[1] != '-' &&
          words_cluster_danger(shrt) != d)) {
-      printf("words-dangerous: row %s (%s) class \"%s\"\n",
-             hts_optalias[row][0], shrt, hts_optalias[row][4]);
+      printf("words-dangerous: row %s (%s) class %d\n", hts_optalias[row].name,
+             shrt, (int) d);
       failed++;
     }
   }
