@@ -109,6 +109,12 @@ hts_boolean hts_shared_link_has_authority(const char *lien) {
   return strncmp(a, "//", 2) == 0;
 }
 
+hts_boolean hts_url_absolute(hts_buf out, const char *adr, const char *fil) {
+  return hts_buf_printf(out, "%s%s%s%s",
+                        hts_shared_link_has_authority(adr) ? "" : "http://",
+                        adr, fil[0] != '\0' && fil[0] != '/' ? "/" : "", fil);
+}
+
 hts_boolean hts_shared_readable(T_SOC soc, time_t deadline) {
   fd_set fds;
   struct timeval tv;

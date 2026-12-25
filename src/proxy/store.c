@@ -601,15 +601,11 @@ static PT_Index PT_LoadCache(const char *filename) {
         if (chain != NULL && strstr(chain->name, "/robots.txt") != NULL) {
           chain = coucal_enum_next(&en);
         }
-        if (chain != NULL) {
-          const char *scheme =
-              hts_shared_link_has_authority(chain->name) ? "" : "http://";
-
-          /* Drop a URL too long to fit. Empty reads as "unset" */
-          if (!sprintfbuff(index->slots.common.startUrl, "%s%s", scheme,
-                           (const char *) chain->name))
-            index->slots.common.startUrl[0] = '\0';
-        }
+        /* Drop a URL too long to fit. Empty reads as "unset" */
+        if (chain != NULL &&
+            !hts_url_absolute(HTS_BUF(index->slots.common.startUrl),
+                              chain->name, ""))
+          index->slots.common.startUrl[0] = '\0';
       }
     }
     return index;
@@ -1137,10 +1133,8 @@ static void index_entry_new(void *arg, const char *name, intptr_t pos) {
   coucal_add(walk->index->hash, name, pos);
   /* First link as starting URL */
   if (!walk->firstSeen && strstr(name, "/robots.txt") == NULL) {
-    const char *scheme = hts_shared_link_has_authority(name) ? "" : "http://";
-
     /* Skip a URL too long to fit */
-    if (sprintfbuff(walk->index->startUrl, "%s%s", scheme, name))
+    if (hts_url_absolute(HTS_BUF(walk->index->startUrl), name, ""))
       walk->firstSeen = HTS_TRUE;
     else
       walk->index->startUrl[0] = '\0';
@@ -1774,11 +1768,9 @@ static hts_boolean PT_LoadCache__Old(PT_Index index_, const char *filename) {
               if (!firstSeen) {
                 if (strstr(name, "/robots.txt") == NULL) {
                   PT_Index__Old index = cache;
-                  const char *scheme =
-                      hts_shared_link_has_authority(name) ? "" : "http://";
 
                   /* dropped rather than truncated; try the next entry */
-                  if (sprintfbuff(index->startUrl, "%s%s", scheme, name))
+                  if (hts_url_absolute(HTS_BUF(index->startUrl), name, ""))
                     firstSeen = 1;
                   else
                     index->startUrl[0] = '\0';

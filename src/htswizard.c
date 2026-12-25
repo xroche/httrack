@@ -994,12 +994,11 @@ static int hts_acceptlink_(httrackp *opt, int ptr, const char *adr,
     /* Don't enlarge: the abort gates url_savename_addstr's append (#1269). */
     char BIGSTK l[HTS_URLMAXSIZE * 2];
     char BIGSTK lfull[HTS_URLMAXSIZE * 2];
-    htsbuff lb = htsbuff_array(l), fb = htsbuff_array(lfull);
 
     if (forbidden_url != -1)
       question = 0;             // pas de question, résolu
 
-    hts_url_forms(&lb, &fb, adr, fil);
+    hts_url_forms(HTS_BUF(l), HTS_BUF(lfull), adr, fil);
 
     // tester filters (URLs autorisées ou interdites explicitement)
 
@@ -1316,11 +1315,10 @@ int hts_testlinksize(httrackp * opt, const char *adr, const char *fil, LLint siz
     /* Don't enlarge: the abort gates url_savename_addstr's append (#1269). */
     char BIGSTK l[HTS_URLMAXSIZE * 2];
     char BIGSTK lfull[HTS_URLMAXSIZE * 2];
-    htsbuff lb = htsbuff_array(l), fb = htsbuff_array(lfull);
     LLint sz = size;
     int size_flag = 0;
 
-    hts_url_forms(&lb, &fb, adr, fil);
+    hts_url_forms(HTS_BUF(l), HTS_BUF(lfull), adr, fil);
     // filters: 0 = unknown, 1 = accepted, -1 = refused
     jok =
         fa_strjoker_dual(HTS_JOKER_URL, *opt->filters.filters,

@@ -53,6 +53,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsbase.h"
 #include "htsio.h"
 #include "htsnet.h"
+#include "htsshared.h"
 #include "htsbauth.h"
 #include "htsmd5.h"
 #include "htsindex.h"
@@ -2970,26 +2971,21 @@ void filters_make_room(httrackp *opt, int n) {
     assertf("too many filters - giving up" == NULL);
 }
 
-void hts_url_forms(htsbuff *nologin, htsbuff *full, const char *adr,
+void hts_url_forms(hts_buf nologin, hts_buf full, const char *adr,
                    const char *fil) {
-  htsbuff_cpy(nologin, jump_identification_const(adr));
-  if (*fil != '/')
-    htsbuff_cat(nologin, "/");
-  htsbuff_cat(nologin, fil);
-  htsbuff_cpy(full, link_has_authority(adr) ? "" : "http://");
-  htsbuff_cat(full, adr);
-  if (*fil != '/')
-    htsbuff_cat(full, "/");
-  htsbuff_cat(full, fil);
+  const char *const path = *fil != '\0' ? fil : "/";
+
+  assertf(hts_buf_printf(nologin, "%s%s%s", jump_identification_const(adr),
+                         *path != '/' ? "/" : "", path));
+  assertf(hts_url_absolute(full, adr, path));
 }
 
 int filters_match_url(char **filters, int nfil, const char *adr,
                       const char *fil, int *depth) {
   /* adr and fil each come from a HTS_URLMAXSIZE * 2 array */
   char BIGSTK l[HTS_URLMAXSIZE * 4 + 16], lfull[HTS_URLMAXSIZE * 4 + 16];
-  htsbuff lb = htsbuff_array(l), fb = htsbuff_array(lfull);
 
-  hts_url_forms(&lb, &fb, adr, fil);
+  hts_url_forms(HTS_BUF(l), HTS_BUF(lfull), adr, fil);
   return fa_strjoker_dual(HTS_JOKER_URL, filters, nfil, lfull, l, NULL, NULL,
                           depth);
 }
@@ -5005,11 +5001,10 @@ int htsAddLink(htsmoduleStruct * str, char *link) {
                           url_nologin(opt, lien));
             if (str->localLink
                 && str->localLinkSize > (int) (strlen(afs.af.adr) + strlen(afs.af.fil) + 8)) {
-              htsbuff lb = htsbuff_ptr(str->localLink, str->localLinkSize);
-              if (!link_has_authority(afs.af.adr))
-                htsbuff_cat(&lb, "http://");
-              htsbuff_cat(&lb, afs.af.adr);
-              htsbuff_cat(&lb, afs.af.fil);
+              /* It fits: the size is checked above. */
+              (void) !hts_url_absolute(
+                  hts_buf_at(str->localLink, (size_t) str->localLinkSize),
+                  afs.af.adr, afs.af.fil);
             }
             r = -1;
           }

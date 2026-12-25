@@ -54,6 +54,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsbase.h"
 #include "htsio.h"
 #include "htsnet.h"
+#include "htsshared.h"
 #include "htsbauth.h"
 #include "htsthread.h"
 #include "htscrashtest.h"
@@ -4058,8 +4059,8 @@ void hts_link_url_nologin(const char *adr, const char *fil, hts_buf out) {
 
   /* the path as the request line sends it; a longer one is clipped */
   (void) escape_check_url(fil, path, sizeof(path));
-  hts_buf_printf_clip(out, "%s%s%s", link_has_authority(adr) ? "" : "http://",
-                      adr_nologin_r(HTS_BUF(masked), adr), path);
+  /* A long URL is clipped, as documented. */
+  (void) !hts_url_absolute(out, adr_nologin_r(HTS_BUF(masked), adr), path);
 }
 
 const char *hts_url_drop_login(hts_buf out, const char *url,
@@ -4078,9 +4079,9 @@ void hts_link_url_bare(const char *adr, const char *fil, hts_buf out) {
   char BIGSTK path[HTS_URLMAXSIZE * 2];
 
   (void) escape_check_url(fil, path, sizeof(path));
-  hts_buf_printf_clip(out, "%s%s%s", link_has_authority(adr) ? "" : "http://",
-                      hts_url_drop_login(HTS_BUF(bare), adr, HTS_URL_STORED),
-                      path);
+  /* A long URL is clipped, as documented. */
+  (void) !hts_url_absolute(
+      out, hts_url_drop_login(HTS_BUF(bare), adr, HTS_URL_STORED), path);
 }
 
 const char *url_nologin_r(hts_buf buf, const char *url) {

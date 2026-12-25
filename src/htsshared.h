@@ -60,6 +60,12 @@ hts_boolean hts_shared_fexist(const char *s);
 /* Does the link carry an authority ("//host"), after an optional scheme? */
 HTS_CHECK_RESULT hts_boolean hts_shared_link_has_authority(const char *lien);
 
+/* Write adr then fil into out as an absolute URL: "http://" first unless adr
+   has an authority, and "/" between them unless fil is empty or starts with
+   one. Clipped to fit, and FALSE when it did not. */
+HTS_CHECK_RESULT hts_boolean hts_url_absolute(hts_buf out, const char *adr,
+                                              const char *fil);
+
 /* Wait until soc is readable or deadline passes; a deadline of 0 never
    passes. */
 HTS_CHECK_RESULT hts_boolean hts_shared_readable(T_SOC soc, time_t deadline);

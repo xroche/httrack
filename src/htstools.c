@@ -40,6 +40,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsescape.h"
 #include "htscharset.h"
 #include "htslines.h"
+#include "htsshared.h"
 #ifdef _WIN32
 #include "htswin32.h"
 #include <io.h> /* _isatty */
@@ -388,20 +389,7 @@ int lienrelatif_ci(hts_buf s, const char *link, const char *curr_fil) {
 
 /* Is the link absolute (http://www..) or relative (/bar/foo.html) ? */
 int link_has_authority(const char *lien) {
-  const char *a = lien;
-
-  if (hts_isalpha((unsigned char) *a)) {
-    // Skip scheme?
-    while (hts_isalpha((unsigned char) *a))
-      a++;
-    if (*a == ':')
-      a++;
-    else
-      return 0;
-  }
-  if (strncmp(a, "//", 2) == 0)
-    return 1;
-  return 0;
+  return hts_shared_link_has_authority(lien);
 }
 
 hts_boolean link_base_is_hostname(const char *lien) {

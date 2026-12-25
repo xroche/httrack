@@ -686,7 +686,7 @@ void filters_make_room(httrackp *opt, int n);
 
 /* Writes adr+fil to nologin without credentials, and to full with them and a
    default "http://". Aborts if either does not fit. */
-void hts_url_forms(htsbuff *nologin, htsbuff *full, const char *adr,
+void hts_url_forms(hts_buf nologin, hts_buf full, const char *adr,
                    const char *fil);
 
 /* Returns the fa_strjoker_dual() verdict of the nfil filters on adr+fil, in

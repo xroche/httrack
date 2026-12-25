@@ -807,6 +807,47 @@ static int st_sharedline(httrackp *opt, int argc, char **argv) {
   return 0;
 }
 
+/* hts_url_absolute(): "http://" only before an authority-less adr, "/" only
+   before a non-empty fil without one, and FALSE once clipped. */
+static int st_urlabsolute(httrackp *opt, int argc, char **argv) {
+  static const struct {
+    const char *adr, *fil, *want;
+    size_t cap;
+    hts_boolean fit;
+  } cases[] = {
+      {"example.com", "/a.html", "http://example.com/a.html", 64, HTS_TRUE},
+      {"h/a//b", "", "http://h/a//b", 64, HTS_TRUE},
+      {"FTP://h", "a", "FTP://h/a", 64, HTS_TRUE},
+      {"file://", "C:/dir/x.html", "file:///C:/dir/x.html", 64, HTS_TRUE},
+      {"//example.com", "/x", "//example.com/x", 64, HTS_TRUE},
+      {"example.com:8080/p", "", "http://example.com:8080/p", 64, HTS_TRUE},
+      {"ftp://h", "a", "ftp://h/a", 64, HTS_TRUE},
+      {"h", "/a", "http://h/a", 11, HTS_TRUE},
+      {"h", "/ab", "http://h/a", 11, HTS_FALSE},
+  };
+
+  size_t i;
+  int err = 0;
+
+  for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    char out[64];
+
+    ST_CHECK(err, hts_url_absolute(hts_buf_at(out, cases[i].cap), cases[i].adr,
+                                   cases[i].fil) == cases[i].fit &&
+                      strcmp(out, cases[i].want) == 0);
+  }
+  {
+    char out[64];
+
+    hts_link_url_nologin("file://", "C:/dir/x.html", HTS_BUF(out));
+    ST_CHECK(err, strcmp(out, "file:///C:/dir/x.html") == 0);
+    hts_link_url_bare("file://", "C:/dir/x.html", HTS_BUF(out));
+    ST_CHECK(err, strcmp(out, "file:///C:/dir/x.html") == 0);
+  }
+  printf("%s\n", err == 0 ? "ok" : "failed");
+  return err;
+}
+
 /* Each wait watches its own direction: a fresh, empty socket is writable and
    not readable. check_readinput polls, and the _t forms wait up to timeout. */
 static int st_socwait(httrackp *opt, int argc, char **argv) {
@@ -2761,6 +2802,8 @@ const struct selftest_entry selftests_net[] = {
      st_catchurl_bind},
     {"socwait", "", "the read and write waits each watch their own direction",
      st_socwait},
+    {"urlabsolute", "", "an absolute URL gets its default scheme and slash",
+     st_urlabsolute},
     {"sharedline", "<cap> <text|hex:..>",
      "the htsserver and proxytrack socket line reader at its buffer's edge",
      st_sharedline},
