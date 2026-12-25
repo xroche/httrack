@@ -588,7 +588,7 @@ check_untranslated() {
             for (k in ok)
                 if (!(k in seen)) {
                     split(k, a, FS)
-                    printf "%s: stale row, %s.txt translates this msgid now: %s\n", allow, a[1], a[2]
+                    printf "%s: stale row, %s.txt holds no identical value for: %s\n", allow, a[1], a[2]
                     bad++
                 }
             exit(bad > 0 ? 3 : 0)
@@ -610,7 +610,7 @@ got=$(printf '%s\n' "$want" | check_untranslated - "$tmp/probe.tsv") || rc=$?
 want=$(printf '%s\n' \
     "probe.txt: value identical to its English msgid, translate it or add a reasoned row to $tmp/probe.tsv: Close" \
     "probe.txt: empty value, translate it: OK" \
-    "$tmp/probe.tsv: stale row, probe.txt translates this msgid now: Save")
+    "$tmp/probe.tsv: stale row, probe.txt holds no identical value for: Save")
 if [ "$rc" -ne 3 ] || [ "$got" != "$want" ]; then
     echo "the allowlist check misjudges a known fixture ($rc): got [$got] want [$want]"
     exit 1
