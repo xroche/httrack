@@ -244,6 +244,21 @@ Belarussian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Belarussian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Belarussian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Belarussian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Belarussian	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Belarussian	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Belarussian	C:\\My Web Sites	claude-fable-5-2+claude-opus-5-5
+Belarussian	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Belarussian	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Belarussian	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Belarussian	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Belarussian	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Belarussian	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Belarussian	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Belarussian	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Belarussian	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Belarussian	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Belarussian	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Belarussian	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Bulgarian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Bulgarian	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Bulgarian	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -353,6 +368,20 @@ Bulgarian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Bulgarian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Bulgarian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Bulgarian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Bulgarian	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Bulgarian	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Bulgarian	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Castellano	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Castellano	Login	claude-fable-5-2+claude-opus-5-5
 Castellano	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
@@ -461,6 +490,20 @@ Castellano	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Castellano	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Castellano	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Castellano	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Castellano	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Castellano	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Castellano	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Castellano	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Castellano	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Castellano	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Castellano	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Castellano	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Castellano	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Castellano	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Castellano	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Castellano	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Castellano	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Castellano	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Cesky	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Cesky	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Cesky	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-5
@@ -592,6 +635,20 @@ Cesky	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Cesky	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Cesky	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Cesky	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Cesky	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Cesky	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Cesky	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Cesky	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Cesky	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Cesky	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Cesky	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Cesky	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Cesky	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Cesky	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Cesky	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Cesky	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Cesky	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Cesky	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -705,6 +762,20 @@ Chinese-BIG5	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Chinese-BIG5	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Chinese-BIG5	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-5
@@ -835,6 +906,21 @@ Chinese-Simplified	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Chinese-Simplified	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	URLs	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Chinese-Simplified	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Croatian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Croatian	Warning: main process is still not responding, cannot add URL(s)..	claude-fable-5-2+claude-opus-5-5
 Croatian	Type/MIME associations	claude-fable-5-2+claude-opus-5-5
@@ -953,6 +1039,22 @@ Croatian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Croatian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Croatian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Croatian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Croatian	Cancel all links from host if too slow	claude-fable-5-2+claude-opus-5-5
+Croatian	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Croatian	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Croatian	Abandon host if too slow	claude-fable-5-2+claude-opus-5-5
+Croatian	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Croatian	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Croatian	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Croatian	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Croatian	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Croatian	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Croatian	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Croatian	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Croatian	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Croatian	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Croatian	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Croatian	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Dansk	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Dansk	Stop WinHTTrack?	claude-fable-5-2+claude-opus-5-5
 Dansk	Languages	claude-fable-5-2+claude-opus-5-5
@@ -1060,6 +1162,21 @@ Dansk	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Dansk	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Dansk	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Dansk	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Dansk	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Dansk	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Dansk	Spider	claude-fable-5-2+claude-opus-5-5
+Dansk	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Dansk	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Dansk	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Dansk	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Dansk	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Dansk	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Dansk	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Dansk	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Dansk	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Dansk	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Dansk	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Dansk	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Deutsch	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Deutsch	Information	claude-fable-5-2+claude-opus-5-5
 Deutsch	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
@@ -1166,6 +1283,21 @@ Deutsch	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Deutsch	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Deutsch	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Deutsch	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Deutsch	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Deutsch	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Deutsch	Spider	claude-fable-5-2+claude-opus-5-5
+Deutsch	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Deutsch	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Deutsch	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Deutsch	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Deutsch	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Deutsch	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Deutsch	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Deutsch	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Deutsch	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Deutsch	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Deutsch	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Deutsch	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Eesti	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Eesti	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Eesti	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -1293,6 +1425,21 @@ Eesti	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Eesti	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Eesti	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Eesti	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Eesti	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Eesti	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Eesti	Spider	claude-fable-5-2+claude-opus-5-5
+Eesti	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Eesti	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Eesti	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Eesti	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Eesti	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Eesti	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Eesti	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Eesti	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Eesti	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Eesti	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Eesti	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Eesti	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Finnish	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Finnish	Select font size	claude-fable-5-2+claude-opus-5-5
 Finnish	Operation system Identity	claude-fable-5-2+claude-opus-5-5
@@ -1399,6 +1546,20 @@ Finnish	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Finnish	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Finnish	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Finnish	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Finnish	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Finnish	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Finnish	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Finnish	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Finnish	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Finnish	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Finnish	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Finnish	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Finnish	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Finnish	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Finnish	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Finnish	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Finnish	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Finnish	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Francais	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Francais	TimeOut(s)	claude-fable-5-2+claude-opus-5-5
 Francais	Select font size	claude-fable-5-2+claude-opus-5-5
@@ -1505,6 +1666,21 @@ Francais	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Francais	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Francais	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Francais	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Francais	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Francais	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Francais	URLs	claude-fable-5-2+claude-opus-5-5
+Francais	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Francais	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Francais	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Francais	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Francais	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Francais	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Francais	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Francais	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Francais	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Francais	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Francais	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Francais	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Greek	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Greek	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
 Greek	Select font size	claude-fable-5-2+claude-opus-5-5
@@ -1613,6 +1789,21 @@ Greek	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Greek	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Greek	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Greek	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Greek	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Greek	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Greek	URLs	claude-fable-5-2+claude-opus-5-5
+Greek	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Greek	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Greek	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Greek	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Greek	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Greek	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Greek	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Greek	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Greek	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Greek	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Greek	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Greek	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Italiano	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Italiano	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
 Italiano	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
@@ -1722,6 +1913,20 @@ Italiano	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Italiano	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Italiano	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Italiano	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Italiano	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Italiano	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Italiano	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Italiano	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Italiano	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Italiano	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Italiano	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Italiano	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Italiano	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Italiano	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Italiano	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Italiano	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Italiano	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Italiano	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Japanese	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Japanese	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Japanese	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-5
@@ -1853,6 +2058,21 @@ Japanese	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Japanese	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Japanese	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Japanese	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Japanese	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Japanese	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Japanese	C:\\My Web Sites	claude-fable-5-2+claude-opus-5-5
+Japanese	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Japanese	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Japanese	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Japanese	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Japanese	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Japanese	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Japanese	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Japanese	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Japanese	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Japanese	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Japanese	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Japanese	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Macedonian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Macedonian	Setup URL rewriting rules for internal links (downloaded ones) and external links (not downloaded ones)	claude-fable-5-2+claude-opus-5-5
 Macedonian	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
@@ -1974,6 +2194,21 @@ Macedonian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Macedonian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Macedonian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Macedonian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Macedonian	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Macedonian	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Macedonian	Spider	claude-fable-5-2+claude-opus-5-5
+Macedonian	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Macedonian	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Macedonian	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Macedonian	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Macedonian	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Macedonian	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Macedonian	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Macedonian	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Macedonian	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Macedonian	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Macedonian	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Macedonian	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Magyar	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Magyar	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Magyar	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -2085,6 +2320,20 @@ Magyar	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Magyar	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Magyar	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Magyar	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Magyar	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Magyar	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Magyar	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Magyar	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Magyar	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Magyar	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Magyar	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Magyar	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Magyar	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Magyar	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Magyar	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Magyar	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Magyar	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Magyar	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Nederlands	scanning	claude-fable-5-2+claude-opus-5-5
 Nederlands	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Nederlands	Paths	claude-fable-5-2+claude-opus-5-5
@@ -2200,6 +2449,24 @@ Nederlands	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Nederlands	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Nederlands	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Nederlands	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Nederlands	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Nederlands	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Nederlands	Spider	claude-fable-5-2+claude-opus-5-5
+Nederlands	Open Source offline browser	claude-fable-5-2+claude-opus-5-5
+Nederlands	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
+Nederlands	URLs	claude-fable-5-2+claude-opus-5-5
+Nederlands	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Nederlands	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Nederlands	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Nederlands	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Nederlands	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Nederlands	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Nederlands	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Nederlands	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Nederlands	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Nederlands	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Nederlands	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Nederlands	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Norsk	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Norsk	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Norsk	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
@@ -2328,6 +2595,20 @@ Norsk	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Norsk	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Norsk	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Norsk	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Norsk	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Norsk	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Norsk	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Norsk	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Norsk	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Norsk	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Norsk	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Norsk	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Norsk	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Norsk	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Norsk	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Norsk	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Norsk	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Norsk	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Polski	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Polski	Select font size	claude-fable-5-2+claude-opus-5-5
 Polski	Minimum transfer rate	claude-fable-5-2+claude-opus-5-5
@@ -2437,6 +2718,20 @@ Polski	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Polski	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Polski	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Polski	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Polski	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Polski	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Polski	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Polski	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Polski	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Polski	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Polski	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Polski	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Polski	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Polski	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Polski	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Polski	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Polski	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Polski	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Portugues	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Portugues	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Portugues	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-5
@@ -2571,6 +2866,20 @@ Portugues	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Portugues	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Portugues	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Portugues	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Portugues	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Portugues	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Portugues	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Portugues	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Portugues	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Portugues	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Portugues	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Portugues	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Portugues	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Portugues	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Portugues	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Portugues	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Portugues	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Portugues	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	Select font size	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	Operation system Identity	claude-fable-5-2+claude-opus-5-5
@@ -2678,6 +2987,20 @@ Portugues-Brasil	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Portugues-Brasil	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Portugues-Brasil	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Romanian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Romanian	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Romanian	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -2792,6 +3115,20 @@ Romanian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Romanian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Romanian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Romanian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Romanian	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Romanian	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Romanian	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Romanian	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Romanian	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Romanian	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Romanian	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Romanian	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Romanian	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Romanian	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Romanian	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Romanian	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Romanian	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Romanian	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Russian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Russian	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
 Russian	Minimum transfer rate	claude-fable-5-2+claude-opus-5-5
@@ -2859,6 +3196,20 @@ Russian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Russian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Russian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Russian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Russian	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Russian	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Russian	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Russian	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Russian	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Russian	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Russian	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Russian	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Russian	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Russian	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Russian	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Russian	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Russian	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Russian	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Slovak	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Slovak	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
 Slovak	URL hacks (join similar URLs)	claude-fable-5-2+claude-opus-5-5
@@ -2989,6 +3340,22 @@ Slovak	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Slovak	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Slovak	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Slovak	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Slovak	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Slovak	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Slovak	Abandon host if too slow	claude-fable-5-2+claude-opus-5-5
+Slovak	C:\\My Web Sites	claude-fable-5-2+claude-opus-5-5
+Slovak	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Slovak	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Slovak	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Slovak	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Slovak	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Slovak	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Slovak	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Slovak	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Slovak	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Slovak	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Slovak	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Slovak	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Slovenian	String	claude-fable-5-2+claude-opus-5-5
 Slovenian	Info type:	claude-fable-5-2+claude-opus-5-5
 Slovenian	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
@@ -3131,6 +3498,20 @@ Slovenian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Slovenian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Slovenian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Slovenian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Slovenian	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Slovenian	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Slovenian	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Slovenian	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Slovenian	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Slovenian	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Slovenian	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Slovenian	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Slovenian	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Slovenian	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Slovenian	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Slovenian	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Slovenian	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Slovenian	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Svenska	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Svenska	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Svenska	Generate ISO9660 filenames ONLY for CDROM medias	claude-fable-5-2+claude-opus-5-5
@@ -3263,6 +3644,20 @@ Svenska	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Svenska	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Svenska	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Svenska	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Svenska	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Svenska	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Svenska	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Svenska	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Svenska	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Svenska	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Svenska	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Svenska	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Svenska	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Svenska	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Svenska	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Svenska	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Svenska	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Svenska	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Turkish	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Turkish	Select font size	claude-fable-5-2+claude-opus-5-5
 Turkish	Operation system Identity	claude-fable-5-2+claude-opus-5-5
@@ -3369,6 +3764,20 @@ Turkish	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Turkish	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Turkish	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Turkish	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Turkish	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Turkish	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Turkish	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Turkish	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Turkish	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Turkish	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Turkish	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Turkish	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Turkish	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Turkish	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Turkish	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Turkish	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Turkish	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Turkish	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Loading cache in progress..	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Attempt to limit the number of links by skipping similar URLs (www.foo.com==foo.com, http=https ..)	claude-fable-5-2+claude-opus-5-5
@@ -3498,6 +3907,20 @@ Ukrainian	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Ukrainian	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Ukrainian	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Ukrainian	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Ukrainian	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Ukrainian	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Ukrainian	File transfer to show	claude-fable-5-2+claude-opus-5-5
 Uzbek	Mirroring operation stopped before the end.\nThe files already downloaded are kept.\nSee log file(s) if necessary.\n\nThanks for using WinHTTrack!	claude-fable-5-2+claude-opus-5-5
 Uzbek	httrack, winhttrack, webhttrack, offline browser	claude-fable-5-2+claude-opus-5-5
 Uzbek	URLs	claude-fable-5-2+claude-opus-5-5
@@ -3614,3 +4037,17 @@ Uzbek	Use the system proxy: %1	claude-fable-5-2+claude-opus-5-5
 Uzbek	This transfer is over.	claude-fable-5-2+claude-opus-5-5
 Uzbek	The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.	claude-fable-5-2+claude-opus-5-5
 Uzbek	Windows networking (Winsock) could not be started, so the mirror cannot run.	claude-fable-5-2+claude-opus-5-5
+Uzbek	Test all links (even forbidden ones)	claude-fable-5-2+claude-opus-5-5
+Uzbek	Abandon host if error	claude-fable-5-2+claude-opus-5-5
+Uzbek	Double-click a project to open it	claude-fable-5-2+claude-opus-5-5
+Uzbek	Pattern for the local file names, for example %h%p/%n.%t	claude-fable-5-2+claude-opus-5-5
+Uzbek	Browser that HTTrack says it is, in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Uzbek	Operating system named in the User-Agent header	claude-fable-5-2+claude-opus-5-5
+Uzbek	Type your own User-Agent text instead of the one built from the lists above	claude-fable-5-2+claude-opus-5-5
+Uzbek	User-Agent header sent to the servers	claude-fable-5-2+claude-opus-5-5
+Uzbek	Use Multipath TCP when the system and the server support it	claude-fable-5-2+claude-opus-5-5
+Uzbek	Write an index.html in the base path that lists all your projects	claude-fable-5-2+claude-opus-5-5
+Uzbek	Add or remove the scan rules for this kind of file	claude-fable-5-2+claude-opus-5-5
+Uzbek	Choose the cookies file	claude-fable-5-2+claude-opus-5-5
+Uzbek	Host that the last two rules apply to	claude-fable-5-2+claude-opus-5-5
+Uzbek	File transfer to show	claude-fable-5-2+claude-opus-5-5

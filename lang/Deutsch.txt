@@ -469,7 +469,7 @@ Interne Verknüpfungen ohne Abfragetext schreiben
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Verknüpfte Nicht-HTML-Dateien laden (Bsp: .ZIP oder Bilder von außerhalb)
 Test all links (even forbidden ones)
-Alle Verknüpfungen testen (auch verbotene)
+Gültigkeit aller Verknüpfungen testen (auch externer)
 Try to catch all URLs (even in unknown tags/code)
 Alle URLs zu finden versuchen (auch in unbekannten Tags und Scripts)
 Get HTML files first!
@@ -523,7 +523,7 @@ Standard-Referer-URL
 N# connections
 Anzahl Verbindungen
 Abandon host if error
-Host bei Fehler aufgeben
+Host bei Zeitüberschreitung entfernen
 Minimum transfer rate (B/s)
 Minimale Übertragungsrate (B/s)
 Abandon host if too slow
@@ -601,7 +601,7 @@ Browser-Kennung
 Scan Rules
 Filterregeln
 Spider
-Spider
+Crawler
 Log, Index, Cache
 Protokoll, Index, Cache
 Proxy
@@ -1297,29 +1297,29 @@ Fertig stellen
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Der Kopiervorgang ist angehalten, weil die Website eine neue Anmeldung verlangt. Jetzt in einem Browserfenster anmelden? Wenn Sie Nein wählen, läuft der Kopiervorgang ohne Anmeldung weiter.
 Double-click a project to open it
-Double-click a project to open it
+Doppelklick auf ein Projekt öffnet es
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Muster für die lokalen Dateinamen, zum Beispiel %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Browser, als der sich HTTrack im User-Agent-Header ausgibt
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Im User-Agent-Header genanntes Betriebssystem
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Eigenen User-Agent-Text eingeben statt des aus den obigen Listen gebildeten
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+An die Server gesendeter User-Agent-Header
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Multipath TCP verwenden, wenn System und Server es unterstützen
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Im Basisverzeichnis eine index.html schreiben, die alle Ihre Projekte auflistet
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Filterregeln für diese Dateiart hinzufügen oder entfernen
 Choose the cookies file
-Choose the cookies file
+Cookie-Datei wählen
 Host that the last two rules apply to
-Host that the last two rules apply to
+Host, für den die letzten beiden Regeln gelten
 File transfer to show
-File transfer to show
+Anzuzeigende Dateiübertragung
 and %1 more
 und %1 weitere
 Sound and notice when a mirror ends

@@ -469,7 +469,7 @@ Guardar hiperligações internas sem 'query string'
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Capturar ficheiros não-HTML próximos (ex: ficheiros .ZIP situados no exterior)
 Test all links (even forbidden ones)
-Testar todas as hiperligações (mesmo as excluídas)
+Testar a validade de todas as hiperligações (mesmo as externas)
 Try to catch all URLs (even in unknown tags/code)
 Tentar detectar todas as hiperligações (mesmo tag desconhecidos/código javascript)
 Get HTML files first!
@@ -523,7 +523,7 @@ URL de referer predefinido
 N# connections
 Número de conexões
 Abandon host if error
-Abandonar servidor em caso de erro
+Remover servidor em caso de espera excessiva
 Minimum transfer rate (B/s)
 Taxa de transferência mínima (Bps)
 Abandon host if too slow
@@ -1297,29 +1297,29 @@ Terminar
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 A cópia está em pausa porque o site pede um novo início de sessão. Iniciar sessão agora numa janela do browser? Se responder não, a cópia continua sem ele.
 Double-click a project to open it
-Double-click a project to open it
+Faça duplo clique num projecto para o abrir
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Padrão para os nomes dos ficheiros locais, por exemplo %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Browser que o HTTrack diz ser, no cabeçalho User-Agent
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Sistema operativo indicado no cabeçalho User-Agent
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Introduza o seu próprio texto de User-Agent em vez do construído a partir das listas acima
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Cabeçalho User-Agent enviado aos servidores
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Utilizar Multipath TCP quando o sistema e o servidor o suportarem
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Escrever no caminho base um index.html que lista todos os seus projectos
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Adicionar ou remover os filtros para este tipo de ficheiro
 Choose the cookies file
-Choose the cookies file
+Escolha o ficheiro de cookies
 Host that the last two rules apply to
-Host that the last two rules apply to
+Servidor a que se aplicam as duas últimas regras
 File transfer to show
-File transfer to show
+Transferência de ficheiro a mostrar
 and %1 more
 e mais %1
 Sound and notice when a mirror ends

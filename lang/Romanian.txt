@@ -469,7 +469,7 @@ Scrie link- urile interne fără  sirul de interogare (query string)
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Scoate fişierele non-HTML apropiate (şi din link- uri), ex arhive sau imagini.
 Test all links (even forbidden ones)
-Testează toate linkurile (chiar şi cele interzise)
+Testează validitatea tuturor linkurilor (chiar şi a celor externe)
 Try to catch all URLs (even in unknown tags/code)
 Încearcă să detectezi toate adresele URL (chiar şi tagurile/codul necunoscut(e))
 Get HTML files first!
@@ -523,7 +523,7 @@ URL referer implicit
 N# connections
 Număr de conexiuni
 Abandon host if error
-Abandonează gazdă în caz de eroare
+Elimină gazda dacă intervin timpi morţi
 Minimum transfer rate (B/s)
 Rată de transfer minimă (B/s)
 Abandon host if too slow
@@ -1297,29 +1297,29 @@ Terminare
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Parcurgerea este în pauză deoarece situl cere o nouă autentificare. Vă autentificaţi acum într-o fereastră de browser? Dacă răspundeţi nu, parcurgerea continuă fără ea.
 Double-click a project to open it
-Double-click a project to open it
+Dublu click pe un proiect pentru a-l deschide
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Model pentru numele fişierelor locale, de exemplu %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Browserul drept care se prezintă HTTrack în antetul User-Agent
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Sistemul de operare menţionat în antetul User-Agent
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Scrie propriul text User-Agent în locul celui construit din listele de mai sus
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Antetul User-Agent trimis serverelor
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Foloseşte Multipath TCP când sistemul şi serverul îl acceptă
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Scrie în calea de bază un index.html care listează toate proiectele tale
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Adaugă sau elimină regulile de scanare pentru acest tip de fişier
 Choose the cookies file
-Choose the cookies file
+Alege fişierul cu cookies-uri
 Host that the last two rules apply to
-Host that the last two rules apply to
+Gazda la care se aplică ultimele două reguli
 File transfer to show
-File transfer to show
+Transferul de fişier de afişat
 and %1 more
 şi încă %1
 Sound and notice when a mirror ends

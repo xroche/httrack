@@ -469,7 +469,7 @@ Skriver interna länkar utan frågesats
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Hämtar icke-HTML filer relaterat till en länk, t.ex. .ZIP eller bilder
 Test all links (even forbidden ones)
-Testar alla länkar (även förbjudna)
+Testa giltigheten för alla länkar (även externa)
 Try to catch all URLs (even in unknown tags/code)
 Försöker att fånga alla URLer (också för okända tags/koder)
 Get HTML files first!
@@ -523,7 +523,7 @@ Förvald referer-URL
 N# connections
 Antal förbindelser
 Abandon host if error
-Lämna värd om det uppstår fel
+Ta bort värd vid timeout
 Minimum transfer rate (B/s)
 Min. överföringshastighet (B/s)
 Abandon host if too slow
@@ -1297,29 +1297,29 @@ Slutför
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Kopieringen är pausad eftersom webbplatsen begär en ny inloggning. Logga in nu i ett webbläsarfönster? Om du svarar nej fortsätter kopieringen utan den.
 Double-click a project to open it
-Double-click a project to open it
+Dubbelklicka på ett projekt för att öppna det
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Mönster för de lokala filnamnen, till exempel %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Webbläsare som HTTrack utger sig för att vara i User-Agent-huvudet
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Operativsystem som anges i User-Agent-huvudet
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Skriv din egen User-Agent-text i stället för den som byggs av listorna ovan
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+User-Agent-huvud som skickas till servrarna
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Använd Multipath TCP när systemet och servern stöder det
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Skriv en index.html i sökvägen som listar alla dina projekt
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Lägg till eller ta bort sökreglerna för den här filtypen
 Choose the cookies file
-Choose the cookies file
+Välj cookie-filen
 Host that the last two rules apply to
-Host that the last two rules apply to
+Värd som de två sista reglerna gäller för
 File transfer to show
-File transfer to show
+Filöverföring som ska visas
 and %1 more
 och %1 till
 Sound and notice when a mirror ends

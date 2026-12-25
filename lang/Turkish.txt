@@ -469,7 +469,7 @@ Sorgu dizesi olmadan dahili bağlantıları yaz
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Bir bağlantıyla ilgili HTML dışı dosyaları da al, örn. harici .ZIP veya resimler
 Test all links (even forbidden ones)
-Tüm bağlantıları test et (yasak olanları bile)
+Tüm bağlantıların geçerliliğini test et (harici olanları bile)
 Try to catch all URLs (even in unknown tags/code)
 Tüm URL'leri yakalamaya çalış (bilinmeyen etiketler/kodlar içinde olsalar bile)
 Get HTML files first!
@@ -523,7 +523,7 @@ Varsayılan referer adresi
 N# connections
 N# bağlantı
 Abandon host if error
-Hata oluşursa sunucuyu terk et
+Zaman aşımı olursa sunucuyu kaldır
 Minimum transfer rate (B/s)
 Minimum aktarım hızı (B/s)
 Abandon host if too slow
@@ -1297,29 +1297,29 @@ Bitir
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Site yeniden oturum açılmasını istediği için tarama duraklatıldı. Şimdi bir tarayıcı penceresinde oturum açılsın mı? Hayır derseniz tarama oturum olmadan devam eder.
 Double-click a project to open it
-Double-click a project to open it
+Açmak için bir projeye çift tıklayın
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Yerel dosya adları için kalıp, örneğin %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+HTTrack'in User-Agent başlığında kendini tanıttığı tarayıcı
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+User-Agent başlığında belirtilen işletim sistemi
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Yukarıdaki listelerden oluşturulan metin yerine kendi User-Agent metninizi yazın
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Sunuculara gönderilen User-Agent başlığı
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Sistem ve sunucu destekliyorsa Multipath TCP kullan
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Ana konuma tüm projelerinizi listeleyen bir index.html yaz
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Bu dosya türü için tarama kurallarını ekle veya kaldır
 Choose the cookies file
-Choose the cookies file
+Çerez dosyasını seçin
 Host that the last two rules apply to
-Host that the last two rules apply to
+Son iki kuralın uygulandığı sunucu
 File transfer to show
-File transfer to show
+Gösterilecek dosya aktarımı
 and %1 more
 ve %1 tane daha
 Sound and notice when a mirror ends

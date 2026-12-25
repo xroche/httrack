@@ -469,7 +469,7 @@ Write internal links without query string
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Пампаваць не-html файлы паблізу спасылкі (напр.: знешнія .ZIP або граф. Файлы)
 Test all links (even forbidden ones)
-Правяраць усе спасылкі (нават забароненыя да запампоўкі)
+Правяраць сапраўднасць усіх спасылак (нават знешніх)
 Try to catch all URLs (even in unknown tags/code)
 Старацца знайсці ўсе URL (нават у невядомых тэгах/кодзе)
 Get HTML files first!
@@ -523,7 +523,7 @@ Referer па змаўчанні
 N# connections
 N# злучэнняў
 Abandon host if error
-Спыніць запампоўку з хаста, у выпадку памылкі
+Выдаліць хаст у выпадку перавышэння часу чакання
 Minimum transfer rate (B/s)
 Мін. хуткасць (Б/с)
 Abandon host if too slow
@@ -805,7 +805,7 @@ Base path:
 Project category:
 Катэгорыя праекта:
 C:\\My Web Sites
-C:\\My Web Sites
+C:\\Мае Web Сайты
 Type a new project name, \r\nor select existing project to update/resume
 Задайце назву новага праекта, \r\nці вылучыце існуючы праект для яго актуалізацыі/працягу
 New project
@@ -1297,29 +1297,29 @@ Finish
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Запампоўка прыпынена, бо сайт патрабуе новага ўваходу. Увайсці зараз у акне браўзэра? Калі вы адмовіцеся, запампоўка працягнецца без яго.
 Double-click a project to open it
-Double-click a project to open it
+Двойчы пстрыкніце па праекце, каб адкрыць яго
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Шаблон імёнаў лакальных файлаў, напрыклад %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Браўзэр, якім HTTrack называе сябе ў загалоўку User-Agent
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Аперацыйная сістэма, названая ў загалоўку User-Agent
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Увядзіце ўласны тэкст User-Agent замест складзенага са спісаў вышэй
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Загаловак User-Agent, які адпраўляецца серверам
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Выкарыстоўваць Multipath TCP, калі яго падтрымліваюць сістэма і сервер
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Запісаць у асноўны каталог файл index.html са спісам усіх вашых праектаў
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Дадаць або выдаліць фільтры для гэтага тыпу файлаў
 Choose the cookies file
-Choose the cookies file
+Выберыце файл cookies
 Host that the last two rules apply to
-Host that the last two rules apply to
+Хаст, да якога адносяцца два апошнія правілы
 File transfer to show
-File transfer to show
+Перадача файла, якую трэба паказаць
 and %1 more
 і яшчэ %1
 Sound and notice when a mirror ends

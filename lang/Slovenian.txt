@@ -469,7 +469,7 @@ Zapiši notranje povezave brez poizvedovalnih stringov
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Vzemi ne-HTML datoteke pridružene s povezavo, npr. zunanje .ZIP ali sklike
 Test all links (even forbidden ones)
-Preverjaj vse povezave (prvič že prepovedane)
+Preverjaj veljavnost vseh povezav (tudi zunanjih)
 Try to catch all URLs (even in unknown tags/code)
 Poskusi zgrabiti vse URL-je (z ne znanimi tagi/kodo)
 Get HTML files first!
@@ -523,7 +523,7 @@ Privzeti naslov referer
 N# connections
 Število priključitev
 Abandon host if error
-Zapusti gostitelja v primeru napake
+Odstrani gostitelja, če je čas potekel
 Minimum transfer rate (B/s)
 Najmanjša hitrost prenosa (B/s)
 Abandon host if too slow
@@ -1297,29 +1297,29 @@ Končaj
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Zrcaljenje je začasno ustavljeno, ker spletno mesto zahteva novo prijavo. Se želite zdaj prijaviti v oknu brskalnika? Če izberete Ne, se zrcaljenje nadaljuje brez prijave.
 Double-click a project to open it
-Double-click a project to open it
+Dvokliknite projekt, da ga odprete
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Vzorec za imena lokalnih datotek, na primer %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Brskalnik, za katerega se HTTrack predstavlja v glavi User-Agent
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Operacijski sistem, naveden v glavi User-Agent
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Vpišite svoje besedilo User-Agent namesto tistega, sestavljenega iz zgornjih seznamov
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Glava User-Agent, poslana strežnikom
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Uporabi Multipath TCP, ko ga podpirata sistem in strežnik
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Zapiši index.html v osnovno pot s seznamom vseh vaših projektov
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Dodaj ali odstrani pravila iskanja za to vrsto datotek
 Choose the cookies file
-Choose the cookies file
+Izberite datoteko s piškotki
 Host that the last two rules apply to
-Host that the last two rules apply to
+Gostitelj, za katerega veljata zadnji dve pravili
 File transfer to show
-File transfer to show
+Prenos datoteke za prikaz
 and %1 more
 in še %1
 Sound and notice when a mirror ends

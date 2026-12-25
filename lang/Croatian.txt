@@ -395,7 +395,7 @@ Pri prekoračenju vremena čekanja prekinuti sve poveznice prema dotičnom raču
 Minimum admissible transfer rate
 Najniža podnošljiva stopa prijenosa
 Cancel all links from host if too slow
-Prekinuti sve poveznice prema ugostiteljskom računalu ako je presporo
+Prekinuti sve poveznice prema poslužitelju ako je prespor
 Maximum number of retries on non-fatal errors
 Najviši broj pokušaja ponavljanja pri ne-fatalnim pogreškama
 Maximum size for any single HTML file
@@ -469,7 +469,7 @@ Unutarnje poveznice zapisivati bez teksta za upite
 Get non-HTML files related to a link, eg external .ZIP or pictures
 Dobavljati datoteke ne-HTML-a, združene s poveznicom (primjerice vanjski .ZIP ili slike)
 Test all links (even forbidden ones)
-Provjeravati sve poveznice (čak i one zabranjene)
+Provjeravati valjanost svih poveznica (čak i vanjskih)
 Try to catch all URLs (even in unknown tags/code)
 Pokušati pronaći sve URL-e (čak i u nepoznatim oznakama/skriptama)
 Get HTML files first!
@@ -523,11 +523,11 @@ Zadani referer URL
 N# connections
 Broj veza
 Abandon host if error
-Pri pogreškama napustiti ugostitelja
+Ukloniti poslužitelja pri prekoračenju vremena čekanja
 Minimum transfer rate (B/s)
 Minimum stope prijenosa (B/s)
 Abandon host if too slow
-Napustiti ugostitelja ukoliko je prespor
+Napustiti poslužitelja ukoliko je prespor
 Configure
 Prilagoditi
 Use proxy for ftp transfers
@@ -1297,29 +1297,29 @@ Završiti
 The crawl is paused because the site asks for a new login. Log in now in a browser window? If you say no, the crawl goes on without it.
 Obilazak je na stanci jer mrežno mjesto traži novu prijavu. Prijaviti se sada u oknu preglednika? Ako odgovorite ne, obilazak se nastavlja bez nje.
 Double-click a project to open it
-Double-click a project to open it
+Dvaput kliknite projekt da biste ga otvorili
 Pattern for the local file names, for example %h%p/%n.%t
-Pattern for the local file names, for example %h%p/%n.%t
+Uzorak za nazive mjesnih datoteka, na primjer %h%p/%n.%t
 Browser that HTTrack says it is, in the User-Agent header
-Browser that HTTrack says it is, in the User-Agent header
+Preglednik kojim se HTTrack predstavlja u zaglavlju User-Agent
 Operating system named in the User-Agent header
-Operating system named in the User-Agent header
+Operacijski sustav naveden u zaglavlju User-Agent
 Type your own User-Agent text instead of the one built from the lists above
-Type your own User-Agent text instead of the one built from the lists above
+Utipkajte vlastiti tekst User-Agent umjesto onoga sastavljenog iz gornjih popisa
 User-Agent header sent to the servers
-User-Agent header sent to the servers
+Zaglavlje User-Agent koje se šalje poslužiteljima
 Use Multipath TCP when the system and the server support it
-Use Multipath TCP when the system and the server support it
+Koristiti Multipath TCP kada ga sustav i poslužitelj podržavaju
 Write an index.html in the base path that lists all your projects
-Write an index.html in the base path that lists all your projects
+Zapisati u osnovnu putanju index.html s popisom svih vaših projekata
 Add or remove the scan rules for this kind of file
-Add or remove the scan rules for this kind of file
+Dodati ili ukloniti pravila filtriranja za ovu vrstu datoteka
 Choose the cookies file
-Choose the cookies file
+Odaberite datoteku s kolačićima
 Host that the last two rules apply to
-Host that the last two rules apply to
+Poslužitelj na koji se odnose posljednja dva pravila
 File transfer to show
-File transfer to show
+Prijenos datoteke koji se prikazuje
 and %1 more
 i još %1
 Sound and notice when a mirror ends
