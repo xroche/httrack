@@ -19,9 +19,10 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
 
 bash "$top_srcdir/tests/local-crawl.sh" --errors 0 \
     --log-not-found 'File too big' \
+    --log-not-found 'truncated chunked transfer' \
     --file-matches 'maxclose/under.bin' 'CHUNKCAP-UNDER' \
     httrack 'BASEURL/maxclose/movedbig.html' 'BASEURL/maxclose/movedbigclose.html' \
-    '-m250000,100000'
+    'BASEURL/maxclose/movedbigchunked.html' '-m250000,100000'
 
 # -m bounds every body: a 201 is refused and a 404 page is not saved.
 bash "$top_srcdir/tests/local-crawl.sh" --errors 2 \
@@ -37,3 +38,12 @@ bash "$top_srcdir/tests/local-crawl.sh" --errors 2 \
 bash "$top_srcdir/tests/local-crawl.sh" --errors 1 \
     --log-found '"File too big".*maxclose/resume\.bin' \
     httrack 'BASEURL/maxclose/resume.bin' '-m250000,100000'
+
+# On update, a 206 whose Content-Range total understates its Content-Length
+# is judged by the larger, so -m refuses it and the old copy survives.
+bash "$top_srcdir/tests/local-crawl.sh" \
+    --rerun-args '--update' \
+    --log-found '"File too big".*maxclose/understated\.bin' \
+    --log-not-found 'Unusable partial-content range' \
+    --file-matches 'maxclose/understated.bin' 'KEPT-COPY' \
+    httrack 'BASEURL/maxclose/understated.bin' '-m250000,100000'

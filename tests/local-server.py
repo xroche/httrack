@@ -3507,9 +3507,13 @@ class Handler(SimpleHTTPRequestHandler):
 
     # A chunked body split into small pieces, so the announced total crosses the
     # -m ceiling mid-transfer rather than on the first chunk.
-    def send_chunked_pieces(self, body, ctype, piece=512, cut=False, hold=False):
+    def send_chunked_pieces(
+        self, body, ctype, piece=512, cut=False, hold=False, status=200, location=None
+    ):
         self.protocol_version = "HTTP/1.1"
-        self.send_response(200)
+        self.send_response(status)
+        if location is not None:
+            self.send_header("Location", location)
         self.send_header("Content-Type", ctype)
         self.send_header("Transfer-Encoding", "chunked")
         self.send_header("Connection", "close")
@@ -3700,6 +3704,10 @@ class Handler(SimpleHTTPRequestHandler):
         body = chunkcap_body(b"MOVED", MAXCLOSE_LIMIT * 3 // 2)
         if self.path.endswith("bigclose.html"):
             self.send_unsized(body, CHUNKCAP_HTML, status=302, location="under.bin")
+        elif self.path.endswith("bigchunked.html"):
+            self.send_chunked_pieces(
+                body, CHUNKCAP_HTML, piece=65536, status=302, location="under.bin"
+            )
         else:
             self.send_raw(body, CHUNKCAP_HTML, (("Location", "under.bin"),), status=302)
 
@@ -3733,6 +3741,24 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(tail)
+
+    # On update, an unrequested 206 whose Content-Range total understates its
+    # Content-Length, which -m refuses.
+    def route_maxclose_understated(self):
+        if self.refetch_pass() == 1:
+            self.send_raw(b"KEPT-COPY" + b"k" * 491, CHUNKCAP_BIN)
+            return
+        body = b"u" * (MAXCLOSE_LIMIT * 3 // 2)
+        self.send_response(206)
+        self.send_header("Content-Type", CHUNKCAP_BIN)
+        self.send_header("Content-Range", "bytes 0-499/500")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            try:
+                self.wfile.write(body)
+            except OSError:
+                pass
 
     # Control: this page passes the ceiling under a Content-Length.
     def route_maxclose_sized(self):
@@ -6605,9 +6631,11 @@ class Handler(SimpleHTTPRequestHandler):
         "/maxclose/movedsized.html": route_maxclose_moved_sized,
         "/maxclose/movedbig.html": route_maxclose_moved_big,
         "/maxclose/movedbigclose.html": route_maxclose_moved_big,
+        "/maxclose/movedbigchunked.html": route_maxclose_moved_big,
         "/maxclose/created.bin": route_maxclose_status_big,
         "/maxclose/gone.html": route_maxclose_status_big,
         "/maxclose/resume.bin": route_maxclose_resume,
+        "/maxclose/understated.bin": route_maxclose_understated,
         "/maxclose/mid.bin": route_maxclose_mid,
         "/maxclose/held.bin": route_maxclose_held,
         "/maxclose/heldchunked.bin": route_maxclose_heldchunked,

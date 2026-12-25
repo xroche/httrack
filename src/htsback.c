@@ -3054,6 +3054,7 @@ static void back_drop_redirect_body(httrackp *opt, struct_back *sback,
   deletehttp(&b->r);
   deleteaddr(&b->r);
   b->r.size = b->r.totalsize = 0;
+  b->chunk_blocksize = -1; // a chunked body ended here on purpose
   back_set_finished(opt, sback, p);
 }
 
@@ -5380,8 +5381,9 @@ static void back_wait_chunk_line(httrackp *opt, cache_back *cache,
                chunk_size >= 0) { /* will fetch data now */
       back[i].status = 1;         // fetch the body
     } else {                      /* zero-size-chunk-CRLF (end) or error */
-      /* End */
-      if (chunk_size != 0 || !back_refuse_by_size_rules(opt, sback, i))
+      /* End, unless a refusal already finished the slot */
+      if (back_status(&back[i]) != STATUS_READY &&
+          (chunk_size != 0 || !back_refuse_by_size_rules(opt, sback, i)))
         back_set_finished(opt, sback, i);
 
       // finalize transfer if not temporary
@@ -6540,7 +6542,8 @@ static hts_boolean back_headers_too_big(httrackp *opt, const lien_back *eback,
                                         hts_boolean only_totalsize) {
   const hts_boolean partial =
       eback->r.statuscode == HTTP_PARTIAL_CONTENT && eback->r.crange > 0;
-  const LLint size = partial ? eback->r.crange
+  /* the announced length wins over a total that understates it */
+  const LLint size = partial ? hts_max_i64(eback->r.crange, eback->r.totalsize)
                      : only_totalsize
                          ? eback->r.totalsize
                          : hts_max_i64(eback->r.totalsize, eback->r.size);
