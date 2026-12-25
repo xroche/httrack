@@ -64,6 +64,7 @@ target dup-hotspot-g.html found
 page dup-applet-cb '<applet code=dup-applet-cb.class codebase=c1 codebase=c2>'
 target c1/dup-applet-cb.class found
 target c2/dup-applet-cb.class not-found
+files+=(--file-matches dup-applet-cb.html '^<applet  codebase="c1/" code=dup-applet-cb\.class codebase=c2>$')
 page dup-applet-cb-self '<applet code=dup-applet-cb-self.class codebase="c1/" codebase="c2/"/>'
 target c1/dup-applet-cb-self.class found
 target c2/dup-applet-cb-self.class not-found
@@ -79,6 +80,24 @@ page dup-applet-empty '<applet code=dup-applet-empty.class codebase codebase=c2>
 target dup-applet-empty.class found
 target c2/dup-applet-empty.class not-found
 files+=(--file-matches dup-applet-empty.html '^<applet code=dup-applet-empty\.class codebase codebase=c2>$')
+# only the first codebase= moves before code=, so the rest keep their order
+page dup-applet-code-cb '<applet code=dup-applet-code-cb-a.class codebase=c1 code=dup-applet-code-cb-b.class>'
+target c1/dup-applet-code-cb-a.class found
+target c1/dup-applet-code-cb-b.class not-found
+files+=(--file-matches dup-applet-code-cb.html '^<applet  codebase="c1/" code=dup-applet-code-cb-a\.class code=dup-applet-code-cb-b\.class>$')
+page dup-applet-archive '<applet code=dup-applet-archive.class archive=dup-applet-archive-a.jar codebase=c1 archive=dup-applet-archive-b.jar>'
+target c1/dup-applet-archive.class found
+target dup-applet-archive-a.jar found
+target dup-applet-archive-b.jar not-found
+# an attribute read before code= stays read after the move
+page dup-applet-src '<applet src=@F code=dup-applet-src.class codebase=c1 src="@N ">'
+target c1/dup-applet-src.class found
+# two roles in one tag are both read
+page two-roles '<a style="color:red" href=@F>t</a>'
+page two-roles-img '<img src=@F lowsrc=two-roles-img-g.html>'
+target two-roles-img-g.html found
+page dup-xmlbase '<p xml:base="a/" xml:base="b/ ">t</p>'
+files+=(--file-matches dup-xmlbase.html '^<p xml:base="" xml:base="b/ ">t</p>$')
 # -%P reads no value of a second attribute
 page dirty-dup-codebase '<p codebase="@F" codebase="@N">t</p>'
 page dirty-dup-content '<meta http-equiv=refresh content="0; URL=@F" content="@N">'
@@ -106,9 +125,33 @@ page base-cut '<base href="c1/"><a href=base-cut-g.html>t</a><base href="c2/" '
 target c1/base-cut-g.html found
 # xml:base is ignored in HTML, and a written base sets nothing
 page base-xml '<p xml:base="c2/"><a href=@F>t</a></p>'
-page base-written "<base href=\"c1/\"><script>document.write('<base href=\"base-written-w.html\">');</script><a href=base-written-g.html>t</a>"
-target c1/base-written-g.html found
-printf 'target\n' >"$tmp/c1/base-written-w.html"
+page base-xmlbase-href '<base xml:base="c2/" href="c1/"><a href=base-xmlbase-href-g.html>t</a>'
+target c1/base-xmlbase-href-g.html found
+target c2/base-xmlbase-href-g.html not-found
+page base-written "<script>document.write('<base href=\"c2/w.html\">');</script><a href=@F>t</a>"
+target c2/base-written-f.html not-found
+page base-written-first "<script>document.write('<base href=\"c2/w.html\">');</script><base href=\"c1/\"><a href=base-written-first-g.html>t</a>"
+target c1/base-written-first-g.html found
+target c2/base-written-first-g.html not-found
+target c2/w.html found
+
+# a browser takes no base from noscript, template or svg
+page base-noscript '<noscript><base href="c2/"></noscript><base href="c1/"><a href=base-noscript-g.html>t</a>'
+target c1/base-noscript-g.html found
+target c2/base-noscript-g.html not-found
+page base-template '<template><base href="c2/"></template><base href="c1/"><a href=base-template-g.html>t</a>'
+target c1/base-template-g.html found
+target c2/base-template-g.html not-found
+page base-svg '<svg><base href="c2/"></svg><base href="c1/"><a href=base-svg-g.html>t</a>'
+target c1/base-svg-g.html found
+target c2/base-svg-g.html not-found
+# an svg left open hides every later base, and "<svg/>" opens nothing
+page base-svg-open '<svg><base href="c2/"><base href="c1/"><a href=@F>t</a>'
+target c1/base-svg-open-f.html not-found
+page base-svg-self '<svg/><base href="c1/"><a href=base-svg-self-g.html>t</a>'
+target c1/base-svg-self-g.html found
+page base-noscript-after '<noscript>x</noscript><base href="c1/"><a href=base-noscript-after-g.html>t</a>'
+target c1/base-noscript-after-g.html found
 
 # no base yet on this page, and its own base still counts
 page base-reset-b '<a href=@F>t</a><base href="b2/"><a href=base-reset-b-g.html>u</a>'

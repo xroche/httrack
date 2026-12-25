@@ -5522,10 +5522,10 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_raw((body + echo).encode(), "text/html")
         elif name == "applet.html":
             # The parser rewrites this tag in place between its two links.
-            # The tag is read up to the '<' only: crossorigin moves before it.
+            # The tag is read up to the '<' only: crossorigin moves behind it.
             body = (
                 "<applet src=a.png code=A.class"
-                " x=< codebase=C crossorigin background=b.png></applet>"
+                " crossorigin codebase=C< background=b.png></applet>"
             )
             self.send_raw(body.encode(), "text/html")
         elif name == "start.html":

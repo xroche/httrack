@@ -72,7 +72,13 @@ args+=(--found end-nested-t.html --not-found sub/end-nested-t.html --not-found e
 page applet-selfclose '<applet code="A.class" codebase="selfclose/"/>j'
 stub selfclose/A.class
 args+=(--found selfclose/A.class
-    --file-matches applet-selfclose.html '^<applet / codebase="selfclose/" code="A\.class">j$')
+    --file-matches applet-selfclose.html '^<applet codebase="selfclose/" code="A\.class" />j$')
+
+# a blank still ends code= when a name follows the quoted codebase=
+page applet-glued '<applet code=A.class codebase="glued/"width=1>j'
+stub glued/A.class
+args+=(--found glued/A.class
+    --file-matches applet-glued.html '^<applet codebase="glued/" code=A\.class width=1>j$')
 
 # after the swap, code= is still read at its new place
 page applet-swap '<applet code="A.class" alt="x codebase=y" codebase=sw/>j'
@@ -89,7 +95,7 @@ args+=(--found A.class --file-matches applet-bare.html '^<applet code="A\.class"
 page applet-two '<applet code="A.class" codebase=two1/ codebase=two2/>j'
 stub two1/A.class two2/A.class
 args+=(--found two1/A.class --not-found two2/A.class
-    --file-matches applet-two.html '^<applet  codebase=two2/ codebase="two1/" code="A\.class">j$')
+    --file-matches applet-two.html '^<applet  codebase="two1/" code="A\.class" codebase=two2/>j$')
 
 # a '<' inside a tag or end tag opens no applet for the '/' rule
 page applet-nested '<x <applet/code=A.class codebase=an/>j<p>t</p <applet/code=B.class codebase=bn/>k'
