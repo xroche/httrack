@@ -3202,8 +3202,6 @@ void back_delayed_drop_stale(httrackp *opt, const lien_back *back,
 void back_delayed_move_previous(httrackp *opt, cache_back *cache,
                                 const lien_back *back, const char *newname) {
   char BIGSTK prev[HTS_URLMAXSIZE * 2];
-  char catbuff[CATBUFF_SIZE];
-  char catbuff2[CATBUFF_SIZE];
 
   if (!back->r.notmodified ||
       !hts_placeholder_awaits_type(opt, back->url_sav) ||
@@ -3212,23 +3210,9 @@ void back_delayed_move_previous(httrackp *opt, cache_back *cache,
   /* a link saved this run under the previous name may have overwritten it */
   cache_read_including_broken(opt, cache, back->url_adr, back->url_fil,
                               HTS_BUF(prev), hts_buf_none());
-  if (prev[0] == '\0' ||
-      (strcmp(prev, newname) != 0 && hts_savename_claimed(opt, prev)))
+  if (prev[0] == '\0' || !hts_kept_may_move(opt, prev, newname) ||
+      !hts_move_kept(opt, back->url_sav, newname))
     return;
-  /* No link took newname this run, so a file there is stale, and its owner
-     fetches again because it finds its name taken. */
-  if (fexist_utf8(newname) &&
-      UNLINK(fconv(catbuff, sizeof(catbuff), newname)) != 0)
-    return;
-  if (structcheck_utf8(newname) != 0 ||
-      RENAME(fconv(catbuff, sizeof(catbuff), back->url_sav),
-             fconv(catbuff2, sizeof(catbuff2), newname)) != 0) {
-    hts_log_print(opt, LOG_WARNING | LOG_ERRNO, "Unable to rename %s to %s",
-                  back->url_sav, newname);
-    return;
-  }
-  hts_log_print(opt, LOG_DEBUG, "File '%s' renamed to '%s' on update",
-                back->url_sav, newname);
   filenote(&opt->state.strc, newname, NULL);
   file_notify(opt, back->url_adr, back->url_fil, newname, 0, 0, 1);
 }
@@ -3474,8 +3458,7 @@ static hts_boolean back_kept_copy_blocked(httrackp *opt, cache_back *cache,
   prev[0] = '\0';
   (void) cache_readex(opt, cache, adr, fil, NULL, HTS_BUF(location),
                       HTS_BUF(prev), 1);
-  return strnotempty(prev) && strcmp(prev, save) != 0 &&
-         !cache_may_move_previous(opt, prev, save);
+  return strnotempty(prev) && !hts_kept_may_move(opt, prev, save);
 }
 
 int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
@@ -3485,8 +3468,6 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
   lien_back *const back = sback->lnk;
   const int back_max = sback->count;
   int p = 0;
-  char catbuff[CATBUFF_SIZE];
-  char catbuff2[CATBUFF_SIZE];
   lien_back *itemback = NULL;
 
 #if (defined(_DEBUG) || defined(DEBUG))
@@ -3604,7 +3585,6 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
         ((strnotempty(save)) || (strcmp(fil, "/robots.txt") ==
                                  0))) { // si en test on ne doit pas utiliser le
                                         // cache sinon telescopage avec le 302..
-      intptr_t hash_pos;
       int hash_pos_return = 0;
 
       if (cache->hashtable) {
@@ -3613,88 +3593,8 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
 
         /* a key too long for the table is just a miss */
         if (slcatprintfbuff(buff, sizeof(buff), &used, "%s%s", adr, fil)) {
-          hash_pos_return = coucal_read(cache->hashtable, buff, &hash_pos);
+          hash_pos_return = coucal_read(cache->hashtable, buff, NULL);
         }
-
-        // negative values when data is not in cache
-        if (hash_pos_return < 0) {
-          if (!test) { // not test mode
-            /* note: no check with IS_DELAYED_EXT() enabled - postcheck by
-             * client please! */
-            if (save[0] != '\0' && !IS_DELAYED_EXT(save) &&
-                fsize_utf8(fconv(catbuff, sizeof(catbuff), save)) <=
-                    0) { // final file missing or empty
-              int found = 0;
-
-              /* It is possible that the file has been moved due to changes in
-               * build structure */
-              {
-                char BIGSTK previous_save[HTS_URLMAXSIZE * 2];
-                htsblk r;
-
-                previous_save[0] = '\0';
-                r = cache_readex(opt, cache, adr, fil, /*head */ NULL,
-                                 /*bound to back[p] (temporary) */
-                                 HTS_BUF(back[p].location_buffer),
-                                 HTS_BUF(previous_save), /*ro */ 1);
-                /* Is supposed to be on disk only */
-                if (r.is_write && previous_save[0] != '\0') {
-                  /* rename a file saved under an older name */
-                  if (strcmp(previous_save, save) != 0 &&
-                      fexist_utf8(
-                          fconv(catbuff, sizeof(catbuff), previous_save))) {
-                    RENAME(fconv(catbuff, sizeof(catbuff), previous_save),
-                           fconv(catbuff2, sizeof(catbuff2), save));
-                    if (fexist_utf8(fconv(catbuff, sizeof(catbuff), save))) {
-                      found = 1;
-                      hts_log_print(opt, LOG_DEBUG,
-                                    "File '%s' has been renamed since last "
-                                    "mirror to '%s' ; applying changes",
-                                    previous_save, save);
-                    } else {
-                      hts_log_print(opt, LOG_ERROR,
-                                    "Could not rename '%s' to '%s' ; will have "
-                                    "to retransfer it",
-                                    previous_save, save);
-                    }
-                  }
-                }
-                back[p].location_buffer[0] = '\0';
-              }
-
-              /* Not found ? */
-              if (!found) {
-                // invalidate: gone from disk, force a refetch
-                hash_pos_return = 0;
-                if (opt->norecatch) {
-                  if (!fexist_utf8(fconv(
-                          catbuff, sizeof(catbuff),
-                          save))) { // declared but missing: user erased it
-                    FILE *fp =
-                        FOPEN(fconv(catbuff, sizeof(catbuff), save), "wb");
-
-                    if (fp)
-                      fclose(fp);
-                    hts_log_print(opt, LOG_WARNING,
-                                  "Previous file '%s' not found (erased by "
-                                  "user ?), ignoring: %s%s",
-                                  save, adr_nologin(opt, back[p].url_adr),
-                                  back[p].url_fil);
-                  }
-                } else {
-                  hts_log_print(opt, LOG_WARNING,
-                                "Previous file '%s' not found (erased by user "
-                                "?), recatching: %s%s",
-                                save, adr_nologin(opt, back[p].url_adr),
-                                back[p].url_fil);
-                }
-              }
-            } // fsize() <= 0
-          }
-        }
-        //
-      } else {
-        hash_pos_return = 0;
       }
 
       sback->uncached[p] = hash_pos_return ? HTS_FALSE : HTS_TRUE;

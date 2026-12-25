@@ -1,8 +1,9 @@
 #!/bin/bash
 #
 # An --update whose -N renames kept (304) files must never leave a file
-# holding another link's bytes (#2809). A copy that cannot move is fetched
-# again, and the next update fetches nothing.
+# holding another link's bytes (#2809). A kept copy replaces a stale file at
+# its new name, a copy whose old name another link took is fetched again, and
+# the next update fetches nothing.
 
 set -euo pipefail
 
@@ -37,13 +38,10 @@ assert_unchanged() {
         fail_dump "${1}: the update fetched data again" "${2}/hts-log.txt"
 }
 
-# Conditional requests the update sends: a copy that cannot move is fetched
-# without If-Modified-Since, so only the copies that can move send one.
-conds_for() {
-    case "$1" in
-    dir | late) echo 1 ;;
-    *) echo 0 ;;
-    esac
+# count_req KIND: requests of KIND (COND or FULL) the server saw since $SRV_LOG
+# was emptied.
+count_req() {
+    grep -c "NSWAP-$1" "$SRV_LOG" || true
 }
 
 # crawl PASS ARGS...: one pass over $url into $out.
@@ -56,17 +54,17 @@ crawl() {
 na='%h%p/%n%[a].%t'
 nb='%h%p/%n%[b].%t'
 nd='%h%p/%[b]/%n.%t'
-# PAGE:LINKS:MOVED:CONN[:ARG], where MOVED says the first update moves files
-# rather than fetching them. late finds its partner while its own 304 is held.
-# -%s must not keep a same-size file that is the partner's.
-for spec in swap:2:0:1 chain:3:0:1 dir:1:1:1 late:2:0:4 swap:2:0:1:-%s stray:1:0:1; do
-    IFS=: read -r page links moved conn extra <<<"$spec"
+# PAGE:LINKS:CONDS:FULLS:CONN[:ARG]: the first update sends CONDS conditional
+# requests and FULLS downloads. A copy whose old name another link took is
+# downloaded, so a swap downloads both. late finds its partner while its own
+# 304 is held. -%s must not keep a same-size file that is the partner's.
+for spec in swap:2:0:2:1 chain:3:1:2:1 dir:1:1:0:1 late:2:2:1:4 swap:2:0:2:1:-%s stray:1:1:0:1; do
+    IFS=: read -r page links want_conds want_fulls conn extra <<<"$spec"
     printf '[%s%s] ..\t' "$page" "${extra:+ $extra}"
     out="${tmpdir}/${page}${extra}"
     mkdir "$out"
     url="http://127.0.0.1:${SRV_PORT}/nswap/${page}.html"
     new=$nb
-    want_conds=$(conds_for "$page")
     test "$page" != dir || new=$nd
     crawl 1 -N "$na"
     check_own "$out" "$page" "$links"
@@ -76,14 +74,17 @@ for spec in swap:2:0:1 chain:3:0:1 dir:1:1:1 late:2:0:4 swap:2:0:1:-%s stray:1:0
     fi
     : >"$SRV_LOG"
     crawl 2 --update -N "$new"
-    conds=$(grep -c NSWAP-COND "$SRV_LOG" || true)
-    test "$conds" -eq "$want_conds" ||
-        fail_dump "${page}: ${conds} conditional requests, want ${want_conds}" "$SRV_LOG"
+    conds=$(count_req COND)
+    fulls=$(count_req FULL)
+    test "$conds:$fulls" = "$want_conds:$want_fulls" ||
+        fail_dump "${page}: ${conds} conditional requests and ${fulls} downloads, want ${want_conds} and ${want_fulls}" "$SRV_LOG"
     check_own "$out" "$page" "$links"
-    test "$moved" = 0 || assert_unchanged "$page" "$out"
+    test "$want_fulls" != 0 || assert_unchanged "$page" "$out"
+    : >"$SRV_LOG"
     crawl 3 --update -N "$new"
     check_own "$out" "$page" "$links"
     assert_unchanged "$page" "$out"
+    test "$(count_req FULL)" -eq 0 || fail_dump "${page}: the next update downloaded" "$SRV_LOG"
     if test "$page" = stray; then
         grep -qxF 'stray' "${out}/127.0.0.1_${SRV_PORT}/nswap/p2.pdf" &&
             fail "stray: the link's file still holds the stray bytes"

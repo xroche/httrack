@@ -511,25 +511,29 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                                hts_buf return_save, int readonly,
                                hts_boolean include_kept);
 
-hts_boolean cache_may_move_previous(httrackp *opt, const char *from,
-                                    const char *to) {
-  char catbuff[CATBUFF_SIZE];
-
-  /* either may hold another link's bytes */
-  return !fexist_utf8(fconv(catbuff, sizeof(catbuff), to)) &&
-         !hts_savename_claimed(opt, from);
+hts_boolean hts_kept_may_move(const httrackp *opt, const char *prev,
+                              const char *to) {
+  /* a link of this run saved under prev may have written its bytes there */
+  return strcmp(prev, to) == 0 || !hts_savename_claimed(opt, prev);
 }
 
-/* Move a kept copy when cache_may_move_previous allows it. Did it move? */
-static hts_boolean cache_move_previous(httrackp *opt, const char *from,
-                                       const char *to) {
+hts_boolean hts_move_kept(httrackp *opt, const char *from, const char *to) {
   char catbuff[CATBUFF_SIZE];
   char catbuff2[CATBUFF_SIZE];
 
-  /* the new name may sit in a folder not made yet */
-  return cache_may_move_previous(opt, from, to) && structcheck_utf8(to) == 0 &&
-         RENAME(fconv(catbuff, sizeof(catbuff), from),
-                fconv(catbuff2, sizeof(catbuff2), to)) == 0;
+  /* No other link of this run is saved under to, so a file there is stale. */
+  if ((fexist_utf8(fconv(catbuff, sizeof(catbuff), to)) &&
+       UNLINK(fconv(catbuff, sizeof(catbuff), to)) != 0) ||
+      structcheck_utf8(to) != 0 ||
+      RENAME(fconv(catbuff, sizeof(catbuff), from),
+             fconv(catbuff2, sizeof(catbuff2), to)) != 0) {
+    hts_log_print(opt, LOG_WARNING | LOG_ERRNO, "Unable to rename %s to %s",
+                  from, to);
+    return HTS_FALSE;
+  }
+  hts_log_print(opt, LOG_DEBUG, "File '%s' renamed to '%s' on update", from,
+                to);
+  return HTS_TRUE;
 }
 
 /* Read a cache entry; a NULL save reads the headers only. */
@@ -782,13 +786,9 @@ static htsblk cache_readex_new(httrackp *opt, cache_back *cache,
                     }
                     // Different filenames: rename now!
                     else {
-                      if (cache_move_previous(opt, previous_save,
-                                              target_save)) {
+                      if (hts_kept_may_move(opt, previous_save, target_save) &&
+                          hts_move_kept(opt, previous_save, target_save)) {
                         ok = 1; // nothing left to do
-
-                        hts_log_print(opt, LOG_DEBUG,
-                                      "File '%s' has been renamed since last mirror to '%s' ; applying changes",
-                                      previous_save, target_save);
                       } else {
                         r.statuscode = STATUSCODE_INVALID;
                         strcpybuff(r.msg, "Unable to rename file on disk");

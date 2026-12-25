@@ -4299,6 +4299,9 @@ class Handler(SimpleHTTPRequestHandler):
             sys.stderr.flush()
             if query == "a=1&b=3":
                 time.sleep(2)
+        else:
+            sys.stderr.write("NSWAP-FULL %s\n" % query)
+            sys.stderr.flush()
         self.big_send(b"%PDF-1.4\nnswap " + query.encode() + b"\n", "application/pdf")
 
     # --- /mime304/: a -mime: filter must hold when the server answers 304 ---
