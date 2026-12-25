@@ -438,6 +438,16 @@ hts_span hts_fil_ext(const char *fil) {
   return dot != fil ? hts_span_between(dot, end) : hts_span_at(end, 0);
 }
 
+const char *hts_authority_end(const char *s) { return s + strcspn(s, "/?#\\"); }
+
+const char *hts_userinfo_end(const char *s, const char *stops) {
+  const char *end = s + strcspn(s, stops);
+
+  while (end > s && end[-1] != '@')
+    end--;
+  return end > s ? end : NULL;
+}
+
 const char *hts_status_reason(int code) {
   size_t i;
 

@@ -709,7 +709,7 @@ static hts_boolean wp_has_file_scheme(const char *d) {
 /* Does D, an address with no scheme, carry a login, which the engine reads
    up to the last '@' before the path? */
 static hts_boolean wp_bare_login(const char *d) {
-  return memchr(d, '@', strcspn(d, "/")) != NULL;
+  return hts_userinfo_end(d, "/") != NULL;
 }
 
 /* Is the decoded address D free of '@', posts, bundles and non-web schemes?

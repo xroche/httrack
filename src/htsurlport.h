@@ -262,6 +262,14 @@ HTS_CHECK_RESULT hts_boolean hts_header_param(const char *value,
                                               const char *name, char *out,
                                               size_t size);
 
+/* Returns the end of the authority at s, which must be past the scheme: its
+   first '/', '?', '#' or '\'. */
+const char *hts_authority_end(const char *s);
+
+/* Returns the byte after the last '@' in s before the first byte of stops, or
+   NULL when there is none: the host after a login. */
+const char *hts_userinfo_end(const char *s, const char *stops);
+
 /* Return the static reason phrase of HTTP status CODE, or NULL if unknown.
    It sits here for proxytrack, and HTSEXT_API would break its MSVC build. */
 HTS_CHECK_RESULT const char *hts_status_reason(int code);

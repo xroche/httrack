@@ -38,6 +38,7 @@ Please visit our Website: http://www.httrack.com
 #include "store.h"
 #include "../htsdate.h"
 #include "../htsshared.h"
+#include "../htsurlport.h"
 
 #include <sys/stat.h>
 #ifdef _WIN32
@@ -127,30 +128,13 @@ HTS_UNUSED static const char *jump_protocol(const char *source) {
   return source;
 }
 
-HTS_UNUSED static const char *strrchr_limit(const char *s, char c, const char *limit) {
-  if (limit == NULL) {
-    char *p = strrchr(s, c);
-
-    return p ? (p + 1) : NULL;
-  } else {
-    char *a = NULL, *p;
-
-    for(;;) {
-      p = strchr((a) ? a : s, c);
-      if ((p >= limit) || (p == NULL))
-        return a;
-      a = p + 1;
-    }
-  }
-}
-
 HTS_UNUSED static const char *jump_protocol_and_auth(const char *source) {
   const char *a, *trytofind;
 
   if (strcmp(source, "file://") == 0)
     return source;
   a = jump_protocol(source);
-  trytofind = strrchr_limit(a, '@', strchr(a, '/'));
+  trytofind = hts_userinfo_end(a, "/");
   return (trytofind != NULL) ? trytofind : a;
 }
 

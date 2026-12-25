@@ -121,7 +121,7 @@ static void secret_add_login_at(httrackp *opt, const char *start) {
   char pass[HTS_SECRET_MAXLEN];
 
   // up to the first '/', so a password with a raw '?', '#' or '\' is learnt
-  host = strrchr_limit(start, '@', strchr(start, '/'));
+  host = hts_userinfo_end(start, "/");
   if (host == NULL)
     return;
   colon = memchr(start, ':', (size_t) (host - 1 - start));
@@ -442,12 +442,10 @@ static hts_boolean fprint_request_line(httrackp *opt, FILE *fp, hts_span buff) {
    blank. Returns HTS_FALSE when there is no userinfo. */
 static hts_boolean userinfo_password(const char *a, hts_boolean token,
                                      const char **pass, const char **at) {
-  const char *end = a + strcspn(a, token ? "/ \t\r\n" : "/");
+  const char *const end = hts_userinfo_end(a, token ? "/ \t\r\n" : "/");
   const char *colon;
 
-  while (end > a && end[-1] != '@')
-    end--;
-  if (end == a)
+  if (end == NULL)
     return HTS_FALSE;
   colon = memchr(a, ':', (size_t) (end - 1 - a));
   *pass = colon != NULL ? colon + 1 : a;
