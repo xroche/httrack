@@ -1642,8 +1642,7 @@ static void mirror_parse_externals(httrackp *opt, int ptr,
                                    const htsmoduleStruct *str_base,
                                    int numero_passe, htsblk *r) {
   if (opt->parsejava && (opt->parsejava & HTSPARSE_NO_CLASS) == 0 &&
-      hts_owned_file(opt, heap_sav(opt, ptr)) &&
-      fexist_utf8(heap_sav(opt, ptr))) {
+      hts_owned_existing(opt, heap_sav(opt, ptr))) {
     char BIGSTK buff_err_msg[1024];
     htsmoduleStruct BIGSTK str;
 
@@ -2609,8 +2608,7 @@ int httpmirror(char *url1, httrackp *opt, hts_boolean *completed_out) {
       }
 
       /* Post-processing */
-      if (hts_owned_file(opt, heap_sav(opt, ptr)) &&
-          fexist_utf8(heap_sav(opt, ptr))) {
+      if (hts_owned_existing(opt, heap_sav(opt, ptr))) {
         usercommand(opt, 0, NULL, heap_sav(opt, ptr), heap_adr(opt, ptr),
                     heap_fil(opt, ptr));
       }
@@ -3646,17 +3644,14 @@ static void owned_begin(httrackp *opt) {
   coucal files = coucal_new(0);
 
   hts_mutexlock(&owned_mutex);
-  if (opt->owned_files != NULL)
-    coucal_delete((coucal *) &opt->owned_files);
+  coucal_delete((coucal *) &opt->owned_files);
   opt->owned_files = files;
   hts_mutexrelease(&owned_mutex);
 }
 
 void hts_owned_end(httrackp *opt) {
   hts_mutexlock(&owned_mutex);
-  if (opt->owned_files != NULL)
-    coucal_delete((coucal *) &opt->owned_files);
-  opt->owned_files = NULL;
+  coucal_delete((coucal *) &opt->owned_files);
   hts_mutexrelease(&owned_mutex);
 }
 
@@ -3721,7 +3716,8 @@ static hts_boolean owned_engine_file(httrackp *opt, const char *save) {
   return HTS_FALSE;
 }
 
-hts_boolean hts_owned_file(httrackp *opt, const char *save) {
+/* Does the running mirror vouch for the file save? */
+static hts_boolean hts_owned_file(httrackp *opt, const char *save) {
   String key = STRING_EMPTY;
   hts_boolean owned;
 
@@ -3740,6 +3736,10 @@ hts_boolean hts_owned_file(httrackp *opt, const char *save) {
   hts_mutexrelease(&owned_mutex);
   StringFree(key);
   return owned;
+}
+
+hts_boolean hts_owned_existing(httrackp *opt, const char *save) {
+  return hts_owned_file(opt, save) && fexist_utf8(save);
 }
 
 /* Note: utf-8 */

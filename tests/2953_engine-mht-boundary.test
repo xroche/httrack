@@ -12,3 +12,4 @@ dir=$(mktemp -d)
 cleanup_push rm -rf "$dir"
 
 assert_selftest 'mhtboundary: OK' mhtboundary "$dir"
+assert_selftest 'owned-existing: OK' owned-existing "$dir"

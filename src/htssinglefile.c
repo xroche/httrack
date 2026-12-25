@@ -435,10 +435,7 @@ static hts_boolean sf_resolve(const sf_ctx *ctx, const char *base_dir,
     StringCat(*out, StringBuff(acc));
     /* The mark predates the transfer, so a failed one leaves its name to
        whatever file was already there. */
-    ok = hts_owned_file(ctx->opt, StringBuff(*out)) &&
-                 fexist_utf8(StringBuff(*out))
-             ? HTS_TRUE
-             : HTS_FALSE;
+    ok = hts_owned_existing(ctx->opt, StringBuff(*out));
   } else {
     ok = HTS_FALSE;
   }
@@ -948,8 +945,7 @@ void singlefile_process_mirror(httrackp *opt) {
 
     if (link == NULL || link->sav == NULL || link->sav[0] == '\0')
       continue;
-    if (ishtml(opt, link->sav) != 1 || !hts_owned_file(opt, link->sav) ||
-        !fexist_utf8(link->sav))
+    if (ishtml(opt, link->sav) != 1 || !hts_owned_existing(opt, link->sav))
       continue;
     if (singlefile_rewrite_file(opt, root, link->sav))
       pages++;
@@ -967,7 +963,7 @@ void singlefile_process_mirror(httrackp *opt) {
 
     if (link == NULL || link->sav == NULL || link->sav[0] == '\0')
       continue;
-    if (!hts_owned_file(opt, link->sav) || !fexist_utf8(link->sav))
+    if (!hts_owned_existing(opt, link->sav))
       continue;
     (void) sf_strip_marks_file(opt, link->sav);
   }
