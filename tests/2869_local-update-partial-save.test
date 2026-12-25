@@ -15,11 +15,8 @@ work=$(mktemp -d)
 cleanup_push rm -rf "$work"
 mkdir -p "$work/root"
 
-"$python" "$top_srcdir/tests/local-server.py" --root "$work/root" \
-    >"$work/server.out" 2>"$work/server.err" &
-spid=$!
-cleanup_push stop_server "$spid"
-port=$(discover_server_port "$work/server.out" "$spid") || exit 1
+script_server_start "$work/server" "$top_srcdir/tests/local-server.py" --root "$(nativepath "$work/root")"
+port=$SCRIPT_PORT
 
 printf '<html><body><a href="b.html">b</a> <a href="gone.html">g</a> <img src="i.png"></body></html>\n' \
     >"$work/root/index.html"

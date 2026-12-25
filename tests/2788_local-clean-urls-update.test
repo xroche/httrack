@@ -11,20 +11,12 @@ set -euo pipefail
 
 python=$(find_python) || skip "python3 missing"
 
-site=$(nativepath "$top_srcdir/tests/clean-urls-site-server.py")
 tmpdir=$(mktemp -d)
-serverpid=
+cleanup_push rm -rf "$tmpdir"
 
-cleanup() {
-    stop_server "$serverpid"
-    rm -rf "$tmpdir"
-}
-cleanup_push cleanup
-
-"$python" "$site" "$(nativepath "$tmpdir/switch")" types >"$tmpdir/srv.out" \
-    2>"$tmpdir/srv.err" &
-serverpid=$!
-port=$(discover_server_port "$tmpdir/srv.out" "$serverpid") || exit 1
+script_server_start "$tmpdir/srv" "$top_srcdir/tests/clean-urls-site-server.py" \
+    "$(nativepath "$tmpdir/switch")" types
+port=$SCRIPT_PORT
 url=http://127.0.0.1:$port/
 mirror=$tmpdir/m/127.0.0.1_$port
 common=(-%v0 -q -s0 -r9 -f2 -z -%F "")

@@ -961,6 +961,17 @@ start_proxytrack() { # start_proxytrack LOGBASE LAUNCH
     fail "proxytrack bound none of 3 port pairs: $(<"$ptlog")"
 }
 
+# start_proxytrack serving FILE... on $proxyport and $icpport.
+start_proxytrack_files() { # start_proxytrack_files LOGBASE FILE...
+    PT_FILES=("${@:2}")
+    start_proxytrack "$1" launch_proxytrack_files
+}
+
+launch_proxytrack_files() {
+    proxytrack "127.0.0.1:$proxyport" "127.0.0.1:$icpport" "${PT_FILES[@]}" >"$ptlog" 2>&1 &
+    ptpid=$!
+}
+
 # Echo the port local-server.py announces in log $1 (pid $2), on any line,
 # because a 2>&1 warning can come first. Return 2 if the server died and 1 on
 # the deadline, which a caller may skip on. A cold Python start can pass 5s.
@@ -989,6 +1000,20 @@ discover_server_port() {
     done
     echo "could not discover server port: $(cat "$log" 2>/dev/null)" >&2
     return 1
+}
+
+# Run python SCRIPT ARG... in the background, stdout to LOGBASE.out and stderr
+# to LOGBASE.err, and set SCRIPT_PID and SCRIPT_PORT once it prints "PORT n".
+script_server_start() { # script_server_start LOGBASE SCRIPT [ARG...]
+    local base=$1 script=$2 py=${python:-}
+    shift 2
+    test -n "$py" || py=$(find_python) || skip "python3 not found"
+    # Stdin off the tty: a background job that touches it is stopped by SIGTTIN.
+    "$py" "$(nativepath "$script")" "$@" >"$base.out" 2>"$base.err" </dev/null &
+    SCRIPT_PID=$!
+    cleanup_push stop_server "$SCRIPT_PID"
+    SCRIPT_PORT=$(discover_server_port "$base.out" "$SCRIPT_PID") ||
+        fail "${script##*/} did not come up: $(cat "$base.err")"
 }
 
 # Start ftp-server.py: sets FTP_PORT, FTP_PID and FTP_LOG. --root resolves for

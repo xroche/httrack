@@ -8,10 +8,11 @@ cookie=<...> x=<...>" line, "-" for a missing header, with the cookies in
 name order. Prints "PORT <n>".
 """
 
-import sys
 import threading
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from urllib.parse import urlsplit
+
+from testserverlib import serve
 
 CDN = "http://cdn.gamma.test"
 # a host past the 255 bytes a public suffix lookup takes
@@ -94,13 +95,4 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 
-class Server(ThreadingHTTPServer):
-    request_queue_size = 32  # BSD/macOS drop connections at Python's default 5
-
-
-# The shell greps these lines anchored, and a native python writes CRLF.
-sys.stdout.reconfigure(newline="\n")
-
-srv = Server(("127.0.0.1", 0), Handler)
-print("PORT %d" % srv.server_address[1], flush=True)
-srv.serve_forever()
+serve(Handler)

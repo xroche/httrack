@@ -16,7 +16,9 @@ import http.client
 import os
 import re
 import sys
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from http.server import SimpleHTTPRequestHandler
+
+from testserverlib import serve as serve_handler
 
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -24,15 +26,8 @@ class Quiet(SimpleHTTPRequestHandler):
         pass
 
 
-class Server(ThreadingHTTPServer):
-    request_queue_size = 32  # BSD/macOS drop connections at Python's default 5
-
-
 def serve(root):
-    handler = functools.partial(Quiet, directory=root)
-    srv = Server(("127.0.0.1", 0), handler)
-    print("PORT %d" % srv.server_address[1], flush=True)
-    srv.serve_forever()
+    serve_handler(functools.partial(Quiet, directory=root))
 
 
 def fetch(port, path):

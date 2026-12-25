@@ -11,19 +11,14 @@ set -euo pipefail
 htsserver_require
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/webhttrack_panel_self.XXXXXX") || fail "no tmpdir"
-csrv=
 cleanup_push htsserver_cleanup_dir "${work}"
-cleanup_push htsserver_reap_vars csrv
 
 export HOME="${work}" # no ~/.httrack.ini of the developer's in the store
 
 mkdir -p "${work}/docroot"
 echo '<html><body>control page</body></html>' >"${work}/docroot/page.html"
-clog="${work}/content.log"
-"${HTS_PYTHON}" "${testdir}/local-server.py" --root "${work}/docroot" \
-    >"${clog}" 2>&1 &
-csrv=$!
-cport=$(discover_server_port "${clog}" "${csrv}") || fail "no content server"
+script_server_start "${work}/content" "${testdir}/local-server.py" --root "$(nativepath "${work}/docroot")"
+cport=$SCRIPT_PORT
 
 htsserver_start
 sid=$(htsserver_sid)
