@@ -746,7 +746,7 @@ int ftp_exchange_selftests(lien_back *back, T_SOC soc, T_SOC peer) {
   char sent[16];
   int err = 0;
 
-  assertf(send(peer, "200 OK\r\n", 8, 0) == 8);
+  assertf(send(peer, "200 OK\r\n", 8, HTS_MSG_NOSIGNAL) == 8);
   if (ftp_send_command(back, soc, "noop", HTS_BUF(line), 30, NULL, "NOOP %d",
                        42) ||
       back->r.statuscode != STATUSCODE_INVALID) {
