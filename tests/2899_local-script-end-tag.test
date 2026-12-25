@@ -24,9 +24,10 @@ page() { # page NAME BODY: the page's own script comes after BODY
 }
 
 # The base is script or style text, so the page is saved as served, except
-# for the written script link of the first two, which is rewritten.
-text=(nested nested-escaped nested-case lookalike vtab style unended
-    self-closed self-closed-nested style-self-closed)
+# for the script link that the written pages write, which is rewritten.
+written=(nested nested-escaped)
+text=(nested-case lookalike vtab style unended self-closed self-closed-nested
+    style-self-closed)
 page nested "<script><!--\ndocument.write(\"<script src='/c1.js'></script>\");\nvar s = \"$base\";\n//--></script>"
 page nested-escaped "<script><!--\ndocument.write(\"<script src='/c2.js'><\\\\/script>\");\nvar s = \"$base\";\n//--></script>"
 page nested-case "<SCRIPT><!-- <Script\tdefer></sCRIPT\n> var s = \"$base\"; --></SCRIPT>"
@@ -65,9 +66,7 @@ page svg-script "<svg><script/></svg><a href=\"svg-script-t.html\">t</a>"
 page svg-style "<svg><style/></svg><a href=\"svg-style-t.html\">t</a>"
 page math-style "<math><style/></math><a href=\"math-style-t.html\">t</a>"
 
-for p in "${pages[@]}"; do
-    printf '<a href="%s.html">%s</a>\n' "$p" "$p"
-done >"$root/index.html"
+fixture_index "${pages[@]}" >"$root/index.html"
 echo 'var a = 1;' >"$root/a.js"
 for p in "${follow[@]}"; do
     echo '<html>t</html>' >"$root/$p-t.html"
@@ -95,26 +94,15 @@ check() {
     done
     test -z "$bad" || fail "$mode: a link after a tag opening no body was lost on:$bad"
 
-    for p in "${text[@]}"; do
-        # only the nested pages hold a written link to rewrite
-        case $p in
-        nested*) sed "s|src='/c\([12]\).js'|src='c\1.js'|" "$root/$p.html" ;;
-        *) cat "$root/$p.html" ;;
-        esac >"$tmp/want"
-        cmp -s "$tmp/want" "$mir/$p.html" || {
-            echo "$mode $p: got $(od -An -c "$mir/$p.html")" >&2
-            bad="$bad $p"
-        }
+    for p in "${written[@]}"; do
+        sed "s|src='/c\([12]\).js'|src='c\1.js'|" "$root/$p.html" >"$tmp/want"
+        fixture_cmp "$p" "$tmp/want" "$mir/$p.html"
     done
-    test -z "$bad" || fail "$mode: script or style text was read as markup on:$bad"
+    fixture_unchanged "$root" "$mir" "${text[@]}"
+    fixture_check "$mode: script or style text was read as markup"
 
-    for p in "${tags[@]}"; do
-        grep -q '<script src="http://evil.example/a.js">' <<<"$(cat "$mir/$p.html")" || {
-            echo "$mode $p: got $(od -An -c "$mir/$p.html")" >&2
-            bad="$bad $p"
-        }
-    done
-    test -z "$bad" || fail "$mode: the tag after an end tag was read as text on:$bad"
+    fixture_has '<script src="http://evil.example/a.js">' "$mir" "${tags[@]}"
+    fixture_check "$mode: the tag after an end tag was read as text"
 }
 check default
 check P0 -%P0

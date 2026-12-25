@@ -421,3 +421,60 @@ control_await_applied() { # control_await_applied ID
     n=$(grep -acF "$key" "$CONTROL_EVENTS" || true)
     test "$n" = 1 || fail "${n} applied events for id $1: ${CONTROL_APPLIED}"
 }
+
+# Page fixtures. A PAGE is a file name, with .html added unless it has a
+# suffix. Each check below adds a wrong page to FIXTURE_BAD and shows its
+# bytes, and fixture_check fails naming them all.
+FIXTURE_BAD=
+FIXTURE_WANT=
+
+fixture_file() { case $1 in *.*) echo "$1" ;; *) echo "$1.html" ;; esac }
+
+fixture_index() { # fixture_index PAGE...: print a link to each PAGE
+    local p
+    for p; do
+        p=$(fixture_file "$p")
+        printf '<a href="%s">%s</a>\n' "$p" "$p"
+    done
+}
+
+fixture_cmp() { # fixture_cmp NAME WANTFILE GOTFILE
+    cmp -s "$2" "$3" && return 0
+    echo "$1: got $(od -An -c "$3"), want $(od -An -c "$2")" >&2
+    FIXTURE_BAD="$FIXTURE_BAD $1"
+}
+
+fixture_unchanged() { # fixture_unchanged ROOT MIRROR PAGE...: saved as served
+    local root=$1 mir=$2 p
+    shift 2
+    for p; do
+        p=$(fixture_file "$p")
+        fixture_cmp "$p" "$root/$p" "$mir/$p"
+    done
+}
+
+fixture_expect() { # fixture_expect MIRROR PAGE BODY: saved as printf %b BODY
+    local p
+    p=$(fixture_file "$2")
+    if [ -z "$FIXTURE_WANT" ]; then
+        FIXTURE_WANT=$(mktemp "${TMPDIR:-/tmp}/httrack_want.XXXXXX")
+        cleanup_push rm -f "$FIXTURE_WANT"
+    fi
+    printf '%b' "$3" >"$FIXTURE_WANT"
+    fixture_cmp "$p" "$FIXTURE_WANT" "$1/$p"
+}
+
+fixture_has() { # fixture_has TEXT MIRROR PAGE...: each saved page holds TEXT
+    local text=$1 mir=$2 p
+    shift 2
+    for p; do
+        p=$(fixture_file "$p")
+        grep -qF "$text" "$mir/$p" && continue
+        echo "$p: got $(od -An -c "$mir/$p")" >&2
+        FIXTURE_BAD="$FIXTURE_BAD $p"
+    done
+}
+
+fixture_check() { # fixture_check MESSAGE: fail if a page was wrong
+    test -z "$FIXTURE_BAD" || fail "$1 on:$FIXTURE_BAD"
+}
