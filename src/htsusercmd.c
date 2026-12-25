@@ -98,21 +98,8 @@ static hts_boolean usercommand_push(shell_frame_t *stack, size_t *depth,
 }
 #endif
 
-/* Appends src at *pos in dest and keeps it NUL-terminated.
-   Returns HTS_FALSE and parks *pos at dest.size when it does not fit. */
-static hts_boolean usercommand_append(hts_buf dest, size_t *pos, hts_span src) {
-  if (*pos >= dest.size || src.len >= dest.size - *pos) {
-    *pos = dest.size;
-    return HTS_FALSE;
-  }
-  memcpy(dest.p + *pos, src.p, src.len);
-  *pos += src.len;
-  dest.p[*pos] = '\0';
-  return HTS_TRUE;
-}
-
 static hts_boolean usercommand_append_char(hts_buf dest, size_t *pos, char c) {
-  return usercommand_append(dest, pos, hts_span_at(&c, 1));
+  return hts_buf_append(dest, pos, hts_span_at(&c, 1));
 }
 
 #ifndef _WIN32
@@ -198,7 +185,7 @@ int usercommand_expand_cmd(hts_buf dest, const char *cmd, const char *file,
     return USERCOMMAND_EXPAND_TOOLONG;
   dest.p[0] = '\0';
   if (strstr(cmd, "$0") == NULL) {
-    return usercommand_append(dest, &pos, hts_span_of(cmd))
+    return hts_buf_append(dest, &pos, hts_span_of(cmd))
                ? USERCOMMAND_EXPAND_OK
                : USERCOMMAND_EXPAND_TOOLONG;
   }
@@ -239,7 +226,7 @@ int usercommand_expand_cmd(hts_buf dest, const char *cmd, const char *file,
                                        "may drop in a template holding a !");
       if (!quoted && !usercommand_append_char(dest, &pos, '\"'))
         return USERCOMMAND_EXPAND_TOOLONG;
-      if (!usercommand_append(dest, &pos, hts_span_of(file)))
+      if (!hts_buf_append(dest, &pos, hts_span_of(file)))
         return USERCOMMAND_EXPAND_TOOLONG;
       if (!quoted && !usercommand_append_char(dest, &pos, '\"'))
         return USERCOMMAND_EXPAND_TOOLONG;
@@ -309,8 +296,7 @@ int usercommand_expand(hts_buf dest, const char *cmd, const char *file,
       {
         const char *const param = usercommand_param(ctx);
 
-        if (param == NULL ||
-            !usercommand_append(dest, &pos, hts_span_of(param)))
+        if (param == NULL || !hts_buf_append(dest, &pos, hts_span_of(param)))
           return USERCOMMAND_EXPAND_TOOLONG;
       }
       /* the backslash applied to this $0 and is spent; leaving it set would

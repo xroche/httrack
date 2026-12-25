@@ -308,17 +308,6 @@ catch_url_status catch_url_capture_timeout(T_SOC soc, hts_buf url,
   return status;
 }
 
-/* Append n bytes of s at *pos, keeping out NUL-terminated. */
-static hts_boolean shell_put(hts_buf out, size_t *pos, const char *s,
-                             size_t n) {
-  if (n >= out.size - *pos)
-    return HTS_FALSE;
-  memcpy(out.p + *pos, s, n);
-  *pos += n;
-  out.p[*pos] = '\0';
-  return HTS_TRUE;
-}
-
 /* Append s, escaped for the inside of the quotes catch_url_shell_arg uses. */
 static hts_boolean shell_put_quoted(hts_buf out, size_t *pos, const char *s,
                                     catch_url_shell shell) {
@@ -333,11 +322,11 @@ static hts_boolean shell_put_quoted(hts_buf out, size_t *pos, const char *s,
       char esc[4];
 
       snprintf(esc, sizeof(esc), "%%%02X", c);
-      ok = shell_put(out, pos, esc, 3);
+      ok = hts_buf_append(out, pos, hts_span_at(esc, 3));
     } else if (c == '\'' && shell == CATCH_URL_SHELL_POSIX) {
-      ok = shell_put(out, pos, "'\\''", 4);
+      ok = hts_buf_append(out, pos, hts_span_of("'\\''"));
     } else {
-      ok = shell_put(out, pos, s, 1);
+      ok = hts_buf_append(out, pos, hts_span_at(s, 1));
     }
     if (!ok)
       return HTS_FALSE;
@@ -349,11 +338,11 @@ static hts_boolean shell_put_quoted(hts_buf out, size_t *pos, const char *s,
 static hts_boolean shell_put_arg(hts_buf out, size_t *pos, const char *url,
                                  const char *dest, catch_url_shell shell,
                                  const char *quote) {
-  return shell_put(out, pos, quote, strlen(quote)) &&
+  return hts_buf_append(out, pos, hts_span_of(quote)) &&
          shell_put_quoted(out, pos, url, shell) &&
          shell_put_quoted(out, pos, POSTTOK "file:", shell) &&
          shell_put_quoted(out, pos, dest, shell) &&
-         shell_put(out, pos, quote, strlen(quote));
+         hts_buf_append(out, pos, hts_span_of(quote));
 }
 
 /* cmd.exe expands %NAME% even between double quotes, and that can yield a
@@ -395,16 +384,16 @@ hts_boolean catch_url_command(hts_buf out, const char *url, const char *dest,
     return HTS_FALSE;
   out.p[0] = '\0';
   if (shell_can_quote(url, shell))
-    ok = shell_put(out, &pos, url_is, sizeof(url_is) - 1) &&
+    ok = hts_buf_append(out, &pos, hts_span_of(url_is)) &&
          shell_put_arg(out, &pos, url, dest, shell, quote) &&
-         shell_put(out, &pos, run, sizeof(run) - 1) &&
+         hts_buf_append(out, &pos, hts_span_of(run)) &&
          shell_put_arg(out, &pos, url, dest, shell, quote) &&
-         shell_put(out, &pos, "\n", 1);
+         hts_buf_append(out, &pos, hts_span_of("\n"));
   else
-    ok = shell_put(out, &pos, url_is, sizeof(url_is) - 1) &&
+    ok = hts_buf_append(out, &pos, hts_span_of(url_is)) &&
          shell_put_arg(out, &pos, url, dest, shell, "") &&
-         shell_put(out, &pos, "\n", 1) &&
-         shell_put(out, &pos, CATCH_URL_NOTE, sizeof(CATCH_URL_NOTE) - 1);
+         hts_buf_append(out, &pos, hts_span_of("\n")) &&
+         hts_buf_append(out, &pos, hts_span_of(CATCH_URL_NOTE));
   if (!ok)
     out.p[0] = '\0';
   return ok;

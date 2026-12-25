@@ -3941,17 +3941,6 @@ char *FUN(char *source) { \
   return ret != NULL ? source + ( ret - source ) : NULL; \
 }
 
-/* Appends s at buf.p[*len], clipped to buf.size - 1, NUL-terminated. */
-static void append_clipped(hts_buf buf, size_t *len, hts_span s) {
-  size_t n = s.len;
-
-  if (n > buf.size - 1 - *len)
-    n = buf.size - 1 - *len;
-  memcpy(buf.p + *len, s.p, n);
-  *len += n;
-  buf.p[*len] = '\0';
-}
-
 /* Parses a stored address, so "https:x@h" is a login. */
 static hts_boolean adr_view_parse(hts_span adr, hts_url_view *v);
 
@@ -4049,13 +4038,13 @@ static const char *mask_login(hts_buf out, const char *adr, const char *scheme,
     return adr;
   colon = memchr(scheme, ':', (size_t) (host - scheme));
   if (colon != NULL) {
-    append_clipped(out, &len, hts_span_between(adr, colon));
-    append_clipped(out, &len, hts_span_of(":***@"));
+    hts_buf_append_clip(out, &len, hts_span_between(adr, colon));
+    hts_buf_append_clip(out, &len, hts_span_of(":***@"));
   } else {
-    append_clipped(out, &len, hts_span_between(adr, scheme));
-    append_clipped(out, &len, hts_span_of("***@"));
+    hts_buf_append_clip(out, &len, hts_span_between(adr, scheme));
+    hts_buf_append_clip(out, &len, hts_span_of("***@"));
   }
-  append_clipped(out, &len, hts_span_of(host));
+  hts_buf_append_clip(out, &len, hts_span_of(host));
   return out.p;
 }
 
@@ -5378,8 +5367,8 @@ static const char *adr_drop_login(hts_buf out, const char *adr) {
 
   if (host <= scheme || out.size == 0)
     return adr;
-  append_clipped(out, &len, hts_span_between(adr, scheme));
-  append_clipped(out, &len, hts_span_of(host));
+  hts_buf_append_clip(out, &len, hts_span_between(adr, scheme));
+  hts_buf_append_clip(out, &len, hts_span_of(host));
   return out.p;
 }
 
