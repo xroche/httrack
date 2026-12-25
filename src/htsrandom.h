@@ -34,6 +34,7 @@ Please visit our Website: http://www.httrack.com
 #define HTS_RANDOM_DEFH
 
 #include "htsglobal.h"
+#include "htsbuf.h"
 
 #include <stddef.h>
 
@@ -44,6 +45,11 @@ extern "C" {
 /* Fill buf with len cryptographically strong random bytes. HTS_FALSE when no
    such source is available: the caller must fail, never fall back to rand(). */
 HTS_CHECK_RESULT hts_boolean hts_random_bytes(void *buf, size_t len);
+
+/* Write nbytes random bytes to out as hex, as hts_hex_encode does. HTS_FALSE,
+   with out emptied, when out is too short, nbytes is over 64 or no secure
+   source is available. */
+HTS_CHECK_RESULT hts_boolean hts_random_hex(hts_buf out, size_t nbytes);
 
 #ifdef __cplusplus
 }

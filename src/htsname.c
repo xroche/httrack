@@ -35,6 +35,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsname.h"
 #include "md5.h"
 #include "htsmd5.h"
+#include "htsshared.h"
 #include "htstools.h"
 #include "htscharset.h"
 #include "htsencoding.h"
@@ -2518,8 +2519,8 @@ hts_boolean url_savename_refname(const char *adr, const char *fil,
   MD5Update(&ctx, (const unsigned char *) ",", 1);
   MD5Update(&ctx, (const unsigned char *) fil, (int) strlen(fil));
   MD5Final(bindigest, &ctx);
-  hts_md5_hex(bindigest, hex);
-  if (hts_buf_printf(filename, CACHE_REFNAME "/%s.ref", hex))
+  if (hts_hex_encode(hts_span_at((const char *) bindigest, 16), HTS_BUF(hex)) &&
+      hts_buf_printf(filename, CACHE_REFNAME "/%s.ref", hex))
     return HTS_TRUE;
   filename.p[0] = '\0';
   return HTS_FALSE;

@@ -83,4 +83,8 @@ HTS_CHECK_RESULT hts_boolean hts_shared_gethost(const char *hostname,
 T_SOC hts_shared_listen(SOCaddr *addr, int socktype, int backlog,
                         SOCaddr *bound, int *lasterr);
 
+/* Write raw as NUL-terminated lowercase hex. HTS_FALSE, with out emptied, when
+   out is shorter than 2 * raw.len + 1. */
+HTS_CHECK_RESULT hts_boolean hts_hex_encode(hts_span raw, hts_buf out);
+
 #endif

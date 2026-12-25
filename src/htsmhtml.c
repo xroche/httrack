@@ -44,24 +44,6 @@ Please visit our Website: http://www.httrack.com
 #define MIMEHTML_TOKEN_BYTES 16
 #define MIMEHTML_TOKEN_SIZE (MIMEHTML_TOKEN_BYTES * 2 + 1)
 
-/* Fill `token` with MIMEHTML_TOKEN_BYTES random bytes in hex. HTS_FALSE, with
-   `token` untouched, when no secure random source is available. */
-static hts_boolean mimehtml_token(hts_buf token) {
-  static const char hex[] = "0123456789abcdef";
-  unsigned char raw[MIMEHTML_TOKEN_BYTES];
-  size_t i;
-
-  assertf(token.size >= MIMEHTML_TOKEN_SIZE);
-  if (!hts_random_bytes(raw, sizeof(raw)))
-    return HTS_FALSE;
-  for (i = 0; i < sizeof(raw); i++) {
-    token.p[i * 2] = hex[raw[i] >> 4];
-    token.p[i * 2 + 1] = hex[raw[i] & 15];
-  }
-  token.p[sizeof(raw) * 2] = '\0';
-  return HTS_TRUE;
-}
-
 /* Without start=, RFC 2387 defaults the root to the first part, whichever file
    the mirror happened to finish first. `startcid` is NULL when the archive
    holds no page. */
@@ -70,8 +52,7 @@ static void mimehtml_write_header(httrackp *opt, const char *startcid) {
   char msgid[MIMEHTML_TOKEN_SIZE];
 
   /* The Message-ID only needs to be unique, so a failed draw keeps the time. */
-  if (!mimehtml_token(HTS_BUF(msgid)))
-    msgid[0] = '\0';
+  (void) !hts_random_hex(HTS_BUF(msgid), MIMEHTML_TOKEN_BYTES);
   time_gmt_rfc822(HTS_BUF(currtime));
   fprintf(opt->state.mimefp,
           "From: HTTrack Website Copier <nobody@localhost>\r\n"
@@ -174,7 +155,7 @@ void mimehtml_add_file(httrackp *opt, const char *save, const char *adr,
 
           /* Pages go in unencoded, so a page that can guess the boundary can
              end its part and forge the next ones: no weaker fallback. */
-          if (mimehtml_token(HTS_BUF(token))) {
+          if (hts_random_hex(HTS_BUF(token), MIMEHTML_TOKEN_BYTES)) {
             StringCopy(opt->state.mimemid, "----=_MIMEPart_");
             StringCat(opt->state.mimemid, token);
             StringCat(opt->state.mimemid, "_=----");

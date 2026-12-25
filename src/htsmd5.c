@@ -44,6 +44,7 @@ Please visit our Website: http://www.httrack.com
 #include "htsmd5.h"
 #include "md5.h"
 #include "htssafe.h"
+#include "htsshared.h"
 
 void hts_md5_init(struct MD5Context *ctx) {
   const int one = 1;
@@ -51,17 +52,6 @@ void hts_md5_init(struct MD5Context *ctx) {
 
   /* brokenEndian=1 skips MD5's byte swap, right on a little-endian host */
   MD5Init(ctx, little_endian);
-}
-
-void hts_md5_hex(const unsigned char bindigest[16], char hex[33]) {
-  static const char digits[] = "0123456789abcdef";
-  int i;
-
-  for (i = 0; i < 16; i++) {
-    hex[2 * i] = digits[bindigest[i] >> 4];
-    hex[2 * i + 1] = digits[bindigest[i] & 0x0f];
-  }
-  hex[32] = '\0';
 }
 
 void domd5mem(hts_span data, hts_buf digest, hts_boolean asAscii) {
@@ -76,7 +66,8 @@ void domd5mem(hts_span data, hts_buf digest, hts_boolean asAscii) {
   if (!asAscii) {
     memcpy(digest.p, bindigest, 16);
   } else {
-    hts_md5_hex(bindigest, digest.p);
+    /* the assertf above guarantees the room */
+    (void) !hts_hex_encode(hts_span_at((const char *) bindigest, 16), digest);
   }
 }
 
@@ -94,8 +85,9 @@ static void md5check(hts_span data, const char *md) {
   }
   memset(bin, 0xCC, sizeof(bin));
   domd5mem(data, hts_buf_at((char *) bin, sizeof(bin)), HTS_FALSE);
-  hts_md5_hex(bin, digest);
-  assertf(strcmp(digest, md) == 0);
+  assertf(hts_hex_encode(hts_span_at((const char *) bin, sizeof(bin)),
+                         HTS_BUF(digest)) &&
+          strcmp(digest, md) == 0);
 }
 
 void md5selftest(void) {
