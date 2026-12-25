@@ -87,8 +87,8 @@ void cache_keep_previous(httrackp *opt, cache_back *cache, const char *url_adr,
 HTS_CHECK_RESULT hts_boolean hts_kept_may_move(const httrackp *opt,
                                                const char *prev,
                                                const char *to);
-/* Move a kept copy from FROM to TO on update, making TO's folder. A file at TO
-   is replaced, because TO is the link's own name this run. Did it move? */
+/* Move a kept copy from FROM to TO on update, making TO's folder. Call only
+   after hts_kept_may_move(). Replaces a file at TO. Did it move? */
 HTS_CHECK_RESULT hts_boolean hts_move_kept(httrackp *opt, const char *from,
                                            const char *to);
 htsblk cache_read_ro(httrackp *opt, cache_back *cache, const char *adr,
