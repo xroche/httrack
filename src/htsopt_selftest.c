@@ -268,6 +268,7 @@ static void copyoptcaps_flush(httrackp *opt, const char *label) {
 static int st_copyoptcaps(httrackp *opt, int argc, char **argv) {
   httrackp *from = hts_create_opt();
   httrackp *to = hts_create_opt();
+  void *const to_engine = to->engine;
   int err = 0;
   int bypass;
 
@@ -325,6 +326,8 @@ static int st_copyoptcaps(httrackp *opt, int argc, char **argv) {
     ST_FAIL_IF(err, to->maxconn != (bypass ? 0 : HTS_SECURITY_MAXCONN));
     copyoptcaps_flush(to, bypass ? "bypass %c0" : "%c0");
   }
+  /* Each opt keeps its own engine state. */
+  ST_FAIL_IF(err, to->engine != to_engine || to->engine == from->engine);
 
   /* copy_htsopt() itself never wrote to the log */
   fflush(to->log);
