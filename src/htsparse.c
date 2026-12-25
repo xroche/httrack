@@ -4993,7 +4993,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       opt->state._hts_in_html_done = 0; // 0% scannés
       opt->state._hts_cancel = 0; // a Skip before this parse was for other work
       opt->state._hts_in_html_parsing = 1;      // flag pour indiquer un parsing
-      opt->in_parse = HTS_TRUE;
+      opt->in_htsparse = HTS_TRUE;
 
       const int parent_relative = ps->page.parent_relative;
 
@@ -5258,7 +5258,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
               TypedArrayFree(ps->sink.buf);
               TypedArrayFree(ps->script.substs);
               TypedArrayFree(ps->script.brackets.open);
-              opt->in_parse = HTS_FALSE;
+              opt->in_htsparse = HTS_FALSE;
               return -1;
             case CAPTURE_LINK_DONE:
               break;
@@ -5277,7 +5277,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
           TypedArrayFree(ps->sink.buf);
           TypedArrayFree(ps->script.substs);
           TypedArrayFree(ps->script.brackets.open);
-          opt->in_parse = HTS_FALSE;
+          opt->in_htsparse = HTS_FALSE;
           return -1; // user exit
         }
       }
@@ -5292,7 +5292,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
       }
 
       opt->state._hts_in_html_parsing = 0;      // flag
-      opt->in_parse = HTS_FALSE;
+      opt->in_htsparse = HTS_FALSE;
       opt->state._hts_cancel = 0;       // pas de cancel
 
       if (ps->sink.enabled) {

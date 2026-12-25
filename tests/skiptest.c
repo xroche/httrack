@@ -1,6 +1,6 @@
 /* Presses Skip the way a front end would, at a moment the wrapper argument
  * picks:
- *   (none)      at the first loop call, as the cache opens and no page parses
+ *   cache       at the first loop call, as the cache opens and no page parses
  *   phase       never: prints the phase each detected link sees
  *   parse       during the link test of the page's link "d"
  *   add2=BASE   after adding BASE/u1 and BASE/u2, in the first link test
@@ -19,20 +19,16 @@
 
 #include "httrack-library.h"
 
-static enum {
-  MODE_FIRST,
-  MODE_PHASE,
-  MODE_PARSE,
-  MODE_ADD2,
-  MODE_ADD3,
-  MODE_NEST,
-  MODE_ROBOTS,
-  MODE_WAIT,
-  MODE_HOP
-} mode;
+/* hts_is_testing() values */
+enum {
+  PHASE_NONE = 0,
+  PHASE_TESTING_LINKS = 1,
+  PHASE_OPENING_CACHE = 3,
+  PHASE_WAITING = 5
+};
 
 static char base[256];
-static int seen_d = 0, seen_n1 = 0;
+static int print_links = 0, seen_d = 0, seen_n1 = 0;
 
 static void press_skip(httrackp *opt) {
   printf("skiptest: Skip in phase %d\n", hts_is_testing(opt));
@@ -55,8 +51,8 @@ static void add_urls(httrackp *opt, int count) {
     printf("skiptest: hts_addurl failed\n");
 }
 
-/* Appends to the --control file a resume, or the add of the mode's URLs. */
-static void control_send(int add) {
+/* Appends one line to the --control file. */
+static void control_send(const char *line) {
   const char *const ctl = getenv("SKIPTEST_CTL");
   FILE *const fp = ctl != NULL ? fopen(ctl, "a") : NULL;
 
@@ -64,128 +60,198 @@ static void control_send(int add) {
     printf("skiptest: cannot open SKIPTEST_CTL\n");
     return;
   }
-  if (add && mode == MODE_ROBOTS)
-    fprintf(fp,
-            "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":"
-            "[\"%s/hops/tolocalmap\",\"%s/skipadd/u2\"]}\n",
-            base, base);
-  else if (add)
-    fprintf(fp,
-            "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"%s/u1\"]}\n",
-            base);
-  else
-    fprintf(fp, "{\"v\":1,\"id\":\"r\",\"cmd\":\"resume\"}\n");
+  fprintf(fp, "%s\n", line);
   fclose(fp);
 }
 
-static int on_loop(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
-                   int back_max, int back_index, int lien_tot, int lien_ntot,
-                   int stat_time, hts_stat_struct *stats) {
-  static int added = 0, done = 0, resumed = 0, paused = 0;
-  const int phase = hts_is_testing(opt);
+static void control_resume(void) {
+  control_send("{\"v\":1,\"id\":\"r\",\"cmd\":\"resume\"}");
+}
 
-  (void) carg;
-  (void) back;
-  (void) back_max;
-  (void) back_index;
-  (void) lien_ntot;
-  (void) stat_time;
-  (void) stats;
-  if (done)
-    return 1;
-  switch (mode) {
-  case MODE_FIRST:
+/* Has --control add base followed by each path of the NULL-ended list. */
+static void control_add(const char *const *paths) {
+  char line[1024];
+  int len;
+
+  len = snprintf(line, sizeof(line),
+                 "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[");
+  for (; *paths != NULL; paths++)
+    len += snprintf(line + len, sizeof(line) - (size_t) len, "\"%s%s\"%s", base,
+                    *paths, paths[1] != NULL ? "," : "]}");
+  control_send(line);
+}
+
+/* Is this slot the wait for localhost's robots.txt? */
+static int is_localhost_robots(const lien_back *back, int back_index) {
+  return back_index >= 0 && back[back_index].status > 0 &&
+         strcmp(back[back_index].url_fil, "/robots.txt") == 0 &&
+         strncmp(back[back_index].url_adr, "localhost", 9) == 0;
+}
+
+/* Every loop callback takes these, and most read few of them. */
+#define LOOP_ARGS                                                              \
+  t_hts_callbackarg *carg, httrackp *opt, lien_back *back, int back_max,       \
+      int back_index, int lien_tot, int lien_ntot, int stat_time,              \
+      hts_stat_struct *stats
+#define LOOP_ARGS_UNUSED                                                       \
+  (void) carg;                                                                 \
+  (void) opt;                                                                  \
+  (void) back;                                                                 \
+  (void) back_max;                                                             \
+  (void) back_index;                                                           \
+  (void) lien_tot;                                                             \
+  (void) lien_ntot;                                                            \
+  (void) stat_time;                                                            \
+  (void) stats
+
+static int loop_cache(LOOP_ARGS) {
+  static int done = 0;
+
+  LOOP_ARGS_UNUSED;
+  if (!done && hts_is_testing(opt) == PHASE_OPENING_CACHE) {
     done = 1;
     press_skip(opt);
-    break;
-  case MODE_PHASE:
-    break;
-  case MODE_PARSE:
-    if (seen_d && phase == 1) {
-      done = 1;
-      press_skip(opt);
+  }
+  return 1;
+}
+
+static int loop_phase(LOOP_ARGS) {
+  LOOP_ARGS_UNUSED;
+  return 1;
+}
+
+static int loop_parse(LOOP_ARGS) {
+  static int done = 0;
+
+  LOOP_ARGS_UNUSED;
+  if (!done && seen_d && hts_is_testing(opt) == PHASE_TESTING_LINKS) {
+    done = 1;
+    press_skip(opt);
+  }
+  return 1;
+}
+
+static int loop_add2(LOOP_ARGS) {
+  static int added = 0, done = 0;
+  const int phase = hts_is_testing(opt);
+
+  LOOP_ARGS_UNUSED;
+  if (!added && phase == PHASE_NONE) {
+    added = 1;
+    add_urls(opt, 2);
+  } else if (added && !done && phase == PHASE_TESTING_LINKS) {
+    done = 1;
+    press_skip(opt);
+  }
+  return 1;
+}
+
+static int loop_add3(LOOP_ARGS) {
+  static int added = 0, done = 0;
+  const int phase = hts_is_testing(opt);
+
+  LOOP_ARGS_UNUSED;
+  /* after the start page's links, so their types are delayed */
+  if (!added && phase == PHASE_NONE && lien_tot >= 2) {
+    added = 1;
+    add_urls(opt, 3);
+  } else if (added && !done && phase == PHASE_WAITING) {
+    done = 1;
+    press_skip(opt);
+  }
+  return 1;
+}
+
+static int loop_nest(LOOP_ARGS) {
+  static const char *const u1[] = {"/u1", NULL};
+  static int resumed = 0, paused = 0, added = 0, done = 0;
+  const int phase = hts_is_testing(opt);
+
+  LOOP_ARGS_UNUSED;
+  if (!resumed) { /* --control starts the crawl paused */
+    resumed = 1;
+    control_resume();
+  }
+  if (done)
+    return 1;
+  /* phase 5 with a slot is a type wait, without one a socket wait */
+  if (!paused) {
+    if (seen_n1 && phase == PHASE_NONE && back_index >= 0 &&
+        strstr(back[back_index].url_fil, "/skipadd/n") != NULL) {
+      paused = 1;
+      hts_setpause(opt, 1);
     }
-    break;
-  case MODE_ADD2:
-  case MODE_ADD3:
-    /* add3 waits for the start page's links, so their types are delayed */
-    if (!added && phase == 0 && (mode == MODE_ADD2 || lien_tot >= 2)) {
+  } else if (phase != PHASE_WAITING) {
+    return 1;
+  } else if (back_index < 0) {
+    hts_setpause(opt, 0); /* let u1 start, or pause again before the add */
+    if (!added)
+      paused = 0;
+  } else if (!added) {
+    added = 1;
+    control_add(u1);
+  } else if (strstr(back[back_index].url_fil, "/skipadd/u1") != NULL) {
+    done = 1;
+    press_skip(opt);
+  }
+  return 1;
+}
+
+static int loop_robots(LOOP_ARGS) {
+  static const char *const urls[] = {"/hops/tolocalmap", "/skipadd/u2", NULL};
+  static int resumed = 0, added = 0, done = 0;
+  const int phase = hts_is_testing(opt);
+
+  LOOP_ARGS_UNUSED;
+  if (!resumed) {
+    resumed = 1;
+    control_resume();
+  }
+  if (done)
+    return 1;
+  if (!added) {
+    if (phase == PHASE_NONE && lien_tot >= 3) { /* the start page is parsed */
       added = 1;
-      add_urls(opt, mode == MODE_ADD2 ? 2 : 3);
-    } else if (added && phase == (mode == MODE_ADD2 ? 1 : 5)) {
-      done = 1;
-      press_skip(opt);
+      hts_setpause(opt, 1);
+      control_add(urls);
     }
-    break;
-  case MODE_NEST:
-    if (!resumed) { /* --control starts the crawl paused */
-      resumed = 1;
-      control_send(0);
-    }
-    /* engine phase 6 (5 here) with a slot: the wait of the user interaction
-       that follows a link's type wait; with none: a wait for a socket */
-    if (!paused) {
-      if (seen_n1 && phase == 0 && back_index >= 0 &&
-          strstr(back[back_index].url_fil, "/skipadd/n") != NULL) {
-        paused = 1;
-        hts_setpause(opt, 1);
-      }
-    } else if (phase != 5) {
-      break;
-    } else if (back_index < 0) {
-      hts_setpause(opt, 0); /* a wait for a socket: retry, or let u1 start */
-      paused = added;
-    } else if (!added) {
-      added = 1;
-      control_send(1);
-    } else if (strstr(back[back_index].url_fil, "/skipadd/u1") != NULL) {
-      done = 1;
-      press_skip(opt);
-    }
-    break;
-  case MODE_ROBOTS:
-    if (!resumed) {
-      resumed = 1;
-      control_send(0);
-    }
-    if (!added) {
-      if (phase == 0 && lien_tot >= 3) { /* the start page is parsed */
-        added = 1;
-        hts_setpause(opt, 1);
-        control_send(1);
-      }
-    } else if (phase == 5 && back_index < 0) {
-      hts_setpause(opt, 0); /* the add waits for a socket */
-    } else if (phase == 5 && back_index >= 0 && back[back_index].status > 0 &&
-               strcmp(back[back_index].url_fil, "/robots.txt") == 0 &&
-               strncmp(back[back_index].url_adr, "localhost", 9) == 0) {
-      done = 1;
-      press_skip(opt);
-    }
-    break;
-  case MODE_WAIT:
-    if (phase == 5 && back_index >= 0 &&
-        strcmp(back[back_index].url_fil, "/skipadd/slow.gif") == 0) {
-      done = 1;
-      press_skip(opt);
-      add_urls(opt, 1);
-    }
-    break;
-  case MODE_HOP:
-    if (phase == 1 && back_index >= 0 && back[back_index].status > 0 &&
-        strcmp(back[back_index].url_fil, "/robots.txt") == 0 &&
-        strncmp(back[back_index].url_adr, "localhost", 9) == 0) {
-      done = 1;
-      press_skip(opt);
-    }
-    break;
+  } else if (phase == PHASE_WAITING && back_index < 0) {
+    hts_setpause(opt, 0); /* the add waits for a socket */
+  } else if (phase == PHASE_WAITING && is_localhost_robots(back, back_index)) {
+    done = 1;
+    press_skip(opt);
+  }
+  return 1;
+}
+
+static int loop_wait(LOOP_ARGS) {
+  static int done = 0;
+
+  LOOP_ARGS_UNUSED;
+  if (!done && hts_is_testing(opt) == PHASE_WAITING && back_index >= 0 &&
+      strcmp(back[back_index].url_fil, "/skipadd/slow.gif") == 0) {
+    done = 1;
+    press_skip(opt);
+    add_urls(opt, 1);
+  }
+  return 1;
+}
+
+static int loop_hop(LOOP_ARGS) {
+  static int done = 0;
+
+  LOOP_ARGS_UNUSED;
+  if (!done && hts_is_testing(opt) == PHASE_TESTING_LINKS &&
+      is_localhost_robots(back, back_index)) {
+    done = 1;
+    press_skip(opt);
   }
   return 1;
 }
 
 static int link_detected(t_hts_callbackarg *carg, httrackp *opt, char *link) {
   (void) carg;
-  if (mode == MODE_PHASE) {
+  if (print_links) {
     printf("skiptest: link %s in phase %d\n", link, hts_is_testing(opt));
     fflush(stdout);
   } else if (strcmp(link, "d") == 0) {
@@ -200,31 +266,32 @@ static int link_detected(t_hts_callbackarg *carg, httrackp *opt, char *link) {
 EXTERNAL_FUNCTION int hts_plug(httrackp *opt, const char *argv);
 
 EXTERNAL_FUNCTION int hts_plug(httrackp *opt, const char *argv) {
+  /* a name ending in '=' takes the rest of the argument as base */
+  static const struct {
+    const char *name;
+    t_hts_htmlcheck_loop loop;
+  } modes[] = {
+      {"cache", loop_cache},    {"phase", loop_phase}, {"parse", loop_parse},
+      {"add2=", loop_add2},     {"add3=", loop_add3},  {"nest=", loop_nest},
+      {"robots=", loop_robots}, {"wait=", loop_wait},  {"hop", loop_hop}};
   const char *const comma = argv != NULL ? strchr(argv, ',') : NULL;
   const char *const arg = comma != NULL ? comma + 1 : "";
+  size_t i;
 
-  if (strcmp(arg, "phase") == 0)
-    mode = MODE_PHASE;
-  else if (strcmp(arg, "parse") == 0)
-    mode = MODE_PARSE;
-  else if (strncmp(arg, "add2=", 5) == 0 || strncmp(arg, "add3=", 5) == 0)
-    mode = arg[3] == '2' ? MODE_ADD2 : MODE_ADD3;
-  else if (strncmp(arg, "nest=", 5) == 0)
-    mode = MODE_NEST;
-  else if (strncmp(arg, "robots=", 7) == 0)
-    mode = MODE_ROBOTS;
-  else if (strncmp(arg, "wait=", 5) == 0)
-    mode = MODE_WAIT;
-  else if (strcmp(arg, "hop") == 0)
-    mode = MODE_HOP;
-  else
-    mode = MODE_FIRST;
-  if (mode == MODE_ADD2 || mode == MODE_ADD3 || mode == MODE_NEST ||
-      mode == MODE_WAIT)
-    snprintf(base, sizeof(base), "%s", arg + 5);
-  else if (mode == MODE_ROBOTS)
-    snprintf(base, sizeof(base), "%s", arg + 7);
-  CHAIN_FUNCTION(opt, loop, on_loop, NULL);
-  CHAIN_FUNCTION(opt, linkdetected, link_detected, NULL);
-  return 1;
+  for (i = 0; i < sizeof(modes) / sizeof(modes[0]); i++) {
+    const size_t len = strlen(modes[i].name);
+    const int takes_base = modes[i].name[len - 1] == '=';
+
+    if (takes_base ? strncmp(arg, modes[i].name, len) == 0
+                   : strcmp(arg, modes[i].name) == 0) {
+      if (takes_base)
+        snprintf(base, sizeof(base), "%s", arg + len);
+      print_links = modes[i].loop == loop_phase;
+      CHAIN_FUNCTION(opt, loop, modes[i].loop, NULL);
+      CHAIN_FUNCTION(opt, linkdetected, link_detected, NULL);
+      return 1;
+    }
+  }
+  fprintf(stderr, "skiptest: unknown argument \"%s\"\n", arg);
+  return 0;
 }

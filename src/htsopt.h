@@ -740,7 +740,7 @@ struct httrackp {
   hts_boolean clean_urls;
   /** Is htsparse() inside a page? Live state, which copy_htsopt skips. ABI
       tail field. */
-  hts_boolean in_parse;
+  hts_boolean in_htsparse;
 };
 
 /** Running statistics for a mirror. */

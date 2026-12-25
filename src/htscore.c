@@ -4360,10 +4360,10 @@ char *hts_cancel_file_pop(httrackp * opt) {
   return ret;
 }
 
-hts_boolean hts_skip_pending(httrackp *opt) {
+hts_boolean hts_take_skip(httrackp *opt) {
   if (!opt->state._hts_cancel)
     return HTS_FALSE;
-  if (!opt->in_parse)
+  if (!opt->in_htsparse)
     opt->state._hts_cancel = 0;
   return HTS_TRUE;
 }

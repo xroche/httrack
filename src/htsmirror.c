@@ -1068,7 +1068,7 @@ void hts_mirror_process_user_interaction(htsmoduleStruct *str,
     /* a cookie queued just before the resume goes with the held requests */
     hts_live_login_apply(opt);
     /* a Skip here has no test to cancel, and a parse keeps its own */
-    (void) !hts_skip_pending(opt);
+    (void) !hts_take_skip(opt);
     opt->state._hts_in_html_parsing = prev;
   }
   return;
@@ -1615,7 +1615,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
             back_set_unlocked(sback, b);
             return -1;
           } else {
-            const hts_boolean skipped = hts_skip_pending(opt);
+            const hts_boolean skipped = hts_take_skip(opt);
 
             if (skipped || !back_checkmirror(opt)) {
               if (!skipped) /* a stop, not a skipped page */
@@ -1743,7 +1743,7 @@ int hts_wait_delayed(htsmoduleStruct *str, lien_adrfilsave *afs,
                                                  moved.fil);
 
                     /* a Skip in the robots.txt wait cancels this link */
-                    if (hts_skip_pending(opt)) {
+                    if (hts_take_skip(opt)) {
                       cancelled = HTS_TRUE;
                       break;
                     }

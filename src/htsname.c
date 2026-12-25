@@ -1415,7 +1415,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                     back_delete(opt, cache, sback, b);
                     opt->state._hts_in_html_parsing = hihp;
                     return -1;
-                  } else if ((skipped = hts_skip_pending(opt)) ||
+                  } else if ((skipped = hts_take_skip(opt)) ||
                              !back_checkmirror(opt) ||
                              hts_is_exiting(opt)) { // cancel parsing, or exit
                     back_delete(opt, cache, sback, b);  // cancel test
@@ -1468,7 +1468,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                                         moved.adr, moved.fil);
 
                                 /* a Skip in its robots.txt wait */
-                                skipped = hts_skip_pending(opt);
+                                skipped = hts_take_skip(opt);
                                 if (skipped) {
                                   back_delete(opt, cache, sback, b);
                                   mov_url[0] = '\0';

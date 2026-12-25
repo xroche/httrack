@@ -765,9 +765,10 @@ HTS_CHECK_RESULT hts_boolean hts_robots_refuse_unread(
 /* Is this run stopping (^C, a cap, hts_request_stop) or exiting (a signal)? */
 hts_boolean hts_run_is_ending(httrackp *opt);
 
-/* Is a Skip pending for a wait to stop on? Outside a parse it also clears it,
-   because the wait that reads it is its only reader. */
-HTS_CHECK_RESULT hts_boolean hts_skip_pending(httrackp *opt);
+/* Should this wait stop for a Skip? Outside a page parse it also clears the
+   Skip, so only this wait is cancelled. Inside one, the Skip stays for the
+   parse. */
+HTS_CHECK_RESULT hts_boolean hts_take_skip(httrackp *opt);
 
 /* Randomized inter-file pause target in [min_ms,max_ms] (#185), derived from a
    timestamp seed so it is stable within one gap and rerolls per launch. */

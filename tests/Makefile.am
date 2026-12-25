@@ -125,7 +125,7 @@ TESTS_ENVIRONMENT += PREPROCESSNOPAGE_LIB=$(abs_builddir)/$(LT_CV_OBJDIR)/libpre
 TESTS_ENVIRONMENT += REFUSEPROBE_LIB=$(abs_builddir)/$(LT_CV_OBJDIR)/librefuseprobe.so
 # 2838_testlinks.test loads this through --wrapper.
 TESTS_ENVIRONMENT += REFUSELINK_LIB=$(abs_builddir)/$(LT_CV_OBJDIR)/librefuselink.so
-# 3059_plugin-skip-before-parse.test loads this through --wrapper.
+# Skip-pressing wrapper for 3057.
 TESTS_ENVIRONMENT += SKIPTEST_LIB=$(abs_builddir)/$(LT_CV_OBJDIR)/libskiptest.so
 TESTS_ENVIRONMENT += SEEKFAIL_LA=$(abs_builddir)/libseekfail.la
 TESTS_ENVIRONMENT += SEEKFAIL_LIB=$(abs_builddir)/$(LT_CV_OBJDIR)/libseekfail.so
@@ -226,7 +226,7 @@ librefuselink_la_CPPFLAGS = $(libsendheadrefuse_la_CPPFLAGS)
 librefuselink_la_LDFLAGS = $(libsendheadrefuse_la_LDFLAGS)
 librefuselink_la_LIBADD = $(libsendheadrefuse_la_LIBADD)
 
-# loop callback pressing Skip before any parse, for 3059.
+# Skip-pressing wrapper for 3057.
 libskiptest_la_SOURCES = skiptest.c
 libskiptest_la_CPPFLAGS = $(libsendheadrefuse_la_CPPFLAGS)
 libskiptest_la_LDFLAGS = $(libsendheadrefuse_la_LDFLAGS)

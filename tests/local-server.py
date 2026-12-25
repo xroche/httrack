@@ -5580,8 +5580,7 @@ class Handler(SimpleHTTPRequestHandler):
     # becomes a redirect to old, which becomes a PDF. In "swap" and "swapflip",
     # p?QUERY is a PDF holding QUERY, but swapflip's p?a=2&b=1 starts as HTML.
 
-    # A Skip pressed while a test or a socket wait runs (test 3057): the start
-    # page's slow image holds the crawl while the added u1..u3 are typed.
+    # Pages for the Skip cases of test 3057, whose slow.gif holds a socket.
     def route_skipadd(self, path):
         name = path[len("/skipadd/") :]
         gif = b"GIF89a\x01\x00\x01\x00\x00\x00\x00;"
