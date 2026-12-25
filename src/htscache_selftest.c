@@ -4270,7 +4270,7 @@ static int st_zip_repair_size(httrackp *opt, int argc, char **argv) {
   FILE *fp;
 
   for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    uLong nrec, bytes;
+    uLong nrec = 0, bytes = 0; /* printed on failure, even an early one */
     const int err = zip_repair_size_case(argv[0], NULL, NULL, cases[i].cpsize,
                                          cases[i].uncpsize, cases[i].payload,
                                          &nrec, &bytes);

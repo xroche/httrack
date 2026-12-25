@@ -1670,6 +1670,7 @@ static int __cdecl sink_crawl_postprocess(t_hts_callbackarg *carg,
                                           const char *adr, const char *fil) {
   const hts_buf *const reply = (const hts_buf *) CALLBACKARG_USERDEF(carg);
 
+  assertf(reply != NULL); /* st_sinkcrawl always chains it with &reply */
   (void) opt;
   (void) adr;
   (void) fil;
