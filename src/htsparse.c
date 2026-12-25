@@ -2394,6 +2394,7 @@ typedef struct parse_state {
     hts_tag_attr attr;       /* the attribute last read */
     const char *dirty_end;   /* -%P reads the value's bytes up to here */
     const char *refresh_at;  /* name of the content= of a refresh meta */
+    uint64_t seen;           /* the roles read in this tag, by attr_role_bit */
   } tag;
 
   struct {                        /* script, style and comment state */
@@ -2436,6 +2437,7 @@ typedef struct parse_state {
     unsigned int stats_calls; /* engine_stats_tick() counter */
     hts_boolean warned_too_long; /* "Link is too long" already warned */
     hts_boolean warned_relative; /* "Error building relative" already warned */
+    hts_boolean base_seen;       /* a <base href> was read, and it wins */
   } page;
 
   parse_sink sink; /* output HTML */
@@ -2710,6 +2712,7 @@ static void tag_enter(parse_state *const ps, httrackp *const opt,
   ps->tag.intag_start_valid = 1;
   ps->tag.cur = *tag;
   ps->tag.rest = tag->attrs;
+  ps->tag.seen = 0;
   codebase[0] = '\0'; // a codebase belongs to one tag
 
   if (tag_name_is(ps, "meta")) {
@@ -3302,6 +3305,39 @@ static hts_boolean is_event_name(const hts_span name) {
   return HTS_TRUE;
 }
 
+/* Bits of tag.seen: one per hts_attrs row, then these names. */
+enum {
+  SEEN_HREF = sizeof(hts_attrs) / sizeof(hts_attrs[0]) - 1,
+  SEEN_XMLBASE,
+  SEEN_CODE,
+  SEEN_CODEBASE,
+  SEEN_BITS
+};
+
+HTS_STATIC_ASSERT(SEEN_BITS <= 64, seen_bits);
+
+/* Return the tag.seen bit of the attribute last read, whose row is row, or -1
+   when it has no role. A hotspot row has no bit: hotspot1 is not hotspot2. */
+static int attr_role_bit(const parse_state *const ps,
+                         const hts_attr *const row) {
+  if (row != NULL)
+    return row->kind == HTS_ATTR_HOTSPOT ? -1 : (int) (row - hts_attrs);
+  if (attr_is(ps, "href"))
+    return SEEN_HREF;
+  if (attr_is(ps, "xml:base"))
+    return SEEN_XMLBASE;
+  if (attr_is(ps, "code"))
+    return SEEN_CODE;
+  if (attr_is(ps, "codebase"))
+    return SEEN_CODEBASE;
+  return -1;
+}
+
+/* Is the role bit set in the tag's seen mask? */
+static hts_boolean tag_seen(const parse_state *const ps, const int bit) {
+  return (ps->tag.seen & ((uint64_t) 1 << bit)) != 0;
+}
+
 /* Enter the event handler or style= value of the attribute last read: the
    loop reads it as script up to the value's end. */
 static void handler_enter(parse_state *const ps, const httrackp *const opt,
@@ -3346,17 +3382,19 @@ static hts_boolean applet_swap(parse_state *const ps, const htsblk *const r) {
       ps->html, hts_min_size(window, (size_t) (r->adr + r->size - ps->html)));
   const char *const end = rest.p + rest.len;
   const char *a = NULL;
+  hts_boolean valued = HTS_FALSE; // the first codebase= has a value
   hts_tag_attr at;
 
   while (hts_tag_attr_next(&rest, &at)) {
-    if (a == NULL && at.quote != HTS_TAG_NO_VALUE &&
-        hts_span_eq_ci(at.name, hts_span_of("codebase")))
+    if (a == NULL && hts_span_eq_ci(at.name, hts_span_of("codebase"))) {
       a = at.name.p;
+      valued = at.quote != HTS_TAG_NO_VALUE;
+    }
   }
   // the walk stops at the '>', at the '/' of "/>", or at end
   const char *const b = hts_span_first(rest) == '/' ? rest.p + 1 : rest.p;
   // the swap drops the byte before codebase=, so it must be a blank
-  if (a == NULL || !is_realspace(a[-1]) || b >= end)
+  if (a == NULL || !valued || !is_realspace(a[-1]) || b >= end)
     return HTS_FALSE;
 
   char BIGSTK tempo[HTS_URLMAXSIZE * 2];
@@ -3391,6 +3429,7 @@ static hts_boolean applet_swap(parse_state *const ps, const htsblk *const r) {
   assertf(read); // the name before the cursor did not move
   ps->page.fetch_tag.name = NULL;
   ps->tag.rest = hts_span_between(ps->html, hts_span_end(ps->tag.cur.attrs));
+  ps->tag.seen &= ~((uint64_t) 1 << SEEN_CODE); // code= is read again
   return HTS_TRUE;
 }
 
@@ -3399,8 +3438,19 @@ static hts_boolean applet_swap(parse_state *const ps, const htsblk *const r) {
 static hts_boolean on_attr(parse_state *const ps, parse_link *const lk,
                            const httrackp *const opt, const htsblk *const r) {
   const hts_tag_attr *const at = &ps->tag.attr;
-  const hts_attr *row;
+  const hts_attr *const row = attr_row(at->name);
+  const int bit = attr_role_bit(ps, row);
 
+  if (bit >= 0) {
+    if (tag_seen(ps, bit)) // a browser reads only the first, copy this one
+      return HTS_TRUE;
+    ps->tag.seen |= (uint64_t) 1 << bit;
+  }
+  if (bit == SEEN_HREF && tag_name_is(ps, "base")) {
+    if (ps->page.base_seen) // the page's first base wins, even an empty one
+      return HTS_TRUE;
+    ps->page.base_seen = HTS_TRUE;
+  }
   if (at->quote == HTS_TAG_NO_VALUE) // no value, nothing to read
     return HTS_TRUE;
   if (attr_is(ps, "href")) {
@@ -3409,7 +3459,7 @@ static hts_boolean on_attr(parse_state *const ps, parse_link *const lk,
   } else if (attr_is(ps, "xml:base")) {
     lk->p_type = HTS_LINK_BASE;
     lk->p_xmlbase = HTS_TRUE;
-  } else if ((row = attr_row(at->name)) != NULL) {
+  } else if (row != NULL) {
     switch (row->kind) {
     case HTS_ATTR_LINK:
       attr_link_flags(lk, row->name);
@@ -3436,7 +3486,8 @@ static hts_boolean on_attr(parse_state *const ps, parse_link *const lk,
     return HTS_TRUE;
   } else if (attr_is(ps, "code")) { // a Java applet; elsewhere a plain link
     if (tag_name_is(ps, "applet")) {
-      if (applet_swap(ps, r)) // the codebase must be written before it
+      // the codebase must be written before it, unless one was read already
+      if (!tag_seen(ps, SEEN_CODEBASE) && applet_swap(ps, r))
         return HTS_FALSE;
       lk->p_type = HTS_LINK_APPLET_CODE;
       lk->add_class = 1; // add .class if missing
