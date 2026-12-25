@@ -1103,16 +1103,6 @@ void back_refetch_backup(httrackp *opt, lien_back *const back) {
   }
 }
 
-/* Remove a backup an interrupted run left at save's name: the copy just
-   received supersedes it. Note: utf-8 */
-static void back_drop_stale_backup(const char *save) {
-  char BIGSTK bak[HTS_URLMAXSIZE * 2];
-
-  if (save[0] != '\0' && back_tmpname(HTS_BUF(bak), save, "bak") &&
-      fexist_utf8(bak) && UNLINK(bak) == 0)
-    back_tmpdir_drop(bak);
-}
-
 /* Move the backup bak back over save, and log a failure. Did it move?
    Note: utf-8 */
 static hts_boolean back_put_back(httrackp *opt, const char *bak,
@@ -2035,10 +2025,6 @@ void back_finalize(httrackp *opt, cache_back *cache, struct_back *sback,
           if (opt->flush)
             fflush(cache->txt);
         }
-
-        /* a stored error page is no newer copy */
-        if (HTTP_IS_OK(back[p].r.statuscode))
-          back_drop_stale_backup(back[p].url_sav);
 
         /* Cache */
         if (skip_cache) {
