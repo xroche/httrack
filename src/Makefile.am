@@ -102,7 +102,7 @@ libhttrack_la_SOURCES =  htscore.c htsusercmd.c htsmhtml.c htsparse.c htsmirror.
 	htshelp.h htsindex.h htsio.h htslib.h htslines.h htsbuf.h htsurlport.h htsmd5.h \
 	htsmodules.h htsname.h htsnet.h htsshared.h htssniff.h \
 	htsopt.h htsrobots.h htsthread.h htswin32.h  \
-	htscrashtest.h htstools.h htsrandom.h htswizard.h htswrap.h htscodec.h htswarc.h htschanges.h htsmanifest.h htsevents.h htspatterns.h htscontrol.h htstag.h htsrun.h htssinglefile.h htsfetch.h htspsl.h htssitemap.h htsproxy.h htszlib.h  \
+	htscrashtest.h htstools.h htsrandom.h htswizard.h htswrap.h htscodec.h htswarc.h htschanges.h htsmanifest.h htsevents.h htspatterns.h htsengine.h htscontrol.h htstag.h htsrun.h htssinglefile.h htsfetch.h htspsl.h htssitemap.h htsproxy.h htszlib.h  \
 	htsstrings.h htsarrays.h htsarena.h htsckd.h htsmono.h httrack-library.h \
 	htssandbox.h htswinprofile.h \
 	htscharset.h punycode.h htsencoding.h htsescape.h \

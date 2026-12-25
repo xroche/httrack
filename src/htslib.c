@@ -42,6 +42,7 @@ Please visit our Website: http://www.httrack.com
 #include "htschanges.h"
 #include "htsmanifest.h"
 #include "htspatterns.h"
+#include "htsengine.h"
 #include "htscontrol.h"
 #include "htsevents.h"
 #include "htsrun.h"
@@ -6257,6 +6258,8 @@ HTSEXT_API httrackp *hts_create_opt(void) {
   /* default options */
   memset(opt, 0, sizeof(httrackp));
   opt->size_httrackp = sizeof(httrackp);
+  opt->engine = calloct(1, sizeof(hts_engine));
+  assertf(opt->engine != NULL);
 
   /* mutexes */
   hts_mutexinit(&opt->state.lock);
@@ -6606,6 +6609,7 @@ HTSEXT_API void hts_free_opt(httrackp * opt) {
     hts_events_free_opt(opt);
     hts_patterns_free_opt(opt);
     back_transfers_free(opt);
+    freet(opt->engine);
     freet(opt->stats_copy);
 
     StringFree(opt->path_html);

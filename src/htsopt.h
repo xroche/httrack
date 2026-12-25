@@ -738,9 +738,9 @@ struct httrackp {
   /** Is each page saved as a folder holding index.html (--clean-urls)? ABI
       tail field. */
   hts_boolean clean_urls;
-  /** Is htsparse() inside a page? Live state, which copy_htsopt skips. ABI
-      tail field. */
-  hts_boolean in_htsparse;
+  /** Engine-private state (hts_engine in htsengine.h), owned by the engine.
+      copy_htsopt skips it. ABI tail field. */
+  void *engine;
 };
 
 /** Running statistics for a mirror. */
