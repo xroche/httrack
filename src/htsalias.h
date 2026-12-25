@@ -69,7 +69,7 @@ typedef enum hts_optdanger {
   HTS_OPTDANGER_EXPOSES  /* harmless, but a login bundle must not reach it */
 } hts_optdanger;
 
-/* One option: long name, short spelling, value class, help, danger class. */
+/* One row of hts_optalias. */
 typedef struct hts_optrow {
   const char *name;
   const char *opt;
@@ -127,8 +127,8 @@ extern const hts_optdanger_row hts_optdanger_short_only[];
    writes it. The first hts_optalias row spelling it alone decides, else
    hts_optdanger_short_only, else it is HTS_OPTDANGER_UNSET. */
 HTS_CHECK_RESULT hts_optdanger optdanger_short(const char *name);
-/* Is the short option NAME (-P, -%X or its spelling -&X) of class
-   HTS_OPTDANGER_EXPOSES? */
+/* Does the short option NAME (-P, -%X or its spelling -&X) route the crawl
+   through a proxy or extra headers, which a login bundle must not reach? */
 HTS_CHECK_RESULT hts_boolean optexposes_bundle(const char *name);
 const char *hts_gethome(void);
 void expand_home(String * str);

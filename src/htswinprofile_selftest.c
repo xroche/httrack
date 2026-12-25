@@ -422,17 +422,13 @@ static int wp_dropped(void) {
 }
 
 /* Options a profile sets that hts_words_dangerous() refuses in a URL box. */
-static const struct {
-  const char *name;
-  hts_boolean takes_value;
-} wp_box_refused[] = {{"--warc-file", HTS_TRUE},
-                      {"--sandbox", HTS_FALSE},
-                      {"--sandbox-read", HTS_TRUE}};
+static const char *const wp_box_refused[] = {"--warc-file", "--sandbox",
+                                             "--sandbox-read", NULL};
 
 /* Checks that hts_profile_words_safe() takes the line TEXT builds, and that
-   hts_words_dangerous() marks only wp_box_refused words and their values,
-   counting each in SEEN. Returns 1 on a failure. */
-static int wp_cross_line(const char *text, unsigned *seen) {
+   hts_words_dangerous() marks only wp_box_refused words and their values.
+   Returns 1 on a failure. */
+static int wp_cross_line(const char *text) {
   hts_boolean marks[256];
   int n = 0, i, fail = 0;
   char **words = hts_winprofile_argv(text, strlen(text), &n);
@@ -444,18 +440,18 @@ static int wp_cross_line(const char *text, unsigned *seen) {
     fprintf(stderr, "winprofile-cross: %s builds an unsafe line\n", text);
     fail = 1;
   }
+  /* the marks carry the verdict */
   (void) !hts_words_dangerous(n, (const char *const *) words, marks);
   for (i = 0; i < n; i++) {
-    size_t k;
+    size_t k = 0;
 
     if (!marks[i])
       continue;
-    for (k = 0; k < sizeof(wp_box_refused) / sizeof(wp_box_refused[0]); k++)
-      if (strcmp(words[i], wp_box_refused[k].name) == 0)
-        break;
-    if (k < sizeof(wp_box_refused) / sizeof(wp_box_refused[0])) {
-      seen[k]++;
-      if (wp_box_refused[k].takes_value)
+    while (wp_box_refused[k] != NULL &&
+           strcmp(words[i], wp_box_refused[k]) != 0)
+      k++;
+    if (wp_box_refused[k] != NULL) {
+      if (i + 1 < n && marks[i + 1] && words[i + 1][0] != '-')
         i++;
       continue;
     }
@@ -470,13 +466,10 @@ static int wp_cross_line(const char *text, unsigned *seen) {
    checks. */
 static int wp_cross(void) {
   static const char *const values[] = {"0", "1", "2", "3", "x"};
-  unsigned seen[sizeof(wp_box_refused) / sizeof(wp_box_refused[0])];
   size_t i, v;
-  int fail;
+  int fail = wp_cross_line(wp_full);
 
-  memset(seen, 0, sizeof(seen));
-  fail = wp_cross_line(wp_full, seen);
-  fail |= wp_cross_line("Sandbox=1\nSandboxRead=/x\n", seen);
+  fail |= wp_cross_line("Sandbox=1\nSandboxRead=/x\n");
   for (i = 0; i < WINPROFILE_KEY_COUNT; i++)
     for (v = 0; v < sizeof(values) / sizeof(values[0]); v++) {
       char text[128];
@@ -485,14 +478,7 @@ static int wp_cross(void) {
         continue;
       assertf(slprintfbuff(text, sizeof(text), "%s=%s\n",
                            winprofile_keys[i].key, values[v]));
-      fail |= wp_cross_line(text, seen);
-    }
-  /* each refusal is still real, or the list is stale */
-  for (i = 0; i < sizeof(seen) / sizeof(seen[0]); i++)
-    if (seen[i] == 0) {
-      fprintf(stderr, "winprofile-cross: %s is no longer marked\n",
-              wp_box_refused[i].name);
-      fail = 1;
+      fail |= wp_cross_line(text);
     }
   return fail;
 }

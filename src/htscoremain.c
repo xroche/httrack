@@ -1191,12 +1191,15 @@ static hts_live_result check_option(const char *raw, word_verdict *verdict) {
 
       danger_mark(verdict, hts_optalias[pos].danger, glued);
     }
-    /* a row spelled --word is an action, and the parse loop refuses this one */
-    if (strncmp(argbuf[0], "--", 2) == 0)
-      return optreal_find(argbuf[0]) >= 0 &&
+    /* --word rows are parse-loop actions; --updatehttrack is refused there */
+    if (strncmp(argbuf[0], "--", 2) == 0) {
+      const int act = optalias_find(argbuf[0] + 2);
+
+      return act >= 0 && strncmp(hts_optalias[act].opt, "--", 2) == 0 &&
                      strcmp(argbuf[0], "--updatehttrack") != 0
                  ? HTS_LIVE_OK
                  : HTS_LIVE_BAD_VALUE;
+    }
     if (ret_argc == 2)
       return used == 2 ? HTS_LIVE_OK : check_detached(argbuf[0], argbuf[1]);
     /* --allow=x and --deny=x expand to a filter, which is not an option */

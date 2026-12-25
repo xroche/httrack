@@ -3273,6 +3273,7 @@ static const words_case words_cases[] = {
     WD(2, "xx", "-@r", "/"),
     WD(1, "x", "--sandbox-read=/"),
     WD(1, "x", "-@s0"),
+    WD(1, "x", "--sandbox"),
     WD(2, "xx", "-%rf", "/tmp/w"),
     WD(2, "xx", "--bundle-dir", "/tmp"),
     WD(1, "x", "-i"),
