@@ -1320,3 +1320,73 @@ Host that the last two rules apply to
 Host that the last two rules apply to
 File transfer to show
 File transfer to show
+and %1 more
+ve %1 tane daha
+Sound and notice when a mirror ends
+Yansı bittiğinde ses ve bildirim
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+Bu dosya kaydedilmedi, çünkü HTTraQt onu yazamıyor ya da bu bir bağlantı:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+Yansı başlatılmadı, çünkü Web Adresleri kutusunda HTTraQt'nin motora iletmeyeceği sözcükler var:\n\n%1\n\nBunları kaldırıp yeniden deneyin.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+Yansı başlatılmadı, çünkü HTTrack Web Adresleri kutusundaki bu sözcüğü kullanamıyor:\n\n%1\n\nBu sözcüğü düzeltin ya da kaldırın, sonra yeniden deneyin. Adresi çift tırnak içine almayın.
+(%1 more characters not shown)
+(%1 karakter daha gösterilmiyor)
+Links that failed on the network: %d
+Ağda başarısız olan bağlantılar: %d
+and %d more, see the log file.
+ve %d tane daha, kayıt dosyasına bakın.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+Yansı artık en fazla %1 bağlantı, %2 bayt/sn ve saniyede %3 yeni bağlantı kullanıyor.
+These options were lowered to the safety limits:
+Bu seçenekler güvenlik sınırlarına düşürüldü:
+These options were refused and did not change:
+Bu seçenekler reddedildi ve değişmedi:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+Tarayıcı başladığınız sitede değil, %s adresinde durdu. Devam etmeden önce adresi kontrol edin.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+Yeni bir şey indirilmedi, bu yüzden hiçbir dosya değiştirilmedi.\nNedeni için kayıt dosyasına bakın.
+Cannot open a web browser for %1
+%1 için web tarayıcısı açılamıyor
+This number is too large, or written in a way HTTrack cannot read.
+Bu sayı çok büyük ya da HTTrack'in okuyamayacağı bir biçimde yazılmış.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Qt arayüzü: Eduard Kalinowski ve Xavier Roche
+HTTrack stopped the mirror because of an error.
+HTTrack bir hata nedeniyle yansıyı durdurdu.
+The cache in the hts-cache folder could not be written.
+hts-cache klasöründeki önbellek yazılamadı.
+Could not connect to the server. Check the address and your network.
+Sunucuya bağlanılamadı. Adresi ve ağınızı kontrol edin.
+The site's name could not be found. Check the address and your network.
+Sitenin adı bulunamadı. Adresi ve ağınızı kontrol edin.
+The mirror reached its maximum number of links.
+Yansı en fazla bağlantı sayısına ulaştı.
+The size limit stopped the mirror before anything was downloaded.
+Boyut sınırı, hiçbir şey indirilmeden yansıyı durdurdu.
+The time limit stopped the mirror before anything was downloaded.
+Süre sınırı, hiçbir şey indirilmeden yansıyı durdurdu.
+Could not connect to the proxy. Check your proxy settings.
+Vekil sunucuya bağlanılamadı. Vekil sunucu ayarlarınızı kontrol edin.
+The mirror was stopped before anything was downloaded.
+Yansı, hiçbir şey indirilmeden durduruldu.
+The WARC archive could not be written completely.
+WARC arşivi tam olarak yazılamadı.
+The file %s could not be written.
+%s dosyası yazılamadı.
+Recent projects
+Son projeler
+HTTrack ignores these words from the Scan Rules box:
+HTTrack, Tarama Kuralları kutusundaki şu sözcükleri yok sayıyor:
+Start the mirror anyway?
+Yansı yine de başlatılsın mı?
+Use the system proxy: %1
+Sistem vekil sunucusunu kullan: %1
+This transfer is over.
+Bu aktarım bitti.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+Kullanıcı tanımlı yapı kullanılmadı: boş, çok uzun ya da motor tarafından reddedildi.\nYansı varsayılan adlandırmayı kullanacak.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Windows ağ bileşeni (Winsock) başlatılamadı, bu yüzden yansı çalışamaz.

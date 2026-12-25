@@ -1320,3 +1320,73 @@ Host that the last two rules apply to
 Host that the last two rules apply to
 File transfer to show
 File transfer to show
+and %1 more
+e mais %1
+Sound and notice when a mirror ends
+Som e notificação quando uma cópia termina
+This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
+Este ficheiro não foi guardado, porque o HTTraQt não o consegue escrever, ou é uma hiperligação:\n\n%1
+The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
+A cópia não foi iniciada, porque a caixa Endereço (URL) contém palavras que o HTTraQt não passa ao motor de captura:\n\n%1\n\nRemova-as e tente de novo.
+The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.
+A cópia não foi iniciada, porque o HTTrack não pode usar esta palavra da caixa Endereço (URL):\n\n%1\n\nCorrija ou remova esta palavra e tente de novo. Não ponha um endereço entre aspas.
+(%1 more characters not shown)
+(mais %1 caracteres não mostrados)
+Links that failed on the network: %d
+Hiperligações que falharam na rede: %d
+and %d more, see the log file.
+e mais %d, veja o relatório.
+The mirror now uses at most %1 connections, %2 bytes/s and %3 new connections per second.
+A cópia usa agora no máximo %1 ligações, %2 bytes/s e %3 novas ligações por segundo.
+These options were lowered to the safety limits:
+Estas opções foram reduzidas aos limites de segurança:
+These options were refused and did not change:
+Estas opções foram recusadas e não foram alteradas:
+The browser finished on %s, not on the site you started from. Check the address before you go on.
+O browser terminou em %s, e não no site de onde partiu. Verifique o endereço antes de continuar.
+Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
+Não foi transferido nada de novo, por isso nenhum ficheiro foi alterado.\nVeja o relatório para saber o motivo.
+Cannot open a web browser for %1
+Não foi possível abrir um browser para %1
+This number is too large, or written in a way HTTrack cannot read.
+Este número é demasiado grande, ou está escrito de uma forma que o HTTrack não consegue ler.
+HTTraQt
+HTTraQt
+Qt interface: Eduard Kalinowski and Xavier Roche
+Interface Qt: Eduard Kalinowski e Xavier Roche
+HTTrack stopped the mirror because of an error.
+O HTTrack parou a cópia por causa de um erro.
+The cache in the hts-cache folder could not be written.
+Não foi possível escrever a cache na pasta hts-cache.
+Could not connect to the server. Check the address and your network.
+Não foi possível ligar ao servidor. Verifique o endereço e a sua rede.
+The site's name could not be found. Check the address and your network.
+O nome do site não foi encontrado. Verifique o endereço e a sua rede.
+The mirror reached its maximum number of links.
+A cópia atingiu o seu número máximo de hiperligações.
+The size limit stopped the mirror before anything was downloaded.
+O limite de tamanho parou a cópia antes de ser transferido qualquer ficheiro.
+The time limit stopped the mirror before anything was downloaded.
+O limite de tempo parou a cópia antes de ser transferido qualquer ficheiro.
+Could not connect to the proxy. Check your proxy settings.
+Não foi possível ligar ao proxy. Verifique a configuração do proxy.
+The mirror was stopped before anything was downloaded.
+A cópia foi parada antes de ser transferido qualquer ficheiro.
+The WARC archive could not be written completely.
+Não foi possível escrever o arquivo WARC por completo.
+The file %s could not be written.
+Não foi possível escrever o ficheiro %s.
+Recent projects
+Projectos recentes
+HTTrack ignores these words from the Scan Rules box:
+O HTTrack ignora estas palavras da caixa Filtros:
+Start the mirror anyway?
+Iniciar a cópia mesmo assim?
+Use the system proxy: %1
+Usar o proxy do sistema: %1
+This transfer is over.
+Esta transferência terminou.
+The user-defined build structure was not used: it is empty, too long, or refused by the engine.\nThe mirror will use the default naming.
+A estrutura local de ficheiros definida pelo utilizador não foi usada: está vazia, é demasiado longa, ou foi recusada pelo motor de captura.\nA cópia usará os nomes padrão.
+Windows networking (Winsock) could not be started, so the mirror cannot run.
+Não foi possível iniciar a rede do Windows (Winsock), por isso a cópia não pode ser executada.
