@@ -2627,7 +2627,7 @@ static hts_boolean tag_name_is(const parse_state *const ps,
 
 /* Count the open elements a browser takes no <base> from. PR 7 may replace
    this with its own context. */
-static void inert_depth_update(parse_state *const ps) {
+static void base_context_update(parse_state *const ps) {
   const hts_tag *const tag = &ps->tag.cur;
   const hts_boolean start = tag->kind == HTS_TAG_START;
 
@@ -2637,7 +2637,8 @@ static void inert_depth_update(parse_state *const ps) {
     else if (!start && ps->page.foreign_depth > 0)
       ps->page.foreign_depth--;
   } else if (hts_tag_is(tag, "template")) {
-    if (start && ps->page.foreign_depth == 0) // in svg, an svg element
+    // in svg, an svg element; so a counted template opens with no svg open
+    if (start && ps->page.foreign_depth == 0)
       ps->page.template_depth++;
     else if (!start && ps->page.template_depth > 0) {
       ps->page.template_depth--;
@@ -2677,7 +2678,9 @@ static const char *text_body_end(const parse_state *const ps,
 }
 
 /* Is the tag at ps->html inside an element whose content a browser reads as
-   text, so that it opens and closes nothing? Updates ps->page.text_end. */
+   text, so that it opens and closes nothing? Updates ps->page.text_end.
+   Unlike in_rcdata_element, which places the footer, an unclosed one runs to
+   the page end and "<title/>" opens one, as in a browser. */
 static hts_boolean in_text_element(parse_state *const ps,
                                    const htsblk *const r) {
   // the walk never enters the tags of a script or style body
@@ -2784,7 +2787,7 @@ static void tag_enter(parse_state *const ps, httrackp *const opt,
   codebase[0] = '\0'; // a codebase belongs to one tag
   ps->tag.as_text = in_text_element(ps, r);
   if (!ps->tag.as_text)
-    inert_depth_update(ps);
+    base_context_update(ps);
 
   if (tag_name_is(ps, "meta")) {
     const hts_boolean nofollow = meta_read(ps, opt);

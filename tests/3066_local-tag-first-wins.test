@@ -163,6 +163,8 @@ page base-noscript-after '<noscript>x</noscript><base href="c1/"><a href=base-no
 target c1/base-noscript-after-g.html found
 page base-stray-end '</svg><base href="c1/"><a href=base-stray-end-g.html>t</a>'
 target c1/base-stray-end-g.html found
+page base-stray-template '</template><base href="c1/"><a href=base-stray-template-g.html>t</a>'
+target c1/base-stray-template-g.html found
 # "<template/>" still opens a template, and its end closes an svg inside it
 page base-template-self '<template/><base href="c2/"></template><base href="c1/"><a href=base-template-self-g.html>t</a>'
 target c1/base-template-self-g.html found
