@@ -172,6 +172,8 @@ target c2/base-template-self-g.html not-found
 page base-template-svg '<template><svg></template><base href="c1/"><a href=base-template-svg-g.html>t</a>'
 target c1/base-template-svg-g.html found
 # in svg, a template is an svg element
+page base-svg-title '<svg><title></svg><base href="c1/"><a href=base-svg-title-g.html>t</a>'
+target c1/base-svg-title-g.html found
 page base-svg-template '<svg><template></svg><base href="c1/"><a href=base-svg-template-g.html>t</a>'
 target c1/base-svg-template-g.html found
 # text elements hold no tags: none opens or ends there, and no base is read

@@ -2691,7 +2691,9 @@ static hts_boolean in_text_element(parse_state *const ps,
 
   if (ps->page.text_end != NULL && ps->html < ps->page.text_end)
     return HTS_TRUE;
-  if (ps->tag.cur.kind != HTS_TAG_START || ps->tag.cur.cut)
+  // in svg or math, a title or an iframe is a foreign element, not text
+  if (ps->tag.cur.kind != HTS_TAG_START || ps->tag.cur.cut ||
+      ps->page.foreign_depth > 0)
     return HTS_FALSE;
   for (i = 0; i < sizeof(tags) / sizeof(tags[0]); i++) {
     if (hts_tag_is(&ps->tag.cur, tags[i])) {
