@@ -1,6 +1,7 @@
 #!/bin/bash
 # As in browsers, the first <base href> of a page wins, and of two attributes
-# with one name only the first is read; the second is copied as it is.
+# with one name only the first is read; the second is copied as it is. A later
+# base is still emptied, as every base is.
 set -euo pipefail
 
 # shellcheck source=tests/crawllib.sh
@@ -85,7 +86,7 @@ page dirty-dup-content '<meta http-equiv=refresh content="0; URL=@F" content="@N
 page base-two '<base href="c1/"><base href="c2/"><a href=base-two-g.html>t</a>'
 target c1/base-two-g.html found
 target c2/base-two-g.html not-found
-files+=(--file-matches base-two.html '^<base href=""><base href="c2/"><a href=c1/base-two-g\.html>')
+files+=(--file-matches base-two.html '^<base href=""><base href=""><a href=c1/base-two-g\.html>')
 page base-nohref '<base target=_self><base href="c1/"><a href=base-nohref-g.html>t</a>'
 target c1/base-nohref-g.html found
 page base-novalue '<base href><base href="c2/"><a href=@F>t</a>'

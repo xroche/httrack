@@ -85,11 +85,11 @@ page applet-bare '<applet code="A.class" codebase>j'
 stub A.class
 args+=(--found A.class --file-matches applet-bare.html '^<applet code="A\.class" codebase>j$')
 
-# pinned, not right: a browser takes the first codebase=
+# a browser takes the first codebase=, and the second is copied
 page applet-two '<applet code="A.class" codebase=two1/ codebase=two2/>j'
 stub two1/A.class two2/A.class
-args+=(--found two2/A.class
-    --file-matches applet-two.html '^<applet   codebase="two2/" code="A\.class">j$')
+args+=(--found two1/A.class --not-found two2/A.class
+    --file-matches applet-two.html '^<applet  codebase=two2/ codebase="two1/" code="A\.class">j$')
 
 # a '<' inside a tag or end tag opens no applet for the '/' rule
 page applet-nested '<x <applet/code=A.class codebase=an/>j<p>t</p <applet/code=B.class codebase=bn/>k'

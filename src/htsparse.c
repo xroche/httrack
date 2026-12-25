@@ -1983,7 +1983,8 @@ static hts_boolean decode_link_escapes(htsmoduleStruct *str,
 static hts_boolean resolve_link_base(htsmoduleStruct *str,
                                      htsmoduleStructExtended *stre,
                                      hts_buf link, hts_link_role p_type,
-                                     hts_boolean p_xmlbase) {
+                                     hts_boolean p_xmlbase,
+                                     hts_boolean base_late) {
   httrackp *const opt = (httrackp *) str->opt;
   const int ptr = *str->ptr_;
   htsblk *const r = stre->r_;
@@ -2082,7 +2083,7 @@ static hts_boolean resolve_link_base(htsmoduleStruct *str,
       // remember the base or the codebase
       if (p_type == HTS_LINK_BASE) {
         // browsers ignore xml:base in HTML
-        if (!p_xmlbase || !is_html_mime_type(r->contenttype))
+        if (!base_late && (!p_xmlbase || !is_html_mime_type(r->contenttype)))
           strlcpybuff(base, lien, HTS_URLMAXSIZE * 2);
       } else {
         strlcpybuff(codebase, lien, HTS_URLMAXSIZE * 2);
@@ -2477,6 +2478,7 @@ typedef struct parse_link {
   int unquoted_script;       /* an unquoted script link: quotes do not end it */
   hts_link_role p_type;      /* what the link is for */
   hts_boolean p_xmlbase;     /* the base came from xml:base= */
+  hts_boolean base_late;     /* a <base> after the first: emptied, not used */
   int p_nocatch;             /* write the link but do not fetch it */
   int p_searchMETAURL;       /* look for ..URL=<url> */
   char meta_quote;           /* the quote after URL=, which ends the URL */
@@ -3447,8 +3449,7 @@ static hts_boolean on_attr(parse_state *const ps, parse_link *const lk,
     ps->tag.seen |= (uint64_t) 1 << bit;
   }
   if (bit == SEEN_HREF && tag_name_is(ps, "base")) {
-    if (ps->page.base_seen) // the page's first base wins, even an empty one
-      return HTS_TRUE;
+    lk->base_late = ps->page.base_seen; // the first one wins, even empty
     ps->page.base_seen = HTS_TRUE;
   }
   if (at->quote == HTS_TAG_NO_VALUE) // no value, nothing to read
@@ -4492,8 +4493,9 @@ capture_link(parse_state *const ps, const parse_link *const lk,
             strcatbuff(lien, ".class");
         }
       }
-      if (!*stre->error_ && resolve_link_base(str, stre, HTS_BUF(lien),
-                                              lk->p_type, lk->p_xmlbase))
+      if (!*stre->error_ &&
+          resolve_link_base(str, stre, HTS_BUF(lien), lk->p_type, lk->p_xmlbase,
+                            lk->base_late))
         report_too_long(opt, ps, lk, ptr, written);
       // transformer lien quelconque (http, relatif, etc) en une adresse
       // et un chemin+fichier (adr,fil)
@@ -4962,6 +4964,7 @@ int htsparse(htsmoduleStruct * str, htsmoduleStructExtended * stre) {
         lk.unquoted_script = 0;
         lk.p_type = HTS_LINK_PLAIN;
         lk.p_xmlbase = HTS_FALSE;
+        lk.base_late = HTS_FALSE;
         lk.p_nocatch = 0;
         lk.p_searchMETAURL = 0;
         lk.add_class = 0;

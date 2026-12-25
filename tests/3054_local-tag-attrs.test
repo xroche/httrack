@@ -71,7 +71,7 @@ page handler-empty '<a onclick="" href=@F>t</a>'
 # a wrong value end trips the engine's assert before @N is checked
 page handler-end '<a href=@F style="color:red>A</a> <img src="@N">'
 page js-url "<a href=\"javascript:window.location='@F'\" title=x>t</a>"
-page js-url-after '<a href="javascript:f()" title="a>b" href=@F>t</a>'
+page js-url-after '<a href="javascript:f()" title="a>b" background=@F>t</a>'
 page style-url '<p style="background:url(@F)">t</p>'
 page style-quoted "<p style='background:url(\"@F\")'>t</p>"
 page refresh-url '<meta http-equiv=refresh content="0; URL=@F">'

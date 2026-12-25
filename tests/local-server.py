@@ -5524,7 +5524,7 @@ class Handler(SimpleHTTPRequestHandler):
             # The parser rewrites this tag in place between its two links.
             # The tag is read up to the '<' only: crossorigin moves before it.
             body = (
-                "<applet background=a.png code=A.class"
+                "<applet src=a.png code=A.class"
                 " x=< codebase=C crossorigin background=b.png></applet>"
             )
             self.send_raw(body.encode(), "text/html")
@@ -6251,8 +6251,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def route_protorel_twobase(self):
         self.send_raw(
-            b'<html><head><base href="http://127.0.0.1:1/x/">'
-            b'<base href="//127.0.0.1:80/skip/"></head><body>'
+            b'<html><head><base href="//127.0.0.1:80/skip/">'
+            b'<base href="http://127.0.0.1:1/x/"></head><body>'
             b'<a href="r3.html">r3</a></body></html>',
             "text/html",
         )
