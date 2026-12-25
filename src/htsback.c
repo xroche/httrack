@@ -1159,8 +1159,7 @@ void back_challenge_target(const char *adr, const char *fil,
              hts_buf_try_cpy(HTS_BUF(link), location)) {
     // a build without TLS cannot resolve an https URL, which a browser opens
     url_drop_fragment(link);
-    hts_buf_printf_clip(out, "%.*s%s", (int) (login_start(link) - link), link,
-                        login_end(link));
+    (void) hts_url_drop_login(out, link, HTS_URL_TYPED);
   } else {
     hts_link_url_bare(adr, fil, out);
   }
@@ -4047,11 +4046,10 @@ int back_add(struct_back *sback, httrackp *opt, cache_back *cache,
     if (opt->log != NULL) {
       hts_log_print(opt, LOG_WARNING,
                     "error: no space left in stack for back_add");
-      if ((opt->state.debug_state & HTS_LOGGED_BACK_FULL) == 0) {
+      if (hts_log_once(opt, HTS_LOGGED_BACK_FULL)) {
         int i;
 
         hts_log_print(opt, LOG_WARNING, "debug: DUMPING %d BLOCKS", back_max);
-        opt->state.debug_state |= HTS_LOGGED_BACK_FULL;
         /* OUTPUT FULL DEBUG INFORMATION THE FIRST TIME WE SEE THIS VERY ANNOYING BUG,
            HOPING THAT SOME USER REPORT WILL QUICKLY SOLVE THIS PROBLEM :p */
         for(i = 0; i < back_max; i++) {

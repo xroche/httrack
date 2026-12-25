@@ -363,13 +363,10 @@ static void clean_urls_check_page(httrackp *opt, const char *adr,
     hts_log_print(opt, LOG_WARNING,
                   "%s%s saved as %s, which does not answer at its URL",
                   adr_nologin(opt, adr), fil_complete, save);
-  if (strchr(rel, ':') != NULL &&
-      (opt->state.debug_state & HTS_LOGGED_COLON_NAME) == 0) {
-    opt->state.debug_state |= HTS_LOGGED_COLON_NAME;
+  if (strchr(rel, ':') != NULL && hts_log_once(opt, HTS_LOGGED_COLON_NAME))
     hts_log_print(opt, LOG_WARNING,
                   "%s holds a ':', so this mirror cannot be copied to Windows",
                   save);
-  }
 }
 
 /* Wire Content-Type vs URL extension. A patchable wire type beats a generic

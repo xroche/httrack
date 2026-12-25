@@ -1068,15 +1068,15 @@ void hts_bundle_login(httrackp *opt, const char *adr, const char **bundle_name,
 
 void hts_bundle_start_url(httrackp *opt, const char *adr, hts_buf url) {
   const bundle *const b = bundle_of_host(opt, adr);
-  const char *start, *scheme;
+  char BIGSTK bare[HTS_URLMAXSIZE * 2];
+  const char *start;
 
   url.p[0] = '\0';
   if (b == NULL || TypedArraySize(b->start_urls) == 0)
     return;
   start = hts_typed_url_start(TypedArrayNth(b->start_urls, 0));
-  scheme = login_start(start);
-  hts_buf_printf_clip(url, "%s%.*s%s", scheme == start ? "http://" : "",
-                      (int) (scheme - start), start, login_end(start));
+  hts_buf_printf_clip(url, "%s%s", login_start(start) == start ? "http://" : "",
+                      hts_url_drop_login(HTS_BUF(bare), start, HTS_URL_TYPED));
 }
 
 typedef enum live_login_kind {

@@ -4009,7 +4009,7 @@ static const char *adr_login_end(const char *adr) {
 
 const char *typed_login_end(const char *url) {
   const char *const start = login_start(url);
-  const char *const at = strrchr_limit(start, '@', strchr(start, '/'));
+  const char *const at = hts_userinfo_end(start, "/");
 
   return at != NULL ? at : start;
 }
@@ -4062,14 +4062,25 @@ void hts_link_url_nologin(const char *adr, const char *fil, hts_buf out) {
                       adr_nologin_r(HTS_BUF(masked), adr), path);
 }
 
+const char *hts_url_drop_login(hts_buf out, const char *url,
+                               hts_url_kind kind) {
+  const hts_boolean typed = kind == HTS_URL_TYPED;
+  const char *const scheme = typed ? login_start(url) : adr_login_start(url);
+  const char *const host = typed ? login_end(url) : adr_login_end(url);
+
+  hts_buf_printf_clip(out, "%.*s%s", (int) (scheme - url), url,
+                      host > scheme ? host : scheme);
+  return out.p;
+}
+
 void hts_link_url_bare(const char *adr, const char *fil, hts_buf out) {
+  char BIGSTK bare[HTS_URLMAXSIZE * 2];
   char BIGSTK path[HTS_URLMAXSIZE * 2];
-  const char *const scheme = adr_login_start(adr);
 
   (void) escape_check_url(fil, path, sizeof(path));
-  hts_buf_printf_clip(out, "%s%.*s%s%s",
-                      link_has_authority(adr) ? "" : "http://",
-                      (int) (scheme - adr), adr, adr_login_end(adr), path);
+  hts_buf_printf_clip(out, "%s%s%s", link_has_authority(adr) ? "" : "http://",
+                      hts_url_drop_login(HTS_BUF(bare), adr, HTS_URL_STORED),
+                      path);
 }
 
 const char *url_nologin_r(hts_buf buf, const char *url) {
@@ -4828,8 +4839,6 @@ void hts_ssl_read_cap_release(hts_ssl_read_cap *cap) {
 }
 #endif
 
-const char *hts_authority_end(const char *s) { return s + strcspn(s, "/?#\\"); }
-
 /* jump_protocol_const() and the view both read these schemes. A scheme longer
    than a row does not compile. */
 static const char hts_engine_schemes[][8] = {
@@ -5005,24 +5014,6 @@ const char *jump_toport_const(const char *source) {
 }
 
 DECLARE_NON_CONST_VERSION(jump_toport)
-
-// strrchr, but not too far
-const char *strrchr_limit(const char *s, char c, const char *limit) {
-  if (limit == NULL) {
-    const char *p = strrchr(s, c);
-
-    return p ? (p + 1) : NULL;
-  } else {
-    const char *a = NULL, *p;
-
-    for(;;) {
-      p = strchr((a) ? a : s, c);
-      if ((p >= limit) || (p == NULL))
-        return a;
-      a = p + 1;
-    }
-  }
-}
 
 // Returns source past its engine scheme and "//", if any.
 const char *jump_protocol_const(const char *source) {
@@ -5358,27 +5349,14 @@ DECLARE_INPLACE_ESCAPE_VERSION(escape_uri)
 
 #undef DECLARE_INPLACE_ESCAPE_VERSION
 
-/* Returns adr without its login: adr itself when it has none, else its scheme
-   and host copied into out, clipped to fit. */
-static const char *adr_drop_login(hts_buf out, const char *adr) {
-  const char *const scheme = adr_login_start(adr);
-  const char *const host = adr_login_end(adr);
-  size_t len = 0;
-
-  if (host <= scheme || out.size == 0)
-    return adr;
-  hts_buf_append_clip(out, &len, hts_span_between(adr, scheme));
-  hts_buf_append_clip(out, &len, hts_span_of(host));
-  return out.p;
-}
-
 size_t make_content_id(const char *const adr, const char *const fil,
                        hts_buf dest) {
   /* Whoever gets index.mht reads the id, so it never holds a login. */
   char BIGSTK nologin[HTS_URLMAXSIZE * 2];
   char *a;
   size_t esc_size =
-      escape_in_url(adr_drop_login(HTS_BUF(nologin), adr), dest.p, dest.size);
+      escape_in_url(hts_url_drop_login(HTS_BUF(nologin), adr, HTS_URL_STORED),
+                    dest.p, dest.size);
   /* the append form takes a remainder the size check would misread */
   if (esc_size < dest.size)
     esc_size += append_escape_in_url(fil, dest);
@@ -6091,6 +6069,13 @@ static HTS_PRINTF_FUN(4, 0) void log_hook_fire(httrackp *opt, int type,
     log_hook_running = HTS_FALSE;
   }
   freet(masked);
+}
+
+hts_boolean hts_log_once(httrackp *opt, unsigned int bit) {
+  const hts_boolean first = (opt->state.debug_state & bit) == 0;
+
+  opt->state.debug_state |= bit;
+  return first;
 }
 
 void hts_log_vprint(httrackp *opt, int type,
