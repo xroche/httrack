@@ -1418,7 +1418,7 @@ static int url_savename_try(lien_adrfilsave *const afs,
                              hts_is_exiting(opt)) { // cancel parsing, or exit
                     back_delete(opt, cache, sback, b);  // cancel test
                     stop_looping = 1;
-                    if (hihp != 1) // no parse reads this Skip
+                    if (!opt->in_parse) // no parse reads this Skip
                       opt->state._hts_cancel = 0;
                   }
                   // traitement des 304,303..

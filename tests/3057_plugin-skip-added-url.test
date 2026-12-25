@@ -55,4 +55,18 @@ if grep -q 'u3.*not added after user request' "$tmpdir/add3/hts-log.txt"; then
     fail "the Skip dropped u3: $(<"$tmpdir/add3/hts-log.txt")"
 fi
 
+# A Skip in the type wait of a URL --control adds inside a parse's socket wait
+# stops that parse.
+ctl="$tmpdir/nest.jsonl"
+: >"$ctl"
+export SKIPTEST_CTL=$ctl
+crawl nest "nest=$BASEURL/skipadd" nest.html --depth=2 \
+    --control "$ctl" --sandbox=0 # the plugin writes the control file
+grep -q 'skiptest: Skip in phase 5' "$tmpdir/nest.log" ||
+    fail "no Skip during the added URL's type wait: $(<"$tmpdir/nest.log")"
+[ -n "$(find "$site/skipadd" -name 'n1*')" ] ||
+    fail "a link before the Skip was lost: $(<"$tmpdir/nest/hts-log.txt")"
+[ -z "$(find "$site/skipadd" -name 'n8*')" ] ||
+    fail "the Skip did not stop the parse: $(<"$tmpdir/nest.log")"
+
 local_server_stop "$SRV_PID"

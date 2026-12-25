@@ -5584,6 +5584,8 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_html('<a href="a.html">a</a> <a href="slow.gif">s</a>')
         elif name == "parse.html":
             self.send_html("".join('<a href="%s">%s</a>' % (n, n) for n in "rcde"))
+        elif name == "nest.html":
+            self.send_html("".join('<a href="n%d">n</a>' % i for i in range(1, 9)))
         elif name == "a.html":
             self.send_html("a")
         elif name == "slow.gif":
@@ -5591,7 +5593,9 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_raw(gif, "image/gif")
         elif name == "r":
             self.send_raw(b"", "text/plain", [("Location", "t")], status=302)
-        elif name in ("t", "c", "d", "e", "u1", "u2", "u3"):
+        elif name in ("t", "c", "d", "e", "u1", "u2", "u3") or (
+            name[:1] == "n" and name[1:].isdigit()
+        ):
             time.sleep(0.5)
             self.send_raw(gif, "image/gif")
         else:

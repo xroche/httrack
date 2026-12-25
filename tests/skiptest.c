@@ -4,17 +4,28 @@
  *   phase       never: prints the phase each detected link sees
  *   parse       during the link test of the page's link "d"
  *   add2=BASE   after adding BASE/u1 and BASE/u2, in the first link test
- *   add3=BASE   after adding BASE/u1 to u3, in the first wait for a socket */
+ *   add3=BASE   after adding BASE/u1 to u3, in the first wait for a socket
+ *   nest=BASE   pauses a parse into its socket wait, has --control add BASE/u1
+ *               there (the file named by $SKIPTEST_CTL), resumes in the add's
+ *               wait for a socket, and presses in u1's type wait */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "httrack-library.h"
 
-static enum { MODE_FIRST, MODE_PHASE, MODE_PARSE, MODE_ADD2, MODE_ADD3 } mode;
+static enum {
+  MODE_FIRST,
+  MODE_PHASE,
+  MODE_PARSE,
+  MODE_ADD2,
+  MODE_ADD3,
+  MODE_NEST
+} mode;
 
 static char base[256];
-static int seen_d = 0;
+static int seen_d = 0, seen_n1 = 0;
 
 static void press_skip(httrackp *opt) {
   printf("skiptest: Skip in phase %d\n", hts_is_testing(opt));
@@ -37,10 +48,28 @@ static void add_urls(httrackp *opt, int count) {
     printf("skiptest: hts_addurl failed\n");
 }
 
+/* Appends to the --control file a resume, or the add of BASE/u1. */
+static void control_send(int add) {
+  const char *const ctl = getenv("SKIPTEST_CTL");
+  FILE *const fp = ctl != NULL ? fopen(ctl, "a") : NULL;
+
+  if (fp == NULL) {
+    printf("skiptest: cannot open SKIPTEST_CTL\n");
+    return;
+  }
+  if (add)
+    fprintf(fp,
+            "{\"v\":1,\"id\":\"a\",\"cmd\":\"add_url\",\"urls\":[\"%s/u1\"]}\n",
+            base);
+  else
+    fprintf(fp, "{\"v\":1,\"id\":\"r\",\"cmd\":\"resume\"}\n");
+  fclose(fp);
+}
+
 static int on_loop(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
                    int back_max, int back_index, int lien_tot, int lien_ntot,
                    int stat_time, hts_stat_struct *stats) {
-  static int added = 0, done = 0;
+  static int added = 0, done = 0, resumed = 0, paused = 0;
   const int phase = hts_is_testing(opt);
 
   (void) carg;
@@ -76,6 +105,32 @@ static int on_loop(t_hts_callbackarg *carg, httrackp *opt, lien_back *back,
       press_skip(opt);
     }
     break;
+  case MODE_NEST:
+    if (!resumed) { /* --control starts the crawl paused */
+      resumed = 1;
+      control_send(0);
+    }
+    /* engine phase 6 (5 here) with a slot: the wait of the user interaction
+       that follows a link's type wait; with none: a wait for a socket */
+    if (!paused) {
+      if (seen_n1 && phase == 0 && back_index >= 0 &&
+          strstr(back[back_index].url_fil, "/skipadd/n") != NULL) {
+        paused = 1;
+        hts_setpause(opt, 1);
+      }
+    } else if (phase != 5) {
+      break;
+    } else if (back_index < 0) {
+      hts_setpause(opt, 0); /* a wait for a socket: retry, or let u1 start */
+      paused = added;
+    } else if (!added) {
+      added = 1;
+      control_send(1);
+    } else if (strstr(back[back_index].url_fil, "/skipadd/u1") != NULL) {
+      done = 1;
+      press_skip(opt);
+    }
+    break;
   }
   return 1;
 }
@@ -87,6 +142,8 @@ static int link_detected(t_hts_callbackarg *carg, httrackp *opt, char *link) {
     fflush(stdout);
   } else if (strcmp(link, "d") == 0) {
     seen_d = 1;
+  } else if (strcmp(link, "n1") == 0) {
+    seen_n1 = 1;
   }
   return 1;
 }
@@ -104,9 +161,11 @@ EXTERNAL_FUNCTION int hts_plug(httrackp *opt, const char *argv) {
     mode = MODE_PARSE;
   else if (strncmp(arg, "add2=", 5) == 0 || strncmp(arg, "add3=", 5) == 0)
     mode = arg[3] == '2' ? MODE_ADD2 : MODE_ADD3;
+  else if (strncmp(arg, "nest=", 5) == 0)
+    mode = MODE_NEST;
   else
     mode = MODE_FIRST;
-  if (mode == MODE_ADD2 || mode == MODE_ADD3)
+  if (mode == MODE_ADD2 || mode == MODE_ADD3 || mode == MODE_NEST)
     snprintf(base, sizeof(base), "%s", arg + 5);
   CHAIN_FUNCTION(opt, loop, on_loop, NULL);
   CHAIN_FUNCTION(opt, linkdetected, link_detected, NULL);

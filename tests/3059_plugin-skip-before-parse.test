@@ -10,7 +10,7 @@ set -euo pipefail
 [ -n "${SKIPTEST_LIB:-}" ] || skip "SKIPTEST_LIB unset, no automake environment"
 [ -r "${SKIPTEST_LIB}" ] || skip "nothing built at ${SKIPTEST_LIB}"
 
-tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3054.XXXXXX")
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_3059.XXXXXX")
 cleanup_push rm -rf "$tmpdir"
 require_httrack
 
