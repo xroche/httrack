@@ -75,10 +75,7 @@ page swap "$meta" \
 {
     # the first page of the crawl: its title is copied to the mirror's index
     printf '%b' "<html><head>$meta<title>$jb!!</TITLE><B>!!$ascii</title></head>\n"
-    for p in "${pages[@]}"; do
-        case $p in *.*) ;; *) p=$p.html ;; esac
-        printf '<a href="%s">%s</a>\n' "$p" "$p"
-    done
+    fixture_index "${pages[@]}"
 } >"$root/jp/index.html"
 echo 'var a = 1;' >"$root/jp/a.js"
 for f in ascii.html sub/index.html later.html later2.html followed.html a.class x/a.class; do
@@ -91,14 +88,8 @@ local_crawl --log "$tmpdir/log" -O "$tmpdir/out" --quiet --timeout=30 \
     --retries=0 -%F '<!--F-->' "$BASEURL/jp/index.html" || fail "crawl failed"
 
 F='\n<!--F-->\n'
-bad=
 expect() { # expect NAME HEAD BODY [END]: the mirror holds the page as served
-    printf '%b' "<html>$F<head>$2</head><body>$3$js${4-</body>$F</html>}\n" \
-        >"$tmpdir/want"
-    if ! cmp -s "$tmpdir/want" "$mir/jp/$1.html"; then
-        echo "$1: got $(od -An -c "$mir/jp/$1.html"), want $(od -An -c "$tmpdir/want")"
-        bad="$bad $1"
-    fi
+    fixture_expect "$mir/jp" "$1" "<html>$F<head>$2</head><body>$3$js${4-</body>$F</html>}\n"
 }
 expect two-byte "$meta" "<p>$jb$tag$ascii</p>"
 expect two-byte-old "$meta" "<p>$ja$tag$ascii</p>"
@@ -117,7 +108,7 @@ expect script "$meta" "<script>var s = \"$jb\"!!</SCRIPT>$tag$ascii\";</script>"
 expect refresh "$meta$refresh" ''
 expect nofollow "$meta$nofollow" '<a href="followed.html">x</a>'
 expect applet "$meta" "<applet code=\"a.class\" alt=\"$codebase\">x</applet>"
-test -z "$bad" || fail "ISO-2022-JP text was read as markup on:$bad"
+fixture_check "ISO-2022-JP text was read as markup"
 
 # codebase is moved ahead of code, and the characters in between are kept
 grep -qF "$(printf '%b' "codebase=\"x/\" code=\"a.class\" alt=\"$jb$tag$ascii\">")" \
@@ -125,10 +116,8 @@ grep -qF "$(printf '%b' "codebase=\"x/\" code=\"a.class\" alt=\"$jb$tag$ascii\">
 
 test -f "$mir/jp/followed.html" || fail "nofollow: the link was not followed"
 test -f "$mir/jp/x/a.class" || fail "swap: the applet's codebase was not applied"
-for p in utf8 bom undeclared; do
-    grep -q '<script src="http://evil.example/a.js">' "$mir/jp/$p.html" ||
-        fail "$p: the <base> of a page not in ISO-2022-JP was not applied"
-done
+fixture_has '<script src="http://evil.example/a.js">' "$mir/jp" utf8 bom undeclared
+fixture_check "the <base> of a page not in ISO-2022-JP was not applied"
 test -f "$mir/jp/ascii.html" || fail "after: the link after ESC ( B was not followed"
 grep -q 'href="sub/index.html"' "$mir/jp/after.html" ||
     fail "after: the link after ESC ( J was not rewritten"

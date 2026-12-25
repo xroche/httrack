@@ -8,10 +8,7 @@ set -e
 . "${0%"${0##*/}"}./crawllib.sh"
 
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_2611.XXXXXX") || exit 1
-cleanup() {
-    rm -rf "$tmpdir"
-}
-trap 'set +e; cleanup' EXIT
+cleanup_push rm -rf "$tmpdir"
 
 root="$tmpdir/docroot"
 mkdir -p "$root/footer"
@@ -22,10 +19,8 @@ require_httrack
 # NAME has a suffix)
 pages=()
 page() {
-    local file=$1
-    test "${file%.*}" != "$file" || file=$file.html
-    printf '%b' "$2" >"$root/footer/$file"
-    pages+=("$file")
+    printf '%b' "$2" >"$root/footer/$(fixture_file "$1")"
+    pages+=("$1")
 }
 page bare '<html>hello</html>\n'
 page notags 'just text\n'
@@ -50,9 +45,7 @@ page htmlx '<html>a<htmlx>y</htmlx>b\n'
 page include '<html><html-include></html-include>\n'
 page custom '<html><head></head><body><html-foo></html-foo>x</body></html>\n'
 page opentag '<html>x</html><a href="foo'
-for p in "${pages[@]}"; do
-    printf '<a href="%s">%s</a>\n' "$p" "$p"
-done >"$root/footer/index.html"
+fixture_index "${pages[@]}" >"$root/footer/index.html"
 
 crawl() { # crawl LABEL [httrack args...], leaving the mirrored pages in $mir
     mir="$tmpdir/$1/127.0.0.1_$SRV_PORT/footer"
@@ -64,24 +57,13 @@ crawl() { # crawl LABEL [httrack args...], leaving the mirrored pages in $mir
         fail "$label crawl failed"
 }
 
-expect() { # expect FILE BODY: the mirrored FILE (.html unless named) is BODY
-    local file=$1
-    test "${file%.*}" != "$file" || file=$file.html
-    printf '%b' "$2" >"$tmpdir/want"
-    cmp -s "$tmpdir/want" "$mir/$file" ||
-        fail "$1: got $(od -An -c "$mir/$file"), want $(od -An -c "$tmpdir/want")"
-}
-same() { # same FILE: the mirrored FILE is the served one
-    cmp -s "$root/footer/$1" "$mir/$1" || fail "$1 was changed: $(od -An -c "$mir/$1")"
-}
+expect() { fixture_expect "$mir" "$@"; }
 
 charset='<!-- Added by HTTrack --><meta http-equiv="content-type" content="text/html;charset=utf-8" /><!-- /Added by HTTrack -->\n'
 
 crawl tmpl -%F '<!-- F {path} -->'
 f() { # f FILE: the footer of FILE (.html unless named)
-    local file=$1
-    test "${file%.*}" != "$file" || file=$file.html
-    printf '\\n<!-- F /footer/%s -->\\n' "$file"
+    printf '\\n<!-- F /footer/%s -->\\n' "$(fixture_file "$1")"
 }
 expect bare "<html>hello</html>\n$(f bare)"
 expect notags 'just text\n'
@@ -98,9 +80,7 @@ expect stray "</html>\n<!DOCTYPE html>\n<html>$(f stray)$charset<head></head><bo
 expect late "<html>a</html>\n<html>$(f late)$charset<head><title>t</title></head><body>x</body>$(f late)</html>\n"
 expect textarea "<html><textarea></html></textarea>x</html>\n$(f textarea)"
 expect frameset "<html><frameset><frame name=\"a\"></frameset></html>\n$(f frameset)"
-same feed.atom
-same feed.rss
-same pic.svg
+fixture_unchanged "$root/footer" "$mir" feed.atom feed.rss pic.svg
 expect page.xhtml "<html>x</html>\n$(f page.xhtml)"
 # no Content-Type: is_html_mime_type takes it for HTML, saved with .html
 expect notype.untyped.html "<html>x</html>\n$(f notype.untyped)"
@@ -110,6 +90,7 @@ expect include '<html><html-include></html-include>\n'
 expect custom "<html>$(f custom)$charset<head></head><body><html-foo></html-foo>x</body>$(f custom)</html>\n"
 # ends inside a tag: the cut href= is copied as it is, and no footer is added
 expect opentag '<html>x</html><a href="foo'
+fixture_check "wrong footer from a template"
 
 # No footer: a bare page is left alone, a normal one keeps its charset meta.
 # WinHTTrack passes (none) for no footer (#2624).
@@ -117,6 +98,7 @@ for none in '' '(none)'; do
     crawl "none${none:+-word}" -%F "$none"
     expect bare '<html>hello</html>\n'
     expect normal "<!DOCTYPE html>\n<html>$charset<head><title>t</title></head><body>x</body></html>\n"
+    fixture_check "wrong page with no footer"
 done
 
 # The default footer, once.

@@ -39,9 +39,7 @@ page bang-tag "<!-- x --!>$base<!-- y -->"
 page empty-tag "<!-->$base<!-- y -->"
 page empty-dash-tag "<!--->$base<!-- y -->"
 
-for p in "${pages[@]}"; do
-    printf '<a href="%s.html">%s</a>\n' "$p" "$p"
-done >"$root/index.html"
+fixture_index "${pages[@]}" >"$root/index.html"
 echo 'var a = 1;' >"$root/a.js"
 
 local_server_start --root "$root" --log "$tmp/server.log"
@@ -49,21 +47,9 @@ local_crawl --log "$tmp/log" "$BASEURL/index.html" -O "$tmp/out" \
     --quiet --robots=0 -%F '' || fail_dump "crawl failed" "$tmp/log"
 mir=$tmp/out/127.0.0.1_$SRV_PORT
 
-bad=
-for p in "${text[@]}"; do
-    cmp -s "$root/$p.html" "$mir/$p.html" || {
-        echo "$p: got $(od -An -c "$mir/$p.html")" >&2
-        bad="$bad $p"
-    }
-done
-test -z "$bad" || fail "a base inside a comment or a script was obeyed on:$bad"
-
-for p in "${tags[@]}"; do
-    grep -q '<script src="http://evil.example/a.js">' "$mir/$p.html" || {
-        echo "$p: got $(od -An -c "$mir/$p.html")" >&2
-        bad="$bad $p"
-    }
-done
-test -z "$bad" || fail "a base after the end of a comment was ignored on:$bad"
+fixture_unchanged "$root" "$mir" "${text[@]}"
+fixture_check "a base inside a comment or a script was obeyed"
+fixture_has '<script src="http://evil.example/a.js">' "$mir" "${tags[@]}"
+fixture_check "a base after the end of a comment was ignored"
 
 exit 0

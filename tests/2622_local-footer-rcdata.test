@@ -8,10 +8,7 @@ set -e
 . "${0%"${0##*/}"}./crawllib.sh"
 
 tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/httrack_2622.XXXXXX") || exit 1
-cleanup() {
-    rm -rf "$tmpdir"
-}
-trap 'set +e; cleanup' EXIT
+cleanup_push rm -rf "$tmpdir"
 
 root="$tmpdir/docroot"
 mkdir -p "$root/rc"
@@ -47,9 +44,7 @@ page ta-comment '<html><head></head><body><textarea><!--</textarea>-->x</body></
 page close-space '<html><title>a <head> b</title ><head></head><body>x</body></html>\n'
 page upper '<html><TITLE>a <head> b</TITLE><head></head><body>x</body></html>\n'
 page script '<html><head></head><body><script>"<head></html>"</script><style>/*</html>*/</style>x</body></html>\n'
-for p in "${pages[@]}"; do
-    printf '<a href="%s.html">%s</a>\n' "$p" "$p"
-done >"$root/rc/index.html"
+fixture_index "${pages[@]}" >"$root/rc/index.html"
 
 mir="$tmpdir/out/127.0.0.1_$SRV_PORT/rc"
 local_crawl --log "$tmpdir/log" -O "$tmpdir/out" --quiet --robots=0 \
@@ -57,14 +52,7 @@ local_crawl --log "$tmpdir/log" -O "$tmpdir/out" --quiet --robots=0 \
     fail "crawl failed"
 
 F='\n<!--F-->\n'
-bad=
-expect() { # expect NAME BODY: the mirrored NAME.html is BODY
-    printf '%b' "$2" >"$tmpdir/want"
-    if ! cmp -s "$tmpdir/want" "$mir/$1.html"; then
-        echo "$1: got $(od -An -c "$mir/$1.html"), want $(od -An -c "$tmpdir/want")"
-        bad="$bad $1"
-    fi
-}
+expect() { fixture_expect "$mir" "$@"; }
 expect title "<html><title>About <head> tags</title>$F<head></head><body>x</body>$F</html>\n"
 expect ta-end "<html>$F<head></head><body><textarea><html><head></head></html></textarea>x</body>$F</html>\n"
 expect ta-head "<html><textarea><head></head></textarea>$F<body>x</body>$F</html>\n"
@@ -86,4 +74,4 @@ expect ta-comment "<html>$F<head></head><body><textarea><!--</textarea>-->x</bod
 expect close-space "<html><title>a <head> b</title >$F<head></head><body>x</body>$F</html>\n"
 expect upper "<html><TITLE>a <head> b</TITLE>$F<head></head><body>x</body>$F</html>\n"
 expect script "<html>$F<head></head><body><script>\"<head></html>\"</script><style>/*</html>*/</style>x</body>$F</html>\n"
-test -z "$bad" || fail "wrong footer on:$bad"
+fixture_check "wrong footer"
