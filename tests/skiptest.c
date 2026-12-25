@@ -368,6 +368,7 @@ EXTERNAL_FUNCTION int hts_plug(httrackp *opt, const char *argv) {
                {"robots=", loop_robots}, {"wait=", loop_wait},
                {"waitc=", loop_waitc},   {"hop", loop_hop},
                {"refuse=", loop_refuse}, {"late=", loop_late}};
+
   const char *const comma = argv != NULL ? strchr(argv, ',') : NULL;
   const char *const arg = comma != NULL ? comma + 1 : "";
   size_t i;
