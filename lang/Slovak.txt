@@ -1379,7 +1379,7 @@ Súbor %s sa nepodarilo zapísať.
 Recent projects
 Nedávne projekty
 HTTrack ignores these words from the Scan Rules box:
-HTTrack ignoruje tieto slová z políčka Pravidlá skenovania:
+HTTrack ignoruje tieto slová z políčka Pravidlá pre vyhľadávanie:
 Start the mirror anyway?
 Spustiť kopírovanie aj tak?
 Use the system proxy: %1

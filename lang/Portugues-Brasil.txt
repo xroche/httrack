@@ -1379,7 +1379,7 @@ Não foi possível gravar o arquivo %s.
 Recent projects
 Projetos recentes
 HTTrack ignores these words from the Scan Rules box:
-O HTTrack ignora estas palavras da caixa Filtros:
+O HTTrack ignora estas palavras da caixa Regras de filtragem:
 Start the mirror anyway?
 Iniciar a cópia mesmo assim?
 Use the system proxy: %1

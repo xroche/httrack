@@ -1379,7 +1379,7 @@ A(z) %s fájlt nem sikerült kiírni.
 Recent projects
 Legutóbbi projektek
 HTTrack ignores these words from the Scan Rules box:
-A HTTrack figyelmen kívül hagyja ezeket a szavakat a Keresési szabályok mezőből:
+A HTTrack figyelmen kívül hagyja ezeket a szavakat a Szűrők mezőből:
 Start the mirror anyway?
 Mégis elindítja a tükrözést?
 Use the system proxy: %1

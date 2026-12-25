@@ -1325,7 +1325,7 @@ e mais %1
 Sound and notice when a mirror ends
 Som e notificação quando uma cópia termina
 This file was not saved, because HTTraQt cannot write it, or it is a link:\n\n%1
-Este ficheiro não foi guardado, porque o HTTraQt não o consegue escrever, ou é uma hiperligação:\n\n%1
+Este ficheiro não foi guardado, porque o HTTraQt não o consegue escrever, ou é uma ligação simbólica:\n\n%1
 The mirror was not started, because the Web Addresses box holds words that HTTraQt will not pass to the engine:\n\n%1\n\nRemove them, then try again.
 A cópia não foi iniciada, porque a caixa Endereço (URL) contém palavras que o HTTraQt não passa ao motor de captura:\n\n%1\n\nRemova-as e tente de novo.
 The mirror was not started, because HTTrack cannot use this word from the Web Addresses box:\n\n%1\n\nCorrect or remove this word, then try again. Do not put double quotes around an address.

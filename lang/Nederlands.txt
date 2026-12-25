@@ -1343,7 +1343,7 @@ Deze opties zijn verlaagd tot de veiligheidslimieten:
 These options were refused and did not change:
 Deze opties zijn geweigerd en niet gewijzigd:
 The browser finished on %s, not on the site you started from. Check the address before you go on.
-De browser is geëindigd op %s, niet op de site waar u begon. Controleer het adres voordat u verdergaat.
+De browser is geëindigd op %s, niet op de site waar je begon. Controleer het adres voordat je verdergaat.
 Nothing new was downloaded, so no files were changed.\nSee log file(s) for the reason.
 Er is niets nieuws gedownload, dus er zijn geen bestanden gewijzigd.\nZie protocolbestand(en) voor de reden.
 Cannot open a web browser for %1
@@ -1359,9 +1359,9 @@ HTTrack heeft de spiegeling gestopt vanwege een fout.
 The cache in the hts-cache folder could not be written.
 De cache in de map hts-cache kon niet worden geschreven.
 Could not connect to the server. Check the address and your network.
-Kan geen verbinding maken met de server. Controleer het adres en uw netwerk.
+Kan geen verbinding maken met de server. Controleer het adres en je netwerk.
 The site's name could not be found. Check the address and your network.
-De naam van de site is niet gevonden. Controleer het adres en uw netwerk.
+De naam van de site is niet gevonden. Controleer het adres en je netwerk.
 The mirror reached its maximum number of links.
 De spiegeling heeft het maximum aantal links bereikt.
 The size limit stopped the mirror before anything was downloaded.
@@ -1369,7 +1369,7 @@ De groottelimiet heeft de spiegeling gestopt voordat er iets was gedownload.
 The time limit stopped the mirror before anything was downloaded.
 De tijdslimiet heeft de spiegeling gestopt voordat er iets was gedownload.
 Could not connect to the proxy. Check your proxy settings.
-Kan geen verbinding maken met de proxy. Controleer uw proxy instellingen.
+Kan geen verbinding maken met de proxy. Controleer je proxy-instellingen.
 The mirror was stopped before anything was downloaded.
 De spiegeling is gestopt voordat er iets was gedownload.
 The WARC archive could not be written completely.
@@ -1379,7 +1379,7 @@ Het bestand %s kon niet worden geschreven.
 Recent projects
 Recente projecten
 HTTrack ignores these words from the Scan Rules box:
-HTTrack negeert deze woorden uit het vak Filters:
+HTTrack negeert deze woorden uit het vak Filter:
 Start the mirror anyway?
 De spiegeling toch starten?
 Use the system proxy: %1

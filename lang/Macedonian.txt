@@ -1357,7 +1357,7 @@ Qt интерфејс: Eduard Kalinowski и Xavier Roche
 HTTrack stopped the mirror because of an error.
 HTTrack го запре копирањето на сајтот поради грешка.
 The cache in the hts-cache folder could not be written.
-Кешот во папката hts-cache не можеше да се запише.
+Кешот во фолдерот hts-cache не можеше да се запише.
 Could not connect to the server. Check the address and your network.
 Не може да се поврзе со серверот. Проверете ја адресата и вашата мрежа.
 The site's name could not be found. Check the address and your network.
@@ -1379,7 +1379,7 @@ The file %s could not be written.
 Recent projects
 Неодамнешни проекти
 HTTrack ignores these words from the Scan Rules box:
-HTTrack ги игнорира овие зборови од полето Филтри:
+HTTrack ги игнорира овие зборови од полето Scan филтри:
 Start the mirror anyway?
 Сепак да започне копирањето на сајтот?
 Use the system proxy: %1

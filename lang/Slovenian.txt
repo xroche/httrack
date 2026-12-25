@@ -1379,7 +1379,7 @@ Datoteke %s ni bilo mogoče zapisati.
 Recent projects
 Nedavni projekti
 HTTrack ignores these words from the Scan Rules box:
-HTTrack prezre te besede iz okenca Iskanje pravil:
+HTTrack prezre te besede iz okenca Išči pravila:
 Start the mirror anyway?
 Vseeno začeti zrcaljenje?
 Use the system proxy: %1

@@ -1379,7 +1379,7 @@ The file %s could not be written.
 Recent projects
 Πρόσφατες εργασίες
 HTTrack ignores these words from the Scan Rules box:
-Το HTTrack αγνοεί αυτές τις λέξεις από το πλαίσιο Κανόνες ψαξίματος:
+Το HTTrack αγνοεί αυτές τις λέξεις από το πλαίσιο Κανόνες Αναζήτησης:
 Start the mirror anyway?
 Να ξεκινήσει η αντιγραφή παρ' όλα αυτά;
 Use the system proxy: %1
