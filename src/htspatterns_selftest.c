@@ -77,8 +77,9 @@ static hts_patterns *st_patterns_fill(hash_struct *hash, int argc,
   return p;
 }
 
-/* -#test=patterns <cap> <top> [<kind>:<url>]...: print the report table. */
-static int st_patterns(httrackp *opt, int argc, char **argv) {
+/* Print the report of the URLs in argv, as a table or as JSON fields. */
+static int st_patterns_run(httrackp *opt, int argc, char **argv,
+                           hts_boolean json) {
   hash_struct hash;
   hts_patterns *p;
   String text = STRING_EMPTY;
@@ -88,8 +89,13 @@ static int st_patterns(httrackp *opt, int argc, char **argv) {
   p = st_patterns_fill(&hash, argc, argv);
   if (p != NULL) {
     ret = 0;
-    hts_patterns_table(p, (size_t) atoi(argv[1]), &text);
-    fputs(StringBuff(text), stdout);
+    if (json) {
+      hts_patterns_json(p, (size_t) atoi(argv[1]), &text);
+      puts(StringBuff(text));
+    } else {
+      hts_patterns_table(p, (size_t) atoi(argv[1]), &text);
+      fputs(StringBuff(text), stdout);
+    }
   }
   StringFree(text);
   hts_patterns_free(&p);
@@ -97,25 +103,15 @@ static int st_patterns(httrackp *opt, int argc, char **argv) {
   return ret;
 }
 
+/* -#test=patterns <cap> <top> [<kind>:<url>]...: print the report table. */
+static int st_patterns(httrackp *opt, int argc, char **argv) {
+  return st_patterns_run(opt, argc, argv, HTS_FALSE);
+}
+
 /* -#test=patterns-json <cap> <top> [<kind>:<url>]...: print the JSON fields
    of the report. */
 static int st_patterns_json(httrackp *opt, int argc, char **argv) {
-  hash_struct hash;
-  hts_patterns *p;
-  String text = STRING_EMPTY;
-  int ret = 1;
-
-  hash_init(opt, &hash, opt->urlhack);
-  p = st_patterns_fill(&hash, argc, argv);
-  if (p != NULL) {
-    ret = 0;
-    hts_patterns_json(p, (size_t) atoi(argv[1]), &text);
-    puts(StringBuff(text));
-  }
-  StringFree(text);
-  hts_patterns_free(&p);
-  hash_free(&hash);
-  return ret;
+  return st_patterns_run(opt, argc, argv, HTS_TRUE);
 }
 
 const struct selftest_entry selftests_patterns[] = {

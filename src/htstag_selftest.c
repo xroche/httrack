@@ -165,26 +165,15 @@ static char *tag_unescape(hts_span line, size_t *len) {
   return copy;
 }
 
-/* Read the whole file into a NUL-terminated block. */
+/* Reads a file like st_slurp, but refuses an empty one. */
 static char *tag_slurp(const char *path, size_t *size) {
-  FILE *const fp = fopen(path, "rb");
-  String data = STRING_EMPTY;
-  char chunk[8192];
-  size_t got;
+  char *data = st_slurp(path, size);
 
-  if (fp == NULL) {
-    printf("FAIL cannot open %s\n", path);
-    return NULL;
+  if (data == NULL || *size == 0) {
+    printf("FAIL %s cannot be read, or is empty\n", path);
+    freet(data);
   }
-  while ((got = fread(chunk, 1, sizeof(chunk), fp)) != 0)
-    StringMemcat(data, chunk, got);
-  fclose(fp);
-  if (StringLength(data) == 0) {
-    printf("FAIL %s is empty\n", path);
-    return NULL;
-  }
-  *size = StringLength(data);
-  return StringAcquire(&data);
+  return data;
 }
 
 /* The reader's own output for the tag at the start of each input, without
@@ -252,77 +241,63 @@ static int tag_api_checks(void) {
   hts_tag_attr at;
   int errors = 0;
 
-  if (!read_first(page, &tag) || !hts_tag_is(&tag, "a") ||
-      hts_tag_is(&tag, "ab") || !hts_tag_find(&tag, "href", &at) ||
-      at.value.p != page + 8 || !hts_tag_find(&tag, "X", &at) ||
-      at.quote != HTS_TAG_NO_VALUE || hts_tag_find(&tag, "hre", &at)) {
-    printf("FAIL find: case, first wins, whole name\n");
-    errors++;
-  }
-  if (!read_first("</a href=x>", &tag) || tag.kind != HTS_TAG_END ||
-      !hts_tag_is(&tag, "a") || hts_tag_find(&tag, "href", &at)) {
-    printf("FAIL end tag\n");
-    errors++;
-  }
-  if (!read_first("<ab>", &tag) || hts_tag_is(&tag, "a") ||
-      hts_tag_is(&tag, "abc")) {
-    printf("FAIL is: whole name\n");
-    errors++;
-  }
-  if (!read_first("<!---->", &tag) || hts_tag_is(&tag, "") ||
-      !read_first("<!x>", &tag) || hts_tag_is(&tag, "")) {
-    printf("FAIL is: a comment or declaration is no element\n");
-    errors++;
-  }
+  ST_FAIL_IF_MSG(
+      errors,
+      !read_first(page, &tag) || !hts_tag_is(&tag, "a") ||
+          hts_tag_is(&tag, "ab") || !hts_tag_find(&tag, "href", &at) ||
+          at.value.p != page + 8 || !hts_tag_find(&tag, "X", &at) ||
+          at.quote != HTS_TAG_NO_VALUE || hts_tag_find(&tag, "hre", &at),
+      "find: case, first wins, whole name");
+  ST_FAIL_IF_MSG(errors,
+                 !read_first("</a href=x>", &tag) || tag.kind != HTS_TAG_END ||
+                     !hts_tag_is(&tag, "a") || hts_tag_find(&tag, "href", &at),
+                 "end tag");
+  ST_FAIL_IF_MSG(errors,
+                 !read_first("<ab>", &tag) || hts_tag_is(&tag, "a") ||
+                     hts_tag_is(&tag, "abc"),
+                 "is: whole name");
+  ST_FAIL_IF_MSG(errors,
+                 !read_first("<!---->", &tag) || hts_tag_is(&tag, "") ||
+                     !read_first("<!x>", &tag) || hts_tag_is(&tag, ""),
+                 "is: a comment or declaration is no element");
   /* NUL is a blank */
   in = hts_tag_page_of(hts_span_at(nul, sizeof(nul) - 1));
-  if (!hts_tag_read(&in, nul, &tag) || tag.name.len != 1 ||
-      !hts_tag_find(&tag, "b", &at) || at.value.p != nul + 5) {
-    printf("FAIL a NUL byte is a space\n");
-    errors++;
-  }
+  ST_FAIL_IF_MSG(errors,
+                 !hts_tag_read(&in, nul, &tag) || tag.name.len != 1 ||
+                     !hts_tag_find(&tag, "b", &at) || at.value.p != nul + 5,
+                 "a NUL byte is a space");
   in = hts_tag_page_of(hts_span_at(page, 1));
-  if (hts_tag_read(&in, page, &tag)) {
-    printf("FAIL a lone '<' is a tag\n");
-    errors++;
-  }
+  ST_FAIL_IF_MSG(errors, hts_tag_read(&in, page, &tag), "a lone '<' is a tag");
   in = hts_tag_page_of(hts_span_at(page + 1, 3));
-  if (hts_tag_read(&in, page + 1, &tag)) {
-    printf("FAIL text is a tag\n");
-    errors++;
-  }
+  ST_FAIL_IF_MSG(errors, hts_tag_read(&in, page + 1, &tag), "text is a tag");
   /* a page read out of order: the cut found at 4 says nothing about 0 */
   in = hts_tag_page_of(hts_span_of(back));
-  if (!hts_tag_read(&in, back + 4, &tag) || !tag.cut ||
-      !hts_tag_read(&in, back, &tag) || tag.cut || tag.all.len != 11) {
-    printf("FAIL a comment read after a later cut one\n");
-    errors++;
-  }
+  ST_FAIL_IF_MSG(errors,
+                 !hts_tag_read(&in, back + 4, &tag) || !tag.cut ||
+                     !hts_tag_read(&in, back, &tag) || tag.cut ||
+                     tag.all.len != 11,
+                 "a comment read after a later cut one");
   in = hts_tag_page_of(hts_span_of("xa>"));
-  if (hts_tag_read(&in, in.in.p, &tag)) {
-    printf("FAIL a tag with no '<'\n");
-    errors++;
-  }
+  ST_FAIL_IF_MSG(errors, hts_tag_read(&in, in.in.p, &tag), "a tag with no '<'");
   in = hts_tag_page_of(hts_span_at(NULL, 0));
-  if (hts_tag_read(&in, NULL, &tag)) {
-    printf("FAIL an empty input holds a tag\n");
-    errors++;
-  }
-  if (hts_tag_body_end(hts_span_of("x</TITLE >"), "title") != 1 ||
-      hts_tag_body_end(hts_span_of("x</title"), "title") != 8 ||
-      hts_tag_body_end(hts_span_of("x</title>"), "") != 9 ||
-      hts_tag_body_end(hts_span_at(NULL, 0), "title") != 0 ||
-      hts_tag_body_end(hts_span_at(NULL, 0), "script") != 0 ||
-      hts_tag_body_end(hts_span_of("<!--<script></script>--></script>"),
-                       "script") != 24 ||
-      hts_tag_body_end(hts_span_of("<!--<script></script>--></script>"),
-                       "SCRIPT") != 24 ||
-      hts_tag_body_end(
-          hts_span_of("<!--<script></script><script></script>--></script>x"),
-          "script") != 41) {
-    printf("FAIL body end\n");
-    errors++;
-  }
+  ST_FAIL_IF_MSG(errors, hts_tag_read(&in, NULL, &tag),
+                 "an empty input holds a tag");
+  ST_FAIL_IF_MSG(
+      errors,
+      hts_tag_body_end(hts_span_of("x</TITLE >"), "title") != 1 ||
+          hts_tag_body_end(hts_span_of("x</title"), "title") != 8 ||
+          hts_tag_body_end(hts_span_of("x</title>"), "") != 9 ||
+          hts_tag_body_end(hts_span_at(NULL, 0), "title") != 0 ||
+          hts_tag_body_end(hts_span_at(NULL, 0), "script") != 0 ||
+          hts_tag_body_end(hts_span_of("<!--<script></script>--></script>"),
+                           "script") != 24 ||
+          hts_tag_body_end(hts_span_of("<!--<script></script>--></script>"),
+                           "SCRIPT") != 24 ||
+          hts_tag_body_end(
+              hts_span_of(
+                  "<!--<script></script><script></script>--></script>x"),
+              "script") != 41,
+      "body end");
   return errors;
 }
 
@@ -382,11 +357,10 @@ static int tag_value_decode_checks(void) {
       }
     }
   }
-  if (!value_decodes("&#32;x&amp;&#9;", 64, "x&") ||
-      !value_decodes("", 8, "") || !value_decodes(" ", 8, "")) {
-    printf("FAIL decode: entities, then a second trim\n");
-    errors++;
-  }
+  ST_FAIL_IF_MSG(errors,
+                 !value_decodes("&#32;x&amp;&#9;", 64, "x&") ||
+                     !value_decodes("", 8, "") || !value_decodes(" ", 8, ""),
+                 "decode: entities, then a second trim");
   return errors;
 }
 
@@ -403,21 +377,20 @@ static hts_boolean value_is(const char *text, const char *word) {
 static int tag_value_is_checks(void) {
   int errors = 0;
 
-  if (!value_is("<a v=Robots>", "robots") ||
-      !value_is("<a v=' ROBOTS\n'>", "robots") ||
-      !value_is("<a v=\"&#82;obots\">", "robots") ||
-      !value_is("<a v=\"&#x20;robots&#32;\">", "robots")) {
-    printf("FAIL keyword: a match is missed\n");
-    errors++;
-  }
-  if (value_is("<a v=robots;>", "robots") ||
-      value_is("<a v=robotsx>", "robots") ||
-      value_is("<a v=robot>", "robots") || value_is("<a v>", "robots") ||
-      value_is("<a v=\"\" robots>", "robots") ||
-      value_is("<a v=\"x\v\">", "x")) {
-    printf("FAIL keyword: a near miss matches\n");
-    errors++;
-  }
+  ST_FAIL_IF_MSG(errors,
+                 !value_is("<a v=Robots>", "robots") ||
+                     !value_is("<a v=' ROBOTS\n'>", "robots") ||
+                     !value_is("<a v=\"&#82;obots\">", "robots") ||
+                     !value_is("<a v=\"&#x20;robots&#32;\">", "robots"),
+                 "keyword: a match is missed");
+  ST_FAIL_IF_MSG(errors,
+                 value_is("<a v=robots;>", "robots") ||
+                     value_is("<a v=robotsx>", "robots") ||
+                     value_is("<a v=robot>", "robots") ||
+                     value_is("<a v>", "robots") ||
+                     value_is("<a v=\"\" robots>", "robots") ||
+                     value_is("<a v=\"x\v\">", "x"),
+                 "keyword: a near miss matches");
   return errors;
 }
 

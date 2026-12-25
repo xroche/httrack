@@ -412,26 +412,21 @@ static int st_linediff(httrackp *opt, int argc, char **argv) {
 static hts_boolean st_linked_file(const char *dir, const char *name,
                                   const char *text, char *path, size_t size) {
   char old[HTS_URLMAXSIZE * 2 + 8];
-  FILE *fp;
 
   snprintf(path, size, "%s/%s", dir, name);
   snprintf(old, sizeof(old), "%s.old", path);
   (void) unlink(path);
   (void) unlink(old);
-  fp = FOPEN(path, "wb");
-  return fp != NULL && fputs(text, fp) != EOF && fclose(fp) == 0 &&
-         link(path, old) == 0;
+  st_put_file(path, hts_span_of(text));
+  return link(path, old) == 0;
 }
 
 /* Does path hold exactly text? */
 static hts_boolean st_holds(const char *path, const char *text) {
   char data[64];
-  FILE *const fp = FOPEN(path, "rb");
-  const size_t n = fp != NULL ? fread(data, 1, sizeof(data), fp) : 0;
 
-  if (fp != NULL)
-    fclose(fp);
-  return n == strlen(text) && memcmp(data, text, n) == 0;
+  st_read_file(path, HTS_BUF(data));
+  return strcmp(data, text) == 0;
 }
 
 /* Open dir/name, holding "old" at mode perm, as if owner were us: it must be

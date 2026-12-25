@@ -5,12 +5,7 @@
 
 set -euo pipefail
 
-out=$(httrack -#test=srcset) || {
-    echo "httrack -#test=srcset exited non-zero: $out" >&2
-    exit 1
-}
+# shellcheck source=tests/testlib.sh
+. "${0%"${0##*/}"}./testlib.sh"
 
-test "$out" = "srcset self-test OK" || {
-    echo "expected 'srcset self-test OK', got: $out" >&2
-    exit 1
-}
+assert_selftest "srcset self-test OK" srcset

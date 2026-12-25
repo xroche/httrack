@@ -39,7 +39,7 @@ hrefs() { # hrefs NAME FILE -- the file's links, the port masked
 }
 
 log_lines() { # log_lines NAME TEXT -- log lines holding TEXT
-    command grep -cF -- "$2" "$tmpdir/$1/hts-log.txt" || true
+    count_matching_lines -F -- "$2" "$tmpdir/$1/hts-log.txt"
 }
 
 # The layout of every run but -N: pages without a page extension become

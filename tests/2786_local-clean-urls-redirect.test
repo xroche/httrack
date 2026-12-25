@@ -59,13 +59,11 @@ no_dead() { # no_dead NAME -- links name a file, and no page refreshes to itself
 }
 
 log_count() { # log_count NAME TEXT -- log lines holding TEXT
-    local n
-    n=$(command grep -cF "$2" "$tmpdir/$1/hts-log.txt" || true)
-    echo "$n"
+    count_matching_lines -F -- "$2" "$tmpdir/$1/hts-log.txt"
 }
 
 requests() { # requests PATH -- requests the server has logged so far
-    command grep -c " $1" "$tmpdir/srv.err" || true
+    count_matching_lines " $1" "$tmpdir/srv.err"
 }
 
 crawl on --clean-urls
