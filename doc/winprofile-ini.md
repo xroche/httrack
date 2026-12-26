@@ -177,7 +177,7 @@ reads them:
   such as `10M` sends nothing, because the engine takes bytes alone.
 
 The engine refuses `--clean-urls` with short names, `--single-file`,
-`--mime-html`, `-%N0`, or a preset structure other than `-N0` and `-N100`. A
+`--mime-html`, `-%N0`, or a `-N` preset that is not a multiple of 100. A
 user-defined `-N "..."` structure is accepted. It refuses `--manifest` with
 `--single-file`. The engine call sends both flags of such a pair, so the GUI
 must grey one out.
