@@ -2146,7 +2146,7 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
     "com1", "com2", "com3", "com4", "com5", "com6", "com7", "com8", "com9",
     "conin$", "conout$", "clock$",
     "emmxxxx0", "xmsxxxx0", "setverxx",
-    "hts-cache", "hts-tmp"
+    "hts-cache", "hts-tmp", "hts-bundles"
   };
   /* clang-format on */
 
@@ -2194,6 +2194,8 @@ static int st_reserved(httrackp *opt, int argc, char **argv) {
       {0, "d/site.hts", "d/site.hts"},
       {0, "site.html", "site.html"},
       {0, "site.htsx", "site.htsx"},
+      {0, "graphts", "graphts"},
+      {0, "hts-bundles/site.hts", "hts-bundles_/site.hts"},
       {0, "d\\con", "d\\con"},
       {0, "nul/con.x/aux", "nul_/con_.x/aux_"},
       /* A full buffer overwrites the name's last byte instead. */

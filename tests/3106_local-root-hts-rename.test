@@ -1,6 +1,6 @@
 #!/bin/bash
-# A crawled page that a custom structure saves as a root *.hts file must not
-# overwrite the login bundle of that name.
+# A crawled page that a custom structure saves as a root *.hts file, or under
+# hts-bundles/, must not overwrite a login bundle, and an update must not purge one.
 set -e
 
 # shellcheck source=tests/crawllib.sh
@@ -13,30 +13,45 @@ cleanup() {
 cleanup_push cleanup
 
 doc="${tmpdir}/doc"
-mkdir -p "${doc}/d"
+mkdir -p "${doc}/d" "${doc}/hts-bundles"
 cat >"${doc}/start.html" <<'HTML'
 <html><body>
 <a href="site.hts">a</a> <a href="Other.HTS">b</a>
 <a href="d/sub.hts">c</a> <a href="page.html">d</a>
+<a href="hts-bundles/site.hts">e</a>
 </body></html>
 HTML
 printf 'PAGE-SITE\n' >"${doc}/site.hts"
 printf 'PAGE-OTHER\n' >"${doc}/Other.HTS"
 printf 'PAGE-SUB\n' >"${doc}/d/sub.hts"
+printf 'PAGE-DIR\n' >"${doc}/hts-bundles/site.hts"
 printf '<html><body>PAGE-HTML</body></html>\n' >"${doc}/page.html"
 local_server_start --root "$doc"
 require_httrack
 
 out="${tmpdir}/out"
-mkdir -p "$out"
+mkdir -p "${out}/hts-bundles"
 printf 'USER-BUNDLE\n' >"${out}/site.hts"
-local_crawl --log "${tmpdir}/log" -O "$out" --quiet --robots=0 --timeout=5 \
-    --retries=0 -N '%p/%n.%t' "${BASEURL}/start.html"
+printf 'USER-DIR-BUNDLE\n' >"${out}/hts-bundles/site.hts"
+crawl() { # <log> [more httrack options]
+    local log=$1
+    shift
+    local_crawl --log "$log" -O "$out" --quiet --robots=0 --timeout=5 \
+        --retries=0 -N '%p/%n.%t' "$@" "${BASEURL}/start.html"
+}
+bundles_kept() {
+    test "$(cat "${out}/site.hts")" = USER-BUNDLE ||
+        fail "site.hts now holds [$(cat "${out}/site.hts" 2>&1)]"
+    test "$(cat "${out}/hts-bundles/site.hts")" = USER-DIR-BUNDLE ||
+        fail "hts-bundles/site.hts now holds [$(cat "${out}/hts-bundles/site.hts" 2>&1)]"
+}
+crawl "${tmpdir}/log"
 test -f "${out}/start.html" || fail "no mirrored start.html in $(ls "$out")"
 
-printf '[the login bundle keeps its bytes] ..\t'
-test "$(cat "${out}/site.hts")" = USER-BUNDLE ||
-    fail "site.hts now holds [$(cat "${out}/site.hts")]"
+printf '[the login bundles keep their bytes] ..\t'
+bundles_kept
+test "$(cat "${out}/hts-bundles_/site.hts")" = PAGE-DIR ||
+    fail "no hts-bundles_/site.hts"
 echo OK
 
 printf '[root .hts pages are renamed, in any case] ..\t'
@@ -50,4 +65,12 @@ printf '[a .hts page in a folder and a root .html page keep their names] ..\t'
 test "$(cat "${out}/d/sub.hts")" = PAGE-SUB || fail "no d/sub.hts"
 grep -q PAGE-HTML "${out}/page.html" || fail "no page.html"
 test ! -e "${out}/page.html_" || fail "page.html was renamed"
+echo OK
+
+# An older mirror saved these pages under the bundles' names, so old.lst lists
+# them and the update must not purge them.
+printf '[site.hts]\n[hts-bundles/site.hts]\n' >>"${out}/hts-cache/new.lst"
+crawl "${tmpdir}/log2" --update
+printf '[an update purges no login bundle] ..\t'
+bundles_kept
 echo OK

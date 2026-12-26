@@ -84,7 +84,8 @@ static const char *const hts_tbdev[] = {
 /* clang-format on */
 
 /* A URL naming an engine directory would destroy the cache (#774). */
-static const char *const hts_tbreserved[] = {"hts-cache", "hts-tmp", ""};
+static const char *const hts_tbreserved[] = {"hts-cache", "hts-tmp",
+                                             "hts-bundles", ""};
 
 /* True when spaces then an extension, or the component's end, follow: Windows
    drops those spaces, so "nul .txt" is NUL. */
