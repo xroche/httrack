@@ -1248,6 +1248,8 @@ static int st_jsstates(httrackp *opt, int argc, char **argv) {
        "/\"/;x=\"y\"",
        "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc/c/"
        "cccqqc"},
+      /* &gt; glued to the slash is an operator, so a regex follows */
+      {SCRIPT_JS, "a&gt;/\"/;x=\"y\"", "cccccrrccccqqc"},
       /* x3c; with no &# before it is no reference */
       {SCRIPT_JS, "a.x3c;/\"/;x=\"y\"", "ccccccrrccccqqc"},
       {SCRIPT_JS, "a&#38;&#38; /\"/;x=\"y\"", "ccccccccccccrrccccqqc"},
