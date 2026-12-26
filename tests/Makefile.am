@@ -255,10 +255,11 @@ transferpoll_LDADD = $(mirrorverdict_LDADD)
 
 # Browser login conformance suite with its built-in fake backend, for
 # 3125_browser-login-conformance.test.
-blsuite_SOURCES = browserlogin/blsuite.c browserlogin/blfake.c \
-	browserlogin/blfake.h browserlogin/blhttp.c browserlogin/blhttp.h
+blsuite_SOURCES = browserlogin/blsuite_main.c browserlogin/blsuite.c \
+	browserlogin/blsuite.h browserlogin/blfake.c browserlogin/blfake.h \
+	browserlogin/blhttp.c browserlogin/blhttp.h
 blsuite_CPPFLAGS = -I$(top_srcdir)/src -I$(srcdir)/browserlogin \
-	@DEFAULT_CFLAGS@ @THREADS_CFLAGS@
+	-DBLSUITE_WITH_FAKE @DEFAULT_CFLAGS@ @THREADS_CFLAGS@ @V6_FLAG@ @LFS_FLAG@
 blsuite_LDADD = $(THREADS_LIBS) $(OPENSSL_LIBS) $(SOCKET_LIBS) $(DL_LIBS)
 
 # Body of the PATH shims below.

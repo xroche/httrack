@@ -8,7 +8,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -34,17 +33,28 @@ typedef int bl_sock;
 #include <openssl/ssl.h>
 #endif
 
+/* The largest reply bl_http() reads. */
+#define BL_MAX_REPLY ((size_t) 16 << 20)
+
+/* Does TEXT start with PREFIX, ignoring ASCII case? */
+static int ci_prefix(const char *text, const char *prefix) {
+  for (; *prefix != '\0'; text++, prefix++)
+    if (tolower((unsigned char) *text) != tolower((unsigned char) *prefix))
+      return 0;
+  return 1;
+}
+
 int bl_url_parse(const char *text, bl_url *url) {
   const char *p, *host, *end;
   size_t len;
 
   memset(url, 0, sizeof(*url));
   if (strncmp(text, "http://", 7) == 0) {
-    strcpy(url->scheme, "http");
+    snprintf(url->scheme, sizeof(url->scheme), "http");
     url->port = 80;
     p = text + 7;
   } else if (strncmp(text, "https://", 8) == 0) {
-    strcpy(url->scheme, "https");
+    snprintf(url->scheme, sizeof(url->scheme), "https");
     url->port = 443;
     p = text + 8;
   } else {
@@ -75,15 +85,13 @@ int bl_url_parse(const char *text, bl_url *url) {
     p += 1 + strspn(p + 1, "0123456789");
   }
   if (*p == '\0' || *p == '#') {
-    strcpy(url->path, "/");
+    snprintf(url->path, sizeof(url->path), "/");
   } else if (*p == '/' || *p == '?') {
     len = strcspn(p, "#");
     if (len + 2 > sizeof(url->path))
       return 0;
-    url->path[0] = '\0';
-    if (*p == '?')
-      strcpy(url->path, "/");
-    strncat(url->path, p, len);
+    snprintf(url->path, sizeof(url->path), "%s%.*s", *p == '?' ? "/" : "",
+             (int) len, p);
   } else {
     return 0;
   }
@@ -97,7 +105,7 @@ int bl_url_resolve(const bl_url *base, const char *location, bl_url *out) {
   if (location[0] != '/' || strlen(location) >= sizeof(out->path))
     return 0;
   *out = *base;
-  strcpy(out->path, location);
+  snprintf(out->path, sizeof(out->path), "%s", location);
   return 1;
 }
 
@@ -236,8 +244,8 @@ int bl_http(const char *method, const bl_url *url, const char *extra,
             const char *body, bl_resp *resp) {
   conn c;
   char host[300], head[8192];
-  char *data = NULL, *sep, *cl;
-  size_t len = 0, cap = 0;
+  char *data = NULL, *sep, *eol, *line;
+  size_t len = 0, cap = 0, used;
   int ok = 0, n;
 
   memset(resp, 0, sizeof(*resp));
@@ -245,24 +253,33 @@ int bl_http(const char *method, const bl_url *url, const char *extra,
     goto out;
   host_for_url(url->host, host, sizeof(host));
   n = snprintf(head, sizeof(head),
-               "%s %s HTTP/1.1\r\nHost: %s:%d\r\nConnection: close\r\n"
-               "User-Agent: blfake/1\r\n%s",
+               "%s %s HTTP/1.1\r\nHost: %s:%d\r\nConnection: close\r\n%s",
                method, url->path, host, url->port, extra != NULL ? extra : "");
-  if (n < 0 || (size_t) n >= sizeof(head) - 64)
+  if (n < 0 || (size_t) n >= sizeof(head))
     goto out;
-  if (body != NULL)
-    n += snprintf(head + n, sizeof(head) - (size_t) n,
-                  "Content-Type: application/x-www-form-urlencoded\r\n"
-                  "Content-Length: %u\r\n",
-                  (unsigned) strlen(body));
-  snprintf(head + n, sizeof(head) - (size_t) n, "\r\n");
+  used = (size_t) n;
+  if (body != NULL) {
+    n = snprintf(head + used, sizeof(head) - used,
+                 "Content-Type: application/x-www-form-urlencoded\r\n"
+                 "Content-Length: %u\r\n",
+                 (unsigned) strlen(body));
+    if (n < 0 || (size_t) n >= sizeof(head) - used)
+      goto out;
+    used += (size_t) n;
+  }
+  n = snprintf(head + used, sizeof(head) - used, "\r\n");
+  if (n < 0 || (size_t) n >= sizeof(head) - used)
+    goto out;
   if (!conn_write(&c, head, strlen(head)) ||
       (body != NULL && !conn_write(&c, body, strlen(body))))
     goto out;
   for (;;) {
     if (cap - len < 4096) {
-      char *grown = realloct(data, cap + 65536);
+      char *grown;
 
+      if (cap >= BL_MAX_REPLY)
+        goto out;
+      grown = realloct(data, cap + 65536);
       if (grown == NULL)
         goto out;
       data = grown;
@@ -280,13 +297,16 @@ int bl_http(const char *method, const bl_url *url, const char *extra,
   if (sep == NULL || strncmp(data, "HTTP/1.", 7) != 0)
     goto out;
   resp->status = atoi(data + 9);
+  /* The status line ends at the first newline, which may be the blank line. */
+  eol = strchr(data, '\n');
   *sep = '\0';
-  resp->headers = strdupt(strchr(data, '\n') + 1);
+  resp->headers = strdupt(eol != NULL && eol < sep ? eol + 1 : "");
   resp->body_len = len - (size_t) (sep + 4 - data);
-  cl = resp->headers != NULL ? strcasestr(resp->headers, "Content-Length:")
-                             : NULL;
-  if (cl != NULL && (size_t) atol(cl + 15) < resp->body_len)
-    resp->body_len = (size_t) atol(cl + 15);
+  for (line = resp->headers; line != NULL && *line != '\0';
+       line = strchr(line, '\n') != NULL ? strchr(line, '\n') + 1 : NULL)
+    if (ci_prefix(line, "Content-Length:") &&
+        (size_t) atol(line + 15) < resp->body_len)
+      resp->body_len = (size_t) atol(line + 15);
   resp->body = malloct(resp->body_len + 1);
   if (resp->headers == NULL || resp->body == NULL)
     goto out;
@@ -312,12 +332,14 @@ int bl_header(const char *headers, const char *name, int nth, char *out,
   const char *line = headers;
   size_t nlen = strlen(name);
 
+  if (out_size == 0)
+    return 0;
   while (line != NULL && *line != '\0') {
     const char *eol = strchr(line, '\n');
     size_t llen = eol != NULL ? (size_t) (eol - line) : strlen(line);
 
-    if (llen > nlen && strncasecmp(line, name, nlen) == 0 &&
-        line[nlen] == ':' && nth-- == 0) {
+    if (llen > nlen && ci_prefix(line, name) && line[nlen] == ':' &&
+        nth-- == 0) {
       const char *v = line + nlen + 1;
       size_t vlen;
 
@@ -335,220 +357,4 @@ int bl_header(const char *headers, const char *name, int nth, char *out,
     line = eol != NULL ? eol + 1 : NULL;
   }
   return 0;
-}
-
-char *bl_http_get_body(const char *url_text) {
-  bl_url url;
-  bl_resp resp;
-  char *body;
-
-  if (!bl_url_parse(url_text, &url) || !bl_http("GET", &url, NULL, NULL, &resp))
-    return NULL;
-  body = resp.body;
-  resp.body = NULL;
-  bl_resp_free(&resp);
-  return body;
-}
-
-/* JSON: just enough for the test server's /state and ready line. */
-
-static const char *skip_ws(const char *p) {
-  while (*p == ' ' || *p == '\t' || *p == '\r' || *p == '\n')
-    p++;
-  return p;
-}
-
-static bl_json *json_value(const char **pp, int depth);
-
-static char *json_string(const char **pp) {
-  const char *p = *pp + 1;
-  size_t cap = strlen(p) + 1, len = 0;
-  char *out = malloct(cap);
-
-  if (out == NULL)
-    return NULL;
-  while (*p != '"') {
-    char ch = *p;
-
-    if (ch == '\0') {
-      freet(out);
-      return NULL;
-    }
-    if (ch == '\\') {
-      p++;
-      switch (*p) {
-      case 'n':
-        ch = '\n';
-        break;
-      case 't':
-        ch = '\t';
-        break;
-      case 'r':
-        ch = '\r';
-        break;
-      case 'b':
-        ch = '\b';
-        break;
-      case 'f':
-        ch = '\f';
-        break;
-      case 'u': {
-        unsigned code = 0;
-        int i;
-
-        for (i = 1; i <= 4; i++) {
-          if (!isxdigit((unsigned char) p[i])) {
-            freet(out);
-            return NULL;
-          }
-          code = code * 16 +
-                 (unsigned) (isdigit((unsigned char) p[i])
-                                 ? p[i] - '0'
-                                 : (tolower((unsigned char) p[i]) - 'a' + 10));
-        }
-        p += 4;
-        ch = code < 0x80 ? (char) code : '?';
-        break;
-      }
-      case '\0':
-        freet(out);
-        return NULL;
-      default:
-        ch = *p;
-      }
-    }
-    out[len++] = ch;
-    p++;
-  }
-  out[len] = '\0';
-  *pp = p + 1;
-  return out;
-}
-
-static int json_push(bl_json *node, char *key, bl_json *item) {
-  bl_json **items = realloct(node->items, (node->count + 1) * sizeof(*items));
-
-  if (items == NULL)
-    return 0;
-  node->items = items;
-  if (node->type == BL_J_OBJ) {
-    char **keys = realloct(node->keys, (node->count + 1) * sizeof(*keys));
-
-    if (keys == NULL)
-      return 0;
-    node->keys = keys;
-    node->keys[node->count] = key;
-  }
-  node->items[node->count++] = item;
-  return 1;
-}
-
-static bl_json *json_value(const char **pp, int depth) {
-  const char *p = skip_ws(*pp);
-  bl_json *node;
-
-  if (depth > 32)
-    return NULL;
-  node = calloct(1, sizeof(*node));
-  if (node == NULL)
-    return NULL;
-  if (*p == '{' || *p == '[') {
-    char close = *p == '{' ? '}' : ']';
-
-    node->type = *p == '{' ? BL_J_OBJ : BL_J_ARR;
-    p = skip_ws(p + 1);
-    while (*p != close) {
-      char *key = NULL;
-      bl_json *item;
-
-      if (node->type == BL_J_OBJ) {
-        if (*p != '"' || (key = json_string(&p)) == NULL)
-          goto bad;
-        p = skip_ws(p);
-        if (*p++ != ':') {
-          freet(key);
-          goto bad;
-        }
-      }
-      item = json_value(&p, depth + 1);
-      if (item == NULL || !json_push(node, key, item)) {
-        freet(key);
-        bl_json_free(item);
-        goto bad;
-      }
-      p = skip_ws(p);
-      if (*p == ',')
-        p = skip_ws(p + 1);
-      else if (*p != close)
-        goto bad;
-    }
-    p++;
-  } else if (*p == '"') {
-    node->type = BL_J_STR;
-    node->str = json_string(&p);
-    if (node->str == NULL)
-      goto bad;
-  } else if (strncmp(p, "null", 4) == 0) {
-    node->type = BL_J_NULL;
-    p += 4;
-  } else if (strncmp(p, "true", 4) == 0) {
-    node->type = BL_J_BOOL;
-    node->num = 1;
-    p += 4;
-  } else if (strncmp(p, "false", 5) == 0) {
-    node->type = BL_J_BOOL;
-    p += 5;
-  } else {
-    char *end;
-
-    node->type = BL_J_NUM;
-    node->num = strtod(p, &end);
-    if (end == p)
-      goto bad;
-    p = end;
-  }
-  *pp = p;
-  return node;
-bad:
-  bl_json_free(node);
-  return NULL;
-}
-
-bl_json *bl_json_parse(const char *text) {
-  const char *p = text;
-
-  return text != NULL ? json_value(&p, 0) : NULL;
-}
-
-void bl_json_free(bl_json *json) {
-  size_t i;
-
-  if (json == NULL)
-    return;
-  for (i = 0; i < json->count; i++) {
-    bl_json_free(json->items[i]);
-    if (json->keys != NULL)
-      freet(json->keys[i]);
-  }
-  freet(json->items);
-  freet(json->keys);
-  freet(json->str);
-  freet(json);
-}
-
-const bl_json *bl_json_get(const bl_json *obj, const char *key) {
-  size_t i;
-
-  if (obj == NULL || obj->type != BL_J_OBJ)
-    return NULL;
-  for (i = 0; i < obj->count; i++)
-    if (strcmp(obj->keys[i], key) == 0)
-      return obj->items[i];
-  return NULL;
-}
-
-const char *bl_json_str(const bl_json *obj, const char *key) {
-  const bl_json *v = bl_json_get(obj, key);
-
-  return v != NULL && v->type == BL_J_STR ? v->str : NULL;
 }

@@ -1,7 +1,7 @@
 #!/bin/bash
 #
-# The browser login conformance suite passes the reference fake backend and
-# fails each mutant fake for the defect it carries.
+# The browser login conformance suite passes the reference fake backend, and
+# each mutant fake fails it in exactly the cases its defect reaches.
 
 set -euo pipefail
 
@@ -18,77 +18,243 @@ python=$(find_python)
 "$BLSUITE_BIN" --probe-tls || skip "built without TLS, the fake cannot reach https"
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/httrack_blsuite.XXXXXX")
-server=
-cleanup() {
-    set +e
-    test -n "$server" && kill "$server" 2>/dev/null && wait "$server" 2>/dev/null
-    rm -rf "$tmp"
-}
-trap 'set +e; cleanup' EXIT
+cleanup_push rm -rf "$tmp"
 
-"$python" "$testdir/browserlogin/blserver.py" --ready-file "$tmp/ready.json" \
-    >"$tmp/server.out" 2>&1 &
-server=$!
-wait_until "test -s '$tmp/ready.json'" "the test server did not start"
+# One server per lane, since each run resets the server's state.
+lanes=4
+for lane in $(seq "$lanes"); do
+    "$python" "$testdir/browserlogin/blserver.py" \
+        --ready-file "$tmp/ready-$lane.json" >"$tmp/server-$lane.out" 2>&1 &
+    cleanup_push stop_server "$!"
+done
+for lane in $(seq "$lanes"); do
+    wait_until "test -s '$tmp/ready-$lane.json'" "test server $lane did not start"
+done
 
-# run_suite NAME MUTANT [ARGS...]: one suite run in a fresh scratch HOME.
+# run_suite NAME MUTANT LEG LANE: one suite run in a fresh scratch tree, from
+# inside it, so a backend writing to its current folder is scanned too.
 run_suite() {
-    local name=$1 mutant=$2 s=$tmp/s-$1
-    shift 2
-    mkdir -p "$s/home" "$s/config" "$s/data" "$s/cache" "$s/state" "$s/tmp"
-    rc=0
-    run_with_timeout 120 env HOME="$s/home" XDG_CONFIG_HOME="$s/config" \
-        XDG_DATA_HOME="$s/data" XDG_CACHE_HOME="$s/cache" \
-        XDG_STATE_HOME="$s/state" TMPDIR="$s/tmp" BLFAKE_MUTANT="$mutant" \
-        "$BLSUITE_BIN" --ready "$tmp/ready.json" --scratch "$s" "$@" \
-        >"$tmp/$name.out" 2>&1 || rc=$?
-    test "$rc" != 124 || fail_dump "suite run $name wedged" "$tmp/$name.out"
+    local name=$1 mutant=$2 leg=$3 lane=$4 s=$tmp/s-$1 rc=0
+    local home=$tmp/s-$1/home cwd=$tmp/s-$1 args=()
+    mkdir -p "$s/home" "$s/config" "$s/data" "$s/cache" "$s/state" "$s/run" \
+        "$s/tmp"
+    case $leg in
+    absent) args=(--absent-leg) ;;
+    absent-qt) args=(--absent-leg --engine qt) ;;
+    home-outside)
+        home=$tmp/elsewhere-$name
+        mkdir -p "$home"
+        ;;
+    cwd-outside) cwd=$tmp ;;
+    esac
+    (cd "$cwd" && run_with_timeout 120 env HOME="$home" \
+        XDG_CONFIG_HOME="$s/config" XDG_DATA_HOME="$s/data" \
+        XDG_CACHE_HOME="$s/cache" XDG_STATE_HOME="$s/state" \
+        XDG_RUNTIME_DIR="$s/run" TMPDIR="$s/tmp" BLFAKE_MUTANT="$mutant" \
+        "$BLSUITE_BIN" --ready "$tmp/ready-$lane.json" --scratch "$s" \
+        ${args[@]+"${args[@]}"} >"$tmp/$name.out" 2>&1) || rc=$?
+    echo "$rc" >"$tmp/$name.rc"
 }
 
-run_suite reference ''
-test "$rc" = 0 || fail_dump "the reference fake failed the suite ($rc)" "$tmp/reference.out"
-grep -q '^PASS summary: 0 failure' "$tmp/reference.out" ||
-    fail_dump "the suite did not reach its summary" "$tmp/reference.out"
-# The fake row allows no skip, so only the two untriggerable-result lines may skip.
-assert_eq 2 "$(count_matching_lines '^SKIP' "$tmp/reference.out")" "reference skips"
-run_suite reference-absent '' --absent-leg
-test "$rc" = 0 || fail_dump "the reference fake failed the absent leg ($rc)" "$tmp/reference-absent.out"
+# The cases with a FAIL line, sorted and comma-joined.
+failing_cases() {
+    sed -n 's/^FAIL \([^:]*\): .*/\1/p' "$1" | LC_ALL=C sort -u |
+        sed '/^summary$/d' | paste -s -d, -
+}
 
-# MUTANT|LEG|the FAIL line it must cause
-mutants='host-only-zero|normal|^FAIL done: host_only: sid
-samesite-unknown|normal|^FAIL done: same_site: sid has -1
-expires-ms|normal|^FAIL done: expires: persist
-end-order|normal|^FAIL done: end order
-done-as-host|normal|^FAIL done: Done: expected DONE_BUTTON, got DONE_HOST
-double-finish|normal|^FAIL done: exactly one on_finished per session: got 2
-window-as-done|normal|^FAIL window: WINDOW: expected DONE_WINDOW, got DONE_BUTTON
-discard-delivers-cookies|normal|^FAIL discard: DISCARDED: [1-9][0-9]* on_cookie
-gone-delivers-cookies|normal|^FAIL browser-gone: BROWSER_GONE: [1-9][0-9]* on_cookie
-close-sync|normal|^FAIL host-close: thread: [1-9][0-9]* callback\(s\) ran off
-no-busy|normal|^FAIL reentrancy: BUSY: cookies\(\) inside a callback
-open-inline-callback|normal|^FAIL reentrancy: open\(\) ran the new session.s on_open before it returned
-runtime-env-ignored|absent|^FAIL runtime-absent: runtime absent: available\(\) answered 1
-unsupported-storage|normal|storage answered UNSUPPORTED outside the fake row
-too-small-truncates|normal|^FAIL too-small: TOO_SMALL: storage\(\) into 4 bytes answered OK
-bad-request-accepts-small|normal|^FAIL bad-request: BAD_REQUEST: open\(\) with a size below
-page-first-only|normal|^FAIL cross-origin: on_page did not report the redirect
-ignores-deletion|normal|^FAIL logout: /logout: cookie\(s\).* domcookie.* survived
-fresh-keeps-cookies|normal|^FAIL fresh: FRESH: the server saw the last session.s sid
-fresh-keeps-storage|normal|^FAIL fresh: FRESH: localStorage marker survived
-memory-writes-disk|normal|^FAIL memory: MEMORY: a login value is on disk
-keep-not-on-disk|normal|^FAIL keep: KEEP control: no login value'
+# MUTANT|LEG|the cases that must fail, and nothing else|a FAIL line it causes.
+# An empty MUTANT is the reference fake. The setup rows move HOME or the
+# current folder out of the scratch tree, which the suite must refuse.
+rows='|normal||
+|absent||
+|absent-qt||
+|home-outside|setup|^FAIL setup: disk check: HOME is not inside the scratch folder
+|cwd-outside|setup|^FAIL setup: disk check: the current folder is not inside the scratch folder
+bad-request-accepts-small|normal|bad-request|^FAIL bad-request: BAD_REQUEST: open\(\) with a size below
+close-sync|normal|discard,fresh,host-close,keep,renderer-crash|^FAIL host-close: thread: [1-9][0-9]* callback\(s\) ran off
+discard-delivers-cookies|normal|discard|^FAIL discard: DISCARDED: [1-9][0-9]* on_cookie
+done-as-host|normal|accept-language,cross-origin,done,expire,fresh,http-to-https,keep,logout,memory,takes-no-more|^FAIL done: Done: expected DONE_BUTTON, got DONE_HOST
+double-finish|normal|accept-language,big-request,browser-gone,cross-origin,discard,done,expire,forget-live,fresh,host-close,http-to-https,keep,logout,memory,reentrancy,renderer-crash,screenshot,takes-no-more,window|^FAIL done: exactly one on_finished per session: got 2
+end-order|normal|cross-origin,done,expire,fresh,host-close,http-to-https,keep,logout,memory,renderer-crash,takes-no-more,window|^FAIL done: end order
+expires-ms|normal|done,host-close,http-to-https,renderer-crash,window|^FAIL done: expires: persist
+fresh-keeps-cookies|normal|fresh|^FAIL fresh: FRESH: the server saw the last session.s sid
+fresh-keeps-storage|normal|fresh|^FAIL fresh: FRESH: localStorage marker survived
+gone-delivers-cookies|normal|browser-gone|^FAIL browser-gone: BROWSER_GONE: [1-9][0-9]* on_cookie
+host-only-zero|normal|done,host-close,http-to-https,renderer-crash,window|^FAIL done: host_only: sid
+ignores-deletion|normal|logout|^FAIL logout: /logout: cookie\(s\).* domcookie.* survived
+keep-not-on-disk|normal|keep|^FAIL keep: KEEP control: the sid value is not on disk after
+memory-writes-disk|normal|memory|^FAIL memory: MEMORY: a login value is on disk after the session: .*/blfake-memory/
+no-busy|normal|reentrancy|^FAIL reentrancy: BUSY: cookies\(\) inside a callback
+open-inline-callback|normal|reentrancy,screenshot|^FAIL reentrancy: open\(\) ran the new session.s on_open before it returned
+page-first-only|normal|cross-origin,http-to-https|^FAIL cross-origin: on_page did not report the redirect
+samesite-unknown|normal|done,host-close,http-to-https,renderer-crash,window|^FAIL done: same_site: sid has -1
+too-small-truncates|normal|too-small|^FAIL too-small: TOO_SMALL: storage\(\) into 4 bytes answered OK
+unsupported-storage|normal|keep,memory,reentrancy,too-small|storage answered UNSUPPORTED outside the fake row
+window-as-done|normal|window|^FAIL window: WINDOW: expected DONE_WINDOW, got DONE_BUTTON
+x-absent-nobrowser|normal|force-absent|^FAIL force-absent: NO_RUNTIME: open\(\) under force_absent answered NO_BROWSER
+x-absent-sticky|normal|accept-language,force-absent,screenshot|^FAIL force-absent: available\(\) still answers 0 once force_absent is cleared
+x-any-abi|normal|abi|^FAIL abi: the entry point served an unknown ABI
+x-api-bad|normal|abi|^FAIL abi: api->abi is 0
+x-api-null|normal|abi|^FAIL abi: an ABI 1 member of the api table is NULL
+x-available-cut-refused|normal|available|^FAIL available: available\(\) answered 0
+x-available-in-callback-0|normal|reentrancy|^FAIL reentrancy: available\(\) inside a callback answered
+x-blank-refused|normal|big-request,force-absent,forget-live,reentrancy|^FAIL forget-live: open\(\) answered NO_WINDOW
+x-close-blocks|normal|discard,host-close|^FAIL host-close: close\(\) from another thread had not returned when on_finished ran: it must post and never block
+x-close-inline|normal|reentrancy|^FAIL reentrancy: close\(\) inside on_open ended the session before on_open returned
+x-configure-lang-bad|normal|accept-language|^FAIL accept-language: configure\(\) answered BAD_REQUEST
+x-configure-not-busy|normal|reentrancy|^FAIL reentrancy: BUSY: test configure\(\) inside a callback answered OK
+x-cookie-any-host|normal|cross-origin|^FAIL cross-origin: a cookie of localhost reached the other origin
+x-cookie-budget-ignored|normal|takes-no-more|^FAIL takes-no-more: on_cookie answered 0 and still got [2-9]
+x-cookie-flood|normal|done,expire,host-close,http-to-https,log,renderer-crash,window|^FAIL log: the suite.s logs overflowed
+x-cookie-path|normal|done,host-close,http-to-https,renderer-crash,window|^FAIL done: cookie jsvisible: path /elsewhere
+x-cookie-size|normal|done,host-close,http-to-https,renderer-crash,window|^FAIL done: cookie sid: size [0-9]+
+x-cookie-value|normal|done,host-close,http-to-https,memory,renderer-crash,window|^FAIL done: cookie strict: value tampered
+x-cookies-budget-ignored|normal|memory|^FAIL memory: cookies\(\): on_cookie answered 0 and still got [2-9]
+x-cookies-keep-empty|normal|fresh,keep|^FAIL keep: KEEP: cookies\(\) answered OK without persist=
+x-cookies-mode7|normal|bad-request|^FAIL bad-request: BAD_REQUEST: cookies\(\) with profile_mode 7 was accepted
+x-cookies-no-runtime|normal|force-absent|^FAIL force-absent: NO_RUNTIME: cookies\(\) under force_absent answered OK
+x-cookies-nobrowser|normal|logout,memory|^FAIL memory: MEMORY: cookies\(\) with no window answered NO_BROWSER
+x-cookies-null-cb|normal|bad-request|^FAIL bad-request: BAD_REQUEST: cookies\(\) with no on_cookie was accepted
+x-cookies-only-sid|normal|fresh,keep,memory|^FAIL memory: MEMORY: cookies\(\) with no window did not hand over persist=
+x-crash-ends|normal|renderer-crash|^FAIL renderer-crash: renderer crash: the window must stay open
+x-crash-no-info|normal|renderer-crash|^FAIL renderer-crash: renderer crash: on_info renderer-crash came
+x-crash-no-trace|normal|renderer-crash|^FAIL renderer-crash: renderer crash: no RENDERER_CRASH trace
+x-crash-refused|normal|renderer-crash|^FAIL renderer-crash: crash_renderer\(\) inside a callback answered NO_SESSION
+x-discard-as-host|normal|big-request,discard,reentrancy,screenshot|^FAIL discard: close\(DISCARD\): expected DISCARDED, got DONE_HOST
+x-domain-others|normal|done,host-close,http-to-https,renderer-crash,window|^FAIL done: host_only: persist has host_only 1 domain evil\.example
+x-double-finish-discard|normal|big-request,discard,forget-live,fresh,keep,reentrancy,screenshot|^FAIL discard: exactly one on_finished per session: got 2
+x-expires-hour|normal|done,host-close,http-to-https,renderer-crash,window|^FAIL done: expires: persist has
+x-expires-session-zero|normal|done,host-close,http-to-https,renderer-crash,window|^FAIL done: expires: domcookie has 0, want -1
+x-failed-open-finishes|normal|bad-request,force-absent|^FAIL bad-request: a refused open\(\) or run\(\) called on_finished
+x-final-url-empty|normal|done,http-to-https|^FAIL done: on_info: final-url is ""
+x-final-url-first|normal|http-to-https|^FAIL http-to-https: on_info: final-url is "http://
+x-flags-flip|normal|done,host-close,http-to-https,renderer-crash,window|^FAIL done: flags: persist has http_only 1 secure 1, want 0 0
+x-force-absent-ignored|normal|force-absent|^FAIL force-absent: NO_RUNTIME: available\(\) answered 1 under force_absent
+x-forget-bad-result|normal|done,forget-live,keep,memory|^FAIL done: forget\(\) of a MEMORY profile answered NO_SESSION
+x-forget-ignores-live|normal|forget-live|^FAIL forget-live: forget\(\) returned before its live session ended as DISCARDED \(finished
+x-forget-keep-noop|normal|keep|^FAIL keep: KEEP: forget\(\) left the login
+x-forget-keeps-folder|normal|keep|^FAIL keep: KEEP: forget\(\) answered OK and left
+x-forget-memory-noop|normal|forget-live,memory|^FAIL memory: MEMORY: forget\(\) left the sid
+x-forget-mode7|normal|bad-request|^FAIL bad-request: BAD_REQUEST: forget\(\) with profile_mode 7 was accepted
+x-forget-not-busy|normal|reentrancy|^FAIL reentrancy: BUSY: forget\(\) inside a callback was not refused \(OK\)
+x-fresh-keeps-persist|normal|fresh|^FAIL fresh: FRESH: the server saw the last session.s persist cookie
+x-gone-as-discard|normal|browser-gone|^FAIL browser-gone: BROWSER_GONE: expected BROWSER_GONE after the browser was killed, got DISCARDED
+x-gone-thread|normal|browser-gone|^FAIL browser-gone: thread: [1-9][0-9]* callback\(s\) ran off
+x-harvest-as-discard|normal|host-close,renderer-crash|^FAIL host-close: close\(HARVEST\): expected DONE_HOST, got DISCARDED
+x-host-close-no-harvest|normal|host-close,renderer-crash|^FAIL host-close: cookie sid was not reported
+x-hostonly-others|normal|done,host-close,http-to-https,renderer-crash,window|^FAIL done: host_only: persist has host_only 0
+x-ids-reused|normal|accept-language,browser-gone,cross-origin,discard,done,expire,forget-live,fresh,host-close,http-to-https,keep,logout,memory,reentrancy,renderer-crash,screenshot,takes-no-more,window|^FAIL [a-z-]+: session id [0-9]+ is zero or was reused
+x-info-after-finish|normal|accept-language,big-request,browser-gone,cross-origin,discard,done,expire,forget-live,fresh,host-close,http-to-https,keep,logout,memory,reentrancy,renderer-crash,screenshot,takes-no-more,window|^FAIL done: a callback ran after on_finished
+x-info-before-open|normal|accept-language,big-request,browser-gone,cross-origin,discard,done,expire,forget-live,fresh,host-close,http-to-https,keep,logout,memory,reentrancy,renderer-crash,screenshot,takes-no-more,window|^FAIL done: a callback came before on_open
+x-info-only-done|normal|big-request,browser-gone,discard,forget-live,fresh,host-close,keep,reentrancy,renderer-crash,screenshot,window|^FAIL host-close: on_info: user-agent came 0 times at the end of a DONE_HOST session
+x-info-ua|normal|accept-language,big-request,browser-gone,cross-origin,discard,done,expire,forget-live,fresh,host-close,http-to-https,keep,logout,memory,reentrancy,renderer-crash,screenshot,takes-no-more,window|^FAIL done: on_info: user-agent is "blfake/1"
+x-keep-drops-storage|normal|keep|^FAIL keep: KEEP: localStorage marker status EMPTY, want PRESENT
+x-keep-forgets-cookies|normal|keep|^FAIL keep: KEEP: the next session did not send the kept persist cookie
+x-lang-ignored|normal|accept-language|^FAIL accept-language: accept_language: the request for .* sent "\(none\)", configure\(\) set fr-FR
+x-lang-unsupported|normal|accept-language|^FAIL accept-language: accept_language answered UNSUPPORTED outside the fake row of allowed skips
+x-memory-cwd|normal|memory|^FAIL memory: MEMORY: a login value is on disk after the session: .* in .*/s-r[0-9]*/bl-mem/
+x-memory-disk-at-forget|normal|memory|^FAIL memory: MEMORY: a login value is on disk after forget\(\): .*/blfake-forget/
+x-memory-runtime-dir|normal|memory|^FAIL memory: MEMORY: a login value is on disk after the session: .* in .*/s-r[0-9]*/run/blfake-memory/
+x-memory-shared|normal|memory|^FAIL memory: MEMORY: another MEMORY name shares the login
+x-mode7-ok|normal|bad-request|^FAIL bad-request: BAD_REQUEST: run\(\) with profile_mode 7 was accepted
+x-no-child|normal|browser-gone|^FAIL browser-gone: found no browser child process to kill
+x-no-close-trace-gone|normal|browser-gone|^FAIL browser-gone: no trace CLOSE event with status BROWSER_GONE
+x-no-pages|normal|browser-gone,cross-origin,done,http-to-https,takes-no-more|^FAIL done: on_page did not report https://app\.bl\.localhost
+x-null-finished-ok|normal|bad-request|^FAIL bad-request: BAD_REQUEST: open\(\) with no on_finished answered NONE
+x-null-result-ok|normal|bad-request|^FAIL bad-request: BAD_REQUEST: open\(\) with a NULL result pointer opened a session
+x-open-during-forget|normal|forget-live|^FAIL forget-live: open\(\) of a profile during its forget\(\) answered a session, want BUSY
+x-open-in-callback-refused|normal|reentrancy|^FAIL reentrancy: open\(\) inside a callback answered BUSY
+x-open-needs-run|normal|forget-live|^FAIL forget-live: on_open never came while the host loop pumped
+x-page-budget-ignored|normal|takes-no-more|^FAIL takes-no-more: on_page answered 0 and still got 2
+x-page-extra|normal|accept-language,browser-gone,cross-origin,discard,done,expire,fresh,host-close,http-to-https,keep,logout,memory,renderer-crash,takes-no-more,window|^FAIL done: on_page reported http://never-answered\.invalid:80, which is not a server origin
+x-page-reversed|normal|cross-origin,http-to-https|^FAIL cross-origin: on_page order: http://localhost:[0-9]+ came after http://127\.0\.0\.1
+x-page-twice|normal|accept-language,browser-gone,cross-origin,discard,done,expire,fresh,host-close,http-to-https,keep,logout,memory,renderer-crash,takes-no-more,window|^FAIL done: on_page reported https://app\.bl\.localhost:[0-9]+ twice
+x-partial-harvest|normal|host-close,renderer-crash,window|^FAIL window: cookie persist was not reported
+x-request-size-exact|normal|big-request|^FAIL big-request: a request [0-9]+ bytes long, above the ABI 1 size, answered BAD_REQUEST
+x-result-none|normal|big-request,discard,forget-live,fresh,keep,reentrancy,screenshot|^FAIL discard: a session ended with RESULT_NONE
+x-run-not-busy|normal|reentrancy|^FAIL reentrancy: BUSY: run\(\) inside a callback answered DISCARDED
+x-run-result|normal|accept-language,cross-origin,done,expire,fresh,http-to-https,keep,logout,memory,takes-no-more|^FAIL done: run\(\) returned DONE_HOST but on_finished got DONE_BUTTON
+x-samesite-strict|normal|done,host-close,http-to-https,renderer-crash,window|^FAIL done: same_site: sid has 2, want 1
+x-samesite-swap|normal|done,host-close,http-to-https,renderer-crash,window|^FAIL done: same_site: strict has 1, want 2
+x-screenshot-ended-ok|normal|host-close|^FAIL host-close: NO_SESSION: screenshot\(\) of an ended session answered OK
+x-screenshot-fails|normal|screenshot|^FAIL screenshot: screenshot\(\) answered NO_SESSION
+x-screenshot-garbage|normal|screenshot|^FAIL screenshot: screenshot\(\) wrote no PNG
+x-screenshot-not-busy|normal|reentrancy|^FAIL reentrancy: BUSY: test screenshot\(\) inside a callback answered OK
+x-stale-jar|normal|discard,expire,log|^FAIL expire: after a new login the harvest has sid
+x-storage-busy-in-callback|normal|reentrancy|^FAIL reentrancy: storage\(\) is allowed inside a callback, answered BUSY
+x-storage-memory-folder|normal|memory|^FAIL memory: MEMORY: storage\(\) answered OK "/tmp", want OK ""
+x-storage-nowhere|normal|keep|^FAIL keep: KEEP: storage\(\) answered OK "/nonexistent-folder"
+x-test-bad|normal|abi|^FAIL abi: test api abi is 0
+x-test-null|normal|abi|^FAIL abi: an ABI 1 member of the test table is NULL
+x-trace-open-ok|normal|reentrancy|^FAIL reentrancy: BUSY: open\(\) from an on_trace inside open\(\) answered a session
+x-ua-ignored|normal|done|^FAIL done: user_agent: the request for .* sent "blfake/1"
+x-unsupported-crash|normal|renderer-crash|^FAIL renderer-crash: crash_renderer answered UNSUPPORTED outside the fake row of allowed skips
+x-unsupported-shot|normal|host-close,reentrancy,screenshot|^FAIL host-close: screenshot answered UNSUPPORTED outside the fake row of allowed skips
+x-version-overflow|normal|available|^FAIL available: available\(\) wrote past a 4-byte version buffer
+x-winsize-ignored|normal|accept-language,big-request,browser-gone,cross-origin,discard,done,expire,forget-live,fresh,host-close,http-to-https,keep,logout,memory,reentrancy,renderer-crash,screenshot,takes-no-more,window|^FAIL done: on_info: window-size is "1024x768"
+runtime-env-ignored|absent|runtime-absent|^FAIL runtime-absent: runtime absent: available\(\) answered 1 and open\(\) a session
+x-absent-available-ok|absent|runtime-absent|^FAIL runtime-absent: runtime absent: available\(\) answered 1 and open\(\) NO_RUNTIME
+x-absent-nobrowser|absent|runtime-absent|^FAIL runtime-absent: runtime absent: available\(\) answered 0 and open\(\) NO_BROWSER
+x-runtime-dir-exists-only|absent|runtime-absent|^FAIL runtime-absent: runtime absent: available\(\) answered 1 and open\(\) a session
+runtime-env-ignored|absent-qt|runtime-absent|^FAIL runtime-absent: runtime absent: available\(\) answered 1, so open\(\) must answer NO_BROWSER, got a session
+x-absent-available-ok|absent-qt|runtime-absent|^FAIL runtime-absent: runtime absent: available\(\) answered 1, so open\(\) must answer NO_BROWSER, got NO_RUNTIME
+x-absent-nobrowser|absent-qt|runtime-absent|^FAIL runtime-absent: runtime absent: available\(\) answered 0 and open\(\) NO_BROWSER
+x-runtime-dir-exists-only|absent-qt|runtime-absent|^FAIL runtime-absent: runtime absent: available\(\) answered 1, so open\(\) must answer NO_BROWSER, got a session'
+
+names=() mutants=() legs=() cases=() wants=()
+n=0
+while IFS='|' read -r mutant leg want_cases want; do
+    names+=("r$n")
+    mutants+=("$mutant")
+    legs+=("$leg")
+    cases+=("$want_cases")
+    wants+=("$want")
+    n=$((n + 1))
+done <<<"$rows"
+
+pids=()
+for lane in $(seq "$lanes"); do
+    (
+        for ((i = lane - 1; i < n; i += lanes)); do
+            run_suite "${names[i]}" "${mutants[i]}" "${legs[i]}" "$lane"
+        done
+    ) &
+    pids+=("$!")
+done
+for pid in "${pids[@]}"; do
+    wait "$pid" || fail "a lane of suite runs failed"
+done
 
 killed=0
-while IFS='|' read -r mutant leg want; do
-    args=()
-    test "$leg" = absent && args=(--absent-leg)
-    run_suite "$mutant" "$mutant" ${args[@]+"${args[@]}"}
-    test "$rc" = 1 || fail_dump "mutant $mutant: suite exit $rc, want 1" "$tmp/$mutant.out"
-    grep -Eq "$want" "$tmp/$mutant.out" ||
-        fail_dump "mutant $mutant failed, but not with: $want" "$tmp/$mutant.out"
-    killed=$((killed + 1))
-done <<<"$mutants"
+for ((i = 0; i < n; i++)); do
+    out=$tmp/${names[i]}.out label="${mutants[i]:-reference} (${legs[i]})"
+    rc=$(cat "$tmp/${names[i]}.rc")
+    test "$rc" != 124 || fail_dump "suite run $label wedged" "$out"
+    want_rc=0
+    test -z "${cases[i]}" || want_rc=1
+    test "$rc" = "$want_rc" ||
+        fail_dump "suite run $label: exit $rc, want $want_rc" "$out"
+    got=$(failing_cases "$out")
+    test "$got" = "${cases[i]}" ||
+        fail_dump "suite run $label failed in [$got], want [${cases[i]}]" "$out"
+    if [ -n "${wants[i]}" ]; then
+        grep -Eq "${wants[i]}" "$out" ||
+            fail_dump "suite run $label failed, but not with: ${wants[i]}" "$out"
+    fi
+    if [ -n "${mutants[i]}" ]; then
+        killed=$((killed + 1))
+    fi
+done
 
-# Floor the count, so a table that loses rows cannot pass.
-test "$killed" -ge 22 || fail "only $killed mutants ran, want 22"
-ok "the reference passed and all $killed mutants were killed"
+ref=$tmp/r0.out
+grep -q '^PASS summary: 0 failure' "$ref" ||
+    fail_dump "the reference did not reach its summary" "$ref"
+# The fake row allows no skip, so only the two untriggerable-result lines may.
+assert_eq 2 "$(count_matching_lines '^SKIP' "$ref")" "reference skips"
+
+# Floor both counts, so a table or a suite that loses a row cannot pass.
+test "$killed" -ge 130 || fail "only $killed mutant runs failed, want 130"
+sites=$(cat "$tmp"/r*.out | sed -n 's/^FAIL .*\[blsuite\.c:\([0-9]*\)\]$/\1/p' |
+    LC_ALL=C sort -u | wc -l)
+test "$sites" -ge 142 || fail "the mutants fired only $sites checks, want 142"
+ok "the reference passed, $killed mutant runs failed, $sites checks fired"

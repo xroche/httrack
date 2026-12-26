@@ -38,6 +38,23 @@ Cookies, named by kind (all `Path=/`):
 
     openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 36500 -subj /CN=localhost -addext "subjectAltName=DNS:localhost,DNS:bl.localhost,DNS:*.bl.localhost,IP:127.0.0.1,IP:::1" -addext "basicConstraints=critical,CA:FALSE" -addext extendedKeyUsage=serverAuth -keyout testkey.pem -out testcert.pem
 
-**A conformance test** starts the server and reads the ready file. It then opens a session on `<https_localhost>/protected`, with `automation_script` set to the text of `automation.js` and `done_url_prefix` set to `<https_localhost>/protected`. The script fills and submits the form on `/login` and does nothing on other pages. The session must end with `closed_by` = DONE. The test then checks every reported cookie's flags against the table above, and checks `/state` for one login.
+## The conformance suite
+
+`blsuite.c` checks a backend against this server. It is MIT, C99, and needs only libc, the OS's threads, sockets and folder calls, and the two browser-login headers (`htsbrowserlogin.h` and `htsbrowserlogin_test.h`), so a GUI can build it from its httrack clone. `blsuite.h` declares its one entry point.
+
+**Running `blsuite`.** Start the server, make a scratch folder, and run the program from inside that folder:
+
+    python3 blserver.py --ready-file /tmp/ready.json &
+    mkdir -p "$S/home" "$S/tmp" ... && cd "$S"
+    HOME="$S/home" TMPDIR="$S/tmp" XDG_CONFIG_HOME=... blsuite --ready /tmp/ready.json --scratch "$S" [--backend LIB --engine NAME] [--absent-leg]
+
+`HOME`, `TMPDIR`, every `XDG_*` variable (on Windows `LOCALAPPDATA`, `APPDATA`, `TMP`, `TEMP` and `USERPROFILE`) and the current folder must all point inside `--scratch`, because the suite scans that tree for login data a MEMORY profile must not write. Without `--backend`, `blsuite` runs the built-in fake. `--backend` loads a library that exports `hts_browser_login_get` and `hts_browser_login_get_test`, and `--engine` (`webview2`, `qt` or `wkwebview`) names the row of what that engine may skip. `--absent-leg` runs only the runtime-absent case. The program prints one line per FAIL, SKIP and NOTE, then a summary, and exits 0 when nothing failed, 1 otherwise and 2 on a setup error. `3125_browser-login-conformance.test` shows the full setup, and runs every mutant fake (`BLFAKE_MUTANT` in `blfake.c`).
+
+**Calling it from a GUI.** A GUI whose backend lives in its own process compiles `blsuite.c` and calls, on its GUI thread:
+
+    blsuite_options o = {.engine = "qt", .ready_file = ready, .scratch = scratch};
+    int failures = blsuite_run(api, test_api, my_loop, my_ctx, &o);
+
+`my_loop(ctx, done, arg, timeout_ms)` pumps the GUI's events until `done(arg)` returns nonzero or the time runs out, and returns the last `done(arg)`. Set `o.report` to get each result line instead of stdout. The suite returns the failure count, or -1 when it cannot start.
 
 `selftest.sh` (curl) and `selftest.py` (urllib, for Windows) check the server itself.
