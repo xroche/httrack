@@ -100,7 +100,7 @@ itself down once those pings stop.</p>
 	<ul>
 		<li><b>Windows:</b> run <code>HTTraQt-<i>version</i>-windows-x64-setup.exe</code>. It needs
 		64-bit Windows. The installer asks if HTTraQt is for you only or for all users. It also
-		opens <code>.whtt</code> project files with HTTraQt.</li>
+		lets you open <code>.whtt</code> project files with HTTraQt.</li>
 		<li><b>macOS:</b> open <code>HTTraQt-<i>version</i>-macos-arm64.dmg</code> and drag
 		<b>HTTraQt</b> to <b>Applications</b>. This version is for Macs with Apple silicon. The disk
 		image is signed, and Apple has notarized it.</li>
@@ -394,11 +394,11 @@ project. Opening <code>index.html</code> there browses the mirror without HTTrac
 	<p><b>HTTraQt differs from WinHTTrack in a few places.</b> It copies WinHTTrack screen by screen,
 	and the two programs read the same project files. These things are different:</p>
 	<ul>
-		<li>The last page before the mirror has no choices to dial a connection, hang up, or shut
+		<li>The ready-to-start page has no choices to dial a connection, hang up, or shut
 		down the computer.</li>
 		<li><b>Add a URL</b> cannot capture an address from your browser.</li>
 		<li>The default base path is the <code>My Web Sites</code> folder in your home folder.</li>
-		<li>On Linux, your settings are in <code>~/.config/KarboSoft/HTTraQt.conf</code>.</li>
+		<li>On Linux, your settings are in <code>~/.config/HTTrack/HTTraQt.conf</code>.</li>
 	</ul>
 </div>
 
@@ -429,7 +429,8 @@ interface shows it, and the command-line option it corresponds to.</p>
 
 <p data-for="qt">In HTTraQt, <b>Mirror &gt; Modify options</b> opens the same tabs while a
 mirror runs. <b>Preferences &gt; Save default options</b> keeps the current options for your next
-projects. <b>Load default options</b> and <b>Reset to default options</b> are in the same menu.</p>
+projects. <b>Load default options</b> and <b>Reset to default options</b> are in the same menu.
+The Preferences menu is greyed out while a mirror runs.</p>
 
 <div class="filter">
 	<label for="optfilter">Find an option</label>
