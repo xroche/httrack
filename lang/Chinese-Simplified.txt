@@ -1406,3 +1406,5 @@ Also remove this login from the address list file?\n\n%1
 是否同时从地址列表文件中删除此登录信息？\n\n%1
 This address list file still names the removed login, so the next mirror stops until you remove its "#httrack-bundle=" suffix:\n\n%1
 此地址列表文件仍包含已删除的登录信息，因此下次镜像将会停止，直到您删除其 "#httrack-bundle=" 后缀：\n\n%1
+Spider:
+搜寻:
